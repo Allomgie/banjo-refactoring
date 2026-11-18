@@ -100,7 +100,8 @@ pack whack; 4c-2's `Intent` names); N4 `land_hard` (4d §5.2).
   delta; splat target speed 15 and 140 bands, the mark 0.63; health 0 and 1; knockback phases
   1, 2, done.
 - Stubs: `set_state`, `jump_state` (none here), `apply_walk_speed` (PSW), `use_ability`,
-  `ability_learned`, `change_health`, `spawn_player_air_bubbles`, `wants` per intent; levels 1 to 3 run (Q-4dS1-1).
+  `ability_learned`, `change_health`, `spawn_player_air_bubbles`, `wants` per intent; levels 1 to 3 run (Q-4dS1-1, P1-01: the callee overlays named in the
+  specification's `overlays`, runner I20, allowed by `"<overlay>:*"`).
 - Not observable: C12's surface-kind read (dropped, see §10).
 
 ## 10. Considered and rejected
@@ -117,8 +118,12 @@ pack whack; 4c-2's `Intent` names); N4 `land_hard` (4d §5.2).
 - **Q-4dS1-7 (withdrawn):** `bainput_func_80097EC8` and `bainput_func_80097F08` are 4c-2's
   `Intent::PackWhack` and `Intent::RatATatRap` (`input.md` F14, N6); CALLEES now names them. No
   demand.
+  **Settled (2026-11-18, P3-01):** withdrawn by the group; the two input functions are 4c-2's
+  intents.
 - **Q-4dS1-8 (flag 0x05, owner S2):** the fall's air flap is gated by flag 0x05, set by
   `bs/bpeck.c` (S2). S2 names it; S1 writes `FLAG_05` (P) until then.
+  **Answered (2026-11-18, P1-05):** the writer names the bit: S1 uses
+  `PlayerFlagId::HAS_PECKED` (0x05, declared by 4c-2, S2's `attacks.md` N4); `FLAG_05` goes.
 
 ## 12. Checks
 

@@ -47,7 +47,7 @@ points" is the actor's activity bit 12 (`ActivityFlags::frame_flag`).
 | C67 | `func_80800020_inantab`; C69 | – | by set: the case's pushes in order (unit 2's `push_anim_event`, `set_anim_event_delay` not used here); `true`; empty cases (2 to 6, 57) `true`; default `false` | none | – | none | each case | the times of the ROM arrays | one case's code after its `return` is unreachable (dropped) |
 | C68 | `func_808057BC_inantab`; C69 | – | as C67 (second switch; includes the -1.0 push of set 0x47 and three random-duration pushes) | none | – | none | each case | as C67 | – |
 | C69 | `func_808064DC_inantab`; C66 | – | C67; `false`: C68 | none | – | none | both | the result register [D: declared `s32` without a return; the caller ignores it] | – |
-| C70 | `func_80800000_indrv_audio`; C72 | the bone point or the marker's prop position | `run_script(new source, point, the base script)`, `run_script(source, point, script)`; the main player's camera pose; not `is_angle_within(camera yaw, yaw to the point, 50)`: `scale_volume(source, 0.25)`; `play(source)` | the camera without a main player (G candidate, Q-4dL2-12) | – | none | bone ≥ 0 and < 0; the angle band at 50 | the base script by symbol | – |
+| C70 | `func_80800000_indrv_audio`; C72 | the bone point or the marker's prop position | `run_script(new source, point, the base script)`, `run_script(source, point, script)`; the main player's camera pose; not `is_angle_within(camera yaw, yaw to the point, 50)`: `scale_volume(source, 0.25)`; `play(source)` | none: without a main player (`NONE` unchecked from `main_player()`) the port reproduces the oracle's read of the word before the roster and does not panic (P1-21; Q-4dL2-12 (f)) | – | none | bone ≥ 0 and < 0; the angle band at 50 | the base script by symbol | – |
 | C71 | `func_808000BC_indrv_audio`; C72 | – | the two scripts without a position; `play` | none | – | none | – | – | the first word (unread) |
 | C72 | `indrv_audio_entrypoint_0`; event, unit 4, unit 5 | the rows (ROM, 181) | every row with the id, in order: target -3: valid points → C70 with -2; -2: C71; -4: `progress_flag(0xE)` → C70 with -1; else C70 with the target as the bone | none | – | none | each target; two rows with one id | rows by symbol | – |
 | C73 | `func_80800000_indrv_fx`; C74 | the marker's actor, the bone point or prop position | valid points or bone -1: `create_from_script(point, point, scale, count, script)` | none | – | none | bone -1 and not; valid and not | – | – |
@@ -76,7 +76,7 @@ scripts (31 symbols of `drv_fx`).
   overlay's data, read from the ROM.
 - **T16 `CueTemplate`** (fixed): `CueAction` with the character's marker
   left open; **F64 `bind_template`** fills it.
-- **T17 `CueStep`** (preferred): `At(time, template)`, `EachTime(times,
+- **T17 `CueStep`** (fixed, Q-4dL2-15): `At(time, template)`, `EachTime(times,
   template)` (one push per time, in order), `Delay(frames)`; `CueScript =
   &'static [CueStep]`.
 - **T18 `AudioTarget(i32)`** (fixed): newtype with `FLAT` (-2),
@@ -143,6 +143,12 @@ pushes are unit 2's (`push_anim_event`, NEW).
   sound, light, particle and camera functions, `send_to_marker`.
 - ROM: every array and row is read by symbol; no value appears in the
   plan or the code.
+- **DEVIATIONS** (glitch candidate, P1-22): C66's G panic "anim cue
+  character outside the table"; walked domain: the cue characters of all
+  87 character rows lie inside the pointer table and none at its null
+  entry, so not reached (case check Q-4dL2-12 (b)).
+- C70 without a main player: no panic and no DEVIATIONS row (P1-21); the
+  specification includes the -1 slot.
 
 ## 10. Considered and rejected
 
@@ -150,7 +156,10 @@ pushes are unit 2's (`push_anim_event`, NEW).
   and the reading in one interpreter.
 - A RON or asset file (the mapping note): rejected, the literals are code
   and the arrays are ROM data (R-1.10).
-- Typed enums per light operation inside `CueAction`: Q-4dL2-16.
+- Typed enums per light operation inside `CueAction`: rejected
+  (Q-4dL2-16, P2-129).
+- C70's G panic for the camera without a main player (the planner's
+  choice): rejected by P1-21 (Q-4dL2-12 (f)).
 
 ## 11. Open questions
 
@@ -158,10 +167,12 @@ pushes are unit 2's (`push_anim_event`, NEW).
   slices with an interpreter (T17). Alternative: plain functions per set
   that call `push_anim_event` in order. The scripts are easier to check
   against the C case by case; the functions are closer to the C.
+  **Answered (2026-11-18, P2-128):** static `CueScript` slices with an interpreter (T17).
 - **Q-4dL2-16 (the light word).** `CueAction::Lights` keeps the argument
   as `i32` with views (O3); alternative: split by operation into seven
   variants (colour, on, off, radii, marker...). Recommended: the views,
   since the drivers' word is shared and the adapter maps one word.
+  **Answered (2026-11-18, P2-129):** `CueAction::Lights` keeps its `i32` with views by operation (O3).
 
 ## 12. Checks
 

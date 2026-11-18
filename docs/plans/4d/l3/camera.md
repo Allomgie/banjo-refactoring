@@ -18,7 +18,7 @@ own; one ROM table.
 | Id | Original(s) (callers) | Reads / writes | Calls | Stop points | Raw values | Wraps | Argument domain | Adapter | Not observable |
 |---|---|---|---|---|---|---|---|---|---|
 | C1 | `func_80800000` | – | – | none | code ranges below 50, 50 to 99, from 100 | none | data-driven (dialog assets) and kinds' literals | two out-words returned (O6) | – |
-| C2 | ep0 (kinds), ep1, ep2 (no caller) | r the conversation's marker (+0x168) | `_ncpoddialog` ep11, `_capod` ep0 | none | ep0: 1 minus the pod's answer | none | mode: literal | – | – |
+| C2 | ep0 (kinds), ep1 (L1's pod, owner 6), ep2 (no caller) | r the conversation's marker (+0x168) | `_ncpoddialog` ep11, `_capod` ep0 | none | ep0: 1 minus the pod's answer | none | mode: literal | – | – |
 | C3 | `8080015C`, `8080026C`, `808002A4`, ep6 (kinds) | r actor radius, scale, position, rotation | message 0x52 to the actor, pod setters | none | the radius word and scale as the original converts | none | actor markers | – | – |
 | C4 | ep3, ep4, ep5 (kinds) [D] | – | pod setters | none | ep4, ep5 have no `return`: the value is the pod's result left in the register | none | – | result `i32` kept (O13 no: the value is passed on) | – |
 | C5 | ep7 (kinds), `8080030C`, `808005C0`, ep8 (root C05B8 path, 4d F5) | r player form, states, position, facing; the framing table | player queries (4c) | none | the form's index; the undefined index (§ bugs) | none | player slot | framing returned (O6) | – |
@@ -55,7 +55,7 @@ words]; **T3 `DialogCameraTables`** [fixed R-1.10]; `PlayerQuery`
 | F1 | `func_80800000` | `ShotCode::decode` | ported (O6) | C1 | fixed |
 | F2 | `func_8080003C` | `exec::caller_still_there` (4b F91) | merged (§6.7) | C6 | fixed |
 | F3 | ep0 | `dialog_camera_takes` | ported | C2 | fixed |
-| F4, F5 | ep1, ep2 | `leave_for_mode`, `refresh_dialog_camera` | ported; no caller in the game (decomp dd255b2) | C2 | preferred |
+| F4, F5 | ep1, ep2 | `leave_for_mode`, `refresh_dialog_camera` | ported; F5 has no caller in the game (decomp dd255b2); F4 is called by L1's pod (Q-4dL1-27) | C2 | preferred |
 | F6 | `8080015C`, `8080026C` | `frame_by_radius`, `frame_actor` | ported | C3 | preferred |
 | F7 | ep3, ep4, ep5 | `set_shot_scaled`, `set_shot_position`, `set_shot_direction` | ported [D] | C4 | fixed |
 | F8 | `808002A4`, ep6 | `place_at_actor`, `aim_at` | ported | C3 | preferred |
@@ -64,11 +64,16 @@ words]; **T3 `DialogCameraTables`** [fixed R-1.10]; `PlayerQuery`
 | F11 to F13 | `80800620`, ep9, ep10 | `enter_dialog_pod`, `show_shot`, `switch_dialog_shot` | ported | C6 | fixed |
 
 19 functions: 18 ported, 1 merged across TUs (F2); none split, deferred or
-dropped. No caller in the game: ep1, ep2.
+dropped. No caller in the game: ep2.
 
-World: `DialogCameraWorld: CameraWorld + DialogState` (4d F4's pod
-methods, Q-4dL3-10 for `message_pod_target`'s marker; actor and player
-queries).
+World: `DialogCameraWorld: CameraWorld + DialogState` (4d F3's pod
+methods under L1's names (Q-4dL1-34): `main_message_pod_target` with
+`PodReply::Marker(marker)` (Q-4dL3-10), `main_enter_pod`,
+`main_leave_pod`, `main_pod_owner`, `main_set_pod_flags`,
+`main_set_dialog_shot`, `main_set_pod_camera_kind`,
+`main_set_dialog_participant_box`/`_position`/`_rotation`: the
+`capod_entrypoint_0`, `_2` to `_5`, `_7` to `_11` the C calls; actor and
+player queries).
 
 ## 6. The cut
 
@@ -106,7 +111,10 @@ fall-through of -1 into 6 written as a shared arm.
 
 ## 11. Open questions
 
-Q-4dL3-10 (the pod's third argument is a marker). None of its own.
+Q-4dL3-10 (the pod's third argument is a marker; answered in
+`zoombox.md` §11: P2-108). None of its own. The pod's calls take L1's
+names (Q-4dL1-34, P2-104); the "no caller" remark of ep1 is dropped
+(Q-4dL1-27, P4-14).
 
 ## 12. Checks
 

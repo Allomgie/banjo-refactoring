@@ -95,7 +95,8 @@ each) are one helper with the profile (O7: the order is the same in all three).
 
 ## 11. Open questions
 
-None of its own (Q-4dS3-8 applies to the stroke).
+None of its own (Q-4dS3-8 applies to the stroke; answered by P2-90: 4c-4's `paddle`
+returns `SwimStroke`).
 
 ## 12. Checks
 

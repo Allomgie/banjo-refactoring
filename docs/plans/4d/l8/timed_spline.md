@@ -49,7 +49,9 @@ counts); G2 `length` of a spline of 0 keys (reads the halfword before the
 time table); G3 a channel index at or beyond the channel count (the
 original follows an offset slot `new` never wrote); G4 `set_time` on a
 looping spline of length 0 or less (the original loops for ever: the port
-panics, as at a stop).
+panics, as at a stop). Domain (the case checks, Q-4dL8-5, P1-22): not
+reached as read (the C callers pass literals or the holder's own
+record).
 
 ## 3. State (ids T)
 
@@ -95,7 +97,7 @@ As compiled in `workers/p4d/l8/src/timed_spline.rs`:
 
 | Id | Original(s) | Rust item | Kind | Contract | fixed/preferred |
 |---|---|---|---|---|---|
-| F1 | `_18`, `func_8080111C`, `func_808011B8` (and `_19` but its last step) | `TimedSpline::new` | merged (the layout and the sizes go with D-20) | C1 | fixed |
+| F1 | `_18`, `func_8080111C`, `func_808011B8` (`_19`'s layout; F25 calls it) | `TimedSpline::new` | merged (the layout and the sizes go with D-20) | C1 | fixed |
 | F2 | `_0` | `set_key_flags` | ported (Q-4dL8-3: `mask: KeyFlags`) | C2 | fixed |
 | F3 | `func_80800048`, `func_80800068` | `key_has` | merged (two maskings of one halfword, each caller tests the result) | C2 | preferred |
 | F4 | `_1` | `set_unwraps_channel` | ported | C3 | fixed |
@@ -119,20 +121,20 @@ As compiled in `workers/p4d/l8/src/timed_spline.rs`:
 | F22 | `func_80800D3C` | `sample_at` (private) | ported | C11 | fixed |
 | F23 | `_17` | `sample` | ported | C11 | fixed |
 | F24 | – | `loops` | view of `flags` | – | fixed |
-| F25 | `_19` | `new_timed_spline` (free, `W: ProgressWorld`) | ported | C1 | preferred (Q-4dL8-1) |
-| F26 | – | `reset_timed_spline_branch` (free) | the interface's split step (Q-4dL8-1) | C1 | preferred |
+| F25 | `_19` | `new_timed_spline` (free, `W: ProgressWorld`); `PathWorld::new_timed_spline` | ported | C1 | fixed (Q-4dL8-1, P2-114) |
 | F27 | `_16` | `advance_timed_spline` (free, `W: ProgressWorld`) | ported | C12 | fixed |
 
 Counts: 29 originals; planned 29; merged 5 (`_18`, `func_8080111C`,
 `func_808011B8` into F1; `func_80800048`, `func_80800068` into F3);
-split 1 (`_19`: F1 plus its flag step, by the interface; Q-4dL8-1);
-deferred 0; dropped 0; 3 helpers or views (F21, F24, F26).
+split 0 (`_19` is F25 whole: F1 plus its flag step; Q-4dL8-1, P2-114);
+deferred 0; dropped 0; 2 helpers or views (F21, F24). F26 is not used
+(the interface's split step went with Q-4dL8-1 (b)).
 
 F27's form: the interface's `PathWorld::advance_timed_spline(&mut
 TimedSpline, time, new_time)` (F15) is the holders' entry; the root's
-impl forwards to F27 (R-object). F25 and F26 likewise for
-`PathWorld::reset_timed_spline_branch` (and `new_timed_spline` if
-Q-4dL8-1 (b) is taken).
+impl forwards to F27 (R-object). F25 likewise for
+`PathWorld::new_timed_spline(count, vector_channels, scalar_channels)
+-> TimedSpline` (Q-4dL8-1 (b), P2-114).
 
 ## 6. The cut
 
@@ -208,6 +210,11 @@ with one loop per channel kind and F20 for channel 0's parameter;
   run; `func_800DA524` and `func_800DA9E4` run against the progress flags
   (state; 4b's).
 - **Unit tests only:** G1 to G4.
+- **DEVIATIONS row** (Q-4dL8-4, P1-25): `flags` starts at 0, "a timed
+  spline never loops"; it differs from the original only for the node
+  camera's spline, whose block is an uncleared heap block (the carts'
+  and the clockwork mouse's blocks are cleared at allocation, so 0 is
+  their original value).
 
 ## 10. Considered and rejected
 
@@ -223,6 +230,10 @@ with one loop per channel kind and F20 for channel 0's parameter;
   flag read by the holder):** the flag read and its clear are the
   original's, between the segment test and the store; the holder would
   read it in every frame. F27 takes the world.
+- **The interface's split of `_19` (`TimedSpline::new` plus
+  `PathWorld::reset_timed_spline_branch`, F26):** a holder's oracle test
+  would log a stub the original does not call; replaced by
+  `PathWorld::new_timed_spline` (Q-4dL8-1 (b), P2-114).
 - **Two separate `KeyWindow` types shared with U1:** U1's has the jump;
   the TUs are not near copies (interface §6.3). Kept apart.
 
@@ -234,6 +245,7 @@ with one loop per channel kind and F20 for channel 0's parameter;
   initialises it to 0 (never looping). Options: (a) 0, a DEVIATIONS row
   "a timed spline never loops"; (b) a constructor parameter for tests
   only. Recommended (a).
+  **Answered (2026-11-18, P1-25):** (a): 0 with the DEVIATIONS row "a timed spline never loops" (§9), which differs from the original only for the node camera's uncleared block.
 - Shared with U1: Q-4dL8-1 (the split of `_19`), Q-4dL8-2 (`_7` a sample
   getter), Q-4dL8-3 (names, `mask: KeyFlags`), Q-4dL8-5 (G1 to G4),
   Q-4dL8-6 (narrowed domains), in `spline_follower.md` §11.

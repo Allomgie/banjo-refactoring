@@ -39,7 +39,7 @@ Common rows as U1 §2 (hooks, one `set_state`, no stop point).
 | C11 | `func_80800000`, `func_80800028`, `func_80800098`, `func_8080015C`, `func_80800184`, `func_808001F0_bskazow`, `bskazow_entrypoint_0`, `_1` (0x100 light, 0x13A heavy; interrupt `func_80099AA8`) | r knockback, water, vertical velocity | exits (identical): `end_knockback`, F3. Enters: F2, `start_knockback(1 or 2)`, `play_knockback_animation_with(0xC9, start, 2.1 or 2.5, 1.2 or 1.8)`, the controller's timer. Updates (identical): `open_eyes` at 0.3; `knocked_into_air` → F7; `knockback_done` → 0xBB; in water not rising → 0x160 | none | – | none | – | – | – |
 | C12 | `func_80800000_bskazshoesspringjump`, `bskazshoesspringjump_entrypoint_0` to `_3` (0x186; interrupt `func_80099B94`) | w word 0 (phase); shoes | phase 0: reset gravity; 1: the crouch animation, modes, speed 0, gravity −2700; 2: `spring_puff_large`, physics 6, vertical 3207, a random-pitch voice. Exit: phase 0, `set_shoes(AVAILABLE)`, `set_alarm_muted(0)`, F3. Enter: F2, `set_alarm_muted(1)`, word 0 := 0, phase 1. Update: 1: at 0.4744 → phase 2; 2: animation timer below 0.87 → `spring_puff_small`; F7; stopped → 0xDF | none | – | none | – | – | – |
 | C13 | `bskazshoessuckspline_entrypoint_0` (the interrupt hook of 0x187, 0x188 and of U1's walk, run, jump, fall) | r shoes mode, interrupt, flag 0x3D, the interrupt's position | mode 4 (claw clamber boots) and interrupt 0x58: flag 0x3D clear → `attach_to_clamber(position)` true → flag 0x3D set, `set_state(0x188)`, reply 2 (else nothing); **any other mode or interrupt** → `answer_interrupt` | none | flag 0x3D is 4c's (§7; name proposed to 4c) | none | – | – | – |
-| C14 | `func_808000A4`, `func_80800110_bskazshoessuckspline` (C15) | r previous / next state's traits (0x800) | `A4` (into the wall walk from a state without trait 0x800): 4c-6's `_3` (C15's collision mode 0xA: the wall), shadow off, light mode 3, `force_camera(0x19)`. `110` (out to a state without 0x800): 4c-6's `_2` (collision mode 1), flag 0x3D cleared, shadow on, light mode −1, `clear_forced_camera` | none | trait 0x800 (4c-3 `StateTraits`, name proposed: `WALL_WALK`) | none | – | – | – |
+| C14 | `func_808000A4`, `func_80800110_bskazshoessuckspline` (C15) | r previous / next state's traits (0x800) | `A4` (into the wall walk from a state without trait 0x800): 4c-6's `_3` `enter_wall_walk` (P2-99; C15's collision mode 0xA: the wall), shadow off, light mode 3, `force_camera(0x19)`. `110` (out to a state without 0x800): 4c-6's `_2` `leave_wall_walk` (P2-99; collision mode 1), flag 0x3D cleared, shadow on, light mode −1, `clear_forced_camera` | none | trait 0x800 (4c-3 `StateTraits`, name proposed: `WALL_WALK`) | none | – | – | – |
 | C15 | `bskazshoessuckspline_entrypoint_1` to `_8` (0x188 walk, 0x187 stand) | r stick, shoes, path, clamber kind | exits (identical): C14 `110`, F3. Walk enter: F2, C14 `A4`, U1's `start_run_animation(4)`, modes. Walk update: `reset_fall_height`, U1's `run_effects`, F7, `update_wall_walk`; zone 0 and slower than 1 → 0x187; A → F4; `near_path_start(100)` or shoes not 4 → 0xDF; `side_flag` → 0xC7; `at_end`: clamber kind 2 → `drone_state(JumpTo(clamber_exit_point))`, else 0xC7. Stand enter: F2, C14 `A4`, the idle loop, modes, speed 0. Stand update: flag 0x3D and mode 4 → `update_wall_walk`, a zone above 0 → 0x188; else far fall → 0xDF, else 0xBB | none | – | none | – | getter | – |
 | C16 | `func_80800000_bskazwingwhack` (C17, C18) | r position, dragon | an emitter from slot 0xA; rotation from the yaw towards the wing point + `angle` (normalised) and `roll`; asset 0x619 as the dragon, else 0x618; `run_script(emitter, wing, none, 1.0, trail)` (the trail record: ROM content, T1) | none | – | none | angle, roll: code literals | the record by symbol (O14) | – |
 | C17 | `func_808000DC`, `func_80800148`, `func_80800278_bskazwingwhack`, `bskazwingwhack_entrypoint_0` (0xC4, the air wing whack; interrupt `func_80099B94`) | r speed, hit sphere 1's radius, animation timer; w float 0 (speed), float 1 (radius), flags 0x36, 5, hit spheres | exit: hit spheres reset, flag 0x36 cleared, gravity and terminal reset, yaw := the drawn yaw, model facing 1, F3. Enter: F2; the animation; modes (bounded yaw); bounded speed 400, 7.5; flags 0x36, 5 set; float 0 := min(horizontal speed, 1200) as target; facing 3; drawn yaw := yaw; vertical 0, gravity −200, terminal −60; a voice; hit spheres set (4c-4 F10), float 1 := sphere 1's radius. Update: target yaw := yaw; sphere 1's radius from `remap_clamped` of the timer (rising before 0.5, falling after); three effects at marks; between 0.16 and 0.82 two trails (C16 at bones 7 and 9); at 0.64 not about to land within 10 → 0xDF; stopped → 0xDF; FeatheryFlap → 0x15C | none | flag 0x36 is 4c's | none | – | – | the extra copy of the timer (matching artefact) |
@@ -79,7 +79,7 @@ No memory; L1: no `unknown_<offset>` of a 4c block touched (+0x184 is
 
 - **T1** U1's `SoloStateTables` gains `shock_sparks` (the particle
   script of C8), `wing_trail` (C16's record), `wing_whack_speed` (C18's
-  44-point curve) [preferred, Q-4dS4-3].
+  44-point curve) [fixed, Q-4dS4-3, P1-03: held in `StateTables::solo`, kazooie.md T3].
 - **T2 `LegSpringPhase { Leave = 0, WindUp = 1, Flap = 2, Hover = 3 }`**,
   **`HatchStage { Leave = 0, Sit = 1, Hatch = 2, GetUp = 3 }`**,
   **`DiePhase { Thrown = 0, Bounce = 2, Done = 3 }`**,
@@ -148,8 +148,8 @@ Option<(i32, f32, f32)>` (bone, angle, roll), so the hook stays under 60.
 
 | Original | Name | |
 |---|---|---|
-| N1 `bs/kaz/spring` | `states::kazooie::leg_spring` (the mapping's `feathery_flap` renamed: the state is entered by Z and A with ability 0x24, it is the leg spring; the feathery flap is S3's 0x15C) | preferred (Q-4dS4-5) |
-| N2 `bs/kaz/shock` | `states::kazooie::shock_jump` (the mapping's `leg_spring` renamed: the bounce on a shock spring pad and the high jump from it) | preferred (Q-4dS4-5) |
+| N1 `bs/kaz/spring` | `states::kazooie::leg_spring` (the mapping's `feathery_flap` renamed: the state is entered by Z and A with ability 0x24, it is the leg spring; the feathery flap is S3's 0x15C) | fixed (Q-4dS4-5, P4-17: the mapping edited at the port) |
+| N2 `bs/kaz/shock` | `states::kazooie::shock_jump` (the mapping's `leg_spring` renamed: the bounce on a shock spring pad and the high jump from it) | fixed (Q-4dS4-5, P4-17: the mapping edited at the port) |
 | N3 the others | `die`, `hatch`, `ow`, `springy_step_shoes`, `claw_clamber_boots`, `wing_whack` (the mapping's) | fixed |
 | N4 states | 0x101 `KAZOOIE_DIE`, 0xC6 `KAZOOIE_LEG_SPRING`, 0xC5 `KAZOOIE_HATCH`, 0xC3 `KAZOOIE_SHOCK_BOUNCE`, 0xC1 `KAZOOIE_SHOCK_JUMP`, 0x100 `KAZOOIE_OW`, 0x13A `KAZOOIE_OW_HEAVY`, 0x186 `KAZOOIE_SPRINGY_STEP_JUMP`, 0x188 `KAZOOIE_CLAMBER_WALK`, 0x187 `KAZOOIE_CLAMBER_IDLE`, 0xC2 `KAZOOIE_WING_WHACK`, 0xC4 `KAZOOIE_AIR_WING_WHACK` | preferred (Q-4dS4-4) |
 | N5 4c's flags and traits used here (names proposed to 4c) | flag 0x3D `CLAMBER_ATTACHED`, flag 0x36 `WING_WHACK_HITS`; trait 0x800 `WALL_WALK` | preferred |
@@ -192,8 +192,11 @@ U2's questions are the group's (in [kazooie.md](kazooie.md) §11):
 Q-4dS4-5 (the module names), Q-4dS4-9 (4c-6's wall-walk names: the
 state's entry calls `_3`, whose C15 sets the wall's collision mode 0xA,
 and the exit `_2`, collision mode 1; 4c-6 F17 names `_2`
-`enter_wall_walk` and `_3` `leave_wall_walk`: swapped; S4 calls them by
-4c-6's names until 4c-6 decides), Q-4dS4-4 (the names in N4, N5).
+`enter_wall_walk` and `_3` `leave_wall_walk`: swapped), Q-4dS4-4 (the
+names in N4, N5). Answered 2026-11-18: P4-17 (the mapping is edited to
+`leg_spring` and `shock_jump`), P2-99 (4c-6 swaps the names: `_3` is
+`enter_wall_walk`, `_2` is `leave_wall_walk`; F21 and the claw clamber's
+enter and exit call them so), P1-04 (the names (P) into 4c-3's block).
 
 Demands (each also in kazooie.md §11): on 4c-6 (`AbilitiesWorld`):
 `spring_puff_small`, `spring_puff_large`, `clamber_exit_point`,

@@ -39,8 +39,8 @@ player" is `main_player()` (4c), the zone's "height" its position's y,
 | C5 | `func_80800160_chbanjoctrl` (update) | w block +0x18 | 4c `main_player_present`, `player_position`; C6, C9, C16, C21, C22, C23, C24, C25, C28, C27 | none | – | states 1 to 12; others nothing | – |
 | C6 | `func_8080025C_chbanjoctrl` (C5, C18) | r block y, the height | C17; 4c `send_interrupt(0x91)` | none | – | – | [D] the actor as an `int` |
 | C7, C8 | `func_808002A4`, `func_80800360_chbanjoctrl` (C9) | – | bt_core `angle_difference_magnitude` | none | – | any angle | – |
-| C9 | `func_808003F8_chbanjoctrl` (C5) | r block y, lifecycle bit 20 | 4a `player_within_cylinder(D_808012B8 point, 0xC1C, -140, -250)`, `yaw_to_player`; 4c `is_stable`, `is_noticeable`, `send_interrupt_at_with_word(0x52, point, 1)`; bt_core `set_xz_direction_keep_y`; C8; with bit 20 C11 (the splash), without (Chilli Billi) wave 5 `hot_pool_steam(actor, 1.0)` | none | the launch point (R2) | – | the point table: ROM content |
-| C10 | `_chbanjoctrl_entrypoint_1` (C13: the effect of mode 4) | – | `send_interrupt(0x51)`; `hot_pool_steam` | none | the reply compared with 2 | – | – |
+| C9 | `func_808003F8_chbanjoctrl` (C5) | r block y, lifecycle bit 20 | 4a `player_within_cylinder(D_808012B8 point, 0xC1C, -140, -250)`, `yaw_to_player`; 4c `is_stable`, `is_noticeable`, `send_interrupt_at_with_word(0x52, point, 1)`; bt_core `set_xz_direction_keep_y`; C8; with bit 20 C11 (the splash), without (Chilli Billi) wave 5 `HotPoolWorld::steam_burst(actor, 1.0)` (P1-16) | none | the launch point (R2) | – | the point table: ROM content |
+| C10 | `_chbanjoctrl_entrypoint_1` (C13: the effect of mode 4) | – | `send_interrupt(0x51)`; `steam_burst` | none | the reply compared with 2 | – | – |
 | C11 | `func_80800544_chbanjoctrl` (C9, C12) | – | `transformation_of`; bt_audio sfx `play_script(position, script)`; 4c `func_800F7620` (the motor's rumble; `rumble`, no 4c name yet) | none | the rumble's floats passed as words [D] | – | the three sound scripts: ROM content |
 | C12 | `_chbanjoctrl_entrypoint_2` (C13: the effect of mode 5) | – | 4c `hit(player, 0xD, 3)`; C11 | none | – | – | [D] `main_player` called with the actor |
 | C13 | `func_80800638_chbanjoctrl` (C16) | r/w `ZoneLocal` | the rule's effect (C10, C12) | G1 | – | – | [D] the effect gets the actor through the register |
@@ -70,6 +70,7 @@ order). O8: none.
   state changed to 4 or 5 after the first update): the original calls
   through the zeroed words +0x24 and +0x50. Reachability: no writer of
   the state in this TU after the first update; a glitch candidate.
+  Domain (the case checks, Q-4dL8-5, P1-22): not reached as read.
 
 **Reproduced (R rows):**
 - **R1** C2: the mode is the yaw truncated to an `int` (the spawn's yaw
@@ -227,18 +228,22 @@ File `world/triggers/player_control_zone.rs`. No function over 80 lines
   alternative update `func_80105834`, the rotation) write +0x50 of this
   kind? If so the original's hook would be overwritten and the port must
   keep the word.
+  **Settled (2026-11-18, P3-19):** §E, Q-5c6-7 (a): the words +0x50 and +0x58 are 4a's neutral fields, each kind wrapping them in private views; the timer +0x58 goes through that accessor as planned; for +0x50 the rule's encoding in the neutral word is not applied (APPLY_C §3), so T3 keeps `rule` until it is.
+  **Answered (2026-11-18, APPLY_DECISIONS #16):** T3 keeps `ZoneLocal::rule` (the kind's own view of +0x24 and +0x50; no framework write of +0x50 for this kind is known, the check is 4a's, see the unchecked item below). If 4a's plan check finds such a write, the rule's index (none, the first, the second rule of T2) goes into the neutral word through a private view.
 - **Q-4dL8-16 (up-calls, continued).** (c) `_chhotwaterpoolbits_entrypoint_5`
-  (`environments::hailfire_peaks::hot_pool`): proposed
-  `TransitUpcalls::hot_pool_steam(&mut self, actor: ActorIndex, scale: f32)`
-  (on a triggers' up-call trait if 4b-1 prefers).
+  (`environments::hailfire_peaks::hot_pool`): `HotPoolWorld::steam_burst(
+  &mut self, actor: ActorIndex, scale: f32)`, the name L5 uses too.
+  **Answered (2026-11-18, P1-16):** `HotPoolWorld::steam_burst(actor, scale)` is the one name for `chhotwaterpoolbits_entrypoint_5` (R-up on the callee module's trait; `warps.md` §11).
 - **Q-4dL8-15 (continued, for 4b-1's triggers root).** A `ZoneTables`
   field (the two points, the three sound scripts) filled by the loader.
+  **Answered (2026-11-18, P4-04):** demand accepted; 4b-1 adds the leaves' state fields to its triggers root.
 - **Q-4dL8-20 (continued; narrowed).** 4c's names now used:
   `in_class_12`, `in_class_13`, `in_class_a`, `in_class_8`,
   `in_climb_state`, `in_first_person_family`, `shoes_worn`,
   `bounds_points_of`, `throw_from`. Still without a 4c name:
   `func_800F56AC` (the medium), `func_800F5D70` (the velocity),
   `func_800F7620` (the rumble); the interrupts 0x18, 0x51, 0x52, 0x91.
+  **Answered (2026-11-18, P4-08):** 4c adds the missing names under the proposed names (4c §5.1).
 - **The mapping entry (`ch/banjoctrl.c`), answered here:** modes 8, 9
   and 12 are described (§1, §7: a ceiling, a sink in medium 0x19, a
   sphere push while `in_first_person_family`); mode 7 throws the player

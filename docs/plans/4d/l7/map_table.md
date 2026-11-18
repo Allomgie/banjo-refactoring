@@ -33,8 +33,8 @@ through the `ManagerWorld` methods 4b-1 names (`map_record`,
 **Exceptions.** None (O6, O7, O9).
 
 **[D] forms.** C1's second argument changes nothing (both paths return
-null). C6 does not read its second argument (4b-1's `prepare_map` passes
-the entrance: Q-4dL7-13).
+null). C6 does not read its second argument; `ManagerWorld::prepare_map`
+takes the map only (Q-4dL7-13, P2-31).
 
 **G rows.**
 
@@ -42,10 +42,13 @@ the entrance: Q-4dL7-13).
   reads near address 0. Panic "map table: no record" (`None` record;
   DEVIATIONS row). Reachable through C6 for an unknown map, through the
   lifecycle's stored record, and through 4b-1's `change_map` when
-  progress flag 0x647 is set (Q-4dL7-12): glitch candidate.
+  progress flag 0x647 is set (Q-4dL7-12): glitch candidate. Domain
+  (Q-4dL7-11, -12, P1-22): unsettled; 9 maps with a set-up asset have no
+  row (0xA0, 0xE8, 0xF0, 0xF2, 0xF3, 0xF5, 0x149, 0x175, 0x184), and no
+  setter of flag 0x647 is in the C (the data-driven setters not walked).
 - **G-L7-3.** C4 for an unknown map (ARCHITECTURE §4.20 lists it): the
   original reads address 4. Panic "map table: map {map} has no level"
-  (DEVIATIONS row; same reachability).
+  (DEVIATIONS row, glitch candidate; same reachability and domain).
 
 ## 3. State (ids T)
 
@@ -138,18 +141,20 @@ N1 `MapTable`, `MapRecord`, `find`, `record`, `record_has`, `level_of`,
 
 - **Q-4dL7-13 (against 4b-1: `prepare_map`'s entrance).** The leaf's C6
   does not read it. Recommendation: 4b-1's `ManagerWorld::prepare_map`
-  takes the map only. Assumed: the trait keeps 4b-1's signature, the
-  leaf ignores the entrance (the doc says so).
+  takes the map only.
+  **Answered (2026-11-18, P2-31):** `ManagerWorld::prepare_map(map)` only (applied to 4b-1 by part A).
 - **Q-4dL7-14 (names of option 0x20 and the levels 0xF to 0x1F).** They
   select the per-player buffers (multiplayer and the split party). Names
   (P) until 4b-1's owner of `MapOptions` and the session's planners
   agree.
+  **Answered (2026-11-18, P2-137):** accepted as (P), named by behaviour until the owners name them.
 - **Q-4dL7-15 (`allocate_map_buffers`).** The port's
   `Arena::allocate_map_buffers(enlarge, scale)` takes the game's mode
   test as `enlarge`, which the original makes inside. The service
   method (R-lower) supplies it from the game's mode; the stub log shows
-  the original's one argument. Assumed: the owner's service method takes
-  the count only.
+  the original's one argument. The owner's service method takes the
+  count only.
+  **Answered (2026-11-18, P2-138):** accepted: the port's `allocate_map_buffers(enlarge, scale)` behind a service method that takes the count and supplies `enlarge` from the game's mode.
 
 ## 12. Checks
 

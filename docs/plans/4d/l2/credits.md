@@ -49,9 +49,9 @@ progress" is `D_80127610` (T35); "the phase" is the kind state (4a's
 | C121 | `chcredits_entrypoint_0`; C129 (with 0, 1) | w the progress | mode 0, start := the argument (`as u8`); C120; `set_progress_flag(0x650)`; `reset_cutscene_director`; `set_cutscene_map(C115(-1))`; `set_cutscene_id(0x8C)`; `request_cutscene_map` (unit 1) | none | the start `as u8` | none | 0, 1, 2 | – | – |
 | C122 | `chcredits_entrypoint_1`; wave 5 (mr_patch, dippy) | the progress | parade: C116(shot); else -1 | none | – | none | both | – | – |
 | C123 | `func_808002A4_chcredits`; C124, C131 | the shot | C128 with 2 at shot 0, else 3 | none | – | none | both | – | – |
-| C124 | `func_80800300_chcredits`; C129 | rw the shot | C117: C120; else map = C115(shot); shot + 1; not the current map: `start_cutscene_keeping_music(map, -1, -1)`; else `release_pod_camera`, C123 | none | – | none | each | – | – |
+| C124 | `func_80800300_chcredits`; C129 | rw the shot | C117: C120; else map = C115(shot); shot + 1; not the current map: `start_cutscene_keeping_music(map, None, None)` (Q-4dL2-14); else `main_release_pod` (L1's G15, P3-17), C123 | none | – | none | each | – | – |
 | C125 | `func_8080038C_chcredits`; C128, C129 | – | map 0x19C or 0x19D: replay: `gcfrontend` 10; else `warp_to(0x194, 0)` (L8) | none | – | none | each | – | – |
-| C126 | `func_808003E8_chcredits` [D: K&R]; C131 | – | `node_kind(node)`: 2: `start_fixed_camera(the marker word, 0, node, 0x814)`; 5, 6, 8: `start_node_camera(…, 0x834)` (L1, Q-4dL2-10) | none | – | none | each kind | – | – |
+| C126 | `func_808003E8_chcredits` [D: K&R]; C131 | – | `node_kind(node)`: 2: `main_enter_pod_with_fixed_camera(the marker word, None, node, 0x814)`; 5, 6, 8: `main_enter_pod_with_node_camera(…, 0x834)` (L1's G21 and G14; Q-4dL2-10, P3-17) | none | – | none | each kind | – | – |
 | C127 | `func_80800464_chcredits`; C128 | w block 0 (five lines) | parade: title ≥ 0: bank 0x1B86 + title, lines 0 and 1 (empty for a missing string); else both empty; line 2 := bank 0x1B88 + name bank, entry name entry. Credits: title ≥ 0: bank 0x1B68 + title, lines 0 and 1; else empty; lines 2 to 4 := bank 0x1B6F + shot, entries 0 to 2 | none | – | none | each mode; title < 0 | the strings by id | lines 3, 4 in the parade (left as they were) |
 | C128 | `func_80800710_chcredits` [D: K&R]; C123, C129, C131 | the phase | `play_animation(phase)`; by the new phase: 2: lifecycle 19 := 1, hold 1.0; 3: C127, timer 0.75; 4: bit 19 := 0, timer 10 on map 0x116 else 7; 5: timer 0.75; 8: C125; 6: hold 1.0 | none | – | none | each phase; 0x116 and not | – | – |
 | C129 | `func_80800800_chcredits`; update | the phase, timer, hold, alpha | `delta`; phases 3 to 5: the pad's buttons (`func_80015ECC(0)`), the second word 1: C119; by phase: 2: hold ≤ 0: C128(3), done; else hold −= dt. 3: timer ≤ 0: C128(4), alpha 0xFF; else timer −= dt, alpha := remap(timer, 0.75, 0, 0, 255). 4: timer ≤ 0: C128(5); else −= dt. 5: timer ≤ 0: C124, alpha 0; else −= dt, alpha := remap(timer, 0.75, 0, 255, 0). 7: `main_transition_active`: done; map 0x19C, 0x19D: `replace_progress_flag(0x650, false)`: C125; else C121(0) or C121(1). 6: hold ≤ 0: C128(8); else −= dt (falls into 8: nothing) | **two conversions** (`truncate_to_u32` of the remaps into the alpha) | the alpha's nine bits | none | each phase; timers at 0 and the band below | – | – |
@@ -150,6 +150,7 @@ the group is `ending_cutscene_runs`).
   the parade), but the only callers of C121 pass 0 or 1 (C129). Asked
   whether a caller outside the mapping (the save's ending or wave 5)
   passes 2; the plan keeps the branch.
+  **Answered (2026-11-18, P2-127):** keep the branch: it is defined code, and a caller outside the mapping may exist.
 
 ## 12. Checks
 

@@ -32,7 +32,7 @@ No stop point and no random draw in any row.
 | C6 | `func_80091EA8`; the free | C9 with `Released` | none | – | – |
 | C7 | `func_80091EF0`; 4d's `ba/sudie` (2) | – | `in_cutscene`; C9 with `Fired` without a cutscene, else with `AwaitingCutsceneEnd` | [D] no result | the stub true and false |
 | C8 | `func_80091F30`; the lifecycle's update | the byte | only if the byte is `AwaitingCutsceneEnd`: `in_cutscene`; without a cutscene C9 with `Fired` | – | the four states |
-| C9 | `func_80091F74` (the four above) | writes the byte; `Party::byte(DeathHandled)`, `set_byte` | for `Fired` only: if the party's byte is 0: the byte := 1, `messages::broadcast(Message 0x96, the slot)`, and if that answers 0 `StateMachineWorld::return_to_map(player)` (Q-4c3-3); then the store. **If the party's byte is not 0 nothing is stored**: the trigger keeps its state | the store of the trigger's byte lies after the calls | party byte 0 and 1; the broadcast's answer 0 and not 0 |
+| C9 | `func_80091F74` (the four above) | writes the byte; `Party::byte(DeathHandled)`, `set_byte` | for `Fired` only: if the party's byte is 0: the byte := 1, `messages::broadcast(Message 0x96, the slot)`, and if that answers 0 `TransitWorld::return_to_map(player)` (4b-1's; Q-4c3-3); then the store. **If the party's byte is not 0 nothing is stored**: the trigger keeps its state | the store of the trigger's byte lies after the calls | party byte 0 and 1; the broadcast's answer 0 and not 0 |
 | C10 | `func_80091FE4` (C7, C8) | – | `in_cutscene` | true without a cutscene | – |
 | C11 | `func_8009CC68` (20 callers) | `count`, the top request's kind | – | 0 for an empty stack | count 0 to 8 |
 | C12 | `func_8009CC18` (3; each after C11 answered not 0) | the top request | – | `None` unless the top request has a target; with `count` 0 the original reads before the block (the port panics) | count 1 to 8 |
@@ -130,8 +130,8 @@ block of message ids. Catalogue: `ControlMaskStack`, `DeathTrigger`,
 | F23 | `func_8009CF04` | `update_control_locks<W: SendBounds>(world, player)`, with the private `ControlLocks::in_force(&self) -> ControlLock` | ported (update step) | C19 |
 
 23 originals: 19 ported, 4 dropped. `DeathBounds` = `PlayersState +
-ActorWorld + CutsceneWorld + StateMachineWorld` (`TransitWorld` in its
-place if Q-4c3-3 is answered (a)). F8 and F9 are world functions although
+ActorWorld + CutsceneWorld + TransitWorld` (Q-4c3-3 (a): `return_to_map`
+is `TransitWorld`'s). F8 and F9 are world functions although
 they store a literal state, because they go through C9 as the original
 does; C9's calls happen only for `Fired`, so their bounds are never used
 at run time (preferred: a reviewer may ask for a block method
@@ -206,6 +206,8 @@ original's `default:`).
   or tested [O2].
 - **`ControlLocks::pop` as a block method:** the original makes the
   player invulnerable inside it (level 2).
+- **`StateMachineWorld::return_to_map`** (4c §5.2.1's first place, assumed
+  by this plan): Q-4c3-3 (a), the method is 4b-1's `TransitWorld`'s.
 
 ## 11. Open questions
 

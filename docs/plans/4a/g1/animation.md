@@ -2,6 +2,14 @@
 
 > **PROGRESS NOTE (group planner 4a-1; a resumed run starts here)**
 >
+> - **Answers applied (2026-11-18):** P2-04, P2-05, P2-06, P2-07, P2-08,
+>   P2-10, P2-11 (`thrown`, lifecycle bit 22), P4-01 (`taxi_flight`,
+>   `screen_edges_mut`, `screen_edge_factor`, `sprite_animation`), P1-16
+>   (the audio loop stays in `kit::audio`), P2-36 (nothing new); Q-g1-12
+>   checked: unreachable, the port panics (`expression.md`). Round 2: the
+>   `CubePropFlags` views for `kit::draw_2_5d` take group 2's names
+>   (`frame`, `marker_mirrored`; P4-08). Open: none of the catalog's.
+>   `cargo check` clean.
 > - **State:** all five plans of group 1 are written; the declarations of
 >   all five are in the scratch crate `workers/p4a/g1/src/` (`world.rs`,
 >   `animation.rs`, `body.rs`, `model.rs`, `expression.rs`,
@@ -139,7 +147,7 @@ controller; "no ctrl → X" is the result without one.
 | `D_80136D88` (11 × 0x14) | game state | `BodyState::shared_animations` (T8, T11) |
 | `D_80136BE8` (0x10) | game state | `KitState::stun_sound` (T10; presentation.md ports its users) |
 | `D_80136BF8` (0x118) | game state: a point buffer | `BodyState::shared_points: ModelPointsHandle` (the world registers the buffer; the adapter derives the handle from the block's address) |
-| `D_80136BC0` (0x28) | unknown: `kit::taxi` (wave 5) is the only user | `BodyState::unknown_taxi_block` (placeholder, L1: no 4a function touches it) |
+| `D_80136BC0` (0x28) | game state: `kit::taxi` and 4c-6's taxi pack | `BodyState::taxi_flight: TaxiFlight` (4c-6's type, `abilities::taxi_pack`; P4-01, Q-4c6-22) |
 | `D_80124400` (8 words, initialised), `D_80136D10` (0x78) | group 3's (`kit::custom_hits`, `kit::find`) | fields of `KitState` that group 3 declares; this unit only merges the accessor functions into them |
 | `D_80124740` (shared table, 12 × 8) | initialised data | ROM content: `SharedAnimationEntry` (T7), loaded by `bt_game`, read through `SharedAnimationTable` |
 | a kind's animation table | initialised data | ROM content: `&[AnimationEntry]` (T4), read through `AnimationWorld::animation_table` |
@@ -182,7 +190,7 @@ Declarations: `workers/p4a/g1/src/animation.rs` and `world.rs`, compiled.
 - **T10 `StunSound { position: Vec3, source: Option<SourceId>, placed:
   bool, users: i16 }`** (`D_80136BE8`).
 - **T11 `BodyState`** (`Framework::body`): `shared_animations`,
-  `shared_points`, `unknown_taxi_block`, `draw_offset: [f32; 2]`
+  `shared_points`, `taxi_flight` (P4-01), `draw_offset: [f32; 2]`
   (model_draw.md), `property_defaults` (model_draw.md). **T12
   `KitState`** (`Framework::kit`): `stun_sound`; group 3 adds its three
   blocks. The floor pool's spare record is in `FloorRecords`
@@ -210,6 +218,7 @@ Declarations: `workers/p4a/g1/src/animation.rs` and `world.rs`, compiled.
 
 | Word | Bits | View / setter | Meaning (evidence) |
 |---|---|---|---|
+| lifecycle | 22 | `thrown()`, `set_thrown(bool)` (P) | P2-11 (Q-4dS2-13): the throw sets it on the held actor (`bs/throw.c:65`, in the assembly bit 6 of byte +0x65 of `bsthrow_entrypoint_1`); `ch/pickups.c` reads and clears it; `kit::item_exchange` reads it (§4.2 of the interface plan) |
 | lifecycle | 16 | `shadow_on_floor()`, `set_shadow_on_floor(bool)` | the shadow kind sets it on itself when its floor is known and carries shadows; `update_shadow` reads it of the linked actor |
 | territory | 24 | stage F's `alternates()` | also: the vertex instance has two buffers |
 | | 23 | `current_buffer() -> u32` | which buffer is drawn (stage F flips it) |
@@ -244,8 +253,9 @@ Declarations: `workers/p4a/g1/src/animation.rs` and `world.rs`, compiled.
 | | 15 | `instance_is_tinted()` | the resources' set-up |
 
 `CubePropFlags` (group 2 declares, group 1 decides): `set_is_model(bool)`
-(bit 1, `set_model`), `sprite_frame() -> u32` (bits 15..11) and
-`is_flipped()` (bit 5), both for `kit::draw_2_5d`.
+(bit 1, `set_model`), `frame() -> u16` (bits 15..11) and
+`marker_mirrored()` (bit 5), both for `kit::draw_2_5d` (the names group 2
+decided, `g2/props.md`; P4-01, P4-08, 2026-11-18).
 
 `KindFlag` constants of group 1 (in `impl KindFlag`): `SHARED_POINTS`
 (0x2), `HAS_BONE_MATRICES` (0x20), `HAS_POINT_BUFFER` (0x40),
@@ -274,19 +284,30 @@ methods join the committed trait X.
   `AssetRef` (record Q-F13).
 - **Added to `EngineWorld`** (F3): `frame_time()`, `frame_counter()`,
   `matrix_stack_mut()`, `pose_cache_mut()`, `animation_settings()`,
-  `model_points(handle)`, `add_model_points`, `remove_model_points`.
+  `model_points(handle)`, `add_model_points`, `remove_model_points`;
+  `screen_edges_mut() -> &mut ScreenEdgeDirections` and
+  `screen_edge_factor() -> f32` (P4-01, Q-4dL7-4: L7's lifecycle stores
+  `bt_render::camera::screen_edges`' five directions there).
 - **Added to `ModelWorld`:** `asset_if_cached`, `asset_cached`,
   `hold_asset`, `texture_slot_of`, `asset_type`, `sprite_format_flags`,
   `model_section(model, Section)`, `model_vertices`,
   `model_has_hit_volumes` (provided, over `model_section`),
   `vertex_radii`, `max_horizontal_extent`, `vertex_bounds`,
   `vertex_centre_and_radius`, `hit_volumes`, `joint_position`,
-  `palette_colours`.
+  `palette_colours`; `sprite_animation(sprite) -> SpriteAnimation` (P4-01,
+  Q-4dL7-45: the sprite header's animation word and frame count, L7's T1;
+  the parser is `bt_assets::texture`'s).
 - **`AnimationWorld: ActorWorld + AnimationEvaluator`** (F2): the three
   accessors of the interface plan and `animation_table(&self, table) ->
   &[AnimationEntry]`.
 - **New service traits:** `ModelRenderWorld: PoseBuffers` (all of
-  `bt_render::model` but `points`), `SpriteWorld`, `SoundWorld`,
+  `bt_render::model` but `points`; with P2-04's
+  `set_player_pre_draw_hook(hook: fn(&mut Self, PlayerSlot), player)`,
+  P2-07's `mesh_group_vertex_count`, `run_leaf_kernel`, `visit_mesh`,
+  `run_bounce_kernel` for `_glid_entrypoint_0` to `_2`; a model's bone
+  overrides by `BoneOverridesRef` are `set_bone_override_weight` and
+  `add_bone_override`, P2-36), `PoseAccess: PoseBuffers` (P2-05:
+  `bone_pose_mut(pose) -> &mut BonePose`), `SpriteWorld`, `SoundWorld`,
   `ParticleWorld`, `GfxWorld`, `CheatWorld`, `DialogWorld`,
   `LightingWorld`. **Added to** `SpatialWorld` (`zone_volume_at`,
   `floor_below`, `last_hit_vertices`, `last_hit_colours`,
@@ -359,7 +380,7 @@ scratch crate; `W` bounds are `AnimationWorld` plus what the row names.
 | F35 | `func_80102190` | `Actor::freeze_animation(&mut self, freeze: bool)` (`set_animates(!freeze)`) | P | C33 |
 | F36 | `func_80102204` | `pose_vertices_now<W: ResourceWorld>(world, actor)` | P | C34 |
 | F37 | `func_8010262C` | `bone_overrides_of<W: ActorWorld + ModelRenderWorld>(world, marker: MarkerId, capacity: u32) -> Option<BoneOverridesRef>` | P | C35 |
-| F38 | `func_8010410C`, `func_80104118`, `func_80104124`, `func_80104130`, `func_8010413C` | fields `BodyState::unknown_taxi_block`, `KitState::stun_sound`, group 3's two fields, `BodyState::shared_points`, each with the function as `doc(alias)` | M (interface plan §5.4: no function survives) | C36 |
+| F38 | `func_8010410C`, `func_80104118`, `func_80104124`, `func_80104130`, `func_8010413C` | fields `BodyState::taxi_flight`, `KitState::stun_sound`, group 3's two fields, `BodyState::shared_points`, each with the function as `doc(alias)` | M (interface plan §5.4: no function survives) | C36 |
 | F39 | `func_80104148` | indexing `BodyState::shared_animations` (alias on the field) | M | C37 |
 | F40 | `func_8010DAE0` | `configure_shared<E>(controller, entry: &SharedAnimationEntry, settings: &AnimationSettings, rng)` | P | C38 |
 | F41 | `func_8010DC50` | `acquire_shared<W>(world, animation: SharedAnimation)` | P | C39 |
@@ -470,6 +491,9 @@ replace `reset_shared_animations`, `update_shared_animations`,
   not a vector; a struct with names (preferred).
 - **Returning the controller from `acquire`:** the borrow would keep the
   pool; the id is returned (O6).
+
+- **`BodyState::unknown_taxi_block: [u8; 0x28]`** (the placeholder): 4c-6's
+  `TaxiFlight` (P4-01, Q-4c6-22).
 
 ## 11. Open questions (ids Q-g1-…) — the group's list
 
@@ -582,6 +606,22 @@ assume the recommendation.
   mapping's note), with a row in DEVIATIONS; (b) panic. Recommended: (a)
   after a check of the ROM tables that every expression a speaker can
   get has a row.
+  **Checked (2026-11-18, §E's condition): unreachable; the port panics.**
+  The only writer of the expression is `func_800D527C`, called once
+  (`gc/zoombox.c:832`) with the zoombox's voice blip, chosen below the
+  box's count of voice points with a volume (`gc/zoombox.c:788` to
+  `:793`, the points loaded at `:1516` to `:1535`); a jingle portrait
+  sets none (`:777` to `:781`). The speaker is the box's portrait
+  (`:831`, `:1551`) and must equal the morph block's id
+  (`su/expressmorph.c:173`, set at `:275`), so the preset is the
+  portrait's; the key is the blip plus two (`core2/1EAEB40.c:33`, `:46`;
+  `su/expressmorph.c:174`). A script over the overlay data of the pinned
+  build (`workers/apply/A/qg112_check.py`) finds, for all 17 presets, a
+  row for every key their portrait's blips give. So the row before the
+  table is never read in play: the port panics (an access beside the
+  table) with the message in `expression.md` §2.1 and a DEVIATIONS
+  row ("unreachable: every portrait's voice keys have a morph row,
+  checked over the 17 presets").
 
 - **Q-g1-13. Who decodes the expression's three ROM tables:** in
   `expression.md` §11 (recommended: a decoder in the expression module,
@@ -607,8 +647,7 @@ assume the recommendation.
       matrices' id).
 - [x] No function over 80 lines; no signature over seven parameters.
 - [x] The repeated block has its helper (O7).
-- [x] Names: `unknown_taxi_block` is the one placeholder (L1: no 4a
-      function touches the bytes).
+- [x] Names: no placeholder left (`taxi_flight` since P4-01).
 - [x] Initialised data is ROM content with its table type; no values.
 - [x] No body, no formula, no quoted C.
 - [x] Ids, fixed/preferred, rejected forms.

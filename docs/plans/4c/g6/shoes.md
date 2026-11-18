@@ -38,7 +38,7 @@ No stop point, no wrap unless a row says so. Random draws: C26, C28 only.
 | C12 | `_16`, `_17`, `_18`, `_19`, `_20` (4d) | position, feet, speed | particle emitters (`func_800B53A4` with the code's ids), `func_800BABB8` with the overlay's effect records (ROM content); `_18`/`_19` the left and the right foot (`func_80092E08`, `E2C`) lowered by the code's offset; `_20` the speed mapped (`func_800F10B4`), `func_80090010`, a ground offset, `func_800BBCB8` | – | – |
 | C13 | `bashoessuck_entrypoint_0` (C16) | position | per probe of the table (eight, ROM content): `CollisionWorld::segment_hit` with the code's mask; the first normal steeper than the bound | `Some(normal)`; `None` (the C writes "up" into the caller's buffer, which C16 does not read) [O6, O4] | normal y at the bound ±1 ulp |
 | C14 | `bashoessuck_entrypoint_1` (4d) | position | **[D]** `func_8009C128(player)` without its out-pointer: the position lands in the caller's buffer; then 4d's `first_prop_with_id_near…` for prop id 0x16D at it, and the prop's position | O6: the point is the result (the position, or the prop's); **[D]** `s32` without `return`: the callers ignore it | prop found or not |
-| C15 | `bashoessuck_entrypoint_2`, `_3` (4d) | – | `func_800932CC(0)`, pitch ideal 0, roll ideal 0, collision mode 1; `_3`: collision mode 0xA | this order | – |
+| C15 | `bashoessuck_entrypoint_2`, `_3` (4d) | – | `func_800932CC(0)`, pitch ideal 0, roll ideal 0, collision mode 1; `_3`: collision mode 0xA (so `_3` enters the wall walk and `_2` leaves it, P2-99) | this order | – |
 | C16 | `bashoessuck_entrypoint_4` (4d, 73 lines) | path, position, yaw, pitch, roll | `func_80092BC4`; `func_800932CC`; off the path: the yaw ideal from the yaw and return; on it: `path_tangent`, C13; with a wall: `func_800932CC(1)`, grip := 1, then the tilt, pitch and yaw from the normal (§6) and the ideals; the yaw applied unless `func_80092BC4` | the float order as the C (R-4.5a) | normal y at 0.99 ±1 ulp; offset y 0; rotated x 0; yaw at 180 |
 | C17 | `bashoessuck_entrypoint_5` (4d) | grip, velocity, yaw | **[D]** `_9` without arguments (the player in the register); 4b cube search with the clamber ids (ROM content), prop position, `glsplinefind`, spline point at 1, the marker's id → clamber kind 1 or 2; the nearest spline point; near (squared distance below the bound): physics type 0x12, `set_path`, `enter_path_at`; else the yaw and height tests and `leave_path` | `false` at each failed test; the caller's point is not written back (§7) | grip >0; speed 1 ±; each test at its bound |
 | C18 | `func_80800008_bahold` (C19 to C22) | held | component 14 on iff held | – | – |
@@ -81,8 +81,8 @@ pub struct Shoes<W> {
     pub time: f32,                                            // +0x00: how long a worn pair lasts
     pub mode: ShoesMode,                                      // +0x04 (T22)
     pub alarm_muted: u8,                                      // +0x05 [O1 not proved: `_5` stores its argument]
-    pub on_change: Option<fn(&mut W, PlayerSlot, ShoesMode, ShoesMode)>, // +0x08 [O4]
-    pub on_update: Option<fn(&mut W, PlayerSlot, u8)>,        // +0x0C (4c's declaration)
+    pub on_change: Option<fn(&mut W, PlayerSlot, ShoesMode, ShoesMode)>, // +0x08 [O4] (P2-98)
+    pub on_update: Option<fn(&mut W, PlayerSlot, ShoesMode)>, // +0x0C (the mode typed, P2-98)
     pub clamber_kind: u8,                                     // +0x10 [O2: 1, 2 from C17; `_11` stores its argument]
     pub grip: f32,                                            // +0x14: the claw clamber boots' hold on a wall
 }
@@ -101,14 +101,14 @@ pub struct TalonTorpedo {
     pub mode: u8,                 // +0x0C [O2: `_6` stores its argument; 2 to 4 drain]
     pub time_left: f32,           // +0x10
     pub spin_angle: f32, pub spin_rate: f32, // +0x14, +0x18
-    pub motor_sound: SfxSourceId, // +0x1C (bt_audio)
+    pub motor_sound: SourceId,    // +0x1C (`bt_audio::sfx::SourceId`, P2-97)
 }
 /// T4. +0x84 (0x28 bytes).
 pub struct FlameBeam {
     pub origin: Vec3, pub direction: Vec3, pub length: f32, // +0x00, +0x0C, +0x18
-    pub emitter: EmitterRef,      // +0x1C (bt_render)
-    pub sound: SfxSourceId,       // +0x20 (a byte)
-    pub light: Option<LightRef>,  // +0x24 [O4: 0 is none]
+    pub emitter: EmitterId,       // +0x1C (`bt_render::particles::manager::EmitterId`, P2-97)
+    pub sound: SourceId,          // +0x20 (a byte; P2-97)
+    pub light: Option<LightId>,   // +0x24 [O4: 0 is none] (`bt_render::lighting::light_list::LightId`, P2-97)
 }
 /// T5. +0x88 (0x10 bytes). Non-generic, as 4c §3.2.
 pub struct Flamethrower {
@@ -121,10 +121,10 @@ pub enum FlameRaySource { Pair, Kazooie } // `bs/bkflamethrower`'s, `bs/kaz/flam
 ```
 
 T6: the ROM tables as named in §3 (`Vec` of records; the porter loads
-them with the overlay's other content). `EmitterRef`, `LightRef`,
-`SfxSourceId` are the lower crates' handles (stand-ins in `src/up.rs`;
-grep of `bt_render`, `bt_audio` found the handles' modules but no public
-type: Q-4c6-15). Catalogue: T1 to T5 (origin: the block), `ShoesMode`
+them with the overlay's other content). `EmitterId`, `LightId`,
+`SourceId` are the lower crates' existing handles (`bt_render::particles::manager::EmitterId`,
+`bt_render::lighting::light_list::LightId`, `bt_audio::sfx::SourceId`; P2-97, against the planner's new names;
+Q-4c6-15). Catalogue: T1 to T5 (origin: the block), `ShoesMode`
 constants (T22's), `FlameRaySource`, `FlameMode`.
 
 ## 5. Functions (ids F…)
@@ -152,7 +152,7 @@ WorldOptions`; `FlameBounds = PlayersState + PlayerStatesWorld + RenderWorld
 | F14 | `_20` | `turbo_dust<W>(world, player)` | ported | C12 |
 | F15 | `bashoessuck_entrypoint_0` | `wall_normal<W>(world, player) -> Option<Vec3>` | ported [O6] | C13 |
 | F16 | `bashoessuck_entrypoint_1` | `clamber_exit_point<W>(world, player) -> Vec3` | ported [O6, D] | C14 |
-| F17 | `_2`, `_3` | `enter_wall_walk<W>`, `leave_wall_walk<W>` | ported | C15 |
+| F17 | `_3`, `_2` | `enter_wall_walk<W>` (`_3`), `leave_wall_walk<W>` (`_2`) (P2-99: swapped; the trot's clamber calls `_3` on enter, `_2` on exit) | ported | C15 |
 | F18 | `_4` | `update_wall_walk<W>(world, player)`; helper `fn wall_angles(normal: &Vec3, offset: &Vec3) -> (f32, f32, f32)` (the tilt, pitch, yaw; private) | ported | C16 |
 | F19 | `_5` | `attach_to_clamber<W>(world, player, from: &Vec3) -> bool` | ported [D] | C17 |
 | F20 | `func_80800008_bahold` | `Carry::set_held(&mut self, …)` + component 14: `Player::set_carried(&mut self, held: Option<MarkerId>)` (level 2) | ported | C18 |
@@ -173,8 +173,8 @@ WorldOptions`; `FlameBounds = PlayersState + PlayerStatesWorld + RenderWorld
 68 entries: 5 dropped, 1 merged (F22), 62 ported. **New in 4d's
 `PlayerStatesWorld`** (R-up): `flame_ray(&mut self, player: PlayerSlot,
 source: FlameRaySource) -> (Vec3, Vec3)` (the two states' ray functions,
-`func_80800094_bsbkflamethrower` and `_bskazflamethrower`, become its
-arms; Q-4c6-11).
+`bsbkflamethrower_entrypoint_0` and `bskazflamethrower_entrypoint_0`, the functions whose address the phase setter hands to `start_flamethrower`, become its
+arms; S2 ports them; `func_80800094_*` are the phase setters, which an earlier note named wrongly; Q-4c6-11, P3-06).
 
 ## 6. The cut
 
@@ -245,6 +245,13 @@ arms; Q-4c6-11).
 - `alarm_muted` as `bool`: `_5` stores its caller's argument (O1 not
   proved).
 - Clearing the update hook in `init_shoes`: the original does not.
+- `EmitterRef`, `LightRef`, `SfxSourceId` as new handle names asked of the
+  owners (the planner's Q-4c6-15): overturned by P2-97 (the existing
+  `EmitterId`, `LightId`, `SourceId`).
+- `on_update`'s mode as a `u8` (4c's first declaration): typed `ShoesMode`
+  (P2-98).
+- `enter_wall_walk` for `_2`, `leave_wall_walk` for `_3` (the first pass's
+  order): swapped (P2-99).
 
 ## 11. Open questions (ids Q-4c6-…)
 
@@ -252,11 +259,13 @@ arms; Q-4c6-11).
   only, "the fields are group 6's"): `on_change: Option<fn(&mut W,
   PlayerSlot, ShoesMode, ShoesMode)>` at +0x08 is added here. Not a
   change of the interface's form; listed so the coordinator sees it.
+  **Answered (2026-11-18, P2-98):** `on_change` is added and the mode is typed `ShoesMode` in both hooks (T1); S4 follows.
 - **Q-4c6-11. The flamethrower's ray** (against 4c §3.2's non-generic
   `Flamethrower`, and a new 4d method). Options: (a) `FlameRaySource` enum
   and `PlayerStatesWorld::flame_ray` (4d ports its two functions as the
   arms); (b) `Flamethrower<W>` with `Option<fn(&mut W, PlayerSlot) ->
   (Vec3, Vec3)>`. Recommendation (a). Assumed (a).
+  **Settled (2026-11-18, P3-06):** (a); S2 ports `flame_ray`'s two arms (`bsbkflamethrower_entrypoint_0`, `bskazflamethrower_entrypoint_0`) through `PlayerStatesWorld::flame_ray`; the §5 note is corrected.
 - **Q-4c6-14. Demands:** on 4c-2: name `PlayerHandover::float_70` the
   talon torpedo's time (`torpedo_time`). On 4c-4: the path functions
   (`path_tangent`, `on_path`, `set_path`, `enter_path_at`, `leave_path`)
@@ -266,10 +275,12 @@ arms; Q-4c6-11).
   `func_800A0DB8` (the feet's model), `func_80092AD8` (bone overrides) as
   declared. On 4a: name lifecycle bit 23 (`follows_holder`) and behaviour
   bits 19 and 16 (U1 C4).
+  **Answered (2026-11-18, P4-08):** the names asked of 4c-2 and 4c-4 stand: `PlayerHandover::torpedo_time` (4c-2's N1) and the path functions as the interface names them; 4c-5's foot points and 4a's bits are their owners' (4a: part A).
 - **Q-4c6-15. The lower crates' handles** (`EmitterRef`, `LightRef`,
   `SfxSourceId`): the snapshot's `bt_render`/`bt_audio` have no public
   handle types for particle emitters, lights and sound sources yet.
   Recommendation: the owners name them; the plans use these names.
+  **Answered (2026-11-18, P2-97):** against the planner: the existing `bt_render::particles::manager::EmitterId`, `bt_render::lighting::light_list::LightId` and `bt_audio::sfx::SourceId` (T1 to T5, `eggs`, `egg_kinds`; the old choice is in §10).
 
 ## 12. Checks
 

@@ -566,7 +566,7 @@ default; the `nc/pod` function on it". No function is over 80 lines.
 | N5 | event results 2, 3, 4, 5, -1 | `CameraStep` |
 | N6 | `func_80101074`'s word | `PodReply` |
 | N7 | L3's names (`release_pod_camera`, `set_node_camera_value`, `pod_kind`, `set_pod_camera_type`, `set_dialog_camera_words`, `set_dialog_shot_values`/`_position`/`_vector`) | `main_release_pod`, `main_node_camera_passed`, `main_pod_owner`, `main_set_pod_camera_kind`, `main_set_dialog_shot`, `main_set_dialog_participant_box`/`_position`/`_rotation` |
-| N8 | 5c-6's `CameraWorldPlus` (`set_pod_pose`, `set_pod_field_of_view`, …, `open_pod`, `close_pod`, …) | `pod_mut(world, camera).set_pose(…)` etc. and the F names above (Q-4dL1-22) |
+| N8 | 5c-6's `CameraWorldPlus` (`set_pod_pose`, `set_pod_field_of_view`, …, `open_pod`, `close_pod`, …) | `pod_mut(world, camera).set_pose(…)` etc. and the F names above (Q-4dL1-22); by the entry points 5c-6 calls: `open_pod` F28, `close_pod` F29, `pod_shot_set` (ep18) F30 `pod_owner`, `run_pod_shot` (ep20) F32 `start_node_camera`, `frame_pod` (ep21) F37 `set_dialog_shot`, `run_pod_group_shot` (ep32) F33 `start_fixed_camera` (confirmed 2026-11-18) |
 
 ## 9. For the specification and the adapter
 
@@ -614,10 +614,16 @@ default; the `nc/pod` function on it". No function is over 80 lines.
   stays for the adapter and for wave 5 as
   `has_pod(camera) -> bool`. Options: (a) as written; (b) keep handles.
   Recommendation (a). Assumption: (a).
+  **Answered (2026-11-18, P2-44):** (a): `Camera::pod: Option<Box<Pod>>`
+  replaces `PodRef` and `PodStateRef`, with `create_pod` and `free_pod`
+  (4b-3 applies its part).
 - **Q-4dL1-21 (author).** `PodCameraKind` narrowed to 0 to 3 (O5):
   `capod_8`'s 39 callers pass 0 or 1, the pod's own calls 0 to 3; no
   table, no pointer reaches it. A value outside panics. Recommendation:
   as planned.
+  **Answered (2026-11-18, P2-125):** accepted: `PodCameraKind` is narrowed
+  to 0 to 3 with a panic outside; the callers pass literals and no table or
+  pointer reaches it.
 - **Q-4dL1-22 (answer to 5c-6's demand, D3).** 5c-6's `CameraWorldPlus`
   pod methods are this unit's F14 to F17, F24, F18, F27 and the start/
   enter functions; `pod_of(Option<CameraRef>) -> PodRef(u32)` becomes
@@ -626,14 +632,24 @@ default; the `nc/pod` function on it". No function is over 80 lines.
   F32, F22 and F34 by their C (ncpod 16, 17, 18, 20, 21, 32 per 5c-6's
   list; 5c-6 checks its numbering against §8 N8). Recommendation: 5c-6
   adopts these names.
+  **Answered (2026-11-18, P2-165):** 5c-6 adopts this unit's names
+  (§8 N8); the pod's methods stay `Pod` methods and free functions here.
+  **Corrected (2026-11-18, part A's request):** by the entry points the
+  question lists, `pod_shot_set`, `frame_pod` and `run_pod_group_shot`
+  are F30, F37 and F33 (not F37, F22 and F34); §8 N8 has the mapping.
 - **Q-4dL1-26 (demand on stage F).** The dialog camera hands its own
   block as the reply pointer of event 0xAC (`PodReply::DialogCamera`);
   stage F's `ReplyRef` has only `Marker`. Options: (a) a new
   `ReplyRef::DialogCamera(CameraRef)`; (b) the receivers (wave 5) get
   no pointer and the plan records it. Recommendation (a).
+  **Settled (2026-11-18, P3-20):** covered by §E (D1's typed `ReplyRef`
+  variants, one per reference type): stage F adds
+  `ReplyRef::DialogCamera(CameraRef)` in its tail (P4-02).
 - **Q-4dL1-27 (demand on L3).** L3's `leave_for_mode` is "no caller in
   the game", but the pod's F20 calls it for owner 6 (with a third word
   it ignores). Recommendation: L3 drops the remark; no signature change.
+  **Answered (2026-11-18, P4-14):** applied: L3's `camera.md` drops the
+  remark; no signature change.
 
 ## 12. Checks
 

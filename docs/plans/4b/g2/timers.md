@@ -12,7 +12,7 @@ slot's gate bits). It counts the game's frame time down to 0, then calls
 its expiry hook once and stops; its displayed value (whole steps of a
 maximum) goes to the HUD counter of the slot. Timers with tick sounds
 play a rising tick between 5 and 1 seconds and an alarm below 1. Shape:
-the state struct `Timers<W>` (S9), free functions generic over the
+the state struct `Timers` (S9), free functions generic over the
 world.
 
 ## 2. Contract (ids C)
@@ -59,18 +59,56 @@ candidate. G17: enabling a timer 128 times wraps its count negative
 | T3 | `D_8011AA30` (9 × 6 bytes, ROM) | `Timers::config` | ROM content, loaded by the adapter (as `collision_resolve.md`'s `SurfaceKinds`) |
 | T4 | `D_8011AA68` (ROM) | the alarm's sound preset, passed to the sound call | ROM content (`TIMER_ALARM_PRESET` names the address) |
 
+**The `TimerExpiry` ids (2026-11-18, APPLY_DECISIONS #15).** One number
+per function the original stores as a timer's expiry hook: the callers of
+F13 (`func_800CE928`) that pass a function, found by grep in the decomp
+(the other calls pass none). The plan that ports the function declares
+the constant with this number (`pub const AIR_RAN_OUT: TimerExpiry =
+TimerExpiry(1);`) and `bt_game`'s `run_timer_expiry` maps it back; 0 is
+not used (no hook is `None`). The names are (P), from the kinds' files.
+
+| Id | Function | Caller of F13 | Name (P) | Owner |
+|---|---|---|---|---|
+| 1 | `func_800CF734` | `core2/1EA78C0.c:786`, `:926` | `AIR_RAN_OUT` (named) | 4c-2 `air.md` F13 |
+| 2 | `_chdinoswitches_entrypoint_4` | `ch/dino/switches.c:204`, `:211` | `DINO_SWITCH` | the plan of the dino switches |
+| 3 | `_chwaspstatue_entrypoint_0` | `ch/waspstatue.c:82` | `WASP_STATUE` | the plan of the wasp statue |
+| 4 | `_chpotogoldgame_entrypoint_0` | `ch/potogoldgame.c:250` | `POT_O_GOLD_GAME` | the plan of the pot-of-gold game |
+| 5 | `_chpotogoldbits_entrypoint_1` | `ch/potogoldbits.c:218` | `POT_O_GOLD_BITS` | the plan of the pot-of-gold bits |
+| 6 | `_chfactorymagnet_entrypoint_0` | `ch/factory/magnet.c:452` | `FACTORY_MAGNET` | the plan of the factory magnet |
+| 7 | `_chfactoryempspell_entrypoint_0` | `ch/factory/empspell.c:554` | `FACTORY_EMP_SPELL` | the plan of the factory's spell |
+| 8 | `_chdiggerboss_entrypoint_2` | `ch/digger/boss.c:2167` | `DIGGER_BOSS` | the plan of the digger boss |
+| 9 | `_chwaterfallgrill_entrypoint_0` | `ch/waterfall/grill.c:61`, `:67` | `WATERFALL_GRILL` | 5a-1 `arch_grill.md` C14, C15 |
+
+(Paths under the decomp's `src/overlays/` for `ch/`, `src/` for
+`core2/`.)
+
 ```rust
 //! `bt_game::subsystems::timers` (plan `timers.md`).
 use crate::iface::types::{HudItem, TimerSlot};
 use crate::standins2::*;
 
-/// T5 [fixed by the interface; Q-4b2-29]. The expiry hook and its argument.
-pub type TimerExpiry<W> = (fn(&mut W, TimerSlot, i32), i32);
+/// T5 [fixed, Q-4b2-29, P3-21: §E Q-5a1-9 (b)]. The expiry hook as an id:
+/// the core stores it, `bt_game` maps it to its function (as the kinds'
+/// registry does) through `TimerWorld::run_timer_expiry`, and a kind
+/// compares ids, not `fn` pointers. The owners of the functions declare
+/// the ids (4c-2's `air_ran_out`, 5a-1's waterfall grill) with the
+/// numbers of the plan's id table (APPLY_DECISIONS #15; 0 is not used).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct TimerExpiry(pub u16);
 
-/// S9 [fixed: the interface's slots and two sound bytes; the ROM table].
-pub struct Timers<W> {
+/// The expiry and its argument (+0x18, +0x1C).
+pub type TimerExpiryCall = (TimerExpiry, i32);
+
+/// The call of an expiry (R-up on `TimerWorld`; `bt_game` implements it).
+pub trait TimerExpiryWorld {
+    fn run_timer_expiry(&mut self, expiry: TimerExpiry, slot: TimerSlot, argument: i32);
+}
+
+/// S9 [fixed: the interface's slots and two sound bytes; the ROM table;
+/// no longer generic, the hook being an id (P3-21)].
+pub struct Timers {
     /// T1.
-    pub slots: [Timer<W>; 9],
+    pub slots: [Timer; 9],
     /// T2: the handle of the alarm sound (0 none).
     pub alarm_sound: u8,
     /// T2: the tick loop plays.
@@ -80,7 +118,7 @@ pub struct Timers<W> {
 }
 
 /// T6 [fixed]. One timer (0x20 bytes).
-pub struct Timer<W> {
+pub struct Timer {
     /// +0x00, +0x04: seconds left, and before this frame's step.
     pub time: f32,
     pub previous_time: f32,
@@ -101,7 +139,7 @@ pub struct Timer<W> {
     /// +0x16: a tick or the alarm played in the last update.
     pub sounds_active: bool,
     /// +0x18, +0x1C.
-    pub on_expiry: Option<TimerExpiry<W>>,
+    pub on_expiry: Option<TimerExpiryCall>,
 }
 
 /// T7 [fixed]. A slot's row of `D_8011AA30`.
@@ -193,11 +231,11 @@ dropped 0; one helper.
 pub use crate::iface::traits::TimerState; // interface F9
 
 /// What this unit needs.
-pub trait TimersEnv: TimerState + TimerCalls {}
+pub trait TimersEnv: TimerState + TimerCalls + TimerExpiryWorld {}
 
 /// F1. G16 outside 0 to 8.
-pub fn timer<W: TimerState>(world: &W, slot: TimerSlot) -> &Timer<W> { todo!() }
-pub fn timer_mut<W: TimerState>(world: &mut W, slot: TimerSlot) -> &mut Timer<W> { todo!() }
+pub fn timer<W: TimerState>(world: &W, slot: TimerSlot) -> &Timer { todo!() }
+pub fn timer_mut<W: TimerState>(world: &mut W, slot: TimerSlot) -> &mut Timer { todo!() }
 /// F2. The display on the slot's counter.
 pub fn show_timer_value<W: TimersEnv>(world: &mut W, slot: TimerSlot) { todo!() }
 /// F3. The time that the display stands for (linear in the maxima).
@@ -221,8 +259,8 @@ pub fn enable_timer<W: TimerState>(world: &mut W, slot: TimerSlot, enable: bool)
 /// F12. Time, previous and maximum time; the three displays; no hook; no gated sounds.
 pub fn start_timer<W: TimerState>(world: &mut W, slot: TimerSlot, time: f32, display: i16) { todo!() }
 /// F13, F14.
-pub fn set_timer_expiry<W: TimerState>(world: &mut W, slot: TimerSlot, expiry: Option<TimerExpiry<W>>) { todo!() }
-pub fn timer_expiry<W: TimerState>(world: &W, slot: TimerSlot) -> Option<fn(&mut W, TimerSlot, i32)> { todo!() }
+pub fn set_timer_expiry<W: TimerState>(world: &mut W, slot: TimerSlot, expiry: Option<TimerExpiryCall>) { todo!() }
+pub fn timer_expiry<W: TimerState>(world: &W, slot: TimerSlot) -> Option<TimerExpiry> { todo!() }
 /// F15. Time and previous time (the maximum raised to it), then F4.
 pub fn set_timer_time<W: TimersEnv>(world: &mut W, slot: TimerSlot, time: f32, skip_hud: bool) { todo!() }
 /// F16. Both displays (the maximum raised to it), then F3.
@@ -235,7 +273,7 @@ pub fn timer_display<W: TimerState>(world: &W, slot: TimerSlot) -> i16 { todo!()
 pub fn timer_running<W: TimerState>(world: &W, slot: TimerSlot) -> bool { todo!() }
 pub fn timer_expired<W: TimerState>(world: &W, slot: TimerSlot) -> bool { todo!() }
 /// F22. Enabled and the time went from at least `threshold` to below it this step.
-pub fn crossed_time<W>(timer: &Timer<W>, threshold: f32) -> bool { todo!() }
+pub fn crossed_time(timer: &Timer, threshold: f32) -> bool { todo!() }
 /// F23.
 pub fn timer_crossed_time<W: TimerState>(world: &W, slot: TimerSlot, threshold: f32) -> bool { todo!() }
 /// F24. Enabled and the display went from above `value` to `value` or below.
@@ -288,7 +326,9 @@ File `subsystems/timers.rs`. The rest of `1EA78C0.c` (the prop triggers,
 
 ## 10. Considered and rejected
 
-- `Vec<Timer<W>>`: the count is fixed (nine).
+- `Vec<Timer>`: the count is fixed (nine).
+- A `fn` hook compared by address (Q-4b2-29 (a)): rejected by P3-21 (§E
+  Q-5a1-9 (b)); the id of T5.
 - One state for `paused` and `held`: they are separate bytes with
   separate setters and lifetimes.
 
@@ -303,8 +343,21 @@ File `subsystems/timers.rs`. The rest of `1EA78C0.c` (the prop triggers,
   to its function (5a-1's recommendation). Recommended (b) for the
   identity, with the call through the content's registry; the interface
   owner decides.
+  **Settled (2026-11-18, P3-21):** covered by §E's answer to Q-5a1-9 (b):
+  the `TimerExpiry` id of T5, mapped by `bt_game` to its function
+  (`TimerExpiryWorld::run_timer_expiry`); `Timer` and `Timers` lose their
+  `W`; 4c-2's air timer uses it (`air_ran_out`). The adapter maps the
+  hook's address to the id (the table of the expiry functions).
 - **Q-4b2-30 (names, demand on 4b-4).** `func_800D284C` is used here to
   hide the counter (Q-4b4-8's `hide_counter`); this plan calls it so.
+  **Answered (2026-11-18, P2-28):** (a): the interface renames
+  `counter_shown` to `hide_counter`; this plan calls it so.
+
+**Demands applied (2026-11-18, P4-05: Q-4dT3-9).** `TimerSlot::GOLIATH`
+(2) is added to the interface's `TimerSlot` (4d T3's Golden Goliath);
+`TimerWorld` gets by R-up `enable_timer`, `start_timer`,
+`timer_display`, `timer_running`, `timer_expired` (F11, F12, F19 to
+F21 with the world as `self`).
 
 ## 12. Checks
 

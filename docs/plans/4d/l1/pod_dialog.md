@@ -36,7 +36,7 @@ functions that call the world or send events take `(world, camera)`
 | C7 | `func_80801058`, `_1` (pod F25) | r `rebuild_pending`, `state` | C5, C10 | as C5 | – | none | – | – | – |
 | C8 | `func_808012A0`, `func_80801310`, `func_808017F4` (C5, C11) | w start pose, start look point, `path[0]`, `path_rotations[0]` and `[9]` | pod `player`; `in_climb_state`, `in_first_person_class`; unit 4 `player_camera_pose` or root `camera_pose(camera_of(player))`; C9 | none | – | none | – | – | – |
 | C9 | `func_808023B4`, `func_80801DB8`, `func_80801E78`, `func_80801F88`, `func_80802048`, `func_8080230C` (C8) | rw `path[9]`, focus, look point (shot 8), start look point | shot 9: root `select_node(node)`, unit 5 `node_position`, `node_rotation`; bt_core helpers, `ray_hits_sphere` | none | `node` the byte | none | shots −1 to 9; others: only the clearance | – | the rotation read for shot 9 into a local (never used) |
-| C10 | `func_808015CC` (C7) | r movement, progress, speed; w speed, progress, view pose | bt_core `remap`, `delta`, `parameter_after_arc_length` (closure: `catmull_rom_derivative`), `catmull_rom_position`; pod F21 (0x58); C5; pod `set_pose`, `set_field_of_view(40)` | **V7: a movement outside 0 to 2 reads two undefined locals** (asm: stack slots) | – | none | movement 0, 1, 2 from callers' modes (L3 passes 100 in a function without caller) | – | – |
+| C10 | `func_808015CC` (C7) | r movement, progress, speed; w speed, progress, view pose | bt_core `remap`, `delta`, `parameter_after_arc_length` (closure: `catmull_rom_derivative`), `catmull_rom_position`; pod F21 (0x58); C5; pod `set_pose`, `set_field_of_view(40)` | **V7: a movement outside 0 to 2 reads two undefined locals** (asm: stack slots) | – | none | movement from callers' modes: data-driven (the dialog texts' camera codes, ROM; walked: 0 and 1 only, §9 V7); L3 passes 100 in a function without caller | – | – |
 | C11 | `_4` to `_8` (pod F38 to F41; `su/mole` for `_8`) | `_4`: box per value changed by more than 10, radius, `moved`; `_5`: position if farther than 10, `moved`; `_6` rotation; `_7` side; `_8` node, returns 5 | `_5`: bt_core `within_distance` | V8: participant outside 0/1 | `_8` node as `u8` | `as u8` | participants 0/1 (all callers, grep); side −1, 0, 1 | – | – |
 | C12 | `_9` (pod F37) | w `moved` 0, shot, movement; `rebuild_pending` | C8's F17 on the first shot; `main_player_send_interrupt_with_value(100, mode << 16 | shot)`; for shot 0 with mode 1 or shot 7: pod F21 (0x58), C5 (`Holding`) unless 4 | none | shot stored as `s8`, mode as `u8` | the shift (`wrapping_shl`) and the stores (`as i8`, `as u8`) | shots from L3's codes and wave 5; modes 0, 1, 100 | – | – |
 | C13 | `_10`, `_11` (`bs/firstp`; L3) | – | – | none | – | none | query 0, 1; packed: shot low, mode high | – | – |
@@ -371,7 +371,14 @@ centre is on one side, at most ten times".
   player-state tests, `player_camera_pose`, `camera_pose`, the node
   getters, `delta`.
 - **Panics (DEVIATIONS rows):** V7 "dialog camera: movement without
-  speeds" (glitch candidate: L3's only caller with 100 has no caller);
+  speeds" (glitch candidate, Q-4dL1-32 (a)). The row states the walked
+  domain (O5): the movement is data-driven (the dialog camera's variant
+  from the camera codes of the dialog texts, ROM, and literal codes at
+  `func_800C01A8`'s callers); the ROM walk of the case check (1,692
+  dialog assets, 1,298 camera lines) finds no code from 50 to 99, so the
+  movement is 0 or 1 in play; the only source of 100,
+  `gcdialogcamera_entrypoint_2`, has no caller (`CASE_CHECKS_W4.md`,
+  Q-4dL1-32);
   V8 "dialog camera: participant out of range" (the C writes into the
   next fields).
 - **ROM content:** `DialogFramingSteps` read once at start-up with the
@@ -388,13 +395,20 @@ centre is on one side, at most ten times".
 - **Q-4dL1-32 (author).** V7: the speeds of a movement outside 0 to 2 are
   stack garbage (asm). Only L3's `gcdialogcamera_entrypoint_2` passes 100,
   and it has no caller. Options: (a) panic per the rule; (b) treat as
-  `CUT`. Recommendation (a). Assumption (a).
+  `CUT`. Recommendation (a).
+  **Answered (2026-11-18, P1-22):** (a): panic with the unique message of
+  V7 and a DEVIATIONS row marked as a glitch candidate, stating the walked
+  domain (the ROM's camera codes give 0 and 1 only; §9 V7).
 - **Q-4dL1-33 (demand on 4b-3, R-field; see `modes.md`).** The table
   `DialogFramingSteps` joins the leaves' ROM tables in `Cameras`.
+  **Answered (2026-11-18, P4-06):** 4b-3's plan takes
+  `DialogFramingSteps` into `Cameras` (applied by the 4b-3 plan's editor).
 - **Q-4dL1-34 (correction to the interface plan F3).** The pod's dialog
   entries are: `_9`/`_10`/`_11` participant box/position/rotation, `_7`
   shot and mode, `_12` side (L3's names "shot values/position/vector"
   read the participants as shots).
+  **Answered (2026-11-18, P2-104):** L1's names hold (`pod.md` N7); L3
+  renames its calls, and the interface's F3 rows are corrected.
 
 ## 12. Checks
 

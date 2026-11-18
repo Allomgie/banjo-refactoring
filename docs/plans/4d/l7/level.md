@@ -140,11 +140,15 @@ N1 `update_return_point`, `note_level_entry`, `Levels::rule`,
 - **Q-4dL7-16 (level names).** The levels 0xD, 0x19 and 0x1A and the
   feature bits have no names in the decomp or the plans. Names (P) by
   behaviour; whoever names `LevelId`'s values renames them.
+  **Answered (2026-11-18, P2-137):** accepted as (P), named by behaviour until `LevelId`'s owner names them.
 - **Q-4dL7-17 (against 4b-1: `set_level_from_map`).** `map_table.md`'s
   `prepare_map` calls it, and 4b-1's own `load_map` may: a new
-  `ManagerWorld` method. Assumed: added.
+  `ManagerWorld` method.
+  **Answered (2026-11-18, P4-04):** `set_level_from_map` is added to `ManagerWorld` (applied to 4b-1 by part A).
 - **Q-4dL7-18 (`last_entered` as `i8`).** Stored as a signed byte, read
   by the pause menu (L4). Kept raw until L4's plan says how it reads it.
+  **Answered (2026-11-18, P4-14):** kept `i8` as stored; L4's `pause_menu.md` (§7, `func_808011BC`) now says that the pause menu reads it as an unsigned byte (`as u8`, zero-extended) and compares it with its table's signed halfword level.
+  **Answered (2026-11-18, APPLY_DECISIONS #18):** the read is unsigned, as the oracle build loads the byte and `pause_menu.md` says; P4-14's "a signed byte" does not change it.
 
 ## 12. Checks
 

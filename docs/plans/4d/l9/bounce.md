@@ -324,16 +324,18 @@ is returned" is F7's result; the one-shot speed factor reset to 1.0 is
 
 - **Q-4dL9-16 (demand on 4b-2: `Physics::bounce`).** The leaf state
   `BounceSpawner` (T21) as a field of `Physics`, the accessors through
-  `PhysicsState` (4b §3.1). Assumed: so.
+  `PhysicsState` (4b §3.1).
+  **Answered (2026-11-18, P4-05):** demand accepted; 4b-2 adds `Physics::bounce: BounceSpawner`.
 - **Q-4dL9-17 (against L8's name of the follower's +0x1C).** The bounce
   writes the start height into the follower's float +0x1C and reads it
   back as the height after each contact (`FOLLOWS_PATH` rows); L8 named
   it `animation_duration`. Options: (a) the bounce uses the field under
   L8's name and says so (5-0 §4.1's rule for actor floats); (b) a second
-  view. Recommended (a). Assumed (a).
+  view. Recommended (a).
+  **Answered (2026-11-18, P2-144):** (a): the bounce uses L8's name `animation_duration` and says so.
 - **Q-4dL9-18 (demand on stage F / 4a g1).** `PresentationFlags::set_bounces(bool)`
   (the spawn sets bit 3, C17 clears it); stage F has only the view.
-  Assumed: so.
+  **Answered (2026-11-18, P4-02):** demand accepted; stage F's tail adds the setter.
 - Q-4dL9-4 (in `combat.md`) carries the renames of entries 2, 3, 5, 10.
 
 ## 12. Checks

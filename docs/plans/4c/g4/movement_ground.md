@@ -34,19 +34,19 @@ result record returned.
 | C2 | `func_800C5E14` (by C5) | the found flags, the heights | – | no water: airborne; water but no floor: swimming; water below the floor: airborne; the depth (water minus position) below -20: airborne, above 100: swimming, else grounded | depth exactly -20 and 100, one ulp either side; water exactly at the floor |
 | C3 | `func_800C65E0` (4b-2's `refresh_tracker`, through Q-4c4-2) | the whole tracker | C1; 4b-2 `probe` (the long probe, water surfaces), then C6, C7 or C8 by mode | the found flags move to the previous ones and are cleared; in mode 1 or with the timer not 0: the timer is decremented, **wrapping from 0 to 255** (`wrapping_sub`; mode 1 with the timer 0 reaches it), a long probe down for water, the mode 3 or 2 by its result; then the mode's step; last the previous position := position | mode 1 with timer 0 (the wrap); timer 1; each mode |
 | C4 | `func_800C5EB8`, `func_800C5F40`, `func_800C5F8C`, `func_800C5FCC`, `func_800C6038` (the steps) | the floor's or the water's fields | with a triangle: 4b-1 `last_hit_vertices`, `last_hit_colours`, 4b-2 `copy_triangle` (pure, direct) | floor: found := 1, then flags, reserved, height, owner, normal (the stores' order is not observable: no call between them can stop); no floor: the height `NO_FLOOR_HEIGHT`, the normal `NO_FLOOR_NORMAL` (ROM content, T3); water: a fixed height replaces the probe's, the triangle and flags only with a hit, found := 1, height | with and without a triangle; fixed water on and off |
-| C5 | `func_800C6060` (C3, mode 2) | as C4 | `ProgressWorld::progress_flag(AIRBORNE_WATER_PROBE)`, 4b-2 `probe_in_steps` up to four times, C4, C1 | with the flag: a water probe from the fall since the last frame (at most 150) plus 10 down to 5 below; then the floor probe; no floor: no floor (and no water unless found, then grounded if below the surface); a water surface hit: the water stored, grounded if the floor is below the water and the player too, a second floor probe that skips water; a hit facing down that is not two-sided: a probe from just below it; else the floor, then grounded if water was found, else no water | the flag on and off; each branch; the fall exactly 150 |
+| C5 | `func_800C6060` (C3, mode 2) | as C4 | `ProgressWorld::progress_flag(GameFlag::START_UNDERWATER)`, 4b-2 `probe_in_steps` up to four times, C4, C1 | with the flag (`GameFlag::START_UNDERWATER` (P), 0x6B5; P1-08): a water probe from the fall since the last frame (at most 150) plus 10 down to 5 below; then the floor probe; no floor: no floor (and no water unless found, then grounded if below the surface); a water surface hit: the water stored, grounded if the floor is below the water and the player too, a second floor probe that skips water; a hit facing down that is not two-sided: a probe from just below it; else the floor, then grounded if water was found, else no water | the flag on and off; each branch; the fall exactly 150 |
 | C6 | `func_800C6320` (C3, mode 3) | as C4 | `probe_in_steps` twice, C4, C2, C1 | the floor probe (water skipped) stores only a hit facing up; the water probe 50 above and below the last surface; the mode from C2 unless it stays 3 | hit normal y exactly 0 |
 | C7 | `func_800C6420` (C3, mode 4) | as C4, `keep_water` | `bt_core::time` frame parity (`func_8001210C(1)`, Q-4c4-5), `probe_in_steps`, C4, C2, C1 | more than 120 above the floor: the floor and the water are probed on alternate frames, the other keeps its previous found flag; the water probe 140 above and below; a miss right after a hit keeps the water once (`keep_water`) | height above floor exactly 120; both parities |
 | C8 | getters `func_800C6704`, `670C`, `673C`, `6744`, `674C`, `6754`, `675C`, `6784`, `67C8`, `67D0`, `67D8`, `67E0`, `67E8`, `67F0`, `67F8`, `6840` (callers: the collision block, 4b-2's mover) | read | – | `670C`: the water's found flag, but 0 when the height is `NO_WATER_HEIGHT` (the one test of the sentinel, O4 below); `6784`: with `wading_floor` not 0 the floor is raised to 15 below the water surface | height equal to the raised limit |
 | C9 | setters `func_800C68A0`, `68AC`, `68CC`, `68D4`, `68DC`, `68E8` | write | – | `68AC` copies from the caller's second argument, which its definition omits [D]; `68D4` stores the low byte as it comes [O1]; `68E8`: switching the fixed water off while it was on restarts the search (timer 1); the height only when on; then the flag | on to off, off to on |
 | C10 | `func_800C5A38` (by `collision`'s init), `func_800C5B84` (restart, by `collision`) | the whole tracker | C1 | every field as listed in T1's doc, the mode 0, then C1 with 1 | – |
 | C11 | `func_800A10A0` (the lifecycle) | the water state; the tracker's water height (`collision`), `below_water` (`collision`), the position's y, the vertical velocity, `stable` (`collision`) | C12, `LifecycleWorld::movement_class`, `Player::is_stable` | `below` with a hysteresis of ±2 around the surface minus `surface_offset`; entering below at a vertical speed under -40: the splash; `dived` := 1 when `below`, else 0 when stable or the class is 5 or 10; `contact` := the collision's stable byte, as it is | y exactly at surface ±2; speed exactly -40; classes 5, 10 |
-| C12 | `func_800A0E64` (C11; 4d's two swim states) | the position, the water height | `water_found` (`collision`); `PlayerEffectsWorld::play_sound_plain` with a pitch from bt_core's `func_800DC178` on ROM data (T3); the splash, ripple, splash 2.5D and air bubble effects with their particle velocity ranges and counts (4b's effects, Q-4c4-4) | nothing without water; the effects in the original's order | – |
+| C12 | `func_800A0E64` (C11; 4d's two swim states) | the position, the water height | `water_found` (`collision`); `PlayerEffectsWorld::play_sound_plain` with a pitch from bt_core's `func_800DC178` on ROM data (T3); `EffectsWorld::spawn_splash`, `spawn_ripple`, `spawn_flat_splash`, `spawn_air_bubbles` (L5's names) and the emitters' `set_velocity_box`, `spawn` (`bt_render::particles`) with their velocity ranges and counts (Q-4c4-4, P4-14) | nothing without water; the effects in the original's order | – |
 | C13 | `func_800A0FF0` (the lifecycle, 4c-2's spawn), `func_800A1040`, `func_800A106C` (4d), getters `func_800A0E58`, `0FCC`, `0FD8`, `0FE4` | the water state | – | reset: contact 1, below 0, dived 0, the two depths, the saved slot empty (-1); `push(a, b)` saves the two depths and stores the new ones, `pop` restores them and empties the slot (whether it was full or not) | – |
 | C14 | `func_80098538` (the lifecycle), `func_80098658` (C15), `func_80098840` (3, 4d) | the climb target | – | reset clears bottom, top, `offered`, the cooldown, `surface`; offer: only when the cooldown is not above 0 or the bottom differs from the released one: bottom, top, radius, `top_exit` and `surface` (low bytes as they come), `offered` := 1; release: `offered` 0, the released bottom := bottom, the cooldown 0.6 | cooldown exactly 0; a bottom equal in two of three components |
 | C15 | `func_80098730`, `func_80098778` (one caller each, 4c-1's API) | as C14 | C14's offer | the kind (1 or 2) is stored whether the offer was taken or not; kind 2 also stores the facing | – |
 | C16 | `func_800987CC` (the lifecycle) | the cooldown, `offered` | `ProgressWorld`'s ability test (`func_800C6E38(5)`, 4c T28), `StateMachineWorld::send_interrupt(player, 0xC)` | cooldown := max(cooldown − delta, 0); when offered and the ability is learned: the interrupt; then `offered` := 0 | cooldown below delta |
-| C17 | `func_800985C4` (4d's climb) | the position | the prop search (`_gccubesearch_entrypoint_6` with the ROM list T3), the prop's adjustment (`_gspropctrl_entrypoint_11`) | the point is the player's position; `None` without a prop; else the point after the prop's adjustment | – |
+| C17 | `func_800985C4` (4d's climb) | the position | the prop search (`_gccubesearch_entrypoint_6`, L7's `nearest_prop_with_ids_nearby`, with the ROM list T3), the prop's adjustment (`_gspropctrl_entrypoint_11`, by the name 4a gives; P4-14) | the point is the player's position; `None` without a prop; else the point after the prop's adjustment | – |
 | C18 | getters `func_80098590`, `5B8`, `610`, `61C`, `628`, `634`, `640`, `64C` | read | – | results returned (O6); the bytes as they are | – |
 
 Exceptions to O6: none (`func_800C67F8`, `6840`, `675C`, `80098590`
@@ -154,7 +154,7 @@ pub struct ClimbKind(pub u8);      // POLE 1, WALL 2 (P)
 `NO_FLOOR_HEIGHT`, `NO_WATER_HEIGHT` (code literals), the probe flags
 `WATER_SURFACES` (bits 5 and 17), `TWO_SIDED` (bit 16) and the material
 mask (4b-2's `SurfaceFlags::material`) are constants of
-`ground_tracker.rs`; `AIRBORNE_WATER_PROBE` is the game flag 0x6B5
+`ground_tracker.rs`; the game flag 0x6B5 is 4b-4's `GameFlag::START_UNDERWATER` (P)
 (`FLAG2_6B5_UNK`, Q-4c4-6). Catalogue: `GroundTracker` (origin
 `GroundState`; aliases `StateC6060`, `S_C5FCC`), `WaterState`,
 `ClimbTarget`, `MovementData`. Searched: 4b-2's `GroundHit`,
@@ -208,9 +208,9 @@ R-up (to §0.3): `MovementWorld::splash(player)`,
 `climb_exit_point(player) -> Option<Vec3>`, `movement_data(&self) ->
 &MovementData`; the six `GroundTrackerCalls` of 4b-2 as
 `MovementWorld` methods taking `GroundTrackerRef` (Q-4c4-2). Demands on
-4b-2: `CollisionWorld::probe` and `probe_in_steps` returning
+4b-2 (P4-05): `CollisionWorld::probe` and `probe_in_steps` returning
 `(Option<TriangleHit>, GroundHit)` and `copy_hit_triangle(TriangleHit)
--> CollisionTriangle` (Q-4c4-3); on the effects' owner, the four water
+-> CollisionTriangle` (Q-4c4-3); the four water effects by L5's names
 effects (Q-4c4-4); on the props' owner, the search and the adjustment of
 F22 (Q-4c4-4).
 
@@ -288,6 +288,7 @@ original's order.
   owning player's slot), 4c's method changes its parameter so; (b) 4b-2
   calls the block methods on a tracker it borrows out of the world.
   Recommended: (a); planned so (T1, F8, F10, F13).
+  **Answered (2026-11-18, P1-12):** (a): the six tracker calls are `MovementWorld` methods taking `GroundTrackerRef`; the mover reaches its state by the same handle.
 - **Q-4c4-3 (demand on 4b-2).** The tracker needs the probes
   (`func_800C5BE4`, `func_800C5CC0`), which 4b-2 plans as functions with
   its own bound (`collision_resolve.md` F16, F17), and the copy of a hit
@@ -297,6 +298,7 @@ original's order.
   GroundHit)`, the same for `probe_in_steps`, and
   `copy_hit_triangle(&mut self, hit: TriangleHit) -> CollisionTriangle`.
   Planned so.
+  **Answered (2026-11-18, P4-05):** a demand on 4b-2, applied there (part A): the probes and the hit copy reachable from 4c-4 as proposed.
 - **Q-4c4-4 (demands on the owners of the effects and the props).** The
   splash (C12) calls `_fxsplash_entrypoint_2`, `_fxripple_entrypoint_0`,
   `_fxsplash25d_entrypoint_0`, `_fxairbub_entrypoint_1`,
@@ -309,16 +311,20 @@ original's order.
   `set_emit_count(emitter, n)`; `PropSearchWorld::find_prop(list,
   point) -> Option<PropRef>`, `prop_exit_point(prop, point) -> Vec3`.
   Planned against these names.
+  **Answered (2026-11-18, P4-14):** the callees take the names L5 and L7 gave: `EffectsWorld::spawn_splash`, `spawn_ripple`, `spawn_flat_splash`, `spawn_air_bubbles`, the emitters' `set_velocity_box` and `spawn`, and L7's `nearest_prop_with_ids_nearby` (C12, C17); `_gspropctrl_entrypoint_11` keeps 4a's name.
 - **Q-4c4-5.** `func_8001210C(1)` (bt_core `time`): the frame parity;
   its Rust name is not in the snapshot's aliases. Planned as a
   `FrameTime` reader; the porter takes bt_core's name.
+  **Answered (2026-11-18, P4-03):** the lower-crate follow-up lists it; the porter takes `bt_core`'s name for the frame parity.
 - **Q-4c4-6.** The game flag 0x6B5 (`FLAG2_6B5_UNK`) gates the airborne
   water probe; the lifecycle and the camera read it too. Named by this
   use (`AIRBORNE_WATER_PROBE`) until its meaning is known.
+  **Answered (2026-11-18, P1-08):** 4b-4 names the flag once: `GameFlag::START_UNDERWATER` (P); this plan reads it by that name (C5, §4).
 - **Q-4c4-7 (against 4c §5.4.1, Q-4c-7's placeholders).**
   `PlayerCollision::tracker_value_e8` is declared `-> f32` but
   `func_800C67E8` returns the address of the water triangle's record;
   `tracker_value_c8` is the floor hit's owner. Planned as N4.
+  **Answered (2026-11-18, P2-66):** the typed form N4 (and P2-81: 4c-1's facade `water_triangle_of(slot) -> CollisionTriangle`).
 
 ## 12. Checks
 

@@ -19,7 +19,8 @@ over its `TimerState`.
 
 ## 2. Contract (ids C…)
 
-No stop point except C14's row read (Q-4c2-7). Wraps: none. No random
+No stop point (C14's row read beyond the table is reproduced from the ROM,
+P1-24). Wraps: none. No random
 draw. "The timer" is slot 1 (`TimerSlot::AIR`).
 
 | Id | Original, callers | Reads / writes | Calls (in order) | Raw values, order | Domain, specials |
@@ -37,7 +38,7 @@ draw. "The timer" is slot 1 (`TimerSlot::AIR`).
 | C11 | `func_800CF580` (`air_applies`) | – | `in_special_sequence`, cheat 9, the main player in use, locked (api `func_800F6D24`), transformation in 0x1A000, party mode 3; false at the first | – | each |
 | C12 | `func_800CF640` (`current_water`) | the stack | `timer_running` | running: place 0; else 0 | – |
 | C13 | `func_800CF67C` (`air_fraction`; `bs/swim`) | – | `timer_time` / C1(C12) | the division as the original | the full air 0 (a NaN or ∞: not reachable with ROM rows) |
-| C14 | `func_800CF734` (the timer's expiry hook) | `pending_leaves` | C12; the row's interval > 0 → C6 start with the row's interrupt; `timer_running` (0 or 1) times C10; pending := that count; `set_timer_expiry(C14, 0)` again | the row of water 8 reads its interval from beyond the table (Q-4c2-7) | interval 0 and positive |
+| C14 | `func_800CF734` (the timer's expiry hook) | `pending_leaves` | C12; the row's interval > 0 → C6 start with the row's interrupt; `timer_running` (0 or 1) times C10; pending := that count; `set_timer_expiry(C14, 0)` again | the row of water 8 reads its interval from beyond the table: reproduced, the ninth row is read from the ROM as the original reads it, DEVIATIONS G row (Q-4c2-7, P1-24) | interval 0 and positive |
 | C15 | `func_800CF7F4` (`show_air_meter`; `1E7AB30`, `gc/newpause`) | – | (applying and the health display's state (`HudWorld::health_display_state`) is 0) or hiding → `show_timer(show)` | – | each |
 | C16 | `func_800CF6B0` (`sc/custom_banjo`) | – | `timer_display` | **D**: `void`; the caller reads the display: returned | – |
 | C17 | `func_800CF6D0` (`air_capacity`; `sc/custom_banjo`) | – | `progress_flag(0x1BF)` | 10 or 6 | – |
@@ -86,7 +87,7 @@ Declarations: `workers/p4c/g2/src/g2/air.rs`.
 | F10 | `func_800CF494` | `leave_water` | ported | C10 | fixed |
 | F11 | `func_800CF580` | `air_applies` | ported | C11 | fixed |
 | F12 | `func_800CF640`, `func_800CF67C` | `current_water`, `air_fraction` | ported | C12, C13 | fixed |
-| F13 | `func_800CF734` | `air_ran_out(world, slot, argument)` (the hook) | ported | C14 | fixed |
+| F13 | `func_800CF734` | `air_ran_out(world, slot, argument)` (the expiry; stored as the `TimerExpiry` id `AIR_RAN_OUT` = 1 this unit declares, the number from 4b-2's `timers.md` list of the ids (APPLY_DECISIONS #15), which 4b-2's `TimerExpiryWorld::run_timer_expiry` maps to this function; C8 and C14 store the id, P3-21) | ported | C14 | fixed |
 | F14 | `func_800CF7F4` | `show_air_meter` | ported | C15 | fixed |
 | F15 | `func_800CF6B0`, `func_800CF6D0` | `air_pieces`, `air_capacity` | ported | C16, C17 | fixed |
 | F16 | `func_800CF700` | `learn_air_upgrade` | ported | C18 | fixed |
@@ -96,7 +97,8 @@ Declarations: `workers/p4c/g2/src/g2/air.rs`.
 22 + 1 = 23. `VitalsWorld::{update_air, pause_air, show_air_meter,
 enter_water, leave_water, init_air, save_air, forget_air,
 learn_air_upgrade}` are these items (`CF7F4` is the answer to 4b-4's
-Q-4b4-14: `show_air_meter`).
+Q-4b4-14: `show_air_meter`, the one name of the call, the owner's; no
+`PlayerWorld::set_low_health_timer`: P4-10, APPLY_DECISIONS #13).
 
 ## 6. The cut
 
@@ -128,7 +130,13 @@ One file `vitals/air.rs`. Nothing long.
 - C8/C10 sequences: enter, enter (nested), leave, leave; enter, expiry,
   leave (pending).
 - C7: the countdown at 0 exactly and above; the health stub 0 and 1.
-- C14: water 8 (the interval from beyond the table).
+- C14: water 8 (the interval from beyond the table). DEVIATIONS G row:
+  "the fog water (8) takes its drown interval from the first word after the
+  air table (`D_8011AA80`), as the original reads it; the port loads that
+  word from the ROM as a ninth row" (P1-24).
+- §7's stack: DEVIATIONS G row (P1-23): "a nested water writes the
+  stack's place 1, which nothing reads; the current water is always place
+  0; reproduced".
 - Adapter: `AirMeter` maps to `D_8012B160` one to one; the rows are read
   from the ROM (9 rows; the last one's interval is the next object's
   first word, Q-4c2-7).
@@ -142,7 +150,10 @@ One file `vitals/air.rs`. Nothing long.
 
 ## 11. Open questions (ids Q…)
 
-Q-4c2-7, Q-4c2-8, Q-4c2-10 (§0.4); Q-4c2-12 (N2).
+Q-4c2-7, Q-4c2-8, Q-4c2-10 (§0.4); Q-4c2-12 (N2). All answered
+(2026-11-18): Q-4c2-7 by P1-24 (nine rows from the ROM, G row), Q-4c2-8 by
+P3-21 (a `TimerExpiry` id), Q-4c2-10 by P1-23 (reproduced, G row),
+Q-4c2-12 by P2-82 (the names stay (P)).
 
 ## 12. Checks
 

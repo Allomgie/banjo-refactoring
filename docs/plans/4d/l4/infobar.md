@@ -205,8 +205,9 @@ Environment: `InfobarWorld: UiWorld (F6 dialog pictures) + TextStyleWorld + Spri
 
 ## 9. For the specification and the adapter
 
-Checked against VERIFICATION §4 in full (2026-11-17); the gap is
-Q-4dL4-27 (in `option_menu.md`).
+Checked against VERIFICATION §4 in full (2026-11-17); the gap was
+Q-4dL4-27 (in `option_menu.md`), built by the runner step I20 (P1-01,
+2026-11-18).
 
 - Model: T1 field by field as a `[[layout]]` (no pointer fields);
   `swap_after` as 0/0x65/0x67; `icon` as the animator byte. ep0 and ep1
@@ -216,7 +217,7 @@ Q-4dL4-27 (in `option_menu.md`).
   sprites, text style, glyphs, `func_800D8FF8`, `func_8001211C`,
   `func_800CF6B0`/`_800CF6D0`, `func_800E6DB4`, `func_800DB8BC`.
 - Calls into another overlay, made directly by the port, run for real
-  under Q-4dL4-27 (a):
+  (the callee overlays named in `overlays`, I20, Q-4dL4-27):
   - the style table's entries (`_sccustom_entrypoint_*`,
     `_sccustom_big_*`, `_sccustom_banjo_*`, `_chhoneyb_entrypoint_2`),
     called through the table in the overlay's data. The runner has the
@@ -224,9 +225,6 @@ Q-4dL4-27 (in `option_menu.md`).
     the port uses the `InfobarStyle` match;
   - the dialog pictures (`_fxdialog_*`, U4);
   - the styles' calls back into `scinfobar`.
-
-  Until then, the oracle of ep24, `func_80800608`, `_808006EC` and C4's
-  width call waits; the rest of U3 is unaffected.
 - `func_800E73D4` (clear), `func_800E6A58` (append a byte) and
   `func_800E7188` (length) are resident, and the port replaces them with
   std (`Vec<u8>`, function index). They are listed in `allow`: they run
@@ -256,14 +254,17 @@ Q-4dL4-27 (in `option_menu.md`).
   `CounterSlot::style` → `item`, `variant` → `style`, `layout` → `side`
   (or keep 4b-4's names and say so in the docs). Options: (a) so; (b)
   4b-4's world methods. Recommended (a).
+  **Answered (2026-11-18, P2-54):** (a): the infobar items are L4's record methods; 4b-4 applies it.
 - **Q-4dL4-12 (withdrawn: settled by the function index).** The string
   helpers `func_800E73D4`, `func_800E6A58`, `func_800E7188` are mapped to
   `none::replaced_by_std` (4c's `fnindex.tsv`); L4 uses `Vec<u8>`
   operations. Nothing to decide.
+  **Settled (2026-11-18, P3-01):** settled by the function index (`none::replaced_by_std`); nothing to decide.
 - **Q-4dL4-13 (4b-4, `func_800FA708` and `func_800FA6B8`).** With no
   infobar in the slot, 4b-4's C calls ep16 and ep3/ep8 through a null
   record. Not L4's code; noted for 4b-4's DEVIATIONS (read through null:
   panic). Recommended: 4b-4 checks it in its plan.
+  **Answered (2026-11-18, P4-07):** applied to 4b-4's plan by its part: a DEVIATIONS check of the two null-record calls.
 
 ## 12. Checks
 

@@ -111,7 +111,7 @@ adapter writes what the case gave). Catalogue: `Homing` (origin
 
 | Id | Original(s) | Rust item | Kind | Contract | fixed/preferred |
 |---|---|---|---|---|---|
-| F1 | `_0` | `Homing::reset` (and `CombatWorld::init_homing` calls it) | ported | C1 | fixed (Q-4dL9-10) |
+| F1 | `_0` | `Homing::reset` (no world method: P2-117) | ported | C1 | fixed (Q-4dL9-10) |
 | F2 | `_1` | `Homing::track_actors` | ported | C2 | fixed |
 | F3 | `_2` | `Homing::limit_turn` | ported | C3 | fixed |
 | F4 | `_3` | `Homing::set_searcher` | ported [D] | C4 | fixed |
@@ -135,9 +135,10 @@ pub fn search_target<W: HomingEnv>(world: &mut W, projectile: ActorIndex, homing
 pub fn steer<W: HomingEnv>(world: &mut W, projectile: ActorIndex, homing: &mut Homing, velocity: &mut Vec3);
 ```
 
-`CombatWorld` (Q-4dL9-10): `init_homing(homing: &mut Homing)`,
-`search_homing_target(projectile, homing, velocity: &Vec3, length,
-radius)`, `steer_homing(projectile, homing, velocity: &mut Vec3)`.
+`CombatWorld` (Q-4dL9-10, P2-117): `search_homing_target(projectile,
+homing, velocity: &Vec3, length, radius)`, `steer_homing(projectile,
+homing, velocity: &mut Vec3)`; `init_homing` goes (the holders call
+`Homing::reset`).
 
 ## 6. The cut
 
@@ -189,8 +190,8 @@ F7 (`frame_time()` then the multiplication, as the original orders it).
 ## 10. Considered and rejected
 
 - **`init_homing` as a world method (the interface's F17):** it needs
-  no world; `Homing::reset` is the item, the trait method stays only if
-  the author keeps it (Q-4dL9-10).
+  no world; `Homing::reset` is the item, and the trait method goes
+  (P2-117).
 - **`searcher: Option<PlayerSlot>`:** the setter stores any byte; the
   only reader passes it on.
 - **`track_player: bool`:** O1 (the setter stores its argument).
@@ -217,11 +218,13 @@ no open question and no asm review; the rust note is answered above.
   (3) `init_homing` needs no world: `Homing::reset`. Options: (a) as
   proposed; (b) the interface's signatures, with the velocity reached
   through a core accessor of the local block (none exists). Recommended
-  (a). Assumed: (a). 4c g6 and the stinger's and torpedo's planners
-  (T2, T3) adjust at their plan checks.
+  (a). 4c g6 and the stinger's and torpedo's planners (T2, T3) adjust
+  at their plan checks.
+  **Answered (2026-11-18, P2-117):** (a), accepted: the 0x14-byte record with 4a's `TrackedActor` at +0x0C, the velocity as a parameter, `Homing::reset`.
 - **Q-4dL9-11 (O5).** `set_searcher` takes `PlayerSlot` (the interface's
   form): the callers pass a slot (the bee's player, the sub's argument,
   the egg's owner: not data-driven, no pointer). Recommended: accept.
+  **Answered (2026-11-18, P2-117):** accepted: `set_searcher(PlayerSlot)`.
 
 ## 12. Checks
 

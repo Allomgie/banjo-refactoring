@@ -201,9 +201,11 @@ setter (C9, 45 lines of C), kept as one `match`.
   functions through 4b's `TimerWorld` (methods `enable_timer`,
   `start_timer`, `timer_display`, `timer_running`, `timer_expired`).
   Recommended: 4b adds them if its trait lacks them.
+  **Answered (2026-11-18, P4-05):** applied to 4b-2's plan: `TimerSlot::GOLIATH` and the `TimerWorld` methods.
 - **Q-4dT3-10 (to L1, interface).** The interface's `CameraWorld::{start_node_camera,
   release_pod_camera}` became L1's `main_enter_pod_with_node_camera`
   and `main_release_pod`; this plan uses L1's names.
+  **Settled (2026-11-18, P3-17):** L1's names (`main_enter_pod_with_node_camera`, `main_release_pod`).
 - Names N2 to N5 join Q-4dT3-4; N1 joins Q-4dT3-3.
 
 ## 12. Checks

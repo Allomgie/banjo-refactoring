@@ -116,7 +116,7 @@ Signatures: `workers/p4d/l3/src/exec.rs` (compiled, with `doc(alias)`).
 | F12, F13 | `80800D30` + ep5, `80800F60` + ep9 | `side_box_status`, `extra_box_status` | merged (thin) [D] | C5 | fixed |
 | F14 to F17 | `80801008`, `80801020`, `80801038`, `808011A4` + ep4 | `box_y`, `box_on_right`, `parse_script`, `configure_side_boxes` | ported; ep4 merged | C6 | preferred |
 | F18 | `80801268` | `begin` | ported (cut §6) | C6 | fixed |
-| F19 to F23 | ep0, 1, 2, 3, 8 | `start_or_queue`, `start_next_queued`, `close_conversation`, `start_scripted`, `next_line` | ported | C7 | fixed |
+| F19 to F23 | ep0, 1, 2, 3, 8 | `start_or_queue`, `start_next_queued`, `close_conversation`, `start_scripted` (its value hook is 4b-4's `ScriptDialogHook<W>`, `fn(&mut W, i32, i32, i32) -> i32`, P2-58), `next_line` | ported | C7 | fixed |
 | F24, F25 | `80801DB4`, `80802020` | `choice_line`, `value_line` | ported | C8 | preferred |
 | F26, F27 | ep10 | `update_conversation_script` + `starting_frame`, `next_line_frame`, `show_line`, `waiting_frame`, `extra_frame` | split into helpers | C9 | fixed / preferred |
 | F28 | `gcdialogDll` ep0 | `init_conversation` (module `dialog::state`) | ported **from the assembly** | C10 | fixed |

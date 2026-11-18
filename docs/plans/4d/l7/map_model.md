@@ -37,7 +37,7 @@ generic over the world, reached through `SceneWorld`'s leaf methods that
 | C9 | `func_80800A94_gcmapDll` (C10) | rw the layer's textures (freed, cleared), second vertex set (freed, **left**), mesh groups (freed, **left**), point lights (freed, cleared), vertex effects (freed, cleared) | `free_textures`, `free_vertex_list`, `free_mesh_groups`, `free_point_lights`, `free_vertex_effects(effects, section)` | none | – | none | layers 0, 1 | – | – |
 | C10 | `_4` (`free_map_model`, 4b-1; `SceneWorld::free_map_model_data`) | rw both layers (C9), the models (released, cleared), the zone set (freed, left), the points (freed, left) | C9 twice; per loaded model `adjust_holds_of(id, false)`, `adjust_pins_of(id, false)`, `free_entry(id)`; `free_zone_set`; `remove_model_points`; `free_sections` when sections were set up | none | – | none | – | – | – |
 | C11 | `_5` (`cube_grid.md`; demand `SceneWorld::map_cube_size`) | r the cube sizes | `current_map` | none | the map's size; the last row's (map -1) for any other map | none | – | `D_80801BE8` (rom) | – |
-| C12 | `_6` (4b-1's load; `SceneWorld::load_map_model_data`) | w both layers' textures | C1 (null: G-L7-5); per model id ≠ 0: `mark_map_asset`, `asset`, the texture section, `load_textures` | none | – | none | the map being loaded | – | – |
+| C12 | `_6` (4b-1's load; `SceneWorld::load_map_textures`, Q-4dL7-21) | w both layers' textures | C1 (null: G-L7-5); per model id ≠ 0: `mark_map_asset`, `asset`, the texture section, `load_textures` | none | – | none | the map being loaded | – | – |
 
 **Exceptions.** None (O6, O7, O9): C3 writes its two vectors through
 the caller's places only to be copied (C4); the port returns them.
@@ -51,7 +51,8 @@ section (+0x00).
 
 - **G-L7-5.** C8 and C12 for a map without a row: the original copies
   from (C8) or reads (C12) null. Panic "map model: map {map} has no row"
-  (DEVIATIONS row; Q-4dL7-11).
+  (DEVIATIONS row, glitch candidate; Q-4dL7-11, P1-22: domain unsettled,
+  9 maps with a set-up asset lack a map-table row).
 - **G-L7-6.** C4 when the translucent model has no collision section and
   the map has no code box: C3 leaves C4's two locals unwritten and C4
   reads them (undefined locals, asm checked). Panic "map model: no bounds
@@ -60,7 +61,7 @@ section (+0x00).
 - **G-L7-7 (reproduced).** C6 with three or more panes does not write the
   layer's vertex-effect section, and the tint step then tests the value
   the previous map left there. Kept: the section is state (O8); a
-  DEVIATIONS row "reproduced".
+  DEVIATIONS row "reproduced" (Q-4dL7-25, P1-23: no opt-in fix).
 
 ## 3. State (ids T)
 
@@ -127,7 +128,7 @@ header values. Catalogue: `MapModelTables`, `CubeSizeRow`, `PartPair`,
 | F9 | `func_80800A94_gcmapDll` | `fn free_layer<W: MapModelWorld>(world, layer: MapLayer)` | ported | C9 | fixed |
 | F10 | `_4` | `free_map_model_data<W: MapModelWorld>(world)`; `SceneWorld::free_map_model_data` (4b-1) | ported | C10 | fixed |
 | F11 | `_5` | `MapModelTables::cube_size(&self, map: MapId) -> i32`; `SceneWorld::map_cube_size` (new) | ported | C11 | fixed |
-| F12 | `_6` | `load_map_textures<W: MapModelWorld>(world, map: MapId)`; `SceneWorld::load_map_model_data` (4b-1's name, Q-4dL7-21) | ported | C12 | fixed |
+| F12 | `_6` | `load_map_textures<W: MapModelWorld>(world, map: MapId)`; `SceneWorld::load_map_textures` (4b-1's `load_map_model_data`, renamed: Q-4dL7-21, P2-32) | ported | C12 | fixed |
 
 `MapModelWorld` [preferred]: bound alias `SceneState + SceneWorld +
 ManagerWorld + ModelWorld + ModelRenderWorld + LightingWorld +
@@ -177,20 +178,24 @@ variants, `ZONES`.
 
 - **Q-4dL7-21 (against 4b-1: `load_map_model_data`).** 4b-1 names ep6
   `load_map_model_data`; it loads the layers' textures only.
-  Recommendation: `load_map_textures`. Assumed: 4b-1's name on the trait,
-  the leaf's function `load_map_textures`.
+  Recommendation: `load_map_textures`.
+  **Answered (2026-11-18, P2-32):** 4b-1's method is renamed `load_map_textures` (the trait and the leaf's function; applied to 4b-1 by part A).
 - **Q-4dL7-22 (`pane_count() < 3`).** The mapping's open question: why
   three or more panes turn the lights and the mesh effects off.
   Behaviour is clear; the name of the rule (P): `few_panes`.
+  **Answered (2026-11-18, P2-137):** `few_panes` accepted as (P).
 - **Q-4dL7-23 (the lower crates' unported callees).** `db/light`
   (prelight), `rt/light` (point lights), `db/tex` (textures),
   `gl/idmake` and `gl/id` (mesh groups), `gl/zone` (zone sets) are not
   in the snapshot; the plan names them through `LightingWorld`,
   `ModelRenderWorld` and `ModelWorld` (R-lower) with placeholder names.
+  **Answered (2026-11-18, P4-03):** listed in the lower-crate follow-up; the porters take the crates' names when they port.
 - **Q-4dL7-24 (the code boxes).** The four maps' boxes are code
   literals (R-1.10): ported as constants of F3, not table rows.
+  **Answered (2026-11-18, P2-138):** accepted: the boxes are code literals, constants of F3.
 - **Q-4dL7-25 (G-L7-7).** Reproduce the stale vertex-effect section
-  (planned) or clear it at the set-up (a fix, opt-in)? Assumed: reproduce.
+  (planned) or clear it at the set-up (a fix, opt-in)?
+  **Answered (2026-11-18, P1-23):** reproduce, with G-L7-7's DEVIATIONS row; the opt-in fix is not taken.
 
 ## 12. Checks
 

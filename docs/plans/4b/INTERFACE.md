@@ -44,6 +44,13 @@
 >   functions are in `out/b1.txt` to `b5.txt`.
 > - **Next:** the author's answers to Q-4b-1 to Q-4b-7; then the four
 >   group planners, each with this plan as fixed input.
+> - **Answers applied (2026-11-18):** the catalog's entries on this plan:
+>   P2-37 (T21's `Asker`), P3-21 (the timers' expiry id: `Timers` not
+>   generic, §3.1, §3.4, S9), P2-09 (F26's `set_bounce_angle`,
+>   `bounce_is_fresh`), P2-28 (F32's `hide_counter`), P4-05 (T27's
+>   `GOLIATH`, F28's R-up list). The entries on 4b-1's modules are
+>   applied in 4b-1's plans. Open: none here;
+>   the record is `wave4/APPLY_A.md`.
 
 ## 1. Summary
 
@@ -131,10 +138,13 @@ For every module `m` of the 17:
    `fn name<W: <M>State + …>(world: &mut W, …)`; its bounds name what it
    reaches.
 4. **Hooks held in state** (R-generic of 4a): a module whose state holds a
-   function of the game (`Timers<W>`: the expiry hook; `Collision<W>`: the
-   marker-hit hook; `Dialog<W>`: the hooks of who started the dialog) has
-   a state struct generic over the world and a state trait with `Self` as
-   the parameter (`TimerState: Sized { fn timers(&self) -> &Timers<Self> }`).
+   function of the game (`Collision<W>`: the marker-hit hook; `Dialog<W>`:
+   the hooks of who started the dialog) has a state struct generic over
+   the world and a state trait with `Self` as the parameter
+   (`CollisionState: Sized { fn collision(&self) -> &Collision<Self> }`).
+   The timers' expiry hook is an id instead (`TimerExpiry`, 4b-2's T5;
+   P3-21, §E Q-5a1-9 (b)): `Timers` is not generic, and `bt_game` maps
+   the id to its function (`TimerExpiryWorld::run_timer_expiry`).
    The hook is copied or taken out of the state before it is called with
    the world (§5.3 steps 5 and 6).
 5. **Nothing of the module's state is reached from outside the module**
@@ -153,7 +163,7 @@ For every module `m` of the 17:
 | S6 | `subsystems::collision` | `Collision<W>` | `CollisionState` (`collision`) | `CollisionWorld` |
 | S7 | `subsystems::physics` | `Physics` | `PhysicsState` (`physics`) | `PhysicsWorld` |
 | S8 | `subsystems::paths` | `Paths` | `PathState` (`paths`) | `PathWorld` |
-| S9 | `subsystems::timers` | `Timers<W>` | `TimerState` (`timers`) | `TimerWorld` |
+| S9 | `subsystems::timers` | `Timers` (P3-21: not generic) | `TimerState` (`timers`) | `TimerWorld` |
 | S10 | `subsystems::camera` | `Cameras` | `CameraState` (`cameras`) | `CameraWorld` |
 | S11 | `subsystems::progress` | `Progress` | `ProgressState` (`progress`) | `ProgressWorld` |
 | S12 | `subsystems::ui` | `Hud` | `UiState` (`hud`) | `UiWorld` |
@@ -207,7 +217,7 @@ the three above are fixed.
 | `D_801288B0` | the dialog's block | `Dialog` | 4 |
 | `D_80127090`, `D_8011AFB0`, `D_8012B2C0`, `D_80123880` | the health display's bytes, the counters, the slot map, the counter slots | `Hud` | 4 |
 | `D_80136ED0`, `D_80136ED4` | the pool of an actor's mesh effects (id: stage F's `MeshFxId`), the list of the effect that runs | `MeshFx` | 4 |
-| `D_80135483` | whether the mesh bounce runs | `MeshFx::bounce_active` | 4 |
+| `D_80135483` | the number of bounce effects (P4-07: Q-4dL6-4) | `MeshFx::bounce_count` | 4 |
 
 ### 3.3 R-component: the player's blocks that 4b's modules own — fixed
 
@@ -239,7 +249,7 @@ pointer to each; ARCHITECTURE §4.1 makes them fields of `Player`):
 | The original keeps | Examples | In Rust |
 |---|---|---|
 | a table of its initialised data that names functions | the trigger handlers (`D_8011B680`, `D_8011B7C0`), the camera's mode table (`D_801247A0`) and component table (`D_80124950`), the physics steps (`D_80124714`), the mesh effects' kinds (`D_80124440`), the environment markers' hooks (`D_8011A8A0`) | an enum of the named entries and a `match` in the owning module (R-4.3); an arm that leaves the module calls the other module's service trait. The table itself is not copied (R-1.10): which index is which entry is the enum's conversion, taken from the C that defines the table |
-| a function stored at run time by a caller | a timer's expiry hook and argument, the collision's marker-hit hook, a dialog's three hooks, the nearest-prop search's filter, the timed calls of `bt_core::time` | a `fn` value generic over the world, in the form stage F fixed for kinds (`Option<fn(&mut W, …)>`), held in generic state (§3.1 point 4); the oracle sees it as a callback stub (I19) |
+| a function stored at run time by a caller | the collision's marker-hit hook, a dialog's three hooks, the nearest-prop search's filter, the timed calls of `bt_core::time` | a `fn` value generic over the world, in the form stage F fixed for kinds (`Option<fn(&mut W, …)>`), held in generic state (§3.1 point 4); the oracle sees it as a callback stub (I19). A timer's expiry hook and argument are the exception (P3-21): an id, `TimerExpiry`, that a kind compares and `bt_game` maps to the function; the adapter maps the hook's address to the id |
 | a closed set of registrations | the collision providers: two in the whole game (`core2/1E97EF0.c` registers the map, `gc/cubeDll` the cube props) | an enum (`CollisionProvider`, T22, O2) |
 
 ## 4. Types (ids T…)
@@ -265,7 +275,7 @@ the others, 4a and the later sub-waves use it. Fields named
 | T20 | `MapLayer` (enum: `Opaque`, `Translucent`) | the index of a map model record | `world::scene` | 1 | – | O2: closed, the callers pass 0 and 1; group 1 confirms from `gc/mapDll` |
 | T25 | `PathId(pub i32)` | the index of a path, -1 for none | `subsystems::paths` | 2 | 4a (group 2's `find_path_*`, `path_parameter`) | O4 |
 | T26 | `CameraRef(pub u8)` | a pointer to a camera's controller | `subsystems::camera` | 3 | 4a (group 3's `camera_of`, `fix_camera`), 4c | O14: the view slot that holds the camera; the slot is the player's slot |
-| T27 | `TimerSlot(pub i32)` | the index of a timer, 0 to 8 | `subsystems::timers` | 2 | 4, 4c | O2; `AIR` (1) |
+| T27 | `TimerSlot(pub i32)` | the index of a timer, 0 to 8 | `subsystems::timers` | 2 | 4, 4c, 4d T3 | O2; `AIR` (1), `GOLIATH` (2; P4-05, Q-4dT3-9) |
 | T28 | `DialogId(pub u32)` | the first word `func_800C0534` takes | `subsystems::dialog` | 4 | 4a | O2 |
 | T29 | `Cheat(pub i32)` | the row of the cheat table | `subsystems::cheats` | 4 | 2, 4a | O2 |
 | T30 | `HudItem(pub u32)` | an item's number, 0xC0 and up | `subsystems::ui` | 4 | 2 | O2 |
@@ -312,6 +322,10 @@ pub struct CubeGrid {
 
 ```rust
 /// T11. The flags of a triangle, and the mask of flags a query skips.
+/// 4b-1 names the bits (P2-29): `TWO_SIDED`, `WATER`, `ALL_MATERIALS`,
+/// `BOUNCY`, `WATER_SURFACE`, `CAMERA_IGNORED`, `CAMERA_SKIPPED`, `HOT`
+/// (`4b/g1/spatial_collision_list.md` T1); `CollisionTriangle::current_id`
+/// reads bits 30..27 (P2-81).
 pub struct SurfaceFlags(pub u32);
 /// T12. A triangle of a model's collision list (0xC bytes).
 pub struct CollisionTriangle { pub vertices: [u16; 3], pub unknown_06: i16, pub flags: SurfaceFlags }
@@ -398,11 +412,11 @@ request by group 1's transit unit. Q-4b-5 asks who owns the block.
 
 | Id | Type | Original | Owner | Used by |
 |---|---|---|---|---|
-| T21 | `CollisionQuerier { mode: i16, asker: i32 }` (O2 for `mode`: the setter stores what it gets; 1 is a player, whose slot `asker` then holds) | `D_8012AE70`; `func_800CB840`, `func_800CB854`, `func_800CB870` | 2 | 4c (the player's physics sets it), wave 5 |
+| T21 | `CollisionQuerier { mode: i16, asker: Asker }` (O2 for `mode`: the setter stores what it gets; 1 is a player, whose slot `asker` then holds); `Asker { None, Player(PlayerSlot), Actor(ActorIndex) }` (P2-37, O14: the mode tells the two readings apart; an `i32` until wave 5 was the planner's choice) | `D_8012AE70`; `func_800CB840`, `func_800CB854`, `func_800CB870` | 2 | 4c (the player's physics sets it), wave 5 |
 | T22 | `CollisionProvider` (enum: `Map`, `CubeProps`) | the four functions of a provider | 2 | 1 (registers the map) |
 | T23 | `SurfaceAttachment { weights: [f32; 2], point: Vec3, vertices: [i16; 3], active: bool }` (0x1C bytes; O1: every writer stores 0 or 1 and the one reader tests it) | `core2/1EB2130.c` | 2 | – (4a holds the block's id) |
 | T24 | `CarrySlot { contact: Vec3, carrier: Option<MarkerId>, triangle: Option<TriangleHit> }` (0x14 bytes; the third word is the hit the query returned: O14) | `D_80132DD8` | 2 | – |
-| – | `Timer<W>` (0x20 bytes): `time`, `enable_count: i8` (a count: the timer runs while it is above 0), `paused: u8`, `held: u8` (O1: the setters store their argument), `on_expiry: Option<(fn(&mut W, TimerSlot, i32), i32)>` | `D_8012B030` | 2 | 4 (`hold_timer`), 4c (the air meter is timer 1) |
+| – | `Timer` (0x20 bytes): `time`, `enable_count: i8` (a count: the timer runs while it is above 0), `paused: u8`, `held: u8` (O1: the setters store their argument), `on_expiry: Option<(TimerExpiry, i32)>` (P3-21: an id, 4b-2's T5) | `D_8012B030` | 2 | 4 (`hold_timer`), 4c (the air meter is timer 1) |
 | – | `DialogHooks<W>` (three optional hooks, `Copy`: the close hook, the second and the third function `func_800C0534` takes; group 4 names the last two from `gc/dialog/exec`) | arguments 5 to 7 of `func_800C0534` | 4 | 4a (`start_dialog`), 4c |
 | – | `DrawEntry { prop: CubePropRef, distance_squared: i32 }` (8 bytes) | the elements of `D_80132E80`'s lists | 1 | – |
 | – | `GameFlags { word: u32, blocks: [Option<Vec<u8>>; 3], global: [u8; 12], extra: [u8; 6] }` | the six flag blocks | 4 | – (others ask through `ProgressWorld`) |
@@ -511,7 +525,8 @@ stage F committed. The contracts are in §5.4.
   (`func_800AAD28`), `last_hit_colours` (`func_800AAAE0`),
   `model_segment_hit` (`func_800AB868`), `model_sweep_hit`
   (`func_800AC848`), `model_sphere_hit` (`func_800AD1AC`),
-  `section_loaded` (`_gcmapsects_entrypoint_5`), `section_at` (4),
+  `section_holds_point` (`_gcmapsects_entrypoint_5`; was `section_loaded`,
+  P2-34), `section_at` (4),
   `section_segment_hit` (`func_800BF704` and entry point 25);
 - the zone bounds: `init_zone_bounds` (`func_800CB9B4`),
   `free_zone_bounds` (`func_800CB9D8`), `territory_volume_at`
@@ -538,9 +553,12 @@ stage F committed. The contracts are in §5.4.
 `init_carry` (`func_800EA390`), `free_carry` (`func_800EA398`),
 `clear_carry_slots` (`func_800EA370`), `record_carried_players`
 (`func_800EA45C`), `move_carried_players` (`func_800EA51C`),
-`slide_out_of_circle` (`func_8010BFA4`), `set_bounce_speed`
-(`_chbounce_entrypoint_2`), `spawn_with_bounce` (6), `update_bounce` (8;
-stage F's `PendingFramework::update_bounce` moves here).
+`slide_out_of_circle` (`func_8010BFA4`), `set_bounce_angle`
+(`_chbounce_entrypoint_2`; P2-09: it writes the spawn angle),
+`spawn_with_bounce` (6), `update_bounce` (8; stage F's
+`PendingFramework::update_bounce` moves here), `bounce_is_fresh` (P2-09,
+L9's `bounce`). L9 adds the rest of its calls by R-up (`set_bounce_yaw`,
+`start_bounce`, `spawn_bounce`, `spawn_bounce_as`, `bounce_velocity_mut`).
 
 **F27 `PathWorld`** (11): `init_path_followers` (c, `func_80105410`),
 `free_path_followers` (c, `func_80105438`), `path_focus` (c,
@@ -555,7 +573,10 @@ stage F's `PendingFramework::update_bounce` moves here).
 group 2 of 4b.
 
 **F28 `TimerWorld`** (2): `update_timers` (`func_800CE628`), `hold_timer`
-(`func_800CE864`).
+(`func_800CE864`). By R-up (P4-05, Q-4dT3-9): `enable_timer`,
+`start_timer`, `timer_display`, `timer_running`, `timer_expired` (4b-2's
+F11, F12, F19 to F21); `bt_game` implements `run_timer_expiry`
+(P3-21).
 
 **F29 `CameraWorld`** (12): `init_views` (`func_800A8D70`), `free_views`
 (`func_800A8F68`), `update_cameras` (`func_800A8E9C`),
@@ -573,8 +594,8 @@ group 2 of 4b.
 
 **F32 `UiWorld`** (7): `update_health_display` (`func_800A1450`),
 `update_counters` (`func_800D2574`), `update_counter_slots`
-(`func_800FA2C0`), `show_counter` (`func_800D2498`), `counter_shown`
-(`func_800D284C`), `intro_text_seen` (`_gcintrotext_entrypoint_1`),
+(`func_800FA2C0`), `show_counter` (`func_800D2498`), `hide_counter`
+(`func_800D284C`; P2-28: it slides the counter out), `intro_text_seen` (`_gcintrotext_entrypoint_1`),
 `spawn_intro_text` (`_chintrotext_entrypoint_2`).
 
 **F33 `DialogWorld: Sized`** (7): `start_dialog` (`func_800C0534`),
@@ -810,7 +831,7 @@ signature stands as written. "Callers": the 4b groups (1 to 4) and 4a.
 | Original | Method | Contract | Callers |
 |---|---|---|---|
 | `func_800C6A7C` | `segment_hit(&mut self, from: &Vec3, to: &mut Vec3, normal: &mut Vec3, skip: SurfaceFlags) -> Option<TriangleHit>` | every provider's segment query in the order of registration, each with the `to` the one before left; the last hit is returned and its provider's owner kept (`hit_owner`), cleared at the start | 2, 3, 4a |
-| `func_800C6C94` **[D]** | `sphere_hit(&mut self, centre: &Vec3, radius: f32, normal: &mut Vec3, skip: SurfaceFlags) -> Option<TriangleHit>` | as above with the providers' sphere query; the owner confirms that no provider writes the centre (the model query of `world::spatial` does) | 2, 3 |
+| `func_800C6C94` **[D]** | `sphere_hit(&mut self, centre: &mut Vec3, radius: f32, normal: &mut Vec3, skip: SurfaceFlags) -> Option<TriangleHit>` | as above with the providers' sphere query; the owner confirms that no provider writes the centre (the model query of `world::spatial` does) | 2, 3 |
 | `func_800FAB50` | `segment_hit_with_margin(&mut self, from: &Vec3, to: &mut Vec3, normal: &mut Vec3, skip: SurfaceFlags, margin: f32) -> Option<TriangleHit>` | `segment_hit` with the end moved outwards by the margin; on a hit `to` is the hit point moved back by it; `to` is untouched on a miss | 2, 3 |
 | `func_800FB3C0` | `short_sweep_hit(&mut self, from: &Vec3, to: &mut Vec3, radius: f32, normal: &mut Vec3, steps: i32, skip: SurfaceFlags) -> Option<TriangleHit>` | `None` when the two points are farther apart than the radius; else the providers' sweep (`func_800C6B78`) | 3 |
 | `func_800C696C` | `floor_height_between(&mut self, position: &Vec3, above: f32, below: f32, skip: SurfaceFlags) -> Option<f32>` | `segment_hit` from `above` over the position to `below` under it (both added to y); the hit point's y | 4a |
@@ -880,7 +901,7 @@ now called only inside `subsystems::physics`: group 2 plans them.
 | `func_800DAE9C` | `update_play_time(&mut self)` | outside a pause and with the player present: adds the frame's time to the level's play time, capped | 1 |
 | `func_800D3E40` **[D]** | `CheatWorld::cheat_active(&mut self, cheat: Cheat) -> bool` | the progress flag in the cheat's "active" column; no `return` in the C | 2, 4, 4a |
 | `func_800DB9B0` | `CutsceneWorld::in_cutscene(&mut self) -> bool` (committed) | the progress flag "cutscene storage active" | 2, 4, 4a |
-| `func_800C0534` | `DialogWorld::start_dialog(&mut self, dialog: DialogId, options: u32, camera_target: &Vec3, owner: Option<MarkerId>, hooks: DialogHooks<Self>, argument: i16) -> u32` | 0 while the dialog system is off; else what the dialog's interpreter answers (`gc/dialog/exec` entry point 0) | 4a |
+| `func_800C0534` | `DialogWorld::start_dialog(&mut self, dialog: DialogId, options: u32, camera_target: Option<&Vec3>, owner: Option<MarkerId>, hooks: DialogHooks<Self>, argument: i16) -> u32` (the target `None` where the caller passes none, P2-57) | 0 while the dialog system is off; else what the dialog's interpreter answers (`gc/dialog/exec` entry point 0) | 4a |
 | `func_800C0638` | `dialog_active(&mut self) -> bool` | whether a dialog's id is set | 4a |
 | `func_800C0438` | `update_dialog(&mut self)` | a frame of the dialog's boxes; in play, starts a queued dialog or runs the interpreter | 1 |
 | `func_800D52F4`, `func_800D52A4`, `func_800D5298` | `dialog_speaker(&mut self) -> i32`, `dialog_expression(&mut self) -> i32`, `dialog_line_started(&mut self) -> bool` | the speaker's halfword; the expression plus one, 0 for none; the line-started byte (the byte as a test: group 4 checks O1 against the one setter) | 4a |
@@ -888,7 +909,7 @@ now called only inside `subsystems::physics`: group 2 plans them.
 | `func_800A1450` | `UiWorld::update_health_display(&mut self)` | a frame of the health display's requests | 1 |
 | `func_800D2574`, `func_800FA2C0` | `update_counters(&mut self)`, `update_counter_slots(&mut self)` | roll each shown counter towards its value; count the slots' hide timers down and move them | 1 |
 | `func_800D2498` | `show_counter(&mut self, item: HudItem, value: u32, extra: u32)` | sets the item's value (also as the shown value) and extra, then shows it | 2, 4 |
-| `func_800D284C` | `counter_shown(&mut self, item: HudItem) -> bool` | whether the item has a slot and the slot is shown | 2, 4 |
+| `func_800D284C` | `hide_counter(&mut self, item: HudItem) -> bool` (P2-28; was `counter_shown`) | slides the item's counter out; whether it did (the item has a slot and the slot is shown) | 2, 4 |
 | `func_80105C20`, `func_80105C48` | `MeshFxWorld::init_mesh_fx`, `free_mesh_fx` (committed) | make the pool; release every live instance | 4a |
 | `func_80105DFC` | `acquire_mesh_fx(&mut self, actor: ActorIndex)` | if the actor has none: an instance for its model's mesh groups, one effect per mesh id; none, and the id 0, without mesh groups | 4a |
 | `func_80106138` | `release_mesh_fx(&mut self, actor: ActorIndex)` | ends every effect of the actor's instance and frees it | 4a |

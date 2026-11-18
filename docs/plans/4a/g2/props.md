@@ -150,30 +150,42 @@ Views (each a method; setters keep the other bits):
 | | 6..1 | `kind() -> NodeKind`, `set_kind` | `gspropctrl_2`, the loader |
 | | 0 | `passes_on() -> bool`, `set_passes_on` | `func_80108CF4` follows the chain through such nodes; the loader tests it (Q-g2-21) |
 | `NodeParameter` | 31..23 | `high() -> u32` | `gspropctrl_12`; the yaw of a spawn |
-| | 22..0 | `low() -> u32` | `gspropctrl_13`; `NodeProp::scale` |
+| | 22..0 | `low() -> u32` | `gspropctrl_13`; `NodeProp::scale`; L1's spline reads it as the path's open ends (`prop_ends`, P4-05) |
 | `NodeLinks` | 31..21 | `placement() -> u32` | the constructor, `gccubesearch_17` |
 | | 20..10 | `next() -> u32` | `func_80108CF4` |
 | | 8 | `is_end() -> bool`, `set_is_end` | set in a new node and by the loader for a node that does not pass on; `gs/propmarker.c` reads it (Q-g2-21) |
+| | 9 | `has_walls() -> bool` | P4-01 (Q-4dL7-60): L7's zone bounds (C32) |
+| | 6 | `is_blocker() -> bool` | P4-01 (Q-4dL7-60): L7's zone bounds |
+| | 5 | `is_large() -> bool` | P4-01 (Q-4dL7-60): L7's zone bounds |
 | | 4 | `lit_by_floor() -> bool` | `func_80108658` |
 | | 3..2 | `lighting_mode() -> u32` | `func_80108658` |
 | | 1 | `sounds_3d() -> bool` | the constructor copies it to territory bit 0 |
 | | 2..0 | `path_control() -> u32` | `gspropctrl_6` (with the trigger's bits 4..3) |
+| | 1..0 | `zone_kind() -> u32` | P4-01 (Q-4dL7-60): L7's zone bounds read the low two bits as the zone's kind |
 | | 9..0 | `reset_options()` | a new node: all cleared, bit 8 set |
 | `CubePropFlags` | 0 | `is_marker()`, `set_is_marker` | every reader |
 | | 1 | `is_model()`, `set_is_model` | stage F's view |
 | | 3 | `solid()`, `set_solid` | the collision queries of `world_core` visit a marker's prop only with it and set it for a model with a collision mesh; group 3's three accessors read and write it |
 | | 4 | `enabled()`, `set_enabled` | every walk over a cube's props tests it; the prop lighter clears it |
-| | 5 | `replaced()`, `set_replaced` for a model prop (the prop lighter sets it; the loader clears it for models); for a marker's sprite the same bit is the sprite's mirror flag, named by `world::props` (4b) | X11 |
+| | 5 | `replaced()`, `set_replaced` for a model prop (the prop lighter sets it; the loader clears it for models); for a marker's prop the same bit is the sprite's mirror flag: `marker_mirrored()`, `set_marker_mirrored(bool)` (P4-01, Q-4dL7-44) | X11 |
 | | 10..6 | `phase() -> u16`, `set_phase(u32)` (stage F's `random`, renamed: the start offset of a sprite's animation) | `gs/propprop.c` |
-| | 15..11 | `clear_frame()` | cleared in a new prop; a sprite's frame |
+| | 15..11 | `frame() -> u16`, `set_frame(u16)`, `clear_frame()` | cleared in a new prop; a sprite's frame (P4-01, P4-08: L7's `advance_sprite_prop` writes it, 4c-6 reads it) |
 | | 15..8 | `model_scale_percent() -> u8` | the prop lighter, `world_core` (models only, X11) |
 | | 7..0 | `set_low_byte(u8)` | group 1's `set_model` (Q-4a-13) |
 | | – | `set_for_marker(is_model: bool, phase: i32)` (stage F's, kept), `reset_for_new(is_marker: bool)` (C65, C66) | |
 | `CubeProp` | head | `marker() -> Option<MarkerId>`, `set_marker` (the slot plus one; 0 none), for a marker's prop | C4b |
 | | head 31..20 | `type_index() -> u16` | `gsproplookup` |
 | | head 15..8, 7..0 | `model_yaw() -> u8`, `model_pitch() -> u8` (half degrees) | the prop lighter |
-| | head 1 | `clear_sprite_mirror()` | C65 |
+| | head 1 | `sprite_mirrored() -> bool`, `set_sprite_mirrored(bool)`, `clear_sprite_mirror()` | C65; L7's `advance_sprite_prop` (P4-01, Q-4dL7-44) |
+| | head 9 | `sprite_offset() -> bool` | L7's sprite frame's offset bit (+0x02 bit 1; P4-01, Q-4dL7-44) |
 
+- **L7's and L1's reads (P4-01, P4-05; 2026-11-18).** L7's (P) names map
+  onto these views: `second_enable` is `NodeLinks::is_end` (+0x12 bit 0 =
+  bit 8 of +0x10), `value` is `placement()` (bits 31..21), `middle_value`
+  is `next()` (bits 20..10), the radius is `NodeShape::radius()`, the
+  height `NodeParameter::high()`; the cube's node run is F72, F73 and C75.
+  L1's `prop_ends` is `NodeParameter::low()` (`gspropctrl_13`) and its
+  `prop_selector` the field `id` (+0x08), both through `CubeProps::node`.
 - `NodeProp::from_bytes(&[u8; 0x14]) -> NodeProp`, `to_bytes`, and the
   same pair for `CubeProp`, are the only places with offsets (R-4.8,
   REVIEW_CRITERIA §4.7). Big-endian, as the pool's links.

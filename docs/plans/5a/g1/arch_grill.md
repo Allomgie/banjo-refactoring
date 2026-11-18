@@ -42,8 +42,8 @@ portcullis' rules are R-rows.
 | C11 | `func_80800000_chminegrill2switches`; `func_80800094`, `func_808000EC` (first updates) | – | L: `bind_flag`, L: `set_pressers` | none | – | – |
 | C12 | `func_80800030_chminegrill2switches`; `func_808000B8`, `func_80800110` (message hooks) | – | `OPEN`: `send_to_actor_id(the grill door, pressed message, 0)`; always L: `switch::on_message` | none | – | [D] the callers pass a fifth argument (the released message) the function does not take: never sent |
 | C13 | `func_80800000_chwaterfallgrill` (update) | r state, `home` | L: `update`; in `door::OPEN`: `player_within_cylinder(home, three literals)` → `set_progress_flag(reached)`, `set_timer_expiry(none)`, `show_timer(false)`, `start_track`, `set_active(false)` | none | – | [D] as C10 |
-| C14 | `func_8080008C_chwaterfallgrill` (first update) | w `home` | `progress_flag(reached)` → `set_progress_flag(open)`; else `!timer_running` or `timer_expiry` is not this grill's → `clear_progress_flag(open)`. `home`; L: `make_sliding(…, four options, open)`; exists: L: `use_sound_preset`, `set_move_time`, then for each event `set_event`, `set_event_flag`, `set_event_delay`. Then `progress_flag(reached)` or `!progress_flag(open)` → `set_active(false)` | the builder's; `set_event_delay`'s (literals: none) | – | the expiry hook's identity is compared (Q-5a1-9) |
-| C15 | `func_808001E0_chwaterfallgrill` (message hook) | – | `OPEN`: `progress_flag(reached)` → 0 (no library); `timer_running` → `start_timer`, `set_timer_expiry(this grill's)`; `set_active(true)`. `DOOR_OPENED`: `start_timer`, `set_timer_expiry`, `show_timer(true)`. `DOOR_CLOSED`: `set_active(false)`. Then always L: `on_message` | none | – | – |
+| C14 | `func_8080008C_chwaterfallgrill` (first update) | w `home` | `progress_flag(reached)` → `set_progress_flag(open)`; else `!timer_running` or `timer_expiry` is not `WATERFALL_GRILL` → `clear_progress_flag(open)`. `home`; L: `make_sliding(…, four options, open)`; exists: L: `use_sound_preset`, `set_move_time`, then for each event `set_event`, `set_event_flag`, `set_event_delay`. Then `progress_flag(reached)` or `!progress_flag(open)` → `set_active(false)` | the builder's; `set_event_delay`'s (literals: none) | – | the expiry hook's identity is compared (Q-5a1-9) |
+| C15 | `func_808001E0_chwaterfallgrill` (message hook) | – | `OPEN`: `progress_flag(reached)` → 0 (no library); `timer_running` → `start_timer`, `set_timer_expiry((WATERFALL_GRILL, 0))`; `set_active(true)`. `DOOR_OPENED`: `start_timer`, `set_timer_expiry`, `show_timer(true)`. `DOOR_CLOSED`: `set_active(false)`. Then always L: `on_message` | none | – | – |
 | C16 | `chwaterfallgrill_entrypoint_0` (the timer's expiry) | – | `current_map` is the mine: `send_to_actor_id(the waterfall grill, CLOSE, 0)`; else `clear_progress_flag(open)` | none | – | [D] declared with two parameters it does not use and a result |
 | C17 | `func_80800054_chwaterfallgrillswitch`, `func_80800000_chwaterfallgrillswitch` | – | L: `bind_flag(flag 0)`, L: `set_pressers`. Message hook: `OPEN`: `send_to_actor_id(the waterfall grill, OPEN, 0)`; always L: `switch::on_message` | none | – | N: the switch's flag is flag number 0, as the original |
 | C18 | `func_80800000_chlavaslab` (first update) | r yaw, scale, variant | L: `make_sliding(yaw + quarter turn, 0, scale × literal, none, slab open)`; exists: one variant L: `set_open_delay`; L: `use_sound_preset` | the builder's | – | – |
@@ -73,7 +73,7 @@ No exception to O6, O7; no stop point of the unit's own.
 | `D_80800610_chlavaarchgrill` | initialised data | `PortcullisData::rules: Vec<PortcullisRule>` (T5), in the table's order (the first match wins) |
 | the low nine bits of the ids word of the grill door and of the drawbridge | game state | `SwitchPair` (T2) through `switch_pair` / `set_switch_pair` (Q-5a1-5) |
 | the waterfall grill's local words 0 to 2 | game state | `WaterfallGrill::home` (T12) |
-| timer slot 0's expiry hook (a function of the waterfall TU kept by `subsystems::timers`) | a function pointer in a core module's state | Q-5a1-9; the grill's function is `waterfall_timer_expired` |
+| timer slot 0's expiry hook (a function of the waterfall TU kept by `subsystems::timers`) | a function pointer in a core module's state | Q-5a1-9 (b), P3-21: the id `WATERFALL_GRILL` (`TimerExpiry(9)`, P; 4b-2's table, APPLY_DECISIONS #15), which `bt_game` maps to `waterfall_timer_expired` |
 | the keep door's local word 4; its data block 1 (0x18 bytes) | game state | `KeepEntryDoor::shock_cooldown` (T18); `SparkBox { low, high }` (T19), made by the descriptor's `data_blocks` (R-zero) |
 | the drawbridge's local words 0 to 2 | game state | `Drawbridge { waited_frames, angle, speed }` (T20) |
 | the scripts of the portcullis (2) and the keep's two kinds (3) | initialised data | `PortcullisData`, `CauldronKeepEntryData` |
@@ -236,8 +236,8 @@ then the shot, then F2a.
   0x1FF with each of the four messages.
 - **Waterfall grill:** `home` ↔ three floats at +0x18; `timer_running`
   and `progress_flag` as `"random_bool"`; the expiry hook's identity:
-  the stub answers "this grill's" or another (how the specification
-  names a hook follows Q-5a1-9).
+  the stub answers `WATERFALL_GRILL` or another `TimerExpiry` id
+  (Q-5a1-9 (b); the adapter maps the hook's address to the id).
 - **Drawbridge:** `Drawbridge` ↔ three floats; the angle at the full
   angle, one step below, above; `waited_frames` at the literal.
 - **Keep door:** block 1 as an object of the case (`SparkBox` ↔ six

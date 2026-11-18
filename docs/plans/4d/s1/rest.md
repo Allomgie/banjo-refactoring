@@ -98,7 +98,8 @@ N2 **settle animation** / **rest loop** for the two ids; N3 **lock target** for
   animation id the rest loop, another, 0 (C12); flag 0x18 set and clear; in water and not;
   `turns_in_rest` 0 and 1; first-person mode 3 and 2.
 - Stubs: `set_state`, `drone_state`, the camera's (`set_override`, `enter_first_person`,
-  `leave_first_person`, L1's two), the face's; levels 1 to 3 run (Q-4dS1-1).
+  `leave_first_person`, L1's two), the face's; levels 1 to 3 run (Q-4dS1-1, P1-01: the callee overlays named in the
+  specification's `overlays`, runner I20, allowed by `"<overlay>:*"`).
 - The seven static helpers (`func_80800000`, `003C`, `0080`, `00E4`, `020C`, `032C`, `03FC`)
   have no ELF symbol: tested through their callers only (VERIFICATION "static").
 
@@ -110,7 +111,8 @@ N2 **settle animation** / **rest loop** for the two ids; N3 **lock target** for
 
 ## 11. Open questions
 
-None of its own. Q-4dS1-1 (the calls into `ba/data`, `ba/fpctrl`, `ba/drone`).
+None of its own. Q-4dS1-1 (the calls into `ba/data`, `ba/fpctrl`, `ba/drone`), answered by
+P1-01 (`drone.md` §0.3): the specification loads those overlays (runner I20).
 
 ## 12. Checks
 

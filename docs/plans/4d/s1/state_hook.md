@@ -164,7 +164,10 @@ five. Getter names are `<state>_hook` throughout (Q-4d-3 (a)).
   (`None`, no call); one id the table lacks (0x190) and a negative one.
 - The rows' ids and getters come from the table in the ROM image (R-1.10), not from the
   specification's text: the specification reads the getter word of each row and maps it to
-  the Rust getter by symbol (Q-4d-3: the runner hands out a symbol's address).
+  the Rust getter by symbol (Q-4d-3: the runner hands out a symbol's address). With the
+  runner's step I21 (P1-01) a getter's result is a `fn` word: the hooks it hands out are the
+  file's `fn` symbols (`one_of`, overlay-qualified where the further overlays of I20 are
+  loaded), both sides compare them by name (`harness::fn_ref` / `fn_name`), never by address.
 - Until the unit is written, the families' getters are tested by their own getter cases.
 
 ## 10. Considered and rejected
@@ -176,6 +179,8 @@ five. Getter names are `<state>_hook` throughout (Q-4d-3 (a)).
 - A `match` per group (`s1_state_hook`, … chained by `or_else`): it hides the table's order
   and adds a fall-through the original lacks.
 - Splitting by id range to keep the function short: the table is one; the length is data.
+- The getters merged into `state_hook` (each arm naming the state's hooks, the 391 aliases on
+  `state_hook`), the fallback for Q-4d-3 (b): void, Q-4d-3 is (a) and runner I21 exists (P1-01).
 
 ## 11. Open questions
 
@@ -185,14 +190,15 @@ five. Getter names are `<state>_hook` throughout (Q-4d-3 (a)).
   into 4c-3's block with its first unit (as R-bit already says for a state "another group
   names by a literal"), and this unit's check finds the rows still unnamed; (b) `state_hook`
   uses literal ids for the rows nobody names, with a comment. Recommended (a); assumed (a).
+  **Settled (2026-11-18, P3-03):** (a); each group's names go into 4c-3's block with its first
+  unit (T2's 37 with its U1, U3 and U5), P1-04 applies the rule to every group, and this unit's
+  check finds the rows still unnamed.
 - **Q-4dS1-5** (the three deaths' names) and the names of §8 are proposals to 4c-3.
-- **Depends on Q-4d-3 (interface §11), not a new question.** The plan assumes (a): the getters
-  are ported functions, `state_hook` calls them, the adapter compares addresses by symbol. If
-  the author answers (b) (no runner support for a symbol's address), the getters are not
-  ported: each arm names the state's hooks directly (`STAND => match script { … }`), the 391
-  getters are listed as merged into `state_hook` and their `#[doc(alias)]` attributes move from
-  the getters onto `state_hook` (one alias per getter, still once each), and the families'
-  getter cases drop out of §9. The bound and the growth of §5.1 stay.
+  **Answered (2026-11-18, P1-04):** accepted as provisional (P), into 4c-3's block with S1's
+  first ported unit.
+- **Depends on Q-4d-3 (interface §11), not a new question; settled.** The getters are ported
+  functions, `state_hook` calls them, the adapter compares them by symbol: §E accepted Q-4d-3
+  (a), and the runner's step I21 (P1-01) hands a function out as a `fn` word (§9).
 
 ## 12. Checks
 
@@ -201,6 +207,6 @@ Brief §10 ticked as far as the unit has content: the getter column read from
 ten rows checked against 4c-3 `machine.md`, 4c-2 `lifecycle.md` and every 4c and 4d plan by
 search; the form checked against the interface's §1, §10 (a registry of getters, a
 `StateHooks<W>` value and a typed scratch are rejected there, and are not used here) and §11
-(Q-4d-3 (a) assumed, (b) above); S1's 35 arms compile (`src/state_hook.rs`, `cargo check`); O2 cited. Not checked:
+(Q-4d-3 (a), settled by §E and runner I21); S1's 35 arms compile (`src/state_hook.rs`, `cargo check`); O2 cited. Not checked:
 the other groups' 356 arms (their getters are not in the scratch crate) and whether every
 other group names all its rows (Q-4dS1-13).

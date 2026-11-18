@@ -140,10 +140,13 @@ character, and its registrations are pushes.
 - C44's growth is not observable beyond the vector's contents.
 - Stubs: unit 3's cue methods and `set_sky_part` (logged by name, I19);
   `has_passed` from the controller; `next_int_in`.
-- **DEVIATIONS** (proposed row): "anim seq mark: the write of mark 1 into
+- **DEVIATIONS** (row, P1-28): "anim seq mark: the write of mark 1 into
   the previously pushed event (possibly of another list, possibly freed by
   the vector's growth) is not reproduced; nothing reads the byte."
-- G panic (C50): a unique message; the row in DEVIATIONS' panic list.
+- G panic (C50): a unique message; a DEVIATIONS row marked as a glitch
+  candidate (P1-22), domain unsettled: whether every character row
+  reaches C86 with the controller set depends on the kind's set-up order
+  (C81, C59), not traced (case check Q-4dL2-12 (d)).
 
 ## 10. Considered and rejected
 
@@ -163,6 +166,7 @@ character, and its registrations are pushes.
   (b) mark the previous event of the same list; (c) **recommended**: no
   mark (O10: a byte nothing reads), the byte masked, a DEVIATIONS row.
   The only -1 push is unit 3's cue set 0x47 (reachable).
+  **Answered (2026-11-18, P1-28):** (c): no mark field, the byte masked, and the DEVIATIONS row of §9.
 
 ## 12. Checks
 

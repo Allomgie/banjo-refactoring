@@ -2,6 +2,12 @@
 
 > **PROGRESS NOTE (group 4c-5; a resumed run starts here)**
 >
+> - **Answers applied (2026-11-18):** P1-09, P1-11, P1-13, P2-03 to P2-05,
+>   P2-14, P2-71 to P2-73, P2-91 to P2-94, P2-97, P3-01, P3-25, P4-04,
+>   P4-06 (`wave4/APPLY_B.md` §1); the crate follows (`cargo check` clean).
+>   Then APPLY_DECISIONS #14 (`draw_model`: 4b's `offset` row holds until
+>   the plan check reads the call; row of §0.3, Q-4c5-6, `backpack.md` C6,
+>   the crate's `up.rs`). Open: none of the group's questions.
 > - **State (2026-11-17, second pass):** all eleven unit plans written and
 >   checked against the planner brief's §3 reading (below); the
 >   declarations compile (`workers/p4c/g5`, `cargo check` clean). Nothing
@@ -119,7 +125,7 @@ New methods or changes; each owner confirms the name.
 |---|---|---|
 | `func_800DFC20`, `DFF64`, `DFFA0`, `DFFDC` (bone poses) | 4a group 1, `PoseBuffers` | `PoseAccess::bone_pose_mut(pose) -> &mut BonePose` (Q-4c5-5) |
 | `func_800DF47C` with a player | 4a group 1, `ModelRenderWorld` | `set_player_pre_draw_hook(hook, player)` (Q-4c5-4) |
-| `func_800DE448` | 4a group 1 | `draw_model_with_pivot(…, pivot: Option<&Vec3>, …) -> bool` (Q-4c5-6) |
+| `func_800DE448` | 4a group 1 | `draw_model(…)` with the optional position and rotation as `Option<&Vec3>` (Q-4c5-6, P3-25: §E's form of Q-4b1-19); the pivot: 4b's row, `offset: Option<[f32; 2]>`, holds until 4c-5's plan check reads the call in the C and fixes the owner's row (APPLY_DECISIONS #14) |
 | `func_800DF464`, `DF574`, `DF3E0`, `DF5D8`, `DF4CC`, `DF720` with `100AC4`, `8008C200`, `800DBEB0` | 4a group 1, `ModelRenderWorld` | `set_draw_distance_scale`, `set_lod_level`, `clear_part_selectors`, `set_env_colour`, `set_extra_rotation`, `set_packed_vertices_of_instance`, `build_bone_matrices`, `model_points_mut` |
 | `func_800D62E4`, `D6CEC`, `B2354`, `E4BB8`, `E488C` | 4a group 1, model and asset worlds | `end_asset_use`, `free_asset`, `vertex_draw_radius`, `cancel_stream`, `step_stream` |
 | `func_800A89F8`, `A88C4` | 4a group 1, `GfxWorld` | `current_pane() -> Option<usize>`, `bind_view(pane, view) -> Option<ViewHandle>` |
@@ -127,16 +133,17 @@ New methods or changes; each owner confirms the name.
 | `func_800BA930`, `BA6B0`, `BA7C4`, `BA7FC`, `BA8F8`, `BA22C` | 4a group 1, `ParticleWorld` | `emitter_mut(id)`, `spawn_particles(id, count)` |
 | the framework calls of the freeze and the feathers (`func_80108474`, `FFAB0`, `101FDC`, `103110`, `102FDC`, `101870`, `_subaddiefade_entrypoint_1`, `_chbaddiesetup_entrypoint_2`, `_5`) | 4a (actor framework) | `EffectActorWorld` (`effect_actors.md` §5); the two deferred spawns through 4a group 2's `DeferredWorld` (`DeferredCalls::push`; `spawn_shadow` and `spawn_feather` are `DeferredHook`s taking words); the draw hooks as 4a group 3's `ActorInfo::draw: Option<DrawHook<W>>` (`g3/damage_targets.md`) |
 | the six calls of `bt_render::effects` into group 5 (§0.2) | 4a (`bt_render::effects`) | a service trait of `bt_render` (R-lower) |
-| `func_800A8258` | 4b, `SessionWorld` | `game_timer() -> f32` (Q-4c5-8) |
-| `func_800A4C68`, `A5090`, `8010FFD8` of `A4C88` | 4b group 3, `CameraWorld` | `player_pane`, `player_first_person_view`, `player_camera_submerged` (Q-4c5-7) |
-| `func_800BEC1C`, `BEC28`, `_dbzone_entrypoint_4`, `_glzone_entrypoint_6` | 4b group 1 | `ZoneWorld::{zone_set, zone_at, zone_visible}` (Q-4c5-9) |
+| `func_800A8258` | `SessionWorld` (the coordinator gives `bt_game::session` an owner) | `game_timer() -> f32` (Q-4c5-8, P2-14) |
+| `func_800A4C68`, `A5090`, `8010FFD8` of `A4C88` | 4b group 3, `CameraWorld` | `player_pane`, `player_first_person_view`, `player_camera_submerged` (Q-4c5-7; 4b-3 adds them, P4-06) |
+| `func_800BEC1C`, `BEC28`, `_dbzone_entrypoint_4`, `_glzone_entrypoint_6` | 4b group 1 | `MapZoneWorld::{zone_set, zone_at, zone_visible}` (Q-4c5-9; 4b-1 adds the three-method trait in `world::scene`, P4-04) |
 | `func_800C2E04` … `C4AF0` (25 sound calls) | 4a group 1, `SoundWorld` (4c §5.2.2) | `SoundWorld`'s own methods for `func_800C2FDC`, `C3058`, `C31DC`, `C3418`, `C3BDC`, `C4350`; the rest as `SoundWorldAdditions` (`up.rs`: `allocate_source`, the source setters, `stop_source`, `source_playing`, `play_positional`, `play_sound_script`), scripts by `SoundScriptRef` (T-W7) |
 | `func_8009FC34`, `func_8009FBB0` | 4b (`subsystems::effects`) | `ripples_at_player(player, kind)`, `air_bubble_emitter(player, position, depth)` |
 | `func_800E1610` | 4b group 3 (`shakes`) | `start_shake_at(axis, amplitude, decay, position)` |
-| `_bsfirstp_entrypoint_0`, `_1`, `_basnowball_entrypoint_5`, `_10`, `_bsvan_entrypoint_2`, `_bswasher_entrypoint_0` | 4d, `PlayerStatesWorld` | `first_person_arms`, `first_person_pose`, `snowball_size`, `snowball_step`, `van_step`, `washer_step` |
+| `_bsfirstp_entrypoint_0`, `_1` | 4d, `PlayerStatesWorld` | `first_person_arms`, `first_person_pose` |
+| `_basnowball_entrypoint_5`, `_10`, `_bsvan_entrypoint_2`, `_bswasher_entrypoint_0` | 4d, `TransformationsWorld` (declared) | `snowball_size_for_health`, `spawn_snowball_debris`, `spawn_van_step_dust`, `spawn_washer_step_dust` (P1-11: the 4d interface's methods, the last two renamed from `spawn_…_landing_dust`) |
 | `_fxsplash_entrypoint_2`, `_fxdlsmoke_entrypoint_0`, the fourteen `fx` step entries | 4d, `EffectsWorld` | `spawn_splash`, `smoke_emitter`, `StepEffectWorld` (`footsteps.md` §5) |
 | the 4d callers of group 5 beyond §5.2.1 | 4d | the AW / EW additions of each plan's §5 |
-| `_bamotor_entrypoint_1` | group 2 | row 1009's third parameter (Q-4c5-15, with Q-4c2-2) |
+| `_bamotor_entrypoint_1` | group 2 | `rumble(player, RumbleRequest::Fading { .. })`, `f32` fields (Q-4c5-15, P1-09; 4c-2's F19) |
 | `func_8009EA58`, `EADC` | group 2, `PlayerHandover` | `backpack_occupied` (their N2) is what `Players::pack_passenger` reads |
 | the lifecycle lists | group 2 | `run_step`'s arms call the items named in each plan's §5 ("init", "free", "update"); `_bapackctrl_entrypoint_3` is `init_backpack_pose`, a world function (Q-4c5-2) |
 | `func_800F53D0`, `F5A00`, `F5F24`, `F5ECC`, `F5794`, `F7B9C` | group 1 (`api`) | used as declared in §5.2.1 (by slot); no new method |
@@ -374,6 +381,7 @@ the question states an assumption):
   Assumed: (a) (the scratch copy of 4c's declarations carries it; §5.3's
   `TestWorld` is switched off there). Q-4c5-17 (the backpack's) is merged
   into this one.
+  **Answered (2026-11-18, P1-13):** (a): `trait PlayersState: Sized + AnimationEvaluator`, the bound on `Player` and `Players` (the interface carries it).
 - **Q-4c5-3. Placeholder names (rows 1681–1688, 1700–1701, 979–980).**
   Group 5 names them: `byte_1a` → `drawn`, `float_1c` → `scale`,
   `switch_c4` / `set_switch_c4` → `yaw_override_on` /
@@ -383,26 +391,34 @@ the question states an assumption):
   `set_byte_0f` → `set_feet`; `model_byte_18` → `model_shown_in_own_view`,
   `model_step_93504` → `model_to_world`. Recommended: rename in 4c.
   Assumed: the new names (the doc comments give the old).
+  **Answered (2026-11-18, P2-72):** the group's names are accepted; the interface's rows are renamed.
 - **Q-4c5-4. The pre-draw hook with a player (4a group 1).** The port's
   `DrawSettings::set_pre_draw_hook` takes an `i32` argument; the model's
   hook needs the slot and the world. Recommended:
   `ModelRenderWorld::set_player_pre_draw_hook(fn(&mut Self, PlayerSlot),
   PlayerSlot)`. Assumed: that.
+  **Answered (2026-11-18, P2-04):** `ModelRenderWorld::set_player_pre_draw_hook(fn(&mut Self, PlayerSlot), PlayerSlot)`, as proposed.
 - **Q-4c5-5. `PoseAccess::bone_pose_mut` (4a group 1).** Four functions of
   `bt_render::model::bone_pose` are called on a pose buffer the world
   owns. Recommended: the method on the `PoseBuffers` implementor. Assumed:
   that.
+  **Answered (2026-11-18, P2-05):** accepted: `bone_pose_mut` on the `PoseBuffers` implementor.
 - **Q-4c5-6. `draw_model`'s offset (4a group 1).** The original passes a
   pivot vector or NULL; the port's `extra_transform` is two floats.
   Recommended: `Option<&Vec3>`. Assumed: `draw_model_with_pivot` as
   `up.rs` has it.
+  **Settled (2026-11-18, P3-25):** covered by §E (Q-4b1-19): `draw_model` takes the optional position and rotation as `Option<&Vec3>`.
+  **Answered (2026-11-18, APPLY_DECISIONS #14):** the pivot argument: 4b's row, `offset: Option<[f32; 2]>`, holds until 4c-5's plan check reads the call in the C and fixes the owner's row (APPLY_DECISIONS #14).
 - **Q-4c5-7. Three camera methods (4b group 3):** `player_pane`,
   `player_first_person_view`, `player_camera_submerged`. Recommended: add.
+  **Answered (2026-11-18, P4-06):** 4b-3 adds `player_pane`, `player_first_person_view` and `player_camera_submerged`.
 - **Q-4c5-8. `game_timer` (`func_800A8258`):** its owner is unplanned
   (`bt_game::session`). Recommended: `SessionWorld::game_timer() -> f32`.
+  **Answered (2026-11-18, P2-14):** `SessionWorld::game_timer() -> f32` (with `set_status_map(map)`); the coordinator gives `bt_game::session` an owner.
 - **Q-4c5-9. `ZoneWorld` (4b group 1):** the second model's zone look-up
   calls the zone overlays. Recommended: a trait of three methods
   (`model.md`).
+  **Answered (2026-11-18, P4-04):** 4b-1 adds the three-method trait as `world::scene::MapZoneWorld` (`world::spatial` already has a `ZoneWorld`, the territories).
 - **Q-4c5-10. Narrowed domains [O5].** The preload's transformation and
   slot (the callers pass the player's own); the blink channel 0–3; the
   pane index of `D_80119250` (the camera's panes, 0–3); the squash kind;
@@ -410,13 +426,16 @@ the question states an assumption):
   the shake indices 0–4, 0–5; the sort's slot count ≤ 8. Each is a panic
   with a DEVIATIONS row where the original reads beside a table.
   Recommended: accept all.
+  **Answered (2026-11-18, P2-91):** accepted, with the origins stated: each row names where its values come from (`face` C3, C7, C12; `model` C4, C15; `invisibility` C4, C8; `sounds` C18).
 - **Q-4c5-11. `D_80126CD0`, the bottles bonus's word.** No code of the game
   writes it (a cheat's word). Options: (a) a field of S1, starting at 0;
   (b) a constant 0 and the cheat's bits planned away. Recommended: (a).
   Assumed: (a).
+  **Answered (2026-11-18, P2-92):** (a): a field of S1 starting at 0.
 - **Q-4c5-12. Vertex instances as `u8`.** The model and the backpack store
   the instance id in a byte (`InstanceId` of `bt_render`). Recommended:
   `Option<InstanceId>` with the byte's range (O4: 0 none). Assumed: that.
+  **Answered (2026-11-18, P2-93):** `Option<InstanceId>`, 0 meaning none (O4).
 
 - **Q-4c5-18. How the draw functions are verified (`VERIFICATION` §4,
   `PORTING_GUIDE` §6.9 rule 7).** No function of the group writes a
@@ -431,6 +450,7 @@ the question states an assumption):
   under `allow`, so the units wait for 4a's and `bt_render`'s ports.
   Blocks: `model_draw`, `backpack` F8, `effect_actors` F1 and F7.
   Recommended: (a). Assumed: (a).
+  **Answered (2026-11-18, P2-03):** (a): the call log of the draw calls, compared like any other stub log.
 
 Unit questions: Q-4c5-2 (`backpack.md`), Q-4c5-13 and Q-4c5-15
 (`sounds.md`). Withdrawn in the second pass: Q-4c5-14 (`Footsteps` is

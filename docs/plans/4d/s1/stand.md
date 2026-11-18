@@ -104,7 +104,8 @@ looks are inferred from their cues); N4 `stand_next_state` (4d §5.2).
   twirl's random below and at 0.5; timer 0.6 and next to it.
 - Stubs: `set_state`, `jump_state`, `attack_state`, `state_from_flags`, `drone_state`, the duo's
   swap, `use_ability`, `Rng::next_unit`; PSW's drone methods for 0x98 (one stub each); levels
-  1 to 3 run (Q-4dS1-1).
+  1 to 3 run (Q-4dS1-1, P1-01: the callee overlays named in the
+  specification's `overlays`, runner I20, allowed by `"<overlay>:*"`).
 - Adapter: `StandTables` from the overlay's data as the ROM has it.
 
 ## 10. Considered and rejected
@@ -120,6 +121,8 @@ looks are inferred from their cues); N4 `stand_next_state` (4d §5.2).
 - **Q-4dS1-10 (CALLEES row, 4c-6):** `_bafpctrl_entrypoint_10` is the store of
   `FirstPerson::eggs_blocked` (4c-6 `first_person.md` T1, a pub field at level 1); CALLEES listed
   it as "not planned yet". No demand; recorded so the row is read as the field.
+  **Settled (2026-11-18, P3-26):** a note for the author's list; the CALLEES row is read as the
+  store of `FirstPerson::eggs_blocked`.
 
 ## 12. Checks
 

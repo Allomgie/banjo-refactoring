@@ -67,7 +67,7 @@ No memory; L1: no `unknown_<offset>` touched.
 
 ## 4. Types (ids T)
 
-T1: U1's `SoloStateTables` gains the four records [preferred, Q-4dS4-3].
+T1: U1's `SoloStateTables` gains the four records [fixed, Q-4dS4-3, P1-03: held in `StateTables::solo`].
 No new type; the torpedo's mode bytes (2, 3, 4) are 4c-6's `set_mode(u8)`.
 
 ## 5. Functions (ids F)
@@ -121,7 +121,7 @@ helper); no function passes 50.
 |---|---|---|
 | N1 `bs/kaz/torpedo` | `states::kazooie::talon_torpedo` (the mapping's) | fixed |
 | N2 states | 0x153 `KAZOOIE_TORPEDO_START`, 0x154 `KAZOOIE_TORPEDO`, 0x155 `KAZOOIE_TORPEDO_REST`, 0x156 `KAZOOIE_TORPEDO_DRONE`, 0x158 `KAZOOIE_TORPEDO_RETURN`, 0x159 `KAZOOIE_TORPEDO_BOOST`, 0x15A `KAZOOIE_TORPEDO_SPIN`, 0x168 `KAZOOIE_TORPEDO_HURT` | preferred (Q-4dS4-4) |
-| N3 4c names proposed | trait 2 `TALON_TORPEDO`; flag 0x35 `TORPEDO_BOOSTING` | preferred |
+| N3 4c names | trait 2 `UNDERWATER` (S3's name, P1-06; `TALON_TORPEDO` yields: the trait marks every state under water), declared by 4c-3 in `StateTraits`; flag 0x35 `TORPEDO_BOOSTING` (P), declared by 4c-2 in `PlayerFlagId` (P1-05) | fixed |
 
 ## 9. For the specification and the adapter
 
@@ -151,6 +151,8 @@ the torpedo's enter, leave and update reached through `AbilitiesWorld`),
 Q-4dS4-4 (names). Checked, no question: the session's entry calls 4c-6's
 `_4` and its exit `_2`, which 4c-6 F26 names `enter_talon_torpedo` and
 `leave_talon_torpedo` (they agree, unlike the wall walk's, Q-4dS4-9).
+Answered 2026-11-18: Q-4dS4-1 by P2-100 ((a)), Q-4dS4-4 by P1-04 ((P)
+into 4c-3's block); trait 2 is `UNDERWATER` (P1-06).
 
 Demands: on 4c-1 (`PartyWorld`): `request_regroup`, `mark_leaving`,
 `set_party_mode`, `set_duo_state`, `slot_of_transformation` (exist in

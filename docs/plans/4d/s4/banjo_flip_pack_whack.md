@@ -28,7 +28,7 @@ Common rows as U1 §2.
 
 Bugs and quirks: no call without arguments. C2's step 3 is never set:
 no caller in the original passes 3 (only C3's 0, 1, 2), so C2's step 3
-and C3's step-3 arm are unreachable; ported as the C has them (they are
+and C3's step-3 arm are unreachable; ported as the C has them (P1-23: reproduced, a note in `banjo_flip`'s module doc; they are
 the original's code), noted for the reviewer. C3's sound test at 0.2394
 asks for the landing animation, which only step 3 plays: unreachable
 too. C2's whole-word store (`BanjoStateId` parameter) is a matching
@@ -104,13 +104,18 @@ flap flip is not S4's; a shared flip would cross groups (§10).
 
 - **One flip for Banjo's and the flap flip** (the mapping's note):
   another group's state with another form; S4 plans only its own.
-- **Dropping C2's step 3** (unreachable): the original's code; kept.
+- **Dropping C2's step 3** (unreachable): the original's code; kept
+  (P1-23: reproduced, with the module-doc note).
 
 ## 11. Open questions
 
 The group's (kazooie.md §11): Q-4dS4-4, Q-4dS4-10 (C4's stop point); **Q-4dS4-12 (new): the
 unreachable step 3 of the flip** — ported (a), or dropped as dead code
-with a DEVIATIONS row (b). Recommendation (a).
+with a DEVIATIONS row (b). Recommendation (a). Answered 2026-11-18:
+Q-4dS4-12 by P1-23 (reproduced; nothing is observable, so a note in
+`banjo_flip`'s module doc names the dead step 3 and its two arms),
+Q-4dS4-10 by P2-149 (C4's panic with O9's stopping case), Q-4dS4-4 by
+P1-04.
 
 Demands: on 4c-5: `set_expression`, `set_expression_soon`,
 `play_effect`, `backpack_point` as a `SphereAnchor<W>`; on 4c-4:

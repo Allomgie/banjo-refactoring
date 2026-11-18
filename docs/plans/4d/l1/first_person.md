@@ -48,7 +48,7 @@ component directly (it is the dynamic camera's, R-field).
 | C7 | `_9` (no caller), `_10` (`bs/firstp`, `ba/fpctrl`, `core2/1E66990`, `core2/1ECE0B0`, the root `func_80110C2C` without an argument: `$a0` is its dynamic camera, asm read, Q-4b3-12), `_11`, `_12` (`ba/fpctrl`), `_13` (the root) | r the view; `_12` w timer | – | V15 | – | none | – | `_13`: out-pointers [O6] | – |
 | C8 | `func_8080002C_ncbaspline`, `ncbaspline_entrypoint_1` (the root, two sites), `_3` (row 14 exit) | w the component | – | none | – | none | – | `_1`, `_3`: the camera passes through to `func_8080002C` [D] | – |
 | C9 | `_2`, `_4` (row 14) | rw the component | `set_target_mode`, `set_spring`, `position`, F84, the path's position, `remap_clamped`, `delta`, the vector lerp, `set_position`, `focus`, `rotation_from`, `set_rotation` | none | – | none | – | – | – |
-| C10 | `func_80800008`, `func_80800130`, `func_8080017C`, `func_80800318` (C9, C11) | rw speed, t | 4b-2 the path of an id, `Target::mode`, `set_target_mode`, `focus`, `path_nearest_parameter`, `path_position`, `path_arc_length(…, 15)`, `closest_point_on_line`, `advance_path_parameter`, `distance`, `remap_clamped`, `delta` | none | – | none | – | `func_80800008`: the result passes through in `$v0` [D] | – |
+| C10 | `func_80800008`, `func_80800130`, `func_8080017C`, `func_80800318` (C9, C11) | rw speed, t | 4b-2 the path of an id, `Target::mode`, `set_target_mode`, `focus`, `path_parameter` (4b-2's name on a `PathId`), `path_position`, `path_arc_length(…, 15)`, `closest_point_on_line`, `advance_path_parameter`, `distance`, `remap_clamped`, `delta` | none | – | none | – | `func_80800008`: the result passes through in `$v0` [D] | – |
 | C11 | `_5`, `_6` (4b-3's `1E7EE40` trigger facades), `_7` (F87), `_8` (4b-3 `apply_camera_volume`) | rw trigger, the component | 4c `movement_class`, 4b-1 `camera_path_of_selector`, `camera_path_node_id`, `player_position`, 4b `first_prop_with_id(id, Some(cube))`, 4a prop position and ends, `DynamicCamera::mode`, L8 `find_path_at_point`, 4b-2 `visible_path_parameter(…, 0x20020)`, F84, `switch_mode(14)`, 4c `enter_spline_camera(player, 1)` | none (no prop: nothing) | – | none | the trigger prop: map data; `_5`'s two further words unread | `_6`: the prop's halfword +8 | `_5`'s unread words |
 
 **Exceptions.** O6: F74, F79 return what the C writes through
@@ -389,8 +389,8 @@ private to it; L8's `SplineFollower`/`TimedSpline` are not used here
 | N1 | interface F3 `set_first_person_byte_50(i32)`, `first_person_float_48`, `set_first_person_float_48` | `set_smooth(u8)`, `timer`, `set_timer` |
 | N2 | interface F3 `set_first_person_position`, `set_first_person_angles`, `first_person_angles` | `set_head_position`, `set_head_angles`, `head_angles` (the head's pose; the produced pose is `pose`) |
 | N3 | interface F3 `first_person_state -> i32` | `state -> FirstPersonState` |
-| N4 | 4b-3 `set_up_first_person`, `first_person_pose(&mut, &mut)`, `set_first_person_mode(i32)`, `store_first_person_pose(&, &)` | `set_up`, `apply`, `set_state(FirstPersonState)`, `pose() -> (Vec3, Vec3)` (the C writes the root's vectors: an output) |
-| N5 | 4b-3 `set_up_spline`, `enter_spline_path(camera, node)`, `leave_spline_path(camera, node)`, `spline_finished` | `reset`, `enter_path(camera, prop)`, `leave_path(camera)` (the prop is unread), `finished` |
+| N4 | 4b-3 `set_up_first_person`, `first_person_pose(&mut, &mut)`, `set_first_person_mode(i32)`, `store_first_person_pose(&, &)` | `set_up`, `apply`, `set_state(FirstPersonState)`, `pose() -> (Vec3, Vec3)` (the C writes the root's vectors: an output). These and N1 to N3 are L1's free functions; the `CameraWorld` methods that forward to them keep 4b-3's names (`set_up_first_person`, `apply_first_person`, `set_first_person_state`, `first_person_pose`, `set_first_person_position`, `set_first_person_angles`, `first_person_state`), each naming its free function in its doc (part A's request, 2026-11-18) |
+| N5 | 4b-3 `set_up_spline`, `enter_spline_path(camera, node)`, `leave_spline_path(camera, node)`, `spline_finished` | `reset`, `enter_path(camera, prop)`, `leave_path(camera)` (the prop is unread), `finished`; the forwarding `CameraWorld` methods keep 4b-3's `set_up_spline`, `enter_spline_path`, `leave_spline_path`, `spline_finished` |
 | N6 | `unk_2D`, `unk_2E`, `unk_2F` | `previous_mode`, `keep_at_start`, `keep_at_end` |
 
 ## 9. For the specification and the adapter
@@ -435,16 +435,23 @@ private to it; L8's `SplineFollower`/`TimedSpline` are not used here
   1), the state a `FirstPersonState`, the root's pose call an output, the
   spline's leave without the unread prop. Options: (a) as declared; (b)
   the interface names kept, the types changed. Recommendation (a).
-  Assumption (a).
+  **Answered (2026-11-18, P2-105):** (a): L1's names and types (N1 to N5)
+  are accepted; the interface's F3 rows and 4b-3's R-leaf list follow.
 - **Q-4dL1-49 (answer to Q-4b3-12).** The root's call of `_10` without an
   argument passes its dynamic camera (`$a0` is the root function's own
   argument at the call; asm read). 4b-3's plan (the camera passes
   through) is right; the port passes the camera.
+  **Settled (2026-11-18, P3-08):** settled by this unit: the root passes
+  its dynamic camera, 4b-3's planned form.
 - **Q-4dL1-50 (demand on 4b-2, 4b-1, 4a, 4c; see `modes.md` §G).** The
   spline's calls of `CameraPathWorld` (paths by id, the camera trigger
   lookups, the prop's ends and selector) and 4c's `movement_class`,
   `enter_spline_camera`. Recommendation: the owners adopt the
   signatures of `outside.rs` or name theirs.
+  **Answered (2026-11-18, P4-05):** the owners apply them (4b-2 the
+  paths by id; 4b-1, 4a and 4c their parts, `modes.md` §G3) under the
+  signatures of `outside.rs` or their own names; applied by the owners'
+  plan editors.
 
 ## 12. Checks
 

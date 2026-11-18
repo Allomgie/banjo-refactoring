@@ -21,7 +21,9 @@ bytes) with the camera as a sub-struct, a small `HostLocal` in the local
 block; the 52 functions are free functions over `W: HostWorld` (or over
 `&Host` / `&mut Host` where they touch only the block), in four files by
 part. The option menu is 4d's `OptionMenu` record, owned by `Host`
-(R-object). The show (U8) and the other kinds (U9) call these functions
+(R-object); the world functions reach it as `OptionMenuAt::Block { owner:
+the host, block: 0 }`, which 4d L4 resolves through `Host`'s
+`KindState::option_menu()` (P1-15). The show (U8) and the other kinds (U9) call these functions
 directly.
 
 ## 2. Contract (ids C…)
@@ -128,6 +130,8 @@ pub struct ContestantRow { model: i32, scale: f32, podium_model: i32, podium_sca
 pub struct Tied<const N: usize> { pub who: [i32; N], pub count: i32 }                     // T-H10 [O6]
 ```
 
+- `impl KindState for Host` overrides `option_menu()` with the menu at
+  +0x94 (P1-15).
 - `Host::default()` must be the zeroed block (R-zero), and a zeroed
   `struck_answer` is option 0, not "none": the field is the word
   (`struck_answer: i32`), read through `Host::struck() -> Option<i32>`
@@ -219,15 +223,16 @@ show stores the value in the actor's nine bits as it comes].
 (one bundle for the module, K3).
 
 **Demand (R-up):** `UiWorld` / `OptionMenu` (4d L4): the menu made by
-entry point 5 into memory the caller allocates (`new_option_menu(owner,
-argument, strings) -> Box<OptionMenu>`: 4d plans entry point 4, which
+entry point 5 into memory the caller allocates (planned as
+`new_option_menu(owner, argument, strings) -> Box<OptionMenu>`, L4's
+`OptionMenu::new` since P1-15, below: 4d plans entry point 4, which
 makes the menu in an actor's block; the quiz uses 5 and 7 with the heap)
 and its release (entry point 7); the record's entry points 13, 25, 26,
 28, 29, 30, 37, 40, 41, 43, 44, 45, 46, 47 (provisional names in
 `demand.rs`; Q-5c6-9); in 4d's plan: 0, 1, 8 to 12, 14, 32, and the
 menu's hook (`message_option_owner`, entry point 35: the value the quiz
 passes as the menu's hook). `CameraWorld` (4d L1): `player_of_pane`
-(`func_800A9478`), `pod_of`, `apply_camera` (`func_8010FD88`),
+(`func_800A9478`), `pod_of` (L1's `pod_mut`, below), `apply_camera` (`func_8010FD88`),
 `camera_pose` (`func_8010FFB0`), the node's three functions
 (`func_800A5800`, `_cadbfunc_entrypoint_0`, `_2`), the pod's entry
 points 8, 9, 10, 12, 13, 15, 16, 17, 18, 20. In plans: `camera_of`,
@@ -236,6 +241,23 @@ method of `GfxWorld`), `show_counter` (4b). Lower crates: `bt_assets::
 text::strings::{acquire, release}` (ported), `bt_audio::sfx::
 play_with_pitch_and_volume` (ported), `bt_core::time` and
 `bt_core::math` (direct).
+
+**Since 2026-11-18** the owners' names (`demand.rs`): the option menu is
+4d L4's (P1-15, P2-109, P3-16): entry point 5 is `OptionMenu::new`
+(world-free; the quiz boxes it into `Host::menu`), 0, 1, 7, 30, 32 and
+41 are the free functions `update_option_menu`, `draw_option_menu`,
+`free_option_menu`, `pick_random_portraits`, `set_title_portrait`,
+`select_option` with `at`, the record's other entry points L4's methods
+(`set_visible_count`, `set_option_count`, `set_option_text`,
+`set_option_colour`, `set_title_cycle`, `set_frozen`, `set_visible`,
+`wave_out`, `set_selection_lit`, `close`, `set_box_layout`,
+`set_option_box_lit`, `set_title_later`, `selected`, `set_controller`,
+`title_opened`), the hook `OptionHandler::MessageOwner`. The pod is 4d
+L1's (P2-165): `pod_mut(world, camera)` for `func_80110024`, the `Pod`
+methods `set_pose`, `set_field_of_view`, `field_of_view`, `camera_kind`
+(entry points 8, 9, 10, 13), and `set_pod_camera_kind`,
+`set_pod_letterbox`, `enter_pod`, `leave_pod`, `pod_owner`,
+`start_node_camera` (12, 15, 16, 17, 18, 20).
 
 ## 6. The cut
 
@@ -255,11 +277,11 @@ play_with_pitch_and_volume` (ported), `bt_core::time` and
 - **Repeated blocks:** the chain (ten times): F-H53 [O7: three stub
   calls in the original's order, no store between]. The two text walks
   (C17a, C17): F-H54. "The menu exists and is shown" (C5 twice): inline.
-  The option menu's record is taken out of `Host`, handed to the world
-  function and put back (R-object) in one private
-  `with_menu(world, actor, impl FnOnce(&mut W, &mut OptionMenu))`
-  (preferred) for the world functions; the record's own methods are
-  called on the block's menu in a short borrow.
+  The option menu's world functions take `OptionMenuAt::Block { owner:
+  actor, block: 0 }` (P1-15: 4d L4 looks the record up through `Host`'s
+  `option_menu()` after every call that can reach the world); the
+  record's own methods are called on the block's menu in a short
+  borrow.
 
 ## 7. Idioms
 
@@ -338,7 +360,10 @@ camera **movement**.
 - C32, C33: scores with ties in every pattern of three and four; the
   two flags (a stub's value is one per case for both sisters, so "one
   sister out" needs the flags as two stubs by argument, which the runner
-  has not: **unit tests** cover the mixed cases).
+  has not: **unit tests** cover the mixed cases). With the runner's I23
+  (P1-01) the flags' stub takes `per_call = 2`, one drawn answer per
+  call in the C's order, so "one sister out" is a generated case too;
+  the unit tests stay.
 - Stubs: the option menu's world functions with the menu as an object;
   the record's own methods run for real with 4d's model of the record
   (they are state of the holder, 4d §5.1); the pod's and the camera's
@@ -347,7 +372,7 @@ camera **movement**.
   `D_808070B8`, `D_808070C4`, `D_808070E4` (38 rows), `D_808071B1` with
   the offset 0x63.
 - Runner: a stub value per argument within a case (the two flags);
-  reported.
+  reported; since I23 (P1-01) the per-call values cover it (above).
 
 ## 10. Considered and rejected
 
@@ -370,12 +395,22 @@ camera **movement**.
   original's entry and names the conversion from a contestant to a
   shot of group 0.
 
+- **`with_menu` (the record taken out of `Host` around a world
+  function):** 4d L4's `OptionMenuAt` resolves the record through
+  `Host::option_menu()` after every call (P1-15).
+- **`new_option_menu(owner, argument, strings) -> Box<OptionMenu>` and the
+  provisional names of the record's entry points:** 4d L4's
+  `OptionMenu::new` and its names (P1-15, P2-109, P3-16).
+- **`pod_of(camera) -> PodRef` and the pod's provisional names:** 4d L1's
+  `pod_mut(world, camera)` and its names (P2-165).
+
 ## 11. Open questions
 
 Q-5c6-8 (domains), Q-5c6-9 (the option menu's and the pod's provisional
 names), Q-5c6-12 (the text asset's walker) of `minigame.md`. Against 4d
 (R-up, no question to the author): the option menu on the heap (entry
-points 5 and 7) beside 4d's `create_option_menu` for a block.
+points 5 and 7) beside 4d's `create_option_menu` for a block (settled: L4's
+`OptionMenu::new` in `Host::menu`, addressed by `OptionMenuAt`, P1-15).
 
 ## 12. Checks
 
@@ -393,7 +428,7 @@ points 5 and 7) beside 4d's `create_option_menu` for a block.
       `Preset`, `Question` in the crates: the camera crate's types are
       not these).
 - [x] No function over 80 lines; `move_to` has six parameters.
-- [x] Repeated blocks: F-H53, F-H54, `with_menu`.
+- [x] Repeated blocks: F-H53, F-H54 (`with_menu` dropped: P1-15).
 - [x] Names; ROM content named; no values, bodies, C.
 - [x] Compiled in the scratch crate.
 - [ ] Not checked: [D] of C24; the text asset's command format beyond

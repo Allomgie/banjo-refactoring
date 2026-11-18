@@ -46,14 +46,14 @@ Exceptions: none to O6 or O7.
 Declarations: `workers/p4c/g2/src/g2/handover.rs`.
 
 - **T34 [fixed]** `PlayerHandover`: fields named (L1) with their globals.
-  `transformation: u8` [O1: stored as a byte; the interface's getter hands
-  an `i32`, Q-4c2-11]; `first_person_mark`, `shoes_mode`, `mumbo_casting`,
+  `transformation: TransformationId` [O14: stored as a byte, a closed set;
+  the getter and setter take `TransformationId` (P2-65)]; `first_person_mark`, `shoes_mode`, `mumbo_casting`,
   `egg` [O1]; `ride_actor: i16`; `backpack_occupied: i32` [O1].
 - **T1 [preferred]** `Arrival(u8)` with `NONE` 0, `PLAIN` 1, `TURNED` 2,
   `CLASS_18` 3, `BEE_CLASS_9` 4, `DATA_5` 5, `CLASS_19` 6, `CLASS_20` 7
   [O2: a newtype; the free stores literals 2, 3, 4, 6, 7; the spawn 1;
-  `ba/data` compares 5]. The interface's `arrival() -> u8` and
-  `set_arrival(i32)` stay at the door (Q-4c2-11); the field is `Arrival`.
+  `ba/data` compares 5]. The field, `arrival() -> Arrival` and
+  `set_arrival(arrival: Arrival)` (P2-65; the interface changes with them).
 - **T2 [preferred]** `HandoverBounds`.
 
 ## 5. Functions (ids F…)
@@ -104,12 +104,17 @@ One file, `lifecycle/handover.rs`.
   fixes the methods (other groups call them), and the setters truncate.
 - `Arrival` as an enum: 5 is read but never stored by any function of the
   game; a newtype keeps every byte.
+- The interface's `transformation() -> i32`, `arrival() -> u8` and
+  `set_arrival(i32)` at a door beside the typed fields: P2-65 types the
+  signatures.
 
 ## 11. Open questions (ids Q…)
 
 - Q-4c2-11 (§0.4, against the interface): the getter types of
   `transformation` and `arrival`.
+  **Answered (2026-11-18, P2-65):** `TransformationId` and `Arrival` in the signatures and the fields (T34, T1).
 - Q-4c2-12: provisional names N5, N6.
+  **Answered (2026-11-18, P2-82):** accepted as (P).
 
 ## 12. Checks
 

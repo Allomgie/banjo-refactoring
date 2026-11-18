@@ -12,8 +12,9 @@ are restored and the slot is emptied. Entering a level clears the slots,
 leaving it frees them. Shape: R-leaf of `world::manager`; the slots are
 the leaf's state `MapStateStore`, a field of `WorldManager` (the part
 +0x000..+0x42B of the block `D_80127194`, Q-4dL7-9); a slot holds a
-typed `MapSnapshot` instead of a heap block (D-20); the collectibles' and
-the actors' parts are their owners' types.
+`MapSnapshot` instead of a heap block (D-20): the progress word and the
+bytes L7 reserves, into which the collectibles and the actors' snapshot
+serialise in their owners' own layout (Q-4dL7-20, P4-16).
 
 ## 2. Contract (ids C)
 
@@ -60,16 +61,19 @@ pub const SLOT_COUNT: usize = 0x10A;
 pub struct MapSnapshot {
     /// `D_8011B990`, the progress word (`func_800DAA1C`).
     pub progress_word: u32,
-    /// `_gccollectDll_entrypoint_6`'s part (the collectibles' type).
-    pub collectibles: MapCollectibles,
-    /// `_subaddiestore_entrypoint_0`'s part (4a's `ActorSnapshot`).
-    pub actors: ActorSnapshot,
+    /// The rest of the block: reserved by L7, written and read by
+    /// `_gccollectDll_entrypoint_6`/`_7` and `_subaddiestore_entrypoint_0`/`_1`
+    /// in their own layout (Q-4dL7-20, P4-16).
+    pub data: Vec<u8>,
 }
 ```
 
-`MapCollectibles` and `ActorSnapshot` are their owners' (`collectibles`,
-`actors::framework::snapshot`); demand on them (Q-4dL7-20). Catalogue:
-`MapStateStore`, `MapSnapshot`.
+The collectibles and `actors::framework::{kit::store, snapshot}` keep
+their layout and serialise into `data` (Q-4dL7-20, P4-16); their calls
+take the bytes (`store_map_collectibles(map, &mut Vec<u8>)`,
+`restore_map_collectibles(map, &[u8])`, `store_actors(&mut Vec<u8>)`,
+`restore_actors(&[u8])`, names (P) on the coordinator's R-up list).
+Catalogue: `MapStateStore`, `MapSnapshot`.
 
 ## 5. Functions (ids F)
 
@@ -113,28 +117,28 @@ N1 `MapStateStore`, `MapSnapshot`, `clear`, `free_all`,
   (VERIFICATION §3 I15 to I19). Until it has one, C4 and C5 are tested
   with `then` (I19) unavailable for plain stubs: **demand on the runner**
   (a stub value "argument N"), or the snapshot owners' units test the
-  three together. The adapter writes the block's layout from the typed
-  snapshot: word 0, the collectibles at word 1, the actors at the next
-  multiple of four words.
+  three together. The adapter writes the block from the snapshot: word 0
+  the progress word, then `data` as it is (the owners' bytes).
 
 ## 10. Considered and rejected
 
 - **A `HashMap<MapId, MapSnapshot>`** (the mapping's note): the slots
   are a fixed table (R-4.11) the adapter maps one to one.
-- **Keeping the byte block:** the three owners' typed snapshots say what
-  is kept; the byte layout is the adapter's.
+- **Typed snapshots of the owners** (`MapCollectibles`, `ActorSnapshot`
+  in `MapSnapshot`, the planner's demand): rejected by Q-4dL7-20 (P4-16);
+  the owners keep their layout and L7 only reserves the bytes.
 
 ## 11. Open questions
 
 - **Q-4dL7-19 (word 0 of `D_80127194`).** No L7 function touches it;
-  whoever owns it (if anyone) is not found in the TUs read. Assumed: not
-  part of this leaf.
+  whoever owns it (if anyone) is not found in the TUs read. Not part of
+  this leaf.
+  **Answered (2026-11-18, P4-16):** word 0's owner is settled by a grep at porting time; it is not part of this leaf.
 - **Q-4dL7-20 (the snapshot owners).** `collectibles` (ep6, ep7 of
   `gc/collectDll`) and 4a's `actors::framework::{kit::store, snapshot}`
-  serialise into the block. Demand: each gives a typed value
-  (`store_map_collectibles(map) -> MapCollectibles`,
-  `restore_map_collectibles(map, MapCollectibles)`; `store_actors() ->
-  ActorSnapshot`, `restore_actors(ActorSnapshot)`). Assumed: so.
+  serialise into the block. The planner's demand was a typed value each
+  (`store_map_collectibles(map) -> MapCollectibles`, …).
+  **Answered (2026-11-18, P4-16):** the snapshot owners keep their layout and L7 only reserves the bytes (T10 `data`); the typed demand moved to §10.
 
 ## 12. Checks
 

@@ -38,7 +38,7 @@ index)`).
 | C4 | `func_80800350` (C6, C7) | rotation | `(a, b) := pitch_and_yaw_of_vector(velocity)`; rotation x := −a, y := b. [D] `int` without `return` | – | – | – |
 | C5 | `func_80800394` (on_remove) | `owner` | `Some(hook)` → `hook(marker, DETONATE, argument)` | – | – | – |
 | C6 | `func_808003DC` (update) | life, kind state, motion, rotation | `t := age`, `dt`; `FLYING`: `steer_homing(actor, homing, velocity)` (L9 F7), `r := move_actor(actor, 0x100004)` (4b-2), `r == 0x20` → `last_step_end(&mut position)`; C4; rotation z += dt × 1200 (no normalisation); C1; `set_collidable(false)`, querier `(6, actor)`, `hit := first_marker_on_sweep(marker, last_position, position, 40)`, querier cleared, `set_collidable(true)`; `done := hit is some`; `player_crossed_by(last_position, position, 40, searcher) ≠ None` → done; `r == 0x20` or done or `3 < t` → C3(`EXPLODED`). `EXPLODED`: `mark_for_deletion`. Then `age := t + dt`, `last_position := position` (every phase) | – | the phase any (others: only the last two stores) | – |
-| C7 | `chtorpedo_entrypoint_0` (U5 C9) | life, motion | `segment_hit(aim, muzzle, mask 0x20020)` → `d := set_length(subtract(aim, muzzle), 1)`, `muzzle += d` (the caller's copy: the port takes `&Vec3` and copies; the caller does not read it after); `actor := spawn_at(0x168, muzzle, 0)`; `vertical := 0`; velocity := `velocity`; C4; `last_position := muzzle`; `age := 0`; owner, argument, `water_height`; `quiet := false`; `set_collidable(true)`; `init_homing`, `set_searcher(argument)`; `current_map() == 0x181` → `track_actors(0x1C7)`, else `map_has(VERSUS)` (0x20) → `set_track_player(1)`; `limit_turn(4000)`; `search_homing_target(4000, 1200)`; C3(`FLYING`); its marker | – | `argument`: U5's slot word | the result kept by U5 |
+| C7 | `chtorpedo_entrypoint_0` (U5 C9) | life, motion | `segment_hit(aim, muzzle, mask 0x20020)` → `d := set_length(subtract(aim, muzzle), 1)`, `muzzle += d` (the caller's copy: the port takes `&Vec3` and copies; the caller does not read it after); `actor := spawn_at(0x168, muzzle, 0)`; `vertical := 0`; velocity := `velocity`; C4; `last_position := muzzle`; `age := 0`; owner, argument, `water_height`; `quiet := false`; `set_collidable(true)`; `init_homing`, `set_searcher(argument)`; `current_map() == 0x181` → `track_actors(0x1C7)`, else `map_has(SPLIT_SCREEN)` (0x20) → `set_track_player(1)`; `limit_turn(4000)`; `search_homing_target(4000, 1200)`; C3(`FLYING`); its marker | – | `argument`: U5's slot word | the result kept by U5 |
 | C8 | `func_80800720` (on_message) | life | `OWNER_GONE` (0x2C): `owner := None`, `mark_for_deletion`, 1. `DETONATE` (5): C3(`EXPLODED`), 1. `Message::ACTIVATED` (0x95): `set_ignored_hit_sources(0x10)` (4a), 1. `RECALLED` (0x78): `Some(hook)` → `hook(marker, RECALLED, argument)`, `owner := None`; `mark_for_deletion`; 1. `QUIET_BLAST` (0x98): `quiet := true`, 1. Else 0 | – | message any | – |
 | C9 | `chtorpedo_entrypoint_1` | – | the kind's entry: update C6, alternative update the framework's `func_80105834`, draw `set_standard_draw` (`func_80101870`), on_remove C5, the handlers' `func_80108ED0`, `func_80107C2C`, on_message C8; the rest of `D_8080095C` by symbol | – | – | – |
 
@@ -105,7 +105,7 @@ pub trait TorpedoBounds: ActorWorld (4a) + PhysicsWorld (4b-2) + CollisionWorld 
 | `func_800E1610` | `CameraWorld::start_shake_at` (4b g3) | 4 |
 | `func_800C8A98`, `func_800C8E84`, `func_800C8CB8`, `func_800C8E54` | `bt_render::lighting::light_list`: `allocate`, `set_color`, `set_position`, `set_radii_pair` (through 4a) | 4 |
 | `func_800BABB8` | `bt_render::particles::run_script` | 4 |
-| `func_800EA05C`, `func_800EA068` | `ManagerWorld::current_map`, `map_has(VERSUS)` (4b) | 4 |
+| `func_800EA05C`, `func_800EA068` | `ManagerWorld::current_map`, `map_has(SPLIT_SCREEN)` (4b) | 4 |
 | `func_800D8FF8`, `func_800EFA98`, `func_800EF04C`, `func_800EFB24`, `func_800EF368`, `func_800EE7F8`, `func_800F1A88` | `frame_time`; `bt_core`: `set_length_into`, `add_assign`, `subtract`, `set_length`, `copy`, `pitch_and_yaw_of_vector` | 4 / – |
 
 ## 6. The cut
@@ -152,6 +152,7 @@ F9. Longest function: C6 (45 lines of C).
 
 - **Q-4dT3-14 (to stage F's owner, 4a).** The message names N3 and
   N2's actor kind. Recommended: accept as (P).
+  **Answered (2026-11-18, P2-18):** (a): the message names go into stage F's `Message` as (P), and the wave-5 receivers use them.
 
 ## 12. Checks
 

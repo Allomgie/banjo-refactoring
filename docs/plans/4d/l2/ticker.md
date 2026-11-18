@@ -37,9 +37,9 @@ front-end values (6), the clock's reset map (1), the chain rows (28).
 
 | Id | Original, callers | Reads / writes | Calls, in order | Stop points | Raw values | Wraps | Domain | Adapter | Not observable |
 |---|---|---|---|---|---|---|---|---|---|
-| C99 | `func_80800000_chintrocam`; first update | w the kind value; r the actor's float +0x48 | `current_map` (low nine bits); `start_node_camera(the marker, 0, the float as int, 0x6822)` (L1) | **one conversion** (`truncate_to_i32` of +0x48) | the map's nine bits | none | – | – | the result of the start |
+| C99 | `func_80800000_chintrocam`; first update | w the kind value; r the actor's float +0x48 | `current_map` (low nine bits); `main_enter_pod_with_node_camera(the marker, None, the float as int, 0x6822)` (L1's G14, P3-17) | **one conversion** (`truncate_to_i32` of +0x48) | the map's nine bits | none | – | – | the result of the start |
 | C100 | `func_80800054_chintrocam`; on remove | – | – (empty) | none | – | none | – | – | – |
-| C101 | `func_8080005C_chintrocam`; update | r the kind value | by map: per check in order, `set_node_camera_value(time)` true: `cue_audio(marker, cue, FLAT)` (unit 3); 0x196 runs its list, then 0x17E's (= 0x199's) | none | – | none | each map; other | – | – |
+| C101 | `func_8080005C_chintrocam`; update | r the kind value | by map: per check in order, `main_node_camera_passed(time)` (L1's G17, P3-17) true: `cue_audio(marker, cue, FLAT)` (unit 3); 0x196 runs its list, then 0x17E's (= 0x199's) | none | – | none | each map; other | – | – |
 | C102 | `func_808008EC_chintrocam`; message hook | – | – (0) | none | – | none | – | – | – |
 | C103 | `chintrocam_entrypoint_0`; registry | – | – (the descriptor) | none | – | none | – | the descriptor's data | – |
 | C104 | `func_80800000_chintroticker`; C108 | the music rows | every row with the current map: music ≠ -1 and the theme's test (`func_800FCCD4`): the start (`func_800FCAE0(music, 0, 12000)`), `func_800FCA90`; effect ≠ -1: `func_800FC6B0` | none | – | none | each | rows by symbol | – |
@@ -48,8 +48,8 @@ front-end values (6), the clock's reset map (1), the chain rows (28).
 | C107 | `func_80800254_chintroticker` [D: K&R, called without the actor; Q-4dL2-9]; C110 | the group | 2: clear 0x578; 3: set 0x360, clear 0x3B; 4: clear 0x360, set 0x3B, clear 0x1A5, set 0x578 | none | – | none | each | – | – |
 | C108 | `func_808002DC_chintroticker`; first update | the local | the reset map: `set_intro_time(0)` (unit 1); C105 false: removed (never: C105 is `true`); C106; `cutscene_id` = 0x68: lifecycle bit 20 := 1; C104; both clocks 0 | none | – | none | each | – | – |
 | C109 | `func_808003BC_chintroticker`; on remove | – | – (empty) | none | – | none | – | – | – |
-| C110 | `func_808003C4_chintroticker` [D: K&R]; C111 | the group | C107; replay (`in_replay_mode`): `gcfrontend` 10, `set_update_enabled(1)`; `in_cutscene`: `set_cutscene_return_mode(1)`, `end_cutscene`; else 2: `request_warp(0xAF, 4, 1)`; 1: `gsattract` 5(0) (falls into 3: nothing); 4: `request_warp(0x160, 4, 1)`; 5: `gcfrontend` 13 | none | – | none | each | – | – |
-| C111 | `func_808004A8_chintroticker`; C112, C113 | lifecycle bit 20 | not `warp_pending`: next ≥ 0: bit 20: `set_cutscene_transition(1)`, `start_cutscene_keeping_music(next, -1, -1)`; else `request_warp(next, 0, 1)`; next < 0: C110 | none | – | none | each | – | – |
+| C110 | `func_808003C4_chintroticker` [D: K&R]; C111 | the group | C107; replay (`in_replay_mode`): `gcfrontend` 10, `set_update_enabled(1)`; `in_cutscene`: `suppress_theme_hold(true)` (Q-4dL2-2), `end_cutscene`; else 2: `request_warp(0xAF, 4, 1)`; 1: `gsattract` 5(0) (falls into 3: nothing); 4: `request_warp(0x160, 4, 1)`; 5: `gcfrontend` 13 | none | – | none | each | – | – |
+| C111 | `func_808004A8_chintroticker`; C112, C113 | lifecycle bit 20 | not `warp_pending`: next ≥ 0: bit 20: `set_cutscene_transition(1)`, `start_cutscene_keeping_music(next, None, None)` (Q-4dL2-14); else `request_warp(next, 0, 1)`; next < 0: C110 | none | – | none | each | – | – |
 | C112 | `func_80800530_chintroticker`; C113 | the chain rows | the map's first row; from it, the first row (itself or after) with a negative next: C111 with it | none | – | none | found, not; an ending row, none | – | – |
 | C113 | `func_808005AC_chintroticker`; update | the local | `replace_progress_flag(0, false)`: every chain row with the map: C111(next); group 1: flag 0xD56, not `warp_pending`, `start_hold_frames_when_ready(0)` = 1: `gcfrontend` 10; other groups: `hold_frames(0, 1)` = 1: C112; `advance_intro_clock(unclamped_delta)` (unit 1); unclamped += `unclamped_delta`; clock += `delta` | none | – | none | each group; flag 0 set and not | – | – |
 | C114 | `chintroticker_entrypoint_0`; registry | – | – (the descriptor: update C113, first update C108, on remove C109, `func_80105834`, `func_8010A730`, `func_80107C2C`) | none | – | none | – | the descriptor's data | – |
@@ -125,6 +125,7 @@ One unit: the two kinds of the intro's maps with the same callees.
   `set_node_camera_value(f32) -> i32` [D] is tested as a condition with a
   camera time (52 times): asked whether it returns "the camera has
   reached the time" (recommended `node_camera_reached(time) -> bool`).
+  **Settled (2026-11-18, P3-17):** L2 uses L1's names: `capod_entrypoint_13` is `main_enter_pod_with_node_camera`, `_17` is `main_node_camera_passed` (a `bool`), `_14` is `main_release_pod`, `_21` is `main_enter_pod_with_fixed_camera`; L1 owns the pod.
 
 ## 12. Checks
 

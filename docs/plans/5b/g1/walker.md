@@ -22,6 +22,17 @@
 >   other: the porter of this unit declares the three entry points of the
 >   hit module it calls as `todo!()` and the second unit fills them), then
 >   `flyer.md`, then the three member units in any order.
+> - **Answers applied (2026-11-18):** P2-157 (`MoveResult`'s bits:
+>   `BUMPED_ACTOR` 0x2, `ROUTE_BLOCKED` 0x4; C10's test of 0x4 and the
+>   flyer's C13 read so), P2-158 (the 0x4D handlers checked: they do not
+>   write `Motion`), P2-159 (`Motion::vertical`), P2-160 (5-0's R-motion),
+>   P2-161 (`egg_previous_position`, `egg_last_move`), P2-163
+>   (`start_shake_at(axis, amplitude, decay, position)`), P2-116
+>   (`hit_player_damage`), P2-09 (`set_bounce_angle`), P1-17 (the
+>   accessors' home). The porter confirms in `oracle_build/us` that the
+>   walker's and the flyer's masks test bit 0x4 (the planner's reading;
+>   APPLY_DECISIONS #22). Open: none of
+>   the catalog's. `cargo check` clean (`workers/p5/g5b1`).
 > - **Read in full:** the two briefs, `planner_brief.md`, 5-0's
 >   `INTERFACE.md`, `QUESTIONS_W4_W5.md`; the mapping entries of the 20 TU
 >   parts; the C of all 169 functions (the 20 TUs whole, the data
@@ -137,24 +148,24 @@ is listed.
 
 | Module (owner) | Original | Provisional item | Used by |
 |---|---|---|---|
-| `subsystems::physics` (4b root) | – | **`Motion`** (`anchor: Vec3` +0x18, `speed: f32` +0x24, `velocity: Vec3` +0x28, `vertical_acceleration: f32` +0x34; `impl KindState`): the local block of every actor the move steps move (Q-5b1-2) | all units |
-| | `func_8010B990` | `PhysicsWorld::move_actor(actor, motion: &mut Motion, steps: MoveSteps) -> MoveResult` with `MoveSteps(u32)`, `MoveResult(u32)` and its bits `BUMPED_ACTOR` (0x4), `LANDED` (0x8), `HIT_WALL` (0x20) | walker, flyer, input control |
+| `subsystems::physics` (4b root) | – | **`Motion`** (`anchor: Vec3` +0x18, `speed: f32` +0x24, `velocity: Vec3` +0x28, `vertical: f32` +0x34 (4b-2's name, P2-159); `impl KindState`): the local block of every actor the move steps move (Q-5b1-2; a kind that snaps to the floor keeps it as its local block: 5-0's R-motion, P2-160) | all units |
+| | `func_8010B990` | `PhysicsWorld::move_actor(actor, motion: &mut Motion, steps: MoveSteps) -> MoveResult` with `MoveSteps(u32)`, `MoveResult(u32)` and its bits `BUMPED_ACTOR` (0x2), `ROUTE_BLOCKED` (0x4) (P2-157: row `r`'s bit is `1 << r`), `LANDED` (0x8), `HIT_WALL` (0x20) | walker, flyer, input control |
 | | `func_8010BA80` | `move_actor_or_stay(actor, motion, steps, undo_on: MoveResult) -> MoveResult` | walker |
 | | `func_8010AA54` | `last_wall_normal() -> Vec3` | walker |
 | | `func_8010D6E0`, `func_8010D690` | `push_players_out_of(actor, centre: &Vec3, height: f32, radius: f32)`, `push_players_out_of_actor(actor)` | walker, flyer |
-| `physics::bounce` (4d L9) | `_chbounce_entrypoint_3`, `_2`, `_5` | `set_bounce_yaw(f32)`, `set_bounce_speed(f32)` (4a names the second), `start_bounce(strength: i32, actor)` | walker hit |
-| `combat::hit_table` (4d L9) | `_glhittableDll_entrypoint_7`, `_10` | `CombatWorld::hit_knock_back(hit) -> i32`, `hit_reward(hit) -> i32` (beside 4d's `hit_health_counter`, `hit_needs_player`, `hit_damage`) | both hit handlers |
+| `physics::bounce` (4d L9) | `_chbounce_entrypoint_3`, `_2`, `_5` | `set_bounce_yaw(f32)`, `set_bounce_angle(f32)` (4a's name, P2-09), `start_bounce(strength: i32, actor)` | walker hit |
+| `combat::hit_table` (4d L9) | `_glhittableDll_entrypoint_7`, `_10` | `CombatWorld::hit_knock_back(hit) -> i32`, `hit_reward(hit) -> i32` (beside 4d's `hit_health_counter`, `hit_player_damage` (P2-116; was `hit_needs_player`), `hit_damage`) | both hit handlers |
 | `combat` (4d L9) | `func_8010A430` | `drops_reward(actor) -> bool` (O13; it draws a chance by the level) | both hit handlers |
 | `combat::freeze` (4d L9) | `_chfreezy_entrypoint_1` | `freeze(actor, point: &ShortVec3)`; the row type of the ice-chunk lists (12 bytes) that message 0x38 answers with; `Message::ICE_CHUNKS` (0x38), `Message::LOOK_ANGLES` (0x94) | both libraries, three members |
 | `effects` (4d) | `func_80109600`, `func_8010965C`, `_chflamer_entrypoint_1`, `func_800B4470` | `EffectsWorld::spawn_hit_sparks(actor, attacker)`, `spawn_custom_hit_sparks(actor)`, `set_on_fire(actor, source)`, `spawn_dust_cloud(…)` | hit handlers, the spawner |
 | `world::spatial` (mapped there; assembly only) | `func_800EB860`, `func_800EB874` | `begin_reward_spawn(actor)`, `end_reward_spawn()`: the handler context around the deferred reward (the first argument is always `func_80108EF4`) | both hit handlers |
 | `actors::player::api` (4c) | `func_800F5D70`, `func_800F70EC`, `func_800F6C1C`, `func_800F6478`, `func_800F5C94`, `func_8009032C`, `func_8008FB10` | `velocity_of(slot)`, `can_attack(slot)` and `attack_counts(slot)` (two calls, the second only after the first), `is_noticeable(slot)`, `movement_class_of(slot)`, `teach_ability(ability)`, `show_carried_shadow(…)`: 4c's names where its plan has them (4c's rows name the callees' callees) | walker, hits, dinosaur, spawner |
-| `abilities::eggs::common` (4c) | `_suegg_entrypoint_18`, `_19` | `egg_position(egg)`, `egg_velocity(egg)` | hit handlers |
-| `subsystems::camera` (4b) | `func_800E1610` | `CameraWorld::shake_at(kind, strength, duration, position)` | `walker::hit::stomp` |
+| `abilities::eggs::common` (4c) | `_suegg_entrypoint_18`, `_19` | `egg_previous_position(egg)`, `egg_last_move(egg)` (P2-161: the position before the last step; the last step's move) | hit handlers |
+| `subsystems::camera` (4b) | `func_800E1610` | `CameraWorld::start_shake_at(axis, amplitude, decay, position)` (4b-3's name and parameters, P2-163) | `walker::hit::stomp` |
 | `dialog::camera` (4d) | `_gcdialogcamera_entrypoint_3`, `_5` | 4d's methods | the dinosaur |
 | `bt_audio::sfx` by the mapping (`core2/1EDDC40.c`) | `func_80105230` | `play_footsteps(actor, frames: Option<&[f32]>) -> bool` | walker |
 | stage F, `messages.rs` | – | a variant of `ReplyRef` that names a list of the content (Q-5b1-8); the message constants of §8 | both libraries |
-| unit K0, `bt_game_content::kind` | – | `block_part::<W, S, P>(world, actor, slot) -> &P`, `block_part_mut` (the data-block twins of `local_part_mut`; Q-5b1-4) | both libraries |
+| unit K0, `bt_game_core::actors::framework` (re-exported by `bt_game_content::kind`, P1-17) | – | `block_part::<W, S, P>(world, actor, slot) -> &P`, `block_part_mut` (the data-block twins of `local_part_mut`; Q-5b1-4) | both libraries |
 | `kit::route` (4a group 3) | – | `SteerOptions` gets no bit for 0x1000: the walker passes `Some(&anchor)` instead (Q-g3-13); the callers' option words of this group are 0x2, 0x102, 0x802, 0x4000, 0x4802, 0x5802 | noted for the 4a plan check |
 
 ### 0.4 Open questions of the group
@@ -183,6 +194,11 @@ is listed.
   reaches the local block meanwhile. Assumed: (a). The dinosaur keeps two
   values of its own in the velocity's first two floats (O3 views,
   `walkers.md`), which (a) carries.
+  **Applied (2026-11-18, P2-158, P2-159, P2-160):** (a) holds: 4b-2 keeps
+  the copy (the fall test's message 0x4D sees the block as before the
+  move; this group's 0x4D handlers do not write it: §6.4, `flyer.md`
+  §6), names +0x34 `vertical`, and 5-0's R-motion makes `Motion` the
+  local block of every kind that snaps to the floor.
 - **Q-5b1-3 (against 5-0 §5.2, F3's row). `walker::start` and
   `flyer::start` always answer 1** ("`true` the first time" is not what
   the C does); four members test the result. Options: (a) `-> bool`,
@@ -193,6 +209,10 @@ is listed.
   further fixed accessors of `kind` (the walker's part is in a data
   block; 5-0 has the accessor for the local block only). Recommended:
   add. Assumed: added.
+  **Applied (2026-11-18, P1-17):** 5-0's accessors live in
+  `bt_game_core::actors::framework` (re-exported by
+  `bt_game_content::kind`); `block_part` and `block_part_mut` go there
+  with them.
 - **Q-5b1-5 (against 4a §4.2 and stage F). Presentation bit 5** is
   "overlay residency" in 4a's table; `set_leash` and the warrior decide
   on it together with the placement value (set: the leash is the
@@ -271,7 +291,7 @@ it again after a call that can reach the actor (a send, `request_state`,
 | C7 | `sucoaster_entrypoint_5`; no caller in 5b-1 | `targets_main_player` set; nothing without block 0 | – | – | – |
 | C8 | `func_80800C68_sucoaster`; C10 | `Motion::speed`; part: target speed; yaw, target yaw | `is_angle_within(yaw, target_yaw, 60)` only when the speed is above 0.6 of the target; `delay_factor`, `approach` | – | the band at 0.6 of the target speed; the angle at 60 |
 | C9 | `sucoaster_entrypoint_6`; C13, input control, hillbilly, 2D baddy | part: scale; writes target speed | `delay_factor` | **Stop:** the product is converted, then stored (no store before it in the function; the callers' stores before the call are in their rows). **Wrap:** 16 bits. O9: `delay_factor` 1e9 | speed 0, the kind's speeds, 200 |
-| C10 | `sucoaster_entrypoint_7`; C4 (six states), hillbilly, 2D baddy | part: flags, steer, block; row; yaw, target yaw; `Motion` | C40 and `has_transformation_in(target, row.ignored)` unless `targets_main_player`: adds `AVOID_PLAYER`; when `steers_next_step` or `is_turn_frame`: `steer(result, {yaw, target_yaw}, C30, options, anchor)`, on failure unless `turned_back`: C12 (TURN_BACK, BLOCKED) and then C33 (yaw + 180); block byte, `steers_next_step` cleared; `turn_after_step` with the row's turn; C8; `play_footsteps`; `move_actor_or_stay(WALK_STEPS, HIT_WALL)`; on `HIT_WALL`: `last_wall_normal`, `yaw_of_xz_vector`, C12, C33; else on `BUMPED_ACTOR`: C12, then the target yaw becomes `normalize_degrees(yaw + next_float_in(140, 220))` (a plain store) | **Draw:** one, only on the actor bump after an accepted request | returns the result masked to the two bits, as it is; option words 0x802, 0x4000, 0x4802, 0x5802 (bit 0x1000 is the anchor's presence) |
+| C10 | `sucoaster_entrypoint_7`; C4 (six states), hillbilly, 2D baddy | part: flags, steer, block; row; yaw, target yaw; `Motion` | C40 and `has_transformation_in(target, row.ignored)` unless `targets_main_player`: adds `AVOID_PLAYER`; when `steers_next_step` or `is_turn_frame`: `steer(result, {yaw, target_yaw}, C30, options, anchor)`, on failure unless `turned_back`: C12 (TURN_BACK, BLOCKED) and then C33 (yaw + 180); block byte, `steers_next_step` cleared; `turn_after_step` with the row's turn; C8; `play_footsteps`; `move_actor_or_stay(WALK_STEPS, HIT_WALL)`; on `HIT_WALL`: `last_wall_normal`, `yaw_of_xz_vector`, C12, C33; else on `ROUTE_BLOCKED` (bit 0x4; P2-157, read before as the actor bump; applied by name, the porter confirms the mask in `oracle_build/us`: APPLY_DECISIONS #22): C12, then the target yaw becomes `normalize_degrees(yaw + next_float_in(140, 220))` (a plain store) | **Draw:** one, only on `ROUTE_BLOCKED` after an accepted request | returns the result masked to the two bits, as it is; option words 0x802, 0x4000, 0x4802, 0x5802 (bit 0x1000 is the anchor's presence) |
 | C11 | `sucoaster_entrypoint_8`; C4 | `Motion` | `move_actor_or_stay(STAND_STEPS, HIT_WALL)` | – | – |
 | C12 | `sucoaster_entrypoint_9`; everywhere | – | `send_message(actor, STATE_REQUEST, request.to_argument())`; C13 when the reply is above 0 | – | reply -1, 0, 1; state 0 to 63, reason 0 to 9 and 255 |
 | C13 | `sucoaster_entrypoint_10`; C12, members, input control | by state (§6.3): timer, target yaw, `Motion::speed`, part flags and block, `ids.notice_delay`, `lifecycle` | `play_animation(state)`, `steers_next_step` set, then per state | **Draws:** STROLL and WALK one `next_float_in`; BURNING one `chance`. **Stop:** C9's (the timer of IDLE, the flag of TURN_BACK and BURNING are stored before it; the timer of STROLL and WALK after it) | every state 0 to 63; result always 1 (not returned; the adapter supplies it) |
@@ -516,7 +536,10 @@ A `match` on the message; result 1 unless said. 1 and 2:
 and `alert` cleared / set. `BURNING` (0x2B): both set when the argument
 is 0, cleared otherwise, and then the cry delay. `ATTACK_QUERY` (0x50):
 `answer_attack_query` (0 unless in ATTACK with `stomp_cancelled`).
-0x4D: 0 when `set_respawn_state(WAITING)` fails. `RESPAWN_STATE` (0x8F):
+0x4D: 0 when `set_respawn_state(WAITING)` fails (P2-158, checked: the
+call writes the respawn record, the actor's bits, health, position and
+yaw and the floor record (4a g2 C33, C34a), not the `Motion` block).
+`RESPAWN_STATE` (0x8F):
 argument 0: `set_collidable(true)`, C12 (IDLE, RESPAWNED), then draw
 mode 1; argument 4: draw mode 1; else nothing. 0x29 / 0x2A: C38 / C39.
 `LOOK_ANGLES`: 0 without an expression, else the reply vector.

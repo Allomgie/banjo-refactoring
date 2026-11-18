@@ -10,7 +10,7 @@ Seven more states of the talon trot: the rest (0x79, wrapping S1's
 shared rest state), knocked back (0x7B), the drone (0x9A, wrapping the
 shared drone state), the springy step shoes' jump (0x9C), the claw
 clamber boots' jump (0x95), and the claw clamber boots' wall walk and
-idle (0x17C, 0x17B) with their own session (trait `CLAW_CLAMBER`,
+idle (0x17C, 0x17B) with their own session (trait `WALL_WALK`,
 0x800) nested inside the trot's. Then the wonderwing (`bs/bwhirl.c`):
 the golden-feather invulnerability, seven states (start 0x1A, idle 0x1B,
 walk 0x1C, jump 0x1D, end 0x1E, drone 0xA4, rest 0xA5) that spend one
@@ -37,7 +37,7 @@ crate); no wrap except C17's.
 | C6 | `_40` to `_42` (row 0x9C `SPRINGY_STEP_JUMP`) | exit: C5(0), `set_shoes(AVAILABLE)` (the shoes are used up), `set_alarm_muted(false)`, U2 C11. Enter: U2 C10 [D], `set_alarm_muted(true)`, word 0 := 0, C5(1). Update: word 0 = 1: at 0.4744 → C5(2); = 2: timer < 0.87 → `spring_puff_small`, U2 C8, stopped → FALL (0x2F) | – | none | interrupt entry `func_80099B94` | none | word 0: 1, 2 (others: no arm) | – | – |
 | C7 | `func_808025D8` (C8) | w the controller, physics, word 0 := phase | 1: reset, animation 0x11F, duration 0.9, transition 0.1, start 0.1734, subrange 0..0.4, playback 1, start; `set_modes(1, 1, 3, 6)`; stick distance not 0 → yaw ideal := `stick_angle_in_view`; target yaw; U2 C8; horizontal velocity; vertical 693.0; gravity −1200; `play_voice(0x4432, 1.0)`. 2: `set_end_and_duration(0.6, 4.0)`. 3: `(0.7734, 0.9)`. 4: `refresh_footsteps`, `set_end(1.0)` | none | – | none | phase 1 to 4 | – | – |
 | C8 | `_44` to `_46` (row 0x95 `CLAW_CLAMBER_JUMP`) | exit: `reset_gravity` [D], U2 C11. Enter: U2 C10, word 0 := 0, C7(1). Update [D: `baanim_getAnimCtrlPtr` without the player]: U2 C9; flag 0x0F → `stop_horizontal`, else U2 C8; A released and velocity y > 0 → `reset_gravity`; word 0: 1 stopped → C7(2); 2 `about_to_land(0x82)` → C7(3); 3 `align_to_floor(true)`, stable → C7(4); 4 stopped → 0x15, then next := U2 C14(next); not stable: fall damage → 0x3D, water → 0x4C | – | none | interrupt entry U2 F9 | none | word 0: 1 to 4 | – | – |
-| C9 | `func_808029D8` (the clamber enters) = `enter_claw_clamber_session`; `func_80802A4C` (the clamber exits) = `leave_claw_clamber_session` | r previous / next state's trait `CLAW_CLAMBER` (0x800, `previous_has` / `next_has` as U2 §7); w word 1 (U2's `trot_on_wall`), shadow, lighting mode, camera | enter, unless the previous state has the trait: `enter_wall_walk` (`bashoessuck_entrypoint_3`, Q-4dS2-8), word 1 := 1, `set_shadow_enabled(0)`, player lighting `set_mode(3)`, `force_camera(0x19)`. Leave, unless the next has it: `leave_wall_walk` (`_2`), word 1 := 0, shadow 1, lighting `restore_mode` (the original's −1), `clear_forced_camera` | none | – | none | – | – | `_29D8`'s `int` result: none (no reader) |
+| C9 | `func_808029D8` (the clamber enters) = `enter_claw_clamber_session`; `func_80802A4C` (the clamber exits) = `leave_claw_clamber_session` | r previous / next state's trait `WALL_WALK` (0x800, `previous_has` / `next_has` as U2 §7); w word 1 (U2's `trot_on_wall`), shadow, lighting mode, camera | enter, unless the previous state has the trait: `enter_wall_walk` (`bashoessuck_entrypoint_3`, Q-4dS2-8), word 1 := 1, `set_shadow_enabled(0)`, player lighting `set_mode(3)`, `force_camera(0x19)`. Leave, unless the next has it: `leave_wall_walk` (`_2`), word 1 := 0, shadow 1, lighting `restore_mode` (the original's −1), `clear_forced_camera` | none | – | none | – | – | `_29D8`'s `int` result: none (no reader) |
 | C10 | `_48` to `_50` (row 0x17C `CLAW_CLAMBER_WALK`) | enter: U2 C10 [D], C9 enter, `play_loop_smooth(U2 walk animation, 0.53)`, `set_modes(2, 1, 9, 0x12)`, U2 C17. Update: `reset_fall_height`; U2 C3, U2 C17, U2 C9, U2 C5(walk animation); `update_wall_walk`; U2 C8, C15; zone 0 and `slower_than(1.0)` → 0x17B; U2 C12 or not the claw boots → 0x17; A pressed → U2 C13; water → 0x2D; `near_path_start(100)` → 0x71; `side_flag` → 0x16; `at_end`: `clamber_kind` 2 → `request_drone(JumpTo(clamber_exit_point))`, else 0x16; last wins. Exit: C9 leave [D], U2 C11 | – | none | – | none | – | – | – |
 | C11 | `_52` to `_54` (row 0x17B `CLAW_CLAMBER_IDLE`) | enter: U2 C10, C9 enter, `play_loop_smooth(0x86, 1.3)`, `set_modes(1, 1, 9, 0x12)`, target 0. Update: U2 C3, U2 C9, `update_wall_walk`; not the claw boots → 0x17; `set_state(U2 C14(next))`. Exit: C9 leave [D], U2 C11 | – | none | – | none | – | – | – |
 | C12 | getters `_31`, `_35`, `_39`, `_43`, `_47`, `_51`, `_55` | – | – | none | interrupt entries: 0x79 U2 F10; 0x7B, 0x9C `func_80099B94`; 0x9A `_bsdrone_entrypoint_3`; 0x95, 0x17C, 0x17B U2 F9 | none | script 0..3 | `Call::address_of` | – |
@@ -54,8 +54,8 @@ crate); no wrap except C17's.
 | C18 | `func_808003A8` (C20, C21) | r zone, Z, A, stable, water | zone > 0 → `WONDERWING_WALK`; Z released → `WONDERWING_END`; A pressed and stable → `WONDERWING_JUMP`; water → SWIM 0x2D; last wins; `next` otherwise | none | – | none | `next`: any | – | – |
 | C19 | `func_80800430` (C20 to C22) | r, w float 0 (the feather timer), `next` | float 0 += delta; > 2.0: float 0 := 0, `spend_item(&mut next, failure 0x1E, success −1 (unchanged), item 0x47, 1)`; next not 0x1E → `play_voice_with_volume(0x3E9, 0.8, 0x6D60)`, `use_feather(slot, 1)` (4c-5) | none | – | none | – | – | – |
 | C20 | `_0` to `_2` (row 0x1A `WONDERWING_START`) | enter: `play_once(0x22, 0.5)`, `set_modes(1, 1, 1, 2)`, target 0, zones max 0.03 and 1.0, `set_expression(1)`, float 1 := 0, float 0 := 0, `start_track_at(0x0D)` (bt_audio's `func_800FC660` wrapper: no volume), C13, `play_squawk`, intent `ROTATE_CAMERA_RIGHT` disabled. Update: the intent enabled; stopped → 0x1B; C14. Exit: the intent enabled; C16 | – | none | – | none | – | – | – |
-| C21 | `_4` to `_6` (row 0x1B `WONDERWING_IDLE`) | enter: `play_loop_smooth(0x23, 1.0)`, `set_modes(1, 1, 1, 2)`, target 0. Update: C17 [D: without the player]; next := C18(0); C19; C14; `first_person_requested` → `request_drone(Slide)`; water → 0x4C. Exit: C16 [D] | – | none | – | none | – | – | C18's SWIM: always overwritten by 0x4C (dead, kept) |
-| C22 | `_8` to `_10` (row 0x1C `WONDERWING_WALK`) | enter: `play_loop_smooth(0x11, 0.53)`, `set_speed_range(80, 425, 0.56, 0.4)`, `set_modes(2, 1, 1, 2)`. Update: C17; `step_at_frame(0.47, 4)`, `(0.97, 3)`; C23; zone 0 and `slower_than(1.0)` → 0x1B; Z released → 0x1E; A and stable → 0x1D; water → 0x4C; C19; C14; `first_person_requested` → `request_drone(Slide)`. Exit: C16 [D] | – | none | – | none | – | – | – |
+| C21 | `_4` to `_6` (row 0x1B `WONDERWING_IDLE`) | enter: `play_loop_smooth(0x23, 1.0)`, `set_modes(1, 1, 1, 2)`, target 0. Update: C17 [D: without the player]; next := C18(0); C19; C14; `slip_requested` → `request_drone(Slide)`; water → 0x4C. Exit: C16 [D] | – | none | – | none | – | – | C18's SWIM: always overwritten by 0x4C (dead, kept) |
+| C22 | `_8` to `_10` (row 0x1C `WONDERWING_WALK`) | enter: `play_loop_smooth(0x11, 0.53)`, `set_speed_range(80, 425, 0.56, 0.4)`, `set_modes(2, 1, 1, 2)`. Update: C17; `step_at_frame(0.47, 4)`, `(0.97, 3)`; C23; zone 0 and `slower_than(1.0)` → 0x1B; Z released → 0x1E; A and stable → 0x1D; water → 0x4C; C19; C14; `slip_requested` → `request_drone(Slide)`. Exit: C16 [D] | – | none | – | none | – | – | – |
 | C23 | `func_80800114` (C22, C24) | w target speed | zone 0: 0; else `lerp(zone_position, 80, 425)` | none | – | none | – | – | – |
 | C24 | `_12` to `_14` (row 0x1D `WONDERWING_JUMP`) | enter: reset, animation 0x1B, 0.8, transition 0.134, start 0.14, subrange 0..0.4495, playback 1, start; `set_modes(1, 1, 3, 6)`; stick → yaw ideal; target yaw; C23; horizontal velocity; vertical 693.5; gravity −1200; `play_hop_cycle(0.91, 1.09)`; word 0 := 0. Update [D: the controller without the player]: C17, C23; velocity (three locals laid out as one vector: the porter confirms the stack order); A released and y > 0 → `reset_gravity`; word 0 = 0: `about_to_land(0x82)` → subrange 0..1.0, 0.8, playback 1, word 0 := 1; = 1: water → 0x2D, stable → word 0 := 2, `refresh_footsteps`; = 2: stopped → 0x1B, then C18(next); then C19; C14; `can_grip_grab` → 0xA8; water → 0x4C. Exit: `reset_gravity` [D], C16 | – | none | – | none | word 0: 0 to 2 | – | word 0 = 1's SWIM: overwritten by the 0x4C test (dead, kept) |
 | C25 | `_16` to `_18` (row 0x1E `WONDERWING_END`) | enter: reset, smooth transition off, direction 0, animation 0x22, 0.5, playback 1, start; animation update mode 1; turn mode 2; target 0; `fade_track(0x0D, 0, 4000)`. Update: stopped → 1; C14. Exit: C16 [D] | – | none | – | none | – | – | – |
@@ -213,7 +213,7 @@ update (50): none passes 80 lines; no split.
 | N1 `bs/bwhirl` | `states::wonderwing` (the mapping's) | fixed |
 | N2 the states | U1 §8's table (0x79, 0x7B, 0x9A, 0x9C, 0x95, 0x17B, 0x17C; 0x1A to 0x1E, 0xA4, 0xA5) | preferred |
 | N3 the sessions | `enter_claw_clamber_session`, `leave_claw_clamber_session`, `leave_wonderwing_session` | fixed (§5.3) |
-| N4 the trait 0x800 | 4c-3's `StateTraits::CLAW_CLAMBER` (4c-3 declares `DRONE`, `TALON_TROT`, `KAZOOIE_GLIDE`, `CARRYING`, `BEE_FLYING`: a demand) | preferred |
+| N4 the trait 0x800 | 4c-3's `StateTraits::WALL_WALK` (4c-3 declares `DRONE`, `TALON_TROT`, `KAZOOIE_GLIDE`, `CARRYING`, `BEE_FLYING`: a demand) | preferred |
 | N5 the damage codes of C28 | 4c-3's `InterruptId` constants (Q-4dS2-7) | preferred |
 | N6 T1, T2 | `WONDERWING_LIGHT_COLOR`, `WONDERWING_SPARKLES` | preferred |
 
@@ -260,13 +260,20 @@ update (50): none passes 80 lines; no split.
   (4c-6 swaps the F17 row's order and the aliases); (b) keep 4c-6's
   order (the names then say the opposite). Recommendation (a). Assumed
   (a); a demand on 4c-6.
+  **Answered (2026-11-18, P2-99):** 4c-6 swaps the names: `_3`
+  (`bashoessuck_entrypoint_3`) is `enter_wall_walk`, `_2` is
+  `leave_wall_walk`; the clamber's enter calls `enter_wall_walk`, its exit
+  `leave_wall_walk` (C9).
 - **Q-4dS2-9. The wonderwing's ROM tables as typed data (T1, T2)**: the
   colour as `[u32; 3]` and the script as `[i16; 30]`, read from
   the overlay through `bt_assets`. Options: (a) as written; (b) the
   colour as a `Rgb` of the light list. Recommendation (a): the light
   list's `set_color` takes `&[u32; 3]`. Assumed (a).
+  **Answered (2026-11-18, P2-147):** (a), as written: the colour as
+  `[u32; 3]` and the script as `[i16; 30]`, read from the overlay through
+  `bt_assets`.
 
-Demands of this unit: on 4c-3 the trait constant `StateTraits::CLAW_CLAMBER` (0x800, missing) and
+Demands of this unit: on 4c-3 the trait constant `StateTraits::WALL_WALK` (0x800, missing) and
 the damage codes' names; on 4c-6 Q-4dS2-8; on L5 none (`fade_out_light`
 as its F10 names it, through `EffectsWorld`); on 4b-1 none
 (`map_light_state`, `func_800BF8E4`, as its scene map plan has it); on 4b-3 none

@@ -144,7 +144,18 @@ One unit: one kind, 1,343 lines (the cue switch about 800).
   sprite, collision, sound functions (logged), unit 2's and 3's methods.
 - Kind bits: lifecycle 19 (set at the first update; "visible when
   faded"), 16 (written each frame), activity 12 (valid points), the
-  byte +0x77's low nibble (Q-4dL2-11).
+  byte +0x77's low nibble (Q-4dL2-11); each through D1's neutral
+  accessor of its storage field, wrapped in this kind's private views
+  (P3-19).
+- **DEVIATIONS** (glitch candidates, P1-22; case check Q-4dL2-12):
+  - the character row's G panic "intro character row outside the table";
+    walked domain: the kind is placed 241 times on 32 maps with placement
+    values 50 to 136, none outside, so not reached (a spawn through a
+    spline event with a data-driven id is not walked) (a);
+  - C86's G panic "intro character tread before its spawn"; traced: the
+    first update's message 0x3D spawns the treads before the update, so
+    not reached unless the actor's own marker fails the message's test
+    at that moment (not checked) (c).
 
 ## 10. Considered and rejected
 
@@ -164,12 +175,14 @@ One unit: one kind, 1,343 lines (the cue switch about 800).
   event list without a controller (unit 2, C50 from C86); the sound cue's
   camera without a main player (unit 3, C70). The porter checks each
   against the callers.
+  **Answered (2026-11-18, P1-22):** each a unique panic and a DEVIATIONS row marked as a glitch candidate with the case check's domain ((a) rows 50 to 136 walked, (b) cue characters inside the table, (c) traced, (d) unsettled, (e) data-driven, not walked); C70 without a main player follows P1-21 and does not panic.
 - **Q-4dL2-11 (kind bits, to 5-0 and 4a; aligned with Q-4dL5-19).**
   This group writes kind-owned bits: lifecycle 16, 19, 20 (`unk64_16`,
   `_19`, `_20`), presentation bits 23..20 (`unk79_4`, the ticker's
   group), the kind value (ids bits 8..0: the credits' alpha, the lunch's
   variant, the camera's map), byte +0x77's low nibble. Asked: neutral
   views (`kind_bit_16()`, ...) as L5 asked, or named views per kind.
+  **Settled (2026-11-18, P3-19):** covered by §E, Q-5c6-7 (a): D1's neutral accessor per storage field, wrapped by each kind in private views; bit 20 is `kind_latch`.
 
 ## 12. Checks
 

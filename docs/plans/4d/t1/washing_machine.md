@@ -50,7 +50,7 @@ integers (unreachable).
 | C16 | `func_80800F1C` (stop walk sound, K&R), `func_80800F54` (start), `func_80800F88` (follow, K&R), `func_8080100C` exit, `func_80801034` enter, `func_808010DC` update, `bswasher_entrypoint_5` (walk 0x33) | walk source (+0x165 byte) | stop: finish when not 0, := 0; start: := `start_source(WALK_SOUND)`; follow: if not 0: horizontal speed, position, `set_position(source, pos)`, pitch `remap_clamped(speed, 0, 900, 0.9, 1.2)`. Exit: stop [G4], C5. Enter: C5, loop smooth (0x359, 1.0), modes (2, 3, 1, 14), duration range, speed range (30, 900, 0.7, 0.3), `set_animation_speed(1.0)`, C13t, start. Update: follow [G4], `align_to_floor`, stick speed, zone 0 → idle, falling far → fall, A → jump, Z → shoot, first person requested → `request_drone(Slide)`; C6; `set_state` | none | – | – | – | – |
 | C17 | `func_808011B4` exit, `func_808011DC` enter, `func_80801218` update, `bswasher_entrypoint_6` (spin-out 0x3E) | – | `end_spin_out` [G4], C5; C5, `start_spin_out(856, 1.8 G3, 2, 0)`; C6, `just_landed` → `settle_steps`, `spin_out_step == 2` → idle | none | – | – | – | `1218` `int` without `return` |
 | C18 | `func_80801294`, `func_808012BC`, `func_80801314`, `bswasher_entrypoint_7` (bounce 0x8E); `func_8080137C`, `func_808013A4`, `func_808013CC`, `bswasher_entrypoint_8` (rest 0x92); `func_8080142C`, `func_80801454`, `func_808014C8`, `bswasher_entrypoint_9` (idle 0x32) | – | bounce: `end_knockback` [G4], C5; C5, `start_knockback(2)`, animation 0x358 (G3), `set_animation_timer` (G3); `knocked_into_air` [G4] → stick speed, `knockback_done` → idle (no C6). Rest: `leave_rest` [G4], C5; C5 [G4], `enter_rest`; `update_rest` → `state_after_rest`, C6. Idle: C5 [G4], `stop_sequence`; C5 [G4], loop smooth (0x356, 3.9), modes, C13t, target speed 0, `start_sequence`; `align_to_floor`, marks 0.1487 / 0.2737 → `play_voice_random(0x4A1, 0.9, 1.1, 3000, 4000)`, first person → Slide, falling far → fall, zone → walk, `state_from_flags(ground_next_state(next, WASHER_JUMP))`, Z → shoot, C6 | none | – | – | – | `1314` `int`, `13CC` `s32`, `1454` `int` without `return` |
-| C19 | `chlaundry_entrypoint_1` (C4) | the laundry's blocks | 4b `segment_hit_with_margin(from, to, flags 0x24200A1, 15)` (result unused, as written), `to` rounded to whole numbers (`vec3::float_to_int`), 4a `spawn_at(LAUNDRY, rounded, 0)`, local block 0: previous position := position, slot, landed := 0, age := 0, the unread float := −22000, frame := 0; actor scale 0.5, the actor's gravity word (+0x34) −800, velocity (+0x28) := velocity; trail start script on slot emitter 0x19 | the three float→int conversions of `to`: unreachable | – | – | actor ↔ `ActorIndex` | the segment's hit point |
+| C19 | `chlaundry_entrypoint_1` (C4) | the laundry's blocks | 4b `segment_hit_with_margin(from, to, flags 0x24200A1, 15)` (result unused, as written), `to` rounded to whole numbers (`vec3::float_to_int`), 4a `spawn_at(LAUNDRY, rounded, 0)`, local block 0: previous position := position, slot, landed := 0, age := 0, the unread float := −22000, frame := 0; actor scale 0.5, `set_gravity(−800)` (+0x34), `set_velocity(velocity)` (+0x28) (4a's views, P4-01); trail start script on slot emitter 0x19 | the three float→int conversions of `to`: unreachable | – | – | actor ↔ `ActorIndex` | the segment's hit point |
 | C20 | `func_80800218` (update), `func_80800058` (flight), `func_8080000C` (life limit), `func_808003A0` (landing), `func_80800288` (an info hook returning 0), `chlaundry_entrypoint_0` (info) | local block 0, marker sprite frame | update: age, frame time, flight, age := old age + dt, landed → landing effects, `mark_for_deletion`. Flight: age < 2.5 → trail script; frame := `fmod(frame + dt × 24, frame_count(model asset))`; the marker's sprite frame bits := frame as integer; marker halfword +0x20 := 0; collidable off; 4b `prop_sweep(marker, previous, position, 40)` → hit → L9 `resolve_hit`; collidable on; previous := position; `move_actor(0x100004)`; 0x20 → `last_step_end`; landed if hit, 0x20, or `life_limit × 4 < age`. Life limit: `lens_zoom(pane(slot))` capped at 2. Landing: `play_pooled_sound(0, −1, position, LANDING_SOUND)`, L5 `sparkle(position, 0xD)` | the frame's float→integer conversion: unreachable (fmod < frame count) | the frame stored in a 5-bit field (low bits) | – | the info record by symbol (G10) | – |
 
 Exceptions: O6 — C2 returns the point (the original writes the
@@ -66,10 +66,10 @@ frame store before the sweep. O9: no reachable stop point.
 | `player->washer` (+0x14C, 0x34 bytes) | game state (4d T10) | `WasherForm` |
 | +0x15C word | the scratch | `phase` (G1) |
 | +0x160 word | the scratch | `worker: Option<MarkerId>` (T3) |
-| +0x164, +0x165 bytes | the scratch | `wash_source`, `walk_source` (G2 byte views, `Option<SourceId>`) |
+| +0x164, +0x165 bytes | the scratch | `wash_source`, `walk_source` (G2 byte views over `StateScratch::byte`, indices 8 and 9, P1-02; `Option<SourceId>`) |
 | +0x16C float | the scratch | `death_speed_mut` |
 | step timer 2 | 4c-3 | `SHOT_COOLDOWN` (module constant) |
-| the laundry's local block 0 (0x1C bytes), its actor +0x28 and +0x34 | the actor | `LaundryState` (T4); the velocity and gravity words are 4a's (`move_actor` reads them: 4a names, Q-4dT1-13) |
+| the laundry's local block 0 (0x1C bytes), its actor +0x28 and +0x34 | the actor | `LaundryState` (T4); the velocity and gravity words are 4a's neutral views of the local block, `velocity()` / `set_velocity` (+0x28, `Vec3`) and `gravity()` / `set_gravity` (+0x34, `f32`), which `move_actor` reads (`4a/g2/spawn_respawn.md`; Q-4dT1-13, P4-01) |
 | `D_80801D60` (particle), `D_80801E50`, `D_80801EB0` (sound scripts), `D_80800448`, `D_80800488` (particle), `D_8080048C` (sound), `D_80800400` (info) | ROM content | constants by symbol (G10) |
 | eleven hook tables | code | getters |
 
@@ -111,7 +111,7 @@ pub trait SkivvyWorld {
 | F7 | `func_80800000_bswasher` | `apply_stick_speed(world, player)` (private) | ported (G12, §6) | C16, C18 | fixed |
 | F8 | `func_80800064_bswasher` | `ground_next_state(world, player, next) -> PlayerStateId` (private) | ported (G12, §6) | C18 | fixed |
 | F9 | `func_808000BC`, `func_808000F0`, `func_808001A8`, `func_80800300` (bswasher) | `set_turning`, `leave_washer_session`, `enter_washer_session`, `update_washer_session` | ported | C13t, C5, C6 | fixed |
-| F10 | `bswasher_entrypoint_0` | `spawn_washer_step_dust`; `TransformationsWorld::spawn_washer_landing_dust` forwards (Q-4dT1-6) | ported | C8 | fixed |
+| F10 | `bswasher_entrypoint_0` | `spawn_washer_step_dust`; `TransformationsWorld::spawn_washer_step_dust` forwards (Q-4dT1-6, P1-11) | ported | C8 | fixed |
 | F11 | `func_80800EC8` | `washer_interrupt` | ported | C9 | fixed |
 | F12 | `func_8080042C`; `func_80800590`, `_808005B8`, `_80800608`, `bswasher_entrypoint_1` | `set_die_phase` (private); `die_exit`, `die_enter`, `die_update`, `die_hook` (module `die`) | ported | C10 | fixed |
 | F13 | `func_80800714`, `_80800770`, `_808007DC`, `bswasher_entrypoint_2` | `drone_exit`, `drone_enter`, `drone_update`, `drone_hook` (`drone`) | ported | C11 | fixed |
@@ -224,9 +224,12 @@ further helper.
   `unknown_34`); 4a's `move_actor` reads them under 4a's names.
   Recommended: 4a names them (`velocity`, `gravity` views of the local
   block); T1 plans against those.
+  **Answered (2026-11-18, P4-01):** 4a names the laundry's velocity and gravity views of the local block; T1 plans against those.
+  4a's names (part A, round 2): `velocity()` / `set_velocity` and `gravity()` / `set_gravity` (`4a/g2/spawn_respawn.md`); C19 and §3 use them.
 - **Q-4dT1-14 (to wave 5).** `SkivvyWorld` (three entry points of
   `ch/factoryworkerdirty.c`) and interrupt 0x65 sent by the worker with
   its marker. Recommended: wave 5 plans against this.
+  **Answered (2026-11-18, P2-169):** wave 5 plans `SkivvyWorld` and interrupt 0x65 against this (R-up).
 
 ## 12. Checks
 

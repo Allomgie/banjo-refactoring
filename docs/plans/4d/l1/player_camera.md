@@ -155,7 +155,7 @@ pub fn look_from_player_at<W: PlayerCameraWorld>(world: &mut W, player: PlayerSl
 #[doc(alias = "plcamera_entrypoint_12")]
 pub fn queue_camera_placement<W: PlayerCameraWorld>(world: &mut W, player: PlayerSlot, position: &Vec3, rotation: &Vec3) { todo!() }
 #[doc(alias = "plcamera_entrypoint_13")]
-pub fn queue_camera_turn<W: PlayerCameraWorld>(world: &mut W, player: PlayerSlot, yaw: f32) { todo!() }
+pub fn queue_player_camera_turn<W: PlayerCameraWorld>(world: &mut W, player: PlayerSlot, yaw: f32) { todo!() }
 
 /// F17. The dynamic camera's position and rotation [O6: out-pointers].
 #[doc(alias = "plcamera_entrypoint_14")]
@@ -354,7 +354,7 @@ pub fn wibble_update<W: WibbleWorld>(world: &mut W, actor: ActorIndex) { todo!()
 | F8, F9 | `_6`, `_7` | `deflect_player_camera`, `deflect_player_camera_from_sphere` | ported | C4 | fixed |
 | F11, F12 | `_9`, `_10` | `set_player_camera_target`, `player_dynamic_mode` | ported | C5, C6 | fixed |
 | F13, F14 | `func_80800300_plcamera`, `_11` | `nearby_probe_prop`, `look_from_player_at` | ported | C7, C8 | fixed |
-| F15 to F17 | `_12` to `_14` | `queue_camera_placement`, `queue_camera_turn`, `player_camera_pose` | ported | C9, C10 | fixed |
+| F15 to F17 | `_12` to `_14` | `queue_camera_placement`, `queue_player_camera_turn`, `player_camera_pose` | ported | C9, C10 | fixed |
 | F18 to F24 | `ncfixposrot_entrypoint_0`, `_2` to `_5`, `_12`, `_13` | `FixedView::new`, `look_at`, `set_roll`, `set_rotation`, `set_position`, `position`, `rotation` | ported | C11 | fixed |
 | – | `ncfixposrot_entrypoint_1` | the drop of `Camera::fixed` | dropped (D-20) | – | fixed |
 | F25 to F31 | `_6` to `_11`, `_14` | `apply_fixed_view` … `start_fixed_letterbox` | ported | C12 to C15 | fixed |
@@ -393,8 +393,8 @@ mapping's): the player camera's F8/F9 are their only callers.
 
 | Id | Original | Rust |
 |---|---|---|
-| N1 | `_0` (interface F3 `reset_camera_behind_player()`) | `reset_player_camera(player)`: the re-seat from the view; "behind" is `_8` (Q-4dL1-38) |
-| N2 | `_13` (F3 `queue_camera_look_at(player, &Vec3)`) | `queue_camera_turn(player, yaw)` |
+| N1 | `_0` (interface F3 `reset_player_camera_from_view()`) | `reset_player_camera(player)`: the re-seat from the view; "behind" is `_8` (Q-4dL1-38) |
+| N2 | `_13` (F3 `queue_camera_look_at(player, &Vec3)`) | `queue_player_camera_turn(player, yaw)` |
 | N3 | `_14` (F3 `set_player_camera_words`) | `player_camera_pose(player)` |
 | N4 | `_7` (4b-3 `deflect_player_camera_briefly`) | `deflect_player_camera_from_sphere` |
 | N5 | `_9`'s words (4b-3 `set_target_words(first, second)`) | the target mode's point and blend (Q-4dL1-40) |
@@ -435,7 +435,8 @@ mapping's): the player camera's F8/F9 are their only callers.
   behind; `_13` takes a yaw (the caller passes a float); `_14` returns
   the pose (no words are set); `_12`, `_6`, `_7` typed; `_2`'s mode a
   `DynamicMode`, `_3`'s value a `u8`. Recommendation: as declared.
-  Assumption: as declared.
+  **Answered (2026-11-18, P2-105):** L1's forms are accepted as declared;
+  the interface's F3 rows and 4b-3's R-leaf list follow.
 - **Q-4dL1-39 (demand on 4b-3).** `Camera::fixed: Option<Box<FixedView>>`;
   `set_mode` creates (`FixedView::new`) and drops it; the R-leaf methods
   become `FixedView::look_at(&Vec3)` (4b-3's `set_main_fixed_camera_place`
@@ -443,12 +444,20 @@ mapping's): the player camera's F8/F9 are their only callers.
   (camera: CameraRef)` (the facade's `None` camera is the facade's stop:
   the C reads through NULL in the root's `fixed`). Recommendation: as
   written.
+  **Answered (2026-11-18, P4-06):** as written; 4b-3's plan takes
+  `Camera::fixed: Option<Box<FixedView>>` and the three R-leaf forms
+  (applied by the 4b-3 plan's editor).
 - **Q-4dL1-40 (demand on 4b-3).** `set_target_words(first: i32, second:
   i32)` and the R-leaf `set_target_mode_words` carry a point and a blend
   (`&Vec3`, `f32`): the target mode copies a vector and stores a float
   (`modes_placed.md`). Recommendation: typed.
+  **Answered (2026-11-18, P4-06):** typed (`&Vec3`, `f32`) in 4b-3's plan
+  (applied by the 4b-3 plan's editor).
 - **Q-4dL1-41 (joins Q-4dL8-17, against L7).** The cube search's
   `_6` takes an id list; the probe passes its ROM list (T1).
+  **Answered (2026-11-18, P2-112):** the cube searches take id lists,
+  `&[i32]`, in the interface's F12 (`nearest_prop_with_ids`,
+  `nearest_prop_with_ids_nearby`); F13 passes `&ids.0`.
 
 ## 12. Checks
 

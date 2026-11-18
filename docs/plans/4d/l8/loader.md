@@ -55,7 +55,10 @@ reachability unknown: glitch candidates; Q-4dL8-5):
 
 Reachability of G1, G2, G5: the maps' node props (ROM data); the
 specification can walk every map's props once to settle it (not done for
-this plan).
+this plan). Domain (the case checks, Q-4dL8-5, P1-22): G1, G2, G5, G6
+unsettled (they rest on the maps' path node props and the script
+assets; one walk of each would settle them); G3 and G4 likewise rest on
+the script assets (ROM).
 
 ## 3. State (ids T)
 
@@ -113,8 +116,8 @@ Forwarders (R-object, R-leaf): 4b's `PathWorld::find_path_through`,
 `find_path_at` forward to F14, F12; 4d F15's `find_path_at_point` to F13;
 F15 gets `find_path_at_node_prop(id) -> (PathId, Option<Vec3>)` for
 wave 5 (R-up, NEW; the kinds that call `_1` take the `PathId`). The
-interface's `find_path_at_point` returns `i32`; planned `PathId` (4b's
-type for path ids, −1 none; Q-4dL8-7).
+interface's `find_path_at_point` returns `PathId` (4b's type for path
+ids, −1 none; Q-4dL8-7, P2-114).
 
 ## 6. The cut
 
@@ -228,6 +231,7 @@ counting walk, the event list, the point list) and F4; none over 80 lines.
 - **Q-4dL8-7 (against the interface, F15).** `find_path_at_point` returns
   `i32` in the interface; 4b's `find_path_at` and `find_path_through`
   return `PathId`. Recommended: `PathId` for all four.
+  **Answered (2026-11-18, P2-114):** `find_path_at_point -> PathId`, as the other three.
 - **Q-4dL8-8 (demands on 4b-2, the paths root).** (a) A field
   `Paths::loader: PathLoader` (T2), filled by `bt_game`'s loader from the
   ROM. (b) `SplinePath::index: Vec<u8>` becomes `node_ids: Vec<i32>`.
@@ -239,12 +243,14 @@ counting walk, the event list, the point list) and F4; none over 80 lines.
   (e) The focus slots: the loader makes seven, all fields but `in_use`
   uninitialised in the original; the port zeroes them (R-zero), the root's
   readers read them only after U4's `track` command wrote them.
+  **Answered (2026-11-18, P4-05):** demands accepted; 4b-2 adds `Paths::loader: PathLoader` and `SplinePath::index` as the node ids, with L8's field names.
 - **Q-4dL8-9 (against stage F's `ModelWorld`; changed).** Only F8 reads
   the scripts asset now, once per load, to parse it; `cached_asset`
   returns an opaque `AssetRef`. Proposed: `ModelWorld::asset_data(asset:
   AssetRef) -> AssetData` (bt_assets' `cache::AssetData`, the bytes the
   parsers see). Recommended (the word reader `asset_word` of the first
   version is withdrawn: the interpreter reads no asset word).
+  **Answered (2026-11-18, P2-16):** `ModelWorld::asset_data` returns the opaque asset, and L8 parses it (F8).
 - Shared: Q-4dL8-5 (G1 to G6 here).
 - **The mapping entries (`Dll.c`, `find.c`), answered here:** `D_801275E0`
   through `func_800E6A00` is the intro flag the paths copy (`intro_sync`,

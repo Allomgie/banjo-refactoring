@@ -2,6 +2,13 @@
 
 > **PROGRESS NOTE (group 4c-2; a resumed run starts here)**
 >
+> - **Answers applied (2026-11-18):** P1-05, P1-07, P1-09, P1-22, P1-23,
+>   P1-24, P2-39, P2-59, P2-62 to P2-65, P2-82, P2-83, P3-21, P4-10
+>   (`wave4/APPLY_B.md` §1); the crate follows and carries the missing
+>   `doc(alias)` attributes (`APPLY_B.md` §5; `cargo check` clean); then
+>   APPLY_DECISIONS #3 (Q-4c3-2: `ignores_hits` takes `&FormData`,
+>   `conditions.md` F24), #13 (`show_air_meter`, `air.md`), #15
+>   (`AIR_RAN_OUT` = 1, `air.md` F13). Open: none.
 > - **State (2026-11-17): all nine plans done**, §0 written; all
 >   declarations in `workers/p4c/g2/src/g2/`, `cargo check` passes
 >   (0 errors). Group questions Q-4c2-1 to -13 in §0.4.
@@ -98,24 +105,29 @@ affected part is planned as the interface says, at a door.
   interface's text; keep it. R: correct it. A: the behaviour of the C;
   `tapped_r(world, player, RTap)` with the door's `frames` 9 and 7 mapped
   (input.md F18).
+  **Answered (2026-11-18, P2-62):** the interface's text is corrected: `tapped_r` answers while the intent 6 is off, as the C does.
 - **Q-4c2-2 [I]** rumble: the interface has two methods with `f32`
   arguments and `fade: i32`; the C's four motor entries take `s32`
   parameters that carry float bits. Options: one `rumble(world, player,
   RumbleRequest)` with four variants and `f32` fields; the interface's two
   methods plus two more. R: the enum. A: both doors call `rumble`, `fade`
   converted with `f32::from_bits` (input.md F19).
+  **Answered (2026-11-18, P1-09):** one `rumble(world, player, RumbleRequest)` with one variant per motor entry and `f32` fields; the door `rumble_fading` goes; `_1`'s three floats are `Fading`'s (confirmed, `input.md` F19).
 - **Q-4c2-3 [I]** `aims_at(.., tolerance: i32)`: the value is a float's
   bits (the caller passes 90.0, the callee reads a2 as a float). Options:
   `tolerance: f32`; keep `i32` with `from_bits`. R: `f32`. A: the door
   keeps `i32` and converts (conditions.md F13).
+  **Answered (2026-11-18, P2-63):** `tolerance: f32` (`conditions.md` F13, the interface).
 - **Q-4c2-4 [I]** the deathmatch healths `D_80135530` (8 × two `s16`)
   have no place in `Players` (interface §3.3). Options: a field
   `slot_health: [SlotHealth; 8]` in `Players`; a world field. R: the
   `Players` field. A: that field (vitals.md F17).
+  **Answered (2026-11-18, P2-64):** `Players::slot_health: [SlotHealth; 8]` (the interface's `Players` now has it).
 - **Q-4c2-5** `damage_blocked`: the byte is inside the ui's `D_80127090`
   (4b-4) but only group 2 writes and reads it. Options: a field of
   `HealthTable`; 4b-4's record with a setter. R: `HealthTable`. A: that
   field; 4b-4's plan not checked.
+  **Answered (2026-11-18, P2-59):** a field of `HealthTable`; the coordinator confirms that 4b-4's UI record does not plan the byte.
 - **Q-4c2-6** the size factors `D_801194D0` hold 16 values; transformation
   ids 0x10 to 0x13 read past them (the next object). Options: load the
   table with 20 values from the ROM (the bytes beyond, as the original
@@ -123,33 +135,41 @@ affected part is planned as the interface says, at a door.
   20 values if the ids are reachable (the snowball and the others are
   0x10 and up), else the panic. A: read length to be fixed by the
   adapter; `CommonTables` in `Players` (common.md T3).
+  **Answered (2026-11-18, P1-24):** reproduced: 20 size values from the ROM, with a DEVIATIONS G row (`common.md` C3, T3, §9); the exception to §E's rule is confirmed.
 - **Q-4c2-7** the air table `D_8011AA80` has 8 full rows; water 8 (fog)
   reads its interval from the next object. Options: read nine rows from
   the ROM as the original; panic. R: read as the original (the fog is
   reachable). A: nine rows (air.md C14).
+  **Answered (2026-11-18, P1-24):** reproduced: nine air rows from the ROM, with a DEVIATIONS G row (`air.md` C14, §9).
 - **Q-4c2-8** the air's timer slot uses 4b-2's free functions and the
   expiry `TimerExpiry<W>` (fn identity open in Q-4b2-29). Options: as
   4b-2 decides. A: `air_ran_out(world, slot, argument)` as the hook
   (air.md F13).
+  **Settled (2026-11-18, P3-21):** covered by §E (Q-5a1-9 (b)): the expiry is a `TimerExpiry` id, not a `fn`; `air_ran_out` is reached through it (`air.md` F13).
 - **Q-4c2-9** the stick zones' push and pop (`bastick`): a fourth push
   writes past the block, a pop at count 0 reads past it. A: both panic
   (unique messages, DEVIATIONS rows, glitch candidates; reachability
   unknown). R: keep the panics unless a speedrun route uses them.
+  **Answered (2026-11-18, P1-22):** both panic with unique messages and DEVIATIONS rows marked as glitch candidates; the rows state the traced pairing of the pushes and pops (`input.md` K6).
 - **Q-4c2-10** the air "stack" is indexed by "the timer runs" (0 or 1),
   not a depth: a nested water writes place 1 and is never current.
   Category G, reproduced, DEVIATIONS row (air.md §7). R: reproduce.
+  **Answered (2026-11-18, P1-23):** reproduced, with its G row (`air.md` §7, §9).
 - **Q-4c2-11 [I]** `PlayerHandover::transformation() -> i32` and
   `arrival() -> u8` / `set_arrival(i32)`: the storage is a byte and the
   arrival a closed set. Options: `TransformationId` and `Arrival` in the
   signatures; keep the interface's. R: the typed forms. A: the
   interface's signatures at the door, the fields typed (handover.md T34,
   T1).
+  **Answered (2026-11-18, P2-65):** `TransformationId` and `Arrival` in the signatures (`handover.md` T34, T1; the interface).
 - **Q-4c2-12** provisional names (P) in every plan's §8 (`Arrival`
   constants, `FallMode` constants, `swim_air`, `air_ran_out`, the common
   block's bytes, the attach names). R: accept or rename at review.
+  **Answered (2026-11-18, P2-82):** accepted as (P).
 - **Q-4c2-13** `BaKey`'s +0x04 (the mask of the locked buttons) is kept in
   step with the locks by the C. Options: no field, `all_locked` computes
   it; a field kept in step. R: no field. A: no field (input.md §3).
+  **Answered (2026-11-18, P2-83):** no field; `all_locked` computes the mask (as planned).
 
 ### 0.5 Documents read in full
 
@@ -305,7 +325,17 @@ the steps of the other groups are their items, named in their plans.
 - The flag constants (`PlayerFlagId`, T11): `types.rs`, each from the
   callers' meaning (provisional (P) where the readers alone give it:
   `CLOCKWORK_LAUNCH` 0x34, `BEAK_BOMB_BLOCKED` 0x39, `NO_TALK` 0x3F,
-  `GOLIATH_EXPIRED` 0x40).
+  `GOLIATH_EXPIRED` 0x40). By P1-05 this group declares the flag constants
+  the state groups use (and the attach events): the proposing group's names
+  go in as (P); a bit one group writes and another reads takes the writer's
+  name; the flag both the beak barge and the stony's dash set is
+  `ATTACK_ACTIVE` 0x20 (P) (the decomp's meaning, not T3's `BARGING`). The
+  4d groups' names (P), as part D lists them (`APPLY_D.md` §4):
+  `HAS_PECKED` 0x05, `PACK_WHACK_SWINGING` 0x28, `DETONATING` 0x32,
+  `TAXI_MOUTH_OPEN` 0x33, `TORPEDO_BOOSTING` 0x35, `WING_WHACK_HITS` 0x36,
+  `SNOWBALL_BOOST` 0x3C, `CLAMBER_ATTACHED` 0x3D, and S2's flags; the
+  attach events `ATTACH_KICK` 1, `ATTACH_RESET` 3. The porter of
+  `types.rs` takes any further (P) name from the 4d group's plan.
 
 ## 9. For the specification and the adapter
 

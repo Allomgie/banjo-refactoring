@@ -19,6 +19,8 @@ R-1.10a. The only tables are those of R-1.10b, in their own table below.
 |---|---|---|---|---|---|
 | `D_8011B9A0` | `core2/1EB5980.c` | `bt_core::math::rng` | `1.0f32.to_bits()` | The bit pattern of 1.0 in IEEE 754 single precision; the RNG ORs random mantissa bits into it to get a float in [1, 2) | 2026-11-04 |
 | `D_8011B9A4` | `core2/1EB5980.c` | `bt_core::math::rng` | `(1 << (f32::MANTISSA_DIGITS - 1)) - 1` | The mask of the 23 mantissa bits of IEEE 754 single precision | 2026-11-04 |
+| `D_801259B0` | `core2/1EA78C0.c` | `bt_game_core::world::triggers` | `core::f32::consts::SQRT_2` (the unit's oracle test confirms the bit pattern) | The square root of two in IEEE 754 single precision, a float literal that the decompilation declares as a read-only object to match the literal pool (Q-4b1-18) | 2026-11-18 |
+| `D_80125B00` | `core2/1EAC810.c` | `bt_game_core::world::scene` (culling) | `core::f32::consts::SQRT_2` (the unit's oracle test confirms the bit pattern) | As `D_801259B0`: the same literal in the scene's culling (Q-4b1-18) | 2026-11-18 |
 
 ## Tables of a published data format (R-1.10b)
 

@@ -71,7 +71,7 @@ No stop point, no wrap unless a row says so. Random: C30 only.
 | C14 | `bafpctrl_entrypoint_7`, `_8` (lifecycle free, init) | all | `_7` nothing. `_8`: mode := 0, C17(1), angles zeroed, options := 0, +0x11 := 0, +0x12 := 0, C13 `_13`(1), fov := 40 | this order | – |
 | C15 | `bafpctrl_entrypoint_14` (`set_mode`; C14, C16 to C20, 4d) | mode | from 1 to 1: nothing; from 3: C6; store; 1: +0x11, +0x12, options := 0, component 7 off; 2: component 7 on; 3: on, C7 | other modes: stored only | each pair of 0..3 |
 | C16 | `bafpctrl_entrypoint_15` (component 7's update) | mode | 2: C10 `E30` (**[D]** called without arguments: the player in the register) → C15(3); **falls through** to 1's `return` (as the C, no effect); 3: C11 (**[D]** likewise) → C15(2) | – | each |
-| C17 | `_16`, `_17`, `_19` (the guarded forms; 4c-2, 4c-3, 4d) | allowed, mode | `_16`: allowed and mode not 3 → C15 with **no mode** (**[D]**: the second register is the caller's: Q-4c6-16); `_17`: allowed → C15(1); `_19`: mode 3 (`_4` **[D]** without arguments) → C15(1), `func_800A3544(0)`, `func_8009337C(1)`, `func_800A4EC8`, `reset_camera_behind_player` | – | – |
+| C17 | `_16`, `_17`, `_19` (the guarded forms; 4c-2, 4c-3, 4d) | allowed, mode | `_16`: allowed and mode not 3 → C15 with **no mode** (**[D]**: the second register is the caller's; the porter reads the two callers (`ba/swim`, `bs/drone/look`) in `oracle_build/us` and passes what they leave there as an explicit parameter; where no caller defines it, the port panics per §E: Q-4c6-16, P2-01); `_17`: allowed → C15(1); `_19`: mode 3 (`_4` **[D]** without arguments) → C15(1), `func_800A3544(0)`, `func_8009337C(1)`, `func_800A4EC8`, `reset_player_camera_from_view` | – | – |
 | C18 | `bafpctrl_entrypoint_18` (4d `bs/beefly`, `bs/sub`) | – | on: C15(2), +0x11 := 1, +0x12 := 1, egg options `NO_CYCLE`, `NO_COUNT_POPUP` set; off: C15(1), the two options cleared | **[D]** `int` without `return`: void | on/off |
 | C19 | `func_80800008_baeggaim`, `func_808000B4_baeggaim` (C22) | cursor x, y | `08`: `truncate_to_i32(frame steps × 5)` iterations of value += limited(difference × 0.04, speed) | the loop count truncated; the order as the C | steps 0.19, 0.2, 0.21 |
 | C20 | `func_80800170_baeggaim`, `func_80800264_baeggaim` (C22) | camera angles | `170`: the edge distances (the code's four edges), mapped (`func_800F1344`); O6 → returns the pair. `264`: yaw += turn × frame time; pitch too unless flag 0x3A, clamped (`clamp_look_pitch`); roll 0 | edges strict as the C | cursor at each edge ±1 ulp |
@@ -185,13 +185,13 @@ All fixed unless marked (P). `ViewBounds = PlayersState + PlayerInputWorld
 | F9 | `bafpctrl_entrypoint_3` | `FirstPerson::look_scale(&self) -> f32` (interface) | ported [D] | C9 |
 | F10 | `func_80800904_bafpctrl`, `func_80800E30_bafpctrl` | `fn wants_aim<W>(…) -> bool`, `fn wants_view<W>(…) -> bool` | ported | C10 |
 | F11 | `func_80800970_bafpctrl` | `fn update_view<W>(…) -> bool`; helpers `fn update_look<W>(…) -> bool`, `fn update_egg_aim<W>(…) -> bool` (one per sub-mode, then the zoom) | ported | C11 |
-| F12 | `bafpctrl_entrypoint_1`, `_2`, `_4`, `_5`, `_6` | `FirstPerson::follows_body`, `eggs_blocked`, `mode` (interface), `is_zooming` (interface; Q-4c6-12: `is_aiming_eggs`), `allowed` (field reads; the methods for 4c-2/4d) | ported (level 1) | C12 |
-| F13 | `_9`, `_10`, `_11`, `_12` | `set_follows_body(u8)` (interface `set_byte_11`, renamed: Q-4c6-12), `set_eggs_blocked(u8)`, `set_options(mask: u32, on: bool)` (interface), `set_fixed_angles(&Vec3)` (interface `set_vector_04`, renamed) | ported (level 1) [D] | C13 |
+| F12 | `bafpctrl_entrypoint_1`, `_2`, `_4`, `_5`, `_6` | `FirstPerson::follows_body`, `eggs_blocked`, `mode` (interface), `is_aiming_eggs` (interface, renamed from `is_zooming`: Q-4c6-12, P2-76), `allowed` (field reads; the methods for 4c-2/4d) | ported (level 1) | C12 |
+| F13 | `_9`, `_10`, `_11`, `_12` | `set_follows_body(u8)` (interface, renamed from `set_byte_11`: Q-4c6-12, P2-76), `set_eggs_blocked(u8)`, `set_options(mask: u32, on: bool)` (interface), `set_fixed_angles(&Vec3)` (interface, renamed from `set_vector_04`, P2-76) | ported (level 1) [D] | C13 |
 | F14 | `_13` | `allow_first_person<W>(world, player, allowed: i32)` (interface) | ported | C13 |
 | F15 | `_7`, `_8` | `free_first_person` (empty step), `init_first_person` | ported | C14 |
 | F16 | `_15` | `update_first_person<W>(world, player)` (component 7) | ported [D] | C16 |
 | F17 | `_14` | `set_first_person<W>(world, player, mode: FirstPersonMode)` (interface) | ported | C15 |
-| F18 | `_16` | `first_person_on_if_allowed<W>(world, player)` (P) | ported [D] | C17 |
+| F18 | `_16` | `first_person_on_if_allowed<W>(world, player, mode: FirstPersonMode)` (P; the mode the K&R call leaves in the register, explicit, P2-01) | ported [D] | C17 |
 | F19 | `_17`, `_19` | `first_person_off_if_allowed<W>`, `first_person_off_if_active<W>` (P) | ported [D] | C17 |
 | F20 | `_18` | `set_first_person_ride<W>(world, player, on: bool)` (P: the bee's flight and the sub) | ported [D] | C18 |
 | F21 | `func_80800008_baeggaim`, `func_808000B4_baeggaim` | `fn ease<W: EngineWorld>(world: &W, value: f32, target: f32, speed: f32) -> f32`, `fn steer_cursor<W>(…) -> (f32, f32)` | ported [O6] | C19 |
@@ -234,8 +234,8 @@ methods). R-outside (callers outside the player): 4c-2's draw list and
 ## 7. Idioms
 
 - F21's loop: the bound (the frame steps × 5, truncated) is re-read in
-  every test of the condition, as the C is written; the porter confirms
-  from the assembly (Q-4c6-17). `ease` therefore takes the world's frame
+  every test of the condition, as the C is written; the porter reads the
+  site in `oracle_build/us` and ports what the assembly shows (Q-4c6-17, P2-01). `ease` therefore takes the world's frame
   time, not a precomputed count.
 - F28's curve walk: an index loop that stops at the first point past the
   timer or at a zero value, then interpolates between `i - 1` and `i`:
@@ -293,16 +293,19 @@ ways).
   `set_fixed_angles`, `is_zooming` → `is_aiming_eggs` (the byte +0x14 is
   the view, 2 the egg aim). Recommendation: rename (the callers are
   4c-2's and 4d's; the facade `func_800F81D4` forwards).
+  **Answered (2026-11-18, P2-76):** accepted: `set_follows_body`, `set_fixed_angles`, `is_aiming_eggs` (the interface's rows renamed).
 - **Q-4c6-16. `_bafpctrl_entrypoint_16` calls `set_mode` without a mode.**
   The second register holds the caller's second argument or garbage.
   Options: (a) the porter reads the assembly of the two callers
   (`ba/swim`, `bs/drone/look`) and passes what they leave there; (b)
   `AVAILABLE` (the name "on if allowed" suggests it). Recommendation (a),
   with (b) if the register is not determined.
+  **Answered (2026-11-18, P2-01):** the porter reads the two callers in `oracle_build/us` and passes the register's value as an explicit parameter (F18); where no caller defines it, the port panics per §E.
 - **Q-4c6-17. F21's loop bound** (C19): whether the frame steps are re-read
   per iteration (the C calls the time function in the condition).
   Recommendation: as the assembly shows; the plan assumes re-read (the C
   as written).
+  **Answered (2026-11-18, P2-01):** as the assembly in `oracle_build/us` shows; the plan keeps the re-read until the porter's reading (§7).
 
 ## 12. Checks
 

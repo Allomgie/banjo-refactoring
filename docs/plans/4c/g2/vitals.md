@@ -211,7 +211,11 @@ match on the target.
 
 ## 11. Open questions (ids Q…)
 
-Q-4c2-4, Q-4c2-5 (§0.4); Q-4c2-12 (N2).
+Q-4c2-4, Q-4c2-5 (§0.4); Q-4c2-12 (N2). Answered (2026-11-18): Q-4c2-4
+by P2-64 (`Players::slot_health: [SlotHealth; 8]`, now in the interface's
+`Players`), Q-4c2-5 by P2-59 (`HealthTable::damage_blocked`; the
+coordinator confirms that 4b-4's UI record does not plan the byte),
+Q-4c2-12 by P2-82 (the names stay (P)).
 
 ## 12. Checks
 
@@ -221,4 +225,5 @@ Q-4c2-4, Q-4c2-5 (§0.4); Q-4c2-12 (N2).
 - [x] O1, O2, O6, O10 cited.
 - [x] No duplicate type.
 - [x] Declarations compile.
-- [ ] Not checked: the ui's plan for `D_80127090` (4b-4, Q-4c2-5).
+- [ ] Not checked: the ui's plan for `D_80127090` (4b-4, Q-4c2-5; P2-59
+  leaves the confirmation to the coordinator).

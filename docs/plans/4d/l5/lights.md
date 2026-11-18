@@ -164,6 +164,12 @@ No function over 60 lines in Rust after F9's `light_in_view` and F14's
   255, the negative target; C15's variant 60; C19's from = to.
 - Adapter: the light ids; the deferred words; the halo's bit.
 - Unit tests only: the descriptors.
+- DEVIATIONS (Q-4dL5-16, P1-23): the halo's edge fade tests only
+  `fade_y`; past the left or right margin the target alpha goes negative
+  and the byte wraps high (a flash at the edge). Reproduced, a glitch
+  candidate.
+- Module doc (Q-4dL5-17, P1-23): the demon's and halo's lights are never
+  freed (no on-remove hook frees them); reproduced, nothing observable.
 
 ## 10. Considered and rejected
 
@@ -185,10 +191,12 @@ No function over 60 lines in Rust after F9's `light_in_view` and F14's
   the vertical band, `fade_x` is −1 and the target alpha becomes
   negative; the alpha's byte wraps to a high value (a flash at the edge).
   Recommended: reproduce (G), a DEVIATIONS row naming it, a glitch
-  candidate. Assumed: so.
+  candidate.
+  **Answered (2026-11-18, P1-23):** reproduce, with the G row (a DEVIATIONS row naming the wrapped alpha, a glitch candidate; §9); no fix.
 - **Q-4dL5-17 (observation). The demon's and halo's lights are never
   freed** (no on-remove hook frees them; the fader's are). Recommended:
-  faithful; a note in the module's doc. Assumed: so.
+  faithful; a note in the module's doc.
+  **Answered (2026-11-18, P1-23):** reproduce; nothing is observable, so a note in the module's doc names the unfreed lights.
 
 ## 12. Checks
 

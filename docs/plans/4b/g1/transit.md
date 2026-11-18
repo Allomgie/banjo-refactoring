@@ -98,6 +98,15 @@ pub struct Transit {
     /// `D_80127060`: a count the pushes and pops keep, as a wrapping byte;
     /// it is not tied to the entries (a pop below 0 and a fifth push both count on).
     pub return_point_count: u8,
+    /// NEW [P4-04: Q-4dL8-15; R-leaf]: L8's warps (`goto.md` T1).
+    pub warps: Warps,
+    /// NEW [P4-04: Q-4dL8-15; R-1.10, filled by `bt_game`'s loader]: L8's ROM
+    /// tables: the goto tables (T2), the restart table (T5), the Chuffy and
+    /// the map-exit tables (U5, U7).
+    pub goto_tables: GotoTables,
+    pub restart_table: RestartTable,
+    pub chuffy_tables: ChuffyTables,
+    pub map_exit_tables: MapExitTables,
 }
 
 /// F1 [fixed, 4b]. The state trait.

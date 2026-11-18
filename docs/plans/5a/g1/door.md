@@ -24,6 +24,15 @@
 >   Porting order: `door` first (after 5-0's unit K0); every other unit
 >   needs it; `colosseum_portcullis`, `station_doors`, `lobby_door` and
 >   `world_entry_doors` also need 5a-2's switch library.
+> - **Answers applied (2026-11-18):** P2-167 (the exploder's names are
+>   4d L5's: `explode`, `set_exploder_impact_sound`, `set_exploder_dust`;
+>   `world_entry_doors.md`), P2-163 (the shake's parameters `(axis,
+>   amplitude, decay)`, `services.rs`), P1-15 and P1-17 (5-0's
+>   `KindState::option_menu` and the kind items' home, in `local.rs` and
+>   `kind.rs`). Round 2: Q-5a1-9's timers part (P3-21, APPLY_DECISIONS
+>   #15: the grill's `TimerExpiry` id `WATERFALL_GRILL`, `arch_grill.md`).
+>   Open: none of the catalog's. `cargo check` clean
+>   (`workers/p5/g5a1`).
 > - **Read in full (C):** every TU of the group, 55 files: `ch/door.c`,
 >   `ch/doormake.c` and the 53 member TUs the mapping lists (the three
 >   shared TUs `ch/factory/battery.c`, `ch/factory/roofbits.c`,
@@ -448,6 +457,12 @@ Group-wide questions are written here once.
   kinds' registry does. Recommended: (b). Assumed: (b) for the
   scheduler (an enum of the calls the content schedules), (a)'s
   signature as a stand-in for the timers until 4b's owner decides.
+  **Answered (2026-11-18, P3-21, APPLY_DECISIONS #15):** (b) for both
+  (§E): the timers keep 4b-2's `TimerExpiry` id with its argument; the
+  grill's id is `WATERFALL_GRILL` = `TimerExpiry(9)` (P) of 4b-2's table
+  (`timers.md` §3), `bt_game` maps it to `waterfall_timer_expired`
+  (`arch_grill.md` C14, C15; the stand-in `TimerWorld` in
+  `workers/p5/g5a1/src/services.rs`).
 - **Q-5a1-10 (messages as constants).** The group uses 24 message
   numbers; `messages.rs` has two of them. Each plan lists the constants
   it adds to `impl Message` (4a's N33). Names without a source in the

@@ -2,6 +2,13 @@
 
 > **PROGRESS NOTE (group planner 4a-3; a resumed run starts here)**
 >
+> - **Answers applied (2026-11-18):** P1-14 (`HitMatch` for `HitKind`),
+>   P2-12 (`HandlersRef::PLAYER`), P4-01 (`CustomHits<W>`'s three hooks in
+>   `search_links.md`; `Combat { hit_table }`; `follow_territory`'s
+>   signatures kept), P2-117 (nothing to change), P2-34
+>   (`section_holds_point`; round 2: the plans' environment rows and
+>   `search_links.md` C21 say so too). Open: none of the catalog's.
+>   `cargo check` clean.
 > - **State (2026-11-15):** all five plans of group 3 are written
 >   (`damage_targets.md`, `player_sense.md`, `search_links.md`,
 >   `navigation.md`, `talk_control.md`); the declarations of all five are in
@@ -53,7 +60,7 @@
 | talk and control (`talk_control.md`) | `B/framework/kit/{talk,item_exchange,joy}.rs` |
 
 **Shared by the units of the group** (declared once, in the plan named):
-`PlayerSlot` and `PlayerSense` (`player_sense.md`); `HitKind`,
+`PlayerSlot` and `PlayerSense` (`player_sense.md`); `HitMatch` (was `HitKind`, P1-14),
 `ContactSlot`, `MarkerHandlers`, `TargetClass`, the flag views of the
 table below (this plan); `TrackedActor`, `CustomHitsRef`,
 `markers_in_cube`, `live_actors` (`search_links.md`); `InteractionKitState`
@@ -110,7 +117,7 @@ originals; the table lists the traits and what is new. No method has a
 | Trait | Methods group 3 adds |
 |---|---|
 | `PlayerWorld` (new; `actors::player::*`) | 38 methods: `main_player`, `slot_count`, `is_present`, `player_position`, `player_position_of`, `main_player_present`, `main_player_noticeable`, `main_player_transformation`, `main_player_movement_class`, `hit_sphere_count`, `hit_sphere`, `main_player_hit_sphere`, `anchor_position`, `has_transformation_in`, `add_aim_offset`, `can_interact`, `can_talk`, `can_talk_on_button`, `yaw_of`, `cancel_talk`, `attack_on`, `standing_on`, `set_control_lock`, `set_control_lock_with`, `force_state`, `place`, `set_rotation`, `move_to`, `camera_of`, `eggs_have_owners`, `egg_owner`, `offers_item`, `held_item`, `held_item_marker`, `held_item_ready`, `hand_over_to`, `set_input_frozen` |
-| `SpatialWorld` | `zone_volume_at`, `territory_group_at`, the six territory getters, `cubes_around`, `cubes_around_and_outside`, `props_with_id`, `props_with_ids`, `first_prop_with_id`, `section_loaded`, `section_at`, `section_floor_below` |
+| `SpatialWorld` | `zone_volume_at`, `territory_group_at`, the six territory getters, `cubes_around`, `cubes_around_and_outside`, `props_with_id`, `props_with_ids`, `first_prop_with_id`, `section_holds_point` (was `section_loaded`, P2-34), `section_at`, `section_floor_below` |
 | `SceneWorld` | `environment_zone_at`, `environment_zone_flag`, `clear_draw_lists`, `add_to_draw_list` |
 | `CameraWorld` | `camera_grid_position` (`func_800E3A30`), `camera_yaw`, `snap_player_camera`, `fix_camera` |
 | `EngineWorld` | `frame_time`, `frame_counter`, `input`, `rumble_mut` (F3: state of lower crates, called directly; Q-g3-16) |
@@ -332,15 +339,16 @@ writes them as three `MarkerHandlers` constants.
 
 ```rust
 // handlers.rs
-/// T10 of the interface plan [O2: newtype; the value indexes combat's hit table].
-pub struct HitKind(pub i32);
+/// T10 of the interface plan, renamed (P1-14, Q-4dL9-1): 4d's `HitMatch`,
+/// entry 4's result [O2: newtype; the value indexes combat's hit table].
+pub struct HitMatch(pub i32);
 
 /// T1. Which contact hook a contact goes to [O2: any int arrives, 0..2 act].
 pub struct ContactSlot(pub i32);
 impl ContactSlot { pub const TOUCH: Self = Self(0); pub const STRIKE: Self = Self(1); pub const SHOT: Self = Self(2); }
 
 pub type ContactHook<W> = fn(&mut W, MarkerId, Option<MarkerId>) -> i32;
-pub type HitHook<W> = fn(&mut W, MarkerId, Option<MarkerId>, HitKind);
+pub type HitHook<W> = fn(&mut W, MarkerId, Option<MarkerId>, HitMatch);
 
 /// T2. A handler table, 0x14 bytes: five hooks. `Copy`; `Default` is the
 /// framework's empty table (`D_80123540`).
@@ -355,6 +363,13 @@ pub trait HandlerWorld: ActorWorld {
     fn marker_handlers(&mut self, getter: HandlersRef) -> MarkerHandlers<Self>;
     fn custom_hits(&mut self, table: CustomHitsRef) -> CustomHits<Self>; // search_links.md
 }
+// P2-12 (Q-4c4-18): `HandlersRef::PLAYER`, the player's table, a constant of
+// stage F's `HandlersRef` beside `DEFAULT`; 4c-4 registers it through the
+// registry `marker_handlers` reads.
+
+// subsystems/combat.rs (P4-01, Q-4dL9-2): the subsystem's state, a field of
+// the concrete `World`; `HitTable` is 4d L9's.
+pub struct Combat { pub hit_table: HitTable }
 
 // markers.rs (beside MarkerPacked)
 /// T4 (T8's class of the interface plan; Q-g3-1).
@@ -390,7 +405,7 @@ Fields and placeholders this unit names (L1), each with the adapter's
 
 Catalogue entries (`mapping/types.toml`): `MarkerHandlers` (origin
 `D_80123540` and the tables of `core2/1EE27C0.c`; aliases `local_info`,
-`Handler1099D0`, `O_EB2DC`, `HandlerEA_*`), `ContactSlot`, `HitKind`,
+`Handler1099D0`, `O_EB2DC`, `HandlerEA_*`), `ContactSlot`, `HitMatch`,
 `TargetClass`, `TargetClassMask` (alias `ObjectEB5E0.layer_mask`),
 `DrawHook` (alias `ActorData.unk14_func`).
 
@@ -401,7 +416,7 @@ Catalogue entries (`mapping/types.toml`): `MarkerHandlers` (origin
 | F1 | `func_800EC3C4` (stage F's, re-signed) | `handlers::handlers<W: HandlerWorld>(world, marker: MarkerId) -> MarkerHandlers<W>` | moved | – | fixed |
 | F2 | `func_800EB15C` | `handlers_enabled<W>(world, marker: MarkerId) -> bool` | ported | C1 | fixed |
 | F3 | `func_800EB210` | `dispatch_contact<W>(world, marker: MarkerId, other: Option<MarkerId>, slot: ContactSlot)` | ported | C2 | fixed |
-| F4 | `func_800EB2DC` | `dispatch_hit<W>(world, marker: MarkerId, attacker: Option<MarkerId>, hit: HitKind)` | ported | C3 | fixed |
+| F4 | `func_800EB2DC` | `dispatch_hit<W>(world, marker: MarkerId, attacker: Option<MarkerId>, hit: HitMatch)` | ported | C3 | fixed |
 | F5 | `func_80109EE0` | `LifecycleFlags::ignored_hit_sources_among(self, sources: u32) -> u32` | ported | C8 | fixed |
 | F6 | `func_80109EEC` | `LifecycleFlags::set_ignored_hit_sources(&mut self, sources: u32)` | ported | C9 | fixed |
 | F7 | `func_80109EF4` | `LifecycleFlags::heed_hit_sources(&mut self, sources: u32)` | ported | C10 | fixed |
@@ -522,6 +537,9 @@ narrow it).
   are stored and returned as a number (`ch/freezy` saves and restores
   it) [O1].
 - **A `TargetLists` state in the framework:** Q-g3-1.
+
+- **`HitKind(i32)`** beside 4d's `HitMatch(i32)` for the same word: one
+  type, `HitMatch` (P1-14, Q-4dL9-1).
 
 ## 11. Open questions
 

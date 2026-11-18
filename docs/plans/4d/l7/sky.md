@@ -47,11 +47,11 @@ table is the leaf's state `SkyTable`, a field of `Scene` (demand on
 - **G-L7-14 (reproduced).** C5 compares C1's row address with null; C1
   never returns null, so every map "has a sky" (the mapping's open
   question). Reproduced: `true`; the lens flare's own map table decides
-  (Q-4dL7-37).
+  (Q-4dL7-37, P1-23: no fix).
 - **G-L7-15 (reproduced).** C2 releases the models by the current map's
   row, not by what C3 loaded; when the current map changed between C3
   and C2 the original releases other ids (and leaves the loaded ones
-  held). Reproduced (Q-4dL7-38).
+  held). Reproduced (Q-4dL7-38, P1-23: no fix).
 
 ## 3. State (ids T)
 
@@ -124,19 +124,23 @@ N1 (4b-1's, kept): `free_sky_layers`, `load_sky_layers`,
 
 - **`Option<&SkyRow>` from C1:** C1 never fails; the terminator row is
   what the free and the load read for an unknown map.
-- **Releasing the loaded ids in C2:** a fix (G-L7-15), opt-in.
+- **Releasing the loaded ids in C2:** a fix (G-L7-15); not taken
+  (Q-4dL7-38, P1-23).
 
 ## 11. Open questions
 
 - **Q-4dL7-37 (G-L7-14).** "Has a sky" is always true; reproduce
-  (planned) or test the row's map (a fix, opt-in)? Assumed: reproduce.
+  (planned) or test the row's map (a fix, opt-in)?
+  **Answered (2026-11-18, P1-23):** reproduce (G-L7-14); the fix is not taken.
 - **Q-4dL7-38 (G-L7-15).** Reproduce the release by the current map's
   row (planned)? It matters only if the current map changes between the
-  load and the free (4b-1's free order). Assumed: reproduce.
+  load and the free (4b-1's free order).
+  **Answered (2026-11-18, P1-23):** reproduce (G-L7-15); the fix is not taken.
 - **Q-4dL7-39 (C4's overwritten textures).** C4 overwrites the layers'
   texture handles without freeing them (the root frees them before, in
   4b-1's order, or the original leaks): ported as it is; the port's
   handle is `Copy`, so nothing is lost but the original's leak.
+  **Answered (2026-11-18, P1-23):** reproduce, with a note in the module's doc (nothing observable); no fix.
 
 ## 12. Checks
 

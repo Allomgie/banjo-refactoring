@@ -31,7 +31,7 @@ Unless a row says otherwise: no random draw.
 | C7 | `func_80092444` (the lifecycle's draw; AW row 1120) | the shadow link, `posed`, `buffer_flip`, `draws_backpack`, the second model | the shadow's two pending changes (helper), the animation's evaluation (`animation` F8, F36), the pose (helper), the pre-draw hook (Q-4c5-4), C6, `draw_model_with_pivot` (Q-4c5-6), the backpack's draw (`backpack`), or C10 for draw modes 1–3 | the order of the shadow's changes before the pose is behaviour | draw mode 0–3; second shown or not; backpack drawn or not |
 | C8 | `func_8009375C`, `func_80093864`; C7, C10 | a slot's matrices, instance, alpha | `build_bone_matrices`, `set_packed_vertices_of_instance`, the draw | – | each slot |
 | C9 | `func_80093E18`; C10 | the second model's `posed`, position, rotation | `current_pane`, `bind_view` with the player's first-person view, `load_perspective`; if the second is not posed: 4d's `first_person_pose(player, 1)`, `first_person_arms`, C8's pose of the second; then C8's draw of the second; the view bound back, `load_perspective` | – | posed or not |
-| C10 | `func_80093AB8`; C7 | the pane, the view, the second model's zone | `current_pane`, `player_pane`, `bind_view`, what the pane draws (helper: nothing, unculled, culled), the visibility and zone test (helper: `sphere_is_visible`, `ZoneWorld`), C8 per slot, C9 | the pane `None` (the original's -1) draws nothing | each draw mode 1–3; own pane and other; zone shown / hidden; the zone set present or not |
+| C10 | `func_80093AB8`; C7 | the pane, the view, the second model's zone | `current_pane`, `player_pane`, `bind_view`, what the pane draws (helper: nothing, unculled, culled), the visibility and zone test (helper: `sphere_is_visible`, `MapZoneWorld`), C8 per slot, C9 | the pane `None` (the original's -1) draws nothing | each draw mode 1–3; own pane and other; zone shown / hidden; the zone set present or not |
 | C11 | `func_80093F30`, `func_80093F7C`, `func_80093FD4`; `model`'s C7 | `detail`; S1's detail rows | `is_dragon_kazooie`, the asset cache | – | model 0x607 and another; the map with and without a row |
 | C12 | `func_80094070`; C7 | `detail.timer`, `detail.pending`, the view's position | `view_position`, the distance, `step_stream`, C13 | the distance against the row's distances: **thresholds** (bands, §9) | distances at each row's edge |
 | C13 | `func_800941C8`, `func_800942D0`; C12 | `detail`; the row's memory column | `cancel_stream`, the cache; the heap's largest free block (`func_8001BDAC`; D-20: a world query), plus the row's memory while a detail is pending | the sum against a fixed size: a **threshold** (§9) | pending or not; the sum at the size, one below |
@@ -49,7 +49,7 @@ No state of its own: the model block (`model.md` T1), the detail rows (S1).
 - **T11 `PaneDraw { Nothing, Unculled, Culled }`**: C10's local (0, 1, 3)
   [O2: the three values the switch stores].
 - **`DrawBounds`**: `ModelBounds + AnimationBounds + GfxWorld +
-  GfxWorldAdditions + ViewWorldUse + ZoneWorld + PlayerStatesUse +
+  GfxWorldAdditions + ViewWorldUse + MapZoneWorld + PlayerStatesUse +
   LightingWorldAdditions + ShadowBounds + BackpackBounds +
   InvisibilityBounds`.
 

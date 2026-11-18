@@ -477,7 +477,8 @@ One file per mode (the mapping's modules): `dolly.rs`,
 `fixed_position.rs`, `jiggy_jig.rs`, `pan.rs`, `pivot.rs`, `spiral.rs`,
 `string.rs`, `target.rs`, `waypoint.rs` (both TUs: the list and the
 actor that fills it are one module, as the mapping has it). The volume
-`start` functions stay in their modes (4b-3 calls them by kind).
+`start` functions stay in their modes; 4b-3 calls them by kind through
+its `CameraWorld` methods, which the World forwards here (Q-4dL1-46).
 
 ## 7. Idioms
 
@@ -504,9 +505,9 @@ actor that fills it are one module, as the mapping has it). The volume
 
 | Id | Original | Rust |
 |---|---|---|
-| N1 | 4b-3 `start_dolly`, `start_fixed_position`, `start_spiral` (R-leaf proposals) | `dolly::start(node)`, `fixed_position::start(node)`, `spiral::start(volume)` (Q-4dL1-46) |
-| N2 | 4b-3 `update_string_distance` | `string::update_distance` |
-| N3 | 4b-3 `set_target_mode_words(i32, i32)` | `target::set_point(&Vec3)`, `target::set_blend(f32)` (Q-4dL1-40) |
+| N1 | 4b-3 `start_dolly`, `start_fixed_position`, `start_spiral` (R-leaf: `CameraWorld` methods, Q-4dL1-46 (b)) | `dolly::start(node)`, `fixed_position::start(node)`, `spiral::start(volume)`, which the World's `CameraWorld` methods forward to |
+| N2 | 4b-3 `update_string_distance` (a `CameraWorld` method) | `string::update_distance` |
+| N3 | 4b-3 `set_target_mode_words(i32, i32)` | `target::set_point(&Vec3)`, `target::set_blend(f32)` (Q-4dL1-40); the forwarding `CameraWorld` method keeps 4b-3's name, `set_target_mode_words(camera, &Vec3, f32)` (part A's request) |
 | N4 | 4b-3 `update_waypoint` (`_ncbawaypoint_entrypoint_1`) | `waypoint::clear` (it empties the list) |
 | N5 | `jig` | `jiggy_jig` (the mapping's module; the camera of the Jiggy dance, which no table row names) |
 | N6 | the dolly's +0x24/+0x28 | `alternate_spring` (the node's second spring pair) |
@@ -527,10 +528,13 @@ actor that fills it are one module, as the mapping has it). The volume
 - **Panics (DEVIATIONS rows):**
   - V12 "dolly start: node without <field>", "fixed position start:
     node without <field>", "spiral start: node without its number"
-    (one message per field read): the C reads an uninitialised local.
-    4b-3 calls each start only for a node of the matching kind, and the
-    kind's records carry these fields (unit 5's record layout), so play
-    does not reach it as read; not a glitch candidate.
+    (one message per field read; the getters' `Option` taken with
+    `expect`, Q-4dL1-47 (b)): the C reads an uninitialised local. Marked
+    as a glitch candidate (P1-22). The row states the traced domain:
+    unreachable by code, independent of the map data: 4b-3's volume
+    dispatch calls each start only for a node of the matching kind (3, 1,
+    7), and the getters each start calls name fields that kind has
+    (case check Q-4dL1-47, `CASE_CHECKS_W4.md`).
   - V13 "spiral start: no centre prop": the C reads the prop's position
     through NULL (a crash on the console too). Reached when a spiral
     volume's map has no prop with the id near the player; whether a map
@@ -554,6 +558,9 @@ actor that fills it are one module, as the mapping has it). The volume
   the spec's store order hold (O7).
 - **Splitting `waypoint` into two modules** (list and actor): the
   mapping makes them one; the actor only calls F56.
+- **4b-3 calling the volume starts, the string distance and the waypoint
+  clear by their module paths** (the planner's (a)): rejected by P2-45
+  (Q-4dL1-46): the root calls a leaf through `CameraWorld` (R-leaf).
 
 ## 11. Open questions
 
@@ -561,13 +568,24 @@ actor that fills it are one module, as the mapping has it). The volume
   string distance by their module paths (N1, N2), and `update_waypoint`
   as `waypoint::clear` (N4); `apply_camera_volume` calls them with the
   node (`i32`) it holds. Options: (a) the module paths; (b) world
-  methods. Recommendation (a). Assumption (a).
+  methods. Recommendation (a).
+  **Answered (2026-11-18, P2-45):** (b), against the planner: 4b-3's
+  `apply_camera_volume` reaches the volume starts, the string distance
+  and the waypoint clear through `CameraWorld` methods (R-leaf: the root
+  calls a leaf through its service trait; 4b-3 is ported before L1), and
+  the concrete World forwards them to this unit's functions, which keep
+  the names of N1, N2 and N4. The method names are 4b-3's (applied by the
+  4b-3 plan's editor).
 - **Q-4dL1-47 (author).** V12's three starts: 4b-3 dispatches by kind
   and the kinds' records carry the fields, so the panic is not reached
   as read. Options: (a) panic per the rule (as planned); (b) take the
   getter's result as `Option` and `expect` (the same panic, one message
   per field). Recommendation (b), which is (a) written with the
-  getters' `Option`. Assumption (b).
+  getters' `Option`.
+  **Answered (2026-11-18, P1-22):** (b): the getters' `Option` with
+  `expect`, one unique message per field, and a DEVIATIONS row marked as
+  a glitch candidate that states the traced domain (unreachable by code:
+  the dispatch and the getters test the same kind; §9 V12).
 
 ## 12. Checks
 

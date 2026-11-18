@@ -97,15 +97,20 @@ pub struct GroundHit {
 }
 
 /// T6 [fixed; the owner of the record is this unit, 4c embeds it]. The
-/// mover's state (`CollisionStateD4584`, 0x58 bytes).
+/// mover's state (`CollisionStateD4584`, 0x58 bytes). The player's state
+/// lives in its collision block in the world and is reached by the
+/// handle `GroundTrackerRef` (the owning slot; P1-12, Q-4b2-10); the field
+/// names of +0x18, +0x50 and +0x57 are 4c-4's (`4c/g4/collision.md` T1).
 pub struct MoverState<W> {
-    /// +0x00 [O4: one test, non-NULL].
+    /// +0x00 [O4: one test, non-NULL]: the handle of the player's tracker
+    /// and state (`GroundTrackerRef(slot)`); `None` for a move step's state.
     pub ground_tracker: Option<GroundTrackerRef>,
     /// +0x04: the sweep's height above the position.
     pub lift: f32,
     /// +0x08.
     pub radius: f32,
-    /// +0x0C: the hit hook for the tracker's probes (C14; Q-4b2-9).
+    /// +0x0C: the hit hook for the tracker's probes (C14; Q-4b2-9). It
+    /// writes into the player's block through the world (P1-12).
     pub on_hit: Option<MarkerHitHook<W>>,
     /// +0x10: called with the state before the tracker's probes (no null
     /// test: None panics there; the move steps' state has neither a
@@ -113,25 +118,27 @@ pub struct MoverState<W> {
     pub refresh: Option<fn(&mut W, &mut MoverState<W>)>,
     /// +0x14: the surfaces the mover skips (the water bits are added).
     pub skip: SurfaceFlags,
-    /// +0x18: not touched by this unit (4c names it).
-    pub unknown_18: u32,
+    /// +0x18: 4c's copy of `on_ground` (not touched by this unit; 4c-4 N).
+    pub was_on_ground: u8,
     /// +0x1C [O4].
     pub contact: Option<TriangleHit>,
     /// +0x20.
     pub contact_vertices: [Vec3; 3],
     /// +0x44.
     pub contact_normal: Vec3,
-    /// +0x50: not touched (4c).
-    pub unknown_50: u32,
-    /// +0x54 [O1 pending: this unit stores only 1; 4c's writers decide].
+    /// +0x50 [O4]: the marker the player stands on, written by 4c's hooks
+    /// (`record_standing_on`, `clear_standing_on`; not touched here).
+    pub standing_on: Option<MarkerId>,
+    /// +0x54 [O1: a byte; 4c's getters hand it out as a byte]. This unit
+    /// stores only 1.
     pub stuck: u8,
     /// +0x55: wraps (C13).
     pub contact_count: u8,
-    /// +0x56 [O1 pending as `stuck`].
+    /// +0x56 [O1 as `stuck`].
     pub on_ground: u8,
-    /// +0x57: not touched (4c).
-    pub unknown_57: u8,
-    /// Stand-in for the address the original hands the hit hook (Q-4b2-9).
+    /// The word the hit hook gets (P2-38, Q-4b2-9): the player's slot,
+    /// set by the owner (the original's register holds the state's
+    /// address; the slot is its handle form). +0x57 is padding (O10).
     pub hook_argument: i32,
 }
 
@@ -150,8 +157,24 @@ pub struct MoverPass {
     pub on_ground: u8,
 }
 
-/// T8 [preferred]. The game flag that switches the mover off (`0x664`; Q-4b2-12).
-pub const MOVER_OFF_FLAG: GameFlag = GameFlag(0x664);
+/// T8. The game flag that switches the mover off (`0x664`; Q-4b2-12, P4-07):
+/// 4b-4's `GameFlag::MOVER_OFF` (P), used under that name.
+pub const MOVER_OFF_FLAG: GameFlag = GameFlag::MOVER_OFF;
+
+/// T9 [fixed: APPLY_DECISIONS #8, P1-12's open part]. Where the mover's
+/// state lives, as F19, F21, F22 and F29 take it: the player's state in
+/// its collision block, reached by the handle through `MovementWorld`
+/// (`mover_state` / `set_mover_state`, R-up on 4c-4, P), or a move step's
+/// local state (`physics_steps.md` F5), which has no owner a handle could
+/// name. For `Player`, the function reads the state at its start, hands
+/// the helpers (F23 to F28) and the hooks that copy, writes it back
+/// before every call that can reach the player's block (the hooks, the
+/// tracker calls) and reads it again after, and writes it back at its
+/// end.
+pub enum MoverAt<'a, W> {
+    Player(PlayerSlot),
+    Local(&'a mut MoverState<W>),
+}
 
 /// N3 [fixed for group 1's flag word, §5.5 of the interface]. Bit 17 and
 /// the material bits.
@@ -165,6 +188,24 @@ impl SurfaceFlags {
 
 `GroundTrackerRef` is 4c's (the player's tracker, `actors::player::movement`;
 standins2). `GameFlag` is group 4's (interface T).
+
+The six tracker calls (`tracker_floor_height`, `tracker_floor_normal`,
+`tracker_step_height`, `set_tracker_position`, `set_tracker_skip`,
+`update_tracker`) are 4c-4's `MovementWorld` methods taking
+`GroundTrackerRef` (P1-12, Q-4c4-2 (a)); the scratch crate's stand-in
+trait carries that name. R-up for 4c-4 (P4-05, Q-4c4-3): `CollisionWorld`
+gets `probe(&mut self, position: &Vec3, from_y: f32, to_y: f32, skip:
+SurfaceFlags) -> (Option<TriangleHit>, GroundHit)`, the same form for
+`probe_in_steps`, and `copy_hit_triangle(&mut self, hit: TriangleHit) ->
+CollisionTriangle` (F15 on the hit's record), beside `set_querier` and
+`clear_querier` (`collision.md` F11, F13).
+
+R-up for 4c-4 (APPLY_DECISIONS #8, T9; names P): `MovementWorld` gets
+`mover_state(&mut self, player: PlayerSlot) -> MoverState<Self>` and
+`set_mover_state(&mut self, player: PlayerSlot, state: MoverState<Self>)`,
+the player's mover state in its collision block, read and written whole.
+4c-4 calls F22 and F29 with `MoverAt::Player(slot)`; the move steps call
+them with `MoverAt::Local(&mut state)`.
 
 ## 5. Functions (ids F)
 
@@ -204,8 +245,9 @@ Counts: 23 originals; planned 23, merged 0, split 1 (into six helpers),
 deferred 0, dropped 0.
 
 ```rust
-/// 4c's tracker and the progress flags, as this unit calls them.
-pub trait ResolveEnv: CollisionEnv + GroundTrackerCalls + ProgressCalls {}
+/// 4c's tracker (`MovementWorld`, by handle: P1-12) and the progress
+/// flags, as this unit calls them.
+pub trait ResolveEnv: CollisionEnv + MovementWorld + ProgressCalls {}
 
 /// F1. The segment with its end moved outwards by `margin`; on a hit `to`
 /// is the hit point moved back by it. [D]: the copy of `to` is a K&R call
@@ -259,15 +301,15 @@ pub fn surface_kind<W: ResolveEnv>(world: &W, flags: SurfaceFlags) -> SurfaceKin
 /// floor is steeper than the snap's limit, the position is put on the
 /// floor if below it, or if it was on ground and moves down and is within
 /// the snap's reach (30 on a gentle floor, 5 on a flat one).
-pub fn snap_to_tracked_ground<W: ResolveEnv>(world: &mut W, state: &mut MoverState<W>, position: &mut Vec3, motion: &Vec3) { todo!() }
+pub fn snap_to_tracked_ground<W: ResolveEnv>(world: &mut W, mover: MoverAt<'_, W>, position: &mut Vec3, motion: &Vec3) { todo!() }
 /// F20. The vertices of the last hit, if there is a triangle.
 pub fn contact_vertices<W: ResolveEnv>(world: &mut W, triangle: Option<TriangleHit>) -> Option<[Vec3; 3]> { todo!() }
 /// F21. The vertices of the last hit into the state.
-pub fn store_contact_vertices<W: ResolveEnv>(world: &mut W, state: &mut MoverState<W>) { todo!() }
+pub fn store_contact_vertices<W: ResolveEnv>(world: &mut W, mover: MoverAt<'_, W>) { todo!() }
 /// F22. Unless the mover is off: the start pushed out, then up to five
 /// passes; after five, the pushed start (and `stuck` if falling against a
 /// contact off the ground); else the last pass's end.
-pub fn resolve_move<W: ResolveEnv>(world: &mut W, state: &mut MoverState<W>, previous: &Vec3, position: &mut Vec3, motion: &Vec3) { todo!() }
+pub fn resolve_move<W: ResolveEnv>(world: &mut W, mover: MoverAt<'_, W>, previous: &Vec3, position: &mut Vec3, motion: &Vec3) { todo!() }
 fn begin_pass(passes: &mut [MoverPass; 5], index: usize, previous: &Vec3, position: &Vec3) { todo!() }
 fn early_check<W: ResolveEnv>(world: &mut W, state: &MoverState<W>, pass: &mut MoverPass, skip: SurfaceFlags) { todo!() }
 fn sweep_pass<W: ResolveEnv>(world: &mut W, state: &mut MoverState<W>, pass: &mut MoverPass, skip: SurfaceFlags) -> Option<TriangleHit> { todo!() }
@@ -277,13 +319,13 @@ fn slope_correction<W: ResolveEnv>(world: &mut W, state: &MoverState<W>, pass: &
 /// F29. The state's hook set as the collision's hit hook (argument Q-4b2-9),
 /// the state's refresh hook, the tracker's position, skip set and update,
 /// the hit hook cleared.
-pub fn refresh_tracker<W: ResolveEnv>(world: &mut W, position: &Vec3, state: &mut MoverState<W>) { todo!() }
+pub fn refresh_tracker<W: ResolveEnv>(world: &mut W, position: &Vec3, mover: MoverAt<'_, W>) { todo!() }
 ```
 
 ## 6. The cut
 
 File `subsystems/collision/queries.rs` (F1 to F18) and
-`subsystems/collision/mover.rs` (T6, T7, F19 to F29). `func_800D4584`
+`subsystems/collision/mover.rs` (T6, T7, T9, F19 to F29). `func_800D4584`
 (197 lines) becomes the five-pass loop with F23 to F28; the pass records
 are a local array (T7). O7: F25 records the contact into the state in the
 original's order (count, triangle, normal after the vertices).
@@ -340,17 +382,37 @@ original's order (count, triangle, normal after the vertices).
   (a) the state carries a word the owner sets (`hook_argument`, the
   player's slot); (b) a hook type that takes the mover state. Recommended
   (a). Assumed (a).
+  **Answered (2026-11-18, P2-38):** (a): `MoverState::hook_argument`
+  holds the player's slot, set by its owner (4c-4); the slot is the
+  handle form of the state's address and fits P1-12.
 - **Q-4b2-10 (demand on 4c).** The mover state is this unit's record
   (T6); the player's collision component embeds it. 4c names
   `unknown_18`, `unknown_50`, `unknown_57`, `spare` and decides O1 for
   `stuck` and `on_ground`. The tracker's id type (`GroundTrackerRef`) is
   4c's.
+  **Answered (2026-11-18, P1-12):** (a), handles, not borrows: the six
+  tracker calls are `MovementWorld` methods taking `GroundTrackerRef`
+  (the owning slot); the mover reaches the player's state by the same
+  handle; the hit hook writes through the world; 4c-4's names are in T6
+  (`was_on_ground`, `standing_on`, +0x57 padding; `stuck` and
+  `on_ground` stay bytes). The signature form of F19, F21, F22 and F29
+  that serves both holders was left open (the move step's local state of
+  `physics_steps.md` F5 has no owner a handle could name).
+  **Answered (2026-11-18, APPLY_DECISIONS #8):** the enum `MoverAt {
+  Player(slot), Local(&mut state) }` (T9) is the argument of F19, F21,
+  F22 and F29; the player's arm reaches its block through
+  `MovementWorld::mover_state` and `set_mover_state` (R-up on 4c-4, P).
 - **Q-4b2-11.** `func_800FB338` and `func_800FB350` never find a surface
   (both return 0; `fx/ripple` and `fx/splash25d` test the answer).
   Reproduced (G4); recommended to keep.
+  **Answered (2026-11-18, P1-23):** reproduced with the G row G4
+  (defined but wrong behaviour of the original).
 - **Q-4b2-12 (names).** The flag 0x664 that switches the mover off, and
   the probe record's +0x14 (`reserved`). Recommended: the flag's name from
   group 4's flag list when it is planned.
+  **Answered (2026-11-18, P4-07):** 4b-4 names the flag
+  `GameFlag::MOVER_OFF` (P) (`4b/g4/progress.md`); T8 uses it. `reserved`
+  keeps its name (4c-4 reads it as `floor_reserved`).
 
 ## 12. Checks
 

@@ -37,9 +37,9 @@ conversion. Wraps: none. No random draw.
 |---|---|---|---|---|---|
 | C1 | `func_8008E618` (init), `func_8008E6BC` (free) | `PlayerMarker` | `Position::get`; stage F `markers::create_in_grid(position, true, 0)`, `free`; the marker's `touches_triggers` bit, `handlers`, `actor_slot` (the player's slot in bits 15 to 5, 4c §5.5 row 14) | init: the marker, then its trigger bit, the handler table (C14), the slot; `PlayerFlags::clear(8)`; `hit_sphere` := none. Free: the marker freed, then cleared | – |
 | C2 | `func_8008E4B8` (C3), `func_8008E9B8` (4c-2's `func_800F3B3C`, the api's `func_800F57C0`) | `sphere_radii` | `HitSpheres::radius` three times | each radius truncated to an integer and stored; `E9B8` returns 3 and the stored list (O6: both returned) | radius 0, fractional |
-| C3 | `func_8008E6F0` (update) | `PlayerMarker`; module scratch (`D_80126CE0`, `D_80126D08`: locals) | `Position::get`, stage F `move_to_float`; `PlayerFlags::clear(8)`; the marker's collidable bit; 4c-3 `ControlMaskStack::allows(8)`; 4b-1 `ManagerWorld::map_has` (0x20; 8, 0x4000); `PartyWorld::is_controlled`, `main_player`, `transformation_of`, `is_locked`, `party_mode`; `PlayerFlags::is_set(0x3B)`; 4d `first_person_combat_step` (Q-4c4-17); 4b-2 `set_querier(1, slot)`, `markers_hit_by_spheres`, `marker_hit`, `clear_querier`; C4 per hit; C12's sphere position | nothing unless the marker is collidable and the mask allows 8. With the map option 0x20: the first-person step when 8, 0x4000 and the flag 0x3B are all set, then the test. Without it: the test when the player is not the controlled one, or the **main** player is the first person (9), the clockwork Kazooie (0x11) unlocked, or Kazooie (0xB) unlocked in party mode 3; any other transformation: no test. The test: spheres in order until the first radius 0; each hit with `hit_sphere` set to its sphere; `hit_sphere` := none at the end | each branch; radius 0 at sphere 0, 1, 2; party mode 3 vs other |
-| C4 | `func_8008E530` (C3) | – | `Marker::has_actor`, `Actors::of_marker`, the actor's `pending_delete` and `bounces` bits; 4d `_chbounce_entrypoint_10`; 4d `CombatWorld` (`glhittableDll` 2, 3, 4, 8); `PlayerWorld::is_noticeable` (`func_800F424C`); 4a `dispatch_contact(other, player's marker, slot 0)` | an actor marker whose actor is to be deleted, or bounces and the bounce says so: nothing; the combat's hit of the pair; a player that is not noticeable, with a hit both entries 2 and 8 answer: nothing; else the contact unless entry 3 takes it | each exit |
-| C5 | `func_8008E9E4` (the handler table's hit hook; 4a `dispatch_hit`) | – | `SessionWorld::in_multiplayer`, `PlayerWorld::can_interact(main)`, `Party::talk_allowed`; 4d `CombatWorld` 5, 6, 8 (twice), 9 (up to three times); `Actors::of_marker`; `Players::get(slot of the marker)`; `PlayerFlags::set(8)`; `Invulnerability::state`, `func_800F6C1C` (4c-2's state trait test, Q-4c4-17); `VitalsWorld::change_health`, `health`; `Interrupt::set_marker`, `send_interrupt(0x72)`; `clamp_i32`; stage F `send_message(hitter, 0x50, …)`; `StateMachineWorld::push`, `hit`; `PlayerInputWorld::rumble`, `rumble_fading` (Q-4c4-15); `kind::actor_info` flags; 4b `spawn_hit_flash_only` | damage allowed only outside multiplayer or with the main player free, and talk not allowed; the kind (entry 5) 1 to 5: a hit with one less damage; 7 to 11 with entry 9 below 2 or the hitter's health byte (entry 6) not 0: a push; else an interrupt; the kind 3 damage (entry 8) is a fixed large loss; health 0 makes it a hit; the hitter's reply to message 0x50 (above 0) replaces the strength | each kind band edge (0, 1, 5, 6, 7, 11, 12); reply 0, 1, 5, 6; health 0 |
+| C3 | `func_8008E6F0` (update) | `PlayerMarker`; module scratch (`D_80126CE0`, `D_80126D08`: locals) | `Position::get`, stage F `move_to_float`; `PlayerFlags::clear(8)`; the marker's collidable bit; 4c-3 `ControlMaskStack::allows(8)`; 4b-1 `ManagerWorld::map_has` (0x20; 8, 0x4000); `PartyWorld::is_controlled`, `main_player`, `transformation_of`, `is_locked`, `party_mode`; `PlayerFlags::is_set(0x3B)`; 4d `PlayerStatesWorld::touch_other_players` (the 4d interface's, Q-4c4-17, P2-88); 4b-2 `set_querier(1, slot)`, `markers_hit_by_spheres`, `marker_hit`, `clear_querier`; C4 per hit; C12's sphere position | nothing unless the marker is collidable and the mask allows 8. With the map option 0x20: the first-person step when 8, 0x4000 and the flag 0x3B are all set, then the test. Without it: the test when the player is not the controlled one, or the **main** player is the first person (9), the clockwork Kazooie (0x11) unlocked, or Kazooie (0xB) unlocked in party mode 3; any other transformation: no test. The test: spheres in order until the first radius 0; each hit with `hit_sphere` set to its sphere; `hit_sphere` := none at the end | each branch; radius 0 at sphere 0, 1, 2; party mode 3 vs other |
+| C4 | `func_8008E530` (C3) | – | `Marker::has_actor`, `Actors::of_marker`, the actor's `pending_delete` and `bounces` bits; 4d `_chbounce_entrypoint_10`; L9's `CombatWorld` (P2-116): `match_hit` (`glhittableDll` 4), `HitMatch::is_cell` (2), `hit_player_damage` (8), `resolve_matched_hit` (3); `PlayerWorld::is_noticeable` (`func_800F424C`); 4a `dispatch_contact(other, player's marker, slot 0)` | an actor marker whose actor is to be deleted, or bounces and the bounce says so: nothing; the combat's hit of the pair; a player that is not noticeable, with a hit that `is_cell` and `hit_player_damage` both answer: nothing; else the contact unless `resolve_matched_hit` takes it | each exit |
+| C5 | `func_8008E9E4` (the handler table's hit hook; 4a `dispatch_hit`) | – | `SessionWorld::in_multiplayer`, `PlayerWorld::can_interact(main)`, `Party::talk_allowed`; L9's `CombatWorld` (P2-116): `hit_player_response` (`glhittableDll` 5), `hit_health_counter` (6), `hit_player_damage` (8; twice), `hit_damage` (9; up to three times); `Actors::of_marker`; `Players::get(slot of the marker)`; `PlayerFlags::set(8)`; `Invulnerability::state`, `PlayerWorld::state_has_interrupt_hook` (`func_800F6C1C`, 4c-1's by-slot facade of the state's trait test; Q-4c4-17, P2-88); `VitalsWorld::change_health`, `health`; `Interrupt::set_marker`, `send_interrupt(0x72)`; `clamp_i32`; stage F `send_message(hitter, 0x50, …)`; `StateMachineWorld::push`, `hit`; `PlayerInputWorld::rumble` with `RumbleRequest::Constant` and `RumbleRequest::Fading` (Q-4c4-15, P1-09); `kind::actor_info` flags; 4b `spawn_hit_flash_only` | damage allowed only outside multiplayer or with the main player free, and talk not allowed; the response (`hit_player_response`) 1 to 5: a hit with one less damage; 7 to 11 with `hit_damage` below 2 or the hitter's health counter (`hit_health_counter`) not 0: a push; else an interrupt; the response 3 damage (`hit_player_damage`) is a fixed large loss; health 0 makes it a hit; the hitter's reply to message 0x50 (above 0) replaces the strength | each kind band edge (0, 1, 5, 6, 7, 11, 12); reply 0, 1, 5, 6; health 0 |
 | C6 | `func_8008E92C` (6), `func_8008E938` (1, 2, `dialog`), `func_8008E9A0` (6), `func_8008E9AC` (3, 4d) | `PlayerMarker` | – | `hit_sphere` is −1 (none) or the sphere; `carried_item` as stored | – |
 | C7 | `func_8008E944` (30, 4d), `func_8008E95C` (24, 4d), `func_8008E974` (3) | the marker's `collidable` bit (stage F `MarkerPacked`, bit 9) | – | clear, set, test | – |
 | C8 | `func_8009E138`, `func_8009E390` (init), `func_8009E474`, `func_8009E4AC`, `func_8009E4E0`, `func_8009E4FC`, `func_8009E53C`, `func_8009E55C`, `func_8009E5A4` (4d: 120 calls) | `HitSpheres<W>` | – | init clears all three and sets the default bones and radii (code literals) through the setters; save copies the spheres and sets `has_saved`; restore copies back and clears it; a radius of exactly 0 also clears the anchor; the bone keeps its low 16 bits | sphere 0 to 2 (Q-4c4-1); radius 0.0 and −0.0 |
@@ -115,7 +115,7 @@ R-up) + PlayerStatesWorld + EffectsWorld (4b)`.
 | F3 | `func_8008E618`, `func_8008E6BC` | `create_player_marker<W>(world, player)`, `free_player_marker<W>(world, player)` (lifecycle steps) | ported | C1 |
 | F4 | `func_8008E6F0` | `update_player_marker<W>(world, player)` with `hit_test_wanted<W>(world, player) -> bool` (P) and `test_sphere_hits<W>(world, player)` (P) | split | C3 |
 | F5 | `func_8008E530` | `offer_contact<W>(world, player, other: MarkerId)` | ported | C4 |
-| F6 | `func_8008E9E4` | `player_hit<W>(world, marker: MarkerId, other: Option<MarkerId>, kind: HitKind)` (4a's `HitHook`) with `hit_response<W>(…) -> (HitResponse, i32)` (P) | split | C5 |
+| F6 | `func_8008E9E4` | `player_hit<W>(world, marker: MarkerId, other: Option<MarkerId>, kind: HitMatch)` (4a's `HitHook`; `HitKind` is gone, P1-14) with `hit_response<W>(…) -> (HitResponse, i32)` (P) | split | C5 |
 | F7 | `func_8008E92C`, `func_8008E938`, `func_8008E9A0`, `func_8008E9AC` | `PlayerMarker::hit_sphere() -> Option<u8>`, `marker() -> Option<MarkerId>` (4c), `set_carried_item(&mut self, item: i32)`, `carried_item() -> i32` | ported | C6 |
 | F8 | `func_8008E944`, `func_8008E95C`, `func_8008E974` | `disable_marker_collision<W>(world, player)`, `enable_marker_collision<W>(world, player)`, `marker_collidable<W>(world, player) -> bool` (4c) | ported | C7 |
 | F9 | `func_8008ED70` | `player_marker_handlers<W: ContactBounds>() -> MarkerHandlers<W>` | ported (the table as a value) | C14 |
@@ -136,9 +136,11 @@ is counted in `movement_physics`). Steps: init `create_player_marker`,
 
 R-up (§0.3): `PlayerCollisionWorld::disable_marker_collision`,
 `enable_marker_collision`, `ledge_room_clear`, `set_hit_sphere_anchor`
-(4d's states, by R-outside at wave 5); 4d `CombatWorld` (the
-`glhittableDll` entries 2 to 9, `_chbounce_entrypoint_10`); 4d
-`PlayerStatesWorld::first_person_combat_step` (`_bsfirstp_entrypoint_14`).
+(4d's states, by R-outside at wave 5); L9's `CombatWorld` (the
+`glhittableDll` entries by L9's names: `HitMatch::is_cell`, `resolve_matched_hit`,
+`match_hit`, `hit_player_response`, `hit_health_counter`, `hit_player_damage`,
+`hit_damage`; P2-116), 4d's `_chbounce_entrypoint_10`; 4d
+`PlayerStatesWorld::touch_other_players` (`_bsfirstp_entrypoint_14`; it exists, P2-88).
 
 ## 6. The cut
 
@@ -153,7 +155,7 @@ two about 35).
   that panics with "ledge hit list full" when full (C11's glitch row).
 - F9 hands out the table as a `MarkerHandlers<W>` value with `hit:
   Some(player_hit::<W>)`; the marker's `handlers` holds the
-  `HandlersRef` the registry gives it (Q-4c4-18).
+  `HandlersRef::PLAYER`, registered by this group through 4a's `HandlerWorld` (Q-4c4-18, P2-12).
 - F6's message argument packs the strength and the slot as the original
   does (a `u32` from two halves).
 
@@ -163,7 +165,7 @@ two about 35).
 |---|---|---|
 | N1 | +0x04 (`word_04`) | `carried_item` (stored by 6's pickup, compared with a held actor's kind) |
 | N2 | +0x18 (`word_18`) | `hit_sphere` (the sphere of the hit being handled; 6 tests sphere 0) |
-| N3 | sphere +0x1C, +0x20, +0x24 | `orbit_radius`, `orbit_pitch` (4c: `orbit_height`), `orbit_angle` |
+| N3 | sphere +0x1C, +0x20, +0x24 | `orbit_radius`, `orbit_pitch` (4c's `orbit_height`, renamed in the interface: P2-69), `orbit_angle` |
 | N4 | ledge +0x24, +0x25, +0x26 | `aligned`, `state`, `use_hang_point` |
 | N5 | `LedgeProbe`, `EdgeProbe`, `HitResponse` variants | P |
 
@@ -196,23 +198,28 @@ two about 35).
   (`func_800187B4` takes three `f32`); C5 passes floats. Proposed:
   `rumble_fading(player, strength: f32, time: f32, fade: f32)`. Planned
   so.
+  **Answered (2026-11-18, P1-09):** one `rumble(world, player, RumbleRequest)`; `_bamotor_entrypoint_1`'s three floats are `RumbleRequest::Fading { start, end, duration }` (4c-2 `input.md` F19); the door `rumble_fading` is gone.
 - **Q-4c4-16 (against 4c T29).** `HitSphere::unknown_06` is never read
   or written (the bone setter stores a halfword at +0x04, the reset too):
   padding (O10), dropped. `orbit_height` (+0x20) is the orbit's pitch
   (`rotate_x_then_y`'s first angle; `set_orbit`'s first float): renamed
   `orbit_pitch`. Planned so.
+  **Answered (2026-11-18, P2-69):** accepted: `unknown_06` dropped as padding, +0x20 named `orbit_pitch` (the interface's T29 now says so).
 - **Q-4c4-17 (R-up, 4d; and 4c-2).** C3 calls `_bsfirstp_entrypoint_14`
   (proposed `PlayerStatesWorld::first_person_combat_step(player)`); C5
   calls `func_800F6C1C` (api, by slot: the current state's trait test
   `func_8009CB44`), which has no interface row: proposed
   `PlayerWorld::state_takes_damage(player) -> bool` (P). Planned so.
+  **Answered (2026-11-18, P2-88):** C3 calls the 4d interface's `PlayerStatesWorld::touch_other_players`; C5 calls 4c-1's by-slot facade `PlayerWorld::state_has_interrupt_hook` (`api_by_slot.md` F17, `func_800F6C1C`).
 - **Q-4c4-18 (against 4a group 3, `damage_targets.md`).** The player's
   marker needs its own `HandlersRef` (the table of F9). Proposed:
   `HandlersRef::PLAYER`, registered by group 4 through
   `HandlerWorld`. Planned so.
+  **Answered (2026-11-18, P2-12):** `HandlersRef::PLAYER`, registered by this group through 4a's `HandlerWorld` (§7).
 - **Q-4c4-19 (to 4c-2, lifecycle).** No function writes the ledge
   grab's `state` before its first probe, and 4d reads it; does the
   lifecycle's allocation clear the block? Planned with `Unset` (0).
+  **Answered (2026-11-18, P4-10):** 4c-2's porter answers the clearing from the lifecycle's code: `Unset` (0) holds if the allocation clears the block; if not, P1-25's rule applies (0 with a DEVIATIONS row).
 - **Names (R-bit, asks of 4b-1):** `MapOptions` 0x20, 0x8, 0x4000 (C3)
   and the player flags 8 and 0x3B (C1, C3, C5), `PartyMode` 3: the
   owners name them; this plan uses the raw values.
@@ -221,6 +228,7 @@ two about 35).
   `func_800F3B3C` (data-driven: its index comes from the api's caller)
   and 4d's torpedo's `NULL` (0). The bone as `i32` stored to 16 bits:
   literals only.
+  **Answered (2026-11-18, P2-86):** accepted; the index's range is 0 to 2 (`movement_pose.md` §11), the bone literals only.
 
 ## 12. Checks
 

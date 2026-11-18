@@ -68,7 +68,7 @@ Declared in `workers/p4d/l6/src/twinkle.rs`:
   min_radius, max_radius, timer, max_delay, count: i16, points }` [fixed;
   +0..+0xB are not fields (nobody writes or reads them, O10); `points`
   O4: allocated by the init, `None` after the release].
-- **T4** `TwinkleAlphaEffect` (unit struct) [preferred O10, Q-4dL6-7].
+- **T4** `TwinkleAlphaEffect` (unit struct) [fixed O10, Q-4dL6-7].
 - **T5** `Sparkle { blend, position: [i16; 3], placed: bool, rate: i8,
   palette_index: u8, done: bool }` [fixed; `placed`, `done` O1].
 - **T6** `TwinkleColourEffect { low, high: ShortVec3, vertex_count, pick,
@@ -174,7 +174,8 @@ copies that differ (the point store and the sparkle store), sharing F2.
   reads that follow from other state"); (b) a field holding the twinkle's
   `MapEffectIndex`. (a) is exact only when the twinkle exists; without
   one the original leaves the words as they were, which the adapter
-  keeps. Recommend (a). Blocks T4, F10. Assumed (a).
+  keeps. Recommend (a). Blocks T4, F10.
+  **Answered (2026-11-18, P2-132):** (a): not fields; the adapter writes the two words (O10).
 
 ## 12. Checks
 

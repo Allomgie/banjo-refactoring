@@ -139,6 +139,7 @@ The [D] items: C2's and C8's argumentless calls (`$a0` the player),
 ## 11. Open questions
 
 - **Q-4dS5-10** (group, `first_person.md`).
+  **Answered (2026-11-18, P2-151):** one field.
 
 ## 12. Checks
 

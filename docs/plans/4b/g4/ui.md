@@ -16,8 +16,9 @@ The shape: one state `Hud` with four parts (`health`, the pause fields,
 `counters`, `slots`) and the ROM tables; methods where only one part is
 touched; free functions where a leaf (the infobar, the pause menu) or
 another module is called. The leaves `ui::infobar` and
-`ui::pause_menu` (4d L4) are reached through `UiWorld` (R-leaf); their
-records are owned here (R-object).
+`ui::pause_menu` (4d L4) are reached through `UiWorld` (R-leaf) where
+they need the world, and the infobar's record entry points are L4's
+`Infobar` methods (P2-54); their records are owned here (R-object).
 
 ## 2. Contract (ids C1…)
 
@@ -25,7 +26,7 @@ records are owned here (R-object).
 |---|---|---|---|---|---|---|---|---|---|
 | C1 | `func_800A1240`, `A1294` (internal) | r/w health bytes 4, 6, 7, 9 | `A1240`: the style of the transformation, then `set_counter_style` of 0xCF, 0xCD. `A1294`: refresh pending, multiplayer, flag 0x6B6, cheat 9, a change pending, in this order (each only when the one before passes); the main transformation, its maximum; 0: nothing; else its health and `show_counter` (at once) or `set_counter` | none | the transformation's low byte (byte 6) | none | at once 0 and 1; each condition failing alone; maximum 0 | – | – |
 | C2 | `A1364` (2: `gc/game`, `core1/crc`), `A13A0` (1: `gc/level`), `A13B0` (1: `gc/sectionDll`) | w bytes 0 to 5 | `A1364`: bytes 1, 0, the health's init, `A1240` with the starting transformation. `A13B0`: the section flag 0x1000 of the current map [D] → byte 2; byte 1; the swap test → bytes 1, 3; the duo test → byte 1; byte 4; the flag of `map` → byte 5 | none | the section test is 0/1 (checked) | none | each test 0 and 1 | – | – |
-| C3 | `A1450` (1: the world's frame) | r/w bytes 0 to 8 | refill (byte 3); level entered (byte 0: the player present and not hidden on entry → byte 1); refresh (byte 4); show after the transition, else health 1 or 2; a change (byte 7): `A1624(0)`, `hold_timer(1)`, `set_low_health_timer(0)`, `counter_visible(0xCF)` then (only if false) `(0xCD)`, unless byte 8 is 0x11: `hide_counter(0xC9)`, `counter_visible(0xC9)`; none visible: byte 7 cleared, 1: `A1240(byte 8)`, `A1294(1)`, byte 8 cleared, else byte 6 cleared; last: present, wanted and no hold: `A1294(0)` | none | byte 7 as `TransformationChange` (O2) | none | each byte 0 and 1; health 0, 1, 2, 3; byte 8 0x11 and not; change 1 and 2 | the stubs' results per call | – |
+| C3 | `A1450` (1: the world's frame) | r/w bytes 0 to 8 | refill (byte 3); level entered (byte 0: the player present and not hidden on entry → byte 1); refresh (byte 4); show after the transition, else health 1 or 2; a change (byte 7): `A1624(0)`, `hold_timer(1)`, `show_air_meter(false)`, `counter_visible(0xCF)` then (only if false) `(0xCD)`, unless byte 8 is 0x11: `hide_counter(0xC9)`, `counter_visible(0xC9)`; none visible: byte 7 cleared, 1: `A1240(byte 8)`, `A1294(1)`, byte 8 cleared, else byte 6 cleared; last: present, wanted and no hold: `A1294(0)` | none | byte 7 as `TransformationChange` (O2) | none | each byte 0 and 1; health 0, 1, 2, 3; byte 8 0x11 and not; change 1 and 2 | the stubs' results per call | – |
 | C4 | `A1624` (1), `A1658` (3), `A1694` (1: `ba/duo`), `A16A4` (1), `A16B0` (none), `A16BC` (7) | r/w bytes 5 to 9 | `A1624`: `A1294(0)` or `hide_counter(0xCF)`. `A1658`: stores 1 and the low byte when the transformation differs from the shown one, or a pending one differs | none | `A1658`'s argument compared whole (above 0xFF always differs) | `hold`: `u8` both ways | 0x11, 0xFF, 0x100; hold 0 and 0xFF | – | `A1624`, `A1694`: no `return` (no caller reads) |
 | C5 | `C08F8`, `C0920`, `C0948` (1 each: the game loop) | r/w `pause_menu`; r `pausing_player` | the leaf's new, free (then `None`), run (0 without a menu) | none | the run's result raw | none | menu present and not | the menu as an object (R-object) | – |
 | C6 | `C0984` (1: the game loop), `C0A2C` (1: `gc/sectionDll`), `C0F8C`, `C0FD8`, `C1044` (internal) | r/w `world_drawn`, `pause_release_countdown` | not paused: `C1044` if the world was not drawn, then drawn. Paused, sub-mode 0: drawn → `release_deferred_assets`, `C0F8C`, not drawn; else `C0FD8`; the leaf's draw if a menu. `C0F8C`: draw off, countdown 2, the spare image, the frame image, copy. `C0FD8`: countdown 0 → the two releases (2), else count down; the frame image, the spare image, copy | none | `world_drawn` raw (O1: ROM's first value) | the countdown below 0 (never: stops at 0) | game mode 4 and not; sub-mode 0 and not; drawn 0 and 1; countdown 0, 1, 2 | the frame images as words | `C0A2C` empty |
@@ -38,7 +39,7 @@ records are owned here (R-object).
 | C13 | `FA010` (1: `gs/worldDll`) | w every slot's wanted, phase, hidden, variant, direction, position; `draw_enabled` | – | the float-to-`s16` of the positions (R-4.5b) | – | position in 16 bits | the four sides | the easing as `rom` | step, timer, style, box stay |
 | C14 | `FA130`, `FA240` (internal), `FA2C0` (1: the world's frame) | r/w phase, step, position, timer, wanted, the box | `FA130` (only on a change): 1: new box if none; 2: snap to rest, show the box unless hidden; 3: hide the box; 0: free. `FA2C0`: the frame time; per slot wanted and settled in: timer down, below 0 → 0 and `FA240(0)`; per slot: the box's update, then by phase: 1 steps in (step as unsigned below 10), at 10 phase 2; 2: box settled and not hidden → show; 3: box settled → step out, at 0 phase 0 | phases 2, 3 with no box (the leaf's `new` gave none): the leaf's call on null: panic (DEVIATIONS) | `wanted` raw (O1: the argument stored) | position in 16 bits; step in 8 bits | each phase; step 0, 9, 10, negative; timer 0.0, just above | the box as an object | – |
 | C15 | `FA508` (1: the game loop), `FA660` (1: `gs/worldDll`), `FA9A8` (none) | r `draw_enabled`, the boxes; w the boxes | `FA508`: drawing on: special sequence, then (only if not) in a cutscene; each slot with a box, all or only 10, 11, 45: the leaf's draw at the position. `FA660`: each box freed | none | – | none | each restriction; slots 10, 11, 45 and others | – | `FA9A8` no `return` |
-| C16 | `FA708` (1: `gc/newpause`; internal), `FAAB4` (1), `FA9B4` (1), `FA9F4` (2: `ch/honey`, `ch/honeyb`), `FAA34` (1), `FA6B8`, `FAA74` (internal) | r/w style, hidden, variant, timer; the box | `FA708`: another style or variant: a busy box or one refusing the style → `false`; stores, `FA240(1)`, timer 2.0, the box's style differs and open → hide; `FA6B8` (variant, value); `true`. `FAAB4`: no box → `false`; style, `FA240(1)`, the box refuses → `false`; timer, hide, hidden → `true`. The setters: nothing without a box | `FA708`, `FA6B8` with no box after `FA240`: panic as C14 | variant compared whole | none | style same and not; box busy, refusing; no box | – | – |
+| C16 | `FA708` (1: `gc/newpause`; internal), `FAAB4` (1), `FA9B4` (1), `FA9F4` (2: `ch/honey`, `ch/honeyb`), `FAA34` (1), `FA6B8`, `FAA74` (internal) | r/w style, hidden, variant, timer; the box | `FA708`: another style or variant: a busy box or one refusing the style → `false`; stores, `FA240(1)`, timer 2.0, the box's style differs and open → hide; `FA6B8` (variant, value); `true`. `FAAB4`: no box → `false`; style, `FA240(1)`, the box refuses → `false`; timer, hide, hidden → `true`. The setters: nothing without a box | `FA708`, `FA6B8` with no box after `FA240`: the original calls through a null record: panics "slot shown without a box", "slot value without a box" (DEVIATIONS rows, glitch candidates; P4-07: Q-4dL4-13) | variant compared whole | none | style same and not; box busy, refusing; no box | – | – |
 | C17 | `FA818`, `FA8E8`, `FA934` (1 each: `gc/newpause`), `FA874` (internal) | r phase, style, the box | no box or another style: `false` / `None`; else `FA818`: `FA240(0)`; `FA874`: phase 2 and the box open; `FA8E8`: phase not 0; `FA934`: phase 2 and the box settled | none | the slot's style read as a signed byte against the whole argument (a style from 0x80 never matches) | none | style 0x7F, 0x80; each phase | – | – |
 
 Exceptions to O6, O7: none (every function stores its fields before
@@ -97,8 +98,10 @@ impl HudItem {
 pub struct Hud {
     /// `D_80127090` (bytes 0 to 9).
     pub health: HealthDisplay,
-    /// `D_80128AF0` [O4: tested against 0 once per user]: the pause menu,
-    /// 4d L4's record (R-object), made and freed here.
+    /// `D_80128AF0` [O4: tested against 0 once per user; P2-54]: the pause
+    /// menu, 4d L4's record (R-object), made by L4's `new_pause_menu` and
+    /// freed by its `free_pause_menu` (which address this field).
+    #[doc(alias = "func_800C08C0")] // dropped (D-20): the defrag of this record
     pub pause_menu: Option<Box<PauseMenu>>,
     /// `D_80128AF4`: the player who paused (`func_800C0A34` stores, `func_800C0BB4` reads).
     pub pausing_player: PlayerSlot,
@@ -113,6 +116,9 @@ pub struct Hud {
     pub slots: CounterSlots,
     /// The ROM tables of the TU parts (T15).
     pub tables: HudTables,
+    /// NEW [P2-54: Q-4dL4-14; R-leaf]: the dialog pictures' record, 4d L4's
+    /// `DialogPictures` (`screen_text` T3).
+    pub dialog_pictures: DialogPictures,
 }
 
 /// T11 [preferred]. The health display (`D_80127090`, ten bytes, by index).
@@ -167,9 +173,9 @@ pub struct Counters {
 pub struct CounterEntry {
     /// +0: the group of slots it may take.
     pub group: u8,
-    /// +1: its style (the infobar's sub-type).
+    /// +1: its style (the infobar's sub-type; L4's `InfobarItem`).
     pub style: u8,
-    /// +2: its variant (passed to the infobar on creation).
+    /// +2: its variant (passed to the infobar on creation; L4's `InfobarStyle`).
     pub variant: u8,
     /// +3: a byte of the ROM's initial data no function reads; it travels
     /// with nothing (dropped: the table is not moved) [O10].
@@ -183,6 +189,7 @@ pub struct CounterEntry {
 
 /// T16 [preferred]. The 48 places of counters (`D_80123880`, 28 bytes each).
 #[derive(Clone, Debug, PartialEq)]
+#[doc(alias = "func_800FA608")] // dropped (D-20): the defrag of this record
 pub struct CounterSlots {
     pub slots: [CounterSlot; CounterSlots::COUNT],
     /// `D_801357B0` [O1: `func_800FA9A8` stores its argument]: whether the
@@ -205,7 +212,8 @@ pub struct CounterSlot {
     pub rest_y: i16,
     /// +4: the side it slides in from (ROM; odd: vertical).
     pub side: u8,
-    /// +5: the layout the infobar is made with (ROM).
+    /// +5: the layout the infobar is made with (ROM): L4's `Infobar::side`;
+    /// named `layout` here because the slot's own `side` (+4) is the slide's.
     pub layout: u8,
     /// +6, +8: where it is.
     pub x: i16,
@@ -217,13 +225,13 @@ pub struct CounterSlot {
     pub phase: SlidePhase,
     /// +0xD: the slide's step, 0..=10 (the easing table's index).
     pub step: i8,
-    /// +0xE: the style it shows.
+    /// +0xE: the style it shows (L4's `InfobarItem`; the slot keeps its names).
     pub style: i8,
     /// +0x10 [O1: `func_800FA240` stores its argument]: shown is wanted.
     pub wanted: u8,
     /// +0x11 [O1]: shown without its box (`func_800FAAB4`).
     pub hidden: u8,
-    /// +0x12: the variant it shows.
+    /// +0x12: the variant it shows (L4's `InfobarStyle`).
     pub variant: u8,
     /// +0x14: the seconds until it slides out (below 0: never).
     pub timer: f32,
@@ -274,8 +282,9 @@ pub trait UiWorld: Sized {
     fn update_counter_slots(&mut self);
     /// `func_800D2498` [fixed 4b].
     fn show_counter(&mut self, item: HudItem, value: u32, extra: u32);
-    /// `func_800D284C` [fixed 4b; the name is Q-4b4-8: it slides the counter out].
-    fn counter_shown(&mut self, item: HudItem) -> bool;
+    /// `func_800D284C` [fixed 4b F32, renamed by P2-28 (Q-4b4-8): it slides the
+    /// counter out].
+    fn hide_counter(&mut self, item: HudItem) -> bool;
     /// `_gcintrotext_entrypoint_1`, `_chintrotext_entrypoint_2` [fixed 4b].
     fn intro_text_seen(&mut self) -> bool;
     fn spawn_intro_text(&mut self, always: bool) -> bool;
@@ -325,27 +334,26 @@ pub trait UiWorld: Sized {
     /// `func_800FAA34`: highlight mode 1.
     fn highlight_slot(&mut self, slot: usize);
     fn restyle_slot(&mut self, slot: usize, style: i32) -> bool;
-    // -- NEW: the root's calls into its leaves (R-leaf; 4d §5.5 "C"; L4 may rename)
-    /// `_gcnewpause_entrypoint_0` .. `_3` (L4 `ui::pause_menu`).
-    fn new_pause_menu(&mut self, player: PlayerSlot) -> Option<Box<PauseMenu>>;
-    fn free_pause_menu(&mut self, menu: Option<Box<PauseMenu>>);
-    fn run_pause_menu(&mut self, menu: &mut PauseMenu) -> i32;
-    fn draw_pause_menu(&mut self, gfx: &mut DisplayList, menu: &mut PauseMenu);
-    /// `_scinfobar_entrypoint_0` .. `_9`, `_16`, `_21` .. `_24` (L4 `ui::infobar`).
-    fn new_infobar(&mut self, style: i8, layout: u8, variant: u8) -> Option<Box<Infobar>>;
+    // -- NEW: the root's calls into its leaves (R-leaf; L4's names and forms, P2-54)
+    /// `_gcnewpause_entrypoint_0` .. `_3` (L4 `ui::pause_menu` F1 to F4;
+    /// Q-4dL4-9): `new` never fails; the other three address `Hud::pause_menu`;
+    /// the run answers `true` on the exit (the root's `update_pause_menu` hands
+    /// it on as 0 or 1).
+    fn new_pause_menu(&mut self, player: PlayerSlot) -> Box<PauseMenu>;
+    fn free_pause_menu(&mut self);
+    fn run_pause_menu(&mut self) -> bool;
+    fn draw_pause_menu(&mut self, gfx: &mut DisplayList);
+    /// L4 `ui::infobar`'s free functions (P2-54: Q-4dL4-11): `_scinfobar_entrypoint_0`
+    /// (F1: the slot's style as the item, its layout as the side, its variant
+    /// as the style), `_1` (F2), `_2` (F3), `_6` (F6), `_24` (F16). The record's
+    /// entry points are `Infobar`'s methods (F4, F5, F7, F10, F11): `_3`
+    /// `set_style`, `_4` `set_extra` (`func_800FA9F4`), `_5` `set_tint`, `_7`
+    /// `swap_item`, `_8` `set_value`, `_9` `set_max` (`func_800FA9B4`), `_16`
+    /// the field `item`, `_21` `is_hidden`, `_22` `is_shown`, `_23` `is_opening`.
+    fn new_infobar(&mut self, item: InfobarItem, side: u8, style: InfobarStyle) -> Box<Infobar>;
     fn free_infobar(&mut self, infobar: Box<Infobar>);
     fn update_infobar(&mut self, infobar: &mut Infobar);
-    fn set_infobar_variant(&mut self, infobar: &mut Infobar, variant: i32);
-    fn set_infobar_option(&mut self, infobar: &mut Infobar, value: i32);
-    fn highlight_infobar(&mut self, infobar: &mut Infobar, mode: i32);
-    fn show_infobar_box(&mut self, infobar: &mut Infobar, shown: bool);
-    fn restyle_infobar(&mut self, infobar: &mut Infobar, style: i32) -> bool;
-    fn set_infobar_value(&mut self, infobar: &mut Infobar, value: u32);
-    fn set_infobar_extra(&mut self, infobar: &mut Infobar, extra: i32);
-    fn infobar_style(&mut self, infobar: &mut Infobar) -> i32;
-    fn infobar_settled(&mut self, infobar: &mut Infobar) -> bool;
-    fn infobar_open(&mut self, infobar: &mut Infobar) -> bool;
-    fn infobar_busy(&mut self, infobar: &mut Infobar) -> bool;
+    fn show_infobar(&mut self, infobar: &mut Infobar, shown: bool);
     fn draw_infobar(&mut self, gfx: &mut DisplayList, infobar: &mut Infobar, x: i16, y: i16);
 }
 
@@ -368,21 +376,27 @@ pub trait InputWorld {
 
 /// F41 [fixed]. `func_800A1240`: stores the style of `transformation` and the
 /// transformation's low byte; gives both health counters the style.
+#[doc(alias = "func_800A1240")]
 pub fn set_health_transformation<W: UiState + PlayerWorld>(world: &mut W, transformation: TransformationId) { todo!() }
 /// F42 [fixed; callers F46, F47 only]. `func_800A1294`: shows the health counter (now, or rolling)
 /// unless refreshing, in multiplayer, suppressed by flag 0x6B6 or cheat 9, a
 /// change pending, or the maximum is 0.
+#[doc(alias = "func_800A1294")]
 pub fn show_health_display<W: UiState + PlayerWorld + SessionWorld + ProgressWorld + CheatQuery>(world: &mut W, at_once: bool) { todo!() }
 /// F43 [fixed]. `func_800A1364`: clears bytes 0 and 1, the health's init,
 /// then F41 with the starting transformation.
+#[doc(alias = "func_800A1364")]
 pub fn reset_health_display<W: UiState + PlayerWorld>(world: &mut W) { todo!() }
 /// F45 [fixed; D: `func_800A13B0`'s first map lookup takes the register's
 /// value, the argument; the porter confirms from the assembly]. Bytes 1..=5 for a new map.
+#[doc(alias = "func_800A13B0")]
 pub fn prepare_health_display<W: UiState + PlayerWorld + ManagerWorld>(world: &mut W, map: MapId) { todo!() }
 /// F46 [fixed]. `func_800A1450`: the frame of the display (see §7 of the plan).
+#[doc(alias = "func_800A1450")]
 pub fn update_health_display<W: UiState + PlayerWorld + ProgressWorld + ScreenEffectWorld + TimerWorld + CheatQuery + SessionWorld>(world: &mut W) { todo!() }
 /// F47 [fixed; O13 none: K&R without `return`, no caller reads it]. `func_800A1624`:
 /// shows (non-zero) or slides out the health counter.
+#[doc(alias = "func_800A1624")]
 pub fn set_health_display<W: UiState + PlayerWorld + ProgressWorld + SessionWorld + CheatQuery>(world: &mut W, show: i32) { todo!() }
 
 /// The cheat query of the health display (`func_800D3E40`, `CheatWorld::cheat_active`).
@@ -390,17 +404,23 @@ pub use crate::cheats::CheatWorld as CheatQuery;
 
 impl HealthDisplay {
     /// F44 [fixed]. `func_800A13A0`.
+    #[doc(alias = "func_800A13A0")]
     pub fn note_level_entered(&mut self) { todo!() }
     /// F48 [fixed]. `func_800A1658`: asks for a change unless it is the shown one
     /// and no other is pending.
+    #[doc(alias = "func_800A1658")]
     pub fn request_change(&mut self, transformation: u32) { todo!() }
     /// F49 [fixed; no `return`: none read]. `func_800A1694`.
+    #[doc(alias = "func_800A1694")]
     pub fn request_hide(&mut self) { todo!() }
     /// F50 [fixed]. `func_800A16A4`, `func_800A16B0`: byte 7, byte 9.
+    #[doc(alias = "func_800A16A4")]
+    #[doc(alias = "func_800A16B0")]
     pub fn change(&self) -> TransformationChange { todo!() }
     /// No caller in the game (decomp `dd255b2`).
     pub fn style(&self) -> u8 { todo!() }
     /// F51 [fixed, wraps]. `func_800A16BC`: `hold` plus or minus one, wrapping.
+    #[doc(alias = "func_800A16BC")]
     pub fn hold(&mut self, on: bool) { todo!() }
 }
 
@@ -408,30 +428,40 @@ impl HealthDisplay {
 
 /// F52 [fixed]. `func_800C08F8`, `func_800C0920`, `func_800C0948`: make, free,
 /// run the pause menu (run: 0 without one).
+#[doc(alias = "func_800C08F8")]
 pub fn open_pause_menu<W: UiState + UiWorld>(world: &mut W) { todo!() }
+#[doc(alias = "func_800C0920")]
 pub fn close_pause_menu<W: UiState + UiWorld>(world: &mut W) { todo!() }
+#[doc(alias = "func_800C0948")]
 pub fn update_pause_menu<W: UiState + UiWorld>(world: &mut W) -> i32 { todo!() }
 /// F53 [fixed]. `func_800C0984`: the paused frame's picture: outside the pause
 /// (game mode not 4) the world is drawn again; in the pause, only while the
 /// sub-mode is 0: on the first frame `func_800D58CC` and the frame kept, on
 /// the later ones the kept frame shown; then the menu if there is one.
+#[doc(alias = "func_800C0984")]
 pub fn draw_pause_layer<W: UiState + UiWorld + SessionWorld + ModelWorld + ManagerWorld + FrameImageWorld>(world: &mut W, gfx: &mut DisplayList) { todo!() }
 /// F54 [fixed]. `func_800C0A2C`: empty; called at map load. Kept as an entry point.
+#[doc(alias = "func_800C0A2C")]
 pub fn reset_pause_layer() {}
 /// F55 [fixed; G: in single player it tests the controlled player but reads
 /// pad 0 and stores slot 0]. `func_800C0A34`: whether a player pressed Start
 /// where pausing is allowed; stores that player.
+#[doc(alias = "func_800C0A34")]
 pub fn pause_pressed<W: UiState + LevelQuery + ScreenEffectWorld + DialogQuery + SessionWorld + PlayerWorld + CutsceneQuery + ProgressWorld + InputWorld>(world: &mut W) -> bool { todo!() }
 /// F56 [fixed]. `func_800C0F8C`, `func_800C0FD8`, `func_800C1044` (helpers of F53):
 /// keep the frame (draw off, countdown 2, copy screen to spare), show the kept
 /// frame (release assets when the countdown is 0, else count down; copy spare
 /// to screen), draw on.
+#[doc(alias = "func_800C0F8C")]
 pub fn keep_paused_frame<W: UiState + ManagerWorld + FrameImageWorld>(world: &mut W, gfx: &mut DisplayList) { todo!() }
+#[doc(alias = "func_800C0FD8")]
 pub fn show_paused_frame<W: UiState + ModelWorld + ManagerWorld + FrameImageWorld>(world: &mut W, gfx: &mut DisplayList) { todo!() }
+#[doc(alias = "func_800C1044")]
 pub fn resume_world_drawing<W: ManagerWorld>(world: &mut W) { todo!() }
 impl Hud {
     /// F87 [fixed]. `func_800C0BB4`: the player F55 stored. No caller in the
     /// game (decomp `dd255b2`).
+    #[doc(alias = "func_800C0BB4")]
     pub fn pausing_player(&self) -> PlayerSlot { todo!() }
 }
 
@@ -444,22 +474,28 @@ pub use crate::progress::LevelWorld as LevelQuery;
 impl Counters {
     /// F57 [fixed; R-4.11: panics outside the table, C11]. `func_800D21D0`:
     /// the entry of an item.
+    #[doc(alias = "func_800D21D0")]
     pub fn entry(&self, item: HudItem) -> &CounterEntry { todo!() }
     pub fn entry_mut(&mut self, item: HudItem) -> &mut CounterEntry { todo!() }
     /// F58 [fixed O4]. `func_800D21F0`: the slot of `group` that shows `item`.
+    #[doc(alias = "func_800D21F0")]
     pub fn slot_of(&self, tables: &HudTables, item: HudItem, group: u8) -> Option<usize> { todo!() }
     /// F59 [fixed O4; the dead load through the unset local is not ported:
     /// Q-4b4-9]. `func_800D225C`: the group's first free slot.
+    #[doc(alias = "func_800D225C")]
     pub fn free_slot(&self, tables: &HudTables, group: u8) -> Option<usize> { todo!() }
     /// F60 [fixed]. `func_800D22C8`: the group's first slot (an empty group is
     /// a read past its list: panics, C11).
+    #[doc(alias = "func_800D22C8")]
     pub fn first_slot(tables: &HudTables, group: u8) -> usize { todo!() }
     /// F64 [fixed]. `func_800D2438`: every counter unused, every slot free.
+    #[doc(alias = "func_800D2438")]
     pub fn reset(&mut self) { todo!() }
 }
 
 /// F61 [fixed C12]. `func_800D22E0`: shows an entry's counter in the slot that
 /// shows its item, else a free one, else the group's first; `true` if shown.
+#[doc(alias = "func_800D22E0")]
 pub fn show_entry<W: UiState + UiWorld>(world: &mut W, item: HudItem) -> bool { todo!() }
 /// F62 [fixed; F71 merged: D: `func_800D2820`, `func_800D27F4` call
 /// `func_800D21D0` without an argument and return no value, F62's result
@@ -467,37 +503,51 @@ pub fn show_entry<W: UiState + UiWorld>(world: &mut W, item: HudItem) -> bool { 
 /// `func_800D23E8` with their wrappers `func_800D2820`, `func_800D27F4`: the
 /// item's slot holds its style and its phase is not `Hidden` / it has settled
 /// in. `counter_visible` has no caller outside the unit.
+#[doc(alias = "func_800D2398")]
+#[doc(alias = "func_800D2820")]
 pub fn counter_visible<W: UiState + UiWorld>(world: &mut W, item: HudItem) -> bool { todo!() }
+#[doc(alias = "func_800D23E8")]
+#[doc(alias = "func_800D27F4")]
 pub fn counter_settled<W: UiState + UiWorld>(world: &mut W, item: HudItem) -> bool { todo!() }
 /// F63 [fixed; D: `func_800D21D0` called without an argument, the item passes
 /// in the register]. `func_800D2498`: target and extra stored as halfwords
 /// (wrap), the display from the whole value, then shown.
+#[doc(alias = "func_800D2498")]
 pub fn show_counter<W: UiState + UiWorld>(world: &mut W, item: HudItem, value: u32, extra: u32) { todo!() }
 /// F65 [fixed; D: the "unused" path returns no value, likely F61's result
 /// passing through F63; the porter confirms from the assembly]. `func_800D24E8`:
 /// unused entry: as F63; else stores target and extra, shows, and jumps the
 /// display to the target when it could not show.
+#[doc(alias = "func_800D24E8")]
 pub fn set_counter<W: UiState + UiWorld>(world: &mut W, item: HudItem, value: i32, extra: i32) -> bool { todo!() }
 /// F66 [fixed C12]. `func_800D2574`: the frame: per item in order, a slot
 /// that lost the counter is freed; a settled one rolls the display towards
 /// the target (a step of at most 1.0, the speed's floor 8 per second; a
 /// falling counter always at the floor) and shows it.
+#[doc(alias = "func_800D2574")]
 pub fn update_counters<W: UiState + UiWorld + EngineWorld>(world: &mut W) { todo!() }
 impl Counters {
     /// F67 [fixed; no `return` read]. `func_800D2748`: the item's style.
+    #[doc(alias = "func_800D2748")]
     pub fn set_style(&mut self, item: HudItem, style: u8) { todo!() }
     /// F68 [fixed]. `func_800D2770`: the display and the value at once.
+    #[doc(alias = "func_800D2770")]
     pub fn set_now(&mut self, item: HudItem, value: i32) { todo!() }
     /// F69 [fixed]. `func_800D27A4`, `func_800D28E8`: style, variant.
+    #[doc(alias = "func_800D27A4")]
     pub fn style(&self, item: HudItem) -> u8 { todo!() }
+    #[doc(alias = "func_800D28E8")]
     pub fn variant(&self, item: HudItem) -> u8 { todo!() }
     /// F70 [fixed; D: no argument passed, no `return`; the porter confirms the
     /// result from the assembly]. `func_800D27C8`: the item's slot.
+    #[doc(alias = "func_800D27C8")]
     pub fn slot(&self, tables: &HudTables, item: HudItem) -> Option<usize> { todo!() }
 }
 /// F72 [fixed].`func_800D284C`: slides the item's counter out; `true` if it did.
+#[doc(alias = "func_800D284C")]
 pub fn hide_counter<W: UiState + UiWorld>(world: &mut W, item: HudItem) -> bool { todo!() }
 /// F73 [fixed; D as F70]. `func_800D28A0`: highlights the item's slot; `true` if it has one.
+#[doc(alias = "func_800D28A0")]
 pub fn flash_counter<W: UiState + UiWorld>(world: &mut W, item: HudItem) -> bool { todo!() }
 
 // =============================================================== F: slots (1ED3900)
@@ -506,42 +556,66 @@ pub fn flash_counter<W: UiState + UiWorld>(world: &mut W, item: HudItem) -> bool
 /// `hidden` and `variant` cleared, its direction from its side, one full slide
 /// away from its rest (the easing's sum, truncated); drawing on. Step, timer,
 /// style and box stay.
+#[doc(alias = "func_800FA010")]
 pub fn reset_counter_slots<W: UiState>(world: &mut W) { todo!() }
 /// F75 [fixed]. `func_800FA130`: moves a slot to a phase and makes, shows,
 /// hides or frees its box (phases 2 and 3 call the box untested: no box
 /// panics, C14).
+#[doc(alias = "func_800FA130")]
 pub fn set_slot_phase<W: UiState + UiWorld>(world: &mut W, slot: usize, phase: SlidePhase) { todo!() }
 /// F76 [fixed O1]. `func_800FA240`: asks to slide in (`true`) or out.
+#[doc(alias = "func_800FA240")]
 pub fn want_slot<W: UiState + UiWorld>(world: &mut W, slot: usize, shown: u8) { todo!() }
 /// F77 [fixed]. `func_800FA2C0`: the frame: timers, then the slides.
+#[doc(alias = "func_800FA2C0")]
 pub fn update_counter_slots<W: UiState + UiWorld + EngineWorld>(world: &mut W) { todo!() }
 /// F78 [fixed]. `func_800FA508`: draws the slots with a box (only 10, 11, 45
 /// in a special sequence or a cutscene).
+#[doc(alias = "func_800FA508")]
 pub fn draw_counter_slots<W: UiState + UiWorld + SessionWorld + CutsceneQuery>(world: &mut W, gfx: &mut DisplayList) { todo!() }
 /// F79 [fixed]. `func_800FA660`: frees every box.
+#[doc(alias = "func_800FA660")]
 pub fn free_counter_slots<W: UiState + UiWorld>(world: &mut W) { todo!() }
-/// F80 [fixed]. `func_800FA6B8`: the box's variant and value.
+/// F80 [fixed]. `func_800FA6B8`: the box's variant and value (`Infobar::set_style`,
+/// `set_value`). Without a box the original calls through a null record:
+/// panic "slot value without a box" (DEVIATIONS row, glitch candidate;
+/// P4-07: Q-4dL4-13).
+#[doc(alias = "func_800FA6B8")]
 pub fn set_slot_value<W: UiState + UiWorld>(world: &mut W, slot: usize, variant: i32, value: u32) { todo!() }
 /// F81 [fixed]. `func_800FA708`: shows a value in a slot with a style and a
-/// variant, 2 s until it slides out; `false` if the box refuses.
+/// variant, 2 s until it slides out; `false` if the box refuses. Without a
+/// box after `func_800FA240` the original reads the item through a null
+/// record: panic "slot shown without a box" (DEVIATIONS row, glitch
+/// candidate; P4-07: Q-4dL4-13).
+#[doc(alias = "func_800FA708")]
 pub fn show_in_slot<W: UiState + UiWorld>(world: &mut W, value: u32, slot: usize, style: i32, variant: u32) -> bool { todo!() }
 /// F82 [fixed]. `func_800FA818`, `func_800FA874`: slide out / settled, for the style.
+#[doc(alias = "func_800FA818")]
 pub fn slide_out_slot<W: UiState + UiWorld>(world: &mut W, slot: usize, style: i32) -> bool { todo!() }
+#[doc(alias = "func_800FA874")]
 pub fn slot_settled_in<W: UiState + UiWorld>(world: &mut W, slot: usize, style: i32) -> bool { todo!() }
 /// F83 [fixed O4 for -1]. `func_800FA8E8`, `func_800FA934`: `None` without a
 /// box or with another style; else the phase is not `Hidden` / settled in.
+#[doc(alias = "func_800FA8E8")]
 pub fn slot_state<W: UiState>(world: &mut W, slot: usize, style: i32) -> Option<bool> { todo!() }
+#[doc(alias = "func_800FA934")]
 pub fn slot_settled<W: UiState + UiWorld>(world: &mut W, slot: usize, style: i32) -> Option<bool> { todo!() }
 impl CounterSlots {
     /// F84 [fixed; no `return` read]. `func_800FA9A8`. No caller in the game.
+    #[doc(alias = "func_800FA9A8")]
     pub fn set_draw_enabled(&mut self, enabled: i32) { todo!() }
 }
 /// F85 [fixed]. `func_800FA9B4`, `func_800FA9F4`, `func_800FAA34`, `func_800FAA74`:
 /// the box's extra, option, highlight 1, highlight 2 (nothing without a box).
+#[doc(alias = "func_800FA9B4")]
 pub fn set_slot_extra<W: UiState + UiWorld>(world: &mut W, slot: usize, extra: i32) { todo!() }
+#[doc(alias = "func_800FA9F4")]
 pub fn set_slot_option<W: UiState + UiWorld>(world: &mut W, slot: usize, value: i32) { todo!() }
+#[doc(alias = "func_800FAA34")]
+#[doc(alias = "func_800FAA74")]
 pub fn highlight_slot<W: UiState + UiWorld>(world: &mut W, slot: usize, mode: i32) { todo!() }
 /// F86 [fixed]. `func_800FAAB4`: another style for a slot with a box, hidden, 2 s.
+#[doc(alias = "func_800FAAB4")]
 pub fn restyle_slot<W: UiState + UiWorld>(world: &mut W, slot: usize, style: i32) -> bool { todo!() }
 
 // unused import guard
@@ -606,8 +680,8 @@ state either way. No long function (the longest, `A1450`, is 59 lines).
 | `D_80127090` | **health display**; bytes per T11 (preferred) |
 | `D_8011AFB0`, `D_8012B2C0` | **counters**, `slot_items` |
 | `D_80123880` | **counter slots** (a place on the screen) |
-| `func_800D284C` | `counter_shown` (4b fixed; `hide_counter` for the free function, Q-4b4-8) |
-| the infobar's entry points 0 to 9, 16, 21 to 24 | `new_infobar` … `draw_infobar` (L4 may rename) |
+| `func_800D284C` | `hide_counter` (4b F32, renamed by P2-28: Q-4b4-8) |
+| the infobar's entry points 0 to 9, 16, 21 to 24 | L4's names (P2-54): `new_infobar`, `free_infobar`, `update_infobar`, `show_infobar`, `draw_infobar` on `UiWorld`; `Infobar::set_style`, `set_extra`, `set_tint`, `swap_item`, `set_value`, `set_max`, the field `item`, `is_hidden`, `is_shown`, `is_opening` |
 | `TransformationChange`, `SlidePhase` | preferred |
 
 ## 9. For the specification and the adapter
@@ -626,6 +700,9 @@ state either way. No long function (the longest, `A1450`, is 59 lines).
 
 ## 10. Considered and rejected
 
+- **The infobar's record entry points as `UiWorld` methods taking the
+  record, and the pause menu's run and draw taking `&mut PauseMenu`:**
+  replaced by L4's record methods and forms (P2-54: Q-4dL4-9, Q-4dL4-11).
 - **One struct per counter with its place:** the original's counter and
   place are separate tables joined by the group's search (a counter
   moves between places).
@@ -640,7 +717,8 @@ state either way. No long function (the longest, `A1450`, is 59 lines).
 
 Q-4b4-7 (`HudItem`'s domain), Q-4b4-8 (`counter_shown`), Q-4b4-9 (the
 dead load), Q-4b4-12 (the pause menu's field, the infobar methods),
-Q-4b4-14 (`set_low_health_timer`'s owner), Q-4b4-19 (the frame
+Q-4b4-14 (`func_800CF7F4`'s owner: 4c-2's `show_air_meter`,
+APPLY_DECISIONS #13), Q-4b4-19 (the frame
 copies). None of its own.
 
 ## 12. Checks

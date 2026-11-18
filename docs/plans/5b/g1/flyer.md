@@ -34,12 +34,12 @@ Unless a row says otherwise: no stop, no wrap, no draw. "Part" is
 | C5 | `sucoasterfly_entrypoint_5`; the fire imp | – | – | – | as `walker::C5` |
 | C6 | `func_80800EF0_sucoasterfly`; C9 only | state | a player's marker and SWOOP: C10 (PULL_UP) | – | – |
 | C7 | `func_80800F44_sucoasterfly`; slot 1, C9 | state, `suspended` | unless in FLINCH or suspended: `has_animation_entry(FLINCH)`, C10 | – | [D] the suspended test is written as a chain of masks in the matching C: bit 2 of +0x78 |
-| C8 | `func_80800FA8_sucoasterfly`; slot 2, C9 | `Motion::velocity` | `is_egg`: `egg_velocity` of the egg's actor, scaled by one over `delta`, cut to the knock's top length; a player's marker: `velocity_of`, and below the speed bound `player_position_of`, the direction away from the player at the push's length, raised; else zero. C10 (FALL), then the vector is added to the velocity | – | each kind of other marker; the two bounds |
+| C8 | `func_80800FA8_sucoasterfly`; slot 2, C9 | `Motion::velocity` | `is_egg`: `egg_last_move` (P2-161: the last step's move) of the egg's actor, scaled by one over `delta`, cut to the knock's top length; a player's marker: `velocity_of`, and below the speed bound `player_position_of`, the direction away from the player at the push's length, raised; else zero. C10 (FALL), then the vector is added to the velocity | – | each kind of other marker; the two bounds |
 | C9 | `func_80801108_sucoasterfly` [asm_review]; slot 3 | health | `hit_reward`, `hit_damage`, `hit_health_counter`; `common::hit_counts`; counter 0: ends for damage 0 from an actor, a damage of 0 or less becomes 1; the loss is 100 over the damage; `lower_health`; "beaten": counter 2 at 0; `show_hit`; `settle_counters`, with a reaction: counter 2, reward, `drops_reward`: `drop_reward`; then C6, C7 or C8; beaten: `play_hit_sound(FlyerData::hit_sound)` | **Stop:** the division by a damage of 0 for counter 1 or 2, before any store (O9: counter 1, damage 0; the port's division panics at the same place). **Wrap:** the health byte | as `walker_hit.md` C6 without filter and knock back |
 | C10 | `func_808014AC_sucoasterfly`; everywhere, 4 members do not call it | §6.2 | `play_animation(state)`, then per state | **Draw:** PATROL one `next_int_in`. **Stop:** WIND_UP, and SWOOP when not entered from WIND_UP: `float_to_short` of the position into `return_point`, component by component (O9: x = 3e9 stores nothing, z = 3e9 stores x and y) | every state 0 to 63, previous state WIND_UP and other |
 | C11 | `func_8080181C_sucoasterfly` | `Motion::speed`; part: target speed | `max_f32`, `delay_factor`, `approach` | – | speed above and below the target |
 | C12 | `func_808018BC_sucoasterfly`; C13 | as C11 | driven: `joy::stick_strength_or_yaw(actor, no yaw, 0)`; then as C11 with the target times the stick | – | the kit's yaw parameter is absent here: 4a group 3's F37 needs `Option<&mut f32>` (noted in `walker.md` §0.3's sense: for the 4a plan check) |
-| C13 | `func_808019A0_sucoasterfly`; five states | `Motion`; yaw | C20, C12, `set_xz_direction` (velocity), `clamp_f32` (the climb), `move_actor(CRUISE_STEPS or DRIVEN_CRUISE_STEPS)`; blocked by a wall or an actor and not driven: `Actor::set_target_yaw(yaw + 180)`, C10 (TURN) | – | – |
+| C13 | `func_808019A0_sucoasterfly`; five states | `Motion`; yaw | C20, C12, `set_xz_direction` (velocity), `clamp_f32` (the climb), `move_actor(CRUISE_STEPS or DRIVEN_CRUISE_STEPS)`; blocked (`HIT_WALL` or `ROUTE_BLOCKED`: P2-157, the bit 0x4 read before as an actor; applied by name, the porter confirms the mask in `oracle_build/us`: APPLY_DECISIONS #22) and not driven: `Actor::set_target_yaw(yaw + 180)`, C10 (TURN) | – | – |
 | C14 | `func_80801A80_sucoasterfly`; C3 (SWOOP), C10 | `Motion::anchor` | `main_player`, `add_aim_offset(slot, &mut anchor)` | – | [D] the C declares no result; the anchor is passed as it is (see Q-5b1-15) |
 | C15 | `func_80801AB0_sucoasterfly`; HOVER, PATROL | `chases`, driven, `bounces` | `false` without `chases`; `true` at once when driven; `in_cycle`; `is_turn_frame`; `noticeable_player_within(position, the notice radius)`; `player_in_territory`; `may_chase`; then C10 (NOTICE), `true` | – | each early exit |
 | C16 | `func_80801B90_sucoasterfly`; NOTICE, WIND_UP, SWOOP | `away_from_home` | never when driven; lost when `player_in_territory` or (only then asked) `may_chase` fails: C10 (PULL_UP when away from home, else HOVER) | – | – |
@@ -200,7 +200,7 @@ SWOOP: the return point unless it comes from WIND_UP, C14, the yaw to
 the anchor, `away_from_home`, both speeds the swoop speed. PULL_UP:
 target speed 0. RETURN: the yaw to the return point, `away_from_home`
 cleared, the patrol speed, speed 0. HOME_IN: the chase speed times its
-factor. FALL: vertical acceleration 0, `reset_activity_radius(true)`,
+factor. FALL: `vertical` 0, `reset_activity_radius(true)`,
 `flying` and `alert` cleared, the territory volume and group cleared,
 `chases` and `blocks_routes` cleared, `AI_DRIVEN` cleared, draw mode 2,
 `set_collidable(false)`, the `Cry` cue. DIE: `play_one_shot` with the
@@ -214,7 +214,9 @@ unless in FALL, and when both `refresh_territory_volume` and
 `enter_state(LEAVE)`, `alert` cleared. `RESPAWN_STATE` with argument 0:
 `flying` set, draw mode 1, `enter_state(PATROL)`. 0x29 / 0x2A: C21 /
 `release_expression`. 0x4D: `reset_activity_radius(false)`; 0 when
-`set_respawn_state(WAITING)` fails. `LOOK_ANGLES`: 0 without an
+`set_respawn_state(WAITING)` fails (P2-158, checked: neither writes the
+`Motion` block; the activity bits, 4a g3 C22; the respawn record, the
+actor's bits, health, position and yaw, 4a g2 C33, C34a). `LOOK_ANGLES`: 0 without an
 expression, else `common::answer_look_angles`. `ACTIVATED`:
 `acquire_route`. `ICE_CHUNKS`: the pointer reply and the count. Other:
 0.
@@ -222,7 +224,7 @@ expression, else `common::answer_look_angles`. `ACTIVATED`:
 ## 7. Idioms
 
 - The C's `OD(n)` floats are `Motion`'s fields: 0 to 2 the anchor, 3 the
-  speed, 4 to 6 the velocity, 7 the vertical acceleration.
+  speed, 4 to 6 the velocity, 7 `vertical` (P2-159).
 - C16's `lost` counter is a `bool`.
 - C9 keeps the health's index as the C does through `common`'s
   functions; no pointer arithmetic.

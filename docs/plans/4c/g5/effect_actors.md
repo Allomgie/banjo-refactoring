@@ -143,7 +143,7 @@ The group's rules: §0.4. This unit:
 
 ## 11. Open questions (this unit's)
 
-None. Q-4c5-16 is withdrawn: 4a group 3 plans `ActorInfo::draw:
+None. Q-4c5-16 is withdrawn (**Settled (2026-11-18, P3-01):** withdrawn; nothing to decide): 4a group 3 plans `ActorInfo::draw:
 Option<DrawHook<W>>` at +0x14 (`g3/damage_targets.md`); the shadow's and
 the freeze's descriptors set it. The draws' verification: Q-4c5-18
 (`animation.md`).

@@ -39,8 +39,8 @@ name matched by the order of an entry-point list in the owner's row.
 | actors::player::abilities::shoes | `_bashoes_entrypoint_7` | 1 | kaz | `Shoes::set_on_change` | direct | 4c/g6/shoes.md F3 |
 | actors::player::abilities::shoes | `_bashoes_entrypoint_8` | 1 | kaz | `Shoes::set_on_update` | direct | 4c/g6/shoes.md F3 |
 | actors::player::abilities::shoes | `_bashoessuck_entrypoint_1` | 1 | kaz/shoessuckspline | `clamber_exit_point` | service method | 4c/g6/shoes.md F16 |
-| actors::player::abilities::shoes | `_bashoessuck_entrypoint_2` | 1 | kaz/shoessuckspline | `enter_wall_walk` | service method | 4c/g6/shoes.md F17 |
-| actors::player::abilities::shoes | `_bashoessuck_entrypoint_3` | 1 | kaz/shoessuckspline | `leave_wall_walk` | service method | 4c/g6/shoes.md F17 |
+| actors::player::abilities::shoes | `_bashoessuck_entrypoint_2` | 1 | kaz/shoessuckspline | `leave_wall_walk` (P2-99: swapped) | service method | 4c/g6/shoes.md F17 |
+| actors::player::abilities::shoes | `_bashoessuck_entrypoint_3` | 1 | kaz/shoessuckspline | `enter_wall_walk` (P2-99: swapped) | service method | 4c/g6/shoes.md F17 |
 | actors::player::abilities::shoes | `_bashoessuck_entrypoint_4` | 2 | kaz/shoessuckspline | `update_wall_walk` | service method | 4c/g6/shoes.md F18 |
 | actors::player::abilities::shoes | `_bashoessuck_entrypoint_5` | 1 | kaz/shoessuckspline | `attach_to_clamber` | service method | 4c/g6/shoes.md F19 |
 | actors::player::abilities::talon_torpedo | `_bakaztorpedo_entrypoint_1` | 1 | kaz/torpedo | `TalonTorpedo::time_left` | direct | 4c/g6/shoes.md F25 |
@@ -177,7 +177,7 @@ name matched by the order of an entry-point list in the owner's row.
 | actors::player::input | `func_8008DF8C` | 23 | ban/sack, ban/shack, kaz/die, kaz/jump, kaz/shock, kaz/wingwhack, taxi | `Player::about_to_land(max_height)` | direct | 4c/INTERFACE.md (Player) |
 | actors::player::input | `func_8008E0C8` | 1 | taxi | `backpack_busy` (check the row) | service method | p4c/g2/src/g2/conditions.rs |
 | actors::player::input | `func_8008E124` | 2 | kaz/hatch, kaz/torpedo | `is_locked` (check the row) | direct | p4c/g1/src/c4/player.rs |
-| actors::player::input | `func_8008E148` | 9 | ban/sack, ban/shack, taxi | `first_person_requested` (check the row) | direct | p4c/g1/src/c4/player.rs |
+| actors::player::input | `func_8008E148` | 9 | ban/sack, ban/shack, taxi | `slip_requested` (check the row) | direct | p4c/g1/src/c4/player.rs |
 | actors::player::input | `func_8008E260` | 13 | ban/sack, ban/shack, kaz/jump, kaz/shock, taxi | `will_take_fall_damage` | service method | 4c/g2 conditions (func_8008E260) |
 | actors::player::input | `func_8008E39C` | 12 | kaz/jump, kaz/move, kaz/still | `Player::wears_shoes` | direct | 4c/INTERFACE.md (Player) |
 | actors::player::input | `func_8008E3E8` | 1 | kaz/still | `shoes_mode_is(.., 3)` | service method | 4c/g2 conditions (func_8008E3E8) |

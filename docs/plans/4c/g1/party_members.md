@@ -18,7 +18,7 @@ everything that calls out is a world function (level 4).
 | C1 | `func_800F88A0` (9 in TU), `func_800F8DA8` (many) | r members | – | none | – | none | any id | vector → `Vec` | – |
 | C2 | `func_800F8914` (8EE4) | w a member | `player_position_of`, `rotation_of`, `_plcamera_entrypoint_14` (4b-3), F9214, `transformation_of`, `is_controlled`, `current_map`, entrance (`func_800EA090`), common bytes (A3354, A3360) | none | map: low halfword; entrance: low byte; bytes as they come | **map `as i16`, entrance `as u8`** | slots in use | – | +0x20 := 2 (O10) |
 | C3 | `func_800F89BC`, `func_800F929C` (duplicates) | r mode | – | none | – | none | – | – | – |
-| C4 | `func_800F89E4` | r left places | `vec3::copy` | **undefined local** for an id other than 0xA, 0xB | – | none | 0xA, 0xB from callers; others → panic | – | – |
+| C4 | `func_800F89E4` | r left places, members | `vec3::copy` | **undefined local** for an id other than 0xA, 0xB: no panic (P1-22's exception for Q-4c1-7 (b)); the port takes the left place of the member the return to map chooses (Banjo's if `parked(BANJO)` is some, else Kazooie's: the game's own rule, core2/1E78BF0.c:582-586) and logs one unique line; the returned map is that member's (the one caller with such an id, ba/setup.c:222, ignores it, as in the original) | – | none | 0xA, 0xB from core2/1E78BF0.c:588; the set-up player's own transformation from ba/setup.c:222 (any id, split mode only holds the solo ids; the one path left: a Clockwork Kazooie swallowed by a sludge baddie in Grunty Industries, maps 0x100, 0x106, 0x10F) | – | – |
 | C5 | `func_800F8A50`, `8B64`, `8B70`, `8B7C`, `8B88`, `9184` | bytes, yaw | – | none | the bytes as they are | none | – | – | – |
 | C6 | `func_800F8A5C`, `8A80`, `8B0C`, `8B38` | r a member | `vec3::copy` | **read through NULL** without the member | – | none | parked ids | – | – |
 | C7 | `func_800F8AA4` | r members | – | none | the transformation byte | none | – | – | – |
@@ -80,7 +80,7 @@ Declarations: `workers/p4c/g1/src/blocks.rs`.
 | F1 | `func_800F88A0`, `func_800F8DA8` | `Party::parked(who)`; `member_is_parked` (`is_some`) | ported | C1 | fixed |
 | F2 | `func_800F8914` | private `record_member(world, index, player)` | ported | C2 | preferred |
 | F3 | `func_800F89BC` + `func_800F929C` | `Party::follower_transformation` (duplicates merged, both aliases) | ported | C3 | fixed |
-| F4 | `func_800F89E4` | `Party::left_at(who) -> (Vec3, i32)`, panics for other ids (O6: returned) | ported | C4 | fixed |
+| F4 | `func_800F89E4` | `Party::left_at(who) -> (Vec3, i32)`, for other ids the chosen member's left place with a log line (C4; O6: returned) | ported | C4 | fixed |
 | F5 | `func_800F8A50`, `8B64`, `8B70`, `8B7C`, `8B88`, `9184` | `Party::left_yaw`, `byte(MemberDied)`, `byte(DeathHandled)`, `byte(EnteredWhereLeft)`, `mode`, `talk_allowed` | ported | C5 | fixed |
 | F6 | `func_800F8A5C`, `8A80`, `8B0C`, `8B38` | `Party::parked_map`, `parked_entrance`, `parked_position`, `parked_rotation` (the last two: no caller in the game, decomp dd255b2) | ported | C6 | fixed |
 | F7 | `func_800F8AA4` | `Party::controlled_member` | ported | C7 | fixed |
@@ -144,7 +144,19 @@ regroup / rejoin (Banjo and Kazooie together again), flags reset (`D_801354FA`).
   `D_801354F8`..`D_80135522` bytes and words.
 - O2 specials: `mode` 0..4; `swap` every T14 value; `rest` 1, 2; `controlled` 0, 1, 2, 0xFF.
 - C20 state 16: the 220² band (§2); C15: old/new mode 3 and not 3.
-- Stops: C4 (id 0x11), C6/C9/C13 (no member), C19 (main is Mumbo) are the panic cases.
+- Stops: C6/C9/C13 (no member), C19 (main is Mumbo) are the panic cases, each with a unique
+  message and a DEVIATIONS row marked as a glitch candidate (P1-22; the rows state the case
+  check's finding: (c) C19 and (d) C6/C9/C13 not shown reachable, C only, not walked).
+- C4 with another id (the clockwork Kazooie, 0x11, is the one left in play): no stop; the
+  case expects the fallback of C4 (Banjo's
+  left place with a parked Banjo entry, else Kazooie's). DEVIATIONS row (the wording of
+  `CASE_CHECK_4C1_7B.md`): "set-up after a split return to map with a set-up player that is
+  neither Banjo nor Kazooie: the original places it at stale stack contents (most likely near
+  the map origin); the port places it at the chosen left place". The only path left is a
+  Clockwork Kazooie swallowed by a sludge baddie in Grunty Industries (maps 0x100, 0x106,
+  0x10F). The oracle's own output there is stale stack, so the case for another id checks the
+  returned left place against the fallback, not against the oracle (a deviation case under
+  that DEVIATIONS row).
 
 ## 10. Considered and rejected
 
@@ -157,6 +169,10 @@ regroup / rejoin (Banjo and Kazooie together again), flags reset (`D_801354FA`).
 ## 11. Open questions
 
 Q-4c1-4 (mode 3's name), Q-4c1-7 (C4, C6, C9, C13, C19). Group's list in `party_roster.md`.
+
+**Answered (2026-11-18, P1-22):** C6, C9, C13, C19 panic as planned (glitch candidates); C4
+for another id takes the chosen member's left place with a DEVIATIONS row, no panic.
+**Answered (2026-11-18, P2-78):** the provisional names stay (P).
 
 ## 12. Checks
 

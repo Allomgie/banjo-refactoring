@@ -102,7 +102,8 @@ N1 **grab**, **hang**, **shimmy**, **pull up**, **ledge attack**, **ledge rest**
   0 to 4 and 5 (O2: stored without animation); table positions at the lengths; Banjo and the
   pair; every cue mark; timers 0.3, 0.6329; the rest's result both ways.
 - Stubs: `set_state`, `Rng` (`next_int_in`, `next_float_in`), the camera calls, PSW's rest
-  methods, `ledge_room_clear`; levels 1 to 3 run (Q-4dS1-1).
+  methods, `ledge_room_clear`; levels 1 to 3 run (Q-4dS1-1, P1-01: the callee overlays named in the
+  specification's `overlays`, runner I20, allowed by `"<overlay>:*"`).
 - Adapter: `LedgeTables` from the overlay data.
 
 ## 10. Considered and rejected

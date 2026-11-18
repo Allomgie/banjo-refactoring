@@ -13,8 +13,8 @@ three waves (`bt_core::math::wave`), as a thing floating on water.
 **The root.** `world::props` has no function in the mapping and no
 owner in the 4a, 4b or 4d plans (grep of `world::props` over the plans:
 only 4a's `props.md` names it once for a flag). The floater needs no
-root state; proposed: L8 declares `world/props.rs` as a bare module
-holding `pub mod floater;` (Q-4dL8-24).
+root state; L8 declares `world/props.rs` as a bare module holding
+`pub mod floater;` (Q-4dL8-24, P1-18).
 
 ## 2. Contract (ids C)
 
@@ -115,10 +115,12 @@ File `world/props/floater.rs` (and the bare `world/props.rs`, Q-4dL8-24).
 - **Q-4dL8-24 (the props root).** `world::props` has no functions and
   no owner. Proposed: L8 declares `world/props.rs` with `pub mod
   floater;` only.
+  **Answered (2026-11-18, P1-18):** L8 declares `world/props.rs` with `pub mod floater;` only; an empty root needs no further plan.
 - **Q-4dL8-25 withdrawn.** `_gccubesearch_entrypoint_16` is already 4b's
   `SpatialWorld::nearest_prop(position: &IntVec3, kind: i32, radius: u32)
   -> Option<(CubeRef, CubePropRef)>` (4a interface §15, Q-g3-10, settled
   in part C); F3 uses it.
+  **Settled (2026-11-18, P3-01):** withdrawn by L8, because 4b's `SpatialWorld::nearest_prop` already exists.
 - **The mapping entry (`ch/floater.c`), answered here:** the waves are
   bt_core's `Wave`; the open question (which maps place it) is ROM data
   (§12); the "spawn-from-prop helper" is rejected (§10).

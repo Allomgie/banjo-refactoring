@@ -6,10 +6,10 @@ Group-wide questions: `collision.md` §11.
 
 The map's paths (splines with nodes) and the actors that follow them.
 The registry holds the map's paths and their node lists (filled by the
-loader leaf, L8), the script variables, the follow targets, the focus
+loader leaf, L8), the scripts' barriers, the follow targets, the focus
 slots and the path clock. A follower (one record of 0x48 bytes per
 actor, in a free-list pool) holds the path, the parameter `t`, the speed
-and what holds it (a wait, a sequence flag, a script variable, a camera
+and what holds it (a wait, a sequence flag, a script barrier, a camera
 pod); a step advances `t`, places the actor on the path, triggers the
 nodes passed (forward or backward, through the node-events leaf), and
 turns the actor (from the tangent, a focus, a followed actor, the player
@@ -29,11 +29,11 @@ functions generic over the world; the record replaces 4a's
 | C6 | `func_800D7754`, `func_800D7DE8` | rw the follower's options and holds | – | G11 | – | none | modes 1 to 7 (others: nothing) | – | – |
 | C7 | `func_800D7908`, `func_800D7948` | r follower, focus slots, follow targets, clock; w target pitch and yaw, rotation, follower's speed and window | bt_core `tangent_and_angles`, `look_rotation`, `signed_angle_difference`, `normalize_degrees`; stage F `of_marker`; 4c `player_position` | G11, G13, G14; bt_core's angle traps (after the stores of the earlier angles) | the 9-bit angles as whole degrees | none | `flags` bits 0, 8 to 12 | – | the empty `func_800D7900` |
 | C8 | `func_800D7E38` | r node lists; rw follower `t`, window | L8 node events | **a walk that leaves the node list: panic (G15)**; G11 | the end marker -9999 | none | node indices -1 to count | the flag `D_8011B920` from the data | – |
-| C9 | `func_800D8070`, `func_800D8588` [D] | rw follower (all of C6 to C8), registry `step_again`; w actor position, rotation | C1, C4, C7, C8; `progress_flag`, `clear_progress_flag`, 4d `sequence_flag`, `pod_reached`; L8 script | G11, G12 | – | none | – | – | – |
+| C9 | `func_800D8070`, `func_800D8588` [D] | rw follower (all of C6 to C8), registry `step_again`; w actor position, rotation | C1, C4, C7, C8; `progress_flag`, `clear_progress_flag`, 4d `sequence_flag`, L1 `main_node_camera_crosses_this_frame` (the pod's time test, P4-14); L8 script | G11, G12 | – | none | – | – | – |
 | C10 | `func_800D8744` | rw `clock`, `previous_clock` | `frame_time` or 4d `scaled_frame_time` (by `intro_sync_clock`) | none | – | none | – | – | – |
 | C11 | `func_800D87D4`, `func_800D87EC`, `func_800D8808` | rw follow targets, focus slots | – | G13, G14 | – | none | slot 0 to 32; focus 1 to the slot count | – | – |
 | C12 | `func_80105410`, `func_80105438` | w `followers` | `FreeListPool` | none | – | none | – | the pool of `D_80136EC0` | – |
-| C13 | `func_80105494` [D], `func_8010556C`, `func_80105634` | rw `followers`; actor `path_follower`, behaviour bit 4 | 4d `intro_sync_running` | none | – | none | – | – | – |
+| C13 | `func_80105494` [D], `func_8010556C`, `func_80105634` | rw `followers`; actor `path_follower`, behaviour bit 4 | bt_assets `AnimationSettings::default_mode_flag` (`func_800E6A00`, L8 loader's name, P4-14) | none | – | none | – | – | – |
 | C14 | `func_801054D4` [D], `func_80105834` [D], `func_80105854`, `func_8010588C` | rw follower; actor position; marker bit | C9, physics `move_actor` (one snap step), stage F `mark_for_deletion`; 4a `set_collidable(false)` | G11; C9's; `move_actor`'s | – | none | – | – | – |
 | C15 | `func_8010568C`, `func_801056EC`, `func_8010573C`, `func_801058C4`, `func_80105998`, `func_80105A5C`, `func_80105A9C`, `func_80105AC4` [D], `func_80105AE8` [D], `func_80105B0C`, `func_80105BAC` [D], `func_80105BE0` | rw follower; actor position, target angles, rotation | C4, C7's angle calls, C13, `mark_for_deletion` | G11, G12 | – | none | – | – | – |
 
@@ -65,7 +65,15 @@ reads beside the handle list: panic ("paths: no path <id>"). G13: a
 follow slot beyond the table (the 6-bit field allows 63, the table
 holds 33): panic. G14: a focus number beyond the slots: panic. G15: a
 node walk whose end lies behind its start reads past the node list:
-panic. All glitch candidates (Q-4b2-24).
+panic. All glitch candidates (Q-4b2-24, P1-22), each with its unique
+message and a DEVIATIONS row marked as a glitch candidate. What the rows
+state (`CASE_CHECKS_W4.md` Q-4b2-24): G12 to G15 are **data-driven, not
+walked** (path ids from the map's path data and the kinds' path lookups,
+the follow slot from the spline events' packed word, the focus number
+and the node order from the path records: ROM content; reachability
+unsettled); G11 depends on whether a wave-5 kind calls a follower
+function before `start_path` (the kinds' code, not read). No row claims
+"no caller passes it".
 
 ## 3. State (ids T)
 
@@ -83,21 +91,29 @@ use bt_core::math::vec3::{ShortVec3, Vec3};
 use crate::iface::types::PathId;
 use crate::standins2::*;
 
-/// S8 [fixed: the interface's two fields].
+/// S8 [fixed: the interface's two fields; the leaves' state fields by
+/// R-field, P4-05 (Q-4dL8-8 (a), Q-4dL8-11 (e))].
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Paths {
     /// T1: the followers, ids in the actors' `path_follower`.
     pub followers: Option<FreeListPool<PathFollower>>,
     /// T2.
     pub registry: PathRegistry,
+    /// L8 loader's state (`PathLoader`, its T2): ROM content, filled by
+    /// `bt_game`'s loader.
+    pub loader: PathLoader,
+    /// L8 node events' tables (`NodeEventTables`).
+    pub node_events: NodeEventTables,
 }
 
 /// T2 [fixed]. The map's paths and what the followers share.
 #[derive(Clone, Debug, PartialEq)]
 pub struct PathRegistry {
-    /// +0x000: the scripts' two tables of 0x80 variables (L8 names them);
-    /// a follower's `event` waits on a byte of the first.
-    pub script_variables: [u8; 0x100],
+    /// +0x000: the scripts' barriers (L8's names, Q-4dL8-11 (b)); a
+    /// follower's `event` waits on a byte of `barriers`.
+    pub barriers: [u8; 0x80],
+    /// +0x080: the barriers' start values.
+    pub barrier_starts: [u8; 0x80],
     /// +0x100 (`D_8012BF70`): the markers the followers face (slot 1 up).
     pub follow_targets: [Option<MarkerId>; 33],
     /// +0x184, +0x186, +0x188: the paths and their nodes, by `PathId`.
@@ -107,10 +123,15 @@ pub struct PathRegistry {
     /// +0x190 (`D_8012C000`), +0x194: the path clock in ticks of 1/60 s.
     pub clock: f32,
     pub previous_clock: f32,
-    /// +0x198, +0x19C, +0x1A0: the script asset and its programs (L8's).
+    /// +0x198: the script asset (L8's).
     pub script_asset: i32,
-    pub programs: Vec<i32>,
-    /// +0x1A4 (`D_8012C014`): the focus slots, numbered from 1.
+    /// +0x19C, +0x1A0: the decoded script asset (L8 U4's T9, R-4.8;
+    /// replaces the offsets `programs`, Q-4dL8-8 (d)).
+    pub scripts: PathScripts,
+    /// +0x1A4 (`D_8012C014`): the focus slots, numbered from 1. The
+    /// loader makes seven with every field but `in_use` unset in the
+    /// original; the port zeroes them (R-zero), and the readers read them
+    /// only after L8's `track` command wrote them (Q-4dL8-8 (e)).
     pub focus: Vec<PathFocus>,
     /// +0x1A8: the clock runs on the intro's time.
     pub intro_sync_clock: bool,
@@ -136,30 +157,32 @@ pub struct SplinePath {
     pub start_node: i16,
     /// +0x03.
     pub subtype: u8,
-    /// +0x04: the steps use the intro's time.
+    /// +0x04: the steps use the intro's time. (+0x08: the loader writes
+    /// 0.0 and nothing reads it: no field, O10; the adapter writes 0.0,
+    /// Q-4dL8-8 (c).)
     pub intro_sync: bool,
-    /// +0x08 (L8's).
-    pub unknown_08: f32,
     /// +0x0C: cached by `loop_parameter`.
     pub loop_parameter: f32,
-    /// +0x10: the loader's index object (L8 types it).
-    pub index: Vec<u8>,
+    /// +0x10: the loader's node ids (Q-4dL8-8 (b)).
+    pub node_ids: Vec<i32>,
     /// +0x14: the control points (the count at +0x02 is the length).
     pub points: Vec<Vec3>,
 }
 
-/// T5 [fixed]. A node of a path (0x14 bytes).
+/// T5 [fixed; the field names are L8's, Q-4dL8-11 (a)]. A node of a path
+/// (0x14 bytes).
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct PathNode {
     /// The parameter where the node lies.
     pub t: f32,
-    /// +0x04 to +0x0F (L8's: the event, the path index at +0x0B).
-    pub unknown_04: u32,
-    pub unknown_08: [u8; 3],
-    pub path_index: u8,
-    pub unknown_0c: u32,
-    /// +0x10: bit 0 (`triggers_backward`).
-    pub flags: u32,
+    /// +0x04 (L8's view type).
+    pub control: NodeControl,
+    /// +0x08: `path_index()` is its low byte (+0x0B).
+    pub animation: NodeAnimation,
+    /// +0x0C.
+    pub action: NodeAction,
+    /// +0x10: `triggers_backward()` is bit 0.
+    pub link: NodeLink,
 }
 
 /// T6 [fixed]. A focus slot (12 bytes).
@@ -200,7 +223,8 @@ pub struct PathFollower {
     pub t: f32,
     pub previous_t: f32,
     pub speed: f32,
-    /// +0x18: `snap_to_floor()` (31), `intro_sync()` (30).
+    /// +0x18: `snap_to_floor()` (31), `intro_sync()` (30); never read as
+    /// a float (L8, Q-4b2-28).
     pub motion: FollowerMotion,
     /// +0x1C (L8).
     pub animation_duration: f32,
@@ -210,7 +234,8 @@ pub struct PathFollower {
     /// `interpolates_pitch()` (14), `faces_player()` (13), `wait_mode()`
     /// (12..9), `focus()` (8..6), `delete_at_end()` (5).
     pub options: FollowerOptions,
-    /// +0x28: `speed_class()` (31..29), `event()` (25..18), `sequence()`
+    /// +0x28: `speed_class()` (31..29), `node_link_bit()` (28),
+    /// `travel_mode()` (27..26, L8), `event()` (25..18), `sequence()`
     /// (15..7), `reset_sequence()` (6), `follow()` (5..0).
     pub holds: FollowerHolds,
     /// +0x2C: the camera pod's time it waits for.
@@ -254,8 +279,16 @@ impl FollowerOptions {
     pub fn focus(self) -> u32 { todo!() }
     pub fn delete_at_end(self) -> bool { todo!() }
 }
+impl FollowerHead {
+    /// Bits 23..11: the script command's word index (L8, Q-4dL8-11 (c)).
+    pub fn command(self) -> u32 { todo!() }
+}
 impl FollowerHolds {
     pub fn speed_class(self) -> u32 { todo!() }
+    /// Bit 28 (L8, Q-4dL8-11 (c)).
+    pub fn node_link_bit(self) -> bool { todo!() }
+    /// Bits 27..26 (L8, Q-4dL8-11 (c)).
+    pub fn travel_mode(self) -> u32 { todo!() }
     pub fn event(self) -> u32 { todo!() }
     pub fn sequence(self) -> u32 { todo!() }
     pub fn reset_sequence(self) -> bool { todo!() }
@@ -350,6 +383,24 @@ F53), deferred 0, dropped 3 (`func_800D7900`, `func_800D8674`,
 `func_8010545C`); 3 helpers. The 4a methods `set_follower_path`,
 `path_follower_state`, `restore_path_follower` (R-up on `PathWorld`)
 take and return `PathFollower` (4a's to plan).
+
+**R-up on `PathWorld` for the spline camera and the spline mode** (P4-05:
+Q-4dL1-50, `4d/l1/modes.md` §G3; Q-4c4-11). A path by id, each the
+path of F9 with bt_core's `spline_path` function; one name per function
+(the callers take these names):
+- `path_position(&mut self, path: PathId, t: f32) -> Vec3`
+  (`func_800D7520` with `func_800C7A68`; L1's `path_position`, 4c-4's
+  `path_point`);
+- `path_tangent(&mut self, path: PathId, t: f32) -> Vec3`
+  (`func_800C810C`);
+- `path_parameter(&mut self, path: PathId, point: &Vec3) -> f32` (exists;
+  `func_800C82CC`; L1's `path_nearest_parameter`);
+- `path_arc_length(&mut self, path: PathId, from: f32, to: f32, steps:
+  i32) -> f32` (`func_800C7B28`);
+- `advance_path_parameter(&mut self, path: PathId, t: f32, distance: f32)
+  -> f32` (F1, `func_800C7FD4`);
+- `visible_path_parameter(&mut self, path: PathId, t: f32, point: &Vec3,
+  skip: SurfaceFlags) -> f32` (`collision_resolve.md` F9 on the path).
 
 ```rust
 pub use crate::iface::traits::PathState; // interface F8
@@ -453,7 +504,7 @@ pub fn path_yaw<W: PathsEnv>(world: &mut W, actor: ActorIndex) -> f32 { todo!() 
 /// F50, F51. Nothing without a follower.
 pub fn set_snap_to_floor<W: PathsEnv>(world: &mut W, actor: ActorIndex) { todo!() }
 pub fn set_delete_at_end<W: PathsEnv>(world: &mut W, actor: ActorIndex, on: bool) { todo!() }
-/// F52. The wait, the sequence flag, the script variable, the pod.
+/// F52. The wait, the sequence flag, the script barrier, the pod.
 fn hold_follower<W: PathsEnv>(world: &mut W, actor: ActorIndex) { todo!() }
 /// F53. The nodes passed between the counts, by the speed's sign and the wrap.
 fn trigger_passed_nodes<W: PathsEnv>(world: &mut W, actor: ActorIndex, path: PathId, speed: f32, before: i32, after: i32, wrapped: bool) { todo!() }
@@ -530,6 +581,9 @@ through their entry functions only.
 - **Q-4b2-24 (glitch candidates G11 to G15).** Panic (planned) or a
   defined fallback. Recommended: panic; reachability is the kinds'
   (a follower is acquired by `start_path`).
+  **Answered (2026-11-18, P1-22):** panic for each, a unique message and
+  a DEVIATIONS row marked as a glitch candidate; the rows say
+  "data-driven, not walked" (§2's G rows).
 - **Q-4b2-25 (against Q-5b1-2 and 4a §4.6).** `step_path` runs one move
   step (snap to the floor) on the following actor, which writes
   `Motion::vertical` of the actor's local block, for any kind. Options:
@@ -537,15 +591,29 @@ through their entry functions only.
   raw `local` bytes around the call; (b) a kind that sets
   `snap_to_floor` keeps `Motion` as its local block (a rule for wave 5).
   Recommended (b), with (a) as the adapter's check.
+  **Answered (2026-11-18, P2-160):** (b): wave 5's rule (5-0,
+  `wave5/plans/INTERFACE.md`) that a kind which snaps to the floor keeps
+  `Motion` as its local block; the adapter checks it with (a) (the local
+  block read and written as `Motion` around `step_path`'s move step).
 - **Q-4b2-26 (names, R-bit).** Marker +0x28 bit 10 is set by F42 and
   read by no function found; named `path_steered` provisionally for
   stage F's `MarkerPacked`.
+  **Answered (2026-11-18, P2-15):** `path_steered` (P) in `MarkerPacked`,
+  added in stage F's tail (a code item, `APPLY_A.md` §5.2).
 - **Q-4b2-27 (names, demand on 4d L1 and 4b-4).** `_capod_entrypoint_16`
   (the pod reached a time: `pod_reached`) and `func_800E6A00` (the
   intro's clock runs: `intro_sync_running`) have no planned names.
+  **Answered (2026-11-18, P4-14):** the names exist in the written plans:
+  the pod's time test is L1's `main_node_camera_crosses_this_frame`
+  (`4d/l1/pod.md` G16), the intro flag is `func_800E6A00` as L8's loader
+  names it (`AnimationSettings::default_mode_flag`, `4d/l8/loader.md`
+  C1); C9 and C13 use them.
 - **Q-4b2-28 (against L8).** The script leaf declares the follower's
   +0x18 as a float; this unit reads its bits 31 and 30 as flags. L8
   confirms that it never reads it as a float.
+  **Settled (2026-11-18, P3-14):** L8 confirms that no function reads the
+  word as a float (Q-4dL8-11 (d)); `motion` keeps its flag views, and the
+  L8 field names of Q-4dL8-11 are applied (T5, T2, T7, P4-05).
 
 ## 12. Checks
 

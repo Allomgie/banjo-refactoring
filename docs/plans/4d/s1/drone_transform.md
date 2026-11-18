@@ -46,6 +46,18 @@ before the free, so it runs only while the block exists. Readers of `StateMemory
 C11, between the vanish enter's allocation and its exit's free (the emitters freed first).
 No reader of another family's memory. The interrupt entries (`answer_interrupt_later`) read
 nothing.
+Checked against the C (2026-11-18, part D's apply run, `workers/apply/D/memreaders.py`): the
+drone memory (+0x18C) is touched only in `bs/drone/xform.c` (the readers
+`func_808000E4` :93, `func_808002CC` :125, `func_808003BC` :148, `func_808003CC` :153,
+`func_8080051C` :178, `func_808006BC` :218, `func_80800714` :231, `func_80800724` :236, the
+enter `bsdronexform_entrypoint_2` :326) and by `ba/dronemem.c` (allocate, free, clear) and
+`core2/1E72180.c:163`, `:164` (clear both pointers, no read) and `:306`, `:307` (the empty
+entries); the state
+memory (+0x188) of the vanish only in `bs/drone/vanish.c` (`func_80800000` :31,
+`func_8080019C` :67, `func_8080021C` :81, `bsdronevanish_entrypoint_0` :107,
+`bsdronevanish_entrypoint_1` :123). No function outside the two mode TUs reads either block;
+the other users of +0x188 are the other families' own TUs (S3's flight, S5's first person,
+T1's van), each reading its own layout. Q-4d-7's condition holds for S1.
 
 ## 4. Types
 
@@ -105,7 +117,8 @@ fields (Q-4dS1-2); N4 `TRANSFORMING` (drone.md T6); N5 `timer_progress`.
   vanish phases 1 to 3.
 - Stubs: `run_script`, `set_asset`, emitter add/remove, `set_tint`, camera `move_towards`,
   `start_shake_at`, the music calls, `set_alpha`, `set_shown`, `reload_model`,
-  `refill_on_change`, `set_transformation`; levels 1 to 3 run (Q-4dS1-1).
+  `refill_on_change`, `set_transformation`; levels 1 to 3 run (Q-4dS1-1, P1-01: the callee overlays named in the
+  specification's `overlays`, runner I20, allowed by `"<overlay>:*"`).
 - Adapter: the two memories' bytes in the original's layout (+0x14 of the vanish block and the
   padding are not compared).
 
@@ -119,7 +132,8 @@ fields (Q-4dS1-2); N4 `TRANSFORMING` (drone.md T6); N5 `timer_progress`.
 
 ## 11. Open questions
 
-None beyond Q-4dS1-2 (the memory names, drone.md) and Q-4dS1-9 (where the scripts live).
+None beyond Q-4dS1-2 (the memory names, drone.md) and Q-4dS1-9 (where the scripts live), both
+answered (P2-118: S1's names as applied here; P1-03: `StateTables`; `drone.md` §0.3).
 
 ## 12. Checks
 

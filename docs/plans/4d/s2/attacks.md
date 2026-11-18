@@ -1,8 +1,9 @@
 # Plan: the pair's attacks — `actors::player::states::{beak_barge, beak_buster, bill_drill, breegull_bash, claw_swipe, rat_a_tat_rap}` (S2 unit 4; from `bs/bbarge.c`, `bs/bbuster.c`, `bs/bbilldrill.c`, `bs/breegullbash.c`, `bs/claw.c`, `bs/bpeck.c`; decomp dd255b2)
 
 The group's progress note, cut and questions are in `crouch_cluster.md`
-(U1). Byte views follow Q-4dS2-1 (a), handles in the scratch Q-4dS2-2
-(a).
+(U1). Byte views follow Q-4dS2-1 as answered (P1-02: through 4c-3's
+`StateScratch::byte` / `set_byte`), handles in the scratch Q-4dS2-2 (a)
+(P2-146).
 
 ## 1. Summary
 
@@ -66,7 +67,7 @@ last in C1 (as each original). O8, O9: none.
 | TU | Original | Becomes |
 |---|---|---|
 | bbarge | +0x160 word 1 (phase), +0x16C float 0 (dash speed) | `barge_phase(_mut)`, `barge_speed(_mut)` |
-| bbuster | +0x15C bytes 0 (fall sound played), 1 (landed: flag 0x08), 2 (hit mode 0 to 2), 3 (rumbled); +0x160 bytes 0 (still frames), 1 (phase), 2 (voice played); +0x16C float 0 (timer) | byte views (Q-4dS2-1 (a)): `buster_fall_sound`, `buster_landed`, `buster_hit`, `buster_rumbled`, `buster_still`, `buster_phase`, `buster_voice` with `set_…`; `buster_timer(_mut)` |
+| bbuster | +0x15C bytes 0 (fall sound played), 1 (landed: flag 0x08), 2 (hit mode 0 to 2), 3 (rumbled); +0x160 bytes 0 (still frames), 1 (phase), 2 (voice played); +0x16C float 0 (timer) | byte views (Q-4dS2-1, P1-02): `buster_fall_sound`, `buster_landed`, `buster_hit`, `buster_rumbled`, `buster_still`, `buster_phase`, `buster_voice` with `set_…`; `buster_timer(_mut)` |
 | bbilldrill | +0x15C bytes 0 (phase), 1 (still frames); +0x160 byte 0 (the landing source); +0x164 byte 0 (the spin source); +0x168 word 3 (the light); +0x16C float 0 (spin angle), +0x170 float 1 (spin speed) | byte views `drill_phase`, `drill_still`; `drill_landing_source(scratch) -> SourceId` / `set_…`, `drill_spin_source` (Q-4dS2-2 (a): the byte as it is); `drill_light(scratch) -> Option<LightId>` / `set_drill_light`; `drill_angle(_mut)`, `drill_spin_speed(_mut)` |
 | bpeck | +0x15C word 0 (phase), +0x160 word 1 (pecks), +0x164 word 2 (from the trot), +0x16C float 0 (hold timer) | `peck_phase`, `peck_count`, `peck_from_trot`, `peck_hold(_mut)` |
 | breegullbash, claw | none (flags, step timer 0, hit spheres) | – |
@@ -75,9 +76,11 @@ No `StateMemory` variant; no word read by another family.
 
 ## 4. Types (ids T)
 
-- **T1 the byte views** (Q-4dS2-1 (a)): `fn <state>_<byte>(scratch) -> u8`
-  and `fn set_<state>_<byte>(scratch, u8)`, byte 0 the word's high byte
-  (big-endian, as the original's `bytes[i]`) [fixed by the question].
+- **T1 the byte views** (Q-4dS2-1, P1-02): `fn <state>_<byte>(scratch) -> u8`
+  and `fn set_<state>_<byte>(scratch, u8)`, each a one-line call of 4c-3's
+  `StateScratch::byte(index)` / `set_byte(index, value)` with the byte's
+  index from +0x15C (word × 4 + byte); the original's byte order is
+  written once, in 4c-3, not in the views [fixed by the answer].
 - **T2 ROM tables** (initialised data of the overlays, read through
   `bt_assets`, values not in the plan) [fixed]: `BILL_DRILL_LIGHT_COLORS:
   [[u32; 3]; 2]` (`D_80800AB0`), `BILL_DRILL_DUST: [i16; 36]` (`D_80800AC8`,
@@ -171,7 +174,7 @@ function; the bill drill's update (69) and phase setter (56) stay whole
 | N1 the TUs | the mapping's modules (`beak_barge`, `beak_buster`, `bill_drill`, `breegull_bash`, `claw_swipe`, `rat_a_tat_rap`) | fixed |
 | N2 the states | `BEAK_BARGE` 0x13, `BEAK_BUSTER` 0x0F, `BILL_DRILL` 0xB6, `BREEGULL_BASH` 0x189, `CLAW_SWIPE` 0x06, `RAT_A_TAT_RAP` 0x11 (U1 §8) | preferred |
 | N3 the hooks | `<state>_<script>` (`beak_barge_enter`); the originals' `end`, `init`, `update` are exit, enter, update | fixed |
-| N4 flags | 4c-2 `PlayerFlagId` (`HAS_PECKED` 0x05 exists; 0x0A to 0x0C, 0x1F, 0x20 to 0x27, 0x2A, 0x3E: the decomp's `BA_FLAG_*` numbers; 4c-2 names them, raw until then) | preferred |
+| N4 flags | 4c-2 `PlayerFlagId` (`HAS_PECKED` 0x05 exists, S1 reads it for the air flap; 0x0A to 0x0C, 0x1F, 0x20 to 0x27, 0x2A, 0x3E: the decomp's `BA_FLAG_*` meanings, 0x20 `ATTACK_ACTIVE`; declared by 4c-2, the owner, as (P) names from those meanings, P1-05; no raw bit in the port) | preferred |
 | N5 T2 | as listed | preferred |
 
 ## 9. For the specification and the adapter
@@ -201,6 +204,9 @@ function; the bill drill's update (69) and phase setter (56) stay whole
 - **Byte views as whole words (Q-4dS2-1 (c)):** the buster writes three
   bytes of one word in different phases; whole words would change what
   a reader of the other bytes sees.
+- **Byte views by shift and mask in the family's module (Q-4dS2-1 (a), the
+  planner's choice):** rejected by P1-02; four groups need byte access, so
+  4c-3's `StateScratch::byte` / `set_byte` hold the byte order once.
 - **One `attack` module for the six:** the mapping gives six; they share
   no helper.
 
@@ -215,11 +221,20 @@ function; the bill drill's update (69) and phase setter (56) stay whole
   `RumbleRequest::Envelope { … }` directly (the public function, no
   door); (b) 4c-2 adds the doors. Recommendation (a). Assumed (a); 4c-2
   checks that `_1`'s three floats are `Fading`'s (start, end, duration).
+  **Answered (2026-11-18, P1-09):** (a); 4c-2 declares one
+  `rumble(world, player, RumbleRequest)` with one variant per motor entry and
+  `f32` fields named after `bt_input`'s ported functions (start, end,
+  duration), the `rumble_fading` door goes, and S2 calls `rumble` directly
+  (C6, C8).
 - **Q-4dS2-12. The decomp's `BA_FLAG_*` names (N4)**: 4c-2 declares
   `PlayerFlagId` constants for a few; S2 uses fourteen more. A demand on
   4c-2 to name them (the decomp's names give the meaning for some:
   attack active 0x20, buster hit 0x21, drill falling 0x22). Not
   blocking.
+  **Answered (2026-11-18, P1-05):** 4c-2, the owner, declares the
+  `PlayerFlagId` constants as (P) names (the decomp's meanings, e.g.
+  `ATTACK_ACTIVE` 0x20, which the stony's dash sets too), and a bit S2
+  writes and another group reads takes S2's name.
 
 Demands of this unit: on 4c-2 Q-4dS2-11, Q-4dS2-12; on S1 none
 (`apply_walk_speed`); on L5 none (`fade_out_light`, `spawn_smoke_puff`

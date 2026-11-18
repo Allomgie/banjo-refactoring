@@ -34,7 +34,7 @@ No random draw.
 | Id | Original, callers | Reads / writes | Calls | Raw values, order | Domain, specials |
 |---|---|---|---|---|---|
 | C1 | `func_8009B590` (the lifecycle) | the block, the position | `Position::get`, `LifecycleWorld::size_factor`, by mode C2 to C8 (each mode's own calls); modes 16 and 17 first call 4d's first-person step (Q-4c4-14), `Position::set`, scale := 1 | the scale is multiplied by the size factor before the step, reset after it; modes 0, 4, 7 and any value outside 0 to 19: no step | each mode 0 to 19, one outside (20, -1) |
-| C2 | `func_8009AE08` (the walk integrator; C1 modes 2, 3, 5, 6, 14, 16) | velocity, target velocity, step, work position | `Physics`'s own fields; `collision`'s `stable`, `floor_normal`; the slip amount (`func_800A3378`, Q-4c4-13), `Player::on_hazard_floor`; C10 twice (once per scaled vector); bt_core `set_xz_direction`, `normalize_into`, `dot`, `remap_clamped`, `scale_assign`, `scale_into`, `subtract_assign`, `add_assign`, `zero_small_components`; the frame's delta three times | on stable ground the horizontal target is stretched by the slope: shrunk going up (half the dot; on a hazardous floor the slip amount blends that towards -1), grown going down; the difference of the traction-scaled target and velocity, times 30 delta, is added; gravity times delta; the terminal clamp; the step is the velocity times delta; components below 0.0001 are zeroed | dot exactly 0, negative, positive; vertical speed at the terminal one ±1 ulp |
+| C2 | `func_8009AE08` (the walk integrator; C1 modes 2, 3, 5, 6, 14, 16) | velocity, target velocity, step, work position | `Physics`'s own fields; `collision`'s `stable`, `floor_normal`; the slip amount (`CommonState::slip`, `func_800A3378`; Q-4c4-13, P4-10), `Player::on_hazard_floor`; C10 twice (once per scaled vector); bt_core `set_xz_direction`, `normalize_into`, `dot`, `remap_clamped`, `scale_assign`, `scale_into`, `subtract_assign`, `add_assign`, `zero_small_components`; the frame's delta three times | on stable ground the horizontal target is stretched by the slope: shrunk going up (half the dot; on a hazardous floor the slip amount blends that towards -1), grown going down; the difference of the traction-scaled target and velocity, times 30 delta, is added; gravity times delta; the terminal clamp; the step is the velocity times delta; components below 0.0001 are zeroed | dot exactly 0, negative, positive; vertical speed at the terminal one ±1 ulp |
 | C3 | `func_8009B08C` (mode 9), `func_8009B170` (mode 1), `func_8009B1FC` (mode 17), `func_8009B3B8` (mode 8), `func_8009B414` (mode 16), `func_8009B450` (mode 11), `func_8009B27C` (mode 10) | as C2 | bt_core vector helpers; mode 10: the climb target's bottom, kind, facing, radius (`movement_ground`), the yaw; mode 11: `fraction_of_period`, `sin_degrees` | mode 9: the velocity approaches the target by `approach_rate` delta, snapping below a squared difference of 0.02; 1 and 17: gravity with the terminal clamp (17 integrates only y); 8: the plain integration; 16: the step is the player's position minus the work position (after C2); 11: the y bobs around `bob_base` with a period of 1.2; 10: the work position is the climb's bottom plus the radius away along the facing (kind 2: the stored facing plus 180, else the yaw), the horizontal speeds cleared, then mode 9's step | squared difference exactly 0.02; `bob_time` at multiples of 1.2 |
 | C4 | `baphysics_set_type` (51; 4c-3's `set_modes`) | `mode`; mode 11 also `bob_base`, `bob_time` | the old mode's leave (13 ledge, 15 thrust, 12 goto, 18 spline, 19 hover), the new mode's enter (12, 13, 15, 18, 19; 11 sets its bob) | nothing at all when the mode is unchanged; the store between leave and enter | each leave/enter pair; same mode |
 | C5 | `func_8009B4FC` (the lifecycle) | the block's first part | C6's reset of gravity and terminal speed | mode 0, scale 1, velocity (0, -1, 0), target velocity, step and work position cleared, `approach_rate` 2 | – |
@@ -179,8 +179,8 @@ R-up (§0.3): `MovementWorld::reset_gravity`, `reset_terminal_velocity`,
 `reset_fall_limits`, `start_goto`, `near_path_start(player, radius)`;
 4a's `PropertyDefaults` through a state accessor (`PropertyDefaultsAccess`,
 4a group 1's table of `func_800D8840`); 4d's
-`PlayerStatesWorld::first_person_step(player)`
-(`_bsfirstp_entrypoint_27`, Q-4c4-14), `LifecycleWorld::size_factor` (exists).
+`PlayerStatesWorld::update_first_person_movement(player)`
+(`_bsfirstp_entrypoint_27`; the 4d interface declares it, Q-4c4-14, P3-18), `LifecycleWorld::size_factor` (exists).
 
 ## 6. The cut
 
@@ -219,7 +219,7 @@ per mode).
   hooks to the adapter's hook table (R-hook).
 - Raw values: `mode` 0 to 19 and outside; `timed` 0, 1, 2; `gravity` 0,
   1, 2; `enabled` 0, 1, 2.
-- Stubs: `size_factor`, `stick_angle_in_view`, `first_person_step`, the slip amount,
+- Stubs: `size_factor`, `stick_angle_in_view`, `update_first_person_movement`, the slip amount,
   the path's point, tangent, advance and nearest parameter (with a path
   of at least two points: fewer panics in 4b-2), `send`-free.
 - Specials: the rows' last column; the delta 0 (C11's `1 / delta` gives
@@ -244,36 +244,43 @@ per mode).
   `func_800C7A68`), its tangent (`func_800C810C`), the advance of a
   parameter by an arc length (`func_800C7FD4`) and the nearest parameter
   (`func_800C82CC`; 4b's `PathWorld::path_parameter` exists). Proposed:
-  `PathWorld::path_point(path: PathId, t: f32) -> Vec3`, `path_tangent(path,
+  `PathWorld::path_position(path: PathId, t: f32) -> Vec3` (P4-05), `path_tangent(path,
   t) -> Vec3`, `advance_path_parameter(path, t, distance) -> f32`. Planned
   so.
+  **Answered (2026-11-18, P4-05):** a demand on 4b-2, applied there (part A): the path point, tangent and advance by these names; this plan calls them as written.
 - **Q-4c4-1 rows (O5).** `TractionOverride::set`'s medium as `Medium`:
   the two callers (4d's Talon Trot) pass the literal 4, not data, not
   through a pointer (`argdist.py func_80094F14`).
+  **Answered (2026-11-18, P2-86):** accepted (literals only; `movement_pose.md` §11).
 - **Q-4c4-12 (against 4c §5.4.1, the `block!` list).** The interface
   declares `pub physics: Physics` without the world parameter; the goto
   mode stores two hooks (`on_step`, `easing`) that take the world
   (R-hook), so the block is `Physics<W>` and the player's field
   `physics: Physics<W>`, like Q-4c4-8's `PlayerCollision<W>`. Planned so.
+  **Answered (2026-11-18, P2-68):** `physics: Physics<W>`; the interface's block table says so.
 - **Q-4c4-13 (demand on 4c-2, `core2/1E7BFA0.c`).** The walk integrator
   reads `func_800A3378`, a float of the block +0xA0 (`CommonState`, the
   word +0x38) that the interface has no accessor for (its
   `Player::first_person_requested` is `func_8008E148`, a different
   function that tests the same float). Proposed:
   `CommonState::slip(&self) -> f32` (P). Planned so.
+  **Answered (2026-11-18, P4-10):** 4c-2's `CommonState::slip` (`common.md` F1, N6) is the accessor; it exists, no (P).
 - **Q-4c4-14 (R-up, 4d's first-person state).** Physics modes 16 and 17
   call `_bsfirstp_entrypoint_27` before their step; the interface's
   `PlayerStatesWorld` has no such entry. Proposed:
   `PlayerStatesWorld::first_person_step(&mut self, player: PlayerSlot)`.
   Planned so.
+  **Settled (2026-11-18, P3-18):** the 4d interface already declares `PlayerStatesWorld::update_first_person_movement` for `_bsfirstp_entrypoint_27`; this plan uses that name.
 - **Names marked P** in this unit: `WALK_KEEP_TARGET`, `UNUSED_4`,
   `WALK_BACKWARDS`, `WALK_BY_STICK`, `INTEGRATE`, `WALK_ALONG_YAW`,
-  `FIRST_PERSON_FALL`, `spare_factor`,
-  `CommonState::slip`; they join Q-4c4-10's list.
+  `FIRST_PERSON_FALL`, `spare_factor`; they join Q-4c4-10's list
+  (accepted as (P), P2-87). `CommonState::slip` is 4c-2's existing name
+  (P4-10), not provisional.
 - **Q-4c4-20 (against 4c §3.1, block 51).** `_bamoveledge_entrypoint_0`
   is the size of the block +0xCC (it returns 4); no function of the
   ledge mode, nor any other, reads or writes the block. Proposed: the
   player has no `ledge_move` field (O10). Planned so.
+  **Answered (2026-11-18, P2-70):** no field; the interface's block 51 says so.
 
 ## 12. Checks
 

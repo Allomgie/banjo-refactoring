@@ -5,6 +5,24 @@
 > - **State (2026-11-16):** all nine unit plans written; the declarations of
 >   all nine compile in `workers/p4b/g1` (`cargo check` clean against the
 >   snapshot `af49620`). Nothing of the group's scope is left out.
+> - **Answers applied (2026-11-18):** P4-04 (the leaves' fields and
+>   methods: `WorldManager::map_states`, `Scene::sky_table`, `flare_table`,
+>   `MapModel::sections`, `second_vertex_set`, `Transit`'s five tables,
+>   `Triggers::zone_tables`, `set_level_from_map`, `map_known`,
+>   `map_cube_size`, `mark_water_map`, `GridWorld`'s prop search,
+>   `MapZoneWorld`, `&mut Reader`, `code_chamber_hit(hit)`, `ZoneVolume`'s
+>   bits 31..20, `volume_span`'s aliases), P2-29 and P2-81 (`SurfaceFlags`'
+>   names, `CollisionTriangle::current_id`), P2-30, P2-31, P2-32, P2-33,
+>   P2-34, P2-36 (`send_message_around`), P2-102, P2-113, P2-25
+>   (`&mut Vec3` centres), P1-05 (`MapOptions`' bits), P3-05 (Q-4b1-9).
+>   The leaves' types are stand-ins in `standins.rs` until their owners
+>   port them. Round 2 (2026-11-18): `MapOptions` gets T2's
+>   `SHORT_FUSE`, `MINIGAME`, `PLAYERS_HIT_PLAYERS` (P1-05); bit 5 is
+>   L7's `SPLIT_SCREEN` (T2's `VERSUS` dropped: APPLY_DECISIONS #26);
+>   `send_message_around` is `GridWorld`'s (the split `SpatialWorld`);
+>   `draw_model`'s `offset` holds (APPLY_DECISIONS #14). Open: bit 5's
+>   name; the names marked (P) wait for P4-16's list. `cargo check` clean
+>   (g1, and g2's copy of the units).
 > - **The cut (the units, their plans and scratch files):**
 >
 >   | Unit (plan) | Module | Functions | Lines of C | Scratch file |
@@ -178,6 +196,9 @@ Written once, here; the unit plans refer to the ids.
   (`func_80015768`); the `DrawLayer` constants; `camera_path_of_selector`,
   `camera_path_node_id`; `set_up_reflection`, `draw_reflection`. The
   owner of each callee may rename.
+  **Settled (2026-11-18, P3-05):** the leaf owner read entry point 8 (each
+  group's circle and each volume's squared radius, then the runs moved
+  down in the pool); 4b-1 takes L7's reading and keeps `finish_zone_bounds`.
 - **Q-4b1-10. The home of `CollisionList`.** The typed view of a model's
   collision list (ROM content) is needed by `world::spatial`; `VertexList`
   lives in `bt_assets::model`. Options: (a)
@@ -239,6 +260,9 @@ Written once, here; the unit plans refer to the ids.
   read-only objects to match the literal pool. Planned as code constants
   (PORTING_GUIDE §8: a float literal is code). If the author reads them
   as initialised data they are R-1.10a candidates.
+  **Answered (2026-11-18, §E):** R-1.10a, approved by the author: both are
+  `core::f32::consts::SQRT_2`, registered in `ROM_CONTENT_EXCEPTIONS.md`;
+  each unit's oracle test confirms the bit pattern.
 
 ### 0.4 The stand-ins, as compiled (`workers/p4b/g1/src/standins.rs`)
 
@@ -490,6 +514,8 @@ pub trait ModelRenderWorld {
     fn set_render_mode(&mut self, mode: u32);
     /// `func_800DE448`. Position and rotation are optional here: the map's
     /// layers pass NULL for both (4a group 1's form takes references: Q-4b1-19).
+    /// `offset` holds against 4c-5's pivot `Option<&Vec3>` until the plan
+    /// check of 4c-5 reads the call in the C (APPLY_DECISIONS #14).
     fn draw_model(&mut self, list: &mut DisplayList, position: Option<&Vec3>, rotation: Option<&Vec3>, scale: f32, offset: Option<[f32; 2]>, model: Option<AssetRef>) -> bool;
     /// NEW `func_800DF83C`.
     fn set_zone_state(&mut self, zones: Option<ZoneSetRef>);
@@ -681,6 +707,57 @@ pub trait EnvironmentsWorld {
     /// `_chprisonbits_entrypoint_5`.
     fn start_prison_dialog(&mut self, node: NodePropRef, marker: MarkerId);
 }
+
+// ---------------------------------------------------------------- the leaves' records (P4-04, 2026-11-18)
+
+/// 4d L7 `scene_map_sections` T: the sections' state (`MapModel` +0x68..+0x83).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct MapSections {
+    pub fields_of_the_owner: (),
+}
+/// 4d L7 `sky`: the sky table.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct SkyTable {
+    pub fields_of_the_owner: (),
+}
+/// 4d L7 `lens_flare`: the flare table.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct FlareTable {
+    pub fields_of_the_owner: (),
+}
+/// 4d L7 `map_state_store` T9: what the maps of a level keep.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct MapStateStore {
+    pub fields_of_the_owner: (),
+}
+/// 4d L8 `goto` T1, T2; `entrances` T5; `chuffy`; `map_exits`.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Warps {
+    pub fields_of_the_owner: (),
+}
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct GotoTables {
+    pub fields_of_the_owner: (),
+}
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct RestartTable {
+    pub fields_of_the_owner: (),
+}
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct ChuffyTables {
+    pub fields_of_the_owner: (),
+}
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct MapExitTables {
+    pub fields_of_the_owner: (),
+}
+/// 4d L8 `player_control_zone`: the zone's tables.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct ZoneTables {
+    pub fields_of_the_owner: (),
+}
+/// Stage F's message (`bt_game_core::actors::framework::messages`).
+pub use bt_game_core::actors::framework::messages::Message;
 ```
 
 ## 1. Summary
@@ -811,6 +888,23 @@ impl MapOptions {
     /// The frame's draw lists take every actor, without the walk over the
     /// cubes (`func_800BD594`). [fixed: group 1 decides on the bit]
     pub const DRAWS_ALL_ACTORS: Self = Self(0x200);
+    /// Bit 0 [P, P1-05: Q-4dT1-15]: the map melts the snowball (T1's name).
+    pub const MELTS_SNOW: Self = Self(0x1);
+    /// Bit 5 [P, L7 `map_table.md`]: a split-screen map (T2's `VERSUS`
+    /// for the same bit dropped: APPLY_DECISIONS #26).
+    pub const SPLIT_SCREEN: Self = Self(0x20);
+    /// Bit 6 [P, P1-05: Q-4dT2-2]: a multiplayer arena (T2's name; T3's
+    /// `SUBMARINE_ARENA` proposal for the same bit uses it).
+    pub const DEATHMATCH: Self = Self(0x40);
+    /// Bit 7 [P, L7 `map_model.md`]: the map has environment zones.
+    pub const ZONES: Self = Self(0x80);
+    /// Bit 10 [P, P1-05: Q-4dT2-2]: the clockwork's short fuse (T2's name).
+    pub const SHORT_FUSE: Self = Self(0x400);
+    /// Bit 11 [P, P1-05: Q-4dT2-2]: a minigame map (T2's name).
+    pub const MINIGAME: Self = Self(0x800);
+    /// Bit 14 [P, P1-05: Q-4dT2-2]: the players' attacks hit each other
+    /// (T2's name).
+    pub const PLAYERS_HIT_PLAYERS: Self = Self(0x4000);
 }
 
 /// T6 [fixed, 4b]. A record of the map table. [O14]
@@ -925,6 +1019,9 @@ pub struct WorldManager {
     pub game: GameCore,
     /// `D_8011A8A0`'s run-time part, `D_8011A904`, `D_8012AAF0`.
     pub environment: EnvironmentMarkers,
+    /// NEW [P4-04: Q-4dL7-7; R-field]: what the maps of a level keep
+    /// (`D_80127194`), 4d L7's `MapStateStore`.
+    pub map_states: MapStateStore,
 }
 
 /// F1 [fixed, 4b]. The state trait.
@@ -993,15 +1090,20 @@ pub trait ManagerWorld {
     fn init_map_subsystems(&mut self, map: MapId, entrance: i32, setup_mode: i32);
     /// `_gsworldDll_entrypoint_3`: tells the subsystems of the change, then stores the state.
     fn apply_world_state(&mut self, state: WorldState);
-    /// `_gsworldDll_entrypoint_4`: a stripped assertion on the map.
-    fn check_world(&mut self);
     /// `_cosectionstor_entrypoint_3`.
     fn store_map_state(&mut self, map: MapId);
     /// `_gclevel_entrypoint_0`, `_gclevel_entrypoint_1`.
     fn enter_level(&mut self, map: MapId, entrance: i32);
     fn leave_level(&mut self);
     /// `_gcsectionDll_entrypoint_0`, `_gcsectionDll_entrypoint_1`.
-    fn prepare_map(&mut self, map: MapId, entrance: i32);
+    /// The entrance is not read (P2-31: Q-4dL7-13): the map only.
+    fn prepare_map(&mut self, map: MapId);
+    /// NEW [P4-04: Q-4dL7-17]: L7 `level::set_level_from_map` (the map's level
+    /// into `WorldManager::level`).
+    fn set_level_from_map(&mut self, map: MapId) -> LevelId;
+    /// NEW [P4-04: Q-4dL7-8]: `_gcsectionDll_entrypoint_5`, whether the map
+    /// table knows the map.
+    fn map_known(&mut self, map: MapId) -> bool;
     fn release_map(&mut self, save_settings: bool);
 }
 
@@ -1061,7 +1163,8 @@ where
     W: ManagerWorld + MusicWorld + ModelRenderWorld + SceneWorld,
 { todo!() }
 
-/// F9 [fixed]. The lifecycle's stripped assertion. No caller in the game (decomp `dd255b2`).
+/// F9 [fixed]. The lifecycle's stripped assertion; no `ManagerWorld` method
+/// (P2-30: Q-4dL7-2, the mapping gives it to `none::matching_artifact`). No caller in the game (decomp `dd255b2`).
 #[doc(alias = "func_800EA124")]
 pub fn check_world<W: ManagerWorld>(world: &mut W) { todo!() }
 
@@ -1116,7 +1219,8 @@ pub trait MapChange:
 
 /// NEW in `CutsceneWorld` (the leaf `intro_sync`; stand-in trait here).
 pub trait IntroSync {
-    /// `_glintrosyncDll_entrypoint_0`: starts the clock of a map's scripted timing.
+    /// `_glintrosyncDll_entrypoint_0`: starts the clock of a map's scripted
+    /// timing (L2's signature, P2-102: the argument is the target map).
     fn start_intro_sync(&mut self, map: MapId);
     /// `_glintrosyncDll_entrypoint_1`: waits until real time has caught up with the script.
     fn wait_for_intro_sync(&mut self);
@@ -1401,6 +1505,11 @@ Vocabulary: map, level, world (4b N1 to N3); map record and map options
   from the drivers: R-reach (another module of the core).
 - **The warp request as a field of `Transit`:** Q-4b-5 puts the whole
   block into `world::manager`.
+
+- **`ManagerWorld::check_world`** (the method for
+  `_gsworldDll_entrypoint_4`): dropped; F9 stays a free function (P2-30).
+- **`prepare_map(map, entrance)`:** the entrance is not read;
+  `prepare_map(map)` (P2-31).
 
 ## 11. Open questions
 

@@ -67,6 +67,9 @@ impl Cheat {
     pub const FEATHERS: Self = Self(1);
     /// Doubled eggs (F165).
     pub const EGGS: Self = Self(2);
+    /// [P, P4-07: Q-4b2-23] Cheat 8: the steps of `physics_steps` go 1.5 times
+    /// as fast (4b-2's `STEP_SPEED_CHEAT`; the name follows `gameflags.h`'s order).
+    pub const SUPERBADDY: Self = Self(8);
     /// The cheat whose activation fills the main player's health (F168).
     pub const HONEYKING: Self = Self(9);
     /// Infinite eggs and feathers (F165).
@@ -135,18 +138,24 @@ pub trait CheatWorld {
 // =============================================================== F: the queries (1EAD6C0)
 
 /// F161 [fixed]. `func_800D3DD0`: the unlock flag; `false` for a row without one.
+#[doc(alias = "func_800D3DD0")]
 pub fn cheat_unlocked<W: ProgressWorld + CheatTablesQuery>(world: &mut W, cheat: Cheat) -> bool { todo!() }
 /// F162 [fixed; D: no `return`, the flag's value is the result]. `func_800D3E14`,
 /// `func_800D3E40`: the disabled flag; the active flag.
+#[doc(alias = "func_800D3E14")]
 pub fn cheat_disabled<W: ProgressWorld + CheatTablesQuery>(world: &mut W, cheat: Cheat) -> bool { todo!() }
+#[doc(alias = "func_800D3E40")]
 pub fn cheat_active<W: ProgressWorld + CheatTablesQuery>(world: &mut W, cheat: Cheat) -> bool { todo!() }
 /// F163 [fixed; D: `func_800D3E14` called without argument, the cheat passes
 /// through]. `func_800D3E6C`: not disabled and (no unlock flag, or it is set).
+#[doc(alias = "func_800D3E6C")]
 pub fn cheat_enterable<W: ProgressWorld + CheatTablesQuery>(world: &mut W, cheat: Cheat) -> bool { todo!() }
 /// F164 [fixed; D: declared without parameter; the caller's cheat passes
 /// through to `func_800D3E14`]. `func_800D3EC8`: not disabled.
+#[doc(alias = "func_800D3EC8")]
 pub fn cheat_not_disabled<W: ProgressWorld + CheatTablesQuery>(world: &mut W, cheat: Cheat) -> bool { todo!() }
 /// F166 [fixed]. `func_800D3FC0`: the row's text.
+#[doc(alias = "func_800D3FC0")]
 pub fn cheat_text(tables: &CheatTables, cheat: Cheat) -> u16 { todo!() }
 
 // =============================================================== F: the commands
@@ -154,12 +163,15 @@ pub fn cheat_text(tables: &CheatTables, cheat: Cheat) -> u16 { todo!() }
 /// F167 [fixed; no `return` read]. `func_800D3EF4`, `func_800D3F2C`:
 /// sets the unlock flag (rows with one); sets the disabled flag
 /// (callers: wave 5's cheat givers, the code chamber).
+#[doc(alias = "func_800D3EF4")]
 pub fn unlock_cheat<W: ProgressWorld + CheatTablesQuery>(world: &mut W, cheat: Cheat) { todo!() }
+#[doc(alias = "func_800D3F2C")]
 pub fn disable_cheat<W: ProgressWorld + CheatTablesQuery>(world: &mut W, cheat: Cheat) { todo!() }
 /// F168 [fixed; D: `func_800DA3B8`'s second argument is `on`, passed through].
 /// `func_800D3F58`: stores `on` into the cheat's active flag (the row
 /// `index`, addressed as the previous row's +4); for `HONEYKING` with `on`,
 /// the main player's health to 999 (caller: the cheat menu, 4d L3).
+#[doc(alias = "func_800D3F58")]
 pub fn set_cheat_active<W: ProgressWorld + PlayerWorld + CheatTablesQuery + PlayerHealth>(world: &mut W, cheat: Cheat, on: i32) { todo!() }
 /// `func_800F4924` (NEW in 4c's `PlayerWorld`): sets a player's health.
 pub trait PlayerHealth {
@@ -172,16 +184,22 @@ pub trait PlayerHealth {
 /// infinite eggs and feathers for `NESTKING`; else doubled eggs (`EGGS`),
 /// doubled feathers (`FEATHERS`); else the base capacities; then the
 /// infinite switches (gold feathers always off).
+#[doc(alias = "func_800D3FD4")]
 pub fn apply_cheat_capacities<W: CheatWorld + ProgressWorld + CollectiblesWorld + CheatTablesQuery>(world: &mut W, enable: i32) { todo!() }
 /// F169 [fixed; O4]. `func_800D41D8`: the ability that gates `item`; `None` (0x3C).
+#[doc(alias = "func_800D41D8")]
 pub fn gating_ability(tables: &CheatTables, item: ItemId) -> GatingAbility { todo!() }
 /// F170 [fixed; D: `func_800D41D8` called without argument in the first two,
 /// the item passes through]. `func_800D4298`, `func_800D42E8`, `func_800D433C`,
 /// `func_800D4398`: `value` forced to 0 when the gating ability is not learned,
 /// then infinite; capacity "−2"; base capacity; twice the base capacity.
+#[doc(alias = "func_800D4298")]
 pub fn set_gated_infinite<W: ProgressWorld + CollectiblesWorld + CheatTablesQuery>(world: &mut W, item: ItemId, value: i32) { todo!() }
+#[doc(alias = "func_800D42E8")]
 pub fn set_gated_unlimited<W: ProgressWorld + CollectiblesWorld + CheatTablesQuery>(world: &mut W, item: ItemId, value: i32) { todo!() }
+#[doc(alias = "func_800D433C")]
 pub fn set_gated_base_capacity<W: ProgressWorld + CollectiblesWorld + CheatTablesQuery>(world: &mut W, item: ItemId, value: i32) { todo!() }
+#[doc(alias = "func_800D4398")]
 pub fn set_gated_double_capacity<W: ProgressWorld + CollectiblesWorld + CheatTablesQuery>(world: &mut W, item: ItemId, value: i32) { todo!() }
 
 const _: Option<GameFlag> = None;
@@ -224,6 +242,7 @@ holds).
 |---|---|
 | `D_8011B5B8` columns 0 to 3 | **unlock**, **disabled**, **active** flags; the **text** |
 | `D_8011B620` | the **gating** abilities of items |
+| cheat 8 | `Cheat::SUPERBADDY` (P; P4-07: Q-4b2-23; 4b-2's step speed) |
 | `func_800D3DD0`, `D3E14`, `D3E40`, `D3E6C`, `D3EC8`, `D3FC0` | `cheat_unlocked`, `cheat_disabled`, `cheat_active` (4b), `cheat_enterable`, `cheat_not_disabled`, `cheat_text` |
 | `func_800D3EF4`, `D3F2C`, `D3F58` | `unlock_cheat`, `disable_cheat`, `set_cheat_active` |
 | `func_800D3FD4`, `D41D8`, `D4298` … `D4398` | `apply_cheat_capacities`, `gating_ability`, `set_gated_*` |

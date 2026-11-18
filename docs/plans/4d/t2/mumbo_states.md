@@ -125,7 +125,7 @@ porter: one file per module under `mumbo/states/` if a module exceeds 200 lines
 
 ## 11. Open questions
 
-Q-4dT2-5, -13, -16 (in `clockwork_kazooie.md` §11).
+Q-4dT2-5, -13, -16 (in `clockwork_kazooie.md` §11); all answered 2026-11-18 there.
 
 ## 12. Checks
 

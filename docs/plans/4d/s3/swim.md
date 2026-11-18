@@ -27,13 +27,15 @@ Exceptions: none (O6, O7).
 
 | Id | Storage | Owner | Here |
 |---|---|---|---|
-| T1 | the tread table (ROM, 10 halfwords) | S3 (content of `bs/swim.c`) | `TreadAnimations`, Q-4dS3-7 |
+| T1 | the tread table (ROM, 10 halfwords) | S3 (content of `bs/swim.c`) | `TreadAnimations`, the field `tread_animations` of the states root's `StateTables` (Q-4dS3-7, P1-03) |
 | T2 | scratch +0x15C (4c-3 T30 words[0]) | 4c-3 | view `tread_index` |
 
 ## 4. Types
 
 - **T1 [fixed O14]** `TreadAnimations([i16; 10])` (alias `D_80800B90_bsswim`): ROM
-  content; the hooks read it through a typed reference (where it is held: Q-4dS3-7).
+  content; held as `StateTables::tread_animations` (the one block of the 4d families'
+  ROM tables, owned by the root `actors::player::states`, loaded by `bt_game`'s loader;
+  `s1/drone.md` T11), read through `StateTablesWorld::state_tables` (Q-4dS3-7, P1-03).
 - **T2 [fixed O3, O5]** `tread_index` view (+0x15C): 0 at the tread's start, stepped
   by F3, back to 0 at 10.
 - **N2 (to 4c-3)** `StateTraits::IN_WATER` (1), `UNDERWATER` (2) (P), declared in
@@ -111,13 +113,16 @@ block (the rest and drone wrappers are one line each).
   first the ripple's, then the bubble's, then F2's own (only when water was found).
 - **The volume conversion:** the clamped remap of the air left lies within 8000 to
   30000, so the float-to-int conversion is exact truncation in both (no stop).
-- **Adapter:** T2 at +0x15C; T1 loaded from the overlay's data (Q-4dS3-7).
+- **Adapter:** T2 at +0x15C; T1 loaded from the overlay's data into
+  `StateTables::tread_animations` (Q-4dS3-7, P1-03).
 - **DEVIATIONS [D]:** the K&R calls of §7.
 
 ## 10. Considered and rejected
 
 - **The tread table as a Rust `const`**: initialised data is ROM content (R-1.10).
   Rejected.
+- **The tread table as a field of 4c's `Players`** (Q-4dS3-7 (a)): rejected by P1-03
+  (the states root owns the families' tables).
 - **Merging the four drone and rest wrappers with other families'**: they wrap the
   water set-up of this TU, not the session of another. Rejected.
 
@@ -129,12 +134,19 @@ block (the rest and drone wrappers are one line each).
   entered from under water, and 4c-5's sounds test it on the current state, so the
   bit marks more than the torpedo. Options: (a) `UNDERWATER`; (b) S4's name.
   Recommendation: (a) (P); 4c-3 decides.
+  **Answered (2026-11-18, P1-06):** (a), trait 2 is `UNDERWATER`; S4's `TALON_TORPEDO`
+  yields. `IN_WATER` and `HIDDEN_FROM_ACTORS` go into 4c-3's `StateTraits` as (P)
+  (P1-05).
 - **Q-4dS3-7 (demand on 4c and S1, placement of ROM tables).** Where the 4d
   families' ROM tables live (the tread animations here; Kazooie's and Mumbo's swim
   have none). Options: (a) a field of `Players` loaded by `bt_game`'s loader, as
   4c-5's `Players::effects: EffectsData`; (b) a `StatesData` block of 4d's own,
   loaded the same way. Recommendation: (b), one block for all 4d state tables,
   with this table as its first field. Assumption: (b).
+  **Answered (2026-11-18, P1-03):** S1's (a), which is this plan's (b) under S1's name: one
+  `StateTables` block owned by the root `actors::player::states`, loaded by `bt_game`'s
+  loader, read through `StateTablesWorld`, one field per family; S3's `StatesData` is
+  that block, and the tread table is its field `tread_animations` (T1).
 
 ## 12. Checks
 

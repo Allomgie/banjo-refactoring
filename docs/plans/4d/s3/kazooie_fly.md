@@ -107,7 +107,9 @@ fly.md F4. DEVIATIONS [D]: §7's K&R calls.
 
 ## 11. Open questions
 
-None of its own; Q-4dS3-1 (`flight_aim`) and Q-4dS3-3 (state names) apply.
+None of its own; Q-4dS3-1 (`flight_aim`, P2-89: `(Vec3, Vec3)`) and Q-4dS3-3 (state
+names, P1-04: (P) into 4c-3's block) apply, both answered 2026-11-18. The flight memory's
+readers of this TU are listed with `fly.md` §3's Q-4d-7 evidence.
 
 ## 12. Checks
 

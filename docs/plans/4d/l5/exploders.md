@@ -253,8 +253,9 @@ ParticleWorld + SoundWorld + RngWorld + TimeWorld + DeferredWorld`.
 ## 11. Open questions
 
 - **Q-4dL5-14 (against 5-0 §5.3). The exploder API's names** (F15 to
-  F21, F37 to F41): 4d's to name; recommended as above. Assumed: so;
-  wave 5 calls them through `EffectsWorld`.
+  F21, F37 to F41): 4d's to name; recommended as above. Wave 5 calls
+  them through `EffectsWorld`.
+  **Answered (2026-11-18, P2-167):** L5's names (F15 to F21, F37 to F41) in 5-0 §5.3, with the target as `ActorIndex`.
 - **Q-4dL5-15 (against 4a g2, L1). The low nine bits of +0x6C**
   (`unk6C_0`; 4a's bit table: bits 8..0 of `ActorIds`, "not read, first
   toucher"). L5 uses them three ways: the skeleton's piece count (this
@@ -262,7 +263,7 @@ ParticleWorld + SoundWorld + RngWorld + TimeWorld + DeferredWorld`.
   (unit 8). Recommended: one neutral view on `ActorIds`,
   `kind_value()` / `set_kind_value(u16)` (nine bits, the setter keeps
   the other bits), each kind naming its use in a local accessor.
-  Assumed: so.
+  **Settled (2026-11-18, P3-19):** §E, Q-5c6-7 (a): the ids word's low nine bits are a neutral field of 4a (`kind_value()` / `set_kind_value(u16)`, the other bits kept), each kind wrapping it in a private view.
 
 ## 12. Checks
 

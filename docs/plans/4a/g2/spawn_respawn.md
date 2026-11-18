@@ -2,6 +2,13 @@
 
 > **PROGRESS NOTE (group 2; a resumed run starts here)**
 >
+> - **Answers applied (2026-11-18):** P2-09 (`set_bounce_angle`,
+>   `bounce_is_fresh`, `spawn_bouncing`'s `angle`), P2-13 (`map_record`,
+>   `map_level` typed), P4-01 (the local block's `velocity` and `gravity`
+>   views; the deferred queue's timing confirmed; `CubeProp`'s and
+>   `NodeProp`'s views in `props.md`), P4-05 (L1's `prop_ends`,
+>   `prop_selector` map onto `props.md`'s views), P4-08; Q-4dL7-10.
+>   Open: none of the catalog's. `cargo check` clean.
 > - **State (2026-11-15):** all four plans of the group are written:
 >   this file, `props.md`, `registry.md`, `autospawn_snapshot.md`. The
 >   declarations are in `workers/p4a/g2/src` and `cargo check` is clean.
@@ -189,7 +196,7 @@ All compiled in `workers/p4a/g2/src/{kind, respawn, spawn, population}.rs`.
 | Offset | Field | Type | Replaces | Evidence |
 |---|---|---|---|---|
 | 0x14 | `collision_filter` | `u32` | `unknown_14[0..4]` | the constructor stores a constant; the respawn sets one bit; every reader passes the word as the filter of a collision cast (`func_800BEF00`, `func_800C6A7C`, `func_800BF340`: group 1's floor probes and 11 kinds). The filter's bits are `world::spatial`'s: the word stays a `u32` until 4b types it |
-| 0x18 | `local` | `[u8; 0x20]` | `unknown_14[4..0x24]` | **Q-4a-3 settled from the C: 0x20 bytes.** Kinds use +0x34 as their own state (`ch/quiz.c` a state number, `ch/klungo.c` a speed, `ch/linkpipefan.c` through `actorData[7]`, 12 more), and `core2/1EE4270.c` reads +0x2C and +0x34 as one sub-struct. The constructor's float zero at +0x34 clears the block's last four bytes. There is no `unknown_34` |
+| 0x18 | `local` | `[u8; 0x20]` | `unknown_14[4..0x24]` | **Q-4a-3 settled from the C: 0x20 bytes.** Kinds use +0x34 as their own state (`ch/quiz.c` a state number, `ch/klungo.c` a speed, `ch/linkpipefan.c` through `actorData[7]`, 12 more), and `core2/1EE4270.c` reads +0x2C and +0x34 as one sub-struct. The constructor's float zero at +0x34 clears the block's last four bytes. There is no `unknown_34`. Neutral views of the block for `move_actor` (P4-01, Q-4dT1-13): `velocity()` / `set_velocity` (+0x28, block +0x10, `Vec3`) and `gravity()` / `set_gravity` (+0x34, block +0x1C, `f32`); a kind with other uses of the bytes reads them through its own view |
 | 0x3C | `partner` | `Option<MarkerId>` | `unknown_3c` | a second actor's marker that a kind keeps (`ch/boxingglove.c`, `ch/dino/switches.c`, `ch/gobi/hailfire.c`; tested for NULL: O4). The snapshot clears it (first toucher) |
 
 `Actor::LOCAL_SIZE: usize = 0x20`. The adapter's `model` changes with the
@@ -301,6 +308,12 @@ pub trait DeferredWorld: ActorWorld {
 }
 ```
 
+- **When the queue runs (P4-01, Q-4dT1-10, confirmed from the C):**
+  `func_800123BC` (`core1/1E29B60.c:175` to `:178`) calls
+  `func_800A7D84`, the frame's draw `func_800A7840`, then `end_frame`
+  (F55), whose flush (`core2/1E7F4D0.c:68`) runs the calls: a call
+  queued during the actors' updates runs in the same frame, after the
+  draw.
 - The storage is the original's block: 22 calls that keep their bytes
   after a flush, and words a push does not write keep theirs (O10: the
   oracle compares the block, and the bytes do not follow from other
@@ -438,7 +451,7 @@ One-line contracts beyond the tables:
 | F61 | `chbaddiesetup_entrypoint_7` | `spawn_here<W>(world, spawn: &SpawnAt)` | ported | C54 | fixed |
 | F62 | `chbaddiesetup_entrypoint_8` | `spawn_at_words<W>(world, words: &[u32])` (a `DeferredHook`: id, x, y, z as integers) | ported | C54 | fixed (Q-g2-9) |
 | F63 | `chbaddiesetup_entrypoint_9` | `spawn_bounced<W: PhysicsWorld>(world, spawn: &SpawnAt)` | ported | C55 | fixed |
-| F64 | `chbaddiesetup_entrypoint_10` | `spawn_bouncing<W: PhysicsWorld>(world, spawn: &SpawnAt, speed: f32)` | ported | C55 | fixed (interface plan) |
+| F64 | `chbaddiesetup_entrypoint_10` | `spawn_bouncing<W: PhysicsWorld>(world, spawn: &SpawnAt, angle: f32)` (P2-09: the bounce's spawn angle) | ported | C55 | fixed (interface plan) |
 
 - F60 panics for more than six words. It stores the hook, the words given
   and the count, and leaves the call's other words alone.
@@ -457,7 +470,7 @@ CubeProps`, `population: Population`; `ActorWorld` gets
 | `SpatialWorld` | `node_range`, `node_range_mut`, `prop_range`, `prop_range_mut`, `plain_node_count_mut` | the cube's two ranges and `func_800BE5C4` (`props.md` §5.3) |
 | | `node_by_placement(&mut self, placement: u32) -> Option<NodePropRef>` | `gccubesearch_17` with a NULL cube output |
 | | `node_and_cube_by_placement(&mut self, placement: u32) -> Option<(NodePropRef, CubeRef)>` | `gccubesearch_17` with the output |
-| | `nearest_prop`, `props_near` | `gccubesearch_9`, `_16`: group 3 fixes the signatures (Q-g2-2) |
+| | `nearest_prop`, `props_near` | `gccubesearch_9`, `_16`: group 3 fixes the signatures (Q-g2-2); 4b-1's `GridWorld` now declares them as `props_with_id` (9) and `nearest_prop(origin, kind, radius)` (16) (P2-141, the 4a interface plan §15) |
 | | `init_zone_bounds`, `free_zone_bounds`, `register_cube_zones`, `spawn_placed_actors`, `finish_cube_setup` | `func_800CB9B4`, `func_800CB9D8`, `func_800BDD00`, `func_800BDCB8`, `func_800BDCDC` |
 | `PathWorld` | `find_path_through(&IntVec3, &IntVec3) -> i32`, `find_path_at(&IntVec3) -> i32` | `glsplinefind_4`, `_2` |
 | | `acquire_path_follower(&mut self, actor: ActorIndex)` | `func_8010556C` |
@@ -465,7 +478,7 @@ CubeProps`, `population: Population`; `ActorWorld` gets
 | | `path_parameter(&mut self, path: i32, point: &Vec3) -> f32` | `func_800D7520`, then `func_800C82CC` on its result |
 | | `path_follower_state`, `restore_path_follower` | `autospawn_snapshot.md` |
 | `ProgressWorld` | `progress_flag(&mut self, flag: GameFlag) -> bool`, `set_progress_flag(&mut self, flag: GameFlag, on: bool)` | `func_800DA298`; `func_800DA544` (on) and `func_800DA524` (off) |
-| `PhysicsWorld` | `set_bounce_speed(speed: f32)`, `spawn_with_bounce(actor_id: ActorId, position: &Vec3)` | `chbounce_2`, `chbounce_6` |
+| `PhysicsWorld` | `set_bounce_angle(angle: f32)` (P2-09, was `set_bounce_speed`), `bounce_is_fresh() -> bool`, `spawn_with_bounce(actor_id: ActorId, position: &Vec3)` | `chbounce_2`, `chbounce_10`, `chbounce_6` |
 | `SceneWorld` | `map_light_state(&mut self) -> i32`, `current_level(&mut self) -> u8`, `restore_map_state(map: MapId)`, `init_draw_lists`, `free_draw_lists` | `func_800BF8E4`, `D_8012762C`, `cosectionstor_4`, `func_800EB70C`, `func_800EB750` |
 | `SessionWorld` | `population_suppressed(&mut self) -> bool` | `func_8001E204` (Q-g2-11) |
 | `CollectiblesWorld` (new) | `register_map_collectibles(&mut self)` | `gccollectDll_4` |

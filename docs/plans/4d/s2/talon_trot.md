@@ -262,10 +262,16 @@ passes 80 lines.
   `states::talon_trot::talon_trot_walk_enter` / `_exit` (public) through
   a `PlayerStatesWorld` method they ask for; (b) S2 adds those methods
   now. Recommendation (a) (no S2 caller needs them). Assumed (a).
+  **Answered (2026-11-18, P2-168):** (a); wave 5's descriptor owners decide
+  whether the slot is a call, and ask for a `PlayerStatesWorld` method if it
+  is; S2 adds nothing now.
 - **Q-4dS2-7. Interrupt code names (N4)**: 4c-3 declares the
   `InterruptId` constants (answers.md §8 lists the codes); S2 proposes
   three. Not blocking (the port may use the raw codes in the constants'
   place until 4c-3 names them).
+  **Answered (2026-11-18, P1-04):** accepted as provisional (P) names
+  (`END_TROT`, `END_TROT_REPLY`, `CLAMBER_WALL`, N4); they go into 4c-3's
+  `InterruptId` block with S2's first ported unit, so no raw code stands in.
 
 - **Q-4dS2-10. Sessions over a trait** (against §5.3's form "the class
   test is 4c's `StateMachine::previous_is` / `next_is` with the class
@@ -275,6 +281,9 @@ passes 80 lines.
   `StateTraits` and keep §5.3's session names; (b) the interface widens
   the form's wording. Recommendation (a) with (b) as a one-line note in
   §5.3. Assumed (a).
+  **Answered (2026-11-18, P2-119):** (a); the sessions use 4c-3's
+  `previous_has` / `next_has` with `StateTraits`, and the 4d interface adds
+  a one-line note to §5.3.
 
 Demands of this unit (also in U1 §11's list): on 4c-3 the state names
 (N2) and the three interrupt codes (N4); on 4c-2 a constant for flag

@@ -201,12 +201,13 @@ three halfwords, in the C's order in each).
   `bt_game_core::actors::framework`; (b) the world implements the two
   pairs of block methods of `FurnaceWorld` (as declared); (c) move the
   two kinds to `bt_game_content`. Recommend (a), with (b) meanwhile.
-  Blocks T4, T8, F2–F20. Assumed (b).
+  Blocks T4, T8, F2–F20.
+  **Answered (2026-11-18, P1-17):** (a): `KindEntry`, `KindDataRef` and the block accessors move to `bt_game_core::actors::framework` (beside `KindBlock`) and `bt_game_content::kind` re-exports them; the core exposes a list of its kinds for the registry (5-0 §3.8); `FurnaceWorld`'s block methods (b) are the stand-in until then; +0x58 gets 4a's neutral accessor (P3-19), which the furnace names `kind_countdown` locally.
 - **Q-4dL6-13 (demand on the owner of `SurfaceFlags`, 4c).** Two floor
   bits have no name: the bouncy floor (0x8000, `bounce.md` F4) and the
   hot floor (0x08000000, H2). Propose `SurfaceFlags::BOUNCY` and
-  `SurfaceFlags::HOT`. Blocks bounce F4, H2. Assumed: the raw bits with a
-  comment.
+  `SurfaceFlags::HOT`. Blocks bounce F4, H2.
+  **Answered (2026-11-18, P2-29):** 4b-1, which declares `SurfaceFlags` (interface T11), names all the bits, with `BOUNCY` (P) and `HOT` (P) as proposed here; bounce F4 and H2 use the names.
 
 ## 12. Checks
 

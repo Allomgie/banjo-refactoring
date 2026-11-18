@@ -226,9 +226,9 @@ ported over H4; none split, deferred or dropped. Signatures compiled in
 | `_bamotor_entrypoint_1`, `_2` | `PlayerInputWorld::rumble` with 4c-2's `RumbleRequest` variants of `request` and `force` (R-up: the interface has the door of ep1 only, `rumble_fading`; ep2 has none, 4c-2 F19) | 4 |
 | `_badust_entrypoint_5`, `_9` | `puff_low(angle, 230)`, `puff_cycle` (4c-5 dust) | 2 |
 | `func_800909CC`, `_90A2C`, `func_800951B4` | `start_sequence(IDLE)`, `stop_sequence` (R-up); `EyeBlink::open_eyes` | 4, 1 |
-| `func_80092AD8`; `func_800E0AF0`, `_E0AFC` | `AppearanceWorld::model_bone_overrides` (R-up; 4c-5 `model.md` F9); `BoneOverrides::set_weight`, `add(OverrideKind::Rotation, bone, 1, (angle, 0, 0))` (`bt_render`, reached through 4a's `ModelRenderWorld`, R-lower) | 4 |
+| `func_80092AD8`; `func_800E0AF0`, `_E0AFC` | `AppearanceWorld::model_bone_overrides` (R-up; 4c-5 `model.md` F9); 4a's existing `ModelRenderWorld::set_bone_override_weight(overrides, 1)` and `add_bone_override(Some(overrides), OverrideKind::Rotation, bone, 1, (angle, 0, 0))` on the list's `BoneOverridesRef` (P2-36; part A's round 2: nothing new in 4a) | 4 |
 | `func_800E1610`, `_E144C` | `CameraWorld::start_shake_at(ShakeAxis::UP, …)` (4b); `set_shake_decay(shake, 0.86)` (R-up on 4b `CameraWorld`; `Shakes::set_decay`) | 4 |
-| `func_801013A8` | `SpatialWorld::send_message_around(position, message, argument) -> i32` (R-up on 4b `world::spatial`; nobody names it: stage F Q-F4 deferred it) | 4 |
+| `func_801013A8` | `GridWorld::send_message_around(position, message, argument) -> i32` (R-up on 4b `world::spatial`; nobody names it: stage F Q-F4 deferred it) | 4 |
 | `func_800DB9B0` | `CutsceneWorld::in_cutscene` (4c interface row 1201) | 4 |
 | `_babounce_entrypoint_3`, `_4`, `_5`, `_9` | `end_knockback`, `start_knockback(mode)`, `play_knockback_animation(0x147, 0.69)`, `knockback_done` (R-up, as stony) | 4 |
 | `_basudie_entrypoint_3`, `_5`, `_6`; `_bsdrone_entrypoint_0` to `_2`; `_bsrest_entrypoint_13`, `_14`, `_16`, `_20` | `PlayerStatesWorld::start_death_with_camera`, `update_death`, `leave_death`; `drone_enter`, `drone_update`, `drone_exit`; `state_after_rest`, `leave_rest`, `enter_rest`, `update_rest` (S1 `die.md`, `rest.md`) | 4 |
@@ -251,7 +251,12 @@ site). Two blocks repeat inside the TUs and become H9 (stride, cues).
 - **The single `set_state`** at each update's end, `next` overwritten in
   the original's order (G1/stony §7).
 - **H5's undefined local** is a `match` with a panicking `_` arm (Q-4dT3-7)
-  whose message names both originals; H6 has a `_ => next` arm.
+  whose message names both originals, and a DEVIATIONS row marked as a
+  glitch candidate (P1-22) stating `CASE_CHECKS_W4.md`'s reachability: the
+  zone is 0 to 2 at every call (H5 runs only from the walk and run
+  updates, inside the session's three zones), not reached as traced; the
+  residue is a walk or run update in the frame the session is entered
+  (not observed in the C). H6 has a `_ => next` arm.
 - **The fallback hook of L3** is a `StateHook<W>` parameter (the original
   passes a function address); the two callers pass `answer_interrupt_hook`'s
   thin form and `drone_interrupt_hook`.
@@ -309,19 +314,23 @@ site). Two blocks repeat inside the TUs and become H9 (stride, cues).
 
 - **Q-4dT3-6 (demands on 4b and 4a, R-up).** `CameraWorld::set_zoom_scales(player,
   flat, height)` and `set_shake_decay(shake, decay)` (4b g3);
-  `SpatialWorld::send_message_around(position: &Vec3, message: Message,
+  `GridWorld::send_message_around(position: &Vec3, message: Message,
   argument: i32) -> i32` (4b `world::spatial`, stage F's `func_801013A8`;
   also called by S5's first person, T1's van and `bs/babykaz`); 4a's
   `ModelRenderWorld` access to a model's `BoneOverrides` by
   `BoneOverridesRef`. Recommended: the owners add them under these names.
+  **Answered (2026-11-18, P2-36):** T3's `GridWorld::send_message_around(position, message, argument) -> i32` in 4b-1's `world::spatial` (T1 and S5 use it); `set_zoom_scales`, `set_shake_decay` go to 4b-3 and the `BoneOverrides` access to 4a.
+  4a's form (part A, round 2): the existing `ModelRenderWorld::set_bone_override_weight` and `add_bone_override` on the `BoneOverridesRef` (C23's row in §5; `submarine_component.md` C13).
 - **Q-4dT3-7 (DEVIATIONS, O5).** H5 reads an undefined local for a stick
   zone outside 0 to 2. The session sets zone 2's upper end to 1.0 and the
   stick's distance is at most 1 (4c-2's stick), so the zone should never
   be 3 or 4; the port panics there with a DEVIATIONS row. Recommended:
   accept.
+  **Answered (2026-11-18, P1-22):** the panic with a unique message and a DEVIATIONS row marked as a glitch candidate; the case check finds the zone 0 to 2 at every call, not reached as traced (§7).
 - **Q-4dT3-8 (to S1).** The small death (C15, C12) is a near copy of
   `bs/die.c`'s first death and its dust ring; not merged (different
   groups, 4d §6.3 did not list the pair). Recommended: note only.
+  **Settled (2026-11-18, P3-26):** a note for the author's list; not merged.
 - Further names: N3 to N5 join Q-4dT3-4; N1, N2 join Q-4dT3-3.
 
 ## 12. Checks

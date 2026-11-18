@@ -88,6 +88,9 @@ pub struct Triggers {
     pub kinds_present: BitFieldBuffer,
     /// `D_8011AA10` (ROM content, seven rows; loaded at start-up by `bt_game`).
     pub marker_kinds: Vec<TriggerMarkerRow>,
+    /// NEW [P4-04: Q-4dL8-15; R-1.10, filled by the loader]: L8's player
+    /// control zone's tables (the two points, the three sound scripts).
+    pub zone_tables: ZoneTables,
 }
 
 /// F1 [fixed, 4b]. The state trait.
@@ -189,8 +192,9 @@ pub trait TriggerDispatch:
 
 /// NEW in `CheatWorld` (the leaf `code_chamber`; stand-in trait here).
 pub trait CodeChamber {
-    /// `_chcoderoombits_entrypoint_1`.
-    fn code_chamber_hit(&mut self, node: NodePropRef, marker: MarkerId);
+    /// `_chcoderoombits_entrypoint_1` (L4's `code_chamber_hit(world, hit)`;
+    /// the original's first argument is unused and dropped: P4-04, Q-4dL4-23).
+    fn code_chamber_hit(&mut self, hit: i32);
 }
 
 /// F3 [fixed, 4b]. Lets a marker set off the triggers it touches: nothing
@@ -363,6 +367,9 @@ selector (`of`), one handler per variant, each a single up-call.
   Q-4b1-8.
 - **The frame's test as "fired this frame":** the original compares with
   the frame before; a node touched twice in one frame fires twice.
+
+- **`code_chamber_hit(node, marker)`:** the original's first argument is
+  unused; L4's `code_chamber_hit(hit)` (P4-04, Q-4dL4-23).
 
 ## 11. Open questions
 

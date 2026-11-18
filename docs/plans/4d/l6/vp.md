@@ -218,7 +218,8 @@ order).
   parse of the section's groups and records. Options: (a) `bt_assets`
   parses the section (T1–T3 move there); (b) the game crate parses it
   from the bytes (against R-4.8). Recommend (a). Blocks T1–T3, F2, F5.
-  Assumed (a), the types as declared here.
+  The types as declared here.
+  **Answered (2026-11-18, P2-24):** (a): `bt_assets::model::vpl` parses the section into typed records (T1 to T3 move there), and `VertexSectionWorld` hands them out.
 - **Q-4dL6-10. The work copy as state.** The module's block holds a
   work area of the largest group's vertices, written at the start of each
   group's apply and read only within it. It is scratch by use, but it is
@@ -226,7 +227,8 @@ order).
   field `work` (the adapter maps it); (b) a local, and the adapter
   derives the bytes from the last group's result (O10). (b) is exact
   only if the last group's work equals what the adapter can recompute.
-  Recommend (a). Blocks T13. Assumed (a).
+  Recommend (a). Blocks T13.
+  **Answered (2026-11-18, P2-134):** (a): a field `work`, which the adapter maps.
 
 ## 12. Checks
 

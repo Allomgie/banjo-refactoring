@@ -119,7 +119,8 @@ N3 **death camera** (L1's), **death time** (timer 9), **announce** (C2), **trigg
   the speed at 0 (the countdown stops).
 - Stubs: `set_state`, `signal_death`, `broadcast`, the party's, `current_dialog`, the
   camera's (4b-3, L1), the letterbox, `answer_interrupt_later`; PSW methods for choke-die and
-  crash-out. Levels 1 to 3 run (Q-4dS1-1).
+  crash-out. Levels 1 to 3 run (Q-4dS1-1, P1-01: the callee overlays named in the
+  specification's `overlays`, runner I20, allowed by `"<overlay>:*"`).
 
 ## 10. Considered and rejected
 
@@ -131,8 +132,11 @@ N3 **death camera** (L1's), **death time** (timer 9), **announce** (C2), **trigg
 ## 11. Open questions
 
 - **Q-4dS1-5:** the names N1 for 0x41, 0x102, 0x103 (proposed to 4c-3). Assumed as written.
+  **Answered (2026-11-18, P1-04):** accepted as provisional (P); `DIE`, `DIE_LANDING`,
+  `DIE_FALLING` go into 4c-3's `StateId` block with S1's first ported unit.
 
 ## 12. Checks
 
 Brief §10 ticked; 36 functions once; stop points and wraps filled; O9 case named for C3; no
-table values; declarations compile (`src/die.rs`). Not checked: none beyond Q-4dS1-1.
+table values; declarations compile (`src/die.rs`). Not checked: nothing (Q-4dS1-1 answered by
+P1-01).

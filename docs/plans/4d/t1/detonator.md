@@ -34,6 +34,17 @@
 > - **Unit questions added since U3:** Q-4dT1-13, 14 (`washing_machine.md`),
 >   Q-4dT1-15, 16 (`snowball.md`).
 > - **Next:** the final answer.
+> - **Answers applied (2026-11-18):** Q-4dT1-1 (P1-02, against the planner:
+>   G2's byte views call `StateScratch::byte`/`set_byte`), -2 (P4-08), -3
+>   (P1-04), -4 and -15 (P1-05: the owners declare the flags, options and
+>   traits as (P); `FUSE_LIGHT` stays a module constant), -5 (P2-18), -6
+>   (P1-11), -7 (P2-36: `GridWorld::send_message_around`), -8 (P4-17), -9
+>   (P3-19), -10 and -13 (P4-01), -11 and -16 (P2-122), -12 and -14
+>   (P2-169). Open: none.
+> - **Round 2 (2026-11-18):** part A's requests (P4-01): 4a's queue timing confirmed
+>   (`van.md` §3, §11) and the laundry's `velocity` / `gravity` views
+>   (`washing_machine.md` §2 C19, §3, §11; crate doc of `spawn_laundry`); the crate's
+>   interface copies brought to the interface's new forms. Open: none.
 
 ## 1. Summary
 
@@ -60,11 +71,12 @@ the session, the interrupt and the detonation request of this unit.
   Option<Self>`, `None` running no arm (the original's `switch` has no
   `default`); a phase setter takes the enum and stores `phase as u32`
   where the original stores. As T3 G1.
-- **G2 (fixed form) [O3].** A byte of the scratch has a getter and a
-  setter, `fn <name>(scratch: &StateScratch) -> u8` and `fn
-  set_<name>(scratch: &mut StateScratch, value: u8)`, big-endian in its
-  word (+0x160 is the top byte of `words[1]`). T3's Q-4dT3-1 option (a);
-  T1 adds its cases there (Q-4dT1-1) rather than asking again.
+- **G2 (fixed form) [O3; P1-02].** A byte of the scratch has a getter and
+  a setter, `fn <name>(scratch: &StateScratch) -> u8` and `fn
+  set_<name>(scratch: &mut StateScratch, value: u8)`, each one line over
+  4c-3's `StateScratch::byte(index)` / `set_byte(index, value)`, the index
+  counted from +0x15C (+0x160 is index 4); the byte order lives in 4c-3
+  only (Q-4dT1-1, P1-02; the shift-and-mask form in §10).
 - **G3 (fixed) [D].** A float passed as its bit pattern through a K&R or
   `int` parameter (`0x3FC00000` as an `int`) is the float the pattern
   stands for; the port writes the decimal literal when it is exact
@@ -172,8 +184,8 @@ stopping inputs none reachable (O9: literal inputs).
 | +0x164 word | the scratch | view `target` (T4) |
 | +0x168, +0x169, +0x16A bytes | the scratch | byte views `target_pending`, `reach_frames`, `unread_byte` (T3) |
 | +0x16C, +0x170 floats | the scratch | views `spin_speed` / `landing_speed` (one float, two uses), `drawn_yaw` (T5) |
-| player flag 0x32 | 4c-2's flag word | `PlayerFlagId::DETONATING` (P; Q-4dT1-4) |
-| step timer 2 | 4c-3's step timers | `StepTimerId::FUSE_LIGHT` (P; Q-4dT1-4) |
+| player flag 0x32 | 4c-2's flag word | `PlayerFlagId::DETONATING` (P), declared by 4c-2 (Q-4dT1-4, P1-05: T1 writes it) |
+| step timer 2 | 4c-3's step timers | the module constant `FUSE_LIGHT: StepTimerId` (Q-4dT1-4, P1-05: a per-family meaning of a shared timer) |
 | `D_808023F8` … `D_808025CC` (eleven hook tables) | tables of functions | the getters' `match` (R-hook) |
 | `D_80802230` (sound script), `D_8080223C` … `D_80802504` (nine particle scripts) | ROM content | `SoundScriptRef` / `ParticleScriptRef` constants by symbol (G10) |
 
@@ -286,7 +298,7 @@ other plans list only callees not here.
 | `func_8009C000`, `func_8009BFE4`, `func_8009BF5C`; `baroll_*` | `Pitch::reset_rate`, `set_rate`, `set_ideal`; `Roll::set_ideal`, `set_angular_velocity`, `reset_angular_velocity` | 1 |
 | `bastick_*` | `Stick::zone`, `zone_position`, `push_zone`, `pop_zone`, `set_zone_max`, `distance`; `PlayerInputWorld::stick_angle_in_view` | 1 / 4 |
 | `bakey_pressed`, `bakey_released` | `Buttons::pressed`, `released` | 1 |
-| `bainput_should_enter_first_person`, `_badrone_entrypoint_24`, `_25`, `_28` | `Player::first_person_requested`; `StateMachineWorld::request_drone(DroneRequest::Look / Slide / Transform)` | 2 / 4 |
+| `bainput_should_enter_first_person`, `_badrone_entrypoint_24`, `_25`, `_28` | `Player::slip_requested`; `StateMachineWorld::request_drone(DroneRequest::Look / Slide / Transform)` | 2 / 4 |
 | `player_isStable`, `player_inWater`, `func_8008DF8C`, `func_8008DD04` | `Player::is_stable`, `in_water`, `about_to_land(0x82)`, `is_falling_far` | 2 |
 | `baphysics_*`, `func_8009BB24`, `func_8009BB5C`, `func_8009BC34`, `func_8009BC5C` | `Physics::set_target_speed`, `target_speed`, `set_target_yaw`, `set_horizontal_velocity`, `set_vertical_velocity`, `vertical_velocity`, `set_gravity`, `set_terminal_velocity`, `velocity`, `horizontal_speed`, `reset_fall_limits`, `set_target_yaw`; `MovementWorld::reset_gravity`, `reset_terminal_velocity` (R-up) | 1 / 4 |
 | `yaw_*` | `Yaw::get`, `ideal`, `set_ideal`, `apply_ideal`, `set_velocity_bounded`, `set_update_type` | 1 |
@@ -351,9 +363,9 @@ effects (F13) are five small functions; no data-driven interpreter.
 |---|---|---|
 | N1 | states (proposed to 4c-3, G8) | `DETONATOR_DIE` 0x104, `DETONATOR_DRONE` 0x105, `DETONATOR_FALL` 0x106, `DETONATOR_JUMP` 0x107, `DETONATOR_HOP` 0x108, `DETONATOR_KNOCKBACK` 0x109, `DETONATOR_BOUNCE` 0x10A, `DETONATOR_REST` 0x10B, `DETONATOR_IDLE` 0x10C, `DETONATOR_DETONATE_AT_TARGET` 0x10D, `DETONATOR_DETONATE` 0x10E (U2 names 0x63, 0x64, 0x10F to 0x111) |
 | N2 | vocabulary | **detonate** (the self-detonation 0x10E: costs one health, needs two), **target** (the actor that asked by interrupt 0x42), **fuse light** (step timer 2 and the pulsing tint), **blast reach** (hit sphere 1 widened for a few frames), **hop** (the detonator's walk) |
-| N3 | interrupt 0x42; messages 6, 5 | `InterruptId::DETONATE_AT_TARGET`; `TARGET_STAND_POINT: Message`, `TARGET_DETONATE: Message` (P; the receivers are wave 5's: Q-4dT1-5) |
+| N3 | interrupt 0x42; messages 6, 5 | `InterruptId::DETONATE_AT_TARGET`; `Message::TARGET_STAND_POINT`, `Message::TARGET_DETONATE` (P), in stage F's `Message` (Q-4dT1-5, P2-18; the wave-5 receivers use them) |
 | N4 | sounds 0x504, 0x413, 0x693, 0x3F0; track 0xF; `D_80802230` | `IGNITE_SOUND`, `BLAST_SOUND`, `DEATH_SOUND`, `HOP_SOUND`, `DENIED_JINGLE`, `FUSE_SOUND` (P) |
-| N5 | flag 0x32, step timer 2 | `PlayerFlagId::DETONATING` (P), `StepTimerId::FUSE_LIGHT` (P) (Q-4dT1-4) |
+| N5 | flag 0x32, step timer 2 | `PlayerFlagId::DETONATING` (P, 4c-2 declares), module constant `FUSE_LIGHT: StepTimerId` (Q-4dT1-4, P1-05) |
 | N6 | pulse fields; ep1, ep3, ep4 | `descending`, `period`, `value`; `fraction`, `restart`, `step` |
 | N7 | animations 0xE2, 0xE3, 0xE5, 0xE6, 0xE9 | `HOP_ANIMATION`, `DETONATE_AT_ANIMATION`, `IDLE_ANIMATION`, `DETONATE_ANIMATION`, `KNOCKBACK_ANIMATION` (`AssetId` constants, P) |
 
@@ -387,12 +399,18 @@ effects (F13) are five small functions; no data-driven interpreter.
 - **`target` as `MarkerId` without `Option`:** the session stores 0 and
   the interrupt can store a null marker; the read panics where the
   original reads through null (C24).
+- **G2's per-family shift-and-mask byte views** (big-endian in the word;
+  the planner's Q-4dT1-1 (a)): rejected by P1-02 (4c-3's `byte` /
+  `set_byte`).
+- **`DETONATING` as a module constant** (the planner's Q-4dT1-4):
+  rejected by P1-05 (the flag's writer names it; 4c-2 declares it).
 
 ## 11. Open questions (ids Q-4dT1-…; the group's)
 
 - **Q-4dT1-1 (joins Q-4dT3-1).** Byte views of the scratch: T1 has bytes
   at +0x160, +0x168, +0x169, +0x16A (this unit), +0x15C to +0x15F (U3,
   U4). Assumed: T3's option (a), G2.
+  **Answered (2026-11-18, P1-02):** against the planner: 4c-3 adds `StateScratch::byte(index)` / `set_byte(index, value)` with the byte order written once; G2's views call them (the shift-and-mask form in §10).
 - **Q-4dT1-2 (demands on 4c, R-up).** The "(R-up)" rows of §5 "Calls"
   and those of U2 to U5: 4c-4 `MovementWorld::{reset_gravity,
   reset_terminal_velocity, start_goto}`, `PlayerCollisionWorld::{start_knockback,
@@ -404,18 +422,22 @@ effects (F13) are five small functions; no data-driven interpreter.
   settle_steps, step, step_variant, impact_shake}`,
   `AppearanceWorld::{start_sequence, stop_sequence}`; 4b `CameraWorld::move_towards`.
   Recommended: the owners add them (4c §5.1's naming). Assumed: as written.
+  **Answered (2026-11-18, P4-08):** each 4c owner adds the R-up methods under the proposed names (4c §5.1).
 - **Q-4dT1-3 (to 4c-3).** The state names N1 of each unit (G8).
   Recommended: accept.
+  **Answered (2026-11-18, P1-04):** the N1 names accepted as (P); into 4c-3's block with the group's first ported unit.
 - **Q-4dT1-4.** Provisional names: player flag 0x32 `DETONATING` (set while
   the blast reach is wide; read by 4c-6's attack classifier?), step timer 2
   `FUSE_LIGHT` (this family's use; other families use timer 2 otherwise:
   the name is per family, so a constant in the module, not in 4c-3).
   Recommended: module constants; 4c-2 names 0x32 if it reads it.
+  **Answered (2026-11-18, P1-05):** 4c-2 declares flag 0x32 as `PlayerFlagId::DETONATING` (P) (T1 writes it); `FUSE_LIGHT` stays a module constant (a per-family meaning of a shared step timer).
 - **Q-4dT1-5 (to wave 5).** The detonator's protocol with its targets:
   interrupt 0x42 (sender: the target, with its marker), message 6 (the
   target answers with its stand point in the reply vector), message 5
   (with the player's slot: detonate). The receivers are wave 5's actors.
   Recommended: wave 5 uses the constants N3 from this module.
+  **Answered (2026-11-18, P2-18):** (a): the two message names go into stage F's `Message` as (P) and the wave-5 receivers use them (N3); the interrupt 0x42 stays the module's constant (G8).
 
 ## 12. Checks
 

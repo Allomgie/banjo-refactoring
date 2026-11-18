@@ -34,7 +34,8 @@ Exceptions: none (O6, O7). F3 keeps its order: origin, state, reply.
 
 - **T1 [fixed O1, O3]** views `flap_queued` (+0x15C), `wing_whack_queued` (+0x15D),
   `set_queued(flap, wing_whack)`; writers store 0 and 1, readers test non-zero. They
-  need byte access to `StateScratch` (Q-4dS3-5).
+  read and write through 4c-3's `StateScratch::byte(0)`, `byte(1)` / `set_byte`
+  (Q-4dS3-5, P1-02).
 - Looked for existing types: 4c-3 `types.rs`, `decl.rs` (`StateTraits::KAZOOIE_GLIDE`,
   `InterruptId::PUSHED_FROM_POINT` exist and are used), 4c-4 flight.
 
@@ -117,6 +118,10 @@ repeated blocks beyond F5.
   sound handle +0x160). Options: (a) `byte(index)`/`set_byte(index, value)` on
   `StateScratch` with the original's byte order; (b) each family converts the word
   itself. Recommendation: (a). Assumption: (a).
+  **Answered (2026-11-18, P1-02):** this plan's (a); 4c-3 adds `StateScratch::byte(index)`
+  and `set_byte(index, value)` with the original's byte order written once there, and S3's
+  byte views (T1 here, `swim_underwater` T2, the wading boots' sound) name the bytes
+  through them.
 
 ## 12. Checks
 

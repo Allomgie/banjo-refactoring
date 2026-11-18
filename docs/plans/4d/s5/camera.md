@@ -84,7 +84,10 @@ world double. The [D] items: C2's argumentless `player_pane`, C3's word.
 
 ## 11. Open questions
 
-None of its own (group questions in `first_person.md`).
+None of its own (group questions in `first_person.md`). E2 (C3) reads the memory
+through `set_fov_target` and is not shown to run inside the session: a glitch
+candidate (Q-4dS5-7, P2-80: the family-view panic with a DEVIATIONS row,
+`first_person.md` §3 and §9).
 
 ## 12. Checks
 

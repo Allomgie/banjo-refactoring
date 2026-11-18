@@ -44,7 +44,7 @@ effect" is the block's `MagicEffect`.
 | C10 | `sumumbofx_entrypoint_6`; 4d, wave 5 (4) | the sparkles `first..last`, the effect's position | C9; per sparkle: C8; the elevation + the first speed, over `max_height`: 0 and, unless mode 1 or 2, size 0.25; the angle + the second speed (0 above 359); the point at the angle and `radius`, its height the elevation, + the centre; a rotation: turned by it (`rotate_xyz`); an offset: added; fade < 1: C6; after the loop: an offset is copied to the effect's position | **the range**: outside `0..count` the original reads past the block (O5: panic "magic sparkle range outside the effect"; the source: the callers' literals against their counts) | – | none | `first`/`last` at 0 and `count`; the rotation and the offset none and some | – | – |
 | C11 | `sumumbofx_entrypoint_7`; C27, 4d, wave 5 | as C10 | C9; per sparkle: C8; the elevation + 0.15 × the first speed, above 359 brought down by 360s and, unless mode 1 or 2, size 0.25; the angle + 0.3 × the second speed (0 above 359); the point on the sphere (`bt_core`, elevation, angle, `radius`); then as C10 | as C10 | – | none | as C10 | – | – |
 | C12 | `sumumbofx_entrypoint_8`; C29, 4d, wave 5 | writes `drawn` 1 | the sprite of `sprite` (`func_800D674C`); bt_render's sprite batch: the mode, begin, the option, per sparkle with size > 0.005 one billboard at its position with its size, the alpha from the intensity; end | **the alpha's conversion** (`truncate_to_i32` of intensity × 127 + 128) | – | none | size 0.005 and above | the sprite batch's calls (logged) | – |
-| C13 | `sumumbofx_entrypoint_9`; 4d mumbo, wave 5 (8) | tint, mode, times, distance fade | none for tint −1; the factor by mode (1: the time's remap up, 0 and 3: 1, 2: down); distance fade: the main player's camera position (`func_800F54E4`, `func_800F5A00`), the squared distance to the fade centre: below near: as is, above far: 0, else × the remap; `tint_active_scissor(scissor, strength × factor, colour)` | none | `scissor` passed as it comes | none | each mode; the distance at near², far² and between | – | – |
+| C13 | `sumumbofx_entrypoint_9`; 4d mumbo, wave 5 (8) | tint, mode, times, distance fade | none for tint −1; the factor by mode (1: the time's remap up, 0 and 3: 1, 2: down); distance fade: the main player's camera position (`func_800F54E4`, `func_800F5A00`), the squared distance to the fade centre: below near: as is, above far: 0, else × the remap; `tint_active_scissor(gfx, strength × factor, colour)` (bt_render's writes the caller's display list) | none | – | none | each mode; the distance at near², far² and between | – | – |
 | C14 | `sumumbofx_entrypoint_14`; C27, 4d, wave 5 (all) | intensity, dirty, drawn, music mode, time left | mode 2/1: intensity = 1 − C9 / C9 and dirty when it changed; drawn and intensity > 0.1 and music mode 2: the volume (1, or by distance as C13 with the fade centre) and the Mumbo track's volume fade (`func_800FCAE0`); drawn = 0; the time left counted down (`bt_core::time`); dirty: cleared, a light: C16 | **the volume's conversion** (`truncate_to_i32` of intensity × 20000 × scale) | – | none | intensity at 0.1; each mode; the distance bands | – | – |
 | C15 | `sumumbofx_entrypoint_15` to `_18`; C25, C27, 4d, wave 5 | the mode (keeping the dirty bit), time left and duration | C20 | none | – | none | each of the four | the mode byte (adapter composes the mode and the dirty bit) | – |
 | C16 | `func_80800F8C_sumumbofx`; C14, C18 | the light colour, intensity | the colour's blend from black (`lerp_int_rgb`); the light's colour (`func_800C8E84`) | none | – | none | intensity 0 and 1 | – | – |
@@ -137,7 +137,7 @@ lie before any store of their result.
 | F10 | `sumumbofx_entrypoint_6` | `EffectsWorld::update_magic_column(effect, max_height, radius, first: i32, last: i32, centre, offset: Option<&Vec3>, rotation: Option<&Vec3>)` (Q-4dL5-9) | ported | C10 | fixed |
 | F11 | `sumumbofx_entrypoint_7` | `EffectsWorld::update_magic_sphere(effect, radius, first, last, centre, offset: Option<&Vec3>, rotation: Option<&Vec3>)` (Q-4dL5-9) | ported | C11 | fixed |
 | F12 | `sumumbofx_entrypoint_8` | `EffectsWorld::draw_magic_effect(effect, gfx: &mut DisplayList)` | ported | C12 | fixed |
-| F13 | `sumumbofx_entrypoint_9` | `EffectsWorld::apply_magic_tint(effect, scissor: i32)` | ported | C13 | fixed |
+| F13 | `sumumbofx_entrypoint_9` | `EffectsWorld::apply_magic_tint(effect, gfx: &mut DisplayList)` (Q-4dL5-10) | ported | C13 | fixed |
 | F14 | `sumumbofx_entrypoint_14` | `EffectsWorld::update_magic_effect(effect)` | ported | C14 | fixed |
 | F15 | `sumumbofx_entrypoint_17`, `_15`, `_16`, `_18` | `EffectsWorld::{begin_magic_steady, begin_magic_fade_in, begin_magic_fade_out, begin_magic_held}(effect, duration)` (the interface's `begin_magic_mode_0..3`, their (P)); one private `MagicEffect::begin_mode` | ported (4) | C15 | fixed |
 | F16 | `func_80800F8C_sumumbofx` | private `update_light_colour(world, effect)` | ported | C16 | fixed |
@@ -200,7 +200,7 @@ bands), and C27's `follow_owner(world, actor)` and one arm per state.
 | N3: the modes 0 to 3 | `Steady`, `FadeIn`, `FadeOut`, `Held` |
 | N4: `chjujubagfx` | the spell bag (`spell_bag_entry`) |
 | N5: the last argument of entries 6 and 7 | `rotation` (Euler angles for `rotate_xyz`) |
-| N6: entry 9's argument | `scissor` (it goes to `tint_active_scissor`) |
+| N6: entry 9's argument | `gfx` (the caller's display list, which `tint_active_scissor` writes; Q-4dL5-10) |
 | N7: `chnewmumbo_entrypoint_0` | `NpcMumboWorld::npc_mumbo_bag_point` |
 
 ## 9. For the specification and the adapter
@@ -243,16 +243,19 @@ bands), and C27's `follow_owner(world, actor)` and one arm per state.
   rotation (Euler angles) that turns each sparkle's point; the interface
   has `out: &mut Vec3` and `argument: i32`. Recommended: `rotation:
   Option<&Vec3>` for both, and `offset: Option<&Vec3>` (the C tests both
-  for NULL). Assumed: so.
+  for NULL).
+  **Answered (2026-11-18, P2-110):** `rotation: Option<&Vec3>` and `offset: Option<&Vec3>` for both; the interface F8 is corrected.
 - **Q-4dL5-10 (against the interface F8). `set_tint`'s colour and
   `apply_magic_tint`'s argument.** The colour is an integer RGB vector
   (`IntRgb`, copied as such), the argument a scissor handed to
   `tint_active_scissor`. Recommended: `set_tint(TintStrength, &IntRgb)`,
-  `apply_magic_tint(effect, scissor: i32)`. Assumed: so.
+  `apply_magic_tint(effect, scissor: i32)`.
+  **Answered (2026-11-18, P2-111):** `set_tint(TintStrength, &IntRgb)` and `apply_magic_tint(effect, gfx: &mut DisplayList)`: bt_render's `tint_active_scissor` takes `list: &mut DisplayList` (checked in `crates/bt-render/src/effects/tint.rs`), so the word is the caller's display list.
 - **Q-4dL5-11 (against 5-0 / wave 5). `chnewmumbo_entrypoint_0` as an
   up-call.** Recommended: `NpcMumboWorld::npc_mumbo_bag_point(mumbo) ->
   Vec3` (R-up; the callee copies a vector of the NPC's local block).
-  Assumed: so; wave 5's Mumbo implements it.
+  Wave 5's Mumbo implements it.
+  **Answered (2026-11-18, P1-16):** one trait per callee module (R-up): `NpcMumboWorld::npc_mumbo_bag_point`, implemented by wave 5's Mumbo.
 
 ## 12. Checks
 

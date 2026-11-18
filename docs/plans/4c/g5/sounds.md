@@ -42,7 +42,7 @@ Unless a row says otherwise: no stop point, no wrap. Random draws are by
 | C15 | `_baalarm_entrypoint_3` (EW row 1136), `func_80800294_baalarm`; 4d, group 6 | the alarm's source, `active` | nothing unless active; the player's position; under a second: a beep whenever the time changed; else the first beep time (from five seconds down, the gaps shrinking by a remap) that lies between the two times: its sound (two alternate), play; the policy set (the source stopped first if the policy changes) | the beep times are a float loop of the C; compares are `<=` and `<` [thresholds] | times at a beep's edge (equal to it, one ulp off), at one second; equal times; inactive |
 | C16 | `_bacough_entrypoint_1`, `_2` (free), `_3` (init), `_4` (EW row 1137; group 3) | the cough | the component switch 9 (off for OFF; on for ON, the wait restarted) | the low byte of the state [O2] | 0, 1, 2, another |
 | C17 | `_bacough_entrypoint_5` (update) | the cough | while ON and the player is noticeable (`is_noticeable`): the frame's delta; at the wait's end, the transformation's cough at a random pitch and a random next wait | draws: pitch, wait | the wait at its end |
-| C18 | `_bashake_entrypoint_0`, `_1`; 4d, `footsteps` | – | the player's position, `start_shake_at` (4b group 3, axis 0); `_0` then the rumble (`rumble_fading`, Q-4c5-15) | a strength outside 0–4 or a duration outside 0–5 reads beside the tables: panics [O5: the callers pass literals, Q-4c5-10; DEVIATIONS] | each strength and duration |
+| C18 | `_bashake_entrypoint_0`, `_1`; 4d, `footsteps` | – | the player's position, `start_shake_at` (4b group 3, axis 0); `_0` then the rumble (`rumble(player, RumbleRequest::Fading { start, end, duration })`, the three floats as they come; Q-4c5-15, P1-09) | a strength outside 0–4 or a duration outside 0–5 reads beside the tables: panics [O5: the callers pass literals, Q-4c5-10; DEVIATIONS] | each strength and duration |
 
 Exceptions: O6 — C9 returns the pair. O7 — C8 is the original's helper
 for the ten voice and effect functions; the private `play_on_step_source`
@@ -179,12 +179,13 @@ The group's rules: §0.4. This unit:
   reference must express a blob and an offset (T-W7 is provisional, 4a's
   to define). Assumed: the recommendation in the declaration; the EW
   method's form follows the answer.
+  **Answered (2026-11-18, P2-73, P2-97):** typed: `start_source(world, player, source: Option<SourceId>, script: SoundScriptRef) -> SourceId`, `SourceId` being `bt_audio::sfx::SourceId`; the script reference as blob plus offset (T-W7).
 - **Q-4c5-15. `rumble_fading`'s third parameter (row 1009; with group
   2's Q-4c2-2).** The motor passes three floats (start, end, time) to
   `bt_input`; the row types the third `fade: i32`. Recommended: `(player,
-  start: f32, end: f32, time: f32)`. Assumed: C18 calls the row as it is,
-  with the third float's bits (`to_bits`), as group 2's door converts
-  back.
+  start: f32, end: f32, time: f32)`.
+  (The assumption of a door taking the third float's bits is void: P1-09.)
+  **Answered (2026-11-18, P1-09):** one `rumble(world, player, RumbleRequest)`; `_bamotor_entrypoint_1` is `RumbleRequest::Fading` with `f32` fields (4c-2's F19 confirms it); the door `rumble_fading` goes.
 
 ## 12. Checks
 

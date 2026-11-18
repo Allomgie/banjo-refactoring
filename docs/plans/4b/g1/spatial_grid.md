@@ -165,9 +165,9 @@ pub struct GridLayout {
     pub cube_count: i32,
 }
 
-/// T5 [provisional: the leaf `lifecycle` (4d, L7) names the type]. The reader of a map's set-up file.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub struct MapSetupRef(pub u32);
+/// T5 [P4-04: Q-4dL7-6]: the reader of a map's set-up file is
+/// `bt_assets::level::stream::Reader` (`&mut Reader`; `MapSetupRef` dropped).
+pub use bt_assets::level::stream::Reader;
 
 // ---------------------------------------------------------------- state
 
@@ -205,6 +205,25 @@ pub trait SpatialState: Sized {
 /// added by R-up]. What the rest of the core asks of the cube grid, the
 /// prop search and their leaves.
 pub trait GridWorld: Sized {
+    // NEW [P4-04: Q-4dL7-8, Q-4dL7-56; R-up, names (P) until P4-16's list]:
+    // L7 `prop_search`'s functions that 4c, 4d and wave 5 call.
+    /// `_gccubesearch_entrypoint_15` (L7 F5).
+    fn prop_with_id_and_value_nearby(&mut self, id: i32, value: u32, position: &Vec3) -> Option<NodePropRef>;
+    /// `_gccubesearch_entrypoint_7`, `_9` (L7 F14, F16).
+    fn props_with_ids(&mut self, ids: &[i32], found: &mut Vec<NodePropRef>, max: i32) -> i32;
+    fn props_with_id(&mut self, id: i32, found: &mut Vec<NodePropRef>, max: i32) -> i32;
+    /// `_gccubesearch_entrypoint_10` (L7 F17).
+    fn count_props_with_id_below(&mut self, id: i32, limit: u32) -> i32;
+    /// `_gccubesearch_entrypoint_12`, `_13` (L7 F20, F21).
+    fn nearest_prop_position_by_id(&mut self, id: i32, reference: &Vec3) -> Option<Vec3>;
+    fn nearest_prop_position_by_id_flat(&mut self, id: i32, reference: &Vec3) -> Option<Vec3>;
+    /// `_gccubesearch_entrypoint_16`, `_17` (L7 F22, F23).
+    fn nearest_prop(&mut self, origin: &IntVec3, kind: SearchKind, radius: u32) -> Option<FoundProp>;
+    fn prop_with_value(&mut self, value: u32) -> Option<(NodePropRef, CubeRef)>;
+    /// NEW [P2-36: Q-4dT1-7, Q-4dT3-6; R-up]: `func_801013A8` (deferred by
+    /// stage F to `world::spatial`): sends a message to the props near a
+    /// point; T3's name and signature, used by T1, S5 and the clockwork.
+    fn send_message_around(&mut self, position: &Vec3, message: Message, argument: i32) -> i32;
     // 4b F22, the cube grid
     /// `func_800BD948` (committed).
     fn cube_id(&mut self, cube: CubeRef) -> i32;
@@ -249,8 +268,8 @@ pub trait GridWorld: Sized {
     /// `func_800BD594`.
     fn fill_draw_lists(&mut self, list: &mut DisplayList);
     /// `func_800BDC68`, `func_800BDC90`.
-    fn read_cubes(&mut self, setup: MapSetupRef);
-    fn read_cube_extras(&mut self, setup: MapSetupRef);
+    fn read_cubes(&mut self, setup: &mut Reader);
+    fn read_cube_extras(&mut self, setup: &mut Reader);
     /// `func_800BD64C`.
     fn clamped_cube_coordinates(&mut self, coordinates: &mut IntVec3, position: &Vec3);
     /// `func_800BDD24`: fills the state's list; the number of cubes found.
@@ -275,8 +294,8 @@ pub trait GridWorld: Sized {
     fn build_cube_grid(&mut self);
     fn free_cube_grid_storage(&mut self);
     /// `_gccubeDll_entrypoint_3`, `_4`.
-    fn read_cube_section(&mut self, setup: MapSetupRef);
-    fn read_cube_extra_section(&mut self, setup: MapSetupRef);
+    fn read_cube_section(&mut self, setup: &mut Reader);
+    fn read_cube_extra_section(&mut self, setup: &mut Reader);
     /// `_gccubeDll_entrypoint_0`, `_5`, `_6`.
     fn spawn_actors_in_cubes(&mut self);
     fn finish_cubes(&mut self);
@@ -400,11 +419,11 @@ pub fn free_cube_grid<W: GridWorld>(world: &mut W) { todo!() }
 
 /// F18 [fixed]. Reads the cubes' section of the set-up file (the leaf's step).
 #[doc(alias = "func_800BDC68")]
-pub fn read_cubes<W: GridWorld>(world: &mut W, setup: MapSetupRef) { todo!() }
+pub fn read_cubes<W: GridWorld>(world: &mut W, setup: &mut Reader) { todo!() }
 
 /// F19 [fixed]. Reads the cubes' second section (the leaf's step). [D]: `int` without a result.
 #[doc(alias = "func_800BDC90")]
-pub fn read_cube_extras<W: GridWorld>(world: &mut W, setup: MapSetupRef) { todo!() }
+pub fn read_cube_extras<W: GridWorld>(world: &mut W, setup: &mut Reader) { todo!() }
 
 /// F20 [fixed, 4b]. The leaf's three steps over the grid.
 #[doc(alias = "func_800BDCB8")]
@@ -521,12 +540,20 @@ calls nor ports (4b's `node_by_placement`, `node_and_cube_by_placement`,
 searches and `highest_prop_value`): they are `GridWorld`'s with the
 signatures of 4b §5.2.1 and 4d §5.2.1, but for `nearest_prop`'s result
 (Q-4b1-15).
+Since 2026-11-18 the trait declares the eight that 4c, 4d and wave 5
+call, with L7 `prop_search`'s signatures, (P) until P4-16's list
+(P4-04: Q-4dL7-8); `nearest_prop` is the one settled in 4a §15
+(P2-141). `send_message_around` (`func_801013A8`, P2-36) is T3's name
+and signature, used by T1, S5 and the clockwork; the 4d plans write it
+`SpatialWorld::send_message_around`, which is this trait after the split
+(Q-4b-4): the method is `GridWorld`'s, in `world::spatial` (part D's
+request, 2026-11-18).
 
 Catalogue entries: new `CubeRef`, `Cube` (aliases `GridCell`, `CellBE`,
 `CellD31`), `CubeGrid` (origin `D_80128410`; aliases `StructBD708`,
 `GridState`, `GridBE`, `GridD31`), `GridLayout`, `Spatial`,
 `NearestPropSearch` (origin `D_80132EA0`, alias `SearchEB8C0`),
-`SearchKind`, `FoundProp`, `MapSetupRef`.
+`SearchKind`, `FoundProp` (`MapSetupRef` dropped: P4-04).
 
 Every function of the mapping, once: the 36 items F3 to F38 (F20 is
 three functions, F30 is not used); dropped: `func_800BD600`,
@@ -638,6 +665,9 @@ more than 80 lines.
   props (4b T8).
 - **The layer counts as a `Vec` alone:** the count word is read by the
   test and cleared apart from the block.
+
+- **`MapSetupRef`, a provisional handle of the set-up file:** L7's reader
+  `&mut bt_assets::level::stream::Reader` (P4-04, Q-4dL7-6).
 
 ## 11. Open questions
 

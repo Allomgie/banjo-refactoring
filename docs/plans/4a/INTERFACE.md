@@ -2,6 +2,13 @@
 
 > **PROGRESS NOTE (keep current; a resumed run starts here)**
 >
+> - **Answers applied (2026-11-18):** §16 (it overrides §4 and §5 where they
+>   differ): P1-14 (`HitMatch`), P1-16, P1-17, P2-04 to P2-13, P2-36,
+>   P2-117, P3-19, P4-01, P4-05, P4-08; the rows of §4.1, §4.2, §4.5 and
+>   §5.4 they touch. Round 2: P4-08's marker bit (Q-4c6-20),
+>   APPLY_DECISIONS #9 (`bt_game::session` is stage F's tail), #16 and
+>   #21. Open: P2-115 (c) and the +0x50 write, which wait for the 4a plan
+>   check (#21, #16).
 > - **State (2026-11-15, second pass by the coordinator):** the plan is
 >   brought up to stage F as committed (port `af49620`: C1 to C4 done, §2)
 >   and the three `[thin]` parts of the first pass are closed: §4.2 (the bit
@@ -194,14 +201,14 @@ them raises a question against this plan.
 | 0x10 | `kind` | `Option<KindRef>` | F | stage F |
 | 0x14..0x17 | `unknown_14` | named by **2** | 2 | the constructor stores a word there; read by group 1's floor probes (`func_80104E78`, `func_80104F2C`, `func_80105010`), which pass it as the fourth argument of the floor cast `func_800BEF00` (a filter of the collision query): group 2 names it after that use, group 1 plans against the name (second pass) |
 | 0x18..0x33 | `local` | `[u8; 0x1C]` (Q-4a-3) | wave 5 | the kind's own state; the header's "cast this array to a struct"; about 40 kinds |
-| 0x34..0x37 | `unknown_34` | named by **2** | 2 | the constructor stores a float there; the header counts it to the local block (Q-4a-3) |
+| 0x34..0x37 | `unknown_34` | named by **2** | 2 | the constructor stores a float there; the header counts it to the local block (Q-4a-3; group 2: the block is 0x20 bytes, no `unknown_34`). The local block's neutral views `velocity` (+0x28) and `gravity` (+0x34) for `move_actor` (P4-01, Q-4dT1-13; §16) |
 | 0x38 | `scale` | `f32` | F (named, C4c); 1 ports the setter | header; `func_80102FDC` sets it; C4c reads it |
 | 0x3C..0x3F | `unknown_3c` | first toucher | – | the header types it as a marker pointer; no 4a use found |
 | 0x40 | `link` | `Option<MarkerId>` | F | the linked actor's marker; `func_800FFAB0`, the shadow |
 | 0x44 | `rotation` | `Vec3` (pitch, yaw, roll) | F (named, C3); 1 ports `core2/1EDC070.c` | `core2/1EDC070.c`; the manager copies it |
 | 0x50 | `target_pitch` | `f32` | 1 | `core2/1EDC070.c` |
 | 0x54 | `target_yaw` | `f32` | 1 | `core2/1EDC070.c`; the constructor sets it with the yaw |
-| 0x58..0x5B | `unknown_58` | first toucher | – | no 4a use found |
+| 0x58..0x5B | `timer` | `f32` | 5-0 (T25) | no 4a use found; 5-0 names the neutral field, kinds wrap it (P3-19, P1-17; §16) |
 | 0x5C | `health` | `[u8; 3]` | 3 | `func_80108F08`; the constructor fills it |
 | 0x5F | `unknown_5f` | named by **1** | 1 | the loop sound of `kit::audio`; O4 decides the type (one test for "none"?) |
 | 0x60 | `vertex_instance` | `Option<bt_render::model::vertex_instances::InstanceId>` | 1 | `func_80103508` / `func_8010381C`; 0 is "none" |
@@ -299,11 +306,11 @@ raw word, it names nothing).
 | lifecycle 0x64 | 17 | `pending_delete` (F, named) | F | the manager; the shadow tests it for the linked actor (`shad.c`, group 1, uses the view). The first pass's "bit 16 tested by the shadow" is not confirmed by the view: group 1 checks |
 | | 26 | `remove_hook_run` (F, named) | F | the manager |
 | | 29, 28..27 | the controller of a player-driven actor (`kit::joy`: one bit and a two-bit field) | 3 | `joy.c` |
-| | 23, 22 | single bits read by `kit::item_exchange` (`item.c`) | 3 | `item.c` |
+| | 23, 22 | single bits read by `kit::item_exchange` (`item.c`); bit 22 is also the throw's `thrown()` / `set_thrown(bool)` (P2-11: group 1's setter, the position read in the assembly of `bsthrow_entrypoint_1`; §16) | 3 (22: 1) | `item.c`, `bs/throw.c`, `ch/pickups.c` |
 | | 31, 30, 25, 24, 18 | set by the constructor from kind flags | R-bit | not decided on by a 4a view found |
 | ids 0x6C | 31..21 | `placement()` (the placement number) | 2 | the constructor, `kit::store` |
 | | 20..9 | `actor_id()` (F, named) | F | |
-| | 8..0 | not read | first toucher | |
+| | 8..0 | not read by 4a; 5-0's neutral accessor (P3-19, §E Q-5c6-7) | 5-0 | kinds (the glow's owner, the board) |
 | territory 0x70 | 31..25 | `territory_group()` (stored plus one, 0 none; the views call it "route") | 3 | `Dll.c`, `routeDll.c`; `kit::zone` tests the top byte for "no territory" |
 | | 15..10 | `kind_state()` | 2 | the constructor; kinds |
 | | 9..4 | `territory_volume()` (stored plus one; the views call it "node") | 3 | `Dll.c`, `routeDll.c` |
@@ -412,7 +419,7 @@ list; the fields declared here are the ones another group reads.
 | T7 | `NodeProp` (0x14 bytes, the header's `Prop`), `CubeProp` (0xC bytes, three packed words, O3), `PropRange`, `CubeProps` | `core2/1EC2FD0.c`, `D_80132DB0`, `D_80132DB4` | 2 | 3 (the area queries walk a cube's props), F (C4, `func_801013A8`) |
 | T8 | `TargetClass`, `TargetLists` (seven lists of markers, sorted by distance to the player, rebuilt each frame) | `core2/1EE4020.c` | 3 | 1, 2 (the constructor sets the class) |
 | T9 | `PlayerSense` (the main player's position and four words, the list of players in range with count and cursor) | `core2/1EE5DF0.c`, `D_80136F50` to `D_80136F8C` | 3 | 1, 2, F (the frame's refresh) |
-| T10 | `HitKind(i32)` (O2: newtype with constants; the hit table of `subsystems::combat` is indexed with it) | third argument of `func_80108F08` | 3 | 2 |
+| T10 | `HitMatch(i32)` (renamed from `HitKind`, P1-14: 4d's type, entry 4's result; O2: newtype with constants; the hit table of `subsystems::combat` is indexed with it) | third argument of `func_80108F08` | 3 | 2 |
 | T11 | `SpawnArgument(u32)` (what a spawner hands to the kind's spawn hook; Q-4a-6) and `SpawnHook<W>` | `func_80108C90`, descriptor +0x38 | 2 | 1, 3, wave 5 |
 | T12 | `DeferredCalls<W>` (the queue of calls made after the actor loop; 22 entries of a hook and up to six words, R-4.11: a full queue drops the call, as the original) | `ch/bad/diesetup.c`, the block of `core2/1E7F4D0.c` | 2 | 1, 3, wave 5 |
 | T13 | `Framework` | all the framework's globals | this plan | all |
@@ -610,7 +617,7 @@ the first pass is corrected: `func_800BEF00` is mapped to
 | `func_800C6A7C` | 1, 3 | `CollisionWorld` | group 3 names it (the hit path), group 1 plans against it |
 | `func_80105494`, `func_80105634` | 1, 2, F | `PathWorld` | `path_focus`, `release_path_follower` (committed); group 2's snapshot uses them |
 | `func_80105834` | 1, 2 | `PathWorld` | group 1 names it (the shadow) |
-| `chbounce_entrypoint_2` | 2, 3 | `PhysicsWorld` | `set_bounce_speed(speed: f32)`; group 2 (the deferred spawn wrapper) and group 3 plan against it |
+| `chbounce_entrypoint_2` | 2, 3 | `PhysicsWorld` | `set_bounce_angle(angle: f32)` (P2-09: the entry writes the bounce's spawn angle; was `set_bounce_speed`); `bounce_is_fresh() -> bool` (entry 10); group 2 (the deferred spawn wrapper) and group 3 plan against it |
 | `func_800DA298`, `func_800DA544` | 2, 3 | `ProgressWorld` | `progress_flag(flag) -> bool` and `set_progress_flag(flag, on)`: group 2 checks the two against `autobaddies.c` and fixes the flag's type (O2: the game's flag index) |
 | `gcsectionDll_entrypoint_3` | 2, 3 | `SceneWorld` (`world::manager` with `scene`, first pass) | `section_flag(section, flag) -> bool`; group 3 (`func_800EA068`) fixes it |
 | `func_800819B4` | 2, F | – | overlay residency: not ported (R-3.6); the caller keeps the bit and calls nothing |
@@ -748,7 +755,7 @@ plan, named in the row; the caller plans against the rest.
 | `subaddiefade_entrypoint_2`, `_5` | `Actor::start_fade_in(&mut self)`, `Actor::start_fade_out(&mut self)` | fade in: alpha 0 and fade state 1; fade out: fade state 3, the actor stays |
 | `subaddiefade_entrypoint_9` **[D]** | `Actor::tint_as(&self, out: &mut …)` | converts the tint (+0x98) for the vertex instance (`func_800F2EE0`); owner fixes the output type |
 | `subaddiefade_entrypoint_11` | `set_tint<W>(world, actor: ActorIndex, colour: &[f32; 3])` | stores the colour as the tint (`func_800F2F20`), or the overlay's fixed colour when territory bit 2 is set |
-| `subaddieaudioquick_entrypoint_2` | `play_one_shot<W: ActorWorld + SoundWorld>(world, actor: ActorIndex, position: &Vec3, sound: SoundDesc)` | makes a one-shot sound at the position (3D by territory bit 0) and plays it; `SoundDesc` (the original's descriptor word) is group 1's |
+| `subaddieaudioquick_entrypoint_2` | `play_one_shot<W: ActorWorld + SoundWorld>(world, actor: ActorIndex, position: Option<&Vec3>, sound: SoundDesc)` (P2-10: the freeze and shatter sounds pass none) | makes a one-shot sound at the position (3D by territory bit 0) and plays it; `SoundDesc` (the original's descriptor word) is group 1's |
 | `subaddievolume_entrypoint_0` | `surface_points<W>(world, actor: ActorIndex, points: &mut [Vec3], per_volume: i32, cursor: &mut i32) -> i32` | up to `points.len()` random points on the model's hit volumes, `per_volume` each; the cursor keeps the next volume between calls; returns the count (O6: the in-out cursor stays a `&mut`) |
 | `chbadshad_entrypoint_0` | `shadow::info<W: …>() -> ActorInfo<W>` | the shadow kind's descriptor (the overlay's static), registered by `bt_game` (§5.2) |
 
@@ -765,13 +772,13 @@ plan, named in the row; the caller plans against the rest.
 | `gsproplookup_entrypoint_0` | `prop_model(table: &PropModelTable, prop: &NodeProp) -> u16` | the model asset of the prop's type (its first halfword's high bits index a table of the overlay's data: R-1.10, a typed table loaded at run time) |
 | `gspropmarker_entrypoint_3` | `NodeProp::scale(&self) -> f32` | the parameter word's low 23 bits times 0.01; 0 is 1.0 |
 | `chbaddiesetup_entrypoint_0` to `_6` | `DeferredCalls::push(&mut self, hook: DeferredHook<W>, args: &[u32])` | queues a hook with up to six words; a full queue (22) drops the call (R-4.11); the original stores the count |
-| `chbaddiesetup_entrypoint_10` | `spawn_bouncing<W: PhysicsWorld>(world, spawn: &SpawnAt, speed: f32)` | not deferred: sets the bounce speed (`PhysicsWorld::set_bounce_speed`) and spawns through the bounce (`chbounce_entrypoint_6`); `SpawnAt` (actor id and a position of whole units) is group 2's |
+| `chbaddiesetup_entrypoint_10` | `spawn_bouncing<W: PhysicsWorld>(world, spawn: &SpawnAt, angle: f32)` | not deferred: sets the bounce's spawn angle (`PhysicsWorld::set_bounce_angle`, P2-09) and spawns through the bounce (`chbounce_entrypoint_6`); `SpawnAt` (actor id and a position of whole units) is group 2's |
 
 **Group 3, interaction**
 
 | Original | Rust item | Contract |
 |---|---|---|
-| `func_80108F08` | `apply_hit<W>(world: &mut W, victim: MarkerId, attacker: Option<MarkerId>, hit: HitKind)` | damage to one of the three health counters, knock-back, reactions, the drop on death; 122 lines: owner cuts it |
+| `func_80108F08` | `apply_hit<W>(world: &mut W, victim: MarkerId, attacker: Option<MarkerId>, hit: HitMatch)` (P1-14) | damage to one of the three health counters, knock-back, reactions, the drop on death; 122 lines: owner cuts it |
 | `func_8010A3E8`, `func_8010A40C` | `Actor::set_collision_scale(&mut self, scale: f32)`, `Actor::collision_scale(&self) -> f32` | 8.8 fixed point at +0x92; the setter's conversion can stop (O9: owner names the input) |
 | `func_8010A570`, `func_8010A590` (through `func_8010A5B0`) | `set_collidable<W>(world: &mut W, actor: ActorIndex, on: bool) -> bool` | clears or sets bit 9 of the marker's word +0x28 (C4's `collidable`) and returns the old value; the two entry points are the two values |
 | `func_8010A63C`, `func_8010A654`, `func_8010A698` | `set_prop_flag<W>(world, actor)`, `raise_prop_flag<W>(world, actor, set: bool) -> bool`, `prop_flag<W>(world, actor) -> bool` | bit 3 of the flags of the actor's marker's prop (`CubeProp`, group 2 names the bit's view; group 3 names these after it): set; return the old value and set it if `set` (never clears); read. Through `PendingFramework::cube_prop` until group 2's props are ported |
@@ -829,7 +836,7 @@ prose.
 | N21 | the map model's zone an actor stands in (actor +0x78, `gl/zone`) | **environment zone** | zone (alone), section |
 | N22 | the actor linked at +0x40 | **link**, the **linked actor** | parent, owner, child |
 | N23 | the kit's weak reference to another actor (`kit/link.c`) | **tracked actor** (`TrackedActor`); the module keeps the mapping's name `kit::link` | link, handle |
-| N24 | an attack reaching an actor | **hit** (`HitKind`, `apply_hit`); what it takes from **health** is **damage** | attack, collision |
+| N24 | an attack reaching an actor | **hit** (`HitMatch`, `apply_hit`); what it takes from **health** is **damage** | attack, collision |
 | N25 | a group of markers that something can aim at | **target class** (`TargetClass`) | class (alone), category, layer |
 | N26 | what the actors know of the players | **player sense** (`PlayerSense`); the player in slot 0 is the **main player** | cache, snapshot, perception |
 | N27 | the saved state of a map's actors (`su/baddie/store.c`) | **snapshot** | store, save |
@@ -874,7 +881,7 @@ animation controller, `baddie` → actor, `glid` → mesh effect, `ch` / `su`
 - **A generational `ActorLink`** (the mapping's note for `kit/link.c`):
   decision A1 has no generations; the tracked actor keeps the marker and
   its running number, as the original.
-- **An enum for `RespawnState`, `HitKind`, `Message`:** O2, the switches
+- **An enum for `RespawnState`, `HitMatch` (was `HitKind`), `Message`:** O2, the switches
   have other paths and the values pass through.
 - **One trait per group** (`BodyWorld`, `PopulationWorld`,
   `InteractionWorld`): groups are a planning unit, not a boundary of the
@@ -1168,3 +1175,95 @@ name a method of a trait into a 4b module differently, 4b's interface
 plan gives the one name, since the module is 4b's. `EngineWorld` (the
 lower crates' state, Q-g3-16) is not a 4b trait; its names are settled in
 the full plan check of 4a.
+
+## 16. Answers applied (2026-11-18) — overrides §4, §5 and §15 where they differ
+
+From the catalog `QUESTIONS_W4_OPUS.md` (the author accepted every
+recommendation); the groups' plans carry the details.
+
+- **P1-14 (Q-4dL9-1):** T10 is `HitMatch(i32)` (4d's type, entry 4's
+  result); `HitHook<W>`, `dispatch_hit` and `apply_hit` take it;
+  `HitKind` goes (`g3/damage_targets.md`).
+- **P1-16 (Q-4dL8-16):** `_subaddieaudioloop_entrypoint_4` stays with its
+  mapped owner, `kit::audio` (group 1); 4d calls it there, not through a
+  gargoyle or `TransitUpcalls` trait.
+- **P1-17, P3-19:** the actor's float at +0x58 is 5-0's `timer` (T25);
+  the ids word's bits 8..0, presentation bits 23..20 and lifecycle bits 19
+  and 20 are neutral fields with 5-0's accessors, each kind wraps them
+  (§E Q-5c6-7 (a)); presentation bit 5 waits for the 4a plan check
+  (Q-5b1-5). The kinds' items 5-0 declares move to
+  `bt_game_core::actors::framework` (a stage-F code item, record §5.2).
+- **P2-04 (Q-4c5-4):** `ModelRenderWorld::set_player_pre_draw_hook(hook:
+  fn(&mut Self, PlayerSlot), player: PlayerSlot)` beside
+  `set_pre_draw_hook` (`func_800DF47C` with a player).
+- **P2-05 (Q-4c5-5):** `PoseAccess: PoseBuffers` with `bone_pose_mut(&mut
+  self, pose: Self::Buffer) -> &mut BonePose`, implemented by the world
+  that implements `PoseBuffers`.
+- **P2-06 (Q-4dL5-3):** `ParticleWorld::run_particle_script(…) ->
+  EmitterId`; the porter confirms the value in the assembly.
+- **P2-07 (Q-4dL6-3):** `ModelRenderWorld::mesh_group_vertex_count`,
+  `run_leaf_kernel`, `visit_mesh`, `run_bounce_kernel` (`_glid_entrypoint_0`
+  to `_2` with L6's kernels).
+- **P2-08 (Q-4dL8-12):** `ActorFade::set_fade(&mut self, state: u32,
+  speed: f32)` (presentation bits 17..16, the fade's speed; progress 0).
+- **P2-09 (Q-4dL9-4):** `PhysicsWorld::set_bounce_angle(angle)` and
+  `bounce_is_fresh()`; `spawn_bouncing`'s parameter is `angle`.
+- **P2-10 (Q-4dL9-15):** `play_one_shot`'s `position: Option<&Vec3>`.
+- **P2-11 (Q-4dS2-13):** `LifecycleFlags::thrown()`, `set_thrown(bool)`
+  (P), bit 22 (the assembly of `bsthrow_entrypoint_1` sets bit 6 of byte
+  +0x65); `kit::item_exchange` reads the same bit.
+- **P2-12 (Q-4c4-18):** `HandlersRef::PLAYER`, the player's handler
+  table, registered by 4c-4 through `HandlerWorld` (a constant of stage
+  F's committed `HandlersRef`: record §5.2).
+- **P2-13 (Q-4dL7-10):** group 2's `map_record(map: MapId) ->
+  Option<MapRecordRef>` and `map_level(map: MapId) -> LevelId`, 4b-1's
+  forms.
+- **P2-36 (Q-4dT3-6):** a model's bone overrides are reached by
+  `BoneOverridesRef` through the existing `ModelRenderWorld::
+  set_bone_override_weight` and `add_bone_override` (`func_800E0AF0`,
+  `func_800E0AFC`); nothing new.
+- **P2-117 (Q-4dL9-10):** the homing record holds group 3's
+  `TrackedActor` (8 bytes) at +0x0C; no change to `TrackedActor`.
+- **P4-01:** `CustomHits<W>` with the three optional hooks
+  (`g3/search_links.md` T8); `follow_territory` and
+  `follow_territory_sliding` keep their signatures; `BodyState::taxi_flight:
+  TaxiFlight` (4c-6's type); `EngineWorld::screen_edges_mut()` and
+  `screen_edge_factor()` (`bt_render::camera::screen_edges`); `CubeProp`'s
+  frame, mirrored and offset views and `NodeLinks`' large, blocker, walls
+  and zone-kind views (`g2/props.md`); the sprite header's animation
+  reader `ModelWorld::sprite_animation(sprite) -> SpriteAnimation` (the
+  parser in `bt_assets::texture`: record §5.2); `Combat { hit_table:
+  HitTable }` as the state of `subsystems::combat`; the deferred queue
+  runs in the frame it was filled (below); the local block's `velocity`
+  and `gravity` views.
+- **P4-01, the deferred queue's timing (Q-4dT1-10):** confirmed from the
+  C. The frame's driver `func_800123BC` (`core1/1E29B60.c:175` to `:178`)
+  calls `func_800A7D84`, then `func_800A7840` (the frame's draw), then
+  `func_800A5D1C` (`end_frame`, group 2's F55), whose flush
+  (`core2/1E7F4D0.c:68`) runs the queued calls. A call queued during the
+  actors' updates runs at the end of the same frame, after the draw.
+- **P4-05 (Q-4dL1-50):** L1's `prop_ends` is `_gspropctrl_entrypoint_13`,
+  group 2's `NodeParameter::low()` (bits 22..0 of +0x0C); its
+  `prop_selector` is `NodeProp::id` (+0x08). Both are read through
+  `CubeProps::node` (F70).
+- **P4-08:** 4c-6's prop frame bits are `CubePropFlags::frame()` above.
+- **P4-08 (Q-4c6-20), round 2:** the marker's bit that 4c-6 reads at
+  byte +0x2A, mask 0x04 (proposed `hidden`) is bit 10 of the word at
+  +0x28: stage F's `MarkerPacked::touches_triggers()` (a move sets off
+  the triggers it touches); its setter `set_touches_triggers(bool)` (P)
+  is a stage-F code item (record §5.2). The collidable switch's off form
+  `func_8010A590` is group 3's `set_collidable(world, actor, false)`
+  (F16); the prop sweep `func_800CD820` is 4b-2's `first_marker_on_sweep`.
+- **APPLY_DECISIONS #9 (P2-14):** `bt_game::session` (`SessionWorld`) is
+  stage F's tail, a code item of the porting session; 4a declares none of
+  it.
+- **APPLY_DECISIONS #21 (P2-115 (c), Q-4dL8-18):** what the actor-index
+  bits of a player's marker hold: the 4a plan check reads the player
+  marker's constructor (4c-4's) and names the field here; until then L8's
+  R2 compares the numbers as they are.
+- **APPLY_DECISIONS #16 (Q-4dL8-23):** L8's player-control zone keeps its
+  rule in the actor's word +0x50 (stage F's target pitch) as
+  `ZoneLocal::rule`; the 4a plan check looks for a framework write of
+  +0x50 on that kind (the alternative update `func_80105834`, the
+  rotation); if it finds one, the word becomes a private view.
+

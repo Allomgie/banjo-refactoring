@@ -41,11 +41,11 @@ its own.
 | C6 | `func_80800458` (C7 ep1, C11 leave) | `torpedoes` | for each slot in order: `Some(m)` → stage F `send_to_marker(m, message, slot as i32)` | – | the slot word (+0x184) is the player's slot | the replies dropped |
 | C7 | `basub_entrypoint_1` (U4 C9) | – | C6 with `DETONATE` (5) | – | – | – |
 | C8 | `basub_entrypoint_2`, `_3` (U4 C6, C9) | boost | `boost_speed()`: `boost_left > 0` ? `boost_speed` : 0. `start_boost(speed, duration)`: not `boost_left > 0` → `boost_speed := speed`, `boost_left := duration`, `boost_duration := boost_left` (the original reloads the block between: one value) | – | – | – |
-| C9 | `basub_entrypoint_7` (deferred by C10), `basub_entrypoint_8` (U4 C9) | `queued`, `queue_window`, `torpedoes` | `queue_torpedo()`: `torpedo_count + queued < 10` → `queued + 1`, `queue_window := 0.35`; the caller's argument not read. `fire_torpedo(words)`: the player of `words[0]` (`Players::get`); `muzzle := bone_position(5)`, **[D] `found` := the muzzle is not the zero vector** (the callee is `void`; the caller tests the `$v0` its last callee, `func_800EEF24`, left: a component ≠ 0.0; −0.0 counts as zero; checked in the assembly), `PlayerModel::byte_18() ≠ 0`; both → `aim := player_point(5)` (4c-? `func_800F3BD0`), `velocity := set_direction(−Pitch::get(), Yaw::get(), torpedo_speed)`; else `(aim, velocity) := shot_ray()`, `set_length(velocity, 100)`, `muzzle := aim + velocity`, `set_length(velocity, torpedo_speed)`, `pulse_egg_cursor`; `queued − 1` (wrapping); `track_torpedo(U6 spawn_torpedo(muzzle, aim, velocity, Some(torpedo_gone), slot, water_height()))` | `queued − 1` wraps | `words[1]` not read; the slot word from C10 | the two `bone_position` paths |
+| C9 | `basub_entrypoint_7` (deferred by C10), `basub_entrypoint_8` (U4 C9) | `queued`, `queue_window`, `torpedoes` | `queue_torpedo()`: `torpedo_count + queued < 10` → `queued + 1`, `queue_window := 0.35`; the caller's argument not read. `fire_torpedo(words)`: the player of `words[0]` (`Players::get`); `muzzle := bone_position(5)`, **[D] `found` := the muzzle is not the zero vector** (the callee is `void`; the caller tests the `$v0` its last callee, `func_800EEF24`, left: a component ≠ 0.0; −0.0 counts as zero; checked in the assembly), `PlayerModel::shown_in_own_view() ≠ 0` (4c-5, the old `byte_18`; P4-12); both → `aim := PlayerWorld::anchor_position(player, AnchorId(5))` (`func_800F3BD0`; P4-12), `velocity := set_direction(−Pitch::get(), Yaw::get(), torpedo_speed)`; else `(aim, velocity) := shot_ray()`, `set_length(velocity, 100)`, `muzzle := aim + velocity`, `set_length(velocity, torpedo_speed)`, `pulse_egg_cursor`; `queued − 1` (wrapping); `track_torpedo(U6 spawn_torpedo(muzzle, aim, velocity, Some(torpedo_gone), slot, water_height()))` | `queued − 1` wraps | `words[1]` not read; the slot word from C10 | the two `bone_position` paths |
 | C10 | `func_80800834` (C2) | – | `pos[3] := 0`; the position; `play_pooled_sound(0xB, −1, position, LAUNCH_SOUND)`; `defer(fire_torpedo, [slot, 0])` (the float's bits) | – | – | `D_80800C24` by symbol |
 | C11 | `basub_entrypoint_9` (U4 leave), `_10` (U4 enter) | all | leave: C6(`OWNER_GONE`, 0x2C), `finish_source(engine_source)`, `engine_source := 0`, `Wobble::clear`. Enter: `Wobble::stop` [G4], C3, `boost_speed := 0`, `boost_duration := 0`, `boost_left := boost_duration`, `engine_source := start_source(0, ENGINE_SOUND)` (4c-5, its result's low byte), `engine_pitch := 1`, `fin_target := 0`, `fin_angle := fin_target`, `ping_cooldown`, `propeller_angle`, `propeller_speed` := 0, C5's clear, C14(false) | the source's byte | – | `D_80800C30` by symbol |
 | C12 | `basub_entrypoint_11`, `_12`, `_13` (U4 C6, C13) | `engine_pitch`, `fin_target`, `propeller_speed` | stores; `_12` [D] `int` without `return` (G5) | – | – | – |
-| C13 | `basub_entrypoint_14` (U4 C12, every frame) | all but the torpedoes | `dt`; the model's bone overrides: `set_weight(1)`; `countdown_step(&mut boost_left, dt)`; `ping_cooldown −= min(dt, ping_cooldown)`; `propeller_angle += propeller_speed × dt` (no normalisation); `add(0x2A, 1, (0, 0, propeller_angle))`; `fin_angle := approach(fin_angle, fin_target, 450 × dt)`; `add(0x41, 1, (fin_angle, 0, 0))`, `add(0x43, …)`; the position; source `set_position`, `set_positional_flag(0)`, `set_positional(0)`, `set_pitch(engine_pitch)`, `play`; C4 | – | – | the source calls by their stubs |
+| C13 | `basub_entrypoint_14` (U4 C12, every frame) | all but the torpedoes | `dt`; the model's bone overrides (4a `ModelRenderWorld::set_bone_override_weight`, `add_bone_override` on the `BoneOverridesRef`, P2-36): `set_weight(1)`; `countdown_step(&mut boost_left, dt)`; `ping_cooldown −= min(dt, ping_cooldown)`; `propeller_angle += propeller_speed × dt` (no normalisation); `add(0x2A, 1, (0, 0, propeller_angle))`; `fin_angle := approach(fin_angle, fin_target, 450 × dt)`; `add(0x41, 1, (fin_angle, 0, 0))`, `add(0x43, …)`; the position; source `set_position`, `set_positional_flag(0)`, `set_positional(0)`, `set_pitch(engine_pitch)`, `play`; C4 | – | – | the source calls by their stubs |
 | C14 | `basub_entrypoint_15` (U4 C3 with `word(0) != 0`, C11 with false) | the burst's tuning | fast: `torpedo_speed := 3000`, `burst_size := 6`, `burst_delay := 0.8`, `shot_interval := 0.28`; else 1500, 3, 0.8, 0.28. [D] `int` without `return` | – | O5: the parameter is only tested `≠ 0`; the callers' values are a word and a literal | – |
 | C15 | `basub_entrypoint_4` (deferred by C16), `_5` (U4 C9) | `ping_cooldown` | ping: `ping_cooldown == 0` → 3, `play_sound(0x52A, 1, 0x7FFF)`, `defer(spawn_ping_later, [slot])`. `spawn_ping_later(words)`: the player of `words[0]`, U7 `spawn_sonar_ping(its slot word)` (the result dropped) | – | the cooldown compared `== 0.0` (C13 lands on 0 exactly: `min`) | – |
 | C16 | `basub_entrypoint_6` (U6's owner callback) | `torpedoes` | the player of `argument`; `DETONATE` → `marker_position(torpedo)` (4c `func_8008F880`, O6), `play_pooled_sound(6, −1, position, BLAST_SOUND)`; `RECALLED` (0x78) nothing; then `untrack_torpedo(torpedo)` for every message. [D] `int` without `return` | – | the message any | `D_80800C10` by symbol |
@@ -128,7 +128,7 @@ size).
 | Original | Rust | Level |
 |---|---|---|
 | `func_800F53D0` | `Players::get(slot)` (4c, without a range test) | 1 |
-| `func_80092CDC`, `func_80092EB0`, `func_800F3BD0` | `bone_position` (4c `AppearanceWorld`), `PlayerModel::byte_18`, the player's point 5 (4c api C6: `player_point(anchor)`; R-up if 4c's trait lacks it) | 4 / 1 |
+| `func_80092CDC`, `func_80092EB0`, `func_800F3BD0` | `bone_position` (4c `AppearanceWorld`), `PlayerModel::shown_in_own_view` (the old `byte_18`; `PlayerWorld::model_shown_in_own_view(player)` is the same byte through the api), `PlayerWorld::anchor_position(player, AnchorId(5))` (P4-12, part B's round 2) | 4 / 1 |
 | `func_8009BFCC`, `yaw_get` | `Pitch::get`, `Yaw::get` | 1 |
 | `_baeggfire_entrypoint_3`, `_baeggcursor_entrypoint_8` | `AbilitiesWorld::shot_ray`, `pulse_egg_cursor` (4c-6) | 4 |
 | `_chtorpedo_entrypoint_0`, `_chping_entrypoint_0` | U6 `spawn_torpedo`, U7 `spawn_sonar_ping` | own |
@@ -138,7 +138,7 @@ size).
 | `func_8009D454`, `func_8009DB04` | `start_source`, `play_sound` (4c-5) | 4 |
 | `func_800C2FDC`, `func_800C35E8`, `func_800C33DC`, `func_800C368C`, `func_800C31DC`, `func_800C3BDC` | `bt_audio::sfx`: `finish`, `set_position`, `set_positional_flag`, `set_positional`, `set_pitch`, `play` (through 4a's `SoundWorld`; R-up for the methods it lacks) | 4 |
 | `_bawobble_entrypoint_2`, `_3` | `Wobble::clear`, `stop` (4c-5 `pose.md` F9) | 1 |
-| `func_80092AD8`, `func_800E0AF0`, `func_800E0AFC` | `model_bone_overrides` (4c-5); `BoneOverrides::set_weight`, `add` (`bt_render`) | 4 / lib |
+| `func_80092AD8`, `func_800E0AF0`, `func_800E0AFC` | `model_bone_overrides` (4c-5); 4a's existing `ModelRenderWorld::set_bone_override_weight`, `add_bone_override` on the `BoneOverridesRef` (P2-36; part A's round 2) | 4 |
 | `func_8009C128`, `func_800964DC` | `PlayerPosition::get`, `water_height` (4c-4) | 1 |
 | `func_800D8FF8`, `func_800F1574`, `func_800F15F8`, `func_800EEC30`, `func_800EF368`, `func_800EE780` | `frame_time`; `bt_core`: `time::countdown_step`, `scalar::approach`, `vec3::set_direction`, `set_length`, `add` | 4 / – |
 
@@ -193,10 +193,13 @@ function (C13, 30 lines of C).
   bytes +0x54 to +0x68 differently (`sequence_timer`, `unknown_58`,
   `unknown_68`); this plan names all fields (L1). Recommended: the
   interface takes §4.
+  **Answered (2026-11-18, P2-124):** the interface takes this plan's §4.
 - **Q-4dT3-13 (to 4c-5, 4c api).** The player's point 5
   (`func_800F3BD0`) and `PlayerModel::byte_18` as callable methods for
   4d (bee T2 and this unit call them). Recommended: 4c adds them to
   `AppearanceWorld` if missing.
+  **Answered (2026-11-18, P4-12):** 4c-5 adds point 5 and `PlayerModel::byte_18` to `AppearanceWorld` if missing.
+  4c's names (part B, round 2): the point 5 is `PlayerWorld::anchor_position(player, AnchorId(5))`, the byte `PlayerModel::shown_in_own_view` (`PlayerWorld::model_shown_in_own_view` through the api); C9 and §5's calls table use them.
 
 ## 12. Checks
 

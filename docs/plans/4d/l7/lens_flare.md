@@ -146,18 +146,22 @@ N1 (4b's): `map_has_lens_flare`. N2 (P): `lens_flare_info`,
 
 - **Q-4dL7-40 (the auto-spawn's call).** `chlensflare_entrypoint_0` is
   called by `actors::framework::auto_spawn` (`su/autobaddies`) through
-  `SceneWorld::map_has_lens_flare` (4b-1's name): assumed so.
+  `SceneWorld::map_has_lens_flare` (4b-1's name).
+  **Answered (2026-11-18, P2-138):** accepted: the lens flare through `SceneWorld`.
 - **Q-4dL7-41 (against 4a: the actor's byte +0x50 and bit 20 of
   +0x64).** The flare keeps its probe in the actor's byte +0x50 (inside
   4a's placeholder `unknown_50`) and reads and clears lifecycle bit 20.
-  Demand on 4a: name both (R-bit for bit 20); assumed: `probe: u8` as a
+  Demand on 4a: name both (R-bit for bit 20); proposed: `probe: u8` as a
   kind's view of the byte and `LifecycleFlags::bit_20` (P).
+  **Settled (2026-11-18, P3-19):** §E, Q-5c6-7 (a): 4a's neutral accessor per storage field (the byte +0x50; lifecycle bit 20 is `kind_latch`), wrapped by the flare in private views (`probe` and its bit).
 - **Q-4dL7-42 (the probe's slot).** `new_occlusion_probe(0)`: the
-  argument is the original's literal; 4a's `register` names it. Assumed:
-  as 4a's `OcclusionWorld::register(0)`.
+  argument is the original's literal; 4a's `register` names it: 4a's
+  `OcclusionWorld::register(0)`.
+  **Answered (2026-11-18, P2-138):** accepted: `new_occlusion_probe(0)` as 4a's `register`.
 - **Q-4dL7-43 (G-L7-14's effect).** With "has a sky" always true, the
   flare appears on every map of its own table; nothing to decide here
   (Q-4dL7-37 decides).
+  **Settled (2026-11-18, P3-26):** the note stands; Q-4dL7-37 (P1-23) reproduces the always-true test.
 
 ## 12. Checks
 

@@ -65,8 +65,8 @@ stores between its two tests. O9: no reachable stop point.
 | Original | Class | Becomes |
 |---|---|---|
 | `player->snowball` (+0x110, 0x30 bytes) | game state (4d T6) | `SnowballForm` (fields named, T1) |
-| +0x164 byte | the scratch | `crunch_toggle` (G2, `bool` [O1]: written 0, toggled, tested) |
-| +0x165 byte | the scratch | `spinning` (G2, `bool` [O1]) |
+| +0x164 byte | the scratch | `crunch_toggle` (G2 over `StateScratch::byte(8)`, P1-02; `bool` [O1]: written 0, toggled, tested) |
+| +0x165 byte | the scratch | `spinning` (G2 over `StateScratch::byte(9)`, P1-02; `bool` [O1]) |
 | +0x174 float | the scratch | `previous_roll_phase` |
 | `D_80801020`, `D_80801038`, `D_80801068` (level tables), `D_80801098`, `D_808010C0`, `D_808010F0`, `D_8080110C` (particle records and offsets); `D_80801028`, `D_80800F30`, `D_80800F84` (bs, the death's) | ROM content | constants by symbol (G10); the level tables as `[f32; 6]`, `[(f32, f32); 6]`, `[[f32; 2]; 6]` read by symbol |
 | nine hook tables | code | getters |
@@ -175,7 +175,7 @@ separate (G12).
 | N1 | states (Q-4dT1-3) | `SNOWBALL_IDLE` 0x17D, `SNOWBALL_ROLL` 0x17E, `SNOWBALL_JUMP` 0x17F, `SNOWBALL_FALL` 0x180, `SNOWBALL_SPIN_OUT` 0x181, `SNOWBALL_DIE` 0x182, `SNOWBALL_DRONE` 0x183, `SNOWBALL_BOUNCE` 0x184, `SNOWBALL_REST` 0x185 |
 | N2 | vocabulary | **level** (the health as size), **melt**, **roll angle**, **settle**, **boost**, **crunch** (the rolling sound) |
 | N3 | sounds 0x65A, 0x65B, 0x5F2, 0x694; tracks 0x1C, 8 | `GROW_SOUND`, `SHRINK_SOUND`, `CRUNCH_SOUND`, `DEATH_SOUND` (P); `BOOST_TRACK`, `GROW_JINGLE` (P) |
-| N4 | flag 0x3C, map option 1, state trait 0x10 | Q-4dT1-15 |
+| N4 | flag 0x3C, map option 1, state trait 0x10 | `PlayerFlagId::SNOWBALL_BOOST` (4c-2), `MapOptions::MELTS_SNOW` (4b-1), `StateTraits::NO_MELT` (4c-3), each (P) and declared by its owner (Q-4dT1-15, P1-05) |
 | N5 | bone 0x43 | `ROLL_BONE` |
 
 ## 9. For the specification and the adapter
@@ -199,9 +199,11 @@ separate (G12).
   trait 0x10 (states in which the snowball does not melt). Recommended:
   `PlayerFlag::SNOWBALL_BOOST`, `MapOptions::MELTS_SNOW`,
   `StateTraits::NO_MELT` (P) in their owners' blocks.
+  **Answered (2026-11-18, P1-05):** the owners declare `PlayerFlagId::SNOWBALL_BOOST` (4c-2), `MapOptions::MELTS_SNOW` (4b-1) and `StateTraits::NO_MELT` (4c-3) as (P) (N4).
 - **Q-4dT1-16 (to the interface).** `SnowballForm`'s fields are named
   here (T1); the interface's `unknown_*` fields go. `scale` keeps its
   name for 4c's reader.
+  **Answered (2026-11-18, P2-122):** accepted: T1's field names replace the interface's `unknown_*`; `scale` keeps its name.
 
 ## 12. Checks
 

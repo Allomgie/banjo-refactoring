@@ -17,7 +17,7 @@
 
 Shape: both are kinds (wave 5's kind pattern: `KindEntry`, typed blocks,
 hooks as free functions). The chamber's block 0 is `CodeChamber`, which
-embeds the subgame state (`Embeds<Subgame>`); the menu's block 0 is U1's
+embeds the subgame state (`Embeds<SubGame>`, 5c-6's type name); the menu's block 0 is U1's
 `OptionMenu` (`OptionMenuAt::Block { owner, block: 0 }`).
 
 ## 2. Contract                         (ids C1…)
@@ -53,7 +53,7 @@ Exceptions:
 ```rust
 /// T1 (0x182 bytes).
 pub struct CodeChamber {
-    pub subgame: Subgame,          // +0x00..+0x18 (wave 5's `susubgame` state; Embeds<Subgame>)
+    pub subgame: SubGame,          // +0x00..+0x18 (wave 5's `susubgame` state, 5c-6's `SubGame`; Embeds<SubGame>)
     pub aiming: bool,              // +0x18 (O1: 0/1, the player was locked in)
     pub reversed: bool,            // +0x19 (O1)
     pub glows: [Glow; 26],         // +0x1C, 12 bytes each
@@ -153,8 +153,9 @@ Environment: `CodeChamberWorld: KindBounds + PlayerWorld + PlayerInputWorld + Di
 
 ## 9. For the specification and the adapter
 
-Checked against VERIFICATION §4 in full (2026-11-17); the gaps are
-Q-4dL4-27 and Q-4dL4-28 (in `option_menu.md`).
+Checked against VERIFICATION §4 in full (2026-11-17); the gaps were
+Q-4dL4-27 and Q-4dL4-28 (in `option_menu.md`), built by the runner steps
+I20 and I21 (P1-01, 2026-11-18).
 
 - Model: `CodeChamber` field by field (the subgame part as wave 5's
   model, a stub type until then); the menu's block as U1's model. The
@@ -183,10 +184,9 @@ Q-4dL4-27 and Q-4dL4-28 (in `option_menu.md`).
   `Vtx` (0x40 bytes), and `count` lies in 0..4. ep2 itself is called
   through the registration, so the mesh owner's call is not this file's.
 - U1's functions (`_gcnewoption_entrypoint_*`, from `chcheatomenu`) are
-  calls into another overlay: they run for real under Q-4dL4-27 (a), and
-  the handler they are given is a function address (Q-4dL4-28). Until
-  then, the menu part's oracle waits; the chamber (`chcoderoombits`) is
-  unaffected.
+  calls into another overlay: they run for real (`overlays` names
+  `gcnewoption`, I20, Q-4dL4-27), and the handler they are given is a
+  `fn` word compared by name (I21, Q-4dL4-28).
 - Bands: the grid cell edges (truncation of `× 1/170`); the podium
   distances 350 and 100; the glow timers 0.2 and 0.6.
 - ROM content: T3.
@@ -204,17 +204,22 @@ Q-4dL4-27 and Q-4dL4-28 (in `option_menu.md`).
   `CheatWorld::code_chamber_hit(node, marker)` reaches L4's
   `code_chamber::code_chamber_hit(world, hit)`; the first argument of the
   original (unused) is dropped. Recommended: so.
+  **Answered (2026-11-18, P4-04):** applied to 4b-1's plan by its part: `code_chamber_hit`'s argument.
 - **Q-4dL4-24 (demand on wave 5, `susubgame`).** The chamber embeds the
   subgame's state (+0x00..+0x18) and calls `subgame ep0, ep4, ep5, ep12`;
   wave 5 declares `Subgame` and its functions; L4 uses a stand-in.
   Recommended: `Embeds<Subgame>`.
+  **Answered (2026-11-18, P2-166):** (a): `Embeds<Subgame>`; wave 5 declares `Subgame` and its functions (R-up).
+  5c-6 names the type `SubGame`; the plan and the stand-in take that name (`Embeds<SubGame>`; part A's request, 2026-11-18).
 - **Q-4dL4-25 (U1 naming).** U1's `is_off`/`set_off` name the raw value
   0, which the cheat menu shows as an active cheat. Keep U1's names (raw
   value) or rename both to `is_first`/`is_second`? Recommended: keep, the
   docs say "value 0".
+  **Answered (2026-11-18, P2-130):** keep U1's names; the menu's reading is in the doc.
 - **Q-4dL4-26 (function index).** `func_80800BF4_chcoderoombits` (and six functions of `gc/newoption.c`, U1) is
   missing from the 4d function index (30 listed, 31 in the C); planned
   here. Recommended: the index adds it to `cheats::code_chamber`.
+  **Answered (2026-11-18, P4-18):** the function index adds the seven functions (this one to `cheats::code_chamber`, the six of `gc/newoption.c` to `ui::option_menu`); a work item of the mapping section (record `APPLY_C.md` §5).
 
 ## 12. Checks
 

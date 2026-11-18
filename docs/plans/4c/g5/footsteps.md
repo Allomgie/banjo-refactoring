@@ -11,7 +11,7 @@ the effect calls back at a step: splashes at the water's surface or the
 step's point, the transformation's step sounds, extra effects, the camera
 shake, and the reactions of the snowball, the van and the washer.
 
-Shape: `Footsteps<W>` holds the effect's handle, the last step's kind and
+Shape: `Footsteps<W>` holds the step record (4d L5's `StepSounds<W>`, boxed; P2-94), the last step's kind and
 the volume; everything else is world functions (`FootstepsBounds`), the
 two hooks are `StepHook<W>` functions registered in the effect with the
 slot as their argument.
@@ -39,16 +39,16 @@ in arms that differ in literals; no helper (each arm two or three calls).
 
 | Original | Class | Becomes |
 |---|---|---|
-| the footsteps block (+0x124, 0xC) | game state | `Footsteps<W>` (T1) |
+| the footsteps block (+0x124, 0xC) | game state | `Footsteps<W>` (T1; generic: the record it holds stores two hooks of the holder, R-hook, P2-94) |
 | the shake strengths and sounds per transformation | code literals | C3's and C4's arms |
 
 ## 4. Types (ids T…)
 
-- **T1 `Footsteps { effect: Option<StepEffectId>, kind: i8, volume:
-  f32 }`** [O4 for `effect`]; no world parameter, as 4c declares it.
-- **T2 `StepHook<W> = fn(&mut W, StepEffectId, i32, i32)`** (4d declares
-  it; the effect, the event, the slot).
-- **`StepEffectId`**: 4d's handle (stand-in).
+- **T1 `Footsteps<W> { effect: Option<Box<StepSounds<W>>>, kind: i8, volume:
+  f32 }`** [O4 for `effect`]; the record is 4d L5's T1 (`StepSounds<W>`, the 4d interface's T23), so the block is generic (P2-94, against the planner).
+- **T2 `StepHook<W> = fn(&mut W, &mut StepSounds<W>, StepSurface, i32)`** (4d L5's T2: the record, the surface, the hook's argument; P2-94).
+  The slot is the hook's argument.
+- **`StepEffectId`**: gone; the box takes its place (P2-94).
 - **`StepEffectWorld`**: 4d's `fx/step` entries 0–13 as the footsteps
   call them (new; 4d names them).
 - **`FootstepsBounds`**: `PlayersState + StepEffectWorld + EffectsWorld +
@@ -61,8 +61,8 @@ in arms that differ in literals; no helper (each arm two or three calls).
 |---|---|---|---|---|---|
 | F1 | `func_800A26B8` | private `surface_splash(world, player)` | ported | C1 | fixed |
 | F2 | `func_800A275C` | private `step_splash(world, player, reads_water: bool)` | ported | C2 | fixed |
-| F3 | `func_800A2848` | `on_step_second(world, effect, event, slot: i32)` | ported (a hook) | C3 | fixed |
-| F4 | `func_800A2A00` | `on_step_first(world, effect, event, slot: i32)` | ported (a hook) | C4 | fixed |
+| F3 | `func_800A2848` | `on_step_second(world, sounds: &mut StepSounds<W>, surface: StepSurface, slot: i32)` | ported (a hook) | C3 | fixed |
+| F4 | `func_800A2A00` | `on_step_first(world, sounds: &mut StepSounds<W>, surface: StepSurface, slot: i32)` | ported (a hook) | C4 | fixed |
 | F5 | `func_800A2C84` | private `place_step_effect(world, player)` | ported | C5 | fixed |
 | F6 | `func_800A2D94`, `func_800A2D70`, `func_800A2EDC` | `init_footsteps` (init), `free_footsteps` (free), `Footsteps::set_volume(f32)` | ported | C6 | fixed |
 | F7 | `func_800A2E18` | `refresh_footsteps(world, player)` (EW) | ported | C7 | fixed |
@@ -118,12 +118,12 @@ The group's rules: §0.4. This unit:
 
 - **The hooks choosing by the stepping player's form:** it changes the
   behaviour of a two-player game (G rows; DEVIATIONS keeps it).
-- **A marker field for a world parameter:** no field holds a hook; 4c
-  declares `Footsteps` without `W` (Q-4c5-14 withdrawn).
+- **A marker field for a world parameter:** superseded: the block holds the record with the hooks, so it is `Footsteps<W>` (P2-94).
+- **`Footsteps` without `W`, holding a 4d handle `StepEffectId`, and `StepHook<W> = fn(&mut W, StepEffectId, i32, i32)`:** the planner's choice, overturned by P2-94 (Q-4dL5-6).
 
 ## 11. Open questions (this unit's)
 
-None. Q-4c5-14 is withdrawn: 4c's interface and its compiled scratch
+None. Q-4c5-14 is withdrawn (**Settled (2026-11-18, P3-01):** withdrawn; nothing to decide): 4c's interface and its compiled scratch
 declare `Footsteps` without a world parameter; T1 follows them.
 
 ## 12. Checks

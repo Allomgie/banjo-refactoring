@@ -167,7 +167,7 @@ lines, the phases' bodies short).
 | N2 | foreign 1, 0x4C | the pair's walk (S1), `DIVE_PLUNGE` (swim_underwater) |
 | N3 | flags 3, 0xE | `HAZARD_FLOOR_SAFE` (P), `TOUCHING_WADING_BOOTS` (`common.rs`, to 4c-2; Q-4dS3-2) |
 | N4 | trait 0x40; state timer 2; class 8 | 4c-3's `TALON_TROT`, `PlayerStateTimerId::WADING_BOOTS`, `StateClass::WADING_BOOTS` |
-| N5 | `func_8008E148` | 4c's `Player::first_person_requested` (Q-4dS3-11) |
+| N5 | `func_8008E148` | 4c's `Player::slip_requested` (Q-4dS3-11) |
 | N6 | `unk15C`, `unk160` byte, `unk16C`, `unk170` | T2/T3, `boots_sound`, `landing_time`, `landing_height` |
 
 ## 9. For the specification and the adapter
@@ -200,13 +200,16 @@ lines, the phases' bodies short).
 ## 11. Open questions
 
 - **Q-4dS3-11 (demand on 4c, a name).** 4c's interface names `func_8008E148`
-  `Player::first_person_requested`; its contract (state timer 5 running, or the
+  `Player::slip_requested`; its contract (state timer 5 running, or the
   slip value at 1) is a slide test, and Banjo's boots slide goes on while it holds.
   Options: (a) rename it (proposed `slipping`) in 4c's interface; (b) keep the name.
   Recommendation: (a) (P). Assumption: the function as it is, under either name.
+  **Answered (2026-11-18, P1-07):** renamed, but to `slip_requested` (S2's proposal),
+  against this plan's `slipping`; S3 calls `Player::slip_requested` (N5).
 
-Q-4dS3-2 also asks 4c-2 for the names of flags 3 and 0xE (N3). Q-4dS3-5 applies to
-T1.
+Q-4dS3-2 also asks 4c-2 for the names of flags 3 and 0xE (N3; P1-05: 4c-2 declares them
+with S3's (P) names). Q-4dS3-5 applies to T1 (P1-02: the byte through 4c-3's
+`StateScratch::byte(4)` / `set_byte`).
 
 ## 12. Checks
 

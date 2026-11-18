@@ -107,6 +107,22 @@ impl SurfaceFlags {
     /// Bits 12..8, the five material bits together: a mask that skips them all asks the translucent layer only.
     /// [provisional: 4b group 2 names the bits; group 1 needs the mask]
     pub const ALL_MATERIALS: Self = Self(0x1F00);
+    /// Bit 15 [P, P2-29: Q-4dL6-13]: a bouncy floor (L6 `bounce.md` F4).
+    pub const BOUNCY: Self = Self(0x8000);
+    /// Bit 17 [P, P2-29: Q-4b3-4]: WATER's upper bit, which the camera's
+    /// water test reads alone (`func_801151C4`).
+    pub const WATER_SURFACE: Self = Self(0x2_0000);
+    /// Bit 18 [P, P2-29: Q-4b3-4]: a triangle the camera does not keep
+    /// (`func_80114CF4`; in the masks of `func_80114184`, `func_8011309C`).
+    pub const CAMERA_IGNORED: Self = Self(0x4_0000);
+    /// Bit 23 [P, P2-29: Q-4b3-4]: skipped by the camera's probes
+    /// (`func_80114184`, `func_8011309C`).
+    pub const CAMERA_SKIPPED: Self = Self(0x80_0000);
+    /// Bit 27 [P, P2-29: Q-4dL6-13]: a hot floor (L6 `furnace_fire.md` H2).
+    /// On a water triangle bits 30..27 are the current's id instead
+    /// (`CollisionTriangle::current_id`).
+    pub const HOT: Self = Self(0x0800_0000);
+    // The other bits have no reader in the plans of waves 4 and 5 (no name).
 
     pub fn intersects(self, other: SurfaceFlags) -> bool { todo!() }
     pub fn contains(self, other: SurfaceFlags) -> bool { todo!() }
@@ -121,6 +137,12 @@ pub struct CollisionTriangle {
     pub unknown_06: i16,
     /// +0x08.
     pub flags: SurfaceFlags,
+}
+
+impl CollisionTriangle {
+    /// [P2-81: Q-4dL9-21] Bits 30..27 of the flags: the water current's id
+    /// (L9 `water_current.md`).
+    pub fn current_id(&self) -> u8 { todo!() }
 }
 
 /// T3 [fixed, 4b T13; O14]. What a query hit: the triangle and its place in its list.

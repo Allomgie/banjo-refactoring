@@ -17,6 +17,14 @@
 > (the world bound, the state, interrupt and flag names); `decl_stand_in.rs` (4c-3's
 > constants). Questions Q-4dS3-1 to Q-4dS3-11.
 > Next: nothing in scope; the final report.
+> Answers applied (2026-11-18): Q-4dS3-1 (P2-89), -2 and -4 (P1-05), -3 (P1-04), -5
+> (P1-02: 4c-3's `StateScratch::byte` / `set_byte`), -6 (P1-06: `UNDERWATER`), -7 (P1-03:
+> `StatesData` becomes the one `StateTables`), -8 (P2-90: no `SwimStroke::of`), -9 (P4-08),
+> -10 (P3-02), -11 (P1-07: `slip_requested`); P4-26 (§9: the K&R sites confirmed against
+> `oracle_build/us`); Q-4d-7's evidence (§3). Open: none.
+> Round 2 (2026-11-18): part B's request (P2-90: `SwimStroke` declared by 4c-4) was
+> already in `swim_underwater.md` T1 and the crate's stand-in; the crate's interface
+> copies brought to the interface's new forms (S3's own `FlightMemory` kept). Open: none.
 
 ## 1. Summary
 
@@ -66,6 +74,32 @@ O6 form).
 | T1 | flight memory, 0x20 bytes (4c-3 `StateMemory::Flight`, held by the session) | S3 (this plan names the fields) | `FlightMemory` (4c-3 stand-in `memory.rs`) |
 | T2 | the state scratch +0x15C to +0x177 (4c-3 T30) | 4c-3 | views T3 |
 | – | none of the module's own (the TU has no `.bss`) | – | – |
+
+**Q-4d-7 evidence (the family's memory as an enum; checked against the C 2026-11-18,
+`workers/apply/D/memreaders.py`, `fndefs.py`).** The flight memory (+0x188,
+`StateMemory::Flight`) is allocated by the session's start (`bs/bfly.c:118` in
+`func_80800128_bsbfly`, F1; `bs/kaz/fly.c:32` in `func_80800128_bskazfly`) only when the
+previous state is not of class 9, and freed by the session's end (`bs/bfly.c:131`,
+`bs/kaz/fly.c:45`) only when the next state is not of class 9. Its readers, all hooks of
+class-9 states or helpers they call:
+- `bs/bfly.c`: the fly enter `func_8080050C` (:227; reads after its session start at :242)
+  and update `func_80800624` (:249); `mark_dive_impact` `func_808009D0` (:339, called from
+  the beak bomb's contact test :444, :448); `set_dive_phase` `func_80800A24` (:352, called
+  from the beak bomb enter :416 after its session start :414, update :476, :494, and exit
+  :522 before its session end :523); `steer_dive` `func_80800C38` (:394; :480, :503);
+  `dive_contact_state` `func_80800D80` (:419; :500, :515); the beak bomb update
+  `func_80800F10` (:460); the recovery enter `func_80801208` (:552; after :565) and update
+  `func_80801334` (:579).
+- `bs/kaz/fly.c`: the fly enter `func_8080042C` (:114; after :134) and update
+  `func_80800540` (:141); `func_80800974` (:245; :359, :363); `func_808009C8` (:256; :326
+  after :324, :394, :410, :439 before :440); `func_80800BDC` (:301; :398, :419);
+  `func_80800D24` (:330; :416, :431); the beak bomb update `func_80800EB4` (:380); the
+  recovery enter `func_8080111C` (:448; after :461) and update `func_80801248` (:475).
+No exit reads the memory after its session end, no enter reads it before its session start,
+and no function outside the two TUs reads +0x188 as the flight layout (the other readers of
++0x188 are the vanish's, the first person's and the van's own TUs). Both families' states are
+class 9 and share the one layout, so a Banjo-to-Kazooie change inside the class keeps a block
+of the same variant. No read of another family's memory: Q-4d-7's condition holds for S3.
 
 ## 4. Types
 
@@ -233,6 +267,10 @@ states' update and exit are identical → one hook each, both aliases.
   (Q-4dL1-42); `fly::hook_5` takes 1 (Q-4dL1-44).
 - **DEVIATIONS rows [D]:** the K&R calls of §7 (player passed explicitly); the
   ignored extra argument of `fly::hook_5`'s callers is no longer extra (L1 types it).
+- **The K&R argument passing (P4-26):** the group read the register passing of its
+  K&R calls (§7, and the same notes of the other S3 units) from the decomp's build
+  objects; the porter confirms each site against `oracle_build/us` before porting
+  (the pinned-input rule) and ports what the oracle shows (P2-01).
 
 ## 10. Considered and rejected
 
@@ -245,21 +283,30 @@ states' update and exit are identical → one hook each, both aliases.
   with one store; the exits pass their own profile (the end reads none of it).
   Rejected.
 - **`flight_aim` returning `(Vec3, i32)`** as 4c-4 plans: the original writes a vector
-  of angles; see Q-4dS3-1.
+  of angles; see Q-4dS3-1 (P2-89: `(Vec3, Vec3)`).
 
 ## 11. Open questions
 
 - **Q-4dS3-1 (against 4c-4 F2, `flight_aim`).** The callers read two angles of the
   second output (pitch and yaw). Options: (a) return `(Vec3, Vec3)`; (b) keep
   `(Vec3, i32)`. Recommendation: (a). Assumption: (a).
+  **Answered (2026-11-18, P2-89):** (a); 4c-4's `flight_aim` returns `(Vec3, Vec3)`, the
+  second the two angles the callers read.
 - **Q-4dS3-2 (demand on 4c-2 and the first person's group, names).** Flags 0x1C,
   8, 9, 3, 0xE (4c-2; 3 and 0xE from wading_boots N3) and 0x2F, 0x30 (the first person's group, 4c-3's placeholders) as N3.
   Options: (a) the proposed names; (b) the owners' own. Recommendation: (a) as a
   proposal; the owners keep the last word.
+  **Answered (2026-11-18, P1-05):** the owners declare the constants (4c-2's
+  `PlayerFlagId`; 0x2F, 0x30 in the same block) with S3's names as (P); a bit another
+  group writes takes the writer's name.
 - **Q-4dS3-3 (demand on 4c-3, names).** The state constants of `common.rs` and the
   interrupt names N2. Recommendation: as proposed.
+  **Answered (2026-11-18, P1-04):** accepted as provisional (P); they go into 4c-3's
+  `StateId` / `InterruptId` block with S3's first ported unit.
 - **Q-4dS3-4 (demand on 4c-4).** Named `PlayerPhysicsMode` constants for 2, 3, 6, 7
   and 8 (the modes S3 sets). Recommendation: 4c-4 names them; S3 uses the names.
+  **Answered (2026-11-18, P1-05):** 4c-4 declares the `PlayerPhysicsMode` constants, with
+  S3's proposed names as (P) where S3 gave one; S3 uses them, no literal.
 
 ## 12. Checks
 

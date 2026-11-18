@@ -56,6 +56,18 @@
 >   floater without a prop. Each plan's §11 answers its mapping entry.
 >   Questions: Q-4dL8-25 withdrawn; Q-4dL8-26 new; Q-4dL8-8 (d), Q-4dL8-9
 >   and Q-4dL8-20 changed. Declarations compile. Next: only the report.
+> - **Answers applied (2026-11-18):** Q-4dL8-1 to Q-4dL8-26 in every
+>   plan's §11 (catalog `QUESTIONS_W4_OPUS.md`); body changes:
+>   `PathWorld::new_timed_spline` and F26 dropped (U2), the flags word's
+>   DEVIATIONS row (U2), the G rows' domains (U1 to U8), `find_path_at_point
+>   -> PathId` (U3), `sequence_animation(a, false)` (U4), `(index,
+>   OptionEvent)`, `set_box_layout`, `set_title_portrait` (U5), the
+>   wave-5 up-calls per callee module (U6 to U8; `TransitUpcalls` to
+>   `map_exits.md` §10), `world/props.rs` (U9). Round 2 (2026-11-18):
+>   Q-4dL8-23's +0x50 settled by APPLY_DECISIONS #16 (`ZoneLocal::rule`
+>   kept), #17 (`set_cut_key`), the gargoyle's audio loop as 4a's
+>   `kit::audio::update_loop_sound` (`chuffy.md` C15, `iface4d.rs`).
+>   Open: none.
 
 ## 1. Summary
 
@@ -109,6 +121,12 @@ non-looping progress of 1 or more, reads beside the points); G3 a
 channel index at or beyond the channel count (`vector_channel`,
 `scalar_channel`, the path or speed channel: the original follows an
 offset slot `new` never wrote).
+Domain (the case checks, Q-4dL8-5, P1-22): G1 not reached: the
+coordinator's walk of the camera databases of 226 maps found no chain
+longer than 61 nodes, and the carts' and the mouse's counts come from
+overlay tables far below 80; G2 and G3 not reached as read (the C
+callers pass literals or the holder's own record). Each stays a panic
+with a DEVIATIONS row marked as a glitch candidate.
 
 ## 3. State (ids T)
 
@@ -306,9 +324,8 @@ Group-wide questions are written here and referenced by the other plans.
   calls `func_800DA524`). Options: (a) as the interface; (b) one world
   function `PathWorld::new_timed_spline(count, vector_channels,
   scalar_channels) -> TimedSpline` (as `new_zoombox`), the library's F25,
-  and `reset_timed_spline_branch` goes. Recommended (b). Meanwhile U2
-  plans both: `TimedSpline::new`, the free F25 `new_timed_spline`, and
-  F26 `reset_timed_spline_branch` (U2 §5).
+  and `reset_timed_spline_branch` goes. Recommended (b).
+  **Answered (2026-11-18, P2-114):** (b): `PathWorld::new_timed_spline(count, vector_channels, scalar_channels) -> TimedSpline` (U2's F25); `reset_timed_spline_branch` goes (U2 §5, §10).
 - **Q-4dL8-2 (against the interface, T19 and T20).** `_suspline_entrypoint_3`
   and `_susplinet_entrypoint_7` are listed with `vector_channel`
   ("entry point 3 copies one point out"). Every caller passes the record
@@ -317,6 +334,7 @@ Group-wide questions are written here and referenced by the other plans.
   Vec3` on both records, `vector_channel` for `_10` and `_14` only. L1
   (the node camera calls `_3` five times and `_7` twice) plans against
   `vector_sample`. Recommended: accept.
+  **Answered (2026-11-18, P2-114):** accepted: `vector_sample(channel) -> Vec3` on both records, `vector_channel` for `_10` and `_14` only.
 - **Q-4dL8-3 (names, Q-4d-10; the interface's methods).** Renamed by the
   owner: `SplineFollower::byte_8b` → `cut_jumped`, `crossed` → `passed`,
   `set_bit` → `set_cut_key` (the bit set marks cut keys), `new`'s
@@ -327,6 +345,8 @@ Group-wide questions are written here and referenced by the other plans.
   Added by R-up for wave 5 and L1: `SplineFollower::set_progress`,
   `advance_by`, `vector_sample`; `TimedSpline::length`, `set_time`,
   `cut_crossed`, `vector_sample`. Recommended: accept.
+  **Answered (2026-11-18, P2-114):** accepted: the owner's renames (`cut_jumped`, `passed`, `set_cut_key`, …), `mask: KeyFlags` and the R-up additions.
+  **Answered (2026-11-18, APPLY_DECISIONS #17):** the name is `set_cut_key` (this question's list; the catalog's `set_cut` is its short form).
 - **Q-4dL8-5 (glitch candidates of U1 and U2).** G1 to G3 here, G1 to G4
   in U2: panic with a unique message and a DEVIATIONS row each
   (recommended, as Q-4b1-13 and Q-g3-31), or reproduce the writes into
@@ -335,6 +355,7 @@ Group-wide questions are written here and referenced by the other plans.
   or more (the node camera's chains and the saucer's courses are ROM
   data; not walked for this plan), the others a holder that passes a
   value no caller found passes.
+  **Answered (2026-11-18, P1-22):** panic with a unique message and a DEVIATIONS row marked as a glitch candidate for every row; G1 is shown not reached by the coordinator's walk (the longest chain 61), the rest as the G rows' domain notes say.
 - **Q-4dL8-6 (narrowed domains, O5).** U1: at most four vector and four
   scalar channels; `path_channel` a vector channel and `speed_channel` a
   scalar channel of the record; key 0 to 79. U2: at most two vector and
@@ -346,6 +367,7 @@ Group-wide questions are written here and referenced by the other plans.
   overlaps itself (U2: a third vector sample is the direction, a fourth
   scalar offset slot is the time). Recommended: accept, the
   specification generates inside the domain.
+  **Answered (2026-11-18, P2-140):** accepted, with the origins stated above.
 
 - **The mapping entry (`su/spline.c`), answered here:** the +0x7E bit set
   are the cut keys (N2); the copy +0x3C to +0x48 is `previous_position`
@@ -365,6 +387,7 @@ Group-wide questions are written here and referenced by the other plans.
   g2's `CubePropFlags` bits 5 (`replaced`) and 4 (`enabled`), no new
   type (`floater.md` §4). Recommended: correct the entries; no plan waits
   on it.
+  **Answered (2026-11-18, P2-173):** accepted; the corrections go to the mapping and the catalogue (part C's extra work).
 
 ## 12. Checks
 

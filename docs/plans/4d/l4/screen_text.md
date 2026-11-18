@@ -99,7 +99,7 @@ pub struct DialogPictures {
 | F4 | `func_80800154_chintrotext` | `intro_text::update(world, actor)` | hook | C3 | fixed |
 | F5 | `func_808003EC_chintrotext` | `intro_text::draw(world, actor, gfx)` | hook | C4 | fixed |
 | F6 | `func_8080051C_chintrotext` | `intro_text::enter_state(world, actor, state)` | free | C3 | fixed |
-| F7 | `chintrotext_entrypoint_1` | `show_intro_text(world, strings, index, timing, placement)` (4d F6) | free | C1 | fixed |
+| F7 | `chintrotext_entrypoint_1` | `show_intro_text(world, strings, index, timing: u8, placement: IntroPlacement)` (4d F6, Q-4dL4-15) | free | C1 | fixed |
 | F8 | `chintrotext_entrypoint_2` | `show_map_intro_text(world, even_excluded: bool) -> bool` | free | C1 | fixed |
 | F9 | `chintrotext_entrypoint_3` | `spawn_intro_text(world, words: &[u32])` (the deferred hook) | free | C1 | fixed |
 | F10 | `gcintrotext_entrypoint_0`, `_1` | `disable_intro_texts(world)`, `intro_texts_disabled(world) -> bool` | free | C5 | fixed |
@@ -161,8 +161,9 @@ Environment: `IntroTextWorld: ActorWorld + LocalsWorld + ProgressWorld + KitWorl
 
 ## 9. For the specification and the adapter
 
-Checked against VERIFICATION §4 in full (2026-11-17); the gap is
-Q-4dL4-27 (in `option_menu.md`).
+Checked against VERIFICATION §4 in full (2026-11-17); the gap was
+Q-4dL4-27 (in `option_menu.md`), built by the runner step I20 (P1-01,
+2026-11-18).
 
 - Model: the blocks field by field; the actor's state and timer; the
   dialog pictures' eight words (a `[[state]]` block by symbol).
@@ -178,10 +179,10 @@ Q-4dL4-27 (in `option_menu.md`).
     for the port's hook (Q-4d-3: the comparison lives in the adapter).
     The four words that follow are `i32` arguments.
 - Calls into another overlay, made directly by the port, run for real
-  under Q-4dL4-27 (a): `chintrotext` → `gcintrotext` (the table lookup),
-  and `chscreenadjust` → `glglobalsettings` (U5's `screen_offset` and
-  `set_screen_offset`, whose flags are then stubs of the flag owner).
-  Until then, the oracle of the functions that call them waits.
+  (the callee overlays named in `overlays`, I20, Q-4dL4-27): `chintrotext`
+  → `gcintrotext` (the table lookup), and `chscreenadjust` →
+  `glglobalsettings` (U5's `screen_offset` and `set_screen_offset`, whose
+  flags are then stubs of the flag owner).
 - Bands: the stick ±0.05; offsets at −32, 32, −40, 24; the fade timer.
 - ROM content: T4 and the two descriptors.
 
@@ -199,13 +200,16 @@ Q-4dL4-27 (in `option_menu.md`).
   `set_dialog_picture_origin`, `set_dialog_picture_scale` become L4's
   methods on it, and `draw_dialog_model`/`draw_dialog_sprite` take the
   display list (as L3's Q-4dL3-11 asks). Recommended: so.
+  **Answered (2026-11-18, P2-54):** (a): `Hud::dialog_pictures: DialogPictures`, the methods L4's record methods; 4b-4 applies it, the interface's F6 follows.
 - **Q-4dL4-15 (4d F6 `show_intro_text`).** Rename the parameters to
   `(strings, index, timing, placement)` and type the last two
   (`u8`, `IntroPlacement`). Recommended: so.
+  **Answered (2026-11-18, P2-109):** accepted: `show_intro_text(strings, index, timing: u8, placement: IntroPlacement)`; the interface's F6 follows.
 - **Q-4dL4-16 (demand on the kind registry, 4a group 2 / stage F).** The
   two kinds 0x3B0 and 0x1E8 register through `KindEntry` like wave 5's
   kinds; the 4d groups' kinds need a registry list. Recommended: the
   interface plan names it.
+  **Answered (2026-11-18, P1-17):** (a): `KindEntry`, `KindDataRef` and the block accessors move to `bt_game_core::actors::framework` (re-exported by `bt_game_content::kind`), and the core exposes a list of its kinds for the registry (5-0 §3.8); the interface plan names it.
 
 ## 12. Checks
 

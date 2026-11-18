@@ -38,7 +38,7 @@ slot follow its answer directly.
 | C10 | `func_8080078C_susubgame` (C6) | – | `func_800A93E4(player)`, `func_80110024`, `func_800F5A00`, `func_800F5DC8`, `_ncpod_entrypoint_23(pod, 1, position)`, `_24(pod, 1, rotation)`, `_gcdialogcamera_entrypoint_7(player)`, `_22(pod, 1, scale)` | none | the first parameter (the camera) is not read | none | – | three out-parameters of stubs | – |
 | C11 | `func_80800814_susubgame` (C6 to C9) | w cutscene; r shot set, marker | views: `func_800A93E4`, `_ncpod_entrypoint_16(camera, marker, shot set, flags \| 0x800)`; the cutscene bit is set unless the flags have 0x800; if set: `func_800EA05C`, `_glcutDll_entrypoint_6(map, 0x79)` | none | – | none | – | – | – |
 | C12 | `susubgame_entrypoint_12` (C1, 8 hosts with a table of their own) | w view | – | none | – | none | any four floats | – | – |
-| C13 | `func_808008DC_susubgame` (the loops) | – | `func_800D3948`; yes: `func_800F6438(slot)`, and if it says yes `func_800A9420(slot)`; no: `func_800F54E4` (the slot takes part if it is the main player's) | none | – | none | slots 0 to 7 | – | – |
+| C13 | `func_808008DC_susubgame` (the loops) | – | `func_800D3948`; yes: `func_800F6438(slot)`, and if it says yes `func_800A9420(slot)` (4c-3's `view_is_bound(player)`, P2-162); no: `func_800F54E4` (the slot takes part if it is the main player's) | none | – | none | slots 0 to 7 | – | – |
 | C14 | `susubgame_entrypoint_9` (5 hosts) | – | views with `func_800F6F00(slot)`; stops at the first that is not ready | none | – | none | – | – | – |
 | C15 | `susubgame_entrypoint_10` (balloon burst, Hoop Hurry, twinkly packing) | r actor marker | `func_800DA9E4(flag, 1)`, `func_800F54E4`, `_subaddiemarker_entrypoint_0(actor, prop, …, 1)`; none found: answers no. Flag was clear: `func_800F608C(player, way)`, `func_800F497C`, `func_800F49A8(player, 1)`, `func_800F49D4(player, the kit's report function, marker)`, `func_800F4A58(player, point, 200.0)`; else: `func_800F608C`, `func_800F8294(player, point)`, `func_800F832C(player, (0, the prop's yaw, 0))`, `func_800F497C` | none | answers whether the player walks (the flag was clear) | none | way 1 or 2; a prop id; a flag | – | – |
 | C16 | `susubgame_entrypoint_11` (9 hosts, always slot 0) | – | `func_800CEAA8(slot)`; yes: `func_800CE88C(slot, 0)` | none | – | none | slot 0 | – | – |
@@ -80,6 +80,9 @@ pub struct SubGameData { pub default_view: [f32; 4] }   // T-S4
   first update.
 - Catalogue: `SubGame` (origin `su/bgame.c`, alias `SubGameView`),
   `SubGameStep`, `SubGameOptions`, `SubGameData`.
+- A host that keeps the block inside its own state implements
+  `Embeds<SubGame>` (P2-166): 4d L4's code chamber does, and calls F-S1,
+  and the entry points 4, 5 and 12 on its part.
 
 ## 5. Functions (ids F-S…)
 
@@ -97,7 +100,7 @@ pub struct SubGameData { pub default_view: [f32; 4] }   // T-S4
 | F-S10 | `susubgame_entrypoint_9` | `all_players_ready<W>(world) -> bool` | ported | C14 | fixed |
 | F-S11 | `susubgame_entrypoint_10` | `place_player_at_start<W>(world, host, way: i32, start_prop: i32, first_time: GameFlag) -> bool` | ported | C15 | fixed |
 | F-S12 | `susubgame_entrypoint_11` | `hide_timer<W>(world, timer: TimerSlot)` | ported | C16 | fixed |
-| F-S13 | `func_8080078C_susubgame` | `set_player_end<W>(world, pod: PodRef, player: PlayerSlot)` (private) | ported; the unread first parameter is not ported | C10 | fixed |
+| F-S13 | `func_8080078C_susubgame` | `set_player_end<W>(world, camera: CameraRef, player: PlayerSlot)` (private; the pod through 4d L1's `pod_mut`, P2-165) | ported; the unread first parameter is not ported | C10 | fixed |
 | F-S14 | `func_80800814_susubgame` | `open_pods<W>(world, game, host, flags: u32)` (private) | ported | C11 | fixed |
 | F-S15 | `func_808008DC_susubgame` | `takes_part<W>(world, slot: i32) -> bool` (private) | ported | C13 | fixed |
 | F-S16 | `susubgame_entrypoint_12` | `SubGame::set_view(&mut self, view: &[f32; 4])` | ported | C12 | fixed |
@@ -127,9 +130,12 @@ CutsceneWorld + ManagerWorld + ProgressWorld + SpatialWorld + TimerWorld`
 
 **Demand (R-up)**, one method per callee (provisional names in
 `scratch/src/demand.rs`): `CameraWorld`: `view_camera`
-(`func_800A93E4`), `view_in_use` (`func_800A9420`), `pod_of`
-(`func_80110024`), the pod's entry points 12, 16, 17, 20, 21, 22, 23, 24,
-32 (`nc/pod`; no plan names them: 4d's L1); `DialogWorld`:
+(`func_800A93E4`), `view_is_bound(player)` (`func_800A9420`; 4c-3's name, P2-162),
+`pod_mut(world, camera)` (`func_80110024`), the pod's entry points 12,
+16, 17, 20, 21, 22, 23, 24, 32 (`nc/pod`; 4d L1's names since P2-165:
+`set_pod_camera_kind`, `enter_pod`, `leave_pod`, `start_node_camera`,
+`set_dialog_shot`, `set_dialog_participant_box`, `_position`,
+`_rotation`, `start_fixed_camera`); `DialogWorld`:
 `dialog_camera_takes` (`_gcdialogcamera_entrypoint_0`),
 `dialog_view_scale` (`_7`); `PlayerWorld`: `is_ready` (`func_800F6F00`),
 `rotation_of` (`func_800F5DC8`), and the four walk functions for a slot
@@ -195,11 +201,16 @@ state holds the block; N16's controller where it has no body).
   run for none or for all (or, without multiplayer, for the one slot
   equal to the main player's). Mixed participation, and C14 stopping in
   the middle, are **unit tests**.
+  With the runner's I23 (P1-01): the slot loops' stubs (`func_800F6438`,
+  `view_is_bound`, `func_800F6F00`) take `per_call = 8`, one drawn answer
+  per call in the loops' order, so mixed participation and C14's stop in
+  the middle are generated cases as well; the unit tests stay.
 - C15: the kit's `props_of_id` runs under `allow` or is a stub that hands
   out one found prop (the owner's specification decides); both paths of
   the flag.
 - No threshold comparison; nothing the runner cannot express beyond the
-  stub values per call noted above.
+  stub values per call noted above, which the runner has since I23
+  (P1-01).
 
 ## 10. Considered and rejected
 
@@ -217,10 +228,14 @@ state holds the block; N16's controller where it has no body).
   `run_group_shot`:** copies that differ in which steps they switch from
   and in the pod's entry point; a parameter would hide the difference.
 
+- **`view_in_use(slot)`, `pod_of` and the pod's provisional names:**
+  4c-3's `view_is_bound(player)` (P2-162) and 4d L1's names and
+  `pod_mut(world, camera)` (P2-165).
+
 ## 11. Open questions
 
 None of its own. Q-5c6-2 (the signatures against 5-0's stand-ins) and
-Q-5c6-9 (the pod's provisional names) of `minigame.md` apply.
+Q-5c6-9 (the pod's provisional names; L1's since P2-165) of `minigame.md` apply.
 
 ## 12. Checks
 

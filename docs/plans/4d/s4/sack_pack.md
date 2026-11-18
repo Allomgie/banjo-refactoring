@@ -21,7 +21,7 @@ Common rows as U1 §2. Buttons and intents by 4c-2's names.
 
 | Id | Original(s) (callers) | Reads / writes | Calls | Stop points | Raw values | Wraps | Argument domain | Adapter | Not observable |
 |---|---|---|---|---|---|---|---|---|---|
-| C1 | `func_80800000_bsbansack`, `func_80800084_bsbansack` (C7 to C12) | r A, Z, byte 3 (the lock) | `jump_allowed` and A pressed → 0x169; `first_person_requested` → 1; byte 3 clear and Z released → 0x164; the last wins; `next` otherwise. `084` is `000` with `jump_allowed` true | none | – | none | `next` any state | – | – |
+| C1 | `func_80800000_bsbansack`, `func_80800084_bsbansack` (C7 to C12) | r A, Z, byte 3 (the lock) | `jump_allowed` and A pressed → 0x169; `slip_requested` → 1; byte 3 clear and Z released → 0x164; the last wins; `next` otherwise. `084` is `000` with `jump_allowed` true | none | – | none | `next` any state | – | – |
 | C2 | `func_80800100_bsbansack`, `_168`, `_18C`, `_1B0` (the getters' interrupt hooks) | r interrupt (`func_8009E6EC` without arguments: the player in a0); w byte 3 | 0x7F: byte 3 := 1; 0x80: byte 3 := 0; 0xC: nothing; others: the hook's fallback (`answer_interrupt`, `drone_interrupt`, `answer_interrupt_later`) then nothing (the C's fall-through into 0xC's `return`) | none | – | none | every code | – | – |
 | C3 | `func_808001D4_bsbansack` | r stick | zone 0 → target speed 0, else `lerp(position, 100, 500)` | none | – | none | – | – | – |
 | C4 | `func_80800238_bsbansack` (`leave_sack_pack_session`), `func_808002D4_bsbansack` (`enter_sack_pack_session`) | r next / previous class; w byte 3 | leave ([D] `int` without `return`; `arg | 0` a matching artefact): next of class 18 → backpack not 4: pack hidden, backpack 4; else backpack not 1: backpack 1; pack shown; `pop_zones`; `pop_depths`. Enter: previous not of class 18 → pack hidden, backpack 4, `push_zones`, zone maxima 0.12 and 1, `push_depths(−10, 10)`, target speed 0, byte 3 := 0 | none | class 18 | none | – | – | – |
@@ -121,7 +121,7 @@ step 1 becomes a private `fn start_hop`); none passes 50 in Rust.
 
 - Stubs: the backpack and pack calls, zones and depths, the sounds,
   footsteps, physics setters, the knockback functions, `drone_*`,
-  `*_rest`, `about_to_land`, `first_person_requested`,
+  `*_rest`, `about_to_land`, `slip_requested`,
   `will_take_fall_damage`, the random source (O13: its draws counted).
 - Thresholds: the marks (±1 ulp); 0.42, 0.515, 0.8, 0.95 as their
   tests; depth exactly 80; target speed 0 and the smallest positive;
@@ -140,6 +140,7 @@ step 1 becomes a private `fn start_hop`); none passes 50 in Rust.
 
 The group's (kazooie.md §11): Q-4dS4-4 (the names; §8 there corrected:
 0x6E is the drone, 0x7D and 0x7E the knockbacks, 0x80 the rest).
+Answered 2026-11-18 by P1-04 (the names (P) into 4c-3's block).
 
 Demands: on 4c-4: `push_depths`, `pop_depths` (`WaterState`, as
 planned), `knockback_landed` (planned), `reset_terminal_velocity`

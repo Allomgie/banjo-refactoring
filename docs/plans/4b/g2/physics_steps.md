@@ -74,9 +74,13 @@ callers use it: the port returns `MoveResult`.
 **G rows.** G8: a selector that names no step (any in row 4, the null
 entry of the route row, a value past the end of a row, where the console
 reads the next row's words or calls address 0) panics ("physics: move
-step row R has no entry N"); a glitch candidate (Q-4b2-20; none of the
-95 literal move words in the callers names a hole; 31 non-literal ones
-are not checked). G9: C17 takes the height band from the mover's model
+step row R has no entry N"); a glitch candidate (Q-4b2-20, P1-22). The
+DEVIATIONS row says "no caller passes such a word" (`CASE_CHECKS_W4.md`
+Q-4b2-20): the 95 literal move words of the callers name no hole; the
+seven non-literal sites pick one of two literals, each naming valid
+steps, and the one register pass-through (`ch/factory/toxiccloud.c`)
+carries its callers' literal; the word is never data-driven and never
+comes through a pointer (O5: a closed domain). G9: C17 takes the height band from the mover's model
 heights scaled by the other's scale and the radius from the mover's
 collision scale times the other's radius and scale: reproduced as
 written. G10: the fall steps (C8) add `Motion::vertical` to `y` without
@@ -121,7 +125,8 @@ pub struct LastStep {
 /// out, passes it and stores it back (4a §4.6).
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Motion {
-    /// +0x18: no step reads it (the kinds' anchor, 5b-1).
+    /// +0x18: no step reads it (the kinds' anchor, 5b-1; the eggs' last
+    /// move, 4c-6: P4-05, Q-4c6-19).
     pub anchor: Vec3,
     /// +0x24: the forward speed of the motion row (per frame or per
     /// second, by the step).
@@ -295,7 +300,8 @@ pub fn last_floor_normal<W: PhysicsState>(world: &W) -> Vec3 { todo!() }
 /// centre's `y`); a hit whose normal faces the move by less than 20
 /// degrees does not count unless the mover is stuck.
 pub fn wall_sphere_step<W: StepsEnv>(world: &mut W, actor: ActorIndex, previous: &Vec3, steps: MoveSteps) -> StepOutcome { todo!() }
-/// F5's state: the step's `MoverState` (no tracker, no hooks; the filter).
+/// F5's state: the step's `MoverState` (no tracker, no hooks; the filter),
+/// handed to the mover as `MoverAt::Local(&mut state)` (APPLY_DECISIONS #8).
 fn step_mover<W: StepsEnv>(world: &mut W, actor: ActorIndex, steps: MoveSteps) -> MoverState<W> { todo!() }
 /// F6. True without a territory or in a volume with walls.
 pub fn in_walled_volume<W: StepsEnv>(world: &mut W, actor: ActorIndex) -> bool { todo!() }
@@ -359,10 +365,11 @@ pub fn move_actor_scaled<W: StepsEnv>(world: &mut W, actor: ActorIndex, motion: 
 pub fn delete_if_fallen<W: StepsEnv>(world: &mut W, actor: ActorIndex) -> bool { todo!() }
 /// F31. The larger of 60 and 0.666 of the sphere's radius.
 pub fn probe_height<W: StepsEnv>(world: &mut W, actor: ActorIndex) -> f32 { todo!() }
-/// F32. The speed, 1.5 times with the step-speed cheat on (Q-4b2-23).
+/// F32. The speed, 1.5 times with cheat 8 on (4b-4's `Cheat::SUPERBADDY`
+/// (P), Q-4b2-23, P4-07).
 pub fn step_speed<W: StepsEnv>(world: &mut W, motion: &Motion) -> f32 { todo!() }
-/// F32's cheat.
-pub const STEP_SPEED_CHEAT: crate::iface::types::Cheat = crate::iface::types::Cheat(8);
+/// F32's cheat, under 4b-4's name.
+pub const STEP_SPEED_CHEAT: crate::iface::types::Cheat = crate::iface::types::Cheat::SUPERBADDY;
 /// F33. One step: `previous` is the run's start position, `results` what
 /// the earlier rows answered (the sliding route step reads `BUMPED_ACTOR`).
 fn run_step<W: StepsEnv>(world: &mut W, actor: ActorIndex, motion: &mut Motion, step: MoveStep, previous: &mut Vec3, steps: MoveSteps, results: MoveResult) -> StepOutcome { todo!() }
@@ -455,6 +462,9 @@ L1: the fields this unit touches.
   `BUMPED_ACTOR` 0x2, `ROUTE_BLOCKED` 0x4 (planned); (b) keep 5b-1's
   value under a new name. Recommended (a); 5b-1 rechecks its tests of
   0x4 (the flyer's "blocked by a wall or an actor").
+  **Answered (2026-11-18, P2-157):** (a): the result bit of row `r` is
+  bit `r` (`BUMPED_ACTOR` 0x2, `ROUTE_BLOCKED` 0x4); 5b-1 reads the bits
+  so (`wave5/plans/5b-1/walker.md`, `flyer.md`).
 - **Q-4b2-19 (against 5b-1 Q-5b1-2 and 5-0).** With `Motion` copied out,
   the fall test (F30) sends message 0x4D to the mover's kind before the
   copy is stored back. Kinds that answer 0x4D include the walker library
@@ -463,14 +473,23 @@ L1: the fields this unit touches.
   its writes to the block are overwritten by the store-back (5b-1 checks
   that its 0x4D handlers do not touch the block); (b) R-view
   (`KindState::motion()`), no copy. Recommended (a).
+  **Answered (2026-11-18, P2-158):** (a): the copy stays; 5b-1 checks
+  that its handlers of message 0x4D do not touch the block (`walker.md`,
+  `flyer.md`).
 - **Q-4b2-20 (glitch candidate, G8).** Holes in the step table panic.
   Options: (a) panic (planned); (b) reproduce reading the next row's
   words. Recommended (a): no literal move word of the callers names a
   hole; 31 words built at run time are not checked.
+  **Answered (2026-11-18, P1-22):** (a): panic with G8's unique message
+  and a DEVIATIONS row marked as a glitch candidate; the case check
+  closes the domain (no caller passes such a word; the "31" is 7 local
+  sites and one register pass-through, all literal in origin).
 - **Q-4b2-21 (against 5b-1's `Motion`).** +0x34 is the fall steps'
   per-frame vertical speed and the gravity of the velocity steps; 5b-1
   calls it `vertical_acceleration`. Options: (a) `vertical` (planned);
   (b) 5b-1's name. Recommended (a).
+  **Answered (2026-11-18, P2-159):** (a), `vertical`; 5b-1 takes the
+  name.
 - **Q-4b2-22 (demand on 4a group 3, F22 and F23 of `navigation.md`).**
   The route row calls `follow_territory(actor, fallback)` and
   `follow_territory_sliding(actor, fallback, reset_at_once)` with the
@@ -478,9 +497,15 @@ L1: the fields this unit touches.
   the result so far (the original's fourth argument is the accumulated
   mask, tested with 2). Recommended: 4a's signatures as planned; the
   runner passes `results.any(BUMPED_ACTOR)`.
+  **Answered (2026-11-18, P4-01):** 4a group 3 keeps both signatures
+  (`4a/g3/navigation.md` F22, F23); the runner passes
+  `results.any(MoveResult::BUMPED_ACTOR)`.
 - **Q-4b2-23 (names, demand on 4b-4).** `cheat_active(8)` makes the step
   speed 1.5 times; 4b-4 names cheat 8 (`STEP_SPEED_CHEAT` is a
   placeholder constant here).
+  **Answered (2026-11-18, P4-07):** 4b-4 names cheat 8
+  `Cheat::SUPERBADDY` (P) (`4b/g4/cheats.md`, by `gameflags.h`'s order of
+  the "active" flags, as its other cheats); F32 uses it.
 - **N6 (R-bit, against 4a's flag table).** Territory bit 16 marks an
   actor that others are pushed out of; named `solid_to_actors` here,
   for 4a's table.
@@ -500,7 +525,7 @@ L1: the fields this unit touches.
 - [x] No function over 80 lines; `run_step` takes seven parameters
       (the table's four plus the motion, the step and the world).
 - [x] Repeated blocks: F34, F35.
-- [x] No placeholder name except `STEP_SPEED_CHEAT` (Q-4b2-23).
+- [x] No placeholder name (`STEP_SPEED_CHEAT` is 4b-4's `SUPERBADDY`, Q-4b2-23).
 - [x] No initialised data (the table's entries are not written here).
 - [x] No body, formula or quoted C.
 - [x] Ids, fixed/preferred, rejected forms.

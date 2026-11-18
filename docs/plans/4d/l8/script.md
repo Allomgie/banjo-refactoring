@@ -50,7 +50,10 @@ actor is a union of pointer and word. `_glsplinefuncs_entrypoint_0` and
 third as the path index (declared as a record pointer).
 
 **G rows** (panic with a unique message, a DEVIATIONS row each,
-reachability unknown unless said: glitch candidates; Q-4dL8-5):
+reachability unknown unless said: glitch candidates; Q-4dL8-5). Domain
+(the case checks, P1-22): G3, G7 to G16 unsettled; they rest on the
+maps' path node props and the script assets' commands (one walk of
+each would settle them):
 - **G3** (with U3) a follower's script beyond the recorded programs.
 - **G7** a jump (an action node's value, command 21) to a node id no path
   has: the original stores its uninitialised locals (path, `t`, position).
@@ -179,7 +182,7 @@ take more than a few lines in private functions (14, 21, 40, 41, 42, 43,
   the root's `set_orientation_mode`; 10 the target's follow slot (bits
   11..6), focus, faces-player and both interpolations cleared; 11 F9; 12
   the speed class; 13 lifecycle bit 18 = `a ≠ 0`; 14 the animation
-  (`sequence_animation(a, 0)`, duration `w2`/4,000,000, direction forward,
+  (`sequence_animation(a, false)`, L2's `suppress: bool`, P2-106; duration `w2`/4,000,000, direction forward,
   started, timer 0.00001); 15 the transition duration `w2`/4,000,000; 16, 17
   playback type 1, 2; 18 the root's `speed_to_end(path, t, a)` into the
   speed; 19 the wait `a`/4 s (save); 20 the wait mode `a` − 0x69 (save); 21
@@ -286,6 +289,7 @@ take more than a few lines in private functions (14, 21, 40, 41, 42, 43,
   takes five `i32`; the fifth is a hook (F1: `fn(&mut W, i32, i32, i32) ->
   i32`, the dialog's answer is the jiggy count). Proposed: `hook:
   Option<ScriptDialogHook<Self>>`. Recommended: accept.
+  **Answered (2026-11-18, P2-58):** `hook: Option<ScriptDialogHook<Self>>` on 4b-4's `start_script_dialog` (R-hook types the function word).
 - **Q-4dL8-11 (demands on 4b-2, the names of the root's L8 fields).**
   (a) `PathNode`'s `unknown_04`, `unknown_08` with `path_index`,
   `unknown_0c`, `flags` become `control: NodeControl`, `animation:
@@ -297,15 +301,18 @@ take more than a few lines in private functions (14, 21, 40, 41, 42, 43,
   answered: no function of L8 reads the follower's +0x18 as a float (cs.c
   and node.c declare a float there and never touch it). (e) A field
   `Paths::node_events: NodeEventTables`.
+  **Answered (2026-11-18, P4-05):** demands accepted; 4b-2 takes the L8 field names of `PathNode` (also settling Q-4b2-28) and the fields above.
 - **Q-4dL8-12 (against 4a group 1, the fade kit).** Node kind 7 and
   command 40 write the fade state (presentation bits 17..16) and the fade's
   speed and progress (the inline block's words 0 and 1). Proposed:
   `ActorFade::set_fade(&mut self, state: u32, speed: f32)` (state 0 none,
   1 in, 2 out; the progress 0). Recommended: accept.
+  **Answered (2026-11-18, P2-08):** `ActorFade::set_fade` in 4a group 1's fade kit, which owns those bits and fields.
 - **Q-4dL8-13 (names, stage F).** Lifecycle bits 19 and 18 (commands 48,
   13), presentation bits 11..9 (54), behaviour bits 3..0 (55) have no names
   in `flags.rs`; L8 writes them from script data only. Recommended: stage
   F or 4a names them; until then the commands are named by the bits.
+  **Answered (2026-11-18, P4-02):** stage F's tail names lifecycle bits 19 and 18, presentation bits 11..9 and behaviour bits 3..0; the commands use the bit names meanwhile.
 - Shared: Q-4dL8-5 (G3, G7 to G16; R1 to R4 as G rows); Q-4dL8-8 (d)
   and Q-4dL8-9 (changed: the decoded scripts in the registry, the bytes
   read once by the loader).

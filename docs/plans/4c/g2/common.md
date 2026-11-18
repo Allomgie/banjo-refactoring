@@ -17,15 +17,15 @@ two other blocks), the sizes (they read ROM tables) and the hurt sound.
 
 ## 2. Contract (ids C…)
 
-No stop point except the table reads (C3: a transformation id past a
-table's rows reads the next object, Q-4c2-6). Wraps: none (the byte
+No stop point (C3: a transformation id past the size factors' 16 values
+reads the next object; reproduced from the ROM, P1-24). Wraps: none (the byte
 setters truncate: `as u8`, named). No random draw.
 
 | Id | Original, callers | Reads / writes | Calls (in order) | Raw values, order | Domain, specials |
 |---|---|---|---|---|---|
 | C1 | the 11 getters (§5 F1) | one field each | – | the byte as it is; `3378` multiplies the slip by an unsigned conversion of 1.5 (that is 1; order as the original) | – |
 | C2 | the 14 setters (§5 F2) | one field each (`38F0` two) | – | a byte setter stores the low byte of its `int` (`as u8`); `34F0`, `3514`, `3538`: **D** (the vector or the value arrives in a1 from a K&R caller, the setter reads it there; planned with the argument explicit, PORTING_GUIDE §6.5); `391C` **D** `int` without `return` (no reader) | values 0, 1, 0x100, -1 for each byte setter |
-| C3 | `func_800A3048` (4c-4's `size_factor`; 4c-1) | the transformation | `cheat_active(7)` (false: 1.0); `shoes_mode_is(4)` (1.2); else `D_801194D0[transformation]` | the table is ROM content (T3) | every id 0 to 0x13; the ids 0x10 to 0x13 read past the 16 values (Q-4c2-6) |
+| C3 | `func_800A3048` (4c-4's `size_factor`; 4c-1) | the transformation | `cheat_active(7)` (false: 1.0); `shoes_mode_is(4)` (1.2); else `D_801194D0[transformation]` | the table is ROM content (T3) | every id 0 to 0x13; the ids 0x10 to 0x13 read past the 16 values: reproduced, 20 values read from the ROM, DEVIATIONS G row (Q-4c2-6, P1-24) |
 | C4 | `func_800A3148` (13 callers; K&R) | the transformation | the row of `D_80119340`; the snowball (2): `_basnowball_entrypoint_4` scales all three; the first person (9): `_bsfirstp_entrypoint_6` (4d) overwrites them (K&R: the four arguments pass through; the assembly has no call before it in that path) | the products in the original's order | every id; 2 and 9 |
 | C5 | `func_800A30B4` (4c-4) | – | C4, then the two corners (`func_800EFA4C` twice) | `height * 0.5` and the sums as the original | – |
 | C6 | `func_800A3200` (1 caller) | the transformation | the row of `D_80119430`; the snowball scales | as C4 | – |
@@ -66,7 +66,8 @@ Declarations: `workers/p4c/g2/src/g2/common.rs`, `types.rs`.
   Vec<BodyRow>, size_factors: Vec<f32> }` with `ExtentRow`, `BodyRow`
   (`types.rs`); held by the roster's ROM data (the porter adds a field to
   4c-3's `FormData`-like holder or to `Players`; preferred: a field
-  `common_tables` in `Players`, Q-4c2-6 asks with the read length).
+  `common_tables` in `Players`). `size_factors` holds 20 values: the
+  table's 16 and the four the original reads past its end (P1-24).
 - **T33 [fixed]** `PlayerExtent` (the interface's).
 - **T4 [preferred]** `CommonBounds`.
 
@@ -79,7 +80,7 @@ Declarations: `workers/p4c/g2/src/g2/common.rs`, `types.rs`.
 | F3 | `func_800A3048` | `size_factor(world, player, tables) -> f32` | ported | C3 | fixed |
 | F4 | `func_800A3148` | `extent(world, player, tables) -> PlayerExtent` | ported | C4 | fixed |
 | F5 | `func_800A30B4` | `extent_box(world, player, tables) -> (Vec3, Vec3)` | ported | C5 | fixed |
-| F6 | `func_800A3200` | `body_size(world, player, tables) -> (f32, f32)` | ported | C6 | fixed |
+| F6 | `func_800A3200` | `sphere_extent(world, player, tables) -> (f32, f32)` (P; the radius 4b-2's sphere push-out reads, P2-39; formerly `body_size`) | ported | C6 | fixed |
 | F7 | `func_800A3298` | `height_above_water(world, player) -> f32` | ported | C7 | fixed |
 | F8 | `func_800A3304` | `pair_together(world) -> bool` | ported | C8 | fixed |
 | F9 | `func_800A3410` | `set_transformation(world, player, id)` | ported | C9 | fixed |
@@ -92,7 +93,7 @@ Declarations: `workers/p4c/g2/src/g2/common.rs`, `types.rs`.
 | F16 | `func_800A3040` | – | dropped: the block's size (D-20) | – | fixed |
 
 16 + 14 + 14 + 1 = 45. `LifecycleWorld::{size_factor, extent, extent_box,
-body_size, set_transformation, hurt_sound}` are these items (the world
+sphere_extent, set_transformation, hurt_sound}` are these items (the world
 passes its tables).
 
 ## 6. The cut
@@ -124,7 +125,12 @@ pair (the original's).
   (the interface's `set_byte_3e` → `set_rejoined`).
 - **N5** +0x24 `boots_time` (the long-leg states start their timer 2 with
   it; the interface's `set_float_24` → `set_boots_time`).
-- **N6** +0x38 `slip` (4c-4's `slip`, Q-4c4-13), +0x3D `slip_hold`.
+- **N6** +0x38 `slip` (4c-4's `slip`, Q-4c4-13, P4-10: the walk
+  integrator's float is this accessor), +0x3D `slip_hold`.
+- **N8** `hit_origin` (`func_800A32C4`) and `hit_kind`
+  (`func_800A32EC`) are the names 4c-4's flight asked for as `hit_source`
+  and `hit_source_kind` (Q-4c4-21, P4-10); 4c-3 already calls
+  `set_hit_origin`.
 - **N7** +0x3F `first_person_by_interrupt` (P), +0x44 `dance_jiggy`,
   +0x48 `fall_start_height`, +0x4C `last_height`, +0x50 `footing`,
   +0x2C `last_stable_position`.
@@ -133,6 +139,9 @@ pair (the original's).
 
 - Every byte setter with 0x100 and -1 (the truncation).
 - C3: every id 0 to 0x13 with the cheat 7 on, the shoes' mode 4.
+  DEVIATIONS G row (P1-24): "the transformation ids 0x10 to 0x13 take their
+  size factor from the four words after the table `D_801194D0`, as the
+  original reads them; the port loads 20 values from the ROM".
 - C11: speed 20, 35, 60 and one ulp either side; the slip one step below
   1.0 so that the step reaches 1.0 exactly; both floor flags.
 - C14: cooldown 0 and positive; the stub of the sound call returning 0

@@ -367,10 +367,10 @@ C's order of tests is the behaviour); the chain stays, one line each.
 
 ## 10. Considered and rejected
 
-- Typed records per kind (`Vec<FixedPositionNode>` …): rejected for now,
-  the root's `NodeDatabase` (4b-3 T3, fixed there) holds bytes with ROM
+- Typed records per kind (`Vec<FixedPositionNode>` …): rejected, the
+  root's `NodeDatabase` (4b-3 T3, fixed there) holds bytes with ROM
   strides, and the strides may exceed the fields (padding the modes never
-  read). Q-4dL1-37 offers it to the author.
+  read); the author kept bytes (P2-126, Q-4dL1-37).
 - Seventeen locator functions: rejected, one table (R-4.8).
 
 ## 11. Open questions
@@ -382,15 +382,22 @@ C's order of tests is the behaviour); the chain stays, one line each.
   holds `slot_count + 2` entries. The section's tag 0x14 (the mapping's
   "asset id", default 0x7D) is this slot count: `create_node_database_from
   (asset)` takes `slot_count`. Recommendation: as written.
+  **Settled (2026-11-18, P3-07):** settled by this unit: `record_counts`
+  per kind and `slot_count` at +0x38; 4b-3 applies the change (P4-06).
 - **Q-4dL1-36 (demand on 4b-3).** Replace the R-leaf proposals
   `node_word(entry)`, `node_bit(mask)`, `node_float(entry)`,
   `node_position()`, `node_rotation()` by the typed getters of F3 to F38
   (returning `Option`); `set_up_node_database(asset) -> i32` by
   `create_database(slot_count)`, `free_node_leaf()` by `free_database()`,
   `change_node_kind(node, kind)` by `insert_node(kind, slot) -> bool`.
+  **Answered (2026-11-18, P4-06):** as written; 4b-3's plan takes the
+  typed getters and the three renamed R-leaf calls (applied by the 4b-3
+  plan's editor).
 - **Q-4dL1-37 (author).** Typed records instead of bytes (a demand that
   would change 4b-3 T3). Recommendation: keep bytes (no padding rule
-  needed; the adapter copies). Assumption: bytes.
+  needed; the adapter copies).
+  **Answered (2026-11-18, P2-126):** keep bytes, as the planner; 4b-3 T3
+  is unchanged.
 
 ## 12. Checks
 

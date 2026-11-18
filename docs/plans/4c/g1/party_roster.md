@@ -1,6 +1,9 @@
 # Plan: bt_game::actors::player::party, the roster (from core2/1ECE0B0.c (32 functions), overlays/pl/su.c, decomp dd255b2)
 
 > **Progress note (group planner 4c-1, 2026-11-17).**
+> **Answers applied (2026-11-18):** P1-21, P1-22, P1-23, P2-01, P2-39, P2-43, P2-47,
+> P2-60, P2-61, P2-72, P2-74, P2-76, P2-78, P2-79, P2-81, P4-08, P4-09 (`wave4/APPLY_B.md`
+> §1); the crate follows (`cargo check` clean). Open: none of the group's questions.
 > Cut into five units: `party_roster` (this file; 36 functions, about 520 lines of C),
 > `party_members` (57; `core2/1ED2190.c`, 890 lines), `duo` (25; `overlays/ba/duo.c`, 422 lines),
 > `api_by_slot` (177; `core2/1ECE0B0.c`, about 1,500 lines), `api_main_player` (89;
@@ -38,7 +41,7 @@ functions `fn f<W: …>(world: &mut W, …)` for everything that calls another m
 | C5 | `func_800F50D0` | r `drawn_last*` | if count: the pane's view position (GfxWorld, ViewWorld), the sort of group 5 (`_bainvisible_entrypoint_9`, writes `drawn_last`: O8), `draw_player` per entry | none | – | none | – | the 8-byte local the original passes to both callees | – |
 | C6 | `func_800F5184`, `func_800F51A8`, `func_800F51CC` | via C1 | group 5's two model steps; `draw_overlays` | none | – | none | – | – | – |
 | C7 | `func_800F5310` (sfx 2, api 1) | r slots | – | none | – | none | – | – | – |
-| C8 | `func_800F53D0` (19 modules) | r slot | – | **read beside the array** for a slot outside 0..8 | – | none | slots in use (Q-4c1-3) | – | – |
+| C8 | `func_800F53D0` (19 modules) | r slot | – | **read beside the array** for a slot outside -1..8; `NONE` (-1) reads the word before the roster, reproduced (P1-21): an empty slot, `None` | – | none | slots in use and `NONE` from `main_player()` (Q-4c1-3, P1-21) | the word before `D_80135490` | – |
 | C9 | `func_800F53E4`, `func_800F6BE4` | r slot | – | none (range test) | – | none | any `int` | – | – |
 | C10 | `func_800F54E4`, `func_800F5898`, `func_800F6B34`, `func_800F80D8`, `func_800F82C0` | `main`, `removing_all`, `leaving` | – | 82C0: beside the array outside 0..8 | 80D8 stores its argument | none | 80D8: slots in use and `NONE` | – | – |
 | C11 | `func_800F6140`, `func_800F61E4`, `func_800F6204` | w slot, `leaving` | `func_800A907C`, `A9768`, `A93F8`, `A93E4` (4b-3 views), `new_player`, `set_controller` | none | controller as it comes (-1: none) | none | -1, 0 (8B94), a controller 0..3 | – | slot 0 when full (G) |
@@ -55,8 +58,16 @@ functions `fn f<W: …>(world: &mut W, …)` for everything that calls another m
 | C22 | `_plsu_entrypoint_0` (3) | slots | `player_position_of` per slot in use | **undefined local** without a player | – | none | – | – | – |
 | C23 | `_plsu_entrypoint_1`, `_2`, `_3` | slots, common state, collision | `CommonState::transformation`; `Player::is_stable`, `PlayerCollision::standing_on` | none | – | none | any id / marker | – | – |
 
-Exceptions: C8, C10 (82C0), C17: read or write beside the array for a slot outside 0..8 →
-`PlayerSlot::index` panics (4c T1), DEVIATIONS row; C22: panic "nearest_player: no player in
+Exceptions: C8 with `NONE` (P1-21, Q-4c-9's exception): no panic. The word before the roster
+(0x8013548C) lies in the unnamed bss padding after `D_80135483`
+(core2/core2bss2_80132560_80132EA0.s), and no instruction of `oracle_build/us` forms an address
+in 0x80135484..0x8013548F (`workers/apply/B/word_before.py`: 0 sites, against 220 for the
+roster), so the word is always 0: `Players::get(NONE)` returns `None`, as the original's read
+returns an empty slot. A caller that then reads through that empty slot reads through address
+0 (§E2: a crash on the console); what the port does there is not settled by P1-21 (open,
+`W/APPLY_B.md` "Not applied"; until then `PlayersState::player`'s panic on an empty slot
+stands). C8 for a slot outside -1..8, C10 (82C0), C17: read
+or write beside the array → `PlayerSlot::index` panics (4c T1), DEVIATIONS row; C22: panic "nearest_player: no player in
 the roster" with a DEVIATIONS row (glitch candidate: the three callers run in maps that have a
 player, not shown for all frames). C11/C12: slot 0 when full is defined and wrong (category
 G, Q-4c1-8). No O6, O7 or O9 exception in this unit.
@@ -152,6 +163,8 @@ the others as in §5.
 - C22: specials for two players at the same distance; the empty roster is the panic case.
 - C11: a full roster (eight players) returns 0; C16: `count` 0, 1, 8.
 - C20: specials outside the `i16` range (65536 + 5, -1).
+- C8 (P1-21): the slot -1 is a special of the specification; the adapter maps the word before
+  `D_80135490` (empty in every case, as in the oracle).
 
 ## 10. Considered and rejected
 
@@ -159,6 +172,9 @@ the others as in §5.
   four callers' specs need the callback's stub calls. F1 keeps the pointer.
 - `Option<PlayerSlot>` for "full" in C11: the original returns slot 0 (G).
 - Merging `func_800F5310` into `slot_count`: different results.
+- A panic for `NONE` from `main_player()` in the by-slot functions that do not test the range
+  (the planner's Q-4c1-3): overturned by P1-21 (Q-4c-9's exception; the -1 slot is specified
+  and the word before the roster is read as the original does).
 
 ## 11. Open questions (the group's; Q-4c1-…)
 
@@ -167,9 +183,11 @@ the others as in §5.
   `5A58`, `5FA8`, `5FE0`, `6018`, `6438`, `6604` (compares the cough's state with 2), `66F0`,
   `690C`, `6AA4`, `70BC`, `70EC`, `711C`, `7150`, `7364` (tests the slot), `7E9C`, `80E4`,
   `8358`. Planned as `api`'s own items (`api_by_slot.md`). Recommended: accept.
+  **Answered (2026-11-18, P2-60):** accepted: the 25 functions are 4c-1's own items (`api_by_slot.md`), not facades.
 - **Q-4c1-2 (category G).** `func_800F5268` tests the address of `_bafpctrl_entrypoint_5`,
   never 0: the "1" result cannot happen. Options: (a) reproduce (the port returns 2 in mode 3,
   a DEVIATIONS G row naming the constant test); (b) test something. Recommended (a).
+  **Answered (2026-11-18, P1-23):** (a), reproduced: mode 3 returns 2, with a DEVIATIONS G row naming the constant test (`api_by_slot.md` C6).
 - **Q-4c1-3 (O5, Q-4c-9 applied).** By-slot functions: the domain is the slots in use
   (callers pass `main_player()`, a loop over in-use slots, or a player's own `slot`; no ROM
   table or script gives a slot; the pointer users are `chbanjoctrl` and the table of
@@ -177,6 +195,7 @@ the others as in §5.
   before the first player: the range-testing functions (`in_use`, `slot_in_use`,
   `is_controlled`) keep the original; the others read beside the array and panic (DEVIATIONS,
   glitch candidate). Recommended: accept.
+  **Answered (2026-11-18, P1-21):** against the planner: where `NONE` arrives unchecked from `main_player()` nothing panics; the specification includes the slot -1 and the port reads the word before the roster as the oracle does (C8; always an empty slot).
 - **Q-4c1-4 (names, provisional (P)).** `PartyMode::SWAPPING` (mode 3; 4c-3's
   `FormProfile` asks), `Duo::{meeting_requested, apart}`, `ParkedMember::{pushes_others,
   pushable}` (group 2 names the common state's bytes), `prepare_player_models`,
@@ -184,28 +203,35 @@ the others as in §5.
   flag or drone mode number (`in_class_a`, `has_flag_17`, `drone_mode_is_9`, …: they wait for
   4c-3's and 4d's names of the classes and modes), and the by-slot merges with an unnamed
   callee (`api_by_slot.md` §8). Recommended: accept as provisional.
+  **Answered (2026-11-18, P2-78):** accepted as provisional (P).
 - **Q-4c1-5 (against 4b-3 `views.md`).** 4b-3 calls `PlayerWorld::main_camera`; 4c fixed
   `main_player_camera` (`func_8008FFE8`). Planned as 4c; 4b-3 renames.
+  **Answered (2026-11-18, P2-43):** 4c's `main_player_camera` holds; 4b-3 renames its call.
 - **Q-4c1-6 (against 4c §5.2.1).** `PlayerWorld` grows: the main-player functions of
   `1E691A0` and the pure by-slot merges whose callee is a block method, where a caller sits
   outside the player (4a, 4b, 4d, wave 5: `out/outside.tsv`, 160 functions without a method
   in 4c). Options: (a) one method each (planned; provided methods where the body only adds the
   main slot); (b) callers ask `main_player()` and call the by-slot method (one more call in
   their stub logs, unlike the original): rejected. Recommended (a).
+  **Answered (2026-11-18, P2-61):** accepted, (a): one `PlayerWorld` method each.
 - **Q-4c1-7 (undefined locals and NULL reads, author's rule).** Panics with unique messages
   and DEVIATIONS rows: `_plsu_entrypoint_0` without a player; `func_800F89E4` for another id;
   `func_800F92CC`, `func_800F9354` for a main player that is not Banjo or Kazooie (the swap
   states 2 to 6, glitch candidate); `func_800F8A5C`, `8A80`, `8B0C`, `8B38`, `9070`, `8D50`
   without a record. Recommended: accept.
+  **Answered (2026-11-18, P1-22):** (a), (c), (d) panic with unique messages and DEVIATIONS rows marked as glitch candidates; (b) (`func_800F89E4` for another id) does not panic: the chosen member's left place, with a DEVIATIONS row and a log line (`party_members.md` C4).
 - **Q-4c1-8 (category G).** `func_800F6140`, `func_800F6224` return slot 0 when the roster is
   full (4c fixed it). A DEVIATIONS G row. Recommended: accept.
+  **Answered (2026-11-18, P1-23):** reproduced: slot 0 when the roster is full, with a DEVIATIONS G row (C11, C12).
 - **Q-4c1-9 (category D, PORTING_GUIDE §6.5).** Wrappers declared `void` that hand the
   callee's result through, and K&R wrappers whose further arguments travel in registers: the
   merged items take the arguments explicitly and return the result. Recommended: accept.
+  **Answered (2026-11-18, P2-01):** the porter reads each [D] site in `oracle_build/us`: a register that passes through becomes an explicit parameter with the caller's value, a missing return returns the callee's result.
 - **Q-4c1-10 (pointer users).** `func_80090038` sits in the table `D_8011B680` of
   `core2/1EAEB40.c` (4b's); `func_800F6968`, `func_800F69E8` are stored as conditions by
   `ch/banjoctrl` (wave 5). Both are free functions `fn(&mut W, …)` usable as the holders'
   hooks; the holders' planners wrap them. Recommended: accept.
+  **Answered (2026-11-18, P2-79):** accepted: they stay `fn` items, and the adapter maps their addresses.
 
 Demands on the other groups of this round: `api_by_slot.md` §11.
 

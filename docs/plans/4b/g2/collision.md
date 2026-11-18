@@ -8,6 +8,14 @@
 > blocks of each plan are the file `workers/p4b/g2/src/<unit>.rs` of the
 > scratch crate (extracted by `scripts/extract.py`), checked with
 > `cargo check`.
+>
+> **Answers applied (2026-11-18):** all 30 ids of the group (catalog
+> `QUESTIONS_W4_OPUS.md`, case checks `CASE_CHECKS_W4.md`); the Part 4
+> demands on 4b-2 (P4-05, P4-14) in `collision_resolve.md`,
+> `physics.md`, `physics_steps.md`, `paths.md`, `timers.md`. Round 2
+> (`APPLY_DECISIONS.md`): #8 the mover's argument `MoverAt` (T9 of
+> `collision_resolve.md`, Q-4b2-10); #15 the `TimerExpiry` ids
+> (`timers.md` §3). **Open:** none.
 
 ## 1. Summary
 
@@ -53,7 +61,8 @@ stopping input in §9, no exception needed).
 **G rows (DEVIATIONS).** G1: C15 beyond 32 hits panics ("collision:
 more than 32 marker hits"), a glitch candidate (the player's spheres
 against a crowd). G2: C11's sweep hands the hit hook a model prop's head
-read as a marker (Q-4b2-1). G3: C11's segment in querier mode 1 with an
+read as a marker: reproduced (Q-4b2-1, P1-23: defined but wrong
+behaviour; the three hooks of the game only store the word). G3: C11's segment in querier mode 1 with an
 asker outside 0..7 indexes the carry slots out of range: panic
 ("collision: carry slot beyond the eight players"), not reachable by the
 game (the player's physics passes its slot).
@@ -74,7 +83,7 @@ game (the player's physics passes its slot).
 //! `bt_game::subsystems::collision` (plan `collision.md`).
 use bt_core::math::vec3::{IntVec3, Vec3};
 
-use crate::iface::types::{CollisionProvider, CollisionQuerier};
+use crate::iface::types::{Asker, CollisionProvider, CollisionQuerier};
 use crate::standins2::*;
 
 /// S6 [fixed: the interface's four fields; the rest new]. `D_8012AA40` and
@@ -106,7 +115,7 @@ pub struct Collision<W> {
 ## 4. Types (ids T)
 
 ```rust
-/// T8 [fixed by Q-4b2-1's assumption]. Called when a query hits a marker:
+/// T8 [fixed, Q-4b2-1 (a), P1-23]. Called when a query hits a marker:
 /// the target (a marker, or a model prop's head read as one: G2) and the
 /// argument registered with it.
 pub type MarkerHitHook<W> = fn(&mut W, Option<MarkerId>, i32);
@@ -135,12 +144,18 @@ pub struct BoundFactors {
 /// T11 [preferred]. Querier modes the module tests or the game stores
 /// (T21's `mode`, O2: an open set, the setter stores any value).
 impl CollisionQuerier {
-    /// The player's physics; `asker` is its slot.
+    /// The player's physics; `asker` is `Asker::Player(slot)`.
     pub const PLAYER: i16 = 1;
 }
 ```
 
-`CollisionProvider` (T22), `CollisionQuerier` (T21), `SurfaceFlags`,
+T21's `asker` is the enum `Asker { None, Player(PlayerSlot),
+Actor(ActorIndex) }` of the interface (Q-4b2-3 (b), P2-37): mode 1 holds
+`Player`, modes 3 to 7 (egg, stinger, ping, torpedo, egg splode) hold
+`Actor`, the cleared querier `None`. The adapter maps the original's word
+by the mode (the slot in mode 1, the actor's address otherwise, O14).
+
+`CollisionProvider` (T22), `CollisionQuerier` (T21), `Asker`, `SurfaceFlags`,
 `TriangleHit`, `PlacedModel`, `CubeRef` exist (interface, group 1); no
 type here duplicates one (grepped the interface, the g1 plans and
 `mapping/types.toml` for `MarkerHits`, `BoundFactors`, `MarkerHitHook`).
@@ -189,6 +204,16 @@ Counts: 27 originals (`func_800C6A28` included, which the extractor's
 list missed); planned 26 (as Rust items), merged 1 (`func_800C6A08`
 into `register_provider`), split 5, deferred 0, dropped 0.
 
+**R-up on `CollisionWorld` for the cube grid's set-up** (P4-05:
+Q-4dL7-48). L7's `cube_grid` sets the margin and registers the cube
+props' provider in one call, as the answer has it:
+`CollisionWorld::register_collision_providers(&mut self, cell_size: f32)`
+runs F15 `set_query_margin(cell_size)` (`func_800CD230`) and then F8 with
+`CollisionProvider::CubeProps` (`func_800C6A08`), whose three queries are
+F16 to F18 (`func_800CD23C`, `func_800CD3A8`, `func_800CD544`).
+`CollisionWorld::set_query_margin(&mut self, margin: f32)` stays for F15's
+own callers.
+
 ```rust
 /// The world this module needs (F, preferred: one bound for the module).
 pub trait CollisionEnv:
@@ -233,7 +258,7 @@ pub fn init_collision<W: CollisionEnv>(world: &mut W) { todo!() }
 /// F10. No providers, no owner.
 pub fn reset_providers<W: CollisionEnv>(world: &mut W) { todo!() }
 /// F11.
-pub fn set_querier<W: CollisionEnv>(world: &mut W, mode: i16, asker: i32) { todo!() }
+pub fn set_querier<W: CollisionEnv>(world: &mut W, mode: i16, asker: Asker) { todo!() }
 /// F12. The mode and the asker.
 pub fn querier<W: CollisionEnv>(world: &W) -> CollisionQuerier { todo!() }
 /// F13.
@@ -386,35 +411,58 @@ the cube range (F19, three copies); the source bit (F14, two copies).
   marker (as 4a's `set_target_of` takes `Option<MarkerId>`); (b) an enum
   `HitTarget { Marker(MarkerId), PropHead(u32) }`. Recommended (a), G2.
   Assumed (a). Blocks T4, T8, F21, F22.
+  **Answered (2026-11-18, P1-23):** (a): the hook takes `Option<MarkerId>`
+  and the head read as a marker is reproduced as G2 (defined but wrong
+  behaviour of the original).
 - **Q-4b2-2 (against the interface, F25).** `sphere_hit`'s centre is
   `&Vec3`, but the cube-props provider passes it to g1's
   `model_sphere_hit`, which writes it (`centre: &mut Vec3`). Options:
   (a) `&mut Vec3` in `sphere_hit` and the providers; (b) a copy per
   provider (changes what the next provider sees). Recommended (a).
   Assumed (a). Blocks F5, F18, F24.
+  **Answered (2026-11-18, P2-25):** (a): `centre: &mut Vec3` along the
+  chain (`CollisionWorld::sphere_hit` in the interface's F25, the
+  providers, F5, F18, F24).
 - **Q-4b2-3 (against the interface, T21).** The querier's asker is the
   player's slot in mode 1 and an actor's address in modes 3 to 7 (egg,
   stinger, ping, torpedo, egg splode; read by four kinds). Options: (a)
   `asker: i32`, the kinds store their actor index; (b) an enum `Asker {
   None, Player(PlayerSlot), Actor(ActorIndex) }`. Recommended (b) when wave
   5 plans the kinds. Assumed (a).
+  **Answered (2026-11-18, P2-37):** (b) now, against the planner's timing:
+  T21's `asker` is `Asker { None, Player(PlayerSlot), Actor(ActorIndex) }`
+  (interface T21, §4 above, F11).
 - **Q-4b2-4 (demand on 4a group 3).** The custom-hit table's first three
   words are a segment, a sweep and a sphere hook (read by C11); the one
   table of the game holds zeros. `CustomHits<W>` gets the three
   `Option` hooks (standins2 shows the forms). Recommended: add them.
+  **Answered (2026-11-18, P4-01):** 4a group 3 adds the three optional
+  hooks (segment, sweep, sphere) to `CustomHits<W>` in the forms of
+  standins2 (`4a/g3/damage_targets.md`).
 - **Q-4b2-5 (against the interface, F25 and R-up).** `sweep_hit`
   (`func_800C6B78`) is called by group 1's units and by 4c; it is not in
   `CollisionWorld`. Recommended: add it by R-up. Assumed.
+  **Answered (2026-11-18, P2-26):** added to `CollisionWorld` by R-up
+  (the interface's F25).
 - **Q-4b2-6 (R-1.10a).** `D_801259A0` is a .rodata object declared as
   data (two factors and padding). Options: (a) ROM content, a field of
   the module (D-18); (b) code constants. Recommended (a). Assumed (a).
+  **Settled (2026-11-18, P3-23):** covered by §E's answer to Q-4b1-18: a
+  declared data object is ROM content, a field of the module (D-18); (a)
+  holds (T7, T10).
 - **Q-4b2-7 (names, demand on stage F's owner).** Marker +0x18 bits 4..1
   (`struck_part`: written with the custom hit test's answer) and +0x1A
   bits 4..1 (`hit_test_selector`: handed to the hit test) have no name.
   Recommended: the two views on `Marker::flags` and `Marker::actor_slot`.
+  **Answered (2026-11-18, P4-02):** stage F's tail adds the views
+  `struck_part` and `hit_test_selector` to `MarkerPacked` (a code item of
+  the porting session, `APPLY_A.md` §5.2); this unit uses the two names
+  (N8, N9) meanwhile.
 - **Q-4b2-8 and Q-4b2-9**: see `physics.md` (the attachment block) and
   `collision_resolve.md` (the mover state's hook argument), which they
-  concern beside this unit.
+  concern beside this unit. **Answered (2026-11-18, P1-22, P2-38):** in
+  those plans (G6 panics as a glitch candidate; `hook_argument` holds
+  the player's slot).
 - **Index of the units' questions.** `collision_resolve.md`: Q-4b2-9 to
   Q-4b2-12; `collision_volumes.md`: Q-4b2-13 to Q-4b2-15; `physics.md`:
   Q-4b2-8, Q-4b2-16, Q-4b2-17; `physics_steps.md`: Q-4b2-18 to

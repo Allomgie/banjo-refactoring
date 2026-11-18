@@ -95,7 +95,8 @@ flag stores come before the return as in the original.
   header). Panic "map sections: model {id} of section {index} not in
   the cache" (DEVIATIONS row; glitch candidate: reachability unknown).
 - **G-L7-10 (reproduced).** C11 sets `mode` to Off without C32; a map
-  freed in Cutscene mode leaves the player's mask pushed (Q-4dL7-30).
+  freed in Cutscene mode leaves the player's mask pushed (Q-4dL7-30,
+  P1-23: reproduced with a DEVIATIONS row; no opt-in fix).
 
 ## 3. State (ids T)
 
@@ -179,7 +180,7 @@ Catalogue: `MapSections`, `MapSection`, `SectionFlags`, `SectionMode`,
 | F9 | `_14` | `fn set_vertex_set_mask<W: SceneState>(world, mask: i32)` | ported | C9 | fixed |
 | F10 | `_15` | `init_sections<W: MapSectionsWorld>(world)` | ported | C10 | fixed |
 | F11 | `_16` | `free_sections<W: MapSectionsWorld>(world)` | ported | C11 | fixed |
-| F12 | `_8` | `refresh_sections<W: SceneState>(world)`; `SceneWorld::refresh_sections` (4b-1) | ported [D] | C12 | fixed |
+| F12 | `_8` | `refresh_sections<W: SceneState>(world)`; `SceneWorld::refresh_sections` (4b-1; its doc says that it only clears `loaded` and the wanted models load again at the next update, Q-4dL7-31) | ported [D] | C12 | fixed |
 | F13 | `_9` | `update_sections<W: MapSectionsWorld>(world)`; `SceneWorld::update_sections` | ported | C13 | fixed |
 | F14 | `_17` | `prepare_sections_for_draw<W: MapSectionsWorld>(world)`; `SceneWorld::prepare_sections_for_draw` | ported | C14 | fixed |
 | F15 | `_18` | `draw_opaque_sections<W: MapSectionsWorld>(world, list: &mut DisplayList)`; `SceneWorld::draw_opaque_sections` | ported | C15 | fixed |
@@ -268,26 +269,32 @@ flag names, `LagoonPart`, `SectionMode`, `JollyRogersLagoonWorld`.
   (+0x77) is the count of `records`; `map_has_sections`
   (`func_800BFAA4`), `func_800BF8B0` and `section_value_at`
   (`func_800BEAAC`) read `sections.records.len() as u8` (O1).
-  Assumed: so (part of Q-4dL7-7's demand).
+  Part of Q-4dL7-7's demand.
+  **Answered (2026-11-18, P4-04):** +0x77 is the records' count; applied to 4b-1's plan by part A.
 - **Q-4dL7-27 (against wave 5: the lagoon).** The set-ups and the hooks
   are reached through `JollyRogersLagoonWorld` (`set_up_lagoon_sections`,
   `run_lagoon_section_hook`), wave 5's demand; the hooks get the world
-  and reach `MapSections` through `SceneState`. Assumed: so.
+  and reach `MapSections` through `SceneState`.
+  **Answered (2026-11-18, P4-15):** wave 5's plans take `JollyRogersLagoonWorld`'s set-ups and hooks as written.
 - **Q-4dL7-28 (lower crates' names).** The asset cache's hold, stream
   and in-cache tests, the model textures' load and free, the mesh
   groups' build and free and L6's `remove_mesh_effects` are named as
   `bt_assets`/`bt_render` items and L6's trait (Q-4dL7-23's rule); the
   scratch crate has them as a stand-in trait.
+  **Answered (2026-11-18, P4-03):** listed in the lower-crate follow-up; the porters take the crates' names when they port.
 - **Q-4dL7-29 (against 4c: the control mask).** `func_800F4CC0` and
   `func_800F4CEC` are 4c's facade over `ControlMaskStack::pop`/`push`
   of the main player; the plan names them `pop_control_mask`,
   `push_control_mask(mask)` on 4c's `PlayerWorld`. Recommendation: 4c's
   names win.
+  **Answered (2026-11-18, P4-08):** the control-mask facade is added by 4c under the proposed names (4c's names win when they differ).
 - **Q-4dL7-30 (G-L7-10).** Reproduce the mask left pushed by a free in
-  Cutscene mode (planned) or pop it (a fix, opt-in)? Assumed: reproduce.
+  Cutscene mode (planned) or pop it (a fix, opt-in)?
+  **Answered (2026-11-18, P1-23):** reproduce, with G-L7-10's DEVIATIONS row; the opt-in fix is not taken.
 - **Q-4dL7-31 (4b-1's name `refresh_sections`).** C12 only clears
   `loaded` (the wanted models are loaded again at the next update);
-  recommendation: keep 4b-1's name. Assumed: kept.
+  recommendation: keep 4b-1's name.
+  **Answered (2026-11-18, P2-33):** 4b-1's name `refresh_sections` stays, and its doc states the effect (F12).
 
 ## 12. Checks
 

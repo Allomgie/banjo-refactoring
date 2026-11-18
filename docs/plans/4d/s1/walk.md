@@ -77,7 +77,7 @@ each zone arm, the others after the zone: F9 starts after the first-person test 
 
 N1 **creep**, **walk**, **fast walk**, **run**, **sticky walk** for the five states. N2 **grace**
 for the 0.3 s scratch countdown before the next slower state may start. N3 **zone** and
-**zone position** (4c-2's stick words). 4c's `func_8008E148` (`first_person_requested`) is used
+**zone position** (4c-2's stick words). 4c's `func_8008E148` (`slip_requested`) is used
 here, and in the drone's slide mode, as "a slide is requested" (Q-4dS1-6).
 
 ## 9. For the specification and the adapter
@@ -88,7 +88,8 @@ here, and in the drone's slide mode, as "a slide is requested" (Q-4dS1-6).
   next to it; C8 `slower_than` both ways at each threshold; C9 each test alone, the duo's
   meeting and swap at target speed 0 and not 0; previous states 1, 2, 3, 4, 0xC and another.
 - Stubs: `set_state`, `jump_state`, `attack_state`, `state_from_flags`, `drone_state`, the duo's
-  swap; levels 1 to 3 run (Q-4dS1-1).
+  swap; levels 1 to 3 run (Q-4dS1-1, P1-01: the callee overlays named in the
+  specification's `overlays`, runner I20, allowed by `"<overlay>:*"`).
 
 ## 10. Considered and rejected
 
@@ -99,8 +100,10 @@ here, and in the drone's slide mode, as "a slide is requested" (Q-4dS1-6).
 ## 11. Open questions
 
 - **Q-4dS1-6 (against 4c-2's name):** `func_8008E148` reads as "a slide is requested" in its two
-  S1 callers (they hand over to the drone's slide); 4c names it `first_person_requested`.
+  S1 callers (they hand over to the drone's slide); 4c names it `slip_requested`.
   Options: (a) 4c-2 renames; (b) keep. Recommended (a); S1 uses 4c's name meanwhile.
+  **Answered (2026-11-18, P1-07):** (a); 4c-2 renames `func_8008E148` to
+  `Player::slip_requested`, and S1 calls it by that name.
 
 ## 12. Checks
 

@@ -243,7 +243,7 @@ Contracts:
 | | `in_story_mode`, `in_replay_mode` | `func_800D3934`, `func_800D395C` |
 | | `replay_entry_unlocked(&mut self, entry: i32) -> bool` | `gcfrontend_3` |
 | `UiWorld` | `intro_text_seen(&mut self) -> bool`, `spawn_intro_text(&mut self, always: bool) -> bool` | `gcintrotext_1`, `chintrotext_2` |
-| `SceneWorld` | `level_feature(&mut self, mask: i32) -> i32`, `map_record(&mut self, map: MapId) -> i32`, `map_level(&mut self, map: MapId) -> i32`, `map_has_lens_flare(&mut self) -> bool` | `gclevel_4`, `gcsectionDll_2`, `_4`, `chlensflare_0` |
+| `SceneWorld` | `level_feature(&mut self, mask: i32) -> i32`, `map_record(&mut self, map: MapId) -> Option<MapRecordRef>`, `map_level(&mut self, map: MapId) -> LevelId` (P2-13: 4b-1's forms), `map_has_lens_flare(&mut self) -> bool` | `gclevel_4`, `gcsectionDll_2`, `_4`, `chlensflare_0` |
 | | `section_flag` | `gcsectionDll_3`: fixed by the interface plan (group 3) |
 | `CollectiblesWorld` | `collected_count(category: i32) -> i32`, `item_count(item: i32) -> i32`, `set_item_count(item: i32, count: u32, show: bool)` | `func_800D035C`, `func_800D1A04`, `func_800D1864` |
 | `MinigameWorld` (new) | `resume_quiz(&mut self)` | `suquiz_27` |
@@ -317,6 +317,12 @@ Symbols: §5. `PendingFramework::auto_spawn` is renamed with its port
 (F126).
 
 ## 9. For the specification and the adapter
+
+- **Runner (P1-01):** the snapshot's blob and the staged objects are
+  written with the runner's steps of VERIFICATION §3 (I20 to I27):
+  served-heap blocks on the candidate side, scratch blocks allocated
+  and freed in one call (`skip_scratch`), nullable `ptr` fields; where
+  a row below said a path waits for the runner, the case uses them.
 
 - **Auto-spawn:** every callee of §2.1 is a stub (`"random_bool"` or an
   integer with specials: the level 0xC, 0xD, 0xE; the count 89, 90, 91;

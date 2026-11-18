@@ -24,7 +24,7 @@ the players' and the cube markers' spheres and the walls. 50 functions, 699 line
 | `func_8010F9C0` (1EE92B0, 40 lines) | `set_mode` (F1) | subsystems::camera::modes::fixed_pos_rot 4; subsystems::camera::pod 3; actors::bosses::terry 1; actors::player::lifecycle 1; in: `set_main_camera_mode`, `create_camera`, `free_camera` | mode, fixed, pod, dynamic (+0x04 to +0x16) | `_ncfixposrot_entrypoint_1`, `_ncpod_entrypoint_1`, `set_player_control`, `_ncfixposrot_entrypoint_0`, `create_dynamic_camera`, `_ncpod_entrypoint_0` | the leaf calls (fixed, pod) and the dynamic camera's (de)activation | — | — | O5: literals 1, 2, 3, 6, 8 (Terry 6; Q-4b3-6) | — | — |
 | `func_8010FAE4` (1EE92B0, 6 lines) | `mode` (F11) | subsystems::camera::modes::waypoint 1; subsystems::camera::pod 1; in: `camera_is_dynamic`, `main_camera_mode` | — | — | — | — | — | — | merged with `func_8010FFA8` | — |
 | `func_8010FAEC` (1EE92B0, 10 lines) | `draw_camera_effect` (F6) | in: `draw_camera_effects` | — | `view_is_shown`, `func_80114FA4` | the calls out (C3) | — | — | — | — | — |
-| `func_8010FB34` (1EE92B0, 23 lines) | `create_camera` (F2) | in: `bind_slot` | the new camera; reads game flag 0x6B5 | `heap_alloc`, `new`, `func_800DA298`, `create_underwater`, `create_dynamic_camera`, `set_mode` | the calls out (C3) | — | — | — | C4: the box stored before the dynamic camera is made | — |
+| `func_8010FB34` (1EE92B0, 23 lines) | `create_camera` (F2) | in: `bind_slot` | the new camera; reads game flag 0x6B5 (`GameFlag::START_UNDERWATER`, P1-08) | `heap_alloc`, `new`, `func_800DA298`, `create_underwater`, `create_dynamic_camera`, `set_mode` | the calls out (C3) | — | — | — | C4: the box stored before the dynamic camera is made | — |
 | `func_8010FBD4` (1EE92B0, 14 lines) | `free_camera` (F3) | in: `release_slot` | — | `set_mode`, `free_dynamic_camera`, `func_801150F8`, `func_80114C7C`, `heap_free` | the mode's exit, the dynamic camera's free (its exit hook) | — | — | — | — | — |
 | `func_8010FC38` (1EE92B0, 27 lines) | `update_camera` (F4) | in: `update_cameras`, `update_camera_now` | the view's pose | `update_dynamic_camera`, `_ncfixposrot_entrypoint_6`, `_ncpod_entrypoint_14`, `func_800CA8B4`, `apply_shakes`, `func_800CA628`, `update_underwater` | the mode's update; the shakes; the underwater ray | — | — | — | — | — |
 | `func_8010FD08` (1EE92B0, 9 lines) | `update_camera_now` (F5) | in: `update_camera_now`, `start_camera` | `updating_now` 1 then 0 | `update_camera` | — | — | — | — | — | — |
@@ -44,7 +44,7 @@ the players' and the cube markers' spheres and the walls. 50 functions, 699 line
 | `func_8010FFD8` (1EE92B0, 12 lines) | `is_submerged` (F20) | actors::player::appearance 1; bt_audio::sfx 1; bt_render::effects 1; in: `main_camera_submerged` | — | `underwater_submerged` | — | — | — | — | — | — |
 | `func_80110014` (1EE92B0, 4 lines) | `dynamic` (F21) | subsystems::camera::player_camera 12; actors::bosses::hag1 1; actors::bosses::klungo 1; actors::bosses::old_king_coal 1; +5 modules; in: `dynamic_camera_of`, `enter_camera_path`, `leave_camera_path`, `lower_to_players` | — | — | — | — | — | — | — | — |
 | `func_8011001C` (1EE92B0, 4 lines) | `fixed` (F22) | subsystems::camera::modes::fixed_pos_rot 4; in: `set_main_fixed_camera_place` | — | — | — | — | — | — | — | — |
-| `func_80110024` (1EE92B0, 8 lines) | `pod_of` (F10) | subsystems::camera::pod 21; subsystems::camera::pod::dialog 6; subsystems::minigame::tower_of_tragedy 5; subsystems::camera::pod::node_cam 4; +3 modules | — | `_ncpod_entrypoint_2` | the calls out (C3) | 0 → `None` | — | — | D: the second parameter overwritten | — |
+| `func_80110024` (1EE92B0, 8 lines) | `has_pod` (F10; P2-44) | subsystems::camera::pod 21; subsystems::camera::pod::dialog 6; subsystems::minigame::tower_of_tragedy 5; subsystems::camera::pod::node_cam 4; +3 modules | — | `_ncpod_entrypoint_2` | the calls out (C3) | 0 → `None` | — | — | D: the second parameter overwritten | — |
 | `func_80110060` (1EE92B0, 4 lines) | `clip_planes_mut` (F23) | in: `resolve_move` | — | — | — | — | — | — | — | — |
 | `func_80110068` (1EE92B0, 15 lines) | dropped (D-20: the defrag; nothing to port) | in: `func_800A95C4` | — | `defrag`, `func_80110FCC`, `func_80115324`, `func_80114CD4` | the calls out (C3) | — | — | — | — | — |
 | `func_801100E4` (1EE92B0, 15 lines) | `copy_camera` (F9) | actors::player::party::duo 1 | — | `func_800CA314`, `camera_pose`, `set_position`, `set_rotation`, `copy_components` | the dynamic camera's copy (collision release and set-up, the first-person leaf) | — | — | — | — | — |
@@ -238,15 +238,20 @@ pub struct Camera {
     /// `copy_camera`; created with the camera, so `None` only while it is
     /// created (C4)].
     pub dynamic: Option<Box<DynamicCamera>>,
-    /// +0x08: the fixed camera's block while the mode is `FIXED` [O4].
-    pub fixed: Option<FixedCameraRef>,
-    /// +0x0C: the underwater state, present when game flag 0x6B5 was set at
-    /// the creation [O4; `bt_render`'s struct, Q-4b3-9 for the flag].
+    /// +0x08: the fixed view while the mode is `FIXED` [O4; L1's
+    /// `FixedView`, created by `set_mode` with `FixedView::new` and dropped
+    /// on leaving the mode (R-object; P4-06: Q-4dL1-39)].
+    pub fixed: Option<Box<FixedView>>,
+    /// +0x0C: the underwater state, present when the game flag
+    /// `GameFlag::START_UNDERWATER` (P; 0x6B5, P1-08) was set at the
+    /// creation [O4; `bt_render`'s struct; the slot as `camera`, P2-20].
     pub underwater: Option<UnderwaterView>,
     /// +0x10: the clip planes (always present) [D-20: the block is inline].
     pub clip: ClipPlanes,
-    /// +0x14: the pod while the mode is `POD`; 0 otherwise.
-    pub pod: PodRef,
+    /// +0x14: the pod while the mode is `POD` [R-object, P2-44: L1's `Pod`,
+    /// created by `CameraWorld::create_pod`, freed by `free_pod`; `None`
+    /// is the original's 0].
+    pub pod: Option<Box<Pod>>,
     /// +0x16.
     pub mode: ControllerMode,
     /// +0x18: the world plays [O1: stored as a comparison's 0/1, only tested].
@@ -333,15 +338,13 @@ pub fn update_clip_planes<W: CameraState + CameraWorld + ViewWorld + SceneWorld 
 #[doc(alias = "func_801100E4")]
 pub fn copy_camera<W: CameraState + ViewWorld>(world: &mut W, to: CameraRef, from: CameraRef) { todo!() }
 
-/// F10 [fixed]. The pod's state for the leaves (`_ncpod_entrypoint_2`), `None`
-/// (the original's 0) without a pod. [D: the second parameter is overwritten
-/// before it is read; not a parameter.]
+/// F10 [fixed; P2-44, Q-4dL1-20]. Whether the camera has a pod (the
+/// original's `_ncpod_entrypoint_2` call, the pod's state, is dropped,
+/// D-20: the leaves read `Camera::pod`). Kept for the adapter and wave 5.
+/// [D: the second parameter is overwritten before it is read; not a
+/// parameter.]
 #[doc(alias = "func_80110024")]
-pub fn pod_of<W: CameraState + CameraWorld>(world: &mut W, camera: CameraRef) -> Option<PodStateRef> { todo!() }
-
-/// The pod's state block (`_ncpod_entrypoint_2`'s result; 4d names it).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct PodStateRef(pub u32);
+pub fn has_pod<W: CameraState>(world: &W, camera: CameraRef) -> bool { todo!() }
 
 // `func_80110068` (the defrag of the camera and its blocks) is dropped (D-20).
 
@@ -398,9 +401,9 @@ impl Camera {
     pub fn dynamic(&self) -> Option<&DynamicCamera> { todo!() }
     pub fn dynamic_mut(&mut self) -> Option<&mut DynamicCamera> { todo!() }
 
-    /// F22 [fixed]. The fixed camera's block [O4].
+    /// F22 [fixed]. The fixed view [O4; P4-06].
     #[doc(alias = "func_8011001C")]
-    pub fn fixed(&self) -> Option<FixedCameraRef> { todo!() }
+    pub fn fixed(&self) -> Option<&FixedView> { todo!() }
 
     /// F23 [fixed]. The clip planes.
     #[doc(alias = "func_80110060")]

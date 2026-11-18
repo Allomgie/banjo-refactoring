@@ -213,7 +213,8 @@ stores in the same order: O7 checked).
   Blocks: F4's caller only. Options: (a) plan F4 as a method on the
   effect and let `bt_render::particles` hold a `MapEffectIndex` (O14)
   that nothing sets yet; (b) defer the particle side until the setter
-  is found (asm-only code or ROM data). Recommend (a). Assumed (a).
+  is found (asm-only code or ROM data). Recommend (a).
+  **Answered (2026-11-18, P2-133):** (a): F4 is a method and `bt_render` holds a `MapEffectIndex`; the coordinator searches for the setter (assembly-only code or ROM data).
 
 ## 12. Checks
 

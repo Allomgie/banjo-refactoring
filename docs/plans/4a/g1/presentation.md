@@ -186,7 +186,7 @@ All fixed unless (p). Modules as the mapping names them.
 | F29 | `_8` | `audio::fade_in_loop_sound<W>(world, actor, enable: bool, timer: f32) -> f32` | P | C23 |
 | F30 | `subaddieaudioquick_entrypoint_0` | `audio::set_source_mode<W: SoundWorld>(world, source: Option<SourceId>, positional: bool)` | P | C24 |
 | F31 | `_1` | `audio::new_one_shot<W>(world, actor, position: &Vec3) -> Option<SourceId>` | P | C25 |
-| F32 | `_2` | `audio::play_one_shot<W: ActorWorld + SoundWorld>(world, actor, position: &Vec3, sound: SoundDesc)` | P | C25 |
+| F32 | `_2` | `audio::play_one_shot<W: ActorWorld + SoundWorld>(world, actor, position: Option<&Vec3>, sound: SoundDesc)` (P2-10: L9's freeze and shatter sounds pass none) | P | C25 |
 | F33 | `_3` | `audio::play_one_shot_at<W: AnimationWorld + SoundWorld>(world, actor, position, sound, time: f32) -> bool` | P | C26 |
 | F34 | `_4` | `audio::play_one_shot_at_any<W>(world, actor, position, sound, times: &[f32]) -> bool` | P | C26 |
 | F35 | `subaddiefx_entrypoint_0` | `update_stun_fx<W: ResourceWorld + ParticleWorld + SoundWorld + CameraWorld>(world, actor, bone: Option<i32>, state: &mut StunFx)`; helper `emit_stun_rings(world, centre, radius, state)` | P | C28 |
@@ -339,9 +339,10 @@ to F34, F36, T7, T8), `kit/stun_fx.rs` (T9, F35), `kit/fade.rs`,
 - **Unit tests only:** C4; C28's second phase; C43's matrix depth; the
   shadow's four paths of C11 with a recording world.
 - **Runner:** the deferred hook is passed as a function's address
-  (`_chbadshad_entrypoint_4`): the specification needs a stub argument
-  that is "the address of a function of the build"; if the runner cannot
-  express it, the porter reports it (it is not designed around).
+  (`_chbadshad_entrypoint_4`): the case writes the stub argument as a
+  `fn` word (P1-01, the runner's step for a function address as case
+  data, VERIFICATION §3), which the runner resolves to the build's
+  symbol.
 
 ## 10. Considered and rejected
 
@@ -391,7 +392,8 @@ Q-g1-9 (the descriptor's data), Q-g1-10 (the deferred hook's form).
 - [x] Repeated blocks have helpers with O7 checked.
 - [x] No placeholder names; no bodies; no quoted C.
 - [x] Compiled in `workers/p4a/g1` (`presentation.rs`; the `Actor`
-      methods as the trait `ActorFade`).
+      methods as the trait `ActorFade`; P2-08 adds `set_fade(&mut self,
+      state: u32, speed: f32)` for L8's node kind 7 and command 40).
 - [ ] Not checked: the callers' arguments (`mode` values of the blink,
       NULL cursors of `surface_points`); `bt_audio`'s and
       `bt_render::particles`' bodies; whether the runner can pass a

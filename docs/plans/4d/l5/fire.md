@@ -217,6 +217,10 @@ state and the tail; C11 (51) into the gathering and the sort
   C33's view bound.
 - Adapter: the blocks' vectors to counts; the links' records.
 - Unit tests only: the four descriptors' hooks.
+- DEVIATIONS (Q-4dL5-13, P1-22): C12's 17th fire panics ("fire sound
+  limiter holds 16 fires") where the original writes past the links into
+  its own count; a glitch candidate. Domain walked (placed fires, ROM):
+  at most 10 fires on the limiter's map, so no placement reaches it.
 
 ## 10. Considered and rejected
 
@@ -230,10 +234,12 @@ state and the tail; C11 (51) into the gathering and the sort
 
 - **Q-4dL5-12 (against 5-0 / wave 5). Up-calls of the fire.**
   `HotPoolWorld::steam_burst(actor, scale)` for
-  `chhotwaterpoolbits_entrypoint_5` (R-up). Recommended: so. Assumed: so.
+  `chhotwaterpoolbits_entrypoint_5` (R-up). Recommended: so.
+  **Answered (2026-11-18, P1-16):** one trait per callee module: `HotPoolWorld::steam_burst(actor, scale)` is the one name for `chhotwaterpoolbits_entrypoint_5` (L8 uses it too).
 - **Q-4dL5-13 (G row). The limiter's overflow** (C12): panic with a
   unique message and a DEVIATIONS row, a glitch candidate. Recommended:
   keep (the original writes past the links into its own count).
+  **Answered (2026-11-18, P1-22):** panic "fire sound limiter holds 16 fires" with a DEVIATIONS row, a glitch candidate; the domain is walked: at most 10 fires on the limiter's map (of 16).
 
 ## 12. Checks
 

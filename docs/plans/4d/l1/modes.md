@@ -17,6 +17,21 @@ demands, the questions against the interface plan).
 > REVIEW_CRITERIA §4 to §5); 4b-3's plans controller, views, dynamic; the
 > mapping entries of all 36 TU parts; the C of every TU in full.
 > Open: nothing of the scope; the questions of §11 of each plan and §G.
+> Answers applied (2026-11-18): every L1 id of `QUESTIONS_W4_OPUS.md`
+> has its `Answered` or `Settled` line; body changes: Q-4dL1-46 (the
+> volume starts through `CameraWorld`, P2-45, against the planner),
+> Q-4dL1-47 and Q-4dL1-32 (glitch-candidate rows with the case checks'
+> domains), Q-4dL1-28 (+0x64 created as 0, a DEVIATIONS row without a
+> panic, P1-25; the crate's field is a `u8`), Q-4dL1-29 (P2-01's rule),
+> Q-4dL1-37 (bytes kept). Demands on 4b-3, 4b-2 and stage F are applied
+> by their plans' editors; L3's renames (Q-4dL1-27, Q-4dL1-34) in L3's
+> plans. Open: none.
+> Round 2 (2026-11-18, the other editors' requests): 4b-2's path names on
+> `PathId` (`first_person.md` C10, this plan's demand list, `outside.rs`),
+> 4a's node prop reads for the ends and the selector, 4b-3's names for
+> the forwarding `CameraWorld` methods (`first_person.md` N4, N5,
+> `modes_placed.md` N3), the pod's 5c-6 mapping by entry point
+> (`pod.md` N8, Q-4dL1-22). Open: none.
 
 ## 1. Summary
 
@@ -522,19 +537,30 @@ fly's functions), `ledge.rs`, `submarine.rs`, `suck.rs`, `swim.rs`,
   (camera)` is `ncbadive_entrypoint_4`, which takes a vector (the callers
   pass their flight block's vector in `$a1`) and stores it normalised:
   `set_dive_camera_direction(camera, &Vec3)`. Recommendation: as
-  declared. Assumption: as declared.
+  declared.
+  **Answered (2026-11-18, P2-105):** L1's form is accepted:
+  `dive::set_direction(camera, &Vec3)`; the interface's F3 row is
+  corrected.
 - **Q-4dL1-43 (demand on 4b-3, R-field).** The sixteen leaf components of
   `DynamicCamera` get the types of `src/demands.rs` `LeafComponents`
   (T1 to T16 of units 1 to 3) in place of the placeholder
   `LeafComponent`; the size functions are dropped (D-20); the field
   names stay 4b-3's. Recommendation: as written.
+  **Answered (2026-11-18, P4-06):** as written; 4b-3's plan takes the
+  sixteen component types (applied by the 4b-3 plan's editor).
 - **Q-4dL1-44 (against the interface plan F3).** `fly_camera_hook_4`
   takes three floats (the callers' prototypes and literals), and
   `fly_camera_hook_5` takes a flag (the callers pass 1, fly's enter 0).
-  Recommendation: typed as declared. Assumption: as declared.
+  Recommendation: typed as declared.
+  **Answered (2026-11-18, P2-105):** L1's form is accepted:
+  `fly::hook_4(f32, f32, f32)` and `fly::hook_5(i32)`; the interface's F3
+  rows are corrected.
 - **Q-4dL1-45 (demand on 4b-3).** `escape_behind` returns `bool` (the
   modes read it) and `avoid_walls` returns its pitch nudge (`f32`, the
   swim mode adds it). Recommendation: as written.
+  **Answered (2026-11-18, P4-06):** as written; 4b-3's plan takes
+  `escape_behind -> bool` and `avoid_walls -> f32` (applied by the 4b-3
+  plan's editor).
 
 ## 12. Checks
 
@@ -593,7 +619,8 @@ On 4b-3 (the camera root):
   (Q-4dL1-36), the fixed view (Q-4dL1-39), the player camera's
   signatures (Q-4dL1-38), the target mode's point and blend
   (Q-4dL1-40), the volume starts, string distance and waypoint clear
-  (Q-4dL1-46), the first person and spline (Q-4dL1-48).
+  (Q-4dL1-46: through `CameraWorld` methods, P2-45), the first person
+  and spline (Q-4dL1-48).
 - Root signatures: `escape_behind -> bool`, `avoid_walls -> f32`
   (Q-4dL1-45); the mode table's rows name `modes::empty_hook` for the
   eighteen empty hooks and the merged functions for the duplicates
@@ -604,12 +631,15 @@ On 4b-3 (the camera root):
 On 4b-1, 4b-2 (Q-4dL1-50): the camera path of a trigger selector and the
 path's node id (4b-1 `func_800D5424`, `func_800D542C`); a path by id with
 its position, nearest parameter, arc length, advance and visible
-parameter (4b-2); `first_prop_with_id(id, Option<&cube>)` (4b, the cube
+parameter (4b-2's `path_position`, `path_parameter`, `path_arc_length`,
+`advance_path_parameter`, `visible_path_parameter`, each on a `PathId`;
+part A's request); `first_prop_with_id(id, Option<&cube>)` (4b, the cube
 search) used by units 3, 4 and 2.
 
 On 4a: a node prop's position and yaw (exist), the prop's ends byte
-(`_gspropctrl_entrypoint_13`, NEW) and its selector halfword (NEW), both
-for the spline (Q-4dL1-50).
+(`_gspropctrl_entrypoint_13`: 4a group 2's `NodeParameter::low()`) and its
+selector halfword (4a's `NodeProp::id`, +0x08), both read through
+`CubeProps::node`, for the spline (Q-4dL1-50; P4-05).
 
 On 4c (`outside.rs` `ModePlayerWorld`, `PlayerStateWorld`): the player
 getters under 4c's names (exist), and NEW: `thrust_speed`
@@ -644,5 +674,10 @@ first person's names and types).
   merged functions for glide's row and the submarine's enter, so that
   4b-3's `run_camera_mode` `match` has one arm target per Rust function.
   Options: (a) as written; (b) one empty function per mode. Recommendation
-  (a). Assumption (a).
+  (a).
+  **Answered (2026-11-18, P2-46):** (a): the mode table names
+  `modes::empty_hook` for the eighteen empty hooks and the merged
+  functions for the rows that share them.
 - Question ids Q-4dL1-1 to 19 and 23 to 25 are not assigned.
+  **Settled (2026-11-18, P3-01):** Q-4dL1-1 is no question; this line only
+  notes the unassigned ids.

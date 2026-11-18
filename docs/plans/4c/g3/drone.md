@@ -24,9 +24,9 @@ No wrap and no random draw in any row; one stop point (C8).
 | Id | Original, callers | Reads / writes | Calls, in order | Raw values; stop points | Domain; adapter |
 |---|---|---|---|---|---|
 | C1 | `_badrone_entrypoint_3` (14 callers), `_31` (2), `_7`, `_9`, `_2` (no caller in the game), `_8` (the walk mode) | `mode`; `mode == WALK`; `pass_through`; `rest_on_arrival`; `look_point`; the target, the duration and the speed | – | the bytes as they are; `_8` writes its three results with no stop between | – |
-| C2 | `_badrone_entrypoint_1`; group 2's `Player::ignores_hits` | `mode`, the mode table | – | the table's byte for the running mode, as it is; a mode beyond the table's sixteen rows reads beside it (the port panics, Q-4c3-6) | modes 0 to 15 |
+| C2 | `_badrone_entrypoint_1`; group 2's `Player::ignores_hits` (which takes `&FormData` for it, Q-4c3-2) | `mode`, the mode table | – | the table's byte for the running mode, as it is; a mode beyond the table's sixteen rows reads beside it (the port panics, Q-4c3-6) | modes 0 to 15 |
 | C3 | `_badrone_entrypoint_4`; 4d's drone state on entry | `mode := requested` | – | – | – |
-| C4 | `_badrone_entrypoint_5`; the `api` | `pass_through := 0`, `rest_on_arrival := 1`, the duration := 1, the target := zero, the speed := 1, the hook := none, in this order | – | the hook's argument keeps its bytes (Q-4c3-9) | – |
+| C4 | `_badrone_entrypoint_5`; the `api` | `pass_through := 0`, `rest_on_arrival := 1`, the duration := 1, the target := zero, the speed := 1, the hook := none, in this order | – | `on_arrival_argument` keeps its bytes (Q-4c3-9 (a)) | – |
 | C5 | `_badrone_entrypoint_10`, `_12`, `_33`, `_11`; the `api`, group 6 | one field each; `_11` the hook and its argument | – | `_10`, `_12`: the low byte of the argument; [D] `_33` takes the point from the register | bytes 0, 1, 2, 0x100 |
 | C6 | `_badrone_entrypoint_6`; the walk mode on arrival | the hook, its argument, the slot | the hook, if there is one, with the argument and the slot | the hook is copied out before the call (4c §5.3 case 4); nothing is cleared | hook NULL / not (a callback field) |
 | C7 | `_badrone_entrypoint_13`; the `api` | the target; `mode`; `Physics::mode` | `Physics::set_goto_target` only if the running mode is `WALK` and the physics' mode is the walk's (group 4's constant for 0xC) | the target is stored first, in every case; [D] the point comes in the register | the four combinations |
@@ -84,8 +84,10 @@ pub struct Drone<W> {
     pub duration: f32,            // +0x08: of a walk; 0 for "by speed"
     pub speed: f32,               // +0x0C
     pub target: Vec3,             // +0x10: of a walk
-    /// +0x1C, +0x20: the hook called on arrival and its argument (4c §3.5's form; Q-4c3-9).
-    pub on_arrival: Option<(fn(&mut W, i32, PlayerSlot), i32)>,
+    /// +0x1C, +0x20: the hook called on arrival and its argument, two fields (4c §3.5;
+    /// Q-4c3-9 (a), APPLY_DECISIONS #6): a `None` hook keeps the argument.
+    pub on_arrival: Option<fn(&mut W, i32, PlayerSlot)>,
+    pub on_arrival_argument: i32,
     pub look_point: Vec3,         // +0x24 (P): the first person stores it
     pub drag_kind: u8,            // +0x30 (P)
     pub destination: Vec3,        // +0x34: of `Dragged`, `JumpTo`, `FiredTo`
@@ -185,8 +187,9 @@ function is over 45 lines.
 - C8: one `match` on the pace gives `(duration, speed)`; for
   `SpeedAsDuration` the distance is computed first (`bt_core::math::vec3`'s
   `subtract`, target minus position, then `length`, then the division).
-- C6: `let hook = world.player(player).drone.on_arrival;` then the call
-  with the argument and the slot (the original also passes the player's
+- C6: `let drone = &world.player(player).drone;` and the copies of
+  `on_arrival` and `on_arrival_argument`, then the call with the argument
+  and the slot (the original also passes the player's
   pointer: the slot stands for it).
 - C13: `hold_…` is an assignment of `Some(memory)`; it does not test for
   an old block (the original overwrites the pointer).
@@ -219,8 +222,9 @@ function is over 45 lines.
 - C13: with Q-4c3-5 the adapter maps the size the original was called
   with to the variant (the five sizes of 4d §4.3's table); the block's
   contents are not compared (uninitialised in the original, default in
-  the port): the pointer is compared as "set" or NULL. Under Q-4c3-9 (b):
-  C4 and `_11` as that question says.
+  the port): the pointer is compared as "set" or NULL. With Q-4c3-9 (a) the
+  argument's bytes are compared in C4 and `_11` (a NULL hook with an
+  argument included).
 - Unit tests: `request_drone` for each variant (the mode stored);
   `release_…` after `hold_…`.
 
@@ -239,12 +243,16 @@ function is over 45 lines.
 - **The memories as fields of a state's enum variant** (the mapping's
   note): Q-4c-6 (4d's `StateMemory`).
 - **`hold_state_memory(size)`:** D-20; the family knows its variant.
+- **`Option<(fn, i32)>` for the arrival hook** (4c §3.5's first form,
+  assumed by this plan): it loses the argument's bytes when the hook is
+  NULL; two fields (Q-4c3-9 (a), APPLY_DECISIONS #6).
 
 ## 11. Open questions
 
 `machine.md` §11: Q-4c3-1 (the look-ups' bounds), Q-4c3-2
 (`ignores_hits`), Q-4c3-5 (the memories), Q-4c3-6 (modes 0 to 15),
-Q-4c3-7 ((P) names), Q-4c3-9 (the arrival hook's storage).
+Q-4c3-7 ((P) names), Q-4c3-9 (the arrival hook's storage); all answered
+(2026-11-16 and 2026-11-18).
 
 ## 12. Checks
 

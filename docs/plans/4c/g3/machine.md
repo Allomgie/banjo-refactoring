@@ -2,6 +2,15 @@
 
 > **PROGRESS NOTE (group 4c-3; a resumed run starts here)**
 >
+> - **Answers applied (2026-11-18):** APPLY_DECISIONS #3 to #7 (Q-4c3-2,
+>   -4, -7, -9, -10) and §E's answers to Q-4c3-6, -11, -12 (§11); the
+>   catalog's entries against the group: P1-02 (`StateScratch::byte` /
+>   `set_byte`, T5, F24), P1-04 (4d's state, interrupt and `IdleMode`
+>   names, T4), P1-05 (`StateTraits`, T3), P2-85
+>   (`ClockworkInput::unlock_clockwork_input`, §0.3, `answers.md` C17),
+>   P4-11 (`timers.md` F14); 4c's renames P1-07, P2-72, P2-74 in the rows
+>   that call them (`wave4/APPLY_B.md` §1, §5). Open: the names of the
+>   traits 0x1 and 0x800 (T3; `APPLY_B.md` §3).
 > - **State (2026-11-16):** all eight unit plans written; the declarations
 >   compile (`workers/p4c/g3`, `cargo check` clean against the snapshot
 >   `af49620`). Nothing of the scope is open.
@@ -100,14 +109,14 @@ New methods (each named by the callee's module; the owner confirms):
 | `func_800956B8` | group 2, `VitalsWorld` | `reset_fall_height(player)` (or a player method, if it needs no world: it copies the position into the fall-damage block) |
 | `func_800F911C` | group 1, `PartyWorld` | `set_party_mode(mode: PartyMode)` (it pauses the air's timer around mode 3) |
 | `func_8008E23C`, `func_8008DAA8` | groups 2 and 1 | as §5.2.1: `PartyWorld::is_split_up`, `is_controlled` |
-| `func_8009337C` | group 5, `PlayerModel` | `set_byte_18(&mut self, value: u8)` (the setter of `byte_18`) |
+| `func_8009337C` | group 5, `PlayerModel` | `set_shown_in_own_view(&mut self, value: u8)` (the setter of `shown_in_own_view`, 4c-5's name, P2-72) |
 | `func_8008CA4C`, `baanim_setDurationRange`, `func_8008C9F0`, `baanim_getAnimCtrlPtr` | group 5, `PlayerAnimation` | `set_update_mode(mode: PlayerAnimUpdateMode)`, `set_duration_range(min, max)`, `set_speed_range(…)` (four floats), `controller_mut()` (4c §5.2.2) |
 | `func_8009D2D8` | group 4, `TurnControl` | `set_mode(&mut self, mode: TurnMode)` |
 | `func_8009EC08`, `func_8009EB24`, `func_8009EBD0` (`world::transit`) | 4b, `TransitWorld` | `return_point() -> Option<(i16, i16)>`, `push_return_point(map, entrance)`, `pop_return_point()` |
 | `func_800A9420`; `func_800A4C48` with `func_800CA7E4` | 4b group 3, `CameraWorld` | `view_is_bound(player) -> bool`; `player_view_position(player) -> Vec3` (one method for the two calls, 4b's rule) |
 | `func_800FC240`, `func_800FCCD4`, `func_800FE4E4` | 4a group 3, `MusicWorld` | `fade_other_tracks(volume, time)`, `track_is_playing(track) -> bool`, `stop_theme()` |
 | `_bsjig_entrypoint_4`, `_bswalk_entrypoint_22`, `_bsfirstp_entrypoint_25` | 4d, `PlayerStatesWorld` | `jiggy_dance_cancel(player)`, `choose_walk_animation(player, speed)`, `move_first_person(player, speed)` |
-| `_bababykaz_entrypoint_14` | 4d, `TransformationsWorld` | `release_clockwork_controls(player)` |
+| `_bababykaz_entrypoint_14` | 4d T2, `ClockworkInput` on `Player<W>` (level 2) | `unlock_clockwork_input(&mut self)`, called on the answering player (P2-85; no world method) |
 
 Existing names used: 4d's `trigger_death`, `announce_death`,
 `answer_first_person_interrupt`; 4a's `send_to_marker`, `send_to_actor_id`,
@@ -190,7 +199,13 @@ marked (P), a provisional name of Q-4c3-7):
 - **T3 `StateTraits`**, the bits group 3 decides on: `DRONE` 0x8,
   `TALON_TROT` 0x40 (4c §7's "the shoes do not interrupt it": the fourteen
   talon-trot states carry it), `CARRYING` 0x400; and, by Q-4c3-8,
-  `KAZOOIE_GLIDE` 0x200 and `BEE_FLYING` 0x4000.
+  `KAZOOIE_GLIDE` 0x200 and `BEE_FLYING` 0x4000. By P1-05 the group also
+  declares, as (P), the names 4d's state groups gave the bits that 4c §7
+  leaves to group 2's readers: `UNDERWATER` 0x2 (4d S3, P1-06),
+  `HIDDEN_FROM_ACTORS` 0x4 (S3), `NO_MELT` 0x10 (T1), `CLOCKWORK_KAZOOIE`
+  0x20 (T2), `IN_WATER` 0x1 (S3; T1 had `SWIMMING`; both read the mask 1)
+  and `WALL_WALK` 0x800 (S4; S2 had `CLAW_CLAMBER`), the last two by
+  `wave4/APPLY_DECISIONS.md` #27.
 - **T4 `PlayerStateId`**, the states the group's code names by a literal:
   `JUMP` 0x05, `CLAW_SWIPE` 0x06, `FLAP_FLIP` 0x12, `BEAK_BARGE` 0x13,
   `TALON_TROT` 0x14, `TAKE_OFF` 0x23 (P; a state of the fly family), `FLY` 0x24, `WADING_BOOTS` 0x25,
@@ -204,6 +219,17 @@ marked (P), a provisional name of Q-4c3-7):
   `CRASH_OUT` 0x11F, `CHOKE_DIE` 0x120, `RIDE_THIRD` 0x12A (P),
   `RIDE_FOURTH` 0x12B (P), `FLAMETHROWER` 0x18A. A state another group
   names by a literal is added to the same block by that group (R-bit).
+  By P1-04 the state, interrupt and `IdleMode` names of 4d's state groups
+  (S1 to S5, T1 to T3) go into this block (and `InterruptId`'s,
+  `IdleMode`'s) as (P), each group's list with its first ported unit;
+  the check of `state_hook` finds the rows still unnamed. `STONY_KICKED`
+  stays the group's (P3-03).
+- **T5 `StateScratch`'s byte access** (4c T30, P1-02): `byte(index)` and
+  `set_byte(index, value)`, the index in bytes from +0x15C (0 to 15, the
+  four words), big-endian as the original: byte 0 is the high byte of
+  `words[0]`. The byte order is written once here; 4d's families name
+  their bytes through it (S2, S3, T1, T3). An index beyond the words
+  panics.
 - **`InterruptId`:** `answers.md` §8. **`DroneMode`:** `drone.md`.
   **`ControlLock`, `ControlMask::ALL`:** `control.md`.
   **`PlayerStateTimerId`:** `timers.md`.
@@ -229,8 +255,9 @@ Catalogue: `StateMachine` (origin `struct bs_state_s`; aliases
 | F18 | `func_8009CBDC` | `state_class(table: &[StateRow], state: PlayerStateId) -> StateClass` | ported | C10 | fixed |
 | F19 to F22 | `func_8009CAAC`, `CAF8`, `CB44`, `CB90` | the up-call `StateTableWorld::state_hook(state, StateScript::Exit / Enter / Interrupt / Update)` | merged into the up-call: no body in 4c; the row's getter and its `match` are 4d's `player::states::state_hook`, which carries the four aliases (Q-4c3-10) | C11 | fixed |
 | F23 | `func_8009CBFC` | – | dropped: an empty function (the lifecycle's init step has an empty arm) | – | fixed |
+| F24 | – (new, P1-02) | `StateScratch::byte(&self, index: usize) -> u8`, `set_byte(&mut self, index: usize, value: u8)` | new: T5's byte access | – | fixed (4c §4.2 T30) |
 
-23 originals: 17 ported, 4 merged into an up-call, 2 dropped. C5's
+23 originals: 17 ported, 4 merged into an up-call, 2 dropped; F24 is new. C5's
 parameter is `StateClass` (the callers pass literals of the table's
 classes; the wide-word case of C5 is outside the typed domain, Q-4c3-6).
 
@@ -273,7 +300,8 @@ hands out a hook asks it **again** and calls what the second answer gives
   callback stub with the script as its argument whose result is a second
   callback (the hook), `nullable`. If the harness cannot let a callback
   stub hand out a callback's address, that is the missing feature to
-  report (4c §9 assumes it; Q-4c3-10). The hook's stub for C2 goes on in
+  report (4c §9 assumes it; Q-4c3-10: the runner's I21 and I23 now exist,
+  and the coordinator checks it in this group's plan check). The hook's stub for C2 goes on in
   `func_8009E830` (`then`, with a fixed reply) in a second specification
   file, so that a reply other than 1 is compared.
 - C1 nested: a specification file whose exit hook goes on in
@@ -316,10 +344,12 @@ question states an assumption):
   profile) and reads `FormData`'s rows directly. Recommended: (a) as the
   group's own shape, with (b) open to 4d's planner per call (both exist).
   Assumed: (a).
+  **Settled (2026-11-18, by `4d/s1/CALLEES.md` and `4d/s4/CALLEES.md`):** (a): 4d calls the look-ups (`state_animation`, `jump_profile`, `walks_on_ground`, …) at the level `form_data.md` gives them, as service methods; no 4d plan reads `FormData`'s rows directly.
 - **Q-4c3-2. `Player::ignores_hits(&self, table)` (4c §5.4.1, group 2)
   cannot reach the drone's mode table**, which `Drone::mode_property`
   takes as `&FormData`. Recommended: group 2 adds the parameter. Assumed:
   `mode_property` as §5.4.1 has it.
+  **Answered (2026-11-18, APPLY_DECISIONS #3):** accepted: group 2 adds the parameter, `Player::ignores_hits(&self, table: &[StateRow], data: &FormData)`; the drone's answer is `Drone::mode_property` read through `data` (4c §5.4.1; `drone.md` C2).
 - **Q-4c3-3. `return_to_map` (`func_800A05DC`) is a method of
   `StateMachineWorld` in §5.2.1, and the mapping gives the function to
   `world::transit`.** No unit of group 3 ports it. Options: (a)
@@ -328,12 +358,14 @@ question states an assumption):
   Recommended: (a). Assumed: the group calls
   `StateMachineWorld::return_to_map` (the interface plan's place) from
   `control` and `answers`.
+  **Settled (2026-11-18, by `4b/g1/transit.md`):** (a): `TransitWorld::return_to_map(player)`, ported with 4b-1's `transit`; `4d/s2/scenes.md` and `4d/t3/golden_goliath.md` call it there.
 - **Q-4c3-4. `HitSource` for `hit` and `push` (§5.2.1).** `hit` has a
   form without a source that carries a word (`func_800F798C`); `push` has
   none. Recommended: `HitSource::{Unlocated { side: i32 }, Marker(Option<MarkerId>),
   Point(&Vec3)}`, `push` documented to take the last two (the concrete
   `World` panics on the first). Assumed: that; the group's own items are
   five functions (`interrupt.md` F25 to F29).
+  **Answered (2026-11-18, APPLY_DECISIONS #4):** accepted: `HitSource::{Unlocated { side: i32 }, Marker(Option<MarkerId>), Point(&Vec3)}` in 4c §5.2.1; `push` takes the last two, the concrete `World` panics on `Unlocated` (`interrupt.md` F27 to F29).
 - **Q-4c3-9. `Drone::on_arrival` as `Option<(fn, i32)>` (4c §3.5) loses
   the argument's bytes when the hook is NULL:** `_badrone_entrypoint_5`
   clears the hook and leaves the argument, `_11` stores a NULL hook with
@@ -342,18 +374,21 @@ question states an assumption):
   the tuple, the specifications narrowed to "hook not NULL" for `_11` and
   the argument's bytes left out of `_5`'s comparison. Recommended: (a).
   Assumed: (b), as the interface plan declares it (`drone.md` T1).
+  **Answered (2026-11-18, APPLY_DECISIONS #6):** (a): two fields, `on_arrival: Option<fn(&mut W, i32, PlayerSlot)>` and `on_arrival_argument: i32`; 4c §3.5 and `drone.md` T1, C4, C6 and §9 changed, the assumed (b) moves to `drone.md` §10.
 - **Q-4c3-10. The four getter accessors (F19 to F22) have no Rust body in
   4c.** They follow from §5.2.1's row for `state_hook`; with Q-4d-3 (a)
   the aliases sit on 4d's `state_hook`. Two details for §5.3 step 5:
   `func_8009E83C` asks the getter once, and the hook called is the second
   answer. To confirm by the coordinator with Q-4d-3: a callback stub that
   hands out a callback's address.
+  **Answered (2026-11-18, APPLY_DECISIONS #7):** the runner's I21 and I23 now exist; the coordinator checks the callback stub in 4c-3's plan check (the porting session, §5 point 6).
 - **Q-4c3-8. Two deciders for the traits 0x200 and 0x4000 (4c §7).**
   `form_data`'s classifier decides on both (a profile each); §7 gives
   0x200 to the `api`'s caller and 0x4000 to group 2. Recommended: group 3
   declares `KAZOOIE_GLIDE` and `BEE_FLYING` (the table shows which states
   carry them), `in_trait_4000_state` becomes `is_bee_flying`. Assumed:
   the two constants in group 3's block.
+  **Settled (2026-11-18, by `4d/s3/kazooie_glide.md`, `4d/t2/clockwork_kazooie.md`, `4d/s2/trot_shoes_wonderwing.md`; P1-05):** group 3 declares `StateTraits::KAZOOIE_GLIDE` 0x200 and `BEE_FLYING` 0x4000; the 4d plans use them as 4c-3's.
 
 For the author:
 
@@ -363,6 +398,7 @@ For the author:
   `actors/player/states/memory.rs` as 4d §4.3 has them. Recommended:
   accept; the ten blocks of the transformations are then group 2's to
   declare with `Player<W>`.
+  **Settled (2026-11-18, by `4d/INTERFACE.md` §3.4, Q-4d-5 (c), accepted):** 4c's porting declares the blocks and the two memories as 4d §4.3 has them; the variant replaces the size, as `drone.md` F18 plans.
 - **Q-4c3-6. Narrowed domains [O5].** State ids within the table (C9);
   `InterruptReply` 1 and 2 for `set_reply` and `StateClass` as a halfword
   (C5, C7); timer ids 0 to 9 and 0 to 14; the control mask's count 0 to 3
@@ -371,6 +407,7 @@ For the author:
   0 to 15 for the mode table; `FormProfile` as produced by the classifier;
   `AnimationTable`, `StepSoundTable`, `HitOrigin` (the callers pass
   literals). Recommended: accept all, with Q-4c-9 for the slot.
+  **Answered (2026-11-16, §E):** accepted after the explanation (O5), with Q-4c-9's exception for the slot: where `PlayerSlot::NONE` arrives unchecked the original's behaviour is kept (P1-21).
 - **Q-4c3-7. Provisional names (P).** Named from the answer or the table
   alone, to be renamed when the sender or the family is planned: the
   `InterruptId` constants marked (P) in `answers.md` §8 and the `CODE_…`
@@ -382,21 +419,25 @@ For the author:
   `PlayerStateTimerId::CARRY_COOLDOWN` (timer 0; its setter is not in the
   group); `interrupt_48`, `knock_from`, `fire_to`'s two values; the
   `CommonState` setters of §0.3. Recommended: accept as provisional.
+  **Answered (2026-11-18, APPLY_DECISIONS #5):** accepted as provisional (P); 4d's state groups' names join by P1-04 (§4 T4).
 - **Q-4c3-11. `FormData` and the hooks of `ba/data`.** The 23 tables are
   typed fields loaded by `bt_game`'s loader (R-1.10; the unit declares the
   types, not a parser); the table of three function addresses
   (`D_80801688`) is code (`SpeedAnimation`, R-4.3). Recommended: accept;
   alternative: `FormData::parse` in the unit.
+  **Answered (2026-11-16, §E):** accepted (code or ROM): the tables as typed fields loaded by `bt_game`'s loader, the three addresses as code.
 - **Q-4c3-12. Fixed capacities the original does not check (R-4.11):** a
   fourth control mask, a ninth control lock. The port panics; two rows for
   DEVIATIONS §1 (bugs of the original, reachability unknown: the pushes
   are paired with pops in every caller read). Recommended: accept.
+  **Answered (2026-11-16, §E):** accepted (bugs of the original): the port panics, two DEVIATIONS rows.
 - **Q-4c3-13. `StepTimers::count_down` and `count_up` take the frame's
   delta as a parameter** (level 1) instead of reading it (level 4): 56
   callers in 4d step a timer, and a stubbed timer would test nothing.
   `batimer_decrement` does not read the frame time when the timer is 0;
   reading it is not observable (`FrameTime::delta` is a getter).
   Recommended: accept. Assumed: as planned (`timers.md` F13, F14).
+  **Settled (2026-11-18, by `4d/s1/CALLEES.md`, `4d/s3/CALLEES.md`, `4c/g6/abilities.md` C19):** every caller of `_batimer_decrement` is planned against `StepTimers::count_down(timer, delta) -> bool`.
 
 ## 12. Checks
 

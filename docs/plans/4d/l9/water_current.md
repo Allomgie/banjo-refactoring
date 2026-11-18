@@ -186,9 +186,11 @@ the original's order).
   4c-1 calls it `water_height`, 4c-4's callee `water_triangle()`),
   its vertex indices and bits 30..27 of its flags. Proposed: 4c's
   `water_triangle_of(slot) -> CollisionTriangle` (4c-1 renames), and a
-  view `CollisionTriangle::current_id()` on 4b's type. Assumed: so.
+  view `CollisionTriangle::current_id()` on 4b's type.
+  **Answered (2026-11-18, P2-81):** 4c's `water_triangle_of(slot) -> CollisionTriangle` (4c-1's `water_height` renamed) and the view `CollisionTriangle::current_id()` in 4b-1.
 - **Q-4dL9-22 (core kinds).** The two current kinds are core kinds
   (the mapping) and join Q-4dL9-12's list.
+  **Answered (2026-11-18, P1-17):** core kinds; they join the core's kind lists (`current_kinds<W>()`).
 
 ## 12. Checks
 

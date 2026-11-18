@@ -55,10 +55,17 @@ then the hold timers.
 | C15 | `_20` (21), `_11` (2) | r +0x94 bits 19..18 | – | none | – | slot bits 0: `None` | – |
 | C16 | joint `_3` | w joint +0, +8, +0xC.., +0x1C, +0x20.. | (the dialog's three, C10) | the float-to-`u32` of the intensity and of each value, each before its store | the intensity and the values are bytes | the timer at 0 (above: counts down; below: the default row; at: stays); the step's floor of 2; expression 0 (row -1: the default row) | §2.1 |
 | C17 | joint `_4` (TU) | r joint | `bone_overrides(bone_matrices_of(actor))`; per bone: `add_bone_override` rotation, translation, scale in this order | none | the sign flags pick `intensity` or its negative per kind | every sign flag | the sums are per pose row in ascending order (float order as the original) |
-| C18 | morph `func_808000EC`, `func_808002BC`, `_1` | w morph weights and timers | (the dialog's three) | none | – | a hold at 0 (`<=` takes the row's target); weights clamped to 0 and 1; a target of -1.0 leaves the weight; no row with the key (Q-g1-12) | targets start from the block's row |
+| C18 | morph `func_808000EC`, `func_808002BC`, `_1` | w morph weights and timers | (the dialog's three) | none | – | a hold at 0 (`<=` takes the row's target); weights clamped to 0 and 1; a target of -1.0 leaves the weight; no row with the key: unreachable, panic (Q-g1-12 checked, §2.1) | targets start from the block's row |
 | C19 | morph `_2` (via C15) | the vertex buffer's flag byte | `cached_model_of`; `vertices_for`; `model_vertices`; `model_section(AtOffset40)`; `apply_morph_weights`; when the preset transforms: `transform_morphed_vertices` (it sets bit 0 of the buffer's byte +0x17 first) | none | – | no cached model, no vertices: nothing | O8: the flag byte is the vertex buffer's (the renderer's), written by the up-call |
 
 ### 2.1 Exceptions
+
+- **The morph row before the table (Q-g1-12, checked 2026-11-18).**
+  `MorphBlock::choose_targets` (F32) with a line started and no row of
+  the key panics with the message "expression morph: no row for the
+  speaker's voice key" (the original reads the row before the table).
+  DEVIATIONS row: "unreachable: every portrait's voice keys have a morph
+  row, checked over the 17 presets (animation.md §11 Q-g1-12)".
 
 - **C11, C12, C16: stores before stops (O7).** The setters and the two
   easing functions convert and store one value after the other. They are
@@ -259,7 +266,8 @@ that order with the pose between them.
   the limits), C16 (timer 0, step 2), C18 (hold 0, weight at 0 and 1,
   target -1.0).
 - **Stubs:** `dialog_speaker` (special: the block's id),
-  `dialog_expression` (0 and 1 to the row count plus one),
+  `dialog_expression` (0, and the values whose key has a row: a key
+  without a row panics, Q-g1-12),
   `dialog_line_started` (`random_bool`), `player_point`, the model and
   render services of C2, C14, C17, C19.
 - **Adapter derives:** nothing for the block (bytes). The tables are
@@ -289,7 +297,8 @@ that order with the pose between them.
 ## 11. Open questions
 
 The group's list is in `animation.md` §11. This unit's: Q-g1-1 (the
-block as bytes behind views), Q-g1-12 (the morph row without a match).
+block as bytes behind views), Q-g1-12 (the morph row without a match;
+checked 2026-11-18: unreachable, the port panics).
 One more, local:
 
 - **Q-g1-13. Who decodes the three ROM tables.** They are overlay data

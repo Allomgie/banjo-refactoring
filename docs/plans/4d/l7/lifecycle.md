@@ -15,6 +15,19 @@
 >   Q-4dL7-1 to Q-4dL7-63, G rows G-L7-1 to G-L7-20; the scratch crate
 >   compiles with every unit's declarations.
 > - **Next:** none in the scope; the final answer is given.
+> - **Answers applied (2026-11-18):** Q-4dL7-1 to Q-4dL7-63 in every
+>   plan's §11 (catalog `QUESTIONS_W4_OPUS.md`); body changes: the
+>   snapshot as bytes (`map_state_store.md`), `section_holds_point` and
+>   `section_water_level_at` (`spatial_map_sections.md`),
+>   `HEIGHT_BAND_SQUARED` (`zone_bounds.md`), the collision call with the
+>   cell size and `START_UNDERWATER` (`cube_grid.md`),
+>   `nearest_prop_with_ids` / `_nearby` (`prop_search.md`), L2's cutscene
+>   names (§5.2 rows 10, 53), the G rows' domains and glitch candidates
+>   (P1-22) and reproductions (P1-23). Open: none (Q-4dL7-11's and
+>   Q-4dL7-12's domains stay unsettled by the answer itself).
+>   Round 2 (2026-11-18): 4a's views for the prop store (`props.md`,
+>   `prop_search.md` N3), `EngineWorld::screen_edges_mut` (row 8 above),
+>   `level.md`'s APPLY_DECISIONS #18 line.
 
 Group-wide questions: §11 of this plan (Q-4dL7-1 to Q-4dL7-12). The
 other plans of the group carry their own questions from Q-4dL7-13 on.
@@ -76,7 +89,7 @@ Out of the list, with nothing to call: `func_800D8800`,
 | 7 | `func_800D743C` | `subsystems::paths` | `PathWorld::free_path_followers` |
 | 8 | `func_800A5CC4` | `actors::framework` | `FrameworkWorld` (R-up) |
 | 9 | `func_800D8898` | `subsystems::physics` | `PhysicsWorld::free_carry` |
-| 10 | `_glcutDll_entrypoint_5` | `subsystems::cutscene::director` | `CutsceneWorld::cutscene_step_3` (interface §5.2) |
+| 10 | `_glcutDll_entrypoint_5` | `subsystems::cutscene::director` | `CutsceneWorld::begin_cutscene_play` (interface §5.2's `cutscene_step_3`, renamed by L2: Q-4dL2-6, P2-106) |
 | 11 | `func_800F732C` | `actors::player::party` | `PartyWorld::remove_all_players` |
 | 12 | `func_800B5E04` | `bt_render::sprite::print_queue` | `free` |
 | 13 | `func_800FA660` | `subsystems::ui` | `UiWorld::free_counter_slots` |
@@ -126,7 +139,7 @@ Out of the list: `func_800D8800` (empty), `func_8010052C` (empty,
 | 4 | `func_800E8A60` | `bt_render::sprite::frame_animator` | `initialise` |
 | 5, 6 | `func_800EA334(1)`, `func_800EA34C(1)` | the root | `ManagerWorld::set_update_enabled(1)`, `set_draw_enabled(1)` |
 | 7 | `func_800D9FFC` | `subsystems::progress` | `ProgressWorld` (4b g4's `clear_reset_flags`) |
-| 8 | `func_800A5320` | `bt_render::camera::screen_edges` | `ScreenEdgeDirections::compute(side_factor)`, stored into the engine's state (Q-4dL7-4) |
+| 8 | `func_800A5320` | `bt_render::camera::screen_edges` | `ScreenEdgeDirections::compute(side_factor)`, stored through `EngineWorld::screen_edges_mut` (Q-4dL7-4, P4-01) |
 | 9 | `func_800D298C` | `bt_render::effects::fog` | `load_map` |
 | 10 | `func_800A5AB0` | `subsystems::camera` | `CameraWorld::select_map_camera_settings` |
 | 11 | `func_80100B3C` | `bt_render::model::vertex_instances` | `reset_anim_id` |
@@ -168,7 +181,7 @@ Out of the list: `func_800D8800` (empty), `func_8010052C` (empty,
 | 50 | `func_800A5124(core.entrance)` | `subsystems::camera` | `CameraWorld::start_cameras(entrance)` |
 | 51 | `func_800B5DFC` | `bt_render::sprite::print_queue` | `update` |
 | 52 | `func_800A5C94` | `actors::framework` | `FrameworkWorld::spawn_after_load` |
-| 53 | `_glcutDll_entrypoint_4` | `subsystems::cutscene::director` | `CutsceneWorld::cutscene_step_6` (§5.2) |
+| 53 | `_glcutDll_entrypoint_4` | `subsystems::cutscene::director` | `CutsceneWorld::clean_up_cutscene` (§5.2's `cutscene_step_6`, renamed by L2: Q-4dL2-6, P2-106) |
 
 ## 3. State (ids T)
 
@@ -302,33 +315,38 @@ and the porter takes the owner's name once it exists.
   `MapStep` enum with one `ManagerWorld::run_map_step`, the concrete
   `World` forwarding (4c's R-lifecycle). Recommendation (a), as the
   interface plan's §5.2 already names eight of the calls as trait
-  methods. Assumed: (a).
+  methods.
+  **Answered (2026-11-18, P2-136):** (a): each callee through its module's trait, with the bound alias `LifecycleWorld`.
 - **Q-4dL7-2 (against 4b-1: `check_world`).** 4b-1's `ManagerWorld`
   declares `check_world` as the leaf's method for `_gsworldDll_entrypoint_4`,
   which the mapping gives to `none::matching_artifact` (a stripped
   assertion: a volatile read, an empty call). Recommendation: 4b-1 drops
-  the method; its F9 `check_world` does nothing and says why. Assumed:
-  so.
+  the method; its F9 `check_world` does nothing and says why.
+  **Answered (2026-11-18, P2-30):** `check_world` is dropped from `ManagerWorld` (applied to 4b-1 by part A).
 - **Q-4dL7-3 (R-up names for 4a to 4c callees).** About fifteen callees
   of the lists have no Rust name in the plans read (§2.1, §2.2 "R-up").
   Recommendation: the porter takes the owner's item once it exists;
   until then the names in the declarations are placeholders of the
-  stand-ins. Assumed: so.
+  stand-ins.
+  **Answered (2026-11-18, P4-16):** the coordinator collects the R-up names in one list for the owners; the porter takes the owner's name once it exists.
 - **Q-4dL7-4 (`func_800A5320`, the screen edges).** The port's
   `ScreenEdgeDirections::compute(side_factor)` returns the five
   directions that the original stores into its globals, from the ROM
   float `D_801255C0`. The lifecycle needs a place for them: an
   `EngineWorld` accessor to the stored `ScreenEdgeDirections` and the
   factor (R-lower form 1). Demand on the owner of `EngineWorld` (4a).
-  Assumed: `EngineWorld::screen_edges_mut()` and `screen_edge_factor()`.
+  Proposed: `EngineWorld::screen_edges_mut()` and `screen_edge_factor()`.
+  **Answered (2026-11-18, P4-01):** the `EngineWorld` accessors for the screen-edge directions, applied to the 4a plans by part A.
 - **Q-4dL7-5 (set-up tags 2 and 5).** Consumed without data. Names wait
   for whoever plans the set-up file's writer side (none in the game).
-  Assumed: `SKIPPED_2`, `SKIPPED_5`.
+  `SKIPPED_2`, `SKIPPED_5`.
+  **Answered (2026-11-18, P2-137):** accepted as (P), named by behaviour until an owner names them.
 - **Q-4dL7-6 (against 4b-1: `MapSetupRef`).** 4b-1's provisional
   `MapSetupRef` is `&mut bt_assets::level::stream::Reader` (the
   interface plan uses it for `load_camera_nodes`). Demand on 4b-1:
   `read_cubes`, `read_cube_extras`, `read_cube_section`,
   `read_cube_extra_section` take `&mut Reader`; `MapSetupRef` goes.
+  **Answered (2026-11-18, P4-04):** applied to 4b-1's plan by part A (`MapSetupRef` as `&mut Reader`).
 - **Q-4dL7-7 (against 4b-1: the leaves' state fields).** Demands on
   4b-1 (R-field): `MapModel` +0x68..+0x83 becomes the field
   `sections: MapSections` (replacing `sections_enabled` and
@@ -338,6 +356,7 @@ and the porter takes the owner's name once it exists.
   (`lens_flare.md`); `WorldManager` gains `map_states: MapStateStore`
   (`map_state_store.md`). The prop search and the water need no field
   (Q-4dL7-55 withdraws the earlier `Spatial.search` demand).
+  **Answered (2026-11-18, P4-04):** the leaves' state fields are applied to 4b-1's plan by part A.
 - **Q-4dL7-8 (against 4b-1: methods).** Demands: `SceneWorld::map_cube_size()`
   (mapDll ep5, which the cube grid calls; no argument, Q-4dL7-50),
   `GeometryWorld::mark_water_map`,
@@ -346,27 +365,30 @@ and the porter takes the owner's name once it exists.
   (`zone_bounds.md` uses 4b-1's six names; its demands are on
   `ZoneBounds` and `ZoneVolume`, Q-4dL7-58, Q-4dL7-59),
   `ManagerWorld::map_known(map)` (sectionDll ep5).
+  **Answered (2026-11-18, P4-04):** the methods are applied to 4b-1's plan by part A (`SceneWorld::map_cube_size()` without an argument).
 - **Q-4dL7-9 (the block `D_80127194`).** Shared with L8's warp lock
   (+0x42C) and L2's intro clock (+0x43C): the interface plan's row 12
   makes each part a field of its leaf. The map state store's part is
-  +0x000..+0x42B (`map_state_store.md`). Assumed: so; the adapters map
-  the parts from the one global.
+  +0x000..+0x42B (`map_state_store.md`). The adapters map the parts
+  from the one global.
+  **Answered (2026-11-18, P2-138):** accepted: the shared block's parts are fields per leaf.
 - **Q-4dL7-10 (4a g2's `map_record` and `map_level` as `i32`).** 4a g2's
   `world.rs` declares them with `i32`; 4b-1's typed forms are the root's
   and win. Recommendation: 4a g2 takes `MapId`, `Option<MapRecordRef>`
-  and `LevelId`. Assumed: 4b-1's.
+  and `LevelId`.
+  **Answered (2026-11-18, P2-13):** 4b-1's typed forms win; 4a g2 takes `MapId`, `Option<MapRecordRef>` and `LevelId` (applied by part A).
 - **Q-4dL7-11 (unknown maps).** Several L7 functions read garbage or
   through null for a map without a row (sectionDll ep2 to ep4, mapDll
   ep3 and ep6, skyDll's lookup). Each is a G row of its plan, with a
   panic where the original reads through null or beside a table, and the
   original's defined result where it has one. Reachability: the maps
-  come from warp requests and ROM data; unknown. Assumed: panics, glitch
-  candidates.
+  come from warp requests and ROM data; unknown.
+  **Answered (2026-11-18, P1-22):** panics with unique messages and DEVIATIONS rows, glitch candidates; the domain is unsettled: 9 maps with a set-up asset have no row (0xA0, 0xE8, 0xF0, 0xF2, 0xF3, 0xF5, 0x149, 0x175, 0x184), and 20 warp sites pass a non-literal map (the case checks).
 - **Q-4dL7-12 (the progress flag 0x647).** `change_map` (4b-1) asks for
   map 0's record when the flag is set; no setter of 0x647 was found in
   the C (it may be set through a data-driven path). With it, `map_level`
-  reads through null (`map_table.md` G row). Assumed: a glitch
-  candidate, panic.
+  reads through null (`map_table.md` G row).
+  **Answered (2026-11-18, P1-22):** panic with a DEVIATIONS row, a glitch candidate; the domain is unsettled: no setter of 0x647 is in the C, and the data-driven flag setters and saves are not walked (the case checks).
 
 ## 12. Checks
 

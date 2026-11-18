@@ -100,7 +100,7 @@ the follows with and without collision; and component 13, the spring
 `DynamicCamera` (T4) is `Camera::dynamic: Option<Box<DynamicCamera>>`
 (unit `controller`). Its components are typed fields (D-20, ARCHITECTURE
 §4.4): the nine the core implements (seven in `components`, `collision`, and the
-spring here) and the 16 of 4d's leaves (`LeafComponent`, 4d's types when
+spring here) and the 16 of 4d's leaves (L1's types, P4-06: Q-4dL1-43; was `LeafComponent`, 4d's types when
 its L1 plan is written). The mode table's flags are ROM content in
 `Cameras::mode_flags` (T3, Q-4b3-1).
 
@@ -297,46 +297,48 @@ pub struct DynamicCamera {
     pub position: Vec3,
     pub rotation: Vec3,
     pub velocity: Vec3,
-    // -- the 25 components, in the order of the size table
+    // -- the 25 components, in the order of the size table; the sixteen
+    // leaf components have L1's types (R-field, P4-06: Q-4dL1-43; the
+    // size functions are dropped, D-20)
     /// 0 (`nc/ba/1p`, 4d).
-    pub first_person_view: LeafComponent,
+    pub first_person_view: FirstPersonView,
     /// 1 (`1EEF790`).
     pub sway: Sway,
     /// 2 (`1EEE680`).
     pub c_button: CButtonTurn,
     /// 3, 4 (4d).
-    pub climb: LeafComponent,
-    pub die: LeafComponent,
+    pub climb: ReservedWord,
+    pub die: DeathCamera,
     /// 5 (`1EEEC40`).
     pub distance: Distance,
     /// 6 to 9 (4d).
-    pub dive: LeafComponent,
-    pub dolly: LeafComponent,
-    pub fixed_position: LeafComponent,
-    pub fly: LeafComponent,
+    pub dive: DiveCamera,
+    pub dolly: DollyCamera,
+    pub fixed_position: FixedPositionCamera,
+    pub fly: ReservedWord,
     /// 10 (`1EEC780`).
     pub collision: CameraCollision,
     /// 11 (4d).
-    pub jig: LeafComponent,
+    pub jig: JigCamera,
     /// 12 (`1EEBA50`).
     pub target: Target,
     /// 13 (this unit).
     pub spring: Spring,
     /// 14 (4d).
-    pub pan: LeafComponent,
+    pub pan: PanCamera,
     /// 15 (`1EEEF00`).
     pub pitch: Pitch,
     /// 16 to 18 (4d).
-    pub pivot: LeafComponent,
-    pub spline: LeafComponent,
-    pub spiral: LeafComponent,
+    pub pivot: ReservedWord,
+    pub spline: SplineCamera,
+    pub spiral: SpiralCamera,
     /// 19 (`1EEBEA0`).
     pub roll: Roll,
     /// 20 to 23 (4d).
-    pub string: LeafComponent,
-    pub swim: LeafComponent,
-    pub target_mode: LeafComponent,
-    pub waypoint: LeafComponent,
+    pub string: StringCamera,
+    pub swim: ReservedWord,
+    pub target_mode: TargetModeCamera,
+    pub waypoint: WaypointList,
     /// 24 (`1EEC090`).
     pub yaw: Yaw,
 }
@@ -499,10 +501,11 @@ pub fn report_distance<W: CameraState + CameraWorld + PlayerWorld>(world: &mut W
 #[doc(alias = "func_80111018")]
 pub fn copy_components<W: CameraState + CameraWorld>(world: &mut W, to: CameraRef, from: CameraRef) { todo!() }
 
-/// F19 [fixed]. The target leaf's words in mode 20 (entry points 5 and 4);
-/// `false` in the other modes.
+/// F19 [fixed]. The target mode's point and blend in mode 20 (entry points
+/// 5 and 4, L1's `target::set_point`, `set_blend`; typed, P4-06:
+/// Q-4dL1-40); `false` in the other modes.
 #[doc(alias = "func_801110EC")]
-pub fn set_target_words<W: CameraState + CameraWorld>(world: &mut W, camera: CameraRef, first: i32, second: i32) -> bool { todo!() }
+pub fn set_target_words<W: CameraState + CameraWorld>(world: &mut W, camera: CameraRef, point: &Vec3, blend: f32) -> bool { todo!() }
 
 /// F20 [fixed]. Turns by `angle` around the target: unless the collision is
 /// in its free state, a probe from the position to the turned point; `false`

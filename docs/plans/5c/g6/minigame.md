@@ -5,6 +5,14 @@
 > - **State (2026-11-16):** all nine plans are written; the declarations of
 >   all nine compile in `workers/p5/g5c6` (`cargo check` clean). The run went
 >   to the end of the group's scope.
+> - **Answers applied (2026-11-18):** P2-162 (`view_is_bound(player)`),
+>   P2-165 (4d L1's pod names, `demand.rs`'s `pod`), P1-15 with P2-109 and
+>   P3-16 (4d L4's option menu: `OptionMenuAt`, L4's names, `Host`'s
+>   `option_menu()`), P2-166 (`MinigameWorld::mole_training_option_event`,
+>   `Embeds<SubGame>`), P2-164 (names kept), P2-163 and P2-167 (the shared
+>   stand-ins), P1-01 (the §9 notes of `sub_game.md`, `tournament.md`,
+>   `tower_of_tragedy_host.md`: I23's per-call values). Open: none of the
+>   catalog's. `cargo check` clean (`workers/p5/g5c6`).
 > - **Cut into units** (222 functions, 6,099 lines by `groups.py`; one plan
 >   per unit in this directory):
 >
@@ -228,6 +236,8 @@ pub trait MinigameWorld {
     // the tournament's readers for the board (U5): tournament_round, _selected_count, _current_entry,
     //   _points, _round_score, _ascending, _in_last_round, add_tournament_points
     fn show_score(&mut self, points: i32, viewer: i32, position: &Vec3, options: i32);             // _chscorepoints_entrypoint_2 (U4)
+    fn mole_training_option_event(&mut self, at: OptionMenuAt, context: Option<MarkerId>, index: i32, event: OptionEvent);
+        // _chmole_training_entrypoint_0 as 4d L4's handler (P2-166, Q-4dL4-7); 5c-1 implements it
     // the sub game (U2): sub_game_start, _show_intro, _close, _frame_players, _run_shot,
     //   _run_shot_per_player, _run_group_shot, _players_ready, _place_player, _hide_timer
     // the scoreboard (U3): rank_scores, scoreboard_set_up, _add_card, _show_popup, _update, _draw
@@ -410,6 +420,10 @@ for both).
   28, 29, 44, 47 (4d's L3 and L4 name them); the pod's entry points (4d's
   L1); the two sisters of the quiz (`FIRST_SISTER`, `SECOND_SISTER`).
   Recommended: accept as provisional.
+  **Applied in part (2026-11-18):** the pod's names are 4d L1's (P2-165,
+  by entry point: `demand.rs`'s `pod`), the option menu's are 4d L4's
+  (P1-15, P2-109, P3-16: `OptionMenu`, `option_menu`); the zoombox's
+  entry points, the card kinds and the sisters stay provisional.
 - **Q-5c6-10 (Q-F3).** The contestant and the podium answer message 0x99
   by putting their animation table into the pointer register.
   Recommended: `ReplyRef::AnimationTable(AnimationTableRef)` (O14),

@@ -82,7 +82,7 @@ port's path is `actors/transformations/mumbo/states/swim.rs`). Hooks as fly.md Â
 | M5 | `80800750`, `80800870`, `808009A0` | `paddle_enter`, `paddle_update`, `paddle_exit` | hooks | C6 | fixed |
 | M6 | `808009D4`, `808009FC`, `80800A24` | `rest_exit`, `rest_enter`, `rest_update` | hooks | C7 | fixed |
 | M7 | `80800A70`, `80800A98`, `80800ADC` | `drone_enter`, `drone_update`, `drone_exit` | hooks | C7 | fixed |
-| M8 | (table entry `_bsmum_entrypoint_0`) | `mumbo_interrupt` | thin hook | C8 | fixed (target: Q-4dS3-10) |
+| M8 | (table entry `_bsmum_entrypoint_0`) | `mumbo_interrupt` | thin hook of `TransformationsWorld::answer_mumbo_interrupt` | C8 | fixed (Q-4dS3-10, P3-02) |
 | M9 | `bsmumswim_entrypoint_3` to `_7` | `entry_hook`, `idle_hook`, `paddle_hook`, `rest_hook`, `drone_hook` | getters | C8 | fixed |
 
 Count: 52 originals (28 Kazooie, 24 Mumbo). Merged: 1 inside the Kazooie TU (F9),
@@ -167,8 +167,11 @@ from the first. No function over 40 lines (F10 update is the longest).
   Options: (a) T2 adds `TransformationsWorld::answer_mumbo_interrupt(player)` (by
   R-up), and M8 is its thin hook; (b) S3 reads the answer from T2's getter table.
   Recommendation: (a). Assumption: (a), the name provisional.
+  **Settled (2026-11-18, P3-02):** T2 accepted (a): T2 adds
+  `TransformationsWorld::answer_mumbo_interrupt(player)`, which forwards to T2's
+  `mumbo_interrupt`, and M8 is its thin hook.
 
-Q-4dS3-6 applies to trait 1.
+Q-4dS3-6 applies to trait 1 (answered by P1-06; trait 1 is `IN_WATER` (P)).
 
 ## 12. Checks
 

@@ -34,7 +34,7 @@ bytes are the format; `SaveSlots` is a plain record (R-leaf in 4b-4's
 | C1 | `func_80800000_glcrc`, ep0, ep1, `func_801168AC` | the block's last 8 bytes (ep0) | none | none | – | the 64-bit state (wrapping add), shifts | any block ≥ 8 bytes | `func_801168AC` from the assembly | – |
 | C2 | `glgamestore` (12) | the caller's buffer | EEPROM read/write (`_gleeprom_entrypoint_2`, `_1`), C1, `glglobaldata` ep1 | none | status 0..3 | – | slot 0..3, copy 0..1 | EEPROM kind `D_80079D70[0x7B]` (platform) | – |
 | C3 | `glgamedata` (14) | the image | the providers (C7), C1 | none | section ids 0..6 | lengths `u8` | ids below 7 | – | ep0's total (computed, unused) |
-| C4 | `glsavegame` (18) | `SaveSlots`; the cached images | C2, C3, heap | none | file number byte | – | file 0..2, slot 0..3 | the cache images are served-heap blocks (`Call::alloc`, Q-4dL4-32) | the scratch buffers until Q-4dL4-33 |
+| C4 | `glsavegame` (18) | `SaveSlots`; the cached images | C2, C3, heap | none | file number byte | – | file 0..2, slot 0..3 | the cache images are served-heap blocks (`Call::alloc`, I24, Q-4dL4-32) | the scratch buffers (`skip_scratch`, I25, Q-4dL4-33) |
 | C5 | `glglobaldata` (6) | the settings image; the providers' bytes | C1 | none | version byte | – | – | – | ep0's total |
 | C6 | `glglobalsettings` (15) | global flags 0xBB9, 0xBBA (6 bits), 0xBC0 (6), 0xBC6 (2), 0xD54 | C2, C5, `set_widescreen`, `func_80015670`, `func_80012F0C`, `func_80012F34`, flags | none | biased offsets | offset + bias clamped above only | sound mode 0..3 | the sound table is ROM content | – |
 | C7 | the providers (other owners) | their state | – | – | – | – | – | stubs | – |
@@ -219,12 +219,12 @@ Environment: `SaveWorld: ProgressWorld + CollectiblesWorld + MinigameWorld + Sto
 ## 9. For the specification and the adapter
 
 What the oracle can observe (VERIFICATION §3 and §4, checked in full
-2026-11-17), per layer. The gaps are Q-4dL4-27, Q-4dL4-29 and Q-4dL4-32
-(in `option_menu.md`) and Q-4dL4-30, Q-4dL4-31 and Q-4dL4-33 (§11).
-Each layer is its own overlay, so every call from one layer into
-another is a call into another overlay. Those calls run for real under
-Q-4dL4-27 (a). Until then, only `save_checksum` and the layers' leaf
-functions have an oracle.
+2026-11-17), per layer. The gaps were Q-4dL4-27, Q-4dL4-29 and
+Q-4dL4-32 (in `option_menu.md`) and Q-4dL4-30, Q-4dL4-31 and Q-4dL4-33
+(§11); the runner builds them (I20, I22 to I25; P1-01, 2026-11-18), and
+Q-4dL4-30 stays (b). Each layer is its own overlay, so every call from
+one layer into another is a call into another overlay. Those calls run
+for real (the other layers named in `overlays`, I20).
 
 - `save_checksum`: pure. Compared are the returned words and the 8 bytes
   written into the caller's block. ep0 and ep1 take a `"u8[448]"` input
@@ -261,26 +261,30 @@ functions have an oracle.
   own `save_slots`, another overlay (Q-4dL4-27).
 - `save_slots`: the record `D_80127618` is a `[[state]]` block of T1's
   layout. Its three cache pointers are `ptr` fields that `points_to` a
-  0x1C0-byte image, either all set or all NULL (Q-4dL4-29). `[heap]`
+  0x1C0-byte image, each `nullable = true` (I22, Q-4dL4-29). `[heap]`
   serves `heap_alloc` and `heap_free`:
   - the cache images that `scan_slots` allocates outlive the call. They
     are compared as allocations, and the record's pointers to them as
-    references; the candidate side needs Q-4dL4-32 (ii);
-  - the reads into a freshly allocated buffer need Q-4dL4-32 (i);
+    references; the candidate reports them with `Call::alloc` and stores
+    the reference in the `ptr` state words (I24, Q-4dL4-32 (ii));
+  - the reads into a freshly allocated buffer write there on both sides
+    (I24, Q-4dL4-32 (i));
   - the scratch buffers (the scan's, the read-back buffer of
     `store_slot`, those of save, copy and erase) are invisible in the
-    port (D-20) and need Q-4dL4-33;
-  - the three tries of load, store and wipe see one EEPROM status per
-    case, so only "all succeed" and "all fail" are reached (Q-4dL4-31).
+    port (D-20) and left out of the log with `skip_scratch = true` (I25,
+    Q-4dL4-33);
+  - the three tries of load, store and wipe get the EEPROM status per
+    call (`values` or `per_call`, I23, Q-4dL4-31), so a second or third
+    try that succeeds is reached, and two slots with different files in
+    `scan_slots`.
 - `global_settings`: compared are the global flags (stubs of the flag
   owner), the EEPROM calls, and the audio and gfx backend calls with
-  their arguments. The 0x80-byte buffers are served-heap blocks, which
-  raises Q-4dL4-32 and Q-4dL4-33 again. Both copies read the same bytes
-  in a case, so they are both valid or both invalid (Q-4dL4-31). If
-  Q-4dL4-31 is answered (a), `best_settings_copy`'s buffer swap becomes
-  observable: which block holds the result and which is freed depends on
-  how many copies were valid. The port then returns that number with the
-  result, so the adapter can name the blocks.
+  their arguments. The 0x80-byte buffers are served-heap blocks (I24,
+  I25). The two copies' reads are drawn per call (I23, Q-4dL4-31), so
+  one valid and one invalid copy is reached, and `best_settings_copy`'s
+  buffer swap is observable: which block holds the result and which is
+  freed depends on how many copies were valid. The port returns that
+  number with the result, so the adapter can name the blocks.
 
 Bands: the screen offset bias and the clamp at 0x3F.
 
@@ -295,19 +299,23 @@ Bands: the screen offset bias and the clamp at 0x3F.
 
 - **Q-4dL4-17 (demand on 4b-4).** `Progress` gets `save_slots: SaveSlots`
   (L4's record; `D_80127618` is a core variable). Recommended: so.
+  **Answered (2026-11-18, P4-07):** applied to 4b-4's plan by its part: `Progress::save_slots`.
 - **Q-4dL4-18 (demand on `bt_platform::storage`, not yet ported).** L4
   needs `StorageWorld::eeprom_read(offset, &mut [u8]) -> bool` (failed),
   `eeprom_write(offset, &[u8]) -> bool` and `eeprom_kind() -> u8`
   (`D_80079D70[0x7B]`). Recommended: so (the owner's names win).
+  **Answered (2026-11-18, P4-03):** listed in the lower-crate follow-up (`bt_platform::storage`'s EEPROM read and write); the porter takes the crate's names when porting.
 - **Q-4dL4-19 (demand on the collectibles and minigame owners).**
   Providers: `collectibles_save_len/read/write` (`func_800D1C70`,
   `_1C78`, `_1DFC`), `minigames_save_len/read/write` (`func_800D2140`,
   `_2148`, `_2188`), `minigames_global_bytes() -> &mut [u8]`
   (`func_800D21B0`). 4b-4's play time and flags block exist (F34 to F36,
   F22 to F25). Recommended: so.
+  **Answered (2026-11-18, P4-15):** wave 5's plans take the save providers as written (R-up).
 - **Q-4dL4-20 (core map).** `func_801168AC` lies in the hand assembly
   `core2/1EF0140` (unidentified in the core map); it belongs to
   `progress::save_checksum`. Recommended: the map names it.
+  **Answered (2026-11-18, P4-18):** the core map names the hand-assembly function (`progress::save_checksum`); a work item of the mapping section (record `APPLY_C.md` §5).
 - **Q-4dL4-30 (an out-parameter whose length is an argument).** The read
   helper `func_8080006C_glgamestore(offset, buf, size)` passes its size
   to the EEPROM read. A pointee or out-parameter whose length depends on
@@ -318,6 +326,7 @@ Bands: the screen offset bias and the clamp at 0x3F.
 
   Recommended (b), which reaches every path of the helper; (a) only if a
   later TU needs it.
+  **Answered (2026-11-18, P1-01):** (b): the helper is covered through its two callers.
 - **Q-4dL4-31 (stub values per call).** A stub returns the same value,
   and writes the same out-values, in every call of a case (§3: "values
   that change from call to call" are not built). U5's paths that need
@@ -334,7 +343,8 @@ Bands: the screen offset bias and the clamp at 0x3F.
     sides;
   - (b) unit tests over a scripted storage for these paths.
 
-  Recommended (a); (b) until then.
+  Recommended (a).
+  **Answered (2026-11-18, P1-01):** (a): `values` and `per_call` (I23); §9 reaches these paths.
 - **Q-4dL4-33 (scratch buffers under `[heap]`).** The original allocates
   and frees scratch buffers inside one call: the scan's buffer, the
   read-back buffer of `store_slot`, the buffers of save, copy and erase,
@@ -351,7 +361,8 @@ Bands: the screen offset bias and the clamp at 0x3F.
     which duplicates the logic.
 
   Recommended (a): the allocator is dropped by D-20, and a scratch
-  buffer is no state. Assumed (a), so the crate has no hooks.
+  buffer is no state. The crate has no hooks.
+  **Answered (2026-11-18, P1-01):** (a): `skip_scratch = true` in `[heap]` (I25); no hooks.
 
 ## 12. Checks
 

@@ -63,7 +63,9 @@ use bt_render::model::bone_matrices::BoneMatrixList;
 use crate::collision::CollisionEnv;
 use crate::standins2::*;
 
-/// T3 [fixed; home Q-4b2-13]. A model's hit volumes (the model's hit
+/// T3 [fixed; home `bt_assets::model` (Q-4b2-13, P3-24: §E Q-4b1-10's
+/// line); declared here only as the scratch crate's stand-in until the
+/// lower-crate fragment lands]. A model's hit volumes (the model's hit
 /// section, ROM asset content parsed at load: R-4.8).
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct ModelHitVolumes {
@@ -299,15 +301,23 @@ order of the reads of the player's box and position is the caller's).
 - **Q-4b2-13 (home).** `ModelHitVolumes` is asset content (the model's
   hit section): `bt_assets::model` (parsed at load) or this module.
   Recommended `bt_assets::model`. Assumed this module until decided.
+  **Settled (2026-11-18, P3-24):** covered by §E's answer to Q-4b1-10:
+  the typed view lives in `bt_assets::model` (T3 to T6 move there; the
+  porter writes them as a lower-crate fragment, `APPLY_A.md` §5.2).
 - **Q-4b2-14 (against 4c).** 4c's interface lists `func_8009F860` with
   `func_800F4EC8` as `push_out_of_cylinder` (and `func_8009FA20` with
   `func_800F4F34`); the mapping puts the four push-outs here. Recommended:
   this module ports them; 4c's `PlayerWorld` methods (the public player
   API, `core2/1ECE0B0.c`) call them. The radius of `func_800A3200` needs a
   4c name (`sphere_extent` assumed).
+  **Answered (2026-11-18, P2-39):** this module ports the four push-outs
+  (F11, F12, F14, F15); 4c's `PlayerWorld` methods call them; 4c names
+  the radius `sphere_extent` (P).
 - **Q-4b2-15 (against the interface, F25).** `sphere_hits_model`'s
   `PosedModel` has no pivot; the five callers pass none: the port drops
   the argument. Recommended: keep the interface's form.
+  **Answered (2026-11-18, P2-27):** the interface's form holds; the pivot
+  argument is dropped (the five callers pass none).
 
 ## 12. Checks
 

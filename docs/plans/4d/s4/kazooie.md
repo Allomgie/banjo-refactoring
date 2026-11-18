@@ -46,6 +46,17 @@
 >   `particles/manager.rs` (grepped); `types.toml` grepped for the U4 to
 >   U7 concepts.
 > - **Next:** nothing in scope; the coordinator's review.
+> - **Answers applied (2026-11-18):** Q-4dS4-1 (P2-100), -2 (P2-148), -3
+>   (P1-03, against the planner: T3 is S4's field of the states root's
+>   `StateTables`), -4 (P1-04), -5 (P4-17), -6 (P1-22, with the case check's
+>   reachability), -7 (P4-13), -8 (P2-98: F19 takes `ShoesMode`), -9 (P2-99:
+>   the wall-walk names swapped), -10 (P2-149), -11 (P2-101: `DROPPED`,
+>   `DELIVERED`), -12 (P1-23); trait 2 `UNDERWATER` (P1-06); the 4c flags as
+>   (P) names declared by their owners (P1-05). Open: none.
+> - **Round 2 (2026-11-18):** `StateTables::solo` kept as (P)
+>   (APPLY_DECISIONS #10, T3); part B's request (P2-98, P2-99, P2-101)
+>   was already in the plans; the crate's interface copies brought to the
+>   interface's new forms. Open: none.
 
 Group questions (Q-4dS4-n), the group's demands and the names of all 64
 states are in this file's §8 and §11; the other units point here.
@@ -88,7 +99,7 @@ Callee names and their reach (direct, or the owner's service method by
 | C7 | `bskazmove_entrypoint_0` (`apply_kazooie_walk_speed`: walk, run, jump ×4, U2 leg spring ×4, ow ×2, springy step, claw clamber, S3 glide) | r stick zone and position, shoes; w target speed | zone 0: speed 0; zone 1: shoes → C6 and half the position, else 80..250; zone 2: shoes → C6 and half the position plus a half, else 250..800; then `set_target_speed(lerp(position, min, max))` | none | the zone as `StickZone` | none | zones 0 to 2 (three zones set by C2); **zones 3, 4 and C6's empty case leave `min`/`max` undefined: panic** (§2 bugs) | – | the `if (&self)` of the C (a matching artefact) |
 | C8 | `func_808001C4_bskazmove` (C9, C10) | r shoes, target speed, intent | shoes → `next`; target speed above 80: WingWhack intent → 0xC4; else WingWhack → C5 | none | – | none | `next` any state | – | – |
 | C9 | `bskazmove_entrypoint_1` to `_4` (walk 0xBC; getter `_4`) | r previous state, animation timer, stick, shoes, buttons; w the controller, modes, ranges | enter: C2, the walk animation from the run's timer when the previous state is 0xC7 (else 0), modes, duration range, speed range, scale 1. Update: idle stick → yaw ideal := yaw; two steps at frames; C7; zone 0 and slower than 3 → 0xBB, zone 2 → 0xC7; shoes → 0xC7; then the tail C11. Exit: C3 | none | interrupt entry: U2's claw clamber `_bskazshoessuckspline_entrypoint_0` | none | – | getter: `Call::address_of` per arm | – |
-| C10 | `bskazmove_entrypoint_5`, `func_80800754_bskazmove`, `_6` to `_11` (run 0xC7; getter `_10`; `_11` the shoes' update hook) | r shoes mode, scratch word 0, the controller; w animation, ranges, word 0, pitch/roll rates, effects | `_5`: the run animation and speed range by mode (3, 4, 5, **default**: no shoes); `754`: mode ≠ word 0 → word 0 := mode, `_5`. `_6`: turbo dust (3); boots (4): the variant step list; springy (5): right then left foot puff at their frames; default: a dust puff at two frames; then the two steps at the (mode's) frames. `_8` enter: C2, a dust puff when coming from 0xBC slower than 200, word 0 := 0, `754`, modes, pitch and roll rates. `_9` update: `754`, `_6`, `align_to_floor_scaled`, C7; zone 0 slower than 18 → 0xBB; zone 1 without shoes slower than 250 → 0xBC; tail C11. `_7` exit: pitch and roll ideals 0, C3. `_11`: mode 3, zone 2, position above 0.8 → `set_wading_floor(1)`, else 0 | none | word 0 holds the mode as a word | none | the hook's mode: a byte (4c-6) | `_11`'s address in `Shoes::on_update` → fn item (I19) | – |
+| C10 | `bskazmove_entrypoint_5`, `func_80800754_bskazmove`, `_6` to `_11` (run 0xC7; getter `_10`; `_11` the shoes' update hook) | r shoes mode, scratch word 0, the controller; w animation, ranges, word 0, pitch/roll rates, effects | `_5`: the run animation and speed range by mode (3, 4, 5, **default**: no shoes); `754`: mode ≠ word 0 → word 0 := mode, `_5`. `_6`: turbo dust (3); boots (4): the variant step list; springy (5): right then left foot puff at their frames; default: a dust puff at two frames; then the two steps at the (mode's) frames. `_8` enter: C2, a dust puff when coming from 0xBC slower than 200, word 0 := 0, `754`, modes, pitch and roll rates. `_9` update: `754`, `_6`, `align_to_floor_scaled`, C7; zone 0 slower than 18 → 0xBB; zone 1 without shoes slower than 250 → 0xBC; tail C11. `_7` exit: pitch and roll ideals 0, C3. `_11`: mode 3, zone 2, position above 0.8 → `set_wading_floor(1)`, else 0 | none | word 0 holds the mode as a word | none | the hook's mode: `ShoesMode` (4c-6's `on_update` type, P2-98) | `_11`'s address in `Shoes::on_update` → fn item (I19) | – |
 | C11 | the shared tail of `_3` and `_9` | r flags, buttons, shoes, target speed, duo, slope, water | far fall → 0xDF; Z held without shoes → 0xDD; shoes → `func_8080025C` (B pressed → `set_shoes(2)`), else C8; A pressed → C4, and with target speed 0 and `ready_for_duo`: `take_off_shoes_and_swap` and **return without `set_state`**; `sliding_on_steep` → `drone_state(Slide)`; in water → 0x15D; `set_state(state_from_flags(next))` | none | – | none | – | – | – |
 | C12 | `func_80800000_bskazstill`, `func_80800030_bskazstill` (idle) | r/w scratch words 0 to 3; animation, modes, face | `000`: word 1 ≥ 4 → 0; the fidget table's byte at word 1, word 1 += 1. `030`: word 0 = 0 (from no mode) → words 1, 2 := 0, `set_modes`, speed 0, `start_sequence(IDLE)`, three zones; word 0 := mode; 1 to 4: four once-animations with their durations; 5: word 3 := shoes mode, then the shoes' loop animation (3, 4, 5; **no default**) | none | the mode is a raw word (the table's byte or a literal) | `word 1 += 1` cannot pass 4 | modes 0 to 5 | fidget table: ROM content (T3) | – |
 | C13 | `func_808001A4_bskazstill` and `bskazstill_entrypoint_4` (`kazooie_stand_next_state`: idle, landing, S2's Kazooie flamethrower) | r shoes, zone, buttons, intents, duo, slope, water, far fall | zone 1: shoes → 0xC7 else 0xBC; zone 2: 0xC7. Shoes: turbo → `turbo_dust`; B pressed → `set_shoes(2)`. No shoes: Z held → 0xDD; WingWhack → C5. A pressed: `ready_for_duo` → `take_off_shoes_and_swap` (the state stays), else C4. EnterFirstPerson → `drone_state(Look)`; slope → `drone_state(Slide)`; water → 0x15D; far fall → 0xDF; **the last that applies wins**; result `state_from_flags(next)` | none | – | none | `next` any state | `_4` **[D]** without `return`: v0 is the callee's result (asm checked): returned | – |
@@ -106,9 +117,15 @@ Bugs and quirks:
   interpolates with stack garbage. The port panics with
   `"kazooie walk speed: stick zone without a range"` and
   `"kazooie walk speed: shoes mode without a range"`; two DEVIATIONS rows
-  (N-1). Reachability unknown: C2 sets three zones on every Kazooie
-  entry, and no Kazooie state sets more; a mode above 5 would have to be
-  stored by `set_shoes` (Q-4dS4-6).
+  (N-1), each marked as a glitch candidate (Q-4dS4-6, P1-22). Reachability
+  (`CASE_CHECKS_W4.md`, Q-4dS4-6): the shoes case is not reached (the
+  stored mode is always 0 to 5, and with the shoes worn 3 to 5, so C6
+  writes both bounds); the zone case is not reached as traced, except one
+  residue: the Kazooie jump's enter (`bs/kaz/jump.c`) and the shock jump's
+  enter (`bs/kaz/shock.c`) call C7 in the frame of the state change, with a
+  zone computed under the previous state's zone maxima, so a previous
+  Banjo-family or transformation state with five zones would reach it
+  (untraced). The rows' text says so.
 - `bskazstill_entrypoint_4` lacks its `return`: the assembly leaves the
   callee's v0 in place, so the result is C13's (merged, F24).
 - `bskazjump_entrypoint_1` reads a velocity's y through a separate local
@@ -132,7 +149,7 @@ before the hooks) is the original's. O8, O9: none.
 | +0x164 word 2 | scratch: idle's turning; jump's spring pad (flag 2's byte) | `idle_turning`, `jump_spring_pad` (raw words, O1: the flag's byte is copied) |
 | +0x168 word 3 | scratch: idle's shoes mode; fall's "after the feathery flap" | `idle_shoes_mode`, `fall_after_flap` |
 | step timers 0, 1 | 4c-3 `StepTimers` | as they are (tumble) |
-| the fidget table (overlay data) | ROM content | `SoloStateTables::kazooie_fidgets` (T3) |
+| the fidget table (overlay data) | ROM content | `SoloStateTables::kazooie_fidgets` (T3), in `StateTables::solo` |
 
 No `StateMemory` variant; no reader of another family's memory (Q-4d-7:
 none in S4's 347 functions). L1: no `unknown_<offset>` of a 4c block is
@@ -150,10 +167,14 @@ As compiled in `workers/p4d/s4/src/kazooie.rs`:
   phase of the jump, the fall and the drop; `from_word(u32) ->
   Option<AirPhase>` (`None`: no arm, as the `switch` without default);
   the word stays raw (O3).
-- **T3 `SoloStateTables`** [preferred, Q-4dS4-3]: the overlay tables of
+- **T3 `SoloStateTables`** [fixed, Q-4dS4-3, P1-03]: the overlay tables of
   S4's TUs that are data, not hooks (ROM content, R-1.10, one loader
   R-4.8): here `kazooie_fidgets: [u8; 4]`; U2, U3, U4, U6 add theirs.
-  Held where `FormData` is held (a demand on 4c-1).
+  Held as S4's field `solo: SoloStateTables` (P; kept as (P),
+  APPLY_DECISIONS #10) of the one `StateTables`
+  block owned by the root `actors::player::states` (`s1/drone.md` T11),
+  loaded by `bt_game`'s loader and read through
+  `StateTablesWorld::state_tables`; the bundle adds `StateTablesWorld`.
 
 ## 5. Functions (ids F)
 
@@ -177,7 +198,7 @@ As compiled in `workers/p4d/s4/src/kazooie.rs`:
 | F16 | `bskazmove_entrypoint_6` | `fn run_effects<W>(world, player)` | ported | C10 | fixed |
 | F17 | `bskazmove_entrypoint_7`, `_8`, `_9` | `kazooie_run_exit`, `kazooie_run_enter`, `kazooie_run_update` | ported | C10 | fixed |
 | F18 | `bskazmove_entrypoint_10` | `kazooie_run_hook` | ported (getter) | C10 | fixed |
-| F19 | `bskazmove_entrypoint_11` | `kazooie_shoes_update<W>(world, player, mode: u8)` (4c-6's `on_update` type) | ported | C10 | fixed |
+| F19 | `bskazmove_entrypoint_11` | `kazooie_shoes_update<W>(world, player, mode: ShoesMode)` (4c-6's `on_update` type, `ShoesMode` by P2-98) | ported | C10 | fixed |
 | F20 | `func_80800000_bskazstill` | `fn next_fidget<W>(world, player) -> IdleMode` | ported | C12 | fixed |
 | F21 | `func_80800030_bskazstill` | `fn set_idle_mode<W>(world, player, mode: IdleMode)` | ported | C12 | fixed |
 | F22 | `bskazstill_entrypoint_0`, `_1`, `_2` | `kazooie_idle_exit`, `kazooie_idle_enter`, `kazooie_idle_update` | ported | C14 | fixed |
@@ -205,7 +226,8 @@ World: one bundle `KazooieBounds` for the whole family (all S4 Kazooie
 modules; Q-4dS4-2): `PlayersState` + `StateMachineWorld` +
 `PlayerInputWorld` + `PlayerStatesWorld` (S1's drone and rest methods) +
 4c's movement, collision, appearance, effects and abilities services
-named in [CALLEES.md](CALLEES.md) + `ProgressWorld`.
+named in [CALLEES.md](CALLEES.md) + `ProgressWorld` + `StateTablesWorld`
+(T3, P1-03).
 
 ## 6. The cut
 
@@ -329,6 +351,10 @@ final list goes to 4c-3 with the group's report).
   raw).
 - **Returning a guessed range for C7's undefined bounds:** the console's
   value is stack garbage; a panic with a DEVIATIONS row (bugs rule).
+- **T3 as a field of 4c-1's `Players` beside `form_data`** (the planner's
+  Q-4dS4-3 (a)): rejected by P1-03 (the states root's `StateTables`).
+- **F19's mode as the byte (`u8`)** (4c-6's first type, Q-4dS4-8):
+  rejected by P2-98 (`ShoesMode`).
 - **Calling the U2 functions (claw clamber, leg spring) through
   `PlayerStatesWorld`:** same family and group: direct (R-states).
 
@@ -345,12 +371,14 @@ final list goes to 4c-3 with the group's report).
   through `AbilitiesWorld` methods of the same name (R-up, a demand on
   4c-6); (b) as 4c-6's text: direct generic calls. Recommendation (a).
   Assumed (a) in every unit.
+  **Answered (2026-11-18, P2-100):** (a): level-1 block methods directly, level-4 functions through the owner's trait (`AbilitiesWorld`); 4c-6 corrects its two lines.
 - **Q-4dS4-2. The family's boundary.** `states::kazooie` and all its
   submodules are one family (one `KazooieBounds`); S4's Kazooie modules
   call each other directly (U1 → U2's claw clamber and leg spring),
   S2's and S3's Kazooie modules reach S4 through `PlayerStatesWorld`
   (another group). Options: (a) as assumed; (b) a family per module,
   every cross-module call a world method. Recommendation (a).
+  **Answered (2026-11-18, P2-148):** (a): `states::kazooie` is one family with one `KazooieBounds`.
 - **Q-4dS4-3. Where S4's ROM tables live.** T3 `SoloStateTables` (the
   fidget order, U2's spark and wing-whack tables, U3's torpedo particle
   tables, U4's taxi records, U6's snooze crawl curve, U7's pack-whack particle record): one struct read by
@@ -358,23 +386,29 @@ final list goes to 4c-3 with the group's report).
   `Players` beside `form_data` (a demand on 4c-1); (b) a field of the
   World the bundle reaches through a getter method on `PlayerStatesWorld`;
   (c) per module statics loaded at start. Recommendation (a).
+  **Answered (2026-11-18, P1-03):** against the planner: S4's tables are its field `solo` of the one `StateTables` block owned by the root `actors::player::states`, loaded by `bt_game`'s loader and read through `StateTablesWorld` (T3; (a) in §10).
 - **Q-4dS4-4. The state names** (N6, for 4c-3) and `IdleMode`'s (P)
   names. Assumed as listed; 4c-3 declares.
+  **Answered (2026-11-18, P1-04):** the state names and `IdleMode`'s names accepted as (P); they go into 4c-3's block with each group's first ported unit.
 - **Q-4dS4-6. The undefined bounds of C7** (glitch candidates): the panic
   and the two DEVIATIONS rows, against any value. Assumed the panic.
+  **Answered (2026-11-18, P1-22):** the panic with a unique message and a DEVIATIONS row marked as a glitch candidate; per the case check the shoes case is not reached and the zone case only through the same-frame residue of the jump's and shock jump's enter (§2 bugs).
 - **Q-4dS4-7. 4d §5.2.1's doc line of `kazooie_stand_next_state`** says
   "`next` if nothing asks"; the assembly gives the standing decision's
   result (C13: `state_from_flags(next)` after the tests). The interface
   plan's line to be corrected (no change of signature).
+  **Answered (2026-11-18, P4-13):** the interface plan's doc line is corrected to the standing decision's result; no signature change.
 - **Q-4dS4-8. `Shoes::on_update`'s parameter** is a `u8` in 4c-6 (the
   mode as a byte); `ShoesMode` would say what it is. A note to 4c-6
   (Q-4c6-10's line); S4 follows 4c-6 (`mode: u8`).
+  **Answered (2026-11-18, P2-98):** 4c-6 adds `on_change` and types the mode `ShoesMode` in both hooks; S4 follows (F19 `mode: ShoesMode`).
 - **Q-4dS4-5. Two module names of the mapping** (U2 N1, N2): `bs/kaz/spring`
   is mapped as `feathery_flap` but is the leg spring (Z and A, ability
   0x24; the feathery flap is S3's 0x15C); `bs/kaz/shock` is mapped as
   `leg_spring` but is the shock-pad bounce and jump. Options: (a) rename
   to `leg_spring` and `shock_jump` (a mapping edit at the port); (b) keep
   the mapping's names. Recommendation (a). Assumed (a).
+  **Answered (2026-11-18, P4-17):** (a): the mapping is edited to `leg_spring` and `shock_jump` when the units are ported.
 - **Q-4dS4-9. 4c-6's wall-walk names are swapped** (U2): the claw
   clamber's entry calls `_bashoessuck_entrypoint_3`, which sets the wall
   collision mode, its exit `_2`, which restores mode 1; 4c-6 F17 names
@@ -382,6 +416,7 @@ final list goes to 4c-3 with the group's report).
   swap the names. S4 calls 4c-6's names as written until 4c-6 decides.
   (The torpedo's `_4`/`_2` names agree with the behaviour: checked, no
   question.)
+  **Answered (2026-11-18, P2-99):** 4c-6 swaps the names (`_3` is `enter_wall_walk`, `_2` is `leave_wall_walk`); S4 calls the swapped names.
 - **Q-4dS4-10. The two conversion stop points** (U4 C7: the taxi hover's
   counter, `truncate_to_i32` of a timer loaded from interrupt 0x6E's
   float; U7 C4: the pack whack's particle yaw, `truncate_to_i32(yaw) as
@@ -392,18 +427,27 @@ final list goes to 4c-3 with the group's report).
   (as planned); (b) U4 also a glitch candidate with a DEVIATIONS row if
   the sender can send such a value. Recommendation (a); (b) only if the
   sender's plan shows a reachable value.
+  **Answered (2026-11-18, P2-149):** (a): the panic of `truncate_to_i32`, with O9's stopping case in the specification.
 - **Q-4dS4-11. 4c-6's taxi slot states 3 and 4** (U4 N3): 4c-6
   `taxi_pack.md` §8 names them (P) `DROPPED` and `PICKED` "from 4d's
   uses"; S4's read: 3 is set by `drop_off_carried` (let out anywhere,
   0x129) and 4 by `drop_off` (dropped where the passenger asked, 0x128);
   2 `CARRIED` (set at the pick-up's swallow) is confirmed. Proposal to
   4c-6: 3 `DROPPED`, 4 `DELIVERED`.
+  **Answered (2026-11-18, P2-101):** 3 `DROPPED` (let out anywhere) and 4 `DELIVERED` (dropped where asked); 4c-6 renames.
 - **Q-4dS4-12. The flip's unreachable step** (U7 C2, C3): no caller sets
   step 3 (the landing); its setter arm and the update's arm are dead.
   Options: (a) port them as the C has them; (b) drop them with a
   DEVIATIONS row. Recommendation (a).
+  **Answered (2026-11-18, P1-23):** (a): reproduce the dead arms, with a note in the module's doc (nothing is observable).
 - **Q-4d-7 (family memory):** S4 has none (no unit keeps state across
   states beyond the scratch, the flags and 4c's blocks).
+  Evidence (2026-11-18): the two family-memory pointers (+0x188, +0x18C)
+  are touched only by `bs/drone/xform.c`, `bs/drone/vanish.c`, `bs/bfly.c`,
+  `bs/kaz/fly.c`, `bs/van.c`, `bs/firstp.c` and the allocation, free and
+  clear in `ba/statemem.c`, `ba/dronemem.c` and `core2/1E72180.c:163`,
+  `:164`, `:306`, `:307`; none of S4's 19 TU parts, so S4 reads no
+  family's memory (no glitch candidate).
 
 **Demands of the group** (R-up; each also in the unit that needs it).
 U1's first, then the other units':
@@ -417,7 +461,8 @@ U1's first, then the other units':
   `will_take_fall_damage` (`(&mut self, player) -> bool`),
   `learned(ability: AbilityId) -> bool`.
 - **On 4c-1:** `take_off_shoes_and_swap(player)` as a `PartyWorld`
-  method; the holder of T3 (Q-4dS4-3).
+  method. (T3's holder is no longer a demand on 4c-1: the states root's
+  `StateTables`, P1-03.)
 - **On 4c-5 (`PlayerEffectsWorld`, `AppearanceWorld`):**
   `step_at_frame(player, frame: f32, list: i32)`,
   `step_variant_at_frame(…)`, `puff_alternating(player)`,
@@ -441,7 +486,8 @@ U1's first, then the other units':
   `update_talon_torpedo` (U3); `drop_off(slot, at, yaw)`,
   `drop_off_carried(slot, at, yaw)`, `enter_pack(passenger)`,
   `fly_into_pack(passenger, target, t, progress, slot)` (U4); the slot
-  state names (Q-4dS4-11); the wall-walk names (Q-4dS4-9).
+  state names (Q-4dS4-11, P2-101: 3 `DROPPED`, 4 `DELIVERED`); the
+  wall-walk names swapped (Q-4dS4-9, P2-99).
 - **U2 to U7, on 4c-5:** `puff_low`, `puff_cycle`, `play_random_cry`,
   `play_death_cry_full`, `play_voice_random`, `play_effect` (three forms),
   `bubble_trail`, `set_torpedo_pose`, `set_root_bone`, the breath's
@@ -467,10 +513,12 @@ U1's first, then the other units':
   interrupt constants 0x7F and 0x80 (U5 N3); the state constants (§8).
 - **U2 to U7, on 4c-1:** `request_regroup`, `mark_leaving`,
   `set_party_mode`, `set_duo_state`, `slot_of_transformation` (exist);
-  the holder of T3 (Q-4dS4-3); 4c flags proposed: 0x3D
-  `CLAMBER_ATTACHED`, 0x36 `WING_WHACK_HITS`, 0x35 `TORPEDO_BOOSTING`,
-  0x33 `TAXI_MOUTH_OPEN`, 0x28 `PACK_WHACK_SWINGING`; traits 2
-  `TALON_TORPEDO`, 0x800 `WALL_WALK` (flags 3 and 4 stay 4c's).
+  the flags, declared by their owner 4c-2 in `PlayerFlagId` with these
+  names as (P) (P1-05): 0x3D `CLAMBER_ATTACHED`, 0x36 `WING_WHACK_HITS`,
+  0x35 `TORPEDO_BOOSTING`, 0x33 `TAXI_MOUTH_OPEN`, 0x28
+  `PACK_WHACK_SWINGING`; the traits, declared by 4c-3 in `StateTraits`
+  (P1-05): 2 `UNDERWATER` (S3's name, P1-06; S4's `TALON_TORPEDO`
+  yields), 0x800 `WALL_WALK` (P) (flags 3 and 4 stay 4c's).
 - **On 4b:** `show_counter` (4b INTERFACE), `sphere_hit` (4b-2 F5),
   `spawn_player_air_bubbles` (4b-4 F141), `reset_health_display` (4b-4
   F43), `use_ability` (`ProgressWorld`), the particle calls
@@ -491,8 +539,8 @@ U1's first, then the other units':
   U6 use `drone_*`, `enter_rest`, `update_rest`, `leave_rest`); none new.
 - **4c's "demand on 4d" items in S4:** the shoes' two hooks (4c-6 §9,
   I19): planned (F1, F19). 4c-6's taxi functions "4d calls" (F5, F7,
-  F9, F14): called by U4 (Q-4dS4-1 (a)); its slot states 2 to 4 named
-  from S4's uses (Q-4dS4-11). `flame_ray` (Q-4c6-11) is S2's (the
+  F9, F14): called by U4 (Q-4dS4-1 (a), P2-100); its slot states 2 to 4
+  named from S4's uses (Q-4dS4-11, P2-101). `flame_ray` (Q-4c6-11) is S2's (the
   flamethrower states), not S4's; 4c-5's first-person and snowball items
   are S5's and T's. No other 4c item names an S4 function.
 
@@ -509,6 +557,9 @@ U1's first, then the other units':
 - [x] No stop point, no wrap, no random draw in the unit.
 - [x] No quoted C, no values of initialised data, no ROM bytes.
 - [x] Declarations compile (`workers/p4d/s4`, `cargo check`).
-- [ ] Not checked: whether a shoes mode above 5 is ever stored with the
-      shoes worn (C6's empty case), and whether any state reached from a
-      Kazooie state sets five stick zones before C7 runs (Q-4dS4-6).
+- [x] C7's two undefined bounds (Q-4dS4-6): checked by `CASE_CHECKS_W4.md`
+      (the shoes case not reached; the zone case not reached as traced).
+- [ ] Not checked: the zone case's residue, a Banjo-family or
+      transformation state with five zones directly before the Kazooie
+      jump's or shock jump's enter (untraced; the glitch-candidate rows
+      say so).

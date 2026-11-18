@@ -16,6 +16,10 @@
 > (unit order). Next: the final report only.
 > Questions: Q-4dL2-1 to Q-4dL2-16 (each plan's §11; the group's list in
 > §0.4 below).
+> Answers applied (2026-11-18): Q-4dL2-1 to Q-4dL2-16, all (catalog
+> entries P2-102, P2-56, P2-21, P1-28, P1-05, P2-106, P1-01, P4-26, P2-01,
+> P3-17, P3-19, P1-22, P2-127, P2-128, P2-129); declarations follow
+> (`director.rs`, `standins.rs`, `ticker`). Open: none.
 >
 > **Read as section 3 names them:** the stage F record; the interface
 > plans 4a, 4b, 4c, 4d (§3.2 row L2, §5.1, §5.2.1 F4, §5.2.3 row 12,
@@ -185,7 +189,7 @@ record" is `D_801275E8` (T2); "the clock" is `D_801275D0` =
 | C35 | `glintrosyncDll_entrypoint_4`; the ticker | rw time, speed | time < 364.5 and time + delta ≥ 364.5: speed := 0.86; time += delta | none | – | none | the band at 364.5 (below, at, crossing, above) | – | – |
 | C36 | `glintrosyncDll_entrypoint_5`; bt_render's animation (`intro_sync_delta`), 4b paths, pod, zoombox, transition | r speed | `main_transition_active` ? `delta` : `unclamped_delta`; × speed | none | – | none | both | – | – |
 | C37 | `glintrosyncDll_entrypoint_6`; L7 (`gs/worldDll`) | w the intro byte (+0x44C), speed | `map_level` [D: called without its argument; the map passes through, Q-4dL2-9] = 0xD → the byte 1 else 0 (`set_intro_level_flag`); speed 1.0; byte set: the first speed row with the map | none | – | none | in the level and not; found and not | the byte in bt_assets (Q-4dL2-3); rows by symbol | – |
-| C38 | `seqdat_entrypoint_0`; L8 (spline node, cs) | r the table (ROM, 256) | `set` = 0: the entry; else 0 | **the row** past the table (G panic "sequence animation index outside the table", Q-4dL2-12) | – | none | set and not; 0, 255, 256 | the table by symbol | – |
+| C38 | `seqdat_entrypoint_0`; L8 (spline node, cs) | r the table (ROM, 256) | not `suppress` (the C's `set` = 0): the entry; else 0 (Q-4dL2-6) | **the row** past the table (G panic "sequence animation index outside the table", Q-4dL2-12) | – | none | set and not; 0, 255, 256 | the table by symbol | – |
 | C39 | `seqdefine_entrypoint_0`; L8 (1EAF950, cs) | r the table (ROM, 72) | the entry | **the row** (G panic "sequence flag index outside the table") | – | none | 0, 71, 72 | the table by symbol | – |
 
 Exceptions to O6, O7: none. The [D] notes: C22, C31 (Q-4dL2-8); C37
@@ -226,17 +230,17 @@ Declared in `workers/p4d/l2/src/director.rs` with the original's alias.
 | F1, F2 | `CutsceneDirector::set_players_parked`, `set_playing` | C1, C2 | methods (touch only the record) |
 | F3 | `set_step(world, DirectorStep)` | C3 | split (§5.4: about 90 lines): `match` calling F3a to F3f; shared helpers F3g `warp_for_cutscene`, F3h `resume_zone_music`, F3i `warp_needed` |
 | F4 | `CutsceneDirector::playing` | C4 | the root's `cutscene_playing` forwards |
-| F5 to F9 | `reset_cutscene_director`, `prepare_cutscene_director` (NEW), `clear_cutscene_director` (NEW), `cutscene_step_6`, `cutscene_step_3` | C5 to C9 | |
+| F5 to F9 | `reset_cutscene_director`, `prepare_cutscene_director` (NEW), `clear_cutscene_director` (NEW), `clean_up_cutscene`, `begin_cutscene_play` (the interface's `cutscene_step_6`, `cutscene_step_3`, renamed: Q-4dL2-6) | C5 to C9 | |
 | F10 | `start_cutscene` | C10 | |
 | F11, F12 | `CutsceneDirector::cutscene_map`, `return_map` | C11, C12 | `cutscene_return_map` NEW in `CutsceneWorld` |
-| F13 to F21 | `set_cutscene_map`, `set_cutscene_return_map`, `set_cutscene_parks_players` (NEW), `set_cutscene_return_mode` (the root's name, Q-4dL2-2), `set_keep_zone_music` (NEW), `set_cutscene_transition` (NEW), `set_cutscene_unlock` (NEW), `request_cutscene_map`, `end_cutscene` | C13 to C21 | |
+| F13 to F21 | `set_cutscene_map`, `set_cutscene_return_map`, `set_cutscene_parks_players` (NEW), `suppress_theme_hold(suppress: bool)` (the root's `set_cutscene_return_mode`, renamed: Q-4dL2-2), `set_keep_zone_music` (NEW), `set_cutscene_transition` (NEW), `set_cutscene_unlock` (NEW), `request_cutscene_map`, `end_cutscene` | C13 to C21 | |
 | F22, F23 | `cutscene_runs`, `ending_cutscene_runs` | C22, C23 | the root's |
 | F24 | `force_cutscene_warp` (NEW) | C24 | |
 | F25 | `CutsceneDirector::cutscene_id` | C25 | |
-| F26 to F28 | `set_cutscene_id`, `in_cutscene_map` (NEW), `start_cutscene_keeping_music` | C26 to C28 | |
+| F26 to F28 | `set_cutscene_id`, `in_cutscene_map` (NEW), `start_cutscene_keeping_music(cutscene_map: MapId, return_map: Option<MapId>, cutscene: Option<i32>)` (Q-4dL2-14) | C26 to C28 | |
 | F29, F30 | `intro_row_of`, `micros_since` | C29, C30 | private |
-| F31 to F37 | `start_intro_sync`, `wait_for_intro_step`, `set_intro_time` (NEW), `intro_time` (NEW), `advance_intro_clock` (NEW), `scaled_frame_time`, `set_intro_speed_for` | C31 to C37 | |
-| F38, F39 | `sequence_animation`, `sequence_flag` | C38, C39 | |
+| F31 to F37 | `start_intro_sync(map: MapId)` (Q-4dL2-1), `wait_for_intro_step`, `set_intro_time` (NEW), `intro_time` (NEW), `advance_intro_clock` (NEW), `scaled_frame_time`, `set_intro_speed_for` | C31 to C37 | |
+| F38, F39 | `sequence_animation(index: i32, suppress: bool)` (Q-4dL2-6), `sequence_flag` | C38, C39 | |
 
 Counts: 39 planned; merged 0; split 1 (F3); deferred 0; dropped 0.
 
@@ -261,8 +265,8 @@ group stands alone.
 - The step machine is a `match` on `DirectorStep` (§5.4); the order of
   the stores inside each arm is the original's (O7).
 - C28's save and restore keeps the original's order: the saved values are
-  locals; the -1 tests become `if return_map == -1` on the `i32`
-  argument (Q-4dL2-14 recommends `Option`).
+  locals; the -1 tests become `if let Some(map) = return_map` and the
+  same for `cutscene` on the `Option` arguments (Q-4dL2-14).
 - C30's microseconds: the wrap of the counter by `wrapping_sub`; the
   float conversion through `truncate_to_u32` (PORTING_GUIDE §6).
 - C32's spin stays a loop over `CpuClockWorld::cycle_count` (Q-4dL2-7).
@@ -280,6 +284,10 @@ group stands alone.
   `set_cutscene_transition`, `set_cutscene_unlock` (P: what step 4's
   unlock means is the player's), `force_cutscene_warp`, `in_cutscene_map`,
   `set_intro_time`, `intro_time`, `advance_intro_clock`.
+- **N5** `clean_up_cutscene` (F8) and `begin_cutscene_play` (F9), the
+  interface's `cutscene_step_6` and `cutscene_step_3` renamed (Q-4dL2-6);
+  `suppress_theme_hold` (F16), the root's `set_cutscene_return_mode`
+  renamed (Q-4dL2-2).
 
 ## 9. For the specification and the adapter
 
@@ -289,10 +297,13 @@ group stands alone.
   byte +0x44C to bt_assets' `AnimationSettings`.
 - Stubs: the world functions of §2 (music, progress, transit, the
   player's lock, the root's park functions, `cycle_count`).
-  `cycle_count` returns a fixed value: C32's spin with a target above 0
-  cannot be built from fixed stubs (VERIFICATION §4: "Not built";
-  Q-4dL2-7); the target 0 cases are built.
-- DEVIATIONS: none planned for unit 1.
+  `cycle_count` is a counter stub (VERIFICATION §3, I23: `value` with
+  `per_call` and `step = [low, high]`), so C32's spin with a target above
+  0 ends and is built, with the target 0 cases (Q-4dL2-7).
+- DEVIATIONS: the G panics of C38 and C39 (the sequence tables'
+  indices), each a row marked as a glitch candidate (P1-22); domain
+  unsettled: the indices come from path and spline node data (ROM), data
+  driven, not walked (case check Q-4dL2-12 (e)).
 
 ## 10. Considered and rejected
 
@@ -309,13 +320,14 @@ group stands alone.
 - **Q-4dL2-1 (against the 4d interface F4).** `start_intro_sync`'s
   argument is the map the world manager warps to (`D_80127630`'s
   `field10`), and C29 looks the map up in the start rows. Recommended:
-  `start_intro_sync(&mut self, map: MapId)`. The declaration keeps the
-  interface's `sequence: i32` until decided. Not data-driven beyond the
+  `start_intro_sync(&mut self, map: MapId)`. Not data-driven beyond the
   warp's map.
+  **Answered (2026-11-18, P2-102):** `start_intro_sync(map: MapId)`, L2's signature; 4b-1 and 4b-4 follow.
 - **Q-4dL2-2 (against 4b-4).** The root's `set_cutscene_return_mode(mode:
   i32)` is ep12: it stores the theme's hold as "the word is 0". The root
   (`D9240`) and the ticker pass 1, wave 5 a literal. Recommended:
   `suppress_theme_hold(&mut self, suppress: bool)` (O1: only tested).
+  **Answered (2026-11-18, P2-56):** renamed to `suppress_theme_hold(bool)`; the callers pass a flag.
 - **Q-4dL2-3 (against the port, bt_assets, through the coordinator).**
   `D_801275E0` (+0x44C of the block) is `AnimationSettings::
   default_mode_flag`; its doc says nothing writes it, but ep6 (C37)
@@ -323,24 +335,28 @@ group stands alone.
   on `AnimationSettings` (`set_default_mode_flag(u8)`) reached through a
   world trait (`AnimationSettingsWorld::set_intro_level_flag` in the
   stand-ins), and the doc corrected; L8's loader already copies the byte.
+  **Answered (2026-11-18, P2-21):** a setter is added in `bt_assets` and its doc fixed; L2 reaches it through `AnimationSettingsWorld::set_intro_level_flag`.
 - **Q-4dL2-5 (to 4b's flag list).** Flag A52 is unnamed; it forces the
   warp of steps 2 and 3 when the maps are equal. Proposed
   `FORCE_CUTSCENE_WARP` (P).
+  **Answered (2026-11-18, P1-05):** 4b-4 declares the constant in `GameFlag` under L2's name, kept as (P) until the owner confirms it.
 - **Q-4dL2-6 (against the 4d interface F4).** The interface's
   `cutscene_step_6` and `cutscene_step_3` (P) could be `clean_up_cutscene`
   and `begin_cutscene_play`; `sequence_animation`'s `set` is only tested
-  (O1), recommended `suppress: bool`. The declarations keep the
-  interface's forms.
+  (O1), recommended `suppress: bool`.
+  **Answered (2026-11-18, P2-106):** accepted: F8 and F9 are `clean_up_cutscene` and `begin_cutscene_play`, and `sequence_animation` takes `suppress: bool`.
 - **Q-4dL2-7 (harness).** C32 spins on the cycle counter; a stub whose
   value changes from call to call is "Not built" (VERIFICATION §4). Asked:
   whether the runner gets a counter stub that advances per call; else the
   spin's positive targets stay unverified. The port keeps the spin over
   `CpuClockWorld::cycle_count` (R-4.6: the pacer can supply it).
+  **Answered (2026-11-18, P1-01):** the runner's counter stub (I23, `step = [low, high]`) is built; C32's positive targets are verified (§9).
 - **Q-4dL2-8 ([D] results).** C22: no return path when the ids differ;
   the matching build returns the comparison (false). C31: declared `int`
   without a return; the register holds C29's result; the caller ignores
   it, the port returns nothing. The porter confirms both from
   `oracle_build/us`.
+  **Answered (2026-11-18, P4-26):** the porter confirms C22, C31 and the other "no return value" cases against `oracle_build/us` before porting (the planner read the decomp build).
 - **Q-4dL2-9 ([D] K&R pass-throughs, the whole group).** C37 calls
   `map_level` without its argument: the map passes through the first
   argument register. The same in unit 2 (`chanim_entrypoint_0` to `_2`:
@@ -348,9 +364,11 @@ group stands alone.
   `set_map_part`), unit 4 (`func_808000FC_chintrochar`: the actor), unit
   5 (`func_80800254_chintroticker`: the actor). The plans take the
   pass-through as the argument; the porter confirms from the assembly.
+  **Answered (2026-11-18, P2-01):** the porter reads each site in `oracle_build/us`; a register that passes through becomes an explicit parameter with the caller's value, as the plans take it.
 - **Q-4dL2-14 (against the 4d interface F4).** `start_cutscene_keeping_music`
   tests `return_map` and `cutscene` once each for -1 (O4). Recommended:
   `Option<MapId>` and `Option<i32>`.
+  **Answered (2026-11-18, P2-106):** accepted: `return_map: Option<MapId>` and `cutscene: Option<i32>`.
 
 ## 12. Checks
 

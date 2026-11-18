@@ -45,7 +45,13 @@ one.
 **G rows.** G6: a carry slot of 4 to 7 indexes past the block of four
 (slot 4 is the next block's slot 0, or beyond the pool): panic
 ("physics: attachment slot beyond the block of four"), a glitch
-candidate (Q-4b2-8). G7: a carrier without a vertex buffer or without
+candidate (Q-4b2-8, P1-22). The DEVIATIONS row states the traced domain
+(`CASE_CHECKS_W4.md` Q-4b2-8): the slot is the player's roster slot
+(game state, not ROM), filled from 0 by the roster's allocators; four
+players at once occur (multiplayer, slots 0 to 3), five at once are not
+shown by the C (reachability unsettled; a runner trace of the highest
+occupied slot over the split, Mumbo and Clockwork hand-overs would
+settle it). G7: a carrier without a vertex buffer or without
 an attachment block reads at address 0 on the console: panic ("physics:
 carrier without vertices", "physics: carrier without an attachment
 block"), glitch candidates.
@@ -57,6 +63,7 @@ block"), glitch candidates.
 | T1 | `D_80132DD8` (eight of 0x14) | `Physics::carry: [CarrySlot; 8]` | interface S7, T24 |
 | T2 | `D_8012C020` | `Physics::attachments: Option<FreeListPool<[SurfaceAttachment; 4]>>` | interface S7, T23 |
 | T3 | `D_8012C030` | none here: `combat::hit_table` (Q-4b2-16) | D-18 |
+| T6 | the L9 leaves' state (`bounce`, `deflect`) | `Physics::bounce: BounceSpawner`, `Physics::deflect: KeepOut` | R-field (P4-05: Q-4dL9-16, Q-4dL9-19); reached through `PhysicsState` |
 
 ```rust
 //! `bt_game::subsystems::physics`, carrying and pushing (plan `physics.md`).
@@ -77,6 +84,10 @@ pub struct Physics {
     pub attachments: Option<FreeListPool<[SurfaceAttachment; 4]>>,
     /// `physics_steps.md` T1 (`D_80136F20` to `D_80136F4F`).
     pub last_step: crate::physics_steps::LastStep,
+    /// T6: L9 `bounce`'s state (its T21).
+    pub bounce: BounceSpawner,
+    /// T6: L9 `deflect`'s state (its T30).
+    pub deflect: KeepOut,
 }
 ```
 
@@ -244,13 +255,21 @@ pool's index 0 is "none" (4a's `Option`).
   for 4 to 7 (G6, glitch candidate); (b) blocks of eight (changes the
   pool's layout). Recommended (a); whether a player slot above 3 can
   stand on a moving mesh is for the author.
+  **Answered (2026-11-18, P1-22):** (a): panic with the unique message of
+  G6 and a DEVIATIONS row marked as a glitch candidate, stating the
+  traced domain (§2's G rows).
 - **Q-4b2-16 (D-18).** `func_800D8F40` returns the address of a table
   (one halfword per marker kind) that only `gl/hittableDll` reads and
   writes. Recommended: the table and the function move to
   `subsystems::combat::hit_table` (L9). Assumed.
+  **Settled (2026-11-18, P3-13):** L9 takes the table and its getter into
+  `subsystems::combat`'s hit table (combat C11; the root's state
+  `Combat { hit_table: HitTable }`, P4-01).
 - **Q-4b2-17 (demand on 4c).** `push_main_player_out_of_sphere`
   (`func_8008FB58`) and `push_out_of_cylinder` (`func_800F4EC8`) are 4c's
   methods; this unit calls them through `PlayerWorld`.
+  **Answered (2026-11-18, P4-08):** 4c adds them to `PlayerWorld` under
+  the proposed names (4c §5.1); this unit calls them so.
 
 ## 12. Checks
 

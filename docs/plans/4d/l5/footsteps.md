@@ -201,18 +201,21 @@ types beside them. No original over 25 lines.
   4c-5's block holds `Option<Box<StepSounds<W>>>` (the interface's §5.2.3;
   recommended); (b) the record lives in the root behind a handle (needs
   a `W` in `Effects`, or the hooks as ids dispatched by a world method).
-  Assumed: (a); 4c-5's `StepEffectId` becomes the box.
+  4c-5's `StepEffectId` becomes the box.
+  **Answered (2026-11-18, P2-94):** (a): T2 as here, and 4c-5's block holds `Option<Box<StepSounds<W>>>` per interface §5.2.3.
 - **Q-4dL5-7 (against the interface F8). `step_sound_for`'s result.**
   The interface returns `Option<(i32, i32, f32)>`; bt_audio has
   `FootstepSound { sound, volume, pitch }` for the same three. Recommended:
-  `Option<FootstepSound>` (REVIEW 4.1). Assumed: so.
+  `Option<FootstepSound>` (REVIEW 4.1).
+  **Answered (2026-11-18, P2-110):** `step_sound_for` returns `Option<FootstepSound>`; the interface F8 is corrected.
 - **Q-4dL5-8 (against the interface F8). The steps' docs and names.**
   Entry 9 plays nothing (the hook only), entry 11 plays table A (a sound
   per foot) and the first hook, entry 13 uses table A too, entry 12 is
   missing. Options: (a) keep the names, correct the docs, add
   `play_plain_step_variant` (recommended: 4c-5 already uses the names);
   (b) rename 9, 12 to `run_second_step_hook`, `run_first_step_hook` and
-  13 to `play_step_variant_on_if_enabled`. Assumed: (a).
+  13 to `play_step_variant_on_if_enabled`.
+  **Answered (2026-11-18, P2-110):** (a): the names stay, the interface F8's docs are corrected and `play_plain_step_variant` is added.
 
 ## 12. Checks
 

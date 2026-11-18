@@ -26,8 +26,8 @@ rotation: none, scale: 1.0 }` (4b-1's T6b).
 | Id | Original | Reads / writes | Calls | Stop points | Raw values | Wraps | Argument domain | Adapter | Not observable |
 |---|---|---|---|---|---|---|---|---|---|
 | C1 | `gcmapsects_entrypoint_4` (`GeometryWorld::section_at`; the player's input, kit `section`, wave 5) | r count, each box | `is_point_in_box(low, high, point)` | none | the index; −1 | none | any point | `D_801285B0` +0x68, +0x77 | – |
-| C2 | `_5` (`GeometryWorld::section_loaded`; kit `section`, wave 5) | r count, the section's HOLDS_POINT | – | none | 1 for −1 and for no sections | none | −1 or an index (G-L7-12 beyond) | – | – |
-| C3 | `_6` (`GeometryWorld::section_value_at_point`; 4b-1's `section_value_at`) | r `current`, the sections' boxes, spheres, water levels | `is_point_in_box` (the current section); else per section `is_point_in_sphere`, then `is_point_in_box` | none | `Some(level)`; none for no level or a point inside the band | none | any point | – | the decomp's read of the loop counter before its start (no effect) |
+| C2 | `_5` (`GeometryWorld::section_holds_point`, Q-4dL7-36; kit `section`, wave 5) | r count, the section's HOLDS_POINT | – | none | 1 for −1 and for no sections | none | −1 or an index (G-L7-12 beyond) | – | – |
+| C3 | `_6` (`GeometryWorld::section_water_level_at`, Q-4dL7-32; 4b-1's `section_value_at`) | r `current`, the sections' boxes, spheres, water levels | `is_point_in_box` (the current section); else per section `is_point_in_sphere`, then `is_point_in_box` | none | `Some(level)`; none for no level or a point inside the band | none | any point | – | the decomp's read of the loop counter before its start (no effect) |
 | C4 | `_7` (`bt_audio::music`'s track variation) | r `current`, the boxes, spheres | as C3, the first hit returned | none | the index; −1 | none | any point | – | – |
 | C5 | `_20` (`gather_section_floor_triangles`; 4b-1 C4) | r the first holding section's opaque model | `cached_asset`, the collision section, `model_vertices`, `gather_floor_triangles(geometry, from, to, origin, found, limit, min_normal_y)` | the gather's | the gather's count; 0 without a holding section | none | the player's collision | – | – |
 | C6 | `_21` (`sections_path_is_clear`; 4b-1 C5) | as C5 | as C5 with `path_is_clear(geometry, from, to, direction, origin, normal_y_limit)` | the query's | its answer; 0 (false) without a holding section | none | as C5 | – | – |
@@ -80,8 +80,8 @@ None of its own: `MapSections` (T1 of `scene_map_sections.md`).
 | Id | Original(s) | Rust item | Kind | Contract | fixed/preferred |
 |---|---|---|---|---|---|
 | F1 | `gcmapsects_entrypoint_4` | `section_at<W: SceneState>(world: &W, point: &Vec3) -> i32`; `GeometryWorld::section_at` (4b) | ported | C1 | fixed |
-| F2 | `_5` | `section_loaded<W: SceneState>(world: &W, section: i32) -> bool`; `GeometryWorld::section_loaded` (4b) | ported | C2 | fixed |
-| F3 | `_6` | `section_water_level_at<W: SceneState>(world: &W, point: &Vec3) -> Option<f32>`; `GeometryWorld::section_value_at_point` (interface F13; Q-4dL7-32) | ported | C3 | fixed |
+| F2 | `_5` | `section_holds_point<W: SceneState>(world: &W, section: i32) -> bool`; `GeometryWorld::section_holds_point` (4b's `section_loaded`, renamed with 4b-1: Q-4dL7-36, P2-34) | ported | C2 | fixed |
+| F3 | `_6` | `section_water_level_at<W: SceneState>(world: &W, point: &Vec3) -> Option<f32>`; `GeometryWorld::section_water_level_at` (interface F13's `section_value_at_point`, renamed: Q-4dL7-32, P2-113) | ported | C3 | fixed |
 | F4 | `_7` | `section_at_cached<W: SceneState>(world: &W, point: &Vec3) -> i32`; music's environment method (Q-4dL7-33) | ported | C4 | fixed |
 | F5 | `_20` | `gather_section_floor_triangles<W: SpatialSectionsWorld>(world, from, to, found, limit, min_normal_y) -> i32` (4b-1's name) | ported | C5 | fixed |
 | F6 | `_21` | `sections_path_is_clear<W>(world, from, to, direction, normal_y_limit) -> bool` (4b-1) | ported | C6 | fixed |
@@ -111,11 +111,12 @@ One unit (10 functions, 259 lines), beside `scene_map_sections.md`.
 
 ## 8. Names (ids N)
 
-N1 (4b's and 4b-1's, kept): `section_at`, `section_loaded`,
+N1 (4b's and 4b-1's, kept): `section_at`,
 `gather_section_floor_triangles`, `sections_path_is_clear`,
 `sections_segment_hit`, `sections_sweep_hit`, `section_segment_hit`,
-`sections_sphere_hit`. N2 (P): `section_water_level_at`,
-`section_at_cached`, `WATER_BAND`.
+`sections_sphere_hit`. N2: `section_holds_point` (Q-4dL7-36),
+`section_water_level_at` (Q-4dL7-32); (P): `section_at_cached`,
+`WATER_BAND`.
 
 ## 9. For the specification and the adapter
 
@@ -133,6 +134,8 @@ N1 (4b's and 4b-1's, kept): `section_at`, `section_loaded`,
   with −1, and its callers store it.
 - **Testing the index in C2/C9 and answering `false`/none:** a fix; the
   panic marks the original's out-of-bounds read.
+- **Keeping 4b's name `section_loaded` until 4b-1 renames it** (the
+  planner's choice): rejected by Q-4dL7-36 (P2-34); renamed now.
 
 ## 11. Open questions
 
@@ -142,23 +145,27 @@ N1 (4b's and 4b-1's, kept): `section_at`, `section_loaded`,
   of the holding sections when the point is more than the band away from
   it, else 0 (and writes nothing). Recommendation: `-> Option<f32>`
   (P: `section_water_level_at`); 4b-1's `section_value_at` maps it to
-  its `i32` and out-parameter. Assumed: the trait keeps the interface's
-  name with `Option<f32>`.
+  its `i32` and out-parameter.
+  **Answered (2026-11-18, P2-113):** F13's `section_water_level_at -> Option<f32>` (the −1.0 is a "none", O4); the interface F13 is renamed.
 - **Q-4dL7-33 (against 4a, `bt_audio::music`).** The track variation
   (`func_800FD2A0`, not ported yet) calls ep7 through the music's
-  environment trait; its method is the music owner's to name. Assumed:
+  environment trait; its method is the music owner's to name. Proposed:
   `MusicEnvironment::section_at(point) -> i32`, forwarded to F4.
+  **Answered (2026-11-18, P4-03):** the music's environment method is listed in the lower-crate follow-up; `bt_audio`'s porter takes the name when porting.
 - **Q-4dL7-34 (against 4b-1: the sphere's centre).** 4b-1's
   `sections_sphere_hit(centre: &Vec3, …)` but `model_sphere_hit(centre:
   &mut Vec3, …)`; F10 passes the caller's centre on. Demand: `&mut Vec3`
   for `sections_sphere_hit` (else a copy would lose the query's writes).
+  **Answered (2026-11-18, P2-25):** (a): `centre: &mut Vec3` along the chain (applied to 4b-1 and 4b-2 by part A).
 - **Q-4dL7-35 (against 4b-1: no rotation).** `PlacedModel::rotation` is
-  a `&Vec3`; the sections pass NULL. Assumed: the zero vector, as 4b-1's
-  layer queries do for their NULL rotation.
+  a `&Vec3`; the sections pass NULL. The zero vector, as 4b-1's layer
+  queries do for their NULL rotation.
+  **Answered (2026-11-18, P2-138):** accepted: a zero rotation for NULL.
 - **Q-4dL7-36 (the name `section_loaded`).** C2 answers HOLDS_POINT
   (the section holds this frame's point), not whether its model is
   loaded. Recommendation: keep 4b's name, document the meaning; rename
   only with 4b-1.
+  **Answered (2026-11-18, P2-34):** renamed now, with 4b-1, to `section_holds_point` (against the planner; the old choice is in §10).
 
 ## 12. Checks
 

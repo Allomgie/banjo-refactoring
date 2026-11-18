@@ -79,7 +79,7 @@ pub struct SpriteAnimation {       // the sprite header's frame count and +0x10 
 pub struct SpriteFrame { pub frame: i32, pub mirrored: bool }
 ```
 
-T1 [fixed] (R-lower: `bt_assets::texture` reads it; Q-4dL7-45). T2
+T1 [fixed] (R-lower: `bt_assets::texture` reads it; Q-4dL7-45, P4-01). T2
 [preferred]. Catalogue: `SpriteAnimation`, `SpriteFrame`.
 
 ## 5. Functions (ids F)
@@ -94,8 +94,10 @@ T1 [fixed] (R-lower: `bt_assets::texture` reads it; Q-4dL7-45). T2
 | F6 | `_3` | `draw_plain_prop<W: PropsWorld>(world, prop, list: &mut DisplayList)`; `SceneWorld::draw_plain_prop` (4b-1) | ported | C6 | fixed |
 
 `PropsWorld` [preferred]: `SceneState + SceneWorld + ModelWorld +
-EngineWorld` + 4a group 2's prop access and `bt_assets::texture`'s
-sprite header (stand-ins in the scratch crate). Every function once: 6
+EngineWorld` + 4a group 2's prop access (its `CubeProp`, `CubePropFlags`
+and `NodeLinks` views take the place of this plan's (P) reads; P4-01) and
+the sprite header's animation, `ModelWorld::sprite_animation` (P4-01)
+(stand-ins in the scratch crate). Every function once: 6
 ported.
 
 ## 6. The cut
@@ -140,13 +142,16 @@ N1 (4b-1's): `advance_sprite_prop`, `draw_plain_prop`. N2 (P):
   frame, mirrored, offset bit, the two scales, darkening, flip, the
   marker prop's mirror bit). Demand on 4a group 2: named accessors
   (R-bit) on `CubeProp`; until then the plan names them by place (§2).
+  **Answered (2026-11-18, P4-01):** demand accepted; 4a names `CubeProp`'s phase, frame, mirrored and offset bits, and the plan's places in §2 map onto them.
 - **Q-4dL7-45 (against 4a, `bt_assets::texture`).** The sprite header's
-  animation word (+0x10) and frame count: assumed a reader returning
+  animation word (+0x10) and frame count: a reader returning
   `SpriteAnimation` beside `billboard_extent`.
+  **Answered (2026-11-18, P4-01):** demand accepted; 4a gives the sprite header's animation reader with `bt_assets::texture`, returning T1.
 - **Q-4dL7-46 (the lookups).** `gsproplookup_entrypoint_0`, `_1`
   (`actors::framework::props`) give the prop's model and sprite ids;
-  4b-1 names `prop_asset_id` for ep0; ep1 has no name yet. Assumed:
+  4b-1 names `prop_asset_id` for ep0; ep1 has no name yet. Named
   `prop_model_id`, `prop_sprite_id` (P) on 4a's props.
+  **Answered (2026-11-18, P2-137):** the two lookup names stay provisional (P), named by behaviour until 4a names them.
 
 ## 12. Checks
 

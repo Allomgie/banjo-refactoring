@@ -26,7 +26,7 @@ up again after each world call (pod I1).
 
 | Id | Original (callers) | Reads / writes | Calls | Stop points | Raw values | Wraps | Argument domain | Adapter | Not observable |
 |---|---|---|---|---|---|---|---|---|---|
-| C1 | `ncpoducam_0`, `func_80800000` (pod F24; C9) | w all but +0x20, +0x64 | `default_mode_flag` | none | `intro_sync` the result's low byte | `as u8` | – | handles from the `Option`s | +0x20, +0x64 never written here (V4, V5) |
+| C1 | `ncpoducam_0`, `func_80800000` (pod F24; C9) | w all but +0x20, +0x64 (the port writes +0x64 as 0: Q-4dL1-28, DEVIATIONS row) | `default_mode_flag` | none | `intro_sync` the result's low byte | `as u8` | – | handles from the `Option`s | +0x20 never written here (V4); +0x64's heap leftover (not reproduced) |
 | C2 | `ncpoducam_2` to `_5`, `_9` to `_11` (pod F32 to F35, F42 to F45) | the one field each; `_2` then C9(1) | `_3`: the stamp | none | `_2` node as `s16`; `_4` flags as `s16` | `as i16` of the node and the flags | node: wave 5's literals; flags: literals (pod §9) | – | – |
 | C3 | `func_80800160`, `ncpoducam_6` | w the splines | – | none | – | none | – | the frees are the drops | – |
 | C4 | `func_808003A8` (C6, kind 6) | r spline samples 0 to 2, flags, target, node; rw anchor (smoothing 0.1), position, rotation, fov | root `select_node`; L1 `node_number`; `actor_by_placement`; `actor_of_marker`; bt_core angle and vector helpers; pod F11; L8 `scalar`, `set_position` | V4 via F9 when `RELATIVE_TO_TARGET` | – | none | node kind 6 (the record's) | – | – |
@@ -35,7 +35,7 @@ up again after each world call (pod I1).
 | C7 | `func_808007D0`, `func_80800944` (C10) | r kind, `intro_sync` | L8 `sample_speed(progress)` … `sample`; `intro_sync_frame_time` or bt_core `delta`; kind 8: L8 `time`, `set_previous_time`, `advance_timed_spline`; kinds 5/6 `correct_speed` | L8's (C12 of L8's timed spline) | – | none | – | – | – |
 | C8 | `func_80800854`, `func_80800B74` (C10) | w `last_answer`; C8b: state | pod F21 (events 14, 12, 11; node as the argument; no reply); L8 `cut_jumped` / `is_finished`; C9(2 or 3) | none | the answers as they are | none | – | – | – |
 | C9 | `func_8080145C` (C2, C8) | w state; state 1: C3, C1's view reset, kind, a builder; state 3: pod F24(NONE) | root `node_kind`; C11 | the builders' | kind: the node's byte | none | states 1, 2, 3 (literals) | – | – |
-| C10 | `ncpoducam_7` (pod F25) | r state, flags, `first_frame_done` | C7, C8, C6 by state (state 2: C8a then C6 only) | V5: `ADVANCE_FIRST` with the byte never written | – | none | – | – | – |
+| C10 | `ncpoducam_7` (pod F25) | r state, flags, `first_frame_done` | C7, C8, C6 by state (state 2: C8a then C6 only) | none (`ADVANCE_FIRST` reads the byte the creation set to 0: the first frame is skipped once, DEVIATIONS row V5) | – | none | – | – | – |
 | C11 | `func_80800CB8`, `func_80800D28`, `func_80800F64`, `func_80801274` (C9) | w the spline | root `select_node`; L1 `node_position`, `node_rotation`, `node_speed`, `node_field_of_view`, `node_zoom`, `node_distance`, `node_number`, `node_has_flags`, `next_node`; L8 `new`, `set_cut_key`, `set_key_flags`, `set_unwraps_channel`, channel views; bt_core `unwrap_keyframe_angles` (`func_800F0EF0`), the vector helpers | **a chain that loops never ends (data: the map's setup)** | the flag test's 0/1 handed on as the key flag | key time `as i16` from the node's word | chains of the setup file; `count` 0 makes empty splines (L8's domain) | – | – |
 | C12 | `ncpoducam_8` (pod F42) | r kind, timed spline | L8 `crosses_this_frame(time, frame_time)` | V6 (Q-4dL1-29) | – | none | `time` from wave 5's caller | – | – |
 | C13 | `ncpodfixpos_0` to `_5`, `func_80800118` (pod F24, F33, F35) | w the record; state 1: node position, rotation, smoothing 0 | root `select_node`; L1 `node_position`, `node_rotation`; the stamp | none | node and flags as `s16` | `as i16` | as C2 | the frees are the drops | +0x40, +0x41 (written, never read) |
@@ -126,8 +126,10 @@ pub struct NodeCamera {
     /// +0x62: set to 0 at the creation, never read (kept, O10 not claimed).
     pub unknown_62: u8,
     /// +0x64: the first frame of `ADVANCE_FIRST` is behind [O1; never
-    /// initialised by the original, row V5, Q-4dL1-28].
-    pub first_frame_done: Option<u8>,
+    /// initialised by the original (an uncleared heap block); the port
+    /// creates it as 0, so the first frame is skipped once: DEVIATIONS row
+    /// V5, Q-4dL1-28 (b)].
+    pub first_frame_done: u8,
     /// +0x65: the intro sync's flag at the creation [O1].
     pub intro_sync: u8,
 }
@@ -372,9 +374,14 @@ not a shared field reader.
   `player_position_of`.
 - **Panics (DEVIATIONS rows):** V4 "node camera: tracked number never
   written" (`TRACK_TARGET` or `RELATIVE_TO_TARGET` without `track_target`
-  first; reachability unknown: glitch candidate); V5 "node camera: first
-  frame byte never written" (`ADVANCE_FIRST`; Q-4dL1-28); V6 "node
-  camera: the crossing test has no frame time" (Q-4dL1-29).
+  first; reachability unknown: glitch candidate); V6 "node camera: the
+  crossing test has no frame time" (Q-4dL1-29: only if the porter's
+  trace finds no caller that defines the register, P2-01).
+- **DEVIATIONS row without a panic:** V5 "the first frame is skipped
+  once" (Q-4dL1-28 (b), P1-25): the original reads +0x64 from an
+  uncleared heap block (`func_8001B668`), the port takes 0. Reached in
+  ordinary play (the intro's camera passes `ADVANCE_FIRST`, case check
+  Q-4dL1-28); the original's first frame depends on the heap's leftover.
 - **Unit tests only:** a chain of three nodes per kind built and run to
   its end with `HOLD_AT_END` set and not.
 
@@ -394,7 +401,10 @@ not a shared field reader.
   starters' last arguments): the panic would stop those scenes.
   Options: (a) panic per the rule (V5); (b) take 0 (the first frame is
   skipped once, as the flag's use suggests), DEVIATIONS row. Recommendation
-  (b). Assumption until answered: (a), declared as `Option<u8>`.
+  (b).
+  **Answered (2026-11-18, P1-25):** (b): the byte is created as 0 (the
+  field is a plain `u8`), with the DEVIATIONS row "the first frame is
+  skipped once" (§9 V5); no panic.
 - **Q-4dL1-29 (author; a bug of the original).** `ncpoducam_8` calls
   L8's crossing test without its frame time: the value is the caller's
   `$a2` at `capod_16` (the root caller in `core2/1EAF950`), passed on
@@ -402,12 +412,21 @@ not a shared field reader.
   checked; `func_8008FFE8`'s callees not). Options: (a) the porter traces
   `$a2` from `core2/1EAF950` through `func_8008FFE8`'s callees and, if a
   value is defined there, passes it (no DEVIATIONS); (b) panic V6.
-  Recommendation (a), falling back to (b). Assumption: (a).
+  Recommendation (a), falling back to (b).
+  **Answered (2026-11-18, P2-01):** the porter reads the site in
+  `oracle_build/us` and ports what the assembly shows: a `$a2` that a
+  caller defines becomes an explicit parameter with the caller's value;
+  a register no caller defines (the catalog's expectation for this frame
+  time) panics per §E (V6).
 - **Q-4dL1-30.** `intro_sync` stores `default_mode_flag`'s result (the
   mapping wonders why); kept as the byte. No decision needed beyond O1.
+  **Settled (2026-11-18, P3-26):** no decision needed; the stored byte
+  stays (O1).
 - **Q-4dL1-31 (correction to the group brief and to interface §3.3).**
   The holder of `SplineFollower`/`TimedSpline` in L1 is this node camera,
   not the spline mode (`nc/ba/spline`, unit 3, uses 4b's paths).
+  **Answered (2026-11-18, P4-13):** the interface's §3.3 now names this
+  node camera as the holder; no signature changes.
 
 ## 12. Checks
 

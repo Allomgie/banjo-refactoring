@@ -20,12 +20,12 @@ random speed). Panics: C3 (an index beyond 1), C4 (empty slot), C11 (no actor).
 | C1 | `babee` ep4 | index 0, cooldown 0, entry 0 := range 3000, cooldown 0.5, speed 1500 (this order) | – | – | – | – | – | entry 1 untouched (Q-4dT2-11) |
 | C2 | `babee` ep5, ep6, ep7, ep8 | index ∓1 (wrap); the current entry; cooldown − frame time while > 0 | – | – | – | speed, cooldown, range: literals (U5) | – | – |
 | C3 | `BeeForm::current` | – | – | – | – | index 0, 1; beyond: panic "bee sting: settings index beyond the stack" | – | the original reads past the stack |
-| C4 | `babee` ep1 (deferred), `80800008` | – | lock-on (4c `func_80092CDC`, `func_80092EB0`): pitch 0 when stable, the model point 5, the direction by pitch, yaw and speed, puff at 0; else 4c-6 `shot_ray`, the direction scaled (100, then the speed), the cursor flash, puff at 80; then `spawn_stinger(muzzle, aim, direction, range, slot)` | – | – | word 0 a slot | – | – |
+| C4 | `babee` ep1 (deferred), `80800008` | – | lock-on (4c-5's `bone_position` `func_80092CDC`, `PlayerModel::shown_in_own_view` `func_80092EB0`, the old `byte_18`; P4-12): pitch 0 when stable, the anchor 5 (`PlayerWorld::anchor_position(player, AnchorId(5))`, `func_800F3BD0`; P4-12), the direction by pitch, yaw and speed, puff at 0; else 4c-6 `shot_ray`, the direction scaled (100, then the speed), the cursor flash, puff at 80; then `spawn_stinger(muzzle, aim, direction, range, slot)` | – | – | word 0 a slot | – | – |
 | C5 | `babee` ep2 | cooldown | not above 0: += the setting's, sound 0xB at the player, `fire_stinger` queued (4a deferred) with the slot | – | – | – | – | – |
 | C6 | `babuzz` ep2, ep1 | `BeeBuzz` | new source; pitch and target 1.0, volume and target 8000; sound 0x49B, policy 2, pitch, volume; time 0. Stop: finish, source 0 | – | – | – | – | – |
 | C7 | `babuzz` ep3, `80800008`, `80800074` | time, pitch, volume | time += dt; pitch towards target at 0.3/s; volume through `f32` at 100/s back to `i32`; source pitch + wobble (period 0.7, ±0.02); volume; refresh | volume conversion | – | – | frame time read once (Q-4dT2-14) | – |
 | C8 | `babuzz` ep4, ep5 | targets | – | – | – | ep5: no caller | – | – |
-| C9 | stinger ep0 (spawn) | `StingerLife`, `Motion` | 30 ahead of the muzzle; a wall between `origin` and it (4b-2 `segment_hit`, mask 0x20020) → pulled back by 1; spawn 0x16F; `vertical` 0, velocity := direction; face; distance 0, last position, age 0; marker on; homing reset, searcher := owner, map option `VERSUS` (0x20) → `set_track_player(1)`, else `track_actors(−1)`; search (4500, 1200); `FLYING`; returns its marker | – | 4500, 1200 as raw bits | `range` not read (D) | – | the result unused by the caller |
+| C9 | stinger ep0 (spawn) | `StingerLife`, `Motion` | 30 ahead of the muzzle; a wall between `origin` and it (4b-2 `segment_hit`, mask 0x20020) → pulled back by 1; spawn 0x16F; `vertical` 0, velocity := direction; face; distance 0, last position, age 0; marker on; homing reset, searcher := owner, map option `SPLIT_SCREEN` (0x20) → `set_track_player(1)`, else `track_actors(−1)`; search (4500, 1200); `FLYING`; returns its marker | – | 4500, 1200 as raw bits | `range` not read (D) | – | the result unused by the caller |
 | C10 | `80800000`, `8080015C`, `80800218` | phase, `skip_move` | phase changes only: `FLYING` → skip; `IMPACT` → area hit (radius 120, `func_80109BEC`, the stinger's marker) then the effect: when drawn (+0x7C bit 12) burst 0x1B with random speed (−200..−400) as `s16`, puff 25 behind, emitter 8; face: pitch −a, yaw b from the velocity | `s16` conversions | – | – | – | – |
 | C11 | `80800420` (update), `80800264`, `808003B0` | life, `Motion`, rotation, position | `FLYING`: skip once, else steer (L9) and `move_actor` (4b-2, word 0x100004); 0x20 → wall effect; face; roll += 1200·dt (normalised); marker sync; sweep (4b-2 `first_marker_on_sweep`, 80); impact on wall, marker or > 5000 flown; then players (option 0x4000): nearest present non-owner in the cone (55, 120) → 4c-3 `shoot(target, owner, 1, 3, dir)` → impact. `IMPACT`: delete. Then age, distance, last position | – | – | – | – | – |
 | C12 | `80800774` (on_message), `8080025C`, ep1 | – | 0x95 → ignore hit source 16, 1; else 0; on_remove empty; descriptor | – | – | – | – | – |
@@ -87,7 +87,7 @@ fn). O7: none.
 | N | Original | Name |
 |---|---|---|
 | N1 | actor 0x16F | `STINGER_ACTOR` |
-| N2 | map options 0x20, 0x4000 | `VERSUS`, `PLAYERS_HIT_PLAYERS` (Q-4dT2-2) |
+| N2 | map options 0x20, 0x4000 | `SPLIT_SCREEN`, `PLAYERS_HIT_PLAYERS` (Q-4dT2-2) |
 | N3 | `unk0`, `unk8`, `cooldown_time` | `speed`, `range`, `cooldown` (interface) |
 | N4 | life +0x14, +0x18, +0x24, +0x28 | `age`, `last_position`, `distance`, `skip_move` |
 
@@ -95,6 +95,9 @@ fn). O7: none.
 
 - Specs `babee`, `babuzz`, `chstinger`; L9's and 4b-2's calls stubs; `[[layout]]` of
   `StingerLife` and the local block (`Motion`).
+- DEVIATIONS (P1-22): the panic rows (C3, C4, C11) marked glitch candidates, with the case
+  check's reachability: the index beyond 1 and the stinger's spawn without an actor not
+  reached as traced, the deferred hook's empty slot (C4) unsettled (`clockwork_kazooie.md` §9).
 - Bands: cooldown 0 and ±ε; index 0, 1, 2, 255 (panic); volume glide across the target;
   distance 5000 ±; the cone limits 55, 120.
 - Draws: C10's speed (one draw per burst).
@@ -107,7 +110,7 @@ fn). O7: none.
 
 ## 11. Open questions
 
-Q-4dT2-10, -11, -14, -15 (in `clockwork_kazooie.md` §11).
+Q-4dT2-10, -11, -14, -15 (in `clockwork_kazooie.md` §11); all answered 2026-11-18 there.
 
 ## 12. Checks
 

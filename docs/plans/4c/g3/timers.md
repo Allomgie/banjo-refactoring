@@ -101,7 +101,7 @@ Methods take `&self` unless shown; all fixed (F3 to F9, F15, F16 are 4c
 | F11 | `bastatetimerlist_update` | `update_state_timers<W: PlayersState + LifecycleWorld + EngineWorld>(world: &mut W, player: PlayerSlot)`, with the helper `StateTimers::count_down(&mut self, delta: f32, hidden: bool)` | ported (a lifecycle step) | C6 |
 | F12 | `batimer_get_size` | – | dropped (size) | – |
 | F13 | `batimer_incrementBy`, `batimer_increment` | `StepTimers::count_up(&mut self, timer: StepTimerId, delta: f32)` | merged: `increment` is `incrementBy` with the frame's delta, which the caller passes | C8 |
-| F14 | `batimer_decrement` | `StepTimers::count_down(&mut self, timer, delta: f32) -> bool` | ported | C9 |
+| F14 | `batimer_decrement` | `StepTimers::count_down(&mut self, timer, delta: f32) -> bool` (P4-11: 4c-6's `decrement(timer) -> bool` is this method, with the delta, Q-4c3-13) | ported | C9 |
 | F15, F16 | `batimer_get`, `batimer_set` | `StepTimers::get(timer) -> f32`, `set(&mut self, timer, value: f32)` | ported | C7 |
 | F17, F18 | `batimer_isAt_falling`, `_rising` | `fell_through`, `rose_through(timer, time: f32) -> bool` | ported | C10 |
 | F19 to F22 | `batimer_isLessThan`, `_isGreaterThan`, `_isNonzero`, `_isZero` | `is_below`, `is_above(timer, time: f32) -> bool`; `is_running`, `is_zero(timer) -> bool` | ported | C11 |

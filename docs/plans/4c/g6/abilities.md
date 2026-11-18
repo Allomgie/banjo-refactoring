@@ -6,6 +6,12 @@ concerns more than one unit of the group (§11).
 
 ## 0. Progress note and the group (planner 4c-6)
 
+- **Answers applied (2026-11-18):** P2-01, P2-74 to P2-77, P2-95 to
+  P2-101, P2-161, P2-164, P2-170, P2-171, P3-06, P4-01, P4-05, P4-08,
+  P4-09, P4-11 (`wave4/APPLY_B.md` §1); the crate follows and carries the
+  missing `doc(alias)` attributes (`APPLY_B.md` §5; `cargo check` clean);
+  then part A's names for Q-4c6-20 (`eggs.md` C3, C7, C11) and P2-116's
+  L9 names (`eggs.md` C11, C12). Open: none of the group's questions.
 - **State (2026-11-17): done.** U1 to U6 written (§0.1); the
   declarations compile (`cargo check` clean, `scripts/check.sh`):
   `src/c4/` (the interface's copy, `scripts/mkc4.py`), `src/up.rs` (the
@@ -34,7 +40,9 @@ concerns more than one unit of the group (§11).
 | U5 | `egg_kinds.md` | `eggs::normal`, `eggs::fire` (the `ch/egg/fire.c` part), `eggs::ice`, `eggs::golden`, `eggs::grenade` (as one `eggs::plain`, Q-4c6-2), `eggs::clockwork`, `eggs::proximity`, `eggs::explosion` | 69 | 1,229 |
 | U6 | `taxi_pack.md` | `abilities::taxi_pack` | 35 | 439 |
 
-367 entries of the mapping, 366 real functions. Lines are the source
+367 entries of the mapping, 366 real functions (P2-170: the mapping is
+corrected to 366; P2-171: the group's fragment for `eggs::plain` and
+`eggs::firing` is accepted). Lines are the source
 lines of the functions' bodies (`scripts/permod.py`); the brief's 7,250
 counts the TUs with their data and comments. Why these units: U1 is the
 player's own ability state (no actor kind); U2 the moves 4d's states drive
@@ -101,7 +109,8 @@ the ones it owns:
 (U6, `taxi_pack.rs`). `EggKind` (T27), `AttackKind` (T18), `ShoesMode`
 (T22), `FirstPersonMode` (T23), `OptionalComponent` (T26) are the
 interface's; the group adds their constants. `Players` holds the two
-group-wide tables `egg_types` and `taxi_pack` (Q-4c6-13).
+group-wide tables `egg_types` and `taxi_pack` (Q-4c6-13, P2-77: the
+interface's `Players` declares them beside `egg_lists`).
 
 ### 0.4 What the group adds to `AbilitiesWorld` (R-outside, R-up)
 
@@ -113,11 +122,15 @@ U1 `egg_selection_set_mode`, `deathmatch_set_current`,
 `egg_count` (5c-6's names, Q-4c6-8); U4 `egg_previous_position`,
 `egg_last_move` (for 5b-1's `egg_position`, `egg_velocity`, Q-4c6-18),
 `egg_hit_marker`, `egg_surface`, `eggs_disable_homing`; U5 none (4d calls
-`clockwork::explode` directly); U6 sixteen for the passengers and
+`clockwork::explode` through `AbilitiesWorld`, below); U6 sixteen for the passengers and
 `gc/game` (`taxi_slot_state` … `taxi_pack_map_end`, U6 §5). Declared
 together as `AbilitiesWorldGroup6` in `src/abilities.rs`. 4d's states and
-transformations call the group directly (4c §5.1: they may name
-`PlayersState`).
+transformations call level-1 block methods directly (`TaxiPack::set_state`,
+`TalonTorpedo`'s, the `Shoes` setters) and the group's level-4 functions
+through `AbilitiesWorld` methods of the same name (4c §6.4; P2-100, R-up):
+U2 the shoes' state and effect functions and the torpedo's enter, leave
+and update, U5 `clockwork::explode`, U6 F5, F7, F9 and F14 (each plan's
+§5).
 
 ### 0.5 Demands on the other groups of this round
 
@@ -130,16 +143,21 @@ Each is an open question of the plan that needs it (ids there):
   signature: each is a facade of R-facade.
 - **Earlier rounds (not of this round; listed for the coordinator):** 4a
   `BodyState::unknown_taxi_block` becomes `taxi_flight: TaxiFlight`
-  (Q-4c6-22); 4a/4b the prop record's frame bits, `MarkerPacked`'s
-  hidden bit, the prop sweep and the collidable switch named (Q-4c6-20),
+  (Q-4c6-22); 4a/4b the prop record's frame bits (`CubePropFlags::frame`),
+  `MarkerPacked`'s bit (`touches_triggers`, not `hidden`), the prop sweep
+  (`first_marker_on_sweep`) and the collidable switch (`set_collidable`)
+  named (Q-4c6-20; applied in `eggs.md` C3, C7, C11, round 2),
   lifecycle bit 23 and behaviour bits 19, 16 (Q-4c6-14); 4b `Motion`'s
   doc line for the eggs' `anchor` (Q-4c6-19); the lower crates' handles
   (Q-4c6-15).
 - **4c-2** (`input`, `lifecycle`): `PlayerHandover::egg`, `set_egg`,
   `egg_time`, `set_egg_time` as declared; `tapped_r` as declared; nothing
   new.
-- **4c-3** (state machine): `StepTimers::decrement(timer) -> bool`
-  (`_batimer_decrement`, Q-4c6-5); `StepTimerId::EGGS` (13) named.
+- **4c-3** (state machine): the step timer's decrement (`_batimer_decrement`,
+  Q-4c6-5; P4-11): 4c-3's `timers.md` F14 already ports it, as
+  `StepTimers::count_down(&mut self, timer, delta: f32) -> bool`; this
+  group calls that item (its delta parameter waits for Q-4c3-13);
+  `StepTimerId::EGGS` (13) named.
 - **4c-4** (`movement`, `collision`): `Player::position` as declared;
   `Physics::on_path`, the path setters for the shoes (U2 Q-4c6-14).
 - **4c-5** (`appearance`, `effects`): `model_mid_point` as declared; the
@@ -189,9 +207,9 @@ calls are `collectibles`' (`func_800D1B34` the item's counter id,
 | C3 | `func_8008EE04` (C7 only) | – | – | the kind if the flag is set, else none; [D] K&R without a declared type | flag 0 and 1 |
 | C4 | `func_8008EE1C` (through a pointer: 4b's `hit_markers_in_radius_as`, I19) | the actor's `behaviour` word (+0x74) | `Players::get`, `StateMachine::current` | `BBUSTER` (0xF): bit 19 clear; `BEAK_BARGE` (0x13): bit 0 of the halfword at +0x74 clear; else 1 | each state, each bit |
 | C5 | `func_8008EE88` (4d: `bs/bbarge`, `bs/bbuster`) | the position | `Player::position`, then C6 with the hit kind of the code | [D] `int` without `return`: void (no caller reads it) | – |
-| C6 | `func_8008EEC4` (C5, `ba/flameline`, `ba/wandglow`) | – | 4b `CollisionQuerier` := (1, slot); `hit_markers_in_radius_as(point, radius, slot 2, C4, the slot, the player's marker, kind)`; the querier cleared | [D] K&R: the radius travels as a word; the plan reads it as the float's bits (`flameline` passes a float, 4b's callee takes `f32`); the porter confirms for C5's callers from the assembly (Q-4c6-7) | – |
+| C6 | `func_8008EEC4` (C5, `ba/flameline`, `ba/wandglow`) | – | 4b `CollisionQuerier` := (1, slot); `hit_markers_in_radius_as(point, radius, slot 2, C4, the slot, the player's marker, kind)`; the querier cleared | [D] K&R: the radius travels as a word; the radius is `f32` throughout (`flameline` passes a float, 4b's callee takes `f32`; the bits pass through); the porter reads each site of C5's callers in `oracle_build/us` and ports what the assembly shows (Q-4c6-7, P2-01) | – |
 | C7 | `func_8008EF3C` (`func_800F52B8`, group 2's `func_800A3148`, `func_800A355C`, C8) | the transformation, the state, flags 0x1C to 0x3E, `AttackState`'s byte, the vertical velocity, `is_stable`, `PlayerMarker::word_18` | per transformation first, then (for the pair and the others) the attack byte, then per state; `faces_away_from` (90, 60), `aims_at` (90), 4d `small_trex_roar_reaches`, `large_trex_roar_reaches` only with a target | the kind (T18); **the fall-through of the C** (state 5 and `FALL_TUMBLING` into `FALL`'s test, `FALL` into 0x124's) is reproduced (DEVIATIONS G-1) | every transformation arm; target `None` and `Some`; each flag on and off; vertical velocity 0 and the bound of the code ±1 ulp; stable or not |
-| C8 | `func_8008F4F0` (`func_800F52E4`) | flags 0x26, 0x27 | C7 with no target | **[D]** C7 is called without arguments: the player stays in the register; the target is the caller's stale second register: planned as `None` (Q-4c6-4) | 0xB and 1 with their flags; others give none |
+| C8 | `func_8008F4F0` (`func_800F52E4`) | flags 0x26, 0x27 | C7 with no target | **[D]** C7 is called without arguments: the player stays in the register; the target is the caller's stale second register: `None` (Q-4c6-4, P2-95) | 0xB and 1 with their flags; others give none |
 | C9 | `func_8008F568` (`func_800F7200`) | `Carry::held`, the held actor's id (+0x6C) | `Carry::held` (**[D]** called without arguments: the player is in the register), `Actors::of_marker`, `func_8008E9A0` (group 1: the item handed), item counter, empty, `func_800904C8` (a sound, group 5) | `false` if the held thing is another item or the counter is empty; the C's re-read of the receiver's actor after the hand-over is the heap's refresh and is not ported (D-20, §3) | held none, same, other; empty or not |
 | C10 | `func_8008F62C` (deferred by C11) | the hand point | `Players::get`, `model_mid_point`, 4a `spawn_at_point` (the item's actor, the yaw), the spawned actor's local flag := 1, `Carry` hold (U2 F-hold), `StateMachine::current_has(CARRYING)`, `set_state(0x3A)` if not | – | carrying trait on and off |
 | C11 | `func_8008F6B8` (group 3's `func_8009AB78`, 4d `bs/carry`, `bs/throw`) | `Carry::held`, the held id | hold again if it is the item; else 4a `DeferredCalls::push(C10, slot, PlayerMarker::word_04)` | – | held none, same, other |
@@ -202,13 +220,13 @@ calls are `collectibles`' (`func_800D1B34` the item's counter id,
 | C16 | `func_80094348`, `func_800947EC` | `EggSelection::options` | – | test: 0/1; set or clear the mask as it comes | each bit |
 | C17 | `func_80094370`, `func_800946C4` (4 minigames: `coderoombits`, `twinklies`, `hoopswoop`, `trashcangame`; C18; C21) | options, mode, index | – | modes 0, 1, 2: their option bits, in the C's order; any other mode stores the mode and leaves the options; then mode, index := 0 | modes 0 to 2, and 3 (stores only) |
 | C18 | `func_80094430` (C19, C21, group 3's 0x99B94, S5) | options, step timer 13 | C17 with 2 (time not 0) or 0; option `TIMED` set (time > 0) or cleared; `StepTimers::set` | time 0, negative, positive | 0, ±1 ulp |
-| C19 | `func_80094390` (C27) | step timer 13 | `bt_render`'s `func_800C954C`, `can_interact`, `StepTimers::decrement` (Q-4c6-5); when all three: `PlayerHandover::set_egg_time(0)`, C18(0), `func_80101180` (a sound); then unless `func_800C0638` (dialog): `func_800D2498` (the HUD's count) with the timer truncated (`truncate_to_i32`) | the decrement's test order as the C's `&&` | timer at 0 and one step above |
+| C19 | `func_80094390` (C27) | step timer 13 | `bt_render`'s `func_800C954C`, `can_interact`, the step timer's decrement (4c-3's `StepTimers::count_down`, Q-4c6-5, P4-11); when all three: `PlayerHandover::set_egg_time(0)`, C18(0), `func_80101180` (a sound); then unless `func_800C0638` (dialog): `func_800D2498` (the HUD's count) with the timer truncated (`truncate_to_i32`) | the decrement's test order as the C's `&&` | timer at 0 and one step above |
 | C20 | `func_800944E0`, `func_800944F8` (4d's egg states, U3) | `EggLists::shots[kind]` | – | the two bytes of the kind | kind 0 to the table's end; beyond: panic `"egg shot table: kind out of range"` (N-2) |
 | C21 | `func_80094510`, `func_80094C64` (15 and 4) | mode, index | – | the list's entry, 0 at the terminator | mode beyond the lists or index beyond the terminator: panic (N-3, N-4) |
 | C22 | `func_80094538` (lifecycle free) | – | `PlayerHandover::set_egg(selected)`, `set_egg_time(timer 13)` | – | – |
 | C23 | `func_80094574` (C24, group 3) | index | U4 `has_egg` (`_gcegg_entrypoint_6`) | first pass: the wanted kind if available; second: the first available; else index 0 | wanted available, not, absent |
 | C24 | `func_80094644` (lifecycle init) | options, mode, index, HUD phase | options := 0; C17(0); C23(handover's egg); C18 with the handover's time if not 0 (the time truncated to an integer first: `(s32)`, then back to float) | this order | time 0, 0.5, 1 |
-| C25 | `func_800949BC` (C26) | – | `current_has` (trait 0x80000), `FirstPerson::is_zooming`, U3 `shot_pending` | `||`, `&&` short-circuit as the C | – |
+| C25 | `func_800949BC` (C26) | – | `current_has` (trait 0x80000), `FirstPerson::is_aiming_eggs` (P2-76), U3 `shot_pending` | `||`, `&&` short-circuit as the C | – |
 | C26 | `func_80094A10` (C28, S5) | index | C25; C21; U4 `has_egg`; C33 when the kind changed | the next available kind, wrapping at the terminator; **no available kind: the loop does not end**, as the original | one, two, all available |
 | C27 | `func_80094864` (lifecycle update) | options, HUD phase | `can_interact`; option `TIMED` → C19; option `SHOW_COUNT` → U4 item, show unless `FREE`; unless `NO_CYCLE`: the HUD phase machine (C28, C31, C32, C33) | phases 0 → 1 on R; 1 → 2 when C32; 2 → 0 when not C32 | each phase × R × C32 |
 | C28 | `func_80094824` (C27) | – | `tapped_r(9)` → C26, C30; then C31 | **[D]** `int` without `return`: void | – |
@@ -316,8 +334,8 @@ PlayersState + PlayerInputWorld + CollectiblesWorld + HudWorld + SfxWorld`
 | F8 | `func_8008F4F0` | `touch_attack<W>(world, player) -> AttackKind` | ported (interface) [D] | C8 |
 | F9 | `func_8008F568` | `hand_item<W>(world, player, item: i32, receiver: MarkerId) -> bool` | ported (interface) [D] | C9 |
 | F10 | `func_8008F62C` | `hold_spawned_item<W>(world: &mut W, args: &[u32])` (a `DeferredHook<W>`: `args[0]` the player slot, `args[1]` the item's actor, as the queue gives them) | ported | C10 |
-| F11 | `func_8008F6B8` | `hold_item<W>(world, player, item: i32)` (interface: `release_item(.., second_way: false)`, Q-4c6-3) | ported | C11 |
-| F12 | `func_8008F7B4` | `use_held_item<W>(world, player, item: i32)` (interface: `release_item(.., true)`) | ported [D] | C12 |
+| F11 | `func_8008F6B8` | `hold_item<W>(world, player, item: i32)` (the interface's `hold_item`, P2-74) | ported | C11 |
+| F12 | `func_8008F7B4` | `use_held_item<W>(world, player, item: i32)` (the interface's `use_held_item`, P2-74) | ported [D] | C12 |
 | F13 | `func_8008F748` | `move_to_prop<W>(world, player, prop_id: i32, actor: Option<ActorIndex>)` | ported | C13 |
 | F14 | `func_8008F788` | `item_word<W>(world, player, item: i32) -> i32` | ported [D] | C14 |
 | F15 | `func_8008F828` | `item_count<W>(world, player, item: i32) -> i32` | ported [D] | C14 |
@@ -413,9 +431,13 @@ i32) -> i32` (5c-6's names for `_6`, `_9`, kept: Q-4c6-8).
 `FALLING` 0xA, `BILL_DRILL` 0xB, `PACK_WHACK` 0xC, `MUMBO` 0xF,
 `DETONATOR` 0x11, `VAN` 0x12, `KAZOOIE_PECK` 0x14, `FIRST_PERSON_FORM`
 0x16, `TREX_LARGE_ROAR` 0x17, `TREX_SMALL_ROAR` 0x18, `FLAMETHROWER` 0x19.
-3, 5, 6, 8, 0xD, 0xE, 0x10, 0x13, 0x15 are unnamed (Q-4c6-9); until the
-answer the porter writes them as the C's literals with the state or
-transformation that yields them in a comment. Vocabulary: "egg kind"
+The nine the code does not name are provisional named constants (P2-96,
+Q-4c6-9; named after the state or transformation that yields them, in
+Q-4c6-9's order; the author confirms them in the list): `STATE_2A` (P) 3
+(the states 0x2A or the attack byte), `STATE_11_A9` (P) 5, `ROLL` (P) 6,
+`PLAIN_CLAW_SWIPE` (P) 8, `STATE_189` (P) 0xD, `GOLIATH_FIRST` (P) 0xE,
+`GOLIATH_SECOND` (P) 0x10, `STATE_124` (P) 0x13, `KAZOOIE_C2_C4` (P)
+0x15. The attack byte +0x18 is `AttackState::active` (P). Vocabulary: "egg kind"
 (never type), "selection", "options", "ammo" (deathmatch), "item"
 (collectibles).
 
@@ -450,6 +472,13 @@ transformation that yields them in a comment. Vocabulary: "egg kind"
   skip and the result (§6.7: copies that differ).
 - Dropping C9's pointer refresh silently: it is named in §3 as the
   mechanism D-20 removes.
+- The nine unnamed attack kinds as the C's literals with a comment (the
+  planner's choice): overturned by P2-96 (provisional named constants, §8).
+- `release_item(.., second_way: bool)` as the interface's door forwarding
+  to F11/F12: void, the interface has `hold_item` and `use_held_item`
+  (P2-74).
+- "4d's states and transformations call the group directly" (§0.4): the
+  planner's text, corrected by P2-100 (4c §6.4).
 
 ## 11. Open questions (ids Q-4c6-…)
 
@@ -462,6 +491,7 @@ in its plan, numbered on from these.
   real function is `core2/1EC8070.c`'s (`bt_core::math`, a vector copy).
   Options: (a) the porter's fragment drops it from `eggs::motion`; (b)
   keep it as an alias. Recommendation (a). The plans assume (a).
+  **Answered (2026-11-18, P2-170):** 366 functions; the mapping is corrected (the coordinator's count confirms it).
 - **Q-4c6-2. The mapping fragment for `eggs::plain` and `eggs::firing`.**
   Against the mapping (and 4c §8 where it names the modules). Blocks: U3,
   U5. `ba/egg/fire.c` and `ch/egg/fire.c` share the target
@@ -470,39 +500,47 @@ in its plan, numbered on from these.
   for normal, fire, ice, golden, grenade (one module); (b) the mapping as
   it is, with the shared parts in `eggs::common`. Recommendation (a).
   The plans assume (a).
+  **Answered (2026-11-18, P2-171):** the group's fragment is accepted: `eggs::firing` and `eggs::plain`.
 - **Q-4c6-3. `release_item` as two methods** (against 4c §5.2.1). The two
   originals do different things: `func_8008F6B8` puts the item into the
   hands (holds the carried one again or spawns it), `func_8008F7B4`
   lets go of it and uses the item. Options: (a) `hold_item(player, item)`
   and `use_held_item(player, item)`; (b) the interface's `release_item(..,
-  second_way: bool)`. Recommendation (a). Meanwhile the trait keeps (b)
-  and forwards to F11/F12.
+  second_way: bool)`. Recommendation (a).
+  (The interim door is void: P2-74.)
+  **Answered (2026-11-18, P2-74):** (a): `hold_item(player, item)` and `use_held_item(player, item)`; the interface's `release_item` is replaced and the interim door goes.
 - **Q-4c6-4. The stale target of `touch_attack`** (C8). Options: (a)
   `None`; (b) the porter reads the caller's register from the assembly and
   passes what it holds. Recommendation (a): the two kinds the function
   keeps (0xB, 1) come from arms that do not read the target.
+  **Answered (2026-11-18, P2-95):** (a): `None` (C8).
 - **Q-4c6-5. `StepTimers::decrement`** (demand on 4c-3: `_batimer_decrement`,
   used by U1 C19, C41). Signature `decrement(&mut self, timer: StepTimerId)
   -> bool` (true when it ran out this step). Recommendation: 4c-3 adds it
   to the block (level 1).
+  **Answered (2026-11-18, P4-11):** 4c-3 provides the item: its `timers.md` F14 ports `_batimer_decrement` as `StepTimers::count_down(timer, delta) -> bool`; this group calls it (C19, C41). Plan 4c/g3 is not changed by this pass (record APPLY_B, Not applied).
 - **Q-4c6-6. `walk_to_actor`'s `point`** (against 4c §5.2.1): the original
   does not read its second argument. Options: (a) drop the parameter; (b)
   keep it. Recommendation (b) (group 3's caller passes it; no cost).
+  **Answered (2026-11-18, P2-75):** (b): the parameter stays.
 - **Q-4c6-7. The radius of the area hit** (C5, C6): the K&R function
   takes the radius as an `int`; the flame line passes a float. Options:
   (a) `f32` throughout (the bits pass through); (b) the porter confirms
   from the assembly of `bs/bbarge`, `bs/bbuster`. Recommendation (a) with
   (b) as the check.
+  **Answered (2026-11-18, P2-01):** (a) with (b) as the check: `f32` throughout; the porter reads each site in `oracle_build/us` and ports what the assembly shows (C6).
 - **Q-4c6-8. 5c-6's names for `_badeathmatch_entrypoint_6`, `_9`**:
   `selected_egg(player) -> i32`, `egg_count(player, egg: i32) -> i32`.
   R-outside would derive `deathmatch_shown_egg`, `deathmatch_count`. The
   written names hold (4c §5.1); recommendation: keep them.
+  **Answered (2026-11-18, P2-164):** 5c-6's names `selected_egg`, `egg_count` are kept.
 - **Q-4c6-9. Names the code does not give** (R-5.1): the attack byte +0x18
   (`active`?), the attack kinds 3, 5, 6, 8, 0xD, 0xE, 0x10, 0x13, 0x15 (the
   states 0x2A or the byte; 0x11, 0xA9; the roll's states; the plain claw
   swipe; 0x189; Golden Goliath's two; 0x124; Kazooie's 0xC2/0xC4).
-  Recommendation: the author names them; meanwhile literals with a
-  comment (§8).
+  Recommendation: the author names them.
+  (The interim literals are void: P2-96, §8.)
+  **Answered (2026-11-18, P2-96):** against the planner: provisional named constants (P), confirmed by the author in the list (§8; the old choice is in §10).
 - **Q-4c6-13. `Players::egg_types` and `Players::taxi_pack`** (against
   4c §3.1's `Players`, which holds `egg_lists` as the group's only
   group-wide field). Blocks: U4 (T4, the `gc/egg` table), U6 (T1, the
@@ -511,9 +549,10 @@ in its plan, numbered on from these.
   `Players` beside `egg_lists`; (b) fields of `World` with accessors in
   `AbilitiesWorld`. Recommendation (a): the same form as `egg_lists`, and
   the player's lifecycle (`free_taxi_pack`, `init_taxi_pack`) already
-  reaches `Players`. Planned (a); the scratch crate declares them apart
-  as `PlayersGroup6` in `src/blocks.rs` (the interface's copy is not
-  changed).
+  reaches `Players`. Planned (a); the interface's `Players` and the
+  crate's copy of it (`src/c4/`) now declare them (P2-77; the
+  `PlayersGroup6` aside is gone).
+  **Answered (2026-11-18, P2-77):** (a): two fields of `Players` beside `egg_lists` (the interface declares them).
 
 ## 12. Checks
 

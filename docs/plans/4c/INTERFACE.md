@@ -2,6 +2,19 @@
 
 > **PROGRESS NOTE (keep current; a resumed run starts here)**
 >
+> - **Answers applied (2026-11-18):** P1-21 (Q-4c-9) and the rows the
+>   group answers change: P1-05 (§7), P1-07, P1-09, P1-12, P1-13, P2-12,
+>   P2-39, P2-62 to P2-66, P2-68 to P2-70, P2-72 to P2-74, P2-76, P2-77,
+>   P2-81, P2-94, P2-97, P2-161, P4-08; then 4c-3's answers against this
+>   plan: Q-4c3-2 (`ignores_hits` takes `&FormData`), Q-4c3-4
+>   (`HitSource::Unlocated { side }`), Q-4c3-9 (the drone's arrival hook
+>   and argument as two fields), Q-4c3-3 (`return_to_map` is
+>   `TransitWorld`'s, no longer `StateMachineWorld`'s), P1-02
+>   (`StateScratch::byte` / `set_byte`) and P1-05's `StateTraits` names
+>   (§7) (`wave4/APPLY_B.md` §1, §5). All edits are in the generator's
+>   sources in `workers/p4c/scratch` (`src/*.rs`, `plan/*.md`,
+>   `assemble.py`); the file is assembled from them again. Open: the names
+>   of the traits 0x1 and 0x800 (§7; `APPLY_B.md` §3).
 > - **State (2026-11-15):** complete as a first version; all sections
 >   written. The declarations of §3, §4, §5.2.1 and §5.4.1 and the pattern
 >   of §5.3 compile in the scratch crate (`workers/p4c/scratch`, `cargo
@@ -173,11 +186,11 @@ an `Option`: the original allocates all 86 for every player.
 | # | Offset | Field: type | Bytes | Owner | Module, TU | Size function |
 |---|---|---|---|---|---|---|
 | 0 | +0x000 | `alarm: TimerAlarm` | `sizeof(BaAlarm)` | group 5 | `effects::timer_alarm`, `ba/alarm.c` | `_baalarm_get_size` |
-| 1 | +0x004 | `animation: PlayerAnimation` | `sizeof(BaAnim)` | group 5 | `appearance`, `baanim.c` | `baanim_get_size` |
+| 1 | +0x004 | `animation: PlayerAnimation<W>` (the controller's hook; P1-13) | `sizeof(BaAnim)` | group 5 | `appearance`, `baanim.c` | `baanim_get_size` |
 | 2 | +0x008 | `attach: PlayerAttach<W>` | `sizeof(BaAttach)` | group 2 | `lifecycle::attach`, `ba/attach.c` | `_baattach_entrypoint_0` |
 | 3 | +0x00C | `marker: PlayerMarker` | `sizeof(BaUnknownC)` | group 4 | `collision`, `1E67DA0.c` | `func_8008E4B0` |
 | 4 | +0x010 | `egg_fuse: ClockworkEggFuse` | `sizeof(BaBabyKaz)` | 4d | `transformations::clockwork_kazooie`, `ba/bykaz.c` | `_bababykaz_entrypoint_0` |
-| 5 | +0x014 | `backpack: Backpack` | `sizeof(BaBackpack)` | group 5 | `appearance::backpack`, `ba/ckpack.c` | `_babackpack_get_size` |
+| 5 | +0x014 | `backpack: Backpack<W>` (holds a controller; P1-13) | `sizeof(BaBackpack)` | group 5 | `appearance::backpack`, `ba/ckpack.c` | `_babackpack_get_size` |
 | 6 | +0x018 | `attack: AttackState` | 0x1 | group 6 | `abilities`, `1E68670.c` | `func_8008ED80` |
 | 7 | +0x01C | `bee: BeeForm` | `sizeof(BaBee)` | 4d | `transformations::bee`, `ba/bee.c` | `_babee_entrypoint_0` |
 | 8 | +0x020 | `face_sequence: FaceSequence` | `sizeof(BaUnknown20)` | group 5 | `appearance`, `1E6A190.c` | `func_800908A0` |
@@ -209,7 +222,7 @@ an `Option`: the original allocates all 86 for every player.
 | 34 | +0x088 | `flamethrower: Flamethrower` | 0x10 | group 6 | `abilities::flamethrower`, `ba/flamethrower.c` | `_baflamethrower_entrypoint_0` |
 | 35 | +0x08C | `flight: Flight` | 0x10 | group 4 | `movement::flight`, `ba/fly.c` | `_bafly_entrypoint_0` |
 | 36 | +0x090 | `first_person: FirstPerson` | 0x1C | group 6 | `abilities::first_person`, `ba/fpctrl.c` | `_bafpctrl_entrypoint_0` |
-| 37 | +0x094 | `collision: PlayerCollision` | 0xAC | group 4 | `collision`, `1E6F080.c` | `func_80095790` |
+| 37 | +0x094 | `collision: PlayerCollision<W>` | 0xAC | group 4 | `collision`, `1E6F080.c` | `func_80095790` |
 | 38 | +0x098 | `ledge_grab: LedgeGrab` | 0x28 | group 4 | `collision`, `1E700B0.c` | `func_800967C0` |
 | 39 | +0x09C | `carry: Carry` | 0x10 | group 6 | `abilities::carry`, `ba/hold.c` | `_bahold_entrypoint_0` |
 | 40 | +0x0A0 | `common: CommonState` | 0x58 | group 2 | `lifecycle`, `1E7BFA0.c` | `func_800A3040` |
@@ -222,8 +235,8 @@ an `Option`: the original allocates all 86 for every player.
 | 47 | +0x0BC | `world_bounds: WorldBoundsCheck` | 0x1C | 4b | `world::spatial`, `1E72180.c` | `func_80098890` |
 | 48 | +0x0C0 | `interrupt: Interrupt` | `sizeof(BaUnknownC0)` | group 3 | `state_machine`, `1E72EA0.c` | `func_800995B0` |
 | 49 | +0x0C4 | `switches: ComponentSwitches` | 0xF | group 2 | `lifecycle`, `baphysics.c` | `func_8009AD70` |
-| 50 | +0x0C8 | `physics: Physics` | 0xC4 | group 4 (the size function is group 2's) | `lifecycle`, `baphysics.c` | `func_8009AE00` |
-| 51 | +0x0CC | `ledge_move: LedgeMove` | 0x4 | group 4 | `movement::modes::ledge`, `ba/move/ledge.c` | `_bamoveledge_entrypoint_0` |
+| 50 | +0x0C8 | `physics: Physics<W>` (the goto mode's two hooks; P2-68) | 0xC4 | group 4 (the size function is group 2's) | `lifecycle`, `baphysics.c` | `func_8009AE00` |
+| 51 | +0x0CC | no field (O10; P2-70: nothing reads or writes the block, only its size function exists) | 0x4 | group 4 | `movement::modes::ledge`, `ba/move/ledge.c` | `_bamoveledge_entrypoint_0` |
 | 52 | +0x0D0 | `mumbo: MumboForm` | 0x8 | 4d | `transformations::mumbo`, `ba/mum.c` | `_bamum_entrypoint_0` |
 | 53 | +0x0D4 | `invulnerability: Invulnerability` | 0x1 | group 2 | `vitals`, `1E75620.c` | `func_8009BD30` |
 | 54 | +0x0D8 | `backpack_pose: BackpackPose` | 0x20 | group 5 | `appearance::backpack`, `ba/packctrl.c` | `_bapackctrl_entrypoint_0` |
@@ -245,7 +258,7 @@ an `Option`: the original allocates all 86 for every player.
 | 70 | +0x118 | `spin_out: SpinOut` | 0x8 | group 4 | `collision::knockback`, `ba/spin.c` | `_baspin_entrypoint_0` |
 | 71 | +0x11C | `squash: Squash` | 0xC | group 5 | `appearance::squash`, `ba/squash.c` | `_basquash_entrypoint_0` |
 | 72 | +0x120 | `state: StateMachine` | 0x14 | group 3 | `state_machine`, `1E77A20.c` | `func_8009E5C0` |
-| 73 | +0x124 | `footsteps: Footsteps` | 0xC | group 5 | `effects`, `1E7BFA0.c` | `func_800A26B0` |
+| 73 | +0x124 | `footsteps: Footsteps<W>` | 0xC | group 5 | `effects`, `1E7BFA0.c` | `func_800A26B0` |
 | 74 | +0x128 | `stick: Stick` | `sizeof(BaStick)` | group 2 | `input`, `bastick.c` | `bastick_getStructSize` |
 | 75 | +0x12C | `state_helpers: StateHelpers` | 0x4 | group 3 | `state_machine`, `1E78BF0.c` | `func_8009F300` |
 | 76 | +0x130 | `submarine: SubmarineForm` | 0x6C | 4d | `transformations::submarine::component`, `ba/sub.c` | `_basub_entrypoint_0` |
@@ -265,7 +278,7 @@ The header's words (after the 86 pointers, +0x158 to +0x19B):
 |---|---|---|---|---|
 | +0x158 | `deathmatch` | `Option<Box<DeathmatchAmmo>>` [O4] | 6 | `_badeathmatch_entrypoint_1` allocates it in maps with the option 0x40; the vitals, the update and three interrupts test it for 0 |
 | +0x15C to +0x177 | `scratch` | `StateScratch` (T30) [O3] | 3 declares; every state (4d) reads and writes | `bsturn` keeps a frame counter in the first word and a speed in the first float; the header types the words as unions |
-| +0x178 | `unknown_178` | `u32` | first toucher | no 4c use found |
+| +0x178 | `plunge_speed` | `f32` | 4d S3 (the plunge, its only reader and writer; P4-08, Q-4dS3-9) | no 4c use found |
 | +0x17C | `active` | `i32` [O1] | 2 | `func_800F44DC`; read as a test by the roster and the update |
 | +0x180 | `held` | `i32` [O1] | 2 (names it) | `func_800F4524`; the roster's update skips a player whose word is not 0 |
 | +0x184 | `slot` | `PlayerSlot` | 2 | `func_800F43A8` |
@@ -282,7 +295,10 @@ Rules that go with the table (fixed):
   question). The fields of a block are `pub` (O11) for the adapters, not
   for other modules.
 - **Blocks with a hook** are generic over the world (`Lifecycle<W>`,
-  `Drone<W>`, `HitSpheres<W>`, `PlayerAttach<W>`, `Shoes<W>`): a function
+  `Drone<W>`, `HitSpheres<W>`, `PlayerAttach<W>`, `Shoes<W>`, and by the
+  groups' finds `Physics<W>` (P2-68), `PlayerCollision<W>` (P1-12),
+  `PlayerAnimation<W>`, `Backpack<W>` (P1-13), `Footsteps<W>` (it holds
+  4d's `StepSounds<W>`, P2-94)): a function
   of the game stored at run time is a `fn` value in stage F's form
   (R-hook of 4b). So `Player<W>` and `Players<W>` are generic, and the
   state trait hands out `Players<Self>` (as 4b's `Timers<W>`; Q-4c-5). A
@@ -334,12 +350,20 @@ pub struct Players<W> {
     pub form_data: FormData,
     /// The egg lists per mode (`D_80117E30`; ROM content): group 6.
     pub egg_lists: EggLists,
+    /// `gc/egg`'s table of the egg kinds (ROM content): group 6 (`eggs.md` T4; P2-77).
+    pub egg_types: EggTypes,
+    /// The taxi pack `D_8012AB70`, kept across maps: group 6 (`taxi_pack.md` T1; P2-77).
+    pub taxi_pack: TaxiPack,
+    /// `D_80135530`: the deathmatch healths per slot: group 2 (`vitals.md` T1; P2-64).
+    pub slot_health: [SlotHealth; 8],
     /// The class and traits of every state (`D_80117F30`; ROM content): group 3.
     pub state_table: Vec<StateRow>,
 }
 
-/// F1. The state trait of `actors::player` (all eleven modules).
-pub trait PlayersState: Sized {
+/// F1. The state trait of `actors::player` (all eleven modules). The bound
+/// `AnimationEvaluator` comes with the animation controller's world hook
+/// (P1-13; `Player<W>` and `Players<W>` carry it too).
+pub trait PlayersState: Sized + AnimationEvaluator {
     fn players(&self) -> &Players<Self>;
     fn players_mut(&mut self) -> &mut Players<Self>;
     /// The player of a slot; panics on an empty slot, where the original reads through NULL.
@@ -351,7 +375,7 @@ pub trait PlayersState: Sized {
 - **One state struct** for all eleven modules (as 4a's `Framework`): the
   roster with its bookkeeping, and one field per module's further globals
   (`party`, `handover`, `health`, `air`, `form_data`, `egg_lists`,
-  `state_table`). A
+  `egg_types`, `taxi_pack`, `slot_health`, `state_table`). A
   group that finds more globals adds a field of its own struct here, never
   a second state behind its own accessor.
 - **One state trait, `PlayersState`**, with the pair `players()` /
@@ -406,10 +430,10 @@ options). The order is behaviour.
 |---|---|---|---|
 | the lifecycle's deferred call (+0xB8) | `func_8009919C` (4d states, wave 5) | the end of the update, once | `Option<(fn(&mut W, i32), i32)>`; §5.3 case 4 |
 | a hit sphere's anchor (+0x114, per sphere) | `func_8009E4E0` (4d) | `func_8009E154` | `Option<fn(&mut W, PlayerSlot, i16) -> Vec3>`; case 6 |
-| the drone's arrival hook (+0x54) | `_badrone_entrypoint_11` (the `api`, wave 5) | `_badrone_entrypoint_6` | `Option<(fn(&mut W, i32, PlayerSlot), i32)>` |
+| the drone's arrival hook (+0x54) | `_badrone_entrypoint_11` (the `api`, wave 5) | `_badrone_entrypoint_6` | two fields: `on_arrival: Option<fn(&mut W, i32, PlayerSlot)>` and `on_arrival_argument: i32` (a `None` hook keeps the argument; Q-4c3-9, APPLY_DECISIONS #6) |
 | the attach's event hook (+0x08) | `_baattach_entrypoint_2` | `ba/attach` | group 2 fixes the arguments |
 | the shoes' update hook (+0x10C) | `ba/shoes` | `_bashoes_entrypoint_13` | group 6 |
-| the player's marker handlers | `func_8008E618` installs `func_8008ED70` | the framework's handler dispatch | `MarkerHandlers<W>` behind a `HandlersRef` (4a §15, F3); group 4 registers the table |
+| the player's marker handlers | `func_8008E618` installs `func_8008ED70` | the framework's handler dispatch | `MarkerHandlers<W>` behind `HandlersRef::PLAYER` (4a §15, F3), a fixed row registered by group 4 through `HandlerWorld` (P2-12) |
 | the state table's getters | the table (ROM data that names functions) | `set_state`, `send_interrupt`, the update | `StateTableWorld::state_hook` (§6) |
 
 ## 4. Types (ids T…)
@@ -744,12 +768,12 @@ pub struct AbilityId(pub i32);
 pub struct HitSphere<W> {
     pub radius: f32,                                              // +0x00
     pub bone: i16,                                                // +0x04
-    pub unknown_06: i16,                                          // +0x06 (group 4)
+                                                                  // +0x06: padding (O10; P2-69)
     pub anchor: Option<fn(&mut W, PlayerSlot, i16) -> Vec3>,      // +0x08
     pub offset: Vec3,                                             // +0x0C
     pub height: f32,                                              // +0x18
     pub orbit_radius: f32,                                        // +0x1C
-    pub orbit_height: f32,                                        // +0x20
+    pub orbit_pitch: f32,                                         // +0x20 (the orbit's pitch; P2-69)
     pub orbit_angle: f32,                                         // +0x24
 }
 
@@ -758,6 +782,15 @@ pub struct HitSphere<W> {
 /// change of state leaves them].
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct StateScratch { pub words: [u32; 4], pub floats: [f32; 3] }
+
+impl StateScratch {
+    /// The byte `index` bytes from +0x15C, 0 to 15 (the four words), in the original's byte
+    /// order: big-endian, byte 0 is the high byte of `words[0]` (P1-02; 4d's families name their
+    /// bytes through it). An index beyond the words panics.
+    pub fn byte(&self, index: usize) -> u8 { todo!() }
+    /// Stores the byte `index` (as `byte`; P1-02).
+    pub fn set_byte(&mut self, index: usize, value: u8) { todo!() }
+}
 
 /// T31. A member of the party that is not played now (0x3C bytes of
 /// `D_801354F0`'s vector).
@@ -786,10 +819,10 @@ pub struct PlayerExtent { pub radius: f32, pub centre_y: f32, pub height: f32 }
 
 | Struct | Placeholder | Named by |
 |---|---|---|
-| `Player<W>` | `unknown_178`, `unknown_190` | the first unit that touches them (a question against this plan if two do) |
+| `Player<W>` | `unknown_190` (`unknown_178` is `plunge_speed`, P4-08) | the first unit that touches them (a question against this plan if two do) |
 | `Player<W>` | `held` (the name) | group 2, from the writers it finds (`func_800F8200`'s callers) |
 | `Interrupt` | `unknown_24` | group 3 |
-| `HitSphere<W>` | `unknown_06` | group 4 |
+| `HitSphere<W>` | `unknown_06` | group 4: padding, dropped (P2-69) |
 | `ParkedMember` | `unknown_02` (0x1F bytes) | group 1 |
 | `HealthEntry` | `unknown_00` | group 2 |
 | every block | its fields | its owner (§3.2); the methods of §5.4.1 whose name is a byte or an offset (`byte_09`, `float_40`, …) are **placeholders of the same kind**: the owner renames each by meaning in its unit plan, and the callers' planners use the new name (listed in Q-4c-7) |
@@ -970,14 +1003,14 @@ methods.
 | `func_800F832C`, `func_800F45E0` | `set_rotation(&mut self, player: PlayerSlot, rotation: &Vec3)` | Sets the player's pitch, yaw and roll at once. |
 | `func_800F8418`, `func_800F4648` | `move_to(&mut self, player: PlayerSlot, position: &Vec3)` | Makes the player's next move lead to the point. |
 | `func_800F4924`, `func_800A17A8` | `change_health(&mut self, player: PlayerSlot, delta: i32)` | Changes the player's health by a (negative: damage) amount. |
-| `func_800F4EC8`, `func_8009F860` | `push_out_of_cylinder(&mut self, player: PlayerSlot, centre: &Vec3, top: f32, bottom: f32, radius: f32)` | Pushes the player out of a cylinder (the centre, the top and bottom above it, the radius), at a speed scaled by the player's size. |
-| `func_800F4F34`, `func_8009FA20` | `push_out_of_sphere(&mut self, player: PlayerSlot, centre: &Vec3, height: f32, radius: f32)` | Pushes the player out of a sphere (the centre raised by `height`, the radius). |
+| `func_800F4EC8` | `push_out_of_cylinder(&mut self, player: PlayerSlot, centre: &Vec3, top: f32, bottom: f32, radius: f32)` | Pushes the player out of a cylinder (the centre, the top and bottom above it, the radius), at a speed scaled by the player's size. The push itself (`func_8009F860`) is 4b-2's item, which this method calls (P2-39). |
+| `func_800F4F34` | `push_out_of_sphere(&mut self, player: PlayerSlot, centre: &Vec3, height: f32, radius: f32)` | Pushes the player out of a sphere (the centre raised by `height`, the radius). The push itself (`func_8009FA20`) is 4b-2's item, which this method calls; 4c-2's `sphere_extent` (P) names the radius (P2-39). |
 | `func_8008FB58` | `push_main_player_out_of_sphere(&mut self, centre: &Vec3, height: f32, radius: f32)` | `push_out_of_sphere` of the main player. |
 | `func_800F5EF8` | `camera_of(&mut self, player: PlayerSlot) -> Option<CameraRef>` | The player's camera. |
 | `func_8008FFE8` | `main_player_camera(&mut self) -> Option<CameraRef>` | The main player's camera. |
 | `func_800F6640` | `is_drawn(&mut self, player: PlayerSlot) -> bool` | Whether the player's model is shown and the control mask lets it be drawn. |
-| `func_800F6690` | `model_byte_18(&mut self, player: PlayerSlot) -> i32` | The model's byte +0x18, as it is; group 5 names it. |
-| `func_800F51F0` | `model_step_93504(&mut self, player: PlayerSlot)` | `func_80093504` of the player's model; group 5 names it. |
+| `func_800F6690` | `model_shown_in_own_view(&mut self, player: PlayerSlot) -> i32` | The model's byte +0x18 (`PlayerModel::shown_in_own_view`, P2-72), as it is. |
+| `func_800F51F0` | `model_to_world(&mut self, player: PlayerSlot)` | `func_80093504` of the player's model (4c-5's name, P2-72). |
 | `func_800F4B4C` | `state_lacks_trait_200000(&mut self, player: PlayerSlot) -> bool` | Whether the player's state lacks the trait 0x200000. |
 | `func_800F711C` | `is_not_drone(&mut self, player: PlayerSlot) -> bool` | Whether the player's state is not a drone state (lacks the trait 8). |
 | `func_800F68B8` | `is_walking_as_drone(&mut self, player: PlayerSlot) -> bool` | Whether the player is a drone that walks to a target (mode 1). |
@@ -989,7 +1022,7 @@ methods.
 | `func_800902E4`, `func_800F7200` | `offers_item(&mut self, position: &Vec3, radius: f32, item: i32, receiver: MarkerId) -> bool` | Whether the main player, within `radius` of the point (a negative radius: anywhere), hands the item to the receiver (`func_8008F568`). |
 | `func_80090768`, `func_800F83B8` | `hand_over_to(&mut self, position: &Vec3)` | `func_800A3514` of the main player with a point; group 2 names it. |
 
-**`PlayerInputWorld`** (15 methods)
+**`PlayerInputWorld`** (14 methods)
 
 | Original | Rust item | Contract |
 |---|---|---|
@@ -1000,13 +1033,13 @@ methods.
 | `bastick_getAngleRelativeToBanjo` | `stick_angle_in_view(&mut self, player: PlayerSlot) -> f32` | The stick's angle turned by the view of the player's camera. |
 | `bainput_should_beak_barge`, `bainput_should_enter_first_person`, `bainput_should_exit_first_person`, `bainput_should_rotate_camera_left`, `bainput_should_rotate_camera_right` | `wants(&mut self, player: PlayerSlot, intent: Intent) -> bool` | The intents two modules ask for. |
 | `bainput_func_80097B4C` | `holds_r(&mut self, player: PlayerSlot) -> bool` | The R button held for nine frames or more. |
-| `bainput_func_80097C7C`, `bainput_func_80097D28` | `tapped_r(&mut self, player: PlayerSlot, frames: i32) -> bool` | The R button tapped (let go in less than `frames`, 9 or 7), while the player is noticeable and the intent 6 is on. |
+| `bainput_func_80097C7C`, `bainput_func_80097D28` | `tapped_r(&mut self, player: PlayerSlot, frames: i32) -> bool` | The R button tapped (let go in less than `frames`, 9 or 7), while the player is noticeable and the intent 6 is off (P2-62). |
 | `func_8008D1B0`, `func_8008D370`, `func_8008D3B0`, `func_8008D568`, `func_8008D694` | `move_ready(&mut self, player: PlayerSlot, which: MoveCheck) -> bool` | Whether a move is learned and the player's state lets it start; group 2 names the moves. |
 | `func_8008D40C` | `can_rejoin(&mut self, player: PlayerSlot) -> bool` | Whether Banjo and Kazooie can rejoin: split up, both stable and near each other, no swap running. |
 | `func_8008E454` | `may_move(&mut self, player: PlayerSlot) -> bool` | Whether the player may move: outside a cutscene, or in a loaded map section. **[D]** |
 | `func_8008DAE8` | `faces_away_from(&mut self, player: PlayerSlot, target: &Vec3, tolerance: f32) -> bool` | Whether the player faces away from the target within a tolerance (it reads the main player's yaw). |
-| `func_8008DC90` | `aims_at(&mut self, player: PlayerSlot, target: &Vec3, tolerance: i32) -> bool` | Whether the main player's pitch and yaw point at the target within a tolerance. |
-| `_bamotor_entrypoint_0`, `_bamotor_entrypoint_1` | `rumble(&mut self, player: PlayerSlot, strength: f32, time: f32)`<br>`rumble_fading(&mut self, player: PlayerSlot, strength: f32, time: f32, fade: i32)` | Rumble on the player's controller (`bt_input`'s two requests). |
+| `func_8008DC90` | `aims_at(&mut self, player: PlayerSlot, target: &Vec3, tolerance: f32) -> bool` | Whether the main player's pitch and yaw point at the target within a tolerance (`f32`, P2-63). |
+| `_bamotor_entrypoint_0`, `_bamotor_entrypoint_1`, `_bamotor_entrypoint_2`, `_bamotor_entrypoint_3` | `rumble(&mut self, player: PlayerSlot, request: RumbleRequest)` | Rumble on the player's controller: one `RumbleRequest` variant per motor entry, `f32` fields named after `bt_input`'s ported functions (4c-2's T7, F19; P1-09). The one door; every caller passes the request. |
 
 **`VitalsWorld`** (7 methods)
 
@@ -1047,7 +1080,7 @@ methods.
 | `func_8009EA2C` | `is_dragon_kazooie(&mut self) -> bool` | Whether Kazooie is a dragon (a game flag). |
 | `func_8009919C` | `defer_call(&mut self, player: PlayerSlot, hook: fn(&mut Self, i32), argument: i32) where Self: Sized` | Sets the call the next update makes once after every block. |
 
-**`StateMachineWorld`** (33 methods)
+**`StateMachineWorld`** (32 methods)
 
 | Original | Rust item | Contract |
 |---|---|---|
@@ -1064,8 +1097,8 @@ methods.
 | `func_800F608C` | `force_state(&mut self, player: PlayerSlot, way: i32)` | One of five ways to put the player into the state its transformation rests in (1: at once; 2 to 5: with an arrival of the handover set for the change). |
 | `func_800F521C` | `rest_and_lock(&mut self, player: PlayerSlot, lock: ControlLock)` | The resting state, then `set_control_lock`. |
 | `func_800F7664` | `give_item(&mut self, player: PlayerSlot, item: i32, amount: i32)` | The interrupt 0x7D with two words: an item and an amount for the player. |
-| `func_800F796C`, `func_800F798C`, `func_800F79DC`, `func_800F7A2C` | `hit(&mut self, player: PlayerSlot, kind: i32, from: HitSource<'_>) -> bool` | The interrupts 0x1F, 0x21 and 0x20: a hit of a kind that costs health, from nowhere, from a marker, from a point; whether it was accepted. |
-| `func_800F76B0`, `func_800F7700` | `push(&mut self, player: PlayerSlot, kind: i32, from: HitSource<'_>) -> bool` | The interrupts 0x24 and 0x23: a push without damage, from a marker or a point. |
+| `func_800F796C`, `func_800F798C`, `func_800F79DC`, `func_800F7A2C` | `hit(&mut self, player: PlayerSlot, kind: i32, from: HitSource<'_>) -> bool` | The interrupts 0x1F, 0x21 and 0x20: a hit of a kind that costs health, from nowhere (`HitSource::Unlocated { side }`, the side word of `func_800F798C`), from a marker, from a point; whether it was accepted (Q-4c3-4, APPLY_DECISIONS #4). |
+| `func_800F76B0`, `func_800F7700` | `push(&mut self, player: PlayerSlot, kind: i32, from: HitSource<'_>) -> bool` | The interrupts 0x24 and 0x23: a push without damage, from a marker or a point; `push` takes only those two, the concrete `World` panics on `HitSource::Unlocated` (Q-4c3-4). |
 | `func_800F7844`, `func_800F7750`, `func_800F77E8`, `func_800F7814` | `throw_from(&mut self, player: PlayerSlot, point: &Vec3, speed: f32, fall: f32, strong: bool) -> bool` | The interrupts 0x2D and 0x98: thrown away from a point with two speeds. |
 | `func_800F7A7C` | `shoot(&mut self, player: PlayerSlot, shooter: i32, kind: i32, damage: i32, from: &Vec3) -> bool` | The interrupt 0x4E: a hit in a deathmatch (the shooter's word, a kind, the damage, a point). |
 | `func_800F7DE8` | `interrupt_48(&mut self, player: PlayerSlot, marker: Option<MarkerId>, word: i32) -> bool` | The interrupt 0x48 with a marker and a word; group 3 names it. |
@@ -1078,7 +1111,6 @@ methods.
 | `func_800A02DC` | `state_from_flags(&mut self, player: PlayerSlot, state: PlayerStateId) -> PlayerStateId` | The state the player's flags ask for once it is stable; clears flag 0xF. |
 | `func_8009FFD8` | `set_modes(&mut self, player: PlayerSlot, animation: PlayerAnimUpdateMode, yaw: YawUpdateMode, turn: TurnMode, physics: PlayerPhysicsMode)` | Sets the animation's, the yaw's, the turn's and the physics' mode at once. |
 | `func_80091EF0` | `signal_death(&mut self, player: PlayerSlot)` | The player died: the death trigger fires now, or waits for the cutscene's end. |
-| `func_800A05DC` | `return_to_map(&mut self, player: PlayerSlot)` | Sends the player back to the map and entrance of the handover (or of the parked pair). |
 | `_badrone_entrypoint_14`, `_badrone_entrypoint_15`, `_badrone_entrypoint_16` | `walk_to(&mut self, player: PlayerSlot, target: &Vec3, pace: WalkPace)` | Makes the player walk to a point as a drone: at a speed, within a time, at a speed worked out as a time. |
 | `_badrone_entrypoint_13` | `retarget_walk(&mut self, player: PlayerSlot, target: &Vec3)` | Changes the target of a walk that runs. |
 | `_badrone_entrypoint_17`, `_badrone_entrypoint_29` | `drone_state(&mut self, player: PlayerSlot, request: DroneRequest<'_>) -> PlayerStateId` | Asks the drone for a mode and hands out the drone state of the player's transformation; the modes with a value or a point take them. **[D]** |
@@ -1095,7 +1127,7 @@ methods.
 | `func_8009D2E4` | `turn_mode(&mut self, player: PlayerSlot) -> TurnMode` | The turn mode. |
 | `_bamovespline_entrypoint_0` | `path_tangent(&mut self, player: PlayerSlot) -> Vec3` | The direction of the path the player moves along; straight up off a path. |
 | `_bamovespline_entrypoint_8`, `_bamovespline_entrypoint_9` | `leave_path(&mut self, player: PlayerSlot)`<br>`enter_path_at(&mut self, player: PlayerSlot, progress: f32)` | Put the path movement into its mode 2; into its mode 4 at a progress. |
-| `func_800C65E0` | `update_ground_tracker(&mut self, tracker: &mut GroundTracker)` | A frame of a ground tracker: the floor and the water under its point. |
+| `func_800C65E0` | `update_ground_tracker(&mut self, tracker: GroundTrackerRef)` | A frame of a ground tracker: the floor and the water under its point; the tracker reached by its handle (P1-12, 4c-4's F8). |
 
 **`PlayerCollisionWorld`** (8 methods)
 
@@ -1103,7 +1135,7 @@ methods.
 |---|---|---|
 | `func_8008E938` | `player_marker(&mut self, player: PlayerSlot) -> Option<MarkerId>` | The player's marker. |
 | `func_8008E974` | `marker_collidable(&mut self, player: PlayerSlot) -> bool` | Whether the player's marker is collidable. |
-| `func_800964DC`, `func_80096544`, `func_800966E0` | `water_height(&mut self, player: PlayerSlot) -> f32`<br>`water_found(&mut self, player: PlayerSlot) -> bool`<br>`tracker_value_e8(&mut self, player: PlayerSlot) -> f32` | The water surface's height; whether water was found; the tracker's value `func_800C67E8`. |
+| `func_800964DC`, `func_80096544`, `func_800966E0` | `water_height(&mut self, player: PlayerSlot) -> f32`<br>`water_found(&mut self, player: PlayerSlot) -> bool`<br>`water_triangle_of(&mut self, player: PlayerSlot) -> CollisionTriangle` | The water surface's height; whether water was found; the water triangle under the player (`func_800C67E8`; P2-66, P2-81). |
 | `func_80096694` | `surface_kind(&mut self, player: PlayerSlot) -> i32` | The kind of surface under the player (`subsystems::collision`'s `func_800C84B0` of the floor's flags). |
 | `func_8009E154` | `hit_sphere_position(&mut self, player: PlayerSlot, sphere: usize) -> Vec3` | Where a hit sphere is: its hook's point, or the bone's with the offset, the height and the orbit. |
 | `func_800976DC` | `can_grab_ledge(&mut self, player: PlayerSlot) -> bool` | Whether the player can grab a ledge now. |
@@ -1131,12 +1163,12 @@ methods.
 | `func_8009DBF0` | `play_sound_plain(&mut self, player: PlayerSlot, sound: i32, pitch: f32)` | `play_sound` at the standard volume. |
 | `func_8009DE38` | `play_voice(&mut self, player: PlayerSlot, sound: i32, pitch: f32)` | A sound on the player's voice source. |
 | `func_8009D9D4`, `func_8009DA40` | `play_step_sound(&mut self, player: PlayerSlot, second_list: bool)` | The next sound of the transformation's two step lists (`ba/data`). |
-| `func_8009D454` | `start_source(&mut self, player: PlayerSlot, source: i32, description: u32) -> i32` | Starts a sound source at the player. **[D]** |
+| `func_8009D454` | `start_source(&mut self, player: PlayerSlot, source: Option<SourceId>, script: SoundScriptRef) -> SourceId` | Starts a sound source at the player: the optional handle (`bt_audio::sfx::SourceId`, P2-97) and a description reference (blob plus offset, T-W7; P2-73). **[D]** |
 | `func_800A2E18` | `refresh_footsteps(&mut self, player: PlayerSlot)` | Tells the footsteps the surface and the state's kind. |
 | `_baalarm_entrypoint_3` | `alarm_beep(&mut self, player: PlayerSlot, previous: f32, time: f32)` | The beeps of a countdown between the last and the current time. |
 | `_bacough_entrypoint_4` | `set_cough(&mut self, player: PlayerSlot, state: i32)` | Sets the cough's state. |
 
-**`AbilitiesWorld`** (20 methods)
+**`AbilitiesWorld`** (21 methods)
 
 | Original | Rust item | Contract |
 |---|---|---|
@@ -1144,7 +1176,7 @@ methods.
 | `func_8008F4F0`, `func_800F52E4` | `touch_attack(&mut self, player: PlayerSlot) -> AttackKind` | The attack if it is one of the two that hit by touch and its flag is set; else none. |
 | `func_8008ED88` | `walk_to_actor(&mut self, player: PlayerSlot, point: &Vec3, actor: MarkerId)` | The interrupt 0x66's work: makes the player walk to an actor as a drone. |
 | `func_8008F568` | `hand_item(&mut self, player: PlayerSlot, item: i32, receiver: MarkerId) -> bool` | Hands the carried item to a receiver if it is the item asked for. |
-| `func_8008F6B8`, `func_8008F7B4` | `release_item(&mut self, player: PlayerSlot, item: i32, second_way: bool)` | Two ways to let go of the carried thing if it is the item; group 6 names them. |
+| `func_8008F6B8`, `func_8008F7B4` | `hold_item(&mut self, player: PlayerSlot, item: i32)`<br>`use_held_item(&mut self, player: PlayerSlot, item: i32)` | Two different things done with the carried item (4c-6's F11, F12; P2-74). |
 | `_bahold_entrypoint_4` | `release_held(&mut self, player: PlayerSlot)` | Lets go of what the player carries. |
 | `func_80094574` | `select_egg(&mut self, player: PlayerSlot, wanted: EggKind)` | Selects an egg kind if the player has it, else the first it has. |
 | `func_80094430` | `set_unlimited_eggs(&mut self, player: PlayerSlot, time: f32)` | Starts (a time) or ends (0) the unlimited eggs. |
@@ -1155,7 +1187,7 @@ methods.
 | `_badeathmatch_entrypoint_5` | `change_ammo(&mut self, player: PlayerSlot, egg: EggKind, delta: i32) -> i16` | Changes a deathmatch player's count of an egg kind; 1 for a kind without a limit. **[D]** |
 | `_suinv_entrypoint_0` | `spend_item(&mut self, state: &mut i32, failure: i32, success: i32, item: i32, amount: i32)` | Spends an amount of an item for a state machine of a kind: the success state, or the "not enough" jingle and the failure state. |
 | `_suegg_entrypoint_7` | `egg_owner(&mut self, egg: MarkerId) -> PlayerSlot` | The player an egg belongs to. |
-| `_suegg_entrypoint_6` | `egg_impact(&mut self, egg: MarkerId) -> (Vec3, EggKind, i16)` | An egg's last move, its kind, and a halfword of its state. **[D]** |
+| `_suegg_entrypoint_6` | `egg_impact(&mut self, egg: MarkerId) -> (Vec3, EggKind, i16)` | An egg's position before its last step (the position less the last step's move), its kind, and its owner (the halfword). **[D]** (P2-161) |
 | `_sueggmisc_entrypoint_0` | `is_egg(&mut self, marker: MarkerId) -> bool` | Whether a marker is an egg (or an actor of an egg's own id). |
 | `_gcegg_entrypoint_7` | `egg_hit_kind(&mut self, egg: EggKind) -> u8` | 1 outside a multiplayer game, else the egg kind's byte of the egg table. |
 | `_subaddietaxi_entrypoint_4`, `_subaddietaxi_entrypoint_3` | `init_taxi_pack(&mut self)`<br>`free_taxi_pack(&mut self)` | The taxi pack at a map's start (its passengers of this map are put back) and end (nothing). |
@@ -1304,20 +1336,20 @@ block and player methods: 197 rows, 242 items
   trait StateTableWorld: 1 methods
   trait PartyWorld: 35 methods
   trait PlayerWorld: 63 methods
-  trait PlayerInputWorld: 15 methods
+  trait PlayerInputWorld: 14 methods
   trait VitalsWorld: 7 methods
   trait LifecycleWorld: 23 methods
-  trait StateMachineWorld: 33 methods
+  trait StateMachineWorld: 32 methods
   trait MovementWorld: 9 methods
   trait PlayerCollisionWorld: 8 methods
   trait AppearanceWorld: 10 methods
   trait PlayerEffectsWorld: 8 methods
-  trait AbilitiesWorld: 20 methods
+  trait AbilitiesWorld: 21 methods
   trait PlayerStatesWorld: 2 methods
-  trait methods in all: 234
+  trait methods in all: 233
 [D] rows: 19
 facade: 125 by-slot wrappers, 81 main-player wrappers
-originals named in the declarations: 587
+originals named in the declarations: 596
 ```
 
 - **named** in a method of §5.4.1 or a trait method of §5.2.1 (446);
@@ -1343,7 +1375,7 @@ group's (the owner of the original ports the method). Generated from
 
 | Original | Rust item | Contract |
 |---|---|---|
-| `func_800F53D0` | `Players::get(&self, slot: PlayerSlot) -> Option<&Player<W>>` | The player of a slot, without a range test. |
+| `func_800F53D0` | `Players::get(&self, slot: PlayerSlot) -> Option<&Player<W>>` | The player of a slot, without a range test; `NONE` reads the word before the roster as the oracle does, always an empty slot: `None` (P1-21, 4c-1's C8). |
 | `func_800F53E4`, `func_800F6BE4` | `Players::in_use(&self, slot: PlayerSlot) -> bool` | Whether the slot is one of the eight and holds a player. |
 | `func_800F54E4` | `Players::main(&self) -> PlayerSlot` | The main player's slot. |
 | `func_800F5898` | `Players::slot_count(&self) -> i32` | The number of slots, 8. |
@@ -1439,11 +1471,11 @@ group's (the owner of the original ports the method). Generated from
 
 | Original | Rust item | Contract |
 |---|---|---|
-| `func_8009E958` | `PlayerHandover::transformation(&self) -> i32` | The transformation handed over (`D_8012704C`). |
+| `func_8009E958` | `PlayerHandover::transformation(&self) -> TransformationId` | The transformation handed over (`D_8012704C`; P2-65). |
 | `func_8009E964`, `func_8009E9E4` | `PlayerHandover::egg(&self) -> u8`<br>`PlayerHandover::set_egg(&mut self, egg: u32)` | The egg kind handed over (`D_80127078`). |
 | `func_8009E970`, `func_8009E9F0` | `PlayerHandover::egg_time(&self) -> f32`<br>`PlayerHandover::set_egg_time(&mut self, time: f32)` | The time left of the unlimited eggs (`D_80127048`). |
-| `func_8009EA88`, `func_8009EA08` | `PlayerHandover::float_70(&self) -> f32`<br>`PlayerHandover::set_float_70(&mut self, value: f32)` | A float handed over (`D_80127070`); group 2 names it. |
-| `func_8009EA4C`, `func_8009EAD0` | `PlayerHandover::arrival(&self) -> u8`<br>`PlayerHandover::set_arrival(&mut self, arrival: i32)` | How the player arrives in the next map (`D_80127074`), the byte as it is; group 2 names the values. |
+| `func_8009EA88`, `func_8009EA08` | `PlayerHandover::torpedo_time(&self) -> f32`<br>`PlayerHandover::set_torpedo_time(&mut self, value: f32)` | The torpedo time handed over (`D_80127070`; 4c-2's N1). |
+| `func_8009EA4C`, `func_8009EAD0` | `PlayerHandover::arrival(&self) -> Arrival`<br>`PlayerHandover::set_arrival(&mut self, arrival: Arrival)` | How the player arrives in the next map (`D_80127074`; 4c-2's T1 `Arrival`, P2-65). |
 | `func_8009EA58`, `func_8009EADC` | `PlayerHandover::word_80(&self) -> i32`<br>`PlayerHandover::set_word_80(&mut self, value: i32)` | A word handed over (`D_80127080`), which the backpack's pose reads. |
 | `func_8009EA64` | `PlayerHandover::word_7c(&self) -> i32` | A word handed over (`D_8012707C`), by which `form_data` picks a state (it holds an actor id). |
 | `func_8009EA70` | `PlayerHandover::byte_76(&self) -> u8` | The byte `D_80127076`. |
@@ -1467,14 +1499,14 @@ group's (the owner of the original ports the method). Generated from
 | `func_8008E37C`, `func_800A0FE4` | `Player::water_byte_1(&self) -> u8` | The water state's second byte, as it is. |
 | `func_8008D630` | `Player::may_be_squashed(&self) -> bool` | Flags 0x14 and 0x19 clear and the state not 0x56. |
 | `func_8008DD70` | `Player::in_first_person_class(&self, table: &[StateRow]) -> bool` | Whether the state's class is 5 (first person). |
-| `func_8008DD90` | `Player::ignores_hits(&self, table: &[StateRow]) -> bool` | Whether the state shrugs a hit off: trait 0x10, or the drone (trait 8) in a mode that does. **[D]** |
+| `func_8008DD90` | `Player::ignores_hits(&self, table: &[StateRow], data: &FormData) -> bool` | Whether the state shrugs a hit off: trait 0x10, or the drone (trait 8) in a mode that does; the mode's answer is read through `data` (`Drone::mode_property`; Q-4c3-2, APPLY_DECISIONS #3). **[D]** |
 | `func_8008DE74` | `Player::in_trait_4000_state(&self, table: &[StateRow]) -> bool` | Whether the state has the trait 0x4000. |
 | `func_8008DEA4` | `Player::at_height_of(&self, point: &Vec3, tolerance: f32) -> bool` | Whether the player's height is within the tolerance of the point's. |
 | `func_8008DDEC` | `Player::within(&self, point: &Vec3, radius: f32) -> bool` | Whether the player is within the radius of the point (`func_800F0064`). **[D]** |
 | `func_8008DD04` | `Player::is_falling_far(&self) -> bool` | More than 60 above the floor and not stable. **[D]** |
 | `func_8008DF8C` | `Player::about_to_land(&self, max_height: i32) -> bool` | Stable; or falling, less than `max_height` above the floor and not on a steep floor. |
 | `func_8008E124` | `Player::is_locked(&self) -> bool` | Whether a control lock is on the stack. |
-| `func_8008E148` | `Player::first_person_requested(&self) -> bool` | State timer 5 runs, or the float of `func_800A3378` is 1. |
+| `func_8008E148` | `Player::slip_requested(&self) -> bool` | A slide is requested: state timer 5 runs, or the float of `func_800A3378` (`CommonState::slip`) is 1 (P1-07). |
 | `func_8008E1C4` | `Player::on_hazard_floor(&self) -> bool` | On a floor with flag 0x10 or 0x40 whose player flag (3 or 4) is clear. |
 | `func_8008E39C` | `Player::wears_shoes(&self) -> bool` | Whether shoes are worn (the mode is none of 0, 1, 2). |
 | `func_8009BDAC` | `Player::make_invulnerable(&mut self, time: f32)` | Invulnerable for the time: state timer 4 and the state byte 3. |
@@ -1558,7 +1590,7 @@ group's (the owner of the original ports the method). Generated from
 | `_badrone_entrypoint_1` | `Drone::mode_property(&self, data: &FormData) -> u8` | The row of the mode table for the running request (ROM content, read through `FormData`). **[D]** |
 | `_badrone_entrypoint_5` | `Drone::reset_walk(&mut self)` | Clears the walk request's options (speed and duration 1, no point, no hook). |
 | `_badrone_entrypoint_10`, `_badrone_entrypoint_12` | `Drone::set_byte_04(&mut self, value: u8)`<br>`Drone::set_byte_05(&mut self, value: u8)` | Store the bytes +0x04 and +0x05; group 3 names them. |
-| `_badrone_entrypoint_11` | `Drone::set_on_arrival(&mut self, hook: Option<fn(&mut W, i32, PlayerSlot)>, argument: i32)` | Stores the hook called on arrival and its argument. |
+| `_badrone_entrypoint_11` | `Drone::set_on_arrival(&mut self, hook: Option<fn(&mut W, i32, PlayerSlot)>, argument: i32)` | Stores the hook called on arrival and its argument (two fields: a `None` hook keeps the argument; Q-4c3-9, APPLY_DECISIONS #6). |
 | `_badrone_entrypoint_33` | `Drone::set_point_24(&mut self, point: &Vec3)` | Stores the point +0x24. |
 | `_badrone_entrypoint_32` | `Drone::reset(&mut self)` | No request pending, none running. |
 
@@ -1651,7 +1683,7 @@ group's (the owner of the original ports the method). Generated from
 | `func_800964DC` | `PlayerCollision::water_height(&self) -> f32` | The water surface's height. |
 | `func_80096544` | `PlayerCollision::water_found(&self) -> bool` | Whether water was found at the player. **[D]** |
 | `func_80096628`, `func_8009659C`, `func_80096568` | `PlayerCollision::floor_flags(&self) -> u32`<br>`PlayerCollision::floor_has(&self, mask: u32) -> u32`<br>`PlayerCollision::floor_material_is(&self, material: u32) -> bool` | The floor's surface flags; masked; whether the bits 0x1F00 equal a value. |
-| `func_800966BC`, `func_800966E0`, `func_80096670` | `PlayerCollision::water_flags(&self) -> u32`<br>`PlayerCollision::tracker_value_e8(&self) -> f32`<br>`PlayerCollision::tracker_value_c8(&self) -> f32` | Three more values of the ground tracker (`func_800C67E0`, `67E8`, `67C8`); group 4 names them. |
+| `func_800966BC`, `func_800966E0`, `func_80096670` | `PlayerCollision::water_flags(&self) -> u32`<br>`PlayerCollision::water_triangle(&self) -> CollisionTriangle`<br>`PlayerCollision::floor_owner(&self) -> Option<AssetRef>` | Three more values of the ground tracker (`func_800C67E0`, `67E8`, `67C8`); 4c-4's typed forms (N4; P2-66). |
 
 **`GroundTracker`** (4)
 
@@ -1678,14 +1710,14 @@ group's (the owner of the original ports the method). Generated from
 
 | Original | Rust item | Contract |
 |---|---|---|
-| `func_8009224C` | `PlayerModel::byte_1a(&self) -> u8` | The byte +0x1A; group 5 names it. |
+| `func_8009224C` | `PlayerModel::drawn(&self) -> u8` | The byte +0x1A (P2-72). |
 | `func_80092B8C` | `PlayerModel::aim_offset(&self) -> (Vec3, f32)` | The aim offset (+0x64) and its reach (+0x70). |
-| `func_80092BC4`, `func_800932CC` | `PlayerModel::switch_c4(&self) -> u8`<br>`PlayerModel::set_switch_c4(&mut self, on: i32)` | The switch +0xC4 (the setter restarts the float +0xC8 when it switches on). |
-| `func_80092BD0` | `PlayerModel::float_c8(&self) -> f32` | The float +0xC8. |
-| `func_80092BDC` | `PlayerModel::float_1c(&self) -> f32` | The float +0x1C; group 5 names it. |
+| `func_80092BC4`, `func_800932CC` | `PlayerModel::yaw_override_on(&self) -> u8`<br>`PlayerModel::set_yaw_override_on(&mut self, on: i32)` | The switch +0xC4 (the setter restarts `yaw_override` when it switches on; P2-72). |
+| `func_80092BD0` | `PlayerModel::yaw_override(&self) -> f32` | The float +0xC8 (P2-72). |
+| `func_80092BDC` | `PlayerModel::scale(&self) -> f32` | The float +0x1C (P2-72). |
 | `func_80092BE8`, `func_8009328C` | `PlayerModel::drawn_yaw(&self) -> f32`<br>`PlayerModel::set_drawn_yaw(&mut self, yaw: f32)` | The yaw the model is drawn with (+0x28); the setter brings it into 0 to 360. |
-| `func_80092D18` | `PlayerModel::offset_44(&self) -> Vec3` | The offset +0x44. |
-| `func_80092EA4`, `func_80092EB0` | `PlayerModel::shown(&self) -> u8`<br>`PlayerModel::byte_18(&self) -> u8` | The bytes +0x17 ("shown") and +0x18. |
+| `func_80092D18` | `PlayerModel::offset(&self) -> Vec3` | The offset +0x44 (P2-72). |
+| `func_80092EA4`, `func_80092EB0` | `PlayerModel::shown(&self) -> u8`<br>`PlayerModel::shown_in_own_view(&self) -> u8` | The bytes +0x17 ("shown") and +0x18 (P2-72). |
 
 **`EyeBlink`** (2)
 
@@ -1698,7 +1730,7 @@ group's (the owner of the original ports the method). Generated from
 | Original | Rust item | Contract |
 |---|---|---|
 | `func_800A0CF4` | `Appearance::set_expression(&mut self, expression: i32)` | Sets the expression at once. |
-| `func_800A0D68`, `func_800A0DB8` | `Appearance::set_byte_17(&mut self, value: u8)`<br>`Appearance::set_byte_0f(&mut self, value: u8)` | Store the bytes +0x17 and +0x0F; group 5 names them. |
+| `func_800A0D68`, `func_800A0DB8` | `Appearance::set_banjo_alone(&mut self, value: u8)`<br>`Appearance::set_feet(&mut self, value: u8)` | Store the bytes +0x17 and +0x0F (4c-5's names, P2-72). |
 
 **`Cough`** (1)
 
@@ -1729,11 +1761,11 @@ group's (the owner of the original ports the method). Generated from
 | Original | Rust item | Contract |
 |---|---|---|
 | `_bafpctrl_entrypoint_4` | `FirstPerson::mode(&self) -> FirstPersonMode` | The mode. |
-| `_bafpctrl_entrypoint_5` | `FirstPerson::is_zooming(&self) -> bool` | Whether the byte +0x14 is 2. |
+| `_bafpctrl_entrypoint_5` | `FirstPerson::is_aiming_eggs(&self) -> bool` | Whether the byte +0x14 is 2 (P2-76). |
 | `_bafpctrl_entrypoint_3` | `FirstPerson::look_scale(&self) -> f32` | The look's speed for the field of view (+0x18). **[D]** |
-| `_bafpctrl_entrypoint_9` | `FirstPerson::set_byte_11(&mut self, value: u8)` | Stores the byte +0x11. |
+| `_bafpctrl_entrypoint_9` | `FirstPerson::set_follows_body(&mut self, value: u8)` | Stores the byte +0x11 (P2-76). |
 | `_bafpctrl_entrypoint_11` | `FirstPerson::set_options(&mut self, mask: u32, on: bool)` | Sets or clears bits of the options word (+0x00). |
-| `_bafpctrl_entrypoint_12` | `FirstPerson::set_vector_04(&mut self, value: &Vec3)` | Stores the vector +0x04. |
+| `_bafpctrl_entrypoint_12` | `FirstPerson::set_fixed_angles(&mut self, value: &Vec3)` | Stores the vector +0x04 (P2-76). |
 
 **`Carry`** (2)
 
@@ -2168,18 +2200,21 @@ of 4c and 4d.
 
 | Word | Bit or value | Named by | Readers found |
 |---|---|---|---|
-| `StateTraits` (a state table row's +0x04) | 0x1, 0x40000 | 2 (`medium_class` decides: class 1) | 2 |
-| | 0x2 | 2 (`medium_class`: class 2, under water) | 2, 5 (the breath bubbles ask the class) |
-| | 0x4 | 2 (`is_noticeable`) | 1 (`func_800F6CC8`: "cannot interact") |
+| `StateTraits` (a state table row's +0x04) | 0x1 | 2 (`medium_class` decides: class 1); 3 declares `IN_WATER` (P1-05; S3's name, T1's `SWIMMING` dropped: APPLY_DECISIONS #27; both read the mask 1) | 2, 4d S3, T1 |
+| | 0x40000 | 2 (`medium_class` decides: class 1) | 2 |
+| | 0x2 | 2 (`medium_class`: class 2, under water); 3 declares `UNDERWATER` (P1-05, P1-06) | 2, 5 (the breath bubbles ask the class), 4d S3, S4 |
+| | 0x4 | 2 (`is_noticeable`); 3 declares `HIDDEN_FROM_ACTORS` (P) (P1-05) | 1 (`func_800F6CC8`: "cannot interact"), 4d S3 |
 | | 0x8 (the state is a drone state) | 3 | 1 (`func_800F68B8`, `F711C`, `F6EAC`, `F7180`), 2 (`func_8008DD90`) |
-| | 0x10 | 2 (`ignores_hits`) | 1 (`func_800F6D50`), 3 (interrupt 0x6C) |
-| | 0x20 | 2 (`can_talk`) | – |
+| | 0x10 | 2 (`ignores_hits`); 3 declares `NO_MELT` (P) (P1-05) | 1 (`func_800F6D50`), 3 (interrupt 0x6C), 4d T1 |
+| | 0x20 | 2 (`can_talk`); 3 declares `CLOCKWORK_KAZOOIE` (P) (P1-05) | 4d T2 |
 | | 0x40 | 3 (the default answers: "the shoes do not interrupt it") | 2 (the handover), 5 (the footsteps) |
 | | 0x80 (the shoes' states) | 2 (`movement_class`) | 1 (`func_800F7058`) |
-| | 0x200, 0x1000, 0x20000, 0x100000, 0x200000, 0x400000 | the caller of the `api` function that asks (`func_800F67EC`, `F651C`, `F4BE4`, `F6E00`, `F4B4C`, `F64DC`); 0x200000 is 4b's to name | 1 |
+| | 0x200 | 3 declares `KAZOOIE_GLIDE` (P1-05; 4d S3 uses it; Q-4c3-8) | 1 (`func_800F67EC`), 4d S3 |
+| | 0x1000, 0x20000, 0x100000, 0x200000, 0x400000 | the caller of the `api` function that asks (`F651C`, `F4BE4`, `F6E00`, `F4B4C`, `F64DC`); 0x200000 is 4b's to name | 1 |
 | | 0x400 | 3 (`held_item_ready`: the carried thing can be thrown) | 1 |
+| | 0x800 | 3 declares `WALL_WALK` (P1-05; S4's name, S2's `CLAW_CLAMBER` dropped: APPLY_DECISIONS #27) | 4d S2, S4 |
 | | 0x2000 | 2 (`is_noticeable`) | – |
-| | 0x4000 | 2 (`in_trait_4000_state`) | 3 (`ba/data`'s profile of the bee) |
+| | 0x4000 | 3 declares `BEE_FLYING` (P1-05; 4d T2 uses it; Q-4c3-8); 2's reader `in_trait_4000_state` keeps its name until Q-4c3-8's rename is decided | 2, 3 (`ba/data`'s profile of the bee), 4d T2 |
 | | 0x8000 | 2 (`can_talk_on_button`) | – |
 | `StateClass` | the constants | 3 declares all of them from the table's users | 2 (classes 8, 9, 0xA, 0x12 to 0x14 in `movement_class` and the handover), 1 (2, 8, 0xA, 0x12, 0x13), 5 (8), 4d |
 | `ControlMask` (the top of the stack +0x48; the reset is all seven bits) | 0x01: the model is drawn | 2 (the lifecycle decides on every bit) | 1 (`is_drawn`), 5 |
@@ -2427,7 +2462,11 @@ state memory, `eggass` / `egghead` keep the mapping's names of 4d.
   `SplitOff` and `PartyByte`; and, from callers only: `MediumClass`'s two
   values, `Player::held`, `may_be_squashed`, `first_person_requested`,
   `on_hazard_floor`, `follower_transformation`, `is_noticeable` (4a's
-  word), `can_be_interrupted`.
+  word), `can_be_interrupted`. Named since (2026-11-18): `PlayerModel`'s
+  and `Appearance`'s bytes and `model_byte_18`, `model_step_93504`
+  (P2-72), `FirstPerson`'s (P2-76), `tracker_value_e8` / `_c8` (P2-66),
+  `float_70` (`torpedo_time`), `first_person_requested` (`slip_requested`,
+  P1-07); the rows carry the new names.
 - **Q-4c-8. The state table in two parts (§6.1).** Options: (a) class and
   traits as a ROM table in `Players::state_table`, the getters as
   `StateTableWorld::state_hook`, answered by a `match` in
@@ -2446,6 +2485,7 @@ state memory, `eggass` / `egghead` keep the mapping's names of 4d.
   slot where the original tests); (b) the original's read beside the
   array is reproduced. Recommended: (a); narrowing a specification is
   the author's decision. Assumed: (a).
+  **Answered (2026-11-18, P1-21):** (a) with §E's exception: where `NONE` arrives unchecked from `main_player()` nothing panics; the specification includes the slot -1 and the port reads the word before the roster as the oracle does (`Players::get(NONE)` is `None`; 4c-1's C8).
 - **Q-4c-10. `player::api` after R-facade.** With the by-slot wrappers
   merged, `api` holds the 81 main-player wrappers and about forty
   composite queries of `1ECE0B0`. The mapping's note says the module

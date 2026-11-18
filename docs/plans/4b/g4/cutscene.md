@@ -139,8 +139,9 @@ pub trait CutsceneWorld {
     fn unpark_controlled_member(&mut self);
     fn interrupt_all_players(&mut self, interrupt: u32);
     // -- NEW: the root's call into its leaf (R-leaf, 4d §5.5 L2 `gl/cutDll.c` 12)
-    /// `_glcutDll_entrypoint_12` [P: what the 1 means].
-    fn set_cutscene_return_mode(&mut self, mode: i32);
+    /// `_glcutDll_entrypoint_12` (L2's `suppress_theme_hold`, P2-56: the
+    /// callers pass a flag; the word stores "is 0").
+    fn suppress_theme_hold(&mut self, suppress: bool);
     /// `_glcutDll_entrypoint_10` (4d F4 `set_cutscene_return_map`; repeated here as the root calls it).
     fn set_cutscene_return_map(&mut self, map: MapId);
 }
@@ -149,19 +150,26 @@ pub trait CutsceneWorld {
 
 /// F121 [fixed; D: the two words pass through to the callee, no argument is
 /// written]. `func_800C9974`: the queued music start.
+#[doc(alias = "func_800C9974")]
 pub fn start_music_now<W: MusicWorld>(world: &mut W, track: u32, volume: u32) { todo!() }
 /// F122 [fixed; D as F121, three words]. `func_800C9994`: the queued fade.
+#[doc(alias = "func_800C9994")]
 pub fn fade_music_now<W: MusicWorld>(world: &mut W, track: u32, target: u32, rate: u32) { todo!() }
 /// F123 [fixed]. `func_800C99B4`: the queued sound; the thousandths become the value.
+#[doc(alias = "func_800C99B4")]
 pub fn play_sound_now<W: SoundWorld>(world: &mut W, sound: u32, thousandths: u32, unused: u32) { todo!() }
 /// F124 [fixed]. `func_800C99F0`: the queued positional sound.
+#[doc(alias = "func_800C99F0")]
 pub fn play_positional_sound_now<W: SoundWorld>(world: &mut W, block: &[u8; BLOCK_SIZE]) { todo!() }
 /// F125 [fixed]. `func_800C9A38`: the queued line (no position for a zero vector).
+#[doc(alias = "func_800C9A38")]
 pub fn say_now<W: TalkWorld>(world: &mut W, block: &[u8; BLOCK_SIZE]) { todo!() }
 /// F126 [fixed; O13 none: no caller reads its value]. `func_800C9AB0`: the queued player control.
+#[doc(alias = "func_800C9AB0")]
 pub fn set_player_control_now<W: PlayerWorld + CameraWorld>(world: &mut W, control: u32) { todo!() }
 /// F127 [fixed]. `func_800C9B30`: the queued message 0x22, if the marker is in
 /// use and still has the queued id.
+#[doc(alias = "func_800C9B30")]
 pub fn send_message_now<W: FrameworkWorld + MarkerIdQuery>(world: &mut W, marker: u32, id: u32, argument: u32) { todo!() }
 /// The marker's id (stage F `Marker`, +0x12 >> 1): state, not a call.
 pub trait MarkerIdQuery {
@@ -176,19 +184,28 @@ pub fn release_camera_now<W: CameraWorld>(world: &mut W) { todo!() }
 
 /// F128 [fixed C30]. `func_800C9BB4`: queues F123 with the value in thousandths
 /// (a conversion that can stop).
+#[doc(alias = "func_800C9BB4")]
 pub fn play_sound_later<W: EngineWorld + SoundWorld>(world: &mut W, delay: f32, sound: i32, value: f32, extra: i32) { todo!() }
 /// F129 [fixed]. `func_800C9C04`, `func_800C9C34`: queue F121, F122.
+#[doc(alias = "func_800C9C04")]
 pub fn start_music_later<W: EngineWorld + MusicWorld>(world: &mut W, delay: f32, track: i32, volume: i32) { todo!() }
+#[doc(alias = "func_800C9C34")]
 pub fn fade_music_later<W: EngineWorld + MusicWorld>(world: &mut W, delay: f32, track: i32, target: i32, rate: i32) { todo!() }
 /// F130 [fixed]. `func_800C9C70`, `func_800C9CD0`: queue F124, F125 with their block.
+#[doc(alias = "func_800C9C70")]
 pub fn play_positional_sound_later<W: EngineWorld + SoundWorld>(world: &mut W, delay: f32, sound: DelayedSound) { todo!() }
+#[doc(alias = "func_800C9CD0")]
 pub fn say_later<W: EngineWorld + TalkWorld>(world: &mut W, delay: f32, line: DelayedLine) { todo!() }
 /// F131 [fixed; no `return` read]. `func_800C9D38`, `func_800C9D60`, `func_800C9D88`:
 /// queue F126, the camera's fix and release. No caller in the game (decomp `dd255b2`).
+#[doc(alias = "func_800C9D38")]
 pub fn set_player_control_later<W: EngineWorld + PlayerWorld + CameraWorld>(world: &mut W, delay: f32, control: u32) { todo!() }
+#[doc(alias = "func_800C9D60")]
 pub fn fix_camera_later<W: EngineWorld + CameraWorld>(world: &mut W, delay: f32, place: i32) { todo!() }
+#[doc(alias = "func_800C9D88")]
 pub fn release_camera_later<W: EngineWorld + CameraWorld>(world: &mut W, delay: f32) { todo!() }
 /// F132 [fixed]. `func_800C9F48`: queues F127 with the marker's current id.
+#[doc(alias = "func_800C9F48")]
 pub fn send_message_later<W: EngineWorld + FrameworkWorld + MarkerIdQuery>(world: &mut W, delay: f32, marker: MarkerId, argument: i32) { todo!() }
 
 /// The calls the schedulers queue, as `bt_core::time` holds them.
@@ -200,17 +217,23 @@ pub type DelayedCall<W> = TimedCall<W>;
 /// party) passes through to `func_800F8E78`; no `return` read].
 /// `func_800D9240`: unparks `member`; the cutscene returns to the parked
 /// member's map in mode 1; that member controlled.
+#[doc(alias = "func_800D9240")]
 pub fn return_to_parked_member<W: PlayerWorld + CutsceneWorld>(world: &mut W, member: i32) { todo!() }
 /// F134 [fixed]. `func_800D9290`, `func_800D9330`: every slot in use, in slot
 /// order: parked; interrupted with a word.
+#[doc(alias = "func_800D9290")]
 pub fn park_all_players<W: PlayerWorld>(world: &mut W) { todo!() }
+#[doc(alias = "func_800D9330")]
 pub fn interrupt_all_players<W: PlayerWorld>(world: &mut W, interrupt: u32) { todo!() }
 /// F135 [fixed]. `func_800D92EC`: empty (the director's hook). Kept as an entry point.
+#[doc(alias = "func_800D92EC")]
 pub fn cutscene_hook() {}
 /// F136 [fixed]. `func_800D92F4`: unparks the controlled member if parked.
+#[doc(alias = "func_800D92F4")]
 pub fn unpark_controlled_member<W: PlayerWorld>(world: &mut W) { todo!() }
 
 /// F137 [fixed 4b, committed]. `func_800DB9B0`: flag `CUTSCENE_STORAGE_ACTIVE`.
+#[doc(alias = "func_800DB9B0")]
 pub fn in_cutscene<W: ProgressWorld>(world: &mut W) -> bool { todo!() }
 
 const _: GameFlag = GameFlag::CUTSCENE_STORAGE_ACTIVE;

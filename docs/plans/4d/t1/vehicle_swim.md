@@ -30,8 +30,8 @@ division by a literal range).
 |---|---|---|---|---|---|---|---|---|
 | C1 | `func_80800000` (C6) | – | `water_found`; if so: `next_unit() > 0.5` → `model_point` else `model_point_2` (`func_80092C00` / `C24`), `air_bubble_emitter(pos, 0)`, `set_velocity_box(−60, −100, −60, 60, 0, 60)`, `spawn(1)` | none | – | – | emitter as `EmitterId` | – |
 | C2 | `func_808000B0` (C8) | – | stick zone position, zone; `set_target_speed(0)` or `lerp(position, 30, 200)` | none | – | zone 0 / not | – | – |
-| C3 | `func_80800114` (K&R; enter hooks C6, C8, C9, C10) | – | D/V session enter; `previous_has(SWIMMING)`; if not: gravity 100, terminal 133.33, `set_collision_mode(3)` | none | – | previous in / out of the trait | – | – |
-| C4 | `func_80800174` (K&R; exit hooks) | – | `next_has(SWIMMING)`; if not: `reset_terminal_velocity`, `reset_gravity`, `set_collision_mode(1)`; then D/V session leave | none | – | – | – | `int` without `return` (G5) |
+| C3 | `func_80800114` (K&R; enter hooks C6, C8, C9, C10) | – | D/V session enter; `previous_has(IN_WATER)`; if not: gravity 100, terminal 133.33, `set_collision_mode(3)` | none | – | previous in / out of the trait | – | – |
+| C4 | `func_80800174` (K&R; exit hooks) | – | `next_has(IN_WATER)`; if not: `reset_terminal_velocity`, `reset_gravity`, `set_collision_mode(1)`; then D/V session leave | none | – | – | – | `int` without `return` (G5) |
 | C5 | `func_808001CC` exit, `func_80800200` enter, `func_808002D0` update, `bstntswim_entrypoint_0` / `bsvanswim_entrypoint_0` getter (sink: 0x111 / 0x11D) | float 0 (sink speed) | exit: `reset_fall_limits` [G4], `set_collision_mode(1)`, D/V session leave; enter: D/V session enter, gravity 0, terminal −399.99, collision mode 3, `set_approach_rate(2.0)`, `cancel_held_jiggy_dance`, `height_above_water`, animation loop smooth (0xE7, 6.5 G3), sink speed := `remap_clamped(height, 40, 1000, −300, −1200)`, vertical velocity, modes; update: position + 60 up, `air_bubble_emitter(pos, 20)`, velocity box ±30, spawn 1; sink speed < 0: += `max_f32(abs × 0.1, 50)`, vertical velocity; stable → tread; not in water → D/V land idle; vertical velocity ≥ 0 → tread; D/V session update; `set_state` | none | – | – | – | `01CC` declared `s32` without `return` (G5) |
 | C6 | `func_8080042C` enter, `func_8080049C` update, `func_808005FC` / `_808005E8` exit, `_entrypoint_1` getter (tread: 0x10F / 0x11B) | – | enter: C3 [G4], animation loop smooth (0xE7, 6.5), modes, yaw velocity bounded (500, 5 G3), target speed 0; update: frame-counter test `frame_counter(7)` 0 and `next_unit < 0.5` → `ripples_at_player(1)`; again (a second draw) → C1; mark 0.01 → `play_voice_random(0x46F, 0.85, 1.15, 16000, 16000)`; zone 1 → swim; not in water → land idle; **D only:** `detonation_requested` → `DETONATOR_DETONATE`; `medium` water-surface and A → D/V jump-out; D/V session update; `set_state`. Exit: C4 [G4] | none | – | – | – | – |
 | C7 | `func_80800630` / `_8080061C` enter, `func_808006E4` / `_808006D0` update, `func_80800830` / `_80800808` exit, `_entrypoint_2` getter (swim: 0x110 / 0x11C) | – | enter: C3, animation loop smooth (0xE8, 0.8 G3), `set_root_bone(2)`, duration range (0.3, 1.5), speed range (30, 200, 0.8, 0.45), yaw update type 3, yaw velocity bounded (500, 5), turn mode 1, physics type 2; update: animation controller [G4], marks 0.38 / 0.88 → `splash_at_feet(1 / 0)`, 0.2 / 0.7 → `play_voice_random_pitch(0x40C, 0.9, 1.1 G3)`, C2, zone 0 → tread, not in water → land idle, **D only** detonation, surface and A → jump-out, D/V session update, `set_state`. Exit: C4 [G4] | none | – | – | – | – |
@@ -47,7 +47,7 @@ float before the decisions; no stop point between stores.
 |---|---|---|
 | +0x16C (`unk16C`) | the state's scratch | view `sink_speed_mut` (T2) |
 | the ten hook tables (`D_808009B0` … `D_808009F0`, `D_80800980` … `D_808009C0`) | tables of functions | the getters' `match` (R-hook) |
-| trait bit 1 of the state table | 4c-3's `StateTraits` | `StateTraits::SWIMMING` (P; Q-4dT1-3) |
+| trait bit 1 of the state table | 4c-3's `StateTraits` | `StateTraits::IN_WATER` (P; Q-4dT1-3) |
 
 No global, no static, no state memory of its own (the van's memory is the
 van session's, U3; these states only run inside it).
@@ -186,6 +186,7 @@ the mapping update, Q-4dT1-8).
   `bs/tntswim.c` and `bs/vanswim.c` move from `detonator::states` /
   `van::states` to `transformations::vehicle_swim` (4d §6.1). Recommended:
   update the mapping when the unit is ported.
+  **Answered (2026-11-18, P4-17):** the mapping is edited when the unit is ported (`transformations::vehicle_swim`).
 
 ## 12. Checks
 

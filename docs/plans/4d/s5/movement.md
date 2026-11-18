@@ -44,7 +44,7 @@ Memory: `movement_mode`, `orbit_centre`, `orbit_point`,
 |---|---|---|---|---|---|
 | F1 | `func_808024B0`, `_2534` | `FirstPersonTables::walk_thresholds`, `stop_animation` | ported | C1 | preferred |
 | F2 | `func_80802560`, `_2594` | `FirstPersonTables::zone_animation(zone, …)` | merged (two tables, one lookup) | C1 | preferred |
-| F3 | `bsfirstp_entrypoint_25` | `pace_first_person_animation` | ported (new interface method, Q-4dS5-2) | C2 | preferred |
+| F3 | `bsfirstp_entrypoint_25` | `pace_first_person_animation` | ported (new interface method, Q-4dS5-2, P2-121) | C2 | fixed |
 | F4 | `func_808052A4`, `_52C8`, `_549C`, `_5644`, `_57C8` | `halve_into_carry`, `ramp_toward`, `brake_segment`, `accelerate_segment`, `spring_travel` | ported, O6 | C3 | preferred |
 | F5 | `func_80805F48`, `_5F68` | `stop_movement`, `reset_physics` | ported | C4 | preferred |
 | F6 | `func_808061AC`, `_633C`, `_6774` | `set_movement_mode`, `set_walk_targets`, `stop_walk` | ported | C4 | preferred |
@@ -85,6 +85,7 @@ calls.
 ## 11. Open questions
 
 - **Q-4dS5-2** (group, `first_person.md`).
+  **Answered (2026-11-18, P2-121):** `pace_first_person_animation(player, speed)` gets its interface row.
 
 ## 12. Checks
 

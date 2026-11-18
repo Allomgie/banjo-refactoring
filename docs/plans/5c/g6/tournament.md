@@ -222,6 +222,10 @@ tournament's **points**, an **award** (the points a place earns).
   orders in every position, and `leaders` from 1 to 4, are **unit tests**
   (and hand-built cases are no help: the runner has no stub value per
   argument, VERIFICATION §3). The order's stub 0, 1, 2.
+  With the runner's I23 (P1-01): the getters' stubs take `per_call = n`
+  (one drawn score per call, `n` the calls of the case), so the cases
+  reach unequal scores, ties and orders where the board asks for one
+  player's score per call; the unit tests stay for all tie patterns.
 - Stubs: the zoombox's functions with the box as an object; the game
   select's seven by the original's names (the formatters write the
   buffer: an out-parameter `u8[256]`); the pad (values 0, 1, 2);
@@ -231,7 +235,8 @@ tournament's **points**, an **award** (the points a place earns).
   slots.
 - Runner: stub answers that differ per argument value within one case
   are not built (VERIFICATION §3, "values that change from call to
-  call"); reported, not designed around.
+  call"); reported, not designed around. Since I23 (P1-01) the per-call
+  values cover the getters' calls in their order (above).
 
 ## 10. Considered and rejected
 

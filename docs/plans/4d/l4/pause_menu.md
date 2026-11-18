@@ -23,7 +23,7 @@ the pause menu that holds it: `OptionMenuAt::PauseMenu`, U1). Pure parts
 | C2 | ep1 (free) | the record | `enter_page(Leaving)` | none | – | – | – | the free (`Call::free` of the input record) | – |
 | C3 | ep2 (update) | the record; the option menu | 4b-4 counters, frame updates (`func_800D2574`, `func_800C0438`, `func_800E8A68`), input, U1 F1, the totals pages, sounds, transit, replay | U1's update (the handler runs) | page numbers | `u8` decrements | pages 1 to 5 (and others: Start leaves) | – | – |
 | C4 | ep3 (draw) | reads | U1 F3, the game-over picture, the arrows, the header | none | – | – | – | – | – |
-| C5 | ep4 (option handler) | the record, the option menu | U1 `close`, `hide_others`, `show_others`, `set_option_text`; sounds; session (`func_800D389C`); frontend | none | events 0, 2 to 5 | – | the option index below the variant's size | its own tests call it directly; its address in U1's record is Q-4dL4-28 | – |
+| C5 | ep4 (option handler) | the record, the option menu | U1 `close`, `hide_others`, `show_others`, `set_option_text`; sounds; session (`func_800D389C`); frontend | none | events 0, 2 to 5 | – | the option index below the variant's size | its own tests call it directly; its address in U1's record is a `fn` word (I21, Q-4dL4-28) | – |
 | C6 | `func_80800534` (enter page) | the record | music, sound, frame pacing, the option menu's init (C7), counters | none | page and exit numbers | – | pages 1 to 5 | – | – |
 | C7 | `func_80800A08`, `func_80800C54`, `func_80800CE4` | the option menu, the record | U1 setters | none | – | – | variant 0 to 6; status-table index (C14) | – | – |
 | C8 | totals pages (`func_80800E10`, `_80800EA8`, `_80800F2C`, `_80800FA8`, `_8080105C`, `_80801844`, `_8080190C`, `_808019A4`, `_80801AF8`, `_80801BF0`, `_80801C3C`, `_80801E80`, `_80801EF0`, `_80801F18`) | reads progress and counts; slots | 4b-4 slots (`show_in_slot`, `slide_out_slot`, `slot_state`, `slot_settled`, `set_slot_extra`, `restyle_slot`), collectibles, abilities | none | the tables' terminators | – | page 0 to 13 | the tables are ROM content | – |
@@ -157,7 +157,11 @@ Environment: `PauseMenuWorld: UiState + UiWorld + OptionMenuWorld + ProgressWorl
   is visited (the loop ends at 2, which is not below 2): the page turns to
   the totals. Reproduced (DEVIATIONS: none).
 - **`func_808011BC`** returns the terminator row's page when the level is
-  not in the table.
+  not in the table. Outside Chuffy's maps it reads L7's
+  `Levels::last_entered` (stored as `i8`, `D_8012762D`) as an unsigned
+  byte (zero-extended: the oracle build's one byte load in the function
+  is unsigned) and compares it with the table's signed halfword level:
+  `last_entered as u8` widened to `i32` (Q-4dL7-18, P4-14).
 - **ep0 clears only the first 0x30 bytes**; the option menu is cleared by
   `open_options` (C7) before use. The port's `new` gives the option menu
   its `Default` (all zero) and `open_options` resets it: equal.
@@ -180,8 +184,9 @@ Environment: `PauseMenuWorld: UiState + UiWorld + OptionMenuWorld + ProgressWorl
 
 ## 9. For the specification and the adapter
 
-Checked against VERIFICATION §4 in full (2026-11-17); the gaps are
-Q-4dL4-27, Q-4dL4-28 and Q-4dL4-32 (in `option_menu.md`).
+Checked against VERIFICATION §4 in full (2026-11-17); the gaps were
+Q-4dL4-27, Q-4dL4-28 and Q-4dL4-32 (in `option_menu.md`), built by the
+runner steps I20, I21, I23, I24 (P1-01, 2026-11-18).
 
 - Model: `PauseMenu` with `options` as U1's model at +0x30, a `[[layout]]`
   for the struct input of ep1 to ep4.
@@ -190,21 +195,19 @@ Q-4dL4-27, Q-4dL4-28 and Q-4dL4-32 (in `option_menu.md`).
   `Call::alloc` with the record's bytes in the original's layout, and
   ep1's drop as `Call::free` of the input. The block's size comes from
   `_gcnewoption_entrypoint_2` (U1's ep2, dropped by D-20): it runs for
-  real under Q-4dL4-27 (a), or is a stub whose `value` is the record
-  size. ep0 zeroes only the 0x30 header and leaves the option record to
+  real (`gcnewoption` loaded as a further overlay, I20). ep0 zeroes only the 0x30 header and leaves the option record to
   U1. The served heap hands out zeroed blocks, so a read of an unwritten
   option byte shows as a difference against the game, not against the
   candidate.
 - Pointer fields: the record's embedded option menu holds box pointers
-  once U1 has created its boxes. Inside a heap block they are compared as
-  raw bytes (Q-4dL4-32). Until then, ep0's heap image is compared for
-  the header only, and the update cases build the record as a struct
-  input (a case object, whose pointers are normalised).
+  once U1 has created its boxes. `[heap] layouts` names the pause record's
+  layout, so inside the heap block they are compared as references (I24,
+  Q-4dL4-32); ep0's heap image is compared in full.
 - U1's functions (`_gcnewoption_entrypoint_*`) are calls into another
-  overlay: they run for real under Q-4dL4-27 (a), and the oracle of the
-  functions that call them waits for that answer. The handler that ep4
-  passes to U1's ep5 (`_gcnewpause_entrypoint_4`) is a function address
-  (Q-4dL4-28): the adapter compares it with `Call::address_of`.
+  overlay: they run for real (`overlays` names `gcnewoption`, I20,
+  Q-4dL4-27). The handler that ep4 passes to U1's ep5
+  (`_gcnewpause_entrypoint_4`) is a function address: a `fn` word, compared
+  by name (I21, Q-4dL4-28).
 - Stubs (other groups, world methods on the Rust side): 4b-4's counters
   and slots, collectibles, abilities (`func_800C6E38`), progress, music
   (`func_800FC348`, `func_800FC124`, `func_800FC1A8`, `func_800FCAE0`,
@@ -212,10 +215,8 @@ Q-4dL4-27, Q-4dL4-28 and Q-4dL4-32 (in `option_menu.md`).
   `func_800FECB8`), `_gcaudiolist_*`, `_gcfrontend_*`, `_gclevel_*`,
   `_chchuffycont_entrypoint_3`, sprites, kerned text (`_fxkern_*`),
   `func_800D674C` (a sprite per asset id: an object with `keyed = true`).
-  A `"random"` value is drawn once per stub per case; values that change
-  from call to call are not built (§3). Two calls of one stub therefore
-  return the same value: the spec covers the paths that this allows, and
-  unit tests cover the rest.
+  A stub whose two calls must differ gets `values` or `per_call` (I23),
+  so the spec covers those paths as well.
 - Bands: stick ±0.75 with the timer exactly 0; the timer steps
   (`func_800D9078`); the game-over alpha 255 and 0 with `delta × 200`.
 - ROM content: all tables of T8 (I9, read from the developer's ROM).
@@ -238,10 +239,12 @@ Q-4dL4-27, Q-4dL4-28 and Q-4dL4-32 (in `option_menu.md`).
   take-out (breaks C5). Recommended (a). 4b-4's own
   `update_pause_menu` (`func_800C0948`) keeps its name; L4's is
   `run_pause_menu(world) -> bool`.
+  **Answered (2026-11-18, P2-54):** (a): `Hud::pause_menu: Option<Box<PauseMenu>>`, with L4's `new_pause_menu` and `free_pause_menu`; 4b-4 applies it.
 - **Q-4dL4-10 (against 4b-4 F85, `set_slot_extra`).** The pause menu's
   call passes the total only through the register (§7); L4 calls
   `set_slot_extra(slot, total)`. Confirm the second argument is the
   total. Recommended: so.
+  **Answered (2026-11-18, P2-01):** the porter reads the site in `oracle_build/us`; the register that passes through becomes the explicit parameter `set_slot_extra(slot, total)` with the caller's value.
 
 ## 12. Checks
 

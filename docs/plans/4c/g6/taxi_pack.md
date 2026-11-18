@@ -42,8 +42,8 @@ maps it to the content's table).
 | C10 | `func_800CB7C4` (4d `bs/crouch`) | passenger | `passenger_handlers(ref).pick(slot, a, b)`; result 2 → bt-audio `start_track_at` (the code's track and volume) | the result | none: N-2; result 2 and other |
 | C11 | `subaddietaxi_entrypoint_0` (5 passengers) | flight, scale | animation ≥ 0 → 4a `play_animation`; start := position; target := the given point; saved scale := scale; scale := the code's small scale; timer := the code's half second | the second argument is not read | animation −1 and 0 |
 | C12 | `subaddietaxi_entrypoint_1` (5 passengers) | flight, position, scale, slot | events (C1); state := 6; timer 0 → `true`; events bit 1 → sparkle (bt-render `fxsparkle_entrypoint_1`, the code's colour); `step_timer(timer)`; t := `remap_clamped(timer, …)`; scale := `lerp(t, saved, small)`; position := `lerp(target, start, t)` + up by `sin_radians(t × π)` × 200; 4a `invalidate_floor`; timer now 0 → saved scale := 0, start and target zeroed; bit 4 → 4b `start_shake_at` (random); bit 2 → C27; `true`; else `false` | this order | timer 0 on entry; reaching 0 this frame |
-| C13 | `func_80800220_subaddietaxi` (C17) | – | 4a `player_sense_position`; bt-core `yaw_between_points(player, actor)`; the main player's yaw (`func_80090010`, 4c-1 facade); `signed_angle_difference` | its absolute value strictly below the bound | the bound ±1 ulp |
-| C14 | `subaddietaxi_entrypoint_2` (6 passengers) | – | slot state 1 or 5; C13 with 90; `subaddiefade_entrypoint_0` alpha not below 0x78; `func_8008FCC8(marker)` (4c-1 facade) is 0x13 and `func_800905C4(marker, slot)` (4c-1 facade) | each test only after the one before | states 0 to 6; alpha 0x77, 0x78 |
+| C13 | `func_80800220_subaddietaxi` (C17) | – | 4a `player_sense_position`; bt-core `yaw_between_points(player, actor)`; the main player's yaw (`main_player_yaw`, `func_80090010`, 4c-1 facade; P4-09); `signed_angle_difference` | its absolute value strictly below the bound | the bound ±1 ulp |
+| C14 | `subaddietaxi_entrypoint_2` (6 passengers) | – | slot state 1 or 5; C13 with 90; `subaddiefade_entrypoint_0` alpha not below 0x78; `main_player_attack_on` (`func_8008FCC8(marker)`, 4c-1 facade) is 0x13 and `main_player_interrupt_48` (`func_800905C4(marker, slot)`, 4c-1 facade; P4-09) | each test only after the one before | states 0 to 6; alpha 0x77, 0x78 |
 | C15 | `subaddietaxi_entrypoint_3` (interface `free_taxi_pack`) | – | – | empty | – |
 | C16 | `subaddietaxi_entrypoint_4` (interface `init_taxi_pack`) | slots 1 to 15 | `current_map` (4b); per state: 1, 6 → committed pose (C2), committed map = the map → C4; 5 → C9 commit, C8(1), then as 1; 0, 2, 3, 4 and others → nothing | slot 0 is skipped (the loop starts at 1, as the C) | each state; map equal and not |
 | C17 | `subaddietaxi_entrypoint_5` (6 passengers) | rotation y, position, behaviour field (9 bits, 15..7 of +0x74) | current pose (C2); its map is the current one → yaw, position, the field := extra, `subaddiefade_entrypoint_2`, `subaddieaudioquick_entrypoint_2` (the overlay's record); else `mark_for_deletion`; then C8(1), C9 commit | the placed flag | map equal and not |
@@ -87,7 +87,7 @@ pub struct TaxiSlot {
 }
 pub struct TaxiPose { pub position: Vec3, pub yaw: f32, pub map: i16, pub extra: i16 } // 0x14 bytes
 /// [O2 not closed: the passengers store their own values; one call has none]
-pub struct TaxiState(pub u8); // FREE 0, STORED 1, CARRIED 2, DROPPED 3, PICKED 4, LANDING 5, FLYING 6 (P)
+pub struct TaxiState(pub u8); // FREE 0, STORED 1, CARRIED 2, DROPPED 3 (let out anywhere), DELIVERED 4 (dropped where asked), LANDING 5, FLYING 6 (P2-101)
 /// [O3] SPARKLE 1, POP 2, SHAKE 4.
 pub struct TaxiEvents(pub i16);
 /// T2. A passenger's handler table, by id (`bt_game` maps it).
@@ -146,7 +146,7 @@ the six passengers of wave 5 and for `gc/game`): `taxi_slot_state`,
 `taxi_start_drop`, `taxi_drop`, `taxi_landed`, `taxi_claim`,
 `taxi_start_fade_in`, `taxi_fade_in`, `taxi_spawn_passenger(args:
 &[u32])` (the passengers' deferred hooks call it), `taxi_pack_reset`,
-`taxi_pack_map_end`. 4d calls F5, F7, F9, F14 directly.
+`taxi_pack_map_end`. 4d calls the level-1 methods (`TaxiPack::set_state`) directly and F5, F7, F9, F14 (level 4) through `AbilitiesWorld` methods of the same name (4c §6.4; P2-100, R-up).
 
 ## 6. The cut
 
@@ -173,7 +173,7 @@ the six passengers of wave 5 and for `gc/game`): `taxi_slot_state`,
 |---|---|
 | slot +0x01, +0x02, +0x04 | `state`, `events`, `passenger` |
 | slot +0x08 … +0x1A, +0x1C … +0x2E | `current`, `committed` (`TaxiPose`) |
-| states 1, 5, 6 | `STORED`, `LANDING`, `FLYING`; 2, 3, 4 (P) from 4d's uses: `CARRIED`, `DROPPED`, `PICKED` |
+| states 1, 5, 6 | `STORED`, `LANDING`, `FLYING`; 2, 3, 4 from 4d's uses: `CARRIED`, `DROPPED` (let out anywhere), `DELIVERED` (dropped where asked) (P2-101) |
 | `D_80136BC0` | `TaxiFlight` (`start`, `target`, `saved_scale`, `timer`, `burst_cursor`) |
 | local +0x18, +0x1C in the drop | `Motion::anchor.x` = the drop's time, `anchor.y` = the saved scale (§10) |
 
@@ -205,10 +205,12 @@ the six passengers of wave 5 and for `gc/game`): `taxi_slot_state`,
   becomes `taxi_flight: TaxiFlight` with the type from
   `abilities::taxi_pack`, or 4a declares the type and this unit uses it.
   Recommendation: 4a's field, this unit's type. Planned so.
+  **Answered (2026-11-18, P4-01):** 4a's `BodyState::unknown_taxi_block` becomes `taxi_flight: TaxiFlight` with this unit's type (part A's plan).
 - **Q-4c6-23. Facades of 4c-1 the passengers need** (names):
   `func_8008FCC8`, `func_800905C4` (the main player's taxi checks),
   `func_80090010` (the main player's yaw: 4c-1's `main_player_yaw` if so
   named).
+  **Answered (2026-11-18, P4-09):** 4c-1's names: `func_8008FCC8` `main_player_attack_on`, `func_800905C4` `main_player_interrupt_48`, `func_80090010` `main_player_yaw`.
 
 ## 12. Checks
 

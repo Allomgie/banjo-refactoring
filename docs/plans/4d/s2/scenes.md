@@ -1,9 +1,10 @@
 # Plan: rides, talking, waiting and the split-up — `actors::player::states::{ride, talk, silo_wait, jiggy_dance, timeout, split_up}` (S2 unit 6; from `bs/ride.c`, `bs/talk.c`, `bs/silowait.c`, `bs/jig.c`, `bs/timeout.c`, `bs/splitup.c`; decomp dd255b2)
 
 The group's progress note, cut and questions are in `crouch_cluster.md`
-(U1). Byte views and handles: Q-4dS2-1 (a), Q-4dS2-2 (a); ROM tables'
-types: Q-4dS2-9 (U3); interrupt codes: Q-4dS2-7 (U2); flag names:
-Q-4dS2-12 (U4).
+(U1). Byte views and handles: Q-4dS2-1 (P1-02: 4c-3's
+`StateScratch::byte` / `set_byte`), Q-4dS2-2 (a) (P2-146); ROM tables'
+types: Q-4dS2-9 (U3, P2-147); interrupt codes: Q-4dS2-7 (U2, P1-04); flag
+names: Q-4dS2-12 (U4, P1-05). All answered 2026-11-18.
 
 ## 1. Summary
 
@@ -201,7 +202,7 @@ a `find` over T1 and one `if`; C9 (24) a `match`.
 | N2 the states | U1 §8 N6: `RIDE` 0x7C, `RIDE_SCRIPTED` 0x12A, `RIDE_HAND_CART` 0xB7, `RIDE_FLYING_SAUCER` 0x12B, `TALK` 0x3C, `SILO_WAIT` 0x42, `JIGGY_DANCE_HELD` 0x44, `JIGGY_DANCE` 0x34, `TIMEOUT` 0x53, `TIMEOUT_WAIT` 0x0D, `SPLIT_UP_BANJO` 0xB9, `SPLIT_UP_KAZOOIE` 0xBA, `SPLIT_UP_HANDOVER` 0xB8, `SPLIT_UP_RECOIL_FORWARD` 0x69, `SPLIT_UP_RECOIL_BACK` 0x6A | preferred |
 | N3 T1's fields | `loops`, `waits`, `pose` (the decomp's `unk_8`, `unk_9`, `unk_A`) | preferred |
 | N4 interrupt codes 8, 0x26, 0x28, 0x4B, 0x90, T1's 0x74 to 0x7A | 4c-3's `InterruptId` (Q-4dS2-7) | preferred |
-| N5 flags 0x07, 0x0F, 0x1A, 0x24, 0x2E | 4c-2's `PlayerFlagId` (Q-4dS2-12; raw until named) | preferred |
+| N5 flags 0x07, 0x0F, 0x1A, 0x24, 0x2E | 4c-2's `PlayerFlagId`, declared by 4c-2 with S2's (P) names (Q-4dS2-12, P1-05) | preferred |
 
 ## 9. For the specification and the adapter
 

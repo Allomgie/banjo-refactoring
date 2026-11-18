@@ -38,17 +38,17 @@ tables from the ROM (T4).
 | C2 | `func_80800110_chchuffy` (wave 5 chuffy) | r `station_flags` | 4b-1 `current_map`; C1; 4b `progress_flag` | none | the halfword flags | O5: the search is one of 0, 1, 4 (the callers in `ch/uffy.c` pass only these literals); another value reads an undefined index in the original | `None` for -1 (O4) |
 | C3 | `func_808001DC_chchuffy` (wave 5) | w flags | `current_map`; C1; `set_progress_flag`, `clear_progress_flag` | none | – | – | – |
 | C4 | `func_80800264_chchuffy` (wave 5) | – | `current_map`; C1; `progress_flag` | none | – | – | – |
-| C5 | `func_80800000_chchuffycont` (C6, C7, C10) | r/w the actor's state; the actor's block 1 (the menu) | L4 `destroy_option_menu`, `create_option_menu` (hook `message_option_owner`, strings 0x184B), T18's `set_option_count`, `set_word_04`, `set_mode`, `set_layout`, `set_float_18`, `start`, the missing `_gcnewoption_entrypoint_40` (Q-4dL8-21); C9, C29, C30; 4c `set_main_player_control_lock`; 4a `set_target_classes`, the state setter `func_80102424`; 4a talk `start_dialog` | none | the option count `min(count, 5)` (the original's `>= 6 ? 5`) | `state` one of `ControlsState` (the callers' literals) | – |
-| C6 | `func_808001F8_chchuffycont` (the descriptor's message hook) | w the talk request (lifecycle bit 19) | 4a `MessageReplies::pointer`; C5, C11, C29 | none | the argument's halves: high the option's value, low the menu's reply | messages 0x91, 0x20, 0x2E; others 0 | the pointer is the menu of block 1 |
+| C5 | `func_80800000_chchuffycont` (C6, C7, C10) | r/w the actor's state; the actor's block 1 (the menu) | L4 `destroy_option_menu`, `create_option_menu` (hook `message_option_owner`, strings 0x184B), T18's `set_option_count`, `set_word_04`, `set_mode`, `set_layout`, `set_float_18`, `start`, `set_box_layout` (`_gcnewoption_entrypoint_40`; Q-4dL8-21, P3-16); C9, C29, C30; 4c `set_main_player_control_lock`; 4a `set_target_classes`, the state setter `func_80102424`; 4a talk `start_dialog` | none | the option count `min(count, 5)` (the original's `>= 6 ? 5`) | `state` one of `ControlsState` (the callers' literals) | – |
+| C6 | `func_808001F8_chchuffycont` (the descriptor's message hook) | w the talk request (lifecycle bit 19) | 4a `MessageReplies::pointer`; C5, C11, C29 | none | 0x20's argument as `(index, OptionEvent)`: the high half the option index, the low half L4's event (Q-4dL4-6, P2-139) | messages 0x91, 0x20, 0x2E; others 0 | the pointer is the menu of block 1 |
 | C7 | `func_808002C4_chchuffycont` (update) | r/w flags 0x66D; the talk request; behaviour bit 30 | C15; 4b progress; 4a `player_within(position, 250)`, `talk_button(Some(position), 100, 0)`, talk `start_dialog` (no camera target, Q-4dL8-19); C5, C30; L4 `update_option_menu` | none | – | – | – |
 | C8 | `func_80800440_chchuffycont` (first update) | w the scale (+0x38) | `set_target_classes` | none | – | – | – |
-| C9, C29 | `func_8080046C_chchuffycont`, `func_80800494_chchuffycont` (C5, C6) | the menu | L4 `set_option_menu_title(0x42)`; C12; `set_option_value`, `set_option_text` | none | the value `index + 10` as a halfword | – | C9 [D] no result |
+| C9, C29 | `func_8080046C_chchuffycont`, `func_80800494_chchuffycont` (C5, C6) | the menu | L4 `set_title_portrait(0x42)` (L4's name for ep32); C12; `set_option_value`, `set_option_text` | none | the value `index + 10` as a halfword | – | C9 [D] no result |
 | C10 | `func_80800540_chchuffycont` (C11) | r `stations`; w flags | `progress_flag`, `set_progress_flag`; C5; L2 `reset_cutscene_director`, `set_cutscene_map`, `set_cutscene_return_map(0xD0)`, `set_cutscene_id(0x6F)`, `request_cutscene_map` | **G1** | – | `station` 0..7 | – |
 | C11 | `func_80800620_chchuffycont` (C6) | – | C12, C10 | none | – | any selection | – |
 | C12, C30 | `func_808006A4_chchuffycont`, `func_8080070C_chchuffycont` | r `stations` | `progress_flag` | none | unlock -1: always | `station` 0..7 | – |
 | C13 | `func_80800768_chchuffycont` (draw hook) | the menu | 4b-1 `current_draw_layer`; L4 `draw_option_menu`; 4a standard draw (`func_80101870`) | none | – | – | – |
 | C14, C31 | `_chchuffycont_entrypoint_0`, `_1` (U7: conditions 1, 2) | r `stations`; w flag 0x66B | `current_map`, `progress_flag`, `store_progress_flag`; 4b-1 `reload_level_on_next_warp`, `set_keep_level`, `current_level`; L7 `map_level` | **G2, G3** | – | – | O6: the target or `None` |
-| C15 | `func_80800A7C_chchuffycont` (C7) | r `engine_sound_position`, `engine_sound` | `_subaddieaudioloop_entrypoint_4` (Q-4dL8-16 (b)) | none | – | – | – |
+| C15 | `func_80800A7C_chchuffycont` (C7) | r `engine_sound_position`, `engine_sound` | `_subaddieaudioloop_entrypoint_4`: 4a group 1's `kit::audio::update_loop_sound` (F25; Q-4dL8-16 (b), P1-16) | none | – | – | – |
 | C16 | `_chchuffycont_entrypoint_2` (the kinds' registry) | – | – (the descriptor: update C7, alternative update 4a's `func_80105834`, draw C13, first update C8, spawn 4a's `construct_actor`, message C6) | none | – | – | the descriptor's data words: ROM content by symbol (O14) |
 | C17 | `_chchuffycont_entrypoint_3` (4d F14 `chuffy_level`; `subsystems::ui::pause_menu`) | r `stations` | `progress_flag`; `map_level` | **G1** | – | – | [D] declared `void`: the value is `map_level`'s |
 | C18 | `func_80800000_chtimetable` (C19) | – | L7 `first_prop_with_id_near(0x51F + index, position)`; 4a `gspropctrl` position | **G4** | – | `index` 0, 1 | – |
@@ -87,6 +87,11 @@ then the talk button) are the original's. O8: none.
   seven; rows 7 to 10 are the board's dialog camera and its descriptor.
   The port panics on reaching row 7 (a map without a board row; no here
   flag set). Reachability unknown; glitch candidates.
+
+Domain (the case checks, Q-4dL8-5, P1-22): G4 unsettled (the maps'
+node props 0x51F and 0x520; one check of the maps that hold them would
+settle it); G1 to G3 and G5 unsettled (the station here flags at run
+time; a play test or a trace of every flag writer would settle them).
 
 ## 3. State (ids T)
 
@@ -201,10 +206,10 @@ lines (F5 and F26 are the longest, about 45 each).
   `MENU`: the count of reachable stations, the menu in block 1, the
   main player's control lock 2, the option count (at most 5), the word
   +0x04 the full count, mode 0, F9, the layout (0, 1, 3, 4.0), the
-  colours (0x41, 0x22, 0x20, 0.8, 1.0; Q-4dL8-21), the float +0x18 0.1,
+  box layout (0x41, 0x22, 0x20, 0.8, 1.0; Q-4dL8-21, P3-16), the float +0x18 0.1,
   start, the target classes 10.
-- **F6.** 0x91: the talk request. 0x20: the reply's low half 3: F11 with
-  the high half, then `IDLE`; 0: F29; 2: `IDLE`. 0x2E: `IDLE`. Others: 0.
+- **F6.** 0x91: the talk request. 0x20 (`(index, OptionEvent)`, P2-139):
+  event 3: F11 with the index, then `IDLE`; 0: F29; 2: `IDLE`. 0x2E: `IDLE`. Others: 0.
 - **F7.** F15 first. `IDLE`: flags 0x66D and 0x86 clear and the player
   within 250: line 0xFAC without a camera target, flag 0x66D set. With
   the talk request and the talk button (100): flag 0x86 clear: talking
@@ -293,15 +298,19 @@ lines (F5 and F26 are the longest, about 45 each).
   is not in T18: proposed `OptionMenu::set_colours(&mut self, first: i32,
   second: i32, third: i32, fourth: f32, fifth: f32)` (L4 names the
   fields).
+  **Settled (2026-11-18, P3-16):** L4, the owner, read the fields: ep40 is `OptionMenu::set_box_layout(x, y, spacing, scale, open_extent)`, not `set_colours`.
 - **Q-4dL8-22 (against stage F / ARCHITECTURE §4.9).** F1 needs a
   big-endian halfword at a byte offset of the ROM: proposed
   `RomSource::halfword(offset: u32) -> u16` through the world.
+  **Answered (2026-11-18, P2-17):** accepted: `RomSource::halfword(offset) -> u16` (ARCHITECTURE §4.9).
 - **Q-4dL8-16 (up-calls, continued).** (b) `_subaddieaudioloop_entrypoint_4`:
   the mapping gives it to 4a's `kit::audio`, the interface's table of
   wave-5 callees to `actors::enemies::gargoyle`; which owner, and its
   name.
+  **Answered (2026-11-18, P1-16):** the audio loop goes to its mapped owner, 4a's `kit::audio`, not to the gargoyle; the call stays one per callee module (no `TransitUpcalls`; `warps.md` §11).
 - **Q-4dL8-19 (continued).** 4a's talk `start_dialog` with
   `camera_target: Option<&Vec3>` (F7's first-visit line passes none).
+  **Answered (2026-11-18, P2-57):** `camera_target: Option<&Vec3>`; the original tests it for null.
 - **Note for wave 5 (`actors::npc::chuffy`).** It passes
   `station_index(Destination)` to `station_map` without a test; for
   `None` the original reads before the table (a G row of that caller).

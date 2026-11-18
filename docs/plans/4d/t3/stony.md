@@ -38,6 +38,17 @@
 >   Open questions Q-4dT3-1 to -14 (group: §11 here; units: their §11).
 >   Not done: nothing of the scope; see the final report for what could
 >   not be checked.
+> - **Answers applied (2026-11-18):** Q-4dT3-1 (P1-02, against the planner: G2's
+>   views call `StateScratch::byte`/`set_byte`), -2 (P4-08), -3 and -11 (P1-04),
+>   -4 (P1-05, against the planner for flag 0x20: `ATTACK_ACTIVE`), -5 (P2-156),
+>   -6 (P2-36), -7 (P1-22, with the case check), -8 (P3-26), -9 (P4-05), -10
+>   (P3-17), -12 (P2-124), -13 (P4-12), -14 (P2-18). Open: none.
+> - **Round 2 (2026-11-18):** part A's requests: `MapOptions` bit 6 is T2's
+>   `DEATHMATCH` (`submarine_states.md` C9, C13, N4, §10; crate `submarine/states.rs`),
+>   the bone overrides through 4a's existing `ModelRenderWorld` methods (P2-36;
+>   `trex.md` §5, §11, `submarine_component.md` C13, §5); part B's: the anchor 5 and
+>   `PlayerModel::shown_in_own_view` (P4-12; `submarine_component.md` C9, §5, §11); the
+>   crate's interface copies (`src/iface`) brought to the interface's new forms. Open: none.
 
 ## 1. Summary
 
@@ -68,8 +79,10 @@ method or a block method of 4c; no state calls another's hook.
   of the trex, the golden goliath) has no `&mut` view: a byte inside the
   word `words[0]` cannot be borrowed. Planned as a pair `fn
   <state>_<byte>(scratch: &StateScratch) -> u8` and `fn
-  set_<state>_<byte>(scratch: &mut StateScratch, value: u8)`, the byte
-  taken big-endian from its word (+0x15C is the word's top byte).
+  set_<state>_<byte>(scratch: &mut StateScratch, value: u8)`, each one
+  line over 4c-3's `StateScratch::byte(index)` / `set_byte(index, value)`,
+  the index counted from +0x15C (+0x160 is index 4); the byte order lives
+  in 4c-3 only (Q-4dT3-1, P1-02; the per-family form in §10).
 - **G3 (fixed) [D].** A K&R call that passes a float as its bit pattern
   (`0x3F800000` as an `int`) passes the float the pattern stands for:
   under o32 the callee's float after a pointer argument is read from the
@@ -125,12 +138,12 @@ no wrap, no random draw of their own (the callees draw; they are stubs).
 | C9 | `_8`, `_9`, `_10` (drone) | – | C2 [G4] then `drone_enter`; `drone_update`; C1 [G4] then `drone_exit` | – | – |
 | C10 | `_12`, `_13`, `_14`, `func_808008CC` (fall) | word 0 | setter: 1 the controller (start 0.6364 …), modes; 2 end and duration; 3 `refresh_footsteps`, target speed 0; word := phase after; `_13`: C2 [G4], word := 1, setter 1; `_14`: C3, `align_to_floor(false)`, phases (`about_to_land(0x82)`, `is_stable`, `is_stopped`), stable → C6 | phase 0 to 3 | – |
 | C11 | `_16`, `_17`, `_18`, `func_80800B38` (jump) | word 0 | setter: 0 target speed 0, `reset_gravity`; 1 attach event 3, the controller, modes, stick angle → ideal yaw (only for a distance not 0), target yaw, C3, velocity, vertical velocity 576, gravity -1200, `play_hop_cycle(1.35, 1.45)`; 2, 3 end and duration; 4 `refresh_footsteps`; `_18`: C3, A released and vertical velocity > 0 → `reset_gravity`, phases, C6 | phase 0 to 4 | – |
-| C12 | `_20`, `_21`, `_22` (walk) | – | `_20`: C2, `play_loop_smooth_from(0x62, 0.8, 0.4)`, modes, `set_speed_range(30, 400, 1.0, 0.45)`, blink sequence idle; `_21`: `align_to_floor`, C3, `step_at_frame(0.1, 4)`, `step_at_frame(0.6, 3)`, zone 0 and `slower_than(1.0)` → idle, `first_person_requested` → `drone_state(Slide)`, `is_falling_far` → fall, C5 → jump, B pressed → dash, Z just released → attach event 1 with `state_frames(Z, 1)`; `_22`: C1 [G4], `stop_sequence` | – | – |
+| C12 | `_20`, `_21`, `_22` (walk) | – | `_20`: C2, `play_loop_smooth_from(0x62, 0.8, 0.4)`, modes, `set_speed_range(30, 400, 1.0, 0.45)`, blink sequence idle; `_21`: `align_to_floor`, C3, `step_at_frame(0.1, 4)`, `step_at_frame(0.6, 3)`, zone 0 and `slower_than(1.0)` → idle, `slip_requested` → `drone_state(Slide)`, `is_falling_far` → fall, C5 → jump, B pressed → dash, Z just released → attach event 1 with `state_frames(Z, 1)`; `_22`: C1 [G4], `stop_sequence` | – | – |
 | C13 | `_24`, `_25`, `_26` (spin-out) | – | `end_spin_out` [G4] then C1; C2 [G4], attach event 3, `start_spin_out(99, 1.8 (G3), 2, 0)`; `spin_out_step == 2` → idle | the step's result raw | – |
 | C14 | `_28`, `_29`, `_30` (knockback) | – | `end_knockback` [G4] then C1; C2 [G4], attach event 3, `start_knockback(2)`, `play_knockback_animation(0x122, G3)`; `knocked_into_air` → C3; `knockback_done` → idle | – | – |
 | C15 | `_32`, `_33`, `_34` (rest) | – | `leave_rest` [G4] then C1; C2 [G4], `enter_rest`; `update_rest` → `state_after_rest` | – | – |
 | C16 | `_36`, `_37`, `_38` (kicked) | – | C1 [G4]; C2, `play_loop_smooth(0x63, 6.1)`, modes, target speed 0, step timer 1 := 3.0 (G3); `remap_clamped(timer 1, 0, 3, 30, 800)`, `* frame_time`, ideal yaw += it, `apply_ideal`, `count_down(1)` → idle | timer 1 at 0, 3 and between | – |
-| C17 | `_40`, `_41`, `_42` (idle) | – | `_40`: C1 [G4], `stop_sequence`; `_41`: C2, `play_loop_smooth(0x63, 6.1)`, modes, target speed 0, blink sequence idle; `_42`: `is_falling_far` → fall, C6, `first_person_requested` → `drone_state(Slide)`, B pressed → dash, Z just released → attach event 1, `wants(EnterFirstPerson)` → `drone_state(Look)`, `set_state(state_from_flags(next))` | – | – |
+| C17 | `_40`, `_41`, `_42` (idle) | – | `_40`: C1 [G4], `stop_sequence`; `_41`: C2, `play_loop_smooth(0x63, 6.1)`, modes, target speed 0, blink sequence idle; `_42`: `is_falling_far` → fall, C6, `slip_requested` → `drone_state(Slide)`, B pressed → dash, Z just released → attach event 1, `wants(EnterFirstPerson)` → `drone_state(Look)`, `set_state(state_from_flags(next))` | – | – |
 | C18 | `_3`, `_7`, `_11`, `_15`, `_19`, `_23`, `_27`, `_31`, `_35`, `_39`, `_43` (getters; the state table through `state_hook`) | – | – | `script` 0 to 3 (4c T7, closed) | `Call::address_of` per script (Q-4d-3) |
 
 Exceptions: none to O6, O7, O8. **O7 checked** for C3 as a helper of
@@ -146,11 +159,15 @@ original's and costs nothing).
 | `player->unk15C.word` (+0x15C) | the state's scratch (4c T30) | views T2 |
 | `player->unk16C` (+0x16C) | the state's scratch | view T3 |
 | `D_80801630` … `D_808016D0` (eleven tables of four function addresses) | a table of functions | the getters' `match` (R-hook, 4d §4.1); no data |
-| the player flag 0x20 | 4c-2's flag word | `PlayerFlagId::BARGING` (P; Q-4dT3-4) |
-| the game flag 0x65A | 4b's progress flags | `GameFlag` constant `KICKBALL_NO_JUMP` (P; Q-4dT3-4) in this module |
+| the player flag 0x20 | 4c-2's flag word | `PlayerFlagId::ATTACK_ACTIVE` (P), declared by 4c-2 (Q-4dT3-4, P1-05: the decomp's meaning; set by the beak barge and the stony's dash) |
+| the game flag 0x65A | 4b's progress flags | `GameFlag::KICKBALL_NO_JUMP` (P), declared by 4b-4 (Q-4dT3-4, P1-05) |
 
 No global, no static, no state memory (Q-4d-7: the family allocates none;
-checked: no call of `_bastatemem_entrypoint_0` in the TU).
+checked: no call of `_bastatemem_entrypoint_0` in the TU). For the whole group
+(2026-11-18): the two pointers +0x188 and +0x18C are touched only by `bs/drone/xform.c`,
+`bs/drone/vanish.c`, `bs/bfly.c`, `bs/kaz/fly.c`, `bs/van.c`, `bs/firstp.c` and the
+allocation, free and clear in `ba/statemem.c`, `ba/dronemem.c`, `core2/1E72180.c`; no T3
+TU among them, so no T3 unit reads a family memory (no glitch candidate).
 
 ## 4. Types (ids T…)
 
@@ -246,7 +263,7 @@ does not list yet, a demand on that group, Q-4dT3-2):
 | `bastick_getAngleRelativeToBanjo` | `PlayerInputWorld::stick_angle_in_view` | 4 |
 | `_baattach_entrypoint_1` | `PlayerAttach::is_attached()` | 1 |
 | `_baattach_entrypoint_6` | `LifecycleWorld::send_attach_event(player, event, a, b)` (R-up; 4c-2 F17) | 4 |
-| `func_8008DE24`, `player_isStable`, `func_8008DF8C`, `func_8008DD04`, `func_8008E148` | `Player::on_material_e00`, `is_stable`, `about_to_land(0x82)`, `is_falling_far`, `first_person_requested` | 2 |
+| `func_8008DE24`, `player_isStable`, `func_8008DF8C`, `func_8008DD04`, `func_8008E148` | `Player::on_material_e00`, `is_stable`, `about_to_land(0x82)`, `is_falling_far`, `slip_requested` | 2 |
 | `bakey_pressed`, `bakey_released`, `bakey_newlyReleased`, `bakey_func_80091940` | `Buttons::pressed`, `released`, `just_released`, `state_frames` (4c-2 F6, F7) | 1 |
 | `bainput_should_enter_first_person` | `PlayerInputWorld::wants(player, Intent::EnterFirstPerson)` | 4 |
 | `_badrone_entrypoint_24`, `_25` | `StateMachineWorld::drone_state(player, DroneRequest::Look / Slide)` | 4 |
@@ -307,8 +324,8 @@ no store between).
 | N2 | the module's vocabulary | **dash** (the B charge, `func_80800194`), **kicked** (the 3-second spin of 0xB5), **kick the ball** (Z let go: the attach event 1), **phase** (the first scratch word) |
 | N3 | `func_808000CC` | `apply_stick_speed` |
 | N4 | `func_808003B8`, `func_808003F4` | `jump_requested`, `ground_next_state` |
-| N5 | flag 0x20, game flag 0x65A | `PlayerFlagId::BARGING` (P), `KICKBALL_NO_JUMP` (P) (Q-4dT3-4) |
-| N6 | attach events 1, 3 | `ATTACH_KICK` 1, `ATTACH_RESET` 3: constants of this module until 4c-2 names them (its open question "event codes are not named"; Q-4dT3-4) |
+| N5 | flag 0x20, game flag 0x65A | `PlayerFlagId::ATTACK_ACTIVE` (P, 4c-2), `GameFlag::KICKBALL_NO_JUMP` (P, 4b-4) (Q-4dT3-4, P1-05) |
+| N6 | attach events 1, 3 | `ATTACH_KICK` 1, `ATTACH_RESET` 3 (P), declared by 4c-2 with its attach events (Q-4dT3-4, P1-05) |
 
 ## 9. For the specification and the adapter
 
@@ -344,6 +361,10 @@ no store between).
 - **Passing `0x3F666600` as `0.9`:** not the same float (G3).
 - **`ground_next_state` merged with the S-groups' `stand_next_state`:**
   different tests (the stony's jump is blocked by a game flag).
+- **G2's per-family byte views, big-endian in the word** (the planner's
+  Q-4dT3-1 (a)): rejected by P1-02 (4c-3's `byte` / `set_byte`).
+- **`BARGING` for flag 0x20** (the planner's Q-4dT3-4): rejected by P1-05
+  (`ATTACK_ACTIVE`: two attacks write it).
 
 ## 11. Open questions (ids Q-4dT3-…)
 
@@ -359,6 +380,7 @@ Questions of the whole group are here; the other plans refer to them.
   name them; (c) `StateScratch` as `[u8; 0x1C]` with typed accessors.
   Recommended: (a) for 4d now, (b) if a second group needs the same.
   Assumed: (a).
+  **Answered (2026-11-18, P1-02):** against the planner: (b): 4c-3 adds `StateScratch::byte(index)` / `set_byte(index, value)` with the byte order written once; G2's views name the bytes through them (four groups need it).
 - **Q-4dT3-2 (demands on 4c, R-up).** Methods the 4c group plans name
   and their services traits lack, needed by this group (each unit's §5
   "Calls" marks them): 4c-2 `LifecycleWorld::send_attach_event(player,
@@ -370,8 +392,10 @@ Questions of the whole group are here; the other plans refer to them.
   and `AppearanceWorld::{start_sequence, stop_sequence}`; the further ones
   of U2 to U5 are listed in their §11. Recommended: the owners add them
   as derived by 4c §5.1 (R-outside's naming). Assumed: as written.
+  **Answered (2026-11-18, P4-08):** each 4c owner adds the R-up methods under the proposed names (4c §5.1).
 - **Q-4dT3-3 (to 4c-3).** The state names N1 of each unit (G8).
   Recommended: accept; `STONY_KICKED` stays 4c-3's.
+  **Answered (2026-11-18, P1-04):** the N1 names accepted as (P); into 4c-3's block with the group's first ported unit; `STONY_KICKED` stays 4c-3's.
 - **Q-4dT3-4. Provisional names of flags and events** (N5, N6): the
   player flag 0x20 (written by the beak barge (S2) and the stony's dash,
   read by 4c-6's attack classifier as the barge's attack): `BARGING`;
@@ -380,10 +404,12 @@ Questions of the whole group are here; the other plans refer to them.
   1 and 3: `ATTACH_KICK`, `ATTACH_RESET`. Options: the names here, or the
   owners' (S2 for 0x20, 4b/wave 5 for 0x65A, 4c-2 for the events).
   Recommended: these names as provisional, the owners confirm.
+  **Answered (2026-11-18, P1-05):** the owners declare the constants with these names as (P), except flag 0x20, which is `ATTACK_ACTIVE` (the decomp's meaning; two attacks write it): 4c-2 the flag and the attach events, 4b-4 `GameFlag::KICKBALL_NO_JUMP`.
 - **Q-4dT3-5 (domain, O5).** The getters' `script` is `StateScript`
   (closed, 4c T7); the phase setters take the enums (only this module
   calls them, with literals). No narrowing of a data-driven value.
   Recommended: accept.
+  **Answered (2026-11-18, P2-156):** accepted.
 
 ## 12. Checks
 

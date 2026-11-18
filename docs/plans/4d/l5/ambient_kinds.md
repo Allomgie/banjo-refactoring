@@ -247,6 +247,10 @@ stays whole.
   number at 50/51; C38's distance at 5000 and the units; C40's ±1700.
 - Unit tests only: the descriptors; `ZoneCondition`'s mapping per row
   (the adapter compares the ROM's pointers with the enum).
+- DEVIATIONS (Q-4dL5-18, P1-23): C38 passes the waterfall's cull radius
+  to the sphere test as its bit pattern converted to a number, so the
+  view test always passes within the 5000 distance. Reproduced, a glitch
+  candidate (performance only, nothing visible).
 
 ## 10. Considered and rejected
 
@@ -264,7 +268,8 @@ stays whole.
   passed to the sphere test as its bit pattern converted to a number (a
   value near 10^9), so the view test always passes within the 5000
   distance. Recommended: reproduce (G), a DEVIATIONS row; a glitch
-  candidate (performance only, nothing visible). Assumed: so.
+  candidate (performance only, nothing visible).
+  **Answered (2026-11-18, P1-23):** reproduce, with the G row (a DEVIATIONS row, a glitch candidate; §9); no fix.
 - **Q-4dL5-19 (against 4a g2, L1). Kind-owned actor bits and fields.**
   Lifecycle bit 20 is used per kind (the halo's drawn, unit 7; the floor
   smoke's sound; the waterfall's "no drops"; L9's "shattered"), bit 19
@@ -273,11 +278,13 @@ stays whole.
   the drips rewrite the instance number. Recommended: neutral views on
   4a's flag types (`kind_bit_19`, `kind_bit_20`, `territory_bit_0`), each
   kind naming its use in a local accessor; `target_yaw`'s bits through
-  `to_bits`; a setter for the instance number. Assumed: so.
+  `to_bits`; a setter for the instance number.
+  **Settled (2026-11-18, P3-19):** §E, Q-5c6-7 (a): 4a's neutral accessor per storage field (lifecycle bit 20 is `kind_latch`; bit 19, the territory bit and `target_yaw`'s word likewise neutral), each kind wrapping it in a private view, and a setter for the instance number.
 - **Q-4dL5-20 (against 5-0 §5.3). The appear effect's names**
   (`appear_effect`, `appear_effect_now`) and the target as `ActorIndex`
   (the C reads the marker word from the actor; the callers pass actors).
-  Recommended as planned. Assumed: so.
+  Recommended as planned.
+  **Answered (2026-11-18, P2-167):** L5's names `appear_effect` and `appear_effect_now` in 5-0 §5.3, with the target as `ActorIndex`.
 
 ## 12. Checks
 

@@ -113,7 +113,7 @@ One file, `actors/player/states/kazooie/wading_boots.rs`, using
 ## 11. Open questions
 
 None of its own (Q-4dS3-2, Q-4dS3-5 and Q-4dS3-11 apply through the shared
-helpers).
+helpers; answered 2026-11-18 by P1-05, P1-02 and P1-07).
 
 ## 12. Checks
 

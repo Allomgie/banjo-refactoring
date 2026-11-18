@@ -57,7 +57,12 @@ so a third push copies the zones onto themselves and a pop at count 3
 copies them back: reproduced (no change, the count moves). A fourth push
 (count 3) writes past the block and a pop at count 0 reads past it (the
 count wraps to 255): both panic with unique messages, DEVIATIONS rows,
-glitch candidates (Q-4c2-9).
+glitch candidates (Q-4c2-9, P1-22). The rows state the case check's
+traced domain: the 18 pushes and 18 pops sit in pairs in the enter and
+exit hooks of the state groups, each guarded by a class test on the
+previous or next state, so a visit pushes and pops once and the depth is
+at most 1; not shown for transitions that skip a hook (C only, not walked;
+`CASE_CHECKS_W4.md` Q-4c2-9).
 
 **Intents (`bainput`)**
 
@@ -136,7 +141,7 @@ Declarations: `workers/p4c/g2/src/g2/input.rs`, `traits.rs`.
 | F16 | `bainput_init`, `bainput_update`, `isEnabled`, `enable`, `__isEnabled`, `__enable`, `setDiveCooldown` | `ActionInput::{new, is_enabled, enable, is_armed, arm, set_dive_cooldown}`, `update_intents` | ported | I1–I4 | fixed |
 | F17 | `bainput_func_80097B28`, `_80097B4C` | `holds_r(world, player, frames: u32)` (the trait's `holds_r` is 9) | ported | I7 | fixed |
 | F18 | `bainput_func_80097C7C`, `_80097D28` | `tapped_r(world, player, tap: RTap)` (the trait's door maps 9 and 7, Q-4c2-1) | ported | I8 | fixed |
-| F19 | `_bamotor_entrypoint_0` … `_3` | `rumble(world, player, RumbleRequest)`; the interface's doors `rumble` (ep0) and `rumble_fading` (ep1; its `fade: i32` converted with `f32::from_bits`, the original's reinterpretation) call it until Q-4c2-2 is answered; ep2 and ep3 have no door yet (their callers are 4d's and wave 5's) | merged | M1 | fixed |
+| F19 | `_bamotor_entrypoint_0` … `_3` | `rumble(world, player, RumbleRequest)`, one variant per motor entry: ep0 `Constant`, ep1 `Fading { start, end, duration }` (its three floats are `bt_input`'s `func_800187B4`'s: confirmed, P1-09), ep2 `Forced`, ep3 `Envelope`; `PlayerInputWorld::rumble(player, request)` is the one door, every caller (4c-4, 4c-5, 4d, wave 5) passes the request (P1-09) | merged | M1 | fixed |
 
 Counts: bakey 21 (19 ported, 2 dropped), bastick 23 (22, 1), bainput 32
 (31, 1), motor 4 = 80.
@@ -193,9 +198,9 @@ long; F14's 19 intents are one small private function each and a match.
 
 - A mask field kept beside the locks (two representations of one fact).
 - `wants` as 19 trait methods: the interface fixes the enum.
-- `RumbleRequest` as four free functions: proposed as one (Q-4c2-2); if
-  the author keeps the interface's two methods, the other two requests
-  become two more methods.
+- `RumbleRequest` as four free functions, or the interface's two doors
+  `rumble` and `rumble_fading` (with `fade: i32`): one request type and one
+  door (P1-09).
 
 ## 11. Open questions (ids Q…)
 

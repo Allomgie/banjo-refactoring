@@ -27,7 +27,7 @@ conversions of C7 and C24, unreachable in the game (C24: see O7).
 
 | C | Original (callers) | Reads / writes | Calls | Stop points | Raw values | Argument domain | Adapter | Not observable |
 |---|---|---|---|---|---|---|---|---|
-| C1 | `bavan_entrypoint_1` (C3 `func_808000BC`) | – | `play_voice(HORN_SOUND, 1.0)`; position; 4b `send_to_props_near(pos, HORN_MESSAGE 0x19, slot)` | none | – | – | – | – |
+| C1 | `bavan_entrypoint_1` (C3 `func_808000BC`) | – | `play_voice(HORN_SOUND, 1.0)`; position; 4b-1 `GridWorld::send_message_around(pos, HORN_MESSAGE 0x19, slot)` (P2-36) | none | – | – | – | – |
 | C2 | `bavan_entrypoint_2` (C5 leave) | `engine_source` | `finish_source(engine_source)` (unconditional: a 0 source is passed as it is), source := none | none | the byte as `SourceId` | any, 0 included | – | – |
 | C3 | `bavan_entrypoint_3` (C5 enter) | all fields | steer, target steer, wheel angle, wheel speed := 0; source := `start_source(player, None, ENGINE_SOUND)`; pitch 1.0; `set_positional(source, false)`, `set_fixed_pan(source, 0x40)`, `play_source` | none | – | – | – | – |
 | C4 | `bavan_entrypoint_4`, `_5`, `_6`, `_7` (C9, C14) | `engine_pitch`; `target_steer`; `wheel_speed`; `wheel_angle` | `_5`: `clamp_symmetric(value, 50)` | none | – | any float | – | – |
@@ -75,7 +75,7 @@ trap) — none.
 | +0x174 float | the scratch | `set_unread_float` (written by C5, read nowhere) |
 | step timer 2 (cleared by C5), step timer 3 (the coin interval) | 4c-3 | `StepTimerId` constants of the module |
 | flags 3, 4 | 4c-2 | 4c's names (set by every vehicle-like form) |
-| the coin's `actorData[0..6]` (+0x18 to +0x33) and +0x58 | the actor's local block (4a `local`, Q-4a-3) and `unknown_58` | `CoinState` over `local`; +0x58 named by T1 as the first toucher in 4d (Q-4dT1-9) |
+| the coin's `actorData[0..6]` (+0x18 to +0x33) and +0x58 | the actor's local block (4a `local`, Q-4a-3) and `unknown_58` | `CoinState` over `local`; +0x58 through 4a's neutral accessor of that word, wrapped by the coin's private view `duration` (Q-4dT1-9, P3-19) |
 | `D_80801B90`, `D_80801C40`, `D_80801D0C` (particle scripts), `D_808002F0` (sound script), `D_80800150` (coin sound script), `D_8080015C` (the coin's info record) | ROM content | constants by symbol (G10); the record as `coin_info<W>()` |
 | the ten hook tables | code | getters |
 
@@ -89,7 +89,21 @@ phase 3 hands over only to phase 3 or 4; an interrupt to another state
 stays in class 13 — knockback, bounce, drone, die are class 13 — so the
 memory is present when C24 runs). The panic of C24 marks the case as a
 glitch candidate should the queue run later than assumed (4a's
-deferral timing: Q-4dT1-10).
+deferral timing: Q-4dT1-10). 4a confirmed it from the C (P4-01; part A's
+round 2, `4a/g2/spawn_respawn.md`): the queue runs at the end of the
+frame it was filled in, after the draw; the draw changes no state, so
+the argument holds.
+Places (2026-11-18, `workers/apply/D/memreaders.py`, `reach.py`): the
+release in C5 leave (`overlays/bs/van.c:144`), the hold and its
+initialisation in C5 enter (`:163`, `:165`); the readers C21
+`func_80800E60` (`:493` to `:496`), C22 `func_8080164C` (`:751`, `:766`),
+C23 `func_80801770` (`:777`, `:778`) and `func_80801890` (`:830`,
+`:831`), C24 `bsvan_entrypoint_15` (`:803`, queued at `:829`). The other
+modules call `bs/van.c`'s session (`_0`, `_1`), `_3`, `_8`, `_9` from
+`bs/vanswim.c` (U2: class 13, inside the session), the step callback `_2`
+from 4c-5 (`core2/1E7BFA0.c:25`, `:209`; no memory access) and the getters
+from 4c-3's state table (`core2/1E76360.c`). No reader of another
+family's memory.
 
 ## 4. Types (ids T…)
 
@@ -141,7 +155,7 @@ names; Q-4dT1-11 reports it).
 | F4 | `bavan_entrypoint_4` to `_7` | `VanForm::set_engine_pitch`, `set_target_steer` (clamped), `set_wheel_speed`, `set_wheel_angle` | ported | C4 | fixed |
 | F5 | `bavan_entrypoint_8` | `update_van_form(world, player)` | ported | C5b | fixed |
 | F6 | `bsvan_entrypoint_0`, `_1`, `_3` | `leave_van_session`, `enter_van_session`, `update_van_session` (pub: U2) | ported | C5, C9 | fixed |
-| F7 | `bsvan_entrypoint_2` | `spawn_van_step_dust`; `TransformationsWorld::spawn_van_landing_dust` forwards (rename asked, Q-4dT1-6) | ported | C6 | fixed |
+| F7 | `bsvan_entrypoint_2` | `spawn_van_step_dust`; `TransformationsWorld::spawn_van_step_dust` forwards (Q-4dT1-6, P1-11) | ported | C6 | fixed |
 | F8 | `func_8080032C` | `puff_exhaust` | ported | C7 | fixed |
 | F9 | `func_80800000`, `func_80800064`, `func_808000BC` | `apply_stick_speed`, `ground_next_state`, `honk_on_request` | ported | C8, C11, C12 | fixed |
 | F10 | `func_808004F8`, `_80800520`, `_808005E4`, `bsvan_entrypoint_4` | `die_exit`, `die_enter`, `die_update`, `die_hook` | ported | C15 | fixed |
@@ -166,7 +180,7 @@ dropped 1 (F1).
 
 | Original | Rust | Level |
 |---|---|---|
-| `func_801013A8` | 4b `send_to_props_near(position, message, argument)` (4a interface: stage F's caller deferred to 4b; R-up, Q-4dT1-7) | 4 |
+| `func_801013A8` | 4b-1 `GridWorld::send_message_around(position, message, argument) -> i32` (`world::spatial`; stage F's caller deferred to 4b; R-up, Q-4dT1-7, P2-36) | 4 |
 | `func_800C368C`, `func_800C334C`, `func_800C3BDC`, `func_800C31DC` | `SoundWorld::set_positional`, `set_fixed_pan`, `play_source`, `set_source_pitch` (4a group 1; the first two R-up) | 4 |
 | `func_80092AD8`, `func_800E0AF0`, `func_800E0AFC` | `PlayerModel::model_bone_overrides` (4c-5 F9); `BoneOverrides::set_weight`, `add` (`bt_render::model`) | 1 / lib |
 | `func_80092C90` | `PlayerModel::model_point_by_number` (4c-5 F5) | 1 |
@@ -174,7 +188,7 @@ dropped 1 (F1).
 | `func_8009590C`, `func_8008CA30`, `func_8008B10C` | `PlayerCollision::set_probe_top`; `PlayerAnimation::set_animation_speed`; `set_animation_timer` (4c-5) | 1 |
 | `func_8009DE38`, `func_8009DF18`, `func_8009D820` | `play_voice`, `play_voice_with_volume`, `play_random_cry` (R-up, 4c-5) | 4 |
 | `_bastatemem_entrypoint_0`, `_1` | `state_memory = Some(StateMemory::Van(..))` / `None` (4d §5.3 case 3) | 1 |
-| `func_8008E124`, `func_8008E148` | `Player::is_locked`, `first_person_requested` | 2 |
+| `func_8008E124`, `func_8008E148` | `Player::is_locked`, `slip_requested` | 2 |
 | `func_800F53D0` | `Players::get(slot)` | 1 |
 | `_chbaddiesetup_entrypoint_1` | 4a `DeferredWorld::defer(hook, &[slot])` | 4 |
 | `_chfaircoinbox_entrypoint_0`, `_1` | wave 5 `CoinBoxWorld` (`interactables::coin_box`; R-outside) | 4 |
@@ -245,6 +259,8 @@ dropped 1 (F1).
   the box returns it.
 - **`coins_left` as `u32`:** the C tests "not zero" after a decrement of a
   signed word from the box; `i32` with a wrapping decrement keeps both.
+- **`kind_float` (P) as T1's name of the actor's +0x58** (the planner's
+  Q-4dT1-9): replaced by 4a's neutral accessor (P3-19, §E Q-5c6-7 (a)).
 
 ## 11. Open questions
 
@@ -257,23 +273,30 @@ dropped 1 (F1).
   every footstep event of the form, not on landings. Recommended: rename
   the two to `spawn_van_step_dust`, `spawn_washer_step_dust`; 4c-5 uses
   the interface's trait and names. Assumed: the rename.
+  **Answered (2026-11-18, P1-11):** renamed `spawn_van_step_dust` and `spawn_washer_step_dust` on `TransformationsWorld`; 4c-5 uses that trait and these names.
 - **Q-4dT1-7 (to 4b).** `func_801013A8` (the horn's send to the props
   near a point): no 4b plan row found by T1; stage F deferred it to 4b.
   Recommended: 4b names it (`send_to_props_near`).
+  **Answered (2026-11-18, P2-36):** T3's name and signature in 4b-1's `world::spatial`: `GridWorld::send_message_around(position, message, argument) -> i32` (C1, the calls table).
 - **Q-4dT1-9 (to 4a group 1/2).** The coin uses the actor's +0x58 (4a
   `unknown_58`, "first toucher") as its flight duration. Recommended: a
   neutral name for a kind's spare float (`kind_float`), the coin's view
   names it duration; assumed: T1 names it `kind_float` (P).
+  **Settled (2026-11-18, P3-19):** covered by §E Q-5c6-7 (a): +0x58 is 4a's neutral accessor of that word, wrapped by the coin's private view; T1's `kind_float` (P) goes (§10).
 - **Q-4dT1-10 (to 4a group 2).** When the deferred queue runs relative to
   the state machine's update (same frame assumed in §3).
+  **Answered (2026-11-18, P4-01):** 4a is asked to confirm T1's timing assumption (the deferred queue in the same frame); the plan keeps it.
+  Confirmed by 4a (part A, round 2): the queue runs at the end of the frame it was filled in, after the draw (`4a/g2/spawn_respawn.md`); §3's argument holds.
 - **Q-4dT1-11 (report, interface T8/T15).** `VanForm::engine_source` as
   `Option<SourceId>`, `VanMemory` named `coin_box`, `target`,
   `coins_left` with types `Option<MarkerId>`, `Vec3`, `i32`. Recommended:
   accept.
+  **Answered (2026-11-18, P2-122):** accepted: `engine_source: Option<SourceId>`, `coin_box`, `target`, `coins_left`.
 - **Q-4dT1-12 (to wave 5).** `CoinBoxWorld` (`chfaircoinbox_entrypoint_0`
   returns the count and the target; `_1` is told the van is done);
   interrupt 0x46 sent by the box with its marker. Recommended: wave 5's
   coin box plans against this.
+  **Answered (2026-11-18, P2-169):** wave 5 plans `CoinBoxWorld` and interrupt 0x46 against this (R-up).
 
 ## 12. Checks
 

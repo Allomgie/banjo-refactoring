@@ -34,6 +34,14 @@
   with `[heap]`, I11 compares every allocation and free. The crate is
   unchanged (every question is assumed answered by its runner option).
 - **Next:** nothing in scope; the final answer to the coordinator.
+- **Answers applied (2026-11-18):** Q-4dL4-1 to -35, all (P1-15, P2-109,
+  P3-16, P3-20, P2-139, P2-166, P3-15, P2-54, P2-01, P3-01, P4-07,
+  P1-17, P4-03, P4-15, P4-18, P4-04, P2-130, P1-01 with Q-4dL4-30 (b));
+  every §9 now uses the runner steps I20 to I27. The crate: F7
+  `show_intro_text` takes `placement: IntroPlacement` (P2-109); the rest
+  already took the recommended options. Open: none. Round 2
+  (2026-11-18): the code chamber's subgame is 5c-6's `SubGame`
+  (`cheats.md`, crate).
 - **TUs read in full (C of every function):** all 21 parts above; for
   `su/jiggy.c` also the 15 functions of `minigame::jiggywiggy_challenge`
   (not planned). Assembly read for: `gcnewoption_entrypoint_15`,
@@ -87,7 +95,7 @@ Columns: Original | Reads/writes | Calls | Stop points | Raw values | Wraps | Ar
 | C1 | ep0 (update) | the record, its boxes | the handler (events 0 to 10), L3 box functions, `bt_input` buttons and stick, frame delta | the handler and the box updates (the menu is looked up again after each) | state numbers | none | a menu in state 0 to 13 | `at` resolves to the case's menu | the previous title status when there is no title (never read then) |
 | C2 | ep1 (draw) | reads the record; box alpha and y set and restored | L3 `draw_zoombox`, `set_alpha`, `alpha`, `set_y` | none | – | the y as `i32` from floats (C6 of §9) | states 2 to 11 draw | – | – |
 | C3 | ep2 (size) | – | – | – | – | – | – | – | dropped (D-20) |
-| C4 | ep3 (marked answer) | reads the menu's strings asset | – | none | the 0x8D record code, the digit base | none | a string table with a marked record | asset bytes from the ROM behind +0x23C (Q-4dL4-34; pinned bytes until then) | – |
+| C4 | ep3 (marked answer) | reads the menu's strings asset | – | none | the 0x8D record code, the digit base | none | a string table with a marked record | asset bytes from the ROM behind +0x23C (`points_to_asset`, I26, Q-4dL4-34) | – |
 | C5 | ep4, ep5 (create, reset) | writes the whole record; the block | L3 none; `bt_assets` strings acquire, language | none | – | none | handler one of `OptionHandler`; strings an asset id | – | – |
 | C6 | ep6, ep7 (destroy, free) | the boxes, the strings, the block | L3 `free_zoombox`, strings release | none | the closed-state test | none | – | – | – |
 | C7 | ep8 to ep14, ep17 to ep25, ep27, ep29, ep31, ep36, ep40 to ep42, ep45 to ep49 (setters, readers) | one field each | ep27, ep41, ep43: L3 `set_highlighted`, `set_lit`; ep41: the portrait voice | none | – | ep8, ep9 store `i16` | indices below 30, slots below 5 (C14) | – | – |
@@ -330,25 +338,25 @@ dispatches to `MinigameWorld::mole_training_option_event` (Q-4dL4-7).
 
 ## 9. For the specification and the adapter
 
-Checked against VERIFICATION §4 in full (2026-11-17); what §4 cannot
-express today is a question (Q-4dL4-27 to Q-4dL4-29, Q-4dL4-32, Q-4dL4-34).
+Checked against VERIFICATION §4 in full (2026-11-17); what §4 could not
+express was asked (Q-4dL4-27 to Q-4dL4-29, Q-4dL4-32, Q-4dL4-34) and is
+built by the runner steps I20 to I26 (P1-01, 2026-11-18).
 
 - Model: `OptionMenu` field by field (offsets in §4) as a `[[layout]]`;
   the menu is the object `func_80100094` hands out (I17) for
   `Block { owner: 0, block }`, or a struct input for `PauseMenu`. The title
   (+0x20) and the five boxes (+0x3C, a pointer per slot) are `ptr` fields
   with `points_to` L3's `Zoombox` layout. The original tests each of them
-  for NULL (destroy, draw, update), and a `ptr` field of a layout is
-  either NULL in every case or set in every case (Q-4dL4-29). Until that
-  is answered, there are two files: the boxes and the title all set
-  (`option_menu.toml`), and the title NULL (`option_menu_no_title.toml`).
+  for NULL (destroy, draw, update): each field is `nullable = true` (I22,
+  Q-4dL4-29), so one file (`option_menu.toml`) reaches the mixed
+  patterns.
 - L3's box functions (`_gczoombox_entrypoint_*`, `_gczoomboxdata_*`) are
   calls into another overlay, which the port makes directly (Q-4dL4-8).
-  Under Q-4dL4-27 (a) they run for real (`allow`), and L3's box creation
-  allocates its boxes from the served heap (`[heap]`): the boxes'
-  allocations are compared, and their pointer fields only as raw bytes
-  for now (Q-4dL4-32). Until Q-4dL4-27 is answered, the oracle of the
-  functions that call them waits; unit tests cover the state machine.
+  They run for real: `overlays` names `gczoombox` and `gczoomboxdata`,
+  `allow` their code (I20, Q-4dL4-27), and L3's box creation allocates
+  its boxes from the served heap (`[heap]`): the boxes' allocations are
+  compared, and their pointer fields as references through `[heap]
+  layouts` (I24, Q-4dL4-32).
 - Stubs (other groups, reached through the world on the Rust side):
   `func_80015E80`, `func_80016068`, `func_800D8FF8`, `func_800DC128`,
   `_gldbstring_entrypoint_0/1/2`, `_gldialog_entrypoint_0`,
@@ -358,27 +366,21 @@ express today is a question (Q-4dL4-27 to Q-4dL4-29, Q-4dL4-32, Q-4dL4-34).
 - The handler words (+0x244, +0x248) hold the addresses of the handlers'
   entries (resident loader stubs, `_gcnewoption_entrypoint_15`, `_16`,
   `_35`, `_gcnewpause_entrypoint_4`, `_chmole_training_entrypoint_0`). A
-  call through them reaches that symbol: the real handler under
-  Q-4dL4-27 (a), or the mole training stub. The adapter maps a word to
-  `OptionHandler` and back with `Call::address_of` (Q-4d-3). A generated
-  case cannot draw such a word: a random word makes the original jump
-  anywhere. The I19 callback field does not fit either: it turns the
-  handler into a logged stub, which the enum dispatch cannot log
-  (Q-4dL4-28). Until then, ep0, ep4, ep5, ep15 and ep16 use hand-built
-  cases with the five addresses, and ep4 and ep5 also take them as
-  arguments.
+  call through them reaches that symbol: the real handler (I20,
+  `gcnewpause` loaded as a further overlay), or the mole training stub.
+  The words are `fn` fields, and ep4's and ep5's handler arguments `fn`
+  inputs, with `one_of` the five symbols, drawn per case (I21,
+  Q-4dL4-28); the adapter maps the token to `OptionHandler` and back
+  (`harness::fn_ref`, `fn_name`).
 - Bands: the stick threshold 0.8 (both signs, equal values: `0.8` does not
   move), the debounce 0.6 and 0.2 s (delta near the remaining time), the
   slide limit `1.9 × spacing`, the fade window `0.66 × spacing` and
   `(count + 0.66) × spacing`, alpha 236 and 20.
 - Fixed contexts: states 3, 5, 9, 10 with a title present (event 9);
   mode 3 (state 4).
-- ep3 walks the string table behind the record's +0x23C pointer. The real
-  tables of the ROM would be an `asset` input, but §4 gives a function an
-  asset only as an input, never behind a struct field (Q-4dL4-34). Until
-  then, +0x23C `points_to` a byte layout whose marker byte is pinned by
-  its `range`: at +3 (the first record is the marked one) in one file,
-  at a later record in a second. The ROM sweep waits for the answer.
+- ep3 walks the string table behind the record's +0x23C pointer: the
+  field has `points_to_asset` the function's string-table asset input
+  (I26, Q-4dL4-34), so the cases sweep the real tables of the ROM.
 
 ## 10. Considered and rejected
 
@@ -402,7 +404,8 @@ express today is a question (Q-4dL4-27 to Q-4dL4-29, Q-4dL4-32, Q-4dL4-34).
   interface's "argument" is the handler, its "hook" the inner handler).
   Options: (a) so; (b) the interface's form with a taken-out record (the
   owner's message hook cannot reach the menu); (c) `OptionMenu<W>`.
-  Recommended (a). Assumed (a). L8 adopts `at` for its `update_option_menu_of`.
+  Recommended (a). L8 adopts `at` for its `update_option_menu_of`.
+  **Answered (2026-11-18, P1-15):** (a): `at: OptionMenuAt`, the enum `OptionHandler`, `create_option_menu(owner, block, handler, inner, strings)`; L8 adopts `at`.
 - **Q-4dL4-2 (renames of T18's fixed names, Q-4d-10).** ep8
   `set_visible_count` (was `set_option_count`), ep9 `set_option_count`
   (was `set_word_04`), ep12 `set_option_text` (was `set_option_value`:
@@ -411,35 +414,42 @@ express today is a question (Q-4dL4-27 to Q-4dL4-29, Q-4dL4-32, Q-4dL4-34).
   `set_title_cycle` (was `set_layout`), ep42 `set_open_delay` (was
   `set_float_18`), ep32 `set_title_portrait` (was `set_option_menu_title`).
   `set_mode`, `start` keep. Options: (a) rename; (b) keep T18's names.
-  Recommended (a). Assumed (a); L8's calls rename with it.
+  Recommended (a). L8's calls rename with it.
+  **Answered (2026-11-18, P2-109):** (a): T18's names are renamed as listed (the owner's names); the interface's T18 follows.
 - **Q-4dL4-3 (answers Q-4dL8-21).** ep40 is
   `OptionMenu::set_box_layout(x: i32, y: i32, spacing: i32, scale: f32, open_extent: f32)`:
   +0x254 the boxes' x (`place`'s first argument), +0x256 the top y, +0x14
   the spacing (stored as `f32`), +0x258 and +0x25C `place`'s scale and open
   extent. Recommended so.
+  **Settled (2026-11-18, P3-16):** ep40 is `OptionMenu::set_box_layout(x, y, spacing, scale, open_extent)`, not `set_colours`; L4, the owner, read the fields.
 - **Q-4dL4-4 (demand on stage F / 4a, `ReplyRef`).** ep35 sets the reply
   pointer to the menu: `ReplyRef::OptionMenu(OptionMenuAt)`, declared by
   L4. Options: (a) the variant; (b) the owner finds its menu by its own
   block without the register. (b) breaks the digger boss, which reads it.
   Recommended (a).
+  **Settled (2026-11-18, P3-20):** covered by §E: D1's typed `ReplyRef` variants, one per reference type; stage F adds `OptionMenu(OptionMenuAt)`.
 - **Q-4dL4-5 (demand on 5-0, `KindState`).** A provided method
   `fn option_menu(&mut self) -> Option<&mut OptionMenu> { None }`, which
   `OptionMenu` and the states that embed one (digger boss, quiz) override;
   F2 resolves `Block` through it. Options: (a) so; (b) `Embeds<OptionMenu>`
   plus a downcast per holder kind in `bt_game`. Recommended (a).
+  **Answered (2026-11-18, P1-15):** (a): 5-0's `KindState` gets the provided `option_menu()`, which holders override.
 - **Q-4dL4-6 (against L8 `chuffy.md` C6).** Message 0x20's argument: the
   high half is the option index, the low half the event (ep35 packs
   `(index, event)` as two halfwords), not "the option's value" and "the
   menu's reply". Recommended: L8 reads it as `(index, OptionEvent)`.
+  **Answered (2026-11-18, P2-139):** L8's `chuffy.md` takes `(index, OptionEvent)`; the sender L4 packs both.
 - **Q-4dL4-7 (demand on wave 5, `MinigameWorld`).**
   `fn mole_training_option_event(&mut self, at: OptionMenuAt, context: Option<MarkerId>, index: i32, event: OptionEvent)`
   for `_chmole_training_entrypoint_0` as a handler. Options: (a) so; (b) a
   sixth variant carrying a content function pointer (generic again).
   Recommended (a).
+  **Answered (2026-11-18, P2-166):** (a): wave 5 declares `MinigameWorld::mole_training_option_event` (R-up).
 - **Q-4dL4-8 (answers L3's Q-4dL3-3, Q-4dL3-11, Q-4dL3-14).** L4 calls the
   zoombox's methods directly (no `DialogWorld` doors for ep32, 38, 42:
   agree to drop them); the dialog drawing functions take the display list
   first (agree, U4 follows); L4 uses L3's renamed names (agree).
+  **Settled (2026-11-18, P3-15):** the doors go (L3's `src/world.rs` drops them), L4 takes `gfx` first and uses L3's names.
 
 Group questions from the check of every §9 against VERIFICATION §4
 (2026-11-17). Each unit's plan cites the ones that touch it.
@@ -473,8 +483,9 @@ Group questions from the check of every §9 against VERIFICATION §4
   - (c) unit tests only for the affected functions.
 
   Recommended (a), as S1 (brief §7: a missing harness feature is reported,
-  not designed around). Assumed (a). The plans' §9 name these callees as
+  not designed around). The plans' §9 name these callees as
   "for real under (a)".
+  **Answered (2026-11-18, P1-01):** (a): the runner loads further overlays and resolves their stubs (I20); the plans' §9 run these callees for real.
 - **Q-4dL4-28 (U1, U2, U7: a function address as case data).** The
   handler words (+0x244, +0x248) and the handler arguments of ep4 and ep5
   hold addresses of resident loader stubs. §4 can compare such a word in
@@ -492,8 +503,8 @@ Group questions from the check of every §9 against VERIFICATION §4
     changes the design: the dispatch moves into the world.
   - (c) hand-built cases only, with the words from `Call::address_of`.
 
-  Recommended (a); (c) until then. Assumed (a). The crate keeps
-  `run_handler` as a free function.
+  Recommended (a). The crate keeps `run_handler` as a free function.
+  **Answered (2026-11-18, P1-01):** (a): `fn` fields and inputs with `one_of` (I21); §9 uses them.
 - **Q-4dL4-29 (U1, U5: nullable `ptr` fields).** A `ptr` field of a
   `[[layout]]` is NULL in every case, or refers to its `points_to` object
   in every case (§3). `nullable` exists only for stub outputs (I17, I18)
@@ -508,7 +519,8 @@ Group questions from the check of every §9 against VERIFICATION §4
   - (b) one specification file per pattern (all set; title NULL; all NULL
     for the cache), so the mixed patterns are never reached.
 
-  Recommended (a); (b) until then.
+  Recommended (a).
+  **Answered (2026-11-18, P1-01):** (a): `nullable = true` on `ptr` fields (I22); §9 and `saves.md` §9 use it.
 - **Q-4dL4-32 (U1, U2, U5: served-heap blocks on the candidate side).**
   Three gaps of I11 (§3 "The served heap", "Out-parameters"):
   - (i) a stub's out-parameter that points into a heap block: the
@@ -533,8 +545,8 @@ Group questions from the check of every §9 against VERIFICATION §4
     order of the allocations (fragile; it depends on the runner's
     allocator).
 
-  Recommended (a). Until then, the affected functions' heap logs are
-  compared only where no pointer is involved.
+  Recommended (a).
+  **Answered (2026-11-18, P1-01):** (a): `Call::alloc`'s reference in stub arguments and state words, `stub_out` into a new block, `[heap] layouts` (I24); the heap logs are compared in full.
 - **Q-4dL4-34 (U1: an asset behind a struct field).** ep3 reads the string
   table through the record's +0x23C pointer. §4 gives a function ROM
   content as an `asset` input (one per function) or a `[[rom]]` symbol,
@@ -543,7 +555,8 @@ Group questions from the check of every §9 against VERIFICATION §4
     case's asset input) in a layout;
   - (b) pinned byte layouts (§9) and no ROM sweep.
 
-  Recommended (a); (b) until then.
+  Recommended (a).
+  **Answered (2026-11-18, P1-01):** (a): `points_to_asset` (I26); §9 uses it.
 
 ## 12. Checks
 

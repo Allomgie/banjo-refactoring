@@ -16,7 +16,7 @@ off, or the drone's jump takes it to the climbable's exit point.
 
 | Id | Original (callers) | Reads / writes | Calls (in order) | Stop | Raw | Wraps | Domain | Adapter | Not obs. |
 |---|---|---|---|---|---|---|---|---|---|
-| C1 | `func_80800000` (move update, twice) | `ClimbSounds` (ROM) | `ClimbTarget::surface()` [D: without arguments]; the row `surface − 1`; `play_effect_with_volume(sound, pitch, volume)` of step 0 or 1 [D: the pitch travels as integer bits through a callee declared with `s32`] | surface 0 or above 3: the original reads 20 bytes outside the table (before it for 0) [O5: narrowed to 1 to 3; the port panics "climb: no step sound for surface N"; Q-4dS1-12] | the surface as `u8` (the offer's low byte) | none | 1 to 3 | the table | – |
+| C1 | `func_80800000` (move update, twice) | `ClimbSounds` (ROM) | `ClimbTarget::surface()` [D: without arguments]; the row `surface − 1`; `play_effect_with_volume(sound, pitch, volume)` of step 0 or 1 [D: the pitch travels as integer bits through a callee declared with `s32`] | surface 0 or above 3: the original reads 20 bytes outside the table (before it for 0) [O5: narrowed to 1 to 3; the port panics "climb: no step sound for surface N"; Q-4dS1-12, P2-145. The surface is data-driven: besides three literal offers (1 to 3), the climb base (`ch/climbbase.c:92`, `:96`) offers its style, which its set-up derives from the placement's scale (the 23-bit placement parameter times 0.01) against a preset table; the ROM walk of all 66 placed climb bases (ids 0x16E, 0x1F9; `CASE_CHECKS_W4.md`, Q-4dS1-12) finds every one at 1 to 3, none at the presets' end row, and no code spawns a climb base with a set scale] | the surface as `u8` (the offer's low byte) | none | 1 to 3 | the table | – |
 | C2 | `func_8080005C` (both updates) | – | `Stick::y`; `abs_f32(y) < 0.03` → 0, else `remap_clamped_mirrored(y, 0.03, 1, 100, 300)`; `set_target_velocity(Some((0, speed, 0)))` | none | – | none | – | – | – |
 | C3 | `func_808000E8` (the three enters), `func_808001D0` = exits `_2`, `_6`, `_10` | – | set-up: `ClimbTarget::kind()` [D: without arguments] 2 → group 3 else 6; yaw mode 3; bounded yaw speed (500, 15), zone max 0 → 0.03, 1 → 1, approach rate 10, collision size (80, 10) [D: all as integer bits]; physics mode 0xA; collision mode 5; `force_camera(0xC)`; backpack pose 4 when apart and free; exit, unless `next_is(CLIMB_CLASS)`: `clear_forced_camera`, `reset_zones`, update mode 1, physics mode 2, collision mode 1, `reset_size`, backpack pose 3 when apart and free [D: `int` without `return`; the exits call it without arguments] | none | – | none | – | – | – |
 | C4 | `func_80800258`, `func_80800298` | float 0 | countdown ← `Rng::next_unit() × range + base`; moving: `abs_f32(target_velocity_y) > 0` or yaw ≠ ideal yaw | none | – | none | – | – | – |
@@ -89,14 +89,17 @@ N1 **climb idle**, **climb move**, **climb locked** (`state_hook.md` §4); N2 **
   and top and next to them; top exit 2 and other; exit point `Some` / `None`; control lock 0 and
   not; interrupt `CLIMB` and another; word 1 set and clear.
 - Stubs: `set_state`, `drone_state`, `climb_exit_point`, the camera calls, `Rng::next_unit`,
-  `use_ability`; levels 1 to 3 run (Q-4dS1-1).
+  `use_ability`; levels 1 to 3 run (Q-4dS1-1, P1-01: the callee overlays in `overlays`, runner
+  I20, allowed by `"<overlay>:*"`).
 - Adapter: `ClimbSounds` from the overlay data.
 
 ## 10. Considered and rejected
 
 - Reading the out-of-table row for surface 0 as the original: it reads another object's bytes
-  (the overlay's preceding data), which the port does not hold; narrowed with a panic (O5) and
-  Q-4dS1-12 asks for the offers' surfaces.
+  (the overlay's preceding data), which the port does not hold; narrowed with a panic (O5;
+  P2-145: the placed data never offers another surface).
+- A silent default for surface 0 and above 3 with a DEVIATIONS row (Q-4dS1-12 (b)): rejected
+  by P2-145.
 - One update for idle and move: the states differ in the tests and the sounds.
 
 ## 11. Open questions
@@ -106,6 +109,9 @@ N1 **climb idle**, **climb move**, **climb locked** (`state_hook.md` §4); N2 **
   outside the table. Options: (a) narrow to 1..3 and panic with a message (the actors pass
   1 to 3; the wave-5 actors that offer confirm); (b) give 0 and the rest a silent default (a
   DEVIATIONS row). Recommended (a); assumed (a).
+  **Answered (2026-11-18, P2-145):** (a), narrowed to 1..3 with the panic message of C1; the
+  O5 statement (C1) names the climb base's placement scale as the data-driven source, and the
+  ROM walk (66 placements, all 1 to 3) closes it.
 
 ## 12. Checks
 

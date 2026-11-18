@@ -29,7 +29,7 @@ Unless a row says otherwise: no wrap, no random draw.
 | C3 | `func_8080011C_babackpack`; C1 | scale, points, model id, instance, `has_variant`, `buffer_flip`; the model's `draws_backpack` | `set_draws_backpack(1)`; the points if none; the model id if none; the instance if none (the asset's variant test, the vertex instance with the player's tint) | – | points, id, instance present or not |
 | C4 | `babackpack_entrypoint_1`, `func_8080021C_babackpack`; the shadow, C5, C6 | model id; instance, flip | `cached_asset`; the instance's vertex buffer of the flip | – | id 0 and not |
 | C5 | `babackpack_entrypoint_2`; `bt_render::effects` | state, controller, `has_variant` | state 7: the controller's time from the player's animation timer, its evaluation, the pose, the part selectors (`face` C12); with a variant: the vertex block; else the player's pose (`animation` F9) | – | state 7, a variant, neither |
-| C6 | `babackpack_entrypoint_3`; `model_draw` C7 | points, instance, flip, state, scale | the points, the vertex block, the packed vertices, then C5's pose part, `draw_model_with_pivot` (Q-4c5-6), the flip toggled when a variant exists | the original's fourth argument is not read (dropped) | variant or not |
+| C6 | `babackpack_entrypoint_3`; `model_draw` C7 | points, instance, flip, state, scale | the points, the vertex block, the packed vertices, then C5's pose part, `draw_model` with the pivot in 4b's form `offset: Option<[f32; 2]>` until 4c-5's plan check reads the call in the C (APPLY_DECISIONS #14; Q-4c5-6, P3-25; F8's `pivot` follows that check), the flip toggled when a variant exists | the original's fourth argument is not read (dropped) | variant or not |
 | C7 | `babackpack_entrypoint_5`, `_6`; 4d, the hit spheres (row 408's hook type) | points | the point buffer's look-up (`ModelPoints`) | `_5` truncates the point to 16 bits [wrap]; the result goes to the caller's vector [O6: returned]; `_6` is point 4, its third argument not read | – |
 | C8 | `babackpack_get_state`, `babackpack_get_scale`; 4d, `bt_render::effects` | one field | – | – | – |
 | C9 | `babackpack_entrypoint_8` (free), `_9` (init); `model` C10, C11 | the block | C1 with 0; the fields cleared, scale one, then C1 with 1 | the free leaves the points and the instance of a pack state (not observable after the free) | – |
@@ -138,7 +138,8 @@ The group's rules: §0.4. This unit:
   `init_backpack_pose`, `BackpackPose::reset` the block's part; (b) the
   interface's row as it is, the scale left out. Recommended: (a).
   Assumed: both items exist; the init list calls (a).
-Q-4c5-17 is withdrawn: `Backpack<W>` follows §3.2's rule (a block with
+  **Answered (2026-11-18, P2-71):** (a): a player-level function, not `BackpackPose::reset`.
+Q-4c5-17 is withdrawn (**Settled (2026-11-18, P3-01):** merged into Q-4c5-1, P1-13): `Backpack<W>` follows §3.2's rule (a block with
 a hook is generic, the group says so); the bound it brings is Q-4c5-1.
 F8's verification: Q-4c5-18.
 

@@ -22,7 +22,7 @@ ROM tables as `EffectTables`.
 | C1 | `func_8009FBB0` (several: 4c's swim, paddle and torpedo states), `FC34` (1: 4c) | – | `water_height`; `spawn_air_bubbles(position, half_size, height, 1.0)` / `player_position`, `water_height`, `water_flags`, `spawn_ripple_with_flags` | none | – | none | – | the player as a slot | – |
 | C2 | `FC80` (2: 4c) | – | `player_position`; three `next_float_in` (x, y, z); `create_from_script(position, none, 1.0, 1, sparkle)` | none | the scale passed as its bit pattern | none | – | rng as context | `return` absent, not read |
 | C3 | `FD24` (4: 4c's swim states) | – | `in_water`; if so: `model_point` (feet or other), `water_height`, `yaw`, `spawn_splash(…, 8.0)`, `VelocityCone`, `spawn(3)`, `VelocityCone`, `spawn(2)` | four float-to-`i16` conversions of `yaw ± 35` | `from_feet` raw (O1) | none | in water and not; yaw near ±32767 | – | – |
-| C4 | `B4470` (C7, actors, one caller the table does not place) | r `debris_sprites` | `shared_emitter(kind)`, `set_asset`, `set_fade`, `set_origin`, `scale_into` (direction), `set_velocity_box`, `set_color` (if any), `set_flags`, `set_lifetime_range`, `set_start_size_range`, `set_end_size_range`, `set_frame_rate_range` (kind 0) or `set_initial_frame_range`, `spawn(1)` | six float-to-`i16` conversions of the velocity (three values, each converted twice) | `without_flag_10` raw | none | kind 0 to 2 and 3 (panic); direction none; lift 0.0 and not; lifetime 0.0 (division) | the shared slots as state | – |
+| C4 | `B4470` (C7, actors, one caller the table does not place) | r `debris_sprites` | `shared_emitter(kind)`, `set_asset`, `set_fade`, `set_origin`, `scale_into` (direction), `set_velocity_box`, `set_color` (if any), `set_flags`, `set_lifetime_range`, `set_start_size_range`, `set_end_size_range`, `set_frame_rate_range` (kind 0) or `set_initial_frame_range`, `spawn(1)` | six float-to-`i16` conversions of the velocity (three values, each converted twice) | `without_flag_10` raw | none | kind 0 to 2 and 3 (panic "debris kind outside the three slots", DEVIATIONS row; the case check closes the domain: all 12 callers pass literals 0 to 2, P2-53); direction none; lift 0.0 and not; lifetime 0.0 (division) | the shared slots as state | – |
 | C5 | `801094E0` (2), `09518`, `09524` (1 each) | r the scripts, sprites | `create_from_script(pos, pos, scale, 3, flash)` | none | – | none | variant 0, 1, 2 and 3 (panic) | – | – |
 | C6 | `09538` (3: C7's), `09600` (1: 4a), `0963C` (1: wave 5), `096C8` (1: 4c), `0965C` (1: wave 5) | r `marker_kind` | `custom_hit_point`; else the fallback; with sparks: `add_emitter(10)`, `set_asset(sprite)`, `run_particle_script(pos, pos, 1.0, sparks)`; then C5's flash. `0965C`: only with a hit point, variant 2, no flash | none | attacker kind 0 or other | none | attacker none, kind 0, kind 1 | `custom_hit_point` as a stub with and without a point | `func_800B53A4`'s ignored second argument |
 | C7 | `09704` (1: wave 5, with an actor), `09748` (1: `09704`) | r the actor's position | per burst: `next_float_in` (height), three `next_float_in` (velocity y, x, z), `next_int_in` (growth); C4 | C4's | – | none | count 0, 1, 3 | rng as context | – |
@@ -89,8 +89,13 @@ pub trait EffectTablesQuery {
     fn effect_tables(&self) -> &EffectTables;
 }
 
-/// T37 [preferred; O2 newtype, O5 Q-4b4-11]. A kind of debris: the slot of
-/// `SharedEmitterCache` and the sprite (`func_800B4470`'s last argument).
+/// T37 [preferred; O2 newtype, O5 Q-4b4-11, P2-53]. A kind of debris: the
+/// slot of `SharedEmitterCache` and the sprite (`func_800B4470`'s last
+/// argument). A kind of 3 or more panics with "debris kind outside the three
+/// slots" (the original reads beside the cache and the sprite table;
+/// DEVIATIONS row). The case check (`CASE_CHECKS_W4.md`, bundle P2-53)
+/// closes the domain: all 12 callers (core2/1EE27C0.c:447 and eleven in
+/// wave 5) pass literals 0 to 2; not data-driven, no pointer use.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct DebrisKind(pub u8);
 impl DebrisKind {
@@ -180,17 +185,21 @@ pub trait MarkerKindQuery {
 
 /// F141 [fixed]. `func_8009FBB0`: air bubbles at `position` at the player's
 /// water height (`count`), scale 1.0; the emitter.
+#[doc(alias = "func_8009FBB0")]
 pub fn spawn_player_air_bubbles<W: PlayerWorld + LeafEffects>(world: &mut W, player: PlayerSlot, position: &Vec3, half_size: f32) -> EmitterId { todo!() }
 /// F142 [fixed]. `func_8009FC34`: a ripple at the player's position at its
 /// water height, with its water flags.
+#[doc(alias = "func_8009FC34")]
 pub fn spawn_player_ripple<W: PlayerWorld + EffectsWorld>(world: &mut W, player: PlayerSlot, size: i32) { todo!() }
 /// F143 [fixed C3; no `return` read]. `func_8009FC80`: one sparkle at a
 /// random offset around the player (three draws: x, y, z), scale 1.0 (passed
 /// as its bits), no second point.
+#[doc(alias = "func_8009FC80")]
 pub fn spawn_player_sparkle<W: PlayerWorld + EngineWorld + ParticleWorld + EffectTablesQuery>(world: &mut W, player: PlayerSlot) { todo!() }
 /// F144 [fixed C4]. `func_8009FD24`: in water: a splash at the player's feet
 /// or other model point (`from_feet`, O1: tested against 0) at the water
 /// height, then two velocity cones around the yaw, each followed by a spawn.
+#[doc(alias = "func_8009FD24")]
 pub fn spawn_player_splash<W: PlayerWorld + LeafEffects + ParticleWorld>(world: &mut W, player: PlayerSlot, from_feet: i32) { todo!() }
 
 // =============================================================== F: debris (1E8DCD0)
@@ -198,37 +207,48 @@ pub fn spawn_player_splash<W: PlayerWorld + LeafEffects + ParticleWorld>(world: 
 /// F145 [fixed C5, O7]. `func_800B4470`: the debris kind's shared emitter,
 /// its setters in the original's order (six float-to-`i16` conversions of
 /// the velocity, each can stop), one particle.
+#[doc(alias = "func_800B4470")]
 pub fn spawn_debris<W: ParticleWorld + EffectTablesQuery>(world: &mut W, burst: DebrisBurst<'_>) { todo!() }
 
 // =============================================================== F: hit sparks (1EE27C0)
 
 /// F146 [fixed]. `func_801094E0`: the flash script at a point (the point twice), three particles.
+#[doc(alias = "func_801094E0")]
 pub fn spawn_hit_flash<W: ParticleWorld + EffectTablesQuery>(world: &mut W, position: &Vec3, scale: f32) { todo!() }
 /// F147 [fixed O14: the row by index]. `func_80109518`, `func_80109524`: the
 /// sparks' script; the sprite of a variant (panics past the table, C6).
+#[doc(alias = "func_80109518")]
 pub fn hit_spark_script(tables: &EffectTables) -> ParticleScriptRef { todo!() }
+#[doc(alias = "func_80109524")]
 pub fn hit_spark_sprite(tables: &EffectTables, variant: usize) -> u16 { todo!() }
 /// F148 [fixed C6; D: `func_800B53A4` takes one argument, the variant passed
 /// as a second is not read]. `func_80109538`: the kit's hit point, else
 /// `fallback`; the variant (1 for an attacker of a kind other than 0); with
 /// `sparks`: a new emitter of 10 with the variant's sprite and the sparks'
 /// script; then the flash.
+#[doc(alias = "func_80109538")]
 pub fn spawn_hit_effect<W: CustomHitsWorld + ParticleWorld + EffectTablesQuery + MarkerKindQuery>(world: &mut W, actor: ActorIndex, fallback: &Vec3, attacker: Option<MarkerId>, sparks: bool) { todo!() }
 /// F149 [fixed; no `return` read]. `func_80109600`, `func_8010963C`,
 /// `func_801096C8`: F148 at the model's centre with sparks, at a point with
 /// sparks, at the centre without.
+#[doc(alias = "func_80109600")]
 pub fn spawn_hit_sparks<W: FrameworkWorld + CustomHitsWorld + ParticleWorld + EffectTablesQuery + MarkerKindQuery>(world: &mut W, actor: ActorIndex, attacker: Option<MarkerId>) { todo!() }
+#[doc(alias = "func_8010963C")]
 pub fn spawn_hit_sparks_at<W: CustomHitsWorld + ParticleWorld + EffectTablesQuery + MarkerKindQuery>(world: &mut W, actor: ActorIndex, fallback: &Vec3, attacker: Option<MarkerId>) { todo!() }
+#[doc(alias = "func_801096C8")]
 pub fn spawn_hit_flash_only<W: FrameworkWorld + CustomHitsWorld + ParticleWorld + EffectTablesQuery + MarkerKindQuery>(world: &mut W, actor: ActorIndex, attacker: Option<MarkerId>) { todo!() }
 /// F150 [fixed]. `func_8010965C`: with a kit's hit point only: a new emitter
 /// of 10 with variant 2's sprite and the sparks' script (no flash).
+#[doc(alias = "func_8010965C")]
 pub fn spawn_custom_hit_sparks<W: CustomHitsWorld + ParticleWorld + EffectTablesQuery>(world: &mut W, actor: ActorIndex) { todo!() }
 /// F151 [fixed O8: the base `+ 4` is the actor's position]. `func_80109704`:
 /// F152 at the actor's position.
+#[doc(alias = "func_80109704")]
 pub fn spawn_debris_column_at<W: EngineWorld + ParticleWorld + EffectTablesQuery + ActorPositionQuery>(world: &mut W, actor: ActorIndex, column: DebrisColumn) { todo!() }
 /// F152 [fixed C7]. `func_80109748`: `count` bursts of debris kind 0 with the
 /// column's colour and a lift of 50, five draws each in the original's order
 /// (height, the velocity's y, x, z, the growth).
+#[doc(alias = "func_80109748")]
 pub fn spawn_debris_column<W: EngineWorld + ParticleWorld + EffectTablesQuery>(world: &mut W, base: &Vec3, column: DebrisColumn) { todo!() }
 ```
 

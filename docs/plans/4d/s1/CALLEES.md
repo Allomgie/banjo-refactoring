@@ -132,7 +132,7 @@ or a world method, one stub) is the named plan's. Every row has an item.
 | actors::player::input | `func_8008DF8C` | 7 | bitten, die, jump | `Player::about_to_land` | 4c/INTERFACE.md:1475 |
 | actors::player::input | `func_8008E0E8` | 13 | climb, ledge, walk | `apart_and_backpack_free` | 4c/g2/conditions.md:124 |
 | actors::player::input | `func_8008E124` | 2 | bitten, goto | `Player::is_locked` | 4c/INTERFACE.md:1476 |
-| actors::player::input | `func_8008E148` | 8 | slide, stand, walk | `Player::first_person_requested` | 4c/INTERFACE.md:1477 |
+| actors::player::input | `func_8008E148` | 8 | slide, stand, walk | `Player::slip_requested` | 4c/INTERFACE.md:1477 |
 | actors::player::input | `func_8008E1A0` | 1 | walk | `on_surface_kind (?)` (check the row) | 4c/g2/conditions.md:118 |
 | actors::player::input | `func_8008E23C` | 3 | jump, ledge, stand | `is_split_up` | 4c/INTERFACE.md:898 |
 | actors::player::input | `func_8008E260` | 4 | jump, ow, rebound | `will_take_fall_damage` (check the row) | 4c/g2/conditions.md:127 |

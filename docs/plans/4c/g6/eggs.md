@@ -31,16 +31,16 @@ data block 0 (`EggState`, through K0's `block_part`); "flags" is
 |---|---|---|---|---|---|
 | C1 | `suegg_entrypoint_0` (the egg kinds' descriptors, +0x2C; U5 §3) | – | – | the overlay's handler table: its fourth word names C14 (R-hook: the association is taken from the C; the table is not copied); form by Q-5-6 (a) | – |
 | C2 | `func_8080000C_suegg` (C15) | sprite time, frames, speed | `func_800EC3E8` (4a: the marker's sprite asset), `func_800AF5A0` (bt_assets: its frame count) | time 0, frames, speed 1, in this order | – |
-| C3 | `func_80800064_suegg` (C20) | sprite; the prop's frame bits | `delta_time`; `fmod` (bt-core) of time + dt × speed by the frames as `f32`; the frame := `truncate` of the time `%` frames into the marker's prop record (5 bits, +0x0A, Q-4c6-20) | – | frames 0: the integer `%` traps in the original (the divide check; porter confirms from the assembly): panic `"egg sprite: no frames"` (same outcome, no DEVIATIONS row) |
+| C3 | `func_80800064_suegg` (C20) | sprite; the prop's frame bits | `delta_time`; `fmod` (bt-core) of time + dt × speed by the frames as `f32`; the frame := `truncate` of the time `%` frames into the marker's prop record (`CubePropFlags::set_frame`, bits 15..11 of +0x0A, 4a group 2; P4-01, P4-08) | – | frames 0: the integer `%` traps in the original (the divide check; porter confirms from the assembly): panic `"egg sprite: no frames"` (same outcome, no DEVIATIONS row) |
 | C4 | `suegg_entrypoint_1` (the kinds' launches) | sprite speed | – | – | – |
 | C5 | `suegg_entrypoint_2` (descriptors' on_remove +0x28), `_15` | light, flags | light set: `DROP_LIGHT` → free (`func_800C8B84`); else place at the position (`func_800C8CB8`) and hand to the fader (`_chlightfader_entrypoint_1`, the code's two values); light := none; then `_15` (empty) | the fader's result is stored and overwritten at once (not ported: O7 checked, no read between) | light none, set with and without `DROP_LIGHT` |
 | C6 | `suegg_entrypoint_3` (7: kinds, C26), `_4` (C6, grenade, proximity) | lifecycle bit 17, flags | unless bit 17: unless `QUIET`: `FINISHED` := 0, 4a `play_pooled_sound(0, territory bit 0, position, the overlay's script)`, and with `explode` `fxegg_entrypoint_0(C39 by the actor's 12-bit id, position, scale)`; then `mark_for_deletion` | `_3` is `_4(true)` | bit 17 on/off × `QUIET` × explode |
-| C7 | `suegg_entrypoint_5` (descriptors' first_update; `cheggfire`'s) | the marker's packed bit (+0x2A, 0x04) | C24 with the owner | false → the bit := 1; **[D]** `cheggfire`'s first_update calls `_5` without arguments: the actor is its own first argument, still in the register | C24 true/false |
+| C7 | `suegg_entrypoint_5` (descriptors' first_update; `cheggfire`'s) | the marker's packed bit (+0x2A, 0x04: bit 10 of the word at +0x28, stage F's `MarkerPacked::touches_triggers`) | C24 with the owner | false → the bit := 1 (`set_touches_triggers(true)` (P), stage F's code item); **[D]** `cheggfire`'s first_update calls `_5` without arguments: the actor is its own first argument, still in the register | C24 true/false |
 | C8 | `suegg_entrypoint_6` (group 3's `func_80099B94`, 4d `bs/firstp`) | position, `Motion::anchor`, owner | **[D]** `of_marker()` without arguments: the marker is the caller's first argument, in the register; C39 (marker id) of the marker's 10-bit kind | O6: (position − last move, the kind, the owner as `i16`); the first value is the position **before** the last step (Q-4c6-18) | – |
 | C9 | `suegg_entrypoint_7` (`ch/fpsgame`, `su/baddie/multi`) | owner | **[D]** as C8 | – | – |
 | C10 | `func_80800390_suegg` (C12) | map options 0x4000, 8; players | only with 0x4000: previous position (C19), position; for each slot below `slot_count`: present and not the owner → `player_position_of`, squared distance from the previous position; when no result yet or nearer: the radius and height (option 8: 4d `first_person_aim_values(Players::get(slot))`; else `func_800F551C(slot)`, its middle output discarded), `segment_cylinder_intersection_shared_output` (bt-core) previous → position against the player's cylinder → the slot and its distance | O4: `None` for -1; ties keep the first (strict `<`) | option off; owner skipped; absent slot; two players at equal distance |
-| C11 | `suegg_entrypoint_8` (6 kinds), `_9` (C11, clockwork) | flags, the marker's `centre.y` | C10 first; 4b `set_querier(3, actor)`; `centre.y` := 0; C19; not collidable (`func_8010A590`); the prop sweep `func_800CD820(marker, previous, position, 38)` (4b); both found: the player wins only when strictly nearer the previous position than the prop's actor; prop: `deflect` → `_glhittableDll_entrypoint_1(marker, prop)` (4d), else `FINISHED` := 1; player: `send_interrupt_from(slot, 0x47, marker)`, `FINISHED` := 1; `clear_querier`; collidable | returns `FINISHED` (also when set before); `_8` is `_9(true)` | prop/player none/some; equal distances (the prop wins) |
-| C12 | `suegg_entrypoint_10` (the handler table, C1) | flags of the marker's egg | `_glhittableDll_entrypoint_6(other)`, then `_9(other)` (4d) → `FINISHED` := 1 | **[D]** `int` without `return`: planned as the handler slot's type of 4a's `MarkerHandlers`; if the slot has a result, the porter confirms the register from the assembly | both tests |
+| C11 | `suegg_entrypoint_8` (6 kinds), `_9` (C11, clockwork) | flags, the marker's `centre.y` | C10 first; 4b `set_querier(3, actor)`; `centre.y` := 0; C19; not collidable (4a group 3's `set_collidable(world, actor, false)`, `func_8010A590`); the prop sweep (4b-2's `first_marker_on_sweep(marker, previous, position, 38)`, `func_800CD820`); both found: the player wins only when strictly nearer the previous position than the prop's actor; prop: `deflect` → L9's `CombatWorld::resolve_hit(marker, prop)` (`_glhittableDll_entrypoint_1`), else `FINISHED` := 1; player: `send_interrupt_from(slot, 0x47, marker)`, `FINISHED` := 1; `clear_querier`; collidable | returns `FINISHED` (also when set before); `_8` is `_9(true)` | prop/player none/some; equal distances (the prop wins) |
+| C12 | `suegg_entrypoint_10` (the handler table, C1) | flags of the marker's egg | L9's `CombatWorld::hit_health_counter` (`_glhittableDll_entrypoint_6`), then `hit_damage` (`_9`) of the hit (P2-116) → `FINISHED` := 1 | **[D]** `int` without `return`: planned as the handler slot's type of 4a's `MarkerHandlers`; if the slot has a result, the porter confirms the register from the assembly | both tests |
 | C13 | `suegg_entrypoint_11` (12 launches of U5) | all of `EggState` but the sprite's speed; `Motion`; behaviour bit 20 | 4a `spawn_at_point(id, position, 0)`; C2; owner; surface 0; homing mode `Off`; trail timer 0; age 0; cheat 0xC on and game flag 0xA31 clear → 4d `Homing` init, `set_searcher(owner)`, `track_actors(-1)`, `limit_turn` (the code's float, passed as its bits), mode `Starting`; C34; collidable; `func_800F693C(owner)` or `func_800F690C(owner)` → behaviour bit 20 := 0 | this order; the spawn's `None` (4a: the actor table full): the original reads through NULL: panic `"eggs: no actor for the egg"` (DEVIATIONS N-2, glitch candidate) | cheat × flag; both owner tests; spawn `None` |
 | C14 | `suegg_entrypoint_12` (5 kinds) | age, position | not in multiplayer; age not below 0.6; 4a `player_sense_position`; above the centre, below the centre + 100, horizontal squared distance below 4900 | – | each bound ±1 ulp |
 | C15 | `suegg_entrypoint_13` (5 kinds) | age, contact | C32 (contact) | age > 2.8 and (contact or age > 3.5) | 2.8, 3.5 ±1 ulp |
@@ -52,7 +52,7 @@ data block 0 (`EggState`, through K0's `block_part`); "flags" is
 | C21 | `suegg_entrypoint_21` (`cheggfire`'s first_update) | light, its last position | `map_light_state` (4a) > 0: new light (`func_800C8A98`), stored, placed at the position, coloured from the caller's record (`func_800C8E84`), sized (`func_800C8E54`, the code's two floats), last position := position | the light stays none otherwise | 0 and 1 lights |
 | C22 | `suegg_entrypoint_22` (C17) | light, last position | light set and (`sphere_is_visible(position, 450)` or the same for the last position) → place, last := position | – | light none; each visible |
 | C23 | `suegg_entrypoint_23` (6 kinds) | – | `play_pooled_sound(8, false, position, the overlay's script)` | – | – |
-| C24 | `func_80800DC0_suegg` (C7, C18) | flags | not in multiplayer and `func_800F6CC8(player)` (4c-1's facade) → `QUIET`, C6 | `true` when removed | each test |
+| C24 | `func_80800DC0_suegg` (C7, C18) | flags | not in multiplayer and `is_busy` (`func_800F6CC8(player)`, 4c-1's facade; P4-08) → `QUIET`, C6 | `true` when removed | each test |
 | C25 | `sueggmisc_entrypoint_0` (10 callers: 5b, 5c, 4d's `su/deflect`) | the marker's `flags` bit 0, its packed kind | – | bit clear → false; kinds 0x16D, 0x26C, 0x26D, 0x26E → true; 0x26F, 0x270 → the kind equals the first id of its actor's descriptor (`func_80100368(of_marker(marker))`, 4a); else false | each kind; bit clear |
 | C26 | `sueggmisc_entrypoint_1` (5 kinds) | the actor's 12-bit id | C39 (actor id) → kind; C27 at the position; `give_item(main_player, C40 item, 1)`; `mark_for_deletion` | the C's extra copy of the kind is the same value | – |
 | C27 | `sueggmisc_entrypoint_2` (C26, proximity, 4d `bs/firstp`) | – | `_fxsparkle_entrypoint_1(at, C40 sparkle colour)`, `func_800FC660(C40 jingle)` (4a `start_track`) | **[D]** K&R without a type: void | – |
@@ -107,7 +107,7 @@ pub struct EggState {
     pub homing_mode: HomingMode,    // +0x38
     pub flags: EggFlags,            // +0x39
     pub owner: PlayerSlot,          // +0x3A (an s16) [O5: C13's argument, a player slot from the launches]
-    pub light: Option<LightRef>,    // +0x3C [O4]
+    pub light: Option<LightId>,     // +0x3C [O4] (`bt_render::lighting::light_list::LightId`, P2-97)
     pub light_last_position: Vec3,  // +0x40
 }
 pub struct EggSprite { pub speed: f32, pub time: f32, pub frames: i32 } // +0x00, +0x04, +0x08
@@ -241,8 +241,8 @@ the player's core call the module directly.
 
 - State: `EggState`, `Motion`, the header's `partner`, `target_yaw`,
   `rotation`, `position`, `scale`, lifecycle bit 17, behaviour bit 20, the
-  marker's `centre.y`, packed bit (+0x2A, 0x04) and the prop's frame
-  bits; the collision querier and the marker-hit hook (both must be clear
+  marker's `centre.y`, `MarkerPacked::touches_triggers` (+0x2A, 0x04) and
+  the prop's `CubePropFlags::frame()`; the collision querier and the marker-hit hook (both must be clear
   after C11 and C31); game flags 0xA31, 0x662.
 - Adapter: `HomingMode` from the byte (1 to 3; 0 refused); `light` 0 →
   `None`; `owner` from the s16; `partner` from the marker pointer (5-0's
@@ -278,12 +278,14 @@ the player's core call the module directly.
   the last step's move; `_20` the velocity. The halfword of `egg_impact`
   is the owner. Recommendation: the interface's doc line says so (no
   signature change); 5b-1 calls `egg_previous_position` and
-  `egg_last_move`. Planned so; if the coordinator keeps 5b-1's names,
-  only the names change.
+  `egg_last_move`.
+  (The alternative of keeping 5b-1's names is void: P2-161.)
+  **Answered (2026-11-18, P2-161):** the group's reading is accepted; the interface's doc line for `egg_impact` says so, and 5b-1 adapts (`egg_previous_position`, `egg_last_move`).
 - **Q-4c6-19. The eggs' local block is 4b's `Motion`** with `anchor`
   holding the last move: the eggs read it (C8, C19, C20). Demand on 4b
   (an earlier round): its doc line "no step reads it (the kinds' anchor)"
   gains "the eggs' last move". No type change.
+  **Answered (2026-11-18, P4-05):** 4b-2 adds `Motion`'s doc line on `anchor` (part A's plan).
 - **Q-4c6-20. Names the group needs from 4a, 4b and 4c-1** (L1: the
   placeholders C3, C7, C11 touch): 4a/4b the prop record's 5 frame bits
   (+0x0A), `MarkerPacked`'s bit (+0x2A, 0x04) (proposed `sprite_frame`,
@@ -292,6 +294,8 @@ the player's core call the module directly.
   `func_800F551C` (a player's hit cylinder), `func_800F6CC8`,
   `func_800F693C`, `func_800F690C` (player tests the eggs use; names by
   4c-1).
+  **Answered (2026-11-18, P4-08, part A's names):** the frame bits are 4a group 2's `CubePropFlags::frame()` / `set_frame` (bits 15..11); the packed bit is stage F's `MarkerPacked::touches_triggers()` (bit 10 of the word at +0x28), its setter `set_touches_triggers` (P) a stage-F code item, not `hidden`; the sweep is 4b-2's `first_marker_on_sweep` (F28); the collidable switch's off form is 4a group 3's `set_collidable(world, actor, false)` (F16) (C3, C7, C11).
+  **Answered (2026-11-18, P4-08):** 4c-1's names (`api_by_slot.md` §11): `func_800F551C` merged into `extent`, `func_800F6CC8` `is_busy`, `func_800F693C` `in_first_person_class_of` (P), `func_800F690C` `has_flag_17` (P); the names of 4a and 4b are part A's.
 
 ## 12. Checks
 

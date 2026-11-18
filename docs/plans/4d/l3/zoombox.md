@@ -25,6 +25,14 @@
 >   to §8 and the RULES they cite; VERIFICATION §3, §4; REVIEW_CRITERIA §4,
 >   §5; types.toml and the crates grepped (§12).
 > - **Next:** nothing in scope; final answer delivered.
+> - **Answers applied (2026-11-18):** Q-4dL3-1 to -14, all (P2-107,
+>   P3-15, P4-07, P2-01, P2-57, P2-108, P1-26, P1-27; with P2-104 and
+>   P4-14 from L1 in `camera.md`); `src/world.rs` drops the three doors,
+>   `src/iface` follows the interface's corrected F3/F5. Open: none.
+  Round 2 (2026-11-18): `src/iface` copied again from the assembled
+  scratch; the scripted dialog's value hook is 4b-4's `ScriptDialogHook`
+  (`exec.md` F22, `src/world.rs`, `src/exec.rs`; a stand-in alias in
+  `src/g4/dialog.rs`).
 
 ## 1. Summary
 
@@ -84,7 +92,7 @@ Stop points: none between stores of a result (no O9 case).
 | Original | Class | Becomes |
 |---|---|---|
 | the heap block of ep5 (0x1F8) | game state of the holder | `Zoombox` (T1), `Box` (D-20) |
-| `D_80803E80` (bss, 32 bytes) | scratch of `func_808006E0` | a local (written before read; no other reader, grep) — see Q-4dL3-12 |
+| `D_80803E80` (bss, 32 bytes) | scratch of `func_808006E0` | a local of 33 bytes (written before read; no other reader, grep; Q-4dL3-12) |
 | `D_80803E44` (curve), `D_80803E30` (icon sprites, read off `D_80803E80` by negative index) | initialised data | `ZoomboxTables` (T10, ROM) |
 | `D_8012B430`/`431`/`432` | the root's line state | through `ZoomboxWorld` (4b-4 F104 to F108) |
 
@@ -185,7 +193,7 @@ method of `VoiceSources` per callee, in order.
 - **The mouth sequence** draws twice per character in the first loop and
   once or twice per mouth in the second: the number and order of draws
   is behaviour (R-4.7). Its scratch is 32 bytes; the terminator can land
-  at index 32 (Q-4dL3-12).
+  at index 32: the port's local has 33 bytes (Q-4dL3-12).
 - **Typing:** the `while` advances `typed` while time remains and the
   segment has characters; the punctuation pause subtracts first, then the
   character's time (order as the original).
@@ -200,7 +208,7 @@ method of `VoiceSources` per callee, in order.
 | +0x16C | `listener` |
 | ep9 to 19 | `request_*` / `withdraw_*` |
 | ep21, 23, 44 (4d `set_flag_1e5_04`, `_1e6_08`, `_1e7_20`) | `set_lit`, `set_sounds`, `set_translucent` |
-| ep38, 42 (4d `set_zoombox_word_1b0`, `set_zoombox_value`) | `set_zoombox_y`, `set_zoombox_open_duration` |
+| ep38, 42 (4d `set_zoombox_word_1b0`, `set_zoombox_value`) | the record methods `Zoombox::set_y`, `set_open_duration`; the doors are dropped (Q-4dL3-3) |
 | ep3 (4d `byte_170`) | `status` |
 | ep11, 9 (4d `set_option_02`, `_01`) | `request_open`, `request_slide_in` |
 | ep26's `first`, `second`, `flag` | `scale`, `open_extent`, `medium_font` |
@@ -229,7 +237,19 @@ method of `VoiceSources` per callee, in order.
 - **Random:** `func_808006E0` with segment lengths 0, 1, 31, 32, 47 and a
   fixed seed that reaches 32 entries (a `typing_full.toml` of its own).
 - **Unit tests only:** F28's re-lookup (box freed or replaced by the
-  listener), the two panics of §7 and Q-4dL3-12.
+  listener; the reused-block case, P1-27), the two panics of §7 and
+  Q-4dL3-12.
+- **DEVIATIONS** (rows):
+  - the mouth sequence's terminator at index 32 is kept in the 33-byte
+    local; the original's byte past the overlay's bss is not reproduced
+    (P1-26, Q-4dL3-12);
+  - the 65th mouth frame: panic "mouth frame beside the box's 64", a
+    glitch candidate (about 1 in 10^5 long lines; the original then
+    crashes on the speaker) (P1-26);
+  - F28: when the listener frees the box, the original's writes of the
+    rest of the frame into the freed block are skipped; a new box in the
+    same block gets F25b as in the original; a glitch candidate (P1-27,
+    Q-4dL3-13).
 
 ## 10. Considered and rejected
 
@@ -251,24 +271,29 @@ method of `VoiceSources` per callee, in order.
   (`y: i32, portrait: Portrait, voice_mode: VoiceMode, right_side: bool,
   listener: Option<ZoomboxListener>`), or `i32`s plus a listener id.
   Recommendation: typed; portraits as `Portrait` (U2 T1) in every method.
-  Blocks F23, U2 F5 to F7. Assumed: typed.
+  Blocks F23, U2 F5 to F7.
+  **Answered (2026-11-18, P2-107):** the typed `new_zoombox` (`y`, `Portrait`, `VoiceMode`, `right_side: bool`, `Option<ZoomboxListener>`); the interface's T17/F5 follow.
 - **Q-4dL3-2 (against 4d T17's `TextRef(u32)`).** Owner's form
   `TextRef { block: AssetData, offset }` (Clone, not Copy): holders' text
   buffers become shared blocks (the conversation's output, L4's strings
-  are string-table assets already). Recommendation: accept. Assumed.
+  are string-table assets already). Recommendation: accept.
+  **Answered (2026-11-18, P2-107):** `TextRef { block: AssetData, offset }`; the interface's `TextRef(u32)` is replaced.
 - **Q-4dL3-3 (against 4d F5).** ep32, 38, 42 touch only the record (R-object
   says record methods). Planned per §3a: the `DialogWorld` doors stay
   (`clear_zoombox`, renamed `set_zoombox_y`, `set_zoombox_open_duration`)
   and call `Zoombox::clear`, `set_y`, `set_open_duration`. Option: drop
   the three doors. Recommendation: drop them when L4 agrees.
+  **Settled (2026-11-18, P3-15):** L4 calls the zoombox's methods directly, so the three doors are dropped (`src/world.rs`; the interface's F5 follows).
 - **Q-4dL3-4 (demand on 4b-4).** `func_800C0284` (`update_conversation`)
   calls `DialogWorld::update_conversation_zoombox(ConversationBox)` for
   the side and the extra boxes instead of `update_zoombox` (O8, F28).
+  **Answered (2026-11-18, P4-07):** applied to 4b-4's plan by its part: `update_conversation_zoombox(ConversationBox)`.
 - **Q-4dL3-5 (demand on 4b-4).** Fields: `Conversation::exec:
   ConversationScript` (U3 T9) and `Dialog::queue: [QueuedDialog<W>; 4]`
   (U3 T8, generic for its hooks). `Conversation` derives `PartialEq`;
   `AssetData` has none: drop the derive or compare blocks by `ptr_eq`
   (recommended: manual `PartialEq` on `ConversationScript`).
+  **Answered (2026-11-18, P4-07):** applied to 4b-4's plan by its part: the fields `Conversation::exec` and `Dialog::queue`, with a manual `PartialEq`.
 - **Q-4dL3-6 (demand on 4b-4, meanings from the leaf).** Retype and rename:
   `text_top` → `line_codes: [LineCode; 2]` (+0x118, a side's current code;
   `+ 12` is its portrait); `box_x` → `box_y` (the boxes slide vertically,
@@ -278,11 +303,13 @@ method of `VoiceSources` per callee, in order.
   "unattended in a special sequence", set at init), 2 (`TALKER_QUERY`:
   `ADVANCING`, set while phase 6 runs), bits 1..0 the substitution
   counter (U3 T-views). Answers Q-4b4-10 for the leaf's bits.
+  **Answered (2026-11-18, P4-07):** applied to 4b-4's plan by its part: the dialog block's renames and retypes, which also give Q-4b4-10's leaf bits.
 - **Q-4dL3-7 (against 4b-4 F98).** The leaf writes -1 for "no dialog"
   (init, reset); the root's `active` compares with the compile-time
   conversion of -32767.0 to unsigned, which IDO folds to 0xFFFFFFFF if the
   dialog ever ends. Recommendation: the root's porter confirms -1 from the
   assembly; `current` none is -1.
+  **Answered (2026-11-18, P2-01):** the porter reads the site in `oracle_build/us` and ports what the assembly shows (the compile-time conversion constant).
 - **Q-4dL3-8 (to 4b-4).** The root's leaf calls renamed and typed
   (`src/world.rs`): `exec_start` → `start_or_queue_dialog(StartRequest)`,
   `exec_next_queued` → `start_next_queued_dialog`, `exec_close` →
@@ -294,15 +321,19 @@ method of `VoiceSources` per callee, in order.
   `update_conversation_script`, `init_dialog_state` → `init_conversation`,
   `exec_camera_shot` → `switch_dialog_shot(ShotCode, flags)`. The forwards
   `func_800C01D8`, `C0890` serve `zoombox_status_changed`.
+  **Answered (2026-11-18, P4-07):** applied to 4b-4's plan by its part: the leaf calls renamed and typed as listed.
 - **Q-4dL3-9 (demand on 4b-4).** `camera_target: Option<&Vec3>` in
   `start_dialog` and `start_dialog_without_choice`: `first_time` passes
   NULL, `exec` tests it (U3 F19).
+  **Answered (2026-11-18, P2-57):** `camera_target: Option<&Vec3>` in both (O4: the original tests it for NULL); 4b-4 changes its declarations.
 - **Q-4dL3-10 (against 4d F4 `CameraWorld`, owner L1).** `_capod_entrypoint_0`'s
   third argument is the conversation's marker (camera ep2, ep10), not a
   reply word: `message_pod_target(message, argument, target: Option<MarkerId>)`.
+  **Answered (2026-11-18, P2-108):** L1's `PodReply` holds; L3 calls `main_message_pod_target(event, argument, PodReply::Marker(marker))` (the variant exists in L1's `pod.rs`).
 - **Q-4dL3-11 (against 4d F6 `UiWorld`, owner L4).** `_fxdialog_entrypoint_3`
   and `_4` take the display list as their first argument (4d has `model:
   u32`, `first: i32`): `gfx: &mut DisplayList` first.
+  **Settled (2026-11-18, P3-15):** L4 takes `gfx` first.
 - **Q-4dL3-12 (to the author; a bug of the original).** `func_808006E0`
   writes its terminator at index 32 of a 32-byte scratch, the last bytes
   of the overlay's bss, whenever a segment's draws fill it: about one in a
@@ -314,6 +345,7 @@ method of `VoiceSources` per callee, in order.
   of the speaker marker (+0x130): panic "mouth frame beside the box's 64",
   DEVIATIONS, glitch candidate (about 1 in 10^5 long lines; the original
   then crashes on the speaker).
+  **Answered (2026-11-18, P1-26):** (b): a 33-byte local, the stray byte not reproduced (DEVIATIONS); the 65th mouth frame panics as a glitch candidate (§9).
 - **Q-4dL3-13 (to the author; equivalence of F28).** When the listener
   frees the box (exec's phase 8), the original goes on writing the rest of
   the frame into the freed block (state and slide values only: no world
@@ -322,8 +354,10 @@ method of `VoiceSources` per callee, in order.
   writes into that box: the port applies F25b to the box then in the slot
   only if it is the same box. Recommendation: accept; DEVIATIONS row,
   glitch candidate. Unit test.
+  **Answered (2026-11-18, P1-27):** accept the skip: a DEVIATIONS row, a glitch candidate, and a unit test for the reused-block case (§9).
 - **Q-4dL3-14 (against 4d T17, info for L4).** The (P) names renamed (§8);
   L4 and wave 5 use them (Q-4d-10).
+  **Settled (2026-11-18, P3-15):** L4 uses L3's names; the interface's T17 follows.
 
 ## 12. Checks
 

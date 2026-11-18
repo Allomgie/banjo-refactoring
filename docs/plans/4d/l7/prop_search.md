@@ -43,8 +43,8 @@ then x, then z.
 | C9 | `_3` (`prop_position_by_id_float`, 4b-1; the manager, Dippy) | – | C8, `int_to_float` | none | as C8 | none | – | – | – |
 | C10 | `_4` (C12, C13) | a local list of `SEARCH_ROOM` | the position truncated, stored as halfwords (O1); C14 or C15 with room 40; per found: C11 of the differences | as C6 | the first with the least squared length; none | C11 wraps | `ids` | – | – |
 | C11 | `func_80800160_gccubesearch` (C10) | – | – | none | `dx² + dy² + dz²` | wrapping `i32` | – | – | – |
-| C12 | `_5` (`nearest_prop_with_id`; shoes, the warp to an exit) | – | C10 over all | as C10 | C10's | – | an id list (Q-4dL7-52) | – | – |
-| C13 | `_6` (`nearest_prop_with_id_nearby`; movement, the player camera, the ice cube, Chuffy) | – | C10 around | as C10 | C10's | – | as C12 | – | – |
+| C12 | `_5` (`nearest_prop_with_ids`; shoes, the warp to an exit) | – | C10 over all | as C10 | C10's | – | an id list (Q-4dL7-52) | – | – |
+| C13 | `_6` (`nearest_prop_with_ids_nearby`; movement, the player camera, the ice cube, Chuffy) | – | C10 around | as C10 | C10's | – | as C12 | – | – |
 | C14 | `_7` (C10, C16; kit `util`) | w `found` | `grid_layout`; per cube in index order C2 with the room left | none | the count | none | as C2 | – | – |
 | C15 | `_8` (C10) | w `found` | `float_to_int(position)`; `find_cubes_with_nodes_around`; per listed cube C2 | the float-to-int's | the count | none | as C2 | – | – |
 | C16 | `_9` (C17; the framework, the magnet, the spark room, the quicksand baddy, …) | – | C14 with `[id]` | none | C14's | none | `found`, `max` from the caller [D] | – | – |
@@ -105,10 +105,10 @@ two `bt_core::math` distances). The search results use 4b-1's
 | F7 | `_1` | `first_prop_with_id_near<W>(world, id, position: &Vec3)`; interface F12 | ported | C7 | fixed |
 | F8 | `_2` | `prop_position_by_id<W>(world, id) -> Option<IntVec3>`; interface F12 | ported | C8 | fixed |
 | F9 | `_3` | `prop_position_by_id_float<W>(world, id) -> Option<Vec3>`; interface F12, 4b-1 | ported | C9 | fixed |
-| F10 | `_4` | `nearest_prop_with_ids<W>(world, ids: &[i32], position: &Vec3, nearby: bool) -> Option<NodePropRef>` | ported [D] | C10 | fixed |
+| F10 | `_4` | `search_nearest_prop_with_ids<W>(world, ids: &[i32], position: &Vec3, nearby: bool) -> Option<NodePropRef>` | ported [D] | C10 | fixed |
 | F11 | `func_80800160_gccubesearch` | `squared_length(dx: i32, dy: i32, dz: i32) -> i32` | ported | C11 | fixed |
-| F12 | `_5` | `nearest_prop_with_id<W>(world, ids: &[i32], position)`; interface F12 (Q-4dL7-52) | ported | C12 | fixed |
-| F13 | `_6` | `nearest_prop_with_id_nearby<W>(world, ids, position)`; interface F12 | ported | C13 | fixed |
+| F12 | `_5` | `nearest_prop_with_ids<W>(world, ids: &[i32], position)`; interface F12 (Q-4dL7-52, P2-112) | ported | C12 | fixed |
+| F13 | `_6` | `nearest_prop_with_ids_nearby<W>(world, ids, position)`; interface F12 (P2-112) | ported | C13 | fixed |
 | F14 | `_7` | `props_with_ids<W>(world, ids, found, max) -> i32`; R-up | ported [D] | C14 | fixed |
 | F15 | `_8` | `props_with_ids_nearby<W>(world, ids, found, max, position) -> i32` | ported [D] | C15 | fixed |
 | F16 | `_9` | `props_with_id<W>(world, id, found, max) -> i32`; R-up | ported [D] | C16 | fixed |
@@ -146,9 +146,11 @@ unit's.
 ## 8. Names (ids N)
 
 N1 (interface F12): `first_prop_with_id_near`, `_near_actor`,
-`prop_position_by_id`, `_float`, `nearest_prop_with_id`, `_nearby`,
+`prop_position_by_id`, `_float`, `nearest_prop_with_ids`, `_nearby` (P2-112),
 `all_node_props`. N2 (4b-1): `first_prop_with_id`. N3 (P): the rest of
-§5, `SEARCH_ROOM`, `MARKER_KIND`, `PropDistance`.
+§5, `SEARCH_ROOM`, `MARKER_KIND`, `PropDistance`. The reads of the
+node props map onto 4a group 2's `NodeProp`, `NodeLinks` and
+`CubePropFlags` views (P4-01).
 
 ## 9. For the specification and the adapter
 
@@ -174,29 +176,34 @@ N1 (interface F12): `first_prop_with_id_near`, `_near_actor`,
 - **Q-4dL7-51 (against 4a group 2: node prop reads).** The node run of a
   cube (`func_800E9D68`, `func_800E9D90`, `func_800E9DC4`,
   `func_800E9BF4`), the second enable bit (+0x12 bit 0) and the value
-  (the top 11 bits of +0x10) and its middle 11 bits: assumed accessors
-  on 4a's `NodeProp` (P: `second_enable`, `value`, `middle_value`).
+  (the top 11 bits of +0x10) and its middle 11 bits: accessors on 4a's
+  `NodeProp` (P: `second_enable`, `value`, `middle_value`).
+  **Answered (2026-11-18, P4-01):** demand accepted; 4a gives `NodeProp`'s reads (the cube's node run and the bits), under the (P) names here until 4a names them.
 - **Q-4dL7-52 (against the interface plan, F12: id lists).**
   `nearest_prop_with_id` and `_nearby` take an id list (their callers
   pass −1-terminated lists), not an `i32`. Demand: `ids: &[i32]`.
-  Assumed: so.
+  **Answered (2026-11-18, P2-112):** `ids: &[i32]` in the interface's F12, named `nearest_prop_with_ids` and `nearest_prop_with_ids_nearby` (F12, F13; the worker F10 becomes `search_nearest_prop_with_ids` (P) to free the name).
 - **Q-4dL7-53 (C19's zeroed out vector).** The original clears the
   caller's vector first; C20 and C21 are `void` in the decomp, so some
   callers may read the cleared vector when nothing is found. The port
   returns `Option<Vec3>`; callers that ignore the answer use
-  `unwrap_or_default()` (the zero vector). Assumed: so (the callers'
-  planners check their call).
+  `unwrap_or_default()` (the zero vector); the callers' planners check
+  their call.
+  **Answered (2026-11-18, P2-138):** accepted: `Option<Vec3>`, and callers that read the cleared vector use `unwrap_or_default()`.
 - **Q-4dL7-54 (against the interface plan, F12: `all_node_props`).**
   The collected form is the interface's; the path loader also reads the
   middle bits, the enabled bit and the position, which it gets from the
   prop (`NodePropRef`). Equivalent while nothing changes the props during
-  the walk (the loader's loop does not). Assumed: the interface's form.
+  the walk (the loader's loop does not). The interface's form.
+  **Answered (2026-11-18, P2-138):** accepted: `all_node_props` in the interface's collected form.
 - **Q-4dL7-55 (withdraws part of Q-4dL7-7).** The leaf has no state:
   `Spatial` needs no `search` field for it (4b-1's `search` is the
   root's nearest-prop search, C22's).
+  **Settled (2026-11-18, P3-01):** the leaf withdrew the demand itself; it has no state.
 - **Q-4dL7-56 (R-up names).** F5, F14, F16, F17, F20 to F23 are called
   from wave 4c/4d/5 modules and need `GridWorld` methods (R-up); the
   names are this plan's (P) until the callers' planners grep them.
+  **Answered (2026-11-18, P4-16):** the coordinator collects these R-up names in its one list for the owners; they stay (P) until then.
 
 ## 12. Checks
 

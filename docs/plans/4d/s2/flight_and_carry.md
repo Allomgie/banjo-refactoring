@@ -1,8 +1,9 @@
 # Plan: the flap, the flip, the shock jump, carrying and throwing — `actors::player::states::{feathery_flap, flap_flip, shock_jump, carry, throw}` (S2 unit 5; from `bs/bflap.c`, `bs/bflip.c`, `bs/hock.c`, `bs/carry.c`, `bs/throw.c`; decomp dd255b2)
 
 The group's progress note, cut and questions are in `crouch_cluster.md`
-(U1). Byte views: Q-4dS2-1 (a); handles: Q-4dS2-2 (a); sessions over a
-trait: Q-4dS2-10 (U2).
+(U1). Byte views: Q-4dS2-1 as answered (P1-02: 4c-3's
+`StateScratch::byte` / `set_byte`); handles: Q-4dS2-2 (a) (P2-146); sessions
+over a trait: Q-4dS2-10 (U2, P2-119).
 
 ## 1. Summary
 
@@ -40,7 +41,7 @@ under its condition); no wrap.
 | C14 | `func_80800000_bscarry` (interrupt entry of walk, idle, run, rest; C15) | r interrupt id, state timer 1 | 8 (`TALK`): `set_reply(2)`, `set_state(TALK)`. 18: `release_item(carried_item)` (4c-6 `hold_item` form). 22: state timer 1 done → `set_state(THROW)`, `set_reply(2)`; else `set_reply(1)`. Others: `answer_interrupt` | none | – | none | any id | – | – |
 | C15 | `func_808000D0_bscarry` (the drone's interrupt entry) | r interrupt id | 8, 0x12, 0x16: C14; else `drone_interrupt` [D: without the player] | none | – | none | – | – | `int` result: none |
 | C16 | `bsthrow_entrypoint_0` (row 0x5B enter) | [D: the controller without the player] reset, animation 0x11B, 1.0, playback 1, start; animation update mode 1; yaw update mode 1; turn mode 3; physics mode 3; target 0; `set_velocity(None)`; word 0 := 0 (released) | – | none | – | none | – | – | – |
-| C17 | `bsthrow_entrypoint_1`, `_2` (update, exit) | r `Carry::held`, word 0, position, the throw target (`CommonState::throw_target`, `func_800A33CC`); w yaw ideal, word 0, the held actor's bit | update: held := `Carry::held`; not released and held → `hold(held)`; yaw := `yaw_towards_point(position, throw_target)`, `None` → 0.0 → yaw ideal; at 0.35 and held → word 0 := 1 and the held actor's lifecycle bit (`unk64_22` of +0x64) set (Q-4dS2-13); stopped → 1. Exit: word 0 := 0; next state 1 → state timers 0 := 0.14, 1 := 0.28 [D: float bits] | – | none | – | none | – | – | – |
+| C17 | `bsthrow_entrypoint_1`, `_2` (update, exit) | r `Carry::held`, word 0, position, the throw target (`CommonState::throw_target`, `func_800A33CC`); w yaw ideal, word 0, the held actor's bit | update: held := `Carry::held`; not released and held → `hold(held)`; yaw := `yaw_towards_point(position, throw_target)`, `None` → 0.0 → yaw ideal; at 0.35 and held → word 0 := 1 and the held actor's lifecycle bit set through 4a's `LifecycleFlags::set_thrown(true)` (P) (`unk64_22` of +0x64: bit 22, byte +0x65 bit 6 in the assembly, 4a `g1/animation.md`; Q-4dS2-13, P2-11); stopped → 1. Exit: word 0 := 0; next state 1 → state timers 0 := 0.14, 1 := 0.28 [D: float bits] | – | none | – | none | – | – | – |
 | C18 | `bsthrow_entrypoint_4` (row 0x5B's interrupt entry) | r interrupt id, word 0 | 18: not released → `release_item(carried_item)`, else `set_reply(1)`; 21, 28, 29, 30, 37 → `set_reply(1)`; others `answer_interrupt` | none | – | none | – | – | – |
 | C19 | getters: `bsbflap_entrypoint_3`, `bsbflip_entrypoint_3`, `bsbshock_entrypoint_3`, `_7`, `bscarry_entrypoint_0` to `_4`, `bsthrow_entrypoint_3` | – | – | none | interrupt entries: flap, flip, shock `func_80099B94`; carry C14 (drone C15); throw C18 | none | script 0..3 | `Call::address_of` | – |
 
@@ -186,8 +187,8 @@ charge's update (72) stays whole.
   by three getters.
 - **Merging the walk's and the run's updates:** they differ in two arms;
   a parameter would hide the zone table that the original writes out.
-- **The shock source as a word:** the original stores a byte (Q-4dS2-1
-  (a), Q-4dS2-2 (a)).
+- **The shock source as a word:** the original stores a byte (Q-4dS2-1,
+  P1-02: read through `StateScratch::byte`; Q-4dS2-2 (a), P2-146).
 
 ## 11. Open questions
 
@@ -198,6 +199,10 @@ charge's update (72) stays whole.
   assembly); (b) S2 writes the raw bit. Recommendation (a). Assumed (a).
   4c-6's carry contract reads a lifecycle bit too (bit 23, `shoes.md`
   C20): the owner checks whether they are the same field.
+  **Answered (2026-11-18, P2-11):** (a); 4a group 1 adds `set_thrown(bool)`
+  (P) to `LifecycleFlags`, with the bit's position taken from the assembly,
+  and C17 calls it.
+  4a's row (part A, round 2): bit 22 (byte +0x65 bit 6 in `bsthrow_entrypoint_1`'s assembly); C17 says so.
 
 Demands of this unit: on 4a Q-4dS2-13; on 4c-3 the interrupt codes'
 names (Q-4dS2-7); on S1 none; on 4b-4 none (`spawn_player_sparkle`).

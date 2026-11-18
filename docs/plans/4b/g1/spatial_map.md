@@ -82,7 +82,7 @@ use crate::standins::*;
 use crate::transit::TransitWorld;
 
 /// F1 [fixed: the first twelve are 4b's F22, the geometry's part (Q-4b-4),
-/// `section_value_at_point` is 4d's; the rest added by R-up]. What the rest
+/// `section_water_level_at` is 4d's; the rest added by R-up]. What the rest
 /// of the core asks of the map's and a model's geometry.
 pub trait GeometryWorld {
     // 4b F22
@@ -102,16 +102,20 @@ pub trait GeometryWorld {
     fn model_sweep_hit(&mut self, model: &PlacedModel<'_>, from: &Vec3, to: &mut Vec3, radius: f32, normal: &mut Vec3, steps: i32, skip: SurfaceFlags) -> Option<TriangleHit>;
     fn model_sphere_hit(&mut self, model: &PlacedModel<'_>, centre: &mut Vec3, radius: f32, normal: &mut Vec3, skip: SurfaceFlags) -> Option<TriangleHit>;
     /// `_gcmapsects_entrypoint_5`, `_4`.
-    fn section_loaded(&mut self, section: i32) -> bool;
+    /// Whether the section holds this frame's point (renamed from
+    /// `section_loaded`: P2-34, Q-4dL7-36).
+    fn section_holds_point(&mut self, section: i32) -> bool;
     fn section_at(&mut self, position: &Vec3) -> i32;
     /// `func_800BF704` and `_gcmapsects_entrypoint_25`.
     fn section_segment_hit(&mut self, section: i32, from: &Vec3, to: &mut Vec3, normal: &mut Vec3, skip: SurfaceFlags) -> Option<TriangleHit>;
     // 4d F13
     /// `_gcmapsects_entrypoint_6`.
-    fn section_value_at_point(&mut self, point: &Vec3) -> (i32, f32);
+    /// The highest water level of the holding sections; `None` for none
+    /// (P2-113: Q-4dL7-32; was `section_value_at_point -> (i32, f32)`).
+    fn section_water_level_at(&mut self, point: &Vec3) -> Option<f32>;
     // the root's functions that other modules call (R-up)
     /// `func_800BF228` (the map provider's sphere query).
-    fn map_sphere_hit(&mut self, centre: &Vec3, radius: f32, normal: &mut Vec3, skip: SurfaceFlags) -> Option<TriangleHit>;
+    fn map_sphere_hit(&mut self, centre: &mut Vec3, radius: f32, normal: &mut Vec3, skip: SurfaceFlags) -> Option<TriangleHit>;
     /// `func_800BEB4C`, `func_800BEB58`.
     fn map_hit_model(&mut self) -> Option<AssetRef>;
     fn set_map_hit_model(&mut self, model: Option<AssetRef>);
@@ -129,8 +133,10 @@ pub trait GeometryWorld {
     /// `_gcmapsects_entrypoint_22`, `_23`, `_26`.
     fn sections_segment_hit(&mut self, from: &Vec3, to: &mut Vec3, normal: &mut Vec3, skip: SurfaceFlags) -> Option<TriangleHit>;
     fn sections_sweep_hit(&mut self, from: &Vec3, to: &mut Vec3, radius: f32, normal: &mut Vec3, steps: i32, skip: SurfaceFlags) -> Option<TriangleHit>;
-    fn sections_sphere_hit(&mut self, centre: &Vec3, radius: f32, normal: &mut Vec3, skip: SurfaceFlags) -> Option<TriangleHit>;
+    fn sections_sphere_hit(&mut self, centre: &mut Vec3, radius: f32, normal: &mut Vec3, skip: SurfaceFlags) -> Option<TriangleHit>;
     /// `_gcmapsects_entrypoint_20`, `_21`.
+    /// NEW [P4-04: Q-4dL7-8; R-leaf]: L7 `cube_grid::mark_water_map` (`gc/water.c`).
+    fn mark_water_map(&mut self);
     fn gather_section_floor_triangles(&mut self, from: &Vec3, to: &Vec3, found: &mut Vec<FloorTriangle>, limit: i32, min_normal_y: f32) -> i32;
     fn sections_path_is_clear(&mut self, from: &Vec3, to: &Vec3, direction: &Vec3, normal_y_limit: f32) -> bool;
 }
@@ -196,7 +202,7 @@ pub fn map_sweep_hit<W: MapQueryWorld>(world: &mut W, from: &Vec3, to: &mut Vec3
 /// F11 [fixed]. The sphere at rest against the sections, then the opaque
 /// layer, then the translucent layer (whose hit wins).
 #[doc(alias = "func_800BF228")]
-pub fn map_sphere_hit<W: MapQueryWorld>(world: &mut W, centre: &Vec3, radius: f32, normal: &mut Vec3, skip: SurfaceFlags) -> Option<TriangleHit> { todo!() }
+pub fn map_sphere_hit<W: MapQueryWorld>(world: &mut W, centre: &mut Vec3, radius: f32, normal: &mut Vec3, skip: SurfaceFlags) -> Option<TriangleHit> { todo!() }
 
 /// F12 [fixed, 4b]. The segment query with the end moved outwards by
 /// `length`; on a hit the point moved back by it is written to `towards`.
@@ -391,6 +397,12 @@ H1 and H2 because its two branches repeat the same pair of queries.
 - **The check as a method of `Player`:** 4b's R-component: the owner
   module's function takes the block.
 - **The margins hard-coded per map:** initialised data (R-1.10).
+
+- **`section_loaded`** for `_gcmapsects_entrypoint_5`: it answers whether
+  the section holds this frame's point; `section_holds_point` (P2-34).
+- **`centre: &Vec3`** for `map_sphere_hit`, `sections_sphere_hit` and the
+  interface's `sphere_hit`: the callee moves the centre and the next
+  provider sees it; `&mut Vec3` (P2-25).
 
 ## 11. Open questions
 

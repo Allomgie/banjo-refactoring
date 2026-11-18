@@ -22,7 +22,7 @@ Common rows as U1 §2. Buttons and intents by 4c-2's names.
 
 | Id | Original(s) (callers) | Reads / writes | Calls | Stop points | Raw values | Wraps | Argument domain | Adapter | Not observable |
 |---|---|---|---|---|---|---|---|---|---|
-| C1 | `func_80800000_bsbanshack`, `func_80800074_bsbanshack` (C5 to C8) | r A, Z, stick | `074`: stick out → 0x16D, then as `000`. `000`: A pressed → 0x16E; `first_person_requested` → 1; fall damage ahead → 0x3D; Z released → 0x16B; the last wins | none | – | none | `next` any state | – | – |
+| C1 | `func_80800000_bsbanshack`, `func_80800074_bsbanshack` (C5 to C8) | r A, Z, stick | `074`: stick out → 0x16D, then as `000`. `000`: A pressed → 0x16E; `slip_requested` → 1; fall damage ahead → 0x3D; Z released → 0x16B; the last wins | none | – | none | `next` any state | – | – |
 | C2 | `func_80800100_bsbanshack` | r stick | zone 0 → target speed 0, else `lerp(position, 30, 300)` | none | – | none | – | – | – |
 | C3 | `func_80800164_bsbanshack` (`leave_shack_pack_session`; also `_430`, `_928`, `_BF0`, parameterless wrappers: the player passes through a0, asm), `func_8080021C_bsbanshack` (`enter_shack_pack_session`) | r next / previous / current state's class | leave ([D] `int` without `return`): next of class 19 → backpack not 5: backpack 5; else backpack not 1: backpack 1; pack shown; current state not 0x16B → `play_once(0x6F, 5.5)`, `evaluate_animation`; `reset_size`; `pop_zones`. Enter ([D]; `arg | 0` a matching artefact): previous not of class 19 → backpack 5, pack hidden, `push_zones`, zone maxima 0.12 and 1, `set_size(53, 25)`, `set_probe_top(53)` (the floats passed as bit patterns in integer registers: the O32 slots of floats) | none | class 19 | none | – | the three wrappers and `164` one Rust hook | – |
 | C4 | `func_808002AC`, `_30C`, `_37C`, `bsbanshack_entrypoint_0` (0x16A, getting in) | r/w byte 1 (inside) | exit ([D]): byte 1 set → C3 leave (without arguments, asm); else backpack (`state` without arguments, asm) not 1 → shown, backpack 1. The empty `if` is a matching artefact. Enter: byte 1 := 0, the animation, modes, speed 0, intent 5 off. Update: intent 5 on; a sound at 0.31; **at 0.1976 byte 1 := 1, C3 enter**; stopped → 0x16C | none | – | none | – | – | – |
@@ -67,7 +67,7 @@ No memory; L1: none.
 
 - **T1 `ShackJumpPhase { Leave = 0, Rise = 1, Fall = 2, Land = 3 }`** and
   **`SnorePhase { Silent = 0, First = 1, Cycling = 2 }`** [preferred].
-- U1's `SoloStateTables` gains `snooze_crawl_curve` [preferred, Q-4dS4-3].
+- U1's `SoloStateTables` gains `snooze_crawl_curve` [fixed, Q-4dS4-3, P1-03: held in `StateTables::solo`].
 
 ## 5. Functions (ids F)
 
@@ -138,7 +138,9 @@ Two files: `states/banjo/shack_pack.rs` (440 lines of C),
 
 The group's (kazooie.md §11): Q-4dS4-3 (the crawl curve's holder),
 Q-4dS4-4 (the names; kazooie.md §8 corrected: 0x5E, 0x5F, 0x60, 0x61
-are the drones and rests, not the enters and leaves).
+are the drones and rests, not the enters and leaves). Answered
+2026-11-18: Q-4dS4-3 by P1-03 (the curve in `StateTables::solo`),
+Q-4dS4-4 by P1-04.
 
 Demands: on 4c-4: `set_size`, `reset_size`, `set_probe_top`
 (`PlayerCollision`, planned), `slower_than` (planned); on 4c-5:

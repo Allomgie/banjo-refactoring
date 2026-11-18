@@ -119,7 +119,7 @@ one stub) is the named plan's. A row marked "check the row" was matched by posit
 | actors::player::input | `func_8008DF8C` | 4 | bfly, kaz/fly, kaz/glide | `Player::about_to_land` | 4c/INTERFACE.md:1475 |
 | actors::player::input | `func_8008E0E8` | 4 | ban/swim, swim | `apart_and_backpack_free` | 4c/g2/conditions.md:124 |
 | actors::player::input | `func_8008E124` | 2 | kaz/fly, kaz/glide | `Player::is_locked` | 4c/INTERFACE.md:1476 |
-| actors::player::input | `func_8008E148` | 1 | blongleg | `Player::first_person_requested` | 4c/INTERFACE.md:1477 |
+| actors::player::input | `func_8008E148` | 1 | blongleg | `Player::slip_requested` | 4c/INTERFACE.md:1477 |
 | actors::player::input | `func_8008E23C` | 3 | swim, wim | `is_split_up` | 4c/INTERFACE.md:898 |
 | actors::player::input | `player_inWater` | 29 | ban/swim, bfly, blongleg, kaz/fly, kaz/glide, kaz/paddle, kaz/stilt, mum/swim, swim, wim | `Player::in_water` | 4c/INTERFACE.md:1466 |
 | actors::player::input | `player_isStable` | 14 | bfly, blongleg, kaz/fly, kaz/glide, kaz/paddle, kaz/stilt, mum/swim, wim | `Player::is_stable` | 4c/INTERFACE.md:1465 |

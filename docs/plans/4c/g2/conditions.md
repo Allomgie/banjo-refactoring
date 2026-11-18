@@ -47,7 +47,7 @@ order with C's short-circuit; the result `bool` unless said.
 | C21 | `func_8008DAC8` (no caller) | `cutscene_playing` | **D**: as C20 | – |
 | C22 | `func_8008DD04` (`Player::is_falling_far`; 44 callers) | the height, 4c-4's floor height; above by more than 60: not stable | **D**: no `return` when not above; the assembly gives false | 60 ±1 ulp |
 | C23 | `func_8008DD70` (`Player::in_first_person_class`), `DE74` (`in_trait_4000_state`) | `StateMachine::current_is(5)`; `state_has(current, 0x4000)` (K&R: the player passes through) | **D**: `void`, the callee's v0 (matched C: no other instruction) | – |
-| C24 | `func_8008DD90` (`Player::ignores_hits`) | the trait 0x10 → true; the trait 8 → the drone's mode answer (`_badrone_entrypoint_1`) is 0 | – | each |
+| C24 | `func_8008DD90` (`Player::ignores_hits`) | the trait 0x10 → true; the trait 8 → the drone's mode answer (`_badrone_entrypoint_1`, `Drone::mode_property` read through the `&FormData` argument; Q-4c3-2) is 0 | – | each |
 | C25 | `func_8008DDEC` (`Player::within`) | the position, `func_800F0064(point, position, radius)` | **D**: `void`; hands the callee's v0 through | – |
 | C26 | `func_8008DE24` | 4c-4's `floor_material_is(0xE00)` | **D**: `void`, the callee's v0 | – |
 | C27 | `func_8008DE44` | – | returns 0 | – |
@@ -59,7 +59,7 @@ order with C's short-circuit; the result `bool` unless said.
 | C33 | `player_isStable` (`Player::is_stable`; ~150 callers) | 4c-4's contact, the vertical velocity < 0 | – | velocity 0, -0.0 |
 | C34 | `func_8008E0E8` | party mode 2 and not C30 | – | – |
 | C35 | `func_8008E124` (`Player::is_locked`) | `ControlLocks` not empty (`func_8009CC68`) | – | – |
-| C36 | `func_8008E148` (`Player::first_person_requested`) | state timer 5 running or `slip() == 1.0` | – | – |
+| C36 | `func_8008E148` (`Player::slip_requested`, the interface's `first_person_requested` renamed: P1-07) | state timer 5 running or `slip() == 1.0` | – | – |
 | C37 | `func_8008E1C4` (`Player::on_hazard_floor`) | (floor 0x10 and flag 3 clear) or (floor 0x40 and flag 4 clear), both computed | – | each |
 | C38 | `func_8008E23C` (`pair_apart`) | party mode 2 | the player unused | – |
 | C39 | `func_8008E260` | `is_stable` (K&R: the player passes through) → false; else the fall damage (vitals) not 0 | the damage's kind output is overwritten by the damage (one local in the C); only the damage counts | – |
@@ -100,7 +100,7 @@ None of its own.
 | F10 | `func_8008D40C` | `can_rejoin` | ported | C10 | fixed |
 | F11 | `func_8008D568`, `D5C4` | `can_pack_whack`, `can_rat_a_tat_rap` | ported | C11 | fixed |
 | F12 | `func_8008DAE8` | `faces_away_from` | ported | C12 | fixed |
-| F13 | `func_8008DC90` | `aims_at(world, player, target, tolerance: f32)`; the interface's door `PlayerInputWorld::aims_at(.., tolerance: i32)` converts with `f32::from_bits` (the original's reinterpretation) until Q-4c2-3 is answered | ported | C13 | fixed |
+| F13 | `func_8008DC90` | `aims_at(world, player, target, tolerance: f32)`; the interface's `PlayerInputWorld::aims_at(.., tolerance: f32)` is this item (P2-63; the callers pass the float, the stub logs its bits) | ported | C13 | fixed |
 | F14 | `func_8008D630` | `Player::may_be_squashed` | ported | C14 | fixed |
 | F15 | `func_8008D714` | `duo_meeting_and_together` | ported | C15 | fixed |
 | F16 | `func_8008D790` | `ready_for_duo` | ported | C16 | fixed |
@@ -111,7 +111,7 @@ None of its own.
 | F21 | `func_8008DAC8` | `in_cutscene` | ported | C21 | fixed |
 | F22 | `func_8008DD04` | `Player::is_falling_far` | ported | C22 | fixed |
 | F23 | `func_8008DD70`, `DE74` | `Player::in_first_person_class`, `in_trait_4000_state` | ported | C23 | fixed |
-| F24 | `func_8008DD90` | `Player::ignores_hits` | ported | C24 | fixed |
+| F24 | `func_8008DD90` | `Player::ignores_hits(&self, table: &[StateRow], data: &FormData) -> bool` (the parameter `data` for the drone's mode table: Q-4c3-2, APPLY_DECISIONS #3) | ported | C24 | fixed |
 | F25 | `func_8008DDEC` | `Player::within` | ported | C25 | fixed |
 | F26 | `func_8008DE24` | `on_material_e00` | ported | C26 | fixed |
 | F27 | `func_8008DE44` | `never(player)` | ported | C27 | fixed |
@@ -122,7 +122,7 @@ None of its own.
 | F32 | `func_8008DF8C` | `Player::about_to_land` | ported | C32 | fixed |
 | F33 | `player_isStable` | `Player::is_stable` | ported | C33 | fixed |
 | F34 | `func_8008E0E8` | `apart_and_backpack_free` | ported | C34 | fixed |
-| F35 | `func_8008E124`, `E148`, `E1C4` | `Player::{is_locked, first_person_requested, on_hazard_floor}` | ported | C35–C37 | fixed |
+| F35 | `func_8008E124`, `E148`, `E1C4` | `Player::{is_locked, slip_requested, on_hazard_floor}` (P1-07: S1, S2, S3 take a slide request on `E148`) | ported | C35–C37 | fixed |
 | F36 | `func_8008E23C` | `pair_apart` | ported | C38 | fixed |
 | F37 | `func_8008E260` | `will_take_fall_damage` | ported | C39 | fixed |
 | F38 | `func_8008E2AC` | `in_hold_state` | ported | C40 | fixed |
@@ -179,11 +179,15 @@ One file `input/conditions.rs`. Nothing long.
 - One function per original for the 17 ability checks: kept possible
   (preferred decision), not required.
 - `aims_at(.., tolerance: i32)` as the interface: the bits of a float
-  travel; an `i32` would be the bit pattern (Q-4c2-3).
+  travel; an `i32` would be the bit pattern (Q-4c2-3; the interface now
+  says `f32`, P2-63).
+- `first_person_requested` for `func_8008E148`: the readers take it as a
+  slide request (P1-07).
 
 ## 11. Open questions (ids Q…)
 
-Q-4c2-3 (§0.4). Q-4c2-12 (names N2).
+Q-4c2-3 (§0.4). Q-4c2-12 (names N2). Answered (2026-11-18): Q-4c2-3 by
+P2-63 (`tolerance: f32`), Q-4c2-12 by P2-82 (the names stay (P)).
 
 ## 12. Checks
 

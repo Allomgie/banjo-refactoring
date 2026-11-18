@@ -113,11 +113,21 @@ pub struct ZoneVolume {
     pub half_height: i16,
     /// +0x10: compared with squared horizontal distances (Q-4b1-11: the name).
     pub radius: f32,
-    /// +0x14 [O3]: bits 19..17 the kind, bit 16 the walls (territories) or the reverb (sound areas).
+    /// +0x14 [O3]: bits 31..21 the prop's value, bit 20 the blocker (L7's,
+    /// P4-04: Q-4dL7-59), bits 19..17 the kind, bit 16 the walls
+    /// (territories) or the reverb (sound areas).
     pub flags: u32,
 }
 
 impl ZoneVolume {
+    /// [P4-04: Q-4dL7-59; R-bit] The views of `flags` the leaf `zone_bounds`
+    /// reads and writes: bits 31..21, bit 20, and the setters of the four.
+    pub fn value(&self) -> u16 { todo!() }
+    pub fn is_blocker(&self) -> bool { todo!() }
+    pub fn set_value(&mut self, value: u16) { todo!() }
+    pub fn set_blocker(&mut self, blocker: bool) { todo!() }
+    pub fn set_kind(&mut self, kind: u8) { todo!() }
+    pub fn set_has_walls(&mut self, walls: bool) { todo!() }
     /// The only places with the volume's offsets (big-endian, as the pool holds it).
     pub fn from_bytes(bytes: &[u8; 0x18]) -> ZoneVolume { todo!() }
     pub fn to_bytes(&self) -> [u8; 0x18] { todo!() }
@@ -258,6 +268,10 @@ impl ZoneBounds {
     /// F3 [fixed; begin and end become one range]. The pool places of a group's volumes.
     #[doc(alias = "func_800CB8F0")]
     #[doc(alias = "func_800CB910")]
+    /// Shared with the leaf (P4-04: Q-4dL7-58): `func_808006A8_gcboundDll`,
+    /// `func_808006E0_gcboundDll` compute the same span.
+    #[doc(alias = "func_808006A8_gcboundDll")]
+    #[doc(alias = "func_808006E0_gcboundDll")]
     pub fn volume_span(&self, group: &ZoneGroup) -> Range<i32> { todo!() }
 
     /// F4 [fixed]. The pool places of a group's blockers: from the end of

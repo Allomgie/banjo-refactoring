@@ -123,8 +123,8 @@ Environment: `WorldUnlockWorld: ProgressWorld + CollectiblesWorld + CutsceneDire
 
 ## 9. For the specification and the adapter
 
-Checked against VERIFICATION §4 in full (2026-11-17); the gap is
-Q-4dL4-35 (§11).
+Checked against VERIFICATION §4 in full (2026-11-17); the gap was
+Q-4dL4-35 (§11), built by the runner step I27 (P1-01, 2026-11-18).
 
 - Stubs (other groups, world methods on the Rust side): flags,
   collectibles, and L2's cutscene functions. The flag tests are
@@ -133,12 +133,9 @@ Q-4dL4-35 (§11).
   address (KSEG1, the ROM offset plus the cartridge base) and a word in
   the caller's frame. A `serve = "rom_dma"` stub names the argument
   registers of destination, ROM offset and size, or a fixed size
-  (`dma = { dst = 1, offset = 0, bytes = 4 }`). §3 and §4 do not say
-  whether the offset may be a bus address (Q-4dL4-35). Until then,
-  `rom_read_word` is a plain stub with `{ out = "u32" }` and a random
-  word. That tests the halfword choice and the sum, but not the ROM's
-  values. The two reads of one call get the same word (Q-4dL4-31 in
-  `saves.md`).
+  (`dma = { dst = 1, offset = 0, bytes = 4 }`), here with `base` the
+  cartridge's KSEG1 base, subtracted before the copy (I27, Q-4dL4-35):
+  the ROM's values are tested, each read with its own word.
 - Model: none (no state); the table is `[[rom]]` content by symbol, and
   the packed words given to C3 are `u32` inputs whose offsets lie inside
   the ROM.
@@ -158,6 +155,7 @@ Q-4dL4-35 (§11).
   challenge reads `WorldTable::row(world).picture.read(rom)`,
   `.challenge` and `.time_limit` (its `sujiggy_entrypoint_3`, `_4`, `_5`);
   the table is L4's. Recommended: so.
+  **Answered (2026-11-18, P4-15):** wave 5's plans take the table reads as written (R-up).
 - **Q-4dL4-22 (demand on the collectibles owner).** L4 calls
   `jinjos_found(colour)`, `jinjo_count(colour)` (`func_800D1338`,
   `_129C`), `jiggy_collected(jiggy)`, `collect_jiggy(jiggy)`
@@ -165,6 +163,7 @@ Q-4dL4-35 (§11).
   (`func_800D0A9C`), `collected_count(category)` (`func_800D035C`) and
   `set_item_count(item, count, show)` (`func_800D1864`, 4a g2's
   `CollectiblesWorld` name). Recommended: the owner's names win.
+  **Answered (2026-11-18, P4-15):** wave 5's plans take the jinjo and jiggy calls as written (R-up).
 - **Q-4dL4-35 (a ROM read by bus address).** `func_80800000_sujiggy` reads
   through `rom_read_word(address, &word)` with a KSEG1 cartridge address,
   not a ROM offset, and a fixed size of one word. The ROM stub
@@ -175,7 +174,8 @@ Q-4dL4-35 (§11).
   - (b) a plain stub with a random out-word (§9), so the ROM's values are
     not tested.
 
-  Recommended (a); (b) until then.
+  Recommended (a).
+  **Answered (2026-11-18, P1-01):** (a): `base` in the ROM-DMA stub's `dma` (I27); §9 uses it.
 
 ## 12. Checks
 

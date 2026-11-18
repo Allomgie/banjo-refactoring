@@ -34,14 +34,15 @@ Exceptions: none (O6, O7).
 
 | Id | Storage | Owner | Here |
 |---|---|---|---|
-| T2 | scratch bytes +0x164 to +0x167 (4c-3 T30 words[2]); word +0x15C (drown) | 4c-3 | views `scratch::*` |
+| T2 | scratch bytes +0x164 to +0x167 (4c-3 T30 words[2]); word +0x15C (drown) | 4c-3 | views `scratch::*`, the bytes through 4c-3's `StateScratch::byte(8..=11)` / `set_byte` (Q-4dS3-5, P1-02) |
 | N3 | `Player` +0x178 (an `f32`, only the plunge uses it) | 4c (the `Player` struct) | `plunge_speed` (L1 name, Q-4dS3-9) |
 | – | no memory block, no `.bss` | – | – |
 
 ## 4. Types
 
-- **T1 [fixed O2] (P)** `SwimStroke { None 0, Glide 1, Paddle 2, Fast 3 }` with
-  `of(i32) -> Option` for 4c-4's `paddle` (Q-4dS3-8: 4c-4 returns it).
+- **T1 [fixed O2]** `SwimStroke { None 0, Glide 1, Paddle 2, Fast 3 }`, the result
+  of 4c-4's `paddle` (Q-4dS3-8, P2-90): 4c-4 declares it beside `paddle` and returns
+  it; S3 uses it as it comes (no `of`, no decoding).
 - **T2 [fixed O1, O3]** scratch views: `dive_phase` +0x164, `partner_launched`
   +0x165, `stroke_ready` +0x166, `hold_split_up` +0x167 (writers store 0 and 1),
   `quick_death` +0x15C (word, 0 or 1 from a `||`).
@@ -166,15 +167,23 @@ over 60 lines.
   kept). Rejected.
 - **The bubble block once per box as two helpers**: one helper with the box
   parameter is plainer. Rejected.
+- **Decoding 4c-4's `i32` stroke with `SwimStroke::of`** (Q-4dS3-8 (b), the planner's
+  assumption): void by P2-90 (4c-4 returns the enum).
 
 ## 11. Open questions
 
 - **Q-4dS3-8 (demand on 4c-4, F9 `paddle`).** Return `SwimStroke` (T1) instead of
   `i32`. Options: (a) 4c-4 returns the enum; (b) S3 decodes with `of`.
   Recommendation: (a). Assumption: (b) until 4c-4 answers.
+  **Answered (2026-11-18, P2-90):** (a); 4c-4's `paddle` returns `SwimStroke` (a closed
+  set, O14), and the (b) decoding with `of` goes (T1, §10).
 - **Q-4dS3-9 (demand on 4c, the `Player` struct).** Name +0x178 `plunge_speed`
   (an `f32`; only the plunge reads and writes it). Recommendation: as proposed.
+  **Answered (2026-11-18, P4-08):** 4c adds `Player::plunge_speed` under the proposed
+  name.
 - **Q-4dS3-6** (traits) applies; trait 4 added there.
+  **Answered (2026-11-18, P1-06):** trait 2 is `UNDERWATER`; trait 4 stays S3's (P)
+  `HIDDEN_FROM_ACTORS` (`swim.md` §11).
 
 ## 12. Checks
 

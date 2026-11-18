@@ -29,7 +29,7 @@ All are one family with the drone's root (R-states: direct calls inside).
 | C9 | bitten `_7` enter (row 7) | bytes 0, 1 | `state_animation(Bitten)` → loop; `set_modes(1,1,3,2)`; position, `distance` to `Drone::destination`; byte 1 ← `Drone::drag_kind`; `reset`; kind 1 → `set_speed(2400)` else `set_duration(remap_clamped(distance, 100, 5000, 0.4, 4.5))`; `set_destination`; `set_hooks(Some(C8 _4), Some(C8 _5))`; `start_goto`; `set_keep_position(1)`; marker collision off; step sound; byte 0 ← 0 | none | – | none | – | – | – |
 | C10 | bitten `_9` update, `_6` exit, `func_80800478`, `func_808004C4` | byte 0 | `_9`: stage 0: `arrived()` → step sound, `play_sound`, `impact_shake(3,1)`, `puff_burst`, health 0 → `death_state`, else transformation 1 or 10 → C10 get-up (0xD2, 2.25 s), 11 → (0x11E, 1.6 s), other → rest state; stage 1: stopped → rest state; `set_state`; rest state: locked → locked rest, else `resting_state` [D: called without arguments]; get-up: controller reset, index, duration, once, smooth start off, start, byte 0 ← 1 [D: `int` without `return`]; `_6`: `set_keep_position(0)`, marker collision on, `first_person_off_if_active` [D: `s32` without `return`] | none | `func_80800478`'s second argument unread (dropped) | none | – | – | – |
 | C11 | slide `func_80800000`, `func_80800080`, `func_80800110` | byte 0; timer 10 | `_000`: `play_loop_smooth`, `set_modes(1,1,3,3)`, pitch `set_rate(800, 8)` [D: as integer bits], target speed 0, `play_slide_loop`, timer 10 ← 1 s [D: bits]; `_080`: facing 1 → `slide_animations().0`, 2 → `.1`, then C11 `_000`; byte 0 ← facing; `_110`: `floor_normal` → `yaw_and_tilt_of_vector` [D: `int` without `return`, the callee's result in v0; `None` leaves both outputs 0.0] | none | – | none | facing 1 or 2 (callers) | – | – |
-| C12 | slide `_0` enter (row 8) | byte 0 | byte 0 ← 0; facing ← 1; slide requested (`first_person_requested`, Q-4dS1-6): slope (C11 `_110`, `None` as 0.0), `normalize_degrees(yaw − slope yaw)` below 90 or above 270 → facing 2; target yaw ← slope yaw; C11 `_080`(facing) | after byte 0's store: a NaN or huge yaw stops in `normalize_degrees` [O9] | – | none | – | – | – |
+| C12 | slide `_0` enter (row 8) | byte 0 | byte 0 ← 0; facing ← 1; slide requested (`slip_requested`, Q-4dS1-6): slope (C11 `_110`, `None` as 0.0), `normalize_degrees(yaw − slope yaw)` below 90 or above 270 → facing 2; target yaw ← slope yaw; C11 `_080`(facing) | after byte 0's store: a NaN or huge yaw stops in `normalize_degrees` [O9] | – | none | – | – | – |
 | C13 | slide `_1` update, `func_808001F4`, `_2` exit | timer 10 | `_1`: `play_slide_loop`; `count_down(10)`; requested: slope `Some` → (facing 1: ideal yaw slope + 180, pitch ideal −tilt; else slope yaw, +tilt), target speed `remap_clamped(tilt, 20, 60, 550, 700)`, steer; `None` → target speed 500; `skid_puff`; not requested → `falling_state`; in water → `falling_state`; timer 10 zero and A pressed → `jumping_state`; `set_state`; steer: stick off centre → slope yaw += `clamp_symmetric(signed_angle_difference(stick angle, slope yaw), 60)`; target yaw ← its own + difference × `delta()`; `set_target_yaw`; `force_camera(8)`; `_2`: pitch ideal 0, `clear_forced_camera` [D: `s32` without `return`] | none | – | none | – | – | – |
 | C14 | bubbled `func_80800000`, `_0` exit (rows 11) | `Drone::captor` | `_0`: captor set → C14 [D: called without arguments]; C14: `send_to_marker(captor, Message(0x2C), slot)` [D: a fourth argument, the player, which the callee does not take], captor ← `None` | none | – | none | – | – | – |
 | C15 | bubbled `_1` enter, `_2` interrupt, `_3` update; `_5` enter (row 12) | `Drone::bubble_duration`, `bubble_struggle` | `_1`: `state_animation(Bubbled)` → loop; duration and struggle stored; `set_modes(1,1,3,7)`; step sound; `_2`: `BUBBLED` → `set_reply(1)`; `BUBBLE_POPPED` → `set_state(resting_state)`; `BUBBLE_STRUGGLE` → struggle ← `min(1, struggle + 0.2)`; `HIT_FROM_MARKER` and others → `answer_interrupt`; `_3`: `countdown_step(struggle, delta × 0.8333333)` (result unused), duration ← `lerp(struggle, d, d × 0.33333334)`; `_5`: the animation at twice the duration, `set_modes(1,1,3,7)` | none | – | none | struggle 0 to 1 | – | – |
@@ -106,7 +106,8 @@ message 0x2C proposed as `Message::LEFT_BUBBLE` (P) to the framework's owner (Q-
   (level floor) and tilt 20, 60 and outside; yaw differences 90, 270 and next to them, NaN
   (O9); timer 10 zero and not with A; bubble codes; struggle 0, 1, above.
 - Stubs: `set_state`, the form data's states, `death_state`, `call_on_arrival`, `send_to_marker`,
-  `set_warp_lock`, `first_person_off_if_active`; levels 1 to 3 run (Q-4dS1-1).
+  `set_warp_lock`, `first_person_off_if_active`; levels 1 to 3 run (Q-4dS1-1, P1-01: the callee overlays named in the
+  specification's `overlays`, runner I20, allowed by `"<overlay>:*"`).
 - Adapter: the twelve scratch bytes as they are (drone.md T1).
 - C14's captor is a `MarkerId` without a generation (stage F A1): a captor whose actor is
   gone is still sent to, and the stub sees the stale marker, as in the original; no check
@@ -126,6 +127,9 @@ message 0x2C proposed as `Message::LEFT_BUBBLE` (P) to the framework's owner (Q-
 - **Q-4dS1-11 (framework owner, naming only):** message 0x2C, sent by `release_captor` to the
   bubble's captor, has no name in the port's `Message`; proposed `LEFT_BUBBLE` (P). The C passes
   the player as a fourth argument the callee does not take [D]; the port drops it.
+  **Answered (2026-11-18, P2-18):** `LEFT_BUBBLE` goes into stage F's `Message` as (P) and the
+  wave-5 receivers use it; the unused fourth argument is dropped (the porter confirms it in
+  `oracle_build/us`, [D]).
 
 ## 12. Checks
 

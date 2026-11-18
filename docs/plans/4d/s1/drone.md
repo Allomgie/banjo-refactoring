@@ -39,6 +39,11 @@
   then `drone_walks`, `drone_transform`, `ledge_hang`, `climb`, `state_hook`; declarations in
   `workers/p4d/s1/src` per unit, `cargo check` after each.
 - **Next:** nothing: the group's scope is done (2026-11-17); the final report follows.
+- **Answers applied (2026-11-18):** Q-4dS1-1 (P1-01: further overlays, §9 of every unit),
+  -2 (P2-118), -3 and -10 (P3-26), -4 and -5 (P1-04), -6 (P1-07: `slip_requested`), -7 (P3-01),
+  -8 (P1-05: `HAS_PECKED`), -9 (P1-03), -11 (P2-18), -12 (P2-145: the O5 statement in
+  `climb.md` C1), -13 (P3-03); Q-4d-3's fallback in `state_hook.md` void (runner I21); Q-4d-7's
+  evidence checked against the C (`drone_transform.md` §3). Open: none.
 - L1, L2, L4, L7 are written now (coordinator, 2026-11-17): calls into them are planned
   against their plans.
 
@@ -58,7 +63,7 @@
 | T8 | Thin hooks of the family for 4c's default answers: `drone_answer_interrupt` (`func_80099B94`), `drone_answer_interrupt_later` (`func_80099AA8`) | `states::drone` | fixed (4d §4.1) |
 | T9 | State-local step timers: each family declares its own module-private `const` for the timers 0, 1 and 10 by meaning (`SUCK_TIME`, `SLIDE_JUMP_LOCK`, `CHOKE_TIME` …); only 9 is shared | each family | preferred |
 | T10 | `PlayerStatesWorld` additions (R-up, found by S1): `enter_rest_with(player, face_target: bool)`, `update_rest_with(player, face_target: bool) -> bool` (ledge's calls of `_bsrest_entrypoint_15`, `_19` with 0); `choose_walk_animation(player, speed: f32)` (`_bswalk_entrypoint_22`, 4c-3 `machine.md`'s demand) | 4d §5.2 (by this plan) | fixed (signatures) |
-| T11 | `StateTables`: the S1 overlays' initialised tables, read from the ROM at run time (D-11, R-1.10; no values in the code): `stand: StandTables` (the two fidget sequences, `stand.md`), `sparkles: DroneSparkleScripts` (the particle scripts of the transform and vanish modes, `drone_transform.md`), `ledge: LedgeTables` (`ledge_hang.md`), `climb_sounds` (`climb.md`); held by the player states' root data and reached through `StateTablesWorld::state_tables(&self) -> &StateTables` (Q-4dS1-9) | `actors::player::states` (root) | fixed (ROM content), preferred (holder) |
+| T11 | `StateTables`: the S1 overlays' initialised tables, read from the ROM at run time (D-11, R-1.10; no values in the code): `stand: StandTables` (the two fidget sequences, `stand.md`), `sparkles: DroneSparkleScripts` (the particle scripts of the transform and vanish modes, `drone_transform.md`), `ledge: LedgeTables` (`ledge_hang.md`), `climb_sounds` (`climb.md`); beside them the other families' fields: S3's `tread_animations: TreadAnimations` (`s3/swim.md` T1), S4's `solo: SoloStateTables` (`s4/kazooie.md` T3), S5's `first_person: FirstPersonTables` (`s5/first_person.md` T9); held by the player states' root data and reached through `StateTablesWorld::state_tables(&self) -> &StateTables` (Q-4dS1-9, P1-03); loaded by `bt_game`'s loader | `actors::player::states` (root) | fixed (ROM content and holder, P1-03) |
 | T13 | `StateClass` constants `LEDGE_CLASS` (2) and `CLIMB_CLASS` (0xA): the classes whose sessions S1's ledge and climb families run (`previous_is` / `next_is`, `state_class`); S1 names them (4c §7: the decider names) | 4c-3's `StateClass` | preferred (names) |
 
 Interrupt codes S1 answers and 4c-3 has no name for (S1 names them, 4c §7; constants in 4c-3's
@@ -85,11 +90,11 @@ which the clockwork's wait forwards, is answered by T2: `CODE_87` until T2 names
   relocate them as the game's loader does (the ELF has the relocations); (b) route every call
   into another overlay through a world method (one stub each; about 60 new methods of 4c's
   blocks, against 4c's R-player); (c) test those functions by unit tests only. Recommended:
-  (a), it is the runner's gap and the design should not bend around it (brief §7). Assumed:
-  (a); calls are planned by R-states and 4c's levels. If (b): the drone's root calls its modes
-  through `PlayerStatesWorld::run_drone_mode(player, entry: DroneModeEntry, script:
-  StateScript)` and `die.md`'s direct calls of `ba/sudie` become `start_death_timed`,
-  `in_deep_water_while_dying` (both listed there).
+  (a), it is the runner's gap and the design should not bend around it (brief §7). Calls are
+  planned by R-states and 4c's levels.
+  **Answered (2026-11-18, P1-01):** (a); the runner's step I20 loads further overlays at
+  addresses of their own and resolves their loader stubs, so the 122 functions are tested by
+  the oracle with their cross-overlay callees run for real (each unit's §9 names the overlays).
 - **Q-4dS1-2 (against 4d §4.3, T13 and T16): the drone's and the vanish's memory names.**
   Reading `bs/drone/xform.c`: +0x32 is the phase that runs (stored on entering a phase, the
   update switches on it), not the next one; the placeholders +0x0C, +0x14, +0x1C, +0x30 are
@@ -102,12 +107,21 @@ which the clockwork's wait forwards, is answered by T2: `CODE_87` until T2 names
   `sparkle_size`, `spiral_active: bool` (O1), `target_transformation`; `VanishMemory`
   `sparkle_time`, `sparkle_speed`, `sparkle_countdown`, `phase: VanishPhase`, +0x14 no field
   (O10); (b) keep `next_phase`. Recommended (a); L1 obliges the toucher to name the
-  placeholders either way. Assumed (a) in `drone_transform.md`.
+  placeholders either way. Applied (a) in `drone_transform.md`.
+  **Answered (2026-11-18, P2-118):** (a), S1's names: `phase`, `spiral_speed`, `sparkle_size`,
+  `spiral_active`, `target_transformation`, and `VanishMemory`'s `sparkle_time`,
+  `sparkle_speed`, `sparkle_countdown`, `phase: VanishPhase`, no field for +0x14.
 - **Q-4dS1-3 (O5): `_bsdronelook_entrypoint_2`'s domain.** Its callers (`ba/egg/aim`,
   `ba/fpctrl`) pass a pitch the first person computes, any `f32`. No narrowing: the
   specification covers NaN and both infinities. Recorded for the author's list only; nothing
   to decide unless a narrowing is wanted.
-- **Q-4dS1-9 (against 4d §4 and 4c-2 Q-4c2-6): where the S1 overlays' tables live.** `bs/stand.c`, `bs/drone/xform.c`, `bs/drone/vanish.c`, `bs/ledge.c` and `bs/climb.c` hold initialised byte, halfword and particle-script tables in their overlays' data (T11). Options: (a) one `StateTables` per world, loaded from the ROM with the player states (the root `actors::player::states` owns it, `StateTablesWorld` reads it); (b) each family loads its own at its first use. Recommended (a): the overlay data is constant and the oracle reads the same bytes; (b) adds a load order the original does not have. Assumed (a).
+  **Settled (2026-11-18, P3-26):** a note for the author's list; the pitch is not narrowed
+  and the specification covers every `f32`.
+- **Q-4dS1-9 (against 4d §4 and 4c-2 Q-4c2-6): where the S1 overlays' tables live.** `bs/stand.c`, `bs/drone/xform.c`, `bs/drone/vanish.c`, `bs/ledge.c` and `bs/climb.c` hold initialised byte, halfword and particle-script tables in their overlays' data (T11). Options: (a) one `StateTables` per world, loaded from the ROM with the player states (the root `actors::player::states` owns it, `StateTablesWorld` reads it); (b) each family loads its own at its first use. Recommended (a): the overlay data is constant and the oracle reads the same bytes; (b) adds a load order the original does not have.
+  **Answered (2026-11-18, P1-03):** (a); one `StateTables` block owned by the root
+  `actors::player::states`, loaded by `bt_game`'s loader, read through `StateTablesWorld`,
+  one field per family (S1's `stand`, `sparkles`, `ledge`, `climb_sounds` beside S3's, S4's
+  and S5's).
 - The per-unit questions are `Q-4dS1-4` onward, in the units.
 
 ## 1. Summary
@@ -224,7 +238,11 @@ table), **request** (4c's word for the mode wanted), **entry** (`DroneModeEntry`
   distance 100, 5000 and outside; arrived and not.
 - Stubs (level 4, one each): `set_state`, `trigger_death`, `announce_death` (other family),
   `answer_interrupt*`, `send_interrupt`, `track_is_playing`, the camera's, `play_death_music`.
-  Levels 1 to 3 run for real (Q-4dS1-1).
+  Levels 1 to 3 run for real (Q-4dS1-1, P1-01): the specification names the callee overlays
+  besides its own in `overlays` (runner I20; here `badrone`, `bafpctrl`, `badata`, `bamovegoto`
+  and the modes' own `bsdrone*` overlays for C2's calls) and allows them with
+  `"<overlay>:*"`; the relocated callees run for real, a pointer into them is compared as a
+  reference. C2's NULL rows stay the O9 case.
 - Adapter: the twelve scratch bytes as they are; the drone block from +0x54.
 - Unit tests: `drone_mode_hook` names the expected hook for every entry and script.
 
@@ -233,13 +251,17 @@ table), **request** (4c's word for the mode wanted), **entry** (`DroneModeEntry`
 - An enum with payload per mode for +0x190: rejected by O3 (a mode change keeps the bytes).
 - `Option<DroneModeEntry>` for unlisted modes: the original maps them to goto (row 0); one
   behaviour.
-- Calling the modes through `PlayerStatesWorld`: rejected while Q-4dS1-1 is open as (a).
+- Calling the modes through `PlayerStatesWorld` (Q-4dS1-1 (b), one stub per cross-overlay
+  call: `run_drone_mode`, and `die.md`'s `start_death_timed`, `in_deep_water_while_dying`):
+  rejected by P1-01 (the runner loads further overlays).
 - Skipping the NULL rows of mode 5 in Rust: the original faults; author's rule.
 
 ## 11. Open questions
 
-Q-4dS1-1, -2, -3 (§0.3). **Q-4dS1-4:** names T6, T7 and the three interrupt codes are
-proposals to 4c-3 (the block owner declares them); assumed as written.
+Q-4dS1-1, -2, -3 (§0.3, each answered there). **Q-4dS1-4:** names T6, T7 and the three
+interrupt codes are proposals to 4c-3 (the block owner declares them); assumed as written.
+**Answered (2026-11-18, P1-04):** accepted as provisional (P) names; they go into 4c-3's
+`StateId` / `InterruptId` and `PlayerFlagId` blocks with S1's first ported unit.
 
 ## 12. Checks
 

@@ -31,7 +31,7 @@ stops or wraps.
 | C2 | `func_800BE9B0` (1: the draw pass) | r `sections_enabled` | with sections `prepare_sections_for_draw` | none | the byte tested | none | 0 and other | – | – |
 | C3 | `func_800BE9E4`, `func_800BEA24` (1 each: the draw pass) | as C1, `sections_enabled` | C1 for the layer; with sections `draw_opaque_sections` / `draw_translucent_sections` | none | – | none | as C1 | – | – |
 | C4 | `func_800BEA88`, `func_800BEB28`, `func_800BEC28` (wave 5: 2; water leaf: 1; `kit::zone`, the player's appearance) | r `L.mesh_groups`, `L.model`, `L.zone_section` | getter | none | – | none | layer 0 and 1 (Q-4b1-6) | handle for the stored address | – |
-| C5 | `func_800BEAAC` (2: the player's collision, the camera) | r `sections_enabled` | with sections `section_value_at_point(point)` | none | [D] the callee's result is returned as it is | none | – | the float goes through the caller's pointer only with sections | – |
+| C5 | `func_800BEAAC` (2: the player's collision, the camera) | r `sections_enabled` | with sections `section_water_level_at(point)` | none | [D] the callee's result is returned as it is (P2-113: `Some(level)` as 1 and the level, `None` as 0) | none | – | the float goes through the caller's pointer only with sections | – |
 | C6 | `func_800BEAF4` (1: the party), `func_800BF710` (1: the world's update) | r `sections_enabled` | with sections `refresh_sections` / `update_sections` | none | – | none | – | – | – |
 | C7 | `func_800BEB64` (1: C24), `func_800BEB98` (1: C24) | r `L.vertex_sets`, `L.vertex_set` | getter | none | the index byte as it is | none | – | – | – |
 | C8 | `func_800BEBD4` (1: C24) | r `L.model` | `model_section(model, …)` (the section `func_800B27A0` reads) | none | [D] the callee's result | none | – | – | – |
@@ -39,7 +39,7 @@ stops or wraps.
 | C10 | `func_800BEC4C` (1: the cube grid's leaf) | r `opaque_bounds`, `row` margins | – (`divide_bounds_down` runs) | **the division by `divisor`; both corners are stored before it** (X1) | the margins are signed bytes | 32-bit sums | divisor 0 (stops), 1 and the cube sizes | – | – |
 | C11 | `func_800BECCC` (2: physics), `func_800BECE0` (1: C10), `func_800BED18` (2: world bounds, camera) | r the two boxes | – | none (an integer to float) | – | none | – | – | – |
 | C12 | `func_800BF3E4` (1: the draw pass) | r `row.opaque_model`, `row.translucent_model`, `sections_enabled` | – | none | – | none | each of the three 0 and other | – | – |
-| C13 | `func_800BF420`, `func_800BF8BC` (lifecycle; `init_world`) | – | `free_map_model_data`; `load_map_model_data(map)` | none | – | none | – | the block's address is the stub's argument | – |
+| C13 | `func_800BF420`, `func_800BF8BC` (lifecycle; `init_world`) | – | `free_map_model_data`; `load_map_textures(map)` | none | – | none | – | the block's address is the stub's argument | – |
 | C14 | `func_800BF48C` (1: C31) | w `tint` | – | none | stores what it gets | the low bytes | any `int` | – | – |
 | C15 | `func_800BF4A4` (none) | r `L.collision`, w `L.collision_enabled` | – | none | stores what it gets [O1] | the low byte | with and without a collision list | – | – |
 | C16 | `func_800BF4DC` (1: the sections' leaf) | r/w `L.visible`, r `L.mesh_groups` | if the value differs and there are mesh groups `set_mesh_effects_enabled(groups, visible)` [D: K&R, the second argument stays in its register] | none | the comparison is `int` against the unsigned byte | the low byte | equal, different, 256 (differs, stores 0) | – | – |
@@ -156,6 +156,10 @@ pub struct Scene {
     pub tint: MapTintFade,
     /// `D_80128770`.
     pub sky: Sky,
+    /// NEW [P4-04: Q-4dL7-7; R-leaf]: L7's sky table (`sky.md`).
+    pub sky_table: SkyTable,
+    /// NEW [P4-04: Q-4dL7-7; R-leaf]: L7's lens-flare table (`lens_flare.md`).
+    pub flare_table: FlareTable,
     /// `D_80132E80`: the seven draw lists, each sorted from the farthest to the nearest.
     pub draw_lists: [Option<Vec<DrawEntry>>; DrawLayer::COUNT],
     /// `D_80132E9C`: the layer drawn last; -1 before the first [O2: a halfword, read as it is].
@@ -185,12 +189,27 @@ pub struct LayerGeometry {
     pub collision_enabled: u8,
 }
 
+/// NEW [P4-04: Q-4c5-9; R-up]. 4c-5's `ZoneWorld`: the map's environment
+/// zones for the second model's look-up. Named `MapZoneWorld` here because
+/// `world::spatial` has a `ZoneWorld` (the territories).
+pub trait MapZoneWorld {
+    /// `func_800BEC1C`, `func_800BEC28(0)`: the map's zone set, if it has one.
+    fn zone_set(&mut self) -> Option<i32>;
+    /// `_dbzone_entrypoint_4`: the zone at a point; fills the three halfwords.
+    fn zone_at(&mut self, set: i32, position: &Vec3, data: &mut [i16; 3]) -> u8;
+    /// `_glzone_entrypoint_6`: whether the zone is shown.
+    fn zone_visible(&mut self, set: i32, data: &[i16; 3], zone: u8) -> bool;
+}
+
 /// F2 [fixed: the first thirteen are 4b's F21, `init_map_model` is 4d's;
 /// the rest added by R-up]. What the rest of the core asks of `world::scene`.
 pub trait SceneWorld {
     // 4b F21
     /// `func_800BEC1C` (committed).
     fn map_has_zones(&mut self) -> bool;
+    /// NEW [P4-04: Q-4dL7-8, Q-4dL7-50; R-up]: `_gcmapDll_entrypoint_5` (L7's
+    /// cube grid): the map's cube size; it reads the current map itself.
+    fn map_cube_size(&mut self) -> i32;
     /// `func_800BEC28` and `_glzone_entrypoint_5`.
     fn environment_zone_at(&mut self, position: &Vec3, previous: u8) -> u8;
     /// `func_800BEC1C` and `_glzone_entrypoint_4`.
@@ -268,7 +287,9 @@ pub trait SceneWorld {
     fn set_last_hit_model(&mut self, model: Option<AssetRef>);
     // the leaves' functions the root calls (R-leaf; named here by R-up)
     /// `_gcmapDll_entrypoint_6`, `_1`, `_4`.
-    fn load_map_model_data(&mut self, map: MapId);
+    /// Loads the layers' textures only (renamed from `load_map_model_data`:
+    /// P2-32, Q-4dL7-21).
+    fn load_map_textures(&mut self, map: MapId);
     fn set_up_map_layers(&mut self);
     fn free_map_model_data(&mut self);
     /// `_gcmapsects_entrypoint_17`, `_18`, `_19`.
@@ -276,6 +297,8 @@ pub trait SceneWorld {
     fn draw_opaque_sections(&mut self, list: &mut DisplayList);
     fn draw_translucent_sections(&mut self, list: &mut DisplayList);
     /// `_gcmapsects_entrypoint_8`, `_9`, `_24` (names from their callers: Q-4b1-9).
+    /// `refresh_sections` only clears each section's `loaded`; the wanted
+    /// models load again at the next update (P2-33: Q-4dL7-31).
     fn refresh_sections(&mut self);
     fn update_sections(&mut self);
     fn sections_lost_player(&mut self) -> bool;
@@ -344,8 +367,8 @@ pub struct MapModelRow {
     /// +0x5E, +0x61: added to the grid's bounds, per axis.
     pub low_margin: [i8; 3],
     pub high_margin: [i8; 3],
-    /// +0x64: named by the leaf.
-    pub unknown_0c: [u8; 2],
+    /// +0x64 [P4-04: Q-4dL7-7, L7 `map_model.md`]: the second vertex set's bytes.
+    pub second_vertex_set: [u8; 2],
 }
 
 /// T7 [fixed]. The values the draw gives the model's switchable parts
@@ -401,11 +424,11 @@ pub struct MapModel {
     pub row: MapModelRow,
     /// +0x66: named by the leaf `map_model`.
     pub unknown_66: [u8; 2],
-    // +0x68..+0x76: the leaf `map_sections` declares its struct here (R-leaf).
-    /// +0x77 [O1: read as a test and handed out as a byte]: the map has sections.
-    pub sections_enabled: u8,
-    /// +0x78: named by the leaves.
-    pub unknown_78: [u8; 0xC],
+    /// +0x68..+0x83 [P4-04: Q-4dL7-7, Q-4dL7-26; R-leaf]: the leaf
+    /// `map_sections`' state, 4d L7's `MapSections`; +0x77 is its records'
+    /// count (`sections.records.len() as u8`, O1), read by
+    /// `sections_enabled` (was the field `sections_enabled`, and `unknown_78`).
+    pub sections: MapSections,
     /// +0x84: 0, 1 or 2 once worked out; -1 before [4b: the result is an `i32`].
     pub light_state: i8,
     /// +0x85: the tint the layers are drawn with.
@@ -492,7 +515,8 @@ impl MapModel {
     #[doc(alias = "func_800BF4A4")]
     pub fn set_layer_collision_enabled(&mut self, layer: MapLayer, enabled: u32) { todo!() }
 
-    /// F35 [fixed]. The sections' byte as it is; two copies in the original.
+    /// F35 [fixed]. The sections' byte: the records' count (Q-4dL7-26); two
+    /// copies in the original.
     /// `func_800BF8B0` has no caller in the game (decomp `dd255b2`).
     #[doc(alias = "func_800BF8B0")]
     #[doc(alias = "func_800BFAA4")]
@@ -531,9 +555,10 @@ pub fn draw_opaque_map<W: MapDraw>(world: &mut W, list: &mut DisplayList) { todo
 pub fn draw_translucent_map<W: MapDraw>(world: &mut W, list: &mut DisplayList) { todo!() }
 
 /// F8 [fixed, 4b]. 0 on a map without sections (`value` untouched); else
-/// what the sections' search of the point answers: its result, and its
-/// float through `value` [O6: the float is written only on that path, and
-/// the callers read their variable after either path].
+/// what `GeometryWorld::section_water_level_at` answers (P2-113): 1 and the
+/// level through `value` for `Some(level)`, 0 for `None` [O6: the float is
+/// written only on that path, and the callers read their variable after
+/// either path].
 #[doc(alias = "func_800BEAAC")]
 pub fn section_value_at<W: SceneState + GeometryWorld>(world: &mut W, point: &Vec3, value: &mut f32) -> i32 { todo!() }
 
@@ -766,6 +791,12 @@ function of the unit has more than 80 lines.
 - **The tint functions as free functions over the world:** they touch
   only `Scene`; one of them (F41) reads the frame's time and is a free
   function.
+
+- **`load_map_model_data`** for `_gcmapDll_entrypoint_6`: it loads the
+  layers' textures only; `load_map_textures` (P2-32).
+- **`MapModel::sections_enabled` and `unknown_78` as fields,
+  `MapModelRow::unknown_0c`:** the leaf's `MapSections` (+0x77 its
+  records' count) and `second_vertex_set` (P4-04).
 
 ## 11. Open questions
 

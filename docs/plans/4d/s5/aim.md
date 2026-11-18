@@ -111,6 +111,7 @@ Level-1 tests: `StickTrend::push`, `approach_cursor`, `edge_push`,
 ## 11. Open questions
 
 - **Q-4dS5-9**, **Q-4dS5-12** (group, `first_person.md`).
+  **Answered (2026-11-18, P2-150; P2-01):** Q-4dS5-9: the scheme-1 branches are kept; Q-4dS5-12: the missing return returns the callee's result (per site in `oracle_build/us`).
 
 ## 12. Checks
 

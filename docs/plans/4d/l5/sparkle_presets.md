@@ -194,11 +194,13 @@ Bounds: `SparkleBounds: EffectsState + ParticleWorld + SharedEmitterWorld
   Options: (a) the two methods take the cache and the manager as
   arguments (`sparkle_init(&mut self, cache, manager)`), recommended;
   (b) the cache returns a "call the sparkle overlay now" step and the
-  caller runs it (order kept by the caller). Assumed: (a); the leaf's
-  F3/F5 then take the cache's part of the world.
+  caller runs it (order kept by the caller). The leaf's F3/F5 take the
+  cache's part of the world.
+  **Answered (2026-11-18, P2-23):** (a): `sparkle_init` and `sparkle_free` take the cache and the manager as arguments.
 - **Q-4dL5-5 (names; L1).** The two trail sprites of the normal and ice
   eggs and the four generic scripts are named by slot and by caller
   until the asset catalogue names the sprites. Recommended: keep (P).
+  **Answered (2026-11-18, P2-131):** accepted as (P) until the asset catalogue names them.
 
 ## 12. Checks
 

@@ -2,6 +2,14 @@
 
 > **PROGRESS NOTE (group 4c-4; a resumed run starts here)**
 >
+> - **Answers applied (2026-11-18):** P1-05, P1-08, P1-09, P1-12, P1-14,
+>   P1-25, P2-12, P2-66 to P2-70, P2-81, P2-86 to P2-90, P3-01, P3-18,
+>   P4-03, P4-05, P4-10, P4-14 (`wave4/APPLY_B.md` §1); the crate follows
+>   and carries the missing `doc(alias)` attributes (`APPLY_B.md` §5;
+>   `cargo check` clean); then P2-116 (part C's request: the hit table's
+>   entries by L9's names in `collision_contact` C4, C5 and the crate's
+>   `CombatCalls`) and APPLY_DECISIONS #8 (part A's request: `MoverAt`,
+>   `collision.md`). Open: none of the group's questions.
 > - **State (2026-11-17):** all seven plans are written, each with its
 >   §12 Checks: `movement_pose` (this file), `movement_ground`,
 >   `collision`, `movement_physics`, `collision_contact`,
@@ -74,24 +82,24 @@ Collected from the units' §5 and §11; the owners confirm.
 |---|---|---|
 | `bastick_getX`, `bastick_distance`, `bastick_getAngle` | group 2, `Stick` (exists, 4c §5.4.1) | `x`, `distance`, `angle` (used as they are) |
 | `bastick_getAngleRelativeToBanjo` | group 2, `PlayerInputWorld` (exists) | `stick_angle_in_view` |
-| `func_800C5BE4`, `func_800C5CC0`, `func_800FB508` | 4b-2 (Q-4c4-3) | `probe`, `probe_in_steps`, `copy_hit_triangle` |
-| the splash effects, the climbable props | their owners (Q-4c4-4) | `WaterEffects`, `PropSearchWorld` (`ground.md` F18, F22) |
-| `MoverState`'s hooks and embedding | 4b-2 (Q-4c4-8) | `collision.md` F10 |
-| `func_800D7520` with `func_800C7A68`, `func_800C810C`, `func_800C7FD4`, `func_800C82CC` | 4b-2 (Q-4c4-11) | `path_point`, `path_tangent`, `advance_path_parameter`, `path_parameter` |
+| `func_800C5BE4`, `func_800C5CC0`, `func_800FB508` | 4b-2 (Q-4c4-3, P4-05) | `probe`, `probe_in_steps`, `copy_hit_triangle` |
+| the splash effects, the climbable props | 4d L5, L7 (Q-4c4-4, P4-14) | `EffectsWorld::{spawn_splash, spawn_ripple, spawn_flat_splash, spawn_air_bubbles}`, `nearest_prop_with_ids_nearby` (`movement_ground.md` C12, C17) |
+| `MoverState`'s hooks and embedding | 4b-2 (Q-4c4-8, P1-12: handles) | `collision.md` F10 |
+| `func_800D7520` with `func_800C7A68`, `func_800C810C`, `func_800C7FD4`, `func_800C82CC` | 4b-2 (Q-4c4-11, P4-05) | `path_position` (P4-05), `path_tangent`, `advance_path_parameter`, `path_parameter` |
 | `func_800D8840` | 4a (state accessor) | `PropertyDefaults::value` |
-| `func_800A3378` | 4c-2 (Q-4c4-13) | `CommonState::slip` |
-| `_bsfirstp_entrypoint_27` | 4d, R-up (Q-4c4-14) | `PlayerStatesWorld::first_person_step` |
+| `func_800A3378` | 4c-2 (Q-4c4-13, P4-10) | `CommonState::slip` (P) |
+| `_bsfirstp_entrypoint_27` | 4d, exists (Q-4c4-14, P3-18) | `PlayerStatesWorld::update_first_person_movement` |
 | `func_800A3048` | 4c-2 (exists) | `LifecycleWorld::size_factor` |
 | `func_8008E1C4` | 4c-2 (exists) | `Player::on_hazard_floor` |
 | `func_800C6C94`, `func_800FAB50`, `func_800C6A7C`, `func_800CDBA8`, `func_800CDFA8` | 4b-2 (exist) | `sphere_hit`, `segment_hit_with_margin`, `segment_hit`, `markers_hit_by_spheres`, `marker_hit` |
 | `func_800BED70`, `func_800BEE40` | 4b-1 (exist) | `gather_map_floor_triangles`, `map_path_is_clear` |
-| the player's handler table | 4a group 3 (Q-4c4-18) | `HandlersRef::PLAYER` |
-| `_bamotor_entrypoint_1` | the interface (Q-4c4-15) | `rumble_fading(…, fade: f32)` |
-| `_bsfirstp_entrypoint_14`, `func_800F6C1C` | 4d, R-up; 4c-2 (Q-4c4-17) | `first_person_combat_step`, `state_takes_damage` |
-| `glhittableDll` 2 to 9, `_chbounce_entrypoint_10` | 4d `CombatWorld`, R-up | `collision_contact` C4, C5 |
-| `func_800A32C4`, `func_800A32EC`; `func_8008C9E4`, `func_8008C958`, `func_80092B04`, `func_800931AC`, `baanim_*` | 4c-2; 4c-5 (Q-4c4-21) | `hit_source`, `hit_source_kind`; `set_root_motion`, `root_translation`, `model`, `set_facing_mode`, the animation's |
+| the player's handler table | 4a group 3 (Q-4c4-18, P2-12) | `HandlersRef::PLAYER`, registered by this group through `HandlerWorld` |
+| `_bamotor_entrypoint_1` | 4c-2 (Q-4c4-15, P1-09) | `PlayerInputWorld::rumble(player, RumbleRequest::Fading { start, end, duration })` |
+| `_bsfirstp_entrypoint_14`, `func_800F6C1C` | 4d, exists; 4c-1 (Q-4c4-17, P2-88) | `PlayerStatesWorld::touch_other_players`, `PlayerWorld::state_has_interrupt_hook` (4c-1's by-slot facade) |
+| `glhittableDll` 2 to 9 (L9's `HitMatch::is_cell`, `resolve_matched_hit`, `match_hit`, `hit_player_response`, `hit_health_counter`, `hit_player_damage`, `hit_damage`; P2-116), `_chbounce_entrypoint_10` | 4d `CombatWorld`, R-up | `collision_contact` C4, C5 |
+| `func_800A32C4`, `func_800A32EC`; `func_8008C9E4`, `func_8008C958`, `func_80092B04`, `func_800931AC`, `baanim_*` | 4c-2; 4c-5 (Q-4c4-21, P4-10) | `CommonState::hit_origin`, `hit_kind`; `PlayerAnimation::set_pins_root_bone`, `root_offset`, `model_asset`, `Player::set_model_facing`, the animation's (the owners' names, P4-10) |
 | the sound, camera, shake and status calls of the flight | 4b (asks, `movement_flight` §11) | `SfxWorld`, `CameraWorld` |
-| `MapOptions` 0x20, 8, 0x4000; player flags 8, 0x3B; `PartyMode` 3 | 4b-1, 4c-2, 4c-1 (R-bit) | names by the owners |
+| `MapOptions` 0x20, 8, 0x4000; player flags 8, 0x3B; `PartyMode` 3 | 4b-1, 4c-2, 4c-1 (R-bit; P1-05) | names by the owners (`PartyMode::SWAPPING` (P) exists; the flags and map options are the owners' constants, P1-05) |
 
 (All seven units' rows are in.)
 
@@ -331,6 +339,9 @@ The group's questions that concern more than one unit are here.
   - `movement_ground`, `collision`: none (their mode types are newtypes
     that hold every value; `Medium` is written only with the literals 1
     to 4 inside `1E6F080.c`).
+- **Q-4c4-22** (withdrawn by the group in its second pass).
+  **Settled (2026-11-18, P3-01):** withdrawn; nothing to decide.
+  **Answered (2026-11-18, P2-86):** accepted, with each data-driven row's range stated: the sphere index reaches `func_800F3B3C` as a loop index below the hit-sphere count (core2/1EE5DF0.c:365-402) or below 3 (ch/1pfreeze.c:96), or as the literal 0 (core2/1ECD170.c:144), so 0 to 2; the knockback mode is a literal at every call, the van's included (1 and 2, bs/van.c:585, :625; the plan's "data-driven" was a misreading); every other row has literals only.
 
 ## 12. Checks
 

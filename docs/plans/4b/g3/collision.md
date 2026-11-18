@@ -259,9 +259,10 @@ pub fn resolve_move<W: CameraState + CollisionWorld + SpatialWorld>(world: &mut 
 pub fn avoidance_angle<W: CollisionWorld>(world: &mut W, target: &Vec3, position: &Vec3, point: &Vec3) -> Option<f32> { todo!() }
 
 /// F13 [fixed]. The escape behind: the sweep of kind 0 from the target
-/// sphere with the mask of walls and water.
+/// sphere with the mask of walls and water; whether it found a free line
+/// (the modes read it; P4-06: Q-4dL1-45).
 #[doc(alias = "func_801138F4")]
-pub fn escape_behind<W: CameraState + CollisionWorld + PlayerWorld>(world: &mut W, camera: CameraRef) { todo!() }
+pub fn escape_behind<W: CameraState + CollisionWorld + PlayerWorld>(world: &mut W, camera: CameraRef) -> bool { todo!() }
 
 /// F14 [fixed]. The modes' avoidance (103 lines; helpers C10): nothing when
 /// the player cannot be avoided or the component is disabled; the yaw: the

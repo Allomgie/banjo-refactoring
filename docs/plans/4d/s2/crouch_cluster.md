@@ -51,6 +51,16 @@
 >   F2, `face.md` F8, 4c-6 `first_person.md` F13, F17, `abilities.md`
 >   F18, and the state table's rows of the fifteen U6 getters.
 > - **Next:** nothing in scope; the final report to the coordinator.
+> - **Answers applied (2026-11-18):** Q-4dS2-1 (P1-02, against the
+>   planner: byte views through 4c-3's `StateScratch::byte` / `set_byte`;
+>   U4 T1, U5, the crate's `byte_view!`), -2 (P2-146), -3 (P2-172), -4
+>   (P1-07: `slip_requested`), -5 (P3-06), -6 (P2-168), -7 (P1-04), -8
+>   (P2-99), -9 (P2-147), -10 (P2-119), -11 (P1-09), -12 (P1-05), -13
+>   (P2-11); Q-4d-7's evidence (§3: no family memory). Open: none.
+> - **Round 2 (2026-11-18):** part A's request (P2-11): `set_thrown`'s bit
+>   22 in `flight_and_carry.md` C17, §11; the crate's interface copies
+>   (`src/iface`) brought to the interface's new forms (`rumble(player,
+>   RumbleRequest)`, the renames of part C's round 2). Open: none.
 
 Group questions (Q-4dS2-n) and the group's demands are in this file's
 §11; the other units point here.
@@ -82,7 +92,7 @@ id where a row says so.
 | Id | Original(s) (callers) | Reads / writes | Calls | Stop points | Raw values | Wraps | Argument domain | Adapter | Not observable |
 |---|---|---|---|---|---|---|---|---|---|
 | C1 | `bscrouch_entrypoint_0`, `bskazcrouch_entrypoint_1` (state table rows 0x07, 0xDD) | r previous state, velocity; w animation controller, yaw block, turn block, physics, per-state timers 0 and 1, scratch word 0, float 0 | Kazooie: `PlayerStatesWorld::enter_kazooie_state` **first**; `set_update_mode`, `Yaw::set_update_mode`, `set_bounded_speed`, `TurnControl::set_mode`, `set_threshold`, `set_physics_mode`, `play_slide_loop` above 140 | none | the late start for the previous states 9, 0x0A, 0x1A (pair) and 0x67, 0x68 (Kazooie); the horizontal speed is `sqrtf` of x² + z² of the velocity | none | – | – | – |
-| C2 | `bscrouch_entrypoint_1`, `bskazcrouch_entrypoint_2` (rows 0x07, 0xDD) | r timers 0, 1, 2, yaw, ideal yaw, stick distance, the controller; w target speed, yaw ideal, scratch word 0, timer 2, the controller | `count_down` ×2, `remap_clamped`, `puff_cycle` above 220, `play_slide_loop` above 160, C3; then `request_drone(Slide)` (pair: when `first_person_requested`, Kazooie: when `sliding_on_steep`), pair only: `is_falling_far` → FALL (0x2F); the rider's move table (C4 or C5); the idle state (pair 1, Kazooie 0xBB) is dropped while timer 1 runs; in water SWIM (0x2D) or Kazooie's 0x15D | none | the phase word: 0 slide, 1 idle, 2 fidget, 3 turn end, 4 turning; other values: no arm (as the `switch`) | none | – | – | – |
+| C2 | `bscrouch_entrypoint_1`, `bskazcrouch_entrypoint_2` (rows 0x07, 0xDD) | r timers 0, 1, 2, yaw, ideal yaw, stick distance, the controller; w target speed, yaw ideal, scratch word 0, timer 2, the controller | `count_down` ×2, `remap_clamped`, `puff_cycle` above 220, `play_slide_loop` above 160, C3; then `request_drone(Slide)` (pair: when `slip_requested`, Kazooie: when `sliding_on_steep`), pair only: `is_falling_far` → FALL (0x2F); the rider's move table (C4 or C5); the idle state (pair 1, Kazooie 0xBB) is dropped while timer 1 runs; in water SWIM (0x2D) or Kazooie's 0x15D | none | the phase word: 0 slide, 1 idle, 2 fidget, 3 turn end, 4 turning; other values: no arm (as the `switch`) | none | – | – | – |
 | C3 | `func_80800000`, `_34`, `_68`, `_B4`, `_FC` of both TUs (C2) | w animation, scratch word 0, timer 2 | `play_loop_smooth`, `play_once_smooth`, `play_once_smooth_from`, `remap_clamped` (turn rate 0..180 to duration 0.5..0.2), `step_at_frame` ×2 | none | the animation ids and the fidget's duration differ by rider (code literals) | none | turn rate ≥ 0 | – | `_FC`'s result: none ([D] `int` without `return`, no caller reads it) |
 | C4 | `bscrouch_entrypoint_4` (C2, 4d F1 `crouch_next_state`: S2's egg states, S1) and `func_808006A4` | r buttons, abilities, `pair_apart`, intents, eggs, `backpack_busy`, the pack's passenger | Z released: 1; then B: `attack_state(in_air: false)`, A: `jump_state` — returned. Banjo alone: C-buttons with abilities 0x21, 0x2A, 0x23, 0x27 → 0x16A, 0x163, 0x171, and 0x122 or the passenger's answer (`pick_passenger`: 1 → 0x129, 2 → 0x128 and the yaw ideal towards it); A → 0x6C. Together: wonderwing through `spend_item` (failure -1, success 0x1A, item 0x47, 1), trot 0x14, rear egg 0x0A and beak egg 9 (each with `can_fire_egg`), flap flip 0x12, beak barge 0x13: **the last that applies wins** | none | `next` returned unchanged when nothing applies | none | `next`: any state id (callers pass 0 or the state they decided) | – | – |
 | C5 | `bskazcrouch_entrypoint_0` (C2, Kazooie's egg states) | r buttons, ability 0x28, intents, eggs | Z released: 0xBB, A: `kazooie_jump_state`; else B with ability 0x28 → 0xC5, A → `kazooie_jump_state`, rear egg 0x68, beak egg 0x67 (each with `can_fire_egg`); last wins | none | as C4 | none | as C4 | – | – |
@@ -314,6 +324,10 @@ names of 4c-3 replaced where this group's read says what they are):
   `StateScratch::byte(index)`, `set_byte(index, value)`; (c) the bytes as
   whole words. Recommendation (a): no change to 4c-3, the byte order is
   written once per view. Assumed (a) (U4, U5).
+  **Answered (2026-11-18, P1-02):** (b), against the planner; 4c-3 adds
+  `StateScratch::byte(index)` and `set_byte(index, value)` with the
+  original's byte order written once there, and S2's views (U4 T1, U5's
+  shock source) name the bytes through them; (a) moves to U4 §10.
 - **Q-4dS2-2. Handles in the scratch** (a light in the bill drill's and
   the wonderwing's word, the ridden vehicle's marker, a sound source in
   the shock jump's byte). Options: (a) the views hand out `Option<LightId>`
@@ -322,20 +336,28 @@ names of 4c-3 replaced where this group's read says what they are):
   none; the adapter maps the original's marker pointer to it) and
   `SourceId` (the byte as it is); (b) raw words at the call sites.
   Recommendation (a). Assumed (a).
+  **Answered (2026-11-18, P2-146):** (a), typed views (`Option<LightId>`,
+  `Option<MarkerId>`, `SourceId`); the adapter maps the words.
 - **Q-4dS2-3. The egg states' module** (N2): `states::egg_fire` for the
   pair's two (merging two mapping modules). Options: (a) `egg_fire`; (b)
   keep `egg_ass` as the home and `egg_head` as thin entries. Recommendation
   (a). Assumed (a).
+  **Answered (2026-11-18, P2-172):** (a), `states::egg_fire`, merging the
+  two mapping modules (the mapping is edited when the unit is ported).
 - **Q-4dS2-4. 4c-2's name `Player::first_person_requested`**
   (`func_8008E148`: state timer 5 running or slip 1.0): S2's three
   callers (the crouch, the wonderwing twice) take a **slide** drone
   request on it. A demand on 4c-2 to rename it (`slip_requested`
   proposed). Not blocking; S2 uses 4c-2's name until it changes.
+  **Answered (2026-11-18, P1-07):** 4c-2 renames it `slip_requested`; S2
+  calls it by that name (C2, U3's C21, C22).
 - **Q-4dS2-5. Q-4c6-11 answered:** (a) accepted. `flame_ray`'s arms are
   `bsbkflamethrower_entrypoint_0` and `bskazflamethrower_entrypoint_0`
   (the functions whose address the phase setter hands to
   `start_flamethrower`), not `func_80800094_*` as 4c-6's §5 note says:
   those are the phase setters (F19). 4c-6 corrects its note.
+  **Settled (2026-11-18, P3-06):** (a); S2 ports the two arms through
+  `PlayerStatesWorld::flame_ray`, and 4c-6 corrects its §5 note.
 
 **Demands of the group** (R-up; each also in the unit that needs it):
 

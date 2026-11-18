@@ -231,7 +231,8 @@ horizontal speed): G21 and G22.
   with `pub mod gas_fog;`) and the fog is a core kind (joins
   Q-4dL9-12's list); the content's placeholder stays for wave 5's
   hazards; (b) the fog moves into `bt_game_content::actors::hazards`
-  (against the interface's cut). Recommended (a). Assumed (a).
+  (against the interface's cut). Recommended (a).
+  **Answered (2026-11-18, P1-19):** (a): L9 creates `bt_game_core::actors::hazards` with `pub mod gas_fog;`; the fog is a core kind (P1-17); the content placeholder stays for wave 5's hazards.
 - **Q-4dL9-24 (against stage F's `MessageReplies`; with L5's
   `DRAW_NOW`).** On Canary Cave the fog hands the frame's display list
   to the companion through the pointer register and sends 0xAB; L5's
@@ -241,16 +242,19 @@ horizontal speed): G21 and G22.
   list in (`std::mem::take`), sends, and takes it back; the receiver
   takes, draws and puts it back; (b) the draw message as a draw hook
   call on the companion (`DrawHook`) instead of a message (changes the
-  receiver's dispatch). Recommended (a). Assumed (a).
+  receiver's dispatch). Recommended (a).
+  **Settled (2026-11-18, P3-20):** §E's typed `ReplyRef` variants: stage F adds a display-list variant for this lend (with L5's `DRAW_NOW`).
 - **Q-4dL9-25 (names).** Message 0x4F `DISMISS` (P; the fog fades out
   and pops its drain, the proximity egg removes itself on it).
+  **Answered (2026-11-18, P2-18):** (a): `DISMISS` goes into stage F's `Message` as (P); the wave-5 receivers use it.
 - **Q-4dL9-26 (joins Q-4dL9-13 and Q-4dL9-12).** The fog's fields under
   other meanings: lifecycle bit 19 (`fading_armed`; L8 reads it as a
   talk request), the top six bits of `instance_number` (the state),
   behaviour bit 17 (cleared), presentation bit 5 (read as a condition;
-  stage F knows it as the overlay's residency). Assumed: views over the
-  framework's raw accessors as in Q-4dL9-13 (a); the fog is a core kind
-  in Q-4dL9-12's list (`hazards::hazard_kinds<W>()`).
+  stage F knows it as the overlay's residency). Views over the
+  framework's neutral accessors as in Q-4dL9-13 (a); the fog is a core
+  kind in Q-4dL9-12's list (`hazards::hazard_kinds<W>()`).
+  **Answered (2026-11-18, P1-17):** the fog is a core kind in the core's lists (`hazard_kinds<W>()`); its fields use 4a's neutral accessors with private views (P3-19; presentation bit 5 waits for the 4a plan check, Q-5b1-5).
 
 ## 12. Checks
 

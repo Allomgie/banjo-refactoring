@@ -6,8 +6,9 @@ Group decisions G1 to G7, demands and the questions Q-4dT2-…: `clockwork_kazoo
 
 Mumbo's form: the wand's sparkles (`MumboForm`, +0xD0) and its lifecycle steps; the
 glow at the wand's tip (the player's `WandGlow` block, +0x148, and the glow actor kind
-0x164); the heal spell (actor kind 0x158 at Mumbo's pad 0x10) that cures the sick
-dinosaur with L5's magic effect.
+0x164); the heal spell (registry id 0x4D8, marker kind 0x158; APPLY_DECISIONS #11,
+the case check of Q-4dT2-10) at Mumbo's pad 0x10 that cures the sick dinosaur with
+L5's magic effect.
 
 ## 2. Contract (ids C)
 
@@ -110,6 +111,11 @@ L5 call).
 - Bands: intensity 0 and tiny (count rounding 0/1), glow level 0..1 (alpha), heal phases
   1–11 and 0/12; message codes 0x4B, 0xB with 0x10 and 0x11, 0x49 with 0x71 and 0x70.
 - Draws: C3's three random offsets in x, y, z order.
+- DEVIATIONS (P1-22): the panic rows (C5, C6, C9, C12) marked glitch candidates, with the
+  case check's reachability: the spawns without an actor and the dinosaur not reached
+  as traced, the deferred hook's empty slot (C5) unsettled (`clockwork_kazooie.md` §9).
+- `apply_magic_tint(fx, gfx: &mut DisplayList)` if `tint_active_scissor` writes the
+  display list; the porter confirms it in `bt_render` (Q-4dT2-7, P2-111).
 
 ## 10. Considered and rejected
 
@@ -120,7 +126,7 @@ L5 call).
 
 ## 11. Open questions
 
-Q-4dT2-6, -7, -8, -9, -10, -12 (in `clockwork_kazooie.md` §11).
+Q-4dT2-6, -7, -8, -9, -10, -12 (in `clockwork_kazooie.md` §11); all answered 2026-11-18 there.
 
 ## 12. Checks
 

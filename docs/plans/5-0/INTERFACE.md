@@ -49,6 +49,13 @@
 >   first: they change committed code and D-27's wording); the oracle trial
 >   of §3.9 with the two trial kinds; then the group planners in two rounds
 >   (§7.3).
+> - **Answers applied (2026-11-18):** the catalog's entries for wave 5
+>   (`wave4/QUESTIONS_W4_OPUS.md`; the list is the section "Answers
+>   applied (2026-11-18)" at the end): P1-15, P1-17, P2-160, P2-163,
+>   P2-167, P2-169 and P1-01 in this plan; the rest in the group plans of
+>   5a-1, 5b-1 and 5c-6, or noted for the later rounds. Open: none of the
+>   catalog's; Q-5-4 to Q-5-9 as before. The scratch crate is unchanged
+>   (the group crates carry the change).
 > - **Scripts in `workers/p5/scratch/`** (reusable; they print names and
 >   counts, `c.sh`, `cc.sh`, `code.sh` and `fn.py` print C for reading):
 >   `inv.py [family] [cut]` (the wave's TU parts per module, from the
@@ -202,6 +209,10 @@ impl<T: KindState + Clone + PartialEq> KindStateBase for T { /* … */ }
 pub trait KindState: KindStateBase {            // a kind writes `impl KindState for Slab {}`
     /// The framework's views of a block whatever its kind (fact 2).
     fn timed_fade(&mut self) -> Option<&mut TimedFade> { None }
+    /// P1-15 (4d L4, Q-4dL4-5): the option menu the block holds; `OptionMenu`
+    /// and the states that embed or own one override it, and 4d L4 resolves
+    /// `OptionMenuAt::Block { owner, block }` through it.
+    fn option_menu(&mut self) -> Option<&mut OptionMenu> { None }
 }
 pub trait Embeds<P>: KindState { fn part(&self) -> &P; fn part_mut(&mut self) -> &mut P; }
 impl<P: KindState> Embeds<P> for P { /* itself */ }
@@ -244,7 +255,8 @@ Rules that go with it (fixed):
   derives a block's size from its state's type). Q-5-1 lists this change
   of 4a group 2's constructor.
 - **R-local (how a hook reaches its state).** In short borrows through
-  the accessors of `bt_game_content::kind` (`local`, `local_mut`,
+  the accessors of `bt_game_core::actors::framework`, re-exported by
+  `bt_game_content::kind` (P1-17) (`local`, `local_mut`,
   `local_part_mut`, `block`, `block_mut`, `set_block`; §3.6). The
   accessor borrows the world, so the compiler refuses a borrow that is
   alive across a call through the world. A hook never takes the state out
@@ -253,6 +265,15 @@ Rules that go with it (fixed):
   the actor's memory at every access, and so does the port. Exception, as
   4a §4.6: a kit state struct that a kit function takes by `&mut` beside
   the world is copied out, passed and stored back, around that one call.
+- **R-motion (P2-160, 2026-11-18).** The move steps of
+  `subsystems::physics` (4b-2) read and write the speed, the velocity and
+  `vertical` of the local block of the actor they move, whatever its kind
+  (`step_path` runs one for a following actor). A kind that snaps to the
+  floor keeps `Motion` as its local block. The adapter checks it: around
+  `step_path`'s move step it reads and writes the local block as `Motion`
+  (Q-4b2-25 (a)). `move_actor` takes the block copied out and stores it
+  back (P2-158): a kind's handler of message 0x4D, which the fall test
+  sends meanwhile, does not write the block.
 - **R-embed (a library's state inside a host's block).** The library
   declares its part as a plain struct (`Switch`, `Walker`). A host kind
   with state of its own declares a struct that holds the part as a field
@@ -449,7 +470,9 @@ impl<W: SwitchWorld + PodWorld> SlabSwitchWorld for W {}
    `&mut world.actors_mut().get_mut(actor).timer` (the step writes the
    field before it answers, as the original).
 
-The accessors (`bt_game_content::kind`; fixed names):
+The accessors (`bt_game_core::actors::framework`, beside `KindBlock`, so
+that the core's kinds use them too; `bt_game_content::kind` re-exports
+them: P1-17; fixed names):
 
 ```rust
 pub fn local<W, T: KindState>(world: &W, actor: ActorIndex) -> &T;
@@ -513,6 +536,11 @@ group 2's `KindRegistry` (compiled: `registry.rs`):
 - A kind that 4a to 4d port in the core (the shadow, the eggs, the
   player's passengers) is registered by the same walk, from a list the
   core exposes.
+  P1-17 (2026-11-18): so are 4d's core kinds (the furnace, the ice kinds,
+  the currents, the gas fog, L4's two kinds): the core exposes a list
+  function per group of them (for example `freeze_kinds<W>()`) with
+  `KindEntry` from `bt_game_core::actors::framework`; until then 4d L6's
+  world methods stand in.
 
 ### 3.9 The trial, and what the oracle trial must show (F5)
 
@@ -572,8 +600,8 @@ use it and may not declare a second one.
 | Id | Type | Home | Owner | Users | Rule |
 |---|---|---|---|---|---|
 | T1 | `KindState`, `KindStateBase`, `KindBlock`, `Embeds<P>`, `RawLocal`, `TimedFade` | `bt_game_core::actors::framework::local` | unit K0 (§3.9) | all | §3.2 |
-| T2 | `KindDataRef`, `KindData` | `bt_game_content::kind`; `KindData` beside 4a group 2's `ActorInfo` | K0 | all, `bt_game` | O14, R-4.8 |
-| T3 | `KindEntry<W>` | `bt_game_content::kind` | K0 | all, `bt_game` | §3.3 |
+| T2 | `KindDataRef`, `KindData` | `bt_game_core::actors::framework`, re-exported by `bt_game_content::kind` (P1-17); `KindData` beside 4a group 2's `ActorInfo` | K0 | all, `bt_game` | O14, R-4.8 |
+| T3 | `KindEntry<W>` | `bt_game_core::actors::framework`, re-exported by `bt_game_content::kind` (P1-17) | K0 | all, `bt_game` | §3.3 |
 | T4 | `Content`, `ContentWorld` and the seven family structs | `bt_game_content::state` | K0; each group adds its modules' fields | all | §3.7 |
 | T5 | `Door`, `DoorOptions(u32)`, `DoorMotion(u8)`, `DoorStart`, `DoorData`, `DoorWorld` | `interactables::door` | 5a-1 | 5a-2, 5a-3, 5a-4, 5b-5 to 5b-8, 5c-5, 5c-8, 5c-10, 5d-1 to 5d-4 (50 TUs) | the block is data block 0; `DoorMotion` and `DoorOptions` O2, O1; the two poses share bytes between the motions (O3: views) |
 | T6 | `Switch`, `SwitchWorld` | `interactables::switch` | 5a-2 | 5a-1, 5a-3, 5a-4, 5b-3, 5c-5, 5c-10, 5d-1 to 5d-4 (41 TUs) | a part of the local block (words 5 to 7) and the actor's `target_pitch` (the presser's transformation, an integer: Q-5-4), `target_yaw` and `timer` (two timers); R-embed |
@@ -595,7 +623,7 @@ use it and may not declare a second one.
 | T22 | `WalkerKind(u8)` and the walker's parameter rows | as T21 | 5b-1 | 5b-1 | ROM content in `Content::enemies` |
 | T23 | `Flyer` | `actors::enemies::ai::flyer` | 5b-1 | 5b-1 | as T21 |
 | T24 | `FlyerKind(u8)` and its rows | as T23 | 5b-1 | 5b-1 | ROM content |
-| T25 | `Actor::timer` (+0x58) | 4a's `Actor` | K0 names it (L1) | all | §3.2 |
+| T25 | `Actor::timer` (+0x58) | 4a's `Actor` | K0 names it (L1) | all | §3.2; 4a's neutral accessor of the word, which a kind wraps in private views (P1-17, P3-19: §E, Q-5c6-7 (a)) |
 | T26 | `word_of`, `float_of_word` | `bt_game_content::kind` | K0 | all | O3 (Q-5-4) |
 | T27 | `InteractablesWorld`, `EnemiesWorld`, … (the families' bundles) | each family's root module | the family's first group | `bt_game` | §3.8 |
 
@@ -693,7 +721,7 @@ in an earlier plan: its trait is fixed by R-up, its name is the owner's
 | `func_800BEF00` | 22 | `GeometryWorld::floor_below` (4a, 4b) |
 | `func_800D2498`, `func_800D24E8` | 26, 14 | `UiWorld::show_counter`, *the counter's setter* |
 | `func_800C0638`, `func_800C01A8` | 17, 15 | `DialogWorld::dialog_active`, *one more* |
-| `func_800E15CC`, `func_800E1610` | 19, 18 | `CameraWorld`, *the shake's two starters* |
+| `func_800E15CC`, `func_800E1610` | 19, 18 | `CameraWorld`, *the shake's two starters*: 4b-3's `start_shake(axis, amplitude, decay)` and `start_shake_at(axis, amplitude, decay, position)` (P2-163) |
 | `func_800FC660`, `func_800FC6B0`, `func_800FDC28` | 48, 40, 29 | `MusicWorld::start_track` and two siblings (4a groups 2 and 3) |
 | `func_800C4350`, `func_800C4AF0`, `func_800C4140`, `func_800C31DC`, `func_800C3F48`, `func_8010D930`, `func_800C3BDC` | 30, 28, 27, 22, 17, 17, 14 | `SoundWorld` (4a group 1 owns; R-up for the ones it has not) |
 | `func_800BABB8`, `func_800BBCB8`, `func_800B53A4`, `func_800BA3FC`, `func_800BA994` | 102, 94, 57, 17, 15 | `ParticleWorld` (4a group 1) |
@@ -748,8 +776,8 @@ first.
 | Original | Home, owner | Users | Fixed here |
 |---|---|---|---|
 | `_chmrtannoy_entrypoint_0` (one function, 13 TUs) | `world::environments::grunty_industries::tannoy`, 5d-1 | 5a-1, 5a-2, 5a-4, 5b-2, 5c-9, 5c-10 | `announce<W: SoundWorld + TimerWorld>(world: &mut W)`: the jingle and its delayed second voice; no state |
-| `_chmumbopad_entrypoint_0` (10 TUs) | `interactables::mumbo_pad`, 5a-2 | 5c-2, 5c-4, 5d-1, 5d-2, 5d-4 | `spell_target<W: ContentWorld>(world: &W, pad: MumboPad) -> …`: the row of the pad's table a spell's target asks for; the owner fixes the result |
-| `_chglowbo_entrypoint_*` (2 entry points, 10 TUs) | `collectibles::glowbo`, 5a-5 | 5a-2, 5c-1, 5c-2, 5c-4, 5d-1, 5d-2, 5d-4 | owner |
+| `_chmumbopad_entrypoint_0` (10 TUs) | `interactables::mumbo_pad`, 5a-2 | 5c-2, 5c-4, 5d-1, 5d-2, 5d-4 | `MumboPadWorld::spell_target(pad: MumboPad) -> …` (P2-169: the method 4d T2 calls, R-up): the row of the pad's table a spell's target asks for; the owner fixes the result |
+| `_chglowbo_entrypoint_*` (2 entry points, 10 TUs) | `collectibles::glowbo`, 5a-5 | 5a-2, 5c-1, 5c-2, 5c-4, 5d-1, 5d-2, 5d-4 | owner; `GlowboWorld::queue_glowbo_reward()` (`_chglowbo_entrypoint_6`) as 4d T2 calls it (P2-169) |
 | `_chjigsawcollect_entrypoint_1` (3 TUs) | `collectibles::jiggy::collect`, 5a-5 | 5d-3 | `start(world, spawner: ActorIndex, jiggy: CollectibleRef, …)`; owner |
 | `_chlifeforcespell_entrypoint_*` (3 TUs) | `interactables::mumbo_pad::spells::life_force`, 5a-2 | 5c-2, 5c-4 | owner |
 | `_sucoaster*` (39 entry points; 20 TUs, three of them outside 5b-1) | `actors::enemies::ai`, 5b-1 | 5b-4 (2 TUs), 5b-8 (1 TU) | `walker::start::<W, S>(world, actor, …) -> bool` (`_sucoaster_entrypoint_0`: makes the walker's block with room for the member's `S`; `true` the first time), `walker::update`, `walker::on_message`, `walker::hit_handlers` as hooks; the rest by the owner |
@@ -785,10 +813,10 @@ count is of all its callees; the methods' names are 4d's):
 | `subsystems::dialog::camera` | 7 | 74 | `_gcdialogcamera_entrypoint_3` (69), `_8` (31), `_4` (28), `_0` (22), `_5` (18) |
 | `subsystems::physics::deflect` | 5 | 57 | `_sudeflect_entrypoint_1` (31), `_0` (27) |
 | `world::spatial::prop_search` | 10 | 57 | `_gccubesearch_entrypoint_9` (25; 4a §15 names it `props_with_id`) |
-| `subsystems::effects::exploder` and `::skeleton` | 20 | 65 | `_chexploder_entrypoint_3` (44), `_6` (19), `_9` (18), `_12` (15); the breakables configure the exploder actor a reply register names |
+| `subsystems::effects::exploder` and `::skeleton` | 20 | 65 | `_chexploder_entrypoint_3` (44), `_6` (19), `_9` (18), `_12` (15); the breakables configure the exploder actor a reply register names; the names are 4d L5's (P2-167): `EffectsWorld::explode`, `explode_at`, `explode_model`, the `set_exploder_*` setters, `keep_exploder_bones`, `drop_exploder_bones` (F15 to F21), the skeleton's `set_skeleton_*`, `explode_skeleton`, `explode_skeleton_at`, `explode_skeleton_at_short` (F37 to F41), the target an `ActorIndex` |
 | `world::transit::goto` | 3 | 27 | `_gcgoto_entrypoint_1` (24) |
 | `subsystems::ui::intro_text` | 3 | 26 | `_chintrotext_entrypoint_1` (19), `_2` (17) |
-| `subsystems::effects::sparkle`, `::lights::fader`, `::appear_fx`, `::mumbo_magic`, `::electric_sparks`, `::generic_presets`, `::water`, `::fire`, `::egg_effects` | 4, 1, 2, 27, 2, 3, 6, 6, 6 | 17, 16, 13, 11, 10, 7, 7, 4, 2 | `_chlightfader_entrypoint_1` (16) |
+| `subsystems::effects::sparkle`, `::lights::fader`, `::appear_fx`, `::mumbo_magic`, `::electric_sparks`, `::generic_presets`, `::water`, `::fire`, `::egg_effects` | 4, 1, 2, 27, 2, 3, 6, 6, 6 | 17, 16, 13, 11, 10, 7, 7, 4, 2 | `_chlightfader_entrypoint_1` (16); `appear_fx`: 4d L5's `EffectsWorld::appear_effect`, `appear_effect_now` (P2-167, the target an `ActorIndex`) |
 | `subsystems::ui::option_menu` | 48 | 9 | the warp pads, Chuffy, the jukebox, the quiz, Cheato |
 | `subsystems::paths::find`, `::timed_spline`, `::spline_follower` | 3, 14, 16 | 13, 2, 1 | – |
 | `subsystems::progress::world_unlocks` | 10 | 14 | `_sujiggy_entrypoint_20` (the world-entry doors) |
@@ -1039,6 +1067,12 @@ walker, `Dll` disappears, `bits` are parts.
 - **The runner**: whether an overlay's functions can be entries with the
   overlay loaded and its entry points resolved is the trial's first step;
   a missing harness feature is reported, not designed around.
+  Since the runner's steps I20 to I27 (P1-01; VERIFICATION §3): a
+  function that calls into a second overlay names it in `overlays`
+  (I20); a function address as case data is a `fn` input (I21); a
+  nullable `ptr` field is drawn NULL too (I22); a stub whose answer
+  changes from call to call takes `values` or `per_call` (I23). A case
+  that needs one of these is written with it.
 
 ## 10. Considered and rejected
 
@@ -1251,3 +1285,83 @@ collected list, `wave4/QUESTIONS_W4_W5.md`):
   plans.
 
 Open: Q-5-4 to Q-5-9 (in the collected list).
+
+## Answers applied (2026-11-18)
+
+The catalog `wave4/QUESTIONS_W4_OPUS.md` (the author's answer of
+2026-11-18) settles the wave-4 questions that touch wave 5.
+
+**Applied in this plan:** P1-15 (`KindState::option_menu`, §3.2), P1-17
+(the home of `KindEntry`, `KindDataRef` and the accessors, §3.2, §3.6,
+§3.8, T2, T3; T25 as 4a's neutral accessor, with P3-19), P2-160
+(R-motion, §3.2), P2-163 (§5.1's shake row), P2-169 (§5.2's Mumbo pad and
+Glowbo rows), P2-167 (§5.3's exploder and appear rows), P1-01 (§9's
+runner).
+
+**Applied in the group plans:** 5b-1 `walker.md`, `flyer.md`,
+`walker_hit.md` (P2-157, P2-158, P2-159, P2-160, P2-161, P2-163, P2-116,
+P1-17, and P2-09's `set_bounce_angle`); 5c-6 `minigame.md`, `sub_game.md`,
+`tower_of_tragedy_host.md`, `tournament.md` (P2-162, P2-165, P2-166,
+P1-15 with P2-109 and P3-16, P1-01; P2-164 keeps the names); 5a-1
+`world_entry_doors.md` (P2-167; P2-163 in the stand-ins).
+
+**For the planners of the later rounds** (each taken as written, R-up):
+
+- P2-166: 4d L4's code chamber keeps the sub game's block inside its
+  state (`Embeds<SubGame>`) and calls the sub game's entry points 0, 4,
+  5 and 12; `MinigameWorld::mole_training_option_event(at, context,
+  index, event)` is declared by 5c-6 and implemented by the mole's
+  training (5c-1).
+- P2-169: `CoinBoxWorld` (`chfaircoinbox_entrypoint_0` answers the count
+  and the target, `_1` is told the van is done; interrupt 0x46 sent by the
+  box with its marker: 4d T1 `van.md`), `SkivvyWorld` (three entry points
+  of `ch/factoryworkerdirty.c`; interrupt 0x65 sent by the worker with its
+  marker: 4d T1 `washing_machine.md`), `MumboPadWorld::spell_target(pad)`
+  (5a-2), `GlowboWorld::queue_glowbo_reward()` (5a-5): 4d T2
+  `clockwork_kazooie.md`.
+- P4-15: the save providers of the collectibles and the minigames
+  (`collectibles_save_len`, `_read`, `_write`, `minigames_save_len`,
+  `_read`, `_write`, `minigames_global_bytes`: 4d L4 `saves.md`,
+  Q-4dL4-19); the jiggy challenge's reads of L4's `WorldTable` (Q-4dL4-21);
+  the collectibles' jinjo and jiggy calls as L4 names them (Q-4dL4-22);
+  `JollyRogersLagoonWorld`'s `set_up_lagoon_sections` and
+  `run_lagoon_section_hook` (4d L7, Q-4dL7-27).
+- P2-168: the ten descriptors whose word 15 names the trot walk's entries
+  (4d S2, Q-4dS2-6): their owners decide whether the slot is a call, and
+  ask for a `PlayerStatesWorld` method if it is.
+- P4-18: the word of `chloggo`'s descriptor that the function index names
+  after `bsbabykaz` is `chloggo`'s own function.
+- P2-18: the messages the wave-4 groups send as raw numbers get the
+  sending group's names in stage F's `Message` (P); the wave-5 receivers
+  use them.
+- P2-79: functions stored as pointers stay `fn` items; the adapter maps
+  the addresses.
+- P2-53: `DebrisKind` is a newtype that panics at 3 and above; the wave-5
+  callers confirm where the value comes from.
+- P2-145: `ClimbTarget::offer`'s surface is 1 to 3; the offering actors
+  confirm that they pass literals (a data-driven value reopens it, §E's
+  O5).
+- P1-22 (Q-4dL9-8): the descriptors' marker kinds are checked against 920
+  when wave 5 reads them.
+- P1-25: the pod's first-advance byte reads 0 (4d L1's DEVIATIONS row "the
+  first frame is skipped once"); the eleven wave-5 calls that reach it
+  take that row.
+- P1-19: the content's `actors::hazards` placeholder stays for wave 5's
+  hazards; the gas fog is a core kind.
+- P2-116: the hit table's fields are 4d L9's names (`hit_player_response`,
+  `hit_player_damage`), with 5b-1's `hit_knock_back`, `hit_reward` and
+  `drops_reward` on `CombatWorld`.
+- P2-164: 5c-6's `selected_egg` and `egg_count` stay.
+- APPLY_DECISIONS #15 (with §E Q-5a1-9 (b), P3-21): a kind that stores a
+  timer's expiry hook declares 4b-2's `TimerExpiry` constant with the
+  number of `wave4/plans/4b/g2/timers.md` §3's table (2 the dino
+  switches, 3 the wasp statue, 4 and 5 the pot of gold's game and bits,
+  6 the factory magnet, 7 the factory's spell, 8 the digger boss, 9 the
+  waterfall grill: 5a-1 `WATERFALL_GRILL`); `bt_game`'s
+  `run_timer_expiry` maps it to the kind's function.
+
+The scratch crate `workers/p5/scratch` (this plan's compiled
+declarations) is not changed by the apply run: the group crates
+`p5/g5a1`, `g5b1` and `g5c6` carry `option_menu` and the renames; unit K0
+ports the declarations from this plan (APPLY_DECISIONS #23, settled: the
+scratch crate stays as it is).

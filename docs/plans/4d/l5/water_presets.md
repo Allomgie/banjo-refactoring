@@ -13,6 +13,9 @@
 > Declarations: all eight modules in `workers/p4d/l5/src` (268 aliases,
 > one per original); `cargo check` clean (no errors, no warnings).
 > Next: the final report only. Questions: Q-4dL5-1 to Q-4dL5-20.
+> Answers applied (2026-11-18): Q-4dL5-1 to -20 (P2-22, P2-110, P2-06,
+> P2-23, P2-131, P2-94, P2-111, P1-16, P1-22, P2-167, P3-19, P1-23);
+> crate: `apply_magic_tint(effect, gfx: &mut DisplayList)`. Open: none.
 
 From `fx/airbub.c` (2), `fx/ripple.c` (7), `fx/splash.c` (3),
 `fx/splash25d.c` (2), `fx/dlsmoke.c` (1); decomp `dd255b2`. Modules
@@ -243,16 +246,19 @@ lines of C; no helper beyond F1, F3, F4, F13.
   (b) the update queues (hook, position) and the game runs the queue after
   the update (simpler; the new ripples' first frame moves: a DEVIATIONS
   row); (c) the presets move into bt_render. Recommended: (a).
-  Provisional: the leaf declares `BounceHook<W>` and sets it through
+  The leaf declares `BounceHook<W>` and sets it through
   `ParticleWorld::set_bounce_hook(emitter, Option<BounceHook<Self>>)`.
+  **Answered (2026-11-18, P2-22):** (a): `bt_render` stores a hook value and calls `ParticleEnvironment::on_last_bounce(hook, &position)` in place, keeping the original's order inside the particle update.
 - **Q-4dL5-2 (against the interface F8). `spawn_flat_splash`'s `size`.**
   C13 reads only the position; the second argument the interface lists
   is never read. Options: drop it (recommended; as D-20's unread
-  arguments), or keep it unread. Assumed: dropped.
+  arguments), or keep it unread.
+  **Answered (2026-11-18, P2-110):** dropped; the interface's F8 follows.
 - **Q-4dL5-3 (against 4a g1). `run_particle_script`'s result.** The
   presets return the emitter the script ran on; 4a declares no result.
   Recommended: `-> EmitterId` (the target's id [A: the presets' scripts
-  make no standalone emitter; the porter checks]). Assumed: so.
+  make no standalone emitter; the porter checks]).
+  **Answered (2026-11-18, P2-06):** `-> EmitterId`; the porter confirms the value from the assembly (`oracle_build/us`).
 
 ## 12. Checks
 

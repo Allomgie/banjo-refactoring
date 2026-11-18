@@ -40,6 +40,11 @@
 >   warnings (2026-11-17); ticked in all eight plans.
 > - **State:** the group's scope is done; the final answer is given.
 >   Nothing is next unless the author's review asks for changes.
+> - **Answers applied (2026-11-18):** Q-4dL9-1 to Q-4dL9-26 in every
+>   plan's §11 (catalog `QUESTIONS_W4_OPUS.md`); body changes: C3's
+>   drop search through 4b's `SpatialWorld::nearest_prop` (P2-141,
+>   against the planner; the old form in §10), G1's domain (P1-22: no
+>   marker kind of 920 or more). Open: none.
 
 Group-wide questions are in §11 of this file (Q-4dL9-1 to Q-4dL9-9);
 the other units refer to them.
@@ -66,7 +71,7 @@ generic over the world, reached from outside through `CombatWorld`.
 |---|---|---|---|---|---|---|---|---|---|
 | C1 | `func_80108ED0`, `func_80108EDC`, `func_80108EE8` (no caller: stored as the handlers getter of about 180 descriptors and markers) | – | – | none | the table's address | none | – | the table's address from the `HandlersRef` | – |
 | C2 | `func_80108EF4` (a prop filter, set by C3 through `func_800EB860`) | r the node prop's id (+0x08) | – | none | the second argument is ignored | none | any prop | the filter as a callback (I19) | – |
-| C3 | `func_80108F08` (only through handler tables: C1's first two, 4a's `D_80124580`, `ch/swit`'s) | r victim's actor (kind flags, `health` +0x5C, position, lifecycle bit 25, ids, territory bit 0), victim marker `points` (+0x04), attacker marker kind (+0x24) and slot (+0x1A); w `health[counter]` | `actor_of_marker`; the hit's fields (C9, run for real); `actor_info`; 4c `can_attack`, `attack_counts`; `KindFlags::has`; `prop_position_f32`, `yaw_between_points`; bounce `set_bounce_yaw`, `set_bounce_angle`, `start_bounce` (U5); 4b `spawn_hit_sparks`; L5 `set_on_fire`; `prop_position`; `freeze` (U3); 4a `yaw_to_player`; `IntVec3::from` (float to int); `ModelPoints::get`; 4b-1 `set_prop_filter(C2)`; L7 `nearest_prop`; `markers::radius`; 4a `DeferredCalls::push`; `clear_prop_filter`; 4a `dispatch_contact`; sfx `set_default_sound`; `channel_pool::play`; kit `joy::rumble` | **the position's conversion to whole units** (O9 input: a position of 2^31 or more, reached only by a counter-2 death with a reward and `drops_reward`); **the radius times 4's conversion** (same path, a radius of 2^29 or more). Both after the health store, the bounce calls, the reactions and the refill (C3-a) | `health` bytes; the counter as the table gives it (0 to 3) | none (the loss is at most the byte) | victim and attacker any marker with an actor; attacker `None` panics (Q-5b1-14: only `func_80109C20`, no caller) | `health` as 3 bytes of the actor; the deferred call's words | the drop's float words |
+| C3 | `func_80108F08` (only through handler tables: C1's first two, 4a's `D_80124580`, `ch/swit`'s) | r victim's actor (kind flags, `health` +0x5C, position, lifecycle bit 25, ids, territory bit 0), victim marker `points` (+0x04), attacker marker kind (+0x24) and slot (+0x1A); w `health[counter]` | `actor_of_marker`; the hit's fields (C9, run for real); `actor_info`; 4c `can_attack`, `attack_counts`; `KindFlags::has`; `prop_position_f32`, `yaw_between_points`; bounce `set_bounce_yaw`, `set_bounce_angle`, `start_bounce` (U5); 4b `spawn_hit_sparks`; L5 `set_on_fire`; `prop_position`; `freeze` (U3); 4a `yaw_to_player`; `IntVec3::from` (float to int); `ModelPoints::get`; 4b-1 `set_prop_filter(C2)`; 4b's `SpatialWorld::nearest_prop(position, kind, radius)` (the prop's position read from the prop; Q-4dL9-5, P2-141); `markers::radius`; 4a `DeferredCalls::push`; `clear_prop_filter`; 4a `dispatch_contact`; sfx `set_default_sound`; `channel_pool::play`; kit `joy::rumble` | **the position's conversion to whole units** (O9 input: a position of 2^31 or more, reached only by a counter-2 death with a reward and `drops_reward`); **the radius times 4's conversion** (same path, a radius of 2^29 or more). Both after the health store, the bounce calls, the reactions and the refill (C3-a) | `health` bytes; the counter as the table gives it (0 to 3) | none (the loss is at most the byte) | victim and attacker any marker with an actor; attacker `None` panics (Q-5b1-14: only `func_80109C20`, no caller) | `health` as 3 bytes of the actor; the deferred call's words | the drop's float words |
 | C4 | `func_8010A430` [D] (C3; 5b-1's two hit handlers) | r `WorldManager::level` | 4a `kind_has(0x8000)`; `Rng::chance` (one draw for the eleven levels with a chance) | none | – | none | level any byte; 0x0F to 0x1A have a chance, the rest `true` | – | – |
 | C5 | `_glhittableDll_entrypoint_0` (4b-1 `world::manager`'s lifecycle at map load) | r rows; w the whole row index | – | none | – | none | – | the row index as 920 halfwords (−1 for none) | – |
 | C6 | `_glhittableDll_entrypoint_4` [D: K&R] (U3, 4c g4) | r row index, rows, rule values | per column with a cell: the column's rule (C10) on (attacker, target), in column order, until one holds | none | – | none | target kind 0 to 1023 (10 bits): ≥ 920 panics (G1) | – | – |
@@ -94,7 +99,8 @@ confirmed in the assembly by the porter; the port passes the target).
 **G rows.** G1: a target marker kind of 920 or more reads past the row
 index (into what follows it in the original): panic "hit table: no row
 index for marker kind K"; glitch candidate (a marker kind is ten bits;
-no kind ≥ 920 was searched for). G2: a field read with `NO_ROW` or
+the case checks found none: the descriptors' marker kinds take 398
+values, all below 920; Q-4dL9-8, P1-22). G2: a field read with `NO_ROW` or
 `NO_RULE` indexes row 0xFFFF, past the table: panic "hit table: field
 of a match without a cell"; every caller reads fields only of a cell
 (the hit hooks get cells; 4c g4 tests `is_cell` first). G3: a hit whose
@@ -414,6 +420,11 @@ drops), **knock back**.
 
 ## 10. Considered and rejected
 
+- **A new `GridWorld::nearest_prop(origin, kind, radius) ->
+  Option<(NodePropRef, ShortVec3)>` on L7 for the drop's search** (the
+  planner's Q-4dL9-5): rejected by P2-141: 4b's settled
+  `SpatialWorld::nearest_prop` is the function's one name.
+
 - **`Option<HitMatch>` with an enum for the two sentinels** (the
   mapping's rust_note): the interface fixes `HitMatch(i32)` with two
   constants [O4: the callers treat −1 and −2 differently and pass the
@@ -441,11 +452,13 @@ drops), **knock back**.
   Options: (a) `HitHook<W>` and `dispatch_hit` take `HitMatch`; `HitKind`
   goes (4c g4 and 4a g3 rename one type); (b) both stay with `From` both
   ways. Blocks F5, F9. Recommended (a) (5b-1 already plans with
-  `HitMatch`, 4d §5.2.3 row 4). Assumed: (a).
+  `HitMatch`, 4d §5.2.3 row 4).
+  **Answered (2026-11-18, P1-14):** (a): `HitHook<W>` and `dispatch_hit` take `HitMatch`, and `HitKind` goes (4a g3 and 4c g4 rename).
 - **Q-4dL9-2 (demand on 4a-3). The state of `subsystems::combat`.** No
   root plan declares it. Proposed: `Combat { hit_table: HitTable }` with
   `CombatState` (S-L9-1), a field of the concrete `World`. Blocks T1 to
-  T3. Assumed: so.
+  T3.
+  **Answered (2026-11-18, P4-01):** demand accepted; 4a adds `Combat { hit_table: HitTable }` as the state of `subsystems::combat`.
 - **Q-4dL9-3 (against 4d's F17 names). The owner's names of the hit's
   fields.** `hit_field_5` is the player's response (4c g4 reads 1 to 5
   and 7 to 11 as two responses) and `hit_needs_player` is the damage a
@@ -453,7 +466,8 @@ drops), **knock back**.
   hit with player damage from a player who cannot attack). Proposed:
   `hit_player_response`, `hit_player_damage`; and 5b-1's
   `hit_knock_back`, `hit_reward`, `drops_reward` added to `CombatWorld`.
-  Assumed: so; 4c g4 and 5b-1 rename at their plan checks.
+  4c g4 and 5b-1 rename at their plan checks.
+  **Answered (2026-11-18, P2-116):** the owner's names (`hit_player_response`, `hit_player_damage`), with 5b-1's additions on `CombatWorld`.
 - **Q-4dL9-4 (against 4a's interface row of `chbounce_entrypoint_2`).
   `set_bounce_speed` is the spawn angle.** Entry 2 writes the bounce's
   running angle (`D_80127188`'s first word; the C reaches it as
@@ -464,14 +478,14 @@ drops), **knock back**.
   `set_bounce_yaw` (the yaw of a thrown bounce), entry 5 5b-1's
   `start_bounce(row, actor)`, and entry 10, the interface's
   `bounce_is_settled`, answers the opposite: `true` while the bounce is
-  fresh (flying and younger than 1.2 s), so `bounce_is_fresh`. Assumed:
-  so (U5).
+  fresh (flying and younger than 1.2 s), so `bounce_is_fresh` (U5).
+  **Answered (2026-11-18, P2-09):** `set_bounce_angle` (4a's `set_bounce_speed` renamed) and `bounce_is_fresh` added.
 - **Q-4dL9-5 (demand on L7). The drop's prop search.**
   `_gccubesearch_entrypoint_16` is not in the interface's `GridWorld`.
   Proposed (after Q-g3-10): `GridWorld::nearest_prop(origin: &IntVec3,
   kind: i32, radius: i32) -> Option<(NodePropRef, ShortVec3)>` (the
   original returns the prop and its position through two out-words).
-  Assumed: so.
+  **Answered (2026-11-18, P2-141):** against the planner: C3 uses 4b's settled `SpatialWorld::nearest_prop(position, kind, radius)` (4a §15, Q-g3-10), as L8 did; the proposal moved to §10.
 - **Q-4dL9-6 (O5). Narrowed domains in this unit.** `match_hit` and the
   two resolves take the attacker as `MarkerId` (the interface's form):
   every caller read passes a marker (the player's marker, the ice
@@ -479,18 +493,22 @@ drops), **knock back**.
   from `func_80109C20`, which has no caller; not data-driven, no
   pointer). The rule tests keep `Option` (their entry points test NULL).
   Recommended: accept.
+  **Answered (2026-11-18, P2-142):** accepted: the attacker as `MarkerId`; the null-marker path is the one §E2 (Q-5b1-14) found unreachable.
 - **Q-4dL9-7 (names, Q-4d-10's way). Provisional names:** the kind flags
   of T11, `heavy_knock_back` (+0x64 bit 25), `DROP_POINT_ID` (0x23A),
   `player_response`, `player_damage`. For the author or the owners of
   the words (4a for the kind flags).
+  **Answered (2026-11-18, P2-143):** accepted as (P), read from the uses.
 - **Q-4dL9-8 (G1 reachability).** Whether any marker kind of 920 or more
   is created in the game (the kinds come from the descriptors, ROM
   content of wave 5). Recommended: the panic as planned; a grep of the
-  descriptors at wave 5. Assumed: panic.
+  descriptors at wave 5.
+  **Answered (2026-11-18, P1-22):** panic with a unique message and a DEVIATIONS row marked as a glitch candidate; the case checks found no marker kind of 920 or more in the descriptors (G1).
 - **Q-4dL9-9 (against 4b-1's `PropFilter` argument).** `apply_hit` passes
   the victim actor as the filter's word; the filter ignores it. Proposed:
   the port passes the actor's index as the word and the adapter maps it
-  to the actor's address. Assumed: so.
+  to the actor's address.
+  **Answered (2026-11-18, P2-35):** pass the actor's index; the adapter maps it to the address.
 - **Q-4dL9-12 (against 5-0 §3.3, §3.6 and §3.8; with 4c g6's G2). The
   core's kinds and 5-0's kind items.** The two ice kinds (U3, U4) are
   core kinds in stage F's form, registered "from a list the core
@@ -501,10 +519,11 @@ drops), **knock back**.
   accessors live in `bt_game_core::actors::framework::local` beside
   `KindBlock`, and `bt_game_content::kind` re-exports them; (b) the ice
   kinds move to `bt_game_content` (against the mapping, and the hit
-  reaction of the core calls them). Recommended (a). Assumed (a); the
-  list: `freeze::freeze_kinds<W>() -> Vec<(ActorId, KindEntry<W>)>`.
-  Also: `impl KindState for TrackedActor` (4a g3's record in data block
-  1, U3's `IceLink`).
+  reaction of the core calls them). Recommended (a). The list:
+  `freeze::freeze_kinds<W>() -> Vec<(ActorId, KindEntry<W>)>`. Also:
+  `impl KindState for TrackedActor` (4a g3's record in data block 1,
+  U3's `IceLink`).
+  **Answered (2026-11-18, P1-17):** (a): `KindEntry`, `KindDataRef` and the block accessors move to `bt_game_core::actors::framework` (beside `KindBlock`), `bt_game_content::kind` re-exports them, and the core exposes its kind lists (`freeze_kinds<W>()`).
 - **Q-4dL9-13 (against 4a's actor table §4.1 and §4.2, R-field and
   R-bit; joins Q-5c6-7).** The ice kinds keep values in fields the
   table gives other meanings or none: ids bits 8..0 (the block's
@@ -520,7 +539,8 @@ drops), **knock back**.
   `LifecycleFlags::bit_20`, `PresentationFlags::nibble_20`, names for the
   owner), each kind wraps it in a view named by meaning; the two named
   bits as proposed; (b) each first toucher names the field. Recommended
-  (a). Assumed: the views of U3 and U4 over accessors still to be named.
+  (a). The views of U3 and U4 over the framework's accessors.
+  **Settled (2026-11-18, P3-19):** §E, Q-5c6-7 (a): 4a's neutral accessor per storage field (lifecycle bit 20 is `kind_latch`; the ids word's low nine bits and presentation bits 23..20 are neutral fields), each kind wrapping it in private views; the two bits L9 names as proposed.
 - **Q-4dL9-14 (answers 5b-1's Q-5b1-8; against stage F's `ReplyRef`).**
   `ICE_CHUNKS` answers with a list of the replier's ROM rows and the
   count. L9 declares the row (`IceChunkRow`, 12 bytes: bone, scale,
@@ -531,52 +551,62 @@ drops), **knock back**.
   the dinosaur's), numbered by `bt_game`'s loader, and the core reads
   one through `IceChunksWorld::ice_chunks(list)`, which `bt_game`
   implements. Options: (a) so; (b) the lists copied into
-  `Combat::freeze` at load. Recommended (a). Assumed (a).
+  `Combat::freeze` at load. Recommended (a).
+  **Settled (2026-11-18, P3-20):** §E's typed `ReplyRef` variants: stage F adds `IceChunks(IceChunksRef)`, owned by L9, as (a).
 - **Q-4dL9-15 (against 4a g1's `play_one_shot`, F32).** U3's freeze and
   shatter sounds pass no position (the sound script runs without one);
   4a's signature takes `&Vec3`. Proposed: `position: Option<&Vec3>`.
-  Assumed: so.
+  **Answered (2026-11-18, P2-10):** `position: Option<&Vec3>` on 4a g1's `play_one_shot`.
 - **Q-4dL9-10, Q-4dL9-11** are U2's (`homing.md` §11): the homing
   record's size and the velocity as a parameter (against the
   interface's T22 and F17); `set_searcher` takes `PlayerSlot` (O5).
 - **Q-4dL9-16 (demand on 4b-2: `Physics::bounce`).** U5's leaf state
   `BounceSpawner` as a field of `Physics`, reached through
-  `PhysicsState`. Assumed: so.
+  `PhysicsState`.
+  **Answered (2026-11-18, P4-05):** demand accepted; 4b-2 adds `Physics::bounce: BounceSpawner`.
 - **Q-4dL9-17 (against L8's name of the follower's +0x1C).** The bounce
   keeps its start height in the follower's float that L8 names
   `animation_duration`. Recommended: use L8's name and say so (5-0
-  §4.1's rule). Assumed: so.
+  §4.1's rule).
+  **Answered (2026-11-18, P2-144):** L9 uses L8's name `animation_duration` and says so.
 - **Q-4dL9-18 (demand on stage F / 4a g1).** A setter
-  `PresentationFlags::set_bounces(bool)` beside stage F's view. Assumed:
-  so.
+  `PresentationFlags::set_bounces(bool)` beside stage F's view.
+  **Answered (2026-11-18, P4-02):** demand accepted; stage F's tail adds `PresentationFlags::set_bounces(bool)`.
 - **Q-4dL9-19 (demand on 4b-2: `Physics::deflect`).** U6's leaf state
-  `KeepOut` as a field of `Physics`. Assumed: so.
+  `KeepOut` as a field of `Physics`.
+  **Answered (2026-11-18, P4-05):** demand accepted; 4b-2 adds `Physics::deflect: KeepOut`.
 - **Q-4dL9-20 (against 4b-3's F30 and 4c g1's F4).** The camera's two
   deflections take the volume (centre, offsets, radius), not three
   `i32` and a float; 4c's `push_out_of_box_from` takes four references
-  and is renamed `push_out_of_turned_box`. Assumed: the forms of
-  `deflect.md`.
+  and is renamed `push_out_of_turned_box`. The forms of `deflect.md`.
+  **Answered (2026-11-18, P2-47):** accepted: the forms of `deflect.md`; 4c's `push_out_of_box_from` becomes `push_out_of_turned_box`.
 - **Q-4dL9-21 (against 4b's collision triangle and 4c's names).** 4c's
   `water_triangle_of(slot) -> CollisionTriangle` (4c-1's `water_height`
   renamed) and a view `CollisionTriangle::current_id()` (flags bits
-  30..27). Assumed: so.
+  30..27).
+  **Answered (2026-11-18, P2-81):** 4c's `water_triangle_of(slot) -> CollisionTriangle` (4c-1's `water_height` renamed) and the view `CollisionTriangle::current_id()` in 4b-1.
 - **Q-4dL9-22 (core kinds).** The two water-current kinds join
   Q-4dL9-12's list (`current_kinds<W>()`).
+  **Answered (2026-11-18, P1-17):** core kinds; they join the core's kind lists (`current_kinds<W>()`).
 - **Q-4dL9-23 (the root `actors::hazards`).** No owner in the 4a or
   wave-5 plans; the committed placeholder is
-  `bt_game_content::actors::hazards`. Recommended and assumed: L9
-  creates `bt_game_core::actors::hazards` for the fog (a core kind, the
-  4d interface's cut); the content placeholder stays for wave 5.
+  `bt_game_content::actors::hazards`. Recommended: L9 creates
+  `bt_game_core::actors::hazards` for the fog (a core kind, the 4d
+  interface's cut); the content placeholder stays for wave 5.
+  **Answered (2026-11-18, P1-19):** (a): L9 creates `bt_game_core::actors::hazards` with `pub mod gas_fog;`; the fog is a core kind.
 - **Q-4dL9-24 (against stage F's `MessageReplies`; with L5).** The fog
   lends the frame's display list to a companion through the pointer
   register with message 0xAB (L5's `DRAW_NOW`, whose exploder reads it).
-  Recommended and assumed: `MessageReplies::lend_display_list` /
+  Recommended: `MessageReplies::lend_display_list` /
   `take_display_list` (the list moved in and back).
+  **Settled (2026-11-18, P3-20):** §E's typed `ReplyRef` variants: stage F adds a display-list variant for the fog's lend (with L5's `DRAW_NOW`).
 - **Q-4dL9-25 (names).** Message 0x4F `DISMISS` (P).
+  **Answered (2026-11-18, P2-18):** (a): `DISMISS` goes into stage F's `Message` as (P); the wave-5 receivers use it.
 - **Q-4dL9-26 (joins Q-4dL9-13 and Q-4dL9-12).** The fog's lifecycle
   bit 19 (`fading_armed`, P; L8's talk request), the top six bits of
   `instance_number` (its state), behaviour bit 17 and presentation bit
   5; the fog joins the core's kind list (`hazard_kinds<W>()`).
+  **Answered (2026-11-18, P1-17):** the fog is a core kind in the core's lists (`hazard_kinds<W>()`); its fields use 4a's neutral accessors with private views (P3-19).
 
 **The mapping's entries of U1 (read in full 2026-11-17), answered:**
 

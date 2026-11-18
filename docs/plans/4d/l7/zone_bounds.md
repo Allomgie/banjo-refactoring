@@ -100,15 +100,19 @@ f32, volume.centre)` (`func_800F0064`, strict).
   the block, and the original reads the old (freed) block. The port
   reads by place in the current pool: the same bytes while the heap has
   not written into the freed block (nothing else allocates in the loop).
-  No DEVIATIONS row (D-20); the oracle cases include a growing merge.
+  No DEVIATIONS row (D-20) on the condition that the porter confirms the
+  bytes read equal the moved ones (the oracle cases include a growing
+  merge); otherwise a DEVIATIONS row "the merge reads the moved pool"
+  (Q-4dL7-61, P1-30).
 
 ## 3. State (ids T)
 
 None of its own: it writes 4b-1's `ZoneBounds` through `SpatialState`.
-The overlay's data `D_808015B0`, `D_808015B8` (the box start) and the
-word `R_808015A0` (the height band's square) are read-only values of the
-ROM (Q-4dL7-62); `D_808015C0`, `D_808015C8` are written before they are
-read (O10: no constant).
+The overlay's data `D_808015B0`, `D_808015B8` (the box start) are
+read-only values of the ROM; the word `R_808015A0` (the height band's
+square) is a float literal of the code, a plain constant (Q-4dL7-62,
+P2-02); `D_808015C0`, `D_808015C8` are written before they are read
+(O10: no constant).
 
 ## 4. Types (ids T)
 
@@ -120,9 +124,9 @@ pub struct VolumeBits { pub value: u32, pub blocker: bool, pub kind: u32, pub wa
 T1, T2 [preferred] (F5 would otherwise take nine arguments). Constants
 [fixed; code literals]: `ZONE_POOL_START`, `ZONE_VOLUME_SIZE`,
 `DEFAULT_ZONE_HEIGHT`, `ZONE_SIZE_FACTOR`, `TERRITORY_PROP_KIND`,
-`REGION_PROP_KIND`, `SOUND_AREA_PROP_KIND`; ROM values behind functions:
-`height_band_squared()`, `box_start()`. Catalogue: `ZonePlacement`,
-`VolumeBits`.
+`REGION_PROP_KIND`, `SOUND_AREA_PROP_KIND`, `HEIGHT_BAND_SQUARED`
+(`R_808015A0`, a code literal: P2-02); the ROM value behind a function:
+`box_start()`. Catalogue: `ZonePlacement`, `VolumeBits`.
 
 ## 5. Functions (ids F)
 
@@ -158,7 +162,7 @@ T1, T2 [preferred] (F5 would otherwise take nine arguments). Constants
 | F28 | `func_808013D4_gcboundDll` | – | merged into F27 (list 0, `any` passed) | C27 | fixed |
 | F29 | `func_8080141C_gcboundDll` | – | merged into F27 (list 1, `any` false) | C27 | fixed |
 | F30 | `func_80801450_gcboundDll` | – | merged into F27 (list 2, `any` false) | C27 | fixed |
-| F31 | `func_80801484_gcboundDll` | `group_touches(bounds, group, position: &ShortVec3, margin: i32) -> bool`; `height_band_squared()` | ported [D] | C31 | fixed |
+| F31 | `func_80801484_gcboundDll` | `group_touches(bounds, group, position: &ShortVec3, margin: i32) -> bool`; `HEIGHT_BAND_SQUARED` | ported [D] | C31 | fixed |
 | F32 | `gspropsDll_entrypoint_2` | `register_cube_zones<W>(world, cube: CubeRef, pass: i32)` | ported [D] | C32 | fixed |
 
 Helpers [preferred]: H1 `zone_placement(world, node) -> ZonePlacement`
@@ -232,6 +236,9 @@ N1 (4b-1's, R-up on `ZoneWorld`): `clear_zone_lists`,
   F5, F6, F27, F31.
 - **An iterator for F27:** C7 interleaves the walk with pushes into the
   pool; `next_group(previous)` mirrors that without borrowing the list.
+- **`R_808015A0` as initialised data read from the ROM** (the planner's
+  assumption): rejected by Q-4dL7-62 (P2-02); a literal is code wherever
+  the compiler keeps it, so it is the constant `HEIGHT_BAND_SQUARED`.
 
 ## 11. Open questions
 
@@ -239,32 +246,38 @@ N1 (4b-1's, R-up on `ZoneWorld`): `clear_zone_lists`,
   point 8).** Entry point 8 computes each group's circle and each
   volume's squared radius, then moves the runs down in the pool and
   shrinks it. `finish_zone_bounds` / `close_zone_groups` fit; kept.
+  **Settled (2026-11-18, P3-05):** 4b-1 takes L7's reading of entry point 8.
 - **Q-4dL7-58 (against 4b-1: `volume_span`).** `func_808006A8_gcboundDll`
   and `_6E0` compute what 4b-1's `ZoneBounds::volume_span` computes (the
   first place to the volumes' end by the packed count). Demand: the
-  aliases go on that method. Assumed: so.
+  aliases go on that method.
+  **Answered (2026-11-18, P4-04):** `volume_span` is shared with the leaf (the aliases on 4b-1's method); applied to 4b-1's plan by part A.
 - **Q-4dL7-59 (against 4b-1: `ZoneVolume`'s bits, R-bit).** 4b-1 names
   bits 19..17 (`kind`) and 16 (`has_walls`). The leaf writes bits 31..21
   (the prop's value) and 20 (the blocker) and tests 20 (C17, C24).
   Demand: accessors `value`, `is_blocker` and setters for the four.
   Until then F5 composes the halfword (`VolumeBits`).
+  **Answered (2026-11-18, P4-04):** `ZoneVolume`'s bits 31..21 get their accessors on 4b-1 (applied by part A).
 - **Q-4dL7-60 (against 4a group 2: node prop reads; extends
   Q-4dL7-51).** C32 reads the radius bits (+0x06 top nine), the height
   bits (+0x0C top nine), the large bit (+0x10 bit 5), the blocker bit
   (bit 6), the walls bit (bit 9), the kind id (bits 1..0) and the value
-  (bits 31..21). Assumed accessors on `NodeProp` (stand-in
+  (bits 31..21). Accessors on `NodeProp` (stand-in
   `ZoneBoundsCallees`).
+  **Answered (2026-11-18, P4-01):** `NodeProp`'s reads are applied to the 4a plans by part A.
 - **Q-4dL7-61 (G-L7-20, for the author).** The stale read after a growing
   push is treated as D-20 (no DEVIATIONS row). Alternative: a row "the
-  merge reads the moved pool". Assumed: D-20.
+  merge reads the moved pool".
+  **Answered (2026-11-18, P1-30):** D-20, as planned, if the porter confirms that the bytes read equal the moved ones; otherwise a DEVIATIONS row (G-L7-20).
 - **Q-4dL7-62 (ROM values).** `R_808015A0` (a float literal the compiler
   keeps in `.late_rodata`) and `D_808015B0`, `D_808015B8` (initialised
-  data) are not stated in the plan; the porter reads them from the ROM.
-  Assumed: the literal counts as initialised data; if not, it becomes a
-  plain constant.
+  data) are not stated in the plan; the porter reads the data from the
+  ROM.
+  **Answered (2026-11-18, P2-02):** the literal is code and becomes the plain constant `HEIGHT_BAND_SQUARED`; only `D_808015B0`, `D_808015B8` are ROM content (against the planner's assumption; §10).
 - **Q-4dL7-63 (against `cube_grid.md`).** The cube grid's C7 calls
   `register_cube_zones` directly (sibling leaf); its stand-in method in
   `CubeGridCallees` goes and `CubeGridWorld` gains `ZoneBoundsWorld`.
+  **Answered (2026-11-18, P2-138):** accepted: the direct call through `ZoneBoundsWorld`.
 
 ## 12. Checks
 
@@ -272,7 +285,8 @@ N1 (4b-1's, R-up on `ZoneWorld`): `clear_zone_lists`,
   C31 and C32's bits and calls against the asm.
 - [x] O5: keys, positions, sizes from the cube's node props; lists and
   pool from 4b-1's state.
-- [x] No value of initialised data (the three ROM values by name only).
+- [x] No value of initialised data (the two ROM values and the literal
+  by name only).
 - [x] No function over 80 lines (C32 75 with H1 shorter; C18 63).
 - [x] Declarations compile (`src/zone_bounds.rs`).
 - [ ] Not checked: the pool's growth inside C25 against the runner's

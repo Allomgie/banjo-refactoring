@@ -53,7 +53,7 @@ otherwise: no stop point, no wrap, no random draw.
 | C18 | `subaddiemarker_entrypoint_0`, `_1`; 9 and 18 kinds | – | `props_with_id(id, 40)`; per prop group 2's `NodeProp::scale` | the first and the last parameter are not read (the actor and a count); `_1` keeps the props whose selector equals the argument | adapter: the out array of 0x18-byte records |
 | C19 | `subaddiezone_entrypoint_0`; the manager, the constructor, 2 kinds | territory bit 18; reads and writes presentation 31..24 | `environment_zone_at(position, zone)` unless bit 18 | the result's low byte is stored | bit 18 set and clear |
 | C20 | `subaddiezone_entrypoint_1`; `func_8010A874`, 2 kinds | presentation 31..24 | `environment_zone_flag(zone)` | [D] the callee's result is returned (assembly) | – |
-| C21 | `subaddiesect_entrypoint_0`; 20 kinds | territory bit 3, lifecycle bit 16, the marker's and prop's bits through F of `damage_targets.md` | `section_loaded(section)`; then by option, in the order of §7 | options are bit tests | every option alone and all; resources acquired or not; visible or not |
+| C21 | `subaddiesect_entrypoint_0`; 20 kinds | territory bit 3, lifecycle bit 16, the marker's and prop's bits through F of `damage_targets.md` | `section_holds_point(section)` (4b-1's, was `section_loaded`, P2-34); then by option, in the order of §7 | options are bit tests | every option alone and all; resources acquired or not; visible or not |
 | C22 | `subaddiesect_entrypoint_1` | position | `section_at(position)` | [D] the callee's result | – |
 | C23 | `subaddiesect_entrypoint_2`; kinds | position, rotation, actor +0x14 (group 2's filter word); writes position y, pitch, roll | `section_floor_below(section, from, to, normal, filter)`; on a hit with snap: `slope_pitch_and_roll`; then group 1's `store_floor_hit` | the cast runs from 100 above to 100 below; pitch and roll are written only when `slope_pitch_and_roll` succeeds | hit and miss, snap on and off |
 | C24 | `subaddie3d_entrypoint_0`, `_1`; 2 kinds | – | `floor_below(from, to, normal, filter)` | the two differ only in the filter; the height is written on a hit only | – |
@@ -131,8 +131,19 @@ impl ProbeFilter { pub const GROUND: Self; pub const SURFACE: Self; } // the mas
 pub struct CustomHitsRef(pub NonZeroU16);
 impl CustomHitsRef { pub const MODEL: Self; }
 pub type HitTestHook<W> = fn(&mut W, MarkerId, &Vec3, f32, &mut Vec3, u32) -> i32;
-/// T8. A custom-hit table (four words; the framework knows the fourth).
-pub struct CustomHits<W> { pub hit_test: Option<HitTestHook<W>> }
+/// The first three words (P4-01, Q-4b2-4: 4b-2's collision reads them; the
+/// framework's one table holds zeros).
+pub type CustomSegmentHook<W> = fn(&mut W, MarkerId, &Vec3, &mut Vec3, &mut Vec3, SurfaceFlags) -> Option<TriangleHit>;
+pub type CustomSweepHook<W> = fn(&mut W, MarkerId, &Vec3, &mut Vec3, f32, &mut Vec3, i32, SurfaceFlags) -> Option<TriangleHit>;
+pub type CustomSphereHook<W> = fn(&mut W, MarkerId, &mut Vec3, f32, &mut Vec3, SurfaceFlags) -> Option<TriangleHit>;
+/// T8. A custom-hit table (four words: a segment, a sweep and a sphere
+/// hook, then the hit test).
+pub struct CustomHits<W> {
+    pub segment_hit: Option<CustomSegmentHook<W>>,
+    pub sweep_hit: Option<CustomSweepHook<W>>,
+    pub sphere_hit: Option<CustomSphereHook<W>>,
+    pub hit_test: Option<HitTestHook<W>>,
+}
 /// T9.
 pub struct CustomHitCache { pub centre: Vec3, pub radius: f32, pub marker_number: i32, pub frame: i32 }
 /// T10.

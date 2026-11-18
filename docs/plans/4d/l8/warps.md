@@ -52,7 +52,9 @@ the remap, the request, the update switch, the lock) and C6's and C8's
   map. The port panics with a unique message (DEVIATIONS row); the
   up-call returns `None` there (Q-4dL8-16). Reachability: only if a
   trigger with this hook stands in another map (the maps' trigger props,
-  ROM data); a glitch candidate.
+  ROM data); a glitch candidate. Domain (the case checks, Q-4dL8-5,
+  P1-22): unsettled; a check of the maps that hold the temple boss
+  trigger's props would settle it.
 
 **Reproduced (R rows, no deviation):**
 - **R1** C7: the packing `map * 256 + exit`. The callers' exits are
@@ -225,19 +227,25 @@ Files `world/transit/goto.rs` (F1 to F18), `world/transit/entrances.rs`
   transition (1, 2) and fades the music; its two arguments are unused.
   (c) `restart_as` does not warp: it pops or pushes a return point.
   (d) `entrance_marker`'s doc is right.
+  **Answered (2026-11-18, P4-13):** the interface corrects F14's docs (`clear_warp_lock` drops an unread word, `soft_reset`), no signature changes.
 - **Q-4dL8-15 (demand on 4b-1, the transit root).** Fields of `Transit`
   for its leaves: `warps: Warps` (T1); the ROM tables `goto_tables:
   GotoTables` (T2), `restart_table: RestartTable` (T5) and those of U5
   and U7 (`ChuffyTables`, `MapExitTables`), filled by `bt_game`'s loader.
+  **Answered (2026-11-18, P4-04):** demand accepted; 4b-1 adds `Transit`'s fields (`warps`, the goto and restart tables).
 - **Q-4dL8-16 (up-calls into wave 5).** `_sutempleboss_entrypoint_0`
-  (`environments::mayahem_temple::targitzan_temple`): proposed
-  `TransitUpcalls::temple_boss_exit(&mut self, node: NodePropRef) ->
-  Option<(MapId, i32)>`, `None` where the original writes nothing (G1).
-  U5 and U7 add theirs to the same trait.
+  (`environments::mayahem_temple::targitzan_temple`): R-up on the temple
+  boss's own environment trait, `TargitzanTempleWorld::temple_boss_exit(
+  &mut self, node: NodePropRef) -> Option<(MapId, i32)>` (the trait's name
+  (P) until wave 5 names it), `None` where the original writes nothing
+  (G1). U5's audio loop goes to 4a's `kit::audio`, U7's tannoy and U8's
+  hot pool to their own traits.
+  **Answered (2026-11-18, P1-16):** per callee module (R-up, 5-0 §5), against the planner's `TransitUpcalls` (moved to `map_exits.md` §10): the temple boss and the tannoy get their own environment traits, `HotPoolWorld::steam_burst(actor, scale)` is the hot pool's one name, the audio loop goes to 4a's `kit::audio`.
 - **Q-4dL8-17 (against L7, `GridWorld`).** `_gccubesearch_entrypoint_5`
   and `_6` take a **list** of ids ending at -1, not an id: proposed
   `nearest_prop_with_ids(&mut self, ids: &[i32], position: &Vec3) ->
   Option<NodePropRef>` (and `_nearby`).
+  **Answered (2026-11-18, P2-112):** `ids: &[i32]` in the interface's F12, `nearest_prop_with_ids` and `nearest_prop_with_ids_nearby`.
 - Shared: Q-4dL8-5 (G1), Q-4dL8-6 (the O5 of F6).
 - **The mapping entries (`gc/goto.c`, `ge/markersDll.c` ep1,
   `su/restart.c`), answered here:** map 0xFB is not in `maps.h`

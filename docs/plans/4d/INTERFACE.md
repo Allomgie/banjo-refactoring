@@ -56,6 +56,20 @@
 >   group), `upcalls.py`, `upw5.py` (what 4d calls outside itself),
 >   `ported.py` (the port's item for an original), `check.py` (every
 >   shared function is named), `assemble.py`, `setup_standins.sh`.
+> - **Answers applied (2026-11-18):** the catalog's "4d interface plan"
+>   entries P2-102 to P2-124, with P2-09, P2-34, P2-139, P3-10, P3-12,
+>   P3-15, P3-16, P3-17, P4-13 and P4-27: §3.3, T6 to T8, T13 to T18
+>   (T17's doors, T18's renames), T19 to T22, F3 to F6, F8, F9, F12 to
+>   F17, `PlayerStatesWorld`'s E25, E28 and stand rows, §5.3 (the trait
+>   sessions, case 9, the bee's reset), §7's rows and §10. Round 2
+>   (2026-11-18): the requests of the other plan editors (P1-03's
+>   `StateTables` in §4.1, P1-09's `rumble` in the 4c stand-in, P1-10,
+>   P1-11 and P3-02 in F2, 4b-3's names for F3's first-person methods,
+>   the homing record's size in §4.4); the edits are in the scratch's
+>   sources (the owners' types as stand-ins in `src/owners.rs`, not
+>   assembled) and this file is assembled again, the generated lists with
+>   it. Open: none of these entries; Q-4d-1 to Q-4d-12 keep their
+>   "Assumed" lines (not in the catalog).
 > - **Next:** the author's answers to Q-4d-1 to Q-4d-12; the check of the
 >   cut against 4c's group plans when they exist (§3.5); then the
 >   seventeen group planners, each with this plan as fixed input.
@@ -285,7 +299,7 @@ In words, what this plan fixes for each pair that shares something:
 | S2, T1, T3 with L5 | the smoke puff, the sparkle, the air bubbles, the light fader | `EffectsWorld` |
 | L3 with L4 | the zoombox (the menus hold zoomboxes), the dialog's pictures | `Zoombox` (T17), `DialogWorld`, `UiWorld` |
 | L3, L4 with L1 | the pod as the dialog's camera | `CameraWorld` |
-| L1 with L8 | the spline followers of the camera's spline mode, the path at a point, the look-at of a warp | `SplineFollower`, `TimedSpline` (T19, T20), `PathWorld`, `CameraWorld` |
+| L1 with L8 | the spline followers of the pod's node camera (P4-13), the path at a point, the look-at of a warp | `SplineFollower`, `TimedSpline` (T19, T20), `PathWorld`, `CameraWorld` |
 | L8 with L2, L4, L7 | the cutscene's director (the path scripts drive it), the option menu and intro text (Chuffy's controls), the prop search and the map's level | `CutsceneWorld`, `OptionMenu` (T18), `UiWorld`, `GridWorld`, `ManagerWorld` |
 | L7 with L1, L2, L4, L6, L8, L9 | the world's lifecycle and the map model call the leaves' init, load and free functions: the camera nodes' loader, the cutscene's two steps and the intro's speed, the settings' save, the mesh and vertex effects, the warp lock, the bounce's and the hit table's init | the leaves' root traits (§5.2) |
 | L9 with L5, L7 | fire on an actor, a twinkle; the nearest prop | `EffectsWorld`, `GridWorld` |
@@ -383,7 +397,7 @@ In Rust (compiled in `pattern.rs`, cases 1 to 4; §5.3):
 | the getter | `pub fn <state>_hook<W: <Family>Bounds>(script: StateScript) -> Option<StateHook<W>>`: a `match` over the four scripts that names the functions (R-hook: the table of the TU's data is this `match`, not copied data); a NULL entry is `None`. It is a ported function with the getter's `doc(alias)` | the name's form, the signature |
 | an entry that is another module's function | a thin hook of the family that calls the service method (`world.drone_interrupt(player)`, `world.answer_interrupt(player)`), so that every arm names a function of the family's module and the bounds stay the family's. The thin hook has no original; it is documented as "the table's entry `<original>`" | the form |
 | the bounds | one bundle per family, `<Family>Bounds`: a trait with a blanket implementation over `PlayersState` and the service traits the family calls (4a group 1's form; 4c §6.4), private to the family's module tree | the name's form |
-| the session | `pub fn enter_<family>_session`, `leave_<family>_session`, `update_<family>_session`, each with the hook's signature; the class test is 4c's `StateMachine::previous_is` / `next_is` with the class constant group 3 of 4c declares | the names' form |
+| the session | `pub fn enter_<family>_session`, `leave_<family>_session`, `update_<family>_session`, each with the hook's signature; the class test is 4c's `StateMachine::previous_is` / `next_is` with the class constant group 3 of 4c declares; a session over a state trait (the trot's, the claw clamber's, the carry's) uses 4c-3's `previous_has` / `next_has` with `StateTraits` (P2-119) | the names' form |
 | the state's own words | named views of `StateScratch` in the family's module: `fn <state>_<word>(scratch: &StateScratch) -> T` and `fn <state>_<word>_mut(scratch: &mut StateScratch) -> &mut T` [O3: the words stay raw, a change of state leaves them]. A word that a second family or the core reads is a method of `PlayerStatesWorld` (`jump_scratch_word`) | the form |
 | the family's memory | a variant of `StateMemory` (§4.3), made by the session's start, dropped by its end | §4.3 |
 | a wrapped shared state | the family's hooks call `PlayerStatesWorld::drone_enter`, `drone_update`, `drone_exit`, `drone_interrupt`, or `enter_rest`, `update_rest`, `leave_rest`, `state_after_rest`, and add the session; never a borrow of the shared state's data | the methods (§5.2) |
@@ -413,6 +427,14 @@ conversion from 4c's `DroneMode` to the mode's hooks (R-hook), in
 entry 0, as in the original. The modes are not states: they have no row
 and no getter.
 
+**The families' ROM tables** (P1-03): the initialised tables of the
+state overlays (S1's stand, sparkle, ledge and climb tables, S3's tread
+animations, S4's `SoloStateTables`, S5's `FirstPersonTables`) are one
+block, `StateTables` (S1's `drone.md` T11), owned by the root
+`actors::player::states`, loaded by `bt_game`'s loader from the ROM and
+read through `StateTablesWorld`, one field per family (S4's `solo` (P)).
+No family keeps a table of its own, and 4c-1's `Players` holds none.
+
 ### 4.2 The transformation's pattern and its blocks — fixed (T1 to T10)
 
 A transformation is up to three things in the mapping: one or two blocks
@@ -438,7 +460,7 @@ outside their group.
 
 | Id | Field of `Player<W>`: type | Original (offset, bytes) | Owner | Used by |
 |---|---|---|---|---|
-| T1 | `egg_fuse: ClockworkEggFuse` | `BaBabyKaz` (+0x10, 8) | T2 | S5 (`byte_01`, `byte_00`, `whole_seconds_left`), 4c group 1 (`set_byte_00`), the lifecycle |
+| T1 | `egg_fuse: ClockworkEggFuse` | `BaBabyKaz` (+0x10, 8) | T2 | S5 (`detonation`, `launcher`, `whole_seconds_left`), 4c group 1 (`set_launcher`), the lifecycle |
 | T2 | `bee: BeeForm` | `BaBee` (+0x1C, 0x20) | T2 | – |
 | T3 | `buzz: BeeBuzz` | `BaBuzz` (+0x34, 0x18) | T2 | – |
 | T4 | `mumbo: MumboForm` | +0xD0, 8 | T2 | the lifecycle |
@@ -461,6 +483,7 @@ struct where the header names one; the owner writes the fragment.
 use bt_core::math::vec3::Vec3;
 use bt_audio::sfx::SourceId;
 use bt_game_core::actors::framework::markers::MarkerId;
+use crate::owners::TorpedoBurst; // T3's type (P2-124)
 
 /// T1. +0x10, `BaBabyKaz` (8 bytes, `ba/bykaz.c`): the clockwork Kazooie egg.
 /// Owner: group T2. Read by S5 (first person) and by 4c through the methods below.
@@ -476,13 +499,13 @@ pub struct ClockworkEggFuse {
 
 impl ClockworkEggFuse {
     /// `_bababykaz_entrypoint_3`. The byte +0x01 as it is.
-    pub fn byte_01(&self) -> i32 { todo!() }
+    pub fn detonation(&self) -> i32 { todo!() }
     /// `_bababykaz_entrypoint_4`. The byte +0x00 as it is.
-    pub fn byte_00(&self) -> i32 { todo!() }
+    pub fn launcher(&self) -> i32 { todo!() }
     /// `_bababykaz_entrypoint_7`. Stores the low byte of `value` at +0x01.
-    pub fn set_byte_01(&mut self, value: i32) { todo!() }
+    pub fn set_detonation(&mut self, value: i32) { todo!() }
     /// `_bababykaz_entrypoint_10`. Stores the low byte of `value` at +0x00.
-    pub fn set_byte_00(&mut self, value: i32) { todo!() }
+    pub fn set_launcher(&mut self, value: i32) { todo!() }
     /// `_bababykaz_entrypoint_12`. The seconds left, truncated to an integer [stop point: the conversion].
     pub fn whole_seconds_left(&self) -> i32 { todo!() }
 }
@@ -535,34 +558,52 @@ pub struct DetonatorPulse {
     pub value: f32,  // +0x08
 }
 
-/// T6. +0x110 (0x30 bytes, `ba/snowll.c`): the snowball. Owner: group T1.
-/// 4c reads `scale` (through `TransformationsWorld::snowball_scale`).
+/// T6. +0x110 (0x30 bytes, `ba/snowll.c`): the snowball. Owner: group T1 (the fields are
+/// T1's names, P2-122). 4c reads `scale` (through `TransformationsWorld::snowball_scale`).
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct SnowballForm {
-    pub unknown_00: [f32; 5], // +0x00 to +0x13
-    pub unknown_14: u8,       // +0x14
-    pub unknown_18: f32,      // +0x18
+    pub rolled_distance: f32, // +0x00
+    pub melt_timer: f32,      // +0x04
+    pub roll_angle: f32,      // +0x08
+    pub roll_speed: f32,      // +0x0C
+    pub settle_speed: f32,    // +0x10
+    pub roll_state: u8,       // +0x14 (T1's `RollState` byte)
+    pub size_time: f32,       // +0x18
     /// +0x1C: the size factor (`_basnowball_entrypoint_4`).
     pub scale: f32,
-    pub unknown_20: [f32; 2], // +0x20, +0x24
-    pub unknown_28: u8,       // +0x28
-    pub unknown_2c: [u8; 2],  // +0x2C, +0x2D
+    pub from_scale: f32,      // +0x20
+    pub to_scale: f32,        // +0x24
+    pub size_mode: u8,        // +0x28 (T1's `SizeMode` byte)
+    pub boost_requested: bool,// +0x2C [O1]
+    pub boost_mode: u8,       // +0x2D (T1's `BoostMode` byte)
 }
 
 /// T7. +0x130 (0x6C bytes, `ba/sub.c`): the submarine. Owner: group T3; no other user.
-/// The layout is the owner's; found so far: a torpedo sequence at +0x54 to +0x67.
+/// The fields are T3's §4 (P2-124).
 #[derive(Clone, Debug, PartialEq)]
 pub struct SubmarineForm {
-    pub unknown_00: [u8; 0x54],
-    pub sequence_timer: f32,    // +0x54
-    pub unknown_58: u32,        // +0x58
+    pub boost_speed: f32,       // +0x00
+    pub boost_left: f32,        // +0x04
+    pub boost_duration: f32,    // +0x08
+    pub engine_source: SourceId,// +0x0C
+    pub engine_pitch: f32,      // +0x10
+    pub fin_angle: f32,         // +0x14
+    pub fin_target: f32,        // +0x18
+    pub ping_cooldown: f32,     // +0x1C
+    pub propeller_angle: f32,   // +0x20
+    pub propeller_speed: f32,   // +0x24
+    pub torpedo_count: i32,     // +0x28
+    /// +0x2C: the torpedoes alive [O4].
+    pub torpedoes: [Option<MarkerId>; 10],
+    pub burst_timer: f32,       // +0x54
+    pub queue_window: f32,      // +0x58
     pub shots_left: u8,         // +0x5C
-    pub sequence_state: u8,     // +0x5D
-    pub shots_queued: u8,       // +0x5E
+    pub burst_state: TorpedoBurst, // +0x5D (T3's type)
+    pub queued: u8,             // +0x5E
     pub burst_size: u8,         // +0x5F
     pub burst_delay: f32,       // +0x60
     pub shot_interval: f32,     // +0x64
-    pub unknown_68: u32,        // +0x68
+    pub torpedo_speed: f32,     // +0x68
 }
 
 /// T8. +0x144, `BaVan` (0x18 bytes, `ba/van.c`): the van's wheels and engine. Owner: group T1; no other user.
@@ -572,8 +613,8 @@ pub struct VanForm {
     pub target_steer: f32,   // +0x04
     pub wheel_angle: f32,    // +0x08
     pub wheel_speed: f32,    // +0x0C
-    /// +0x10: the engine's sound source (0 is none).
-    pub engine_source: SourceId,
+    /// +0x10: the engine's sound source [O4: 0 is none] (P2-122).
+    pub engine_source: Option<SourceId>,
     pub engine_pitch: f32,   // +0x14
 }
 
@@ -600,6 +641,12 @@ pub struct WasherForm {
     pub shot_velocity: Vec3,
 }
 ```
+
+**Moved (P4-27):** T1 declares five of these blocks in its unit
+modules (`DetonatorPulse`, `VanForm`, `VanMemory`, `WasherForm`,
+`SnowballForm`). The interface's crate re-exports them from there, or
+drops its own declarations when the units are ported; a block is never
+declared twice.
 
 `WandGlow::glow` is planned as a marker; the original keeps what
 `_chwandglow_entrypoint_0` returns, and T2 confirms whether that is the
@@ -654,6 +701,8 @@ memory:
 use crate::c4::types::PlayerSlot;
 use bt_core::math::vec3::Vec3;
 use bt_render::particles::manager::EmitterId;
+use bt_game_core::actors::framework::markers::MarkerId;
+use crate::owners::VanishPhase; // S1's type (P2-118)
 
 /// T11. What a state family keeps in the block it allocates (`_bastatemem_entrypoint_0`)
 /// [O2: closed; five allocations in the whole game, four layouts]. One variant per layout;
@@ -684,44 +733,49 @@ impl StateMemory {
     pub fn van_mut(&mut self) -> &mut VanMemory { todo!() }
 }
 
-/// T12. The flight families' memory (0x20 bytes). The fields are group S3's; found so far:
+/// T12. The flight families' memory (0x20 bytes). The fields are group S3's (`fly.md` T1);
+/// +0x1D to +0x1F are padding (O10).
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct FlightMemory {
-    pub flap_cooldown: f32,    // +0x00
-    pub unknown_04: [u8; 0xC], // +0x04 to +0x0F
-    pub dive_direction: Vec3,  // +0x10
-    pub flap_queued: u8,       // +0x1C
+    /// +0x00: two views (O3), the beak bomb's cooldown and the recovery hover's time.
+    pub countdown: f32,
+    pub dive_start: Vec3,     // +0x04
+    pub dive_direction: Vec3, // +0x10
+    pub flap_queued: u8,      // +0x1C (O1: writers store 0 and 1)
 }
 
-/// T13. The vanish mode's memory (0x1C bytes). The fields are group S1's; found so far:
+/// T13. The vanish mode's memory (0x1C bytes). The fields are group S1's names (P2-118);
+/// +0x14 is touched by nobody and has no field (O10).
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct VanishMemory {
     /// +0x00, +0x04: two particle emitters (`func_800B53A4`'s result).
     pub emitters: [Option<EmitterId>; 2],
-    pub unknown_08: [f32; 3], // +0x08, +0x0C, +0x10
-    pub unknown_14: u32,      // +0x14
-    pub unknown_18: u8,       // +0x18
+    pub sparkle_time: f32,      // +0x08
+    pub sparkle_speed: f32,     // +0x0C
+    pub sparkle_countdown: f32, // +0x10
+    pub phase: VanishPhase,     // +0x18 (S1's type)
 }
 
 /// T14. The first person's memory (0x2A8 bytes). The fields are group S5's; other groups
-/// read none of them. Found so far: the opponents' slots at +0x64 and +0x68, the
-/// movement's mode at +0x19C.
+/// read none of them. Found so far: the link between a player and its clockwork Kazooie
+/// at +0x64 and +0x68 (P2-120), the movement's mode at +0x19C.
 #[derive(Clone, Debug, PartialEq)]
 pub struct FirstPersonMemory {
     pub unknown_000: [u8; 0x64],
-    pub opponent: PlayerSlot,     // +0x64 (`_bsfirstp_entrypoint_28`)
-    pub opponent_of: PlayerSlot,  // +0x68
+    pub clockwork_child: PlayerSlot, // +0x64 (`_bsfirstp_entrypoint_28`)
+    pub clockwork_owner: PlayerSlot, // +0x68
     pub unknown_06c: [u8; 0x130],
     pub movement_mode: i32,       // +0x19C
     pub unknown_1a0: [u8; 0x108],
 }
 
-/// T15. The van's memory (0x14 bytes). The fields are group T1's; found so far:
+/// T15. The van's memory (0x14 bytes). The fields are group T1's names (P2-122).
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct VanMemory {
-    pub unknown_00: u32, // +0x00
+    /// +0x00: the coin box that asked [O4, O14].
+    pub coin_box: Option<MarkerId>,
     pub target: Vec3,    // +0x04
-    pub unknown_10: u32, // +0x10
+    pub coins_left: i32, // +0x10
 }
 
 /// T16. The drone's memory (0x34 bytes): only the mode `bs/drone/xform.c` (the change of
@@ -731,19 +785,19 @@ pub struct DroneMemory {
     /// +0x00, +0x04: two particle emitters.
     pub emitters: [Option<EmitterId>; 2],
     pub spiral_time: f32,     // +0x08
-    pub unknown_0c: f32,      // +0x0C
+    pub spiral_speed: f32,    // +0x0C (P2-118)
     pub spiral_countdown: f32,// +0x10
-    pub unknown_14: f32,      // +0x14
+    pub sparkle_size: f32,    // +0x14 (P2-118)
     pub spiral_radius: f32,   // +0x18
-    pub unknown_1c: u8,       // +0x1C
+    pub spiral_active: bool,  // +0x1C [O1] (P2-118)
     pub elapsed: f32,         // +0x20
     pub scale: f32,           // +0x24
     pub wobble: f32,          // +0x28
     pub start_height: f32,    // +0x2C
-    pub unknown_30: u8,       // +0x30 (`func_800A33F8`'s result)
+    pub target_transformation: u8, // +0x30 (`func_800A33F8`'s result; P2-118)
     /// +0x31: the transformation when the mode began (`func_800A3274`).
     pub from_transformation: u8,
-    pub next_phase: i8,       // +0x32
+    pub phase: i8,            // +0x32: the phase that runs (P2-118; S1 types it)
 }
 ```
 
@@ -762,7 +816,7 @@ R-up).
 | T19 | `SplineFollower` | the block of `su/spline.c` (0x8C bytes and channels) | L8 | the camera's spline mode (L1), kinds | D-20: the channels are owned `Vec`s, the offsets go |
 | T20 | `TimedSpline` | the block of `su/splinet.c` (0x5C bytes and keys) | L8 | the camera's spline mode (L1), kinds | as T19 |
 | T21 | `MagicEffect` | the block of `su/mumbofx.c` (0x64 bytes and sparkles of 0x2C) in an extra data block of an actor | L5 | the heal spell (T2), the golden statue and the stony's spells (T3), kinds | Q-4d-2 |
-| T22 | `Homing` | the 0x10 bytes of `su/missilehome.c` inside a projectile's state | L9 | the stinger (T2), the torpedo (T3), the eggs (4c group 6) | 4a §4.6: embedded in the kind's state; O1 for the two switches |
+| T22 | `Homing` | the 0x14 bytes of `su/missilehome.c` (P2-117) inside a projectile's state | L9 | the stinger (T2), the torpedo (T3), the eggs (4c group 6) | 4a §4.6: embedded in the kind's state; O1 for the two switches |
 | T23 | `StepSounds<W>` | the 0x28 bytes `_fxstep_entrypoint_1` allocates | L5 | the player's `Footsteps` block (4c group 5) | R-hook: two functions of the holder; the block becomes `Footsteps<W>` (§5.2.3) |
 | T24 | `HitMatch(pub i32)` | the result of `_glhittableDll_entrypoint_4` | L9 | 4c groups 4 and 6, `subsystems::combat`, kinds | O4: two sentinels with different meanings, so a typed id |
 
@@ -795,7 +849,8 @@ get their entries in the owners' fragments.
 
 use crate::c4::types::PlayerSlot;
 use bt_core::math::vec3::Vec3;
-use bt_game_core::actors::framework::markers::MarkerId;
+// The owners' types the answers name (L3, L4, L5, L8, 4a, the asset cache).
+use crate::owners::{AssetData, IntRgb, KeyFlags, Portrait, TintStrength, TrackedActor, ZoomboxStatus};
 
 // ------------------------------------------------------------------ T17: Zoombox
 
@@ -807,24 +862,24 @@ use bt_game_core::actors::framework::markers::MarkerId;
 pub struct Zoombox { pub _fields_of_the_owner: () }
 
 impl Zoombox {
-    /// `_gczoombox_entrypoint_3`. The byte +0x170 as it is (P).
-    pub fn byte_170(&self) -> u8 { todo!() }
-    /// `_gczoombox_entrypoint_9`. Sets bit 0x01 of the option byte +0x177 (the owner names the bit, R-bit).
-    pub fn set_option_01(&mut self) { todo!() }
-    /// `_gczoombox_entrypoint_11`. Sets bit 0x02 of the option byte +0x177.
-    pub fn set_option_02(&mut self) { todo!() }
+    /// `_gczoombox_entrypoint_3`. The box's status (L3's `ZoomboxStatus`, P3-15).
+    pub fn status(&self) -> ZoomboxStatus { todo!() }
+    /// `_gczoombox_entrypoint_9`. Asks the box to slide in (bit 0x01 of the option byte +0x177; P3-15).
+    pub fn request_slide_in(&mut self) { todo!() }
+    /// `_gczoombox_entrypoint_11`. Asks the box to open (bit 0x02 of the option byte +0x177; P3-15).
+    pub fn request_open(&mut self) { todo!() }
     /// `_gczoombox_entrypoint_8`. Gives the box one string to show; `false` if strings are set already (bit 0x04) or `text` is none.
     pub fn set_string(&mut self, text: Option<TextRef>) -> bool { todo!() }
-    /// `_gczoombox_entrypoint_20`. Sets the two bytes +0x1CC and +0x1CD, the rate (the reciprocal of `duration`), a float through the owner's helper and two option bits (P: every argument but `duration`).
-    pub fn configure(&mut self, duration: f32, byte_1cc: i32, byte_1cd: i32, value: f32, option_a: bool, option_b: bool) { todo!() }
-    /// `_gczoombox_entrypoint_21`. Sets or clears bit 0x04 of the byte +0x1E5 (P).
-    pub fn set_flag_1e5_04(&mut self, on: bool) { todo!() }
-    /// `_gczoombox_entrypoint_23`. Sets or clears bit 0x08 of the byte +0x1E6 (P).
-    pub fn set_flag_1e6_08(&mut self, on: bool) { todo!() }
-    /// `_gczoombox_entrypoint_44`. Sets or clears bit 0x20 of the byte +0x1E7 (P).
-    pub fn set_flag_1e7_20(&mut self, on: bool) { todo!() }
-    /// `_gczoombox_entrypoint_26`. Places the box: the horizontal position (mirrored for a box on the right), two floats and a flag (P: `first`, `second`, `flag`).
-    pub fn place(&mut self, x: i32, first: f32, second: f32, flag: bool) { todo!() }
+    /// `_gczoombox_entrypoint_20`. Sets the wait and the scroll speed, the rate (the reciprocal of `duration`), the open duration and two input switches (L3's names, P3-15).
+    pub fn configure(&mut self, duration: f32, wait_frames: i32, scroll_speed: i32, open_duration: f32, accepts_input: bool, menu_input: bool) { todo!() }
+    /// `_gczoombox_entrypoint_21`. Lights the box or not (bit 0x04 of the byte +0x1E5; P3-15).
+    pub fn set_lit(&mut self, on: bool) { todo!() }
+    /// `_gczoombox_entrypoint_23`. Switches the box's sounds (bit 0x08 of the byte +0x1E6; P3-15).
+    pub fn set_sounds(&mut self, on: bool) { todo!() }
+    /// `_gczoombox_entrypoint_44`. Makes the box translucent or not (bit 0x20 of the byte +0x1E7; P3-15).
+    pub fn set_translucent(&mut self, on: bool) { todo!() }
+    /// `_gczoombox_entrypoint_26`. Places the box: the horizontal position (mirrored for a box on the right), the scale, the open extent and the font (L3's names, P3-15).
+    pub fn place(&mut self, x: i32, scale: f32, open_extent: f32, medium_font: bool) { todo!() }
     /// `_gczoombox_entrypoint_28`. Stores the alpha (+0x1BC).
     pub fn set_alpha(&mut self, alpha: i16) { todo!() }
     /// `_gczoombox_entrypoint_29`. The alpha. (The original answers 0xFF for no box; the holder does.)
@@ -833,12 +888,23 @@ impl Zoombox {
     pub fn set_duration(&mut self, duration: f32) { todo!() }
     /// `_gczoombox_entrypoint_40`. Puts the control code for "highlighted" at the start of the text lines, or takes it away.
     pub fn set_highlighted(&mut self, on: bool) { todo!() }
+    /// `_gczoombox_entrypoint_32`. Clears the text and the option bits of an open box; `false` for a closed one (was `DialogWorld::clear_zoombox`; P3-15).
+    pub fn clear(&mut self) -> bool { todo!() }
+    /// `_gczoombox_entrypoint_38`. Stores the box's height (+0x1B0) and applies it (was `DialogWorld::set_zoombox_word_1b0`; P3-15).
+    pub fn set_y(&mut self, y: i32) { todo!() }
+    /// `_gczoombox_entrypoint_42`. Stores the open duration (was `DialogWorld::set_zoombox_value`; P3-15).
+    pub fn set_open_duration(&mut self, duration: f32) { todo!() }
 }
 
 /// A string of the game's text tables as a zoombox takes it (the original's `char *`
-/// into a loaded text asset) [O14]. The owner (L3) fixes the representation.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct TextRef(pub u32);
+/// into a loaded text asset or a holder's text buffer) [O14]: the shared block and the
+/// offset of the first byte (L3's form, P2-107). Equal when the block is the same and the
+/// offset too (the original's pointer comparison).
+#[derive(Clone, Debug)]
+pub struct TextRef {
+    pub block: AssetData,
+    pub offset: usize,
+}
 
 // --------------------------------------------------------------- T18: OptionMenu
 
@@ -849,42 +915,46 @@ pub struct TextRef(pub u32);
 pub struct OptionMenu { pub _fields_of_the_owner: () }
 
 impl OptionMenu {
-    /// `_gcnewoption_entrypoint_8`. Stores the halfword +0x02 (the number of options) as it comes.
-    pub fn set_option_count(&mut self, count: i32) { todo!() }
-    /// `_gcnewoption_entrypoint_9`. Stores the halfword +0x04 as it comes (P).
-    pub fn set_word_04(&mut self, value: i32) { todo!() }
+    /// `_gcnewoption_entrypoint_8`. Stores the number of options shown (+0x02, as it comes; P2-109).
+    pub fn set_visible_count(&mut self, count: i16) { todo!() }
+    /// `_gcnewoption_entrypoint_9`. Stores the number of options (+0x04, as it comes; P2-109).
+    pub fn set_option_count(&mut self, count: i16) { todo!() }
     /// `_gcnewoption_entrypoint_10`. Stores the low three bits of the byte +0x1C (P: the mode).
     pub fn set_mode(&mut self, mode: u32) { todo!() }
     /// `_gcnewoption_entrypoint_11`. Starts the menu: the state (+0x00) becomes 1.
     pub fn start(&mut self) { todo!() }
-    /// `_gcnewoption_entrypoint_12`. Stores an option's value (+0xEC, a halfword per option).
-    pub fn set_option_value(&mut self, option: u32, value: i16) { todo!() }
-    /// `_gcnewoption_entrypoint_14`. Stores three halfwords (+0x26, +0x28, +0x2A) and a float twice (+0x2C, +0x30) (P).
-    pub fn set_layout(&mut self, first: i16, second: i16, third: i16, value: f32) { todo!() }
-    /// `_gcnewoption_entrypoint_31`. Stores an option's text (+0x1DC, a halfword per option).
-    pub fn set_option_text(&mut self, option: i32, text: i16) { todo!() }
-    /// `_gcnewoption_entrypoint_42`. Stores the float +0x18 (P).
-    pub fn set_float_18(&mut self, value: f32) { todo!() }
+    /// `_gcnewoption_entrypoint_12`. Stores an option's text (+0xEC, a halfword per option; P2-109).
+    pub fn set_option_text(&mut self, index: usize, text: i16) { todo!() }
+    /// `_gcnewoption_entrypoint_14`. Stores the title's text cycle: the text, the first and the last, and the period (+0x26 to +0x30; P2-109).
+    pub fn set_title_cycle(&mut self, text: i16, first: i16, last: i16, period: f32) { todo!() }
+    /// `_gcnewoption_entrypoint_31`. Stores an option's portrait (+0x1DC, a halfword per option; P2-109).
+    pub fn set_option_portrait(&mut self, index: usize, portrait: Portrait) { todo!() }
+    /// `_gcnewoption_entrypoint_40`. Stores the option boxes' layout: position, spacing, scale and open extent (P3-16; not `set_colours`).
+    pub fn set_box_layout(&mut self, x: i32, y: i32, spacing: i32, scale: f32, open_extent: f32) { todo!() }
+    /// `_gcnewoption_entrypoint_42`. Stores the delay before the menu opens (+0x18; P2-109).
+    pub fn set_open_delay(&mut self, delay: f32) { todo!() }
 }
 
 // ------------------------------------------------------- T19, T20: spline followers
 
 /// T19. A follower of a spline with its own key data (`su/spline.c`: a header of 0x8C
-/// bytes and the channels behind it). Owner: group L8. Held by: the camera's spline
-/// mode (L1), kinds of wave 5. The channels are owned `Vec`s; the offsets disappear.
+/// bytes and the channels behind it). Owner: group L8. Held by: the pod's node camera
+/// (L1, P4-13), kinds of wave 5. The channels are owned `Vec`s; the offsets disappear.
 #[derive(Clone, Debug, PartialEq)]
 pub struct SplineFollower { pub _fields_of_the_owner: () }
 
 impl SplineFollower {
-    /// `_suspline_entrypoint_19`, `_18`. A follower for `count` points with the given numbers of vector and scalar channels (entry point 18 is the size of the block, dropped with it: D-20) (P: `argument`).
-    pub fn new(count: i32, vector_channels: i32, scalar_channels: i32, argument: i32, current: i32) -> SplineFollower { todo!() }
-    /// `_suspline_entrypoint_0`. Sets or clears a bit of the bit set +0x7E.
-    pub fn set_bit(&mut self, bit: i32, on: bool) { todo!() }
+    /// `_suspline_entrypoint_19`, `_18`. A follower for `count` points with the given numbers of vector and scalar channels, the path's and the speed's channel (entry point 18 is the size of the block, dropped with it: D-20) (P2-114).
+    pub fn new(count: i32, vector_channels: i32, scalar_channels: i32, path_channel: i32, speed_channel: i32) -> SplineFollower { todo!() }
+    /// `_suspline_entrypoint_0`. Marks a key as a cut key or not (the bit set +0x7E; P2-114).
+    pub fn set_cut_key(&mut self, key: i32, on: bool) { todo!() }
     /// `_suspline_entrypoint_1`. Whether the progress has reached the end (0.99).
     pub fn is_finished(&self) -> bool { todo!() }
-    /// `_suspline_entrypoint_2`. Whether `value` lies between the previous and the current scalar (+0x5C, +0x58) (P).
-    pub fn crossed(&self, value: f32) -> bool { todo!() }
-    /// `_suspline_entrypoint_10`, `_3`. The points of vector channel `channel` (the original hands out the address; entry point 3 copies one point out).
+    /// `_suspline_entrypoint_2`. Whether `mark` lies between the previous and the current progress (+0x5C, +0x58) (P2-114).
+    pub fn passed(&self, mark: f32) -> bool { todo!() }
+    /// `_suspline_entrypoint_3`. The sample of vector channel `channel` (every caller passes the record as the array; P2-114) [O6: returned].
+    pub fn vector_sample(&self, channel: i32) -> Vec3 { todo!() }
+    /// `_suspline_entrypoint_10`. The points of vector channel `channel` (the original hands out the address).
     pub fn vector_channel(&self, channel: i32) -> &[Vec3] { todo!() }
     pub fn vector_channel_mut(&mut self, channel: i32) -> &mut [Vec3] { todo!() }
     /// `_suspline_entrypoint_11`. The keys of scalar channel `channel`.
@@ -896,14 +966,18 @@ impl SplineFollower {
     pub fn set_position(&mut self, position: &Vec3) { todo!() }
     /// `_suspline_entrypoint_6`. The progress (+0x58).
     pub fn progress(&self) -> f32 { todo!() }
-    /// `_suspline_entrypoint_7`. The byte +0x8B as it is (P).
-    pub fn byte_8b(&self) -> u8 { todo!() }
+    /// `_suspline_entrypoint_7`. Whether the follower jumped at a cut key (the byte +0x8B as it is; P2-114).
+    pub fn cut_jumped(&self) -> u8 { todo!() }
+    /// `_suspline_entrypoint_8`. Stores the progress (R-up, wave 5; P2-114).
+    pub fn set_progress(&mut self, progress: f32) { todo!() }
     /// `_suspline_entrypoint_9`. Stores the previous progress (+0x5C).
     pub fn set_previous_progress(&mut self, value: f32) { todo!() }
     /// `_suspline_entrypoint_13`. Samples the current scalar channel into the speed (+0x60) and scales it by `frame_time` into the step (+0x64).
     pub fn sample_speed(&mut self, frame_time: f32) { todo!() }
     /// `_suspline_entrypoint_14`. Advances the progress by the step along the spline.
     pub fn advance(&mut self) { todo!() }
+    /// `_suspline_entrypoint_15`. The same by `step` (R-up, wave 5; P2-114).
+    pub fn advance_by(&mut self, step: f32) { todo!() }
     /// `_suspline_entrypoint_16`. Corrects the speed scale so that the follower moves at a constant speed.
     pub fn correct_speed(&mut self) { todo!() }
     /// `_suspline_entrypoint_17`. Samples every channel at the current progress.
@@ -911,24 +985,30 @@ impl SplineFollower {
 }
 
 /// T20. A follower of a spline whose keys have times (`su/splinet.c`: a header of 0x5C
-/// bytes). Owner: group L8. Held by: the camera's spline mode (L1), kinds of wave 5.
+/// bytes). Owner: group L8. Held by: the pod's node camera (L1, P4-13), kinds of wave 5.
 #[derive(Clone, Debug, PartialEq)]
 pub struct TimedSpline { pub _fields_of_the_owner: () }
 
 impl TimedSpline {
-    /// `_susplinet_entrypoint_19`, `_18`. A track of `count` keys; no flags, no speeds. (The original also clears the game flag 0x644: that part is `PathWorld::reset_timed_spline_branch`.)
+    /// `_susplinet_entrypoint_18` and `_19` without its last step: a track of `count` keys; no flags, no speeds. A holder makes one with `PathWorld::new_timed_spline` (`_19` whole, which also clears the game flag 0x644; P2-114).
     pub fn new(count: i32, vector_channels: i32, scalar_channels: i32) -> TimedSpline { todo!() }
-    /// `_susplinet_entrypoint_0`. Sets or clears flag bits of a key.
-    pub fn set_key_flags(&mut self, key: i32, mask: i32, on: bool) { todo!() }
-    /// `_susplinet_entrypoint_1`. Sets or clears a bit of the bit set +0x50.
-    pub fn set_bit(&mut self, bit: i32, on: bool) { todo!() }
+    /// `_susplinet_entrypoint_0`. Sets or clears flag bits of a key (L8's `KeyFlags`; P2-114).
+    pub fn set_key_flags(&mut self, key: i32, mask: KeyFlags, on: bool) { todo!() }
+    /// `_susplinet_entrypoint_1`. Whether a channel unwraps its angles (the bit set +0x50; P2-114).
+    pub fn set_unwraps_channel(&mut self, channel: i32, on: bool) { todo!() }
+    /// `_susplinet_entrypoint_3`. The last key's time (R-up; P2-114).
+    pub fn length(&self) -> i32 { todo!() }
+    /// `_susplinet_entrypoint_6`. The cut byte as it is (R-up, wave 5; P2-114).
+    pub fn cut_crossed(&self) -> u8 { todo!() }
     /// `_susplinet_entrypoint_2`. Whether the time has reached the last key.
     pub fn is_finished(&self) -> bool { todo!() }
     /// `_susplinet_entrypoint_5`. Whether `time` lies between the previous and the current time.
     pub fn crossed(&self, time: f32) -> bool { todo!() }
     /// `_susplinet_entrypoint_4`. As `crossed`, with the current time moved on by one frame (`frame_time` times 100).
     pub fn crosses_this_frame(&self, time: f32, frame_time: f32) -> bool { todo!() }
-    /// `_susplinet_entrypoint_14`, `_7`. The points of a vector channel.
+    /// `_susplinet_entrypoint_7`. The sample of vector channel `channel` (every caller passes the record as the array; P2-114) [O6: returned].
+    pub fn vector_sample(&self, channel: i32) -> Vec3 { todo!() }
+    /// `_susplinet_entrypoint_14`. The points of a vector channel.
     pub fn vector_channel(&self, channel: i32) -> &[Vec3] { todo!() }
     pub fn vector_channel_mut(&mut self, channel: i32) -> &mut [Vec3] { todo!() }
     /// `_susplinet_entrypoint_15`. The keys of a scalar channel.
@@ -942,6 +1022,8 @@ impl TimedSpline {
     pub fn scalar(&self, channel: i32) -> f32 { todo!() }
     /// `_susplinet_entrypoint_9`. The current time (+0x44).
     pub fn time(&self) -> f32 { todo!() }
+    /// `_susplinet_entrypoint_10`. Stores the time; a looping spline wraps by its length (R-up; P2-114).
+    pub fn set_time(&mut self, time: f32) { todo!() }
     /// `_susplinet_entrypoint_11`. Stores the float +0x48 (P: the previous time).
     pub fn set_previous_time(&mut self, time: f32) { todo!() }
     /// `_susplinet_entrypoint_17`. Samples the track at its current time.
@@ -967,13 +1049,13 @@ impl MagicEffect {
     pub fn time_left(&self) -> f32 { todo!() }
     /// `_sumumbofx_entrypoint_24`. Stores the scale (+0x0C).
     pub fn set_scale(&mut self, scale: f32) { todo!() }
-    /// `_sumumbofx_entrypoint_25`. Stores the screen tint: its strength (-1 is none) and colour (P: the colour's form).
-    pub fn set_tint(&mut self, strength: i32, colour: &[u8; 3]) { todo!() }
+    /// `_sumumbofx_entrypoint_25`. Stores the screen tint: its strength (L5's `TintStrength`) and its integer colour (P2-111).
+    pub fn set_tint(&mut self, strength: TintStrength, colour: &IntRgb) { todo!() }
 }
 
 // ---------------------------------------------------------------------- T22: Homing
 
-/// T22. The homing of a projectile (`su/missilehome.c`, 0x10 bytes embedded in the
+/// T22. The homing of a projectile (`su/missilehome.c`, 0x14 bytes (P2-117) embedded in the
 /// projectile's own state; the kit's rule of 4a §4.6). Owner: group L9. Embedded
 /// by: the stinger (T2), the torpedo (T3), the eggs (4c group 6).
 #[derive(Clone, Debug, PartialEq)]
@@ -988,11 +1070,13 @@ pub struct Homing {
     pub track_actor: u8,   // +0x08 [O1: the enable setter stores its argument]
     pub track_player: u8,  // +0x09 [O1]
     pub turn_mode: u8,     // +0x0A
-    /// +0x0C: the tracked actor's link (`kit::link`'s record, 4a group 3); the type is the owner's.
-    pub link: Option<MarkerId>,
+    /// +0x0C: the tracked actor's link, 4a group 3's `TrackedActor` (8 bytes; P2-117).
+    pub link: TrackedActor,
 }
 
 impl Homing {
+    /// `_sumissilehome_entrypoint_0`. Resets the homing and its link; no world (was `CombatWorld::init_homing`; P2-117).
+    pub fn reset(&mut self) { todo!() }
     /// `_sumissilehome_entrypoint_1`. Starts tracking actors of `kind`.
     pub fn track_actors(&mut self, kind: i32) { todo!() }
     /// `_sumissilehome_entrypoint_2`. Limits the turn per frame to `turn_rate` (the turn mode becomes 1).
@@ -1055,11 +1139,11 @@ impl HitMatch {
 
 | Struct | Placeholder | Named by |
 |---|---|---|
-| `ClockworkEggFuse` | `unknown_00`, `unknown_01` and the four methods `byte_00`, `byte_01`, `set_byte_00`, `set_byte_01` | T2 (from `bs/babykaz.c` and the egg's actor); S5 and 4c use the new names |
+| `ClockworkEggFuse` | `unknown_00`, `unknown_01` and the four methods `launcher`, `detonation`, `set_launcher`, `set_detonation` | T2 (from `bs/babykaz.c` and the egg's actor); S5 and 4c use the new names |
 | `SnowballForm`, `SubmarineForm`, `MumboForm` | the `unknown_…` fields | T1, T3, T2 |
 | `FlightMemory`, `VanishMemory`, `FirstPersonMemory`, `VanMemory`, `DroneMemory` | the `unknown_…` fields | the variant's owner (§4.3) |
 | `Zoombox`, `OptionMenu`, `SplineFollower`, `TimedSpline`, `MagicEffect`, `StepSounds<W>` | every field; the methods marked (P) in §4.4 and §5.2 | the owner (L3, L4, L8, L8, L5, L5), in the plan of the unit that ports the method; the callers' planners use the new name |
-| `Homing` | `link`'s type | L9, with 4a group 3's `kit::link` record |
+| `Homing` | `link`'s type: 4a group 3's `TrackedActor` (P2-117) | L9 |
 | `Player<W>` | `unknown_178`, `unknown_190` (4c §4.3) | no use found in the functions read for this plan |
 | the trait methods marked (P) in §5.2 | the name or the parameters | the owner of the callee; listed in Q-4d-10 |
 
@@ -1159,7 +1243,9 @@ repeated (§5.4 counts 25 of them).
 //! `[D]`: the owner confirms the result from the assembly. `(P)`: a name or a
 //! parameter that rests on an offset or a caller; the owner renames it (L1).
 
-use crate::b4::types::{LevelId, ModelSectionRef, NodePropRef};
+use crate::b4::types::{LevelId, ModelSectionRef, NodePropRef, PathId, VertexBufferRef};
+// The group plans' types the answers name (L1, L3, L4, L5, L6, L8; `bt_audio`).
+use crate::owners::{ControllerEffect, ExitCondition, FirstPersonState, FootstepSound, IntroPlacement, MapEffectIndex, MapMeshEffectKinds, MeshEffectHost, MeshGroupsRef, OptionEvent, PodCameraKind, PodFlags, PodReply, Portrait, VoiceMode, ZoomboxListener};
 use crate::c4::stand_ins::{CameraRef, GameFlag, MapId};
 use crate::c4::types::{PlayerSlot, PlayerStateId};
 use crate::objects::*;
@@ -1238,13 +1324,13 @@ pub trait PlayerStatesWorld {
     fn apply_kazooie_walk_speed(&mut self, player: PlayerSlot);
     /// `_bskaz_entrypoint_3`. The state a jump of Kazooie alone begins in (four cases: the shoes, the carried thing, Z with the ability, the plain jump).
     fn kazooie_jump_state(&mut self, player: PlayerSlot) -> PlayerStateId;
-    /// `_bskazstill_entrypoint_4`. The state Kazooie's standing goes on to; `next` if nothing asks [D: no `return`].
+    /// `_bskazstill_entrypoint_4`. The state Kazooie's standing goes on to: the standing decision's result for `next` (P4-13) [D: no `return`; the assembly gives the decision's result].
     fn kazooie_stand_next_state(&mut self, player: PlayerSlot, next: PlayerStateId) -> PlayerStateId;
     // -- the first person (group S5)
     /// `_bsfirstp_entrypoint_26`. The interrupt hook of the first-person states.
     fn answer_first_person_interrupt(&mut self, player: PlayerSlot);
-    /// `_bsfirstp_entrypoint_28`. Makes two first-person players each other's opponent (both memories).
-    fn link_first_person_opponents(&mut self, player: PlayerSlot, other: PlayerSlot);
+    /// `_bsfirstp_entrypoint_28`. Links a player and its clockwork Kazooie: this player's `clockwork_child`, the other's `clockwork_owner` (both memories; P2-120).
+    fn link_clockwork(&mut self, player: PlayerSlot, other: PlayerSlot);
     /// `_bsfirstp_entrypoint_6`. Three values of the first-person profile; the first times 0.67 outside multiplayer (P: the values).
     fn first_person_profile_values(&mut self, player: PlayerSlot) -> (f32, f32, f32);
     /// `_bsfirstp_entrypoint_7`. Two further values of the profile (+0x0C, +0x10) (P).
@@ -1255,6 +1341,8 @@ pub trait PlayerStatesWorld {
     fn touch_other_players(&mut self, player: PlayerSlot);
     /// `_bsfirstp_entrypoint_27`. A frame of the first-person movement, by the memory's mode.
     fn update_first_person_movement(&mut self, player: PlayerSlot);
+    /// `_bsfirstp_entrypoint_25`. Paces both first-person animations from a speed (P2-121).
+    fn pace_first_person_animation(&mut self, player: PlayerSlot, speed: f32);
     /// `_bsfirstp_entrypoint_0`. The view model's position and a second vector, from the profile and the memory (P: `second`).
     fn first_person_view_model_placement(&mut self, player: PlayerSlot) -> (Vec3, Vec3);
     /// `_bsfirstp_entrypoint_1`. Evaluates the first-person animation: 0 the body's, 1 the view model's (P: `which`).
@@ -1271,27 +1359,29 @@ pub trait TransformationsWorld {
     fn snowball_size_for_health(&mut self, player: PlayerSlot) -> f32;
     /// `_basnowball_entrypoint_10`. Throws four lumps of snow off the snowball, scaled by its size.
     fn spawn_snowball_debris(&mut self, player: PlayerSlot);
-    /// `_bsvan_entrypoint_2`. The van's landing dust.
-    fn spawn_van_landing_dust(&mut self, player: PlayerSlot);
-    /// `_bswasher_entrypoint_0`. The washing machine's landing dust.
-    fn spawn_washer_landing_dust(&mut self, player: PlayerSlot);
+    /// `_bsvan_entrypoint_2`. The van's dust on a footstep event of the form (4c-5 calls it on every step; P1-11).
+    fn spawn_van_step_dust(&mut self, player: PlayerSlot);
+    /// `_bswasher_entrypoint_0`. The washing machine's dust on a footstep event of the form (P1-11).
+    fn spawn_washer_step_dust(&mut self, player: PlayerSlot);
     /// `_bsmum_entrypoint_2`. Mumbo's session set-up, unless the previous state is of his class (6).
     fn enter_mumbo_session(&mut self, player: PlayerSlot);
     /// `_bsmum_entrypoint_1`. The session's end, unless the next state is of the class.
     fn leave_mumbo_session(&mut self, player: PlayerSlot);
+    /// `_bsmum_entrypoint_0`. Mumbo's answer to an interrupt: forwards to T2's `mumbo_interrupt`; S3's swimming Mumbo names it as its interrupt entry through a thin hook (P3-02).
+    fn answer_mumbo_interrupt(&mut self, player: PlayerSlot);
     /// `_bababykaz_entrypoint_8`. Sets the egg's fuse to 20 seconds and starts its music or counter.
     fn start_clockwork_fuse(&mut self, player: PlayerSlot);
-    /// `_bababykaz_entrypoint_9`. Ends the fuse's counter outside the maps with option 0x800 (P).
-    fn end_clockwork_fuse_counter(&mut self, player: PlayerSlot);
-    /// `_bsbabykaz_entrypoint_0`. Spawns the clockwork egg's actor at the player (P).
-    fn spawn_clockwork_shell(&mut self, player: PlayerSlot);
+    /// `_bababykaz_entrypoint_9`. Restores the music mode at the fuse's end, outside the maps with option 0x800 (T2's name; P1-10).
+    fn stop_clockwork_fuse_music(&mut self, player: PlayerSlot);
+    /// `_bsbabykaz_entrypoint_0`. Spawns nothing: calls 4c-6's explosion at the player (T2's name; P1-10).
+    fn explode_clockwork_kazooie(&mut self, player: PlayerSlot);
     /// `_bsbabykaz_entrypoint_4`. The clockwork Kazooie's session set-up, unless the previous state is of its class.
     fn enter_clockwork_session(&mut self, player: PlayerSlot);
     /// `_bsbabykaz_entrypoint_3`. The session's end, unless the next state is of its class.
     fn leave_clockwork_session(&mut self, player: PlayerSlot);
     /// `_bsbabykaz_entrypoint_5`. A frame of the session: asks for the detonation when its owner is gone or it stands on the hazard floor.
     fn update_clockwork_session(&mut self, player: PlayerSlot);
-    /// `_bsbabykaz_entrypoint_14`. Whether a clockwork Kazooie fits at a position (two segments and a sphere against the collision).
+    /// `_bsbabykaz_entrypoint_14`. Whether a clockwork Kazooie fits at a position (two segments and a sphere against the collision). 4c-1's facade F19 `clockwork_fits_at(&position)` forwards here; the position the K&R call leaves in the register is this parameter (P4-09, P2-01).
     fn clockwork_fits_at(&mut self, position: &Vec3) -> bool;
     /// `_bsstatue_entrypoint_1`. Starts the golden goliath's game timer (75 seconds).
     fn start_goliath_timer(&mut self, player: PlayerSlot);
@@ -1306,71 +1396,71 @@ pub trait CameraWorld {
     // -- the modes
     /// `_ncbadie_entrypoint_3`. Stores the height the death camera derives its pitch from.
     fn set_death_camera_height(&mut self, camera: Option<CameraRef>, height: f32);
-    /// `_ncbadive_entrypoint_4`. Clears the dive camera's stored point.
-    fn clear_dive_camera_point(&mut self, camera: Option<CameraRef>);
-    /// `_ncbafly_entrypoint_4`. Empty in this build; the callers pass three words (P) [D].
-    fn fly_camera_hook_4(&mut self, camera: Option<CameraRef>, first: i32, second: i32, third: i32);
-    /// `_ncbafly_entrypoint_5`. Empty in this build (P).
-    fn fly_camera_hook_5(&mut self, camera: Option<CameraRef>);
-    /// `_ncba1p_entrypoint_10`. The first-person camera's state (4c's method).
-    fn first_person_state(&mut self, camera: Option<CameraRef>) -> i32;
+    /// `_ncbadive_entrypoint_4`. Stores the dive camera's direction, normalised (L1's `dive::set_direction`; P2-105).
+    fn set_dive_camera_direction(&mut self, camera: Option<CameraRef>, direction: &Vec3);
+    /// `_ncbafly_entrypoint_4`. Empty in this build; the callers pass three floats (L1's `fly::hook_4`; P2-105) [D].
+    fn fly_camera_hook_4(&mut self, camera: Option<CameraRef>, first: f32, second: f32, third: f32);
+    /// `_ncbafly_entrypoint_5`. Empty in this build; the callers pass a flag (L1's `fly::hook_5`; P2-105).
+    fn fly_camera_hook_5(&mut self, camera: Option<CameraRef>, flag: i32);
+    /// `_ncba1p_entrypoint_10`. The first-person camera's state (4c's method; L1's `first_person::state`, N3; P2-105).
+    fn first_person_state(&mut self, camera: Option<CameraRef>) -> FirstPersonState;
     /// `_ncba1p_entrypoint_2`. Puts the first-person camera into state 2 and evaluates it once.
     fn begin_first_person_view(&mut self, camera: Option<CameraRef>);
-    /// `_ncba1p_entrypoint_4`. Stores the byte +0x50 of the first-person camera as it comes (P).
-    fn set_first_person_byte_50(&mut self, camera: Option<CameraRef>, value: i32);
-    /// `_ncba1p_entrypoint_6`. Stores the first-person camera's position.
+    /// `_ncba1p_entrypoint_4`. Stores the first-person camera's smoothing (the low byte; the callers pass 0 and 1) (L1's `set_smooth`, N1; P2-105).
+    fn set_first_person_smooth(&mut self, camera: Option<CameraRef>, smooth: u8);
+    /// `_ncba1p_entrypoint_6`. Stores the first-person head's position (L1's `set_head_position`, N2; P2-105). The method names of `_6`, `_7`, `_8` and `_10` are 4b-3's R-leaf names, one method each with 4b-3's block (part A's request, 2026-11-18).
     fn set_first_person_position(&mut self, camera: Option<CameraRef>, position: &Vec3);
-    /// `_ncba1p_entrypoint_7`. Stores the first-person camera's three angles, each brought into 0 to 360.
+    /// `_ncba1p_entrypoint_7`. Stores the head's three angles, each brought into 0 to 360 (L1's `set_head_angles`, N2; P2-105).
     fn set_first_person_angles(&mut self, camera: Option<CameraRef>, angles: &Vec3);
-    /// `_ncba1p_entrypoint_8`. The first-person camera's three angles.
+    /// `_ncba1p_entrypoint_8`. The head's three angles (L1's `head_angles`, N2; P2-105).
     fn first_person_angles(&mut self, camera: Option<CameraRef>) -> Vec3;
-    /// `_ncba1p_entrypoint_11`. The float +0x48 of the first-person camera (P).
-    fn first_person_float_48(&mut self, camera: Option<CameraRef>) -> f32;
-    /// `_ncba1p_entrypoint_12`. Stores the float +0x48 (P).
-    fn set_first_person_float_48(&mut self, camera: Option<CameraRef>, value: f32);
+    /// `_ncba1p_entrypoint_11`. The first-person camera's timer (L1's `timer`, N1; P2-105).
+    fn first_person_timer(&mut self, camera: Option<CameraRef>) -> f32;
+    /// `_ncba1p_entrypoint_12`. Stores the timer (L1's `set_timer`, N1; P2-105).
+    fn set_first_person_timer(&mut self, camera: Option<CameraRef>, timer: f32);
     // -- the player's camera (`pl/camera`)
-    /// `_plcamera_entrypoint_0`. Puts the main player's camera behind the player [D: the player is not passed on].
-    fn reset_camera_behind_player(&mut self);
+    /// `_plcamera_entrypoint_0`. Re-seats a player's camera (the player passes through; both callers pass one) (L1's form; P2-105).
+    fn reset_player_camera(&mut self, player: PlayerSlot);
     /// `_plcamera_entrypoint_11`. Turns a player's camera towards a point, with a probe of the map between them.
     fn look_from_player_at(&mut self, player: PlayerSlot, position: &Vec3);
-    /// `_plcamera_entrypoint_12`. Queues a placement of a player's camera (P: the two arguments).
-    fn queue_camera_placement(&mut self, player: PlayerSlot, first: &Vec3, second: &Vec3);
-    /// `_plcamera_entrypoint_13`. Queues a look-at for a player's camera.
-    fn queue_camera_look_at(&mut self, player: PlayerSlot, target: &Vec3);
-    /// `_plcamera_entrypoint_14`. Hands two words to the dynamic camera of a player (P).
-    fn set_player_camera_words(&mut self, player: PlayerSlot, first: i32, second: i32);
+    /// `_plcamera_entrypoint_12`. Queues a placement of a player's camera: position and rotation (L1's form; P2-105).
+    fn queue_camera_placement(&mut self, player: PlayerSlot, position: &Vec3, rotation: &Vec3);
+    /// `_plcamera_entrypoint_13`. Queues a turn of a player's camera to a yaw (the caller passes a float; L1's form; P2-105).
+    fn queue_player_camera_turn(&mut self, player: PlayerSlot, yaw: f32);
+    /// `_plcamera_entrypoint_14`. The pose of a player's camera: position and rotation (no words are set; L1's form; P2-105) [O6: returned].
+    fn player_camera_pose(&mut self, player: PlayerSlot) -> (Vec3, Vec3);
     // -- the node database
     /// `_cadbio_entrypoint_0`. Reads the map file's camera section: the node data's asset, then every node.
     fn load_camera_nodes(&mut self, file: &mut Reader);
     // -- the pod: the main player's event and dialog camera (`ca/pod`)
-    /// `_capod_entrypoint_13`. Starts a node camera for the main player; `false` without a main player or when the pod is taken (P: the four arguments are a node, a target, a word and the pod's flags).
-    fn start_node_camera(&mut self, node: i32, target: i32, argument: i32, flags: u32) -> bool;
-    /// `_capod_entrypoint_21`. Starts a fixed camera for the main player (P: as `start_node_camera`).
+    /// `_capod_entrypoint_13`. Enters the pod with a node camera for the main player; `false` without a main player or when the pod is taken (L1's name and form, P3-17).
+    fn main_enter_pod_with_node_camera(&mut self, track: Option<MarkerId>, target: Option<MarkerId>, node: i32, flags: PodFlags) -> bool;
+    /// `_capod_entrypoint_21`. Starts a fixed camera for the main player (P: a node, a target, a word and the pod's flags, as `_13` had before P3-17).
     fn start_fixed_camera(&mut self, place: i32, target: i32, argument: i32, flags: u32) -> bool;
-    /// `_capod_entrypoint_14`. Releases the pod and gives the camera back to the player [D].
-    fn release_pod_camera(&mut self) -> i32;
-    /// `_capod_entrypoint_17`. Hands a float to the running node camera (P) [D].
-    fn set_node_camera_value(&mut self, value: f32) -> i32;
+    /// `_capod_entrypoint_14`. Releases the pod and gives the camera back to the player; `keep_view` keeps the view (L1's name, N7; P3-17) [D].
+    fn main_release_pod(&mut self, keep_view: bool) -> i32;
+    /// `_capod_entrypoint_17`. Whether the running node camera has passed a mark (L1's name, N7; P2-104) [D].
+    fn main_node_camera_passed(&mut self, mark: f32) -> bool;
     /// `_capod_entrypoint_2`. Puts the main player's camera into the pod mode; `false` if it is in it already (P: `target`, `kind`).
     fn enter_pod(&mut self, target: i32, kind: i32, flags: u32) -> bool;
     /// `_capod_entrypoint_3`. Leaves the pod mode; `keep` skips the return move [D].
     fn leave_pod(&mut self, keep: bool) -> i32;
-    /// `_capod_entrypoint_4`. The pod's kind; -1 without a pod.
-    fn pod_kind(&mut self) -> i32;
+    /// `_capod_entrypoint_4`. The pod's owner; -1 without a pod (L1's name, N7; P2-104).
+    fn main_pod_owner(&mut self) -> i32;
     /// `_capod_entrypoint_5`. Stores the pod's flags.
     fn set_pod_flags(&mut self, flags: u32);
-    /// `_capod_entrypoint_8`. Replaces the pod's sub-camera by one of a type (1 dialog, 2 node, 3 fixed).
-    fn set_pod_camera_type(&mut self, kind: i32);
-    /// `_capod_entrypoint_0`. Sends a message to the pod's target actor; -1 without one (P: `reply`).
-    fn message_pod_target(&mut self, message: Message, argument: i32, reply: i32) -> i32;
-    /// `_capod_entrypoint_7`. Hands two words to the pod's dialog camera (P).
-    fn set_dialog_camera_words(&mut self, first: i32, second: i32);
-    /// `_capod_entrypoint_9`. Stores four floats of a dialog shot (P: `which`).
-    fn set_dialog_shot_values(&mut self, which: i32, values: &[f32; 4]);
-    /// `_capod_entrypoint_10`. Stores a dialog shot's position (P: `which`).
-    fn set_dialog_shot_position(&mut self, which: i32, position: &Vec3);
-    /// `_capod_entrypoint_11`. Stores a dialog shot's second vector (P).
-    fn set_dialog_shot_vector(&mut self, which: i32, vector: &Vec3);
+    /// `_capod_entrypoint_8`. Replaces the pod's sub-camera by one of a kind (dialog, node, fixed) (L1's name, N7; P2-104).
+    fn main_set_pod_camera_kind(&mut self, kind: PodCameraKind);
+    /// `_capod_entrypoint_0`. Sends a message to the pod's target actor; -1 without one (the reply is L1's `PodReply`; a conversation passes its marker as the marker variant: P2-108).
+    fn message_pod_target(&mut self, message: Message, argument: i32, reply: PodReply) -> i32;
+    /// `_capod_entrypoint_7`. Stores the dialog camera's shot and its mode (L1's name, N7; P2-104).
+    fn main_set_dialog_shot(&mut self, shot: i32, variant: i32);
+    /// `_capod_entrypoint_9`. Stores a dialog participant's box (L1's name, N7; P2-104).
+    fn main_set_dialog_participant_box(&mut self, participant: i32, bounds: &[f32; 4]);
+    /// `_capod_entrypoint_10`. Stores a dialog participant's position (L1's name, N7; P2-104).
+    fn main_set_dialog_participant_position(&mut self, participant: i32, position: &Vec3);
+    /// `_capod_entrypoint_11`. Stores a dialog participant's rotation (L1's name, N7; P2-104).
+    fn main_set_dialog_participant_rotation(&mut self, participant: i32, rotation: &Vec3);
     /// `_ncpoddialog_entrypoint_11`. Whether a dialog shot and mode match a query (0: shot 0 or 7; 1: mode 1 and shot 0 or 1).
     fn dialog_shot_matches(&mut self, shot: i32, mode: i32, query: i32) -> bool;
     /// `_ncpoddialog_entrypoint_10`. `dialog_shot_matches` for a packed word (shot low, mode high) and query 1 [D: declared without a result].
@@ -1381,8 +1471,8 @@ pub trait CameraWorld {
 pub trait CutsceneWorld {
     /// `_glcutDll_entrypoint_6`. Starts a cutscene: resets the director, stores the map and the id, and asks for the change of map.
     fn start_cutscene(&mut self, cutscene_map: MapId, cutscene: i32);
-    /// `_glcutDll_entrypoint_24`. Starts a cutscene and keeps the music's settings; -1 keeps the return map or the id.
-    fn start_cutscene_keeping_music(&mut self, cutscene_map: MapId, return_map: i32, cutscene: i32);
+    /// `_glcutDll_entrypoint_24`. Starts a cutscene and keeps the music's settings; `None` keeps the return map or the id (the C's -1, O4; P2-106).
+    fn start_cutscene_keeping_music(&mut self, cutscene_map: MapId, return_map: Option<MapId>, cutscene: Option<i32>);
     /// `_glcutDll_entrypoint_0`. Resets the director: the return map is the current map, the music's settings their defaults.
     fn reset_cutscene_director(&mut self);
     /// `_glcutDll_entrypoint_7`. Stores the cutscene's map.
@@ -1395,20 +1485,20 @@ pub trait CutsceneWorld {
     fn request_cutscene_map(&mut self);
     /// `_glcutDll_entrypoint_17`. Ends the cutscene: in place if the current map is the return map, else by a change of map.
     fn end_cutscene(&mut self);
-    /// `_glcutDll_entrypoint_4`. The director's step 6, unless it is idle (P).
-    fn cutscene_step_6(&mut self);
-    /// `_glcutDll_entrypoint_5`. The director's step 3, unless it is idle (P).
-    fn cutscene_step_3(&mut self);
+    /// `_glcutDll_entrypoint_4`. The director's step 6, unless it is idle: the cutscene's clean-up (L2's name; P2-106).
+    fn clean_up_cutscene(&mut self);
+    /// `_glcutDll_entrypoint_5`. The director's step 3, unless it is idle: the cutscene's play begins (L2's name; P2-106).
+    fn begin_cutscene_play(&mut self);
     /// `_glintrosyncDll_entrypoint_5`. The frame time scaled by the intro's speed.
     fn scaled_frame_time(&mut self) -> f32;
     /// `_glintrosyncDll_entrypoint_6`. Looks the intro's speed up for a map (1.0 outside the intro's level).
     fn set_intro_speed_for(&mut self, map: MapId);
-    /// `_glintrosyncDll_entrypoint_0`. Starts the intro's clock for a sequence.
-    fn start_intro_sync(&mut self, sequence: i32);
+    /// `_glintrosyncDll_entrypoint_0`. Starts the intro's clock for the map the world manager warps to (L2's form; P2-102).
+    fn start_intro_sync(&mut self, map: MapId);
     /// `_glintrosyncDll_entrypoint_1`. Waits until real time has caught up with the script's time of the current step.
     fn wait_for_intro_step(&mut self);
-    /// `_seqdat_entrypoint_0`. The animation of a cutscene script's index; 0 unless `set` is 0 (P: `set`).
-    fn sequence_animation(&mut self, index: i32, set: i32) -> i32;
+    /// `_seqdat_entrypoint_0`. The animation of a cutscene script's index; 0 when `suppress` is set (O1; P2-106).
+    fn sequence_animation(&mut self, index: i32, suppress: bool) -> i32;
     /// `_seqdefine_entrypoint_0`. The game flag of a sequence number.
     fn sequence_flag(&mut self, sequence: i32) -> i32;
 }
@@ -1419,22 +1509,17 @@ pub trait DialogWorld: Sized {
     fn show_first_time_text(&mut self, flag: GameFlag, argument: i32) -> bool;
     /// `_gcdialogcamera_entrypoint_8`. Places the dialog camera's shot 1 from the main player.
     fn place_dialog_camera_at_player(&mut self);
-    /// `_gczoombox_entrypoint_5`. A new zoombox in its closed state (P: every argument but `portrait`).
-    fn new_zoombox(&mut self, first: i32, portrait: i32, second: i32, third: i32, fourth: i32) -> Box<Zoombox>;
+    /// `_gczoombox_entrypoint_5`. A new zoombox in its closed state: its height, portrait, voice mode, side and listener (L3's typed form; P2-107).
+    fn new_zoombox(&mut self, y: i32, portrait: Portrait, voice_mode: VoiceMode, right_side: bool, listener: Option<ZoomboxListener>) -> Box<Zoombox>;
     /// `_gczoombox_entrypoint_0`. Frees a zoombox and what it holds; nothing for none.
     fn free_zoombox(&mut self, zoombox: Option<Box<Zoombox>>);
     /// `_gczoombox_entrypoint_4`. A frame of a zoombox.
     fn update_zoombox(&mut self, zoombox: &mut Zoombox);
     /// `_gczoombox_entrypoint_2`. Draws a zoombox.
     fn draw_zoombox(&mut self, zoombox: &mut Zoombox, gfx: &mut DisplayList);
-    /// `_gczoombox_entrypoint_32`. Clears the text and the option bits of an open zoombox; `false` for a closed one.
-    fn clear_zoombox(&mut self, zoombox: &mut Zoombox) -> bool;
     /// `_gczoombox_entrypoint_37`. Changes the portrait; `false` if it is the same or the box cannot change now.
     fn set_zoombox_portrait(&mut self, zoombox: &mut Zoombox, portrait: i16) -> bool;
-    /// `_gczoombox_entrypoint_38`. Stores the halfword +0x1B0 and applies it (P).
-    fn set_zoombox_word_1b0(&mut self, zoombox: &mut Zoombox, value: i32);
-    /// `_gczoombox_entrypoint_42`. Hands a float to the owner's helper of `configure` (P).
-    fn set_zoombox_value(&mut self, zoombox: &mut Zoombox, value: f32);
+    // `_gczoombox_entrypoint_32`, `_38`, `_42` are `Zoombox::clear`, `set_y` and `set_open_duration` (T17): the doors are dropped (P3-15).
     /// `_gczoomboxdata_entrypoint_0`. Plays a voice sound of a portrait, drawn at random, or its jingle.
     fn play_portrait_voice(&mut self, portrait: i32);
     /// `_gczoomboxdata_entrypoint_5`. A portrait's asset; 0 for none.
@@ -1456,22 +1541,22 @@ pub trait UiWorld: Sized {
     fn update_option_menu(&mut self, menu: &mut OptionMenu);
     /// `_gcnewoption_entrypoint_1`. Draws an option menu.
     fn draw_option_menu(&mut self, menu: &mut OptionMenu, gfx: &mut DisplayList);
-    /// `_gcnewoption_entrypoint_32`. Stores the title's portrait and hands it to the title's zoombox (P: `portrait`).
-    fn set_option_menu_title(&mut self, menu: &mut OptionMenu, portrait: i16);
-    /// `_gcnewoption_entrypoint_35`. Sends the message 0x20 to an actor with two halfwords packed into its argument (P).
-    fn message_option_owner(&mut self, actor: ActorIndex, reply: i32, first: i16, second: i16);
-    /// `_chintrotext_entrypoint_1`. Spawns an intro text, deferred; nothing in the special sequence (P: `first`, `second`).
-    fn show_intro_text(&mut self, text: i32, style: i32, first: i32, second: i32);
+    /// `_gcnewoption_entrypoint_32`. Stores the title's portrait and hands it to the title's zoombox (L4's name; P2-109).
+    fn set_title_portrait(&mut self, menu: &mut OptionMenu, portrait: i16);
+    /// `_gcnewoption_entrypoint_35`. Sends the message 0x20 to an actor with the option's index and the event packed into its argument as two halfwords (P2-139).
+    fn message_option_owner(&mut self, actor: ActorIndex, reply: i32, index: i32, event: OptionEvent);
+    /// `_chintrotext_entrypoint_1`. Spawns an intro text, deferred; nothing in the special sequence (L4's parameters; P2-109).
+    fn show_intro_text(&mut self, strings: u16, index: i16, timing: u8, placement: IntroPlacement);
     /// `_fxdialog_entrypoint_0`. Resets the placement of the dialog's pictures.
     fn reset_dialog_picture_placement(&mut self);
     /// `_fxdialog_entrypoint_1`. Stores the origin of the dialog's pictures.
     fn set_dialog_picture_origin(&mut self, x: i32, y: i32);
     /// `_fxdialog_entrypoint_2`. Stores the scale of the dialog's pictures; ignores a scale of 0 or less.
     fn set_dialog_picture_scale(&mut self, scale: f32);
-    /// `_fxdialog_entrypoint_3`. Draws a dialog's model (P: every argument).
-    fn draw_dialog_model(&mut self, model: u32, value: f32, first: i32, second: i32);
-    /// `_fxdialog_entrypoint_4`. Draws a dialog's sprite at an offset, mirrored on demand (P: the first three and `sixth`).
-    fn draw_dialog_sprite(&mut self, first: i32, second: i32, third: i32, dx: f32, dy: f32, sixth: i32, flip: bool);
+    /// `_fxdialog_entrypoint_3`. Draws a dialog's model into the caller's display list (`gfx` first; L4's names, P3-15).
+    fn draw_dialog_model(&mut self, gfx: &mut DisplayList, width: f32, turns: i32, alpha: i32);
+    /// `_fxdialog_entrypoint_4`. Draws a dialog's sprite at an offset, mirrored on demand (`gfx` first; L4's names, P3-15).
+    fn draw_dialog_sprite(&mut self, gfx: &mut DisplayList, sprite: i32, frame: i32, dx: f32, dy: f32, alpha: i32, flip: bool);
 }
 
 /// F7. `subsystems::progress`: the methods 4d adds (group L4).
@@ -1496,14 +1581,14 @@ pub trait EffectsWorld: Sized {
     fn spawn_sparkle(&mut self, position: &Vec3, kind: i32);
     /// `_fxtwinkle_entrypoint_1`. One twinkle with a sprite at a position.
     fn spawn_twinkle(&mut self, position: &Vec3, sprite: i32);
-    /// `_fxairbub_entrypoint_1`. Air bubbles in a box around a position; a bubble that pops leaves a ripple (P: `count`).
-    fn spawn_air_bubbles(&mut self, position: &Vec3, half_size: f32, count: f32, scale: f32);
+    /// `_fxairbub_entrypoint_1`. Air bubbles in a box around a position; a bubble that pops leaves a ripple; the emitter (P3-12) (P: `count`).
+    fn spawn_air_bubbles(&mut self, position: &Vec3, half_size: f32, count: f32, scale: f32) -> EmitterId;
     /// `_fxripple_entrypoint_0`. One ripple of a size at a position.
     fn spawn_ripple(&mut self, size: i32, position: &Vec3);
-    /// `_fxsplash_entrypoint_2`. A splash in a box around a position; it leaves a ripple.
-    fn spawn_splash(&mut self, position: &Vec3, size: f32);
-    /// `_fxsplash25d_entrypoint_0`. A flat splash (the callee takes the caller's arguments as they are) [D] (P).
-    fn spawn_flat_splash(&mut self, position: &Vec3, size: f32);
+    /// `_fxsplash_entrypoint_2`. A splash in a box around a position; it leaves a ripple; the emitter (P3-12).
+    fn spawn_splash(&mut self, position: &Vec3, size: f32) -> EmitterId;
+    /// `_fxsplash25d_entrypoint_0`. A flat splash at a position (the second argument is never read and is dropped: P2-110) [D] (P).
+    fn spawn_flat_splash(&mut self, position: &Vec3);
     /// `_fxegg_entrypoint_0`. The burst of an egg of a kind (P: `value`).
     fn spawn_egg_burst(&mut self, kind: i32, position: &Vec3, value: f32);
     /// `_fxegg_entrypoint_1`. The egg effect of emitter 0xC; the emitter (P: the name of each of the eight).
@@ -1529,16 +1614,18 @@ pub trait EffectsWorld: Sized {
     fn free_step_sounds(&mut self, sounds: Box<StepSounds<Self>>);
     /// `_fxstep_entrypoint_8`. Plays a step with a pitch offset and a volume scale, if the switch is on (P: against `play_step_variant`).
     fn play_step(&mut self, sounds: &mut StepSounds<Self>, pitch_offset: f32, volume_scale: f32);
-    /// `_fxstep_entrypoint_9`. Plays a step with no offset, full volume, whatever the switch says.
+    /// `_fxstep_entrypoint_9`. Plays no sound: runs the step hook only (P2-110).
     fn play_plain_step(&mut self, sounds: &mut StepSounds<Self>);
-    /// `_fxstep_entrypoint_11`. As `play_step` through the owner's second player (P).
+    /// `_fxstep_entrypoint_11`. Plays a step from table A (a sound per foot) and runs the first hook (P2-110) (P).
     fn play_step_variant(&mut self, sounds: &mut StepSounds<Self>, pitch_offset: f32, volume_scale: f32);
+    /// `_fxstep_entrypoint_12`. The counterpart of `play_plain_step` for the other hook (added: P2-110).
+    fn play_plain_step_variant(&mut self, sounds: &mut StepSounds<Self>);
     /// `_fxstep_entrypoint_10`. Plays a step on a given surface (P: against `play_step_on_if_enabled`).
     fn play_step_on(&mut self, sounds: &mut StepSounds<Self>, surface: i32);
-    /// `_fxstep_entrypoint_13`. Plays a step on a given surface if the switch is on.
+    /// `_fxstep_entrypoint_13`. Plays a step on a given surface from table A if the switch is on (P2-110).
     fn play_step_on_if_enabled(&mut self, sounds: &mut StepSounds<Self>, surface: i32);
-    /// `_fxstep_entrypoint_15`. The sound, volume and pitch of a step on a surface; `None` for a surface the table lacks [O6: returned].
-    fn step_sound_for(&mut self, surface: i32, variant: bool) -> Option<(i32, i32, f32)>;
+    /// `_fxstep_entrypoint_15`. The sound, volume and pitch of a step on a surface (`bt_audio`'s `FootstepSound`); `None` for a surface the table lacks [O6: returned] (P2-110).
+    fn step_sound_for(&mut self, surface: i32, variant: bool) -> Option<FootstepSound>;
     // -- the Mumbo spell's sparkles (`su/mumbofx`)
     /// `_sumumbofx_entrypoint_0`. Makes a magic effect of `count` sparkles in an extra data block of an actor.
     fn create_magic_effect(&mut self, actor: ActorIndex, block: u32, count: i32, sprite: i16);
@@ -1548,14 +1635,14 @@ pub trait EffectsWorld: Sized {
     fn reset_magic_effect(&mut self, effect: &mut MagicEffect);
     /// `_sumumbofx_entrypoint_5`. Fades the sparkles in one after the other; `true` when all are in.
     fn fade_in_magic_effect(&mut self, effect: &mut MagicEffect, spawn_time: f32) -> bool;
-    /// `_sumumbofx_entrypoint_6`. Moves the sparkles `first..last` as a column rising around a centre (P: `out`).
-    fn update_magic_column(&mut self, effect: &mut MagicEffect, max_height: f32, radius: f32, first: i32, last: i32, centre: &Vec3, offset: &Vec3, out: &mut Vec3);
-    /// `_sumumbofx_entrypoint_7`. Moves the sparkles `first..last` on a sphere around a centre (P: `argument`).
-    fn update_magic_sphere(&mut self, effect: &mut MagicEffect, radius: f32, first: i32, last: i32, centre: &Vec3, offset: &Vec3, argument: i32);
+    /// `_sumumbofx_entrypoint_6`. Moves the sparkles `first..last` as a column rising around a centre; an optional offset and an optional rotation (Euler angles) of each point (the C tests both for NULL; P2-110).
+    fn update_magic_column(&mut self, effect: &mut MagicEffect, max_height: f32, radius: f32, first: i32, last: i32, centre: &Vec3, offset: Option<&Vec3>, rotation: Option<&Vec3>);
+    /// `_sumumbofx_entrypoint_7`. Moves the sparkles `first..last` on a sphere around a centre; the same optional offset and rotation (P2-110).
+    fn update_magic_sphere(&mut self, effect: &mut MagicEffect, radius: f32, first: i32, last: i32, centre: &Vec3, offset: Option<&Vec3>, rotation: Option<&Vec3>);
     /// `_sumumbofx_entrypoint_8`. Draws the sparkles.
     fn draw_magic_effect(&mut self, effect: &mut MagicEffect, gfx: &mut DisplayList);
-    /// `_sumumbofx_entrypoint_9`. Applies the screen tint, by the effect's mode and the camera's distance (P: `argument`).
-    fn apply_magic_tint(&mut self, effect: &mut MagicEffect, argument: i32);
+    /// `_sumumbofx_entrypoint_9`. Applies the screen tint, by the effect's mode and the camera's distance, into the caller's display list (`bt_render`'s `tint_active_scissor` writes it; P2-111).
+    fn apply_magic_tint(&mut self, effect: &mut MagicEffect, gfx: &mut DisplayList);
     /// `_sumumbofx_entrypoint_14`. A frame of the effect: intensity, music volume, time, light.
     fn update_magic_effect(&mut self, effect: &mut MagicEffect);
     /// `_sumumbofx_entrypoint_17`. Starts the effect's mode 0 for a duration (P: the four modes' names).
@@ -1573,32 +1660,51 @@ pub trait EffectsWorld: Sized {
 #[derive(Clone, Debug, PartialEq)]
 pub struct VertexEffects { pub _fields_of_the_owner: () }
 
-/// F9. `world::mesh_fx`: the methods 4d adds (group L6).
+/// F9. `world::mesh_fx`: the methods 4d adds (group L6). Amended to L6's `MapMeshFxWorld`
+/// (P2-103): Q-4b1-7's types (the owner `MeshGroupsRef`, the vertex set
+/// `Option<VertexBufferRef>`), the host `MeshEffectHost` (P3-10: the root's actor dispatch
+/// passes `MeshEffectHost::ACTOR`), the mask `MapMeshEffectKinds`; the types are L6's.
 pub trait MeshFxWorld {
     /// `_idworldmake_entrypoint_4`. Empty: the registry's init.
     fn init_map_mesh_effects(&mut self);
     /// `_idworldmake_entrypoint_3`. Frees every entry of the registry.
     fn free_map_mesh_effects(&mut self);
-    /// `_idworldmake_entrypoint_0`. Makes an entry for each mesh id of a model that names an effect (P: `owner`, `argument`).
-    fn create_mesh_effects(&mut self, owner: i32, argument: i32);
+    /// `_idworldmake_entrypoint_0`. Makes an entry for each mesh id of a model that names an effect, for a host (P2-103, P3-10).
+    fn create_mesh_effects(&mut self, owner: MeshGroupsRef, host: MeshEffectHost);
     /// `_idworldmake_entrypoint_2`. Removes the entries of an owner.
-    fn remove_mesh_effects(&mut self, owner: i32);
+    fn remove_mesh_effects(&mut self, owner: MeshGroupsRef);
     /// `_idworldmake_entrypoint_5`. Stores the switch of every entry of an owner (as it comes).
-    fn set_mesh_effects_enabled(&mut self, owner: i32, enabled: i32);
+    fn set_mesh_effects_enabled(&mut self, owner: MeshGroupsRef, enabled: i32);
     /// `_idworldmake_entrypoint_6`. As `set_mesh_effects_enabled`, but for the kinds in a mask.
-    fn set_mesh_effects_enabled_except(&mut self, owner: i32, enabled: i32, kinds: u32);
+    fn set_mesh_effects_enabled_except(&mut self, owner: MeshGroupsRef, enabled: i32, kinds: MapMeshEffectKinds);
     /// `_idworldmake_entrypoint_7`. Stores the switch of one mesh id of an owner.
-    fn set_mesh_effect_enabled(&mut self, owner: i32, mesh: i32, enabled: i32);
+    fn set_mesh_effect_enabled(&mut self, owner: MeshGroupsRef, mesh: i32, enabled: i32);
     /// `_idworld_entrypoint_5`. A frame of every enabled entry.
     fn update_map_mesh_effects(&mut self);
-    /// `_vpmodule_entrypoint_0`. The vertex effects of one map layer; `None` for a layer without any (P: the two last arguments).
-    fn new_vertex_effects(&mut self, layer: ModelSectionRef, out: u32, argument: i32) -> Option<Box<VertexEffects>>;
-    /// `_vpmodule_entrypoint_1`. Frees a layer's vertex effects.
-    fn free_vertex_effects(&mut self, effects: Box<VertexEffects>, layer: ModelSectionRef);
-    /// `_vpmodule_entrypoint_3`. The draw step: applies the effects to every changed, visible vertex group (P: `out`).
-    fn apply_vertex_effects(&mut self, effects: &mut VertexEffects, layer: ModelSectionRef, out: u32);
-    /// `_vpmodule_entrypoint_4`. Switches the effect with an id on or off; `false` if the layer has none with it.
-    fn set_vertex_effect_enabled(&mut self, effects: &mut VertexEffects, layer: ModelSectionRef, id: i32, enabled: i32) -> bool;
+    /// `_vpmodule_entrypoint_0`. The vertex effects of one map section; `None` for a section without any; the vertex set and a tint go to the model's copy (P2-103).
+    fn new_vertex_effects(&mut self, section: Option<ModelSectionRef>, vertices: Option<VertexBufferRef>, tint: [i32; 3]) -> Option<Box<VertexEffects>>;
+    /// `_vpmodule_entrypoint_1`. Frees a section's vertex effects.
+    fn free_vertex_effects(&mut self, effects: Box<VertexEffects>, section: Option<ModelSectionRef>);
+    /// `_vpmodule_entrypoint_2`. Each enabled entry's update (P2-103).
+    fn update_vertex_effects(&mut self, effects: &mut VertexEffects, section: Option<ModelSectionRef>);
+    /// `_vpmodule_entrypoint_3`. The draw step: applies the effects to every changed, visible vertex group of the vertex set (P2-103).
+    fn apply_vertex_effects(&mut self, effects: &mut VertexEffects, section: Option<ModelSectionRef>, vertices: Option<VertexBufferRef>);
+    /// `_vpmodule_entrypoint_4`. Switches the effect with an id on or off; `false` if the section has none with it.
+    fn set_vertex_effect_enabled(&mut self, effects: &mut VertexEffects, section: Option<ModelSectionRef>, id: i32, enabled: i32) -> bool;
+    // -- R-up for wave 5 and the environments (L6's F15, P2-103)
+    /// `_idworldmake_entrypoint_1`. One entry for a mesh id as a given range id.
+    fn create_mesh_effect_as(&mut self, owner: MeshGroupsRef, range_id: i32, mesh: i32, host: MeshEffectHost);
+    /// `_idworld_entrypoint_0` with `_idglowa_entrypoint_1`. The glow effect of a mesh id; `None` without one.
+    fn find_map_glow_alpha(&mut self, mesh: i32) -> Option<MapEffectIndex>;
+    fn glow_alpha_level(&mut self, effect: MapEffectIndex) -> f32;
+    /// `_idworld_entrypoint_3`. The controller effect of a mesh id, driven through the root's controller functions.
+    fn find_map_controller(&mut self, mesh: i32) -> Option<MapEffectIndex>;
+    fn map_controller_mut(&mut self, effect: MapEffectIndex) -> &mut ControllerEffect;
+    /// `_idworld_entrypoint_4` with `_idwibble_entrypoint_5`. The wibble of an owner's mesh id, and its height offset.
+    fn find_map_wibble(&mut self, owner: MeshGroupsRef, mesh: i32) -> Option<MapEffectIndex>;
+    fn set_wibble_height_offset(&mut self, effect: MapEffectIndex, offset: i16);
+    /// `_idwater_entrypoint_1`. A water effect's height (`bt_render::particles`, §5.5).
+    fn water_height(&mut self, effect: MapEffectIndex) -> i16;
 }
 
 /// F10. `world::manager`: the methods 4d adds (group L7).
@@ -1625,10 +1731,10 @@ pub trait GridWorld {
     fn prop_position_by_id(&mut self, id: i32) -> Option<IntVec3>;
     /// `_gccubesearch_entrypoint_3`. The same as floats.
     fn prop_position_by_id_float(&mut self, id: i32) -> Option<Vec3>;
-    /// `_gccubesearch_entrypoint_5`. The node prop with an id that is nearest to a position, over all cubes (at most 40 are compared).
-    fn nearest_prop_with_id(&mut self, id: i32, position: &Vec3) -> Option<NodePropRef>;
-    /// `_gccubesearch_entrypoint_6`. The same over the cubes around the position only.
-    fn nearest_prop_with_id_nearby(&mut self, id: i32, position: &Vec3) -> Option<NodePropRef>;
+    /// `_gccubesearch_entrypoint_5`. The node prop with one of the ids (a list ending at -1) that is nearest to a position, over all cubes (at most 40 are compared) (P2-112).
+    fn nearest_prop_with_ids(&mut self, ids: &[i32], position: &Vec3) -> Option<NodePropRef>;
+    /// `_gccubesearch_entrypoint_6`. The same over the cubes around the position only (P2-112).
+    fn nearest_prop_with_ids_nearby(&mut self, ids: &[i32], position: &Vec3) -> Option<NodePropRef>;
     /// `_gccubesearch_entrypoint_18`. Every node prop of the map with its value, in the cubes' order (the original is a find-next over a cursor the caller keeps).
     fn all_node_props(&mut self) -> Vec<(NodePropRef, i32)>;
     /// `_gccubeDll_entrypoint_7`. The highest value (the top 11 bits of the word +0x10) of any prop of the map.
@@ -1639,10 +1745,10 @@ pub trait GridWorld {
 pub trait GeometryWorld {
     /// `_gcmapsects_entrypoint_4`. The map section whose box holds a point; -1 for none (4b's `section_at`).
     fn section_at(&mut self, point: &Vec3) -> i32;
-    /// `_gcmapsects_entrypoint_5`. Whether a section is loaded; `true` for -1 and for a map without sections (4b's `section_loaded`).
-    fn section_loaded(&mut self, section: i32) -> bool;
-    /// `_gcmapsects_entrypoint_6`. The section that holds a point (the last one found first) and its value; -1.0 for none (P: the value).
-    fn section_value_at_point(&mut self, point: &Vec3) -> (i32, f32);
+    /// `_gcmapsects_entrypoint_5`. Whether a section holds this frame's point; `true` for -1 and for a map without sections (renamed now, with 4b-1's `section_loaded`: P2-34).
+    fn section_holds_point(&mut self, section: i32) -> bool;
+    /// `_gcmapsects_entrypoint_6`. The highest water level of the sections that hold a point, when the point is more than the band away from it; `None` otherwise (the C's -1.0, O4; P2-113). 4b-1's `section_value_at` maps it to its own form.
+    fn section_water_level_at(&mut self, point: &Vec3) -> Option<f32>;
 }
 
 /// F14. `world::transit`: the methods 4d adds (group L8).
@@ -1651,17 +1757,17 @@ pub trait TransitWorld {
     fn warp_to(&mut self, map: MapId, exit: i32);
     /// `_gcgoto_entrypoint_14`. Stores the warp lock (as it comes).
     fn set_warp_lock(&mut self, lock: i32);
-    /// `_gcgoto_entrypoint_13`. Clears the warp lock and the byte beside it.
+    /// `_gcgoto_entrypoint_13`. Clears the warp lock (the word beside it, which nothing reads, is dropped: P4-13).
     fn clear_warp_lock(&mut self);
-    /// `_gcgoto_entrypoint_8`. A soft reset from the controller: leaves the game, fades the music out and warps (P: the two arguments).
+    /// `_gcgoto_entrypoint_8`. A soft reset from the controller: sets the listed warp transition and fades the music out; it does not warp itself, and the two arguments are unused (P4-13).
     fn soft_reset(&mut self, first: i32, second: i32);
     /// `_gcgoto_entrypoint_12`. Empty: transit's part of the world's init.
     fn init_warps(&mut self);
     /// `_gemarkersDll_entrypoint_1`. The entrance marker's id of an entrance number; 0 outside the range (another range in the special sequence).
     fn entrance_marker(&mut self, entrance: i32) -> i32;
-    /// `_gcsectionskip_entrypoint_1`. A map exit touched by a player: warps, or blocks the player, by the exit's condition (P: `kind`).
-    fn use_map_exit(&mut self, prop: NodePropRef, map: MapId, exit: i32, kind: i32, actor: Option<ActorIndex>) -> i32;
-    /// `_surestart_entrypoint_0`. Warps to the place a transformation restarts at (4c's `restart_as`).
+    /// `_gcsectionskip_entrypoint_1`. A map exit touched by a player: warps, or blocks the player, by the exit's condition; wave 5's Chuffy passes neither node nor marker (L8's `ExitCondition`; P2-115).
+    fn use_map_exit(&mut self, node: Option<NodePropRef>, map: MapId, exit: i32, condition: ExitCondition, marker: Option<MarkerId>) -> i32;
+    /// `_surestart_entrypoint_0`. The return point a transformation restarts at: pops or pushes it; it does not warp (4c's `restart_as`; P4-13).
     fn restart_as(&mut self, transformation: crate::c4::types::TransformationId);
     /// `_chchuffycont_entrypoint_3`. The level of the map Chuffy stands in [D: declared without a result].
     fn chuffy_level(&mut self) -> LevelId;
@@ -1669,12 +1775,12 @@ pub trait TransitWorld {
 
 /// F15. `subsystems::paths`: the methods 4d adds (group L8).
 pub trait PathWorld {
-    /// `_glsplinefind_entrypoint_3`. The path with a node exactly at a position.
-    fn find_path_at_point(&mut self, position: &Vec3) -> i32;
+    /// `_glsplinefind_entrypoint_3`. The path with a node exactly at a position (4b's `PathId`; P2-114).
+    fn find_path_at_point(&mut self, position: &Vec3) -> PathId;
     /// `_susplinet_entrypoint_16`. Moves a timed spline's time on; at a branch key it jumps by the game flag 0x644.
     fn advance_timed_spline(&mut self, spline: &mut TimedSpline, time: f32, new_time: f32);
-    /// `_susplinet_entrypoint_19` (its last step). Clears the game flag 0x644 for a new timed spline.
-    fn reset_timed_spline_branch(&mut self);
+    /// `_susplinet_entrypoint_19`. A new timed spline (`TimedSpline::new`), and the game flag 0x644 cleared: the original's one call (P2-114 (b); `reset_timed_spline_branch` is dropped).
+    fn new_timed_spline(&mut self, count: i32, vector_channels: i32, scalar_channels: i32) -> TimedSpline;
 }
 
 /// F16. `subsystems::physics`: the methods 4d adds (group L9).
@@ -1683,8 +1789,8 @@ pub trait PhysicsWorld {
     fn init_bounce(&mut self);
     /// `_chbounce_entrypoint_1`. Empty: the bounce's free.
     fn free_bounce(&mut self);
-    /// `_chbounce_entrypoint_10`. Whether an actor's bounce block has its top flag clear (P).
-    fn bounce_is_settled(&mut self, actor: ActorIndex) -> bool;
+    /// `_chbounce_entrypoint_10`. Whether an actor's bounce is fresh: flying, and young (the opposite of the old reading; P2-09).
+    fn bounce_is_fresh(&mut self, actor: ActorIndex) -> bool;
     /// `_sudeflect_entrypoint_1`. Pushes what a mask selects (players, actors, props) out of a cylinder; the mask of what was hit.
     fn keep_out_of_cylinder(&mut self, centre: &Vec3, y_max: f32, y_min: f32, radius: f32, mask: u32) -> u32;
 }
@@ -1701,20 +1807,25 @@ pub trait CombatWorld {
     fn resolve_hit(&mut self, attacker: MarkerId, target: MarkerId) -> bool;
     /// `_glhittableDll_entrypoint_3`. The same with a match the caller has.
     fn resolve_matched_hit(&mut self, attacker: MarkerId, target: MarkerId, hit: HitMatch) -> bool;
-    /// `_glhittableDll_entrypoint_5`. The first packed field of a matched cell, with the row's default (P: the field).
-    fn hit_field_5(&mut self, hit: HitMatch) -> i32;
+    /// `_glhittableDll_entrypoint_5`. The player's response to a hit, with the row's default (L9's name; P2-116).
+    fn hit_player_response(&mut self, hit: HitMatch) -> i32;
     /// `_glhittableDll_entrypoint_6`. The health counter a hit works on (0 to 2).
     fn hit_health_counter(&mut self, hit: HitMatch) -> i32;
-    /// `_glhittableDll_entrypoint_8`. Whether a hit counts only from a player who can deal it (P).
-    fn hit_needs_player(&mut self, hit: HitMatch) -> i32;
+    /// `_glhittableDll_entrypoint_7`. A hit's knock back (5b-1's addition; P2-116).
+    fn hit_knock_back(&mut self, hit: HitMatch) -> i32;
+    /// `_glhittableDll_entrypoint_8`. The damage a hit does to a player (L9's name; P2-116).
+    fn hit_player_damage(&mut self, hit: HitMatch) -> i32;
     /// `_glhittableDll_entrypoint_9`. A hit's damage.
     fn hit_damage(&mut self, hit: HitMatch) -> i32;
-    /// `_sumissilehome_entrypoint_0`. Resets a projectile's homing and its link.
-    fn init_homing(&mut self, projectile: ActorIndex, homing: &mut Homing);
-    /// `_sumissilehome_entrypoint_5`. A frame's search for a target: an actor of the tracked kind in a cone, or a player in range (P: the two cone values).
-    fn search_homing_target(&mut self, projectile: ActorIndex, homing: &mut Homing, first: f32, second: f32);
-    /// `_sumissilehome_entrypoint_6`. Turns the projectile towards its target, at once or by the turn rate.
-    fn steer_homing(&mut self, projectile: ActorIndex, homing: &mut Homing);
+    /// `_glhittableDll_entrypoint_10`. A hit's reward (5b-1's addition; P2-116).
+    fn hit_reward(&mut self, hit: HitMatch) -> i32;
+    /// `func_8010A430`. Whether a beaten actor drops its reward (5b-1's addition; P2-116).
+    fn drops_reward(&mut self, actor: ActorIndex) -> bool;
+    // `_sumissilehome_entrypoint_0` is `Homing::reset` (T22): no world (P2-117).
+    /// `_sumissilehome_entrypoint_5`. A frame's search for a target along the projectile's velocity: an actor of the tracked kind in a cone of a length and a radius, or a player in range (the velocity is the holder's state; P2-117).
+    fn search_homing_target(&mut self, projectile: ActorIndex, homing: &mut Homing, velocity: &Vec3, length: f32, radius: f32);
+    /// `_sumissilehome_entrypoint_6`. Turns the projectile's velocity towards its target, at once or by the turn rate (P2-117).
+    fn steer_homing(&mut self, projectile: ActorIndex, homing: &mut Homing, velocity: &mut Vec3);
     /// `_sufreezy_entrypoint_4`. Shatters an ice block: sound, pieces, damage around it (P: `pieces`).
     fn shatter_ice_block(&mut self, block: MarkerId, pieces: i32);
 }
@@ -1731,33 +1842,33 @@ wave 5; "session" and the lower crates where they also call a row).
 |---|---|---|---|---|
 | `ClockworkEggFuse` | 4 |  |  | S5, 4c group 1 |
 | `SnowballForm` | 1 |  |  | 4c group 1, 4c group 2 |
-| `Zoombox` | 13 |  | 6 | L4, session, wave 5 |
-| `OptionMenu` | 8 |  | 4 | L8, session, wave 5 |
-| `SplineFollower` | 17 |  | 4 | L1, wave 5 |
+| `Zoombox` | 16 |  |  | L4, 4b `dialog`, session, wave 5 |
+| `OptionMenu` | 8 |  | 1 | L8, session, wave 5 |
+| `SplineFollower` | 17 |  | 3 | L1, wave 5 |
 | `TimedSpline` | 16 |  | 1 | L1, wave 5 |
 | `MagicEffect` | 6 |  | 2 | T2, T3, wave 5 |
-| `Homing` | 4 |  |  | T2, T3, 4c group 6 |
+| `Homing` | 5 |  |  | T2, T3, 4c group 6 |
 | `StepSounds` | 7 |  | 1 | 4c group 4, 4c group 5 |
 | `HitMatch` | 1 |  |  | 4c group 4 |
-| `PlayerStatesWorld` | 40 | 3 | 4 | L1, S2, S3, S4, S5, T1, T2, T3, 4c group 1, 4c group 2, 4c group 3, 4c group 4, 4c group 5, 4c group 6 |
+| `PlayerStatesWorld` | 40 | 3 | 5 | L1, S2, S3, S4, S5, T1, T2, T3, 4c group 1, 4c group 2, 4c group 3, 4c group 4, 4c group 5, 4c group 6 |
 | `TransformationsWorld` | 16 | 1 | 2 | S3, S5, 4c group 1, 4c group 5, 4c group 6 |
-| `CameraWorld` | 34 | 6 | 16 | L2, L3, L4, L7, L8, S1, S2, S3, S4, S5, T2, T3, 4b `camera`, 4c group 1, 4c group 2, 4c group 4, 4c group 6, wave 5 |
-| `CutsceneWorld` | 16 |  | 3 | L1, L3, L4, L7, L8, T2, 4b `cutscene`, 4b `paths`, 4b `world::manager`, bt_render, wave 5 |
-| `DialogWorld` | 13 | 1 | 3 | L4, S2, 4b `dialog`, 4c group 1, session, wave 5 |
-| `UiWorld` | 12 |  | 6 | L3, L8, session, wave 5 |
+| `CameraWorld` | 34 | 5 | 2 | L2, L3, L4, L7, L8, S1, S2, S3, S4, S5, T2, T3, 4b `camera`, 4c group 1, 4c group 2, 4c group 4, 4c group 6, wave 5 |
+| `CutsceneWorld` | 16 |  |  | L1, L3, L4, L7, L8, T2, 4b `cutscene`, 4b `paths`, 4b `world::manager`, bt_render, wave 5 |
+| `DialogWorld` | 10 | 1 |  | L4, S2, 4b `dialog`, 4c group 1, session, wave 5 |
+| `UiWorld` | 12 |  | 2 | L3, L8, session, wave 5 |
 | `ProgressWorld` | 2 |  |  | L2, L7, session, wave 5 |
-| `EffectsWorld` | 40 | 1 | 12 | L2, L6, L9, S2, T1, T2, T3, 4b `effects`, 4b `physics`, 4c group 4, 4c group 5, 4c group 6, bt_audio, session, wave 5 |
-| `MeshFxWorld` | 12 |  | 3 | L7, 4b `world::manager`, 4b `world::scene` |
+| `EffectsWorld` | 40 | 1 | 14 | L2, L6, L9, S2, T1, T2, T3, 4b `effects`, 4b `physics`, 4c group 4, 4c group 5, 4c group 6, bt_audio, session, wave 5 |
+| `MeshFxWorld` | 13 |  | 3 | L7, 4b `world::manager`, 4b `world::scene`, bt_render |
 | `ManagerWorld` | 2 |  |  | L2, L4, L8, L9, 4a, 4b `world::manager`, bt_input, wave 5 |
 | `SceneWorld` | 1 |  | 1 | 4b `world::spatial` |
-| `GridWorld` | 8 | 1 |  | L1, L8, 4b `world::manager`, 4c group 4, 4c group 6, wave 5 |
-| `GeometryWorld` | 3 |  | 1 | 4a, 4b `world::scene`, 4c group 2, wave 5 |
-| `TransitWorld` | 9 | 1 | 2 | L2, L4, L7, S1, 4b `world::manager`, 4b `world::triggers`, 4c group 1, 4c group 2, 4c group 3, session, wave 5 |
+| `GridWorld` | 8 | 1 | 2 | L1, L8, 4b `world::manager`, 4c group 4, 4c group 6, wave 5 |
+| `GeometryWorld` | 3 |  |  | 4a, 4b `world::scene`, 4c group 2, wave 5 |
+| `TransitWorld` | 9 | 1 | 1 | L2, L4, L7, S1, 4b `world::manager`, 4b `world::triggers`, 4c group 1, 4c group 2, 4c group 3, session, wave 5 |
 | `PathWorld` | 2 |  |  | L1, 4c group 6, wave 5 |
-| `PhysicsWorld` | 4 |  | 1 | L7, T3, 4c group 4, wave 5 |
-| `CombatWorld` | 11 |  | 4 | L7, T1, T2, T3, 4b `collision`, 4c group 4, 4c group 5, 4c group 6, wave 5 |
+| `PhysicsWorld` | 4 |  |  | L7, T3, 4c group 4, wave 5 |
+| `CombatWorld` | 10 |  | 2 | L7, T1, T2, T3, 4b `collision`, 4c group 4, 4c group 5, 4c group 6, wave 5 |
 | `Player` | 3 |  |  | S5, 4c group 3, 4c group 6 |
-| **all** | **305** | **14** | **76** | |
+| **all** | **306** | **13** | **42** | |
 
 #### 5.2.3 What changes for 4a to 4c
 
@@ -1776,7 +1887,7 @@ callee is 4d's). The earlier plans are corrected with their plan checks.
 | 7 | `drone_memory: Option<DroneMemory>`, "an enum declared by 4d" (Q-4c-6) | `DroneMemory` is a struct | one allocation in the game (§4.3) |
 | 8 | the player's `Footsteps` block (4c §3.2, row 73) | `Footsteps<W>`: it owns `Option<Box<StepSounds<W>>>` | `fx/step`'s record stores two functions of its holder (R-hook; 4c §3.2's rule for a further hook) |
 | 9 | 4b §3.1: one state struct per module, "a group that finds further globals adds them as fields" | each leaf's struct is such a field, declared by the leaf's group in 4d (R-leaf); 4b's group plans leave the leaves' globals out of their structs | the leaves are planned later than the roots |
-| 10 | 4b F22: `section_at` (`_gcmapsects_entrypoint_4`), `section_loaded` (5) in `SpatialWorld` | `GeometryWorld`, same methods; listed again in §5.2.1 with their contracts from the C | Q-4b-4's split |
+| 10 | 4b F22: `section_at` (`_gcmapsects_entrypoint_4`), `section_loaded` (5) in `SpatialWorld` | `GeometryWorld`; `section_loaded` renamed `section_holds_point` (P2-34); listed again in §5.2.1 with their contracts from the C | Q-4b-4's split |
 | 11 | 4b F20: `map_level` (`_gcsectionDll_entrypoint_4`) | unchanged; listed in §5.2.1 because four 4d groups call it | – |
 | 12 | 4b §3.2: the game's block `D_80127630` with three views | a second block of this kind: `D_80127194`, with the map state store's blocks (L7), the warp lock at +0x42C (L8) and the intro's clock at +0x43C to +0x448 (L2). Each part is a field of its leaf's struct in its root's state; the adapters map the parts from the one global | found in `co/sectionstor.c`, `gc/goto.c`, `gl/introsyncDll.c` |
 | 13 | 4c §3.4: the lifecycle's free calls `_bababykaz_entrypoint_1`, the init `_bababykaz_entrypoint_2` | T2's functions; both ask the map's option 0x20 (`ManagerWorld::map_has`) and move the fuse's time to and from the player's core (`func_8009EA94`, `func_8009EA14`, 4c's) | from the C |
@@ -1809,7 +1920,7 @@ more 4d groups call and no earlier interface plan names (generated):
 | `session` | `func_800A819C` (L3 L4), `func_800D389C` (L4 L7), `func_800D395C` (L2 L4 L7 L8) |
 | `session::replay` | `gcfrontend_entrypoint_13` (L2 L4), `gcfrontend_entrypoint_9` (L2 L4) |
 | `subsystems::camera` | `func_800A4D6C` (T1 T2 T3), `func_800A4DFC` (S1 S2 S3 S4), `func_800A5630` (L1 L7), `func_800A5854` (L1 L2), `func_800A940C` (L1 S5 T1 T3), `func_800A946C` (L4 L5 L7), `func_800E144C` (L2 T3), `func_800E1610` (L5 S1 T3), `func_8010FD38` (L8 S5), `func_8010FFB0` (L1 L2), `func_80111590` (L1 S5), `func_801124D0` (L1 S1) |
-| `subsystems::collision` | `func_800CD820` (T1 T2 T3), `func_80109BEC` (T2 T3) |
+| `subsystems::collision` | `func_80109BEC` (T2 T3) |
 | `subsystems::dialog` | `func_800C05B8` (L3 L8), `func_800C0658` (L3 S1) |
 | `subsystems::effects` | `func_8009FBB0` (S3 S4 T1), `func_8009FC34` (S3 T1), `func_8009FC80` (S1 S2), `func_8009FD24` (S3 T1) |
 | `subsystems::paths` | `func_80105BE0` (L2 L8) |
@@ -1818,7 +1929,7 @@ more 4d groups call and no earlier interface plan names (generated):
 | `subsystems::ui` | `func_800A16BC` (S4 S5) |
 | `world::manager` | `func_800EA334` (L2 L7 L8) |
 | `world::scene` | `func_800BEB28` (L7 L9), `func_800BF744` (L2 L7), `func_800BFCD0` (L2 L7) |
-| `world::transit` | `func_8009EBD0` (L8 T3), `func_800A7990` (L2 L8), `func_800A7AD4` (L4 L8), `func_800A8230` (L2 L8), `func_800A8264` (L2 L8) |
+| `world::transit` | `func_8009EBD0` (L8 T3), `func_800A05DC` (S2 T3), `func_800A7990` (L2 L8), `func_800A7AD4` (L4 L8), `func_800A8230` (L2 L8), `func_800A8264` (L2 L8) |
 
 The functions of wave 5's modules that 4d calls (generated; any number
 of groups):
@@ -1842,7 +1953,7 @@ The summary per callee module (generated):
 
 | Callee module | Callees two or more 4d groups call | Named by an earlier interface plan | Not |
 |---|---|---|---|
-| `actors::enemies::gargoyle` | 1 | 0 | 1 |
+| `actors::enemies::gargoyle` | 1 | 1 | 0 |
 | `actors::framework` | 49 | 26 | 23 |
 | `actors::framework::kit` | 16 | 6 | 10 |
 | `actors::framework::props` | 2 | 1 | 1 |
@@ -1872,7 +1983,7 @@ The summary per callee module (generated):
 | `bt_render::effects` | 4 | 1 | 3 |
 | `bt_render::gfx` | 1 | 1 | 0 |
 | `bt_render::lighting` | 12 | 0 | 12 |
-| `bt_render::model` | 16 | 3 | 13 |
+| `bt_render::model` | 16 | 5 | 11 |
 | `bt_render::occlusion` | 2 | 0 | 2 |
 | `bt_render::particles` | 14 | 4 | 10 |
 | `bt_render::sprite` | 13 | 0 | 13 |
@@ -1884,7 +1995,7 @@ The summary per callee module (generated):
 | `session::replay` | 2 | 0 | 2 |
 | `subsystems::camera` | 17 | 5 | 12 |
 | `subsystems::cheats` | 1 | 1 | 0 |
-| `subsystems::collision` | 7 | 5 | 2 |
+| `subsystems::collision` | 7 | 6 | 1 |
 | `subsystems::cutscene` | 1 | 1 | 0 |
 | `subsystems::dialog` | 3 | 1 | 2 |
 | `subsystems::effects` | 4 | 0 | 4 |
@@ -1896,8 +2007,8 @@ The summary per callee module (generated):
 | `world::manager` | 3 | 2 | 1 |
 | `world::scene` | 4 | 1 | 3 |
 | `world::spatial` | 2 | 2 | 0 |
-| `world::transit` | 6 | 1 | 5 |
-| **all** | **653** | **256** | **397** |
+| `world::transit` | 6 | 0 | 6 |
+| **all** | **653** | **259** | **394** |
 
 ### 5.3 The pattern — fixed
 
@@ -1926,7 +2037,7 @@ for every leaf. The cases 4d adds:
    that takes the world, and put back.
 7. **A record in a kind's state** (`update_projectile`): handed to the
    library beside the world (4a §4.6).
-8. **Two players' memories** (`link_opponents`): one after the other.
+8. **Two players' memories** (`link_clockwork`, P2-120): one after the other.
 
 ```rust
 //! §5.3 of the interface plan 4d: the patterns, with real bodies, so that the
@@ -2019,7 +2130,9 @@ pub fn enter_bee_session<W: BeeBounds>(world: &mut W, player: PlayerSlot) {
     };
     if !inside {
         let p = world.player_mut(player);
-        p.bee = BeeForm::default();
+        // `_babee_entrypoint_4` resets three fields (the index, the cooldown, entry 0);
+        // the others carry over (P2-123; T2's `BeeForm::reset_sting`).
+        p.bee.reset_sting();
         p.flags.set(PlayerFlagId(3));
         p.flags.set(PlayerFlagId(4));
     }
@@ -2079,9 +2192,9 @@ pub fn queue_flap<W: PlayersState>(world: &mut W, player: PlayerSlot) {
 }
 /// Case 9, `bsfirstp_entrypoint_28`: two players' memories; values are read from
 /// one and written to the other, no two `&mut Player` exist (4c §5.3 step 7).
-pub fn link_opponents<W: PlayersState>(world: &mut W, player: PlayerSlot, other: PlayerSlot) {
-    world.player_mut(player).state_memory.as_mut().expect("first person").first_person_mut().opponent = other;
-    world.player_mut(other).state_memory.as_mut().expect("first person").first_person_mut().opponent_of = player;
+pub fn link_clockwork<W: PlayersState>(world: &mut W, player: PlayerSlot, other: PlayerSlot) {
+    world.player_mut(player).state_memory.as_mut().expect("first person").first_person_mut().clockwork_child = other;
+    world.player_mut(other).state_memory.as_mut().expect("first person").first_person_mut().clockwork_owner = player;
 }
 
 // ------------------------------------------------------- 4. the state table's hooks
@@ -2109,6 +2222,9 @@ pub fn state_hook<W: AllStateBounds>(state: PlayerStateId, script: StateScript) 
 // ----------------------------------------------------- 5. a transformation's block
 
 impl BeeForm {
+    /// `_babee_entrypoint_4`: the session's reset of the block: the index, the cooldown and
+    /// entry 0 (the ground sting); entry 1 carries over (P2-123; T2 writes the body).
+    pub fn reset_sting(&mut self) { todo!() }
     /// `_babee_entrypoint_7`: a block method (level 1): no world.
     pub fn set_sting(&mut self, speed: f32, cooldown: f32, range: f32) {
         self.settings[self.index as usize] = StingSettings { speed, cooldown, range };
@@ -2133,7 +2249,7 @@ impl<W> ClockworkInput for Player<W> {
     /// `_bababykaz_entrypoint_14`. Clears flag 0x34 and unlocks the stick and the buttons.
     fn unlock_clockwork_input(&mut self) { self.flags.clear(PlayerFlagId(0x34)); }
     /// `_bsbabykaz_entrypoint_13`. Asks for the detonation (the byte +0x01 of the fuse becomes 1).
-    fn request_clockwork_detonation(&mut self) { self.egg_fuse.set_byte_01(1); }
+    fn request_clockwork_detonation(&mut self) { self.egg_fuse.set_detonation(1); }
 }
 
 // ------------------------------------------------------------- 6. R-object, R-leaf
@@ -2156,10 +2272,11 @@ pub fn update_pause_menu<W: UiState + DialogWorld>(world: &mut W) {
 }
 
 /// Case 7, R-object in a kind's state (4a §4.6): a projectile's homing is copied
-/// out of the kind's state, handed to the library beside the world, stored back.
-pub fn update_projectile<W: CombatWorld>(world: &mut W, projectile: bt_game_core::actors::framework::array::ActorIndex, homing: &mut Homing) {
-    world.search_homing_target(projectile, homing, 0.0, 0.0);
-    world.steer_homing(projectile, homing);
+/// out of the kind's state, handed to the library beside the world, stored back; the
+/// velocity is the holder's state too (P2-117).
+pub fn update_projectile<W: CombatWorld>(world: &mut W, projectile: bt_game_core::actors::framework::array::ActorIndex, homing: &mut Homing, velocity: &mut bt_core::math::vec3::Vec3) {
+    world.search_homing_target(projectile, homing, velocity, 0.0, 0.0);
+    world.steer_homing(projectile, homing, velocity);
 }
 
 /// A world for the bounds: the generic functions can be instantiated.
@@ -2174,7 +2291,7 @@ where
     enter_flight_session(world, PlayerSlot(0));
     queue_flap(world, PlayerSlot(0));
     leave_flight_session(world, PlayerSlot(0));
-    link_opponents(world, PlayerSlot(0), PlayerSlot(1));
+    link_clockwork(world, PlayerSlot(0), PlayerSlot(1));
     update_pause_menu(world);
     world.player_mut(PlayerSlot(0)).lock_clockwork_input();
 }
@@ -2189,7 +2306,7 @@ are 504; each is in exactly one place:
 
 ```
 rows A+B: 335 {'named': 305, 'earlier': 25, 'left C': 111, 'left S': 58, 'step': 5} missing: 0
-[D]: 14  (P): 76  originals named: 324
+[D]: 13  (P): 46  originals named: 345
 ```
 
 - **named in §4.2, §4.4, §5.2.1 or §5.3** (305): a block or object
@@ -2223,13 +2340,13 @@ Where a signature leaves the original's (fixed):
   `ModelSectionRef`.
 - **Results are returned** (O6): `first_person_profile_values`,
   `first_person_view_model_placement`, `step_sound_for`,
-  `prop_position_by_id`, `section_value_at_point`; none has a stop point
+  `prop_position_by_id`, `section_water_level_at` (P2-113); none has a stop point
   between its stores.
 - **`all_node_props`** replaces a find-next with a cursor in five
   out-parameters (planner brief §5.3): the props in the cubes' order.
 - **A K&R callee that takes the caller's registers** (`stand_next_state`,
   `apply_walk_speed`, `snowball_size_for_health`, `spawn_flat_splash`,
-  `reset_camera_behind_player`) gets the parameters the callee reads
+  `reset_player_camera`, P2-105) gets the parameters the callee reads
   [D].
 - **The four sizes** (`_suspline_entrypoint_18`, `_susplinet_entrypoint_18`,
   the blocks' size functions, the allocation sizes of the memories) are
@@ -2394,11 +2511,11 @@ read for this plan, not a search of all of 4d.
 | `StepTimerId` | 9 (the death's time, `ba/sudie`) | S1 | S1, the families that wrap the death helpers |
 | the map's options (`ManagerWorld::map_has`) | 0x20, 0x800 (the clockwork's fuse) | 4b group 1 (4c §7); T2 proposes the names | T2 |
 | `Zoombox`'s option byte (+0x177) | 0x01, 0x02, 0x04, 0x08, 0x10, 0x20 | L3 | L4 (0x01, 0x02), the session (all) |
-| `Zoombox`'s bytes +0x1E4 to +0x1E7 | the bits the three `set_flag_…` methods and `configure` set | L3 | L4 |
-| the pod's flags (`set_pod_flags`, the last argument of `start_node_camera`, `start_fixed_camera`, `enter_pod`) | 0x4000, 0x8000, 0x80000 found in the leave | L1 | L3, L4, T2, T3, kinds |
-| the pod's camera type (`set_pod_camera_type`) | 1 dialog, 2 node, 3 fixed | L1 | L3, L4 |
+| `Zoombox`'s bytes +0x1E4 to +0x1E7 | the bits `set_lit`, `set_sounds`, `set_translucent` (P3-15) and `configure` set | L3 | L4 |
+| the pod's flags (`set_pod_flags`, the last argument of `main_enter_pod_with_node_camera` (P3-17), `start_fixed_camera`, `enter_pod`) | 0x4000, 0x8000, 0x80000 found in the leave | L1 | L3, L4, T2, T3, kinds |
+| the pod's camera kind (`main_set_pod_camera_kind`, L1's `PodCameraKind`; P2-104) | 1 dialog, 2 node, 3 fixed | L1 | L3, L4 |
 | `HitMatch` | the two sentinels | L9 (T24) | 4c groups 4, 6 |
-| the hit table's fields (`hit_health_counter`, `hit_damage`, `hit_field_5`, `hit_needs_player`, and entry points 7 and 10 inside L9) | – | L9 | 4c groups 4, 6 |
+| the hit table's fields (`hit_health_counter`, `hit_damage`, `hit_player_response`, `hit_player_damage`, `hit_knock_back`, `hit_reward` (P2-116)) | – | L9 | 4c groups 4, 6 |
 | the keep-out mask (`keep_out_of_cylinder`) | 0x02 players, 0x18 the cubes' props and actors | L9 | T3, kinds |
 | a mesh effect's kind (`set_mesh_effects_enabled_except`'s mask) | one bit per kind of the registry | L6 | 4b (`world::scene`) |
 | `MagicEffect`'s mode (the four `begin_magic_mode_…`) | 0 to 3 | L5 | T2, T3, kinds |
@@ -2568,6 +2685,23 @@ warp, `sectionskip` → map exits, `splinet` → timed spline.
   the first's unwritten types.
 - **`func_80108ED0` as a `CombatWorld` method** (4c §5.2.2's guess): it
   hands out a table of handlers that descriptors name as data (§5.1).
+- **`_susplinet_entrypoint_19` split into `TimedSpline::new` and
+  `PathWorld::reset_timed_spline_branch`** (this plan's first form):
+  replaced by one world function `PathWorld::new_timed_spline` (P2-114).
+- **`CombatWorld::init_homing`, and the projectile's velocity reached
+  through the world** (this plan's T22 and F17): replaced by
+  `Homing::reset` and the velocity as a parameter (P2-117).
+- **The zoombox doors `clear_zoombox`, `set_zoombox_word_1b0`,
+  `set_zoombox_value` as `DialogWorld` methods**: dropped; the holders
+  call `Zoombox::clear`, `set_y`, `set_open_duration` (P3-15).
+- **The cube searches with one id** (`nearest_prop_with_id`): they take
+  id lists (P2-112).
+- **`p.bee = BeeForm::default()` in §5.3's bee session**: the original
+  resets three fields (P2-123).
+- **The names `spawn_van_landing_dust`, `spawn_washer_landing_dust`,
+  `end_clockwork_fuse_counter`, `spawn_clockwork_shell`** (this plan's
+  F2): the callees run on every footstep event of the form, restore only
+  the music mode, and call 4c-6's explosion (P1-11, P1-10).
 
 ## 11. Open questions (ids Q-4d-…)
 
@@ -2707,7 +2841,8 @@ warp, `sectionskip` → map exits, `splinet` → timed spline.
   effects' `out`; `soft_reset`'s and `use_map_exit`'s arguments;
   `hit_field_5`, `hit_needs_player`, `bounce_is_settled`,
   `shatter_ice_block`'s second argument; the first person's four value
-  getters; `end_clockwork_fuse_counter`, `spawn_clockwork_shell`.
+  getters; `end_clockwork_fuse_counter`, `spawn_clockwork_shell` (now `stop_clockwork_fuse_music`,
+  `explode_clockwork_kazooie`: P1-10).
 - **Q-4d-12. When the state and transformation planners start
   (§5.2.4).** The states call the player's core more than anything else:
   211 functions of 4c's modules are called by two or more 4d groups and

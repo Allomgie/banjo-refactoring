@@ -29,7 +29,7 @@ No random draw.
 |---|---|---|---|---|---|
 | C1 | `func_80095AD0` (the lifecycle) | the whole block | C2's size, the medium 1, `probe_top` 56 (C4), `set_mode(1)` (C5), `PlayerFlags::clear` 1 and 2 (group 2), the tracker's `new` | the original's order: the five flag bytes 0, the skip mask, the tracker, four vectors cleared, the contact none, `keep_position` 0, the size, the medium, the tracker's top, the mode 0 then 1, the flags, the two hooks, `active` 0 | – |
 | C2 | `func_800959C8` (8, 4d), `func_80095A40` (C1) | the size and its target | – | target := argument, current := target, for each of the two in turn | – |
-| C3 | `func_80095C94` (the lifecycle) | the block; the position (`Position`), the vertical velocity (`Physics`), the floor (tracker) | in order: `ControlMaskStack::allows(4)`, `PlayerInputWorld::may_move`, 4b-1 `section_value_at`, the tracker's `set_fixed_water`, 4b-2 `set_querier(1, slot)`; by mode: the mover (`resolve_move`), C11 (mode 5), the ledge grab's update (mode 7), C12 (mode 8), the hit spline's update (mode 10); then C9's medium, 4b-2 `clear_querier`, `copy_triangle`, `PlayerFlags::clear` 1 and 2, `Player::is_stable`, 4a `send_to_marker(marker, 0x91, slot)` | **stops early** (after `active` := 1 and `standing_on` := none) when the control mask or `may_move` says no; the size moves 1 per frame toward its target (C6); modes 1, 3, 4, 9: the sweep from the previous to the current position (mode 3: first held below the surface by the water state's `float_depth`, the vertical velocity 1.0); 2, 6, 10: `stuck`, `contact_count`, `on_ground` 0; other values: nothing (no default); the contact triangle is copied into the block and the contact then refers to the copy (O8, below) | each mode 0 to 10 and one outside; position exactly at the clamped height; `hit_count` 2 and 3 |
+| C3 | `func_80095C94` (the lifecycle) | the block; the position (`Position`), the vertical velocity (`Physics`), the floor (tracker) | in order: `ControlMaskStack::allows(4)`, `PlayerInputWorld::may_move`, 4b-1 `section_value_at`, the tracker's `set_fixed_water`, 4b-2 `set_querier(1, slot)`; by mode: the mover (`resolve_move` with `MoverAt::Player(slot)`, APPLY_DECISIONS #8), C11 (mode 5), the ledge grab's update (mode 7), C12 (mode 8), the hit spline's update (mode 10); then C9's medium, 4b-2 `clear_querier`, `copy_triangle`, `PlayerFlags::clear` 1 and 2, `Player::is_stable`, 4a `send_to_marker(marker, 0x91, slot)` | **stops early** (after `active` := 1 and `standing_on` := none) when the control mask or `may_move` says no; the size moves 1 per frame toward its target (C6); modes 1, 3, 4, 9: the sweep from the previous to the current position (mode 3: first held below the surface by the water state's `float_depth`, the vertical velocity 1.0); 2, 6, 10: `stuck`, `contact_count`, `on_ground` 0; other values: nothing (no default); the contact triangle is copied into the block and the contact then refers to the copy (O8, below) | each mode 0 to 10 and one outside; position exactly at the clamped height; `hit_count` 2 and 3 |
 | C4 | `func_8009590C` (8: 4d, C1) | the tracker's `probe_top` | – | 0.0 means the default 56 | 0.0 and -0.0 (equal to 0: the default) |
 | C5 | `func_800961AC` (60, 4d; C1) | `mode` | leave of the old mode (7: ledge grab, 10: hit spline), enter of the new (7, 10) | the store between leave and enter; no test of "same mode" (unlike the physics) | old and new 7 and 10; 7 to 7 |
 | C6 | `func_80095C34` (C3) | – | `min_f32`, `max_f32` | approach by `step`, not past the target | current equal to target |
@@ -126,7 +126,7 @@ All fixed unless P. Block methods `&self` unless shown.
 | F7 | `func_800961AC` | `set_collision_mode<W: CollisionBounds>(world: &mut W, player: PlayerSlot, mode: CollisionMode)` | ported; 4d calls it through `PlayerCollisionWorld::set_collision_mode` (R-up) | C5 |
 | F8 | `func_800959FC`, `func_80095A08`, `func_80095964` | `set_skip(&mut self, skip: SurfaceFlags)`, `set_skip_bits(&mut self, bits: SurfaceFlags, on: bool)`, `skip_water_surfaces(&mut self, on: bool)` (P) | ported; `on` only tested [O1] | C7 |
 | F9 | `func_80095A74` | `skip_in_map_b8<W: PlayersState + WorldCoreAccess>(world, player, on: bool)` (P; Q-4c4-10) | ported | C7 |
-| F10 | `func_80095A64`, `func_80095A6C` | `clear_standing_on(world: &mut W, state: &mut MoverState<W>)`, `record_standing_on(world: &mut W, marker: Option<MarkerId>, argument: i32)` | ported (hook values) | C8 |
+| F10 | `func_80095A64`, `func_80095A6C` | `clear_standing_on(world: &mut W, player: PlayerSlot)`, `record_standing_on(world: &mut W, marker: Option<MarkerId>, player: PlayerSlot)`: both write `standing_on` through the world; the slot is the mover state's hook argument (P1-12, 4b-2's `hook_argument`) | ported (hook values) | C8 |
 | F11 | `func_80096254`, `func_80096260` | `set_medium(&mut self, medium: Medium)`, `set_ground_medium<W: CollisionBounds>(world, player)` | ported | C9 |
 | F12 | `func_800958A4` | `touches_wall<W: PlayersState + CollisionWorld>(world, player, raise: f32, radius: f32) -> bool` (P) | ported; 4d through `PlayerCollisionWorld` (R-up) | C10 |
 | F13 | `func_80095798` | `hold_on_climb_target(&mut self)` on `Player<W>` (level 2: collision, climb target, yaw) | ported | C11 |
@@ -154,7 +154,14 @@ Steps: init `reset_collision`; update `update_collision`.
 R-up (§0.3): `PlayerCollisionWorld::set_collision_mode(player, mode)`,
 `touches_wall(player, raise, radius) -> bool`, `skip_in_map_b8(player,
 on)`; to 4b-2: `CollisionWorld::resolve_move`, `refresh_tracker`,
-`set_querier`, `clear_querier` as world methods (Q-4c4-3).
+`set_querier`, `clear_querier` as world methods (Q-4c4-3); the mover
+reaches its state in this block through the player's handle
+(`GroundTrackerRef`), not a borrow (P1-12): 4c-4 calls `resolve_move` and
+`refresh_tracker` with `MoverAt::Player(slot)` (4b-2's T9, APPLY_DECISIONS
+#8), and adds `MovementWorld::mover_state(&mut self, player: PlayerSlot) ->
+MoverState<Self>` and `set_mover_state(&mut self, player: PlayerSlot, state:
+MoverState<Self>)` (P): the mover state of this block, read and written
+whole.
 
 ## 6. The cut
 
@@ -203,6 +210,9 @@ three-way test of the medium; `finish_update` the rest.
 - An enum for `CollisionMode`: the setter stores any value and the
   update has no default [O2].
 - The tracker behind a `Box`: owned inline (§3).
+- The mover state taken out of the world for the call, the hook writing
+  `standing_on` into the block and C3 merging it back (the plan's meanwhile
+  form for Q-4c4-8): replaced by handles (P1-12).
 
 ## 11. Open questions (ids Q…)
 
@@ -216,17 +226,18 @@ three-way test of the medium; `finish_update` the rest.
   its state through a handle (the player's slot, as the tracker,
   Q-4c4-2), the hook writes through the world; (b) the state is taken
   out and the hook gets `&mut MoverState<W>` from the mover. Recommended:
-  (a). Planned meanwhile: the state taken out for the call, the hook
-  writing `standing_on` into the block in the world, and C3 merging it
-  into the state when it is put back (the porter reports if this cannot
-  hold the oracle's order).
+  (a).
+  **Answered (2026-11-18, P1-12):** (a): the mover reaches its state through the handle (the owning slot), and the hook writes `standing_on` through the world (F10); the take-out-and-merge is gone (§10).
+  **Answered (2026-11-18, APPLY_DECISIONS #8):** the handle is 4b-2's `MoverAt::Player(slot)` (`collision_resolve.md` T9); 4c-4 adds `MovementWorld::mover_state` / `set_mover_state` (P), and 4b-2's F22 reads the state at its start and writes it back around every call that can reach the player's block.
 - **Q-4c4-9 (against 4c §5.4.1).** `PlayerCollision::size()` is
   documented as radius and height (the decomp's names); 4b-2 read the
   mover's use and names +0x04 the sweep's lift and +0x08 its radius.
   Planned with 4b-2's names; the pair keeps its order.
+  **Answered (2026-11-18, P2-67):** 4b-2's reading: the pair is `(lift, radius)` (F16, N1).
 - **Q-4c4-10.** Names marked P: the collision modes 2, 4, 6, 9 (the
   code treats 1, 3, 4, 9 alike apart from 3's clamp), and the map 0xB8
   of `func_80095A74` (4b's map ids name it).
+  **Answered (2026-11-18, P2-87):** accepted as (P); 4b's map ids name the map (F9 takes 4b-1's name for 0xB8 when it exists).
 
 ## 12. Checks
 
@@ -256,4 +267,5 @@ The list of the planner brief's §10:
 - [x] The declarations compile (`workers/p4c/g4/src/collision.rs`, `cargo
       check`, 2026-11-17).
 
-Not checked: 4b-2's final form of `MoverState` (Q-4c4-8).
+Not checked: 4b-2's final form of `MoverState` (Q-4c4-8); its place is
+fixed by 4b-2's T9 (`MoverAt`, APPLY_DECISIONS #8).

@@ -138,7 +138,9 @@ the signature; the ways are a `match` on 1 to 5 with `_ => {}` stated as
 "the original does nothing for another way"].
 
 **For `StateMachineWorld` (4c §5.2.1), by the functions above:** `hit`
-with `HitSource` is F27 and F28 (Q-4c3-4), `push` is F29; `throw_from` is
+with `HitSource` is F27 (`HitSource::Unlocated { side }`) and F28
+(`Marker`, `Point`) (Q-4c3-4, APPLY_DECISIONS #4), `push` is F29 (it
+takes `Marker` and `Point`; the concrete `World` panics on `Unlocated`); `throw_from` is
 F30; new by R-up, each with the function's name and signature:
 `send_interrupt_with_words`, `send_interrupt_at_with_value`,
 `send_interrupt_at_with_word`, `knock_from`, `fire_to`, `call_to_actor`,
@@ -222,7 +224,8 @@ The interrupts' constants: `answers.md` §8.
 
 ## 11. Open questions
 
-`machine.md` §11: Q-4c3-4, Q-4c3-7 (the (P) names of §5 and §8).
+`machine.md` §11: Q-4c3-4, Q-4c3-7 (the (P) names of §5 and §8); both
+answered (2026-11-18, APPLY_DECISIONS #4, #5).
 
 ## 12. Checks
 

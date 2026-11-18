@@ -200,7 +200,8 @@ range test with the margin 40 and message 5 — F8's walk
 ## 11. Open questions
 
 - **Q-4dL9-19 (demand on 4b-2: `Physics::deflect`).** The leaf state
-  `KeepOut` (T30) as a field of `Physics`. Assumed: so.
+  `KeepOut` (T30) as a field of `Physics`.
+  **Answered (2026-11-18, P4-05):** demand accepted; 4b-2 adds `Physics::deflect: KeepOut`.
 - **Q-4dL9-20 (against 4b-3's F30 and 4c g1's F4).** The camera's two
   deflections take the volume (`centre: &Vec3, y_offset: f32, radius:
   f32` and `centre: &Vec3, y_max: f32, y_min: f32, radius: f32`), 4b-3
@@ -208,8 +209,9 @@ range test with the margin 40 and message 5 — F8's walk
   `push_out_of_box_from` (`func_800F4E5C`, P) takes four references
   (position, rotation, min, max) that it passes to 4b's
   `push_player_out_of_turned_box`. Proposed: the owners correct the
-  parameters; L9 assumes the forms given here, and names 4c's function
-  `push_out_of_turned_box` (as 4b's callee). Assumed: so.
+  parameters; L9 uses the forms given here, and names 4c's function
+  `push_out_of_turned_box` (as 4b's callee).
+  **Answered (2026-11-18, P2-47):** accepted: the forms of `deflect.md`; 4c's `push_out_of_box_from` becomes `push_out_of_turned_box`.
 
 ## 12. Checks
 

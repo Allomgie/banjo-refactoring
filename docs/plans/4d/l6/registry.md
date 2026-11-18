@@ -25,6 +25,10 @@ count; the mapping's file lengths are the numbers below):
 `doc(alias)` (checked by `workers/p4d/l6/tools/fns.py`: all 160 originals
 carry an alias, none twice); `cargo check`.
 **Next:** nothing in scope.
+**Answers applied (2026-11-18):** Q-4dL6-1 to -13 (P3-11, P3-10, P2-07,
+P4-07, P1-20, P2-103, P2-132, P2-133, P2-24, P2-134, P2-135, P1-17,
+P2-29); crate: `MeshFx::bounce_count`, the furnace's block and +0x58
+docs. **Open:** none.
 
 **TUs read in full** (every function's C, its callers and the structs it
 touches; `cf.py`/`fn.py`, the assembly where the C was in doubt through
@@ -277,11 +281,13 @@ The group's questions are written here once; the other plans refer to them.
   confirmed: every L6 data type fits the 0xA0 bytes (the largest is the
   flame's). The frame caller's NULL test (`core2/1EC3810.c`) reads
   `map_effects.entries.is_some()`. Blocks: T7, U6 T1. Recommend: as
-  proposed. Assumed: as proposed.
+  proposed.
+  **Settled (2026-11-18, P3-11):** L6 confirms 4b-4's layout; the root's `MeshFx` gets `map_effects: MapMeshEffects` and `bounce: MeshBounce` (applied to 4b-4 by part A, P4-07).
 - **Q-4dL6-2 (answers Q-4b4-15).** The host argument is read (wibble,
   bounce); the root's actor dispatch passes `MeshEffectHost::ACTOR`.
   Options: (a) the hooks take `MeshEffectHost` (G2); (b) an `i32`.
-  Recommend (a). Assumed (a).
+  Recommend (a).
+  **Settled (2026-11-18, P3-10):** (a): the hooks take `MeshEffectHost`, and the root's actor dispatch passes `MeshEffectHost::ACTOR`.
 - **Q-4dL6-3 (demand on 4a g1 / 4b-1, `ModelRenderWorld`).** Four new
   methods: `mesh_group_vertex_count(groups, mesh) -> i16`,
   `run_leaf_kernel(groups, mesh, LeafKernel)`, `visit_mesh(groups, mesh,
@@ -290,18 +296,21 @@ The group's questions are written here once; the other plans refer to them.
   (the root's own `MeshKernel` stays `Copy` and unchanged). Options: (a)
   these; (b) a generic closure parameter (the stub log then cannot name
   the kernel); (c) one enum shared with the root. Recommend (a). Blocks
-  G3. Assumed (a).
+  G3.
+  **Answered (2026-11-18, P2-07):** (a): the four `ModelRenderWorld` methods are added.
 - **Q-4dL6-4 (demand on 4b-4).** `MeshFx::bounce_active` (`D_80135483`)
   is a count, incremented by each bounce init and decremented by each
   release (wrapping `u8`), not a flag: rename `bounce_count` and drop any
-  `bool`. Blocks U6 F5, F6. Recommend: rename. Assumed: the `u8` field.
+  `bool`. Blocks U6 F5, F6. Recommend: rename.
+  **Answered (2026-11-18, P4-07):** `MeshFx::bounce_count: u8` (a count, wrapping), applied to 4b-4 by part A.
 - **Q-4dL6-5 (against ARCHITECTURE §4.16).** §4.16 decides "a two-phase
   update (flash reads flasha)". The original updates every entry in one
   pass in order; a flash before its flash alpha reads the previous
   frame's level, one after it the current. Options: (a) one pass in the
   registry's order, as the original; (b) two phases (every flash alpha
   first). (b) changes behaviour for the maps where the flash comes first.
-  Recommend (a); amend §4.16's wording. Blocks F12. Assumed (a).
+  Recommend (a); amend §4.16's wording. Blocks F12.
+  **Answered (2026-11-18, P1-20):** (a): one pass in the registry's order, as the oracle; ARCHITECTURE §4.16's wording is amended (in the port repo, outside the plan editors' paths).
 - **Q-4dL6-6 (against 4d INTERFACE F9 `MeshFxWorld`).** The plan uses
   Q-4b1-7's types (owner `MeshGroupsRef`, the vertex set
   `Option<VertexBufferRef>`, `update_vertex_effects`), the host as
@@ -310,15 +319,17 @@ The group's questions are written here once; the other plans refer to them.
   Option<ModelSectionRef>, vertices: Option<VertexBufferRef>, tint: [i32;
   3])` (the C's three trailing arguments are the vertex set and a tint
   passed to the model's copy; not `out, argument`). Plus eight methods
-  for wave 5 (F15). Recommend: amend F9 so. Assumed: the scratch
-  crate's `MapMeshFxWorld`.
+  for wave 5 (F15). Recommend: amend F9 so. The scratch crate's
+  `MapMeshFxWorld` is the form.
+  **Answered (2026-11-18, P2-103):** Q-4b1-7's types (`MeshGroupsRef`, the vertex set `Option<VertexBufferRef>`), and the interface F9 amended to the scratch crate's `MapMeshFxWorld`.
 - **Q-4dL6-11 (O5 narrowing).** (1) `create_mesh_effect_as`: `range_id`
   and `mesh` stay `i32` (no narrowing: the specification covers any
   `int`; only literals reach it, from four wave-5 kinds' C, none
   data-driven, no pointer). (2) `MeshEffectHost` keeps the `i32` (no
   narrowing). (3) `kinds` stays a raw `u32` inside the newtype. Nothing
   is narrowed in U1; the question records the evidence for the author.
-  Recommend: no narrowing. Assumed: none.
+  Recommend: no narrowing.
+  **Answered (2026-11-18, P2-135):** accepted: nothing is narrowed in U1.
 
 Further group questions, written in their units: Q-4dL6-7 (twinkle),
 Q-4dL6-8 (water), Q-4dL6-9 and Q-4dL6-10 (vp), Q-4dL6-12 and

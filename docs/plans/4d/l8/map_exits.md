@@ -204,6 +204,9 @@ under 80 lines), F9 the nested switch of condition 12, F10 the last checks.
 
 ## 10. Considered and rejected
 
+- **One `TransitUpcalls` trait for the wave-5 up-calls** (the planner's
+  first form): rejected by P1-16 (Q-4dL8-16): R-up puts each on its
+  callee module's trait.
 - **One enum of 33 variants with data:** the byte comes from the ROM's
   nodes and unnamed values pass; a newtype with constants keeps the raw
   value (O2).
@@ -232,14 +235,18 @@ under 80 lines), F9 the nested switch of condition 12, F10 the last checks.
   non-optional `MarkerId`. (b) `condition` as `ExitCondition` (T1), the
   byte 4b-1 names `exit_condition`. (c) For 4a: what the actor-index
   bits of a player's marker hold (R2).
+  **Answered (2026-11-18, P2-115):** accepted: `use_map_exit` with an optional node and marker and `condition: ExitCondition`, in line with §E's answer to Q-4b1-12; part (c) goes to 4a.
 - **Q-4dL8-19 (against 4b-4 `DialogWorld` and 4a's talk kit).**
   `start_dialog_without_choice` and `start_dialog` take `camera_target:
   &Vec3`; the map exits (and U5's Chuffy controls through 4a's
   `talk::start_dialog`) pass none, which the dialog's start tests.
   Proposed `camera_target: Option<&Vec3>` in both.
+  **Answered (2026-11-18, P2-57):** `camera_target: Option<&Vec3>` in both; the original tests it for null (O4).
 - **Q-4dL8-16 (up-calls, continued).** `_chmrtannoy_entrypoint_0`
-  (`environments::grunty_industries::tannoy`): proposed
-  `TransitUpcalls::tannoy_remark(&mut self)`.
+  (`environments::grunty_industries::tannoy`): R-up on the tannoy's own
+  environment trait, `TannoyWorld::tannoy_remark(&mut self)` (the
+  trait's name (P) until wave 5 names it).
+  **Answered (2026-11-18, P1-16):** one trait per callee module: the tannoy gets its own environment trait; no `TransitUpcalls` (§10).
 - **Q-4dL8-20 (names for 4c; narrowed).** The values C6 uses raw until
   4c names them: `PartyMode(3)`, the interrupts 0x88, 0x95, 0x96, the
   abilities 0x15, 0x1B, 0x1F, 0x2D, 0x2E, 0x2F, the state 0x6F, the state
@@ -248,6 +255,7 @@ under 80 lines), F9 the nested switch of condition 12, F10 the last checks.
   4c may prefer to own them beside its ALLOW bits. 4c's by-slot names
   are used for the busy tests: `func_800F66F0` is `in_state_6f`;
   `func_800F6CC8`, `func_800F70BC`, `func_800F4BE4` have none yet.
+  **Answered (2026-11-18, P4-08):** 4c adds them under the proposed names, derived by 4c §5.1 (the party mode, interrupts and abilities L8 uses raw).
 - Shared: Q-4dL8-15 (`MapExitTables`); Q-4dL8-26 (b) (the mapping's
   "set" for F5 is a clear).
 - **The mapping entry (`gc/sectionskip.c`), answered here:** F5 clears
