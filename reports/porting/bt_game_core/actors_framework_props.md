@@ -83,3 +83,12 @@ The `NodeProp` codec has unit tests for every field; the oracle compares the
 fields it uses (the parameter, the shape, the links). The other fields of
 `from_bytes` and all of `to_bytes` are seen by the unit tests only; they
 are not original functions.
+
+
+## Step K1 (wave 4a)
+
+| Original | Rust | Cases | Mismatches | Notes |
+|---|---|---|---|---|
+| `func_800E9EB4` | `CubeProps::in_range` (alias; the end of the range) | 400 | 0 | the original is `func_800E9E88(cube) + count * 12`; compared as the reference to the element behind the last prop. **\[A\] narrowed domain:** only ranges that lie inside the pool (start plus count at most 10 of the 11 elements), where the address is a reference; the empty handle has no last prop. A range that ends at the pool's end has an end address without a reference, which the oracle cannot compare |
+
+Deviations from the plan: none. C lookups: `func_800E9EB4` (machine code: `E9E88(cube) + 12 * count`).

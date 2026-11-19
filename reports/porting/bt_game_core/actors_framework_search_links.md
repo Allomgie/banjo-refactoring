@@ -82,3 +82,13 @@ None.
 - **[E]** `CustomHitsRef::MODEL` is the kit's table; the adapter maps it to the table's address in the relocated overlay.
 - **[A]** The marker of a link that passes the running-number test belongs to an actor inside the array.
 - **[A]** The oracle's `custom_hits_table` compares the table's address as a pointer (the symbol at or below it and the offset); a wrong table is a different offset.
+
+
+## Step K1 (wave 4a)
+
+| Original | Rust | Cases | Mismatches | Notes |
+|---|---|---|---|---|
+| `subaddielink_entrypoint_1` | `TrackedActor::track` | 500 | 0 | a marker (never NULL in the case: with NULL the original calls `subaddielink_entrypoint_0`, which has its own entry; the port's `None` path is covered by a unit test) |
+| `subaddielink_entrypoint_4` | `TrackedActor::actor` | 500 | 0 | the result is the reference to the actor's slot in the case's vector, 0 for a stale link; `subaddielink_entrypoint_2` of the TU runs for real |
+
+Deviations from the plan: none. C lookups: none (the two functions are read in full: `_1` stores the marker and its stamp shifted right by one, `_4` returns the marker's actor if `_2` says the link is valid). Glitch candidates: none beyond K0's `validate`.

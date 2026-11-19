@@ -40,3 +40,10 @@ Specification: `presentation.toml`, `presentation_shadow.toml`, `presentation_au
   bit 0 of the territory word).
 - **[E]** `shadow::remove` clears the owner's link first and marks the shadow after, as the original (the shadow's own link
   is read before and left to `mark_for_deletion`).
+
+
+## Step K1 (wave 4a)
+
+Ported (no oracle entry yet): `subaddiefade_entrypoint_11` (`kit::fade::set_tint`), `_12` (`set_tint_components`), `subaddieaudioquick_entrypoint_1` (`new_one_shot`), `_2` (`play_one_shot`), `subaddieskeleton_entrypoint_4` (`point_buffer_of`), `func_8080078C_chbadshad` (`settles_this_frame`), `func_8080086C_chbadshad` (`cast_to_floor`), `func_8080028C_chbadshad` (`settle_on_floor`), `chbadshad_entrypoint_4` (`spawn_deferred`, `spawn`), `chbadshad_entrypoint_1` (`place_shadow`), `func_80800664_chbadshad` (`refresh`). **Not ported: `subaddievolume_entrypoint_0`** (needs the hit volumes' decoder and the matrix-stack calls, which no K0 declaration provides; out of capacity).
+
+Deviations from the plan: `new_one_shot` takes `Option<&Vec3>` (the plan's `&Vec3`), because `play_one_shot`'s position is optional (P2-10) and the original passes it on. `ShadowWorld` is declared in `shadow.rs` as a bound bundle without `DrawWorld`, which only the draw hook (not in this step) needs. `KitScripts` numbers the five scripts 0 to 3 in the plan's order (a place in the world's table, O14). Findings: **[D]** `subaddiefade_entrypoint_11` and `_12` and `subaddieaudioquick_entrypoint_2` rely on argument registers (see DECOMP_NOTES fragment).

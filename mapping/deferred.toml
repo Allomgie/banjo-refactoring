@@ -100,33 +100,3 @@ waits_for_step = ["the game's draw functions take the frame's buffers (bt_game, 
 where = "func_800A73F4 draws a frame: it calls func_800A8BD4 (bt_render::gfx::split_screen::Screen::step_to_next_pane, ported) once per player pane and, with the three cursors D_80127658, the scene (func_800E9F20, core2/1EC3810.c), the special sequence (func_800A9AA4, core2/1E831D0.c), two passes of func_800EB51C (core2/1EC3810.c), the pause menu (func_800C0984, core2/1E99980.c), func_800C0130 (core2/1E99980.c) and func_800FA508 (core2/1ED3200.c), all of which write into the frame's list, and the transitions (func_800C9358 and func_800C940C of core2/1EA1DA0.c, ported: bt_render::effects::transition_objects::TransitionPool::draw_pane_transitions and draw_main_transition); the queue of strings is drawn with func_800B7448 (core2/1E8F430.c, bt_render::sprite::print_queue::PrintState::draw_queue, ported). func_800A7840 is its one caller: it swaps the frame's buffers (FrameArenas::swap), calls it, hands the list to the scheduler (bt_platform) and clears the viewport pool's release marks (ViewportPool::clear_released_slots)"
 wave = 4
 reason = "The drawing of a frame is a sequence of calls into the game that append to the frame's list. Stubs in their place would compare an empty frame (porting guide §6.9: a callee that writes into the list cannot be a stub), so both functions wait until those callees are ported. What they need of this module is ported and verified: the buffers and their swap, the frame set-up (Screen::begin_frame, end_frame), the binding of a pane and the release marks. The two osWritebackDCache calls of func_800A73F4 (the matrices and vertices of the frame) have no counterpart in the port; the if on func_8001BD50 with func_800A7FD4 (do_tidy) in func_800A7840 is defragmentation and is dropped."
-
-[[deferred]]
-module = "bt_game::actors::framework::auto_spawn"
-tu = "overlays/su/autobaddies.c"
-functions = ["func_80800104_suautobaddies"]
-waits_for = []
-waits_for_step = ["SessionWorld::in_special_sequence (func_800A9C98) and SceneWorld::level_feature (_gclevel_entrypoint_4), trait methods that step K0-D did not declare (INTERFACE 16: bt_game::session is stage F's tail); the coordinator adds them in framework/world.rs"]
-where = "crates/bt-game-core/src/actors/framework/world.rs (SessionWorld, SceneWorld); the function belongs in auto_spawn.rs as spawn_intro_text (plan g2/autospawn_snapshot.md F127, C102)"
-wave = 4
-reason = "The intro text rule asks seven services in a chain: the cutscene queries, the progress flag 0x647, the special sequence, the intro text and the level feature 0x40. Five are declared (CutsceneWorld, ProgressWorld, UiWorld); the special sequence and the level feature are not, and step K0-g2 may not edit world.rs. The body is one chain of `if !` tests and one call; nothing else is missing."
-
-[[deferred]]
-module = "bt_game::actors::framework::auto_spawn"
-tu = "overlays/su/autobaddies.c"
-functions = ["suautobaddies_entrypoint_2"]
-waits_for = []
-waits_for_step = ["TimerWorld::call_after(&mut self, delay: f32, hook: fn(&mut Self)) (func_800C9DAC), a trait that step K0-D did not declare (its callee is bt_core::time's timed queue behind the world); the coordinator adds it in framework/world.rs"]
-where = "crates/bt-game-core/src/actors/framework/world.rs (TimerWorld); the function belongs in auto_spawn.rs as hand_over_items (plan g2/autospawn_snapshot.md F133, C108)"
-wave = 4
-reason = "The timed hand-over of the items 0x4B and 0x4C schedules itself again after 1.5 seconds. CollectiblesWorld has the item counts, but the timed call (func_800C9DAC) has no trait; step K0-g2 may not edit world.rs. The hook is the function itself (hand_over_items::<W>)."
-
-[[deferred]]
-module = "bt_game::actors::framework"
-tu = "core2/1EDB4D0.c"
-functions = ["func_80102394"]
-waits_for = []
-waits_for_step = ["ReplyRef::AnimationTable(AnimationTableRef) in bt_game_core::actors::framework::messages (stage F's file, added on main by the coordinator), wave 4a K0"]
-where = "bt_game_core::actors::framework::animation::playback (animation_table_of)"
-wave = 4
-reason = "Sends message 0x99 (func_8010108C) when the actor's presentation bit 19 is set and returns the pointer register (func_80101080), else the kind's table (func_80100368); the pointer register is a ReplyRef, which has the variant Marker only. The step K0-g1 may not edit messages.rs, so the function waits for the variant. The K0 brief names it in group 1's list; its callers (func_80101F64, func_80101FDC, func_80102424, func_8010203C, func_801021BC, func_801023E4 of the same TU) are K1's."

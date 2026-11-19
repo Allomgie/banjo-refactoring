@@ -988,6 +988,28 @@ pub fn is_collidable(framework: &Framework, actor: ActorIndex) -> bool {
     framework.markers.get(marker).packed.collidable()
 }
 
+/// Makes the actor's marker collidable (`on`) or not, and returns whether it
+/// was ( [`is_collidable`] first). The original's `set` parameter is only
+/// tested; `func_8010A570` is the call with `false` and `func_8010A590` the one
+/// with `true`.
+///
+/// # Panics
+///
+/// If the actor has no marker.
+#[doc(alias = "func_8010A5B0")]
+#[doc(alias = "func_8010A570")]
+#[doc(alias = "func_8010A590")]
+pub fn set_collidable<W: ActorWorld>(world: &mut W, actor: ActorIndex, on: bool) -> bool {
+    let was = is_collidable(world.framework(), actor);
+    let marker = marker_of_actor(world.framework(), actor);
+    world
+        .markers_mut()
+        .get_mut(marker)
+        .packed
+        .set_collidable(on);
+    was
+}
+
 /// Sets the solid bit (bit 3) of the flags of the actor's marker's prop.
 ///
 /// # Panics

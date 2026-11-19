@@ -41,7 +41,7 @@
 //!   call [`refresh_player_sense`] and read [`PlayerSense::position`].
 
 use super::super::player::PlayerSlot;
-use super::world::{ActorWorld, PlayerWorld};
+use super::world::{ActorWorld, CameraWorld, CutsceneWorld, PlayerWorld};
 use bt_core::math::geometry::{is_point_in_cylinder, is_point_in_sphere};
 use bt_core::math::vec3::Vec3;
 
@@ -155,6 +155,21 @@ impl PlayersInRange {
     pub fn found(&self) -> impl Iterator<Item = PlayerSlot> + '_ {
         let count = usize::try_from(self.count).unwrap_or(0).min(Self::ROOM);
         self.slots.iter().take(count).map(|slot| PlayerSlot(*slot))
+    }
+}
+
+/// Where the camera should look for the player: the player's position when
+/// the sense says the main player is present and no cutscene runs, else the
+/// camera's position. The cutscene is asked only when the player is present.
+#[doc(alias = "func_8010D640")]
+pub fn player_or_camera_position_in_play<W>(world: &mut W) -> Vec3
+where
+    W: ActorWorld + PlayerWorld + CutsceneWorld + CameraWorld,
+{
+    if world.framework().player_sense.present() != 0 && !world.in_cutscene() {
+        world.player_position()
+    } else {
+        world.camera_position()
     }
 }
 

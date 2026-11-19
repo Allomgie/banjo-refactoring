@@ -2,8 +2,8 @@
 //! group 3 (`navigation.md`).
 //!
 //! **Step K0-g3 ports one of the thirteen:** [`assign_territory_at`]
-//! (`subaddieDll_entrypoint_2`). The other twelve (K1 and the plan's rest)
-//! are filled by the units that port them.
+//! (`subaddieDll_entrypoint_2`); step K1 ports [`assign_territory_here`]
+//! (`subaddieDll_entrypoint_1`). The other eleven are the plan's rest.
 //!
 //! **Equivalence decisions.**
 //!
@@ -45,6 +45,17 @@ pub fn assign_territory_at<W: ActorWorld + SpatialWorld>(
         .territory
         .set_territory_volume(volume);
     true
+}
+
+/// Assigns the actor the territory at its own position
+/// ([`assign_territory_at`]).
+#[doc(alias = "subaddieDll_entrypoint_1")]
+pub fn assign_territory_here<W: ActorWorld + SpatialWorld>(
+    world: &mut W,
+    actor: ActorIndex,
+) -> bool {
+    let position = world.actors().get(actor).position;
+    assign_territory_at(world, actor, &position)
 }
 
 #[cfg(test)]

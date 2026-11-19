@@ -32,6 +32,7 @@ cases = 500
 name = "TerritoryActor"
 size = 0x74
 fields = [
+  { offset = 0x4, type = "f32[3]", name = "position", range = [-1000.0, 1000.0] },
   { offset = 0x70, type = "u32", name = "territory", special = [0, 0xFFFFFFFF, 0xFE000000, 0x01FFFFFF, 0x3F0, 0xFFFFFC0F, 0x2000000, 0x10] },
 ]
 
@@ -56,6 +57,22 @@ inputs = [
   { name = "point", type = "Point*" },
 ]
 stubs = [
-  { callee = "func_800CBC3C", args = ["ptr"], returns = "i32", value = "random" },
-  { callee = "func_800CC338", args = ["ptr", "i32", "i32"], returns = "i32", value = "random" },
+  { callee = "func_800CBC3C", args = ["Point*"], returns = "i32", value = "random" },
+  { callee = "func_800CC338", args = ["Point*", "i32", "i32"], returns = "i32", value = "random" },
+]
+
+# subaddieDll_entrypoint_1 (step K1): the territory at the actor's own
+# position; it calls subaddieDll_entrypoint_2 of the TU for real (callees = "tu")
+# with the pointer to the position inside the actor, so the stubs get that
+# reference.
+[[function]]
+original = "subaddieDll_entrypoint_1"
+rust = "assign_territory_here"
+returns = "i32"
+inputs = [
+  { name = "actor", type = "TerritoryActor*" },
+]
+stubs = [
+  { callee = "func_800CBC3C", args = ["Point*"], returns = "i32", value = "random" },
+  { callee = "func_800CC338", args = ["Point*", "i32", "i32"], returns = "i32", value = "random" },
 ]

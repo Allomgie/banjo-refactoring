@@ -152,3 +152,12 @@ cases).
   (`init_respawns`, `free_respawns`, `init_respawn_delay`, `update_respawn`).
 - The two functions of `autospawn_snapshot.md` that are blocked on world
   traits are in `actors_framework_autospawn_snapshot.md`.
+
+
+## Step K1 (wave 4a)
+
+All 21 functions ported, **none verified by the oracle** (no specification entries yet): `chbaddiesetup_entrypoint_0`, `_4`, `_5` (`DeferredCalls::push`, merged with the other copies), `chbaddiesetup_entrypoint_8` (`spawn_at_words`), `func_80107200` (`RespawnRecords::record_home`), `func_80107320` (`RespawnRecords::acquire`), `func_80106E88` (`acquire_respawn`), `func_801073F8` (`has_respawn_option`), `func_801073AC` (`announce_state`), `func_80107448`, `func_8010754C`, `func_801075E4`, `func_80107750` (`begin_wait`, `restore_home`, `begin_return`, `begin_vanish`), `func_80107070` (`set_respawn_state`), `func_80108C90` (`spawn`), `func_80108454`, `func_80108474`, `func_801084B0` (`spawn_at`, `spawn_at_point`, `spawn_at_actor`), `func_80108DC0` (`spawn_on_path`), `func_80108658`, `func_80108944` (`set_lighting_options`, `copy_lighting_options`). Unit tests: the record's home and id, the deferred queue.
+
+C lookups (machine code, because the decompiled bit-field names are ambiguous): `func_80108658` (all bit positions and the order), `func_8010754C` (the territory's group and volume copy). Both confirm the plan's C10 and C34a rows. The bit names of the bitfields in the C count from the most significant bit (`unk_74_11` is bit 20). Unnamed bits stay raw in `respawn.rs` (behaviour and lifecycle bit 24). `NodeLinks::lit_by_floor` and `lighting_mode` were added (props.md's views, missing on main).
+
+Findings: **[G, latent]** a respawn state without a table entry (panics).

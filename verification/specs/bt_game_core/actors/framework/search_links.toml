@@ -104,3 +104,24 @@ allow = ["func_80106790", "vector_at"]
 inputs = [
   { name = "link", type = "Link*" },
 ]
+
+# subaddielink_entrypoint_1 (step K1): the link tracks the marker (not NULL: with
+# NULL it calls subaddielink_entrypoint_0 of the TU, which has its own entry).
+[[function]]
+original = "subaddielink_entrypoint_1"
+rust = "TrackedActor::track"
+inputs = [
+  { name = "link", type = "Link*" },
+  { name = "marker", type = "Marker*" },
+]
+
+# subaddielink_entrypoint_4 (step K1): the tracked actor, 0 for a stale link;
+# subaddielink_entrypoint_2 of the TU runs for real.
+[[function]]
+original = "subaddielink_entrypoint_4"
+rust = "TrackedActor::actor"
+returns = "ptr"
+allow = ["func_80106790", "vector_at"]
+inputs = [
+  { name = "link", type = "Link*" },
+]

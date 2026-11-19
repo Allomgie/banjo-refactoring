@@ -281,6 +281,17 @@ pub fn actor_info<W: ActorWorld>(world: &mut W, actor: ActorIndex) -> ActorInfo<
     *world.kind_info(kind)
 }
 
+/// Whether the actor's kind has a flag ([`KindFlags::has`] of the kind's
+/// descriptor).
+///
+/// # Panics
+///
+/// If the actor has no kind (the original calls through the NULL pointer).
+#[doc(alias = "func_80102F74")]
+pub fn kind_has<W: ActorWorld>(world: &mut W, actor: ActorIndex, flag: KindFlag) -> bool {
+    actor_info(world, actor).flags.has(flag)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

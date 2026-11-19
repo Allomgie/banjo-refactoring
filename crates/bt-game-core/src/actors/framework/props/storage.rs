@@ -1,7 +1,8 @@
 //! The two prop arrays (`D_80132DB0`, `D_80132DB4`): wave 4a, group 2
 //! (`props.md` T30). **Step K0-D declares [`CubeProps`]**; **step K0-g2 adds
 //! the reading of a node prop ([`CubeProps::node`]) and `func_800E9E88`
-//! ([`CubeProps::in_range`])**; `init`, `free`, the other readers and
+//! ([`CubeProps::in_range`])**; **step K1 gives it the alias of `func_800E9EB4`,
+//! the end of the same range**; `init`, `free`, the other readers and
 //! writers and the pushes are the unit's rest.
 //!
 //! - **\[A\]** A cube's range with a first element (start not 0) holds at
@@ -72,6 +73,7 @@ impl CubeProps {
     ///
     /// If the array of cube props does not exist.
     #[doc(alias = "func_800E9E88")]
+    #[doc(alias = "func_800E9EB4")]
     pub fn in_range(&self, range: PropRange) -> impl Iterator<Item = CubePropRef> + use<> {
         assert!(self.props.is_some(), "the cube prop array exists");
         let (start, count) = if range.start == 0 {

@@ -8,7 +8,11 @@
 //! ([`Actor::set_target_yaw`]), `func_80102A04` ([`Actor::stepped_angle`]),
 //! `func_80102BF8` ([`turn_yaw`]), `func_80102CF4`
 //! ([`Actor::facing_target`]) and `func_80102D78` ([`yaw_towards`]); the other
-//! functions of the TU are later steps'.
+//! functions of the TU are later steps'. Step K1 ports `func_801027F4`
+//! ([`Actor::drawn_rotation`]), `func_8010297C`
+//! ([`Actor::set_target_yaw_randomly`]), `func_80102B2C`
+//! ([`Actor::turn_yaw_by`]), `func_80102D98` ([`turn_randomly`]) and
+//! `func_80102844` ([`turn_towards_and_animate`]).
 //!
 //! - **\[E\]** The returned static buffer of `func_801027F4` is a value in the
 //!   later port; none of the ported functions has an output pointer.
@@ -26,9 +30,12 @@
 //!   argument as the fourth of `func_800F1FF0` ([`turn_towards_damped`],
 //!   whose fourth parameter is the dead zone), see the report's deviations.
 
-use super::array::Actor;
-use super::world::{ActorWorld, EngineWorld};
+use super::animation::playback::{AnimationIndex, play_animation};
+use super::array::{Actor, ActorIndex};
+use super::world::{ActorWorld, AnimationWorld, EngineWorld};
 use bt_core::math::angle::{is_angle_within, turn_towards_damped, yaw_between_points};
+use bt_core::math::float::truncate_to_i32;
+use bt_core::math::rng::Rng;
 use bt_core::math::trig::{normalize_degrees, normalize_degrees_signed};
 use bt_core::math::vec3::Vec3;
 
@@ -110,6 +117,65 @@ impl Actor {
     pub fn facing_target(&self, tolerance: f32) -> bool {
         is_angle_within(self.rotation.y, self.target_yaw, tolerance)
     }
+
+    /// The rotation the actor is drawn with: its rotation, with the pitch
+    /// negated for a mirrored actor (components bit 31).
+    #[doc(alias = "func_801027F4")]
+    pub fn drawn_rotation(&self) -> Vec3 {
+        let mut rotation = self.rotation;
+        if self.components.is_mirrored() {
+            rotation.x = -rotation.x;
+        }
+        rotation
+    }
+
+    /// Sets the target yaw to `yaw` plus a random offset of up to the
+    /// range between the two offsets, and moves it away from `yaw` by the
+    /// minimum offset: the offset is twice the next random number's distance
+    /// from one half, times the range; the target yaw is `yaw + offset`,
+    /// plus the minimum offset for an offset of 0 or more and less it below
+    /// ([`set_target_yaw`](Self::set_target_yaw)).
+    ///
+    /// # Panics
+    ///
+    /// As [`set_target_yaw`](Self::set_target_yaw) (for a target yaw of about
+    /// 7.7e11 degrees or more).
+    #[doc(alias = "func_8010297C")]
+    pub fn set_target_yaw_randomly(
+        &mut self,
+        rng: &mut Rng,
+        yaw: f32,
+        min_offset: f32,
+        max_offset: f32,
+    ) {
+        let unit = rng.next_unit();
+        self.set_target_yaw_by_unit(unit, yaw, min_offset, max_offset);
+    }
+
+    /// The part of [`set_target_yaw_randomly`](Self::set_target_yaw_randomly)
+    /// after the random number.
+    fn set_target_yaw_by_unit(&mut self, unit: f32, yaw: f32, min_offset: f32, max_offset: f32) {
+        let offset = 2.0 * ((unit - 0.5) * (max_offset - min_offset));
+        let pushed = if offset >= 0.0 {
+            min_offset
+        } else {
+            -min_offset
+        };
+        self.set_target_yaw(pushed + (yaw + offset));
+    }
+
+    /// Turns the yaw towards the target yaw by at most `max_step` degrees
+    /// (the step is truncated to a whole number; [`stepped_angle`](Self::stepped_angle)).
+    ///
+    /// # Panics
+    ///
+    /// If `max_step` does not fit an `i32` (the console stops there, before
+    /// anything is stored), and as [`stepped_angle`](Self::stepped_angle).
+    #[doc(alias = "func_80102B2C")]
+    pub fn turn_yaw_by(&mut self, max_step: f32) {
+        let step = truncate_to_i32(max_step);
+        self.rotation.y = self.stepped_angle(self.rotation.y, self.target_yaw, step);
+    }
 }
 
 /// Turns the actor's yaw towards the yaw it turns to, damped
@@ -149,6 +215,81 @@ pub fn turn_yaw<W>(
 #[doc(alias = "func_80102D78")]
 pub fn yaw_towards(actor: &Actor, target: &Vec3) -> f32 {
     yaw_between_points(&actor.position, target)
+}
+
+/// On the frames the actor's index picks (the frame counter masked
+/// equals `value` when ANDed with the marker's number and `mask`), with the
+/// given chance, turns the target yaw randomly from the actor's current yaw
+/// ([`Actor::set_target_yaw_randomly`]). Returns whether it did.
+///
+/// The chance is drawn only when the frame test passes.
+///
+/// # Panics
+///
+/// If the actor has no marker, and as [`Actor::set_target_yaw_randomly`].
+#[doc(alias = "func_80102D98")]
+pub fn turn_randomly<W>(
+    world: &mut W,
+    actor: ActorIndex,
+    mask: u32,
+    value: u32,
+    chance: f32,
+    min_offset: f32,
+    max_offset: f32,
+) -> bool
+where
+    W: ActorWorld + EngineWorld,
+{
+    let marker = world
+        .actors()
+        .get(actor)
+        .marker
+        .expect("the actor has a marker");
+    let number = i32::from(world.markers().get(marker).stamp.number());
+    let masked = world.frame_counter().masked(number & mask as i32);
+    if masked != value as i32 {
+        return false;
+    }
+    if !world.rng_mut().chance(chance) {
+        return false;
+    }
+    let unit = world.rng_mut().next_unit();
+    let this = world.actors_mut().get_mut(actor);
+    let yaw = this.rotation.y;
+    this.set_target_yaw_by_unit(unit, yaw, min_offset, max_offset);
+    true
+}
+
+/// Turns the actor towards a point: its target yaw is the yaw to the point, its
+/// yaw turns by at most `max_step` towards it ([`Actor::turn_yaw_by`]); once it
+/// faces the target within 10 degrees, plays the animation (if there is one)
+/// and returns true.
+///
+/// # Panics
+///
+/// As [`Actor::turn_yaw_by`] and
+/// [`play_animation`].
+#[doc(alias = "func_80102844")]
+pub fn turn_towards_and_animate<W>(
+    world: &mut W,
+    actor: ActorIndex,
+    max_step: f32,
+    animation: Option<AnimationIndex>,
+    target: &Vec3,
+) -> bool
+where
+    W: AnimationWorld + EngineWorld,
+{
+    let this = world.actors_mut().get_mut(actor);
+    this.set_target_yaw(yaw_towards(this, target));
+    this.turn_yaw_by(max_step);
+    if !this.facing_target(10.0) {
+        return false;
+    }
+    if let Some(animation) = animation {
+        play_animation(world, actor, animation);
+    }
+    true
 }
 
 #[cfg(test)]
@@ -246,5 +387,70 @@ mod tests {
         assert!(actor.facing_target(4.5));
         assert!(!actor.facing_target(4.0));
         assert!(actor_with_yaw(359.0, 1.0).facing_target(3.0));
+    }
+}
+
+#[cfg(test)]
+mod k1_tests {
+    use super::*;
+
+    #[test]
+    fn a_mirrored_actor_is_drawn_with_its_pitch_negated() {
+        let mut actor = Actor {
+            rotation: Vec3 {
+                x: 10.0,
+                y: 20.0,
+                z: 30.0,
+            },
+            ..Actor::default()
+        };
+        assert_eq!(actor.drawn_rotation(), actor.rotation);
+        actor.components.set_mirrored(true);
+        assert_eq!(
+            actor.drawn_rotation(),
+            Vec3 {
+                x: -10.0,
+                y: 20.0,
+                z: 30.0
+            }
+        );
+    }
+
+    #[test]
+    fn the_random_target_yaw_adds_the_offset_and_pushes_by_the_minimum() {
+        let mut actor = Actor::default();
+        // A unit of 0.75: the offset is 2 * (0.25 * (6 - 2)) = 2.
+        actor.set_target_yaw_by_unit(0.75, 100.0, 2.0, 6.0);
+        assert_eq!(actor.target_yaw, 104.0);
+        // A unit of 0.25: the offset is -2, so the minimum is subtracted.
+        actor.set_target_yaw_by_unit(0.25, 100.0, 2.0, 6.0);
+        assert_eq!(actor.target_yaw, 96.0);
+        // An offset of exactly 0 adds the minimum.
+        actor.set_target_yaw_by_unit(0.5, 100.0, 2.0, 6.0);
+        assert_eq!(actor.target_yaw, 102.0);
+    }
+
+    #[test]
+    fn turning_by_a_step_truncates_the_step_first() {
+        let mut actor = Actor {
+            rotation: Vec3 {
+                x: 0.0,
+                y: 10.0,
+                z: 0.0,
+            },
+            target_yaw: 90.0,
+            ..Actor::default()
+        };
+        actor.turn_yaw_by(5.9);
+        assert_eq!(actor.rotation.y, 15.0);
+        actor.turn_yaw_by(0.5);
+        assert_eq!(actor.rotation.y, 15.0, "a step of 0.5 is 0");
+    }
+
+    #[test]
+    #[should_panic]
+    fn a_step_beyond_the_integer_range_stops_before_the_store() {
+        let mut actor = Actor::default();
+        actor.turn_yaw_by(3.0e9);
     }
 }

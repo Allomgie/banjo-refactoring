@@ -146,6 +146,18 @@ impl NodeLinks {
     pub fn zone_kind(self) -> u32 {
         self.0 & 3
     }
+
+    /// Bit 4: the lights of a spawned actor follow the floor
+    /// (`func_80108658`, which stores it as the actor's behaviour bit 6).
+    pub fn lit_by_floor(self) -> bool {
+        self.0 & 1 << 4 != 0
+    }
+
+    /// Bits 3 and 2: the lighting mode of a spawned actor (`func_80108658`,
+    /// which stores it as the actor's two presentation bits 7 and 6).
+    pub fn lighting_mode(self) -> u32 {
+        (self.0 >> 2) & 3
+    }
 }
 
 /// A node prop, 0x14 bytes in the original.

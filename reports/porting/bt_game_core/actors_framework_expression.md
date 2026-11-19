@@ -30,3 +30,10 @@ Specification: `verification/specs/bt_game_core/actors/framework/expression.toml
 - **[A]** The loaded model table holds at least 198 rows; `get` indexes it after the range test.
 - **[E]** `ExpressionBlock` declares the bytes only; the views of the fields are the unit's rest.
 - **[Q]** The three ROM tables' decoder (Q-g1-13) is the rest's.
+
+
+## Step K1 (wave 4a)
+
+Ported (no oracle entry yet; unit tests for the block's getters and the capacity): `suexpression_entrypoint_1` (`ExpressionModels::override_capacity`), `suexpressjoint_entrypoint_4` (`joint::apply_joint_pose`), `suexpression_entrypoint_19` (`apply_look_at`), `suexpressmorph_entrypoint_2` and `suexpression_entrypoint_11` (`morph::apply_morph`). Types and views added: `ExpressionTables`, `ExpressionWorld`, `JointBone`, `JointSigns`, `JointPreset`, `MorphRow`, `MorphPreset`, `JointBlock`, `MorphBlock` and `ExpressionBlock`'s getters.
+
+Findings: **[D]** `suexpressjoint_entrypoint_4` passes the pose row's first three floats to the translation override (`func_800E0C20`) and the second three to the rotation override (`func_800E0AFC`); the plan's T3 lists them as (rotation, translation, scale). The port keeps the order of the floats and names the triples by use (`JointPose`). **[G, latent]** a preset index outside the table (panics). `suexpression_entrypoint_11` forwards to `suexpressmorph_entrypoint_2`; both are `apply_morph`.

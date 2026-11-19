@@ -60,3 +60,14 @@ Specification: `verification/specs/bt_game_core/actors/framework/model_draw.toml
 
 - Narrowed to `bool` (no panic): the `flip` of `instance_or_model_vertices`.
 - Glitch candidate with a panic message and a DEVIATIONS row: `run_draw_mode`'s modes 3 to 15.
+
+
+## Step K1 (wave 4a)
+
+Ported (no oracle entry yet; the world-bound functions need the model renderer's stubs): `func_80103328` (`measure_model`), `func_80103BF0` (`loaded_vertices`), `func_80103C94`, `func_80103CDC`, `func_80103D00`, `func_80103D24`, `func_80103D98` (`hit_volumes_of`), `func_80103DFC` (`model_centre`), `func_80103EAC`, `func_80103EF4`, `func_80103F38` (`scaled_model_radius`, `scaled_model_height`, `sphere_centre`), `func_8010381C` (`release_resources`), `func_80103508` and `func_801039E4` (`acquire_resources`, `model_of`, together), `func_80103140` (`set_model`), `func_801032B0` (`set_model_keeping_animation`), `func_801015D0` (`standard_pre_draw`); `func_80103938` is the alias of `release_floor` (merged); `func_80103AA0` was ported by K0 (alias of `cached_model_of`) and has no new code. Declared: `ResourceWorld`, `DrawWorld` (without `DialogWorld`).
+
+C lookups (all with the machine code of `func_80103140` and `func_80103508`): the C of `func_80103140` stores `actor->unk_74 = 0`, the machine code clears only the hits-set-up bit (bit 31) and the cached radius; the prop's bit 1 is a read-modify-write. The bits tested for the instance in `func_80103508` are territory bit 24 (two buffers), bit 21 (one buffer) and presentation bits 7 to 6, as the plan says.
+
+Findings: **[G, latent]** an animation asset without a model in `func_80103508` (panics). The recursion `func_80103508` -> `func_801039E4` -> `func_80103508` is kept.
+
+**Bridge:** `release_resources`, `release_floor_record` (= `release_floor`) and `actor_model` (= `model_of`) of `PendingFramework` are **not** removed in this step.

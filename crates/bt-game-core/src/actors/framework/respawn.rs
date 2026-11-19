@@ -18,6 +18,15 @@
 //! - [`respawn_delay`] (`func_80107A80`): the wait before an actor of the
 //!   level respawns.
 //!
+//! Ported here (step K1): [`RespawnRecords::record_home`] and [`record_home`]
+//! (`func_80107200`), [`RespawnRecords::acquire`] (`func_80107320`),
+//! [`acquire_respawn`] (`func_80106E88`), [`has_respawn_option`]
+//! (`func_801073F8`), `announce_state` (`func_801073AC`), `begin_wait`
+//! (`func_80107448`), `restore_home` (`func_8010754C`), `begin_return`
+//! (`func_801075E4`), `begin_vanish` (`func_80107750`) and
+//! [`set_respawn_state`] (`func_80107070`). The two updates the plan names
+//! `update_return` and `update_relocation`, and the burst, are the rest's.
+//!
 //! Equivalence decisions:
 //!
 //! - **\[E\]** The pool is `Option<FreeListPool<RespawnRecord>>`
@@ -42,12 +51,23 @@
 //!   `acquire` handed out; nothing else writes the id bits of an actor's
 //!   components word.
 
+use super::animation::playback::{AnimationIndex, play_animation};
 use super::array::{Actor, ActorIndex};
-use super::kind::actor_info;
-use super::kit::audio::SoundDesc;
-use super::world::{ActorWorld, Framework};
+use super::body::sync_marker_rotation;
+use super::components::RespawnId;
+use super::flags::FadeState;
+use super::floor::invalidate_floor;
+use super::kind::{KindFlag, actor_info};
+use super::kit::audio::{SoundDesc, play_one_shot};
+use super::markers::{clear_prop_flag, set_collidable};
+use super::messages::{Message, send_message};
+use super::world::{
+    ActorWorld, AnimationWorld, EngineWorld, Framework, ManagerWorld, PendingFramework, SoundWorld,
+    SpatialWorld, TriggerWorld,
+};
 use bt_core::collections::FreeListPool;
-use bt_core::math::vec3::ShortVec3;
+use bt_core::math::float::truncate_to_i32;
+use bt_core::math::vec3::{ShortVec3, float_to_short, short_to_float};
 
 /// The slots the pool starts with (`freelist_new(0x18, 0xC)`); the pool
 /// grows.
@@ -306,6 +326,351 @@ pub fn respawn_delay(level: u8) -> f32 {
         25 => 14.0,
         _ => 30.0,
     }
+}
+
+impl RespawnRecords {
+    /// Stores the actor's home in its record: the position (each component
+    /// converted to whole units and stored before the next), the territory
+    /// (the group and the volume, as the actor stores them), the yaw
+    /// (truncated, then its low 16 bits), and clears the state and the timer.
+    /// An actor without a record is left as it is.
+    ///
+    /// The order is the original's: a stop in a conversion leaves the fields
+    /// stored before it (the position's `y`: the new `x` is stored; the yaw: the
+    /// new home and territory are stored, the old state and timer stay).
+    ///
+    /// # Panics
+    ///
+    /// If a component of the position or the yaw does not fit an `i32` (the
+    /// console stops there), and as [`of_actor_mut`](Self::of_actor_mut).
+    #[doc(alias = "func_80107200")]
+    pub fn record_home(&mut self, actor: &Actor) {
+        let Some(record) = self.of_actor_mut(actor) else {
+            return;
+        };
+        float_to_short(&mut record.home, &actor.position);
+        let territory = actor.territory.0;
+        record.home_territory.set_volume((territory >> 4) & 0x3F);
+        record.home_territory.set_group(territory >> 25);
+        record.home_yaw = truncate_to_i32(actor.rotation.y) as i16;
+        record.state = RespawnState::ALIVE;
+        record.timer = 0.0;
+    }
+
+    /// Takes a record from the pool for the actor: cleared, its id stored in
+    /// the actor's components (the low ten bits of the slot), its home
+    /// recorded ([`record_home`](Self::record_home)). Returns the slot.
+    ///
+    /// # Panics
+    ///
+    /// If the pool does not exist, and as [`record_home`](Self::record_home).
+    #[doc(alias = "func_80107320")]
+    pub fn acquire(&mut self, actor: &mut Actor) -> RespawnId {
+        let pool = self.pool.as_mut().expect("the respawn pool exists");
+        let (slot, record) = pool.take_slot();
+        *record = RespawnRecord::default();
+        let id = RespawnId::from_raw(slot as u16).expect("a taken slot is never the head");
+        actor.components.set_respawn_record(Some(id));
+        self.record_home(actor);
+        id
+    }
+}
+
+/// Stores the actor's home in its record ([`RespawnRecords::record_home`]).
+///
+/// # Panics
+///
+/// As [`RespawnRecords::record_home`].
+#[doc(alias = "func_80107200")]
+pub fn record_home(framework: &mut Framework, actor: ActorIndex) {
+    framework.respawns.record_home(framework.actors.get(actor));
+}
+
+/// Gives the actor a respawn record, if its kind has a respawn table and the
+/// actor a placement number ([`RespawnRecords::acquire`]); `None` otherwise.
+///
+/// # Panics
+///
+/// If the actor has no kind, and as [`RespawnRecords::acquire`].
+#[doc(alias = "func_80106E88")]
+pub fn acquire_respawn<W: ActorWorld>(world: &mut W, actor: ActorIndex) -> Option<RespawnId> {
+    let wants = actor_info(world, actor).respawn.is_some()
+        && world.actors().get(actor).ids.placement() != 0;
+    if !wants {
+        return None;
+    }
+    let framework = world.framework_mut();
+    Some(framework.respawns.acquire(framework.actors.get_mut(actor)))
+}
+
+/// The entry of the actor's respawn table for a state: the animation the
+/// state plays and its options.
+///
+/// # Panics
+///
+/// If the actor has no kind or its kind no respawn table (the original reads
+/// through NULL), and for a state without an entry ("respawn state N has no
+/// table entry").
+fn respawn_entry<W: ActorWorld>(world: &mut W, actor: ActorIndex, state: i32) -> RespawnEntry {
+    let table = respawn_table(world, actor).expect("the kind of a respawning actor has a table");
+    usize::try_from(state)
+        .ok()
+        .and_then(|state| world.framework().respawns.tables[usize::from(table.0)].get(state))
+        .copied()
+        .unwrap_or_else(|| panic!("respawn state {state} has no table entry"))
+}
+
+/// Whether the actor's respawn table has an option for a state.
+///
+/// # Panics
+///
+/// As `respawn_entry`.
+#[doc(alias = "func_801073F8")]
+pub fn has_respawn_option<W: ActorWorld>(
+    world: &mut W,
+    actor: ActorIndex,
+    state: RespawnState,
+    option: RespawnOptions,
+) -> bool {
+    respawn_entry(world, actor, i32::from(state.0))
+        .options
+        .has(option)
+}
+
+/// Plays the state's animation and tells the actor its respawn state
+/// ([`Message::RESPAWN_STATE`]).
+///
+/// # Panics
+///
+/// As `respawn_entry`.
+#[doc(alias = "func_801073AC")]
+fn announce_state<W>(world: &mut W, actor: ActorIndex, state: RespawnState)
+where
+    W: AnimationWorld + EngineWorld,
+{
+    let entry = respawn_entry(world, actor, i32::from(state.0));
+    play_animation(
+        world,
+        actor,
+        AnimationIndex(i32::from(entry.animation) as u32),
+    );
+    send_message(world, actor, Message::RESPAWN_STATE, i32::from(state.0));
+}
+
+/// Restores the actor's home from its record: the position, the territory
+/// (group and volume), the yaw; then moves the marker to the actor.
+///
+/// # Panics
+///
+/// If the actor has no record or marker.
+#[doc(alias = "func_8010754C")]
+fn restore_home<W>(world: &mut W, actor: ActorIndex)
+where
+    W: ActorWorld + PendingFramework + SpatialWorld + TriggerWorld + EngineWorld,
+{
+    let framework = world.framework_mut();
+    let record = *framework
+        .respawns
+        .of_actor(framework.actors.get(actor))
+        .expect("an actor that restores its home has a record");
+    let this = framework.actors.get_mut(actor);
+    short_to_float(&mut this.position, &record.home);
+    this.territory
+        .set_territory_volume((record.home_territory.volume() & 0x3F) as i32 - 1);
+    this.territory
+        .set_territory_group((record.home_territory.group() & 0x7F) as i32 - 1);
+    this.rotation.y = f32::from(record.home_yaw);
+    sync_marker_rotation(world, actor);
+}
+
+/// Clears the bit of a flag word.
+fn clear_bit(word: &mut u32, bit: u32) {
+    *word &= !(1 << bit);
+}
+
+/// The record of the actor, to change it.
+///
+/// # Panics
+///
+/// If the actor has no record.
+fn record_of(framework: &mut Framework, actor: ActorIndex) -> &mut RespawnRecord {
+    framework
+        .respawns
+        .of_actor_mut(framework.actors.get(actor))
+        .expect("an actor in the respawn cycle has a record")
+}
+
+/// Starts the wait: unless the state keeps the actor present, its shadow, its
+/// blob-shadow bit and its drawn bit are cleared; the actor's flags that
+/// show it (the lifecycle, the territory, the fade) are cleared; it stops
+/// colliding and is made invalid for the floor; the home is restored; the
+/// three health counters are 99; and the timer is the level's respawn delay.
+///
+/// # Panics
+///
+/// As `respawn_entry`, [`restore_home`] and [`respawn_delay`].
+#[doc(alias = "func_80107448")]
+fn begin_wait<W>(world: &mut W, actor: ActorIndex)
+where
+    W: AnimationWorld + EngineWorld + ManagerWorld + PendingFramework + SpatialWorld + TriggerWorld,
+{
+    if !has_respawn_option(
+        world,
+        actor,
+        RespawnState::WAITING,
+        RespawnOptions::KEEPS_PRESENCE,
+    ) {
+        let this = world.actors_mut().get_mut(actor);
+        this.behaviour.set_has_blob_shadow(false);
+        this.lifecycle.set_shadow_on_floor(false);
+        this.activity.set_drawn_this_frame(false);
+    }
+    {
+        let this = world.actors_mut().get_mut(actor);
+        clear_bit(&mut this.behaviour.0, 24);
+        clear_bit(&mut this.lifecycle.0, 24);
+        this.presentation.set_fade_state(FadeState::None);
+        this.lifecycle.set_blocks_routes(false);
+        this.lifecycle.set_chases(false);
+        this.territory.0 &= !(1 << 16);
+    }
+    set_collidable(world, actor, false);
+    clear_prop_flag(world, actor);
+    invalidate_floor(world.framework_mut(), actor);
+    restore_home(world, actor);
+    world.actors_mut().get_mut(actor).health = [99; 3];
+    let level = world.current_level().0;
+    record_of(world.framework_mut(), actor).timer = respawn_delay(level);
+}
+
+/// Starts the return: restores the home; unless the state keeps the actor
+/// present, starts the fade in, shows the actor and gives it its blob
+/// shadow as its kind says, and the timer is 0 (else 1.8); the actor's
+/// flags that follow its kind's are set from the descriptor, the collision
+/// filter gets bit 19, the burst's cursor is 0, and unless the return has no
+/// burst the return's sound is played.
+///
+/// # Panics
+///
+/// As `respawn_entry` and [`restore_home`].
+#[doc(alias = "func_801075E4")]
+fn begin_return<W>(world: &mut W, actor: ActorIndex)
+where
+    W: AnimationWorld + EngineWorld + PendingFramework + SoundWorld + SpatialWorld + TriggerWorld,
+{
+    let info = actor_info(world, actor);
+    restore_home(world, actor);
+    let present = has_respawn_option(
+        world,
+        actor,
+        RespawnState::WAITING,
+        RespawnOptions::KEEPS_PRESENCE,
+    );
+    let timer = if present {
+        1.8
+    } else {
+        let this = world.actors_mut().get_mut(actor);
+        this.start_fade_in();
+        this.lifecycle.set_visible(true);
+        this.behaviour.set_has_blob_shadow(info.shadow_scale != 0.0);
+        0.0
+    };
+    record_of(world.framework_mut(), actor).timer = timer;
+    let second = |bit: u32| info.flags.has(KindFlag(0x8000_0000 | bit));
+    {
+        let this = world.actors_mut().get_mut(actor);
+        this.lifecycle.set_blocks_routes(second(4));
+        this.lifecycle.set_chases(second(8));
+        this.collision_filter |= 0x8_0000;
+        this.territory.0 = (this.territory.0 & !(1 << 16)) | u32::from(second(0x1000)) << 16;
+    }
+    record_of(world.framework_mut(), actor).burst_cursor = 0;
+    if !has_respawn_option(
+        world,
+        actor,
+        RespawnState::RETURNING,
+        RespawnOptions::NO_BURST,
+    ) {
+        let position = world.actors().get(actor).position;
+        let sound = world.framework().respawns.data.return_sound;
+        play_one_shot(world, actor, Some(&position), sound);
+    }
+}
+
+/// Starts the vanish: the fade out, and the actor stops colliding.
+#[doc(alias = "func_80107750")]
+fn begin_vanish<W: ActorWorld + PendingFramework>(world: &mut W, actor: ActorIndex) {
+    world.actors_mut().get_mut(actor).start_fade_out();
+    set_collidable(world, actor, false);
+    clear_prop_flag(world, actor);
+}
+
+/// Changes the respawn state of the actor, with what the state does: an actor
+/// whose record is in the state already stays as it is. Returns false without
+/// a record, true otherwise. Every state sets the active bit
+/// the table's `STAYS_ACTIVE` option says (state 0 sets it unconditionally),
+/// plays the vanish sound (state 1) and begins its phase; at the end the
+/// state's animation is played, the actor is told its state and the record
+/// holds it.
+///
+/// # Panics
+///
+/// For a state without a table entry, and as the phases do.
+#[doc(alias = "func_80107070")]
+pub fn set_respawn_state<W>(world: &mut W, actor: ActorIndex, state: RespawnState) -> bool
+where
+    W: AnimationWorld
+        + EngineWorld
+        + ManagerWorld
+        + PendingFramework
+        + SoundWorld
+        + SpatialWorld
+        + TriggerWorld,
+{
+    let framework = world.framework();
+    let Some(record) = framework.respawns.of_actor(framework.actors.get(actor)) else {
+        return false;
+    };
+    if record.state == state {
+        return true;
+    }
+    let stays_active =
+        |world: &mut W| has_respawn_option(world, actor, state, RespawnOptions::STAYS_ACTIVE);
+    match state.0 {
+        0 => world.actors_mut().get_mut(actor).set_active(true),
+        1 => {
+            let position = world.actors().get(actor).position;
+            let sound = world.framework().respawns.data.vanish_sound;
+            play_one_shot(world, actor, Some(&position), sound);
+            if !stays_active(world) {
+                world.actors_mut().get_mut(actor).set_active(false);
+            }
+            begin_vanish(world, actor);
+        }
+        2 => {
+            if !stays_active(world) {
+                world.actors_mut().get_mut(actor).set_active(false);
+            }
+            begin_vanish(world, actor);
+        }
+        3 => {
+            if !stays_active(world) {
+                world.actors_mut().get_mut(actor).set_active(false);
+            }
+            begin_wait(world, actor);
+        }
+        4 => {
+            if !stays_active(world) {
+                world.actors_mut().get_mut(actor).set_active(false);
+            }
+            restore_home(world, actor);
+            begin_return(world, actor);
+        }
+        _ => {}
+    }
+    announce_state(world, actor, state);
+    record_of(world.framework_mut(), actor).state = state;
+    true
 }
 
 #[cfg(test)]
@@ -569,5 +934,85 @@ mod tests {
         for level in (0..15).chain(27..=255) {
             assert_eq!(respawn_delay(level), 30.0, "level {level}");
         }
+    }
+}
+
+#[cfg(test)]
+mod k1_tests {
+    use super::*;
+
+    use crate::actors::framework::array::Actors;
+    use bt_core::math::vec3::Vec3;
+
+    fn framework_with_pool() -> Framework {
+        let mut framework = Framework::default();
+        framework.respawns.pool = Some(FreeListPool::new(3));
+        framework.actors = Actors::from_actors(vec![Actor::default()]);
+        framework
+    }
+
+    #[test]
+    fn acquiring_a_record_stores_its_id_and_the_home() {
+        let mut framework = framework_with_pool();
+        let actor = framework.actors.get_mut(ActorIndex(0));
+        actor.position = Vec3 {
+            x: 10.5,
+            y: -3.2,
+            z: 7.0,
+        };
+        actor.rotation.y = 123.9;
+        actor.territory.0 = (5 << 25) | (9 << 4);
+        let id = framework
+            .respawns
+            .acquire(framework.actors.get_mut(ActorIndex(0)));
+        assert_eq!(id.0.get(), 1);
+        let this = framework.actors.get(ActorIndex(0));
+        assert_eq!(this.components.respawn_record(), Some(id));
+        let record = framework.respawns.of_actor(this).expect("a record");
+        assert_eq!(record.home, ShortVec3 { x: 10, y: -3, z: 7 });
+        assert_eq!(record.home_yaw, 123);
+        assert_eq!(record.home_territory.group(), 5);
+        assert_eq!(record.home_territory.volume(), 9);
+        assert_eq!((record.state, record.timer), (RespawnState::ALIVE, 0.0));
+    }
+
+    #[test]
+    fn recording_the_home_of_an_actor_without_a_record_changes_nothing() {
+        let mut framework = framework_with_pool();
+        record_home(&mut framework, ActorIndex(0));
+        assert_eq!(framework.respawns, framework_with_pool().respawns);
+    }
+
+    #[test]
+    fn a_stop_in_the_yaw_keeps_the_home_and_the_old_state() {
+        let mut framework = framework_with_pool();
+        framework
+            .respawns
+            .acquire(framework.actors.get_mut(ActorIndex(0)));
+        let id = framework.actors.get(ActorIndex(0)).floor;
+        assert!(id.is_none());
+        let record = framework
+            .respawns
+            .of_actor_mut(framework.actors.get(ActorIndex(0)))
+            .unwrap();
+        record.state = RespawnState::WAITING;
+        record.timer = 2.0;
+        let actor = framework.actors.get_mut(ActorIndex(0));
+        actor.position = Vec3 {
+            x: 4.0,
+            y: 5.0,
+            z: 6.0,
+        };
+        actor.rotation.y = f32::NAN;
+        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            record_home(&mut framework, ActorIndex(0));
+        }));
+        assert!(result.is_err());
+        let record = framework
+            .respawns
+            .of_actor(framework.actors.get(ActorIndex(0)))
+            .unwrap();
+        assert_eq!(record.home, ShortVec3 { x: 4, y: 5, z: 6 });
+        assert_eq!((record.state, record.timer), (RespawnState::WAITING, 2.0));
     }
 }

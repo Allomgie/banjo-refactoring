@@ -53,6 +53,14 @@ fields = [
 
 # ---- state ----
 
+# The place a position is written to (func_8010D640's argument).
+[[layout]]
+name = "Destination"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "f32[3]", name = "position", range = [-1000.0, 1000.0] },
+]
+
 [[state]]
 name = "player_sense"
 global = "D_80136F50"
@@ -116,4 +124,20 @@ rust = "PlayerSense::position"
 allow = ["func_800EE7F8"]
 inputs = [
   { name = "dest", type = "f32[3]", range = [-1000.0, 1000.0] },
+]
+
+# func_8010D640 (step K1): the player's position when the sense says the main
+# player is present and no cutscene runs, else the camera's. func_8010D23C
+# runs for real. The destination is an object so that the stubs' out argument
+# is a reference both sides log.
+[[function]]
+original = "func_8010D640"
+rust = "player_or_camera_position_in_play"
+inputs = [
+  { name = "dest", type = "Destination*" },
+]
+stubs = [
+  { callee = "func_800DB9B0", returns = "i32", value = "random" },
+  { callee = "func_8008FE68", args = [{ out = "f32[3]", range = [-1000.0, 1000.0] }] },
+  { callee = "func_800E3980", args = [{ out = "f32[3]", range = [-1000.0, 1000.0] }] },
 ]

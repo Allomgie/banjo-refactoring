@@ -1,9 +1,13 @@
 //! The pool of the actors' animation controllers (`core2/1EDDA60.c`,
-//! `animation.md` C1 to C9, F1 to F11). Step K0-g1 ports the lookup by id
-//! (`func_80104200`) and the acquisition (`func_80104268`); the rest of the
-//! pool (its set-up, free and release, `func_80104170`, `func_801041A0`,
-//! `func_801042D8`, `func_80104328`, the actor's controller
-//! `func_80104248`, `func_801042B8`) belongs to later steps.
+//! `animation.md` C1 to C9, F1 to F11). Step K0-g1 ported the lookup by id
+//! (`func_80104200`) and the acquisition (`func_80104268`); step K1 ports the
+//! actor's controller (`func_80104248`, [`ActorAnimations::of_actor`]), the
+//! acquisition and the release for an actor (`func_801042B8`,
+//! [`acquire_animation`]; `func_80104328`, [`release_animation`]) and the
+//! release of a handle (`func_801042D8`, [`release_controller`]), and the two
+//! helpers the plan adds ([`with_controller`], F10, and [`update_animation`],
+//! F11, the manager's per-frame call). The set-up and the freeing of the pool
+//! (`func_80104170`, `func_801041A0`) belong to the rest of the plan.
 //!
 //! - **\[E\]** The original's pool is a free list of controllers (the
 //!   global `D_80136E70`); an actor holds the index of its slot
@@ -17,11 +21,13 @@
 //! - **\[A\]** The original reads and writes past the pool for an id beyond
 //!   its capacity; the port panics.
 
+use crate::actors::framework::array::{Actor, ActorIndex};
 use crate::actors::framework::components::AnimationId;
+use crate::actors::framework::world::{AnimationWorld, EngineWorld};
 use bt_assets::anim::AnimationSettings;
 use bt_core::collections::FreeListPool;
 use bt_render::animation::pose_cache::PoseCache;
-use bt_render::animation::{AnimationEvaluator, controller::AnimationController};
+use bt_render::animation::{AnimationEvaluator, ControllerTiming, controller::AnimationController};
 
 /// The pool of the actors' animation controllers (T14 of the interface
 /// plan). The state depends on the world's type (a controller evaluates
@@ -109,6 +115,162 @@ impl<W: AnimationEvaluator> ActorAnimations<W> {
         let (index, slot) = pool.take_slot();
         *slot = Some(AnimationController::new(cache, settings));
         AnimationId::from_raw(index as u16).expect("a taken slot is never the head of the chain")
+    }
+
+    /// The actor's controller: the controller of the handle at actor +0x8C.
+    ///
+    /// # Panics
+    ///
+    /// As [`get`](Self::get).
+    #[doc(alias = "func_80104248")]
+    pub fn of_actor(&self, actor: &Actor) -> Option<&AnimationController<W>> {
+        self.get(actor.animation)
+    }
+
+    /// The actor's controller, to change it. As [`of_actor`](Self::of_actor).
+    ///
+    /// # Panics
+    ///
+    /// As [`get`](Self::get).
+    #[doc(alias = "func_80104248")]
+    pub fn of_actor_mut(&mut self, actor: &Actor) -> Option<&mut AnimationController<W>> {
+        self.get_mut(actor.animation)
+    }
+
+    /// Takes the controller of an id out of its slot (the slot stays on its
+    /// chain); the controller of a handle whose slot holds none, and no id,
+    /// give `None`.
+    ///
+    /// # Panics
+    ///
+    /// As [`get`](Self::get).
+    fn take(&mut self, id: Option<AnimationId>) -> Option<AnimationController<W>> {
+        let id = id?;
+        let pool = self.pool.as_mut().expect("the animation pool exists");
+        check_in_pool(id, pool.slots.len());
+        pool.at_mut(i32::from(id.0.get())).take()
+    }
+}
+
+/// Runs `call` with the controller of an id, the pose cache and the world:
+/// the three come apart for the call, because a controller call that
+/// evaluates needs the world as its evaluator while the controller and the
+/// cache are inside it (F10, the plan's only place where a controller
+/// leaves the pool). The controller and the cache go back before the result
+/// is returned.
+///
+/// # Panics
+///
+/// If the id has no controller in its slot, or as
+/// [`ActorAnimations::get`].
+pub fn with_controller<W, R>(
+    world: &mut W,
+    id: AnimationId,
+    call: impl FnOnce(&mut AnimationController<W>, &mut PoseCache, &mut W) -> R,
+) -> R
+where
+    W: AnimationWorld + EngineWorld,
+{
+    let mut controller = world
+        .animations_mut()
+        .take(Some(id))
+        .expect("the controller of the handle is in its slot");
+    let mut cache = std::mem::take(world.pose_cache_mut());
+    let result = call(&mut controller, &mut cache, world);
+    *world.pose_cache_mut() = cache;
+    *world
+        .animations_mut()
+        .pool
+        .as_mut()
+        .expect("the animation pool exists")
+        .at_mut(i32::from(id.0.get())) = Some(controller);
+    result
+}
+
+/// Gives the actor a controller: takes a slot of the pool, sets a new
+/// controller up in it and stores its handle in the actor (+0x8C). The
+/// caller reaches the controller through the actor ([`ActorAnimations::of_actor`]).
+///
+/// # Panics
+///
+/// If the pool does not exist ([`ActorAnimations::acquire`]).
+#[doc(alias = "func_801042B8")]
+pub fn acquire_animation<W>(world: &mut W, actor: ActorIndex)
+where
+    W: AnimationWorld + EngineWorld,
+{
+    let settings = *world.animation_settings();
+    let mut cache = std::mem::take(world.pose_cache_mut());
+    let id = world.animations_mut().acquire(&mut cache, &settings);
+    *world.pose_cache_mut() = cache;
+    world.actors_mut().get_mut(actor).animation = Some(id);
+}
+
+/// Releases the controller of a handle: gives its pose slots back, puts its
+/// slot on the front of the free chain. No handle: nothing happens. The
+/// caller clears its copy of the handle.
+///
+/// \[E\] The original makes the controller's pose slots free through the
+/// controller's address; a slot of the pool that holds no controller is
+/// not a case the callers produce (their handles come from
+/// [`ActorAnimations::acquire`]), the port still puts it on the chain, as the
+/// original does for every handle that is not 0.
+///
+/// # Panics
+///
+/// As [`ActorAnimations::get`].
+#[doc(alias = "func_801042D8")]
+pub fn release_controller<W>(world: &mut W, id: Option<AnimationId>)
+where
+    W: AnimationWorld + EngineWorld,
+{
+    let Some(handle) = id else { return };
+    if let Some(controller) = world.animations_mut().take(id) {
+        let mut cache = std::mem::take(world.pose_cache_mut());
+        controller.free(&mut cache, world);
+        *world.pose_cache_mut() = cache;
+    }
+    world
+        .animations_mut()
+        .pool
+        .as_mut()
+        .expect("the animation pool exists")
+        .erase(i32::from(handle.0.get()));
+}
+
+/// Releases the actor's controller and clears the actor's handle. An actor
+/// without a controller is left as it is.
+///
+/// # Panics
+///
+/// As [`ActorAnimations::get`].
+#[doc(alias = "func_80104328")]
+pub fn release_animation<W>(world: &mut W, actor: ActorIndex)
+where
+    W: AnimationWorld + EngineWorld,
+{
+    let id = world.actors().get(actor).animation;
+    release_controller(world, id);
+    if id.is_some() {
+        world.actors_mut().get_mut(actor).animation = None;
+    }
+}
+
+/// The per-frame update of the actor's controller (the manager's inline call
+/// of `func_8008ADE4`, which the stage F bridge named `update_animation`):
+/// the timer moves as the playback type says, in the controller's timing
+/// mode. An actor without a controller is left as it is.
+///
+/// # Panics
+///
+/// If the actor's handle has no controller in its slot, or as
+/// [`ActorAnimations::get`].
+pub fn update_animation<W>(world: &mut W, actor: ActorIndex)
+where
+    W: AnimationWorld + EngineWorld + ControllerTiming,
+{
+    if let Some(id) = world.actors().get(actor).animation {
+        with_controller(world, id, |controller, _, timing| controller.update(timing));
     }
 }
 

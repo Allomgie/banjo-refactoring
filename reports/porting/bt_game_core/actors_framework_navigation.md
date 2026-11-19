@@ -42,3 +42,12 @@ None.
 
 - **[E]** The group and the volume go through `TerritoryFlags::set_territory_group` and `set_territory_volume` (K0-D's views, which wrap in their fields), and the read-back through `territory_group` and `has_territory`.
 - **[A]** The two territory queries are `world::spatial`'s (4b), stubs here; the oracle draws their results from the special values of both fields.
+
+
+## Step K1 (wave 4a)
+
+| Original | Rust | Cases | Mismatches | Notes |
+|---|---|---|---|---|
+| `subaddieDll_entrypoint_1` | `kit::util::assign_territory_here` | 500 | 0 | the point is the actor's own position (+4); `subaddieDll_entrypoint_2` of the TU runs for real, the stubs get the reference to the position inside the actor |
+
+Deviations from the plan: none. C lookups: none. Glitch candidates: none. Mutation: see the final report (targets `nav`).

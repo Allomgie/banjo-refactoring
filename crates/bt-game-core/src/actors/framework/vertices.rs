@@ -1,10 +1,11 @@
 //! The vertex lists of an actor's model (`core2/1EDCA30.c`): wave 4a, group 1
 //! (`model_draw.md`, §6: `vertices_of`, `vertices_for` and their neighbours).
 //!
-//! Step K0-g1 ports `func_80103B24` ([`instance_or_model_vertices`]). The
-//! plan makes it private; it has no caller until the next step, and the oracle
-//! needs an entry point, so it is public until then (see the report's
-//! deviations).
+//! Step K0-g1 ported `func_80103B24` ([`instance_or_model_vertices`]; public
+//! so that the oracle has an entry point). Step K1 ports `func_80103BF0`
+//! ([`loaded_vertices`]), `func_80103C94` ([`vertices_of`]), `func_80103CDC`
+//! ([`vertices_for`]), `func_80103D00` ([`other_vertices_for`]) and
+//! `func_80103D24` ([`other_vertices_of`]).
 //!
 //! - **\[E\]** The `flip` argument of the original is an `int` whose value is
 //!   exclusive-or'ed with the actor's current buffer bit; its callers pass 0
@@ -12,6 +13,7 @@
 //!   in `core2/1EDCA30.c`).
 
 use super::array::ActorIndex;
+use super::model::model_asset_of;
 use super::world::{ActorWorld, AssetRef, ModelRenderWorld, ModelWorld, VertexBufferRef};
 
 /// The vertex list an actor is drawn from: the buffer of its vertex instance
@@ -39,4 +41,93 @@ where
         return world.instance_buffer(instance, 0);
     }
     Some(world.model_vertices(model))
+}
+
+/// As [`instance_or_model_vertices`], with the model loaded when none is
+/// given, and without the test of the instance for none: with two buffers
+/// the instance's buffer in use (or the other), with a single buffer its
+/// first, else the model's list. `None` without a model.
+///
+/// # Panics
+///
+/// If the actor has no marker (the original reads through the NULL pointer).
+#[doc(alias = "func_80103BF0")]
+pub fn loaded_vertices<W>(
+    world: &mut W,
+    actor: ActorIndex,
+    other_buffer: bool,
+    model: Option<AssetRef>,
+) -> Option<VertexBufferRef>
+where
+    W: ActorWorld + ModelWorld + ModelRenderWorld,
+{
+    let model = match model {
+        Some(model) => model,
+        None => {
+            let marker = world
+                .actors()
+                .get(actor)
+                .marker
+                .expect("the actor has a marker");
+            model_asset_of(world, marker)?
+        }
+    };
+    let this = world.actors().get(actor);
+    let (instance, territory) = (this.vertex_instance, this.territory);
+    if territory.alternates() {
+        let buffer = territory.current_buffer() ^ u32::from(other_buffer);
+        return world.instance_buffer(instance, buffer);
+    }
+    if territory.has_single_buffer() {
+        return world.instance_buffer(instance, 0);
+    }
+    Some(world.model_vertices(model))
+}
+
+/// The vertex list the actor is drawn from, the model loaded
+/// ([`loaded_vertices`], the buffer in use).
+#[doc(alias = "func_80103C94")]
+pub fn vertices_of<W>(world: &mut W, actor: ActorIndex) -> Option<VertexBufferRef>
+where
+    W: ActorWorld + ModelWorld + ModelRenderWorld,
+{
+    loaded_vertices(world, actor, false, None)
+}
+
+/// The other buffer of the actor's vertex instance, the model loaded
+/// ([`loaded_vertices`]).
+#[doc(alias = "func_80103D24")]
+pub fn other_vertices_of<W>(world: &mut W, actor: ActorIndex) -> Option<VertexBufferRef>
+where
+    W: ActorWorld + ModelWorld + ModelRenderWorld,
+{
+    loaded_vertices(world, actor, true, None)
+}
+
+/// The vertex list of a given model the actor is drawn from
+/// ([`instance_or_model_vertices`], the buffer in use).
+#[doc(alias = "func_80103CDC")]
+pub fn vertices_for<W>(
+    world: &mut W,
+    actor: ActorIndex,
+    model: Option<AssetRef>,
+) -> Option<VertexBufferRef>
+where
+    W: ActorWorld + ModelWorld + ModelRenderWorld,
+{
+    instance_or_model_vertices(world, actor, false, model)
+}
+
+/// The other buffer of the actor's vertex instance for a given model
+/// ([`instance_or_model_vertices`]).
+#[doc(alias = "func_80103D00")]
+pub fn other_vertices_for<W>(
+    world: &mut W,
+    actor: ActorIndex,
+    model: Option<AssetRef>,
+) -> Option<VertexBufferRef>
+where
+    W: ActorWorld + ModelWorld + ModelRenderWorld,
+{
+    instance_or_model_vertices(world, actor, true, model)
 }

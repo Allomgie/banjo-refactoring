@@ -6,8 +6,10 @@
 //!
 //! **Step K0-g3 ports two of the six:** [`TrackedActor::clear`]
 //! (`subaddielink_entrypoint_0`) and [`TrackedActor::validate`]
-//! (`subaddielink_entrypoint_2`). `track`, `rebind`, `actor` and `copy_to`
-//! (entry points 1, 3, 4 and 5) are K1 and the plan's rest.
+//! (`subaddielink_entrypoint_2`). **Step K1 ports** [`TrackedActor::track`]
+//! (`subaddielink_entrypoint_1`) and [`TrackedActor::actor`]
+//! (`subaddielink_entrypoint_4`); `rebind` and `copy_to` (entry points 3 and
+//! 5) are the plan's rest.
 //!
 //! **Equivalence decisions.**
 //!
@@ -25,6 +27,7 @@
 //!   the marker is freed with its actor), so the panic is unreachable in
 //!   play.
 
+use crate::actors::framework::array::ActorIndex;
 use crate::actors::framework::markers::MarkerId;
 use crate::actors::framework::world::Framework;
 
@@ -58,6 +61,35 @@ impl TrackedActor {
     /// If the marker's number matches and the actor array does not exist or
     /// does not hold the index the marker stores (a glitch candidate, see
     /// the module's documentation).
+    /// Tracks the actor of a marker: the marker and its running number (the
+    /// marker's stamp without its lowest bit); no marker clears the link.
+    #[doc(alias = "subaddielink_entrypoint_1")]
+    pub fn track(&mut self, framework: &Framework, marker: Option<MarkerId>) {
+        match marker {
+            Some(marker) => {
+                self.marker = Some(marker);
+                self.number = i32::from(framework.markers.get(marker).stamp.number());
+            }
+            None => self.clear(),
+        }
+    }
+
+    /// The tracked actor: the actor of the marker if the link is still valid
+    /// ([`validate`](Self::validate), which clears a stale link); `None`
+    /// otherwise.
+    ///
+    /// # Panics
+    ///
+    /// As [`validate`](Self::validate).
+    #[doc(alias = "subaddielink_entrypoint_4")]
+    pub fn actor(&mut self, framework: &Framework) -> Option<ActorIndex> {
+        if !self.validate(framework) {
+            return None;
+        }
+        let marker = self.marker.expect("a valid link has a marker");
+        Some(framework.actors.of_marker(&framework.markers, marker))
+    }
+
     #[doc(alias = "subaddielink_entrypoint_2")]
     pub fn validate(&mut self, framework: &Framework) -> bool {
         let Some(marker) = self.marker else {
@@ -161,5 +193,56 @@ mod tests {
         assert_eq!(link.number, 77);
         link.clear();
         assert_eq!(link, TrackedActor::default());
+    }
+}
+
+#[cfg(test)]
+mod k1_tests {
+    use super::*;
+
+    use crate::actors::framework::array::{Actor, ActorIndex, Actors};
+
+    fn world_with_marker() -> (Framework, MarkerId) {
+        let marker = MarkerId(2);
+        let mut framework = Framework::default();
+        framework.markers.get_mut(marker).stamp.set_number(0x55);
+        framework
+            .markers
+            .get_mut(marker)
+            .set_actor_index(ActorIndex(0));
+        framework.actors = Actors::from_actors(vec![Actor::default()]);
+        (framework, marker)
+    }
+
+    #[test]
+    fn tracking_a_marker_keeps_its_number_and_tracking_none_clears() {
+        let (framework, marker) = world_with_marker();
+        let mut link = TrackedActor::default();
+        link.track(&framework, Some(marker));
+        assert_eq!(
+            link,
+            TrackedActor {
+                marker: Some(marker),
+                number: 0x55
+            }
+        );
+        link.track(&framework, None);
+        assert_eq!(link, TrackedActor::default());
+    }
+
+    #[test]
+    fn the_tracked_actor_is_found_only_while_the_link_is_valid() {
+        let (mut framework, marker) = world_with_marker();
+        let mut link = TrackedActor::default();
+        assert_eq!(link.actor(&framework), None);
+        link.track(&framework, Some(marker));
+        assert_eq!(link.actor(&framework), Some(ActorIndex(0)));
+        framework
+            .actors
+            .get_mut(ActorIndex(0))
+            .lifecycle
+            .set_pending_delete(true);
+        assert_eq!(link.actor(&framework), None);
+        assert_eq!(link, TrackedActor::default(), "a stale link is cleared");
     }
 }

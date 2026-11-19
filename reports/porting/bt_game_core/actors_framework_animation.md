@@ -53,3 +53,12 @@ Specification: `verification/specs/bt_game_core/actors/framework/animation.toml`
 ### Deferred entries
 
 None closed; one added (`func_80102394`, above).
+
+
+## Step K1 (wave 4a)
+
+Ported (all written from the plan and the C; **no oracle entry yet**, unit tests only for the pure helpers): `func_80104248` (`ActorAnimations::of_actor`), `func_801042B8` (`acquire_animation`), `func_801042D8` (`release_controller`), `func_80104328` (`release_animation`), `func_80101E14` (`has_passed`), `func_80101F64` (`animation_differs`), `func_80101BE0` (`load_animation`), `func_80101FDC` (`start_animation`), `func_80102424` (`play_animation`) and the K0-blocked `func_80102394` (`animation_table_of`, from the prepared draft, now with the variant on main). Helpers: `with_controller` (F10), `update_animation` (F11, the manager's per-frame call), `apply_entry_flags`.
+
+C lookups: `func_80104248`, `func_80104328`, `func_80101BE0`, `func_80101F64`, `func_80101FDC`, `func_80102424` (plan unclear: the orders; the C and the plan agree). Note: `func_80101F64` compares the controller's index (`s16`) with the entry's `u16`; the port compares as `i32` of both, as C's promotion does.
+
+**Bridge:** `PendingFramework::update_animation` and `release_animation` are **not** removed in this step (see the final report); `update_animation` and `release_animation` exist as the ports the manager will call.

@@ -10,7 +10,13 @@
 //! and the colour helpers `func_80104D80` ([`brightened`]), `func_80104E24`
 //! ([`clamped`]) and `func_80105390` ([`grey`], which is also
 //! `func_80800450_subaddiefade`: the two bodies are identical). The rest of
-//! the TU is later steps'.
+//! the TU is later steps'. Step K1 ports `func_80104544`
+//! ([`FloorRecords::has_valid`]), `func_80104580` ([`invalidate_floor`]),
+//! `func_801049B4` ([`FloorRecord::colour_at`]), `func_801045AC`
+//! ([`store_floor_hit`]), `func_80104668` ([`floor_placement`]),
+//! `func_8010518C` ([`floor_collision_flags`]) and the three probes
+//! `func_80104E78` ([`probe_floor`]), `func_80104F2C` ([`probe_floor_if`])
+//! and `func_80105010` ([`probe_floor_ahead`]).
 //!
 //! - **\[E\]** The original keeps the free-list link of a slot in the first
 //!   two bytes of its element, which are the first two bytes of the record's
@@ -30,11 +36,18 @@
 
 use super::array::{Actor, ActorIndex};
 use super::components::FloorRecordId;
-use super::world::Framework;
+use super::kit::fade::{set_tint, set_tint_components};
+use super::world::{ActorWorld, Framework, SpatialWorld};
+use crate::world::spatial::SurfaceFlags;
 use bt_core::collections::FreeListPool;
+use bt_core::math::angle::{slope_pitch_and_roll, yaw_and_tilt_of_vector};
 use bt_core::math::color::IntRgb;
 use bt_core::math::float::truncate_to_i32;
-use bt_core::math::vec3::{ShortVec3, Vec3, clear_short, float_to_short};
+use bt_core::math::scalar::max_f32;
+use bt_core::math::vec3::{
+    ShortVec3, Vec3, add_assign_xz_direction, clear_short, cross, dot, float_to_short, length,
+    short_to_float, subtract,
+};
 
 /// The stop of an id beyond the pool.
 ///
@@ -213,6 +226,7 @@ pub fn acquire_floor(framework: &mut Framework, actor: ActorIndex) {
 ///
 /// If the actor has a record and the pool does not exist.
 #[doc(alias = "func_80104504")]
+#[doc(alias = "func_80103938")]
 pub fn release_floor(framework: &mut Framework, actor: ActorIndex) {
     let this = framework.actors.get_mut(actor);
     if let Some(id) = this.floor {
@@ -276,6 +290,378 @@ pub fn grey(colour: IntRgb) -> IntRgb {
         g: average,
         b: average,
     }
+}
+
+/// The collision flag of a floor that is lit white (the tint is not taken
+/// from its vertices).
+pub const FLOOR_WHITE: u32 = 0x20_0000;
+/// The collision flag of a floor whose tint is grey.
+pub const FLOOR_GREY: u32 = 0x400_0000;
+/// The collision flag of a floor that no actor is placed on.
+pub const FLOOR_NO_PLACEMENT: u32 = 0x8000;
+
+impl FloorRecord {
+    /// The colour of the floor at a position over the triangle: white for
+    /// the white flag; the colour of the vertices if all three are the same;
+    /// else the colour interpolated from the vertices' (the position
+    /// projected onto the edge from the second to the third vertex, then
+    /// towards the first); grey for the grey flag. Each interpolated component
+    /// is truncated to an integer.
+    ///
+    /// The divisions are guarded: a denominator of exactly 0 becomes 0.1,
+    /// and the lengths they divide by get 0.01 added.
+    ///
+    /// # Panics
+    ///
+    /// If an interpolated component does not fit an `i32` (the console stops
+    /// there); the vertices and the position are finite in the game.
+    #[doc(alias = "func_801049B4")]
+    pub fn colour_at(&self, position: &Vec3) -> IntRgb {
+        if self.collision_flags & FLOOR_WHITE != 0 {
+            return IntRgb {
+                r: 255,
+                g: 255,
+                b: 255,
+            };
+        }
+        let vertex_colours = self.vertex_colours();
+        if vertex_colours[0] == vertex_colours[1] && vertex_colours[0] == vertex_colours[2] {
+            return vertex_colours[0];
+        }
+        let mut vertices = [Vec3::ZERO; 3];
+        for (vertex, stored) in vertices.iter_mut().zip(&self.vertices) {
+            short_to_float(vertex, stored);
+        }
+        let mut colour = interpolate(&vertices, &vertex_colours, position);
+        if self.collision_flags & FLOOR_GREY != 0 {
+            colour = grey(colour);
+        }
+        colour
+    }
+
+    /// The three vertex colours as integers (the red, green and blue of
+    /// each; the fourth byte is not read).
+    fn vertex_colours(&self) -> [IntRgb; 3] {
+        self.colours.map(|c| IntRgb {
+            r: i32::from(c[0]),
+            g: i32::from(c[1]),
+            b: i32::from(c[2]),
+        })
+    }
+}
+
+/// The colour at a position over a triangle with different vertex colours
+/// (the geometry of [`FloorRecord::colour_at`]).
+fn interpolate(vertices: &[Vec3; 3], colours: &[IntRgb; 3], position: &Vec3) -> IntRgb {
+    let mut from_first = Vec3::ZERO;
+    let mut first_from_second = Vec3::ZERO;
+    let mut second_from_first = Vec3::ZERO;
+    let mut third_from_first = Vec3::ZERO;
+    let mut third_from_second = Vec3::ZERO;
+    subtract(&mut from_first, position, &vertices[0]);
+    subtract(&mut first_from_second, &vertices[0], &vertices[1]);
+    subtract(&mut second_from_first, &vertices[1], &vertices[0]);
+    subtract(&mut third_from_first, &vertices[2], &vertices[0]);
+    subtract(&mut third_from_second, &vertices[2], &vertices[1]);
+    let mut normal = Vec3::ZERO;
+    let mut perpendicular = Vec3::ZERO;
+    cross(&mut normal, &second_from_first, &third_from_first);
+    cross(&mut perpendicular, &third_from_second, &normal);
+    let mut denominator = dot(&from_first, &perpendicular);
+    if denominator == 0.0 {
+        denominator = 0.1;
+    }
+    let along = -dot(&first_from_second, &perpendicular) / denominator;
+    let edge_point = Vec3 {
+        x: vertices[0].x + from_first.x * along,
+        y: 0.0,
+        z: vertices[0].z + from_first.z * along,
+    };
+    let mut segment = Vec3::ZERO;
+    subtract(&mut segment, &edge_point, &vertices[1]);
+    let mut ratio = length(&segment) / (length(&perpendicular) + 0.01);
+    let channel = |colour: &IntRgb, other: &IntRgb, index: usize| -> (f32, f32) {
+        let pick = |c: &IntRgb| [c.r, c.g, c.b][index];
+        (pick(colour) as f32, (pick(other) - pick(colour)) as f32)
+    };
+    let mut mixed = [0i32; 3];
+    for (index, out) in mixed.iter_mut().enumerate() {
+        let (base, difference) = channel(&colours[1], &colours[2], index);
+        *out = truncate_to_i32(base + difference * ratio);
+    }
+    subtract(&mut segment, &edge_point, &vertices[0]);
+    ratio = 1.0 - length(&from_first) / (length(&segment) + 0.01);
+    let first = [colours[0].r, colours[0].g, colours[0].b];
+    for (index, out) in mixed.iter_mut().enumerate() {
+        let current = *out;
+        *out = truncate_to_i32(current as f32 + (first[index] - current) as f32 * ratio);
+    }
+    IntRgb {
+        r: mixed[0],
+        g: mixed[1],
+        b: mixed[2],
+    }
+}
+
+impl FloorRecords {
+    /// Whether the actor has a floor record that holds a floor.
+    ///
+    /// # Panics
+    ///
+    /// As [`of_actor`](Self::of_actor).
+    #[doc(alias = "func_80104544")]
+    pub fn has_valid(&self, actor: &Actor) -> bool {
+        self.of_actor(actor).is_some_and(|record| record.valid)
+    }
+}
+
+/// Marks the actor's floor record as holding no floor; an actor without a
+/// record is left as it is.
+///
+/// # Panics
+///
+/// If the actor has a record and the pool does not exist or does not hold
+/// the id.
+#[doc(alias = "func_80104580")]
+pub fn invalidate_floor(framework: &mut Framework, actor: ActorIndex) {
+    if let Some(record) = framework.floors.of_actor_mut(framework.actors.get(actor)) {
+        record.valid = false;
+    }
+}
+
+/// The collision flags of the floor the actor's record holds; 0 without a
+/// valid record.
+///
+/// # Panics
+///
+/// As [`FloorRecords::of_actor`].
+#[doc(alias = "func_8010518C")]
+pub fn floor_collision_flags(framework: &Framework, actor: ActorIndex) -> u32 {
+    let this = framework.actors.get(actor);
+    if !framework.floors.has_valid(this) {
+        return 0;
+    }
+    framework
+        .floors
+        .of_actor(this)
+        .map_or(0, |record| record.collision_flags)
+}
+
+/// Where an actor is placed on the floor of its record: the point with the
+/// floor's height, the height above it, and the floor's tilt.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct FloorPlacement {
+    /// The point, moved down to the record's height (y).
+    pub position: Vec3,
+    /// The floor's yaw and tilt (x and y) and 0 (z), as the slope's split of
+    /// the normal gives them.
+    pub rotation: Vec3,
+    /// How far the point is above the floor (0 at the least).
+    pub height_above: f32,
+}
+
+/// The placement of an actor over its floor record's floor; `None` without
+/// a valid record, and for a floor with the no-placement flag.
+///
+/// # Panics
+///
+/// As [`FloorRecords::of_actor`], and as `yaw_and_tilt_of_vector` for a
+/// normal outside the arcsine table.
+#[doc(alias = "func_80104668")]
+pub fn floor_placement(
+    framework: &Framework,
+    actor: ActorIndex,
+    point: &Vec3,
+) -> Option<FloorPlacement> {
+    let this = framework.actors.get(actor);
+    if !framework.floors.has_valid(this) {
+        return None;
+    }
+    let record = framework.floors.of_actor(this)?;
+    if record.collision_flags & FLOOR_NO_PLACEMENT != 0 {
+        return None;
+    }
+    let mut position = *point;
+    position.y = f32::from(record.height);
+    let height_above = max_f32(0.0, point.y - position.y);
+    let split = yaw_and_tilt_of_vector(&record.normal()).unwrap_or_default();
+    Some(FloorPlacement {
+        position,
+        rotation: Vec3 {
+            x: split.yaw,
+            y: split.tilt,
+            z: 0.0,
+        },
+        height_above,
+    })
+}
+
+/// The tint the floor gives: the colour brightened by 40 and clamped.
+fn floor_tint(colour: IntRgb) -> IntRgb {
+    clamped(brightened(colour, 40))
+}
+
+/// Stores the floor the last query hit in the actor's record (its spare
+/// record without one): the triangle's vertices and colours, the normal, the
+/// height of the hit, the flags; the record then holds a floor. An actor
+/// whose record is not tinted yet takes its tint from the floor at the hit
+/// ([`FloorRecord::colour_at`]).
+///
+/// The stores go in the original's order (a conversion that stops leaves what
+/// was stored before it).
+///
+/// # Panics
+///
+/// If a component of the triangle, the normal or the hit does not fit an
+/// `i32` where it is converted (the console stops there); and as
+/// [`FloorRecords::of_actor`].
+#[doc(alias = "func_801045AC")]
+pub fn store_floor_hit<W>(
+    world: &mut W,
+    actor: ActorIndex,
+    normal: &Vec3,
+    hit: &Vec3,
+    collision_flags: u32,
+) where
+    W: ActorWorld + SpatialWorld,
+{
+    let vertices = world.last_hit_vertices();
+    let colours = world.last_hit_colours();
+    let framework = world.framework_mut();
+    let record = framework
+        .floors
+        .of_actor_or_spare(framework.actors.get(actor));
+    record.set_vertices(&vertices);
+    record.colours = colours;
+    record.set_normal(normal);
+    record.height = truncate_to_i32(hit.y) as i16;
+    record.valid = true;
+    record.collision_flags = collision_flags;
+    if !record.tinted {
+        let tint = floor_tint(record.colour_at(hit));
+        record.tinted = true;
+        set_tint(world, actor, &tint);
+    }
+}
+
+/// The ray of a probe: from 100 above the actor to 300 below.
+fn cast_below<W>(world: &mut W, actor: ActorIndex) -> Option<(Vec3, Vec3, SurfaceFlags)>
+where
+    W: ActorWorld + SpatialWorld,
+{
+    let this = world.actors().get(actor);
+    let (position, filter) = (this.position, this.collision_filter);
+    let mut hit_position = position;
+    let mut start = position;
+    hit_position.y -= 300.0;
+    start.y += 100.0;
+    let mut normal = Vec3::ZERO;
+    let hit =
+        world.map_segment_hit(&start, &mut hit_position, &mut normal, SurfaceFlags(filter))?;
+    Some((hit_position, normal, hit.triangle.flags))
+}
+
+/// Probes the floor below the actor: a ray from 100 above to 300 below. On a
+/// hit the actor's floor record is stored ([`store_floor_hit`]) and the
+/// function returns true; on a miss the actor's tint is set white.
+///
+/// # Panics
+///
+/// As [`store_floor_hit`].
+#[doc(alias = "func_80104E78")]
+pub fn probe_floor<W>(world: &mut W, actor: ActorIndex) -> bool
+where
+    W: ActorWorld + SpatialWorld,
+{
+    match cast_below(world, actor) {
+        Some((hit, normal, flags)) => {
+            store_floor_hit(world, actor, &normal, &hit, flags.0);
+            true
+        }
+        None => {
+            set_tint_components(world, actor, 255, 255, 255);
+            false
+        }
+    }
+}
+
+/// Probes the floor below the actor as asked: with `update_tint` the record
+/// is stored on a hit ([`store_floor_hit`]); with `snap_to_floor` the actor's
+/// height is set to the hit's, and its pitch and roll to the slope's (if the
+/// slope has a direction). With neither no ray is cast. A miss changes
+/// nothing.
+///
+/// # Panics
+///
+/// As [`store_floor_hit`], and for a yaw or a normal the slope's angles stop
+/// at.
+#[doc(alias = "func_80104F2C")]
+pub fn probe_floor_if<W>(world: &mut W, actor: ActorIndex, update_tint: bool, snap_to_floor: bool)
+where
+    W: ActorWorld + SpatialWorld,
+{
+    if !update_tint && !snap_to_floor {
+        return;
+    }
+    let Some((hit, normal, flags)) = cast_below(world, actor) else {
+        return;
+    };
+    if update_tint {
+        store_floor_hit(world, actor, &normal, &hit, flags.0);
+    }
+    if snap_to_floor {
+        let this = world.actors_mut().get_mut(actor);
+        this.position.y = hit.y;
+        let mut angles = Vec3::ZERO;
+        if slope_pitch_and_roll(&mut angles, &normal, this.rotation.y, 1.0) {
+            this.rotation.x = angles.x;
+            this.rotation.z = angles.z;
+        }
+    }
+}
+
+/// Probes the floor along the actor's facing: a ray from 80 ahead to 80
+/// behind. On a hit the actor's floor record (or the spare) is stored with
+/// the far point's height and the actor's tint is set from it (also when the
+/// record was tinted already); on a miss the tint is set white. Returns
+/// whether the ray hit.
+///
+/// # Panics
+///
+/// As [`store_floor_hit`].
+#[doc(alias = "func_80105010")]
+pub fn probe_floor_ahead<W>(world: &mut W, actor: ActorIndex) -> bool
+where
+    W: ActorWorld + SpatialWorld,
+{
+    let this = world.actors().get(actor);
+    let (position, yaw, filter) = (this.position, this.rotation.y, this.collision_filter);
+    let mut front = position;
+    let mut back = position;
+    add_assign_xz_direction(&mut front, yaw, 80.0);
+    add_assign_xz_direction(&mut back, yaw, -80.0);
+    let mut normal = Vec3::ZERO;
+    let Some(hit) = world.map_segment_hit(&front, &mut back, &mut normal, SurfaceFlags(filter))
+    else {
+        set_tint_components(world, actor, 255, 255, 255);
+        return false;
+    };
+    let vertices = world.last_hit_vertices();
+    let colours = world.last_hit_colours();
+    let framework = world.framework_mut();
+    let record = framework
+        .floors
+        .of_actor_or_spare(framework.actors.get(actor));
+    record.set_vertices(&vertices);
+    record.colours = colours;
+    record.set_normal(&normal);
+    record.height = truncate_to_i32(back.y) as i16;
+    record.valid = true;
+    record.collision_flags = hit.triangle.flags.0;
+    let tint = floor_tint(record.colour_at(&back));
+    record.tinted = true;
+    set_tint(world, actor, &tint);
+    true
 }
 
 #[cfg(test)]
@@ -494,5 +880,130 @@ mod tests {
             grey(IntRgb::new(i32::MAX, 1, 0)),
             IntRgb::new(-715_827_904, -715_827_904, -715_827_904)
         );
+    }
+}
+
+#[cfg(test)]
+mod k1_tests {
+    use super::*;
+
+    use crate::actors::framework::array::Actors;
+
+    fn record(colours: [[u8; 4]; 3]) -> FloorRecord {
+        FloorRecord {
+            vertices: [
+                ShortVec3 { x: 0, y: 0, z: 0 },
+                ShortVec3 { x: 100, y: 0, z: 0 },
+                ShortVec3 { x: 0, y: 0, z: 100 },
+            ],
+            colours,
+            ..FloorRecord::default()
+        }
+    }
+
+    #[test]
+    fn three_equal_colours_are_the_colour_even_with_the_grey_flag() {
+        let mut floor = record([[10, 20, 30, 0xFF]; 3]);
+        floor.collision_flags = FLOOR_GREY;
+        let at = Vec3 {
+            x: 20.0,
+            y: 0.0,
+            z: 20.0,
+        };
+        assert_eq!(
+            floor.colour_at(&at),
+            IntRgb {
+                r: 10,
+                g: 20,
+                b: 30
+            }
+        );
+    }
+
+    #[test]
+    fn the_white_flag_wins_over_everything() {
+        let mut floor = record([[1, 2, 3, 0], [4, 5, 6, 0], [7, 8, 9, 0]]);
+        floor.collision_flags = FLOOR_WHITE | FLOOR_GREY;
+        let at = Vec3::ZERO;
+        assert_eq!(
+            floor.colour_at(&at),
+            IntRgb {
+                r: 255,
+                g: 255,
+                b: 255
+            }
+        );
+    }
+
+    #[test]
+    fn different_colours_are_interpolated_between_the_vertices() {
+        let floor = record([[0, 0, 0, 0], [100, 100, 100, 0], [100, 100, 100, 0]]);
+        // At the first vertex the colour is the first vertex's.
+        let first = floor.colour_at(&Vec3::ZERO);
+        assert_eq!(first, IntRgb { r: 0, g: 0, b: 0 });
+        // At the second vertex it is the second's.
+        let second = floor.colour_at(&Vec3 {
+            x: 100.0,
+            y: 0.0,
+            z: 0.0,
+        });
+        assert!((95..=100).contains(&second.r), "{second:?}");
+    }
+
+    #[test]
+    fn a_floor_without_a_valid_record_has_no_flags_and_no_placement() {
+        let mut framework = Framework::default();
+        framework.floors.pool = Some(FreeListPool::new(2));
+        framework.actors = Actors::from_actors(vec![Actor::default()]);
+        let point = Vec3::ZERO;
+        assert_eq!(floor_collision_flags(&framework, ActorIndex(0)), 0);
+        assert!(floor_placement(&framework, ActorIndex(0), &point).is_none());
+        invalidate_floor(&mut framework, ActorIndex(0));
+    }
+
+    #[test]
+    fn a_valid_record_gives_flags_and_a_placement_unless_it_forbids_one() {
+        let mut framework = Framework::default();
+        framework.floors.pool = Some(FreeListPool::new(2));
+        framework.actors = Actors::from_actors(vec![Actor::default()]);
+        acquire_floor(&mut framework, ActorIndex(0));
+        let this = framework.actors.get(ActorIndex(0));
+        let id = this.floor.expect("a record");
+        let record = framework
+            .floors
+            .pool
+            .as_mut()
+            .unwrap()
+            .at_mut(i32::from(id.0.get()));
+        record.valid = true;
+        record.height = 7;
+        record.collision_flags = 0x4;
+        record.packed_normal = [0, 127, 0];
+        assert_eq!(floor_collision_flags(&framework, ActorIndex(0)), 0x4);
+        let point = Vec3 {
+            x: 1.0,
+            y: 10.0,
+            z: 2.0,
+        };
+        let placement = floor_placement(&framework, ActorIndex(0), &point).expect("a placement");
+        assert_eq!(
+            placement.position,
+            Vec3 {
+                x: 1.0,
+                y: 7.0,
+                z: 2.0
+            }
+        );
+        assert_eq!(placement.height_above, 3.0);
+        let record = framework
+            .floors
+            .pool
+            .as_mut()
+            .unwrap()
+            .at_mut(i32::from(id.0.get()));
+        record.collision_flags = FLOOR_NO_PLACEMENT;
+        assert!(floor_placement(&framework, ActorIndex(0), &point).is_none());
+        invalidate_floor(&mut framework, ActorIndex(0));
+        assert_eq!(floor_collision_flags(&framework, ActorIndex(0)), 0);
     }
 }

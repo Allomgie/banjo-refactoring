@@ -83,6 +83,35 @@ impl<W> Default for DeferredCalls<W> {
 }
 
 impl<W> DeferredCalls<W> {
+    /// Queues a call of a hook with words (`chbaddiesetup_entrypoint_0` to
+    /// `_6`, seven copies that differ in the number of words): the hook, the
+    /// words given and their number are stored in the next call and the count
+    /// goes up. The call's other words keep their old bytes (O10). Nothing
+    /// is queued when there is no room (no block, or 22 calls).
+    ///
+    /// # Panics
+    ///
+    /// For more than six words.
+    #[doc(alias = "chbaddiesetup_entrypoint_0")]
+    #[doc(alias = "chbaddiesetup_entrypoint_4")]
+    #[doc(alias = "chbaddiesetup_entrypoint_5")]
+    pub fn push(&mut self, hook: DeferredHook<W>, words: &[u32]) {
+        assert!(
+            words.len() <= DEFERRED_WORDS,
+            "a deferred call carries at most {DEFERRED_WORDS} words, not {}",
+            words.len()
+        );
+        if !self.has_room() {
+            return;
+        }
+        let call = &mut self.calls.as_mut().expect("has_room says the block exists")
+            [usize::from(self.count)];
+        call.hook = Some(hook);
+        call.words[..words.len()].copy_from_slice(words);
+        call.count = words.len() as i32;
+        self.count += 1;
+    }
+
     /// Whether a call can be queued: the block exists and holds fewer than
     /// 22 calls (the test is for exactly 22, as in the original).
     #[doc(alias = "func_80800000_chbaddiesetup")]
@@ -236,5 +265,43 @@ mod tests {
         world.deferred_mut().count = 9;
         assert_eq!(world.queue.count, 9);
         assert_eq!(world.deferred_mut().count, 9);
+    }
+}
+
+#[cfg(test)]
+mod k1_tests {
+    use super::*;
+
+    fn hook(_: &mut (), _: &[u32]) {}
+
+    #[test]
+    fn a_push_stores_the_words_given_and_leaves_the_others() {
+        let mut queue = DeferredCalls::<()>::default();
+        queue.push(hook, &[1]);
+        assert_eq!(queue.count, 0, "no block: the call is dropped");
+        queue.calls = Some(Box::new([DeferredCall::default(); DEFERRED_CAPACITY]));
+        queue.calls.as_mut().unwrap()[0].words = [9; DEFERRED_WORDS];
+        queue.push(hook, &[1, 2]);
+        let call = queue.calls.as_ref().unwrap()[0];
+        assert_eq!((queue.count, call.count), (1, 2));
+        assert_eq!(call.words, [1, 2, 9, 9, 9, 9]);
+        assert!(call.hook.is_some());
+    }
+
+    #[test]
+    fn a_full_queue_drops_the_call_and_seven_words_are_a_fault() {
+        let mut queue = DeferredCalls::<()> {
+            calls: Some(Box::new([DeferredCall::default(); DEFERRED_CAPACITY])),
+            ..DeferredCalls::default()
+        };
+        for _ in 0..DEFERRED_CAPACITY + 3 {
+            queue.push(hook, &[]);
+        }
+        assert_eq!(usize::from(queue.count), DEFERRED_CAPACITY);
+        let result = std::panic::catch_unwind(|| {
+            let mut queue = DeferredCalls::<()>::default();
+            queue.push(hook, &[0; 7]);
+        });
+        assert!(result.is_err());
     }
 }

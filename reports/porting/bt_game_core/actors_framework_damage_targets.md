@@ -83,3 +83,8 @@ other plans of the step (the removal of three `PendingFramework` methods in
 - **[A]** `MarkerPacked::draw_layers` has no original function behind it (K1's `func_8010A848` will use it): only a unit test sees it; the oracle sees `set_draw_layers` through the marker's bytes.
 - **[A]** The prop functions run over the port's `PendingFramework::cube_prop` until group 2's props are ported; the oracle's world hands out the case's prop object.
 - **[Q]** 4b's provisional `DrawLayerMask::only` (see the deviation) should follow the original's wrap or K1's `set_target_classes` will meet the same question. For the 4b planner.
+
+
+## Step K1 (wave 4a)
+
+Ported (no oracle entry yet): `func_8010A5B0`, `func_8010A570`, `func_8010A590` as `markers::set_collidable(world, actor, on) -> bool` (merged: the two wrappers are the two values). No deviation.

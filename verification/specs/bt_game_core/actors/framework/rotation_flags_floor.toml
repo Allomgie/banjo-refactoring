@@ -228,6 +228,42 @@ fields = [
   { offset = 0x24, type = "u32", name = "flags_first", special = [0, 2147483647, 2147483648, 4294967295, 262144] },
   { offset = 0x3c, type = "u32", name = "flags_second", special = [0, 2147483647, 2147483648, 4294967295, 33554432, 524288] },
 ]
+# The scratch buffer func_801027F4 hands out for a mirrored actor.
+[[layout]]
+name = "ScratchVec3"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "f32[3]", name = "values" },
+]
+
+[[state]]
+name = "drawn_rotation_buffer"
+global = "D_80135AA0"
+layout = "ScratchVec3"
+
+# The random number generator's state (as in bt_core/math/rng.toml), for
+# func_8010297C.
+[[state]]
+name = "primary.seed"
+global = "D_8012C7F0"
+type = "u32"
+special = [0, 1, 0xFFFFFFFF, 0x80000000, 0x8975B720, 0x25D60FE5]
+
+[[state]]
+name = "secondary.seed"
+global = "D_8012C7F4"
+type = "u32"
+
+[[state]]
+name = "saved_primary"
+global = "D_8012C7F8"
+type = "u32"
+
+[[state]]
+name = "saved_secondary"
+global = "D_8012C7FC"
+type = "u32"
+
 [[state]]
 name = "floor_pool"
 global = "D_80136E80"
@@ -455,3 +491,68 @@ inputs = [
   { name = "src", type = "i32[3]", special = [0, 255, 256, -1, 2147483647, -2147483648, 3, 1] },
 ]
 notes = "The sum of the three components wraps as an int; func_80800450_subaddiefade (presentation) is the same function."
+
+# ---- step K1: rotation ----
+
+[[function]]
+original = "func_801027F4"
+rust = "Actor::drawn_rotation"
+returns = "ptr"
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+allow = ["func_80102780"]
+notes = "A mirrored actor (components bit 31) gets its rotation with the pitch negated in the scratch buffer D_80135AA0 and the reference to it; any other actor the reference to its own rotation. The port returns the rotation by value; the adapter writes the buffer."
+
+[[function]]
+original = "func_8010297C"
+rust = "Actor::set_target_yaw_randomly"
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "yaw", type = "f32", range = [-1000.0, 1000.0], special = [0.0, -0.0, 359.5, 360.0, 1.0e12, nan] },
+  { name = "min_offset", type = "f32", range = [-100.0, 100.0], special = [0.0, -0.0, 1.0] },
+  { name = "max_offset", type = "f32", range = [-100.0, 100.0], special = [0.0, -0.0, 1.0] },
+]
+traps = "float_to_int"
+allow = ["func_800DC0C0", "func_800136D0", "func_80013728"]
+b10 = "Diverges when a value is just above the smallest normal float (about 1.2e-38): the angle times 1/360 inside the wrap (func_800136E4, func_80013728) is subnormal, which the console flushes to zero and goes on, where the port's truncation panics (the effect listed for the trig helpers in docs/DEVIATIONS.md section 5), and the sum of the yaw and the offset is flushed as well. Latent: the yaw is an actor's rotation field and the offsets are the kinds' constants (a few degrees), none within a factor of 4 of 1.2e-38 (findings report, as for func_80102924)."
+notes = "The next random number decides the offset; an offset of 0 and above adds the minimum offset, below it subtracts it. The target yaw goes through the wrap, which stops for a huge or NaN angle."
+
+[[function]]
+original = "func_80102B2C"
+rust = "Actor::turn_yaw_by"
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "max_step", type = "f32", range = [-100.0, 100.0], special = [0.0, 0.5, -0.5, 5.0, 3.0e9, -3.0e9, nan] },
+]
+traps = "float_to_int"
+allow = ["func_800136D0", "func_80013728"]
+notes = "The step is truncated to an integer before anything is stored: a step of 3e9 or NaN stops the console there."
+
+# ---- step K1: floor records ----
+
+[[function]]
+original = "func_80104544"
+rust = "FloorRecords::has_valid"
+returns = "i32"
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+allow = ["func_801043D8", "freelist_at"]
+
+[[function]]
+original = "func_80104580"
+rust = "invalidate_floor"
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+allow = ["func_801043D8", "freelist_at"]
+
+[[function]]
+original = "func_8010518C"
+rust = "floor_collision_flags"
+returns = "u32"
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+allow = ["func_80104544", "func_801043D8", "freelist_at"]

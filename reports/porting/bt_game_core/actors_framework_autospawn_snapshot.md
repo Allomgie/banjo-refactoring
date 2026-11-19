@@ -59,3 +59,10 @@ The snapshot (`store.c`: 11 functions), the other eight rules and the
 entry points `suautobaddies_entrypoint_0`, `_1` and `_3` are the rest
 porter's. Two traits to add on main: `SessionWorld` (with at least
 `in_special_sequence`), `SceneWorld::level_feature`, and `TimerWorld`.
+
+## Step K1 (wave 4a)
+
+Ported, **no oracle entry yet** (unit tests for the world-bound pair would need a recording world; not written): the two functions K0 left blocked, `func_80800104_suautobaddies` (`auto_spawn::spawn_intro_text`: the seven conditions in the original's order, short-circuited) and `suautobaddies_entrypoint_2` (`auto_spawn::hand_over_items`: it schedules itself through `EngineWorld::timed_calls_mut`). The names of the world methods follow their docs in `world.rs` (`cutscene_playing` = `_glcutDll_entrypoint_1`, `level_feature` = `_gclevel_entrypoint_4`, `intro_text_seen` = `_gcintrotext_entrypoint_1`).
+
+**Not ported** (the plan's rows C100, C103, C105, C106, C107, C109 need `SessionWorld` methods K0 did not declare, such as the game mode of `func_800D3934`, and `ManagerWorld` and `CollectiblesWorld` queries): `func_8080036C_suautobaddies`, `func_80800298_suautobaddies`, `func_80800194_suautobaddies`, `func_808003DC_suautobaddies`, `suautobaddies_entrypoint_3`, `suautobaddies_entrypoint_0`. The deferred entries K0 made for the two blocked functions are closed; the six are K1 functions that were not reached.
+

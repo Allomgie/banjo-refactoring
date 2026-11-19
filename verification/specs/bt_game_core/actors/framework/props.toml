@@ -71,6 +71,17 @@ fields = [
 ]
 
 # A cube with the empty handle: start 0, any count.
+# For the end of a range (func_800E9EB4): the whole range lies inside the pool,
+# so that the address behind its last prop is inside the pool's object and is
+# compared as a reference (an address beyond the object has no reference).
+[[layout]]
+name = "CubeWithShortRange"
+size = 0x8
+fields = [
+  { offset = 0x4, type = "i16", name = "prop_start", range = [1.0, 5.0], special = [1, 5] },
+  { offset = 0x6, type = "i16", name = "prop_count", range = [1.0, 5.0], special = [1, 5] },
+]
+
 [[layout]]
 name = "CubeWithoutProps"
 size = 0x8
@@ -112,6 +123,18 @@ inputs = [
 
 # Widens three halfwords to three words. The halfwords are drawn around the
 # ends of the type.
+# func_800E9EB4 (step K1): the address behind the last prop of the range. Only
+# a range with props: the empty handle (start 0) has no last prop to compare
+# against (the loops of the game, `for (; p < end; p++)`, run no turn there).
+[[function]]
+original = "func_800E9EB4"
+rust = "CubeProps::in_range (the end of a range with props)"
+returns = "ptr"
+allow = ["func_800E9E88", "func_800B42A0", "func_800B39D0"]
+inputs = [
+  { name = "cube", type = "CubeWithShortRange*" },
+]
+
 [[function]]
 original = "gspropctrl_entrypoint_9"
 rust = "position_to_int"

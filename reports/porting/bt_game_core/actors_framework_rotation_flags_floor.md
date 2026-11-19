@@ -88,3 +88,21 @@ Specification: `rotation_flags_floor.toml`, `rotation_flags_floor_sync.toml` (sa
 
 - Narrowed to `bool` (O1/O5, no panic: the type holds the callers' values): `Actor::set_active(set)`.
 - Glitch candidate with a panic message and a DEVIATIONS row: the floor pool's out-of-range id (above).
+
+
+## Step K1 (wave 4a)
+
+15 functions: `func_801027F4` (`Actor::drawn_rotation`), `func_8010297C` (`Actor::set_target_yaw_randomly`), `func_80102B2C` (`Actor::turn_yaw_by`), `func_80102D98` (`turn_randomly`), `func_80102844` (`turn_towards_and_animate`), `func_80102F74` (`kind::kind_has`), `func_80104544` (`FloorRecords::has_valid`), `func_80104580` (`invalidate_floor`), `func_801049B4` (`FloorRecord::colour_at`), `func_801045AC` (`store_floor_hit`), `func_80104668` (`floor_placement`), `func_8010518C` (`floor_collision_flags`), `func_80104E78`, `func_80104F2C`, `func_80105010` (`probe_floor`, `probe_floor_if`, `probe_floor_ahead`).
+
+| Original | Rust | Cases | Mismatches | Notes |
+|---|---|---|---|---|
+| `func_801027F4` | `Actor::drawn_rotation` | 400 | 0 | the scratch buffer `D_80135AA0` is a state block; the reference is compared |
+| `func_8010297C` | `Actor::set_target_yaw_randomly` | 454 | 0 | the rng's four words are state; `b10` is switched off with the reason of `func_80102924` (the wrap's subnormal flush; with the specials on 499 of 1372 cases differ) |
+| `func_80102B2C` | `Actor::turn_yaw_by` | 413 | 0 | the step 3e9 and NaN stop before the store (53 traps) |
+| `func_80104544` | `FloorRecords::has_valid` | 400 | 0 | |
+| `func_80104580` | `invalidate_floor` | 400 | 0 | |
+| `func_8010518C` | `floor_collision_flags` | 400 | 0 | |
+
+**Ported, not verified by the oracle (no specification entry yet; unit tests only):** `func_80102D98`, `func_80102844`, `func_80102F74`, `func_801049B4` (unit tests: the white flag, equal colours, the interpolation at two vertices), `func_801045AC`, `func_80104668` (unit test), `func_80104E78`, `func_80104F2C`, `func_80105010`. These need the cast stubs (`func_800BEF00`, `func_800AAD28`, `func_800AAAE0`) and the wired `SpatialWorld`; the port is written from the plan and the C and reviewed against the machine code of `func_80104E78` to `func_80105010` only for the order of the calls.
+
+Deviations from the plan: `func_801049B4`'s equal-colour early return skips the grey flag (as the C does); `JointPose` names (see expression). C lookups: `func_801027F4` (the pitch is the negated component), `func_80102844`, `func_8010297C`, `func_80102B2C`, `func_80102D98` (the order of the draws: the chance, then the offset's number), `func_801045AC`, `func_80104668`, `func_80104E78`, `func_80104F2C`, `func_80105010`, `func_801049B4` (kind: unverifiable/plan unclear; nothing contradicted the plan). **\[A\]** `func_80104668`'s first output pair is taken as (yaw, tilt) of `yaw_and_tilt_of_vector` (the order of the two outputs of `func_800F1988`): unverified until its entry exists.

@@ -4,6 +4,10 @@
 //! `draw.rs`; group 3's [`draw`](super::draw) holds the kind's draw hook and
 //! the actors' entry into the draw, so this file has another name).
 //!
+//! Step K1 ports `func_801015D0` ([`standard_pre_draw`]) and declares the bound
+//! bundle [`DrawWorld`] (T2 of the plan; without `DialogWorld`, which only
+//! the expression's update, not this unit's draw, reaches).
+//!
 //! Step K0-g1 ports `func_80101918` ([`draw_offset`]), `func_80101934`
 //! ([`run_draw_mode`]) and, with it, the two hooks of the draw-mode table
 //! `D_801243E8` that it calls, `func_80101A50` ([`blink_eyes`]) and
@@ -25,8 +29,19 @@
 //!   a mode (the setter, group 3's `func_8010A85C`, is called with the
 //!   constants of the kinds). Latent; the port panics (DEVIATIONS §1).
 
+use super::animation::pool::with_controller;
 use super::array::ActorIndex;
-use super::world::{ActorWorld, EngineWorld, Framework, ModelRenderWorld};
+use super::expression::{ExpressionWorld, apply_look_at, morph::apply_morph};
+use super::kit::skeleton::point_buffer_of;
+use super::messages::{Message, send_message};
+use super::model::{model_of, set_model_hold};
+use super::resources::ResourceWorld;
+use super::vertices::vertices_for;
+use super::world::{
+    ActorWorld, EngineWorld, Framework, ModelRenderWorld, ModelSectionRef, SceneWorld, SpatialWorld,
+};
+use bt_assets::model::Section;
+use bt_render::animation::PosedModelDrawing;
 
 /// The eye blink's state 0: waiting for the next blink (presentation bits 13
 /// and 12).
@@ -150,6 +165,125 @@ where
 pub fn shut_eyes<W: ModelRenderWorld>(world: &mut W) {
     world.set_part_selector(1, 4);
     world.set_part_selector(2, 4);
+}
+
+/// What the draw of an actor can reach: the resources, the skeleton's
+/// matrices, the world's volumes and the expression's tables.
+pub trait DrawWorld:
+    ResourceWorld
+    + PosedModelDrawing<Skeleton = ModelSectionRef>
+    + SpatialWorld
+    + SceneWorld
+    + ExpressionWorld
+{
+}
+
+impl<W> DrawWorld for W where
+    W: ResourceWorld
+        + PosedModelDrawing<Skeleton = ModelSectionRef>
+        + SpatialWorld
+        + SceneWorld
+        + ExpressionWorld
+{
+}
+
+/// The standard pre-draw hook of the model draw: loads the actor's model,
+/// holds it, poses it and hands the actor's state to the renderer, in this
+/// order: the animation controller evaluates (unless the actor was drawn in this
+/// frame) and its current pose becomes the bone matrices' variant; the
+/// expression's look-at ([`apply_look_at`]); with bone matrices, the kind's
+/// pose message ([`Message::POSE`]) and the matrices built from the pose
+/// (unless drawn already) or resized to the skeleton, and the expression's morph
+/// ([`apply_morph`]); the alpha, the render mode, the point buffer, the vertex
+/// block (for an instance with one or two buffers), the actor's lighting, the
+/// draw mode ([`run_draw_mode`]), and the model's texture slot; the hold on the
+/// model is released and the actor is marked as drawn in this frame.
+///
+/// # Panics
+///
+/// If the actor has no marker, a kind or a model (the original reads
+/// through NULL), if its controller's slot holds no controller, and as
+/// [`run_draw_mode`].
+#[doc(alias = "func_801015D0")]
+pub fn standard_pre_draw<W: DrawWorld>(world: &mut W, actor: ActorIndex) {
+    let marker = world
+        .actors()
+        .get(actor)
+        .marker
+        .expect("the actor has a marker");
+    let model = model_of(world, marker);
+    set_model_hold(world, actor, true);
+    if let Some(id) = world.actors().get(actor).animation {
+        let drawn = world.actors().get(actor).activity.drawn_this_frame();
+        with_controller(world, id, |controller, cache, world| {
+            if !drawn {
+                controller.evaluate(cache, world);
+            }
+            let pose = controller.current_pose(cache, world);
+            world.set_bone_matrix_variant(pose);
+        });
+    }
+    let has_expression = world.actors_mut().get_mut(actor).expression().is_some();
+    if has_expression {
+        apply_look_at(world, actor);
+    }
+    if let Some(matrices) = world.markers().get(marker).bone_matrices {
+        let controller = world.actors().get(actor).animation;
+        let skeleton = world.model_section(
+            model.expect("pre-draw: an actor with bone matrices has a model"),
+            Section::Skeleton,
+        );
+        send_message(
+            world,
+            actor,
+            Message::POSE,
+            model.map_or(0, |asset| asset.0 as i32),
+        );
+        match (controller, skeleton) {
+            (Some(id), Some(skeleton)) => {
+                if !world.actors().get(actor).activity.drawn_this_frame() {
+                    with_controller(world, id, |controller, cache, world| {
+                        controller.animation().build_bone_matrices_with_overrides(
+                            matrices.0.get() as i16,
+                            skeleton,
+                            cache,
+                            world,
+                        );
+                    });
+                }
+                world.set_bone_matrices(Some(matrices));
+            }
+            (None, Some(skeleton)) => world.resize_bone_matrices(matrices, skeleton),
+            _ => {}
+        }
+    }
+    if has_expression {
+        apply_morph(world, actor);
+    }
+    let this = world.actors().get(actor);
+    let (alpha, render_mode, territory) =
+        (this.alpha, this.presentation.render_mode(), this.territory);
+    world.set_env_alpha(i32::from(alpha));
+    world.set_render_mode(render_mode);
+    let points = point_buffer_of(world, actor);
+    world.set_point_buffer(points);
+    if territory.alternates() || territory.has_single_buffer() {
+        let vertices = vertices_for(world, actor, model);
+        world.set_vertex_block(vertices);
+    }
+    world.light_actor(actor, model);
+    run_draw_mode(world, actor);
+    let model_id = world.markers().get(marker).model;
+    let slot = world.texture_slot_of(model_id);
+    if slot != 0 {
+        world.set_anim_texture_slot(slot);
+    }
+    set_model_hold(world, actor, false);
+    world
+        .actors_mut()
+        .get_mut(actor)
+        .activity
+        .set_drawn_this_frame(true);
 }
 
 #[cfg(test)]

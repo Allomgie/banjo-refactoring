@@ -85,3 +85,12 @@ original does, through `i32`.
 - **[E]** The refresh stores each value as soon as the up-call returns it, in the original's order.
 - **[A]** The five accessors of `PlayerWorld` the refresh uses are the plan's seven-method trait of step K0-D; the names are the plan's (Q-g3-23).
 - **[A]** B-10: the specification keeps the subnormal special values on; the ulp cases avoid values next to zero (a subnormal operand stops the console, and no game value is one). No deviation of §5.
+
+
+## Step K1 (wave 4a)
+
+| Original | Rust | Cases | Mismatches | Notes |
+|---|---|---|---|---|
+| `func_8010D640` | `player_or_camera_position_in_play` | 500 | 0 | the player's position (stub `func_8008FE68`) when the sense says present and `func_800DB9B0` (stub) says no cutscene, else the camera's (`func_800E3980`, checked in the machine code: the C is cut off after the first branch); the destination is an object so the stubs' out argument is a reference both sides log |
+
+Deviations from the plan: none. C lookups: `func_8010D640` (the decompiled text ends after the first branch; the machine code shows the camera call in the else path). Glitch candidates: none.
