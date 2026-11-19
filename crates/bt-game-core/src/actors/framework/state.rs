@@ -59,6 +59,7 @@ pub struct BodyState {
     /// whose marker has none (`D_80136BF8`, 0x118 bytes; `func_80104130`).
     /// The world registers the buffer; the adapter derives the handle from
     /// the block's address.
+    #[doc(alias = "func_80104130")]
     pub shared_points: ModelPointsHandle,
     /// The taxi pack's flight (`D_80136BC0`, 0x28 bytes): 4c-6's type
     /// (P4-01, Q-4c6-22).
@@ -89,15 +90,31 @@ impl Default for BodyState {
 /// The kit's globals (T12 of `animation.md`, `InteractionKitState` of
 /// `damage_targets.md` §0.3): group 1's stun sound and group 3's three
 /// blocks.
+///
+/// `func_8010413C` hands out the address of the static list `D_80136D10` (30
+/// words) that group 3's search of the actors in a sphere fills and returns;
+/// the port returns a `Vec` from that search (`search_links.md`, the only
+/// user of the accessor), so the accessor is merged into it and the block has
+/// no field.
+#[doc(alias = "func_8010413C")]
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct KitState {
-    /// The stun effect's shared sound (`D_80136BE8`, `func_80104118`).
+    /// The stun effect's shared sound (`D_80136BE8`; the original's accessor
+    /// `func_80104118` hands out its address).
+    #[doc(alias = "func_80104118")]
     pub stun_sound: StunSound,
     /// The nearest chaser of the frame (`D_808001D0_suchase`).
     pub chase: ChaseCache,
-    /// The last hit of the model test (`D_80124400`, `func_80104124`).
+    /// The last hit of the model test (`D_80124400`; the original's accessor
+    /// `func_80104124` returns the block's address).
+    #[doc(alias = "func_80104124")]
     pub custom_hit: CustomHitCache,
-    /// The route graphs (`D_80135A90`, `func_801015B0`).
+    /// The route graphs (`D_80135A90`, with the count `D_80135A94`): the
+    /// original's accessor `func_801015B0` hands out the block's address and
+    /// `func_801015BC` clears the count. Group 3's `RouteGraphs` owns the
+    /// clearing.
+    #[doc(alias = "func_801015B0")]
+    #[doc(alias = "func_801015BC")]
     pub routes: RouteGraphs,
 }
 

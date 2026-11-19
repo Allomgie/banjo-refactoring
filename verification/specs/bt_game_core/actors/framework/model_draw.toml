@@ -1,0 +1,247 @@
+# Harness specification for bt_game_core::actors::framework, the model and draw
+# of an actor (docs/VERIFICATION.md §4): step K0-g1 of wave 4a.
+#
+# The level-0 functions of group 1's `model_draw` plan (12), and the two hooks
+# of the draw-mode table that one of them calls, from core2/1EDAEA0.c
+# (func_80101918 the draw offset, func_80101934 the draw mode with
+# func_80101A50, the eye blink, and func_80101BA0, the shut eyes, which the
+# plan leaves to the unit's rest but the original reaches only through the
+# table D_801243E8) and core2/1EDCA30.c (func_80103930, func_80103964,
+# func_80103AE4, func_801039A4, func_80103AA0, func_80103B24, func_80103D48,
+# func_80103D70, func_801040A8). func_801015B0 and func_801015BC (the route
+# block's address and its clearing, core2/1EDAEA0.c) are merged into a field
+# of the kit's state and have no Rust function to compare with.
+#
+# An actor is an `Actor*` input of 0x9C bytes; one that the function reads a
+# marker of has the marker as an object (layout Marker, the pointer a field),
+# the others have NULL pointers. The asset cache, the vertex lists, the model
+# renderer's part selector and the block of the bone matrices are stubs; the
+# objects they hand out stand for the assets, the vertex lists and the blocks
+# (I17). The draw modes 3 to 15 call an empty or stray entry of the original's
+# table (a crash of the console; the port panics) and are not drawn; a unit
+# test covers the panic. The eye blink draws from the primary random stream
+# (D_8012C7F0), which the oracle test gives seeds on both sides of the 0.03
+# threshold of the blink.
+
+module = "bt_game_core::actors::framework::model_draw"
+tu = "core2/1EDAEA0.c"
+verification = "snapshot"
+callees = "tu"
+cases = 400
+
+[[layout]]
+name = "Actor"
+size = 0x9c
+fields = [
+  { offset = 0x0, type = "ptr", name = "marker" },
+  { offset = 0x10, type = "ptr", name = "kind" },
+  { offset = 0x3c, type = "ptr", name = "partner" },
+  { offset = 0x40, type = "ptr", name = "link" },
+  { offset = 0x60, type = "i16", name = "vertex_instance", special = [0, 1, -1, 5, 32767] },
+  { offset = 0x70, type = "u32", name = "territory", special = [0, 16777216, 8388608, 2097152, 27262976, 0xFFFFFFFF] },
+  { offset = 0x74, type = "u32", name = "behaviour", range = [0.0, 2.0], special = [0, 1, 2] },
+  { offset = 0x78, type = "u32", name = "presentation", special = [0, 0xFFFFFFFF, 12288, 8192, 4096, 3584] },
+  { offset = 0x7c, type = "u32", name = "activity", special = [0, 4096, 0xFFFFEFFF, 0xFFFFFFFF] },
+  { offset = 0x82, type = "i16", name = "local_data_0", range = [0.0, 0.0] },
+  { offset = 0x84, type = "i16", name = "local_data_1", range = [0.0, 0.0] },
+  { offset = 0x86, type = "i16", name = "local_data_2", range = [0.0, 0.0] },
+]
+[[layout]]
+name = "ActorWithMarker"
+size = 0x9c
+fields = [
+  { offset = 0x0, type = "ptr", name = "marker", points_to = "Marker" },
+  { offset = 0x10, type = "ptr", name = "kind" },
+  { offset = 0x3c, type = "ptr", name = "partner" },
+  { offset = 0x40, type = "ptr", name = "link" },
+  { offset = 0x60, type = "i16", name = "vertex_instance", special = [0, 1, -1, 5, 32767] },
+  { offset = 0x70, type = "u32", name = "territory", special = [0, 16777216, 8388608, 2097152, 27262976, 0xFFFFFFFF] },
+  { offset = 0x74, type = "u32", name = "behaviour", range = [0.0, 2.0], special = [0, 1, 2] },
+  { offset = 0x78, type = "u32", name = "presentation", special = [0, 0xFFFFFFFF, 12288, 8192, 4096, 3584] },
+  { offset = 0x7c, type = "u32", name = "activity", special = [0, 4096, 0xFFFFEFFF, 0xFFFFFFFF] },
+  { offset = 0x82, type = "i16", name = "local_data_0", range = [0.0, 0.0] },
+  { offset = 0x84, type = "i16", name = "local_data_1", range = [0.0, 0.0] },
+  { offset = 0x86, type = "i16", name = "local_data_2", range = [0.0, 0.0] },
+]
+# A marker: the model id (and the bone matrices' handle for func_801040A8).
+[[layout]]
+name = "Marker"
+size = 0x30
+fields = [
+  { offset = 0x0, type = "ptr", name = "prop" },
+  { offset = 0x8, type = "ptr", name = "handlers" },
+  { offset = 0xc, type = "u32", name = "custom_hits", range = [0.0, 65535.0], special = [0, 1, 0xFFFF] },
+  { offset = 0x10, type = "u16", name = "bone_matrices", special = [0, 1, 0xFFFF, 0x8000] },
+  { offset = 0x14, type = "u16", name = "model", special = [0, 1, 0xFFFE, 0xFFFF] },
+]
+# An asset the cache hands out (the test gives the asset input one).
+[[layout]]
+name = "Asset"
+size = 0x10
+fields = [
+  { offset = 0x0, type = "u32", name = "word" },
+]
+# The draw offset: two numbers.
+[[layout]]
+name = "DrawOffset"
+size = 0x8
+fields = [
+  { offset = 0x0, type = "f32", name = "x" },
+  { offset = 0x4, type = "f32", name = "y" },
+]
+[[state]]
+name = "draw_offset"
+global = "D_801243E0"
+layout = "DrawOffset"
+
+# The primary stream of the random numbers (bt_core::math::rng).
+[[state]]
+name = "primary_seed"
+global = "D_8012C7F0"
+type = "u32"
+
+[[function]]
+original = "func_80101918"
+rust = "draw_offset"
+returns = "ptr"
+inputs = [
+  { name = "scale", type = "f32", range = [-100.0, 100.0], special = [0.0, -0.0, 1.0, -1.0, 2.0, 0.5, 4.0, -4.0] },
+]
+notes = "Sets the second number of the draw offset to -4 over the scale and returns the offset's address: the port returns both numbers and the adapter returns the global's address."
+
+[[function]]
+original = "func_80101934"
+rust = "run_draw_mode"
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+allow = ["func_800DC0C0"]
+stubs = [
+  { callee = "func_800DF744", args = ["i32", "i32"] },
+]
+notes = "Draw mode 0 (plain) calls nothing, 1 the eye blink, 2 the shut eyes. Modes 3 to 15 are not drawn (see the header)."
+
+[[function]]
+original = "func_80101A50"
+rust = "blink_eyes"
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+allow = ["func_800DC0C0"]
+stubs = [
+  { callee = "func_800DF744", args = ["i32", "i32"] },
+]
+notes = "The eye blink's state machine (presentation bits 13 to 9, the draw flag of the activity word, the primary random stream) and the two part selectors. The plan leaves it to the unit's rest; run_draw_mode calls it through the table."
+
+[[function]]
+original = "func_80101BA0"
+rust = "shut_eyes"
+inputs = [
+  { name = "unused", type = "i32" },
+]
+stubs = [
+  { callee = "func_800DF744", args = ["i32", "i32"] },
+]
+
+[[function]]
+original = "func_80103930"
+rust = "resources_changed"
+inputs = [
+  { name = "actor", type = "i32" },
+]
+notes = "An empty function."
+
+[[function]]
+original = "func_80103964"
+rust = "model_asset_of"
+returns = "ptr"
+inputs = [
+  { name = "marker", type = "Marker*" },
+]
+stubs = [
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = { type = "u8[16]", nullable = true } },
+]
+
+[[function]]
+original = "func_80103AE4"
+rust = "model_asset_of"
+returns = "ptr"
+inputs = [
+  { name = "marker", type = "Marker*" },
+]
+stubs = [
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = { type = "u8[16]", nullable = true } },
+]
+notes = "The same body as func_80103964."
+
+[[function]]
+original = "func_801039A4"
+rust = "cached_model_of"
+returns = "ptr"
+inputs = [
+  { name = "marker", type = "Marker*" },
+]
+stubs = [
+  { callee = "func_800D6B0C", args = ["i32"], returns = "ptr", object = { type = "u8[16]", nullable = true } },
+]
+
+[[function]]
+original = "func_80103AA0"
+rust = "cached_model_of"
+returns = "ptr"
+inputs = [
+  { name = "marker", type = "Marker*" },
+]
+stubs = [
+  { callee = "func_800D6B0C", args = ["i32"], returns = "ptr", object = { type = "u8[16]", nullable = true } },
+]
+notes = "Only calls func_801039A4, whose result stays in the result register."
+
+[[function]]
+original = "func_80103B24"
+rust = "instance_or_model_vertices"
+returns = "ptr"
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "flip", type = "bool" },
+  { name = "asset", type = "ptr" },
+]
+stubs = [
+  { callee = "func_80100A74", args = ["i32", "i32"], returns = "ptr", object = { type = "u8[16]", nullable = true } },
+  { callee = "func_800B2840", args = ["ptr"], returns = "ptr", object = "u8[16]" },
+]
+notes = "The asset is NULL or an object of the case (the test sets it). The original's flip is an int that is exclusive-or'ed with the buffer bit; the callers pass 0 or 1."
+
+[[function]]
+original = "func_80103D48"
+rust = "set_model_hold"
+inputs = [
+  { name = "actor", type = "ActorWithMarker*" },
+]
+stubs = [
+  { callee = "func_800D70F8", args = ["i32", "i32"] },
+]
+notes = "Holds the actor's model asset (the constant 1)."
+
+[[function]]
+original = "func_80103D70"
+rust = "set_model_hold"
+inputs = [
+  { name = "actor", type = "ActorWithMarker*" },
+]
+stubs = [
+  { callee = "func_800D70F8", args = ["i32", "i32"] },
+]
+notes = "Lets the actor's model asset go (the constant 0)."
+
+[[function]]
+original = "func_801040A8"
+rust = "bone_matrices_of"
+returns = "ptr"
+inputs = [
+  { name = "actor", type = "ActorWithMarker*" },
+]
+stubs = [
+  { callee = "func_800AE080", args = ["i32"], returns = "ptr", object = { type = "u8[16]", nullable = true } },
+]
+notes = "The C has no return: the block the lookup func_800AE080 hands out stays in the result register, which the callers use. The port returns the marker's id of the matrices and the adapter makes the lookup's call."

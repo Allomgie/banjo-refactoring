@@ -357,10 +357,6 @@ pub trait PendingFramework {
     /// Runs the actor's bounce. The original's `_chbounce_entrypoint_8`.
     fn update_bounce(&mut self, actor: ActorIndex);
 
-    /// Moves the actor's marker to the actor (position and rotation). The
-    /// original's `func_80103014`.
-    fn sync_marker(&mut self, actor: ActorIndex);
-
     /// Draws the actor's blob shadow. The original's `func_80103040`.
     fn update_shadow(&mut self, actor: ActorIndex);
 
@@ -385,9 +381,6 @@ pub trait PendingFramework {
     /// Stops the actor's loop sound. The original's
     /// `_subaddieaudioloop_entrypoint_2`.
     fn stop_loop_sound(&mut self, actor: ActorIndex);
-
-    /// Releases the actor's floor record. The original's `func_80104504`.
-    fn release_floor(&mut self, actor: ActorIndex);
 
     /// Spawns the actors of the map that appear on their own. The
     /// original's `_suautobaddies_entrypoint_1`.

@@ -101,6 +101,20 @@ pub struct KindFlags {
     pub second: u32,
 }
 
+impl KindFlags {
+    /// Whether the kind has a flag: bit 31 of `flag` selects the second word
+    /// and is masked off, then any common bit counts (`func_80102FA0`).
+    #[doc(alias = "func_80102FA0")]
+    pub fn has(self, flag: KindFlag) -> bool {
+        let word = if flag.0 & 0x8000_0000 != 0 {
+            self.second
+        } else {
+            self.first
+        };
+        word & 0x7FFF_FFFF & flag.0 != 0
+    }
+}
+
 /// What a spawner hands to the kind's spawn hook: the original's word (Q-4a-6,
 /// O5). A spawn from a placement passes the node prop (its index plus one);
 /// other spawners pass 0 or words of their own, which the kinds of wave 5
@@ -332,6 +346,40 @@ mod tests {
             KindFlag::RELEASE_BEFORE_FIRST_UPDATE.0 & 0x7FFF_FFFF,
             1 << 19
         );
+    }
+
+    #[test]
+    fn a_kind_has_a_flag_in_the_word_the_flag_selects() {
+        let flags = KindFlags {
+            first: 0xFFFF_FFFF,
+            second: 0x0000_0000,
+        };
+        assert!(flags.has(KindFlag::HAS_FLOOR_RECORD));
+        assert!(!flags.has(KindFlag(0x1 | 0x8000_0000)));
+        assert!(!flags.has(KindFlag::UNLIT_SHADOW));
+        let flags = KindFlags {
+            first: 0,
+            second: 0xFFFF_FFFF,
+        };
+        assert!(!flags.has(KindFlag::HAS_FLOOR_RECORD));
+        assert!(flags.has(KindFlag::UNLIT_SHADOW));
+        assert!(flags.has(KindFlag::CUTSCENE_ONLY));
+        // Bit 31 of the flag only selects the word: alone it tests nothing,
+        // and a stored bit 31 is masked.
+        assert!(!flags.has(KindFlag(0x8000_0000)));
+        let flags = KindFlags {
+            first: 0x8000_0000,
+            second: 0x8000_0000,
+        };
+        assert!(!flags.has(KindFlag(0x8000_0000)));
+        assert!(!flags.has(KindFlag(0x8000_0001)));
+        // Flags that share no bit.
+        let flags = KindFlags {
+            first: 0x0010,
+            second: 0,
+        };
+        assert!(!flags.has(KindFlag(0x0020)));
+        assert!(flags.has(KindFlag(0x0030)));
     }
 
     #[test]

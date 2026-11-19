@@ -1,0 +1,26 @@
+# Harness specification for bt_game_core::actors::framework::kit::audio
+# (docs/VERIFICATION.md §4): step K0-g1 of wave 4a, subaddieaudioquick_entrypoint_0
+# of the overlay su/baddie/audioquick.c, the mode of a one-shot sound source.
+# The sound is the source's number (a byte), the mode a positional flag (the
+# original only tests the int; its callers pass bit 0 of the actor's territory
+# word). The listener mode and the reverb of the sound library are stubs.
+
+module = "bt_game_core::actors::framework::kit::audio"
+tu = "overlays/su/baddie/audioquick.c"
+overlay = "subaddieaudioquick"
+verification = "snapshot"
+callees = "tu"
+cases = 400
+
+[[function]]
+original = "subaddieaudioquick_entrypoint_0"
+rust = "set_source_mode"
+inputs = [
+  { name = "sound", type = "u8", special = [0, 1, 7, 255] },
+  { name = "mode_3d", type = "bool" },
+]
+stubs = [
+  { callee = "func_800C3418", args = ["u8", "i32"] },
+  { callee = "func_800C32C4", args = ["u8", "i32"] },
+]
+notes = "A positional source gets the listener mode 1 and a reverb of 0x40, any other the listener mode 2."

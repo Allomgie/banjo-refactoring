@@ -4799,13 +4799,12 @@ summary = "Drop-shadow actor ('badshad') for actors and NPCs. It follows its own
 confidence = "medium"
 evidence = "Called from core2/1EDC7B0.c (actor_flags_shadow_marker_sync, actors::framework) and from about 16 NPC/boss TUs (aliendad, alienkids, captainblubber, dino/foot, gobi/*, jollyroger, mayafarmer, mine/prospector, nastycavemen, quiz, tiptup, weldarboss ...). Floor raycast func_800C6A7C (1EA0210), floor tint func_80104544/func_80104668/func_8010518C (1EDDC40), draw func_800DE448/func_800DF410/DF428/DF470/DF830 (1EB5E70), skeleton bone via _subaddieskeleton_entrypoint_0. It updates every 4th frame per actor (func_8001211C ^ id & 3)."
 merge_with = ["core2/1EDC7B0.c"]
-rust_notes = "Could become a component on the owner (Option<Shadow>) instead of a separate actor, but the frame-staggered update (every 4th frame per id) and the 'despawn when owner missed a frame' rule must stay. The owner link (actor+0x40 marker) becomes a handle."
+rust_notes = "Could become a component on the owner (Option<Shadow>) instead of a separate actor, but the frame-staggered update (every 4th frame per id) and the 'despawn when owner missed a frame' rule must stay. The owner link (actor+0x40 marker) becomes a handle. Wave 4a, step K0-g1 (port of the level-0 functions, module bt_game_core::actors::framework::shadow): func_8080082C_chbadshad (shadow::remove); spec presentation_shadow.toml, 0 mismatches. The rest of the TU is the next steps'."
 asm_only = []
 open_questions = "Whether bt_render::effects (shadows) should own the drawing part."
 asm_review_note = "func_80800664 is get-or-create shadow; entrypoint_4 is its deferred-spawn callback (passed by address, which is why no TU calls it)."
-status = "planned"
+status = "in_progress"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::actors::framework::shadow"
@@ -20554,12 +20553,11 @@ summary = "One-shot positional sound helpers for actors: create a sound source a
 confidence = "high"
 evidence = "func_800C4350/func_800C3BDC/func_800C3418/func_800C32C4 (sound sources, 1E9A960); func_80101E14(actor, t) = animation passed time t (1EDB4D0). entrypoint_4 loops a float list until -1.0. Callers: core2/1EE06E0 and >100 ch overlays (entrypoint_2/3/4)."
 merge_with = ["overlays/su/baddie/audioloop.c"]
-rust_notes = "actor.play_sound(desc, pos) and actor.play_sound_on_frames(desc, &[f32]) (the -1 terminator becomes a slice)."
+rust_notes = "actor.play_sound(desc, pos) and actor.play_sound_on_frames(desc, &[f32]) (the -1 terminator becomes a slice). Wave 4a, step K0-g1 (port of the level-0 functions, module bt_game_core::actors::framework::kit::audio): subaddieaudioquick_entrypoint_0 (set_source_mode); spec presentation_audio.toml, 0 mismatches. The rest of the TU is the next steps'."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "in_progress"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::actors::framework::kit::audio"
@@ -20668,12 +20666,11 @@ summary = "Actor fade and tint state: get/set alpha (actor+0x9B), request fade-i
 confidence = "high"
 evidence = "Bits at actor+0x79 (values 1 fade in, 2 fade out + delete via func_800FFAB0 unless func_80107070(actor,3), 3 fade out), alpha byte +0x9B, timed mode with func_800D8FF8; colour helpers func_800F2EE0/F2EFC/F2F20/F2F3C (1ECBCC0), func_800EFA88, ambient func_800C87DC (1EA1DA0), clamp func_800F0D90. Callers: core2/1ED8C80 (update, entrypoint_7), 1EE06E0, 1EE1510, 1EDDC40, 1EDCA30, 1E7B250, 1EE0310 and >100 ch overlays."
 merge_with = ["overlays/su/baddie/draw25d.c"]
-rust_notes = "enum FadeState { None, In, Out { delete: bool } } plus alpha: u8 and tint: Rgb on the Actor (or a FadeComponent); the update is called by the framework every frame, so it belongs to the actor update loop. func_80800450 (greyscale) is a pure helper; note its float average is truncated into ints."
+rust_notes = "enum FadeState { None, In, Out { delete: bool } } plus alpha: u8 and tint: Rgb on the Actor (or a FadeComponent); the update is called by the framework every frame, so it belongs to the actor update loop. func_80800450 (greyscale) is a pure helper; note its float average is truncated into ints. Wave 4a, step K0-g1 (port of the level-0 functions, module bt_game_core::actors::framework::kit::fade): subaddiefade_entrypoint_0, _2, _5 and _9 (Actor::alpha, start_fade_in, start_fade_out, tint_as) and func_80800450_subaddiefade (grey, shared with func_80105390); spec presentation.toml, 0 mismatches. The rest of the TU is the next steps'."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "in_progress"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::actors::framework::kit::fade"
@@ -21485,13 +21482,12 @@ summary = "Actor expression component (NPC faces): allocates a per-actor block (
 confidence = "high"
 evidence = "Callers: about 50 ch NPCs (aliendad, boggy kids, bottles family, conga, gobi, honeyb, humba, jinjo, klungo, mumbo, pawnbroker, ...), su/coaster(.c, /fly) and core2/1EDAEA0.c actor_draw (_suexpression_entrypoint_11/19/20). entrypoint_7 = alloc in actor local slot, 8 = free, 10 = update (look at player pos func_8008FE94(5), range +0xE), 19 = bone transform overrides func_800E0AFC bones 0x12/0x1 (1EBA250); model table func_80800CF4 (models 0xC..0xD1)."
 merge_with = ["overlays/su/expressjoint.c", "overlays/su/expressmorph.c"]
-rust_notes = "An `Expression` component (Option on the actor) with `LookAt`, `JointPose` and `Morph` parts; the offset-based variable layout (s16 offsets at +0/+2) becomes two Option fields. The draw hooks are called from the actor draw in the original order."
+rust_notes = "An `Expression` component (Option on the actor) with `LookAt`, `JointPose` and `Morph` parts; the offset-based variable layout (s16 offsets at +0/+2) becomes two Option fields. The draw hooks are called from the actor draw in the original order. Wave 4a, step K0-g1 (port of the level-0 functions, module bt_game_core::actors::framework::expression): func_80800CF4_suexpression (ExpressionModels::get) and suexpression_entrypoint_20 (Actor::expression, with the declaration of ExpressionBlock's bytes); spec expression.toml, 0 mismatches. The rest of the TU is the next steps'."
 asm_only = []
 open_questions = "What the second byte pair at +0x10/+0x11 (set by entrypoint_14 as 100*x) controls exactly (look-at weight split between the two bones?)."
 asm_review_note = "suexpression_entrypoint_15 confirmed as the look-at step: 10% approach of the head yaw/pitch offsets toward the target within the limits (+6/+0xA), decay 0.97 beyond 1.5 * the limit. Module unchanged."
-status = "planned"
+status = "in_progress"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::actors::framework::expression"

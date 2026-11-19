@@ -5547,11 +5547,10 @@ summary = "Actor draw path (actor_draw). It sets up the model renderer from acto
 confidence = "medium"
 evidence = "func_80101808 calls func_800DE448(position, rotation from func_801027F4, scale, flip vector func_801018D8, func_8010347C) and registers a pre-draw callback through func_800DF47C. func_80101870, the draw entry, is called from overlays ch/glowbo, warppad, hoopswoop, jiggy/beam, su/coaster and others. func_801015D0 sets modelRender state through func_800DF41C/DF72C/DF410/DF830/DF738/DF818/DF7E8 (1EB5E70 modelRender setters). It also calls func_80106A98 (lighting, 1EE0310), func_80103CDC (instance vertex buffer, 1EDCA30), _suexpression_entrypoint_19/20/11 (facial expressions) and _subaddieskeleton_entrypoint_4, and sends message 0x9C. func_80101970 sets the draw distance (29999 when flag 0x200, else func_800D2F20). func_80101A50 cycles the blink state 0 -> 1 -> 2 using random < 0.03 and sets texture frames 1 and 2 via func_800DF744."
 merge_with = ["core2/1EE0310.c"]
-rust_notes = "D_801243E8 is a function-pointer table indexed by actor+0x74 & 0xF (draw-mode hooks), which maps to an enum dispatch. func_801015B0/func_801015BC expose the static D_80135A90 and D_80135A94 (static scratch). The draw code writes into global modelRender 'next draw' state (a set-then-draw pattern); in Rust, pass a DrawParams struct instead."
+rust_notes = "D_801243E8 is a function-pointer table indexed by actor+0x74 & 0xF (draw-mode hooks), which maps to an enum dispatch. func_801015B0/func_801015BC expose the static D_80135A90 and D_80135A94 (static scratch). The draw code writes into global modelRender 'next draw' state (a set-then-draw pattern); in Rust, pass a DrawParams struct instead. Wave 4a, step K0-g1 (port of the level-0 functions, module bt_game_core::actors::framework::model_draw): func_80101918 (draw_offset), func_80101934 (run_draw_mode) and, pulled forward from the unit's rest because the original reaches them only through the draw-mode table D_801243E8, func_80101A50 (blink_eyes) and func_80101BA0 (shut_eyes); spec verification/specs/bt_game_core/actors/framework/model_draw.toml, 0 mismatches. func_801015B0 and func_801015BC are merged into KitState::routes (no Rust function, not compared). The rest of the TU is the next steps'."
 open_questions = "This could arguably live in bt_render::model as an 'actor renderer'. It is kept in the framework because it reads actor bit-fields and ActorInfo and sends messages. The meaning of the D_801243E8 entries is unknown."
-status = "planned"
+status = "in_progress"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::actors::framework"
@@ -5569,16 +5568,20 @@ summary = "Actor animation API on top of anctrl: it plays entries of the actor t
 confidence = "high"
 evidence = "Every function resolves the actor's AnimCtrl through func_80104248 (actor+0x8C handle into the anctrl freelist in 1EDDA60) and then calls anctrl_setIndex, anctrl_setDuration, anctrl_setPlaybackType, anctrl_setSmoothTransition, anctrl_isAt, anctrl_getAnimTimer and similar (core2/anctrl.c). The table comes from func_80102394 (ActorInfo+0x8 or a message-0x99 reply). In func_80102424 the flags 0x1/0x2/0x4/0x8/0x10/0x20/0x40/0x80/0x100/0x200/0x400/0x800 map to anctrl calls. Called from overlays ch/clockworkmouse, handcart, heggy, glowbo, secreteggs, sabreman, jiggy/post, su/baddie/dialog.c and core2 1EDC070/1EDCA30/1EE06E0/1EE1510. func_80102204 calls _dbanim_entrypoint_0 together with model bone data (func_800B26F0/func_800B27E0)."
 merge_with = ["core2/1EDDA60.c"]
-rust_notes = "The animation table becomes a static &[AnimEntry] per actor type with a bitflags flag field. AnimCtrl handles (s16 index into a global freelist) become an Option<AnimCtrl> owned by the actor. Several functions have K&R or implicit-int signatures and missing returns (func_80101D4C, func_801020A8), which must be read from the asm when porting. func_80102190 is a matching artifact for a simple bit set/clear."
+rust_notes = "The animation table becomes a static &[AnimEntry] per actor type with a bitflags flag field. AnimCtrl handles (s16 index into a global freelist) become an Option<AnimCtrl> owned by the actor. Several functions have K&R or implicit-int signatures and missing returns (func_80101D4C, func_801020A8), which must be read from the asm when porting. func_80102190 is a matching artifact for a simple bit set/clear. Wave 4a, step K0-g1 (port of the level-0 functions, module bt_game_core::actors::framework::animation, cut into animation/{pool,playback,posing,shared}.rs): func_80102190 (Actor::freeze_animation) and func_8010262C (posing::bone_overrides_of); spec animation.toml, 0 mismatches. func_80102394 is NOT ported: it needs ReplyRef::AnimationTable in messages.rs, a shared file of stage F (see the report). The rest of the TU is the next steps'."
 open_questions = "The exact role of func_80102204/_dbanim (debug anim? bone pose copy) and func_8010262C (creates or gets a 1EBA250 object per model id, probably a skeleton or bone-transform cache) is unclear."
-status = "planned"
+status = "in_progress"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
-module = "bt_game::actors::framework"
-functions = "all"
-what = "actor animation table playback and anctrl wrappers"
+module = "bt_game::actors::framework::animation::playback"
+functions = ["func_80102394", "func_80101BE0", "func_80101F64", "func_80101FDC", "func_80102424", "func_80102128", "func_8010203C", "func_801021BC", "func_801023E4", "func_80101CDC", "func_80101D4C", "func_80101D7C", "func_80101DAC", "func_80101EE4", "func_80102078", "func_801020A8", "func_801020DC", "func_801026CC", "func_80101D0C", "func_80101DDC", "func_80101E14", "func_80101E4C", "func_80101F24", "func_801022E4", "func_80102320", "func_80102190"]
+what = "the table-driven start of an animation and the actor's controller (animation.md 6: playback.rs)"
+
+[[tu.target]]
+module = "bt_game::actors::framework::animation::posing"
+functions = ["func_80102204", "func_8010262C"]
+what = "the two helpers that pose vertices or bones outside the draw (animation.md 6: posing.rs)"
 
 [[tu]]
 path = "core2/1EDC070.c"
@@ -5591,11 +5594,10 @@ summary = "Actor orientation helpers. The actor stores pitch at +0x44, yaw at +0
 confidence = "high"
 evidence = "Fields +0x44/+0x48/+0x4C (rotation) and +0x50/+0x54 (targets) are written through func_800136E4 (angle normalisation, core1). func_800F1FF0, func_800F20BC and func_800F1DF4 are angle-approach, angle-within-tolerance and yaw-to-point (1ECB0F0). func_80102A04 does a step-limited turn and snaps when flag 0x74 bit 4 is set and the difference is >= 50 degrees. func_80102E08 raycasts +/-50 units with func_800BEF00 and uses func_800F1B78 to set pitch and roll from the floor normal. func_801027F4 negates the rotation when actor+0x94 bit 31 is set and is used by actor_draw (1EDAEA0). Callers are 1EE4270, 1EE5DF0 and ch/clockworkmouse, handcart and heggy."
 merge_with = []
-rust_notes = "These should become impl methods on Actor (or a Transform component). The returned D_80135AA0 is a static scratch vec3, so return a value instead. func_80102D78 and similar have missing return statements (the value is passed through registers), so check the asm."
+rust_notes = "These should become impl methods on Actor (or a Transform component). The returned D_80135AA0 is a static scratch vec3, so return a value instead. func_80102D78 and similar have missing return statements (the value is passed through registers), so check the asm. Wave 4a, step K0-g1 (port of the level-0 functions, module bt_game_core::actors::framework::rotation): func_80102780, func_8010279C, func_80102924, func_80102A04, func_80102BF8, func_80102CF4, func_80102D78; spec rotation_flags_floor.toml, 0 mismatches. The rest of the TU is the next steps'."
 open_questions = "The +0x4C axis is assumed to be roll; func_80102780/func_8010279C read and write float indices 17..19 (+0x44..+0x4C), which is consistent with that."
-status = "planned"
+status = "in_progress"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::actors::framework"
@@ -5613,11 +5615,10 @@ summary = "Assorted actor helpers: test ActorInfo flag words (+0x24 and +0x3C, s
 confidence = "medium"
 evidence = "In func_80102FA0, (param_1 & 0x80000000) selects info[15] (+0x3C) instead of info[9] (+0x24). The masks used by callers in 1EDCA30 (0x40, 0x1000, 0x20, 0x4000, 0x40000) decide which resources an actor allocates. func_80103014 calls func_800EC124 (1EC4CC0: writes normalised rotation into the marker and calls func_800EC0EC). The update loop in 1ED8C80 calls it for every actor. func_80103040 calls _chbadshad_entrypoint_1(actor, pos, scale * info->unk1C). func_80102EC8 calls func_800CC338 (1EA5180 zone/region test)."
 merge_with = ["core2/1ED8C80.c"]
-rust_notes = "ActorInfo flags become a bitflags type with two words. The many single-bit setters (func_80102FE8, func_80103110, func_80102F14/F44) become plain bool fields. Several bodies contain matching-only noise (empty ifs, `new_var = 0xFFFFFFFF`)."
+rust_notes = "ActorInfo flags become a bitflags type with two words. The many single-bit setters (func_80102FE8, func_80103110, func_80102F14/F44) become plain bool fields. Several bodies contain matching-only noise (empty ifs, `new_var = 0xFFFFFFFF`). Wave 4a, step K0-g1 (port of the level-0 functions, module bt_game_core::actors::framework::body and kind): func_80102FA0 (KindFlags::has), func_80102FDC (Actor::set_scale), func_80103110 (Actor::set_active), func_80103014 (sync_marker_rotation); specs rotation_flags_floor.toml and rotation_flags_floor_sync.toml, 0 mismatches. The bridge method PendingFramework::sync_marker is removed; the manager's update calls the port. The rest of the TU is the next steps'."
 open_questions = "The meaning of the bit cleared or set by func_80102F14/F44 (actor +0x75/+0x79 bit) is unknown. The shadow could arguably go to bt_render::effects, but it is a one-line request into an overlay."
-status = "planned"
+status = "in_progress"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::actors::framework"
@@ -5635,11 +5636,10 @@ summary = "Actor model and resource lifecycle. It changes the actor's model and 
 confidence = "high"
 evidence = "func_80103508 calls func_80100D24 (model instance, 1ED9D70), func_800DBFF8 (flag 0x40), func_80105DFC (flag 0x1000, glid), func_800AE020 (flag 0x20), func_800D88F8 (flag 0x4000), func_80102424 (initial anim) and func_80104460 (flag 0x40000, floor tint). It then sets bit 0x73 and sends message 0x29. func_8010381C releases the same resources and sends message 0x2A. func_80103328 reads the model header via func_800B2840 and func_800B2248/func_800B2198/func_800B237C (1E8A670: bbox, centre, radius) into actor +0x68/+0x6A/+0x62/+0x88/+0x8A. func_80103964/func_801039A4 load the model through func_800D674C/func_800D6B0C using marker+0x14. func_80103140 (set model) is called from ch/clockworkmouse, handcart, heggy and su/mole.c. func_80103EAC/func_80103EF4 (scaled radius and height) are called from ch/bobpanel, heggy and pickups."
 merge_with = ["core2/1ED8C80.c"]
-rust_notes = "The resource handles stored as s16 in actor fields (+0x60, +0x80, +0x8C, +0x8E, +0x90) become Option<Component> fields. Acquisition gated by ActorInfo flag bits becomes declared component requirements on the actor type. Model metrics are cached lazily on first use and can be cached per model asset instead. Several functions are duplicates differing only for matching (func_80103964 vs func_80103AE4), so merge them."
+rust_notes = "The resource handles stored as s16 in actor fields (+0x60, +0x80, +0x8C, +0x8E, +0x90) become Option<Component> fields. Acquisition gated by ActorInfo flag bits becomes declared component requirements on the actor type. Model metrics are cached lazily on first use and can be cached per model asset instead. Several functions are duplicates differing only for matching (func_80103964 vs func_80103AE4), so merge them. Wave 4a, step K0-g1 (port of the level-0 functions, module bt_game_core::actors::framework::model, vertices, resources, metrics): func_80103930 (resources_changed), func_80103964 and func_80103AE4 (model_asset_of), func_801039A4 and func_80103AA0 (cached_model_of; the second only calls the first), func_80103B24 (instance_or_model_vertices, public until its callers are ported), func_80103D48 and func_80103D70 (set_model_hold), func_801040A8 (bone_matrices_of); spec model_draw.toml, 0 mismatches. The rest of the TU is the next steps'."
 open_questions = "Which subsystem each of func_800DBFF8, func_800AE020 and func_800D88F8 allocates is not verified (likely collision, skeleton and an sfx/loop source). func_80103D48/func_80103D70 (func_800D70F8 with 1/0) look like model asset lock/unlock around use."
-status = "planned"
+status = "in_progress"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::actors::framework"
@@ -5657,7 +5657,7 @@ summary = "Accessors that return addresses of static global buffers. func_801040
 confidence = "low"
 evidence = "func_800DFAD0 (1EB93C0) writes 0x28-byte entries {0,0,0,1, 1,1,1, 0,0,0}, which is a rotation quaternion, scale and translation, so this is a bone transform list. The count 0x6D is set in func_801040D0, whose only caller is ch/clockworkmouse.c. func_80104148 is used by 1EE73D0 func_8010DC50, which stores an anim-ctrl handle via func_80104268 (+2) and a timer (+4) in it. No callers were found in decompiled code for func_8010410C/18/24/30/3C."
 merge_with = ["core2/1EE73D0.c"]
-rust_notes = "func_801040D0 (the static identity pose) is BonePose::identity of bt_render::model::bone_pose: the pose is a field of its owner in the port. Verified against the original in the runner (runtime_identity.toml). The six address accessors are bt_game::actors::framework's."
+rust_notes = "func_801040D0 (the static identity pose) is BonePose::identity of bt_render::model::bone_pose: the pose is a field of its owner in the port. Verified against the original in the runner (runtime_identity.toml). The six address accessors are bt_game::actors::framework's. Wave 4a, step K0-g1 (port of the level-0 functions, module bt_game_core::actors::framework::state): func_80104118, func_80104124, func_80104130 and func_8010413C are merged into fields of BodyState and KitState (doc aliases on the fields; INTERFACE 5.4: no function survives), not compared. func_80104148 is the next steps'."
 status = "in_progress"
 verification = "snapshot"
 
@@ -5668,8 +5668,13 @@ what = "identity-initialised bone-transform scratch buffer (0x6D bones)"
 
 [[tu.target]]
 module = "bt_game::actors::framework"
-functions = ["func_8010410C", "func_80104118", "func_80104124", "func_80104130", "func_8010413C", "func_80104148"]
-what = "static shared actor buffers and anim-slot records for 1EE73D0"
+functions = ["func_8010410C", "func_80104118", "func_80104124", "func_80104130", "func_8010413C"]
+what = "static shared actor buffers merged into the fields of the framework's state (animation.md F38)"
+
+[[tu.target]]
+module = "bt_game::actors::framework::animation::shared"
+functions = ["func_80104148"]
+what = "the index of the 20-byte shared anim-slot records for 1EE73D0 (animation.md F39)"
 
 [[tu]]
 path = "core2/1EDDA60.c"
@@ -5682,16 +5687,15 @@ summary = "Pool of per-actor animation controllers: a freelist of AnimCtrl objec
 confidence = "high"
 evidence = "func_80104170 calls freelist_new(func_8008B4F4(), 0x20); func_8008B4F4/func_8008B518/func_8008B5E8 are in core2/anctrl.c (sizeof, init, free). func_80104248 reads actor+0x8C and func_80104328 releases it. The init, free and defrag functions are called from 1ED8C80 (func_800FF390/func_800FF564/func_800FFE08). 1EDB4D0 uses func_80104248 throughout. 1EE73D0 uses func_80104200/func_80104268/func_801042D8 directly with its own handles."
 merge_with = ["core2/1EDB4D0.c"]
-rust_notes = "A global freelist with s16 handles maps to Option<AnimCtrl> inline in the actor, or a slotmap if 1EE73D0 needs shared controllers. Defrag disappears."
+rust_notes = "A global freelist with s16 handles maps to Option<AnimCtrl> inline in the actor, or a slotmap if 1EE73D0 needs shared controllers. Defrag disappears. Wave 4a, step K0-g1 (port of the level-0 functions, module bt_game_core::actors::framework::animation::pool): func_80104200 (ActorAnimations::get) and func_80104268 (ActorAnimations::acquire); spec animation.toml, 0 mismatches. The rest of the TU is the next steps'."
 open_questions = ""
-status = "planned"
+status = "in_progress"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
-module = "bt_game::actors::framework"
+module = "bt_game::actors::framework::animation::pool"
 functions = "all"
-what = "AnimCtrl freelist pool and per-actor handle at +0x8C"
+what = "AnimCtrl freelist pool and per-actor handle at +0x8C (animation.md 6: pool.rs)"
 
 [[tu]]
 path = "core2/1EDDC40.c"
@@ -5704,10 +5708,9 @@ summary = "Per-actor floor-information records (a 0x2C-byte freelist referenced 
 confidence = "medium"
 evidence = "func_80104350 calls freelist_new(0x2C, 8); the handle is at actor+0x8E. func_80104E78/func_80104F2C/func_80105010 raycast with func_800BEF00 (collision) and pass the hit triangle (local_3+8 = flags) to func_801045AC, which stores the vertices (func_800AAD28/func_800AAAE0 from 1E83B90) and a packed normal (x127). func_801049B4 projects the position onto the triangle and interpolates field_18 colours (barycentric via edge cross products). It returns white when flag 0x200000 is set and greys when 0x4000000 is set. func_80104D80/func_80104E24 brighten and clamp, and the result goes to _subaddiefade_entrypoint_11, or white via entrypoint_12 on a miss. func_80104780 smooths actor+0x98..0x9A as (3*old+new)/4. func_80105230 checks func_80101E14 (anim at frame) against a -1.0-terminated frame list. It calls _fxstep_entrypoint_15(material from func_800C84B0 floor flags) and sets sfx params via func_800C4B64/70/7C, then plays through func_8010D930 (1EE7080) within 1500 units of the player (2.25e6 squared). It is called from ch/crystalbaddie.c and su/coaster.c."
 merge_with = []
-rust_notes = "func_80105230 and func_801053D4 (the footsteps) are ported as bt_audio::sfx::footsteps (crates/bt-audio/src/sfx/footsteps.rs, verification/specs/bt_audio/sfx/footsteps.toml): play_footsteps and floor_material over an ActorRef and the trait FootstepEnvironment (the actor's position and pan flag, its animation at a frame, the floor's flags, the game mode, the player's position, the surface of floor flags, the sound of a step on a surface); the frame list D_80124420 and the step script D_8012442C are ROM content (FootstepData). func_801053D4 is declared without parameters and passes on the actor in $a0. The other 26 functions (the per-actor floor record, the ground tint) stay for bt_game::actors::framework."
+rust_notes = "func_80105230 and func_801053D4 (the footsteps) are ported as bt_audio::sfx::footsteps (crates/bt-audio/src/sfx/footsteps.rs, verification/specs/bt_audio/sfx/footsteps.toml): play_footsteps and floor_material over an ActorRef and the trait FootstepEnvironment (the actor's position and pan flag, its animation at a frame, the floor's flags, the game mode, the player's position, the surface of floor flags, the sound of a step on a surface); the frame list D_80124420 and the step script D_8012442C are ROM content (FootstepData). func_801053D4 is declared without parameters and passes on the actor in $a0. The other 26 functions (the per-actor floor record, the ground tint) stay for bt_game::actors::framework. Wave 4a, step K0-g1 (port of the level-0 functions, module bt_game_core::actors::framework::floor): func_801043D8, func_80104410, func_80104460, func_80104504 (release_floor; the bridge method PendingFramework::release_floor is removed), func_8010486C, func_801048E4, func_80104958, func_80104D80, func_80104E24, func_80105390 (grey); spec rotation_flags_floor.toml, 0 mismatches. The rest of the TU is the next steps'."
 status = "in_progress"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::actors::framework"
@@ -6001,9 +6004,9 @@ verification = "snapshot"
 verification_source = "auto"
 
 [[tu.target]]
-module = "bt_game::actors::framework"
+module = "bt_game::actors::framework::animation::shared"
 functions = "all"
-what = "refcounted shared animation controllers per actor kind, applied to actor skeletons at draw time"
+what = "refcounted shared animation controllers per actor kind, applied to actor skeletons at draw time (animation.md 6: shared.rs)"
 
 [[tu]]
 path = "core2/1EE7920.c"

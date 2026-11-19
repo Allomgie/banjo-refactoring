@@ -47,6 +47,8 @@
 //!   the actor up again (decision A2 of stage F).
 
 use super::array::{ActorCursor, ActorIndex, Actors};
+use super::body::sync_marker_rotation;
+use super::floor::release_floor;
 use super::kind::{ActorId, KindFlag, actor_info};
 use super::kit::zone::refresh_environment_zone;
 use super::markers::{MarkerId, free as free_marker};
@@ -55,7 +57,7 @@ use super::player_sense::refresh_player_sense;
 use super::respawn::release_respawn;
 use super::world::{
     ActorWorld, CameraWorld, CutsceneWorld, EngineWorld, Framework, MeshFxWorld, PathWorld,
-    PendingFramework, PlayerWorld, SceneWorld, SpatialWorld,
+    PendingFramework, PlayerWorld, SceneWorld, SpatialWorld, TriggerWorld,
 };
 use bt_core::math::geometry::is_point_in_sphere;
 use bt_core::math::vec3::Vec3;
@@ -137,7 +139,7 @@ where
     world.markers_mut().get_mut(marker).packed.set_kind(0);
     world.release_animation(actor);
     world.stop_loop_sound(actor);
-    world.release_floor(actor);
+    release_floor(world.framework_mut(), actor);
     release_respawn(world.framework_mut(), actor);
     let data = world.actors_mut().get_mut(actor);
     for slot in 0..data.local_data.len() {
@@ -196,7 +198,10 @@ where
         + CutsceneWorld
         + CameraWorld
         + MeshFxWorld
-        + PlayerWorld,
+        + PlayerWorld
+        + SpatialWorld
+        + TriggerWorld
+        + EngineWorld,
 {
     let zones = world.map_has_zones();
     refresh_player_sense(world);
@@ -227,7 +232,13 @@ fn update_actor<W>(
     reference: &Vec3,
     zones: bool,
 ) where
-    W: ActorWorld + PendingFramework + MeshFxWorld + SceneWorld,
+    W: ActorWorld
+        + PendingFramework
+        + MeshFxWorld
+        + SceneWorld
+        + SpatialWorld
+        + TriggerWorld
+        + EngineWorld,
 {
     if world.actors().get(index).behaviour.alternative_update() {
         if is_active(world, index, reference) {
@@ -272,7 +283,7 @@ fn update_actor<W>(
         if bounces {
             world.update_bounce(index);
         }
-        world.sync_marker(index);
+        sync_marker_rotation(world, index);
         if zones {
             refresh_environment_zone(world, index);
         }
@@ -564,6 +575,8 @@ mod tests {
         framework: Framework,
         infos: [ActorInfo<TestWorld>; 2],
         log: Vec<String>,
+        props: Vec<CubeProp>,
+        rng: bt_core::math::rng::Rng,
     }
 
     impl ActorWorld for TestWorld {
@@ -689,13 +702,11 @@ mod tests {
             update_respawn,
             update_floor_tint,
             update_bounce,
-            sync_marker,
             update_shadow,
             release_resources,
             release_floor_record,
             release_animation,
-            stop_loop_sound,
-            release_floor
+            stop_loop_sound
         );
         fn kind_has(&mut self, _: ActorIndex, _: KindFlag) -> bool {
             true
@@ -711,11 +722,11 @@ mod tests {
             self.log.push(format!("free_marker {}", prop.0));
             false
         }
-        fn cube_prop(&self, _: CubePropRef) -> &CubeProp {
-            unreachable!("no prop is read")
+        fn cube_prop(&self, prop: CubePropRef) -> &CubeProp {
+            &self.props[usize::from(prop.0)]
         }
-        fn cube_prop_mut(&mut self, _: CubePropRef) -> &mut CubeProp {
-            unreachable!("no prop is written")
+        fn cube_prop_mut(&mut self, prop: CubePropRef) -> &mut CubeProp {
+            &mut self.props[usize::from(prop.0)]
         }
         fn actor_model(
             &mut self,
@@ -739,11 +750,32 @@ mod tests {
         fn cube_at(&mut self, _: &IntVec3) -> CubeRef {
             unreachable!("no marker is made")
         }
+        /// The cube of every marker is 0: a move only changes the prop's
+        /// position.
         fn cube_id_at(&mut self, _: &IntVec3) -> i32 {
-            unreachable!("no marker moves")
+            0
         }
         fn outside_cube(&mut self) -> CubeRef {
             unreachable!("no marker is made")
+        }
+    }
+
+    impl TriggerWorld for TestWorld {
+        fn touch_triggers(&mut self, marker: MarkerId) {
+            self.log.push(format!("touch_triggers {}", marker.0));
+        }
+    }
+
+    impl EngineWorld for TestWorld {
+        unreached_engine_world!("the unit-test world of manager");
+        fn actor_lighting(&self) -> &bt_render::model::actor_lighting::ActorLighting {
+            unreachable!("no actor is lit")
+        }
+        fn actor_lighting_mut(&mut self) -> &mut bt_render::model::actor_lighting::ActorLighting {
+            unreachable!("no actor is lit")
+        }
+        fn rng_mut(&mut self) -> &mut bt_core::math::rng::Rng {
+            &mut self.rng
         }
     }
 
@@ -787,6 +819,7 @@ mod tests {
             marker.set_actor_index(ActorIndex(i));
             marker.prop = Some(CubePropRef(i as u16));
         }
+        world.props = vec![CubeProp::default(); kinds.len()];
         world
     }
 

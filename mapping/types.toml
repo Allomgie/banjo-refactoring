@@ -20579,3 +20579,54 @@ origin = []
 source = "decomp"
 confidence = "medium"
 summary = "The table behind a marker's +0x0C (su/baddie/customhits.c): its non-zero place in the registry of custom-hit tables (O14). The marker holds Option<CustomHitsRef>; the original's 0 is None. CustomHitsRef::MODEL is the kit's own table (D_80800350_subaddiecustomhits)."
+
+# ---------------------------------------------------------------------------
+# Wave 4a, step K0-g1 (group 1, level-0 functions): the types the step adds.
+# ---------------------------------------------------------------------------
+
+[[type]]
+name = "ExpressionModel"
+module = "bt_game::actors::framework::expression"
+kind = "struct"
+size = 0x6
+origin = []
+globals = ["src/overlays/su/expression.c:D_80800D60_suexpression"]
+source = "decomp"
+confidence = "medium"
+summary = "A row of the expression model table (overlay data, ROM content loaded at run time): the head's height, the head's point (-1 for none) and the capacity of the model's list of bone overrides; one padding byte."
+fields_note = "The table is u8[200][6] in the C; the models 0xC to 0xD1 have a row: +0x00 head_height (i16), +0x02 head_point (i16), +0x04 override_capacity (u8)."
+
+
+
+
+[[type]]
+name = "ExpressionModels"
+module = "bt_game::actors::framework::expression"
+kind = "struct"
+size = "unknown"
+origin = []
+globals = ["src/overlays/su/expression.c:D_80800D60_suexpression"]
+source = "decomp"
+confidence = "medium"
+summary = "The expression model table as the port holds it: one ExpressionModel per model from 0xC on, loaded from the overlay's data."
+
+[[type]]
+name = "ExpressionBlock"
+module = "bt_game::actors::framework::expression"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "A view of an actor's expression block: the local-data block its expression slot names (a pointer to bytes the kinds cast to their own struct). Only the bytes are declared in step K0-g1; the fields' views are the unit's rest."
+
+[[type]]
+name = "DrawMode"
+module = "bt_game::actors::framework::model_draw"
+kind = "enum"
+size = 0x4
+origin = []
+globals = ["src/core2/1EDAEA0.c:D_801243E8"]
+source = "decomp"
+confidence = "medium"
+summary = "The hook of an actor's draw mode (behaviour bits 3 to 0): plain (0), blinking (1), eyes shut (2); the original's table D_801243E8 has six entries and the other modes call a NULL or a stray entry."

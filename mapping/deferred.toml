@@ -120,3 +120,13 @@ waits_for_step = ["TimerWorld::call_after(&mut self, delay: f32, hook: fn(&mut S
 where = "crates/bt-game-core/src/actors/framework/world.rs (TimerWorld); the function belongs in auto_spawn.rs as hand_over_items (plan g2/autospawn_snapshot.md F133, C108)"
 wave = 4
 reason = "The timed hand-over of the items 0x4B and 0x4C schedules itself again after 1.5 seconds. CollectiblesWorld has the item counts, but the timed call (func_800C9DAC) has no trait; step K0-g2 may not edit world.rs. The hook is the function itself (hand_over_items::<W>)."
+
+[[deferred]]
+module = "bt_game::actors::framework"
+tu = "core2/1EDB4D0.c"
+functions = ["func_80102394"]
+waits_for = []
+waits_for_step = ["ReplyRef::AnimationTable(AnimationTableRef) in bt_game_core::actors::framework::messages (stage F's file, added on main by the coordinator), wave 4a K0"]
+where = "bt_game_core::actors::framework::animation::playback (animation_table_of)"
+wave = 4
+reason = "Sends message 0x99 (func_8010108C) when the actor's presentation bit 19 is set and returns the pointer register (func_80101080), else the kind's table (func_80100368); the pointer register is a ReplyRef, which has the variant Marker only. The step K0-g1 may not edit messages.rs, so the function waits for the variant. The K0 brief names it in group 1's list; its callers (func_80101F64, func_80101FDC, func_80102424, func_8010203C, func_801021BC, func_801023E4 of the same TU) are K1's."

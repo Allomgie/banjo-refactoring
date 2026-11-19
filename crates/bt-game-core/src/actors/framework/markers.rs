@@ -1249,13 +1249,11 @@ mod tests {
             update_respawn,
             update_floor_tint,
             update_bounce,
-            sync_marker,
             update_shadow,
             release_resources,
             release_floor_record,
             release_animation,
-            stop_loop_sound,
-            release_floor
+            stop_loop_sound
         );
         fn kind_has(&mut self, _: ActorIndex, _: KindFlag) -> bool {
             unreachable!("kind_has")

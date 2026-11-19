@@ -1,0 +1,84 @@
+# Harness specification for bt_game_core::actors::framework::shadow
+# (docs/VERIFICATION.md §4): step K0-g1 of wave 4a, func_8080082C_chbadshad of
+# the overlay ch/bad/shad.c, the shadow's removal: the owner (the actor of the
+# shadow's link) loses its link, then the shadow is marked for deletion
+# (func_800FFAB0 of core2/1ED8C80.c, which runs for real, as does the
+# marker's actor lookup func_80106790 of core2/1EDFED0.c).
+#
+# The actor array is built by the test (tests/actors_framework_presentation.rs)
+# as in the messages and manager tests: a vector with room for four actors and
+# one to four of them, each with a marker object of its own (layout Marker)
+# and a link to another marker of the case in a quarter; the shadow input is
+# the pointer to one of the actors. The actor ids are random, so that the shadow
+# has the id 0x243 (whose mark does not take the linked actor along) in some
+# of the cases.
+
+module = "bt_game_core::actors::framework::shadow"
+tu = "overlays/ch/bad/shad.c"
+overlay = "chbadshad"
+verification = "snapshot"
+callees = "tu"
+cases = 400
+
+# The global D_80136EE0: the pointer to the vector.
+[[layout]]
+name = "ActorArray"
+size = 0x4
+fields = [
+  { offset = 0x0, type = "ptr", name = "vector" },
+]
+# Room for four actors; the test sets the header, the markers and the links.
+[[layout]]
+name = "ActorVector"
+size = 0x280
+fields = [
+  { offset = 0x0, type = "u32", name = "element_size", range = [156.0, 156.0] },
+  { offset = 0x4, type = "ptr", name = "begin" },
+  { offset = 0x8, type = "ptr", name = "end" },
+  { offset = 0xc, type = "ptr", name = "mem_end" },
+  { offset = 0x10, type = "ptr", name = "actor_0_marker" },
+  { offset = 0x50, type = "ptr", name = "actor_0_link" },
+  { offset = 0xac, type = "ptr", name = "actor_1_marker" },
+  { offset = 0xec, type = "ptr", name = "actor_1_link" },
+  { offset = 0x148, type = "ptr", name = "actor_2_marker" },
+  { offset = 0x188, type = "ptr", name = "actor_2_link" },
+  { offset = 0x1e4, type = "ptr", name = "actor_3_marker" },
+  { offset = 0x224, type = "ptr", name = "actor_3_link" },
+]
+# A marker: the test sets its actor's index.
+[[layout]]
+name = "Marker"
+size = 0x30
+fields = [
+  { offset = 0x18, type = "u16", name = "flags" },
+  { offset = 0x1a, type = "u16", name = "actor_slot" },
+]
+# The shadow: a pointer to an actor of the vector (the test sets it).
+[[layout]]
+name = "Actor"
+size = 0x9c
+fields = [
+  { offset = 0x0, type = "ptr", name = "marker" },
+  { offset = 0x40, type = "ptr", name = "link" },
+  { offset = 0x64, type = "u32", name = "lifecycle" },
+]
+[[state]]
+name = "actor_array"
+global = "D_80136EE0"
+layout = "ActorArray"
+
+[[state]]
+name = "pending_deletes"
+global = "D_80135A50"
+type = "i32"
+range = [-3.0, 20.0]
+special = [-1, 0, 1, 2]
+
+[[function]]
+original = "func_8080082C_chbadshad"
+rust = "remove"
+inputs = [
+  { name = "shadow", type = "ptr" },
+]
+allow = ["func_80106790", "func_800FFAB0", "vector_at"]
+notes = "The shadow may have no link (nothing is unlinked) or one."

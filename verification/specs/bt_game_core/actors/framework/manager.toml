@@ -403,7 +403,7 @@ stubs = [
 [[function]]
 original = "func_800FF4A4"
 rust = "release_components"
-allow = ["func_80106EE0", "freelist_erase"]
+allow = ["func_80104504", "func_80106EE0", "freelist_erase"]
 inputs = [
   { name = "actor", type = "ActorWithoutData*" },
 ]
@@ -415,7 +415,6 @@ stubs = [
   { callee = "func_80105634", args = ["ptr"] },
   { callee = "func_80104328", args = ["ptr"] },
   { callee = "_subaddieaudioloop_entrypoint_2", args = ["ptr"] },
-  { callee = "func_80104504", args = ["ptr"] },
 ]
 
 # The light collector is freed through bt_render's port (func_80106A28 runs
@@ -423,7 +422,7 @@ stubs = [
 [[function]]
 original = "func_800FF564"
 rust = "free"
-allow = ["func_801067C4", "func_8010682C", "vector_size", "vector_at", "func_80101238", "func_8010108C", "func_80081D34", "func_80106608", "vector_free", "func_80106A28", "func_800EBFF4", "func_800EBE24", "func_80106EE0", "freelist_erase"]
+allow = ["func_801067C4", "func_8010682C", "vector_size", "vector_at", "func_80101238", "func_8010108C", "func_80081D34", "func_80106608", "vector_free", "func_80106A28", "func_800EBFF4", "func_800EBE24", "func_80106EE0", "freelist_erase", "func_80104504"]
 stubs = [
   { callee = "kind_a.info", callback = true, returns = "ptr", object = { type = "ActorInfoA*", name = "info_a" } },
   { callee = "kind_b.info", callback = true, returns = "ptr", object = { type = "ActorInfoB*", name = "info_b" } },
@@ -441,7 +440,6 @@ stubs = [
   { callee = "func_80105634", args = ["ptr"] },
   { callee = "func_80104328", args = ["ptr"] },
   { callee = "_subaddieaudioloop_entrypoint_2", args = ["ptr"] },
-  { callee = "func_80104504", args = ["ptr"] },
   { callee = "func_800BDB9C", args = ["i32"], returns = "u32", value = "random" },
   { callee = "func_800E9AC0", args = ["u32", "ptr"], returns = "u32", value = "random_bool" },
   { callee = "func_801041A0" },
@@ -459,7 +457,7 @@ stubs = [
 [[function]]
 original = "func_800FF62C"
 rust = "update"
-allow = ["func_801067C4", "func_8010682C", "vector_size", "vector_at", "func_8010108C", "func_80081D34", "func_800EFFB4", "func_800EEFD4", "func_800EFB24", "func_800136D0", "func_80106790", "func_800FFAB0", "func_80106668", "vector_push_back", "vector_index_of", "_bzero", "func_8010D1E8", "func_8010D254", "func_800EE7F8", "subaddiezone_entrypoint_0"]
+allow = ["func_801067C4", "func_8010682C", "vector_size", "vector_at", "func_8010108C", "func_80081D34", "func_800EFFB4", "func_800EEFD4", "func_800EFB24", "func_800136D0", "func_80106790", "func_800FFAB0", "func_80106668", "vector_push_back", "vector_index_of", "_bzero", "func_8010D1E8", "func_8010D254", "func_800EE7F8", "subaddiezone_entrypoint_0", "func_80103014", "func_800EC124", "func_800EC0EC", "func_800EC058", "func_800EC030", "func_800EE904"]
 stubs = [
   { callee = "func_800BEC1C", returns = "i32", value = "random_bool" },
   { callee = "func_8008FE68", args = [{ out = "f32[3]", range = [-1000.0, 1000.0] }] },
@@ -493,10 +491,11 @@ stubs = [
   { callee = "func_80106F70", args = ["ptr"] },
   { callee = "func_80104780", args = ["ptr"] },
   { callee = "_chbounce_entrypoint_8", args = ["ptr"] },
-  { callee = "func_80103014", args = ["ptr"] },
   { callee = "func_800BEC28", args = ["i32"], returns = "u32", value = "random" },
   { callee = "_glzone_entrypoint_5", args = ["u32", "ptr", "u32"], returns = "i32", value = "random" },
   { callee = "func_80103040", args = ["ptr"] },
+  { callee = "func_800BD97C", args = ["i32[3]"], returns = "i32", value = 0 },
+  { callee = "func_800CDFD0", args = ["ptr"] },
   { callee = "func_8010DF3C" },
 ]
 
@@ -506,7 +505,7 @@ stubs = [
 [[function]]
 original = "func_800A5CFC"
 rust = "update"
-allow = ["func_800FF62C", "func_801067C4", "func_8010682C", "vector_size", "vector_at", "func_8010108C", "func_80081D34", "func_800EFFB4", "func_800EEFD4", "func_800EFB24", "func_800136D0", "func_80106790", "func_800FFAB0", "func_80106668", "vector_push_back", "vector_index_of", "_bzero", "func_8010D1E8", "func_8010D254", "func_800EE7F8", "subaddiezone_entrypoint_0", "func_800FF390", "func_800FF3EC", "func_800FF44C", "func_800FF4A4", "func_800FF564", "func_800FFA3C", "func_800FFA88", "func_800FFB74", "func_800FFBEC", "func_800FFC14", "func_800FFC3C", "func_800FFC90", "func_800FFD10", "func_800FFDBC", "func_800FFECC", "func_80100074", "func_80100094", "func_801000D8", "func_80100120", "func_801001D8", "func_801002C0", "func_80100368", "func_8010038C", "func_800FFE08", "func_80100230", "func_800FFBE4"]
+allow = ["func_800FF62C", "func_801067C4", "func_8010682C", "vector_size", "vector_at", "func_8010108C", "func_80081D34", "func_800EFFB4", "func_800EEFD4", "func_800EFB24", "func_800136D0", "func_80106790", "func_800FFAB0", "func_80106668", "vector_push_back", "vector_index_of", "_bzero", "func_8010D1E8", "func_8010D254", "func_800EE7F8", "subaddiezone_entrypoint_0", "func_800FF390", "func_800FF3EC", "func_800FF44C", "func_800FF4A4", "func_800FF564", "func_800FFA3C", "func_800FFA88", "func_800FFB74", "func_800FFBEC", "func_800FFC14", "func_800FFC3C", "func_800FFC90", "func_800FFD10", "func_800FFDBC", "func_800FFECC", "func_80100074", "func_80100094", "func_801000D8", "func_80100120", "func_801001D8", "func_801002C0", "func_80100368", "func_8010038C", "func_800FFE08", "func_80100230", "func_800FFBE4", "func_80103014", "func_800EC124", "func_800EC0EC", "func_800EC058", "func_800EC030", "func_800EE904"]
 stubs = [
   { callee = "func_800BEC1C", returns = "i32", value = "random_bool" },
   { callee = "func_8008FE68", args = [{ out = "f32[3]", range = [-1000.0, 1000.0] }] },
@@ -540,9 +539,10 @@ stubs = [
   { callee = "func_80106F70", args = ["ptr"] },
   { callee = "func_80104780", args = ["ptr"] },
   { callee = "_chbounce_entrypoint_8", args = ["ptr"] },
-  { callee = "func_80103014", args = ["ptr"] },
   { callee = "func_800BEC28", args = ["i32"], returns = "u32", value = "random" },
   { callee = "_glzone_entrypoint_5", args = ["u32", "ptr", "u32"], returns = "i32", value = "random" },
+  { callee = "func_800BD97C", args = ["i32[3]"], returns = "i32", value = 0 },
+  { callee = "func_800CDFD0", args = ["ptr"] },
   { callee = "func_80103040", args = ["ptr"] },
   { callee = "func_8010DF3C" },
 ]
@@ -569,7 +569,7 @@ allow = ["func_80106790", "vector_at"]
 [[function]]
 original = "func_800FFB74"
 rust = "remove_marked"
-allow = ["func_801067C4", "func_8010682C", "vector_size", "vector_at", "func_801066C0", "vector_erase_unordered", "aligned4_memcpy", "func_800EBFF4", "func_800EBE24", "func_80106EE0", "freelist_erase"]
+allow = ["func_801067C4", "func_8010682C", "vector_size", "vector_at", "func_801066C0", "vector_erase_unordered", "aligned4_memcpy", "func_800EBFF4", "func_800EBE24", "func_80106EE0", "freelist_erase", "func_80104504"]
 stubs = [
   { callee = "kind_a.info", callback = true, returns = "ptr", object = { type = "ActorInfoA*", name = "info_a" } },
   { callee = "kind_b.info", callback = true, returns = "ptr", object = { type = "ActorInfoB*", name = "info_b" } },
@@ -584,7 +584,6 @@ stubs = [
   { callee = "func_80105634", args = ["ptr"] },
   { callee = "func_80104328", args = ["ptr"] },
   { callee = "_subaddieaudioloop_entrypoint_2", args = ["ptr"] },
-  { callee = "func_80104504", args = ["ptr"] },
   { callee = "func_800BDB9C", args = ["i32"], returns = "u32", value = "random" },
   { callee = "func_800E9AC0", args = ["u32", "ptr"], returns = "u32", value = "random_bool" },
 ]
@@ -720,7 +719,7 @@ stubs = [
 [[function]]
 original = "func_801001D8"
 rust = "run_first_updates"
-allow = ["func_801067C4", "func_8010682C", "vector_size", "vector_at", "func_801066C0", "vector_erase_unordered", "aligned4_memcpy", "func_800FFAB0", "func_80106790", "func_800EBFF4", "func_800EBE24", "func_80106EE0", "freelist_erase", "func_8010D1E8"]
+allow = ["func_801067C4", "func_8010682C", "vector_size", "vector_at", "func_801066C0", "vector_erase_unordered", "aligned4_memcpy", "func_800FFAB0", "func_80106790", "func_800EBFF4", "func_800EBE24", "func_80106EE0", "freelist_erase", "func_8010D1E8", "func_80104504"]
 stubs = [
   { callee = "func_8008FE68", args = [{ out = "f32[3]", range = [-1000.0, 1000.0] }] },
   { callee = "func_80090128", returns = "i32", value = "random" },
@@ -744,7 +743,6 @@ stubs = [
   { callee = "func_80105634", args = ["ptr"] },
   { callee = "func_80104328", args = ["ptr"] },
   { callee = "_subaddieaudioloop_entrypoint_2", args = ["ptr"] },
-  { callee = "func_80104504", args = ["ptr"] },
   { callee = "func_800BDB9C", args = ["i32"], returns = "u32", value = "random" },
   { callee = "func_800E9AC0", args = ["u32", "ptr"], returns = "u32", value = "random_bool" },
 ]
@@ -756,7 +754,7 @@ stubs = [
 [[function]]
 original = "func_801002C0"
 rust = "settle_actors"
-allow = ["func_801067C4", "func_8010682C", "vector_size", "vector_at", "func_801066C0", "vector_erase_unordered", "aligned4_memcpy", "func_800FFAB0", "func_80106790", "func_800EEB40", "func_80081D34", "func_800EBFF4", "func_800EBE24", "func_80106EE0", "freelist_erase", "func_8010D1E8"]
+allow = ["func_801067C4", "func_8010682C", "vector_size", "vector_at", "func_801066C0", "vector_erase_unordered", "aligned4_memcpy", "func_800FFAB0", "func_80106790", "func_800EEB40", "func_80081D34", "func_800EBFF4", "func_800EBE24", "func_80106EE0", "freelist_erase", "func_8010D1E8", "func_80104504"]
 stubs = [
   { callee = "func_8008FE68", args = [{ out = "f32[3]", range = [-1000.0, 1000.0] }] },
   { callee = "func_80090128", returns = "i32", value = "random" },
@@ -780,7 +778,6 @@ stubs = [
   { callee = "func_80105634", args = ["ptr"] },
   { callee = "func_80104328", args = ["ptr"] },
   { callee = "_subaddieaudioloop_entrypoint_2", args = ["ptr"] },
-  { callee = "func_80104504", args = ["ptr"] },
   { callee = "func_800BDB9C", args = ["i32"], returns = "u32", value = "random" },
   { callee = "func_800E9AC0", args = ["u32", "ptr"], returns = "u32", value = "random_bool" },
   { callee = "_suautobaddies_entrypoint_1" },
