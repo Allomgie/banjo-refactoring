@@ -207,7 +207,9 @@ where
 }
 
 /// Whether entry `index` of the kind's table is not the animation the
-/// actor's controller has: true without a controller and without a table.
+/// actor's controller plays (the asset id of its animation object, which
+/// [`AnimationController::start`] sets from the controller's index): true
+/// without a controller and without a table.
 /// The kind's table is fetched before the controller (the message of a kind
 /// that gives its table by message goes first).
 ///
@@ -222,13 +224,11 @@ pub fn animation_differs<W: AnimationWorld>(
 ) -> bool {
     let table = animation_table_of(world, actor);
     let id = world.actors().get(actor).animation;
-    let Some(controller_index) = world.animations().get(id).map(|c| c.animation_index()) else {
+    let Some(playing) = world.animations().get(id).map(|c| c.animation_id()) else {
         return true;
     };
     match table {
-        Some(table) => {
-            i32::from(controller_index) != i32::from(entry_of(world, table, index).animation)
-        }
+        Some(table) => playing != i32::from(entry_of(world, table, index).animation),
         None => true,
     }
 }

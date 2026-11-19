@@ -57,6 +57,7 @@ fields = [
   { offset = 0x82, type = "i16", name = "local_data_0", range = [0.0, 0.0] },
   { offset = 0x84, type = "i16", name = "local_data_1", range = [0.0, 0.0] },
   { offset = 0x86, type = "i16", name = "local_data_2", range = [0.0, 0.0] },
+  { offset = 0x8c, type = "i16", name = "animation", range = [0.0, 8.0], special = [0, 1, 8] },
   { offset = 0x8e, type = "u16", name = "floor", range = [0.0, 8.0], special = [0, 1, 8] },
 ]
 # A marker: the handle of its bone matrices.
@@ -410,3 +411,68 @@ stubs = [
   { callee = "func_800E0170", args = ["ptr", "f32", "u32", "ptr"] },
 ]
 notes = "Takes a slot of the pool (the pool grows by ten slots when none is free), sets up a controller in it and hands the slot's handle out through the argument."
+
+[[function]]
+original = "func_80104248"
+rust = "ActorAnimations::of_actor"
+returns = "ptr"
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+allow = ["freelist_at"]
+notes = "The controller of the actor's handle (+0x8C): handle 0 is none; the others are slots of the pool."
+
+[[function]]
+original = "func_801042B8"
+rust = "acquire_animation"
+returns = "ptr"
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+allow = ["freelist_next", "func_8008A990", "func_8008AA0C", "func_8008AAC0", "func_8008AB84", "func_8008AC4C", "func_8008AD80", "func_8008ADBC", "func_8008ADE4", "func_8008AEB4", "anctrl_setIndex", "func_8008AEDC", "func_8008AEE4", "func_8008AF04", "anctrl_reset", "func_8008AFCC", "anctrl_start", "func_8008B10C", "anctrl_setPlaybackType", "func_8008B188", "anctrl_setSmoothTransition", "anctrl_setDuration", "func_8008B1C8", "anctrl_setSubrange", "func_8008B238", "anctrl_setStart", "anctrl_getIndex", "anctrl_getPlaybackType", "func_8008B28C", "func_8008B29C", "func_8008B2AC", "anctrl_getAnimTimer", "func_8008B2D4", "func_8008B2DC", "func_8008B2E8", "func_8008B304", "anctrl_isStopped", "anctrl_isAt", "func_8008B4A8", "func_8008B4C4", "func_8008B4D4", "func_8008B4F4", "func_8008B518", "func_8008B5E8", "func_800D8FF8", "func_800E6A00", "func_8008C0C8", "func_8008C1C0", "func_8008C0D0", "func_8008C1E4", "func_8008C1F0", "func_8008C0AC", "func_8008C270", "func_8008C1B8", "func_8008C0C0", "func_8008C1CC", "func_8008C1D4", "func_8008C1DC", "func_8008C124", "func_8008C038", "func_8008C0D8", "func_8008C0B8", "func_8008C27C", "func_8008BD1C", "func_8008BD3C", "func_8008BD74", "func_8008BD94", "func_8008BEB4", "func_8008BCEC", "func_8008BCB4", "func_8008BC94", "func_8008BC6C", "func_8008BC2C", "func_8008BC4C", "func_8008BBF0", "func_8008B8E0", "func_8008B90C", "func_8008B954", "func_8008B9C4", "func_8008BAC0", "func_8008BBC0"]
+stubs = [
+  { callee = "func_800DFCC0", args = ["i32"] },
+  { callee = "func_800DFCE8", args = ["i32"], returns = "ptr", object = { type = "u8[16]", per_arg = 0, count = 6 } },
+  { callee = "func_800DFD10", returns = "i32", value = 3 },
+  { callee = "func_800DFAD0", args = ["ptr"] },
+  { callee = "func_800DFD64", args = ["ptr", "ptr", "ptr", "f32"] },
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = { type = "u8[16]", per_arg = 0, count = 4 } },
+  { callee = "func_800E0170", args = ["ptr", "f32", "u32", "ptr"] },
+]
+notes = "Acquires a controller (func_80104268 runs for real) and stores its handle in the actor (+0x8C)."
+
+[[function]]
+original = "func_801042D8"
+rust = "release_controller"
+inputs = [
+  { name = "handle", type = "i16[1]", range = [0.0, 8.0], special = [0, 1, 8] },
+]
+allow = ["freelist_next", "func_8008A990", "func_8008AA0C", "func_8008AAC0", "func_8008AB84", "func_8008AC4C", "func_8008AD80", "func_8008ADBC", "func_8008ADE4", "func_8008AEB4", "anctrl_setIndex", "func_8008AEDC", "func_8008AEE4", "func_8008AF04", "anctrl_reset", "func_8008AFCC", "anctrl_start", "func_8008B10C", "anctrl_setPlaybackType", "func_8008B188", "anctrl_setSmoothTransition", "anctrl_setDuration", "func_8008B1C8", "anctrl_setSubrange", "func_8008B238", "anctrl_setStart", "anctrl_getIndex", "anctrl_getPlaybackType", "func_8008B28C", "func_8008B29C", "func_8008B2AC", "anctrl_getAnimTimer", "func_8008B2D4", "func_8008B2DC", "func_8008B2E8", "func_8008B304", "anctrl_isStopped", "anctrl_isAt", "func_8008B4A8", "func_8008B4C4", "func_8008B4D4", "func_8008B4F4", "func_8008B518", "func_8008B5E8", "func_800D8FF8", "func_800E6A00", "func_8008C0C8", "func_8008C1C0", "func_8008C0D0", "func_8008C1E4", "func_8008C1F0", "func_8008C0AC", "func_8008C270", "func_8008C1B8", "func_8008C0C0", "func_8008C1CC", "func_8008C1D4", "func_8008C1DC", "func_8008C124", "func_8008C038", "func_8008C0D8", "func_8008C0B8", "func_8008C27C", "func_8008BD1C", "func_8008BD3C", "func_8008BD74", "func_8008BD94", "func_8008BEB4", "func_8008BCEC", "func_8008BCB4", "func_8008BC94", "func_8008BC6C", "func_8008BC2C", "func_8008BC4C", "func_8008BBF0", "func_8008B8E0", "func_8008B90C", "func_8008B954", "func_8008B9C4", "func_8008BAC0", "func_8008BBC0", "freelist_at", "freelist_erase"]
+stubs = [
+  { callee = "func_800DFCC0", args = ["i32"] },
+  { callee = "func_800DFCE8", args = ["i32"], returns = "ptr", object = { type = "u8[16]", per_arg = 0, count = 6 } },
+  { callee = "func_800DFD10", returns = "i32", value = 3 },
+  { callee = "func_800DFAD0", args = ["ptr"] },
+  { callee = "func_800DFD64", args = ["ptr", "ptr", "ptr", "f32"] },
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = { type = "u8[16]", per_arg = 0, count = 4 } },
+  { callee = "func_800E0170", args = ["ptr", "f32", "u32", "ptr"] },
+]
+notes = "Releases the controller of the handle (the pose slots go back to the cache) and clears the handle. In the port the caller clears its copy (the adapter)."
+
+[[function]]
+original = "func_80104328"
+rust = "release_animation"
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+allow = ["freelist_next", "func_8008A990", "func_8008AA0C", "func_8008AAC0", "func_8008AB84", "func_8008AC4C", "func_8008AD80", "func_8008ADBC", "func_8008ADE4", "func_8008AEB4", "anctrl_setIndex", "func_8008AEDC", "func_8008AEE4", "func_8008AF04", "anctrl_reset", "func_8008AFCC", "anctrl_start", "func_8008B10C", "anctrl_setPlaybackType", "func_8008B188", "anctrl_setSmoothTransition", "anctrl_setDuration", "func_8008B1C8", "anctrl_setSubrange", "func_8008B238", "anctrl_setStart", "anctrl_getIndex", "anctrl_getPlaybackType", "func_8008B28C", "func_8008B29C", "func_8008B2AC", "anctrl_getAnimTimer", "func_8008B2D4", "func_8008B2DC", "func_8008B2E8", "func_8008B304", "anctrl_isStopped", "anctrl_isAt", "func_8008B4A8", "func_8008B4C4", "func_8008B4D4", "func_8008B4F4", "func_8008B518", "func_8008B5E8", "func_800D8FF8", "func_800E6A00", "func_8008C0C8", "func_8008C1C0", "func_8008C0D0", "func_8008C1E4", "func_8008C1F0", "func_8008C0AC", "func_8008C270", "func_8008C1B8", "func_8008C0C0", "func_8008C1CC", "func_8008C1D4", "func_8008C1DC", "func_8008C124", "func_8008C038", "func_8008C0D8", "func_8008C0B8", "func_8008C27C", "func_8008BD1C", "func_8008BD3C", "func_8008BD74", "func_8008BD94", "func_8008BEB4", "func_8008BCEC", "func_8008BCB4", "func_8008BC94", "func_8008BC6C", "func_8008BC2C", "func_8008BC4C", "func_8008BBF0", "func_8008B8E0", "func_8008B90C", "func_8008B954", "func_8008B9C4", "func_8008BAC0", "func_8008BBC0", "freelist_at", "freelist_erase"]
+stubs = [
+  { callee = "func_800DFCC0", args = ["i32"] },
+  { callee = "func_800DFCE8", args = ["i32"], returns = "ptr", object = { type = "u8[16]", per_arg = 0, count = 6 } },
+  { callee = "func_800DFD10", returns = "i32", value = 3 },
+  { callee = "func_800DFAD0", args = ["ptr"] },
+  { callee = "func_800DFD64", args = ["ptr", "ptr", "ptr", "f32"] },
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = { type = "u8[16]", per_arg = 0, count = 4 } },
+  { callee = "func_800E0170", args = ["ptr", "f32", "u32", "ptr"] },
+]
+notes = "Releases the actor's controller and clears its handle (+0x8C)."

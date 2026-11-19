@@ -62,3 +62,32 @@ Ported (all written from the plan and the C; **no oracle entry yet**, unit tests
 C lookups: `func_80104248`, `func_80104328`, `func_80101BE0`, `func_80101F64`, `func_80101FDC`, `func_80102424` (plan unclear: the orders; the C and the plan agree). Note: `func_80101F64` compares the controller's index (`s16`) with the entry's `u16`; the port compares as `i32` of both, as C's promotion does.
 
 **Bridge:** `PendingFramework::update_animation` and `release_animation` are **not** removed in this step (see the final report); `update_animation` and `release_animation` exist as the ports the manager will call.
+
+
+## Step K1-c1 (wave 4a): oracle entries for the K1 functions
+
+Specifications: `animation.toml` (TU `core2/1EDDA60.c`: `func_80104248`, `func_801042B8`, `func_801042D8`, `func_80104328` added) and the new `animation_playback.toml` (TU `core2/1EDB4D0.c`: `func_80102394`, `func_80101BE0`, `func_80101F64`, `func_80101FDC`, `func_80102424`, `func_80101E14`). Adapter `port_tests/src/actors_framework_animation.rs` (`SPECS` lists both), test `tests/actors_framework_animation.rs`.
+
+| Original | Rust | Cases | Traps | Mismatches | Cases, traps, notes |
+|---|---|---|---|---|---|
+| `func_80104248` | `ActorAnimations::of_actor` | 400 | 0 | 0 | handle 0, 1, 8 and random in the pool |
+| `func_801042B8` | `acquire_animation` | 400 | 0 | 0 | pool growth; the recycled slot keeps its callback argument and span flag |
+| `func_801042D8` | `release_controller` | 403 | 0 | 0 | handles 0, 1, 8; the handle is cleared by the adapter |
+| `func_80104328` | `release_animation` | 400 | 0 | 0 | |
+| `func_80102394` | `animation_table_of` | 600 | 0 | 0 | descriptor table (nullable), message path (bit 19 of +0x78, bit 28 of +0x74), reply pointer nullable; the kind is a callback, the hook a callback |
+| `func_80101BE0` | `load_animation` | 607 | 0 | 0 | index 0..3 and the specials 63, 64, 65 (the six low bits are stored, the entry is read with the whole index); entries with and without an animation; playback type 3 |
+| `func_80101F64` | `animation_differs` | 607 | 0 | 0 | **mismatch found and fixed** (below) |
+| `func_80101FDC` | `start_animation` | 607 | 0 | 0 | the pool's free chain may pass an in-use slot (random case): the adapter keeps the controller's bytes unless the call moved the link |
+| `func_80102424` | `play_animation` | 607 | 0 | 0 | every flag alone and together (entries 0..3, 63..65); a controller without a table stops the original with a NULL read at the entry's flags: the adapter maps the port's panic to that stop text; the original's freed controller keeps the smooth-transition write made before the release (the adapter lays the block out so) |
+| `func_80101E14` | `has_passed` | 607 | 0 | 0 | time 0, 0.5, 0.999, 1 |
+
+### Mismatches found and fixed
+
+- **`func_80101F64` (`animation_differs`)**: K1's draft compared the controller's *index* (`animation_index`, the one `start` plays) with the entry's animation. The original's `anctrl_getIndex` reads the *animation object's* id (`func_8008C0C0`), which is `AnimationController::animation_id`. Fixed in `animation/playback.rs` (81 of 607 cases differed before).
+
+### C lookups (K1-c1)
+
+| Function | Kind | What the C showed that the plan did not say |
+|---|---|---|
+| `func_80101F64` | mismatch | `anctrl_getIndex(ctrl)` is `func_8008C0C0(ctrl + 0x1C)`, the animation object's id, not the controller's own index word |
+| `anctrl_getIndex` | mismatch | returns `AssetId`; the oracle compares it with the entry's `u16` as `i32` of both (the layouts keep the ids in 0..5, so the signedness of `AssetId` is [A]) |

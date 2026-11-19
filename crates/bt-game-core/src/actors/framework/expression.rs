@@ -13,7 +13,9 @@
 //! ([`morph::apply_morph`]), with the getters of the block they read
 //! ([`ExpressionBlock`]'s header and its two parts) and the types of the
 //! tables ([`ExpressionTables`]). The setters and the rest of the unit are
-//! later steps'.
+//! later steps'. Step K1-c1b compares the four draw-time functions against the
+//! original (specifications `expression_calls.toml`, `expression_joint.toml`
+//! and `expression_morph.toml`); no function of the port changed in that step.
 //!
 //! - **\[E\]** The model table `D_80800D60_suexpression` is ROM content (200
 //!   rows of 6 bytes in the overlay's data); `bt_game` loads it into
@@ -345,6 +347,29 @@ mod k1_tests {
         assert_eq!(models.override_capacity(0xC + 3), 7);
         assert_eq!(models.override_capacity(0xB), 0);
         assert_eq!(models.override_capacity(0xFF), 0);
+    }
+
+    #[test]
+    fn any_one_of_the_four_look_fields_makes_the_head_turn() {
+        for at in [4, 6, 8, 0xA] {
+            let mut bytes = vec![0u8; 0x14];
+            let mut block = ExpressionBlock::new(&mut bytes);
+            assert!(!block.is_looking());
+            block.bytes_mut()[at + 1] = 1;
+            assert!(block.is_looking(), "the field at +{at:#x}");
+        }
+        let mut bytes = vec![0u8; 0x14];
+        bytes[4..12].copy_from_slice(&[0, 1, 0, 2, 0, 3, 0, 4]);
+        let block = ExpressionBlock::new(&mut bytes);
+        assert_eq!(
+            (
+                block.look_yaw(),
+                block.yaw_limit(),
+                block.look_pitch(),
+                block.pitch_limit()
+            ),
+            (1, 2, 3, 4)
+        );
     }
 
     #[test]

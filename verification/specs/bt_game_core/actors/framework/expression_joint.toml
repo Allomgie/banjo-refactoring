@@ -1,0 +1,74 @@
+# Harness specification for bt_game_core::actors::framework::expression::joint
+# (docs/VERIFICATION.md §4): step K1-c1b of wave 4a, the joint overlay's draw-time
+# function suexpressjoint_entrypoint_4 (overlays/su/expressjoint.c). The other
+# functions of the unit are not ported yet.
+#
+# The original takes the joint part of an expression block and the actor; the
+# port finds the part through the actor's expression slot, so the adapter puts
+# the part's object into the actor's local data 0 (behind a header whose joint
+# offset names it) and writes it back. The preset table D_80801818 and the
+# bones and poses it points to are ROM content that the original reads from its
+# overlay data; the adapter decodes the 22 presets from the build (the test
+# decoder of Q-g1-13). The block's preset index is drawn from 0 to 21: an index
+# outside the table reads beside it in the original and panics in the port
+# (a latent bug that no caller can reach: DEVIATIONS, K1). The marker's matrices,
+# the list of overrides and the three override calls are stubs; func_801040A8
+# runs for real. The bone overrides' order is the original's (the first triple of
+# a pose row goes to func_800E0C20, the second to func_800E0AFC).
+
+module = "bt_game_core::actors::framework::expression::joint"
+tu = "overlays/su/expressjoint.c"
+overlay = "suexpressjoint"
+verification = "snapshot"
+callees = "tu"
+cases = 400
+
+[[layout]]
+name = "Marker"
+size = 0x30
+fields = [
+  { offset = 0x0, type = "ptr", name = "prop" },
+  { offset = 0x8, type = "ptr", name = "handlers" },
+  { offset = 0xc, type = "u32", name = "custom_hits", range = [0.0, 65535.0], special = [0, 1, 0xFFFF] },
+  { offset = 0x10, type = "u16", name = "bone_matrices", special = [0, 1, 0xFFFF, 5] },
+]
+[[layout]]
+name = "ActorWithMarker"
+size = 0x9c
+fields = [
+  { offset = 0x0, type = "ptr", name = "marker", points_to = "Marker" },
+  { offset = 0x10, type = "ptr", name = "kind" },
+  { offset = 0x3c, type = "ptr", name = "partner" },
+  { offset = 0x40, type = "ptr", name = "link" },
+]
+# The joint part: id, preset, intensity, four weights, their sum and a value per
+# weight.
+[[layout]]
+name = "JointPart"
+size = 0x40
+fields = [
+  { offset = 0x4, type = "i16", name = "id" },
+  { offset = 0x6, type = "i16", name = "preset", range = [0.0, 21.0], special = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21] },
+  { offset = 0x8, type = "u8", name = "intensity", range = [0.0, 100.0], special = [0, 1, 100, 255] },
+  { offset = 0xc, type = "f32", name = "w0", range = [-2.0, 2.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { offset = 0x10, type = "f32", name = "w1", range = [-2.0, 2.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { offset = 0x14, type = "f32", name = "w2", range = [-2.0, 2.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { offset = 0x18, type = "f32", name = "w3", range = [-2.0, 2.0], special = [0.0, -0.0, 1.0, -1.0] },
+]
+
+[[function]]
+original = "suexpressjoint_entrypoint_4"
+rust = "joint::apply_joint_pose"
+inputs = [
+  { name = "block", type = "JointPart*" },
+  { name = "actor", type = "ActorWithMarker*" },
+]
+allow = ["func_801040A8"]
+stubs = [
+  { callee = "func_800AE080", args = ["i32"], returns = "ptr", object = "u8[16]" },
+  { callee = "func_800AE6BC", args = ["ptr"], returns = "ptr", object = { type = "u8[16]", nullable = true } },
+  { callee = "func_800E0AFC", args = ["ptr", "i32", "f32", "f32", "f32", "f32"] },
+  { callee = "func_800E0C20", args = ["ptr", "i32", "f32", "f32", "f32", "f32"] },
+  { callee = "func_800E0B8C", args = ["ptr", "i32", "f32", "f32", "f32", "f32"] },
+]
+notes = "For each bone of the preset: the weighted sums of the three triples of the pose rows as a rotation, a translation and a scale override, each with the intensity (or its negative by the bone's sign flags)."

@@ -21038,12 +21038,11 @@ summary = "Random points on an actor's hit volumes: picks N points on the surfac
 confidence = "high"
 evidence = "Volume header with box/cylinder/sphere counts from func_80103D98 (model volumes, 1EDCA30); matrix stack core1/mlmtx (func_80019CD4 push, 80019750 actor transform, 80019AA0 bone, 80019994/800198D4 rotate, mlMtxTranslate, 80019224 transform point, mlMtxPop); bone matrices func_800ADE2C (1E875C0); RNG func_800DC178/DC128/DC298. Callers: core2/1EE06E0, ch/evilspirit, ch/flamer, su/coaster/hit (particle emission points, e.g. burning/freezing effects)."
 merge_with = []
-rust_notes = "fn sample_volume_points(actor, per_volume, max, cursor) -> Vec<Vec3> with explicit matrices instead of the global matrix stack; keep the RNG call order. Note: the mlMtxPop is skipped when the loop returns early (stack imbalance in the original; harmless with local matrices)."
+rust_notes = "Wave 4a, step K1-c1b: bt_game_core::actors::framework::kit::volume::surface_points(world, actor, points: &mut [Vec3], per_volume, cursor: &mut i32) -> i32, with the decoded hit volumes (HitVolumes::decode; the world's HitVolumeWorld::hit_volumes hands them out) and the engine's matrix stack; the RNG call order is the original's (box: three ranges, the axis, the side; cylinder: the angle, the height; sphere: pitch, yaw); the stack is left one matrix deeper when the count is reached inside a volume, as the original. Compared in presentation_volume.toml (6,400 cases, 0 mismatches). A section without a volume, a negative cursor and a per_volume of 0 with points to write panic (glitch candidates, DEVIATIONS)."
 asm_only = []
-open_questions = ""
-status = "planned"
+open_questions = "Where HitVolumes::decode lives: the catalogue gives HitBox, HitCylinder and HitSphere the module bt_assets::model; the port declares them with the decoder in kit::volume until bt_assets has a section decoder."
+status = "ported"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::actors::framework::kit::volume"
@@ -21482,7 +21481,7 @@ summary = "Actor expression component (NPC faces): allocates a per-actor block (
 confidence = "high"
 evidence = "Callers: about 50 ch NPCs (aliendad, boggy kids, bottles family, conga, gobi, honeyb, humba, jinjo, klungo, mumbo, pawnbroker, ...), su/coaster(.c, /fly) and core2/1EDAEA0.c actor_draw (_suexpression_entrypoint_11/19/20). entrypoint_7 = alloc in actor local slot, 8 = free, 10 = update (look at player pos func_8008FE94(5), range +0xE), 19 = bone transform overrides func_800E0AFC bones 0x12/0x1 (1EBA250); model table func_80800CF4 (models 0xC..0xD1)."
 merge_with = ["overlays/su/expressjoint.c", "overlays/su/expressmorph.c"]
-rust_notes = "An `Expression` component (Option on the actor) with `LookAt`, `JointPose` and `Morph` parts; the offset-based variable layout (s16 offsets at +0/+2) becomes two Option fields. The draw hooks are called from the actor draw in the original order. Wave 4a, step K0-g1 (port of the level-0 functions, module bt_game_core::actors::framework::expression): func_80800CF4_suexpression (ExpressionModels::get) and suexpression_entrypoint_20 (Actor::expression, with the declaration of ExpressionBlock's bytes); spec expression.toml, 0 mismatches. The rest of the TU is the next steps'."
+rust_notes = "An `Expression` component (Option on the actor) with `LookAt`, `JointPose` and `Morph` parts; the offset-based variable layout (s16 offsets at +0/+2) becomes two Option fields. The draw hooks are called from the actor draw in the original order. Wave 4a, step K0-g1 (port of the level-0 functions, module bt_game_core::actors::framework::expression): func_80800CF4_suexpression (ExpressionModels::get) and suexpression_entrypoint_20 (Actor::expression, with the declaration of ExpressionBlock's bytes); spec expression.toml, 0 mismatches. The rest of the TU is the next steps'. Wave 4a, step K1-c1b: suexpression_entrypoint_19 (apply_look_at), suexpression_entrypoint_11 (morph::apply_morph), suexpressjoint_entrypoint_4 (joint::apply_joint_pose) and suexpressmorph_entrypoint_2 are compared against the original (expression_calls.toml, expression_joint.toml, expression_morph.toml; the presets are decoded from the build by the adapter, the decoder of Q-g1-13 is still open); 0 mismatches."
 asm_only = []
 open_questions = "What the second byte pair at +0x10/+0x11 (set by entrypoint_14 as 100*x) controls exactly (look-at weight split between the two bones?)."
 asm_review_note = "suexpression_entrypoint_15 confirmed as the look-at step: 10% approach of the head yaw/pitch offsets toward the target within the limits (+6/+0xA), decay 0.97 beyond 1.5 * the limit. Module unchanged."

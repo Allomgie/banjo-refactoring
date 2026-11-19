@@ -7,7 +7,9 @@
 //! `func_80103328` ([`measure_model`]), `func_80103D98` ([`hit_volumes_of`]),
 //! `func_80103DFC` ([`model_centre`]), `func_80103EAC`
 //! ([`scaled_model_radius`]), `func_80103EF4` ([`scaled_model_height`]) and
-//! `func_80103F38` ([`sphere_centre`]).
+//! `func_80103F38` ([`sphere_centre`]). Step K1-c1b compares
+//! [`hit_volumes_of`] for a marker without a block of bone matrices too,
+//! through the hit volumes' surface points (`presentation_volume.toml`).
 //!
 //! - **\[E\]** The metrics of a model are measured once, when the actor's
 //!   first radius is 0 ([`measure_model`]); a model whose first radius is 0
@@ -105,9 +107,10 @@ fn marker_of<W: ActorWorld>(world: &W, actor: ActorIndex) -> MarkerId {
 }
 
 /// The section of the model of a marker that holds its hit volumes (the
-/// model's word at +0x14); `None` for a marker without bone matrices (or
-/// with an empty list of them) and for one without a model asset in the
-/// cache. The model asset's use is ended.
+/// model's word at +0x14); `None` for a marker whose block of bone matrices
+/// holds none and for one without a model asset in the cache. A marker without
+/// a block is not stopped here: the count of no block is 1. The model asset's
+/// use is ended.
 #[doc(alias = "func_80103D98")]
 pub fn hit_volumes_of<W>(world: &mut W, marker: MarkerId) -> Option<ModelSectionRef>
 where

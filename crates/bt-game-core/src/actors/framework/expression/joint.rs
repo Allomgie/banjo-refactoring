@@ -1,7 +1,9 @@
 //! The joint presets of an expression (`su/expressjoint.c`): wave 4a, group 1
 //! (`expression.md` T3 to T5, T11; F23 to F28). Step K1 ports
 //! `suexpressjoint_entrypoint_4` ([`apply_joint_pose`]) with the types and
-//! the block's getters it needs; the rest of the unit is later steps'.
+//! the block's getters it needs; the rest of the unit is later steps'. Step
+//! K1-c1b compares it against the original (`expression_joint.toml` and, through
+//! `suexpression_entrypoint_19`, `expression_calls.toml`).
 //!
 //! - **\[D\]** The original's pose rows hold nine floats per weight. The first
 //!   three go to the *translation* override (`func_800E0C20`), the second

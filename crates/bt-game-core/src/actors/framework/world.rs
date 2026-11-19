@@ -948,8 +948,9 @@ pub trait ModelRenderWorld: PoseBuffers + Sized {
     /// Resizes a block of bone matrices to a skeleton (`func_800ADD80`).
     fn resize_bone_matrices(&mut self, matrices: BoneMatricesId, skeleton: ModelSectionRef);
 
-    /// The number of matrices of a block, 0 without one (`func_800AE0D0`,
-    /// `func_800AE0E8`).
+    /// The number of matrices of a block, 1 without one (`func_800AE0E8`:
+    /// no block counts as one matrix). The pointer form `func_800AE0D0`,
+    /// which answers 0 for no block, is not this method.
     fn bone_matrix_count(&mut self, matrices: Option<BoneMatricesId>) -> i32;
 
     /// The matrices of the draw settings' slot from a pose (`func_800AE160`,

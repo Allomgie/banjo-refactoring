@@ -1,0 +1,272 @@
+# Harness specification for bt_game_core::actors::framework::kit::volume
+# (docs/VERIFICATION.md §4): step K1-c1b of wave 4a, subaddievolume_entrypoint_0
+# of the overlay su/baddie/volume.c, random points on an actor's hit volumes.
+#
+# An actor that is not drawn in this frame (activity bit 12) gets -1. An actor
+# whose marker has no block of bone matrices (handle 0) or whose model has no
+# hit-volume section gets min(3 * per_volume, count) points on its bounding
+# sphere. Otherwise the function resets the stack's top matrix, builds the
+# actor's matrix there (func_80019750 with the drawn rotation func_801027F4),
+# copies it, and per point pushes the bone's matrix under it, places the volume,
+# draws the point and transforms it, then pops (not after the last point: the
+# stack stays one deeper).
+#
+# The matrix stack and the random stream run for real on both sides (the state
+# words of matrix_stack.toml and rng.toml; the rotations use the sine unit and,
+# in the port, the installed tables, as in matrix_stack.toml). The marker's hit
+# volumes come from func_80103D98 (real, with the asset cache and the section
+# lookup as stubs), the bone matrices from the handle table's lookup
+# func_8001B798 (stub) through func_800AE080, func_800AE0E8 and func_801040A8
+# (real); func_800ADE2C (real) addresses a bone's matrix inside the block the
+# stub hands out. The bounding sphere is func_80103F38 (real): the actor's
+# first radius is never 0, so the model is not measured here (func_80103328 is
+# compared elsewhere, model_draw.toml). The mirrored actor's scratch buffer
+# D_80135AA0 (func_801027F4, real) is a state block that the adapter writes
+# like rotation_flags_floor.toml's adapter does.
+#
+# Domain. The bones of the volumes lie in -1 to 3 (the block holds the base
+# matrix and four bones; a bone beside the block is a read beside it in the
+# original: [A]); the test sets the bone bytes of every hit-volume section of
+# a case (the section's offsets depend on its counts, so every offset a bone can
+# have is limited in the layouts) and a section has a volume (the original
+# reads the sphere list in front of its start without: DEVIATIONS, glitch
+# candidate). The sections of the first entry have spheres (and any boxes and
+# cylinders), the second's boxes and cylinders, the third's cylinders. per_volume
+# is 1 to 4 (0 or less never ends in the original with points to write). The
+# cursor is 0 to 7 (negative: beside the list, the port panics). count is 0 to
+# 12. Verification kind: snapshot (R-6.5); confirmed.
+#
+# The NULL cursor of the original (u32 input fixed at 0) is the second
+# entry: the port's throwaway cursor.
+
+module = "bt_game_core::actors::framework::kit::volume"
+tu = "overlays/su/baddie/volume.c"
+overlay = "subaddievolume"
+verification = "snapshot"
+callees = "tu"
+cases = 400
+
+[[layout]]
+name = "Marker"
+size = 0x30
+fields = [
+  { offset = 0x0, type = "ptr", name = "prop" },
+  { offset = 0x8, type = "ptr", name = "handlers" },
+  { offset = 0xc, type = "u32", name = "custom_hits", range = [0.0, 65535.0], special = [0, 1, 0xFFFF] },
+  { offset = 0x10, type = "u16", name = "bone_matrices", range = [1.0, 8.0], special = [0, 1, 0xFFFF] },
+  { offset = 0x14, type = "u16", name = "model", range = [2.0, 500.0], special = [0, 1, 0xFFFF] },
+  { offset = 0x1e, type = "i16", name = "centre_x", range = [-1000.0, 1000.0], special = [0, 1, -1] },
+  { offset = 0x20, type = "i16", name = "centre_y", range = [-1000.0, 1000.0], special = [0, 1, -1] },
+  { offset = 0x22, type = "i16", name = "centre_z", range = [-1000.0, 1000.0], special = [0, 1, -1] },
+]
+[[layout]]
+name = "Actor"
+size = 0x9c
+fields = [
+  { offset = 0x0, type = "ptr", name = "marker", points_to = "Marker" },
+  { offset = 0x4, type = "f32", name = "x", range = [-10000.0, 10000.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x8, type = "f32", name = "y", range = [-10000.0, 10000.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0xc, type = "f32", name = "z", range = [-10000.0, 10000.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x10, type = "ptr", name = "kind" },
+  { offset = 0x38, type = "f32", name = "scale", range = [-4.0, 4.0], special = [1.0, 0.0, -1.0, 0.5, 2.0] },
+  { offset = 0x3c, type = "ptr", name = "partner" },
+  { offset = 0x40, type = "ptr", name = "link" },
+  { offset = 0x44, type = "f32", name = "pitch", range = [-720.0, 720.0], special = [0.0, -0.0, 90.0, -90.0, 360.0] },
+  { offset = 0x48, type = "f32", name = "yaw", range = [-720.0, 720.0], special = [0.0, -0.0, 90.0, -90.0, 360.0] },
+  { offset = 0x4c, type = "f32", name = "roll", range = [-720.0, 720.0], special = [0.0, -0.0, 90.0, -90.0, 360.0] },
+  { offset = 0x68, type = "u16", name = "vertex_radius", range = [1.0, 1000.0], special = [1, 0xFFFF] },
+  { offset = 0x7c, type = "u32", name = "activity", range = [4096.0, 4096.0], special = [0, 4096, 0xFFFFEFFF, 0xFFFFFFFF] },
+  { offset = 0x94, type = "u32", name = "components", special = [0, 2147483648, 2147483647, 0xFFFFFFFF] },
+]
+# The block of bone matrices the handle table hands out: the number of
+# matrices, the base matrix at +0x10 and the bones' at +0x50 (0x40 each).
+[[layout]]
+name = "BoneBlock"
+size = 0x150
+fields = [
+  { offset = 0x0, type = "i32", name = "count", range = [0.0, 5.0], special = [0, 1] },
+  { offset = 0x10, type = "f32[16]", name = "base", range = [-2.0, 2.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { offset = 0x50, type = "f32[16]", name = "bone0", range = [-2.0, 2.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { offset = 0x90, type = "f32[16]", name = "bone1", range = [-2.0, 2.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { offset = 0xd0, type = "f32[16]", name = "bone2", range = [-2.0, 2.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { offset = 0x110, type = "f32[16]", name = "bone3", range = [-2.0, 2.0], special = [0.0, -0.0, 1.0, -1.0] },
+]
+# A model's hit-volume section: the counts, then the volumes. The offsets of the bone bytes depend on the counts, so every offset a bone can have is a byte of -1 to 3; a section has a sphere (a section without a volume makes the original read in front of the sphere list).
+[[layout]]
+name = "HitSection"
+size = 0x70
+fields = [
+  { offset = 0x0, type = "i16", name = "boxes", range = [0.0, 2.0], special = [0, 1, 2] },
+  { offset = 0x2, type = "i16", name = "cylinders", range = [0.0, 2.0], special = [0, 1, 2] },
+  { offset = 0x4, type = "i16", name = "spheres", range = [1.0, 2.0], special = [1, 2] },
+  { offset = 0x11, type = "i8", name = "bone_at_11", range = [-1.0, 3.0], special = [-1, 0, 3] },
+  { offset = 0x16, type = "i8", name = "bone_at_16", range = [-1.0, 3.0], special = [-1, 0, 3] },
+  { offset = 0x1d, type = "i8", name = "bone_at_1d", range = [-1.0, 3.0], special = [-1, 0, 3] },
+  { offset = 0x1e, type = "i8", name = "bone_at_1e", range = [-1.0, 3.0], special = [-1, 0, 3] },
+  { offset = 0x21, type = "i8", name = "bone_at_21", range = [-1.0, 3.0], special = [-1, 0, 3] },
+  { offset = 0x26, type = "i8", name = "bone_at_26", range = [-1.0, 3.0], special = [-1, 0, 3] },
+  { offset = 0x29, type = "i8", name = "bone_at_29", range = [-1.0, 3.0], special = [-1, 0, 3] },
+  { offset = 0x2d, type = "i8", name = "bone_at_2d", range = [-1.0, 3.0], special = [-1, 0, 3] },
+  { offset = 0x2e, type = "i8", name = "bone_at_2e", range = [-1.0, 3.0], special = [-1, 0, 3] },
+  { offset = 0x31, type = "i8", name = "bone_at_31", range = [-1.0, 3.0], special = [-1, 0, 3] },
+  { offset = 0x35, type = "i8", name = "bone_at_35", range = [-1.0, 3.0], special = [-1, 0, 3] },
+  { offset = 0x36, type = "i8", name = "bone_at_36", range = [-1.0, 3.0], special = [-1, 0, 3] },
+  { offset = 0x39, type = "i8", name = "bone_at_39", range = [-1.0, 3.0], special = [-1, 0, 3] },
+  { offset = 0x3d, type = "i8", name = "bone_at_3d", range = [-1.0, 3.0], special = [-1, 0, 3] },
+  { offset = 0x3e, type = "i8", name = "bone_at_3e", range = [-1.0, 3.0], special = [-1, 0, 3] },
+  { offset = 0x41, type = "i8", name = "bone_at_41", range = [-1.0, 3.0], special = [-1, 0, 3] },
+  { offset = 0x45, type = "i8", name = "bone_at_45", range = [-1.0, 3.0], special = [-1, 0, 3] },
+  { offset = 0x46, type = "i8", name = "bone_at_46", range = [-1.0, 3.0], special = [-1, 0, 3] },
+  { offset = 0x49, type = "i8", name = "bone_at_49", range = [-1.0, 3.0], special = [-1, 0, 3] },
+  { offset = 0x4d, type = "i8", name = "bone_at_4d", range = [-1.0, 3.0], special = [-1, 0, 3] },
+  { offset = 0x51, type = "i8", name = "bone_at_51", range = [-1.0, 3.0], special = [-1, 0, 3] },
+  { offset = 0x55, type = "i8", name = "bone_at_55", range = [-1.0, 3.0], special = [-1, 0, 3] },
+  { offset = 0x56, type = "i8", name = "bone_at_56", range = [-1.0, 3.0], special = [-1, 0, 3] },
+  { offset = 0x5d, type = "i8", name = "bone_at_5d", range = [-1.0, 3.0], special = [-1, 0, 3] },
+  { offset = 0x61, type = "i8", name = "bone_at_61", range = [-1.0, 3.0], special = [-1, 0, 3] },
+  { offset = 0x6d, type = "i8", name = "bone_at_6d", range = [-1.0, 3.0], special = [-1, 0, 3] },
+]
+# The same for a section with boxes and cylinders, no sphere.
+[[layout]]
+name = "HitSectionBoxes"
+size = 0x70
+fields = [
+  { offset = 0x0, type = "i16", name = "boxes", range = [1.0, 2.0], special = [1, 2] },
+  { offset = 0x2, type = "i16", name = "cylinders", range = [0.0, 2.0], special = [0, 1, 2] },
+  { offset = 0x4, type = "i16", name = "spheres", range = [0.0, 0.0], special = [0] },
+  { offset = 0x1e, type = "i8", name = "bone_at_1e", range = [-1.0, 3.0], special = [-1, 0, 3] },
+  { offset = 0x2e, type = "i8", name = "bone_at_2e", range = [-1.0, 3.0], special = [-1, 0, 3] },
+  { offset = 0x36, type = "i8", name = "bone_at_36", range = [-1.0, 3.0], special = [-1, 0, 3] },
+  { offset = 0x3e, type = "i8", name = "bone_at_3e", range = [-1.0, 3.0], special = [-1, 0, 3] },
+  { offset = 0x46, type = "i8", name = "bone_at_46", range = [-1.0, 3.0], special = [-1, 0, 3] },
+  { offset = 0x56, type = "i8", name = "bone_at_56", range = [-1.0, 3.0], special = [-1, 0, 3] },
+]
+# The same for a section with cylinders only.
+[[layout]]
+name = "HitSectionCylinders"
+size = 0x70
+fields = [
+  { offset = 0x0, type = "i16", name = "boxes", range = [0.0, 0.0], special = [0] },
+  { offset = 0x2, type = "i16", name = "cylinders", range = [1.0, 2.0], special = [1, 2] },
+  { offset = 0x4, type = "i16", name = "spheres", range = [0.0, 0.0], special = [0] },
+  { offset = 0x16, type = "i8", name = "bone_at_16", range = [-1.0, 3.0], special = [-1, 0, 3] },
+  { offset = 0x26, type = "i8", name = "bone_at_26", range = [-1.0, 3.0], special = [-1, 0, 3] },
+]
+[[layout]]
+name = "Matrix4F"
+size = 64
+fields = [
+  { offset = 0, type = "f32[16]", name = "elements", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0, -1.0] },
+]
+[[layout]]
+name = "ScratchVec3"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "f32[3]", name = "values" },
+]
+
+# The primary stream of the random numbers (bt_core::math::rng).
+[[state]]
+name = "primary_seed"
+global = "D_8012C7F0"
+type = "u32"
+
+# D_8007B4F0: the stack of 31 matrices; s_mtx_stack: the pointer to the top one
+# (matrix_stack.toml: "The pointer").
+[[state]]
+name = "stack"
+global = "D_8007B4F0"
+layout = "Matrix4F"
+count = 31
+
+[[state]]
+name = "top"
+global = "s_mtx_stack"
+type = "u32"
+range = [2147988784.0, 2147988784.0]
+special = [2147988784, 2147988848, 2147988912, 2147988976, 2147989040, 2147989104, 2147989168, 2147989232, 2147989296, 2147989360, 2147989424, 2147989488, 2147989552, 2147989616, 2147989680, 2147989744, 2147989808, 2147989872, 2147989936, 2147990000, 2147990064, 2147990128, 2147990192, 2147990256, 2147990320, 2147990384, 2147990448, 2147990512, 2147990576]
+
+[[state]]
+name = "drawn_rotation_buffer"
+global = "D_80135AA0"
+layout = "ScratchVec3"
+
+[[function]]
+original = "subaddievolume_entrypoint_0"
+rust = "surface_points"
+returns = "i32"
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "points", type = "f32[36]", range = [-1000.0, 1000.0] },
+  { name = "per_volume", type = "i32", range = [1.0, 4.0], special = [1, 2, 3, 4] },
+  { name = "count", type = "i32", range = [0.0, 12.0], special = [0, 1, 2, 3, 4, 5, 6, 12] },
+  { name = "cursor", type = "i32[1]", range = [0.0, 7.0], special = [0, 1, 2, 3, 4, 5, 6, 7] },
+]
+allow = ["func_80103D98", "func_801039A4", "func_800AE0E8", "func_800AE080", "func_801040A8", "func_800ADE2C", "func_80103F38", "func_80103328", "func_801027F4", "func_80102780", "mlMtxGet", "func_80019750", "func_80019CD4", "func_80019AA0", "func_80019994", "func_800198D4", "mlMtxTranslate", "mlMtxScale_xyz", "mlMtxScale", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxRotRoll", "mlMtxPop", "func_80019224", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800EFD24", "func_800EF214", "func_800EE88C", "func_800EEC30", "func_800EEB9C", "func_800EF04C", "func_800EF334", "func_800DC178", "func_800DC298", "func_800DC128", "func_800DC0C0", "func_800F1418"]
+stubs = [
+  { callee = "func_8001B798", args = ["i16"], returns = "ptr", object = "BoneBlock*" },
+  { callee = "func_800D6B0C", args = ["i32"], returns = "ptr", object = { type = "u8[16]", nullable = true } },
+  { callee = "func_800D62E4", args = ["i32"] },
+  { callee = "func_800B2824", args = ["ptr"], returns = "ptr", object = { type = "HitSection*", nullable = true } },
+]
+notes = "Not drawn: -1. No bone matrices or no hit volumes: the points on the bounding sphere. Else per_volume points on each volume in turn, from the last box to the first, then the cylinders, then the spheres; the cursor keeps the next volume."
+
+[[function]]
+original = "subaddievolume_entrypoint_0"
+rust = "surface_points"
+returns = "i32"
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "points", type = "f32[36]", range = [-1000.0, 1000.0] },
+  { name = "per_volume", type = "i32", range = [1.0, 4.0], special = [1, 2, 3, 4] },
+  { name = "count", type = "i32", range = [0.0, 12.0], special = [0, 1, 2, 3, 4, 5, 6, 12] },
+  { name = "cursor", type = "i32[1]", range = [0.0, 7.0], special = [0, 1, 2, 3, 4, 5, 6, 7] },
+]
+allow = ["func_80103D98", "func_801039A4", "func_800AE0E8", "func_800AE080", "func_801040A8", "func_800ADE2C", "func_80103F38", "func_80103328", "func_801027F4", "func_80102780", "mlMtxGet", "func_80019750", "func_80019CD4", "func_80019AA0", "func_80019994", "func_800198D4", "mlMtxTranslate", "mlMtxScale_xyz", "mlMtxScale", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxRotRoll", "mlMtxPop", "func_80019224", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800EFD24", "func_800EF214", "func_800EE88C", "func_800EEC30", "func_800EEB9C", "func_800EF04C", "func_800EF334", "func_800DC178", "func_800DC298", "func_800DC128", "func_800DC0C0", "func_800F1418"]
+stubs = [
+  { callee = "func_8001B798", args = ["i16"], returns = "ptr", object = "BoneBlock*" },
+  { callee = "func_800D6B0C", args = ["i32"], returns = "ptr", object = { type = "u8[16]", nullable = true } },
+  { callee = "func_800D62E4", args = ["i32"] },
+  { callee = "func_800B2824", args = ["ptr"], returns = "ptr", object = { type = "HitSectionBoxes*", nullable = true } },
+]
+notes = "The same with sections of boxes and cylinders. Not drawn: -1. No bone matrices or no hit volumes: the points on the bounding sphere. Else per_volume points on each volume in turn, from the last box to the first, then the cylinders, then the spheres; the cursor keeps the next volume."
+
+[[function]]
+original = "subaddievolume_entrypoint_0"
+rust = "surface_points"
+returns = "i32"
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "points", type = "f32[36]", range = [-1000.0, 1000.0] },
+  { name = "per_volume", type = "i32", range = [1.0, 4.0], special = [1, 2, 3, 4] },
+  { name = "count", type = "i32", range = [0.0, 12.0], special = [0, 1, 2, 3, 4, 5, 6, 12] },
+  { name = "cursor", type = "i32[1]", range = [0.0, 7.0], special = [0, 1, 2, 3, 4, 5, 6, 7] },
+]
+allow = ["func_80103D98", "func_801039A4", "func_800AE0E8", "func_800AE080", "func_801040A8", "func_800ADE2C", "func_80103F38", "func_80103328", "func_801027F4", "func_80102780", "mlMtxGet", "func_80019750", "func_80019CD4", "func_80019AA0", "func_80019994", "func_800198D4", "mlMtxTranslate", "mlMtxScale_xyz", "mlMtxScale", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxRotRoll", "mlMtxPop", "func_80019224", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800EFD24", "func_800EF214", "func_800EE88C", "func_800EEC30", "func_800EEB9C", "func_800EF04C", "func_800EF334", "func_800DC178", "func_800DC298", "func_800DC128", "func_800DC0C0", "func_800F1418"]
+stubs = [
+  { callee = "func_8001B798", args = ["i16"], returns = "ptr", object = "BoneBlock*" },
+  { callee = "func_800D6B0C", args = ["i32"], returns = "ptr", object = { type = "u8[16]", nullable = true } },
+  { callee = "func_800D62E4", args = ["i32"] },
+  { callee = "func_800B2824", args = ["ptr"], returns = "ptr", object = { type = "HitSectionCylinders*", nullable = true } },
+]
+notes = "The same with sections of cylinders only. Not drawn: -1. No bone matrices or no hit volumes: the points on the bounding sphere. Else per_volume points on each volume in turn, from the last box to the first, then the cylinders, then the spheres; the cursor keeps the next volume."
+
+[[function]]
+original = "subaddievolume_entrypoint_0"
+rust = "surface_points"
+returns = "i32"
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "points", type = "f32[36]", range = [-1000.0, 1000.0] },
+  { name = "per_volume", type = "i32", range = [1.0, 4.0], special = [1, 2, 3, 4] },
+  { name = "count", type = "i32", range = [0.0, 12.0], special = [0, 1, 2, 3, 4, 5, 6, 12] },
+  { name = "cursor", type = "u32", range = [0.0, 0.0], special = [0] },
+]
+allow = ["func_80103D98", "func_801039A4", "func_800AE0E8", "func_800AE080", "func_801040A8", "func_800ADE2C", "func_80103F38", "func_80103328", "func_801027F4", "func_80102780", "mlMtxGet", "func_80019750", "func_80019CD4", "func_80019AA0", "func_80019994", "func_800198D4", "mlMtxTranslate", "mlMtxScale_xyz", "mlMtxScale", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxRotRoll", "mlMtxPop", "func_80019224", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800EFD24", "func_800EF214", "func_800EE88C", "func_800EEC30", "func_800EEB9C", "func_800EF04C", "func_800EF334", "func_800DC178", "func_800DC298", "func_800DC128", "func_800DC0C0", "func_800F1418"]
+stubs = [
+  { callee = "func_8001B798", args = ["i16"], returns = "ptr", object = "BoneBlock*" },
+  { callee = "func_800D6B0C", args = ["i32"], returns = "ptr", object = { type = "u8[16]", nullable = true } },
+  { callee = "func_800D62E4", args = ["i32"] },
+  { callee = "func_800B2824", args = ["ptr"], returns = "ptr", object = { type = "HitSection*", nullable = true } },
+]
+notes = "The same with a NULL cursor: the volumes start at the first and the position is not kept (the port's throwaway cursor)."

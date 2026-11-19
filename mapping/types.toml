@@ -20725,3 +20725,19 @@ origin = []
 source = "decomp"
 confidence = "medium"
 summary = "Where an actor is placed on the floor of its record (the result of func_80104668, which writes three outputs): the point moved to the record's height, the floor's yaw and tilt, and the height above the floor."
+
+# Step K1-c1b of wave 4a (w3): the decoded hit volumes of a model (the section
+# at the model header's +0x14), as the port holds them for the hit volumes'
+# surface points. HitBox, HitCylinder and HitSphere are in the catalogue
+# already (module bt_assets::model); the port declares them next to the
+# decoder in kit::volume until bt_assets has one.
+
+[[type]]
+name = "HitVolumes"
+module = "bt_game::actors::framework::kit::volume"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "A model's hit volumes as the port holds them: the boxes, the cylinders and the spheres of the section at the model header's +0x14 (an eight-byte header of the three counts, then the boxes of 0x18 bytes, the cylinders of 0x10 and the spheres of 0xC back to back), decoded by HitVolumes::decode; the original reaches the section through a pointer typed as its header (func_80103D98 hands it out). The volumes are visited from the last of each list backwards."

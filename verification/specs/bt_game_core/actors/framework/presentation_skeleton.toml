@@ -1,0 +1,65 @@
+# Harness specification for bt_game_core::actors::framework::kit::skeleton
+# (docs/VERIFICATION.md §4): step K1-c1 of wave 4a, subaddieskeleton_entrypoint_4
+# of the overlay su/baddie/skeleton.c, the point buffer of an actor.
+#
+# The marker's point buffer (+0x04) if it has one; else, for a kind with the
+# shared-points flag (bit 1 of the descriptor's first flag word), the world's
+# shared buffer (D_80136BF8, whose address func_80104130 hands out); else NULL.
+# The kind is an I19 callback ("kind_a.info", as in messages.toml): func_80102F74
+# (run for real) calls it through func_80100368 and tests the descriptor's
+# flag words. The point buffers are objects of the case.
+
+module = "bt_game_core::actors::framework::kit::skeleton"
+tu = "overlays/su/baddie/skeleton.c"
+overlay = "subaddieskeleton"
+verification = "snapshot"
+callees = "tu"
+cases = 400
+
+[[layout]]
+name = "Actor"
+size = 0x9c
+fields = [
+  { offset = 0x0, type = "ptr", name = "marker", points_to = "Marker" },
+  { offset = 0x10, type = "callback", name = "kind", callee = "kind_a.info" },
+  { offset = 0x3c, type = "u32", name = "partner", range = [0.0, 0.0] },
+  { offset = 0x40, type = "u32", name = "link", range = [0.0, 0.0] },
+]
+
+[[layout]]
+name = "Marker"
+size = 0x30
+fields = [
+  { offset = 0x0, type = "u32", name = "prop", range = [0.0, 0.0] },
+  { offset = 0x4, type = "ptr", name = "points", points_to = "PointBuffer", nullable = true },
+  { offset = 0x8, type = "u32", name = "handlers", range = [0.0, 0.0] },
+  { offset = 0xc, type = "u32", name = "custom_hits", range = [0.0, 0.0] },
+]
+
+[[layout]]
+name = "PointBuffer"
+size = 16
+fields = [
+  { offset = 0x0, type = "u32", name = "head" },
+]
+
+[[layout]]
+name = "ActorInfoA"
+size = 0x50
+fields = [
+  { offset = 0x24, type = "u32", name = "flags_first", special = [0, 2, 0xFFFFFFFD, 0xFFFFFFFF] },
+  { offset = 0x3c, type = "u32", name = "flags_second", special = [0, 2, 0xFFFFFFFD, 0xFFFFFFFF] },
+]
+
+[[function]]
+original = "subaddieskeleton_entrypoint_4"
+rust = "point_buffer_of"
+returns = "ptr"
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+allow = ["func_80102F74", "func_80102FA0", "func_80100368", "func_80081D34", "func_80104130"]
+stubs = [
+  { callee = "kind_a.info", callback = true, returns = "ptr", object = { type = "ActorInfoA*", name = "info_a" } },
+]
+notes = "The marker's point buffer, else the world's shared buffer for a kind with the shared-points flag, else NULL."

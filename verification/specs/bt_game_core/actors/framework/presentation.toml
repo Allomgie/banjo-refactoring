@@ -30,6 +30,7 @@ fields = [
   { offset = 0x10, type = "ptr", name = "kind" },
   { offset = 0x3c, type = "ptr", name = "partner" },
   { offset = 0x40, type = "ptr", name = "link" },
+  { offset = 0x70, type = "u32", name = "territory", special = [0, 4, 0xFFFFFFFB, 0xFFFFFFFF] },
   { offset = 0x78, type = "u32", name = "presentation", special = [0, 0xFFFFFFFF, 65536, 131072, 196608, 0xFFFCFFFF] },
   { offset = 0x82, type = "i16", name = "local_data_0", range = [0.0, 0.0] },
   { offset = 0x84, type = "i16", name = "local_data_1", range = [0.0, 0.0] },
@@ -81,3 +82,25 @@ inputs = [
   { name = "src", type = "i32[3]", special = [0, 255, 256, -1, 2147483647, -2147483648, 3, 1] },
 ]
 notes = "The grey of a colour: the same function as func_80105390 (rotation_flags_floor.toml)."
+
+[[function]]
+original = "subaddiefade_entrypoint_11"
+rust = "set_tint"
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "colour", type = "i32[3]", special = [0, 255, 256, -1, 2147483647, -2147483648, 3, 1, 128] },
+]
+allow = ["func_800F2F20", "func_80105390"]
+notes = "Sets the tint (the low byte of each component); with the grey tint (territory bit 2) the grey of the colour (func_80800450 runs for real; the original passes the colour on in the second argument register, [D])."
+
+[[function]]
+original = "subaddiefade_entrypoint_12"
+rust = "set_tint_components"
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "r", type = "i32", special = [0, 255, 256, -1, 2147483647, -2147483648, 3, 1, 128] },
+  { name = "g", type = "i32", special = [0, 255, 256, -1, 2147483647, -2147483648, 3, 1, 128] },
+  { name = "b", type = "i32", special = [0, 255, 256, -1, 2147483647, -2147483648, 3, 1, 128] },
+]
+allow = ["func_800F2F20", "func_80105390", "func_800EFA88"]
+notes = "Sets the tint from three components; [D] the C declares one parameter, the assembly takes the components from the argument registers."

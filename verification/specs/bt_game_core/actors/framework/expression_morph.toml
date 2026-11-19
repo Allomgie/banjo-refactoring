@@ -1,0 +1,81 @@
+# Harness specification for bt_game_core::actors::framework::expression::morph
+# (docs/VERIFICATION.md §4): step K1-c1b of wave 4a, the morph overlay's draw-time
+# function suexpressmorph_entrypoint_2 (overlays/su/expressmorph.c). The other
+# functions of the unit are not ported yet.
+#
+# The original takes the morph part of an expression block and the actor (in its
+# second register: the C source's signature has the one argument its callee's
+# caller shows); the port finds the part through the actor's expression slot, so
+# the adapter puts the part's object into the actor's local data 0 behind a header
+# whose morph offset names it, and writes it back. The preset table
+# D_80801320 is ROM content that the original reads from its overlay data; the
+# adapter decodes the 17 presets from the build (the test decoder of Q-g1-13), the
+# preset index of the block is drawn from 0 to 16. The model cache, the vertex lists
+# (func_80103AA0, func_80103CDC and the callees of the original's functions run for
+# real), the model's morph section and the morph overlay's two calls
+# (_dbmorph_entrypoint_3 and _dbmorph_entrypoint_4, stubs: the weights arrive as the
+# address of the block's weights) are stubs or objects of the case. The vertex
+# buffer's flag byte +0x17 is written by the original function itself (the vertex
+# object is 32 bytes); the port's world writes it in the up-call
+# (expression.md O8, K1World::transform_morphed_vertices).
+
+module = "bt_game_core::actors::framework::expression::morph"
+tu = "overlays/su/expressmorph.c"
+overlay = "suexpressmorph"
+verification = "snapshot"
+callees = "tu"
+cases = 400
+
+[[layout]]
+name = "Marker"
+size = 0x30
+fields = [
+  { offset = 0x0, type = "ptr", name = "prop" },
+  { offset = 0x8, type = "ptr", name = "handlers" },
+  { offset = 0xc, type = "u32", name = "custom_hits", range = [0.0, 65535.0], special = [0, 1, 0xFFFF] },
+  { offset = 0x10, type = "u16", name = "bone_matrices", special = [0, 1, 0xFFFF, 5] },
+  { offset = 0x14, type = "u16", name = "model", range = [2.0, 500.0], special = [0, 1, 0xFFFE, 0xFFFF] },
+]
+[[layout]]
+name = "ActorWithMarker"
+size = 0x9c
+fields = [
+  { offset = 0x0, type = "ptr", name = "marker", points_to = "Marker" },
+  { offset = 0x10, type = "ptr", name = "kind" },
+  { offset = 0x3c, type = "ptr", name = "partner" },
+  { offset = 0x40, type = "ptr", name = "link" },
+  { offset = 0x60, type = "i16", name = "vertex_instance", special = [0, 1, -1, 5, 32767] },
+  { offset = 0x70, type = "u32", name = "territory", special = [0, 16777216, 8388608, 2097152, 27262976, 0xFFFFFFFF] },
+]
+# The morph part: id, preset, the enabled byte and four weights.
+[[layout]]
+name = "MorphPart"
+size = 0x30
+fields = [
+  { offset = 0x0, type = "i16", name = "id" },
+  { offset = 0x2, type = "i16", name = "preset", range = [0.0, 16.0], special = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16] },
+  { offset = 0x6, type = "u8", name = "enabled", special = [0, 1, 2, 255] },
+  { offset = 0x8, type = "f32", name = "w0", range = [-2.0, 2.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { offset = 0xc, type = "f32", name = "w1", range = [-2.0, 2.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { offset = 0x10, type = "f32", name = "w2", range = [-2.0, 2.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { offset = 0x14, type = "f32", name = "w3", range = [-2.0, 2.0], special = [0.0, -0.0, 1.0, -1.0] },
+]
+
+[[function]]
+original = "suexpressmorph_entrypoint_2"
+rust = "morph::apply_morph"
+inputs = [
+  { name = "block", type = "MorphPart*" },
+  { name = "actor", type = "ActorWithMarker*" },
+]
+allow = ["func_80103AA0", "func_801039A4", "func_80103CDC", "func_80103B24"]
+stubs = [
+  { callee = "func_800D6B0C", args = ["i32"], returns = "ptr", object = { type = "u8[16]", nullable = true } },
+  { callee = "func_80100A74", args = ["i32", "i32"], returns = "ptr", object = { type = "u8[32]", nullable = true } },
+  { callee = "func_800B2840", args = ["ptr"], returns = "ptr", object = "u8[32]" },
+  { callee = "func_800B2768", args = ["ptr"], returns = "ptr", object = { type = "u8[16]", nullable = true } },
+  { callee = "_dbmorph_entrypoint_3", args = ["ptr", "ptr", "ptr", "u32", "ptr"] },
+  { callee = "_dbmorph_entrypoint_4", args = ["ptr", "ptr", "ptr", "u32", "ptr"] },
+  { callee = "func_800AE080", args = ["i32"], returns = "ptr", object = "u8[16]" },
+]
+notes = "Asks the cache for the actor's model, takes the vertex list and the model's morph section, applies the weights; for a preset that says so (+0x08 bit 0) also transforms the morphed vertices by the bone matrices (and sets bit 0 of the vertex buffer's byte +0x17)."

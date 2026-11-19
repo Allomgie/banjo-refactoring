@@ -2,7 +2,10 @@
 //! (`expression.md` T6, T7, T12; F29 to F37). Step K1 ports
 //! `suexpressmorph_entrypoint_2` ([`apply_morph`], which is also
 //! `suexpression_entrypoint_11`: that one only forwards to it) with the types
-//! and the block's getters it needs; the rest of the unit is later steps'.
+//! and the block's getters it needs; the rest of the unit is later steps'. Step
+//! K1-c1b compares it against both originals (`expression_morph.toml` for
+//! `suexpressmorph_entrypoint_2`, `expression_calls.toml` for
+//! `suexpression_entrypoint_11`).
 //!
 //! - **\[G\]** A morph block whose preset index is not a preset of the table
 //!   makes the original read the entry before or behind the table. Latent:
@@ -153,4 +156,21 @@ fn preset_of(tables: &ExpressionTables, index: i16) -> &MorphPreset {
         .ok()
         .and_then(|index| tables.morphs.get(index))
         .unwrap_or_else(|| panic!("expression morph: preset {index} is not a preset of the table"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_weights_past_the_count_read_as_zero() {
+        let mut bytes = vec![0u8; 8 + 16];
+        for (i, weight) in [1.0f32, 2.0, 3.0, 4.0].into_iter().enumerate() {
+            bytes[8 + 4 * i..12 + 4 * i].copy_from_slice(&weight.to_be_bytes());
+        }
+        let block = MorphBlock::new(&mut bytes);
+        assert_eq!(block.weights(2), [1.0, 2.0, 0.0, 0.0]);
+        assert_eq!(block.weights(0), [0.0; 4]);
+        assert_eq!(block.weights(4), [1.0, 2.0, 3.0, 4.0]);
+    }
 }

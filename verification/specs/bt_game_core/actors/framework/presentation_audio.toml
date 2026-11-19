@@ -4,6 +4,23 @@
 # The sound is the source's number (a byte), the mode a positional flag (the
 # original only tests the int; its callers pass bit 0 of the actor's territory
 # word). The listener mode and the reverb of the sound library are stubs.
+#
+# Step K1-c1 adds subaddieaudioquick_entrypoint_1 (a new one-shot source: the
+# sound script run on a new source, then the mode) and _2 (play a one-shot
+# sound). The sound library's script runner (func_800C4350) and its play
+# (func_800C3BDC) are stubs. The kit's own script (D_808001D0_subaddieaudioquick,
+# ROM content of the overlay) is the first script of both; the second
+# script of _2 is a word of the case (`desc`, never the address of the kit's
+# script), the port's SoundScriptRef. The position is a vector of the case
+# (the NULL position of the port's `Option` is not reached here: the original
+# passes the pointer on without a test, and no case passes NULL).
+#
+# The kit's script is a place of the overlay's data, which moves when the
+# overlay is relocated, so the overlay sweep (i20_further_overlays) would see
+# a different stub argument. Each function therefore has one more input, a
+# register the function ignores (a2 for _1, a3 for _2), whose special value
+# lies in the overlay window: the sweep leaves such functions out (it skips
+# a function whose inputs name link addresses of the window).
 
 module = "bt_game_core::actors::framework::kit::audio"
 tu = "overlays/su/baddie/audioquick.c"
@@ -11,6 +28,27 @@ overlay = "subaddieaudioquick"
 verification = "snapshot"
 callees = "tu"
 cases = 400
+
+# An actor: its territory word's bit 0 says whether its sounds are positional.
+[[layout]]
+name = "Actor"
+size = 0x9c
+fields = [
+  { offset = 0x0, type = "u32", name = "marker", range = [0.0, 0.0] },
+  { offset = 0x10, type = "u32", name = "kind", range = [0.0, 0.0] },
+  { offset = 0x3c, type = "u32", name = "partner", range = [0.0, 0.0] },
+  { offset = 0x40, type = "u32", name = "link", range = [0.0, 0.0] },
+  { offset = 0x70, type = "u32", name = "territory", special = [0, 1, 0xFFFFFFFE, 0xFFFFFFFF] },
+]
+
+[[layout]]
+name = "Vec3"
+size = 12
+fields = [
+  { offset = 0x0, type = "f32", name = "x", range = [-1000.0, 1000.0] },
+  { offset = 0x4, type = "f32", name = "y", range = [-1000.0, 1000.0] },
+  { offset = 0x8, type = "f32", name = "z", range = [-1000.0, 1000.0] },
+]
 
 [[function]]
 original = "subaddieaudioquick_entrypoint_0"
@@ -24,3 +62,36 @@ stubs = [
   { callee = "func_800C32C4", args = ["u8", "i32"] },
 ]
 notes = "A positional source gets the listener mode 1 and a reverb of 0x40, any other the listener mode 2."
+
+[[function]]
+original = "subaddieaudioquick_entrypoint_1"
+rust = "new_one_shot"
+returns = "u8"
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "position", type = "Vec3*" },
+  { name = "overlay_window", type = "u32", special = [0x80800000], range = [0.0, 0.0] },
+]
+stubs = [
+  { callee = "func_800C4350", args = ["u8", "ptr", "ptr"], returns = "u8", value = "random" },
+  { callee = "func_800C3418", args = ["u8", "i32"] },
+  { callee = "func_800C32C4", args = ["u8", "i32"] },
+]
+notes = "Runs the kit's script on a new source and sets the source's mode from bit 0 of the actor's territory word; returns the source."
+
+[[function]]
+original = "subaddieaudioquick_entrypoint_2"
+rust = "play_one_shot"
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "position", type = "Vec3*" },
+  { name = "desc", type = "u32", range = [100.0, 60000.0], special = [100, 101, 59999] },
+  { name = "overlay_window", type = "u32", special = [0x80800000], range = [0.0, 0.0] },
+]
+stubs = [
+  { callee = "func_800C4350", args = ["u8", "ptr", "ptr"], returns = "u8", value = "random" },
+  { callee = "func_800C3418", args = ["u8", "i32"] },
+  { callee = "func_800C32C4", args = ["u8", "i32"] },
+  { callee = "func_800C3BDC", args = ["u8"] },
+]
+notes = "A new one-shot source (entrypoint_1, run for real), the sound script on it, then play."
