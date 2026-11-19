@@ -88,3 +88,8 @@ other plans of the step (the removal of three `PendingFramework` methods in
 ## Step K1 (wave 4a)
 
 Ported (no oracle entry yet): `func_8010A5B0`, `func_8010A570`, `func_8010A590` as `markers::set_collidable(world, actor, on) -> bool` (merged: the two wrappers are the two values). No deviation.
+
+
+## Step K1-c3 (wave 4a)
+
+`markers::set_collidable` (`func_8010A5B0`, with `func_8010A570` and `func_8010A590` as the values 0 and 1) is compared in `damage_targets.toml` (entries `set_collidable`, `set_collidable_off`, `set_collidable_on`; 500 cases each, 0 mismatches). The actor is the K0 `Actor` layout (marker, prop); `func_8010A610` runs for real in the original (same TU, `callees = "tu"`). Cases: the marker's word +0x28 with bit 9 set and clear (specials 0, 0x200, 0xFFFFFDFF, 0xFFFFFFFF), the set value 0, 1, -1, 2 and the extremes (a non-zero value sets). No mismatch, no change to K1's code. The old bit is the result; only bit 9 of the word changes (the whole marker image is compared).

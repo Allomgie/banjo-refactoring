@@ -59,12 +59,16 @@
 module = "bt_game_core::actors::framework::{respawn, spawn, deferred, population}"
 tu = "core2/1EE06E0.c, core2/1E7F4D0.c, core2/1EE1510.c, overlays/ch/bad/diesetup.c"
 overlay = "chbaddiesetup"
+# The kind registry's lookup (_gemarkersDll_entrypoint_0) is a stub in the
+# spawn entries that hands out the getter `kind_a.info` (the first callback of
+# the file, address 0x80FFF800 = 2164258816); a global of a further overlay
+# cannot be a state word (the overlay sweep relocates the primary overlay only).
 # The functions read and write the respawn pool, the queue's block and the
 # actor's words (R-6.5): snapshot, confirmed (the TUs have global state, so
 # none is pure).
 verification = "snapshot"
 callees = "function"
-cases = 400
+cases = 1000
 
 # ---- layouts ----
 
@@ -82,7 +86,30 @@ fields = [
 [[layout]]
 name = "CallBlock"
 size = 0x2C0
-fields = []
+fields = [
+  { offset = 0x0, type = "fn", name = "hook_0", one_of = ["_chbaddiesetup_entrypoint_8", "func_80108A8C", "func_80108B44"] },
+  { offset = 0x20, type = "fn", name = "hook_1", one_of = ["_chbaddiesetup_entrypoint_8", "func_80108A8C", "func_80108B44"] },
+  { offset = 0x40, type = "fn", name = "hook_2", one_of = ["_chbaddiesetup_entrypoint_8", "func_80108A8C", "func_80108B44"] },
+  { offset = 0x60, type = "fn", name = "hook_3", one_of = ["_chbaddiesetup_entrypoint_8", "func_80108A8C", "func_80108B44"] },
+  { offset = 0x80, type = "fn", name = "hook_4", one_of = ["_chbaddiesetup_entrypoint_8", "func_80108A8C", "func_80108B44"] },
+  { offset = 0xA0, type = "fn", name = "hook_5", one_of = ["_chbaddiesetup_entrypoint_8", "func_80108A8C", "func_80108B44"] },
+  { offset = 0xC0, type = "fn", name = "hook_6", one_of = ["_chbaddiesetup_entrypoint_8", "func_80108A8C", "func_80108B44"] },
+  { offset = 0xE0, type = "fn", name = "hook_7", one_of = ["_chbaddiesetup_entrypoint_8", "func_80108A8C", "func_80108B44"] },
+  { offset = 0x100, type = "fn", name = "hook_8", one_of = ["_chbaddiesetup_entrypoint_8", "func_80108A8C", "func_80108B44"] },
+  { offset = 0x120, type = "fn", name = "hook_9", one_of = ["_chbaddiesetup_entrypoint_8", "func_80108A8C", "func_80108B44"] },
+  { offset = 0x140, type = "fn", name = "hook_10", one_of = ["_chbaddiesetup_entrypoint_8", "func_80108A8C", "func_80108B44"] },
+  { offset = 0x160, type = "fn", name = "hook_11", one_of = ["_chbaddiesetup_entrypoint_8", "func_80108A8C", "func_80108B44"] },
+  { offset = 0x180, type = "fn", name = "hook_12", one_of = ["_chbaddiesetup_entrypoint_8", "func_80108A8C", "func_80108B44"] },
+  { offset = 0x1A0, type = "fn", name = "hook_13", one_of = ["_chbaddiesetup_entrypoint_8", "func_80108A8C", "func_80108B44"] },
+  { offset = 0x1C0, type = "fn", name = "hook_14", one_of = ["_chbaddiesetup_entrypoint_8", "func_80108A8C", "func_80108B44"] },
+  { offset = 0x1E0, type = "fn", name = "hook_15", one_of = ["_chbaddiesetup_entrypoint_8", "func_80108A8C", "func_80108B44"] },
+  { offset = 0x200, type = "fn", name = "hook_16", one_of = ["_chbaddiesetup_entrypoint_8", "func_80108A8C", "func_80108B44"] },
+  { offset = 0x220, type = "fn", name = "hook_17", one_of = ["_chbaddiesetup_entrypoint_8", "func_80108A8C", "func_80108B44"] },
+  { offset = 0x240, type = "fn", name = "hook_18", one_of = ["_chbaddiesetup_entrypoint_8", "func_80108A8C", "func_80108B44"] },
+  { offset = 0x260, type = "fn", name = "hook_19", one_of = ["_chbaddiesetup_entrypoint_8", "func_80108A8C", "func_80108B44"] },
+  { offset = 0x280, type = "fn", name = "hook_20", one_of = ["_chbaddiesetup_entrypoint_8", "func_80108A8C", "func_80108B44"] },
+  { offset = 0x2A0, type = "fn", name = "hook_21", one_of = ["_chbaddiesetup_entrypoint_8", "func_80108A8C", "func_80108B44"] },
+]
 
 # D_80127110 and D_80127114: the pointer to the block (NULL before the
 # set-up and after the tear-down) and the count.
@@ -112,6 +139,22 @@ size = 316
 fields = [
   { offset = 0x0, type = "i16", name = "element_size", range = [24.0, 24.0] },
   { offset = 0x2, type = "i16", name = "capacity", range = [13.0, 13.0] },
+  # The free list's links (the first two bytes of every slot): the head's
+  # link names a slot, so that a take never grows the pool, and every link
+  # names a slot of the pool.
+  { offset = 0x4, type = "i16", name = "link_0", range = [1.0, 12.0] },
+  { offset = 0x1C, type = "i16", name = "link_1", range = [0.0, 12.0] },
+  { offset = 0x34, type = "i16", name = "link_2", range = [0.0, 12.0] },
+  { offset = 0x4C, type = "i16", name = "link_3", range = [0.0, 12.0] },
+  { offset = 0x64, type = "i16", name = "link_4", range = [0.0, 12.0] },
+  { offset = 0x7C, type = "i16", name = "link_5", range = [0.0, 12.0] },
+  { offset = 0x94, type = "i16", name = "link_6", range = [0.0, 12.0] },
+  { offset = 0xAC, type = "i16", name = "link_7", range = [0.0, 12.0] },
+  { offset = 0xC4, type = "i16", name = "link_8", range = [0.0, 12.0] },
+  { offset = 0xDC, type = "i16", name = "link_9", range = [0.0, 12.0] },
+  { offset = 0xF4, type = "i16", name = "link_10", range = [0.0, 12.0] },
+  { offset = 0x10C, type = "i16", name = "link_11", range = [0.0, 12.0] },
+  { offset = 0x124, type = "i16", name = "link_12", range = [0.0, 12.0] },
 ]
 
 # The variable D_80136F00 that holds the pool's pointer.
@@ -285,3 +328,396 @@ returns = "i32"
 inputs = [
   { name = "queue", type = "QueueRecord*" },
 ]
+
+# ---- step K1-c3: the queue's pushes and the spawns ----
+
+# A kind's descriptor, as the spawns read it: the spawn hook (+0x38, called
+# without a test) and the respawn table (+0x44).
+[[layout]]
+name = "SpawnInfo"
+size = 0x50
+fields = [
+  { offset = 0x38, type = "callback", name = "spawn", callee = "info.spawn" },
+  { offset = 0x44, type = "ptr", name = "respawn", points_to = "RespawnEntries", nullable = true },
+]
+
+# The object a spawn hook hands out as the new actor (the port's index).
+[[layout]]
+name = "NewActor"
+size = 0x4
+fields = []
+
+[[layout]]
+name = "WholePosition"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "i32", name = "x", range = [-100000.0, 100000.0], special = [0, 1, -1, 32767, -32768] },
+  { offset = 0x4, type = "i32", name = "y", range = [-100000.0, 100000.0], special = [0, 1, -1, 32767, -32768] },
+  { offset = 0x8, type = "i32", name = "z", range = [-100000.0, 100000.0], special = [0, 1, -1, 32767, -32768] },
+]
+
+[[layout]]
+name = "FloatPosition"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "f32", name = "x", range = [-100000.0, 100000.0], special = [0.0, 0.9, -0.9, 32767.5, 2147483520.0, 3.0e9, -3.0e9] },
+  { offset = 0x4, type = "f32", name = "y", range = [-100000.0, 100000.0], special = [0.0, 0.9, -0.9, 32767.5, 2147483520.0, 3.0e9, -3.0e9] },
+  { offset = 0x8, type = "f32", name = "z", range = [-100000.0, 100000.0], special = [0.0, 0.9, -0.9, 32767.5, 2147483520.0, 3.0e9, -3.0e9] },
+]
+
+# The pushes: seven copies in the original that differ in the number of
+# words (entries 0, 4 and 5 are the K1's: 0, 4 and 5 words). The hook is one
+# of three function addresses; the call block's records keep the bytes a push
+# does not write (O10).
+[[function]]
+original = "chbaddiesetup_entrypoint_0"
+rust = "DeferredCalls::push"
+allow = ["func_800A5D60", "func_80800000_chbaddiesetup"]
+inputs = [
+  { name = "hook", type = "fn", one_of = ["_chbaddiesetup_entrypoint_8", "func_80108A8C", "func_80108B44"] },
+]
+
+[[function]]
+original = "chbaddiesetup_entrypoint_4"
+rust = "DeferredCalls::push"
+allow = ["func_800A5D60", "func_80800000_chbaddiesetup"]
+inputs = [
+  { name = "hook", type = "fn", one_of = ["_chbaddiesetup_entrypoint_8", "func_80108A8C", "func_80108B44"] },
+  { name = "word_0", type = "u32", special = [0, 1, 0xFFFFFFFF] },
+  { name = "word_1", type = "u32", special = [0, 1, 0xFFFFFFFF] },
+  { name = "word_2", type = "u32", special = [0, 1, 0xFFFFFFFF] },
+  { name = "word_3", type = "u32", special = [0, 1, 0xFFFFFFFF] },
+]
+
+[[function]]
+original = "chbaddiesetup_entrypoint_5"
+rust = "DeferredCalls::push"
+allow = ["func_800A5D60", "func_80800000_chbaddiesetup"]
+inputs = [
+  { name = "hook", type = "fn", one_of = ["_chbaddiesetup_entrypoint_8", "func_80108A8C", "func_80108B44"] },
+  { name = "word_0", type = "u32", special = [0, 1, 0xFFFFFFFF] },
+  { name = "word_1", type = "u32", special = [0, 1, 0xFFFFFFFF] },
+  { name = "word_2", type = "u32", special = [0, 1, 0xFFFFFFFF] },
+  { name = "word_3", type = "u32", special = [0, 1, 0xFFFFFFFF] },
+  { name = "word_4", type = "u32", special = [0, 1, 0xFFFFFFFF] },
+]
+
+# The spawns by actor id. The registry's lookup (the overlay gemarkersDll)
+# runs for real: the table is a state block whose first entries and last one
+# are getters (callbacks) or NULL, so the ids drawn are 0xB5 to 0xB9 and the
+# special 0x545 and 0x546 (NULL below the first id and from the end id on).
+# The getter hands out the kind's descriptor (I17), whose spawn hook (+0x38,
+# a callback) is called with the position, the yaw, the descriptor, the
+# getter and the argument, and hands out the new actor (an object, or NULL).
+[[function]]
+original = "func_80108C90"
+rust = "spawn"
+returns = "ptr"
+inputs = [
+  { name = "actor_id", type = "i32", range = [181.0, 185.0], special = [0xB5, 0xB6, 0xB7, 0xB8, 0xB9, 0x545, 0x546] },
+  { name = "position", type = "WholePosition*" },
+  { name = "yaw", type = "i32", special = [0, 1, -1, 0x7FFFFFFF, -2147483648] },
+  { name = "argument", type = "u32", special = [0, 1, 0xFFFFFFFF] },
+]
+stubs = [
+  { callee = "kind_a.info", callback = true, returns = "ptr", object = "SpawnInfo*" },
+  { callee = "_gemarkersDll_entrypoint_0", args = ["i32"], returns = "u32", value = 2164258816 },
+  { callee = "info.spawn", callback = true, args = ["i32[3]", "i32", "ptr", "ptr", "u32"], returns = "ptr", object = { type = "NewActor*", nullable = true } },
+]
+
+# The same when the registry has no kind for the id (the stub answers NULL).
+[[function]]
+original = "func_80108C90"
+rust = "spawn_without_kind"
+returns = "ptr"
+inputs = [
+  { name = "actor_id", type = "i32", range = [181.0, 185.0], special = [0xB5, 0xB6, 0xB7, 0xB8, 0xB9, 0x545, 0x546] },
+  { name = "position", type = "WholePosition*" },
+  { name = "yaw", type = "i32", special = [0, 1, -1, 0x7FFFFFFF, -2147483648] },
+  { name = "argument", type = "u32", special = [0, 1, 0xFFFFFFFF] },
+]
+stubs = [
+  { callee = "kind_a.info", callback = true, returns = "ptr", object = "SpawnInfo*" },
+  { callee = "_gemarkersDll_entrypoint_0", args = ["i32"], returns = "u32", value = 0 },
+  { callee = "info.spawn", callback = true, args = ["i32[3]", "i32", "ptr", "ptr", "u32"], returns = "ptr", object = { type = "NewActor*", nullable = true } },
+]
+
+# The same with the argument 0.
+[[function]]
+original = "func_80108454"
+rust = "spawn_at"
+returns = "ptr"
+allow = ["func_80108C90"]
+inputs = [
+  { name = "actor_id", type = "i32", range = [181.0, 185.0], special = [0xB5, 0xB6, 0xB7, 0xB8, 0xB9, 0x545, 0x546] },
+  { name = "position", type = "WholePosition*" },
+  { name = "yaw", type = "i32", special = [0, 1, -1, 0x7FFFFFFF, -2147483648] },
+]
+stubs = [
+  { callee = "kind_a.info", callback = true, returns = "ptr", object = "SpawnInfo*" },
+  { callee = "_gemarkersDll_entrypoint_0", args = ["i32"], returns = "u32", value = 2164258816 },
+  { callee = "info.spawn", callback = true, args = ["i32[3]", "i32", "ptr", "ptr", "u32"], returns = "ptr", object = { type = "NewActor*", nullable = true } },
+]
+
+# The position is a point of floats, truncated into the whole units
+# (func_800EE904, real) before the spawn: a component that does not fit
+# an int stops the console there.
+[[function]]
+original = "func_80108474"
+rust = "spawn_at_point"
+returns = "ptr"
+traps = "float_to_int"
+allow = ["func_80108C90", "func_800EE904"]
+inputs = [
+  { name = "actor_id", type = "i32", range = [181.0, 185.0], special = [0xB5, 0xB6, 0xB7, 0xB8, 0xB9, 0x545, 0x546] },
+  { name = "position", type = "FloatPosition*" },
+  { name = "yaw", type = "i32", special = [0, 1, -1, 0x7FFFFFFF, -2147483648] },
+]
+stubs = [
+  { callee = "kind_a.info", callback = true, returns = "ptr", object = "SpawnInfo*" },
+  { callee = "_gemarkersDll_entrypoint_0", args = ["i32"], returns = "u32", value = 2164258816 },
+  { callee = "info.spawn", callback = true, args = ["i32[3]", "i32", "ptr", "ptr", "u32"], returns = "ptr", object = { type = "NewActor*", nullable = true } },
+]
+
+# The deferred spawn by words: the id and the position as the integers of
+# four words, spawned with the yaw 0 (the original builds the position in its
+# frame).
+[[function]]
+original = "chbaddiesetup_entrypoint_8"
+rust = "spawn_at_words"
+allow = ["func_80108C90", "func_80108454"]
+inputs = [
+  { name = "actor_id", type = "i32", range = [181.0, 185.0], special = [0xB5, 0xB6, 0xB7, 0xB8, 0xB9, 0x545, 0x546] },
+  { name = "x", type = "i32", special = [0, 1, -1, 0x7FFFFFFF, -2147483648] },
+  { name = "y", type = "i32", special = [0, 1, -1, 0x7FFFFFFF, -2147483648] },
+  { name = "z", type = "i32", special = [0, 1, -1, 0x7FFFFFFF, -2147483648] },
+]
+stubs = [
+  { callee = "kind_a.info", callback = true, returns = "ptr", object = "SpawnInfo*" },
+  { callee = "_gemarkersDll_entrypoint_0", args = ["i32"], returns = "u32", value = 2164258816 },
+  { callee = "info.spawn", callback = true, args = ["i32[3]", "i32", "ptr", "ptr", "u32"], returns = "ptr", object = { type = "NewActor*", nullable = true } },
+]
+
+# ---- step K1-c3: the respawn records ----
+
+# An actor of the respawn functions: the position (+0x04), the yaw (+0x48),
+# the ids word (+0x6C, the placement number in bits 31..21), the territory
+# word (+0x70) and the components word (+0x94, the record id in bits 29..20).
+# The kind word is NULL (no kind): the functions that ask the kind use
+# "KindHomeActor".
+[[layout]]
+name = "HomeActor"
+size = 0x9C
+fields = [
+  { offset = 0x4, type = "f32", name = "x", range = [-100000.0, 100000.0], special = [0.0, 0.9, -0.9, 32767.5, 32768.5, -32768.5, 2147483520.0, 3.0e9, -3.0e9] },
+  { offset = 0x8, type = "f32", name = "y", range = [-100000.0, 100000.0], special = [0.0, 0.9, -0.9, 32767.5, 32768.5, -32768.5, 2147483520.0, 3.0e9, -3.0e9] },
+  { offset = 0xC, type = "f32", name = "z", range = [-100000.0, 100000.0], special = [0.0, 0.9, -0.9, 32767.5, 32768.5, -32768.5, 2147483520.0, 3.0e9, -3.0e9] },
+  { offset = 0x10, type = "u32", name = "kind", range = [0.0, 0.0] },
+  { offset = 0x48, type = "f32", name = "yaw", range = [-100000.0, 100000.0], special = [0.0, 0.9, -0.9, 32767.5, 32768.5, -32768.5, 359.9, 2147483520.0, 3.0e9, nan] },
+  { offset = 0x6C, type = "u32", name = "ids", special = [0, 0x200000, 0x1FFFFF, 0xFFE00000] },
+  { offset = 0x70, type = "u32", name = "territory", special = [0, 0xFFFFFFFF, 0xFE000000, 0x1FF0, 0x3F0, 0x1F00] },
+  { offset = 0x94, type = "u32", name = "components", range = [0.0, 13631487.0], special = [0, 0x100000, 0xC00000, 0xCFFFFF, 0xC0000000, 0xC0100000, 0xC0C00000, 0xC0CFFFFF, 0x3FFFFF] },
+]
+
+# The same with a kind (a getter callback): for the functions that ask the
+# kind's descriptor.
+[[layout]]
+name = "KindHomeActor"
+size = 0x9C
+fields = [
+  { offset = 0x10, type = "callback", name = "kind", callee = "kind_a.info" },
+  { offset = 0x6C, type = "u32", name = "ids", special = [0, 0x200000, 0x1FFFFF, 0xFFE00000] },
+  { offset = 0x94, type = "u32", name = "components", range = [0.0, 13631487.0], special = [0, 0x100000, 0xC00000, 0xCFFFFF, 0xC0000000, 0xC0100000, 0xC0C00000, 0xC0CFFFFF, 0x3FFFFF] },
+]
+
+# The actor's home goes into its record: the position (three conversions),
+# the territory, the yaw, the state and the timer; an actor without a record
+# is left alone. A position component or a yaw that does not fit an int stops
+# the console (the record then holds what was stored before).
+[[function]]
+original = "func_80107200"
+rust = "RespawnRecords::record_home"
+traps = "float_to_int"
+allow = ["func_80106F30", "freelist_at", "func_800EE940"]
+inputs = [
+  { name = "actor", type = "HomeActor*" },
+]
+
+# A record from the pool for the actor: cleared, its id into the actor, its
+# home recorded; the original returns the record's address.
+[[function]]
+original = "func_80107320"
+rust = "RespawnRecords::acquire"
+returns = "ptr"
+traps = "float_to_int"
+allow = ["freelist_next", "_bzero", "func_80107200", "func_80106F30", "freelist_at", "func_800EE940"]
+inputs = [
+  { name = "actor", type = "HomeActor*" },
+]
+
+# A record for the actor if its kind has a respawn table and it has a
+# placement number; the original returns the record's address or 0.
+[[function]]
+original = "func_80106E88"
+rust = "acquire_respawn"
+returns = "ptr"
+traps = "float_to_int"
+allow = ["func_80100368", "func_80107320", "freelist_next", "_bzero", "func_80107200", "func_80106F30", "freelist_at", "func_800EE940"]
+inputs = [
+  { name = "actor", type = "KindHomeActor*" },
+]
+stubs = [
+  { callee = "kind_a.info", callback = true, returns = "ptr", object = "RespawnInfo*" },
+]
+
+# A descriptor with a respawn table.
+[[layout]]
+name = "TableInfo"
+size = 0x50
+fields = [
+  { offset = 0x44, type = "ptr", name = "respawn", points_to = "RespawnEntries" },
+]
+
+# Whether the table's entry for a state has any bit of the mask.
+[[function]]
+original = "func_801073F8"
+rust = "has_respawn_option"
+returns = "i32"
+allow = ["func_80107388", "func_80100368"]
+inputs = [
+  { name = "actor", type = "KindHomeActor*" },
+  { name = "state", type = "i32", range = [0.0, 4.0], special = [0, 1, 2, 3, 4] },
+  { name = "option", type = "u32", range = [0.0, 7.0], special = [0, 1, 2, 4, 3, 7] },
+]
+stubs = [
+  { callee = "kind_a.info", callback = true, returns = "ptr", object = "TableInfo*" },
+]
+
+# ---- step K1-c3: the lighting options ----
+
+# An actor of the lighting functions: the territory word (+0x70: bit 21 the
+# single buffer, bit 24 the alternating buffers, bit 3 the acquired
+# resources), the behaviour word (+0x74, bit 6 the lit-by-floor bit), the
+# presentation word (+0x78: bits 7..6 the light mode, bit 1 tinted), the
+# components word (+0x94, bit 15 the tinted instance) and the tint (+0x98).
+[[layout]]
+name = "LightActor"
+size = 0x9C
+fields = [
+  { offset = 0x70, type = "u32", name = "territory", special = [0, 0x200000, 0x1000000, 0x1200000, 0x8, 0x200008, 0x1000008, 0x1200008] },
+  { offset = 0x74, type = "u32", name = "behaviour", special = [0, 0x40] },
+  { offset = 0x78, type = "u32", name = "presentation", special = [0, 0x40, 0x80, 0xC0, 0x2, 0xC2] },
+  { offset = 0x94, type = "u32", name = "components", special = [0, 0x8000] },
+  { offset = 0x98, type = "u32", name = "tint", special = [0, 0xFFFFFFFF, 0x01020304] },
+]
+
+# A placement node: the links word (+0x10) holds the lit-by-floor bit (4) and
+# the lighting mode (bits 3..2).
+[[layout]]
+name = "LightNode"
+size = 0x14
+fields = [
+  { offset = 0x10, type = "u32", name = "links", special = [0, 0x10, 0xC, 0x1C, 0x4, 0x8] },
+]
+
+# The lighting from the kind's two flag words and the placement node: each
+# flag is tested with both of its bits; the three first-word mode flags
+# decide whether the node is used; an actor with a mode and acquired
+# resources releases them (the bridge stub; the ported release is compared in
+# its own specification).
+[[function]]
+original = "func_80108658"
+rust = "set_lighting_options"
+inputs = [
+  { name = "actor", type = "LightActor*" },
+  { name = "flags", type = "u32", special = [0, 0x10000000, 0x20000000, 0x30000000, 0x2000, 0x10002000, 0x20002000, 0x30002000] },
+  { name = "flags2", type = "u32", special = [0, 0x80010000, 0x80080000, 0x80000000, 0x10000, 0x80090000] },
+  { name = "placement", type = "LightNode*" },
+]
+stubs = [
+  { callee = "func_8010381C", args = ["ptr"] },
+]
+
+# The same without a placement node (a NULL pointer).
+[[function]]
+original = "func_80108658"
+rust = "set_lighting_options_without_node"
+inputs = [
+  { name = "actor", type = "LightActor*" },
+  { name = "flags", type = "u32", special = [0, 0x10000000, 0x20000000, 0x30000000, 0x2000, 0x10002000, 0x20002000, 0x30002000] },
+  { name = "flags2", type = "u32", special = [0, 0x80010000, 0x80080000, 0x80000000, 0x10000, 0x80090000] },
+  { name = "placement", type = "ptr" },
+]
+stubs = [
+  { callee = "func_8010381C", args = ["ptr"] },
+]
+
+# ---- step K1-c3: the spawn on a path ----
+
+# ---- step K1-c3: the spawn where another actor is ----
+
+# The caller's reference to its actor (a pointer to a cell that holds the
+# actor's address); the test points the cell into the vector below and the
+# state word D_80136EE0 at the vector. The original gives the cell back as the
+# actor its marker names (func_80106790 over the vector), which the port does
+# not do (the actor does not move): the cell is compared after the call.
+[[layout]]
+name = "ActorRefCell"
+size = 0x4
+fields = [
+  { offset = 0x0, type = "ptr", name = "actor" },
+]
+
+# The actor vector with room for one actor: the header (the element size, the
+# begin, the end and the end of the room, set by the test), then the actor,
+# whose marker pointer (its first word) the test sets. The position (+0x04)
+# and the yaw (+0x48) are the values the spawn reads.
+[[layout]]
+name = "OneActorVector"
+size = 0xAC
+fields = [
+  { offset = 0x0, type = "u32", name = "element_size", range = [156.0, 156.0] },
+  { offset = 0x4, type = "ptr", name = "begin" },
+  { offset = 0x8, type = "ptr", name = "end" },
+  { offset = 0xC, type = "ptr", name = "mem_end" },
+  { offset = 0x10, type = "ptr", name = "actor_marker" },
+  { offset = 0x14, type = "f32", name = "x", range = [-100000.0, 100000.0], special = [0.0, 0.9, -0.9, 32767.5, 2147483520.0, 3.0e9, -3.0e9] },
+  { offset = 0x18, type = "f32", name = "y", range = [-100000.0, 100000.0], special = [0.0, 0.9, -0.9, 32767.5, 2147483520.0, 3.0e9, -3.0e9] },
+  { offset = 0x1C, type = "f32", name = "z", range = [-100000.0, 100000.0], special = [0.0, 0.9, -0.9, 32767.5, 2147483520.0, 3.0e9, -3.0e9] },
+  { offset = 0x58, type = "f32", name = "yaw", range = [-100000.0, 100000.0], special = [0.0, 0.9, -0.9, 359.9, 2147483520.0, 3.0e9, nan] },
+]
+
+# The marker of the actor (the test makes it; its actor index, bits 15..5 of
+# the halfword at +0x1A, is 0).
+[[layout]]
+name = "Marker"
+size = 0x30
+fields = [
+  { offset = 0x0, type = "ptr", name = "prop" },
+]
+
+# The spawn at an actor's position with its yaw (truncated): the position's
+# conversion, then the yaw's, then the spawn; the original then re-reads the
+# caller's actor through its marker.
+[[function]]
+original = "func_801084B0"
+rust = "spawn_at_actor"
+returns = "ptr"
+traps = "float_to_int"
+allow = ["func_80108C90", "func_800EE904", "func_80106790", "vector_at"]
+inputs = [
+  { name = "actor_id", type = "i32", range = [181.0, 185.0], special = [0xB5, 0xB6, 0xB7, 0xB8, 0xB9, 0x545, 0x546] },
+  { name = "reference", type = "ActorRefCell*" },
+  { name = "vector", type = "OneActorVector*" },
+]
+stubs = [
+  { callee = "kind_a.info", callback = true, returns = "ptr", object = "SpawnInfo*" },
+  { callee = "_gemarkersDll_entrypoint_0", args = ["i32"], returns = "u32", value = 2164258816 },
+  { callee = "info.spawn", callback = true, args = ["i32[3]", "i32", "ptr", "ptr", "u32"], returns = "ptr", object = { type = "NewActor*", nullable = true } },
+]
+
+# ---- step K1-c3: the vanish ----
+
+# The same with the path index fixed at the boundary of the test (index >= 0):
+# 0 gets a follower, -1 does not (the entry above draws any 32 bits).
+

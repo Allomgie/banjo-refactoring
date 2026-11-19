@@ -143,3 +143,32 @@ inputs = [
   { name = "actor", type = "Actor*" },
   { name = "class", type = "u8", range = [0.0, 40.0], special = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 15, 16, 31, 32, 33, 39, 40, 255] },
 ]
+
+# ---- step K1-c3: the collidable bit's setters ----
+
+# Sets (a non-zero `set`) or clears bit 9 of the marker's word +0x28 and
+# returns the old bit (func_8010A610, of the same TU, runs for real). The
+# two wrappers pass 0 and 1: one Rust function with the value as a
+# parameter, so each wrapper is compared against it.
+[[function]]
+original = "func_8010A5B0"
+rust = "set_collidable"
+returns = "i32"
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "set", type = "i32", special = [0, 1, -1, 2, 0x7FFFFFFF, -2147483648] },
+]
+
+[[function]]
+original = "func_8010A570"
+rust = "set_collidable_off"
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+
+[[function]]
+original = "func_8010A590"
+rust = "set_collidable_on"
+inputs = [
+  { name = "actor", type = "Actor*" },
+]

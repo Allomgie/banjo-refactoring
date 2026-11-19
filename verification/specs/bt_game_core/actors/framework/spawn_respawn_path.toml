@@ -1,0 +1,163 @@
+# Harness specification for the spawn on a path of the spawn_respawn plan of
+# bt_game_core::actors::framework (docs/VERIFICATION.md §4), step K1-c3 of wave 4a.
+#
+# The function spawns an actor and puts it on a path; the node's position is converted by the overlay's gspropctrl_entrypoint_9, which runs for real.
+# It is a file of its own because the entries run functions of the overlay
+# `gspropctrl` for real: the overlay sweep (`i20_further_overlays`) loads a
+# specification's primary overlay only, so an entry that names another
+# overlay's code in `allow` has to be in a file whose primary overlay it is.
+# The adapter is the spawn_respawn adapter's.
+
+module = "bt_game_core::actors::framework::{spawn}"
+tu = "core2/1EE1510.c, overlays/gs/propctrl.c"
+overlay = "gspropctrl"
+verification = "snapshot"
+callees = "function"
+cases = 1000
+
+[[layout]]
+name = "WholePosition"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "i32", name = "x", range = [-100000.0, 100000.0], special = [0, 1, -1, 32767, -32768] },
+  { offset = 0x4, type = "i32", name = "y", range = [-100000.0, 100000.0], special = [0, 1, -1, 32767, -32768] },
+  { offset = 0x8, type = "i32", name = "z", range = [-100000.0, 100000.0], special = [0, 1, -1, 32767, -32768] },
+]
+
+# A node prop of the chain: the shape's bit 0 (the chain goes on through the
+# node) and the link to the next number (bits 20..10 of the word at +0x10)
+# from 0 to 5. The test sets the links.
+[[layout]]
+name = "ChainNode"
+size = 0x14
+fields = [
+  { offset = 0x6, type = "u16", name = "shape" },
+  { offset = 0x10, type = "u32", name = "links", range = [0.0, 6143.0], special = [0, 0x400] },
+]
+
+# A kind's descriptor, as the spawns read it: the spawn hook (+0x38, called
+# without a test) and the respawn table (+0x44).
+[[layout]]
+name = "SpawnInfo"
+size = 0x50
+fields = [
+  { offset = 0x38, type = "callback", name = "spawn", callee = "info.spawn" },
+  { offset = 0x44, type = "ptr", name = "respawn", points_to = "RespawnEntries", nullable = true },
+]
+
+# The object a spawn hook hands out as the new actor (the port's index).
+[[layout]]
+name = "NewActor"
+size = 0x4
+fields = []
+
+# A respawn table: five entries of an animation and the options.
+[[layout]]
+name = "RespawnEntries"
+size = 0x14
+fields = []
+
+# The new actor of a spawn on a path: the original sets its behaviour bit 4
+# (byte +0x77), so the object is a whole actor.
+[[layout]]
+name = "PathActor"
+size = 0x9C
+fields = [
+  { offset = 0x10, type = "u32", name = "kind", range = [0.0, 0.0] },
+]
+
+# The path follower the original acquires: a halfword at +2 (the path index
+# in bits 10..1) and a float at +0xC (the parameter along the path).
+[[layout]]
+name = "Follower"
+size = 0x10
+fields = []
+
+# The handle of a path: only its address is passed on.
+[[layout]]
+name = "SplineHandle"
+size = 0x4
+fields = []
+
+# The actor, then the path: the chain of the placement number ends in a node
+# (func_80108CF4, as above) whose position gives the path through it
+# (_glsplinefind_entrypoint_4), or the path goes through the position alone
+# (_glsplinefind_entrypoint_2); with a path (index >= 0) the actor gets a
+# follower, set to the path and to the parameter of the position along it
+# (func_800D7520 and func_800C82CC), and its behaviour bit 4. The node's
+# position is converted by _gspropctrl_entrypoint_9 (the overlay gspropctrl,
+# real). The index is an int from any 32 bits; the follower keeps ten of them.
+[[function]]
+original = "func_80108DC0"
+rust = "spawn_on_path"
+returns = "ptr"
+allow = ["func_80108C90", "func_80108CF4", "gspropctrl:*"]
+inputs = [
+  { name = "actor_id", type = "i32", range = [181.0, 185.0], special = [0xB5, 0xB6, 0xB7, 0xB8, 0xB9, 0x545, 0x546] },
+  { name = "position", type = "WholePosition*" },
+  { name = "yaw", type = "i32", special = [0, 1, -1, 0x7FFFFFFF, -2147483648] },
+  { name = "placement", type = "i32", range = [0.0, 5.0], special = [0, 1, 5] },
+  { name = "unused", type = "i32" },
+  { name = "argument", type = "u32", special = [0, 1, 0xFFFFFFFF] },
+]
+stubs = [
+  { callee = "kind_a.info", callback = true, returns = "ptr", object = "SpawnInfo*" },
+  { callee = "_gemarkersDll_entrypoint_0", args = ["i32"], returns = "u32", value = 2164258816 },
+  { callee = "info.spawn", callback = true, args = ["i32[3]", "i32", "ptr", "ptr", "u32"], returns = "ptr", object = { type = "PathActor*", nullable = true } },
+  { callee = "_gccubesearch_entrypoint_17", args = ["i32", "ptr"], returns = "ptr", object = { type = "ChainNode*", per_arg = 0, count = 6, nullable = true } },
+  { callee = "_glsplinefind_entrypoint_4", args = ["i32[3]", "i32[3]"], returns = "i32", value = "random" },
+  { callee = "_glsplinefind_entrypoint_2", args = ["i32[3]"], returns = "i32", value = "random" },
+  { callee = "func_8010556C", args = ["ptr"], returns = "ptr", object = "Follower*" },
+  { callee = "func_800D7520", args = ["i32"], returns = "ptr", object = "SplineHandle*" },
+  { callee = "func_800C82CC", args = ["ptr", "f32[3]"], returns = "f32", value = "random" },
+]
+
+[[function]]
+original = "func_80108DC0"
+rust = "spawn_on_path_index_0"
+returns = "ptr"
+allow = ["func_80108C90", "func_80108CF4", "gspropctrl:*"]
+inputs = [
+  { name = "actor_id", type = "i32", range = [181.0, 185.0], special = [0xB5, 0xB6, 0xB7, 0xB8, 0xB9, 0x545, 0x546] },
+  { name = "position", type = "WholePosition*" },
+  { name = "yaw", type = "i32", special = [0, 1, -1, 0x7FFFFFFF, -2147483648] },
+  { name = "placement", type = "i32", range = [0.0, 5.0], special = [0, 1, 5] },
+  { name = "unused", type = "i32" },
+  { name = "argument", type = "u32", special = [0, 1, 0xFFFFFFFF] },
+]
+stubs = [
+  { callee = "kind_a.info", callback = true, returns = "ptr", object = "SpawnInfo*" },
+  { callee = "_gemarkersDll_entrypoint_0", args = ["i32"], returns = "u32", value = 2164258816 },
+  { callee = "info.spawn", callback = true, args = ["i32[3]", "i32", "ptr", "ptr", "u32"], returns = "ptr", object = { type = "PathActor*", nullable = true } },
+  { callee = "_gccubesearch_entrypoint_17", args = ["i32", "ptr"], returns = "ptr", object = { type = "ChainNode*", per_arg = 0, count = 6, nullable = true } },
+  { callee = "_glsplinefind_entrypoint_4", args = ["i32[3]", "i32[3]"], returns = "i32", value = 0 },
+  { callee = "_glsplinefind_entrypoint_2", args = ["i32[3]"], returns = "i32", value = 0 },
+  { callee = "func_8010556C", args = ["ptr"], returns = "ptr", object = "Follower*" },
+  { callee = "func_800D7520", args = ["i32"], returns = "ptr", object = "SplineHandle*" },
+  { callee = "func_800C82CC", args = ["ptr", "f32[3]"], returns = "f32", value = "random" },
+]
+
+[[function]]
+original = "func_80108DC0"
+rust = "spawn_on_path_index_minus_1"
+returns = "ptr"
+allow = ["func_80108C90", "func_80108CF4", "gspropctrl:*"]
+inputs = [
+  { name = "actor_id", type = "i32", range = [181.0, 185.0], special = [0xB5, 0xB6, 0xB7, 0xB8, 0xB9, 0x545, 0x546] },
+  { name = "position", type = "WholePosition*" },
+  { name = "yaw", type = "i32", special = [0, 1, -1, 0x7FFFFFFF, -2147483648] },
+  { name = "placement", type = "i32", range = [0.0, 5.0], special = [0, 1, 5] },
+  { name = "unused", type = "i32" },
+  { name = "argument", type = "u32", special = [0, 1, 0xFFFFFFFF] },
+]
+stubs = [
+  { callee = "kind_a.info", callback = true, returns = "ptr", object = "SpawnInfo*" },
+  { callee = "_gemarkersDll_entrypoint_0", args = ["i32"], returns = "u32", value = 2164258816 },
+  { callee = "info.spawn", callback = true, args = ["i32[3]", "i32", "ptr", "ptr", "u32"], returns = "ptr", object = { type = "PathActor*", nullable = true } },
+  { callee = "_gccubesearch_entrypoint_17", args = ["i32", "ptr"], returns = "ptr", object = { type = "ChainNode*", per_arg = 0, count = 6, nullable = true } },
+  { callee = "_glsplinefind_entrypoint_4", args = ["i32[3]", "i32[3]"], returns = "i32", value = -1 },
+  { callee = "_glsplinefind_entrypoint_2", args = ["i32[3]"], returns = "i32", value = -1 },
+  { callee = "func_8010556C", args = ["ptr"], returns = "ptr", object = "Follower*" },
+  { callee = "func_800D7520", args = ["i32"], returns = "ptr", object = "SplineHandle*" },
+  { callee = "func_800C82CC", args = ["ptr", "f32[3]"], returns = "f32", value = "random" },
+]

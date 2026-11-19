@@ -14,6 +14,18 @@
 # entry). It has no state of its own. The stubs answer 0 or 1 per case, so
 # the four combinations of the two conditions come up in the special cases.
 
+# Step K1-c3 of wave 4a adds the other rules and the two entry points
+# (suautobaddies_entrypoint_0 to _3, func_80800104 to func_808003DC). The
+# deferred spawns of the rules are pushes onto the queue: the original's
+# pushes (_chbaddiesetup_entrypoint_0 and _4, a stub each) are logged by the
+# adapter when the port's queue holds the call, with the hook's address and the
+# words; the queue itself is compared in spawn_respawn.toml. The spawn of the origin actor runs the
+# resident spawn functions for real; the kind registry's lookup is a stub that
+# hands out the getter kind_a.info (the first callback, 0x80FFF800), as in
+# spawn_respawn.toml. The stubs of the game's queries answer
+# 0 or 1 per case (`random_bool`); an entry per fixed answer where a value
+# is tested for equality (the map, the level, the count).
+
 module = "bt_game_core::actors::framework::auto_spawn"
 tu = "overlays/su/autobaddies.c"
 overlay = "suautobaddies"
@@ -21,7 +33,25 @@ overlay = "suautobaddies"
 # stub calls (R-6.5): the TU's kind is snapshot, confirmed.
 verification = "snapshot"
 callees = "function"
-cases = 200
+cases = 800
+
+[[layout]]
+name = "RespawnEntries"
+size = 0x14
+fields = []
+
+[[layout]]
+name = "SpawnInfo"
+size = 0x50
+fields = [
+  { offset = 0x38, type = "callback", name = "spawn", callee = "info.spawn" },
+  { offset = 0x44, type = "ptr", name = "respawn", points_to = "RespawnEntries", nullable = true },
+]
+
+[[layout]]
+name = "NewActor"
+size = 0x4
+fields = []
 
 # The quiz resumes when the flag 0x6B6 is set and a cutscene is stored; the
 # cutscene query is asked only when the flag is set.
@@ -33,3 +63,393 @@ stubs = [
   { callee = "func_800DB9B0", returns = "i32", value = "random_bool" },
   { callee = "_suquiz_entrypoint_27" },
 ]
+
+# ---- the rules (K1-c3) ----
+
+# The intro text: seven conditions in this order, each asked only when the ones before it did not hold. The answers are drawn per case, so each condition decides alone in some case.
+[[function]]
+original = "func_80800104_suautobaddies"
+rust = "spawn_intro_text"
+stubs = [
+  { callee = "_glcutDll_entrypoint_1", returns = "i32", value = "random_bool" },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800A9C98", returns = "i32", value = "random_bool" },
+  { callee = "_gcintrotext_entrypoint_1", returns = "i32", value = "random_bool" },
+  { callee = "_glcutDll_entrypoint_19", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "_glcutDll_entrypoint_20", returns = "i32", value = "random_bool" },
+  { callee = "_gclevel_entrypoint_4", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "_chintrotext_entrypoint_2", args = ["i32"], returns = "i32", value = 0 },
+  { callee = "_chbaddiesetup_entrypoint_0", args = ["ptr"] },
+  { callee = "_chbaddiesetup_entrypoint_4", args = ["ptr", "i32", "i32", "i32", "i32"] },
+]
+
+# The same with every condition false: the text is spawned.
+[[function]]
+original = "func_80800104_suautobaddies"
+rust = "spawn_intro_text_all_clear"
+stubs = [
+  { callee = "_glcutDll_entrypoint_1", returns = "i32", value = 0 },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = 0 },
+  { callee = "func_800A9C98", returns = "i32", value = 0 },
+  { callee = "_gcintrotext_entrypoint_1", returns = "i32", value = 0 },
+  { callee = "_glcutDll_entrypoint_19", args = ["i32"], returns = "i32", value = 0 },
+  { callee = "_glcutDll_entrypoint_20", returns = "i32", value = 0 },
+  { callee = "_gclevel_entrypoint_4", args = ["i32"], returns = "i32", value = 0 },
+  { callee = "_chintrotext_entrypoint_2", args = ["i32"], returns = "i32", value = 0 },
+  { callee = "_chbaddiesetup_entrypoint_0", args = ["ptr"] },
+  { callee = "_chbaddiesetup_entrypoint_4", args = ["ptr", "i32", "i32", "i32", "i32"] },
+]
+
+# The story actor: the map, the level and the game mode decide. Entries for Spiral Mountain (0xAF), another map, and the levels 0xD and others.
+[[function]]
+original = "func_80800194_suautobaddies"
+rust = "spawn_story_actor"
+stubs = [
+  { callee = "func_800EA05C", returns = "i32", value = 175 },
+  { callee = "func_800DB9B0", returns = "i32", value = "random_bool" },
+  { callee = "_glcutDll_entrypoint_1", returns = "i32", value = "random_bool" },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800A9C98", returns = "i32", value = "random_bool" },
+  { callee = "_gcsectionDll_entrypoint_4", args = ["i32"], returns = "i32", value = 12 },
+  { callee = "func_800D3934", returns = "i32", value = "random_bool" },
+  { callee = "func_800DA544", args = ["i32"], returns = "i32", value = 0 },
+  { callee = "func_800DA524", args = ["i32"], returns = "i32", value = 0 },
+  { callee = "_chbaddiesetup_entrypoint_0", args = ["ptr"] },
+  { callee = "_chbaddiesetup_entrypoint_4", args = ["ptr", "i32", "i32", "i32", "i32"] },
+]
+
+[[function]]
+original = "func_80800194_suautobaddies"
+rust = "spawn_story_actor_other_map"
+stubs = [
+  { callee = "func_800EA05C", returns = "i32", value = 16 },
+  { callee = "func_800DB9B0", returns = "i32", value = "random_bool" },
+  { callee = "_glcutDll_entrypoint_1", returns = "i32", value = "random_bool" },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800A9C98", returns = "i32", value = "random_bool" },
+  { callee = "_gcsectionDll_entrypoint_4", args = ["i32"], returns = "i32", value = 12 },
+  { callee = "func_800D3934", returns = "i32", value = "random_bool" },
+  { callee = "func_800DA544", args = ["i32"], returns = "i32", value = 0 },
+  { callee = "func_800DA524", args = ["i32"], returns = "i32", value = 0 },
+  { callee = "_chbaddiesetup_entrypoint_0", args = ["ptr"] },
+  { callee = "_chbaddiesetup_entrypoint_4", args = ["ptr", "i32", "i32", "i32", "i32"] },
+]
+
+[[function]]
+original = "func_80800194_suautobaddies"
+rust = "spawn_story_actor_level_d"
+stubs = [
+  { callee = "func_800EA05C", returns = "i32", value = 175 },
+  { callee = "func_800DB9B0", returns = "i32", value = "random_bool" },
+  { callee = "_glcutDll_entrypoint_1", returns = "i32", value = "random_bool" },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800A9C98", returns = "i32", value = "random_bool" },
+  { callee = "_gcsectionDll_entrypoint_4", args = ["i32"], returns = "i32", value = 13 },
+  { callee = "func_800D3934", returns = "i32", value = "random_bool" },
+  { callee = "func_800DA544", args = ["i32"], returns = "i32", value = 0 },
+  { callee = "func_800DA524", args = ["i32"], returns = "i32", value = 0 },
+  { callee = "_chbaddiesetup_entrypoint_0", args = ["ptr"] },
+  { callee = "_chbaddiesetup_entrypoint_4", args = ["ptr", "i32", "i32", "i32", "i32"] },
+]
+
+[[function]]
+original = "func_80800194_suautobaddies"
+rust = "spawn_story_actor_other_level"
+stubs = [
+  { callee = "func_800EA05C", returns = "i32", value = 16 },
+  { callee = "func_800DB9B0", returns = "i32", value = "random_bool" },
+  { callee = "_glcutDll_entrypoint_1", returns = "i32", value = "random_bool" },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800A9C98", returns = "i32", value = "random_bool" },
+  { callee = "_gcsectionDll_entrypoint_4", args = ["i32"], returns = "i32", value = 14 },
+  { callee = "func_800D3934", returns = "i32", value = "random_bool" },
+  { callee = "func_800DA544", args = ["i32"], returns = "i32", value = 0 },
+  { callee = "func_800DA524", args = ["i32"], returns = "i32", value = 0 },
+  { callee = "_chbaddiesetup_entrypoint_0", args = ["ptr"] },
+  { callee = "_chbaddiesetup_entrypoint_4", args = ["ptr", "i32", "i32", "i32", "i32"] },
+]
+
+# The origin actor, spawned at the origin with the yaw 0 unless the map is the credits (0x19C) or the character parade (0x19D); the flag 0x650 is asked first.
+[[function]]
+original = "func_80800298_suautobaddies"
+rust = "spawn_origin_actor"
+allow = ["func_80108474", "func_80108C90", "func_800EE904", "func_800EFD24"]
+stubs = [
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800EA05C", returns = "i32", value = 16 },
+  { callee = "kind_a.info", callback = true, returns = "ptr", object = "SpawnInfo*" },
+  { callee = "_gemarkersDll_entrypoint_0", args = ["i32"], returns = "u32", value = 2164258816 },
+  { callee = "info.spawn", callback = true, args = ["i32[3]", "i32", "ptr", "ptr", "u32"], returns = "ptr", object = { type = "NewActor*", nullable = true } },
+  { callee = "_chbaddiesetup_entrypoint_0", args = ["ptr"] },
+  { callee = "_chbaddiesetup_entrypoint_4", args = ["ptr", "i32", "i32", "i32", "i32"] },
+]
+
+[[function]]
+original = "func_80800298_suautobaddies"
+rust = "spawn_origin_actor_credits"
+allow = ["func_80108474", "func_80108C90", "func_800EE904", "func_800EFD24"]
+stubs = [
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800EA05C", returns = "i32", value = 412 },
+  { callee = "kind_a.info", callback = true, returns = "ptr", object = "SpawnInfo*" },
+  { callee = "_gemarkersDll_entrypoint_0", args = ["i32"], returns = "u32", value = 2164258816 },
+  { callee = "info.spawn", callback = true, args = ["i32[3]", "i32", "ptr", "ptr", "u32"], returns = "ptr", object = { type = "NewActor*", nullable = true } },
+  { callee = "_chbaddiesetup_entrypoint_0", args = ["ptr"] },
+  { callee = "_chbaddiesetup_entrypoint_4", args = ["ptr", "i32", "i32", "i32", "i32"] },
+]
+
+[[function]]
+original = "func_80800298_suautobaddies"
+rust = "spawn_origin_actor_parade"
+allow = ["func_80108474", "func_80108C90", "func_800EE904", "func_800EFD24"]
+stubs = [
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800EA05C", returns = "i32", value = 413 },
+  { callee = "kind_a.info", callback = true, returns = "ptr", object = "SpawnInfo*" },
+  { callee = "_gemarkersDll_entrypoint_0", args = ["i32"], returns = "u32", value = 2164258816 },
+  { callee = "info.spawn", callback = true, args = ["i32[3]", "i32", "ptr", "ptr", "u32"], returns = "ptr", object = { type = "NewActor*", nullable = true } },
+  { callee = "_chbaddiesetup_entrypoint_0", args = ["ptr"] },
+  { callee = "_chbaddiesetup_entrypoint_4", args = ["ptr", "i32", "i32", "i32", "i32"] },
+]
+
+# The hand-over is scheduled (1.5 seconds; the timed call is `suautobaddies_entrypoint_2`) on the two maps 0x154 and 0xCA or with the flag 0x6E7, unless a cutscene is stored.
+[[function]]
+original = "func_8080036C_suautobaddies"
+rust = "schedule_item_hand_over"
+stubs = [
+  { callee = "func_800EA05C", returns = "i32", value = 340 },
+  { callee = "func_800DB9B0", returns = "i32", value = "random_bool" },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800DA524", args = ["i32"], returns = "i32", value = 0 },
+  { callee = "func_800C9DAC", args = ["f32", "ptr"] },
+  { callee = "_chbaddiesetup_entrypoint_0", args = ["ptr"] },
+  { callee = "_chbaddiesetup_entrypoint_4", args = ["ptr", "i32", "i32", "i32", "i32"] },
+]
+
+[[function]]
+original = "func_8080036C_suautobaddies"
+rust = "schedule_item_hand_over_kickball"
+stubs = [
+  { callee = "func_800EA05C", returns = "i32", value = 202 },
+  { callee = "func_800DB9B0", returns = "i32", value = "random_bool" },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800DA524", args = ["i32"], returns = "i32", value = 0 },
+  { callee = "func_800C9DAC", args = ["f32", "ptr"] },
+  { callee = "_chbaddiesetup_entrypoint_0", args = ["ptr"] },
+  { callee = "_chbaddiesetup_entrypoint_4", args = ["ptr", "i32", "i32", "i32", "i32"] },
+]
+
+[[function]]
+original = "func_8080036C_suautobaddies"
+rust = "schedule_item_hand_over_other_map"
+stubs = [
+  { callee = "func_800EA05C", returns = "i32", value = 16 },
+  { callee = "func_800DB9B0", returns = "i32", value = "random_bool" },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800DA524", args = ["i32"], returns = "i32", value = 0 },
+  { callee = "func_800C9DAC", args = ["f32", "ptr"] },
+  { callee = "_chbaddiesetup_entrypoint_0", args = ["ptr"] },
+  { callee = "_chbaddiesetup_entrypoint_4", args = ["ptr", "i32", "i32", "i32", "i32"] },
+]
+
+# The lens flare actor is queued when the map has one.
+[[function]]
+original = "func_808003DC_suautobaddies"
+rust = "spawn_lens_flare"
+stubs = [
+  { callee = "_chlensflare_entrypoint_0", returns = "i32", value = "random_bool" },
+  { callee = "_chbaddiesetup_entrypoint_0", args = ["ptr"] },
+  { callee = "_chbaddiesetup_entrypoint_4", args = ["ptr", "i32", "i32", "i32", "i32"] },
+]
+
+# The jiggy actor is queued when the replay mode is off, no cutscene is stored, the replay entry 0x85 is locked and exactly 90 jiggies are collected.
+[[function]]
+original = "suautobaddies_entrypoint_3"
+rust = "spawn_all_jiggies_actor"
+stubs = [
+  { callee = "func_800D395C", returns = "i32", value = "random_bool" },
+  { callee = "func_800DB9B0", returns = "i32", value = "random_bool" },
+  { callee = "_gcfrontend_entrypoint_3", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800D035C", args = ["i32"], returns = "i32", value = 90 },
+  { callee = "_chbaddiesetup_entrypoint_0", args = ["ptr"] },
+  { callee = "_chbaddiesetup_entrypoint_4", args = ["ptr", "i32", "i32", "i32", "i32"] },
+]
+
+[[function]]
+original = "suautobaddies_entrypoint_3"
+rust = "spawn_all_jiggies_actor_89"
+stubs = [
+  { callee = "func_800D395C", returns = "i32", value = "random_bool" },
+  { callee = "func_800DB9B0", returns = "i32", value = "random_bool" },
+  { callee = "_gcfrontend_entrypoint_3", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800D035C", args = ["i32"], returns = "i32", value = 89 },
+  { callee = "_chbaddiesetup_entrypoint_0", args = ["ptr"] },
+  { callee = "_chbaddiesetup_entrypoint_4", args = ["ptr", "i32", "i32", "i32", "i32"] },
+]
+
+[[function]]
+original = "suautobaddies_entrypoint_3"
+rust = "spawn_all_jiggies_actor_91"
+stubs = [
+  { callee = "func_800D395C", returns = "i32", value = "random_bool" },
+  { callee = "func_800DB9B0", returns = "i32", value = "random_bool" },
+  { callee = "_gcfrontend_entrypoint_3", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800D035C", args = ["i32"], returns = "i32", value = 91 },
+  { callee = "_chbaddiesetup_entrypoint_0", args = ["ptr"] },
+  { callee = "_chbaddiesetup_entrypoint_4", args = ["ptr", "i32", "i32", "i32", "i32"] },
+]
+
+# The timed call: hands over item 0x4B and, if the player has 0x4C too, schedules itself again after 1.5 seconds; without 0x4B it hands over 0x4C.
+[[function]]
+original = "suautobaddies_entrypoint_2"
+rust = "hand_over_items"
+stubs = [
+  { callee = "func_800D1A04", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800D1864", args = ["i32", "i32", "i32"] },
+  { callee = "func_800C9DAC", args = ["f32", "ptr"] },
+  { callee = "_chbaddiesetup_entrypoint_0", args = ["ptr"] },
+  { callee = "_chbaddiesetup_entrypoint_4", args = ["ptr", "i32", "i32", "i32", "i32"] },
+]
+
+# The map's start: the rules in order, the section actor (the map's record has the option 0x2000: the lookups func_800EA05C, _gcsectionDll_entrypoint_2 and _3) and the jiggy challenge when the special sequence is 1.
+[[function]]
+original = "suautobaddies_entrypoint_0"
+rust = "spawn_system_actors"
+allow = ["func_80800104_suautobaddies", "func_80800194_suautobaddies", "func_80800258_suautobaddies", "func_80800298_suautobaddies", "func_8080036C_suautobaddies", "func_808003DC_suautobaddies", "suautobaddies_entrypoint_3", "func_80108474", "func_80108C90", "func_800EE904", "func_800EFD24"]
+stubs = [
+  { callee = "_glcutDll_entrypoint_1", returns = "i32", value = "random_bool" },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800A9C98", returns = "i32", value = "random_bool" },
+  { callee = "_gcintrotext_entrypoint_1", returns = "i32", value = "random_bool" },
+  { callee = "_glcutDll_entrypoint_19", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "_glcutDll_entrypoint_20", returns = "i32", value = "random_bool" },
+  { callee = "_gclevel_entrypoint_4", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "_chintrotext_entrypoint_2", args = ["i32"], returns = "i32", value = 0 },
+  { callee = "func_800EA05C", returns = "i32", value = 16 },
+  { callee = "func_800DB9B0", returns = "i32", value = "random_bool" },
+  { callee = "_gcsectionDll_entrypoint_4", args = ["i32"], returns = "i32", value = 12 },
+  { callee = "func_800D3934", returns = "i32", value = "random_bool" },
+  { callee = "func_800DA544", args = ["i32"], returns = "i32", value = 0 },
+  { callee = "func_800DA524", args = ["i32"], returns = "i32", value = 0 },
+  { callee = "_suquiz_entrypoint_27" },
+  { callee = "func_800C9DAC", args = ["f32", "ptr"] },
+  { callee = "_chlensflare_entrypoint_0", returns = "i32", value = "random_bool" },
+  { callee = "func_800D395C", returns = "i32", value = "random_bool" },
+  { callee = "_gcfrontend_entrypoint_3", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800D035C", args = ["i32"], returns = "i32", value = 90 },
+  { callee = "_gcsectionDll_entrypoint_2", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "_gcsectionDll_entrypoint_3", args = ["i32", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800A9CD0", returns = "i32", value = "random_bool" },
+  { callee = "kind_a.info", callback = true, returns = "ptr", object = "SpawnInfo*" },
+  { callee = "_gemarkersDll_entrypoint_0", args = ["i32"], returns = "u32", value = 2164258816 },
+  { callee = "info.spawn", callback = true, args = ["i32[3]", "i32", "ptr", "ptr", "u32"], returns = "ptr", object = { type = "NewActor*", nullable = true } },
+  { callee = "_chbaddiesetup_entrypoint_0", args = ["ptr"] },
+  { callee = "_chbaddiesetup_entrypoint_4", args = ["ptr", "i32", "i32", "i32", "i32"] },
+]
+
+[[function]]
+original = "suautobaddies_entrypoint_0"
+rust = "spawn_system_actors_spiral"
+allow = ["func_80800104_suautobaddies", "func_80800194_suautobaddies", "func_80800258_suautobaddies", "func_80800298_suautobaddies", "func_8080036C_suautobaddies", "func_808003DC_suautobaddies", "suautobaddies_entrypoint_3", "func_80108474", "func_80108C90", "func_800EE904", "func_800EFD24"]
+stubs = [
+  { callee = "_glcutDll_entrypoint_1", returns = "i32", value = "random_bool" },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800A9C98", returns = "i32", value = "random_bool" },
+  { callee = "_gcintrotext_entrypoint_1", returns = "i32", value = "random_bool" },
+  { callee = "_glcutDll_entrypoint_19", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "_glcutDll_entrypoint_20", returns = "i32", value = "random_bool" },
+  { callee = "_gclevel_entrypoint_4", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "_chintrotext_entrypoint_2", args = ["i32"], returns = "i32", value = 0 },
+  { callee = "func_800EA05C", returns = "i32", value = 175 },
+  { callee = "func_800DB9B0", returns = "i32", value = "random_bool" },
+  { callee = "_gcsectionDll_entrypoint_4", args = ["i32"], returns = "i32", value = 14 },
+  { callee = "func_800D3934", returns = "i32", value = "random_bool" },
+  { callee = "func_800DA544", args = ["i32"], returns = "i32", value = 0 },
+  { callee = "func_800DA524", args = ["i32"], returns = "i32", value = 0 },
+  { callee = "_suquiz_entrypoint_27" },
+  { callee = "func_800C9DAC", args = ["f32", "ptr"] },
+  { callee = "_chlensflare_entrypoint_0", returns = "i32", value = "random_bool" },
+  { callee = "func_800D395C", returns = "i32", value = "random_bool" },
+  { callee = "_gcfrontend_entrypoint_3", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800D035C", args = ["i32"], returns = "i32", value = 89 },
+  { callee = "_gcsectionDll_entrypoint_2", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "_gcsectionDll_entrypoint_3", args = ["i32", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800A9CD0", returns = "i32", value = "random_bool" },
+  { callee = "kind_a.info", callback = true, returns = "ptr", object = "SpawnInfo*" },
+  { callee = "_gemarkersDll_entrypoint_0", args = ["i32"], returns = "u32", value = 2164258816 },
+  { callee = "info.spawn", callback = true, args = ["i32[3]", "i32", "ptr", "ptr", "u32"], returns = "ptr", object = { type = "NewActor*", nullable = true } },
+  { callee = "_chbaddiesetup_entrypoint_0", args = ["ptr"] },
+  { callee = "_chbaddiesetup_entrypoint_4", args = ["ptr", "i32", "i32", "i32", "i32"] },
+]
+
+[[function]]
+original = "suautobaddies_entrypoint_0"
+rust = "spawn_system_actors_pine_grove"
+allow = ["func_80800104_suautobaddies", "func_80800194_suautobaddies", "func_80800258_suautobaddies", "func_80800298_suautobaddies", "func_8080036C_suautobaddies", "func_808003DC_suautobaddies", "suautobaddies_entrypoint_3", "func_80108474", "func_80108C90", "func_800EE904", "func_800EFD24"]
+stubs = [
+  { callee = "_glcutDll_entrypoint_1", returns = "i32", value = "random_bool" },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800A9C98", returns = "i32", value = "random_bool" },
+  { callee = "_gcintrotext_entrypoint_1", returns = "i32", value = "random_bool" },
+  { callee = "_glcutDll_entrypoint_19", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "_glcutDll_entrypoint_20", returns = "i32", value = "random_bool" },
+  { callee = "_gclevel_entrypoint_4", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "_chintrotext_entrypoint_2", args = ["i32"], returns = "i32", value = 0 },
+  { callee = "func_800EA05C", returns = "i32", value = 340 },
+  { callee = "func_800DB9B0", returns = "i32", value = "random_bool" },
+  { callee = "_gcsectionDll_entrypoint_4", args = ["i32"], returns = "i32", value = 13 },
+  { callee = "func_800D3934", returns = "i32", value = "random_bool" },
+  { callee = "func_800DA544", args = ["i32"], returns = "i32", value = 0 },
+  { callee = "func_800DA524", args = ["i32"], returns = "i32", value = 0 },
+  { callee = "_suquiz_entrypoint_27" },
+  { callee = "func_800C9DAC", args = ["f32", "ptr"] },
+  { callee = "_chlensflare_entrypoint_0", returns = "i32", value = "random_bool" },
+  { callee = "func_800D395C", returns = "i32", value = "random_bool" },
+  { callee = "_gcfrontend_entrypoint_3", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800D035C", args = ["i32"], returns = "i32", value = 91 },
+  { callee = "_gcsectionDll_entrypoint_2", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "_gcsectionDll_entrypoint_3", args = ["i32", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800A9CD0", returns = "i32", value = "random_bool" },
+  { callee = "kind_a.info", callback = true, returns = "ptr", object = "SpawnInfo*" },
+  { callee = "_gemarkersDll_entrypoint_0", args = ["i32"], returns = "u32", value = 2164258816 },
+  { callee = "info.spawn", callback = true, args = ["i32[3]", "i32", "ptr", "ptr", "u32"], returns = "ptr", object = { type = "NewActor*", nullable = true } },
+  { callee = "_chbaddiesetup_entrypoint_0", args = ["ptr"] },
+  { callee = "_chbaddiesetup_entrypoint_4", args = ["ptr", "i32", "i32", "i32", "i32"] },
+]
+
+# The special sequence 2 does not start the jiggy challenge.
+[[function]]
+original = "suautobaddies_entrypoint_0"
+rust = "spawn_system_actors_sequence_two"
+allow = ["func_80800104_suautobaddies", "func_80800194_suautobaddies", "func_80800258_suautobaddies", "func_80800298_suautobaddies", "func_8080036C_suautobaddies", "func_808003DC_suautobaddies", "suautobaddies_entrypoint_3", "func_80108474", "func_80108C90", "func_800EE904", "func_800EFD24"]
+stubs = [
+  { callee = "_glcutDll_entrypoint_1", returns = "i32", value = "random_bool" },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800A9C98", returns = "i32", value = "random_bool" },
+  { callee = "_gcintrotext_entrypoint_1", returns = "i32", value = "random_bool" },
+  { callee = "_glcutDll_entrypoint_19", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "_glcutDll_entrypoint_20", returns = "i32", value = "random_bool" },
+  { callee = "_gclevel_entrypoint_4", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "_chintrotext_entrypoint_2", args = ["i32"], returns = "i32", value = 0 },
+  { callee = "func_800EA05C", returns = "i32", value = 16 },
+  { callee = "func_800DB9B0", returns = "i32", value = "random_bool" },
+  { callee = "_gcsectionDll_entrypoint_4", args = ["i32"], returns = "i32", value = 12 },
+  { callee = "func_800D3934", returns = "i32", value = "random_bool" },
+  { callee = "func_800DA544", args = ["i32"], returns = "i32", value = 0 },
+  { callee = "func_800DA524", args = ["i32"], returns = "i32", value = 0 },
+  { callee = "_suquiz_entrypoint_27" },
+  { callee = "func_800C9DAC", args = ["f32", "ptr"] },
+  { callee = "_chlensflare_entrypoint_0", returns = "i32", value = "random_bool" },
+  { callee = "func_800D395C", returns = "i32", value = "random_bool" },
+  { callee = "_gcfrontend_entrypoint_3", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800D035C", args = ["i32"], returns = "i32", value = 90 },
+  { callee = "_gcsectionDll_entrypoint_2", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "_gcsectionDll_entrypoint_3", args = ["i32", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800A9CD0", returns = "i32", value = 2 },
+  { callee = "kind_a.info", callback = true, returns = "ptr", object = "SpawnInfo*" },
+  { callee = "_gemarkersDll_entrypoint_0", args = ["i32"], returns = "u32", value = 2164258816 },
+  { callee = "info.spawn", callback = true, args = ["i32[3]", "i32", "ptr", "ptr", "u32"], returns = "ptr", object = { type = "NewActor*", nullable = true } },
+  { callee = "_chbaddiesetup_entrypoint_0", args = ["ptr"] },
+  { callee = "_chbaddiesetup_entrypoint_4", args = ["ptr", "i32", "i32", "i32", "i32"] },
+]
+

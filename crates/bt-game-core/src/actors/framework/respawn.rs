@@ -27,6 +27,11 @@
 //! [`set_respawn_state`] (`func_80107070`). The two updates the plan names
 //! `update_return` and `update_relocation`, and the burst, are the rest's.
 //!
+//! Step K1-c3b compares the five state-machine functions with the original
+//! (`spawn_respawn_state.toml`): `announce_state`, `restore_home`, `begin_wait`
+//! and `begin_return` are `pub` for the oracle's adapter (the plan has them
+//! private; `begin_vanish` was made `pub` the same way). No difference was found.
+//!
 //! Equivalence decisions:
 //!
 //! - **\[E\]** The pool is `Option<FreeListPool<RespawnRecord>>`
@@ -331,13 +336,16 @@ pub fn respawn_delay(level: u8) -> f32 {
 impl RespawnRecords {
     /// Stores the actor's home in its record: the position (each component
     /// converted to whole units and stored before the next), the territory
-    /// (the group and the volume, as the actor stores them), the yaw
-    /// (truncated, then its low 16 bits), and clears the state and the timer.
+    /// (the group and the volume, as the actor stores them), clears the state
+    /// and the timer, and stores the yaw (truncated, then its low 16 bits).
     /// An actor without a record is left as it is.
     ///
-    /// The order is the original's: a stop in a conversion leaves the fields
-    /// stored before it (the position's `y`: the new `x` is stored; the yaw: the
-    /// new home and territory are stored, the old state and timer stay).
+    /// The order is the machine code's, not the C's (`spawn_respawn.md` X1
+    /// has the yaw's conversion before the state and the timer): the compiler
+    /// schedules the two stores before the conversion's instruction. A stop
+    /// in a conversion leaves the fields stored before it (the position's
+    /// `y`: the new `x` is stored; the yaw: the new home, the territory, the
+    /// cleared state and timer are stored, the old yaw stays).
     ///
     /// # Panics
     ///
@@ -352,9 +360,9 @@ impl RespawnRecords {
         let territory = actor.territory.0;
         record.home_territory.set_volume((territory >> 4) & 0x3F);
         record.home_territory.set_group(territory >> 25);
-        record.home_yaw = truncate_to_i32(actor.rotation.y) as i16;
         record.state = RespawnState::ALIVE;
         record.timer = 0.0;
+        record.home_yaw = truncate_to_i32(actor.rotation.y) as i16;
     }
 
     /// Takes a record from the pool for the actor: cleared, its id stored in
@@ -444,7 +452,7 @@ pub fn has_respawn_option<W: ActorWorld>(
 ///
 /// As `respawn_entry`.
 #[doc(alias = "func_801073AC")]
-fn announce_state<W>(world: &mut W, actor: ActorIndex, state: RespawnState)
+pub fn announce_state<W>(world: &mut W, actor: ActorIndex, state: RespawnState)
 where
     W: AnimationWorld + EngineWorld,
 {
@@ -464,7 +472,7 @@ where
 ///
 /// If the actor has no record or marker.
 #[doc(alias = "func_8010754C")]
-fn restore_home<W>(world: &mut W, actor: ActorIndex)
+pub fn restore_home<W>(world: &mut W, actor: ActorIndex)
 where
     W: ActorWorld + PendingFramework + SpatialWorld + TriggerWorld + EngineWorld,
 {
@@ -510,7 +518,7 @@ fn record_of(framework: &mut Framework, actor: ActorIndex) -> &mut RespawnRecord
 ///
 /// As `respawn_entry`, [`restore_home`] and [`respawn_delay`].
 #[doc(alias = "func_80107448")]
-fn begin_wait<W>(world: &mut W, actor: ActorIndex)
+pub fn begin_wait<W>(world: &mut W, actor: ActorIndex)
 where
     W: AnimationWorld + EngineWorld + ManagerWorld + PendingFramework + SpatialWorld + TriggerWorld,
 {
@@ -554,7 +562,7 @@ where
 ///
 /// As `respawn_entry` and [`restore_home`].
 #[doc(alias = "func_801075E4")]
-fn begin_return<W>(world: &mut W, actor: ActorIndex)
+pub fn begin_return<W>(world: &mut W, actor: ActorIndex)
 where
     W: AnimationWorld + EngineWorld + PendingFramework + SoundWorld + SpatialWorld + TriggerWorld,
 {
@@ -598,8 +606,12 @@ where
 }
 
 /// Starts the vanish: the fade out, and the actor stops colliding.
+///
+/// # Panics
+///
+/// If the actor has no marker or the marker no prop.
 #[doc(alias = "func_80107750")]
-fn begin_vanish<W: ActorWorld + PendingFramework>(world: &mut W, actor: ActorIndex) {
+pub fn begin_vanish<W: ActorWorld + PendingFramework>(world: &mut W, actor: ActorIndex) {
     world.actors_mut().get_mut(actor).start_fade_out();
     set_collidable(world, actor, false);
     clear_prop_flag(world, actor);
@@ -984,7 +996,7 @@ mod k1_tests {
     }
 
     #[test]
-    fn a_stop_in_the_yaw_keeps_the_home_and_the_old_state() {
+    fn a_stop_in_the_yaw_clears_the_state_and_the_timer_first() {
         let mut framework = framework_with_pool();
         framework
             .respawns
@@ -1013,6 +1025,8 @@ mod k1_tests {
             .of_actor(framework.actors.get(ActorIndex(0)))
             .unwrap();
         assert_eq!(record.home, ShortVec3 { x: 4, y: 5, z: 6 });
-        assert_eq!((record.state, record.timer), (RespawnState::WAITING, 2.0));
+        // The machine code stores the state and the timer before the yaw's
+        // conversion stops (the oracle shows it).
+        assert_eq!((record.state, record.timer), (RespawnState::ALIVE, 0.0));
     }
 }

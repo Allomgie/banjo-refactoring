@@ -91,7 +91,9 @@ impl<W> DeferredCalls<W> {
     ///
     /// # Panics
     ///
-    /// For more than six words.
+    /// For more than six words, and for a count above 22 (the test of the
+    /// room is for exactly 22, so the original writes the call beside its
+    /// block there; no push makes such a count, so the glitch is latent).
     #[doc(alias = "chbaddiesetup_entrypoint_0")]
     #[doc(alias = "chbaddiesetup_entrypoint_4")]
     #[doc(alias = "chbaddiesetup_entrypoint_5")]
@@ -104,6 +106,10 @@ impl<W> DeferredCalls<W> {
         if !self.has_room() {
             return;
         }
+        assert!(
+            usize::from(self.count) < DEFERRED_CAPACITY,
+            "a deferred call is queued inside the block"
+        );
         let call = &mut self.calls.as_mut().expect("has_room says the block exists")
             [usize::from(self.count)];
         call.hook = Some(hook);
@@ -303,5 +309,16 @@ mod k1_tests {
             queue.push(hook, &[0; 7]);
         });
         assert!(result.is_err());
+    }
+
+    #[test]
+    #[should_panic(expected = "a deferred call is queued inside the block")]
+    fn a_count_beside_the_block_is_a_panic_at_the_push() {
+        fn hook(_: &mut (), _: &[u32]) {}
+        let mut queue: DeferredCalls<()> = DeferredCalls {
+            calls: Some(Box::new([DeferredCall::default(); DEFERRED_CAPACITY])),
+            count: 23,
+        };
+        queue.push(hook, &[]);
     }
 }

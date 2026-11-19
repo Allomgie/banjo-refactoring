@@ -1,0 +1,89 @@
+# Harness specification for the lighting copy and the vanish of the spawn_respawn plan of
+# bt_game_core::actors::framework (docs/VERIFICATION.md §4), step K1-c3 of wave 4a.
+#
+# The functions copy the lighting of one actor to another (func_80108944, which sets the tint through the overlay's two functions) and start the vanish (func_80107750, whose fade out is the overlay's subaddiefade_entrypoint_5).
+# It is a file of its own because the entries run functions of the overlay
+# `subaddiefade` for real: the overlay sweep (`i20_further_overlays`) loads a
+# specification's primary overlay only, so an entry that names another
+# overlay's code in `allow` has to be in a file whose primary overlay it is.
+# The adapter is the spawn_respawn adapter's.
+
+module = "bt_game_core::actors::framework::{spawn, respawn}"
+tu = "core2/1EE1510.c, core2/1EE06E0.c, overlays/su/baddie/fade.c"
+overlay = "subaddiefade"
+verification = "snapshot"
+callees = "function"
+cases = 1000
+
+# An actor of the lighting functions: the territory word (+0x70: bit 21 the
+# single buffer, bit 24 the alternating buffers, bit 3 the acquired
+# resources), the behaviour word (+0x74, bit 6 the lit-by-floor bit), the
+# presentation word (+0x78: bits 7..6 the light mode, bit 1 tinted), the
+# components word (+0x94, bit 15 the tinted instance) and the tint (+0x98).
+[[layout]]
+name = "LightActor"
+size = 0x9C
+fields = [
+  { offset = 0x70, type = "u32", name = "territory", special = [0, 0x200000, 0x1000000, 0x1200000, 0x8, 0x200008, 0x1000008, 0x1200008] },
+  { offset = 0x74, type = "u32", name = "behaviour", special = [0, 0x40] },
+  { offset = 0x78, type = "u32", name = "presentation", special = [0, 0x40, 0x80, 0xC0, 0x2, 0xC2] },
+  { offset = 0x94, type = "u32", name = "components", special = [0, 0x8000] },
+  { offset = 0x98, type = "u32", name = "tint", special = [0, 0xFFFFFFFF, 0x01020304] },
+]
+
+# An actor with a marker; the fade state is the two low bits of the
+# presentation word's byte at +0x79.
+[[layout]]
+name = "VanishActor"
+size = 0x9C
+fields = [
+  { offset = 0x0, type = "ptr", name = "marker" },
+  { offset = 0x78, type = "u32", name = "presentation", special = [0, 0x300, 0x100, 0x200, 0xFFFFFFFF] },
+]
+
+# The marker: its prop and the packed word whose bit 9 is the collidable bit.
+[[layout]]
+name = "VanishMarker"
+size = 0x30
+fields = [
+  { offset = 0x0, type = "ptr", name = "prop" },
+  { offset = 0x24, type = "u32", name = "packed_high" },
+  { offset = 0x28, type = "u32", name = "packed_low", special = [0, 0x200, 0xFFFFFDFF, 0xFFFFFFFF] },
+]
+
+# The marker's prop: the flags halfword at +0x0A, bit 3 the solid bit.
+[[layout]]
+name = "VanishProp"
+size = 0xC
+fields = [
+  { offset = 0xA, type = "u16", name = "flags", special = [0, 8, 0xFFF7, 0xFFFF] },
+]
+
+# The lighting of the destination from the source's: the mode, the
+# lit-by-floor bit, the tinted instance, and for a tinted source the
+# destination's tint (the overlay subaddiefade's two functions run for real).
+[[function]]
+original = "func_80108944"
+rust = "copy_lighting_options"
+allow = ["subaddiefade:*", "func_800F2EE0", "func_800F2F20", "func_80108658"]
+inputs = [
+  { name = "destination", type = "LightActor*" },
+  { name = "source", type = "LightActor*" },
+]
+stubs = [
+  { callee = "func_8010381C", args = ["ptr"] },
+]
+
+# The vanish: the fade out (both fade bits set), the marker not collidable
+# (bit 9 cleared) and the prop's solid bit cleared. The overlay subaddiefade
+# and the damage setters of core2/1EE27C0.c run for real.
+[[function]]
+original = "func_80107750"
+rust = "begin_vanish"
+allow = ["subaddiefade:*", "func_8010A570", "func_8010A5B0", "func_8010A610", "func_8010A624"]
+inputs = [
+  { name = "actor", type = "VanishActor*" },
+  { name = "record", type = "i32" },
+  { name = "marker", type = "VanishMarker*" },
+  { name = "prop", type = "VanishProp*" },
+]

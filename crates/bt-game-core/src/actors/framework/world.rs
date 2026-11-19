@@ -697,6 +697,11 @@ pub trait ManagerWorld {
     /// feature word masked (`_gclevel_entrypoint_4`; 4b interface plan F39's
     /// `level_feature`).
     fn level_feature(&mut self, mask: i32) -> i32;
+
+    /// Whether the current map has a lens flare (`_chlensflare_entrypoint_0`;
+    /// `autospawn_snapshot.md` §5.3 puts it on the scene's trait, here it
+    /// sits with the map's other queries).
+    fn map_has_lens_flare(&mut self) -> bool;
 }
 
 /// Up-calls into `subsystems::collision`.
