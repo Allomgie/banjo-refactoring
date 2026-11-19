@@ -1,0 +1,35 @@
+# Harness specification for bt_game_core::actors::framework::auto_spawn
+# (docs/VERIFICATION.md §4), plan autospawn_snapshot.
+#
+# Step K0-g2 of wave 4a compares one function of overlays/su/autobaddies.c:
+# func_80800258_suautobaddies (`resume_quiz`). The other two functions of the
+# step, func_80800104_suautobaddies and suautobaddies_entrypoint_2, wait for
+# world traits that step K0-D did not declare (SessionWorld, the level
+# feature of SceneWorld, TimerWorld); they have no entry yet, and the rest
+# porter of the plan extends this file with them and the snapshot's
+# functions (overlays/su/baddie/store.c).
+#
+# The function reads two game queries and calls the quiz's resume: all
+# three are stubs (progress flag, cutscene storage flag, the quiz overlay's
+# entry). It has no state of its own. The stubs answer 0 or 1 per case, so
+# the four combinations of the two conditions come up in the special cases.
+
+module = "bt_game_core::actors::framework::auto_spawn"
+tu = "overlays/su/autobaddies.c"
+overlay = "suautobaddies"
+# The function reads no state and writes none; its only effects are the
+# stub calls (R-6.5): the TU's kind is snapshot, confirmed.
+verification = "snapshot"
+callees = "function"
+cases = 200
+
+# The quiz resumes when the flag 0x6B6 is set and a cutscene is stored; the
+# cutscene query is asked only when the flag is set.
+[[function]]
+original = "func_80800258_suautobaddies"
+rust = "resume_quiz"
+stubs = [
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800DB9B0", returns = "i32", value = "random_bool" },
+  { callee = "_suquiz_entrypoint_27" },
+]

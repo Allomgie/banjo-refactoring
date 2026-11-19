@@ -296,6 +296,7 @@ pub fn short_to_float(dst: &mut Vec3, src: &ShortVec3) {
 /// Widens a vector of `i16` to `i32`.
 #[doc(alias = "func_800EE8CC")]
 #[doc(alias = "ml_vec3s_to_vec3i")]
+#[doc(alias = "gspropctrl_entrypoint_9")]
 pub fn short_to_int(dst: &mut IntVec3, src: &ShortVec3) {
     dst.x = i32::from(src.x);
     dst.y = i32::from(src.y);

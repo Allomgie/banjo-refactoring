@@ -1,0 +1,121 @@
+# Harness specification for bt_game_core::actors::framework::props
+# (docs/VERIFICATION.md §4).
+#
+# Step K0-g2 of wave 4a compares two of the props' functions here:
+# - func_800E9E88 (core2/1EC2FD0.c), the first prop of a cube's range, as
+#   `CubeProps::in_range`;
+# - gspropctrl_entrypoint_9 (overlays/gs/propctrl.c), a node's position as
+#   words, as `position_to_int`.
+# The third function of the step, gspropmarker_entrypoint_3
+# (overlays/gs/propmarker.c, `NodeProp::scale`), is in props_marker.toml: it
+# belongs to another overlay, and a specification loads one overlay (the
+# runner's relocation sweep runs every function of a specification in its
+# overlay, at its link address and relocated). The rest of the plan (the pool
+# functions, the accessors, the loader) is the rest porter's; they extend these
+# files.
+#
+# func_800E9E88 reads the pointer to the array of cube props (D_80132DB4, a
+# run pool of 12-byte elements on the game's heap), its element size, and
+# the cube's range (the cube's halfwords at +4 and +6: the first element and
+# the count). It gives the address of the range's first element, or 0 for an
+# empty handle (start 0). The pool is a state block of the layout "PropPool";
+# the function reads only its header, so the other bytes are random. The port
+# returns the range as an iterator, so a range is compared through its first
+# element: the first of the iterator is the pointer, an empty iterator is 0.
+# The two differ for a range with a first element and a count of 0, which the
+# pool's functions never leave (a removal of the last element and a free empty
+# the handle: [A], see the module's documentation of props/storage.rs). So the
+# entry is split by branch (PORTING_GUIDE 6.7): a range with a start and a
+# count (at least one element), and the empty handle (start 0, any count).
+#
+# gspropctrl_entrypoint_9 returns nothing the callers read (an int function
+# without a return). Its two arrays are compared after the call.
+
+module = "bt_game_core::actors::framework::props"
+tu = "core2/1EC2FD0.c, overlays/gs/propctrl.c"
+overlay = "gspropctrl"
+# The functions read the array's pointer and header, a node's words and
+# arrays (R-6.5): snapshot, confirmed.
+verification = "snapshot"
+callees = "function"
+cases = 400
+
+# ---- layouts ----
+
+# The array of cube props: element size 12 and 11 elements, the head included
+# (a pool made for 10); the function reads only the header.
+[[layout]]
+name = "PropPool"
+size = 136
+fields = [
+  { offset = 0x0, type = "i16", name = "element_size", range = [12.0, 12.0] },
+  { offset = 0x2, type = "i16", name = "capacity", range = [11.0, 11.0] },
+]
+
+# The variable that holds the pool's pointer (D_80132DB4).
+[[layout]]
+name = "PoolRef"
+size = 0x4
+fields = [
+  { offset = 0x0, type = "ptr", name = "pool", points_to = "PropPool" },
+]
+
+# A cube whose range of cube props starts at an element and holds at least
+# one (the node range, the cube's first two halfwords, is not read).
+[[layout]]
+name = "CubeWithProps"
+size = 0x8
+fields = [
+  { offset = 0x4, type = "i16", name = "prop_start", range = [1.0, 10.0], special = [1, 5, 10] },
+  { offset = 0x6, type = "i16", name = "prop_count", range = [1.0, 5.0], special = [1, 2, 5] },
+]
+
+# A cube with the empty handle: start 0, any count.
+[[layout]]
+name = "CubeWithoutProps"
+size = 0x8
+fields = [
+  { offset = 0x4, type = "i16", name = "prop_start", range = [0.0, 0.0] },
+  { offset = 0x6, type = "i16", name = "prop_count", range = [0.0, 5.0], special = [0, 1, 5] },
+]
+
+# ---- state ----
+
+[[state]]
+name = "props"
+global = "D_80132DB4"
+layout = "PoolRef"
+
+# ---- core2/1EC2FD0.c ----
+
+# The first prop of the range: the pool's base plus the start times the
+# element size (and 4 bytes of header), 0 for the empty handle.
+[[function]]
+original = "func_800E9E88"
+rust = "CubeProps::in_range (a range with props)"
+returns = "ptr"
+allow = ["func_800B42A0", "func_800B39D0"]
+inputs = [
+  { name = "cube", type = "CubeWithProps*" },
+]
+
+[[function]]
+original = "func_800E9E88"
+rust = "CubeProps::in_range (the empty handle)"
+returns = "ptr"
+allow = ["func_800B42A0", "func_800B39D0"]
+inputs = [
+  { name = "cube", type = "CubeWithoutProps*" },
+]
+
+# ---- overlays/gs/propctrl.c ----
+
+# Widens three halfwords to three words. The halfwords are drawn around the
+# ends of the type.
+[[function]]
+original = "gspropctrl_entrypoint_9"
+rust = "position_to_int"
+inputs = [
+  { name = "src", type = "i16[3]", special = [0, 1, -1, 32767, -32768] },
+  { name = "dst", type = "i32[3]", special = [0, 1, -1, 2147483647, -2147483648] },
+]

@@ -1,11 +1,21 @@
 //! The queue of calls deferred to after the actor loop (`ch/bad/diesetup.c`,
 //! `ch/bad/dieDll.c`): wave 4a, group 2 (`spawn_respawn.md` T12).
-//! **Step K0-D declares the queue and the word conversions**; the pushes
+//! **Step K0-D declares the queue and the word conversions**; **step K0-g2
+//! ports** `func_80800000_chbaddiesetup` ([`DeferredCalls::has_room`]) and
+//! `func_800A5D60` (`DeferredWorld::deferred_mut`); the pushes
 //! (`chbaddiesetup_entrypoint_0` to `_6`), the flush and the by-value
-//! spawn wrappers are the unit's.
+//! spawn wrappers are the unit's rest.
 //!
 //! The queue depends on the world's type (it holds hooks), so it is not a
 //! field of `Framework`: it is reached through `DeferredWorld` (R-generic).
+//!
+//! - **\[E\]** `func_800A5D60` gives the address of the state block
+//!   `D_80127110` (the block pointer and the count). The plan merges it
+//!   into the accessor [`DeferredWorld::deferred_mut`](super::world::DeferredWorld::deferred_mut) (F56), which carries
+//!   the alias.
+//! - **\[E\]** The room test of `func_80800000_chbaddiesetup` is `count != 22`
+//!   as the original writes it, so a count above 22 (which no push can make)
+//!   still has room.
 
 use super::markers::MarkerId;
 use bt_core::math::vec3::Vec3;
@@ -72,6 +82,15 @@ impl<W> Default for DeferredCalls<W> {
     }
 }
 
+impl<W> DeferredCalls<W> {
+    /// Whether a call can be queued: the block exists and holds fewer than
+    /// 22 calls (the test is for exactly 22, as in the original).
+    #[doc(alias = "func_80800000_chbaddiesetup")]
+    pub fn has_room(&self) -> bool {
+        self.calls.is_some() && usize::from(self.count) != DEFERRED_CAPACITY
+    }
+}
+
 /// An actor id and a position, as the by-value spawn wrappers take them (the
 /// arguments a caller defers).
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -113,6 +132,7 @@ pub fn word_marker(word: u32) -> Option<MarkerId> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::actors::framework::world::DeferredWorld;
 
     #[test]
     fn a_float_travels_as_its_bit_pattern() {
@@ -154,5 +174,67 @@ mod tests {
         let call = DeferredCall::<()>::default();
         assert!(call.hook.is_none() && call.words == [0; 6] && call.count == 0);
         assert_eq!((DEFERRED_CAPACITY, DEFERRED_WORDS), (22, 6));
+    }
+
+    #[test]
+    fn the_queue_has_room_for_exactly_22_calls_and_a_block() {
+        let mut queue = DeferredCalls::<()>::default();
+        assert!(!queue.has_room(), "no block, no room");
+        queue.count = 3;
+        assert!(!queue.has_room(), "the count does not make a block");
+        queue.calls = Some(Box::new([DeferredCall::default(); DEFERRED_CAPACITY]));
+        for count in 0..=21 {
+            queue.count = count;
+            assert!(queue.has_room(), "{count} calls");
+        }
+        queue.count = 22;
+        assert!(!queue.has_room(), "full");
+        for count in [23, 100, 255] {
+            queue.count = count;
+            assert!(queue.has_room(), "the test is for exactly 22 ({count})");
+        }
+        queue.count = 0;
+        assert!(queue.has_room());
+    }
+
+    struct QueueWorld {
+        framework: crate::actors::framework::world::Framework,
+        queue: DeferredCalls<QueueWorld>,
+    }
+
+    impl crate::actors::framework::world::ActorWorld for QueueWorld {
+        unreached_actor_world!("the unit tests of deferred");
+        fn framework(&self) -> &crate::actors::framework::world::Framework {
+            &self.framework
+        }
+        fn framework_mut(&mut self) -> &mut crate::actors::framework::world::Framework {
+            &mut self.framework
+        }
+        fn kind_info(
+            &mut self,
+            _: crate::actors::framework::kind::KindRef,
+        ) -> &crate::actors::framework::kind::ActorInfo<Self> {
+            unreachable!("no kind is asked")
+        }
+    }
+
+    impl DeferredWorld for QueueWorld {
+        fn deferred(&self) -> &DeferredCalls<Self> {
+            &self.queue
+        }
+        fn deferred_mut(&mut self) -> &mut DeferredCalls<Self> {
+            &mut self.queue
+        }
+    }
+
+    #[test]
+    fn the_accessor_hands_out_the_worlds_queue() {
+        let mut world = QueueWorld {
+            framework: Default::default(),
+            queue: DeferredCalls::default(),
+        };
+        world.deferred_mut().count = 9;
+        assert_eq!(world.queue.count, 9);
+        assert_eq!(world.deferred_mut().count, 9);
     }
 }

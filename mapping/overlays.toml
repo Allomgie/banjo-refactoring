@@ -4757,9 +4757,8 @@ merge_with = ["core2/1E7F4D0.c", "overlays/ch/bad/dieDll.c"]
 rust_notes = "Replace the 7 arity-specific push functions with one generic push(closure) or an enum of deferred commands. Note the hard capacity of 22 (0x16): decide whether to keep it (drop extra calls, which is observable) or make the queue unbounded and list that in DEVIATIONS.md."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "in_progress"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::actors::framework"
@@ -17876,9 +17875,8 @@ merge_with = ["core2/1EE1510.c"]
 rust_notes = "The table becomes a static `match`/array from ActorKindId to a `&'static ActorInfo` (or an ActorKind trait object registry) built at compile time; no function-pointer indirection needed. Range check (0xB6 <= id < 0x546) becomes Option. entrypoint_1 is a tiny pure function next to the entrance lookup."
 asm_only = []
 open_questions = "The extern is declared as 490 entries, but the range check allows 0x490 (1168) ids; the real table length must be read from the overlay data. The meaning of the 'special sequence' offset (entrance ids 0x80..0x87 for Jiggywiggy challenge / attract demo maps) should be confirmed against the map setup data."
-status = "planned"
+status = "in_progress"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::actors::framework::registry"
@@ -18620,9 +18618,8 @@ merge_with = ["overlays/gs/proplookup.c", "overlays/gs/propsDll.c", "overlays/gs
 rust_notes = "Decode the prop once into `struct NodeProp { pos: [i16;3], radius: u16, ctrl: u8, param_hi: u16, param_lo: u32, .. }`; the 14 accessors become fields. entrypoint_13 is K&R without return (value = word & 0x7FFFFF)."
 asm_only = []
 open_questions = "Q-1 (cube props in framework vs world::spatial) applies; this follows the current core mapping of core2/1EC2FD0."
-status = "planned"
+status = "in_progress"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::actors::framework::props"
@@ -18666,9 +18663,8 @@ merge_with = ["overlays/gs/propctrl.c", "overlays/gs/proplookup.c", "overlays/gs
 rust_notes = "Iterator filters over a cube's props (`cube.node_props().filter(kind==6 && enabled)`); the scale accessor joins the NodeProp struct."
 asm_only = []
 open_questions = "Q-1: the search half goes with gc/cubesearch (nearest-prop search, world::spatial); if cube props move entirely into world::spatial this TU stays together."
-status = "planned"
+status = "in_progress"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::world::spatial::prop_search"
@@ -20470,10 +20466,9 @@ evidence = "Spawns via _chbaddiesetup_entrypoint_4(&_chbaddiesetup_entrypoint_8,
 merge_with = ["core2/1E7F4D0.c"]
 rust_notes = "A list of (condition, ActorKind) rules evaluated once after map load: fn spawn_auto_actors(world: &mut World). Actor ids should become ActorKind constants once the ch overlays are named (0x524 is probably a Grunty/Jiggywiggy event actor, 0x3FE the lens flare). The self-referencing timed callback in suautobaddies_entrypoint_2 (re-arms itself) becomes a scheduled action in subsystems::cutscene's timed queue."
 asm_only = []
-open_questions = "Actor ids 0x153, 0x174, 0x374, 0x524 and items 0x4B/0x4C are not named; flags 0x647/0x650/0x6A7/0x6B6/0x6E7 are unnamed FLAG2 entries. The meaning of the 90-jiggy actor 0x524 (likely the Jiggywiggy / Grunty event when all jiggies are found) needs the ch overlay."
-status = "planned"
+open_questions = "Actor ids 0x153, 0x174, 0x374, 0x524 and items 0x4B/0x4C are not named; flags 0x647/0x650/0x6A7/0x6B6/0x6E7 are unnamed FLAG2 entries. The meaning of the 90-jiggy actor 0x524 (likely the Jiggywiggy / Grunty event when all jiggies are found) needs the ch overlay. Step K0-g2 ported func_80800258_suautobaddies (resume_quiz); func_80800104_suautobaddies and suautobaddies_entrypoint_2 wait for the world traits SessionWorld, SceneWorld::level_feature and TimerWorld (mapping/deferred.toml)."
+status = "in_progress"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::actors::framework::auto_spawn"

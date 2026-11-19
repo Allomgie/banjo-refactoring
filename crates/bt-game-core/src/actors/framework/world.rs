@@ -401,9 +401,6 @@ pub trait PendingFramework {
     /// Releases the actor's floor record. The original's `func_80104504`.
     fn release_floor(&mut self, actor: ActorIndex);
 
-    /// Releases the actor's respawn record. The original's `func_80106EE0`.
-    fn release_respawn(&mut self, actor: ActorIndex);
-
     /// Spawns the actors of the map that appear on their own. The
     /// original's `_suautobaddies_entrypoint_1`.
     fn auto_spawn(&mut self);
@@ -680,6 +677,7 @@ pub trait DeferredWorld: ActorWorld {
     fn deferred(&self) -> &DeferredCalls<Self>;
 
     /// The queue, to change.
+    #[doc(alias = "func_800A5D60")]
     fn deferred_mut(&mut self) -> &mut DeferredCalls<Self>;
 }
 

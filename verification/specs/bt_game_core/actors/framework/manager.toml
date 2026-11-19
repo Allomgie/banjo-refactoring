@@ -43,6 +43,14 @@
 # object), since the marker's free (func_800EBFF4, core2/1EC4CC0.c) runs
 # for real: it releases the slot in the pool.
 #
+# Since step K0-g2 of wave 4a the release of an actor's respawn record
+# (func_80106EE0, core2/1EE06E0.c, with the free list's erase) runs for real
+# in the functions that release an actor's components (func_800FF4A4 and its
+# callers). The record id is the ten bits 29..20 of the actor's word at +0x94;
+# the specification and the test draw it from 0 to 12, the slots of the
+# respawn pool D_80136F00 (a free list of 12 records of 0x18 bytes and its
+# head, a state block like the marker pool).
+#
 # Callees: the TU's own functions, the array (core2/1EDFED0.c), the sends
 # (core2/1EDA900.c), the marker's free and release (core2/1EC4CC0.c), the
 # vector library, the math (normalize_degrees, is_point_in_sphere and its
@@ -148,6 +156,7 @@ fields = [
   { offset = 0x82, type = "i16", name = "local_data_0", range = [0.0, 3.0], special = [0] },
   { offset = 0x84, type = "i16", name = "local_data_1", range = [0.0, 3.0], special = [0] },
   { offset = 0x86, type = "i16", name = "local_data_2", range = [0.0, 3.0], special = [0] },
+  { offset = 0x94, type = "u32", name = "components", range = [0.0, 13631487.0], special = [0, 0x100000, 0xC00000, 0xCFFFFF, 0xC0000000, 0xC0C00000, 0xC0CFFFFF] },
 ]
 
 # The same, without extra data blocks (for the release of the components).
@@ -163,6 +172,7 @@ fields = [
   { offset = 0x82, type = "i16", name = "local_data_0", range = [0.0, 0.0] },
   { offset = 0x84, type = "i16", name = "local_data_1", range = [0.0, 0.0] },
   { offset = 0x86, type = "i16", name = "local_data_2", range = [0.0, 0.0] },
+  { offset = 0x94, type = "u32", name = "components", range = [0.0, 13631487.0], special = [0, 0x100000, 0xC00000, 0xCFFFFF, 0xC0000000, 0xC0C00000, 0xC0CFFFFF] },
 ]
 
 [[layout]]
@@ -204,6 +214,26 @@ name = "PathFollower"
 size = 0x28
 fields = [
   { offset = 0x24, type = "u32", name = "focus_word" },
+]
+
+# The respawn pool D_80136F00 (core2/1EE06E0.c, wave 4a): a free list of
+# 0x18-byte records on the game's heap, the head and 12 records after the
+# header of four bytes. The manager releases an actor's record (func_80106EE0,
+# real since step K0-g2) when it releases the actor's components; the
+# links of the free list lie in the first two bytes of every slot.
+[[layout]]
+name = "RespawnPool"
+size = 316
+fields = [
+  { offset = 0x0, type = "i16", name = "element_size", range = [24.0, 24.0] },
+  { offset = 0x2, type = "i16", name = "capacity", range = [13.0, 13.0] },
+]
+
+[[layout]]
+name = "RespawnPoolRef"
+size = 0x4
+fields = [
+  { offset = 0x0, type = "ptr", name = "pool", points_to = "RespawnPool" },
 ]
 
 [[layout]]
@@ -286,6 +316,12 @@ name = "used"
 global = "D_80135450"
 layout = "UsedSlots"
 
+# The respawn pool (see the layout above); the last state word.
+[[state]]
+name = "respawn_pool"
+global = "D_80136F00"
+layout = "RespawnPoolRef"
+
 # ---- functions ----
 
 # Returns no value (an int function without a return).
@@ -334,6 +370,7 @@ stubs = [
 [[function]]
 original = "func_800FF4A4"
 rust = "release_components"
+allow = ["func_80106EE0", "freelist_erase"]
 inputs = [
   { name = "actor", type = "ActorWithoutData*" },
 ]
@@ -346,7 +383,6 @@ stubs = [
   { callee = "func_80104328", args = ["ptr"] },
   { callee = "_subaddieaudioloop_entrypoint_2", args = ["ptr"] },
   { callee = "func_80104504", args = ["ptr"] },
-  { callee = "func_80106EE0", args = ["ptr"] },
 ]
 
 # The light collector is freed through bt_render's port (func_80106A28 runs
@@ -354,7 +390,7 @@ stubs = [
 [[function]]
 original = "func_800FF564"
 rust = "free"
-allow = ["func_801067C4", "func_8010682C", "vector_size", "vector_at", "func_80101238", "func_8010108C", "func_80081D34", "func_80106608", "vector_free", "func_80106A28", "func_800EBFF4", "func_800EBE24"]
+allow = ["func_801067C4", "func_8010682C", "vector_size", "vector_at", "func_80101238", "func_8010108C", "func_80081D34", "func_80106608", "vector_free", "func_80106A28", "func_800EBFF4", "func_800EBE24", "func_80106EE0", "freelist_erase"]
 stubs = [
   { callee = "kind_a.info", callback = true, returns = "ptr", object = { type = "ActorInfoA*", name = "info_a" } },
   { callee = "kind_b.info", callback = true, returns = "ptr", object = { type = "ActorInfoB*", name = "info_b" } },
@@ -373,7 +409,6 @@ stubs = [
   { callee = "func_80104328", args = ["ptr"] },
   { callee = "_subaddieaudioloop_entrypoint_2", args = ["ptr"] },
   { callee = "func_80104504", args = ["ptr"] },
-  { callee = "func_80106EE0", args = ["ptr"] },
   { callee = "func_800BDB9C", args = ["i32"], returns = "u32", value = "random" },
   { callee = "func_800E9AC0", args = ["u32", "ptr"], returns = "u32", value = "random_bool" },
   { callee = "func_801041A0" },
@@ -450,7 +485,7 @@ allow = ["func_80106790", "vector_at"]
 [[function]]
 original = "func_800FFB74"
 rust = "remove_marked"
-allow = ["func_801067C4", "func_8010682C", "vector_size", "vector_at", "func_801066C0", "vector_erase_unordered", "aligned4_memcpy", "func_800EBFF4", "func_800EBE24"]
+allow = ["func_801067C4", "func_8010682C", "vector_size", "vector_at", "func_801066C0", "vector_erase_unordered", "aligned4_memcpy", "func_800EBFF4", "func_800EBE24", "func_80106EE0", "freelist_erase"]
 stubs = [
   { callee = "kind_a.info", callback = true, returns = "ptr", object = { type = "ActorInfoA*", name = "info_a" } },
   { callee = "kind_b.info", callback = true, returns = "ptr", object = { type = "ActorInfoB*", name = "info_b" } },
@@ -466,7 +501,6 @@ stubs = [
   { callee = "func_80104328", args = ["ptr"] },
   { callee = "_subaddieaudioloop_entrypoint_2", args = ["ptr"] },
   { callee = "func_80104504", args = ["ptr"] },
-  { callee = "func_80106EE0", args = ["ptr"] },
   { callee = "func_800BDB9C", args = ["i32"], returns = "u32", value = "random" },
   { callee = "func_800E9AC0", args = ["u32", "ptr"], returns = "u32", value = "random_bool" },
 ]
@@ -602,7 +636,7 @@ stubs = [
 [[function]]
 original = "func_801001D8"
 rust = "run_first_updates"
-allow = ["func_801067C4", "func_8010682C", "vector_size", "vector_at", "func_801066C0", "vector_erase_unordered", "aligned4_memcpy", "func_800FFAB0", "func_80106790", "func_800EBFF4", "func_800EBE24"]
+allow = ["func_801067C4", "func_8010682C", "vector_size", "vector_at", "func_801066C0", "vector_erase_unordered", "aligned4_memcpy", "func_800FFAB0", "func_80106790", "func_800EBFF4", "func_800EBE24", "func_80106EE0", "freelist_erase"]
 stubs = [
   { callee = "func_8010D1E8" },
   { callee = "kind_a.info", callback = true, returns = "ptr", object = { type = "ActorInfoA*", name = "info_a" } },
@@ -623,7 +657,6 @@ stubs = [
   { callee = "func_80104328", args = ["ptr"] },
   { callee = "_subaddieaudioloop_entrypoint_2", args = ["ptr"] },
   { callee = "func_80104504", args = ["ptr"] },
-  { callee = "func_80106EE0", args = ["ptr"] },
   { callee = "func_800BDB9C", args = ["i32"], returns = "u32", value = "random" },
   { callee = "func_800E9AC0", args = ["u32", "ptr"], returns = "u32", value = "random_bool" },
 ]
@@ -635,7 +668,7 @@ stubs = [
 [[function]]
 original = "func_801002C0"
 rust = "settle_actors"
-allow = ["func_801067C4", "func_8010682C", "vector_size", "vector_at", "func_801066C0", "vector_erase_unordered", "aligned4_memcpy", "func_800FFAB0", "func_80106790", "func_800EEB40", "func_80081D34", "func_800EBFF4", "func_800EBE24"]
+allow = ["func_801067C4", "func_8010682C", "vector_size", "vector_at", "func_801066C0", "vector_erase_unordered", "aligned4_memcpy", "func_800FFAB0", "func_80106790", "func_800EEB40", "func_80081D34", "func_800EBFF4", "func_800EBE24", "func_80106EE0", "freelist_erase"]
 stubs = [
   { callee = "func_8010D1E8" },
   { callee = "kind_a.info", callback = true, returns = "ptr", object = { type = "ActorInfoA*", name = "info_a" } },
@@ -656,7 +689,6 @@ stubs = [
   { callee = "func_80104328", args = ["ptr"] },
   { callee = "_subaddieaudioloop_entrypoint_2", args = ["ptr"] },
   { callee = "func_80104504", args = ["ptr"] },
-  { callee = "func_80106EE0", args = ["ptr"] },
   { callee = "func_800BDB9C", args = ["i32"], returns = "u32", value = "random" },
   { callee = "func_800E9AC0", args = ["u32", "ptr"], returns = "u32", value = "random_bool" },
   { callee = "_suautobaddies_entrypoint_1" },

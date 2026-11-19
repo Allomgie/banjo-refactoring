@@ -1,0 +1,301 @@
+# Harness specification for the spawn_respawn plan of
+# bt_game_core::actors::framework (docs/VERIFICATION.md §4).
+#
+# Step K0-g2 of wave 4a compares eight leaf functions of the plan; the rest
+# porters (K1 and the plan's rest) extend this file:
+# - core2/1E7F4D0.c: func_800A5CFC (`update_actors`, the call of the actor
+#   manager's update) and func_800A5D60 (`deferred_calls`, the address of the
+#   deferred queue's state block);
+# - core2/1EE06E0.c: func_80106EE0 (`RespawnRecords::release`,
+#   `release_respawn`), func_80106F30 (`RespawnRecords::of_actor`,
+#   `of_actor_mut`), func_80107388 (`respawn_table`) and func_80107A80
+#   (`respawn_delay`);
+# - core2/1EE1510.c: func_80108CF4 (`linked_end_node`);
+# - overlays/ch/bad/diesetup.c: func_80800000_chbaddiesetup
+#   (`DeferredCalls::has_room`).
+# The overlay chbaddiesetup is loaded for the last; the other functions are
+# resident.
+#
+# The respawn pool D_80136F00 is a free list of 0x18-byte records on the
+# game's heap: a header (the element size and the capacity, 12 usable
+# records and the head), the head and the records. A state block holds the
+# pointer to its object (layout "RespawnPoolRef"). An actor's record id is
+# the ten bits 29..20 of the word at +0x94: the layouts draw them from 0 to 12
+# (the pool's slots; an id past the pool is an access beside the block, which
+# the port reports with a panic and the oracle cannot compare, see the
+# module's documentation of respawn.rs). The record's bytes are random: the
+# adapter reads each slot into the port's record and writes it back, with
+# the link of the free list over the first two bytes, as the original lays it
+# out.
+#
+# func_800A5CFC runs the actor manager's update (func_800FF62C, real) over
+# an empty array (the cell D_80136EE0 is NULL, as in a generated case): the
+# stubs it reaches are the cube-zone query, the player sense, the cutscene
+# query, the two position queries and the shared animations' update, as in
+# manager.toml. The update over a full array is compared there.
+#
+# func_80800000_chbaddiesetup takes the queue record (the block pointer and the
+# count byte); the counts around the capacity 22 are special (the test is for
+# exactly 22). func_800A5D60 gives the address of the state block
+# D_80127110: the block pointer and the count.
+#
+# func_80107388 reads the kind's descriptor (+0x44, the respawn table) by
+# the actor's kind getter, a callback (I19) that hands out the descriptor
+# (I17); the table is an object of the case or NULL.
+#
+# func_80108CF4 follows the chain of node props with the stub
+# _gccubesearch_entrypoint_17 (an object per placement number, I18, six
+# numbers 0 to 5; a number may name no node). The test builds the chains
+# (tests/actors_framework_spawn_respawn.rs): the node of number v links to
+# v + 1 or ends the chain, so that a chain ends, and a link may name a number
+# without a node. A node is its object; the port reads it through the array
+# of node props, which the adapter builds from the objects (the element k of
+# the array is the object k).
+#
+# func_80107A80 reads the level D_8012762C (a byte). The level is drawn from
+# 0 to 255; the levels 14 to 27 and 255 are special values, so every case of
+# the original's switch (15 to 26) and the levels beside it are met.
+
+module = "bt_game_core::actors::framework::{respawn, spawn, deferred, population}"
+tu = "core2/1EE06E0.c, core2/1E7F4D0.c, core2/1EE1510.c, overlays/ch/bad/diesetup.c"
+overlay = "chbaddiesetup"
+# The functions read and write the respawn pool, the queue's block and the
+# actor's words (R-6.5): snapshot, confirmed (the TUs have global state, so
+# none is pure).
+verification = "snapshot"
+callees = "function"
+cases = 400
+
+# ---- layouts ----
+
+# The cell D_80136EE0: the pointer to the actor array's vector, NULL in
+# generated cases.
+[[layout]]
+name = "ActorArray"
+size = 0x4
+fields = [
+  { offset = 0x0, type = "ptr", name = "vector" },
+]
+
+# The block of calls of the deferred queue (22 records of 0x20 bytes, plus
+# the 0x40 the original allocates); no function here reads it.
+[[layout]]
+name = "CallBlock"
+size = 0x2C0
+fields = []
+
+# D_80127110 and D_80127114: the pointer to the block (NULL before the
+# set-up and after the tear-down) and the count.
+[[layout]]
+name = "QueueState"
+size = 0x6
+fields = [
+  { offset = 0x0, type = "ptr", name = "calls", points_to = "CallBlock", nullable = true },
+  { offset = 0x4, type = "u8", name = "count", special = [0, 1, 21, 22, 23, 255] },
+]
+
+# The queue record a push passes to func_80800000_chbaddiesetup.
+[[layout]]
+name = "QueueRecord"
+size = 0x8
+fields = [
+  { offset = 0x0, type = "ptr", name = "calls", points_to = "CallBlock", nullable = true },
+  { offset = 0x4, type = "u8", name = "count", special = [0, 1, 21, 22, 23, 255] },
+]
+
+# The respawn pool: 12 records and the head, 0x18 bytes each, after the
+# header of four bytes. The links lie in the first two bytes of every slot;
+# every byte is random.
+[[layout]]
+name = "RespawnPool"
+size = 316
+fields = [
+  { offset = 0x0, type = "i16", name = "element_size", range = [24.0, 24.0] },
+  { offset = 0x2, type = "i16", name = "capacity", range = [13.0, 13.0] },
+]
+
+# The variable D_80136F00 that holds the pool's pointer.
+[[layout]]
+name = "RespawnPoolRef"
+size = 0x4
+fields = [
+  { offset = 0x0, type = "ptr", name = "pool", points_to = "RespawnPool" },
+]
+
+# An actor, of which the components word (+0x94) is read and written: the
+# respawn record id (bits 29..20, 0 to 12) and the bits around it.
+[[layout]]
+name = "RespawnActor"
+size = 0x9C
+fields = [
+  { offset = 0x94, type = "u32", name = "components", range = [0.0, 13631487.0], special = [0, 0x100000, 0xC00000, 0xCFFFFF, 0xC0000000, 0xC0100000, 0xC0C00000, 0xC0CFFFFF, 0x3FFFFF] },
+]
+
+# An actor with a kind: the getter at +0x10 is a callback.
+[[layout]]
+name = "KindActor"
+size = 0x9C
+fields = [
+  { offset = 0x10, type = "callback", name = "kind", callee = "kind_a.info" },
+]
+
+# The kind's descriptor, of which only the respawn table (+0x44) is read; the
+# table is an object, or NULL for a kind without one.
+[[layout]]
+name = "RespawnInfo"
+size = 0x50
+fields = [
+  { offset = 0x44, type = "ptr", name = "respawn", points_to = "RespawnEntries", nullable = true },
+]
+
+# A respawn table: five entries of an animation and the options.
+[[layout]]
+name = "RespawnEntries"
+size = 0x14
+fields = []
+
+# A node prop of the chain: the shape's bit 0 (the chain goes on through the
+# node) and the link to the next number (bits 20..10 of the word at +0x10)
+# from 0 to 5. The test sets the links.
+[[layout]]
+name = "ChainNode"
+size = 0x14
+fields = [
+  { offset = 0x6, type = "u16", name = "shape" },
+  { offset = 0x10, type = "u32", name = "links", range = [0.0, 6143.0], special = [0, 0x400] },
+]
+
+# ---- state ----
+
+[[state]]
+name = "actor_array"
+global = "D_80136EE0"
+layout = "ActorArray"
+
+[[state]]
+name = "queue"
+global = "D_80127110"
+layout = "QueueState"
+
+[[state]]
+name = "respawn_pool"
+global = "D_80136F00"
+layout = "RespawnPoolRef"
+
+# The level (gc/level.c's byte): drawn from 0 to 255, those around the
+# switch's cases first.
+[[state]]
+name = "level"
+global = "D_8012762C"
+type = "u8"
+range = [0.0, 255.0]
+special = [0, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 255]
+
+# ---- core2/1E7F4D0.c ----
+
+# One call, func_800FF62C, run for real over an empty array.
+[[function]]
+original = "func_800A5CFC"
+rust = "update_actors"
+allow = ["func_800FF62C", "func_801067C4", "func_8010682C", "vector_size", "vector_at"]
+stubs = [
+  { callee = "func_800BEC1C", returns = "i32", value = "random_bool" },
+  { callee = "func_8010D1E8" },
+  { callee = "func_800DB9B0", returns = "i32", value = "random_bool" },
+  { callee = "func_800E3980", args = [{ out = "f32[3]", range = [-1000.0, 1000.0] }] },
+  { callee = "func_8010D254", args = [{ out = "f32[3]", range = [-1000.0, 1000.0] }] },
+  { callee = "func_8010DF3C" },
+]
+
+# The address of the state block D_80127110.
+[[function]]
+original = "func_800A5D60"
+rust = "deferred_calls"
+returns = "ptr"
+
+# ---- core2/1EE06E0.c ----
+
+# The record goes back to the pool (the free list's erase runs for real) and
+# the actor forgets its id.
+[[function]]
+original = "func_80106EE0"
+rust = "RespawnRecords::release"
+allow = ["freelist_erase"]
+inputs = [
+  { name = "actor", type = "RespawnActor*" },
+]
+
+# The same through the bridge function of the manager: the actor is an actor
+# of the array.
+[[function]]
+original = "func_80106EE0"
+rust = "release_respawn"
+allow = ["freelist_erase"]
+inputs = [
+  { name = "actor", type = "RespawnActor*" },
+]
+
+# The address of the actor's record in the pool, 0 for an actor without one.
+[[function]]
+original = "func_80106F30"
+rust = "RespawnRecords::of_actor"
+returns = "ptr"
+allow = ["freelist_at"]
+inputs = [
+  { name = "actor", type = "RespawnActor*" },
+]
+
+[[function]]
+original = "func_80106F30"
+rust = "RespawnRecords::of_actor_mut"
+returns = "ptr"
+allow = ["freelist_at"]
+inputs = [
+  { name = "actor", type = "RespawnActor*" },
+]
+
+# The kind's respawn table: its address, 0 for a kind without one. The
+# getter of the kind (func_80100368 reads the actor's kind and calls it) is a
+# callback that hands out the descriptor.
+[[function]]
+original = "func_80107388"
+rust = "respawn_table"
+returns = "ptr"
+allow = ["func_80100368"]
+inputs = [
+  { name = "actor", type = "KindActor*" },
+]
+stubs = [
+  { callee = "kind_a.info", callback = true, returns = "ptr", object = "RespawnInfo*" },
+]
+
+# The wait of the current level.
+[[function]]
+original = "func_80107A80"
+rust = "respawn_delay"
+returns = "f32"
+
+# ---- core2/1EE1510.c ----
+
+# The end of a chain of node props from the node of a placement number.
+[[function]]
+original = "func_80108CF4"
+rust = "linked_end_node"
+returns = "ptr"
+inputs = [
+  { name = "placement", type = "i32", range = [0.0, 5.0], special = [0, 1, 5] },
+]
+stubs = [
+  { callee = "_gccubesearch_entrypoint_17", args = ["i32", "ptr"], returns = "ptr", object = { type = "ChainNode*", per_arg = 0, count = 6, nullable = true } },
+]
+
+# ---- overlays/ch/bad/diesetup.c ----
+
+# Whether a call can be queued: the block exists and the count is not 22.
+[[function]]
+original = "func_80800000_chbaddiesetup"
+rust = "DeferredCalls::has_room"
+returns = "i32"
+inputs = [
+  { name = "queue", type = "QueueRecord*" },
+]

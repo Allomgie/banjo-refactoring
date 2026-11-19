@@ -6,8 +6,19 @@
 //! the lighting and path options, `reset_options`) and the byte conversions
 //! are the unit's.
 //!
+//! **Step K0-g2 ports** `gspropmarker_entrypoint_3` ([`NodeProp::scale`]),
+//! `gspropctrl_entrypoint_9` (`short_to_int`) and the byte conversions
+//! ([`NodeProp::from_bytes`], [`NodeProp::to_bytes`]: the only place with the
+//! node's offsets, R-4.8). The other views and lookups are the unit's rest.
+//!
 //! A node's packed words keep their bits (O3); a view reads or writes its bits
 //! and a setter keeps the others.
+//!
+//! - **\[E\]** `gspropctrl_entrypoint_9` is the computation of `func_800EE8CC`
+//!   (`bt_core::math::vec3::short_to_int`), which carries the alias (F102).
+//! - **\[E\]** The original's scale is the parameter's low 23 bits as a float
+//!   times 0.01, and 1.0 for 0. A 23-bit number is exact in `f32`, so the
+//!   conversion rounds nothing.
 
 use bt_core::math::vec3::ShortVec3;
 
@@ -156,6 +167,56 @@ pub struct NodeProp {
     pub links: NodeLinks,
 }
 
+/// The size of a node prop in bytes.
+const SIZE: usize = 0x14;
+
+impl NodeProp {
+    /// A node prop from its 0x14 bytes, big-endian as the original lays them
+    /// out.
+    pub fn from_bytes(bytes: &[u8; SIZE]) -> NodeProp {
+        let half = |at: usize| u16::from_be_bytes([bytes[at], bytes[at + 1]]);
+        let word = |at: usize| {
+            u32::from_be_bytes([bytes[at], bytes[at + 1], bytes[at + 2], bytes[at + 3]])
+        };
+        NodeProp {
+            position: ShortVec3 {
+                x: half(0) as i16,
+                y: half(2) as i16,
+                z: half(4) as i16,
+            },
+            shape: NodeShape(half(6)),
+            id: half(8),
+            trigger: bytes[0xA],
+            reserved: bytes[0xB],
+            parameter: NodeParameter(word(0xC)),
+            links: NodeLinks(word(0x10)),
+        }
+    }
+
+    /// The node prop's 0x14 bytes ([`from_bytes`](Self::from_bytes) back).
+    pub fn to_bytes(&self) -> [u8; SIZE] {
+        let mut bytes = [0; SIZE];
+        bytes[0..2].copy_from_slice(&self.position.x.to_be_bytes());
+        bytes[2..4].copy_from_slice(&self.position.y.to_be_bytes());
+        bytes[4..6].copy_from_slice(&self.position.z.to_be_bytes());
+        bytes[6..8].copy_from_slice(&self.shape.0.to_be_bytes());
+        bytes[8..0xA].copy_from_slice(&self.id.to_be_bytes());
+        bytes[0xA] = self.trigger;
+        bytes[0xB] = self.reserved;
+        bytes[0xC..0x10].copy_from_slice(&self.parameter.0.to_be_bytes());
+        bytes[0x10..0x14].copy_from_slice(&self.links.0.to_be_bytes());
+        bytes
+    }
+
+    /// The scale of the actor the node spawns: the parameter's low part over
+    /// a hundred, 1.0 where it is 0.
+    #[doc(alias = "gspropmarker_entrypoint_3")]
+    pub fn scale(&self) -> f32 {
+        let low = self.parameter.low();
+        if low != 0 { low as f32 * 0.01 } else { 1.0 }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -243,5 +304,46 @@ mod tests {
         let mut links = NodeLinks(u32::MAX);
         links.set_is_end(false);
         assert_eq!(links.0, !(1u32 << 8));
+    }
+
+    #[test]
+    fn a_node_is_its_twenty_bytes() {
+        let node = NodeProp {
+            position: ShortVec3::new(-2, 3, -32768),
+            shape: NodeShape(0xA55B),
+            id: 0x1234,
+            trigger: 0x56,
+            reserved: 0x78,
+            parameter: NodeParameter(0x9ABC_DEF0),
+            links: NodeLinks(0x0F1E_2D3C),
+        };
+        let bytes = node.to_bytes();
+        assert_eq!(bytes[0..2], [0xFF, 0xFE], "x, big-endian");
+        assert_eq!(bytes[2..4], [0x00, 0x03]);
+        assert_eq!(bytes[4..6], [0x80, 0x00]);
+        assert_eq!(bytes[6..8], [0xA5, 0x5B]);
+        assert_eq!(bytes[8..0xA], [0x12, 0x34]);
+        assert_eq!(bytes[0xA..0xC], [0x56, 0x78]);
+        assert_eq!(bytes[0xC..0x10], [0x9A, 0xBC, 0xDE, 0xF0]);
+        assert_eq!(bytes[0x10..0x14], [0x0F, 0x1E, 0x2D, 0x3C]);
+        assert_eq!(NodeProp::from_bytes(&bytes), node);
+        assert_eq!(NodeProp::default().to_bytes(), [0; 0x14]);
+    }
+
+    #[test]
+    fn the_scale_is_the_low_part_over_a_hundred() {
+        let scale = |parameter: u32| {
+            NodeProp {
+                parameter: NodeParameter(parameter),
+                ..NodeProp::default()
+            }
+            .scale()
+        };
+        assert_eq!(scale(0), 1.0);
+        assert_eq!(scale(0xFF80_0000), 1.0, "the high part is not the scale");
+        assert_eq!(scale(1), 0.01);
+        assert_eq!(scale(100), 100.0 * 0.01);
+        assert_eq!(scale(0x7F_FFFF), 8_388_607.0 * 0.01);
+        assert_eq!(scale(0xFFFF_FFFF), 8_388_607.0 * 0.01);
     }
 }

@@ -2655,9 +2655,8 @@ evidence = "Calls _chbaddieDll_entrypoint_0..3, _gccollectDll_entrypoint_4, _sub
 merge_with = []
 rust_notes = "Global heap block + global u8 flags D_80127114/D_80127115 -> fields of a World/ActorPopulation struct. Defrag disappears. Overlay entrypoints become direct calls once the ch/gc/su overlays are ported."
 open_questions = "What chbaddie stores (baddie respawn/kill state across maps?) is not visible because the chbaddie overlay is undecompiled; func_800A5C28 has no decompiled caller."
-status = "planned"
+status = "in_progress"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::actors::framework"
@@ -4947,9 +4946,8 @@ evidence = "func_800E9728 creates func_800B42FC(0x14,10) and func_800B42FC(0xC,1
 merge_with = ["core2/1E96E60.c"]
 rust_notes = "Props are bitfield-packed u32 words (position s16x3, yaw/scale u8, actor/model/sprite flags, marker pointer). Define typed enums (Prop::Actor(MarkerId) | Prop::Model{..} | Prop::Sprite{..}) and keep a Vec<Prop> per cube, or one Vec with ranges. The pointer fix-ups after VLA growth (func_800BE4C4, func_800E9CF4) and defrag (func_800E9DF8) disappear when markers refer to props by index. Several K&R functions (func_800E9898, func_800E9D68, func_800E9E88) only forward return values."
 open_questions = "The props are owned by the cube grid, so bt_game::world::spatial is a valid alternative; I chose actors::framework because the taxonomy lists props there and the main consumers are actor/marker code. Which game state func_800EA09C()==1 is (it skips the actor update)."
-status = "planned"
+status = "in_progress"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::actors::framework"
@@ -5808,9 +5806,8 @@ evidence = "Pool lifecycle (freelist_new(0x18,0xC)/free/defrag) is called from t
 merge_with = ["core2/1ED8C80.c"]
 rust_notes = "The freelist and the 10-bit index in the actor bitfield become an Option<RespawnState> on the actor (or a slotmap keyed by actor id). The 5-state s16 becomes an enum. Global state (pool, D_80136F10 multiplier) moves into the actor-world struct. The level-to-delay switch is a pure lookup table. The fixed 20-entry stack array of volume points becomes a SmallVec. The transitions call fade/audio overlay entry points through the overlay table (_subaddiefade_entrypoint_*); in Rust these become direct calls to the sub-baddie behaviour modules."
 open_questions = "The exact meaning of states 1 and 2 (1 plays a sound and fades, 2 waits for fade completion) and of the prop-0x4F0 multiplier (D_80136F10, getter func_80107C00 has no known caller in this checkout). Whether respawn is used only by enemies (all the overlay helpers are subaddie*) or by any actor with ActorInfo+0x44 set."
-status = "planned"
+status = "in_progress"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::actors::framework"
@@ -5852,9 +5849,8 @@ evidence = "func_80107C2C calls func_80106668 (actor slot alloc in 1EDFED0), fun
 merge_with = ["core2/1ED8C80.c", "core2/1EDFED0.c"]
 rust_notes = "The flag-translation block maps one descriptor bitset to many actor bitfields; model it as a typed ActorInfoFlags (bitflags) and actor flag structs, and avoid hand-shifted bitfields. The spawn callback at ActorInfo+0x38, and the 'info getter' function pointer stored in the marker (+0x8, default func_80107C20), become trait methods or an enum registry of actor kinds. Overlay entry points (_gemarkersDll, _chbaddiesetup, _glsplinefind) become direct calls. func_8010856C and func_80108A8C pass floats reinterpreted as s32 through varargs-style callbacks; Rust uses typed closures."
 open_questions = "The meaning of the 2-bit field at actor+0x7B (f7B, set from flags 0x10000000/0x20000000/0x2000 or from placement node bits) and of the flag at +0x96; it looks like a draw-layer or 'sticky/ride' mode but is not confirmed. func_80108B44/func_80108B8C send events 0x3D/0x59 to actors matching a placement id (switch/trigger fan-out)."
-status = "planned"
+status = "in_progress"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::actors::framework"

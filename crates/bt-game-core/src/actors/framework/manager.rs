@@ -50,6 +50,7 @@ use super::array::{ActorCursor, ActorIndex, Actors};
 use super::kind::{ActorId, KindFlag, actor_info};
 use super::markers::{MarkerId, free as free_marker};
 use super::messages::{Message, broadcast, send_message};
+use super::respawn::release_respawn;
 use super::world::{
     ActorWorld, CameraWorld, CutsceneWorld, EngineWorld, Framework, MeshFxWorld, PathWorld,
     PendingFramework, SceneWorld, SpatialWorld,
@@ -135,7 +136,7 @@ where
     world.release_animation(actor);
     world.stop_loop_sound(actor);
     world.release_floor(actor);
-    world.release_respawn(actor);
+    release_respawn(world.framework_mut(), actor);
     let data = world.actors_mut().get_mut(actor);
     for slot in 0..data.local_data.len() {
         data.resize_local_data(slot, 0);
@@ -184,6 +185,7 @@ where
 
 /// The update of each frame (see the module's documentation).
 #[doc(alias = "func_800FF62C")]
+#[doc(alias = "func_800A5CFC")]
 pub fn update<W>(world: &mut W)
 where
     W: ActorWorld + PendingFramework + SceneWorld + CutsceneWorld + CameraWorld + MeshFxWorld,
@@ -655,8 +657,7 @@ mod tests {
             release_floor_record,
             release_animation,
             stop_loop_sound,
-            release_floor,
-            release_respawn
+            release_floor
         );
         fn player_sense_position(&mut self) -> Vec3 {
             Vec3::default()

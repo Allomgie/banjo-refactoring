@@ -1107,8 +1107,7 @@ mod tests {
             release_floor_record,
             release_animation,
             stop_loop_sound,
-            release_floor,
-            release_respawn
+            release_floor
         );
         fn player_sense_position(&mut self) -> Vec3 {
             unreachable!("player_sense_position")

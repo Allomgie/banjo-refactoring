@@ -1,0 +1,65 @@
+# Harness specification for bt_game_core::actors::framework::registry
+# (docs/VERIFICATION.md §4).
+#
+# The registry of kinds of overlays/ge/markersDll.c (decomp dd255b2): the
+# lookup of an actor id in D_80800090_gemarkersDll, a table of getters that
+# starts at the first id 0xB6 and ends before 0x546 (0x490 entries, some
+# NULL). Only gemarkersDll_entrypoint_0 is compared here;
+# gemarkersDll_entrypoint_1 (an entrance number to its marker id) belongs
+# to world::transit (Q-g2-31).
+#
+# The table is initialised data of the overlay (ROM content, R-1.10): its
+# entries are the addresses of the kinds' getters, which the port holds as
+# the kind's place in the registry of bt_game (KindRef, O14). The
+# specification does not use the game's table. It writes the table as a
+# state block of 0x490 words drawn from 0 to 0xFFFF (0 is a NULL entry, as in
+# the game), the adapter reads each non-zero word w as the kind `KindRef(w)`
+# and a zero word as no kind, and the function's result is compared as the
+# word of the entry (the adapter turns `Some(KindRef(w))` back into w and
+# `None` into 0). So the comparison covers the range check, the table's
+# base and its indexing, not the table's content (wave 5 compares the
+# lookup against the registry that bt_game builds, once the kinds exist).
+#
+# The id is an int in the original; the port takes the 16-bit ActorId
+# (Q-g2-30), so the ids drawn are 0 to 0xFFFF: the range check's both ends
+# and the ids around them are special values.
+
+module = "bt_game_core::actors::framework::registry"
+tu = "overlays/ge/markersDll.c"
+overlay = "gemarkersDll"
+# The function reads the table and nothing else (R-6.5): snapshot, confirmed
+# (the table is a state block of the case; the function does not write it).
+verification = "snapshot"
+callees = "function"
+cases = 600
+
+# ---- layouts ----
+
+# The table D_80800090_gemarkersDll: one word per actor id from 0xB6 to 0x545.
+[[layout]]
+name = "KindTable"
+size = 0x1240
+fields = [
+  { offset = 0x0, type = "u32[1168]", name = "entries", range = [0.0, 65535.0], special = [0, 1, 0xFFFF] },
+]
+
+# ---- state ----
+
+[[state]]
+name = "kinds"
+global = "D_80800090_gemarkersDll"
+layout = "KindTable"
+
+# ---- functions ----
+
+# The lookup: NULL below the first id and from the end id on, the table's
+# entry inside. The ids around both ends are special; every other id is drawn
+# from the whole 16-bit range.
+[[function]]
+original = "gemarkersDll_entrypoint_0"
+rust = "KindRegistry::kind_of"
+returns = "u32"
+inputs = [
+  { name = "id", type = "i32", range = [0.0, 65535.0], special = [0, 1, 0xB5, 0xB6, 0xB7, 0x545, 0x546, 0x547, 0xFFFF, 0x7FFF, 0x8000, 0x100] },
+]
+notes = "The id is the 16-bit ActorId in the port (Q-g2-30): the original's results for ids outside 0 to 0xFFFF are not compared."

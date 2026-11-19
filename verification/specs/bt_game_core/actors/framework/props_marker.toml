@@ -1,0 +1,37 @@
+# Harness specification for bt_game_core::actors::framework::props, the
+# overlay gspropmarker (docs/VERIFICATION.md §4).
+#
+# Step K0-g2 of wave 4a compares gspropmarker_entrypoint_3
+# (overlays/gs/propmarker.c) as `NodeProp::scale`: the scale of the actor a
+# node spawns, the parameter word's low 23 bits over a hundred, 1.0 for 0.
+# It reads one word of the node (+0xC) and nothing else; it is in its own
+# specification because a specification loads one overlay (props.toml has
+# gspropctrl). The rest porter extends this file with the overlay's other
+# functions.
+
+module = "bt_game_core::actors::framework::props"
+tu = "overlays/gs/propmarker.c"
+overlay = "gspropmarker"
+# The function reads a node's words (R-6.5): snapshot, confirmed.
+verification = "snapshot"
+callees = "function"
+cases = 400
+
+# A node prop of which only the parameter word (+0xC) is read.
+[[layout]]
+name = "NodeParameterWord"
+size = 0x14
+fields = [
+  { offset = 0xC, type = "u32", name = "parameter", special = [0, 1, 99, 100, 0x7FFFFF, 0x800000, 0x800001, 0xFF800000, 0xFFFFFFFF] },
+]
+
+# ---- overlays/gs/propmarker.c ----
+
+# The scale: the parameter's low 23 bits over a hundred, 1.0 for 0.
+[[function]]
+original = "gspropmarker_entrypoint_3"
+rust = "NodeProp::scale"
+returns = "f32"
+inputs = [
+  { name = "prop", type = "NodeParameterWord*" },
+]
