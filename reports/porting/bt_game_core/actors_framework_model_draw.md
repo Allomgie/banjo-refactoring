@@ -150,3 +150,52 @@ Jobs `w5-0005` (141 mutants over `resources.rs`, `model.rs`, `model_draw.rs`; `w
 
 ### Fragments
 `integration/mapping.toml` (both TUs' notes), `integration/deviations.md` (one row), `integration/lib_rs.txt` (adds the helper `actors_framework_k1c2_resources`, no registry entry; the adapter `actors_framework_model_draw` exposes `SPEC` and `candidate`). No `deferred.toml`, `types.toml`, `decomp_notes.md` (no new catalogue type; the DrawMode/Resource traits are traits).
+
+
+## Step K1-c2c (wave 4a): the two gaps of K1-c2b's oracle
+
+The author's rule (2026-11-19): a clean port comes first, so the two gaps K1-c2b left in the oracle of `model_draw` are closed. No function of the port is new or changed.
+
+### New entries and cases
+
+| Specification | Original | Rust | Cases | Traps | Mismatches | What the entry adds |
+|---|---|---|---|---|---|---|
+| `model_draw_resources.toml` | `func_80103508` | `acquire_resources` | 400 | 6 | 0 | a kind with an animation table (descriptor `ActorInfoAT`, 16 entries, the kind state names one): an actor that starts animated gets its controller from the table's entry (the animation pool takes a slot or grows, the pose cache grows) |
+| `model_draw_resources.toml` | `func_80103140` | `set_model` | 400 | 16 | 0 | as above: an actor that had resources releases its controller and makes a new one |
+| `model_draw_resources.toml` | `func_801032B0` | `set_model_keeping_animation` | 400 | 13 | 0 | as above: the controller handle is cleared for `set_model`, the new model makes a new controller, which the function releases before it puts the saved handle back (**k105**) |
+| `model_draw_pre_draw.toml` | `func_801015D0` | `standard_pre_draw` | 400 | 2 | 0 | an actor with an expression in five of six cases (a handle of the table of movable blocks `D_8007BF10`, read by `func_8001B798` for real), the block with or without a joint part and a morph part, with or without a look: the order of `apply_look_at` and `apply_morph` among the other calls is compared (**k139, k140**) |
+
+The resource specification gains the state word `primary_seed` (the entry flags 0x800 and 0x400 draw random numbers) and the layouts `ActorInfoAT`, `KindTable`; the pre-draw specification gains `ModelTable` (the overlay's model table, as in `expression_calls.toml`), `HandleTable`, `ExprBlock` and the states `models`, `handles`, and loads the overlays `suexpressjoint` and `suexpressmorph` as well. In the second pre-draw entry the look-at's bone overrides (`func_800E0AFC`, `func_800E0B8C`, `func_800E0C20`, ...) are seen in 47 of 400 cases, the morph (`_dbmorph_entrypoint_3`) in 47 and the transformed vertices (`_dbmorph_entrypoint_4`) in 11.
+
+**Mismatches: none; no change to the port.** The first runs differed only through the adapter, each of which the oracle showed on its own case:
+
+- the real callees of the table-driven start must be `allow`ed (the controller's functions, `func_80102190` (the freeze), the random number `func_800DC0C0` and `func_800DC298`);
+- the original hands a new controller the callback argument and span flag of the slot's old bytes, and a controller released within the call stays in its slot with the link of the free chain over its first two bytes; the port drops it. The resource world's `PoolShadow` looks at the pool every time the framework asks for it (`animations_mut`) and keeps the last bytes of each slot, tells a taken slot by the move of the chain's head and a released one by a `None` at the end, and lays the pool's block out as the original leaves it; a pool that grew is a new block (`heap_alloc`, `heap_free` of the old one);
+- the pose cache grows in the claim of the new controller's second pose slot; the **old block keeps the entries as they were then** (the release after it is in the new block): `render_animation::finish_grown_pool` (new, beside `finish_pool`, which is unchanged) writes the old entries the world saw when it first saw the longer cache. This was the first and only difference in `set_model_keeping_animation` (`e1.used` 1 against 0);
+- the heap's order: the animation pool grows before the pose cache before the floor pool, as the original does it;
+- the expression's block is held by the actor in the port: the adapter copies it from the object the handle table names and back (`with_world`); a `ptr` of the second entry's `func_80100A74` stub is a 32-byte object (the morph sets a byte at +0x17).
+
+### Deviations from the plan
+None.
+
+### C lookups
+| Function | Kind | What it showed |
+|---|---|---|
+| `func_80104328`, `func_801042D8`, `func_8008B5E8`, `func_8008C0D8`, `func_8008B954`, `func_8008B8E0` | mismatch (`e1.used`) | the release frees the controller's pose slots (the third only for mode 1) by their entries; the claim marks the entry and resets its ttl. Both sides do the same, the difference was the old block of the grown pose cache (above) |
+| `func_8001B798`, `func_80100094`, `suexpression_entrypoint_20`, `_19`, `_11` | plan clear | the block is `D_8007BF10[handle]`'s first word; the pre-draw asks for it once (entry 20) and hands it to 19 and 11 |
+
+### Narrowed domains and assumptions
+- **\[A\]** The entries with a table keep the head of the animation pool's free chain from linking to itself and the actor's controller handle from being the head (a release then makes a self-link, after which the adapter cannot tell the next take by the move of the head). The population code of the oracle test sets such a case to another.
+- **\[A\]** The table's 16 entries are indexed by the kind state (kept below 16); the animation table by message (presentation bit 19) is off, as before.
+- **\[A\]** The expression's slot handle is 1 to 3 (the table of movable blocks has 4 entries; the third has no block in a quarter of the cases, where the original gets NULL and goes on without an expression); the morph part's preset is one of the 17 (another is the glitch `expression_morph.toml` documents), the model table of the overlay is random rows.
+- The look-at, the joint pose and the morph are compared against the original on their own in `expression*.toml`; here only their place and their effects on the stub log are new.
+- The comparison is by the order of the stub log, so a swap of the look-at or the morph with a neighbour that makes stub calls is seen; the three mutants of the job below remove the calls (the brief's mutants).
+
+### Mutation check
+Job `w3-0001` (3 mutants, one per gap, `workers/w3/mut/w3-0001/result.md`; the job file `scripts/mutants.toml` is rebuilt from K1-c2b's report): **3 caught**. k105 (`set_model_keeping_animation` without the release of the new controller): 36 of 400 cases differ; k139 (`standard_pre_draw` without `apply_look_at`): 56; k140 (without `apply_morph`): 77. No survivor, no build error. The final tree (after the report was written) was checked by the one-mutant re-run of k105, ticket `w3-0002` (`workers/w3/mut/w3-0002/result.md`), whose result is not stale. `gate_full.sh 3 --no-stamp`: GREEN (381 of 381 tests).
+
+### Counts
+About 30 runs of the oracle test (12 to 35 seconds each), one run of the port's gate, one of the runner's, one of the whole suite (`gate_full.sh 3 --no-stamp`), two mutation jobs (the second is the one-mutant re-run on the final tree).
+
+### Fragments
+`integration/mapping.toml` (the notes of both TUs). No `deferred.toml`, `types.toml`, `deviations.md`, `decomp_notes.md`, `lib_rs.txt` (no new module, no new finding).
