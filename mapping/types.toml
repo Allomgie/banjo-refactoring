@@ -20564,3 +20564,18 @@ globals = ["src/core2/1EF2F50.c:D_80135490"]
 source = "decomp"
 confidence = "medium"
 summary = "A slot of the party's roster (D_80135490, eight entries): the original's int; -1 is no player (Q-4a-7)."
+
+# Step K0-g3 of wave 4a (g3 plans): the one catalogue entry the step's
+# functions need that step K0-D left out. `CustomHitsRef` is the place of a
+# custom-hit table in the registry of `bt_game` (O14); the original's marker
+# holds the table's address at +0x0C.
+
+[[type]]
+name = "CustomHitsRef"
+module = "bt_game::actors::framework::kit::custom_hits"
+kind = "newtype"
+size = 0x4
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The table behind a marker's +0x0C (su/baddie/customhits.c): its non-zero place in the registry of custom-hit tables (O14). The marker holds Option<CustomHitsRef>; the original's 0 is None. CustomHitsRef::MODEL is the kit's own table (D_80800350_subaddiecustomhits)."

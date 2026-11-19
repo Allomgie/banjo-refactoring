@@ -1,0 +1,61 @@
+# Harness specification for bt_game_core::actors::framework::navigation
+# (docs/VERIFICATION.md §4).
+#
+# The kit's territory helpers of su/baddie/Dll.c (g3/navigation.md), an
+# overlay. Step K0-g3 of wave 4a ports 1 of the plan's 48 functions, the
+# level-0 core: subaddieDll_entrypoint_2 (kit::util::assign_territory_at),
+# which gives an actor the territory group and volume that hold a point.
+#
+# The actor's territory word (+0x70) holds the group plus one in bits 31..25
+# and the volume plus one in bits 9..4. The group is stored, then read back
+# from the seven bits (a result of 127 stores 0 and counts as none; one above
+# wraps), and the volume query gets the group read back. The two queries are
+# 4b's `world::spatial` and are stubs here: func_800CBC3C (the first group
+# with a volume that holds the point) and func_800CC338 (the volume of a
+# group that holds it, trying one first). The oracle test draws their special
+# results (-1, 0, 62, 63, 64, 126, 127, 128, 200).
+#
+# Verification kind: snapshot (R-6.5): the function reads and writes the
+# actor's territory word; confirmed.
+
+module = "bt_game_core::actors::framework::navigation"
+tu = "overlays/su/baddie/Dll.c"
+overlay = "subaddieDll"
+verification = "snapshot"
+callees = "tu"
+cases = 500
+
+# ---- layouts ----
+
+# An actor: only its territory word (+0x70) is read and written.
+[[layout]]
+name = "TerritoryActor"
+size = 0x74
+fields = [
+  { offset = 0x70, type = "u32", name = "territory", special = [0, 0xFFFFFFFF, 0xFE000000, 0x01FFFFFF, 0x3F0, 0xFFFFFC0F, 0x2000000, 0x10] },
+]
+
+# A point (the pointer the queries get).
+[[layout]]
+name = "Point"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "f32[3]", name = "coordinates", range = [-1000.0, 1000.0] },
+]
+
+# ---- functions ----
+
+# Returns 0 and leaves the volume alone when no group holds the point (the
+# stored group reads back as 0), else sets the volume and returns 1.
+[[function]]
+original = "subaddieDll_entrypoint_2"
+rust = "assign_territory_at"
+returns = "i32"
+inputs = [
+  { name = "actor", type = "TerritoryActor*" },
+  { name = "point", type = "Point*" },
+]
+stubs = [
+  { callee = "func_800CBC3C", args = ["ptr"], returns = "i32", value = "random" },
+  { callee = "func_800CC338", args = ["ptr", "i32", "i32"], returns = "i32", value = "random" },
+]

@@ -79,6 +79,9 @@ macro_rules! unreached_engine_world {
     };
 }
 
+// No unit-test world leaves the zone queries unreached since step K0-g3 ported
+// `kit::zone`, which calls them; the macro stays for the worlds that will.
+#[allow(unused_macros)]
 macro_rules! unreached_scene_world {
     ($who:literal) => {
         #[allow(unused_variables)]

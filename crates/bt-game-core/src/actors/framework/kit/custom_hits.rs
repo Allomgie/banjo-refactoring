@@ -7,8 +7,25 @@
 //! ([`CustomHitsRef`], O14); the world hands the table out as a
 //! [`CustomHits`] value through `HandlerWorld::custom_hits`, as it does the
 //! collision handlers (INTERFACE §15, P4-01).
+//!
+//! **Step K0-g3 ports the first two entry points of the TU:**
+//! [`use_custom_hits`] (`subaddiecustomhits_entrypoint_0`: an actor uses a
+//! table of custom hits) and [`custom_hits_table`]
+//! (`subaddiecustomhits_entrypoint_1`: the kit's own table). The hit test and
+//! the sphere queries (entry points 2 to 5) are K1 and the plan's rest.
+//!
+//! **Equivalence decisions.**
+//!
+//! - The original stores the word it is given at the marker's +0x0C; every
+//!   caller passes a table, so the port takes a [`CustomHitsRef`] (non-zero by
+//!   its type, Q-g3-25, accepted).
+//! - The table the kit hands out (`D_80800350_subaddiecustomhits`, a table of
+//!   hooks) is [`CustomHitsRef::MODEL`]; the adapter maps it to the table's
+//!   address.
 
+use crate::actors::framework::array::ActorIndex;
 use crate::actors::framework::markers::MarkerId;
+use crate::actors::framework::world::ActorWorld;
 use crate::world::spatial::{SurfaceFlags, TriangleHit};
 use bt_core::math::vec3::Vec3;
 use std::num::NonZeroU16;
@@ -85,6 +102,38 @@ impl<W> Default for CustomHits<W> {
     }
 }
 
+/// Marks the actor as using a table of custom hits: the table goes into its
+/// marker, and the actor's behaviour word says the hits are set up (bit 31).
+///
+/// # Panics
+///
+/// If the actor has no marker (the original reads through the NULL pointer;
+/// \[A\] every actor of the kit's kinds has one).
+#[doc(alias = "subaddiecustomhits_entrypoint_0")]
+pub fn use_custom_hits<W: ActorWorld>(world: &mut W, actor: ActorIndex, hits: CustomHitsRef) {
+    let marker = world
+        .actors()
+        .get(actor)
+        .marker
+        .expect("kit::custom_hits::use_custom_hits: the actor has no marker");
+    world
+        .markers_mut()
+        .get_mut(marker)
+        .set_custom_hits(Some(hits));
+    world
+        .actors_mut()
+        .get_mut(actor)
+        .behaviour
+        .set_hits_set_up(true);
+}
+
+/// The kit's own table of custom hits: the hit test against the model's hit
+/// volumes.
+#[doc(alias = "subaddiecustomhits_entrypoint_1")]
+pub fn custom_hits_table() -> CustomHitsRef {
+    CustomHitsRef::MODEL
+}
+
 /// The last hit of the model test (`D_80124400`, handed out by
 /// `func_80104124`): a one-entry cache.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -115,6 +164,50 @@ impl Default for CustomHitCache {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::actors::framework::array::{Actor, Actors};
+    use crate::actors::framework::kind::{ActorId, ActorInfo, KindRef};
+    use crate::actors::framework::world::Framework;
+
+    #[derive(Default)]
+    struct Hits(Framework);
+
+    impl ActorWorld for Hits {
+        fn framework(&self) -> &Framework {
+            &self.0
+        }
+        fn framework_mut(&mut self) -> &mut Framework {
+            &mut self.0
+        }
+        fn kind_info(&mut self, _: KindRef) -> &ActorInfo<Self> {
+            unreachable!("the custom hits ask no kind")
+        }
+        fn kind_of(&mut self, _: ActorId) -> Option<KindRef> {
+            unreachable!("the custom hits ask no kind")
+        }
+    }
+
+    #[test]
+    fn an_actor_that_uses_custom_hits_hands_the_table_to_its_marker_and_sets_bit_31() {
+        let mut world = Hits::default();
+        world.0.actors = Actors::from_actors(vec![Actor {
+            marker: Some(MarkerId(9)),
+            ..Actor::default()
+        }]);
+        world.0.actors.get_mut(ActorIndex(0)).behaviour.0 = 0x0000_1234;
+        let table = CustomHitsRef(NonZeroU16::new(0x77).unwrap());
+        use_custom_hits(&mut world, ActorIndex(0), table);
+        assert_eq!(world.0.markers.get(MarkerId(9)).custom_hits, Some(table));
+        assert_eq!(world.0.actors.get(ActorIndex(0)).behaviour.0, 0x8000_1234);
+        assert_eq!(custom_hits_table(), CustomHitsRef::MODEL);
+    }
+
+    #[test]
+    #[should_panic(expected = "the actor has no marker")]
+    fn an_actor_without_a_marker_cannot_use_custom_hits() {
+        let mut world = Hits::default();
+        world.0.actors = Actors::from_actors(vec![Actor::default()]);
+        use_custom_hits(&mut world, ActorIndex(0), CustomHitsRef::MODEL);
+    }
 
     #[test]
     fn the_cache_starts_with_a_number_no_marker_has() {

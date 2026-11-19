@@ -48,12 +48,14 @@
 
 use super::array::{ActorCursor, ActorIndex, Actors};
 use super::kind::{ActorId, KindFlag, actor_info};
+use super::kit::zone::refresh_environment_zone;
 use super::markers::{MarkerId, free as free_marker};
 use super::messages::{Message, broadcast, send_message};
+use super::player_sense::refresh_player_sense;
 use super::respawn::release_respawn;
 use super::world::{
     ActorWorld, CameraWorld, CutsceneWorld, EngineWorld, Framework, MeshFxWorld, PathWorld,
-    PendingFramework, SceneWorld, SpatialWorld,
+    PendingFramework, PlayerWorld, SceneWorld, SpatialWorld,
 };
 use bt_core::math::geometry::is_point_in_sphere;
 use bt_core::math::vec3::Vec3;
@@ -188,14 +190,20 @@ where
 #[doc(alias = "func_800A5CFC")]
 pub fn update<W>(world: &mut W)
 where
-    W: ActorWorld + PendingFramework + SceneWorld + CutsceneWorld + CameraWorld + MeshFxWorld,
+    W: ActorWorld
+        + PendingFramework
+        + SceneWorld
+        + CutsceneWorld
+        + CameraWorld
+        + MeshFxWorld
+        + PlayerWorld,
 {
     let zones = world.map_has_zones();
-    world.refresh_player_sense();
+    refresh_player_sense(world);
     let reference = if world.in_cutscene() {
         world.camera_position()
     } else {
-        world.player_sense_position()
+        world.framework().player_sense.position()
     };
     let mut cursor = ActorCursor::default();
     let mut next = world.actors().last(&mut cursor);
@@ -219,7 +227,7 @@ fn update_actor<W>(
     reference: &Vec3,
     zones: bool,
 ) where
-    W: ActorWorld + PendingFramework + MeshFxWorld,
+    W: ActorWorld + PendingFramework + MeshFxWorld + SceneWorld,
 {
     if world.actors().get(index).behaviour.alternative_update() {
         if is_active(world, index, reference) {
@@ -266,7 +274,7 @@ fn update_actor<W>(
         }
         world.sync_marker(index);
         if zones {
-            world.refresh_environment_zone(index);
+            refresh_environment_zone(world, index);
         }
     } else {
         let marker = marker.expect("an actor with a fixed marker has a marker");
@@ -480,9 +488,9 @@ pub fn run_first_update<W: ActorWorld + PendingFramework>(world: &mut W, actor: 
 #[doc(alias = "func_801001D8")]
 pub fn run_first_updates<W>(world: &mut W)
 where
-    W: ActorWorld + PendingFramework + PathWorld + SpatialWorld,
+    W: ActorWorld + PendingFramework + PathWorld + SpatialWorld + PlayerWorld,
 {
-    world.refresh_player_sense();
+    refresh_player_sense(world);
     let mut cursor = ActorCursor::default();
     let mut next = world.actors().last(&mut cursor);
     while let Some(index) = next {
@@ -499,7 +507,7 @@ where
 #[doc(alias = "func_801002C0")]
 pub fn settle_actors<W>(world: &mut W)
 where
-    W: ActorWorld + PendingFramework + PathWorld + SpatialWorld,
+    W: ActorWorld + PendingFramework + PathWorld + SpatialWorld + PlayerWorld,
 {
     run_first_updates(world);
     world.auto_spawn();
@@ -546,6 +554,7 @@ mod tests {
     use crate::actors::framework::kind::{ActorInfo, KindRef};
     use crate::actors::framework::props::{CubeProp, CubePropRef};
     use crate::actors::framework::world::CubeRef;
+    use crate::actors::player::PlayerSlot;
     use bt_core::math::vec3::IntVec3;
 
     /// A world that logs every up-call. Kind 0's update marks its actor for
@@ -587,9 +596,40 @@ mod tests {
     }
 
     impl SceneWorld for TestWorld {
-        unreached_scene_world!("the unit-test world of manager");
         fn map_has_zones(&mut self) -> bool {
             true
+        }
+        fn environment_zone_at(&mut self, _: &Vec3, previous: u8) -> u8 {
+            self.log.push(format!("environment_zone_at {previous}"));
+            previous
+        }
+        fn environment_zone_flag(&mut self, _: u8) -> u8 {
+            unreachable!("the manager asks no zone flag")
+        }
+    }
+
+    impl PlayerWorld for TestWorld {
+        fn main_player(&mut self) -> PlayerSlot {
+            unreachable!("the manager asks no slot")
+        }
+        fn player_position(&mut self) -> Vec3 {
+            self.log.push("player_position".to_string());
+            Vec3::default()
+        }
+        fn player_position_of(&mut self, _: PlayerSlot) -> Vec3 {
+            unreachable!("the manager asks no slot")
+        }
+        fn main_player_present(&mut self) -> i32 {
+            1
+        }
+        fn main_player_noticeable(&mut self) -> i32 {
+            1
+        }
+        fn main_player_transformation(&mut self) -> i32 {
+            1
+        }
+        fn main_player_movement_class(&mut self) -> i32 {
+            1
         }
     }
 
@@ -635,8 +675,7 @@ mod tests {
             init_respawn_delay,
             free_shared_animations,
             reset_shared_animations,
-            update_shared_animations,
-            refresh_player_sense
+            update_shared_animations
         );
         /// Marks the last actor for deletion, as a spawn that replaces it.
         fn auto_spawn(&mut self) {
@@ -651,7 +690,6 @@ mod tests {
             update_floor_tint,
             update_bounce,
             sync_marker,
-            refresh_environment_zone,
             update_shadow,
             release_resources,
             release_floor_record,
@@ -659,9 +697,6 @@ mod tests {
             stop_loop_sound,
             release_floor
         );
-        fn player_sense_position(&mut self) -> Vec3 {
-            Vec3::default()
-        }
         fn kind_has(&mut self, _: ActorIndex, _: KindFlag) -> bool {
             true
         }

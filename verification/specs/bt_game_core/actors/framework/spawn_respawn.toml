@@ -193,20 +193,6 @@ special = [0, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 255]
 
 # ---- core2/1E7F4D0.c ----
 
-# One call, func_800FF62C, run for real over an empty array.
-[[function]]
-original = "func_800A5CFC"
-rust = "update_actors"
-allow = ["func_800FF62C", "func_801067C4", "func_8010682C", "vector_size", "vector_at"]
-stubs = [
-  { callee = "func_800BEC1C", returns = "i32", value = "random_bool" },
-  { callee = "func_8010D1E8" },
-  { callee = "func_800DB9B0", returns = "i32", value = "random_bool" },
-  { callee = "func_800E3980", args = [{ out = "f32[3]", range = [-1000.0, 1000.0] }] },
-  { callee = "func_8010D254", args = [{ out = "f32[3]", range = [-1000.0, 1000.0] }] },
-  { callee = "func_8010DF3C" },
-]
-
 # The address of the state block D_80127110.
 [[function]]
 original = "func_800A5D60"

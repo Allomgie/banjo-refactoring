@@ -1,0 +1,106 @@
+# Harness specification for bt_game_core::actors::framework::search_links
+# (docs/VERIFICATION.md §4).
+#
+# The kit's links, zones and custom hits (g3/search_links.md), overlay
+# functions of the su/baddie kit. Step K0-g3 of wave 4a ports 6 of the
+# plan's 38 functions, the level-0 core:
+#
+#   subaddielink_entrypoint_0        TrackedActor::clear
+#   subaddielink_entrypoint_2        TrackedActor::validate
+#   (zone and custom hits: search_links_zone.toml, search_links_custom_hits.toml)
+#
+# The three TUs are three overlays that all lie in one window at 0x80800000,
+# and the overlay sweep of the runner (i20) runs a specification's functions in
+# the overlay it names, so the plan's six functions are three files:
+# search_links.toml (the link, this file), search_links_zone.toml and
+# search_links_custom_hits.toml; one adapter and one oracle test run all three.
+#
+# The actor array (D_80136EE0) is read by `validate` (it asks the marker's
+# actor, func_80106790, and the actor's lifecycle bit 17): the cell, a vector
+# the oracle test builds (header, up to four actors of random bytes) and the
+# marker the link names.
+#
+# Verification kind: snapshot (R-6.5): the functions read and write fields
+# of the link, the actor and the marker; confirmed.
+
+module = "bt_game_core::actors::framework::search_links"
+tu = "overlays/su/baddie/link.c"
+overlay = "subaddielink"
+verification = "snapshot"
+callees = "tu"
+cases = 500
+
+# ---- layouts ----
+
+# D_80136EE0: the pointer to the actor vector (core2/vector.c).
+[[layout]]
+name = "ActorArray"
+size = 0x4
+fields = [
+  { offset = 0x0, type = "ptr", name = "vector" },
+]
+
+# The vector with room for four actors; the test sets the header and the
+# actors' lifecycle words. The standard generator makes only NULL pointers
+# for the header, so the test fills it.
+[[layout]]
+name = "ActorVector"
+size = 0x280
+fields = [
+  { offset = 0x0, type = "u32", name = "element_size", range = [156.0, 156.0] },
+  { offset = 0x4, type = "ptr", name = "begin" },
+  { offset = 0x8, type = "ptr", name = "end" },
+  { offset = 0xC, type = "ptr", name = "mem_end" },
+]
+
+# A weak link to an actor (su/baddie/link.c): the marker and its number.
+[[layout]]
+name = "Link"
+size = 0x8
+fields = [
+  { offset = 0x0, type = "ptr", name = "marker", points_to = "Marker", nullable = true },
+  { offset = 0x4, type = "i32", name = "number", special = [0, 1, -1, 0x7FFF, 0x8000, 0xFFFF] },
+]
+
+# A marker (core2/1EC4CC0.c): the table of custom hits (+0x0C), the running
+# number in bits 15..1 of the halfword at +0x12, and the index of the
+# marker's actor in bits 15..5 of the halfword at +0x1A.
+[[layout]]
+name = "Marker"
+size = 0x30
+fields = [
+  { offset = 0x0C, type = "u32", name = "custom_hits" },
+  { offset = 0x12, type = "u16", name = "stamp", special = [0, 1, 0xFFFF, 0x7FFF, 0x8000] },
+  { offset = 0x1A, type = "u16", name = "actor_slot" },
+]
+
+
+# ---- state ----
+
+[[state]]
+name = "actor_array"
+global = "D_80136EE0"
+layout = "ActorArray"
+
+# ---- functions ----
+
+# Sets both words to 0.
+[[function]]
+original = "subaddielink_entrypoint_0"
+rust = "TrackedActor::clear"
+inputs = [
+  { name = "link", type = "Link*" },
+]
+
+# Valid when a marker is held, its number is the link's, and its actor is
+# not marked for deletion (lifecycle bit 17); otherwise a held marker is
+# cleared. The test puts the marker's actor inside the vector and the link's
+# number on the marker's in half of the cases.
+[[function]]
+original = "subaddielink_entrypoint_2"
+rust = "TrackedActor::validate"
+returns = "i32"
+allow = ["func_80106790", "vector_at"]
+inputs = [
+  { name = "link", type = "Link*" },
+]

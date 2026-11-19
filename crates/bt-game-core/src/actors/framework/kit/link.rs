@@ -3,8 +3,30 @@
 //! units hold in their own state (group 2's homing record, 4d); its methods
 //! (`clear`, `track`, `validate`, `rebind`, `actor`, `copy_to`) are the
 //! unit's.
+//!
+//! **Step K0-g3 ports two of the six:** [`TrackedActor::clear`]
+//! (`subaddielink_entrypoint_0`) and [`TrackedActor::validate`]
+//! (`subaddielink_entrypoint_2`). `track`, `rebind`, `actor` and `copy_to`
+//! (entry points 1, 3, 4 and 5) are K1 and the plan's rest.
+//!
+//! **Equivalence decisions.**
+//!
+//! - The original's `{marker pointer, id}` pair is [`TrackedActor`]: the
+//!   marker is a [`MarkerId`] (the pool's slot) and the stored id the
+//!   marker's running number. A cleared link is the pair `(None, 0)`.
+//! - **Glitch candidate** (DEVIATIONS §1): `validate` reads the marker's actor
+//!   through
+//!   [`Actors::of_marker`](crate::actors::framework::array::Actors::of_marker),
+//!   which trusts the index the marker holds. The original reads the memory
+//!   behind the vector if the index lies outside the array; the port panics
+//!   with "kit::link::validate: the marker's actor index lies outside the
+//!   actor array". \[A\] Every marker that passes the running-number test
+//!   belongs to an actor of the array (the number is the marker's own and
+//!   the marker is freed with its actor), so the panic is unreachable in
+//!   play.
 
 use crate::actors::framework::markers::MarkerId;
+use crate::actors::framework::world::Framework;
 
 /// A weak reference to another actor, 8 bytes in the original: the marker
 /// and the running number the marker had when it was tracked (decision A1:
@@ -16,4 +38,128 @@ pub struct TrackedActor {
     /// The marker's running number (15 bits) as a word (+0x04); 0 with no
     /// marker.
     pub number: i32,
+}
+
+impl TrackedActor {
+    /// Clears the link: no marker, number 0.
+    #[doc(alias = "subaddielink_entrypoint_0")]
+    pub fn clear(&mut self) {
+        self.number = 0;
+        self.marker = None;
+    }
+
+    /// Whether the link still holds the actor it was made for: a marker is
+    /// held, the marker still has the running number the link stored, and
+    /// its actor is not marked for deletion. Otherwise the link is cleared
+    /// (when it held a marker) and the answer is false.
+    ///
+    /// # Panics
+    ///
+    /// If the marker's number matches and the actor array does not exist or
+    /// does not hold the index the marker stores (a glitch candidate, see
+    /// the module's documentation).
+    #[doc(alias = "subaddielink_entrypoint_2")]
+    pub fn validate(&mut self, framework: &Framework) -> bool {
+        let Some(marker) = self.marker else {
+            return false;
+        };
+        let number = i32::from(framework.markers.get(marker).stamp.number());
+        if self.number == number {
+            let actor = framework.actors.of_marker(&framework.markers, marker);
+            assert!(
+                actor.0 < framework.actors.count(),
+                "kit::link::validate: the marker's actor index lies outside the actor array"
+            );
+            if !framework.actors.get(actor).lifecycle.pending_delete() {
+                return true;
+            }
+        }
+        self.clear();
+        false
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::actors::framework::array::Actor;
+    use crate::actors::framework::array::Actors;
+
+    /// A framework with one actor, whose marker is slot 3 with the number
+    /// 0x123.
+    fn one_actor() -> (Framework, MarkerId) {
+        let marker = MarkerId(3);
+        let mut framework = Framework::default();
+        framework.markers.get_mut(marker).stamp.set_number(0x123);
+        framework
+            .markers
+            .get_mut(marker)
+            .set_actor_index(crate::actors::framework::array::ActorIndex(0));
+        framework.actors = Actors::from_actors(vec![Actor::default()]);
+        (framework, marker)
+    }
+
+    #[test]
+    fn a_link_is_valid_while_marker_number_and_actor_hold() {
+        let (framework, marker) = one_actor();
+        let mut link = TrackedActor {
+            marker: Some(marker),
+            number: 0x123,
+        };
+        assert!(link.validate(&framework));
+        assert_eq!(link.marker, Some(marker));
+        assert_eq!(link.number, 0x123);
+    }
+
+    #[test]
+    fn a_reused_marker_or_a_dying_actor_clears_the_link() {
+        let (mut framework, marker) = one_actor();
+        // Another number: the slot was reused.
+        let mut link = TrackedActor {
+            marker: Some(marker),
+            number: 0x124,
+        };
+        assert!(!link.validate(&framework));
+        assert_eq!(link, TrackedActor::default());
+        // The actor is marked for deletion.
+        framework
+            .actors
+            .get_mut(crate::actors::framework::array::ActorIndex(0))
+            .lifecycle
+            .set_pending_delete(true);
+        let mut link = TrackedActor {
+            marker: Some(marker),
+            number: 0x123,
+        };
+        assert!(!link.validate(&framework));
+        assert_eq!(link, TrackedActor::default());
+    }
+
+    #[test]
+    #[should_panic(expected = "the marker's actor index lies outside the actor array")]
+    fn a_marker_whose_actor_index_lies_outside_the_array_panics() {
+        let (mut framework, marker) = one_actor();
+        framework
+            .markers
+            .get_mut(marker)
+            .set_actor_index(crate::actors::framework::array::ActorIndex(1));
+        let mut link = TrackedActor {
+            marker: Some(marker),
+            number: 0x123,
+        };
+        link.validate(&framework);
+    }
+
+    #[test]
+    fn a_link_without_a_marker_stays_as_it_is() {
+        let (framework, _) = one_actor();
+        let mut link = TrackedActor {
+            marker: None,
+            number: 77,
+        };
+        assert!(!link.validate(&framework));
+        assert_eq!(link.number, 77);
+        link.clear();
+        assert_eq!(link, TrackedActor::default());
+    }
 }

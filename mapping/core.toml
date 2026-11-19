@@ -5868,11 +5868,10 @@ summary = "A mixed actor-interaction TU with four parts. (1) Damage handling: fu
 confidence = "medium"
 evidence = "func_80108F08 reads hit parameters via _glhittableDll_entrypoint_6..10, decrements health bytes at actor+0x5C[0..2] (reset to 99), checks ActorInfo flags 0x80000020/0x1000000/0x2000000/0x10000/0x81000000, calls _chbounce_entrypoint_2/3/5 (knockback), _chflamer_entrypoint_1 for attacker kind 0x26D and _chfreezy_entrypoint_1 for kind 0x26E, spawns via _chbaddiesetup_entrypoint_5/10, and plays sfx 0x415/0x41F plus func_8010D930 (sfx pool). func_8010A430 switches on D_8012762C (level index) to pick a random-chance threshold (func_800DC298). The particle group uses func_800B53A4/func_800BA3FC/func_800BABB8/func_800B4470 (particle emitter API) and random ranges (func_800DC178). The query group iterates func_800BE444 cube lists via func_800E9E88/func_800E9EB4 and calls func_800EB210 (deliver collision). func_8010A01C uses cone helpers func_800F0C68/func_800F0BD0. func_8010A6B0 uses func_800C6A7C (line-vs-geometry, mask 0x4A0021) between player pos (func_800F57F0) and actor. Accessor callers: overlays ch/heggy, cauldronenergybars, secreteggs, newfreezy, pickups, glowbo, spiralgrill, tents, minecelldoor, gc/collectDll, plus 1EE06E0/1EE1510/1EE4270/1EE5DF0."
 merge_with = ["core2/1EE4020.c", "core2/1EC4CC0.c"]
-rust_notes = "The health array of three u8s and the 'damage = flag ? n : 100/n' rule are game logic and port directly. Marker iteration over cubes (null-terminated pointer lists, begin/end entry ranges) becomes an iterator over a spatial index. Hit filters are C function pointers (param_3 predicate, marker handler at +0x10, func_80108EF4 passed to func_800EB860); use closures or trait objects. Floats are passed to chbaddiesetup as s32 bit patterns (*(s32*)&f); use typed parameters. The 8.8 fixed scale at +0x92 can become an f32 field. The accessor group is the field-level API of the Actor/Marker structs and should live next to their definitions."
+rust_notes = "Step K0-g3 of wave 4a ports 8 accessors into bt_game::actors::framework: func_8010A3E8 and func_8010A40C as Actor::set_collision_scale and Actor::collision_scale (array.rs; 8.8 fixed point, wraps from 128.0, stops from 2^23), func_8010A610 as markers::is_collidable and func_8010A624, func_8010A63C, func_8010A654, func_8010A698 as markers::clear_prop_flag, set_prop_flag, replace_prop_flag (sets or clears, returns the old bit, Q-g3-3) and prop_flag over the solid bit of the marker's prop (spec verification/specs/bt_game_core/actors/framework/damage_targets.toml, 500 cases per function, 0 mismatches). The other framework functions of the TU (the handlers, the senders, func_8010A5B0 and its wrappers) are K1 and the plan's rest; the combat, effects and collision targets are other modules."
 open_questions = "func_80108ED0/EDC/EE8 return the addresses of three 0x14-byte data blocks (D_801245D0/E4/F8) with no visible caller; they are probably hit/drop descriptors reached through a function-pointer table, so their placement is a guess. The meaning of the three health slots (index chosen by _glhittableDll_entrypoint_6; slot 2 = full kill with drop) is not confirmed. Whether func_8010A01C is egg/auto-aim targeting or generic nearest-enemy search is unknown."
-status = "planned"
+status = "in_progress"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::subsystems::combat"
@@ -5905,11 +5904,10 @@ summary = "Marker 'target class' bookkeeping plus actor-info callback dispatch. 
 confidence = "medium"
 evidence = "func_800EB3D0 (1EC4CC0) inserts a marker into D_80132E80.w[class] (vector_new(8,5)) sorted by squared distance to a reference point. func_800EB800 clears all 7 vectors, and func_8010A874 loops 7 class bits from (marker+0x28 << 23) >> 24. func_8010A800 is called from the constructor func_80107C2C with classes 0..4 depending on ActorInfo flags 0x800/0x20000/0x400000/0x80008000, and from overlays inflatablebossdoor, mumbo/skulls, spiralgrill. func_8010A828 (set full mask) is called from overlays/ch/warppad. func_8010A874 is called from 1E96E60 and func_8010A79C from 1EC4CC0."
 merge_with = ["core2/1EC4CC0.c", "core2/1EE27C0.c"]
-rust_notes = "Seven global vectors rebuilt every frame become a struct of Vec<MarkerId> kept in the actor world and sorted with sort_by_key. The class mask becomes a bitflags type. The ActorInfo +0x14 callback becomes a trait method on the actor kind."
+rust_notes = "Step K0-g3 ports func_8010A800 as markers::set_target_class (spec damage_targets.toml): the class is a DrawLayer (Q-g3-1) and the mask keeps the original's wrap (a class from 8 to 31 modulo 32 stores an empty mask). The other eight functions are K1 and the plan's rest."
 open_questions = "What the seven classes mean (targetable by eggs, grabbable, talkable, ...). They are filled from ActorInfo flags 0x800, 0x20000, 0x400000, 0x80008000; meanings unknown. func_8010A73C (wraps func_801039E4) and func_8010A730 (empty) have no visible callers."
-status = "planned"
+status = "in_progress"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::actors::framework"
@@ -5949,11 +5947,10 @@ summary = "Actor-side view of the players. Each frame func_8010D1E8 caches the m
 confidence = "medium"
 evidence = "func_8010D1E8 reads func_8008FE68 (player position), func_80090128/func_80090150 (player active/ok), func_8008FD48 (transformation id) and func_8008FF6C. It is called per frame from 1ED8C80 and 1E7F4D0. The range helpers wrap func_800EFFB4/func_800F00A4/func_800F0064 (sphere/cylinder/box containment) with D_80136F50.pos. The multi-player helpers loop func_800F5898() (=8) with func_800F6438(i) (slot active) and func_800F5A00/func_800F5BF0 (player position). func_800F4EC8 -> func_8009F860 and func_800F4F34 -> func_8009FA20 (1E78BF0) push the player out of a cylinder/sphere scaled by delta time. The push group reads actor bounds (+0x88/+0x8A height, +0x62 radius, +0x38 scale) and the 8.8 size scale func_8010A40C. Callers: overlays ch/glowbo, clockworkmouse, handcart, heggy, warppad, honeyb, terryegg, bottles/dead, bubbleelevator, su/mole, su/baddie/dialog, and core2 1EE06E0/1EE27C0."
 merge_with = []
-rust_notes = "The cached player snapshot (D_80136F50..D_80136F64) is global mutable state; refresh it into a PlayerSnapshot struct passed to actor updates. Player enumeration uses a global array plus a cursor (D_80136F68[0..7], count [8], cursor [9]); return a Vec or iterator instead. Several functions take f32 arguments as s32 and convert ((f32)param); use proper types. Fixed MAX_PLAYERS=8 maps to a const or the player list length."
+rust_notes = "Step K0-g3 ports five of the 38 framework functions into player_sense.rs: func_8010D1E8 as refresh_player_sense (replaces PendingFramework::refresh_player_sense), func_8010D23C and func_8010D254 as PlayerSense::present and PlayerSense::position (the manager reads the position from the sense; replaces PendingFramework::player_sense_position), func_8010CAC0 and func_8010CB0C as PlayerSense::player_within and player_within_cylinder (spec verification/specs/bt_game_core/actors/framework/player_sense.toml, 500 cases per function, 0 mismatches; thresholds on the sphere and the cylinder's bounds). The manager's specification runs the refresh and the position copy for real."
 open_questions = "This group might deserve its own bt_game::actors::ai (perception) module rather than framework. func_8010C788 pushes an extra player slot (_plsu_entrypoint_1(0xA)) when func_800F8B88()==3; this is probably the split Banjo/Kazooie partner, but that is not confirmed. func_8010CEF8/func_8010CFBC use func_800F0008 over player hit points (func_800F5794); exact semantics unknown."
-status = "planned"
+status = "in_progress"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::actors::framework"

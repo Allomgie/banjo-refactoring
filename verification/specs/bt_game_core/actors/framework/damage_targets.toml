@@ -1,0 +1,145 @@
+# Harness specification for bt_game_core::actors::framework::damage_targets
+# (docs/VERIFICATION.md §4).
+#
+# The accessors over an actor, its marker and the marker's prop that the
+# kinds call (g3/damage_targets.md). Step K0-g3 of wave 4a ports 8 of the
+# plan's 32 functions, the level-0 core: 7 of core2/1EE27C0.c and one of
+# core2/1EE4020.c.
+#
+#   func_8010A3E8  Actor::set_collision_scale   8.8 fixed point, wraps, stops
+#   func_8010A40C  Actor::collision_scale
+#   func_8010A610  is_collidable                marker word +0x28 bit 9
+#   func_8010A624  clear_prop_flag              the prop's flags bit 3
+#   func_8010A63C  set_prop_flag
+#   func_8010A654  replace_prop_flag            returns the old bit; clears
+#   func_8010A698  prop_flag
+#   func_8010A800  set_target_class             marker bits 8..1, the wrap
+#
+# None of them calls another function; there is no stub. The "actor" a
+# function takes is a pointer to the actor, whose first word is the marker;
+# the marker's first word is the prop (a CubeProp object of the case, which
+# the port's world hands out as CubePropRef(k) for object k, the pattern of
+# stage F's markers.toml). The layouts give the pointers an object each; the
+# other bytes of the actor, the marker and the prop are random, and the whole
+# image of every object is compared after the call.
+#
+# Verification kind: snapshot (R-6.5): the functions read and write bits of
+# the actor, its marker and its prop; confirmed.
+
+module = "bt_game_core::actors::framework::damage_targets"
+tu = "core2/1EE27C0.c"
+verification = "snapshot"
+callees = "tu"
+cases = 500
+
+# ---- layouts ----
+
+# An actor for the collision scale: the 8.8 fixed-point halfword at +0x92.
+[[layout]]
+name = "ScaleActor"
+size = 0x9C
+fields = [
+  { offset = 0x92, type = "i16", name = "collision_scale", special = [0, 1, -1, 256, -256, 0x7FFF, -32768] },
+]
+
+# An actor that has a marker.
+[[layout]]
+name = "Actor"
+size = 0x9C
+fields = [
+  { offset = 0x0, type = "ptr", name = "marker", points_to = "Marker" },
+]
+
+# The marker: its prop and the packed words (+0x24, +0x28); the options are
+# bit 9 (collidable) and bits 8..1 (the draw layers).
+[[layout]]
+name = "Marker"
+size = 0x30
+fields = [
+  { offset = 0x0, type = "ptr", name = "prop", points_to = "CubeProp" },
+  { offset = 0x24, type = "u32", name = "packed_high" },
+  { offset = 0x28, type = "u32", name = "packed_low", special = [0, 0x200, 0xFFFFFDFF, 0xFFFFFFFF, 0x1FE, 0xFFFFFE01] },
+]
+
+# The marker's prop (core2/1EC2FD0.c): the flags halfword at +0x0A.
+[[layout]]
+name = "CubeProp"
+size = 0xC
+fields = [
+  { offset = 0xA, type = "u16", name = "flags", special = [0, 8, 0xFFF7, 0xFFFF, 0x7FFF, 0x8000] },
+]
+
+# ---- functions ----
+
+# The scale times 256 is truncated to an integer (an input of 2^23 or more
+# in magnitude stops the console there, and nothing is stored), and the low
+# 16 bits are stored: 128.0 wraps to -128.0.
+[[function]]
+original = "func_8010A3E8"
+rust = "Actor::set_collision_scale"
+traps = "float_to_int"
+inputs = [
+  { name = "actor", type = "ScaleActor*" },
+  { name = "scale", type = "f32", range = [-130.0, 130.0], special = [0.0, -0.0, 1.0, -1.0, 127.99, -127.99, 128.0, -128.0, 129.0, 8388607.0, 8388608.0, -8388608.0, -8388609.0, 0.00390625, 0.001953125, -0.001953125] },
+]
+
+[[function]]
+original = "func_8010A40C"
+rust = "Actor::collision_scale"
+returns = "f32"
+inputs = [
+  { name = "actor", type = "ScaleActor*" },
+]
+
+[[function]]
+original = "func_8010A610"
+rust = "is_collidable"
+returns = "i32"
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+
+[[function]]
+original = "func_8010A624"
+rust = "clear_prop_flag"
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+
+[[function]]
+original = "func_8010A63C"
+rust = "set_prop_flag"
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+
+# Sets the bit for any non-zero word, clears it for 0 (the plan's Q-g3-3: it
+# clears), and returns the bit it had.
+[[function]]
+original = "func_8010A654"
+rust = "replace_prop_flag"
+returns = "i32"
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "set", type = "i32", special = [0, 1, -1, 2, 0x100, 0x7FFFFFFF, -2147483648] },
+]
+
+[[function]]
+original = "func_8010A698"
+rust = "prop_flag"
+returns = "u32"
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+
+# The class is the original's int; the port takes the plan's u8 (a draw
+# layer). The bit is 1 << class with the shift taken modulo 32, kept to 16
+# bits, doubled and cut to the field: a class of 8 to 15 (mod 32) stores an
+# empty mask. Classes 0..7 are the layers, 8, 15, 16, 31, 32, 255 the wrap.
+[[function]]
+original = "func_8010A800"
+rust = "set_target_class"
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "class", type = "u8", range = [0.0, 40.0], special = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 15, 16, 31, 32, 33, 39, 40, 255] },
+]

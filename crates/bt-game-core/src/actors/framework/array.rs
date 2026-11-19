@@ -25,6 +25,12 @@
 //! - **\[A\]** The actor that [`Actors::remove`] moves has a marker; the
 //!   original writes through the pointer without a test.
 //!
+//! The actor's collision scale (`func_8010A3E8`, `func_8010A40C`; wave 4a,
+//! step K0-g3) is an 8.8 fixed-point halfword: [`Actor::set_collision_scale`]
+//! truncates `256 * scale` to an integer (the console stops outside the
+//! integer range, and the port panics) and keeps its low 16 bits, so a scale of
+//! 128.0 or more wraps; [`Actor::collision_scale`] reads it back as a float.
+//!
 //! The four cursors are the original's: an index the caller keeps between
 //! calls ([`ActorCursor`]). They hold no borrow of the array, so a loop can
 //! call into the rest of the game between steps; the reverse cursor clamps
@@ -40,6 +46,7 @@ use super::kind::KindRef;
 use super::markers::{MarkerId, Markers};
 use bt_audio::sfx::SourceId;
 use bt_core::math::color::Rgb8;
+use bt_core::math::float::truncate_to_i32;
 use bt_core::math::vec3::Vec3;
 use bt_render::model::vertex_instances::InstanceId;
 
@@ -211,6 +218,28 @@ impl Actor {
     /// The size of the kind's own state, [`Actor::local`] (Q-4a-3: the C
     /// settled 0x20 bytes; there is no separate `unknown_34`).
     pub const LOCAL_SIZE: usize = 0x20;
+
+    /// Stores the collision scale (`scale` times 256, in 8.8 fixed point,
+    /// the low 16 bits of the truncated product; a scale of 128.0 or more
+    /// wraps).
+    ///
+    /// # Panics
+    ///
+    /// For a scale whose product does not convert to an integer (NaN,
+    /// infinite, or beyond 2^31): the console stops there. Nothing is stored
+    /// then.
+    #[doc(alias = "func_8010A3E8")]
+    pub fn set_collision_scale(&mut self, scale: f32) {
+        let fixed = truncate_to_i32(256.0 * scale);
+        self.collision_scale = fixed as i16;
+    }
+
+    /// The collision scale as a float: the stored 8.8 fixed-point halfword
+    /// times 1/256.
+    #[doc(alias = "func_8010A40C")]
+    pub fn collision_scale(&self) -> f32 {
+        f32::from(self.collision_scale) * 0.00390625
+    }
 
     /// Resizes extra data block `slot` to `size` bytes, rounded up to a
     /// multiple of four, and returns it; a missing block is made. New bytes
@@ -442,6 +471,46 @@ impl Actors {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_collision_scale_is_8_8_fixed_point_and_truncates_towards_zero() {
+        let mut actor = Actor::default();
+        for (scale, stored) in [
+            (1.0f32, 256i16),
+            (-1.0, -256),
+            (0.3, 76),
+            (-0.3, -76),
+            (0.001, 0),
+            (-0.001, 0),
+            (100.0, 25600),
+        ] {
+            actor.set_collision_scale(scale);
+            assert_eq!(actor.collision_scale, stored, "scale {scale}");
+        }
+        actor.set_collision_scale(1.5);
+        assert_eq!(actor.collision_scale(), 1.5);
+        actor.collision_scale = -128;
+        assert_eq!(actor.collision_scale(), -0.5);
+    }
+
+    #[test]
+    fn a_collision_scale_of_128_or_more_wraps_into_the_halfword() {
+        let mut actor = Actor::default();
+        actor.set_collision_scale(128.0);
+        assert_eq!(actor.collision_scale, i16::MIN);
+        assert_eq!(actor.collision_scale(), -128.0);
+        actor.set_collision_scale(256.0);
+        assert_eq!(actor.collision_scale, 0);
+        actor.set_collision_scale(-128.01);
+        assert_eq!(actor.collision_scale, 32766);
+    }
+
+    #[test]
+    #[should_panic]
+    fn a_collision_scale_beyond_the_integer_range_stops() {
+        // 2^23 times 256 is 2^31.
+        Actor::default().set_collision_scale(8_388_608.0);
+    }
 
     fn markers_for(actors: &mut Actors, markers: &mut Markers, n: usize) {
         actors.init();

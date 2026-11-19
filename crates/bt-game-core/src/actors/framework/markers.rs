@@ -28,6 +28,26 @@
 //! The marker functions of `core2/1EC4CC0.c` are all here (stage F, C4);
 //! the file's draw lists and prop search belong to `world::scene` and
 //! `world::spatial`.
+//!
+//! **Step K0-g3 of wave 4a adds the accessors of an actor's marker and prop**
+//! (`damage_targets.md`, §6): [`is_collidable`] (`func_8010A610`), the four
+//! functions over the solid bit of the marker's prop ([`set_prop_flag`],
+//! [`clear_prop_flag`], [`replace_prop_flag`], [`prop_flag`]:
+//! `func_8010A63C`, `func_8010A624`, `func_8010A654`, `func_8010A698`) and
+//! [`set_target_class`] (`func_8010A800`), with the views of the marker's
+//! draw layers ([`MarkerPacked::draw_layers`]). The rest of the plan's
+//! accessors (`func_8010A5B0` and its wrappers, `func_8010A828`,
+//! `func_8010A848`) are K1's.
+//!
+//! - **\[E\]** The original's target class is the marker's draw layer
+//!   (Q-g3-1). [`set_target_class`] keeps the original's arithmetic, in which a
+//!   class from 8 to 31 (the class is the shift count modulo 32) stores an
+//!   empty mask, since only eight bits are stored; it does not use
+//!   `DrawLayerMask::only`, which panics from layer 8 (a provisional
+//!   declaration of 4b).
+//! - **\[A\]** Every actor these functions are asked for has a marker, and a
+//!   marker in use has a prop; the original reads through the pointers
+//!   without a test, the port panics.
 
 use super::array::ActorIndex;
 use super::components::BoneMatricesId;
@@ -35,9 +55,10 @@ use super::handlers::MarkerHandlers;
 use super::kit::custom_hits::CustomHitsRef;
 use super::props::CubePropRef;
 use super::world::{
-    ActorWorld, AssetRef, CubeRef, EngineWorld, HandlerWorld, ModelWorld, PendingFramework,
-    SpatialWorld, TriggerWorld,
+    ActorWorld, AssetRef, CubeRef, EngineWorld, Framework, HandlerWorld, ModelWorld,
+    PendingFramework, SpatialWorld, TriggerWorld,
 };
+use crate::world::scene::{DrawLayer, DrawLayerMask};
 use bt_core::math::float::{truncate_to_i32, truncate_to_u32};
 use bt_core::math::trig::normalize_degrees;
 use bt_core::math::vec3::{
@@ -205,6 +226,17 @@ impl MarkerPacked {
     /// Sets bit 9.
     pub fn set_collidable(&mut self, collidable: bool) {
         self.0 = (self.0 & !(1 << 9)) | u64::from(collidable) << 9;
+    }
+
+    /// The draw layers the marker's prop is drawn in (bits 8 to 1; eight
+    /// bits are stored and seven are read).
+    pub fn draw_layers(self) -> DrawLayerMask {
+        DrawLayerMask((self.0 >> 1) as u8)
+    }
+
+    /// Replaces the draw layers (bits 8 to 1); the other bits stay.
+    pub fn set_draw_layers(&mut self, layers: DrawLayerMask) {
+        self.0 = (self.0 & !(0xFF << 1)) | u64::from(layers.0) << 1;
     }
 
     /// The rotation: three angles in whole degrees.
@@ -913,6 +945,124 @@ where
     world.draw_actor(actor, list);
 }
 
+/// The marker of an actor.
+///
+/// # Panics
+///
+/// If the actor has no marker (the original reads through the NULL
+/// pointer).
+#[track_caller]
+fn marker_of_actor(framework: &Framework, actor: ActorIndex) -> MarkerId {
+    framework
+        .actors
+        .get(actor)
+        .marker
+        .expect("the damage accessors need an actor with a marker")
+}
+
+/// The prop of an actor's marker.
+///
+/// # Panics
+///
+/// If the actor has no marker or the marker has no prop (the original reads
+/// through the NULL pointer).
+#[track_caller]
+fn prop_of_actor<W: ActorWorld>(world: &W, actor: ActorIndex) -> CubePropRef {
+    let marker = marker_of_actor(world.framework(), actor);
+    world
+        .markers()
+        .get(marker)
+        .prop
+        .expect("the prop accessors need a marker with a prop")
+}
+
+/// Whether the actor's marker is collidable (bit 9 of the marker's packed
+/// word; see [`MarkerPacked`]).
+///
+/// # Panics
+///
+/// If the actor has no marker.
+#[doc(alias = "func_8010A610")]
+pub fn is_collidable(framework: &Framework, actor: ActorIndex) -> bool {
+    let marker = marker_of_actor(framework, actor);
+    framework.markers.get(marker).packed.collidable()
+}
+
+/// Sets the solid bit (bit 3) of the flags of the actor's marker's prop.
+///
+/// # Panics
+///
+/// If the actor has no marker or the marker has no prop.
+#[doc(alias = "func_8010A63C")]
+pub fn set_prop_flag<W: ActorWorld + PendingFramework>(world: &mut W, actor: ActorIndex) {
+    let prop = prop_of_actor(world, actor);
+    world.cube_prop_mut(prop).flags.set_solid(true);
+}
+
+/// Clears the solid bit (bit 3) of the flags of the actor's marker's prop.
+///
+/// # Panics
+///
+/// As [`set_prop_flag`].
+#[doc(alias = "func_8010A624")]
+pub fn clear_prop_flag<W: ActorWorld + PendingFramework>(world: &mut W, actor: ActorIndex) {
+    let prop = prop_of_actor(world, actor);
+    world.cube_prop_mut(prop).flags.set_solid(false);
+}
+
+/// Sets or clears the solid bit of the actor's marker's prop and returns
+/// the bit it had (`on` is only tested by the original: any non-zero word
+/// sets it).
+///
+/// # Panics
+///
+/// As [`set_prop_flag`].
+#[doc(alias = "func_8010A654")]
+pub fn replace_prop_flag<W: ActorWorld + PendingFramework>(
+    world: &mut W,
+    actor: ActorIndex,
+    on: bool,
+) -> bool {
+    let prop = prop_of_actor(world, actor);
+    let flags = &mut world.cube_prop_mut(prop).flags;
+    let old = flags.solid();
+    flags.set_solid(on);
+    old
+}
+
+/// The solid bit of the flags of the actor's marker's prop.
+///
+/// # Panics
+///
+/// As [`set_prop_flag`].
+#[doc(alias = "func_8010A698")]
+pub fn prop_flag<W: ActorWorld + PendingFramework>(world: &W, actor: ActorIndex) -> bool {
+    let prop = prop_of_actor(world, actor);
+    world.cube_prop(prop).flags.solid()
+}
+
+/// Replaces the draw layers of the actor's marker by the one layer
+/// (`DrawLayerMask::only`, but for the original's wrap: the layer is
+/// the original's `int`, the bit is `1 << layer` with the shift taken
+/// modulo 32, kept to 16 bits, and only the first eight bits of the
+/// marker's field can hold it: a layer from 8 to 31 (modulo 32) stores an
+/// empty mask).
+///
+/// # Panics
+///
+/// If the actor has no marker.
+#[doc(alias = "func_8010A800")]
+pub fn set_target_class(framework: &mut Framework, actor: ActorIndex, class: DrawLayer) {
+    let marker = marker_of_actor(framework, actor);
+    let bit = (1u32 << (u32::from(class.0) & 31)) as u16;
+    let field = (u32::from(bit) * 2) & 0x1FE;
+    framework
+        .markers
+        .get_mut(marker)
+        .packed
+        .set_draw_layers(DrawLayerMask((field >> 1) as u8));
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1091,7 +1241,6 @@ mod tests {
             free_shared_animations,
             reset_shared_animations,
             update_shared_animations,
-            refresh_player_sense,
             auto_spawn
         );
         never_actor!(
@@ -1101,7 +1250,6 @@ mod tests {
             update_floor_tint,
             update_bounce,
             sync_marker,
-            refresh_environment_zone,
             update_shadow,
             release_resources,
             release_floor_record,
@@ -1109,9 +1257,6 @@ mod tests {
             stop_loop_sound,
             release_floor
         );
-        fn player_sense_position(&mut self) -> Vec3 {
-            unreachable!("player_sense_position")
-        }
         fn kind_has(&mut self, _: ActorIndex, _: KindFlag) -> bool {
             unreachable!("kind_has")
         }
@@ -1459,6 +1604,84 @@ mod tests {
         let mut world = GridWorld::default();
         let id = world.framework.markers.alloc().unwrap();
         free(&mut world, id);
+    }
+
+    /// A world with one actor (index 0) whose marker has a prop.
+    fn actor_with_prop() -> (GridWorld, ActorIndex) {
+        let mut world = GridWorld::default();
+        let id = create_in_grid(&mut world, &Vec3::default(), false, 0);
+        world.framework.actors = crate::actors::framework::array::Actors::from_actors(vec![
+            crate::actors::framework::array::Actor {
+                marker: Some(id),
+                ..Default::default()
+            },
+        ]);
+        (world, ActorIndex(0))
+    }
+
+    #[test]
+    fn the_prop_flag_is_bit_three_of_the_props_flags() {
+        let (mut world, actor) = actor_with_prop();
+        let prop = world.framework.markers.get(MarkerId(0)).prop.unwrap();
+        world.props[usize::from(prop.0)].flags.0 = 0xFFF7;
+        assert!(!prop_flag(&world, actor));
+        set_prop_flag(&mut world, actor);
+        assert_eq!(world.props[usize::from(prop.0)].flags.0, 0xFFFF);
+        assert!(prop_flag(&world, actor));
+        clear_prop_flag(&mut world, actor);
+        assert_eq!(world.props[usize::from(prop.0)].flags.0, 0xFFF7);
+    }
+
+    #[test]
+    fn replacing_the_prop_flag_returns_the_old_one_and_sets_or_clears() {
+        let (mut world, actor) = actor_with_prop();
+        let prop = world.framework.markers.get(MarkerId(0)).prop.unwrap();
+        world.props[usize::from(prop.0)].flags.0 = 0;
+        assert!(!replace_prop_flag(&mut world, actor, true));
+        assert_eq!(world.props[usize::from(prop.0)].flags.0, 8);
+        assert!(replace_prop_flag(&mut world, actor, true));
+        assert!(replace_prop_flag(&mut world, actor, false));
+        assert_eq!(world.props[usize::from(prop.0)].flags.0, 0);
+        assert!(!replace_prop_flag(&mut world, actor, false));
+    }
+
+    #[test]
+    #[should_panic(expected = "need an actor with a marker")]
+    fn the_prop_flag_of_an_actor_without_a_marker_panics() {
+        let (mut world, actor) = actor_with_prop();
+        world.framework.actors.get_mut(actor).marker = None;
+        set_prop_flag(&mut world, actor);
+    }
+
+    #[test]
+    fn collidable_is_bit_nine_of_the_packed_word() {
+        let (mut world, actor) = actor_with_prop();
+        world.framework.markers.get_mut(MarkerId(0)).packed.0 = 1 << 9;
+        assert!(is_collidable(&world.framework, actor));
+        world.framework.markers.get_mut(MarkerId(0)).packed.0 = !(1 << 9);
+        assert!(!is_collidable(&world.framework, actor));
+    }
+
+    #[test]
+    fn a_target_class_is_one_of_bits_eight_to_one_and_the_original_wraps() {
+        let (mut world, actor) = actor_with_prop();
+        let framework = &mut world.framework;
+        framework.markers.get_mut(MarkerId(0)).packed.0 = u64::MAX;
+        for class in 0..=255u8 {
+            set_target_class(framework, actor, DrawLayer(class));
+            let packed = framework.markers.get(MarkerId(0)).packed.0;
+            // Only bits 8 to 1 changed; the shift count is taken modulo 32,
+            // and a bit beyond the eight stores an empty mask.
+            let expected = match class & 31 {
+                shift @ 0..=7 => 1u64 << (shift + 1),
+                _ => 0,
+            };
+            assert_eq!(packed, !(0xFFu64 << 1) | expected, "class {class}");
+            assert_eq!(
+                framework.markers.get(MarkerId(0)).packed.draw_layers().0 as u64,
+                expected >> 1
+            );
+        }
     }
 
     #[test]

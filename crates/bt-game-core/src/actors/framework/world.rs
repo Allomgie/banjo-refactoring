@@ -340,14 +340,6 @@ pub trait PendingFramework {
     /// `func_8010DF3C`.
     fn update_shared_animations(&mut self);
 
-    /// Refreshes what the actors know of the players. The original's
-    /// `func_8010D1E8`.
-    fn refresh_player_sense(&mut self);
-
-    /// The main player's position as the actors know it. The original's
-    /// `func_8010D254`.
-    fn player_sense_position(&mut self) -> Vec3;
-
     /// Runs the actor's animation controller for a frame: the original's
     /// `func_80104248` (the controller of the actor) and `func_8008ADE4`
     /// (`bt_render`'s controller update) on it.
@@ -368,10 +360,6 @@ pub trait PendingFramework {
     /// Moves the actor's marker to the actor (position and rotation). The
     /// original's `func_80103014`.
     fn sync_marker(&mut self, actor: ActorIndex);
-
-    /// Refreshes the actor's environment zone. The original's
-    /// `_subaddiezone_entrypoint_0`.
-    fn refresh_environment_zone(&mut self, actor: ActorIndex);
 
     /// Draws the actor's blob shadow. The original's `func_80103040`.
     fn update_shadow(&mut self, actor: ActorIndex);

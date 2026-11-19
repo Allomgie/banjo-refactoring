@@ -1,0 +1,60 @@
+# Harness specification for bt_game_core::actors::framework::search_links
+# (environment zone; docs/VERIFICATION.md §4).
+#
+# subaddiezone_entrypoint_0 and _1 (kit::zone). The two-call forms (the zone model, then its query) are two stubs each: func_800BEC28(0) then _glzone_entrypoint_5(model, &actor->position, zone), and func_800BEC1C() then _glzone_entrypoint_4(set, zone).
+# The overlay sweep of the runner runs a specification's functions in the
+# overlay the file names, so each overlay of the plan has its own file; see
+# search_links.toml.
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+
+module = "bt_game_core::actors::framework::search_links"
+tu = "overlays/su/baddie/zone.c"
+overlay = "subaddiezone"
+verification = "snapshot"
+callees = "tu"
+cases = 500
+
+# ---- layouts ----
+
+# An actor for the environment zone: its position (the pointer the zone model
+# gets), the territory word (bit 18: the actor keeps its zone) and the
+# presentation word (the zone is the top byte).
+[[layout]]
+name = "ZoneActor"
+size = 0x9C
+fields = [
+  { offset = 0x4, type = "f32[3]", name = "position", range = [-1000.0, 1000.0] },
+  { offset = 0x70, type = "u32", name = "territory", special = [0, 0x40000, 0xFFFBFFFF, 0xFFFFFFFF] },
+  { offset = 0x78, type = "u32", name = "presentation", special = [0, 0xFF000000, 0x00FFFFFF, 0xFFFFFFFF] },
+]
+
+
+# ---- functions ----
+
+# Looks the zone of the position up again unless territory bit 18 is set;
+# the result's low byte is stored in the top byte of the presentation word.
+[[function]]
+original = "subaddiezone_entrypoint_0"
+rust = "refresh_environment_zone"
+inputs = [
+  { name = "actor", type = "ZoneActor*" },
+]
+stubs = [
+  { callee = "func_800BEC28", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "_glzone_entrypoint_5", args = ["u32", "ptr", "u32"], returns = "i32", value = "random" },
+]
+
+# Returns the zone set's flag byte for the actor's zone ([D]: the C says
+# void; the assembly returns the callee's result).
+[[function]]
+original = "subaddiezone_entrypoint_1"
+rust = "environment_zone_flag"
+returns = "u8"
+inputs = [
+  { name = "actor", type = "ZoneActor*" },
+]
+stubs = [
+  { callee = "func_800BEC1C", returns = "u32", value = "random" },
+  { callee = "_glzone_entrypoint_4", args = ["u32", "u32"], returns = "u8", value = "random" },
+]

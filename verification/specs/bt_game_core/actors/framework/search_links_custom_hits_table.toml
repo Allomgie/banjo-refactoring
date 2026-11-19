@@ -1,0 +1,25 @@
+# Harness specification for bt_game_core::actors::framework::search_links
+# (the kit's table of custom hits; docs/VERIFICATION.md §4).
+#
+# subaddiecustomhits_entrypoint_1 returns the address of the overlay's data.
+# The runner's overlay sweep (i20) runs every function of a file that names
+# its overlay once at the link address and once relocated, and compares the
+# observations as they are; an address that moves with the overlay differs by
+# design. So this one function has a file of its own that does not name
+# the overlay as `overlay` but loads it in `overlays` (relocated, I20); the
+# candidate names the address from the relocated overlay's start.
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+
+module = "bt_game_core::actors::framework::search_links"
+tu = "overlays/su/baddie/customhits.c"
+overlays = ["subaddiecustomhits"]
+verification = "snapshot"
+callees = "tu"
+cases = 20
+
+# Hands out the address of the kit's table (D_80800350_subaddiecustomhits).
+[[function]]
+original = "subaddiecustomhits_entrypoint_1"
+rust = "custom_hits_table"
+returns = "ptr"

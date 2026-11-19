@@ -1,0 +1,119 @@
+# Harness specification for bt_game_core::actors::framework::player_sense
+# (docs/VERIFICATION.md §4).
+#
+# What the actors know of the players, core2/1EE5DF0.c (decomp dd255b2).
+# Step K0-g3 of wave 4a ports 5 of the TU's 46 functions (the level-0 core
+# of g3/player_sense.md); the rest of the plan's 38 and the 8 that are
+# physics' are other steps.
+#
+#   func_8010D1E8  refresh_player_sense          the frame's refresh
+#   func_8010D23C  PlayerSense::present          the stored halfword
+#   func_8010D254  PlayerSense::position         the stored position
+#   func_8010CAC0  PlayerSense::player_within    the player against a sphere
+#   func_8010CB0C  PlayerSense::player_within_cylinder   against a cylinder
+#
+# The five globals D_80136F50 to D_80136F64 and the list of players in range
+# (D_80136F68 to D_80136F8C) are one block of 0x40 bytes at D_80136F50:
+# position (3 floats), the two halfwords (D_80136F5C "active", D_80136F5E
+# "ok"), the two words (D_80136F60, D_80136F64), eight slots, the count and
+# the cursor. Every case sets all of it at random and compares all of it.
+#
+# The range tests call the ported sphere and cylinder tests of core2/1ECBCC0
+# and the vector helpers under them (allow). The refresh calls the main
+# player's accessors, which are stubs (the party is 4c's): the position
+# through an out-parameter that points into the block, the four words as
+# values. The oracle test draws the special values of the words
+# (0, 1, 0x10000 with a low half of 0, -1) for the stubs.
+#
+# Verification kind: snapshot (R-6.5): every function reads or writes the
+# block; confirmed.
+
+module = "bt_game_core::actors::framework::player_sense"
+tu = "core2/1EE5DF0.c"
+verification = "snapshot"
+callees = "tu"
+cases = 500
+
+# ---- layouts ----
+
+# D_80136F50: the cached main player and the list of players in range.
+[[layout]]
+name = "PlayerSense"
+size = 0x40
+fields = [
+  { offset = 0x0, type = "f32[3]", name = "position", range = [-1000.0, 1000.0] },
+  { offset = 0xC, type = "i16", name = "present", special = [0, 1, -1, 0x7FFF, -32768] },
+  { offset = 0xE, type = "i16", name = "noticeable", special = [0, 1, -1, 0x7FFF, -32768] },
+  { offset = 0x10, type = "i32", name = "transformation" },
+  { offset = 0x14, type = "i32", name = "movement_class" },
+  { offset = 0x18, type = "i32[8]", name = "slots" },
+  { offset = 0x38, type = "i32", name = "count" },
+  { offset = 0x3C, type = "i32", name = "cursor" },
+]
+
+# ---- state ----
+
+[[state]]
+name = "player_sense"
+global = "D_80136F50"
+layout = "PlayerSense"
+
+# ---- functions ----
+
+# The point is on the sphere, inside it or outside it (the test puts the
+# centre on the radius from the position in a third of the cases, and one
+# ulp either way); the radius is the original's unsigned parameter read as
+# a signed integer.
+[[function]]
+original = "func_8010CAC0"
+rust = "PlayerSense::player_within"
+returns = "i32"
+allow = ["func_800EFFB4", "func_800EFB24", "func_800EEFD4"]
+inputs = [
+  { name = "centre", type = "f32[3]", range = [-1000.0, 1000.0] },
+  { name = "radius", type = "u32", range = [0.0, 1500.0], special = [0, 1, 0xFFFFFFFF, 0x80000000, 0x7FFFFFFF] },
+]
+
+# The cylinder's two heights are relative to the centre and inclusive, its
+# circle is exclusive; the integers are converted through s32 (negative
+# bounds occur). The test puts the position on each bound.
+[[function]]
+original = "func_8010CB0C"
+rust = "PlayerSense::player_within_cylinder"
+returns = "i32"
+allow = ["func_800F00A4", "func_800EEFD4", "func_800EFB24", "func_800EFC7C"]
+inputs = [
+  { name = "centre", type = "f32[3]", range = [-1000.0, 1000.0] },
+  { name = "radius", type = "i32", range = [-100.0, 1500.0], special = [0, 1, -1, 0x7FFFFFFF, -2147483648] },
+  { name = "top", type = "i32", range = [-300.0, 600.0], special = [0, 1, -1, 0x7FFFFFFF, -2147483648] },
+  { name = "bottom", type = "i32", range = [-600.0, 300.0], special = [0, 1, -1, 0x7FFFFFFF, -2147483648] },
+]
+
+# Writes the five fields and leaves the list of players alone. The four
+# words come from stubs; the oracle test draws their special values.
+# The original is an int function without a return.
+[[function]]
+original = "func_8010D1E8"
+rust = "refresh_player_sense"
+stubs = [
+  { callee = "func_8008FE68", args = [{ out = "f32[3]", range = [-1000.0, 1000.0] }] },
+  { callee = "func_80090128", returns = "i32", value = "random" },
+  { callee = "func_80090150", returns = "i32", value = "random" },
+  { callee = "func_8008FD48", returns = "i32", value = "random" },
+  { callee = "func_8008FF6C", returns = "i32", value = "random" },
+]
+
+# Returns the halfword D_80136F5C sign-extended.
+[[function]]
+original = "func_8010D23C"
+rust = "PlayerSense::present"
+returns = "i32"
+
+# Copies the cached position to the caller's array (func_800EE7F8).
+[[function]]
+original = "func_8010D254"
+rust = "PlayerSense::position"
+allow = ["func_800EE7F8"]
+inputs = [
+  { name = "dest", type = "f32[3]", range = [-1000.0, 1000.0] },
+]

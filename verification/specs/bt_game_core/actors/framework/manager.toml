@@ -55,16 +55,25 @@
 # (core2/1EDA900.c), the marker's free and release (core2/1EC4CC0.c), the
 # vector library, the math (normalize_degrees, is_point_in_sphere and its
 # square root) and the residency query func_80081D34 (pure: it finds no
-# overlay for the addresses of a case) run for real. Stubs: the pools and
-# updates of the components (wave 4a's units, 4b's paths and mesh
-# effects), the player sense, the scene, cutscene and camera queries, the
-# cube grid and the props of the marker's free (4b's func_800BDB9C, wave
-# 4a's func_800E9AC0), the light collector's free and the handle table
-# (core1/1E32FE0.c: the extra data blocks are owned buffers in the port,
-# D-20).
+# overlay for the addresses of a case) run for real. Since wave 4a's step
+# K0-g3, what the actors know of the players (func_8010D1E8 and
+# func_8010D254, core2/1EE5DF0.c) and the environment zone of an actor
+# (subaddiezone_entrypoint_0, an overlay that the file loads in `overlays`)
+# run for real too; their callees stay stubs: the main player's accessors
+# (func_8008FE68, func_80090128, func_80090150, func_8008FD48,
+# func_8008FF6C) and the zone model's queries (func_800BEC28 and
+# _glzone_entrypoint_5). The cached player is the block D_80136F50 (the
+# state word `player_sense`). Stubs: the pools and updates of the
+# components (wave 4a's units, 4b's paths and mesh effects), the scene,
+# cutscene and camera queries, the cube grid and the props of the marker's
+# free (4b's func_800BDB9C, wave 4a's func_800E9AC0), the light
+# collector's free and the handle table (core1/1E32FE0.c: the extra data
+# blocks are owned buffers in the port, D-20).
 
 module = "bt_game_core::actors::framework::manager"
 tu = "core2/1ED8C80.c"
+# The overlay of the environment zone (subaddiezone_entrypoint_0).
+overlays = ["subaddiezone"]
 # Every function reads or writes the actors and the framework's globals
 # (R-6.5): snapshot, confirmed.
 verification = "snapshot"
@@ -265,6 +274,23 @@ fields = [
   { offset = 0x0, type = "u8[25]", name = "used" },
 ]
 
+# D_80136F50: what the actors know of the players (core2/1EE5DF0.c): the
+# main player's position, the two halfwords, the two words, and the list of
+# players in range (eight slots, the count, the cursor).
+[[layout]]
+name = "PlayerSense"
+size = 0x40
+fields = [
+  { offset = 0x0, type = "f32[3]", name = "position", range = [-1000.0, 1000.0] },
+  { offset = 0xC, type = "i16", name = "present" },
+  { offset = 0xE, type = "i16", name = "noticeable" },
+  { offset = 0x10, type = "i32", name = "transformation" },
+  { offset = 0x14, type = "i32", name = "movement_class" },
+  { offset = 0x18, type = "i32[8]", name = "slots" },
+  { offset = 0x38, type = "i32", name = "count" },
+  { offset = 0x3C, type = "i32", name = "cursor" },
+]
+
 # ---- state ----
 
 [[state]]
@@ -316,11 +342,18 @@ name = "used"
 global = "D_80135450"
 layout = "UsedSlots"
 
-# The respawn pool (see the layout above); the last state word.
+# The respawn pool (see the layout above).
 [[state]]
 name = "respawn_pool"
 global = "D_80136F00"
 layout = "RespawnPoolRef"
+
+# What the actors know of the players (the update copies the position out,
+# and the refresh writes it).
+[[state]]
+name = "player_sense"
+global = "D_80136F50"
+layout = "PlayerSense"
 
 # ---- functions ----
 
@@ -426,13 +459,16 @@ stubs = [
 [[function]]
 original = "func_800FF62C"
 rust = "update"
-allow = ["func_801067C4", "func_8010682C", "vector_size", "vector_at", "func_8010108C", "func_80081D34", "func_800EFFB4", "func_800EEFD4", "func_800EFB24", "func_800136D0", "func_80106790", "func_800FFAB0", "func_80106668", "vector_push_back", "vector_index_of", "_bzero"]
+allow = ["func_801067C4", "func_8010682C", "vector_size", "vector_at", "func_8010108C", "func_80081D34", "func_800EFFB4", "func_800EEFD4", "func_800EFB24", "func_800136D0", "func_80106790", "func_800FFAB0", "func_80106668", "vector_push_back", "vector_index_of", "_bzero", "func_8010D1E8", "func_8010D254", "func_800EE7F8", "subaddiezone_entrypoint_0"]
 stubs = [
   { callee = "func_800BEC1C", returns = "i32", value = "random_bool" },
-  { callee = "func_8010D1E8" },
+  { callee = "func_8008FE68", args = [{ out = "f32[3]", range = [-1000.0, 1000.0] }] },
+  { callee = "func_80090128", returns = "i32", value = "random" },
+  { callee = "func_80090150", returns = "i32", value = "random" },
+  { callee = "func_8008FD48", returns = "i32", value = "random" },
+  { callee = "func_8008FF6C", returns = "i32", value = "random" },
   { callee = "func_800DB9B0", returns = "i32", value = "random_bool" },
   { callee = "func_800E3980", args = [{ out = "f32[3]", range = [-1000.0, 1000.0] }] },
-  { callee = "func_8010D254", args = [{ out = "f32[3]", range = [-1000.0, 1000.0] }] },
   { callee = "kind_a.info", callback = true, returns = "ptr", object = { type = "ActorInfoA*", name = "info_a" } },
   { callee = "kind_b.info", callback = true, returns = "ptr", object = { type = "ActorInfoB*", name = "info_b" } },
   { callee = "kind_c.info", callback = true, returns = "ptr", object = { type = "ActorInfoC*", name = "info_c" } },
@@ -458,7 +494,55 @@ stubs = [
   { callee = "func_80104780", args = ["ptr"] },
   { callee = "_chbounce_entrypoint_8", args = ["ptr"] },
   { callee = "func_80103014", args = ["ptr"] },
-  { callee = "_subaddiezone_entrypoint_0", args = ["ptr"] },
+  { callee = "func_800BEC28", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "_glzone_entrypoint_5", args = ["u32", "ptr", "u32"], returns = "i32", value = "random" },
+  { callee = "func_80103040", args = ["ptr"] },
+  { callee = "func_8010DF3C" },
+]
+
+# func_800A5CFC only calls the update (func_800FF62C); the port's alias sits on
+# `update`, so it is compared with the update's world (spawn_respawn.md F54).
+# The entry lies outside this file's TU, so the manager's functions are listed.
+[[function]]
+original = "func_800A5CFC"
+rust = "update"
+allow = ["func_800FF62C", "func_801067C4", "func_8010682C", "vector_size", "vector_at", "func_8010108C", "func_80081D34", "func_800EFFB4", "func_800EEFD4", "func_800EFB24", "func_800136D0", "func_80106790", "func_800FFAB0", "func_80106668", "vector_push_back", "vector_index_of", "_bzero", "func_8010D1E8", "func_8010D254", "func_800EE7F8", "subaddiezone_entrypoint_0", "func_800FF390", "func_800FF3EC", "func_800FF44C", "func_800FF4A4", "func_800FF564", "func_800FFA3C", "func_800FFA88", "func_800FFB74", "func_800FFBEC", "func_800FFC14", "func_800FFC3C", "func_800FFC90", "func_800FFD10", "func_800FFDBC", "func_800FFECC", "func_80100074", "func_80100094", "func_801000D8", "func_80100120", "func_801001D8", "func_801002C0", "func_80100368", "func_8010038C", "func_800FFE08", "func_80100230", "func_800FFBE4"]
+stubs = [
+  { callee = "func_800BEC1C", returns = "i32", value = "random_bool" },
+  { callee = "func_8008FE68", args = [{ out = "f32[3]", range = [-1000.0, 1000.0] }] },
+  { callee = "func_80090128", returns = "i32", value = "random" },
+  { callee = "func_80090150", returns = "i32", value = "random" },
+  { callee = "func_8008FD48", returns = "i32", value = "random" },
+  { callee = "func_8008FF6C", returns = "i32", value = "random" },
+  { callee = "func_800DB9B0", returns = "i32", value = "random_bool" },
+  { callee = "func_800E3980", args = [{ out = "f32[3]", range = [-1000.0, 1000.0] }] },
+  { callee = "kind_a.info", callback = true, returns = "ptr", object = { type = "ActorInfoA*", name = "info_a" } },
+  { callee = "kind_b.info", callback = true, returns = "ptr", object = { type = "ActorInfoB*", name = "info_b" } },
+  { callee = "kind_c.info", callback = true, returns = "ptr", object = { type = "ActorInfoC*", name = "info_c" } },
+  { callee = "a.update", callback = true, args = ["ptr"], then = { function = "func_800FFAB0", args = ["arg0"] } },
+  { callee = "b.update", callback = true, args = ["ptr"], then = { function = "func_80106668", args = [{ global = "D_80124394" }] } },
+  { callee = "c.update", callback = true, args = ["ptr"] },
+  { callee = "a.alternative_update", callback = true, args = ["ptr"] },
+  { callee = "b.alternative_update", callback = true, args = ["ptr"] },
+  { callee = "c.alternative_update", callback = true, args = ["ptr"] },
+  { callee = "a.first_update", callback = true, args = ["ptr"] },
+  { callee = "b.first_update", callback = true, args = ["ptr"] },
+  { callee = "c.first_update", callback = true, args = ["ptr"] },
+  { callee = "a.on_message", callback = true, args = ["ptr", "i32", "i32"], returns = "i32", value = "random" },
+  { callee = "b.on_message", callback = true, args = ["ptr", "i32", "i32"], returns = "i32", value = "random" },
+  { callee = "c.on_message", callback = true, args = ["ptr", "i32", "i32"], returns = "i32", value = "random" },
+  { callee = "func_80102F74", args = ["ptr", "u32"], returns = "i32", value = "random_bool" },
+  { callee = "func_8010381C", args = ["ptr"] },
+  { callee = "func_80104248", args = ["ptr"], returns = "ptr", object = "u8[4]" },
+  { callee = "func_8008ADE4", args = ["ptr"] },
+  { callee = "func_801061D8", args = ["ptr"] },
+  { callee = "_subaddiefade_entrypoint_7", args = ["ptr"] },
+  { callee = "func_80106F70", args = ["ptr"] },
+  { callee = "func_80104780", args = ["ptr"] },
+  { callee = "_chbounce_entrypoint_8", args = ["ptr"] },
+  { callee = "func_80103014", args = ["ptr"] },
+  { callee = "func_800BEC28", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "_glzone_entrypoint_5", args = ["u32", "ptr", "u32"], returns = "i32", value = "random" },
   { callee = "func_80103040", args = ["ptr"] },
   { callee = "func_8010DF3C" },
 ]
@@ -636,9 +720,13 @@ stubs = [
 [[function]]
 original = "func_801001D8"
 rust = "run_first_updates"
-allow = ["func_801067C4", "func_8010682C", "vector_size", "vector_at", "func_801066C0", "vector_erase_unordered", "aligned4_memcpy", "func_800FFAB0", "func_80106790", "func_800EBFF4", "func_800EBE24", "func_80106EE0", "freelist_erase"]
+allow = ["func_801067C4", "func_8010682C", "vector_size", "vector_at", "func_801066C0", "vector_erase_unordered", "aligned4_memcpy", "func_800FFAB0", "func_80106790", "func_800EBFF4", "func_800EBE24", "func_80106EE0", "freelist_erase", "func_8010D1E8"]
 stubs = [
-  { callee = "func_8010D1E8" },
+  { callee = "func_8008FE68", args = [{ out = "f32[3]", range = [-1000.0, 1000.0] }] },
+  { callee = "func_80090128", returns = "i32", value = "random" },
+  { callee = "func_80090150", returns = "i32", value = "random" },
+  { callee = "func_8008FD48", returns = "i32", value = "random" },
+  { callee = "func_8008FF6C", returns = "i32", value = "random" },
   { callee = "kind_a.info", callback = true, returns = "ptr", object = { type = "ActorInfoA*", name = "info_a" } },
   { callee = "kind_b.info", callback = true, returns = "ptr", object = { type = "ActorInfoB*", name = "info_b" } },
   { callee = "kind_c.info", callback = true, returns = "ptr", object = { type = "ActorInfoC*", name = "info_c" } },
@@ -668,9 +756,13 @@ stubs = [
 [[function]]
 original = "func_801002C0"
 rust = "settle_actors"
-allow = ["func_801067C4", "func_8010682C", "vector_size", "vector_at", "func_801066C0", "vector_erase_unordered", "aligned4_memcpy", "func_800FFAB0", "func_80106790", "func_800EEB40", "func_80081D34", "func_800EBFF4", "func_800EBE24", "func_80106EE0", "freelist_erase"]
+allow = ["func_801067C4", "func_8010682C", "vector_size", "vector_at", "func_801066C0", "vector_erase_unordered", "aligned4_memcpy", "func_800FFAB0", "func_80106790", "func_800EEB40", "func_80081D34", "func_800EBFF4", "func_800EBE24", "func_80106EE0", "freelist_erase", "func_8010D1E8"]
 stubs = [
-  { callee = "func_8010D1E8" },
+  { callee = "func_8008FE68", args = [{ out = "f32[3]", range = [-1000.0, 1000.0] }] },
+  { callee = "func_80090128", returns = "i32", value = "random" },
+  { callee = "func_80090150", returns = "i32", value = "random" },
+  { callee = "func_8008FD48", returns = "i32", value = "random" },
+  { callee = "func_8008FF6C", returns = "i32", value = "random" },
   { callee = "kind_a.info", callback = true, returns = "ptr", object = { type = "ActorInfoA*", name = "info_a" } },
   { callee = "kind_b.info", callback = true, returns = "ptr", object = { type = "ActorInfoB*", name = "info_b" } },
   { callee = "kind_c.info", callback = true, returns = "ptr", object = { type = "ActorInfoC*", name = "info_c" } },

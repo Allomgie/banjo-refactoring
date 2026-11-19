@@ -1,0 +1,54 @@
+# Harness specification for bt_game_core::actors::framework::search_links
+# (custom hits; docs/VERIFICATION.md §4).
+#
+# subaddiecustomhits_entrypoint_0 and _1 (kit::custom_hits).
+# The overlay sweep of the runner runs a specification's functions in the
+# overlay the file names, so each overlay of the plan has its own file; see
+# search_links.toml.
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+
+module = "bt_game_core::actors::framework::search_links"
+tu = "overlays/su/baddie/customhits.c"
+overlay = "subaddiecustomhits"
+verification = "snapshot"
+callees = "tu"
+cases = 500
+
+# ---- layouts ----
+
+# A marker (core2/1EC4CC0.c): the table of custom hits (+0x0C), the running
+# number in bits 15..1 of the halfword at +0x12, and the index of the
+# marker's actor in bits 15..5 of the halfword at +0x1A.
+[[layout]]
+name = "Marker"
+size = 0x30
+fields = [
+  { offset = 0x0C, type = "u32", name = "custom_hits" },
+  { offset = 0x12, type = "u16", name = "stamp", special = [0, 1, 0xFFFF, 0x7FFF, 0x8000] },
+  { offset = 0x1A, type = "u16", name = "actor_slot" },
+]
+
+# An actor that has a marker, for the custom hits (+0x74: bit 31).
+[[layout]]
+name = "HitsActor"
+size = 0x9C
+fields = [
+  { offset = 0x0, type = "ptr", name = "marker", points_to = "Marker" },
+  { offset = 0x74, type = "u32", name = "behaviour", special = [0, 0x80000000, 0x7FFFFFFF, 0xFFFFFFFF] },
+]
+
+# ---- functions ----
+
+# Stores the table in the marker (func_800EC358, ported with the markers)
+# and sets bit 31 of the actor's behaviour word. The port's table is a
+# non-zero registry number below 0x10000 (Q-g3-25: every caller passes a
+# table); the specification draws no other.
+[[function]]
+original = "subaddiecustomhits_entrypoint_0"
+rust = "use_custom_hits"
+allow = ["func_800EC358"]
+inputs = [
+  { name = "actor", type = "HitsActor*" },
+  { name = "hits", type = "u32", range = [1.0, 65535.0], special = [1, 2, 0xFFFF] },
+]
