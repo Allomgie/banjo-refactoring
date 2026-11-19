@@ -20,18 +20,23 @@
 //! sprite once and keeps the result in the marker (its centre too, for a
 //! model), and [`bounds`] places that sphere in the world. The assets come
 //! from `bt_assets` (`ModelWorld`). [`handlers`] gives the table of
-//! collision handlers a marker's getter hands out (the tables are wave 4a's
-//! group 3, `PendingFramework`), and [`draw_actor`] draws a marker's actor.
+//! collision handlers a marker's getter hands out (a
+//! [`MarkerHandlers`] value, which the registry of `bt_game` hands out
+//! through `HandlerWorld`; INTERFACE §15, F3), and [`draw_actor`] draws a
+//! marker's actor.
 //!
 //! The marker functions of `core2/1EC4CC0.c` are all here (stage F, C4);
 //! the file's draw lists and prop search belong to `world::scene` and
 //! `world::spatial`.
 
 use super::array::ActorIndex;
+use super::components::BoneMatricesId;
+use super::handlers::MarkerHandlers;
+use super::kit::custom_hits::CustomHitsRef;
 use super::props::CubePropRef;
 use super::world::{
-    ActorWorld, AssetRef, CubeRef, EngineWorld, ModelWorld, PendingFramework, SpatialWorld,
-    TriggerWorld,
+    ActorWorld, AssetRef, CubeRef, EngineWorld, HandlerWorld, ModelWorld, PendingFramework,
+    SpatialWorld, TriggerWorld,
 };
 use bt_core::math::float::{truncate_to_i32, truncate_to_u32};
 use bt_core::math::trig::normalize_degrees;
@@ -40,6 +45,7 @@ use bt_core::math::vec3::{
     short_to_float,
 };
 use bt_render::gfx::display_list::DisplayList;
+use bt_render::model::settings::ModelPointsHandle;
 
 /// The number of markers the pool holds.
 pub const MARKER_COUNT: usize = 200;
@@ -65,18 +71,24 @@ pub struct Marker {
     /// The marker's prop in the cube grid (+0x00); `None` in a cleared
     /// marker.
     pub prop: Option<CubePropRef>,
-    /// TODO(wave 4a): bytes 0x04 to 0x07, which `core2/1EC4CC0.c` does not
-    /// touch.
-    pub unknown_04: [u8; 4],
+    /// The point buffer of the marker's actor, its collision object (+0x04);
+    /// `None` for the stored 0. Group 1 of wave 4a (`func_80103508` makes it
+    /// for a kind with the point-buffer flag); `core2/1EC4CC0.c` does not
+    /// touch it.
+    pub points: Option<ModelPointsHandle>,
     /// The getter of the marker's collision handlers (+0x08); `None` in a
     /// cleared marker.
     pub handlers: Option<HandlersRef>,
-    /// The custom hits of `su/baddie/customhits` (+0x0C), a word the
-    /// framework only stores. \[A\] The overlay passes a pointer to its own
-    /// data; the unit that ports it gives the word its type.
-    pub custom_hits: u32,
-    /// TODO(wave 4a, group 1): bytes 0x10 and 0x11, the skeleton's handle.
-    pub unknown_10: [u8; 2],
+    /// The marker's table of custom hits (+0x0C): the place of the table
+    /// in the registry of `bt_game`, as [`HandlersRef`] is a getter's (O14;
+    /// INTERFACE §15). `None` for the stored 0. The framework only stores
+    /// it; `kit::custom_hits` (group 3 of wave 4a) and `subsystems::collision`
+    /// read it.
+    pub custom_hits: Option<CustomHitsRef>,
+    /// The block of the actor's bone matrices, its skeleton (+0x10); `None`
+    /// for the stored 0. Group 1 of wave 4a (`func_801040A8` hands out the
+    /// skeleton behind it).
+    pub bone_matrices: Option<BoneMatricesId>,
     /// The running number and the bit that keeps the marker out of the cube
     /// grid (+0x12).
     pub stamp: MarkerStamp,
@@ -99,8 +111,10 @@ pub struct Marker {
     pub centre: ShortVec3,
     /// The two packed words at +0x24: kind, rotation and draw options.
     pub packed: MarkerPacked,
-    /// TODO(wave 4a, group 2): bytes 0x2C to 0x2F, which the constructor
-    /// fills from the descriptor.
+    /// The bytes 0x2C to 0x2F: no plan of wave 4a reads or writes them (the
+    /// descriptor's +0x2C, which the interface plan thought the constructor
+    /// copies here, is the getter at +0x08). The first unit that touches
+    /// them names them (INTERFACE §4.1).
     pub unknown_2c: [u8; 4],
 }
 
@@ -136,9 +150,10 @@ impl MarkerStamp {
 /// of handler getters, as [`KindRef`](super::KindRef) is a kind's (O14). The
 /// original holds the getter's address.
 ///
-/// Provisional (stage F, C4b and C4c; Q-F16 of the stage F record): wave
-/// 4a's group 3 registers the getters other than [`HandlersRef::DEFAULT`]
-/// and answers them through `PendingFramework::marker_handlers`.
+/// The registry is `bt_game`'s; the world hands out the table a getter
+/// stands for as a [`MarkerHandlers`] value
+/// ([`HandlerWorld::marker_handlers`]); group 3 of wave 4a registers the
+/// getters other than [`HandlersRef::DEFAULT`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct HandlersRef(pub u16);
 
@@ -146,20 +161,6 @@ impl HandlersRef {
     /// The framework's own getter (`func_800EBB50`), which hands out the
     /// empty table; a new marker has it.
     pub const DEFAULT: HandlersRef = HandlersRef(0);
-}
-
-/// A table of collision handlers (five hooks), as a getter hands it out:
-/// its place in the registry of tables.
-///
-/// Provisional (stage F, C4c; Q-F16 of the stage F record): wave 4a's group
-/// 3 fills the registry and gives the hooks their types. The original holds
-/// the table's address.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub struct HandlersTable(pub u16);
-
-impl HandlersTable {
-    /// The framework's empty table (`D_80123540`): five NULL hooks.
-    pub const EMPTY: HandlersTable = HandlersTable(0);
 }
 
 /// The marker's two packed words at +0x24 and +0x28, as one `u64` (the word
@@ -250,10 +251,16 @@ impl Marker {
         self.actor_slot = (self.actor_slot & 0x1F) | (bits << 5);
     }
 
-    /// Stores the custom hits word.
+    /// Stores the marker's table of custom hits (`None` clears it).
     #[doc(alias = "func_800EC358")]
-    pub fn set_custom_hits(&mut self, custom_hits: u32) {
+    pub fn set_custom_hits(&mut self, custom_hits: Option<CustomHitsRef>) {
         self.custom_hits = custom_hits;
+    }
+
+    /// Sets or clears the bit that says the marker belongs to an actor (bit
+    /// 0 of the flags; the other bits stay).
+    pub fn set_has_actor(&mut self, has_actor: bool) {
+        self.flags = (self.flags & !1) | u16::from(has_actor);
     }
 
     /// Sets the model asset: the low 16 bits of `model`.
@@ -455,7 +462,7 @@ pub fn add_to_cube<W>(
     let prop = world.new_cube_prop(cube);
     let entry = world.cube_prop_mut(prop);
     entry.position = short_position(position);
-    entry.marker = Some(marker);
+    entry.set_marker(Some(marker));
     let random = world.rng_mut().next_secondary_int_in(0, 0x20);
     world
         .cube_prop_mut(prop)
@@ -714,25 +721,23 @@ where
     position
 }
 
-/// The getter of the framework's own collision handlers: the empty table.
-#[doc(alias = "func_800EBB50")]
-pub fn default_handlers() -> HandlersTable {
-    HandlersTable::EMPTY
-}
-
-/// The table of collision handlers the marker's getter hands out.
+/// The table of collision handlers the marker's getter hands out. The
+/// framework's own getter (`func_800EBB50`, [`HandlersRef::DEFAULT`]) runs
+/// here and gives the empty table (five absent hooks, `D_80123540`); any
+/// other getter is an up-call ([`HandlerWorld::marker_handlers`]).
 ///
 /// # Panics
 ///
 /// If the marker has no getter (a cleared marker: the original calls
 /// address 0).
 #[doc(alias = "func_800EC3C4")]
-pub fn handlers<W>(world: &mut W, marker: MarkerId) -> HandlersTable
+#[doc(alias = "func_800EBB50")]
+pub fn handlers<W>(world: &mut W, marker: MarkerId) -> MarkerHandlers<W>
 where
-    W: ActorWorld + PendingFramework,
+    W: ActorWorld + HandlerWorld,
 {
     match world.markers().get(marker).handlers {
-        Some(HandlersRef::DEFAULT) => default_handlers(),
+        Some(HandlersRef::DEFAULT) => MarkerHandlers::default(),
         Some(getter) => world.marker_handlers(getter),
         None => panic!("a marker in use has a getter of its handlers"),
     }
@@ -834,7 +839,7 @@ where
 {
     let marker = world
         .cube_prop(prop)
-        .marker
+        .marker()
         .expect("a marker's prop holds the marker");
     let mut radius = f32::from(world.markers().get(marker).cached_radius());
     if radius == 0.0 {
@@ -918,6 +923,30 @@ mod tests {
     use bt_render::model::actor_lighting::ActorLighting;
 
     #[test]
+    fn the_has_actor_bit_is_bit_zero_of_the_flags() {
+        let mut marker = Marker::default();
+        marker.set_has_actor(true);
+        assert_eq!(marker.flags, 1);
+        assert!(marker.has_actor());
+        marker.flags = 0xFFFF;
+        marker.set_has_actor(false);
+        assert_eq!(marker.flags, 0xFFFE);
+        assert!(!marker.has_actor());
+        marker.set_has_actor(true);
+        assert_eq!(marker.flags, 0xFFFF);
+    }
+
+    #[test]
+    fn a_marker_holds_a_table_of_custom_hits_or_none() {
+        let mut marker = Marker::default();
+        assert_eq!(marker.custom_hits, None);
+        marker.set_custom_hits(Some(CustomHitsRef::MODEL));
+        assert_eq!(marker.custom_hits, Some(CustomHitsRef::MODEL));
+        marker.set_custom_hits(None);
+        assert_eq!(marker.custom_hits, None);
+    }
+
+    #[test]
     fn slots_are_taken_lowest_first_until_the_pool_is_full() {
         let mut markers = Markers::default();
         for i in 0..MARKER_COUNT {
@@ -985,6 +1014,7 @@ mod tests {
     }
 
     impl ActorWorld for GridWorld {
+        unreached_actor_world!("the unit-test world of markers");
         fn framework(&self) -> &Framework {
             &self.framework
         }
@@ -997,6 +1027,7 @@ mod tests {
     }
 
     impl EngineWorld for GridWorld {
+        unreached_engine_world!("the unit-test world of markers");
         fn actor_lighting(&self) -> &ActorLighting {
             unreachable!("the grid lights nothing")
         }
@@ -1022,6 +1053,30 @@ mod tests {
                 unreachable!(stringify!($name))
             })*
         };
+    }
+
+    fn test_hit(
+        _: &mut GridWorld,
+        _: MarkerId,
+        _: Option<MarkerId>,
+        _: crate::actors::framework::handlers::HitMatch,
+    ) {
+    }
+
+    impl HandlerWorld for GridWorld {
+        fn marker_handlers(&mut self, getter: HandlersRef) -> MarkerHandlers<Self> {
+            self.log.push(format!("marker_handlers {}", getter.0));
+            MarkerHandlers {
+                hit: Some(test_hit),
+                ..MarkerHandlers::default()
+            }
+        }
+        fn custom_hits(
+            &mut self,
+            _: CustomHitsRef,
+        ) -> crate::actors::framework::kit::custom_hits::CustomHits<Self> {
+            unreachable!("custom hits are not asked")
+        }
     }
 
     impl PendingFramework for GridWorld {
@@ -1081,10 +1136,6 @@ mod tests {
         fn cube_prop_mut(&mut self, prop: CubePropRef) -> &mut CubeProp {
             &mut self.props[usize::from(prop.0)]
         }
-        fn marker_handlers(&mut self, getter: HandlersRef) -> HandlersTable {
-            self.log.push(format!("marker_handlers {}", getter.0));
-            HandlersTable(getter.0 + 10)
-        }
         fn actor_model(&mut self, marker: MarkerId) -> Option<AssetRef> {
             self.log.push(format!("actor_model {}", marker.0));
             Some(AssetRef(77))
@@ -1095,6 +1146,7 @@ mod tests {
     }
 
     impl ModelWorld for GridWorld {
+        unreached_model_world!("the unit-test world of markers");
         fn cached_asset(&mut self, id: u16) -> Option<AssetRef> {
             self.log.push(format!("cached_asset {id}"));
             self.loads.then_some(AssetRef(u32::from(id)))
@@ -1120,6 +1172,7 @@ mod tests {
     }
 
     impl SpatialWorld for GridWorld {
+        unreached_spatial_world!("the unit-test world of markers");
         fn cube_id(&mut self, cube: CubeRef) -> i32 {
             cube.0 as i32
         }
@@ -1279,9 +1332,11 @@ mod tests {
     fn the_default_getter_hands_out_the_empty_table_without_an_up_call() {
         let mut world = GridWorld::default();
         let marker = sized(&mut world, 5, false);
-        assert_eq!(handlers(&mut world, marker), HandlersTable::EMPTY);
+        let table = handlers(&mut world, marker);
+        assert!(table.contact.iter().all(Option::is_none));
+        assert!(table.hit.is_none() && table.accepts_hit.is_none());
         world.markers_mut().get_mut(marker).handlers = Some(HandlersRef(3));
-        assert_eq!(handlers(&mut world, marker), HandlersTable(13));
+        assert!(handlers(&mut world, marker).hit.is_some());
         assert_eq!(world.log, ["marker_handlers 3"]);
     }
 
@@ -1304,7 +1359,7 @@ mod tests {
         assert_eq!(i32::from(marker.stamp.number()), FIRST_NUMBER);
         assert!(!marker.stamp.outside_cubes());
         let prop = world.props[0];
-        assert_eq!(prop.marker, Some(id));
+        assert_eq!(prop.marker(), Some(id));
         // The low 16 bits of each component.
         assert_eq!(
             prop.position,
@@ -1315,7 +1370,7 @@ mod tests {
             }
         );
         assert!(prop.flags.is_model());
-        assert!(prop.flags.random() < 0x20);
+        assert!(prop.flags.phase() < 0x20);
     }
 
     #[test]

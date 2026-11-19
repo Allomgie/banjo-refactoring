@@ -1,0 +1,247 @@
+//! The node props the map's set-up places (`include/common.h`'s `Prop`, 0x14
+//! bytes): wave 4a, group 2 (`props.md` T7). **Step K0-D declares the type
+//! and the views that more than one unit reads** (the constructor, the
+//! searches of group 3, the zone bounds and the spline of 4d); the lookups
+//! of `gs/propctrl.c` and `gs/propmarker.c` (`scale`, `spline_control`,
+//! the lighting and path options, `reset_options`) and the byte conversions
+//! are the unit's.
+//!
+//! A node's packed words keep their bits (O3); a view reads or writes its bits
+//! and a setter keeps the others.
+
+use bt_core::math::vec3::ShortVec3;
+
+/// A node prop: its element in the array of node props (the original holds a
+/// pointer, which stays valid when the array moves).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct NodePropRef(pub u16);
+
+/// The kind of a node prop: six bits of its [`NodeShape`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct NodeKind(pub u8);
+
+impl NodeKind {
+    /// The kind of a node that spawns an actor.
+    pub const ACTOR: NodeKind = NodeKind(6);
+    /// The first kind that is not a plain node.
+    const FIRST_SPECIAL: u8 = 6;
+    /// The last kind that is not a plain node.
+    const LAST_SPECIAL: u8 = 12;
+
+    /// Whether the node is a plain one: its kind is not 6 to 12.
+    pub fn is_plain(self) -> bool {
+        !(Self::FIRST_SPECIAL..=Self::LAST_SPECIAL).contains(&self.0)
+    }
+}
+
+/// The halfword at +0x06 of a node prop: radius, kind and the pass-on bit.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct NodeShape(pub u16);
+
+impl NodeShape {
+    /// Bits 15 to 7: the node's radius (the props' loader stores it as the
+    /// actor's placement value).
+    pub fn radius(self) -> u32 {
+        u32::from(self.0 >> 7)
+    }
+
+    /// Stores the radius in bits 15 to 7 (its low nine bits).
+    pub fn set_radius(&mut self, radius: u32) {
+        self.0 = (self.0 & 0x7F) | ((radius & 0x1FF) as u16) << 7;
+    }
+
+    /// Bits 6 to 1: the node's kind.
+    pub fn kind(self) -> NodeKind {
+        NodeKind(((self.0 >> 1) & 0x3F) as u8)
+    }
+
+    /// Stores the kind in bits 6 to 1 (its low six bits).
+    pub fn set_kind(&mut self, kind: NodeKind) {
+        self.0 = (self.0 & !(0x3F << 1)) | u16::from(kind.0 & 0x3F) << 1;
+    }
+
+    /// Bit 0: the chain of nodes goes on through this node.
+    pub fn passes_on(self) -> bool {
+        self.0 & 1 != 0
+    }
+
+    /// Sets or clears bit 0.
+    pub fn set_passes_on(&mut self, on: bool) {
+        self.0 = (self.0 & !1) | u16::from(on);
+    }
+}
+
+/// The word at +0x0C of a node prop.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct NodeParameter(pub u32);
+
+impl NodeParameter {
+    /// Bits 31 to 23: the high part (the yaw of a spawn, the height of a
+    /// zone's volume).
+    pub fn high(self) -> u32 {
+        self.0 >> 23
+    }
+
+    /// Bits 22 to 0: the low part (the scale of a node; the open ends of a
+    /// path).
+    pub fn low(self) -> u32 {
+        self.0 & 0x7F_FFFF
+    }
+}
+
+/// The word at +0x10 of a node prop: the node's links and options.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct NodeLinks(pub u32);
+
+impl NodeLinks {
+    /// Bits 31 to 21: the node's placement number.
+    pub fn placement(self) -> u32 {
+        self.0 >> 21
+    }
+
+    /// Bits 20 to 10: the next node of the chain.
+    pub fn next(self) -> u32 {
+        (self.0 >> 10) & 0x7FF
+    }
+
+    /// Bit 9: a territory volume asks for the wall probe (the zone bounds,
+    /// P4-01).
+    pub fn has_walls(self) -> bool {
+        self.0 & 1 << 9 != 0
+    }
+
+    /// Bit 8: the node ends its chain; set in a new node and by the loader
+    /// for a node that does not pass on.
+    pub fn is_end(self) -> bool {
+        self.0 & 1 << 8 != 0
+    }
+
+    /// Sets or clears bit 8.
+    pub fn set_is_end(&mut self, on: bool) {
+        self.0 = (self.0 & !(1 << 8)) | u32::from(on) << 8;
+    }
+
+    /// Bit 6: the zone is a blocker (the zone bounds, P4-01).
+    pub fn is_blocker(self) -> bool {
+        self.0 & 1 << 6 != 0
+    }
+
+    /// Bit 5: the zone is a large one (the zone bounds, P4-01).
+    pub fn is_large(self) -> bool {
+        self.0 & 1 << 5 != 0
+    }
+
+    /// Bits 1 and 0: the zone's kind (the zone bounds, P4-01).
+    pub fn zone_kind(self) -> u32 {
+        self.0 & 3
+    }
+}
+
+/// A node prop, 0x14 bytes in the original.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct NodeProp {
+    /// The node's position in whole units (+0x00).
+    pub position: ShortVec3,
+    /// The node's radius, kind and pass-on bit (+0x06).
+    pub shape: NodeShape,
+    /// The actor id of a spawn node, a selector for other nodes (+0x08).
+    pub id: u16,
+    /// The node's trigger (+0x0A).
+    pub trigger: u8,
+    /// The byte at +0x0B: cleared in a new node, no reader found (Q-g2-21).
+    pub reserved: u8,
+    /// The node's parameter word (+0x0C).
+    pub parameter: NodeParameter,
+    /// The node's links and options (+0x10).
+    pub links: NodeLinks,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_plain_node_is_one_outside_the_special_kinds() {
+        for kind in 0..=63 {
+            assert_eq!(
+                NodeKind(kind).is_plain(),
+                !(6..=12).contains(&kind),
+                "{kind}"
+            );
+        }
+        assert_eq!(NodeKind::ACTOR, NodeKind(6));
+        assert!(!NodeKind::ACTOR.is_plain());
+    }
+
+    #[test]
+    fn the_shape_splits_into_radius_kind_and_pass_on() {
+        let shape = NodeShape(0xFFFF);
+        assert_eq!(
+            (shape.radius(), shape.kind(), shape.passes_on()),
+            (0x1FF, NodeKind(0x3F), true)
+        );
+        let shape = NodeShape(0x1FF << 7);
+        assert_eq!(
+            (shape.radius(), shape.kind(), shape.passes_on()),
+            (0x1FF, NodeKind(0), false)
+        );
+        let shape = NodeShape(0x3F << 1);
+        assert_eq!(
+            (shape.radius(), shape.kind(), shape.passes_on()),
+            (0, NodeKind(0x3F), false)
+        );
+        let shape = NodeShape(1);
+        assert_eq!(
+            (shape.radius(), shape.kind(), shape.passes_on()),
+            (0, NodeKind(0), true)
+        );
+    }
+
+    #[test]
+    fn the_shape_setters_keep_the_other_bits() {
+        let mut shape = NodeShape(0xFFFF);
+        shape.set_radius(0x0A5);
+        assert_eq!(shape.0, 0x7F | 0x0A5 << 7);
+        shape.set_radius(0xFFFF_FE5A);
+        assert_eq!(shape.radius(), 0x05A, "the low nine bits");
+        let mut shape = NodeShape(0xFFFF);
+        shape.set_kind(NodeKind(6));
+        assert_eq!(shape.0, !(0x3Fu16 << 1) | 6 << 1);
+        shape.set_kind(NodeKind(0xFF));
+        assert_eq!(shape.kind(), NodeKind(0x3F));
+        let mut shape = NodeShape(0xFFFF);
+        shape.set_passes_on(false);
+        assert_eq!(shape.0, 0xFFFE);
+        shape.set_passes_on(true);
+        assert_eq!(shape.0, 0xFFFF);
+    }
+
+    #[test]
+    fn the_parameter_is_a_high_and_a_low_part() {
+        assert_eq!(NodeParameter(0xFFFF_FFFF).high(), 0x1FF);
+        assert_eq!(NodeParameter(0xFFFF_FFFF).low(), 0x7F_FFFF);
+        assert_eq!(NodeParameter(0x1FF << 23).low(), 0);
+        assert_eq!(NodeParameter(0x7F_FFFF).high(), 0);
+        assert_eq!(NodeParameter(0x8000_0000 | 0x55).high(), 0x100);
+    }
+
+    #[test]
+    fn the_links_word_keeps_its_bits_where_the_plan_puts_them() {
+        assert_eq!(NodeLinks(0xFFFF_FFFF).placement(), 0x7FF);
+        assert_eq!(NodeLinks(0x1F_FFFF).placement(), 0);
+        assert_eq!(NodeLinks(0x7FF << 10).next(), 0x7FF);
+        assert_eq!(NodeLinks(!(0x7FFu32 << 10)).next(), 0);
+        assert!(NodeLinks(1 << 9).has_walls() && !NodeLinks(!(1u32 << 9)).has_walls());
+        assert!(NodeLinks(1 << 8).is_end() && !NodeLinks(!(1u32 << 8)).is_end());
+        assert!(NodeLinks(1 << 6).is_blocker() && !NodeLinks(!(1u32 << 6)).is_blocker());
+        assert!(NodeLinks(1 << 5).is_large() && !NodeLinks(!(1u32 << 5)).is_large());
+        assert_eq!(NodeLinks(3).zone_kind(), 3);
+        assert_eq!(NodeLinks(!3u32).zone_kind(), 0);
+        let mut links = NodeLinks(0);
+        links.set_is_end(true);
+        assert_eq!(links.0, 1 << 8);
+        let mut links = NodeLinks(u32::MAX);
+        links.set_is_end(false);
+        assert_eq!(links.0, !(1u32 << 8));
+    }
+}

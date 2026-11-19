@@ -31,14 +31,17 @@
 //! to the current count, so it survives removals, and actors appended
 //! during a loop lie behind it.
 
-use super::components::{AnimationId, FloorRecordId, MeshFxId};
+use super::components::{AnimationId, FloorRecordId, MeshFxId, SurfaceAttachmentId};
 use super::flags::{
     ActivityFlags, ActorIds, BehaviourFlags, ComponentFlags, LifecycleFlags, PresentationFlags,
     TerritoryFlags,
 };
 use super::kind::KindRef;
 use super::markers::{MarkerId, Markers};
+use bt_audio::sfx::SourceId;
+use bt_core::math::color::Rgb8;
 use bt_core::math::vec3::Vec3;
+use bt_render::model::vertex_instances::InstanceId;
 
 /// The room the original's vector starts with.
 pub const INITIAL_ROOM: usize = 30;
@@ -55,9 +58,12 @@ pub struct ActorCursor(pub i32);
 
 /// One actor, 0x9C bytes in the original.
 ///
-/// The fields the ported functions read or write are named (the table of
-/// the interface plan of wave 4a, §4.1); the rest are placeholders that the
-/// units of wave 4a name (R-5.1, lesson L1).
+/// Every byte has a field, in the original's order (R-order). The fields
+/// follow the table of the interface plan of wave 4a (§4.1) as the group
+/// plans completed it (L1): group 1 names the body (rotation targets, model
+/// metrics, tint), group 2 the constructor's fields, group 3 the collision
+/// scale. The flag words are newtypes ([`flags`](super::flags)); the ids of
+/// the components are typed ([`components`](super::components)).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Actor {
     /// The actor's marker (+0x00): its stable id. `None` in a new actor
@@ -67,26 +73,58 @@ pub struct Actor {
     pub position: Vec3,
     /// The actor's kind (+0x10); `None` in a new actor.
     pub kind: Option<KindRef>,
-    /// TODO(wave 4a, groups 2 and 1): a word of the constructor, the kind's
-    /// local block and a float, bytes 0x14 to 0x37.
-    pub unknown_14: [u8; 0x24],
+    /// The filter of the collision casts the actor makes (+0x14): the
+    /// constructor stores a constant, the respawn sets one bit, and every
+    /// reader passes the word as the mask of a cast (`func_800BEF00`,
+    /// `func_800C6A7C`). Its bits are `world::spatial`'s
+    /// ([`SurfaceFlags`](crate::world::spatial::SurfaceFlags)); the word stays
+    /// a `u32` until 4b names them (group 2).
+    pub collision_filter: u32,
+    /// The kind's own state (+0x18 to +0x37, [`Actor::LOCAL_SIZE`] bytes):
+    /// every kind casts it to its own struct (Q-4a-3: 4a keeps the bytes and
+    /// does not interpret them). Its neutral views are `velocity` (+0x28)
+    /// and `gravity` (+0x34), for the movement of 4d (P4-01).
+    pub local: [u8; Actor::LOCAL_SIZE],
     /// The actor's scale (+0x38); a marker's radius and centre grow with it.
     pub scale: f32,
-    /// TODO(wave 4a, groups 2 and 1): a marker, bytes 0x3C to 0x3F.
-    pub unknown_3c: [u8; 4],
+    /// A second actor's marker that a kind keeps (+0x3C; `ch/boxingglove.c`,
+    /// `ch/dino/switches.c`, `ch/gobi/hailfire.c`; O4: tested for NULL). The
+    /// snapshot clears it (group 2).
+    pub partner: Option<MarkerId>,
     /// The linked actor's marker (+0x40); marking either actor for deletion
     /// marks both.
     pub link: Option<MarkerId>,
     /// The rotation in degrees (+0x44): pitch, yaw, roll.
     pub rotation: Vec3,
-    /// TODO(wave 4a, groups 1 and 3): the target angles, health and model
-    /// data, bytes 0x50 to 0x63.
-    pub unknown_50: [u8; 0x14],
+    /// The pitch the rotation turns towards (+0x50; group 1,
+    /// `core2/1EDC070.c`).
+    pub target_pitch: f32,
+    /// The yaw the rotation turns towards (+0x54; the constructor sets it
+    /// with the yaw).
+    pub target_yaw: f32,
+    /// The actor's timer (+0x58): the neutral field of wave 5's kinds
+    /// (P1-17: 5-0's `timer`, T25); no unit of 4a uses it.
+    pub timer: f32,
+    /// The actor's three health counters (+0x5C; group 3, `func_80108F08`
+    /// moved to `subsystems::combat`; the constructor fills them).
+    pub health: [u8; 3],
+    /// The source of the actor's loop sound (+0x5F; `kit::audio`); `None`
+    /// for the stored 0 (O4: every test is `!= 0`).
+    pub loop_sound: Option<SourceId>,
+    /// The actor's vertex instance (+0x60); `None` for the stored 0.
+    pub vertex_instance: Option<InstanceId>,
+    /// The radius of the actor's model as it was measured (+0x62; group 1).
+    /// Readers outside group 1 read the halfword as unsigned (Q-g3-15).
+    pub model_radius: i16,
     /// The flag word at +0x64.
     pub lifecycle: LifecycleFlags,
-    /// TODO(wave 4a, group 1): two model metrics, bytes 0x68 to 0x6B.
-    pub unknown_68: [u8; 4],
-    /// The word at +0x6C that holds the actor id.
+    /// The first radius in the header of the model's vertex list (+0x68;
+    /// group 1; read unsigned).
+    pub vertex_radius: u16,
+    /// The second radius in the header of the model's vertex list (+0x6A;
+    /// group 1; read unsigned).
+    pub vertex_draw_radius: u16,
+    /// The word at +0x6C that holds the placement number and the actor id.
     pub ids: ActorIds,
     /// The word at +0x70: territory and resource options.
     pub territory: TerritoryFlags,
@@ -96,27 +134,34 @@ pub struct Actor {
     pub presentation: PresentationFlags,
     /// The word at +0x7C: radius, activity and the path follower.
     pub activity: ActivityFlags,
-    /// TODO(wave 4a, group 1): the surface attachment, bytes 0x80 to 0x81.
-    pub unknown_80: [u8; 2],
+    /// The actor's surface attachment (+0x80; group 1: the carry code of
+    /// group 3 reads it); `None` for the stored 0.
+    pub surface_attachment: Option<SurfaceAttachmentId>,
     /// The kind's three extra data blocks (+0x82, handles of the original's
     /// movable heap blocks): owned buffers (decision A5 of stage F, D-20),
     /// `None` where the original's handle is 0. Their length is the size
     /// asked for, rounded up to a multiple of four.
     pub local_data: [Option<Vec<u8>>; 3],
-    /// TODO(wave 4a, group 1): the model's height range, bytes 0x88 to 0x8B.
-    pub unknown_88: [u8; 4],
+    /// The lowest y of the actor's model (+0x88; group 1).
+    pub model_min_y: i16,
+    /// The highest y of the actor's model (+0x8A; group 1).
+    pub model_max_y: i16,
     /// The actor's animation controller (+0x8C).
     pub animation: Option<AnimationId>,
     /// The actor's floor record (+0x8E).
     pub floor: Option<FloorRecordId>,
     /// The actor's mesh effect (+0x90).
     pub mesh_fx: Option<MeshFxId>,
-    /// TODO(wave 4a, group 3): the collision scale, bytes 0x92 to 0x93.
-    pub unknown_92: [u8; 2],
-    /// The word at +0x94: the respawn record and constructor options.
+    /// The scale of the actor's collision sphere in 8.8 fixed point (+0x92;
+    /// group 3: the setter stores a converted float, so the halfword stays
+    /// raw, O1-like).
+    pub collision_scale: i16,
+    /// The word at +0x94: the respawn record and options of the constructor.
     pub components: ComponentFlags,
-    /// TODO(wave 4a, group 1): tint and alpha, bytes 0x98 to 0x9B.
-    pub unknown_98: [u8; 4],
+    /// The tint laid over the actor (+0x98; `kit::fade`, the floor tint).
+    pub tint: Rgb8,
+    /// The actor's alpha (+0x9B; `kit::fade`).
+    pub alpha: u8,
 }
 
 impl Default for Actor {
@@ -126,33 +171,47 @@ impl Default for Actor {
             marker: None,
             position: Vec3::default(),
             kind: None,
-            unknown_14: [0; 0x24],
+            collision_filter: 0,
+            local: [0; Actor::LOCAL_SIZE],
             scale: 0.0,
-            unknown_3c: [0; 4],
+            partner: None,
             link: None,
             rotation: Vec3::default(),
-            unknown_50: [0; 0x14],
+            target_pitch: 0.0,
+            target_yaw: 0.0,
+            timer: 0.0,
+            health: [0; 3],
+            loop_sound: None,
+            vertex_instance: None,
+            model_radius: 0,
             lifecycle: LifecycleFlags(0),
-            unknown_68: [0; 4],
+            vertex_radius: 0,
+            vertex_draw_radius: 0,
             ids: ActorIds(0),
             territory: TerritoryFlags(0),
             behaviour: BehaviourFlags(0),
             presentation: PresentationFlags(0),
             activity: ActivityFlags(0),
-            unknown_80: [0; 2],
+            surface_attachment: None,
             local_data: [None, None, None],
-            unknown_88: [0; 4],
+            model_min_y: 0,
+            model_max_y: 0,
             animation: None,
             floor: None,
             mesh_fx: None,
-            unknown_92: [0; 2],
+            collision_scale: 0,
             components: ComponentFlags(0),
-            unknown_98: [0; 4],
+            tint: Rgb8::default(),
+            alpha: 0,
         }
     }
 }
 
 impl Actor {
+    /// The size of the kind's own state, [`Actor::local`] (Q-4a-3: the C
+    /// settled 0x20 bytes; there is no separate `unknown_34`).
+    pub const LOCAL_SIZE: usize = 0x20;
+
     /// Resizes extra data block `slot` to `size` bytes, rounded up to a
     /// multiple of four, and returns it; a missing block is made. New bytes
     /// are zero. A size of 0 frees the block, and `None` is returned.

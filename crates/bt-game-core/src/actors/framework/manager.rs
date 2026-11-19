@@ -47,7 +47,7 @@
 //!   the actor up again (decision A2 of stage F).
 
 use super::array::{ActorCursor, ActorIndex, Actors};
-use super::kind::{KindFlag, actor_info};
+use super::kind::{ActorId, KindFlag, actor_info};
 use super::markers::{MarkerId, free as free_marker};
 use super::messages::{Message, broadcast, send_message};
 use super::world::{
@@ -59,7 +59,7 @@ use bt_core::math::vec3::Vec3;
 use bt_render::model::actor_lighting::ActorLightingEnvironment;
 
 /// The actor id of the kind whose deletion leaves its linked actor alone.
-pub const KEEPS_LINKED_ACTOR: u32 = 0x243;
+pub const KEEPS_LINKED_ACTOR: ActorId = ActorId(0x243);
 
 /// Sets up the actor system: the array, the count of deletions and the
 /// pools of the components, in the original's order.
@@ -384,7 +384,7 @@ impl Actors {
         let mut cursor = ActorCursor::default();
         let mut next = self.last(&mut cursor);
         while let Some(index) = next {
-            self.get_mut(index).activity.clear_frame_flag();
+            self.get_mut(index).activity.clear_drawn_this_frame();
             next = self.previous(&mut cursor);
         }
     }
@@ -397,7 +397,7 @@ impl Actors {
         let mut next = self.last(&mut cursor);
         while let Some(index) = next {
             let actor = self.get_mut(index);
-            if actor.activity.frame_flag() && actor.territory.alternates() {
+            if actor.activity.drawn_this_frame() && actor.territory.alternates() {
                 actor.territory.toggle_alternation();
             }
             next = self.previous(&mut cursor);
@@ -530,7 +530,7 @@ pub fn is_active<W: ActorWorld>(world: &mut W, actor: ActorIndex, reference: &Ve
     if activity.radius() == 0 {
         return true;
     }
-    if activity.active_while_flagged() && activity.frame_flag() {
+    if activity.active_while_flagged() && activity.drawn_this_frame() {
         return true;
     }
     is_point_in_sphere(&this.position, activity.radius() as f32, reference)
@@ -556,6 +556,7 @@ mod tests {
     }
 
     impl ActorWorld for TestWorld {
+        unreached_actor_world!("the unit-test world of manager");
         fn framework(&self) -> &Framework {
             &self.framework
         }
@@ -584,12 +585,14 @@ mod tests {
     }
 
     impl SceneWorld for TestWorld {
+        unreached_scene_world!("the unit-test world of manager");
         fn map_has_zones(&mut self) -> bool {
             true
         }
     }
 
     impl CutsceneWorld for TestWorld {
+        unreached_cutscene_world!("the unit-test world of manager");
         fn in_cutscene(&mut self) -> bool {
             false
         }
@@ -602,11 +605,13 @@ mod tests {
     }
 
     impl MeshFxWorld for TestWorld {
+        unreached_mesh_fx_world!("the unit-test world of manager");
         logged!(init_mesh_fx, free_mesh_fx);
         logged_actor!(update_mesh_fx);
     }
 
     impl PathWorld for TestWorld {
+        unreached_path_world!("the unit-test world of manager");
         logged!(init_path_followers, free_path_followers);
         logged_actor!(release_path_follower);
         fn path_focus(&mut self, _: ActorIndex) -> u32 {
@@ -676,12 +681,6 @@ mod tests {
         fn cube_prop_mut(&mut self, _: CubePropRef) -> &mut CubeProp {
             unreachable!("no prop is written")
         }
-        fn marker_handlers(
-            &mut self,
-            _: crate::actors::framework::HandlersRef,
-        ) -> crate::actors::framework::markers::HandlersTable {
-            unreachable!("no handlers are asked")
-        }
         fn actor_model(
             &mut self,
             _: MarkerId,
@@ -694,6 +693,7 @@ mod tests {
     }
 
     impl SpatialWorld for TestWorld {
+        unreached_spatial_world!("the unit-test world of manager");
         fn cube_id(&mut self, _: CubeRef) -> i32 {
             unreachable!("no marker is made")
         }
@@ -830,7 +830,7 @@ mod tests {
         let mut world = world(&[0, 0]);
         let actor = world.framework.actors.get_mut(ActorIndex(0));
         actor.link = Some(MarkerId(1));
-        actor.ids.0 = KEEPS_LINKED_ACTOR << 9;
+        actor.ids.0 = u32::from(KEEPS_LINKED_ACTOR.0) << 9;
         world.framework.mark_for_deletion(ActorIndex(0));
         let actors = &world.framework.actors;
         assert!(!actors.get(ActorIndex(1)).lifecycle.pending_delete());

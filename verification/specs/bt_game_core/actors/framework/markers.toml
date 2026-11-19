@@ -32,7 +32,10 @@ size = 0x30
 fields = [
   { offset = 0x0, type = "ptr", name = "prop" },
   { offset = 0x8, type = "ptr", name = "handlers" },
-  { offset = 0x0C, type = "u32", name = "custom_hits" },
+  # The table of custom hits is the port's CustomHitsRef: the place of the
+  # table in the registry of bt_game (O14), so the word is 0 or a number
+  # below 0x10000 (wave 4a, step K0-D; INTERFACE section 15).
+  { offset = 0x0C, type = "u32", name = "custom_hits", range = [0.0, 65535.0], special = [0, 1, 0xFFFF] },
   { offset = 0x12, type = "u16", name = "stamp", special = [0, 1, 0xFFFE, 0xFFFF] },
   { offset = 0x14, type = "u16", name = "model", special = [0, 1, 0xFFFE, 0xFFFF] },
   { offset = 0x16, type = "u16", name = "animation" },
@@ -153,7 +156,7 @@ original = "func_800EC358"
 rust = "Marker::set_custom_hits"
 inputs = [
   { name = "marker", type = "ptr" },
-  { name = "custom_hits", type = "u32" },
+  { name = "custom_hits", type = "u32", range = [0.0, 65535.0], special = [0, 1, 0xFFFF] },
 ]
 
 [[function]]
@@ -475,10 +478,11 @@ name = "actor_array"
 global = "D_80136EE0"
 layout = "ActorArray"
 
-[[function]]
-original = "func_800EBB50"
-rust = "default_handlers"
-returns = "u32"
+# func_800EBB50, the framework's own getter, has no port function of its
+# own any more: the empty table is `MarkerHandlers::default()`, which
+# `handlers` hands out for the default getter (wave 4a, step K0-D;
+# INTERFACE section 15). It still runs here, as a callee of
+# func_800EC3C4, and its table is compared by the word `handlers` returns.
 
 [[function]]
 original = "func_800EC3C4"

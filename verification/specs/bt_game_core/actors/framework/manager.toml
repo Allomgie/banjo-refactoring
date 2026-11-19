@@ -119,6 +119,7 @@ size = 0x30
 fields = [
   { offset = 0x0, type = "ptr", name = "prop" },
   { offset = 0x8, type = "ptr", name = "handlers" },
+  { offset = 0x0C, type = "u32", name = "custom_hits", range = [0.0, 65535.0], special = [0, 1, 0xFFFF] },
   { offset = 0x18, type = "u16", name = "flags" },
   { offset = 0x1A, type = "u16", name = "actor_slot", range = [0.0, 31.0] },
   { offset = 0x24, type = "u32", name = "packed_high" },
@@ -137,6 +138,7 @@ fields = [
   { offset = 0x8, type = "f32", name = "y", range = [-1000.0, 1000.0] },
   { offset = 0xC, type = "f32", name = "z", range = [-1000.0, 1000.0] },
   { offset = 0x10, type = "callback", name = "kind", callee = "kind_a.info" },
+  { offset = 0x3C, type = "ptr", name = "partner" },
   { offset = 0x40, type = "ptr", name = "link" },
   { offset = 0x64, type = "u32", name = "lifecycle", special = [0, 0x20000, 0x4000000, 0x4020000, 0xFBFDFFFF, 0xFFFFFFFF] },
   { offset = 0x70, type = "u32", name = "territory", special = [0, 8, 0xFFFFFFF7, 0xFFFFFFFF] },
@@ -155,6 +157,7 @@ size = 0x9C
 fields = [
   { offset = 0x0, type = "ptr", name = "marker" },
   { offset = 0x10, type = "callback", name = "kind", callee = "kind_a.info" },
+  { offset = 0x3C, type = "ptr", name = "partner" },
   { offset = 0x40, type = "ptr", name = "link" },
   { offset = 0x7C, type = "u32", name = "activity", special = [0, 0x800, 0x1000, 0x7FF, 0xFFF, 0xFFFFF000, 0xFFFFF800, 0xFFFFFFFF] },
   { offset = 0x82, type = "i16", name = "local_data_0", range = [0.0, 0.0] },

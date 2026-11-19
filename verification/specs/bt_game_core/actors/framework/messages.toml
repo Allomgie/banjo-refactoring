@@ -77,6 +77,7 @@ size = 0x30
 fields = [
   { offset = 0x0, type = "ptr", name = "prop" },
   { offset = 0x8, type = "ptr", name = "handlers" },
+  { offset = 0x0C, type = "u32", name = "custom_hits", range = [0.0, 65535.0], special = [0, 1, 0xFFFF] },
   { offset = 0x18, type = "u16", name = "flags" },
   { offset = 0x1A, type = "u16", name = "actor_slot" },
 ]
@@ -89,6 +90,7 @@ size = 0x9C
 fields = [
   { offset = 0x0, type = "u32", name = "marker", range = [0.0, 0.0] },
   { offset = 0x10, type = "callback", name = "kind", callee = "kind_a.info" },
+  { offset = 0x3C, type = "u32", name = "partner", range = [0.0, 0.0] },
   { offset = 0x40, type = "u32", name = "link", range = [0.0, 0.0] },
   { offset = 0x74, type = "u32", name = "behaviour", special = [0, 0x10000000, 0xEFFFFFFF, 0xFFFFFFFF] },
 ]

@@ -57,101 +57,6 @@ started = "2026-10-30"
 # ---------------------------------------------------------------------------
 
 [[type]]
-name = "ActorInfo"
-module = "bt_game::actors::framework"
-kind = "struct"
-size = 0x50
-origin = ["include/common.h:ActorData"]
-source = "decomp"
-confidence = "medium"
-summary = "Per-kind descriptor: callbacks and flags of an actor kind. In the port it becomes the ActorKind trait (or a registry entry), not a data struct (ARCHITECTURE §4.3)."
-
-[[type.field]]
-offset = 0x0C
-name = "update"
-c_name = "unkC_func"
-c_type = "void (*)(Actor *)"
-rust_type = "ActorKind::update"
-meaning = "Per-frame update, called when the actor is active and in range; may be null."
-confidence = "high"
-evidence = "core2/1ED8C80.c func_800FF62C."
-
-[[type.field]]
-offset = 0x10
-name = "alt_update"
-c_name = "unk10_func"
-c_type = "void (*)(Actor *)"
-rust_type = "ActorKind::alt_update"
-meaning = "Alternative update for actors with Actor.alt_update; called without a null check."
-confidence = "high"
-evidence = "func_800FF62C."
-
-[[type.field]]
-offset = 0x1C
-name = "shadow_scale"
-c_name = "unk1C"
-c_type = "s32 (read as a scale)"
-rust_type = "f32"
-meaning = "Size of the blob shadow drawn under the actor."
-confidence = "medium"
-source = "mapping-evidence"
-evidence = "Mapping summary of core2/1EDC7B0.c: the shadow is scaled by ActorInfo+0x1C. The canonical declaration types it as s32; the real type is to be checked."
-
-[[type.field]]
-offset = 0x24
-name = "flags_a"
-c_name = "unk24, unk26"
-c_type = "u32 (declared as two s16)"
-rust_type = "ActorKindFlags"
-meaning = "First flag word of the kind; together with the word at +0x3C it decides which components the actor allocates (ARCHITECTURE §4.3). The flag tests pick the word by the flag's high bit."
-confidence = "medium"
-source = "mapping-evidence"
-evidence = "Mapping summary of core2/1EDC7B0.c (flag words at +0x24 and +0x3C, selected by the high bit)."
-
-[[type.field]]
-offset = 0x28
-name = "on_remove"
-c_name = "unk28_func"
-c_type = "void (*)(Actor *)"
-rust_type = "ActorKind::on_remove"
-meaning = "Called once when the actor is removed or the actor system is torn down."
-confidence = "medium"
-evidence = "func_800FF3EC, guarded by Actor.removal_callback_done."
-
-[[type.field]]
-offset = 0x34
-name = "first_update"
-c_name = "unk34_func"
-c_type = "void (*)(Actor *)"
-rust_type = "ActorKind::first_update"
-meaning = "Called once before the first regular update."
-confidence = "high"
-evidence = "func_80100120."
-
-[[type.field]]
-offset = 0x3C
-name = "flags_b"
-c_name = "unk3C, unk3E"
-c_type = "u32 (declared as two s16)"
-rust_type = "ActorKindFlags"
-meaning = "Second flag word of the kind (see flags_a). Flag 0x1000 enables the model vertex-group effects (glid) for the kind; which word holds it is still to be checked."
-confidence = "medium"
-source = "mapping-evidence"
-evidence = "Mapping summaries of core2/1EDC7B0.c and core2/1EDED00.c."
-
-[[type.field]]
-offset = 0x40
-name = "on_message"
-c_name = "unk40_func"
-c_type = "void (*)(Actor *, s32, s32)"
-rust_type = "ActorKind::on_message"
-meaning = "Message handler (message code, argument)."
-confidence = "high"
-evidence = "Mapping evidence of core2/1EDA900.c: func_8010108C calls ActorInfo+0x40."
-
-# ---------------------------------------------------------------------------
-
-[[type]]
 name = "PlayerState"
 module = "bt_game::actors::player::lifecycle"
 kind = "struct"
@@ -19023,78 +18928,6 @@ evidence = "transitionDll.c gctransitionDll_entrypoint_0 reads it as the zoom's 
 # core2/1EC4CC0.c (C4). Complete copies of the entries, fields in offset order.
 
 [[type]]
-name = "CubeProp"
-module = "bt_game::actors::framework"
-kind = "struct"
-size = 0xC
-origin = ["src/core2/1EC2FD0.c:local_type"]
-source = "decomp"
-confidence = "medium"
-summary = "An entry of a cube's prop list (core2/1EC2FD0.c): a marker's prop holds the marker, its position in whole units and a halfword of bits. Declared provisionally by stage F (C4b) with the fields the marker functions write; group 2 of wave 4a (T7, core2/1EC2FD0.c) takes it over and completes it (stage F record Q-F12). In the port the props are kept by the world (PendingFramework::cube_prop), a marker refers to its prop by CubePropRef."
-aliases_note = "By hand, from core2/1EC2FD0.c and core2/1EC4CC0.c; other views are not searched yet."
-aliases = []
-
-[[type.field]]
-offset = 0x00
-name = "marker"
-c_name = "unk_0"
-c_type = "u32:30 (a pointer to the marker, in a marker's prop)"
-rust_type = "Option<MarkerId>"
-meaning = "The marker the prop belongs to, for a marker's prop; the decomp's view splits off the two low bits as flags, which a marker's pointer leaves clear."
-confidence = "medium"
-evidence = "func_800EBC0C; core2/1EC4CC0.c; compared in the runner (markers.toml)"
-
-[[type.field]]
-offset = 0x04
-name = "position"
-c_name = "unk_4, unk_8"
-c_type = "s16[3]"
-rust_type = "ShortVec3"
-meaning = "The prop's position in whole units, the low 16 bits of the marker's position."
-confidence = "high"
-evidence = "func_800EBC0C, func_800EC030, func_800EC370; core2/1EC4CC0.c; compared in the runner (markers.toml)"
-
-[[type.field]]
-offset = 0x0A
-bit_offset = 6
-bit_width = 5
-name = "phase"
-c_name = "phase"
-c_type = "u16:5"
-rust_type = "u16 (CubePropFlags::random)"
-meaning = "A random number 0..31 of the RNG's secondary stream, drawn when the prop is made (func_800DC214(0, 0x20)); a move keeps it."
-confidence = "high"
-evidence = "func_800EBC0C, func_800EBCD0; core2/1EC4CC0.c; compared in the runner (markers.toml)"
-
-[[type.field]]
-offset = 0x0A
-bit_offset = 1
-bit_width = 1
-name = "is_model"
-c_name = "unk_bit1"
-c_type = "u16:1"
-rust_type = "bool (CubePropFlags::is_model)"
-meaning = "Provisional name (stage F record Q-F8): the creator's flag, kept by a move; it chooses the marker's radius function (func_800EC708, C4c)."
-confidence = "low"
-evidence = "func_800EBC0C, func_800EBCD0; core2/1EC4CC0.c; compared in the runner (markers.toml)"
-
-[[type.field]]
-offset = 0x0A
-bit_offset = 0
-bit_width = 1
-name = "is_actor"
-c_name = "is_actor"
-c_type = "u16:1"
-rust_type = "bool (bit 0 of CubePropFlags)"
-meaning = "The prop is a marker's (set by func_800E99E0, not by the marker functions)."
-confidence = "medium"
-evidence = "core2/1EC2FD0.c (not yet ported)"
-
-# ---------------------------------------------------------------------------
-# Stage F, C4c: the marker's radius, centre and handlers, and the actor's scale
-# (core2/1EC4CC0.c). Complete copies of the entries, fields in offset order.
-
-[[type]]
 name = "Actor"
 module = "bt_game::actors::framework"
 kind = "struct"
@@ -19364,12 +19197,22 @@ confidence = "high"
 evidence = "func_80100368 calls through +0x10 to get ActorInfo (ARCHITECTURE §4.3). The view LocalActor calls this field 'marker', which is wrong (DECOMP_NOTES)."
 
 [[type.field]]
+offset = 0x14
+name = "collision_filter"
+c_name = "unk14"
+c_type = "u32"
+rust_type = "u32"
+meaning = "The filter of the collision casts the actor makes; its bits are world::spatial's."
+confidence = "high"
+evidence = "g2/spawn_respawn.md T1; Wave 4a plans (INTERFACE section 4.1 and the group plans); declared by step K0-D."
+
+[[type.field]]
 offset = 0x18
 name = "local"
 c_name = "actorData"
 c_type = "u32[8]"
-rust_type = "per-kind state (enum or generic)"
-meaning = "0x20 bytes of state owned by the actor kind; each kind casts it to its own struct."
+rust_type = "[u8; 0x20] (Actor::local)"
+meaning = "The kind's own state, cast to a struct by each kind; 0x20 bytes (the constructor's float at +0x34 clears the last word, Q-4a-3 settled from the C)."
 confidence = "high"
 evidence = "Canonical comment ('Cast this array to struct in actor'); the overlay state structs (FarmerState, MoleS, …) use it."
 
@@ -19382,6 +19225,16 @@ rust_type = "f32 (Actor::scale)"
 meaning = "Uniform model scale; a marker's radius and centre grow with it."
 confidence = "high"
 evidence = "Canonical name; func_800EC5C0 and func_800EC75C (core2/1EC4CC0.c) read it, compared in the runner (markers.toml)."
+
+[[type.field]]
+offset = 0x3C
+name = "partner"
+c_name = "unk3C"
+c_type = "Unk80132ED0 *"
+rust_type = "Option<MarkerId>"
+meaning = "A second actor's marker that a kind keeps (tested for NULL)."
+confidence = "medium"
+evidence = "g2/spawn_respawn.md T1 (ch/boxingglove.c, ch/dino/switches.c, ch/gobi/hailfire.c); Wave 4a plans (INTERFACE section 4.1 and the group plans); declared by step K0-D."
 
 [[type.field]]
 offset = 0x40
@@ -19402,6 +19255,76 @@ rust_type = "Vec3 (degrees)"
 meaning = "Rotation in degrees (pitch, yaw, roll order to be confirmed); copied into the marker as 9-bit angles when the actor does not sync its marker itself."
 confidence = "high"
 evidence = "Canonical name; func_800FF62C converts each component with func_800136E4 into 9-bit marker fields."
+
+[[type.field]]
+offset = 0x50
+name = "target_pitch"
+c_name = "unk50"
+c_type = "f32"
+rust_type = "f32"
+meaning = "The pitch the rotation turns towards."
+confidence = "high"
+evidence = "core2/1EDC070.c; g1/rotation_flags_floor.md; Wave 4a plans (INTERFACE section 4.1 and the group plans); declared by step K0-D."
+
+[[type.field]]
+offset = 0x54
+name = "target_yaw"
+c_name = "unk54"
+c_type = "f32"
+rust_type = "f32"
+meaning = "The yaw the rotation turns towards; the constructor sets it with the yaw."
+confidence = "high"
+evidence = "core2/1EDC070.c; Wave 4a plans (INTERFACE section 4.1 and the group plans); declared by step K0-D."
+
+[[type.field]]
+offset = 0x58
+name = "timer"
+c_name = "unk58"
+c_type = "f32"
+rust_type = "f32"
+meaning = "The neutral timer of wave 5 kinds (P1-17); no unit of 4a uses it."
+confidence = "medium"
+evidence = "INTERFACE 4.1, 16"
+
+[[type.field]]
+offset = 0x5C
+name = "health"
+c_name = "pad5C"
+c_type = "u8[3]"
+rust_type = "[u8; 3]"
+meaning = "The three health counters; the constructor fills them."
+confidence = "medium"
+evidence = "g2/spawn_respawn.md; INTERFACE 4.1"
+
+[[type.field]]
+offset = 0x5F
+name = "loop_sound"
+c_name = "unk5F"
+c_type = "u8"
+rust_type = "Option<SourceId>"
+meaning = "The source of the actor's loop sound (0 is none)."
+confidence = "medium"
+evidence = "g1/presentation.md; Wave 4a plans (INTERFACE section 4.1 and the group plans); declared by step K0-D."
+
+[[type.field]]
+offset = 0x60
+name = "vertex_instance"
+c_name = "pad60"
+c_type = "s16 (the high half of a word)"
+rust_type = "Option<InstanceId>"
+meaning = "The actor's vertex instance (0 is none)."
+confidence = "medium"
+evidence = "func_80103508, func_8010381C; Wave 4a plans (INTERFACE section 4.1 and the group plans); declared by step K0-D."
+
+[[type.field]]
+offset = 0x62
+name = "model_radius"
+c_name = "pad60"
+c_type = "s16 (the low half of the word at 0x60)"
+rust_type = "i16"
+meaning = "The radius of the actor's model as measured."
+confidence = "medium"
+evidence = "func_80103140; g1/model_draw.md"
 
 [[type.field]]
 offset = 0x64
@@ -19428,6 +19351,26 @@ rust_type = "bool"
 meaning = "Marked for deletion; the update loop skips it and the deferred sweep (func_800FFB74) removes it."
 confidence = "high"
 evidence = "func_800FFAB0 sets it and counts D_80135A50; func_800FFB74 deletes marked actors."
+
+[[type.field]]
+offset = 0x68
+name = "vertex_radius"
+c_name = "pad68"
+c_type = "u16"
+rust_type = "u16"
+meaning = "The first radius in the header of the model's vertex list."
+confidence = "medium"
+evidence = "func_80103140, func_80103328; g1/animation.md 4.1"
+
+[[type.field]]
+offset = 0x6A
+name = "vertex_draw_radius"
+c_name = "pad68"
+c_type = "u16"
+rust_type = "u16"
+meaning = "The second radius in the header of the model's vertex list."
+confidence = "medium"
+evidence = "func_80103328; g1/animation.md 4.1"
 
 [[type.field]]
 offset = 0x70
@@ -19616,6 +19559,16 @@ confidence = "high"
 evidence = "func_800FF4A4, func_800FF62C; compared in the runner (manager.toml)"
 
 [[type.field]]
+offset = 0x80
+name = "surface_attachment"
+c_name = "pad80"
+c_type = "u16"
+rust_type = "Option<SurfaceAttachmentId>"
+meaning = "The actor's surface attachment (0 is none)."
+confidence = "medium"
+evidence = "core2/1EB2130.c; g1/animation.md 4.1"
+
+[[type.field]]
 offset = 0x82
 name = "local_data"
 c_name = "-"
@@ -19625,6 +19578,26 @@ rust_type = "[Option<Vec<u8>>; 3]"
 meaning = "Handles of up to three heap blocks of per-actor data, fetched by func_80100094 from about 20 ch overlays."
 confidence = "high"
 evidence = "func_80100094 / func_801000D8."
+
+[[type.field]]
+offset = 0x88
+name = "model_min_y"
+c_name = "pad88"
+c_type = "s16"
+rust_type = "i16"
+meaning = "The lowest y of the actor's model."
+confidence = "medium"
+evidence = "func_80103DFC; g1/animation.md 4.1"
+
+[[type.field]]
+offset = 0x8A
+name = "model_max_y"
+c_name = "pad88"
+c_type = "s16"
+rust_type = "i16"
+meaning = "The highest y of the actor's model."
+confidence = "medium"
+evidence = "func_80103DFC; g1/animation.md 4.1"
 
 [[type.field]]
 offset = 0x8C
@@ -19660,6 +19633,16 @@ confidence = "high"
 evidence = "func_800FF62C calls func_801061D8 when set; mapping evidence of core2/1EDED00.c (actor+0x90)."
 
 [[type.field]]
+offset = 0x92
+name = "collision_scale"
+c_name = "pad90"
+c_type = "s16"
+rust_type = "i16"
+meaning = "The scale of the actor's collision sphere in 8.8 fixed point, raw."
+confidence = "medium"
+evidence = "func_8010A3E8, func_8010A40C; INTERFACE 4.1"
+
+[[type.field]]
 offset = 0x94
 bit_offset = 20
 bit_width = 10
@@ -19670,6 +19653,16 @@ rust_type = "Option<RespawnId> (ComponentFlags::respawn_record)"
 meaning = "The actor's respawn record, 0 for none; the other bits are options of the constructor (the word is ComponentFlags)."
 confidence = "high"
 evidence = "func_800FF4A4, func_800FF62C; compared in the runner (manager.toml)"
+
+[[type.field]]
+offset = 0x98
+name = "tint"
+c_name = "pad98"
+c_type = "u8[3]"
+rust_type = "Rgb8"
+meaning = "The tint laid over the actor."
+confidence = "medium"
+evidence = "kit::fade; INTERFACE 4.1"
 
 [[type.field]]
 offset = 0x9B
@@ -19689,7 +19682,7 @@ size = 0x30
 origin = ["include/common.h:Unk80132ED0"]
 source = "decomp"
 confidence = "medium"
-summary = "A map marker (prop): position record of an actor or object in the cube grid, with its prop in a cube and a getter of its collision handlers. Pool of 200 markers of 0x30 bytes at D_80132ED0 with an allocation bitmap and a running id (0x6B7..0x7FFF), core2/1EC4CC0.c. Actor+0x00 points to the actor's marker. In the port: a fixed pool of 200 with the stable id MarkerId, without generations (D-27, Q-F2: a stale id behaves as in the original)."
+summary = "A map marker (prop): position record of an actor or object in the cube grid, with its prop in a cube and a getter of its collision handlers (a MarkerHandlers value handed out by HandlerWorld). Pool of 200 markers of 0x30 bytes at D_80132ED0 with an allocation bitmap and a running id (0x6B7..0x7FFF), core2/1EC4CC0.c. Actor+0x00 points to the actor's marker. In the port: a fixed pool of 200 with the stable id MarkerId, without generations (D-27, Q-F2: a stale id behaves as in the original)."
 aliases_note = "By hand, from the marker TU and the actor update loop; the other marker views are not searched yet."
 aliases = [
   "src/core2/1EC4CC0.c:MarkerCreate",
@@ -19732,13 +19725,23 @@ confidence = "high"
 evidence = "func_800EBC0C, func_800EBCD0, func_800EBFF4, func_800EC030, func_800EC370; core2/1EC4CC0.c; compared in the runner (markers.toml)"
 
 [[type.field]]
+offset = 0x04
+name = "points"
+c_name = "unk4"
+c_type = "u32"
+rust_type = "Option<ModelPointsHandle>"
+meaning = "The point buffer of the marker's actor, its collision object (0 is none)."
+confidence = "medium"
+evidence = "func_80103508 (group 1, T4 of model_draw.md)"
+
+[[type.field]]
 offset = 0x08
 name = "handlers"
 c_name = "unk8"
 seen_as = ["src/core2/1EC4CC0.c:MarkerCreate.field_8"]
 c_type = "u32 * (a function pointer)"
 rust_type = "Option<HandlersRef>"
-meaning = "The getter of the marker's collision handlers: a function that returns a table of five hooks (HandlersTable in the port, provisional for wave 4a's group 3, record Q-F16). A new marker gets the framework's getter func_800EBB50, which returns the empty table D_80123540."
+meaning = "The getter of the marker's collision handlers: a function that returns a table of five hooks (a MarkerHandlers value in the port, handed out by HandlerWorld::marker_handlers; INTERFACE 15). A new marker gets the framework's getter func_800EBB50, which returns the empty table D_80123540."
 confidence = "medium"
 evidence = "func_800EBED4 writes func_800EBB50, func_800EC3C4 calls it; core2/1EC4CC0.c; compared in the runner (markers.toml)"
 
@@ -19747,10 +19750,20 @@ offset = 0x0C
 name = "custom_hits"
 c_name = "unkC"
 c_type = "s32"
-rust_type = "u32"
-meaning = "The custom hits of su/baddie/customhits, a word the framework only stores (the overlay passes a pointer to its data; its unit types the word)."
+rust_type = "Option<CustomHitsRef>"
+meaning = "The marker's table of custom hits: the place of the table in the registry of bt_game (O14); 0 is none."
 confidence = "medium"
-evidence = "func_800EC358; core2/1EC4CC0.c; compared in the runner (markers.toml)"
+evidence = "func_800EC358, func_80103140; g3/search_links.md; INTERFACE 15 (P4-01)"
+
+[[type.field]]
+offset = 0x10
+name = "bone_matrices"
+c_name = "unk10"
+c_type = "u16"
+rust_type = "Option<BoneMatricesId>"
+meaning = "The block of the actor's bone matrices, its skeleton (0 is none)."
+confidence = "medium"
+evidence = "func_801040A8; g1/model_draw.md T4"
 
 [[type.field]]
 offset = 0x12
@@ -19938,3 +19951,616 @@ rust_type = "DrawLayers (bitflags)"
 meaning = "Which of the 7 prop draw layers the marker is drawn in."
 confidence = "medium"
 evidence = "Mapping of core2/1EC4CC0.c (world::scene target): the layer comes from a bitmask at marker+0x28 bits 0..6."
+
+[[type]]
+name = "ActorInfo"
+module = "bt_game::actors::framework"
+kind = "struct"
+size = 0x50
+origin = ["include/common.h:ActorData"]
+source = "decomp"
+confidence = "medium"
+summary = "Per-kind descriptor: callbacks and flags of an actor kind. In the port it becomes the ActorKind trait (or a registry entry), not a data struct (ARCHITECTURE §4.3)."
+
+[[type.field]]
+offset = 0x00
+name = "marker_kind"
+c_name = "unk0"
+c_type = "s16"
+rust_type = "i16"
+meaning = "The kind's marker kind, stored into the marker's ten bits."
+confidence = "high"
+evidence = "func_80107C2C; g2/spawn_respawn.md T4"
+
+[[type.field]]
+offset = 0x02
+name = "actor_id"
+c_name = "unk2"
+c_type = "s16"
+rust_type = "ActorId"
+meaning = "The kind's actor id."
+confidence = "high"
+evidence = "func_80107C2C; g2/spawn_respawn.md T4"
+
+[[type.field]]
+offset = 0x04
+name = "model"
+c_name = "unk4"
+c_type = "s16"
+rust_type = "u16"
+meaning = "The kind's model asset; all ones for none."
+confidence = "high"
+evidence = "func_80107C2C; g2/spawn_respawn.md T4"
+
+[[type.field]]
+offset = 0x06
+name = "initial_state"
+c_name = "unk6"
+c_type = "s16"
+rust_type = "i16"
+meaning = "The kind's initial state number."
+confidence = "high"
+evidence = "func_80107C2C"
+
+[[type.field]]
+offset = 0x08
+name = "animations"
+c_name = "unk8"
+c_type = "void *"
+rust_type = "Option<AnimationTableRef>"
+meaning = "The kind's table of animations (ROM content, O14)."
+confidence = "high"
+evidence = "func_80102394; g1/animation.md T1"
+
+[[type.field]]
+offset = 0x0C
+name = "update"
+c_name = "unkC_func"
+c_type = "void (*)(Actor *)"
+rust_type = "ActorKind::update"
+meaning = "Per-frame update, called when the actor is active and in range; may be null."
+confidence = "high"
+evidence = "core2/1ED8C80.c func_800FF62C."
+
+[[type.field]]
+offset = 0x10
+name = "alt_update"
+c_name = "unk10_func"
+c_type = "void (*)(Actor *)"
+rust_type = "ActorKind::alt_update"
+meaning = "Alternative update for actors with Actor.alt_update; called without a null check."
+confidence = "high"
+evidence = "func_800FF62C."
+
+[[type.field]]
+offset = 0x14
+name = "draw"
+c_name = "unk14_func"
+c_type = "void (*)(s32, s32)"
+rust_type = "Option<DrawHook<W>>"
+meaning = "Draws the actor, called through draw_with_kind."
+confidence = "high"
+evidence = "func_8010A764; g3/damage_targets.md"
+
+[[type.field]]
+offset = 0x18
+name = "activity_radius"
+c_name = "unk18"
+c_type = "s32"
+rust_type = "u16"
+meaning = "The radius within which the actor is active."
+confidence = "medium"
+evidence = "func_80107C2C"
+
+[[type.field]]
+offset = 0x1A
+name = "draw_distance"
+c_name = "unk18"
+c_type = "s32 (low half)"
+rust_type = "u16"
+meaning = "The distance the draw fades at."
+confidence = "medium"
+evidence = "kit::draw_2_5d; g1/presentation.md"
+
+[[type.field]]
+offset = 0x1C
+name = "shadow_scale"
+c_name = "unk1C"
+c_type = "s32 (read as a scale)"
+rust_type = "f32"
+meaning = "Size of the blob shadow drawn under the actor."
+confidence = "medium"
+source = "mapping-evidence"
+evidence = "Mapping summary of core2/1EDC7B0.c: the shadow is scaled by ActorInfo+0x1C. The canonical declaration types it as s32; the real type is to be checked."
+
+[[type.field]]
+offset = 0x20
+name = "removal_flag"
+c_name = "unk20"
+c_type = "s16"
+rust_type = "Option<GameFlag>"
+meaning = "The game flag that deletes the actor when set; 0 is none."
+confidence = "high"
+evidence = "func_80108C14; g2/spawn_respawn.md T4"
+
+[[type.field]]
+offset = 0x22
+name = "animation_asset"
+c_name = "unk22"
+c_type = "s16"
+rust_type = "u16"
+meaning = "The marker's animation asset."
+confidence = "high"
+evidence = "func_80107C2C; g2/spawn_respawn.md T4"
+
+[[type.field]]
+offset = 0x24
+name = "flags_a"
+c_name = "unk24, unk26"
+c_type = "u32 (declared as two s16)"
+rust_type = "ActorKindFlags"
+meaning = "First flag word of the kind; together with the word at +0x3C it decides which components the actor allocates (ARCHITECTURE §4.3). The flag tests pick the word by the flag's high bit."
+confidence = "medium"
+source = "mapping-evidence"
+evidence = "Mapping summary of core2/1EDC7B0.c (flag words at +0x24 and +0x3C, selected by the high bit)."
+
+[[type.field]]
+offset = 0x28
+name = "on_remove"
+c_name = "unk28_func"
+c_type = "void (*)(Actor *)"
+rust_type = "ActorKind::on_remove"
+meaning = "Called once when the actor is removed or the actor system is torn down."
+confidence = "medium"
+evidence = "func_800FF3EC, guarded by Actor.removal_callback_done."
+
+[[type.field]]
+offset = 0x2C
+name = "handlers"
+c_name = "unk2C"
+c_type = "s32"
+rust_type = "Option<HandlersRef>"
+meaning = "The getter of the kind's own collision handlers; None gives the marker the actors' own handlers."
+confidence = "high"
+evidence = "func_80107C2C; g2/spawn_respawn.md T4"
+
+[[type.field]]
+offset = 0x30
+name = "local_data_sizes"
+c_name = "unk30"
+c_type = "s16[2]"
+rust_type = "[u16; 2]"
+meaning = "The sizes of the first two extra data blocks."
+confidence = "high"
+evidence = "func_80107C2C"
+
+[[type.field]]
+offset = 0x34
+name = "first_update"
+c_name = "unk34_func"
+c_type = "void (*)(Actor *)"
+rust_type = "ActorKind::first_update"
+meaning = "Called once before the first regular update."
+confidence = "high"
+evidence = "func_80100120."
+
+[[type.field]]
+offset = 0x38
+name = "spawn"
+c_name = "unk38_func"
+c_type = "void (*)(void *, s32, void *, s32, void *)"
+rust_type = "Option<SpawnHook<W>>"
+meaning = "Spawns an actor of the kind; called without a test."
+confidence = "high"
+evidence = "func_80108C90; g2/spawn_respawn.md T11"
+
+[[type.field]]
+offset = 0x3C
+name = "flags_b"
+c_name = "unk3C, unk3E"
+c_type = "u32 (declared as two s16)"
+rust_type = "ActorKindFlags"
+meaning = "Second flag word of the kind (see flags_a). Flag 0x1000 enables the model vertex-group effects (glid) for the kind; which word holds it is still to be checked."
+confidence = "medium"
+source = "mapping-evidence"
+evidence = "Mapping summaries of core2/1EDC7B0.c and core2/1EDED00.c."
+
+[[type.field]]
+offset = 0x40
+name = "on_message"
+c_name = "unk40_func"
+c_type = "void (*)(Actor *, s32, s32)"
+rust_type = "ActorKind::on_message"
+meaning = "Message handler (message code, argument)."
+confidence = "high"
+evidence = "Mapping evidence of core2/1EDA900.c: func_8010108C calls ActorInfo+0x40."
+
+[[type.field]]
+offset = 0x44
+name = "respawn"
+c_name = "unk44"
+c_type = "s16[2]"
+rust_type = "Option<RespawnTableRef>"
+meaning = "The kind's respawn table (O14)."
+confidence = "high"
+evidence = "func_80107C2C; g2/spawn_respawn.md T6"
+
+[[type]]
+name = "CubeProp"
+module = "bt_game::actors::framework"
+kind = "struct"
+size = 0xC
+origin = ["src/core2/1EC2FD0.c:local_type"]
+source = "decomp"
+confidence = "medium"
+summary = "An entry of a cube's prop list (core2/1EC2FD0.c): a marker's prop holds the marker, its position in whole units and a halfword of bits. Declared provisionally by stage F (C4b); completed by step K0-D of wave 4a with group 2's form (T7: the first word is `head`, the props are read by kind). In the port the props are kept by the world (PendingFramework::cube_prop), a marker refers to its prop by CubePropRef."
+aliases_note = "By hand, from core2/1EC2FD0.c and core2/1EC4CC0.c; other views are not searched yet."
+aliases = []
+
+[[type.field]]
+offset = 0x00
+name = "head"
+c_name = "unk_0"
+c_type = "u32"
+rust_type = "u32 (CubeProp::head; marker() / set_marker, type_index(), model_yaw(), model_pitch(), the sprite views)"
+meaning = "The first packed word, read by the kind of prop (O3): a marker's prop holds the marker as its slot plus one."
+confidence = "medium"
+evidence = "g2/props.md T7; func_800EBC0C; compared in the runner (markers.toml)"
+
+[[type.field]]
+offset = 0x04
+name = "position"
+c_name = "unk_4, unk_8"
+c_type = "s16[3]"
+rust_type = "ShortVec3"
+meaning = "The prop's position in whole units, the low 16 bits of the marker's position."
+confidence = "high"
+evidence = "func_800EBC0C, func_800EC030, func_800EC370; core2/1EC4CC0.c; compared in the runner (markers.toml)"
+
+[[type.field]]
+offset = 0x0A
+bit_offset = 6
+bit_width = 5
+name = "phase"
+c_name = "phase"
+c_type = "u16:5"
+rust_type = "u16 (CubePropFlags::phase)"
+meaning = "A random number 0..31 of the RNG's secondary stream, drawn when the prop is made (func_800DC214(0, 0x20)); a move keeps it."
+confidence = "high"
+evidence = "func_800EBC0C, func_800EBCD0; core2/1EC4CC0.c; compared in the runner (markers.toml)"
+
+[[type.field]]
+offset = 0x0A
+bit_offset = 1
+bit_width = 1
+name = "is_model"
+c_name = "unk_bit1"
+c_type = "u16:1"
+rust_type = "bool (CubePropFlags::is_model)"
+meaning = "Provisional name (stage F record Q-F8): the creator's flag, kept by a move; it chooses the marker's radius function (func_800EC708, C4c)."
+confidence = "low"
+evidence = "func_800EBC0C, func_800EBCD0; core2/1EC4CC0.c; compared in the runner (markers.toml)"
+
+[[type.field]]
+offset = 0x0A
+bit_offset = 0
+bit_width = 1
+name = "is_actor"
+c_name = "is_actor"
+c_type = "u16:1"
+rust_type = "bool (bit 0 of CubePropFlags)"
+meaning = "The prop is a marker's (set by func_800E99E0, not by the marker functions)."
+confidence = "medium"
+evidence = "core2/1EC2FD0.c (not yet ported)"
+
+[[type]]
+name = "ActorId"
+module = "bt_game::actors::framework"
+kind = "newtype"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The number of a kind in the game's tables: twelve bits of the actor's id word (bits 20 to 9 of +0x6C), up to sixteen in a descriptor (+0x02) and in the spawners' arguments (N3 of the 4a interface plan)."
+fields_note = "Port-only newtype (O2: an open set of numbers)."
+
+[[type]]
+name = "KindFlags"
+module = "bt_game::actors::framework"
+kind = "struct"
+size = 0x8
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The two flag words of an actor kind's descriptor (+0x24 and +0x3C); KindFlag is the selector (bit 31 picks the second word). Declared by step K0-D, the test is group 1's KindFlags::has (func_80102FA0)."
+fields_note = "first: the word at +0x24; second: the word at +0x3C."
+
+[[type]]
+name = "SpawnArgument"
+module = "bt_game::actors::framework"
+kind = "newtype"
+size = 0x4
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "What a spawner hands to the kind's spawn hook: the original's word (the node prop's index plus one for a spawn from a placement; Q-4a-6, O5)."
+
+[[type]]
+name = "MarkerHandlers"
+module = "bt_game::actors::framework"
+kind = "struct"
+size = 0x14
+origin = []
+globals = ["src/core2/1EC4CC0.c:D_80123540"]
+source = "decomp"
+confidence = "medium"
+summary = "A marker's table of collision handlers: five optional hooks (three contact hooks, the hit hook and the asked-before-a-hit hook). The original's block of five function pointers (D_80123540 is the empty one); the port's value, handed out by HandlerWorld::marker_handlers (INTERFACE 15, F3)."
+
+[[type]]
+name = "HitMatch"
+module = "bt_game::actors::framework"
+kind = "newtype"
+size = 0x4
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "What kind of hit reaches an actor: the result of the collision's entry 4, an index into the hit table of subsystems::combat (P1-14). Provisional here; the owner is 4d."
+
+[[type]]
+name = "CustomHits"
+module = "bt_game::actors::framework::kit::custom_hits"
+kind = "struct"
+size = 0x10
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "A custom-hit table: four optional hooks (segment, sweep and sphere queries, and the hit test). A marker holds its place in the registry (CustomHitsRef, O14)."
+fields_note = "The first three words are zero in the only table the framework knows."
+
+[[type]]
+name = "CustomHitCache"
+module = "bt_game::actors::framework::kit::custom_hits"
+kind = "struct"
+size = 0x18
+origin = []
+globals = ["src/core2/1EDD9C0.c:D_80124400"]
+source = "decomp"
+confidence = "medium"
+summary = "The last hit of the model test: a one-entry cache (centre, radius, marker number, frame)."
+
+[[type]]
+name = "ChaseCache"
+module = "bt_game::actors::framework::kit::chase"
+kind = "struct"
+size = 0x8
+origin = []
+globals = ["src/overlays/su/chase.c:D_808001D0_suchase"]
+source = "decomp"
+confidence = "medium"
+summary = "The nearest chaser of one frame: the frame the search ran in and the chaser it found."
+fields_note = "Default is provisional: the original's initial frame number is overlay data not read by step K0-D."
+
+[[type]]
+name = "TrackedActor"
+module = "bt_game::actors::framework::kit::link"
+kind = "struct"
+size = 0x8
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "A weak reference to another actor: the marker and the running number it had when it was tracked (N23; su/baddie/link.c)."
+fields_note = "marker +0x00, number +0x04."
+
+[[type]]
+name = "RouteGraph"
+module = "bt_game::actors::framework::kit::route"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The neighbour lists of one territory group and the number of actors using them (the block behind a handle of the route directory)."
+
+[[type]]
+name = "RouteGraphs"
+module = "bt_game::actors::framework::kit::route"
+kind = "struct"
+size = 0x8
+origin = []
+globals = ["src/overlays/su/baddie/routeDll.c:D_80135A90"]
+source = "decomp"
+confidence = "medium"
+summary = "The graphs of the map's territory groups: the directory handle and group count of D_80135A90 and the slots behind it."
+
+[[type]]
+name = "StunSound"
+module = "bt_game::actors::framework::state"
+kind = "struct"
+size = 0x10
+origin = []
+globals = ["src/core2/1EDD9C0.c:D_80136BE8"]
+source = "decomp"
+confidence = "medium"
+summary = "The stun effect's shared sound: position, source, placed flag and user count."
+
+[[type]]
+name = "BodyState"
+module = "bt_game::actors::framework::state"
+kind = "struct"
+size = "unknown"
+origin = []
+globals = ["src/core2/1EE73D0.c:D_80136D88", "src/core2/1EDD9C0.c:D_80136BF8", "src/core2/1EDD9C0.c:D_80136BC0", "src/core2/1EDAEA0.c:D_801243E0"]
+source = "decomp"
+confidence = "medium"
+summary = "Group 1's part of the framework's state (Framework::body): the shared animations, the shared point buffer, the taxi flight, the draw offset and the property defaults."
+
+[[type]]
+name = "KitState"
+module = "bt_game::actors::framework::state"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The kit's globals (Framework::kit): the stun sound and group 3's chase cache, custom-hit cache and route graphs."
+
+[[type]]
+name = "FloorRecord"
+module = "bt_game::actors::framework::floor"
+kind = "struct"
+size = 0x2C
+origin = []
+globals = ["src/core2/1EDDC40.c:D_80136E80"]
+source = "decomp"
+confidence = "medium"
+summary = "What an actor knows of the floor below it: packed normal, valid byte, the triangle's vertices, height, vertex colours, collision flags and tinted byte (core2/1EDDC40.c)."
+
+[[type]]
+name = "FloorRecords"
+module = "bt_game::actors::framework::floor"
+kind = "struct"
+size = "unknown"
+origin = []
+globals = ["src/core2/1EDDC40.c:D_80136E80", "src/core2/1EDDC40.c:D_80136E88"]
+source = "decomp"
+confidence = "medium"
+summary = "The pool of floor records (D_80136E80, room for eight, growing) and the spare record (D_80136E88)."
+
+[[type]]
+name = "RespawnRecord"
+module = "bt_game::actors::framework::respawn"
+kind = "struct"
+size = 0x18
+origin = []
+globals = ["src/core2/1EE06E0.c:D_80136F00"]
+source = "decomp"
+confidence = "medium"
+summary = "A respawn record: timer, home position, state, home territory, home yaw and the burst cursor (core2/1EE06E0.c; the padding travels with the record)."
+
+[[type]]
+name = "RespawnEntry"
+module = "bt_game::actors::framework::respawn"
+kind = "struct"
+size = 0x4
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "One entry of a kind's respawn table: the animation entry a state starts and its options (ROM content of the kind)."
+
+[[type]]
+name = "RespawnRecords"
+module = "bt_game::actors::framework::respawn"
+kind = "struct"
+size = "unknown"
+origin = []
+globals = ["src/core2/1EE06E0.c:D_80136F00", "src/core2/1EE06E0.c:D_80136F10"]
+source = "decomp"
+confidence = "medium"
+summary = "The respawn records (D_80136F00), the map's delay factor (D_80136F10) and the kinds' tables."
+
+[[type]]
+name = "DeferredCall"
+module = "bt_game::actors::framework::deferred"
+kind = "struct"
+size = 0x20
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "One queued call of the queue of calls deferred to after the actor loop: a hook, up to six words and their count (ch/bad/dieDll.c, ch/bad/diesetup.c)."
+
+[[type]]
+name = "DeferredCalls"
+module = "bt_game::actors::framework::deferred"
+kind = "struct"
+size = 0x2C0
+origin = []
+globals = ["src/overlays/ch/bad/dieDll.c:D_80127110", "src/overlays/ch/bad/dieDll.c:D_80127114"]
+source = "decomp"
+confidence = "medium"
+summary = "The queue of deferred calls: the block of 22 calls (D_80127110) and its count (D_80127114)."
+
+[[type]]
+name = "SpawnAt"
+module = "bt_game::actors::framework::deferred"
+kind = "struct"
+size = 0x10
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "An actor id and a position, as the by-value spawn wrappers take them (ch/bad/diesetup.c)."
+
+[[type]]
+name = "Population"
+module = "bt_game::actors::framework::population"
+kind = "struct"
+size = 0x1
+origin = []
+globals = ["src/core2/1E7F4D0.c:D_80127115"]
+source = "decomp"
+confidence = "medium"
+summary = "The flags of core2/1E7F4D0.c that are not the deferred queue's: whether the actors spawn after the map is loaded (D_80127115)."
+
+[[type]]
+name = "PlayerSense"
+module = "bt_game::actors::framework::player_sense"
+kind = "struct"
+size = "unknown"
+origin = []
+globals = ["src/core2/1EE5DF0.c:D_80136F50"]
+source = "decomp"
+confidence = "medium"
+summary = "What the actors know of the players: the main player's position, the presence and noticeability halfwords, the transformation, the movement class and the list of players in range (core2/1EE5DF0.c)."
+
+[[type]]
+name = "PlayersInRange"
+module = "bt_game::actors::framework::player_sense"
+kind = "struct"
+size = "unknown"
+origin = []
+globals = ["src/core2/1EE5DF0.c:D_80136F68"]
+source = "decomp"
+confidence = "medium"
+summary = "The players the last range query found: eight slots, the count and the cursor of the reader (D_80136F68 to D_80136F8C)."
+
+[[type]]
+name = "NodeProp"
+module = "bt_game::actors::framework::props::node"
+kind = "struct"
+size = 0x14
+origin = ["include/common.h:Prop"]
+source = "decomp"
+confidence = "medium"
+summary = "A node prop the map's set-up places (include/common.h Prop, T7 of the 4a interface plan): position, shape (radius, kind, pass-on bit), id, trigger, parameter and links."
+
+[[type]]
+name = "KindRegistry"
+module = "bt_game::actors::framework::registry"
+kind = "struct"
+size = "unknown"
+origin = []
+globals = ["src/overlays/ge/markersDll.c:D_80800090_gemarkersDll"]
+source = "decomp"
+confidence = "medium"
+summary = "The table that gives an actor id its kind (ge/markersDll.c entry point 0): one optional kind per actor id from 0xB6 to 0x545. The table's content is bt_game's (wave 5)."
+
+[[type]]
+name = "SharedAnimationSlot"
+module = "bt_game::actors::framework::animation"
+kind = "struct"
+size = 0x14
+origin = []
+globals = ["src/core2/1EE73D0.c:D_80136D88"]
+source = "decomp"
+confidence = "medium"
+summary = "A shared animation (core2/1EE73D0.c): bone matrices, controller, user count, applied flag, instance buffer, instance, saved skinning word and skin matrices."
+
+[[type]]
+name = "PlayerSlot"
+module = "bt_game::actors::player"
+kind = "newtype"
+size = 0x4
+origin = []
+globals = ["src/core2/1EF2F50.c:D_80135490"]
+source = "decomp"
+confidence = "medium"
+summary = "A slot of the party's roster (D_80135490, eight entries): the original's int; -1 is no player (Q-4a-7)."

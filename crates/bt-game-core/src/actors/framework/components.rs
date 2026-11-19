@@ -48,3 +48,48 @@ component_id!(
     /// A respawn record (actor +0x94, bits 29 to 20).
     RespawnId
 );
+component_id!(
+    /// A block of bone matrices (marker +0x10; the shared animations'
+    /// slot +0x00): the original's non-zero `s16` handle of
+    /// `func_800AE020`. Declared with group 1's world traits (wave 4a,
+    /// `animation.md` T-W1).
+    BoneMatricesId
+);
+component_id!(
+    /// A surface attachment block (actor +0x80). The pool is
+    /// `subsystems::physics`'s (4b, `core2/1EB2130.c`); group 1 of wave 4a
+    /// keeps only the id.
+    SurfaceAttachmentId
+);
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn zero_is_none_and_every_other_handle_round_trips() {
+        assert_eq!(AnimationId::from_raw(0), None);
+        assert_eq!(AnimationId::to_raw(None), 0);
+        for raw in [1, 2, 0x7FFF, 0x8000, 0xFFFF] {
+            let id = BoneMatricesId::from_raw(raw);
+            assert_eq!(BoneMatricesId::to_raw(id), raw);
+            assert_eq!(
+                SurfaceAttachmentId::to_raw(SurfaceAttachmentId::from_raw(raw)),
+                raw
+            );
+            assert_eq!(RespawnId::to_raw(RespawnId::from_raw(raw)), raw);
+            assert_eq!(PathFollowerId::to_raw(PathFollowerId::from_raw(raw)), raw);
+            assert_eq!(FloorRecordId::to_raw(FloorRecordId::from_raw(raw)), raw);
+            assert_eq!(MeshFxId::to_raw(MeshFxId::from_raw(raw)), raw);
+        }
+    }
+
+    #[test]
+    fn an_id_keeps_the_original_s_handle_value() {
+        assert_eq!(AnimationId::from_raw(7).map(|id| id.0.get()), Some(7));
+        assert_eq!(
+            BoneMatricesId::from_raw(0xFFFF).map(|id| id.0.get()),
+            Some(0xFFFF)
+        );
+    }
+}

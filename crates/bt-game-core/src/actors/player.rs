@@ -16,3 +16,54 @@ pub mod party;
 pub mod state_machine;
 pub mod states;
 pub mod vitals;
+
+/// A slot of the party's roster (`D_80135490`, eight entries): the original's
+/// `int`. The framework only passes it to `PlayerWorld` (Q-4a-7; declared by
+/// group 3 of wave 4a, here by step K0-D).
+///
+/// The value travels as the original's integer (O5): the main player's slot is
+/// -1 before a player is controlled, and most callers pass the result on
+/// without a test; [`PlayerSlot::NONE`] and [`PlayerSlot::is_none`] are the
+/// one test.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct PlayerSlot(pub i32);
+
+impl PlayerSlot {
+    /// The original's -1: no player.
+    pub const NONE: PlayerSlot = PlayerSlot(-1);
+    /// The roster's size where the original loops to a literal 8.
+    pub const COUNT: i32 = 8;
+
+    /// Whether the slot is the original's -1.
+    pub fn is_none(self) -> bool {
+        self.0 == -1
+    }
+
+    /// The slots 0 to 7 in ascending order, as the original's loops.
+    pub fn all() -> impl Iterator<Item = PlayerSlot> {
+        (0..Self::COUNT).map(PlayerSlot)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn minus_one_is_no_player() {
+        assert!(PlayerSlot::NONE.is_none());
+        assert!(PlayerSlot(-1).is_none());
+        assert!(!PlayerSlot(0).is_none());
+        assert!(!PlayerSlot(-2).is_none());
+        assert!(!PlayerSlot(7).is_none());
+    }
+
+    #[test]
+    fn the_roster_has_eight_slots() {
+        let all: Vec<_> = PlayerSlot::all().collect();
+        assert_eq!(all.len(), 8);
+        assert_eq!(all.first(), Some(&PlayerSlot(0)));
+        assert_eq!(all.last(), Some(&PlayerSlot(7)));
+        assert_eq!(PlayerSlot::COUNT, 8);
+    }
+}

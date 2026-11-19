@@ -77,6 +77,7 @@ size = 0x30
 fields = [
   { offset = 0x0, type = "ptr", name = "prop" },
   { offset = 0x8, type = "ptr", name = "handlers" },
+  { offset = 0x0C, type = "u32", name = "custom_hits", range = [0.0, 65535.0], special = [0, 1, 0xFFFF] },
   { offset = 0x18, type = "u16", name = "flags", special = [0, 1, 0xFFFE, 0xFFFF] },
   { offset = 0x1A, type = "u16", name = "actor_slot", special = [0, 0x1F, 0x20, 0x13F, 0x140, 0x15F, 0xFFE0] },
 ]

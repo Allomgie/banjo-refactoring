@@ -35,6 +35,27 @@ impl Message {
     pub const REMOVING_ALL: Message = Message(0x93);
     /// Sent to an actor when the update first asks whether it is active.
     pub const ACTIVATED: Message = Message(0x95);
+    /// Sent when the actor's resources have been acquired (group 1 of wave
+    /// 4a, `func_80103508`).
+    pub const RESOURCES_ACQUIRED: Message = Message(0x29);
+    /// Sent when the actor's resources have been released (group 1).
+    pub const RESOURCES_RELEASED: Message = Message(0x2A);
+    /// Asks the actor to run its pre-draw step (group 1).
+    pub const PRE_DRAW: Message = Message(0x1F);
+    /// Asks a kind with a pose for it (group 1).
+    pub const POSE: Message = Message(0x9C);
+    /// Asks the kind for its table of animations; the reply pointer holds
+    /// it (group 1, `func_80102394`).
+    pub const ANIMATION_TABLE: Message = Message(0x99);
+    /// Tells the actor its respawn state (group 2, `func_801073AC`).
+    pub const RESPAWN_STATE: Message = Message(0x8F);
+    /// Tells the actors the map has been loaded, with the cutscene's id
+    /// (group 2, `suautobaddies_entrypoint_1`).
+    pub const MAP_LOADED: Message = Message(0x49);
+    /// The message of the deferred send (group 2, `chbaddiesetup`).
+    pub const AFTER_LOOP: Message = Message(0x3D);
+    /// The message of the deferred alternate send (group 2).
+    pub const AFTER_LOOP_ALTERNATE: Message = Message(0x59);
 }
 
 /// What the pointer register holds: what the replying kind chooses.
@@ -161,7 +182,7 @@ pub fn send_to_actor_id<W: ActorWorld>(
     // The original compares the unsigned id with the int argument as
     // unsigned words.
     send_to_each(world, message, arg, |actor| {
-        actor.ids.actor_id() == actor_id as u32
+        u32::from(actor.ids.actor_id().0) == actor_id as u32
     })
 }
 
@@ -189,6 +210,28 @@ pub fn send_within<W: ActorWorld>(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_message_ids_are_distinct_numbers_of_the_plans() {
+        let ids = [
+            (Message::REMOVING_ALL, 0x93),
+            (Message::ACTIVATED, 0x95),
+            (Message::RESOURCES_ACQUIRED, 0x29),
+            (Message::RESOURCES_RELEASED, 0x2A),
+            (Message::PRE_DRAW, 0x1F),
+            (Message::POSE, 0x9C),
+            (Message::ANIMATION_TABLE, 0x99),
+            (Message::RESPAWN_STATE, 0x8F),
+            (Message::MAP_LOADED, 0x49),
+            (Message::AFTER_LOOP, 0x3D),
+            (Message::AFTER_LOOP_ALTERNATE, 0x59),
+        ];
+        for (i, (message, value)) in ids.iter().enumerate() {
+            assert_eq!(message.0, *value);
+            assert!(ids[..i].iter().all(|(other, _)| other != message));
+        }
+    }
+
     use crate::actors::framework::array::{Actor, Actors};
     use crate::actors::framework::flags::BehaviourFlags;
     use crate::actors::framework::kind::{ActorInfo, KindRef};
@@ -204,6 +247,7 @@ mod tests {
     }
 
     impl ActorWorld for TestWorld {
+        unreached_actor_world!("the unit-test world of messages");
         fn framework(&self) -> &Framework {
             &self.framework
         }
