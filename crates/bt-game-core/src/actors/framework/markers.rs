@@ -182,6 +182,19 @@ impl HandlersRef {
     /// The framework's own getter (`func_800EBB50`), which hands out the
     /// empty table; a new marker has it.
     pub const DEFAULT: HandlersRef = HandlersRef(0);
+
+    /// The table of collision handlers every actor's marker has unless its
+    /// kind names its own (the original's `D_80124580`, whose one hook is
+    /// `func_80108F08`); `None` in a descriptor's handler field gives the
+    /// marker this one (`g2/spawn_respawn.md` T4). The number is a place in
+    /// the registry (O14), declared by step R-D; the unit that ports the
+    /// registry's entries (group 3's combat table) registers it.
+    pub const ACTOR: HandlersRef = HandlersRef(1);
+
+    /// The player's table of collision handlers (P2-12, Q-4c4-18),
+    /// registered by 4c-4 through [`HandlerWorld`].
+    /// The number is a place in the registry (O14), declared by step R-D.
+    pub const PLAYER: HandlersRef = HandlersRef(2);
 }
 
 /// The marker's two packed words at +0x24 and +0x28, as one `u64` (the word
@@ -293,6 +306,36 @@ impl Marker {
     /// 0 of the flags; the other bits stay).
     pub fn set_has_actor(&mut self, has_actor: bool) {
         self.flags = (self.flags & !1) | u16::from(has_actor);
+    }
+
+    /// Bit 0 of the halfword at +0x1A ([`actor_slot`](Self::actor_slot)):
+    /// the one bit of the slot word that the snapshot saves and restores
+    /// (`g2/autospawn_snapshot.md` Q-g2-41, `MarkerRecord::slot_flag`). It is
+    /// the same bit as [`handlers_muted`](Self::handlers_muted); each doc
+    /// names the other (the precedent is Q-4a-10). Step R-D.
+    pub fn slot_flag(&self) -> bool {
+        self.actor_slot & 1 != 0
+    }
+
+    /// Sets or clears the bit that [`slot_flag`](Self::slot_flag) reads; the
+    /// other bits of the halfword stay. Step R-D.
+    pub fn set_slot_flag(&mut self, on: bool) {
+        self.actor_slot = (self.actor_slot & !1) | u16::from(on);
+    }
+
+    /// Bit 0 of the halfword at +0x1A: the marker's handlers are muted, so
+    /// the contact dispatch does nothing for it (`func_800EB15C`; set by
+    /// `func_80109FE8`; `g3/damage_targets.md` 4, the mute of C1). It is the
+    /// same bit as [`slot_flag`](Self::slot_flag); each doc names the other
+    /// (the precedent is Q-4a-10). Step R-D.
+    pub fn handlers_muted(&self) -> bool {
+        self.slot_flag()
+    }
+
+    /// Sets or clears the bit that [`handlers_muted`](Self::handlers_muted)
+    /// reads; the other bits of the halfword stay. Step R-D.
+    pub fn set_handlers_muted(&mut self, muted: bool) {
+        self.set_slot_flag(muted);
     }
 
     /// Sets the model asset: the low 16 bits of `model`.
@@ -1106,6 +1149,31 @@ mod tests {
         assert!(!marker.has_actor());
         marker.set_has_actor(true);
         assert_eq!(marker.flags, 0xFFFF);
+    }
+
+    #[test]
+    fn the_slot_flag_and_the_mute_are_bit_zero_of_the_slot_word() {
+        let mut marker = Marker::default();
+        marker.set_slot_flag(true);
+        assert_eq!(marker.actor_slot, 1);
+        assert!(marker.slot_flag() && marker.handlers_muted());
+        marker.actor_slot = 0xFFFF;
+        marker.set_handlers_muted(false);
+        assert_eq!(marker.actor_slot, 0xFFFE);
+        assert!(!marker.slot_flag() && !marker.handlers_muted());
+        marker.set_handlers_muted(true);
+        assert_eq!(marker.actor_slot, 0xFFFF);
+        // The actor index (bits 15 to 5) is untouched by the flag.
+        marker.actor_slot = 0x7E0;
+        marker.set_slot_flag(true);
+        assert_eq!(marker.actor_index(), ActorIndex(0x3F));
+    }
+
+    #[test]
+    fn the_actor_and_player_handler_tables_are_places_after_the_default() {
+        assert_eq!(HandlersRef::DEFAULT.0, 0);
+        assert_eq!(HandlersRef::ACTOR.0, 1);
+        assert_eq!(HandlersRef::PLAYER.0, 2);
     }
 
     #[test]

@@ -381,6 +381,7 @@ mod tests {
     }
 
     impl SpatialWorld for NodeWorld {
+        unreached_spatial_extras!("the spawn test world");
         fn node_by_placement(&mut self, placement: u32) -> Option<NodePropRef> {
             self.asked.push(placement);
             self.existing

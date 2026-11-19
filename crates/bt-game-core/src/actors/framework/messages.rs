@@ -56,6 +56,45 @@ impl Message {
     pub const AFTER_LOOP: Message = Message(0x3D);
     /// The message of the deferred alternate send (group 2).
     pub const AFTER_LOOP_ALTERNATE: Message = Message(0x59);
+    /// The message a player's contact sends to the actor it touches
+    /// (`func_80109F18`, entry of the standard handler tables; step R-D,
+    /// `g3/damage_targets.md` C4).
+    pub const TOUCHED: Message = Message(0x3E);
+    /// The message of a strike on the actor (`func_80109F40`; step R-D,
+    /// `g3/damage_targets.md` C4).
+    pub const STRUCK: Message = Message(0x3F);
+    /// The message of a shot at the actor (`func_80109F68`; step R-D,
+    /// `g3/damage_targets.md` C4).
+    pub const SHOT: Message = Message(0x40);
+    /// Asks the actor whether it takes a hit: the reply 0 refuses it
+    /// (`func_80109F90`; step R-D, `g3/damage_targets.md` C5).
+    pub const HIT_QUERY: Message = Message(0x41);
+    /// What the player's code sends to an actor it notices
+    /// (`func_8010D5DC`; step R-D, `g3/player_sense.md` C27, Q-g3-21).
+    pub const PLAYER_NOTICE: Message = Message(0x32);
+    /// Sent to an actor when a dialog it started ends
+    /// (`subaddiedialog_entrypoint_12`; step R-D, `g3/talk_control.md`
+    /// Q-g3-32: the name follows the plan's assumption, checked when
+    /// `gc/dialog/exec` is ported).
+    pub const DIALOG_ENDED: Message = Message(0x2E);
+    /// Sent to an actor during a dialog (`subaddiedialog_entrypoint_13`;
+    /// name as [`DIALOG_ENDED`](Self::DIALOG_ENDED)).
+    pub const DIALOG_STEP: Message = Message(0x2F);
+    /// Asks an actor for the choice of a dialog; the reply is used
+    /// (`subaddiedialog_entrypoint_14`; name as
+    /// [`DIALOG_ENDED`](Self::DIALOG_ENDED)).
+    pub const DIALOG_CHOICE: Message = Message(0x30);
+    /// Asks an actor a yes or no question of a dialog; the reply is used
+    /// (`subaddiedialog_entrypoint_15`; name as
+    /// [`DIALOG_ENDED`](Self::DIALOG_ENDED)).
+    pub const DIALOG_QUERY: Message = Message(0x3A);
+    /// Asks an actor to resolve a negative dialog id into a dialog; the
+    /// reply is the dialog (`func_808010C8_subaddiedialog`, step R-D,
+    /// `g3/talk_control.md` C11).
+    pub const RESOLVE_DIALOG: Message = Message(0xB8);
+    /// Tells an actor it has been handed an item; the argument is the item
+    /// (`func_80800224_subaddieitem`, step R-D, `g3/talk_control.md` C19).
+    pub const ITEM_RECEIVED: Message = Message(0x2D);
 }
 
 /// What the pointer register holds: what the replying kind chooses.
@@ -228,6 +267,17 @@ mod tests {
             (Message::MAP_LOADED, 0x49),
             (Message::AFTER_LOOP, 0x3D),
             (Message::AFTER_LOOP_ALTERNATE, 0x59),
+            (Message::TOUCHED, 0x3E),
+            (Message::STRUCK, 0x3F),
+            (Message::SHOT, 0x40),
+            (Message::HIT_QUERY, 0x41),
+            (Message::PLAYER_NOTICE, 0x32),
+            (Message::DIALOG_ENDED, 0x2E),
+            (Message::DIALOG_STEP, 0x2F),
+            (Message::DIALOG_CHOICE, 0x30),
+            (Message::DIALOG_QUERY, 0x3A),
+            (Message::RESOLVE_DIALOG, 0xB8),
+            (Message::ITEM_RECEIVED, 0x2D),
         ];
         for (i, (message, value)) in ids.iter().enumerate() {
             assert_eq!(message.0, *value);

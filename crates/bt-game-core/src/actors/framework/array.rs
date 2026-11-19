@@ -96,7 +96,11 @@ pub struct Actor {
     pub scale: f32,
     /// A second actor's marker that a kind keeps (+0x3C; `ch/boxingglove.c`,
     /// `ch/dino/switches.c`, `ch/gobi/hailfire.c`; O4: tested for NULL). The
-    /// snapshot clears it (group 2).
+    /// snapshot clears it (group 2). Group 3 (`damage_targets.md` 4,
+    /// `search_links.md`) calls the same field `target`: the marker another
+    /// actor made this actor's target (`func_80109FB8`, `kit::find`); the
+    /// name here is group 2's, each plan's text names the other (the
+    /// precedent is Q-4a-10, step R-D).
     pub partner: Option<MarkerId>,
     /// The linked actor's marker (+0x40); marking either actor for deletion
     /// marks both.

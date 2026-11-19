@@ -88,6 +88,10 @@ impl KindFlag {
     /// Bit 25 of the second word: the actor's shadow is not lit
     /// (group 1).
     pub const UNLIT_SHADOW: KindFlag = KindFlag(0x8200_0000);
+    /// Bit 27 of the second word: the actor's handlers hear of contacts
+    /// while it is busy (the selector `func_800EB15C` passes to the kind
+    /// test; step R-D, `g3/damage_targets.md` 4).
+    pub const CONTACTS_WHILE_BUSY: KindFlag = KindFlag(0x8800_0000);
 }
 
 /// The two flag words of a descriptor (+0x24 and +0x3C). Which of them a
@@ -341,6 +345,7 @@ mod tests {
             KindFlag::CUTSCENE_ONLY,
             KindFlag::RELEASE_BEFORE_FIRST_UPDATE,
             KindFlag::UNLIT_SHADOW,
+            KindFlag::CONTACTS_WHILE_BUSY,
         ];
         for (i, flag) in first.iter().enumerate() {
             assert_eq!(flag.0 >> 31, 0, "{flag:?} selects the first word");
@@ -353,6 +358,7 @@ mod tests {
         }
         assert_eq!(KindFlag::CUTSCENE_ONLY.0 & 0x7FFF_FFFF, 1 << 10);
         assert_eq!(KindFlag::UNLIT_SHADOW.0 & 0x7FFF_FFFF, 1 << 25);
+        assert_eq!(KindFlag::CONTACTS_WHILE_BUSY.0 & 0x7FFF_FFFF, 1 << 27);
         assert_eq!(
             KindFlag::RELEASE_BEFORE_FIRST_UPDATE.0 & 0x7FFF_FFFF,
             1 << 19

@@ -269,6 +269,7 @@ mod tests {
     }
 
     impl PlayerWorld for Party {
+        unreached_player_world!("the player sense test world");
         fn main_player(&mut self) -> PlayerSlot {
             unreachable!("the refresh asks no slot")
         }

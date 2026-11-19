@@ -94,6 +94,7 @@ mod tests {
     }
 
     impl SceneWorld for Zones {
+        unreached_scene_extras!("the zone queries of kit::zone");
         fn map_has_zones(&mut self) -> bool {
             unreachable!("the zone does not ask whether the map has zones")
         }

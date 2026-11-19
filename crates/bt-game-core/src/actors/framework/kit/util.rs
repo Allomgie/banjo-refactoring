@@ -113,6 +113,7 @@ mod tests {
     }
 
     impl SpatialWorld for Territory {
+        unreached_spatial_extras!("the territory test of kit::util");
         fn territory_group_at(&mut self, _: &Vec3) -> i32 {
             self.log.push("group".to_string());
             self.group

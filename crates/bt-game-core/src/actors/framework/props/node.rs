@@ -147,6 +147,21 @@ impl NodeLinks {
         self.0 & 3
     }
 
+    /// Bit 1: the node's sounds are positional (3D); the actor's constructor
+    /// copies it to the actor's territory bit 0 (`g2/props.md` 4; the
+    /// neighbours are [`zone_kind`](Self::zone_kind) and
+    /// [`path_control`](Self::path_control), which read the same low bits
+    /// for other purposes, as `Q-4a-10`; step R-D).
+    pub fn sounds_3d(self) -> bool {
+        self.0 & 1 << 1 != 0
+    }
+
+    /// Bits 2 to 0: the path control of a node (`gspropctrl_entrypoint_6`
+    /// reads it with the trigger's bits 4 to 3; `g2/props.md` 4; step R-D).
+    pub fn path_control(self) -> u32 {
+        self.0 & 7
+    }
+
     /// Bit 4: the lights of a spawned actor follow the floor
     /// (`func_80108658`, which stores it as the actor's behaviour bit 6).
     pub fn lit_by_floor(self) -> bool {
@@ -308,6 +323,10 @@ mod tests {
         assert!(NodeLinks(1 << 8).is_end() && !NodeLinks(!(1u32 << 8)).is_end());
         assert!(NodeLinks(1 << 6).is_blocker() && !NodeLinks(!(1u32 << 6)).is_blocker());
         assert!(NodeLinks(1 << 5).is_large() && !NodeLinks(!(1u32 << 5)).is_large());
+        assert!(NodeLinks(1 << 1).sounds_3d() && !NodeLinks(!(1u32 << 1)).sounds_3d());
+        assert_eq!(NodeLinks(7).path_control(), 7);
+        assert_eq!(NodeLinks(!7u32).path_control(), 0);
+        assert_eq!(NodeLinks(5).path_control(), 5);
         assert_eq!(NodeLinks(3).zone_kind(), 3);
         assert_eq!(NodeLinks(!3u32).zone_kind(), 0);
         let mut links = NodeLinks(0);

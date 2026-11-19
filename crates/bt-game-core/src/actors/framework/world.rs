@@ -18,6 +18,25 @@
 //! The concrete `World` of the game implements these traits once the
 //! modules behind the up-calls are ported; the oracle adapters implement
 //! them with stubs.
+//!
+//! **Step R-D** (wave 4a, decision D-4a-5) declared here every method of the
+//! service traits that the fourteen rests of 4a call and K0 and K1 had not
+//! needed, so that no rest adds to this file: the cube grid's searches, the
+//! territory getters, the draw lists, the player's roster and controls, the
+//! pads, the carry slots and the three lower-crate traits [`SpriteWorld`],
+//! [`LightingWorld`] and [`MusicWorld`]. Each new method's doc names its
+//! original and the plan it comes from; 4b's interface plan gives the names
+//! of what 4b's modules own (`world::scene`, `world::spatial`,
+//! `subsystems::{camera, cheats, collision, dialog, physics}`, `session`).
+//! The new traits of 4b's modules, [`DialogWorld`] and [`CheatWorld`], are in
+//! the root files of those modules, with their provisional types. Every
+//! method is required; the test worlds of the crate and the adapters of
+//! `port_tests` get them from the stub macros (`test_stubs.rs`,
+//! `framework_stubs.rs`), which a rest replaces with a real body where its
+//! test needs one.
+//!
+//! [`DialogWorld`]: crate::subsystems::dialog::DialogWorld
+//! [`CheatWorld`]: crate::subsystems::cheats::CheatWorld
 
 use super::animation::ActorAnimations;
 use super::animation::AnimationEntry;
@@ -38,9 +57,12 @@ use super::respawn::RespawnRecords;
 use super::snapshot::PathFollowerState;
 use super::state::{BodyState, KitState};
 use crate::actors::player::PlayerSlot;
+use crate::subsystems::camera::CameraRef;
+use crate::subsystems::collision::PosedModel;
 use crate::subsystems::progress::GameFlag;
 use crate::world::manager::{LevelId, MapId, MapOptions, MapRecordRef, WorldState};
-use crate::world::spatial::{SurfaceFlags, TriangleHit};
+use crate::world::scene::DrawLayer;
+use crate::world::spatial::{SurfaceFlags, TriangleHit, ZoneVolume};
 use bt_assets::anim::AnimationSettings;
 use bt_assets::model::Section;
 use bt_audio::sfx::{ListenerMode, SourceId};
@@ -48,8 +70,9 @@ use bt_core::math::color::IntRgb;
 use bt_core::math::matrix::Mat4;
 use bt_core::math::matrix_stack::MatrixStack;
 use bt_core::math::rng::Rng;
-use bt_core::math::vec3::{IntVec3, Vec3};
+use bt_core::math::vec3::{IntVec3, ShortVec3, Vec3};
 use bt_core::time::{FrameCounter, FrameTime, TimedQueue};
+use bt_input::controller::{InputState, Rumble};
 use bt_render::animation::pose_cache::PoseCache;
 use bt_render::animation::{AnimationEvaluator, PoseBuffers};
 use bt_render::camera::current::MatrixSlot;
@@ -198,6 +221,15 @@ pub trait EngineWorld {
     /// Takes a point buffer back from the world to free it
     /// (`func_800DBFD8`).
     fn remove_model_points(&mut self, points: ModelPointsHandle) -> ModelPoints;
+
+    /// The pads (`bt_input`; state of a lower crate, called directly: the
+    /// pad's stick, hold counts and buttons that `kit::joy` and `kit::talk`
+    /// read). Step R-D, `g3/damage_targets.md` §0.2 (F3, Q-g3-16).
+    fn input(&self) -> &InputState;
+
+    /// The rumble requests of the pads (`bt_input`), to change (`kit::joy`).
+    /// Step R-D, `g3/damage_targets.md` §0.2.
+    fn rumble_mut(&mut self) -> &mut Rumble;
 }
 
 /// Up-calls into `world::scene`.
@@ -214,6 +246,32 @@ pub trait SceneWorld {
     /// The flag of a zone in the frame's zone set (`func_800BEC1C` with
     /// `_glzone_entrypoint_4`).
     fn environment_zone_flag(&mut self, zone: u8) -> u8;
+
+    /// The map's light state, as the word the original hands out
+    /// (`func_800BF8E4`). Step R-D, `g2/spawn_respawn.md` §5.4.
+    fn map_light_state(&mut self) -> i32;
+
+    /// The map's far distance (`func_800D2F20`; 4b interface plan row 8: it
+    /// is `world::scene`'s, `g1/animation.md` called it
+    /// `SpatialWorld::far_distance`). Step R-D.
+    fn far_distance(&mut self) -> i32;
+
+    /// Makes the scene's seven draw lists (`func_800EB70C`). Step R-D,
+    /// `g2/spawn_respawn.md` §5.4.
+    fn init_draw_lists(&mut self);
+
+    /// Frees the scene's draw lists (`func_800EB750`). Step R-D,
+    /// `g2/spawn_respawn.md` §5.4.
+    fn free_draw_lists(&mut self);
+
+    /// Empties the seven draw lists (`func_800EB800`). Step R-D,
+    /// `g3/damage_targets.md` §0.2.
+    fn clear_draw_lists(&mut self);
+
+    /// Sorts a prop into a draw list by its distance to a reference point,
+    /// in whole units (`func_800EB3D0`; the layer is the marker's draw
+    /// layer, `g3/damage_targets.md` Q-g3-1). Step R-D.
+    fn add_to_draw_list(&mut self, prop: CubePropRef, layer: DrawLayer, reference: &ShortVec3);
 }
 
 /// Up-calls into `subsystems::cutscene`.
@@ -233,12 +291,42 @@ pub trait CutsceneWorld {
 
     /// Whether the ending cutscene runs (`_glcutDll_entrypoint_20`).
     fn ending_cutscene_runs(&mut self) -> bool;
+
+    /// The map the cutscene plays in (`_glcutDll_entrypoint_8`; 4b's
+    /// `cutscene_map() -> MapId`, row 5). Step R-D,
+    /// `g2/autospawn_snapshot.md` §5.3 (a neighbour of K1-c3's
+    /// declarations for the auto-spawn rules).
+    fn cutscene_map(&mut self) -> MapId;
 }
 
 /// Up-calls into `subsystems::camera` and the view of `bt_render::camera`.
 pub trait CameraWorld {
     /// Where the camera is. The original's `func_800E3980`.
     fn camera_position(&mut self) -> Vec3;
+
+    /// Gives a camera a fixed place (`_ncfixposrot_entrypoint_8`; 4b's F29,
+    /// the camera as a [`CameraRef`], row 7). Step R-D,
+    /// `g3/navigation.md` C34.
+    fn fix_camera(&mut self, camera: Option<CameraRef>, place: i32);
+
+    /// Puts a player's camera behind the player at once
+    /// (`_plcamera_entrypoint_8`; 4b's F29). Step R-D, `g3/navigation.md`.
+    fn snap_player_camera(&mut self, player: PlayerSlot);
+}
+
+/// Up-calls into `bt_render::camera`'s view: the view the frame draws or
+/// updates now (4b's F30, `ViewWorld`, R-lower form 2, Q-4b-3). Its third
+/// method, `camera_position` (`func_800E3980`), is still
+/// [`CameraWorld`]'s as stage F committed it; 4b moves it here.
+///
+/// A new trait of step R-D; the owner is 4b's group 3.
+pub trait ViewWorld {
+    /// The camera's position in whole units on the grid (`func_800E3A30`).
+    /// `g3/damage_targets.md` C26.
+    fn camera_grid_position(&mut self) -> ShortVec3;
+
+    /// The camera's yaw (`func_800E3A80`). `g3/talk_control.md` C20, C23.
+    fn camera_yaw(&mut self) -> f32;
 }
 
 /// Up-calls into `world::mesh_fx`.
@@ -306,6 +394,11 @@ pub trait PathWorld {
     /// Makes a path follower for a staged actor and copies the saved state
     /// into it (`func_8010556C`).
     fn restore_path_follower(&mut self, staged: &mut Actor, state: &PathFollowerState);
+
+    /// Moves an actor along its path (`func_80105834`; 4b's `follow_path`,
+    /// F27): the shadow kind's alternative update. Step R-D,
+    /// `g1/animation.md` §5.1, `g1/presentation.md` F8.
+    fn follow_path(&mut self, actor: ActorIndex);
 }
 
 /// The framework's own functions that wave 4a ports after stage F (Q-F6 of
@@ -496,6 +589,26 @@ pub trait ModelWorld {
 
     /// The centre and radius of the vertices (`func_800B237C`).
     fn vertex_centre_and_radius(&mut self, vertices: VertexBufferRef) -> (Vec3, f32);
+
+    /// Whether the cache holds the asset of an id: the model's test
+    /// (`func_800D6C34`; the original's `func_800D73CC` is
+    /// [`asset_in_cache`](Self::asset_in_cache), a second function with the
+    /// same meaning that the oracle tells apart by name). Step R-D,
+    /// `g1/animation.md` §5.1, `g1/model_draw.md` C12.
+    fn asset_cached(&mut self, id: u16) -> bool;
+
+    /// The format flags of a sprite asset (`func_800AF5A8`). Step R-D,
+    /// `g1/presentation.md` C39.
+    fn sprite_format_flags(&mut self, sprite: Option<AssetRef>) -> u32;
+
+    /// The position of a joint in the model's bind pose
+    /// (`_dbskeleton_entrypoint_2`). Step R-D, `g1/presentation.md` C41.
+    fn joint_position(&mut self, skeleton: ModelSectionRef, bone: i32) -> Option<Vec3>;
+
+    /// The 0x800 bytes of a palette asset as 512 colours: data of the asset,
+    /// not a call. Step R-D, `g1/animation.md` §5.1, `g1/presentation.md`
+    /// F53.
+    fn palette_colours(&self, palette: AssetRef) -> [u32; 512];
 }
 
 /// A list of vertices a model is drawn or posed from: a buffer of an
@@ -619,6 +732,102 @@ pub trait SpatialWorld {
     /// The node prop with a placement number and its cube
     /// (`_gccubesearch_entrypoint_17` with the output).
     fn node_and_cube_by_placement(&mut self, placement: u32) -> Option<(NodePropRef, CubeRef)>;
+
+    /// The node props with an id over all cubes, at most `limit`
+    /// (`_gccubesearch_entrypoint_9`; 4b interface plan row 14, §15: the
+    /// search hands out places in the node array, the caller reads the node
+    /// through `CubeProps::node`). Step R-D, `g2/spawn_respawn.md` §5.4,
+    /// `g3/search_links.md`.
+    fn props_with_id(&mut self, id: i32, limit: usize) -> Vec<NodePropRef>;
+
+    /// As [`props_with_id`](Self::props_with_id), for a list of ids
+    /// (`_gccubesearch_entrypoint_7`). Step R-D, `g3/search_links.md`.
+    fn props_with_ids(&mut self, ids: &[i32], limit: usize) -> Vec<NodePropRef>;
+
+    /// The first node prop with an id, near a point first if one is given
+    /// (`_gccubesearch_entrypoint_14`). Step R-D, `g3/search_links.md`.
+    fn first_prop_with_id(&mut self, id: i32, near: Option<&IntVec3>) -> Option<NodePropRef>;
+
+    /// The nearest prop of a kind within a radius of a position, with its
+    /// cube (`_gccubesearch_entrypoint_16`; §15: entry 16 is the
+    /// nearest-prop query, which `g2/props.md` called `props_near`; 4b's
+    /// group plan gives it a richer search type that 4b's porter adapts).
+    /// Step R-D, `g2/props.md`, `g2/spawn_respawn.md` §5.4.
+    fn nearest_prop(
+        &mut self,
+        position: &IntVec3,
+        kind: i32,
+        radius: i32,
+    ) -> Option<(CubeRef, CubePropRef)>;
+
+    /// The number of territory groups (`func_800CC5E8`). Step R-D,
+    /// `g3/navigation.md`.
+    fn territory_group_count(&mut self) -> i32;
+
+    /// The number of volumes of a territory group (`func_800CC5F4`). Step
+    /// R-D, `g3/navigation.md`.
+    fn territory_volume_count(&mut self, group: i32) -> u32;
+
+    /// The number of blockers of a territory group (`func_800CC61C`). Step
+    /// R-D, `g3/navigation.md`.
+    fn territory_blocker_count(&mut self, group: i32) -> u8;
+
+    /// A volume of a territory group (`func_800CC63C`; the planners'
+    /// `TerritoryVolume` is 4b's [`ZoneVolume`], row 13). Step R-D,
+    /// `g3/navigation.md`.
+    fn territory_volume(&mut self, group: i32, volume: i32) -> ZoneVolume;
+
+    /// A blocker of a territory group (`func_800CC684`). Step R-D,
+    /// `g3/navigation.md`.
+    fn territory_blocker(&mut self, group: i32, blocker: i32) -> ZoneVolume;
+
+    /// Whether a volume asks for the wall probe (`func_800CC6CC`). Step R-D,
+    /// `g3/navigation.md`.
+    fn territory_volume_has_walls(&mut self, group: i32, volume: i32) -> bool;
+
+    /// Whether a map section holds this frame's point; -1 always does
+    /// (`_gcmapsects_entrypoint_5`; 4b's `section_holds_point`, P2-34, which
+    /// replaced `section_loaded`). Step R-D, `g3/search_links.md` (`kit::
+    /// section`).
+    fn section_holds_point(&mut self, section: i32) -> bool;
+
+    /// The map section whose box holds a point; -1 for none
+    /// (`_gcmapsects_entrypoint_4`). Step R-D, `g3/search_links.md`.
+    fn section_at(&mut self, position: &Vec3) -> i32;
+
+    /// The cast against one section's models (`func_800BF704` and
+    /// `_gcmapsects_entrypoint_25`; 4b's `section_segment_hit`, row 15: the
+    /// first call only fetches the object the second works on). On a hit
+    /// `to` is the hit point and `normal` the normal. Step R-D,
+    /// `g3/search_links.md`.
+    fn section_segment_hit(
+        &mut self,
+        section: i32,
+        from: &Vec3,
+        to: &mut Vec3,
+        normal: &mut Vec3,
+        skip: SurfaceFlags,
+    ) -> Option<TriangleHit>;
+
+    /// Makes the zone bounds (`func_800CB9B4`). Step R-D,
+    /// `g2/spawn_respawn.md` §5.4.
+    fn init_zone_bounds(&mut self);
+
+    /// Frees the zone bounds (`func_800CB9D8`). Step R-D,
+    /// `g2/spawn_respawn.md` §5.4.
+    fn free_zone_bounds(&mut self);
+
+    /// Registers the zones of the cubes (`func_800BDD00`). Step R-D,
+    /// `g2/spawn_respawn.md` §5.4.
+    fn register_cube_zones(&mut self);
+
+    /// Spawns the actors the map's nodes place (`func_800BDCB8`). Step R-D,
+    /// `g2/spawn_respawn.md` §5.4.
+    fn spawn_placed_actors(&mut self);
+
+    /// Finishes the cubes' set-up (`func_800BDCDC`). Step R-D,
+    /// `g2/spawn_respawn.md` §5.4.
+    fn finish_cube_setup(&mut self);
 }
 
 /// Up-calls into `world::triggers`.
@@ -702,6 +911,11 @@ pub trait ManagerWorld {
     /// `autospawn_snapshot.md` §5.3 puts it on the scene's trait, here it
     /// sits with the map's other queries).
     fn map_has_lens_flare(&mut self) -> bool;
+
+    /// Restores the state the map stored for itself
+    /// (`_cosectionstor_entrypoint_4`; 4b's `restore_map_state(MapId)`, row
+    /// 5). Step R-D, `g2/spawn_respawn.md` §5.4 (C45).
+    fn restore_map_state(&mut self, map: MapId);
 }
 
 /// Up-calls into `subsystems::collision`.
@@ -716,11 +930,36 @@ pub trait CollisionWorld {
         normal: &mut Vec3,
         skip: SurfaceFlags,
     ) -> Option<TriangleHit>;
+
+    /// The height of the floor between two heights around a position, if
+    /// there is one (`func_800C696C`; 4b's form, row 11: no stop point
+    /// between the two results). Step R-D, `g1/rotation_flags_floor.md`
+    /// C45.
+    fn floor_height_between(
+        &mut self,
+        position: &Vec3,
+        above: f32,
+        below: f32,
+        skip: SurfaceFlags,
+    ) -> Option<f32>;
+
+    /// A sphere against the hit volumes of a posed model; on a hit `normal`
+    /// is the up vector (`func_800B1F8C`; 4b's form, row 22). The word the
+    /// collision answers. Step R-D, `g3/search_links.md`.
+    fn sphere_hits_model(
+        &mut self,
+        model: &PosedModel<'_>,
+        centre: &Vec3,
+        radius: f32,
+        normal: &mut Vec3,
+        mask: u32,
+    ) -> i32;
 }
 
 /// Up-calls into `actors::player` (4c: `api`, `party`, `state_machine`,
 /// `vitals`). `PlayerSlot` values travel as the original's `int` (O5).
-/// The methods that only one unit's rest calls are that unit's to add.
+/// Step R-D declared every method the rests of wave 4a call (decision
+/// D-4a-5), so that no rest adds to this trait.
 pub trait PlayerWorld {
     /// The slot of the main player; [`PlayerSlot::NONE`] without one
     /// (`func_800F54E4`).
@@ -745,6 +984,141 @@ pub trait PlayerWorld {
 
     /// The main player's movement class, 0 to 0x10 (`func_8008FF6C`).
     fn main_player_movement_class(&mut self) -> i32;
+
+    /// A point of the main player; point 5 is the head
+    /// (`func_8008FE94`). Step R-D, `g1/expression.md` C10.
+    fn player_point(&mut self, point: i32) -> Vec3;
+
+    /// The number of slots of the roster (`func_800F5898`; 4b's F38). Step
+    /// R-D, `g3/player_sense.md` C18.
+    fn slot_count(&mut self) -> i32;
+
+    /// Whether the slot holds a player in play (`func_800F6438`; 4b's F38).
+    /// Step R-D, `g3/player_sense.md`, `g3/talk_control.md`,
+    /// `g3/navigation.md`.
+    fn is_present(&mut self, slot: PlayerSlot) -> bool;
+
+    /// The number of hit spheres of a player (`func_800F57C0`). Step R-D,
+    /// `g3/player_sense.md` C20.
+    fn hit_sphere_count(&mut self, slot: PlayerSlot) -> i32;
+
+    /// The centre and radius of one hit sphere of a player
+    /// (`func_800F5794`). Step R-D, `g3/player_sense.md` C20.
+    fn hit_sphere(&mut self, slot: PlayerSlot, index: i32) -> (Vec3, f32);
+
+    /// The main player's first hit sphere (`func_8008FE3C`). Step R-D,
+    /// `g3/navigation.md`.
+    fn main_player_hit_sphere(&mut self) -> (Vec3, f32);
+
+    /// The position of one of a player's anchor points (`func_800F5A2C`).
+    /// Step R-D, `g3/player_sense.md` C21.
+    fn anchor_position(&mut self, slot: PlayerSlot, anchor: i32) -> Vec3;
+
+    /// Whether the player's transformation is in the mask (`func_800F64A4`).
+    /// Step R-D, `g3/player_sense.md` C24, `g3/talk_control.md`.
+    fn has_transformation_in(&mut self, slot: PlayerSlot, transformations: u32) -> bool;
+
+    /// Adds the player's aim offset to `point` and answers its reach
+    /// (`func_800F5BF0`). Step R-D, `g3/player_sense.md` C26.
+    fn add_aim_offset(&mut self, slot: PlayerSlot, point: &mut Vec3) -> f32;
+
+    /// Whether nothing keeps the player from interacting (`func_800F6774`).
+    /// Step R-D, `g3/damage_targets.md` C1, `g3/talk_control.md` C15.
+    fn can_interact(&mut self, slot: PlayerSlot) -> bool;
+
+    /// Whether the player can be talked to (`func_800F4B8C`). Step R-D,
+    /// `g3/talk_control.md` C3.
+    fn can_talk(&mut self, slot: PlayerSlot, transformations: u32, classes: u32) -> bool;
+
+    /// As [`can_talk`](Self::can_talk), for a talk started with the button;
+    /// the word as the original hands it out (`func_800F4BB8`). Step R-D,
+    /// `g3/talk_control.md` C4.
+    fn can_talk_on_button(&mut self, slot: PlayerSlot, transformations: u32, classes: u32) -> i32;
+
+    /// The player's yaw (`func_800F5F24`). Step R-D, `g3/talk_control.md`
+    /// C5.
+    fn yaw_of(&mut self, slot: PlayerSlot) -> f32;
+
+    /// Takes the talk button's press away from the player (`func_800F5FE0`).
+    /// Step R-D, `g3/talk_control.md` C7.
+    fn cancel_talk(&mut self, slot: PlayerSlot);
+
+    /// The player's current attack on a target, 0 for none
+    /// (`func_800F52B8`). Step R-D, `g3/navigation.md`.
+    fn attack_on(&mut self, slot: PlayerSlot, target: MarkerId) -> i32;
+
+    /// The marker the player stands on (`func_800F55D0`). Step R-D,
+    /// `g3/player_sense.md`, `g3/navigation.md`.
+    fn standing_on(&mut self, slot: PlayerSlot) -> Option<MarkerId>;
+
+    /// Locks (2) or releases (0) the player's control (`func_800F82D4`).
+    /// Step R-D, `g3/navigation.md`.
+    fn set_control_lock(&mut self, slot: PlayerSlot, mode: i32);
+
+    /// As [`set_control_lock`](Self::set_control_lock), with an argument
+    /// (`func_800F8300`). Step R-D, `g3/damage_targets.md` §0.2 (the plan
+    /// lists it; no rest plan was found to call it).
+    fn set_control_lock_with(&mut self, slot: PlayerSlot, mode: i32, argument: i32);
+
+    /// Forces one of the states a set piece may ask for (`func_800F608C`).
+    /// Step R-D, `g3/navigation.md`.
+    fn force_state(&mut self, slot: PlayerSlot, state: i32);
+
+    /// Places the player (`func_800F8294`). Step R-D, `g3/damage_targets.md`
+    /// §0.2, `g3/navigation.md` C33.
+    fn place(&mut self, slot: PlayerSlot, position: &Vec3);
+
+    /// Sets the player's rotation (`func_800F832C`). Step R-D,
+    /// `g3/damage_targets.md` §0.2, `g3/navigation.md`.
+    fn set_rotation(&mut self, slot: PlayerSlot, rotation: &Vec3);
+
+    /// Moves the player to a point (`func_800F8418`). Step R-D,
+    /// `g3/damage_targets.md` §0.2, `g3/navigation.md` C36.
+    fn move_to(&mut self, slot: PlayerSlot, position: &Vec3);
+
+    /// The player's camera (`func_800F5EF8`; 4b's form, row 7). Step R-D,
+    /// `g3/navigation.md` C34.
+    fn camera_of(&mut self, slot: PlayerSlot) -> Option<CameraRef>;
+
+    /// Whether eggs know their owners now (`_sueggmisc_entrypoint_0`). Step
+    /// R-D, `g3/navigation.md` C35.
+    fn eggs_have_owners(&mut self) -> bool;
+
+    /// The player an egg belongs to (`_suegg_entrypoint_7`). Step R-D,
+    /// `g3/navigation.md` C35.
+    fn egg_owner(&mut self, egg: MarkerId) -> PlayerSlot;
+
+    /// Whether the main player offers an item within reach of a receiver
+    /// (`func_800902E4`). Step R-D, `g3/talk_control.md` C18.
+    fn offers_item(&mut self, position: &Vec3, radius: f32, item: i32, receiver: MarkerId) -> bool;
+
+    /// The actor id of what the main player holds, 0 for nothing
+    /// (`func_8008FE14`). Step R-D, `g3/talk_control.md` C18.
+    fn held_item(&mut self) -> i32;
+
+    /// The marker of what the main player holds (`func_8008FDEC`). Step R-D,
+    /// `g3/talk_control.md` C18.
+    fn held_item_marker(&mut self) -> Option<MarkerId>;
+
+    /// Whether the held item is ready to be handed over (`func_80090818`).
+    /// Step R-D, `g3/talk_control.md` C18.
+    fn held_item_ready(&mut self) -> bool;
+
+    /// Starts the hand-over towards a point (`func_80090768`). Step R-D,
+    /// `g3/talk_control.md` C18.
+    fn hand_over_to(&mut self, position: &Vec3);
+
+    /// Freezes or frees the main player's input (`func_80090658`). Step R-D,
+    /// `g3/talk_control.md` C17, C18.
+    fn set_input_frozen(&mut self, frozen: bool);
+
+    /// Makes the taxi pack's state (`_subaddietaxi_entrypoint_4`). Step
+    /// R-D, `g2/spawn_respawn.md` §5.4 (C45).
+    fn init_taxi_pack(&mut self);
+
+    /// Frees the taxi pack's state (`_subaddietaxi_entrypoint_3`). Step R-D,
+    /// `g2/spawn_respawn.md` §5.4 (C48).
+    fn free_taxi_pack(&mut self);
 }
 
 /// Up-calls into `subsystems::progress`.
@@ -777,6 +1151,39 @@ pub trait PhysicsWorld {
 
     /// Spawns an actor through the bounce (`_chbounce_entrypoint_6`).
     fn spawn_with_bounce(&mut self, actor_id: ActorId, position: &Vec3);
+
+    /// Slides a point that entered a circle back out along its move
+    /// (`func_8010BFA4`). Step R-D, `g3/navigation.md`.
+    fn slide_out_of_circle(
+        &mut self,
+        position: &mut Vec3,
+        previous: &Vec3,
+        centre: &Vec3,
+        radius: f32,
+    ) -> bool;
+
+    /// Makes the carry state, which is empty (`func_800EA390`: the original
+    /// calls an empty function, so the log has it; 4b's `init_carry`, row
+    /// 20). Step R-D, `g2/props.md` C60.
+    fn init_carry(&mut self);
+
+    /// Frees the carry state, which is empty (`func_800EA398`; 4b's
+    /// `free_carry`, row 20). Step R-D, `g2/props.md`.
+    fn free_carry(&mut self);
+
+    /// Clears the eight carry slots (`func_800EA370`, which only calls
+    /// `func_800EA3A0`: 4b merges the two into `clear_carry_slots`, the
+    /// props' reset and forget `g2/props.md` C60 and C61 call it). Step R-D.
+    fn clear_carry_slots(&mut self);
+
+    /// Records, for each carry slot with a carrier, the player's transform
+    /// relative to the carrier (`func_800EA45C`). Step R-D, `g2/props.md`
+    /// C63.
+    fn record_carried_players(&mut self);
+
+    /// Moves the carried players with their carriers (`func_800EA51C`). Step
+    /// R-D, `g2/props.md` C63.
+    fn move_carried_players(&mut self);
 }
 
 /// Up-calls into `collectibles`.
@@ -793,6 +1200,14 @@ pub trait CollectiblesWorld {
 
     /// Sets the count of an item, showing it or not.
     fn set_item_count(&mut self, item: i32, count: u32, show: bool);
+
+    /// The counter an item id is counted in (`func_800D1B34`). Step R-D,
+    /// `g3/talk_control.md` C19.
+    fn item_counter(&mut self, item: i32) -> i32;
+
+    /// Adds to a counter (`func_800D175C`). Step R-D, `g3/talk_control.md`
+    /// C19.
+    fn add_to_counter(&mut self, counter: i32, amount: i32);
 }
 
 /// Up-calls into `subsystems::ui`.
@@ -869,6 +1284,71 @@ pub trait GfxWorld {
     /// Where the next matrix of the frame's pool goes (`func_800A7180` and
     /// the cursor of its matrix buffer).
     fn matrix_cursor(&mut self) -> MatrixSlot;
+}
+
+/// Up-calls into `bt_render::sprite` (R-lower, form 2; owner: group 1). A
+/// new trait of step R-D (`g1/animation.md` §5.1, `g1/presentation.md`
+/// F59 to F61).
+pub trait SpriteWorld: Sized {
+    /// Sets the distance beyond which sprites are not drawn
+    /// (`func_800E249C`).
+    fn set_sprite_draw_distance(&mut self, distance: i32);
+
+    /// Turns the sprites' distance fade on or off (`func_800E24C0`).
+    fn set_sprite_distance_fade(&mut self, on: bool);
+
+    /// Sets the hook the sprite draw calls when it draws, with an actor
+    /// (`func_800E24E4`).
+    fn set_sprite_hook(&mut self, hook: super::kind::ActorHook<Self>, actor: ActorIndex);
+
+    /// Sets the sprite's colour (`func_800E24F8`).
+    fn set_sprite_colour(&mut self, r: u8, g: u8, b: u8);
+
+    /// Sets the sprite's alpha (`func_800E257C`).
+    fn set_sprite_alpha(&mut self, alpha: u8);
+
+    /// Sets the sprite's combine mode (`func_800E2588`).
+    fn set_sprite_combine_mode(&mut self, mode: u32);
+
+    /// Draws a billboard (`func_800E2AA4`).
+    fn draw_billboard(
+        &mut self,
+        list: &mut DisplayList,
+        sprite: Option<AssetRef>,
+        frame: u32,
+        flip: bool,
+        position: &Vec3,
+        scale: &Vec3,
+    );
+
+    /// Draws a rotated sprite (`func_800E2C54`).
+    #[allow(clippy::too_many_arguments)]
+    fn draw_rotated_sprite(
+        &mut self,
+        list: &mut DisplayList,
+        sprite: Option<AssetRef>,
+        frame: u32,
+        flip: bool,
+        position: &Vec3,
+        rotation: &Vec3,
+        scale: &Vec3,
+    );
+}
+
+/// Up-calls into `bt_render::lighting` (R-lower, form 2; owner: group 1). A
+/// new trait of step R-D (`g1/presentation.md` F52).
+pub trait LightingWorld {
+    /// The map's ambient colour (`func_800C87DC`).
+    fn ambient_colour(&mut self) -> IntRgb;
+}
+
+/// Up-calls into `bt_audio::music` (R-lower, form 2; the owner is 4b's group
+/// 2, who names `func_800FC6B0`). A new trait of step R-D with the one
+/// method the kit's item exchange calls (`g3/talk_control.md` C19); 4b's
+/// `start_track_at` and `start_track_if_free` are its neighbours.
+pub trait MusicWorld {
+    /// Starts a track with its own volume (`func_800FC660`).
+    fn start_track(&mut self, track: i32);
 }
 
 /// Up-calls into `bt_render::model` (all of it but `points`): the draw

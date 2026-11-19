@@ -609,6 +609,7 @@ mod tests {
     }
 
     impl SceneWorld for TestWorld {
+        unreached_scene_extras!("the manager test world");
         fn map_has_zones(&mut self) -> bool {
             true
         }
@@ -622,6 +623,7 @@ mod tests {
     }
 
     impl PlayerWorld for TestWorld {
+        unreached_player_world!("the manager test world");
         fn main_player(&mut self) -> PlayerSlot {
             unreachable!("the manager asks no slot")
         }
@@ -654,6 +656,7 @@ mod tests {
     }
 
     impl CameraWorld for TestWorld {
+        unreached_camera_world!("the manager test world");
         fn camera_position(&mut self) -> Vec3 {
             unreachable!("no cutscene")
         }

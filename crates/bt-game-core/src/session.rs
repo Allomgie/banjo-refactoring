@@ -28,4 +28,14 @@ pub trait SessionWorld {
     /// Whether the replay menu's entry is unlocked (the original's
     /// `_gcfrontend_entrypoint_3`).
     fn replay_entry_unlocked(&mut self, entry: i32) -> bool;
+
+    /// Whether the population of the map is suppressed: the actors the map
+    /// places do not appear (`func_8001E204`; `g2/spawn_respawn.md` Q-g2-11;
+    /// step R-D).
+    fn population_suppressed(&mut self) -> bool;
+
+    /// Whether the game runs in multiplayer (`func_800D3948`; 4b interface
+    /// plan F39's `in_multiplayer`; `g3/damage_targets.md` C1, the contact
+    /// handlers' guard; step R-D).
+    fn in_multiplayer(&mut self) -> bool;
 }
