@@ -228,6 +228,53 @@ fields = [
   { offset = 0x24, type = "u32", name = "flags_first", special = [0, 2147483647, 2147483648, 4294967295, 262144] },
   { offset = 0x3c, type = "u32", name = "flags_second", special = [0, 2147483647, 2147483648, 4294967295, 33554432, 524288] },
 ]
+# An actor of a kind: the kind word is the getter of the descriptor (I19).
+[[layout]]
+name = "ActorWithKind"
+size = 0x9c
+fields = [
+  { offset = 0x0, type = "ptr", name = "marker" },
+  { offset = 0x10, type = "callback", name = "kind", callee = "kind_a.info" },
+  { offset = 0x3c, type = "ptr", name = "partner" },
+  { offset = 0x40, type = "ptr", name = "link" },
+  { offset = 0x82, type = "i16", name = "local_data_0", range = [0.0, 0.0] },
+  { offset = 0x84, type = "i16", name = "local_data_1", range = [0.0, 0.0] },
+  { offset = 0x86, type = "i16", name = "local_data_2", range = [0.0, 0.0] },
+]
+# An actor with a marker, whose stamp (+0x12) holds the marker's number.
+[[layout]]
+name = "ActorMarked"
+size = 0x9c
+fields = [
+  { offset = 0x0, type = "ptr", name = "marker", points_to = "MarkerStamp" },
+  { offset = 0x4, type = "f32", name = "x", range = [-1000.0, 1000.0] },
+  { offset = 0x8, type = "f32", name = "y", range = [-1000.0, 1000.0] },
+  { offset = 0xc, type = "f32", name = "z", range = [-1000.0, 1000.0] },
+  { offset = 0x10, type = "ptr", name = "kind" },
+  { offset = 0x38, type = "f32", name = "scale", range = [-100.0, 100.0] },
+  { offset = 0x3c, type = "ptr", name = "partner" },
+  { offset = 0x40, type = "ptr", name = "link" },
+  { offset = 0x44, type = "f32", name = "pitch", range = [-1000.0, 1000.0], special = [0.0, -0.0, 10.0, 13.0, 90.0, 180.0, 359.0, 360.0, 1.0e12, nan] },
+  { offset = 0x48, type = "f32", name = "yaw", range = [-1000.0, 1000.0], special = [0.0, -0.0, 10.0, 13.0, 90.0, 180.0, 359.0, 360.0, 1.0e12, nan] },
+  { offset = 0x4c, type = "f32", name = "roll", range = [-1000.0, 1000.0] },
+  { offset = 0x50, type = "f32", name = "target_pitch", range = [-1000.0, 1000.0], special = [0.0, -0.0, 10.0, 13.0, 90.0, 180.0, 359.0, 360.0, 1.0e12, nan] },
+  { offset = 0x54, type = "f32", name = "target_yaw", range = [-1000.0, 1000.0], special = [0.0, -0.0, 10.0, 13.0, 90.0, 180.0, 359.0, 360.0, 1.0e12, nan] },
+  { offset = 0x74, type = "u32", name = "behaviour", special = [0, 16, 0xFFFFFFEF, 0xFFFFFFFF, 134217728, 0xF7FFFFFF] },
+  { offset = 0x7c, type = "u32", name = "activity", special = [0, 16384, 0xFFFFBFFF, 0xFFFFFFFF] },
+  { offset = 0x82, type = "i16", name = "local_data_0", range = [0.0, 0.0] },
+  { offset = 0x84, type = "i16", name = "local_data_1", range = [0.0, 0.0] },
+  { offset = 0x86, type = "i16", name = "local_data_2", range = [0.0, 0.0] },
+  { offset = 0x8e, type = "u16", name = "floor", range = [0.0, 8.0], special = [0, 1, 8] },
+]
+[[layout]]
+name = "MarkerStamp"
+size = 0x30
+fields = [
+  { offset = 0x0, type = "ptr", name = "prop" },
+  { offset = 0x8, type = "ptr", name = "handlers" },
+  { offset = 0xc, type = "u32", name = "custom_hits", range = [0.0, 0.0] },
+  { offset = 0x12, type = "u16", name = "stamp", special = [0, 1, 2, 0xFFFF, 0x7FFF, 0x8000] },
+]
 # The scratch buffer func_801027F4 hands out for a mirrored actor.
 [[layout]]
 name = "ScratchVec3"
@@ -273,6 +320,14 @@ layout = "PoolCell"
 name = "spare"
 global = "D_80136E88"
 layout = "FloorRecord"
+
+# The frame counter (bt_core::time::FrameCounter), read by func_8001210C.
+[[state]]
+name = "frame_counter"
+global = "D_800459C8"
+type = "i32"
+range = [0.0, 4095.0]
+special = [0, 1, 2, 3, 7, 0x3FF, 0x7FF]
 
 # The frame's time step in seconds (func_800D8FF8 reads it).
 [[state]]
@@ -556,3 +611,60 @@ inputs = [
   { name = "actor", type = "Actor*" },
 ]
 allow = ["func_80104544", "func_801043D8", "freelist_at"]
+
+# ---- K1-c2 ----
+
+[[function]]
+original = "func_80102F74"
+rust = "kind_has"
+returns = "i32"
+inputs = [
+  { name = "actor", type = "ActorWithKind*" },
+  { name = "mask", type = "u32", special = [0, 1, 0x7FFFFFFF, 0x80000000, 0x80000001, 0xFFFFFFFF, 0x40000, 0x82000000, 0x80080000] },
+]
+allow = ["func_80100368", "func_80102FA0"]
+stubs = [
+  { callee = "kind_a.info", callback = true, returns = "ptr", object = "ActorInfo*" },
+]
+notes = "The kind's descriptor comes from the getter (func_80100368 calls the callback of the actor's kind word); the flag word is selected by bit 31 of the mask."
+
+[[function]]
+original = "func_80102D98"
+rust = "turn_randomly"
+returns = "i32"
+traps = "float_to_int"
+inputs = [
+  { name = "actor", type = "ActorMarked*" },
+  { name = "mask", type = "u32", special = [0, 1, 3, 7, 0x3FF, 0x7FFF, 0xFFFFFFFF] },
+  { name = "value", type = "u32", special = [0, 1, 2, 3, 7] },
+  { name = "chance", type = "f32", range = [0.0, 1.0], special = [0.0, 1.0, 0.5] },
+  { name = "min_offset", type = "f32", range = [-100.0, 100.0], special = [0.0, -0.0, 1.0] },
+  { name = "max_offset", type = "f32", range = [-100.0, 100.0], special = [0.0, -0.0, 1.0] },
+]
+allow = ["func_8001210C", "func_800DC298", "func_8010297C", "func_800DC0C0", "func_800136D0", "func_80013728"]
+b10 = "As func_8010297C: the angle times 1/360 inside the wrap is subnormal for an offset or yaw just above the smallest normal float, which the console flushes to zero and goes on, where the port's truncation panics."
+notes = "The frame test (the marker's number, 15 bits, masked, against the frame counter masked) comes first, then the chance, then the offset's random number: the chance is drawn only when the frame test passes."
+
+[[function]]
+original = "func_80102844"
+rust = "turn_towards_and_animate"
+returns = "i32"
+traps = "float_to_int"
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "max_step", type = "f32", range = [-100.0, 100.0], special = [0.0, 0.5, 3.0e9, nan] },
+  { name = "animation", type = "i32", range = [-1.0, -1.0] },
+  { name = "target", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0] },
+]
+allow = ["func_80102924", "func_80102D78", "func_80102B2C", "func_80102CF4", "func_800F1DF4", "func_80013B70", "func_80013ABC", "func_800136D0", "func_80013728", "func_800F20BC", "func_800F2094", "func_800F1FF0", "func_800F1DCC", "mlAbsF", "func_80102B6C"]
+b10 = "As func_80102924 and func_8010297C: a wrap just above the smallest normal float."
+notes = "Only the case without an animation (-1) is compared: the animation's start (func_80102424, play_animation) needs the animation pool and is compared in animation.toml (assumption, see the report)."
+
+[[function]]
+original = "func_80103938"
+rust = "release_floor"
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+allow = ["func_80104504", "freelist_erase"]
+notes = "Tests the actor's floor id and calls func_80104504 (the same Rust item as that function: the id is tested again there)."

@@ -106,3 +106,52 @@ Specification: `rotation_flags_floor.toml`, `rotation_flags_floor_sync.toml` (sa
 **Ported, not verified by the oracle (no specification entry yet; unit tests only):** `func_80102D98`, `func_80102844`, `func_80102F74`, `func_801049B4` (unit tests: the white flag, equal colours, the interpolation at two vertices), `func_801045AC`, `func_80104668` (unit test), `func_80104E78`, `func_80104F2C`, `func_80105010`. These need the cast stubs (`func_800BEF00`, `func_800AAD28`, `func_800AAAE0`) and the wired `SpatialWorld`; the port is written from the plan and the C and reviewed against the machine code of `func_80104E78` to `func_80105010` only for the order of the calls.
 
 Deviations from the plan: `func_801049B4`'s equal-colour early return skips the grey flag (as the C does); `JointPose` names (see expression). C lookups: `func_801027F4` (the pitch is the negated component), `func_80102844`, `func_8010297C`, `func_80102B2C`, `func_80102D98` (the order of the draws: the chance, then the offset's number), `func_801045AC`, `func_80104668`, `func_80104E78`, `func_80104F2C`, `func_80105010`, `func_801049B4` (kind: unverifiable/plan unclear; nothing contradicted the plan). **\[A\]** `func_80104668`'s first output pair is taken as (yaw, tilt) of `yaw_and_tilt_of_vector` (the order of the two outputs of `func_800F1988`): unverified until its entry exists.
+
+
+## Step K1-c2 (wave 4a): oracle entries for K1's rotation, flags and floor functions
+
+Adapter: `port_tests/src/actors_framework_rotation_flags_floor.rs` plus the helper module `actors_framework_k1c2_floor.rs` (the floor probes' world and the arms of the new functions). Specifications: `rotation_flags_floor.toml` (gains `kind_has`, `turn_randomly`, `turn_towards_and_animate` and the `func_80103938` alias entry, the frame counter state `D_800459C8`) and the new `rotation_flags_floor_probe.toml` (the floor probes; overlay `subaddiefade` so that the tint setters run for real).
+
+| Original | Rust | Cases | Traps | Mismatches | Cases, traps and notes |
+|---|---|---|---|---|---|
+| `func_80102F74` | `kind_has` | 409 | 0 | 0 | the getter is the callback `kind_a.info`; flag words and bit 31 |
+| `func_80102D98` | `turn_randomly` | 1345 | 4 | 0 | marker numbers 0, 1, 2, 0x7FFF, 0x8000, 0xFFFF; masks and values; chance 0, 0.5, 1; frame counter 0..0x7FF; `b10` off as `func_8010297C` |
+| `func_80102844` | `turn_towards_and_animate` | 400 | 64 | 0 | **only the case without an animation (-1)**; max_step 0.5, 3e9, NaN |
+| `func_80103938` | `release_floor` | 400 | 0 | 0 | actor with and without a record |
+| `func_801049B4` | `FloorRecord::colour_at` | 1200 | 4 | 0 | three entries (random triangles; triangles of units; vertices and colours 0 and 1 with the position at the origin: first vertex at the position, two equal colours); white and grey flags, three equal colours, all vertices equal (denominator 0); traps leave the components stored before them |
+| `func_801045AC` | `store_floor_hit` | 1060 | 556 | 0 | after the fixes below; record in the pool and the spare; normal 1e10, NaN; hit y 1e10, 32768; flags white, grey, both |
+| `func_80104668` | `floor_placement` | 400 | 0 | 0 | after the fix below; no valid record, no-placement flag |
+| `func_80104E78` | `probe_floor` | 400 | 127 | 0 | hit and miss |
+| `func_80104F2C` | `probe_floor_if` | 400 | 58 | 0 | the four flag combinations; unit normals only (see the narrowed domain) |
+| `func_80105010` | `probe_floor_ahead` | 400 | 159 | 0 | after the fixes below |
+
+### Mismatches found and the changes to K1's code (all in `floor.rs`)
+
+1. `store_floor_hit` (`func_801045AC`) called the two queries for the last hit's triangle and colours before the first store; the original asks for the triangle, converts and stores its vertices (which can stop), and only then asks for the colours. The port now asks in that order.
+2. The same function stored the valid byte after the height's conversion; the machine code stores it before (the conversion can stop between): the port now stores normal, valid, height, flags (read from the machine code of `func_801045AC` and `func_80105010`; the plan's C34 row says "then valid, flags").
+3. `probe_floor_ahead` (`func_80105010`) fetched the record (and so reset the spare) only on a hit; the original fetches it before the cast, so a miss leaves the spare reset. Now fetched first. Same two fixes as 1 and 2 for its stores.
+4. `floor_placement` (`func_80104668`) put the yaw into the first and the tilt into the second output; the first output of `func_800F1988` is the tilt and the second the yaw (its machine code; the shadow's use, `func_800F1988(normal, shadow+0x44, shadow+0x48)`, agrees: pitch first). Fixed: `rotation.x` is the tilt and `rotation.y` the yaw. The plan's \[A\] (order unverified) is now verified. Its user `shadow.rs` stores the pair as the actor's rotation and needs no change.
+
+`FloorRecord::colour_at` gained a sibling `colour_at_into(position, &mut IntRgb)` that writes the components one at a time (the original stores each interpolated component before converting the next; with a conversion that stops, the first ones are stored: `colour_at` returns by value and cannot show them; the oracle's second and third `colour_at` entries, with tiny triangles, found it: 1 mismatch in 400). `colour_at` is `colour_at_into` on a fresh value.
+
+A private helper `stored_record` (the actor's record after the record's fetch, without a second reset) was added to `floor.rs`.
+
+### Narrowed domains and assumptions
+
+- **Narrowed (stubbed query):** the hit normal of `probe_floor_if` is a unit normal with a horizontal length below 1 (components in -0.7..0.7): a longer one is outside the arcsine table (`slope_pitch_and_roll`), where the original reads past the table (it ends in a float stop where the port panics with the table's message). Real normals come from map triangles and are unit vectors. The other probes keep normals up to 1e10 (the stop is in `set_normal`).
+- **Narrowed (pool bytes):** the third byte of a pool slot (the packed normal's z) is drawn in -127..127 for `floor_placement`: -128 gives an XZ length above the table's limit (a record's normals come from `set_normal`, which cannot produce it).
+- **\[A\]** `turn_towards_and_animate` is compared without an animation only: the animation start (`func_80102424`, `play_animation`) needs the animation pool and the animation evaluator world; it is compared in `animation.toml`. The call itself (`play_animation(world, actor, animation)` after the facing test) is not seen by this oracle.
+- **\[A\]** the packed normal of a pool slot shares its first two bytes with the free-list link in the original; the adapter writes the record's normal over the link for the actor's slot.
+
+### C lookups
+
+| Function | Kind | What the C or the machine code showed that the plan did not say |
+|---|---|---|
+| `func_801045AC`, `func_80105010` | mismatch | the valid byte's store precedes the height's `trunc.w.s`; the flags are stored after the height (machine code) |
+| `func_80104668` | mismatch | `func_800F1988`'s outputs: tilt first, yaw second (machine code) |
+| `func_80105010` | mismatch | `func_80104410` is called first (before the cast) |
+| `func_801045AC` | mismatch | `func_80104958` (and its query) runs before `func_800AAAE0`'s |
+
+### Mutation check
+
+See the section of the same name in `actors_framework_model_draw.md` (one job over both plans' functions): the floor, rotation and kind mutants (`m31` to `m69`) are all caught, among them the order of the valid byte and the height, the placement's output order, the probes' distances and tints, the colour's guards and flags, the frame test, the chance and the facing tolerance of the random and animated turns, and the kind test.

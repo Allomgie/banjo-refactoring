@@ -51,10 +51,17 @@ name = "ActorWithMarker"
 size = 0x9c
 fields = [
   { offset = 0x0, type = "ptr", name = "marker", points_to = "Marker" },
+  { offset = 0x4, type = "f32", name = "x", range = [-1000.0, 1000.0] },
+  { offset = 0x8, type = "f32", name = "y", range = [-1000.0, 1000.0] },
+  { offset = 0xc, type = "f32", name = "z", range = [-1000.0, 1000.0] },
   { offset = 0x10, type = "ptr", name = "kind" },
+  { offset = 0x38, type = "f32", name = "scale", range = [-100.0, 100.0], special = [0.0, 1.0, -1.0, 0.5] },
   { offset = 0x3c, type = "ptr", name = "partner" },
   { offset = 0x40, type = "ptr", name = "link" },
   { offset = 0x60, type = "i16", name = "vertex_instance", special = [0, 1, -1, 5, 32767] },
+  { offset = 0x62, type = "u16", name = "model_radius", special = [0, 1, 0x7FFF, 0x8000, 0xFFFF] },
+  { offset = 0x68, type = "u16", name = "vertex_radius", range = [0.0, 2.0], special = [0, 1, 0xFFFF] },
+  { offset = 0x6a, type = "u16", name = "vertex_draw_radius", special = [0, 1, 0x8000, 0xFFFF] },
   { offset = 0x70, type = "u32", name = "territory", special = [0, 16777216, 8388608, 2097152, 27262976, 0xFFFFFFFF] },
   { offset = 0x74, type = "u32", name = "behaviour", range = [0.0, 2.0], special = [0, 1, 2] },
   { offset = 0x78, type = "u32", name = "presentation", special = [0, 0xFFFFFFFF, 12288, 8192, 4096, 3584] },
@@ -62,6 +69,8 @@ fields = [
   { offset = 0x82, type = "i16", name = "local_data_0", range = [0.0, 0.0] },
   { offset = 0x84, type = "i16", name = "local_data_1", range = [0.0, 0.0] },
   { offset = 0x86, type = "i16", name = "local_data_2", range = [0.0, 0.0] },
+  { offset = 0x88, type = "i16", name = "min_y", range = [-1000.0, 1000.0], special = [0, 1, -1, 32767, -32768] },
+  { offset = 0x8a, type = "i16", name = "max_y", range = [-1000.0, 1000.0], special = [0, 1, -1, 32767, -32768] },
 ]
 # A marker: the model id (and the bone matrices' handle for func_801040A8).
 [[layout]]
@@ -73,6 +82,10 @@ fields = [
   { offset = 0xc, type = "u32", name = "custom_hits", range = [0.0, 65535.0], special = [0, 1, 0xFFFF] },
   { offset = 0x10, type = "u16", name = "bone_matrices", special = [0, 1, 0xFFFF, 0x8000] },
   { offset = 0x14, type = "u16", name = "model", special = [0, 1, 0xFFFE, 0xFFFF] },
+  { offset = 0x18, type = "u32", name = "cached_radius", special = [0, 0xFFFFFFFF, 0xFFE0, 0x1F] },
+  { offset = 0x1e, type = "i16", name = "centre_x", special = [0, 1, -1, 32767, -32768] },
+  { offset = 0x20, type = "i16", name = "centre_y", special = [0, 1, -1, 32767, -32768] },
+  { offset = 0x22, type = "i16", name = "centre_z", special = [0, 1, -1, 32767, -32768] },
 ]
 # An asset the cache hands out (the test gives the asset input one).
 [[layout]]
@@ -80,6 +93,14 @@ name = "Asset"
 size = 0x10
 fields = [
   { offset = 0x0, type = "u32", name = "word" },
+]
+# The header of a model's vertex list: its two radii.
+[[layout]]
+name = "ModelHeader"
+size = 0x20
+fields = [
+  { offset = 0x12, type = "u16", name = "radius", special = [0, 1, 0xFFFF] },
+  { offset = 0x14, type = "u16", name = "draw_radius", special = [0, 1, 0xFFFF] },
 ]
 # The draw offset: two numbers.
 [[layout]]
@@ -245,3 +266,208 @@ stubs = [
   { callee = "func_800AE080", args = ["i32"], returns = "ptr", object = { type = "u8[16]", nullable = true } },
 ]
 notes = "The C has no return: the block the lookup func_800AE080 hands out stays in the result register, which the callers use. The port returns the marker's id of the matrices and the adapter makes the lookup's call."
+
+# ---- K1-c2: the functions of core2/1EDCA30.c that need the model's stubs ----
+
+[[function]]
+original = "func_80103328"
+rust = "measure_model"
+traps = "float_to_int"
+inputs = [
+  { name = "actor", type = "ActorWithMarker*" },
+]
+allow = ["func_80103964", "func_800EE940"]
+stubs = [
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = { type = "u8[16]", nullable = true } },
+  { callee = "func_800D62E4", args = ["i32"] },
+  { callee = "func_800B2840", args = ["ptr"], returns = "ptr", object = "ModelHeader*" },
+  { callee = "func_800B2248", args = ["ptr"], returns = "i32", value = "random" },
+  { callee = "func_800B2198", args = ["ptr", { out = "i32[3]", range = [-70000.0, 70000.0], special = [0, 1, 32767, 32768, -32768, -32769] }, { out = "i32[3]", range = [-70000.0, 70000.0], special = [0, 1, 32767, 32768, -32768, -32769] }] },
+  { callee = "func_800B237C", args = ["ptr", { out = "f32[3]", range = [-40000.0, 40000.0], special = [0.0, 1.0e10] }, { out = "f32", range = [0.0, 5000.0], special = [0.0, 2047.0, 2048.0, 4095.5, 1.0e10, -1.0] }] },
+]
+notes = "The metrics are stored one by one between the up-calls; a centre or radius the console's conversion stops at leaves the stored fields."
+
+[[function]]
+original = "func_80103DFC"
+rust = "model_centre"
+traps = "float_to_int"
+inputs = [
+  { name = "actor", type = "ActorWithMarker*" },
+  { name = "out", type = "f32[3]" },
+]
+allow = ["func_80103328", "func_80103964", "func_800EE940", "func_800EE7F8"]
+stubs = [
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = { type = "u8[16]", nullable = true } },
+  { callee = "func_800D62E4", args = ["i32"] },
+  { callee = "func_800B2840", args = ["ptr"], returns = "ptr", object = "ModelHeader*" },
+  { callee = "func_800B2248", args = ["ptr"], returns = "i32", value = "random" },
+  { callee = "func_800B2198", args = ["ptr", { out = "i32[3]", range = [-70000.0, 70000.0], special = [0, 1, 32767, 32768, -32768, -32769] }, { out = "i32[3]", range = [-70000.0, 70000.0], special = [0, 1, 32767, 32768, -32768, -32769] }] },
+  { callee = "func_800B237C", args = ["ptr", { out = "f32[3]", range = [-40000.0, 40000.0], special = [0.0, 1.0e10] }, { out = "f32", range = [0.0, 5000.0], special = [0.0, 2047.0, 2048.0, 4095.5, 1.0e10, -1.0] }] },
+]
+notes = "The C writes the centre through its second argument; the port returns it and the adapter writes the array. Marker model 0xFFFF is not measured."
+
+[[function]]
+original = "func_80103EAC"
+rust = "scaled_model_radius"
+returns = "f32"
+traps = "float_to_int"
+inputs = [
+  { name = "actor", type = "ActorWithMarker*" },
+]
+allow = ["func_80103328", "func_80103964", "func_800EE940"]
+stubs = [
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = { type = "u8[16]", nullable = true } },
+  { callee = "func_800D62E4", args = ["i32"] },
+  { callee = "func_800B2840", args = ["ptr"], returns = "ptr", object = "ModelHeader*" },
+  { callee = "func_800B2248", args = ["ptr"], returns = "i32", value = "random" },
+  { callee = "func_800B2198", args = ["ptr", { out = "i32[3]", range = [-70000.0, 70000.0], special = [0, 1, 32767, 32768, -32768, -32769] }, { out = "i32[3]", range = [-70000.0, 70000.0], special = [0, 1, 32767, 32768, -32768, -32769] }] },
+  { callee = "func_800B237C", args = ["ptr", { out = "f32[3]", range = [-40000.0, 40000.0], special = [0.0, 1.0e10] }, { out = "f32", range = [0.0, 5000.0], special = [0.0, 2047.0, 2048.0, 4095.5, 1.0e10, -1.0] }] },
+]
+
+[[function]]
+original = "func_80103EF4"
+rust = "scaled_model_height"
+returns = "f32"
+traps = "float_to_int"
+inputs = [
+  { name = "actor", type = "ActorWithMarker*" },
+]
+allow = ["func_80103328", "func_80103964", "func_800EE940"]
+stubs = [
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = { type = "u8[16]", nullable = true } },
+  { callee = "func_800D62E4", args = ["i32"] },
+  { callee = "func_800B2840", args = ["ptr"], returns = "ptr", object = "ModelHeader*" },
+  { callee = "func_800B2248", args = ["ptr"], returns = "i32", value = "random" },
+  { callee = "func_800B2198", args = ["ptr", { out = "i32[3]", range = [-70000.0, 70000.0], special = [0, 1, 32767, 32768, -32768, -32769] }, { out = "i32[3]", range = [-70000.0, 70000.0], special = [0, 1, 32767, 32768, -32768, -32769] }] },
+  { callee = "func_800B237C", args = ["ptr", { out = "f32[3]", range = [-40000.0, 40000.0], special = [0.0, 1.0e10] }, { out = "f32", range = [0.0, 5000.0], special = [0.0, 2047.0, 2048.0, 4095.5, 1.0e10, -1.0] }] },
+]
+
+[[function]]
+original = "func_80103F38"
+rust = "sphere_centre"
+returns = "f32"
+traps = "float_to_int"
+inputs = [
+  { name = "actor", type = "ActorWithMarker*" },
+  { name = "out", type = "f32[3]" },
+]
+allow = ["func_80103328", "func_80103964", "func_800EE940", "func_800EE88C", "func_800EF334", "func_800EF04C"]
+stubs = [
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = { type = "u8[16]", nullable = true } },
+  { callee = "func_800D62E4", args = ["i32"] },
+  { callee = "func_800B2840", args = ["ptr"], returns = "ptr", object = "ModelHeader*" },
+  { callee = "func_800B2248", args = ["ptr"], returns = "i32", value = "random" },
+  { callee = "func_800B2198", args = ["ptr", { out = "i32[3]", range = [-70000.0, 70000.0], special = [0, 1, 32767, 32768, -32768, -32769] }, { out = "i32[3]", range = [-70000.0, 70000.0], special = [0, 1, 32767, 32768, -32768, -32769] }] },
+  { callee = "func_800B237C", args = ["ptr", { out = "f32[3]", range = [-40000.0, 40000.0], special = [0.0, 1.0e10] }, { out = "f32", range = [0.0, 5000.0], special = [0.0, 2047.0, 2048.0, 4095.5, 1.0e10, -1.0] }] },
+]
+notes = "With an output: the marker's centre times the scale plus the position."
+
+[[function]]
+original = "func_80103F38"
+rust = "sphere_centre"
+returns = "f32"
+traps = "float_to_int"
+inputs = [
+  { name = "actor", type = "ActorWithMarker*" },
+  { name = "no_out", type = "ptr" },
+]
+allow = ["func_80103328", "func_80103964", "func_800EE940"]
+stubs = [
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = { type = "u8[16]", nullable = true } },
+  { callee = "func_800D62E4", args = ["i32"] },
+  { callee = "func_800B2840", args = ["ptr"], returns = "ptr", object = "ModelHeader*" },
+  { callee = "func_800B2248", args = ["ptr"], returns = "i32", value = "random" },
+  { callee = "func_800B2198", args = ["ptr", { out = "i32[3]", range = [-70000.0, 70000.0], special = [0, 1, 32767, 32768, -32768, -32769] }, { out = "i32[3]", range = [-70000.0, 70000.0], special = [0, 1, 32767, 32768, -32768, -32769] }] },
+  { callee = "func_800B237C", args = ["ptr", { out = "f32[3]", range = [-40000.0, 40000.0], special = [0.0, 1.0e10] }, { out = "f32", range = [0.0, 5000.0], special = [0.0, 2047.0, 2048.0, 4095.5, 1.0e10, -1.0] }] },
+]
+notes = "Without an output (the second argument is NULL): only the radius."
+
+[[function]]
+original = "func_80103BF0"
+rust = "loaded_vertices"
+returns = "ptr"
+inputs = [
+  { name = "actor", type = "ActorWithMarker*" },
+  { name = "flip", type = "bool" },
+  { name = "asset", type = "ptr" },
+]
+allow = ["func_80103964"]
+stubs = [
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = { type = "u8[16]", nullable = true } },
+  { callee = "func_80100A74", args = ["i32", "i32"], returns = "ptr", object = { type = "u8[16]", nullable = true } },
+  { callee = "func_800B2840", args = ["ptr"], returns = "ptr", object = "u8[16]" },
+]
+notes = "As func_80103B24 but the model is loaded when none is given and the instance is not tested for 0."
+
+[[function]]
+original = "func_80103C94"
+rust = "vertices_of"
+returns = "ptr"
+inputs = [
+  { name = "actor", type = "ActorWithMarker*" },
+]
+allow = ["func_80103BF0", "func_80103964"]
+stubs = [
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = { type = "u8[16]", nullable = true } },
+  { callee = "func_80100A74", args = ["i32", "i32"], returns = "ptr", object = { type = "u8[16]", nullable = true } },
+  { callee = "func_800B2840", args = ["ptr"], returns = "ptr", object = "u8[16]" },
+]
+
+[[function]]
+original = "func_80103D24"
+rust = "other_vertices_of"
+returns = "ptr"
+inputs = [
+  { name = "actor", type = "ActorWithMarker*" },
+]
+allow = ["func_80103BF0", "func_80103964"]
+stubs = [
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = { type = "u8[16]", nullable = true } },
+  { callee = "func_80100A74", args = ["i32", "i32"], returns = "ptr", object = { type = "u8[16]", nullable = true } },
+  { callee = "func_800B2840", args = ["ptr"], returns = "ptr", object = "u8[16]" },
+]
+
+[[function]]
+original = "func_80103CDC"
+rust = "vertices_for"
+returns = "ptr"
+inputs = [
+  { name = "actor", type = "ActorWithMarker*" },
+  { name = "asset", type = "ptr" },
+]
+allow = ["func_80103B24"]
+stubs = [
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = { type = "u8[16]", nullable = true } },
+  { callee = "func_80100A74", args = ["i32", "i32"], returns = "ptr", object = { type = "u8[16]", nullable = true } },
+  { callee = "func_800B2840", args = ["ptr"], returns = "ptr", object = "u8[16]" },
+]
+
+[[function]]
+original = "func_80103D00"
+rust = "other_vertices_for"
+returns = "ptr"
+inputs = [
+  { name = "actor", type = "ActorWithMarker*" },
+  { name = "asset", type = "ptr" },
+]
+allow = ["func_80103B24"]
+stubs = [
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = { type = "u8[16]", nullable = true } },
+  { callee = "func_80100A74", args = ["i32", "i32"], returns = "ptr", object = { type = "u8[16]", nullable = true } },
+  { callee = "func_800B2840", args = ["ptr"], returns = "ptr", object = "u8[16]" },
+]
+
+[[function]]
+original = "func_80103D98"
+rust = "hit_volumes_of"
+returns = "ptr"
+inputs = [
+  { name = "marker", type = "Marker*" },
+]
+allow = ["func_801039A4"]
+stubs = [
+  { callee = "func_800AE0E8", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800D6B0C", args = ["i32"], returns = "ptr", object = { type = "u8[16]", nullable = true } },
+  { callee = "func_800D62E4", args = ["i32"] },
+  { callee = "func_800B2824", args = ["ptr"], returns = "ptr", object = { type = "u8[16]", nullable = true } },
+]

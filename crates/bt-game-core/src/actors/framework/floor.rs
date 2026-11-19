@@ -317,26 +317,37 @@ impl FloorRecord {
     /// there); the vertices and the position are finite in the game.
     #[doc(alias = "func_801049B4")]
     pub fn colour_at(&self, position: &Vec3) -> IntRgb {
+        let mut colour = IntRgb::default();
+        self.colour_at_into(position, &mut colour);
+        colour
+    }
+
+    /// As [`colour_at`](Self::colour_at), with the result written through an
+    /// output, component by component as the original does: a conversion that
+    /// stops leaves the components stored before it (the oracle compares them;
+    /// no caller of the port sees them, a stop ends the program).
+    pub fn colour_at_into(&self, position: &Vec3, out: &mut IntRgb) {
         if self.collision_flags & FLOOR_WHITE != 0 {
-            return IntRgb {
+            *out = IntRgb {
                 r: 255,
                 g: 255,
                 b: 255,
             };
+            return;
         }
         let vertex_colours = self.vertex_colours();
         if vertex_colours[0] == vertex_colours[1] && vertex_colours[0] == vertex_colours[2] {
-            return vertex_colours[0];
+            *out = vertex_colours[0];
+            return;
         }
         let mut vertices = [Vec3::ZERO; 3];
         for (vertex, stored) in vertices.iter_mut().zip(&self.vertices) {
             short_to_float(vertex, stored);
         }
-        let mut colour = interpolate(&vertices, &vertex_colours, position);
+        interpolate(&vertices, &vertex_colours, position, out);
         if self.collision_flags & FLOOR_GREY != 0 {
-            colour = grey(colour);
+            *out = grey(*out);
         }
-        colour
     }
 
     /// The three vertex colours as integers (the red, green and blue of
@@ -352,7 +363,7 @@ impl FloorRecord {
 
 /// The colour at a position over a triangle with different vertex colours
 /// (the geometry of [`FloorRecord::colour_at`]).
-fn interpolate(vertices: &[Vec3; 3], colours: &[IntRgb; 3], position: &Vec3) -> IntRgb {
+fn interpolate(vertices: &[Vec3; 3], colours: &[IntRgb; 3], position: &Vec3, out: &mut IntRgb) {
     let mut from_first = Vec3::ZERO;
     let mut first_from_second = Vec3::ZERO;
     let mut second_from_first = Vec3::ZERO;
@@ -384,22 +395,34 @@ fn interpolate(vertices: &[Vec3; 3], colours: &[IntRgb; 3], position: &Vec3) -> 
         let pick = |c: &IntRgb| [c.r, c.g, c.b][index];
         (pick(colour) as f32, (pick(other) - pick(colour)) as f32)
     };
-    let mut mixed = [0i32; 3];
-    for (index, out) in mixed.iter_mut().enumerate() {
+    for index in 0..3 {
         let (base, difference) = channel(&colours[1], &colours[2], index);
-        *out = truncate_to_i32(base + difference * ratio);
+        set_component(out, index, truncate_to_i32(base + difference * ratio));
     }
     subtract(&mut segment, &edge_point, &vertices[0]);
     ratio = 1.0 - length(&from_first) / (length(&segment) + 0.01);
     let first = [colours[0].r, colours[0].g, colours[0].b];
-    for (index, out) in mixed.iter_mut().enumerate() {
-        let current = *out;
-        *out = truncate_to_i32(current as f32 + (first[index] - current) as f32 * ratio);
+    for (index, first) in first.into_iter().enumerate() {
+        let current = component(out, index);
+        set_component(
+            out,
+            index,
+            truncate_to_i32(current as f32 + (first - current) as f32 * ratio),
+        );
     }
-    IntRgb {
-        r: mixed[0],
-        g: mixed[1],
-        b: mixed[2],
+}
+
+/// A component of a colour by index (0 red, 1 green, 2 blue).
+fn component(colour: &IntRgb, index: usize) -> i32 {
+    [colour.r, colour.g, colour.b][index]
+}
+
+/// Sets a component of a colour by index.
+fn set_component(colour: &mut IntRgb, index: usize, value: i32) {
+    match index {
+        0 => colour.r = value,
+        1 => colour.g = value,
+        _ => colour.b = value,
     }
 }
 
@@ -453,8 +476,8 @@ pub fn floor_collision_flags(framework: &Framework, actor: ActorIndex) -> u32 {
 pub struct FloorPlacement {
     /// The point, moved down to the record's height (y).
     pub position: Vec3,
-    /// The floor's yaw and tilt (x and y) and 0 (z), as the slope's split of
-    /// the normal gives them.
+    /// The floor's tilt and yaw (x and y) and 0 (z), as the slope's split of
+    /// the normal gives them (the original's first output is the tilt).
     pub rotation: Vec3,
     /// How far the point is above the floor (0 at the least).
     pub height_above: f32,
@@ -488,12 +511,27 @@ pub fn floor_placement(
     Some(FloorPlacement {
         position,
         rotation: Vec3 {
-            x: split.yaw,
-            y: split.tilt,
+            x: split.tilt,
+            y: split.yaw,
             z: 0.0,
         },
         height_above,
     })
+}
+
+/// The record the actor's floor is stored in, after
+/// [`FloorRecords::of_actor_or_spare`] has fetched it (and reset the spare):
+/// the actor's record, or the spare, unchanged.
+fn stored_record<W: ActorWorld>(world: &mut W, actor: ActorIndex) -> &mut FloorRecord {
+    let framework = world.framework_mut();
+    let floor = framework.actors.get(actor).floor;
+    match floor {
+        Some(_) => framework
+            .floors
+            .of_actor_mut(framework.actors.get(actor))
+            .expect("the actor has a record"),
+        None => &mut framework.floors.spare,
+    }
 }
 
 /// The tint the floor gives: the colour brightened by 40 and clamped.
@@ -525,17 +563,24 @@ pub fn store_floor_hit<W>(
 ) where
     W: ActorWorld + SpatialWorld,
 {
-    let vertices = world.last_hit_vertices();
+    // The record (or the reset spare) is fetched before the vertices are
+    // read, as the original does: a stop after it leaves the spare reset.
+    let vertices = {
+        let framework = world.framework_mut();
+        framework
+            .floors
+            .of_actor_or_spare(framework.actors.get(actor));
+        world.last_hit_vertices()
+    };
+    stored_record(world, actor).set_vertices(&vertices);
     let colours = world.last_hit_colours();
-    let framework = world.framework_mut();
-    let record = framework
-        .floors
-        .of_actor_or_spare(framework.actors.get(actor));
-    record.set_vertices(&vertices);
+    let record = stored_record(world, actor);
     record.colours = colours;
     record.set_normal(normal);
-    record.height = truncate_to_i32(hit.y) as i16;
+    // The machine code stores the valid byte before the height's conversion
+    // (which can stop), the flags after it.
     record.valid = true;
+    record.height = truncate_to_i32(hit.y) as i16;
     record.collision_flags = collision_flags;
     if !record.tinted {
         let tint = floor_tint(record.colour_at(hit));
@@ -634,6 +679,14 @@ pub fn probe_floor_ahead<W>(world: &mut W, actor: ActorIndex) -> bool
 where
     W: ActorWorld + SpatialWorld,
 {
+    {
+        // The record (or the reset spare) is fetched before the cast, as the
+        // original does: a miss leaves the spare reset.
+        let framework = world.framework_mut();
+        framework
+            .floors
+            .of_actor_or_spare(framework.actors.get(actor));
+    }
     let this = world.actors().get(actor);
     let (position, yaw, filter) = (this.position, this.rotation.y, this.collision_filter);
     let mut front = position;
@@ -647,16 +700,13 @@ where
         return false;
     };
     let vertices = world.last_hit_vertices();
+    stored_record(world, actor).set_vertices(&vertices);
     let colours = world.last_hit_colours();
-    let framework = world.framework_mut();
-    let record = framework
-        .floors
-        .of_actor_or_spare(framework.actors.get(actor));
-    record.set_vertices(&vertices);
+    let record = stored_record(world, actor);
     record.colours = colours;
     record.set_normal(&normal);
-    record.height = truncate_to_i32(back.y) as i16;
     record.valid = true;
+    record.height = truncate_to_i32(back.y) as i16;
     record.collision_flags = hit.triangle.flags.0;
     let tint = floor_tint(record.colour_at(&back));
     record.tinted = true;

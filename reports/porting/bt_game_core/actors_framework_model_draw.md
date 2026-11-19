@@ -71,3 +71,82 @@ C lookups (all with the machine code of `func_80103140` and `func_80103508`): th
 Findings: **[G, latent]** an animation asset without a model in `func_80103508` (panics). The recursion `func_80103508` -> `func_801039E4` -> `func_80103508` is kept.
 
 **Bridge:** `release_resources`, `release_floor_record` (= `release_floor`) and `actor_model` (= `model_of`) of `PendingFramework` are **not** removed in this step.
+
+
+## Step K1-c2 (wave 4a): oracle entries for K1's model and vertex functions
+
+Adapter: `port_tests/src/actors_framework_model_draw.rs` (now on the world `actors_framework_k1c2_world.rs`, a helper: a copy of
+K0's `G1World` with the model asset's up-calls answered by stubs). Specification: `model_draw.toml` (the `ActorWithMarker` layout gains
+position, scale, the cached radii, the bounds; `Marker` gains the cached radius word and the centre; a `ModelHeader` layout holds the
+two header radii at +0x12 and +0x14).
+
+| Original | Rust | Cases | Traps | Mismatches | Cases and traps |
+|---|---|---|---|---|---|
+| `func_80103328` | `measure_model` | 400 | 13 | 0 | first radius 0 and not (the first radius is drawn 0 to 2); asset or none; header radii, extent (random `i32`, the port keeps the low 16 bits), bounds (+-70000, the low 16 bits kept), centre 1e10 (stops after the five stores), radius 1e10, -1, 2048 (11 bits kept) |
+| `func_80103DFC` | `model_centre` | 400 | 15 | 0 | marker model 0xFFFF (position only), 0, a real id; the centre is the output array |
+| `func_80103EAC` | `scaled_model_radius` | 400 | 13 | 0 | radius halfwords 0x7FFF, 0x8000, 0xFFFF (read unsigned) |
+| `func_80103EF4` | `scaled_model_height` | 400 | 12 | 0 | min/max y at the `i16` ends |
+| `func_80103F38` | `sphere_centre` | 800 | 24 | 0 | two entries: an output array, and a NULL output |
+| `func_80103BF0` | `loaded_vertices` | 400 | 0 | 0 | asset given or not (then loaded: model 0, 0xFFFF, real); territory bits 24, 21; instance 0, -1, 5 |
+| `func_80103C94`, `func_80103D24` | `vertices_of`, `other_vertices_of` | 400 each | 0 | 0 | |
+| `func_80103CDC`, `func_80103D00` | `vertices_for`, `other_vertices_for` | 400 each | 0 | 0 | |
+| `func_80103D98` | `hit_volumes_of` | 400 | 0 | 0 | count 0 and not; bone-matrix handle 0, 1, 0xFFFF, 0x8000; model 0, 0xFFFF; asset cached or not |
+
+No mismatch in this group; no change to K1's code.
+
+The marker object of an actor input does not get the special values of its fields (only a top-level input does), so the test sets the marker's model id to 0 or 0xFFFF in half of the cases (`populate` of the oracle test); the asset input of every function that has one is an object of the case in three quarters of the cases. The world's `model_section` asserts the section it is asked for (the original's callee does not take one).
+
+### Not compared in this step (stopped for lack of context)
+
+`func_80103508` (`acquire_resources`), `func_801039E4` (`model_of`), `func_8010381C` (`release_resources`), `func_80103140` (`set_model`), `func_801032B0` (`set_model_keeping_animation`) and `func_801015D0` (`standard_pre_draw`) have **no oracle entry**: each needs the resource world (the animation pool, the floor pool with the served heap, the kind getter and message hooks, the mesh effect and surface attachment stubs, the prop bridge; the draw adds the posed-model drawing). The step ran out of context before it. `func_80103938` is the alias of `release_floor` and is compared in `rotation_flags_floor.toml`. Everything below is therefore still K1 code that was never compared: the recursion `acquire_resources` -> `model_of` -> `acquire_resources`, the order of the up-calls, the `set_model` writes, `standard_pre_draw`'s order.
+
+### C lookups (this step)
+
+| Function | Kind | What the C showed that the plan did not say |
+|---|---|---|
+| `func_80103328`, `func_80103D98`, `func_80103BF0` | callee names for the stubs | the header radii are the halfwords at +0x12 and +0x14 of the vertex list (named `unk_12`, `unk_14` in the C); `func_800B2824` takes the model only |
+
+### Mutation check (this step, together with `rotation_flags_floor`)
+
+Jobs `w5-0002` (70 mutants over `metrics.rs`, `vertices.rs`, `floor.rs`, `rotation.rs`, `kind.rs`; results in `workers/w5/mut/w5-0002/result.md`), `w5-0003` (re-run of the two mutants closed by the spec) and `w5-0004` (re-run of the equivalent one, on the final tree). 69 caught, 1 equivalent. Of the first round's 8 survivors and 1 build error, six were gaps in the test or the spec and were closed: the vertex entries `func_80103CDC` and `func_80103D00` never got an asset (the test only gave one to `func_80103B24`); the marker's model id 0 and 0xFFFF were never drawn (the pointee's special values are not drawn); the section asked of the model was not seen (the stub takes none: the world now asserts it); two `colour_at` guards need a tiny or 0/1 triangle (two more entries in the probe specification). **Equivalent:** `m07` (the radius's mask 0xFFF in place of 0x7FF in `measure_model`: `Marker::set_cached_radius` keeps 11 bits itself).
+
+
+## Step K1-c2b (wave 4a): oracle entries for the resource lifecycle and the standard pre-draw
+
+Specifications (new): `model_draw_resources.toml` (`func_80103508` acquire_resources, `func_8010381C` release_resources, `func_801039E4` model_of, `func_80103140` set_model, `func_801032B0` set_model_keeping_animation; TU core2/1EDCA30.c, overlays `subaddiefade` and `subaddiecustomhits`) and `model_draw_pre_draw.toml` (`func_801015D0` standard_pre_draw; TU core2/1EDAEA0.c, overlays also `subaddieskeleton`, `suexpression`). Adapter: `port_tests/src/actors_framework_model_draw.rs` (`SPECS` has the three files) with the new helper `actors_framework_k1c2_resources.rs` (the resource world: `with_world`, the animation pool, the floor pool, the pose cache, the props, the traits `AnimationWorld`, `MeshFxWorld`, `PhysicsWorld`, `PendingFramework` and the draw traits on `K1c2World`); `K1c2World` (K1-c2's helper) gained the pools, the kind descriptor and message hook (`kind_a.info`, `a.on_message`, I19), pose buffer stubs, and the stubs of the renderer's setters. Test: `tests/actors_framework_model_draw.rs` runs the three files (`populate_resources`; the candidate now runs with the build for `address_of`).
+
+The case: the actor is element 0 of the actor vector (`D_80136EE0`; the original finds an actor from its marker there, `func_80106790`), its marker and the marker's prop are objects; floor pool (served heap), animation pool, pose cache are state words. The asset cache's `func_800D674C` and `func_800D6B0C` return values per call (I23) built from the case's objects: the first `func_800D6B0C` answers "not cached" in half the cases and the later ones answer the asset, as the real cache does after the load; this is what makes the recursion acquire -> model_of -> acquire finish (with an object-returning stub it would never end). The components' "empty" fields are zero in half the cases (the pointee fields get no special values).
+
+| Original | Rust | Cases | Traps | Mismatches | Cases and traps |
+|---|---|---|---|---|---|
+| `func_80103508` | `acquire_resources` | 400 | 8 | 0 | bit set (nothing) and clear; each of the five kind flags alone and combined; one/two buffers, variant, tint; the animation asset (recolour of both buffers, free); the recursion (stub 1: not cached); `play_animation` with the table NULL; floor pool full and not; message with the model |
+| `func_8010381C` | `release_resources` | 400 | 0 | 0 | every component present/absent, the controller released through the pool (pose slots in the cache), the floor released, both messages |
+| `func_801039E4` | `model_of` | 400 | 4 | 0 | no model (0, 0xFFFF), asset none, custom hits (prop is a model, hit volumes, set-up bit, marker hits), the hold order, the inner acquisition |
+| `func_80103140` | `set_model` | 400 | 19 | 0 | both ids equal / only the model / only the animation equal; asset type 0 or not; had resources and not; controller present |
+| `func_801032B0` | `set_model_keeping_animation` | 400 | 13 | 0 | as set_model with the controller handle saved and restored |
+| `func_801015D0` | `standard_pre_draw` | 400 | 7 | 0 | with/without controller (drawn already or not), bone matrices (built, set, resized), one/two buffers, three draw modes (blink seed both sides of 0.03), texture slot 0 and not, point buffer (marker's, shared by the kind's flag) |
+
+(`traps` are float-to-int stops of the measure inside the call.) **No mismatch; no change to K1's or K1-c2's production code.** The first runs differed only through the adapter: an `i32` message argument holding a pointer is logged raw (the original's registers hold arena addresses for a stub's first value and raw references for its later ones), so the hook's third argument is declared `ptr`; the marker's point buffer is a `ptr` field; the table of custom hits the original stores is the constant `0x80089FF8` of `func_801039E4` (the port's `CustomHitsRef::MODEL`).
+
+### Deviations from the plan
+None.
+
+### C lookups
+| Function | Kind | What it showed |
+|---|---|---|
+| `func_80103508`, `func_801039E4` | mismatch (chasing the message argument) | the machine code: `model_asset` lives at 80(sp) and is the return of `func_801039E4`; nothing clobbers it; the difference was the harness' representation (above). Also the constant stored as the kit's table (0x80089FF8). |
+| `func_80101BE0`, `func_80102424`, `func_80102394` | plan clear, table NULL | with a NULL table only the kind state is stored and the kind's getter is asked; no controller is made |
+| `_subaddieskeleton_entrypoint_4` | plan unclear | marker's points, else `func_80102F74(actor, 2)` (the getter) then `func_80104130` (the shared block `D_80136BF8`, the adapter derives the handle from its address) |
+
+### Narrowed domains and assumptions
+- **\[A\]** The kind's animation table is NULL in these cases and the animation table by message (presentation bit 19) is off: the table-driven start of `play_animation` is compared in `animation.toml`. So the new controller `set_model_keeping_animation` releases after `set_model` (its second branch) is never made here (survivor k105).
+- **\[A\]** The actors have no expression (components bits 19 and 18 are 0): the calls of `apply_look_at` and `apply_morph` in the pre-draw are not seen (k139, k140).
+- Draw modes 3 to 15 (panic of K0) are not drawn.
+- Glitch candidates of K1 left out of the oracle (the original goes on with a NULL model, the port panics): an animation asset without a model asset in `acquire_resources` (DEVIATIONS row exists), bone matrices without a model in `standard_pre_draw` (new row, fragment `deviations.md`). Both panics are checked by `the_glitch_candidates_panic_with_their_messages` (candidate only).
+- **\[A\]** The pose cache has four entries and the controllers' pose slots lie in them; pools hold 9 slots (the pool never grows in these functions' oracle cases except the floor pool).
+
+### Mutation check
+Jobs `w5-0005` (141 mutants over `resources.rs`, `model.rs`, `model_draw.rs`; `workers/w5/mut/w5-0005/result.md`): 134 caught, 1 caught-panic (k001: an acquisition that always loads recurses without end), 3 survived, 1 build error, 2 expected-equivalent. Survivors: k080 (floor released before the resources: equivalent, the floor is released by either call and nothing observable lies between), k099 (the reload without the bit test: equivalent, the bit is always clear after the release), k105 (the controller `set_model_keeping_animation` releases is never made with a NULL table: unreachable in this oracle, see \[A\]); k108 was rewritten (`w5-0006`). k139/k140: no expression in the cases.
+
+### Fragments
+`integration/mapping.toml` (both TUs' notes), `integration/deviations.md` (one row), `integration/lib_rs.txt` (adds the helper `actors_framework_k1c2_resources`, no registry entry; the adapter `actors_framework_model_draw` exposes `SPEC` and `candidate`). No `deferred.toml`, `types.toml`, `decomp_notes.md` (no new catalogue type; the DrawMode/Resource traits are traits).
