@@ -6,5 +6,6 @@
 
 pub mod actors;
 pub mod collectibles;
+pub mod session;
 pub mod subsystems;
 pub mod world;

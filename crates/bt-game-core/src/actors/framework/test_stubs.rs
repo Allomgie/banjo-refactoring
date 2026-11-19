@@ -17,6 +17,12 @@ macro_rules! unreached_actor_world {
 
 macro_rules! unreached_engine_world {
     ($who:literal) => {
+        fn timed_calls_mut(&mut self) -> &mut bt_core::time::TimedQueue<Self> {
+            unreachable!(concat!(
+                "EngineWorld::timed_calls_mut is not called by ",
+                $who
+            ))
+        }
         #[allow(unused_variables)]
         fn frame_time(&self) -> &bt_core::time::FrameTime {
             unreachable!(concat!("EngineWorld::frame_time is not called by ", $who))

@@ -20,7 +20,7 @@
 //!   that module runs.
 
 use super::array::{ActorCursor, ActorIndex};
-use super::kind::actor_info;
+use super::kind::{AnimationTableRef, actor_info};
 use super::markers::MarkerId;
 use super::world::ActorWorld;
 use bt_core::math::vec3::{Vec3, copy, distance_squared};
@@ -63,6 +63,9 @@ impl Message {
 pub enum ReplyRef {
     /// A marker (the kinds that answer with another actor or a prop).
     Marker(MarkerId),
+    /// A kind's table of animations: the reply to message 0x99, which
+    /// `func_80102394` asks for (`animation.md`; prepared for step K1).
+    AnimationTable(AnimationTableRef),
 }
 
 /// The three reply registers (`D_80135A70`, `D_80135A7C`, `D_80135A80`).

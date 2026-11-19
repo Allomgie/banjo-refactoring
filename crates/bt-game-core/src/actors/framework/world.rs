@@ -49,7 +49,7 @@ use bt_core::math::matrix::Mat4;
 use bt_core::math::matrix_stack::MatrixStack;
 use bt_core::math::rng::Rng;
 use bt_core::math::vec3::{IntVec3, Vec3};
-use bt_core::time::{FrameCounter, FrameTime};
+use bt_core::time::{FrameCounter, FrameTime, TimedQueue};
 use bt_render::animation::pose_cache::PoseCache;
 use bt_render::animation::{AnimationEvaluator, PoseBuffers};
 use bt_render::camera::current::MatrixSlot;
@@ -162,6 +162,14 @@ pub trait EngineWorld {
 
     /// The game's random numbers (`bt_core`).
     fn rng_mut(&mut self) -> &mut Rng;
+
+    /// The queue of timed calls (`bt_core::time`, `func_800C9DAC` and its
+    /// siblings): a call scheduled here runs after its delay with the world
+    /// (4b interface plan, row 24: the lower crate's queue reached through
+    /// `EngineWorld`).
+    fn timed_calls_mut(&mut self) -> &mut TimedQueue<Self>
+    where
+        Self: Sized;
 
     /// The frame's time (`bt_core::time`; `func_800D8FF8` and the timers
     /// read it).
@@ -684,6 +692,11 @@ pub trait ManagerWorld {
 
     /// A map's level.
     fn map_level(&mut self, map: MapId) -> LevelId;
+
+    /// Whether the current level has the features of `mask`: the level's
+    /// feature word masked (`_gclevel_entrypoint_4`; 4b interface plan F39's
+    /// `level_feature`).
+    fn level_feature(&mut self, mask: i32) -> i32;
 }
 
 /// Up-calls into `subsystems::collision`.
