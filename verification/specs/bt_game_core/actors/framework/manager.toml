@@ -135,8 +135,10 @@ name = "Marker"
 size = 0x30
 fields = [
   { offset = 0x0, type = "ptr", name = "prop" },
+  { offset = 0x4, type = "u32", name = "points", range = [0.0, 0.0] },
   { offset = 0x8, type = "ptr", name = "handlers" },
   { offset = 0x0C, type = "u32", name = "custom_hits", range = [0.0, 65535.0], special = [0, 1, 0xFFFF] },
+  { offset = 0x10, type = "u32", name = "bone_matrices", range = [0.0, 0.0] },
   { offset = 0x18, type = "u16", name = "flags" },
   { offset = 0x1A, type = "u16", name = "actor_slot", range = [0.0, 31.0] },
   { offset = 0x24, type = "u32", name = "packed_high" },
@@ -158,13 +160,17 @@ fields = [
   { offset = 0x3C, type = "ptr", name = "partner" },
   { offset = 0x40, type = "ptr", name = "link" },
   { offset = 0x64, type = "u32", name = "lifecycle", special = [0, 0x20000, 0x4000000, 0x4020000, 0xFBFDFFFF, 0xFFFFFFFF] },
+  { offset = 0x60, type = "u16", name = "vertex_instance", range = [0.0, 0.0] },
   { offset = 0x70, type = "u32", name = "territory", special = [0, 8, 0xFFFFFFF7, 0xFFFFFFFF] },
   { offset = 0x74, type = "u32", name = "behaviour", special = [0, 0x10000000, 0x200000, 0x10200000, 0xEFDFFFFF, 0xFFFFFFFF] },
   { offset = 0x78, type = "u32", name = "presentation" },
   { offset = 0x7C, type = "u32", name = "activity", special = [0, 0x4000, 0x8000, 0xC000, 0xF000, 0x1C000, 0x1F000, 0x3E8C000, 0x3E8F000, 0x3E8B000, 0xFFFF7FFF, 0xFFFFFFFF] },
+  { offset = 0x80, type = "u16", name = "surface_attachment", range = [0.0, 0.0] },
   { offset = 0x82, type = "i16", name = "local_data_0", range = [0.0, 3.0], special = [0] },
   { offset = 0x84, type = "i16", name = "local_data_1", range = [0.0, 3.0], special = [0] },
   { offset = 0x86, type = "i16", name = "local_data_2", range = [0.0, 3.0], special = [0] },
+  { offset = 0x8C, type = "u16", name = "animation", range = [0.0, 0.0] },
+  { offset = 0x8E, type = "u16", name = "floor", range = [0.0, 0.0] },
   { offset = 0x94, type = "u32", name = "components", range = [0.0, 13631487.0], special = [0, 0x100000, 0xC00000, 0xCFFFFF, 0xC0000000, 0xC0C00000, 0xC0CFFFFF] },
 ]
 
@@ -177,10 +183,14 @@ fields = [
   { offset = 0x10, type = "callback", name = "kind", callee = "kind_a.info" },
   { offset = 0x3C, type = "ptr", name = "partner" },
   { offset = 0x40, type = "ptr", name = "link" },
+  { offset = 0x60, type = "u16", name = "vertex_instance", range = [0.0, 0.0] },
   { offset = 0x7C, type = "u32", name = "activity", special = [0, 0x800, 0x1000, 0x7FF, 0xFFF, 0xFFFFF000, 0xFFFFF800, 0xFFFFFFFF] },
+  { offset = 0x80, type = "u16", name = "surface_attachment", range = [0.0, 0.0] },
   { offset = 0x82, type = "i16", name = "local_data_0", range = [0.0, 0.0] },
   { offset = 0x84, type = "i16", name = "local_data_1", range = [0.0, 0.0] },
   { offset = 0x86, type = "i16", name = "local_data_2", range = [0.0, 0.0] },
+  { offset = 0x8C, type = "u16", name = "animation", range = [0.0, 0.0] },
+  { offset = 0x8E, type = "u16", name = "floor", range = [0.0, 0.0] },
   { offset = 0x94, type = "u32", name = "components", range = [0.0, 13631487.0], special = [0, 0x100000, 0xC00000, 0xCFFFFF, 0xC0000000, 0xC0C00000, 0xC0CFFFFF] },
 ]
 
@@ -190,8 +200,10 @@ size = 0x50
 fields = [
   { offset = 0xC, type = "callback", name = "update", callee = "a.update", nullable = true },
   { offset = 0x10, type = "callback", name = "alternative_update", callee = "a.alternative_update" },
+  { offset = 0x24, type = "u32", name = "flags", special = [0, 0x7FFFFFFF, 0xFFFFFFFF] },
   { offset = 0x28, type = "callback", name = "on_remove", callee = "a.on_remove", nullable = true },
   { offset = 0x34, type = "callback", name = "first_update", callee = "a.first_update", nullable = true },
+  { offset = 0x3C, type = "u32", name = "flags_second", special = [0, 0x80000, 0x7FFFFFFF, 0x80080000, 0xFFFFFFFF, 0x80000000] },
   { offset = 0x40, type = "callback", name = "on_message", callee = "a.on_message" },
 ]
 
@@ -201,8 +213,10 @@ size = 0x50
 fields = [
   { offset = 0xC, type = "callback", name = "update", callee = "b.update", nullable = true },
   { offset = 0x10, type = "callback", name = "alternative_update", callee = "b.alternative_update" },
+  { offset = 0x24, type = "u32", name = "flags", special = [0, 0x7FFFFFFF, 0xFFFFFFFF] },
   { offset = 0x28, type = "callback", name = "on_remove", callee = "b.on_remove", nullable = true },
   { offset = 0x34, type = "callback", name = "first_update", callee = "b.first_update", nullable = true },
+  { offset = 0x3C, type = "u32", name = "flags_second", special = [0, 0x80000, 0x7FFFFFFF, 0x80080000, 0xFFFFFFFF, 0x80000000] },
   { offset = 0x40, type = "callback", name = "on_message", callee = "b.on_message" },
 ]
 
@@ -212,8 +226,10 @@ size = 0x50
 fields = [
   { offset = 0xC, type = "callback", name = "update", callee = "c.update", nullable = true },
   { offset = 0x10, type = "callback", name = "alternative_update", callee = "c.alternative_update" },
+  { offset = 0x24, type = "u32", name = "flags", special = [0, 0x7FFFFFFF, 0xFFFFFFFF] },
   { offset = 0x28, type = "callback", name = "on_remove", callee = "c.on_remove", nullable = true },
   { offset = 0x34, type = "callback", name = "first_update", callee = "c.first_update", nullable = true },
+  { offset = 0x3C, type = "u32", name = "flags_second", special = [0, 0x80000, 0x7FFFFFFF, 0x80080000, 0xFFFFFFFF, 0x80000000] },
   { offset = 0x40, type = "callback", name = "on_message", callee = "c.on_message" },
 ]
 
@@ -403,18 +419,18 @@ stubs = [
 [[function]]
 original = "func_800FF4A4"
 rust = "release_components"
-allow = ["func_80104504", "func_80106EE0", "freelist_erase"]
+allow = ["func_80104504", "func_80106EE0", "freelist_erase", "func_8010381C", "func_80103938", "func_8010108C", "func_80081D34", "func_80102F74", "func_80102FA0", "func_80104248", "func_8008ADE4", "func_80104328", "func_801042D8", "func_80104200", "freelist_at", "func_80106790", "vector_at", "vector_size"]
 inputs = [
   { name = "actor", type = "ActorWithoutData*" },
 ]
 stubs = [
-  { callee = "func_8010381C", args = ["ptr"] },
-  { callee = "func_80103938", args = ["ptr"] },
   { callee = "func_80105494", args = ["ptr"], returns = "ptr", object = "PathFollower*" },
   { callee = "func_800D8808", args = ["i32"] },
   { callee = "func_80105634", args = ["ptr"] },
-  { callee = "func_80104328", args = ["ptr"] },
   { callee = "_subaddieaudioloop_entrypoint_2", args = ["ptr"] },
+  { callee = "kind_a.info", callback = true, returns = "ptr", object = { type = "ActorInfoA*", name = "info_a" } },
+  { callee = "a.on_message", callback = true, args = ["ptr", "i32", "i32"], returns = "i32", value = "random" },
+  { callee = "func_80106138", args = ["ptr"] },
 ]
 
 # The light collector is freed through bt_render's port (func_80106A28 runs
@@ -422,7 +438,7 @@ stubs = [
 [[function]]
 original = "func_800FF564"
 rust = "free"
-allow = ["func_801067C4", "func_8010682C", "vector_size", "vector_at", "func_80101238", "func_8010108C", "func_80081D34", "func_80106608", "vector_free", "func_80106A28", "func_800EBFF4", "func_800EBE24", "func_80106EE0", "freelist_erase", "func_80104504"]
+allow = ["func_801067C4", "func_8010682C", "vector_size", "vector_at", "func_80101238", "func_8010108C", "func_80081D34", "func_80106608", "vector_free", "func_80106A28", "func_800EBFF4", "func_800EBE24", "func_80106EE0", "freelist_erase", "func_80104504", "func_8010381C", "func_80103938", "func_80102F74", "func_80102FA0", "func_80104248", "func_8008ADE4", "func_80104328", "func_801042D8", "func_80104200", "freelist_at", "func_80106790"]
 stubs = [
   { callee = "kind_a.info", callback = true, returns = "ptr", object = { type = "ActorInfoA*", name = "info_a" } },
   { callee = "kind_b.info", callback = true, returns = "ptr", object = { type = "ActorInfoB*", name = "info_b" } },
@@ -433,12 +449,9 @@ stubs = [
   { callee = "a.on_remove", callback = true, args = ["ptr"] },
   { callee = "b.on_remove", callback = true, args = ["ptr"] },
   { callee = "c.on_remove", callback = true, args = ["ptr"] },
-  { callee = "func_8010381C", args = ["ptr"] },
-  { callee = "func_80103938", args = ["ptr"] },
   { callee = "func_80105494", args = ["ptr"], returns = "ptr", object = "PathFollower*" },
   { callee = "func_800D8808", args = ["i32"] },
   { callee = "func_80105634", args = ["ptr"] },
-  { callee = "func_80104328", args = ["ptr"] },
   { callee = "_subaddieaudioloop_entrypoint_2", args = ["ptr"] },
   { callee = "func_800BDB9C", args = ["i32"], returns = "u32", value = "random" },
   { callee = "func_800E9AC0", args = ["u32", "ptr"], returns = "u32", value = "random_bool" },
@@ -449,6 +462,7 @@ stubs = [
   { callee = "func_800B3370", args = ["ptr"] },
   { callee = "func_80106E18" },
   { callee = "func_8010DF98" },
+  { callee = "func_80106138", args = ["ptr"] },
 ]
 
 # The call-order test of stage F: the update loop over up to six actors of
@@ -457,7 +471,7 @@ stubs = [
 [[function]]
 original = "func_800FF62C"
 rust = "update"
-allow = ["func_801067C4", "func_8010682C", "vector_size", "vector_at", "func_8010108C", "func_80081D34", "func_800EFFB4", "func_800EEFD4", "func_800EFB24", "func_800136D0", "func_80106790", "func_800FFAB0", "func_80106668", "vector_push_back", "vector_index_of", "_bzero", "func_8010D1E8", "func_8010D254", "func_800EE7F8", "subaddiezone_entrypoint_0", "func_80103014", "func_800EC124", "func_800EC0EC", "func_800EC058", "func_800EC030", "func_800EE904"]
+allow = ["func_801067C4", "func_8010682C", "vector_size", "vector_at", "func_8010108C", "func_80081D34", "func_800EFFB4", "func_800EEFD4", "func_800EFB24", "func_800136D0", "func_80106790", "func_800FFAB0", "func_80106668", "vector_push_back", "vector_index_of", "_bzero", "func_8010D1E8", "func_8010D254", "func_800EE7F8", "subaddiezone_entrypoint_0", "func_80103014", "func_800EC124", "func_800EC0EC", "func_800EC058", "func_800EC030", "func_800EE904", "func_8010381C", "func_80103938", "func_80104504", "func_80102F74", "func_80102FA0", "func_80104248", "func_8008ADE4", "func_80104328", "func_801042D8", "func_80104200", "freelist_erase", "freelist_at"]
 stubs = [
   { callee = "func_800BEC1C", returns = "i32", value = "random_bool" },
   { callee = "func_8008FE68", args = [{ out = "f32[3]", range = [-1000.0, 1000.0] }] },
@@ -482,10 +496,6 @@ stubs = [
   { callee = "a.on_message", callback = true, args = ["ptr", "i32", "i32"], returns = "i32", value = "random" },
   { callee = "b.on_message", callback = true, args = ["ptr", "i32", "i32"], returns = "i32", value = "random" },
   { callee = "c.on_message", callback = true, args = ["ptr", "i32", "i32"], returns = "i32", value = "random" },
-  { callee = "func_80102F74", args = ["ptr", "u32"], returns = "i32", value = "random_bool" },
-  { callee = "func_8010381C", args = ["ptr"] },
-  { callee = "func_80104248", args = ["ptr"], returns = "ptr", object = "u8[4]" },
-  { callee = "func_8008ADE4", args = ["ptr"] },
   { callee = "func_801061D8", args = ["ptr"] },
   { callee = "_subaddiefade_entrypoint_7", args = ["ptr"] },
   { callee = "func_80106F70", args = ["ptr"] },
@@ -497,6 +507,7 @@ stubs = [
   { callee = "func_800BD97C", args = ["i32[3]"], returns = "i32", value = 0 },
   { callee = "func_800CDFD0", args = ["ptr"] },
   { callee = "func_8010DF3C" },
+  { callee = "func_80106138", args = ["ptr"] },
 ]
 
 # func_800A5CFC only calls the update (func_800FF62C); the port's alias sits on
@@ -505,7 +516,7 @@ stubs = [
 [[function]]
 original = "func_800A5CFC"
 rust = "update"
-allow = ["func_800FF62C", "func_801067C4", "func_8010682C", "vector_size", "vector_at", "func_8010108C", "func_80081D34", "func_800EFFB4", "func_800EEFD4", "func_800EFB24", "func_800136D0", "func_80106790", "func_800FFAB0", "func_80106668", "vector_push_back", "vector_index_of", "_bzero", "func_8010D1E8", "func_8010D254", "func_800EE7F8", "subaddiezone_entrypoint_0", "func_800FF390", "func_800FF3EC", "func_800FF44C", "func_800FF4A4", "func_800FF564", "func_800FFA3C", "func_800FFA88", "func_800FFB74", "func_800FFBEC", "func_800FFC14", "func_800FFC3C", "func_800FFC90", "func_800FFD10", "func_800FFDBC", "func_800FFECC", "func_80100074", "func_80100094", "func_801000D8", "func_80100120", "func_801001D8", "func_801002C0", "func_80100368", "func_8010038C", "func_800FFE08", "func_80100230", "func_800FFBE4", "func_80103014", "func_800EC124", "func_800EC0EC", "func_800EC058", "func_800EC030", "func_800EE904"]
+allow = ["func_800FF62C", "func_801067C4", "func_8010682C", "vector_size", "vector_at", "func_8010108C", "func_80081D34", "func_800EFFB4", "func_800EEFD4", "func_800EFB24", "func_800136D0", "func_80106790", "func_800FFAB0", "func_80106668", "vector_push_back", "vector_index_of", "_bzero", "func_8010D1E8", "func_8010D254", "func_800EE7F8", "subaddiezone_entrypoint_0", "func_800FF390", "func_800FF3EC", "func_800FF44C", "func_800FF4A4", "func_800FF564", "func_800FFA3C", "func_800FFA88", "func_800FFB74", "func_800FFBEC", "func_800FFC14", "func_800FFC3C", "func_800FFC90", "func_800FFD10", "func_800FFDBC", "func_800FFECC", "func_80100074", "func_80100094", "func_801000D8", "func_80100120", "func_801001D8", "func_801002C0", "func_80100368", "func_8010038C", "func_800FFE08", "func_80100230", "func_800FFBE4", "func_80103014", "func_800EC124", "func_800EC0EC", "func_800EC058", "func_800EC030", "func_800EE904", "func_8010381C", "func_80103938", "func_80104504", "func_80102F74", "func_80102FA0", "func_80104248", "func_8008ADE4", "func_80104328", "func_801042D8", "func_80104200", "freelist_erase", "freelist_at"]
 stubs = [
   { callee = "func_800BEC1C", returns = "i32", value = "random_bool" },
   { callee = "func_8008FE68", args = [{ out = "f32[3]", range = [-1000.0, 1000.0] }] },
@@ -530,10 +541,6 @@ stubs = [
   { callee = "a.on_message", callback = true, args = ["ptr", "i32", "i32"], returns = "i32", value = "random" },
   { callee = "b.on_message", callback = true, args = ["ptr", "i32", "i32"], returns = "i32", value = "random" },
   { callee = "c.on_message", callback = true, args = ["ptr", "i32", "i32"], returns = "i32", value = "random" },
-  { callee = "func_80102F74", args = ["ptr", "u32"], returns = "i32", value = "random_bool" },
-  { callee = "func_8010381C", args = ["ptr"] },
-  { callee = "func_80104248", args = ["ptr"], returns = "ptr", object = "u8[4]" },
-  { callee = "func_8008ADE4", args = ["ptr"] },
   { callee = "func_801061D8", args = ["ptr"] },
   { callee = "_subaddiefade_entrypoint_7", args = ["ptr"] },
   { callee = "func_80106F70", args = ["ptr"] },
@@ -545,6 +552,7 @@ stubs = [
   { callee = "func_800CDFD0", args = ["ptr"] },
   { callee = "func_80103040", args = ["ptr"] },
   { callee = "func_8010DF3C" },
+  { callee = "func_80106138", args = ["ptr"] },
 ]
 
 # The marker's index lies inside the array (the test draws it).
@@ -569,7 +577,7 @@ allow = ["func_80106790", "vector_at"]
 [[function]]
 original = "func_800FFB74"
 rust = "remove_marked"
-allow = ["func_801067C4", "func_8010682C", "vector_size", "vector_at", "func_801066C0", "vector_erase_unordered", "aligned4_memcpy", "func_800EBFF4", "func_800EBE24", "func_80106EE0", "freelist_erase", "func_80104504"]
+allow = ["func_801067C4", "func_8010682C", "vector_size", "vector_at", "func_801066C0", "vector_erase_unordered", "aligned4_memcpy", "func_800EBFF4", "func_800EBE24", "func_80106EE0", "freelist_erase", "func_80104504", "func_8010381C", "func_80103938", "func_8010108C", "func_80081D34", "func_80102F74", "func_80102FA0", "func_80104248", "func_8008ADE4", "func_80104328", "func_801042D8", "func_80104200", "freelist_at", "func_80106790"]
 stubs = [
   { callee = "kind_a.info", callback = true, returns = "ptr", object = { type = "ActorInfoA*", name = "info_a" } },
   { callee = "kind_b.info", callback = true, returns = "ptr", object = { type = "ActorInfoB*", name = "info_b" } },
@@ -577,15 +585,16 @@ stubs = [
   { callee = "a.on_remove", callback = true, args = ["ptr"] },
   { callee = "b.on_remove", callback = true, args = ["ptr"] },
   { callee = "c.on_remove", callback = true, args = ["ptr"] },
-  { callee = "func_8010381C", args = ["ptr"] },
-  { callee = "func_80103938", args = ["ptr"] },
   { callee = "func_80105494", args = ["ptr"], returns = "ptr", object = "PathFollower*" },
   { callee = "func_800D8808", args = ["i32"] },
   { callee = "func_80105634", args = ["ptr"] },
-  { callee = "func_80104328", args = ["ptr"] },
   { callee = "_subaddieaudioloop_entrypoint_2", args = ["ptr"] },
   { callee = "func_800BDB9C", args = ["i32"], returns = "u32", value = "random" },
   { callee = "func_800E9AC0", args = ["u32", "ptr"], returns = "u32", value = "random_bool" },
+  { callee = "a.on_message", callback = true, args = ["ptr", "i32", "i32"], returns = "i32", value = "random" },
+  { callee = "b.on_message", callback = true, args = ["ptr", "i32", "i32"], returns = "i32", value = "random" },
+  { callee = "c.on_message", callback = true, args = ["ptr", "i32", "i32"], returns = "i32", value = "random" },
+  { callee = "func_80106138", args = ["ptr"] },
 ]
 
 [[function]]
@@ -622,18 +631,30 @@ rust = "release_stale_resources"
 inputs = [
   { name = "limit", type = "i32", range = [-2.0, 3.0], special = [0, 1, 2] },
 ]
-allow = ["func_801068A8", "func_80106920", "func_80106730", "vector_size", "vector_at"]
+allow = ["func_801068A8", "func_80106920", "func_80106730", "vector_size", "vector_at", "func_8010381C", "func_80103938", "func_8010108C", "func_80081D34", "func_80104504", "func_80102F74", "func_80102FA0", "func_80104248", "func_8008ADE4", "func_80104328", "func_801042D8", "func_80104200", "freelist_erase", "freelist_at", "func_80106790"]
 stubs = [
   { callee = "func_80103AC0", args = ["ptr"], returns = "i32", value = "random_bool" },
-  { callee = "func_8010381C", args = ["ptr"] },
+  { callee = "kind_a.info", callback = true, returns = "ptr", object = { type = "ActorInfoA*", name = "info_a" } },
+  { callee = "a.on_message", callback = true, args = ["ptr", "i32", "i32"], returns = "i32", value = "random" },
+  { callee = "kind_b.info", callback = true, returns = "ptr", object = { type = "ActorInfoB*", name = "info_b" } },
+  { callee = "b.on_message", callback = true, args = ["ptr", "i32", "i32"], returns = "i32", value = "random" },
+  { callee = "kind_c.info", callback = true, returns = "ptr", object = { type = "ActorInfoC*", name = "info_c" } },
+  { callee = "c.on_message", callback = true, args = ["ptr", "i32", "i32"], returns = "i32", value = "random" },
+  { callee = "func_80106138", args = ["ptr"] },
 ]
 
 [[function]]
 original = "func_800FFDBC"
 rust = "release_all_resources"
-allow = ["func_801067C4", "func_8010682C", "vector_size", "vector_at"]
+allow = ["func_801067C4", "func_8010682C", "vector_size", "vector_at", "func_8010381C", "func_80103938", "func_8010108C", "func_80081D34", "func_80104504", "func_80102F74", "func_80102FA0", "func_80104248", "func_8008ADE4", "func_80104328", "func_801042D8", "func_80104200", "freelist_erase", "freelist_at", "func_80106790"]
 stubs = [
-  { callee = "func_8010381C", args = ["ptr"] },
+  { callee = "kind_a.info", callback = true, returns = "ptr", object = { type = "ActorInfoA*", name = "info_a" } },
+  { callee = "a.on_message", callback = true, args = ["ptr", "i32", "i32"], returns = "i32", value = "random" },
+  { callee = "kind_b.info", callback = true, returns = "ptr", object = { type = "ActorInfoB*", name = "info_b" } },
+  { callee = "b.on_message", callback = true, args = ["ptr", "i32", "i32"], returns = "i32", value = "random" },
+  { callee = "kind_c.info", callback = true, returns = "ptr", object = { type = "ActorInfoC*", name = "info_c" } },
+  { callee = "c.on_message", callback = true, args = ["ptr", "i32", "i32"], returns = "i32", value = "random" },
+  { callee = "func_80106138", args = ["ptr"] },
 ]
 
 # The handle table (core1/1E32FE0.c) is stubbed: a handle's block is the
@@ -706,20 +727,21 @@ stubs = [
 [[function]]
 original = "func_80100120"
 rust = "run_first_update"
+allow = ["func_8010381C", "func_80103938", "func_8010108C", "func_80081D34", "func_80104504", "func_80102F74", "func_80102FA0", "func_80104248", "func_8008ADE4", "func_80104328", "func_801042D8", "func_80104200", "freelist_erase", "freelist_at", "func_80106790", "vector_at", "vector_size"]
 inputs = [
   { name = "actor", type = "Actor*" },
 ]
 stubs = [
   { callee = "kind_a.info", callback = true, returns = "ptr", object = { type = "ActorInfoA*", name = "info_a" } },
   { callee = "a.first_update", callback = true, args = ["ptr"] },
-  { callee = "func_80102F74", args = ["ptr", "u32"], returns = "i32", value = "random_bool" },
-  { callee = "func_8010381C", args = ["ptr"] },
+  { callee = "a.on_message", callback = true, args = ["ptr", "i32", "i32"], returns = "i32", value = "random" },
+  { callee = "func_80106138", args = ["ptr"] },
 ]
 
 [[function]]
 original = "func_801001D8"
 rust = "run_first_updates"
-allow = ["func_801067C4", "func_8010682C", "vector_size", "vector_at", "func_801066C0", "vector_erase_unordered", "aligned4_memcpy", "func_800FFAB0", "func_80106790", "func_800EBFF4", "func_800EBE24", "func_80106EE0", "freelist_erase", "func_8010D1E8", "func_80104504"]
+allow = ["func_801067C4", "func_8010682C", "vector_size", "vector_at", "func_801066C0", "vector_erase_unordered", "aligned4_memcpy", "func_800FFAB0", "func_80106790", "func_800EBFF4", "func_800EBE24", "func_80106EE0", "freelist_erase", "func_8010D1E8", "func_80104504", "func_8010381C", "func_80103938", "func_8010108C", "func_80081D34", "func_80102F74", "func_80102FA0", "func_80104248", "func_8008ADE4", "func_80104328", "func_801042D8", "func_80104200", "freelist_at"]
 stubs = [
   { callee = "func_8008FE68", args = [{ out = "f32[3]", range = [-1000.0, 1000.0] }] },
   { callee = "func_80090128", returns = "i32", value = "random" },
@@ -735,16 +757,16 @@ stubs = [
   { callee = "a.on_remove", callback = true, args = ["ptr"] },
   { callee = "b.on_remove", callback = true, args = ["ptr"] },
   { callee = "c.on_remove", callback = true, args = ["ptr"] },
-  { callee = "func_80102F74", args = ["ptr", "u32"], returns = "i32", value = "random_bool" },
-  { callee = "func_8010381C", args = ["ptr"] },
-  { callee = "func_80103938", args = ["ptr"] },
   { callee = "func_80105494", args = ["ptr"], returns = "ptr", object = "PathFollower*" },
   { callee = "func_800D8808", args = ["i32"] },
   { callee = "func_80105634", args = ["ptr"] },
-  { callee = "func_80104328", args = ["ptr"] },
   { callee = "_subaddieaudioloop_entrypoint_2", args = ["ptr"] },
   { callee = "func_800BDB9C", args = ["i32"], returns = "u32", value = "random" },
   { callee = "func_800E9AC0", args = ["u32", "ptr"], returns = "u32", value = "random_bool" },
+  { callee = "a.on_message", callback = true, args = ["ptr", "i32", "i32"], returns = "i32", value = "random" },
+  { callee = "b.on_message", callback = true, args = ["ptr", "i32", "i32"], returns = "i32", value = "random" },
+  { callee = "c.on_message", callback = true, args = ["ptr", "i32", "i32"], returns = "i32", value = "random" },
+  { callee = "func_80106138", args = ["ptr"] },
 ]
 
 # The overlay residency at the end is not ported (R-3.6): the original asks
@@ -754,7 +776,7 @@ stubs = [
 [[function]]
 original = "func_801002C0"
 rust = "settle_actors"
-allow = ["func_801067C4", "func_8010682C", "vector_size", "vector_at", "func_801066C0", "vector_erase_unordered", "aligned4_memcpy", "func_800FFAB0", "func_80106790", "func_800EEB40", "func_80081D34", "func_800EBFF4", "func_800EBE24", "func_80106EE0", "freelist_erase", "func_8010D1E8", "func_80104504"]
+allow = ["func_801067C4", "func_8010682C", "vector_size", "vector_at", "func_801066C0", "vector_erase_unordered", "aligned4_memcpy", "func_800FFAB0", "func_80106790", "func_800EEB40", "func_80081D34", "func_800EBFF4", "func_800EBE24", "func_80106EE0", "freelist_erase", "func_8010D1E8", "func_80104504", "func_8010381C", "func_80103938", "func_8010108C", "func_80102F74", "func_80102FA0", "func_80104248", "func_8008ADE4", "func_80104328", "func_801042D8", "func_80104200", "freelist_at"]
 stubs = [
   { callee = "func_8008FE68", args = [{ out = "f32[3]", range = [-1000.0, 1000.0] }] },
   { callee = "func_80090128", returns = "i32", value = "random" },
@@ -770,19 +792,19 @@ stubs = [
   { callee = "a.on_remove", callback = true, args = ["ptr"] },
   { callee = "b.on_remove", callback = true, args = ["ptr"] },
   { callee = "c.on_remove", callback = true, args = ["ptr"] },
-  { callee = "func_80102F74", args = ["ptr", "u32"], returns = "i32", value = "random_bool" },
-  { callee = "func_8010381C", args = ["ptr"] },
-  { callee = "func_80103938", args = ["ptr"] },
   { callee = "func_80105494", args = ["ptr"], returns = "ptr", object = "PathFollower*" },
   { callee = "func_800D8808", args = ["i32"] },
   { callee = "func_80105634", args = ["ptr"] },
-  { callee = "func_80104328", args = ["ptr"] },
   { callee = "_subaddieaudioloop_entrypoint_2", args = ["ptr"] },
   { callee = "func_800BDB9C", args = ["i32"], returns = "u32", value = "random" },
   { callee = "func_800E9AC0", args = ["u32", "ptr"], returns = "u32", value = "random_bool" },
   { callee = "_suautobaddies_entrypoint_1" },
   { callee = "func_800F54E4", returns = "i32", value = "random" },
   { callee = "func_800F5A00", args = ["i32", { out = "f32[3]", range = [-1000.0, 1000.0] }] },
+  { callee = "a.on_message", callback = true, args = ["ptr", "i32", "i32"], returns = "i32", value = "random" },
+  { callee = "b.on_message", callback = true, args = ["ptr", "i32", "i32"], returns = "i32", value = "random" },
+  { callee = "c.on_message", callback = true, args = ["ptr", "i32", "i32"], returns = "i32", value = "random" },
+  { callee = "func_80106138", args = ["ptr"] },
 ]
 
 # The radius (+0x7C, bits 31..16) against the distance: the test puts the

@@ -600,13 +600,43 @@ stubs = [
 # resources), the behaviour word (+0x74, bit 6 the lit-by-floor bit), the
 # presentation word (+0x78: bits 7..6 the light mode, bit 1 tinted), the
 # components word (+0x94, bit 15 the tinted instance) and the tint (+0x98).
+# Step K1-B: an actor with acquired resources and a light mode releases them
+# for real (func_8010381C). The actor's marker holds no point buffer and no bone
+# matrices (+0x04 and +0x10 are 0), and the actor no component handle (the
+# vertex instance, the mesh effect, the surface attachment, the animation and
+# the floor record are 0), so the release makes no up-call but the message that
+# ends it: the kind's descriptor (the stub kind_a.info) and its message hook
+# (a.on_message), when the behaviour word's bit 28 lets the actor take
+# messages.
+[[layout]]
+name = "LightMarker"
+size = 0x30
+fields = [
+  { offset = 0x4, type = "u32", name = "points", range = [0.0, 0.0] },
+  { offset = 0x10, type = "u32", name = "bone_matrices", range = [0.0, 0.0] },
+]
+
+[[layout]]
+name = "LightKindInfo"
+size = 0x50
+fields = [
+  { offset = 0x40, type = "callback", name = "on_message", callee = "a.on_message" },
+]
+
 [[layout]]
 name = "LightActor"
 size = 0x9C
 fields = [
+  { offset = 0x0, type = "ptr", name = "marker", points_to = "LightMarker" },
+  { offset = 0x10, type = "callback", name = "kind", callee = "kind_a.info" },
+  { offset = 0x60, type = "u16", name = "vertex_instance", range = [0.0, 0.0] },
   { offset = 0x70, type = "u32", name = "territory", special = [0, 0x200000, 0x1000000, 0x1200000, 0x8, 0x200008, 0x1000008, 0x1200008] },
-  { offset = 0x74, type = "u32", name = "behaviour", special = [0, 0x40] },
+  { offset = 0x74, type = "u32", name = "behaviour", special = [0, 0x40, 0x10000000, 0x10000040] },
   { offset = 0x78, type = "u32", name = "presentation", special = [0, 0x40, 0x80, 0xC0, 0x2, 0xC2] },
+  { offset = 0x80, type = "u16", name = "surface_attachment", range = [0.0, 0.0] },
+  { offset = 0x8C, type = "u16", name = "animation", range = [0.0, 0.0] },
+  { offset = 0x8E, type = "u16", name = "floor", range = [0.0, 0.0] },
+  { offset = 0x90, type = "u16", name = "mesh_fx", range = [0.0, 0.0] },
   { offset = 0x94, type = "u32", name = "components", special = [0, 0x8000] },
   { offset = 0x98, type = "u32", name = "tint", special = [0, 0xFFFFFFFF, 0x01020304] },
 ]
@@ -634,8 +664,10 @@ inputs = [
   { name = "flags2", type = "u32", special = [0, 0x80010000, 0x80080000, 0x80000000, 0x10000, 0x80090000] },
   { name = "placement", type = "LightNode*" },
 ]
+allow = ["func_8010381C", "func_8010108C", "func_80100368", "func_80081D34", "func_80104504", "func_80104328", "func_801042D8", "func_80104200", "freelist_erase", "freelist_at"]
 stubs = [
-  { callee = "func_8010381C", args = ["ptr"] },
+  { callee = "kind_a.info", callback = true, returns = "ptr", object = "LightKindInfo*" },
+  { callee = "a.on_message", callback = true, args = ["ptr", "i32", "i32"], returns = "i32", value = "random" },
 ]
 
 # The same without a placement node (a NULL pointer).
@@ -648,8 +680,10 @@ inputs = [
   { name = "flags2", type = "u32", special = [0, 0x80010000, 0x80080000, 0x80000000, 0x10000, 0x80090000] },
   { name = "placement", type = "ptr" },
 ]
+allow = ["func_8010381C", "func_8010108C", "func_80100368", "func_80081D34", "func_80104504", "func_80104328", "func_801042D8", "func_80104200", "freelist_erase", "freelist_at"]
 stubs = [
-  { callee = "func_8010381C", args = ["ptr"] },
+  { callee = "kind_a.info", callback = true, returns = "ptr", object = "LightKindInfo*" },
+  { callee = "a.on_message", callback = true, args = ["ptr", "i32", "i32"], returns = "i32", value = "random" },
 ]
 
 # ---- step K1-c3: the spawn on a path ----

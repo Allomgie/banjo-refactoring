@@ -22,7 +22,13 @@
 //!
 //! The pools of the components belong to other units; the calls into them
 //! are the up-calls of the service traits and, for the framework's own
-//! units of wave 4a, of [`PendingFramework`].
+//! units of wave 4a, of [`PendingFramework`]. Step K1-B of wave 4a switched
+//! the calls whose function is ported to the ports: the actor's animation
+//! ([`update_animation`], [`release_animation`]), its resources
+//! ([`release_resources`]), its floor record ([`release_floor`]) and the
+//! kind's flags ([`kind_has`]). The manager's functions that reach them
+//! therefore need a [`ResourceWorld`] (and [`ControllerTiming`] for the
+//! update).
 //!
 //! - **\[E\]** The overlay residency (R-3.6): `func_801002C0` asks for the
 //!   main player's position and unloads the code of the kinds of active
@@ -46,14 +52,16 @@
 //!   vector move, and the loop goes on in the freed block. The port looks
 //!   the actor up again (decision A2 of stage F).
 
+use super::animation::pool::{release_animation, update_animation};
 use super::array::{ActorCursor, ActorIndex, Actors};
 use super::body::sync_marker_rotation;
 use super::floor::release_floor;
-use super::kind::{ActorId, KindFlag, actor_info};
+use super::kind::{ActorId, KindFlag, actor_info, kind_has};
 use super::kit::zone::refresh_environment_zone;
 use super::markers::{MarkerId, free as free_marker};
 use super::messages::{Message, broadcast, send_message};
 use super::player_sense::refresh_player_sense;
+use super::resources::{ResourceWorld, release_resources};
 use super::respawn::release_respawn;
 use super::world::{
     ActorWorld, CameraWorld, CutsceneWorld, EngineWorld, Framework, MeshFxWorld, PathWorld,
@@ -61,6 +69,7 @@ use super::world::{
 };
 use bt_core::math::geometry::is_point_in_sphere;
 use bt_core::math::vec3::Vec3;
+use bt_render::animation::ControllerTiming;
 use bt_render::model::actor_lighting::ActorLightingEnvironment;
 
 /// The actor id of the kind whose deletion leaves its linked actor alone.
@@ -125,11 +134,11 @@ pub fn run_remove_hooks<W: ActorWorld>(world: &mut W) {
 #[doc(alias = "func_800FF4A4")]
 pub fn release_components<W>(world: &mut W, actor: ActorIndex)
 where
-    W: ActorWorld + PendingFramework + PathWorld,
+    W: ResourceWorld + PathWorld,
 {
     let marker = world.actors().get(actor).marker;
-    world.release_resources(actor);
-    world.release_floor_record(actor);
+    release_resources(world, actor);
+    release_floor(world.framework_mut(), actor);
     if world.actors().get(actor).activity.path_follower().is_some() {
         let focus = world.path_focus(actor);
         world.release_path_focus(focus);
@@ -137,7 +146,7 @@ where
     }
     let marker = marker.expect("an actor that releases its components has a marker");
     world.markers_mut().get_mut(marker).packed.set_kind(0);
-    world.release_animation(actor);
+    release_animation(world, actor);
     world.stop_loop_sound(actor);
     release_floor(world.framework_mut(), actor);
     release_respawn(world.framework_mut(), actor);
@@ -153,8 +162,7 @@ where
 #[doc(alias = "func_800FF564")]
 pub fn free<W>(world: &mut W)
 where
-    W: ActorWorld
-        + PendingFramework
+    W: ResourceWorld
         + SpatialWorld
         + PathWorld
         + MeshFxWorld
@@ -192,8 +200,8 @@ where
 #[doc(alias = "func_800A5CFC")]
 pub fn update<W>(world: &mut W)
 where
-    W: ActorWorld
-        + PendingFramework
+    W: ResourceWorld
+        + ControllerTiming
         + SceneWorld
         + CutsceneWorld
         + CameraWorld
@@ -232,8 +240,8 @@ fn update_actor<W>(
     reference: &Vec3,
     zones: bool,
 ) where
-    W: ActorWorld
-        + PendingFramework
+    W: ResourceWorld
+        + ControllerTiming
         + MeshFxWorld
         + SceneWorld
         + SpatialWorld
@@ -257,7 +265,7 @@ fn update_actor<W>(
     }
     let actor = world.actors().get(index);
     if actor.animation.is_some() && actor.behaviour.animates() {
-        world.update_animation(index);
+        update_animation(world, index);
     }
     if world.actors().get(index).mesh_fx.is_some() {
         world.update_mesh_fx(index);
@@ -308,7 +316,7 @@ fn update_actor<W>(
 #[doc(alias = "func_800FFA3C")]
 pub fn remove_actor<W>(world: &mut W, actor: ActorIndex)
 where
-    W: ActorWorld + PendingFramework + PathWorld + SpatialWorld,
+    W: ResourceWorld + PathWorld + SpatialWorld,
 {
     let marker = world
         .actors()
@@ -373,7 +381,7 @@ impl Framework {
 #[doc(alias = "func_800FFB74")]
 pub fn remove_marked<W>(world: &mut W)
 where
-    W: ActorWorld + PendingFramework + PathWorld + SpatialWorld,
+    W: ResourceWorld + PathWorld + SpatialWorld,
 {
     if world.framework().pending_deletes <= 0 {
         return;
@@ -432,7 +440,7 @@ impl Actors {
 #[doc(alias = "func_800FFD10")]
 pub fn release_stale_resources<W>(world: &mut W, ten_at_most: bool)
 where
-    W: ActorWorld + PendingFramework,
+    W: ResourceWorld,
 {
     let mut remaining = if ten_at_most {
         10
@@ -446,7 +454,7 @@ where
         && remaining > 0
     {
         if world.actors().get(index).territory.resources_acquired() && !world.model_cached(index) {
-            world.release_resources(index);
+            release_resources(world, index);
         }
         let mut cursor = world.framework().release_cursor;
         next = world.actors().round_robin_back(&mut cursor);
@@ -457,11 +465,11 @@ where
 
 /// Releases the resources of every actor.
 #[doc(alias = "func_800FFDBC")]
-pub fn release_all_resources<W: ActorWorld + PendingFramework>(world: &mut W) {
+pub fn release_all_resources<W: ResourceWorld>(world: &mut W) {
     let mut cursor = ActorCursor::default();
     let mut next = world.actors().last(&mut cursor);
     while let Some(index) = next {
-        world.release_resources(index);
+        release_resources(world, index);
         next = world.actors().previous(&mut cursor);
     }
 }
@@ -472,15 +480,15 @@ pub fn release_all_resources<W: ActorWorld + PendingFramework>(world: &mut W) {
 /// deletion is left activated and inactive. Without the hook only the flag
 /// is set.
 #[doc(alias = "func_80100120")]
-pub fn run_first_update<W: ActorWorld + PendingFramework>(world: &mut W, actor: ActorIndex) {
+pub fn run_first_update<W: ResourceWorld>(world: &mut W, actor: ActorIndex) {
     if world.actors().get(actor).behaviour.first_update_done() {
         return;
     }
     if let Some(hook) = actor_info(world, actor).first_update {
         if world.actors().get(actor).territory.resources_acquired()
-            && world.kind_has(actor, KindFlag::RELEASE_BEFORE_FIRST_UPDATE)
+            && kind_has(world, actor, KindFlag::RELEASE_BEFORE_FIRST_UPDATE)
         {
-            world.release_resources(actor);
+            release_resources(world, actor);
         }
         hook(world, actor);
         let this = world.actors_mut().get_mut(actor);
@@ -499,7 +507,7 @@ pub fn run_first_update<W: ActorWorld + PendingFramework>(world: &mut W, actor: 
 #[doc(alias = "func_801001D8")]
 pub fn run_first_updates<W>(world: &mut W)
 where
-    W: ActorWorld + PendingFramework + PathWorld + SpatialWorld + PlayerWorld,
+    W: ResourceWorld + PathWorld + SpatialWorld + PlayerWorld,
 {
     refresh_player_sense(world);
     let mut cursor = ActorCursor::default();
@@ -518,7 +526,7 @@ where
 #[doc(alias = "func_801002C0")]
 pub fn settle_actors<W>(world: &mut W)
 where
-    W: ActorWorld + PendingFramework + PathWorld + SpatialWorld + PlayerWorld,
+    W: ResourceWorld + PathWorld + SpatialWorld + PlayerWorld,
 {
     run_first_updates(world);
     world.auto_spawn();
@@ -700,20 +708,13 @@ mod tests {
             self.framework.mark_for_deletion(ActorIndex(last));
         }
         logged_actor!(
-            update_animation,
             update_fade,
             update_respawn,
             update_floor_tint,
             update_bounce,
             update_shadow,
-            release_resources,
-            release_floor_record,
-            release_animation,
             stop_loop_sound
         );
-        fn kind_has(&mut self, _: ActorIndex, _: KindFlag) -> bool {
-            true
-        }
         fn model_cached(&mut self, _: ActorIndex) -> bool {
             false
         }
@@ -730,12 +731,6 @@ mod tests {
         }
         fn cube_prop_mut(&mut self, prop: CubePropRef) -> &mut CubeProp {
             &mut self.props[usize::from(prop.0)]
-        }
-        fn actor_model(
-            &mut self,
-            _: MarkerId,
-        ) -> Option<crate::actors::framework::world::AssetRef> {
-            unreachable!("no model is asked")
         }
         fn draw_actor(&mut self, _: ActorIndex, _: &mut bt_render::gfx::display_list::DisplayList) {
             unreachable!("nothing is drawn")
@@ -761,6 +756,15 @@ mod tests {
         fn outside_cube(&mut self) -> CubeRef {
             unreachable!("no marker is made")
         }
+    }
+
+    // The resource functions run for real (step K1-B) over actors without
+    // components, so no up-call of theirs is reached.
+    unreached_resource_world!(TestWorld, "the unit-test world of manager");
+
+    impl crate::actors::framework::world::ModelWorld for TestWorld {
+        unreached_model_core!("the unit-test world of manager");
+        unreached_model_world!("the unit-test world of manager");
     }
 
     impl TriggerWorld for TestWorld {
@@ -933,6 +937,48 @@ mod tests {
         let actor = world.framework.actors.get(ActorIndex(0));
         assert!(actor.local_data(1).is_none());
         assert_eq!(world.framework.markers.get(MarkerId(0)).packed.kind(), 0);
+    }
+
+    /// The animation pool is not part of the unit-test world (the oracle of
+    /// `manager.toml` holds no animation either): an actor's handle makes the
+    /// ported animation functions ask the world for the pool, which stops the
+    /// test with the world's message. That the call is made, and when, is what
+    /// these tests see.
+    fn with_animation(world: &mut TestWorld, behaviour: u32, handle: u16) {
+        let actor = world.framework.actors.get_mut(ActorIndex(0));
+        actor.behaviour = BehaviourFlags(behaviour);
+        actor.animation = crate::actors::framework::components::AnimationId::from_raw(handle);
+    }
+
+    #[test]
+    #[should_panic(
+        expected = "AnimationWorld::animations_mut is not called by the unit-test world"
+    )]
+    fn the_update_runs_the_animation_of_an_actor_that_animates() {
+        let mut world = world(&[1]);
+        with_animation(&mut world, 1 << 21 | 1 << 27, 1);
+        update(&mut world);
+    }
+
+    #[test]
+    fn the_update_leaves_the_animation_of_an_actor_that_does_not_animate_or_has_none() {
+        // A handle without the behaviour bit, and the bit without a handle.
+        for (behaviour, handle) in [(1 << 21, 1), (1 << 21 | 1 << 27, 0)] {
+            let mut world = world(&[1]);
+            with_animation(&mut world, behaviour, handle);
+            update(&mut world);
+            assert_eq!(updates(&world), ["update 0"]);
+        }
+    }
+
+    #[test]
+    #[should_panic(
+        expected = "AnimationWorld::animations_mut is not called by the unit-test world"
+    )]
+    fn the_release_gives_back_the_animation_of_the_actor() {
+        let mut world = world(&[0]);
+        with_animation(&mut world, 1 << 21, 1);
+        release_components(&mut world, ActorIndex(0));
     }
 
     #[test]

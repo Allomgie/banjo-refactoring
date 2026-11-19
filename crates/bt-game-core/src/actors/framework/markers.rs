@@ -53,7 +53,9 @@ use super::array::ActorIndex;
 use super::components::BoneMatricesId;
 use super::handlers::MarkerHandlers;
 use super::kit::custom_hits::CustomHitsRef;
+use super::model::model_of;
 use super::props::CubePropRef;
+use super::resources::ResourceWorld;
 use super::world::{
     ActorWorld, AssetRef, CubeRef, EngineWorld, Framework, HandlerWorld, ModelWorld,
     PendingFramework, SpatialWorld, TriggerWorld,
@@ -837,10 +839,10 @@ where
 #[doc(alias = "func_800EC428")]
 pub fn marker_model<W>(world: &mut W, marker: MarkerId) -> Option<AssetRef>
 where
-    W: ActorWorld + PendingFramework + ModelWorld,
+    W: ResourceWorld,
 {
     if world.markers().get(marker).has_actor() {
-        world.actor_model(marker)
+        model_of(world, marker)
     } else {
         model_asset(world, marker)
     }
@@ -1132,7 +1134,7 @@ pub fn set_target_class(framework: &mut Framework, actor: ActorIndex, class: Dra
 mod tests {
     use super::*;
     use crate::actors::framework::Framework;
-    use crate::actors::framework::kind::{ActorInfo, KindFlag, KindRef};
+    use crate::actors::framework::kind::{ActorInfo, KindRef};
     use crate::actors::framework::props::CubeProp;
     use bt_core::math::rng::Rng;
     use bt_render::model::actor_lighting::ActorLighting;
@@ -1334,20 +1336,13 @@ mod tests {
             auto_spawn
         );
         never_actor!(
-            update_animation,
             update_fade,
             update_respawn,
             update_floor_tint,
             update_bounce,
             update_shadow,
-            release_resources,
-            release_floor_record,
-            release_animation,
             stop_loop_sound
         );
-        fn kind_has(&mut self, _: ActorIndex, _: KindFlag) -> bool {
-            unreachable!("kind_has")
-        }
         fn model_cached(&mut self, _: ActorIndex) -> bool {
             unreachable!("model_cached")
         }
@@ -1368,13 +1363,19 @@ mod tests {
         fn cube_prop_mut(&mut self, prop: CubePropRef) -> &mut CubeProp {
             &mut self.props[usize::from(prop.0)]
         }
-        fn actor_model(&mut self, marker: MarkerId) -> Option<AssetRef> {
-            self.log.push(format!("actor_model {}", marker.0));
-            Some(AssetRef(77))
-        }
         fn draw_actor(&mut self, actor: ActorIndex, _: &mut DisplayList) {
             self.log.push(format!("draw_actor {}", actor.0));
         }
+    }
+
+    // The resource functions run for real (step K1-B); the grid's tests reach
+    // none of their up-calls.
+    unreached_resource_world!(GridWorld, "the unit-test world of markers");
+
+    impl crate::actors::framework::world::MeshFxWorld for GridWorld {
+        unreached_mesh_fx_world!("the unit-test world of markers");
+        never!(init_mesh_fx, free_mesh_fx);
+        never_actor!(update_mesh_fx);
     }
 
     impl ModelWorld for GridWorld {
@@ -1550,14 +1551,16 @@ mod tests {
                 z: -6.0
             }
         );
-        // An actor's own model is asked through the framework.
-        assert_eq!(marker_model(&mut world, marker), Some(AssetRef(77)));
+        // An actor's own model is the actor's (`model_of`, which runs for
+        // real over a resource world: the oracle of `func_800EC428` compares
+        // it); a marker without a model has none, and asks nothing.
+        world.markers_mut().get_mut(marker).model = 0;
+        let asked = world.log.len();
+        assert_eq!(marker_model(&mut world, marker), None);
+        assert_eq!(world.log.len(), asked);
         let mut list = DisplayList::default();
         draw_actor(&mut world, marker, &mut list);
-        assert_eq!(
-            world.log[world.log.len() - 2..],
-            ["actor_model 0", "draw_actor 0"]
-        );
+        assert_eq!(world.log[world.log.len() - 1], "draw_actor 0");
     }
 
     #[test]

@@ -41,7 +41,7 @@ use bt_render::model::points::ModelPoints;
 
 /// What acquiring and releasing an actor's resources can reach: the
 /// animations, the models and their renderer, the mesh effects, the surface
-/// attachments, and the bridge (the props and the groups not ported yet).
+/// attachments, and the bridge (the props and the pools not ported yet).
 pub trait ResourceWorld:
     AnimationWorld
     + EngineWorld

@@ -442,7 +442,9 @@ fields = [
 
 # Room for four actors; the test builds the vector (the header, one to
 # four actors, their scales in [0, 4] or, in an eighth, one of 0, -0, 1,
-# 0.5, -1 and 1e30).
+# 0.5, -1 and 1e30; the territory and behaviour words that `model_of` reads
+# (+0x70, +0x74) are drawn by the test, with the two bits set for
+# `marker_model`).
 [[layout]]
 name = "ActorVector"
 size = 0x280
@@ -451,9 +453,13 @@ fields = [
   { offset = 0x4, type = "ptr", name = "begin" },
   { offset = 0x8, type = "ptr", name = "end" },
   { offset = 0xC, type = "ptr", name = "mem_end" },
+  { offset = 0x10, type = "ptr", name = "actor_0_marker" },
   { offset = 0x48, type = "f32", name = "actor_0_scale" },
+  { offset = 0xAC, type = "ptr", name = "actor_1_marker" },
   { offset = 0xE4, type = "f32", name = "actor_1_scale" },
+  { offset = 0x148, type = "ptr", name = "actor_2_marker" },
   { offset = 0x180, type = "f32", name = "actor_2_scale" },
+  { offset = 0x1E4, type = "ptr", name = "actor_3_marker" },
   { offset = 0x21C, type = "f32", name = "actor_3_scale" },
 ]
 
@@ -513,9 +519,17 @@ returns = "ptr"
 inputs = [
   { name = "marker", type = "ptr" },
 ]
+# Step K1-B: the actor's model (func_801039E4, model_of) runs for real. The
+# test gives the vector's actors their resources acquired (territory bit 3)
+# and their hits set up (behaviour bit 31), so that the acquisition of the
+# resources (func_80103508) and the set-up of the custom hits stay out of
+# this entry (the oracle of model_draw_resources.toml compares them): the
+# model's asset is asked of the cache (func_800D674C) and held and let go
+# (func_800D70F8), around the acquisition's test.
+allow = ["func_801039E4", "func_80103964", "func_80103D48", "func_80103D70", "func_80103508", "func_80106790", "vector_at"]
 stubs = [
-  { callee = "func_801039E4", args = ["ptr"], returns = "ptr", object = { type = "Asset*", nullable = true, name = "actor_model" } },
   { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = { type = "Asset*", nullable = true } },
+  { callee = "func_800D70F8", args = ["i32", "i32"] },
 ]
 
 # The extent is any int; half of it always converts.

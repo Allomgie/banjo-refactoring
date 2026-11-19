@@ -46,7 +46,7 @@ use super::components::SurfaceAttachmentId;
 use super::deferred::DeferredCalls;
 use super::floor::FloorRecords;
 use super::handlers::MarkerHandlers;
-use super::kind::{ActorId, ActorInfo, AnimationTableRef, KindFlag, KindRef};
+use super::kind::{ActorId, ActorInfo, AnimationTableRef, KindRef};
 use super::kit::custom_hits::{CustomHits, CustomHitsRef};
 use super::markers::{HandlersRef, MarkerId, Markers};
 use super::messages::MessageReplies;
@@ -406,6 +406,10 @@ pub trait PathWorld {
 /// framework's other units, named in its documentation; when that function
 /// is ported, the method goes, its call sites call the port, and the
 /// specifications of stage F run it under `allow` instead of the stub.
+/// Step K1-B switched `update_animation`, `release_animation`, `kind_has`,
+/// `release_resources`, `release_floor_record` and `actor_model` to their
+/// ports (K0 had switched `sync_marker`, `release_floor` and
+/// `release_respawn`).
 pub trait PendingFramework {
     /// Makes the pool of animation controllers. The original's
     /// `func_80104170`.
@@ -441,11 +445,6 @@ pub trait PendingFramework {
     /// `func_8010DF3C`.
     fn update_shared_animations(&mut self);
 
-    /// Runs the actor's animation controller for a frame: the original's
-    /// `func_80104248` (the controller of the actor) and `func_8008ADE4`
-    /// (`bt_render`'s controller update) on it.
-    fn update_animation(&mut self, actor: ActorIndex);
-
     /// Runs the actor's fade. The original's `_subaddiefade_entrypoint_7`.
     fn update_fade(&mut self, actor: ActorIndex);
 
@@ -461,23 +460,9 @@ pub trait PendingFramework {
     /// Draws the actor's blob shadow. The original's `func_80103040`.
     fn update_shadow(&mut self, actor: ActorIndex);
 
-    /// Whether the actor's kind has a flag. The original's `func_80102F74`.
-    fn kind_has(&mut self, actor: ActorIndex, flag: KindFlag) -> bool;
-
-    /// Releases the actor's resources. The original's `func_8010381C`.
-    fn release_resources(&mut self, actor: ActorIndex);
-
     /// Whether the asset cache still holds the model of the actor's marker.
     /// The original's `func_80103AC0`.
     fn model_cached(&mut self, actor: ActorIndex) -> bool;
-
-    /// Releases the actor's floor record if it has one. The original's
-    /// `func_80103938`.
-    fn release_floor_record(&mut self, actor: ActorIndex);
-
-    /// Releases the actor's animation controller. The original's
-    /// `func_80104328`.
-    fn release_animation(&mut self, actor: ActorIndex);
 
     /// Stops the actor's loop sound. The original's
     /// `_subaddieaudioloop_entrypoint_2`.
@@ -500,11 +485,6 @@ pub trait PendingFramework {
 
     /// A prop of the cube grid, to change.
     fn cube_prop_mut(&mut self, prop: CubePropRef) -> &mut CubeProp;
-
-    /// The model of a marker's actor, loaded for the actor's hit set-up;
-    /// `None` without one. The original's `func_801039E4` (wave 4a, group
-    /// 1: `model_of`).
-    fn actor_model(&mut self, marker: MarkerId) -> Option<AssetRef>;
 
     /// Draws an actor through its kind's draw hook, if the actor's flags
     /// let it. The original's `func_8010A79C` (wave 4a, group 3).

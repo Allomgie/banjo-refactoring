@@ -995,3 +995,670 @@ macro_rules! unreached_player_world {
         }
     };
 }
+
+macro_rules! unreached_animation_traits {
+    ($world:ty, $who:literal) => {
+        impl bt_render::animation::PoseBuffers for $world {
+            type Buffer = ();
+            #[allow(unused_variables)]
+            fn allocate_pose(&mut self) -> bt_render::animation::PoseHandle {
+                unreachable!(concat!(
+                    "PoseBuffers::allocate_pose is not called by ",
+                    $who
+                ))
+            }
+            #[allow(unused_variables)]
+            fn release_pose(&mut self, handle: bt_render::animation::PoseHandle) {
+                unreachable!(concat!("PoseBuffers::release_pose is not called by ", $who))
+            }
+            #[allow(unused_variables)]
+            fn pose_buffer(&mut self, handle: bt_render::animation::PoseHandle) -> Self::Buffer {
+                unreachable!(concat!("PoseBuffers::pose_buffer is not called by ", $who))
+            }
+            #[allow(unused_variables)]
+            fn reset_pose_to_identity(&mut self, pose: Self::Buffer) {
+                unreachable!(concat!(
+                    "PoseBuffers::reset_pose_to_identity is not called by ",
+                    $who
+                ))
+            }
+            #[allow(unused_variables)]
+            fn blend_poses(
+                &mut self,
+                destination: Self::Buffer,
+                from: Self::Buffer,
+                to: Self::Buffer,
+                blend: f32,
+            ) {
+                unreachable!(concat!("PoseBuffers::blend_poses is not called by ", $who))
+            }
+        }
+        impl bt_render::animation::AnimationEvaluator for $world {
+            type Asset = ();
+            #[allow(unused_variables)]
+            fn animation_asset(&mut self, animation_id: i16) -> Self::Asset {
+                unreachable!(concat!(
+                    "AnimationEvaluator::animation_asset is not called by ",
+                    $who
+                ))
+            }
+            #[allow(unused_variables)]
+            fn evaluate_animation(
+                &mut self,
+                asset: Self::Asset,
+                time: f32,
+                use_span: bool,
+                pose: Self::Buffer,
+            ) {
+                unreachable!(concat!(
+                    "AnimationEvaluator::evaluate_animation is not called by ",
+                    $who
+                ))
+            }
+        }
+        impl bt_render::animation::ControllerTiming for $world {
+            #[allow(unused_variables)]
+            fn frame_delta(&mut self) -> f32 {
+                unreachable!(concat!(
+                    "ControllerTiming::frame_delta is not called by ",
+                    $who
+                ))
+            }
+            #[allow(unused_variables)]
+            fn intro_sync_delta(&mut self) -> f32 {
+                unreachable!(concat!(
+                    "ControllerTiming::intro_sync_delta is not called by ",
+                    $who
+                ))
+            }
+        }
+        impl crate::actors::framework::world::AnimationWorld for $world {
+            #[allow(unused_variables)]
+            fn animations(&self) -> &crate::actors::framework::animation::ActorAnimations<Self> {
+                unreachable!(concat!(
+                    "AnimationWorld::animations is not called by ",
+                    $who
+                ))
+            }
+            #[allow(unused_variables)]
+            fn animations_mut(
+                &mut self,
+            ) -> &mut crate::actors::framework::animation::ActorAnimations<Self> {
+                unreachable!(concat!(
+                    "AnimationWorld::animations_mut is not called by ",
+                    $who
+                ))
+            }
+            #[allow(unused_variables)]
+            fn actors_and_animations_mut(
+                &mut self,
+            ) -> (
+                &mut crate::actors::framework::array::Actors,
+                &mut crate::actors::framework::animation::ActorAnimations<Self>,
+            ) {
+                unreachable!(concat!(
+                    "AnimationWorld::actors_and_animations_mut is not called by ",
+                    $who
+                ))
+            }
+            #[allow(unused_variables)]
+            fn animation_table(
+                &self,
+                table: crate::actors::framework::kind::AnimationTableRef,
+            ) -> &[crate::actors::framework::animation::AnimationEntry] {
+                unreachable!(concat!(
+                    "AnimationWorld::animation_table is not called by ",
+                    $who
+                ))
+            }
+        }
+    };
+}
+
+macro_rules! unreached_model_render_world {
+    ($world:ty, $who:literal) => {
+        impl crate::actors::framework::world::ModelRenderWorld for $world {
+            #[allow(unused_variables)]
+            fn set_env_alpha(&mut self, alpha: i32) {
+                unreachable!(concat!(
+                    "ModelRenderWorld::set_env_alpha is not called by ",
+                    $who
+                ))
+            }
+            #[allow(unused_variables)]
+            fn set_bone_matrix_variant(&mut self, pose: Self::Buffer) {
+                unreachable!(concat!(
+                    "ModelRenderWorld::set_bone_matrix_variant is not called by ",
+                    $who
+                ))
+            }
+            #[allow(unused_variables)]
+            fn set_draw_distance(&mut self, distance: f32) {
+                unreachable!(concat!(
+                    "ModelRenderWorld::set_draw_distance is not called by ",
+                    $who
+                ))
+            }
+            #[allow(unused_variables)]
+            fn set_frustum_test(&mut self, on: bool) {
+                unreachable!(concat!(
+                    "ModelRenderWorld::set_frustum_test is not called by ",
+                    $who
+                ))
+            }
+            #[allow(unused_variables)]
+            fn set_distance_fade(&mut self, on: bool) {
+                unreachable!(concat!(
+                    "ModelRenderWorld::set_distance_fade is not called by ",
+                    $who
+                ))
+            }
+            #[allow(unused_variables)]
+            fn set_pre_draw_hook(
+                &mut self,
+                hook: crate::actors::framework::kind::ActorHook<Self>,
+                actor: crate::actors::framework::array::ActorIndex,
+            ) {
+                unreachable!(concat!(
+                    "ModelRenderWorld::set_pre_draw_hook is not called by ",
+                    $who
+                ))
+            }
+            #[allow(unused_variables)]
+            fn set_player_pre_draw_hook(
+                &mut self,
+                hook: fn(&mut Self, crate::actors::player::PlayerSlot),
+                player: crate::actors::player::PlayerSlot,
+            ) {
+                unreachable!(concat!(
+                    "ModelRenderWorld::set_player_pre_draw_hook is not called by ",
+                    $who
+                ))
+            }
+            #[allow(unused_variables)]
+            fn set_skin_matrices(
+                &mut self,
+                matrices: Option<bt_render::camera::current::MatrixSlot>,
+            ) {
+                unreachable!(concat!(
+                    "ModelRenderWorld::set_skin_matrices is not called by ",
+                    $who
+                ))
+            }
+            #[allow(unused_variables)]
+            fn set_packed_vertices_of(
+                &mut self,
+                instance: bt_render::model::vertex_instances::InstanceId,
+            ) {
+                unreachable!(concat!(
+                    "ModelRenderWorld::set_packed_vertices_of is not called by ",
+                    $who
+                ))
+            }
+            #[allow(unused_variables)]
+            fn set_bone_matrices(
+                &mut self,
+                matrices: Option<crate::actors::framework::components::BoneMatricesId>,
+            ) {
+                unreachable!(concat!(
+                    "ModelRenderWorld::set_bone_matrices is not called by ",
+                    $who
+                ))
+            }
+            #[allow(unused_variables)]
+            fn set_point_buffer(
+                &mut self,
+                points: Option<bt_render::model::settings::ModelPointsHandle>,
+            ) {
+                unreachable!(concat!(
+                    "ModelRenderWorld::set_point_buffer is not called by ",
+                    $who
+                ))
+            }
+            #[allow(unused_variables)]
+            fn set_part_selector(&mut self, part: i32, value: i32) {
+                unreachable!(concat!(
+                    "ModelRenderWorld::set_part_selector is not called by ",
+                    $who
+                ))
+            }
+            #[allow(unused_variables)]
+            fn set_anim_texture_slot(&mut self, slot: u8) {
+                unreachable!(concat!(
+                    "ModelRenderWorld::set_anim_texture_slot is not called by ",
+                    $who
+                ))
+            }
+            #[allow(unused_variables)]
+            fn set_model_override(&mut self, model: u16, first_radius: f32, second_radius: f32) {
+                unreachable!(concat!(
+                    "ModelRenderWorld::set_model_override is not called by ",
+                    $who
+                ))
+            }
+            #[allow(unused_variables)]
+            fn set_vertex_block(
+                &mut self,
+                vertices: Option<crate::actors::framework::world::VertexBufferRef>,
+            ) {
+                unreachable!(concat!(
+                    "ModelRenderWorld::set_vertex_block is not called by ",
+                    $who
+                ))
+            }
+            #[allow(unused_variables)]
+            fn set_render_mode(&mut self, mode: u32) {
+                unreachable!(concat!(
+                    "ModelRenderWorld::set_render_mode is not called by ",
+                    $who
+                ))
+            }
+            #[allow(unused_variables)]
+            fn draw_model(
+                &mut self,
+                list: &mut bt_render::gfx::display_list::DisplayList,
+                position: &bt_core::math::vec3::Vec3,
+                rotation: &bt_core::math::vec3::Vec3,
+                scale: f32,
+                offset: Option<[f32; 2]>,
+                model: Option<crate::actors::framework::world::AssetRef>,
+            ) -> bool {
+                unreachable!(concat!(
+                    "ModelRenderWorld::draw_model is not called by ",
+                    $who
+                ))
+            }
+            #[allow(unused_variables)]
+            fn light_actor(
+                &mut self,
+                actor: crate::actors::framework::array::ActorIndex,
+                model: Option<crate::actors::framework::world::AssetRef>,
+            ) {
+                unreachable!(concat!(
+                    "ModelRenderWorld::light_actor is not called by ",
+                    $who
+                ))
+            }
+            #[allow(unused_variables)]
+            fn new_bone_matrices(
+                &mut self,
+            ) -> Option<crate::actors::framework::components::BoneMatricesId> {
+                unreachable!(concat!(
+                    "ModelRenderWorld::new_bone_matrices is not called by ",
+                    $who
+                ))
+            }
+            #[allow(unused_variables)]
+            fn free_bone_matrices(
+                &mut self,
+                matrices: crate::actors::framework::components::BoneMatricesId,
+            ) {
+                unreachable!(concat!(
+                    "ModelRenderWorld::free_bone_matrices is not called by ",
+                    $who
+                ))
+            }
+            #[allow(unused_variables)]
+            fn resize_bone_matrices(
+                &mut self,
+                matrices: crate::actors::framework::components::BoneMatricesId,
+                skeleton: crate::actors::framework::world::ModelSectionRef,
+            ) {
+                unreachable!(concat!(
+                    "ModelRenderWorld::resize_bone_matrices is not called by ",
+                    $who
+                ))
+            }
+            #[allow(unused_variables)]
+            fn bone_matrix_count(
+                &mut self,
+                matrices: Option<crate::actors::framework::components::BoneMatricesId>,
+            ) -> i32 {
+                unreachable!(concat!(
+                    "ModelRenderWorld::bone_matrix_count is not called by ",
+                    $who
+                ))
+            }
+            #[allow(unused_variables)]
+            fn update_settings_matrices(
+                &mut self,
+                skeleton: Option<crate::actors::framework::world::ModelSectionRef>,
+                pose: Self::Buffer,
+            ) {
+                unreachable!(concat!(
+                    "ModelRenderWorld::update_settings_matrices is not called by ",
+                    $who
+                ))
+            }
+            #[allow(unused_variables)]
+            fn copy_bone_matrices_to_pool(
+                &mut self,
+                matrices: crate::actors::framework::components::BoneMatricesId,
+            ) {
+                unreachable!(concat!(
+                    "ModelRenderWorld::copy_bone_matrices_to_pool is not called by ",
+                    $who
+                ))
+            }
+            #[allow(unused_variables)]
+            fn bone_position(
+                &mut self,
+                matrices: Option<crate::actors::framework::components::BoneMatricesId>,
+                skeleton: Option<crate::actors::framework::world::ModelSectionRef>,
+                bone: i32,
+            ) -> Option<bt_core::math::vec3::Vec3> {
+                unreachable!(concat!(
+                    "ModelRenderWorld::bone_position is not called by ",
+                    $who
+                ))
+            }
+            #[allow(unused_variables)]
+            fn bone_matrix(
+                &mut self,
+                matrices: Option<crate::actors::framework::components::BoneMatricesId>,
+                bone: i32,
+            ) -> bt_core::math::matrix::Mat4 {
+                unreachable!(concat!(
+                    "ModelRenderWorld::bone_matrix is not called by ",
+                    $who
+                ))
+            }
+            #[allow(unused_variables)]
+            fn bone_overrides(
+                &mut self,
+                matrices: Option<crate::actors::framework::components::BoneMatricesId>,
+            ) -> Option<crate::actors::framework::world::BoneOverridesRef> {
+                unreachable!(concat!(
+                    "ModelRenderWorld::bone_overrides is not called by ",
+                    $who
+                ))
+            }
+            #[allow(unused_variables)]
+            fn new_bone_overrides(
+                &mut self,
+                matrices: crate::actors::framework::components::BoneMatricesId,
+                capacity: i32,
+            ) -> crate::actors::framework::world::BoneOverridesRef {
+                unreachable!(concat!(
+                    "ModelRenderWorld::new_bone_overrides is not called by ",
+                    $who
+                ))
+            }
+            #[allow(unused_variables)]
+            fn reset_bone_overrides(
+                &mut self,
+                overrides: crate::actors::framework::world::BoneOverridesRef,
+            ) {
+                unreachable!(concat!(
+                    "ModelRenderWorld::reset_bone_overrides is not called by ",
+                    $who
+                ))
+            }
+            #[allow(unused_variables)]
+            fn set_bone_override_weight(
+                &mut self,
+                overrides: crate::actors::framework::world::BoneOverridesRef,
+                weight: f32,
+            ) {
+                unreachable!(concat!(
+                    "ModelRenderWorld::set_bone_override_weight is not called by ",
+                    $who
+                ))
+            }
+            #[allow(unused_variables)]
+            fn add_bone_override(
+                &mut self,
+                overrides: Option<crate::actors::framework::world::BoneOverridesRef>,
+                kind: bt_render::model::bone_overrides::OverrideKind,
+                bone: u8,
+                weight: f32,
+                value: bt_core::math::vec3::Vec3,
+            ) {
+                unreachable!(concat!(
+                    "ModelRenderWorld::add_bone_override is not called by ",
+                    $who
+                ))
+            }
+            #[allow(unused_variables)]
+            fn create_vertex_instance(
+                &mut self,
+                model: Option<crate::actors::framework::world::AssetRef>,
+                model_id: u16,
+                copies: i32,
+                with_variant: bool,
+                animation_id: u16,
+                tint: Option<&bt_core::math::color::IntRgb>,
+            ) -> Option<bt_render::model::vertex_instances::InstanceId> {
+                unreachable!(concat!(
+                    "ModelRenderWorld::create_vertex_instance is not called by ",
+                    $who
+                ))
+            }
+            #[allow(unused_variables)]
+            fn release_vertex_instance(
+                &mut self,
+                instance: bt_render::model::vertex_instances::InstanceId,
+            ) {
+                unreachable!(concat!(
+                    "ModelRenderWorld::release_vertex_instance is not called by ",
+                    $who
+                ))
+            }
+            #[allow(unused_variables)]
+            fn instance_buffer(
+                &mut self,
+                instance: Option<bt_render::model::vertex_instances::InstanceId>,
+                buffer: u32,
+            ) -> Option<crate::actors::framework::world::VertexBufferRef> {
+                unreachable!(concat!(
+                    "ModelRenderWorld::instance_buffer is not called by ",
+                    $who
+                ))
+            }
+            #[allow(unused_variables)]
+            fn regenerate_variant(
+                &mut self,
+                instance: bt_render::model::vertex_instances::InstanceId,
+                colours: &[u32; 512],
+            ) {
+                unreachable!(concat!(
+                    "ModelRenderWorld::regenerate_variant is not called by ",
+                    $who
+                ))
+            }
+            #[allow(unused_variables)]
+            fn pose_vertices(
+                &mut self,
+                skinning: Option<crate::actors::framework::world::ModelSectionRef>,
+                vertices: Option<crate::actors::framework::world::VertexBufferRef>,
+            ) {
+                unreachable!(concat!(
+                    "ModelRenderWorld::pose_vertices is not called by ",
+                    $who
+                ))
+            }
+            #[allow(unused_variables)]
+            fn apply_morph_weights(
+                &mut self,
+                morphs: Option<crate::actors::framework::world::ModelSectionRef>,
+                vertices: crate::actors::framework::world::VertexBufferRef,
+                source: crate::actors::framework::world::VertexBufferRef,
+                enabled: u8,
+                weights: &[f32],
+            ) {
+                unreachable!(concat!(
+                    "ModelRenderWorld::apply_morph_weights is not called by ",
+                    $who
+                ))
+            }
+            #[allow(unused_variables)]
+            fn transform_morphed_vertices(
+                &mut self,
+                morphs: Option<crate::actors::framework::world::ModelSectionRef>,
+                vertices: crate::actors::framework::world::VertexBufferRef,
+                source: crate::actors::framework::world::VertexBufferRef,
+                enabled: u8,
+                matrices: Option<crate::actors::framework::components::BoneMatricesId>,
+            ) {
+                unreachable!(concat!(
+                    "ModelRenderWorld::transform_morphed_vertices is not called by ",
+                    $who
+                ))
+            }
+            #[allow(unused_variables)]
+            fn recolour_vertices(
+                &mut self,
+                vertices: Option<crate::actors::framework::world::VertexBufferRef>,
+                source: crate::actors::framework::world::VertexBufferRef,
+                colours: crate::actors::framework::world::RecolourSource<'_>,
+            ) {
+                unreachable!(concat!(
+                    "ModelRenderWorld::recolour_vertices is not called by ",
+                    $who
+                ))
+            }
+        }
+    };
+}
+
+macro_rules! unreached_physics_world {
+    ($world:ty, $who:literal) => {
+        impl crate::actors::framework::world::PhysicsWorld for $world {
+            #[allow(unused_variables)]
+            fn acquire_surface_attachment(
+                &mut self,
+            ) -> Option<crate::actors::framework::components::SurfaceAttachmentId> {
+                unreachable!(concat!(
+                    "PhysicsWorld::acquire_surface_attachment is not called by ",
+                    $who
+                ))
+            }
+            #[allow(unused_variables)]
+            fn release_surface_attachment(
+                &mut self,
+                attachment: crate::actors::framework::components::SurfaceAttachmentId,
+            ) {
+                unreachable!(concat!(
+                    "PhysicsWorld::release_surface_attachment is not called by ",
+                    $who
+                ))
+            }
+            #[allow(unused_variables)]
+            fn set_bounce_angle(&mut self, angle: f32) {
+                unreachable!(concat!(
+                    "PhysicsWorld::set_bounce_angle is not called by ",
+                    $who
+                ))
+            }
+            #[allow(unused_variables)]
+            fn bounce_is_fresh(&mut self) -> bool {
+                unreachable!(concat!(
+                    "PhysicsWorld::bounce_is_fresh is not called by ",
+                    $who
+                ))
+            }
+            #[allow(unused_variables)]
+            fn spawn_with_bounce(
+                &mut self,
+                actor_id: crate::actors::framework::kind::ActorId,
+                position: &bt_core::math::vec3::Vec3,
+            ) {
+                unreachable!(concat!(
+                    "PhysicsWorld::spawn_with_bounce is not called by ",
+                    $who
+                ))
+            }
+            #[allow(unused_variables)]
+            fn slide_out_of_circle(
+                &mut self,
+                position: &mut bt_core::math::vec3::Vec3,
+                previous: &bt_core::math::vec3::Vec3,
+                centre: &bt_core::math::vec3::Vec3,
+                radius: f32,
+            ) -> bool {
+                unreachable!(concat!(
+                    "PhysicsWorld::slide_out_of_circle is not called by ",
+                    $who
+                ))
+            }
+            #[allow(unused_variables)]
+            fn init_carry(&mut self) {
+                unreachable!(concat!("PhysicsWorld::init_carry is not called by ", $who))
+            }
+            #[allow(unused_variables)]
+            fn free_carry(&mut self) {
+                unreachable!(concat!("PhysicsWorld::free_carry is not called by ", $who))
+            }
+            #[allow(unused_variables)]
+            fn clear_carry_slots(&mut self) {
+                unreachable!(concat!(
+                    "PhysicsWorld::clear_carry_slots is not called by ",
+                    $who
+                ))
+            }
+            #[allow(unused_variables)]
+            fn record_carried_players(&mut self) {
+                unreachable!(concat!(
+                    "PhysicsWorld::record_carried_players is not called by ",
+                    $who
+                ))
+            }
+            #[allow(unused_variables)]
+            fn move_carried_players(&mut self) {
+                unreachable!(concat!(
+                    "PhysicsWorld::move_carried_players is not called by ",
+                    $who
+                ))
+            }
+        }
+    };
+}
+
+macro_rules! unreached_resource_world {
+    ($world:ty, $who:literal) => {
+        unreached_animation_traits!($world, $who);
+        unreached_model_render_world!($world, $who);
+        unreached_physics_world!($world, $who);
+    };
+}
+
+macro_rules! unreached_model_core {
+    ($who:literal) => {
+        #[allow(unused_variables)]
+        fn cached_asset(&mut self, id: u16) -> Option<crate::actors::framework::world::AssetRef> {
+            unreachable!(concat!("ModelWorld::cached_asset is not called by ", $who))
+        }
+        #[allow(unused_variables)]
+        fn asset_in_cache(&mut self, id: u16) -> bool {
+            unreachable!(concat!(
+                "ModelWorld::asset_in_cache is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn end_asset_use(&mut self, id: u16) {
+            unreachable!(concat!("ModelWorld::end_asset_use is not called by ", $who))
+        }
+        #[allow(unused_variables)]
+        fn free_asset(&mut self, id: u16) {
+            unreachable!(concat!("ModelWorld::free_asset is not called by ", $who))
+        }
+        #[allow(unused_variables)]
+        fn model_bounds(
+            &mut self,
+            model: crate::actors::framework::world::AssetRef,
+        ) -> (bt_core::math::vec3::Vec3, f32) {
+            unreachable!(concat!("ModelWorld::model_bounds is not called by ", $who))
+        }
+        #[allow(unused_variables)]
+        fn billboard_extent(
+            &mut self,
+            sprite: Option<crate::actors::framework::world::AssetRef>,
+        ) -> i32 {
+            unreachable!(concat!(
+                "ModelWorld::billboard_extent is not called by ",
+                $who
+            ))
+        }
+    };
+}

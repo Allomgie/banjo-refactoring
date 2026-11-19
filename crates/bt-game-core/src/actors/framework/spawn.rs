@@ -25,7 +25,8 @@ use super::array::ActorIndex;
 use super::kind::{ActorId, KindFlags, SpawnArgument};
 use super::kit::fade::set_tint;
 use super::props::{NodeProp, NodePropRef};
-use super::world::{ActorWorld, PathWorld, PendingFramework, SpatialWorld};
+use super::resources::{ResourceWorld, release_resources};
+use super::world::{ActorWorld, PathWorld, SpatialWorld};
 use bt_core::math::float::truncate_to_i32;
 use bt_core::math::vec3::{IntVec3, Vec3, float_to_int, short_to_int};
 
@@ -228,11 +229,9 @@ fn has_instance_buffers(actor: &super::array::Actor) -> bool {
 /// (0x80080000); a placement gives the mode and the lit-by-floor bit only when
 /// none of the three first-word flags is set, and a single-buffered instance
 /// if either is not 0. An actor with acquired resources and a mode not 0
-/// releases its resources (the bridge method
-/// `PendingFramework::release_resources`, which the coordinator's bridge
-/// switch replaces by the ported `release_resources`).
+/// releases its resources ([`release_resources`]).
 #[doc(alias = "func_80108658")]
-pub fn set_lighting_options<W: ActorWorld + PendingFramework>(
+pub fn set_lighting_options<W: ResourceWorld>(
     world: &mut W,
     actor: ActorIndex,
     flags: KindFlags,
@@ -283,7 +282,7 @@ pub fn set_lighting_options<W: ActorWorld + PendingFramework>(
     }
     let this = world.actors().get(actor);
     if this.presentation.light_mode() != 0 && this.territory.resources_acquired() {
-        world.release_resources(actor);
+        release_resources(world, actor);
     }
 }
 
@@ -294,11 +293,7 @@ pub fn set_lighting_options<W: ActorWorld + PendingFramework>(
 /// gets the source's tint, before the lighting is set
 /// ([`set_lighting_options`], with no placement).
 #[doc(alias = "func_80108944")]
-pub fn copy_lighting_options<W: ActorWorld + PendingFramework>(
-    world: &mut W,
-    to: ActorIndex,
-    from: ActorIndex,
-) {
+pub fn copy_lighting_options<W: ResourceWorld>(world: &mut W, to: ActorIndex, from: ActorIndex) {
     let source = world.actors().get(from);
     let mut first = match source.presentation.light_mode() {
         1 => 0x1000_0000,
