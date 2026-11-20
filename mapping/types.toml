@@ -21204,3 +21204,45 @@ rust_type = "Option<ContactHook<W>>"
 meaning = "Asked before a hit reaches the marker; 0 refuses it."
 confidence = "medium"
 evidence = "func_801099D0 (core2/1EE27C0.c); g3/damage_targets.md C5"
+
+# Wave 4a, step R-model-draw (group 1): the property defaults of core2/1EB2130.c.
+
+[[type]]
+name = "PropertyDefault"
+module = "bt_game::actors::framework::state"
+kind = "struct"
+size = 0x8
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "One entry of the table of property defaults (D_8011B960, ROM content): a flags byte whose bit 0 is the entry's flag (func_800D8854) and a float default (func_800D8840). What the index means is open."
+fields_note = "flags +0x01, value +0x04; the other bytes are not read."
+
+[[type.field]]
+offset = 0x1
+name = "flags"
+c_name = "-"
+rust_type = "u8"
+meaning = "Bit 0 is the entry's flag (func_800D8854)."
+confidence = "medium"
+evidence = "func_800D8854 reads D_8011B961[index * 8] & 1."
+
+[[type.field]]
+offset = 0x4
+name = "value"
+c_name = "-"
+rust_type = "f32"
+meaning = "The entry's default value (func_800D8840)."
+confidence = "medium"
+evidence = "func_800D8840 reads the float at D_8011B964 + index * 8."
+
+[[type]]
+name = "PropertyDefaults"
+module = "bt_game::actors::framework::state"
+kind = "struct"
+size = 0x58
+origin = []
+globals = ["src/core2/1EB2130.c:D_8011B964"]
+source = "decomp"
+confidence = "medium"
+summary = "The table of property defaults (D_8011B960): eleven entries of eight bytes, read as ROM content at run time (BodyState::property_defaults). The medium's default of the player's physics reads it; no caller of the flag reader is known."

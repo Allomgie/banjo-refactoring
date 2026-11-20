@@ -11,6 +11,10 @@
 //! [`hit_volumes_of`] for a marker without a block of bone matrices too,
 //! through the hit volumes' surface points (`presentation_volume.toml`).
 //!
+//! The rest of the unit (step R-model-draw) ports `func_8010347C`
+//! ([`prepare_model_override`]), `func_80103FB8` ([`scaled_draw_radius`]) and
+//! `func_80104004` ([`scaled_model_bounds`]).
+//!
 //! - **\[E\]** The metrics of a model are measured once, when the actor's
 //!   first radius is 0 ([`measure_model`]); a model whose first radius is 0
 //!   is measured at every call.
@@ -21,11 +25,14 @@
 use super::array::ActorIndex;
 use super::components::BoneMatricesId;
 use super::markers::MarkerId;
-use super::model::{cached_model_of, model_asset_of};
+use super::model::{cached_model_of, model_asset_of, model_of};
+use super::resources::ResourceWorld;
 use super::world::{ActorWorld, Framework, ModelRenderWorld, ModelSectionRef, ModelWorld};
 use bt_assets::model::Section;
 use bt_core::math::float::truncate_to_u32;
-use bt_core::math::vec3::{Vec3, add_assign, float_to_short, scale_assign, short_to_float};
+use bt_core::math::vec3::{
+    IntVec3, Vec3, add_assign, float_to_short, int_to_float, scale_assign, short_to_float,
+};
 
 /// The block of bone matrices of the actor's marker; `None` without one.
 ///
@@ -207,4 +214,79 @@ where
         add_assign(centre, &this.position);
     }
     this.scale * f32::from(this.vertex_radius)
+}
+
+/// The draw radius of the actor's model (the second radius of the model's
+/// vertex list header) times the actor's scale.
+///
+/// # Panics
+///
+/// As [`measure_model`].
+#[doc(alias = "func_80103FB8")]
+pub fn scaled_draw_radius<W>(world: &mut W, actor: ActorIndex) -> f32
+where
+    W: ActorWorld + ModelWorld,
+{
+    measure_model(world, actor);
+    let this = world.actors().get(actor);
+    f32::from(this.vertex_draw_radius) * this.scale
+}
+
+/// Hands the model renderer the model of a marker and the two radii of its
+/// actor (the vertex radius and the vertex draw radius, measured first) as
+/// the override of the next draw. The original returns the constant 0, which
+/// its one caller passes on as the draw's model (`None`); the port returns
+/// nothing.
+///
+/// # Panics
+///
+/// If the marker belongs to no actor of an existing array, and as
+/// [`measure_model`].
+#[doc(alias = "func_8010347C")]
+pub fn prepare_model_override<W>(world: &mut W, marker: MarkerId)
+where
+    W: ActorWorld + ModelWorld + ModelRenderWorld,
+{
+    let actor = world.actors().of_marker(world.markers(), marker);
+    measure_model(world, actor);
+    let model = world.markers().get(marker).model;
+    let this = world.actors().get(actor);
+    let (radius, draw_radius) = (
+        f32::from(this.vertex_radius),
+        f32::from(this.vertex_draw_radius),
+    );
+    world.set_model_override(model, radius, draw_radius);
+}
+
+/// The two corners of the actor's model, each times the actor's scale: the
+/// lowest and the highest vertex of the model's vertex list. `None` for an
+/// actor whose marker has no model asset (the model is loaded and made
+/// ready first: [`model_of`], which acquires the actor's resources). The
+/// model asset's use is ended.
+///
+/// The original writes the corners through two output pointers and returns
+/// 1 or 0 for `Some` or `None`; the adapter derives both.
+///
+/// # Panics
+///
+/// If the actor has no marker.
+#[doc(alias = "func_80104004")]
+pub fn scaled_model_bounds<W: ResourceWorld>(
+    world: &mut W,
+    actor: ActorIndex,
+) -> Option<(Vec3, Vec3)> {
+    let marker = marker_of(world, actor);
+    let asset = model_of(world, marker)?;
+    let id = world.markers().get(marker).model;
+    world.end_asset_use(id);
+    let vertices = world.model_vertices(asset);
+    let (lowest, highest) = world.vertex_bounds(vertices);
+    let scale = world.actors().get(actor).scale;
+    let corner = |bound: &IntVec3| {
+        let mut corner = Vec3::default();
+        int_to_float(&mut corner, bound);
+        scale_assign(&mut corner, scale);
+        corner
+    };
+    Some((corner(&lowest), corner(&highest)))
 }

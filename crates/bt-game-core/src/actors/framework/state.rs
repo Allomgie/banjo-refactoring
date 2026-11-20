@@ -3,8 +3,10 @@
 //! ([`KitState`], `Framework::kit`), T11 and T12 of `animation.md` and
 //! T5 and T6 of `model_draw.md`. **Step K0-D declares the types**; the
 //! accessor functions that merge the original's static blocks into them
-//! (`func_80104124`, `func_8010413C`, `func_801015B0`, `func_801015BC`, the
-//! property table's two readers) are the units'.
+//! (`func_80104124`, `func_8010413C`, `func_801015B0`, `func_801015BC`) are
+//! the units'; the property table's two readers (`func_800D8840`,
+//! `func_800D8854`, `core2/1EB2130.c`) are [`PropertyDefaults::value`] and
+//! [`PropertyDefaults::flag`] (step R-model-draw).
 //!
 //! The state of the framework that depends on the world's type
 //! (`ActorAnimations<W>`, `DeferredCalls<W>`) cannot be here without making
@@ -49,6 +51,48 @@ pub struct PropertyDefault {
 /// `func_800D8854` read. ROM content: loaded by `bt_game`.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct PropertyDefaults(pub Vec<PropertyDefault>);
+
+impl PropertyDefaults {
+    /// The entry of an index.
+    ///
+    /// # Panics
+    ///
+    /// For an index outside the table ("property defaults: index N lies
+    /// outside the table of M entries"): the original reads the memory
+    /// behind or before the table.
+    fn entry(&self, index: i32) -> &PropertyDefault {
+        usize::try_from(index)
+            .ok()
+            .and_then(|at| self.0.get(at))
+            .unwrap_or_else(|| {
+                panic!(
+                    "property defaults: index {index} lies outside the table of {} entries",
+                    self.0.len()
+                )
+            })
+    }
+
+    /// The value of an entry (`func_800D8840`); the medium's default of the
+    /// player's physics reads it.
+    ///
+    /// # Panics
+    ///
+    /// For an index outside the table (the original reads the memory behind or before the table).
+    #[doc(alias = "func_800D8840")]
+    pub fn value(&self, index: i32) -> f32 {
+        self.entry(index).value
+    }
+
+    /// The flag of an entry, bit 0 of its flags byte (`func_800D8854`).
+    ///
+    /// # Panics
+    ///
+    /// For an index outside the table (see the panic of [`PropertyDefaults::value`]).
+    #[doc(alias = "func_800D8854")]
+    pub fn flag(&self, index: i32) -> bool {
+        self.entry(index).flags & 1 != 0
+    }
+}
 
 /// Group 1's part of the framework's state (T11 of `animation.md`).
 #[derive(Clone, Debug, PartialEq)]
@@ -126,6 +170,50 @@ pub struct KitState {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn table() -> PropertyDefaults {
+        PropertyDefaults(
+            (0..11)
+                .map(|i| PropertyDefault {
+                    flags: i as u8,
+                    value: i as f32 + 0.5,
+                })
+                .collect(),
+        )
+    }
+
+    #[test]
+    fn the_property_defaults_read_their_entry() {
+        let defaults = table();
+        assert_eq!(defaults.value(0), 0.5);
+        assert_eq!(defaults.value(10), 10.5);
+        assert!(!defaults.flag(0));
+        assert!(defaults.flag(1));
+        assert!(!defaults.flag(2));
+        assert!(defaults.flag(3));
+        assert!(!defaults.flag(10));
+    }
+
+    #[test]
+    fn only_bit_zero_of_the_flags_is_the_flag() {
+        let defaults = PropertyDefaults(vec![PropertyDefault {
+            flags: 0xFE,
+            value: 0.0,
+        }]);
+        assert!(!defaults.flag(0));
+    }
+
+    #[test]
+    #[should_panic(expected = "property defaults: index 11 lies outside the table of 11 entries")]
+    fn an_index_past_the_table_stops_the_value() {
+        table().value(11);
+    }
+
+    #[test]
+    #[should_panic(expected = "property defaults: index -1 lies outside the table of 11 entries")]
+    fn a_negative_index_stops_the_flag() {
+        table().flag(-1);
+    }
 
     #[test]
     fn the_state_starts_empty() {

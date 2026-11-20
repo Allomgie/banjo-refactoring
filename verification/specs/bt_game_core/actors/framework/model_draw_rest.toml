@@ -1,0 +1,217 @@
+# Harness specification for bt_game_core::actors::framework, the rest of the
+# model draw on the plain actor world (docs/VERIFICATION.md §4): step
+# R-model-draw of wave 4a.
+#
+# func_80103AC0 (model_cached), func_80103BBC (cached_vertices_of),
+# func_80103CB8 (vertices_with) and func_80103FB8 (scaled_draw_radius) of
+# core2/1EDCA30.c, func_801018D8 (draw_offset_of) of core2/1EDAEA0.c, and
+# func_800D8840 and func_800D8854 (PropertyDefaults::value and ::flag) of
+# core2/1EB2130.c. The case is the first model draw specification's
+# (model_draw.toml): an actor is an `ActorWithMarker*` input of 0x9C bytes whose
+# marker is an object of the case; the asset cache, the vertex lists and the
+# model renderer are stubs that hand out objects (I17). func_80103AC0 returns
+# whatever the cache's test (func_800D6C34, a stub) returns: the C has no
+# return, the callee's result stays in the result register, which the callers
+# (the actor manager) use as the test's answer.
+#
+# The table of property defaults (D_8011B960, 11 entries of 8 bytes) is ROM
+# content that the original reads from its data; here it is a state block of
+# random bytes, of which the readers use the flags byte at +1 (bit 0) and the
+# float at +4. An index outside the table (negative or 11 and more) is a
+# glitch candidate of the port (a panic, a unit test), the cases stay inside.
+
+module = "bt_game_core::actors::framework::model_draw"
+tu = "core2/1EDAEA0.c"
+verification = "snapshot"
+callees = "tu"
+cases = 400
+
+[[layout]]
+name = "ActorWithMarker"
+size = 0x9c
+fields = [
+  { offset = 0x0, type = "ptr", name = "marker", points_to = "Marker" },
+  { offset = 0x4, type = "f32", name = "x", range = [-1000.0, 1000.0] },
+  { offset = 0x8, type = "f32", name = "y", range = [-1000.0, 1000.0] },
+  { offset = 0xc, type = "f32", name = "z", range = [-1000.0, 1000.0] },
+  { offset = 0x10, type = "ptr", name = "kind" },
+  { offset = 0x38, type = "f32", name = "scale", range = [-100.0, 100.0], special = [0.0, 1.0, -1.0, 0.5] },
+  { offset = 0x3c, type = "ptr", name = "partner" },
+  { offset = 0x40, type = "ptr", name = "link" },
+  { offset = 0x60, type = "i16", name = "vertex_instance", special = [0, 1, -1, 5, 32767] },
+  { offset = 0x62, type = "u16", name = "model_radius", special = [0, 1, 0x7FFF, 0x8000, 0xFFFF] },
+  { offset = 0x68, type = "u16", name = "vertex_radius", range = [0.0, 2.0], special = [0, 1, 0xFFFF] },
+  { offset = 0x6a, type = "u16", name = "vertex_draw_radius", special = [0, 1, 0x8000, 0xFFFF] },
+  { offset = 0x70, type = "u32", name = "territory", special = [0, 16777216, 8388608, 2097152, 27262976, 0xFFFFFFFF] },
+  { offset = 0x74, type = "u32", name = "behaviour", range = [0.0, 2.0], special = [0, 1, 2] },
+  { offset = 0x78, type = "u32", name = "presentation", special = [0, 0xFFFFFFFF, 12288, 8192, 4096, 3584] },
+  { offset = 0x7c, type = "u32", name = "activity", special = [0, 4096, 0xFFFFEFFF, 0xFFFFFFFF] },
+  { offset = 0x82, type = "i16", name = "local_data_0", range = [0.0, 0.0] },
+  { offset = 0x84, type = "i16", name = "local_data_1", range = [0.0, 0.0] },
+  { offset = 0x86, type = "i16", name = "local_data_2", range = [0.0, 0.0] },
+  { offset = 0x88, type = "i16", name = "min_y", range = [-1000.0, 1000.0], special = [0, 1, -1, 32767, -32768] },
+  { offset = 0x8a, type = "i16", name = "max_y", range = [-1000.0, 1000.0], special = [0, 1, -1, 32767, -32768] },
+]
+# A marker: the model id (and the bone matrices' handle for func_801040A8).
+[[layout]]
+name = "Marker"
+size = 0x30
+fields = [
+  { offset = 0x0, type = "ptr", name = "prop" },
+  { offset = 0x8, type = "ptr", name = "handlers" },
+  { offset = 0xc, type = "u32", name = "custom_hits", range = [0.0, 65535.0], special = [0, 1, 0xFFFF] },
+  { offset = 0x10, type = "u16", name = "bone_matrices", special = [0, 1, 0xFFFF, 0x8000] },
+  { offset = 0x14, type = "u16", name = "model", special = [0, 1, 0xFFFE, 0xFFFF] },
+  { offset = 0x18, type = "u32", name = "cached_radius", special = [0, 0xFFFFFFFF, 0xFFE0, 0x1F] },
+  { offset = 0x1e, type = "i16", name = "centre_x", special = [0, 1, -1, 32767, -32768] },
+  { offset = 0x20, type = "i16", name = "centre_y", special = [0, 1, -1, 32767, -32768] },
+  { offset = 0x22, type = "i16", name = "centre_z", special = [0, 1, -1, 32767, -32768] },
+]
+# An asset the cache hands out (the test gives the asset input one).
+[[layout]]
+name = "Asset"
+size = 0x10
+fields = [
+  { offset = 0x0, type = "u32", name = "word" },
+]
+# The header of a model's vertex list: its two radii.
+[[layout]]
+name = "ModelHeader"
+size = 0x20
+fields = [
+  { offset = 0x12, type = "u16", name = "radius", special = [0, 1, 0xFFFF] },
+  { offset = 0x14, type = "u16", name = "draw_radius", special = [0, 1, 0xFFFF] },
+]
+# The draw offset: two numbers.
+[[layout]]
+name = "DrawOffset"
+size = 0x8
+fields = [
+  { offset = 0x0, type = "f32", name = "x" },
+  { offset = 0x4, type = "f32", name = "y" },
+]
+# An actor of which the draw offset reads the scale and the components.
+[[layout]]
+name = "ActorScaled"
+size = 0x9c
+fields = [
+  { offset = 0x0, type = "ptr", name = "marker" },
+  { offset = 0x10, type = "ptr", name = "kind" },
+  { offset = 0x38, type = "f32", name = "scale", range = [-100.0, 100.0], special = [0.0, -0.0, 1.0, -1.0, 2.0, 0.5, 4.0, -4.0] },
+  { offset = 0x94, type = "u32", name = "components", special = [0, 0x10000, 0xFFFF, 0xFFFEFFFF, 0xFFFFFFFF, 0x80000000, 0x80010000] },
+]
+# An entry of the table of property defaults.
+[[layout]]
+name = "PropertyEntry"
+size = 0x8
+fields = [
+  { offset = 0x1, type = "u8", name = "flags", special = [0, 1, 2, 3, 0xFE, 0xFF] },
+  { offset = 0x4, type = "f32", name = "value", range = [-1000.0, 1000.0], special = [0.0, 1.0, -1.0, 0.5] },
+]
+
+[[state]]
+name = "draw_offset"
+global = "D_801243E0"
+layout = "DrawOffset"
+
+# The primary stream of the random numbers (the adapter's world has it).
+[[state]]
+name = "primary_seed"
+global = "D_8012C7F0"
+type = "u32"
+
+[[state]]
+name = "property_defaults"
+global = "D_8011B960"
+layout = "PropertyEntry"
+count = 11
+
+[[function]]
+original = "func_80103AC0"
+rust = "model_cached"
+returns = "i32"
+inputs = [
+  { name = "actor", type = "ActorWithMarker*" },
+]
+stubs = [
+  { callee = "func_800D6C34", args = ["i32"], returns = "i32", value = "random_bool" },
+]
+notes = "Asks the asset cache whether the actor's model is cached (the marker's model id as it is: 0 and 0xFFFF too); returns the cache's answer."
+
+[[function]]
+original = "func_80103BBC"
+rust = "cached_vertices_of"
+returns = "ptr"
+inputs = [
+  { name = "actor", type = "ActorWithMarker*" },
+]
+allow = ["func_801039A4", "func_80103B24"]
+stubs = [
+  { callee = "func_800D6B0C", args = ["i32"], returns = "ptr", object = { type = "u8[16]", nullable = true } },
+  { callee = "func_80100A74", args = ["i32", "i32"], returns = "ptr", object = { type = "u8[16]", nullable = true } },
+  { callee = "func_800B2840", args = ["ptr"], returns = "ptr", object = "u8[16]" },
+]
+notes = "The vertices of the model if the cache holds it (func_801039A4), through func_80103B24 (the buffer in use)."
+
+[[function]]
+original = "func_80103CB8"
+rust = "vertices_with"
+returns = "ptr"
+inputs = [
+  { name = "actor", type = "ActorWithMarker*" },
+  { name = "asset", type = "ptr" },
+]
+allow = ["func_80103BF0", "func_80103964"]
+stubs = [
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = { type = "u8[16]", nullable = true } },
+  { callee = "func_80100A74", args = ["i32", "i32"], returns = "ptr", object = { type = "u8[16]", nullable = true } },
+  { callee = "func_800B2840", args = ["ptr"], returns = "ptr", object = "u8[16]" },
+]
+notes = "The vertices of a given model (the model is loaded when the asset is NULL), through func_80103BF0 (the buffer in use)."
+
+[[function]]
+original = "func_80103FB8"
+rust = "scaled_draw_radius"
+returns = "f32"
+traps = "float_to_int"
+inputs = [
+  { name = "actor", type = "ActorWithMarker*" },
+]
+allow = ["func_80103328", "func_80103964", "func_800EE940"]
+stubs = [
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = { type = "u8[16]", nullable = true } },
+  { callee = "func_800D62E4", args = ["i32"] },
+  { callee = "func_800B2840", args = ["ptr"], returns = "ptr", object = "ModelHeader*" },
+  { callee = "func_800B2248", args = ["ptr"], returns = "i32", value = "random" },
+  { callee = "func_800B2198", args = ["ptr", { out = "i32[3]", range = [-70000.0, 70000.0], special = [0, 1, 32767, 32768, -32768, -32769] }, { out = "i32[3]", range = [-70000.0, 70000.0], special = [0, 1, 32767, 32768, -32768, -32769] }] },
+  { callee = "func_800B237C", args = ["ptr", { out = "f32[3]", range = [-40000.0, 40000.0], special = [0.0, 1.0e10] }, { out = "f32", range = [0.0, 5000.0], special = [0.0, 2047.0, 2048.0, 4095.5, 1.0e10, -1.0] }] },
+]
+notes = "The model is measured (func_80103328), then the draw radius (the second radius of the model's header) times the scale."
+
+[[function]]
+original = "func_801018D8"
+rust = "draw_offset_of"
+returns = "ptr"
+inputs = [
+  { name = "actor", type = "ActorScaled*" },
+]
+allow = []
+notes = "With components bit 16: the draw offset (func_80101918) for the actor's scale, and its address; else NULL and the offset stays."
+
+[[function]]
+original = "func_800D8840"
+rust = "PropertyDefaults::value"
+returns = "f32"
+inputs = [
+  { name = "index", type = "i32", range = [0.0, 10.0], special = [0, 1, 2, 4, 10] },
+]
+notes = "The float of an entry of the table of property defaults (+4 of 8 bytes). The index is not checked: the cases stay inside the 11 entries."
+
+[[function]]
+original = "func_800D8854"
+rust = "PropertyDefaults::flag"
+returns = "i32"
+inputs = [
+  { name = "index", type = "i32", range = [0.0, 10.0], special = [0, 1, 2, 4, 10] },
+]
+notes = "Bit 0 of the flags byte of an entry (+1 of 8 bytes)."

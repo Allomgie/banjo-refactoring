@@ -10,7 +10,10 @@
 //! in the constant). Step K1 ports `func_80103140` ([`set_model`]),
 //! `func_801032B0` ([`set_model_keeping_animation`]) and `func_801039E4`
 //! ([`model_of`]; `func_80103938`, the release of the floor record, is
-//! [`release_floor`]).
+//! [`release_floor`]). The rest of the unit (step R-model-draw) ports
+//! `func_80103AC0` ([`model_cached`]); the actor manager still asks the
+//! bridge's `PendingFramework::model_cached`, which the coordinator switches
+//! to it (D-4a-5).
 //!
 //! - **\[E\]** The model id of the marker has two values for "no model", 0 and
 //!   0xFFFF ([`Marker::has_model`](super::markers::Marker::has_model)); the
@@ -58,6 +61,26 @@ where
     }
     let id = marker.model;
     world.asset_if_cached(id)
+}
+
+/// Whether the asset cache holds the actor's model (the model id is asked of
+/// the marker as it is, with no test for the ids that mean no model).
+///
+/// # Panics
+///
+/// If the actor has no marker (the original reads through the NULL pointer).
+#[doc(alias = "func_80103AC0")]
+pub fn model_cached<W>(world: &mut W, actor: ActorIndex) -> bool
+where
+    W: ActorWorld + ModelWorld,
+{
+    let marker = world
+        .actors()
+        .get(actor)
+        .marker
+        .expect("the actor has a marker");
+    let id = world.markers().get(marker).model;
+    world.asset_cached(id)
 }
 
 /// Holds the actor's model asset in the cache (`true`) or lets it go

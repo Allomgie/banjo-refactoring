@@ -199,3 +199,68 @@ About 30 runs of the oracle test (12 to 35 seconds each), one run of the port's 
 
 ### Fragments
 `integration/mapping.toml` (the notes of both TUs). No `deferred.toml`, `types.toml`, `deviations.md`, `decomp_notes.md`, `lib_rs.txt` (no new module, no new finding).
+
+---
+
+## Findings: the rest of model_draw (from core2/1EDCA30.c, 1EDAEA0.c, 1EB2130.c; wave 4a, step R-model-draw, worker w10)
+
+Specifications: `verification/specs/bt_game_core/actors/framework/model_draw_rest.toml` (plain actor world) and `model_draw_rest_draw.toml` (resource world, as `model_draw_resources.toml`). Adapter: `port_tests/src/actors_framework_model_draw.rs` (two new arms groups, `SPEC_REST`, `SPEC_REST_DRAW`), helpers `actors_framework_k1c2_world.rs` and `actors_framework_k1c2_resources.rs` (the group's own world); oracle test `port_tests/tests/actors_framework_model_draw.rs`.
+
+### Functions ported and compared
+
+| Original | Rust | Cases | Traps | Mismatches | Notes |
+|---|---|---|---|---|---|
+| `func_8010347C` | `metrics::prepare_model_override` | 400 | 18 | 0 | the return 0 is the adapter's; measure stores before a stop are compared |
+| `func_80103AC0` | `model::model_cached` | 400 | 0 | 0 | model ids 0, 0xFFFF and others reach the cache unfiltered; the stub answers 0 or 1 |
+| `func_80103BBC` | `vertices::cached_vertices_of` | 400 | 0 | 0 | all territory bit combinations, instance NULL or not, asset NULL or an object |
+| `func_80103CB8` | `vertices::vertices_with` | 400 | 0 | 0 | asset given or loaded |
+| `func_80103FB8` | `metrics::scaled_draw_radius` | 400 | 2 | 0 | the metrics stub's stopping inputs |
+| `func_80104004` | `metrics::scaled_model_bounds` | 400 | 8 | 0 | through `model_of` on the whole resource world; outputs written only with a model |
+| `func_801017D0` | `model_draw::pre_draw_by_message` | 400 | 7 | 0 | message 0x1F with the model as an object reference |
+| `func_80101808` | `model_draw::draw_with_hook` | 400 | 11 | 0 | hook is a `fn` input (I21) of the two hooks; position, rotation (actor's or `D_80135AA0`) and offset (`D_801243E0` or NULL) compared as pointees |
+| `func_80101870` | `model_draw::set_standard_draw` | 400 | 9-13 | 0 | distance 0 or not (forced half), map option, far distance, frustum |
+| `func_801018A4` | `model_draw::draw_with_message_setup` | 400 | 11 | 0 | as above with the other hook |
+| `func_801018D8` | `model_draw::draw_offset_of` | 400 | 0 | 0 | components bit 16 both ways, scale specials |
+| `func_80101970` | `model_draw::set_draw_distance_of` | 400 | 0 | 0 | |
+| `func_800D8840` | `PropertyDefaults::value` | 400 | 0 | 0 | the table is a state block of 11 entries |
+| `func_800D8854` | `PropertyDefaults::flag` | 400 | 0 | 0 | |
+| `func_801015C8` | none | | | | dropped (D-20): empty, called only by the pools' defragmentation pass; documented in the module doc |
+
+The B-10 specials stay on (no `b10` switch). Runs until green: 4 oracle runs, 3 port gate runs, 1 runner gate run, 1 full gate.
+
+### Deviations from the plan
+
+| Plan id | Done instead | Why / evidence |
+|---|---|---|
+| T2 (`DrawWorld`, fixed), F36, F37, F41 (`W: DrawWorld`) | `set_standard_draw`, `draw_with_message_setup` and `set_draw_distance_of` are bound `DrawWorld + ManagerWorld`; `DrawWorld` is unchanged | the map option test `func_800EA068` is `ManagerWorld::map_has` (R-D report, "section_flag"); `DrawWorld` does not include it. Compiler: no other trait has the method |
+| F32 (`func_801015C8`, D) | no item, as the plan | the brief lists the function; the plan drops it (D-20). Needs the coordinator's confirmation |
+| §6 (`draw.rs`) | the draw functions are in `model_draw.rs` (as K0/K1 did) | `draw.rs` is group 3's |
+| F34, F35 (hook result) | the hooks return nothing | the plan's `ActorHook`; the original's `int` is read by no caller (E, module doc) |
+
+### C lookups
+
+| Function | Kind | What the C showed that the plan did not say |
+|---|---|---|
+| `func_80101808` | unverifiable (draw) | the order of the calls is hook, `func_801027F4` (rotation: the actor's or `D_80135AA0`), `func_801018D8`, `func_8010347C`, draw; position and scale are read after the override (assembly) |
+| `func_80101970` | unverifiable (draw) | "marker inside the grid" is the word at marker +0x10 & 1: bit 0 of the stamp at +0x12 |
+| `func_80103AC0`, `func_80104004` | plan unclear | no `return` (result register); the corners are converted with `func_800EE84C` then scaled with `func_800EF334` |
+| `func_800D8840`, `func_800D8854` | plan unclear | the index is multiplied by 8 and not checked |
+
+### Glitch candidates and narrowed domains
+
+- `PropertyDefaults::value` / `::flag`: an index outside the 11 entries panics ("property defaults: index N lies outside the table of M entries"); DEVIATIONS row in `integration/deviations.md`, latent (callers pass 1 to 4 and 2). Unit tests cover the panic; the oracle cases stay inside.
+- Narrowed domains of the resource world as in `model_draw_resources.toml` (a marker without a model has no animation asset; the descriptor has no animation table). The draw modes are not involved.
+- \[A\] The oracle cannot see the dropped return value of `func_801017D0`; the log of the hook call shows the hook's address, and the list given to `draw_with_hook` is the port's own (the original draws into the frame's list).
+- \[A\] `K1c2World::set_pre_draw_hook` identifies the hook by function-pointer address (`fn_addr_eq`); it panics for an unknown hook.
+
+### Bridge methods replaced (for the coordinator, D-4a-5; nothing removed)
+
+`PendingFramework::model_cached` is replaced by `model::model_cached` (`func_80103AC0`). The draw call sites of kinds (wave 5) use `set_standard_draw`/`draw_with_message_setup`.
+
+### Changes to code on main
+
+None to production code of other units. Adapter helpers of the group's own world changed: `K1c2World` (new answers for `asset_cached`, the draw distance/fade/frustum setters, the pre-draw hook, the model override and the draw; `ActorInfo::draw_distance`; field `draw_blocks`, `pre_draw_hooks`), `k1c2_resources` (`SceneWorld::far_distance`, `ManagerWorld::map_has`, the draw offset and rotation buffer blocks, `HookWords`); test `populate_resources` (marker input for `prepare_model_override`, draw distance 0 in half of the cases).
+
+### Mutation check
+
+Ticket w10-0001 (58 mutants): caught 58; survived, caught-unit, build-error, not-applied 0. `source hash of the result = source hash of the final tree: yes`.
