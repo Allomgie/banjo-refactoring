@@ -20620,12 +20620,11 @@ summary = "Actor-side dialog triggers: 'can talk' tests combining distance to th
 confidence = "high"
 evidence = "Distance func_8010CAC0/func_8010CB0C (1EE5DF0), player can-talk func_800F4B8C/func_800F4BB8, transformation func_800F64A4, facing func_800F5F24 + func_800F1DCC/F1DF4 + mlAbsF, B button func_80016B30(0,1) (input, 1E2D890), flags func_800DA298/func_800DA544 (1EB3750), message send func_8010108C(…,0xB8)/func_8010114C(0x2E..0x3A) (1EDA900), dialog start func_800C0534 and busy check func_800C0638 (1E99980 = subsystems::dialog), cutscene storage func_800DB9B0. 166 caller lines: nearly every talking NPC (eato, honeyb, boggy kids, jamjars, mumbo, wumba, jinjos ...)."
 merge_with = []
-rust_notes = "TalkTrigger { range, facing_window, require_b, once_flag } evaluated by one function; the approach tables (subaddiedialog_UnkStruct0/1/2) become typed Rust structs with TransformationId -> TextId maps; flag bit 0x40 (flag inverted) and 0x20/0x10/0x4/0x2/0x1 bits become a bitflags type. Strongly coupled to subsystems::dialog (1E99980)."
+rust_notes = "Step 4a rest talk_control_dialog (w8) ports all 25 functions into bt_game::actors::framework::kit::talk (crates/bt-game-core/src/actors/framework/kit/talk.rs): the tests (player_in_talk_range, talk_once_per_visit, can_talk, can_talk_facing, can_talk_face_to_face, talk_button, talk_button_facing, talk_button_face_to_face, talk_button_in_range, player_faces, faces_player, cancel_talk, dialog_may_start), the approach dialogs (approach, approach_by_form, role_of_dialog, DialogRole::is_for_own_form, resolve_dialog, first_dialog_pending, mark_first_dialog_held) and start_dialog and send_dialog_message (one item for the four dialog messages, entry points 12 to 15, four entries of the specification). Spec verification/specs/bt_game_core/actors/framework/talk_control_dialog.toml (3000 cases per entry, 0 mismatches). The animation start of an approach (func_80102424) runs for real against an actor without a controller and a kind without a table; the four message entries stub func_8010114C. Replaces no PendingFramework method; the coordinator's bridge switch has none to do for this TU."
 asm_only = []
-open_questions = "An alternative home is bt_game::subsystems::dialog::triggers next to the dialog front-end; kept in the kit for consistency with the other subaddie helpers."
-status = "planned"
+open_questions = "Q-g3-34 (the names of ApproachOptions' bits 0x08 and 0x10, PLAIN_REPEAT and PLAIN_FIRST) stays open until the dialog system (4b, subsystems::dialog) is ported: they only decide whether the dialog options get 2 or 3 added. A progress flag outside 0 to 0xFFFF panics (GameFlag is a halfword): no caller passes one (the table fields are halfwords)."
+status = "ported"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::actors::framework::kit::talk"

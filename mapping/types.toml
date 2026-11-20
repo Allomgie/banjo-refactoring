@@ -2406,220 +2406,6 @@ confidence = "medium"
 evidence = "agent pass S3b, from the usages"
 
 [[type]]
-name = "TalkTriggerRecord"
-naming = "provisional"
-module = "bt_game::actors::framework::kit::talk"
-kind = "struct"
-size = 0x19
-origin = ["include/su/baddiedialog.h:subaddiedialog_UnkStruct0"]
-source = "decomp"
-confidence = "low"
-summary = "One record of a data-driven talk trigger used by the first approach entrypoint of the dialog code. It holds a form gate (a form id, where the value minus one means no gate), an enable word, a result word returned to the caller, a fallback value, a dialog or text index and an argument passed to a helper that runs with the actor. Most fields are not read in the excerpt. Evidence: src/overlays/su/baddie/dialog.c: the first entrypoint (usage lines 122-132 and 269-277) tests unk8 against -1, reads unkC as an enable flag, compares unk8 with the current form, returns unkE on the fall-through path, calls a helper with unk18 and returns unk6. (agent pass S3b). Checked by the verifier (confirmed)."
-
-[[type.field]]
-offset = 0x00
-name = "unk0"
-meaning = "Not read in the excerpts."
-confidence = "medium"
-evidence = "agent pass S3b, from the usages"
-
-[[type.field]]
-offset = 0x02
-name = "unk2"
-meaning = "Not read in the excerpts."
-confidence = "medium"
-evidence = "agent pass S3b, from the usages"
-
-[[type.field]]
-offset = 0x04
-name = "unk4"
-meaning = "Not read in the excerpts."
-confidence = "medium"
-evidence = "agent pass S3b, from the usages"
-
-[[type.field]]
-offset = 0x06
-name = "unk6"
-meaning = "Result value returned to the caller after the trigger branch runs."
-confidence = "medium"
-evidence = "agent pass S3b, from the usages"
-
-[[type.field]]
-offset = 0x08
-name = "unk8"
-meaning = "Form gate: an id tested against the player's current form. The value minus one disables the test. The fallback path runs when the enable flag is set and the current form differs from it."
-confidence = "medium"
-evidence = "agent pass S3b, from the usages"
-
-[[type.field]]
-offset = 0x0C
-name = "unkC"
-meaning = "Enable flag; when zero the form gate is skipped."
-confidence = "medium"
-evidence = "agent pass S3b, from the usages"
-
-[[type.field]]
-offset = 0x0E
-name = "unkE"
-meaning = "Value used as the result on the fall-through path."
-confidence = "medium"
-evidence = "agent pass S3b, from the usages"
-
-[[type.field]]
-offset = 0x10
-name = "unk10"
-meaning = "Signed halfword not read in the excerpts."
-confidence = "medium"
-evidence = "agent pass S3b, from the usages"
-
-[[type.field]]
-offset = 0x12
-name = "unk12"
-meaning = "Not read in the excerpts."
-confidence = "medium"
-evidence = "agent pass S3b, from the usages"
-
-[[type.field]]
-offset = 0x14
-name = "unk14"
-meaning = "Not read in the excerpts."
-confidence = "medium"
-evidence = "agent pass S3b, from the usages"
-
-[[type.field]]
-offset = 0x16
-name = "unk16"
-meaning = "Byte copied into a local value at the start of the function; its later use is not shown."
-confidence = "medium"
-evidence = "agent pass S3b, from the usages"
-
-[[type.field]]
-offset = 0x17
-name = "unk17"
-meaning = "Not read in the excerpts."
-confidence = "medium"
-evidence = "agent pass S3b, from the usages"
-
-[[type.field]]
-offset = 0x18
-name = "unk18"
-meaning = "Argument passed with the actor to a helper in one branch of the trigger."
-confidence = "medium"
-evidence = "agent pass S3b, from the usages"
-
-[[type]]
-name = "TransformationTextEntry"
-module = "bt_game::actors::framework::kit::talk"
-kind = "struct"
-size = 0x8
-origin = ["include/su/baddiedialog.h:subaddiedialog_UnkStruct1"]
-source = "decomp"
-confidence = "medium"
-summary = "One entry of a per-transformation text table used by the dialog code. The entry names a transformation (form) and gives two inputs to a lookup. The dialog routine selects the entry that matches the player's current form and the text whose lookup result equals the requested index. Evidence: src/overlays/su/baddie/dialog.c subaddiedialog_entrypoint_9 (usage lines 470-480): the loop tests the current form against TransformationType and compares a lookup over unk4 and unk6 with the requested index; subaddiedialog_entrypoint_8 takes the same type as a table parameter (line 279). (agent pass S3b). Checked by the verifier (confirmed)."
-
-[[type.field]]
-offset = 0x00
-name = "TransformationType"
-meaning = "Transformation (form) identifier the player must currently be in for this entry to apply. The value comes from the game's transformation enumeration; no values are listed here."
-confidence = "medium"
-evidence = "agent pass S3b, from the usages"
-
-[[type.field]]
-offset = 0x04
-name = "unk4"
-meaning = "First input to the per-entry lookup whose result is compared with the requested index."
-confidence = "medium"
-evidence = "agent pass S3b, from the usages"
-
-[[type.field]]
-offset = 0x06
-name = "unk6"
-meaning = "Second input to the same lookup."
-confidence = "medium"
-evidence = "agent pass S3b, from the usages"
-
-[[type.field]]
-offset = 0x07
-name = "unk7"
-meaning = "Not read in the excerpts."
-confidence = "medium"
-evidence = "agent pass S3b, from the usages"
-
-[[type]]
-name = "TalkFlaggedDialogRecord"
-naming = "provisional"
-module = "bt_game::actors::framework::kit::talk"
-kind = "struct"
-size = 0xF
-origin = ["include/su/baddiedialog.h:subaddiedialog_UnkStruct2"]
-source = "decomp"
-confidence = "low"
-summary = "Record of a data-driven dialog tied to a dialog flag, which gives the 'once only' behaviour. The excerpt only shows the second entrypoint taking it as a parameter, so the flag field is the only one the evidence supports. Evidence: src/overlays/su/baddie/dialog.c subaddiedialog_entrypoint_8 signature (line 279) and its returns (lines 461-466). No field access is visible in the excerpt. (agent pass S3b). Checked by the verifier (confirmed)."
-
-[[type.field]]
-offset = 0x00
-name = "DialogFlag"
-meaning = "Dialog flag id; the trigger checks it so the dialog happens once. Based on the field comment and the TU summary, not confirmed by the excerpt."
-confidence = "medium"
-evidence = "agent pass S3b, from the usages"
-
-[[type.field]]
-offset = 0x02
-name = "unk2"
-meaning = "Not read in the excerpts."
-confidence = "medium"
-evidence = "agent pass S3b, from the usages"
-
-[[type.field]]
-offset = 0x04
-name = "unk4"
-meaning = "Not read in the excerpts."
-confidence = "medium"
-evidence = "agent pass S3b, from the usages"
-
-[[type.field]]
-offset = 0x06
-name = "unk6"
-meaning = "Signed halfword not read in the excerpts."
-confidence = "medium"
-evidence = "agent pass S3b, from the usages"
-
-[[type.field]]
-offset = 0x08
-name = "unk8"
-meaning = "Not read in the excerpts."
-confidence = "medium"
-evidence = "agent pass S3b, from the usages"
-
-[[type.field]]
-offset = 0x0A
-name = "unkA"
-meaning = "Not read in the excerpts."
-confidence = "medium"
-evidence = "agent pass S3b, from the usages"
-
-[[type.field]]
-offset = 0x0C
-name = "unkC"
-meaning = "Byte not read in the excerpts."
-confidence = "medium"
-evidence = "agent pass S3b, from the usages"
-
-[[type.field]]
-offset = 0x0D
-name = "unkD"
-meaning = "Byte not read in the excerpts."
-confidence = "medium"
-evidence = "agent pass S3b, from the usages"
-
-[[type.field]]
-offset = 0x0E
-name = "unkE"
-meaning = "Byte not read in the excerpts."
-confidence = "medium"
-evidence = "agent pass S3b, from the usages"
-
-[[type]]
 name = "WorldUnlockEntry"
 naming = "provisional"
 module = "bt_game::subsystems::progress::world_unlocks"
@@ -20837,3 +20623,316 @@ rust_type = "i32"
 meaning = "The next slot the reader hands out (D_80136F8C, word 9 of D_80136F68)."
 confidence = "high"
 evidence = "func_8010CCE0 clears it; func_8010CCEC advances it."
+
+# ---------------------------------------------------------------------------
+# Step 4a rest talk_control_dialog (w8): kit/talk.rs (su/baddie/dialog.c).
+#
+# The three provisional entries of the earlier pass over the same declarations
+# (TalkTriggerRecord, TransformationTextEntry, TalkFlaggedDialogRecord, with the
+# origins subaddiedialog_UnkStruct0, _1 and _2) are replaced by the three
+# entries below, which carry the plan's names; the coordinator removes the old
+# three at integration (the integration script drops only older entries of the
+# same name). Sizes are the end of the last field, as types_classify.py
+# computes them; the compiler pads UnkStruct0 to 0x1C and UnkStruct2 to 0x10.
+
+[[type]]
+name = "ApproachDialog"
+module = "bt_game::actors::framework::kit::talk"
+kind = "struct"
+size = 0x19
+origin = ["include/su/baddiedialog.h:subaddiedialog_UnkStruct0"]
+source = "decomp"
+confidence = "medium"
+summary = "A kind's data-driven approach dialog with fixed texts (T4 of g3/talk_control.md): the rules of the talk (ApproachRules, in the Rust type, here spread over the record) and the three dialogs: the first, the repeat and the one for a player in another form. su/baddie/dialog.c subaddiedialog_entrypoint_7 reads it."
+fields_note = "The rules' fields are at +0x00 (first_flag), +0x02 (range), +0x0E (other_form_flag), +0x10 to +0x18; the dialogs and the forms at +0x04 to +0x0C. The Rust type holds the rules as one ApproachRules."
+
+[[type.field]]
+offset = 0x00
+name = "first_flag"
+c_name = "unk0"
+c_type = "u16"
+rust_type = "u16"
+meaning = "The progress flag that marks the first dialog as held; 0 for none."
+confidence = "medium"
+evidence = "subaddiedialog_entrypoint_7 passes it to the progress flag tests and to func_80801394 / func_808013E4"
+
+[[type.field]]
+offset = 0x02
+name = "range"
+c_name = "unk2"
+c_type = "u16"
+rust_type = "u16"
+meaning = "The range of the talk, in game units."
+confidence = "medium"
+evidence = "passed as the range of the distance test func_80800000"
+
+[[type.field]]
+offset = 0x04
+name = "first_dialog"
+c_name = "unk4"
+c_type = "u16"
+rust_type = "u16"
+meaning = "The dialog of the first talk."
+confidence = "medium"
+evidence = "started by the first case of subaddiedialog_entrypoint_7, whose result it is"
+
+[[type.field]]
+offset = 0x06
+name = "repeat_dialog"
+c_name = "unk6"
+c_type = "u16"
+rust_type = "u16"
+meaning = "The dialog of every further talk."
+confidence = "medium"
+evidence = "started by the repeat case of subaddiedialog_entrypoint_7"
+
+[[type.field]]
+offset = 0x08
+name = "transformations"
+c_name = "unk8"
+c_type = "u32"
+rust_type = "u32"
+meaning = "The transformations the first and repeat dialogs are for; all ones for any form."
+confidence = "medium"
+evidence = "passed to the player's transformation test func_800F64A4; the other-form case needs it not to be all ones"
+
+[[type.field]]
+offset = 0x0C
+name = "other_form_dialog"
+c_name = "unkC"
+c_type = "u16"
+rust_type = "u16"
+meaning = "The dialog for a player in another form; 0 for none."
+confidence = "medium"
+evidence = "tested for 0 and started by the other-form case"
+
+[[type.field]]
+offset = 0x0E
+name = "other_form_flag"
+c_name = "unkE"
+c_type = "u16"
+rust_type = "u16"
+meaning = "The progress flag that marks the other-form dialog as held; 0 for none."
+confidence = "medium"
+evidence = "tested with func_800DA298 and raised with func_800DA544 by the other-form case"
+
+[[type.field]]
+offset = 0x10
+name = "dialog_argument"
+c_name = "unk10"
+c_type = "s16"
+rust_type = "i16"
+meaning = "Passed on to the dialog system as the last argument of func_800C0534."
+confidence = "medium"
+evidence = "subaddiedialog_entrypoint_11's fifth argument"
+
+[[type.field]]
+offset = 0x12
+name = "classes"
+c_name = "unk12"
+c_type = "u16"
+rust_type = "u16"
+meaning = "The classes of talk the player must allow (TalkClasses; the low three bits choose the sphere range test)."
+confidence = "medium"
+evidence = "the flags argument of func_80800000 and of the player's talk tests func_800F4B8C and func_800F4BB8"
+
+[[type.field]]
+offset = 0x14
+name = "dialog_options"
+c_name = "unk14"
+c_type = "u16"
+rust_type = "u16"
+meaning = "The options the dialog gets, with 2 (first) or 3 (repeat) added unless the plain bits of the options say otherwise."
+confidence = "medium"
+evidence = "the flags argument of func_800C0534 through subaddiedialog_entrypoint_11"
+
+[[type.field]]
+offset = 0x16
+name = "options"
+c_name = "unk16"
+c_type = "u8"
+rust_type = "ApproachOptions"
+meaning = "Bit tests: 0x01 skip the player's talk test, 0x02 the player must face the actor, 0x04 the actor must face the player, 0x08 plain repeat options, 0x10 plain first options, 0x20 sphere range, 0x40 the first dialog is held by the actor's latch, not a flag."
+confidence = "medium"
+evidence = "the masks tested in subaddiedialog_entrypoint_7 and func_80801208, func_80801394, func_808013E4"
+
+[[type.field]]
+offset = 0x17
+name = "facing_angle"
+c_name = "unk17"
+c_type = "u8"
+rust_type = "u8"
+meaning = "The angle both facing tests allow, in degrees."
+confidence = "medium"
+evidence = "the angle argument of func_8080110C and func_8080118C"
+
+[[type.field]]
+offset = 0x18
+name = "animation"
+c_name = "unk18"
+c_type = "u8"
+rust_type = "u8"
+meaning = "The animation the actor starts with the dialog (func_80102424); 0 for none."
+confidence = "medium"
+evidence = "subaddiedialog_entrypoint_7 starts it after the dialog is taken"
+
+[[type]]
+name = "ApproachRules"
+module = "bt_game::actors::framework::kit::talk"
+kind = "struct"
+size = 0xF
+origin = ["include/su/baddiedialog.h:subaddiedialog_UnkStruct2"]
+source = "decomp"
+confidence = "medium"
+summary = "The rules of an approach dialog whose texts come from a table of FormDialog rows by the player's transformation (T3 of g3/talk_control.md). su/baddie/dialog.c subaddiedialog_entrypoint_8 reads it; ApproachDialog carries the same rules at other offsets."
+fields_note = "The same nine fields as the rules of ApproachDialog, in a different order."
+
+[[type.field]]
+offset = 0x00
+name = "first_flag"
+c_name = "DialogFlag"
+c_type = "u16"
+rust_type = "u16"
+meaning = "The progress flag that marks the first dialog as held; 0 for none."
+confidence = "medium"
+evidence = "passed to func_80801394 and func_808013E4"
+
+[[type.field]]
+offset = 0x02
+name = "other_form_flag"
+c_name = "unk2"
+c_type = "u16"
+rust_type = "u16"
+meaning = "The progress flag that marks the other-form dialog as held; 0 for none."
+confidence = "medium"
+evidence = "tested with func_800DA298 and raised with func_800DA544"
+
+[[type.field]]
+offset = 0x04
+name = "range"
+c_name = "unk4"
+c_type = "u16"
+rust_type = "u16"
+meaning = "The range of the talk, in game units."
+confidence = "medium"
+evidence = "passed as the range of func_80800000"
+
+[[type.field]]
+offset = 0x06
+name = "dialog_argument"
+c_name = "unk6"
+c_type = "s16"
+rust_type = "i16"
+meaning = "Passed on to the dialog system."
+confidence = "medium"
+evidence = "subaddiedialog_entrypoint_11's fifth argument"
+
+[[type.field]]
+offset = 0x08
+name = "classes"
+c_name = "unk8"
+c_type = "u16"
+rust_type = "u16"
+meaning = "The classes of talk the player must allow."
+confidence = "medium"
+evidence = "the flags argument of func_80800000 and func_800F4B8C"
+
+[[type.field]]
+offset = 0x0A
+name = "dialog_options"
+c_name = "unkA"
+c_type = "u16"
+rust_type = "u16"
+meaning = "The options the dialog gets, with 2 or 3 added."
+confidence = "medium"
+evidence = "the flags argument of func_800C0534"
+
+[[type.field]]
+offset = 0x0C
+name = "options"
+c_name = "unkC"
+c_type = "u8"
+rust_type = "ApproachOptions"
+meaning = "Bit tests, as the options of ApproachDialog."
+confidence = "medium"
+evidence = "the masks tested in subaddiedialog_entrypoint_8"
+
+[[type.field]]
+offset = 0x0D
+name = "facing_angle"
+c_name = "unkD"
+c_type = "u8"
+rust_type = "u8"
+meaning = "The angle both facing tests allow, in degrees."
+confidence = "medium"
+evidence = "the angle argument of func_8080110C and func_8080118C"
+
+[[type.field]]
+offset = 0x0E
+name = "animation"
+c_name = "unkE"
+c_type = "u8"
+rust_type = "u8"
+meaning = "The animation the actor starts with the dialog; 0 for none."
+confidence = "medium"
+evidence = "subaddiedialog_entrypoint_8 starts it after the dialog is taken"
+
+[[type]]
+name = "FormDialog"
+module = "bt_game::actors::framework::kit::talk"
+kind = "struct"
+size = 0x8
+origin = ["include/su/baddiedialog.h:subaddiedialog_UnkStruct1"]
+source = "decomp"
+confidence = "medium"
+summary = "One row of a kind's table of texts by transformation (T6 of g3/talk_control.md): the forms the text is for, the dialog (negative: the actor resolves it by message 0xB8) and its role (1 first, 2 repeat, 3 other form). su/baddie/dialog.c subaddiedialog_entrypoint_8 and _9 read the rows."
+
+[[type.field]]
+offset = 0x00
+name = "transformations"
+c_name = "TransformationType"
+c_type = "u32"
+rust_type = "u32"
+meaning = "The transformations the text is for (a mask for the player's transformation test)."
+confidence = "medium"
+evidence = "passed to func_800F64A4 for each row"
+
+[[type.field]]
+offset = 0x04
+name = "dialog"
+c_name = "unk4"
+c_type = "s16"
+rust_type = "i16"
+meaning = "The dialog; a negative value is resolved by the actor (message 0xB8, func_808010C8)."
+confidence = "medium"
+evidence = "func_808010C8_subaddiedialog asks the actor for a negative one"
+
+[[type.field]]
+offset = 0x06
+name = "role"
+c_name = "unk6"
+c_type = "u8"
+rust_type = "DialogRole"
+meaning = "Which dialog of the approach the text is: 1 first, 2 repeat, 3 other form; also the variant sent with the resolve request."
+confidence = "medium"
+evidence = "compared with 1, 2 and 3 in subaddiedialog_entrypoint_8; returned by subaddiedialog_entrypoint_9"
+
+[[type.field]]
+offset = 0x07
+name = "padding"
+c_name = "unk7"
+c_type = "u8"
+rust_type = "u8"
+meaning = "Not read."
+confidence = "medium"
+evidence = "no reader in su/baddie/dialog.c"
+
+[[type]]
+name = "TalkClasses"
+module = "bt_game::actors::framework::kit::talk"
+kind = "flags"
+size = 0x4
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The word a talk test passes to the player (the flags argument of su/baddie/dialog.c's functions and of func_800F4B8C and func_800F4BB8): which classes of talk the player must allow. Its low three bits also choose the range test of func_80800000 (a sphere when any is set, else a cylinder of 150 above and below). The word passes through as it is (O5)."
