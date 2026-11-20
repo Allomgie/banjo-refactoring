@@ -20485,12 +20485,11 @@ summary = "Two vertical map probes for actors: cast a ray from pos+up to pos+dow
 confidence = "medium"
 evidence = "Both functions call func_800BEF00(from, to, hit, mask) (map line collision, core2/1E97EF0) with masks 0x20020 and 0x1F00 and return the hit Y. Callers: ch/floorbubbles.c (0 and 1), ch/toothyfish.c (0)."
 merge_with = []
-rust_notes = "fn probe_down(pos, up, down, mask: CollisionMask) -> Option<f32>; the two functions differ only by mask, so one function with CollisionMask::SOLID / ::WATER."
+rust_notes = "Ported: kit::probe::height_between (both entry points; GROUND and SURFACE filters)."
 asm_only = []
 open_questions = "Mask 0x1F00 is the material field of collision flags (1EA1DA0 surface-type mapping); calling it 'water' follows the callers (floor bubbles, toothy fish) and should be checked."
-status = "planned"
+status = "in_progress"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::actors::framework::kit::probe"
@@ -20597,7 +20596,7 @@ summary = "Custom hit volumes for actors: mark an actor as using model-based hit
 confidence = "medium"
 evidence = "func_800EC358/func_800EC75C (1EC4CC0), model collision func_800B1F8C/func_800B2824/func_800AE0B8 (1E8A670/1E8BFE0/1E875C0), actor model/anim func_80103AA0/func_801040A8/func_80103F38/func_80103DFC (1EDCA30), scratch cache func_80104124 (1EDD9C0) keyed by marker id and frame counter func_8001211C. Callers: core2/1EA6B20 (5), core2/1EDCA30 (0), core2/1EE27C0 (4), ch/anemone, octopus, statueboss, dragonbrothers, digger/boss."
 merge_with = []
-rust_notes = "Step K0-g3 ports subaddiecustomhits_entrypoint_0 and _1 as kit::custom_hits::use_custom_hits and custom_hits_table (spec search_links.toml). The hit test and the sphere queries (entry points 2 to 5) are K1 and the plan's rest."
+rust_notes = "All six functions ported: kit::custom_hits::{use_custom_hits, custom_hits_table, sphere_hits_model, misses_bounding_sphere, hit_sphere, target_sphere}."
 asm_only = []
 open_questions = "Could also live in subsystems::collision (hitboxes); decide together with Q-2."
 status = "in_progress"
@@ -20686,12 +20685,11 @@ summary = "Actor search over the actor array: nearest actor of a kind to a point
 confidence = "high"
 evidence = "Iterates with func_801067C4/func_8010682C (actor array iterators, 1EDFED0); kind = actor bitfield unk6C_9, dead = unk64_17; marker id (+0x12 >> 1); unique id (+0x6C >> 21); cube grid func_800BE3F8 + func_800E9E88/E9EB4 (1E96E60/1EC2FD0), scratch list func_8010413C. Used by ~120 ch/bs overlays (bs/ride, bs/splitup and most bosses/minigames)."
 merge_with = []
-rust_notes = "Iterator adaptors on the actor array: world.actors().of_kind(k).alive().nearest_to(p). The fixed-size output arrays (param_1, max N) become Vec or iterators; the scratch-list return of entrypoint_13 becomes a Vec. Part of the perception queries of Q-6."
+rust_notes = "Ported: bt_game_core::actors::framework::kit::find (14 functions; the output lists are Vecs, the static list of entry point 13 is the returned Vec). The cube block is kit::find::markers_in_cube."
 asm_only = []
 open_questions = "Q-6: together with core2/1EE5DF0 and 1EE27C0 these queries are the 'ai/perception' layer; if an actors::framework::ai module is created, find.c belongs there."
-status = "planned"
+status = "in_progress"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::actors::framework::kit::find"
@@ -20792,7 +20790,7 @@ summary = "Weak actor links: a {marker pointer, marker id} pair that can be clea
 confidence = "high"
 evidence = "Marker id = (u16 at marker+0x12) >> 1, dead bit unk64_17 via func_80106790 (marker -> actor, 1EDFED0); re-resolve with _subaddiefind_entrypoint_8(id). Callers: ch/appearfx, evilspirit, fire/fx, flamer, freezy, mrsicecube, sabreman, canarymarycage, potogoldgame, fantasy/eyeball, digger/groundgen ... and su/baddie/item."
 merge_with = []
-rust_notes = "Step K0-g3 ports subaddielink_entrypoint_0 and _2 as TrackedActor::clear and TrackedActor::validate (kit/link.rs; spec search_links.toml). Entry points 1, 3, 4 and 5 are K1 and the plan's rest. validate panics with a unique message where the marker's actor index lies outside the array (glitch candidate)."
+rust_notes = "All six functions ported: kit::link::TrackedActor (clear, track, validate, rebind, actor, copy_to)."
 asm_only = []
 open_questions = ""
 status = "in_progress"
@@ -20814,12 +20812,11 @@ summary = "Map-marker search: collect up to 40 level-setup markers near a positi
 confidence = "medium"
 evidence = "_gccubesearch_entrypoint_9(pos, buffer, 40) (cube search, gc/cubesearch.c), _gspropmarker_entrypoint_3 (marker radius/scale, gs/propmarker.c), type = u16 at +6 >> 7, yaw = word at +0xC >> 23, position func_800EE88C (s16 -> f32). Callers: su/bgame (10) and many bosses/minigames (klungo, weldarboss, statueboss, waspnestgame, kingjinjo, honeyb ...)."
 merge_with = []
-rust_notes = "world.markers_near(pos).filter(|m| m.kind == k).take(40) returning MarkerInfo { pos, kind, yaw, radius }. Overlaps with world::spatial (cube grid, Q-1)."
+rust_notes = "Ported: kit::marker::{props_of_id, props_of_id_and_selector}; the module keeps the mapping's name (Q-g3-27: node_props proposed)."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "in_progress"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::actors::framework::kit::marker"
@@ -20904,12 +20901,11 @@ summary = "Map-section awareness for actors: when the actor's map section is not
 confidence = "medium"
 evidence = "_gcmapsects_entrypoint_4/5/25 (map sections overlay gc/mapsects.c), func_800BF704 (map model, 1E97EF0), func_8010A570/A590/A624/A63C (1EE27C0 actor flag helpers), func_8010381C (1EDCA30), surface alignment func_800F1B78, func_801045AC (1EDDC40), _subaddiefade_entrypoint_2 (fade in). Callers: water-world actors (ch/lagoon/*, mermaidstatue, poolkids, octopus, tiptup, toothyfish, transparentfish), ch/warppad, glowbo, beehive, nests, shockjump, su/coaster."
 merge_with = []
-rust_notes = "actor.section_gate(SectionId, GateFlags) with bitflags for the 1/2/4/8/0x10 options."
+rust_notes = "Ported: kit::section::{follow_section, section_of, probe_section_floor}; follow_section releases resources through the ported resources::release_resources (func_8010381C; the bridge call is switched, D-4a-5)."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "in_progress"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::actors::framework::kit::section"
@@ -21101,12 +21097,11 @@ summary = "Chase token: once per frame it finds the nearest 'chasing' actor to t
 confidence = "high"
 evidence = "Frame cache D_808001D0 {frame, marker} refreshed when func_8001211C (frame counter) changes; player position func_8010D254 (1EE5DF0); cube cells func_800BE444 + func_800E9E88/E9EB4; actor bits at +0x64 (chasing set, dead clear); func_800EEB40 distance. Callers: ch/bad/jinjo, bad/beehive, crystalbaddie, flowerbaddie, newshovel, phlegm, seaweedbaddy, su/coaster (+fly)."
 merge_with = []
-rust_notes = "A per-frame resource ChaseArbiter { frame, chaser: Option<ActorHandle> } computed lazily; deterministic tie-breaking by iteration order must be kept."
+rust_notes = "Ported: kit::chase::{nearest_chaser, may_chase, find_nearest_chaser}; ChaseCache::default is the original's initial value (frame -1)."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "in_progress"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::actors::framework::kit::chase"

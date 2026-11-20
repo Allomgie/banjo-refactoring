@@ -8,8 +8,9 @@
 //! (`subaddielink_entrypoint_0`) and [`TrackedActor::validate`]
 //! (`subaddielink_entrypoint_2`). **Step K1 ports** [`TrackedActor::track`]
 //! (`subaddielink_entrypoint_1`) and [`TrackedActor::actor`]
-//! (`subaddielink_entrypoint_4`); `rebind` and `copy_to` (entry points 3 and
-//! 5) are the plan's rest.
+//! (`subaddielink_entrypoint_4`). **The rest ports** [`TrackedActor::rebind`]
+//! (`subaddielink_entrypoint_3`) and [`TrackedActor::copy_to`]
+//! (`subaddielink_entrypoint_5`).
 //!
 //! **Equivalence decisions.**
 //!
@@ -28,6 +29,7 @@
 //!   play.
 
 use crate::actors::framework::array::ActorIndex;
+use crate::actors::framework::kit::find::actor_by_marker_number;
 use crate::actors::framework::markers::MarkerId;
 use crate::actors::framework::world::Framework;
 
@@ -51,16 +53,6 @@ impl TrackedActor {
         self.marker = None;
     }
 
-    /// Whether the link still holds the actor it was made for: a marker is
-    /// held, the marker still has the running number the link stored, and
-    /// its actor is not marked for deletion. Otherwise the link is cleared
-    /// (when it held a marker) and the answer is false.
-    ///
-    /// # Panics
-    ///
-    /// If the marker's number matches and the actor array does not exist or
-    /// does not hold the index the marker stores (a glitch candidate, see
-    /// the module's documentation).
     /// Tracks the actor of a marker: the marker and its running number (the
     /// marker's stamp without its lowest bit); no marker clears the link.
     #[doc(alias = "subaddielink_entrypoint_1")]
@@ -90,6 +82,16 @@ impl TrackedActor {
         Some(framework.actors.of_marker(&framework.markers, marker))
     }
 
+    /// Whether the link still holds the actor it was made for: a marker is
+    /// held, the marker still has the running number the link stored, and
+    /// its actor is not marked for deletion. Otherwise the link is cleared
+    /// (when it held a marker) and the answer is false.
+    ///
+    /// # Panics
+    ///
+    /// If the marker's number matches and the actor array does not exist or
+    /// does not hold the index the marker stores (a glitch candidate, see
+    /// the module's documentation).
     #[doc(alias = "subaddielink_entrypoint_2")]
     pub fn validate(&mut self, framework: &Framework) -> bool {
         let Some(marker) = self.marker else {
@@ -108,6 +110,32 @@ impl TrackedActor {
         }
         self.clear();
         false
+    }
+
+    /// Finds the marker again from the stored number, after the marker was
+    /// lost: the marker is cleared first, then (for a number other than 0)
+    /// the live actor whose marker has that number gives its marker
+    /// ([`actor_by_marker_number`]; the number stays). Whether the link has a
+    /// marker now.
+    ///
+    /// # Panics
+    ///
+    /// As [`actor_by_marker_number`].
+    #[doc(alias = "subaddielink_entrypoint_3")]
+    pub fn rebind(&mut self, framework: &Framework) -> bool {
+        self.marker = None;
+        if self.number != 0
+            && let Some(actor) = actor_by_marker_number(framework, self.number)
+        {
+            self.marker = framework.actors.get(actor).marker;
+        }
+        self.marker.is_some()
+    }
+
+    /// Copies the link into another.
+    #[doc(alias = "subaddielink_entrypoint_5")]
+    pub fn copy_to(&self, other: &mut TrackedActor) {
+        *other = *self;
     }
 }
 

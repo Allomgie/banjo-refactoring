@@ -1,0 +1,126 @@
+# Harness specification for bt_game_core::actors::framework::kit::marker
+# (docs/VERIFICATION.md §4): subaddiemarker_entrypoint_0 and _1 of
+# su/baddie/marker.c (g3/search_links.md, row C18).
+#
+# The two entry points ask the cube grid's node-prop search
+# (_gccubesearch_entrypoint_9, a stub: it returns how many it found, at most 40, and
+# the test sets the count) for the node props with an id; the search fills the
+# overlay's static array B_808001E0_subaddiemarker (40 pointers), which is a state
+# block here whose pointers lead to node props the generator makes (the stub does
+# not write it). Each found node gives a record of 0x18 bytes: the position (func_800EE88C
+# widens the three halfwords), the selector (the shape's bits 15 to 7), the yaw (the
+# parameter's high nine bits as a float) and the scale (gspropmarker_entrypoint_3 of the
+# overlay gspropmarker, real: the parameter's low part over 100, 1.0 for 0).
+# The first and the last parameter of entry point 0 and the first of entry point 1
+# are not read. The output is an array of bytes: records past the count are untouched.
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+
+module = "bt_game_core::actors::framework::kit::marker"
+tu = "overlays/su/baddie/marker.c"
+overlays = ["subaddiemarker", "gspropmarker"]
+verification = "snapshot"
+callees = "tu"
+cases = 500
+
+# ---- layouts ----
+
+# A node prop (0x14 bytes): the position, the shape (the selector in bits 15..7) and
+# the parameter word.
+[[layout]]
+name = "NodeProp"
+size = 0x14
+fields = [
+  { offset = 0x0, type = "i16[3]", name = "position", special = [0, 1, -1, 32767, -32768] },
+  { offset = 0x6, type = "u16", name = "shape", special = [0, 0x80, 0x100, 0xFF80, 0x7F, 0xFFFF] },
+  { offset = 0xC, type = "u32", name = "parameter", special = [0, 1, 0x7FFFFF, 0x800000, 0xFFFFFFFF, 0x80000000, 100, 12345] },
+]
+
+# B_808001E0_subaddiemarker: the 40 pointers the search fills.
+[[layout]]
+name = "NodeList"
+size = 0xA0
+fields = [
+  { offset = 0x0, type = "ptr", name = "node_0", points_to = "NodeProp" },
+  { offset = 0x4, type = "ptr", name = "node_1", points_to = "NodeProp" },
+  { offset = 0x8, type = "ptr", name = "node_2", points_to = "NodeProp" },
+  { offset = 0xC, type = "ptr", name = "node_3", points_to = "NodeProp" },
+  { offset = 0x10, type = "ptr", name = "node_4", points_to = "NodeProp" },
+  { offset = 0x14, type = "ptr", name = "node_5", points_to = "NodeProp" },
+  { offset = 0x18, type = "ptr", name = "node_6", points_to = "NodeProp" },
+  { offset = 0x1C, type = "ptr", name = "node_7", points_to = "NodeProp" },
+  { offset = 0x20, type = "ptr", name = "node_8", points_to = "NodeProp" },
+  { offset = 0x24, type = "ptr", name = "node_9", points_to = "NodeProp" },
+  { offset = 0x28, type = "ptr", name = "node_10", points_to = "NodeProp" },
+  { offset = 0x2C, type = "ptr", name = "node_11", points_to = "NodeProp" },
+  { offset = 0x30, type = "ptr", name = "node_12", points_to = "NodeProp" },
+  { offset = 0x34, type = "ptr", name = "node_13", points_to = "NodeProp" },
+  { offset = 0x38, type = "ptr", name = "node_14", points_to = "NodeProp" },
+  { offset = 0x3C, type = "ptr", name = "node_15", points_to = "NodeProp" },
+  { offset = 0x40, type = "ptr", name = "node_16", points_to = "NodeProp" },
+  { offset = 0x44, type = "ptr", name = "node_17", points_to = "NodeProp" },
+  { offset = 0x48, type = "ptr", name = "node_18", points_to = "NodeProp" },
+  { offset = 0x4C, type = "ptr", name = "node_19", points_to = "NodeProp" },
+  { offset = 0x50, type = "ptr", name = "node_20", points_to = "NodeProp" },
+  { offset = 0x54, type = "ptr", name = "node_21", points_to = "NodeProp" },
+  { offset = 0x58, type = "ptr", name = "node_22", points_to = "NodeProp" },
+  { offset = 0x5C, type = "ptr", name = "node_23", points_to = "NodeProp" },
+  { offset = 0x60, type = "ptr", name = "node_24", points_to = "NodeProp" },
+  { offset = 0x64, type = "ptr", name = "node_25", points_to = "NodeProp" },
+  { offset = 0x68, type = "ptr", name = "node_26", points_to = "NodeProp" },
+  { offset = 0x6C, type = "ptr", name = "node_27", points_to = "NodeProp" },
+  { offset = 0x70, type = "ptr", name = "node_28", points_to = "NodeProp" },
+  { offset = 0x74, type = "ptr", name = "node_29", points_to = "NodeProp" },
+  { offset = 0x78, type = "ptr", name = "node_30", points_to = "NodeProp" },
+  { offset = 0x7C, type = "ptr", name = "node_31", points_to = "NodeProp" },
+  { offset = 0x80, type = "ptr", name = "node_32", points_to = "NodeProp" },
+  { offset = 0x84, type = "ptr", name = "node_33", points_to = "NodeProp" },
+  { offset = 0x88, type = "ptr", name = "node_34", points_to = "NodeProp" },
+  { offset = 0x8C, type = "ptr", name = "node_35", points_to = "NodeProp" },
+  { offset = 0x90, type = "ptr", name = "node_36", points_to = "NodeProp" },
+  { offset = 0x94, type = "ptr", name = "node_37", points_to = "NodeProp" },
+  { offset = 0x98, type = "ptr", name = "node_38", points_to = "NodeProp" },
+  { offset = 0x9C, type = "ptr", name = "node_39", points_to = "NodeProp" },
+]
+
+# ---- state ----
+
+[[state]]
+name = "nodes"
+global = "B_808001E0_subaddiemarker"
+layout = "NodeList"
+
+# ---- functions ----
+
+# The node props of an id, their records into the output; returns how many.
+[[function]]
+original = "subaddiemarker_entrypoint_0"
+rust = "props_of_id"
+returns = "i32"
+allow = ["gspropmarker:gspropmarker_entrypoint_3", "func_800EE88C"]
+inputs = [
+  { name = "unused_actor", type = "i32" },
+  { name = "id", type = "i32", range = [0.0, 4095.0], special = [0, 1, 0x7FF] },
+  { name = "out", type = "u8[960]" },
+  { name = "unused_count", type = "i32" },
+]
+stubs = [
+  { callee = "_gccubesearch_entrypoint_9", args = ["i32", "ptr", "i32"], returns = "i32" },
+]
+
+# As entry point 0, only the node props of the selector.
+[[function]]
+original = "subaddiemarker_entrypoint_1"
+rust = "props_of_id_and_selector"
+returns = "i32"
+allow = ["gspropmarker:gspropmarker_entrypoint_3", "func_800EE88C"]
+inputs = [
+  { name = "unused_actor", type = "i32" },
+  { name = "id", type = "i32", range = [0.0, 4095.0], special = [0, 1, 0x7FF] },
+  { name = "selector", type = "i32", range = [0.0, 511.0], special = [0, 1, 2, 511] },
+  { name = "out", type = "u8[960]" },
+]
+stubs = [
+  { callee = "_gccubesearch_entrypoint_9", args = ["i32", "ptr", "i32"], returns = "i32" },
+]
+

@@ -20124,7 +20124,7 @@ globals = ["src/overlays/su/chase.c:D_808001D0_suchase"]
 source = "decomp"
 confidence = "medium"
 summary = "The nearest chaser of one frame: the frame the search ran in and the chaser it found."
-fields_note = "Default is provisional: the original's initial frame number is overlay data not read by step K0-D."
+fields_note = "Default is the original's start value (frame -1, no chaser), set by the search_links rest (kit::chase)."
 
 [[type]]
 name = "TrackedActor"
@@ -21031,3 +21031,66 @@ origin = []
 source = "decomp"
 confidence = "medium"
 summary = "What the dialog box asks of its speaker in this frame, given to a part whose actor's model is the speaker: the expression plus one (0 for none; func_800D52A4) and whether a line started (func_800D5298). The original asks the dialog in the middle of the part's update; the port's update asks first and passes the answers to the part."
+
+# Step "4a rest search_links" (w6): the types of the plan's find, marker, section
+# and probe modules (g3/search_links.md T1, T4, T5, T6).
+
+[[type]]
+name = "Nearest"
+module = "bt_game::actors::framework::kit::find"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "A nearest-actor search's answer: the actor found (none for no find) and its distance (the root of the best squared distance, 0 without a find, for the search to a point; the distance itself, 1e10 without a find, for the search to an actor). The original returns the actor and writes the distance through an optional pointer."
+
+[[type]]
+name = "FoundProp"
+module = "bt_game::actors::framework::kit::marker"
+kind = "struct"
+size = 0x18
+origin = ["src/overlays/su/baddie/marker.c:MarkerSearchResult"]
+source = "decomp"
+confidence = "medium"
+summary = "One node prop a search of su/baddie/marker.c found (the plan's N8: the original's 'markers' are node props): its position in whole units as floats, its selector (bits 15 to 7 of its shape halfword), its yaw (the high nine bits of its parameter word as a float) and the scale of the actor it spawns."
+
+[[type.field]]
+name = "position"
+offset = 0x0
+type = "Vec3"
+
+[[type.field]]
+name = "selector"
+offset = 0xC
+type = "i32"
+
+[[type.field]]
+name = "yaw"
+offset = 0x10
+type = "f32"
+
+[[type.field]]
+name = "scale"
+offset = 0x14
+type = "f32"
+
+[[type]]
+name = "SectionOptions"
+module = "bt_game::actors::framework::kit::section"
+kind = "struct"
+size = 0x4
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The options of su/baddie/sect.c's follow-the-section function, a bit set of the caller: 1 release the resources, 2 collision, 4 prop flag, 8 visibility, 0x10 fade in with the visibility."
+
+[[type]]
+name = "ProbeFilter"
+module = "bt_game::actors::framework::kit::probe"
+kind = "struct"
+size = 0x4
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The mask of triangle flags a vertical cast of su/baddie/3d.c ignores: GROUND (0x20020, entry point 0) and SURFACE (0x1F00, entry point 1)."

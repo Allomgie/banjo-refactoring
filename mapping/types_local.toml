@@ -4,7 +4,7 @@
 
 decomp_commit = "dd255b2831b7aa6bd8e6c6b88fedd2a8bf549462"
 definitions = 3515
-counts = { alias = 626, anonymous = 187, canonical = 340, cast_view = 19, kind_state = 7, layout = 3, local_data = 40, private = 2091, shared = 202 }
+counts = { alias = 625, anonymous = 187, canonical = 341, cast_view = 19, kind_state = 7, layout = 3, local_data = 40, private = 2091, shared = 202 }
 
 local = [
   { file = "include/bs.h", line = 6, name = "BsScriptType", kind = "enum", size = 0x4, class = "canonical", of = "StateScriptKind", module = "unknown", basis = "types.toml" },
@@ -3258,7 +3258,7 @@ local = [
   { file = "src/overlays/su/baddie/joy.c", line = 33, name = "JoyS", kind = "struct", size = 0x68, class = "shared", group = "joy.c:JoyS", module = "bt_game::actors::framework::kit::joy", basis = "same layout in 2 TUs" },
   { file = "src/overlays/su/baddie/link.c", line = 6, name = "BaddieLink1425", kind = "struct", size = 0x8, class = "private", module = "bt_game::actors::framework::kit::link", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/su/baddie/link.c", line = 10, name = "BaddieMarker1425", kind = "struct", size = 0x14, class = "private", module = "bt_game::actors::framework::kit::link", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/su/baddie/marker.c", line = 6, name = "MarkerSearchResult", kind = "struct", size = 0x18, class = "alias", of = "FoundMarker", module = "bt_game::actors::framework::kit::marker", basis = "types.toml" },
+  { file = "src/overlays/su/baddie/marker.c", line = 6, name = "MarkerSearchResult", kind = "struct", size = 0x18, class = "canonical", of = "FoundProp", module = "bt_game::actors::framework::kit::marker", basis = "types.toml" },
   { file = "src/overlays/su/baddie/palette.c", line = 5, name = "BaddiePalette", kind = "struct", size = 0x810, class = "private", module = "bt_game::actors::framework::kit::palette", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/su/baddie/palette.c", line = 16, name = "PalS", kind = "struct", size = 0x10, class = "private", module = "bt_game::actors::framework::kit::palette", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/su/baddie/routeDll.c", line = 5, name = "RouteAllocation", kind = "struct", size = 0x4, class = "private", module = "bt_game::actors::framework::kit::route", basis = "no evidence that it views a shared type" },

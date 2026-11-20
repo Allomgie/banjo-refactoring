@@ -1,0 +1,60 @@
+# Harness specification for bt_game_core::actors::framework::kit::probe
+# (docs/VERIFICATION.md §4): subaddie3d_entrypoint_0 and _1 of su/baddie/3d.c
+# (g3/search_links.md, row C24): a vertical cast from `up` above to `down` below a position
+# against the map's collision (func_800BEF00, a stub as in
+# rotation_flags_floor_probe.toml: it hands out a hit or NULL, writes the hit point
+# into the end of the cast and the normal), with the mask of entry point 0 (0x20020, ground)
+# or 1 (0x1F00, surface). On a hit the height of the hit point is written to the
+# output and 1 returned; on a miss 0 and the output stays.
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+
+module = "bt_game_core::actors::framework::kit::probe"
+tu = "overlays/su/baddie/3d.c"
+overlay = "subaddie3d"
+verification = "snapshot"
+callees = "tu"
+cases = 500
+
+[[layout]]
+name = "Hit"
+size = 0x10
+fields = [
+  { offset = 0x8, type = "u32", name = "flags", special = [0, 2097152, 67108864, 69206016, 32768, 4294967295] },
+]
+# A floor record (0x2C bytes).
+
+[[function]]
+original = "subaddie3d_entrypoint_0"
+rust = "height_between (ground)"
+returns = "i32"
+allow = ["func_800EE7F8"]
+inputs = [
+  { name = "pos", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0] },
+  { name = "up", type = "f32", range = [-300.0, 300.0], special = [0.0, 100.0] },
+  { name = "down", type = "f32", range = [-300.0, 300.0], special = [0.0, -100.0] },
+  { name = "hit_y", type = "f32[1]", range = [-1000.0, 1000.0] },
+]
+stubs = [
+  { callee = "func_800BEF00", args = ["f32[3]", { inout = "f32[3]", range = [-70000.0, 70000.0], special = [0.0, 1.0e10, nan] }, { out = "f32[3]", range = [-1.5, 1.5], special = [0.0, 1.0, -1.0] }, "i32"], returns = "ptr", object = { type = "Hit*", nullable = true } },
+]
+b10 = "the cast's end points are the position's height plus the offsets: when the height is just above the smallest normal float and an offset is its negative within a few ulp, the sum is subnormal; the console flushes it to zero and the port keeps it (B-10, docs/DEVIATIONS.md section 5). Latent: a kind's offsets are whole constants (100, -300) and the position is a height the game has not left at about 1e-38."
+notes = "A vertical cast with the mask 0x20020."
+
+[[function]]
+original = "subaddie3d_entrypoint_1"
+rust = "height_between (surface)"
+returns = "i32"
+allow = ["func_800EE7F8"]
+inputs = [
+  { name = "pos", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0] },
+  { name = "up", type = "f32", range = [-300.0, 300.0], special = [0.0, 100.0] },
+  { name = "down", type = "f32", range = [-300.0, 300.0], special = [0.0, -100.0] },
+  { name = "hit_y", type = "f32[1]", range = [-1000.0, 1000.0] },
+]
+stubs = [
+  { callee = "func_800BEF00", args = ["f32[3]", { inout = "f32[3]", range = [-70000.0, 70000.0], special = [0.0, 1.0e10, nan] }, { out = "f32[3]", range = [-1.5, 1.5], special = [0.0, 1.0, -1.0] }, "i32"], returns = "ptr", object = { type = "Hit*", nullable = true } },
+]
+b10 = "the cast's end points are the position's height plus the offsets: when the height is just above the smallest normal float and an offset is its negative within a few ulp, the sum is subnormal; the console flushes it to zero and the port keeps it (B-10, docs/DEVIATIONS.md section 5). Latent: a kind's offsets are whole constants (100, -300) and the position is a height the game has not left at about 1e-38."
+notes = "A vertical cast with the mask 0x1f00."
+

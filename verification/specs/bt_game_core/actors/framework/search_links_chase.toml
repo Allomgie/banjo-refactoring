@@ -1,0 +1,402 @@
+# Harness specification for bt_game_core::actors::framework::kit::chase
+# (docs/VERIFICATION.md §4): the three functions of su/chase.c (g3/search_links.md,
+# rows C16 and C17): suchase_entrypoint_0 (the nearest chaser, refreshed once a
+# frame), suchase_entrypoint_1 (may an actor chase) and func_808000A8_suchase (the
+# search itself).
+#
+# The cache D_808001D0_suchase (frame, marker) is a state block; the frame
+# counter (func_8001211C) and the player sense's position (func_8010D254, the block
+# at D_80136F50) run for real; the cubes of the cube grid come from func_800BE444
+# (a stub: the NULL-terminated list of cubes the test builds, as func_800BE3F8
+# in search_links_find.toml), their ranges of props from func_800E9E88 and
+# func_800E9EB4 and the actors of the props' markers from func_80106790 (real).
+#
+# Domains: the sense's position is whole units; the cache's frame equals the frame
+# counter in a third of the cases (the frame's special value), the chaser of the
+# cache is one of the case's markers or none; a prop that is a marker's has a marker
+# and the has-actor bit and an actor of the vector in the cases that matter;
+# the pool never leaves a range with a count and no start ([A], props.toml).
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+
+module = "bt_game_core::actors::framework::kit::chase"
+tu = "overlays/su/chase.c"
+overlay = "suchase"
+verification = "snapshot"
+callees = "tu"
+cases = 500
+
+# ---- layouts ----
+
+# D_80136EE0: the pointer to the actor vector (core2/vector.c).
+[[layout]]
+name = "ActorArray"
+size = 0x4
+fields = [
+  { offset = 0x0, type = "ptr", name = "vector" },
+]
+
+# The vector with room for 22 actors. The fields of an actor the functions read
+# or write, repeated for each of the 22 (offsets from the actor's start).
+[[layout]]
+name = "ActorVector"
+size = 0xD80
+fields = [
+  { offset = 0x0, type = "u32", name = "element_size", range = [156.0, 156.0] },
+  { offset = 0x4, type = "ptr", name = "begin" },
+  { offset = 0x8, type = "ptr", name = "end" },
+  { offset = 0xC, type = "ptr", name = "mem_end" },
+  { offset = 0x10, type = "ptr", name = "marker_0" },
+  { offset = 0x14, type = "f32[3]", name = "position_0", range = [-100.0, 100.0] },
+  { offset = 0x4C, type = "ptr", name = "target_0" },
+  { offset = 0x74, type = "u32", name = "lifecycle_0" },
+  { offset = 0x7C, type = "u32", name = "ids_0" },
+  { offset = 0x80, type = "u32", name = "territory_0" },
+  { offset = 0x84, type = "u32", name = "behaviour_0" },
+  { offset = 0xAC, type = "ptr", name = "marker_1" },
+  { offset = 0xB0, type = "f32[3]", name = "position_1", range = [-100.0, 100.0] },
+  { offset = 0xE8, type = "ptr", name = "target_1" },
+  { offset = 0x110, type = "u32", name = "lifecycle_1" },
+  { offset = 0x118, type = "u32", name = "ids_1" },
+  { offset = 0x11C, type = "u32", name = "territory_1" },
+  { offset = 0x120, type = "u32", name = "behaviour_1" },
+  { offset = 0x148, type = "ptr", name = "marker_2" },
+  { offset = 0x14C, type = "f32[3]", name = "position_2", range = [-100.0, 100.0] },
+  { offset = 0x184, type = "ptr", name = "target_2" },
+  { offset = 0x1AC, type = "u32", name = "lifecycle_2" },
+  { offset = 0x1B4, type = "u32", name = "ids_2" },
+  { offset = 0x1B8, type = "u32", name = "territory_2" },
+  { offset = 0x1BC, type = "u32", name = "behaviour_2" },
+  { offset = 0x1E4, type = "ptr", name = "marker_3" },
+  { offset = 0x1E8, type = "f32[3]", name = "position_3", range = [-100.0, 100.0] },
+  { offset = 0x220, type = "ptr", name = "target_3" },
+  { offset = 0x248, type = "u32", name = "lifecycle_3" },
+  { offset = 0x250, type = "u32", name = "ids_3" },
+  { offset = 0x254, type = "u32", name = "territory_3" },
+  { offset = 0x258, type = "u32", name = "behaviour_3" },
+  { offset = 0x280, type = "ptr", name = "marker_4" },
+  { offset = 0x284, type = "f32[3]", name = "position_4", range = [-100.0, 100.0] },
+  { offset = 0x2BC, type = "ptr", name = "target_4" },
+  { offset = 0x2E4, type = "u32", name = "lifecycle_4" },
+  { offset = 0x2EC, type = "u32", name = "ids_4" },
+  { offset = 0x2F0, type = "u32", name = "territory_4" },
+  { offset = 0x2F4, type = "u32", name = "behaviour_4" },
+  { offset = 0x31C, type = "ptr", name = "marker_5" },
+  { offset = 0x320, type = "f32[3]", name = "position_5", range = [-100.0, 100.0] },
+  { offset = 0x358, type = "ptr", name = "target_5" },
+  { offset = 0x380, type = "u32", name = "lifecycle_5" },
+  { offset = 0x388, type = "u32", name = "ids_5" },
+  { offset = 0x38C, type = "u32", name = "territory_5" },
+  { offset = 0x390, type = "u32", name = "behaviour_5" },
+  { offset = 0x3B8, type = "ptr", name = "marker_6" },
+  { offset = 0x3BC, type = "f32[3]", name = "position_6", range = [-100.0, 100.0] },
+  { offset = 0x3F4, type = "ptr", name = "target_6" },
+  { offset = 0x41C, type = "u32", name = "lifecycle_6" },
+  { offset = 0x424, type = "u32", name = "ids_6" },
+  { offset = 0x428, type = "u32", name = "territory_6" },
+  { offset = 0x42C, type = "u32", name = "behaviour_6" },
+  { offset = 0x454, type = "ptr", name = "marker_7" },
+  { offset = 0x458, type = "f32[3]", name = "position_7", range = [-100.0, 100.0] },
+  { offset = 0x490, type = "ptr", name = "target_7" },
+  { offset = 0x4B8, type = "u32", name = "lifecycle_7" },
+  { offset = 0x4C0, type = "u32", name = "ids_7" },
+  { offset = 0x4C4, type = "u32", name = "territory_7" },
+  { offset = 0x4C8, type = "u32", name = "behaviour_7" },
+  { offset = 0x4F0, type = "ptr", name = "marker_8" },
+  { offset = 0x4F4, type = "f32[3]", name = "position_8", range = [-100.0, 100.0] },
+  { offset = 0x52C, type = "ptr", name = "target_8" },
+  { offset = 0x554, type = "u32", name = "lifecycle_8" },
+  { offset = 0x55C, type = "u32", name = "ids_8" },
+  { offset = 0x560, type = "u32", name = "territory_8" },
+  { offset = 0x564, type = "u32", name = "behaviour_8" },
+  { offset = 0x58C, type = "ptr", name = "marker_9" },
+  { offset = 0x590, type = "f32[3]", name = "position_9", range = [-100.0, 100.0] },
+  { offset = 0x5C8, type = "ptr", name = "target_9" },
+  { offset = 0x5F0, type = "u32", name = "lifecycle_9" },
+  { offset = 0x5F8, type = "u32", name = "ids_9" },
+  { offset = 0x5FC, type = "u32", name = "territory_9" },
+  { offset = 0x600, type = "u32", name = "behaviour_9" },
+  { offset = 0x628, type = "ptr", name = "marker_10" },
+  { offset = 0x62C, type = "f32[3]", name = "position_10", range = [-100.0, 100.0] },
+  { offset = 0x664, type = "ptr", name = "target_10" },
+  { offset = 0x68C, type = "u32", name = "lifecycle_10" },
+  { offset = 0x694, type = "u32", name = "ids_10" },
+  { offset = 0x698, type = "u32", name = "territory_10" },
+  { offset = 0x69C, type = "u32", name = "behaviour_10" },
+  { offset = 0x6C4, type = "ptr", name = "marker_11" },
+  { offset = 0x6C8, type = "f32[3]", name = "position_11", range = [-100.0, 100.0] },
+  { offset = 0x700, type = "ptr", name = "target_11" },
+  { offset = 0x728, type = "u32", name = "lifecycle_11" },
+  { offset = 0x730, type = "u32", name = "ids_11" },
+  { offset = 0x734, type = "u32", name = "territory_11" },
+  { offset = 0x738, type = "u32", name = "behaviour_11" },
+  { offset = 0x760, type = "ptr", name = "marker_12" },
+  { offset = 0x764, type = "f32[3]", name = "position_12", range = [-100.0, 100.0] },
+  { offset = 0x79C, type = "ptr", name = "target_12" },
+  { offset = 0x7C4, type = "u32", name = "lifecycle_12" },
+  { offset = 0x7CC, type = "u32", name = "ids_12" },
+  { offset = 0x7D0, type = "u32", name = "territory_12" },
+  { offset = 0x7D4, type = "u32", name = "behaviour_12" },
+  { offset = 0x7FC, type = "ptr", name = "marker_13" },
+  { offset = 0x800, type = "f32[3]", name = "position_13", range = [-100.0, 100.0] },
+  { offset = 0x838, type = "ptr", name = "target_13" },
+  { offset = 0x860, type = "u32", name = "lifecycle_13" },
+  { offset = 0x868, type = "u32", name = "ids_13" },
+  { offset = 0x86C, type = "u32", name = "territory_13" },
+  { offset = 0x870, type = "u32", name = "behaviour_13" },
+  { offset = 0x898, type = "ptr", name = "marker_14" },
+  { offset = 0x89C, type = "f32[3]", name = "position_14", range = [-100.0, 100.0] },
+  { offset = 0x8D4, type = "ptr", name = "target_14" },
+  { offset = 0x8FC, type = "u32", name = "lifecycle_14" },
+  { offset = 0x904, type = "u32", name = "ids_14" },
+  { offset = 0x908, type = "u32", name = "territory_14" },
+  { offset = 0x90C, type = "u32", name = "behaviour_14" },
+  { offset = 0x934, type = "ptr", name = "marker_15" },
+  { offset = 0x938, type = "f32[3]", name = "position_15", range = [-100.0, 100.0] },
+  { offset = 0x970, type = "ptr", name = "target_15" },
+  { offset = 0x998, type = "u32", name = "lifecycle_15" },
+  { offset = 0x9A0, type = "u32", name = "ids_15" },
+  { offset = 0x9A4, type = "u32", name = "territory_15" },
+  { offset = 0x9A8, type = "u32", name = "behaviour_15" },
+  { offset = 0x9D0, type = "ptr", name = "marker_16" },
+  { offset = 0x9D4, type = "f32[3]", name = "position_16", range = [-100.0, 100.0] },
+  { offset = 0xA0C, type = "ptr", name = "target_16" },
+  { offset = 0xA34, type = "u32", name = "lifecycle_16" },
+  { offset = 0xA3C, type = "u32", name = "ids_16" },
+  { offset = 0xA40, type = "u32", name = "territory_16" },
+  { offset = 0xA44, type = "u32", name = "behaviour_16" },
+  { offset = 0xA6C, type = "ptr", name = "marker_17" },
+  { offset = 0xA70, type = "f32[3]", name = "position_17", range = [-100.0, 100.0] },
+  { offset = 0xAA8, type = "ptr", name = "target_17" },
+  { offset = 0xAD0, type = "u32", name = "lifecycle_17" },
+  { offset = 0xAD8, type = "u32", name = "ids_17" },
+  { offset = 0xADC, type = "u32", name = "territory_17" },
+  { offset = 0xAE0, type = "u32", name = "behaviour_17" },
+  { offset = 0xB08, type = "ptr", name = "marker_18" },
+  { offset = 0xB0C, type = "f32[3]", name = "position_18", range = [-100.0, 100.0] },
+  { offset = 0xB44, type = "ptr", name = "target_18" },
+  { offset = 0xB6C, type = "u32", name = "lifecycle_18" },
+  { offset = 0xB74, type = "u32", name = "ids_18" },
+  { offset = 0xB78, type = "u32", name = "territory_18" },
+  { offset = 0xB7C, type = "u32", name = "behaviour_18" },
+  { offset = 0xBA4, type = "ptr", name = "marker_19" },
+  { offset = 0xBA8, type = "f32[3]", name = "position_19", range = [-100.0, 100.0] },
+  { offset = 0xBE0, type = "ptr", name = "target_19" },
+  { offset = 0xC08, type = "u32", name = "lifecycle_19" },
+  { offset = 0xC10, type = "u32", name = "ids_19" },
+  { offset = 0xC14, type = "u32", name = "territory_19" },
+  { offset = 0xC18, type = "u32", name = "behaviour_19" },
+  { offset = 0xC40, type = "ptr", name = "marker_20" },
+  { offset = 0xC44, type = "f32[3]", name = "position_20", range = [-100.0, 100.0] },
+  { offset = 0xC7C, type = "ptr", name = "target_20" },
+  { offset = 0xCA4, type = "u32", name = "lifecycle_20" },
+  { offset = 0xCAC, type = "u32", name = "ids_20" },
+  { offset = 0xCB0, type = "u32", name = "territory_20" },
+  { offset = 0xCB4, type = "u32", name = "behaviour_20" },
+  { offset = 0xCDC, type = "ptr", name = "marker_21" },
+  { offset = 0xCE0, type = "f32[3]", name = "position_21", range = [-100.0, 100.0] },
+  { offset = 0xD18, type = "ptr", name = "target_21" },
+  { offset = 0xD40, type = "u32", name = "lifecycle_21" },
+  { offset = 0xD48, type = "u32", name = "ids_21" },
+  { offset = 0xD4C, type = "u32", name = "territory_21" },
+  { offset = 0xD50, type = "u32", name = "behaviour_21" },
+]
+
+# A marker (core2/1EC4CC0.c): the running number in bits 15..1 of the halfword at
+# +0x12, bit 0 of the halfword at +0x18 (the marker belongs to an actor), and the
+# index of the marker's actor in bits 15..5 of the halfword at +0x1A.
+[[layout]]
+name = "Marker"
+size = 0x30
+fields = [
+  { offset = 0x12, type = "u16", name = "stamp", special = [0, 1, 0xFFFF, 0x7FFF, 0x8000] },
+  { offset = 0x18, type = "u16", name = "flags", special = [0, 1, 0xFFFF] },
+  { offset = 0x1A, type = "u16", name = "actor_slot" },
+]
+
+# D_80132DB4: the pointer to the pool of cube props (run pool of 12-byte
+# elements, a header of 4 bytes: the element size and the capacity).
+[[layout]]
+name = "PoolRef"
+size = 0x4
+fields = [
+  { offset = 0x0, type = "ptr", name = "pool", points_to = "PropPool" },
+]
+[[layout]]
+name = "PropPool"
+size = 136
+fields = [
+  { offset = 0x0, type = "i16", name = "element_size", range = [12.0, 12.0] },
+  { offset = 0x2, type = "i16", name = "capacity", range = [11.0, 11.0] },
+  { offset = 0x10, type = "ptr", name = "marker_1" },
+  { offset = 0x18, type = "u32", name = "flags_1" },
+  { offset = 0x1C, type = "ptr", name = "marker_2" },
+  { offset = 0x24, type = "u32", name = "flags_2" },
+  { offset = 0x28, type = "ptr", name = "marker_3" },
+  { offset = 0x30, type = "u32", name = "flags_3" },
+  { offset = 0x34, type = "ptr", name = "marker_4" },
+  { offset = 0x3C, type = "u32", name = "flags_4" },
+  { offset = 0x40, type = "ptr", name = "marker_5" },
+  { offset = 0x48, type = "u32", name = "flags_5" },
+  { offset = 0x4C, type = "ptr", name = "marker_6" },
+  { offset = 0x54, type = "u32", name = "flags_6" },
+  { offset = 0x58, type = "ptr", name = "marker_7" },
+  { offset = 0x60, type = "u32", name = "flags_7" },
+  { offset = 0x64, type = "ptr", name = "marker_8" },
+  { offset = 0x6C, type = "u32", name = "flags_8" },
+  { offset = 0x70, type = "ptr", name = "marker_9" },
+  { offset = 0x78, type = "u32", name = "flags_9" },
+  { offset = 0x7C, type = "ptr", name = "marker_10" },
+  { offset = 0x84, type = "u32", name = "flags_10" },
+]
+
+# The point of the cube search (a struct, so that the stub logs where it lies).
+[[layout]]
+name = "Point"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "f32[3]", name = "position", range = [-100.0, 100.0] },
+]
+
+# A cube: its prop range in the last two halfwords (the first element and the count).
+[[layout]]
+name = "Cube"
+size = 0x8
+fields = [
+  { offset = 0x4, type = "i16", name = "prop_start" },
+  { offset = 0x6, type = "i16", name = "prop_count" },
+]
+
+# What func_800BE3F8 hands out: the cubes, ended by NULL.
+[[layout]]
+name = "CubeList"
+size = 0x10
+fields = [
+  { offset = 0x0, type = "ptr", name = "cube_0" },
+  { offset = 0x4, type = "ptr", name = "cube_1" },
+  { offset = 0x8, type = "ptr", name = "cube_2" },
+  { offset = 0xC, type = "ptr", name = "cube_3" },
+]
+
+# D_80136D10: the static list of 30 actors func_8010413C hands out.
+[[layout]]
+name = "NearbyList"
+size = 0x78
+fields = [
+  { offset = 0x0, type = "ptr", name = "actor_0" },
+  { offset = 0x4, type = "ptr", name = "actor_1" },
+  { offset = 0x8, type = "ptr", name = "actor_2" },
+  { offset = 0xC, type = "ptr", name = "actor_3" },
+  { offset = 0x10, type = "ptr", name = "actor_4" },
+  { offset = 0x14, type = "ptr", name = "actor_5" },
+  { offset = 0x18, type = "ptr", name = "actor_6" },
+  { offset = 0x1C, type = "ptr", name = "actor_7" },
+  { offset = 0x20, type = "ptr", name = "actor_8" },
+  { offset = 0x24, type = "ptr", name = "actor_9" },
+  { offset = 0x28, type = "ptr", name = "actor_10" },
+  { offset = 0x2C, type = "ptr", name = "actor_11" },
+  { offset = 0x30, type = "ptr", name = "actor_12" },
+  { offset = 0x34, type = "ptr", name = "actor_13" },
+  { offset = 0x38, type = "ptr", name = "actor_14" },
+  { offset = 0x3C, type = "ptr", name = "actor_15" },
+  { offset = 0x40, type = "ptr", name = "actor_16" },
+  { offset = 0x44, type = "ptr", name = "actor_17" },
+  { offset = 0x48, type = "ptr", name = "actor_18" },
+  { offset = 0x4C, type = "ptr", name = "actor_19" },
+  { offset = 0x50, type = "ptr", name = "actor_20" },
+  { offset = 0x54, type = "ptr", name = "actor_21" },
+  { offset = 0x58, type = "ptr", name = "actor_22" },
+  { offset = 0x5C, type = "ptr", name = "actor_23" },
+  { offset = 0x60, type = "ptr", name = "actor_24" },
+  { offset = 0x64, type = "ptr", name = "actor_25" },
+  { offset = 0x68, type = "ptr", name = "actor_26" },
+  { offset = 0x6C, type = "ptr", name = "actor_27" },
+  { offset = 0x70, type = "ptr", name = "actor_28" },
+  { offset = 0x74, type = "ptr", name = "actor_29" },
+]
+
+# The cache of the nearest chaser (D_808001D0_suchase): the frame and the marker.
+[[layout]]
+name = "ChaseCache"
+size = 0x8
+fields = [
+  { offset = 0x0, type = "i32", name = "frame", special = [-1, 0, 1] },
+  { offset = 0x4, type = "ptr", name = "marker" },
+]
+
+# The block the player sense keeps (D_80136F50): the position first.
+[[layout]]
+name = "SenseBlock"
+size = 0x40
+fields = [
+  { offset = 0x0, type = "f32[3]", name = "position", range = [-100.0, 100.0] },
+]
+
+# An actor's first word (the marker), for entry point 1 (a pointer into the vector).
+# ---- state ----
+
+[[state]]
+name = "actor_array"
+global = "D_80136EE0"
+layout = "ActorArray"
+
+[[state]]
+name = "props"
+global = "D_80132DB4"
+layout = "PoolRef"
+
+[[state]]
+name = "chase_cache"
+global = "D_808001D0_suchase"
+layout = "ChaseCache"
+
+[[state]]
+name = "frame_counter"
+global = "D_800459C8"
+type = "i32"
+range = [0.0, 4095.0]
+special = [0, 1, 2, 3, 7]
+
+[[state]]
+name = "sense"
+global = "D_80136F50"
+layout = "SenseBlock"
+
+# ---- functions ----
+
+# The marker of the chaser nearest to the player, refreshed once a frame.
+[[function]]
+original = "suchase_entrypoint_0"
+rust = "nearest_chaser"
+returns = "ptr"
+allow = ["func_801067C4", "func_8010682C", "func_80106790", "vector_at", "vector_size", "func_800EEB40", "func_800E9E88", "func_800E9EB4", "func_800B42A0", "func_800B39D0", "func_8001211C", "func_8010D254", "func_800EE7F8"]
+stubs = [
+  { callee = "func_800BE444", args = ["f32[3]"], returns = "ptr" },
+]
+
+# Whether an actor may chase: nobody chases, or its marker is the chaser's.
+[[function]]
+original = "suchase_entrypoint_1"
+rust = "may_chase"
+returns = "i32"
+allow = ["func_801067C4", "func_8010682C", "func_80106790", "vector_at", "vector_size", "func_800EEB40", "func_800E9E88", "func_800E9EB4", "func_800B42A0", "func_800B39D0", "func_8001211C", "func_8010D254", "func_800EE7F8", "suchase_entrypoint_0", "func_808000A8_suchase"]
+inputs = [
+  { name = "actor", type = "ptr" },
+]
+stubs = [
+  { callee = "func_800BE444", args = ["f32[3]"], returns = "ptr" },
+]
+
+# The search: the chasing actor (bit 30, not bit 29) nearest to a point, in the cubes
+# around it and the one outside; the cache's marker is written on a find only.
+[[function]]
+original = "func_808000A8_suchase"
+rust = "find_nearest_chaser"
+allow = ["func_801067C4", "func_8010682C", "func_80106790", "vector_at", "vector_size", "func_800EEB40", "func_800E9E88", "func_800E9EB4", "func_800B42A0", "func_800B39D0", "func_8001211C", "func_8010D254", "func_800EE7F8"]
+inputs = [
+  { name = "cache", type = "ChaseCache*" },
+  { name = "pos", type = "Point*" },
+]
+stubs = [
+  { callee = "func_800BE444", args = ["Point*"], returns = "ptr" },
+]

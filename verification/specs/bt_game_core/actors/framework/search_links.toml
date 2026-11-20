@@ -7,6 +7,8 @@
 #
 #   subaddielink_entrypoint_0        TrackedActor::clear
 #   subaddielink_entrypoint_2        TrackedActor::validate
+#   (the rest also ports subaddielink_entrypoint_5, TrackedActor::copy_to, here, and
+#   subaddielink_entrypoint_3, TrackedActor::rebind, in search_links_link_rebind.toml)
 #   (zone and custom hits: search_links_zone.toml, search_links_custom_hits.toml)
 #
 # The three TUs are three overlays that all lie in one window at 0x80800000,
@@ -124,4 +126,13 @@ returns = "ptr"
 allow = ["func_80106790", "vector_at"]
 inputs = [
   { name = "link", type = "Link*" },
+]
+
+# subaddielink_entrypoint_5 (the rest): copies a link (both words) into another.
+[[function]]
+original = "subaddielink_entrypoint_5"
+rust = "TrackedActor::copy_to"
+inputs = [
+  { name = "src", type = "Link*" },
+  { name = "dst", type = "Link*" },
 ]
