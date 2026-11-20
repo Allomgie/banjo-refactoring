@@ -138,6 +138,24 @@ impl CubePropFlags {
         self.0 = (self.0 & 0xFF00) | u16::from(byte);
     }
 
+    /// The state of a prop that was just pushed into a cube's range
+    /// (`func_800E98C0`, `func_800E99E0`): bits 3 and 2 cleared, bit 4 (enabled)
+    /// set, and bit 0 as asked. A plain prop (`is_marker` false) also loses
+    /// its model bit and its frame (bits 15 to 11); bit 5 stays as the
+    /// element had it.
+    #[doc(alias = "func_800E98C0")]
+    #[doc(alias = "func_800E99E0")]
+    pub fn reset_for_new(&mut self, is_marker: bool) {
+        self.set_solid(false);
+        self.0 &= !(1 << 2);
+        self.set_enabled(true);
+        self.set_is_marker(is_marker);
+        if !is_marker {
+            self.set_is_model(false);
+            self.clear_frame();
+        }
+    }
+
     /// Sets the bits a marker's prop gets: the model bit and the phase (the
     /// low five bits of `phase`), with bits 15 to 11 and 5 cleared.
     pub fn set_for_marker(&mut self, is_model: bool, phase: i32) {
@@ -160,7 +178,36 @@ pub struct CubeProp {
     pub flags: CubePropFlags,
 }
 
+/// The size of a cube prop in bytes.
+const SIZE: usize = 0xC;
+
 impl CubeProp {
+    /// A cube prop from its 0xC bytes, big-endian as the original lays them
+    /// out (the only place with the prop's offsets, R-4.8).
+    pub fn from_bytes(bytes: &[u8; SIZE]) -> CubeProp {
+        let half = |at: usize| u16::from_be_bytes([bytes[at], bytes[at + 1]]);
+        CubeProp {
+            head: u32::from_be_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]),
+            position: ShortVec3 {
+                x: half(4) as i16,
+                y: half(6) as i16,
+                z: half(8) as i16,
+            },
+            flags: CubePropFlags(half(0xA)),
+        }
+    }
+
+    /// The prop's 0xC bytes ([`from_bytes`](Self::from_bytes) back).
+    pub fn to_bytes(&self) -> [u8; SIZE] {
+        let mut bytes = [0; SIZE];
+        bytes[0..4].copy_from_slice(&self.head.to_be_bytes());
+        bytes[4..6].copy_from_slice(&self.position.x.to_be_bytes());
+        bytes[6..8].copy_from_slice(&self.position.y.to_be_bytes());
+        bytes[8..0xA].copy_from_slice(&self.position.z.to_be_bytes());
+        bytes[0xA..0xC].copy_from_slice(&self.flags.0.to_be_bytes());
+        bytes
+    }
+
     /// The marker of a marker's prop: the slot plus one in the first word; 0
     /// for none.
     ///
@@ -332,5 +379,41 @@ mod tests {
         assert_eq!(prop.head, !(1u32 << 1));
         prop.set_sprite_mirrored(true);
         assert_eq!(prop.head, 0xFFFF_FFFF);
+    }
+
+    #[test]
+    fn a_cube_prop_is_its_twelve_bytes() {
+        let prop = CubeProp {
+            head: 0x1234_5678,
+            position: ShortVec3::new(-2, 3, -32768),
+            flags: CubePropFlags(0xA55B),
+        };
+        let bytes = prop.to_bytes();
+        assert_eq!(bytes[0..4], [0x12, 0x34, 0x56, 0x78]);
+        assert_eq!(bytes[4..6], [0xFF, 0xFE], "x, big-endian");
+        assert_eq!(bytes[6..8], [0x00, 0x03]);
+        assert_eq!(bytes[8..0xA], [0x80, 0x00]);
+        assert_eq!(bytes[0xA..0xC], [0xA5, 0x5B]);
+        assert_eq!(CubeProp::from_bytes(&bytes), prop);
+        assert_eq!(CubeProp::default().to_bytes(), [0; 0xC]);
+    }
+
+    #[test]
+    fn a_new_prop_is_enabled_and_not_solid() {
+        let mut flags = CubePropFlags(0xFFFF);
+        flags.reset_for_new(true);
+        assert_eq!(flags.0, !(1u16 << 3) & !(1 << 2), "a marker's prop");
+        let mut flags = CubePropFlags(0xFFFF);
+        flags.reset_for_new(false);
+        assert_eq!(
+            flags.0,
+            0x07FF & !(1 << 3) & !(1 << 2) & !1 & !(1 << 1),
+            "a plain prop also loses bit 0, the model bit and the frame; bit 5 stays"
+        );
+        let mut flags = CubePropFlags(0);
+        flags.reset_for_new(false);
+        assert_eq!(flags.0, 1 << 4);
+        flags.reset_for_new(true);
+        assert_eq!(flags.0, 1 << 4 | 1);
     }
 }

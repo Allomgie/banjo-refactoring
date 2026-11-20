@@ -21341,3 +21341,7 @@ rust_type = "f32"
 meaning = "Seconds since the exchange began; the update adds the frame's time step in every phase. Nothing reads it in this TU."
 confidence = "medium"
 evidence = "subaddieitem_entrypoint_3 adds func_800D8FF8; entry points 0 and 2 clear it"
+
+# No change to the catalogue: this unit adds no type and no field to an entry
+# (K0-D declared CubeProp, NodeProp, CubeProps and PropTables; this unit adds
+# methods and the byte codec of CubeProp only).

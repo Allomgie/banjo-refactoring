@@ -1,0 +1,449 @@
+# Harness specification for bt_game_core::actors::framework::props, the rest
+# part A (`props_core_a`): the first half of core2/1EC2FD0.c (docs/VERIFICATION.md
+# section 4). The functions: the world objects' reset, forget, set-up,
+# tear-down and update (func_800E96E0, E9708, E9728, E9774, E97C0), the pushes
+# of a cube's props and nodes (E9804, E9898, E98C0, E99E0, E9A24), the removal
+# of a prop and of a node (E9AC0, E9B74). func_800E9CF4 (the re-pointing of the
+# markers, the second half's) runs for real: the pushes and the removal call it.
+#
+# The two prop arrays (D_80132DB0, D_80132DB4) are run pools on the served heap
+# (I11): each global is a block of one pointer to the pool's object, as in
+# props.toml. A pool is a case's object of 4 header bytes and 11 elements; the
+# oracle test (port_tests/tests/actors_framework_props_core_a.rs) draws the pool's
+# shape (the cube's range, the used and free elements, the markers of the
+# range's marker props, the grid with the cube in it, the stub values) and the
+# adapter reads it; the random bytes of this file are the elements' contents. The
+# layouts keep the free-run links forward, as the pool's own specification
+# (bt_core::collections) does.
+#
+# A cube is an object of four halfwords: the node range (start, count) and the
+# prop range (start, count). The grid D_80128410 holds the cube's address in its
+# first word, the cube count at +0x24 and the outside cube (D_80128444, +0x34): the
+# test makes the grid hold the call's cube only, so that func_800BE4C4 (which
+# re-points the markers of every cube of the grid when the array moved, X10 of the
+# plan) re-points this cube's markers for real.
+#
+# A prop of a marker holds the marker's address in its first word; the test makes
+# every marker prop of the range point at a marker object (layout PropMarker),
+# whose `prop` is the prop's address (the plan's assumption A of X10).
+
+module = "bt_game_core::actors::framework::props"
+tu = "core2/1EC2FD0.c"
+# The functions read and write the arrays' blocks, the cube's ranges and the
+# markers the props name: snapshot (R-6.5), confirmed.
+verification = "snapshot"
+# The TU's functions run for real; the pool functions and func_800BE4C4 are
+# allowed per function; the carry, draw-list and world-state calls are stubs.
+callees = "tu"
+cases = 400
+
+[heap]
+alloc = "heap_alloc"
+realloc = "heap_realloc"
+free = "heap_free"
+layouts = ["PropBlock18", "PropBlock19", "PropBlock20", "PropBlock21", "PropBlock22"]
+
+# ---- layouts ----
+
+# The array of cube props: 12-byte elements, 11 of them (a pool made for 10), the head included. The first word of an element 1 to 10 is a pointer field (a free run's link or a marker's address); the test writes the links.
+[[layout]]
+name = "PropPool"
+size = 136
+fields = [
+  { offset = 0x0, type = "i16", name = "element_size", range = [12.0, 12.0] },
+  { offset = 0x2, type = "i16", name = "capacity", range = [11.0, 11.0] },
+  { offset = 0x4, type = "i16", name = "next_0", range = [0.0, 10.0], special = [0] },
+  { offset = 0x6, type = "i16", name = "size_0", range = [0.0, 0.0] },
+  { offset = 0x10, type = "ptr", name = "head_1" },
+  { offset = 0x1c, type = "ptr", name = "head_2" },
+  { offset = 0x28, type = "ptr", name = "head_3" },
+  { offset = 0x34, type = "ptr", name = "head_4" },
+  { offset = 0x40, type = "ptr", name = "head_5" },
+  { offset = 0x4c, type = "ptr", name = "head_6" },
+  { offset = 0x58, type = "ptr", name = "head_7" },
+  { offset = 0x64, type = "ptr", name = "head_8" },
+  { offset = 0x70, type = "ptr", name = "head_9" },
+  { offset = 0x7c, type = "ptr", name = "head_10" },
+]
+
+# A grown array of cube props on the heap (18 elements): compared with its pointer fields as references.
+[[layout]]
+name = "PropBlock18"
+size = 220
+fields = [
+  { offset = 0x0, type = "i16", name = "element_size", range = [12.0, 12.0] },
+  { offset = 0x2, type = "i16", name = "capacity", range = [18.0, 18.0] },
+  { offset = 0x4, type = "i16", name = "next_0", range = [0.0, 10.0], special = [0] },
+  { offset = 0x6, type = "i16", name = "size_0", range = [0.0, 0.0] },
+  { offset = 0x10, type = "ptr", name = "head_1" },
+  { offset = 0x1c, type = "ptr", name = "head_2" },
+  { offset = 0x28, type = "ptr", name = "head_3" },
+  { offset = 0x34, type = "ptr", name = "head_4" },
+  { offset = 0x40, type = "ptr", name = "head_5" },
+  { offset = 0x4c, type = "ptr", name = "head_6" },
+  { offset = 0x58, type = "ptr", name = "head_7" },
+  { offset = 0x64, type = "ptr", name = "head_8" },
+  { offset = 0x70, type = "ptr", name = "head_9" },
+  { offset = 0x7c, type = "ptr", name = "head_10" },
+  { offset = 0x88, type = "ptr", name = "head_11" },
+  { offset = 0x94, type = "ptr", name = "head_12" },
+  { offset = 0xa0, type = "ptr", name = "head_13" },
+  { offset = 0xac, type = "ptr", name = "head_14" },
+  { offset = 0xb8, type = "ptr", name = "head_15" },
+  { offset = 0xc4, type = "ptr", name = "head_16" },
+  { offset = 0xd0, type = "ptr", name = "head_17" },
+]
+
+# A grown array of cube props on the heap (19 elements): compared with its pointer fields as references.
+[[layout]]
+name = "PropBlock19"
+size = 232
+fields = [
+  { offset = 0x0, type = "i16", name = "element_size", range = [12.0, 12.0] },
+  { offset = 0x2, type = "i16", name = "capacity", range = [19.0, 19.0] },
+  { offset = 0x4, type = "i16", name = "next_0", range = [0.0, 10.0], special = [0] },
+  { offset = 0x6, type = "i16", name = "size_0", range = [0.0, 0.0] },
+  { offset = 0x10, type = "ptr", name = "head_1" },
+  { offset = 0x1c, type = "ptr", name = "head_2" },
+  { offset = 0x28, type = "ptr", name = "head_3" },
+  { offset = 0x34, type = "ptr", name = "head_4" },
+  { offset = 0x40, type = "ptr", name = "head_5" },
+  { offset = 0x4c, type = "ptr", name = "head_6" },
+  { offset = 0x58, type = "ptr", name = "head_7" },
+  { offset = 0x64, type = "ptr", name = "head_8" },
+  { offset = 0x70, type = "ptr", name = "head_9" },
+  { offset = 0x7c, type = "ptr", name = "head_10" },
+  { offset = 0x88, type = "ptr", name = "head_11" },
+  { offset = 0x94, type = "ptr", name = "head_12" },
+  { offset = 0xa0, type = "ptr", name = "head_13" },
+  { offset = 0xac, type = "ptr", name = "head_14" },
+  { offset = 0xb8, type = "ptr", name = "head_15" },
+  { offset = 0xc4, type = "ptr", name = "head_16" },
+  { offset = 0xd0, type = "ptr", name = "head_17" },
+  { offset = 0xdc, type = "ptr", name = "head_18" },
+]
+
+# A grown array of cube props on the heap (20 elements): compared with its pointer fields as references.
+[[layout]]
+name = "PropBlock20"
+size = 244
+fields = [
+  { offset = 0x0, type = "i16", name = "element_size", range = [12.0, 12.0] },
+  { offset = 0x2, type = "i16", name = "capacity", range = [20.0, 20.0] },
+  { offset = 0x4, type = "i16", name = "next_0", range = [0.0, 10.0], special = [0] },
+  { offset = 0x6, type = "i16", name = "size_0", range = [0.0, 0.0] },
+  { offset = 0x10, type = "ptr", name = "head_1" },
+  { offset = 0x1c, type = "ptr", name = "head_2" },
+  { offset = 0x28, type = "ptr", name = "head_3" },
+  { offset = 0x34, type = "ptr", name = "head_4" },
+  { offset = 0x40, type = "ptr", name = "head_5" },
+  { offset = 0x4c, type = "ptr", name = "head_6" },
+  { offset = 0x58, type = "ptr", name = "head_7" },
+  { offset = 0x64, type = "ptr", name = "head_8" },
+  { offset = 0x70, type = "ptr", name = "head_9" },
+  { offset = 0x7c, type = "ptr", name = "head_10" },
+  { offset = 0x88, type = "ptr", name = "head_11" },
+  { offset = 0x94, type = "ptr", name = "head_12" },
+  { offset = 0xa0, type = "ptr", name = "head_13" },
+  { offset = 0xac, type = "ptr", name = "head_14" },
+  { offset = 0xb8, type = "ptr", name = "head_15" },
+  { offset = 0xc4, type = "ptr", name = "head_16" },
+  { offset = 0xd0, type = "ptr", name = "head_17" },
+  { offset = 0xdc, type = "ptr", name = "head_18" },
+  { offset = 0xe8, type = "ptr", name = "head_19" },
+]
+
+# A grown array of cube props on the heap (21 elements): compared with its pointer fields as references.
+[[layout]]
+name = "PropBlock21"
+size = 256
+fields = [
+  { offset = 0x0, type = "i16", name = "element_size", range = [12.0, 12.0] },
+  { offset = 0x2, type = "i16", name = "capacity", range = [21.0, 21.0] },
+  { offset = 0x4, type = "i16", name = "next_0", range = [0.0, 10.0], special = [0] },
+  { offset = 0x6, type = "i16", name = "size_0", range = [0.0, 0.0] },
+  { offset = 0x10, type = "ptr", name = "head_1" },
+  { offset = 0x1c, type = "ptr", name = "head_2" },
+  { offset = 0x28, type = "ptr", name = "head_3" },
+  { offset = 0x34, type = "ptr", name = "head_4" },
+  { offset = 0x40, type = "ptr", name = "head_5" },
+  { offset = 0x4c, type = "ptr", name = "head_6" },
+  { offset = 0x58, type = "ptr", name = "head_7" },
+  { offset = 0x64, type = "ptr", name = "head_8" },
+  { offset = 0x70, type = "ptr", name = "head_9" },
+  { offset = 0x7c, type = "ptr", name = "head_10" },
+  { offset = 0x88, type = "ptr", name = "head_11" },
+  { offset = 0x94, type = "ptr", name = "head_12" },
+  { offset = 0xa0, type = "ptr", name = "head_13" },
+  { offset = 0xac, type = "ptr", name = "head_14" },
+  { offset = 0xb8, type = "ptr", name = "head_15" },
+  { offset = 0xc4, type = "ptr", name = "head_16" },
+  { offset = 0xd0, type = "ptr", name = "head_17" },
+  { offset = 0xdc, type = "ptr", name = "head_18" },
+  { offset = 0xe8, type = "ptr", name = "head_19" },
+  { offset = 0xf4, type = "ptr", name = "head_20" },
+]
+
+# A grown array of cube props on the heap (22 elements): compared with its pointer fields as references.
+[[layout]]
+name = "PropBlock22"
+size = 268
+fields = [
+  { offset = 0x0, type = "i16", name = "element_size", range = [12.0, 12.0] },
+  { offset = 0x2, type = "i16", name = "capacity", range = [22.0, 22.0] },
+  { offset = 0x4, type = "i16", name = "next_0", range = [0.0, 10.0], special = [0] },
+  { offset = 0x6, type = "i16", name = "size_0", range = [0.0, 0.0] },
+  { offset = 0x10, type = "ptr", name = "head_1" },
+  { offset = 0x1c, type = "ptr", name = "head_2" },
+  { offset = 0x28, type = "ptr", name = "head_3" },
+  { offset = 0x34, type = "ptr", name = "head_4" },
+  { offset = 0x40, type = "ptr", name = "head_5" },
+  { offset = 0x4c, type = "ptr", name = "head_6" },
+  { offset = 0x58, type = "ptr", name = "head_7" },
+  { offset = 0x64, type = "ptr", name = "head_8" },
+  { offset = 0x70, type = "ptr", name = "head_9" },
+  { offset = 0x7c, type = "ptr", name = "head_10" },
+  { offset = 0x88, type = "ptr", name = "head_11" },
+  { offset = 0x94, type = "ptr", name = "head_12" },
+  { offset = 0xa0, type = "ptr", name = "head_13" },
+  { offset = 0xac, type = "ptr", name = "head_14" },
+  { offset = 0xb8, type = "ptr", name = "head_15" },
+  { offset = 0xc4, type = "ptr", name = "head_16" },
+  { offset = 0xd0, type = "ptr", name = "head_17" },
+  { offset = 0xdc, type = "ptr", name = "head_18" },
+  { offset = 0xe8, type = "ptr", name = "head_19" },
+  { offset = 0xf4, type = "ptr", name = "head_20" },
+  { offset = 0x100, type = "ptr", name = "head_21" },
+]
+
+# The array of node props: 0x14-byte elements, 11 of them.
+[[layout]]
+name = "NodePool"
+size = 224
+fields = [
+  { offset = 0x0, type = "i16", name = "element_size", range = [20.0, 20.0] },
+  { offset = 0x2, type = "i16", name = "capacity", range = [11.0, 11.0] },
+  { offset = 0x4, type = "i16", name = "next_0", range = [0.0, 10.0], special = [0] },
+  { offset = 0x6, type = "i16", name = "size_0", range = [0.0, 0.0] },
+  { offset = 0x18, type = "i16", name = "next_1", range = [2.0, 10.0], special = [0] },
+  { offset = 0x1a, type = "i16", name = "size_1", range = [1.0, 3.0], special = [1] },
+  { offset = 0x2c, type = "i16", name = "next_2", range = [3.0, 10.0], special = [0] },
+  { offset = 0x2e, type = "i16", name = "size_2", range = [1.0, 3.0], special = [1] },
+  { offset = 0x40, type = "i16", name = "next_3", range = [4.0, 10.0], special = [0] },
+  { offset = 0x42, type = "i16", name = "size_3", range = [1.0, 3.0], special = [1] },
+  { offset = 0x54, type = "i16", name = "next_4", range = [5.0, 10.0], special = [0] },
+  { offset = 0x56, type = "i16", name = "size_4", range = [1.0, 3.0], special = [1] },
+  { offset = 0x68, type = "i16", name = "next_5", range = [6.0, 10.0], special = [0] },
+  { offset = 0x6a, type = "i16", name = "size_5", range = [1.0, 3.0], special = [1] },
+  { offset = 0x7c, type = "i16", name = "next_6", range = [7.0, 10.0], special = [0] },
+  { offset = 0x7e, type = "i16", name = "size_6", range = [1.0, 3.0], special = [1] },
+  { offset = 0x90, type = "i16", name = "next_7", range = [8.0, 10.0], special = [0] },
+  { offset = 0x92, type = "i16", name = "size_7", range = [1.0, 3.0], special = [1] },
+  { offset = 0xa4, type = "i16", name = "next_8", range = [9.0, 10.0], special = [0] },
+  { offset = 0xa6, type = "i16", name = "size_8", range = [1.0, 3.0], special = [1] },
+  { offset = 0xb8, type = "i16", name = "next_9", range = [10.0, 10.0], special = [0] },
+  { offset = 0xba, type = "i16", name = "size_9", range = [1.0, 3.0], special = [1] },
+  { offset = 0xcc, type = "i16", name = "next_10", range = [0.0, 0.0] },
+  { offset = 0xce, type = "i16", name = "size_10", range = [1.0, 3.0], special = [1] },
+]
+
+# The variable that holds the cube props' pool pointer (D_80132DB4).
+[[layout]]
+name = "PropPoolRef"
+size = 0x4
+fields = [
+  { offset = 0x0, type = "ptr", name = "pool", points_to = "PropPool" },
+]
+
+# The variable that holds the node props' pool pointer (D_80132DB0).
+[[layout]]
+name = "NodePoolRef"
+size = 0x4
+fields = [
+  { offset = 0x0, type = "ptr", name = "pool", points_to = "NodePool" },
+]
+
+# A cube: the node range (start, count) and the prop range (start, count).
+[[layout]]
+name = "Cube"
+size = 0x8
+fields = [
+  { offset = 0x0, type = "i16", name = "node_start", range = [0.0, 10.0], special = [0, 1, 10] },
+  { offset = 0x2, type = "i16", name = "node_count", range = [0.0, 5.0], special = [0, 1, 5] },
+  { offset = 0x4, type = "i16", name = "prop_start", range = [0.0, 10.0], special = [0, 1, 10] },
+  { offset = 0x6, type = "i16", name = "prop_count", range = [0.0, 5.0], special = [0, 1, 5] },
+]
+
+# The cube grid D_80128410: the cubes' address (+0x00), the cube count (+0x24) and
+# the outside cube (D_80128444 is +0x34: an empty range). The count is 1 in the
+# test (the call's cube); the generated cases have none.
+[[layout]]
+name = "Grid"
+size = 0x3C
+fields = [
+  { offset = 0x0, type = "ptr", name = "cubes", points_to = "Cube" },
+  { offset = 0x24, type = "i32", name = "cube_count", range = [0.0, 0.0] },
+  { offset = 0x34, type = "i16", name = "outside_node_start", range = [0.0, 0.0] },
+  { offset = 0x36, type = "i16", name = "outside_node_count", range = [0.0, 0.0] },
+  { offset = 0x38, type = "i16", name = "outside_prop_start", range = [0.0, 0.0] },
+  { offset = 0x3A, type = "i16", name = "outside_prop_count", range = [0.0, 0.0] },
+]
+
+# A marker of the pool that a prop names (the test makes the prop's first word
+# point at one): only its prop pointer is read and written.
+[[layout]]
+name = "PropMarker"
+size = 0x30
+fields = [
+  { offset = 0x0, type = "ptr", name = "prop" },
+]
+
+# ---- state ----
+
+[[state]]
+name = "nodes"
+global = "D_80132DB0"
+layout = "NodePoolRef"
+
+[[state]]
+name = "props"
+global = "D_80132DB4"
+layout = "PropPoolRef"
+
+[[state]]
+name = "grid"
+global = "D_80128410"
+layout = "Grid"
+
+# The primary random stream (func_800E98C0's phase).
+[[state]]
+name = "primary.seed"
+global = "D_8012C7F0"
+type = "u32"
+special = [0, 1, 0xFFFFFFFF, 0x80000000]
+
+# ---- the world objects (core2/1EC2FD0.c, first functions) ----
+
+[[function]]
+original = "func_800E96E0"
+rust = "reset_world_objects"
+allow = ["func_800EBB6C"]
+stubs = [
+  { callee = "func_800EA3A0", args = [] },
+]
+notes = "The reset clears the carry slots (a stub: 4b's) and calls an empty function (func_800EBB6C, not ported)."
+
+[[function]]
+original = "func_800E9708"
+rust = "forget_carried_players"
+stubs = [
+  { callee = "func_800EA370", args = [] },
+]
+notes = "The forget calls the carry's clear (a stub)."
+
+[[function]]
+original = "func_800E9728"
+rust = "init_world_objects"
+allow = ["func_800B39D0", "func_800B39E8", "func_800B3A40", "func_800B3B08", "func_800B3B8C", "func_800B3BDC", "func_800B3C40", "func_800B3CDC", "func_800B3EDC", "func_800B3FD0", "func_800B4134", "func_800B422C", "func_800B4290", "func_800B42A0", "func_800B42DC", "func_800B42FC", "func_800B4354", "func_800B4374", "aligned4_memcpy"]
+stubs = [
+  { callee = "func_800EA390", args = [] },
+  { callee = "func_800EB70C", args = [] },
+]
+notes = "Two arrays of ten elements on the heap; the carry and draw-list set-up are stubs."
+
+[[function]]
+original = "func_800E9774"
+rust = "free_world_objects"
+allow = ["func_800B39D0", "func_800B39E8", "func_800B3A40", "func_800B3B08", "func_800B3B8C", "func_800B3BDC", "func_800B3C40", "func_800B3CDC", "func_800B3EDC", "func_800B3FD0", "func_800B4134", "func_800B422C", "func_800B4290", "func_800B42A0", "func_800B42DC", "func_800B42FC", "func_800B4354", "func_800B4374", "aligned4_memcpy"]
+stubs = [
+  { callee = "func_800EA398", args = [] },
+  { callee = "func_800EB750", args = [] },
+]
+notes = "Frees both arrays in the original's order and clears the globals."
+
+[[function]]
+original = "func_800E97C0"
+rust = "update_world_objects"
+stubs = [
+  { callee = "func_800EA09C", args = [], returns = "i16", value = "random" },
+  { callee = "func_800EA45C", args = [] },
+  { callee = "func_800A5CFC", args = [] },
+  { callee = "func_800EA51C", args = [] },
+]
+notes = "Unless the world state is 1: record the carried players, update the actors, move the carried players. The test draws the state from 0, 1, 2."
+
+# ---- the pushes ----
+
+[[function]]
+original = "func_800E9804"
+rust = "CubeProps::push_prop"
+returns = "ptr"
+allow = ["func_800BE4C4", "func_800B39D0", "func_800B39E8", "func_800B3A40", "func_800B3B08", "func_800B3B8C", "func_800B3BDC", "func_800B3C40", "func_800B3CDC", "func_800B3EDC", "func_800B3FD0", "func_800B4134", "func_800B422C", "func_800B4290", "func_800B42A0", "func_800B42DC", "func_800B42FC", "func_800B4354", "func_800B4374", "aligned4_memcpy"]
+inputs = [
+  { name = "cube", type = "Cube*" },
+]
+notes = "Pushes an element onto the cube's prop range and clears its marker bit; the markers are re-pointed (func_800E9CF4 for real) when the range's start moved, func_800BE4C4 (for real) when the array moved."
+
+[[function]]
+original = "func_800E9898"
+rust = "CubeProps::push_node"
+returns = "ptr"
+allow = ["func_800B39D0", "func_800B39E8", "func_800B3A40", "func_800B3B08", "func_800B3B8C", "func_800B3BDC", "func_800B3C40", "func_800B3CDC", "func_800B3EDC", "func_800B3FD0", "func_800B4134", "func_800B422C", "func_800B4290", "func_800B42A0", "func_800B42DC", "func_800B42FC", "func_800B4354", "func_800B4374", "aligned4_memcpy"]
+inputs = [
+  { name = "cube", type = "Cube*" },
+]
+notes = "Pushes an element onto the cube's node range."
+
+[[function]]
+original = "func_800E98C0"
+rust = "new_plain_prop"
+returns = "ptr"
+allow = ["func_800BE4C4", "func_800DC0C0", "func_800B39D0", "func_800B39E8", "func_800B3A40", "func_800B3B08", "func_800B3B8C", "func_800B3BDC", "func_800B3C40", "func_800B3CDC", "func_800B3EDC", "func_800B3FD0", "func_800B4134", "func_800B422C", "func_800B4290", "func_800B42A0", "func_800B42DC", "func_800B42FC", "func_800B4354", "func_800B4374", "aligned4_memcpy"]
+inputs = [
+  { name = "cube", type = "Cube*" },
+]
+notes = "A prop for a model or a sprite: the push, the flags of a new prop, a random phase (the random float times 32)."
+
+[[function]]
+original = "func_800E99E0"
+rust = "new_marker_prop"
+allow = ["func_800BE4C4", "func_800B39D0", "func_800B39E8", "func_800B3A40", "func_800B3B08", "func_800B3B8C", "func_800B3BDC", "func_800B3C40", "func_800B3CDC", "func_800B3EDC", "func_800B3FD0", "func_800B4134", "func_800B422C", "func_800B4290", "func_800B42A0", "func_800B42DC", "func_800B42FC", "func_800B4354", "func_800B4374", "aligned4_memcpy"]
+inputs = [
+  { name = "cube", type = "Cube*" },
+]
+notes = "A prop for a marker: the push, the marker bit set and the flags of a new prop. The original returns nothing; the callers read the prop through the cube."
+
+[[function]]
+original = "func_800E9A24"
+rust = "new_node"
+allow = ["func_800B39D0", "func_800B39E8", "func_800B3A40", "func_800B3B08", "func_800B3B8C", "func_800B3BDC", "func_800B3C40", "func_800B3CDC", "func_800B3EDC", "func_800B3FD0", "func_800B4134", "func_800B422C", "func_800B4290", "func_800B42A0", "func_800B42DC", "func_800B42FC", "func_800B4354", "func_800B4374", "aligned4_memcpy"]
+inputs = [
+  { name = "cube", type = "Cube*" },
+]
+notes = "A node with the defaults: the push and the defaults of the fields."
+
+# ---- the removals ----
+
+[[function]]
+original = "func_800E9AC0"
+rust = "remove_prop"
+returns = "u32"
+allow = ["func_800BE4C4", "func_800B39D0", "func_800B39E8", "func_800B3A40", "func_800B3B08", "func_800B3B8C", "func_800B3BDC", "func_800B3C40", "func_800B3CDC", "func_800B3EDC", "func_800B3FD0", "func_800B4134", "func_800B422C", "func_800B4290", "func_800B42A0", "func_800B42DC", "func_800B42FC", "func_800B4354", "func_800B4374", "aligned4_memcpy"]
+inputs = [
+  { name = "cube", type = "Cube*" },
+  { name = "prop", type = "ptr" },
+]
+notes = "Removes a prop of the cube's range, returns its model bit; the test points `prop` at an element of the range (a generated case leaves it NULL)."
+
+[[function]]
+original = "func_800E9B74"
+rust = "remove_node"
+allow = ["func_800B39D0", "func_800B39E8", "func_800B3A40", "func_800B3B08", "func_800B3B8C", "func_800B3BDC", "func_800B3C40", "func_800B3CDC", "func_800B3EDC", "func_800B3FD0", "func_800B4134", "func_800B422C", "func_800B4290", "func_800B42A0", "func_800B42DC", "func_800B42FC", "func_800B4354", "func_800B4374", "aligned4_memcpy"]
+stubs = [
+  { callee = "func_800BE5C4", args = ["ptr"], returns = "ptr", object = { type = "u8[1]", name = "plain", range = [0.0, 5.0], special = [0, 1, 2, 5] } },
+]
+inputs = [
+  { name = "cube", type = "Cube*" },
+  { name = "node", type = "ptr" },
+]
+notes = "Removes a node of the cube's range; below the plain count the count is decremented (through func_800BE5C4's byte). The test points `node` at an element of the range."

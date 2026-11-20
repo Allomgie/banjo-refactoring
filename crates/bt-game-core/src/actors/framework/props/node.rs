@@ -132,6 +132,14 @@ impl NodeLinks {
         self.0 = (self.0 & !(1 << 8)) | u32::from(on) << 8;
     }
 
+    /// The options of a new node (`func_800E9A24`): bits 9 to 0 cleared and
+    /// bit 8 (the end of the chain) set; the placement and the next node
+    /// (bits 31 to 10) stay.
+    #[doc(alias = "func_800E9A24")]
+    pub fn reset_options(&mut self) {
+        self.0 = (self.0 & !0x3FF) | 1 << 8;
+    }
+
     /// Bit 6: the zone is a blocker (the zone bounds, P4-01).
     pub fn is_blocker(self) -> bool {
         self.0 & 1 << 6 != 0
@@ -335,6 +343,16 @@ mod tests {
         let mut links = NodeLinks(u32::MAX);
         links.set_is_end(false);
         assert_eq!(links.0, !(1u32 << 8));
+    }
+
+    #[test]
+    fn the_options_of_a_new_node_leave_the_upper_bits() {
+        let mut links = NodeLinks(0xFFFF_FFFF);
+        links.reset_options();
+        assert_eq!(links.0, 0xFFFF_FC00 | 1 << 8);
+        let mut links = NodeLinks(0);
+        links.reset_options();
+        assert_eq!(links.0, 0x100);
     }
 
     #[test]

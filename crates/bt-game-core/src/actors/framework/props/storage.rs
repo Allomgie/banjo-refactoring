@@ -2,8 +2,39 @@
 //! (`props.md` T30). **Step K0-D declares [`CubeProps`]**; **step K0-g2 adds
 //! the reading of a node prop ([`CubeProps::node`]) and `func_800E9E88`
 //! ([`CubeProps::in_range`])**; **step K1 gives it the alias of `func_800E9EB4`,
-//! the end of the same range**; `init`, `free`, the other readers and
-//! writers and the pushes are the unit's rest.
+//! the end of the same range**; **the rest, part A (`props_core_a`), adds**
+//! the set-up and tear-down of the arrays ([`CubeProps::init`],
+//! [`CubeProps::free`]: `func_800E9728`, `func_800E9774`), the typed access
+//! (F70), the pushes ([`CubeProps::push_prop`], [`CubeProps::push_plain_prop`],
+//! [`CubeProps::push_marker_prop`], [`CubeProps::push_node`], [`CubeProps::push_default_node`]:
+//! `func_800E9804`, `func_800E98C0`, `func_800E99E0`, `func_800E9898`,
+//! `func_800E9A24`), the removal of a prop ([`CubeProps::take_prop`],
+//! `func_800E9AC0`) and the re-pointing of the markers
+//! ([`CubeProps::repoint_markers`], `func_800E9CF4`, which the pushes and the
+//! removal call; the second part's own entry for it is a comparison against
+//! the original, the function is here because the unit's callers need it),
+//! and the cube-level functions that reach a cube's ranges through
+//! [`SpatialWorld`] ([`new_marker_prop`], [`new_plain_prop`], [`new_node`],
+//! [`remove_prop`], [`remove_node`]). The rest of the unit is the second
+//! part's.
+//!
+//! - **X10 (D-20).** The original compares the array's address before and
+//!   after an insertion or a removal; if the heap moved the block it
+//!   rewrites the back-pointers of every cube's markers (`func_800BE4C4`).
+//!   A reference that is an element index does not change when the storage
+//!   moves, so the port has no counterpart to that branch. It keeps the
+//!   other: when the range's start moved (an insertion) or did not move up
+//!   by exactly one (a removal), the markers of the cube's props are
+//!   re-pointed. **\[A\]** Before the call every marker prop's marker points
+//!   back at it; then both branches of the original leave the same
+//!   references as the port.
+//! - **The pool's heap block.** [`RunPool`] grows and shrinks in place; the
+//!   block the original frees and allocates is not a thing of the port (D-20),
+//!   so what a shrinking cuts off ([`RunPool::remove_element`]'s result) is
+//!   dropped.
+//! - **\[E\]** The index of a prop in its range is the reference minus the
+//!   range's start (the original divides the pointer difference by the element
+//!   size).
 //!
 //! - **\[A\]** A cube's range with a first element (start not 0) holds at
 //!   least one prop. The original's `func_800E9E88` gives the address of the
@@ -16,10 +47,14 @@
 //!   pointer without a test, so a range asked of an absent array is a read
 //!   through NULL and the port panics.
 
-use super::cube_prop::CubePropRef;
-use super::node::{NodeProp, NodePropRef};
+use super::cube_prop::{CubeProp, CubePropRef};
+use super::node::{NodeParameter, NodeProp, NodePropRef, NodeShape};
 use super::tables::PropTables;
+use crate::actors::framework::markers::Markers;
+use crate::actors::framework::world::{ActorWorld, CubeRef, EngineWorld, Framework, SpatialWorld};
 use bt_core::collections::{RunHandle, RunPool};
+use bt_core::math::float::truncate_to_i32;
+use bt_core::math::rng::Rng;
 
 /// The size of a node prop in the original's arrays.
 pub const NODE_PROP_SIZE: i32 = 0x14;
@@ -29,6 +64,9 @@ pub const CUBE_PROP_SIZE: i32 = 0xC;
 
 /// The room both pools start with; they grow ([`RunPool`]).
 pub const PROP_POOL_INITIAL: i32 = 10;
+
+/// The radius a new node prop gets (its shape's bits 15 to 7).
+const NEW_NODE_RADIUS: u16 = 50;
 
 /// The range of a cube's props in one of the two arrays (T7; the cube
 /// holds it, `world::spatial`'s `node_range` and `prop_range`).
@@ -55,13 +93,238 @@ impl CubeProps {
     /// If the array does not exist, or the reference names no element of it.
     pub fn node(&self, node: NodePropRef) -> NodeProp {
         let pool = self.nodes.as_ref().expect("the node prop array exists");
-        let at = usize::try_from(pool.element_offset(i32::from(node.0)))
-            .expect("a node prop reference names an element of the array");
-        let bytes = pool
-            .elements
-            .get(at..at + NODE_PROP_SIZE as usize)
-            .expect("a node prop reference names an element of the array");
+        let at = element_at(pool, i32::from(node.0), NODE_PROP_SIZE, "a node prop");
+        let bytes = &pool.elements[at..at + NODE_PROP_SIZE as usize];
         NodeProp::from_bytes(bytes.try_into().expect("a node prop is 0x14 bytes"))
+    }
+
+    /// Makes the two arrays: ten elements each, the node props' of
+    /// 0x14 bytes and the cube props' of 0xC (the pools' `new`).
+    #[doc(alias = "func_800E9728")]
+    pub fn init(&mut self) {
+        self.nodes = Some(RunPool::new(NODE_PROP_SIZE, PROP_POOL_INITIAL));
+        self.props = Some(RunPool::new(CUBE_PROP_SIZE, PROP_POOL_INITIAL));
+    }
+
+    /// Frees the two arrays, the node props' first, and leaves them absent
+    /// (the original's NULL).
+    ///
+    /// # Panics
+    ///
+    /// If an array does not exist (the original frees through NULL).
+    #[doc(alias = "func_800E9774")]
+    pub fn free(&mut self) {
+        self.nodes
+            .take()
+            .expect("the node prop array exists")
+            .free();
+        self.props
+            .take()
+            .expect("the cube prop array exists")
+            .free();
+    }
+
+    /// The cube prop at an element of the array of cube props.
+    ///
+    /// # Panics
+    ///
+    /// If the array does not exist, or the reference names no element of it.
+    pub fn prop(&self, prop: CubePropRef) -> CubeProp {
+        let bytes = self.prop_bytes(prop);
+        CubeProp::from_bytes(bytes.try_into().expect("a cube prop is 0xC bytes"))
+    }
+
+    /// Stores a cube prop into an element of the array.
+    ///
+    /// # Panics
+    ///
+    /// As [`prop`](Self::prop).
+    pub fn set_prop(&mut self, prop: CubePropRef, value: &CubeProp) {
+        self.prop_bytes_mut(prop).copy_from_slice(&value.to_bytes());
+    }
+
+    /// Changes a cube prop of the array in place.
+    ///
+    /// # Panics
+    ///
+    /// As [`prop`](Self::prop).
+    pub fn update_prop(&mut self, prop: CubePropRef, change: impl FnOnce(&mut CubeProp)) {
+        let mut value = self.prop(prop);
+        change(&mut value);
+        self.set_prop(prop, &value);
+    }
+
+    /// Stores a node prop into an element of the array of node props.
+    ///
+    /// # Panics
+    ///
+    /// As [`node`](Self::node).
+    pub fn set_node(&mut self, node: NodePropRef, value: &NodeProp) {
+        self.node_bytes_mut(node).copy_from_slice(&value.to_bytes());
+    }
+
+    /// Changes a node prop of the array in place.
+    ///
+    /// # Panics
+    ///
+    /// As [`node`](Self::node).
+    pub fn update_node(&mut self, node: NodePropRef, change: impl FnOnce(&mut NodeProp)) {
+        let mut value = self.node(node);
+        change(&mut value);
+        self.set_node(node, &value);
+    }
+
+    fn prop_bytes(&self, prop: CubePropRef) -> &[u8] {
+        let pool = self.props.as_ref().expect("the cube prop array exists");
+        let at = element_at(pool, i32::from(prop.0), CUBE_PROP_SIZE, "a cube prop");
+        &pool.elements[at..at + CUBE_PROP_SIZE as usize]
+    }
+
+    fn prop_bytes_mut(&mut self, prop: CubePropRef) -> &mut [u8] {
+        let pool = self.props.as_mut().expect("the cube prop array exists");
+        let at = element_at(pool, i32::from(prop.0), CUBE_PROP_SIZE, "a cube prop");
+        &mut pool.elements[at..at + CUBE_PROP_SIZE as usize]
+    }
+
+    fn node_bytes_mut(&mut self, node: NodePropRef) -> &mut [u8] {
+        let pool = self.nodes.as_mut().expect("the node prop array exists");
+        let at = element_at(pool, i32::from(node.0), NODE_PROP_SIZE, "a node prop");
+        &mut pool.elements[at..at + NODE_PROP_SIZE as usize]
+    }
+
+    /// Pushes a new cube prop onto a cube's range and hands it out. The new
+    /// prop's marker bit is cleared (the other bits are what the element
+    /// held); if the range's start changed, the markers of the cube's props
+    /// are re-pointed (see the module's X10).
+    ///
+    /// # Panics
+    ///
+    /// If the array of cube props does not exist.
+    #[doc(alias = "func_800E9804")]
+    pub fn push_prop(&mut self, markers: &mut Markers, range: &mut PropRange) -> CubePropRef {
+        let old_start = range.start;
+        let pool = self.props.as_mut().expect("the cube prop array exists");
+        let index = pool.push_element(range);
+        let prop = CubePropRef(u16::try_from(index).expect("an element index of the pool"));
+        self.update_prop(prop, |p| p.flags.set_is_marker(false));
+        if range.start != old_start {
+            self.repoint_markers(markers, *range);
+        }
+        prop
+    }
+
+    /// Pushes a new cube prop for a model or a sprite: enabled, not solid,
+    /// without a frame, a model bit or a mirror flag, and a random phase
+    /// (the random float times 32, truncated: 0 to 31).
+    #[doc(alias = "func_800E98C0")]
+    pub fn push_plain_prop(
+        &mut self,
+        markers: &mut Markers,
+        range: &mut PropRange,
+        rng: &mut Rng,
+    ) -> CubePropRef {
+        let prop = self.push_prop(markers, range);
+        let phase = truncate_to_i32(rng.next_unit() * 32.0);
+        self.update_prop(prop, |p| {
+            p.flags.reset_for_new(false);
+            p.clear_sprite_mirror();
+            p.flags.set_phase(phase as u32);
+        });
+        prop
+    }
+
+    /// Pushes a new cube prop for a marker: enabled, not solid, with the
+    /// marker bit set. The caller fills the rest in.
+    #[doc(alias = "func_800E99E0")]
+    pub fn push_marker_prop(
+        &mut self,
+        markers: &mut Markers,
+        range: &mut PropRange,
+    ) -> CubePropRef {
+        let prop = self.push_prop(markers, range);
+        self.update_prop(prop, |p| p.flags.reset_for_new(true));
+        prop
+    }
+
+    /// Pushes a new node prop onto a cube's node range and hands it out;
+    /// the element is what the array held.
+    ///
+    /// # Panics
+    ///
+    /// If the array of node props does not exist.
+    #[doc(alias = "func_800E9898")]
+    pub fn push_node(&mut self, range: &mut PropRange) -> NodePropRef {
+        let pool = self.nodes.as_mut().expect("the node prop array exists");
+        let index = pool.push_element(range);
+        NodePropRef(u16::try_from(index).expect("an element index of the pool"))
+    }
+
+    /// Pushes a new node prop with the defaults: a radius of 50 and kind 0
+    /// (the shape), a cleared id, trigger, reserved byte and parameter, and
+    /// the options of a new node ([`super::node::NodeLinks::reset_options`]); the position
+    /// and the links' upper bits are what the element held.
+    #[doc(alias = "func_800E9A24")]
+    pub fn push_default_node(&mut self, range: &mut PropRange) -> NodePropRef {
+        let node = self.push_node(range);
+        self.update_node(node, |n| {
+            n.reserved = 0;
+            n.shape = NodeShape(NEW_NODE_RADIUS << 7);
+            n.trigger = 0;
+            n.id = 0;
+            n.parameter = NodeParameter(0);
+            n.links.reset_options();
+        });
+        node
+    }
+
+    /// Removes a prop from a cube's range and returns whether it was a
+    /// model (its bit 1, read before the removal). The markers of the cube's
+    /// props are re-pointed unless the range's start moved up by exactly
+    /// one (see the module's X10).
+    ///
+    /// # Panics
+    ///
+    /// If the array of cube props does not exist.
+    #[doc(alias = "func_800E9AC0")]
+    pub fn take_prop(
+        &mut self,
+        markers: &mut Markers,
+        range: &mut PropRange,
+        prop: CubePropRef,
+    ) -> bool {
+        let was_model = self.prop(prop).flags.is_model();
+        let index = i32::from(prop.0) - i32::from(range.start);
+        let old_start = i32::from(range.start);
+        let pool = self.props.as_mut().expect("the cube prop array exists");
+        let _cut_off = pool.remove_element(range, index);
+        if old_start + 1 != i32::from(range.start) {
+            self.repoint_markers(markers, *range);
+        }
+        was_model
+    }
+
+    /// Writes each marker's prop again for the props of a range that are a
+    /// marker's: the marker the prop names points back at the prop. Does
+    /// nothing for a range without props.
+    ///
+    /// # Panics
+    ///
+    /// If a marker's prop names no marker (the original writes through a null
+    /// pointer).
+    #[doc(alias = "func_800E9CF4")]
+    pub fn repoint_markers(&self, markers: &mut Markers, range: PropRange) {
+        if range.count == 0 {
+            return;
+        }
+        for prop in self.in_range(range) {
+            let value = self.prop(prop);
+            if value.flags.is_marker() {
+                let marker = value
+                    .marker()
+                    .expect("a marker's prop names its marker (the original writes through it)");
+                markers.get_mut(marker).prop = Some(prop);
+            }
+        }
     }
 
     /// The props of a cube's range, in ascending order: the elements from
@@ -85,6 +348,109 @@ impl CubeProps {
     }
 }
 
+/// The byte offset of an element in a pool's storage.
+///
+/// # Panics
+///
+/// If the element lies outside the storage: a read or a write beside the
+/// block (`what` names the kind of prop in the message).
+fn element_at(pool: &RunPool, index: i32, size: i32, what: &str) -> usize {
+    let outside = || -> ! { panic!("{what} reference names an element of the array") };
+    let at = usize::try_from(pool.element_offset(index)).unwrap_or_else(|_| outside());
+    if at + size as usize > pool.elements.len() {
+        outside();
+    }
+    at
+}
+
+/// Makes a cube prop for a marker in the cube (the original's
+/// `func_800E99E0` with the cube): [`CubeProps::push_marker_prop`] on the
+/// cube's prop range.
+///
+/// Replaces `PendingFramework::new_cube_prop`, which stays until the
+/// coordinator switches its call sites.
+#[doc(alias = "func_800E99E0")]
+pub fn new_marker_prop<W: ActorWorld + SpatialWorld>(world: &mut W, cube: CubeRef) -> CubePropRef {
+    let mut range = world.prop_range(cube);
+    let Framework { markers, props, .. } = world.framework_mut();
+    let prop = props.push_marker_prop(markers, &mut range);
+    *world.prop_range_mut(cube) = range;
+    prop
+}
+
+/// Makes a cube prop for a model or a sprite in the cube (the original's
+/// `func_800E98C0` with the cube): [`CubeProps::push_plain_prop`] on the
+/// cube's prop range, with the game's random numbers.
+#[doc(alias = "func_800E98C0")]
+pub fn new_plain_prop<W: ActorWorld + SpatialWorld + EngineWorld>(
+    world: &mut W,
+    cube: CubeRef,
+) -> CubePropRef {
+    let mut range = world.prop_range(cube);
+    let mut rng = std::mem::take(world.rng_mut());
+    let Framework { markers, props, .. } = world.framework_mut();
+    let prop = props.push_plain_prop(markers, &mut range, &mut rng);
+    *world.rng_mut() = rng;
+    *world.prop_range_mut(cube) = range;
+    prop
+}
+
+/// Makes a node prop with the defaults in the cube (the original's
+/// `func_800E9A24`): [`CubeProps::push_default_node`] on the cube's node
+/// range.
+#[doc(alias = "func_800E9A24")]
+pub fn new_node<W: ActorWorld + SpatialWorld>(world: &mut W, cube: CubeRef) -> NodePropRef {
+    let mut range = world.node_range(cube);
+    let node = world.framework_mut().props.push_default_node(&mut range);
+    *world.node_range_mut(cube) = range;
+    node
+}
+
+/// Removes a cube prop from the cube (the original's `func_800E9AC0`);
+/// returns whether it was a model.
+///
+/// Replaces `PendingFramework::remove_cube_prop`, which stays until the
+/// coordinator switches its call sites.
+#[doc(alias = "func_800E9AC0")]
+pub fn remove_prop<W: ActorWorld + SpatialWorld>(
+    world: &mut W,
+    cube: CubeRef,
+    prop: CubePropRef,
+) -> bool {
+    let mut range = world.prop_range(cube);
+    let Framework { markers, props, .. } = world.framework_mut();
+    let was_model = props.take_prop(markers, &mut range, prop);
+    *world.prop_range_mut(cube) = range;
+    was_model
+}
+
+/// Removes a node prop from the cube (the original's `func_800E9B74`).
+///
+/// A node below the cube's count of plain nodes takes one off that count
+/// (two calls of `func_800BE5C4`, as the original: one to read the count,
+/// one to decrement it).
+///
+/// # Panics
+///
+/// If the array of node props does not exist.
+#[doc(alias = "func_800E9B74")]
+pub fn remove_node<W: ActorWorld + SpatialWorld>(world: &mut W, cube: CubeRef, node: NodePropRef) {
+    let mut range = world.node_range(cube);
+    let index = i32::from(node.0) - i32::from(range.start);
+    if index < i32::from(*world.plain_node_count_mut(cube)) {
+        let count = world.plain_node_count_mut(cube);
+        *count = count.wrapping_sub(1);
+    }
+    let pool = world
+        .framework_mut()
+        .props
+        .nodes
+        .as_mut()
+        .expect("the node prop array exists");
+    let _cut_off = pool.remove_element(&mut range, index);
+    *world.node_range_mut(cube) = range;
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -100,6 +466,7 @@ mod tests {
     }
 
     use super::super::node::NodeLinks;
+    use bt_core::math::vec3::ShortVec3;
 
     fn array_with(count: i32) -> RunPool {
         RunPool::new(NODE_PROP_SIZE, count)
@@ -172,5 +539,246 @@ mod tests {
     #[should_panic(expected = "the cube prop array exists")]
     fn the_props_of_an_absent_array_are_a_read_through_null() {
         let _ = CubeProps::default().in_range(PropRange { start: 1, count: 1 });
+    }
+
+    use crate::actors::framework::markers::MarkerId;
+
+    /// Arrays of ten elements each, as `init` makes them.
+    fn made() -> CubeProps {
+        let mut props = CubeProps::default();
+        props.init();
+        props
+    }
+
+    #[test]
+    fn the_arrays_are_made_and_freed_as_a_pair() {
+        let mut props = made();
+        let (nodes, cube_props) = (props.nodes.clone().unwrap(), props.props.clone().unwrap());
+        assert_eq!(
+            (
+                nodes.element_size,
+                nodes.capacity,
+                cube_props.element_size,
+                cube_props.capacity
+            ),
+            (0x14, 11, 0xC, 11)
+        );
+        props.free();
+        assert!(props.nodes.is_none() && props.props.is_none());
+    }
+
+    #[test]
+    #[should_panic(expected = "the node prop array exists")]
+    fn freeing_absent_arrays_is_a_free_through_null() {
+        CubeProps::default().free();
+    }
+
+    /// Pushes `n` marker props and returns the range.
+    fn pushed(props: &mut CubeProps, markers: &mut Markers, n: usize) -> PropRange {
+        let mut range = PropRange::default();
+        for _ in 0..n {
+            props.push_marker_prop(markers, &mut range);
+        }
+        range
+    }
+
+    #[test]
+    fn a_pushed_prop_has_no_marker_bit_and_is_handed_out() {
+        let mut props = made();
+        let mut markers = Markers::default();
+        let mut range = PropRange::default();
+        let pool = props.props.as_mut().unwrap();
+        let at = pool.element_offset(1) as usize;
+        pool.elements[at + 0xB] = 0xFF;
+        let prop = props.push_prop(&mut markers, &mut range);
+        assert_eq!(
+            (prop, range),
+            (CubePropRef(1), PropRange { start: 1, count: 1 })
+        );
+        assert_eq!(props.prop(prop).flags.0, 0xFE, "only bit 0 is cleared");
+    }
+
+    #[test]
+    fn a_marker_s_prop_is_enabled_and_not_solid() {
+        let mut props = made();
+        let mut markers = Markers::default();
+        let pool = props.props.as_mut().unwrap();
+        for byte in &mut pool.elements[12 + 4..12 + 12] {
+            *byte = 0xFF;
+        }
+        let mut range = PropRange::default();
+        let prop = props.push_marker_prop(&mut markers, &mut range);
+        assert_eq!(prop, CubePropRef(1));
+        let flags = props.prop(prop).flags;
+        assert!(flags.is_marker() && flags.enabled() && !flags.solid());
+        assert_eq!(flags.0, !(1u16 << 3) & !(1 << 2));
+    }
+
+    #[test]
+    fn a_plain_prop_gets_a_phase_from_the_random_float() {
+        let mut props = made();
+        let mut markers = Markers::default();
+        let mut range = PropRange::default();
+        let mut rng = Rng::new();
+        let mut expected = rng.clone();
+        let prop = props.push_plain_prop(&mut markers, &mut range, &mut rng);
+        let phase = u16::try_from(truncate_to_i32(expected.next_unit() * 32.0)).unwrap();
+        assert_eq!(rng, expected, "one random float");
+        let value = props.prop(prop);
+        assert_eq!(value.flags.phase(), phase);
+        assert_eq!(value.flags.0, 1 << 4 | phase << 6);
+        assert!(!value.sprite_mirrored());
+    }
+
+    #[test]
+    fn a_plain_prop_clears_the_model_bit_the_frame_and_the_mirror_flag() {
+        let mut props = made();
+        let mut markers = Markers::default();
+        let pool = props.props.as_mut().unwrap();
+        pool.elements[12..24].fill(0xFF);
+        let mut range = PropRange::default();
+        let prop = props.push_plain_prop(&mut markers, &mut range, &mut Rng::new());
+        let value = props.prop(prop);
+        assert_eq!(value.head, !2u32, "the mirror flag, bit 1");
+        assert_eq!(value.flags.frame(), 0);
+        assert!(!value.flags.is_model() && !value.flags.is_marker() && value.flags.enabled());
+        assert!(value.flags.replaced(), "bit 5 stays");
+    }
+
+    #[test]
+    fn a_range_that_moves_repoints_its_markers() {
+        let mut props = made();
+        let mut markers = Markers::default();
+        // Two props, then another range in the way: the third push moves.
+        let mut range = pushed(&mut props, &mut markers, 2);
+        let mut other = PropRange::default();
+        props.push_prop(&mut markers, &mut other);
+        for (n, prop) in props.in_range(range).enumerate() {
+            props.update_prop(prop, |p| {
+                p.flags.set_is_marker(true);
+                p.set_marker(Some(MarkerId(10 + n as u8)));
+            });
+        }
+        let end = range.start + range.count;
+        assert_eq!(other.start, end, "the other range is right behind");
+        let before = range;
+        let prop = props.push_prop(&mut markers, &mut range);
+        assert_ne!(range.start, before.start, "the run moved");
+        assert_eq!(prop.0 as i16, range.start + 2);
+        for n in 0..2 {
+            let id = MarkerId(10 + n);
+            let expected = CubePropRef((range.start + i16::from(n)) as u16);
+            assert_eq!(markers.get(id).prop, Some(expected), "marker {n}");
+        }
+    }
+
+    #[test]
+    fn a_range_that_grows_in_place_leaves_the_markers() {
+        let mut props = made();
+        let mut markers = Markers::default();
+        let mut range = pushed(&mut props, &mut markers, 1);
+        let first = CubePropRef(range.start as u16);
+        props.update_prop(first, |p| {
+            p.flags.set_is_marker(true);
+            p.set_marker(Some(MarkerId(3)));
+        });
+        let start = range.start;
+        props.push_prop(&mut markers, &mut range);
+        assert_eq!((range.start, range.count), (start, 2));
+        assert_eq!(markers.get(MarkerId(3)).prop, None, "not touched");
+    }
+
+    #[test]
+    fn a_node_is_pushed_with_the_defaults_and_keeps_what_the_element_held() {
+        let mut props = made();
+        let pool = props.nodes.as_mut().unwrap();
+        pool.elements[0x14..0x28].fill(0xFF);
+        let mut range = PropRange::default();
+        let node = props.push_default_node(&mut range);
+        assert_eq!(
+            (node, range),
+            (NodePropRef(1), PropRange { start: 1, count: 1 })
+        );
+        let value = props.node(node);
+        assert_eq!(value.position, ShortVec3::new(-1, -1, -1), "stays");
+        assert_eq!(value.shape, NodeShape(50 << 7));
+        assert_eq!((value.id, value.trigger, value.reserved), (0, 0, 0));
+        assert_eq!(value.parameter, NodeParameter(0));
+        assert_eq!(value.links.0, 0xFFFF_FC00 | 0x100, "the upper bits stay");
+        let mut again = PropRange::default();
+        let plain = props.push_node(&mut again);
+        assert_eq!(plain, NodePropRef(2));
+        assert_eq!(
+            props.node(plain).shape,
+            NodeShape(0),
+            "no defaults without the default push"
+        );
+    }
+
+    #[test]
+    fn a_taken_prop_reports_its_model_bit_and_repoints_unless_the_start_moved_up() {
+        let mut props = made();
+        let mut markers = Markers::default();
+        let mut range = pushed(&mut props, &mut markers, 3);
+        let refs: Vec<CubePropRef> = props.in_range(range).collect();
+        for (n, &prop) in refs.iter().enumerate() {
+            props.update_prop(prop, |p| {
+                p.flags.set_is_model(n == 1);
+                p.flags.set_is_marker(true);
+                p.set_marker(Some(MarkerId(n as u8)));
+            });
+        }
+        // The middle one: later elements move down, the start stays.
+        let start = range.start;
+        assert!(props.take_prop(&mut markers, &mut range, refs[1]));
+        assert_eq!((range.start, range.count), (start, 2));
+        assert_eq!(markers.get(MarkerId(0)).prop, Some(refs[0]));
+        assert_eq!(
+            markers.get(MarkerId(2)).prop,
+            Some(refs[1]),
+            "moved down by one"
+        );
+        // The first one, with a free run before the range: the start moves up.
+        let mut markers = Markers::default();
+        let mut props = made();
+        let mut other = pushed(&mut props, &mut markers, 1);
+        let mut range = pushed(&mut props, &mut markers, 2);
+        let refs: Vec<CubePropRef> = props.in_range(range).collect();
+        for (n, &prop) in refs.iter().enumerate() {
+            props.update_prop(prop, |p| p.set_marker(Some(MarkerId(n as u8))));
+        }
+        let first = props.in_range(other).next().unwrap();
+        props.take_prop(&mut markers, &mut other, first);
+        let start = range.start;
+        assert!(!props.take_prop(&mut markers, &mut range, refs[0]));
+        assert_eq!(range.start, start + 1, "moved up by one");
+        assert_eq!(markers.get(MarkerId(1)).prop, None, "no re-pointing then");
+    }
+
+    #[test]
+    fn markers_are_repointed_for_marker_props_only() {
+        let mut props = made();
+        let mut markers = Markers::default();
+        let range = pushed(&mut props, &mut markers, 3);
+        let refs: Vec<CubePropRef> = props.in_range(range).collect();
+        props.update_prop(refs[0], |p| p.set_marker(Some(MarkerId(7))));
+        props.update_prop(refs[1], |p| {
+            p.set_marker(Some(MarkerId(8)));
+            p.flags.set_is_marker(false);
+        });
+        props.update_prop(refs[2], |p| p.set_marker(Some(MarkerId(9))));
+        props.repoint_markers(&mut markers, range);
+        assert_eq!(markers.get(MarkerId(7)).prop, Some(refs[0]));
+        assert_eq!(markers.get(MarkerId(8)).prop, None);
+        assert_eq!(markers.get(MarkerId(9)).prop, Some(refs[2]));
+        let mut none = Markers::default();
+        props.repoint_markers(&mut none, PropRange { start: 1, count: 0 });
+        assert_eq!(none, Markers::default(), "a count of 0 is nothing");
+    }
+
+    #[test]
+    #[should_panic(expected = "a cube prop reference names an element of the array")]
+    fn a_prop_past_the_array_is_a_read_beside_the_block() {
+        let _ = made().prop(CubePropRef(11));
     }
 }
