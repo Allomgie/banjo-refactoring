@@ -1,0 +1,146 @@
+# Harness specification for bt_game_core::actors::framework::player_sense
+# (docs/VERIFICATION.md §4): the notice hook.
+#
+# func_8010D5DC (core2/1EE5DF0.c, wave 4a, worker w5 "4a rest player_sense")
+# is the hook the player's code is given with a marker: it sends the player's
+# notice (message 0x32) to the marker's actor through func_8010114C and the
+# reply passes through (the C declares void; the machine code leaves the
+# callee's result in the result register). func_8010114C runs for real, with
+# the kinds as I19 callbacks, exactly as messages.toml (stage F) sets it up:
+# the layouts, the state words, the callbacks and the actor array the oracle
+# test builds by hand are those of that file.
+#
+# Verification kind: snapshot (R-6.5): the sends read the array and write the
+# reply registers; confirmed.
+
+module = "bt_game_core::actors::framework::player_sense"
+tu = "core2/1EE5DF0.c"
+verification = "snapshot"
+callees = "tu"
+cases = 400
+
+# ---- layouts ----
+
+[[layout]]
+name = "ActorArray"
+size = 0x4
+fields = [
+  { offset = 0x0, type = "ptr", name = "vector" },
+]
+
+# Room for ten actors, as in array.toml, with the actors' marker pointers
+# and links (+0x40), which the test sets.
+[[layout]]
+name = "ActorVector"
+size = 0x628
+fields = [
+  { offset = 0x0, type = "u32", name = "element_size", range = [156.0, 156.0] },
+  { offset = 0x4, type = "ptr", name = "begin" },
+  { offset = 0x8, type = "ptr", name = "end" },
+  { offset = 0xC, type = "ptr", name = "mem_end" },
+  { offset = 0x10, type = "ptr", name = "actor_0_marker" },
+  { offset = 0x50, type = "ptr", name = "actor_0_link" },
+  { offset = 0xAC, type = "ptr", name = "actor_1_marker" },
+  { offset = 0xEC, type = "ptr", name = "actor_1_link" },
+  { offset = 0x148, type = "ptr", name = "actor_2_marker" },
+  { offset = 0x188, type = "ptr", name = "actor_2_link" },
+  { offset = 0x1E4, type = "ptr", name = "actor_3_marker" },
+  { offset = 0x224, type = "ptr", name = "actor_3_link" },
+  { offset = 0x280, type = "ptr", name = "actor_4_marker" },
+  { offset = 0x2C0, type = "ptr", name = "actor_4_link" },
+  { offset = 0x31C, type = "ptr", name = "actor_5_marker" },
+  { offset = 0x35C, type = "ptr", name = "actor_5_link" },
+  { offset = 0x3B8, type = "ptr", name = "actor_6_marker" },
+  { offset = 0x3F8, type = "ptr", name = "actor_6_link" },
+  { offset = 0x454, type = "ptr", name = "actor_7_marker" },
+  { offset = 0x494, type = "ptr", name = "actor_7_link" },
+  { offset = 0x4F0, type = "ptr", name = "actor_8_marker" },
+  { offset = 0x530, type = "ptr", name = "actor_8_link" },
+  { offset = 0x58C, type = "ptr", name = "actor_9_marker" },
+  { offset = 0x5CC, type = "ptr", name = "actor_9_link" },
+]
+
+[[layout]]
+name = "Marker"
+size = 0x30
+fields = [
+  { offset = 0x0, type = "ptr", name = "prop" },
+  { offset = 0x8, type = "ptr", name = "handlers" },
+  { offset = 0x0C, type = "u32", name = "custom_hits", range = [0.0, 65535.0], special = [0, 1, 0xFFFF] },
+  { offset = 0x18, type = "u16", name = "flags" },
+  { offset = 0x1A, type = "u16", name = "actor_slot" },
+]
+
+[[layout]]
+name = "ActorInfoA"
+size = 0x50
+fields = [
+  { offset = 0x40, type = "callback", name = "on_message", callee = "a.on_message" },
+]
+
+[[layout]]
+name = "ActorInfoB"
+size = 0x50
+fields = [
+  { offset = 0x40, type = "callback", name = "on_message", callee = "b.on_message" },
+]
+
+# The pointer register holds a marker here.
+[[layout]]
+name = "ReplyCell"
+size = 0x4
+fields = [
+  { offset = 0x0, type = "ptr", name = "pointer", points_to = "Marker" },
+]
+
+# ---- state ----
+
+[[state]]
+name = "actor_array"
+global = "D_80136EE0"
+layout = "ActorArray"
+
+[[state]]
+name = "reply_vector_x"
+global = "D_80135A70+0"
+type = "f32"
+
+[[state]]
+name = "reply_vector_y"
+global = "D_80135A70+4"
+type = "f32"
+
+[[state]]
+name = "reply_vector_z"
+global = "D_80135A70+8"
+type = "f32"
+
+[[state]]
+name = "reply_value"
+global = "D_80135A7C"
+type = "f32"
+
+[[state]]
+name = "reply_pointer"
+global = "D_80135A80"
+layout = "ReplyCell"
+
+# ---- functions ----
+
+# The marker's index lies inside the array (the test draws it). The argument
+# is passed on as it is, with the message 0x32.
+[[function]]
+original = "func_8010D5DC"
+rust = "forward_player_notice"
+returns = "i32"
+inputs = [
+  { name = "marker", type = "Marker*" },
+  { name = "argument", type = "i32" },
+]
+allow = ["func_8010114C", "func_8010108C", "func_80081D34", "func_80100368", "func_80106790", "vector_at"]
+stubs = [
+  { callee = "kind_a.info", callback = true, returns = "ptr", object = { type = "ActorInfoA*", name = "info_a" } },
+  { callee = "kind_b.info", callback = true, returns = "ptr", object = { type = "ActorInfoB*", name = "info_b" } },
+  { callee = "a.on_message", callback = true, args = ["ptr", "i32", "i32"], returns = "i32", value = "random" },
+  { callee = "b.on_message", callback = true, args = ["ptr", "i32", "i32"], returns = "i32", value = "random" },
+]

@@ -4,7 +4,7 @@
 
 decomp_commit = "dd255b2831b7aa6bd8e6c6b88fedd2a8bf549462"
 definitions = 3515
-counts = { alias = 618, anonymous = 187, canonical = 331, cast_view = 19, kind_state = 7, layout = 3, local_data = 40, private = 2107, shared = 203 }
+counts = { alias = 618, anonymous = 187, canonical = 332, cast_view = 19, kind_state = 7, layout = 3, local_data = 40, private = 2107, shared = 202 }
 
 local = [
   { file = "include/bs.h", line = 6, name = "BsScriptType", kind = "enum", size = 0x4, class = "canonical", of = "StateScriptKind", module = "unknown", basis = "types.toml" },
@@ -1246,7 +1246,7 @@ local = [
   { file = "src/core2/1EE4270.c", line = 171, name = "Entry10C100", kind = "struct", size = 0xC, class = "private", module = "bt_game::subsystems::physics", basis = "no evidence that it views a shared type" },
   { file = "src/core2/1EE5DF0.c", line = 5, name = "local_type", kind = "struct", size = 0x74, class = "private", module = "bt_game::actors::framework", split_tu = true, basis = "no evidence that it views a shared type" },
   { file = "src/core2/1EE5DF0.c", line = 21, name = "S_10C878", kind = "struct", size = 0x8C, class = "private", module = "bt_game::actors::framework", split_tu = true, basis = "no evidence that it views a shared type" },
-  { file = "src/core2/1EE5DF0.c", line = 34, name = "Bounds_80136F50", kind = "struct", size = 0x10, class = "shared", group = "1EE5DF0.c:Bounds_80136F50", module = "bt_game::actors::framework", split_tu = true, basis = "same layout in 3 TUs" },
+  { file = "src/core2/1EE5DF0.c", line = 34, name = "Bounds_80136F50", kind = "struct", size = 0x10, class = "canonical", of = "PlayerSense", module = "bt_game::actors::framework", split_tu = true, basis = "types.toml" },
   { file = "src/core2/1EE7080.c", line = 5, name = "SoundEntry", kind = "struct", size = 0x8, class = "canonical", of = "SoundChannel", module = "bt_audio::sfx", basis = "types.toml" },
   { file = "src/core2/1EE73D0.c", line = 5, name = "LocalEntry_8010DAE0", kind = "struct", size = 0x8, class = "private", module = "bt_game::actors::framework::animation::shared", basis = "no evidence that it views a shared type" },
   { file = "src/core2/1EE73D0.c", line = 24, name = "LocalActor", kind = "struct", size = 0x78, class = "alias", of = "Actor", module = "bt_game::actors::framework::animation::shared", basis = "types.toml" },
@@ -2717,7 +2717,7 @@ local = [
   { file = "src/overlays/ch/transparentfish.c", line = 12, name = "FishSpawnConfig271", kind = "struct", size = 0xC, class = "private", module = "bt_game::actors::npc::transparent_fish", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/ch/transparentfish.c", line = 27, name = "CodexTransparentFishRecord65", kind = "struct", size = 0xC, class = "shared", group = "1E80A70.c:T8670", module = "bt_game::actors::npc::transparent_fish", basis = "same layout in 11 TUs" },
   { file = "src/overlays/ch/transparentfish.c", line = 32, name = "TransparentFishEntry", kind = "struct", size = 0xC, class = "private", module = "bt_game::actors::npc::transparent_fish", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/ch/transparentfish.c", line = 36, name = "Mass47FishOrigin", kind = "struct", size = 0x10, class = "shared", group = "1EE5DF0.c:Bounds_80136F50", module = "bt_game::actors::npc::transparent_fish", basis = "same layout in 3 TUs" },
+  { file = "src/overlays/ch/transparentfish.c", line = 36, name = "Mass47FishOrigin", kind = "struct", size = 0x10, class = "shared", group = "routeDll.c:Broad51RouteNode", module = "bt_game::actors::npc::transparent_fish", basis = "same layout in 2 TUs" },
   { file = "src/overlays/ch/transparentfish.c", line = 47, name = "TFAD_", kind = "struct", size = 0x20, class = "kind_state", of = "Actor", module = "bt_game::actors::npc::transparent_fish", basis = "cast onto Actor.local" },
   { file = "src/overlays/ch/transparentfish.c", line = 53, name = "FishJoyFlags331", kind = "struct", size = 0x68, class = "shared", group = "dodgemcontrol.c:DodgemFlags1312", module = "bt_game::actors::npc::transparent_fish", basis = "same layout in 11 TUs" },
   { file = "src/overlays/ch/transparentfish.c", line = 59, name = "FishVisibleFlags331", kind = "struct", size = 0x80, class = "alias", of = "Actor", module = "bt_game::actors::npc::transparent_fish", basis = "shares a bitfield exactly with Actor" },
@@ -3270,7 +3270,7 @@ local = [
   { file = "src/overlays/su/baddie/routeDll.c", line = 44, name = "RouteResult1506", kind = "struct", size = 0x8, class = "private", module = "bt_game::actors::framework::kit::route", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/su/baddie/routeDll.c", line = 51, name = "RoutePlane49", kind = "struct", size = 0xE, class = "private", module = "bt_game::actors::framework::kit::route", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/su/baddie/routeDll.c", line = 60, name = "RouteDirectory62", kind = "struct", size = 0x4, class = "private", module = "bt_game::actors::framework::kit::route", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/su/baddie/routeDll.c", line = 66, name = "Broad51RouteNode", kind = "struct", size = 0x10, class = "shared", group = "1EE5DF0.c:Bounds_80136F50", module = "bt_game::actors::framework::kit::route", basis = "same layout in 3 TUs" },
+  { file = "src/overlays/su/baddie/routeDll.c", line = 66, name = "Broad51RouteNode", kind = "struct", size = 0x10, class = "shared", group = "routeDll.c:Broad51RouteNode", module = "bt_game::actors::framework::kit::route", basis = "same layout in 2 TUs" },
   { file = "src/overlays/su/baddie/routeDll.c", line = 71, name = "Broad51RouteFlags", kind = "struct", size = 0x4, class = "shared", group = "routeDll.c:Broad51RouteFlags", module = "bt_game::actors::framework::kit::route", basis = "same layout in 2 TUs" },
   { file = "src/overlays/su/baddie/routeDll.c", line = 79, name = "RouteSelection211", kind = "struct", size = 0x74, class = "alias", of = "Actor", module = "bt_game::actors::framework::kit::route", basis = "types.toml" },
   { file = "src/overlays/su/baddie/routeDll.c", line = 86, name = "RouteContactMarker", kind = "struct", size = 0x28, class = "private", module = "bt_game::actors::framework::kit::route", basis = "no evidence that it views a shared type" },

@@ -2,15 +2,22 @@
 # (docs/VERIFICATION.md §4).
 #
 # What the actors know of the players, core2/1EE5DF0.c (decomp dd255b2).
-# Step K0-g3 of wave 4a ports 5 of the TU's 46 functions (the level-0 core
-# of g3/player_sense.md); the rest of the plan's 38 and the 8 that are
-# physics' are other steps.
+# Step K0-g3 of wave 4a ported 5 of the TU's 46 functions (the level-0 core
+# of g3/player_sense.md), step K1 func_8010D640; the rest of the plan (worker
+# w5, "4a rest player_sense") adds the other 32 of the plan's 38, func_8010CE28
+# among them (a K&R definition the unit's list of functions missed). The 8
+# that are physics' (func_8010C788 to func_8010C964, func_8010D690 and
+# func_8010D6E0) are another module's.
 #
-#   func_8010D1E8  refresh_player_sense          the frame's refresh
-#   func_8010D23C  PlayerSense::present          the stored halfword
-#   func_8010D254  PlayerSense::position         the stored position
-#   func_8010CAC0  PlayerSense::player_within    the player against a sphere
-#   func_8010CB0C  PlayerSense::player_within_cylinder   against a cylinder
+#   range tests    func_8010CAC0 / CB0C / CB84 (the player present), C9B0 / C9FC
+#                  / CA74 (the player noticeable): the sphere, the cylinder and
+#                  the circle in the XZ plane against the cached position
+#   the copy       func_8010D1E8 (refresh), D23C, D248, D254, D278, D284
+#   territory      func_8010C500, C550, C5C0, C668
+#   distances      func_8010C710, C754, CD28, CD50, CE28, CD88, CE70, CEAC
+#   the party      func_8010CBD0, CC10, CCE0, CCEC, CEF8, CFBC, D09C, D12C,
+#                  D290, D350, D490
+#   the notice     func_8010D5DC (player_sense_notice.toml), D600, D640
 #
 # The five globals D_80136F50 to D_80136F64 and the list of players in range
 # (D_80136F68 to D_80136F8C) are one block of 0x40 bytes at D_80136F50:
@@ -18,15 +25,32 @@
 # "ok"), the two words (D_80136F60, D_80136F64), eight slots, the count and
 # the cursor. Every case sets all of it at random and compares all of it.
 #
-# The range tests call the ported sphere and cylinder tests of core2/1ECBCC0
-# and the vector helpers under them (allow). The refresh calls the main
+# The range tests call the ported sphere, cylinder, circle and vector helpers
+# of core2/1ECBCC0 and under them (allow). The refresh calls the main
 # player's accessors, which are stubs (the party is 4c's): the position
 # through an out-parameter that points into the block, the four words as
 # values. The oracle test draws the special values of the words
 # (0, 1, 0x10000 with a low half of 0, -1) for the stubs.
 #
+# The party's queries (the roster, a slot's position, hit spheres, the anchor
+# points, the transformation mask, the aim offset) are stubs, per call where a
+# loop asks them for every slot (per_call). The territory's volume query
+# (func_800CC338) is a stub; the oracle test draws -1 (not inside) in half of
+# the cases. The group-1 turns (func_80102844, func_80102BF8, func_80102D78)
+# and the angle and vector helpers run for real.
+#
+# Domains (narrowed, plan Q-g3-22 and O5; each is the callers' own): the
+# roster is at most eight slots (func_800F5898 answers 0 to 8: the list of
+# players in range has room for eight, a ninth hit would write the original's
+# count word); the cursor of the list is 0 to 9 and its count 0 to 8; the
+# frame's time step is above 0 (the game's never is 0: the predictions divide
+# by it and the console stops on 0 times infinity where the port yields NaN
+# [A]); the one anchor passed to func_8010D12C is 0 to 9. A slot the plan
+# passes "as it comes" (func_8010C550, CBD0, CD50: the stubs take any word)
+# ranges over -3 to 10.
+#
 # Verification kind: snapshot (R-6.5): every function reads or writes the
-# block; confirmed.
+# block or an actor; confirmed.
 
 module = "bt_game_core::actors::framework::player_sense"
 tu = "core2/1EE5DF0.c"
@@ -47,8 +71,42 @@ fields = [
   { offset = 0x10, type = "i32", name = "transformation" },
   { offset = 0x14, type = "i32", name = "movement_class" },
   { offset = 0x18, type = "i32[8]", name = "slots" },
-  { offset = 0x38, type = "i32", name = "count" },
-  { offset = 0x3C, type = "i32", name = "cursor" },
+  { offset = 0x38, type = "i32", name = "count", range = [0.0, 8.0], special = [0, 1, 8] },
+  { offset = 0x3C, type = "i32", name = "cursor", range = [0.0, 9.0], special = [0, 8] },
+]
+
+# An actor (0x9C bytes): the position at +4, the rotation at +0x44 (pitch,
+# yaw), the yaw it turns to at +0x54 and the territory word at +0x70 (the
+# group plus one in bits 31..25, the volume plus one in bits 9..4). The
+# other fields are those of the actor model of the adapters (as in
+# rotation_flags_floor.toml): the pointers are NULL (no marker, no kind), the
+# rest the functions do not read. The territory's specials are: none, the
+# first group (stored 1) without and with volume 0, the last (stored 127)
+# without and with the last volume (63 stored), and all bits.
+[[layout]]
+name = "Actor"
+size = 0x9C
+fields = [
+  { offset = 0x0, type = "ptr", name = "marker" },
+  { offset = 0x4, type = "f32", name = "x", range = [-1000.0, 1000.0] },
+  { offset = 0x8, type = "f32", name = "y", range = [-1000.0, 1000.0] },
+  { offset = 0xC, type = "f32", name = "z", range = [-1000.0, 1000.0] },
+  { offset = 0x10, type = "ptr", name = "kind" },
+  { offset = 0x38, type = "f32", name = "scale", range = [-100.0, 100.0] },
+  { offset = 0x3C, type = "ptr", name = "partner" },
+  { offset = 0x40, type = "ptr", name = "link" },
+  { offset = 0x44, type = "f32", name = "pitch", range = [-400.0, 400.0], special = [0.0, 90.0, 180.0, 359.0, 360.0] },
+  { offset = 0x48, type = "f32", name = "yaw", range = [-400.0, 400.0], special = [0.0, 90.0, 180.0, 359.0, 360.0] },
+  { offset = 0x4C, type = "f32", name = "roll", range = [-1000.0, 1000.0] },
+  { offset = 0x50, type = "f32", name = "target_pitch", range = [-1000.0, 1000.0] },
+  { offset = 0x54, type = "f32", name = "target_yaw", range = [0.0, 360.0], special = [0.0, 360.0] },
+  { offset = 0x70, type = "u32", name = "territory", special = [0, 0x02000000, 0x02000010, 0xFE000000, 0xFE0003F0, 0x0000FFF0, 0xFFFFFFFF] },
+  { offset = 0x74, type = "u32", name = "behaviour", special = [0, 16, 0xFFFFFFEF, 0xFFFFFFFF, 134217728, 0xF7FFFFFF] },
+  { offset = 0x7C, type = "u32", name = "activity", special = [0, 16384, 0xFFFFBFFF, 0xFFFFFFFF] },
+  { offset = 0x82, type = "i16", name = "local_data_0", range = [0.0, 0.0] },
+  { offset = 0x84, type = "i16", name = "local_data_1", range = [0.0, 0.0] },
+  { offset = 0x86, type = "i16", name = "local_data_2", range = [0.0, 0.0] },
+  { offset = 0x8E, type = "u16", name = "floor", range = [0.0, 8.0], special = [0, 1, 8] },
 ]
 
 # ---- state ----
@@ -65,6 +123,15 @@ fields = [
 name = "player_sense"
 global = "D_80136F50"
 layout = "PlayerSense"
+
+# The frame's time step in seconds (func_800D8FF8 reads it): the predictions
+# and the damped turn use it. Above 0 (see the header).
+[[state]]
+name = "frame_delta"
+global = "D_8012C760"
+type = "f32"
+range = [0.0166, 0.25]
+special = [0.016666668, 0.033333335, 0.25]
 
 # ---- functions ----
 
@@ -138,6 +205,447 @@ inputs = [
 ]
 stubs = [
   { callee = "func_800DB9B0", returns = "i32", value = "random" },
+  { callee = "func_8008FE68", args = [{ out = "f32[3]", range = [-1000.0, 1000.0] }] },
+  { callee = "func_800E3980", args = [{ out = "f32[3]", range = [-1000.0, 1000.0] }] },
+]
+
+# ======================================================================
+# The rest of the plan (worker w5)
+# ======================================================================
+
+# ---- the readers of the copy ----
+
+# Return the halfword D_80136F5E sign-extended.
+[[function]]
+original = "func_8010D248"
+rust = "PlayerSense::noticeable"
+returns = "i32"
+
+[[function]]
+original = "func_8010D278"
+rust = "PlayerSense::transformation"
+returns = "i32"
+
+[[function]]
+original = "func_8010D284"
+rust = "PlayerSense::movement_class"
+returns = "i32"
+
+# ---- the range tests that finish the six ----
+
+# The circle in the XZ plane (strictly inside); the radius is the original's
+# unsigned parameter read as a signed integer. The test puts the position on
+# the radius along x or z, and one ulp either side.
+[[function]]
+original = "func_8010CB84"
+rust = "PlayerSense::player_within_circle"
+returns = "i32"
+allow = ["func_800F0064", "func_800EFC7C"]
+inputs = [
+  { name = "centre", type = "f32[3]", range = [-1000.0, 1000.0] },
+  { name = "radius", type = "i32", range = [-100.0, 1500.0], special = [0, 1, -1, 0x7FFFFFFF, -2147483648] },
+]
+
+# The "noticeable" twins: the guard is the halfword D_80136F5E. The C has no
+# return for the callee's result in C9B0 and CA74; the value stays in the
+# result register and is the function's result (the oracle compares it).
+[[function]]
+original = "func_8010C9B0"
+rust = "PlayerSense::noticeable_player_within"
+returns = "i32"
+allow = ["func_800EFFB4", "func_800EFB24", "func_800EEFD4"]
+inputs = [
+  { name = "centre", type = "f32[3]", range = [-1000.0, 1000.0] },
+  { name = "radius", type = "i32", range = [-100.0, 1500.0], special = [0, 1, -1, 0x7FFFFFFF, -2147483648] },
+]
+
+[[function]]
+original = "func_8010C9FC"
+rust = "PlayerSense::noticeable_player_within_cylinder"
+returns = "i32"
+allow = ["func_800F00A4", "func_800EEFD4", "func_800EFB24", "func_800EFC7C"]
+inputs = [
+  { name = "centre", type = "f32[3]", range = [-1000.0, 1000.0] },
+  { name = "radius", type = "i32", range = [-100.0, 1500.0], special = [0, 1, -1, 0x7FFFFFFF, -2147483648] },
+  { name = "top", type = "i32", range = [-300.0, 600.0], special = [0, 1, -1, 0x7FFFFFFF, -2147483648] },
+  { name = "bottom", type = "i32", range = [-600.0, 300.0], special = [0, 1, -1, 0x7FFFFFFF, -2147483648] },
+]
+
+[[function]]
+original = "func_8010CA74"
+rust = "PlayerSense::noticeable_player_within_circle"
+returns = "i32"
+allow = ["func_800F0064", "func_800EFC7C"]
+inputs = [
+  { name = "centre", type = "f32[3]", range = [-1000.0, 1000.0] },
+  { name = "radius", type = "i32", range = [-100.0, 1500.0], special = [0, 1, -1, 0x7FFFFFFF, -2147483648] },
+]
+
+# ---- the territory ----
+
+# The volume query (func_800CC338) is 4b's: a stub that gets the position (the
+# block's own, so the pointer is the block), the group (0 to 126) and the
+# volume (-1 to 62, as the actor holds it). It is asked only for an actor
+# with a territory (group field not 0). The test draws -1, 0 and others.
+[[function]]
+original = "func_8010C500"
+rust = "player_in_territory"
+returns = "i32"
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+stubs = [
+  { callee = "func_800CC338", args = ["f32[3]", "i32", "i32"], returns = "i32", value = "random" },
+]
+
+# The position is the slot's, asked only for an actor with a territory (a
+# local of the original). The fourth argument the original passes to
+# func_800CC338 (the actor) is not read by it and not logged.
+[[function]]
+original = "func_8010C550"
+rust = "player_of_slot_in_territory"
+returns = "i32"
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "slot", type = "i32", range = [-3.0, 10.0], special = [-1, 0, 7] },
+]
+stubs = [
+  { callee = "func_800F5A00", args = ["i32", { out = "f32[3]", range = [-1000.0, 1000.0] }] },
+  { callee = "func_800CC338", args = ["f32[3]", "i32", "i32"], returns = "i32", value = "random" },
+]
+
+# The player's height is strictly within the range of the actor's own; the
+# test puts it on each bound, and one ulp either side. No caller in the game.
+[[function]]
+original = "func_8010C5C0"
+rust = "player_in_territory_near_height"
+returns = "i32"
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "range", type = "f32", range = [0.0, 300.0], special = [0.0] },
+]
+stubs = [
+  { callee = "func_800CC338", args = ["f32[3]", "i32", "i32"], returns = "i32", value = "random" },
+]
+
+# The two offsets are both added to the reference's height; the test puts the
+# player's height on each bound.
+[[function]]
+original = "func_8010C668"
+rust = "player_in_territory_between"
+returns = "i32"
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "reference", type = "f32[3]", range = [-1000.0, 1000.0] },
+  { name = "above", type = "f32", range = [-300.0, 300.0], special = [0.0] },
+  { name = "below", type = "f32", range = [-300.0, 300.0], special = [0.0] },
+]
+stubs = [
+  { callee = "func_800CC338", args = ["f32[3]", "i32", "i32"], returns = "i32", value = "random" },
+]
+
+# ---- distances and angles ----
+
+# The squared distance goes through an integer conversion: from 2^31 (a
+# distance of about 46341) the console stops. The test puts the actor 46340,
+# 46341 and 46342 from the player along one axis in some cases.
+[[function]]
+original = "func_8010C710"
+rust = "squared_distance_to_player"
+returns = "i32"
+traps = "float_to_int"
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+allow = ["func_800EFB24", "func_800EEAA4"]
+
+[[function]]
+original = "func_8010C754"
+rust = "distance_to_player"
+returns = "i32"
+traps = "float_to_int"
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+allow = ["func_800EFB24", "func_800EEAA4", "sqrtf"]
+
+# The float result is the callee's (the C declares void).
+[[function]]
+original = "func_8010CD28"
+rust = "yaw_to_player"
+returns = "f32"
+traps = "float_to_int"
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+allow = ["func_800F1DF4", "func_80013B70", "func_80013ABC"]
+b10 = "Diverges when a coordinate (the actor's, the cached player's or a slot's) is just above the smallest normal float (about 1.2e-38): the difference of two such points, or a squared length, is subnormal, which the console flushes to zero and the host keeps, so the vector the atan2 helper sees differs, and for a y just above that value the arcsine inside is subnormal and flushed (the effects listed for func_800F1DF4 and func_800F18FC in angle.toml and docs/DEVIATIONS.md section 5). With the values on 1 of 500 cases differs; with them off none (500 cases). Unreachable through the callers: they pass the positions of actors and players in world coordinates, which are set by placement and by movement and never decay towards zero."
+
+[[function]]
+original = "func_8010CD50"
+rust = "yaw_to_player_of"
+returns = "f32"
+traps = "float_to_int"
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "slot", type = "i32", range = [-3.0, 10.0], special = [-1, 0, 7] },
+]
+allow = ["func_800F1DF4", "func_80013B70", "func_80013ABC"]
+stubs = [
+  { callee = "func_800F5A00", args = ["i32", { out = "f32[3]", range = [-1000.0, 1000.0] }] },
+]
+b10 = "Diverges when a coordinate (the actor's, the cached player's or a slot's) is just above the smallest normal float (about 1.2e-38): the difference of two such points, or a squared length, is subnormal, which the console flushes to zero and the host keeps, so the vector the atan2 helper sees differs, and for a y just above that value the arcsine inside is subnormal and flushed (the effects listed for func_800F1DF4 and func_800F18FC in angle.toml and docs/DEVIATIONS.md section 5). With the values on 11 of 500 cases differ; with them off none (500 cases). Unreachable through the callers: they pass the positions of actors and players in world coordinates, which are set by placement and by movement and never decay towards zero."
+
+# Writes the yaw (angle[1]) and the pitch (angle[0]: 360 minus the callee's).
+[[function]]
+original = "func_8010CE28"
+rust = "pitch_and_yaw_to_player"
+traps = "float_to_int"
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "angle", type = "f32[2]", range = [-1000.0, 1000.0] },
+]
+allow = ["func_800F18FC", "func_80013B70", "func_80013ABC", "sqrtf"]
+b10 = "Diverges when a coordinate (the actor's, the cached player's or a slot's) is just above the smallest normal float (about 1.2e-38): the difference of two such points, or a squared length, is subnormal, which the console flushes to zero and the host keeps, so the vector the atan2 helper sees differs, and for a y just above that value the arcsine inside is subnormal and flushed (the effects listed for func_800F1DF4 and func_800F18FC in angle.toml and docs/DEVIATIONS.md section 5). With the values on 4 of 500 cases differ; with them off none (500 cases). Unreachable through the callers: they pass the positions of actors and players in world coordinates, which are set by placement and by movement and never decay towards zero."
+
+# The tolerances: the test sets them to the differences the function computes
+# (and one ulp either side), so the strict comparisons are on their bound.
+[[function]]
+original = "func_8010CD88"
+rust = "faces_player"
+returns = "i32"
+traps = "float_to_int"
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "pitch_tolerance", type = "f32", range = [0.0, 400.0], special = [0.0] },
+  { name = "yaw_tolerance", type = "f32", range = [0.0, 400.0], special = [0.0] },
+]
+allow = ["func_800F18FC", "func_80013B70", "func_80013ABC", "sqrtf", "func_80013728", "func_800136D0", "mlAbsF"]
+b10 = "Diverges when a coordinate (the actor's, the cached player's or a slot's) is just above the smallest normal float (about 1.2e-38): the difference of two such points, or a squared length, is subnormal, which the console flushes to zero and the host keeps, so the vector the atan2 helper sees differs, and for a y just above that value the arcsine inside is subnormal and flushed (the effects listed for func_800F1DF4 and func_800F18FC in angle.toml and docs/DEVIATIONS.md section 5). Diverges when an angle is just above the smallest normal float: the angle times 1/360 inside the wrap (func_800136E4, func_80013728) is subnormal, which the console flushes to zero and goes on, where the port's truncation panics (the effect listed for the trig helpers in docs/DEVIATIONS.md section 5). With the values on 3 of 500 cases differ; with them off none (500 cases). Unreachable through the callers: they pass the positions of actors and players in world coordinates, which are set by placement and by movement and never decay towards zero. Latent for the angles: the actor's rotation fields are driven to a target and none sits within a factor of 4 of 1.2e-38."
+
+# Group 1's turn towards a point (the cached position), by at most the step
+# (an integer here); only the case without an animation is compared, as for
+# func_80102844 itself (rotation_flags_floor.toml): the animation's start needs
+# the animation pool and is compared in animation.toml [A].
+[[function]]
+original = "func_8010CE70"
+rust = "turn_to_player_and_animate"
+traps = "float_to_int"
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "max_step", type = "i32", range = [-120.0, 120.0], special = [0, 1, -1] },
+  { name = "animation", type = "i32", range = [-1.0, -1.0] },
+]
+allow = ["func_80102844", "func_80102924", "func_80102D78", "func_80102B2C", "func_80102CF4", "func_800F1DF4", "func_80013B70", "func_80013ABC", "func_800136D0", "func_80013728", "func_800F20BC", "func_800F2094", "func_800F1FF0", "func_800F1DCC", "mlAbsF", "func_80102B6C", "func_80102A04"]
+b10 = "Diverges when a coordinate (the actor's, the cached player's or a slot's) is just above the smallest normal float (about 1.2e-38): the difference of two such points, or a squared length, is subnormal, which the console flushes to zero and the host keeps, so the vector the atan2 helper sees differs, and for a y just above that value the arcsine inside is subnormal and flushed (the effects listed for func_800F1DF4 and func_800F18FC in angle.toml and docs/DEVIATIONS.md section 5). Diverges when an angle is just above the smallest normal float: the angle times 1/360 inside the wrap (func_800136E4, func_80013728) is subnormal, which the console flushes to zero and goes on, where the port's truncation panics (the effect listed for the trig helpers in docs/DEVIATIONS.md section 5). With the values on 4 of 500 cases differ; with them off none (500 cases). Unreachable through the callers: they pass the positions of actors and players in world coordinates, which are set by placement and by movement and never decay towards zero. Latent for the angles: the actor's rotation fields are driven to a target and none sits within a factor of 4 of 1.2e-38."
+
+# The yaw to the player (or the camera) is stored as the target yaw, then the
+# yaw turns towards it, damped. func_8010D600 (the player's position or the
+# camera's, by the sense's halfword) runs for real, its position a local of
+# the original.
+[[function]]
+original = "func_8010CEAC"
+rust = "turn_yaw_to_player_or_camera"
+traps = "float_to_int"
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+allow = ["func_80102D78", "func_80102BF8", "func_800F1DF4", "func_80013B70", "func_80013ABC", "func_800F1FF0", "func_800F1DCC", "func_80013728", "func_800136D0", "mlAbsF", "func_800D8FF8"]
+stubs = [
+  { callee = "func_8008FE68", args = [{ out = "f32[3]", range = [-1000.0, 1000.0] }] },
+  { callee = "func_800E3980", args = [{ out = "f32[3]", range = [-1000.0, 1000.0] }] },
+]
+b10 = "Diverges when a coordinate (the actor's, the cached player's or a slot's) is just above the smallest normal float (about 1.2e-38): the difference of two such points, or a squared length, is subnormal, which the console flushes to zero and the host keeps, so the vector the atan2 helper sees differs, and for a y just above that value the arcsine inside is subnormal and flushed (the effects listed for func_800F1DF4 and func_800F18FC in angle.toml and docs/DEVIATIONS.md section 5). Diverges when an angle is just above the smallest normal float: the angle times 1/360 inside the wrap (func_800136E4, func_80013728) is subnormal, which the console flushes to zero and goes on, where the port's truncation panics (the effect listed for the trig helpers in docs/DEVIATIONS.md section 5). With the values on 21 of 500 cases differ; with them off none (500 cases). Unreachable through the callers: they pass the positions of actors and players in world coordinates, which are set by placement and by movement and never decay towards zero. Latent for the angles: the actor's rotation fields are driven to a target (damped, with a dead zone of 4 times the frame's time step) and none sits within a factor of 4 of 1.2e-38."
+
+# ---- the players of all slots ----
+
+# Writes the player's position raised by 60 to the caller's vector (an object
+# so that the stub's out argument is a reference both sides log) and returns
+# the radius, 90.
+[[function]]
+original = "func_8010CBD0"
+rust = "player_body_sphere"
+returns = "f32"
+inputs = [
+  { name = "slot", type = "i32", range = [-3.0, 10.0], special = [-1, 0, 7] },
+  { name = "dest", type = "Destination*" },
+]
+stubs = [
+  { callee = "func_800F5A00", args = ["i32", { out = "f32[3]", range = [-1000.0, 1000.0] }] },
+]
+
+# Clears the count and the cursor, then asks the roster's size before every
+# step and collects the players whose body sphere touches the sphere. The
+# roster is at most eight slots (the domain, see the header); the test puts
+# some bodies on the bound (radius plus 90) and one ulp either side.
+[[function]]
+original = "func_8010CC10"
+rust = "collect_players_within"
+returns = "i32"
+inputs = [
+  { name = "centre", type = "f32[3]", range = [-200.0, 200.0] },
+  { name = "radius", type = "f32", range = [0.0, 300.0], special = [0.0] },
+]
+allow = ["func_800EFFB4", "func_800EFB24", "func_800EEFD4"]
+stubs = [
+  { callee = "func_800F5898", returns = "i32", value = "random" },
+  { callee = "func_800F6438", args = ["i32"], returns = "i32", value = "random_bool", per_call = 10 },
+  { callee = "func_800F5A00", args = ["i32", { out = "f32[3]", range = [-200.0, 200.0] }], per_call = 10 },
+]
+
+# The reader of the list: starts over, and hands the players out.
+[[function]]
+original = "func_8010CCE0"
+rust = "PlayersInRange::rewind"
+
+[[function]]
+original = "func_8010CCEC"
+rust = "PlayersInRange::next_player"
+returns = "i32"
+
+# Whether one of the main player's hit spheres touches the sphere around the
+# actor: the main player, then the count of its spheres, then each sphere
+# until the first hit. The test puts spheres on the bound (the radii added) at
+# the first and at the last place.
+[[function]]
+original = "func_8010CEF8"
+rust = "player_touches_actor"
+returns = "i32"
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "radius", type = "i32", range = [-50.0, 300.0], special = [0, 1, -1] },
+]
+allow = ["func_800F0008", "func_800EFB24", "func_800EEFD4"]
+stubs = [
+  { callee = "func_800F54E4", returns = "i32", value = "random" },
+  { callee = "func_800F57C0", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_800F5794", args = ["i32", { out = "f32[3]", range = [-200.0, 200.0] }, "i32"], returns = "f32", value = "random", per_call = 6 },
+]
+
+# The same for a point (copied; its height raised by the offset).
+[[function]]
+original = "func_8010CFBC"
+rust = "player_touches_sphere"
+returns = "i32"
+inputs = [
+  { name = "centre", type = "f32[3]", range = [-200.0, 200.0] },
+  { name = "height_offset", type = "i32", range = [-100.0, 100.0], special = [0, 1, -1] },
+  { name = "radius", type = "i32", range = [-50.0, 300.0], special = [0, 1, -1] },
+]
+allow = ["func_800F0008", "func_800EFB24", "func_800EEFD4", "func_800EE7F8"]
+stubs = [
+  { callee = "func_800F54E4", returns = "i32", value = "random" },
+  { callee = "func_800F57C0", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_800F5794", args = ["i32", { out = "f32[3]", range = [-200.0, 200.0] }, "i32"], returns = "f32", value = "random", per_call = 6 },
+]
+
+# Where the player will be: its position plus its move of the last frame
+# (position less the anchor 8) times seconds over the frame's time step. The
+# result goes to the caller's vector (an object).
+[[function]]
+original = "func_8010D09C"
+rust = "predicted_position"
+inputs = [
+  { name = "slot", type = "i32", range = [-3.0, 10.0], special = [-1, 0, 7] },
+  { name = "dest", type = "Destination*" },
+  { name = "seconds", type = "f32", range = [-5.0, 5.0], special = [0.0, 1.0] },
+]
+allow = ["func_800D8FF8", "func_800EFB24", "func_800EF334", "func_800EE780"]
+stubs = [
+  { callee = "func_800F5A00", args = ["i32", { out = "f32[3]", range = [-300.0, 300.0] }] },
+  { callee = "func_800F5A2C", args = ["i32", "i32", { out = "f32[3]", range = [-300.0, 300.0] }] },
+]
+b10 = "Diverges when a coordinate of the player's position or of its last frame's, or the seconds, is just above the smallest normal float (about 1.2e-38): the move (their difference) or its product with seconds over the time step is subnormal, which the console flushes to zero and the host keeps. With the values on 10 of 500 cases differ; with them off none (500 cases). Unreachable through the callers: the arguments are positions of players in world coordinates and a time span of the kinds' constants, and a coordinate does not decay towards zero."
+
+# As func_8010D09C, plus the offset of one of the player's anchor points from
+# its position (anchor 0 to 9).
+[[function]]
+original = "func_8010D12C"
+rust = "predicted_anchor_position"
+inputs = [
+  { name = "slot", type = "i32", range = [-3.0, 10.0], special = [-1, 0, 7] },
+  { name = "dest", type = "Destination*" },
+  { name = "seconds", type = "f32", range = [-5.0, 5.0], special = [0.0, 1.0] },
+  { name = "anchor", type = "i32", range = [0.0, 9.0], special = [0, 8] },
+]
+allow = ["func_800D8FF8", "func_800EFB24", "func_800EF334", "func_800EE780", "func_800EF3DC", "func_800EF04C"]
+stubs = [
+  { callee = "func_800F5A00", args = ["i32", { out = "f32[3]", range = [-300.0, 300.0] }] },
+  { callee = "func_800F5A2C", args = ["i32", "i32", { out = "f32[3]", range = [-300.0, 300.0] }], per_call = 2 },
+]
+b10 = "Diverges when a coordinate of the player's position, of its last frame's or of an anchor point, or the seconds, is just above the smallest normal float (about 1.2e-38): a difference or a product is subnormal, which the console flushes to zero and the host keeps. With the values on 16 of 500 cases differ; with them off none (500 cases). Unreachable through the callers: the arguments are positions of players in world coordinates and a time span of the kinds' constants, and a coordinate does not decay towards zero."
+
+# The main player first (asked for its transformation only when present), then
+# the slots 0 to 7 but the main one. The test draws the main slot -1 and 0 to
+# 7. The mask is the original's word (the callee's second argument).
+[[function]]
+original = "func_8010D290"
+rust = "first_player_outside_transformations"
+returns = "i32"
+inputs = [
+  { name = "mask", type = "u32" },
+]
+stubs = [
+  { callee = "func_800F54E4", returns = "i32", value = "random" },
+  { callee = "func_800F6438", args = ["i32"], returns = "i32", value = "random_bool", per_call = 10 },
+  { callee = "func_800F64A4", args = ["i32", "u32"], returns = "i32", value = "random_bool", per_call = 10 },
+]
+
+# The segment crosses the cylinder of a player in play (skipping one): the
+# cylinder's height grows with every present player tested. The test puts the
+# players near the segment so that hits happen, and draws the skipped slot
+# from -1 and 0 to 7.
+[[function]]
+original = "func_8010D350"
+rust = "player_crossed_by"
+returns = "i32"
+inputs = [
+  { name = "start", type = "f32[3]", range = [-150.0, 150.0] },
+  { name = "end", type = "f32[3]", range = [-150.0, 150.0] },
+  { name = "margin", type = "f32", range = [0.0, 40.0], special = [0.0] },
+  { name = "skip", type = "i32", range = [-1.0, 7.0], special = [-1, 0, 7] },
+]
+allow = ["func_800F0734", "func_800EE7F8", "func_800EF04C", "func_800EFA20", "func_800EFA4C", "func_800EFB24", "func_800EFC7C", "sqrtf", "func_800EFE50", "func_800F0064"]
+stubs = [
+  { callee = "func_800F5898", returns = "i32", value = "random" },
+  { callee = "func_800F6438", args = ["i32"], returns = "i32", value = "random_bool", per_call = 10 },
+  { callee = "func_800F5A00", args = ["i32", { out = "f32[3]", range = [-150.0, 150.0] }], per_call = 10 },
+]
+b10 = "Diverges when a coordinate of the segment or of a player is just above the smallest normal float (about 1.2e-38): a difference or a squared length inside the segment-cylinder test is subnormal, which the console flushes to zero and the host keeps (the effects listed for func_800F0734 in docs/DEVIATIONS.md section 5). With the values on 3 of 500 cases differ; with them off none (500 cases). Unreachable through the callers: the segment runs between points of the world and the cylinders stand at the players' positions; none of those coordinates decays towards zero."
+
+# The nearest player in the cone: the aim offset (the stub writes the point
+# in the original; the port hands in zero, see the report), the offset from
+# the origin, the squared distance against the best so far (1e8), the cone
+# test only for a nearer player.
+[[function]]
+original = "func_8010D490"
+rust = "nearest_player_in_cone"
+returns = "i32"
+inputs = [
+  { name = "origin", type = "f32[3]", range = [-150.0, 150.0] },
+  { name = "direction", type = "f32[3]", range = [-10.0, 10.0] },
+  { name = "length", type = "f32", range = [1.0, 400.0], special = [1.0] },
+  { name = "radius", type = "f32", range = [0.0, 200.0], special = [0.0] },
+  { name = "skip", type = "i32", range = [-1.0, 7.0], special = [-1, 0, 7] },
+]
+allow = ["func_800F0C68", "func_800F0BD0", "func_800EE7F8", "func_800EFB24", "func_800EEFD4", "func_800EEEA8", "func_800EEAA4", "func_800EEF94", "func_800EF2A0", "sqrtf"]
+stubs = [
+  { callee = "func_800F5898", returns = "i32", value = "random" },
+  { callee = "func_800F6438", args = ["i32"], returns = "i32", value = "random_bool", per_call = 10 },
+  { callee = "func_800F5BF0", args = ["i32", { out = "f32[3]", range = [-150.0, 150.0] }], per_call = 10 },
+]
+
+# ---- the point the actors look at ----
+
+# The player's position when the sense says present, else the camera's; the
+# callee writes the destination (an object, as func_8010D640's).
+[[function]]
+original = "func_8010D600"
+rust = "player_or_camera_position"
+inputs = [
+  { name = "dest", type = "Destination*" },
+]
+stubs = [
   { callee = "func_8008FE68", args = [{ out = "f32[3]", range = [-1000.0, 1000.0] }] },
   { callee = "func_800E3980", args = [{ out = "f32[3]", range = [-1000.0, 1000.0] }] },
 ]

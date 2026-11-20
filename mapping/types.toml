@@ -20501,28 +20501,6 @@ confidence = "medium"
 summary = "The flags of core2/1E7F4D0.c that are not the deferred queue's: whether the actors spawn after the map is loaded (D_80127115)."
 
 [[type]]
-name = "PlayerSense"
-module = "bt_game::actors::framework::player_sense"
-kind = "struct"
-size = "unknown"
-origin = []
-globals = ["src/core2/1EE5DF0.c:D_80136F50"]
-source = "decomp"
-confidence = "medium"
-summary = "What the actors know of the players: the main player's position, the presence and noticeability halfwords, the transformation, the movement class and the list of players in range (core2/1EE5DF0.c)."
-
-[[type]]
-name = "PlayersInRange"
-module = "bt_game::actors::framework::player_sense"
-kind = "struct"
-size = "unknown"
-origin = []
-globals = ["src/core2/1EE5DF0.c:D_80136F68"]
-source = "decomp"
-confidence = "medium"
-summary = "The players the last range query found: eight slots, the count and the cursor of the reader (D_80136F68 to D_80136F8C)."
-
-[[type]]
 name = "NodeProp"
 module = "bt_game::actors::framework::props::node"
 kind = "struct"
@@ -20741,3 +20719,121 @@ origin = []
 source = "decomp"
 confidence = "medium"
 summary = "A model's hit volumes as the port holds them: the boxes, the cylinders and the spheres of the section at the model header's +0x14 (an eight-byte header of the three counts, then the boxes of 0x18 bytes, the cylinders of 0x10 and the spheres of 0xC back to back), decoded by HitVolumes::decode; the original reaches the section through a pointer typed as its header (func_80103D98 hands it out). The volumes are visited from the last of each list backwards."
+
+# Wave 4a, worker w5 ("4a rest player_sense"): the two entries step K0-D made
+# for core2/1EE5DF0.c, completed (origin, size, fields in offset order).
+# `PlayerSlot` is unchanged.
+
+[[type]]
+name = "PlayerSense"
+module = "bt_game::actors::framework::player_sense"
+kind = "struct"
+size = 0x40
+origin = ["src/core2/1EE5DF0.c:Bounds_80136F50"]
+globals = ["src/core2/1EE5DF0.c:D_80136F50"]
+source = "decomp"
+confidence = "medium"
+summary = "What the actors know of the players: the main player's position, the presence and noticeability halfwords, the transformation, the movement class and the list of players in range (core2/1EE5DF0.c). Filled once a frame by func_8010D1E8; the block is D_80136F50 to D_80136F8C. The origin is the typedef of its first view (D_80136F50); the two words after it and the list are separate globals."
+fields_note = "All six fields; the first three are the typedef's, the others are globals that follow it."
+
+[[type.field]]
+offset = 0x00
+name = "position"
+c_name = "pos"
+c_type = "f32[3]"
+rust_type = "Vec3"
+meaning = "Where the main player was at the refresh (func_8008FE68)."
+confidence = "high"
+evidence = "Bounds_80136F50.pos; func_8010D1E8 stores it first."
+
+[[type.field]]
+offset = 0x0C
+name = "present"
+c_name = "active"
+c_type = "s16"
+rust_type = "i16"
+meaning = "The low half of the word func_80090128 returns: the main player is in play (func_800F6438 of the main slot). Read as a halfword, so -1 and 0x7FFF count as present."
+confidence = "high"
+evidence = "func_8010D1E8 stores into an s16; func_8010CAC0 tests the halfword against 0."
+
+[[type.field]]
+offset = 0x0E
+name = "noticeable"
+c_name = "ok"
+c_type = "s16"
+rust_type = "i16"
+meaning = "The low half of the word func_80090150 returns: the main player is present and none of the conditions that hide a player from the actors holds."
+confidence = "medium"
+evidence = "func_8010D1E8 stores into an s16; func_8010C9B0 tests the halfword against 0."
+
+[[type.field]]
+offset = 0x10
+name = "transformation"
+c_name = "-"
+c_type = "s32"
+rust_type = "i32"
+meaning = "The main player's transformation (func_8008FD48), kept as the original's word; the kinds compare it with their own constants (D_80136F60)."
+confidence = "medium"
+evidence = "func_8010D1E8, func_8010D278."
+
+[[type.field]]
+offset = 0x14
+name = "movement_class"
+c_name = "-"
+c_type = "s32"
+rust_type = "i32"
+meaning = "A class 0 to 0x10 of the main player's movement state (func_8008FF6C), kept as the original's word (D_80136F64)."
+confidence = "medium"
+evidence = "func_8010D1E8, func_8010D284."
+
+[[type.field]]
+offset = 0x18
+name = "in_range"
+c_name = "-"
+c_type = "s32[10]"
+rust_type = "PlayersInRange"
+meaning = "The players the last range query found, with their count and the reader's cursor (D_80136F68 to D_80136F8C)."
+confidence = "high"
+evidence = "func_8010CC10 writes it; func_8010CCE0 and func_8010CCEC read it."
+
+[[type]]
+name = "PlayersInRange"
+module = "bt_game::actors::framework::player_sense"
+kind = "struct"
+size = 0x28
+origin = []
+globals = ["src/core2/1EE5DF0.c:D_80136F68"]
+source = "decomp"
+confidence = "medium"
+summary = "The players the last range query found: eight slots, the count and the cursor of the reader (D_80136F68 to D_80136F8C). The original declares it as s32 D_80136F68[] and the cursor as a separate s32 D_80136F8C, which is word 9 of the array; the count is word 8, so a ninth hit would overwrite it."
+fields_note = "All three fields."
+
+[[type.field]]
+offset = 0x00
+name = "slots"
+c_name = "-"
+c_type = "s32[8]"
+rust_type = "[i32; 8]"
+meaning = "The slots found, in ascending order (func_8010CC10 stores the loop index of each player whose body sphere touches the query's sphere)."
+confidence = "high"
+evidence = "func_8010CC10."
+
+[[type.field]]
+offset = 0x20
+name = "count"
+c_name = "-"
+c_type = "s32"
+rust_type = "i32"
+meaning = "How many were found (word 8 of D_80136F68)."
+confidence = "high"
+evidence = "func_8010CC10 clears and increments it; func_8010CCEC compares the cursor with it."
+
+[[type.field]]
+offset = 0x24
+name = "cursor"
+c_name = "-"
+c_type = "s32"
+rust_type = "i32"
+meaning = "The next slot the reader hands out (D_80136F8C, word 9 of D_80136F68)."
+confidence = "high"
+evidence = "func_8010CCE0 clears it; func_8010CCEC advances it."
