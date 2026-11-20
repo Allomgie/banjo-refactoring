@@ -1323,16 +1323,11 @@ mod tests {
 
     impl PendingFramework for GridWorld {
         never!(
-            init_animations,
-            free_animations,
             init_floors,
             free_floors,
             init_respawns,
             free_respawns,
             init_respawn_delay,
-            free_shared_animations,
-            reset_shared_animations,
-            update_shared_animations,
             auto_spawn
         );
         never_actor!(

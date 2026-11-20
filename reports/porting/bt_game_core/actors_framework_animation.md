@@ -207,3 +207,91 @@ Job `w2-0001` (127 mutants, submitted when every function was green; `workers/w2
 
 Round 2: job `w2-0002` re-runs these four with `expect = "equivalent"` (and the reasons above) on the first three; `workers/w2/mut/w2-0002/result.md`. The mutants cover the comparisons, boundaries, constants, branches, writes and orders of every ported function; the draw (`apply_shared`) is covered by 27 mutants over its modes, its applied mark and the skinning word.
 
+
+## animation-B (wave 4a): the bridge switch of the animation rest
+
+animation-B ports no function (decision D-4a-10). It removes the five `PendingFramework` methods whose originals the
+animation rest (port commit `efd2427`) ported and calls the ports instead; the originals now run for real in the
+manager's oracle. Each original is ported on main (`grep` of its `doc(alias)`: `func_80104170` and `func_801041A0` in
+`animation/pool.rs`, `func_8010DEFC`, `func_8010DF3C` and `func_8010DF98` in `animation/shared.rs`).
+
+### Methods
+
+| Method | Original, port | Switched | Call site | Bounds |
+|---|---|---|---|---|
+| `init_animations` | `func_80104170`, `ActorAnimations::init` | yes | `manager::init` (`world.animations_mut().init()`) | `init`: `ActorWorld` replaced by `AnimationWorld` (it implies `ActorWorld`); `PendingFramework`, `PathWorld`, `MeshFxWorld` stay for the other pools |
+| `free_animations` | `func_801041A0`, `ActorAnimations::free` | yes | `manager::free` (`world.animations_mut().free()`) | none (`ResourceWorld` already has `AnimationWorld`) |
+| `free_shared_animations` | `func_8010DF98`, `free_shared` | yes | `manager::free` | none (`ResourceWorld` has `ModelRenderWorld`) |
+| `reset_shared_animations` | `func_8010DEFC`, `reset_shared_applied` | yes | `manager::finish_frame` | narrowed: `ActorWorld + PendingFramework` becomes `ActorWorld` (the port takes the `Framework` only; `finish_frame` called no other bridge method) |
+| `update_shared_animations` | `func_8010DF3C`, `update_shared` | yes | `manager::update` | none (`ResourceWorld + ControllerTiming + EngineWorld` already there) |
+
+Call sites are all in `manager.rs`; `markers.rs`, `spawn.rs` and the other stage-F files called none of the five. The
+`PendingFramework` doc names the step. Implementors changed (methods removed only): the unit-test worlds of `manager.rs`
+(`TestWorld`) and `markers.rs` (`GridWorld`), and in `port_tests` the adapters of `damage_targets`, `k1c2_resources`,
+`rotation_flags_floor`, `markers`, `spawn_respawn` and `animation_world` (touches forced by the implementors, nothing
+else of those plans' adapters, specifications or Rust files).
+
+### Specifications and adapters
+- `manager.toml`: in `func_800FF390`, `func_800FF564`, `func_800FF62C`, `func_800A5CFC`, `func_800FFBEC` and `func_800FFC14` the
+  five originals moved from `stubs` to `allow` (with their callees: `freelist_new`, `freelist_clear`, `func_800B39E8`,
+  `func_8008B4F4`, `func_8008C0B8`, `freelist_free`, `func_80104148`). New layout `SharedSlots` (copied from
+  `animation_shared.toml`) and state word `shared_slots` (`D_80136D88`); the pool cell `D_80136E70` was declared already.
+  The header comment names the step.
+- Adapter `actors_framework_manager.rs`: the five methods are gone; the shared slots are read before every call and written
+  back; `init` stores the new pool's block (after the array's block, the original's order; header: the controllers' size,
+  free chain through the slots) in the cell and leaves the old block as it was (`store_new_pool`); `free` stores the
+  pools before the array's free, so the pool's free comes first in the heap log.
+- Helper `actors_framework_k1bb_pools.rs`: `Pools` keeps the shape of the pool at its last look (`PoolShape`), so a pool
+  the call frees leaves its block with the last bytes (controllers released in the call included), frees the block and clears
+  the cell; `store_new_pool`. `actors_framework_k1c2_resources.rs`: `anim_pool_bytes` split into the shape-based
+  `anim_pool_bytes_of` (same behaviour, used by `store_anim_pool`); `PoolShape` added. Both items made `pub(crate)`.
+- Test `tests/actors_framework_manager.rs`: `SharedSlots` is drawn with the pools (`fill_pools`), and `give_components` does not
+  hand an actor a controller handle that a shared slot names.
+
+### Oracle results (0 mismatches everywhere)
+manager 9600 cases (`func_800FF390` 2000 calls, `func_800FF564` about 15000, `func_800FF62C` about 8300, `func_800FFBEC` and
+`func_800FFC14` 400 cases each). Full suite `gate_full.sh 2 --no-stamp`: green (392 passed, 243 s).
+Oracle runs until green: manager 4 (first: pool-free adapter path; second and third: the shared-controller overlap below),
+runner build 2, gate_full 1, port gate 2.
+
+### Mismatch found and handled
+The first run had 2 mismatches in `func_800A5CFC` (`update`): a shared slot named the same controller handle as an actor whose
+controller the update released first; the port has dropped that controller (the slot holds `None`: panic "the controller of
+the handle is in its slot") while the original goes on reading its bytes. This case does not occur in the game: the pool hands
+each controller out once, so a controller is either an actor's or a shared animation's. Not a divergence of the port. The test
+now excludes the handles of the shared slots from the actors' controllers (assumption \[A\], see below); the slots' handles
+themselves stay random 0 to 8 with the specials 0, 1, 8.
+
+### Assumptions \[A\] and limits
+1. **\[A\]** No actor holds a controller that a shared animation names (above). The port panics in the other case ("the
+   controller of the handle is in its slot"); the oracle cannot compare it.
+2. The pool's frame time step and the intro synchronisation's step are as before: `frame_delta` state word, stub
+   `_glintrosyncDll_entrypoint_5` (0.0125).
+3. The pool the set-up makes is compared as a block of the heap (header and chain); a store of 0 into new memory cannot be told
+   from none (as in `animation_pool_init.toml`).
+4. A shared slot's controllers e1 to e7 are zero bytes in the cases (as an actor's already were); only `e8.use_span` and the
+   head are drawn. Their update is compared; their fields beyond that are not varied (`animation_shared.toml` does).
+
+### Deviations from the plan
+None. The bounds follow the plan's §17 (the bridge) and `g1/animation.md` F1, F2, F44 to F46; `finish_frame` needs less than the plan's
+`PendingFramework` and gets it.
+
+### C lookups
+None.
+
+### Glitch candidates, narrowed domains, deferred entries closed
+None new. Deferred entries closed: none (none were listed). Fragments: none needed (no new module, no new type, no new finding for
+DEVIATIONS or DECOMP_NOTES, no deferred change).
+
+### Mutation check
+Job `w2-0001` (`workers/w2/mut/w2-0001/result.md`): 19 mutants of the call sites (each call removed, replaced by its
+neighbour, moved, made conditional on actors, and the adjacent pairs swapped), submitted when the manager oracle was green:
+caught 17, survived 2, `build-error` 0, `not-applied` 0. Round 2, job `w2-0003` (`workers/w2/mut/w2-0003/result.md`, submitted on the final tree, after this report was written, with `--only` the two survivors carrying `expect = "equivalent"` and their reasons): both `expected-equivalent`. The source hash of the last result equals the final tree's.
+
+| id | mutant | verdict | why |
+|---|---|---|---|
+| free-pool-last | `free`: the pool freed at the end instead of right after the actors | survived | equivalent: the port's pool is an owned value; the order of the frees in the heap log is the adapter's (it stores the pool before the array's free, as the original does), and nothing in the port reads the pool after the actors' components are released |
+| finish-reset-first | `finish_frame`: the two calls swapped | survived | equivalent: the actors' frame flags and the shared slots' applied marks are different state, neither call reads the other |
+
+Moving the pool's free before the actors' release (`free-pool-first`) and the shared animations' free before the respawn pool
+(`free-shared-before-respawns`, observable through the stub order of `func_800ADFE0` and `func_80106E18`) are caught.

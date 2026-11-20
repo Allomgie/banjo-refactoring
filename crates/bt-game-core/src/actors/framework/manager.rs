@@ -28,7 +28,13 @@
 //! ([`release_resources`]), its floor record ([`release_floor`]) and the
 //! kind's flags ([`kind_has`]). The manager's functions that reach them
 //! therefore need a [`ResourceWorld`] (and [`ControllerTiming`] for the
-//! update).
+//! update). Step animation-B switched the pool of the controllers
+//! ([`ActorAnimations::init`](super::animation::ActorAnimations::init) and
+//! `free`, called through [`AnimationWorld`]) and the shared animations
+//! ([`reset_shared_applied`], [`update_shared`] and [`free_shared`]): the
+//! set-up needs an [`AnimationWorld`], the frame's end only an
+//! [`ActorWorld`], and the update and the freeing reach the shared animations
+//! through the [`ResourceWorld`] they already need.
 //!
 //! - **\[E\]** The overlay residency (R-3.6): `func_801002C0` asks for the
 //!   main player's position and unloads the code of the kinds of active
@@ -53,6 +59,7 @@
 //!   the actor up again (decision A2 of stage F).
 
 use super::animation::pool::{release_animation, update_animation};
+use super::animation::shared::{free_shared, reset_shared_applied, update_shared};
 use super::array::{ActorCursor, ActorIndex, Actors};
 use super::body::sync_marker_rotation;
 use super::floor::release_floor;
@@ -64,8 +71,8 @@ use super::player_sense::refresh_player_sense;
 use super::resources::{ResourceWorld, release_resources};
 use super::respawn::release_respawn;
 use super::world::{
-    ActorWorld, CameraWorld, CutsceneWorld, EngineWorld, Framework, MeshFxWorld, PathWorld,
-    PendingFramework, PlayerWorld, SceneWorld, SpatialWorld, TriggerWorld,
+    ActorWorld, AnimationWorld, CameraWorld, CutsceneWorld, EngineWorld, Framework, MeshFxWorld,
+    PathWorld, PendingFramework, PlayerWorld, SceneWorld, SpatialWorld, TriggerWorld,
 };
 use bt_core::math::geometry::is_point_in_sphere;
 use bt_core::math::vec3::Vec3;
@@ -83,12 +90,12 @@ pub const KEEPS_LINKED_ACTOR: ActorId = ActorId(0x243);
 #[doc(alias = "func_800FF390")]
 pub fn init<W>(world: &mut W)
 where
-    W: ActorWorld + PendingFramework + PathWorld + MeshFxWorld,
+    W: AnimationWorld + PendingFramework + PathWorld + MeshFxWorld,
 {
     let framework = world.framework_mut();
     framework.pending_deletes = 0;
     framework.actors.init();
-    world.init_animations();
+    world.animations_mut().init();
     world.init_floors();
     world.init_path_followers();
     world.init_mesh_fx();
@@ -183,7 +190,7 @@ where
     let framework = world.framework_mut();
     framework.pending_deletes = 0;
     framework.honey_drops = 0;
-    world.free_animations();
+    world.animations_mut().free();
     world.free_floors();
     world.free_path_followers();
     world.free_mesh_fx();
@@ -192,7 +199,7 @@ where
     lighting.release(world);
     *world.actor_lighting_mut() = lighting;
     world.free_respawns();
-    world.free_shared_animations();
+    free_shared(world);
 }
 
 /// The update of each frame (see the module's documentation).
@@ -228,7 +235,7 @@ where
         }
         next = world.actors().previous(&mut cursor);
     }
-    world.update_shared_animations();
+    update_shared(world);
 }
 
 /// One actor's step of [`update`]. `marker` is the actor's marker as it
@@ -401,9 +408,9 @@ where
 /// shared animations. The original has this function twice.
 #[doc(alias = "func_800FFBEC")]
 #[doc(alias = "func_800FFC14")]
-pub fn finish_frame<W: ActorWorld + PendingFramework>(world: &mut W) {
+pub fn finish_frame<W: ActorWorld>(world: &mut W) {
     world.actors_mut().clear_frame_flags();
-    world.reset_shared_animations();
+    reset_shared_applied(world.framework_mut());
 }
 
 impl Actors {
@@ -690,16 +697,11 @@ mod tests {
 
     impl PendingFramework for TestWorld {
         logged!(
-            init_animations,
-            free_animations,
             init_floors,
             free_floors,
             init_respawns,
             free_respawns,
-            init_respawn_delay,
-            free_shared_animations,
-            reset_shared_animations,
-            update_shared_animations
+            init_respawn_delay
         );
         /// Marks the last actor for deletion, as a spawn that replaces it.
         fn auto_spawn(&mut self) {
@@ -850,7 +852,24 @@ mod tests {
         assert_eq!(updates(&world), ["update 2", "update 1", "update 0"]);
         assert_eq!(world.framework.actors.count(), 5);
         assert_eq!(world.framework.pending_deletes, 1);
-        assert_eq!(world.log.last().unwrap(), "update_shared_animations");
+    }
+
+    #[test]
+    fn the_end_of_a_frame_clears_the_applied_marks_of_the_shared_animations() {
+        let mut world = world(&[0]);
+        for slot in &mut world.framework.body.shared_animations {
+            slot.applied = true;
+            slot.users = 2;
+        }
+        finish_frame(&mut world);
+        assert!(
+            world
+                .framework
+                .body
+                .shared_animations
+                .iter()
+                .all(|slot| !slot.applied && slot.users == 2)
+        );
     }
 
     #[test]

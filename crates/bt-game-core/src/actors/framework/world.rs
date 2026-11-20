@@ -409,16 +409,10 @@ pub trait PathWorld {
 /// Step K1-B switched `update_animation`, `release_animation`, `kind_has`,
 /// `release_resources`, `release_floor_record` and `actor_model` to their
 /// ports (K0 had switched `sync_marker`, `release_floor` and
-/// `release_respawn`).
+/// `release_respawn`); step animation-B switched `init_animations`,
+/// `free_animations`, `free_shared_animations`, `reset_shared_animations` and
+/// `update_shared_animations`.
 pub trait PendingFramework {
-    /// Makes the pool of animation controllers. The original's
-    /// `func_80104170`.
-    fn init_animations(&mut self);
-
-    /// Frees the pool of animation controllers. The original's
-    /// `func_801041A0`.
-    fn free_animations(&mut self);
-
     /// Makes the pool of floor records. The original's `func_80104350`.
     fn init_floors(&mut self);
 
@@ -433,17 +427,6 @@ pub trait PendingFramework {
 
     /// Reads the map's respawn delay. The original's `func_80107BB0`.
     fn init_respawn_delay(&mut self);
-
-    /// Frees the shared animations. The original's `func_8010DF98`.
-    fn free_shared_animations(&mut self);
-
-    /// Resets the shared animations at a frame's end. The original's
-    /// `func_8010DEFC`.
-    fn reset_shared_animations(&mut self);
-
-    /// Runs the shared animations for a frame. The original's
-    /// `func_8010DF3C`.
-    fn update_shared_animations(&mut self);
 
     /// Runs the actor's fade. The original's `_subaddiefade_entrypoint_7`.
     fn update_fade(&mut self, actor: ActorIndex);
