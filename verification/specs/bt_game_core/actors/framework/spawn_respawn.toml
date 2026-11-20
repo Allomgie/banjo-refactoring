@@ -639,7 +639,7 @@ fields = [
   { offset = 0x10, type = "callback", name = "kind", callee = "kind_a.info" },
   { offset = 0x60, type = "u16", name = "vertex_instance", special = [0, 1, 5, 0xFFFF] },
   { offset = 0x70, type = "u32", name = "territory", special = [0, 0x200000, 0x1000000, 0x1200000, 0x8, 0x200008, 0x1000008, 0x1200008] },
-  { offset = 0x74, type = "u32", name = "behaviour", special = [0, 0x40, 0x10000000, 0x10000040] },
+  { offset = 0x74, type = "u32", name = "behaviour", special = [0, 0x40, 0x10000000, 0x10000040, 0x2000000, 0x2000040, 0x12000000, 0x12000040] },
   { offset = 0x78, type = "u32", name = "presentation", special = [0, 0x40, 0x80, 0xC0, 0x2, 0xC2] },
   { offset = 0x80, type = "u16", name = "surface_attachment", special = [0, 1, 5, 0xFFFF] },
   { offset = 0x8C, type = "u16", name = "animation", range = [0.0, 0.0] },
@@ -746,6 +746,16 @@ name = "Marker"
 size = 0x30
 fields = [
   { offset = 0x0, type = "ptr", name = "prop" },
+  # The getter of the collision handlers and the table of custom hits are
+  # places of the registry in the port: none here.
+  { offset = 0x8, type = "u32", name = "handlers", range = [0.0, 0.0] },
+  { offset = 0xC, type = "u32", name = "custom_hits", range = [0.0, 0.0] },
+  # The running number (bits 15..1 of the stamp), the has-actor bit (bit 0 of
+  # the flags) and the actor's index (bits 15..5 of the slot word): the
+  # deferred messages' deliveries read them.
+  { offset = 0x12, type = "u16", name = "stamp", range = [0.0, 7.0] },
+  { offset = 0x18, type = "u16", name = "flags", special = [0, 1, 0xFFFE, 0xFFFF] },
+  { offset = 0x1A, type = "u16", name = "actor_slot", range = [0.0, 127.0] },
 ]
 
 # The spawn at an actor's position with its yaw (truncated): the position's
@@ -768,8 +778,259 @@ stubs = [
   { callee = "info.spawn", callback = true, args = ["i32[3]", "i32", "ptr", "ptr", "u32"], returns = "ptr", object = { type = "NewActor*", nullable = true } },
 ]
 
-# ---- step K1-c3: the vanish ----
+# ---- step spawn_a: the rest of core2/1EE1510.c ----
+#
+# What the entries below compare, and what they leave to other files:
+# - func_80107C2C (the constructor) is in spawn_respawn_construct.toml: it
+#   runs functions of the overlays subaddieDll and subaddiezone for real.
+# - func_8010856C (the pitched spawn) is in spawn_respawn_path.toml (it runs
+#   func_80108DC0 and the overlay gspropctrl for real).
+# - The pushes the deferred functions make (_chbaddiesetup_entrypoint_3 and
+#   _6, of the overlay) are stubs; the adapter logs a call the port queued as
+#   the push of its number of words, at its place among the other stub calls.
+# - func_80108C14 ends each despawn with func_800819B4 (overlay unload,
+#   R-3.6, not ported): the stub is logged by the adapter after the port's
+#   mark for deletion.
 
-# The same with the path index fixed at the boundary of the test (index >= 0):
-# 0 gets a follower, -1 does not (the entry above draws any 32 bits).
+# The address of the table of the actors' collision handlers.
+[[function]]
+original = "func_80107C20"
+rust = "actor_handlers"
+returns = "u32"
 
+# A position of 16-bit components, widened to whole units.
+[[layout]]
+name = "ShortPosition"
+size = 0x6
+fields = [
+  { offset = 0x0, type = "i16", name = "x", special = [0, 1, -1, 32767, -32768] },
+  { offset = 0x2, type = "i16", name = "y", special = [0, 1, -1, 32767, -32768] },
+  { offset = 0x4, type = "i16", name = "z", special = [0, 1, -1, 32767, -32768] },
+]
+
+[[function]]
+original = "func_801085CC"
+rust = "spawn_at_short"
+returns = "ptr"
+allow = ["func_80108C90"]
+inputs = [
+  { name = "actor_id", type = "i32", range = [181.0, 185.0], special = [0xB5, 0xB6, 0xB7, 0xB8, 0xB9, 0x545, 0x546] },
+  { name = "position", type = "ShortPosition*" },
+  { name = "yaw", type = "i32", special = [0, 1, -1, 0x7FFFFFFF, -2147483648] },
+]
+stubs = [
+  { callee = "kind_a.info", callback = true, returns = "ptr", object = "SpawnInfo*" },
+  { callee = "_gemarkersDll_entrypoint_0", args = ["i32"], returns = "u32", value = 2164258816 },
+  { callee = "info.spawn", callback = true, args = ["i32[3]", "i32", "ptr", "ptr", "u32"], returns = "ptr", object = { type = "NewActor*", nullable = true } },
+]
+
+# The spawn at a point that also re-reads the caller's actor through its
+# marker (the port's index does not move: the cell is compared after the
+# call, as in spawn_at_actor).
+[[function]]
+original = "func_80108528"
+rust = "spawn_at_point_with_reference"
+returns = "ptr"
+traps = "float_to_int"
+allow = ["func_80108474", "func_80108C90", "func_800EE904", "func_80106790", "vector_at"]
+inputs = [
+  { name = "actor_id", type = "i32", range = [181.0, 185.0], special = [0xB5, 0xB6, 0xB7, 0xB8, 0xB9, 0x545, 0x546] },
+  { name = "position", type = "FloatPosition*" },
+  { name = "yaw", type = "i32", special = [0, 1, -1, 0x7FFFFFFF, -2147483648] },
+  { name = "reference", type = "ActorRefCell*" },
+  { name = "vector", type = "OneActorVector*" },
+]
+stubs = [
+  { callee = "kind_a.info", callback = true, returns = "ptr", object = "SpawnInfo*" },
+  { callee = "_gemarkersDll_entrypoint_0", args = ["i32"], returns = "u32", value = 2164258816 },
+  { callee = "info.spawn", callback = true, args = ["i32[3]", "i32", "ptr", "ptr", "u32"], returns = "ptr", object = { type = "NewActor*", nullable = true } },
+]
+
+# An actor that is deleted when a game flag is set: its lifecycle word (bit 17
+# the deletion mark), behaviour word (bit 24) and presentation word (bit 2) are
+# the words the mark changes. The actor has no link (an undeclared byte is 0).
+[[layout]]
+name = "DeleteActor"
+size = 0x9C
+fields = [
+  { offset = 0x64, type = "u32", name = "lifecycle", range = "any", special = [0, 0x20000, 0xFFFFFFFF] },
+  { offset = 0x74, type = "u32", name = "behaviour", range = "any", special = [0, 0x1000000, 0xFFFFFFFF] },
+  { offset = 0x78, type = "u32", name = "presentation", range = "any", special = [0, 0x4, 0xFFFFFFFF] },
+  # The mark follows the actor's link (+0x40): none here (the linked actor's
+  # mark is compared in manager.toml).
+  { offset = 0x40, type = "u32", name = "link", range = [0.0, 0.0] },
+]
+
+# D_80135A50: the number of actors marked for deletion.
+[[state]]
+name = "pending_deletes"
+global = "D_80135A50"
+type = "i32"
+range = [-3.0, 20.0]
+special = [-1, 0, 1, 2]
+
+# The game flag: the progress flag test is a stub. The port's GameFlag is 16 bits.
+[[function]]
+original = "func_80108618"
+rust = "delete_if_flag"
+returns = "i32"
+allow = ["func_800FFAB0"]
+inputs = [
+  { name = "actor", type = "DeleteActor*" },
+  { name = "flag", type = "i32", range = [0.0, 65535.0], special = [0, 1, 0x7FF, 0xFFFF] },
+]
+stubs = [
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool" },
+]
+
+# The lighting reset: the four fields are cleared and, if the map's light
+# state (a stub) is not 0, the lighting is set from the flags (func_80108658,
+# real, as in the set_lighting_options entries above).
+[[function]]
+original = "func_801088A8"
+rust = "reset_lighting_options"
+inputs = [
+  { name = "actor", type = "LightActor*" },
+  { name = "flags", type = "u32", special = [0, 0x10000000, 0x20000000, 0x30000000, 0x2000, 0x10002000, 0x20002000, 0x30002000] },
+  { name = "flags2", type = "u32", special = [0, 0x80010000, 0x80080000, 0x80000000, 0x10000, 0x80090000] },
+  { name = "placement", type = "LightNode*" },
+]
+allow = ["func_80108658", "func_8010381C", "func_8010108C", "func_80100368", "func_80081D34", "func_80104504", "func_80104328", "func_801042D8", "func_80104200", "freelist_erase", "freelist_at"]
+stubs = [
+  { callee = "func_800BF8E4", args = ["ptr"], returns = "i32", value = "random_bool" },
+  { callee = "kind_a.info", callback = true, returns = "ptr", object = "LightKindInfo*" },
+  { callee = "a.on_message", callback = true, args = ["ptr", "i32", "i32"], returns = "i32", value = "random" },
+  { callee = "func_80100E18", args = ["i32"] },
+  { callee = "func_800DBFD8", args = ["ptr"] },
+  { callee = "func_800ADFE0", args = ["i32"] },
+  { callee = "func_800D8954", args = ["i32"] },
+  { callee = "func_80106138", args = ["ptr"] },
+]
+
+[[function]]
+original = "func_801088A8"
+rust = "reset_lighting_options_without_node"
+inputs = [
+  { name = "actor", type = "LightActor*" },
+  { name = "flags", type = "u32", special = [0, 0x10000000, 0x20000000, 0x30000000, 0x2000, 0x10002000, 0x20002000, 0x30002000] },
+  { name = "flags2", type = "u32", special = [0, 0x80010000, 0x80080000, 0x80000000, 0x10000, 0x80090000] },
+  { name = "placement", type = "ptr" },
+]
+allow = ["func_80108658", "func_8010381C", "func_8010108C", "func_80100368", "func_80081D34", "func_80104504", "func_80104328", "func_801042D8", "func_80104200", "freelist_erase", "freelist_at"]
+stubs = [
+  { callee = "func_800BF8E4", args = ["ptr"], returns = "i32", value = "random_bool" },
+  { callee = "kind_a.info", callback = true, returns = "ptr", object = "LightKindInfo*" },
+  { callee = "a.on_message", callback = true, args = ["ptr", "i32", "i32"], returns = "i32", value = "random" },
+  { callee = "func_80100E18", args = ["i32"] },
+  { callee = "func_800DBFD8", args = ["ptr"] },
+  { callee = "func_800ADFE0", args = ["i32"] },
+  { callee = "func_800D8954", args = ["i32"] },
+  { callee = "func_80106138", args = ["ptr"] },
+]
+
+# The new actor of the deferred spawn: the original stores the yaw (+0x48) and
+# nine bits of the behaviour word (+0x74) into it.
+[[layout]]
+name = "DeferredActor"
+size = 0x9C
+fields = [
+  { offset = 0x10, type = "u32", name = "kind", range = [0.0, 0.0] },
+  { offset = 0x74, type = "u32", name = "behaviour", range = "any", special = [0, 0xFFFFFFFF] },
+]
+
+# The hook of the deferred spawn: the six words are an actor id, the bits of
+# the position's three floats and the yaw, and the placement value. The yaw
+# and each coordinate that does not fit an int stops the console (the yaw first).
+[[function]]
+original = "func_80108A8C"
+rust = "spawn_deferred"
+traps = "float_to_int"
+allow = ["func_80108474", "func_80108C90", "func_800EE904"]
+inputs = [
+  { name = "actor_id", type = "i32", range = [181.0, 185.0], special = [0xB5, 0xB6, 0xB7, 0xB8, 0xB9, 0x545, 0x546] },
+  { name = "x", type = "u32", range = [1065353216.0, 1191181312.0], special = [0, 0x80000000, 0xBF800000, 0xC47A0000, 0x3F666666, 0x4F000000, 0x7FC00000] },
+  { name = "y", type = "u32", range = [1065353216.0, 1191181312.0], special = [0, 0x80000000, 0xBF800000, 0xC47A0000, 0x3F666666, 0x4F000000, 0x7FC00000] },
+  { name = "z", type = "u32", range = [1065353216.0, 1191181312.0], special = [0, 0x80000000, 0xBF800000, 0xC47A0000, 0x3F666666, 0x4F000000, 0x7FC00000] },
+  { name = "yaw", type = "u32", range = [1065353216.0, 1191181312.0], special = [0, 0x80000000, 0xBF800000, 0xC2B40000, 0x7FC00000, 0x4F000000] },
+  { name = "placement_value", type = "u32", special = [0, 1, 0x1FF, 0x200, 0xFFFFFFFF] },
+]
+stubs = [
+  { callee = "kind_a.info", callback = true, returns = "ptr", object = "SpawnInfo*" },
+  { callee = "_gemarkersDll_entrypoint_0", args = ["i32"], returns = "u32", value = 2164258816 },
+  { callee = "info.spawn", callback = true, args = ["i32[3]", "i32", "ptr", "ptr", "u32"], returns = "ptr", object = { type = "DeferredActor*", nullable = true } },
+]
+
+# The hooks of the deferred messages: the marker, an argument and the number
+# the marker had when the message was queued. The message goes to the marker's
+# actor (the vector D_80136EE0 holds one to three actors, each with a marker
+# of its own) when the marker still has the number and an actor of the array.
+[[layout]]
+name = "MessageInfo"
+size = 0x50
+fields = [
+  { offset = 0x40, type = "callback", name = "on_message", callee = "a.on_message" },
+]
+
+# The vector the test builds for the deliveries and the despawn: room for three
+# actors (the header's pointers are set by the test, the actors by it too).
+[[layout]]
+name = "ActorVector3"
+size = 0x1E4
+fields = [
+  { offset = 0x0, type = "u32", name = "element_size", range = [156.0, 156.0] },
+  { offset = 0x4, type = "ptr", name = "begin" },
+  { offset = 0x8, type = "ptr", name = "end" },
+  { offset = 0xC, type = "ptr", name = "mem_end" },
+  { offset = 0x10, type = "ptr", name = "actor_0_marker" },
+  { offset = 0xAC, type = "ptr", name = "actor_1_marker" },
+  { offset = 0x148, type = "ptr", name = "actor_2_marker" },
+]
+
+[[function]]
+original = "func_80108B44"
+rust = "deliver_message"
+allow = ["func_801069A4", "func_8010114C", "func_8010108C", "func_80106790", "vector_at", "vector_size", "func_80100368", "func_80081D34"]
+inputs = [
+  { name = "marker", type = "Marker*" },
+  { name = "argument", type = "u32", special = [0, 1, 0xFFFFFFFF, 0x7FFFFFFF] },
+  { name = "number", type = "i32", range = [0.0, 3.0], special = [0, 1, 2, 3, -1] },
+]
+stubs = [
+  { callee = "kind_a.info", callback = true, returns = "ptr", object = "MessageInfo*" },
+  { callee = "a.on_message", callback = true, args = ["ptr", "i32", "i32"], returns = "i32", value = "random" },
+]
+
+[[function]]
+original = "func_80108B8C"
+rust = "deliver_alternate_message"
+allow = ["func_801069A4", "func_8010114C", "func_8010108C", "func_80106790", "vector_at", "vector_size", "func_80100368", "func_80081D34"]
+inputs = [
+  { name = "marker", type = "Marker*" },
+  { name = "argument", type = "u32", special = [0, 1, 0xFFFFFFFF, 0x7FFFFFFF] },
+  { name = "number", type = "i32", range = [0.0, 3.0], special = [0, 1, 2, 3, -1] },
+]
+stubs = [
+  { callee = "kind_a.info", callback = true, returns = "ptr", object = "MessageInfo*" },
+  { callee = "a.on_message", callback = true, args = ["ptr", "i32", "i32"], returns = "i32", value = "random" },
+]
+
+# The despawn of every actor whose kind has a removal flag that is set: the
+# vector holds one to three actors of the kinds a and b (a getter each), the
+# descriptor's flag (+0x20) is a halfword, 0 for none. The flag test is a stub.
+[[layout]]
+name = "RemovalInfo"
+size = 0x50
+fields = [
+  { offset = 0x20, type = "u16", name = "flag", range = [0.0, 65535.0], special = [0, 0, 1, 0x7FF, 0xFFFF] },
+]
+
+[[function]]
+original = "func_80108C14"
+rust = "delete_flagged_kinds"
+allow = ["func_801067C4", "func_8010682C", "vector_size", "vector_at", "func_80100368", "func_800FFAB0", "func_80106790"]
+stubs = [
+  { callee = "kind_a.info", callback = true, returns = "ptr", object = "RemovalInfo*" },
+  { callee = "kind_b.info", callback = true, returns = "ptr", object = "RemovalInfo*" },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800819B4", args = ["ptr"] },
+]

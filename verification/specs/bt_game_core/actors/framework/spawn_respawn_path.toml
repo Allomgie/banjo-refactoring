@@ -161,3 +161,52 @@ stubs = [
   { callee = "func_800D7520", args = ["i32"], returns = "ptr", object = "SplineHandle*" },
   { callee = "func_800C82CC", args = ["ptr", "f32[3]"], returns = "f32", value = "random" },
 ]
+
+# ---- step spawn_a: the pitched spawn ----
+
+# The point the spawn converts into whole units (func_800EE904, real): a
+# component that does not fit an int stops the console there.
+[[layout]]
+name = "FloatPosition"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "f32", name = "x", range = [-100000.0, 100000.0], special = [0.0, 0.9, -0.9, 32767.5, 2147483520.0, 3.0e9, -3.0e9] },
+  { offset = 0x4, type = "f32", name = "y", range = [-100000.0, 100000.0], special = [0.0, 0.9, -0.9, 32767.5, 2147483520.0, 3.0e9, -3.0e9] },
+  { offset = 0x8, type = "f32", name = "z", range = [-100000.0, 100000.0], special = [0.0, 0.9, -0.9, 32767.5, 2147483520.0, 3.0e9, -3.0e9] },
+]
+
+# The two floats the caller passes by pointer: the pitch, and the yaw that is
+# truncated to an int before the spawn (the position's conversion comes first).
+[[layout]]
+name = "PitchParams"
+size = 0x8
+fields = [
+  { offset = 0x0, type = "f32", name = "pitch", range = [-1000.0, 1000.0], special = [0.0, 90.0, -0.0, nan] },
+  { offset = 0x4, type = "f32", name = "yaw", range = [-100000.0, 100000.0], special = [0.0, 0.9, -0.9, 359.9, 2147483520.0, 3.0e9, nan] },
+]
+
+# The spawn on the path through the point (no placement, no argument), then the
+# pitch into the new actor (+0x44). The original stores the pitch through the
+# result without a test: a spawn that makes no actor is not compared (the hook
+# hands out an actor in every case; the port panics for none).
+[[function]]
+original = "func_8010856C"
+rust = "spawn_pitched"
+traps = "float_to_int"
+allow = ["func_80108DC0", "func_80108C90", "func_80108CF4", "func_800EE904", "gspropctrl:*"]
+inputs = [
+  { name = "actor_id", type = "i32", range = [181.0, 185.0], special = [0xB5, 0xB6, 0xB7, 0xB8, 0xB9, 0x545, 0x546] },
+  { name = "position", type = "FloatPosition*" },
+  { name = "params", type = "PitchParams*" },
+]
+stubs = [
+  { callee = "kind_a.info", callback = true, returns = "ptr", object = "SpawnInfo*" },
+  { callee = "_gemarkersDll_entrypoint_0", args = ["i32"], returns = "u32", value = 2164258816 },
+  { callee = "info.spawn", callback = true, args = ["i32[3]", "i32", "ptr", "ptr", "u32"], returns = "ptr", object = "PathActor*" },
+  { callee = "_gccubesearch_entrypoint_17", args = ["i32", "ptr"], returns = "ptr", object = { type = "ChainNode*", per_arg = 0, count = 6, nullable = true } },
+  { callee = "_glsplinefind_entrypoint_4", args = ["i32[3]", "i32[3]"], returns = "i32", value = "random" },
+  { callee = "_glsplinefind_entrypoint_2", args = ["i32[3]"], returns = "i32", value = "random" },
+  { callee = "func_8010556C", args = ["ptr"], returns = "ptr", object = "Follower*" },
+  { callee = "func_800D7520", args = ["i32"], returns = "ptr", object = "SplineHandle*" },
+  { callee = "func_800C82CC", args = ["ptr", "f32[3]"], returns = "f32", value = "random" },
+]

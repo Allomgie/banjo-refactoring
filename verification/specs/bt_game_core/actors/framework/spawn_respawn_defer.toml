@@ -1,0 +1,91 @@
+# Harness specification for the deferred calls of the spawn_respawn plan of
+# bt_game_core::actors::framework (docs/VERIFICATION.md §4), step spawn_a of
+# wave 4a: func_80108A30 (`defer_spawn`), func_80108B04 (`defer_message`) and
+# func_80108BD4 (`defer_alternate_message`) of core2/1EE1510.c.
+#
+# They queue a call with a push of the overlay chbaddiesetup
+# (_chbaddiesetup_entrypoint_6 with six words, _chbaddiesetup_entrypoint_3 with
+# three). The file has no overlay, so the push is a stub (a stub of an overlay
+# that is loaded would run the overlay's code, I14): the original's call is
+# logged with the hook's address and the words, and the adapter logs the call
+# the port queued the same way, at its place (the queue's block itself is
+# compared by the push entries of spawn_respawn.toml). The hooks the pushes
+# carry are func_80108A8C (the deferred spawn) and func_80108B44 and
+# func_80108B8C (the deferred messages).
+#
+# The marker of a deferred message is the first word of the actor, a reference
+# to a marker object the test makes; the number is its stamp over two. The
+# port queues the marker as its slot plus one (the case has one marker), which
+# the adapter logs as the reference to the case's marker.
+
+module = "bt_game_core::actors::framework::spawn"
+tu = "core2/1EE1510.c"
+verification = "snapshot"
+callees = "function"
+cases = 1000
+
+# The marker the actor of a deferred message points to: only its stamp is read
+# (bits 15..1 are the running number).
+[[layout]]
+name = "Marker"
+size = 0x30
+fields = [
+  { offset = 0x12, type = "u16", name = "stamp", range = [0.0, 7.0], special = [0, 1, 0xFFFE, 0xFFFF] },
+]
+
+# A position given as three words (the callers pass the bits of floats).
+[[layout]]
+name = "WordPosition"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "u32", name = "x", range = [1065353216.0, 1191181312.0], special = [0, 0x80000000, 0xBF800000, 0xC47A0000, 0x3F666666, 0x4F000000, 0x7FC00000] },
+  { offset = 0x4, type = "u32", name = "y", range = [1065353216.0, 1191181312.0], special = [0, 0x80000000, 0xBF800000, 0xC47A0000, 0x3F666666, 0x4F000000, 0x7FC00000] },
+  { offset = 0x8, type = "u32", name = "z", range = [1065353216.0, 1191181312.0], special = [0, 0x80000000, 0xBF800000, 0xC47A0000, 0x3F666666, 0x4F000000, 0x7FC00000] },
+]
+
+# The deferred spawn: six words are queued (the id, the three coordinates and
+# the yaw as the bits of floats, and the placement value). The push is a stub.
+[[function]]
+original = "func_80108A30"
+rust = "defer_spawn"
+inputs = [
+  { name = "actor_id", type = "i32", range = [0.0, 4095.0], special = [0, 1, 0xB5, 0x1B5, 4095] },
+  { name = "position", type = "WordPosition*" },
+  { name = "yaw", type = "u32", range = [1065353216.0, 1191181312.0], special = [0, 0x80000000, 0xBF800000, 0xC2B40000, 0x7FC00000] },
+  { name = "placement_value", type = "u32", special = [0, 1, 0x1FF, 0x200, 0xFFFFFFFF] },
+]
+stubs = [
+  { callee = "_chbaddiesetup_entrypoint_6", args = ["ptr", "i32", "i32", "i32", "i32", "i32", "i32"] },
+]
+
+# The deferred messages: the actor's marker (its first word, linked by the
+# test; the number is the marker's stamp over two) and an argument are queued
+# as three words. The push is a stub.
+[[layout]]
+name = "MessageActor"
+size = 0x9C
+fields = [
+  { offset = 0x0, type = "ptr", name = "marker" },
+]
+
+[[function]]
+original = "func_80108B04"
+rust = "defer_message"
+inputs = [
+  { name = "actor", type = "MessageActor*" },
+  { name = "argument", type = "i32", special = [0, 1, -1, 0x7FFFFFFF, -2147483648] },
+]
+stubs = [
+  { callee = "_chbaddiesetup_entrypoint_3", args = ["ptr", "ptr", "i32", "i32"] },
+]
+
+[[function]]
+original = "func_80108BD4"
+rust = "defer_alternate_message"
+inputs = [
+  { name = "actor", type = "MessageActor*" },
+  { name = "argument", type = "i32", special = [0, 1, -1, 0x7FFFFFFF, -2147483648] },
+]
+stubs = [
+  { callee = "_chbaddiesetup_entrypoint_3", args = ["ptr", "ptr", "i32", "i32"] },
+]

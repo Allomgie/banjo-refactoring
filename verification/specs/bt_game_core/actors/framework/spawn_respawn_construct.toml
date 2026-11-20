@@ -1,0 +1,415 @@
+# Harness specification for the constructor of an actor, func_80107C2C
+# (`construct_actor`, `construct_from_argument`), of the spawn_respawn plan of
+# bt_game_core::actors::framework (docs/VERIFICATION.md §4), step spawn_a of
+# wave 4a.
+#
+# The constructor runs, on both sides, the functions it calls for real: the
+# actor array's push (the vector D_80136EE0 has room for five actors, up to
+# three of them there before), the local data blocks (the handle table is
+# stubbed: func_8001B668 hands out the handle 3, func_8001B798 the block of a
+# handle, as in manager.toml), the marker (func_800EBED4 and the cube grid's
+# stubs: func_800BDC44, func_800BDBC4, func_800E99E0, func_800BD948, as in
+# markers.toml; the marker pool is the state blocks `markers`, `used` and
+# `next_number`), the marker setters, the kind-flag test, the target class,
+# the prop's solid bit, the collision scale, the tint, the lighting options
+# (func_80108658), the animation of the kind's state (func_80102424 for an actor
+# without a controller, as in spawn_respawn_state.toml), the respawn record
+# (func_80106E88 and the respawn pool D_80136F00), the floor probe
+# (func_80104F2C; the map's query func_800BEF00 finds no floor here, so the probe
+# stops after the query: the probe's own entries are in
+# rotation_flags_floor_probe.toml) and the territory and the environment zone
+# of the overlays subaddieDll and subaddiezone, whose stubs are the map's
+# queries (func_800CBC3C, func_800CC338, func_800BEC1C, func_800BEC28,
+# _glzone_entrypoint_5). The file has no primary overlay (it needs two).
+#
+# The kind's descriptor is the object the getter kind_a.info hands out, and the
+# input `info` of the constructor: the test makes the input the stub's object,
+# and the `kind` input the getter's address (the original stores it in the
+# actor). The descriptor's table of animations has 64 entries (the kind's state is
+# six bits) of no asset, and the respawn table is an object or NULL; a kind
+# without a handler getter (+0x2C) or message hook (+0x40) has the word 0.
+# Two entries fix the asset type that the model's stub answers: the type 7
+# gives a marker that is not a model.
+#
+# Limits of the entries:
+# - The kind's animation table has no assets, so the animation start reaches no
+#   controller (as in spawn_respawn_state.toml).
+# - The floor probe's map query finds nothing (NULL): what a probe does with a hit
+#   is compared in rotation_flags_floor_probe.toml.
+# - The marker pool has a free slot (a random bitmap leaves one in every case that
+#   matters) and the kind's local data sizes are at most 64 (a block is 64 bytes
+#   in the stub).
+# - The actor array does not grow: three actors at most are there before.
+
+module = "bt_game_core::actors::framework::spawn"
+tu = "core2/1EE1510.c"
+overlays = ["subaddieDll", "subaddiezone"]
+verification = "snapshot"
+callees = "function"
+cases = 1000
+
+[heap]
+alloc = "heap_alloc"
+realloc = "heap_realloc"
+free = "heap_free"
+
+# ---- layouts ----
+
+# The cell D_80136EE0.
+[[layout]]
+name = "ActorArray"
+size = 0x4
+fields = [
+  { offset = 0x0, type = "ptr", name = "vector" },
+]
+
+# The vector the test makes: room for five actors; the header's pointers and
+# the actors' marker pointers are linked by the test.
+[[layout]]
+name = "ConstructVector"
+size = 0x31C
+fields = [
+  { offset = 0x0, type = "u32", name = "element_size", range = [156.0, 156.0] },
+  { offset = 0x4, type = "ptr", name = "begin" },
+  { offset = 0x8, type = "ptr", name = "end" },
+  { offset = 0xC, type = "ptr", name = "mem_end" },
+  { offset = 0x10, type = "ptr", name = "actor_0_marker" },
+  { offset = 0xAC, type = "ptr", name = "actor_1_marker" },
+  { offset = 0x148, type = "ptr", name = "actor_2_marker" },
+  { offset = 0x1E4, type = "ptr", name = "actor_3_marker" },
+  { offset = 0x280, type = "ptr", name = "actor_4_marker" },
+]
+
+# The marker pool D_80132ED0 (200 markers). The marker's getter of handlers
+# and table of custom hits are places of the registry in the port: none in the
+# markers that are there; a made marker's handlers are compared.
+[[layout]]
+name = "Marker"
+size = 0x30
+fields = [
+  { offset = 0x0, type = "ptr", name = "prop" },
+  { offset = 0x8, type = "u32", name = "handlers", range = [0.0, 0.0] },
+  { offset = 0x0C, type = "u32", name = "custom_hits", range = [0.0, 0.0] },
+  { offset = 0x12, type = "u16", name = "stamp", special = [0, 1, 0xFFFE, 0xFFFF] },
+  { offset = 0x14, type = "u16", name = "model", special = [0, 1, 0xFFFE, 0xFFFF] },
+  { offset = 0x16, type = "u16", name = "animation" },
+  { offset = 0x18, type = "u16", name = "flags", special = [0, 1, 0xFFFE, 0xFFFF] },
+  { offset = 0x1A, type = "u16", name = "actor_slot", special = [0, 0x1F, 0x20, 0xFFE0, 0xFFFF] },
+  { offset = 0x1C, type = "i16", name = "cube", special = [-1, 0, 1, 0x7FFF, -32768] },
+  { offset = 0x24, type = "u32", name = "packed_high" },
+  { offset = 0x28, type = "u32", name = "packed_low", special = [0, 0x200, 0x400, 0x600, 0xFFFFF9FF, 0xFFFFFFFF] },
+]
+
+[[layout]]
+name = "UsedSlots"
+size = 0x1C
+fields = [
+  { offset = 0x0, type = "u8[25]", name = "used", special = [0, 0x7F, 0xFE, 0xFF] },
+]
+
+# A marker's prop in the cube grid: the marker, the position and the packed bits
+# (the stub of func_800E99E0 hands out a new one).
+[[layout]]
+name = "CubeProp"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "ptr", name = "marker" },
+  { offset = 0x4, type = "i16[3]", name = "position", special = [0, -1, 0x7FFF, -32768] },
+  { offset = 0xA, type = "u16", name = "flags", special = [0, 2, 8, 0xFFF7, 0xFFFD, 0xFFFF] },
+]
+
+# The respawn pool as in spawn_respawn.toml.
+# The respawn pool: 12 records and the head, 0x18 bytes each, after the
+# header of four bytes. The links lie in the first two bytes of every slot;
+# every byte is random.
+[[layout]]
+name = "RespawnPool"
+size = 316
+fields = [
+  { offset = 0x0, type = "i16", name = "element_size", range = [24.0, 24.0] },
+  { offset = 0x2, type = "i16", name = "capacity", range = [13.0, 13.0] },
+  # The free list's links (the first two bytes of every slot): the head's
+  # link names a slot, so that a take never grows the pool, and every link
+  # names a slot of the pool.
+  { offset = 0x4, type = "i16", name = "link_0", range = [1.0, 12.0] },
+  { offset = 0x1C, type = "i16", name = "link_1", range = [0.0, 12.0] },
+  { offset = 0x34, type = "i16", name = "link_2", range = [0.0, 12.0] },
+  { offset = 0x4C, type = "i16", name = "link_3", range = [0.0, 12.0] },
+  { offset = 0x64, type = "i16", name = "link_4", range = [0.0, 12.0] },
+  { offset = 0x7C, type = "i16", name = "link_5", range = [0.0, 12.0] },
+  { offset = 0x94, type = "i16", name = "link_6", range = [0.0, 12.0] },
+  { offset = 0xAC, type = "i16", name = "link_7", range = [0.0, 12.0] },
+  { offset = 0xC4, type = "i16", name = "link_8", range = [0.0, 12.0] },
+  { offset = 0xDC, type = "i16", name = "link_9", range = [0.0, 12.0] },
+  { offset = 0xF4, type = "i16", name = "link_10", range = [0.0, 12.0] },
+  { offset = 0x10C, type = "i16", name = "link_11", range = [0.0, 12.0] },
+  { offset = 0x124, type = "i16", name = "link_12", range = [0.0, 12.0] },
+]
+
+# The variable D_80136F00 that holds the pool's pointer.
+[[layout]]
+name = "RespawnPoolRef"
+size = 0x4
+fields = [
+  { offset = 0x0, type = "ptr", name = "pool", points_to = "RespawnPool" },
+]
+
+# A table of the kind's respawn entries (the constructor only asks whether the
+# kind has one).
+[[layout]]
+name = "RespawnEntries"
+size = 0x14
+fields = []
+
+# The kind's table of animations: 64 entries of 8 bytes, none with an asset (all
+# zero).
+[[layout]]
+name = "AnimationTable"
+size = 0x200
+fields = []
+
+# The position of the new actor, in whole units.
+[[layout]]
+name = "WholePosition"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "i32", name = "x", range = [-100000.0, 100000.0], special = [0, 1, -1, 32767, -32768] },
+  { offset = 0x4, type = "i32", name = "y", range = [-100000.0, 100000.0], special = [0, 1, -1, 32767, -32768] },
+  { offset = 0x8, type = "i32", name = "z", range = [-100000.0, 100000.0], special = [0, 1, -1, 32767, -32768] },
+]
+
+# The kind's descriptor: marker kind, actor id, model, state, the table of
+# animations (+0x08), the radius (+0x18), the shadow scale (+0x1C), the animation
+# asset (+0x22), the first flag word (+0x24), the getter of handlers (+0x2C; the
+# test makes it 0 in half of the cases), the local data sizes (+0x30, +0x32), the
+# second flag word (+0x3C), the message hook (+0x40; 0 in half of the cases) and
+# the respawn table (+0x44).
+[[layout]]
+name = "ConstructInfo"
+size = 0x50
+fields = [
+  { offset = 0x0, type = "i16", name = "marker_kind", special = [0, 1, 0x3FF, 0x400, 0x401, -1, -32768] },
+  { offset = 0x2, type = "u16", name = "actor_id", special = [0, 1, 0xFFF, 0x1000, 0xFFFF] },
+  { offset = 0x4, type = "u16", name = "model", special = [0xFFFF, 0, 1, 0xFFFE] },
+  { offset = 0x6, type = "i16", name = "state", special = [0, 1, 0x3F, 0x40, 0x47, -1, -32768] },
+  { offset = 0x8, type = "ptr", name = "animations", points_to = "AnimationTable", nullable = true },
+  { offset = 0x18, type = "u16", name = "radius", special = [0, 1, 0xFFFF] },
+  { offset = 0x1C, type = "f32", name = "shadow_scale", range = [-100.0, 100.0], special = [0.0, -0.0, 1.0, 0.5] },
+  { offset = 0x22, type = "u16", name = "animation_asset", special = [0, 1, 0xFFFF] },
+  { offset = 0x24, type = "u32", name = "flags", special = [0, 0xFFFFFFFF, 0x1, 0x400, 0x800, 0x10, 0x40000000, 0x100000, 0x4, 0x10000000, 0x2, 0x8, 0x20, 0x40, 0x80, 0x100, 0x200, 0x1000, 0x2000, 0x4000, 0x8000, 0x10000, 0x20000, 0x40000, 0x80000, 0x200000, 0x400000, 0x800000, 0x1000000, 0x2000000, 0x4000000, 0x8000000, 0x20000000] },
+  { offset = 0x2C, type = "callback", name = "handlers", callee = "handlers.a" },
+  { offset = 0x30, type = "u16", name = "size_0", range = [0.0, 64.0], special = [0, 1, 3, 4, 5, 7, 8, 61, 64] },
+  { offset = 0x32, type = "u16", name = "size_1", range = [0.0, 64.0], special = [0, 1, 3, 4, 5, 7, 8, 61, 64] },
+  { offset = 0x3C, type = "u32", name = "flags_2", special = [0, 0xFFFFFFFF, 0x1, 0x2, 0x400, 0x2000, 0x4000, 0x40000, 0x2000000, 0x4000000, 0x800, 0x200, 0x1000, 0x40, 0x80, 0x10, 0x100000, 0x4, 0x8, 0x20, 0x100, 0x8000, 0x10000, 0x20000, 0x80000, 0x200000, 0x400000, 0x800000, 0x1000000, 0x8000000, 0x10000000, 0x20000000, 0x40000000] },
+  { offset = 0x40, type = "callback", name = "on_message", callee = "a.on_message" },
+  { offset = 0x44, type = "ptr", name = "respawn", points_to = "RespawnEntries", nullable = true },
+]
+
+# A placement node: the word at +0x10 holds the placement number (bits 31..21), the
+# sound bit (bit 1), the lighting mode (bits 3..2) and the floor bit (bit 4).
+[[layout]]
+name = "ConstructNode"
+size = 0x14
+fields = [
+  { offset = 0x10, type = "u32", name = "links", special = [0, 0xFFFFFFFF, 0x2, 0x10, 0xC, 0x1C, 0x200000, 0xFFE00000] },
+]
+
+# The handle table's block of a handle (the stub of func_8001B798).
+
+# The point the territory stubs get: the actor's position.
+[[layout]]
+name = "Point"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "f32", name = "x" },
+  { offset = 0x4, type = "f32", name = "y" },
+  { offset = 0x8, type = "f32", name = "z" },
+]
+
+# ---- state ----
+
+[[state]]
+name = "actor_array"
+global = "D_80136EE0"
+layout = "ActorArray"
+
+[[state]]
+name = "markers"
+global = "D_80132ED0"
+layout = "Marker"
+count = 200
+
+[[state]]
+name = "used"
+global = "D_80135450"
+layout = "UsedSlots"
+
+[[state]]
+name = "next_number"
+global = "D_8013546C"
+type = "i32"
+range = [1700.0, 32780.0]
+special = [0, -1, 0x6B6, 0x6B7, 0x6B8, 0x7FFE, 0x7FFF, 0x8000, 2147483647, -2147483648]
+
+# The secondary stream of the random numbers, which a new prop draws from.
+[[state]]
+name = "secondary_seed"
+global = "D_8012C7F4"
+type = "u32"
+
+[[state]]
+name = "respawn_pool"
+global = "D_80136F00"
+layout = "RespawnPoolRef"
+
+# ---- the functions ----
+
+# A placement node, a model whose asset type is not 7 (the stub answers 0 or 1) or none.
+[[function]]
+original = "func_80107C2C"
+rust = "construct_actor"
+returns = "ptr"
+traps = "float_to_int"
+allow = ["func_80106668", "vector_push_back", "vector_index_of", "_bzero", "func_80100074", "func_800FFECC", "func_800EBED4", "func_800DC214", "func_800DC1AC", "func_800EBD78", "func_800EC854", "func_800EBE74", "func_800EBD2C", "func_800EBCD0", "func_800EBC0C", "func_800EC340", "func_800EC360", "func_800EC368", "func_80102FA0", "func_8010A800", "func_8010A63C", "func_8010A3E8", "func_800F31FC", "func_80103930", "subaddieDll:*", "subaddiezone:*", "func_80108658", "func_80106E88", "func_80100368", "func_80107320", "freelist_next", "func_80107200", "func_80106F30", "func_800EE940", "func_80102424", "func_80102394", "func_80101080", "func_80101FDC", "func_80101F64", "func_80101BE0", "func_80104248", "func_80104200", "func_80104328", "func_801042D8", "func_8010108C", "func_80081D34", "func_800EE7F8", "func_800EE830", "func_800EE88C", "func_800EE97C", "func_800EEAA4", "func_800EEF94", "func_800EFA4C", "func_800EFA88", "func_800EFB24", "func_800F0E00", "func_800F36D4", "func_800EF1B8", "func_800F1B78", "func_800F1988", "freelist_at", "sqrtf", "func_800F2F20", "func_800137F4", "func_80013AAC", "func_80013ABC", "func_80013B70", "func_800136D0", "func_80013728", "func_80013788", "func_800EFD24", "mlAbsF", "func_800F1DF4", "func_800F10B4", "func_800F1DCC", "func_800F1800", "func_80013818", "func_80104410", "func_80104958", "func_8010486C", "func_801049B4", "func_80104D80", "func_80104E24", "func_80105390", "func_801045AC", "func_80104F2C"]
+inputs = [
+  { name = "position", type = "WholePosition*" },
+  { name = "yaw", type = "i32", special = [0, 1, -1, 360, 0x7FFFFFFF, -2147483648] },
+  { name = "info", type = "ConstructInfo*" },
+  { name = "kind", type = "u32" },
+  { name = "node", type = "ConstructNode*" },
+]
+stubs = [
+  { callee = "kind_a.info", callback = true, returns = "ptr", object = "ConstructInfo*" },
+  { callee = "handlers.a", callback = true, returns = "ptr" },
+  { callee = "a.on_message", callback = true, args = ["ptr", "i32", "i32"], returns = "i32", value = "random" },
+  { callee = "func_800D738C", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800BDC44", args = [], returns = "u32", value = "random" },
+  { callee = "func_800BDBC4", args = ["i32[3]"], returns = "u32", value = "random" },
+  { callee = "func_800E99E0", args = ["u32"], returns = "ptr", object = "CubeProp*" },
+  { callee = "func_800BD948", args = ["u32"], returns = "i32", value = "random" },
+  { callee = "func_8001B668", args = ["i32", "i32"], returns = "i16", value = 3 },
+  { callee = "func_8001B798", args = ["i16"], returns = "ptr", object = { type = "u8[64]", name = "block", per_arg = 0, count = 4 } },
+  { callee = "func_8001B7B8", args = ["i16"], returns = "i32", value = 8 },
+  { callee = "func_8001B710", args = ["i16", "i32"], returns = "ptr", object = { type = "u8[64]", name = "block", per_arg = 0, count = 4 } },
+  { callee = "func_8001B754", args = ["i16"] },
+  { callee = "func_800CBC3C", args = ["Point*"], returns = "i32", value = "random" },
+  { callee = "func_800CC338", args = ["Point*", "i32", "i32"], returns = "i32", value = "random" },
+  { callee = "func_800BEC1C", returns = "i32", value = "random_bool" },
+  { callee = "func_800BEC28", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "_glzone_entrypoint_5", args = ["u32", "ptr", "u32"], returns = "i32", value = "random" },
+  { callee = "func_800BEF00", args = ["f32[3]", { inout = "f32[3]", range = [-70000.0, 70000.0] }, { out = "f32[3]", range = [-0.7, 0.7] }, "i32"], returns = "ptr" },
+  { callee = "func_8010381C" },
+]
+
+# The same without a placement node.
+[[function]]
+original = "func_80107C2C"
+rust = "construct_actor_without_node"
+returns = "ptr"
+traps = "float_to_int"
+allow = ["func_80106668", "vector_push_back", "vector_index_of", "_bzero", "func_80100074", "func_800FFECC", "func_800EBED4", "func_800DC214", "func_800DC1AC", "func_800EBD78", "func_800EC854", "func_800EBE74", "func_800EBD2C", "func_800EBCD0", "func_800EBC0C", "func_800EC340", "func_800EC360", "func_800EC368", "func_80102FA0", "func_8010A800", "func_8010A63C", "func_8010A3E8", "func_800F31FC", "func_80103930", "subaddieDll:*", "subaddiezone:*", "func_80108658", "func_80106E88", "func_80100368", "func_80107320", "freelist_next", "func_80107200", "func_80106F30", "func_800EE940", "func_80102424", "func_80102394", "func_80101080", "func_80101FDC", "func_80101F64", "func_80101BE0", "func_80104248", "func_80104200", "func_80104328", "func_801042D8", "func_8010108C", "func_80081D34", "func_800EE7F8", "func_800EE830", "func_800EE88C", "func_800EE97C", "func_800EEAA4", "func_800EEF94", "func_800EFA4C", "func_800EFA88", "func_800EFB24", "func_800F0E00", "func_800F36D4", "func_800EF1B8", "func_800F1B78", "func_800F1988", "freelist_at", "sqrtf", "func_800F2F20", "func_800137F4", "func_80013AAC", "func_80013ABC", "func_80013B70", "func_800136D0", "func_80013728", "func_80013788", "func_800EFD24", "mlAbsF", "func_800F1DF4", "func_800F10B4", "func_800F1DCC", "func_800F1800", "func_80013818", "func_80104410", "func_80104958", "func_8010486C", "func_801049B4", "func_80104D80", "func_80104E24", "func_80105390", "func_801045AC", "func_80104F2C"]
+inputs = [
+  { name = "position", type = "WholePosition*" },
+  { name = "yaw", type = "i32", special = [0, 1, -1, 360, 0x7FFFFFFF, -2147483648] },
+  { name = "info", type = "ConstructInfo*" },
+  { name = "kind", type = "u32" },
+  { name = "node", type = "ptr" },
+]
+stubs = [
+  { callee = "kind_a.info", callback = true, returns = "ptr", object = "ConstructInfo*" },
+  { callee = "handlers.a", callback = true, returns = "ptr" },
+  { callee = "a.on_message", callback = true, args = ["ptr", "i32", "i32"], returns = "i32", value = "random" },
+  { callee = "func_800D738C", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800BDC44", args = [], returns = "u32", value = "random" },
+  { callee = "func_800BDBC4", args = ["i32[3]"], returns = "u32", value = "random" },
+  { callee = "func_800E99E0", args = ["u32"], returns = "ptr", object = "CubeProp*" },
+  { callee = "func_800BD948", args = ["u32"], returns = "i32", value = "random" },
+  { callee = "func_8001B668", args = ["i32", "i32"], returns = "i16", value = 3 },
+  { callee = "func_8001B798", args = ["i16"], returns = "ptr", object = { type = "u8[64]", name = "block", per_arg = 0, count = 4 } },
+  { callee = "func_8001B7B8", args = ["i16"], returns = "i32", value = 8 },
+  { callee = "func_8001B710", args = ["i16", "i32"], returns = "ptr", object = { type = "u8[64]", name = "block", per_arg = 0, count = 4 } },
+  { callee = "func_8001B754", args = ["i16"] },
+  { callee = "func_800CBC3C", args = ["Point*"], returns = "i32", value = "random" },
+  { callee = "func_800CC338", args = ["Point*", "i32", "i32"], returns = "i32", value = "random" },
+  { callee = "func_800BEC1C", returns = "i32", value = "random_bool" },
+  { callee = "func_800BEC28", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "_glzone_entrypoint_5", args = ["u32", "ptr", "u32"], returns = "i32", value = "random" },
+  { callee = "func_800BEF00", args = ["f32[3]", { inout = "f32[3]", range = [-70000.0, 70000.0] }, { out = "f32[3]", range = [-0.7, 0.7] }, "i32"], returns = "ptr" },
+  { callee = "func_8010381C" },
+]
+
+# The model's asset type is 7: the marker is not a model.
+[[function]]
+original = "func_80107C2C"
+rust = "construct_actor_model_type_7"
+returns = "ptr"
+traps = "float_to_int"
+allow = ["func_80106668", "vector_push_back", "vector_index_of", "_bzero", "func_80100074", "func_800FFECC", "func_800EBED4", "func_800DC214", "func_800DC1AC", "func_800EBD78", "func_800EC854", "func_800EBE74", "func_800EBD2C", "func_800EBCD0", "func_800EBC0C", "func_800EC340", "func_800EC360", "func_800EC368", "func_80102FA0", "func_8010A800", "func_8010A63C", "func_8010A3E8", "func_800F31FC", "func_80103930", "subaddieDll:*", "subaddiezone:*", "func_80108658", "func_80106E88", "func_80100368", "func_80107320", "freelist_next", "func_80107200", "func_80106F30", "func_800EE940", "func_80102424", "func_80102394", "func_80101080", "func_80101FDC", "func_80101F64", "func_80101BE0", "func_80104248", "func_80104200", "func_80104328", "func_801042D8", "func_8010108C", "func_80081D34", "func_800EE7F8", "func_800EE830", "func_800EE88C", "func_800EE97C", "func_800EEAA4", "func_800EEF94", "func_800EFA4C", "func_800EFA88", "func_800EFB24", "func_800F0E00", "func_800F36D4", "func_800EF1B8", "func_800F1B78", "func_800F1988", "freelist_at", "sqrtf", "func_800F2F20", "func_800137F4", "func_80013AAC", "func_80013ABC", "func_80013B70", "func_800136D0", "func_80013728", "func_80013788", "func_800EFD24", "mlAbsF", "func_800F1DF4", "func_800F10B4", "func_800F1DCC", "func_800F1800", "func_80013818", "func_80104410", "func_80104958", "func_8010486C", "func_801049B4", "func_80104D80", "func_80104E24", "func_80105390", "func_801045AC", "func_80104F2C"]
+inputs = [
+  { name = "position", type = "WholePosition*" },
+  { name = "yaw", type = "i32", special = [0, 1, -1, 360, 0x7FFFFFFF, -2147483648] },
+  { name = "info", type = "ConstructInfo*" },
+  { name = "kind", type = "u32" },
+  { name = "node", type = "ConstructNode*" },
+]
+stubs = [
+  { callee = "kind_a.info", callback = true, returns = "ptr", object = "ConstructInfo*" },
+  { callee = "handlers.a", callback = true, returns = "ptr" },
+  { callee = "a.on_message", callback = true, args = ["ptr", "i32", "i32"], returns = "i32", value = "random" },
+  { callee = "func_800D738C", args = ["i32"], returns = "i32", value = 7 },
+  { callee = "func_800BDC44", args = [], returns = "u32", value = "random" },
+  { callee = "func_800BDBC4", args = ["i32[3]"], returns = "u32", value = "random" },
+  { callee = "func_800E99E0", args = ["u32"], returns = "ptr", object = "CubeProp*" },
+  { callee = "func_800BD948", args = ["u32"], returns = "i32", value = "random" },
+  { callee = "func_8001B668", args = ["i32", "i32"], returns = "i16", value = 3 },
+  { callee = "func_8001B798", args = ["i16"], returns = "ptr", object = { type = "u8[64]", name = "block", per_arg = 0, count = 4 } },
+  { callee = "func_8001B7B8", args = ["i16"], returns = "i32", value = 8 },
+  { callee = "func_8001B710", args = ["i16", "i32"], returns = "ptr", object = { type = "u8[64]", name = "block", per_arg = 0, count = 4 } },
+  { callee = "func_8001B754", args = ["i16"] },
+  { callee = "func_800CBC3C", args = ["Point*"], returns = "i32", value = "random" },
+  { callee = "func_800CC338", args = ["Point*", "i32", "i32"], returns = "i32", value = "random" },
+  { callee = "func_800BEC1C", returns = "i32", value = "random_bool" },
+  { callee = "func_800BEC28", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "_glzone_entrypoint_5", args = ["u32", "ptr", "u32"], returns = "i32", value = "random" },
+  { callee = "func_800BEF00", args = ["f32[3]", { inout = "f32[3]", range = [-70000.0, 70000.0] }, { out = "f32[3]", range = [-0.7, 0.7] }, "i32"], returns = "ptr" },
+  { callee = "func_8010381C" },
+]
+
+# The kind's spawn hook form: the placement is the argument (the node's index plus one),
+# the node an element of the array of node props.
+[[function]]
+original = "func_80107C2C"
+rust = "construct_from_argument"
+returns = "ptr"
+traps = "float_to_int"
+allow = ["func_80106668", "vector_push_back", "vector_index_of", "_bzero", "func_80100074", "func_800FFECC", "func_800EBED4", "func_800DC214", "func_800DC1AC", "func_800EBD78", "func_800EC854", "func_800EBE74", "func_800EBD2C", "func_800EBCD0", "func_800EBC0C", "func_800EC340", "func_800EC360", "func_800EC368", "func_80102FA0", "func_8010A800", "func_8010A63C", "func_8010A3E8", "func_800F31FC", "func_80103930", "subaddieDll:*", "subaddiezone:*", "func_80108658", "func_80106E88", "func_80100368", "func_80107320", "freelist_next", "func_80107200", "func_80106F30", "func_800EE940", "func_80102424", "func_80102394", "func_80101080", "func_80101FDC", "func_80101F64", "func_80101BE0", "func_80104248", "func_80104200", "func_80104328", "func_801042D8", "func_8010108C", "func_80081D34", "func_800EE7F8", "func_800EE830", "func_800EE88C", "func_800EE97C", "func_800EEAA4", "func_800EEF94", "func_800EFA4C", "func_800EFA88", "func_800EFB24", "func_800F0E00", "func_800F36D4", "func_800EF1B8", "func_800F1B78", "func_800F1988", "freelist_at", "sqrtf", "func_800F2F20", "func_800137F4", "func_80013AAC", "func_80013ABC", "func_80013B70", "func_800136D0", "func_80013728", "func_80013788", "func_800EFD24", "mlAbsF", "func_800F1DF4", "func_800F10B4", "func_800F1DCC", "func_800F1800", "func_80013818", "func_80104410", "func_80104958", "func_8010486C", "func_801049B4", "func_80104D80", "func_80104E24", "func_80105390", "func_801045AC", "func_80104F2C"]
+inputs = [
+  { name = "position", type = "WholePosition*" },
+  { name = "yaw", type = "i32", special = [0, 1, -1, 360, 0x7FFFFFFF, -2147483648] },
+  { name = "info", type = "ConstructInfo*" },
+  { name = "kind", type = "u32" },
+  { name = "node", type = "ConstructNode*" },
+]
+stubs = [
+  { callee = "kind_a.info", callback = true, returns = "ptr", object = "ConstructInfo*" },
+  { callee = "handlers.a", callback = true, returns = "ptr" },
+  { callee = "a.on_message", callback = true, args = ["ptr", "i32", "i32"], returns = "i32", value = "random" },
+  { callee = "func_800D738C", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800BDC44", args = [], returns = "u32", value = "random" },
+  { callee = "func_800BDBC4", args = ["i32[3]"], returns = "u32", value = "random" },
+  { callee = "func_800E99E0", args = ["u32"], returns = "ptr", object = "CubeProp*" },
+  { callee = "func_800BD948", args = ["u32"], returns = "i32", value = "random" },
+  { callee = "func_8001B668", args = ["i32", "i32"], returns = "i16", value = 3 },
+  { callee = "func_8001B798", args = ["i16"], returns = "ptr", object = { type = "u8[64]", name = "block", per_arg = 0, count = 4 } },
+  { callee = "func_8001B7B8", args = ["i16"], returns = "i32", value = 8 },
+  { callee = "func_8001B710", args = ["i16", "i32"], returns = "ptr", object = { type = "u8[64]", name = "block", per_arg = 0, count = 4 } },
+  { callee = "func_8001B754", args = ["i16"] },
+  { callee = "func_800CBC3C", args = ["Point*"], returns = "i32", value = "random" },
+  { callee = "func_800CC338", args = ["Point*", "i32", "i32"], returns = "i32", value = "random" },
+  { callee = "func_800BEC1C", returns = "i32", value = "random_bool" },
+  { callee = "func_800BEC28", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "_glzone_entrypoint_5", args = ["u32", "ptr", "u32"], returns = "i32", value = "random" },
+  { callee = "func_800BEF00", args = ["f32[3]", { inout = "f32[3]", range = [-70000.0, 70000.0] }, { out = "f32[3]", range = [-0.7, 0.7] }, "i32"], returns = "ptr" },
+  { callee = "func_8010381C" },
+]
+

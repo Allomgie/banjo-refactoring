@@ -300,3 +300,139 @@ K1-c3b compares the five functions K1-c3 left open: `func_801073AC` (`announce_s
 | `subaddieaudioquick_entrypoint_1`, `_2` | stand-in design | the first script of a one-shot is the overlay's own data (`D_808001D0_subaddieaudioquick`), the second the caller's; the listener mode and the reverb stubs are `func_800C3418` and `func_800C32C4` |
 
 Gate and oracle runs: 2 mutation jobs; about 16 runs of the unit's oracle test until green (the first full run was green with the weak spec; the strong spec found the signalling-NaN case and the B-10 divergence, the third change was the byte count); gate scripts run twice; the whole runner suite once (see the final answer).
+
+
+## Step spawn_a (wave 4a): the rest of `core2/1EE1510.c`
+
+Worker w5, branch `port/w4a-rest-spawn-a`. The 14 functions of the TU that were not on main: with them all 22 functions of `core2/1EE1510.c` are ported. **0 mismatches** in every entry (1000 cases each). Files:
+
+- `crates/bt-game-core/src/actors/framework/spawn.rs` (the functions, the module doc and 20 unit tests more);
+- specifications: `spawn_respawn.toml` (extended), `spawn_respawn_path.toml` (extended), and two new files: `spawn_respawn_defer.toml` and `spawn_respawn_construct.toml`;
+- runner: adapter `actors_framework_spawn_respawn.rs` (extended), new adapters `actors_framework_spawn_respawn_defer.rs` and `actors_framework_spawn_respawn_construct.rs` (they expose `SPEC` and `candidate` and use the main adapter's world), oracle tests `actors_framework_spawn_respawn{,_path,_defer,_construct}.rs`, and the state adapter's `animation_tables_of` (a table of any size) and `message_hook` (an actor in a vector);
+- fragments in `integration/`: `mapping.toml`, `deviations.md`, `decomp_notes.md`, `lib_rs.txt` (two new `pub mod` lines, both adapters with `SPEC` and `candidate`, so both get a fuzz registry entry; no helpers). No `deferred.toml` and no `types.toml` (no deferred entry names these functions; the plan's types are in the catalogue already, and no type is new).
+
+### The functions
+
+| Original | Rust | Entry (file) | Cases and traps | Mismatches |
+|---|---|---|---|---|
+| `func_80107C20` | `spawn::actor_handlers` | `actor_handlers` (main) | the result is the address of `D_80124580`, which the adapter compares with `HandlersRef::ACTOR` | none |
+| `func_80107C2C` | `spawn::construct_actor`, `construct_from_argument` (the kind's spawn-hook form; the placement is the node's index plus one) | `construct_actor`, `construct_actor_without_node`, `construct_actor_model_type_7`, `construct_from_argument` (construct) | per entry: a random descriptor (marker kind, actor id, model 0xFFFF or any, state with the six-bit wrap, radius, shadow scale 0.0, -0.0, positive and negative, both kind flag words random with all single bits and all-ones as specials, local data sizes 0 to 64, handlers and message hook NULL or a getter, table of animations, respawn table or none), 0 to 3 actors there before, a node or none (all of `links`), the model asset type 7 or not (the stub answers 7 in one entry), the marker pool's bitmap and running number random, the respawn pool's free chain, the map's zone and territory stubs random; the callees run for real on both sides (the array push, the local data, the marker with its cube grid stubs, the kind-flag test, the target class, the lighting, the animation start, the respawn record, the floor probe up to its map query, the territory and zone overlays) | none |
+| `func_80108528` | alias of `spawn::spawn_at_point` | `spawn_at_point_with_reference` (main) | as `spawn_at_point` and the caller's actor reference as in `spawn_at_actor` (**trap** `float_to_int`) | none |
+| `func_8010856C` | `spawn::spawn_pitched` | `spawn_pitched` (path) | the position (specials 0.9, 32767.5, 2147483520.0, 3e9) and the yaw (NaN, 3e9) as the **traps**; the placement chain and the path of `spawn_on_path` for real; the pitch into the new actor | none |
+| `func_801085CC` | `spawn::spawn_at_short` | `spawn_at_short` (main) | the 16-bit components at the ends | none |
+| `func_80108618` | `spawn::delete_if_flag` | `delete_if_flag` (main) | the flag 0 to 65535, the test a stub (true and false); the mark runs for real (`func_800FFAB0`: the counter `D_80135A50`, the lifecycle, behaviour and presentation words) | none |
+| `func_801088A8` | `spawn::reset_lighting_options` | `reset_lighting_options`, `reset_lighting_options_without_node` (main) | the map's light state a stub (0 or not), then `func_80108658` for real as in its own entries | none |
+| `func_80108A30` | `spawn::defer_spawn` | `defer_spawn` (defer) | the position and the yaw as words of floats (specials 0, -0.0, -1, NaN, 0.9, 2^31), the id 0 to 4095, the value; the push is a stub (six words and the hook's address) | none |
+| `func_80108A8C` | `spawn::spawn_deferred` | `spawn_deferred` (main) | the six words as the bits of floats (the same specials), the yaw's truncation **trap** before the position's; the new actor is an object whose yaw and behaviour word are compared | none |
+| `func_80108B04`, `func_80108BD4` | `spawn::defer_message`, `defer_alternate_message` | one entry each (defer) | the stamp of the marker 0 to 7 and the high values; the push is a stub (three words) | none |
+| `func_80108B44`, `func_80108B8C` | `spawn::deliver_message`, `deliver_alternate_message` | one entry each (main) | one to three actors, each with a marker; the hook's marker is an actor's in three quarters of the cases, its number the marker's in half of them; the marker's has-actor bit and index random (also past the array); the actors' behaviour word random (bit 28 lets the message through to the kind's hook, a stub); `func_801069A4` and `func_8010114C` run for real | none |
+| `func_80108C14` | `spawn::delete_flagged_kinds` | `delete_flagged_kinds` (main) | 0 to 3 actors of two kinds (two getters), the removal flag a halfword (0 for none), the flag test a stub; the mark runs for real; the overlay unload `func_800819B4` is a stub that the adapter logs after each mark | none |
+
+The first oracle runs of the new entries found only faults of the adapters and specifications (listed under "Mismatches found"); every function of the port was green at once.
+
+### Mismatches found
+
+None in the port. Faults on the way, all of the specification or the adapter, none of the port: an undeclared pointer field of a layout is not relocated (the vector's pointers and the markers' pointers must be `ptr` fields); undeclared bytes of an input layout are random (the actor's link and kind, the marker's getter of handlers); the candidate needs the build for `address_of` (the test calls `run_candidate_with`); a stub of an overlay that the file loads runs the overlay's code (the three functions that push onto the queue moved to a file without the overlay `chbaddiesetup`); the animation start through a message reads the reply register by `func_80101080` (allowed).
+
+### Deviations from the plan
+
+| Plan id | What was done instead | Why | Evidence |
+|---|---|---|---|
+| F1 (`actor_handlers() -> HandlersTable`) | returns `HandlersRef`, the registry place `HandlersRef::ACTOR` | step R-D declared `HandlersRef::ACTOR` and not a `HandlersTable`; the marker holds the place (O14) | `markers.rs`, R-D's report |
+| F7 (`func_80108528` merged into `spawn_at_point`) | none: the alias is on `spawn_at_point`; an entry of its own (`spawn_at_point_with_reference`) compares the original's re-read of the caller's actor | plan | the oracle |
+| F19, F20 (names, word conversions) | none | | |
+| §6.2 (the option table) | the table has 7 rows (the bits without a named view); every other flag uses its view's setter inline, in the C's order | the views of the flags words that K0-D and R-D declared (`flags.rs`) are more than the plan's list: `set_fades_with_distance`, `set_keeps_environment_zone`, `set_shadow_stays_put` are named there | `flags.rs` |
+| §6.2 step 7 (`assign_target_class`, `apply_kind_options`, `create_actor_marker`, `init_actor_fields`) | private functions of `spawn.rs` as the plan names them; `apply_kind_options` and `init_actor_fields` have no generic world | plan (preferred names) | |
+| F18 `spawn_deferred` takes `&[u32]` of six words | and panics for a wider actor id than 16 bits | O5: the plan's `ActorId` has 16 bits, never narrow silently (DEVIATIONS row, narrowed domain) | unit test |
+| F20 `deliver_message` | a word 0 (no marker) panics | the original reads through NULL (DEVIATIONS row, glitch candidate) | unit test |
+| F9 `spawn_pitched` | panics when the spawn makes no actor | plan: the original stores through NULL (DEVIATIONS row, glitch candidate) | unit test |
+| §9 adapter ("the hook as `func_80108A8C`") | `hook_of` of the main adapter maps the hooks' names to the real functions `spawn_deferred`, `deliver_message`, `deliver_alternate_message` (they were stand-ins) | the hooks are ported now | `actors_framework_spawn_respawn.rs` |
+| §5.4 `construct_actor` bounds | `W: ResourceWorld + SpatialWorld + SceneWorld`, `spawn_pitched`: `ActorWorld + PathWorld + SpatialWorld`; no new world trait | the calls the constructor makes (R-D declared every method) | `cargo check` |
+
+### C lookups
+
+| Function | Kind | What the C showed that the plan did not say |
+|---|---|---|
+| `func_80107C2C` | unverifiable-style (27 flag-to-bit copies; the oracle compares them, but the C is the only source for the bit positions) | The order of the stores and calls (the table's order, which the oracle cannot see where no call lies between the stores); the bit names `bit_N` of the C's byte unions count from the least significant bit of the byte (`bit_7` is 0x80), so byte +0x71 `bit_5` is territory bit 21; the model's type is compared with 7 only for a model other than 0xFFFF; the handlers word of the marker is the kind's own getter or the address of `func_80107C20`; the collision filter is the constant 0x4A0021 and the health bytes 0x63, the tint 255 and the alpha 255 (`func_800F31FC` with four 0xFF) |
+| `func_80108A8C`, `func_80108A30` | plan unclear | K&R definition with six `int` parameters; `func_80108A30` takes `s32 *pos` and passes three words and the yaw's bits (decomp note) |
+| `func_80108B04`, `func_80108B44` | plan unclear | the first parameter is the actor (its first word the marker); the hooks' first parameter is the marker; the number is the marker's halfword at +0x12 over two |
+| `func_80108C14` | plan unclear | the despawn ends with `func_800819B4` of the actor's getter (the overlay unload), which the port does not do (R-3.6): the oracle logs the call from the adapter |
+
+### Glitch candidates and narrowed domains
+
+| Where | Panic message | DEVIATIONS row |
+|---|---|---|
+| `spawn_pitched`: the spawn makes no actor | `a pitched spawn makes an actor` | `deviations.md`, row 1 |
+| `deliver_message`, `deliver_alternate_message`: the first word names no marker | `a deferred message names a marker` | row 2 |
+| `spawn_deferred`: an actor id of more than 16 bits (narrowed domain) | `a deferred spawn's actor id fits 16 bits` | row 3 |
+| `spawn_deferred`, `deliver_*`: fewer words than the hook reads | `a deferred spawn has six words, not N`, `a deferred message has three words, not N` | none (the queue stores a call's words as pushed; no code of the game passes fewer) |
+| `defer_message`, `defer_alternate_message`: an actor without a marker | `an actor that is sent a deferred message has a marker` | none (every actor has a marker from its constructor) |
+
+### Bridge
+
+None of the 14 functions replaces a `PendingFramework` method. `PendingFramework::{init_respawns, free_respawns, init_respawn_delay, update_respawn}` stay with the steps of the plan's other rows.
+
+### Assumptions \[A\]
+
+- **\[A\]** The caller's marker names the caller's actor (`func_80108528`, as `func_801084B0`): the original's re-read of the actor pointer is a no-op for the port's index.
+- **\[A\]** The floor probe in the constructor's entries finds no floor (the map query's stub answers NULL): the probe's work after a hit is compared in `rotation_flags_floor_probe.toml`; the constructor's two flags (0x40000000, 0x10) reach it through the query's arguments (the collision filter 0x4A0021 included).
+- **\[A\]** The kind's animation table has no assets in the entries (no controller), as in `spawn_respawn_state.toml`; the table has 64 entries (the kind state is six bits) and the animation start reaches it for every state 0 to 63.
+- **\[A\]** The constructor's stores of zero into the new actor (draw mode, the local block's last word, the territory word's bits that are 0) are not seen by the oracle (the push zeroes the actor).
+- **\[A\]** The original's local data blocks come from the handle table, which the entries stub (every new block gets the handle 3 and is 64 bytes); the blocks' sizes up to 64 are compared, larger ones are not.
+- **\[A\]** The marker pool has a free slot (a full pool is a panic in `markers::create`, K0's row).
+
+### Changes to code on main, and why
+
+- `deferred.rs`, `respawn.rs`, `markers.rs`, `flags.rs`, `world.rs`, `kind.rs`: none.
+- `spawn.rs`: `spawn_at_point` carries a second alias; the new functions.
+- Runner: the state adapter's `animation_tables_of` takes the table's size from its object (four entries stay four); `message_hook` asks the world for the actor's reference (`actor_pointer`), which is the vector's element in the new entries and the object's start in the old ones. No change to behaviour of the old entries (all four old oracle tests, 0 mismatches).
+
+### Mutation check
+
+Job file `scripts/mutants.toml` (generator `scripts/gen_mutants.py`): 167 mutants of `spawn.rs` (constants, comparisons, stores, orders and wiring of the 14 functions; per function, the entries of its target; the constructor's by `construct`, with the unit tests `spawn-unit` behind every oracle target).
+
+**Round 1, ticket w5-0001** (167 mutants, source hash of the submit before the predecessor's last tidying): 153 caught, 2 caught-unit, 2 equivalent-caught, 10 survived.
+
+**Survivors of round 1 and what closed them** (all gaps of the specification, none of the port):
+
+| Mutants | Why they survived | Closed by |
+|---|---|---|
+| `o-row0-flag` to `o-row6-flag` (an extra bit in a row's kind flag of the option table), `t-class3` (target class 3 became 5) | the flag words of the descriptor were random with few single bits as specials, so the bit `0x1000000` alone, or `0x400000` alone, came in about 2 per cent of the cases | `spawn_respawn_construct.toml`: every single bit 0 to 30 of both flag words is a special value now |
+| `r-alt` (the lit-alternative bit is not cleared) | with a light state of 0 nothing else clears the bit, and the actor's behaviour word had no special with bit 25 | `spawn_respawn.toml`, layout `LightActor`: the behaviour word's specials `0x2000000`, `0x2000040`, `0x12000000`, `0x12000040` |
+| `c-probe-swap` (the constructor's two probe flags swapped) | the entries' map query finds no floor (\[A\] below), so the probe's two flags are only tested as a pair | a unit test of the new private `floor_probe_options` (the call's two flags moved into it, no change of behaviour) |
+
+**Round 2, ticket w5-0002** (`--only` the 122 mutants of the construct, option-table, target-class and reset groups and `sd-wide`, on the tree after the predecessor's tidying of the construct adapter, its unit test and my changes): **117 caught, 5 caught-unit, 0 survived, 0 build-error, 0 not-applied.** The other 45 mutants (the deferred-queue, delivery, flagged-kinds, point, pitched, handlers and short groups) are unaffected by those changes and keep their round 1 verdict `caught`.
+
+**The caught-unit mutants** (a unit test sees them and the oracle cannot, or the oracle must not):
+
+| Mutant | Verdict | Class |
+|---|---|---|
+| `c-local-range`, `c-draw-mode` | caught-unit | the oracle cannot see: the new actor's local block and behaviour word are zero from the push, so a larger clear of zeros or a smaller clear of a zero word changes nothing (\[A\]); the unit test `a_new_actor_is_filled_from_the_descriptor` fills them first. They had `expect = "equivalent"` in round 1 and the flag was removed: they are not equivalent, only invisible to the oracle |
+| `c-visible` | caught-unit | in `construct_actor` an equivalent mutant: `set_visible(true)` in `init_actor_fields` is overwritten by the later `set_visible(!flags.has(0x80000200))` before anything reads it; the port keeps the store because the original stores it in that order; the unit test of `init_actor_fields` sees it alone |
+| `c-probe-swap` | caught-unit | the oracle's map query finds no floor (\[A\]), so which flag asks for the tint and which for the snap is seen only by the unit test `the_floor_probe_of_a_new_actor_follows_two_kind_flags` (`rotation_flags_floor_probe.toml` compares the probe itself with a hit) |
+| `sd-wide` | caught-unit | the narrowed domain (an actor id of more than 16 bits is a panic): the oracle never passes one (O5), the unit test `a_deferred_spawn_with_a_wide_actor_id_is_a_panic` sees it |
+
+Survivors in the final tree: none. `caught` includes the `caught-panic`s and `timeout`s (none of either).
+
+**Round 3, ticket w5-0003** (the final job, `--only` the 11 mutants of the survivors, the gaps closed and the caught-unit mutants: `o-row0-flag`, `o-row6-flag`, `t-class3`, `r-alt`, `c-probe-tint`, `c-probe-snap`, `c-probe-swap`, `c-visible`, `c-local-range`, `c-draw-mode`, `sd-wide`), submitted after the report and the gate on the final tree (`cargo fmt` had reformatted the new helper after round 2). Its verdicts are the ones of the tables above: see `workers/w5/mut/w5-0003/result.md`.
+
+- Final ticket: **w5-0003**, `workers/w5/mut/w5-0003/result.md`.
+- source hash of the result = source hash of the final tree: yes (checked with `mut.sh result w5-0003` after the submit; the tree is not touched after it)
+
+### Gate (follow-up)
+
+Run once on the final tree (the unit tests, the helper and the specifications as above); one `cargo fmt` pass was needed for the new helper.
+
+| Command | Result |
+|---|---|
+| `cargo fmt --check` (port) | pass |
+| `cargo clippy --all-targets -- -D warnings` (port) | pass |
+| `cargo test` (port; `spawn::` 42 unit tests: 21 + 21) | pass |
+| `cargo doc --no-deps -p bt_game_core` with `-D warnings` | pass |
+| `check_mapping.py tree`, `coverage`; `lint_port.py` (304 files, 0 findings) | pass |
+| `spec_skeleton.py --check spawn_respawn*.toml` (6 files, 0 TODO) | pass |
+| runner `cargo fmt --check`; `cargo clippy --release --all-targets -- -D warnings` | pass |
+| the six oracle tests `spawn_respawn`, `_path`, `_defer`, `_construct`, `_fade`, `_state` | pass, 0 mismatches in every entry |
+| `gate_full.sh 5 --no-stamp` | GREEN (137 executables, 394 passed, 235 s) |
+
+Runs needed: 1 oracle run of the construct and of the reset entries after the specification changes (0 mismatches at once), 1 port gate with one fmt fix, 1 full gate (green at the first run).
