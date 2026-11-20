@@ -21345,3 +21345,16 @@ evidence = "subaddieitem_entrypoint_3 adds func_800D8FF8; entry points 0 and 2 c
 # No change to the catalogue: this unit adds no type and no field to an entry
 # (K0-D declared CubeProp, NodeProp, CubeProps and PropTables; this unit adds
 # methods and the byte codec of CubeProp only).
+
+# Types of the rest presentation_fade (su/baddie/palette.c; w11).
+
+[[type]]
+name = "ActorPalette"
+module = "bt_game::actors::framework::kit::palette"
+kind = "struct"
+size = 0x810
+origin = ["src/overlays/su/baddie/palette.c:BaddiePalette"]
+aliases = ["src/overlays/su/baddie/palette.c:PalS"]
+source = "decomp"
+confidence = "medium"
+summary = "An actor's palette (the heap block of 0x810 bytes the kind owns): the asset id it shows and the one it fades from, the fade flag (a bool in the port), the uploads still due, the fade's timer and duration, and the 512 colours (the 0x800 bytes of a palette asset). The handle is replaced by ownership."

@@ -1,0 +1,172 @@
+# Harness specification for bt_game_core::actors::framework::kit::palette
+# (docs/VERIFICATION.md §4): the rest `presentation_fade` of wave 4a, the five functions of
+# su/baddie/palette.c: subaddiepalette_entrypoint_0 (load a palette asset), _1 (the cross-fade's
+# frame), _2 (start a fade), _3 (the upload) and _4 (ask for an upload; a K&R definition with an
+# implicit int return and no return statement).
+#
+# An actor is an `Actor*` input of 0x9C bytes with its marker as an object (layout Marker, the
+# pointer a field) and the fields the functions decide on: the vertex instance (+0x60), the
+# territory (bit 24 alternates), the presentation (bits 7 and 6, the light mode). A palette is a
+# `BaddiePalette*` of 0x810 bytes: the two asset ids, the state word (0 or 1: the port keeps a
+# bool), the uploads left, the fade's timer and duration, and the 512 colours.
+#
+# The asset cache (func_800D674C, func_800D6CEC), the vertex lists and instances
+# (func_80100A74, func_800B2840, func_80100AC4) and the renderer's palette calls (func_800B25D8,
+# func_80100F0C, func_800DF720) are stubs; the objects they hand out stand for the assets and the
+# vertex buffers (I17). The palette assets are objects of 512 words, one per id that the call
+# asks for (I18, keyed). The palette overlay's two entries (_dbpalette_entrypoint_0 and _1,
+# overlays/db/palette.c) are the further overlay dbpalette and run for real.
+#
+# _0 ends in set_model_keeping_animation (func_801032B0, real). The oracle test gives the
+# marker the animation id the call passes (the marker's own animation), so that the function
+# stops at its first test and calls nothing: the chain it would run (the resources, the floor,
+# the animation, the model's measure) is compared by model_draw_resources.toml. [A] The model id
+# the call passes (the marker's own, at +0x14) is compared by this early path; the animation id
+# (the palette's) is compared by it as well, since the original would otherwise go on into the
+# chain.
+#
+# update_palette has the input `overlay_window` (unused, always 0x80800000) so that the overlay
+# sweep, which loads only the primary overlay, leaves it out (as presentation_audio.toml).
+#
+# [G] The blend's alpha channel of _1 is stack residue in the original (the callee that blends
+# writes three channels, the packing reads four). The oracle's stack holds 0 there (a fresh
+# stack: the test fails if it does not); the port packs 0.
+
+module = "bt_game_core::actors::framework::kit::palette"
+tu = "overlays/su/baddie/palette.c"
+overlay = "subaddiepalette"
+overlays = ["dbpalette"]
+verification = "snapshot"
+callees = "tu"
+cases = 400
+
+[[layout]]
+name = "Actor"
+size = 0x9c
+fields = [
+  { offset = 0x0, type = "ptr", name = "marker", points_to = "Marker" },
+  { offset = 0x10, type = "ptr", name = "kind" },
+  { offset = 0x3c, type = "ptr", name = "partner" },
+  { offset = 0x40, type = "ptr", name = "link" },
+  { offset = 0x60, type = "i16", name = "vertex_instance", special = [0, 1, -1, 5, 32767] },
+  { offset = 0x70, type = "u32", name = "territory", special = [0, 0x1000000, 0xFFFFFFFF, 0xFEFFFFFF, 0x800000, 0x2000000] },
+  { offset = 0x78, type = "u32", name = "presentation", special = [0, 0x40, 0x80, 0xC0, 0xFFFFFFFF, 0xFFFFFF3F, 0x3F] },
+  { offset = 0x82, type = "i16", name = "local_data_0", range = [0.0, 0.0] },
+  { offset = 0x84, type = "i16", name = "local_data_1", range = [0.0, 0.0] },
+  { offset = 0x86, type = "i16", name = "local_data_2", range = [0.0, 0.0] },
+  { offset = 0x8c, type = "u16", name = "animation", special = [0, 1, 5, 0xFFFF] },
+]
+
+# A marker: the model id and the animation id (the palette's id is kept there).
+[[layout]]
+name = "Marker"
+size = 0x30
+fields = [
+  { offset = 0x0, type = "ptr", name = "prop" },
+  { offset = 0x4, type = "ptr", name = "points" },
+  { offset = 0x8, type = "ptr", name = "handlers" },
+  { offset = 0xc, type = "u32", name = "custom_hits", range = [0.0, 0.0] },
+  { offset = 0x10, type = "u16", name = "bone_matrices", range = [0.0, 0.0] },
+  { offset = 0x14, type = "u16", name = "model", special = [0, 1, 0xFFFE, 0xFFFF] },
+  { offset = 0x16, type = "u16", name = "animation", special = [0, 1, 0xFFFF, 0x7FFF] },
+]
+
+[[layout]]
+name = "BaddiePalette"
+size = 0x810
+fields = [
+  { offset = 0x0, type = "u16", name = "to_id", special = [0, 1, 0xFFFF, 0x7FFF, 0x8000] },
+  { offset = 0x2, type = "u16", name = "from_id", special = [0, 1, 0xFFFF, 0x7FFF, 0x8000] },
+  { offset = 0x4, type = "i16", name = "state", range = [0.0, 1.0] },
+  { offset = 0x6, type = "i16", name = "uploads_left", special = [0, 1, 2, -1, 32767, -32768] },
+  { offset = 0x8, type = "f32", name = "timer", range = [0.0, 3.0], special = [0.0, 0.0166667, 0.05, 1.0, 3.0] },
+  { offset = 0xc, type = "f32", name = "duration", range = [0.0, 3.0], special = [0.0, 1.0, 3.0] },
+  { offset = 0x10, type = "u32[512]", name = "colours" },
+]
+
+# An asset the cache hands out (a model for the upload).
+[[layout]]
+name = "Asset"
+size = 0x10
+fields = [
+  { offset = 0x0, type = "u32", name = "word" },
+]
+
+# The frame time: func_800D8FF8 reads it (func_800D9078 counts the timer down by it).
+[[state]]
+name = "frame_delta"
+global = "D_8012C760"
+type = "f32"
+range = [0.0, 0.1]
+special = [0.0, 0.0166667, 0.05, 0.1]
+
+[[function]]
+original = "subaddiepalette_entrypoint_0"
+rust = "load_palette"
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "palette", type = "BaddiePalette*" },
+  { name = "id", type = "u16", special = [0, 1, 0xFFFF, 0x7FFF, 0x8000, 0x1234] },
+]
+allow = ["rare_memcpy", "func_801032B0", "func_80103140"]
+stubs = [
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = "u32[512]" },
+  { callee = "func_800D6CEC", args = ["i32"] },
+]
+notes = "The palette asset's 0x800 bytes are copied into the block, the asset is let go, the block shows the id with no fade, an upload is asked for, and the marker's model and animation (the id) go on to set_model_keeping_animation (the early path, see the header)."
+
+[[function]]
+original = "subaddiepalette_entrypoint_1"
+rust = "update_palette"
+traps = "float_to_int"
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "palette", type = "BaddiePalette*" },
+  { name = "overlay_window", type = "u32", special = [0x80800000], range = [0.0, 0.0] },
+]
+allow = ["dbpalette:*", "func_800D9078", "func_800D8FF8", "func_800F1574", "func_800F12D4", "func_800F1274", "func_800F122C", "func_800F1214", "func_800F11E4", "func_800F1198", "func_800F0D50", "func_800F0D90", "func_800F0E00", "func_800F10B4", "func_800F1074", "func_800F101C", "func_800F0E7C", "func_800F0E44", "func_800F0E28", "mlAbsF", "sqrtf", "func_8001395C", "func_800136D0", "func_80013728", "func_80013788", "func_800137F4", "func_80013818", "func_80013AAC", "func_80013ABC", "func_80013B70", "func_800F1434", "func_800F1418", "func_800F13F0", "func_800F13C4", "func_800F1480", "func_800F14AC", "func_800F14D4", "func_800F14FC", "func_800F1344", "func_800F3214"]
+stubs = [
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = { type = "u32[512]", per_arg = 0, count = 4, keyed = true } },
+]
+notes = "Without a fade (state 0) nothing happens. With one the timer counts down, the 512 colours are the blend of the two palettes at the eased fraction of the time left, an upload is asked for, and the fade ends with the timer."
+
+[[function]]
+original = "subaddiepalette_entrypoint_2"
+rust = "start_palette_fade"
+returns = "i32"
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "palette", type = "BaddiePalette*" },
+  { name = "id", type = "u16", special = [0, 1, 0xFFFF, 0x7FFF, 0x8000, 0x1234] },
+  { name = "duration", type = "f32", range = [0.0, 3.0], special = [0.0, 1.0, 3.0, -1.0] },
+]
+notes = "The same id: false and nothing changes. Else the fade starts: state 1, the duration twice (the timer too), the old id becomes the source, and the marker's animation id is the new id."
+
+[[function]]
+original = "subaddiepalette_entrypoint_3"
+rust = "upload_palette"
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "palette", type = "BaddiePalette*" },
+  { name = "model", type = "Asset*" },
+]
+allow = ["func_80103C94", "func_80103BF0", "func_80103964"]
+stubs = [
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = { type = "u8[16]", nullable = true } },
+  { callee = "func_80100A74", args = ["i32", "i32"], returns = "ptr", object = { type = "u8[16]", nullable = true } },
+  { callee = "func_800B2840", args = ["ptr"], returns = "ptr", object = "u8[16]" },
+  { callee = "func_800B25D8", args = ["ptr", "ptr", "ptr"] },
+  { callee = "func_80100F0C", args = ["i32", "ptr"] },
+  { callee = "func_80100AC4", args = ["i32"], returns = "ptr", object = { type = "u8[16]", nullable = true } },
+  { callee = "func_800DF720", args = ["ptr"] },
+]
+notes = "With an upload due: an instance with a variant (light mode not 0) gets the colours into the variant and its packed vertices set; any other actor has the vertex list it is drawn from recoloured from the colours. The uploads left count down (wrapping) while not 0."
+
+[[function]]
+original = "subaddiepalette_entrypoint_4"
+rust = "ActorPalette::request_upload"
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "palette", type = "BaddiePalette*" },
+]
+notes = "One upload, two for an actor with two buffers (territory bit 24) and no instance with a variant. A K&R definition: the C has no return; the port returns nothing."

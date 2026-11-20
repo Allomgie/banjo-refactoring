@@ -20661,10 +20661,10 @@ summary = "Actor fade and tint state: get/set alpha (actor+0x9B), request fade-i
 confidence = "high"
 evidence = "Bits at actor+0x79 (values 1 fade in, 2 fade out + delete via func_800FFAB0 unless func_80107070(actor,3), 3 fade out), alpha byte +0x9B, timed mode with func_800D8FF8; colour helpers func_800F2EE0/F2EFC/F2F20/F2F3C (1ECBCC0), func_800EFA88, ambient func_800C87DC (1EA1DA0), clamp func_800F0D90. Callers: core2/1ED8C80 (update, entrypoint_7), 1EE06E0, 1EE1510, 1EDDC40, 1EDCA30, 1E7B250, 1EE0310 and >100 ch overlays."
 merge_with = ["overlays/su/baddie/draw25d.c"]
-rust_notes = "enum FadeState { None, In, Out { delete: bool } } plus alpha: u8 and tint: Rgb on the Actor (or a FadeComponent); the update is called by the framework every frame, so it belongs to the actor update loop. func_80800450 (greyscale) is a pure helper; note its float average is truncated into ints. Wave 4a, step K0-g1 (port of the level-0 functions, module bt_game_core::actors::framework::kit::fade): subaddiefade_entrypoint_0, _2, _5 and _9 (Actor::alpha, start_fade_in, start_fade_out, tint_as) and func_80800450_subaddiefade (grey, shared with func_80105390); spec presentation.toml, 0 mismatches. The rest of the TU is the next steps'."
+rust_notes = "Wave 4a: step K0-g1 ported _0, _2, _5, _9 and the grey function; K1 _11 and _12; the rest presentation_fade (w11) the other nine: _1, _3, _4, _6, _8, _10 (Actor methods), _7 (kit::fade::update_fade, with FadeWorld, the bound of set_respawn_state), _13 (set_tint_and_alpha), _14 (set_tint_from_ambient). Specs presentation.toml and presentation_fade.toml. The bridge method PendingFramework::update_fade is replaced by update_fade at integration (the coordinator)."
 asm_only = []
 open_questions = ""
-status = "in_progress"
+status = "ported"
 verification = "snapshot"
 
 [[tu.target]]
@@ -20851,10 +20851,10 @@ summary = "Animated texture-palette swap for an actor: copy a 0x800-byte palette
 confidence = "medium"
 evidence = "rare_memcpy of 0x800 bytes from func_800D674C(asset) (asset cache 1EAF950), func_800D6CEC (release), _dbpalette_entrypoint_0/1 (read/write palette entry, db/palette.c), colour lerp func_800F3214 (1ECBCC0), timer func_800D9078 + func_800F12D4; upload func_800B25D8/func_800B2840 (model texture, 1E8A670/1E8BFE0) or vertex instance func_80100F0C/func_800DF720 (1ED9D70/1EB5E70). Callers: ch/nicecavemen, ch/sabreman, ch/terryegg (all five entrypoints)."
 merge_with = []
-rust_notes = "In a modern renderer this is a per-instance palette texture (or a uniform blend factor between two palettes); the 'upload for 1 or 2 frames' counter is double-buffering and can become 'dirty' state. Keep the 512-entry RGBA5551 interpolation exact."
+rust_notes = "Wave 4a, rest presentation_fade (w11): kit::palette, all five: load_palette (_0), update_palette (_1), start_palette_fade (_2), upload_palette (_3), ActorPalette::request_upload (_4, K&R, implicit int). The blend's alpha channel of _1 is stack residue in the original; the port packs 0 (DEVIATIONS). Spec presentation_fade_palette.toml."
 asm_only = []
-open_questions = ""
-status = "planned"
+open_questions = "The alpha channel of the blended palette colours (stack residue in the original, 0 in the port and in the oracle): panic instead of 0? See DEVIATIONS."
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 

@@ -1,0 +1,287 @@
+# Harness specification for bt_game_core::actors::framework::kit::fade
+# (docs/VERIFICATION.md §4): the rest `presentation_fade` of wave 4a, the nine
+# functions of su/baddie/fade.c that step K0-g1 and K1 left: subaddiefade_entrypoint_1
+# (the alpha, and the fade stopped), _3 (a fade out with deletion), _4 (a fade in from the
+# alpha the actor has), _6 (the alpha plus a delta), _7 (the update), _8 (the alpha clamped),
+# _10 (the tint and alpha as integers), _13 (the tint and alpha set) and _14 (the tint from the
+# ambient colour). The others (_0, _2, _5, _9, _11, _12 and the grey function) are in
+# presentation.toml.
+#
+# An actor is an `Actor*` input of 0x9C bytes with NULL pointers (the update's two layouts add
+# the fields it decides on); the update's actor is not in the actor array, so that its marker
+# and link are NULL: marking it for deletion (func_800FFAB0, real) touches the actor, the
+# pending-deletion count and nothing else.
+#
+# The update. The timed fade (behaviour bit 4) and the fixed-step fade are entries of their
+# own, so that each draws its fields from its own ranges (ActorTimed, ActorStepped). The
+# respawn the update asks first (func_80107070, for an actor that fades out with deletion and
+# is at alpha 0) is a stub that answers yes or no per case. The frame time is state
+# (D_8012C760, read by func_800D8FF8, which runs for real).
+#
+# Assumption [A]: the stub's answer "yes" and the port. The port runs set_respawn_state for
+# real on a world whose respawn pool holds a record in the waiting state (the call then
+# answers yes and changes nothing) or none (the call answers no); the adapter tells by two
+# dry runs whether the update reaches the call, makes the stub's call only then, and takes the
+# outcome the stub's answer picks. A port that asked the respawn for another state would reach
+# the record's state machine, which the adapter's world does not answer (the test stops).
+
+module = "bt_game_core::actors::framework::kit::fade"
+tu = "overlays/su/baddie/fade.c"
+overlay = "subaddiefade"
+verification = "snapshot"
+callees = "tu"
+cases = 400
+
+[[layout]]
+name = "Actor"
+size = 0x9c
+fields = [
+  { offset = 0x0, type = "ptr", name = "marker" },
+  { offset = 0x10, type = "ptr", name = "kind" },
+  { offset = 0x3c, type = "ptr", name = "partner" },
+  { offset = 0x40, type = "ptr", name = "link" },
+  { offset = 0x70, type = "u32", name = "territory", special = [0, 4, 0xFFFFFFFB, 0xFFFFFFFF] },
+  { offset = 0x78, type = "u32", name = "presentation", special = [0, 0xFFFFFFFF, 65536, 131072, 196608, 0xFFFCFFFF] },
+  { offset = 0x82, type = "i16", name = "local_data_0", range = [0.0, 0.0] },
+  { offset = 0x84, type = "i16", name = "local_data_1", range = [0.0, 0.0] },
+  { offset = 0x86, type = "i16", name = "local_data_2", range = [0.0, 0.0] },
+  { offset = 0x98, type = "u8", name = "tint_r", special = [0, 1, 255, 128] },
+  { offset = 0x99, type = "u8", name = "tint_g", special = [0, 1, 255, 128] },
+  { offset = 0x9a, type = "u8", name = "tint_b", special = [0, 1, 255, 128] },
+  { offset = 0x9b, type = "u8", name = "alpha", special = [0, 6, 7, 248, 249, 255] },
+]
+
+# The update's actor with the fixed step: behaviour bit 4 clear.
+[[layout]]
+name = "ActorStepped"
+size = 0x9c
+fields = [
+  { offset = 0x0, type = "ptr", name = "marker" },
+  { offset = 0x10, type = "ptr", name = "kind" },
+  { offset = 0x3c, type = "ptr", name = "partner" },
+  { offset = 0x40, type = "ptr", name = "link" },
+  { offset = 0x64, type = "u32", name = "lifecycle", special = [0, 0xFFFFFFFF] },
+  { offset = 0x74, type = "u32", name = "behaviour", range = [0.0, 0.0], special = [0, 0xFFFFFFEF, 0xFFFFFF0F, 0x1000000] },
+  { offset = 0x78, type = "u32", name = "presentation", special = [0, 0xFFFFFFFF, 65536, 131072, 196608, 0xFFFCFFFF, 0x10004, 0x20004, 0x30004] },
+  { offset = 0x82, type = "i16", name = "local_data_0", range = [0.0, 0.0] },
+  { offset = 0x84, type = "i16", name = "local_data_1", range = [0.0, 0.0] },
+  { offset = 0x86, type = "i16", name = "local_data_2", range = [0.0, 0.0] },
+  { offset = 0x98, type = "u8", name = "tint_r", range = [0.0, 0.0] },
+  { offset = 0x99, type = "u8", name = "tint_g", range = [0.0, 0.0] },
+  { offset = 0x9a, type = "u8", name = "tint_b", range = [0.0, 0.0] },
+  { offset = 0x9b, type = "u8", name = "alpha", range = [0.0, 20.0], special = [0, 1, 6, 7, 8, 13, 14, 248, 249, 254, 255] },
+]
+
+# The update's actor with the timed fade: behaviour bit 4 set; the duration and the elapsed
+# time are the first two words of the local block (+0x18, +0x1C).
+[[layout]]
+name = "ActorTimed"
+size = 0x9c
+fields = [
+  { offset = 0x0, type = "ptr", name = "marker" },
+  { offset = 0x10, type = "ptr", name = "kind" },
+  { offset = 0x18, type = "f32", name = "duration", range = [0.0, 3.0], special = [0.0, 1.0, 0.5, 0.1, -1.0, -0.1, -0.25] },
+  { offset = 0x1c, type = "f32", name = "elapsed", range = [0.0, 3.0], special = [0.0, 1.0, 3.0, 0.5, -0.5, -1.0, 0.9961] },
+  { offset = 0x3c, type = "ptr", name = "partner" },
+  { offset = 0x40, type = "ptr", name = "link" },
+  { offset = 0x64, type = "u32", name = "lifecycle", special = [0, 0xFFFFFFFF] },
+  { offset = 0x74, type = "u32", name = "behaviour", range = [16.0, 16.0], special = [0x10, 0xFFFFFFFF, 0x1F, 0x1000010] },
+  { offset = 0x78, type = "u32", name = "presentation", special = [0, 0xFFFFFFFF, 65536, 131072, 196608, 0xFFFCFFFF, 0x10004, 0x20004, 0x30004] },
+  { offset = 0x82, type = "i16", name = "local_data_0", range = [0.0, 0.0] },
+  { offset = 0x84, type = "i16", name = "local_data_1", range = [0.0, 0.0] },
+  { offset = 0x86, type = "i16", name = "local_data_2", range = [0.0, 0.0] },
+  { offset = 0x98, type = "u8", name = "tint_r", range = [0.0, 0.0] },
+  { offset = 0x99, type = "u8", name = "tint_g", range = [0.0, 0.0] },
+  { offset = 0x9a, type = "u8", name = "tint_b", range = [0.0, 0.0] },
+  { offset = 0x9b, type = "u8", name = "alpha", range = [0.0, 255.0], special = [0, 1, 6, 7, 248, 249, 254, 255] },
+]
+
+# The timed fade with a negative duration (the elapsed time is cut at the duration only when it is above it:
+# the ratio can be above 1).
+[[layout]]
+name = "ActorTimedNegative"
+size = 0x9c
+fields = [
+  { offset = 0x0, type = "ptr", name = "marker" },
+  { offset = 0x10, type = "ptr", name = "kind" },
+  { offset = 0x18, type = "f32", name = "duration", range = [-2.0, -0.05], special = [-0.1, -0.25, -1.0] },
+  { offset = 0x1c, type = "f32", name = "elapsed", range = [-3.0, 0.0], special = [-0.5, -1.0, -0.3, 0.0] },
+  { offset = 0x3c, type = "ptr", name = "partner" },
+  { offset = 0x40, type = "ptr", name = "link" },
+  { offset = 0x64, type = "u32", name = "lifecycle", special = [0, 0xFFFFFFFF] },
+  { offset = 0x74, type = "u32", name = "behaviour", range = [16.0, 16.0], special = [0x10, 0xFFFFFFFF, 0x1F, 0x1000010] },
+  { offset = 0x78, type = "u32", name = "presentation", special = [0, 0xFFFFFFFF, 65536, 131072, 196608, 0xFFFCFFFF, 0x10004, 0x20004, 0x30004] },
+  { offset = 0x82, type = "i16", name = "local_data_0", range = [0.0, 0.0] },
+  { offset = 0x84, type = "i16", name = "local_data_1", range = [0.0, 0.0] },
+  { offset = 0x86, type = "i16", name = "local_data_2", range = [0.0, 0.0] },
+  { offset = 0x98, type = "u8", name = "tint_r", range = [0.0, 0.0] },
+  { offset = 0x99, type = "u8", name = "tint_g", range = [0.0, 0.0] },
+  { offset = 0x9a, type = "u8", name = "tint_b", range = [0.0, 0.0] },
+  { offset = 0x9b, type = "u8", name = "alpha", range = [0.0, 255.0], special = [0, 1, 6, 7, 248, 249, 254, 255] },
+]
+
+# The timed fade near its end (alpha 254, 1): the duration is 1, the elapsed time plus the frame time
+# (0, 1/60, 3/60, 6/60: the special values of the state) is just below it.
+[[layout]]
+name = "ActorTimedEnd"
+size = 0x9c
+fields = [
+  { offset = 0x0, type = "ptr", name = "marker" },
+  { offset = 0x10, type = "ptr", name = "kind" },
+  { offset = 0x18, type = "f32", name = "duration", range = [1.0, 1.0] },
+  { offset = 0x1c, type = "f32", name = "elapsed", range = [0.8, 0.999], special = [0.9961, 0.9795, 0.9462, 0.8962, 0.99608] },
+  { offset = 0x3c, type = "ptr", name = "partner" },
+  { offset = 0x40, type = "ptr", name = "link" },
+  { offset = 0x64, type = "u32", name = "lifecycle", special = [0, 0xFFFFFFFF] },
+  { offset = 0x74, type = "u32", name = "behaviour", range = [16.0, 16.0], special = [0x10, 0xFFFFFFFF, 0x1F, 0x1000010] },
+  { offset = 0x78, type = "u32", name = "presentation", special = [0, 0xFFFFFFFF, 65536, 131072, 196608, 0xFFFCFFFF, 0x10004, 0x20004, 0x30004] },
+  { offset = 0x82, type = "i16", name = "local_data_0", range = [0.0, 0.0] },
+  { offset = 0x84, type = "i16", name = "local_data_1", range = [0.0, 0.0] },
+  { offset = 0x86, type = "i16", name = "local_data_2", range = [0.0, 0.0] },
+  { offset = 0x98, type = "u8", name = "tint_r", range = [0.0, 0.0] },
+  { offset = 0x99, type = "u8", name = "tint_g", range = [0.0, 0.0] },
+  { offset = 0x9a, type = "u8", name = "tint_b", range = [0.0, 0.0] },
+  { offset = 0x9b, type = "u8", name = "alpha", range = [0.0, 255.0], special = [0, 1, 6, 7, 248, 249, 254, 255] },
+]
+
+[[state]]
+name = "frame_delta"
+global = "D_8012C760"
+type = "f32"
+range = [0.0, 0.1]
+special = [0.0, 0.0166667, 0.05, 0.1]
+
+[[state]]
+name = "pending_deletes"
+global = "D_80135A50"
+type = "i32"
+range = [-3.0, 20.0]
+special = [-1, 0, 1, 2]
+
+[[function]]
+original = "subaddiefade_entrypoint_1"
+rust = "Actor::set_alpha_and_stop_fade"
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "alpha", type = "u32", special = [0, 1, 255, 256, 0x1FF, 0xFFFFFF00, 0xFFFFFFFF] },
+]
+notes = "Stores the low byte of the argument as the alpha and clears the two fade-state bits (presentation bits 17 and 16)."
+
+[[function]]
+original = "subaddiefade_entrypoint_3"
+rust = "Actor::start_fade_out_and_delete"
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+notes = "Sets the fade state to 2 (the two bits cleared, then bit 17 set); the alpha stays."
+
+[[function]]
+original = "subaddiefade_entrypoint_4"
+rust = "Actor::resume_fade_in"
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+notes = "Sets the fade state to 1 (the two bits cleared, then bit 16 set); the alpha stays."
+
+[[function]]
+original = "subaddiefade_entrypoint_6"
+rust = "Actor::add_alpha"
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "delta", type = "i32", range = [-300.0, 300.0], special = [0, 1, -1, 255, -255, 256, -256, 7, -7, 2147483647, -2147483648] },
+]
+notes = "Alpha plus delta, kept from 0 to 255 (the sum in an int that wraps: the extremes)."
+
+[[function]]
+original = "subaddiefade_entrypoint_8"
+rust = "Actor::set_alpha_clamped"
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "alpha", type = "i32", range = [-300.0, 300.0], special = [0, 1, -1, 255, 256, 254, 2147483647, -2147483648] },
+]
+allow = ["func_800F0D90"]
+notes = "The alpha clamped to 0..255 by func_800F0D90 (real)."
+
+[[function]]
+original = "subaddiefade_entrypoint_10"
+rust = "Actor::tint_and_alpha"
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "colour", type = "i32[4]" },
+]
+allow = ["func_800F2EFC"]
+notes = "The C has no return: the tint and alpha widened to integers are written through the second argument."
+
+[[function]]
+original = "subaddiefade_entrypoint_13"
+rust = "set_tint_and_alpha"
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "colour", type = "i32[4]", special = [0, 255, 256, -1, 2147483647, -2147483648, 3, 1, 128] },
+]
+allow = ["func_800F2F20", "func_800F2F3C", "func_80105390"]
+notes = "Sets the tint and the alpha (the low byte of each component); with the grey tint (territory bit 2) only the tint, to the grey of the first three components (func_80800450 runs for real; [D] the original passes the colour on in the second argument register)."
+
+[[function]]
+original = "subaddiefade_entrypoint_14"
+rust = "set_tint_from_ambient"
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+allow = ["func_800F2F20", "func_80105390"]
+stubs = [
+  { callee = "func_800C87DC", args = [{ out = "i32[3]", range = [-300.0, 300.0], special = [0, 255, 256, -1, 2147483647, -2147483648, 3, 1, 128] }] },
+]
+notes = "The tint from the map's ambient colour (a stub with an out-parameter) through subaddiefade_entrypoint_11, which runs for real."
+
+[[function]]
+original = "subaddiefade_entrypoint_7"
+rust = "update_fade"
+traps = "float_to_int"
+inputs = [
+  { name = "actor", type = "ActorStepped*" },
+]
+allow = ["func_800FFAB0", "func_800D8FF8"]
+stubs = [
+  { callee = "func_80107070", args = ["ptr", "i32"], returns = "i32", value = "random_bool" },
+]
+notes = "The fixed-step update: states 0 to 3 at alpha 0, 6, 7, 248, 249 and 255 (steps of 7, the ends 255 and 0); an actor that fades out with deletion asks the respawn at alpha 0 and is marked for deletion if the answer is no."
+
+[[function]]
+original = "subaddiefade_entrypoint_7"
+rust = "update_fade"
+traps = "float_to_int"
+inputs = [
+  { name = "actor", type = "ActorTimed*" },
+]
+allow = ["func_800FFAB0", "func_800D8FF8"]
+stubs = [
+  { callee = "func_80107070", args = ["ptr", "i32"], returns = "i32", value = "random_bool" },
+]
+notes = "The timed update: the elapsed time grows by the frame time and stops at the duration; states 1 and 2 follow the ratio (a duration of 0 jumps to the end), states 0 and 3 only advance the time; the timed fade never deletes and never asks the respawn."
+
+[[function]]
+original = "subaddiefade_entrypoint_7"
+rust = "update_fade"
+traps = "float_to_int"
+inputs = [
+  { name = "actor", type = "ActorTimedNegative*" },
+]
+allow = ["func_800FFAB0", "func_800D8FF8"]
+stubs = [
+  { callee = "func_80107070", args = ["ptr", "i32"], returns = "i32", value = "random_bool" },
+]
+notes = "The timed update with a negative duration: the elapsed time is cut at the duration only when it is above it, so the ratio of the two can be above 1 (the alpha is the low byte of its product with 255)."
+
+[[function]]
+original = "subaddiefade_entrypoint_7"
+rust = "update_fade"
+traps = "float_to_int"
+inputs = [
+  { name = "actor", type = "ActorTimedEnd*" },
+]
+allow = ["func_800FFAB0", "func_800D8FF8"]
+stubs = [
+  { callee = "func_80107070", args = ["ptr", "i32"], returns = "i32", value = "random_bool" },
+]
+notes = "The timed update near its end: the alpha 254 (fade in) and 1 (fade out) just before the fade's end values."

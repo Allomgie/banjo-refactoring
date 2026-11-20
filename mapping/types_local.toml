@@ -4,7 +4,7 @@
 
 decomp_commit = "3b88d228422c90f43051d76cdeb2c30d6eb7e2f3"
 definitions = 3515
-counts = { alias = 629, anonymous = 187, canonical = 343, cast_view = 19, kind_state = 7, layout = 3, local_data = 40, private = 2085, shared = 202 }
+counts = { alias = 630, anonymous = 187, canonical = 344, cast_view = 19, kind_state = 7, layout = 3, local_data = 40, private = 2083, shared = 202 }
 
 local = [
   { file = "include/bs.h", line = 6, name = "BsScriptType", kind = "enum", size = 0x4, class = "canonical", of = "StateScriptKind", module = "unknown", basis = "types.toml" },
@@ -3259,8 +3259,8 @@ local = [
   { file = "src/overlays/su/baddie/link.c", line = 6, name = "BaddieLink1425", kind = "struct", size = 0x8, class = "private", module = "bt_game::actors::framework::kit::link", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/su/baddie/link.c", line = 10, name = "BaddieMarker1425", kind = "struct", size = 0x14, class = "private", module = "bt_game::actors::framework::kit::link", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/su/baddie/marker.c", line = 6, name = "MarkerSearchResult", kind = "struct", size = 0x18, class = "canonical", of = "FoundProp", module = "bt_game::actors::framework::kit::marker", basis = "types.toml" },
-  { file = "src/overlays/su/baddie/palette.c", line = 5, name = "BaddiePalette", kind = "struct", size = 0x810, class = "private", module = "bt_game::actors::framework::kit::palette", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/su/baddie/palette.c", line = 16, name = "PalS", kind = "struct", size = 0x10, class = "private", module = "bt_game::actors::framework::kit::palette", basis = "no evidence that it views a shared type" },
+  { file = "src/overlays/su/baddie/palette.c", line = 5, name = "BaddiePalette", kind = "struct", size = 0x810, class = "canonical", of = "ActorPalette", module = "bt_game::actors::framework::kit::palette", basis = "types.toml" },
+  { file = "src/overlays/su/baddie/palette.c", line = 16, name = "PalS", kind = "struct", size = 0x10, class = "alias", of = "ActorPalette", module = "bt_game::actors::framework::kit::palette", basis = "types.toml" },
   { file = "src/overlays/su/baddie/routeDll.c", line = 5, name = "RouteAllocation", kind = "struct", size = 0x4, class = "private", module = "bt_game::actors::framework::kit::route", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/su/baddie/routeDll.c", line = 11, name = "SubaddieRouteNode", kind = "struct", size = 0xE, class = "private", module = "bt_game::actors::framework::kit::route", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/su/baddie/routeDll.c", line = 15, name = "RouteSlot", kind = "struct", size = 0x4, class = "private", module = "bt_game::actors::framework::kit::route", basis = "no evidence that it views a shared type" },
