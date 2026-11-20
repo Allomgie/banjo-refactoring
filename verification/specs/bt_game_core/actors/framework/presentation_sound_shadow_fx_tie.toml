@@ -1,0 +1,116 @@
+# The tie of the nearest user (m055): a copy of presentation_sound_shadow_fx.toml
+# for subaddiefx_entrypoint_0 alone with the camera at the origin, the actor at
+# (0, 5, 0) with no model height (scale 0) and the shared sound at (3, 4, 0), a
+# user and placed: the two distances are equal.
+#
+# Harness specification for bt_game_core::actors::framework::kit::audio and
+# kit::stun_fx (docs/VERIFICATION.md §4): su/baddie/fx.c, the stun effect (wave
+# 4a, rest presentation_sound_shadow). subaddiefx_entrypoint_1 (the stop:
+# stop_stun_fx) here; entrypoint_0 below when listed.
+#
+# The effect's state is 8 bytes (an object of the case): a word of the two
+# ring angles (15 bits each) and the two-bit count of users, then the two phases.
+# The shared sound is the global D_80136BE8 (0x10 bytes, func_80104118 hands
+# out its address, real): its position, source byte, placed byte (0 or 1: O1)
+# and users count. The stop of the last user calls the loop sound's stop
+# (subaddieaudioloop_entrypoint_3, a further overlay, real; the library's
+# finish is a stub).
+
+module = "bt_game_core::actors::framework::kit::audio"
+tu = "overlays/su/baddie/fx.c"
+overlay = "subaddiefx"
+overlays = ["subaddieaudioloop", "subaddieaudioquick"]
+verification = "snapshot"
+callees = "tu"
+cases = 400
+
+[[layout]]
+name = "FxState"
+size = 8
+fields = [
+  { offset = 0x0, type = "u32", name = "word", special = [0, 1, 2, 3, 0xFFFFFFFC, 0xFFFFFFFF, 0x12345679] },
+  { offset = 0x4, type = "i16", name = "first_phase", special = [0, 1, -1, 0x7FFF, -32768] },
+  { offset = 0x6, type = "i16", name = "second_phase", special = [0, 1, -1, 0x7FFF, -32768] },
+]
+
+[[layout]]
+name = "StunSound"
+size = 0x10
+fields = [
+  { offset = 0x0, type = "f32", name = "x", range = [3.0, 3.0] },
+  { offset = 0x4, type = "f32", name = "y", range = [4.0, 4.0] },
+  { offset = 0x8, type = "f32", name = "z", range = [0.0, 0.0] },
+  { offset = 0xc, type = "u8", name = "source", special = [0, 1, 7, 255] },
+  { offset = 0xd, type = "u8", name = "placed", range = [1.0, 1.0] },
+  { offset = 0xe, type = "i16", name = "users", range = [1.0, 3.0] },
+]
+
+[[state]]
+name = "stun_sound"
+global = "D_80136BE8"
+layout = "StunSound"
+
+# The stunned actor: its model's measures (the first radius is never 0, so the
+# measuring returns at once and is compared in model_draw.toml), position,
+# scale, collision scale, activity (bit 12: drawn in this frame) and bit 0 of
+# the territory word. The marker is an object (its pointer is a stub argument).
+[[layout]]
+name = "Actor"
+size = 0x9c
+fields = [
+  { offset = 0x0, type = "ptr", name = "marker", points_to = "Marker" },
+  { offset = 0x4, type = "f32", name = "x", range = [0.0, 0.0] },
+  { offset = 0x8, type = "f32", name = "y", range = [5.0, 5.0] },
+  { offset = 0xc, type = "f32", name = "z", range = [0.0, 0.0] },
+  { offset = 0x10, type = "u32", name = "kind", range = [0.0, 0.0] },
+  { offset = 0x38, type = "f32", name = "scale", range = [0.0, 0.0] },
+  { offset = 0x3c, type = "u32", name = "partner", range = [0.0, 0.0] },
+  { offset = 0x40, type = "u32", name = "link", range = [0.0, 0.0] },
+  { offset = 0x62, type = "i16", name = "model_radius", range = [0.0, 300.0], special = [0, 1, -1, 32767, -32768] },
+  { offset = 0x68, type = "u16", name = "vertex_radius", range = [1.0, 65535.0] },
+  { offset = 0x70, type = "u32", name = "territory", special = [0, 1, 0xFFFFFFFE, 0xFFFFFFFF] },
+  { offset = 0x7c, type = "u32", name = "activity", special = [0, 0x1000, 0xFFFFEFFF, 0xFFFFFFFF] },
+  { offset = 0x88, type = "i16", name = "min_y", range = [-300.0, 0.0], special = [0, -1] },
+  { offset = 0x8a, type = "i16", name = "max_y", range = [0.0, 300.0], special = [0, 1] },
+  { offset = 0x92, type = "i16", name = "collision_scale", range = [0.0, 512.0], special = [0, 256, 1, -256] },
+]
+
+[[layout]]
+name = "Marker"
+size = 0x30
+fields = [
+  { offset = 0x0, type = "u32", name = "prop", range = [0.0, 0.0] },
+]
+
+[[state]]
+name = "frame_delta"
+global = "D_8012C760"
+type = "f32"
+range = [0.0166, 0.25]
+special = [0.016666668, 0.033333335, 0.25, 0.0]
+
+# The bone is -1 (no bone) or a bone number; the stun state's angles are 15-bit
+# fields and the phases 8.8 fixed point, whose conversion stays inside i32.
+[[function]]
+original = "subaddiefx_entrypoint_0"
+rust = "update_stun_fx"
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "bone", type = "i32", range = [-1.0, -1.0] },
+  { name = "state", type = "FxState*" },
+  { name = "overlay_window", type = "u32", special = [0x80800000], range = [0.0, 0.0] },
+]
+allow = ["func_80103EAC", "func_80103328", "func_8010A40C", "func_80103EF4", "func_800EE7F8", "func_800EEB9C", "func_800EE780", "func_8001395C", "func_800136D0", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800D8FF8", "func_800EEB40", "func_80104118", "subaddieaudioloop:subaddieaudioloop_entrypoint_7", "subaddieaudioquick:subaddieaudioquick_entrypoint_0"]
+stubs = [
+  { callee = "_subaddieskeleton_entrypoint_2", args = ["ptr", "i32", { out = "f32[3]", range = [0.0, 0.0] }], returns = "i32", value = "random_bool" },
+  { callee = "func_800B5BE4", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_800BA3FC", args = ["i32", "i32"] },
+  { callee = "func_800BABB8", args = ["i32", "f32[3]", "i32", "f32", "ptr"], returns = "i32" },
+  { callee = "func_800E3980", args = [{ out = "f32[3]", range = [0.0, 0.0] }] },
+  { callee = "func_800C4350", args = ["u8", "ptr", "ptr"], returns = "u8", value = "random" },
+  { callee = "func_800C3BDC", args = ["u8"] },
+  { callee = "func_800C2FDC", args = ["u8"] },
+  { callee = "func_800C3418", args = ["u8", "i32"] },
+  { callee = "func_800C32C4", args = ["u8", "i32"] },
+]
+notes = "The rings, the shared sound and the count. The second phase is never stored (the original writes both phases into the first field)."

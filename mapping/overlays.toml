@@ -4799,9 +4799,9 @@ summary = "Drop-shadow actor ('badshad') for actors and NPCs. It follows its own
 confidence = "medium"
 evidence = "Called from core2/1EDC7B0.c (actor_flags_shadow_marker_sync, actors::framework) and from about 16 NPC/boss TUs (aliendad, alienkids, captainblubber, dino/foot, gobi/*, jollyroger, mayafarmer, mine/prospector, nastycavemen, quiz, tiptup, weldarboss ...). Floor raycast func_800C6A7C (1EA0210), floor tint func_80104544/func_80104668/func_8010518C (1EDDC40), draw func_800DE448/func_800DF410/DF428/DF470/DF830 (1EB5E70), skeleton bone via _subaddieskeleton_entrypoint_0. It updates every 4th frame per actor (func_8001211C ^ id & 3)."
 merge_with = ["core2/1EDC7B0.c"]
-rust_notes = "Could become a component on the owner (Option<Shadow>) instead of a separate actor, but the frame-staggered update (every 4th frame per id) and the 'despawn when owner missed a frame' rule must stay. The owner link (actor+0x40 marker) becomes a handle. Wave 4a, step K0-g1 (port of the level-0 functions, module bt_game_core::actors::framework::shadow): func_8080082C_chbadshad (shadow::remove); spec presentation_shadow.toml, 0 mismatches. The rest of the TU is the next steps'."
+rust_notes = "Wave 4a, rest presentation_sound_shadow: all 13 functions ported in bt_game_core::actors::framework::shadow (K0/K1 and this rest). Compared (specs presentation_shadow.toml, presentation_sound_shadow_shadow.toml, presentation_sound_shadow_chain.toml): remove, first_update, update, settle_on_floor, place_shadow, refresh, settles_this_frame, cast_to_floor, spawn_deferred (with the registry, getter and spawn hook as stubs), place_shadow_at_bone and place_shadow_by_state (the bone's position is a stub). NOT compared: info (the descriptor's data is ROM; the port hands out the hooks) and draw (needs the resource world with a second actor, the owner; see the report). The oracle found two faults of K1's code, fixed here: cast_to_floor stored the floor's yaw and tilt in the wrong rotation fields, and settle_on_floor tested the path follower's focus entry where the original tests the follower record."
 asm_only = []
-open_questions = "Whether bt_render::effects (shadows) should own the drawing part."
+open_questions = "The draw (func_808000E0_chbadshad) is ported and unit-tested for its scale rule only; its oracle needs a resource world that holds the shadow and its owner."
 asm_review_note = "func_80800664 is get-or-create shadow; entrypoint_4 is its deferred-spawn callback (passed by address, which is why no TU calls it)."
 status = "in_progress"
 verification = "snapshot"
@@ -5228,12 +5228,11 @@ summary = "Eye-blink/eyelid animation helper for scripted characters. It stores 
 confidence = "medium"
 evidence = "Callers: overlays/ch/intro/char.c and overlays/ch/quiz.c (entrypoints 1-4). Storage through the movable handle table func_8001B668/func_8001B754/func_8001B798 (core1/1E32FE0, bt_core::memory); texture frame selection func_800DF744 (1EB5E70 model render); random start via func_800DC128/func_800DC178."
 merge_with = []
-rust_notes = "The s16 handle disappears: a BlinkState struct owned by the character. The step table (duration, kind, min, max; kind 2 = end) becomes a const slice. Player blinking already lives in player::appearance; consider one shared Blink type."
+rust_notes = "Wave 4a, rest presentation_sound_shadow: all seven functions ported in bt_game_core::actors::framework::eye_blink (EyeBlink, BlinkTables); spec presentation_sound_shadow_blink.toml, 0 mismatches. The handle table is replaced by ownership; the oracle adapter makes the handle calls."
 asm_only = []
 open_questions = "Could also live in bt_render::animation; it is gameplay-visible only as cosmetics."
-status = "planned"
+status = "in_progress"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::actors::framework::eye_blink"
@@ -20529,12 +20528,11 @@ summary = "Looping sound helpers for actors: start/stop/update a looping sound s
 confidence = "high"
 evidence = "Sound-source API of core2/1E9A960 (func_800C4350 create/set, func_800C3BDC play/update, func_800C2FDC stop, func_800C3058, func_800C31DC); distance gate func_8010D640 (camera/player position, 1EE5DF0) + func_800EEB40; func_800D9154 (timer, 1EB2840). Calls _subaddieaudioquick_entrypoint_0 to set the 3D/positional mode by actor bit 0x70&1. Callers: core2/1ED8C80 (entrypoint_2 = stop on actor free) and ~50 ch overlays (mostly entrypoint_4)."
 merge_with = ["overlays/su/baddie/audioquick.c"]
-rust_notes = "ActorSound { handle: Option<SoundSourceId> } with fn loop_sound(&mut self, pos, enabled, params) and Drop-style stop on actor free. The default D_808003C0/D_808003CC sound descriptors are ROM data."
+rust_notes = "Wave 4a, rest presentation_sound_shadow: all nine functions ported in kit::audio; spec presentation_sound_shadow_audioloop.toml, 0 mismatches. The range test's listener is func_8010D640 (player or camera), so the plan's Q-g1-6 does not arise."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "in_progress"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::actors::framework::kit::audio"
@@ -20552,7 +20550,7 @@ summary = "One-shot positional sound helpers for actors: create a sound source a
 confidence = "high"
 evidence = "func_800C4350/func_800C3BDC/func_800C3418/func_800C32C4 (sound sources, 1E9A960); func_80101E14(actor, t) = animation passed time t (1EDB4D0). entrypoint_4 loops a float list until -1.0. Callers: core2/1EE06E0 and >100 ch overlays (entrypoint_2/3/4)."
 merge_with = ["overlays/su/baddie/audioloop.c"]
-rust_notes = "actor.play_sound(desc, pos) and actor.play_sound_on_frames(desc, &[f32]) (the -1 terminator becomes a slice). Wave 4a, step K0-g1 (port of the level-0 functions, module bt_game_core::actors::framework::kit::audio): subaddieaudioquick_entrypoint_0 (set_source_mode); spec presentation_audio.toml, 0 mismatches. The rest of the TU is the next steps'."
+rust_notes = "Wave 4a, rest presentation_sound_shadow: subaddieaudioquick_entrypoint_0 to _2 (K1) and _3, _4 (play_one_shot_at, play_one_shot_at_any; spec presentation_sound_shadow_quick.toml, has_passed and the controller pool for real) in bt_game_core::actors::framework::kit::audio."
 asm_only = []
 open_questions = ""
 status = "in_progress"
@@ -20707,13 +20705,12 @@ summary = "Stun ('dizzy ring') effect with one shared loop sound. entrypoint_0 r
 confidence = "medium"
 evidence = "entrypoint_1: if flags&3, clear +4/+6 and the flag bits, then on the global block func_80104118() (D_80136BE8, 1EDD9C0) decrement the s16 count at +0xE and, when it reaches 0, stop the sound handle at +0xC with _subaddieaudioloop_entrypoint_3. Callers: ch/boggy/boy.c, ch/factory/battery.c, ch/nutsnbolts.c (nutsnbolts calls _subaddiefx_entrypoint_0(actor, 4, data) to start and entrypoint_1 to stop in its states 7/8)."
 merge_with = ["overlays/su/baddie/audioloop.c"]
-rust_notes = "A refcounted shared sound (Rc-like counter in a world resource) instead of the global block at D_80136BE8."
+rust_notes = "Wave 4a, rest presentation_sound_shadow: subaddiefx_entrypoint_0 (kit::stun_fx::update_stun_fx) and _1 (kit::audio::stop_stun_fx) ported; spec presentation_sound_shadow_fx.toml, 0 mismatches. The bone point comes through the local trait DrawnPoints until kit::skeleton::drawn_point is on main."
 asm_only = []
 open_questions = "Sprites 0x9E0/0x9E9 and loop sound D_80800500 are not identified (stars/birds?). What actor+0x7C bit 0x1000 means (particles only when it is set: on screen?)."
 asm_review_note = "entrypoint_0 shows that this is a visual particle effect plus a shared loop sound, not just an audio helper. Suggest moving the whole TU from actors::framework::kit::audio to a new leaf actors::framework::kit::stun_fx (it still uses kit::audio's audioloop). The callers (nutsnbolts states 7/8 with a timer, factory battery, boggy boy) fit a stun effect."
-status = "planned"
+status = "in_progress"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::actors::framework::kit::audio"

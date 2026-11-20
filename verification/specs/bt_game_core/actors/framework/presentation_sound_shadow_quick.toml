@@ -1,0 +1,657 @@
+# Harness specification for bt_game_core::actors::framework::kit::audio, the
+# one-shot sounds that wait for an animation (wave 4a, rest
+# presentation_sound_shadow-b): subaddieaudioquick_entrypoint_3 and _4 of
+# su/baddie/audioquick.c. A copy of the pool, the descriptors and the states of
+# animation_playback.toml (func_80101E14 = has_passed runs for real, with the
+# controllers' functions), whose has_passed entry gives the stubs; the sound
+# library's calls are stubs (as in presentation_sound_shadow_audioloop.toml).
+# The position is a Vec3 object of the case, the list of times an object of four
+# floats whose last is the end mark -1.0.
+#
+# Harness specification for bt_game_core::actors::framework::animation, the
+# table-driven start of an actor's animation and the readers of its controller
+# (docs/VERIFICATION.md §4): step K1-c1 of wave 4a.
+#
+# Of group 1's `animation` plan, the functions of core2/1EDB4D0.c that K1 ported:
+# func_80102394 (the kind's animation table), func_80101BE0 (load an entry),
+# func_80101F64 (does the entry differ from the controller's animation),
+# func_80101FDC (start an entry), func_80102424 (play an entry with its flags)
+# and func_80101E14 (the controller has passed a time). The pool of
+# controllers is the one of animation.toml (D_80136E70, whose functions run
+# for real here under `allow`, as the controller's own functions, with the
+# pose buffer library and the animation assets as stubs).
+#
+# The actor's kind is an I19 callback ("kind_a.info", as in messages.toml):
+# func_80100368 (run for real) calls it and it hands out the descriptor
+# ("ActorInfoA", an object), whose table (+0x08) is an object of 66 entries
+# and whose message hook (+0x40) is the callback "a.on_message". An actor that
+# asks its kind for the table by message (bit 19 of +0x78) goes through
+# func_8010108C (real; the actor accepts messages with bit 28 of +0x74) and
+# the table is then the one the reply pointer D_80135A80 points to. The 66
+# entries make the index specials 63, 64 and 65 reachable: the actor stores
+# the low six bits of the index, the entry is read with the whole index. The
+# first four entries and the last three have every flag of the entry's flags
+# word alone and together among their special values. The random numbers of the
+# flags 0x800 and 0x400 are the primary stream D_8012C7F0 (real).
+
+module = "bt_game_core::actors::framework::kit::audio"
+tu = "overlays/su/baddie/audioquick.c"
+overlay = "subaddieaudioquick"
+verification = "snapshot"
+callees = "tu"
+cases = 400
+
+[heap]
+alloc = "heap_alloc"
+realloc = "heap_realloc"
+free = "heap_free"
+
+[[layout]]
+name = "Actor"
+size = 0x9c
+fields = [
+  { offset = 0x0, type = "u32", name = "marker", range = [0.0, 0.0] },
+  { offset = 0x10, type = "callback", name = "kind", callee = "kind_a.info" },
+  { offset = 0x3c, type = "u32", name = "partner", range = [0.0, 0.0] },
+  { offset = 0x40, type = "u32", name = "link", range = [0.0, 0.0] },
+  { offset = 0x70, type = "u32", name = "territory" },
+  { offset = 0x74, type = "u32", name = "behaviour", special = [0, 0x10000000, 0xEFFFFFFF, 0xFFFFFFFF, 0x08000000, 0xF7FFFFFF] },
+  { offset = 0x78, type = "u32", name = "presentation", special = [0, 0x80000, 0xFFF7FFFF, 0xFFFFFFFF] },
+  { offset = 0x7c, type = "u32", name = "activity", range = [0.0, 0.0] },
+  { offset = 0x8c, type = "i16", name = "animation", range = [0.0, 8.0], special = [0, 1, 8] },
+]
+
+[[layout]]
+name = "Vec3"
+size = 12
+fields = [
+  { offset = 0x0, type = "f32", name = "x", range = [-1000.0, 1000.0] },
+  { offset = 0x4, type = "f32", name = "y", range = [-1000.0, 1000.0] },
+  { offset = 0x8, type = "f32", name = "z", range = [-1000.0, 1000.0] },
+]
+[[layout]]
+name = "Times"
+size = 16
+fields = [
+  { offset = 0x0, type = "f32", name = "t0", range = [0.0, 1.0], special = [-1.0, 0.0, 0.5, 0.999, 1.0] },
+  { offset = 0x4, type = "f32", name = "t1", range = [0.0, 1.0], special = [-1.0, 0.0, 0.5, 0.999, 1.0] },
+  { offset = 0x8, type = "f32", name = "t2", range = [0.0, 1.0], special = [-1.0, 0.0, 0.5, 0.999, 1.0] },
+  { offset = 0xc, type = "f32", name = "end", range = [-1.0, -1.0] },
+]
+
+[[layout]]
+name = "ActorInfoA"
+size = 0x50
+fields = [
+  { offset = 0x8, type = "ptr", name = "anim_table", points_to = "AnimTable", nullable = true },
+  { offset = 0x40, type = "callback", name = "on_message", callee = "a.on_message" },
+]
+
+# The reply pointer register.
+[[layout]]
+name = "ReplyCell"
+size = 0x4
+fields = [
+  { offset = 0x0, type = "ptr", name = "pointer", points_to = "AnimTable", nullable = true },
+]
+
+[[layout]]
+name = "AnimTable"
+size = 528
+fields = [
+  { offset = 0x0, type = "f32", name = "e0.duration", range = [0.05, 8.0], special = [1.0, 2.5, 0.25] },
+  { offset = 0x4, type = "u16", name = "e0.animation", range = [0.0, 5.0], special = [0, 1, 2] },
+  { offset = 0x6, type = "u16", name = "e0.flags", special = [0, 1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 257, 4095, 65535] },
+  { offset = 0x8, type = "f32", name = "e1.duration", range = [0.05, 8.0], special = [1.0, 2.5, 0.25] },
+  { offset = 0xc, type = "u16", name = "e1.animation", range = [0.0, 5.0], special = [0, 1, 2] },
+  { offset = 0xe, type = "u16", name = "e1.flags", special = [0, 1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 257, 4095, 65535] },
+  { offset = 0x10, type = "f32", name = "e2.duration", range = [0.05, 8.0], special = [1.0, 2.5, 0.25] },
+  { offset = 0x14, type = "u16", name = "e2.animation", range = [0.0, 5.0], special = [0, 1, 2] },
+  { offset = 0x16, type = "u16", name = "e2.flags", special = [0, 1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 257, 4095, 65535] },
+  { offset = 0x18, type = "f32", name = "e3.duration", range = [0.05, 8.0], special = [1.0, 2.5, 0.25] },
+  { offset = 0x1c, type = "u16", name = "e3.animation", range = [0.0, 5.0], special = [0, 1, 2] },
+  { offset = 0x1e, type = "u16", name = "e3.flags", special = [0, 1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 257, 4095, 65535] },
+  { offset = 0x20, type = "f32", name = "e4.duration", range = [0.05, 8.0] },
+  { offset = 0x24, type = "u16", name = "e4.animation", range = [0.0, 5.0] },
+  { offset = 0x26, type = "u16", name = "e4.flags" },
+  { offset = 0x28, type = "f32", name = "e5.duration", range = [0.05, 8.0] },
+  { offset = 0x2c, type = "u16", name = "e5.animation", range = [0.0, 5.0] },
+  { offset = 0x2e, type = "u16", name = "e5.flags" },
+  { offset = 0x30, type = "f32", name = "e6.duration", range = [0.05, 8.0] },
+  { offset = 0x34, type = "u16", name = "e6.animation", range = [0.0, 5.0] },
+  { offset = 0x36, type = "u16", name = "e6.flags" },
+  { offset = 0x38, type = "f32", name = "e7.duration", range = [0.05, 8.0] },
+  { offset = 0x3c, type = "u16", name = "e7.animation", range = [0.0, 5.0] },
+  { offset = 0x3e, type = "u16", name = "e7.flags" },
+  { offset = 0x40, type = "f32", name = "e8.duration", range = [0.05, 8.0] },
+  { offset = 0x44, type = "u16", name = "e8.animation", range = [0.0, 5.0] },
+  { offset = 0x46, type = "u16", name = "e8.flags" },
+  { offset = 0x48, type = "f32", name = "e9.duration", range = [0.05, 8.0] },
+  { offset = 0x4c, type = "u16", name = "e9.animation", range = [0.0, 5.0] },
+  { offset = 0x4e, type = "u16", name = "e9.flags" },
+  { offset = 0x50, type = "f32", name = "e10.duration", range = [0.05, 8.0] },
+  { offset = 0x54, type = "u16", name = "e10.animation", range = [0.0, 5.0] },
+  { offset = 0x56, type = "u16", name = "e10.flags" },
+  { offset = 0x58, type = "f32", name = "e11.duration", range = [0.05, 8.0] },
+  { offset = 0x5c, type = "u16", name = "e11.animation", range = [0.0, 5.0] },
+  { offset = 0x5e, type = "u16", name = "e11.flags" },
+  { offset = 0x60, type = "f32", name = "e12.duration", range = [0.05, 8.0] },
+  { offset = 0x64, type = "u16", name = "e12.animation", range = [0.0, 5.0] },
+  { offset = 0x66, type = "u16", name = "e12.flags" },
+  { offset = 0x68, type = "f32", name = "e13.duration", range = [0.05, 8.0] },
+  { offset = 0x6c, type = "u16", name = "e13.animation", range = [0.0, 5.0] },
+  { offset = 0x6e, type = "u16", name = "e13.flags" },
+  { offset = 0x70, type = "f32", name = "e14.duration", range = [0.05, 8.0] },
+  { offset = 0x74, type = "u16", name = "e14.animation", range = [0.0, 5.0] },
+  { offset = 0x76, type = "u16", name = "e14.flags" },
+  { offset = 0x78, type = "f32", name = "e15.duration", range = [0.05, 8.0] },
+  { offset = 0x7c, type = "u16", name = "e15.animation", range = [0.0, 5.0] },
+  { offset = 0x7e, type = "u16", name = "e15.flags" },
+  { offset = 0x80, type = "f32", name = "e16.duration", range = [0.05, 8.0] },
+  { offset = 0x84, type = "u16", name = "e16.animation", range = [0.0, 5.0] },
+  { offset = 0x86, type = "u16", name = "e16.flags" },
+  { offset = 0x88, type = "f32", name = "e17.duration", range = [0.05, 8.0] },
+  { offset = 0x8c, type = "u16", name = "e17.animation", range = [0.0, 5.0] },
+  { offset = 0x8e, type = "u16", name = "e17.flags" },
+  { offset = 0x90, type = "f32", name = "e18.duration", range = [0.05, 8.0] },
+  { offset = 0x94, type = "u16", name = "e18.animation", range = [0.0, 5.0] },
+  { offset = 0x96, type = "u16", name = "e18.flags" },
+  { offset = 0x98, type = "f32", name = "e19.duration", range = [0.05, 8.0] },
+  { offset = 0x9c, type = "u16", name = "e19.animation", range = [0.0, 5.0] },
+  { offset = 0x9e, type = "u16", name = "e19.flags" },
+  { offset = 0xa0, type = "f32", name = "e20.duration", range = [0.05, 8.0] },
+  { offset = 0xa4, type = "u16", name = "e20.animation", range = [0.0, 5.0] },
+  { offset = 0xa6, type = "u16", name = "e20.flags" },
+  { offset = 0xa8, type = "f32", name = "e21.duration", range = [0.05, 8.0] },
+  { offset = 0xac, type = "u16", name = "e21.animation", range = [0.0, 5.0] },
+  { offset = 0xae, type = "u16", name = "e21.flags" },
+  { offset = 0xb0, type = "f32", name = "e22.duration", range = [0.05, 8.0] },
+  { offset = 0xb4, type = "u16", name = "e22.animation", range = [0.0, 5.0] },
+  { offset = 0xb6, type = "u16", name = "e22.flags" },
+  { offset = 0xb8, type = "f32", name = "e23.duration", range = [0.05, 8.0] },
+  { offset = 0xbc, type = "u16", name = "e23.animation", range = [0.0, 5.0] },
+  { offset = 0xbe, type = "u16", name = "e23.flags" },
+  { offset = 0xc0, type = "f32", name = "e24.duration", range = [0.05, 8.0] },
+  { offset = 0xc4, type = "u16", name = "e24.animation", range = [0.0, 5.0] },
+  { offset = 0xc6, type = "u16", name = "e24.flags" },
+  { offset = 0xc8, type = "f32", name = "e25.duration", range = [0.05, 8.0] },
+  { offset = 0xcc, type = "u16", name = "e25.animation", range = [0.0, 5.0] },
+  { offset = 0xce, type = "u16", name = "e25.flags" },
+  { offset = 0xd0, type = "f32", name = "e26.duration", range = [0.05, 8.0] },
+  { offset = 0xd4, type = "u16", name = "e26.animation", range = [0.0, 5.0] },
+  { offset = 0xd6, type = "u16", name = "e26.flags" },
+  { offset = 0xd8, type = "f32", name = "e27.duration", range = [0.05, 8.0] },
+  { offset = 0xdc, type = "u16", name = "e27.animation", range = [0.0, 5.0] },
+  { offset = 0xde, type = "u16", name = "e27.flags" },
+  { offset = 0xe0, type = "f32", name = "e28.duration", range = [0.05, 8.0] },
+  { offset = 0xe4, type = "u16", name = "e28.animation", range = [0.0, 5.0] },
+  { offset = 0xe6, type = "u16", name = "e28.flags" },
+  { offset = 0xe8, type = "f32", name = "e29.duration", range = [0.05, 8.0] },
+  { offset = 0xec, type = "u16", name = "e29.animation", range = [0.0, 5.0] },
+  { offset = 0xee, type = "u16", name = "e29.flags" },
+  { offset = 0xf0, type = "f32", name = "e30.duration", range = [0.05, 8.0] },
+  { offset = 0xf4, type = "u16", name = "e30.animation", range = [0.0, 5.0] },
+  { offset = 0xf6, type = "u16", name = "e30.flags" },
+  { offset = 0xf8, type = "f32", name = "e31.duration", range = [0.05, 8.0] },
+  { offset = 0xfc, type = "u16", name = "e31.animation", range = [0.0, 5.0] },
+  { offset = 0xfe, type = "u16", name = "e31.flags" },
+  { offset = 0x100, type = "f32", name = "e32.duration", range = [0.05, 8.0] },
+  { offset = 0x104, type = "u16", name = "e32.animation", range = [0.0, 5.0] },
+  { offset = 0x106, type = "u16", name = "e32.flags" },
+  { offset = 0x108, type = "f32", name = "e33.duration", range = [0.05, 8.0] },
+  { offset = 0x10c, type = "u16", name = "e33.animation", range = [0.0, 5.0] },
+  { offset = 0x10e, type = "u16", name = "e33.flags" },
+  { offset = 0x110, type = "f32", name = "e34.duration", range = [0.05, 8.0] },
+  { offset = 0x114, type = "u16", name = "e34.animation", range = [0.0, 5.0] },
+  { offset = 0x116, type = "u16", name = "e34.flags" },
+  { offset = 0x118, type = "f32", name = "e35.duration", range = [0.05, 8.0] },
+  { offset = 0x11c, type = "u16", name = "e35.animation", range = [0.0, 5.0] },
+  { offset = 0x11e, type = "u16", name = "e35.flags" },
+  { offset = 0x120, type = "f32", name = "e36.duration", range = [0.05, 8.0] },
+  { offset = 0x124, type = "u16", name = "e36.animation", range = [0.0, 5.0] },
+  { offset = 0x126, type = "u16", name = "e36.flags" },
+  { offset = 0x128, type = "f32", name = "e37.duration", range = [0.05, 8.0] },
+  { offset = 0x12c, type = "u16", name = "e37.animation", range = [0.0, 5.0] },
+  { offset = 0x12e, type = "u16", name = "e37.flags" },
+  { offset = 0x130, type = "f32", name = "e38.duration", range = [0.05, 8.0] },
+  { offset = 0x134, type = "u16", name = "e38.animation", range = [0.0, 5.0] },
+  { offset = 0x136, type = "u16", name = "e38.flags" },
+  { offset = 0x138, type = "f32", name = "e39.duration", range = [0.05, 8.0] },
+  { offset = 0x13c, type = "u16", name = "e39.animation", range = [0.0, 5.0] },
+  { offset = 0x13e, type = "u16", name = "e39.flags" },
+  { offset = 0x140, type = "f32", name = "e40.duration", range = [0.05, 8.0] },
+  { offset = 0x144, type = "u16", name = "e40.animation", range = [0.0, 5.0] },
+  { offset = 0x146, type = "u16", name = "e40.flags" },
+  { offset = 0x148, type = "f32", name = "e41.duration", range = [0.05, 8.0] },
+  { offset = 0x14c, type = "u16", name = "e41.animation", range = [0.0, 5.0] },
+  { offset = 0x14e, type = "u16", name = "e41.flags" },
+  { offset = 0x150, type = "f32", name = "e42.duration", range = [0.05, 8.0] },
+  { offset = 0x154, type = "u16", name = "e42.animation", range = [0.0, 5.0] },
+  { offset = 0x156, type = "u16", name = "e42.flags" },
+  { offset = 0x158, type = "f32", name = "e43.duration", range = [0.05, 8.0] },
+  { offset = 0x15c, type = "u16", name = "e43.animation", range = [0.0, 5.0] },
+  { offset = 0x15e, type = "u16", name = "e43.flags" },
+  { offset = 0x160, type = "f32", name = "e44.duration", range = [0.05, 8.0] },
+  { offset = 0x164, type = "u16", name = "e44.animation", range = [0.0, 5.0] },
+  { offset = 0x166, type = "u16", name = "e44.flags" },
+  { offset = 0x168, type = "f32", name = "e45.duration", range = [0.05, 8.0] },
+  { offset = 0x16c, type = "u16", name = "e45.animation", range = [0.0, 5.0] },
+  { offset = 0x16e, type = "u16", name = "e45.flags" },
+  { offset = 0x170, type = "f32", name = "e46.duration", range = [0.05, 8.0] },
+  { offset = 0x174, type = "u16", name = "e46.animation", range = [0.0, 5.0] },
+  { offset = 0x176, type = "u16", name = "e46.flags" },
+  { offset = 0x178, type = "f32", name = "e47.duration", range = [0.05, 8.0] },
+  { offset = 0x17c, type = "u16", name = "e47.animation", range = [0.0, 5.0] },
+  { offset = 0x17e, type = "u16", name = "e47.flags" },
+  { offset = 0x180, type = "f32", name = "e48.duration", range = [0.05, 8.0] },
+  { offset = 0x184, type = "u16", name = "e48.animation", range = [0.0, 5.0] },
+  { offset = 0x186, type = "u16", name = "e48.flags" },
+  { offset = 0x188, type = "f32", name = "e49.duration", range = [0.05, 8.0] },
+  { offset = 0x18c, type = "u16", name = "e49.animation", range = [0.0, 5.0] },
+  { offset = 0x18e, type = "u16", name = "e49.flags" },
+  { offset = 0x190, type = "f32", name = "e50.duration", range = [0.05, 8.0] },
+  { offset = 0x194, type = "u16", name = "e50.animation", range = [0.0, 5.0] },
+  { offset = 0x196, type = "u16", name = "e50.flags" },
+  { offset = 0x198, type = "f32", name = "e51.duration", range = [0.05, 8.0] },
+  { offset = 0x19c, type = "u16", name = "e51.animation", range = [0.0, 5.0] },
+  { offset = 0x19e, type = "u16", name = "e51.flags" },
+  { offset = 0x1a0, type = "f32", name = "e52.duration", range = [0.05, 8.0] },
+  { offset = 0x1a4, type = "u16", name = "e52.animation", range = [0.0, 5.0] },
+  { offset = 0x1a6, type = "u16", name = "e52.flags" },
+  { offset = 0x1a8, type = "f32", name = "e53.duration", range = [0.05, 8.0] },
+  { offset = 0x1ac, type = "u16", name = "e53.animation", range = [0.0, 5.0] },
+  { offset = 0x1ae, type = "u16", name = "e53.flags" },
+  { offset = 0x1b0, type = "f32", name = "e54.duration", range = [0.05, 8.0] },
+  { offset = 0x1b4, type = "u16", name = "e54.animation", range = [0.0, 5.0] },
+  { offset = 0x1b6, type = "u16", name = "e54.flags" },
+  { offset = 0x1b8, type = "f32", name = "e55.duration", range = [0.05, 8.0] },
+  { offset = 0x1bc, type = "u16", name = "e55.animation", range = [0.0, 5.0] },
+  { offset = 0x1be, type = "u16", name = "e55.flags" },
+  { offset = 0x1c0, type = "f32", name = "e56.duration", range = [0.05, 8.0] },
+  { offset = 0x1c4, type = "u16", name = "e56.animation", range = [0.0, 5.0] },
+  { offset = 0x1c6, type = "u16", name = "e56.flags" },
+  { offset = 0x1c8, type = "f32", name = "e57.duration", range = [0.05, 8.0] },
+  { offset = 0x1cc, type = "u16", name = "e57.animation", range = [0.0, 5.0] },
+  { offset = 0x1ce, type = "u16", name = "e57.flags" },
+  { offset = 0x1d0, type = "f32", name = "e58.duration", range = [0.05, 8.0] },
+  { offset = 0x1d4, type = "u16", name = "e58.animation", range = [0.0, 5.0] },
+  { offset = 0x1d6, type = "u16", name = "e58.flags" },
+  { offset = 0x1d8, type = "f32", name = "e59.duration", range = [0.05, 8.0] },
+  { offset = 0x1dc, type = "u16", name = "e59.animation", range = [0.0, 5.0] },
+  { offset = 0x1de, type = "u16", name = "e59.flags" },
+  { offset = 0x1e0, type = "f32", name = "e60.duration", range = [0.05, 8.0] },
+  { offset = 0x1e4, type = "u16", name = "e60.animation", range = [0.0, 5.0] },
+  { offset = 0x1e6, type = "u16", name = "e60.flags" },
+  { offset = 0x1e8, type = "f32", name = "e61.duration", range = [0.05, 8.0] },
+  { offset = 0x1ec, type = "u16", name = "e61.animation", range = [0.0, 5.0] },
+  { offset = 0x1ee, type = "u16", name = "e61.flags" },
+  { offset = 0x1f0, type = "f32", name = "e62.duration", range = [0.05, 8.0] },
+  { offset = 0x1f4, type = "u16", name = "e62.animation", range = [0.0, 5.0] },
+  { offset = 0x1f6, type = "u16", name = "e62.flags" },
+  { offset = 0x1f8, type = "f32", name = "e63.duration", range = [0.05, 8.0], special = [1.0, 2.5, 0.25] },
+  { offset = 0x1fc, type = "u16", name = "e63.animation", range = [0.0, 5.0], special = [0, 1, 2] },
+  { offset = 0x1fe, type = "u16", name = "e63.flags", special = [0, 1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 257, 4095, 65535] },
+  { offset = 0x200, type = "f32", name = "e64.duration", range = [0.05, 8.0], special = [1.0, 2.5, 0.25] },
+  { offset = 0x204, type = "u16", name = "e64.animation", range = [0.0, 5.0], special = [0, 1, 2] },
+  { offset = 0x206, type = "u16", name = "e64.flags", special = [0, 1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 257, 4095, 65535] },
+  { offset = 0x208, type = "f32", name = "e65.duration", range = [0.05, 8.0], special = [1.0, 2.5, 0.25] },
+  { offset = 0x20c, type = "u16", name = "e65.animation", range = [0.0, 5.0], special = [0, 1, 2] },
+  { offset = 0x20e, type = "u16", name = "e65.flags", special = [0, 1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 257, 4095, 65535] },
+]
+
+[[layout]]
+name = "AnimPool"
+size = 0x220
+fields = [
+  { offset = 0x0, type = "i16", name = "element_size", range = [60, 60] },
+  { offset = 0x2, type = "i16", name = "capacity", range = [9.0, 9.0] },
+  { offset = 0x4, type = "i16", name = "e0.next_free", range = [0.0, 8.0], special = [0] },
+  { offset = 0x6, type = "u16", name = "e0.timer_low" },
+  { offset = 0x8, type = "f32", name = "e0.subrange_start", range = [0.0, 0.9], special = [0.0, 0.25, 0.5, 0.75] },
+  { offset = 0xc, type = "f32", name = "e0.subrange_end", range = [0.05, 1.0], special = [1.0, 0.5, 0.75] },
+  { offset = 0x10, type = "f32", name = "e0.duration", range = [0.1, 8.0], special = [1.0, 2.5, 0.25] },
+  { offset = 0x14, type = "f32", name = "e0.transition_duration", range = [0.05, 2.0], special = [0.2, 0.05] },
+  { offset = 0x18, type = "f32", name = "e0.start_position", range = [0.0, 1.0], special = [0.0, 0.999999] },
+  { offset = 0x1c, type = "i16", name = "e0.animation_index", range = [-3.0, 3000.0], special = [0, 1, -1] },
+  { offset = 0x1e, type = "u8", name = "e0.playback_type", range = [0.0, 4.0], special = [0, 1, 2, 3, 4] },
+  { offset = 0x1f, type = "u8", name = "e0.flags" },
+  { offset = 0x20, type = "u32", name = "e0.callback", range = [0.0, 0.0] },
+  { offset = 0x24, type = "i32", name = "e0.callback_argument" },
+  { offset = 0x28, type = "u8", name = "e0.current_slot", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x2a, type = "i16", name = "e0.slot0", range = [1.0, 4.0] },
+  { offset = 0x2c, type = "i16", name = "e0.slot1", range = [1.0, 4.0] },
+  { offset = 0x2e, type = "i16", name = "e0.slot2", range = [1.0, 4.0] },
+  { offset = 0x30, type = "f32", name = "e0.animation_timer", range = [0.0, 1.0], special = [0.0, 0.999999, 0.5] },
+  { offset = 0x34, type = "f32", name = "e0.blend", range = [0.0, 1.0], special = [0.0, 1.0, 0.5, 0.99999994] },
+  { offset = 0x38, type = "i16", name = "e0.animation_id", range = [0.0, 3.0], special = [0, 1] },
+  { offset = 0x3a, type = "u8", name = "e0.transition_finished", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x3b, type = "u8", name = "e0.command", range = [0.0, 2.0], special = [0, 1, 2] },
+  { offset = 0x3c, type = "u8", name = "e0.mode", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x3d, type = "u8", name = "e0.first_frame", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x3e, type = "u8", name = "e0.use_span", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x40, type = "i16", name = "e1.next_free", range = [0.0, 8.0], special = [0] },
+  { offset = 0x42, type = "u16", name = "e1.timer_low" },
+  { offset = 0x44, type = "f32", name = "e1.subrange_start", range = [0.0, 0.9], special = [0.0, 0.25, 0.5, 0.75] },
+  { offset = 0x48, type = "f32", name = "e1.subrange_end", range = [0.05, 1.0], special = [1.0, 0.5, 0.75] },
+  { offset = 0x4c, type = "f32", name = "e1.duration", range = [0.1, 8.0], special = [1.0, 2.5, 0.25] },
+  { offset = 0x50, type = "f32", name = "e1.transition_duration", range = [0.05, 2.0], special = [0.2, 0.05] },
+  { offset = 0x54, type = "f32", name = "e1.start_position", range = [0.0, 1.0], special = [0.0, 0.999999] },
+  { offset = 0x58, type = "i16", name = "e1.animation_index", range = [-3.0, 3000.0], special = [0, 1, -1] },
+  { offset = 0x5a, type = "u8", name = "e1.playback_type", range = [0.0, 4.0], special = [0, 1, 2, 3, 4] },
+  { offset = 0x5b, type = "u8", name = "e1.flags" },
+  { offset = 0x5c, type = "u32", name = "e1.callback", range = [0.0, 0.0] },
+  { offset = 0x60, type = "i32", name = "e1.callback_argument" },
+  { offset = 0x64, type = "u8", name = "e1.current_slot", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x66, type = "i16", name = "e1.slot0", range = [1.0, 4.0] },
+  { offset = 0x68, type = "i16", name = "e1.slot1", range = [1.0, 4.0] },
+  { offset = 0x6a, type = "i16", name = "e1.slot2", range = [1.0, 4.0] },
+  { offset = 0x6c, type = "f32", name = "e1.animation_timer", range = [0.0, 1.0], special = [0.0, 0.999999, 0.5] },
+  { offset = 0x70, type = "f32", name = "e1.blend", range = [0.0, 1.0], special = [0.0, 1.0, 0.5, 0.99999994] },
+  { offset = 0x74, type = "i16", name = "e1.animation_id", range = [0.0, 3.0], special = [0, 1] },
+  { offset = 0x76, type = "u8", name = "e1.transition_finished", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x77, type = "u8", name = "e1.command", range = [0.0, 2.0], special = [0, 1, 2] },
+  { offset = 0x78, type = "u8", name = "e1.mode", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x79, type = "u8", name = "e1.first_frame", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x7a, type = "u8", name = "e1.use_span", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x7c, type = "i16", name = "e2.next_free", range = [0.0, 8.0], special = [0] },
+  { offset = 0x7e, type = "u16", name = "e2.timer_low" },
+  { offset = 0x80, type = "f32", name = "e2.subrange_start", range = [0.0, 0.9], special = [0.0, 0.25, 0.5, 0.75] },
+  { offset = 0x84, type = "f32", name = "e2.subrange_end", range = [0.05, 1.0], special = [1.0, 0.5, 0.75] },
+  { offset = 0x88, type = "f32", name = "e2.duration", range = [0.1, 8.0], special = [1.0, 2.5, 0.25] },
+  { offset = 0x8c, type = "f32", name = "e2.transition_duration", range = [0.05, 2.0], special = [0.2, 0.05] },
+  { offset = 0x90, type = "f32", name = "e2.start_position", range = [0.0, 1.0], special = [0.0, 0.999999] },
+  { offset = 0x94, type = "i16", name = "e2.animation_index", range = [-3.0, 3000.0], special = [0, 1, -1] },
+  { offset = 0x96, type = "u8", name = "e2.playback_type", range = [0.0, 4.0], special = [0, 1, 2, 3, 4] },
+  { offset = 0x97, type = "u8", name = "e2.flags" },
+  { offset = 0x98, type = "u32", name = "e2.callback", range = [0.0, 0.0] },
+  { offset = 0x9c, type = "i32", name = "e2.callback_argument" },
+  { offset = 0xa0, type = "u8", name = "e2.current_slot", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0xa2, type = "i16", name = "e2.slot0", range = [1.0, 4.0] },
+  { offset = 0xa4, type = "i16", name = "e2.slot1", range = [1.0, 4.0] },
+  { offset = 0xa6, type = "i16", name = "e2.slot2", range = [1.0, 4.0] },
+  { offset = 0xa8, type = "f32", name = "e2.animation_timer", range = [0.0, 1.0], special = [0.0, 0.999999, 0.5] },
+  { offset = 0xac, type = "f32", name = "e2.blend", range = [0.0, 1.0], special = [0.0, 1.0, 0.5, 0.99999994] },
+  { offset = 0xb0, type = "i16", name = "e2.animation_id", range = [0.0, 3.0], special = [0, 1] },
+  { offset = 0xb2, type = "u8", name = "e2.transition_finished", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0xb3, type = "u8", name = "e2.command", range = [0.0, 2.0], special = [0, 1, 2] },
+  { offset = 0xb4, type = "u8", name = "e2.mode", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0xb5, type = "u8", name = "e2.first_frame", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0xb6, type = "u8", name = "e2.use_span", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0xb8, type = "i16", name = "e3.next_free", range = [0.0, 8.0], special = [0] },
+  { offset = 0xba, type = "u16", name = "e3.timer_low" },
+  { offset = 0xbc, type = "f32", name = "e3.subrange_start", range = [0.0, 0.9], special = [0.0, 0.25, 0.5, 0.75] },
+  { offset = 0xc0, type = "f32", name = "e3.subrange_end", range = [0.05, 1.0], special = [1.0, 0.5, 0.75] },
+  { offset = 0xc4, type = "f32", name = "e3.duration", range = [0.1, 8.0], special = [1.0, 2.5, 0.25] },
+  { offset = 0xc8, type = "f32", name = "e3.transition_duration", range = [0.05, 2.0], special = [0.2, 0.05] },
+  { offset = 0xcc, type = "f32", name = "e3.start_position", range = [0.0, 1.0], special = [0.0, 0.999999] },
+  { offset = 0xd0, type = "i16", name = "e3.animation_index", range = [-3.0, 3000.0], special = [0, 1, -1] },
+  { offset = 0xd2, type = "u8", name = "e3.playback_type", range = [0.0, 4.0], special = [0, 1, 2, 3, 4] },
+  { offset = 0xd3, type = "u8", name = "e3.flags" },
+  { offset = 0xd4, type = "u32", name = "e3.callback", range = [0.0, 0.0] },
+  { offset = 0xd8, type = "i32", name = "e3.callback_argument" },
+  { offset = 0xdc, type = "u8", name = "e3.current_slot", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0xde, type = "i16", name = "e3.slot0", range = [1.0, 4.0] },
+  { offset = 0xe0, type = "i16", name = "e3.slot1", range = [1.0, 4.0] },
+  { offset = 0xe2, type = "i16", name = "e3.slot2", range = [1.0, 4.0] },
+  { offset = 0xe4, type = "f32", name = "e3.animation_timer", range = [0.0, 1.0], special = [0.0, 0.999999, 0.5] },
+  { offset = 0xe8, type = "f32", name = "e3.blend", range = [0.0, 1.0], special = [0.0, 1.0, 0.5, 0.99999994] },
+  { offset = 0xec, type = "i16", name = "e3.animation_id", range = [0.0, 3.0], special = [0, 1] },
+  { offset = 0xee, type = "u8", name = "e3.transition_finished", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0xef, type = "u8", name = "e3.command", range = [0.0, 2.0], special = [0, 1, 2] },
+  { offset = 0xf0, type = "u8", name = "e3.mode", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0xf1, type = "u8", name = "e3.first_frame", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0xf2, type = "u8", name = "e3.use_span", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0xf4, type = "i16", name = "e4.next_free", range = [0.0, 8.0], special = [0] },
+  { offset = 0xf6, type = "u16", name = "e4.timer_low" },
+  { offset = 0xf8, type = "f32", name = "e4.subrange_start", range = [0.0, 0.9], special = [0.0, 0.25, 0.5, 0.75] },
+  { offset = 0xfc, type = "f32", name = "e4.subrange_end", range = [0.05, 1.0], special = [1.0, 0.5, 0.75] },
+  { offset = 0x100, type = "f32", name = "e4.duration", range = [0.1, 8.0], special = [1.0, 2.5, 0.25] },
+  { offset = 0x104, type = "f32", name = "e4.transition_duration", range = [0.05, 2.0], special = [0.2, 0.05] },
+  { offset = 0x108, type = "f32", name = "e4.start_position", range = [0.0, 1.0], special = [0.0, 0.999999] },
+  { offset = 0x10c, type = "i16", name = "e4.animation_index", range = [-3.0, 3000.0], special = [0, 1, -1] },
+  { offset = 0x10e, type = "u8", name = "e4.playback_type", range = [0.0, 4.0], special = [0, 1, 2, 3, 4] },
+  { offset = 0x10f, type = "u8", name = "e4.flags" },
+  { offset = 0x110, type = "u32", name = "e4.callback", range = [0.0, 0.0] },
+  { offset = 0x114, type = "i32", name = "e4.callback_argument" },
+  { offset = 0x118, type = "u8", name = "e4.current_slot", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x11a, type = "i16", name = "e4.slot0", range = [1.0, 4.0] },
+  { offset = 0x11c, type = "i16", name = "e4.slot1", range = [1.0, 4.0] },
+  { offset = 0x11e, type = "i16", name = "e4.slot2", range = [1.0, 4.0] },
+  { offset = 0x120, type = "f32", name = "e4.animation_timer", range = [0.0, 1.0], special = [0.0, 0.999999, 0.5] },
+  { offset = 0x124, type = "f32", name = "e4.blend", range = [0.0, 1.0], special = [0.0, 1.0, 0.5, 0.99999994] },
+  { offset = 0x128, type = "i16", name = "e4.animation_id", range = [0.0, 3.0], special = [0, 1] },
+  { offset = 0x12a, type = "u8", name = "e4.transition_finished", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x12b, type = "u8", name = "e4.command", range = [0.0, 2.0], special = [0, 1, 2] },
+  { offset = 0x12c, type = "u8", name = "e4.mode", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x12d, type = "u8", name = "e4.first_frame", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x12e, type = "u8", name = "e4.use_span", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x130, type = "i16", name = "e5.next_free", range = [0.0, 8.0], special = [0] },
+  { offset = 0x132, type = "u16", name = "e5.timer_low" },
+  { offset = 0x134, type = "f32", name = "e5.subrange_start", range = [0.0, 0.9], special = [0.0, 0.25, 0.5, 0.75] },
+  { offset = 0x138, type = "f32", name = "e5.subrange_end", range = [0.05, 1.0], special = [1.0, 0.5, 0.75] },
+  { offset = 0x13c, type = "f32", name = "e5.duration", range = [0.1, 8.0], special = [1.0, 2.5, 0.25] },
+  { offset = 0x140, type = "f32", name = "e5.transition_duration", range = [0.05, 2.0], special = [0.2, 0.05] },
+  { offset = 0x144, type = "f32", name = "e5.start_position", range = [0.0, 1.0], special = [0.0, 0.999999] },
+  { offset = 0x148, type = "i16", name = "e5.animation_index", range = [-3.0, 3000.0], special = [0, 1, -1] },
+  { offset = 0x14a, type = "u8", name = "e5.playback_type", range = [0.0, 4.0], special = [0, 1, 2, 3, 4] },
+  { offset = 0x14b, type = "u8", name = "e5.flags" },
+  { offset = 0x14c, type = "u32", name = "e5.callback", range = [0.0, 0.0] },
+  { offset = 0x150, type = "i32", name = "e5.callback_argument" },
+  { offset = 0x154, type = "u8", name = "e5.current_slot", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x156, type = "i16", name = "e5.slot0", range = [1.0, 4.0] },
+  { offset = 0x158, type = "i16", name = "e5.slot1", range = [1.0, 4.0] },
+  { offset = 0x15a, type = "i16", name = "e5.slot2", range = [1.0, 4.0] },
+  { offset = 0x15c, type = "f32", name = "e5.animation_timer", range = [0.0, 1.0], special = [0.0, 0.999999, 0.5] },
+  { offset = 0x160, type = "f32", name = "e5.blend", range = [0.0, 1.0], special = [0.0, 1.0, 0.5, 0.99999994] },
+  { offset = 0x164, type = "i16", name = "e5.animation_id", range = [0.0, 3.0], special = [0, 1] },
+  { offset = 0x166, type = "u8", name = "e5.transition_finished", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x167, type = "u8", name = "e5.command", range = [0.0, 2.0], special = [0, 1, 2] },
+  { offset = 0x168, type = "u8", name = "e5.mode", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x169, type = "u8", name = "e5.first_frame", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x16a, type = "u8", name = "e5.use_span", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x16c, type = "i16", name = "e6.next_free", range = [0.0, 8.0], special = [0] },
+  { offset = 0x16e, type = "u16", name = "e6.timer_low" },
+  { offset = 0x170, type = "f32", name = "e6.subrange_start", range = [0.0, 0.9], special = [0.0, 0.25, 0.5, 0.75] },
+  { offset = 0x174, type = "f32", name = "e6.subrange_end", range = [0.05, 1.0], special = [1.0, 0.5, 0.75] },
+  { offset = 0x178, type = "f32", name = "e6.duration", range = [0.1, 8.0], special = [1.0, 2.5, 0.25] },
+  { offset = 0x17c, type = "f32", name = "e6.transition_duration", range = [0.05, 2.0], special = [0.2, 0.05] },
+  { offset = 0x180, type = "f32", name = "e6.start_position", range = [0.0, 1.0], special = [0.0, 0.999999] },
+  { offset = 0x184, type = "i16", name = "e6.animation_index", range = [-3.0, 3000.0], special = [0, 1, -1] },
+  { offset = 0x186, type = "u8", name = "e6.playback_type", range = [0.0, 4.0], special = [0, 1, 2, 3, 4] },
+  { offset = 0x187, type = "u8", name = "e6.flags" },
+  { offset = 0x188, type = "u32", name = "e6.callback", range = [0.0, 0.0] },
+  { offset = 0x18c, type = "i32", name = "e6.callback_argument" },
+  { offset = 0x190, type = "u8", name = "e6.current_slot", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x192, type = "i16", name = "e6.slot0", range = [1.0, 4.0] },
+  { offset = 0x194, type = "i16", name = "e6.slot1", range = [1.0, 4.0] },
+  { offset = 0x196, type = "i16", name = "e6.slot2", range = [1.0, 4.0] },
+  { offset = 0x198, type = "f32", name = "e6.animation_timer", range = [0.0, 1.0], special = [0.0, 0.999999, 0.5] },
+  { offset = 0x19c, type = "f32", name = "e6.blend", range = [0.0, 1.0], special = [0.0, 1.0, 0.5, 0.99999994] },
+  { offset = 0x1a0, type = "i16", name = "e6.animation_id", range = [0.0, 3.0], special = [0, 1] },
+  { offset = 0x1a2, type = "u8", name = "e6.transition_finished", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x1a3, type = "u8", name = "e6.command", range = [0.0, 2.0], special = [0, 1, 2] },
+  { offset = 0x1a4, type = "u8", name = "e6.mode", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x1a5, type = "u8", name = "e6.first_frame", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x1a6, type = "u8", name = "e6.use_span", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x1a8, type = "i16", name = "e7.next_free", range = [0.0, 8.0], special = [0] },
+  { offset = 0x1aa, type = "u16", name = "e7.timer_low" },
+  { offset = 0x1ac, type = "f32", name = "e7.subrange_start", range = [0.0, 0.9], special = [0.0, 0.25, 0.5, 0.75] },
+  { offset = 0x1b0, type = "f32", name = "e7.subrange_end", range = [0.05, 1.0], special = [1.0, 0.5, 0.75] },
+  { offset = 0x1b4, type = "f32", name = "e7.duration", range = [0.1, 8.0], special = [1.0, 2.5, 0.25] },
+  { offset = 0x1b8, type = "f32", name = "e7.transition_duration", range = [0.05, 2.0], special = [0.2, 0.05] },
+  { offset = 0x1bc, type = "f32", name = "e7.start_position", range = [0.0, 1.0], special = [0.0, 0.999999] },
+  { offset = 0x1c0, type = "i16", name = "e7.animation_index", range = [-3.0, 3000.0], special = [0, 1, -1] },
+  { offset = 0x1c2, type = "u8", name = "e7.playback_type", range = [0.0, 4.0], special = [0, 1, 2, 3, 4] },
+  { offset = 0x1c3, type = "u8", name = "e7.flags" },
+  { offset = 0x1c4, type = "u32", name = "e7.callback", range = [0.0, 0.0] },
+  { offset = 0x1c8, type = "i32", name = "e7.callback_argument" },
+  { offset = 0x1cc, type = "u8", name = "e7.current_slot", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x1ce, type = "i16", name = "e7.slot0", range = [1.0, 4.0] },
+  { offset = 0x1d0, type = "i16", name = "e7.slot1", range = [1.0, 4.0] },
+  { offset = 0x1d2, type = "i16", name = "e7.slot2", range = [1.0, 4.0] },
+  { offset = 0x1d4, type = "f32", name = "e7.animation_timer", range = [0.0, 1.0], special = [0.0, 0.999999, 0.5] },
+  { offset = 0x1d8, type = "f32", name = "e7.blend", range = [0.0, 1.0], special = [0.0, 1.0, 0.5, 0.99999994] },
+  { offset = 0x1dc, type = "i16", name = "e7.animation_id", range = [0.0, 3.0], special = [0, 1] },
+  { offset = 0x1de, type = "u8", name = "e7.transition_finished", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x1df, type = "u8", name = "e7.command", range = [0.0, 2.0], special = [0, 1, 2] },
+  { offset = 0x1e0, type = "u8", name = "e7.mode", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x1e1, type = "u8", name = "e7.first_frame", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x1e2, type = "u8", name = "e7.use_span", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x1e4, type = "i16", name = "e8.next_free", range = [0.0, 8.0], special = [0] },
+  { offset = 0x1e6, type = "u16", name = "e8.timer_low" },
+  { offset = 0x1e8, type = "f32", name = "e8.subrange_start", range = [0.0, 0.9], special = [0.0, 0.25, 0.5, 0.75] },
+  { offset = 0x1ec, type = "f32", name = "e8.subrange_end", range = [0.05, 1.0], special = [1.0, 0.5, 0.75] },
+  { offset = 0x1f0, type = "f32", name = "e8.duration", range = [0.1, 8.0], special = [1.0, 2.5, 0.25] },
+  { offset = 0x1f4, type = "f32", name = "e8.transition_duration", range = [0.05, 2.0], special = [0.2, 0.05] },
+  { offset = 0x1f8, type = "f32", name = "e8.start_position", range = [0.0, 1.0], special = [0.0, 0.999999] },
+  { offset = 0x1fc, type = "i16", name = "e8.animation_index", range = [-3.0, 3000.0], special = [0, 1, -1] },
+  { offset = 0x1fe, type = "u8", name = "e8.playback_type", range = [0.0, 4.0], special = [0, 1, 2, 3, 4] },
+  { offset = 0x1ff, type = "u8", name = "e8.flags" },
+  { offset = 0x200, type = "u32", name = "e8.callback", range = [0.0, 0.0] },
+  { offset = 0x204, type = "i32", name = "e8.callback_argument" },
+  { offset = 0x208, type = "u8", name = "e8.current_slot", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x20a, type = "i16", name = "e8.slot0", range = [1.0, 4.0] },
+  { offset = 0x20c, type = "i16", name = "e8.slot1", range = [1.0, 4.0] },
+  { offset = 0x20e, type = "i16", name = "e8.slot2", range = [1.0, 4.0] },
+  { offset = 0x210, type = "f32", name = "e8.animation_timer", range = [0.0, 1.0], special = [0.0, 0.999999, 0.5] },
+  { offset = 0x214, type = "f32", name = "e8.blend", range = [0.0, 1.0], special = [0.0, 1.0, 0.5, 0.99999994] },
+  { offset = 0x218, type = "i16", name = "e8.animation_id", range = [0.0, 3.0], special = [0, 1] },
+  { offset = 0x21a, type = "u8", name = "e8.transition_finished", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x21b, type = "u8", name = "e8.command", range = [0.0, 2.0], special = [0, 1, 2] },
+  { offset = 0x21c, type = "u8", name = "e8.mode", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x21d, type = "u8", name = "e8.first_frame", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x21e, type = "u8", name = "e8.use_span", range = [0.0, 1.0], special = [0, 1] },
+]
+# The global D_80136E70: the pointer to the pool.
+[[layout]]
+name = "AnimCell"
+size = 0x4
+fields = [
+  { offset = 0x0, type = "ptr", name = "pool", points_to = "AnimPool" },
+]
+# The pose cache D_80126CC0 (core2/1E64F00.c): two pointers, the start of the
+# entries and their end (the object right behind the entries).
+[[layout]]
+name = "PoolHeader"
+size = 8
+fields = [
+  { offset = 0x0, type = "ptr", name = "start", points_to = "PoolEntries" },
+  { offset = 0x4, type = "ptr", name = "end", points_to = "PoolTail" },
+]
+
+[[layout]]
+name = "PoolEntries"
+size = 24
+fields = [
+  { offset = 0x0, type = "i16", name = "e0.handle", range = [0.0, 5.0], special = [0, 3, 5] },
+  { offset = 0x2, type = "i16", name = "e0.time_to_live", range = [-2.0, 62.0], special = [0, 1, 2, -1, 58, 59, 60, 61, -32768] },
+  { offset = 0x4, type = "i16", name = "e0.used", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x6, type = "i16", name = "e1.handle", range = [0.0, 5.0], special = [0, 3, 5] },
+  { offset = 0x8, type = "i16", name = "e1.time_to_live", range = [-2.0, 62.0], special = [0, 1, 2, -1, 58, 59, 60, 61, -32768] },
+  { offset = 0xa, type = "i16", name = "e1.used", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0xc, type = "i16", name = "e2.handle", range = [0.0, 5.0], special = [0, 3, 5] },
+  { offset = 0xe, type = "i16", name = "e2.time_to_live", range = [-2.0, 62.0], special = [0, 1, 2, -1, 58, 59, 60, 61, -32768] },
+  { offset = 0x10, type = "i16", name = "e2.used", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x12, type = "i16", name = "e3.handle", range = [0.0, 5.0], special = [0, 3, 5] },
+  { offset = 0x14, type = "i16", name = "e3.time_to_live", range = [-2.0, 62.0], special = [0, 1, 2, -1, 58, 59, 60, 61, -32768] },
+  { offset = 0x16, type = "i16", name = "e3.used", range = [0.0, 1.0], special = [0, 1] },
+]
+
+[[layout]]
+name = "PoolTail"
+size = 8
+
+
+[[state]]
+name = "anim_pool"
+global = "D_80136E70"
+layout = "AnimCell"
+
+[[state]]
+name = "pose_pool"
+global = "D_80126CC0"
+layout = "PoolHeader"
+
+[[state]]
+name = "frame_delta"
+global = "D_8012C760"
+type = "f32"
+range = [0.0166, 0.25]
+special = [0.016666668, 0.033333335, 0.05, 0.25]
+
+[[state]]
+name = "default_mode_flag"
+global = "D_801275E0"
+type = "u8"
+special = [0, 1, 0x80, 0xFF]
+
+
+[[state]]
+name = "reply_pointer"
+global = "D_80135A80"
+layout = "ReplyCell"
+
+[[state]]
+name = "primary.seed"
+global = "D_8012C7F0"
+type = "u32"
+special = [0, 1, 4294967295, 2147483648]
+
+
+[[function]]
+original = "subaddieaudioquick_entrypoint_3"
+rust = "play_one_shot_at"
+returns = "i32"
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "pos", type = "Vec3*" },
+  { name = "desc", type = "u32", range = [100.0, 60000.0], special = [100, 101, 59999] },
+  { name = "time", type = "f32", range = [0.0, 1.0], special = [0.0, 0.5, 0.999, 1.0] },
+  { name = "overlay_window", type = "u32", special = [0x80800000], range = [0.0, 0.0] },
+]
+allow = ["freelist_next", "func_8008A990", "func_8008AA0C", "func_8008AAC0", "func_8008AB84", "func_8008AC4C", "func_8008AD80", "func_8008ADBC", "func_8008ADE4", "func_8008AEB4", "anctrl_setIndex", "func_8008AEDC", "func_8008AEE4", "func_8008AF04", "anctrl_reset", "func_8008AFCC", "anctrl_start", "func_8008B10C", "anctrl_setPlaybackType", "func_8008B188", "anctrl_setSmoothTransition", "anctrl_setDuration", "func_8008B1C8", "anctrl_setSubrange", "func_8008B238", "anctrl_setStart", "anctrl_getIndex", "anctrl_getPlaybackType", "func_8008B28C", "func_8008B29C", "func_8008B2AC", "anctrl_getAnimTimer", "func_8008B2D4", "func_8008B2DC", "func_8008B2E8", "func_8008B304", "anctrl_isStopped", "anctrl_isAt", "func_8008B4A8", "func_8008B4C4", "func_8008B4D4", "func_8008B4F4", "func_8008B518", "func_8008B5E8", "func_800D8FF8", "func_800E6A00", "func_8008C0C8", "func_8008C1C0", "func_8008C0D0", "func_8008C1E4", "func_8008C1F0", "func_8008C0AC", "func_8008C270", "func_8008C1B8", "func_8008C0C0", "func_8008C1CC", "func_8008C1D4", "func_8008C1DC", "func_8008C124", "func_8008C038", "func_8008C0D8", "func_8008C0B8", "func_8008C27C", "func_8008BD1C", "func_8008BD3C", "func_8008BD74", "func_8008BD94", "func_8008BEB4", "func_8008BCEC", "func_8008BCB4", "func_8008BC94", "func_8008BC6C", "func_8008BC2C", "func_8008BC4C", "func_8008BBF0", "func_8008B8E0", "func_8008B90C", "func_8008B954", "func_8008B9C4", "func_8008BAC0", "func_8008BBC0", "freelist_at", "freelist_next", "freelist_erase", "func_80104200", "func_80104248", "func_80104268", "func_801042B8", "func_801042D8", "func_80104328", "func_80100368", "func_80081D34", "func_8010108C", "func_80101080", "func_80101E14"]
+stubs = [
+  { callee = "func_800DFCC0", args = ["i32"] },
+  { callee = "func_800DFCE8", args = ["i32"], returns = "ptr", object = { type = "u8[16]", per_arg = 0, count = 6 } },
+  { callee = "func_800DFD10", returns = "i32", value = 3 },
+  { callee = "func_800DFAD0", args = ["ptr"] },
+  { callee = "func_800DFD64", args = ["ptr", "ptr", "ptr", "f32"] },
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = { type = "u8[16]", per_arg = 0, count = 4 } },
+  { callee = "func_800E0170", args = ["ptr", "f32", "u32", "ptr"] },
+  { callee = "kind_a.info", callback = true, returns = "ptr", object = { type = "ActorInfoA*", name = "info_a" } },
+  { callee = "a.on_message", callback = true, args = ["ptr", "i32", "i32"], returns = "i32", value = "random" },
+  { callee = "func_800C4350", args = ["u8", "ptr", "ptr"], returns = "u8", value = "random" },
+  { callee = "func_800C3BDC", args = ["u8"] },
+  { callee = "func_800C3418", args = ["u8", "i32"] },
+  { callee = "func_800C32C4", args = ["u8", "i32"] },
+]
+notes = "Plays the one-shot sound once the actor's animation has passed a time (the first of the list that has); returns whether it did."
+
+[[function]]
+original = "subaddieaudioquick_entrypoint_4"
+rust = "play_one_shot_at_any"
+returns = "i32"
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "pos", type = "Vec3*" },
+  { name = "desc", type = "u32", range = [100.0, 60000.0], special = [100, 101, 59999] },
+  { name = "times", type = "Times*" },
+  { name = "overlay_window", type = "u32", special = [0x80800000], range = [0.0, 0.0] },
+]
+allow = ["freelist_next", "func_8008A990", "func_8008AA0C", "func_8008AAC0", "func_8008AB84", "func_8008AC4C", "func_8008AD80", "func_8008ADBC", "func_8008ADE4", "func_8008AEB4", "anctrl_setIndex", "func_8008AEDC", "func_8008AEE4", "func_8008AF04", "anctrl_reset", "func_8008AFCC", "anctrl_start", "func_8008B10C", "anctrl_setPlaybackType", "func_8008B188", "anctrl_setSmoothTransition", "anctrl_setDuration", "func_8008B1C8", "anctrl_setSubrange", "func_8008B238", "anctrl_setStart", "anctrl_getIndex", "anctrl_getPlaybackType", "func_8008B28C", "func_8008B29C", "func_8008B2AC", "anctrl_getAnimTimer", "func_8008B2D4", "func_8008B2DC", "func_8008B2E8", "func_8008B304", "anctrl_isStopped", "anctrl_isAt", "func_8008B4A8", "func_8008B4C4", "func_8008B4D4", "func_8008B4F4", "func_8008B518", "func_8008B5E8", "func_800D8FF8", "func_800E6A00", "func_8008C0C8", "func_8008C1C0", "func_8008C0D0", "func_8008C1E4", "func_8008C1F0", "func_8008C0AC", "func_8008C270", "func_8008C1B8", "func_8008C0C0", "func_8008C1CC", "func_8008C1D4", "func_8008C1DC", "func_8008C124", "func_8008C038", "func_8008C0D8", "func_8008C0B8", "func_8008C27C", "func_8008BD1C", "func_8008BD3C", "func_8008BD74", "func_8008BD94", "func_8008BEB4", "func_8008BCEC", "func_8008BCB4", "func_8008BC94", "func_8008BC6C", "func_8008BC2C", "func_8008BC4C", "func_8008BBF0", "func_8008B8E0", "func_8008B90C", "func_8008B954", "func_8008B9C4", "func_8008BAC0", "func_8008BBC0", "freelist_at", "freelist_next", "freelist_erase", "func_80104200", "func_80104248", "func_80104268", "func_801042B8", "func_801042D8", "func_80104328", "func_80100368", "func_80081D34", "func_8010108C", "func_80101080", "func_80101E14"]
+stubs = [
+  { callee = "func_800DFCC0", args = ["i32"] },
+  { callee = "func_800DFCE8", args = ["i32"], returns = "ptr", object = { type = "u8[16]", per_arg = 0, count = 6 } },
+  { callee = "func_800DFD10", returns = "i32", value = 3 },
+  { callee = "func_800DFAD0", args = ["ptr"] },
+  { callee = "func_800DFD64", args = ["ptr", "ptr", "ptr", "f32"] },
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = { type = "u8[16]", per_arg = 0, count = 4 } },
+  { callee = "func_800E0170", args = ["ptr", "f32", "u32", "ptr"] },
+  { callee = "kind_a.info", callback = true, returns = "ptr", object = { type = "ActorInfoA*", name = "info_a" } },
+  { callee = "a.on_message", callback = true, args = ["ptr", "i32", "i32"], returns = "i32", value = "random" },
+  { callee = "func_800C4350", args = ["u8", "ptr", "ptr"], returns = "u8", value = "random" },
+  { callee = "func_800C3BDC", args = ["u8"] },
+  { callee = "func_800C3418", args = ["u8", "i32"] },
+  { callee = "func_800C32C4", args = ["u8", "i32"] },
+]
+notes = "Plays the one-shot sound once the actor's animation has passed a time (the first of the list that has); returns whether it did."

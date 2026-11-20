@@ -1,0 +1,114 @@
+# Harness specification for bt_game_core::actors::framework::shadow (docs/
+# VERIFICATION.md §4): wave 4a, rest presentation_sound_shadow, the shadow kind's
+# first update (func_8080000C_chbadshad) and update (func_80800090_chbadshad) of
+# overlays/ch/bad/shad.c. The actor array is built by the test (tests/
+# actors_framework_presentation_sound_shadow.rs) as for the removal in
+# presentation_shadow.toml: one to four actors, each with a marker object and,
+# in three quarters, a link to a marker of the case; the shadow is one of them.
+# For the first update every actor's kind is the callback "kind_a.info" (I19),
+# whose descriptor is an object (ActorInfoA) with the flag words as specials
+# (func_80102F74 runs for real); for the update the frame stamp (local +0) of the
+# shadow lies around the frame counter D_800459C8.
+#
+# Not compared here: func_808000E0 (the draw hook: needs the model resources of
+# the draw world), chbadshad_entrypoint_0 (hands out the descriptor, whose
+# hooks are code and whose data is ROM) and chbadshad_entrypoint_2 and _3 (the
+# bone placements: they run the whole chain of the shadow's placement and need
+# the floor records and the skeleton overlay): see the report.
+
+module = "bt_game_core::actors::framework::shadow"
+tu = "overlays/ch/bad/shad.c"
+overlay = "chbadshad"
+verification = "snapshot"
+callees = "tu"
+cases = 400
+
+# The global D_80136EE0: the pointer to the vector.
+[[layout]]
+name = "ActorArray"
+size = 0x4
+fields = [
+  { offset = 0x0, type = "ptr", name = "vector" },
+]
+# Room for four actors; the test sets the header, the markers and the links.
+[[layout]]
+name = "ActorVector"
+size = 0x280
+fields = [
+  { offset = 0x0, type = "u32", name = "element_size", range = [156.0, 156.0] },
+  { offset = 0x4, type = "ptr", name = "begin" },
+  { offset = 0x8, type = "ptr", name = "end" },
+  { offset = 0xc, type = "ptr", name = "mem_end" },
+  { offset = 0x10, type = "ptr", name = "actor_0_marker" },
+  { offset = 0x50, type = "ptr", name = "actor_0_link" },
+  { offset = 0xac, type = "ptr", name = "actor_1_marker" },
+  { offset = 0xec, type = "ptr", name = "actor_1_link" },
+  { offset = 0x148, type = "ptr", name = "actor_2_marker" },
+  { offset = 0x188, type = "ptr", name = "actor_2_link" },
+  { offset = 0x1e4, type = "ptr", name = "actor_3_marker" },
+  { offset = 0x224, type = "ptr", name = "actor_3_link" },
+]
+# A marker: the test sets its actor's index.
+[[layout]]
+name = "Marker"
+size = 0x30
+fields = [
+  { offset = 0x18, type = "u16", name = "flags" },
+  { offset = 0x1a, type = "u16", name = "actor_slot" },
+]
+# The shadow: a pointer to an actor of the vector (the test sets it).
+[[layout]]
+name = "Actor"
+size = 0x9c
+fields = [
+  { offset = 0x0, type = "ptr", name = "marker" },
+  { offset = 0x40, type = "ptr", name = "link" },
+  { offset = 0x64, type = "u32", name = "lifecycle", special = [0, 0x20000, 0xFFFFFFFF, 0xFFFDFFFF] },
+]
+[[state]]
+name = "actor_array"
+global = "D_80136EE0"
+layout = "ActorArray"
+
+[[state]]
+name = "pending_deletes"
+global = "D_80135A50"
+type = "i32"
+range = [-3.0, 20.0]
+special = [-1, 0, 1, 2]
+
+[[layout]]
+name = "ActorInfoA"
+size = 0x50
+fields = [
+  { offset = 0x24, type = "u32", name = "flags_first", special = [0, 0xFFFFFFFF] },
+  { offset = 0x3c, type = "u32", name = "flags_second", special = [0, 0x02000000, 0xFFFFFFFF, 0xFDFFFFFF] },
+]
+
+[[state]]
+name = "frame_counter"
+global = "D_800459C8"
+type = "i32"
+range = [0.0, 4095.0]
+special = [0, 1, 2, 3, 0x7FFFFFFF]
+
+[[function]]
+original = "func_8080000C_chbadshad"
+rust = "first_update"
+inputs = [
+  { name = "shadow", type = "ptr" },
+]
+allow = ["func_80081D34", "func_80106790", "func_8010A800", "func_80102F74", "func_80102FA0", "func_80100368", "vector_at"]
+stubs = [
+  { callee = "kind_a.info", callback = true, returns = "ptr", object = { type = "ActorInfoA*", name = "info_a" } },
+]
+notes = "Target class 5; with an owner the render mode is 3 for an unlit-shadow kind, else 2."
+
+[[function]]
+original = "func_80800090_chbadshad"
+rust = "update"
+inputs = [
+  { name = "shadow", type = "ptr" },
+]
+allow = ["func_80106790", "func_800FFAB0", "vector_at", "func_8001211C"]
+notes = "Removes a shadow that was not placed in the last frame."

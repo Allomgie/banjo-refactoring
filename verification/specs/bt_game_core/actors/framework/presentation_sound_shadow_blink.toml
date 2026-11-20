@@ -1,0 +1,565 @@
+# Harness specification for bt_game_core::actors::framework::eye_blink
+# (docs/VERIFICATION.md §4), the eye blink of overlays/ch/blink.c (wave 4a,
+# rest presentation_sound_shadow): chblink_entrypoint_0 to _4,
+# func_808000CC_chblink and func_80800118_chblink.
+#
+# The blink is a block of 0x2C bytes (an object of the case; the original
+# reaches it through the movable-handle table, stubs func_8001B668 (make),
+# func_8001B798 (look up) and func_8001B754 (free): the port owns the value
+# (D-20), the adapter logs the same stub calls the original makes). The step
+# table D_80800430_chblink and the eye sets D_80800580_chblink are ROM
+# content, read by symbol and offset ([[rom]], 21 steps of 4 words, 4 sets of
+# 3). func_80800118 takes its table by pointer: the case's own table (an
+# object of five steps and the end marker). The random numbers are the primary
+# stream D_8012C7F0 (real), the time step D_8012C760 (real func_800D8FF8).
+#
+# Domain (O5): a step moves the value 0 or 1 (the table of the game has no
+# other value before its end marker); the step delays of the case's table are
+# at least 0.05 so that the sequence's loop ends. The index of the first step is
+# 0 to 0x13 (the random start of the original, 0x14 steps).
+
+module = "bt_game_core::actors::framework::eye_blink"
+tu = "overlays/ch/blink.c"
+overlay = "chblink"
+verification = "snapshot"
+callees = "tu"
+cases = 400
+
+[[layout]]
+name = "Blink"
+size = 0x2c
+fields = [
+  { offset = 0x0, type = "f32", name = "value_0", range = [-2.0, 2.0], special = [0.0, 1.0] },
+  { offset = 0x4, type = "f32", name = "value_1", range = [-2.0, 2.0], special = [0.0, 1.0] },
+  { offset = 0x8, type = "f32", name = "target_0", range = [-2.0, 2.0], special = [0.0, 1.0] },
+  { offset = 0xc, type = "f32", name = "target_1", range = [-2.0, 2.0], special = [0.0, 1.0] },
+  { offset = 0x10, type = "f32", name = "speed_0", range = [-5.0, 5.0], special = [0.0] },
+  { offset = 0x14, type = "f32", name = "speed_1", range = [-5.0, 5.0], special = [0.0] },
+  { offset = 0x18, type = "f32", name = "timer", range = [-1.0, 2.0], special = [0.0, 0.01, -0.5, 0.016666668, 0.033333335, 0.25] },
+  { offset = 0x1c, type = "i32", name = "step", range = [0.0, 19.0], special = [0, 1, 18, 19] },
+  { offset = 0x20, type = "u32", name = "untouched" },
+  { offset = 0x24, type = "i32", name = "eye_set", range = [0.0, 3.0], special = [0, 1, 2, 3] },
+  { offset = 0x28, type = "i32", name = "mode", special = [0, 1, 2, -1] },
+]
+# The block of func_80800118: the first step lies inside the case's own table.
+[[layout]]
+name = "BlinkLow"
+size = 0x2c
+fields = [
+  { offset = 0x0, type = "f32", name = "value_0", range = [-2.0, 2.0], special = [0.0, 1.0] },
+  { offset = 0x4, type = "f32", name = "value_1", range = [-2.0, 2.0], special = [0.0, 1.0] },
+  { offset = 0x8, type = "f32", name = "target_0", range = [-2.0, 2.0], special = [0.0, 1.0] },
+  { offset = 0xc, type = "f32", name = "target_1", range = [-2.0, 2.0], special = [0.0, 1.0] },
+  { offset = 0x10, type = "f32", name = "speed_0", range = [-5.0, 5.0], special = [0.0] },
+  { offset = 0x14, type = "f32", name = "speed_1", range = [-5.0, 5.0], special = [0.0] },
+  { offset = 0x18, type = "f32", name = "timer", range = [-1.0, 2.0], special = [0.0, 0.01, -0.5, 0.016666668, 0.033333335, 0.25] },
+  { offset = 0x1c, type = "i32", name = "step", range = [0.0, 4.0], special = [0, 1, 3, 4] },
+  { offset = 0x20, type = "u32", name = "untouched" },
+  { offset = 0x24, type = "i32", name = "eye_set", range = [0.0, 3.0], special = [0, 1, 2, 3] },
+  { offset = 0x28, type = "i32", name = "mode", special = [0, 1, 2, -1] },
+]
+# The case's own table for func_80800118: steps 0 to 4 and the end marker.
+[[layout]]
+name = "Steps"
+size = 0x60
+fields = [
+  { offset = 0x0, type = "f32", name = "delay_0", range = [0.05, 1.0], special = [0.05, 0.5] },
+  { offset = 0x4, type = "u8", name = "kind_0", range = [0.0, 1.0] },
+  { offset = 0x8, type = "f32", name = "target_0", range = [0.0, 1.0], special = [0.0, 1.0] },
+  { offset = 0xc, type = "f32", name = "ramp_0", range = [0.0, 1.0], special = [0.0, 0.1] },
+  { offset = 0x10, type = "f32", name = "delay_1", range = [0.05, 1.0], special = [0.05, 0.5] },
+  { offset = 0x14, type = "u8", name = "kind_1", range = [0.0, 1.0] },
+  { offset = 0x18, type = "f32", name = "target_1", range = [0.0, 1.0], special = [0.0, 1.0] },
+  { offset = 0x1c, type = "f32", name = "ramp_1", range = [0.0, 1.0], special = [0.0, 0.1] },
+  { offset = 0x20, type = "f32", name = "delay_2", range = [0.05, 1.0], special = [0.05, 0.5] },
+  { offset = 0x24, type = "u8", name = "kind_2", range = [0.0, 1.0] },
+  { offset = 0x28, type = "f32", name = "target_2", range = [0.0, 1.0], special = [0.0, 1.0] },
+  { offset = 0x2c, type = "f32", name = "ramp_2", range = [0.0, 1.0], special = [0.0, 0.1] },
+  { offset = 0x30, type = "f32", name = "delay_3", range = [0.05, 1.0], special = [0.05, 0.5] },
+  { offset = 0x34, type = "u8", name = "kind_3", range = [0.0, 1.0] },
+  { offset = 0x38, type = "f32", name = "target_3", range = [0.0, 1.0], special = [0.0, 1.0] },
+  { offset = 0x3c, type = "f32", name = "ramp_3", range = [0.0, 1.0], special = [0.0, 0.1] },
+  { offset = 0x40, type = "f32", name = "delay_4", range = [0.05, 1.0], special = [0.05, 0.5] },
+  { offset = 0x44, type = "u8", name = "kind_4", range = [0.0, 1.0] },
+  { offset = 0x48, type = "f32", name = "target_4", range = [0.0, 1.0], special = [0.0, 1.0] },
+  { offset = 0x4c, type = "f32", name = "ramp_4", range = [0.0, 1.0], special = [0.0, 0.1] },
+  { offset = 0x50, type = "f32", name = "delay_5", range = [0.05, 1.0], special = [0.05, 0.5] },
+  { offset = 0x54, type = "u8", name = "kind_5", range = [2.0, 2.0] },
+  { offset = 0x58, type = "f32", name = "target_5", range = [0.0, 1.0], special = [0.0, 1.0] },
+  { offset = 0x5c, type = "f32", name = "ramp_5", range = [0.0, 1.0], special = [0.0, 0.1] },
+]
+
+[[state]]
+name = "primary_seed"
+global = "D_8012C7F0"
+type = "u32"
+
+[[state]]
+name = "frame_delta"
+global = "D_8012C760"
+type = "f32"
+range = [0.0166, 0.25]
+special = [0.016666668, 0.033333335, 0.25, 0.0]
+
+[[rom]]
+name = "step_0_delay"
+global = "D_80800430_chblink+0"
+type = "f32"
+[[rom]]
+name = "step_0_kind"
+global = "D_80800430_chblink+4"
+type = "u8"
+[[rom]]
+name = "step_0_target"
+global = "D_80800430_chblink+8"
+type = "f32"
+[[rom]]
+name = "step_0_ramp"
+global = "D_80800430_chblink+12"
+type = "f32"
+[[rom]]
+name = "step_1_delay"
+global = "D_80800430_chblink+16"
+type = "f32"
+[[rom]]
+name = "step_1_kind"
+global = "D_80800430_chblink+20"
+type = "u8"
+[[rom]]
+name = "step_1_target"
+global = "D_80800430_chblink+24"
+type = "f32"
+[[rom]]
+name = "step_1_ramp"
+global = "D_80800430_chblink+28"
+type = "f32"
+[[rom]]
+name = "step_2_delay"
+global = "D_80800430_chblink+32"
+type = "f32"
+[[rom]]
+name = "step_2_kind"
+global = "D_80800430_chblink+36"
+type = "u8"
+[[rom]]
+name = "step_2_target"
+global = "D_80800430_chblink+40"
+type = "f32"
+[[rom]]
+name = "step_2_ramp"
+global = "D_80800430_chblink+44"
+type = "f32"
+[[rom]]
+name = "step_3_delay"
+global = "D_80800430_chblink+48"
+type = "f32"
+[[rom]]
+name = "step_3_kind"
+global = "D_80800430_chblink+52"
+type = "u8"
+[[rom]]
+name = "step_3_target"
+global = "D_80800430_chblink+56"
+type = "f32"
+[[rom]]
+name = "step_3_ramp"
+global = "D_80800430_chblink+60"
+type = "f32"
+[[rom]]
+name = "step_4_delay"
+global = "D_80800430_chblink+64"
+type = "f32"
+[[rom]]
+name = "step_4_kind"
+global = "D_80800430_chblink+68"
+type = "u8"
+[[rom]]
+name = "step_4_target"
+global = "D_80800430_chblink+72"
+type = "f32"
+[[rom]]
+name = "step_4_ramp"
+global = "D_80800430_chblink+76"
+type = "f32"
+[[rom]]
+name = "step_5_delay"
+global = "D_80800430_chblink+80"
+type = "f32"
+[[rom]]
+name = "step_5_kind"
+global = "D_80800430_chblink+84"
+type = "u8"
+[[rom]]
+name = "step_5_target"
+global = "D_80800430_chblink+88"
+type = "f32"
+[[rom]]
+name = "step_5_ramp"
+global = "D_80800430_chblink+92"
+type = "f32"
+[[rom]]
+name = "step_6_delay"
+global = "D_80800430_chblink+96"
+type = "f32"
+[[rom]]
+name = "step_6_kind"
+global = "D_80800430_chblink+100"
+type = "u8"
+[[rom]]
+name = "step_6_target"
+global = "D_80800430_chblink+104"
+type = "f32"
+[[rom]]
+name = "step_6_ramp"
+global = "D_80800430_chblink+108"
+type = "f32"
+[[rom]]
+name = "step_7_delay"
+global = "D_80800430_chblink+112"
+type = "f32"
+[[rom]]
+name = "step_7_kind"
+global = "D_80800430_chblink+116"
+type = "u8"
+[[rom]]
+name = "step_7_target"
+global = "D_80800430_chblink+120"
+type = "f32"
+[[rom]]
+name = "step_7_ramp"
+global = "D_80800430_chblink+124"
+type = "f32"
+[[rom]]
+name = "step_8_delay"
+global = "D_80800430_chblink+128"
+type = "f32"
+[[rom]]
+name = "step_8_kind"
+global = "D_80800430_chblink+132"
+type = "u8"
+[[rom]]
+name = "step_8_target"
+global = "D_80800430_chblink+136"
+type = "f32"
+[[rom]]
+name = "step_8_ramp"
+global = "D_80800430_chblink+140"
+type = "f32"
+[[rom]]
+name = "step_9_delay"
+global = "D_80800430_chblink+144"
+type = "f32"
+[[rom]]
+name = "step_9_kind"
+global = "D_80800430_chblink+148"
+type = "u8"
+[[rom]]
+name = "step_9_target"
+global = "D_80800430_chblink+152"
+type = "f32"
+[[rom]]
+name = "step_9_ramp"
+global = "D_80800430_chblink+156"
+type = "f32"
+[[rom]]
+name = "step_10_delay"
+global = "D_80800430_chblink+160"
+type = "f32"
+[[rom]]
+name = "step_10_kind"
+global = "D_80800430_chblink+164"
+type = "u8"
+[[rom]]
+name = "step_10_target"
+global = "D_80800430_chblink+168"
+type = "f32"
+[[rom]]
+name = "step_10_ramp"
+global = "D_80800430_chblink+172"
+type = "f32"
+[[rom]]
+name = "step_11_delay"
+global = "D_80800430_chblink+176"
+type = "f32"
+[[rom]]
+name = "step_11_kind"
+global = "D_80800430_chblink+180"
+type = "u8"
+[[rom]]
+name = "step_11_target"
+global = "D_80800430_chblink+184"
+type = "f32"
+[[rom]]
+name = "step_11_ramp"
+global = "D_80800430_chblink+188"
+type = "f32"
+[[rom]]
+name = "step_12_delay"
+global = "D_80800430_chblink+192"
+type = "f32"
+[[rom]]
+name = "step_12_kind"
+global = "D_80800430_chblink+196"
+type = "u8"
+[[rom]]
+name = "step_12_target"
+global = "D_80800430_chblink+200"
+type = "f32"
+[[rom]]
+name = "step_12_ramp"
+global = "D_80800430_chblink+204"
+type = "f32"
+[[rom]]
+name = "step_13_delay"
+global = "D_80800430_chblink+208"
+type = "f32"
+[[rom]]
+name = "step_13_kind"
+global = "D_80800430_chblink+212"
+type = "u8"
+[[rom]]
+name = "step_13_target"
+global = "D_80800430_chblink+216"
+type = "f32"
+[[rom]]
+name = "step_13_ramp"
+global = "D_80800430_chblink+220"
+type = "f32"
+[[rom]]
+name = "step_14_delay"
+global = "D_80800430_chblink+224"
+type = "f32"
+[[rom]]
+name = "step_14_kind"
+global = "D_80800430_chblink+228"
+type = "u8"
+[[rom]]
+name = "step_14_target"
+global = "D_80800430_chblink+232"
+type = "f32"
+[[rom]]
+name = "step_14_ramp"
+global = "D_80800430_chblink+236"
+type = "f32"
+[[rom]]
+name = "step_15_delay"
+global = "D_80800430_chblink+240"
+type = "f32"
+[[rom]]
+name = "step_15_kind"
+global = "D_80800430_chblink+244"
+type = "u8"
+[[rom]]
+name = "step_15_target"
+global = "D_80800430_chblink+248"
+type = "f32"
+[[rom]]
+name = "step_15_ramp"
+global = "D_80800430_chblink+252"
+type = "f32"
+[[rom]]
+name = "step_16_delay"
+global = "D_80800430_chblink+256"
+type = "f32"
+[[rom]]
+name = "step_16_kind"
+global = "D_80800430_chblink+260"
+type = "u8"
+[[rom]]
+name = "step_16_target"
+global = "D_80800430_chblink+264"
+type = "f32"
+[[rom]]
+name = "step_16_ramp"
+global = "D_80800430_chblink+268"
+type = "f32"
+[[rom]]
+name = "step_17_delay"
+global = "D_80800430_chblink+272"
+type = "f32"
+[[rom]]
+name = "step_17_kind"
+global = "D_80800430_chblink+276"
+type = "u8"
+[[rom]]
+name = "step_17_target"
+global = "D_80800430_chblink+280"
+type = "f32"
+[[rom]]
+name = "step_17_ramp"
+global = "D_80800430_chblink+284"
+type = "f32"
+[[rom]]
+name = "step_18_delay"
+global = "D_80800430_chblink+288"
+type = "f32"
+[[rom]]
+name = "step_18_kind"
+global = "D_80800430_chblink+292"
+type = "u8"
+[[rom]]
+name = "step_18_target"
+global = "D_80800430_chblink+296"
+type = "f32"
+[[rom]]
+name = "step_18_ramp"
+global = "D_80800430_chblink+300"
+type = "f32"
+[[rom]]
+name = "step_19_delay"
+global = "D_80800430_chblink+304"
+type = "f32"
+[[rom]]
+name = "step_19_kind"
+global = "D_80800430_chblink+308"
+type = "u8"
+[[rom]]
+name = "step_19_target"
+global = "D_80800430_chblink+312"
+type = "f32"
+[[rom]]
+name = "step_19_ramp"
+global = "D_80800430_chblink+316"
+type = "f32"
+[[rom]]
+name = "step_20_delay"
+global = "D_80800430_chblink+320"
+type = "f32"
+[[rom]]
+name = "step_20_kind"
+global = "D_80800430_chblink+324"
+type = "u8"
+[[rom]]
+name = "step_20_target"
+global = "D_80800430_chblink+328"
+type = "f32"
+[[rom]]
+name = "step_20_ramp"
+global = "D_80800430_chblink+332"
+type = "f32"
+[[rom]]
+name = "set_0_part_0"
+global = "D_80800580_chblink+0"
+type = "i32"
+[[rom]]
+name = "set_0_part_1"
+global = "D_80800580_chblink+4"
+type = "i32"
+[[rom]]
+name = "set_0_frames"
+global = "D_80800580_chblink+8"
+type = "i32"
+[[rom]]
+name = "set_1_part_0"
+global = "D_80800580_chblink+12"
+type = "i32"
+[[rom]]
+name = "set_1_part_1"
+global = "D_80800580_chblink+16"
+type = "i32"
+[[rom]]
+name = "set_1_frames"
+global = "D_80800580_chblink+20"
+type = "i32"
+[[rom]]
+name = "set_2_part_0"
+global = "D_80800580_chblink+24"
+type = "i32"
+[[rom]]
+name = "set_2_part_1"
+global = "D_80800580_chblink+28"
+type = "i32"
+[[rom]]
+name = "set_2_frames"
+global = "D_80800580_chblink+32"
+type = "i32"
+[[rom]]
+name = "set_3_part_0"
+global = "D_80800580_chblink+36"
+type = "i32"
+[[rom]]
+name = "set_3_part_1"
+global = "D_80800580_chblink+40"
+type = "i32"
+[[rom]]
+name = "set_3_frames"
+global = "D_80800580_chblink+44"
+type = "i32"
+
+[[function]]
+original = "chblink_entrypoint_0"
+rust = "EyeBlink::restart"
+inputs = [
+  { name = "blink", type = "Blink*" },
+  { name = "mode", type = "i32", special = [0, 1, 2, -1] },
+]
+allow = ["func_800DC128", "func_800DC178", "func_800DC0C0", "func_800D8FF8", "mlAbsF", "func_800F1214"]
+
+[[function]]
+original = "chblink_entrypoint_1"
+rust = "EyeBlink::new"
+returns = "i16"
+inputs = [
+  { name = "eye_set", type = "i32", range = [0.0, 3.0], special = [0, 1, 2, 3, -1] },
+]
+allow = ["func_800DC128", "func_800DC178", "func_800DC0C0", "func_800D8FF8", "mlAbsF", "func_800F1214"]
+stubs = [
+  { callee = "func_8001B668", args = ["i32", "i32"], returns = "i16", value = "random" },
+  { callee = "func_8001B798", args = ["i32"], returns = "ptr", object = "Blink*" },
+]
+notes = "The handle table is replaced by Rust ownership: the adapter makes the handle calls of the original and the new blink is written into the block."
+
+[[function]]
+original = "func_808000CC_chblink"
+rust = "EyeBlink::set_target"
+inputs = [
+  { name = "blink", type = "Blink*" },
+  { name = "slot", type = "i32", range = [0.0, 1.0], special = [0, 1] },
+  { name = "target", type = "f32", range = [-2.0, 2.0], special = [0.0, 1.0] },
+  { name = "duration", type = "f32", range = [-2.0, 2.0], special = [0.0, 1.0, 0.5] },
+]
+b10 = "the speed (target - value) / duration is subnormal only for a ramp of at most about 1e-38 against values in 0..1; the game's table has ramps of 0.034 and more (DEVIATIONS 5, unreachable)"
+
+[[function]]
+original = "func_80800118_chblink"
+rust = "EyeBlink::advance"
+inputs = [
+  { name = "blink", type = "BlinkLow*" },
+  { name = "steps", type = "Steps*" },
+  { name = "repeat", type = "bool" },
+]
+allow = ["func_800DC128", "func_800DC178", "func_800DC0C0", "func_800D8FF8", "mlAbsF", "func_800F1214"]
+
+[[function]]
+original = "chblink_entrypoint_2"
+rust = "EyeBlink::update"
+inputs = [
+  { name = "handle", type = "i16", special = [1, 2] },
+]
+allow = ["func_800DC128", "func_800DC178", "func_800DC0C0", "func_800D8FF8", "mlAbsF", "func_800F1214"]
+stubs = [
+  { callee = "func_8001B798", args = ["i32"], returns = "ptr", object = "Blink*" },
+]
+notes = "K&R handle argument; the step table is the overlay's own (ROM)."
+
+[[function]]
+original = "chblink_entrypoint_3"
+rust = "EyeBlink::free"
+inputs = [
+  { name = "handle", type = "i16", special = [1, 2] },
+]
+stubs = [
+  { callee = "func_8001B754", args = ["i32"] },
+]
+
+[[function]]
+original = "chblink_entrypoint_4"
+rust = "apply_eye_blink"
+inputs = [
+  { name = "handle", type = "i16", special = [1, 2] },
+]
+allow = ["func_800F1214"]
+stubs = [
+  { callee = "func_8001B798", args = ["i32"], returns = "ptr", object = "Blink*" },
+  { callee = "func_800DF744", args = ["i32", "i32"] },
+]

@@ -4,7 +4,7 @@
 
 decomp_commit = "dd255b2831b7aa6bd8e6c6b88fedd2a8bf549462"
 definitions = 3515
-counts = { alias = 625, anonymous = 187, canonical = 341, cast_view = 19, kind_state = 7, layout = 3, local_data = 40, private = 2091, shared = 202 }
+counts = { alias = 627, anonymous = 187, canonical = 343, cast_view = 19, kind_state = 7, layout = 3, local_data = 40, private = 2087, shared = 202 }
 
 local = [
   { file = "include/bs.h", line = 6, name = "BsScriptType", kind = "enum", size = 0x4, class = "canonical", of = "StateScriptKind", module = "unknown", basis = "types.toml" },
@@ -1643,10 +1643,10 @@ local = [
   { file = "src/overlays/ch/bkcart.c", line = 41, name = "Broad51CartFlags", kind = "struct", size = 0x4, class = "alias", of = "Actor", module = "bt_game::collectibles::stop_n_swop::bk_cart", basis = "types.toml" },
   { file = "src/overlays/ch/blackeye.c", line = 22, name = "Mass46BlackeyeFlags", kind = "struct", size = 0x4, class = "cast_view", of = "Actor", at = "0x64", module = "bt_game::actors::npc::captain_blackeye", basis = "types.toml" },
   { file = "src/overlays/ch/blackeye.c", line = 39, name = "BlackeyeExpression521", kind = "struct", size = 0x74, class = "alias", of = "Actor", module = "bt_game::actors::npc::captain_blackeye", basis = "types.toml" },
-  { file = "src/overlays/ch/blink.c", line = 7, name = "BlinkStorage", kind = "struct", size = 0x2C, class = "private", module = "bt_game::actors::framework::eye_blink", basis = "no evidence that it views a shared type" },
+  { file = "src/overlays/ch/blink.c", line = 7, name = "BlinkStorage", kind = "struct", size = 0x2C, class = "canonical", of = "EyeBlink", module = "bt_game::actors::framework::eye_blink", basis = "types.toml" },
   { file = "src/overlays/ch/blink.c", line = 16, name = "BlinkStep", kind = "struct", size = 0x10, class = "private", module = "bt_game::actors::framework::eye_blink", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/ch/blink.c", line = 23, name = "BlinkSequence", kind = "struct", size = 0x20, class = "private", module = "bt_game::actors::framework::eye_blink", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/ch/blink.c", line = 30, name = "BlinkState", kind = "struct", size = 0x18, class = "private", module = "bt_game::actors::framework::eye_blink", basis = "no evidence that it views a shared type" },
+  { file = "src/overlays/ch/blink.c", line = 23, name = "BlinkSequence", kind = "struct", size = 0x20, class = "alias", of = "EyeBlink", module = "bt_game::actors::framework::eye_blink", basis = "types.toml" },
+  { file = "src/overlays/ch/blink.c", line = 30, name = "BlinkState", kind = "struct", size = 0x18, class = "alias", of = "EyeBlink", module = "bt_game::actors::framework::eye_blink", basis = "types.toml" },
   { file = "src/overlays/ch/boggy.c", line = 10, name = "BoggyMessage32", kind = "union", size = 0x4, class = "private", module = "bt_game::actors::npc::boggy", split_tu = true, basis = "no evidence that it views a shared type" },
   { file = "src/overlays/ch/boggy.c", line = 39, name = "BoggyS", kind = "struct", size = 0x80, class = "alias", of = "Actor", module = "bt_game::actors::npc::boggy", split_tu = true, basis = "types.toml" },
   { file = "src/overlays/ch/boggy.c", line = 53, name = "BoggyState", kind = "struct", size = 0x78, class = "alias", of = "Actor", module = "bt_game::actors::npc::boggy", split_tu = true, basis = "types.toml" },
@@ -3248,7 +3248,7 @@ local = [
   { file = "src/overlays/su/baddie/fade.c", line = 6, name = "FadeFlags49", kind = "struct", size = 0x78, class = "alias", of = "Actor", module = "bt_game::actors::framework::kit::fade", basis = "types.toml" },
   { file = "src/overlays/su/baddie/fade.c", line = 13, name = "FadeS", kind = "struct", size = 0x74, class = "private", module = "bt_game::actors::framework::kit::fade", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/su/baddie/find.c", line = 9, name = "ActorSearchProp", kind = "struct", size = 0xC, class = "alias", of = "CubeMarkerEntry", module = "bt_game::actors::framework::kit::find", basis = "types.toml" },
-  { file = "src/overlays/su/baddie/fx.c", line = 25, name = "FxState", kind = "struct", size = 0x8, class = "private", module = "bt_game::actors::framework::kit::audio", split_tu = true, basis = "no evidence that it views a shared type" },
+  { file = "src/overlays/su/baddie/fx.c", line = 25, name = "FxState", kind = "struct", size = 0x8, class = "canonical", of = "StunFx", module = "bt_game::actors::framework::kit::audio", split_tu = true, basis = "types.toml" },
   { file = "src/overlays/su/baddie/item.c", line = 10, name = "ShiftBf64_22_0", kind = "struct", size = 0x68, class = "alias", of = "Actor", module = "bt_game::actors::framework::kit::item_exchange", basis = "types.toml" },
   { file = "src/overlays/su/baddie/item.c", line = 16, name = "SignBf65_0", kind = "struct", size = 0x66, class = "alias", of = "Actor", module = "bt_game::actors::framework::kit::item_exchange", basis = "types.toml" },
   { file = "src/overlays/su/baddie/joy.c", line = 6, name = "BaddieJoyActorView", kind = "struct", size = 0x68, class = "alias", of = "Actor", module = "bt_game::actors::framework::kit::joy", basis = "types.toml" },

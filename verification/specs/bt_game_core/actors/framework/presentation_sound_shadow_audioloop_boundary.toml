@@ -1,0 +1,100 @@
+# The range boundary of subaddieaudioloop_entrypoint_5 and _6 (a copy of
+# presentation_sound_shadow_audioloop.toml with the sound at the origin and the
+# listener on one axis at 2999.5, 3000, 3000.5 or -3000): the squared distance
+# is exactly the squared range or a little more or less.
+#
+# Harness specification for bt_game_core::actors::framework::kit::audio, the
+# loop sounds of su/baddie/audioloop.c (wave 4a, rest presentation_sound_shadow):
+# subaddieaudioloop_entrypoint_0 to _4, _7 and _8. The sound library's calls
+# are stubs (func_800C4350 script runner, func_800C3BDC play, func_800C2FDC
+# finish, func_800C31DC pitch, func_800C3058 volume); the one-shot mode
+# function of audioquick runs for real (further overlay, its two library calls
+# are stubs). The kit's own script D_808003C0 is a place of the overlay's data:
+# each function that passes it has the `overlay_window` input (see
+# presentation_audio.toml) so that the overlay sweep leaves it out.
+#
+# _1 reads the volume from the caller's second argument register ([D]): it is
+# the input `volume`. _5 and _6 measure from func_8010D640 (real: the player's
+# position while the sense says the player is present and no cutscene runs, else
+# the camera's; the three queries are stubs with out-parameters in the frame).
+
+module = "bt_game_core::actors::framework::kit::audio"
+tu = "overlays/su/baddie/audioloop.c"
+overlay = "subaddieaudioloop"
+overlays = ["subaddieaudioquick"]
+verification = "snapshot"
+callees = "tu"
+cases = 400
+
+# An actor: the loop sound byte, the position and bit 0 of the territory word.
+[[layout]]
+name = "Actor"
+size = 0x9c
+fields = [
+  { offset = 0x0, type = "u32", name = "marker", range = [0.0, 0.0] },
+  { offset = 0x4, type = "f32", name = "x", range = [-1000.0, 1000.0] },
+  { offset = 0x8, type = "f32", name = "y", range = [-1000.0, 1000.0] },
+  { offset = 0xc, type = "f32", name = "z", range = [-1000.0, 1000.0] },
+  { offset = 0x10, type = "u32", name = "kind", range = [0.0, 0.0] },
+  { offset = 0x3c, type = "u32", name = "partner", range = [0.0, 0.0] },
+  { offset = 0x40, type = "u32", name = "link", range = [0.0, 0.0] },
+  { offset = 0x5f, type = "u8", name = "loop_sound", special = [0, 1, 7, 255] },
+  { offset = 0x70, type = "u32", name = "territory", special = [0, 1, 0xFFFFFFFE, 0xFFFFFFFF] },
+]
+
+[[layout]]
+name = "Vec3"
+size = 12
+fields = [
+  { offset = 0x0, type = "f32", name = "x", range = [0.0, 0.0] },
+  { offset = 0x4, type = "f32", name = "y", range = [0.0, 0.0] },
+  { offset = 0x8, type = "f32", name = "z", range = [0.0, 0.0] },
+]
+
+[[function]]
+original = "subaddieaudioloop_entrypoint_5"
+rust = "update_loop_sound_in_range"
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "pos", type = "Vec3*" },
+  { name = "enable", type = "bool" },
+  { name = "max_dist", type = "i32", range = [-1.0, 4000.0], special = [-1, 0, 1, 3000, 46340, 46341, 65536, 100000, -5] },
+  { name = "desc", type = "u32", range = [100.0, 60000.0], special = [100, 101, 59999] },
+  { name = "overlay_window", type = "u32", special = [0x80800000], range = [0.0, 0.0] },
+]
+allow = ["subaddieaudioquick:subaddieaudioquick_entrypoint_0", "func_8010D640", "func_8010D23C", "func_800EEB40"]
+stubs = [
+  { callee = "func_800DB9B0", returns = "i32", value = "random_bool" },
+  { callee = "func_8008FE68", args = [{ out = "f32[3]", range = [0.0, 0.0], special = [3000.0, 3000.5, 2999.5, -3000.0] }] },
+  { callee = "func_800E3980", args = [{ out = "f32[3]", range = [0.0, 0.0], special = [3000.0, 3000.5, 2999.5, -3000.0] }] },
+  { callee = "func_800C4350", args = ["u8", "ptr", "ptr"], returns = "u8", value = "random" },
+  { callee = "func_800C3BDC", args = ["u8"] },
+  { callee = "func_800C2FDC", args = ["u8"] },
+  { callee = "func_800C3418", args = ["u8", "i32"] },
+  { callee = "func_800C32C4", args = ["u8", "i32"] },
+]
+
+[[function]]
+original = "subaddieaudioloop_entrypoint_6"
+rust = "update_source_in_range"
+returns = "u8"
+inputs = [
+  { name = "sound", type = "u8", special = [0, 1, 7, 255] },
+  { name = "pos", type = "Vec3*" },
+  { name = "enable", type = "bool" },
+  { name = "max_dist", type = "i32", range = [-1.0, 4000.0], special = [-1, 0, 1, 3000, 46340, 46341, 65536, 100000, -5] },
+  { name = "desc", type = "u32", range = [100.0, 60000.0], special = [100, 101, 59999] },
+  { name = "mode_3d", type = "bool" },
+  { name = "overlay_window", type = "u32", special = [0x80800000], range = [0.0, 0.0] },
+]
+allow = ["subaddieaudioquick:subaddieaudioquick_entrypoint_0", "func_8010D640", "func_8010D23C", "func_800EEB40"]
+stubs = [
+  { callee = "func_800DB9B0", returns = "i32", value = "random_bool" },
+  { callee = "func_8008FE68", args = [{ out = "f32[3]", range = [0.0, 0.0], special = [3000.0, 3000.5, 2999.5, -3000.0] }] },
+  { callee = "func_800E3980", args = [{ out = "f32[3]", range = [0.0, 0.0], special = [3000.0, 3000.5, 2999.5, -3000.0] }] },
+  { callee = "func_800C4350", args = ["u8", "ptr", "ptr"], returns = "u8", value = "random" },
+  { callee = "func_800C3BDC", args = ["u8"] },
+  { callee = "func_800C2FDC", args = ["u8"] },
+  { callee = "func_800C3418", args = ["u8", "i32"] },
+  { callee = "func_800C32C4", args = ["u8", "i32"] },
+]

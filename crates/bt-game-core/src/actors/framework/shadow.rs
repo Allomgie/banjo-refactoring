@@ -1,11 +1,16 @@
 //! The shadow kind (`overlays/ch/bad/shad.c`): wave 4a, group 1
-//! (`presentation.md`). Filled by that unit: the kind lives in the framework,
-//! generic over the world, and `bt_game` registers its `info`. Step K0-g1 ports
+//! (`presentation.md`). The kind lives in the framework, generic over the
+//! world, and `bt_game` registers its [`info`]. Step K0-g1 ports
 //! `func_8080082C_chbadshad` ([`remove`]); step K1 ports `func_8080078C`
 //! ([`settles_this_frame`]), `func_8080086C` ([`cast_to_floor`]),
 //! `func_8080028C` ([`settle_on_floor`]), `chbadshad_entrypoint_1`
 //! ([`place_shadow`]), `chbadshad_entrypoint_4` ([`spawn_deferred`], with
-//! [`spawn`]) and `func_80800664` ([`refresh`]); the rest is later steps'.
+//! [`spawn`]) and `func_80800664` ([`refresh`]); the rest of the plan's part
+//! `sound_shadow` ports the kind's descriptor and hooks
+//! (`chbadshad_entrypoint_0`: [`info`]; `func_8080000C`: [`first_update`];
+//! `func_80800090`: [`update`]; `func_808000E0`: [`draw`]) and the two
+//! placement entries that take a bone (`chbadshad_entrypoint_2`:
+//! [`place_shadow_at_bone`]; `_3`: [`place_shadow_by_state`]).
 //!
 //! - **\[E\]** The shadow's own state is three words of its actor's local block
 //!   (`local` +0: the frame it was last placed in; +4: the flags of the floor it
@@ -14,22 +19,41 @@
 //! - **\[A\]** The deferred spawn carries the owner's marker as a word (its slot
 //!   plus one, [`marker_word`]), the scale and the position as the bit patterns
 //!   of floats ([`float_word`]).
+//! - **\[E\]** The descriptor ([`info`]) holds the kind's hooks; its data (the
+//!   ids, the model, the flags, the generic spawn hook `func_80107C2C` of
+//!   group 2) is initialised data of the overlay and the registry's, hence
+//!   ROM content that `bt_game`'s registration fills in (Q-g1-9, option a).
+//! - **\[E\]** The bound of the kind ([`ShadowKindWorld`]) is
+//!   [`ShadowWorld`] and [`ResourceWorld`]: the draw reaches the model's
+//!   resources and the renderer only, so the plan's `DrawWorld` (which
+//!   contains `ResourceWorld`) is narrowed.
+//! - **\[E\]** The skeleton's bone position (`_subaddieskeleton_entrypoint_0`)
+//!   is the other part of the plan's (`kit::skeleton`, F62) and was not on
+//!   main when this unit was ported: [`BonePositions`] stands for it in
+//!   [`place_shadow_at_bone`] and [`place_shadow_by_state`], and the
+//!   coordinator replaces the bound by the function at integration.
 
 use super::array::{Actor, ActorIndex};
 use super::deferred::{float_word, marker_word, word_float, word_marker};
 use super::floor::{floor_collision_flags, floor_placement, store_floor_hit};
-use super::kind::ActorId;
-use super::markers::{MarkerId, replace_prop_flag};
+use super::kind::{ActorId, ActorInfo};
+use super::kind::{KindFlag, kind_has};
+use super::markers::{MarkerId, replace_prop_flag, set_target_class};
+use super::model::model_of;
+use super::model_draw::draw_offset;
+use super::resources::ResourceWorld;
 use super::spawn::spawn_at_actor;
 use super::world::{
     ActorWorld, CollisionWorld, CutsceneWorld, DeferredWorld, EngineWorld, PathWorld,
     PendingFramework, SpatialWorld,
 };
-use crate::world::spatial::SurfaceFlags;
+use crate::world::scene::DrawLayer;
+use crate::world::spatial::{SurfaceFlags, TriangleHit};
 use bt_core::math::angle::yaw_and_tilt_of_vector;
 use bt_core::math::float::truncate_to_i32;
-use bt_core::math::scalar::max_f32;
+use bt_core::math::scalar::{max_f32, remap_clamped};
 use bt_core::math::vec3::Vec3;
+use bt_render::gfx::display_list::DisplayList;
 
 /// What the shadow kind reaches: the collision casts, the cutscene, the path
 /// followers, the deferred calls and the floor.
@@ -57,17 +81,34 @@ impl<W> ShadowWorld for W where
 {
 }
 
+/// What the whole kind reaches: [`ShadowWorld`] and the resources and the
+/// renderer of the draw hook.
+pub trait ShadowKindWorld: ShadowWorld + ResourceWorld {}
+
+impl<W> ShadowKindWorld for W where W: ShadowWorld + ResourceWorld {}
+
+/// The skeleton's bone position, as the shadow's bone placement asks for it
+/// (`kit::skeleton::bone_position`, F62 of the plan, owned by the part
+/// `fade_draw` of `presentation.md`, which is not on main yet; see the module's
+/// \[E\]). The original's `_subaddieskeleton_entrypoint_0`; the answer is `None`
+/// for an actor without such a bone.
+pub trait BonePositions {
+    /// The position of a bone of the actor's model in the world.
+    fn bone_position_of(&mut self, actor: ActorIndex, bone: i32) -> Option<Vec3>;
+}
+
 /// The actor id of the shadow kind.
 pub const ACTOR_ID: ActorId = ActorId(0x243);
 
 /// The state of a shadow actor in its local block.
 trait ShadowLocal {
     /// The frame the shadow was last placed in (read by the shadow's update).
-    #[allow(dead_code)]
     fn placed_frame(&self) -> i32;
     fn set_placed_frame(&mut self, frame: i32);
     fn floor_flags(&self) -> u32;
     fn set_floor_flags(&mut self, flags: u32);
+    /// The shadow's height above the floor (read by the shadow's draw).
+    fn height_above(&self) -> f32;
     fn set_height_above(&mut self, height: f32);
 }
 
@@ -88,8 +129,141 @@ impl ShadowLocal for Actor {
         self.local[4..8].copy_from_slice(&flags.to_be_bytes());
     }
 
+    fn height_above(&self) -> f32 {
+        f32::from_be_bytes(self.local[0xC..0x10].try_into().expect("four bytes"))
+    }
+
     fn set_height_above(&mut self, height: f32) {
         self.local[0xC..0x10].copy_from_slice(&height.to_be_bytes());
+    }
+}
+
+/// The descriptor of the shadow kind: its hooks (`chbadshad_entrypoint_0`
+/// hands out the original's descriptor, whose data is ROM content, see the
+/// module's \[E\]). The update removes a shadow that was not placed in the last
+/// frame ([`update`]), the alternative update (for an owner on a path)
+/// follows the path, the draw is [`draw`] and the first update
+/// [`first_update`].
+#[doc(alias = "chbadshad_entrypoint_0")]
+pub fn info<W: ShadowKindWorld>() -> ActorInfo<W> {
+    ActorInfo {
+        update: Some(update::<W>),
+        alternative_update: Some(follow_path::<W>),
+        draw: Some(draw::<W>),
+        first_update: Some(first_update::<W>),
+        ..ActorInfo::default()
+    }
+}
+
+/// The shadow's alternative update: it follows its path like any actor
+/// (`func_80105834` of the descriptor, [`PathWorld::follow_path`]).
+fn follow_path<W: PathWorld>(world: &mut W, actor: ActorIndex) {
+    world.follow_path(actor);
+}
+
+/// The shadow's first update: it is drawn with the target class 5, and with
+/// an owner (the actor of its link) its render mode is 3 for an owner whose
+/// kind has the unlit-shadow flag and 2 otherwise. A shadow without a link
+/// keeps its mode.
+///
+/// # Panics
+///
+/// If the shadow has no marker, or its owner has no kind.
+#[doc(alias = "func_8080000C_chbadshad")]
+pub fn first_update<W: ActorWorld>(world: &mut W, shadow: ActorIndex) {
+    set_target_class(world.framework_mut(), shadow, DrawLayer(5));
+    let Some(link) = world.actors().get(shadow).link else {
+        return;
+    };
+    let owner = world.actors().of_marker(world.markers(), link);
+    let mode = if kind_has(world, owner, KindFlag::UNLIT_SHADOW) {
+        3
+    } else {
+        2
+    };
+    world
+        .actors_mut()
+        .get_mut(shadow)
+        .presentation
+        .set_render_mode(mode);
+}
+
+/// The shadow's update: a shadow that is not marked for deletion and was not
+/// placed in the last frame or the one before ([`place_shadow`] stamps it)
+/// is removed ([`remove`]).
+///
+/// # Panics
+///
+/// As [`remove`].
+#[doc(alias = "func_80800090_chbadshad")]
+pub fn update<W: ActorWorld + EngineWorld>(world: &mut W, shadow: ActorIndex) {
+    let this = world.actors().get(shadow);
+    let (pending, placed) = (this.lifecycle.pending_delete(), this.placed_frame());
+    if !pending && placed < world.frame_counter().frames().wrapping_sub(1) {
+        remove(world, shadow);
+    }
+}
+
+/// Draws the shadow's model: nothing for a shadow marked for deletion; else
+/// the owner's alpha is the draw's (with an owner), the scale is half for an
+/// owner that keeps the shadow's size and otherwise shrinks with the height
+/// above the floor (0.53 at the floor to 0.18 at 800), and the model of the
+/// shadow's marker is drawn flat with the distance fade on and a draw
+/// distance of 4000. The draw's result is stored as the drawn-this-frame
+/// flag. In render mode 3 the model is drawn without the draw offset.
+///
+/// # Panics
+///
+/// If the shadow has no marker, and as [`model_of`].
+#[doc(alias = "func_808000E0_chbadshad")]
+pub fn draw<W: ShadowKindWorld>(world: &mut W, shadow: ActorIndex, list: &mut DisplayList) {
+    let this = world.actors().get(shadow);
+    if this.lifecycle.pending_delete() {
+        return;
+    }
+    let (mut scale, link, height) = (this.scale, this.link, this.height_above());
+    let owner = link.map(|link| world.actors().of_marker(world.markers(), link));
+    if let Some(owner) = owner {
+        let alpha = world.actors().get(owner).alpha();
+        world.set_env_alpha(i32::from(alpha));
+    }
+    let keeps_size =
+        owner.is_some_and(|owner| world.actors().get(owner).behaviour.shadow_keeps_size());
+    scale = drawn_scale(scale, keeps_size, height);
+    world.set_distance_fade(true);
+    world.set_draw_distance(4000.0);
+    let this = world.actors().get(shadow);
+    let (mode, position, rotation) = (
+        this.presentation.shadow_mode(),
+        this.position,
+        this.rotation,
+    );
+    let marker = this.marker;
+    world.set_render_mode(mode);
+    let marker = marker.expect("the shadow has a marker");
+    let drawn = if mode == 3 {
+        let model = model_of(world, marker);
+        world.draw_model(list, &position, &rotation, scale, None, model)
+    } else {
+        let offset = draw_offset(world.framework_mut(), scale);
+        let model = model_of(world, marker);
+        world.draw_model(list, &position, &rotation, scale, Some(offset), model)
+    };
+    world
+        .actors_mut()
+        .get_mut(shadow)
+        .activity
+        .set_drawn_this_frame(drawn);
+}
+
+/// The scale the shadow is drawn at: half for an owner that keeps the
+/// shadow's size, else shrinking with the height above the floor (0.53 at the
+/// floor to 0.18 at 800 and above).
+fn drawn_scale(scale: f32, keeps_size: bool, height: f32) -> f32 {
+    if keeps_size {
+        scale * 0.5
+    } else {
+        scale * remap_clamped(height, 0.0, 800.0, 0.53, 0.18)
     }
 }
 
@@ -161,18 +335,11 @@ pub fn cast_to_floor<W: ShadowWorld>(
     position: &Vec3,
 ) -> Option<f32> {
     let saved = replace_prop_flag(world, owner, false);
-    let mut start = *position;
-    let mut end = *position;
-    start.y += 80.0;
-    end.y -= 100.0;
     let filter = SurfaceFlags(world.actors().get(shadow).collision_filter);
-    let mut normal = Vec3::ZERO;
-    let mut hit = world.segment_hit(&start, &mut end, &mut normal, filter);
-    if hit.is_none() {
-        end.y = position.y - 2000.0;
-        hit = world.segment_hit(&start, &mut end, &mut normal, filter);
-    }
-    let Some(hit) = hit else {
+    let cast = cast_down(position, |from, to, normal| {
+        world.segment_hit(from, to, normal, filter)
+    });
+    let Some((hit, end, normal)) = cast else {
         world.actors_mut().get_mut(shadow).set_floor_flags(0);
         replace_prop_flag(world, owner, saved);
         return None;
@@ -185,8 +352,8 @@ pub fn cast_to_floor<W: ShadowWorld>(
     let height = max_f32(0.0, position.y - this.position.y);
     let split = yaw_and_tilt_of_vector(&normal).unwrap_or_default();
     this.set_rotation(&Vec3 {
-        x: split.yaw,
-        y: split.tilt,
+        x: split.tilt,
+        y: split.yaw,
         z: 0.0,
     });
     if world.actors().get(owner).floor.is_some() {
@@ -194,6 +361,26 @@ pub fn cast_to_floor<W: ShadowWorld>(
         store_floor_hit(world, owner, &normal, &shadow_position, flags);
     }
     Some(height)
+}
+
+/// The shadow's two casts: down from 80 above the position to 100 below it,
+/// and, after a miss, again to 2000 below it. Returns the hit with the hit
+/// point and the normal.
+fn cast_down(
+    position: &Vec3,
+    mut cast: impl FnMut(&Vec3, &mut Vec3, &mut Vec3) -> Option<TriangleHit>,
+) -> Option<(TriangleHit, Vec3, Vec3)> {
+    let mut start = *position;
+    let mut end = *position;
+    start.y += 80.0;
+    end.y -= 100.0;
+    let mut normal = Vec3::ZERO;
+    let mut hit = cast(&start, &mut end, &mut normal);
+    if hit.is_none() {
+        end.y = position.y - 2000.0;
+        hit = cast(&start, &mut end, &mut normal);
+    }
+    hit.map(|hit| (hit, end, normal))
 }
 
 /// Puts the shadow under its owner and returns the height above the floor:
@@ -232,8 +419,8 @@ pub fn settle_on_floor<W: ShadowWorld>(
         world.actors_mut().get_mut(shadow).position = *target;
         return 0.0;
     }
-    let owner_has_floor = world.actors().get(owner).floor.is_some();
-    let placed = if owner_has_floor && world.path_focus(owner) == 0 {
+    let this = world.actors().get(owner);
+    let placed = if this.floor.is_some() && this.activity.path_follower().is_none() {
         floor_placement(world.framework(), owner, target)
     } else {
         None
@@ -391,4 +578,144 @@ pub fn spawn<W: ShadowWorld>(world: &mut W, owner: MarkerId, scale: f32, positio
     this.scale = scale;
     this.link = owner_marker;
     this.set_placed_frame(frame);
+}
+
+/// Places the owner's shadow under a bone of the owner's model: the bone's
+/// position is where the shadow is placed ([`place_shadow`], with the
+/// scale), and the position returned is the shadow's own if the owner has a
+/// shadow after the placement, else the bone's. `None` for an owner without
+/// that bone, which gets no shadow.
+///
+/// # Panics
+///
+/// As [`place_shadow`].
+#[doc(alias = "chbadshad_entrypoint_2")]
+pub fn place_shadow_at_bone<W: ShadowWorld + BonePositions>(
+    world: &mut W,
+    owner: ActorIndex,
+    bone: i32,
+    scale: f32,
+) -> Option<Vec3> {
+    let mut position = world.bone_position_of(owner, bone)?;
+    place_shadow(world, owner, &position, scale);
+    if let Some(link) = world.actors().get(owner).link {
+        let shadow = world.actors().of_marker(world.markers(), link);
+        position = world.actors().get(shadow).position;
+    }
+    Some(position)
+}
+
+/// Places the owner's shadow under a bone while the owner's state number is
+/// one of a list ([`place_shadow_at_bone`]), else at the position given
+/// ([`place_shadow`]). The original's list ends at -1: the slice ends there
+/// too (a -1 inside it ends the list).
+///
+/// # Panics
+///
+/// As [`place_shadow`].
+#[doc(alias = "chbadshad_entrypoint_3")]
+pub fn place_shadow_by_state<W: ShadowWorld + BonePositions>(
+    world: &mut W,
+    owner: ActorIndex,
+    position: &Vec3,
+    bone: i32,
+    scale: f32,
+    bone_states: &[i16],
+) {
+    let state = world.actors().get(owner).territory.kind_state() as i32;
+    for &listed in bone_states.iter().take_while(|&&listed| listed != -1) {
+        if state == i32::from(listed) {
+            place_shadow_at_bone(world, owner, bone, scale);
+            return;
+        }
+    }
+    place_shadow(world, owner, position, scale);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::world::spatial::CollisionTriangle;
+
+    fn hit(flags: u32) -> TriangleHit {
+        TriangleHit {
+            index: 0,
+            triangle: CollisionTriangle {
+                flags: SurfaceFlags(flags),
+                ..CollisionTriangle::default()
+            },
+        }
+    }
+
+    /// The casts a call makes: from, the end y it was given, and the answer.
+    fn casts(answers: &[Option<u32>], position: &Vec3) -> (Option<u32>, Vec<(f32, f32)>) {
+        let mut log = Vec::new();
+        let mut answers = answers.iter();
+        let found = cast_down(position, |from, to, normal| {
+            log.push((from.y, to.y));
+            let answer = *answers.next().expect("no more casts than answers");
+            answer.map(|flags| {
+                to.y -= 7.0;
+                normal.y = 1.0;
+                hit(flags)
+            })
+        });
+        (found.map(|(hit, _, _)| hit.triangle.flags.0), log)
+    }
+
+    #[test]
+    fn the_cast_goes_from_80_above_to_100_below() {
+        let position = Vec3 {
+            x: 1.0,
+            y: 500.0,
+            z: 2.0,
+        };
+        let (found, log) = casts(&[Some(5)], &position);
+        assert_eq!(found, Some(5));
+        assert_eq!(log, vec![(580.0, 400.0)]);
+    }
+
+    #[test]
+    fn a_miss_casts_again_to_2000_below() {
+        let position = Vec3 {
+            x: 1.0,
+            y: 500.0,
+            z: 2.0,
+        };
+        let (found, log) = casts(&[None, Some(9)], &position);
+        assert_eq!(found, Some(9));
+        assert_eq!(log, vec![(580.0, 400.0), (580.0, -1500.0)]);
+        let (found, log) = casts(&[None, None], &position);
+        assert_eq!(found, None);
+        assert_eq!(log.len(), 2);
+    }
+
+    #[test]
+    fn the_second_cast_hit_point_and_normal_are_returned() {
+        let position = Vec3::ZERO;
+        let mut calls = 0;
+        let found = cast_down(&position, |_, to, normal| {
+            calls += 1;
+            if calls == 1 {
+                return None;
+            }
+            to.x = 3.0;
+            normal.z = 0.5;
+            Some(hit(1))
+        });
+        let (_, end, normal) = found.expect("the second cast hits");
+        assert_eq!((end.x, end.y, normal.z), (3.0, -2000.0, 0.5));
+    }
+
+    #[test]
+    fn the_drawn_scale_shrinks_with_the_height() {
+        assert_eq!(drawn_scale(2.0, true, 0.0), 1.0);
+        assert_eq!(drawn_scale(2.0, true, 1000.0), 1.0);
+        assert_eq!(drawn_scale(1.0, false, 0.0), 0.53);
+        assert_eq!(drawn_scale(1.0, false, 800.0), 0.18);
+        assert_eq!(drawn_scale(1.0, false, 5000.0), 0.18);
+        assert_eq!(drawn_scale(1.0, false, -50.0), 0.53);
+        let middle = drawn_scale(1.0, false, 400.0);
+        assert!(middle < 0.53 && middle > 0.18);
+    }
 }

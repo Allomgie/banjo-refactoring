@@ -21094,3 +21094,49 @@ origin = []
 source = "decomp"
 confidence = "medium"
 summary = "The mask of triangle flags a vertical cast of su/baddie/3d.c ignores: GROUND (0x20020, entry point 0) and SURFACE (0x1F00, entry point 1)."
+
+# Wave 4a, rest presentation_sound_shadow (w11): the eye blink, the stun
+# effect's state and the blink's tables. Sizes are the original's blocks.
+
+[[type]]
+name = "EyeBlink"
+module = "bt_game::actors::framework::eye_blink"
+kind = "struct"
+size = 0x2C
+origin = ["src/overlays/ch/blink.c:BlinkStorage"]
+aliases = ["src/overlays/ch/blink.c:BlinkSequence", "src/overlays/ch/blink.c:BlinkState"]
+source = "decomp"
+confidence = "medium"
+summary = "A character's eye blink (the heap block of chblink_entrypoint_1): two eyelid values, their targets and speeds, the step timer and index, the eye set and a raw mode word; the word at +0x20 is never touched. The handle is replaced by ownership."
+
+[[type]]
+name = "BlinkTables"
+module = "bt_game::actors::framework::eye_blink"
+kind = "struct"
+size = "unknown"
+origin = []
+globals = ["src/overlays/ch/blink.c:D_80800430_chblink", "src/overlays/ch/blink.c:D_80800580_chblink"]
+source = "decomp"
+confidence = "medium"
+summary = "The blink's two overlay tables (ROM content): the 21 timed steps (the last an end marker) and the four eye sets, loaded by the world."
+
+[[type]]
+name = "EyeSet"
+module = "bt_game::actors::framework::eye_blink"
+kind = "struct"
+size = 0xC
+origin = []
+globals = ["src/overlays/ch/blink.c:D_80800580_chblink"]
+source = "decomp"
+confidence = "medium"
+summary = "A row of the blink's eye sets: the model part of each eye (-1 for none) and the number of texture frames."
+
+[[type]]
+name = "StunFx"
+module = "bt_game::actors::framework::kit::stun_fx"
+kind = "struct"
+size = 8
+origin = ["src/overlays/su/baddie/fx.c:FxState"]
+source = "decomp"
+confidence = "medium"
+summary = "One actor's stun effect: the two rings' angles (15-bit fields), the two-bit count of whether the actor is a user of the shared sound, and the two bob phases (8.8 fixed point)."
