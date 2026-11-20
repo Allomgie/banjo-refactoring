@@ -6,8 +6,11 @@
 //! [`acquire_animation`]; `func_80104328`, [`release_animation`]) and the
 //! release of a handle (`func_801042D8`, [`release_controller`]), and the two
 //! helpers the plan adds ([`with_controller`], F10, and [`update_animation`],
-//! F11, the manager's per-frame call). The set-up and the freeing of the pool
-//! (`func_80104170`, `func_801041A0`) belong to the rest of the plan.
+//! F11, the manager's per-frame call). The rest step ports the set-up and the
+//! freeing of the pool ([`ActorAnimations::init`], `func_80104170`;
+//! [`ActorAnimations::free`], `func_801041A0`); `func_801041C8` (the pool's
+//! defragmentation) is dropped (D-20: the heap is Rust ownership, nothing
+//! moves).
 //!
 //! - **\[E\]** The original's pool is a free list of controllers (the
 //!   global `D_80136E70`); an actor holds the index of its slot
@@ -50,6 +53,9 @@ impl<W: AnimationEvaluator> Default for ActorAnimations<W> {
     }
 }
 
+/// The slots the pool starts with (`func_80104170`).
+const INITIAL_ROOM: i32 = 0x20;
+
 /// The stop of a handle beyond the pool.
 ///
 /// # Panics
@@ -65,6 +71,30 @@ fn check_in_pool(id: AnimationId, slots: usize) {
 }
 
 impl<W: AnimationEvaluator> ActorAnimations<W> {
+    /// Makes the pool, with room for 0x20 controllers; the free chain starts
+    /// at the first slot. A pool that exists is replaced (the original
+    /// overwrites its pointer and leaves the old block). The original gives
+    /// the pool the size of one controller (`func_8008B4F4`, not called
+    /// here: the pool's slots are `Option<AnimationController>`).
+    #[doc(alias = "func_80104170")]
+    pub fn init(&mut self) {
+        self.pool = Some(FreeListPool::new(INITIAL_ROOM));
+    }
+
+    /// Frees the pool: the pool is `None` again (the original's NULL
+    /// pointer). The controllers of the slots in use are dropped without
+    /// giving their pose slots back to the pose cache, as the original does
+    /// (it frees the block, not the controllers); a pool that does not exist
+    /// stays as it is (the original's `freelist_free` is then called with a
+    /// NULL pointer, a case the manager does not produce: it frees what it
+    /// made).
+    #[doc(alias = "func_801041A0")]
+    pub fn free(&mut self) {
+        if let Some(pool) = self.pool.take() {
+            pool.free();
+        }
+    }
+
     /// The controller of an id; `None` for no id (the handle 0) and for a
     /// slot that holds no controller.
     ///
@@ -199,11 +229,28 @@ pub fn acquire_animation<W>(world: &mut W, actor: ActorIndex)
 where
     W: AnimationWorld + EngineWorld,
 {
+    let id = acquire_controller(world);
+    world.actors_mut().get_mut(actor).animation = Some(id);
+}
+
+/// Takes a slot of the pool and sets a new controller up in it, with the
+/// world's pose cache and animation settings (what `func_80104268` does for
+/// both of its callers: the actor's acquisition and the shared animations').
+/// Returns the slot's id.
+///
+/// # Panics
+///
+/// If the pool does not exist ([`ActorAnimations::acquire`]).
+#[doc(alias = "func_80104268")]
+pub(crate) fn acquire_controller<W>(world: &mut W) -> AnimationId
+where
+    W: AnimationWorld + EngineWorld,
+{
     let settings = *world.animation_settings();
     let mut cache = std::mem::take(world.pose_cache_mut());
     let id = world.animations_mut().acquire(&mut cache, &settings);
     *world.pose_cache_mut() = cache;
-    world.actors_mut().get_mut(actor).animation = Some(id);
+    id
 }
 
 /// Releases the controller of a handle: gives its pose slots back, puts its
@@ -374,5 +421,44 @@ mod tests {
             pool: Some(FreeListPool::new(3)),
         };
         let _ = animations.get(AnimationId::from_raw(9));
+    }
+
+    #[test]
+    fn init_makes_a_pool_of_thirty_three_slots_chained_in_order() {
+        let mut animations = ActorAnimations::<NoWorld>::default();
+        animations.init();
+        let pool = animations.pool.as_ref().expect("the pool exists");
+        assert_eq!(pool.slots.len(), 0x21);
+        assert_eq!(pool.slots[0].next_free, 1);
+        assert_eq!(pool.slots[1].next_free, 2);
+        assert_eq!(pool.slots[0x20].next_free, 0);
+        assert!(pool.slots.iter().skip(1).all(|slot| slot.value.is_none()));
+    }
+
+    #[test]
+    fn init_replaces_a_pool_that_exists() {
+        let mut animations = ActorAnimations::<NoWorld> {
+            pool: Some(FreeListPool::new(3)),
+        };
+        animations.init();
+        assert_eq!(animations.pool.as_ref().unwrap().slots.len(), 0x21);
+    }
+
+    #[test]
+    fn free_leaves_no_pool_and_drops_the_controllers_without_releasing_them() {
+        use bt_render::animation::pose_cache::PoseCache;
+        let mut animations = ActorAnimations::<NoWorld>::default();
+        animations.init();
+        let mut cache = PoseCache::new();
+        let settings = AnimationSettings::new(0);
+        let id = animations.acquire(&mut cache, &settings);
+        assert!(animations.get(Some(id)).is_some());
+        let cache_before = cache.clone();
+        animations.free();
+        assert!(animations.pool.is_none());
+        assert_eq!(cache, cache_before, "the pose slots are not given back");
+        // A second free of no pool is a no-op.
+        animations.free();
+        assert!(animations.pool.is_none());
     }
 }

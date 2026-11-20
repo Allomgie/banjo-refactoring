@@ -4,8 +4,21 @@
 //! [`Actor::freeze_animation`]); step K1 ports the table-driven start
 //! (`func_80102394`, `func_80101BE0`, `func_80101F64`, `func_80101FDC`,
 //! `func_80102424`) and one reader of the actor's controller
-//! (`func_80101E14`). The other readers and setters of the actor's controller
-//! belong to the plan's rest.
+//! (`func_80101E14`). The rest step ports the other readers and setters of
+//! the actor's controller (F21 to F34), the three readers of a table entry
+//! (F18 to F20), the chance-gated play (F17) and the speed-driven duration
+//! (F27); the vertex pose outside the draw (F36) is in
+//! [`posing`](super::posing).
+//!
+//! - **\[E\]** The functions of F21 to F34 are free functions over the world
+//!   and the actor's index: the controller is not a part of the actor, and a
+//!   method would need the pool as a parameter at every call of wave 5. An
+//!   actor without a controller gives the default of the reader (0, 0.0,
+//!   false) and is left as it is by a setter.
+//! - **\[E\]** `func_80101D4C` and `func_80101D7C` differ in one constant and
+//!   are merged into [`set_playback_type`]; `func_80102078` and
+//!   `func_801020A8` stay two functions ([`set_transition_duration`],
+//!   [`set_default_transition_duration`]).
 //!
 //! - **\[A\]** The entry of the kind's table is read with the whole index
 //!   (the index is a `u32`, the original reads `table + index * 8`); an
@@ -20,9 +33,12 @@ use crate::actors::framework::array::{Actor, ActorIndex};
 use crate::actors::framework::kind::{AnimationTableRef, actor_info};
 use crate::actors::framework::messages::{Message, ReplyRef, send_message};
 use crate::actors::framework::world::{ActorWorld, AnimationWorld, EngineWorld};
+use crate::subsystems::cheats::{Cheat, CheatWorld};
 use bt_core::math::rng::Rng;
 use bt_render::animation::AnimationEvaluator;
-use bt_render::animation::controller::{AnimationController, Direction, PlaybackType};
+use bt_render::animation::controller::{
+    AnimationController, DEFAULT_TRANSITION_SECONDS, Direction, PlaybackType,
+};
 
 impl Actor {
     /// Freezes the actor's animation (`true`: the update does not run it) or
@@ -353,6 +369,242 @@ pub fn has_passed<W: AnimationWorld>(world: &W, actor: ActorIndex, time: f32) ->
         .is_some_and(|controller| controller.has_passed(time))
 }
 
+/// The actor's controller, to read.
+fn controller_ref<W: AnimationWorld>(
+    world: &W,
+    actor: ActorIndex,
+) -> Option<&AnimationController<W>> {
+    world.animations().of_actor(world.actors().get(actor))
+}
+
+/// Sets the duration of the actor's controller; an actor without one is left
+/// as it is.
+#[doc(alias = "func_80101CDC")]
+pub fn set_duration<W: AnimationWorld>(world: &mut W, actor: ActorIndex, duration: f32) {
+    if let Some(controller) = controller_of(world, actor) {
+        controller.set_duration(duration);
+    }
+}
+
+/// The duration of the actor's controller; 0.0 without one.
+#[doc(alias = "func_80101D0C")]
+pub fn duration<W: AnimationWorld>(world: &W, actor: ActorIndex) -> f32 {
+    controller_ref(world, actor).map_or(0.0, |controller| controller.duration())
+}
+
+/// Sets the playback type of the actor's controller. The original has one
+/// function for [`PlaybackType::Once`] (`func_80101D4C`) and one for
+/// [`PlaybackType::Loop`] (`func_80101D7C`).
+#[doc(alias = "func_80101D4C")]
+#[doc(alias = "func_80101D7C")]
+pub fn set_playback_type<W: AnimationWorld>(
+    world: &mut W,
+    actor: ActorIndex,
+    playback: PlaybackType,
+) {
+    if let Some(controller) = controller_of(world, actor) {
+        controller.set_playback_type(playback);
+    }
+}
+
+/// Sets whether the actor's controller loops its animation. The original
+/// keeps the lowest bit of its `s32` parameter; its one caller passes 0 (O5).
+#[doc(alias = "func_80101DAC")]
+pub fn set_looping<W: AnimationWorld>(world: &mut W, actor: ActorIndex, looping: bool) {
+    if let Some(controller) = controller_of(world, actor) {
+        controller.set_looping(looping);
+    }
+}
+
+/// Whether the actor's controller has stopped
+/// ([`AnimationController::is_stopped`]); false without one.
+#[doc(alias = "func_80101DDC")]
+pub fn is_stopped<W: AnimationWorld>(world: &W, actor: ActorIndex) -> bool {
+    controller_ref(world, actor).is_some_and(|controller| controller.is_stopped())
+}
+
+/// The first of `times` the actor's controller has passed
+/// ([`has_passed`]), as its place in the slice; `None` if it has passed none
+/// (and for an empty slice). The original walks a list that ends at -1.0 and
+/// returns the place plus one, 0 for none; the slice is the part before the
+/// terminator (the adapter maps the result to the original's).
+#[doc(alias = "func_80101E4C")]
+pub fn first_passed<W: AnimationWorld>(
+    world: &W,
+    actor: ActorIndex,
+    times: &[f32],
+) -> Option<usize> {
+    times
+        .iter()
+        .position(|&time| has_passed(world, actor, time))
+}
+
+/// Sets the animation timer of the actor's controller and then its timer, to
+/// the same value ([`AnimationController::set_animation_timer`],
+/// [`AnimationController::set_timer`]).
+#[doc(alias = "func_80101EE4")]
+pub fn set_timer<W: AnimationWorld>(world: &mut W, actor: ActorIndex, timer: f32) {
+    if let Some(controller) = controller_of(world, actor) {
+        controller.set_animation_timer(timer);
+        controller.set_timer(timer);
+    }
+}
+
+/// The animation timer of the actor's controller; 0.0 without one.
+#[doc(alias = "func_80101F24")]
+pub fn timer<W: AnimationWorld>(world: &W, actor: ActorIndex) -> f32 {
+    controller_ref(world, actor).map_or(0.0, |controller| controller.animation_timer())
+}
+
+/// The duration of entry `index` of the kind's table; 0.0 for a kind without a
+/// table.
+///
+/// # Panics
+///
+/// If the index lies beyond the table.
+#[doc(alias = "func_8010203C")]
+pub fn entry_duration<W: AnimationWorld>(
+    world: &mut W,
+    actor: ActorIndex,
+    index: AnimationIndex,
+) -> f32 {
+    animation_table_of(world, actor).map_or(0.0, |table| entry_of(world, table, index).duration)
+}
+
+/// Sets the duration of the smooth transition into the actor's animation.
+#[doc(alias = "func_80102078")]
+pub fn set_transition_duration<W: AnimationWorld>(world: &mut W, actor: ActorIndex, seconds: f32) {
+    if let Some(controller) = controller_of(world, actor) {
+        controller.set_transition_duration(seconds);
+    }
+}
+
+/// Sets the duration of the smooth transition to the default of a new
+/// controller ([`DEFAULT_TRANSITION_SECONDS`]).
+#[doc(alias = "func_801020A8")]
+pub fn set_default_transition_duration<W: AnimationWorld>(world: &mut W, actor: ActorIndex) {
+    set_transition_duration(world, actor, DEFAULT_TRANSITION_SECONDS);
+}
+
+/// Turns the smooth transition of the actor's controller on or off. The
+/// original tests its parameter against 1; every caller passes 0 (O5).
+#[doc(alias = "func_801020DC")]
+pub fn set_smooth_transition<W: AnimationWorld>(world: &mut W, actor: ActorIndex, smooth: bool) {
+    if let Some(controller) = controller_of(world, actor) {
+        controller.set_smooth_transition(smooth);
+    }
+}
+
+/// Plays entry `animation` ([`play_animation`]) if the frame counter masked
+/// with `frame_mask` is `frame_value` and a random draw of probability
+/// `chance` succeeds (the draw is made only when the frame test passes).
+/// `None` (the original's -1) plays nothing but still counts as played.
+/// Returns whether the two tests passed.
+///
+/// # Panics
+///
+/// As [`play_animation`].
+#[doc(alias = "func_80102128")]
+pub fn play_animation_randomly<W>(
+    world: &mut W,
+    actor: ActorIndex,
+    frame_mask: i32,
+    frame_value: i32,
+    chance: f32,
+    animation: Option<AnimationIndex>,
+) -> bool
+where
+    W: AnimationWorld + EngineWorld,
+{
+    if world.frame_counter().masked(frame_mask) != frame_value || !world.rng_mut().chance(chance) {
+        return false;
+    }
+    if let Some(index) = animation {
+        play_animation(world, actor, index);
+    }
+    true
+}
+
+/// Whether entry `index` of the kind's table has an animation (the kind has a
+/// table and the entry's animation is not 0).
+///
+/// # Panics
+///
+/// If the index lies beyond the table.
+#[doc(alias = "func_801021BC")]
+pub fn has_animation_entry<W: AnimationWorld>(
+    world: &mut W,
+    actor: ActorIndex,
+    index: AnimationIndex,
+) -> bool {
+    animation_table_of(world, actor)
+        .is_some_and(|table| entry_of(world, table, index).animation != 0)
+}
+
+/// The id of the animation the actor's controller plays
+/// ([`AnimationController::animation_id`]); 0 without a controller.
+#[doc(alias = "func_801022E4")]
+pub fn animation_id<W: AnimationWorld>(world: &W, actor: ActorIndex) -> i32 {
+    controller_ref(world, actor).map_or(0, |controller| controller.animation_id())
+}
+
+/// Whether the animation timer of the actor's controller is between `start`
+/// and `end`, both ends included; false without a controller.
+#[doc(alias = "func_80102320")]
+pub fn timer_within<W: AnimationWorld>(world: &W, actor: ActorIndex, start: f32, end: f32) -> bool {
+    controller_ref(world, actor).is_some_and(|controller| {
+        let timer = controller.animation_timer();
+        start <= timer && timer <= end
+    })
+}
+
+/// The flags of entry `index` of the kind's table; none (0) for a kind
+/// without a table.
+///
+/// # Panics
+///
+/// If the index lies beyond the table.
+#[doc(alias = "func_801023E4")]
+pub fn entry_flags<W: AnimationWorld>(
+    world: &mut W,
+    actor: ActorIndex,
+    index: AnimationIndex,
+) -> AnimationEntryFlags {
+    animation_table_of(world, actor).map_or(AnimationEntryFlags(0), |table| {
+        entry_of(world, table, index).flags
+    })
+}
+
+/// Sets the duration of the actor's animation from a speed: below 100 the
+/// base, from 100 on the base plus the slope times the excess; at least the
+/// minimum. With cheat 8 on, the speed counts one and a half times.
+#[doc(alias = "func_801026CC")]
+pub fn set_duration_by_speed<W>(
+    world: &mut W,
+    actor: ActorIndex,
+    duration: SpeedDuration,
+    speed: f32,
+) where
+    W: AnimationWorld + CheatWorld,
+{
+    let speed = if world.cheat_active(Cheat(8)) {
+        speed * 1.5
+    } else {
+        speed
+    };
+    let seconds = if speed < 100.0 {
+        duration.base
+    } else {
+        (speed - 100.0) * duration.per_unit + duration.base
+    };
+    let seconds = if seconds < duration.minimum {
+        duration.minimum
+    } else {
+        seconds
+    };
+    set_duration(world, actor, seconds);
+}
+
 #[cfg(test)]
 mod playback_tests {
     use super::*;
@@ -407,5 +659,310 @@ mod freeze_tests {
         assert_eq!(actor.behaviour.0, 1 << 27);
         actor.freeze_animation(true);
         assert_eq!(actor.behaviour.0, 0);
+    }
+}
+
+#[cfg(test)]
+mod rest_tests {
+    use super::*;
+    use crate::actors::framework::animation::ActorAnimations;
+    use crate::actors::framework::animation::pool::acquire_animation;
+    use crate::actors::framework::array::Actors;
+    use crate::actors::framework::kind::{ActorInfo, KindRef};
+    use crate::actors::framework::world::Framework;
+    use bt_assets::anim::AnimationSettings;
+    use bt_core::time::{FrameCounter, FrameTime};
+    use bt_render::animation::pose_cache::PoseCache;
+    use bt_render::animation::{PoseBuffers, PoseHandle};
+
+    /// A world with one actor and the pool of controllers, whose pose buffers
+    /// and animation assets are never asked for.
+    struct World {
+        framework: Framework,
+        animations: ActorAnimations<Self>,
+        cache: PoseCache,
+        settings: AnimationSettings,
+        rng: Rng,
+        counter: FrameCounter,
+        cheat: bool,
+        cheats_asked: Vec<i32>,
+    }
+
+    impl World {
+        fn new() -> World {
+            let mut animations = ActorAnimations::default();
+            animations.init();
+            World {
+                framework: Framework {
+                    actors: Actors::from_actors(vec![Default::default()]),
+                    ..Framework::default()
+                },
+                animations,
+                cache: PoseCache::new(),
+                settings: AnimationSettings::new(0),
+                rng: Rng::default(),
+                counter: FrameCounter::from_frames(0),
+                cheat: false,
+                cheats_asked: Vec::new(),
+            }
+        }
+    }
+
+    impl ActorWorld for World {
+        unreached_actor_world!("the unit-test world of the animation rest");
+        fn framework(&self) -> &Framework {
+            &self.framework
+        }
+        fn framework_mut(&mut self) -> &mut Framework {
+            &mut self.framework
+        }
+        fn kind_info(&mut self, _: KindRef) -> &ActorInfo<Self> {
+            unreachable!("the animation rest's tests ask no kind")
+        }
+    }
+
+    impl EngineWorld for World {
+        fn actor_lighting(&self) -> &bt_render::model::actor_lighting::ActorLighting {
+            unreachable!("nothing is lit")
+        }
+        fn actor_lighting_mut(&mut self) -> &mut bt_render::model::actor_lighting::ActorLighting {
+            unreachable!("nothing is lit")
+        }
+        fn rng_mut(&mut self) -> &mut Rng {
+            &mut self.rng
+        }
+        fn timed_calls_mut(&mut self) -> &mut bt_core::time::TimedQueue<Self> {
+            unreachable!("no timed calls")
+        }
+        fn frame_time(&self) -> &FrameTime {
+            unreachable!("no frame time")
+        }
+        fn frame_counter(&self) -> &FrameCounter {
+            &self.counter
+        }
+        fn matrix_stack_mut(&mut self) -> &mut bt_core::math::matrix_stack::MatrixStack {
+            unreachable!("no matrix stack")
+        }
+        fn pose_cache_mut(&mut self) -> &mut PoseCache {
+            &mut self.cache
+        }
+        fn animation_settings(&self) -> &AnimationSettings {
+            &self.settings
+        }
+        fn model_points(
+            &self,
+            _: bt_render::model::settings::ModelPointsHandle,
+        ) -> &bt_render::model::points::ModelPoints {
+            unreachable!("no point buffers")
+        }
+        fn add_model_points(
+            &mut self,
+            _: bt_render::model::points::ModelPoints,
+        ) -> bt_render::model::settings::ModelPointsHandle {
+            unreachable!("no point buffers")
+        }
+        fn remove_model_points(
+            &mut self,
+            _: bt_render::model::settings::ModelPointsHandle,
+        ) -> bt_render::model::points::ModelPoints {
+            unreachable!("no point buffers")
+        }
+        unreached_engine_input!("the unit-test world of the animation rest");
+    }
+
+    impl PoseBuffers for World {
+        type Buffer = ();
+        fn allocate_pose(&mut self) -> PoseHandle {
+            unreachable!("never asked")
+        }
+        fn release_pose(&mut self, _: PoseHandle) {
+            unreachable!("never asked")
+        }
+        fn pose_buffer(&mut self, _: PoseHandle) -> Self::Buffer {
+            unreachable!("never asked")
+        }
+        fn reset_pose_to_identity(&mut self, _: Self::Buffer) {
+            unreachable!("never asked")
+        }
+        fn blend_poses(&mut self, _: Self::Buffer, _: Self::Buffer, _: Self::Buffer, _: f32) {
+            unreachable!("never asked")
+        }
+    }
+
+    impl AnimationEvaluator for World {
+        type Asset = ();
+        fn animation_asset(&mut self, _: i16) -> Self::Asset {
+            unreachable!("never asked")
+        }
+        fn evaluate_animation(&mut self, _: Self::Asset, _: f32, _: bool, _: Self::Buffer) {
+            unreachable!("never asked")
+        }
+    }
+
+    impl AnimationWorld for World {
+        fn animations(&self) -> &ActorAnimations<Self> {
+            &self.animations
+        }
+        fn animations_mut(&mut self) -> &mut ActorAnimations<Self> {
+            &mut self.animations
+        }
+        fn actors_and_animations_mut(
+            &mut self,
+        ) -> (
+            &mut crate::actors::framework::array::Actors,
+            &mut ActorAnimations<Self>,
+        ) {
+            (&mut self.framework.actors, &mut self.animations)
+        }
+        fn animation_table(&self, _: AnimationTableRef) -> &[AnimationEntry] {
+            unreachable!("the animation rest's tests have no table")
+        }
+    }
+
+    impl CheatWorld for World {
+        fn cheat_active(&mut self, cheat: Cheat) -> bool {
+            self.cheats_asked.push(cheat.0);
+            self.cheat
+        }
+    }
+
+    const ACTOR: ActorIndex = ActorIndex(0);
+
+    fn controller(world: &World) -> &AnimationController<World> {
+        world
+            .animations()
+            .of_actor(world.actors().get(ACTOR))
+            .expect("the actor has a controller")
+    }
+
+    #[test]
+    fn an_actor_without_a_controller_reads_defaults_and_ignores_setters() {
+        let mut world = World::new();
+        set_duration(&mut world, ACTOR, 2.0);
+        set_playback_type(&mut world, ACTOR, PlaybackType::Once);
+        set_looping(&mut world, ACTOR, true);
+        set_timer(&mut world, ACTOR, 0.5);
+        set_transition_duration(&mut world, ACTOR, 1.0);
+        set_default_transition_duration(&mut world, ACTOR);
+        set_smooth_transition(&mut world, ACTOR, true);
+        set_duration_by_speed(
+            &mut world,
+            ACTOR,
+            SpeedDuration {
+                base: 1.0,
+                per_unit: 0.0,
+                minimum: 0.0,
+            },
+            10.0,
+        );
+        assert_eq!(duration(&world, ACTOR), 0.0);
+        assert_eq!(timer(&world, ACTOR), 0.0);
+        assert_eq!(animation_id(&world, ACTOR), 0);
+        assert!(!is_stopped(&world, ACTOR));
+        assert!(!has_passed(&world, ACTOR, 0.5));
+        assert!(!timer_within(&world, ACTOR, 0.0, 1.0));
+        assert_eq!(first_passed(&world, ACTOR, &[0.1, 0.2]), None);
+        assert_eq!(first_passed(&world, ACTOR, &[]), None);
+        assert!(world.actors().get(ACTOR).animation.is_none());
+    }
+
+    #[test]
+    fn the_setters_reach_the_actors_controller_and_the_readers_read_it() {
+        let mut world = World::new();
+        acquire_animation(&mut world, ACTOR);
+        set_duration(&mut world, ACTOR, 2.5);
+        assert_eq!(duration(&world, ACTOR), 2.5);
+        set_playback_type(&mut world, ACTOR, PlaybackType::Once);
+        assert_eq!(controller(&world).playback_type(), PlaybackType::Once);
+        set_playback_type(&mut world, ACTOR, PlaybackType::Loop);
+        assert_eq!(controller(&world).playback_type(), PlaybackType::Loop);
+        set_looping(&mut world, ACTOR, false);
+        assert!(!controller(&world).looping());
+        set_looping(&mut world, ACTOR, true);
+        assert!(controller(&world).looping());
+        set_smooth_transition(&mut world, ACTOR, false);
+        assert!(!controller(&world).smooth_transition());
+        set_transition_duration(&mut world, ACTOR, 0.75);
+        assert_eq!(controller(&world).transition_duration(), 0.75);
+        set_default_transition_duration(&mut world, ACTOR);
+        assert_eq!(controller(&world).transition_duration(), 0.2);
+    }
+
+    #[test]
+    fn the_timer_is_set_twice_and_the_window_includes_both_ends() {
+        let mut world = World::new();
+        acquire_animation(&mut world, ACTOR);
+        set_timer(&mut world, ACTOR, 0.5);
+        assert_eq!(timer(&world, ACTOR), 0.5);
+        assert_eq!(controller(&world).timer(), 0.5);
+        assert!(timer_within(&world, ACTOR, 0.5, 0.5));
+        assert!(timer_within(&world, ACTOR, 0.25, 0.5));
+        assert!(timer_within(&world, ACTOR, 0.5, 0.75));
+        assert!(!timer_within(&world, ACTOR, 0.5001, 1.0));
+        assert!(!timer_within(&world, ACTOR, 0.0, 0.4999));
+        assert!(!timer_within(&world, ACTOR, 0.75, 0.25));
+    }
+
+    #[test]
+    fn the_speed_picks_the_base_below_100_and_the_slope_from_100_on() {
+        let speed_duration = SpeedDuration {
+            base: 2.0,
+            per_unit: 0.01,
+            minimum: 1.0,
+        };
+        let run = |cheat: bool, speed: f32, duration: SpeedDuration| {
+            let mut world = World::new();
+            acquire_animation(&mut world, ACTOR);
+            world.cheat = cheat;
+            set_duration_by_speed(&mut world, ACTOR, duration, speed);
+            assert_eq!(world.cheats_asked, [8]);
+            controller(&world).duration()
+        };
+        assert_eq!(run(false, 0.0, speed_duration), 2.0);
+        assert_eq!(run(false, 99.99, speed_duration), 2.0);
+        assert_eq!(run(false, 100.0, speed_duration), 2.0);
+        assert_eq!(run(false, 150.0, speed_duration), 2.5);
+        // Cheat 8: the speed counts one and a half times (a speed of 100
+        // becomes 150; the cheat's threshold is a speed of 66.666664).
+        assert_eq!(run(true, 100.0, speed_duration), 2.5);
+        assert_eq!(run(true, 66.666664, speed_duration), 2.0);
+        // The minimum is the floor of the result.
+        let falling = SpeedDuration {
+            base: 0.5,
+            per_unit: -0.01,
+            minimum: 1.0,
+        };
+        assert_eq!(run(false, 50.0, falling), 1.0);
+        assert_eq!(run(false, 300.0, falling), 1.0);
+        let steep = SpeedDuration {
+            base: 3.0,
+            per_unit: -0.01,
+            minimum: 1.0,
+        };
+        assert_eq!(run(false, 250.0, steep), 1.5);
+    }
+
+    #[test]
+    fn the_chance_is_drawn_only_when_the_frame_test_passes() {
+        let mut world = World::new();
+        world.counter = FrameCounter::from_frames(0b101);
+        let seed = world.rng.primary.seed;
+        assert!(!play_animation_randomly(
+            &mut world, ACTOR, 0b11, 0b00, 1.0, None
+        ));
+        assert_eq!(
+            world.rng.primary.seed, seed,
+            "no draw for a failed frame test"
+        );
+        assert!(play_animation_randomly(
+            &mut world, ACTOR, 0b11, 0b01, 1.0, None
+        ));
+        assert_ne!(world.rng.primary.seed, seed, "one draw for the chance");
+        // A chance of 0 never succeeds, but still draws.
+        let seed = world.rng.primary.seed;
+        assert!(!play_animation_randomly(
+            &mut world, ACTOR, 0b11, 0b01, 0.0, None
+        ));
+        assert_ne!(world.rng.primary.seed, seed);
     }
 }

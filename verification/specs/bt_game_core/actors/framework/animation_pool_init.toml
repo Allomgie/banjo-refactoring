@@ -1,0 +1,67 @@
+# Harness specification for bt_game_core::actors::framework::animation, the
+# set-up and the freeing of the pool of the actors' animation controllers
+# (docs/VERIFICATION.md §4): the rest step of wave 4a (w4a).
+#
+# Of group 1's `animation` plan, func_80104170 (the pool's creation) and
+# func_801041A0 (its freeing) of core2/1EDDA60.c. func_801041C8 (the pool's
+# defragmentation) is dropped (D-20: the heap is Rust ownership) and has no
+# entry.
+#
+# The pool is the free list D_80136E70, a cell that points to the pool's block
+# (the cell of animation.toml). func_80104170 makes a new block through the
+# served heap (freelist_new, run for real, with the size of one controller from
+# func_8008B4F4) and stores it in the cell; the block the cell pointed to is
+# left as it was (the original loses it). func_801041A0 frees the block the
+# cell points to and clears the cell. The block's contents are not read by
+# either function, so its layout holds the header only (the other bytes are 0
+# on both sides; a store of 0 into a new block cannot be told from none: the
+# chain's last link, the controllers' bytes).
+#
+# Assumption: the cell points to a block when func_801041A0 runs (the manager
+# frees what it made); the original's `heap_free` of a NULL pointer is not a
+# case, the port's `free` of no pool is a unit test.
+
+module = "bt_game_core::actors::framework::animation"
+tu = "core2/1EDDA60.c"
+verification = "snapshot"
+callees = "tu"
+cases = 200
+
+[heap]
+alloc = "heap_alloc"
+realloc = "heap_realloc"
+free = "heap_free"
+
+# The block the pool cell points to: the header of the pool.
+[[layout]]
+name = "PoolBlock"
+size = 0x220
+fields = [
+  { offset = 0x0, type = "i16", name = "element_size", range = [60, 60] },
+  { offset = 0x2, type = "i16", name = "capacity", range = [9.0, 9.0] },
+]
+
+# The global D_80136E70: the pointer to the pool.
+[[layout]]
+name = "AnimCell"
+size = 0x4
+fields = [
+  { offset = 0x0, type = "ptr", name = "pool", points_to = "PoolBlock" },
+]
+
+[[state]]
+name = "anim_pool"
+global = "D_80136E70"
+layout = "AnimCell"
+
+[[function]]
+original = "func_80104170"
+rust = "ActorAnimations::init"
+allow = ["freelist_new", "freelist_clear", "func_800B39E8", "func_8008B4F4", "func_8008C0B8"]
+notes = "Makes the pool with room for 0x20 controllers (0x21 slots with the head) and stores it in the cell."
+
+[[function]]
+original = "func_801041A0"
+rust = "ActorAnimations::free"
+allow = ["freelist_free"]
+notes = "Frees the pool and clears the cell."

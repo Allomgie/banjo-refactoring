@@ -53,7 +53,10 @@ pub struct PropertyDefaults(pub Vec<PropertyDefault>);
 /// Group 1's part of the framework's state (T11 of `animation.md`).
 #[derive(Clone, Debug, PartialEq)]
 pub struct BodyState {
-    /// The shared animations (`D_80136D88`, eleven of 0x14 bytes).
+    /// The shared animations (`D_80136D88`, eleven of 0x14 bytes; the
+    /// original's accessor `func_80104148` indexes the block, an index beyond
+    /// eleven panics).
+    #[doc(alias = "func_80104148")]
     pub shared_animations: [SharedAnimationSlot; SHARED_ANIMATION_COUNT],
     /// The point buffer of actors whose kind has the shared-points flag and
     /// whose marker has none (`D_80136BF8`, 0x118 bytes; `func_80104130`).
@@ -62,7 +65,9 @@ pub struct BodyState {
     #[doc(alias = "func_80104130")]
     pub shared_points: ModelPointsHandle,
     /// The taxi pack's flight (`D_80136BC0`, 0x28 bytes): 4c-6's type
-    /// (P4-01, Q-4c6-22).
+    /// (P4-01, Q-4c6-22); the original's accessor `func_8010410C` hands out
+    /// its address.
+    #[doc(alias = "func_8010410C")]
     pub taxi_flight: TaxiFlight,
     /// The offset the draw of an actor with a draw offset gets
     /// (`D_801243E0`); the second number is written before each such

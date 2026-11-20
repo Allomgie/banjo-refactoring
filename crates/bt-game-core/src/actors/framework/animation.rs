@@ -13,7 +13,7 @@
 //!   actor's freeze (`func_80102190`) is ported so far;
 //! - [`posing`]: the helpers that pose vertices or bones outside the draw
 //!   (`func_8010262C`);
-//! - [`shared`]: the shared animations of `core2/1EE73D0.c` (types).
+//! - [`shared`]: the shared animations of `core2/1EE73D0.c`.
 //!
 //! **Ported in step K0-g1:** `func_80104200` ([`ActorAnimations::get`]),
 //! `func_80104268` ([`ActorAnimations::acquire`]), `func_80102190`
@@ -25,10 +25,22 @@
 //! [`KitState`](super::state::KitState) (INTERFACE §5.4: no function
 //! survives).
 //!
-//! **Not ported here: `func_80102394`.** It reads the reply pointer after
-//! message 0x99, which needs `ReplyRef::AnimationTable` in `messages.rs`, a
-//! shared file of stage F that the step may not edit (the coordinator adds
-//! the variant on main, see the step's report).
+//! **Ported in step K1:** the controller's own helpers of the pool
+//! ([`pool::acquire_animation`], [`pool::release_animation`],
+//! [`pool::release_controller`], [`pool::with_controller`],
+//! [`pool::update_animation`]) and the table-driven start of
+//! [`playback`] (`func_80102394`, `func_80101BE0`, `func_80101F64`,
+//! `func_80101FDC`, `func_80102424`, `func_80101E14`).
+//!
+//! **Ported in the rest step (w4a):** the pool's set-up and freeing
+//! ([`ActorAnimations::init`], [`ActorAnimations::free`]), the other readers
+//! and setters of the actor's controller and of a table entry
+//! ([`playback`]), the vertex pose outside the draw
+//! ([`posing::pose_vertices_now`]) and the shared animations ([`shared`]).
+//! `func_801041C8` (the pool's defragmentation) is dropped (D-20);
+//! `func_8010410C` and `func_80104148` are merged into the fields
+//! [`BodyState::taxi_flight`](super::state::BodyState::taxi_flight) and
+//! [`BodyState::shared_animations`](super::state::BodyState::shared_animations).
 
 pub mod playback;
 pub mod pool;
@@ -39,5 +51,5 @@ pub use playback::{AnimationEntry, AnimationEntryFlags, AnimationIndex, SpeedDur
 pub use pool::ActorAnimations;
 pub use shared::{
     SHARED_ANIMATION_COUNT, SharedAnimation, SharedAnimationEntry, SharedAnimationSlot,
-    SharedVertexMode,
+    SharedAnimationTable, SharedVertexMode,
 };
