@@ -34,7 +34,14 @@
 //! ([`reset_shared_applied`], [`update_shared`] and [`free_shared`]): the
 //! set-up needs an [`AnimationWorld`], the frame's end only an
 //! [`ActorWorld`], and the update and the freeing reach the shared animations
-//! through the [`ResourceWorld`] they already need.
+//! through the [`ResourceWorld`] they already need. Step bridge-B2 switched
+//! the pool of the floor records
+//! ([`FloorRecords::init`](super::floor::FloorRecords::init) and `free`,
+//! reached through the framework), the actor's floor tint
+//! ([`update_floor_tint`]) and its loop sound ([`stop_loop_sound`], which
+//! needs a [`SoundWorld`] in the functions that release components). The
+//! shadow stays a bridge method ([`PendingFramework::update_shadow`]): its
+//! placement chain needs a world the manager's oracle does not have.
 //!
 //! - **\[E\]** The overlay residency (R-3.6): `func_801002C0` asks for the
 //!   main player's position and unloads the code of the kinds of active
@@ -62,8 +69,9 @@ use super::animation::pool::{release_animation, update_animation};
 use super::animation::shared::{free_shared, reset_shared_applied, update_shared};
 use super::array::{ActorCursor, ActorIndex, Actors};
 use super::body::sync_marker_rotation;
-use super::floor::release_floor;
+use super::floor::{release_floor, update_floor_tint};
 use super::kind::{ActorId, KindFlag, actor_info, kind_has};
+use super::kit::audio::stop_loop_sound;
 use super::kit::zone::refresh_environment_zone;
 use super::markers::{MarkerId, free as free_marker};
 use super::messages::{Message, broadcast, send_message};
@@ -72,7 +80,7 @@ use super::resources::{ResourceWorld, release_resources};
 use super::respawn::release_respawn;
 use super::world::{
     ActorWorld, AnimationWorld, CameraWorld, CutsceneWorld, EngineWorld, Framework, MeshFxWorld,
-    PathWorld, PendingFramework, PlayerWorld, SceneWorld, SpatialWorld, TriggerWorld,
+    PathWorld, PendingFramework, PlayerWorld, SceneWorld, SoundWorld, SpatialWorld, TriggerWorld,
 };
 use bt_core::math::geometry::is_point_in_sphere;
 use bt_core::math::vec3::Vec3;
@@ -96,7 +104,7 @@ where
     framework.pending_deletes = 0;
     framework.actors.init();
     world.animations_mut().init();
-    world.init_floors();
+    world.framework_mut().floors.init();
     world.init_path_followers();
     world.init_mesh_fx();
     world.init_respawns();
@@ -141,7 +149,7 @@ pub fn run_remove_hooks<W: ActorWorld>(world: &mut W) {
 #[doc(alias = "func_800FF4A4")]
 pub fn release_components<W>(world: &mut W, actor: ActorIndex)
 where
-    W: ResourceWorld + PathWorld,
+    W: ResourceWorld + PathWorld + SoundWorld,
 {
     let marker = world.actors().get(actor).marker;
     release_resources(world, actor);
@@ -154,7 +162,7 @@ where
     let marker = marker.expect("an actor that releases its components has a marker");
     world.markers_mut().get_mut(marker).packed.set_kind(0);
     release_animation(world, actor);
-    world.stop_loop_sound(actor);
+    stop_loop_sound(world, actor);
     release_floor(world.framework_mut(), actor);
     release_respawn(world.framework_mut(), actor);
     let data = world.actors_mut().get_mut(actor);
@@ -174,6 +182,7 @@ where
         + PathWorld
         + MeshFxWorld
         + EngineWorld
+        + SoundWorld
         + ActorLightingEnvironment,
 {
     broadcast(world, Message::REMOVING_ALL, 0);
@@ -191,7 +200,7 @@ where
     framework.pending_deletes = 0;
     framework.honey_drops = 0;
     world.animations_mut().free();
-    world.free_floors();
+    world.framework_mut().floors.free();
     world.free_path_followers();
     world.free_mesh_fx();
     world.actors_mut().free();
@@ -290,7 +299,7 @@ fn update_actor<W>(
         world.update_respawn(index);
     }
     if world.actors().get(index).floor.is_some() {
-        world.update_floor_tint(index);
+        update_floor_tint(world.framework_mut(), index);
     }
     let actor = world.actors().get(index);
     let (bounces, rotation) = (actor.presentation.bounces(), actor.rotation);
@@ -323,7 +332,7 @@ fn update_actor<W>(
 #[doc(alias = "func_800FFA3C")]
 pub fn remove_actor<W>(world: &mut W, actor: ActorIndex)
 where
-    W: ResourceWorld + PathWorld + SpatialWorld,
+    W: ResourceWorld + PathWorld + SpatialWorld + SoundWorld,
 {
     let marker = world
         .actors()
@@ -388,7 +397,7 @@ impl Framework {
 #[doc(alias = "func_800FFB74")]
 pub fn remove_marked<W>(world: &mut W)
 where
-    W: ResourceWorld + PathWorld + SpatialWorld,
+    W: ResourceWorld + PathWorld + SpatialWorld + SoundWorld,
 {
     if world.framework().pending_deletes <= 0 {
         return;
@@ -514,7 +523,7 @@ pub fn run_first_update<W: ResourceWorld>(world: &mut W, actor: ActorIndex) {
 #[doc(alias = "func_801001D8")]
 pub fn run_first_updates<W>(world: &mut W)
 where
-    W: ResourceWorld + PathWorld + SpatialWorld + PlayerWorld,
+    W: ResourceWorld + PathWorld + SpatialWorld + PlayerWorld + SoundWorld,
 {
     refresh_player_sense(world);
     let mut cursor = ActorCursor::default();
@@ -533,7 +542,7 @@ where
 #[doc(alias = "func_801002C0")]
 pub fn settle_actors<W>(world: &mut W)
 where
-    W: ResourceWorld + PathWorld + SpatialWorld + PlayerWorld,
+    W: ResourceWorld + PathWorld + SpatialWorld + PlayerWorld + SoundWorld,
 {
     run_first_updates(world);
     world.auto_spawn();
@@ -696,27 +705,14 @@ mod tests {
     }
 
     impl PendingFramework for TestWorld {
-        logged!(
-            init_floors,
-            free_floors,
-            init_respawns,
-            free_respawns,
-            init_respawn_delay
-        );
+        logged!(init_respawns, free_respawns, init_respawn_delay);
         /// Marks the last actor for deletion, as a spawn that replaces it.
         fn auto_spawn(&mut self) {
             self.log.push("auto_spawn".to_string());
             let last = self.framework.actors.count() - 1;
             self.framework.mark_for_deletion(ActorIndex(last));
         }
-        logged_actor!(
-            update_fade,
-            update_respawn,
-            update_floor_tint,
-            update_bounce,
-            update_shadow,
-            stop_loop_sound
-        );
+        logged_actor!(update_fade, update_respawn, update_bounce, update_shadow);
         fn model_cached(&mut self, _: ActorIndex) -> bool {
             false
         }
@@ -734,8 +730,39 @@ mod tests {
         fn cube_prop_mut(&mut self, prop: CubePropRef) -> &mut CubeProp {
             &mut self.props[usize::from(prop.0)]
         }
-        fn draw_actor(&mut self, _: ActorIndex, _: &mut bt_render::gfx::display_list::DisplayList) {
-            unreachable!("nothing is drawn")
+    }
+
+    /// Only the stop of a loop sound is reached (`finish_source`).
+    impl SoundWorld for TestWorld {
+        fn run_sound_script(
+            &mut self,
+            _: Option<bt_audio::sfx::SourceId>,
+            _: Option<&Vec3>,
+            _: Option<crate::actors::framework::world::SoundScriptRef>,
+        ) -> Option<bt_audio::sfx::SourceId> {
+            unreachable!("no sound is played")
+        }
+        fn play_source(&mut self, _: Option<bt_audio::sfx::SourceId>) {
+            unreachable!("no sound is played")
+        }
+        fn finish_source(&mut self, source: bt_audio::sfx::SourceId) {
+            self.log.push(format!("finish_source {}", source.0));
+        }
+        fn set_source_volume(&mut self, _: bt_audio::sfx::SourceId, _: u32) {
+            unreachable!("no sound is played")
+        }
+        fn set_source_pitch(&mut self, _: bt_audio::sfx::SourceId, _: f32) {
+            unreachable!("no sound is played")
+        }
+        fn set_source_reverb(&mut self, _: Option<bt_audio::sfx::SourceId>, _: i32) {
+            unreachable!("no sound is played")
+        }
+        fn set_listener_mode(
+            &mut self,
+            _: Option<bt_audio::sfx::SourceId>,
+            _: bt_audio::sfx::ListenerMode,
+        ) {
+            unreachable!("no sound is played")
         }
     }
 
@@ -956,6 +983,56 @@ mod tests {
         let actor = world.framework.actors.get(ActorIndex(0));
         assert!(actor.local_data(1).is_none());
         assert_eq!(world.framework.markers.get(MarkerId(0)).packed.kind(), 0);
+    }
+
+    #[test]
+    fn the_release_stops_and_clears_the_actors_loop_sound() {
+        let mut world = world(&[0, 0]);
+        world.framework.actors.get_mut(ActorIndex(0)).loop_sound = Some(bt_audio::sfx::SourceId(7));
+        release_components(&mut world, ActorIndex(0));
+        release_components(&mut world, ActorIndex(1));
+        assert_eq!(world.framework.actors.get(ActorIndex(0)).loop_sound, None);
+        // The actor without a loop sound asks the sound library for nothing.
+        assert_eq!(
+            world
+                .log
+                .iter()
+                .filter(|l| l.starts_with("finish_source"))
+                .collect::<Vec<_>>(),
+            ["finish_source 7"]
+        );
+    }
+
+    #[test]
+    fn the_update_tints_an_actor_by_its_floor_record() {
+        use crate::actors::framework::floor::{FLOOR_WHITE, acquire_floor};
+        let mut world = world(&[0]);
+        world.framework.floors.init();
+        acquire_floor(&mut world.framework, ActorIndex(0));
+        let id = world
+            .framework
+            .actors
+            .get(ActorIndex(0))
+            .floor
+            .expect("a record");
+        let record = world
+            .framework
+            .floors
+            .pool
+            .as_mut()
+            .unwrap()
+            .at_mut(i32::from(id.0.get()));
+        record.valid = true;
+        record.collision_flags = FLOOR_WHITE;
+        let actor = world.framework.actors.get_mut(ActorIndex(0));
+        actor.presentation.set_drawn_in_colour(true);
+        actor.tint = bt_core::math::color::Rgb8::new(0, 100, 255);
+        update(&mut world);
+        // A quarter of the way to white (the floor's colour is brightened and clamped).
+        assert_eq!(
+            world.framework.actors.get(ActorIndex(0)).tint,
+            bt_core::math::color::Rgb8::new(63, 138, 255)
+        );
     }
 
     /// The animation pool is not part of the unit-test world (the oracle of

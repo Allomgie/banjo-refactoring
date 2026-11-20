@@ -96,3 +96,113 @@ source hash of the result = source hash of the final tree: yes.
 ### Deviations from the plan
 None. C lookups: `func_8008A990` (mismatch: the intro-sync step is a stub call, the timing mode is the two bits 4..3), showed
 nothing the plan lacks.
+
+## bridge-B2 (wave 4a): the bridge switch of rotation_flags_floor, presentation sound_shadow and damage_targets
+
+bridge-B2 ports no function (decision D-4a-10). It removes the `PendingFramework` methods whose originals three rests
+ported and compared, and calls the ports instead; the originals run for real in the manager's and the markers' oracles.
+Each original is ported on main (`grep 'doc(alias = ...)'`): `func_80104350` (`FloorRecords::init`) and `func_80104378`
+(`FloorRecords::free`) in `floor.rs`, `func_80104780` (`update_floor_tint`) in `floor.rs`,
+`subaddieaudioloop_entrypoint_2` (`stop_loop_sound`) in `kit/audio.rs`, `func_8010A79C` (`draw::draw_actor`),
+`func_80103040` (`body::update_shadow`) in `body.rs`.
+
+### Methods
+
+| Method | Original, port | Switched | Call sites | Bounds |
+|---|---|---|---|---|
+| `init_floors` | `func_80104350`, `FloorRecords::init` | yes | `manager::init` (`world.framework_mut().floors.init()`) | none |
+| `free_floors` | `func_80104378`, `FloorRecords::free` | yes | `manager::free` | none |
+| `update_floor_tint` | `func_80104780`, `floor::update_floor_tint` | yes | `manager::update_actor` (takes the framework) | none |
+| `stop_loop_sound` | `subaddieaudioloop_entrypoint_2`, `kit::audio::stop_loop_sound` | yes | `manager::release_components` | `SoundWorld` added to `release_components`, `free`, `remove_actor`, `remove_marked`, `run_first_updates`, `settle_actors` |
+| `draw_actor` | `func_8010A79C`, `draw::draw_actor` | yes | `markers::draw_actor` (the only call site) | `ActorWorld` (narrower: `PendingFramework` dropped) |
+| `update_shadow` | `func_80103040`, `body::update_shadow` | **no** | `manager::update_actor` stays `world.update_shadow(index)` | |
+
+**Why `update_shadow` stays.** The port is `shadow_request` followed by `place_shadow`, and `place_shadow` needs a
+`ShadowWorld` (collision casts, cutscene, path followers, the deferred queue, the floor) plus the overlay `chbadshad`
+with about sixty allowed functions, the queue's state words and the floor-cast stubs: the world of
+`presentation_sound_shadow_chain`. The manager's cases hold none of it, and its actors have random blob-shadow bits, so
+the original would call the placement for real. A narrowing of the cases (no blob shadow) would leave the call
+unobservable. The method, its doc and the call site stay; the `PendingFramework` doc names it. A follow-up can switch it
+once the manager's adapter has the chain's world (reuse `actors_framework_presentation_sound_shadow_chain.rs`), widening
+`update`/`update_actor` by `ShadowWorld`.
+
+`PendingFramework` implementors changed (methods removed only, plus `update_shadow` kept where it was): the unit-test
+worlds of `manager.rs` (`TestWorld`, which also gained `SoundWorld`) and `markers.rs` (`GridWorld`), and in `port_tests`
+the adapters `actors_framework_damage_targets`, `damage_targets_rest`, `rotation_flags_floor`, `markers`,
+`spawn_respawn`, `search_links_world`, `search_links_kit`, `search_links_find`, `k1c2_resources`,
+`animation_world`, `navigation_world`, `presentation_sound_shadow_chain`. Nothing else of the other plans' adapters,
+specifications or Rust files was touched (spawn_respawn, autospawn_snapshot, item_joy, model_draw and fade rests: only
+their `PendingFramework` lists; `spawn_respawn` and `navigation_world` also lost an unused `DisplayList` import).
+
+### Specifications and adapters
+- `manager.toml`:
+  - `func_800FF390`: `func_80104350` from `stubs` to `allow`.
+  - `func_800FF564`: `func_80104378` to `allow`.
+  - `func_800FF62C` and `func_800A5CFC`: `func_80104780` to `allow`, with its callees (the colour helpers, `freelist_at`,
+    the sqrt and the fade overlay's `func_80800450_subaddiefade`).
+  - `func_800FF4A4`, `func_800FF564`, `func_800FFB74`, `func_801001D8`, `func_801002C0`: the loop sound's stop moves to
+    `allow` (`subaddieaudioloop_entrypoint_2` and `_3`); its one callee `func_800C2FDC` is a stub.
+  - `overlays` gained `subaddieaudioloop` and `subaddiefade`.
+  - A loaded overlay turns the loader stub of its entry points into the real function, so the stub of the fade's update
+    (`_subaddiefade_entrypoint_7`) is now declared qualified-free as `subaddiefade_entrypoint_7` (a stub of the overlay's
+    function, as I20 allows): the first run with `subaddiefade:*` allowed ran the fade for real and the candidate's stub
+    disagreed.
+- `markers.toml` (`func_800EC7D4`): `func_8010A79C` real, with `func_80100368` and `func_80081D34`; stubs `kind_a.info`,
+  `kind_b.info`, `a.draw`, `b.draw`; layouts `ActorInfoA`/`ActorInfoB`; the vector's actors gained their kind (+0x10, a
+  callback), the lifecycle (+0x64) and the activity (+0x7C) words.
+- Adapter `actors_framework_manager.rs`:
+  - `SoundWorld` (`finish_source` is the stub `func_800C2FDC`, the rest unreachable).
+  - The world looks at the framework in `framework_mut` for two things the original leaves behind: the last actor before an
+    erase (the bytes behind the new end, taken at the marker free's first up-call; formerly captured at the stop of the
+    loop sound, which is no up-call any more), and the floor pool before `FloorRecords::free` drops it.
+  - `init` stores the floor pool's new block after the animation pool's; `free` frees the pool's block with the bytes of the
+    last look (`store` of `actors_framework_k1bb_pools.rs` takes the pre-free pool; new `store_new_floor_pool`).
+  - Unit-test twins in `manager.rs`: the loop sound stop, the tint call.
+- Adapter `actors_framework_markers.rs`: `kind_info` (the getter's stub), the draw hook (the callback's stub), the actor's
+  kind, lifecycle and activity read; test `actors_framework_markers.rs` sets the kind words and draws the lifecycle and
+  activity words (special values in half of the cases for `draw_actor`).
+
+### Oracle results (0 mismatches everywhere)
+manager 9600 cases (`func_800FF390` 1600 stub-and-heap calls, `func_800FF564` 14315 calls, `func_800FF62C` 9067,
+`func_800A5CFC` 9199), markers 14000 cases. Full suite `gate_full.sh 12 --no-stamp`: green (394 passed, 261 s).
+Oracle runs until green: manager 4 (first: the loop sound's overlay entry `_3` not allowed; second: `subaddiefade:*` allowed ran
+the fade for real; third: green), markers 1, gate_full 1.
+
+### Assumptions \[A\] and limits
+1. \[A\] The oracle compares `update_shadow` through its stub only (it was not switched).
+2. \[A\] The floor tint's traps (float to int) are not reached in the manager's cases (positions and colours in range);
+   `rotation_flags_floor_rest` compares them.
+3. The draw is compared in 400 cases with the lifecycle and activity words at their special values in half of them;
+   `mut` shows the draw is reached (`marker-draw-removed` is caught with 55 mismatches).
+
+### Deviations from the plan
+- **INTERFACE §17, bridge row `update_shadow`:** not switched. Evidence: the port's `update_shadow` takes `ShadowWorld`
+  (collision, cutscene, deferred queue, path followers, the floor) and the original reaches the overlay `chbadshad`; see
+  above. Permitted by the brief (keep one method when its world cannot be built in reasonable size).
+
+### C lookups
+None.
+
+### Glitch candidates, narrowed domains, deferred entries closed
+None. Fragments: none needed (no new module, no type, no new finding for DEVIATIONS or DECOMP_NOTES, no deferred change, no
+new adapter module for `lib.rs`).
+
+### Mutation check
+Job `w12-0001` (`workers/w12/mut/w12-0001/result.md`): 17 mutants of the call sites (each switched call removed, moved against
+its neighbours, made conditional, and the draw's call removed): caught 10, survived 6, build-error 1, not-applied 0. Round 2,
+job `w12-0002` (`workers/w12/mut/w12-0002/result.md`, only the six survivors and the rewritten build-error mutant, all with
+`expect = "equivalent"` and a reason): 7 expected-equivalent. The source hash of the last result equals the final tree's.
+
+| id | mutant | verdict | why |
+|---|---|---|---|
+| init-floors-before-animations | `init`: the two pools made in the other order | survived | equivalent: owned values, no up-call between; the blocks' order in the heap is the adapter's (as the original allocates) |
+| init-floors-after-paths | `init`: the floor pool after the path followers | survived | equivalent: the floor pool's make has no up-call, the path stub's log does not depend on it |
+| free-floors-before-animations | `free`: the two pools freed in the other order | survived | equivalent: as above for the frees |
+| free-floors-after-paths | `free`: the floor pool after the path followers | survived | equivalent: as above |
+| rc-loop-sound-after-floor | `release_components`: the stop behind the second floor release | survived | equivalent: the floor release makes no up-call and touches state the stop does not |
+| update-tint-before-respawn | `update_actor`: tint and respawn update swapped | survived | equivalent: the respawn update is a stub that reads nothing of the tint |
+| update-tint-before-shadow (was `update-tint-after-bounce`, a borrow error) | `update_actor`: the tint behind the marker block | survived | equivalent: the marker block's calls read neither the tint nor the floor pool |
+
+Caught: floors init/free removed (400 mismatches each), the stop removed, moved before the animation release and doubled
+(`free` and `release_components` entries), the tint removed, negated, unconditional and doubled after the fade, and the
+draw removed (55 mismatches in `markers`).

@@ -32,9 +32,9 @@
 //! - **\[A\]** A drawn marker has its prop (the original passes the field on
 //!   to the list's insertion without a test); the port panics for a marker
 //!   without one.
-//! - The bridge: [`draw_actor`] replaces `PendingFramework::draw_actor`, and
-//!   the coordinator switches the call site of `markers::draw_actor` at
-//!   integration (D-4a-5); the bridge method stays.
+//! - The bridge: [`draw_actor`] replaced `PendingFramework::draw_actor`; step
+//!   bridge-B2 of wave 4a switched the call site of `markers::draw_actor` and
+//!   removed the method.
 
 use super::array::{ActorCursor, ActorIndex};
 use super::flags::BehaviourFlags;

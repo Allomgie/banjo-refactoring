@@ -444,7 +444,10 @@ fields = [
 # four actors, their scales in [0, 4] or, in an eighth, one of 0, -0, 1,
 # 0.5, -1 and 1e30; the territory and behaviour words that `model_of` reads
 # (+0x70, +0x74) are drawn by the test, with the two bits set for
-# `marker_model`).
+# `marker_model`). Since step bridge-B2 an actor also has its kind (+0x10, the
+# getter kind_a.info or kind_b.info, set by the test in every case) and the
+# lifecycle (+0x64) and activity (+0x7C) words that the draw reads, the
+# test draws them with the special values of the layout.
 [[layout]]
 name = "ActorVector"
 size = 0x280
@@ -454,13 +457,40 @@ fields = [
   { offset = 0x8, type = "ptr", name = "end" },
   { offset = 0xC, type = "ptr", name = "mem_end" },
   { offset = 0x10, type = "ptr", name = "actor_0_marker" },
+  { offset = 0x20, type = "callback", name = "actor_0_kind", callee = "kind_a.info" },
   { offset = 0x48, type = "f32", name = "actor_0_scale" },
+  { offset = 0x74, type = "u32", name = "actor_0_lifecycle", special = [0, 0x10000, 0x20000, 0x30000, 0xFFFFFFFF, 0xFFFDFFFF] },
+  { offset = 0x8C, type = "u32", name = "actor_0_activity", special = [0, 0x8000, 0xFFFF7FFF, 0xFFFFFFFF] },
   { offset = 0xAC, type = "ptr", name = "actor_1_marker" },
+  { offset = 0xBC, type = "callback", name = "actor_1_kind", callee = "kind_b.info" },
   { offset = 0xE4, type = "f32", name = "actor_1_scale" },
+  { offset = 0x110, type = "u32", name = "actor_1_lifecycle", special = [0, 0x10000, 0x20000, 0x30000, 0xFFFFFFFF, 0xFFFDFFFF] },
+  { offset = 0x128, type = "u32", name = "actor_1_activity", special = [0, 0x8000, 0xFFFF7FFF, 0xFFFFFFFF] },
   { offset = 0x148, type = "ptr", name = "actor_2_marker" },
+  { offset = 0x158, type = "callback", name = "actor_2_kind", callee = "kind_a.info" },
   { offset = 0x180, type = "f32", name = "actor_2_scale" },
+  { offset = 0x1AC, type = "u32", name = "actor_2_lifecycle", special = [0, 0x10000, 0x20000, 0x30000, 0xFFFFFFFF, 0xFFFDFFFF] },
+  { offset = 0x1C4, type = "u32", name = "actor_2_activity", special = [0, 0x8000, 0xFFFF7FFF, 0xFFFFFFFF] },
   { offset = 0x1E4, type = "ptr", name = "actor_3_marker" },
+  { offset = 0x1F4, type = "callback", name = "actor_3_kind", callee = "kind_b.info" },
   { offset = 0x21C, type = "f32", name = "actor_3_scale" },
+  { offset = 0x248, type = "u32", name = "actor_3_lifecycle", special = [0, 0x10000, 0x20000, 0x30000, 0xFFFFFFFF, 0xFFFDFFFF] },
+  { offset = 0x260, type = "u32", name = "actor_3_activity", special = [0, 0x8000, 0xFFFF7FFF, 0xFFFFFFFF] },
+]
+
+# The kinds' descriptors: the draw hook (+0x14) is a callback.
+[[layout]]
+name = "ActorInfoA"
+size = 0x50
+fields = [
+  { offset = 0x14, type = "callback", name = "draw", callee = "a.draw" },
+]
+
+[[layout]]
+name = "ActorInfoB"
+size = 0x50
+fields = [
+  { offset = 0x14, type = "callback", name = "draw", callee = "b.draw" },
 ]
 
 # An asset of the cache and a model's vertex list: the framework only
@@ -627,7 +657,10 @@ inputs = [
   { name = "marker", type = "ptr" },
   { name = "list", type = "u32" },
 ]
-allow = ["func_80106790", "vector_at"]
+allow = ["func_80106790", "vector_at", "func_8010A79C", "func_80100368", "func_80081D34"]
 stubs = [
-  { callee = "func_8010A79C", args = ["ptr", "u32"] },
+  { callee = "kind_a.info", callback = true, returns = "ptr", object = { type = "ActorInfoA*", name = "info_a" } },
+  { callee = "kind_b.info", callback = true, returns = "ptr", object = { type = "ActorInfoB*", name = "info_b" } },
+  { callee = "a.draw", callback = true, args = ["ptr", "u32"] },
+  { callee = "b.draw", callback = true, args = ["ptr", "u32"] },
 ]

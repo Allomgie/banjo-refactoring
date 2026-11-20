@@ -23,7 +23,8 @@
 //! collision handlers a marker's getter hands out (a
 //! [`MarkerHandlers`] value, which the registry of `bt_game` hands out
 //! through `HandlerWorld`; INTERFACE §15, F3), and [`draw_actor`] draws a
-//! marker's actor.
+//! marker's actor ([`draw::draw_actor`](super::draw::draw_actor), since step
+//! bridge-B2 of wave 4a; before it the bridge's method).
 //!
 //! The marker functions of `core2/1EC4CC0.c` are all here (stage F, C4);
 //! the file's draw lists and prop search belong to `world::scene` and
@@ -976,7 +977,7 @@ where
     (radius, centre)
 }
 
-/// Draws the marker's actor ([`PendingFramework::draw_actor`]).
+/// Draws the marker's actor ([`draw::draw_actor`](super::draw::draw_actor)).
 ///
 /// # Panics
 ///
@@ -984,10 +985,10 @@ where
 #[doc(alias = "func_800EC7D4")]
 pub fn draw_actor<W>(world: &mut W, marker: MarkerId, list: &mut DisplayList)
 where
-    W: ActorWorld + PendingFramework,
+    W: ActorWorld,
 {
     let actor = world.actors().of_marker(world.markers(), marker);
-    world.draw_actor(actor, list);
+    super::draw::draw_actor(world, actor, list);
 }
 
 /// The marker of an actor.
@@ -1322,22 +1323,8 @@ mod tests {
     }
 
     impl PendingFramework for GridWorld {
-        never!(
-            init_floors,
-            free_floors,
-            init_respawns,
-            free_respawns,
-            init_respawn_delay,
-            auto_spawn
-        );
-        never_actor!(
-            update_fade,
-            update_respawn,
-            update_floor_tint,
-            update_bounce,
-            update_shadow,
-            stop_loop_sound
-        );
+        never!(init_respawns, free_respawns, init_respawn_delay, auto_spawn);
+        never_actor!(update_fade, update_respawn, update_bounce, update_shadow);
         fn model_cached(&mut self, _: ActorIndex) -> bool {
             unreachable!("model_cached")
         }
@@ -1357,9 +1344,6 @@ mod tests {
         }
         fn cube_prop_mut(&mut self, prop: CubePropRef) -> &mut CubeProp {
             &mut self.props[usize::from(prop.0)]
-        }
-        fn draw_actor(&mut self, actor: ActorIndex, _: &mut DisplayList) {
-            self.log.push(format!("draw_actor {}", actor.0));
         }
     }
 
@@ -1554,8 +1538,12 @@ mod tests {
         assert_eq!(marker_model(&mut world, marker), None);
         assert_eq!(world.log.len(), asked);
         let mut list = DisplayList::default();
+        let asked = world.log.len();
+        // The marker's actor is not activated: it is looked up and the draw
+        // of `draw::draw_actor` stops (no kind is asked; the oracle of
+        // `func_800EC7D4` compares the activated case).
         draw_actor(&mut world, marker, &mut list);
-        assert_eq!(world.log[world.log.len() - 1], "draw_actor 0");
+        assert_eq!(world.log.len(), asked);
     }
 
     #[test]

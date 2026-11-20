@@ -411,14 +411,10 @@ pub trait PathWorld {
 /// ports (K0 had switched `sync_marker`, `release_floor` and
 /// `release_respawn`); step animation-B switched `init_animations`,
 /// `free_animations`, `free_shared_animations`, `reset_shared_animations` and
-/// `update_shared_animations`.
+/// `update_shared_animations`; step bridge-B2 switched `init_floors`, `free_floors`,
+/// `update_floor_tint`, `stop_loop_sound` and `draw_actor` (not `update_shadow`:
+/// its placement chain needs a world the manager's oracle does not have).
 pub trait PendingFramework {
-    /// Makes the pool of floor records. The original's `func_80104350`.
-    fn init_floors(&mut self);
-
-    /// Frees the pool of floor records. The original's `func_80104378`.
-    fn free_floors(&mut self);
-
     /// Makes the pool of respawn records. The original's `func_80106DF0`.
     fn init_respawns(&mut self);
 
@@ -434,9 +430,6 @@ pub trait PendingFramework {
     /// Runs the actor's respawn record. The original's `func_80106F70`.
     fn update_respawn(&mut self, actor: ActorIndex);
 
-    /// Tints the actor by its floor. The original's `func_80104780`.
-    fn update_floor_tint(&mut self, actor: ActorIndex);
-
     /// Runs the actor's bounce. The original's `_chbounce_entrypoint_8`.
     fn update_bounce(&mut self, actor: ActorIndex);
 
@@ -446,10 +439,6 @@ pub trait PendingFramework {
     /// Whether the asset cache still holds the model of the actor's marker.
     /// The original's `func_80103AC0`.
     fn model_cached(&mut self, actor: ActorIndex) -> bool;
-
-    /// Stops the actor's loop sound. The original's
-    /// `_subaddieaudioloop_entrypoint_2`.
-    fn stop_loop_sound(&mut self, actor: ActorIndex);
 
     /// Spawns the actors of the map that appear on their own. The
     /// original's `_suautobaddies_entrypoint_1`.
@@ -468,10 +457,6 @@ pub trait PendingFramework {
 
     /// A prop of the cube grid, to change.
     fn cube_prop_mut(&mut self, prop: CubePropRef) -> &mut CubeProp;
-
-    /// Draws an actor through its kind's draw hook, if the actor's flags
-    /// let it. The original's `func_8010A79C` (wave 4a, group 3).
-    fn draw_actor(&mut self, actor: ActorIndex, list: &mut DisplayList);
 }
 
 /// An asset of the cache, as `bt_assets::cache` hands it out (the
