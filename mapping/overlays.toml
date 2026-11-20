@@ -20638,12 +20638,11 @@ summary = "'2.5D' actor drawing: draw an actor's sprite (billboard) model with t
 confidence = "medium"
 evidence = "Sprite drawing API of core2/1EBB4F0 (func_800E2C54 rotated, func_800E2AA4 billboard, func_800E257C alpha, func_800E2588 blend mode, func_800E24F8 colour, func_800E249C/E24C0 light, func_800E24E4 callback), model asset func_80103AE4 (1EDCA30), func_800AF5A8 sprite flags & 0xB00, light from ActorInfo +0x1A or func_800D2F20 (1EAC810). Callers: ch/egg/proximity.c (1), ch/dragonbrothers.c (2)."
 merge_with = ["overlays/su/baddie/fade.c"]
-rust_notes = "fn draw_sprite_actor(actor, gfx, rotated: bool) in the actor render path; blend mode 1/3 by fade state or sprite translucency flags."
+rust_notes = "bt_game_core::actors::framework::kit::draw_2_5d: mark_drawn (the sprite hook), draw_rotated, draw_billboard, set_up_sprite (the helper of both), set_sprite_distance; all four functions ported and compared (presentation_draw_sprite.toml). Status stays in_progress until the part fade (merge_with fade.c) is on main too."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "in_progress"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::actors::framework::kit::draw_2_5d"
@@ -20918,12 +20917,11 @@ summary = "Bone queries for actors: world position of a bone (animated pose if t
 confidence = "high"
 evidence = "func_801040A8 (actor anim), func_800AE0D0/func_800AE630 (pose bone, 1E875C0), func_800B27E0 (model skeleton, 1E8BFE0), _dbskeleton_entrypoint_2 (bind pose, db/skeleton.c), func_800EF334/F5A0/E780 (scale, rotate, add), func_800DBEFC (bone matrix cache, 1EB57A0), func_80102F74/func_80104130. Callers: core2/1EDAEA0 (4) and many bosses/NPCs (aliendad, alienkids, anglerboss, digger/boss, dino/boss, dippy, captainblubber, burgerstand, ...)."
 merge_with = []
-rust_notes = "actor.bone_world_pos(BoneId) -> Option<Vec3>; uses bt_render::animation for the pose. Note entrypoint_1 passes too few arguments to func_800DBEFC (K&R artefact)."
+rust_notes = "bt_game_core::actors::framework::kit::skeleton: bone_position, model_point, drawn_point, drawn_point_or_position (this rest, compared in presentation_draw_skeleton.toml) and point_buffer_of (K1). Replaces shadow::BonePositions (bone_position) and stun_fx::DrawnPoints (drawn_point) at integration. All five functions ported."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "in_progress"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::actors::framework::kit::skeleton"

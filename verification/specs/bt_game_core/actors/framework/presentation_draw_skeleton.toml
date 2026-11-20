@@ -1,0 +1,201 @@
+# Harness specification for bt_game_core::actors::framework::kit::skeleton
+# (docs/VERIFICATION.md §4): wave 4a, rest presentation_draw (worker w9), the
+# four functions of overlays/su/baddie/skeleton.c that the core step K1 left
+# (subaddieskeleton_entrypoint_4, the point buffer of an actor, is compared in
+# presentation_skeleton.toml): the world position of a bone (_0), a model point
+# of an actor (_1) and of a marker's actor if it was drawn (_2, _3: the second
+# falls back to the actor's position).
+#
+# The actor vector (D_80136EE0) holds the one actor of the case, as in
+# model_draw_resources.toml; its marker is an object of the case. The test
+# (tests/actors_framework_presentation_draw.rs) sets the vector's header and the
+# inputs that name the actor (the vector's element) or its marker. The kind is
+# the callback kind_a.info (I19); func_80102F74 and func_80100368 run for real
+# (the marker's point buffer, else the shared buffer D_80136BF8 for a kind with
+# the shared-points flag). The point buffers are objects of the case (0x118
+# bytes: a header word and 23 vectors); the shared one is the state block
+# D_80136BF8.
+#
+# subaddieskeleton_entrypoint_0 asks for the model with func_801039E4 (model_of),
+# which runs for real. Its resource acquisition is compared in
+# model_draw_resources.toml; here the actor has its resources acquired (territory
+# bit 3) and its hits set up (behaviour bit 31), as markers.toml's marker_model
+# does, so model_of holds the asset (func_800D70F8, twice) and reaches no other
+# up-call. The bone matrices are the block the handle table's lookup
+# (func_8001B798, a stub) hands out, read by func_801040A8, func_800AE080 and
+# func_800AE0D0 (real); the pose's bone (func_800AE630), the skeleton section
+# (func_800B27E0) and the bind pose's joint (_dbskeleton_entrypoint_2, the
+# overlay's loader stub) are stubs, as are the asset cache's lookup
+# (func_800D674C). The scale, rotation and sum are func_800EF334, func_800EF5A0
+# (with the sine unit func_800137F4, func_80013788) and func_800EE780, real.
+#
+# Domain (all [A], where the original reads through NULL or beside a block and
+# the port panics: DEVIATIONS, glitch candidates): the marker of _0 has a model
+# (the id is not 0 or 0xFFFF and the asset cache hands out an asset: else
+# func_800B27E0 is asked for a NULL model) and the skeleton section is never
+# NULL; the marker of _1 has a point buffer; the point is 0 to 22 (23 points); the
+# case's marker has its actor at index 0. The bone is -3 to 40 (the stubs take any),
+# the bone matrices' count 0 to 5, and -1 (a count is never negative: the special value only makes the test `!= 0` exact; 0: the bind pose is used; a marker without
+# bone matrices, handle 0, too). Verification kind: snapshot (R-6.5): the
+# functions read the actor, markers and buffers and make the calls above;
+# confirmed.
+
+module = "bt_game_core::actors::framework::kit::skeleton"
+tu = "overlays/su/baddie/skeleton.c"
+overlay = "subaddieskeleton"
+verification = "snapshot"
+callees = "tu"
+cases = 500
+
+[[layout]]
+name = "ActorArray"
+size = 0x4
+fields = [
+  { offset = 0x0, type = "ptr", name = "vector", points_to = "ActorVector" },
+]
+
+# Room for the one actor at +0x10 (+0x9C each); the test sets the header.
+[[layout]]
+name = "ActorVector"
+size = 0xAC
+fields = [
+  { offset = 0x0, type = "u32", name = "element_size", range = [156.0, 156.0] },
+  { offset = 0x4, type = "ptr", name = "begin" },
+  { offset = 0x8, type = "ptr", name = "end" },
+  { offset = 0xc, type = "ptr", name = "mem_end" },
+  { offset = 0x10, type = "ptr", name = "marker", points_to = "Marker" },
+  { offset = 0x14, type = "f32", name = "x", range = [-10000.0, 10000.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x18, type = "f32", name = "y", range = [-10000.0, 10000.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x1c, type = "f32", name = "z", range = [-10000.0, 10000.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x20, type = "callback", name = "kind", callee = "kind_a.info" },
+  { offset = 0x4c, type = "u32", name = "partner", range = [0.0, 0.0] },
+  { offset = 0x50, type = "u32", name = "link", range = [0.0, 0.0] },
+  { offset = 0x48, type = "f32", name = "scale", range = [-4.0, 4.0], special = [0.0, -0.0, 1.0, -1.0, 0.5] },
+  { offset = 0x54, type = "f32", name = "pitch", range = [-720.0, 720.0], special = [0.0, -0.0, 90.0, -90.0, 360.0] },
+  { offset = 0x58, type = "f32", name = "yaw", range = [-720.0, 720.0], special = [0.0, -0.0, 90.0, -90.0, 360.0] },
+  { offset = 0x5c, type = "f32", name = "roll", range = [-720.0, 720.0], special = [0.0, -0.0, 90.0, -90.0, 360.0] },
+  { offset = 0x80, type = "u32", name = "territory", special = [0, 8, 0xFFFFFFFF] },
+  { offset = 0x84, type = "u32", name = "behaviour", special = [0, 0x80000000, 0xFFFFFFFF] },
+  { offset = 0x8c, type = "u32", name = "activity", special = [0, 4096, 0xFFFFEFFF, 0xFFFFFFFF] },
+]
+
+[[layout]]
+name = "Marker"
+size = 0x30
+fields = [
+  { offset = 0x0, type = "u32", name = "prop", range = [0.0, 0.0] },
+  { offset = 0x4, type = "ptr", name = "points", points_to = "PointBuffer", nullable = true },
+  { offset = 0x8, type = "u32", name = "handlers", range = [0.0, 0.0] },
+  { offset = 0xc, type = "u32", name = "custom_hits", range = [0.0, 0.0] },
+  { offset = 0x10, type = "u16", name = "bone_matrices", range = [0.0, 8.0], special = [0, 1, 8] },
+  { offset = 0x14, type = "u16", name = "model", range = [2.0, 500.0], special = [1, 2, 0xFFFE] },
+  { offset = 0x1a, type = "u16", name = "actor_slot", range = [0.0, 31.0] },
+]
+
+# A model point buffer: a header word and 23 vectors.
+[[layout]]
+name = "PointBuffer"
+size = 0x118
+fields = [
+  { offset = 0x0, type = "u32", name = "head" },
+  { offset = 0x4, type = "f32[69]", name = "points", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0, -1.0] },
+]
+
+# The block of bone matrices the handle table hands out: its first word is the
+# number of matrices.
+[[layout]]
+name = "BoneBlock"
+size = 0x150
+fields = [
+  { offset = 0x0, type = "i32", name = "count", range = [0.0, 5.0], special = [0, 1, -1] },
+]
+
+[[layout]]
+name = "Asset"
+size = 0x10
+fields = [
+  { offset = 0x0, type = "u32", name = "word" },
+]
+
+# The kind's descriptor: the two flag words (func_80102F74 tests bit 1 of the
+# first for the shared point buffer).
+[[layout]]
+name = "ActorInfoA"
+size = 0x50
+fields = [
+  { offset = 0x24, type = "u32", name = "flags_first", special = [0, 2, 0xFFFFFFFD, 0xFFFFFFFF] },
+  { offset = 0x3c, type = "u32", name = "flags_second", special = [0, 2, 0xFFFFFFFD, 0xFFFFFFFF] },
+]
+
+[[state]]
+name = "actor_array"
+global = "D_80136EE0"
+layout = "ActorArray"
+
+# D_80136BF8: the shared point buffer.
+[[state]]
+name = "shared_points"
+global = "D_80136BF8"
+layout = "PointBuffer"
+
+[[function]]
+original = "subaddieskeleton_entrypoint_0"
+rust = "bone_position"
+returns = "i32"
+b10 = "the actor's rotation goes through the sine unit, whose angle product is subnormal for an angle just above the smallest normal: the original flushes it, the port's float-to-int of it stops (DEVIATIONS 5); actor angles are whole degrees from game data, never that small"
+inputs = [
+  { name = "actor", type = "ptr" },
+  { name = "bone", type = "i32", range = [-3.0, 40.0], special = [-1, 0, 1, 2, 40] },
+  { name = "out_position", type = "f32[3]", range = [-1000.0, 1000.0] },
+]
+allow = ["func_801040A8", "func_800AE080", "func_800AE0D0", "func_801039E4", "func_80103964", "func_80103D48", "func_80103D70", "func_80103508", "func_80106790", "vector_at", "func_80081D34", "func_80100368", "func_800EF334", "func_800EF5A0", "func_800EE780", "func_800137F4", "func_80013788", "func_800137AC", "func_800137C4", "func_80013818"]
+stubs = [
+  { callee = "func_8001B798", args = ["i16"], returns = "ptr", object = "BoneBlock*" },
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = "Asset*" },
+  { callee = "func_800D70F8", args = ["i32", "i32"] },
+  { callee = "func_800B27E0", args = ["ptr"], returns = "ptr", object = { type = "u8[16]" } },
+  { callee = "func_800AE630", args = ["ptr", "ptr", "i32", { out = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] }], returns = "i32", value = "random_bool" },
+  { callee = "_dbskeleton_entrypoint_2", args = ["ptr", "i32", { out = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] }], returns = "i32", value = "random_bool" },
+]
+notes = "The world position of a bone: the pose's bone when the marker's block of bone matrices has matrices, else the bind pose's joint; scaled, rotated by the actor's rotation, moved to its position; 0 for a model without the bone (the position is not written)."
+
+[[function]]
+original = "subaddieskeleton_entrypoint_1"
+rust = "model_point"
+inputs = [
+  { name = "actor", type = "ptr" },
+  { name = "point", type = "i32", range = [0.0, 22.0], special = [0, 1, 21, 22] },
+  { name = "out_point", type = "f32[3]", range = [-1000.0, 1000.0] },
+]
+allow = ["func_800DBEFC", "func_800EE7F8"]
+notes = "The point of the actor's marker's point buffer, copied out. The C declares one parameter, the assembly takes three ([D])."
+
+[[function]]
+original = "subaddieskeleton_entrypoint_2"
+rust = "drawn_point"
+returns = "i32"
+inputs = [
+  { name = "marker", type = "ptr" },
+  { name = "point", type = "i32", range = [0.0, 22.0], special = [0, 1, 21, 22] },
+  { name = "out_point", type = "f32[3]", range = [-1000.0, 1000.0] },
+]
+allow = ["func_80106790", "vector_at", "func_80102F74", "func_80102FA0", "func_80100368", "func_80081D34", "func_80104130", "func_800DBEFC", "func_800EE7F8"]
+stubs = [
+  { callee = "kind_a.info", callback = true, returns = "ptr", object = { type = "ActorInfoA*", name = "info_a" } },
+]
+notes = "The point of the model of the marker's actor, if the actor was drawn in this frame (activity bit 12) and has a point buffer (its marker's, else the shared one for a kind with the flag); else 0 and the output is not written."
+
+[[function]]
+original = "subaddieskeleton_entrypoint_3"
+rust = "drawn_point_or_position"
+returns = "i32"
+inputs = [
+  { name = "marker", type = "ptr" },
+  { name = "point", type = "i32", range = [0.0, 22.0], special = [0, 1, 21, 22] },
+  { name = "out_point", type = "f32[3]", range = [-1000.0, 1000.0] },
+]
+allow = ["func_80106790", "vector_at", "func_80102F74", "func_80102FA0", "func_80100368", "func_80081D34", "func_80104130", "func_800DBEFC", "func_800EE7F8"]
+stubs = [
+  { callee = "kind_a.info", callback = true, returns = "ptr", object = { type = "ActorInfoA*", name = "info_a" } },
+]
+notes = "As _2, but where it answers 0 the output is the actor's position."
