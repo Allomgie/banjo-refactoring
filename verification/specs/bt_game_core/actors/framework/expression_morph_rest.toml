@@ -1,0 +1,151 @@
+# Harness specification for bt_game_core::actors::framework::expression::morph
+# (docs/VERIFICATION.md §4): step R-expression of wave 4a, the functions of the
+# morph overlay (overlays/su/expressmorph.c) that are not draw-time functions: the
+# preset search (func_80800000), the part's size (_0), the weights' blend
+# (func_808000EC), the choice of the speaker's targets (func_808002BC), the per-frame
+# update (_1) and the set-up (_3, _4, _5).
+#
+# The presets are ROM content that the original reads from its overlay data and
+# the adapter decodes from the build (the test decoder of Q-g1-13). The entries are
+# run by the test's own loop (tests/actors_framework_expression.rs), which draws the
+# ids a case gives from the presets of the build (the ids are ROM content and are
+# not in the specification). The dialog (core2/1EAEB40.c, run for real: three state
+# words) and the frame's step (func_800D8FF8) are asked by the original in the middle
+# of its work; the port takes them from the caller, and the adapter makes the request
+# as the update does (the speaker is the part's id). The dialog's expression is 0 to
+# 2 in the state word: every preset has the voice keys 1 to 3 (a key without a row
+# reads beside the preset's rows, Q-g1-12); for func_808002BC and _1 the test draws
+# the expression from the keys of the block's own preset (they go up to 13).
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+
+module = "bt_game_core::actors::framework::expression::morph"
+tu = "overlays/su/expressmorph.c"
+overlay = "suexpressmorph"
+verification = "snapshot"
+callees = "tu"
+cases = 1500
+
+# The morph part: the id, the preset, the row and the enabled byte, then the weights
+# and the hold timers (a preset's weight count of each, one after the other).
+[[layout]]
+name = "MorphPart"
+size = 0x30
+fields = [
+  { offset = 0x0, type = "i16", name = "id", range = [0.0, 0.0], special = [0, 1, 2] },
+  { offset = 0x2, type = "i16", name = "preset", range = [0.0, 16.0], special = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16] },
+  { offset = 0x5, type = "u8", name = "row", range = [0.0, 3.0], special = [0, 1, 2, 3] },
+  { offset = 0x6, type = "u8", name = "enabled", special = [0, 1, 2, 255] },
+  { offset = 0x8, type = "f32", name = "f0", range = [-0.2, 1.2], special = [0.0, 1.0, 0.5, -0.0] },
+  { offset = 0xc, type = "f32", name = "f1", range = [-0.2, 1.2], special = [0.0, 1.0, 0.5, -0.0] },
+  { offset = 0x10, type = "f32", name = "f2", range = [-0.2, 1.2], special = [0.0, 1.0, 0.5, -0.0] },
+  { offset = 0x14, type = "f32", name = "f3", range = [-0.2, 1.2], special = [0.0, 1.0, 0.5, -0.0] },
+  { offset = 0x18, type = "f32", name = "f4", range = [-0.2, 1.2], special = [0.0, 1.0, 0.5, -0.0] },
+  { offset = 0x1c, type = "f32", name = "f5", range = [-0.2, 1.2], special = [0.0, 1.0, 0.5, -0.0] },
+]
+
+# What the dialog box says (core2/1EAEB40.c, run for real): the speaker's model
+# (a halfword), the expression plus one and whether a line started (bytes). The
+# expression is 0 to 2: every preset has a pose row and a voice key for 0 to 2
+# (an expression without one reads beside the preset's rows: Q-g1-12).
+[[state]]
+name = "dialog_expression"
+global = "D_8012B430"
+type = "u8"
+range = [0.0, 2.0]
+special = [0, 1, 2]
+[[state]]
+name = "dialog_line"
+global = "D_8012B431"
+type = "u8"
+range = [0.0, 1.0]
+special = [0, 1]
+[[state]]
+name = "dialog_speaker"
+global = "D_8012B432"
+type = "i16"
+range = [0.0, 0.0]
+special = [0, 1, 2]
+# The frame's time step (func_800D8FF8, run for real).
+[[state]]
+name = "frame_delta"
+global = "D_8012C760"
+type = "f32"
+range = [0.0166, 0.25]
+special = [0.016666668, 0.033333335, 0.05, 0.25]
+
+[[function]]
+original = "func_80800000_suexpressmorph"
+rust = "ExpressionTables::morph_preset_of"
+returns = "i32"
+inputs = [
+  { name = "id", type = "i32", range = [-5.0, 200.0], special = [0, 1, -1, 65535, 65536, 32768, -32768, 2147483647, -2147483648] },
+]
+notes = "The index of the first preset with the id; -1 for an id no preset has. The test draws most ids from the build's presets."
+
+[[function]]
+original = "suexpressmorph_entrypoint_0"
+rust = "ExpressionTables::morph_size"
+returns = "i32"
+inputs = [
+  { name = "id", type = "i16", range = [-5.0, 200.0], special = [0, 1, -1, 32767, -32768] },
+]
+notes = "The part's size for a preset id: 8 plus 8 per weight; 0 for an id no preset has."
+
+[[function]]
+original = "func_808000EC_suexpressmorph"
+rust = "MorphBlock::blend"
+b10 = "A weight moves 20 percent of its way to its target each frame, so a weight whose target is 0 decays by a factor of 0.8 and is subnormal after about 390 frames of an idle face: the console flushes the result to zero (the sign of the zero may differ), the port keeps the subnormal value (B-10, docs/DEVIATIONS.md section 5). Reachable but invisible: such a weight is below 1e-37."
+inputs = [
+  { name = "targets", type = "f32[4]", range = [-1.0, 1.5], special = [0.0, 1.0, -1.0, 0.5] },
+  { name = "block", type = "MorphPart*" },
+]
+allow = ["func_800D8FF8"]
+notes = "Counts the hold timers down (a weight whose timer is 0 or less takes the target of the block's own row first) and moves each weight 20 percent of the way to its target, clamped on the side it moves towards."
+
+[[function]]
+original = "func_808002BC_suexpressmorph"
+rust = "MorphBlock::choose_targets"
+inputs = [
+  { name = "targets", type = "f32[4]", range = [-1.0, 1.5], special = [0.0, 1.0, -1.0, 0.5] },
+  { name = "block", type = "MorphPart*" },
+]
+allow = ["func_800D5298", "func_800D52A4", "func_800D52F4"]
+notes = "While the part's id is the dialog's speaker: takes the targets of the last row whose key is the expression plus one; with a line started a weight is taken only when its hold timer is below the row's hold, and then the timer is set to it."
+
+[[function]]
+original = "suexpressmorph_entrypoint_1"
+rust = "MorphBlock::update"
+b10 = "A weight moves 20 percent of its way to its target each frame, so a weight whose target is 0 decays by a factor of 0.8 and is subnormal after about 390 frames of an idle face: the console flushes the result to zero (the sign of the zero may differ), the port keeps the subnormal value (B-10, docs/DEVIATIONS.md section 5). Reachable but invisible: such a weight is below 1e-37."
+inputs = [
+  { name = "block", type = "MorphPart*" },
+]
+allow = ["func_800D5298", "func_800D52A4", "func_800D52F4", "func_800D8FF8"]
+notes = "The targets start from the block's own row, the speaker's request may raise some of them, and the weights follow."
+
+[[function]]
+original = "suexpressmorph_entrypoint_3"
+rust = "MorphBlock::set_preset"
+inputs = [
+  { name = "block", type = "MorphPart*" },
+  { name = "id", type = "i16", range = [-5.0, 200.0], special = [0, 1, -1, 32767, -32768] },
+]
+notes = "Stores the id and the index of the preset (-1 for an id no preset has)."
+
+[[function]]
+original = "suexpressmorph_entrypoint_4"
+rust = "MorphBlock::set_enabled"
+inputs = [
+  { name = "block", type = "MorphPart*" },
+  { name = "enabled", type = "u8", special = [0, 1, 2, 255] },
+]
+notes = "Stores the enabled byte (+0x06)."
+
+[[function]]
+original = "suexpressmorph_entrypoint_5"
+rust = "MorphBlock::init"
+inputs = [
+  { name = "block", type = "MorphPart*" },
+  { name = "id", type = "i16", range = [-5.0, 200.0], special = [0, 1, -1, 32767, -32768] },
+]
+notes = "Sets the preset up, row 0, enabled 1, every weight and hold timer 0. The test draws the id from the build's presets (an id without a preset reads beside the table in the original)."

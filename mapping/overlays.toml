@@ -21477,11 +21477,10 @@ summary = "Actor expression component (NPC faces): allocates a per-actor block (
 confidence = "high"
 evidence = "Callers: about 50 ch NPCs (aliendad, boggy kids, bottles family, conga, gobi, honeyb, humba, jinjo, klungo, mumbo, pawnbroker, ...), su/coaster(.c, /fly) and core2/1EDAEA0.c actor_draw (_suexpression_entrypoint_11/19/20). entrypoint_7 = alloc in actor local slot, 8 = free, 10 = update (look at player pos func_8008FE94(5), range +0xE), 19 = bone transform overrides func_800E0AFC bones 0x12/0x1 (1EBA250); model table func_80800CF4 (models 0xC..0xD1)."
 merge_with = ["overlays/su/expressjoint.c", "overlays/su/expressmorph.c"]
-rust_notes = "An `Expression` component (Option on the actor) with `LookAt`, `JointPose` and `Morph` parts; the offset-based variable layout (s16 offsets at +0/+2) becomes two Option fields. The draw hooks are called from the actor draw in the original order. Wave 4a, step K0-g1 (port of the level-0 functions, module bt_game_core::actors::framework::expression): func_80800CF4_suexpression (ExpressionModels::get) and suexpression_entrypoint_20 (Actor::expression, with the declaration of ExpressionBlock's bytes); spec expression.toml, 0 mismatches. The rest of the TU is the next steps'. Wave 4a, step K1-c1b: suexpression_entrypoint_19 (apply_look_at), suexpression_entrypoint_11 (morph::apply_morph), suexpressjoint_entrypoint_4 (joint::apply_joint_pose) and suexpressmorph_entrypoint_2 are compared against the original (expression_calls.toml, expression_joint.toml, expression_morph.toml; the presets are decoded from the build by the adapter, the decoder of Q-g1-13 is still open); 0 mismatches."
+rust_notes = "Wave 4a, group 1 (plan g1/expression.md), module bt_game_core::actors::framework::expression. All 22 functions are ported. K0-g1: func_80800CF4_suexpression (ExpressionModels::get), suexpression_entrypoint_20 (Actor::expression). K1: _1 (override_capacity), _19 (apply_look_at), _11 (merged into morph::apply_morph). Step R-expression (the rest): _0 (head_height), _2 (head_position), _3 (ExpressionTables::layout), _4 (set_presets), _5 (set_morph_enabled; the byte is the caller's second register), _6 (ExpressionBlock::init), _7 (Actor::acquire_expression), _8 (Actor::release_expression), _9 (ignore_dialog_once), _10 (update_expression with the helpers update_joint and update_morph), _12 (set_look_limits: both limits are converted before the first is stored), _13 (look_angles), _14 (set_head_shares), _15 (look_at, with ExpressionBlock::look_towards), _16 (decay_look), _17 (set_range), _18 (set_look_pause). The block is the actor's local-data block of its expression slot, read and written through the views ExpressionBlock, JointBlock and MorphBlock (every setter stores at once); the presets and the model table are ROM content in ExpressionTables. The world functions (head_position, look_at, update_expression) take the actor's index. Compared against the original in expression.toml, expression_calls.toml, expression_joint.toml, expression_morph.toml (the first steps) and expression_rest.toml, expression_rest_calls.toml, expression_joint_rest.toml, expression_morph_rest.toml (the rest); the update and the look-at with their B-10 notes."
 asm_only = []
-open_questions = "What the second byte pair at +0x10/+0x11 (set by entrypoint_14 as 100*x) controls exactly (look-at weight split between the two bones?)."
 asm_review_note = "suexpression_entrypoint_15 confirmed as the look-at step: 10% approach of the head yaw/pitch offsets toward the target within the limits (+6/+0xA), decay 0.97 beyond 1.5 * the limit. Module unchanged."
-status = "in_progress"
+status = "ported"
 verification = "snapshot"
 
 [[tu.target]]
@@ -21508,13 +21507,12 @@ summary = "Joint part of the expression component: a table of per-model joint pr
 confidence = "high"
 evidence = "Only caller overlays/su/expression.c (entrypoints 0..4). func_80800000 searches 0x16 preset ids in D_80801820..; entrypoint_0 returns the block size (count + 0x20)."
 merge_with = ["overlays/su/expression.c", "overlays/su/expressmorph.c"]
-rust_notes = "Const table of JointPreset { model, values }; the linear search becomes a match or a HashMap built once."
+rust_notes = "Wave 4a, group 1, module bt_game_core::actors::framework::expression::joint. All 6 functions are ported: func_80800000_suexpressjoint (ExpressionTables::joint_preset_of: the first preset with an id), _0 (joint_size), _1 (JointBlock::set_preset), _2 (JointBlock::init), _3 (JointBlock::ease: the weights ease towards the pose row the dialog asks, the dialog's request and the frame's step come from the caller), _4 (K1, apply_joint_pose). The presets are ROM content (JointPreset, JointBone, JointSigns). Compared in expression_joint.toml and expression_joint_rest.toml."
 asm_only = []
-open_questions = "The exact meaning of the pose indices sent by gc/zoombox (func_800D527C) per model is unknown (smile/angry/...?)."
+open_questions = "The exact meaning of the pose indices sent by gc/zoombox (func_800D527C) per model is unknown (smile/angry/...?). The pose row of the dialog's expression (expression minus one) past the preset's rows reads the next object in the original (the port panics: DEVIATIONS)."
 asm_review_note = "ep3 reads the dialog-expression request (D_8012B430..32, set only by gc/zoombox via func_800D52CC/func_800D527C), so the face poses are driven by the dialog box. ep4 applies bone overrides through core2/1EBA250. Module unchanged. Cross-TU note: in core.toml, func_800D5250..func_800D52F4 of core2/1EAEB40 sit under world::triggers, but they are the dialog-expression request state; they would fit subsystems::dialog (or actors::framework::expression) better."
-status = "planned"
+status = "ported"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::actors::framework::expression::joint"
@@ -21548,13 +21546,12 @@ summary = "Morph part of the expression component: per-model morph presets (rows
 confidence = "high"
 evidence = "Only caller overlays/su/expression.c. entrypoint_2 gets the model's vertex section (func_80103AA0/func_80103CDC 1EDCA30, func_800B2768/func_800B2840 1E8BFE0 model header) and calls _dbmorph_entrypoint_3/4; presets D_80801320 (0x11 entries)."
 merge_with = ["overlays/su/expression.c", "overlays/su/expressjoint.c", "overlays/db/morph.c"]
-rust_notes = "The weight blending is gameplay-side and stays here; the vertex morph itself (db/morph) belongs in bt_render::model as a vertex effect, called with the weights."
+rust_notes = "Wave 4a, group 1, module bt_game_core::actors::framework::expression::morph. All 9 functions are ported: func_80800000_suexpressmorph (morph_preset_of), _0 (morph_size), func_808000EC_suexpressmorph (MorphBlock::blend), func_808002BC_suexpressmorph (choose_targets), _1 (update), _2 (K1, apply_morph), _3 (set_preset), _4 (set_enabled), _5 (init). The block's weights and hold timers lie one after the other from +0x08. The vertex morph itself is bt_render's. Compared in expression_morph.toml and expression_morph_rest.toml; B-10 is switched off for the blend and the update (the weights decay towards 0)."
 asm_only = []
-open_questions = "The row key is compared with the expression byte + 1 (zoombox passes an index that 1EAEB40 already stores +1). The meaning of the expression indices, and how they relate to the dialog text commands, is still open. The rows[-1] out-of-bounds read when no row matches should be confirmed as unreachable in the data."
+open_questions = "The meaning of the expression indices, and how they relate to the dialog text commands, is still open. The rows[-1] read when no row has the key is unreachable in the data: all 17 presets have the voice keys 0 to 3 (Q-g1-12, checked); the port panics."
 asm_review_note = "Both asm-only functions are now understood (block size getter; talk-driven target/hold selection). This also changes the picture of core2/1EAEB40 (another batch): its D_8012B430/D_8012B432 'pending trigger' state is the dialog speaker/expression request, set by gc/zoombox func_808009E4 (func_800D52CC/func_800D527C), cleared every frame by 1EC3810, and read by su/expressmorph and su/expressjoint ep3. That part belongs with subsystems::dialog (or an expression query API), not world::triggers."
-status = "planned"
+status = "ported"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::actors::framework::expression::morph"

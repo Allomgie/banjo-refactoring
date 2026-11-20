@@ -1,0 +1,707 @@
+# Harness specification for bt_game_core::actors::framework::expression
+# (docs/VERIFICATION.md §4): step R-expression of wave 4a, the functions of
+# overlays/su/expression.c that call no other overlay: the head height
+# (_0), the head's position (_2), the release of the expression (_8), the
+# setters and getters of the block's header (_9, _12, _13, _14, _17, _18) and
+# the look-at's step and decay (_15, _16). The rest of the TU's functions call the
+# joint and morph overlays and are in expression_rest_calls.toml.
+#
+# The entries are run by the test's own loop (tests/actors_framework_expression.rs),
+# which gives the actor array its marker (the original finds the actor of a marker
+# with func_80106790 in the case's actor array D_80136EE0; see ActorCell below).
+# The model table D_80800D60_suexpression is a state block of random rows
+# (the head point 0 to 22: a point past the buffer of 23 reads the heap in the
+# original and panics in the port); the actor, the marker, its point buffer and
+# the model's measuring (func_80103DFC, for a model without a row) are objects and
+# stubs of the case, as model_draw.toml makes them. The angles of the look-at are
+# the math functions (core2, run for real).
+#
+# The look-at (_15) has two entries: the general one, and one whose actor stands
+# at the origin without scale, so that the head is at the origin and the
+# target's special values (0, 100, -100 in each component) lie on the axes,
+# where the angles are 0, 90, 180 and 270 and the thresholds of the easing (the
+# limit, 1.5 times the limit) are met exactly.
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+
+module = "bt_game_core::actors::framework::expression"
+tu = "overlays/su/expression.c"
+overlay = "suexpression"
+verification = "snapshot"
+callees = "tu"
+cases = 2000
+
+# The header of the block (0x14 bytes).
+[[layout]]
+name = "ExpressionHeader"
+size = 0x14
+fields = [
+  { offset = 0x4, type = "i16", name = "yaw", special = [0, 1, -1, 32767, -32768] },
+  { offset = 0x6, type = "i16", name = "yaw_limit", special = [0, 1, -1, 32767, -32768] },
+  { offset = 0x8, type = "i16", name = "pitch", special = [0, 1, -1, 32767, -32768] },
+  { offset = 0xa, type = "i16", name = "pitch_limit", special = [0, 1, -1, 32767, -32768] },
+  { offset = 0xc, type = "i16", name = "model", special = [0, 11, 12, 255, 0x1FF, -1] },
+  { offset = 0xe, type = "i16", name = "range", special = [0, 1, -1, 32767, -32768] },
+  { offset = 0x10, type = "u8", name = "yaw_share", special = [0, 75, 100, 255] },
+  { offset = 0x11, type = "u8", name = "pitch_share", special = [0, 75, 100, 255] },
+  { offset = 0x12, type = "u8", name = "follows_dialog", special = [0, 1, 2, 255] },
+  { offset = 0x13, type = "u8", name = "look_pause", special = [0, 1, 2, 255] },
+]
+# The same for the look-at: the angles and limits around the thresholds.
+[[layout]]
+name = "LookHeader"
+size = 0x14
+fields = [
+  { offset = 0x4, type = "i16", name = "yaw", range = [-120.0, 120.0], special = [0, 1, -1, 30, -30, 45, 60, 90, -90] },
+  { offset = 0x6, type = "i16", name = "yaw_limit", range = [0.0, 90.0], special = [0, 1, 30, 45, 60, 90] },
+  { offset = 0x8, type = "i16", name = "pitch", range = [-120.0, 120.0], special = [0, 1, -1, 30, -30, 45, 60, 90, -90] },
+  { offset = 0xa, type = "i16", name = "pitch_limit", range = [0.0, 90.0], special = [0, 1, 30, 45, 60, 90] },
+  { offset = 0xc, type = "u16", name = "model", range = [0.0, 255.0], special = [0, 11, 12, 13, 209, 210, 211, 255] },
+  { offset = 0x10, type = "u8", name = "yaw_share", special = [0, 75, 100] },
+]
+# The actor of the release: the handles of its local-data blocks (+0x82, 0 to 3)
+# and the word at +0x94 whose bits 19 and 18 are the expression slot.
+[[layout]]
+name = "Actor"
+size = 0x9c
+fields = [
+  { offset = 0x82, type = "i16", name = "local_data_0", range = [0.0, 3.0], special = [0, 1] },
+  { offset = 0x84, type = "i16", name = "local_data_1", range = [0.0, 3.0], special = [0, 1] },
+  { offset = 0x86, type = "i16", name = "local_data_2", range = [0.0, 3.0], special = [0, 1] },
+  { offset = 0x94, type = "u32", name = "components", special = [0, 262144, 524288, 786432, 0xFFFFFFFF, 0xFFF3FFFF] },
+]
+[[layout]]
+name = "ModelTable"
+size = 0x4b0
+fields = [
+  { offset = 0x0, type = "i16", name = "r0.head_height", special = [0, 1, -1] },
+  { offset = 0x2, type = "i16", name = "r0.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x6, type = "i16", name = "r1.head_height", special = [0, 1, -1] },
+  { offset = 0x8, type = "i16", name = "r1.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0xc, type = "i16", name = "r2.head_height", special = [0, 1, -1] },
+  { offset = 0xe, type = "i16", name = "r2.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x12, type = "i16", name = "r3.head_height", special = [0, 1, -1] },
+  { offset = 0x14, type = "i16", name = "r3.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x18, type = "i16", name = "r4.head_height", special = [0, 1, -1] },
+  { offset = 0x1a, type = "i16", name = "r4.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x1e, type = "i16", name = "r5.head_height", special = [0, 1, -1] },
+  { offset = 0x20, type = "i16", name = "r5.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x24, type = "i16", name = "r6.head_height", special = [0, 1, -1] },
+  { offset = 0x26, type = "i16", name = "r6.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x2a, type = "i16", name = "r7.head_height", special = [0, 1, -1] },
+  { offset = 0x2c, type = "i16", name = "r7.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x30, type = "i16", name = "r8.head_height", special = [0, 1, -1] },
+  { offset = 0x32, type = "i16", name = "r8.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x36, type = "i16", name = "r9.head_height", special = [0, 1, -1] },
+  { offset = 0x38, type = "i16", name = "r9.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x3c, type = "i16", name = "r10.head_height", special = [0, 1, -1] },
+  { offset = 0x3e, type = "i16", name = "r10.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x42, type = "i16", name = "r11.head_height", special = [0, 1, -1] },
+  { offset = 0x44, type = "i16", name = "r11.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x48, type = "i16", name = "r12.head_height", special = [0, 1, -1] },
+  { offset = 0x4a, type = "i16", name = "r12.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x4e, type = "i16", name = "r13.head_height", special = [0, 1, -1] },
+  { offset = 0x50, type = "i16", name = "r13.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x54, type = "i16", name = "r14.head_height", special = [0, 1, -1] },
+  { offset = 0x56, type = "i16", name = "r14.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x5a, type = "i16", name = "r15.head_height", special = [0, 1, -1] },
+  { offset = 0x5c, type = "i16", name = "r15.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x60, type = "i16", name = "r16.head_height", special = [0, 1, -1] },
+  { offset = 0x62, type = "i16", name = "r16.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x66, type = "i16", name = "r17.head_height", special = [0, 1, -1] },
+  { offset = 0x68, type = "i16", name = "r17.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x6c, type = "i16", name = "r18.head_height", special = [0, 1, -1] },
+  { offset = 0x6e, type = "i16", name = "r18.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x72, type = "i16", name = "r19.head_height", special = [0, 1, -1] },
+  { offset = 0x74, type = "i16", name = "r19.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x78, type = "i16", name = "r20.head_height", special = [0, 1, -1] },
+  { offset = 0x7a, type = "i16", name = "r20.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x7e, type = "i16", name = "r21.head_height", special = [0, 1, -1] },
+  { offset = 0x80, type = "i16", name = "r21.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x84, type = "i16", name = "r22.head_height", special = [0, 1, -1] },
+  { offset = 0x86, type = "i16", name = "r22.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x8a, type = "i16", name = "r23.head_height", special = [0, 1, -1] },
+  { offset = 0x8c, type = "i16", name = "r23.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x90, type = "i16", name = "r24.head_height", special = [0, 1, -1] },
+  { offset = 0x92, type = "i16", name = "r24.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x96, type = "i16", name = "r25.head_height", special = [0, 1, -1] },
+  { offset = 0x98, type = "i16", name = "r25.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x9c, type = "i16", name = "r26.head_height", special = [0, 1, -1] },
+  { offset = 0x9e, type = "i16", name = "r26.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0xa2, type = "i16", name = "r27.head_height", special = [0, 1, -1] },
+  { offset = 0xa4, type = "i16", name = "r27.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0xa8, type = "i16", name = "r28.head_height", special = [0, 1, -1] },
+  { offset = 0xaa, type = "i16", name = "r28.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0xae, type = "i16", name = "r29.head_height", special = [0, 1, -1] },
+  { offset = 0xb0, type = "i16", name = "r29.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0xb4, type = "i16", name = "r30.head_height", special = [0, 1, -1] },
+  { offset = 0xb6, type = "i16", name = "r30.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0xba, type = "i16", name = "r31.head_height", special = [0, 1, -1] },
+  { offset = 0xbc, type = "i16", name = "r31.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0xc0, type = "i16", name = "r32.head_height", special = [0, 1, -1] },
+  { offset = 0xc2, type = "i16", name = "r32.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0xc6, type = "i16", name = "r33.head_height", special = [0, 1, -1] },
+  { offset = 0xc8, type = "i16", name = "r33.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0xcc, type = "i16", name = "r34.head_height", special = [0, 1, -1] },
+  { offset = 0xce, type = "i16", name = "r34.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0xd2, type = "i16", name = "r35.head_height", special = [0, 1, -1] },
+  { offset = 0xd4, type = "i16", name = "r35.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0xd8, type = "i16", name = "r36.head_height", special = [0, 1, -1] },
+  { offset = 0xda, type = "i16", name = "r36.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0xde, type = "i16", name = "r37.head_height", special = [0, 1, -1] },
+  { offset = 0xe0, type = "i16", name = "r37.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0xe4, type = "i16", name = "r38.head_height", special = [0, 1, -1] },
+  { offset = 0xe6, type = "i16", name = "r38.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0xea, type = "i16", name = "r39.head_height", special = [0, 1, -1] },
+  { offset = 0xec, type = "i16", name = "r39.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0xf0, type = "i16", name = "r40.head_height", special = [0, 1, -1] },
+  { offset = 0xf2, type = "i16", name = "r40.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0xf6, type = "i16", name = "r41.head_height", special = [0, 1, -1] },
+  { offset = 0xf8, type = "i16", name = "r41.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0xfc, type = "i16", name = "r42.head_height", special = [0, 1, -1] },
+  { offset = 0xfe, type = "i16", name = "r42.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x102, type = "i16", name = "r43.head_height", special = [0, 1, -1] },
+  { offset = 0x104, type = "i16", name = "r43.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x108, type = "i16", name = "r44.head_height", special = [0, 1, -1] },
+  { offset = 0x10a, type = "i16", name = "r44.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x10e, type = "i16", name = "r45.head_height", special = [0, 1, -1] },
+  { offset = 0x110, type = "i16", name = "r45.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x114, type = "i16", name = "r46.head_height", special = [0, 1, -1] },
+  { offset = 0x116, type = "i16", name = "r46.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x11a, type = "i16", name = "r47.head_height", special = [0, 1, -1] },
+  { offset = 0x11c, type = "i16", name = "r47.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x120, type = "i16", name = "r48.head_height", special = [0, 1, -1] },
+  { offset = 0x122, type = "i16", name = "r48.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x126, type = "i16", name = "r49.head_height", special = [0, 1, -1] },
+  { offset = 0x128, type = "i16", name = "r49.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x12c, type = "i16", name = "r50.head_height", special = [0, 1, -1] },
+  { offset = 0x12e, type = "i16", name = "r50.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x132, type = "i16", name = "r51.head_height", special = [0, 1, -1] },
+  { offset = 0x134, type = "i16", name = "r51.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x138, type = "i16", name = "r52.head_height", special = [0, 1, -1] },
+  { offset = 0x13a, type = "i16", name = "r52.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x13e, type = "i16", name = "r53.head_height", special = [0, 1, -1] },
+  { offset = 0x140, type = "i16", name = "r53.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x144, type = "i16", name = "r54.head_height", special = [0, 1, -1] },
+  { offset = 0x146, type = "i16", name = "r54.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x14a, type = "i16", name = "r55.head_height", special = [0, 1, -1] },
+  { offset = 0x14c, type = "i16", name = "r55.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x150, type = "i16", name = "r56.head_height", special = [0, 1, -1] },
+  { offset = 0x152, type = "i16", name = "r56.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x156, type = "i16", name = "r57.head_height", special = [0, 1, -1] },
+  { offset = 0x158, type = "i16", name = "r57.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x15c, type = "i16", name = "r58.head_height", special = [0, 1, -1] },
+  { offset = 0x15e, type = "i16", name = "r58.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x162, type = "i16", name = "r59.head_height", special = [0, 1, -1] },
+  { offset = 0x164, type = "i16", name = "r59.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x168, type = "i16", name = "r60.head_height", special = [0, 1, -1] },
+  { offset = 0x16a, type = "i16", name = "r60.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x16e, type = "i16", name = "r61.head_height", special = [0, 1, -1] },
+  { offset = 0x170, type = "i16", name = "r61.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x174, type = "i16", name = "r62.head_height", special = [0, 1, -1] },
+  { offset = 0x176, type = "i16", name = "r62.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x17a, type = "i16", name = "r63.head_height", special = [0, 1, -1] },
+  { offset = 0x17c, type = "i16", name = "r63.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x180, type = "i16", name = "r64.head_height", special = [0, 1, -1] },
+  { offset = 0x182, type = "i16", name = "r64.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x186, type = "i16", name = "r65.head_height", special = [0, 1, -1] },
+  { offset = 0x188, type = "i16", name = "r65.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x18c, type = "i16", name = "r66.head_height", special = [0, 1, -1] },
+  { offset = 0x18e, type = "i16", name = "r66.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x192, type = "i16", name = "r67.head_height", special = [0, 1, -1] },
+  { offset = 0x194, type = "i16", name = "r67.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x198, type = "i16", name = "r68.head_height", special = [0, 1, -1] },
+  { offset = 0x19a, type = "i16", name = "r68.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x19e, type = "i16", name = "r69.head_height", special = [0, 1, -1] },
+  { offset = 0x1a0, type = "i16", name = "r69.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x1a4, type = "i16", name = "r70.head_height", special = [0, 1, -1] },
+  { offset = 0x1a6, type = "i16", name = "r70.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x1aa, type = "i16", name = "r71.head_height", special = [0, 1, -1] },
+  { offset = 0x1ac, type = "i16", name = "r71.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x1b0, type = "i16", name = "r72.head_height", special = [0, 1, -1] },
+  { offset = 0x1b2, type = "i16", name = "r72.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x1b6, type = "i16", name = "r73.head_height", special = [0, 1, -1] },
+  { offset = 0x1b8, type = "i16", name = "r73.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x1bc, type = "i16", name = "r74.head_height", special = [0, 1, -1] },
+  { offset = 0x1be, type = "i16", name = "r74.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x1c2, type = "i16", name = "r75.head_height", special = [0, 1, -1] },
+  { offset = 0x1c4, type = "i16", name = "r75.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x1c8, type = "i16", name = "r76.head_height", special = [0, 1, -1] },
+  { offset = 0x1ca, type = "i16", name = "r76.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x1ce, type = "i16", name = "r77.head_height", special = [0, 1, -1] },
+  { offset = 0x1d0, type = "i16", name = "r77.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x1d4, type = "i16", name = "r78.head_height", special = [0, 1, -1] },
+  { offset = 0x1d6, type = "i16", name = "r78.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x1da, type = "i16", name = "r79.head_height", special = [0, 1, -1] },
+  { offset = 0x1dc, type = "i16", name = "r79.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x1e0, type = "i16", name = "r80.head_height", special = [0, 1, -1] },
+  { offset = 0x1e2, type = "i16", name = "r80.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x1e6, type = "i16", name = "r81.head_height", special = [0, 1, -1] },
+  { offset = 0x1e8, type = "i16", name = "r81.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x1ec, type = "i16", name = "r82.head_height", special = [0, 1, -1] },
+  { offset = 0x1ee, type = "i16", name = "r82.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x1f2, type = "i16", name = "r83.head_height", special = [0, 1, -1] },
+  { offset = 0x1f4, type = "i16", name = "r83.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x1f8, type = "i16", name = "r84.head_height", special = [0, 1, -1] },
+  { offset = 0x1fa, type = "i16", name = "r84.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x1fe, type = "i16", name = "r85.head_height", special = [0, 1, -1] },
+  { offset = 0x200, type = "i16", name = "r85.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x204, type = "i16", name = "r86.head_height", special = [0, 1, -1] },
+  { offset = 0x206, type = "i16", name = "r86.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x20a, type = "i16", name = "r87.head_height", special = [0, 1, -1] },
+  { offset = 0x20c, type = "i16", name = "r87.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x210, type = "i16", name = "r88.head_height", special = [0, 1, -1] },
+  { offset = 0x212, type = "i16", name = "r88.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x216, type = "i16", name = "r89.head_height", special = [0, 1, -1] },
+  { offset = 0x218, type = "i16", name = "r89.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x21c, type = "i16", name = "r90.head_height", special = [0, 1, -1] },
+  { offset = 0x21e, type = "i16", name = "r90.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x222, type = "i16", name = "r91.head_height", special = [0, 1, -1] },
+  { offset = 0x224, type = "i16", name = "r91.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x228, type = "i16", name = "r92.head_height", special = [0, 1, -1] },
+  { offset = 0x22a, type = "i16", name = "r92.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x22e, type = "i16", name = "r93.head_height", special = [0, 1, -1] },
+  { offset = 0x230, type = "i16", name = "r93.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x234, type = "i16", name = "r94.head_height", special = [0, 1, -1] },
+  { offset = 0x236, type = "i16", name = "r94.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x23a, type = "i16", name = "r95.head_height", special = [0, 1, -1] },
+  { offset = 0x23c, type = "i16", name = "r95.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x240, type = "i16", name = "r96.head_height", special = [0, 1, -1] },
+  { offset = 0x242, type = "i16", name = "r96.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x246, type = "i16", name = "r97.head_height", special = [0, 1, -1] },
+  { offset = 0x248, type = "i16", name = "r97.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x24c, type = "i16", name = "r98.head_height", special = [0, 1, -1] },
+  { offset = 0x24e, type = "i16", name = "r98.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x252, type = "i16", name = "r99.head_height", special = [0, 1, -1] },
+  { offset = 0x254, type = "i16", name = "r99.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x258, type = "i16", name = "r100.head_height", special = [0, 1, -1] },
+  { offset = 0x25a, type = "i16", name = "r100.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x25e, type = "i16", name = "r101.head_height", special = [0, 1, -1] },
+  { offset = 0x260, type = "i16", name = "r101.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x264, type = "i16", name = "r102.head_height", special = [0, 1, -1] },
+  { offset = 0x266, type = "i16", name = "r102.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x26a, type = "i16", name = "r103.head_height", special = [0, 1, -1] },
+  { offset = 0x26c, type = "i16", name = "r103.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x270, type = "i16", name = "r104.head_height", special = [0, 1, -1] },
+  { offset = 0x272, type = "i16", name = "r104.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x276, type = "i16", name = "r105.head_height", special = [0, 1, -1] },
+  { offset = 0x278, type = "i16", name = "r105.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x27c, type = "i16", name = "r106.head_height", special = [0, 1, -1] },
+  { offset = 0x27e, type = "i16", name = "r106.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x282, type = "i16", name = "r107.head_height", special = [0, 1, -1] },
+  { offset = 0x284, type = "i16", name = "r107.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x288, type = "i16", name = "r108.head_height", special = [0, 1, -1] },
+  { offset = 0x28a, type = "i16", name = "r108.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x28e, type = "i16", name = "r109.head_height", special = [0, 1, -1] },
+  { offset = 0x290, type = "i16", name = "r109.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x294, type = "i16", name = "r110.head_height", special = [0, 1, -1] },
+  { offset = 0x296, type = "i16", name = "r110.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x29a, type = "i16", name = "r111.head_height", special = [0, 1, -1] },
+  { offset = 0x29c, type = "i16", name = "r111.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x2a0, type = "i16", name = "r112.head_height", special = [0, 1, -1] },
+  { offset = 0x2a2, type = "i16", name = "r112.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x2a6, type = "i16", name = "r113.head_height", special = [0, 1, -1] },
+  { offset = 0x2a8, type = "i16", name = "r113.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x2ac, type = "i16", name = "r114.head_height", special = [0, 1, -1] },
+  { offset = 0x2ae, type = "i16", name = "r114.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x2b2, type = "i16", name = "r115.head_height", special = [0, 1, -1] },
+  { offset = 0x2b4, type = "i16", name = "r115.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x2b8, type = "i16", name = "r116.head_height", special = [0, 1, -1] },
+  { offset = 0x2ba, type = "i16", name = "r116.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x2be, type = "i16", name = "r117.head_height", special = [0, 1, -1] },
+  { offset = 0x2c0, type = "i16", name = "r117.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x2c4, type = "i16", name = "r118.head_height", special = [0, 1, -1] },
+  { offset = 0x2c6, type = "i16", name = "r118.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x2ca, type = "i16", name = "r119.head_height", special = [0, 1, -1] },
+  { offset = 0x2cc, type = "i16", name = "r119.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x2d0, type = "i16", name = "r120.head_height", special = [0, 1, -1] },
+  { offset = 0x2d2, type = "i16", name = "r120.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x2d6, type = "i16", name = "r121.head_height", special = [0, 1, -1] },
+  { offset = 0x2d8, type = "i16", name = "r121.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x2dc, type = "i16", name = "r122.head_height", special = [0, 1, -1] },
+  { offset = 0x2de, type = "i16", name = "r122.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x2e2, type = "i16", name = "r123.head_height", special = [0, 1, -1] },
+  { offset = 0x2e4, type = "i16", name = "r123.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x2e8, type = "i16", name = "r124.head_height", special = [0, 1, -1] },
+  { offset = 0x2ea, type = "i16", name = "r124.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x2ee, type = "i16", name = "r125.head_height", special = [0, 1, -1] },
+  { offset = 0x2f0, type = "i16", name = "r125.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x2f4, type = "i16", name = "r126.head_height", special = [0, 1, -1] },
+  { offset = 0x2f6, type = "i16", name = "r126.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x2fa, type = "i16", name = "r127.head_height", special = [0, 1, -1] },
+  { offset = 0x2fc, type = "i16", name = "r127.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x300, type = "i16", name = "r128.head_height", special = [0, 1, -1] },
+  { offset = 0x302, type = "i16", name = "r128.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x306, type = "i16", name = "r129.head_height", special = [0, 1, -1] },
+  { offset = 0x308, type = "i16", name = "r129.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x30c, type = "i16", name = "r130.head_height", special = [0, 1, -1] },
+  { offset = 0x30e, type = "i16", name = "r130.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x312, type = "i16", name = "r131.head_height", special = [0, 1, -1] },
+  { offset = 0x314, type = "i16", name = "r131.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x318, type = "i16", name = "r132.head_height", special = [0, 1, -1] },
+  { offset = 0x31a, type = "i16", name = "r132.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x31e, type = "i16", name = "r133.head_height", special = [0, 1, -1] },
+  { offset = 0x320, type = "i16", name = "r133.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x324, type = "i16", name = "r134.head_height", special = [0, 1, -1] },
+  { offset = 0x326, type = "i16", name = "r134.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x32a, type = "i16", name = "r135.head_height", special = [0, 1, -1] },
+  { offset = 0x32c, type = "i16", name = "r135.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x330, type = "i16", name = "r136.head_height", special = [0, 1, -1] },
+  { offset = 0x332, type = "i16", name = "r136.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x336, type = "i16", name = "r137.head_height", special = [0, 1, -1] },
+  { offset = 0x338, type = "i16", name = "r137.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x33c, type = "i16", name = "r138.head_height", special = [0, 1, -1] },
+  { offset = 0x33e, type = "i16", name = "r138.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x342, type = "i16", name = "r139.head_height", special = [0, 1, -1] },
+  { offset = 0x344, type = "i16", name = "r139.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x348, type = "i16", name = "r140.head_height", special = [0, 1, -1] },
+  { offset = 0x34a, type = "i16", name = "r140.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x34e, type = "i16", name = "r141.head_height", special = [0, 1, -1] },
+  { offset = 0x350, type = "i16", name = "r141.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x354, type = "i16", name = "r142.head_height", special = [0, 1, -1] },
+  { offset = 0x356, type = "i16", name = "r142.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x35a, type = "i16", name = "r143.head_height", special = [0, 1, -1] },
+  { offset = 0x35c, type = "i16", name = "r143.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x360, type = "i16", name = "r144.head_height", special = [0, 1, -1] },
+  { offset = 0x362, type = "i16", name = "r144.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x366, type = "i16", name = "r145.head_height", special = [0, 1, -1] },
+  { offset = 0x368, type = "i16", name = "r145.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x36c, type = "i16", name = "r146.head_height", special = [0, 1, -1] },
+  { offset = 0x36e, type = "i16", name = "r146.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x372, type = "i16", name = "r147.head_height", special = [0, 1, -1] },
+  { offset = 0x374, type = "i16", name = "r147.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x378, type = "i16", name = "r148.head_height", special = [0, 1, -1] },
+  { offset = 0x37a, type = "i16", name = "r148.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x37e, type = "i16", name = "r149.head_height", special = [0, 1, -1] },
+  { offset = 0x380, type = "i16", name = "r149.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x384, type = "i16", name = "r150.head_height", special = [0, 1, -1] },
+  { offset = 0x386, type = "i16", name = "r150.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x38a, type = "i16", name = "r151.head_height", special = [0, 1, -1] },
+  { offset = 0x38c, type = "i16", name = "r151.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x390, type = "i16", name = "r152.head_height", special = [0, 1, -1] },
+  { offset = 0x392, type = "i16", name = "r152.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x396, type = "i16", name = "r153.head_height", special = [0, 1, -1] },
+  { offset = 0x398, type = "i16", name = "r153.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x39c, type = "i16", name = "r154.head_height", special = [0, 1, -1] },
+  { offset = 0x39e, type = "i16", name = "r154.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x3a2, type = "i16", name = "r155.head_height", special = [0, 1, -1] },
+  { offset = 0x3a4, type = "i16", name = "r155.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x3a8, type = "i16", name = "r156.head_height", special = [0, 1, -1] },
+  { offset = 0x3aa, type = "i16", name = "r156.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x3ae, type = "i16", name = "r157.head_height", special = [0, 1, -1] },
+  { offset = 0x3b0, type = "i16", name = "r157.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x3b4, type = "i16", name = "r158.head_height", special = [0, 1, -1] },
+  { offset = 0x3b6, type = "i16", name = "r158.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x3ba, type = "i16", name = "r159.head_height", special = [0, 1, -1] },
+  { offset = 0x3bc, type = "i16", name = "r159.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x3c0, type = "i16", name = "r160.head_height", special = [0, 1, -1] },
+  { offset = 0x3c2, type = "i16", name = "r160.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x3c6, type = "i16", name = "r161.head_height", special = [0, 1, -1] },
+  { offset = 0x3c8, type = "i16", name = "r161.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x3cc, type = "i16", name = "r162.head_height", special = [0, 1, -1] },
+  { offset = 0x3ce, type = "i16", name = "r162.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x3d2, type = "i16", name = "r163.head_height", special = [0, 1, -1] },
+  { offset = 0x3d4, type = "i16", name = "r163.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x3d8, type = "i16", name = "r164.head_height", special = [0, 1, -1] },
+  { offset = 0x3da, type = "i16", name = "r164.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x3de, type = "i16", name = "r165.head_height", special = [0, 1, -1] },
+  { offset = 0x3e0, type = "i16", name = "r165.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x3e4, type = "i16", name = "r166.head_height", special = [0, 1, -1] },
+  { offset = 0x3e6, type = "i16", name = "r166.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x3ea, type = "i16", name = "r167.head_height", special = [0, 1, -1] },
+  { offset = 0x3ec, type = "i16", name = "r167.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x3f0, type = "i16", name = "r168.head_height", special = [0, 1, -1] },
+  { offset = 0x3f2, type = "i16", name = "r168.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x3f6, type = "i16", name = "r169.head_height", special = [0, 1, -1] },
+  { offset = 0x3f8, type = "i16", name = "r169.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x3fc, type = "i16", name = "r170.head_height", special = [0, 1, -1] },
+  { offset = 0x3fe, type = "i16", name = "r170.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x402, type = "i16", name = "r171.head_height", special = [0, 1, -1] },
+  { offset = 0x404, type = "i16", name = "r171.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x408, type = "i16", name = "r172.head_height", special = [0, 1, -1] },
+  { offset = 0x40a, type = "i16", name = "r172.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x40e, type = "i16", name = "r173.head_height", special = [0, 1, -1] },
+  { offset = 0x410, type = "i16", name = "r173.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x414, type = "i16", name = "r174.head_height", special = [0, 1, -1] },
+  { offset = 0x416, type = "i16", name = "r174.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x41a, type = "i16", name = "r175.head_height", special = [0, 1, -1] },
+  { offset = 0x41c, type = "i16", name = "r175.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x420, type = "i16", name = "r176.head_height", special = [0, 1, -1] },
+  { offset = 0x422, type = "i16", name = "r176.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x426, type = "i16", name = "r177.head_height", special = [0, 1, -1] },
+  { offset = 0x428, type = "i16", name = "r177.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x42c, type = "i16", name = "r178.head_height", special = [0, 1, -1] },
+  { offset = 0x42e, type = "i16", name = "r178.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x432, type = "i16", name = "r179.head_height", special = [0, 1, -1] },
+  { offset = 0x434, type = "i16", name = "r179.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x438, type = "i16", name = "r180.head_height", special = [0, 1, -1] },
+  { offset = 0x43a, type = "i16", name = "r180.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x43e, type = "i16", name = "r181.head_height", special = [0, 1, -1] },
+  { offset = 0x440, type = "i16", name = "r181.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x444, type = "i16", name = "r182.head_height", special = [0, 1, -1] },
+  { offset = 0x446, type = "i16", name = "r182.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x44a, type = "i16", name = "r183.head_height", special = [0, 1, -1] },
+  { offset = 0x44c, type = "i16", name = "r183.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x450, type = "i16", name = "r184.head_height", special = [0, 1, -1] },
+  { offset = 0x452, type = "i16", name = "r184.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x456, type = "i16", name = "r185.head_height", special = [0, 1, -1] },
+  { offset = 0x458, type = "i16", name = "r185.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x45c, type = "i16", name = "r186.head_height", special = [0, 1, -1] },
+  { offset = 0x45e, type = "i16", name = "r186.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x462, type = "i16", name = "r187.head_height", special = [0, 1, -1] },
+  { offset = 0x464, type = "i16", name = "r187.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x468, type = "i16", name = "r188.head_height", special = [0, 1, -1] },
+  { offset = 0x46a, type = "i16", name = "r188.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x46e, type = "i16", name = "r189.head_height", special = [0, 1, -1] },
+  { offset = 0x470, type = "i16", name = "r189.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x474, type = "i16", name = "r190.head_height", special = [0, 1, -1] },
+  { offset = 0x476, type = "i16", name = "r190.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x47a, type = "i16", name = "r191.head_height", special = [0, 1, -1] },
+  { offset = 0x47c, type = "i16", name = "r191.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x480, type = "i16", name = "r192.head_height", special = [0, 1, -1] },
+  { offset = 0x482, type = "i16", name = "r192.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x486, type = "i16", name = "r193.head_height", special = [0, 1, -1] },
+  { offset = 0x488, type = "i16", name = "r193.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x48c, type = "i16", name = "r194.head_height", special = [0, 1, -1] },
+  { offset = 0x48e, type = "i16", name = "r194.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x492, type = "i16", name = "r195.head_height", special = [0, 1, -1] },
+  { offset = 0x494, type = "i16", name = "r195.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x498, type = "i16", name = "r196.head_height", special = [0, 1, -1] },
+  { offset = 0x49a, type = "i16", name = "r196.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x49e, type = "i16", name = "r197.head_height", special = [0, 1, -1] },
+  { offset = 0x4a0, type = "i16", name = "r197.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x4a4, type = "i16", name = "r198.head_height", special = [0, 1, -1] },
+  { offset = 0x4a6, type = "i16", name = "r198.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+  { offset = 0x4aa, type = "i16", name = "r199.head_height", special = [0, 1, -1] },
+  { offset = 0x4ac, type = "i16", name = "r199.head_point", range = [0.0, 22.0], special = [0, 1, 22] },
+]
+[[state]]
+name = "models"
+global = "D_80800D60_suexpression"
+layout = "ModelTable"
+# The actor array D_80136EE0: a cell that points to a vector of one actor
+# (the original finds the actor of a marker with func_80106790: the vector's
+# begin plus the marker's index times the element size). The test makes the
+# actor's first word the marker pointer the function is given.
+[[layout]]
+name = "ActorCell"
+size = 0x4
+fields = [
+  { offset = 0x0, type = "ptr", name = "vector", points_to = "ActorVector" },
+]
+[[layout]]
+name = "ActorVector"
+size = 0x10
+fields = [
+  { offset = 0x0, type = "u32", name = "element_size", range = [156.0, 156.0] },
+  { offset = 0x4, type = "ptr", name = "begin", points_to = "HeadActor" },
+]
+# The actor of a head: its position and scale, the activity word (bit 12: drawn
+# in this frame) and what the model's measuring reads and writes.
+[[layout]]
+name = "HeadActor"
+size = 0x9c
+fields = [
+  { offset = 0x0, type = "ptr", name = "marker" },
+  { offset = 0x4, type = "f32", name = "x", range = [-1000.0, 1000.0], special = [0.0] },
+  { offset = 0x8, type = "f32", name = "y", range = [-1000.0, 1000.0], special = [0.0] },
+  { offset = 0xc, type = "f32", name = "z", range = [-1000.0, 1000.0], special = [0.0] },
+  { offset = 0x38, type = "f32", name = "scale", range = [-2.0, 4.0], special = [0.0, 1.0, -1.0, 0.5] },
+  { offset = 0x62, type = "u16", name = "model_radius", special = [0, 1, 0x7FFF, 0x8000, 0xFFFF] },
+  { offset = 0x68, type = "u16", name = "vertex_radius", range = [0.0, 2.0], special = [0, 1, 0xFFFF] },
+  { offset = 0x6a, type = "u16", name = "vertex_draw_radius", special = [0, 1, 0x8000, 0xFFFF] },
+  { offset = 0x7c, type = "u32", name = "activity", special = [0, 4096, 0xFFFFEFFF, 0xFFFFFFFF] },
+  { offset = 0x88, type = "i16", name = "min_y", range = [-1000.0, 1000.0], special = [0, 1, -1, 32767, -32768] },
+  { offset = 0x8a, type = "i16", name = "max_y", range = [-1000.0, 1000.0], special = [0, 1, -1, 32767, -32768] },
+]
+# The marker (the function's handle): the point buffer, the actor's index in
+# the vector (0), the model, what the model's measuring stores, and the two
+# packed words whose bits are the rotation: the yaw is bits 31 to 23 of the second
+# word, the pitch bits 15 to 7 of the first (whole degrees).
+[[layout]]
+name = "HeadMarker"
+size = 0x30
+fields = [
+  { offset = 0x4, type = "ptr", name = "points", points_to = "PointBuffer" },
+  { offset = 0x14, type = "u16", name = "model", special = [0, 1, 0xFFFE, 0xFFFF] },
+  { offset = 0x18, type = "u16", name = "flags", special = [0, 1, 0xFFFE, 0xFFFF, 0xFFE0, 0x1F] },
+  { offset = 0x1a, type = "u16", name = "actor_slot", range = [0.0, 31.0], special = [0, 31] },
+  { offset = 0x1e, type = "i16", name = "centre_x", special = [0, 1, -1, 32767, -32768] },
+  { offset = 0x20, type = "i16", name = "centre_y", special = [0, 1, -1, 32767, -32768] },
+  { offset = 0x22, type = "i16", name = "centre_z", special = [0, 1, -1, 32767, -32768] },
+  { offset = 0x24, type = "u32", name = "pitch_word", range = [0.0, 45952.0], special = [0, 11520, 23040, 34560] },
+  { offset = 0x28, type = "u32", name = "yaw_word", range = [0.0, 3011510272.0], special = [0, 754974720, 1509949440, 2264924160] },
+]
+# The marker's point buffer: a header word and 23 points of three floats.
+[[layout]]
+name = "PointBuffer"
+size = 0x118
+fields = [
+  { offset = 0x4, type = "f32[69]", name = "points", range = [-1000.0, 1000.0] },
+]
+# The header of a model's vertex list: its two radii.
+[[layout]]
+name = "ModelHeader"
+size = 0x20
+fields = [
+  { offset = 0x12, type = "u16", name = "radius", special = [0, 1, 0xFFFF] },
+  { offset = 0x14, type = "u16", name = "draw_radius", special = [0, 1, 0xFFFF] },
+]
+[[state]]
+name = "actor_cell"
+global = "D_80136EE0"
+layout = "ActorCell"
+
+[[function]]
+original = "suexpression_entrypoint_0"
+rust = "ExpressionModels::head_height"
+returns = "f32"
+inputs = [
+  { name = "model", type = "u8", range = [0.0, 255.0], special = [0, 11, 12, 13, 209, 210, 211, 255] },
+]
+notes = "The head's height of a model: the row's first halfword as a float; 0.0 without a row. The model is a u8 (K&R): only its low byte is looked up."
+
+[[function]]
+original = "suexpression_entrypoint_2"
+rust = "head_position"
+inputs = [
+  { name = "model", type = "u8", range = [0.0, 255.0], special = [0, 11, 12, 13, 209, 210, 211, 255] },
+  { name = "marker", type = "HeadMarker*" },
+  { name = "out", type = "f32[3]" },
+]
+traps = "float_to_int"
+allow = ["func_80106790", "vector_at", "func_800DBEFC", "func_80103DFC", "func_80103328", "func_80103964", "func_800EE940", "func_800EE7F8"]
+stubs = [
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = { type = "u8[16]", nullable = true } },
+  { callee = "func_800D62E4", args = ["i32"] },
+  { callee = "func_800B2840", args = ["ptr"], returns = "ptr", object = "ModelHeader*" },
+  { callee = "func_800B2248", args = ["ptr"], returns = "i32", value = "random" },
+  { callee = "func_800B2198", args = ["ptr", { out = "i32[3]", range = [-70000.0, 70000.0], special = [0, 1, 32767, 32768, -32768, -32769] }, { out = "i32[3]", range = [-70000.0, 70000.0], special = [0, 1, 32767, 32768, -32768, -32769] }] },
+  { callee = "func_800B237C", args = ["ptr", { out = "f32[3]", range = [-40000.0, 40000.0], special = [0.0, 1.0e10] }, { out = "f32", range = [0.0, 5000.0], special = [0.0, 2047.0, 2048.0, 4095.5, 1.0e10, -1.0] }] },
+]
+notes = "The head's position: for a model without a row the model's centre (func_80103DFC); for a row with a head point and an actor drawn in this frame the point of the marker's point buffer; else the actor's position raised by the head height times the scale."
+
+[[function]]
+original = "suexpression_entrypoint_8"
+rust = "Actor::release_expression"
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "slot", type = "i32", range = [0.0, 2.0] },
+]
+allow = ["func_80100094", "func_80100074", "func_800FFECC"]
+stubs = [
+  { callee = "func_8001B7B8", args = ["i16"], returns = "i32", value = 8 },
+  { callee = "func_8001B710", args = ["i16", "i32"], returns = "ptr", object = { type = "u8[64]", name = "block", per_arg = 0, count = 4 } },
+  { callee = "func_8001B668", args = ["i32", "i32"], returns = "i16", value = 3 },
+  { callee = "func_8001B798", args = ["i16"], returns = "ptr", object = { type = "u8[64]", name = "block", per_arg = 0, count = 4 } },
+  { callee = "func_8001B754", args = ["i16"] },
+]
+notes = "Frees the block of the slot if it has one, and clears the actor's expression bits (19 and 18 of +0x94) whatever slot they named."
+
+[[function]]
+original = "suexpression_entrypoint_9"
+rust = "ExpressionBlock::ignore_dialog_once"
+inputs = [
+  { name = "block", type = "ExpressionHeader*" },
+]
+notes = "Clears the byte at +0x12 (follows the dialog)."
+
+[[function]]
+original = "suexpression_entrypoint_12"
+rust = "ExpressionBlock::set_look_limits"
+traps = "float_to_int"
+inputs = [
+  { name = "block", type = "ExpressionHeader*" },
+  { name = "yaw_limit", type = "f32", range = [-70000.0, 70000.0], special = [0.0, 1.5, -1.5, 65535.0, 65536.0, 32767.5, -32768.5, 2147483648.0, -2147483648.0, 1.0e10, -1.0] },
+  { name = "pitch_limit", type = "f32", range = [-70000.0, 70000.0], special = [0.0, 1.5, -1.5, 65535.0, 65536.0, 32767.5, -32768.5, 2147483648.0, -2147483648.0, 1.0e10, -1.0] },
+]
+notes = "Each limit is cut to a whole number (an int) and its low 16 bits stored; both are converted before the first is stored (a limit the console stops at leaves both unchanged: the plan expected the first stored)."
+
+[[function]]
+original = "suexpression_entrypoint_13"
+rust = "ExpressionBlock::look_angles"
+inputs = [
+  { name = "block", type = "ExpressionHeader*" },
+  { name = "yaw", type = "f32[1]" },
+  { name = "pitch", type = "f32[1]" },
+]
+notes = "The head's turn to the side (+0x04) and up or down (+0x08) as floats, through two out-parameters."
+
+[[function]]
+original = "suexpression_entrypoint_14"
+rust = "ExpressionBlock::set_head_shares"
+traps = "float_to_int"
+inputs = [
+  { name = "block", type = "ExpressionHeader*" },
+  { name = "yaw_share", type = "f32", range = [-1.0, 3.0], special = [0.0, 0.5, 0.75, 1.0, -0.5, -0.001, 2.55, 2.56, 1.0e10] },
+  { name = "pitch_share", type = "f32", range = [-1.0, 3.0], special = [0.0, 0.5, 0.75, 1.0, -0.5, -0.001, 2.55, 2.56, 1.0e10] },
+]
+notes = "Each share is 100 times the fraction, cut to a whole number (an unsigned) and its low byte stored; the first is stored before the second is converted."
+
+[[function]]
+original = "suexpression_entrypoint_15"
+rust = "look_at"
+traps = "float_to_int"
+b10 = "With a target component just above the smallest normal float (about 1.2e-38) a difference of the angle functions (func_800F1E6C, func_800F1828: the target minus the head's position) is subnormal: the console stops there and the port, which does not emulate it, goes on (B-10, docs/DEVIATIONS.md section 5). A target is a position of the game (the player's head, a point a kind gives) and has no such magnitude: unreachable."
+inputs = [
+  { name = "block", type = "LookHeader*" },
+  { name = "marker", type = "HeadMarker*" },
+  { name = "target", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0] },
+]
+allow = ["func_80106790", "vector_at", "func_800DBEFC", "func_80103DFC", "func_80103328", "func_80103964", "func_800EE940", "func_800EE7F8", "func_800F1E6C", "func_800F1EA4", "func_800F1828", "func_80013728", "func_800F0E7C", "func_800EFB24", "func_80013B70", "func_80013ABC", "sqrtf"]
+stubs = [
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = { type = "u8[16]", nullable = true } },
+  { callee = "func_800D62E4", args = ["i32"] },
+  { callee = "func_800B2840", args = ["ptr"], returns = "ptr", object = "ModelHeader*" },
+  { callee = "func_800B2248", args = ["ptr"], returns = "i32", value = "random" },
+  { callee = "func_800B2198", args = ["ptr", { out = "i32[3]", range = [-70000.0, 70000.0], special = [0, 1, 32767, 32768, -32768, -32769] }, { out = "i32[3]", range = [-70000.0, 70000.0], special = [0, 1, 32767, 32768, -32768, -32769] }] },
+  { callee = "func_800B237C", args = ["ptr", { out = "f32[3]", range = [-40000.0, 40000.0], special = [0.0, 1.0e10] }, { out = "f32", range = [0.0, 5000.0], special = [0.0, 2047.0, 2048.0, 4095.5, 1.0e10, -1.0] }] },
+]
+notes = "One step of the look-at: eases the head's turn 10 percent of the way to the direction of the target within the limits, and lets it decay beyond 1.5 times a limit."
+
+[[function]]
+original = "suexpression_entrypoint_15"
+rust = "look_at"
+traps = "float_to_int"
+inputs = [
+  { name = "block", type = "LookHeader*" },
+  { name = "marker", type = "HeadMarker*" },
+  { name = "target", type = "f32[3]", range = [0.0, 0.0], special = [0.0, 100.0, -100.0] },
+]
+allow = ["func_80106790", "vector_at", "func_800DBEFC", "func_80103DFC", "func_80103328", "func_80103964", "func_800EE940", "func_800EE7F8", "func_800F1E6C", "func_800F1EA4", "func_800F1828", "func_80013728", "func_800F0E7C", "func_800EFB24", "func_80013B70", "func_80013ABC", "sqrtf"]
+stubs = [
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = { type = "u8[16]", nullable = true } },
+  { callee = "func_800D62E4", args = ["i32"] },
+  { callee = "func_800B2840", args = ["ptr"], returns = "ptr", object = "ModelHeader*" },
+  { callee = "func_800B2248", args = ["ptr"], returns = "i32", value = "random" },
+  { callee = "func_800B2198", args = ["ptr", { out = "i32[3]", range = [-70000.0, 70000.0], special = [0, 1, 32767, 32768, -32768, -32769] }, { out = "i32[3]", range = [-70000.0, 70000.0], special = [0, 1, 32767, 32768, -32768, -32769] }] },
+  { callee = "func_800B237C", args = ["ptr", { out = "f32[3]", range = [-40000.0, 40000.0], special = [0.0, 1.0e10] }, { out = "f32", range = [0.0, 5000.0], special = [0.0, 2047.0, 2048.0, 4095.5, 1.0e10, -1.0] }] },
+]
+notes = "The same with the target on the axes (the test pins the actor's position and scale to 0 for this entry's head)."
+
+[[function]]
+original = "suexpression_entrypoint_16"
+rust = "ExpressionBlock::decay_look"
+traps = "float_to_int"
+inputs = [
+  { name = "block", type = "ExpressionHeader*" },
+]
+notes = "Each of the head's two angles loses 3 percent (cut to a whole number)."
+
+[[function]]
+original = "suexpression_entrypoint_17"
+rust = "ExpressionBlock::set_range"
+inputs = [
+  { name = "block", type = "ExpressionHeader*" },
+  { name = "range", type = "u32", special = [0, 1, 32767, 32768, 65535, 65536, 0xFFFFFFFF] },
+]
+notes = "Stores the low 16 bits of the range at +0x0E."
+
+[[function]]
+original = "suexpression_entrypoint_18"
+rust = "ExpressionBlock::set_look_pause"
+inputs = [
+  { name = "block", type = "ExpressionHeader*" },
+  { name = "pause", type = "u32", special = [0, 1, 2, 255, 256, 0xFFFFFFFF] },
+]
+notes = "Stores the low byte of the pause at +0x13."

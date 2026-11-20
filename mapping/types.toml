@@ -20390,16 +20390,6 @@ summary = "The hook of an actor's draw mode (behaviour bits 3 to 0): plain (0), 
 # (the getters of the header and the two parts are added in this step).
 
 [[type]]
-name = "ExpressionBlock"
-module = "bt_game::actors::framework::expression"
-kind = "struct"
-size = "unknown"
-origin = []
-source = "decomp"
-confidence = "medium"
-summary = "A view of an actor's expression block: the local-data block its expression slot names (a pointer to bytes the kinds cast to their own struct). Header (0x14 bytes): +0x00 joint part offset (s16), +0x02 morph part offset (s16), +0x04 look yaw (s16), +0x06 yaw limit, +0x08 look pitch, +0x0A pitch limit, +0x0C model (the low byte at +0x0D), +0x0E range, +0x10 and +0x11 the head's shares of yaw and pitch in percent, +0x12 follows the dialog, +0x13 look pause. Step K1 declares the getters of the header and of the two parts; the setters are the unit's rest."
-
-[[type]]
 name = "ExpressionTables"
 module = "bt_game::actors::framework::expression"
 kind = "struct"
@@ -20411,26 +20401,6 @@ confidence = "medium"
 summary = "The three tables of the expression as the port holds them (ROM content loaded at run time): the model table, the joint presets and the morph presets."
 
 [[type]]
-name = "JointPreset"
-module = "bt_game::actors::framework::expression::joint"
-kind = "struct"
-size = 0x10
-origin = []
-source = "decomp"
-confidence = "medium"
-summary = "A joint preset of an expression (overlay data): its bones, its pose rows (the target of each weight), its id, its default row and its numbers of bones and weights."
-
-[[type]]
-name = "JointBone"
-module = "bt_game::actors::framework::expression::joint"
-kind = "struct"
-size = 8
-origin = []
-source = "decomp"
-confidence = "medium"
-summary = "A bone of a joint preset: the bone, its sign flags and, per weight, nine floats: the first three feed the translation override, the second three the rotation override, the last three the scale override."
-
-[[type]]
 name = "JointSigns"
 module = "bt_game::actors::framework::expression::joint"
 kind = "struct"
@@ -20439,46 +20409,6 @@ origin = []
 source = "decomp"
 confidence = "medium"
 summary = "The sign flags of a joint bone (+0x01): bit 0 the rotation override takes the intensity as it is, bit 1 the translation override, bit 2 the scale override; a clear bit gives the negated intensity."
-
-[[type]]
-name = "JointBlock"
-module = "bt_game::actors::framework::expression::joint"
-kind = "struct"
-size = "unknown"
-origin = []
-source = "decomp"
-confidence = "medium"
-summary = "A view of the joint part of an actor's expression block: +0x00 timer, +0x04 id, +0x06 preset index, +0x08 intensity, +0x0C four weights, +0x1C their sum, +0x20 a value byte per weight. Step K1 declares the getters."
-
-[[type]]
-name = "MorphRow"
-module = "bt_game::actors::framework::expression::morph"
-kind = "struct"
-size = 0x24
-origin = []
-source = "decomp"
-confidence = "medium"
-summary = "A row of a morph preset (overlay data): the voice key it answers to, the targets of the four weights (-1.0 leaves a weight alone) and how long each is held."
-
-[[type]]
-name = "MorphPreset"
-module = "bt_game::actors::framework::expression::morph"
-kind = "struct"
-size = 0xC
-origin = []
-source = "decomp"
-confidence = "medium"
-summary = "A morph preset of an expression (overlay data): its rows, its id, the number of weights it uses and whether the morphed vertices are transformed by the bone matrices."
-
-[[type]]
-name = "MorphBlock"
-module = "bt_game::actors::framework::expression::morph"
-kind = "struct"
-size = "unknown"
-origin = []
-source = "decomp"
-confidence = "medium"
-summary = "A view of the morph part of an actor's expression block: +0x00 id, +0x02 preset index, +0x05 row, +0x06 enabled (a raw byte), +0x08 the weights, then the hold timers. Step K1 declares the getters."
 
 [[type]]
 name = "FloorPlacement"
@@ -20961,3 +20891,143 @@ source = "decomp"
 confidence = "medium"
 summary = "The state of a hop to a target (kit::bounce::Hop): the first eight floats of an actor's kind data (the original's actorData at +0x18, reached through casts): the target (+0x00; its y is the floor the hop lands on), the launch speed (+0x0C), the velocity (+0x10) and the gravity (+0x1C). The kind embeds it."
 fields_note = "target +0x00 (Vec3), launch_speed +0x0C, velocity +0x10 (Vec3), gravity +0x1C."
+
+# Wave 4a, step R-expression (w7): the rest of group 1's expression. The entries of
+# the three views and of the presets are complete copies of K0-g1's and K1's (they
+# replace them): the summaries no longer say that the setters are missing, and the
+# entries name the decomp's structs they view. New: ExpressionLayout, DialogRequest.
+
+[[type]]
+name = "ExpressionBlock"
+module = "bt_game::actors::framework::expression"
+kind = "struct"
+size = 0x14
+origin = ["src/overlays/su/expression.c:ExpressionState1536"]
+aliases = ["src/overlays/su/expression.c:Expression1864", "src/overlays/su/expression.c:SXH"]
+source = "decomp"
+confidence = "medium"
+summary = "A view of an actor's expression block: the local-data block its expression slot names (a pointer to bytes the kinds cast to their own struct). Header (0x14 bytes): +0x00 joint part offset (s16), +0x02 morph part offset (s16), +0x04 look yaw (s16), +0x06 yaw limit, +0x08 look pitch, +0x0A pitch limit, +0x0C model (the low byte at +0x0D), +0x0E range, +0x10 and +0x11 the head's shares of yaw and pitch in percent, +0x12 follows the dialog, +0x13 look pause; then the morph part and the joint part at the offsets the header names (the morph part first). The view has one getter and one setter per field; every setter stores at once."
+fields_note = "Only the bytes the port names: the shares, the dialog flag and the look pause."
+
+[[type.field]]
+offset = 0x10
+name = "yaw_share"
+c_name = "split_a"
+c_type = "u8"
+rust_type = "u8"
+meaning = "How much of the look's yaw the head bone (0x12) takes, in percent; the neck bone (1) takes the rest (suexpression_entrypoint_19)."
+confidence = "high"
+evidence = "suexpression_entrypoint_19, suexpression_entrypoint_14 (100 times the fraction)"
+
+[[type.field]]
+offset = 0x11
+name = "pitch_share"
+c_name = "split_b"
+c_type = "u8"
+rust_type = "u8"
+meaning = "The same for the pitch."
+confidence = "high"
+evidence = "suexpression_entrypoint_19, suexpression_entrypoint_14"
+
+[[type.field]]
+offset = 0x12
+name = "follows_dialog"
+c_name = "unk_12"
+c_type = "u8"
+rust_type = "bool"
+meaning = "Whether the joint part follows the dialog's speaker and expression; suexpression_entrypoint_9 clears it for a frame, the update sets it again."
+confidence = "medium"
+evidence = "suexpression_entrypoint_9, suexpression_entrypoint_10"
+
+[[type.field]]
+offset = 0x13
+name = "look_pause"
+c_name = "unk_13"
+c_type = "u8"
+rust_type = "u8"
+meaning = "0 looks at the player, 1 pauses the look for one frame (the update clears it), any other value until it is set again."
+confidence = "medium"
+evidence = "suexpression_entrypoint_10, suexpression_entrypoint_18"
+
+[[type]]
+name = "JointBlock"
+module = "bt_game::actors::framework::expression::joint"
+kind = "struct"
+size = "unknown"
+origin = ["src/overlays/su/expressjoint.c:ExpressionJoint_suexpressjoint_entrypoint_3"]
+aliases = ["src/overlays/su/expressjoint.c:ExpressionJoint_suexpressjoint_entrypoint_2"]
+source = "decomp"
+confidence = "medium"
+summary = "A view of the joint part of an actor's expression block: +0x00 timer, +0x04 id, +0x06 preset index, +0x08 intensity, +0x0C four weights, +0x1C their sum, +0x20 a value byte per weight. One getter and one setter per field; every setter stores at once."
+
+[[type]]
+name = "MorphBlock"
+module = "bt_game::actors::framework::expression::morph"
+kind = "struct"
+size = "unknown"
+origin = ["src/overlays/su/expressmorph.c:MorphParameters1358"]
+source = "decomp"
+confidence = "medium"
+summary = "A view of the morph part of an actor's expression block: +0x00 id, +0x02 preset index, +0x05 row, +0x06 enabled (a raw byte), +0x08 the weights, then the hold timers (as many of each as the preset has weights). One getter and one setter per field; every setter stores at once."
+
+[[type]]
+name = "JointPreset"
+module = "bt_game::actors::framework::expression::joint"
+kind = "struct"
+size = 0x10
+origin = ["src/overlays/su/expressjoint.c:SejEnt"]
+source = "decomp"
+confidence = "medium"
+summary = "A joint preset of an expression (overlay data): its bones, its pose rows (the target of each weight, a four-byte row each; their number is not in the data), its id, its default row and its numbers of bones and weights."
+
+[[type]]
+name = "JointBone"
+module = "bt_game::actors::framework::expression::joint"
+kind = "struct"
+size = 8
+origin = ["src/overlays/su/expressjoint.c:SejItem"]
+source = "decomp"
+confidence = "medium"
+summary = "A bone of a joint preset: the bone, its sign flags and, per weight, nine floats: the first three feed the translation override, the second three the rotation override, the last three the scale override."
+
+[[type]]
+name = "MorphRow"
+module = "bt_game::actors::framework::expression::morph"
+kind = "struct"
+size = 0x24
+origin = ["src/overlays/su/expressmorph.c:Broad51MorphRow"]
+aliases = ["src/overlays/su/expressmorph.c:MorphValues", "src/overlays/su/expressmorph.c:MorphRow"]
+source = "decomp"
+confidence = "medium"
+summary = "A row of a morph preset (overlay data): the voice key it answers to, the targets of the four weights (-1.0 leaves a weight alone) and how long each is held."
+
+[[type]]
+name = "MorphPreset"
+module = "bt_game::actors::framework::expression::morph"
+kind = "struct"
+size = 0xC
+origin = ["src/overlays/su/expressmorph.c:Broad51MorphPreset"]
+aliases = ["src/overlays/su/expressmorph.c:MorphPreset_suexpressmorph_entrypoint_0", "src/overlays/su/expressmorph.c:MorphPreset_suexpressmorph_entrypoint_5", "src/overlays/su/expressmorph.c:MorphPreset_808000EC_suexpressmorph"]
+source = "decomp"
+confidence = "medium"
+summary = "A morph preset of an expression (overlay data): its rows, its id, the number of weights it uses and whether the morphed vertices are transformed by the bone matrices."
+
+[[type]]
+name = "ExpressionLayout"
+module = "bt_game::actors::framework::expression"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The sizes of the three parts of an expression block, each rounded up to four (suexpression_entrypoint_3 writes them through three out-parameters): the header (0x14), the morph part and the joint part of the model's presets (0 for a preset the model has not)."
+
+[[type]]
+name = "DialogRequest"
+module = "bt_game::actors::framework::expression"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "What the dialog box asks of its speaker in this frame, given to a part whose actor's model is the speaker: the expression plus one (0 for none; func_800D52A4) and whether a line started (func_800D5298). The original asks the dialog in the middle of the part's update; the port's update asks first and passes the answers to the part."
