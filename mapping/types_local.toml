@@ -4,7 +4,7 @@
 
 decomp_commit = "dd255b2831b7aa6bd8e6c6b88fedd2a8bf549462"
 definitions = 3515
-counts = { alias = 618, anonymous = 187, canonical = 332, cast_view = 19, kind_state = 7, layout = 3, local_data = 40, private = 2107, shared = 202 }
+counts = { alias = 618, anonymous = 187, canonical = 333, cast_view = 19, kind_state = 7, layout = 3, local_data = 40, private = 2106, shared = 202 }
 
 local = [
   { file = "include/bs.h", line = 6, name = "BsScriptType", kind = "enum", size = 0x4, class = "canonical", of = "StateScriptKind", module = "unknown", basis = "types.toml" },
@@ -3267,7 +3267,7 @@ local = [
   { file = "src/overlays/su/baddie/routeDll.c", line = 24, name = "RouteSel", kind = "struct", size = 0x74, class = "shared", group = "routeDll.c:RouteSel", module = "bt_game::actors::framework::kit::route", basis = "same layout in 2 TUs" },
   { file = "src/overlays/su/baddie/routeDll.c", line = 29, name = "RouteEntry", kind = "struct", size = 0x4, class = "private", module = "bt_game::actors::framework::kit::route", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/su/baddie/routeDll.c", line = 40, name = "RouteSphere1506", kind = "struct", size = 0xE, class = "private", module = "bt_game::actors::framework::kit::route", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/su/baddie/routeDll.c", line = 44, name = "RouteResult1506", kind = "struct", size = 0x8, class = "private", module = "bt_game::actors::framework::kit::route", basis = "no evidence that it views a shared type" },
+  { file = "src/overlays/su/baddie/routeDll.c", line = 44, name = "RouteResult1506", kind = "struct", size = 0x8, class = "canonical", of = "SteerResult", module = "bt_game::actors::framework::kit::route", basis = "types.toml" },
   { file = "src/overlays/su/baddie/routeDll.c", line = 51, name = "RoutePlane49", kind = "struct", size = 0xE, class = "private", module = "bt_game::actors::framework::kit::route", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/su/baddie/routeDll.c", line = 60, name = "RouteDirectory62", kind = "struct", size = 0x4, class = "private", module = "bt_game::actors::framework::kit::route", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/su/baddie/routeDll.c", line = 66, name = "Broad51RouteNode", kind = "struct", size = 0x10, class = "shared", group = "routeDll.c:Broad51RouteNode", module = "bt_game::actors::framework::kit::route", basis = "same layout in 2 TUs" },

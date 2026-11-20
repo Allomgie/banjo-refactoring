@@ -20575,12 +20575,11 @@ summary = "Ballistic hop/bounce helpers: precompute the flight time of a jump to
 confidence = "high"
 evidence = "Step 0.01666 (1/60) loop in entrypoint_0, func_800EFB24 (vector sub) + func_800EF334 (scale) -> velocity; entrypoint_1/2 use func_800D8FF8 delta time, gravity field, *-0.5 on hitting the floor. Only caller ch/jigsaw/bitcont.c (jigsaw pieces)."
 merge_with = []
-rust_notes = "Pure functions over a BounceState { pos, vel, floor_y, gravity }. The 60 Hz precompute must stay a fixed-step loop (not a closed form) to match."
+rust_notes = "Ported as kit::bounce (the three entry points: Hop::plan, Hop::step_height, step_bounce; spec navigation_bounce.toml, 500 cases per entry, 0 mismatches; the flight time is a fixed-step loop, a closed form would differ in the last bits). A flight time of 0 stops the console at 0 * infinity in the velocity scaling (all three products are computed before one is stored); the port stops likewise. The loop of Hop::plan has no end for a gravity of 0 or more with the target below, in the original and in the port."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::actors::framework::kit::bounce"
@@ -20838,12 +20837,11 @@ summary = "All-players helpers for minigames and set pieces: lock or release con
 confidence = "high"
 evidence = "Loops 8 players with func_800F6438 (alive), control lock func_800F82D4/func_800F8300, state func_800F608C, placement func_800F8294/func_800F832C, push func_800F8418 (1ECE0B0), _gccubesearch_entrypoint_14 (marker by index), _plcamera_entrypoint_8 (snap camera), _ncfixposrot_entrypoint_8 (fixed camera), _sueggmisc_entrypoint_0/_suegg_entrypoint_7 (egg owner). Callers: ch/balloonburst, hoopswoop, factory/twinklies, monsterinterior, trashcangame, waspnestgame, dino/boss."
 merge_with = []
-rust_notes = "for p in world.players.alive_mut() { ... } loops; becomes methods on the Party (party.lock_all(), party.place_all(&markers)). Could equally sit in actors::player::party; kept in the kit because only minigame actors use it."
+rust_notes = "Ported as kit::multi (lock_players, lock_players_with, release_players, place_players_at_props, fix_cameras, owner_of, keep_players_within; spec navigation_multi.toml, 500 cases per entry, 0 mismatches). Kept in the kit, as the mapping's open question suggests, because only the minigame kinds call it; the functions only make up-calls and can move to the party without a change. The decision of 4c."
 asm_only = []
 open_questions = "Could be merged into actors::player::party (with pl/su.c) instead of the kit."
-status = "planned"
+status = "ported"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::actors::framework::kit::multi"
@@ -20884,12 +20882,11 @@ summary = "Zone-graph navigation for walking/flying actors: on first use per rou
 confidence = "medium"
 evidence = "Zone groups and volumes via func_800CC5E8/CC5F4/CC61C/CC63C/CC684/CC6CC (core2/1EA5180 zone_bounds); handles from core1/1E32FE0 (func_8001B668 alloc, B798 deref, B754 free, B7F0 clear) stored in the baddie DLL block func_801015B0 (1EDAEA0); 7-bit route / 6-bit node fields at actor+0x70; steering entrypoint_7 with flags 0x800/0x1000/0x4000 and 30-degree probes (func_8080160C), ground probe func_800BEF00, cube search func_800BE444 + func_800E9E88/E9EB4, RNG func_800DC128/func_8001210C. Callers: ~25 overlays: su/coaster (+fly, hit), ch/bad/jinjo, bad/beehive, glowbo, klungo, bkcart, crystalbaddie, flowerbaddie, factory/*, monsterinterior, tnt/mineshoot, and gs/worldDll.c (entrypoint_0 = free all on map unload)."
 merge_with = []
-rust_notes = "ZoneGraph { nodes, neighbours: Vec<SmallVec<NodeId>> } cached per route with Rc instead of the handle refcount; steering returns a yaw. Port the 30-degree alternating probe order and RNG calls exactly. Belongs to the actor AI/navigation side of Q-6."
+rust_notes = "Wave 4a, step rest navigation ports all 14 static helpers into kit::route (spec navigation_route.toml, 500 cases per helper, 0 mismatches): func_80800000 as RouteGraphs::init, func_8080024C as neighbours_of, func_80800564 as SteerResult::clear_block, func_808005B0 as turn_away_from, func_8080160C as try_heading, func_808006D0 as clear_of_blockers, func_80800828 as stays_in_territory, func_80800F34 as next_volume, func_80800A74 as clear_of_walls, func_80800D88 as find_obstacle, func_808016F0 as obstacle_kind, func_80801784 as obstacle_sphere, func_8080183C as limit_step, func_8080011C as neighbour_counts (the counting pass; the block's layout is the heap block D-20 replaces). The territory getters are stubs in the oracle (the plan's Q-g3-28 option b: the harness cannot make the zone table behind the game's movable heap); each helper asks them in the original's order. The entry points (acquire, release, the turning and steering entry points, the territory following, subaddierouteDll_entrypoint_9 from the assembly) are another part's."
 asm_only = []
-open_questions = "subaddierouteDll_entrypoint_9 in the assembled source is a 'compile repair' of a broken partial match (comment: invented types/fields replaced), so it is not verified against the ROM; port it from the assembly. The exact meaning of the steering flags 0x800/0x1000/0x4000/0x5802 needs the coaster callers."
-status = "planned"
+open_questions = ""
+status = "in_progress"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::actors::framework::kit::route"

@@ -1,0 +1,123 @@
+# Harness specification for bt_game_core::actors::framework::navigation
+# (bounce; docs/VERIFICATION.md §4).
+#
+# The three entry points of su/baddie/bounce.c (g3/navigation.md F38 to F40,
+# wave 4a, step "rest navigation"): the hop of a bouncing actor. The kind's
+# own block starts at the actor's +0x18 (the original's `actorData`, eight
+# words): the target (three floats), the launch speed, the velocity (three
+# floats) and the gravity (the eighth float, +0x34). `_1` works on a larger
+# caller's block with the position at +0x04, the floor at +0x1C, the velocity
+# at +0x28 and the gravity at +0x34 (the same offsets).
+#
+# One file per overlay (see navigation_multi.toml). The frame's time step is
+# the global D_8012C760 (func_800D8FF8 runs for real).
+#
+# `_0` (the flight time) is entered twice: with a launch speed of 1 or more
+# and a negative gravity, so that the simulation ends (a gravity of 0 or more
+# with the target below never ends, in the original and in the port); and
+# with a launch speed of 0 or less and the target not below the position,
+# whose flight time is 0: the factor 1 / 0 is infinite, and a zero component
+# of the distance stops the scaling (0 * infinity); the original computes all
+# three products before it stores one, so nothing is scaled then. Those
+# cases are traps (the oracle test makes a zero component in most of them).
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+
+module = "bt_game_core::actors::framework::navigation"
+tu = "overlays/su/baddie/bounce.c"
+overlay = "subaddiebounce"
+verification = "snapshot"
+callees = "tu"
+cases = 500
+
+# ---- layouts ----
+
+# The actor of the hop with a launch that ends: launch speed 1 to 2000,
+# gravity -3000 to -100.
+[[layout]]
+name = "PlannedHop"
+size = 0x38
+fields = [
+  { offset = 0x04, type = "f32[3]", name = "position", range = [-2000.0, 2000.0] },
+  { offset = 0x18, type = "f32[3]", name = "target", range = [-2000.0, 2000.0] },
+  { offset = 0x24, type = "f32", name = "launch_speed", range = [1.0, 2000.0], special = [1.0, 2000.0] },
+  { offset = 0x34, type = "f32", name = "gravity", range = [-3000.0, -100.0], special = [-100.0, -3000.0] },
+]
+
+# The actor of the hop with a flight time of 0: a launch speed of 0 or less.
+[[layout]]
+name = "StoppedHop"
+size = 0x38
+fields = [
+  { offset = 0x04, type = "f32[3]", name = "position", range = [-2000.0, 2000.0] },
+  { offset = 0x18, type = "f32[3]", name = "target", range = [-2000.0, 2000.0] },
+  { offset = 0x24, type = "f32", name = "launch_speed", range = [-100.0, 0.0], special = [0.0, -0.0] },
+  { offset = 0x34, type = "f32", name = "gravity", range = [-3000.0, -100.0] },
+]
+
+# The actor or block the two steps work on: the position, the floor (the
+# target's y), the velocity and the gravity.
+[[layout]]
+name = "BouncingBody"
+size = 0x38
+fields = [
+  { offset = 0x04, type = "f32[3]", name = "position", range = [-1000.0, 1000.0] },
+  { offset = 0x1C, type = "f32", name = "floor", range = [-1000.0, 1000.0] },
+  { offset = 0x28, type = "f32[3]", name = "velocity", range = [-1000.0, 1000.0] },
+  { offset = 0x34, type = "f32", name = "gravity", range = [-3000.0, 0.0], special = [0.0, -100.0] },
+]
+
+# ---- state ----
+
+# The time step in seconds; the specials make the step of a body that lands
+# exactly on the floor exact (a power of two).
+[[state]]
+name = "frame_delta"
+global = "D_8012C760"
+type = "f32"
+range = [0.0, 0.05]
+special = [0.0, 0.03125, 0.0625, 0.016666668, 0.050000004]
+
+# ---- functions ----
+
+# Sets the velocity that reaches the target (the distance over the flight
+# time; the vertical speed is the launch speed).
+[[function]]
+original = "subaddiebounce_entrypoint_0"
+rust = "Hop::plan"
+inputs = [
+  { name = "actor", type = "PlannedHop*" },
+]
+allow = ["func_800EFB24", "func_800EF334"]
+b10 = "The velocity is the distance (a difference) times the inverse flight time: a position and a target just above the smallest normal float differ by a subnormal, which the console flushes to zero and the port keeps (the effect listed for func_800EFB24 and func_800EF334 in docs/DEVIATIONS.md section 5). Unreachable through the callers: the position and the target are world coordinates (ch/jigsaw/bitcont.c hops to a point near its own)."
+
+# The flight time of 0.
+[[function]]
+original = "subaddiebounce_entrypoint_0"
+rust = "Hop::plan"
+traps = "float_to_int"
+inputs = [
+  { name = "actor", type = "StoppedHop*" },
+]
+allow = ["func_800EFB24", "func_800EF334"]
+notes = "The stop of the plan's C29: a flight time of 0 and a zero component of the distance. The distance is stored in the velocity first; nothing is scaled (all three products are computed before one is stored)."
+
+# The step of a bouncing body (a larger block of the caller).
+[[function]]
+original = "subaddiebounce_entrypoint_1"
+rust = "step_bounce"
+returns = "i32"
+inputs = [
+  { name = "body", type = "BouncingBody*" },
+]
+allow = ["func_800D8FF8", "func_800EFA20", "func_800EF04C"]
+
+# The same for an actor's hop.
+[[function]]
+original = "subaddiebounce_entrypoint_2"
+rust = "Hop::step_height"
+returns = "i32"
+inputs = [
+  { name = "actor", type = "BouncingBody*" },
+]
+allow = ["func_800D8FF8"]

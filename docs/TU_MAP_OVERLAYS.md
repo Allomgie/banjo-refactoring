@@ -33,7 +33,7 @@ How each TU is to be verified (docs/VERIFICATION.md §5). `auto` kinds were sugg
 | Kind | TUs | of these auto |
 |---|---:|---:|
 | `pure` | 8 | 0 |
-| `snapshot` | 839 | 796 |
+| `snapshot` | 839 | 793 |
 | `command_list` | 3 | 0 |
 | `none` | 1 | 1 |
 

@@ -1,0 +1,170 @@
+# Harness specification for bt_game_core::actors::framework::navigation
+# (multi; docs/VERIFICATION.md §4).
+#
+# The seven entry points of su/baddie/multi.c (g3/navigation.md F41 to F47,
+# wave 4a, step "rest navigation"): one request for every player of the
+# party. Each loops over the eight slots of the roster and asks, per slot,
+# whether a player is in play (func_800F6438); the up-calls are the player
+# subsystem's, the cube search's and the camera's, all stubs here.
+#
+# The runner's overlay sweep loads one overlay per specification, so each
+# overlay of the plan has its own file: navigation.toml (subaddieDll),
+# navigation_route.toml (subaddierouteDll), navigation_bounce.toml and this
+# one; one adapter and one oracle test run all four.
+#
+# The presence of the eight slots is eight draws of one stub (per_call = 8):
+# each slot is in play or not. The prop the start prop search hands out is
+# one object per asked id (`keyed`: the first id asked gets object 0, in the
+# order of the first use), whose bytes the layout makes (position and yaw
+# word).
+#
+# func_800F54E4 is called with the marker in the C (an implicit call); the
+# callee takes no argument (the port's `main_player()`), so the stub lists none
+# [D].
+#
+# Verification kind: snapshot (R-6.5): the functions' effects are their
+# up-calls, which the stubs' log compares, and the position they hand to
+# func_800F8418; confirmed.
+
+module = "bt_game_core::actors::framework::navigation"
+tu = "overlays/su/baddie/multi.c"
+overlay = "subaddiemulti"
+verification = "snapshot"
+callees = "tu"
+cases = 500
+
+# ---- layouts ----
+
+# A node prop the start prop search finds (0x14 bytes): the position in whole
+# units and the word at +0x0C whose top nine bits are the yaw.
+[[layout]]
+name = "StartProp"
+size = 0x14
+fields = [
+  { offset = 0x0, type = "i16[3]", name = "position", special = [0, -1, 0x7FFF, -32768] },
+  { offset = 0xC, type = "u32", name = "parameter", special = [0, 0x7FFFFF, 0x800000, 0xFF800000, 0xFFFFFFFF] },
+]
+
+# A marker (core2/1EC4CC0.c): the index of its actor in bits 15..5 of the
+# halfword at +0x1A and its kind in the top ten bits of the word at +0x24.
+[[layout]]
+name = "OwnerMarker"
+size = 0x30
+fields = [
+  { offset = 0x1A, type = "u16", name = "actor_slot", special = [0, 0x1F, 0x20, 0xFFE0, 0xFFFF] },
+  { offset = 0x24, type = "u32", name = "packed_high", special = [0, 0x3FFFFF, 0x400000, 0xFFC00000, 0xFFFFFFFF] },
+]
+
+# The point m6 keeps the players within: only the ground plane and the
+# height matter.
+[[layout]]
+name = "Centre"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "f32[3]", name = "coordinates", range = [-1000.0, 1000.0] },
+]
+
+# ---- functions ----
+
+# Locks the control of every live player (mode 2); forces `state` on them if
+# it is not 0.
+[[function]]
+original = "subaddiemulti_entrypoint_0"
+rust = "lock_players"
+inputs = [
+  { name = "state", type = "i32", special = [0, 1, -1, 2147483647, -2147483648] },
+]
+stubs = [
+  { callee = "func_800F6438", args = ["i32"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "func_800F82D4", args = ["i32", "i32"] },
+  { callee = "func_800F608C", args = ["i32", "i32"] },
+]
+
+# As entry 0, passing a second value to the lock (func_800F8300).
+[[function]]
+original = "subaddiemulti_entrypoint_1"
+rust = "lock_players_with"
+inputs = [
+  { name = "state", type = "i32", special = [0, 1, -1, 2147483647, -2147483648] },
+  { name = "argument", type = "i32", special = [0, 1, -1, 2147483647, -2147483648] },
+]
+stubs = [
+  { callee = "func_800F6438", args = ["i32"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "func_800F8300", args = ["i32", "i32", "i32"] },
+  { callee = "func_800F608C", args = ["i32", "i32"] },
+]
+
+# Gives the control back to every live player (mode 0). The C returns an
+# integer that nothing reads; the port returns nothing.
+[[function]]
+original = "subaddiemulti_entrypoint_2"
+rust = "release_players"
+stubs = [
+  { callee = "func_800F6438", args = ["i32"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "func_800F82D4", args = ["i32", "i32"] },
+]
+
+# Places each live player at a start prop with consecutive ids from
+# `first_id` (the id counts up for every slot) and snaps the camera. The
+# search is asked with the id and a 0 (no point to start near).
+[[function]]
+original = "subaddiemulti_entrypoint_3"
+rust = "place_players_at_props"
+inputs = [
+  { name = "first_id", type = "i32", special = [0, 1, -1, 0x7FFFFFFC, 2147483647, -2147483648] },
+]
+allow = ["func_800EFD24", "func_800EE88C"]
+stubs = [
+  { callee = "func_800F6438", args = ["i32"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "_gccubesearch_entrypoint_14", args = ["i32", "i32"], returns = "ptr", object = { type = "StartProp*", per_arg = 0, count = 8, keyed = true } },
+  { callee = "func_800F8294", args = ["i32", "f32[3]"] },
+  { callee = "func_800F832C", args = ["i32", "f32[3]"] },
+  { callee = "_plcamera_entrypoint_8", args = ["i32"] },
+]
+
+# Gives every live player the fixed camera `camera`.
+[[function]]
+original = "subaddiemulti_entrypoint_4"
+rust = "fix_cameras"
+inputs = [
+  { name = "camera", type = "i32", special = [0, 1, -1, 2147483647, -2147483648] },
+]
+stubs = [
+  { callee = "func_800F6438", args = ["i32"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "func_800F5EF8", args = ["i32"], returns = "u8", value = "random", per_call = 8 },
+  { callee = "_ncfixposrot_entrypoint_8", args = ["u32", "i32"] },
+]
+
+# The owner of an egg or projectile: the egg code's owner while eggs have
+# owners, else the slot in the actor index of a kind-0 marker, else the
+# main player.
+[[function]]
+original = "subaddiemulti_entrypoint_5"
+rust = "owner_of"
+returns = "u32"
+inputs = [
+  { name = "marker", type = "OwnerMarker*" },
+]
+stubs = [
+  { callee = "_sueggmisc_entrypoint_0", returns = "i32", value = "random_bool" },
+  { callee = "_suegg_entrypoint_7", args = ["ptr"], returns = "u32", value = "random" },
+  { callee = "func_800F54E4", returns = "u32", value = "random" },
+]
+
+# Pushes every live player outside the circle (radius given squared) back
+# onto it, at the player's height. A negative squared radius stops the
+# console at the square root once a player lies outside (the port traps).
+[[function]]
+original = "subaddiemulti_entrypoint_6"
+rust = "keep_players_within"
+traps = "float_to_int"
+inputs = [
+  { name = "centre", type = "Centre*" },
+  { name = "radius_squared", type = "f32", range = [-100.0, 2000000.0], special = [0.0, 1.0, 100.0, 40000.0, -1.0, -0.5] },
+]
+allow = ["func_800EFC7C", "func_800F1DF4", "func_800EEB9C", "sqrtf", "func_800EF04C", "func_800137F4", "func_80013788", "func_80013818", "func_80013AAC", "func_80013ABC", "func_80013B70", "func_800136D0", "func_80013728", "mlAbsF"]
+stubs = [
+  { callee = "func_800F6438", args = ["i32"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "func_800F5A00", args = ["i32", { out = "f32[3]", range = [-1500.0, 1500.0], special = [0.0] }], per_call = 8 },
+  { callee = "func_800F8418", args = ["i32", "f32[3]"] },
+]

@@ -20936,3 +20936,28 @@ origin = []
 source = "decomp"
 confidence = "medium"
 summary = "The word a talk test passes to the player (the flags argument of su/baddie/dialog.c's functions and of func_800F4B8C and func_800F4BB8): which classes of talk the player must allow. Its low three bits also choose the range test of func_80800000 (a sphere when any is set, else a cylinder of 150 above and below). The word passes through as it is (O5)."
+
+# Wave 4a, step "rest navigation" (w9): the result of a steering step and the
+# state of a hop, as the port holds them. RouteGraph and RouteGraphs are K0-D's.
+
+[[type]]
+name = "SteerResult"
+module = "bt_game::actors::framework::kit::route"
+kind = "struct"
+size = 0xC
+origin = ["src/overlays/su/baddie/routeDll.c:RouteResult1506"]
+source = "decomp"
+confidence = "medium"
+summary = "What a steering step leaves for the kind (kit::route::SteerResult): where the obstacle is (three s16, which survive a step that finds none), the block bits that say why headings were refused (the halfword at +0x06: leaves the territory, blocker, obstacle, wall on one side, wall on the other side) and the marker of the obstacle (+0x08, a marker reference or none)."
+fields_note = "obstacle_position +0x00 (ShortVec3), block +0x06 (SteerBlock, a bit set), obstacle +0x08 (Option<MarkerId>)."
+
+[[type]]
+name = "Hop"
+module = "bt_game::actors::framework::kit::bounce"
+kind = "struct"
+size = 0x20
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The state of a hop to a target (kit::bounce::Hop): the first eight floats of an actor's kind data (the original's actorData at +0x18, reached through casts): the target (+0x00; its y is the floor the hop lands on), the launch speed (+0x0C), the velocity (+0x10) and the gravity (+0x1C). The kind embeds it."
+fields_note = "target +0x00 (Vec3), launch_speed +0x0C, velocity +0x10 (Vec3), gravity +0x1C."

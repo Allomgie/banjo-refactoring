@@ -51,3 +51,167 @@ None.
 | `subaddieDll_entrypoint_1` | `kit::util::assign_territory_here` | 500 | 0 | the point is the actor's own position (+4); `subaddieDll_entrypoint_2` of the TU runs for real, the stubs get the reference to the position inside the actor |
 
 Deviations from the plan: none. C lookups: none. Glitch candidates: none. Mutation: see the final report (targets `nav`).
+
+
+## Step "rest navigation" (wave 4a, worker w9): routeDll's static helpers, bounce.c, multi.c
+
+Ports the 24 functions of the plan `g3/navigation.md` that the core steps left and no other part has: the
+14 static helpers of `su/baddie/routeDll.c` (`kit::route`), the 3 entry points of `su/baddie/bounce.c`
+(`kit::bounce`) and the 7 entry points of `su/baddie/multi.c` (`kit::multi`). The entry points of
+`routeDll.c` and the helpers of `Dll.c` are other parts'. Specifications (one per overlay, the runner's
+overlay sweep wants one overlay per file): `navigation_route.toml`, `navigation_bounce.toml`,
+`navigation_multi.toml`; adapter `port_tests/src/actors_framework_navigation.rs` (the `rest` arms) with the
+helper world `port_tests/src/actors_framework_navigation_world.rs`; oracle test
+`port_tests/tests/actors_framework_navigation.rs` (500 cases per entry).
+
+### Functions ported (all 0 mismatches)
+
+| Original | Rust item | Cases (traps) | Cases and traps |
+|---|---|---|---|
+| `func_80800000_subaddierouteDll` | `RouteGraphs::init` | 500 (0) | the group count 0, 1, 2, 3, 5, 40, 127, 32767 and 65536 (wraps to 0 in the `s16`); the adapter replays the allocation (`func_8001B668`, `func_8001B7F0`) and writes the directory |
+| `func_8080011C_subaddierouteDll` | `neighbour_counts` | 500 (0) | the counting pass: volume counts of 1 to 7, radii that touch, overlap and lie apart, and radii whose sum squared overflows 32 bits; the adapter derives the block size and the offsets of the original from the counts |
+| `func_8080024C_subaddierouteDll` | `neighbours_of` | 500 (0) | as above, the list written into the caller's array |
+| `func_80800564_subaddierouteDll` | `SteerResult::clear_block` | 500 (0) | the obstacle's position stays, the marker and the bits are cleared |
+| `func_808005B0_subaddierouteDll` | `turn_away_from` | 500 (0) | the actor's yaw within and beyond 40 degrees of the opposite heading; the damped turn runs for real |
+| `func_808006D0_subaddierouteDll` | `clear_of_blockers` | 500 (0) | 0 to 3 blockers; rays that end on the circle, start on it, touch it (a single root) or end one unit short or beyond |
+| `func_80800828_subaddierouteDll` | `stays_in_territory` | 500 (0) | groups of up to five volumes with random neighbour lists, the same ray boundaries against the actor's own volume |
+| `func_80800F34_subaddierouteDll` | `next_volume` | 500 (0) | visited lists of 0 to 5 volumes (and random bytes behind the terminator), the point near a volume's centre |
+| `func_80800A74_subaddierouteDll` | `clear_of_walls` | 500 (0) | the wall's normal with and without a ground direction, straight ahead (the signed difference exactly 0), the option that probes anywhere |
+| `func_80800D88_subaddierouteDll` | `find_obstacle` | 500 (80) | the caller's list or the search's, two cubes (see the open question about the second), four props per cube, own, blocking and passable actors, the player; **the stop of C15**: a centre component of plus or minus 3e9 or 2^31 stores the earlier components and stops (the adapter writes the result back after a stop) |
+| `func_808016F0_subaddierouteDll` | `obstacle_kind` | 500 (0) | all five results, the marker equal to the actor's own in a sixth of the cases |
+| `func_80801784_subaddierouteDll` | `obstacle_sphere` | 500 (0) | the actor's and the player's spheres, the asker's radius |
+| `func_8080183C_subaddierouteDll` | `limit_step` | 500 (0) | the distance equal to the octagon distance, equal to the smallest step and one ulp either side |
+| `func_8080160C_subaddierouteDll` | `try_heading` | 500 (0) | every combination of the three ignore bits, rays at the circles' edges (the test for the volume and the blockers), the wall probe with the random jitter (the primary random stream is a state word) |
+| `subaddiebounce_entrypoint_0` | `Hop::plan` | 500 (0) + 500 (420) | the second entry is the stop of C29: a launch speed of 0 or less and the target not below, with a zero component of the distance in most cases |
+| `subaddiebounce_entrypoint_1` | `step_bounce` | 500 (0) | a body that lands exactly on the floor (time step 1/32), one ulp either side, at rest, rising, below |
+| `subaddiebounce_entrypoint_2` | `Hop::step_height` | 500 (0) | as `_1` |
+| `subaddiemulti_entrypoint_0` to `_4` | `lock_players`, `lock_players_with`, `release_players`, `place_players_at_props`, `fix_cameras` | 500 (0) each | the presence of the eight slots is drawn per call; the log of the up-calls is compared |
+| `subaddiemulti_entrypoint_5` | `owner_of` | 500 (0) | the egg owner, the kind-0 marker's slot, the main player |
+| `subaddiemulti_entrypoint_6` | `keep_players_within` | 500 (168) | players exactly on the circle and one unit beyond it, a negative squared radius (the console stops at the square root) |
+
+### Mismatches found and fixed during the work
+
+- `Hop::plan`, the stop of C29: the first version stopped after scaling the components before the zero one,
+  as the plan describes. The oracle showed that the original stores nothing scaled: the compiled scaling
+  computes all three products before it stores one. The port now stops before it scales anything (the
+  distance is stored unscaled), see `kit/bounce.rs`.
+- The adapter, not the port: the harness decodes stub values as zero unless the test draws them
+  (`harness::stub_outputs`); the first runs of the multi functions were vacuous (no player was ever in play).
+  The oracle test now draws the stubs of every function with stubs.
+
+### Deviations from the plan
+
+| Plan id | What I did instead | Why | Evidence |
+|---|---|---|---|
+| Q-g3-28 (assumed (a)) | The territory getters are **stubs** in the oracle (the plan's option b), not real over the zone table | The harness cannot build the zone table: a group's volume list lies behind a handle of the game's movable pool (`func_800B42A0`) | `core2/1EA5180.c` (`func_800CB890`); every helper asks the getters in the original's order |
+| F4 / C3 (`r:011C` dropped) | Ported as `kit::route::neighbour_counts` | Under option (b) the caller that builds the graph must make the counting pass's calls too (the plan: "ported as a pass that only counts"); the block's size and offsets stay dropped (D-20) and the adapter derives them | oracle: `func_8080011C` compared (size, offsets, the log) |
+| `place_players_at_props` bounds | `ActorWorld + PlayerWorld + SpatialWorld + CameraWorld` (the plan: without `ActorWorld`) | R-D's `first_prop_with_id` gives a `NodePropRef`; the position and yaw are read from `framework().props.node(..)` | compile |
+| H2 (`find::markers_in_cube`, pub(crate), search_links.md) | A private `markers_in_cube` in `kit/route.rs` | `kit::find` is not on main (another part); the same block, the range asked once per cube | none needed; **merge with H2 when `find` lands** |
+| `SteerWorld` (plan §5) | Declared in `kit/route.rs` as the plan says | The entry-point part declares it too: identical text, one copy at integration | |
+| `Hop::plan`, C29 | The stop is at the scaling's all-or-nothing products | Evidence above | `navigation_bounce.toml` |
+
+### C lookups
+
+| Function | Kind | What the C showed that the plan did not say |
+|---|---|---|
+| all of `routeDll.c`, `bounce.c`, `multi.c` | plan silent (constants, order) | the constants (0.7, 0.6, 4.0, 1.2, the step 0.01666666754, -0.5, the jitter -20..20, the 40 degrees); the order of the calls (which the stubs' logs compare); that `func_80800828`'s end point has no y; that `func_80800F34` returns the place in the list; that `func_80801784` takes the radius of the **asker**; the marker's centre (+0x1E) is added in `func_80800D88` and `func_80801784`; the visited array holds 32 halfwords with a terminator |
+| `subaddiemulti_entrypoint_5` | plan unclear | `func_800F54E4(obj)` is called with the marker; the callee takes none (the stub lists no argument) |
+| `subaddiebounce_entrypoint_0`, `_2` | plan unclear | the hop is `actorData` of the actor (`u32[8]` at +0x18): `&actorData[4]` is the velocity at +0x28 |
+| `func_8080160C_subaddierouteDll` | plan unclear | the sixth parameter (the cube list) is not read (no `cubes` parameter in the port, as the plan's signature) |
+
+### Glitch candidates and narrowed domains
+
+| Function | Panic message | DEVIATIONS row |
+|---|---|---|
+| `RouteGraphs::init` | "route graphs: the group count N does not fit the directory's s16 count" (a stored count below 0) | `func_80800000_subaddierouteDll` (fragment) |
+| `next_volume` (via `mark_visited`) | "route: the walk through the territory visits more than 31 volumes (the original writes behind its list)" | `func_80800828_subaddierouteDll` |
+| `next_volume` | "route: the graph directory does not exist", "route: the group has no graph (no actor acquired it)", "route: the volume lies outside the group's graph" and the two index messages | the same row family; the original reads through a missing handle or beside the block |
+| `find_obstacle` | "a marker's prop in a cube holds its marker" (a marker-flagged prop without a marker) | `func_80800D88_subaddierouteDll` |
+| `place_players_at_props` | "multi: a player's start prop is missing (the original reads through NULL)" | `subaddiemulti_entrypoint_3` |
+| `Hop::plan`, `keep_players_within` | the console's float traps (`0 * infinity`, `sqrt` of a negative number), reproduced, not narrowed | `subaddiebounce_entrypoint_0`, `subaddiemulti_entrypoint_6` |
+
+Reproduced (G, no panic): `next_volume`'s result is the place in the list and `stays_in_territory` stores it as the volume;
+`Hop::plan` has no end for a gravity of 0 or more with the target below.
+
+### Changes to code on main
+
+`kit/route.rs` (the K0-D file: `RouteGraph` and `RouteGraphs` stay as they were; the types `SteerOptions`,
+`SteerBlock`, `SteerResult`, `ObstacleKind`, `ObstacleSphere`, the trait `SteerWorld` and the 14 helpers are
+added), `kit/bounce.rs` and `kit/multi.rs` (both were empty files). Nothing else. No `PendingFramework`
+method is replaced; no shared file is edited. The runner repository: the adapter of K0 and K1 is extended
+(`rest` arms, the constants `SPEC_ROUTE`, `SPEC_BOUNCE`, `SPEC_MULTI`), the helper world and the oracle test
+are new/extended; nothing in `runner/`.
+
+### Findings
+
+- **[G]** see the DEVIATIONS fragment (eight rows).
+- **[D]** see the DECOMP_NOTES fragment (seven rows).
+- **[A]** `D_80135A94` (cleared by `func_801015BC`, which `RouteGraphs::init` calls) has no reader: not in the state, the function runs for real and is not compared. The adapter replays the allocation of the directory's slots (`func_8001B668`, `func_8001B7F0`) after the port's call: the port keeps no handles (D-20).
+- **[A]** The map's segment cast (`func_800BEF00`) is a stub whose `to` argument is not written back; `clear_of_walls` reads only the normal.
+- **[E]** The visited list of `stays_in_territory` is the original's array without its terminator; a volume of -1 is an empty list.
+- **[E]** `stays_in_territory` builds the end point with the actor's height: the original leaves that component unset and no test reads it.
+- **[E]** The marker's radius is `markers::radius` run for real over a marker with a cached radius (a non-zero 11-bit field): the oracle does not measure a model there (that path is `markers.toml`'s).
+
+### Open questions
+
+- **Q (runner)**: the runner translates the references of a stub's *first* value only; a pointer-returning stub with values per call (I23) hands raw tokens to the original in its later calls. The obstacle search's two stubs (`func_800E9E88`, `func_800E9EB4`) therefore return the same pair for every cube, so a second cube shows the first cube's props again (its two calls are still logged and compared). A feature, not designed around.
+- **Q (coordinator, F4)**: `acquire_route` has to call `neighbour_counts` before it builds the lists if its oracle uses the getters as stubs (as this one does); the plan's single pass is only possible under option (a).
+- **Q**: B-10 is switched off with a reason for the six steering helpers and `Hop::plan` (each differs with the values on: 9, 39, 44, 45, 81, 39 and 1 of 500; see the DEVIATIONS §5 fragment); the other entries keep the values on.
+
+Mutation: see the final report (targets `route`, `bounce`, `multi`).
+
+## Step "navigation-b" (wave 4a, worker w9): the mutation check and the gate of the rest
+
+The follow-up of the rest navigation (no new function). The first job (`w9-0001`) never ran (stale queue
+entry, cancelled); the jobs `w9-0002` and `w9-0003` were lost to the machine's crashes; `w9-0004` (all 174
+mutants, source hash f653ce430f75) is the first full result.
+
+### Mutation verdicts of `w9-0004`
+
+163 caught, 1 timeout, 3 expected-equivalent, 2 caught-unit, 5 survived; no build-error, no not-applied.
+
+| Mutant | Verdict | Judgement |
+|---|---|---|
+| m001, m025, m095 | expected-equivalent | as written in `mutants.toml` (the assertion, commutative addition, single-bit options) |
+| m030 `first > 0.0` in `clear_of_blockers` | survived, now **equivalent** | a first root of exactly 0 needs `root = b >= 0`, so the second root `-(b + root)/(2a)` is `<= 0`; it is `>= 0` only for `b = 0`, and then `root = 0` returns the single-root case. The two-root branch never sees `first == 0` together with `second >= 0`. `expect = "equivalent"` with this reason |
+| m044 `step.x -= step.x` in `stays_in_territory` | survived, **gap closed** | no case walked on after a crossing with a step that has an x component. New case family: the volumes cluster around the origin with radii 60 to 99, the actor starts inside its volume, any whole heading, a step of 100 to 299 |
+| m053 capacity 30 | survived, **gap closed** (now caught-unit) | the unit test used the constant itself; it now asserts `VISITED_CAPACITY == 31` (the original's 32 halfwords minus the terminator); the oracle cannot see it (the original writes behind its list) |
+| m062 `heading - 180` in `clear_of_walls` | survived, **equivalent** | the two angles differ by exactly one turn and the difference is wrapped into [-180, 180): an exact 180 gives -180 from either side (the new normals along the heading cover that point); otherwise only the rounding of the last bit of the f32 sum can differ, and the result is only compared with 0. `expect = "equivalent"` |
+| m075 `<=` in `find_obstacle` | survived, **gap closed** | the squared distance never equalled the squared sum of the radii. New family (`populate_touch`): every actor has the scale 0 (the asker's radius is 0), the player's sphere has radius 0 and its centre at the probe, so both sides are exactly 0; the asker's marker is forced to belong to an actor (bit 0), without which its radius is not scaled; the first two versions never touched: the oracle test's last step (the player's sphere, "a plausible radius") overwrote the radius 0 of the stub, so the family is now drawn before the later steps and the player's sphere keeps its radius 0 (checked: the 86 cases with an asker's radius of 0 all end without an obstacle, as the original) |
+| m013 `clear_block` keeps the obstacle | caught-unit, **adapter bug fixed** | the adapter read the result before it loaded the markers, so the obstacle marker always decoded as none and the oracle could not see the marker field. `load_markers` now runs first |
+| m052 capacity check `<=` | caught-unit, accepted | the panic is a glitch candidate (the original writes behind its list); the oracle cannot compare it (a walk through 32 volumes needs a graph of that size), the unit test `the_visited_list_holds_31_volumes_and_a_32nd_panics` catches it |
+| m101 gravity sign in `Hop::plan` | timeout, accepted | the hop never ends (a loop without a bound): a catch |
+
+While the job ran, mutants m055 (and probably m101) made the port loop forever and log without end; the
+machine crashed twice (OOM). The runner harness now stops such a candidate (log limit); not part of this unit.
+
+### The open point: F4 `acquire_route` and `neighbour_counts`
+
+F4 is **not on main and not compared**: no Rust item `acquire_route` exists in the main checkout or in any
+worker's port repository, and no specification names it (it is the entry-point part's, the plan's `r1`).
+Its oracle needs `neighbour_counts` if the six territory getters are stubs there, as they are here (plan
+Q-g3-28, option b): the counting pass makes the getter calls that the original makes before it builds the
+lists, and a stub log compares them in order. Under option (a) (getters run for real) it does not.
+
+### Gate
+
+`gate_full.sh 9 --no-stamp`: RED once, then GREEN (two runs). The red run: the runner's overlay sweep
+(`i20_further_overlays::overlay_functions_behave_the_same_relocated`) runs the first 12 seed cases of every
+specified function at the link address and relocated, and `func_80800F34` faulted on a wild handle with
+a different pc in the two images (a finding of the spec, not of the port). Fixed in `navigation_route.toml`:
+the directory's handle has the range 0 to 3, every entry of the handle table (also entry 0) points at a block
+of zero bytes (the oracle test replaces the entries it needs); the oracle results are unchanged (0 mismatches).
+The port repository's commands (fmt, clippy, test, tree, coverage, lint, spec check, `cargo doc`) and the
+runner's (fmt, clippy, the oracle test) passed; one rustc ICE did not occur.
+
+### Oracle and adapter changes of this step
+
+`clear_block`: `load_markers` before `result_of` (the adapter bug above); `find_obstacle`: `populate_touch`;
+`stays_in_territory`: the walk family; `clear_of_walls`: two wall normals along the heading. All functions
+still 0 mismatches.
+
+### Functions of the navigation TUs that this unit does not hold
+
+`func_80800260_subaddieDll` (named by the coordinator, a K&R definition the brief's list missed) is **not ported
+and not compared** in this worker: no doc alias, no spec entry, no oracle entry (grep over the port crates,
+the specifications and the adapter finds nothing). Not started, as ordered.
