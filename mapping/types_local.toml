@@ -4,7 +4,7 @@
 
 decomp_commit = "dd255b2831b7aa6bd8e6c6b88fedd2a8bf549462"
 definitions = 3515
-counts = { alias = 627, anonymous = 187, canonical = 343, cast_view = 19, kind_state = 7, layout = 3, local_data = 40, private = 2087, shared = 202 }
+counts = { alias = 629, anonymous = 187, canonical = 343, cast_view = 19, kind_state = 7, layout = 3, local_data = 40, private = 2085, shared = 202 }
 
 local = [
   { file = "include/bs.h", line = 6, name = "BsScriptType", kind = "enum", size = 0x4, class = "canonical", of = "StateScriptKind", module = "unknown", basis = "types.toml" },
@@ -998,7 +998,7 @@ local = [
   { file = "src/core2/1EC3810.c", line = 98, name = "ActorEA_800EAA2C", kind = "struct", size = 0x6C, class = "alias", of = "Actor", module = "bt_game::world::manager", split_tu = true, basis = "types.toml" },
   { file = "src/core2/1EC3810.c", line = 114, name = "HandlerEA_800EADFC", kind = "struct", size = 0xC, class = "private", module = "bt_game::world::manager", split_tu = true, basis = "no evidence that it views a shared type" },
   { file = "src/core2/1EC3810.c", line = 118, name = "ActorEA_800EADFC", kind = "struct", size = 0x6C, class = "alias", of = "Actor", module = "bt_game::world::manager", split_tu = true, basis = "types.toml" },
-  { file = "src/core2/1EC3810.c", line = 132, name = "O_EB2DC", kind = "struct", size = 0x10, class = "private", module = "bt_game::world::manager", split_tu = true, basis = "no evidence that it views a shared type" },
+  { file = "src/core2/1EC3810.c", line = 132, name = "O_EB2DC", kind = "struct", size = 0x10, class = "alias", of = "MarkerHandlers", module = "bt_game::world::manager", split_tu = true, basis = "types.toml" },
   { file = "src/core2/1EC3810.c", line = 136, name = "S_EB2DC", kind = "struct", size = 0x2C, class = "alias", of = "MarkerStateFlags", module = "bt_game::world::manager", split_tu = true, basis = "types.toml" },
   { file = "src/core2/1EC3810.c", line = 143, name = "S_EB350", kind = "struct", size = 0x6C, class = "alias", of = "Actor", module = "bt_game::world::manager", split_tu = true, basis = "types.toml" },
   { file = "src/core2/1EC3810.c", line = 427, name = "MarkerEA", kind = "struct", size = 0x1A, class = "private", module = "bt_game::world::manager", split_tu = true, basis = "no evidence that it views a shared type" },
@@ -1208,7 +1208,7 @@ local = [
   { file = "src/core2/1EE27C0.c", line = 109, kind = "union", class = "anonymous", module = "bt_game::actors::framework", split_tu = true, basis = "no name; part of another definition or a variable" },
   { file = "src/core2/1EE27C0.c", line = 110, kind = "struct", size = 0x4, class = "anonymous", module = "bt_game::actors::framework", split_tu = true, basis = "no name; part of another definition or a variable" },
   { file = "src/core2/1EE27C0.c", line = 115, kind = "struct", size = 0x4, class = "anonymous", module = "bt_game::actors::framework", split_tu = true, basis = "no name; part of another definition or a variable" },
-  { file = "src/core2/1EE27C0.c", line = 123, name = "Handler1099D0", kind = "struct", size = 0x14, class = "private", module = "bt_game::actors::framework", split_tu = true, basis = "no evidence that it views a shared type" },
+  { file = "src/core2/1EE27C0.c", line = 123, name = "Handler1099D0", kind = "struct", size = 0x14, class = "alias", of = "MarkerHandlers", module = "bt_game::actors::framework", split_tu = true, basis = "types.toml" },
   { file = "src/core2/1EE27C0.c", line = 135, name = "local_type", kind = "struct", size = 0x28, class = "alias", of = "Marker", module = "bt_game::actors::framework", split_tu = true, basis = "types.toml" },
   { file = "src/core2/1EE27C0.c", line = 140, name = "Actor1099D0_80109CC4", kind = "struct", class = "private", module = "bt_game::actors::framework", split_tu = true, basis = "no evidence that it views a shared type" },
   { file = "src/core2/1EE27C0.c", line = 142, kind = "union", class = "anonymous", module = "bt_game::actors::framework", split_tu = true, basis = "no name; part of another definition or a variable" },

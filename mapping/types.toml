@@ -20072,17 +20072,6 @@ confidence = "medium"
 summary = "What a spawner hands to the kind's spawn hook: the original's word (the node prop's index plus one for a spawn from a placement; Q-4a-6, O5)."
 
 [[type]]
-name = "MarkerHandlers"
-module = "bt_game::actors::framework"
-kind = "struct"
-size = 0x14
-origin = []
-globals = ["src/core2/1EC4CC0.c:D_80123540"]
-source = "decomp"
-confidence = "medium"
-summary = "A marker's table of collision handlers: five optional hooks (three contact hooks, the hit hook and the asked-before-a-hit hook). The original's block of five function pointers (D_80123540 is the empty one); the port's value, handed out by HandlerWorld::marker_handlers (INTERFACE 15, F3)."
-
-[[type]]
 name = "HitMatch"
 module = "bt_game::actors::framework"
 kind = "newtype"
@@ -21140,3 +21129,78 @@ origin = ["src/overlays/su/baddie/fx.c:FxState"]
 source = "decomp"
 confidence = "medium"
 summary = "One actor's stun effect: the two rings' angles (15-bit fields), the two-bit count of whether the actor is a user of the shared sound, and the two bob phases (8.8 fixed point)."
+
+# bt_game_core::actors::framework::handlers and ::draw (wave 4a, w3, the rest of damage_targets.md)
+
+[[type]]
+name = "ContactSlot"
+module = "bt_game::actors::framework"
+kind = "newtype"
+size = 0x4
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "Which of a marker's three contact hooks a contact goes to: 0 touch, 1 strike, 2 shot (the third argument of func_800EB210). Any int arrives from combat's hit table; the dispatch does nothing for other values (O2, Q-g3-18)."
+fields_note = "Port-only newtype (O2: an open set of numbers)."
+
+[[type]]
+name = "MarkerHandlers"
+module = "bt_game::actors::framework"
+kind = "struct"
+size = 0x14
+origin = []
+aliases = ["src/core2/1EE27C0.c:Handler1099D0", "src/core2/1EC3810.c:O_EB2DC"]
+globals = ["src/core2/1EC4CC0.c:D_80123540"]
+source = "decomp"
+confidence = "medium"
+summary = "A marker's table of collision handlers: five optional hooks (three contact hooks, the hit hook and the asked-before-a-hit hook). The original's block of five function pointers (D_80123540 is the empty one); the port's value, handed out by HandlerWorld::marker_handlers (INTERFACE 15, F3). The standard tables D_801245D0, D_801245E4 and D_801245F8 hold the senders handlers::report_touch, report_strike, report_shot and ask_accepts_hit among their entries."
+
+[[type.field]]
+offset = 0x00
+name = "touch"
+c_name = "unk0"
+c_type = "s32 (*)(Marker *, Marker *)"
+rust_type = "Option<ContactHook<W>>"
+meaning = "The hook of slot 0 (a touch): called with the marker and the other marker, the result is dropped."
+confidence = "medium"
+evidence = "func_800EB210; g3/damage_targets.md C2"
+
+[[type.field]]
+offset = 0x04
+name = "strike"
+c_name = "unk4"
+c_type = "s32 (*)(Marker *, Marker *)"
+rust_type = "Option<ContactHook<W>>"
+meaning = "The hook of slot 1 (a strike)."
+confidence = "medium"
+evidence = "func_800EB210; g3/damage_targets.md C2"
+
+[[type.field]]
+offset = 0x08
+name = "shot"
+c_name = "unk8"
+c_type = "s32 (*)(Marker *, Marker *)"
+rust_type = "Option<ContactHook<W>>"
+meaning = "The hook of slot 2 (a shot)."
+confidence = "medium"
+evidence = "func_800EB210; g3/damage_targets.md C2"
+
+[[type.field]]
+offset = 0x0C
+name = "hit"
+c_name = "unkC"
+c_type = "void (*)(void *, s32, s32)"
+rust_type = "Option<HitHook<W>>"
+meaning = "Takes a hit: called with the marker, the attacker and the hit for a collidable marker."
+confidence = "medium"
+evidence = "func_800EB2DC; g3/damage_targets.md C3"
+
+[[type.field]]
+offset = 0x10
+name = "accepts_hit"
+c_name = "can_hit"
+c_type = "s32 (*)(Marker1099D0 *, Marker1099D0 *)"
+rust_type = "Option<ContactHook<W>>"
+meaning = "Asked before a hit reaches the marker; 0 refuses it."
+confidence = "medium"
+evidence = "func_801099D0 (core2/1EE27C0.c); g3/damage_targets.md C5"

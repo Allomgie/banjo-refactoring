@@ -1,0 +1,291 @@
+# Harness specification for bt_game_core::actors::framework::damage_targets
+# (docs/VERIFICATION.md §4), the rest of the plan: the draw hooks, the target
+# classes and the draw-list fill of core2/1EE4020.c (wave 4a, worker w3).
+#
+#   func_8010A730  draw_nothing               empty
+#   func_8010A73C  draw_nothing_with_model    asks for the actor's model (func_801039E4)
+#   func_8010A764  draw_with_kind             calls the kind's draw hook (+0x14)
+#   func_8010A79C  draw_actor                 the same, if activated, not deleted, visible
+#   func_8010A828  set_target_classes         marker bits 8..1
+#   func_8010A848  target_classes
+#   func_8010A85C  BehaviourFlags::set_draw_mode   actor +0x77, low nibble
+#   func_8010A874  collect_actors_for_draw    fills the scene's seven draw lists
+#
+# The kinds are I19 callbacks. An actor's kind word (+0x10) points to the
+# getter "kind_a.info" or "kind_b.info", which func_80100368 (run for real)
+# calls; the getter hands out its kind's descriptor (an object, I17), whose
+# draw hook (+0x14) is the callback "a.draw" or "b.draw", called without a NULL
+# test, as the original does. The second argument (the display list) is an
+# opaque word the port passes through.
+#
+# func_8010A73C asks for the model of the actor's marker (func_801039E4, with
+# the resources' acquisition and the cache's holds: run for real as in
+# markers.toml's marker_model entry; the test gives the vector's actors their
+# resources acquired and their hits set up).
+#
+# func_8010A874 walks the actor array (D_80136EE0, built by the test: zero to
+# ten actors with a marker of their own, a prop and a model), calls the zone
+# overlay's flag query (subaddiezone_entrypoint_1, run for real with the
+# overlay loaded, its two callees stubs) for an actor with a zone, and adds a
+# marker's prop to the draw list of each of its layers (func_800EB3D0, a stub:
+# prop, layer, the camera's grid position by pointer; func_800E3A30 hands
+# the position out, func_800EB800 empties the lists).
+#
+# Verification kind: snapshot (R-6.5): the functions read the actors' and the
+# markers' words and the actor array, write the marker's and the actor's bits,
+# and make the scene's calls; confirmed.
+
+module = "bt_game_core::actors::framework::damage_targets"
+tu = "core2/1EE4020.c"
+overlays = ["subaddiezone"]
+verification = "snapshot"
+callees = "tu"
+cases = 500
+
+# ---- layouts ----
+
+[[layout]]
+name = "ActorArray"
+size = 0x4
+fields = [
+  { offset = 0x0, type = "ptr", name = "vector" },
+]
+
+# Room for ten actors with their marker, partner and link pointers, which
+# the test sets.
+[[layout]]
+name = "ActorVector"
+size = 0x628
+fields = [
+  { offset = 0x0, type = "u32", name = "element_size", range = [156.0, 156.0] },
+  { offset = 0x4, type = "ptr", name = "begin" },
+  { offset = 0x8, type = "ptr", name = "end" },
+  { offset = 0xC, type = "ptr", name = "mem_end" },
+  { offset = 0x10, type = "ptr", name = "actor_0_marker" },
+  { offset = 0x4C, type = "ptr", name = "actor_0_partner" },
+  { offset = 0x50, type = "ptr", name = "actor_0_link" },
+  { offset = 0xAC, type = "ptr", name = "actor_1_marker" },
+  { offset = 0xE8, type = "ptr", name = "actor_1_partner" },
+  { offset = 0xEC, type = "ptr", name = "actor_1_link" },
+  { offset = 0x148, type = "ptr", name = "actor_2_marker" },
+  { offset = 0x184, type = "ptr", name = "actor_2_partner" },
+  { offset = 0x188, type = "ptr", name = "actor_2_link" },
+  { offset = 0x1E4, type = "ptr", name = "actor_3_marker" },
+  { offset = 0x220, type = "ptr", name = "actor_3_partner" },
+  { offset = 0x224, type = "ptr", name = "actor_3_link" },
+  { offset = 0x280, type = "ptr", name = "actor_4_marker" },
+  { offset = 0x2BC, type = "ptr", name = "actor_4_partner" },
+  { offset = 0x2C0, type = "ptr", name = "actor_4_link" },
+  { offset = 0x31C, type = "ptr", name = "actor_5_marker" },
+  { offset = 0x358, type = "ptr", name = "actor_5_partner" },
+  { offset = 0x35C, type = "ptr", name = "actor_5_link" },
+  { offset = 0x3B8, type = "ptr", name = "actor_6_marker" },
+  { offset = 0x3F4, type = "ptr", name = "actor_6_partner" },
+  { offset = 0x3F8, type = "ptr", name = "actor_6_link" },
+  { offset = 0x454, type = "ptr", name = "actor_7_marker" },
+  { offset = 0x490, type = "ptr", name = "actor_7_partner" },
+  { offset = 0x494, type = "ptr", name = "actor_7_link" },
+  { offset = 0x4F0, type = "ptr", name = "actor_8_marker" },
+  { offset = 0x52C, type = "ptr", name = "actor_8_partner" },
+  { offset = 0x530, type = "ptr", name = "actor_8_link" },
+  { offset = 0x58C, type = "ptr", name = "actor_9_marker" },
+  { offset = 0x5C8, type = "ptr", name = "actor_9_partner" },
+  { offset = 0x5CC, type = "ptr", name = "actor_9_link" },
+]
+
+# A marker of the fill: its prop (+0x00), model (+0x14) and the word with the
+# draw layers (+0x28, bits 8..1). The test builds these markers.
+[[layout]]
+name = "Marker"
+size = 0x30
+fields = [
+  { offset = 0x0, type = "ptr", name = "prop" },
+  { offset = 0x8, type = "u32", name = "handlers", range = [0.0, 0.0] },
+  { offset = 0x0C, type = "u32", name = "custom_hits", range = [0.0, 65535.0] },
+  { offset = 0x14, type = "u16", name = "model", special = [0, 1, 0xFFFF] },
+  { offset = 0x18, type = "u16", name = "flags" },
+  { offset = 0x1A, type = "u16", name = "actor_slot" },
+  { offset = 0x24, type = "u32", name = "packed_high" },
+  { offset = 0x28, type = "u32", name = "packed_low", special = [0, 0x1FE, 0xFFFFFE01, 0xFFFFFFFF, 0x80, 0x100] },
+]
+
+# The marker's prop (core2/1EC2FD0.c): the stub gets its reference.
+[[layout]]
+name = "CubeProp"
+size = 0xC
+fields = [
+  { offset = 0xA, type = "u16", name = "flags" },
+]
+
+# An actor of the draw: its kind (+0x10), the lifecycle word (+0x64: bit 17
+# marked for deletion, bit 16 visible) and the activity word (+0x7C: bit 15
+# activated).
+[[layout]]
+name = "DrawActor"
+size = 0x9C
+fields = [
+  { offset = 0x10, type = "callback", name = "kind", callee = "kind_a.info" },
+  { offset = 0x64, type = "u32", name = "lifecycle", special = [0, 0x10000, 0x20000, 0x30000, 0xFFFFFFFF, 0xFFFDFFFF] },
+  { offset = 0x7C, type = "u32", name = "activity", special = [0, 0x8000, 0xFFFF7FFF, 0xFFFFFFFF] },
+]
+
+[[layout]]
+name = "ActorInfoA"
+size = 0x50
+fields = [
+  { offset = 0x14, type = "callback", name = "draw", callee = "a.draw" },
+]
+
+[[layout]]
+name = "ActorInfoB"
+size = 0x50
+fields = [
+  { offset = 0x14, type = "callback", name = "draw", callee = "b.draw" },
+]
+
+# An actor with its marker (the target classes' handle).
+[[layout]]
+name = "TargetActor"
+size = 0x9C
+fields = [
+  { offset = 0x0, type = "ptr", name = "marker", points_to = "TargetMarker" },
+]
+
+# The marker's packed words: the draw layers are bits 8..1 of the word at
+# +0x28 (the halfword at +0x2A keeps the other bits).
+[[layout]]
+name = "TargetMarker"
+size = 0x30
+fields = [
+  { offset = 0x24, type = "u32", name = "packed_high" },
+  { offset = 0x28, type = "u32", name = "packed_low", special = [0, 0x1FE, 0xFFFFFE01, 0xFFFFFFFF, 0x80, 0x100, 0x1] },
+]
+
+# An actor with the behaviour word: the draw mode is its low nibble (the
+# byte at +0x77).
+[[layout]]
+name = "ModeActor"
+size = 0x9C
+fields = [
+  { offset = 0x74, type = "u32", name = "behaviour", special = [0, 0xF, 0xFFFFFFF0, 0xFFFFFFFF, 0x5, 0xA] },
+]
+
+[[layout]]
+name = "Asset"
+size = 0x10
+fields = [
+  { offset = 0x0, type = "u32", name = "word" },
+]
+
+# ---- state ----
+
+[[state]]
+name = "actor_array"
+global = "D_80136EE0"
+layout = "ActorArray"
+
+# ---- functions ----
+
+# Empty: no call, no write.
+[[function]]
+original = "func_8010A730"
+rust = "draw_nothing"
+inputs = [
+  { name = "actor", type = "u32" },
+  { name = "list", type = "u32" },
+]
+
+# Asks for the model of the actor's marker and drops the result ([D]: the C
+# says int without return). The actor is the vector's (the test points the
+# input at one of its actors, whose first word is its marker).
+[[function]]
+original = "func_8010A73C"
+rust = "draw_nothing_with_model"
+inputs = [
+  { name = "actor", type = "ptr" },
+  { name = "unused", type = "i32" },
+]
+allow = ["func_801039E4", "func_80103964", "func_80103D48", "func_80103D70", "func_80103508", "func_80106790", "vector_at"]
+stubs = [
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = { type = "Asset*", nullable = true } },
+  { callee = "func_800D70F8", args = ["i32", "i32"] },
+]
+
+# Calls the kind's draw hook with the actor and the list; no test of the
+# actor's state.
+[[function]]
+original = "func_8010A764"
+rust = "draw_with_kind"
+inputs = [
+  { name = "actor", type = "DrawActor*" },
+  { name = "list", type = "u32" },
+]
+allow = ["func_80100368", "func_80081D34"]
+stubs = [
+  { callee = "kind_a.info", callback = true, returns = "ptr", object = { type = "ActorInfoA*", name = "info_a" } },
+  { callee = "kind_b.info", callback = true, returns = "ptr", object = { type = "ActorInfoB*", name = "info_b" } },
+  { callee = "a.draw", callback = true, args = ["ptr", "u32"] },
+  { callee = "b.draw", callback = true, args = ["ptr", "u32"] },
+]
+
+# Draws only an activated actor that is not marked for deletion and is
+# visible.
+[[function]]
+original = "func_8010A79C"
+rust = "draw_actor"
+inputs = [
+  { name = "actor", type = "DrawActor*" },
+  { name = "list", type = "u32" },
+]
+allow = ["func_80100368", "func_80081D34"]
+stubs = [
+  { callee = "kind_a.info", callback = true, returns = "ptr", object = { type = "ActorInfoA*", name = "info_a" } },
+  { callee = "kind_b.info", callback = true, returns = "ptr", object = { type = "ActorInfoB*", name = "info_b" } },
+  { callee = "a.draw", callback = true, args = ["ptr", "u32"] },
+  { callee = "b.draw", callback = true, args = ["ptr", "u32"] },
+]
+
+# Replaces bits 8..1 of the marker's word +0x28 by the low eight bits of the
+# mask doubled; the other bits stay.
+[[function]]
+original = "func_8010A828"
+rust = "set_target_classes"
+inputs = [
+  { name = "actor", type = "TargetActor*" },
+  { name = "mask", type = "i32", special = [0, 1, 0x7F, 0x80, 0xFF, 0x100, 0x1FF, -1, 0x7FFFFFFF, -2147483648, 0x55, 0xAA] },
+]
+
+[[function]]
+original = "func_8010A848"
+rust = "target_classes"
+returns = "u32"
+inputs = [
+  { name = "actor", type = "TargetActor*" },
+]
+
+# Stores the low four bits of the mode in the byte at +0x77.
+[[function]]
+original = "func_8010A85C"
+rust = "BehaviourFlags::set_draw_mode"
+inputs = [
+  { name = "actor", type = "ModeActor*" },
+  { name = "mode", type = "i32", special = [0, 1, 0xF, 0x10, 0x1F, -1, 0xFFFF, 0x10000, 0x7FFFFFFF, -2147483648, 5, 9] },
+]
+
+# Empties the lists, then adds the props of the actors with a model that are
+# visible and in a zone the frame keeps, from the last actor to the first,
+# layers ascending. The parameter is unused.
+[[function]]
+original = "func_8010A874"
+rust = "collect_actors_for_draw"
+inputs = [
+  { name = "unused", type = "u32" },
+]
+allow = ["func_801067C4", "func_8010682C", "vector_size", "vector_at", "subaddiezone_entrypoint_1"]
+stubs = [
+  { callee = "func_800EB800" },
+  { callee = "func_800E3A30", args = [{ out = "i16[3]", range = [-1000.0, 1000.0] }] },
+  { callee = "func_800BEC1C", returns = "u32", value = "random" },
+  { callee = "_glzone_entrypoint_4", args = ["u32", "u32"], returns = "u8", value = "random_bool" },
+  { callee = "func_800EB3D0", args = ["ptr", "i32", "i16[3]"] },
+]

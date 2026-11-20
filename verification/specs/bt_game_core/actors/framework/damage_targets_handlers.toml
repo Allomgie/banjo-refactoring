@@ -1,0 +1,211 @@
+# Harness specification for bt_game_core::actors::framework::damage_targets
+# (docs/VERIFICATION.md §4), the rest of the plan: the contact and hit
+# dispatch of core2/1EC3810.c (wave 4a, worker w3).
+#
+#   func_800EB15C  handlers_enabled   whether a marker's handlers hear of contacts
+#   func_800EB210  dispatch_contact   calls the hook of slot 0, 1 or 2
+#   func_800EB2DC  dispatch_hit       calls the hit hook of a collidable marker
+#
+# func_800EB15C asks the game's two stubs, in this order: func_800D3948
+# (multiplayer, random_bool) and, when that answered 0, func_800F6774 of the
+# slot func_800F54E4 hands out (the main player). The kind test
+# (func_80102F74 with the selector 0x88000000, run for real with its callees)
+# reads the descriptor the kind's getter hands out (the I19 callbacks
+# kind_a.info and kind_b.info), whose two flag words are random.
+#
+# func_800EB210 and func_800EB2DC get the table of hooks from the marker's
+# getter (func_800EC3C4, run for real): the framework's own getter
+# (func_800EBB50) hands out the empty table, any other is the callback
+# handlers.get, which hands out an object of layout Handlers whose five
+# fields are nullable callbacks (I19, I22). The marker is an input; the test
+# builds the actor array (D_80136EE0), one to ten actors of kind a or b with a
+# marker of their own, and passes the marker of one of them (the decoded marker
+# object stays in the case as a decoy with the id 0). The marker's getter is the
+# framework's or the callback.
+#
+# Verification kind: snapshot (R-6.5): the functions read the marker's words,
+# the actor array and what the stubs answer, and write nothing; confirmed.
+
+module = "bt_game_core::actors::framework::damage_targets"
+tu = "core2/1EC3810.c"
+verification = "snapshot"
+callees = "tu"
+# 1000 cases: the deepest paths (the kind's busy flag, a hook of a given slot)
+# lie behind four to six conditions drawn per case.
+cases = 1000
+
+# ---- layouts ----
+
+[[layout]]
+name = "ActorArray"
+size = 0x4
+fields = [
+  { offset = 0x0, type = "ptr", name = "vector" },
+]
+
+# Room for ten actors with their marker, partner and link pointers, which
+# the test sets.
+[[layout]]
+name = "ActorVector"
+size = 0x628
+fields = [
+  { offset = 0x0, type = "u32", name = "element_size", range = [156.0, 156.0] },
+  { offset = 0x4, type = "ptr", name = "begin" },
+  { offset = 0x8, type = "ptr", name = "end" },
+  { offset = 0xC, type = "ptr", name = "mem_end" },
+  { offset = 0x10, type = "ptr", name = "actor_0_marker" },
+  { offset = 0x4C, type = "ptr", name = "actor_0_partner" },
+  { offset = 0x50, type = "ptr", name = "actor_0_link" },
+  { offset = 0xAC, type = "ptr", name = "actor_1_marker" },
+  { offset = 0xE8, type = "ptr", name = "actor_1_partner" },
+  { offset = 0xEC, type = "ptr", name = "actor_1_link" },
+  { offset = 0x148, type = "ptr", name = "actor_2_marker" },
+  { offset = 0x184, type = "ptr", name = "actor_2_partner" },
+  { offset = 0x188, type = "ptr", name = "actor_2_link" },
+  { offset = 0x1E4, type = "ptr", name = "actor_3_marker" },
+  { offset = 0x220, type = "ptr", name = "actor_3_partner" },
+  { offset = 0x224, type = "ptr", name = "actor_3_link" },
+  { offset = 0x280, type = "ptr", name = "actor_4_marker" },
+  { offset = 0x2BC, type = "ptr", name = "actor_4_partner" },
+  { offset = 0x2C0, type = "ptr", name = "actor_4_link" },
+  { offset = 0x31C, type = "ptr", name = "actor_5_marker" },
+  { offset = 0x358, type = "ptr", name = "actor_5_partner" },
+  { offset = 0x35C, type = "ptr", name = "actor_5_link" },
+  { offset = 0x3B8, type = "ptr", name = "actor_6_marker" },
+  { offset = 0x3F4, type = "ptr", name = "actor_6_partner" },
+  { offset = 0x3F8, type = "ptr", name = "actor_6_link" },
+  { offset = 0x454, type = "ptr", name = "actor_7_marker" },
+  { offset = 0x490, type = "ptr", name = "actor_7_partner" },
+  { offset = 0x494, type = "ptr", name = "actor_7_link" },
+  { offset = 0x4F0, type = "ptr", name = "actor_8_marker" },
+  { offset = 0x52C, type = "ptr", name = "actor_8_partner" },
+  { offset = 0x530, type = "ptr", name = "actor_8_link" },
+  { offset = 0x58C, type = "ptr", name = "actor_9_marker" },
+  { offset = 0x5C8, type = "ptr", name = "actor_9_partner" },
+  { offset = 0x5CC, type = "ptr", name = "actor_9_link" },
+]
+
+# The marker's words the functions read: the getter (+0x08), the flags
+# (+0x18, bit 0: has an actor), the actor slot (+0x1A, bit 0: the handlers'
+# mute; bits 15..5: the actor's index) and the packed words (+0x24: the kind
+# in the top ten bits; +0x28: bit 9, collidable).
+[[layout]]
+name = "Marker"
+size = 0x30
+fields = [
+  { offset = 0x0, type = "ptr", name = "prop" },
+  { offset = 0x8, type = "callback", name = "handlers", callee = "handlers.get" },
+  { offset = 0x0C, type = "u32", name = "custom_hits", range = [0.0, 65535.0] },
+  { offset = 0x18, type = "u16", name = "flags", special = [0, 1, 0xFFFE, 0xFFFF] },
+  { offset = 0x1A, type = "u16", name = "actor_slot", special = [0, 1, 0xFFFE, 0xFFFF] },
+  { offset = 0x24, type = "u32", name = "packed_high", special = [0, 0x3FFFFF, 0x400000, 0xFFC00000, 0xFFFFFFFF] },
+  { offset = 0x28, type = "u32", name = "packed_low", special = [0, 0x200, 0xFFFFFDFF, 0xFFFFFFFF] },
+]
+
+# The table of five hooks (+0x00 touch, +0x04 strike, +0x08 shot, +0x0C hit,
+# +0x10 accepts hit): each NULL in about a quarter of the cases.
+[[layout]]
+name = "Handlers"
+size = 0x14
+fields = [
+  { offset = 0x0, type = "callback", name = "touch", callee = "table.touch", nullable = true },
+  { offset = 0x4, type = "callback", name = "strike", callee = "table.strike", nullable = true },
+  { offset = 0x8, type = "callback", name = "shot", callee = "table.shot", nullable = true },
+  { offset = 0xC, type = "callback", name = "hit", callee = "table.hit", nullable = true },
+  { offset = 0x10, type = "callback", name = "accepts", callee = "table.accepts", nullable = true },
+]
+
+# The kinds' descriptors: the two flag words (+0x24, +0x3C).
+[[layout]]
+name = "ActorInfoA"
+size = 0x50
+fields = [
+  { offset = 0x24, type = "u32", name = "flags_first", special = [0, 0x7FFFFFFF, 0x80000000, 0xFFFFFFFF, 0x08000000] },
+  { offset = 0x3C, type = "u32", name = "flags_second", special = [0, 0x7FFFFFFF, 0x80000000, 0xFFFFFFFF, 0x08000000] },
+]
+
+[[layout]]
+name = "ActorInfoB"
+size = 0x50
+fields = [
+  { offset = 0x24, type = "u32", name = "flags_first", special = [0, 0x7FFFFFFF, 0x80000000, 0xFFFFFFFF, 0x08000000] },
+  { offset = 0x3C, type = "u32", name = "flags_second", special = [0, 0x7FFFFFFF, 0x80000000, 0xFFFFFFFF, 0x08000000] },
+]
+
+# ---- state ----
+
+[[state]]
+name = "actor_array"
+global = "D_80136EE0"
+layout = "ActorArray"
+
+# ---- functions ----
+
+# Not when the handlers are muted; always for kind 0; in multiplayer or when
+# the main player can interact; else only for an actor whose kind has the
+# flag (bit 27 of the second word).
+[[function]]
+original = "func_800EB15C"
+rust = "handlers_enabled"
+returns = "i32"
+inputs = [
+  { name = "marker", type = "Marker*" },
+]
+allow = ["func_80102F74", "func_80102FA0", "func_80100368", "func_80081D34", "func_80106790", "vector_at"]
+stubs = [
+  { callee = "func_800D3948", returns = "i32", value = "random_bool" },
+  { callee = "func_800F54E4", returns = "i32", value = "random" },
+  { callee = "func_800F6774", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "kind_a.info", callback = true, returns = "ptr", object = { type = "ActorInfoA*", name = "info_a" } },
+  { callee = "kind_b.info", callback = true, returns = "ptr", object = { type = "ActorInfoB*", name = "info_b" } },
+]
+
+# Calls the hook of slot 0, 1 or 2 with the marker and the other marker; any
+# other slot does nothing.
+[[function]]
+original = "func_800EB210"
+rust = "dispatch_contact"
+inputs = [
+  { name = "marker", type = "Marker*" },
+  { name = "other", type = "ptr" },
+  { name = "slot", type = "i32", range = [-2.0, 4.0], special = [0, 1, 2, -1, 3, 4, 0x7FFFFFFF, -2147483648] },
+]
+allow = ["func_800EC3C4", "func_800EBB50", "func_80102F74", "func_80102FA0", "func_80100368", "func_80081D34", "func_80106790", "vector_at"]
+stubs = [
+  { callee = "func_800D3948", returns = "i32", value = "random_bool" },
+  { callee = "func_800F54E4", returns = "i32", value = "random" },
+  { callee = "func_800F6774", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "kind_a.info", callback = true, returns = "ptr", object = { type = "ActorInfoA*", name = "info_a" } },
+  { callee = "kind_b.info", callback = true, returns = "ptr", object = { type = "ActorInfoB*", name = "info_b" } },
+  { callee = "handlers.get", callback = true, returns = "ptr", object = { type = "Handlers*", name = "table" } },
+  { callee = "table.touch", callback = true, args = ["ptr", "ptr"], returns = "i32", value = "random" },
+  { callee = "table.strike", callback = true, args = ["ptr", "ptr"], returns = "i32", value = "random" },
+  { callee = "table.shot", callback = true, args = ["ptr", "ptr"], returns = "i32", value = "random" },
+  { callee = "table.hit", callback = true, args = ["ptr", "ptr", "i32"] },
+  { callee = "table.accepts", callback = true, args = ["ptr", "ptr"], returns = "i32", value = "random" },
+]
+
+# For a collidable marker, calls the hit hook (when there is one) with the
+# marker, the attacker and the hit.
+[[function]]
+original = "func_800EB2DC"
+rust = "dispatch_hit"
+inputs = [
+  { name = "marker", type = "Marker*" },
+  { name = "attacker", type = "ptr" },
+  { name = "hit", type = "i32", special = [0, 1, -1, 2, 0x7FFFFFFF, -2147483648] },
+]
+allow = ["func_800EC3C4", "func_800EBB50", "func_80102F74", "func_80102FA0", "func_80100368", "func_80081D34", "func_80106790", "vector_at"]
+stubs = [
+  { callee = "func_800D3948", returns = "i32", value = "random_bool" },
+  { callee = "func_800F54E4", returns = "i32", value = "random" },
+  { callee = "func_800F6774", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "kind_a.info", callback = true, returns = "ptr", object = { type = "ActorInfoA*", name = "info_a" } },
+  { callee = "kind_b.info", callback = true, returns = "ptr", object = { type = "ActorInfoB*", name = "info_b" } },
+  { callee = "handlers.get", callback = true, returns = "ptr", object = { type = "Handlers*", name = "table" } },
+  { callee = "table.touch", callback = true, args = ["ptr", "ptr"], returns = "i32", value = "random" },
+  { callee = "table.strike", callback = true, args = ["ptr", "ptr"], returns = "i32", value = "random" },
+  { callee = "table.shot", callback = true, args = ["ptr", "ptr"], returns = "i32", value = "random" },
+  { callee = "table.hit", callback = true, args = ["ptr", "ptr", "i32"] },
+  { callee = "table.accepts", callback = true, args = ["ptr", "ptr"], returns = "i32", value = "random" },
+]

@@ -1,0 +1,275 @@
+# Harness specification for bt_game_core::actors::framework::damage_targets
+# (docs/VERIFICATION.md §4), the rest of the plan: the senders, the target
+# store and the options of core2/1EE27C0.c (wave 4a, worker w3).
+#
+#   func_80109EE0  LifecycleFlags::ignored_hit_sources_among   the +0x66 halfword
+#   func_80109EEC  LifecycleFlags::set_ignored_hit_sources
+#   func_80109EF4  LifecycleFlags::heed_hit_sources
+#   func_80109F08  LifecycleFlags::ignore_hit_sources
+#   func_80109F18  report_touch         sends message 0x3E to the marker's actor
+#   func_80109F40  report_strike        0x3F
+#   func_80109F68  report_shot          0x40
+#   func_80109F90  ask_accepts_hit      0x41
+#   func_80109FB8  set_target_of        the actor's +0x3C word
+#   func_80109FE8  set_handlers_enabled the marker's +0x1B bit 0
+#
+# The four senders call func_8010114C (core2/1EDA900.c, send_to_marker), which
+# runs for real with its callees: the marker's actor is looked up in the
+# actor array (D_80136EE0), whose vector the oracle test builds by hand (one
+# to ten actors, each of kind a or b with a marker of its own: tests/
+# actors_framework_damage_targets.rs), and the kind's message hook is an I19
+# callback. The argument is a marker pointer or NULL: the original passes it
+# on, the port passes the marker's slot plus one (handlers::marker_argument)
+# and the adapter maps it back. The four senders return the reply of the
+# hook, or -1 for an actor that takes no messages ([D]: the C says int and
+# has no return).
+#
+# The three accessors that write the +0x66 halfword (EEC, EF4, F08) return no
+# value in the C ([D]: int without return) and are compared on the actor's
+# bytes. Their masks are the original's int: the special values include masks
+# above 0xFFFF.
+#
+# Verification kind: snapshot (R-6.5): the functions read and write the
+# actor array, the actors' words and the markers' bits; confirmed.
+
+module = "bt_game_core::actors::framework::damage_targets"
+tu = "core2/1EE27C0.c"
+verification = "snapshot"
+callees = "tu"
+cases = 500
+
+# ---- layouts ----
+
+[[layout]]
+name = "ActorArray"
+size = 0x4
+fields = [
+  { offset = 0x0, type = "ptr", name = "vector" },
+]
+
+# Room for ten actors with their marker, partner and link pointers, which
+# the test sets.
+[[layout]]
+name = "ActorVector"
+size = 0x628
+fields = [
+  { offset = 0x0, type = "u32", name = "element_size", range = [156.0, 156.0] },
+  { offset = 0x4, type = "ptr", name = "begin" },
+  { offset = 0x8, type = "ptr", name = "end" },
+  { offset = 0xC, type = "ptr", name = "mem_end" },
+  { offset = 0x10, type = "ptr", name = "actor_0_marker" },
+  { offset = 0x4C, type = "ptr", name = "actor_0_partner" },
+  { offset = 0x50, type = "ptr", name = "actor_0_link" },
+  { offset = 0xAC, type = "ptr", name = "actor_1_marker" },
+  { offset = 0xE8, type = "ptr", name = "actor_1_partner" },
+  { offset = 0xEC, type = "ptr", name = "actor_1_link" },
+  { offset = 0x148, type = "ptr", name = "actor_2_marker" },
+  { offset = 0x184, type = "ptr", name = "actor_2_partner" },
+  { offset = 0x188, type = "ptr", name = "actor_2_link" },
+  { offset = 0x1E4, type = "ptr", name = "actor_3_marker" },
+  { offset = 0x220, type = "ptr", name = "actor_3_partner" },
+  { offset = 0x224, type = "ptr", name = "actor_3_link" },
+  { offset = 0x280, type = "ptr", name = "actor_4_marker" },
+  { offset = 0x2BC, type = "ptr", name = "actor_4_partner" },
+  { offset = 0x2C0, type = "ptr", name = "actor_4_link" },
+  { offset = 0x31C, type = "ptr", name = "actor_5_marker" },
+  { offset = 0x358, type = "ptr", name = "actor_5_partner" },
+  { offset = 0x35C, type = "ptr", name = "actor_5_link" },
+  { offset = 0x3B8, type = "ptr", name = "actor_6_marker" },
+  { offset = 0x3F4, type = "ptr", name = "actor_6_partner" },
+  { offset = 0x3F8, type = "ptr", name = "actor_6_link" },
+  { offset = 0x454, type = "ptr", name = "actor_7_marker" },
+  { offset = 0x490, type = "ptr", name = "actor_7_partner" },
+  { offset = 0x494, type = "ptr", name = "actor_7_link" },
+  { offset = 0x4F0, type = "ptr", name = "actor_8_marker" },
+  { offset = 0x52C, type = "ptr", name = "actor_8_partner" },
+  { offset = 0x530, type = "ptr", name = "actor_8_link" },
+  { offset = 0x58C, type = "ptr", name = "actor_9_marker" },
+  { offset = 0x5C8, type = "ptr", name = "actor_9_partner" },
+  { offset = 0x5CC, type = "ptr", name = "actor_9_link" },
+]
+
+# The marker's words the functions read: the flags (+0x18, bit 0: has an
+# actor), the actor slot (+0x1A, bit 0: the handlers' mute; bits 15..5: the
+# actor's index).
+[[layout]]
+name = "Marker"
+size = 0x30
+fields = [
+  { offset = 0x0, type = "ptr", name = "prop" },
+  { offset = 0x8, type = "u32", name = "handlers", range = [0.0, 0.0] },
+  { offset = 0x0C, type = "u32", name = "custom_hits", range = [0.0, 65535.0] },
+  { offset = 0x18, type = "u16", name = "flags", special = [0, 1, 0xFFFE, 0xFFFF] },
+  { offset = 0x1A, type = "u16", name = "actor_slot", special = [0, 1, 0xFFFE, 0xFFFF] },
+]
+
+# An actor with the lifecycle word: the ignored hit sources are its low half.
+[[layout]]
+name = "LifecycleActor"
+size = 0x9C
+fields = [
+  { offset = 0x64, type = "u32", name = "lifecycle", special = [0, 0xFFFF, 0xFFFF0000, 0xFFFFFFFF, 0x8000, 0x1, 0xFFFF7FFF] },
+]
+
+# An actor with its marker (func_80109FE8's handle).
+[[layout]]
+name = "HandleActor"
+size = 0x9C
+fields = [
+  { offset = 0x0, type = "ptr", name = "marker", points_to = "Marker" },
+]
+
+[[layout]]
+name = "ActorInfoA"
+size = 0x50
+fields = [
+  { offset = 0x24, type = "u32", name = "flags_first" },
+  { offset = 0x3C, type = "u32", name = "flags_second" },
+  { offset = 0x40, type = "callback", name = "on_message", callee = "a.on_message" },
+]
+
+[[layout]]
+name = "ActorInfoB"
+size = 0x50
+fields = [
+  { offset = 0x24, type = "u32", name = "flags_first" },
+  { offset = 0x3C, type = "u32", name = "flags_second" },
+  { offset = 0x40, type = "callback", name = "on_message", callee = "b.on_message" },
+]
+
+# ---- state ----
+
+[[state]]
+name = "actor_array"
+global = "D_80136EE0"
+layout = "ActorArray"
+
+# ---- functions ----
+
+# The ignored hit sources among a mask: the halfword and the mask; the
+# mask's bits above 15 never count.
+[[function]]
+original = "func_80109EE0"
+rust = "LifecycleFlags::ignored_hit_sources_among"
+returns = "i32"
+inputs = [
+  { name = "actor", type = "LifecycleActor*" },
+  { name = "mask", type = "u32", special = [0, 1, 0xFFFF, 0x10000, 0x8000, 0xFFFF0000, 0xFFFFFFFF, 0x7FFF] },
+]
+
+# Stores the low sixteen bits of the word.
+[[function]]
+original = "func_80109EEC"
+rust = "LifecycleFlags::set_ignored_hit_sources"
+inputs = [
+  { name = "actor", type = "LifecycleActor*" },
+  { name = "flags", type = "u32", special = [0, 1, 0xFFFF, 0x10000, 0x8000, 0xFFFF0000, 0xFFFFFFFF, 0x7FFF] },
+]
+
+# Clears the bits of the mask in the halfword (the mask's high bits are
+# dropped by the 16-bit store).
+[[function]]
+original = "func_80109EF4"
+rust = "LifecycleFlags::heed_hit_sources"
+inputs = [
+  { name = "actor", type = "LifecycleActor*" },
+  { name = "mask", type = "u32", special = [0, 1, 0xFFFF, 0x10000, 0x8000, 0xFFFF0000, 0xFFFFFFFF, 0x7FFF] },
+]
+
+# Sets the bits of the mask in the halfword.
+[[function]]
+original = "func_80109F08"
+rust = "LifecycleFlags::ignore_hit_sources"
+inputs = [
+  { name = "actor", type = "LifecycleActor*" },
+  { name = "mask", type = "u32", special = [0, 1, 0xFFFF, 0x10000, 0x8000, 0xFFFF0000, 0xFFFFFFFF, 0x7FFF] },
+]
+
+# Sends message 0x3E (touched) to the marker's actor with the other marker as the argument.
+[[function]]
+original = "func_80109F18"
+rust = "report_touch"
+returns = "i32"
+inputs = [
+  { name = "marker", type = "Marker*" },
+  { name = "other", type = "ptr" },
+]
+allow = ["func_8010114C", "func_8010108C", "func_80081D34", "func_80100368", "func_80106790", "vector_at"]
+stubs = [
+  { callee = "kind_a.info", callback = true, returns = "ptr", object = { type = "ActorInfoA*", name = "info_a" } },
+  { callee = "kind_b.info", callback = true, returns = "ptr", object = { type = "ActorInfoB*", name = "info_b" } },
+  { callee = "a.on_message", callback = true, args = ["ptr", "i32", "ptr"], returns = "i32", value = "random" },
+  { callee = "b.on_message", callback = true, args = ["ptr", "i32", "ptr"], returns = "i32", value = "random" },
+]
+
+# Sends message 0x3F (struck).
+[[function]]
+original = "func_80109F40"
+rust = "report_strike"
+returns = "i32"
+inputs = [
+  { name = "marker", type = "Marker*" },
+  { name = "other", type = "ptr" },
+]
+allow = ["func_8010114C", "func_8010108C", "func_80081D34", "func_80100368", "func_80106790", "vector_at"]
+stubs = [
+  { callee = "kind_a.info", callback = true, returns = "ptr", object = { type = "ActorInfoA*", name = "info_a" } },
+  { callee = "kind_b.info", callback = true, returns = "ptr", object = { type = "ActorInfoB*", name = "info_b" } },
+  { callee = "a.on_message", callback = true, args = ["ptr", "i32", "ptr"], returns = "i32", value = "random" },
+  { callee = "b.on_message", callback = true, args = ["ptr", "i32", "ptr"], returns = "i32", value = "random" },
+]
+
+# Sends message 0x40 (shot).
+[[function]]
+original = "func_80109F68"
+rust = "report_shot"
+returns = "i32"
+inputs = [
+  { name = "marker", type = "Marker*" },
+  { name = "other", type = "ptr" },
+]
+allow = ["func_8010114C", "func_8010108C", "func_80081D34", "func_80100368", "func_80106790", "vector_at"]
+stubs = [
+  { callee = "kind_a.info", callback = true, returns = "ptr", object = { type = "ActorInfoA*", name = "info_a" } },
+  { callee = "kind_b.info", callback = true, returns = "ptr", object = { type = "ActorInfoB*", name = "info_b" } },
+  { callee = "a.on_message", callback = true, args = ["ptr", "i32", "ptr"], returns = "i32", value = "random" },
+  { callee = "b.on_message", callback = true, args = ["ptr", "i32", "ptr"], returns = "i32", value = "random" },
+]
+
+# Sends message 0x41 (the hit query); 0 refuses the hit, -1 (an actor that takes no messages) accepts it.
+[[function]]
+original = "func_80109F90"
+rust = "ask_accepts_hit"
+returns = "i32"
+inputs = [
+  { name = "marker", type = "Marker*" },
+  { name = "other", type = "ptr" },
+]
+allow = ["func_8010114C", "func_8010108C", "func_80081D34", "func_80100368", "func_80106790", "vector_at"]
+stubs = [
+  { callee = "kind_a.info", callback = true, returns = "ptr", object = { type = "ActorInfoA*", name = "info_a" } },
+  { callee = "kind_b.info", callback = true, returns = "ptr", object = { type = "ActorInfoB*", name = "info_b" } },
+  { callee = "a.on_message", callback = true, args = ["ptr", "i32", "ptr"], returns = "i32", value = "random" },
+  { callee = "b.on_message", callback = true, args = ["ptr", "i32", "ptr"], returns = "i32", value = "random" },
+]
+
+# Stores the marker `target` (or NULL) in the +0x3C word of the actor of
+# the marker.
+[[function]]
+original = "func_80109FB8"
+rust = "set_target_of"
+inputs = [
+  { name = "target", type = "ptr" },
+  { name = "marker", type = "Marker*" },
+]
+allow = ["func_80106790", "vector_at"]
+
+# Clears the marker's mute bit (+0x1B bit 0) for a non-zero flag, sets it
+# for 0 (the port's `enabled` is the flag != 0).
+[[function]]
+original = "func_80109FE8"
+rust = "set_handlers_enabled"
+inputs = [
+  { name = "actor", type = "HandleActor*" },
+  { name = "clear_flag", type = "i32", special = [0, 1, -1, 2, 0x100, 0x7FFFFFFF, -2147483648] },
+]
