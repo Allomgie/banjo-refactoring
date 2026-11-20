@@ -14,6 +14,15 @@
 //! ([`Actor::turn_yaw_by`]), `func_80102D98` ([`turn_randomly`]) and
 //! `func_80102844` ([`turn_towards_and_animate`]).
 //!
+//! Step R-g1 (the rest of the plan) ports `func_801028C4`
+//! ([`Actor::face_point_damped`]), `func_80102950`
+//! ([`Actor::set_target_pitch`]), `func_80102B6C` ([`Actor::turn_pitch_by`]),
+//! `func_80102BAC` ([`Actor::turn_yaw_damped`]), `func_80102C58`
+//! ([`Actor::turn_pitch_damped`]), `func_80102CA4` ([`Actor::pitch_reached`]),
+//! `func_80102CCC` ([`Actor::yaw_reached`]), `func_80102D20`
+//! ([`Actor::facing`]), `func_80102D4C` ([`Actor::pitch_within`]) and
+//! `func_80102E08` ([`align_to_floor`]).
+//!
 //! - **\[E\]** The returned static buffer of `func_801027F4` is a value in the
 //!   later port; none of the ported functions has an output pointer.
 //! - **\[E\]** The setters normalise one angle after the other and store each
@@ -25,6 +34,10 @@
 //!   second and the third pass the result of the callee on in the result
 //!   register (checked in the C: `func_80102D78` passes its second argument
 //!   on as the point to turn to). The port returns the values.
+//! - **\[D\]** `func_80102CA4`, `func_80102CCC` and `func_80102D4C` have no
+//!   `return` in the C; the callee's result stays in the result register
+//!   (as for `func_80102CF4`), and the port returns it. The tolerance of the
+//!   first two is the constant 3 degrees.
 //! - **\[D\]** The parameters of the damped turn are named after their use
 //!   (`factor`, `dead_zone`, `max_step`): the original passes its second
 //!   argument as the fourth of `func_800F1FF0` ([`turn_towards_damped`],
@@ -32,8 +45,12 @@
 
 use super::animation::playback::{AnimationIndex, play_animation};
 use super::array::{Actor, ActorIndex};
-use super::world::{ActorWorld, AnimationWorld, EngineWorld};
-use bt_core::math::angle::{is_angle_within, turn_towards_damped, yaw_between_points};
+use super::world::{ActorWorld, AnimationWorld, EngineWorld, SpatialWorld};
+use crate::world::spatial::SurfaceFlags;
+use bt_core::math::angle::{
+    angle_difference_magnitude, is_angle_within, slope_pitch_and_roll, turn_towards_damped,
+    yaw_between_points,
+};
 use bt_core::math::float::truncate_to_i32;
 use bt_core::math::rng::Rng;
 use bt_core::math::trig::{normalize_degrees, normalize_degrees_signed};
@@ -176,6 +193,126 @@ impl Actor {
         let step = truncate_to_i32(max_step);
         self.rotation.y = self.stepped_angle(self.rotation.y, self.target_yaw, step);
     }
+
+    /// Sets the pitch the actor turns towards, wrapped into `[0, 360]`.
+    ///
+    /// # Panics
+    ///
+    /// As [`normalize_degrees`].
+    #[doc(alias = "func_80102950")]
+    pub fn set_target_pitch(&mut self, pitch: f32) {
+        self.target_pitch = normalize_degrees(pitch);
+    }
+
+    /// Turns the pitch towards the target pitch by at most `max_step`
+    /// degrees (the step is truncated to a whole number;
+    /// [`stepped_angle`](Self::stepped_angle)).
+    ///
+    /// # Panics
+    ///
+    /// As [`turn_yaw_by`](Self::turn_yaw_by).
+    #[doc(alias = "func_80102B6C")]
+    pub fn turn_pitch_by(&mut self, max_step: f32) {
+        let step = truncate_to_i32(max_step);
+        self.rotation.x = self.stepped_angle(self.rotation.x, self.target_pitch, step);
+    }
+
+    /// Turns the yaw towards the target yaw, damped: `factor` times the
+    /// shortest difference, no step beyond `max_step`, and the target itself
+    /// inside the `dead_zone` ([`turn_towards_damped`]).
+    ///
+    /// # Panics
+    ///
+    /// As [`turn_towards_damped`]; the yaw stays then.
+    #[doc(alias = "func_80102BAC")]
+    pub fn turn_yaw_damped(&mut self, factor: f32, dead_zone: f32, max_step: f32) {
+        self.rotation.y = turn_towards_damped(
+            self.rotation.y,
+            self.target_yaw,
+            factor,
+            dead_zone,
+            max_step,
+        );
+    }
+
+    /// Turns the pitch towards the target pitch, damped
+    /// ([`turn_yaw_damped`](Self::turn_yaw_damped) on the pitch).
+    ///
+    /// # Panics
+    ///
+    /// As [`turn_towards_damped`]; the pitch stays then.
+    #[doc(alias = "func_80102C58")]
+    pub fn turn_pitch_damped(&mut self, factor: f32, dead_zone: f32, max_step: f32) {
+        self.rotation.x = turn_towards_damped(
+            self.rotation.x,
+            self.target_pitch,
+            factor,
+            dead_zone,
+            max_step,
+        );
+    }
+
+    /// Turns the yaw, damped, towards the yaw to a point: the target yaw is
+    /// the yaw to the point (not wrapped again), the yaw turns as in
+    /// [`turn_yaw_damped`](Self::turn_yaw_damped).
+    ///
+    /// # Panics
+    ///
+    /// As [`yaw_towards`] and [`turn_towards_damped`]. The target yaw is
+    /// stored before the turn, which can stop.
+    #[doc(alias = "func_801028C4")]
+    pub fn face_point_damped(&mut self, target: &Vec3, factor: f32, dead_zone: f32, max_step: f32) {
+        self.target_yaw = yaw_towards(self, target);
+        self.turn_yaw_damped(factor, dead_zone, max_step);
+        // The original asks for the difference of the new yaw and the target
+        // yaw and drops it. Both lie in [0, 360] or are the same unwrapped
+        // value, so the wrap cannot stop here when the turn did not.
+        let _ = angle_difference_magnitude(self.rotation.y, self.target_yaw);
+    }
+
+    /// Whether the pitch is within 3 degrees of the target pitch (strictly
+    /// smaller).
+    ///
+    /// # Panics
+    ///
+    /// As [`is_angle_within`].
+    #[doc(alias = "func_80102CA4")]
+    pub fn pitch_reached(&self) -> bool {
+        is_angle_within(self.rotation.x, self.target_pitch, 3.0)
+    }
+
+    /// Whether the yaw is within 3 degrees of the target yaw (strictly
+    /// smaller).
+    ///
+    /// # Panics
+    ///
+    /// As [`is_angle_within`].
+    #[doc(alias = "func_80102CCC")]
+    pub fn yaw_reached(&self) -> bool {
+        is_angle_within(self.rotation.y, self.target_yaw, 3.0)
+    }
+
+    /// Whether the yaw is within `tolerance` of the given yaw (strictly
+    /// smaller).
+    ///
+    /// # Panics
+    ///
+    /// As [`is_angle_within`].
+    #[doc(alias = "func_80102D20")]
+    pub fn facing(&self, tolerance: f32, yaw: f32) -> bool {
+        is_angle_within(self.rotation.y, yaw, tolerance)
+    }
+
+    /// Whether the pitch is within `tolerance` of the target pitch (strictly
+    /// smaller).
+    ///
+    /// # Panics
+    ///
+    /// As [`is_angle_within`].
+    #[doc(alias = "func_80102D4C")]
+    pub fn pitch_within(&self, tolerance: f32) -> bool {
+        is_angle_within(self.rotation.x, self.target_pitch, tolerance)
+    }
 }
 
 /// Turns the actor's yaw towards the yaw it turns to, damped
@@ -289,6 +426,44 @@ where
     if let Some(animation) = animation {
         play_animation(world, actor, animation);
     }
+    true
+}
+
+/// Aligns the actor to the floor below it: a ray from 50 above to 50 below
+/// its position; on a hit the actor's height is the hit's, and, if the
+/// slope has a direction, its pitch and roll are the slope's for the actor's
+/// yaw. Returns whether the slope was applied.
+///
+/// # Panics
+///
+/// As `slope_pitch_and_roll` (a yaw or a normal it stops at); the height is
+/// stored before.
+#[doc(alias = "func_80102E08")]
+pub fn align_to_floor<W>(world: &mut W, actor: ActorIndex) -> bool
+where
+    W: ActorWorld + SpatialWorld,
+{
+    let this = world.actors().get(actor);
+    let (position, filter) = (this.position, this.collision_filter);
+    let mut start = position;
+    let mut end = position;
+    start.y += 50.0;
+    end.y -= 50.0;
+    let mut normal = Vec3::ZERO;
+    if world
+        .map_segment_hit(&start, &mut end, &mut normal, SurfaceFlags(filter))
+        .is_none()
+    {
+        return false;
+    }
+    let this = world.actors_mut().get_mut(actor);
+    this.position.y = end.y;
+    let mut angles = Vec3::ZERO;
+    if !slope_pitch_and_roll(&mut angles, &normal, this.rotation.y, 1.0) {
+        return false;
+    }
+    this.rotation.x = angles.x;
+    this.rotation.z = angles.z;
     true
 }
 
@@ -452,5 +627,243 @@ mod k1_tests {
     fn a_step_beyond_the_integer_range_stops_before_the_store() {
         let mut actor = Actor::default();
         actor.turn_yaw_by(3.0e9);
+    }
+}
+
+#[cfg(test)]
+mod rg_tests {
+    use super::*;
+
+    fn turning(pitch: f32, target_pitch: f32, yaw: f32, target_yaw: f32) -> Actor {
+        Actor {
+            rotation: Vec3 {
+                x: pitch,
+                y: yaw,
+                z: 7.0,
+            },
+            target_pitch,
+            target_yaw,
+            ..Actor::default()
+        }
+    }
+
+    #[test]
+    fn the_target_pitch_is_wrapped_and_stops_for_a_huge_angle() {
+        let mut actor = Actor::default();
+        actor.set_target_pitch(-90.0);
+        assert_eq!(actor.target_pitch, 270.0);
+        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            actor.set_target_pitch(1.0e12);
+        }));
+        assert!(result.is_err());
+        assert_eq!(actor.target_pitch, 270.0);
+    }
+
+    #[test]
+    fn the_pitch_turns_by_the_truncated_step_and_stops_before_the_store() {
+        let mut actor = turning(10.0, 90.0, 0.0, 0.0);
+        actor.turn_pitch_by(5.9);
+        assert_eq!(actor.rotation.x, 15.0);
+        actor.turn_pitch_by(0.5);
+        assert_eq!(actor.rotation.x, 15.0, "a step of 0.5 is 0");
+        assert_eq!((actor.rotation.y, actor.rotation.z), (0.0, 7.0));
+        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            actor.turn_pitch_by(3.0e9);
+        }));
+        assert!(result.is_err());
+        assert_eq!(actor.rotation.x, 15.0);
+    }
+
+    #[test]
+    fn the_damped_turns_move_their_own_angle_towards_their_own_target() {
+        let mut actor = turning(0.0, 100.0, 0.0, 40.0);
+        actor.turn_yaw_damped(0.5, 1.0, 100.0);
+        assert_eq!((actor.rotation.x, actor.rotation.y), (0.0, 20.0));
+        actor.turn_pitch_damped(0.5, 1.0, 30.0);
+        assert_eq!((actor.rotation.x, actor.rotation.y), (30.0, 20.0));
+        // Inside the dead zone the target itself comes back.
+        actor.turn_pitch_damped(0.5, 40.0, 100.0);
+        assert_eq!(actor.rotation.x, 100.0);
+    }
+
+    #[test]
+    fn the_reached_tests_are_strict_and_each_has_its_own_tolerance() {
+        let actor = turning(10.0, 12.5, 10.0, 12.5);
+        assert!(actor.pitch_reached() && actor.yaw_reached());
+        let actor = turning(10.0, 13.0, 10.0, 13.0);
+        assert!(!actor.pitch_reached() && !actor.yaw_reached());
+        let actor = turning(10.0, 14.0, 20.0, 99.0);
+        assert!(actor.pitch_within(4.5) && !actor.pitch_within(4.0));
+        assert!(actor.facing(10.5, 10.0) && actor.facing(10.5, 29.0));
+        assert!(!actor.facing(9.0, 29.0));
+        assert!(!actor.facing(0.0, 20.0));
+        assert!(actor.facing(1.0, 20.0));
+    }
+
+    #[test]
+    fn facing_a_point_stores_the_target_yaw_unwrapped_and_turns_damped() {
+        let mut actor = Actor::default();
+        // The same point: the yaw to it is the callee's answer for a zero
+        // difference.
+        let here = actor.position;
+        actor.face_point_damped(&here, 1.0, 0.0, 100.0);
+        assert_eq!(actor.target_yaw, yaw_towards(&actor, &here));
+        assert_eq!(actor.rotation.y, actor.target_yaw);
+        let mut actor = turning(0.0, 0.0, 350.0, 0.0);
+        actor.position = Vec3::ZERO;
+        let east = Vec3 {
+            x: 10.0,
+            y: 0.0,
+            z: 0.0,
+        };
+        let yaw = yaw_towards(&actor, &east);
+        actor.face_point_damped(&east, 1.0, 0.0, 5.0);
+        assert_eq!(actor.target_yaw, yaw);
+        assert_eq!(
+            actor.rotation.y,
+            turn_towards_damped(350.0, yaw, 1.0, 0.0, 5.0)
+        );
+    }
+
+    mod floor_alignment {
+        use super::*;
+        use crate::actors::framework::array::Actors;
+        use crate::actors::framework::kind::{ActorId, ActorInfo, KindRef};
+        use crate::actors::framework::props::{NodePropRef, PropRange};
+        use crate::actors::framework::world::{CubeRef, Framework};
+        use crate::world::spatial::TriangleHit;
+        use bt_core::math::vec3::IntVec3;
+
+        /// A world whose map query hits at a fixed height (or misses) with a
+        /// fixed normal, and logs the segment and the filter it was given.
+        #[derive(Default)]
+        struct SlopeWorld {
+            framework: Framework,
+            hit: Option<(f32, Vec3)>,
+            asked: Vec<(Vec3, Vec3, u32)>,
+        }
+
+        impl ActorWorld for SlopeWorld {
+            fn framework(&self) -> &Framework {
+                &self.framework
+            }
+            fn framework_mut(&mut self) -> &mut Framework {
+                &mut self.framework
+            }
+            fn kind_info(&mut self, _: KindRef) -> &ActorInfo<Self> {
+                unreachable!("the floor alignment asks no kind")
+            }
+            fn kind_of(&mut self, _: ActorId) -> Option<KindRef> {
+                unreachable!("the floor alignment asks no kind")
+            }
+        }
+
+        macro_rules! unreached {
+            ($(fn $name:ident(&mut self $(, $arg:ident: $ty:ty)*) -> $ret:ty;)*) => {
+                $(
+                    #[allow(unused_variables)]
+                    fn $name(&mut self $(, $arg: $ty)*) -> $ret {
+                        unreachable!(concat!("align_to_floor does not call ", stringify!($name)))
+                    }
+                )*
+            };
+        }
+
+        impl SpatialWorld for SlopeWorld {
+            unreached_spatial_extras!("the floor alignment test of rotation");
+            fn map_segment_hit(
+                &mut self,
+                from: &Vec3,
+                to: &mut Vec3,
+                normal: &mut Vec3,
+                skip: SurfaceFlags,
+            ) -> Option<TriangleHit> {
+                self.asked.push((*from, *to, skip.0));
+                let (height, hit_normal) = self.hit?;
+                to.y = height;
+                *normal = hit_normal;
+                Some(TriangleHit::default())
+            }
+            fn node_range(&self, _: CubeRef) -> PropRange {
+                unreachable!("align_to_floor does not call node_range")
+            }
+            fn prop_range(&self, _: CubeRef) -> PropRange {
+                unreachable!("align_to_floor does not call prop_range")
+            }
+            unreached! {
+                fn cube_id(&mut self, cube: CubeRef) -> i32;
+                fn cube_by_id(&mut self, id: i32) -> CubeRef;
+                fn cube_at(&mut self, position: &IntVec3) -> CubeRef;
+                fn cube_id_at(&mut self, position: &IntVec3) -> i32;
+                fn outside_cube(&mut self) -> CubeRef;
+                fn territory_volume_at(&mut self, position: &Vec3, group: i32, first_try: i32) -> i32;
+                fn territory_group_at(&mut self, position: &Vec3) -> i32;
+                fn last_hit_vertices(&mut self) -> [Vec3; 3];
+                fn last_hit_colours(&mut self) -> [[u8; 4]; 3];
+                fn cubes_around(&mut self, position: &Vec3) -> Vec<CubeRef>;
+                fn cubes_around_and_outside(&mut self, position: &Vec3) -> Vec<CubeRef>;
+                fn node_range_mut(&mut self, cube: CubeRef) -> &mut PropRange;
+                fn prop_range_mut(&mut self, cube: CubeRef) -> &mut PropRange;
+                fn plain_node_count_mut(&mut self, cube: CubeRef) -> &mut u8;
+                fn node_by_placement(&mut self, placement: u32) -> Option<NodePropRef>;
+                fn node_and_cube_by_placement(&mut self, placement: u32) -> Option<(NodePropRef, CubeRef)>;
+            }
+        }
+
+        fn slope_world(hit: Option<(f32, Vec3)>) -> SlopeWorld {
+            let actor = Actor {
+                position: Vec3 {
+                    x: 10.0,
+                    y: 100.0,
+                    z: -20.0,
+                },
+                rotation: Vec3 {
+                    x: 1.0,
+                    y: 30.0,
+                    z: 3.0,
+                },
+                collision_filter: 0x44,
+                ..Actor::default()
+            };
+            let mut world = SlopeWorld {
+                hit,
+                ..SlopeWorld::default()
+            };
+            world.framework.actors = Actors::from_actors(vec![actor]);
+            world
+        }
+
+        #[test]
+        fn the_ray_runs_from_50_above_to_50_below_with_the_actors_filter() {
+            let mut world = slope_world(None);
+            assert!(!align_to_floor(&mut world, ActorIndex(0)));
+            let (from, to, filter) = world.asked[0];
+            assert_eq!((from.x, from.y, from.z), (10.0, 150.0, -20.0));
+            assert_eq!((to.x, to.y, to.z), (10.0, 50.0, -20.0));
+            assert_eq!(filter, 0x44);
+            // A miss changes nothing.
+            let actor = world.framework.actors.get(ActorIndex(0));
+            assert_eq!(actor.position.y, 100.0);
+            assert_eq!((actor.rotation.x, actor.rotation.z), (1.0, 3.0));
+        }
+
+        #[test]
+        fn a_flat_floor_sets_the_height_only() {
+            let up = Vec3 {
+                x: 0.0,
+                y: 1.0,
+                z: 0.0,
+            };
+            let mut world = slope_world(Some((77.0, up)));
+            assert!(!align_to_floor(&mut world, ActorIndex(0)));
+            let actor = world.framework.actors.get(ActorIndex(0));
+            assert_eq!(actor.position.y, 77.0);
+            assert_eq!((actor.rotation.x, actor.rotation.z), (1.0, 3.0));
+        }
+
+        // The slope itself (`slope_pitch_and_roll`) reads the arcsine index that
+        // the platform installs from the ROM, so no unit test reaches it; the
+        // oracle test compares it (400 cases, hit and miss, with and without a
+        // slope direction).
     }
 }

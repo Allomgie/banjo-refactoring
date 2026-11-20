@@ -16,7 +16,13 @@
 //! ([`store_floor_hit`]), `func_80104668` ([`floor_placement`]),
 //! `func_8010518C` ([`floor_collision_flags`]) and the three probes
 //! `func_80104E78` ([`probe_floor`]), `func_80104F2C` ([`probe_floor_if`])
-//! and `func_80105010` ([`probe_floor_ahead`]).
+//! and `func_80105010` ([`probe_floor_ahead`]). Step R-g1 ports the rest:
+//! `func_80104350` ([`FloorRecords::init`]), `func_80104378`
+//! ([`FloorRecords::free`]), `func_8010473C` ([`floor_height`]),
+//! `func_80104780` ([`update_floor_tint`]), `func_80105138`
+//! ([`floor_height_near`]) and `func_801051C8` ([`floor_normal`]).
+//! `func_801043A0`, which defragments the pool, is dropped (D-20: nothing
+//! in the port moves).
 //!
 //! - **\[E\]** The original keeps the free-list link of a slot in the first
 //!   two bytes of its element, which are the first two bytes of the record's
@@ -37,7 +43,7 @@
 use super::array::{Actor, ActorIndex};
 use super::components::FloorRecordId;
 use super::kit::fade::{set_tint, set_tint_components};
-use super::world::{ActorWorld, Framework, SpatialWorld};
+use super::world::{ActorWorld, CollisionWorld, Framework, SpatialWorld};
 use crate::world::spatial::SurfaceFlags;
 use bt_core::collections::FreeListPool;
 use bt_core::math::angle::{slope_pitch_and_roll, yaw_and_tilt_of_vector};
@@ -146,6 +152,23 @@ impl FloorRecord {
 }
 
 impl FloorRecords {
+    /// Makes the pool of floor records: room for [`FLOOR_RECORD_ROOM`]
+    /// records, growing when it is full.
+    #[doc(alias = "func_80104350")]
+    pub fn init(&mut self) {
+        self.pool = Some(FreeListPool::new(FLOOR_RECORD_ROOM));
+    }
+
+    /// Frees the pool of floor records. The actors' ids are not touched (the
+    /// original does not either); freeing no pool passes the NULL pointer on
+    /// to the heap's free, which the port takes as nothing to do (\[A\]).
+    #[doc(alias = "func_80104378")]
+    pub fn free(&mut self) {
+        if let Some(pool) = self.pool.take() {
+            pool.free();
+        }
+    }
+
     /// The floor record of an actor; `None` when the actor has none.
     ///
     /// # Panics
@@ -297,6 +320,8 @@ pub fn grey(colour: IntRgb) -> IntRgb {
 pub const FLOOR_WHITE: u32 = 0x20_0000;
 /// The collision flag of a floor whose tint is grey.
 pub const FLOOR_GREY: u32 = 0x400_0000;
+/// The collision flags that keep the floor's own colour: white or grey.
+pub const FLOOR_KEEPS_COLOUR: u32 = FLOOR_WHITE | FLOOR_GREY;
 /// The collision flag of a floor that no actor is placed on.
 pub const FLOOR_NO_PLACEMENT: u32 = 0x8000;
 
@@ -468,6 +493,103 @@ pub fn floor_collision_flags(framework: &Framework, actor: ActorIndex) -> u32 {
         .floors
         .of_actor(this)
         .map_or(0, |record| record.collision_flags)
+}
+
+/// The height of the floor under an actor, from its floor record (whole
+/// units, the record's `height`). The original can hand out the record's
+/// normal as well; callers that want it ask [`FloorRecord::normal`].
+///
+/// # Panics
+///
+/// If the actor has no floor record ("floor_height: the actor has no floor
+/// record": the original reads through the NULL pointer), and as
+/// [`FloorRecords::of_actor`].
+#[doc(alias = "func_8010473C")]
+pub fn floor_height(framework: &Framework, actor: ActorIndex) -> f32 {
+    let record = framework
+        .floors
+        .of_actor(framework.actors.get(actor))
+        .expect("floor_height: the actor has no floor record");
+    f32::from(record.height)
+}
+
+/// The normal of the floor under an actor, from its floor record; `None`
+/// without a valid record (the original then writes the up vector (0, 1, 0)
+/// into the output and answers 0).
+///
+/// # Panics
+///
+/// As [`FloorRecords::of_actor`].
+#[doc(alias = "func_801051C8")]
+pub fn floor_normal(framework: &Framework, actor: ActorIndex) -> Option<Vec3> {
+    let this = framework.actors.get(actor);
+    if !framework.floors.has_valid(this) {
+        return None;
+    }
+    framework.floors.of_actor(this).map(FloorRecord::normal)
+}
+
+/// Moves the actor's tint a quarter of the way to the tint of the floor
+/// under it: for an actor that is tinted (presentation bit 1), whose marker
+/// is not fixed (behaviour bit 5) and whose floor record is valid, the floor's
+/// colour at the actor's position, brightened and clamped, and greyed for an
+/// actor with the grey tint (territory bit 2) on a floor that does not keep
+/// its colour ([`FLOOR_KEEPS_COLOUR`]). Each component of the actor's tint
+/// becomes the old one times three plus the new, shifted right by two.
+///
+/// # Panics
+///
+/// If the actor meets the conditions and has no floor record ("update_floor_tint:
+/// a tinted actor has no floor record": the original reads through the NULL
+/// pointer); the colour's conversions stop before any component is stored.
+/// As [`FloorRecords::of_actor`].
+#[doc(alias = "func_80104780")]
+pub fn update_floor_tint(framework: &mut Framework, actor: ActorIndex) {
+    let this = framework.actors.get(actor);
+    // The record is fetched first, as the original does: an id beyond the
+    // pool stops here, an actor without a record only when it is read.
+    let record = framework.floors.of_actor(this);
+    if !this.presentation.is_tinted() || this.behaviour.marker_fixed() {
+        return;
+    }
+    let record = record.expect("update_floor_tint: a tinted actor has no floor record");
+    if !record.valid {
+        return;
+    }
+    let mut floor = floor_tint(record.colour_at(&this.position));
+    if this.territory.grey_tint() && record.collision_flags & FLOOR_KEEPS_COLOUR == 0 {
+        floor = grey(floor);
+    }
+    let tint = &mut framework.actors.get_mut(actor).tint;
+    // Each sum is at most (3 * 255 + 255) >> 2: it fits the byte.
+    tint.r = ((i32::from(tint.r) * 3 + floor.r) >> 2) as u8;
+    tint.g = ((i32::from(tint.g) * 3 + floor.g) >> 2) as u8;
+    tint.b = ((i32::from(tint.b) * 3 + floor.b) >> 2) as u8;
+}
+
+/// Asks the map for the height of the floor around a position (the actor's
+/// own without one), searching from `above` to `below` relative to it, with
+/// the actor's collision filter: the height on a hit, `None` on a miss.
+///
+/// \[E\] The original stores the height through an output pointer, which a
+/// miss leaves as it is. The C declares no result; the machine code passes
+/// the collision query's result on (its callers in `ch/factory/robot.c` test
+/// it).
+#[doc(alias = "func_80105138")]
+pub fn floor_height_near<W>(
+    world: &mut W,
+    actor: ActorIndex,
+    position: Option<&Vec3>,
+    above: f32,
+    below: f32,
+) -> Option<f32>
+where
+    W: ActorWorld + CollisionWorld,
+{
+    let this = world.actors().get(actor);
+    let filter = SurfaceFlags(this.collision_filter);
+    let position = position.copied().unwrap_or(this.position);
+    world.floor_height_between(&position, above, below, filter)
 }
 
 /// Where an actor is placed on the floor of its record: the point with the
@@ -1055,5 +1177,282 @@ mod k1_tests {
         assert!(floor_placement(&framework, ActorIndex(0), &point).is_none());
         invalidate_floor(&mut framework, ActorIndex(0));
         assert_eq!(floor_collision_flags(&framework, ActorIndex(0)), 0);
+    }
+}
+
+#[cfg(test)]
+mod rg_tests {
+    use super::*;
+    use crate::actors::framework::Actors;
+    use crate::actors::framework::kind::{ActorInfo, KindRef};
+    use bt_core::math::color::Rgb8;
+
+    #[test]
+    fn the_pool_is_made_with_room_for_eight_and_freed() {
+        let mut records = FloorRecords::default();
+        records.init();
+        let pool = records.pool.as_ref().expect("the pool");
+        assert_eq!(pool.capacity(), 9);
+        assert_eq!(pool.slots[0].next_free, 1);
+        records.free();
+        assert!(records.pool.is_none());
+        // Freeing no pool is nothing to do.
+        records.free();
+        assert!(records.pool.is_none());
+    }
+
+    fn framework_with_record(record: FloorRecord, actor: Actor) -> Framework {
+        let mut framework = Framework::default();
+        framework.floors.init();
+        framework.actors = Actors::from_actors(vec![actor]);
+        acquire_floor(&mut framework, ActorIndex(0));
+        let id = framework.actors.get(ActorIndex(0)).floor.expect("a record");
+        *framework
+            .floors
+            .pool
+            .as_mut()
+            .unwrap()
+            .at_mut(i32::from(id.0.get())) = record;
+        framework
+    }
+
+    #[test]
+    fn the_floor_height_and_normal_come_from_the_record() {
+        let record = FloorRecord {
+            packed_normal: [127, 0, -127],
+            valid: true,
+            height: -300,
+            ..FloorRecord::default()
+        };
+        let framework = framework_with_record(record, Actor::default());
+        assert_eq!(floor_height(&framework, ActorIndex(0)), -300.0);
+        assert_eq!(
+            floor_normal(&framework, ActorIndex(0)),
+            Some(record.normal())
+        );
+        let framework = framework_with_record(
+            FloorRecord {
+                valid: false,
+                ..record
+            },
+            Actor::default(),
+        );
+        assert_eq!(floor_normal(&framework, ActorIndex(0)), None);
+        // The height does not ask for validity.
+        assert_eq!(floor_height(&framework, ActorIndex(0)), -300.0);
+    }
+
+    #[test]
+    #[should_panic(expected = "floor_height: the actor has no floor record")]
+    fn the_floor_height_of_an_actor_without_a_record_stops() {
+        let mut framework = Framework::default();
+        framework.floors.init();
+        framework.actors = Actors::from_actors(vec![Actor::default()]);
+        let _ = floor_height(&framework, ActorIndex(0));
+    }
+
+    fn tinted_actor(tint: Rgb8) -> Actor {
+        let mut actor = Actor {
+            tint,
+            ..Actor::default()
+        };
+        actor.presentation.set_drawn_in_colour(true);
+        actor
+    }
+
+    fn white_floor() -> FloorRecord {
+        FloorRecord {
+            valid: true,
+            collision_flags: FLOOR_WHITE,
+            ..FloorRecord::default()
+        }
+    }
+
+    #[test]
+    fn the_tint_moves_a_quarter_of_the_way_to_the_floors() {
+        // The white flag: the colour is white (255) whatever the vertices.
+        let mut framework =
+            framework_with_record(white_floor(), tinted_actor(Rgb8::new(0, 100, 255)));
+        update_floor_tint(&mut framework, ActorIndex(0));
+        assert_eq!(
+            framework.actors.get(ActorIndex(0)).tint,
+            Rgb8::new(63, 138, 255)
+        );
+    }
+
+    #[test]
+    fn the_conditions_of_the_tint_update() {
+        let start = Rgb8::new(8, 8, 8);
+        let cases: [(&str, Actor, FloorRecord); 3] = [
+            (
+                "not tinted",
+                Actor {
+                    tint: start,
+                    ..Actor::default()
+                },
+                white_floor(),
+            ),
+            (
+                "marker fixed",
+                {
+                    let mut actor = tinted_actor(start);
+                    actor.behaviour.set_marker_fixed(true);
+                    actor
+                },
+                white_floor(),
+            ),
+            (
+                "invalid record",
+                tinted_actor(start),
+                FloorRecord {
+                    valid: false,
+                    ..white_floor()
+                },
+            ),
+        ];
+        for (what, actor, record) in cases {
+            let mut framework = framework_with_record(record, actor);
+            update_floor_tint(&mut framework, ActorIndex(0));
+            assert_eq!(framework.actors.get(ActorIndex(0)).tint, start, "{what}");
+        }
+    }
+
+    #[test]
+    fn a_grey_actor_greys_the_floor_unless_the_floor_keeps_its_colour() {
+        // Vertex colours (255, 0, 0): the floor tint is (255, 40, 40) clamped
+        // after the brightening; its grey is 111.
+        let red = |flags: u32| FloorRecord {
+            valid: true,
+            colours: [[255, 0, 0, 255]; 3],
+            collision_flags: flags,
+            ..FloorRecord::default()
+        };
+        let grey_actor = || {
+            let mut actor = tinted_actor(Rgb8::new(0, 0, 0));
+            actor.territory.set_grey_tint(true);
+            actor
+        };
+        let mut framework = framework_with_record(red(0), grey_actor());
+        update_floor_tint(&mut framework, ActorIndex(0));
+        let tint = framework.actors.get(ActorIndex(0)).tint;
+        assert_eq!((tint.r, tint.g, tint.b), (tint.r, tint.r, tint.r));
+        let mut framework = framework_with_record(red(FLOOR_GREY), grey_actor());
+        update_floor_tint(&mut framework, ActorIndex(0));
+        let tint = framework.actors.get(ActorIndex(0)).tint;
+        assert!(tint.r > tint.g);
+        // The white flag cannot be told from "greyed": the floor's colour is
+        // then white, three equal components, and the grey of them is the
+        // same white.
+        let mut framework = framework_with_record(red(FLOOR_WHITE), grey_actor());
+        update_floor_tint(&mut framework, ActorIndex(0));
+        let tint = framework.actors.get(ActorIndex(0)).tint;
+        assert_eq!((tint.r, tint.g), (tint.g, tint.b));
+    }
+
+    #[test]
+    #[should_panic(expected = "update_floor_tint: a tinted actor has no floor record")]
+    fn the_tint_update_of_a_tinted_actor_without_a_record_stops() {
+        let mut framework = Framework::default();
+        framework.floors.init();
+        framework.actors = Actors::from_actors(vec![tinted_actor(Rgb8::default())]);
+        update_floor_tint(&mut framework, ActorIndex(0));
+    }
+
+    #[test]
+    fn the_tint_update_of_an_untinted_actor_without_a_record_does_nothing() {
+        let mut framework = Framework::default();
+        framework.floors.init();
+        framework.actors = Actors::from_actors(vec![Actor::default()]);
+        update_floor_tint(&mut framework, ActorIndex(0));
+        assert_eq!(framework.actors.get(ActorIndex(0)).tint, Rgb8::default());
+    }
+
+    struct CastWorld {
+        framework: Framework,
+        answer: Option<f32>,
+        asked: Vec<(Vec3, f32, f32, u32)>,
+    }
+
+    impl ActorWorld for CastWorld {
+        unreached_actor_world!("the unit tests of floor");
+        fn framework(&self) -> &Framework {
+            &self.framework
+        }
+        fn framework_mut(&mut self) -> &mut Framework {
+            &mut self.framework
+        }
+        fn kind_info(&mut self, _: KindRef) -> &ActorInfo<Self> {
+            unreachable!("no kind is asked")
+        }
+    }
+
+    impl CollisionWorld for CastWorld {
+        fn segment_hit(
+            &mut self,
+            _: &Vec3,
+            _: &mut Vec3,
+            _: &mut Vec3,
+            _: SurfaceFlags,
+        ) -> Option<crate::world::spatial::TriangleHit> {
+            unreachable!("no segment is cast")
+        }
+        fn floor_height_between(
+            &mut self,
+            position: &Vec3,
+            above: f32,
+            below: f32,
+            skip: SurfaceFlags,
+        ) -> Option<f32> {
+            self.asked.push((*position, above, below, skip.0));
+            self.answer
+        }
+        fn sphere_hits_model(
+            &mut self,
+            _: &crate::subsystems::collision::PosedModel<'_>,
+            _: &Vec3,
+            _: f32,
+            _: &mut Vec3,
+            _: u32,
+        ) -> i32 {
+            unreachable!("no sphere is tested")
+        }
+    }
+
+    #[test]
+    fn the_floor_height_near_a_point_uses_the_actors_position_and_filter() {
+        let position = Vec3 {
+            x: 1.0,
+            y: 2.0,
+            z: 3.0,
+        };
+        let actor = Actor {
+            position,
+            collision_filter: 0x8000,
+            ..Actor::default()
+        };
+        let mut world = CastWorld {
+            framework: Framework {
+                actors: Actors::from_actors(vec![actor]),
+                ..Framework::default()
+            },
+            answer: Some(-5.5),
+            asked: Vec::new(),
+        };
+        assert_eq!(
+            floor_height_near(&mut world, ActorIndex(0), None, 10.0, -20.0),
+            Some(-5.5)
+        );
+        let elsewhere = Vec3 {
+            x: 9.0,
+            y: 8.0,
+            z: 7.0,
+        };
+        world.answer = None;
+        assert_eq!(
+            floor_height_near(&mut world, ActorIndex(0), Some(&elsewhere), 1.0, -2.0),
+            None
+        );
+        assert_eq!(world.asked[0], (position, 10.0, -20.0, 0x8000));
+        assert_eq!(world.asked[1], (elsewhere, 1.0, -2.0, 0x8000));
     }
 }

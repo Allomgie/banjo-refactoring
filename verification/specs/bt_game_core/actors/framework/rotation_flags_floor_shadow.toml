@@ -1,0 +1,85 @@
+# Harness specification for bt_game_core::actors::framework::body, the blob
+# shadow's request (docs/VERIFICATION.md §4): step R-g1 of wave 4a,
+# func_80103040 of core2/1EDC7B0.c.
+#
+# The original asks the shadow kind to place the actor's blob shadow
+# (_chbadshad_entrypoint_1 of the overlay ch/bad/shad.c, called with the actor,
+# a pointer to its position and the scale) when the actor has the blob-shadow
+# bit (+0x74 bit 20) and was drawn in this frame (+0x7C bit 12), or when its
+# link's actor (its shadow: the marker's actor index into the actor array)
+# was drawn or is not on a floor (+0x64 bit 16). The entry point is a stub: the
+# placement is the shadow kind's (it has no oracle entry yet). The Rust
+# `update_shadow` is `shadow_request` followed by the call of that entry point,
+# so `shadow_request` is compared (the stub's log is the request).
+#
+# The kind's descriptor comes from the actor's kind getter (an I19 callback,
+# func_80100368 runs for real), its shadow scale at +0x1C. The actor array is
+# built by the test (tests/actors_framework_rotation_flags_floor.rs): one to
+# four actors with random bytes, each with a marker of its own, the kind
+# "kind_a.info" and a link to a marker of the case in three quarters; the
+# actor is one of them.
+
+module = "bt_game_core::actors::framework::body"
+tu = "core2/1EDC7B0.c"
+verification = "snapshot"
+callees = "tu"
+cases = 400
+
+# The global D_80136EE0: the pointer to the vector.
+[[layout]]
+name = "ActorArray"
+size = 0x4
+fields = [
+  { offset = 0x0, type = "ptr", name = "vector" },
+]
+# Room for four actors; the test sets the header, the markers and the links.
+[[layout]]
+name = "ActorVector"
+size = 0x280
+fields = [
+  { offset = 0x0, type = "u32", name = "element_size", range = [156.0, 156.0] },
+  { offset = 0x4, type = "ptr", name = "begin" },
+  { offset = 0x8, type = "ptr", name = "end" },
+  { offset = 0xc, type = "ptr", name = "mem_end" },
+  { offset = 0x10, type = "callback", name = "actor_0_kind", callee = "kind_a.info" },
+  { offset = 0x50, type = "ptr", name = "actor_0_link" },
+  { offset = 0xac, type = "callback", name = "actor_1_kind", callee = "kind_a.info" },
+  { offset = 0xec, type = "ptr", name = "actor_1_link" },
+  { offset = 0x148, type = "callback", name = "actor_2_kind", callee = "kind_a.info" },
+  { offset = 0x188, type = "ptr", name = "actor_2_link" },
+  { offset = 0x1e4, type = "callback", name = "actor_3_kind", callee = "kind_a.info" },
+  { offset = 0x224, type = "ptr", name = "actor_3_link" },
+]
+# A marker: the test sets its actor's index.
+[[layout]]
+name = "Marker"
+size = 0x30
+fields = [
+  { offset = 0x18, type = "u16", name = "flags" },
+  { offset = 0x1a, type = "u16", name = "actor_slot" },
+]
+# The kind's descriptor: the scale of the blob shadow.
+[[layout]]
+name = "ActorInfoA"
+size = 0x50
+fields = [
+  { offset = 0x1c, type = "f32", name = "shadow_scale", range = [0.0, 10.0], special = [0.0, -0.0, 1.0, 2.5, -1.0] },
+]
+
+[[state]]
+name = "actor_array"
+global = "D_80136EE0"
+layout = "ActorArray"
+
+[[function]]
+original = "func_80103040"
+rust = "shadow_request"
+inputs = [
+  { name = "actor", type = "ptr" },
+]
+allow = ["func_80100368", "func_80106790", "vector_at"]
+stubs = [
+  { callee = "kind_a.info", callback = true, returns = "ptr", object = { type = "ActorInfoA*", name = "info_a" } },
+  { callee = "_chbadshad_entrypoint_1", args = ["ptr", "f32[3]", "f32"] },
+]
+notes = "The actor is a pointer to one of the array's actors (the test sets it). The stub of the shadow kind's entry point is the request: the actor, its position and the scale times the kind's shadow scale; the kind's getter is called once, only when the request is made."

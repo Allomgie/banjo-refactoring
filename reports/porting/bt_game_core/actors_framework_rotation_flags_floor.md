@@ -155,3 +155,102 @@ A private helper `stored_record` (the actor's record after the record's fetch, w
 ### Mutation check
 
 See the section of the same name in `actors_framework_model_draw.md` (one job over both plans' functions): the floor, rotation and kind mutants (`m31` to `m69`) are all caught, among them the order of the valid byte and the height, the placement's output order, the probes' distances and tints, the colour's guards and flags, the frame test, the chance and the facing tolerance of the random and animated turns, and the kind test.
+
+
+## Step R-g1 (wave 4a, the rest of `rotation_flags_floor`, worker w10)
+
+22 functions ported, 1 dropped. Specifications: `rotation_flags_floor.toml` (gains the rotation and flag entries and the layouts `ActorFlags`, `Point`), the new `rotation_flags_floor_rest.toml` (tu `core2/1EDDC40.c`, overlay `subaddiefade`: the pool, the floor height and normal, the tint, `floor_height_near`, `align_to_floor`) and the new `rotation_flags_floor_shadow.toml` (the shadow's request). Adapter: `port_tests/src/actors_framework_rotation_flags_floor.rs` (arms, the shadow world) and the helper `actors_framework_k1c2_floor.rs` (the floor world gains `territory_volume_at` and `CollisionWorld`); the oracle test builds the actor array of the shadow spec. No new `pub mod` line (no new adapter module).
+
+| Original | Rust | Cases | Traps | Mismatches | Notes |
+|---|---|---|---|---|---|
+| `func_801028C4` | `Actor::face_point_damped` | 544 | 25 | 0 | `b10` off (95 of 4000 differ with the values on, all with a value just above the smallest normal float) |
+| `func_80102950` | `Actor::set_target_pitch` | 409 | 14 | 0 | `b10` off (38 of 415) |
+| `func_80102B6C` | `Actor::turn_pitch_by` | 413 | 62 | 0 | step 3e9, NaN stop before the store |
+| `func_80102BAC` | `Actor::turn_yaw_damped` | 436 | 36 | 0 | `b10` off (7 of 760) |
+| `func_80102C58` | `Actor::turn_pitch_damped` | 436 | 37 | 0 | `b10` off (15 of 760) |
+| `func_80102CA4` | `Actor::pitch_reached` | 400 | 47 | 0 | |
+| `func_80102CCC` | `Actor::yaw_reached` | 400 | 38 | 0 | |
+| `func_80102D20` | `Actor::facing` | 450 | 49 | 0 | `b10` off (4 of 528) |
+| `func_80102D4C` | `Actor::pitch_within` | 408 | 46 | 0 | |
+| `func_80102E08` | `align_to_floor` | 400 | 33 | 0 | hit and miss, slope with and without a direction; `b10` off (1 of 400) |
+| `func_80102EC0` | `do_nothing` | 400 | 0 | 0 | |
+| `func_80102EC8` | `in_territory` | 3 x 400 | 0 | 0 | the query answers -1, 0, any number; group 0 |
+| `func_80102F14`, `func_80102F44` | `Actor::take_behaviour_latch`, `take_presentation_latch` | 400 each | 0 | 0 | bit 18 set and clear |
+| `func_80102FE8` | `Actor::set_marker_fixed` | 400 | 0 | 0 | |
+| `func_80103040` | `shadow_request` (with `update_shadow`) | 400 | 0 | 0 | see C lookups and deviations |
+| `func_80104350`, `func_80104378` | `FloorRecords::init`, `free` | 400 each | 0 | 0 | the new block's header and chain; the cell cleared |
+| `func_8010473C` | `floor_height` | 2 x 400 | 0 | 0 | with and without the output pointer |
+| `func_80104780` | `update_floor_tint` | 2 x 400 | 0 | 0 | with a record (conditions, grey tint, flags drawn); without one and not tinted |
+| `func_80105138` | `floor_height_near` | 404 + 400 | 0 | 0 | with and without a position; `b10` off for the first (817 of 3536) |
+| `func_801051C8` | `floor_normal` | 400 | 0 | 0 | |
+| `func_801043A0` | none | | | | dropped (D-20) |
+
+### Deviations from the plan
+
+| Plan id | What was done instead | Why | Evidence |
+|---|---|---|---|
+| F41, F48, F49 (`factor, max_step, dead_zone`) | `(factor, dead_zone, max_step)`, as K0 decided for `turn_yaw` | the original passes them as `func_800F1FF0`'s fourth and fifth argument | K0's table; the oracle |
+| F25 (`floor_height_near` returns nothing) | returns `Option<f32>`: the height on a hit, `None` on a miss (the coordinator's review turned the output pointer into the result) | the machine code returns the collision query's result (`ch/factory/robot.c` tests it); the C declares `void` | `func_80105138`'s machine code; the oracle |
+| F25 (`height: &mut f32` passed to the stub) | the trait method of R-D answers `Option<f32>`, which the port passes on | R-D's declaration (4b's form) | `CollisionWorld::floor_height_between` |
+| F32 (`update_shadow` compared as one function) | `update_shadow` = `shadow_request` + `place_shadow`; the oracle compares `shadow_request`, with the shadow kind's entry point (`_chbadshad_entrypoint_1`) as a stub | `place_shadow` is ported but has no oracle entry; its world needs the whole shadow kind (VERIFICATION 6.8: a common entry point) | `rotation_flags_floor_shadow.toml` |
+| F6, F7 (adapter) | the original's `freelist_new`/`freelist_free` run for real, the heap is served (I11) | | |
+
+The bridge methods the port replaces (all stay in `PendingFramework`, D-4a-5): `init_floors` (`FloorRecords::init`), `free_floors` (`FloorRecords::free`), `update_floor_tint` (`update_floor_tint`), `update_shadow` (`body::update_shadow`).
+
+### C lookups
+
+| Function | Kind | What the C showed that the plan did not say |
+|---|---|---|
+| `func_80102CA4`, `func_80102CCC`, `func_80102D4C`, `func_80102EC8`, `func_80105138` | [D] site | no `return`; the callee's result stays in `$v0` (`func_80102EC8`: 1 without a territory, from the machine code; `func_80105138`: the query's result) |
+| `func_801028C4` | plan unclear | `func_800F2094` is called after the turn and its result dropped; the target yaw is stored unwrapped |
+| `func_80102F14`, `func_80102F44` | plan unclear | the bit is 18 of the word (+0x74 resp. +0x78); a set bit returns 1 and changes nothing |
+| `func_80103040` | plan unclear | the descriptor is asked once, inside each of the two placing paths; the link path reads `+0x7C bit 12` or not `+0x64 bit 16` of the linked actor |
+| `func_80104780` | plan unclear | the record is fetched before the conditions are tested; the tint's byte store is `(old * 3 + new) >> 2` per component |
+
+### Findings
+
+- **[G, latent]** `func_8010473C` (an actor without a record) and `func_80104780` (a tinted actor without a record) read through the NULL pointer; the port panics with unique messages (DEVIATIONS fragment, glitch candidates).
+- **[D]** see the DECOMP_NOTES fragment (no `return` in five functions, the argument order of `func_801028C4`, `func_80105138`'s result).
+- **[A]** `FloorRecords::free` without a pool: the original passes NULL to `heap_free`; the port does nothing (the oracle always has a pool).
+- **[A]** `func_80105138` runs `func_800C696C` for real with `func_800C6A7C` (the collision query) as the stub; the adapter's `floor_height_between` makes the same cast (start `above`, end `below`, the hit's end height). `func_80102F14` and `func_80102F44` are unconfirmed in meaning (the kind's latch, Q-g1-7).
+- **[A]** `face_point_damped`'s dropped call of `func_800F2094` cannot stop after the turn did not (both angles are in `[0, 360]`); the oracle cannot see it (an equivalent mutant).
+- **[A]** the oracle compares `shadow_request` only; `place_shadow` is not compared (open since K1).
+- **[Q, B-10]** the entries marked `b10` in the specifications diverge only for values just above the smallest normal float (DEVIATIONS 5, latent); reasons in the specs.
+- **Domain narrowing:** none. `floor_height`/`update_floor_tint` oracle cases keep a record for the actor (the original reads NULL otherwise: unit tests cover the panics).
+
+### Mutation check
+
+See the final answer of this unit (ticket, verdicts and survivors).
+
+### Runs
+
+Oracle runs until green: 4 (the first with layouts that left pointer words random, then the B-10 reasons, the stub argument of `in_territory` as a `Point*` object, the `b10` of two rest entries). Gate runs: see the final answer.
+
+## rotation_flags_floor-b (worker w10: the mutation check, the unit tests and the gate)
+
+**Rebuild check.** On the new base (`49ed54f`) the port builds, the oracle test of the adapter is green (28893 cases, 0 mismatches) and the port gate is green; nothing had to be fixed. The animation adapter stays in `port_tests/src/lib.rs` (the predecessor's workaround is gone).
+
+**Mutation check** (`scripts/mutants.toml`, 88 mutants). Round 1 (w10-0003): 82 caught, 2 caught by unit tests only (m17, m73), 4 survived (m11, m13, m74, m81). Verdicts after judging each:
+
+| Mutant | Verdict | Why |
+|---|---|---|
+| m11 (`face_point_damped`: the target yaw wrapped again) | **not equivalent; gap closed** | the predecessor expected it to be equivalent. The yaw from `atan2_degrees` can be exactly 360 (a tiny negative angle added to 360 rounds to 360), and `normalize_degrees(360.0)` is 0 (360 times 1/360 is exactly 1.0 in `f32`). Reachable in play: a difference of one float step in x against a long one in z. The spec now draws it (actor x special 1.0 and z special -500.0, the target special 0.99999994); caught with 7 mismatches. |
+| m13 (the dropped `angle_difference_magnitude` call removed) | equivalent (`expect`) | the call repeats the difference the damped turn has just taken: the target yaw is in [0, 360], the turned yaw is its target or wrapped into [0, 360], and the turn itself stops first for a yaw it cannot wrap; the result is dropped and nothing is stored. |
+| m17 (yaw tolerance 2) | gap closed | only a unit test saw it. Special value 12.5 added to the angles of the `Actor` layout (a difference of 2.5 from 10), and the new layout `ActorReach` for `func_80102CA4`/`func_80102CCC` draws angles around the tolerance (10, 12.5, 13, 13.5). |
+| m14 (pitch tolerance 4) | gap closed | the same (it moved to unit-test-only after the draw shifted). |
+| m73 (only the white flag keeps the colour) | gap, left to the unit test | the oracle's colour array draws one special value for all twelve bytes or independent bytes: never three equal vertex colours with different channels, the only input on which the grey flag's keeping of the colour shows. `a_grey_actor_greys_the_floor_unless_the_floor_keeps_its_colour` kills it. The colours also got `range = [0, 255]` besides the specials. |
+| m74 (only the grey flag keeps the colour) | equivalent (`expect`) | with the white flag `colour_at` answers white (255, 255, 255), three equal components, and `grey` of three equal components is the same value. |
+| m81 (`as u8 + 0`) | equivalent (`expect`) | adding 0 changes nothing. |
+
+`update_shadow`'s call of `place_shadow` has no oracle entry (open since K1) and no mutant: a known gap.
+
+**Unit tests added.** `in_territory` (no territory: true without asking; the group and the volume asked, only -1 is outside), `align_to_floor` (the ray's ends and filter, a miss, a flat floor). Not reachable by a unit test: the slope of `align_to_floor` (`slope_pitch_and_roll` reads the ROM's arcsine index; the oracle compares it, 400 cases) and `update_shadow` (its world needs eight service traits; `shadow_request` is tested, `place_shadow` has no oracle entry).
+
+**Spec changes** (`rotation_flags_floor.toml`, `rotation_flags_floor_rest.toml`): the angles of the `Actor` layout gain the special 12.5, its x and z gain specials, the target of `face_point_damped` gains 0.99999994, the layout `ActorReach` is new, the floor colours gain a range. All entries stay green.
+
+**Finding.** [A, new] `face_point_damped` can store a target yaw of exactly 360 (the wrap would give 0): reproduced, as the original stores it unwrapped.
+
+**Gate.** `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`, `check_mapping.py tree` and `coverage`, `lint_port.py`, `spec_skeleton.py --check`, `cargo doc --no-deps -p bt_game_core` with warnings as errors, runner `cargo fmt`, `cargo clippy --release --all-targets -- -D warnings`, the oracle test: all pass. `gate_full.sh 10 --no-stamp`: 389 of 390 passed; the one failure is `actors_framework_player_sense` ("no adapter for PlayerSense::noticeable": the runner's `port_tests/src/actors_framework_player_sense.rs` is older than the port's `player_sense.toml`, which holds entries for the "noticeable" functions). Neither file is part of this unit; the coordinator's base needs its adapter updated.
+
+Runs: oracle runs about 12 (the spec changes above, one with a debug print that is removed), gate_full 1, mutation jobs 3 (w10-0003 whole, w10-0004 and the final one `--only`).
+

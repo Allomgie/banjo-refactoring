@@ -44,18 +44,43 @@ name = "Actor"
 size = 0x9c
 fields = [
   { offset = 0x0, type = "ptr", name = "marker" },
-  { offset = 0x4, type = "f32", name = "x", range = [-1000.0, 1000.0] },
+  { offset = 0x4, type = "f32", name = "x", range = [-1000.0, 1000.0], special = [1.0] },
   { offset = 0x8, type = "f32", name = "y", range = [-1000.0, 1000.0] },
-  { offset = 0xc, type = "f32", name = "z", range = [-1000.0, 1000.0] },
+  { offset = 0xc, type = "f32", name = "z", range = [-1000.0, 1000.0], special = [-500.0] },
   { offset = 0x10, type = "ptr", name = "kind" },
   { offset = 0x38, type = "f32", name = "scale", range = [-100.0, 100.0] },
   { offset = 0x3c, type = "ptr", name = "partner" },
   { offset = 0x40, type = "ptr", name = "link" },
-  { offset = 0x44, type = "f32", name = "pitch", range = [-1000.0, 1000.0], special = [0.0, -0.0, 10.0, 13.0, 90.0, 180.0, 359.0, 360.0, 1.0e12, nan] },
-  { offset = 0x48, type = "f32", name = "yaw", range = [-1000.0, 1000.0], special = [0.0, -0.0, 10.0, 13.0, 90.0, 180.0, 359.0, 360.0, 1.0e12, nan] },
+  { offset = 0x44, type = "f32", name = "pitch", range = [-1000.0, 1000.0], special = [0.0, -0.0, 10.0, 12.5, 13.0, 90.0, 180.0, 359.0, 360.0, 1.0e12, nan] },
+  { offset = 0x48, type = "f32", name = "yaw", range = [-1000.0, 1000.0], special = [0.0, -0.0, 10.0, 12.5, 13.0, 90.0, 180.0, 359.0, 360.0, 1.0e12, nan] },
   { offset = 0x4c, type = "f32", name = "roll", range = [-1000.0, 1000.0] },
-  { offset = 0x50, type = "f32", name = "target_pitch", range = [-1000.0, 1000.0], special = [0.0, -0.0, 10.0, 13.0, 90.0, 180.0, 359.0, 360.0, 1.0e12, nan] },
-  { offset = 0x54, type = "f32", name = "target_yaw", range = [-1000.0, 1000.0], special = [0.0, -0.0, 10.0, 13.0, 90.0, 180.0, 359.0, 360.0, 1.0e12, nan] },
+  { offset = 0x50, type = "f32", name = "target_pitch", range = [-1000.0, 1000.0], special = [0.0, -0.0, 10.0, 12.5, 13.0, 90.0, 180.0, 359.0, 360.0, 1.0e12, nan] },
+  { offset = 0x54, type = "f32", name = "target_yaw", range = [-1000.0, 1000.0], special = [0.0, -0.0, 10.0, 12.5, 13.0, 90.0, 180.0, 359.0, 360.0, 1.0e12, nan] },
+  { offset = 0x74, type = "u32", name = "behaviour", special = [0, 16, 0xFFFFFFEF, 0xFFFFFFFF, 134217728, 0xF7FFFFFF] },
+  { offset = 0x7c, type = "u32", name = "activity", special = [0, 16384, 0xFFFFBFFF, 0xFFFFFFFF] },
+  { offset = 0x82, type = "i16", name = "local_data_0", range = [0.0, 0.0] },
+  { offset = 0x84, type = "i16", name = "local_data_1", range = [0.0, 0.0] },
+  { offset = 0x86, type = "i16", name = "local_data_2", range = [0.0, 0.0] },
+  { offset = 0x8e, type = "u16", name = "floor", range = [0.0, 8.0], special = [0, 1, 8] },
+]
+# An actor for the reached tests: the angles take values around the 3 degree tolerance (the difference 2.5 is inside it, 3.0 on it, 3.5 outside), so that a changed tolerance shows.
+[[layout]]
+name = "ActorReach"
+size = 0x9c
+fields = [
+  { offset = 0x0, type = "ptr", name = "marker" },
+  { offset = 0x4, type = "f32", name = "x", range = [-1000.0, 1000.0], special = [1.0] },
+  { offset = 0x8, type = "f32", name = "y", range = [-1000.0, 1000.0] },
+  { offset = 0xc, type = "f32", name = "z", range = [-1000.0, 1000.0], special = [-500.0] },
+  { offset = 0x10, type = "ptr", name = "kind" },
+  { offset = 0x38, type = "f32", name = "scale", range = [-100.0, 100.0] },
+  { offset = 0x3c, type = "ptr", name = "partner" },
+  { offset = 0x40, type = "ptr", name = "link" },
+  { offset = 0x44, type = "f32", name = "pitch", range = [-1000.0, 1000.0], special = [10.0, 12.5, 13.0, 13.5, 0.0, nan] },
+  { offset = 0x48, type = "f32", name = "yaw", range = [-1000.0, 1000.0], special = [10.0, 12.5, 13.0, 13.5, 0.0, nan] },
+  { offset = 0x4c, type = "f32", name = "roll", range = [-1000.0, 1000.0] },
+  { offset = 0x50, type = "f32", name = "target_pitch", range = [-1000.0, 1000.0], special = [10.0, 12.5, 13.0, 13.5, 0.0, nan] },
+  { offset = 0x54, type = "f32", name = "target_yaw", range = [-1000.0, 1000.0], special = [10.0, 12.5, 13.0, 13.5, 0.0, nan] },
   { offset = 0x74, type = "u32", name = "behaviour", special = [0, 16, 0xFFFFFFEF, 0xFFFFFFFF, 134217728, 0xF7FFFFFF] },
   { offset = 0x7c, type = "u32", name = "activity", special = [0, 16384, 0xFFFFBFFF, 0xFFFFFFFF] },
   { offset = 0x82, type = "i16", name = "local_data_0", range = [0.0, 0.0] },
@@ -668,3 +693,229 @@ inputs = [
 ]
 allow = ["func_80104504", "freelist_erase"]
 notes = "Tests the actor's floor id and calls func_80104504 (the same Rust item as that function: the id is tested again there)."
+# ---- step R-g1: the rest of the rotation, flags and floor ----
+
+# The territory, behaviour and presentation words, the fields of the flag
+# functions of core2/1EDC7B0.c.
+[[layout]]
+name = "ActorFlags"
+size = 0x9c
+fields = [
+  { offset = 0x0, type = "ptr", name = "marker" },
+  { offset = 0x4, type = "f32", name = "x", range = [-1000.0, 1000.0] },
+  { offset = 0x10, type = "ptr", name = "kind" },
+  { offset = 0x3c, type = "ptr", name = "partner" },
+  { offset = 0x40, type = "ptr", name = "link" },
+  { offset = 0x70, type = "u32", name = "territory", special = [0, 0x2000000, 0x2000010, 0xFE000000, 0x40003F0, 0xFFFFFFFF, 0x3F0] },
+  { offset = 0x74, type = "u32", name = "behaviour", special = [0, 0x40000, 0xFFFBFFFF, 0x20, 0xFFFFFFDF, 0xFFFFFFFF] },
+  { offset = 0x78, type = "u32", name = "presentation", special = [0, 0x40000, 0xFFFBFFFF, 0xFFFFFFFF] },
+  { offset = 0x7c, type = "u32", name = "activity", special = [0, 16384, 0xFFFFBFFF, 0xFFFFFFFF] },
+  { offset = 0x82, type = "i16", name = "local_data_0", range = [0.0, 0.0] },
+  { offset = 0x84, type = "i16", name = "local_data_1", range = [0.0, 0.0] },
+  { offset = 0x86, type = "i16", name = "local_data_2", range = [0.0, 0.0] },
+  { offset = 0x8e, type = "u16", name = "floor", range = [0.0, 8.0], special = [0, 1, 8] },
+]
+
+# A point of the case (a position passed by pointer to a stub).
+[[layout]]
+name = "Point"
+size = 0xc
+fields = [
+  { offset = 0x0, type = "f32", name = "x", range = [-1000.0, 1000.0], special = [0.0] },
+  { offset = 0x4, type = "f32", name = "y", range = [-1000.0, 1000.0], special = [0.0] },
+  { offset = 0x8, type = "f32", name = "z", range = [-1000.0, 1000.0], special = [0.0] },
+]
+
+# ---- core2/1EDC070.c: the pitch and the damped turns ----
+
+[[function]]
+original = "func_80102950"
+rust = "Actor::set_target_pitch"
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "pitch", type = "f32", range = [-1000.0, 1000.0], special = [0.0, -0.0, 0.5, 359.5, 360.0, -0.5, -360.0, 1.0e12, nan] },
+]
+traps = "float_to_int"
+allow = ["func_800136D0"]
+b10 = "Diverges when an angle is just above the smallest normal float (about 1.2e-38): the angle times 1/360 inside the wrap (func_800136E4, func_80013728) or the difference of two angles is subnormal, which the console flushes to zero and goes on, where the port's truncation panics (the effect listed for the trig helpers in docs/DEVIATIONS.md section 5). With the values on 38 of 415 cases differ; with them off none, and every differing case holds such a value. Latent: the angles are an actor's rotation fields and angles from the trig helpers, driven to a target, and none sits within a factor of 4 of 1.2e-38 (findings report)."
+notes = "As func_80102924 for the target pitch (+0x50)."
+
+[[function]]
+original = "func_80102B6C"
+rust = "Actor::turn_pitch_by"
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "max_step", type = "f32", range = [-100.0, 100.0], special = [0.0, 0.5, -0.5, 5.0, 3.0e9, -3.0e9, nan] },
+]
+traps = "float_to_int"
+allow = ["func_800136D0", "func_80013728"]
+notes = "As func_80102B2C for the pitch: the step is truncated to an integer before anything is stored (3e9 and NaN stop there)."
+
+[[function]]
+original = "func_80102BAC"
+rust = "Actor::turn_yaw_damped"
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "factor", type = "f32", range = [-2.0, 2.0], special = [0.0, 0.5, 1.0, -1.0] },
+  { name = "dead_zone", type = "f32", range = [0.0, 60.0], special = [0.0, 1.0, 5.0] },
+  { name = "max_step", type = "f32", range = [0.0, 600.0], special = [0.0, 100.0, 1000.0] },
+]
+traps = "float_to_int"
+allow = ["func_800F1FF0", "func_800F1DCC", "func_80013728", "func_800136D0", "mlAbsF"]
+b10 = "Diverges when an angle is just above the smallest normal float (about 1.2e-38): the angle times 1/360 inside the wrap (func_800136E4, func_80013728) or the difference of two angles is subnormal, which the console flushes to zero and goes on, where the port's truncation panics (the effect listed for the trig helpers in docs/DEVIATIONS.md section 5). With the values on 7 of 760 cases differ; with them off none, and every differing case holds such a value. Latent: the angles are an actor's rotation fields and angles from the trig helpers, driven to a target, and none sits within a factor of 4 of 1.2e-38 (findings report)."
+notes = "The yaw turns towards the target yaw, damped (func_800F1FF0); the second and third argument are the dead zone and the largest step, as for func_80102BF8."
+
+[[function]]
+original = "func_80102C58"
+rust = "Actor::turn_pitch_damped"
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "factor", type = "f32", range = [-2.0, 2.0], special = [0.0, 0.5, 1.0, -1.0] },
+  { name = "dead_zone", type = "f32", range = [0.0, 60.0], special = [0.0, 1.0, 5.0] },
+  { name = "max_step", type = "f32", range = [0.0, 600.0], special = [0.0, 100.0, 1000.0] },
+]
+traps = "float_to_int"
+allow = ["func_800F1FF0", "func_800F1DCC", "func_80013728", "func_800136D0", "mlAbsF"]
+b10 = "Diverges when an angle is just above the smallest normal float (about 1.2e-38): the angle times 1/360 inside the wrap (func_800136E4, func_80013728) or the difference of two angles is subnormal, which the console flushes to zero and goes on, where the port's truncation panics (the effect listed for the trig helpers in docs/DEVIATIONS.md section 5). With the values on 15 of 760 cases differ; with them off none, and every differing case holds such a value. Latent: the angles are an actor's rotation fields and angles from the trig helpers, driven to a target, and none sits within a factor of 4 of 1.2e-38 (findings report)."
+notes = "As func_80102BAC for the pitch and the target pitch."
+
+[[function]]
+original = "func_801028C4"
+rust = "Actor::face_point_damped"
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "target", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0, -1.0, 500.0, 0.99999994] },
+  { name = "factor", type = "f32", range = [-2.0, 2.0], special = [0.0, 0.5, 1.0, -1.0] },
+  { name = "dead_zone", type = "f32", range = [0.0, 60.0], special = [0.0, 1.0, 5.0] },
+  { name = "max_step", type = "f32", range = [0.0, 600.0], special = [0.0, 100.0, 1000.0] },
+]
+traps = "float_to_int"
+allow = ["func_80102D78", "func_800F1DF4", "func_80013B70", "func_80013ABC", "func_800F2094", "func_800F1FF0", "func_800F1DCC", "func_80013728", "func_800136D0", "mlAbsF"]
+b10 = "Diverges when an angle is just above the smallest normal float (about 1.2e-38): the angle times 1/360 inside the wrap (func_800136E4, func_80013728) or the difference of two angles is subnormal, which the console flushes to zero and goes on, where the port's truncation panics (the effect listed for the trig helpers in docs/DEVIATIONS.md section 5). With the values on 95 of 4000 cases differ; with them off none, and every differing case holds such a value. Latent: the angles are an actor's rotation fields and angles from the trig helpers, driven to a target, and none sits within a factor of 4 of 1.2e-38 (findings report)."
+notes = "The target yaw is the yaw to the point (stored unwrapped), the yaw turns towards it, damped; then the original asks for the difference of the two and drops it (func_800F2094). The C names its arguments in another order than the damped turn takes them (see the report)."
+
+# ---- the facing tests ----
+
+[[function]]
+original = "func_80102CA4"
+rust = "Actor::pitch_reached"
+returns = "i32"
+inputs = [
+  { name = "actor", type = "ActorReach*" },
+]
+traps = "float_to_int"
+allow = ["func_800F20BC", "func_800F2094", "func_800F1DCC", "func_80013728", "func_800136D0", "mlAbsF"]
+notes = "The pitch within 3 degrees of the target pitch (strictly); the C has no return, the callee's result stays in the result register."
+
+[[function]]
+original = "func_80102CCC"
+rust = "Actor::yaw_reached"
+returns = "i32"
+inputs = [
+  { name = "actor", type = "ActorReach*" },
+]
+traps = "float_to_int"
+allow = ["func_800F20BC", "func_800F2094", "func_800F1DCC", "func_80013728", "func_800136D0", "mlAbsF"]
+notes = "As func_80102CA4 for the yaw and the target yaw."
+
+[[function]]
+original = "func_80102D20"
+rust = "Actor::facing"
+returns = "i32"
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "tolerance", type = "f32", range = [0.0, 200.0], special = [0.0, 3.0, 10.0, 90.0, 180.0] },
+  { name = "angle", type = "f32", range = [-1000.0, 1000.0], special = [0.0, -0.0, 10.0, 13.0, 90.0, 180.0, 359.0, 360.0, 1.0e12, nan] },
+]
+traps = "float_to_int"
+allow = ["func_800F20BC", "func_800F2094", "func_800F1DCC", "func_80013728", "func_800136D0", "mlAbsF"]
+b10 = "Diverges when an angle is just above the smallest normal float (about 1.2e-38): the angle times 1/360 inside the wrap (func_800136E4, func_80013728) or the difference of two angles is subnormal, which the console flushes to zero and goes on, where the port's truncation panics (the effect listed for the trig helpers in docs/DEVIATIONS.md section 5). With the values on 4 of 528 cases differ; with them off none, and every differing case holds such a value. Latent: the angles are an actor's rotation fields and angles from the trig helpers, driven to a target, and none sits within a factor of 4 of 1.2e-38 (findings report)."
+notes = "The yaw within the tolerance of the given angle (strictly)."
+
+[[function]]
+original = "func_80102D4C"
+rust = "Actor::pitch_within"
+returns = "i32"
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "tolerance", type = "f32", range = [0.0, 200.0], special = [0.0, 3.0, 10.0, 90.0, 180.0] },
+]
+traps = "float_to_int"
+allow = ["func_800F20BC", "func_800F2094", "func_800F1DCC", "func_80013728", "func_800136D0", "mlAbsF"]
+notes = "The pitch within the tolerance of the target pitch (strictly); the C has no return."
+
+# ---- core2/1EDC7B0.c: the single-bit setters and the territory ----
+
+[[function]]
+original = "func_80102EC0"
+rust = "do_nothing"
+inputs = [
+  { name = "actor", type = "ActorFlags*" },
+]
+notes = "Does nothing: no state changes."
+
+[[function]]
+original = "func_80102EC8"
+rust = "in_territory"
+returns = "i32"
+inputs = [
+  { name = "actor", type = "ActorFlags*" },
+  { name = "position", type = "Point*" },
+]
+stubs = [
+  { callee = "func_800CC338", args = ["Point*", "i32", "i32"], returns = "i32", value = -1 },
+]
+notes = "The actor's territory group (bits 31 to 25, less one) and volume (bits 9 to 4, less one): no territory (group 0) answers 1 without asking; otherwise the zone query, whose -1 for none is 0. This entry: the query finds no volume."
+
+[[function]]
+original = "func_80102EC8"
+rust = "in_territory"
+returns = "i32"
+inputs = [
+  { name = "actor", type = "ActorFlags*" },
+  { name = "position", type = "Point*" },
+]
+stubs = [
+  { callee = "func_800CC338", args = ["Point*", "i32", "i32"], returns = "i32", value = 0 },
+]
+notes = "As above: the query answers volume 0 (found)."
+
+[[function]]
+original = "func_80102EC8"
+rust = "in_territory"
+returns = "i32"
+inputs = [
+  { name = "actor", type = "ActorFlags*" },
+  { name = "position", type = "Point*" },
+]
+stubs = [
+  { callee = "func_800CC338", args = ["Point*", "i32", "i32"], returns = "i32", value = "random" },
+]
+notes = "As above: the query answers any number."
+
+[[function]]
+original = "func_80102F14"
+rust = "Actor::take_behaviour_latch"
+returns = "i32"
+inputs = [
+  { name = "actor", type = "ActorFlags*" },
+]
+notes = "Bit 18 of the behaviour word: set already gives 1; else it is set and 0 returned."
+
+[[function]]
+original = "func_80102F44"
+rust = "Actor::take_presentation_latch"
+returns = "i32"
+inputs = [
+  { name = "actor", type = "ActorFlags*" },
+]
+notes = "As func_80102F14 for the presentation word (+0x78)."
+
+[[function]]
+original = "func_80102FE8"
+rust = "Actor::set_marker_fixed"
+inputs = [
+  { name = "actor", type = "ActorFlags*" },
+  { name = "set", type = "bool" },
+]
+notes = "Sets or clears bit 5 of the behaviour word; the original only tests its parameter (O1)."
