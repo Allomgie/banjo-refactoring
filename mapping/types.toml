@@ -21358,3 +21358,268 @@ aliases = ["src/overlays/su/baddie/palette.c:PalS"]
 source = "decomp"
 confidence = "medium"
 summary = "An actor's palette (the heap block of 0x810 bytes the kind owns): the asset id it shows and the one it fades from, the fade flag (a bool in the port), the uploads still due, the fade's timer and duration, and the 512 colours (the 0x800 bytes of a palette asset). The handle is replaced by ownership."
+
+# ---------------------------------------------------------------------------
+# Wave 4a, plan autospawn_snapshot (rest): the snapshot of a map's actors
+# (overlays/su/baddie/store.c; bt_game::actors::framework::{snapshot, kit::store}).
+# The original keeps the snapshot as a byte blob reached through a `u8 *`; the
+# port keeps a value. The views of the file (SSB9C, SSBAE, ...) are the bit views
+# of a record's tail.
+
+[[type]]
+name = "Snapshot"
+module = "bt_game::actors::framework::kit::store"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "mapping-evidence"
+confidence = "high"
+summary = "The saved state of a map's actors (N27): the actors saved in full (records) and the placement numbers of the actors saved by number only. The original writes it as a byte blob behind the caller's bytes: two s16 counts, the records with their parts, then the placement numbers (u32 each); the port keeps two vectors, so the counts and the blob's size bookkeeping disappear. subaddiestore_entrypoint_0 takes it, subaddiestore_entrypoint_1 restores it."
+fields_note = "The blob's layout is in the module documentation of bt_game_core::actors::framework::snapshot; the adapter of the oracle test owns the byte form."
+
+[[type]]
+name = "ActorRecord"
+module = "bt_game::actors::framework::snapshot"
+kind = "struct"
+size = 0xB0
+origin = []
+aliases = [
+  "src/overlays/su/baddie/store.c:SSB64",
+  "src/overlays/su/baddie/store.c:SSB73",
+  "src/overlays/su/baddie/store.c:SSB74",
+  "src/overlays/su/baddie/store.c:SSB75",
+  "src/overlays/su/baddie/store.c:SSW9C",
+  "src/overlays/su/baddie/store.c:SSB9C",
+  "src/overlays/su/baddie/store.c:SSB9D",
+  "src/overlays/su/baddie/store.c:SSH9E",
+  "src/overlays/su/baddie/store.c:SSB9F",
+  "src/overlays/su/baddie/store.c:SSBAC",
+  "src/overlays/su/baddie/store.c:SSHAC",
+  "src/overlays/su/baddie/store.c:SSBAE",
+  "src/overlays/su/baddie/store.c:SSBAF",
+  "src/overlays/su/baddie/store.c:SB9C",
+  "src/overlays/su/baddie/store.c:SBAE",
+  "src/overlays/su/baddie/store.c:SRAEB",
+]
+aliases_note = "The bit views the store functions put on a record (the save writes through the SS views, the restore reads through the SB views); the views of the marker (SSU28, SSH12, SB12, SB13, SB1B, SB2A, SB2AH) and of the live actor (Bit70, SSA94, SB7E) are views of other types."
+source = "decomp"
+confidence = "high"
+summary = "One actor saved in full: the original's record of 0xB0 bytes (the 0x9C bytes of the actor with its marker, partner, link, loop sound, vertex instance, surface attachment, animation, floor and mesh effect cleared, and the resources-acquired, remove-hook-run and behaviour bits 31 and 18 cleared; then 0x14 bytes of marker and animation state), followed by the path follower (0x48 bytes, when the actor's word at +0x7C has a follower id), the respawn record (0x18, when the word at +0x94 has a record id) and the three extra data blocks (three s32 sizes and the blocks, when any handle at +0x82 is set). In the port the actor's extra data blocks are its owned buffers, the follower and the respawn record are Options and the tail is MarkerRecord and AnimationRecord."
+fields_note = "Only the tail (+0x9C to +0xAF) is listed; +0x00 to +0x9B are the Actor (catalogue entry Actor) as saved. The save writes only the bits listed; a bit of the tail that no field names stays 0."
+
+[[type.field]]
+offset = 0x9C
+bit_offset = 31
+bit_width = 1
+name = "smooth"
+c_name = "SSB9C.b7"
+seen_as = ["store.c:SB9C"]
+c_type = "u32 : 1"
+rust_type = "AnimationRecord::smooth"
+meaning = "whether the animation controller's smooth transition is on (func_8008B29C)"
+confidence = "high"
+evidence = "func_808004FC_subaddiestore, func_80800B24_subaddiestore"
+
+[[type.field]]
+offset = 0x9C
+bit_offset = 30
+bit_width = 1
+name = "touches_triggers"
+c_name = "SSB9C.b6"
+c_type = "u32 : 1"
+rust_type = "MarkerRecord::touches_triggers"
+meaning = "bit 10 of the marker's word at +0x28: a move of the marker sets off triggers"
+confidence = "high"
+evidence = "func_808004FC_subaddiestore, func_80800B24_subaddiestore"
+
+[[type.field]]
+offset = 0x9C
+bit_offset = 29
+bit_width = 1
+name = "collidable"
+c_name = "SSB9C.b5"
+c_type = "u32 : 1"
+rust_type = "MarkerRecord::collidable"
+meaning = "bit 9 of the marker's word at +0x28"
+confidence = "high"
+evidence = "func_808004FC_subaddiestore, func_80800B24_subaddiestore"
+
+[[type.field]]
+offset = 0x9C
+bit_offset = 19
+bit_width = 10
+name = "marker_kind"
+c_name = "SSW9C.f"
+c_type = "u32 : 10"
+rust_type = "MarkerRecord::kind"
+meaning = "the marker's kind (the top ten bits of its word at +0x24); saved and not restored"
+confidence = "high"
+evidence = "func_808004FC_subaddiestore"
+
+[[type.field]]
+offset = 0x9C
+bit_offset = 16
+bit_width = 3
+name = "playback_type"
+c_name = "SB9C.pb / SSB9D.t"
+c_type = "u16 : 3"
+rust_type = "AnimationRecord::playback"
+meaning = "the animation controller's playback type (0 to 4 as the game saves it; 0 leaves the controller's type on a restore)"
+confidence = "high"
+evidence = "func_808004FC_subaddiestore, func_80800B24_subaddiestore"
+
+[[type.field]]
+offset = 0x9C
+bit_offset = 2
+bit_width = 14
+name = "animation_index"
+c_name = "SSH9E.idx"
+c_type = "u16 : 14"
+rust_type = "AnimationRecord::index"
+meaning = "the animation the controller plays (anctrl_getIndex), 14 bits"
+confidence = "high"
+evidence = "func_808004FC_subaddiestore, func_80800B24_subaddiestore"
+
+[[type.field]]
+offset = 0x9C
+bit_offset = 1
+bit_width = 1
+name = "prop_solid"
+c_name = "SSB9F.b1"
+c_type = "u32 : 1"
+rust_type = "MarkerRecord::prop_solid"
+meaning = "the solid bit of the marker's prop (func_8010A698)"
+confidence = "high"
+evidence = "func_808004FC_subaddiestore, func_80800B24_subaddiestore"
+
+[[type.field]]
+offset = 0xA0
+name = "duration"
+c_name = "-"
+c_type = "f32"
+rust_type = "AnimationRecord::duration"
+meaning = "the controller's duration (func_8008B2AC)"
+confidence = "high"
+evidence = "func_808004FC_subaddiestore"
+
+[[type.field]]
+offset = 0xA4
+name = "timer"
+c_name = "-"
+c_type = "s16"
+rust_type = "AnimationRecord::timer"
+meaning = "the animation's timer times 32768, converted to unsigned, its low 16 bits"
+confidence = "high"
+evidence = "func_808004FC_subaddiestore"
+
+[[type.field]]
+offset = 0xA6
+name = "previous_timer"
+c_name = "-"
+c_type = "s16"
+rust_type = "AnimationRecord::previous_timer"
+meaning = "the controller's own timer times 32768, converted to unsigned, its low 16 bits"
+confidence = "high"
+evidence = "func_808004FC_subaddiestore"
+
+[[type.field]]
+offset = 0xA8
+name = "range_start"
+c_name = "-"
+c_type = "s16"
+rust_type = "AnimationRecord::range_start"
+meaning = "the subrange's start times 32768, converted to unsigned, its low 16 bits"
+confidence = "high"
+evidence = "func_808004FC_subaddiestore"
+
+[[type.field]]
+offset = 0xAA
+name = "range_end"
+c_name = "-"
+c_type = "s16"
+rust_type = "AnimationRecord::range_end"
+meaning = "the subrange's end times 32768, converted to unsigned, its low 16 bits"
+confidence = "high"
+evidence = "func_808004FC_subaddiestore"
+
+[[type.field]]
+offset = 0xAC
+bit_offset = 31
+bit_width = 1
+name = "direction"
+c_name = "SSBAC.b7 / SSHAC.b15"
+c_type = "u16 : 1"
+rust_type = "AnimationRecord::direction"
+meaning = "the controller's direction (func_8008B28C; 1 forward)"
+confidence = "high"
+evidence = "func_808004FC_subaddiestore, func_80800B24_subaddiestore"
+
+[[type.field]]
+offset = 0xAC
+bit_offset = 16
+bit_width = 15
+name = "stamp_number"
+c_name = "SSHAC.v"
+c_type = "u16 : 15"
+rust_type = "MarkerRecord::number"
+meaning = "the marker's running number (the top 15 bits of its halfword at +0x12)"
+confidence = "high"
+evidence = "func_808004FC_subaddiestore, func_80800B24_subaddiestore"
+
+[[type.field]]
+offset = 0xAC
+bit_offset = 15
+bit_width = 1
+name = "has_animation"
+c_name = "SSBAE.b7 / SBAE.neg"
+c_type = "u16 : 1"
+rust_type = "ActorRecord::animation (Some)"
+meaning = "the record holds an animation controller's state; set behind the conversions of the controller's floats, so a stopped save leaves it clear"
+confidence = "high"
+evidence = "func_808004FC_subaddiestore, func_80800B24_subaddiestore"
+
+[[type.field]]
+offset = 0xAC
+bit_offset = 9
+bit_width = 6
+name = "target_classes"
+c_name = "SSBAE.f"
+c_type = "u8 : 6"
+rust_type = "MarkerRecord::target_classes"
+meaning = "the low six of the eight bits of the marker's class mask (bits 8 to 1 of its word at +0x28); the restore stores them with the top two cleared"
+confidence = "high"
+evidence = "func_808004FC_subaddiestore, func_80800B24_subaddiestore"
+
+[[type.field]]
+offset = 0xAC
+bit_offset = 8
+bit_width = 1
+name = "outside_cubes"
+c_name = "SSBAE.b0 / SRAEB.b0"
+c_type = "u8 : 1"
+rust_type = "MarkerRecord::outside_cubes"
+meaning = "bit 0 of the marker's halfword at +0x12: the marker stays out of the cube grid"
+confidence = "high"
+evidence = "func_808004FC_subaddiestore, func_80800B24_subaddiestore"
+
+[[type.field]]
+offset = 0xAC
+bit_offset = 7
+bit_width = 1
+name = "slot_flag"
+c_name = "SSBAF.b7 / SRAEB.b7"
+c_type = "u8 : 1"
+rust_type = "MarkerRecord::slot_flag"
+meaning = "bit 0 of the marker's halfword at +0x1A (provisional name, Q-g2-41)"
+confidence = "medium"
+evidence = "func_808004FC_subaddiestore, func_80800B24_subaddiestore"
+
+[[type]]
+name = "StorePolicy"
+module = "bt_game::actors::framework::snapshot"
+kind = "enum"
+size = "unknown"
+origin = []
+source = "mapping-evidence"
+confidence = "high"
+summary = "How the snapshot keeps an actor: func_80800260_subaddiestore returns 0 (left out), 1 (saved in full) or 2 (saved by placement number only); the port's Skip, Full and PlacementOnly (X22)."

@@ -453,3 +453,75 @@ stubs = [
   { callee = "_chbaddiesetup_entrypoint_4", args = ["ptr", "i32", "i32", "i32", "i32"] },
 ]
 
+# ---- the cutscene broadcast (the rest step of wave 4a) ----
+#
+# suautobaddies_entrypoint_1 asks the cutscene's id once and sends the message
+# 0x49 to every actor of the array, last to first, with func_8010108C (real). An
+# actor that accepts messages (behaviour bit 28) has its kind's message hook called
+# (a callback of its kind's descriptor, +0x40), the others answer -1 without a call.
+# The array is built by hand (tests/actors_framework_autospawn_snapshot.rs): zero to
+# six actors of kind a, b or c in a vector with room for six, their markers NULL.
+
+[[layout]]
+name = "ActorArray"
+size = 0x4
+fields = [
+  { offset = 0x0, type = "ptr", name = "vector" },
+]
+
+[[layout]]
+name = "ActorVector"
+size = 0x3B8
+fields = [
+  { offset = 0x0, type = "u32", name = "element_size", range = [156.0, 156.0] },
+  { offset = 0x4, type = "ptr", name = "begin" },
+  { offset = 0x8, type = "ptr", name = "end" },
+  { offset = 0xC, type = "ptr", name = "mem_end" },
+]
+
+[[layout]]
+name = "MessageInfoA"
+size = 0x50
+fields = [
+  { offset = 0x24, type = "u32", name = "flags", special = [0, 0x80, 0x80000, 0xFFFFFFFF] },
+  { offset = 0x3C, type = "u32", name = "flags_second", special = [0, 0x80000, 0xFFFFFFFF] },
+  { offset = 0x40, type = "callback", name = "on_message", callee = "a.on_message" },
+]
+
+[[layout]]
+name = "MessageInfoB"
+size = 0x50
+fields = [
+  { offset = 0x24, type = "u32", name = "flags", special = [0, 0x80, 0x80000, 0xFFFFFFFF] },
+  { offset = 0x3C, type = "u32", name = "flags_second", special = [0, 0x80000, 0xFFFFFFFF] },
+  { offset = 0x40, type = "callback", name = "on_message", callee = "b.on_message" },
+]
+
+[[layout]]
+name = "MessageInfoC"
+size = 0x50
+fields = [
+  { offset = 0x24, type = "u32", name = "flags", special = [0, 0x80, 0x80000, 0xFFFFFFFF] },
+  { offset = 0x3C, type = "u32", name = "flags_second", special = [0, 0x80000, 0xFFFFFFFF] },
+  { offset = 0x40, type = "callback", name = "on_message", callee = "c.on_message" },
+]
+
+[[state]]
+name = "actor_array"
+global = "D_80136EE0"
+layout = "ActorArray"
+
+[[function]]
+original = "suautobaddies_entrypoint_1"
+rust = "broadcast_cutscene"
+allow = ["func_801067C4", "func_8010682C", "vector_size", "vector_at", "func_8010108C", "func_80100368", "func_80081D34", "func_80101080", "func_800DC298", "func_800DC0C0"]
+stubs = [
+  { callee = "kind_a.info", callback = true, returns = "ptr", object = { type = "MessageInfoA*", name = "info_a" } },
+  { callee = "a.on_message", callback = true, args = ["ptr", "i32", "i32"], returns = "i32", value = "random" },
+  { callee = "kind_b.info", callback = true, returns = "ptr", object = { type = "MessageInfoB*", name = "info_b" } },
+  { callee = "b.on_message", callback = true, args = ["ptr", "i32", "i32"], returns = "i32", value = "random" },
+  { callee = "kind_c.info", callback = true, returns = "ptr", object = { type = "MessageInfoC*", name = "info_c" } },
+  { callee = "c.on_message", callback = true, args = ["ptr", "i32", "i32"], returns = "i32", value = "random" },
+  { callee = "_glcutDll_entrypoint_18", returns = "i32", value = "random" },
+]
+notes = "The cutscene's id is any int (a stub value); the message hooks' replies are not used."

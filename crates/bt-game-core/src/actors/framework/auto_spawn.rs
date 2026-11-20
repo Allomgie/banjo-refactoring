@@ -13,7 +13,9 @@
 //! ([`spawn_all_jiggies_actor`]) and the entry point
 //! `suautobaddies_entrypoint_0` ([`spawn_system_actors`]), with the world
 //! methods they need (`SessionWorld::{special_sequence, in_story_mode,
-//! in_replay_mode, replay_entry_unlocked}`, `ManagerWorld::map_has_lens_flare`).
+//! in_replay_mode, replay_entry_unlocked}`, `ManagerWorld::map_has_lens_flare`);
+//! **the rest step ports** the last entry point, `suautobaddies_entrypoint_1`
+//! ([`broadcast_cutscene`]: the cutscene's id to every actor).
 //!
 //! - **\[E\]** The quiz's progress flag has no name in the game's header
 //!   (Q-g2-43); `QUIZ_FLAG` is named after the rule that tests it. The other
@@ -28,12 +30,14 @@
 //!   0x2000)` after `func_800EA05C` is [`ManagerWorld::map_has`] of the
 //!   option bit 0x2000: the adapter's method makes the three calls.
 
+use super::array::ActorCursor;
 use super::deferred::DeferredHook;
 use super::kind::ActorId;
+use super::messages::{Message, send_message};
 use super::spawn::{spawn_at_point, spawn_at_words};
 use super::world::{
-    CollectiblesWorld, CutsceneWorld, DeferredWorld, EngineWorld, ManagerWorld, MinigameWorld,
-    ProgressWorld, UiWorld,
+    ActorWorld, CollectiblesWorld, CutsceneWorld, DeferredWorld, EngineWorld, ManagerWorld,
+    MinigameWorld, ProgressWorld, UiWorld,
 };
 use crate::session::SessionWorld;
 use crate::subsystems::progress::GameFlag;
@@ -112,6 +116,29 @@ const SECOND_ITEM: i32 = 0x4C;
 
 /// The delay between two hand-overs, in seconds.
 const HAND_OVER_DELAY: f32 = 1.5;
+
+/// Tells every actor which cutscene the map starts with
+/// (`suautobaddies_entrypoint_1`): the cutscene's id goes to each actor, last
+/// to first, as [`Message::MAP_LOADED`], whether or not the actor is marked
+/// for deletion. Replaces the bridge method
+/// [`PendingFramework::auto_spawn`](super::world::PendingFramework::auto_spawn)
+/// (whose name described another function); the bridge stays until the
+/// coordinator switches the call site.
+///
+/// # Panics
+///
+/// If an actor accepts messages and its kind has no message hook
+/// ([`send_message`]).
+#[doc(alias = "suautobaddies_entrypoint_1")]
+pub fn broadcast_cutscene<W: ActorWorld + CutsceneWorld>(world: &mut W) {
+    let cutscene = world.cutscene_id();
+    let mut cursor = ActorCursor::default();
+    let mut next = world.actors().last(&mut cursor);
+    while let Some(actor) = next {
+        send_message(world, actor, Message::MAP_LOADED, cutscene);
+        next = world.actors().previous(&mut cursor);
+    }
+}
 
 /// Spawns the intro text unless one of seven conditions holds, asked in this
 /// order and each only when the ones before it do not hold: a cutscene plays, the

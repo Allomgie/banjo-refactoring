@@ -1,0 +1,910 @@
+# Harness specification for bt_game_core::actors::framework::{snapshot, kit::store}
+# (docs/VERIFICATION.md §4), plan autospawn_snapshot (the rest: the eleven
+# functions of overlays/su/baddie/store.c, decomp dd255b2). The overlay
+# autobaddies and the registry are in autospawn_snapshot.toml and
+# autospawn_snapshot_entrance.toml (the overlay sweep loads one overlay per file).
+#
+# The snapshot is the original's byte blob: a header of two s16 counts, the
+# records (0xB0 bytes, then the path follower's 0x48, the respawn record's 0x18
+# and the three extra data blocks behind their sizes, each part only if the
+# record's actor says it has it), then the placement numbers. The port keeps a
+# Snapshot value; the adapter decodes the blob into it and encodes it again (the
+# original stages the restore in the blob, X21), so the blob is compared byte
+# for byte.
+#
+# The cases are built by hand (tests/actors_framework_autospawn_snapshot.rs):
+# zero to six actors in a vector (room for six), each with a marker (an object of
+# its own, with a prop object), a kind of a, b or c (I19 callbacks whose
+# descriptors are objects), flag words with the bits the functions decide on set
+# in about half of the actors, a placement number from a small set, an animation
+# controller (a slot of the pool D_80136E70), a respawn record (a slot of the pool
+# D_80136F00), a path follower id and extra data handles 0 to 3. The handle table
+# (core1/1E32FE0.c) is stubbed as in manager.toml: a handle's block is the object
+# of its number (0 to 3), a block is 8 bytes, a new block gets the handle 3; the
+# adapter replays the calls of the original that the port does not make (the sizes
+# and the copies of the blocks) at their places in the log.
+#
+# Stubs: the policy's queries (the cutscene storage flag, the cutscene's map, the
+# current map), the kinds' getters (descriptors with the flag words and the
+# respawn table), the handle table, the path followers (func_80105494,
+# func_80105634 and func_8010556C: the follower is not ported, 4b), the marker's
+# cube query and trigger call (the sync of a restored actor's marker, which runs
+# for real, keeps the marker in the cube 0 and in the grid), the pose release of
+# a controller and the kind registry's lookup and spawn hook (the respawn of a
+# saved actor). Everything else the functions call runs for real (allow): the
+# actor array's cursors, the descriptor lookup and flag test, the mark for
+# deletion, the spawn, the marker functions, the animation pool and controller,
+# the respawn pool.
+#
+# Narrowed domains of the cases (reported in the adapter and the report):
+# - the playback type of a saved animation is 0 to 4 (the original stores any
+#   value, the port has no type for 5 to 7);
+# - a record's marker stays in the grid (the stamp's outside-cubes bit clear);
+#   a marker outside the cubes moves between cubes, which markers.toml compares;
+# - the respawn pool's records and the controllers of the animation pool are the
+#   ones the cases hand out (slots 1 to 12 and 1 to 8);
+# - extra data handles are 0 to 3, so a block has the stub's size (8 bytes);
+# - the spawn hook hands out an actor (the original applies the record to NULL
+#   when the spawn fails; the port panics);
+# - the controllers' fractions (the subrange's ends, the timers) are -1 to 1.9, so
+#   no conversion of a save stops (a stop needs 65536 or more; the stopping entry
+#   makes one stop; Q-g2-42, answer (a)); the playing animation's id is any
+#   positive halfword;
+# - a restore either releases the controllers of live actors or makes new ones, at
+#   most two per call (the adapter's look at the animation pool does not follow a
+#   slot that is released and taken again in one call, nor two growths of the pose
+#   cache), and a restored blob has no extra data (the entry of func_80800B24 has);
+# - the blob a take appends to has at least four bytes;
+# - a record with a respawn record belongs to an actor with a placement number whose
+#   kind has a respawn table (otherwise the original copies into NULL and stops at a
+#   bad address, and the port panics "the staged actor wants no respawn record": a
+#   panic cannot be compared with a bad address, so the oracle does not see it).
+
+module = "bt_game_core::actors::framework::{snapshot, kit::store}"
+tu = "overlays/su/baddie/store.c"
+overlay = "subaddiestore"
+# The functions read and write the actors, the markers, the pools and the blob
+# (R-6.5): snapshot, confirmed (the mapping's auto kind).
+verification = "snapshot"
+callees = "tu"
+cases = 400
+
+[heap]
+alloc = "heap_alloc"
+realloc = "heap_realloc"
+free = "heap_free"
+
+
+# ---- layouts ----
+
+[[layout]]
+name = "ActorArray"
+size = 0x4
+fields = [
+  { offset = 0x0, type = "ptr", name = "vector" },
+]
+
+
+[[layout]]
+name = "ActorVector"
+size = 0x3B8
+fields = [
+  { offset = 0x0, type = "u32", name = "element_size", range = [156.0, 156.0] },
+  { offset = 0x4, type = "ptr", name = "begin" },
+  { offset = 0x8, type = "ptr", name = "end" },
+  { offset = 0xC, type = "ptr", name = "mem_end" },
+  { offset = 0x10, type = "ptr", name = "actor_0_marker" },
+  { offset = 0x4C, type = "ptr", name = "actor_0_partner" },
+  { offset = 0x50, type = "ptr", name = "actor_0_link" },
+  { offset = 0xAC, type = "ptr", name = "actor_1_marker" },
+  { offset = 0xE8, type = "ptr", name = "actor_1_partner" },
+  { offset = 0xEC, type = "ptr", name = "actor_1_link" },
+  { offset = 0x148, type = "ptr", name = "actor_2_marker" },
+  { offset = 0x184, type = "ptr", name = "actor_2_partner" },
+  { offset = 0x188, type = "ptr", name = "actor_2_link" },
+  { offset = 0x1E4, type = "ptr", name = "actor_3_marker" },
+  { offset = 0x220, type = "ptr", name = "actor_3_partner" },
+  { offset = 0x224, type = "ptr", name = "actor_3_link" },
+  { offset = 0x280, type = "ptr", name = "actor_4_marker" },
+  { offset = 0x2BC, type = "ptr", name = "actor_4_partner" },
+  { offset = 0x2C0, type = "ptr", name = "actor_4_link" },
+  { offset = 0x31C, type = "ptr", name = "actor_5_marker" },
+  { offset = 0x358, type = "ptr", name = "actor_5_partner" },
+  { offset = 0x35C, type = "ptr", name = "actor_5_link" },
+]
+
+[[layout]]
+name = "Marker"
+size = 0x30
+fields = [
+  { offset = 0x0, type = "ptr", name = "prop" },
+  { offset = 0x4, type = "u32", name = "points", special = [0, 1, 0xFFFFFFFF] },
+  { offset = 0x8, type = "ptr", name = "handlers" },
+  { offset = 0x0C, type = "u32", name = "custom_hits", range = [0.0, 65535.0], special = [0, 1, 0xFFFF] },
+  { offset = 0x10, type = "u16", name = "bone_matrices", special = [0, 1, 5, 0xFFFF] },
+  { offset = 0x18, type = "u16", name = "flags" },
+  { offset = 0x1A, type = "u16", name = "actor_slot", range = [0.0, 31.0] },
+  { offset = 0x24, type = "u32", name = "packed_high" },
+  { offset = 0x1C, type = "i16", name = "cube" },
+  { offset = 0x28, type = "u32", name = "packed_low" },
+]
+
+[[layout]]
+name = "CubeProp"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "ptr", name = "marker" },
+  { offset = 0x4, type = "i16[3]", name = "position" },
+  { offset = 0xA, type = "u16", name = "flags" },
+]
+
+# An actor as an input object: the flag words around the bits the functions
+# decide on, the placement number and the extra data handles.
+[[layout]]
+name = "Actor"
+size = 0x9C
+fields = [
+  { offset = 0x6C, type = "u32", name = "ids", special = [0, 0x200000, 0x400000, 0x600000, 0xFFE00000, 0xFFFFFFFF, 0x1FFFFF] },
+  { offset = 0x82, type = "i16", name = "local_data_0", range = [0.0, 3.0], special = [0, 1] },
+  { offset = 0x84, type = "i16", name = "local_data_1", range = [0.0, 3.0], special = [0, 1] },
+  { offset = 0x86, type = "i16", name = "local_data_2", range = [0.0, 3.0], special = [0, 1] },
+]
+
+[[layout]]
+name = "KindInfoA"
+size = 0x50
+fields = [
+  { offset = 0x24, type = "u32", name = "flags", special = [0, 0x80, 0x80000, 0x80080, 0x4, 0x7FFFFFFF, 0xFFFFFFFF] },
+  { offset = 0x38, type = "callback", name = "spawn", callee = "info.spawn" },
+  { offset = 0x3C, type = "u32", name = "flags_second", special = [0, 0x80000, 0x7FFFFFFF, 0x80080000, 0xFFFFFFFF, 0x80000000] },
+  { offset = 0x44, type = "ptr", name = "respawn", points_to = "RespawnTable", nullable = true },
+]
+
+[[layout]]
+name = "KindInfoB"
+size = 0x50
+fields = [
+  { offset = 0x24, type = "u32", name = "flags", special = [0, 0x80, 0x80000, 0x80080, 0x4, 0x7FFFFFFF, 0xFFFFFFFF] },
+  { offset = 0x38, type = "callback", name = "spawn", callee = "info.spawn" },
+  { offset = 0x3C, type = "u32", name = "flags_second", special = [0, 0x80000, 0x7FFFFFFF, 0x80080000, 0xFFFFFFFF, 0x80000000] },
+  { offset = 0x44, type = "ptr", name = "respawn", points_to = "RespawnTable", nullable = true },
+]
+
+[[layout]]
+name = "KindInfoC"
+size = 0x50
+fields = [
+  { offset = 0x24, type = "u32", name = "flags", special = [0, 0x80, 0x80000, 0x80080, 0x4, 0x7FFFFFFF, 0xFFFFFFFF] },
+  { offset = 0x38, type = "callback", name = "spawn", callee = "info.spawn" },
+  { offset = 0x3C, type = "u32", name = "flags_second", special = [0, 0x80000, 0x7FFFFFFF, 0x80080000, 0xFFFFFFFF, 0x80000000] },
+  { offset = 0x44, type = "ptr", name = "respawn", points_to = "RespawnTable", nullable = true },
+]
+
+# A kind's respawn table: only its presence is read here.
+[[layout]]
+name = "RespawnTable"
+size = 0x14
+fields = []
+
+# A path follower (0x48 bytes) a stub hands out; the bytes are random.
+[[layout]]
+name = "PathFollower"
+size = 0x48
+fields = []
+
+# The object a spawn hook hands out as the new actor: the actor's 0x9C bytes
+# (the test fills them and gives the actor a marker).
+[[layout]]
+name = "NewActor"
+size = 0x9C
+fields = [
+  { offset = 0x0, type = "ptr", name = "marker" },
+  { offset = 0x3C, type = "ptr", name = "partner" },
+  { offset = 0x40, type = "ptr", name = "link" },
+]
+
+# The snapshot's blob as an input: counts, records, placement numbers (the test
+# builds it).
+[[layout]]
+name = "Blob"
+size = 4
+fields = []
+
+# The cell Snapshot::find writes the record's pointer to.
+[[layout]]
+name = "RecordOut"
+size = 4
+fields = [
+  { offset = 0x0, type = "ptr", name = "record" },
+]
+
+# The buffer func_808004FC writes a record into (zeroed: the new block of the
+# blob) and the cell func_80800AD8 writes a placement number into.
+[[layout]]
+name = "RecordBuf"
+size = 0x1C0
+fields = [
+  { offset = 0x0, type = "ptr", name = "marker" },
+]
+
+[[layout]]
+name = "PlacementBuf"
+size = 8
+fields = []
+
+# One record staged in place (func_80800B24): its first word is the marker pointer
+# the staging writes; its parts follow.
+[[layout]]
+name = "RecordBlob"
+size = 0xB0
+fields = [
+  { offset = 0x0, type = "ptr", name = "marker" },
+]
+
+[[layout]]
+name = "Blob0"
+size = 0x4
+fields = [
+
+]
+
+[[layout]]
+name = "Blob1"
+size = 0xB4
+fields = [
+  { offset = 0x4, type = "ptr", name = "record_0_marker" },
+]
+
+[[layout]]
+name = "Blob2"
+size = 0x164
+fields = [
+  { offset = 0x4, type = "ptr", name = "record_0_marker" },
+  { offset = 0xB4, type = "ptr", name = "record_1_marker" },
+]
+
+[[layout]]
+name = "Blob3"
+size = 0x214
+fields = [
+  { offset = 0x4, type = "ptr", name = "record_0_marker" },
+  { offset = 0xB4, type = "ptr", name = "record_1_marker" },
+  { offset = 0x164, type = "ptr", name = "record_2_marker" },
+]
+
+# ---- the pools (as in manager.toml and animation_rest.toml) ----
+
+[[layout]]
+name = "RespawnPool"
+size = 316
+fields = [
+  { offset = 0x0, type = "i16", name = "element_size", range = [24.0, 24.0] },
+  { offset = 0x2, type = "i16", name = "capacity", range = [13.0, 13.0] },
+]
+
+[[layout]]
+name = "RespawnPoolRef"
+size = 0x4
+fields = [
+  { offset = 0x0, type = "ptr", name = "pool", points_to = "RespawnPool" },
+]
+
+[[layout]]
+name = "PoolCell"
+size = 0x4
+fields = [
+  { offset = 0x0, type = "ptr", name = "pool", points_to = "FloorPool" },
+]
+
+[[layout]]
+name = "FloorPool"
+size = 0x190
+fields = [
+  { offset = 0x0, type = "i16", name = "element_size", range = [44, 44] },
+  { offset = 0x2, type = "i16", name = "capacity", range = [9.0, 9.0] },
+  { offset = 0x4, type = "i16", name = "e0.next_free", range = [0.0, 8.0], special = [0] },
+  { offset = 0x7, type = "u8", name = "e0.valid", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x28, type = "u32", name = "e0.flags", special = [0, 2097152, 67108864, 69206016, 32768, 4294967295] },
+  { offset = 0x2c, type = "u8", name = "e0.tinted", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x30, type = "i16", name = "e1.next_free", range = [0.0, 8.0], special = [0] },
+  { offset = 0x33, type = "u8", name = "e1.valid", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x54, type = "u32", name = "e1.flags", special = [0, 2097152, 67108864, 69206016, 32768, 4294967295] },
+  { offset = 0x58, type = "u8", name = "e1.tinted", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x5c, type = "i16", name = "e2.next_free", range = [0.0, 8.0], special = [0] },
+  { offset = 0x5f, type = "u8", name = "e2.valid", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x80, type = "u32", name = "e2.flags", special = [0, 2097152, 67108864, 69206016, 32768, 4294967295] },
+  { offset = 0x84, type = "u8", name = "e2.tinted", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x88, type = "i16", name = "e3.next_free", range = [0.0, 8.0], special = [0] },
+  { offset = 0x8b, type = "u8", name = "e3.valid", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0xac, type = "u32", name = "e3.flags", special = [0, 2097152, 67108864, 69206016, 32768, 4294967295] },
+  { offset = 0xb0, type = "u8", name = "e3.tinted", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0xb4, type = "i16", name = "e4.next_free", range = [0.0, 8.0], special = [0] },
+  { offset = 0xb7, type = "u8", name = "e4.valid", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0xd8, type = "u32", name = "e4.flags", special = [0, 2097152, 67108864, 69206016, 32768, 4294967295] },
+  { offset = 0xdc, type = "u8", name = "e4.tinted", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0xe0, type = "i16", name = "e5.next_free", range = [0.0, 8.0], special = [0] },
+  { offset = 0xe3, type = "u8", name = "e5.valid", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x104, type = "u32", name = "e5.flags", special = [0, 2097152, 67108864, 69206016, 32768, 4294967295] },
+  { offset = 0x108, type = "u8", name = "e5.tinted", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x10c, type = "i16", name = "e6.next_free", range = [0.0, 8.0], special = [0] },
+  { offset = 0x10f, type = "u8", name = "e6.valid", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x130, type = "u32", name = "e6.flags", special = [0, 2097152, 67108864, 69206016, 32768, 4294967295] },
+  { offset = 0x134, type = "u8", name = "e6.tinted", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x138, type = "i16", name = "e7.next_free", range = [0.0, 8.0], special = [0] },
+  { offset = 0x13b, type = "u8", name = "e7.valid", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x15c, type = "u32", name = "e7.flags", special = [0, 2097152, 67108864, 69206016, 32768, 4294967295] },
+  { offset = 0x160, type = "u8", name = "e7.tinted", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x164, type = "i16", name = "e8.next_free", range = [0.0, 8.0], special = [0] },
+  { offset = 0x167, type = "u8", name = "e8.valid", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x188, type = "u32", name = "e8.flags", special = [0, 2097152, 67108864, 69206016, 32768, 4294967295] },
+  { offset = 0x18c, type = "u8", name = "e8.tinted", range = [0.0, 1.0], special = [0, 1] },
+]
+
+[[layout]]
+name = "AnimCell"
+size = 0x4
+fields = [
+  { offset = 0x0, type = "ptr", name = "pool", points_to = "AnimPool" },
+]
+
+[[layout]]
+name = "PoolHeader"
+size = 8
+fields = [
+  { offset = 0x0, type = "ptr", name = "start", points_to = "PoolEntries" },
+  { offset = 0x4, type = "ptr", name = "end", points_to = "PoolTail" },
+]
+
+[[layout]]
+name = "PoolEntries"
+size = 24
+fields = [
+  { offset = 0x0, type = "i16", name = "e0.handle", range = [0.0, 5.0], special = [0, 3, 5] },
+  { offset = 0x2, type = "i16", name = "e0.time_to_live", range = [-2.0, 62.0], special = [0, 1, 2, -1, 58, 59, 60, 61, -32768] },
+  { offset = 0x4, type = "i16", name = "e0.used", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x6, type = "i16", name = "e1.handle", range = [0.0, 5.0], special = [0, 3, 5] },
+  { offset = 0x8, type = "i16", name = "e1.time_to_live", range = [-2.0, 62.0], special = [0, 1, 2, -1, 58, 59, 60, 61, -32768] },
+  { offset = 0xa, type = "i16", name = "e1.used", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0xc, type = "i16", name = "e2.handle", range = [0.0, 5.0], special = [0, 3, 5] },
+  { offset = 0xe, type = "i16", name = "e2.time_to_live", range = [-2.0, 62.0], special = [0, 1, 2, -1, 58, 59, 60, 61, -32768] },
+  { offset = 0x10, type = "i16", name = "e2.used", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x12, type = "i16", name = "e3.handle", range = [0.0, 5.0], special = [0, 3, 5] },
+  { offset = 0x14, type = "i16", name = "e3.time_to_live", range = [-2.0, 62.0], special = [0, 1, 2, -1, 58, 59, 60, 61, -32768] },
+  { offset = 0x16, type = "i16", name = "e3.used", range = [0.0, 1.0], special = [0, 1] },
+]
+
+[[layout]]
+name = "PoolTail"
+size = 8
+
+[[layout]]
+name = "AnimPool"
+size = 0x220
+fields = [
+  { offset = 0x0, type = "i16", name = "element_size", range = [60, 60] },
+  { offset = 0x2, type = "i16", name = "capacity", range = [9.0, 9.0] },
+  { offset = 0x4, type = "i16", name = "e0.next_free", range = [0.0, 8.0], special = [0] },
+  { offset = 0x6, type = "u16", name = "e0.timer_low" },
+  { offset = 0x8, type = "f32", name = "e0.subrange_start", range = [-0.5, 0.45], special = [0.0, 0.25, 0.45, -0.25, -0.0, -0.5] },
+  { offset = 0xc, type = "f32", name = "e0.subrange_end", range = [0.55, 1.9], special = [1.0, 0.75, 0.55, 1.5, 1.9] },
+  { offset = 0x10, type = "f32", name = "e0.duration", range = [0.1, 8.0], special = [1.0, 2.5, 0.25] },
+  { offset = 0x14, type = "f32", name = "e0.transition_duration", range = [0.05, 2.0], special = [0.2, 0.05] },
+  { offset = 0x18, type = "f32", name = "e0.start_position", range = [0.0, 1.0], special = [0.0, 0.999999] },
+  { offset = 0x1c, type = "i16", name = "e0.animation_index", range = [-3.0, 3000.0], special = [0, 1, -1] },
+  { offset = 0x1e, type = "u8", name = "e0.playback_type", range = [0.0, 4.0], special = [0, 1, 2, 3, 4] },
+  { offset = 0x1f, type = "u8", name = "e0.flags" },
+  { offset = 0x20, type = "u32", name = "e0.callback", range = [0.0, 0.0] },
+  { offset = 0x24, type = "i32", name = "e0.callback_argument" },
+  { offset = 0x28, type = "u8", name = "e0.current_slot", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x2a, type = "i16", name = "e0.slot0", range = [1.0, 4.0] },
+  { offset = 0x2c, type = "i16", name = "e0.slot1", range = [1.0, 4.0] },
+  { offset = 0x2e, type = "i16", name = "e0.slot2", range = [1.0, 4.0] },
+  { offset = 0x30, type = "f32", name = "e0.animation_timer", range = [-1.0, 1.9], special = [0.0, 0.999999, 0.5, -0.25, -1.0, 1.9] },
+  { offset = 0x34, type = "f32", name = "e0.blend", range = [0.0, 1.0], special = [0.0, 1.0, 0.5, 0.99999994] },
+  { offset = 0x38, type = "i16", name = "e0.animation_id", range = [0.0, 32767.0], special = [0, 1, 16383, 16384, 32767] },
+  { offset = 0x3a, type = "u8", name = "e0.transition_finished", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x3b, type = "u8", name = "e0.command", range = [0.0, 2.0], special = [0, 1, 2] },
+  { offset = 0x3c, type = "u8", name = "e0.mode", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x3d, type = "u8", name = "e0.first_frame", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x3e, type = "u8", name = "e0.use_span", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x40, type = "i16", name = "e1.next_free", range = [0.0, 8.0], special = [0] },
+  { offset = 0x42, type = "u16", name = "e1.timer_low" },
+  { offset = 0x44, type = "f32", name = "e1.subrange_start", range = [-0.5, 0.45], special = [0.0, 0.25, 0.45, -0.25, -0.0, -0.5] },
+  { offset = 0x48, type = "f32", name = "e1.subrange_end", range = [0.55, 1.9], special = [1.0, 0.75, 0.55, 1.5, 1.9] },
+  { offset = 0x4c, type = "f32", name = "e1.duration", range = [0.1, 8.0], special = [1.0, 2.5, 0.25] },
+  { offset = 0x50, type = "f32", name = "e1.transition_duration", range = [0.05, 2.0], special = [0.2, 0.05] },
+  { offset = 0x54, type = "f32", name = "e1.start_position", range = [0.0, 1.0], special = [0.0, 0.999999] },
+  { offset = 0x58, type = "i16", name = "e1.animation_index", range = [-3.0, 3000.0], special = [0, 1, -1] },
+  { offset = 0x5a, type = "u8", name = "e1.playback_type", range = [0.0, 4.0], special = [0, 1, 2, 3, 4] },
+  { offset = 0x5b, type = "u8", name = "e1.flags" },
+  { offset = 0x5c, type = "u32", name = "e1.callback", range = [0.0, 0.0] },
+  { offset = 0x60, type = "i32", name = "e1.callback_argument" },
+  { offset = 0x64, type = "u8", name = "e1.current_slot", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x66, type = "i16", name = "e1.slot0", range = [1.0, 4.0] },
+  { offset = 0x68, type = "i16", name = "e1.slot1", range = [1.0, 4.0] },
+  { offset = 0x6a, type = "i16", name = "e1.slot2", range = [1.0, 4.0] },
+  { offset = 0x6c, type = "f32", name = "e1.animation_timer", range = [-1.0, 1.9], special = [0.0, 0.999999, 0.5, -0.25, -1.0, 1.9] },
+  { offset = 0x70, type = "f32", name = "e1.blend", range = [0.0, 1.0], special = [0.0, 1.0, 0.5, 0.99999994] },
+  { offset = 0x74, type = "i16", name = "e1.animation_id", range = [0.0, 32767.0], special = [0, 1, 16383, 16384, 32767] },
+  { offset = 0x76, type = "u8", name = "e1.transition_finished", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x77, type = "u8", name = "e1.command", range = [0.0, 2.0], special = [0, 1, 2] },
+  { offset = 0x78, type = "u8", name = "e1.mode", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x79, type = "u8", name = "e1.first_frame", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x7a, type = "u8", name = "e1.use_span", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x7c, type = "i16", name = "e2.next_free", range = [0.0, 8.0], special = [0] },
+  { offset = 0x7e, type = "u16", name = "e2.timer_low" },
+  { offset = 0x80, type = "f32", name = "e2.subrange_start", range = [-0.5, 0.45], special = [0.0, 0.25, 0.45, -0.25, -0.0, -0.5] },
+  { offset = 0x84, type = "f32", name = "e2.subrange_end", range = [0.55, 1.9], special = [1.0, 0.75, 0.55, 1.5, 1.9] },
+  { offset = 0x88, type = "f32", name = "e2.duration", range = [0.1, 8.0], special = [1.0, 2.5, 0.25] },
+  { offset = 0x8c, type = "f32", name = "e2.transition_duration", range = [0.05, 2.0], special = [0.2, 0.05] },
+  { offset = 0x90, type = "f32", name = "e2.start_position", range = [0.0, 1.0], special = [0.0, 0.999999] },
+  { offset = 0x94, type = "i16", name = "e2.animation_index", range = [-3.0, 3000.0], special = [0, 1, -1] },
+  { offset = 0x96, type = "u8", name = "e2.playback_type", range = [0.0, 4.0], special = [0, 1, 2, 3, 4] },
+  { offset = 0x97, type = "u8", name = "e2.flags" },
+  { offset = 0x98, type = "u32", name = "e2.callback", range = [0.0, 0.0] },
+  { offset = 0x9c, type = "i32", name = "e2.callback_argument" },
+  { offset = 0xa0, type = "u8", name = "e2.current_slot", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0xa2, type = "i16", name = "e2.slot0", range = [1.0, 4.0] },
+  { offset = 0xa4, type = "i16", name = "e2.slot1", range = [1.0, 4.0] },
+  { offset = 0xa6, type = "i16", name = "e2.slot2", range = [1.0, 4.0] },
+  { offset = 0xa8, type = "f32", name = "e2.animation_timer", range = [-1.0, 1.9], special = [0.0, 0.999999, 0.5, -0.25, -1.0, 1.9] },
+  { offset = 0xac, type = "f32", name = "e2.blend", range = [0.0, 1.0], special = [0.0, 1.0, 0.5, 0.99999994] },
+  { offset = 0xb0, type = "i16", name = "e2.animation_id", range = [0.0, 32767.0], special = [0, 1, 16383, 16384, 32767] },
+  { offset = 0xb2, type = "u8", name = "e2.transition_finished", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0xb3, type = "u8", name = "e2.command", range = [0.0, 2.0], special = [0, 1, 2] },
+  { offset = 0xb4, type = "u8", name = "e2.mode", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0xb5, type = "u8", name = "e2.first_frame", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0xb6, type = "u8", name = "e2.use_span", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0xb8, type = "i16", name = "e3.next_free", range = [0.0, 8.0], special = [0] },
+  { offset = 0xba, type = "u16", name = "e3.timer_low" },
+  { offset = 0xbc, type = "f32", name = "e3.subrange_start", range = [-0.5, 0.45], special = [0.0, 0.25, 0.45, -0.25, -0.0, -0.5] },
+  { offset = 0xc0, type = "f32", name = "e3.subrange_end", range = [0.55, 1.9], special = [1.0, 0.75, 0.55, 1.5, 1.9] },
+  { offset = 0xc4, type = "f32", name = "e3.duration", range = [0.1, 8.0], special = [1.0, 2.5, 0.25] },
+  { offset = 0xc8, type = "f32", name = "e3.transition_duration", range = [0.05, 2.0], special = [0.2, 0.05] },
+  { offset = 0xcc, type = "f32", name = "e3.start_position", range = [0.0, 1.0], special = [0.0, 0.999999] },
+  { offset = 0xd0, type = "i16", name = "e3.animation_index", range = [-3.0, 3000.0], special = [0, 1, -1] },
+  { offset = 0xd2, type = "u8", name = "e3.playback_type", range = [0.0, 4.0], special = [0, 1, 2, 3, 4] },
+  { offset = 0xd3, type = "u8", name = "e3.flags" },
+  { offset = 0xd4, type = "u32", name = "e3.callback", range = [0.0, 0.0] },
+  { offset = 0xd8, type = "i32", name = "e3.callback_argument" },
+  { offset = 0xdc, type = "u8", name = "e3.current_slot", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0xde, type = "i16", name = "e3.slot0", range = [1.0, 4.0] },
+  { offset = 0xe0, type = "i16", name = "e3.slot1", range = [1.0, 4.0] },
+  { offset = 0xe2, type = "i16", name = "e3.slot2", range = [1.0, 4.0] },
+  { offset = 0xe4, type = "f32", name = "e3.animation_timer", range = [-1.0, 1.9], special = [0.0, 0.999999, 0.5, -0.25, -1.0, 1.9] },
+  { offset = 0xe8, type = "f32", name = "e3.blend", range = [0.0, 1.0], special = [0.0, 1.0, 0.5, 0.99999994] },
+  { offset = 0xec, type = "i16", name = "e3.animation_id", range = [0.0, 32767.0], special = [0, 1, 16383, 16384, 32767] },
+  { offset = 0xee, type = "u8", name = "e3.transition_finished", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0xef, type = "u8", name = "e3.command", range = [0.0, 2.0], special = [0, 1, 2] },
+  { offset = 0xf0, type = "u8", name = "e3.mode", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0xf1, type = "u8", name = "e3.first_frame", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0xf2, type = "u8", name = "e3.use_span", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0xf4, type = "i16", name = "e4.next_free", range = [0.0, 8.0], special = [0] },
+  { offset = 0xf6, type = "u16", name = "e4.timer_low" },
+  { offset = 0xf8, type = "f32", name = "e4.subrange_start", range = [-0.5, 0.45], special = [0.0, 0.25, 0.45, -0.25, -0.0, -0.5] },
+  { offset = 0xfc, type = "f32", name = "e4.subrange_end", range = [0.55, 1.9], special = [1.0, 0.75, 0.55, 1.5, 1.9] },
+  { offset = 0x100, type = "f32", name = "e4.duration", range = [0.1, 8.0], special = [1.0, 2.5, 0.25] },
+  { offset = 0x104, type = "f32", name = "e4.transition_duration", range = [0.05, 2.0], special = [0.2, 0.05] },
+  { offset = 0x108, type = "f32", name = "e4.start_position", range = [0.0, 1.0], special = [0.0, 0.999999] },
+  { offset = 0x10c, type = "i16", name = "e4.animation_index", range = [-3.0, 3000.0], special = [0, 1, -1] },
+  { offset = 0x10e, type = "u8", name = "e4.playback_type", range = [0.0, 4.0], special = [0, 1, 2, 3, 4] },
+  { offset = 0x10f, type = "u8", name = "e4.flags" },
+  { offset = 0x110, type = "u32", name = "e4.callback", range = [0.0, 0.0] },
+  { offset = 0x114, type = "i32", name = "e4.callback_argument" },
+  { offset = 0x118, type = "u8", name = "e4.current_slot", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x11a, type = "i16", name = "e4.slot0", range = [1.0, 4.0] },
+  { offset = 0x11c, type = "i16", name = "e4.slot1", range = [1.0, 4.0] },
+  { offset = 0x11e, type = "i16", name = "e4.slot2", range = [1.0, 4.0] },
+  { offset = 0x120, type = "f32", name = "e4.animation_timer", range = [-1.0, 1.9], special = [0.0, 0.999999, 0.5, -0.25, -1.0, 1.9] },
+  { offset = 0x124, type = "f32", name = "e4.blend", range = [0.0, 1.0], special = [0.0, 1.0, 0.5, 0.99999994] },
+  { offset = 0x128, type = "i16", name = "e4.animation_id", range = [0.0, 32767.0], special = [0, 1, 16383, 16384, 32767] },
+  { offset = 0x12a, type = "u8", name = "e4.transition_finished", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x12b, type = "u8", name = "e4.command", range = [0.0, 2.0], special = [0, 1, 2] },
+  { offset = 0x12c, type = "u8", name = "e4.mode", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x12d, type = "u8", name = "e4.first_frame", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x12e, type = "u8", name = "e4.use_span", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x130, type = "i16", name = "e5.next_free", range = [0.0, 8.0], special = [0] },
+  { offset = 0x132, type = "u16", name = "e5.timer_low" },
+  { offset = 0x134, type = "f32", name = "e5.subrange_start", range = [-0.5, 0.45], special = [0.0, 0.25, 0.45, -0.25, -0.0, -0.5] },
+  { offset = 0x138, type = "f32", name = "e5.subrange_end", range = [0.55, 1.9], special = [1.0, 0.75, 0.55, 1.5, 1.9] },
+  { offset = 0x13c, type = "f32", name = "e5.duration", range = [0.1, 8.0], special = [1.0, 2.5, 0.25] },
+  { offset = 0x140, type = "f32", name = "e5.transition_duration", range = [0.05, 2.0], special = [0.2, 0.05] },
+  { offset = 0x144, type = "f32", name = "e5.start_position", range = [0.0, 1.0], special = [0.0, 0.999999] },
+  { offset = 0x148, type = "i16", name = "e5.animation_index", range = [-3.0, 3000.0], special = [0, 1, -1] },
+  { offset = 0x14a, type = "u8", name = "e5.playback_type", range = [0.0, 4.0], special = [0, 1, 2, 3, 4] },
+  { offset = 0x14b, type = "u8", name = "e5.flags" },
+  { offset = 0x14c, type = "u32", name = "e5.callback", range = [0.0, 0.0] },
+  { offset = 0x150, type = "i32", name = "e5.callback_argument" },
+  { offset = 0x154, type = "u8", name = "e5.current_slot", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x156, type = "i16", name = "e5.slot0", range = [1.0, 4.0] },
+  { offset = 0x158, type = "i16", name = "e5.slot1", range = [1.0, 4.0] },
+  { offset = 0x15a, type = "i16", name = "e5.slot2", range = [1.0, 4.0] },
+  { offset = 0x15c, type = "f32", name = "e5.animation_timer", range = [-1.0, 1.9], special = [0.0, 0.999999, 0.5, -0.25, -1.0, 1.9] },
+  { offset = 0x160, type = "f32", name = "e5.blend", range = [0.0, 1.0], special = [0.0, 1.0, 0.5, 0.99999994] },
+  { offset = 0x164, type = "i16", name = "e5.animation_id", range = [0.0, 32767.0], special = [0, 1, 16383, 16384, 32767] },
+  { offset = 0x166, type = "u8", name = "e5.transition_finished", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x167, type = "u8", name = "e5.command", range = [0.0, 2.0], special = [0, 1, 2] },
+  { offset = 0x168, type = "u8", name = "e5.mode", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x169, type = "u8", name = "e5.first_frame", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x16a, type = "u8", name = "e5.use_span", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x16c, type = "i16", name = "e6.next_free", range = [0.0, 8.0], special = [0] },
+  { offset = 0x16e, type = "u16", name = "e6.timer_low" },
+  { offset = 0x170, type = "f32", name = "e6.subrange_start", range = [-0.5, 0.45], special = [0.0, 0.25, 0.45, -0.25, -0.0, -0.5] },
+  { offset = 0x174, type = "f32", name = "e6.subrange_end", range = [0.55, 1.9], special = [1.0, 0.75, 0.55, 1.5, 1.9] },
+  { offset = 0x178, type = "f32", name = "e6.duration", range = [0.1, 8.0], special = [1.0, 2.5, 0.25] },
+  { offset = 0x17c, type = "f32", name = "e6.transition_duration", range = [0.05, 2.0], special = [0.2, 0.05] },
+  { offset = 0x180, type = "f32", name = "e6.start_position", range = [0.0, 1.0], special = [0.0, 0.999999] },
+  { offset = 0x184, type = "i16", name = "e6.animation_index", range = [-3.0, 3000.0], special = [0, 1, -1] },
+  { offset = 0x186, type = "u8", name = "e6.playback_type", range = [0.0, 4.0], special = [0, 1, 2, 3, 4] },
+  { offset = 0x187, type = "u8", name = "e6.flags" },
+  { offset = 0x188, type = "u32", name = "e6.callback", range = [0.0, 0.0] },
+  { offset = 0x18c, type = "i32", name = "e6.callback_argument" },
+  { offset = 0x190, type = "u8", name = "e6.current_slot", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x192, type = "i16", name = "e6.slot0", range = [1.0, 4.0] },
+  { offset = 0x194, type = "i16", name = "e6.slot1", range = [1.0, 4.0] },
+  { offset = 0x196, type = "i16", name = "e6.slot2", range = [1.0, 4.0] },
+  { offset = 0x198, type = "f32", name = "e6.animation_timer", range = [-1.0, 1.9], special = [0.0, 0.999999, 0.5, -0.25, -1.0, 1.9] },
+  { offset = 0x19c, type = "f32", name = "e6.blend", range = [0.0, 1.0], special = [0.0, 1.0, 0.5, 0.99999994] },
+  { offset = 0x1a0, type = "i16", name = "e6.animation_id", range = [0.0, 32767.0], special = [0, 1, 16383, 16384, 32767] },
+  { offset = 0x1a2, type = "u8", name = "e6.transition_finished", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x1a3, type = "u8", name = "e6.command", range = [0.0, 2.0], special = [0, 1, 2] },
+  { offset = 0x1a4, type = "u8", name = "e6.mode", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x1a5, type = "u8", name = "e6.first_frame", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x1a6, type = "u8", name = "e6.use_span", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x1a8, type = "i16", name = "e7.next_free", range = [0.0, 8.0], special = [0] },
+  { offset = 0x1aa, type = "u16", name = "e7.timer_low" },
+  { offset = 0x1ac, type = "f32", name = "e7.subrange_start", range = [-0.5, 0.45], special = [0.0, 0.25, 0.45, -0.25, -0.0, -0.5] },
+  { offset = 0x1b0, type = "f32", name = "e7.subrange_end", range = [0.55, 1.9], special = [1.0, 0.75, 0.55, 1.5, 1.9] },
+  { offset = 0x1b4, type = "f32", name = "e7.duration", range = [0.1, 8.0], special = [1.0, 2.5, 0.25] },
+  { offset = 0x1b8, type = "f32", name = "e7.transition_duration", range = [0.05, 2.0], special = [0.2, 0.05] },
+  { offset = 0x1bc, type = "f32", name = "e7.start_position", range = [0.0, 1.0], special = [0.0, 0.999999] },
+  { offset = 0x1c0, type = "i16", name = "e7.animation_index", range = [-3.0, 3000.0], special = [0, 1, -1] },
+  { offset = 0x1c2, type = "u8", name = "e7.playback_type", range = [0.0, 4.0], special = [0, 1, 2, 3, 4] },
+  { offset = 0x1c3, type = "u8", name = "e7.flags" },
+  { offset = 0x1c4, type = "u32", name = "e7.callback", range = [0.0, 0.0] },
+  { offset = 0x1c8, type = "i32", name = "e7.callback_argument" },
+  { offset = 0x1cc, type = "u8", name = "e7.current_slot", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x1ce, type = "i16", name = "e7.slot0", range = [1.0, 4.0] },
+  { offset = 0x1d0, type = "i16", name = "e7.slot1", range = [1.0, 4.0] },
+  { offset = 0x1d2, type = "i16", name = "e7.slot2", range = [1.0, 4.0] },
+  { offset = 0x1d4, type = "f32", name = "e7.animation_timer", range = [-1.0, 1.9], special = [0.0, 0.999999, 0.5, -0.25, -1.0, 1.9] },
+  { offset = 0x1d8, type = "f32", name = "e7.blend", range = [0.0, 1.0], special = [0.0, 1.0, 0.5, 0.99999994] },
+  { offset = 0x1dc, type = "i16", name = "e7.animation_id", range = [0.0, 32767.0], special = [0, 1, 16383, 16384, 32767] },
+  { offset = 0x1de, type = "u8", name = "e7.transition_finished", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x1df, type = "u8", name = "e7.command", range = [0.0, 2.0], special = [0, 1, 2] },
+  { offset = 0x1e0, type = "u8", name = "e7.mode", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x1e1, type = "u8", name = "e7.first_frame", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x1e2, type = "u8", name = "e7.use_span", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x1e4, type = "i16", name = "e8.next_free", range = [0.0, 8.0], special = [0] },
+  { offset = 0x1e6, type = "u16", name = "e8.timer_low" },
+  { offset = 0x1e8, type = "f32", name = "e8.subrange_start", range = [-0.5, 0.45], special = [0.0, 0.25, 0.45, -0.25, -0.0, -0.5] },
+  { offset = 0x1ec, type = "f32", name = "e8.subrange_end", range = [0.55, 1.9], special = [1.0, 0.75, 0.55, 1.5, 1.9] },
+  { offset = 0x1f0, type = "f32", name = "e8.duration", range = [0.1, 8.0], special = [1.0, 2.5, 0.25] },
+  { offset = 0x1f4, type = "f32", name = "e8.transition_duration", range = [0.05, 2.0], special = [0.2, 0.05] },
+  { offset = 0x1f8, type = "f32", name = "e8.start_position", range = [0.0, 1.0], special = [0.0, 0.999999] },
+  { offset = 0x1fc, type = "i16", name = "e8.animation_index", range = [-3.0, 3000.0], special = [0, 1, -1] },
+  { offset = 0x1fe, type = "u8", name = "e8.playback_type", range = [0.0, 4.0], special = [0, 1, 2, 3, 4] },
+  { offset = 0x1ff, type = "u8", name = "e8.flags" },
+  { offset = 0x200, type = "u32", name = "e8.callback", range = [0.0, 0.0] },
+  { offset = 0x204, type = "i32", name = "e8.callback_argument" },
+  { offset = 0x208, type = "u8", name = "e8.current_slot", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x20a, type = "i16", name = "e8.slot0", range = [1.0, 4.0] },
+  { offset = 0x20c, type = "i16", name = "e8.slot1", range = [1.0, 4.0] },
+  { offset = 0x20e, type = "i16", name = "e8.slot2", range = [1.0, 4.0] },
+  { offset = 0x210, type = "f32", name = "e8.animation_timer", range = [-1.0, 1.9], special = [0.0, 0.999999, 0.5, -0.25, -1.0, 1.9] },
+  { offset = 0x214, type = "f32", name = "e8.blend", range = [0.0, 1.0], special = [0.0, 1.0, 0.5, 0.99999994] },
+  { offset = 0x218, type = "i16", name = "e8.animation_id", range = [0.0, 32767.0], special = [0, 1, 16383, 16384, 32767] },
+  { offset = 0x21a, type = "u8", name = "e8.transition_finished", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x21b, type = "u8", name = "e8.command", range = [0.0, 2.0], special = [0, 1, 2] },
+  { offset = 0x21c, type = "u8", name = "e8.mode", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x21d, type = "u8", name = "e8.first_frame", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x21e, type = "u8", name = "e8.use_span", range = [0.0, 1.0], special = [0, 1] },
+]
+
+# ---- state ----
+
+[[state]]
+name = "actor_array"
+global = "D_80136EE0"
+layout = "ActorArray"
+
+[[state]]
+name = "pending_deletes"
+global = "D_80135A50"
+type = "i32"
+range = [-3.0, 20.0]
+special = [-1, 0, 1, 2]
+
+# The respawn pool (see the layout).
+[[state]]
+name = "respawn_pool"
+global = "D_80136F00"
+layout = "RespawnPoolRef"
+
+# The pools of the components (see the layouts): the floor pool is in the case
+# because the pools' loader reads it; no function here touches it.
+[[state]]
+name = "floor_pool"
+global = "D_80136E80"
+layout = "PoolCell"
+
+[[state]]
+name = "anim_pool"
+global = "D_80136E70"
+layout = "AnimCell"
+
+[[state]]
+name = "pose_pool"
+global = "D_80126CC0"
+layout = "PoolHeader"
+
+# The default timing mode of a new controller (an acquisition in the restore).
+[[state]]
+name = "default_mode_flag"
+global = "D_801275E0"
+type = "u8"
+special = [0, 1, 0x80, 0xFF]
+
+# ---- functions ----
+
+# Whether an actor has any extra data handle (three halfwords at +0x82).
+
+[[function]]
+original = "func_80800F98_subaddiestore"
+rust = "Actor::has_local_data"
+returns = "i32"
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+notes = "The three handles are 0 to 3; the case with all three 0 and each alone are special."
+
+# The lookup by placement number: the first record, else the first placement entry,
+# else nothing. The blob is built by the test (counts from 0 to 3 records and 0 to 3
+# placements; the numbers come from a small set so that every outcome is met).
+
+[[function]]
+original = "func_80801054_subaddiestore"
+rust = "Snapshot::find"
+returns = "i32"
+inputs = [
+  { name = "blob", type = "Blob*" },
+  { name = "actor", type = "Actor*" },
+  { name = "out_record", type = "RecordOut*" },
+]
+notes = "The record's pointer goes into the cell (NULL for a placement entry, untouched for none); the records are of every shape (path follower, respawn record, extra data)."
+
+# Whether a saved actor has no live counterpart: placement 0 never has one; else
+# the live actors' placement numbers (the actor array of the case) decide.
+
+[[function]]
+original = "func_80800330_subaddiestore"
+rust = "has_no_live_actor"
+returns = "i32"
+allow = ["func_801067C4", "func_8010682C", "vector_size", "vector_at"]
+inputs = [
+  { name = "record", type = "Actor*" },
+]
+notes = "The record's placement number is drawn from the small set the live actors use; 0 is special."
+
+# The policy: skip, full or placement only. The actor is an element of the vector of the
+# case; its bits (marker, in snapshot, marked for deletion, cutscene-only) and its kind's
+# flag word decide; a cutscene-only actor asks the cutscene storage flag, the cutscene's
+# map and the current map (drawn 0 or 1 per case, so that they are equal or not).
+
+[[function]]
+original = "func_80800260_subaddiestore"
+rust = "store_policy"
+returns = "i32"
+allow = ["func_80100368", "func_80102F74", "func_80102FA0", "func_80081D34"]
+inputs = [
+  { name = "actor", type = "ptr" },
+]
+stubs = [
+  { callee = "kind_a.info", callback = true, returns = "ptr", object = { type = "KindInfoA*", name = "info_a" } },
+  { callee = "kind_b.info", callback = true, returns = "ptr", object = { type = "KindInfoB*", name = "info_b" } },
+  { callee = "kind_c.info", callback = true, returns = "ptr", object = { type = "KindInfoC*", name = "info_c" } },
+  { callee = "info.spawn", callback = true, args = ["i32[3]", "i32", "ptr", "ptr", "u32"], returns = "ptr", object = { type = "NewActor*", per_arg = 1, count = 4, keyed = true } },
+  { callee = "func_800DB9B0", returns = "i32", value = "random_bool" },
+  { callee = "_glcutDll_entrypoint_8", returns = "i32", value = "random_bool" },
+  { callee = "func_800EA05C", returns = "i32", value = "random_bool" },
+]
+notes = "One call of the policy per case; the stubs of the cutscene and the map are drawn per case."
+
+# The first pass: counts the records and the placement entries (the original also
+# adds up the blob's size, which asks the handle table for the size of every extra
+# data block: the adapter replays those calls; the size is not compared, D-20).
+
+[[function]]
+original = "func_808003AC_subaddiestore"
+rust = "count_entries"
+allow = ["func_801067C4", "func_8010682C", "vector_size", "vector_at", "func_80100368", "func_80102F74", "func_80102FA0", "func_80081D34"]
+inputs = [
+  { name = "full_count", type = "i32[1]" },
+  { name = "placement_count", type = "i32[1]" },
+]
+stubs = [
+  { callee = "kind_a.info", callback = true, returns = "ptr", object = { type = "KindInfoA*", name = "info_a" } },
+  { callee = "kind_b.info", callback = true, returns = "ptr", object = { type = "KindInfoB*", name = "info_b" } },
+  { callee = "kind_c.info", callback = true, returns = "ptr", object = { type = "KindInfoC*", name = "info_c" } },
+  { callee = "info.spawn", callback = true, args = ["i32[3]", "i32", "ptr", "ptr", "u32"], returns = "ptr", object = { type = "NewActor*", per_arg = 1, count = 4, keyed = true } },
+  { callee = "func_800DB9B0", returns = "i32", value = "random_bool" },
+  { callee = "_glcutDll_entrypoint_8", returns = "i32", value = "random_bool" },
+  { callee = "func_800EA05C", returns = "i32", value = "random_bool" },
+  { callee = "func_8001B7B8", args = ["i16"], returns = "i32", value = 8 },
+  { callee = "func_8001B798", args = ["i16"], returns = "ptr", object = { type = "u8[64]", name = "block", per_arg = 0, count = 4 } },
+]
+notes = "The byte count the original returns is dropped (D-20); the two counts are the out-parameters."
+
+# Writes the placement number of a placement-only actor and moves the write
+# pointer; asks the policy again.
+
+[[function]]
+original = "func_80800AD8_subaddiestore"
+rust = "save_placement"
+returns = "ptr"
+allow = ["func_80100368", "func_80102F74", "func_80102FA0", "func_80081D34"]
+inputs = [
+  { name = "actor", type = "ptr" },
+  { name = "out", type = "PlacementBuf*" },
+]
+stubs = [
+  { callee = "kind_a.info", callback = true, returns = "ptr", object = { type = "KindInfoA*", name = "info_a" } },
+  { callee = "kind_b.info", callback = true, returns = "ptr", object = { type = "KindInfoB*", name = "info_b" } },
+  { callee = "kind_c.info", callback = true, returns = "ptr", object = { type = "KindInfoC*", name = "info_c" } },
+  { callee = "info.spawn", callback = true, args = ["i32[3]", "i32", "ptr", "ptr", "u32"], returns = "ptr", object = { type = "NewActor*", per_arg = 1, count = 4, keyed = true } },
+  { callee = "func_800DB9B0", returns = "i32", value = "random_bool" },
+  { callee = "_glcutDll_entrypoint_8", returns = "i32", value = "random_bool" },
+  { callee = "func_800EA05C", returns = "i32", value = "random_bool" },
+]
+notes = "The result is the new write pointer: the buffer's start or four bytes on."
+
+# Saves one actor in full behind the write pointer: its 0x9C bytes with the handles
+# cleared, the marker's bits, the animation controller's state (four conversions of
+# floats, each stored before the next), the path follower, the respawn record and the
+# extra data blocks. K&R: the original calls the policy without an argument (the actor
+# is still in $a0). The result is the new write pointer.
+
+[[function]]
+original = "func_808004FC_subaddiestore"
+rust = "save_record"
+returns = "ptr"
+allow = ["func_801067C4", "func_8010682C", "vector_size", "vector_at", "func_80100368", "func_80102F74", "func_80102FA0", "func_80081D34", "freelist_next", "func_8008A990", "func_8008AA0C", "func_8008AAC0", "func_8008AB84", "func_8008AC4C", "func_8008AD80", "func_8008ADBC", "func_8008ADE4", "func_8008AEB4", "anctrl_setIndex", "func_8008AEDC", "func_8008AEE4", "func_8008AF04", "anctrl_reset", "func_8008AFCC", "anctrl_start", "func_8008B10C", "anctrl_setPlaybackType", "func_8008B188", "anctrl_setSmoothTransition", "anctrl_setDuration", "func_8008B1C8", "anctrl_setSubrange", "func_8008B238", "anctrl_setStart", "anctrl_getIndex", "anctrl_getPlaybackType", "func_8008B28C", "func_8008B29C", "func_8008B2AC", "anctrl_getAnimTimer", "func_8008B2D4", "func_8008B2DC", "func_8008B2E8", "func_8008B304", "anctrl_isStopped", "anctrl_isAt", "func_8008B4A8", "func_8008B4C4", "func_8008B4D4", "func_8008B4F4", "func_8008B518", "func_8008B5E8", "func_800D8FF8", "func_800E6A00", "func_8008C0C8", "func_8008C1C0", "func_8008C0D0", "func_8008C1E4", "func_8008C1F0", "func_8008C0AC", "func_8008C270", "func_8008C1B8", "func_8008C0C0", "func_8008C1CC", "func_8008C1D4", "func_8008C1DC", "func_8008C124", "func_8008C038", "func_8008C0D8", "func_8008C0B8", "func_8008C27C", "func_8008BD1C", "func_8008BD3C", "func_8008BD74", "func_8008BD94", "func_8008BEB4", "func_8008BCEC", "func_8008BCB4", "func_8008BC94", "func_8008BC6C", "func_8008BC2C", "func_8008BC4C", "func_8008BBF0", "func_8008B8E0", "func_8008B90C", "func_8008B954", "func_8008B9C4", "func_8008BAC0", "func_8008BBC0", "freelist_at", "freelist_next", "freelist_erase", "func_80104200", "func_80104248", "func_80104268", "func_801042B8", "func_801042D8", "func_80104328", "func_80100368", "func_80081D34", "func_8010108C", "func_80101080", "func_800DC298", "func_800DC0C0", "func_8010A698", "func_80104200", "func_80104248", "func_80106F30", "rare_memcpy", "func_8010A610", "anctrl_getIndex", "anctrl_getPlaybackType", "func_8008B28C", "func_8008B29C", "func_8008B2AC", "func_8008B238", "anctrl_getAnimTimer", "func_8008B2D4", "freelist_at", "freelist_next"]
+inputs = [
+  { name = "actor", type = "ptr" },
+  { name = "out", type = "RecordBuf*" },
+]
+stubs = [
+  { callee = "kind_a.info", callback = true, returns = "ptr", object = { type = "KindInfoA*", name = "info_a" } },
+  { callee = "kind_b.info", callback = true, returns = "ptr", object = { type = "KindInfoB*", name = "info_b" } },
+  { callee = "kind_c.info", callback = true, returns = "ptr", object = { type = "KindInfoC*", name = "info_c" } },
+  { callee = "info.spawn", callback = true, args = ["i32[3]", "i32", "ptr", "ptr", "u32"], returns = "ptr", object = { type = "NewActor*", per_arg = 1, count = 4, keyed = true } },
+  { callee = "func_800DB9B0", returns = "i32", value = "random_bool" },
+  { callee = "_glcutDll_entrypoint_8", returns = "i32", value = "random_bool" },
+  { callee = "func_800EA05C", returns = "i32", value = "random_bool" },
+  { callee = "func_80105494", args = ["ptr"], returns = "ptr", object = "PathFollower*" },
+  { callee = "func_8001B7B8", args = ["i16"], returns = "i32", value = 8 },
+  { callee = "func_8001B798", args = ["i16"], returns = "ptr", object = { type = "u8[64]", name = "block", per_arg = 0, count = 4 } },
+]
+notes = "The record is written into a zeroed buffer; the controllers' floats are inside 0 to 1 (Q-g2-42, no conversion stops); the stopping case is the next entry."
+
+# The same where a float of the actor's controller stops the conversion (X20): the test
+# sets the subrange's end, the timer or the controller's own timer to a value that does
+# not fit an unsigned integer after the scaling; the record holds what had been stored.
+
+[[function]]
+original = "func_808004FC_subaddiestore"
+rust = "save_record_stopping"
+returns = "ptr"
+traps = "float_to_int"
+allow = ["func_801067C4", "func_8010682C", "vector_size", "vector_at", "func_80100368", "func_80102F74", "func_80102FA0", "func_80081D34", "freelist_next", "func_8008A990", "func_8008AA0C", "func_8008AAC0", "func_8008AB84", "func_8008AC4C", "func_8008AD80", "func_8008ADBC", "func_8008ADE4", "func_8008AEB4", "anctrl_setIndex", "func_8008AEDC", "func_8008AEE4", "func_8008AF04", "anctrl_reset", "func_8008AFCC", "anctrl_start", "func_8008B10C", "anctrl_setPlaybackType", "func_8008B188", "anctrl_setSmoothTransition", "anctrl_setDuration", "func_8008B1C8", "anctrl_setSubrange", "func_8008B238", "anctrl_setStart", "anctrl_getIndex", "anctrl_getPlaybackType", "func_8008B28C", "func_8008B29C", "func_8008B2AC", "anctrl_getAnimTimer", "func_8008B2D4", "func_8008B2DC", "func_8008B2E8", "func_8008B304", "anctrl_isStopped", "anctrl_isAt", "func_8008B4A8", "func_8008B4C4", "func_8008B4D4", "func_8008B4F4", "func_8008B518", "func_8008B5E8", "func_800D8FF8", "func_800E6A00", "func_8008C0C8", "func_8008C1C0", "func_8008C0D0", "func_8008C1E4", "func_8008C1F0", "func_8008C0AC", "func_8008C270", "func_8008C1B8", "func_8008C0C0", "func_8008C1CC", "func_8008C1D4", "func_8008C1DC", "func_8008C124", "func_8008C038", "func_8008C0D8", "func_8008C0B8", "func_8008C27C", "func_8008BD1C", "func_8008BD3C", "func_8008BD74", "func_8008BD94", "func_8008BEB4", "func_8008BCEC", "func_8008BCB4", "func_8008BC94", "func_8008BC6C", "func_8008BC2C", "func_8008BC4C", "func_8008BBF0", "func_8008B8E0", "func_8008B90C", "func_8008B954", "func_8008B9C4", "func_8008BAC0", "func_8008BBC0", "freelist_at", "freelist_next", "freelist_erase", "func_80104200", "func_80104248", "func_80104268", "func_801042B8", "func_801042D8", "func_80104328", "func_80100368", "func_80081D34", "func_8010108C", "func_80101080", "func_800DC298", "func_800DC0C0", "func_8010A698", "func_80104200", "func_80104248", "func_80106F30", "rare_memcpy", "func_8010A610", "anctrl_getIndex", "anctrl_getPlaybackType", "func_8008B28C", "func_8008B29C", "func_8008B2AC", "func_8008B238", "anctrl_getAnimTimer", "func_8008B2D4", "freelist_at", "freelist_next"]
+inputs = [
+  { name = "actor", type = "ptr" },
+  { name = "out", type = "RecordBuf*" },
+]
+stubs = [
+  { callee = "kind_a.info", callback = true, returns = "ptr", object = { type = "KindInfoA*", name = "info_a" } },
+  { callee = "kind_b.info", callback = true, returns = "ptr", object = { type = "KindInfoB*", name = "info_b" } },
+  { callee = "kind_c.info", callback = true, returns = "ptr", object = { type = "KindInfoC*", name = "info_c" } },
+  { callee = "info.spawn", callback = true, args = ["i32[3]", "i32", "ptr", "ptr", "u32"], returns = "ptr", object = { type = "NewActor*", per_arg = 1, count = 4, keyed = true } },
+  { callee = "func_800DB9B0", returns = "i32", value = "random_bool" },
+  { callee = "_glcutDll_entrypoint_8", returns = "i32", value = "random_bool" },
+  { callee = "func_800EA05C", returns = "i32", value = "random_bool" },
+  { callee = "func_80105494", args = ["ptr"], returns = "ptr", object = "PathFollower*" },
+  { callee = "func_8001B7B8", args = ["i16"], returns = "i32", value = 8 },
+  { callee = "func_8001B798", args = ["i16"], returns = "ptr", object = { type = "u8[64]", name = "block", per_arg = 0, count = 4 } },
+]
+notes = "The fields the original stored before the stop are compared in the buffer; the blob's flag that says the actor has an animation is set after the conversions, so it is clear in a stopped record."
+
+# Applies a saved record to a live actor: the record is staged in place (the live marker
+# and animation handle, a new path follower, a new respawn record, new extra data
+# blocks), copied over the actor, the controller set from it (made or released), the
+# marker set from it and moved to the actor.
+
+[[function]]
+original = "func_80800B24_subaddiestore"
+rust = "apply_record"
+traps = "float_to_int"
+allow = ["func_801067C4", "func_8010682C", "vector_size", "vector_at", "func_80100368", "func_80102F74", "func_80102FA0", "func_80081D34", "freelist_next", "func_8008A990", "func_8008AA0C", "func_8008AAC0", "func_8008AB84", "func_8008AC4C", "func_8008AD80", "func_8008ADBC", "func_8008ADE4", "func_8008AEB4", "anctrl_setIndex", "func_8008AEDC", "func_8008AEE4", "func_8008AF04", "anctrl_reset", "func_8008AFCC", "anctrl_start", "func_8008B10C", "anctrl_setPlaybackType", "func_8008B188", "anctrl_setSmoothTransition", "anctrl_setDuration", "func_8008B1C8", "anctrl_setSubrange", "func_8008B238", "anctrl_setStart", "anctrl_getIndex", "anctrl_getPlaybackType", "func_8008B28C", "func_8008B29C", "func_8008B2AC", "anctrl_getAnimTimer", "func_8008B2D4", "func_8008B2DC", "func_8008B2E8", "func_8008B304", "anctrl_isStopped", "anctrl_isAt", "func_8008B4A8", "func_8008B4C4", "func_8008B4D4", "func_8008B4F4", "func_8008B518", "func_8008B5E8", "func_800D8FF8", "func_800E6A00", "func_8008C0C8", "func_8008C1C0", "func_8008C0D0", "func_8008C1E4", "func_8008C1F0", "func_8008C0AC", "func_8008C270", "func_8008C1B8", "func_8008C0C0", "func_8008C1CC", "func_8008C1D4", "func_8008C1DC", "func_8008C124", "func_8008C038", "func_8008C0D8", "func_8008C0B8", "func_8008C27C", "func_8008BD1C", "func_8008BD3C", "func_8008BD74", "func_8008BD94", "func_8008BEB4", "func_8008BCEC", "func_8008BCB4", "func_8008BC94", "func_8008BC6C", "func_8008BC2C", "func_8008BC4C", "func_8008BBF0", "func_8008B8E0", "func_8008B90C", "func_8008B954", "func_8008B9C4", "func_8008BAC0", "func_8008BBC0", "freelist_at", "freelist_next", "freelist_erase", "func_80104200", "func_80104248", "func_80104268", "func_801042B8", "func_801042D8", "func_80104328", "func_80100368", "func_80081D34", "func_8010108C", "func_80101080", "func_800DC298", "func_800DC0C0", "func_8010A698", "func_8010A654", "func_80104200", "func_80104248", "func_80104268", "func_801042B8", "func_801042D8", "func_80104328", "func_80106F30", "func_80106EE0", "func_80106E88", "func_80107200", "func_80107320", "func_80103014", "func_800EC124", "func_800EC0EC", "func_800EC058", "func_800EC030", "func_800FFAB0", "func_800EE904", "func_800EE88C", "func_800EE940", "func_800EF04C", "func_800EF334", "func_80106790", "rare_memcpy", "_bzero", "func_800136D0", "func_800DC214", "func_800DC1AC", "func_800F0D50", "anctrl_setIndex", "anctrl_setPlaybackType", "func_8008B188", "anctrl_setSmoothTransition", "anctrl_setDuration", "func_8008B10C", "anctrl_setSubrange", "anctrl_start", "func_8008B2DC", "func_8008AFCC", "func_8008B518", "func_8008B4F4", "anctrl_reset", "func_8008B1C8", "func_8008B2E8", "freelist_at", "freelist_next", "freelist_erase", "func_80108474", "func_80108C90"]
+inputs = [
+  { name = "record", type = "RecordBlob*" },
+  { name = "actor", type = "ptr" },
+]
+stubs = [
+  { callee = "kind_a.info", callback = true, returns = "ptr", object = { type = "KindInfoA*", name = "info_a" } },
+  { callee = "kind_b.info", callback = true, returns = "ptr", object = { type = "KindInfoB*", name = "info_b" } },
+  { callee = "kind_c.info", callback = true, returns = "ptr", object = { type = "KindInfoC*", name = "info_c" } },
+  { callee = "info.spawn", callback = true, args = ["i32[3]", "i32", "ptr", "ptr", "u32"], returns = "ptr", object = { type = "NewActor*", per_arg = 1, count = 4, keyed = true } },
+  { callee = "func_8001B7B8", args = ["i16"], returns = "i32", value = 8 },
+  { callee = "func_8001B798", args = ["i16"], returns = "ptr", object = { type = "u8[64]", name = "block", per_arg = 0, count = 4 } },
+  { callee = "func_8001B668", args = ["i32", "i32"], returns = "i16", value = 3 },
+  { callee = "func_8001B754", args = ["i16"] },
+  { callee = "func_80105634", args = ["ptr"] },
+  { callee = "func_8010556C", args = ["ptr"], returns = "ptr", object = "PathFollower*" },
+  { callee = "func_800BD97C", args = ["i32[3]"], returns = "i32", value = 0 },
+  { callee = "func_800CDFD0", args = ["ptr"] },
+  { callee = "func_800DFCC0", args = ["i32"] },
+]
+notes = "Record and actor are drawn in every combination of the parts; the staged record is compared byte for byte."
+
+# Takes the snapshot of the live actors behind the caller's bytes: the counts of the first pass,
+# the records, the placement numbers; the block is reallocated (served heap).
+
+[[function]]
+original = "subaddiestore_entrypoint_0"
+rust = "take_snapshot"
+returns = "ptr"
+allow = ["func_801067C4", "func_8010682C", "vector_size", "vector_at", "func_80100368", "func_80102F74", "func_80102FA0", "func_80081D34", "freelist_next", "func_8008A990", "func_8008AA0C", "func_8008AAC0", "func_8008AB84", "func_8008AC4C", "func_8008AD80", "func_8008ADBC", "func_8008ADE4", "func_8008AEB4", "anctrl_setIndex", "func_8008AEDC", "func_8008AEE4", "func_8008AF04", "anctrl_reset", "func_8008AFCC", "anctrl_start", "func_8008B10C", "anctrl_setPlaybackType", "func_8008B188", "anctrl_setSmoothTransition", "anctrl_setDuration", "func_8008B1C8", "anctrl_setSubrange", "func_8008B238", "anctrl_setStart", "anctrl_getIndex", "anctrl_getPlaybackType", "func_8008B28C", "func_8008B29C", "func_8008B2AC", "anctrl_getAnimTimer", "func_8008B2D4", "func_8008B2DC", "func_8008B2E8", "func_8008B304", "anctrl_isStopped", "anctrl_isAt", "func_8008B4A8", "func_8008B4C4", "func_8008B4D4", "func_8008B4F4", "func_8008B518", "func_8008B5E8", "func_800D8FF8", "func_800E6A00", "func_8008C0C8", "func_8008C1C0", "func_8008C0D0", "func_8008C1E4", "func_8008C1F0", "func_8008C0AC", "func_8008C270", "func_8008C1B8", "func_8008C0C0", "func_8008C1CC", "func_8008C1D4", "func_8008C1DC", "func_8008C124", "func_8008C038", "func_8008C0D8", "func_8008C0B8", "func_8008C27C", "func_8008BD1C", "func_8008BD3C", "func_8008BD74", "func_8008BD94", "func_8008BEB4", "func_8008BCEC", "func_8008BCB4", "func_8008BC94", "func_8008BC6C", "func_8008BC2C", "func_8008BC4C", "func_8008BBF0", "func_8008B8E0", "func_8008B90C", "func_8008B954", "func_8008B9C4", "func_8008BAC0", "func_8008BBC0", "freelist_at", "freelist_next", "freelist_erase", "func_80104200", "func_80104248", "func_80104268", "func_801042B8", "func_801042D8", "func_80104328", "func_80100368", "func_80081D34", "func_8010108C", "func_80101080", "func_800DC298", "func_800DC0C0", "func_8010A698", "func_80104200", "func_80104248", "func_80106F30", "rare_memcpy", "func_8010A610", "anctrl_getIndex", "anctrl_getPlaybackType", "func_8008B28C", "func_8008B29C", "func_8008B2AC", "func_8008B238", "anctrl_getAnimTimer", "func_8008B2D4", "freelist_at", "freelist_next", "heap_realloc"]
+inputs = [
+  { name = "blob", type = "Blob*" },
+  { name = "blob_end", type = "ptr" },
+]
+stubs = [
+  { callee = "kind_a.info", callback = true, returns = "ptr", object = { type = "KindInfoA*", name = "info_a" } },
+  { callee = "kind_b.info", callback = true, returns = "ptr", object = { type = "KindInfoB*", name = "info_b" } },
+  { callee = "kind_c.info", callback = true, returns = "ptr", object = { type = "KindInfoC*", name = "info_c" } },
+  { callee = "info.spawn", callback = true, args = ["i32[3]", "i32", "ptr", "ptr", "u32"], returns = "ptr", object = { type = "NewActor*", per_arg = 1, count = 4, keyed = true } },
+  { callee = "func_800DB9B0", returns = "i32", value = "random_bool" },
+  { callee = "_glcutDll_entrypoint_8", returns = "i32", value = "random_bool" },
+  { callee = "func_800EA05C", returns = "i32", value = "random_bool" },
+  { callee = "func_80105494", args = ["ptr"], returns = "ptr", object = "PathFollower*" },
+  { callee = "func_8001B7B8", args = ["i16"], returns = "i32", value = 8 },
+  { callee = "func_8001B798", args = ["i16"], returns = "ptr", object = { type = "u8[64]", name = "block", per_arg = 0, count = 4 } },
+]
+notes = "The result is the reallocated block: the caller's bytes, the two counts, the records and the placement numbers."
+
+# Restores the blob onto the map: live actors with a placement number are matched with
+# the blob (a record is applied, a placement entry leaves the actor, an actor without
+# an entry is marked for deletion), then the records without a live actor are spawned
+# again and applied. The blobs of the test have 0 to 3 records without parts (the
+# parts are compared in the entry of func_80800B24) and 0 to 3 placement numbers.
+
+[[function]]
+original = "subaddiestore_entrypoint_1"
+rust = "restore_snapshot"
+traps = "float_to_int"
+allow = ["func_801067C4", "func_8010682C", "vector_size", "vector_at", "func_80100368", "func_80102F74", "func_80102FA0", "func_80081D34", "freelist_next", "func_8008A990", "func_8008AA0C", "func_8008AAC0", "func_8008AB84", "func_8008AC4C", "func_8008AD80", "func_8008ADBC", "func_8008ADE4", "func_8008AEB4", "anctrl_setIndex", "func_8008AEDC", "func_8008AEE4", "func_8008AF04", "anctrl_reset", "func_8008AFCC", "anctrl_start", "func_8008B10C", "anctrl_setPlaybackType", "func_8008B188", "anctrl_setSmoothTransition", "anctrl_setDuration", "func_8008B1C8", "anctrl_setSubrange", "func_8008B238", "anctrl_setStart", "anctrl_getIndex", "anctrl_getPlaybackType", "func_8008B28C", "func_8008B29C", "func_8008B2AC", "anctrl_getAnimTimer", "func_8008B2D4", "func_8008B2DC", "func_8008B2E8", "func_8008B304", "anctrl_isStopped", "anctrl_isAt", "func_8008B4A8", "func_8008B4C4", "func_8008B4D4", "func_8008B4F4", "func_8008B518", "func_8008B5E8", "func_800D8FF8", "func_800E6A00", "func_8008C0C8", "func_8008C1C0", "func_8008C0D0", "func_8008C1E4", "func_8008C1F0", "func_8008C0AC", "func_8008C270", "func_8008C1B8", "func_8008C0C0", "func_8008C1CC", "func_8008C1D4", "func_8008C1DC", "func_8008C124", "func_8008C038", "func_8008C0D8", "func_8008C0B8", "func_8008C27C", "func_8008BD1C", "func_8008BD3C", "func_8008BD74", "func_8008BD94", "func_8008BEB4", "func_8008BCEC", "func_8008BCB4", "func_8008BC94", "func_8008BC6C", "func_8008BC2C", "func_8008BC4C", "func_8008BBF0", "func_8008B8E0", "func_8008B90C", "func_8008B954", "func_8008B9C4", "func_8008BAC0", "func_8008BBC0", "freelist_at", "freelist_next", "freelist_erase", "func_80104200", "func_80104248", "func_80104268", "func_801042B8", "func_801042D8", "func_80104328", "func_80100368", "func_80081D34", "func_8010108C", "func_80101080", "func_800DC298", "func_800DC0C0", "func_8010A698", "func_8010A654", "func_80104200", "func_80104248", "func_80104268", "func_801042B8", "func_801042D8", "func_80104328", "func_80106F30", "func_80106EE0", "func_80106E88", "func_80107200", "func_80107320", "func_80103014", "func_800EC124", "func_800EC0EC", "func_800EC058", "func_800EC030", "func_800FFAB0", "func_800EE904", "func_800EE88C", "func_800EE940", "func_800EF04C", "func_800EF334", "func_80106790", "rare_memcpy", "_bzero", "func_800136D0", "func_800DC214", "func_800DC1AC", "func_800F0D50", "anctrl_setIndex", "anctrl_setPlaybackType", "func_8008B188", "anctrl_setSmoothTransition", "anctrl_setDuration", "func_8008B10C", "anctrl_setSubrange", "anctrl_start", "func_8008B2DC", "func_8008AFCC", "func_8008B518", "func_8008B4F4", "anctrl_reset", "func_8008B1C8", "func_8008B2E8", "freelist_at", "freelist_next", "freelist_erase", "func_80108474", "func_80108C90"]
+inputs = [
+  { name = "unused", type = "i32", special = [0, 1] },
+  { name = "blob", type = "Blob0*" },
+]
+stubs = [
+  { callee = "kind_a.info", callback = true, returns = "ptr", object = { type = "KindInfoA*", name = "info_a" } },
+  { callee = "kind_b.info", callback = true, returns = "ptr", object = { type = "KindInfoB*", name = "info_b" } },
+  { callee = "kind_c.info", callback = true, returns = "ptr", object = { type = "KindInfoC*", name = "info_c" } },
+  { callee = "info.spawn", callback = true, args = ["i32[3]", "i32", "ptr", "ptr", "u32"], returns = "ptr", object = { type = "NewActor*", per_arg = 1, count = 4, keyed = true } },
+  { callee = "func_800DB9B0", returns = "i32", value = "random_bool" },
+  { callee = "_glcutDll_entrypoint_8", returns = "i32", value = "random_bool" },
+  { callee = "func_800EA05C", returns = "i32", value = "random_bool" },
+  { callee = "func_8001B7B8", args = ["i16"], returns = "i32", value = 8 },
+  { callee = "func_8001B798", args = ["i16"], returns = "ptr", object = { type = "u8[64]", name = "block", per_arg = 0, count = 4 } },
+  { callee = "func_8001B668", args = ["i32", "i32"], returns = "i16", value = 3 },
+  { callee = "func_8001B754", args = ["i16"] },
+  { callee = "func_80105634", args = ["ptr"] },
+  { callee = "func_8010556C", args = ["ptr"], returns = "ptr", object = "PathFollower*" },
+  { callee = "func_800BD97C", args = ["i32[3]"], returns = "i32", value = 0 },
+  { callee = "func_800CDFD0", args = ["ptr"] },
+  { callee = "func_800DFCC0", args = ["i32"] },
+  { callee = "_gemarkersDll_entrypoint_0", args = ["i32"], returns = "u32", value = 2164258816 },
+  { callee = "_glcutDll_entrypoint_1", returns = "i32", value = "random_bool" },
+]
+notes = "The staged blob is compared byte for byte. The saved yaw of a record that is respawned is special (NaN, large) so the truncation's stop is met."

@@ -17870,7 +17870,7 @@ summary = "Actor-kind registry DLL: entrypoint_0 maps a placed marker/prop id (0
 confidence = "high"
 evidence = "core2/1EE1510.c func_80108C90 calls _gemarkersDll_entrypoint_0(id), calls the returned function and then the ActorInfo callback at +0x38 (spawn). entrypoint_1 calls func_800A9C98 (core2/1E831D0 special-sequence active flag D_80127760); its only user overlays/ba/setup.c func_808006F0 passes the result to _gccubesearch_entrypoint_14 (find the player start marker)."
 merge_with = ["core2/1EE1510.c"]
-rust_notes = "The table becomes a static `match`/array from ActorKindId to a `&'static ActorInfo` (or an ActorKind trait object registry) built at compile time; no function-pointer indirection needed. Range check (0xB6 <= id < 0x546) becomes Option. entrypoint_1 is a tiny pure function next to the entrance lookup."
+rust_notes = "The table becomes bt_game_core::actors::framework::registry::KindRegistry (a Vec of Option<KindRef> filled by bt_game; entrypoint_0 is KindRegistry::kind_of). entrypoint_1 is bt_game_core::world::transit::entrance_marker_id (a SessionWorld query, entrances 1 to 8 give 0x80 to 0x87 while a special sequence runs, else 1 to 0x28 give themselves, every other entrance 0), compared against the original in autospawn_snapshot_entrance.toml. The table's content and the comparison of entrypoint_0 against it are wave 5's."
 asm_only = []
 open_questions = "The extern is declared as 490 entries, but the range check allows 0x490 (1168) ids; the real table length must be read from the overlay data. The meaning of the 'special sequence' offset (entrance ids 0x80..0x87 for Jiggywiggy challenge / attract demo maps) should be confirmed against the map setup data."
 status = "in_progress"
@@ -20462,10 +20462,10 @@ summary = "Map-load 'auto baddies': after a map is set up, spawns the always-pre
 confidence = "medium"
 evidence = "Spawns via _chbaddiesetup_entrypoint_4(&_chbaddiesetup_entrypoint_8, id, 0,0,0) with ids 0x153, 0x374, 0x3FE, 0x524 and func_80108474(0x174, origin). Map ids checked with func_800EA05C: 0xAF MAP_AF_SM_SPIRAL_MOUNTAIN, 0x19C CS_CREDITS, 0x19D CS_CHARACTER_PARADE, 0x154 IOH_PINE_GROVE, 0xCA MT_KICKBALL_3. Flags 0x647/0x650/0x6A7/0x6B6/0x6E7 (FLAG2_*_UNK), func_800DB9B0 = FLAG2_641_CUTSCENE_STORAGE_ACTIVE, func_800A9C98/A9CD0 = glrecord mode (1E831D0), func_800D3934/D395C = game mode 1/2 (1EAD060), func_800D035C(1)==0x5A (collectible count), items 0x4B/0x4C via func_800D1A04/D1864 (1EAAD80) with a 1.5 s timed callback func_800C9DAC (1EA1DA0). Callers: ch/bad/dieDll.c (entrypoint_0), core2/1ED8C80.c (entrypoint_1), ch/jigsaw.c (entrypoint_3)."
 merge_with = ["core2/1E7F4D0.c"]
-rust_notes = "A list of (condition, ActorKind) rules evaluated once after map load: fn spawn_auto_actors(world: &mut World). Actor ids should become ActorKind constants once the ch overlays are named (0x524 is probably a Grunty/Jiggywiggy event actor, 0x3FE the lens flare). The self-referencing timed callback in suautobaddies_entrypoint_2 (re-arms itself) becomes a scheduled action in subsystems::cutscene's timed queue."
+rust_notes = "A list of rules evaluated once after map load: auto_spawn::spawn_system_actors with one function per rule; suautobaddies_entrypoint_1 is auto_spawn::broadcast_cutscene (the cutscene's id to every actor as Message::MAP_LOADED; it replaces the bridge method PendingFramework::auto_spawn, which the coordinator switches at integration). All ten functions are compared in autospawn_snapshot.toml."
 asm_only = []
-open_questions = "Actor ids 0x153, 0x174, 0x374, 0x524 and items 0x4B/0x4C are not named; flags 0x647/0x650/0x6A7/0x6B6/0x6E7 are unnamed FLAG2 entries. The meaning of the 90-jiggy actor 0x524 (likely the Jiggywiggy / Grunty event when all jiggies are found) needs the ch overlay. Step K0-g2 ported func_80800258_suautobaddies (resume_quiz); func_80800104_suautobaddies and suautobaddies_entrypoint_2 wait for the world traits SessionWorld, SceneWorld::level_feature and TimerWorld (mapping/deferred.toml)."
-status = "in_progress"
+open_questions = "Actor ids 0x153, 0x174, 0x374, 0x524 and items 0x4B/0x4C are not named; flags 0x647/0x650/0x6A7/0x6B6/0x6E7 are unnamed FLAG2 entries (Q-g2-43). The meaning of the 90-jiggy actor 0x524 (likely the Jiggywiggy / Grunty event when all jiggies are found) needs the ch overlay."
+status = "ported"
 verification = "snapshot"
 
 [[tu.target]]
@@ -20939,13 +20939,12 @@ summary = "Actor state snapshot for the per-map section storage. entrypoint_0 se
 confidence = "high"
 evidence = "Iterates actors (func_801067C4/func_8010682C, 1EDFED0), heap_realloc of the blob, sizes 0xB0/0x48/0x18 and func_8001B7B8 (size of a handle block, core1/1E32FE0) for the three data handles at actor+0x82; unique id = actor+0x6C >> 21; func_80800260 (asm) classifies each actor as 0 skip / 1 full / 2 id only; func_80801054 finds a record (1) or id-only entry (2). No callers in decompiled C (entrypoints are probably called from undecompiled code)."
 merge_with = []
-rust_notes = "With serde-style typed actor state this becomes a Vec<ActorSnapshot>; the byte-size bookkeeping disappears. Behaviour to keep: which actors are stored fully, which only by id, and how a restore matches by unique id."
+rust_notes = "Ported as bt_game_core::actors::framework::snapshot (store_policy, save_record, restore_snapshot, apply_record) and ::kit::store (Snapshot, Snapshot::find, take_snapshot, count_entries, save_placement, has_no_live_actor, Actor::has_local_data), compared against the original in the runner without a mismatch (reports/porting/bt_game_core/actors_framework_autospawn_snapshot.md, specification verification/specs/bt_game_core/actors/framework/autospawn_snapshot_store.toml). The snapshot is a value (two vectors) instead of the byte blob: its counts, its size bookkeeping, the byte count of the first pass and the record walk (func_80800FD0_subaddiestore, dropped) disappear; the adapter of the oracle test owns the byte form. The extra data blocks are the saved actor's owned buffers (D-20). The restore stages the records in the snapshot (&mut Snapshot, X21)."
 asm_only = []
-open_questions = "Which game feature sets actor+0x74 bit 17 (persistent across section reloads)? The exact meaning of the cutscene branch (_glcutDll_entrypoint_1/8) is inferred from the cutscene-director summary only."
+open_questions = "Q-g2-41: the marker's bit 0 of +0x1A (MarkerRecord::slot_flag) keeps a provisional name. Which game feature sets actor+0x74 bit 17 (in the snapshot) is still open."
 asm_review_note = "Callers found in asm: co/sectionstor entrypoint_3 (map exit: alloc, func_800DAA1C, _gccollectDll_entrypoint_6, subaddiestore_entrypoint_0) and entrypoint_4 (map start: func_800DAA28, _gccollectDll_entrypoint_7, subaddiestore_entrypoint_1, heap_free). This answers the TU's 'unknown users' question and co/sectionstor's 'what is saved' question. Since the snapshot is an actor-framework service used by world::manager::map_state_store, and not an actor-side helper used by ch actors, suggest moving the TU from actors::framework::kit::store to bt_game::actors::framework::snapshot."
-status = "planned"
+status = "ported"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::actors::framework::kit::store"

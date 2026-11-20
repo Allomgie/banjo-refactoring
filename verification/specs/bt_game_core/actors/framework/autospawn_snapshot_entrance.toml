@@ -1,0 +1,35 @@
+# Harness specification for bt_game_core::world::transit (docs/VERIFICATION.md
+# §4), plan registry (the rest, row F124).
+#
+# gemarkersDll_entrypoint_1 of overlays/ge/markersDll.c (decomp dd255b2): the
+# id of the marker of an entrance number. The file's other function,
+# gemarkersDll_entrypoint_0 (the kinds' table), is compared in registry.toml;
+# this one is the mapping's world::transit::entrances (Q-g2-31) and ported in
+# `world/transit.rs`.
+#
+# The function asks one query, whether a special sequence runs
+# (func_800A9C98, a stub: 0 or 1 per case), and compares the entrance number
+# with the two ranges (1 to 8 and 1 to 0x28). The number is an int in the
+# original and in the port, so every value is drawn: the ends of both ranges
+# and the numbers beside them are special.
+
+module = "bt_game_core::world::transit"
+tu = "overlays/ge/markersDll.c"
+overlay = "gemarkersDll"
+# The function reads and writes no state of its own (R-6.5): snapshot is
+# the TU's kind (it has initialised data, the table), confirmed.
+verification = "snapshot"
+callees = "function"
+cases = 600
+
+[[function]]
+original = "gemarkersDll_entrypoint_1"
+rust = "entrance_marker_id"
+returns = "i32"
+inputs = [
+  { name = "entrance", type = "i32", range = "any", special = [-1, 0, 1, 2, 7, 8, 9, 10, 0x27, 0x28, 0x29, 0x2A, 0x80, 0x87, -2147483648, 2147483647] },
+]
+stubs = [
+  { callee = "func_800A9C98", returns = "i32", value = "random_bool" },
+]
+notes = "The result stays the original's int (O5): 0 is the entrance without a marker. The special-sequence query is asked first and once; its answer is drawn per case, so every special number meets both branches."
