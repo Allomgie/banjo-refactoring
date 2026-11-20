@@ -21246,3 +21246,98 @@ globals = ["src/core2/1EB2130.c:D_8011B964"]
 source = "decomp"
 confidence = "medium"
 summary = "The table of property defaults (D_8011B960): eleven entries of eight bytes, read as ROM content at run time (BodyState::property_defaults). The medium's default of the player's physics reads it; no caller of the flag reader is known."
+
+# Wave 4a, step "rest talk_control item_joy" (w9): the state of an item
+# exchange, as the port holds it. `su/baddie/item.c` reaches the 0x14-byte
+# block only through a `void *` / `u8 *` parameter, so it has no origin.
+
+[[type]]
+name = "ItemExchange"
+module = "bt_game::actors::framework::kit::item_exchange"
+kind = "struct"
+size = 0x14
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The state of an NPC's item exchange (kit::item_exchange::ItemExchange, T9 of g3/talk_control.md): it waits for the player to hold an item out near the actor, lets the item travel, then takes it (jingle, deletion, item count, message 0x2D). A kind embeds it; the entry points of su/baddie/item.c take a pointer to it."
+fields_note = "phase +0x00 (0 idle, 1 waiting, 2 on its way, 3 finishing; the update ignores other values), options +0x01 (bit 0 delete the item, bit 1 jingle), count +0x02, input_frozen +0x03 (0 or 1), item +0x04, radius +0x06, carried +0x08 (TrackedActor), elapsed +0x10."
+
+[[type.field]]
+offset = 0x00
+name = "phase"
+c_name = "state[0]"
+c_type = "u8"
+rust_type = "ExchangePhase (u8)"
+meaning = "Where the exchange stands: 0 idle, 1 waiting for the offer, 2 item on its way, 3 finishing."
+confidence = "high"
+evidence = "subaddieitem_entrypoint_3 switches on it; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x01
+name = "options"
+c_name = "state[1]"
+c_type = "u8"
+rust_type = "ExchangeOptions (u8)"
+meaning = "Bit 0: the item is deleted when it has arrived; bit 1: the jingle 0xE plays."
+confidence = "high"
+evidence = "func_80800224_subaddieitem tests both; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x02
+name = "count"
+c_name = "state[2]"
+c_type = "u8"
+rust_type = "u8"
+meaning = "How many of the item leave the player's counter at the end; 0 for none."
+confidence = "high"
+evidence = "subaddieitem_entrypoint_1 stores it, func_80800224_subaddieitem passes its negation to func_800D175C"
+
+[[type.field]]
+offset = 0x03
+name = "input_frozen"
+c_name = "state[3]"
+c_type = "u8"
+rust_type = "bool"
+meaning = "The exchange froze the player's input and has yet to free it."
+confidence = "high"
+evidence = "entry points 0, 2 and 3 store 0 or 1; entry point 3 tests it before func_80090658(0)"
+
+[[type.field]]
+offset = 0x04
+name = "item"
+c_name = "*(s16 *)(state + 4)"
+c_type = "s16"
+rust_type = "i16"
+meaning = "The actor id of the item the exchange waits for."
+confidence = "high"
+evidence = "compared with func_8008FE14's answer and passed to func_800902E4 and func_800D1B34"
+
+[[type.field]]
+offset = 0x06
+name = "radius"
+c_name = "*(s16 *)(state + 6)"
+c_type = "s16"
+rust_type = "i16"
+meaning = "How near the player must hold the item out, in units."
+confidence = "high"
+evidence = "passed as a float to func_800902E4"
+
+[[type.field]]
+offset = 0x08
+name = "carried"
+c_name = "state + 8"
+c_type = "link (8 bytes)"
+rust_type = "TrackedActor"
+meaning = "The item actor on its way to the receiver, as a weak link."
+confidence = "high"
+evidence = "the _subaddielink_entrypoint_* calls on state + 8"
+
+[[type.field]]
+offset = 0x10
+name = "elapsed"
+c_name = "*(f32 *)(state + 0x10)"
+c_type = "f32"
+rust_type = "f32"
+meaning = "Seconds since the exchange began; the update adds the frame's time step in every phase. Nothing reads it in this TU."
+confidence = "medium"
+evidence = "subaddieitem_entrypoint_3 adds func_800D8FF8; entry points 0 and 2 clear it"

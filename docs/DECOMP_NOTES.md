@@ -475,6 +475,9 @@ Bugs in the game itself (category G) are not listed here; they are in
 | `core2/1EDAEA0.c` | `func_80101970` | A K&R definition with an implicit `int` result that nothing reads and no `return`; `func_801017D0` returns the pre-draw message's result, which the renderer's hook slot does not read (the port's hooks return nothing) | wave 4a, step R-model-draw |
 | `core2/1EDAEA0.c` | `func_80101970` | Tests `*(s32 *)(marker + 0x10) & 1` for "the marker lies outside the cube grid": that is bit 0 of the marker's stamp halfword at +0x12 (the word's low bit), not a bit of the bone matrices' handle at +0x10 | wave 4a, step R-model-draw |
 | `core2/1EDAEA0.c` | `func_801015C8` | An empty function; only the defragmentation pass over the pools (`core2/1E80A70.c`) calls it. Dropped with the pass (D-20) | wave 4a, step R-model-draw |
+| `overlays/su/baddie/joy.c` | `subaddiejoy_entrypoint_2` | The third parameter is declared `s32 mode`; the stick query it passes it to (`func_80016A74`) takes `f32 *magnitude_out`, and the dodgem car's caller passes the address of a local float | porting, wave 4a (rest talk_control item_joy) |
+| `overlays/su/baddie/joy.c` | `subaddiejoy_entrypoint_6`, `_7`, `_8` | Declared `void` with one parameter; each passes its caller's second argument on to a callee that takes it and leaves the callee's result in the result register (the callers of 6 use it) | porting, wave 4a (rest talk_control item_joy) |
+| `overlays/su/baddie/item.c` | `subaddieitem_entrypoint_1`, `func_80800224_subaddieitem` | `_1` is `s32` without a return; `func_80800224_subaddieitem` is a K&R definition with implicit `int` parameters (`npc` and `item` are actor pointers) | porting, wave 4a (rest talk_control item_joy) |
 
 The trial translations were quick and not checked against the assembly; each
 entry should be confirmed before it is acted on.

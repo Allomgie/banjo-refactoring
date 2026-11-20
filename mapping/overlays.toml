@@ -20741,12 +20741,11 @@ summary = "'Give me an item' exchange for NPCs: a small state block that waits u
 confidence = "high"
 evidence = "Player item API func_800902E4 (in range), func_8008FE14 (held item id), func_80090818, func_8008FDEC (held item actor), func_80090768, func_80090658 (1E691A0); _subaddielink_entrypoint_0/1/2/4 for the item actor link; inventory func_800D175C(func_800D1B34(id), -n) (1EAAD80); music func_800FC660(0xE) (1ED4E30); delete func_800FFAB0; message func_8010108C(npc,0x2D,id). Callers: shop/trade NPCs: ch/eato (Cheato pages), honeyb, heggy, jollyroger, conga, captainblubber, pawnbroker, boggy/fatboy + girl, nicecavemen."
 merge_with = []
-rust_notes = "enum ExchangeState { Idle, Waiting, Linked(ActorLink), Done } with item: ItemId, radius, count; returning an event instead of message 0x2D."
+rust_notes = "Step 4a rest talk_control item_joy (w9) ports all 5 functions into bt_game::actors::framework::kit::item_exchange (crates/bt-game-core/src/actors/framework/kit/item_exchange.rs): ItemExchange::init, set_count, begin, update and complete (func_80800224_subaddieitem, a K&R definition with implicit ints). Spec verification/specs/bt_game_core/actors/framework/talk_control_item_joy_item.toml (3000 cases per entry; update has an entry with and one without the hand-over point). The link functions, the actor array lookup, func_800FFAB0, the message send, the frame time and the model's middle run for real; the player's item functions, the counters and the music are stubs. Replaces no PendingFramework method."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::actors::framework::kit::item_exchange"
@@ -20764,12 +20763,11 @@ summary = "Controller helpers for player-controlled actors: map the stick direct
 confidence = "high"
 evidence = "Controller index = actor+0x64 bits (2 bits); input API core1/1E2D890 (func_80016068 stick, func_80015F28/func_80015E80 buttons, func_80016A74 stick angle, func_80016B30/func_80016B54); camera yaw func_800E3A80 (1EBCFC0); clamp func_800F13F0; rumble func_80018820 (core1/1E2F380) gated by a bit. Callers: core2/1EE27C0 (10 = rumble on hit), ch/bad/jinjo, bad/beehive, crystalbaddie (9), collballcontrol (3), 2dbaddy/eel/drums/robot/cablespark (6)."
 merge_with = []
-rust_notes = "ActorController { pad: PadIndex } with stick_yaw(camera_yaw), buttons(), rumble(); uses bt_input::controller. Angle maths via the shared angle helpers (func_800136E4 = normalise)."
+rust_notes = "Step 4a rest talk_control item_joy (w9) ports all 11 functions into bt_game::actors::framework::kit::joy (crates/bt-game-core/src/actors/framework/kit/joy.rs): stick_heading, stick_heading_with (the second argument of the stick query is a magnitude output pointer, not a mode: Option<&mut f32>), z_button_pressed, z_a_or_b_held, z_a_or_b_pressed (named by the buttons: Z, A, B; Q-g3-33), button_frames, shoulder_frames, stick, steer_by_stick, stick_strength_or_yaw, rumble. Spec verification/specs/bt_game_core/actors/framework/talk_control_item_joy_joy.toml (3000 cases per entry). Replaces no PendingFramework method. button_frames takes an index 0 to 13 and panics for others (the original reads the neighbouring pad's counters)."
 asm_only = []
-open_questions = ""
-status = "planned"
+open_questions = "Q-g3-33 is answered: the first shoulder count is Z's, the first two face counts are A's and B's."
+status = "ported"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::actors::framework::kit::joy"

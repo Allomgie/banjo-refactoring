@@ -1,0 +1,299 @@
+# Harness specification for bt_game_core::actors::framework::talk_control_item_joy_joy
+# (docs/VERIFICATION.md §4).
+#
+# The pad of an actor a player drives, overlays/su/baddie/joy.c (decomp
+# dd255b2): all 11 functions of the TU, the part `item_joy` of the rest of
+# g3/talk_control.md (wave 4a). The Rust items are in
+# bt_game_core::actors::framework::kit::joy. The TU's other half of the part,
+# item.c, is in talk_control_item_joy_item.toml (the runner's overlay sweep
+# loads the primary overlay of a file only, so the two TUs are two files that
+# share one adapter and one oracle test).
+#
+#   the heading   subaddiejoy_entrypoint_0 and _2 (stick_heading,
+#                 stick_heading_with: two entries, with and without the
+#                 magnitude's output)
+#   the buttons   entry points 1, 4, 5 (z_button_pressed, z_a_or_b_held,
+#                 z_a_or_b_pressed), 6 and 7 (button_frames, shoulder_frames)
+#   the stick     entry points 8 (stick), 3 (steer_by_stick), 9
+#                 (stick_strength_or_yaw)
+#   the rumble    entry point 10 (rumble)
+#
+# What runs for real on both sides: the TU's own functions, the stick query
+# (func_80016A74 with func_80016068, the angle func_80013B70 with its arcsine
+# helper func_80013ABC, sqrtf), the pad's counters (func_80015F28,
+# func_80015E80, func_80016B30, func_80016B54), the angle's wrap
+# (func_800136E4 with func_800136D0), the minimum (func_800F13F0) and the
+# rumble request (func_80018820, func_800187B4, func_80018704). What is
+# stubbed: the camera's yaw (func_800E3A80, the view's, group 4b's).
+#
+# Limits of the entries:
+# - The actor is an object of layout JoyActor: the yaw (+0x48), the target yaw
+#   (+0x54) and the flag word (+0x64: the pad is bits 28 and 27, the rumble
+#   bit 29); the other bytes are random and must not change.
+# - The pads' state is bt_input's (controller.toml): the hold counts
+#   (D_800799E0, four pads of 14 counters), the sticks (D_80079AF8) and the
+#   rumble channels (D_8007B2D0, with the replace threshold D_80041730 from
+#   the build). The sticks are -1..1 in the game; the test puts them at rest, on
+#   an axis, at full tilt and in the corners.
+# - The camera's yaw is drawn by the test in [0, 360) (the plan's domain), with
+#   a few values past the console's integer conversion (traps =
+#   "float_to_int": entry points 0, 2, 3 and 9 convert it).
+# - The button index of entry point 6 is 0 to 13 and the shoulder index of entry
+#   point 7 is 0 to 7: the callers pass the literals 0 and 1 and 0 to 2; a
+#   larger index reads the neighbouring pad's counters in the original and
+#   panics in the port (a narrowed domain; a unit test covers the panics).
+# - Entry points 6, 7 and 8 are declared void in the C and return what their
+#   callee leaves in the result register: 6 and 7 the counter (compared), 8 no
+#   value (not compared). The `mode` of entry point 2 is the stick query's
+#   `f32 *magnitude_out`: an array here, or NULL in the second entry.
+#
+# Verification kind: snapshot (R-6.5): the functions read the pads' state and
+# the actor and write the actor's target yaw, a caller's float and the rumble
+# channels; confirmed.
+
+module = "bt_game_core::actors::framework::talk_control_item_joy_joy"
+tu = "overlays/su/baddie/joy.c"
+overlay = "subaddiejoy"
+verification = "snapshot"
+callees = "tu"
+cases = 3000
+
+# ---- layouts ----
+
+# An actor as the joy functions read it: the yaw (+0x48), the target yaw
+# (+0x54, written by entry point 3) and the flag word (+0x64).
+[[layout]]
+name = "JoyActor"
+size = 0x9C
+fields = [
+  { offset = 0x48, type = "f32", name = "yaw", range = [-400.0, 400.0], special = [0.0, -0.0, 90.0, 180.0, 270.0, 360.0] },
+  { offset = 0x54, type = "f32", name = "target_yaw", range = [-400.0, 400.0], special = [0.0, 90.0, 360.0] },
+  { offset = 0x64, type = "u32", name = "lifecycle", range = "any", special = [0, 0x08000000, 0x10000000, 0x18000000, 0x20000000, 0x28000000, 0x30000000, 0x38000000, 0xFFFFFFFF] },
+]
+
+# The 14 hold counters of a pad, in the order of the original's counters: A, B,
+# C left, C down, C up, C right, Z, L, R, D-pad up, down, left, right, Start.
+# The tests read Z, A and B for 0 and exactly 1.
+[[layout]]
+name = "HoldFrames"
+size = 0x38
+fields = [
+  { offset = 0x0, type = "i32", name = "a", range = "any", special = [0, 1, 2, -1, 2147483647] },
+  { offset = 0x4, type = "i32", name = "b", range = "any", special = [0, 1, 2, -1, 2147483647] },
+  { offset = 0x8, type = "i32[4]", name = "c", range = "any", special = [0, 1, 2, -1] },
+  { offset = 0x18, type = "i32", name = "z", range = "any", special = [0, 1, 2, -1, 2147483647] },
+  { offset = 0x1C, type = "i32[2]", name = "l_r", range = "any", special = [0, 1, 2, -1] },
+  { offset = 0x24, type = "i32[5]", name = "dpad_start", range = "any", special = [0, 1, 2, -1] },
+]
+
+# Button masks and normalised stick of a pad (bt_input's layout).
+[[layout]]
+name = "PadState"
+size = 0x10
+fields = [
+  { offset = 0x0, type = "u16", name = "current" },
+  { offset = 0x2, type = "u16", name = "previous" },
+  { offset = 0x4, type = "u16", name = "pressed" },
+  { offset = 0x6, type = "u16", name = "released" },
+  { offset = 0x8, type = "f32[2]", name = "stick", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0] },
+]
+
+# One rumble channel of D_8007B2D0 (bt_input's layout).
+[[layout]]
+name = "RumbleChannel"
+size = 0x84
+fields = [
+  { offset = 0x0, type = "i32", name = "pak_present", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x4, type = "i32", name = "motor_ready", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x8, type = "i32", name = "motor_on", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0xC, type = "f32", name = "duration", range = [0.0, 20.0], special = [0.1, 0.1, 0.1, 5.0, 0.0] },
+  { offset = 0x10, type = "f32", name = "elapsed", range = [0.0, 20.0], special = [0.0, 0.0, 0.0, 5.0, 0.1] },
+  { offset = 0x14, type = "f32", name = "start_intensity", range = [0.0, 4.0], special = [0.0, 1.0] },
+  { offset = 0x18, type = "f32", name = "end_intensity", range = [0.0, 4.0], special = [0.0, 1.0] },
+]
+
+# ---- state ----
+
+[[state]]
+name = "hold_frames"
+global = "D_800799E0"
+layout = "HoldFrames"
+count = 4
+
+[[state]]
+name = "pads"
+global = "D_80079AF8"
+layout = "PadState"
+count = 4
+
+[[state]]
+name = "rumble_channels"
+global = "D_8007B2D0"
+layout = "RumbleChannel"
+count = 4
+
+# Initialised data of the original (the first word of a 16-byte rodata
+# object): the time a running rumble effect may have left and still be
+# replaced by any new request (R-1.10: read from the build).
+[[rom]]
+name = "replace_threshold"
+global = "D_80041730"
+type = "f32"
+
+# ---- the heading ----
+
+[[function]]
+original = "subaddiejoy_entrypoint_0"
+rust = "stick_heading"
+returns = "i32"
+traps = "float_to_int"
+inputs = [
+  { name = "actor", type = "JoyActor*" },
+  { name = "fallback_yaw", type = "i32", range = "any", special = [0, 1, -1, 90, 360, 359, -360, 361, 3600, 2147483647, -2147483648] },
+]
+allow = ["func_80016A74", "func_80016068", "func_80013B70", "func_80013ABC", "sqrtf", "func_800136D0"]
+stubs = [
+  { callee = "func_800E3A80", returns = "f32", value = "random" },
+]
+notes = "The stick's angle plus the camera's yaw (an integer) plus 90, wrapped; the fallback wrapped while the stick rests. The camera's yaw is drawn by the test in [0, 360) and, rarely, past the integer conversion."
+
+[[function]]
+original = "subaddiejoy_entrypoint_2"
+rust = "stick_heading_with"
+returns = "i32"
+traps = "float_to_int"
+inputs = [
+  { name = "actor", type = "JoyActor*" },
+  { name = "fallback_yaw", type = "i32", range = "any", special = [0, 1, -1, 90, 360, 359, -360, 361, 3600, 2147483647, -2147483648] },
+  { name = "magnitude", type = "f32[1]", range = [0.0, 2.0], special = [0.0, 1.0] },
+]
+allow = ["func_80016A74", "func_80016068", "func_80013B70", "func_80013ABC", "sqrtf", "func_800136D0"]
+stubs = [
+  { callee = "func_800E3A80", returns = "f32", value = "random" },
+]
+notes = "As entry point 0; the stick query's second argument is a pointer the stick's strength (at most 1) is written through (the dodgem car's caller passes the address of a local)."
+
+[[function]]
+original = "subaddiejoy_entrypoint_2"
+rust = "stick_heading_with"
+returns = "i32"
+traps = "float_to_int"
+inputs = [
+  { name = "actor", type = "JoyActor*" },
+  { name = "fallback_yaw", type = "i32", range = "any", special = [0, 1, -1, 90, 360, 359, -360, 361, 3600, 2147483647, -2147483648] },
+  { name = "magnitude", type = "ptr" },
+]
+allow = ["func_80016A74", "func_80016068", "func_80013B70", "func_80013ABC", "sqrtf", "func_800136D0"]
+stubs = [
+  { callee = "func_800E3A80", returns = "f32", value = "random" },
+]
+notes = "As entry point 0, with a NULL output pointer."
+
+# ---- the buttons ----
+
+[[function]]
+original = "subaddiejoy_entrypoint_1"
+rust = "z_button_pressed"
+returns = "i32"
+inputs = [
+  { name = "actor", type = "JoyActor*" },
+]
+allow = ["func_80015F28"]
+notes = "Z's hold count (the first of the shoulder counts) is exactly 1."
+
+[[function]]
+original = "subaddiejoy_entrypoint_4"
+rust = "z_a_or_b_held"
+returns = "i32"
+inputs = [
+  { name = "actor", type = "JoyActor*" },
+]
+allow = ["func_80015F28", "func_80015E80"]
+notes = "Z's count is not 0, or A's or B's (the first two of the face and C counts) is not 0; the face counts are read only when Z's test fails."
+
+[[function]]
+original = "subaddiejoy_entrypoint_5"
+rust = "z_a_or_b_pressed"
+returns = "i32"
+inputs = [
+  { name = "actor", type = "JoyActor*" },
+]
+allow = ["func_80015F28", "func_80015E80"]
+notes = "As entry point 4 with a count of exactly 1."
+
+[[function]]
+original = "subaddiejoy_entrypoint_6"
+rust = "button_frames"
+returns = "i32"
+inputs = [
+  { name = "actor", type = "JoyActor*" },
+  { name = "button", type = "i32", range = [0.0, 13.0], special = [0, 1, 13] },
+]
+allow = ["func_80016B30"]
+notes = "Declared void; the callee's counter stays in the result register (assembly), the second argument is passed on unchanged. The callers pass 0 and 1."
+
+[[function]]
+original = "subaddiejoy_entrypoint_7"
+rust = "shoulder_frames"
+returns = "i32"
+inputs = [
+  { name = "actor", type = "JoyActor*" },
+  { name = "shoulder", type = "i32", range = [0.0, 7.0], special = [0, 1, 2, 7] },
+]
+allow = ["func_80016B54"]
+notes = "As entry point 6 for the shoulder counters; the callers pass 0 to 2, 3 to 7 run on into the D-pad counters of the same pad."
+
+# ---- the stick ----
+
+[[function]]
+original = "subaddiejoy_entrypoint_8"
+rust = "stick"
+inputs = [
+  { name = "actor", type = "JoyActor*" },
+  { name = "out", type = "f32[2]", range = [-1.0, 1.0], special = [0.0] },
+]
+allow = ["func_80016068"]
+notes = "Declared void and no result is left (the callee returns nothing); the caller's output pointer is passed on unchanged and receives the stick (x, y)."
+
+[[function]]
+original = "subaddiejoy_entrypoint_3"
+rust = "steer_by_stick"
+returns = "f32"
+traps = "float_to_int"
+inputs = [
+  { name = "actor", type = "JoyActor*" },
+]
+allow = ["func_80016068", "func_80013B70", "func_80013ABC", "sqrtf", "func_800136D0", "func_800F13F0"]
+stubs = [
+  { callee = "func_800E3A80", returns = "f32", value = "random" },
+]
+notes = "The strength is at most 1; for a moved stick the actor's target yaw (+0x54) becomes the camera's yaw plus the stick's angle plus 90, wrapped. An exactly resting stick writes nothing."
+
+[[function]]
+original = "subaddiejoy_entrypoint_9"
+rust = "stick_strength_or_yaw"
+returns = "f32"
+traps = "float_to_int"
+inputs = [
+  { name = "actor", type = "JoyActor*" },
+  { name = "yaw", type = "f32[1]", range = [-400.0, 400.0], special = [0.0, 90.0] },
+  { name = "options", type = "i32", range = "any", special = [0, 1, 2, 3, 4, 5, 6, 7, -1, 2147483647] },
+]
+allow = ["func_80016068", "func_80013B70", "func_80013ABC", "sqrtf", "func_800136D0", "func_800F13F0"]
+stubs = [
+  { callee = "func_800E3A80", returns = "f32", value = "random" },
+]
+notes = "Bit 0: write the stick's heading to the caller's float while the stick is moved; bit 1: write the actor's own yaw while the stick rests; the other bits are not tests."
+
+# ---- the rumble ----
+
+[[function]]
+original = "subaddiejoy_entrypoint_10"
+rust = "rumble"
+inputs = [
+  { name = "actor", type = "JoyActor*" },
+  { name = "intensity", type = "f32", range = [0.0, 4.0], special = [0.0, 0.8, 1.0, 1.4] },
+  { name = "duration", type = "f32", range = [0.0, 20.0], special = [0.0, 0.2, 0.25, 0.3, 0.6] },
+]
+allow = ["func_80018820", "func_800187B4", "func_80018704"]
+notes = "A constant effect on the actor's pad, only when its flag word has bit 29 (driven by a player's controller)."

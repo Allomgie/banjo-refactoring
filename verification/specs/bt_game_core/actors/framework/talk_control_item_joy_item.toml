@@ -1,0 +1,285 @@
+# Harness specification for bt_game_core::actors::framework::talk_control_item_joy_item
+# (docs/VERIFICATION.md §4).
+#
+# An actor takes an item the player holds out, overlays/su/baddie/item.c
+# (decomp dd255b2): all 5 functions of the TU, the part `item_joy` of the rest
+# of g3/talk_control.md (wave 4a): the entry points 0 to 3 (init, set_count,
+# begin, update) and func_80800224 (complete, a K&R definition with an
+# implicit int; the dossier and the skeleton miss it, the mapping has it).
+# The Rust items are in bt_game_core::actors::framework::kit::item_exchange.
+# The TU's other half of the part, joy.c, is in talk_control_item_joy_joy.toml;
+# both files share one adapter and one oracle test. This file names its own
+# overlay in `overlays` and has no primary `overlay`: the functions call into
+# the link's overlay (`subaddielink:*`), and the runner's overlay sweep (i20)
+# loads a file's primary overlay only, so a file with `overlays` and no
+# `overlay` is outside it (the rule of the porting brief).
+#
+# What runs for real on both sides: the TU's own functions, the link's
+# functions (overlay subaddielink: clear, track, validate, actor), the actor
+# array's lookup (func_80106790 with vector_at), the deletion mark
+# (func_800FFAB0), the message send (func_8010108C with the kind's descriptor
+# lookup func_80100368 and func_80081D34), the frame's time step
+# (func_800D8FF8) and, for an update without a hand-over point, the middle of
+# the receiver's model (func_80103DFC with func_80103328 and its callees).
+# What is stubbed: the player's item functions (func_800902E4, func_8008FE14,
+# func_8008FDEC, func_80090818, func_80090768, func_80090658), the counters
+# (func_800D1B34, func_800D175C), the music (func_800FC660) and the kind's
+# getter and message hook (callbacks, I19).
+#
+# Limits of the entries:
+# - The actor array (D_80136EE0) is a vector the test builds (room for four
+#   actors, one to four in it): the carried item is one of them, found through
+#   the link's marker (the running number in +0x12 and the actor index in
+#   +0x1A, bits 15..5). The receiver is a separate actor (layout ItemNpc, which
+#   the adapter appends to the Rust array). The vector's actors get no marker,
+#   partner, link or kind (zero words), so the deletion mark does not follow
+#   a link (that part of func_800FFAB0 is manager.toml's).
+# - The receiver's model is not measured: its vertex radius (+0x68) is not 0,
+#   so func_80103328 returns at once (its measuring is model_draw.toml's); the
+#   hand-over point is then the position with the model's middle height added.
+# - The state's input-frozen byte (+0x03) is 0 or 1, as every writer stores it
+#   (the port types it as a bool, O1: assumption \[A\], the oracle cannot see
+#   a value above 1).
+# - The receiver's marker is the one the player's item test is handed in the
+#   port (the original hands over the address of its own parameter, so that
+#   stub's last argument is not compared: a stack address).
+#
+# Verification kind: snapshot (R-6.5): the functions read and write the
+# exchange's block and the actor array, the carried item's lifecycle word and
+# the pending-deletion count; confirmed.
+
+module = "bt_game_core::actors::framework::talk_control_item_joy_item"
+tu = "overlays/su/baddie/item.c"
+overlays = ["subaddieitem", "subaddielink"]
+verification = "snapshot"
+callees = "tu"
+cases = 3000
+
+# ---- layouts ----
+
+# A point the update may be given to hand the item over to.
+[[layout]]
+name = "Position"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "f32[3]", name = "position", range = [-1000.0, 1000.0] },
+]
+
+# The exchange's state (0x14 bytes): the phase, the options, the count, the
+# input-frozen flag, the item, the radius, the link to the carried item (a
+# marker and its running number) and the elapsed time.
+[[layout]]
+name = "ItemState"
+size = 0x14
+fields = [
+  { offset = 0x0, type = "u8", name = "phase", range = [0.0, 255.0], special = [0, 1, 2, 3, 4, 5, 255] },
+  { offset = 0x1, type = "u8", name = "options", range = [0.0, 255.0], special = [0, 1, 2, 3, 4, 0xFC, 0xFF] },
+  { offset = 0x2, type = "u8", name = "count", range = [0.0, 255.0], special = [0, 1, 2, 255] },
+  { offset = 0x3, type = "u8", name = "input_frozen", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x4, type = "i16", name = "item", range = "any", special = [0, 1, -1, 0x1234, 0x7FFF, -32768] },
+  { offset = 0x6, type = "i16", name = "radius", range = [-100.0, 2000.0], special = [0, 1, 100, 300, -1, 32767, -32768] },
+  { offset = 0x8, type = "ptr", name = "link_marker", points_to = "Marker", nullable = true },
+  { offset = 0xC, type = "i32", name = "link_number", special = [0, 1, -1, 0x7FFF, 0x8000, 0xFFFF] },
+  { offset = 0x10, type = "f32", name = "elapsed", range = [0.0, 100.0], special = [0.0, 0.5, 1.0] },
+]
+
+# The receiver: the marker (+0x00), the position (+0x04), the kind's getter
+# (+0x10, I19), the scale (+0x38), the partner and the link (+0x3C, +0x40;
+# NULL), the vertex radius (+0x68, not 0: the model is not measured), the
+# behaviour word (+0x74: bit 28 is "accepts messages") and the model's lowest
+# and highest y (+0x88, +0x8A). The other bytes are random and must not change.
+[[layout]]
+name = "ItemNpc"
+size = 0x9C
+fields = [
+  { offset = 0x0, type = "ptr", name = "marker", points_to = "Marker" },
+  { offset = 0x4, type = "f32[3]", name = "position", range = [-1000.0, 1000.0] },
+  { offset = 0x10, type = "callback", name = "kind", callee = "kind_a.info" },
+  { offset = 0x38, type = "f32", name = "scale", range = [-100.0, 100.0], special = [0.0, 1.0, -1.0, 0.5] },
+  { offset = 0x3C, type = "ptr", name = "partner" },
+  { offset = 0x40, type = "ptr", name = "link" },
+  { offset = 0x68, type = "u16", name = "vertex_radius", range = [1.0, 65535.0], special = [1, 0xFFFF] },
+  { offset = 0x74, type = "u32", name = "behaviour", range = "any", special = [0, 0x10000000, 0x10000001, 0xEFFFFFFF, 0xFFFFFFFF] },
+  { offset = 0x88, type = "i16", name = "min_y", range = [-1000.0, 1000.0], special = [0, 1, -1, 32767, -32768] },
+  { offset = 0x8A, type = "i16", name = "max_y", range = [-1000.0, 1000.0], special = [0, 1, -1, 32767, -32768] },
+]
+
+# A marker (core2/1EC4CC0.c): the prop (+0x00), the points (+0x04), the
+# handlers (+0x08) and the custom hits (+0x0C) are NULL or 0; the running number
+# is bits 15..1 of the halfword at +0x12, the model's id is the halfword at +0x14
+# (0xFFFF: not measured) and the index of the marker's actor is bits 15..5 of
+# the halfword at +0x1A. The other bytes are random and must not change.
+[[layout]]
+name = "Marker"
+size = 0x30
+fields = [
+  { offset = 0x0, type = "ptr", name = "prop" },
+  { offset = 0x4, type = "u32", name = "points", range = [0.0, 0.0] },
+  { offset = 0x8, type = "ptr", name = "handlers" },
+  { offset = 0xC, type = "u32", name = "custom_hits", range = [0.0, 0.0] },
+  { offset = 0x12, type = "u16", name = "stamp", special = [0, 1, 0xFFFF, 0x7FFF, 0x8000] },
+  { offset = 0x14, type = "u16", name = "model", special = [0, 1, 0xFFFE, 0xFFFF] },
+  { offset = 0x1A, type = "u16", name = "actor_slot" },
+]
+
+# D_80136EE0: the pointer to the actor vector (core2/vector.c).
+[[layout]]
+name = "ActorArray"
+size = 0x4
+fields = [
+  { offset = 0x0, type = "ptr", name = "vector" },
+]
+
+# The vector with room for four actors; the test sets the header and the
+# actors' words (the generator makes NULL pointers for the header only).
+[[layout]]
+name = "ActorVector"
+size = 0x280
+fields = [
+  { offset = 0x0, type = "u32", name = "element_size", range = [156.0, 156.0] },
+  { offset = 0x4, type = "ptr", name = "begin" },
+  { offset = 0x8, type = "ptr", name = "end" },
+  { offset = 0xC, type = "ptr", name = "mem_end" },
+]
+
+# The kind's descriptor: all zero but the message hook (+0x40, I19).
+[[layout]]
+name = "ActorInfo"
+size = 0x50
+fields = [
+  { offset = 0x0, type = "u8[64]", name = "zero_head", range = [0.0, 0.0] },
+  { offset = 0x40, type = "callback", name = "on_message", callee = "a.on_message" },
+  { offset = 0x44, type = "u8[12]", name = "zero_tail", range = [0.0, 0.0] },
+]
+
+# ---- state ----
+
+[[state]]
+name = "actor_array"
+global = "D_80136EE0"
+layout = "ActorArray"
+
+# The count of actors marked for deletion (the deletion mark adds one for the
+# actor and one for its linked actor).
+[[state]]
+name = "pending_deletes"
+global = "D_80135A50"
+type = "i32"
+range = [-3.0, 20.0]
+special = [-1, 0, 1, 2]
+
+# The frame's time step in seconds (func_800D8FF8 reads it).
+[[state]]
+name = "frame_delta"
+global = "D_8012C760"
+type = "f32"
+range = [0.0, 0.05]
+special = [0.0, 0.01, 0.016666668, 0.033333335, 0.050000004]
+
+# ---- the functions ----
+
+[[function]]
+original = "subaddieitem_entrypoint_0"
+rust = "ItemExchange::init"
+inputs = [
+  { name = "state", type = "ItemState*" },
+  { name = "item", type = "i32", range = "any", special = [0, 1, -1, 0xFFFF, 0x10000, 0x12345, -32768, 32767, 32768, 2147483647, -2147483648] },
+  { name = "radius", type = "i32", range = "any", special = [0, 1, -1, 300, 0xFFFF, 0x10000, 0x18000, -32768, 32767, 32768, 2147483647, -2147483648] },
+  { name = "options", type = "u32", range = "any", special = [0, 1, 2, 3, 0xFF, 0x100, 0x103, 0xFFFFFFFF] },
+]
+allow = ["subaddielink:*"]
+notes = "Sets the phase, count and frozen flag to 0, the item and the radius (low 16 bits), the options (low 8 bits), the elapsed time to 0.0 and clears the link."
+
+[[function]]
+original = "subaddieitem_entrypoint_1"
+rust = "ItemExchange::set_count"
+inputs = [
+  { name = "state", type = "ItemState*" },
+  { name = "count", type = "i32", range = "any", special = [0, 1, 2, 255, 256, 257, -1, 2147483647, -2147483648] },
+]
+notes = "Stores the low 8 bits. Declared s32 without a return statement: the result register is not defined and not compared."
+
+[[function]]
+original = "subaddieitem_entrypoint_2"
+rust = "ItemExchange::begin"
+inputs = [
+  { name = "state", type = "ItemState*" },
+]
+allow = ["subaddielink:*"]
+stubs = [
+  { callee = "func_80090658", args = ["i32"] },
+]
+notes = "Freezes the player's input (the original also passes the state pointer, a second argument the callee does not take), sets the frozen flag, the phase 1, the elapsed time 0.0 and clears the link."
+
+# The update with a hand-over point (a pointer to three floats).
+[[function]]
+original = "subaddieitem_entrypoint_3"
+rust = "ItemExchange::update"
+returns = "i32"
+inputs = [
+  { name = "npc", type = "ItemNpc*" },
+  { name = "point", type = "Position*" },
+  { name = "state", type = "ItemState*" },
+]
+allow = ["func_800D8FF8", "subaddielink:*", "func_80106790", "vector_at", "func_800FFAB0", "func_8010108C", "func_80100368", "func_80081D34"]
+stubs = [
+  { callee = "func_800902E4", args = ["f32[3]", "f32", "i32", "ptr"], returns = "i32", value = "random_bool" },
+  { callee = "func_8008FE14", returns = "i32", value = "random" },
+  { callee = "func_80090818", returns = "i32", value = "random_bool" },
+  { callee = "func_8008FDEC", returns = "ptr", object = { type = "Marker*", nullable = true } },
+  { callee = "func_80090768", args = ["f32[3]"] },
+  { callee = "func_80090658", args = ["i32"] },
+  { callee = "func_800FC660", args = ["i32"] },
+  { callee = "func_800D1B34", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_800D175C", args = ["i32", "i32"] },
+  { callee = "kind_a.info", callback = true, returns = "ptr", object = "ActorInfo*" },
+  { callee = "a.on_message", callback = true, args = ["ptr", "i32", "i32"], returns = "i32", value = "random" },
+]
+notes = "Per-frame update: adds the frame's time step to the elapsed time in every phase; phase 1 waits for the player's offer, 2 for the item's arrival, 3 finishes; any other phase does nothing. The return is 1 only in phase 3."
+
+# The update without a point (NULL): the hand-over point is the middle of the
+# receiver's model, which func_80103DFC writes to a local buffer.
+[[function]]
+original = "subaddieitem_entrypoint_3"
+rust = "ItemExchange::update"
+returns = "i32"
+inputs = [
+  { name = "npc", type = "ItemNpc*" },
+  { name = "point", type = "ptr" },
+  { name = "state", type = "ItemState*" },
+]
+allow = ["func_800D8FF8", "subaddielink:*", "func_80106790", "vector_at", "func_800FFAB0", "func_8010108C", "func_80100368", "func_80081D34", "func_80103DFC", "func_80103328", "func_80103964", "func_800EE940", "func_800EE7F8"]
+stubs = [
+  { callee = "func_800902E4", args = ["f32[3]", "f32", "i32", "ptr"], returns = "i32", value = "random_bool" },
+  { callee = "func_8008FE14", returns = "i32", value = "random" },
+  { callee = "func_80090818", returns = "i32", value = "random_bool" },
+  { callee = "func_8008FDEC", returns = "ptr", object = { type = "Marker*", nullable = true } },
+  { callee = "func_80090768", args = ["f32[3]"] },
+  { callee = "func_80090658", args = ["i32"] },
+  { callee = "func_800FC660", args = ["i32"] },
+  { callee = "func_800D1B34", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_800D175C", args = ["i32", "i32"] },
+  { callee = "kind_a.info", callback = true, returns = "ptr", object = "ActorInfo*" },
+  { callee = "a.on_message", callback = true, args = ["ptr", "i32", "i32"], returns = "i32", value = "random" },
+]
+notes = "As the update with a point; the hand-over point is measured from the receiver's position, scale and model heights."
+
+# K&R definition with implicit ints: the receiver, the state and the item (an
+# actor of the vector, or NULL).
+[[function]]
+original = "func_80800224_subaddieitem"
+rust = "ItemExchange::complete"
+inputs = [
+  { name = "npc", type = "ItemNpc*" },
+  { name = "state", type = "ItemState*" },
+  { name = "item", type = "ptr" },
+]
+allow = ["subaddielink:*", "func_800FFAB0", "func_80106790", "vector_at", "func_8010108C", "func_80100368", "func_80081D34"]
+stubs = [
+  { callee = "func_800FC660", args = ["i32"] },
+  { callee = "func_800D1B34", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_800D175C", args = ["i32", "i32"] },
+  { callee = "kind_a.info", callback = true, returns = "ptr", object = "ActorInfo*" },
+  { callee = "a.on_message", callback = true, args = ["ptr", "i32", "i32"], returns = "i32", value = "random" },
+]
+notes = "Jingle (option 2), deletion of the item that is there (option 1), clear the link, take the count from the counter of the item, message 0x2D with the item's id to the receiver, phase 3. The original reads the options twice (an always-true if for the match)."
