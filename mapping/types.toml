@@ -21676,3 +21676,16 @@ rust_type = "i16"
 meaning = "The larger z of the two points, and the high end of the z range of a random point."
 confidence = "high"
 evidence = "subaddieDll_entrypoint_10, subaddieDll_entrypoint_12"
+
+# Step 4a-rest-respawn: the respawn data (the initialised data of core2/1EE06E0.c).
+
+[[type]]
+name = "RespawnData"
+module = "bt_game::actors::framework::respawn"
+kind = "struct"
+size = "unknown"
+origin = []
+globals = ["src/core2/1EE06E0.c:D_801244F0", "src/core2/1EE06E0.c:D_801244FC", "src/core2/1EE06E0.c:D_80124508", "src/core2/1EE06E0.c:D_80124538"]
+source = "decomp"
+confidence = "medium"
+summary = "The respawn's initialised data (ROM content, places in the tables the world loads): the vanish and return sound scripts (D_801244F0, D_801244FC) and the burst's set-up and particle scripts (D_80124508, D_80124538)."

@@ -632,3 +632,69 @@ None new.
 - Port repo: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`, `check_mapping.py tree` and `coverage`, `lint_port.py`, `spec_skeleton.py --check` (9 files, 0 TODO markers), `RUSTDOCFLAGS="-D warnings" cargo doc --no-deps -p bt_game_core`: green. Runner: `cargo fmt`, `cargo clippy --release --all-targets -- -D warnings`, the three oracle tests with 0 mismatches: green.
 - `gate_full.sh 12 --no-stamp`: GREEN (406 of 406 suite jobs passed, `types_classify.py --check` and `gen_tu_map.py --check` included, which passed at this base).
 - Runs: 4 runs of the lifecycle oracle test (a missing `freed_floors` argument, then the missing overlay `subaddieaudioloop`, then green), 1 each of the other two oracle tests, 1 `gate_port.sh`, 1 `gate_full.sh`. No internal compiler error.
+
+## Step 4a-rest-respawn (wave 4a): rest respawn, the thirteen functions of `core2/1EE06E0.c` not yet on main
+
+Worker w5. Port: `crates/bt-game-core/src/actors/framework/respawn.rs`. Specification: `verification/specs/bt_game_core/actors/framework/spawn_respawn_respawn.toml`. Adapter: `port_tests/src/actors_framework_spawn_respawn_respawn.rs`; test: `port_tests/tests/actors_framework_spawn_respawn_respawn.rs` (19 entries, 1000 cases each, 0 mismatches).
+
+### The functions
+
+| Original | Rust item | Bridge method it replaces | Entry / cases | Traps and mismatches |
+|---|---|---|---|---|
+| `func_80106DF0` | `RespawnRecords::init` | `PendingFramework::init_respawns` | `RespawnRecords::init`, 1000 (the new block on the served heap is compared with its bytes) | none |
+| `func_80106E18` | `RespawnRecords::free` | `PendingFramework::free_respawns` | `RespawnRecords::free`, 1000; the pool is absent in one case of four | none |
+| `func_80106E50` | – (defragmentation, dropped, PORTING_GUIDE 6.6) | – | no entry | – |
+| `func_80106F70` | `update_respawn` | `PendingFramework::update_respawn` | `update_respawn`, 1000: record state -1, 0, 1 to 4, 5 (1 to 4 in 70 per cent); timer at 0, below, at, just above and well above the frame step; alpha 0 / 0xFF forced in half / three of four; the player 199, 200, 201, 0, 150 and 400 units from the home, present in three of four | first run: the player test's callee `func_800EFFB4` (and four vector helpers) were missing from `allow`; the timer entries had subnormal link bytes as timers (a case of the test, not of the port); no mismatch of the port |
+| `func_801072A8` | `RespawnRecords::in_cycle` | – | 1000, states -1 to 5 | none |
+| `func_801072E4` | `RespawnRecords::is_returning` | – | 1000 | none |
+| `func_80107B70` | `RespawnRecords::home_of` | – | 1000 (output array and result) | none |
+| `func_80107BB0` | `init_respawn_delay_factor` | `PendingFramework::init_respawn_delay` | 1000; the search stub answers any count, the node is an object (`NodeProp`, scale from the parameter) | none |
+| `func_80107C00` | `RespawnRecords::delay_factor` | – | 1000 | none |
+| `func_801078AC` | `wait_elapsed` | – | 1000; timer around the step | none |
+| `func_80107858` | `update_relocation` (and `update_relocation_with`) | – | `update_relocation` 1000 (volume function real, actor not drawn); `update_relocation_with` 1000 (volume function stubbed: whether the burst runs is compared) | none |
+| `func_80107784` | `update_return` (and `update_return_with`) | – | 1000 each, as above; alpha 0xFF in three of four, kind flags at their special values | none |
+| `func_801078DC` | `emit_burst` / `emit_burst_from` | – | `emit_burst_from` with the volume function stubbed to answer -1, 0, 1, 9 and 20 (points, cursor and centre drawn), 1000 each; `emit_burst` with the real volume function and an actor that is not drawn, 1000 | none |
+
+Bridge methods for the coordinator's switch: `init_respawns` is `RespawnRecords::init`, `free_respawns` is `RespawnRecords::free`, `init_respawn_delay` is `init_respawn_delay_factor`, `update_respawn` is `update_respawn`. The bridge methods are left in place (D-4a-5). The `update_fade` call sites need nothing of this unit.
+
+### Deviations from the plan
+
+| Plan id | What I did | Why, evidence |
+|---|---|---|
+| F41, F42 (`update_relocation`, `update_return`: private, preferred) | `pub`, and each has a `_with` twin that takes the burst as an argument | the oracle: the burst of an actor that is drawn needs the model world (hit volumes, bone matrices, the matrix stack), which the adapter's world does not have; with the actor not drawn the volume function answers -1 without a call, so a mutant that always or never bursts survived (mutants 44 to 51 of the first round). The `_with` twin lets the entry stub the volume function and see whether the burst runs |
+| F44 (`emit_burst`, private, preferred) | `pub emit_burst` is `emit_burst_from(world, actor, surface_points)`; `emit_burst_from` takes the function that picks the points | same reason; the volume function has its own specification (`presentation_volume.toml`) |
+| T6 `RespawnData::burst_setup`, `burst_particle` (K0's `Vec<i16>`) | `ParticleScriptRef` | the plan's `run_script(.., script: &[i16])` became `ParticleWorld::run_particle_script(.., ParticleScriptRef)` in step R-D (ROM content is a place in the world's table, as the sounds are); nothing used the fields. `RespawnData` is now not `Eq`-different (still derives the same traits) |
+| §5.4 `PlayerSense` | `framework.player_sense.player_within` is read directly | the sense is a `Framework` field on main (`func_8010CAC0` is a method of it) |
+
+### C lookups
+
+| Function | Kind | What the C showed that the plan did not say |
+|---|---|---|
+| `func_801078DC` | unverifiable (particles) | the order: volume points, cursor stored, then (with points) the sphere's centre, the emitter of slot 0x11, the set-up script with no position and no point, and per point: offset = point - centre, set to length 40, point += offset, offset = centre - point, scaled by -1, target = point + offset, the particle script from the point to the target |
+| `func_80106F70`, `func_80107784`, `func_80107858`, `func_801078AC`, `func_80107B70`, `func_80107BB0` | read for the order of the calls (they are the unit's whole body) | `func_80107784` asks the kind once per flag (`func_80102F74`, three getter calls), counts the timer only at alpha 0xFF and sets lifecycle bit 24 from the kind's second flag 1; `func_80107BB0` passes the address of a one-word local to the search (limit 4) |
+
+### Glitch candidates and narrowed domains
+
+Three rows are in `integration/deviations.md`: `update_respawn` on an actor without a record (panic "an actor in the respawn cycle has a record"; the record helper existed on main); the delay factor's search writing up to four pointers into a one-word local (not modelled, assumption \[A\]: a map has at most one prop with the id); a burst count beyond twenty (panic "a burst has at most BURST_POINTS points (the original's buffer)", unreachable through `surface_points`).
+
+Narrowed domains in the specification: the record state of the update steps is 0 to 4 where the table is read (a state beyond the table panics, an existing glitch candidate); the actor is not drawn where the volume function runs for real; the node search finds at most one node (the adapter hands out one).
+
+### Assumptions \[A\]
+
+- **\[A\]** The path of the burst through a model's hit volumes inside `update_respawn` is not compared with a drawn actor (the adapter's world has no model service): `update_respawn` runs the real volume function on an undrawn actor (-1), and the burst itself is compared through the stubbed volume function in `emit_burst_from`, `update_relocation_with` and `update_return_with`. The composition `emit_burst = emit_burst_from(.., surface_points)` is one call; `surface_points` is compared in `presentation_volume.toml`. Two mutants of that composition are therefore expected-equivalent.
+- **\[A\]** The first node the search returns is the only one the port needs (see the glitch candidate above).
+- **\[A\]** Writing the burst cursor back: the port keeps the low 16 bits, as the original's halfword store does; the cursor entries draw out-of-halfword values (32768, -40000 to 40000) so this is compared.
+- B-10: the update and burst entries switch the special values off with a reason (`b10`), as the state machine's entries do (subnormal pitch or roll in the marker's rotation wrap; subnormal timers; subnormal differences of world positions).
+
+### Changes to code on main, and why
+
+- `respawn.rs`: the items above; `RespawnData` fields (see the table); module documentation.
+- Runner `port_tests` (no `runner/`): `framework_stubs.rs` splits `unreached_spatial_extras_rest!` into `unreached_props_with_id!` and `unreached_spatial_extras_rest_but_props_with_id!` (the old macro calls both; nothing else changes); `actors_framework_spawn_respawn.rs`: `TestWorld` gets the field `time` (the frame step, `frame_time` answered `unreachable!` before), a `props_with_id` that calls the search stub, and `new_world` initialises it; `lib.rs`: the line `pub mod actors_framework_spawn_respawn_respawn;` (also in `integration/lib_rs.txt`; the adapter exposes `SPEC` and `candidate`, no helper module).
+
+### Mutation check
+
+`scripts/mutants.toml`: 82 mutants over the thirteen functions (constants, boundaries, inversions, swapped scripts and arguments, missing writes, wrong state in the update, the player radius 199 and 201, the alpha test, the order of the timer and the alpha test, the burst's order and signs). First job w5-0001 (81 mutants): 73 caught, 2 build errors (rewritten), 6 survivors, of which four were the unobservable burst test (closed by the `_with` entries), `emit_burst never asks the volumes` (expected-equivalent, see \[A\]) and `+ 0` (equivalent). The final ticket and the source-hash line are in the final answer (the result is produced after this report is written).
+
+### Gate
+
+Port repo: `cargo fmt`, `cargo clippy --all-targets -- -D warnings`, `cargo test` (respawn unit tests: 23), `check_mapping.py tree` and `coverage`, `lint_port.py`, `spec_skeleton.py --check`, `RUSTDOCFLAGS="-D warnings" cargo doc --no-deps -p bt_game_core`. Runner: `cargo fmt`, `cargo clippy --release --all-targets -- -D warnings`, the oracle test. Runs: 5 runs of the oracle test until green (missing `allow`, a kind word in the burst actor, the overlay stub's name, subnormal test timers), 1 `gate_full.sh`. No internal compiler error.

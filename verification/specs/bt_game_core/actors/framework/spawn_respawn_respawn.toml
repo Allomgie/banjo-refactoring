@@ -1,0 +1,715 @@
+# Harness specification for the rest of the respawn records of the spawn_respawn plan of
+# bt_game_core::actors::framework (docs/VERIFICATION.md §4), step 4a-rest-respawn.
+#
+# Thirteen functions of core2/1EE06E0.c: func_80106DF0 (RespawnRecords::init),
+# func_80106E18 (free), func_80106E50 (the defragmentation: dropped, no entry),
+# func_80106F70 (update_respawn), func_801072A8 (in_cycle), func_801072E4
+# (is_returning), func_80107784 (update_return), func_80107858 (update_relocation),
+# func_801078AC (wait_elapsed), func_801078DC (emit_burst), func_80107B70 (home_of),
+# func_80107BB0 (init_respawn_delay_factor) and func_80107C00 (delay_factor).
+#
+# The file has no primary overlay (`overlay`), only the four overlays its entries run
+# for real: subaddiefade (the alpha, the fade, through the state machine),
+# subaddieaudioquick (the one-shot sound), subaddievolume (the burst's points) and
+# gspropmarker (the node's scale). The overlay sweep (`i20_further_overlays`) loads a
+# specification's primary overlay only, so a file with overlays and no primary one is
+# outside the sweep (as spawn_respawn_state.toml and manager.toml). The adapter is
+# actors_framework_spawn_respawn_respawn.rs; it uses the spawn_respawn adapter's world.
+#
+# What runs for real on both sides: the functions of the TU, the state machine's
+# callees (see spawn_respawn_state.toml: the animation start, the message send, the
+# marker's move, the damage setters), the frame time's timer (func_800D90A4 with
+# func_800D8FF8 and func_800F1574), the players' sense (func_8010CAC0), the sphere of
+# the actor (func_80103F38) and the vector functions of the burst. The stubs are the
+# kind's getter and message hook, the cube grid, the sound library, the move group's
+# emitter and the particle script (func_800B5BE4, func_800BABB8) and, in the burst's
+# own entries, the volume function of group 1.
+#
+# The burst. func_801078DC asks subaddievolume_entrypoint_0 for up to 20 points (three per
+# volume) and returns whether the answer was not negative. The volume function has its own
+# specification (presentation_volume.toml). The five entries `emit_burst_from` stub it
+# (the port's `emit_burst_from` takes the function that picks the points as an argument)
+# with a fixed answer each: -1 (the actor is not drawn), 0, 1, 9 (the sphere fallback's
+# 3 * 3) and 20 (the buffer full); the points and the cursor it leaves are drawn. The entry
+# `emit_burst` runs the volume function for real with an actor that is not drawn (its first
+# test returns -1: the activity word's bit 12 is clear), which shows that `emit_burst` hands
+# the volume function the actor, the buffer and the cursor, and the update entries do the
+# same (the test clears that bit). The path through a model's hit volumes is compared in
+# presentation_volume.toml; the composition of `emit_burst` with it is a call.
+#
+# Domain. The pool is as spawn_respawn_state.toml has it (12 records and the head; the
+# actor's record is off the free chain, in one case of eight none for set_respawn_state, here
+# always one for the update entries). A state outside 0 to 4 has no table entry (a read beside
+# the table: the port panics), so the update entries draw 0 to 4 where the table is read.
+# The record's timer and the frame's time step are chosen by the test around each other
+# (below, at and above one step). The wait's player test (state 3) is run with the player's
+# distance to the home 199, 200 and 201 (the test places the sense's position).
+#
+# The hook of a respawn kind is a callback. The kind's descriptor is the object the getter
+# hands out. Verification kind: snapshot (R-6.5); confirmed.
+
+module = "bt_game_core::actors::framework::respawn"
+tu = "core2/1EE06E0.c"
+overlays = ["subaddiefade", "subaddieaudioquick", "subaddievolume", "gspropmarker"]
+verification = "snapshot"
+callees = "tu"
+cases = 1000
+
+# The game's allocator is served by the runner (I11): the pool of the records is a block
+# of it.
+[heap]
+alloc = "heap_alloc"
+free = "heap_free"
+
+# ---- layouts ----
+
+# The respawn pool as the entries read it: 12 records and the head, 0x18 bytes each, after
+# the header of four bytes (the layout of spawn_respawn_state.toml).
+[[layout]]
+name = "StatePool"
+size = 316
+fields = [
+  { offset = 0x0, type = "i16", name = "element_size", range = [24.0, 24.0] },
+  { offset = 0x2, type = "i16", name = "capacity", range = [13.0, 13.0] },
+  # The free list's links (the first two bytes of every slot): the head's
+  # link names a slot, so that a take never grows the pool, and every link
+  # names a slot of the pool.
+  { offset = 0x4, type = "i16", name = "link_0", range = [1.0, 12.0] },
+  { offset = 0x1C, type = "i16", name = "link_1", range = [0.0, 12.0] },
+  { offset = 0x34, type = "i16", name = "link_2", range = [0.0, 12.0] },
+  { offset = 0x4C, type = "i16", name = "link_3", range = [0.0, 12.0] },
+  { offset = 0x64, type = "i16", name = "link_4", range = [0.0, 12.0] },
+  { offset = 0x7C, type = "i16", name = "link_5", range = [0.0, 12.0] },
+  { offset = 0x94, type = "i16", name = "link_6", range = [0.0, 12.0] },
+  { offset = 0xAC, type = "i16", name = "link_7", range = [0.0, 12.0] },
+  { offset = 0xC4, type = "i16", name = "link_8", range = [0.0, 12.0] },
+  { offset = 0xDC, type = "i16", name = "link_9", range = [0.0, 12.0] },
+  { offset = 0xF4, type = "i16", name = "link_10", range = [0.0, 12.0] },
+  { offset = 0x10C, type = "i16", name = "link_11", range = [0.0, 12.0] },
+  { offset = 0x124, type = "i16", name = "link_12", range = [0.0, 12.0] },
+  { offset = 0x20, type = "i16", name = "home_x_1", range = "any" },
+  { offset = 0x22, type = "i16", name = "home_y_1", range = "any" },
+  { offset = 0x24, type = "i16", name = "home_z_1", range = "any" },
+  { offset = 0x26, type = "i16", name = "state_1", range = [-1.0, 5.0] },
+  { offset = 0x28, type = "u32", name = "territory_1", range = "any" },
+  { offset = 0x2E, type = "i16", name = "yaw_1", range = "any" },
+  { offset = 0x30, type = "i16", name = "cursor_1", range = "any" },
+  { offset = 0x38, type = "i16", name = "home_x_2", range = "any" },
+  { offset = 0x3A, type = "i16", name = "home_y_2", range = "any" },
+  { offset = 0x3C, type = "i16", name = "home_z_2", range = "any" },
+  { offset = 0x3E, type = "i16", name = "state_2", range = [-1.0, 5.0] },
+  { offset = 0x40, type = "u32", name = "territory_2", range = "any" },
+  { offset = 0x46, type = "i16", name = "yaw_2", range = "any" },
+  { offset = 0x48, type = "i16", name = "cursor_2", range = "any" },
+  { offset = 0x50, type = "i16", name = "home_x_3", range = "any" },
+  { offset = 0x52, type = "i16", name = "home_y_3", range = "any" },
+  { offset = 0x54, type = "i16", name = "home_z_3", range = "any" },
+  { offset = 0x56, type = "i16", name = "state_3", range = [-1.0, 5.0] },
+  { offset = 0x58, type = "u32", name = "territory_3", range = "any" },
+  { offset = 0x5E, type = "i16", name = "yaw_3", range = "any" },
+  { offset = 0x60, type = "i16", name = "cursor_3", range = "any" },
+  { offset = 0x68, type = "i16", name = "home_x_4", range = "any" },
+  { offset = 0x6A, type = "i16", name = "home_y_4", range = "any" },
+  { offset = 0x6C, type = "i16", name = "home_z_4", range = "any" },
+  { offset = 0x6E, type = "i16", name = "state_4", range = [-1.0, 5.0] },
+  { offset = 0x70, type = "u32", name = "territory_4", range = "any" },
+  { offset = 0x76, type = "i16", name = "yaw_4", range = "any" },
+  { offset = 0x78, type = "i16", name = "cursor_4", range = "any" },
+  { offset = 0x80, type = "i16", name = "home_x_5", range = "any" },
+  { offset = 0x82, type = "i16", name = "home_y_5", range = "any" },
+  { offset = 0x84, type = "i16", name = "home_z_5", range = "any" },
+  { offset = 0x86, type = "i16", name = "state_5", range = [-1.0, 5.0] },
+  { offset = 0x88, type = "u32", name = "territory_5", range = "any" },
+  { offset = 0x8E, type = "i16", name = "yaw_5", range = "any" },
+  { offset = 0x90, type = "i16", name = "cursor_5", range = "any" },
+  { offset = 0x98, type = "i16", name = "home_x_6", range = "any" },
+  { offset = 0x9A, type = "i16", name = "home_y_6", range = "any" },
+  { offset = 0x9C, type = "i16", name = "home_z_6", range = "any" },
+  { offset = 0x9E, type = "i16", name = "state_6", range = [-1.0, 5.0] },
+  { offset = 0xA0, type = "u32", name = "territory_6", range = "any" },
+  { offset = 0xA6, type = "i16", name = "yaw_6", range = "any" },
+  { offset = 0xA8, type = "i16", name = "cursor_6", range = "any" },
+  { offset = 0xB0, type = "i16", name = "home_x_7", range = "any" },
+  { offset = 0xB2, type = "i16", name = "home_y_7", range = "any" },
+  { offset = 0xB4, type = "i16", name = "home_z_7", range = "any" },
+  { offset = 0xB6, type = "i16", name = "state_7", range = [-1.0, 5.0] },
+  { offset = 0xB8, type = "u32", name = "territory_7", range = "any" },
+  { offset = 0xBE, type = "i16", name = "yaw_7", range = "any" },
+  { offset = 0xC0, type = "i16", name = "cursor_7", range = "any" },
+  { offset = 0xC8, type = "i16", name = "home_x_8", range = "any" },
+  { offset = 0xCA, type = "i16", name = "home_y_8", range = "any" },
+  { offset = 0xCC, type = "i16", name = "home_z_8", range = "any" },
+  { offset = 0xCE, type = "i16", name = "state_8", range = [-1.0, 5.0] },
+  { offset = 0xD0, type = "u32", name = "territory_8", range = "any" },
+  { offset = 0xD6, type = "i16", name = "yaw_8", range = "any" },
+  { offset = 0xD8, type = "i16", name = "cursor_8", range = "any" },
+  { offset = 0xE0, type = "i16", name = "home_x_9", range = "any" },
+  { offset = 0xE2, type = "i16", name = "home_y_9", range = "any" },
+  { offset = 0xE4, type = "i16", name = "home_z_9", range = "any" },
+  { offset = 0xE6, type = "i16", name = "state_9", range = [-1.0, 5.0] },
+  { offset = 0xE8, type = "u32", name = "territory_9", range = "any" },
+  { offset = 0xEE, type = "i16", name = "yaw_9", range = "any" },
+  { offset = 0xF0, type = "i16", name = "cursor_9", range = "any" },
+  { offset = 0xF8, type = "i16", name = "home_x_10", range = "any" },
+  { offset = 0xFA, type = "i16", name = "home_y_10", range = "any" },
+  { offset = 0xFC, type = "i16", name = "home_z_10", range = "any" },
+  { offset = 0xFE, type = "i16", name = "state_10", range = [-1.0, 5.0] },
+  { offset = 0x100, type = "u32", name = "territory_10", range = "any" },
+  { offset = 0x106, type = "i16", name = "yaw_10", range = "any" },
+  { offset = 0x108, type = "i16", name = "cursor_10", range = "any" },
+  { offset = 0x110, type = "i16", name = "home_x_11", range = "any" },
+  { offset = 0x112, type = "i16", name = "home_y_11", range = "any" },
+  { offset = 0x114, type = "i16", name = "home_z_11", range = "any" },
+  { offset = 0x116, type = "i16", name = "state_11", range = [-1.0, 5.0] },
+  { offset = 0x118, type = "u32", name = "territory_11", range = "any" },
+  { offset = 0x11E, type = "i16", name = "yaw_11", range = "any" },
+  { offset = 0x120, type = "i16", name = "cursor_11", range = "any" },
+  { offset = 0x128, type = "i16", name = "home_x_12", range = "any" },
+  { offset = 0x12A, type = "i16", name = "home_y_12", range = "any" },
+  { offset = 0x12C, type = "i16", name = "home_z_12", range = "any" },
+  { offset = 0x12E, type = "i16", name = "state_12", range = [-1.0, 5.0] },
+  { offset = 0x130, type = "u32", name = "territory_12", range = "any" },
+  { offset = 0x136, type = "i16", name = "yaw_12", range = "any" },
+  { offset = 0x138, type = "i16", name = "cursor_12", range = "any" },
+]
+[[layout]]
+name = "StatePoolRef"
+size = 0x4
+fields = [
+  { offset = 0x0, type = "ptr", name = "pool", points_to = "StatePool" },
+]
+[[layout]]
+name = "FloorCell"
+size = 0x4
+fields = [
+  { offset = 0x0, type = "ptr", name = "pool", points_to = "FloorPoolLite" },
+]
+[[layout]]
+name = "FloorPoolLite"
+size = 0x190
+fields = [
+  { offset = 0x0, type = "i16", name = "element_size", range = [44.0, 44.0] },
+  { offset = 0x2, type = "i16", name = "capacity", range = [9.0, 9.0] },
+  { offset = 0x7, type = "u8", name = "valid_0", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x33, type = "u8", name = "valid_1", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x5F, type = "u8", name = "valid_2", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x8B, type = "u8", name = "valid_3", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0xB7, type = "u8", name = "valid_4", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0xE3, type = "u8", name = "valid_5", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x10F, type = "u8", name = "valid_6", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x13B, type = "u8", name = "valid_7", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x167, type = "u8", name = "valid_8", range = [0.0, 1.0], special = [0, 1] },
+]
+
+# An actor of the update entries: the state machine's actor, with the alpha (+0x9B). The activity
+# word's bit 12 (drawn in this frame) is cleared by the test where the volume function runs
+# for real (see the header). The record id of the components word is 0 to 12.
+[[layout]]
+name = "RestActor"
+size = 0x9C
+fields = [
+  { offset = 0x0, type = "ptr", name = "marker" },
+  { offset = 0x4, type = "f32", name = "x", range = [-100000.0, 100000.0] },
+  { offset = 0x8, type = "f32", name = "y", range = [-100000.0, 100000.0] },
+  { offset = 0xC, type = "f32", name = "z", range = [-100000.0, 100000.0] },
+  { offset = 0x10, type = "callback", name = "kind", callee = "kind_a.info" },
+  { offset = 0x14, type = "u32", name = "collision_filter", range = "any", special = [0] },
+  { offset = 0x44, type = "f32", name = "pitch", range = [-1000.0, 1000.0], special = [0.0, 0.5, 359.5, 360.0, -360.0, nan] },
+  { offset = 0x4C, type = "f32", name = "roll", range = [-1000.0, 1000.0], special = [0.0, 0.5, 359.5, 360.0, -360.0, nan] },
+  { offset = 0x48, type = "f32", name = "yaw", range = [-1000.0, 1000.0] },
+  { offset = 0x5C, type = "u8", name = "health_0", range = "any", special = [0] },
+  { offset = 0x5D, type = "u8", name = "health_1", range = "any", special = [0] },
+  { offset = 0x5E, type = "u8", name = "health_2", range = "any", special = [0] },
+  { offset = 0x64, type = "u32", name = "lifecycle", range = "any", special = [0] },
+  { offset = 0x70, type = "u32", name = "territory", range = "any", special = [0] },
+  { offset = 0x74, type = "u32", name = "behaviour", range = "any", special = [0] },
+  { offset = 0x78, type = "u32", name = "presentation", range = "any", special = [0] },
+  { offset = 0x7C, type = "u32", name = "activity", range = "any", special = [0] },
+  { offset = 0x8C, type = "u16", name = "animation", range = [0.0, 0.0] },
+  { offset = 0x8E, type = "u16", name = "floor", range = [0.0, 8.0], special = [0, 1, 8] },
+  { offset = 0x94, type = "u32", name = "components", range = [0.0, 13631487.0], special = [0, 0x100000, 0xC00000, 0xCFFFFF, 0xC0000000, 0xC0100000, 0xC0C00000, 0xC0CFFFFF, 0x3FFFFF] },
+  { offset = 0x9B, type = "u8", name = "alpha", range = [0.0, 255.0], special = [0, 1, 0xFE, 0xFF] },
+]
+
+# The kind's descriptor: the table of animations (+0x08), the shadow scale (+0x1C), the first flag
+# word (+0x24, bit 11 is read by the return), the second flag word (+0x3C, bits 0 and 1 are read by the
+# return, bits 2, 3 and 12 by the state machine), the message hook (+0x40) and the respawn table (+0x44).
+[[layout]]
+name = "RestInfo"
+size = 0x50
+fields = [
+  { offset = 0x8, type = "ptr", name = "animations", points_to = "AnimationTable", nullable = true },
+  { offset = 0x1C, type = "f32", name = "shadow_scale", range = [-100.0, 100.0], special = [0.0, -0.0, 1.0, 0.5] },
+  { offset = 0x24, type = "u32", name = "first_flags", special = [0, 0x800, 0xFFFFF7FF, 0xFFFFFFFF] },
+  { offset = 0x3C, type = "u32", name = "flags", special = [0, 0x1, 0x2, 0x3, 0x4, 0x8, 0x1000, 0xFFFFFFFC, 0xFFFFFFFD, 0xFFFFFFFE, 0xFFFFFFFF] },
+  { offset = 0x40, type = "callback", name = "on_message", callee = "a.on_message" },
+  { offset = 0x44, type = "ptr", name = "respawn", points_to = "StateEntries" },
+]
+
+[[layout]]
+name = "AnimationTable"
+size = 0x20
+fields = [
+  { offset = 0x4, type = "u16", name = "asset_0", range = [0.0, 0.0] },
+  { offset = 0xC, type = "u16", name = "asset_1", range = [0.0, 0.0] },
+  { offset = 0x14, type = "u16", name = "asset_2", range = [0.0, 0.0] },
+  { offset = 0x1C, type = "u16", name = "asset_3", range = [0.0, 0.0] },
+]
+
+[[layout]]
+name = "StateEntries"
+size = 0x14
+fields = [
+  { offset = 0x0, type = "i16", name = "animation_0", range = [0.0, 3.0] },
+  { offset = 0x2, type = "i16", name = "options_0", range = [0.0, 7.0] },
+  { offset = 0x4, type = "i16", name = "animation_1", range = [0.0, 3.0] },
+  { offset = 0x6, type = "i16", name = "options_1", range = [0.0, 7.0] },
+  { offset = 0x8, type = "i16", name = "animation_2", range = [0.0, 3.0] },
+  { offset = 0xA, type = "i16", name = "options_2", range = [0.0, 7.0] },
+  { offset = 0xC, type = "i16", name = "animation_3", range = [0.0, 3.0] },
+  { offset = 0xE, type = "i16", name = "options_3", range = [0.0, 7.0] },
+  { offset = 0x10, type = "i16", name = "animation_4", range = [0.0, 3.0] },
+  { offset = 0x12, type = "i16", name = "options_4", range = [0.0, 7.0] },
+]
+
+# A respawn record the update steps take by pointer: the timer (the test chooses it around the frame's time
+# step), the home (three halfwords), the state (0 to 4: the table is read there), the home's territory word,
+# the yaw and the burst's cursor.
+[[layout]]
+name = "RestRecord"
+size = 0x18
+fields = [
+  { offset = 0x0, type = "f32", name = "timer", range = [-0.3, 0.3], special = [0.0, -0.0, 0.01, 0.0166666, 0.05, 0.1, 1.8] },
+  { offset = 0x4, type = "i16", name = "home_x" },
+  { offset = 0x6, type = "i16", name = "home_y" },
+  { offset = 0x8, type = "i16", name = "home_z" },
+  { offset = 0xA, type = "i16", name = "state", range = [0.0, 4.0], special = [0, 1, 2, 3, 4] },
+  { offset = 0xC, type = "u32", special = [0, 0xFFFFFFFF, 0x00100000, 0x00001000, 0x00000100, 0xFFF00000, 0x000FFF00, 0x00F00F00] },
+  { offset = 0x12, type = "i16", name = "yaw", special = [0, 1, -1, 359, 0x7FFF, -32768] },
+  { offset = 0x14, type = "i16", name = "cursor" },
+]
+
+[[layout]]
+name = "StateMarker"
+size = 0x30
+fields = [
+  { offset = 0x0, type = "ptr", name = "prop" },
+  { offset = 0x12, type = "u16", name = "stamp", special = [0, 1, 0xFFFE, 0xFFFF] },
+  { offset = 0x1C, type = "i16", name = "cube", special = [-1, 0, 1, 0x7FFF, -32768] },
+  { offset = 0x24, type = "u32", name = "packed_high" },
+  { offset = 0x28, type = "u32", name = "packed_low", special = [0, 0x200, 0x400, 0x600, 0xFFFFF9FF, 0xFFFFFFFF] },
+]
+
+[[layout]]
+name = "CubeProp"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "ptr", name = "marker" },
+  { offset = 0x4, type = "i16[3]", name = "position", special = [0, -1, 0x7FFF, -32768] },
+  { offset = 0xA, type = "u16", name = "flags", special = [0, 2, 8, 0xFFF7, 0xFFFD, 0xFFFF] },
+]
+
+# The record id only (the records are looked up by it).
+[[layout]]
+name = "RecordActor"
+size = 0x9C
+fields = [
+  { offset = 0x94, type = "u32", name = "components", range = [0.0, 13631487.0], special = [0, 0x100000, 0xC00000, 0xCFFFFF, 0xC0000000, 0xC0100000, 0xC0C00000, 0xC0CFFFFF, 0x3FFFFF] },
+]
+
+# The players' sense (D_80136F50 to D_80136F90): the main player's position, whether it is present and the
+# rest, which these entries do not read.
+[[layout]]
+name = "PlayerSense"
+size = 0x40
+fields = [
+  { offset = 0x0, type = "f32[3]", name = "position", range = [-1000.0, 1000.0] },
+  { offset = 0xC, type = "i16", name = "present" },
+  { offset = 0xE, type = "i16", name = "noticeable" },
+  { offset = 0x10, type = "i32", name = "transformation" },
+  { offset = 0x14, type = "i32", name = "movement_class" },
+  { offset = 0x18, type = "i32[8]", name = "slots" },
+  { offset = 0x38, type = "i32", name = "count" },
+  { offset = 0x3C, type = "i32", name = "cursor" },
+]
+
+# A node prop (0x14 bytes): the parameter's low part is the scale over a hundred.
+[[layout]]
+name = "NodeProp"
+size = 0x14
+fields = [
+  { offset = 0x0, type = "i16[3]", name = "position", special = [0, 1, -1, 32767, -32768] },
+  { offset = 0x6, type = "u16", name = "shape", special = [0, 0x80, 0x100, 0xFF80, 0x7F, 0xFFFF] },
+  { offset = 0xC, type = "u32", name = "parameter", special = [0, 1, 0x7FFFFF, 0x800000, 0xFFFFFFFF, 0x80000000, 100, 12345] },
+]
+
+# An actor of the burst entries: the position and scale of its sphere, the marker (its centre), the radius
+# of the model (never 0: the model is not measured here). The activity word is 0 in the entry that runs the
+# volume function for real (bit 12, drawn in this frame, clear).
+[[layout]]
+name = "BurstActor"
+size = 0x9C
+fields = [
+  { offset = 0x0, type = "ptr", name = "marker", points_to = "BurstMarker" },
+  { offset = 0x4, type = "f32", name = "x", range = [-10000.0, 10000.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x8, type = "f32", name = "y", range = [-10000.0, 10000.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0xC, type = "f32", name = "z", range = [-10000.0, 10000.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x38, type = "f32", name = "scale", range = [-4.0, 4.0], special = [1.0, 0.0, -1.0, 0.5, 2.0] },
+  { offset = 0x68, type = "u16", name = "vertex_radius", range = [1.0, 1000.0], special = [1, 0xFFFF] },
+  { offset = 0x94, type = "u32", name = "components", range = [0.0, 0.0] },
+]
+
+[[layout]]
+name = "BurstMarker"
+size = 0x30
+fields = [
+  { offset = 0x1e, type = "i16", name = "centre_x", range = [-1000.0, 1000.0], special = [0, 1, -1] },
+  { offset = 0x20, type = "i16", name = "centre_y", range = [-1000.0, 1000.0], special = [0, 1, -1] },
+  { offset = 0x22, type = "i16", name = "centre_z", range = [-1000.0, 1000.0], special = [0, 1, -1] },
+]
+
+# ---- state ----
+
+# D_80136F00: the pointer to the respawn pool.
+[[state]]
+name = "respawn_pool"
+global = "D_80136F00"
+layout = "StatePoolRef"
+
+[[state]]
+name = "floor_pool"
+global = "D_80136E80"
+layout = "FloorCell"
+
+# The level (gc/level.c's byte): the respawn's wait is its delay.
+[[state]]
+name = "level"
+global = "D_8012762C"
+type = "u8"
+range = [0.0, 255.0]
+special = [0, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 255]
+
+# The secondary stream of the random numbers, which a new prop of the cube grid draws from.
+[[state]]
+name = "secondary_seed"
+global = "D_8012C7F4"
+type = "u32"
+
+# The players' sense: the position the wait tests against.
+[[state]]
+name = "player_sense"
+global = "D_80136F50"
+layout = "PlayerSense"
+
+# The frame's time step (func_800D8FF8 returns it): the timers count down by it.
+[[state]]
+name = "frame_delta"
+global = "D_8012C760"
+type = "f32"
+range = [0.0, 0.1]
+special = [0.0, 0.0166667, 0.05, 0.1]
+
+# D_80136F10: the map's respawn delay factor.
+[[state]]
+name = "delay_factor"
+global = "D_80136F10"
+type = "f32"
+range = [-100.0, 100.0]
+special = [0.0, -0.0, 1.0, 0.01, 2.5]
+
+# ---- the functions ----
+
+# Makes the pool of records (the free list's constructor runs for real).
+[[function]]
+original = "func_80106DF0"
+rust = "RespawnRecords::init"
+allow = ["freelist_new", "freelist_clear"]
+
+# Frees the pool if there is one and forgets it (the test makes the pool absent in one case of four).
+[[function]]
+original = "func_80106E18"
+rust = "RespawnRecords::free"
+allow = ["freelist_free"]
+
+# Whether the actor has a record whose state is not 0.
+[[function]]
+original = "func_801072A8"
+rust = "RespawnRecords::in_cycle"
+returns = "i32"
+allow = ["func_80106F30", "freelist_at"]
+inputs = [
+  { name = "actor", type = "RecordActor*" },
+]
+
+# Whether the actor has a record whose state is 4.
+[[function]]
+original = "func_801072E4"
+rust = "RespawnRecords::is_returning"
+returns = "i32"
+allow = ["func_80106F30", "freelist_at"]
+inputs = [
+  { name = "actor", type = "RecordActor*" },
+]
+
+# Gives the home of the actor's record as floats; 0 without a record.
+[[function]]
+original = "func_80107B70"
+rust = "RespawnRecords::home_of"
+returns = "i32"
+allow = ["func_80106F30", "freelist_at", "func_800EE88C"]
+inputs = [
+  { name = "actor", type = "RecordActor*" },
+  { name = "home", type = "f32[3]", range = [-1.0e6, 1.0e6], special = [0.0] },
+]
+
+# The map's delay factor.
+[[function]]
+original = "func_80107C00"
+rust = "RespawnRecords::delay_factor"
+returns = "f32"
+allow = []
+
+# Reads the map's respawn delay factor from the first node prop of the id 0x4F0 (1.0 without one). The search is a stub; it answers how many nodes it found and stores the first through a local.
+[[function]]
+original = "func_80107BB0"
+rust = "init_respawn_delay_factor"
+allow = ["gspropmarker:gspropmarker_entrypoint_3"]
+stubs = [
+  { callee = "_gccubesearch_entrypoint_9", args = ["i32", { out = "ptr", object = "NodeProp*" }, "i32"], returns = "i32", value = "random" },
+]
+
+# Counts the record's timer down by the frame's time step; true when it has run out.
+[[function]]
+original = "func_801078AC"
+rust = "wait_elapsed"
+returns = "i32"
+b10 = "A timer just above the smallest normal float is subnormal after the step is taken off, or a subnormal operand traps on the console while the port computes on (B-10, docs/DEVIATIONS.md section 5). The timers are the wait (seconds, a delay of the level or 1.8) counted down by the frame's step: multiples of a sixtieth of a second, never subnormal."
+allow = ["func_80107388", "func_80100368", "func_801073F8", "func_80103110", "func_80107750", "func_80107448", "func_8010754C", "func_801075E4", "func_801073AC", "func_80102424", "func_80102394", "func_80101FDC", "func_80101F64", "func_80101BE0", "func_80104248", "func_80104200", "func_80104328", "func_801042D8", "func_8010108C", "func_80081D34", "func_80102FA0", "func_8010A570", "func_8010A5B0", "func_8010A610", "func_8010A624", "func_80104580", "func_801043D8", "func_80107A80", "func_800EE88C", "func_80103014", "func_800EC124", "func_800EC0EC", "func_800EC058", "func_800EC030", "func_800EBD2C", "func_800EBCD0", "func_800EBC0C", "func_800EE904", "func_800136D0", "func_800DC214", "func_800DC1AC", "freelist_at", "func_80106F30", "subaddiefade:*", "subaddieaudioquick:*", "func_80107858", "func_80107784", "func_801078AC", "func_801078DC", "func_80106F70", "func_80107070", "func_80102F74", "func_8010A590", "func_8010A63C", "func_800D90A4", "func_800D8FF8", "func_800F1574", "func_8010CAC0", "func_800EFFB4", "func_800EFB24", "func_800EEFD4", "func_800F00A4", "func_800EFC7C", "func_80107200", "func_80107320", "func_80106E88", "func_80106EE0", "func_80106F30", "subaddievolume:*"]
+inputs = [
+  { name = "actor", type = "RestActor*" },
+  { name = "record", type = "RestRecord*" },
+]
+stubs = [
+  { callee = "kind_a.info", callback = true, returns = "ptr", object = "RestInfo*" },
+  { callee = "a.on_message", callback = true, args = ["ptr", "i32", "i32"], returns = "i32", value = "random" },
+]
+
+# The relocation's step: the burst unless the state's entry says none; true at alpha 0.
+[[function]]
+original = "func_80107858"
+rust = "update_relocation"
+returns = "i32"
+b10 = "A timer just above the smallest normal float is subnormal after the step is taken off, or a subnormal operand traps on the console while the port computes on (B-10, docs/DEVIATIONS.md section 5). The timers are the wait (seconds, a delay of the level or 1.8) counted down by the frame's step: multiples of a sixtieth of a second, never subnormal."
+allow = ["func_80107388", "func_80100368", "func_801073F8", "func_80103110", "func_80107750", "func_80107448", "func_8010754C", "func_801075E4", "func_801073AC", "func_80102424", "func_80102394", "func_80101FDC", "func_80101F64", "func_80101BE0", "func_80104248", "func_80104200", "func_80104328", "func_801042D8", "func_8010108C", "func_80081D34", "func_80102FA0", "func_8010A570", "func_8010A5B0", "func_8010A610", "func_8010A624", "func_80104580", "func_801043D8", "func_80107A80", "func_800EE88C", "func_80103014", "func_800EC124", "func_800EC0EC", "func_800EC058", "func_800EC030", "func_800EBD2C", "func_800EBCD0", "func_800EBC0C", "func_800EE904", "func_800136D0", "func_800DC214", "func_800DC1AC", "freelist_at", "func_80106F30", "subaddiefade:*", "subaddieaudioquick:*", "func_80107858", "func_80107784", "func_801078AC", "func_801078DC", "func_80106F70", "func_80107070", "func_80102F74", "func_8010A590", "func_8010A63C", "func_800D90A4", "func_800D8FF8", "func_800F1574", "func_8010CAC0", "func_800EFFB4", "func_800EFB24", "func_800EEFD4", "func_800F00A4", "func_800EFC7C", "func_80107200", "func_80107320", "func_80106E88", "func_80106EE0", "func_80106F30", "subaddievolume:*"]
+inputs = [
+  { name = "actor", type = "RestActor*" },
+  { name = "record", type = "RestRecord*" },
+]
+stubs = [
+  { callee = "kind_a.info", callback = true, returns = "ptr", object = "RestInfo*" },
+  { callee = "a.on_message", callback = true, args = ["ptr", "i32", "i32"], returns = "i32", value = "random" },
+]
+
+# The return's step: the burst unless the state's entry says none; at alpha 0xFF and a timer that has run out the actor is back (lifecycle bit 24, collidable, solid prop from the kind's flags).
+[[function]]
+original = "func_80107784"
+rust = "update_return"
+returns = "i32"
+traps = "float_to_int"
+b10 = "Diverges when the actor's pitch or roll is just above the smallest normal float (about 1.2e-38): the marker's rotation wrap (func_800EC124, as in markers.toml `place`) multiplies the angle by 1/360, which is subnormal, the console flushes it to zero and goes on, and the port's truncation panics (the effect listed for the trig helpers in docs/DEVIATIONS.md section 5). Latent: the actor's rotation fields are angles the game keeps wrapped into a turn. A timer just above the smallest normal float is subnormal after the step is taken off, or a subnormal operand traps on the console while the port computes on (B-10, docs/DEVIATIONS.md section 5). The timers are the wait (seconds, a delay of the level or 1.8) counted down by the frame's step: multiples of a sixtieth of a second, never subnormal."
+allow = ["func_80107388", "func_80100368", "func_801073F8", "func_80103110", "func_80107750", "func_80107448", "func_8010754C", "func_801075E4", "func_801073AC", "func_80102424", "func_80102394", "func_80101FDC", "func_80101F64", "func_80101BE0", "func_80104248", "func_80104200", "func_80104328", "func_801042D8", "func_8010108C", "func_80081D34", "func_80102FA0", "func_8010A570", "func_8010A5B0", "func_8010A610", "func_8010A624", "func_80104580", "func_801043D8", "func_80107A80", "func_800EE88C", "func_80103014", "func_800EC124", "func_800EC0EC", "func_800EC058", "func_800EC030", "func_800EBD2C", "func_800EBCD0", "func_800EBC0C", "func_800EE904", "func_800136D0", "func_800DC214", "func_800DC1AC", "freelist_at", "func_80106F30", "subaddiefade:*", "subaddieaudioquick:*", "func_80107858", "func_80107784", "func_801078AC", "func_801078DC", "func_80106F70", "func_80107070", "func_80102F74", "func_8010A590", "func_8010A63C", "func_800D90A4", "func_800D8FF8", "func_800F1574", "func_8010CAC0", "func_800EFFB4", "func_800EFB24", "func_800EEFD4", "func_800F00A4", "func_800EFC7C", "func_80107200", "func_80107320", "func_80106E88", "func_80106EE0", "func_80106F30", "subaddievolume:*"]
+inputs = [
+  { name = "actor", type = "RestActor*" },
+  { name = "record", type = "RestRecord*" },
+  { name = "marker", type = "StateMarker*" },
+  { name = "prop", type = "CubeProp*" },
+]
+stubs = [
+  { callee = "kind_a.info", callback = true, returns = "ptr", object = "RestInfo*" },
+  { callee = "a.on_message", callback = true, args = ["ptr", "i32", "i32"], returns = "i32", value = "random" },
+  { callee = "func_800BD97C", args = ["i32[3]"], returns = "i32", value = "random" },
+  { callee = "func_800BDB9C", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "func_800E9AC0", args = ["u32", "ptr"], returns = "u32", value = "random_bool" },
+  { callee = "func_800E99E0", args = ["u32"], returns = "ptr", object = "CubeProp*" },
+  { callee = "func_800BD948", args = ["u32"], returns = "i32", value = "random" },
+  { callee = "func_800CDFD0", args = ["ptr"] },
+  { callee = "func_800C4350", args = ["u8", "f32[3]", "ptr"], returns = "u8", value = "random" },
+  { callee = "func_800C3418", args = ["u8", "i32"] },
+  { callee = "func_800C32C4", args = ["u8", "i32"] },
+  { callee = "func_800C3BDC", args = ["u8"] },
+]
+
+# The relocation's step with the burst run through the stubbed volume function (answer 0): whether the burst runs is the state's option.
+[[function]]
+original = "func_80107858"
+rust = "update_relocation_with"
+returns = "i32"
+b10 = "A timer just above the smallest normal float is subnormal after the step is taken off, or a subnormal operand traps on the console while the port computes on (B-10, docs/DEVIATIONS.md section 5). The timers are the wait (seconds, a delay of the level or 1.8) counted down by the frame's step: multiples of a sixtieth of a second, never subnormal."
+allow = ["func_80107388", "func_80100368", "func_801073F8", "func_80103110", "func_80107750", "func_80107448", "func_8010754C", "func_801075E4", "func_801073AC", "func_80102424", "func_80102394", "func_80101FDC", "func_80101F64", "func_80101BE0", "func_80104248", "func_80104200", "func_80104328", "func_801042D8", "func_8010108C", "func_80081D34", "func_80102FA0", "func_8010A570", "func_8010A5B0", "func_8010A610", "func_8010A624", "func_80104580", "func_801043D8", "func_80107A80", "func_800EE88C", "func_80103014", "func_800EC124", "func_800EC0EC", "func_800EC058", "func_800EC030", "func_800EBD2C", "func_800EBCD0", "func_800EBC0C", "func_800EE904", "func_800136D0", "func_800DC214", "func_800DC1AC", "freelist_at", "func_80106F30", "subaddiefade:*", "subaddieaudioquick:*", "func_80107858", "func_80107784", "func_801078AC", "func_801078DC", "func_80106F70", "func_80107070", "func_80102F74", "func_8010A590", "func_8010A63C", "func_800D90A4", "func_800D8FF8", "func_800F1574", "func_8010CAC0", "func_800EFFB4", "func_800EFB24", "func_800EEFD4", "func_800F00A4", "func_800EFC7C", "func_80107200", "func_80107320", "func_80106E88", "func_80106EE0", "func_80106F30"]
+inputs = [
+  { name = "actor", type = "RestActor*" },
+  { name = "record", type = "RestRecord*" },
+]
+stubs = [
+  { callee = "kind_a.info", callback = true, returns = "ptr", object = "RestInfo*" },
+  { callee = "a.on_message", callback = true, args = ["ptr", "i32", "i32"], returns = "i32", value = "random" },
+  { callee = "subaddievolume:subaddievolume_entrypoint_0", args = ["ptr", { out = "f32[60]", range = [-1000.0, 1000.0], special = [0.0] }, "i32", "i32", { inout = "i32", range = [-40000.0, 40000.0], special = [0, 1, 7, 19, 20, 32767, 32768, -1] }], returns = "i32", values = [0] },
+]
+
+# The return's step with the burst run through the stubbed volume function (answer 0).
+[[function]]
+original = "func_80107784"
+rust = "update_return_with"
+returns = "i32"
+traps = "float_to_int"
+b10 = "Diverges when the actor's pitch or roll is just above the smallest normal float (about 1.2e-38): the marker's rotation wrap (func_800EC124, as in markers.toml `place`) multiplies the angle by 1/360, which is subnormal, the console flushes it to zero and goes on, and the port's truncation panics (the effect listed for the trig helpers in docs/DEVIATIONS.md section 5). Latent: the actor's rotation fields are angles the game keeps wrapped into a turn. A timer just above the smallest normal float is subnormal after the step is taken off, or a subnormal operand traps on the console while the port computes on (B-10, docs/DEVIATIONS.md section 5). The timers are the wait (seconds, a delay of the level or 1.8) counted down by the frame's step: multiples of a sixtieth of a second, never subnormal."
+allow = ["func_80107388", "func_80100368", "func_801073F8", "func_80103110", "func_80107750", "func_80107448", "func_8010754C", "func_801075E4", "func_801073AC", "func_80102424", "func_80102394", "func_80101FDC", "func_80101F64", "func_80101BE0", "func_80104248", "func_80104200", "func_80104328", "func_801042D8", "func_8010108C", "func_80081D34", "func_80102FA0", "func_8010A570", "func_8010A5B0", "func_8010A610", "func_8010A624", "func_80104580", "func_801043D8", "func_80107A80", "func_800EE88C", "func_80103014", "func_800EC124", "func_800EC0EC", "func_800EC058", "func_800EC030", "func_800EBD2C", "func_800EBCD0", "func_800EBC0C", "func_800EE904", "func_800136D0", "func_800DC214", "func_800DC1AC", "freelist_at", "func_80106F30", "subaddiefade:*", "subaddieaudioquick:*", "func_80107858", "func_80107784", "func_801078AC", "func_801078DC", "func_80106F70", "func_80107070", "func_80102F74", "func_8010A590", "func_8010A63C", "func_800D90A4", "func_800D8FF8", "func_800F1574", "func_8010CAC0", "func_800EFFB4", "func_800EFB24", "func_800EEFD4", "func_800F00A4", "func_800EFC7C", "func_80107200", "func_80107320", "func_80106E88", "func_80106EE0", "func_80106F30"]
+inputs = [
+  { name = "actor", type = "RestActor*" },
+  { name = "record", type = "RestRecord*" },
+  { name = "marker", type = "StateMarker*" },
+  { name = "prop", type = "CubeProp*" },
+]
+stubs = [
+  { callee = "kind_a.info", callback = true, returns = "ptr", object = "RestInfo*" },
+  { callee = "a.on_message", callback = true, args = ["ptr", "i32", "i32"], returns = "i32", value = "random" },
+  { callee = "func_800BD97C", args = ["i32[3]"], returns = "i32", value = "random" },
+  { callee = "func_800BDB9C", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "func_800E9AC0", args = ["u32", "ptr"], returns = "u32", value = "random_bool" },
+  { callee = "func_800E99E0", args = ["u32"], returns = "ptr", object = "CubeProp*" },
+  { callee = "func_800BD948", args = ["u32"], returns = "i32", value = "random" },
+  { callee = "func_800CDFD0", args = ["ptr"] },
+  { callee = "func_800C4350", args = ["u8", "f32[3]", "ptr"], returns = "u8", value = "random" },
+  { callee = "func_800C3418", args = ["u8", "i32"] },
+  { callee = "func_800C32C4", args = ["u8", "i32"] },
+  { callee = "func_800C3BDC", args = ["u8"] },
+  { callee = "subaddievolume:subaddievolume_entrypoint_0", args = ["ptr", { out = "f32[60]", range = [-1000.0, 1000.0], special = [0.0] }, "i32", "i32", { inout = "i32", range = [-40000.0, 40000.0], special = [0, 1, 7, 19, 20, 32767, 32768, -1] }], returns = "i32", values = [0] },
+]
+
+# The burst with the volume function stubbed to answer -1: the actor is not drawn. The points are drawn, the cursor the stub leaves too.
+[[function]]
+original = "func_801078DC"
+rust = "emit_burst_from (-1)"
+returns = "i32"
+b10 = "The points are the volume function's output and the centre is the actor's sphere (both positions of the world); a difference of two of them just above the smallest normal float is subnormal, the console flushes it to zero and the port keeps it (B-10, docs/DEVIATIONS.md section 5). Positions of the game are whole units or products of such with a scale: no two of them differ by a subnormal amount."
+allow = ["func_80103F38", "func_80103328", "func_800EE88C", "func_800EFB24", "func_800EF368", "func_800EF04C", "func_800EF334", "func_800EE780", "sqrtf"]
+inputs = [
+  { name = "actor", type = "BurstActor*" },
+  { name = "cursor", type = "i16[1]", range = "any", special = [0, 1, -1, 19, 20, 32767, -32768] },
+]
+stubs = [
+  { callee = "subaddievolume:subaddievolume_entrypoint_0", args = ["ptr", { out = "f32[60]", range = [-1000.0, 1000.0], special = [0.0] }, "i32", "i32", { inout = "i32", range = [-40000.0, 40000.0], special = [0, 1, 7, 19, 20, 32767, 32768, -1] }], returns = "i32", values = [-1] },
+  { callee = "func_800B5BE4", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_800BABB8", args = ["i32", "f32[3]", "f32[3]", "f32", "ptr"], returns = "i32", value = "random" },
+]
+
+# The burst with the volume function stubbed to answer 0: no point. The points are drawn, the cursor the stub leaves too.
+[[function]]
+original = "func_801078DC"
+rust = "emit_burst_from (0)"
+returns = "i32"
+b10 = "The points are the volume function's output and the centre is the actor's sphere (both positions of the world); a difference of two of them just above the smallest normal float is subnormal, the console flushes it to zero and the port keeps it (B-10, docs/DEVIATIONS.md section 5). Positions of the game are whole units or products of such with a scale: no two of them differ by a subnormal amount."
+allow = ["func_80103F38", "func_80103328", "func_800EE88C", "func_800EFB24", "func_800EF368", "func_800EF04C", "func_800EF334", "func_800EE780", "sqrtf"]
+inputs = [
+  { name = "actor", type = "BurstActor*" },
+  { name = "cursor", type = "i16[1]", range = "any", special = [0, 1, -1, 19, 20, 32767, -32768] },
+]
+stubs = [
+  { callee = "subaddievolume:subaddievolume_entrypoint_0", args = ["ptr", { out = "f32[60]", range = [-1000.0, 1000.0], special = [0.0] }, "i32", "i32", { inout = "i32", range = [-40000.0, 40000.0], special = [0, 1, 7, 19, 20, 32767, 32768, -1] }], returns = "i32", values = [0] },
+  { callee = "func_800B5BE4", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_800BABB8", args = ["i32", "f32[3]", "f32[3]", "f32", "ptr"], returns = "i32", value = "random" },
+]
+
+# The burst with the volume function stubbed to answer 1: one point. The points are drawn, the cursor the stub leaves too.
+[[function]]
+original = "func_801078DC"
+rust = "emit_burst_from (1)"
+returns = "i32"
+b10 = "The points are the volume function's output and the centre is the actor's sphere (both positions of the world); a difference of two of them just above the smallest normal float is subnormal, the console flushes it to zero and the port keeps it (B-10, docs/DEVIATIONS.md section 5). Positions of the game are whole units or products of such with a scale: no two of them differ by a subnormal amount."
+allow = ["func_80103F38", "func_80103328", "func_800EE88C", "func_800EFB24", "func_800EF368", "func_800EF04C", "func_800EF334", "func_800EE780", "sqrtf"]
+inputs = [
+  { name = "actor", type = "BurstActor*" },
+  { name = "cursor", type = "i16[1]", range = "any", special = [0, 1, -1, 19, 20, 32767, -32768] },
+]
+stubs = [
+  { callee = "subaddievolume:subaddievolume_entrypoint_0", args = ["ptr", { out = "f32[60]", range = [-1000.0, 1000.0], special = [0.0] }, "i32", "i32", { inout = "i32", range = [-40000.0, 40000.0], special = [0, 1, 7, 19, 20, 32767, 32768, -1] }], returns = "i32", values = [1] },
+  { callee = "func_800B5BE4", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_800BABB8", args = ["i32", "f32[3]", "f32[3]", "f32", "ptr"], returns = "i32", value = "random" },
+]
+
+# The burst with the volume function stubbed to answer 9: nine points (the sphere fallback of three volumes). The points are drawn, the cursor the stub leaves too.
+[[function]]
+original = "func_801078DC"
+rust = "emit_burst_from (9)"
+returns = "i32"
+b10 = "The points are the volume function's output and the centre is the actor's sphere (both positions of the world); a difference of two of them just above the smallest normal float is subnormal, the console flushes it to zero and the port keeps it (B-10, docs/DEVIATIONS.md section 5). Positions of the game are whole units or products of such with a scale: no two of them differ by a subnormal amount."
+allow = ["func_80103F38", "func_80103328", "func_800EE88C", "func_800EFB24", "func_800EF368", "func_800EF04C", "func_800EF334", "func_800EE780", "sqrtf"]
+inputs = [
+  { name = "actor", type = "BurstActor*" },
+  { name = "cursor", type = "i16[1]", range = "any", special = [0, 1, -1, 19, 20, 32767, -32768] },
+]
+stubs = [
+  { callee = "subaddievolume:subaddievolume_entrypoint_0", args = ["ptr", { out = "f32[60]", range = [-1000.0, 1000.0], special = [0.0] }, "i32", "i32", { inout = "i32", range = [-40000.0, 40000.0], special = [0, 1, 7, 19, 20, 32767, 32768, -1] }], returns = "i32", values = [9] },
+  { callee = "func_800B5BE4", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_800BABB8", args = ["i32", "f32[3]", "f32[3]", "f32", "ptr"], returns = "i32", value = "random" },
+]
+
+# The burst with the volume function stubbed to answer 20: the buffer full. The points are drawn, the cursor the stub leaves too.
+[[function]]
+original = "func_801078DC"
+rust = "emit_burst_from (20)"
+returns = "i32"
+b10 = "The points are the volume function's output and the centre is the actor's sphere (both positions of the world); a difference of two of them just above the smallest normal float is subnormal, the console flushes it to zero and the port keeps it (B-10, docs/DEVIATIONS.md section 5). Positions of the game are whole units or products of such with a scale: no two of them differ by a subnormal amount."
+allow = ["func_80103F38", "func_80103328", "func_800EE88C", "func_800EFB24", "func_800EF368", "func_800EF04C", "func_800EF334", "func_800EE780", "sqrtf"]
+inputs = [
+  { name = "actor", type = "BurstActor*" },
+  { name = "cursor", type = "i16[1]", range = "any", special = [0, 1, -1, 19, 20, 32767, -32768] },
+]
+stubs = [
+  { callee = "subaddievolume:subaddievolume_entrypoint_0", args = ["ptr", { out = "f32[60]", range = [-1000.0, 1000.0], special = [0.0] }, "i32", "i32", { inout = "i32", range = [-40000.0, 40000.0], special = [0, 1, 7, 19, 20, 32767, 32768, -1] }], returns = "i32", values = [20] },
+  { callee = "func_800B5BE4", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_800BABB8", args = ["i32", "f32[3]", "f32[3]", "f32", "ptr"], returns = "i32", value = "random" },
+]
+
+# The burst of an actor that is not drawn, the volume function running for real: it answers -1 at its first test and the burst does nothing; the function answers 0 and keeps the cursor.
+[[function]]
+original = "func_801078DC"
+rust = "emit_burst"
+returns = "i32"
+allow = ["func_80103F38", "func_80103328", "func_800EE88C", "func_800EFB24", "func_800EF368", "func_800EF04C", "func_800EF334", "func_800EE780", "sqrtf", "subaddievolume:*"]
+inputs = [
+  { name = "actor", type = "BurstActor*" },
+  { name = "cursor", type = "i16[1]", range = "any", special = [0, 1, -1, 19, 20, 32767, -32768] },
+]
+stubs = [
+  { callee = "func_800B5BE4", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_800BABB8", args = ["i32", "f32[3]", "f32[3]", "f32", "ptr"], returns = "i32", value = "random" },
+]
+
+# The respawn record of the actor, once per frame: relocating (fade out, then return), vanishing (alpha 0, then wait), waiting (timer out and no player within 200 units of the home, then return), returning (back, then alive). The record's state is drawn by the test (1 to 4 mostly, others too), its timer around the frame's time step, the player's distance to the home 199, 200 and 201 among others.
+[[function]]
+original = "func_80106F70"
+rust = "update_respawn"
+traps = "float_to_int"
+b10 = "Diverges when the actor's pitch or roll is just above the smallest normal float (about 1.2e-38): the marker's rotation wrap (func_800EC124, as in markers.toml `place`) multiplies the angle by 1/360, which is subnormal, the console flushes it to zero and goes on, and the port's truncation panics (the effect listed for the trig helpers in docs/DEVIATIONS.md section 5). Latent: the actor's rotation fields are angles the game keeps wrapped into a turn. A timer just above the smallest normal float is subnormal after the step is taken off, or a subnormal operand traps on the console while the port computes on (B-10, docs/DEVIATIONS.md section 5). The timers are the wait (seconds, a delay of the level or 1.8) counted down by the frame's step: multiples of a sixtieth of a second, never subnormal."
+allow = ["func_80107388", "func_80100368", "func_801073F8", "func_80103110", "func_80107750", "func_80107448", "func_8010754C", "func_801075E4", "func_801073AC", "func_80102424", "func_80102394", "func_80101FDC", "func_80101F64", "func_80101BE0", "func_80104248", "func_80104200", "func_80104328", "func_801042D8", "func_8010108C", "func_80081D34", "func_80102FA0", "func_8010A570", "func_8010A5B0", "func_8010A610", "func_8010A624", "func_80104580", "func_801043D8", "func_80107A80", "func_800EE88C", "func_80103014", "func_800EC124", "func_800EC0EC", "func_800EC058", "func_800EC030", "func_800EBD2C", "func_800EBCD0", "func_800EBC0C", "func_800EE904", "func_800136D0", "func_800DC214", "func_800DC1AC", "freelist_at", "func_80106F30", "subaddiefade:*", "subaddieaudioquick:*", "func_80107858", "func_80107784", "func_801078AC", "func_801078DC", "func_80106F70", "func_80107070", "func_80102F74", "func_8010A590", "func_8010A63C", "func_800D90A4", "func_800D8FF8", "func_800F1574", "func_8010CAC0", "func_800EFFB4", "func_800EFB24", "func_800EEFD4", "func_800F00A4", "func_800EFC7C", "func_80107200", "func_80107320", "func_80106E88", "func_80106EE0", "func_80106F30", "subaddievolume:*"]
+inputs = [
+  { name = "actor", type = "RestActor*" },
+  { name = "marker", type = "StateMarker*" },
+  { name = "prop", type = "CubeProp*" },
+]
+stubs = [
+  { callee = "kind_a.info", callback = true, returns = "ptr", object = "RestInfo*" },
+  { callee = "a.on_message", callback = true, args = ["ptr", "i32", "i32"], returns = "i32", value = "random" },
+  { callee = "func_800BD97C", args = ["i32[3]"], returns = "i32", value = "random" },
+  { callee = "func_800BDB9C", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "func_800E9AC0", args = ["u32", "ptr"], returns = "u32", value = "random_bool" },
+  { callee = "func_800E99E0", args = ["u32"], returns = "ptr", object = "CubeProp*" },
+  { callee = "func_800BD948", args = ["u32"], returns = "i32", value = "random" },
+  { callee = "func_800CDFD0", args = ["ptr"] },
+  { callee = "func_800C4350", args = ["u8", "f32[3]", "ptr"], returns = "u8", value = "random" },
+  { callee = "func_800C3418", args = ["u8", "i32"] },
+  { callee = "func_800C32C4", args = ["u8", "i32"] },
+  { callee = "func_800C3BDC", args = ["u8"] },
+]
+
