@@ -20506,10 +20506,10 @@ summary = "Grab-bag of baddie utility functions: one-time actor 'freeze' (mark c
 confidence = "medium"
 evidence = "Zone queries func_800CBC3C/func_800CC338 (core2/1EA5180 zone_bounds) writing the 7-bit route / 6-bit node fields at actor+0x70; func_80100368 (ActorInfo, 1ED8C80); func_800F52B8(..)==0xB and func_800F55D0 (player API, 1ECE0B0); func_8010A698/8010A654/80103014 (1EE27C0/1EDC7B0); func_80106790+func_8010A570 (marker->actor, despawn); func_800DA544 flag set; _gccubesearch_entrypoint_7; RNG func_8001210C/func_800DC128. Callers: core2/1EA9160 (4), core2/1EE1510 (1) and ~80 ch overlays (most use 1,3,4,5,6,7)."
 merge_with = []
-rust_notes = "Step K0-g3 ports subaddieDll_entrypoint_2 as kit::util::assign_territory_at (spec navigation.toml): the territory group is stored plus one in seven bits and read back (127 counts as none), the volume plus one in six bits. The other twelve functions are K1 and the plan's rest."
+rust_notes = "kit::util holds all 14 functions: entry points 2 and 1 as assign_territory_at and assign_territory_here (K0-g3, K1); step rest navigation_util ports entry point 0 as leave_cube_grid (the marker leaves the cube grid once: solid bit read, out-of-grid stamp bit set, sync_marker_rotation, solid bit written back), 3 as refresh_territory_volume, 4 as reset_activity_radius, 5 as is_drilled_by (attack 0xB by the player whose marker it is, standing on the actor's marker), 6 as shake_if_drilled, 7 as shake (a thunk: the registers go to the static helper), func_80800260 as shake_point, 8 as make_marker_passable, 9 as flag_and_make_passable, 10 as GroundRect::between_props, 11 as stays_in_territory_after and 12 as GroundRect::random_point. Compared against the original in navigation_util.toml (11 functions, 500 cases each) and navigation_util_grid.toml (entry point 0, 400 cases), 0 mismatches. The up-calls (territory volume query, player API, progress flag, cube search) are stubs; the frame counter and the primary random stream run for real."
 asm_only = []
-open_questions = "Entrypoint_0 sets bit 0 at marker+0x13 and re-applies func_8010A654 - read as 'freeze/collidable once'; to be confirmed. Entrypoint_7 is a no-argument thunk around func_80800260 whose real arguments come from registers (decomp artefact)."
-status = "in_progress"
+open_questions = "Entry point 0: the solid-bit round trip (prop_flag before, replace_prop_flag after the sync) has no observable effect, because the sync keeps all bits of the prop's flags; kept as in the original. Entry points 8 and 9 have no caller in the game; entry point 9's flag is a GameFlag (u16) in the port, the original's int."
+status = "ported"
 verification = "snapshot"
 
 [[tu.target]]

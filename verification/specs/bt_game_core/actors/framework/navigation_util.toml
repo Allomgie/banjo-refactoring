@@ -1,0 +1,332 @@
+# Harness specification for bt_game_core::actors::framework::kit::util
+# (docs/VERIFICATION.md §4): the rest of su/baddie/Dll.c (g3/navigation.md
+# rows C20 to C28, F27 to F37; step "rest navigation_util" of wave 4a). The
+# two functions of the territory (subaddieDll_entrypoint_1 and _2) are in
+# navigation.toml; subaddieDll_entrypoint_0 (the marker's move out of the
+# cube grid) is in navigation_util_grid.toml, because it needs the marker
+# pool of the grid as state. The runner's overlay sweep loads one overlay
+# per file, all three are `subaddieDll`.
+#
+# Ported here: _3 (the volume of the territory looked up again), _4 (the
+# activity radius), _5 (the player drills the actor), _6 (shake the actor if
+# the main player drills it), _7 (shake it) and the static helper
+# func_80800260_subaddieDll they both call, _8 and _9 (make a marker's actor
+# passable), _10 (the ground rectangle between two node props) and _11 (the
+# territory test after a move), _12 (a random point of a rectangle).
+#
+# The territory queries (func_800CC338), the player API (func_800F54E4,
+# func_800F52B8, func_800F55D0), the progress flag (func_800DA544) and the
+# cube search (_gccubesearch_entrypoint_7) are stubs: the calls are logged
+# and compared; the oracle test draws their answers on the paths that matter
+# (the attack 0xB, the marker the player stands on, two node props). The
+# frame counter (func_8001210C) and the primary random stream
+# (func_800DC128) run for real over their state words; the actor's kind
+# getter is a callback (I19) that func_80100368 calls.
+#
+# Declared deviations of the signatures from the C (the C declares fewer or
+# other parameters): _7 and _8 are K&R definitions without parameters whose
+# registers go on to the callee (the decompilation shows none): _7 passes
+# a0 and a1 to func_80800260, _8 passes a0 (a marker) to func_80106790; the
+# inputs below are those registers. In _5 the parameter named `actor` is the
+# other marker (+0x24 is the marker's packed word, +0x1A its actor index); in
+# _6 the parameter `rect` is the actor (its first word the marker, floats at
+# +0x04 and +0x0C its x and z).
+#
+# Verification kind: snapshot (R-6.5): the functions read and write the
+# bytes of their actor, marker and arrays, and the up-calls are logged;
+# confirmed.
+
+module = "bt_game_core::actors::framework::kit::util"
+tu = "overlays/su/baddie/Dll.c"
+overlay = "subaddieDll"
+verification = "snapshot"
+callees = "tu"
+cases = 500
+
+# ---- layouts ----
+
+# A point (the pointer the territory query gets).
+[[layout]]
+name = "Point"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "f32[3]", name = "coordinates", range = [-1000.0, 1000.0] },
+]
+
+# An actor of the territory functions: the position and the territory word
+# (+0x70: the group plus one in bits 31..25, the volume plus one in bits
+# 9..4).
+[[layout]]
+name = "TerritoryActor"
+size = 0x74
+fields = [
+  { offset = 0x4, type = "f32[3]", name = "position", range = [-1000.0, 1000.0] },
+  { offset = 0x70, type = "u32", name = "territory", special = [0, 0xFFFFFFFF, 0xFE000000, 0x01FFFFFF, 0x3F0, 0xFFFFFC0F, 0x2000000, 0x10, 0x2000010, 0xFC0003F0, 0xFE0003F0] },
+]
+
+# An actor with a kind: the getter of its descriptor (+0x10, the callback
+# `kind_a.info`) and the activity word (+0x7C: the radius in bits 31..16).
+[[layout]]
+name = "KindActor"
+size = 0x80
+fields = [
+  { offset = 0x10, type = "callback", name = "kind", callee = "kind_a.info" },
+  { offset = 0x7C, type = "u32", name = "activity", special = [0, 0xFFFF, 0xFFFF0000, 0xFFFFFFFF, 0x80007FFF] },
+]
+
+# The kind's descriptor: only the activity radius (+0x18) is read.
+[[layout]]
+name = "ActorInfoA"
+size = 0x50
+fields = [
+  { offset = 0x18, type = "u16", name = "activity_radius", special = [0, 1, 0x7FFF, 0x8000, 0xFFFF] },
+]
+
+# An actor of the drill functions: its marker (the first word; the test
+# makes it a marker of the case).
+[[layout]]
+name = "DrillActor"
+size = 0x10
+fields = [
+  { offset = 0x0, type = "ptr", name = "marker", points_to = "DrillMarker" },
+  { offset = 0x4, type = "f32[3]", name = "position", range = [-1000.0, 1000.0] },
+]
+
+# A marker as the drill functions and the passable functions see it: the
+# actor index in bits 15..5 of the halfword at +0x1A, the kind in the top ten
+# bits of the word at +0x24, and the collidable bit (bit 9 of the word at
+# +0x28).
+[[layout]]
+name = "DrillMarker"
+size = 0x30
+fields = [
+  { offset = 0x1A, type = "u16", name = "actor_slot", special = [0, 0x1F, 0x20, 0xFFE0, 0xFFFF] },
+  { offset = 0x24, type = "u32", name = "packed_high", special = [0, 0x3FFFFF, 0x400000, 0xFFC00000, 0xFFFFFFFF] },
+  { offset = 0x28, type = "u32", name = "packed_low", special = [0, 0x200, 0xFFFFFDFF, 0xFFFFFFFF] },
+]
+
+# D_80136EE0: the pointer to the actor vector (core2/vector.c).
+[[layout]]
+name = "ActorArray"
+size = 0x4
+fields = [
+  { offset = 0x0, type = "ptr", name = "vector" },
+]
+
+# The vector with room for four actors; the oracle test fills the header and
+# the actors (each starts with its marker: the pointer fields are the first
+# words of the four actors, at 0x10 + n * 0x9C).
+[[layout]]
+name = "ActorVector"
+size = 0x280
+fields = [
+  { offset = 0x0, type = "u32", name = "element_size", range = [156.0, 156.0] },
+  { offset = 0x4, type = "ptr", name = "begin" },
+  { offset = 0x8, type = "ptr", name = "end" },
+  { offset = 0xC, type = "ptr", name = "mem_end" },
+  { offset = 0x10, type = "ptr", name = "marker0" },
+  { offset = 0xAC, type = "ptr", name = "marker1" },
+  { offset = 0x148, type = "ptr", name = "marker2" },
+  { offset = 0x1E4, type = "ptr", name = "marker3" },
+]
+
+# A node prop the cube search finds (0x14 bytes): the position in whole units.
+[[layout]]
+name = "NodeProp"
+size = 0x14
+fields = [
+  { offset = 0x0, type = "i16[3]", name = "position", special = [0, 1, -1, 0x7FFF, -32768] },
+]
+
+# What _gccubesearch_entrypoint_7 stores in the caller's array: the pointers
+# to the first two node props it found.
+[[layout]]
+name = "NodePair"
+size = 0x8
+fields = [
+  { offset = 0x0, type = "ptr", name = "first" },
+  { offset = 0x4, type = "ptr", name = "second" },
+]
+
+# ---- state ----
+
+# The frame counter (bt_core::time::FrameCounter), read by func_8001210C.
+[[state]]
+name = "frame_counter"
+global = "D_800459C8"
+type = "i32"
+range = [0.0, 4095.0]
+special = [0, 1, 2, 3, 7, 0x3FF, 0x7FF, 0x7FFFFFFF, -1, -2]
+
+# The primary random stream (func_800DC128 runs for real).
+[[state]]
+name = "rng_primary"
+global = "D_8012C7F0"
+type = "u32"
+special = [0, 1, 0xFFFFFFFF]
+
+# D_80136EE0, the actor array's cell: _8 and _9 ask the marker's actor.
+[[state]]
+name = "actor_array"
+global = "D_80136EE0"
+layout = "ActorArray"
+
+# ---- functions ----
+
+# Looks the volume up again at the actor's position: false without a group or
+# a volume field, else the volume that holds the position (trying the stored
+# one first), stored plus one in six bits.
+[[function]]
+original = "subaddieDll_entrypoint_3"
+rust = "refresh_territory_volume"
+returns = "i32"
+inputs = [
+  { name = "actor", type = "TerritoryActor*" },
+]
+stubs = [
+  { callee = "func_800CC338", args = ["Point*", "i32", "i32"], returns = "i32", value = "random" },
+]
+
+# Sets the activity radius from the kind's descriptor, or clears it (the C's
+# parameter `clear` is only tested for 0).
+[[function]]
+original = "subaddieDll_entrypoint_4"
+rust = "reset_activity_radius"
+inputs = [
+  { name = "actor", type = "KindActor*" },
+  { name = "clear", type = "i32", special = [0, 1, -1, 2147483647, -2147483648] },
+]
+allow = ["func_80100368"]
+stubs = [
+  { callee = "kind_a.info", callback = true, returns = "ptr", object = { type = "ActorInfoA*", name = "info_a" } },
+]
+
+# Whether the player whose marker is `other` drills the actor `target`
+# points to (the attack 0xB) and stands on its marker. The C names the
+# parameters (target, actor); the second is the other marker.
+[[function]]
+original = "subaddieDll_entrypoint_5"
+rust = "is_drilled_by"
+returns = "i32"
+inputs = [
+  { name = "target", type = "DrillActor*" },
+  { name = "other", type = "DrillMarker*" },
+]
+stubs = [
+  { callee = "func_800F52B8", args = ["i32", "ptr"], returns = "i32", value = "random" },
+  { callee = "func_800F55D0", args = ["i32"], returns = "ptr" },
+]
+
+# The static helper: adds the amount, as a float, to the x and z of its
+# argument (an actor; +0x04 and +0x0C), with the sign of the frame counter's
+# lowest bit.
+[[function]]
+original = "func_80800260_subaddieDll"
+rust = "shake_point"
+inputs = [
+  { name = "rect", type = "DrillActor*" },
+  { name = "amount", type = "i32", special = [0, 1, -1, 16777217, 2147483647, -2147483648] },
+]
+allow = ["func_8001210C"]
+
+# True unless the main player drills the actor (attack 0xB on its marker);
+# then the actor is shaken and the result is false.
+[[function]]
+original = "subaddieDll_entrypoint_6"
+rust = "shake_if_drilled"
+returns = "i32"
+inputs = [
+  { name = "rect", type = "DrillActor*" },
+  { name = "amount", type = "i32", special = [0, 1, -1, 16777217, 2147483647, -2147483648] },
+]
+allow = ["func_8001210C"]
+stubs = [
+  { callee = "func_800F54E4", returns = "i32", value = "random" },
+  { callee = "func_800F52B8", args = ["i32", "ptr"], returns = "i32", value = "random" },
+]
+
+# A thunk around the helper: the registers it was entered with are the
+# helper's arguments (the actor and the amount) [D].
+[[function]]
+original = "subaddieDll_entrypoint_7"
+rust = "shake"
+inputs = [
+  { name = "rect", type = "DrillActor*" },
+  { name = "amount", type = "i32", special = [0, 1, -1, 16777217, 2147483647, -2147483648] },
+]
+allow = ["func_8001210C"]
+
+# Makes the actor of a marker passable (func_8010A570: its marker stops being
+# collidable) and returns the actor (a pointer into the vector). The C has no
+# parameter; a0 (the marker) goes on to func_80106790 [D].
+[[function]]
+original = "subaddieDll_entrypoint_8"
+rust = "make_marker_passable"
+returns = "ptr"
+inputs = [
+  { name = "marker", type = "DrillMarker*" },
+]
+allow = ["func_80106790", "vector_at", "func_8010A570", "func_8010A5B0", "func_8010A610"]
+
+# Sets a game flag, then as _8. The flag follows the port's GameFlag (a u16);
+# the function has no caller in the game, and the flags of the game are far
+# below 0x10000. The C declares the first parameter as an actor; it is the
+# marker [D].
+[[function]]
+original = "subaddieDll_entrypoint_9"
+rust = "flag_and_make_passable"
+returns = "ptr"
+inputs = [
+  { name = "marker", type = "DrillMarker*" },
+  { name = "flag", type = "i32", range = [0.0, 65535.0], special = [0, 1, 0x7FF, 0xFFFF] },
+]
+allow = ["func_80106790", "vector_at", "func_8010A570", "func_8010A5B0", "func_8010A610"]
+stubs = [
+  { callee = "func_800DA544", args = ["i32"] },
+]
+
+# The rectangle between the first two node props with an id: bounds[0..2] the
+# smaller x and z, bounds[2..4] the larger. The search is a stub that stores
+# the pointers to two node props (the test makes the objects); the count it
+# returns is not read.
+[[function]]
+original = "subaddieDll_entrypoint_10"
+rust = "GroundRect::between_props"
+inputs = [
+  { name = "marker_id", type = "i32", special = [0, 1, -1, 0x154, 0x7FF, 2147483647, -2147483648] },
+  { name = "bounds", type = "i16[4]" },
+]
+stubs = [
+  { callee = "_gccubesearch_entrypoint_7", args = ["i32[2]", { out = "NodePair*" }, "i32"] },
+]
+
+# False if the actor's territory has a group and the moved point lies in no
+# volume of it (the volume asked is the stored one less one, also -1 for none
+# stored); true otherwise. The two integers are a heading in degrees and a
+# distance.
+[[function]]
+original = "subaddieDll_entrypoint_11"
+rust = "stays_in_territory_after"
+returns = "i32"
+traps = "float_to_int"
+inputs = [
+  { name = "actor", type = "TerritoryActor*" },
+  { name = "heading", type = "i32", range = [-3600.0, 3600.0], special = [0, 90, 180, 270, 360, -90, 1000000000, 2147483647, -2147483648] },
+  { name = "distance", type = "i32", range = [-5000.0, 5000.0], special = [0, 1, -1, 16777217, 2147483647, -2147483648] },
+]
+allow = ["func_800EE7F8", "func_800EF1B8", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818"]
+stubs = [
+  { callee = "func_800CC338", args = ["f32[3]", "i32", "i32"], returns = "i32", value = "random" },
+]
+
+# A random point of a rectangle (the four halfwords: x range, then z range as
+# the C reads them): out[0] from the first and third, out[1] from the second
+# and fourth, two draws of the primary stream.
+[[function]]
+original = "subaddieDll_entrypoint_12"
+rust = "GroundRect::random_point"
+inputs = [
+  { name = "rect", type = "i16[4]", special = [0, 1, -1, 32767, -32768] },
+  { name = "out", type = "i16[2]" },
+]
+allow = ["func_800DC128", "func_800DC0C0", "func_800DC090"]

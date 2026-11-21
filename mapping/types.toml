@@ -21623,3 +21623,56 @@ origin = []
 source = "mapping-evidence"
 confidence = "high"
 summary = "How the snapshot keeps an actor: func_80800260_subaddiestore returns 0 (left out), 1 (saved in full) or 2 (saved by placement number only); the port's Skip, Full and PlacementOnly (X22)."
+
+# Wave 4a, step "rest navigation_util" (w11): the ground rectangle of
+# su/baddie/Dll.c, as the port holds it (kit::util::GroundRect).
+
+[[type]]
+name = "GroundRect"
+module = "bt_game::actors::framework::kit::util"
+kind = "struct"
+size = 0x8
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "A rectangle in the ground plane in whole units (kit::util::GroundRect): four s16, the smaller x and z of two points, then the larger. The original reaches it through an s16 pointer (subaddieDll_entrypoint_10 writes it from the x and z of two node props; subaddieDll_entrypoint_12 reads the same four halfwords as the ranges of a random point: x from the first and third, z from the second and fourth)."
+
+[[type.field]]
+offset = 0x00
+name = "min_x"
+c_name = "bounds[0]"
+c_type = "s16"
+rust_type = "i16"
+meaning = "The smaller x of the two points, and the low end of the x range of a random point."
+confidence = "high"
+evidence = "subaddieDll_entrypoint_10 stores the smaller of the two props' x; subaddieDll_entrypoint_12 draws x between halfwords 0 and 2"
+
+[[type.field]]
+offset = 0x02
+name = "min_z"
+c_name = "bounds[1]"
+c_type = "s16"
+rust_type = "i16"
+meaning = "The smaller z of the two points, and the low end of the z range of a random point."
+confidence = "high"
+evidence = "subaddieDll_entrypoint_10 stores the smaller of the two props' z (halfword 2 of a node prop); subaddieDll_entrypoint_12 draws z between halfwords 1 and 3"
+
+[[type.field]]
+offset = 0x04
+name = "max_x"
+c_name = "bounds[2]"
+c_type = "s16"
+rust_type = "i16"
+meaning = "The larger x of the two points, and the high end of the x range of a random point."
+confidence = "high"
+evidence = "subaddieDll_entrypoint_10, subaddieDll_entrypoint_12"
+
+[[type.field]]
+offset = 0x06
+name = "max_z"
+c_name = "bounds[3]"
+c_type = "s16"
+rust_type = "i16"
+meaning = "The larger z of the two points, and the high end of the z range of a random point."
+confidence = "high"
+evidence = "subaddieDll_entrypoint_10, subaddieDll_entrypoint_12"

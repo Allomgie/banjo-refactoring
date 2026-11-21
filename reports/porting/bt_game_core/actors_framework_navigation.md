@@ -215,3 +215,123 @@ still 0 mismatches.
 `func_80800260_subaddieDll` (named by the coordinator, a K&R definition the brief's list missed) is **not ported
 and not compared** in this worker: no doc alias, no spec entry, no oracle entry (grep over the port crates,
 the specifications and the adapter finds nothing). Not started, as ordered.
+
+
+## Step "rest navigation_util" (wave 4a, worker w11): the rest of `su/baddie/Dll.c`
+
+Ports the twelve functions of `overlays/su/baddie/Dll.c` that the earlier steps left (entry points 0, 3 to 12 and
+the static helper `func_80800260_subaddieDll`, the plan's rows C19 to C28 and F24 to F37) into `kit::util`, which
+holds all 14 functions of the TU now. Specifications (one per file; the overlay sweep loads the TU's one overlay,
+`subaddieDll`, for each): `navigation_util.toml` (eleven functions) and `navigation_util_grid.toml` (entry point
+0, which needs the marker pool as state); adapter `port_tests/src/actors_framework_navigation_util.rs`; oracle
+test `port_tests/tests/actors_framework_navigation_util.rs`.
+
+### Functions ported
+
+| Original | Rust item | Cases (traps) | Mismatches | Cases and traps |
+|---|---|---|---|---|
+| `subaddieDll_entrypoint_0` | `leave_cube_grid` | 400 (22) | 0 | the marker is a slot of the pool (first, last, any) with a prop of its own, the stamp's bit 0 clear or set (random), the cube id of the move equal to the marker's in half; runs the real sync (`func_80103014`) with the grid's functions as stubs, as `rotation_flags_floor_sync.toml`. The 22 traps are the original's float traps inside the sync (rotation specials such as 1e12 and NaN) |
+| `subaddieDll_entrypoint_3` | `refresh_territory_volume` | 500 (0) | 0 | the territory word over the group and volume fields at 0, 1 and all ones; the volume query answers -1, 0, 1, 62, 63, 64, 65, 127 and random (the six-bit field wraps at 63); the stub's log (the point, group and volume less one) is compared |
+| `subaddieDll_entrypoint_4` | `reset_activity_radius` | 500 (0) | 0 | `clear` 0 and non-zero; the descriptor's radius over 0, 1, 0x7FFF, 0x8000, 0xFFFF and random; the activity word's low half over 0, all ones and random (it must stay) |
+| `subaddieDll_entrypoint_5` | `is_drilled_by` | 500 (0) | 0 | the other marker with kind 0 in two thirds, the attack 0xB in two thirds, the marker the player stands on the actor's own, the other marker, a third, NULL or a stray pointer into the marker (not its start) |
+| `subaddieDll_entrypoint_6` | `shake_if_drilled` | 500 (0) | 0 | attack 0xB in half, the main player's slot random, the frame counter over 0 to 4095 and its special values (odd and even, 0x7FFFFFFF, -1, -2), the amount over 0, 1, -1, 16777217 (not exact as a float), the integer limits |
+| `subaddieDll_entrypoint_7` | `shake` | 500 (0) | 0 | as 6; the thunk's two registers are the inputs |
+| `func_80800260_subaddieDll` | `shake_point` | 500 (0) | 0 | as 6; only x and z change |
+| `subaddieDll_entrypoint_8` | `make_marker_passable` | 500 (0) | 0 | one to four actors in the vector, the input marker the actor's own marker in four fifths and another actor's marker in a fifth, the marker's collidable word over 0, 0x200, all ones and all ones but bit 9; the return value is the actor's pointer into the vector |
+| `subaddieDll_entrypoint_9` | `flag_and_make_passable` | 500 (0) | 0 | as 8; the flag over 0, 1, 0x7FF, 0xFFFF and random in 0 to 65535; the stub `func_800DA544` logs the flag |
+| `subaddieDll_entrypoint_10` | `GroundRect::between_props` | 500 (0) | 0 | two node props (the same object in an eighth) with each coordinate 0, 1, -1, 32767, -32768 or random; the search is a stub that stores the two pointers (the id and the `-1` terminator are logged as a local array) |
+| `subaddieDll_entrypoint_11` | `stays_in_territory_after` | 500 (0) | 0 | heading -3600 to 3600 and the limits (10^9, 2^31 - 1, -2^31), distance -5000 to 5000 and the limits (16777217), the territory word as in 3 (a group with no volume asks the volume -1); the oracle's trig tables are installed from the build |
+| `subaddieDll_entrypoint_12` | `GroundRect::random_point` | 500 (0) | 0 | rectangles over the halfword's limits; the primary random stream is a state word (two draws, x then z, compared through the seed) |
+
+The solid-bit round trip of `leave_cube_grid` (read before, written back after the sync) cannot change anything:
+`move_between_cubes` keeps all bits of the old prop's flags, so the bit after the sync is the bit before. The two
+mutants that remove it or read it late are equivalent (the code keeps it for fidelity).
+
+### Mismatches found and fixed during the work
+
+None in the port. The oracle runs needed fixes of the specification and the oracle test only: the vector's actors
+start with a marker pointer, which a layout must declare as a `ptr` field to have the harness translate it (the
+first run read a token as an address; the original ended with a bad address); the room beyond the vector's end must
+hold NULL in those pointer fields; and `leave_cube_grid`'s B-10 values (below).
+
+### Bridge, call sites and shared files
+
+No `PendingFramework` method is replaced by any of the twelve. Shared files: none edited. Fragments: `mapping.toml`
+(`overlays/su/baddie/Dll.c` to `ported`), `types.toml` (`GroundRect`), `deviations.md` (two rows),
+`deviations_sec5.md` (one row), `decomp_notes.md` (five rows), `lib_rs.txt` (`pub mod
+actors_framework_navigation_util;`). `deferred.toml`: nothing to add or remove (no entry names these functions).
+Changes to the runner repository outside the new files: `actors_framework_rotation_flags_floor.rs` makes
+`SyncWorld` (with its fields), `read_prop` and `write_prop` `pub(crate)` (no behaviour change; the new adapter builds
+the same sync world for entry point 0).
+
+### Deviations from the plan
+
+| Plan id | What I did instead | Why | Evidence |
+|---|---|---|---|
+| F35 (`GroundRect::between_props<W: SpatialWorld>`) | `W: ActorWorld + SpatialWorld` | the node props' positions are read from `framework().props.node(..)` | compile (the same as `place_players_at_props` of the multi part) |
+| F34 (`flag: ProgressFlag`) | `flag: GameFlag` | R-D declared `ProgressWorld::set_progress_flag(GameFlag)`; the plan's `ProgressFlag` is the group crate's stand-in | compile |
+| F24 (`leave_cube_grid<W>`: "+ the bounds of group 1's `sync_marker_rotation`") | `W: ActorWorld + PendingFramework + SpatialWorld + TriggerWorld + EngineWorld` | exactly `sync_marker_rotation`'s bounds | compile |
+| Q-g3-28 (assumed (a): the territory getters real over the zone table) | `SpatialWorld::territory_volume_at` is a **stub** in the oracle, as in K0-g3's and the rest navigation's (option (b)) | the harness cannot build the zone table behind the game's movable heap | as the earlier report; the stub's log (point, group, volume) is compared |
+| C26 (`props_with_ids([id], 2)`) | as the plan; the oracle's stub `_gccubesearch_entrypoint_7` stores two pointers (a case with fewer than two cannot be compared: the original reads stack residue) | the unit test covers the panic | `the_rectangle_between_props_panics_with_one_prop` |
+
+### Narrowed domains and glitch candidates
+
+| Function | Panic message | DEVIATIONS row |
+|---|---|---|
+| `GroundRect::between_props` | "ground rectangle: the search for the node props with id N found M (the original reads two pointers it never wrote when it finds fewer than two)" | `subaddieDll_entrypoint_10` (fragment) |
+| `leave_cube_grid`, `is_drilled_by`, `shake_if_drilled`, `make_marker_passable` | "leave_cube_grid: the actor has no marker (the original reads through NULL)", "is_drilled_by: the actor has no marker (the original passes NULL on)", "shake_if_drilled: the actor has no marker (the original passes NULL on)"; `make_marker_passable` panics in `set_collidable` or `Actors::get` for an actor without marker or an index outside the vector | `subaddieDll_entrypoint_0`, `_5`, `_6`, `_8` (fragment; one row) |
+| `reset_activity_radius` | `actor_info`'s "the actor has no kind" (K0's), for an actor with no kind | none (the original calls through NULL; K0's function) |
+
+Narrowed domain: `flag_and_make_passable`'s flag is the port's `GameFlag` (a `u16`; the original's `int`). The
+function has no caller in the game; the specification keeps the flag in 0 to 65535. For the coordinator to confirm
+with `ProgressWorld`'s owner: a flag above 0xFFFF has no counterpart.
+
+### C lookups
+
+| Function | Kind | What the C showed that the plan did not say |
+|---|---|---|
+| `subaddieDll_entrypoint_7`, `_8`, `_9` | unverifiable ([D]: the C shows no parameters) | the assembly (from `B/oracle_build/us`): `_7` calls the helper with a0 and a1 unchanged, `_8` hands a0 (a marker) to `func_80106790` and returns its result, `_9` calls `func_800DA544(a1)` then `_8(a0)` and returns `_8`'s result in v0 |
+| `subaddieDll_entrypoint_0`, `_5`, `_6`, `func_80800260_subaddieDll` | plan unclear (which argument is what) | I read the whole of `Dll.c` once (207 lines) while writing the specification: `_0` tests bit 0 of the byte at marker + 0x13 (the stamp's bit 0) and reads the prop's solid bit through `func_8010A698(actor)` before it sets the bit; `_5` passes the actor's marker to `func_800F52B8` (the third argument the C passes is not in the callee); the `rect` of `_6` and of the helper is the actor (x and z at +0x04 and +0x0C) |
+| `subaddieDll_entrypoint_3`, `_11` | plan unclear (the volume field's value in the query) | `_3` returns 0 when the volume field is 0 (before the query); `_11` does not test the volume field and passes `field - 1`, so -1 for a group with no volume |
+| `subaddieDll_entrypoint_10`, `_12` | plan silent (the min/max form and the draw order) | `_10` stores min and max with two compares per coordinate (x, then z); `_12` draws x (halfwords 0 and 2) first, then z (1 and 3), and stores each as a halfword |
+
+### Findings
+
+- **[G]** see the DEVIATIONS fragment (two rows). **[D]** see the DECOMP_NOTES fragment (five rows).
+- **[E]** `subaddieDll_entrypoint_5`'s pointer comparison `func_800F55D0(player) != *target` is `standing_on(slot) == Some(own)`:
+  a stand on nothing is `None`, the actor must have a marker.
+- **[E]** `shake_point` converts the (possibly negated, wrapping) integer to a float once and adds it to x and z, as the
+  original's single `cvt.s.w`.
+- **[A]** The frame counter and the primary random stream run for real in the oracle over their state words; the
+  trig tables are installed from the build (ROM content, D-18) before the first case.
+- **[A]** The cube search's count result (`_gccubesearch_entrypoint_7`) is not read by the original; the adapter hands out
+  exactly the two node props the case provides.
+- **[Q]** B-10: `leave_cube_grid` differs from the original in 15 of 400 cases with the B-10 values on (the port's
+  truncation panics where the console flushes and goes on; the sync's effect, `rotation_flags_floor_sync.toml`);
+  switched off in `navigation_util_grid.toml` with the sync's reason. All other entries keep the values on (0
+  mismatches).
+
+### Oracle runs
+
+Four runs of the oracle test until green (the first two for the vector's pointer fields, the third for the B-10
+switch). Gate runs: see the final report.
+
+### Mutation check
+
+Job `w11-0001` (103 mutants over all twelve functions, one target per entry point): 97 caught, 6 expected-equivalent,
+no survivor, no build-error, no not-applied. The six judged equivalent (the final job re-runs them against the
+final tree with `expect = "equivalent"`):
+
+| Mutant | Why equivalent |
+|---|---|
+| `u10-swap-props` | `between_props` with the two props swapped: min and max are symmetric in the two props |
+| `u0-no-restore` | `leave_cube_grid` without the written-back solid bit: the sync keeps all bits of the prop's flags (`move_between_cubes` restores them whole), so the bit is the same after |
+| `u0-solid-after` | the solid bit read after the sync instead of before: the same reason |
+| `sp-float-first` | rounding the converted offset: the conversion of an integer is a whole float already |
+| `sp-int-sum` | converting the offset twice instead of once: the same conversion gives the same float |
+| `u9-order` | the progress flag set after the actor is passable: the flag is a logged stub call and making the actor passable calls no stub, so no observation tells the order |
+
+The mutants cover every comparison, boundary, constant (the drill attack 0xB), written coordinate (x, z, y), order of
+the two draws, the four node-prop min/max and their sources, the group/volume arguments of the query, the
+`everywhere` flag, the bit-field store of the radius (the low half of the activity word must stay), the slot of the
+drilling player, and the stand test.

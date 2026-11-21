@@ -1,0 +1,124 @@
+# Harness specification for bt_game_core::actors::framework::kit::util
+# (docs/VERIFICATION.md §4): subaddieDll_entrypoint_0 of su/baddie/Dll.c
+# (g3/navigation.md row C19, F24; step "rest navigation_util" of wave 4a).
+#
+# The function moves the actor's marker out of the cube grid, once: if bit 0
+# of the marker's stamp (+0x12) is clear it reads the solid bit of the
+# marker's prop (func_8010A698), sets the stamp bit, lets the marker follow
+# the actor (func_80103014: the sync with the actor, which runs for real as in
+# rotation_flags_floor_sync.toml, over the marker pool, with the grid's
+# functions as stubs) and writes the solid bit back (func_8010A654). With the
+# bit set it does nothing. The layouts, the state and the stubs are those of
+# rotation_flags_floor_sync.toml (the pool of 200 markers, the bitmap of the
+# slots in use, the running number, the secondary seed); the actor of a case
+# is an `Actor*` input whose marker (its first word) the oracle test points at
+# a slot of the pool, with a prop of its own, as that test does.
+#
+# One file per overlay (see navigation_util.toml): this function is in the
+# overlay `subaddieDll` like the other eleven, but needs the pool as state.
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+
+module = "bt_game_core::actors::framework::kit::util"
+tu = "overlays/su/baddie/Dll.c"
+overlay = "subaddieDll"
+verification = "snapshot"
+callees = "tu"
+cases = 400
+
+[[layout]]
+name = "Marker"
+size = 0x30
+fields = [
+  { offset = 0x0, type = "ptr", name = "prop" },
+  { offset = 0x8, type = "ptr", name = "handlers" },
+  { offset = 0xc, type = "u32", name = "custom_hits", range = [0.0, 65535.0], special = [0, 1, 65535] },
+  { offset = 0x12, type = "u16", name = "stamp", special = [0, 1, 65534, 65535] },
+  { offset = 0x14, type = "u16", name = "model", special = [0, 1, 65534, 65535] },
+  { offset = 0x16, type = "u16", name = "animation" },
+  { offset = 0x18, type = "u16", name = "flags", special = [0, 1, 65534, 65535] },
+  { offset = 0x1a, type = "u16", name = "actor_slot", special = [0, 31, 32, 65504, 65535] },
+  { offset = 0x1c, type = "i16", name = "cube", special = [-1, 0, 1, 32767, -32768] },
+  { offset = 0x24, type = "u32", name = "packed_high" },
+  { offset = 0x28, type = "u32", name = "packed_low", special = [0, 512, 1024, 1536, 4294965759, 4294967295] },
+]
+[[layout]]
+name = "UsedSlots"
+size = 0x1c
+fields = [
+  { offset = 0x0, type = "u8[25]", name = "used", special = [0, 127, 254, 255] },
+]
+# A marker's prop in the cube grid: the marker, the position and the packed bits.
+[[layout]]
+name = "CubeProp"
+size = 0xc
+fields = [
+  { offset = 0x0, type = "ptr", name = "marker" },
+  { offset = 0x4, type = "i16[3]", name = "position", special = [0, -1, 32767, -32768] },
+  { offset = 0xa, type = "u16", name = "flags", special = [0, 2, 65533, 65535] },
+]
+# An actor: the marker is set by the test; the position and the rotation range over the whole of the place's domain.
+[[layout]]
+name = "Actor"
+size = 0x9c
+fields = [
+  { offset = 0x0, type = "ptr", name = "marker" },
+  { offset = 0x4, type = "f32", name = "x", range = [-1000.0, 1000.0] },
+  { offset = 0x8, type = "f32", name = "y", range = [-1000.0, 1000.0] },
+  { offset = 0xc, type = "f32", name = "z", range = [-1000.0, 1000.0] },
+  { offset = 0x10, type = "ptr", name = "kind" },
+  { offset = 0x38, type = "f32", name = "scale", range = [-100.0, 100.0] },
+  { offset = 0x3c, type = "ptr", name = "partner" },
+  { offset = 0x40, type = "ptr", name = "link" },
+  { offset = 0x44, type = "f32", name = "pitch", range = [-1000.0, 1000.0], special = [0.0, -0.0, 10.0, 13.0, 90.0, 180.0, 359.0, 360.0, 1.0e12, nan] },
+  { offset = 0x48, type = "f32", name = "yaw", range = [-1000.0, 1000.0], special = [0.0, -0.0, 10.0, 13.0, 90.0, 180.0, 359.0, 360.0, 1.0e12, nan] },
+  { offset = 0x4c, type = "f32", name = "roll", range = [-1000.0, 1000.0] },
+  { offset = 0x50, type = "f32", name = "target_pitch", range = [-1000.0, 1000.0], special = [0.0, -0.0, 10.0, 13.0, 90.0, 180.0, 359.0, 360.0, 1.0e12, nan] },
+  { offset = 0x54, type = "f32", name = "target_yaw", range = [-1000.0, 1000.0], special = [0.0, -0.0, 10.0, 13.0, 90.0, 180.0, 359.0, 360.0, 1.0e12, nan] },
+  { offset = 0x74, type = "u32", name = "behaviour", special = [0, 16, 0xFFFFFFEF, 0xFFFFFFFF, 134217728, 0xF7FFFFFF] },
+  { offset = 0x7c, type = "u32", name = "activity", special = [0, 16384, 0xFFFFBFFF, 0xFFFFFFFF] },
+  { offset = 0x82, type = "i16", name = "local_data_0", range = [0.0, 0.0] },
+  { offset = 0x84, type = "i16", name = "local_data_1", range = [0.0, 0.0] },
+  { offset = 0x86, type = "i16", name = "local_data_2", range = [0.0, 0.0] },
+  { offset = 0x8e, type = "u16", name = "floor", range = [0.0, 8.0], special = [0, 1, 8] },
+]
+[[state]]
+name = "markers"
+global = "D_80132ED0"
+layout = "Marker"
+count = 200
+
+[[state]]
+name = "used"
+global = "D_80135450"
+layout = "UsedSlots"
+
+[[state]]
+name = "next_number"
+global = "D_8013546C"
+type = "i32"
+range = [1700.0, 32780.0]
+special = [0, -1, 0x6B6, 0x6B7, 0x6B8, 0x7FFE, 0x7FFF, 0x8000, 2147483647, -2147483648]
+
+[[state]]
+name = "secondary_seed"
+global = "D_8012C7F4"
+type = "u32"
+
+[[function]]
+original = "subaddieDll_entrypoint_0"
+rust = "leave_cube_grid"
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+traps = "float_to_int"
+b10 = "Diverges as the sync it calls does (rotation_flags_floor_sync.toml, func_80103014; markers.toml, func_800EC124): an angle of the actor's rotation just above the smallest normal float (about 1.2e-38) makes the product with 1/360 inside the wrap subnormal, which the console flushes and the port's truncation panics on (the effect listed for the trig helpers in docs/DEVIATIONS.md section 5). Latent: an actor's rotation is a wrapped angle driven to a target, never that small (findings report)."
+allow = ["func_8010A698", "func_8010A654", "func_80103014", "func_800EC124", "func_800EC0EC", "func_800EC058", "func_800EC030", "func_800EBCD0", "func_800EBD2C", "func_800EBC0C", "func_800EE904", "func_800136D0", "func_800DC214", "func_800DC1AC", "func_80013728"]
+stubs = [
+  { callee = "func_800BD97C", args = ["i32[3]"], returns = "i32", value = "random" },
+  { callee = "func_800BDB9C", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "func_800E9AC0", args = ["u32", "ptr"], returns = "u32", value = "random_bool" },
+  { callee = "func_800E99E0", args = ["u32"], returns = "ptr", object = "CubeProp*" },
+  { callee = "func_800BD948", args = ["u32"], returns = "i32", value = "random" },
+  { callee = "func_800CDFD0", args = ["ptr"] },
+]
