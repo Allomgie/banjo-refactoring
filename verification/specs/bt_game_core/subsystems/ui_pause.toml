@@ -1,0 +1,121 @@
+# Harness specification for bt_game_core::subsystems::ui (docs/VERIFICATION.md
+# §4), plan g4/ui.md, the first rest (`rest_ui_a`): the pause layer's functions
+# of core2/1E99980.c that need no other module (C5, C6's helpers, C7's reader).
+#
+# The state is the three words of the layer: D_80128AF0 (the pause menu's
+# record, tested against 0 once per user: the case holds 0 or a pointer-like
+# word, and the leaf's record is the adapter's `menu_word`, the word the leaf
+# returned), D_80128AF4 (the player who paused) and D_80128B00 (the countdown
+# to the release of the game's assets). D_8011A7D0 (`world_drawn`) is read and
+# written by func_800C0984 only, which this part does not port.
+#
+# Ported here: func_800C08F8, func_800C0920 and func_800C0948 (make, free and
+# run the menu), func_800C0A2C (empty), func_800C0BB4 (the player who paused),
+# func_800C0F8C (keeps the frame) and func_800C1044 (draws the world again).
+# func_800C08C0 (the defrag of the record) is dropped (D-20): the port has no
+# heap block to move. func_800C0F8C and func_800C1044 have no C in the plan's
+# sense ([A] the plan's P4-25): they were checked against the build's machine
+# code (a call of func_800EA34C with 0 or 1; func_800C0F8C then stores 2 in the
+# countdown, asks for the spare image, then the frame image and calls
+# func_800C0BC0 with the cursor, the spare image and the frame image).
+#
+# Not ported by this part (declarations missing, see the report):
+# func_800C0984, func_800C0A34 and func_800C0FD8.
+#
+# Stubs: the three entry points of the pause menu (_gcnewpause_entrypoint_0 to
+# _2), the frame images (func_80014F00, func_8001A0A8), the copy
+# (func_800C0BC0, which writes the copy's commands into the list: a stub, the
+# copy is compared in reports/porting/bt_render/gfx.md) and func_800EA34C (the
+# world's draw switch). The cursor `gfx` of func_800C0F8C is only passed on to
+# the copy: the input is its word (an opaque value, as the stub logs it).
+# The menu's word and the player are the stubs' argument; for the oracle the
+# leaf returns a fixed non-zero word (the leaf never fails, plan C5).
+
+module = "bt_game_core::subsystems::ui"
+tu = "core2/1E99980.c"
+verification = "snapshot"
+callees = "function"
+cases = 300
+
+[[state]]
+name = "pause_menu"
+global = "D_80128AF0"
+type = "u32"
+range = [0.0, 0.0]
+special = [0, 0x80300000, 0x80123456]
+
+[[state]]
+name = "pausing_player"
+global = "D_80128AF4"
+type = "i32"
+range = [-1.0, 4.0]
+special = [-1, 0, 1, 3, 4, 7, 2147483647, -2147483648]
+
+[[state]]
+name = "release_countdown"
+global = "D_80128B00"
+type = "i32"
+range = [-2.0, 3.0]
+special = [0, 1, 2, -1, 2147483647, -2147483648]
+
+[[function]]
+original = "func_800C08F8"
+rust = "open_pause_menu"
+stubs = [
+  { callee = "_gcnewpause_entrypoint_0", args = ["i32"], returns = "u32", value = 0x80300000 },
+]
+notes = "Makes the menu for the player who paused (the stub's argument) and stores what the leaf returned. The old word is overwritten whatever it held."
+
+[[function]]
+original = "func_800C0920"
+rust = "close_pause_menu"
+stubs = [
+  { callee = "_gcnewpause_entrypoint_1", args = ["u32"] },
+]
+notes = "Frees the menu (the leaf is called even when the word is 0: the original does not test) and clears the word."
+
+[[function]]
+original = "func_800C0948"
+rust = "update_pause_menu"
+returns = "i32"
+stubs = [
+  { callee = "_gcnewpause_entrypoint_2", args = ["u32"], returns = "i32", value = "random_bool" },
+]
+notes = "0 without a menu (the leaf is not called), else the leaf's answer raw (0 or 1: the leaf answers `true` on the exit)."
+
+[[function]]
+original = "func_800C0A2C"
+rust = "reset_pause_layer"
+notes = "Empty: no state changes, no call."
+
+[[function]]
+original = "func_800C0BB4"
+rust = "Hud::pausing_player"
+returns = "i32"
+notes = "The player who paused as the word D_80128AF4 holds it. No caller in the game."
+
+[[function]]
+original = "func_800C0F8C"
+rust = "keep_paused_frame"
+inputs = [
+  { name = "gfx", type = "u32", range = [0.0, 0.0], special = [0x80300000, 0x8011A000] },
+]
+stubs = [
+  { callee = "func_800EA34C", args = ["i32"] },
+  { callee = "func_8001A0A8", returns = "u32", value = "random" },
+  { callee = "func_80014F00", returns = "u32", value = "random" },
+  { callee = "func_800C0BC0", args = ["u32", "u32", "u32"] },
+]
+notes = "In order: the draw switch off, the countdown 2 (any old value is overwritten), the spare image, then the frame image, then the copy (cursor, spare image as the destination, frame image as the source: the stubs' arguments tell the two images apart because both are drawn per case)."
+
+[[function]]
+original = "func_800C1044"
+rust = "resume_world_drawing"
+inputs = [
+  # K&R: the original's one argument (the cursor) is never read.
+  { name = "gfx", type = "u32", range = [0.0, 0.0], special = [0, 0x80300000] },
+]
+stubs = [
+  { callee = "func_800EA34C", args = ["i32"] },
+]
+notes = "Turns the world's drawing on (the draw switch 1). The cursor argument is stored on the stack and never used."

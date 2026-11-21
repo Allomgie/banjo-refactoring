@@ -1,0 +1,90 @@
+# Harness specification for bt_game_core::subsystems::ui (docs/VERIFICATION.md
+# §4), plan g4/ui.md, the first rest (`rest_ui_a`): the health display's
+# functions of core2/1E7AB30.c that need no other module (C2, C4).
+#
+# The health display is ten bytes (D_80127090; the aliases D_80127094,
+# D_80127097 and D_80127099 are its bytes 4, 7 and 9), a block of one layout
+# here, so that every case sets all ten and compares all ten afterwards.
+#
+# Ported here: func_800A13A0 (a level was entered), func_800A1658 (asks for a
+# change of transformation), func_800A1694 (asks to hide), func_800A16A4 and
+# func_800A16B0 (bytes 7 and 9 read back), func_800A16BC (the hold, a wrapping
+# byte). None of them calls anything: the six are pure functions of the ten
+# bytes, so the callee boundary is trivial.
+#
+# Not ported by this part (a declaration K0-D did not make is missing; the
+# report lists each): func_800A1240, func_800A1294, func_800A1364,
+# func_800A13B0, func_800A1450, func_800A1624.
+#
+# [A] func_800A1694 and func_800A1624 have no `return` in the C (K&R); no
+# caller reads a value (plan C4, "Not observable"), so the port returns
+# nothing and the entry compares no result.
+
+module = "bt_game_core::subsystems::ui"
+tu = "core2/1E7AB30.c"
+verification = "snapshot"
+callees = "function"
+cases = 500
+
+[[layout]]
+name = "HealthDisplay"
+size = 10
+fields = [
+  { offset = 0x0, type = "u8", name = "level_entered", special = [0, 1, 0xFF] },
+  { offset = 0x1, type = "u8", name = "show_after_transition", special = [0, 1, 0xFF] },
+  { offset = 0x2, type = "u8", name = "hidden_on_entry", special = [0, 1, 0xFF] },
+  { offset = 0x3, type = "u8", name = "refill_pending", special = [0, 1, 0xFF] },
+  { offset = 0x4, type = "u8", name = "refresh_pending", special = [0, 1, 0xFF] },
+  { offset = 0x5, type = "u8", name = "hold", special = [0, 1, 0xFE, 0xFF] },
+  { offset = 0x6, type = "u8", name = "transformation", special = [0, 1, 0x11, 0xFF] },
+  { offset = 0x7, type = "u8", name = "change", special = [0, 1, 2, 0xFF] },
+  { offset = 0x8, type = "u8", name = "next_transformation", special = [0, 1, 0x11, 0xFF] },
+  { offset = 0x9, type = "u8", name = "style", special = [0, 1, 0xFF] },
+]
+
+[[state]]
+name = "health"
+global = "D_80127090"
+layout = "HealthDisplay"
+
+[[function]]
+original = "func_800A13A0"
+rust = "HealthDisplay::note_level_entered"
+notes = "Stores 1 in byte 0 whatever it held. The ten bytes are compared afterwards: no other byte changes."
+
+[[function]]
+original = "func_800A1658"
+rust = "HealthDisplay::request_change"
+inputs = [
+  # The transformation: the callers pass a character id below 0x20, a value of
+  # the party or the map's; the original compares the whole word with the
+  # bytes (above 0xFF always differs) and stores the low byte (plan C4).
+  { name = "transformation", type = "u32", range = [0.0, 0x20], special = [0, 1, 0x11, 0xFF, 0x100, 0x111, 0xFFFFFFFF] },
+]
+notes = "Byte 6 and byte 8 take the special values 0, 1, 0x11, 0xFF, so the argument equals one or both of them in many cases; 0x100 and 0x111 are above a byte: they never equal a byte and the low byte is stored (0 and 0x11). The change byte and the next transformation are compared afterwards."
+
+[[function]]
+original = "func_800A1694"
+rust = "HealthDisplay::request_hide"
+notes = "Stores 2 in byte 7 whatever it held (no `return` in the C: [A], nothing compared)."
+
+[[function]]
+original = "func_800A16A4"
+rust = "HealthDisplay::change"
+returns = "u8"
+notes = "Reads byte 7 back as the byte the callers see (the newtype's raw value, O2)."
+
+[[function]]
+original = "func_800A16B0"
+rust = "HealthDisplay::style"
+returns = "i32"
+notes = "Reads byte 9; the original's `s32` result is the zero-extended byte. No caller in the game."
+
+[[function]]
+original = "func_800A16BC"
+rust = "HealthDisplay::hold"
+inputs = [
+  # The original's int: only zero and non-zero are told apart (the callers pass 0 and 1).
+  { name = "on", type = "bool" },
+]
+notes = "Byte 5 plus one (on) or minus one, wrapping as a byte: 0xFF + 1 = 0 and 0 - 1 = 0xFF are in the special values of the byte."

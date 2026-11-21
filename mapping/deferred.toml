@@ -110,3 +110,33 @@ waits_for_step = ["MusicWorld::start_track_if_free(track: i32) (func_800FC6B0, g
 where = "crates/bt-game-core/src/actors/framework/world.rs (MusicWorld, FrameworkWorld); the bodies go into crates/bt-game-core/src/subsystems/progress.rs (use_ability, learn_ability_announced)"
 wave = 4
 reason = "use_ability plays music track 0xE through the track manager (func_800FC6B0) and learn_ability_announced broadcasts message 0x1A to the actors (func_80101238); under R-reach both are service-trait calls, and the two methods are not declared on main (MusicWorld has start_track only; FrameworkWorld has five methods and no broadcast)"
+
+[[deferred]]
+module = "bt_game::subsystems::ui"
+tu = "core2/1E7AB30.c"
+functions = ["func_800A1240", "func_800A1294", "func_800A1364", "func_800A13B0", "func_800A1450", "func_800A1624"]
+waits_for = []
+waits_for_step = ["methods of other modules' service traits that K0-D did not declare (g4/ui.md stand-ins): PlayerWorld::health, max_health, init_health, health_display_style (func_800D4E7C, func_800D4EB8, func_800D517C, func_800D5210), refill_health_on_change (func_800D5034), starting_transformation (func_8009E958), party_swapped_on_entry and swap_running (func_800F8B64, func_800F99E8), show_air_meter (func_800CF7F4, 4c-2's VitalsWorld), and ScreenEffectWorld::transition_finished (func_800C95D4)"]
+where = "crates/bt-game-core/src/actors/framework/world.rs (PlayerWorld), the vitals' and the party's modules of 4c, bt_render::effects (the transition pool: TransitionPool::main_is_idle is ported); the functions go into crates/bt-game-core/src/subsystems/ui.rs"
+wave = 4
+reason = "Each of the six calls a service method of another module that the shared declarations of step K0-D do not hold; a rest porter may not edit those traits (the coordinator adds them on main). func_800A1624 calls func_800A1294 and goes with it."
+
+[[deferred]]
+module = "bt_game::subsystems::ui"
+tu = "core2/1E99980.c"
+functions = ["func_800C0984", "func_800C0A34", "func_800C0FD8"]
+waits_for = []
+waits_for_step = ["methods of other modules' service traits that K0-D did not declare: SessionWorld::game_sub_mode (func_800A8178), ScreenEffectWorld::transition_finished and transition_covers_screen (func_800C95D4, func_800C9510), ModelWorld::release_deferred_assets (func_800D6E54) and func_800D58CC's owner, the pad reader (func_80015FA0, the trait InputWorld of g4/ui.md)"]
+where = "crates/bt-game-core/src/session.rs, actors/framework/world.rs (ModelWorld), bt_render::effects, bt_input::controller; the functions go into crates/bt-game-core/src/subsystems/ui.rs"
+wave = 4
+reason = "func_800C0984 asks the session's sub-mode and calls func_800D58CC, func_800C0FD8 releases deferred assets (func_800D6E54), func_800C0A34 asks the transition pool and the pad: none of those service methods is on main."
+
+[[deferred]]
+module = "bt_game::subsystems::ui"
+tu = "core2/1EABAC0.c"
+functions = ["func_800D23E8"]
+waits_for = ["func_800FA874"]
+waits_for_step = []
+where = "core2/1ED3900.c func_800FA874 (slot_settled_in), a later part of the plan g4/ui.md; it is no method of UiWorld"
+wave = 4
+reason = "func_800D23E8 asks whether the item's slot has settled in with func_800FA874, which is in the next part of this plan and has no service method."

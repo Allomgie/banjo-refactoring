@@ -1,21 +1,61 @@
 //! HUD logic, the glue to the pause menu, and counters.
 //!
-//! **Wave 4b's step K0-D declares this module's shared items; it ports no
-//! original function.** What is declared here: the counter id [`HudItem`] (T30), the
-//! state [`Hud`] (S12) with its records ([`HealthDisplay`], [`Counters`],
-//! [`CounterSlots`], [`HudTables`]), the state trait [`UiState`] (F12) and the
-//! service trait [`UiWorld`] (F32 and the methods `g4/ui.md` adds by R-up and
-//! R-leaf). The module is one file (`g4/ui.md` section 6), which the functions
-//! of `core2/1E7AB30.c`, `core2/1E99980.c`, `core2/1EABAC0.c` and
-//! `core2/1ED3900.c` fill.
+//! Wave 4b's step K0-D declared this module's shared items: the counter id
+//! [`HudItem`] (T30), the state [`Hud`] (S12) with its records
+//! ([`HealthDisplay`], [`Counters`], [`CounterSlots`], [`HudTables`]), the
+//! state trait [`UiState`] (F12) and the service trait [`UiWorld`] (F32 and
+//! the methods `g4/ui.md` adds by R-up and R-leaf). The module is one file
+//! (`g4/ui.md` section 6), which the functions of `core2/1E7AB30.c`,
+//! `core2/1E99980.c`, `core2/1EABAC0.c` and `core2/1ED3900.c` fill.
 //!
-//! Original globals: `D_80127090` is [`Hud::health`], `D_8011AFB0` and
-//! `D_8012B2C0` are [`Hud::counters`], `D_80123880` and `D_801357B0` are
-//! [`Hud::slots`]. The records of 4d L4's leaves ([`PauseMenu`], [`Infobar`],
-//! [`DialogPictures`], [`InfobarItem`], [`InfobarStyle`]) are provisional.
+//! **Ported so far (the first rest, `rest_ui_a`).**
+//!
+//! | Original | Port |
+//! |---|---|
+//! | `func_800A13A0`, `func_800A1658`, `func_800A1694`, `func_800A16A4`, `func_800A16B0`, `func_800A16BC` | [`HealthDisplay`]'s methods |
+//! | `func_800C08F8`, `func_800C0920`, `func_800C0948` | [`open_pause_menu`], [`close_pause_menu`], [`update_pause_menu`] |
+//! | `func_800C0A2C` | [`reset_pause_layer`] (empty) |
+//! | `func_800C0BB4` | [`Hud::pausing_player`] |
+//! | `func_800C0F8C`, `func_800C1044` | [`keep_paused_frame`], [`resume_world_drawing`] |
+//! | `func_800D21D0`, `func_800D21F0`, `func_800D225C`, `func_800D22C8`, `func_800D2438` | [`Counters`]'s methods |
+//! | `func_800D22E0`, `func_800D2398` | [`show_entry`], [`counter_visible`] |
+//!
+//! `func_800C08C0` (the defragmentation of the pause menu's record) is dropped
+//! (D-20: the record is a `Box`; nothing can observe its address). The rest of
+//! the plan's functions (the other health functions, the pause layer's draw and
+//! Start test, the counters' updates and setters, the slots) are not ported
+//! yet: some wait for a declaration of another module's trait that K0-D did not
+//! make, the others belong to a later part.
+//!
+//! Original globals: `D_80127090` is [`Hud::health`], `D_80128AF0`,
+//! `D_80128AF4`, `D_8011A7D0` and `D_80128B00` are [`Hud::pause_menu`],
+//! [`Hud::pausing_player`], [`Hud::world_drawn`] and
+//! [`Hud::pause_release_countdown`], `D_8011AFB0` and `D_8012B2C0` are
+//! [`Hud::counters`], `D_80123880` and `D_801357B0` are [`Hud::slots`]. The
+//! records of 4d L4's leaves ([`PauseMenu`], [`Infobar`], [`DialogPictures`],
+//! [`InfobarItem`], [`InfobarStyle`]) are provisional.
+//!
+//! **Equivalence decisions.**
+//!
+//! - \[E\] The counters' functions take the item, not the entry pointer of the
+//!   original (`func_800D22E0`, `func_800D2398` get both; every caller passes
+//!   the table's entry of the item): the entry is read from the table. The
+//!   oracle gives the original the entry as an object of its own, which the
+//!   adapter puts into the table.
+//! - \[E\] The slots' functions that a later part ports (`func_800FA708`,
+//!   `func_800FA9B4`, `func_800FA8E8`) are reached through [`UiWorld`] until
+//!   then; the later part replaces the calls by direct ones.
+//! - \[E\] An item outside 0xC0..0x11A and a group outside the groups' table
+//!   panic (the original reads beside its tables, DEVIATIONS: glitch
+//!   candidates); so does `func_800D22C8` on an empty group.
+//! - \[E\] `func_800D225C`'s dead load through a pointer it has not set yet is
+//!   not ported (Q-4b4-9; the oracle shows no difference).
+//! - \[E\] The pause menu is the original's word (`D_80128AF0`, tested against
+//!   0) as an `Option<Box<PauseMenu>>`; the leaf's `new` never fails (plan C5).
 
 use crate::actors::player::PlayerSlot;
-use crate::world::manager::MapId;
+use crate::world::manager::{ManagerWorld, MapId};
+use bt_core::math::float::truncate_to_i32;
 use bt_render::gfx::display_list::DisplayList;
 
 // =============================================================== T: types
@@ -368,6 +408,289 @@ pub trait UiWorld {
     fn draw_infobar(&mut self, gfx: &mut DisplayList, infobar: &mut Infobar, x: i16, y: i16);
 }
 
+// =============================================================== F: the platform's frame images
+
+/// What the pause layer draws with: the platform's frame images and their
+/// copy (P4-03, Q-4b4-19). Until the lower crates hold the frame buffers
+/// this trait stands for them; its methods carry no alias (they are
+/// other modules' functions).
+pub trait FrameImageWorld {
+    /// The frame buffer's image: the original's `func_80014F00`.
+    fn frame_buffer_image(&mut self) -> u32;
+    /// The spare frame image: the original's `func_8001A0A8`.
+    fn spare_frame_image(&mut self) -> u32;
+    /// Copies one frame image over the other, writing the copy's commands
+    /// into the list: the original's `func_800C0BC0`
+    /// (`bt_render::gfx::frame_copy::copy_frame_image`, ported).
+    fn copy_frame_image(&mut self, gfx: &mut DisplayList, destination: u32, source: u32);
+}
+
+// =============================================================== F: health display (1E7AB30)
+
+impl HealthDisplay {
+    /// F44 \[fixed\]. `func_800A13A0`: a level was entered; the next frame
+    /// handles it.
+    #[doc(alias = "func_800A13A0")]
+    pub fn note_level_entered(&mut self) {
+        self.level_entered = 1;
+    }
+
+    /// F48 \[fixed\]. `func_800A1658`: asks for a change of transformation
+    /// unless it is the shown one and no other is pending. The argument is
+    /// compared whole (a value above 0xFF always differs from the bytes) and
+    /// its low byte is stored.
+    #[doc(alias = "func_800A1658")]
+    pub fn request_change(&mut self, transformation: u32) {
+        if transformation != u32::from(self.transformation)
+            || (self.next_transformation != 0
+                && transformation != u32::from(self.next_transformation))
+        {
+            self.change = TransformationChange::SWITCH;
+            self.next_transformation = transformation as u8;
+        }
+    }
+
+    /// F49 \[fixed; no `return`: none read\]. `func_800A1694`: asks only to
+    /// hide the display (the duo's swap).
+    #[doc(alias = "func_800A1694")]
+    pub fn request_hide(&mut self) {
+        self.change = TransformationChange::HIDE;
+    }
+
+    /// F50 \[fixed\]. `func_800A16A4`: the pending change (byte 7), as the
+    /// callers read it back.
+    #[doc(alias = "func_800A16A4")]
+    pub fn change(&self) -> TransformationChange {
+        self.change
+    }
+
+    /// F50 \[fixed\]. `func_800A16B0`: the counters' style of the
+    /// transformation (byte 9). No caller in the game (decomp `dd255b2`).
+    #[doc(alias = "func_800A16B0")]
+    pub fn style(&self) -> u8 {
+        self.style
+    }
+
+    /// F51 \[fixed, wraps\]. `func_800A16BC`: the hold on the automatic
+    /// display, one more (`on`) or one less; the byte wraps.
+    #[doc(alias = "func_800A16BC")]
+    pub fn hold(&mut self, on: bool) {
+        self.hold = if on {
+            self.hold.wrapping_add(1)
+        } else {
+            self.hold.wrapping_sub(1)
+        };
+    }
+}
+
+// =============================================================== F: the pause layer (1E99980)
+
+/// F52 \[fixed\]. `func_800C08F8`: makes the pause menu for the player who
+/// paused. (`func_800C08C0`, the defrag of this record, is dropped: D-20.)
+#[doc(alias = "func_800C08F8")]
+pub fn open_pause_menu<W: UiState + UiWorld>(world: &mut W) {
+    let player = world.hud().pausing_player;
+    let menu = world.new_pause_menu(player);
+    world.hud_mut().pause_menu = Some(menu);
+}
+
+/// F52 \[fixed\]. `func_800C0920`: frees the pause menu.
+#[doc(alias = "func_800C0920")]
+pub fn close_pause_menu<W: UiState + UiWorld>(world: &mut W) {
+    world.free_pause_menu();
+    world.hud_mut().pause_menu = None;
+}
+
+/// F52 \[fixed\]. `func_800C0948`: runs the pause menu; 0 without one, else
+/// the menu's answer (1 on the exit).
+#[doc(alias = "func_800C0948")]
+pub fn update_pause_menu<W: UiState + UiWorld>(world: &mut W) -> i32 {
+    if world.hud().pause_menu.is_some() {
+        i32::from(world.run_pause_menu())
+    } else {
+        0
+    }
+}
+
+/// F54 \[fixed\]. `func_800C0A2C`: empty; the original calls it at map load.
+/// Kept as an entry point.
+#[doc(alias = "func_800C0A2C")]
+pub fn reset_pause_layer() {}
+
+/// F56 \[fixed\]. `func_800C0F8C`: keeps the frame: the world is not drawn,
+/// the countdown to the release of the game's assets is 2, and the frame
+/// buffer's image is copied into the spare image.
+#[doc(alias = "func_800C0F8C")]
+pub fn keep_paused_frame<W: UiState + ManagerWorld + FrameImageWorld>(
+    world: &mut W,
+    gfx: &mut DisplayList,
+) {
+    world.set_draw_enabled(0);
+    world.hud_mut().pause_release_countdown = 2;
+    let spare = world.spare_frame_image();
+    let frame = world.frame_buffer_image();
+    world.copy_frame_image(gfx, spare, frame);
+}
+
+/// F56 \[fixed\]. `func_800C1044`: the world is drawn again.
+#[doc(alias = "func_800C1044")]
+pub fn resume_world_drawing<W: ManagerWorld>(world: &mut W) {
+    world.set_draw_enabled(1);
+}
+
+impl Hud {
+    /// F87 \[fixed\]. `func_800C0BB4`: the player who paused. No caller in
+    /// the game (decomp `dd255b2`).
+    #[doc(alias = "func_800C0BB4")]
+    pub fn pausing_player(&self) -> PlayerSlot {
+        self.pausing_player
+    }
+}
+
+// =============================================================== F: counters (1EABAC0)
+
+impl Counters {
+    /// F57 \[fixed R-4.11\]. `func_800D21D0`: the entry of an item.
+    ///
+    /// # Panics
+    ///
+    /// Outside the table's items 0xC0..0x11A the original computes a
+    /// pointer beside the table: panics ("counter item outside the table",
+    /// DEVIATIONS, glitch candidate; C11).
+    #[doc(alias = "func_800D21D0")]
+    pub fn entry(&self, item: HudItem) -> &CounterEntry {
+        let index = Self::index_of(item);
+        &self.entries[index]
+    }
+
+    /// F57 \[fixed R-4.11\]. The entry of an item, to change (the same
+    /// original, `func_800D21D0`, for the callers that write).
+    ///
+    /// # Panics
+    ///
+    /// As [`entry`](Self::entry).
+    pub fn entry_mut(&mut self, item: HudItem) -> &mut CounterEntry {
+        let index = Self::index_of(item);
+        &mut self.entries[index]
+    }
+
+    fn index_of(item: HudItem) -> usize {
+        match item.0.checked_sub(HudItem::FIRST.0) {
+            Some(index) if (index as usize) < HudItem::COUNT => index as usize,
+            _ => panic!("counter item outside the table: {:#x}", item.0),
+        }
+    }
+
+    /// F58 \[fixed O4\]. `func_800D21F0`: the slot of `group` that shows
+    /// `item`, the first in the group's order; `None` for the original's -1.
+    ///
+    /// # Panics
+    ///
+    /// For a group outside the groups' table (the original reads beside it).
+    #[doc(alias = "func_800D21F0")]
+    pub fn slot_of(&self, tables: &HudTables, item: HudItem, group: u8) -> Option<usize> {
+        group_slots(tables, group)
+            .iter()
+            .map(|&slot| usize::from(slot))
+            .find(|&slot| self.slot_items[slot] == Some(item))
+    }
+
+    /// F59 \[fixed O4\]. `func_800D225C`: the first free slot of `group`
+    /// (one that shows no item); `None` for the original's -1. The
+    /// original's dead load through a pointer it has not set yet is not
+    /// ported (Q-4b4-9).
+    ///
+    /// # Panics
+    ///
+    /// For a group outside the groups' table.
+    #[doc(alias = "func_800D225C")]
+    pub fn free_slot(&self, tables: &HudTables, group: u8) -> Option<usize> {
+        group_slots(tables, group)
+            .iter()
+            .map(|&slot| usize::from(slot))
+            .find(|&slot| self.slot_items[slot].is_none())
+    }
+
+    /// F60 \[fixed\]. `func_800D22C8`: the first slot of `group`.
+    ///
+    /// # Panics
+    ///
+    /// For a group outside the groups' table, and for an empty group (the
+    /// original reads the next list's first byte: "empty counter group",
+    /// DEVIATIONS, glitch candidate; C11).
+    #[doc(alias = "func_800D22C8")]
+    pub fn first_slot(tables: &HudTables, group: u8) -> usize {
+        match group_slots(tables, group).first() {
+            Some(&slot) => usize::from(slot),
+            None => panic!("empty counter group {group}: the original reads the next list"),
+        }
+    }
+
+    /// F64 \[fixed\]. `func_800D2438`: every counter unused (target -1,
+    /// second number 0, display 0.0) and every slot free. Group, style and
+    /// variant stay.
+    #[doc(alias = "func_800D2438")]
+    pub fn reset(&mut self) {
+        for entry in &mut self.entries {
+            entry.target = -1;
+            entry.extra = 0;
+            entry.displayed = 0.0;
+        }
+        self.slot_items = [None; CounterSlots::COUNT];
+    }
+}
+
+/// The slots of a group, in the order they are tried.
+fn group_slots(tables: &HudTables, group: u8) -> &[u8] {
+    match tables.groups.get(usize::from(group)) {
+        Some(group) => &group.slots,
+        None => panic!("counter group outside the groups' table: {group}"),
+    }
+}
+
+/// F61 \[fixed C12\]. `func_800D22E0`: shows an entry's counter in the slot
+/// that shows its item, else a free one of its group, else the group's first
+/// (which takes the counter over); `true` if the box accepted it. The slot's
+/// item is stored only then.
+///
+/// The slot's own functions (`func_800FA708`, `func_800FA9B4`) belong to a
+/// later part of the plan: they are reached through [`UiWorld`] until then.
+#[doc(alias = "func_800D22E0")]
+pub fn show_entry<W: UiState + UiWorld>(world: &mut W, item: HudItem) -> bool {
+    let hud = world.hud();
+    let entry = *hud.counters.entry(item);
+    let slot = hud
+        .counters
+        .slot_of(&hud.tables, item, entry.group)
+        .or_else(|| hud.counters.free_slot(&hud.tables, entry.group))
+        .unwrap_or_else(|| Counters::first_slot(&hud.tables, entry.group));
+    let shown = world.show_in_slot(
+        truncate_to_i32(entry.displayed) as u32,
+        slot,
+        i32::from(entry.style),
+        u32::from(entry.variant),
+    );
+    if shown {
+        world.set_slot_extra(slot, i32::from(entry.extra));
+        world.hud_mut().counters.slot_items[slot] = Some(item);
+    }
+    shown
+}
+
+/// F62 \[fixed\]. `func_800D2398`: the item's slot holds its style and the
+/// slot has started to show (`func_800FA8E8` answers 1). The slot's
+/// function belongs to a later part: it is reached through [`UiWorld`] until
+/// then.
+#[doc(alias = "func_800D2398")]
+pub fn counter_visible<W: UiState + UiWorld>(world: &mut W, item: HudItem) -> bool {
+    let hud = world.hud();
+    let entry = *hud.counters.entry(item);
+    let Some(slot) = hud.counters.slot_of(&hud.tables, item, entry.group) else {
+        return false;
+    };
+    world.slot_state(slot, i32::from(entry.style)) == Some(true)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -384,5 +707,118 @@ mod tests {
         assert_eq!(TransformationChange::NONE.0, 0);
         assert_eq!(TransformationChange::SWITCH.0, 1);
         assert_eq!(TransformationChange::HIDE.0, 2);
+    }
+
+    fn tables() -> HudTables {
+        HudTables {
+            groups: vec![
+                CounterGroup { slots: vec![3, 1] },
+                CounterGroup { slots: vec![] },
+            ],
+            ..HudTables::default()
+        }
+    }
+
+    #[test]
+    fn a_change_is_asked_for_unless_it_is_the_shown_one() {
+        let mut health = HealthDisplay {
+            transformation: 0x11,
+            ..HealthDisplay::default()
+        };
+        health.request_change(0x11);
+        assert_eq!(health.change(), TransformationChange::NONE);
+        // A value above a byte never equals the byte; its low byte is stored.
+        health.request_change(0x111);
+        assert_eq!(health.change(), TransformationChange::SWITCH);
+        assert_eq!(health.next_transformation, 0x11);
+        // The shown one is asked for while another is pending.
+        let mut health = HealthDisplay {
+            transformation: 3,
+            next_transformation: 5,
+            ..HealthDisplay::default()
+        };
+        health.request_change(3);
+        assert_eq!(health.change(), TransformationChange::SWITCH);
+        assert_eq!(health.next_transformation, 3);
+        health.request_hide();
+        assert_eq!(health.change(), TransformationChange::HIDE);
+    }
+
+    #[test]
+    fn the_hold_wraps_as_a_byte() {
+        let mut health = HealthDisplay::default();
+        health.hold(false);
+        assert_eq!(health.hold, 0xFF);
+        health.hold(true);
+        assert_eq!(health.hold, 0);
+    }
+
+    #[test]
+    fn the_slot_searches_follow_the_groups_order() {
+        let tables = tables();
+        let mut counters = Counters::default();
+        let item = HudItem(0xC1);
+        assert_eq!(counters.slot_of(&tables, item, 0), None);
+        assert_eq!(counters.free_slot(&tables, 0), Some(3));
+        counters.slot_items[3] = Some(HudItem(0xC2));
+        assert_eq!(counters.free_slot(&tables, 0), Some(1));
+        counters.slot_items[1] = Some(item);
+        counters.slot_items[3] = Some(item);
+        assert_eq!(counters.slot_of(&tables, item, 0), Some(3));
+        assert_eq!(counters.free_slot(&tables, 0), None);
+        assert_eq!(Counters::first_slot(&tables, 0), 3);
+    }
+
+    #[test]
+    fn reset_frees_every_slot_and_keeps_group_style_and_variant() {
+        let mut counters = Counters::default();
+        counters.entries[2] = CounterEntry {
+            group: 4,
+            style: 5,
+            variant: 6,
+            target: 7,
+            extra: 8,
+            displayed: 9.0,
+        };
+        counters.slot_items[0] = Some(HudItem(0xC0));
+        counters.reset();
+        let entry = counters.entry(HudItem(0xC2));
+        assert_eq!((entry.group, entry.style, entry.variant), (4, 5, 6));
+        assert_eq!((entry.target, entry.extra, entry.displayed), (-1, 0, 0.0));
+        assert_eq!(counters.slot_items, [None; CounterSlots::COUNT]);
+    }
+
+    #[test]
+    fn the_table_covers_the_items_c0_to_11a() {
+        let counters = Counters::default();
+        assert_eq!(counters.entry(HudItem(0xC0)), &CounterEntry::default());
+        assert_eq!(counters.entry(HudItem(0x11A)), &CounterEntry::default());
+    }
+
+    #[test]
+    #[should_panic(expected = "counter item outside the table")]
+    fn an_item_beyond_the_table_panics() {
+        let counters = Counters::default();
+        let _ = counters.entry(HudItem(0x11B));
+    }
+
+    #[test]
+    #[should_panic(expected = "counter item outside the table")]
+    fn an_item_below_the_table_panics() {
+        let counters = Counters::default();
+        let _ = counters.entry(HudItem(0xBF));
+    }
+
+    #[test]
+    #[should_panic(expected = "counter group outside the groups' table")]
+    fn a_group_beyond_the_table_panics() {
+        let counters = Counters::default();
+        let _ = counters.slot_of(&tables(), HudItem(0xC0), 2);
+    }
+
+    #[test]
+    #[should_panic(expected = "empty counter group 1")]
+    fn an_empty_group_has_no_first_slot() {
+        let _ = Counters::first_slot(&tables(), 1);
     }
 }
