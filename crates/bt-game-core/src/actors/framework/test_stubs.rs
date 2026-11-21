@@ -317,7 +317,7 @@ macro_rules! unreached_model_world {
 /// The unreached `SpatialWorld` methods but the two of the cube props'
 /// ranges (`prop_range`, `prop_range_mut`): a test world gives those itself
 /// (the framework's cube props are real since step bridge-B3 of wave 4a).
-macro_rules! unreached_spatial_world_rest {
+macro_rules! unreached_spatial_world_rest_but_props_with_id {
     ($who:literal) => {
         #[allow(unused_variables)]
         fn map_segment_hit(
@@ -435,7 +435,21 @@ macro_rules! unreached_spatial_world_rest {
                 $who
             ))
         }
-        unreached_spatial_extras_rest!($who);
+        unreached_spatial_extras_but_props_with_id!($who);
+    };
+}
+
+macro_rules! unreached_spatial_world_rest {
+    ($who:literal) => {
+        unreached_props_with_id!($who);
+        unreached_spatial_world_rest_but_props_with_id!($who);
+    };
+}
+
+macro_rules! unreached_spatial_world_but_props_with_id {
+    ($who:literal) => {
+        unreached_spatial_world_rest_but_props_with_id!($who);
+        unreached_zone_methods!($who);
     };
 }
 
@@ -585,7 +599,7 @@ macro_rules! unreached_model_extras {
     };
 }
 
-macro_rules! unreached_spatial_extras_rest {
+macro_rules! unreached_props_with_id {
     ($who:literal) => {
         #[allow(unused_variables)]
         fn props_with_id(
@@ -598,6 +612,18 @@ macro_rules! unreached_spatial_extras_rest {
                 $who
             ))
         }
+    };
+}
+
+macro_rules! unreached_spatial_extras_rest {
+    ($who:literal) => {
+        unreached_props_with_id!($who);
+        unreached_spatial_extras_but_props_with_id!($who);
+    };
+}
+
+macro_rules! unreached_spatial_extras_but_props_with_id {
+    ($who:literal) => {
         #[allow(unused_variables)]
         fn props_with_ids(
             &mut self,

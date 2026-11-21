@@ -22,7 +22,7 @@
 //!
 //! The pools of the components belong to other units; the calls into them
 //! are the up-calls of the service traits and, for the framework's own
-//! units of wave 4a, of [`PendingFramework`]. Step K1-B of wave 4a switched
+//! units of wave 4a, of [`PendingFramework`](super::world::PendingFramework). Step K1-B of wave 4a switched
 //! the calls whose function is ported to the ports: the actor's animation
 //! ([`update_animation`], [`release_animation`]), its resources
 //! ([`release_resources`]), its floor record ([`release_floor`]) and the
@@ -40,13 +40,19 @@
 //! reached through the framework), the actor's floor tint
 //! ([`update_floor_tint`]) and its loop sound ([`stop_loop_sound`], which
 //! needs a [`SoundWorld`] in the functions that release components). The
-//! shadow stays a bridge method ([`PendingFramework::update_shadow`]): its
+//! shadow stays a bridge method ([`PendingFramework::update_shadow`](super::world::PendingFramework::update_shadow)): its
 //! placement chain needs a world the manager's oracle does not have.
 //! Step bridge-B3 switched the cutscene broadcast of the settling
 //! ([`broadcast_cutscene`]) and the asset-cache test of the stale-resource
-//! release ([`model_cached`]); the fade ([`PendingFramework::update_fade`])
+//! release ([`model_cached`]); the fade ([`PendingFramework::update_fade`](super::world::PendingFramework::update_fade))
 //! stays a bridge method, because its end asks the actor's respawn record,
 //! whose state machine needs a world the manager's oracle does not have.
+//! Step bridge-B4 switched the respawn pool's set-up and freeing
+//! ([`RespawnRecords::init`](super::respawn::RespawnRecords::init) and
+//! `free`, reached through the framework) and the map's respawn delay
+//! ([`init_respawn_delay_factor`]: the set-up needs a [`SpatialWorld`]); the
+//! actor's respawn record ([`PendingFramework::update_respawn`](super::world::PendingFramework::update_respawn)) stays a
+//! bridge method for the same reason as the fade.
 //!
 //! - **\[E\]** The overlay residency (R-3.6): `func_801002C0` asks for the
 //!   main player's position and unloads the code of the kinds of active
@@ -84,10 +90,10 @@ use super::messages::{Message, broadcast, send_message};
 use super::model::model_cached;
 use super::player_sense::refresh_player_sense;
 use super::resources::{ResourceWorld, release_resources};
-use super::respawn::release_respawn;
+use super::respawn::{init_respawn_delay_factor, release_respawn};
 use super::world::{
     ActorWorld, AnimationWorld, CameraWorld, CutsceneWorld, EngineWorld, Framework, MeshFxWorld,
-    PathWorld, PendingFramework, PlayerWorld, SceneWorld, SoundWorld, SpatialWorld, TriggerWorld,
+    PathWorld, PlayerWorld, SceneWorld, SoundWorld, SpatialWorld, TriggerWorld,
 };
 use bt_core::math::geometry::is_point_in_sphere;
 use bt_core::math::vec3::Vec3;
@@ -105,7 +111,7 @@ pub const KEEPS_LINKED_ACTOR: ActorId = ActorId(0x243);
 #[doc(alias = "func_800FF390")]
 pub fn init<W>(world: &mut W)
 where
-    W: AnimationWorld + PendingFramework + PathWorld + MeshFxWorld,
+    W: AnimationWorld + PathWorld + MeshFxWorld + SpatialWorld,
 {
     let framework = world.framework_mut();
     framework.pending_deletes = 0;
@@ -114,8 +120,8 @@ where
     world.framework_mut().floors.init();
     world.init_path_followers();
     world.init_mesh_fx();
-    world.init_respawns();
-    world.init_respawn_delay();
+    world.framework_mut().respawns.init();
+    init_respawn_delay_factor(world);
 }
 
 /// Runs the kind's on-remove hook of an actor, once: an actor whose hook
@@ -190,8 +196,7 @@ where
         + MeshFxWorld
         + EngineWorld
         + SoundWorld
-        + ActorLightingEnvironment
-        + PendingFramework,
+        + ActorLightingEnvironment,
 {
     broadcast(world, Message::REMOVING_ALL, 0);
     let mut cursor = ActorCursor::default();
@@ -215,7 +220,7 @@ where
     let mut lighting = *world.actor_lighting();
     lighting.release(world);
     *world.actor_lighting_mut() = lighting;
-    world.free_respawns();
+    world.framework_mut().respawns.free();
     free_shared(world);
 }
 
@@ -595,8 +600,8 @@ mod tests {
     use crate::actors::framework::array::Actor;
     use crate::actors::framework::flags::{ActivityFlags, BehaviourFlags, LifecycleFlags};
     use crate::actors::framework::kind::{ActorInfo, KindRef};
-    use crate::actors::framework::props::{CubePropRef, PropRange};
-    use crate::actors::framework::world::CubeRef;
+    use crate::actors::framework::props::{CubePropRef, NodePropRef, PropRange};
+    use crate::actors::framework::world::{CubeRef, PendingFramework};
     use crate::actors::player::PlayerSlot;
     use bt_core::math::vec3::IntVec3;
 
@@ -762,7 +767,6 @@ mod tests {
     }
 
     impl PendingFramework for TestWorld {
-        logged!(init_respawns, free_respawns, init_respawn_delay);
         logged_actor!(update_fade, update_respawn, update_bounce, update_shadow);
         fn new_cube_prop(&mut self, _: CubeRef) -> CubePropRef {
             unreachable!("no marker is made")
@@ -810,7 +814,12 @@ mod tests {
     }
 
     impl SpatialWorld for TestWorld {
-        unreached_spatial_world!("the unit-test world of manager");
+        unreached_spatial_world_but_props_with_id!("the unit-test world of manager");
+        /// The set-up's search for the map's respawn delay.
+        fn props_with_id(&mut self, id: i32, limit: usize) -> Vec<NodePropRef> {
+            self.log.push(format!("props_with_id {id} {limit}"));
+            Vec::new()
+        }
         fn prop_range(&self, _: CubeRef) -> PropRange {
             self.range
         }
@@ -940,6 +949,32 @@ mod tests {
 
     fn logged(world: &TestWorld, line: &str) -> bool {
         world.log.iter().any(|l| l == line)
+    }
+
+    #[test]
+    fn the_set_up_makes_the_respawn_pool_and_asks_the_map_for_the_delay() {
+        let mut world = world(&[]);
+        // The set-up's two steps (the other pools have their own worlds).
+        world.framework.respawns.init();
+        init_respawn_delay_factor(&mut world);
+        let pool = world.framework.respawns.pool.as_ref();
+        assert_eq!(
+            pool.map(|pool| pool.slots.len()),
+            Some(13),
+            "12 records and the head"
+        );
+        // The map has no node with the delay's id: the factor is 1.0.
+        assert_eq!(world.framework.respawns.delay_factor(), 1.0);
+        assert_eq!(
+            world
+                .log
+                .iter()
+                .filter(|l| l.starts_with("props_with_id"))
+                .collect::<Vec<_>>(),
+            ["props_with_id 1264 4"]
+        );
+        world.framework.respawns.free();
+        assert!(world.framework.respawns.pool.is_none());
     }
 
     #[test]

@@ -462,3 +462,163 @@ call sites) was run once on the final tree to show that its verdicts still hold 
 and its source-hash line are in the worker's final answer (the report is part of the hashed tree, so it cannot name
 its own ticket). Verdicts expected as in bridge-B3's round 2: `broadcast-last` and `move-kept-after` caught-unit, the
 rest caught.
+
+## bridge-B4 (wave 4a): the bridge switch of the respawn rest and the fade
+
+bridge-B4 ports no function (decision D-4a-10). It removes the `PendingFramework` methods whose originals the rest
+respawn (`049e809`, `respawn.rs`) and the rest presentation fade (`4b803cb`) ported and compared, and calls the ports
+instead. Ports on main: `func_80106DF0` (`RespawnRecords::init`), `func_80106E18` (`RespawnRecords::free`),
+`func_80107BB0` (`respawn::init_respawn_delay_factor`), `func_80106F70` (`respawn::update_respawn`) and
+`subaddiefade_entrypoint_7` (`kit::fade::update_fade`).
+
+**Result in one line.** Switched: `init_respawns`, `free_respawns`, `init_respawn_delay`. Kept, with the reason below:
+`update_respawn` and `update_fade`. The brief allows keeping a method whose oracle world cannot be built in reasonable
+size (the last paragraph of "Order"); my context also ran short for the second half. A follow-up unit can switch the two.
+
+### Methods
+
+| Method | Original, port | Switched | Call sites | Bounds |
+|---|---|---|---|---|
+| `init_respawns` | `func_80106DF0`, `RespawnRecords::init` | yes | `manager::init` (`world.framework_mut().respawns.init()`) | none |
+| `free_respawns` | `func_80106E18`, `RespawnRecords::free` | yes | `manager::free` (`world.framework_mut().respawns.free()`) | none |
+| `init_respawn_delay` | `func_80107BB0`, `respawn::init_respawn_delay_factor` | yes | `manager::init` | `SpatialWorld` added to `init` (the node search), `PendingFramework` dropped |
+| `update_respawn` | `func_80106F70`, `respawn::update_respawn` | **no** | `manager::update_actor` stays `world.update_respawn(index)` | |
+| `update_fade` | `subaddiefade_entrypoint_7`, `kit::fade::update_fade` | **no** | `manager::update_actor` stays `world.update_fade(index)` | |
+
+The order of the calls in `manager::init` is the original's (the pool, then the delay, behind the mesh effects' set-up);
+in `manager::free` the pool's free is the original's `func_80106E18`: behind the light collector's release, before
+`free_shared`.
+
+### Bounds
+
+- `manager::init`: `AnimationWorld + PathWorld + MeshFxWorld + SpatialWorld` (was `.. + PendingFramework`).
+- `population::start_population` and `start_map`: `PendingFramework` dropped from the written bound (`start_map` still has it
+  through `ResourceWorld`, as before).
+- `manager::free`: `PendingFramework` dropped from the written bound (`ResourceWorld` has it as a supertrait; nothing in
+  `free` needs more).
+- Unchanged: `manager::update` and `update_actor` (they still call the two kept methods).
+
+### Why `update_respawn` and `update_fade` stay
+
+I tried the switch for `update_respawn` first, on the port: `manager::update_actor` calls `update_respawn(world, index)`
+once `update`, `update_actor` and `props::update_world_objects` gain `ManagerWorld`, `SoundWorld`, `HitVolumeWorld` and
+`ParticleWorld` (the compile error names exactly these four); it builds, and the unit tests of the crate can be given
+those traits. The part that does not fit into this unit is the manager's oracle world (`actors_framework_manager.rs`),
+which would have to answer the record's whole state machine (states 1 to 4 and the early return of
+`set_respawn_state`) as the original's real callees do:
+
+- the kinds' descriptors (`ActorInfoA`, `B`, `C` of `manager.toml`) carry no respawn table (+ the table's entries, five
+  per kind: options, animation index) and no animation table: the state machine reads both (`respawn_entry`,
+  `announce_state` with `play_animation`), and a kind without a table panics in the port and reads NULL in the original.
+  The cases would need the tables as objects (`RespawnEntries`, `actors_framework_spawn_respawn_state.rs`'s `Tables`) and
+  actors with a record that have no animation controller (the state specification's own limit);
+- a record pool with declared record fields (`StatePool` of `spawn_respawn_state.toml`: states -1 to 5, homes, territory,
+  yaw, cursor) instead of the random pool bytes, the free list's links kept valid, and the floor pool's valid bytes;
+- the map table (`ManagerWorld`: `current_level`, the level of `begin_wait`), the sound library (the one-shot of
+  `begin_vanish` and `begin_return`, the overlay `subaddieaudioquick`), the burst's particle stubs, the model section and
+  the hit volumes (`update_relocation`, the overlay `subaddievolume`), the cube grid and the prop flags of
+  `restore_home`/`begin_vanish` for props that the manager's cases already install, and the frame time step as an
+  `EngineWorld` that the manager's adapter marks `unreachable!` today;
+- `manager.toml`'s `allow` lists of `func_800FF62C` and `func_800A5CFC` would take the state machine's whole callee chain
+  (`spawn_respawn_respawn.toml` has it, about 150 names per entry) and the stubs of its terminals.
+
+That is the world of `spawn_respawn_state.rs` plus `spawn_respawn_respawn.rs` (about 1000 lines of adapter) on top of a
+manager world of 1200 lines with a different `Loaded`/`TestWorld` shape (the spawn_respawn adapter holds one actor and
+one marker object; the manager holds up to six actors, each with its marker and prop). Building it in this unit would
+have left no room for the mutation check and the report. `update_fade` ends in the same `set_respawn_state`
+(`OutAndDelete` at alpha 0: record present means the waiting state, absent means `mark_for_deletion`), so it needs the
+same world, as bridge-B3 found. **A follow-up unit** (bridge-B4-b) should: (1) give the three descriptor layouts of
+`manager.toml` a respawn table and an animation table, (2) declare the record fields of the pool in the manager's layout,
+(3) copy `Tables`, `new_world`'s pieces and the `ParticleWorld`/`HitVolumeWorld`/`ModelRenderWorld` stand-ins of the
+respawn adapter into the manager's `TestWorld` (or give both adapters one shared world), (4) widen
+`update`/`update_actor`/`props::update_world_objects` by `ManagerWorld + SoundWorld + HitVolumeWorld + ParticleWorld`, and
+`PropsWorld` of `actors_framework_props_core_a.rs` with unreachable impls of the three that it lacks, (5) switch
+`update_respawn` first, then `update_fade`. The call sites and the other implementors need no more than removing the
+two methods from the `never_actor!` lists, which are the same one-line edits as in bridge-B3.
+
+### Specifications and adapters
+
+- `manager.toml`:
+  - `func_800FF390` (`init`): `func_80106DF0` and `func_80107BB0` from `stubs` to `allow` (with the overlay function
+    `gspropmarker:gspropmarker_entrypoint_3`, which reads the node's scale); the search `_gccubesearch_entrypoint_9`
+    (`i32`, out `NodeProp*`, `i32` to `i32`, `random`) is the new stub. `overlays` gained `gspropmarker`; new layout
+    `NodeProp` (0x14 bytes, as `spawn_respawn_respawn.toml`), new state word `delay_factor` (`D_80136F10`, last in the
+    list so that the indices of the others do not move).
+  - `func_800FF564` (`free`): `func_80106E18` from `stubs` to `allow` (`freelist_free` was already allowed).
+  - `func_800FF62C`/`func_800A5CFC` (`update`): unchanged; the two stubs of the kept methods stay.
+- `spawn_respawn_lifecycle.toml` (`start_map`, `start_population`): the same for `func_80106DF0`/`func_80107BB0`;
+  new layouts `RespawnPool`, `RespawnPoolRef` and `NodeProp`, states `respawn_pool` and
+  `delay_factor`, overlay `gspropmarker`.
+- `spawn_respawn_lifecycle_end.toml` (`end_map`, `free_population`): `func_80106E18` from `stubs` to `allow`; layouts
+  `RespawnPool`, `RespawnPoolRef`, states `respawn_pool`, `delay_factor`.
+- No other specification lists a switched original under `stubs` (`grep` over `verification/specs`:
+  `presentation_fade.toml` and `spawn_respawn_respawn.toml` have the originals as their entries, not as stubs).
+- Adapter `actors_framework_manager.rs`: `SpatialWorld::props_with_id` is the stub `_gccubesearch_entrypoint_9` (the
+  first result only, \[A\] below); the node props of the case are the port's node array (element `k` is object `k`)
+  for `init`; `TestWorld::respawns_seen` keeps the pool as the last access to the framework left it (the port drops it
+  in `free`); `init` allocates the new pool's block (`pool_block`, now `pub(crate)` in
+  `actors_framework_spawn_respawn_respawn.rs`) and points the cell at it, `free` writes the pool as it was into its block,
+  frees the block behind the array's and clears the cell; a set-up that made no pool, or a freeing that dropped none,
+  leaves the cell alone, so that the original's allocation or free is a mismatch. The delay factor is read from and
+  written to the state word.
+- Adapter `actors_framework_spawn_respawn_lifecycle.rs` (also serves `_lifecycle_end`): the same for the entries
+  `start_map`, `start_population` (new pool block after the floor pool's, the allocation order of the original),
+  `end_map` and `free_population` (block freed behind the array's). `TestWorld` of `actors_framework_spawn_respawn.rs`
+  gained `respawns_seen`. Test `actors_framework_spawn_respawn_lifecycle.rs` clears the pool's cell in a quarter of the
+  cases of the freeing entries (the original's `func_80106E18` tests the pointer).
+- `framework_stubs.rs` (shared): `unreached_spatial_world!` split into `unreached_props_with_id!` and
+  `unreached_spatial_world_but_props_with_id!` without a change of behaviour; the manager's world answers
+  `props_with_id` alone.
+- Adapters that lost methods (every implementor of `PendingFramework`; forced touches of other plans' files, one line each,
+  `never!(init_respawns, free_respawns, init_respawn_delay)` or the three `fn`s): `markers`, `damage_targets`,
+  `damage_targets_rest`, `rotation_flags_floor`, `spawn_respawn`, `search_links_world`, `search_links_kit`,
+  `search_links_find`, `k1c2_resources`, `animation_world`, `navigation_world`, `presentation_draw`,
+  `presentation_fade_world` (two worlds), `presentation_sound_shadow_chain`, `autospawn_snapshot_world`, `props_core_a`,
+  `props_core_b`, `props_overlays_b_world`. Eight of them lost a now unused local `never!` macro.
+- Port repository, beyond the call sites: `test_stubs.rs` (the same macro split for the unit-test worlds of `manager.rs` and
+  `population.rs`, which now answer `props_with_id` themselves and log it), the unit tests of `manager.rs` (new:
+  `the_set_up_makes_the_respawn_pool_and_asks_the_map_for_the_delay`) and `population.rs` (the set-up's log entry is the
+  search; the `free_respawns` entry is gone), `markers.rs`/`population.rs`/`manager.rs` test worlds (`never!`/`logged!`
+  lists). `world.rs`: the three methods removed, the trait's documentation says what bridge-B4 did.
+
+### Oracle results (0 mismatches everywhere)
+`actors_framework_manager`: 9600 cases, `func_800FF390` (init) 400 cases and 1200 calls, `func_800FF564` (free) 400 cases and
+13915 calls. `actors_framework_spawn_respawn_lifecycle`: `start_map` 600 (13802 calls), `start_population` 600 (10343),
+`end_map` 600 (9600), `free_population` 600 (9000), `spawn_after_load` 600, `end_frame` 600. Full suite
+`gate_full.sh 5 --no-stamp`: 412 tests passed in 204 s (its one red item was `cargo fmt --check` of a late edit to the
+lifecycle adapter, fixed and re-checked). Runs until green: gate_full 1 (suite green at the first run); oracle runs until
+green: manager 2 (the first was red for all 20 entries: the new state word `delay_factor` had been inserted before
+`player_sense` and shifted its index; moved to the end of the list), lifecycle 1.
+
+### Assumptions \[A\] and limits
+1. \[A\] The delay's search finds at most one node and the oracle models the first only (the original passes the address of
+   a one-word local; as in `spawn_respawn_respawn.toml`).
+2. \[A\] The heap's block order is the adapters': the port owns its pools (D-20), so the order in which `manager::init` and
+   `free` make and drop the respawn pool among the other pools is invisible to the oracle (the adapters allocate the
+   blocks in the original's order: array, animation controllers, floors, respawn records; free in the same order). The
+   mutants that move the pool's calls among calls without an up-call survive for that reason (below).
+3. The bridge-B2 limit for `update_shadow` and bridge-B3's for `new_cube_prop`/`remove_cube_prop` still hold.
+
+### Deviations from the plan
+- **INTERFACE §17, bridge rows `update_respawn` and `update_fade`:** not switched. Evidence: "Why `update_respawn` and
+  `update_fade` stay" (the world of the state machine in the manager's adapter). Permitted by the brief (keep a method whose
+  world cannot be built in reasonable size, and say why).
+
+### C lookups
+None.
+
+### Glitch candidates, narrowed domains, deferred entries closed
+None. Fragments: none needed (no new module, no type, no deferred entry closed or added, no new finding, no new
+`pub mod`: the helper `actors_framework_bridge_b3` is on main).
+
+### Mutation check
+Round 1 (13 mutants of the call sites of `manager::init` and `manager::free`, `scripts/mutants.toml`): caught 7 (the
+pool not made or cleared instead, the delay not read or searched before the mesh effects' or the paths' set-up, the
+pool not freed, the pool freed before the actors' components are released), survived 6. The six survivors are
+equivalent: `init` with the pool made after or before the delay (no up-call in the pool's make) and before the floors'
+pool, `free` with the pool dropped before the light collector's release, behind `free_shared`, in front of the array's free
+(no up-call in the drop, and the heap's block order is the adapter's, \[A\] 2), and the pool forgotten instead of freed
+(`FreeListPool::free` only drops, D-20). Round 2 marks them `expect = "equivalent"` and adds three mutants of
+`init_respawn_delay_factor` that the manager's and the lifecycle's oracles must see too (the default factor, the search's
+id, the search's limit); its ticket, counts and source-hash line are in the worker's final answer (the report is part of
+the hashed tree, so it cannot name its own ticket).

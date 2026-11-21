@@ -1362,7 +1362,6 @@ mod tests {
     }
 
     impl PendingFramework for GridWorld {
-        never!(init_respawns, free_respawns, init_respawn_delay);
         never_actor!(update_fade, update_respawn, update_bounce, update_shadow);
         fn new_cube_prop(&mut self, cube: CubeRef) -> CubePropRef {
             self.log.push(format!("new_cube_prop {}", cube.0));

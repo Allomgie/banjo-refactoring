@@ -52,8 +52,8 @@ use super::resources::ResourceWorld;
 use super::spawn::delete_flagged_kinds;
 use super::world::{
     AnimationWorld, CollectiblesWorld, CutsceneWorld, DeferredWorld, EngineWorld, ManagerWorld,
-    MeshFxWorld, MinigameWorld, PathWorld, PendingFramework, PlayerWorld, ProgressWorld,
-    SoundWorld, SpatialWorld, UiWorld,
+    MeshFxWorld, MinigameWorld, PathWorld, PlayerWorld, ProgressWorld, SoundWorld, SpatialWorld,
+    UiWorld,
 };
 use crate::session::SessionWorld;
 use bt_render::model::actor_lighting::ActorLightingEnvironment;
@@ -105,7 +105,6 @@ where
         + SpatialWorld
         + SessionWorld
         + AnimationWorld
-        + PendingFramework
         + PathWorld
         + MeshFxWorld
         + CutsceneWorld
@@ -139,7 +138,6 @@ where
         + SoundWorld
         + SessionWorld
         + AnimationWorld
-        + PendingFramework
         + PathWorld
         + MeshFxWorld
         + CutsceneWorld
@@ -242,9 +240,9 @@ mod tests {
     use crate::actors::framework::deferred::DeferredCalls;
     use crate::actors::framework::kind::{ActorInfo, AnimationTableRef, KindRef};
     use crate::actors::framework::markers::MarkerId;
-    use crate::actors::framework::props::{CubeProp, CubePropRef};
+    use crate::actors::framework::props::{CubeProp, CubePropRef, NodePropRef};
     use crate::actors::framework::world::{
-        ActorWorld, CubeRef, Framework, ManagerWorld, PlayerWorld, ProgressWorld,
+        ActorWorld, CubeRef, Framework, ManagerWorld, PendingFramework, PlayerWorld, ProgressWorld,
     };
     use crate::actors::player::PlayerSlot;
     use crate::subsystems::progress::GameFlag;
@@ -353,7 +351,12 @@ mod tests {
     }
 
     impl SpatialWorld for World {
-        unreached_spatial_world_rest!("the unit-test world of population");
+        unreached_spatial_world_rest_but_props_with_id!("the unit-test world of population");
+        /// The set-up's search for the map's respawn delay.
+        fn props_with_id(&mut self, id: i32, limit: usize) -> Vec<NodePropRef> {
+            self.log.push(format!("props_with_id {id} {limit}"));
+            Vec::new()
+        }
         fn prop_range(&self, _: CubeRef) -> crate::actors::framework::props::PropRange {
             unreachable!("the population's tests make no cube prop")
         }
@@ -608,7 +611,6 @@ mod tests {
     }
 
     impl PendingFramework for World {
-        logged!(init_respawns, free_respawns, init_respawn_delay);
         logged_actor!(update_fade, update_respawn, update_bounce, update_shadow);
         fn new_cube_prop(&mut self, _: CubeRef) -> CubePropRef {
             unreachable!("no marker is made")
@@ -722,11 +724,10 @@ mod tests {
     }
 
     /// The up-calls of the actor system's set-up, in the manager's order.
-    const SET_UP: [&str; 4] = [
+    const SET_UP: [&str; 3] = [
         "init_path_followers",
         "init_mesh_fx",
-        "init_respawns",
-        "init_respawn_delay",
+        "props_with_id 1264 4",
     ];
 
     /// The up-calls of the five questions the players' sense asks.
@@ -880,7 +881,6 @@ mod tests {
             at(&log, "free_path_followers"),
             at(&log, "free_mesh_fx"),
             at(&log, "free_collector 9"),
-            at(&log, "free_respawns"),
             at(&log, "free_zone_bounds"),
         ];
         assert!(key.windows(2).all(|w| w[0] < w[1]), "{key:?} in {log:?}");

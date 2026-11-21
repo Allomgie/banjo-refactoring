@@ -99,6 +99,18 @@
 # stay stubs: see the report (reports/porting/bt_game_core/
 # actors_framework_bridge_k1.md, section bridge-B3). The props of the marker's
 # sync are read from and written to the framework's array of cube props.
+#
+# Step bridge-B4: the respawn pool's set-up (func_80106DF0, which makes a new
+# pool block on the served heap: the cell D_80136F00 points to it, the old block
+# stays), its freeing (func_80106E18, which frees the block the cell points to
+# and clears the cell, behind the array's free) and the map's respawn delay
+# (func_80107BB0, with the overlay function gspropmarker_entrypoint_3 for the
+# node's scale; its search _gccubesearch_entrypoint_9 is the stub, which hands
+# out a node object) run for real, as the port's RespawnRecords::init, free and
+# init_respawn_delay_factor do. The delay factor is the state word D_80136F10,
+# read and written back. The actor's respawn record (func_80106F70) and the
+# fade (subaddiefade_entrypoint_7) stay stubs: see the report, section
+# bridge-B4.
 
 module = "bt_game_core::actors::framework::manager"
 tu = "core2/1ED8C80.c"
@@ -106,7 +118,7 @@ tu = "core2/1ED8C80.c"
 # (subaddiezone_entrypoint_0), the loop sound's stop
 # (subaddieaudioloop_entrypoint_2) and the fade's colour helpers that the floor
 # tint calls (subaddiefade).
-overlays = ["subaddiezone", "subaddieaudioloop", "subaddiefade", "suautobaddies"]
+overlays = ["subaddiezone", "subaddieaudioloop", "subaddiefade", "suautobaddies", "gspropmarker"]
 # Every function reads or writes the actors and the framework's globals
 # (R-6.5): snapshot, confirmed.
 verification = "snapshot"
@@ -296,6 +308,17 @@ name = "RespawnPoolRef"
 size = 0x4
 fields = [
   { offset = 0x0, type = "ptr", name = "pool", points_to = "RespawnPool" },
+]
+
+# A node prop (0x14 bytes), which the respawn delay's search hands out (step
+# bridge-B4): the parameter's low part is the scale over a hundred.
+[[layout]]
+name = "NodeProp"
+size = 0x14
+fields = [
+  { offset = 0x0, type = "i16[3]", name = "position", special = [0, 1, -1, 32767, -32768] },
+  { offset = 0x6, type = "u16", name = "shape", special = [0, 0x80, 0x100, 0xFF80, 0x7F, 0xFFFF] },
+  { offset = 0xC, type = "u32", name = "parameter", special = [0, 1, 0x7FFFFF, 0x800000, 0xFFFFFFFF, 0x80000000, 100, 12345] },
 ]
 
 [[layout]]
@@ -871,18 +894,26 @@ type = "f32"
 range = [0.0166, 0.25]
 special = [0.016666668, 0.033333335, 0.05, 0.25]
 
+# D_80136F10: the map's respawn delay factor (the set-up reads it from the
+# map's node props; the record's wait scales by it).
+[[state]]
+name = "delay_factor"
+global = "D_80136F10"
+type = "f32"
+range = [-100.0, 100.0]
+special = [0.0, -0.0, 1.0, 0.01, 2.5]
+
 # ---- functions ----
 
 # Returns no value (an int function without a return).
 [[function]]
 original = "func_800FF390"
 rust = "init"
-allow = ["func_801065E0", "vector_new", "func_80106A20", "func_80104170", "freelist_new", "freelist_clear", "func_800B39E8", "func_8008B4F4", "func_8008C0B8", "func_80104350"]
+allow = ["func_801065E0", "vector_new", "func_80106A20", "func_80104170", "freelist_new", "freelist_clear", "func_800B39E8", "func_8008B4F4", "func_8008C0B8", "func_80104350", "func_80106DF0", "func_80107BB0", "gspropmarker:gspropmarker_entrypoint_3"]
 stubs = [
   { callee = "func_80105410" },
   { callee = "func_80105C20" },
-  { callee = "func_80106DF0" },
-  { callee = "func_80107BB0" },
+  { callee = "_gccubesearch_entrypoint_9", args = ["i32", { out = "ptr", object = "NodeProp*" }, "i32"], returns = "i32", value = "random" },
 ]
 
 [[function]]
@@ -942,7 +973,7 @@ stubs = [
 [[function]]
 original = "func_800FF564"
 rust = "free"
-allow = ["func_801067C4", "func_8010682C", "vector_size", "vector_at", "func_80101238", "func_8010108C", "func_80081D34", "func_80106608", "vector_free", "func_80106A28", "func_800EBFF4", "func_800EBE24", "func_80106EE0", "freelist_erase", "func_80104504", "func_8010381C", "func_80103938", "func_80102F74", "func_80102FA0", "func_80104248", "func_8008ADE4", "func_80104328", "func_801042D8", "func_80104200", "freelist_at", "func_80106790", "func_8008B5E8", "func_8008C0D8", "func_8008B954", "func_80104460", "freelist_next", "func_800D8FF8", "func_8008C0C8", "func_8008C1C0", "func_8008C0D0", "func_8008C1E4", "func_8008C1F0", "func_8008C0AC", "func_8008C270", "func_8008C1B8", "func_8008C0C0", "func_8008C1CC", "func_8008C1D4", "func_8008C1DC", "func_8008A990", "func_8008AA0C", "func_8008AAC0", "func_8008AB84", "func_8008AC4C", "func_8008AD80", "func_8008ADBC", "func_8008AEB4", "anctrl_setIndex", "func_8008AEDC", "func_8008AEE4", "func_8008AF04", "anctrl_reset", "func_8008AFCC", "anctrl_start", "func_8008B10C", "anctrl_setPlaybackType", "func_8008B188", "anctrl_setSmoothTransition", "anctrl_setDuration", "func_8008B1C8", "anctrl_setSubrange", "func_8008B238", "anctrl_setStart", "anctrl_getIndex", "anctrl_getPlaybackType", "func_8008B28C", "func_8008B29C", "func_8008B2AC", "anctrl_getAnimTimer", "func_8008B2D4", "func_8008B2DC", "func_8008B2E8", "func_8008B304", "anctrl_isStopped", "anctrl_isAt", "func_8008B4A8", "func_8008B4C4", "func_8008B4D4", "func_8008B4F4", "func_8008B518", "func_8008C124", "func_8008C038", "func_8008C0B8", "func_8008C27C", "func_8008BD1C", "func_8008BD3C", "func_8008BD74", "func_8008BD94", "func_8008BEB4", "func_8008BCEC", "func_8008BCB4", "func_8008BC94", "func_8008BC6C", "func_8008BC2C", "func_8008BC4C", "func_8008BBF0", "func_8008B8E0", "func_8008B90C", "func_8008B9C4", "func_8008BAC0", "func_8008BBC0", "func_801041A0", "freelist_free", "func_8010DF98", "func_80104148", "subaddieaudioloop_entrypoint_2", "subaddieaudioloop_entrypoint_3", "func_80104378"]
+allow = ["func_801067C4", "func_8010682C", "vector_size", "vector_at", "func_80101238", "func_8010108C", "func_80081D34", "func_80106608", "vector_free", "func_80106A28", "func_800EBFF4", "func_800EBE24", "func_80106EE0", "freelist_erase", "func_80104504", "func_8010381C", "func_80103938", "func_80102F74", "func_80102FA0", "func_80104248", "func_8008ADE4", "func_80104328", "func_801042D8", "func_80104200", "freelist_at", "func_80106790", "func_8008B5E8", "func_8008C0D8", "func_8008B954", "func_80104460", "freelist_next", "func_800D8FF8", "func_8008C0C8", "func_8008C1C0", "func_8008C0D0", "func_8008C1E4", "func_8008C1F0", "func_8008C0AC", "func_8008C270", "func_8008C1B8", "func_8008C0C0", "func_8008C1CC", "func_8008C1D4", "func_8008C1DC", "func_8008A990", "func_8008AA0C", "func_8008AAC0", "func_8008AB84", "func_8008AC4C", "func_8008AD80", "func_8008ADBC", "func_8008AEB4", "anctrl_setIndex", "func_8008AEDC", "func_8008AEE4", "func_8008AF04", "anctrl_reset", "func_8008AFCC", "anctrl_start", "func_8008B10C", "anctrl_setPlaybackType", "func_8008B188", "anctrl_setSmoothTransition", "anctrl_setDuration", "func_8008B1C8", "anctrl_setSubrange", "func_8008B238", "anctrl_setStart", "anctrl_getIndex", "anctrl_getPlaybackType", "func_8008B28C", "func_8008B29C", "func_8008B2AC", "anctrl_getAnimTimer", "func_8008B2D4", "func_8008B2DC", "func_8008B2E8", "func_8008B304", "anctrl_isStopped", "anctrl_isAt", "func_8008B4A8", "func_8008B4C4", "func_8008B4D4", "func_8008B4F4", "func_8008B518", "func_8008C124", "func_8008C038", "func_8008C0B8", "func_8008C27C", "func_8008BD1C", "func_8008BD3C", "func_8008BD74", "func_8008BD94", "func_8008BEB4", "func_8008BCEC", "func_8008BCB4", "func_8008BC94", "func_8008BC6C", "func_8008BC2C", "func_8008BC4C", "func_8008BBF0", "func_8008B8E0", "func_8008B90C", "func_8008B9C4", "func_8008BAC0", "func_8008BBC0", "func_801041A0", "freelist_free", "func_8010DF98", "func_80104148", "subaddieaudioloop_entrypoint_2", "subaddieaudioloop_entrypoint_3", "func_80104378", "func_80106E18"]
 stubs = [
   { callee = "kind_a.info", callback = true, returns = "ptr", object = { type = "ActorInfoA*", name = "info_a" } },
   { callee = "kind_b.info", callback = true, returns = "ptr", object = { type = "ActorInfoB*", name = "info_b" } },
@@ -961,7 +992,6 @@ stubs = [
   { callee = "func_80105438" },
   { callee = "func_80105C48" },
   { callee = "func_800B3370", args = ["ptr"] },
-  { callee = "func_80106E18" },
   { callee = "func_80106138", args = ["ptr"] },
   { callee = "func_800DFCC0", args = ["i32"] },
   { callee = "func_80100E18", args = ["i32"] },
