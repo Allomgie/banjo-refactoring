@@ -1,0 +1,488 @@
+# Harness specification for bt_game_core::subsystems::camera::dynamic
+# (docs/VERIFICATION.md §4).
+#
+# The dynamic camera, core2/1EE9AB0.c (decomp dd255b2): its header, the table of
+# its modes, its spring. Step K0-camera (unit k0_camera_a) of wave 4b ports 14
+# of the 17 functions of the plan g3/dynamic.md that call no other core function
+# and that another plan of the module calls (INTERFACE section 14, table K0):
+# func_80110280 (the component pointers) is dropped by the plan (typed fields,
+# D-20), func_80110B68 (set_player_control) and func_801112B0 (player_back_yaw)
+# wait for PlayerWorld methods that main does not have (the unit's report). The
+# rest of the plan's functions are the later steps' and extend this file.
+#
+# The layout DynamicCamera is the camera's header (0x98 bytes) as these
+# functions read it: the spring's pointer (+0x34, an object of the layout
+# Spring), the owner (+0x64, a pointer to an object, the camera that owns it:
+# the port's CameraRef is that object's index), the player (+0x68), the mode
+# (+0x6C), the active, first-person and frozen bytes (+0x70 to +0x72) and the
+# position, rotation and velocity (+0x74, +0x80, +0x8C). The other component
+# pointers are NULL; no function here follows them.
+#
+# The mode table D_801247A0 (27 rows of 0x10 bytes: the enter, update and exit
+# hooks and two halfwords) is ROM content in the port (R-1.10, the hooks are
+# code behind CameraWorld::run_camera_mode). In the oracle it is a state block
+# of the case: the enter (+0x0) and exit (+0x8) words of every row are callbacks
+# of this file (I19; "modeN.enter", "modeN.exit"), each NULL in a quarter of the
+# cases, so a row without a hook is a NULL word. The adapter's world answers
+# run_camera_mode by reading the word of the row and the column from the case's
+# block and logging the call of its callback, as the original's call through
+# the table is logged. The update words and the flag halfwords are undeclared,
+# so 0 and untouched.
+#
+# switch_mode's mode range is the table's 27 rows (0 to 26): the original reads
+# beside the table for any other mode, which the port reports as a panic
+# ("dynamic camera mode out of range", DEVIATIONS row V6, glitch candidate; the
+# adapter's test checks the panic, the oracle cannot compare it). Both the
+# camera's current mode and the new one are drawn in the range, with the rows
+# that have hooks and the ends among the specials; the new mode equals the
+# current in some cases (the early return).
+#
+# The frame time (func_800D8FF8 returns D_8012C760) is a state word, as in the
+# motion specification: Spring::approach_by_profile takes it as the argument
+# `delta`, the adapter passes the word.
+#
+# Callees (R-7.4): the TU's own functions and the allowed math helpers run for
+# real; the leaf of the first-person view (_ncba1p_entrypoint_5, _6, _7, _10 and
+# _13) and the player's position (func_800F5A00) are stubs. The hooks of the
+# table are callback stubs.
+#
+# Ranges come from the callers (R-7.3): positions and rotations are world values
+# (up to a few thousand units), the spring's profile is the camera's
+# (2000, 4000, -4000 as set_profile's callers pass it, the profile's maximum
+# speed, acceleration and deceleration; the specials below are those) and the
+# spring's limits 10 and 120. The frame time is 0 to 0.05, the clamp of the
+# frame's time.
+#
+# B-10: the stores copy bits; Spring::approach_by_profile does arithmetic (the
+# approach to the target) and switches the values off with its reason.
+#
+# Verification kind: snapshot (R-6.5): every function reads or writes the
+# dynamic camera's header or spring, switch_mode the mode table; confirmed.
+
+module = "bt_game_core::subsystems::camera::dynamic"
+tu = "core2/1EE9AB0.c"
+verification = "snapshot"
+callees = "tu"
+cases = 300
+
+# D_8012C760: the frame time in seconds (as in motion.toml and time.toml).
+[[state]]
+name = "frame_delta"
+global = "D_8012C760"
+type = "f32"
+range = [0.0, 0.05]
+special = [0.0, 0.01, 0.016666668, 0.033333335, 0.05]
+
+# D_801247A0: the mode table.
+[[state]]
+name = "mode_table"
+global = "D_801247A0"
+layout = "ModeTable"
+
+# ---- layouts ----
+
+# The dynamic camera's header.
+[[layout]]
+name = "DynamicCamera"
+size = 0x98
+fields = [
+  { offset = 0x34, type = "ptr", name = "spring", points_to = "Spring" },
+  { offset = 0x64, type = "ptr", name = "owner", points_to = "Controller" },
+  { offset = 0x68, type = "i32", name = "player", range = [-1.0, 7.0], special = [-1, 0, 7, 1, 2147483647, -2147483648] },
+  { offset = 0x6C, type = "i32", name = "mode", range = [0.0, 26.0], special = [0, 5, 26, 13, 2, 20] },
+  { offset = 0x70, type = "u8", name = "active", special = [0, 1, 255] },
+  { offset = 0x71, type = "u8", name = "first_person", special = [0, 1, 255] },
+  { offset = 0x72, type = "u8", name = "frozen", special = [0, 1, 255] },
+  { offset = 0x74, type = "f32[3]", name = "position", range = [-3000.0, 3000.0] },
+  { offset = 0x80, type = "f32[3]", name = "rotation", range = [-360.0, 360.0] },
+  { offset = 0x8C, type = "f32[3]", name = "velocity", range = [-300.0, 300.0] },
+]
+
+# The camera (controller) that owns the dynamic camera: only its identity
+# matters here.
+[[layout]]
+name = "Controller"
+size = 0x40
+fields = []
+
+# Component 13, the spring (0x8C bytes).
+[[layout]]
+name = "Spring"
+size = 0x8C
+fields = [
+  { offset = 0x00, type = "f32[4]", name = "limits", range = [-1000.0, 1000.0], special = [0.0, 10.0, 120.0] },
+  { offset = 0x10, type = "f32[3]", name = "unknown_10", range = [-1000.0, 1000.0] },
+  { offset = 0x24, type = "f32[3]", name = "velocity", range = [-1000.0, 1000.0] },
+  { offset = 0x30, type = "f32", name = "stiffness", range = [0.0, 100.0] },
+  { offset = 0x34, type = "f32", name = "damping", range = [0.0, 100.0] },
+  { offset = 0x38, type = "f32[3]", name = "last_target", range = [-3000.0, 3000.0] },
+  { offset = 0x44, type = "f32[3]", name = "unknown_44", range = [-1000.0, 1000.0] },
+  { offset = 0x50, type = "f32[3]", name = "moved_position", range = [-3000.0, 3000.0] },
+  { offset = 0x5C, type = "f32[3]", name = "start_position", range = [-3000.0, 3000.0] },
+  { offset = 0x68, type = "f32[3]", name = "target", range = [-3000.0, 3000.0] },
+  { offset = 0x74, type = "f32", name = "last_dot", range = [-1000.0, 1000.0] },
+  { offset = 0x78, type = "f32", name = "speed", range = [0.0, 1000.0] },
+  { offset = 0x7C, type = "f32", name = "profile_maximum", range = [0.5, 5000.0], special = [2000.0] },
+  { offset = 0x80, type = "f32", name = "profile_acceleration", range = [0.5, 5000.0], special = [4000.0] },
+  { offset = 0x84, type = "f32", name = "profile_deceleration", range = [-5000.0, -0.5], special = [-4000.0] },
+  { offset = 0x88, type = "f32", name = "height_velocity", range = [-1000.0, 1000.0] },
+]
+
+# The dynamic camera as a mode hook sees it: the hooks of the mode table are
+# logged with the dynamic camera's mode, so that the order of the store (after
+# both hooks: a hook sees the old mode) is compared.
+[[layout]]
+name = "ModeView"
+size = 0x98
+fields = [
+  { offset = 0x6C, type = "i32", name = "mode" },
+]
+
+# The out vector of player_position: the position query writes through the
+# pointer the caller passed on.
+[[layout]]
+name = "Vec3Out"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "f32[3]", name = "vector", range = [-3000.0, 3000.0] },
+]
+
+# D_801247A0 as far as switch_mode reads it: 27 rows of 0x10 bytes, the enter
+# hook at +0x0 and the exit hook at +0x8 of each row.
+[[layout]]
+name = "ModeTable"
+size = 0x1B0
+fields = [
+  { offset = 0x0, type = "callback", name = "enter0", callee = "mode0.enter", nullable = true },
+  { offset = 0x8, type = "callback", name = "exit0", callee = "mode0.exit", nullable = true },
+  { offset = 0x10, type = "callback", name = "enter1", callee = "mode1.enter", nullable = true },
+  { offset = 0x18, type = "callback", name = "exit1", callee = "mode1.exit", nullable = true },
+  { offset = 0x20, type = "callback", name = "enter2", callee = "mode2.enter", nullable = true },
+  { offset = 0x28, type = "callback", name = "exit2", callee = "mode2.exit", nullable = true },
+  { offset = 0x30, type = "callback", name = "enter3", callee = "mode3.enter", nullable = true },
+  { offset = 0x38, type = "callback", name = "exit3", callee = "mode3.exit", nullable = true },
+  { offset = 0x40, type = "callback", name = "enter4", callee = "mode4.enter", nullable = true },
+  { offset = 0x48, type = "callback", name = "exit4", callee = "mode4.exit", nullable = true },
+  { offset = 0x50, type = "callback", name = "enter5", callee = "mode5.enter", nullable = true },
+  { offset = 0x58, type = "callback", name = "exit5", callee = "mode5.exit", nullable = true },
+  { offset = 0x60, type = "callback", name = "enter6", callee = "mode6.enter", nullable = true },
+  { offset = 0x68, type = "callback", name = "exit6", callee = "mode6.exit", nullable = true },
+  { offset = 0x70, type = "callback", name = "enter7", callee = "mode7.enter", nullable = true },
+  { offset = 0x78, type = "callback", name = "exit7", callee = "mode7.exit", nullable = true },
+  { offset = 0x80, type = "callback", name = "enter8", callee = "mode8.enter", nullable = true },
+  { offset = 0x88, type = "callback", name = "exit8", callee = "mode8.exit", nullable = true },
+  { offset = 0x90, type = "callback", name = "enter9", callee = "mode9.enter", nullable = true },
+  { offset = 0x98, type = "callback", name = "exit9", callee = "mode9.exit", nullable = true },
+  { offset = 0xA0, type = "callback", name = "enter10", callee = "mode10.enter", nullable = true },
+  { offset = 0xA8, type = "callback", name = "exit10", callee = "mode10.exit", nullable = true },
+  { offset = 0xB0, type = "callback", name = "enter11", callee = "mode11.enter", nullable = true },
+  { offset = 0xB8, type = "callback", name = "exit11", callee = "mode11.exit", nullable = true },
+  { offset = 0xC0, type = "callback", name = "enter12", callee = "mode12.enter", nullable = true },
+  { offset = 0xC8, type = "callback", name = "exit12", callee = "mode12.exit", nullable = true },
+  { offset = 0xD0, type = "callback", name = "enter13", callee = "mode13.enter", nullable = true },
+  { offset = 0xD8, type = "callback", name = "exit13", callee = "mode13.exit", nullable = true },
+  { offset = 0xE0, type = "callback", name = "enter14", callee = "mode14.enter", nullable = true },
+  { offset = 0xE8, type = "callback", name = "exit14", callee = "mode14.exit", nullable = true },
+  { offset = 0xF0, type = "callback", name = "enter15", callee = "mode15.enter", nullable = true },
+  { offset = 0xF8, type = "callback", name = "exit15", callee = "mode15.exit", nullable = true },
+  { offset = 0x100, type = "callback", name = "enter16", callee = "mode16.enter", nullable = true },
+  { offset = 0x108, type = "callback", name = "exit16", callee = "mode16.exit", nullable = true },
+  { offset = 0x110, type = "callback", name = "enter17", callee = "mode17.enter", nullable = true },
+  { offset = 0x118, type = "callback", name = "exit17", callee = "mode17.exit", nullable = true },
+  { offset = 0x120, type = "callback", name = "enter18", callee = "mode18.enter", nullable = true },
+  { offset = 0x128, type = "callback", name = "exit18", callee = "mode18.exit", nullable = true },
+  { offset = 0x130, type = "callback", name = "enter19", callee = "mode19.enter", nullable = true },
+  { offset = 0x138, type = "callback", name = "exit19", callee = "mode19.exit", nullable = true },
+  { offset = 0x140, type = "callback", name = "enter20", callee = "mode20.enter", nullable = true },
+  { offset = 0x148, type = "callback", name = "exit20", callee = "mode20.exit", nullable = true },
+  { offset = 0x150, type = "callback", name = "enter21", callee = "mode21.enter", nullable = true },
+  { offset = 0x158, type = "callback", name = "exit21", callee = "mode21.exit", nullable = true },
+  { offset = 0x160, type = "callback", name = "enter22", callee = "mode22.enter", nullable = true },
+  { offset = 0x168, type = "callback", name = "exit22", callee = "mode22.exit", nullable = true },
+  { offset = 0x170, type = "callback", name = "enter23", callee = "mode23.enter", nullable = true },
+  { offset = 0x178, type = "callback", name = "exit23", callee = "mode23.exit", nullable = true },
+  { offset = 0x180, type = "callback", name = "enter24", callee = "mode24.enter", nullable = true },
+  { offset = 0x188, type = "callback", name = "exit24", callee = "mode24.exit", nullable = true },
+  { offset = 0x190, type = "callback", name = "enter25", callee = "mode25.enter", nullable = true },
+  { offset = 0x198, type = "callback", name = "exit25", callee = "mode25.exit", nullable = true },
+  { offset = 0x1A0, type = "callback", name = "enter26", callee = "mode26.enter", nullable = true },
+  { offset = 0x1A8, type = "callback", name = "exit26", callee = "mode26.exit", nullable = true },
+]
+
+# ---- the header's accessors (core2/1EE9AB0.c) ----
+
+[[function]]
+original = "func_801106A0"
+rust = "DynamicCamera::mode"
+returns = "i32"
+inputs = [
+  { name = "dyn_cam", type = "DynamicCamera*" },
+]
+notes = "The mode (+0x6C)."
+
+[[function]]
+original = "func_80110720"
+rust = "DynamicCamera::set_active"
+inputs = [
+  { name = "dyn_cam", type = "DynamicCamera*" },
+  { name = "active", type = "u8", range = "any", special = [0, 1, 255] },
+]
+notes = "Stores the caller's word as a byte at +0x70. The original takes an unsigned int and keeps its low byte; the port takes the byte (the plan's u8, O1), so the specification passes a byte."
+
+[[function]]
+original = "func_80110770"
+rust = "DynamicCamera::set_position"
+inputs = [
+  { name = "dyn_cam", type = "DynamicCamera*" },
+  { name = "position", type = "f32[3]", range = [-3000.0, 3000.0] },
+]
+allow = ["func_800EE7F8"]
+notes = "Copies the vector into the position (+0x74)."
+
+[[function]]
+original = "func_80110790"
+rust = "DynamicCamera::set_rotation"
+inputs = [
+  { name = "dyn_cam", type = "DynamicCamera*" },
+  { name = "rotation", type = "f32[3]", range = [-360.0, 360.0] },
+]
+allow = ["func_800EE7F8"]
+notes = "Copies the vector into the rotation (+0x80)."
+
+[[function]]
+original = "func_801107F0"
+rust = "DynamicCamera::position"
+inputs = [
+  { name = "dyn_cam", type = "DynamicCamera*" },
+  { name = "out", type = "f32[3]", range = [-3000.0, 3000.0] },
+]
+allow = ["func_800EE7F8"]
+notes = "Copies the position (+0x74) into the caller's vector; the Rust method returns it and the adapter writes it into the array."
+
+[[function]]
+original = "func_80110840"
+rust = "DynamicCamera::player"
+returns = "i32"
+inputs = [
+  { name = "dyn_cam", type = "DynamicCamera*" },
+]
+notes = "The player (+0x68), any word (the roster's slot, -1 for none)."
+
+[[function]]
+original = "func_80110898"
+rust = "DynamicCamera::owner"
+returns = "ptr"
+inputs = [
+  { name = "dyn_cam", type = "DynamicCamera*" },
+]
+notes = "The camera that owns the dynamic camera (+0x64), a pointer. The port's CameraRef is the owner's index among the case's objects, which the adapter turns back into the pointer."
+
+# ---- the player's position (core2/1EE9AB0.c) ----
+
+[[function]]
+original = "func_801107B0"
+rust = "player_position"
+inputs = [
+  { name = "dyn_cam", type = "DynamicCamera*" },
+  { name = "out", type = "Vec3Out*" },
+]
+stubs = [
+  { callee = "func_800F5A00", args = ["i32", { out = "f32[3]", range = [-3000.0, 3000.0] }] },
+]
+notes = "Asks the player's position (func_800F5A00, a stub) for the player at +0x68. The original declares one parameter and its caller passes the out-pointer as the second: the stub gets it in the register the caller used and writes the position through it (D, K&R). The port returns the position; the adapter writes the return value into the out object after the call, so a wrong result shows."
+
+# ---- the mode (core2/1EE9AB0.c) ----
+
+[[function]]
+original = "func_801106A8"
+rust = "switch_mode"
+inputs = [
+  { name = "dyn_cam", type = "DynamicCamera*" },
+  { name = "new_mode", type = "i32", range = [0.0, 26.0], special = [0, 5, 26, 13, 2, 20] },
+]
+stubs = [
+  { callee = "mode0.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode0.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode1.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode1.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode2.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode2.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode3.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode3.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode4.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode4.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode5.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode5.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode6.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode6.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode7.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode7.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode8.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode8.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode9.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode9.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode10.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode10.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode11.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode11.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode12.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode12.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode13.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode13.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode14.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode14.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode15.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode15.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode16.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode16.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode17.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode17.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode18.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode18.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode19.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode19.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode20.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode20.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode21.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode21.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode22.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode22.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode23.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode23.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode24.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode24.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode25.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode25.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode26.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode26.exit", callback = true, args = ["ModeView*"] },
+]
+notes = "Nothing when the mode is the current one; else the exit hook of the old mode's row, the enter hook of the new mode's row, then the store (a hook sees the old mode). Each hook is a callback of the table's block, called with the dynamic camera (logged with its mode as the hook sees it), NULL in a quarter of the cases (a row without a hook). Modes outside 0 to 26 read beside the table in the original: the port panics (V6), the adapter's test checks it."
+
+# ---- the first-person view (core2/1EE9AB0.c) ----
+
+[[function]]
+original = "func_80110BF0"
+rust = "enter_first_person"
+inputs = [
+  { name = "dyn_cam", type = "DynamicCamera*" },
+]
+stubs = [
+  { callee = "_ncba1p_entrypoint_5", args = ["ptr", "i32"] },
+  { callee = "_ncba1p_entrypoint_6", args = ["ptr", "f32[3]"] },
+  { callee = "_ncba1p_entrypoint_7", args = ["ptr", "f32[3]"] },
+]
+notes = "The first-person leaf's state 1, then the camera's position and rotation (the leaf reads them through the pointers into the camera's header, logged with their values)."
+ 
+[[function]]
+original = "func_80110C2C"
+rust = "leave_first_person"
+inputs = [
+  { name = "dyn_cam", type = "DynamicCamera*" },
+]
+stubs = [
+  { callee = "_ncba1p_entrypoint_10", args = ["ptr"], returns = "i32", value = 0 },
+  { callee = "_ncba1p_entrypoint_13", args = ["ptr", { out = "f32[3]", range = [-3000.0, 3000.0] }, { out = "f32[3]", range = [-360.0, 360.0] }] },
+  { callee = "_ncba1p_entrypoint_5", args = ["ptr", "i32"] },
+]
+notes = "The leaf's state is 0: nothing else happens (entry point 10 is asked with the dynamic camera in the register the K&R call leaves, plan Q-4b3-12)."
+ 
+[[function]]
+original = "func_80110C2C"
+rust = "leave_first_person"
+inputs = [
+  { name = "dyn_cam", type = "DynamicCamera*" },
+]
+stubs = [
+  { callee = "_ncba1p_entrypoint_10", args = ["ptr"], returns = "i32", value = 3 },
+  { callee = "_ncba1p_entrypoint_13", args = ["ptr", { out = "f32[3]", range = [-3000.0, 3000.0] }, { out = "f32[3]", range = [-360.0, 360.0] }] },
+  { callee = "_ncba1p_entrypoint_5", args = ["ptr", "i32"] },
+]
+notes = "The leaf's state is 3: nothing else happens."
+ 
+[[function]]
+original = "func_80110C2C"
+rust = "leave_first_person"
+inputs = [
+  { name = "dyn_cam", type = "DynamicCamera*" },
+]
+stubs = [
+  { callee = "_ncba1p_entrypoint_10", args = ["ptr"], returns = "i32", value = 1 },
+  { callee = "_ncba1p_entrypoint_13", args = ["ptr", { out = "f32[3]", range = [-3000.0, 3000.0] }, { out = "f32[3]", range = [-360.0, 360.0] }] },
+  { callee = "_ncba1p_entrypoint_5", args = ["ptr", "i32"] },
+]
+notes = "The leaf's state is any other value (a random word in the next entry, 1 here): the state becomes 3, and a frozen camera (+0x72 not 0; the layout draws the byte as 0, 1 or any) takes the view's pose, which the leaf writes through the pointers into the header (entry point 13, out-parameters in the specification) before the state is stored."
+ 
+[[function]]
+original = "func_80110C2C"
+rust = "leave_first_person"
+inputs = [
+  { name = "dyn_cam", type = "DynamicCamera*" },
+]
+stubs = [
+  { callee = "_ncba1p_entrypoint_10", args = ["ptr"], returns = "i32", value = "random" },
+  { callee = "_ncba1p_entrypoint_13", args = ["ptr", { out = "f32[3]", range = [-3000.0, 3000.0] }, { out = "f32[3]", range = [-360.0, 360.0] }] },
+  { callee = "_ncba1p_entrypoint_5", args = ["ptr", "i32"] },
+]
+notes = "The leaf's state is a random word: as the entry with 1, which the random word almost never is 0 or 3."
+ 
+# ---- the spring (core2/1EE9AB0.c) ----
+
+[[function]]
+original = "func_801113B8"
+rust = "Spring::clear_vectors"
+inputs = [
+  { name = "dyn_cam", type = "DynamicCamera*" },
+]
+allow = ["func_800EFD24"]
+notes = "Clears the vectors at +0x10, +0x24, +0x38 and +0x44 of the spring (the layout draws every other float)."
+
+[[function]]
+original = "func_80111590"
+rust = "Spring::set_limits"
+inputs = [
+  { name = "dyn_cam", type = "DynamicCamera*" },
+  { name = "limit_0", type = "f32", range = [-1000.0, 1000.0], special = [0.0, 10.0] },
+  { name = "limit_1", type = "f32", range = [-1000.0, 1000.0], special = [0.0, 10.0] },
+  { name = "limit_2", type = "f32", range = [-1000.0, 1000.0], special = [0.0, 120.0] },
+  { name = "limit_3", type = "f32", range = [-1000.0, 1000.0], special = [0.0, 120.0] },
+]
+notes = "Stores the four limits (+0x00 to +0x0C). The reset passes 10, 10, 120, 120."
+
+[[function]]
+original = "func_80111DB0"
+rust = "Spring::approach_by_profile"
+inputs = [
+  { name = "dyn_cam", type = "DynamicCamera*" },
+  { name = "target", type = "f32[3]", range = [-3000.0, 3000.0], special = [0.0] },
+  { name = "position", type = "f32[3]", range = [-3000.0, 3000.0], special = [0.0] },
+  { name = "speed", type = "f32[1]", range = [0.0, 1000.0], special = [0.0, 75.0] },
+]
+allow = ["func_800EFB24", "func_800EEF94", "func_800FF060", "func_800D8FF8", "func_800EF174", "sqrtf"]
+b10 = "Diverges when a coordinate of the target or of the position, or the speed, is just above the smallest normal float: the difference of two such coordinates (the offset the step is taken along), or a product of the profile (the speed times the direction or a time step, a squared speed), is subnormal, which the console flushes to zero and the host keeps. With the values on 67 of 1,635 cases of the three entries differ (56 hold the value in the target, 59 in the position, 18 in the speed); with them off none, and every differing case holds such a value. Unreachable: the position is the camera's and the target the player's point, world coordinates that arithmetic never brings within the subnormal range of one another (the console flushes the subnormal result of such a difference to zero, and a coordinate of 1.2e-38 itself is not produced); the speed is zero or built up by the profile's acceleration, and the approach stops at 0.01 (findings report)."
+notes = "The flat approach by the spring's profile: with more than 0.01 to go, a step of the motion profile (func_800FF060, maximum speed, acceleration, deceleration at +0x7C, +0x80, +0x84) along the direction, cut to the distance (the speed then 0); within 0.01 only the speed is cleared. The frame time is the state word frame_delta. The speed and the position are arrays of the case. Equal target and position (all specials 0) and near ones come from the random cases (the distance below 0.01 needs the coordinates within a hundredth: the specials 0 for both draw it in some cases)."
+
+[[function]]
+original = "func_80111DB0"
+rust = "Spring::approach_by_profile"
+inputs = [
+  { name = "dyn_cam", type = "DynamicCamera*" },
+  { name = "target", type = "f32[3]", range = [-1.0, 1.0], special = [0.0] },
+  { name = "position", type = "f32[3]", range = [-1.0, 1.0], special = [0.0] },
+  { name = "speed", type = "f32[1]", range = [0.0, 1000.0], special = [0.0, 75.0] },
+]
+allow = ["func_800EFB24", "func_800EEF94", "func_800FF060", "func_800D8FF8", "func_800EF174", "sqrtf"]
+b10 = "Diverges when a coordinate of the target or of the position, or the speed, is just above the smallest normal float: the difference of two such coordinates (the offset the step is taken along), or a product of the profile (the speed times the direction or a time step, a squared speed), is subnormal, which the console flushes to zero and the host keeps. With the values on 67 of 1,635 cases of the three entries differ (56 hold the value in the target, 59 in the position, 18 in the speed); with them off none, and every differing case holds such a value. Unreachable: the position is the camera's and the target the player's point, world coordinates that arithmetic never brings within the subnormal range of one another (the console flushes the subnormal result of such a difference to zero, and a coordinate of 1.2e-38 itself is not produced); the speed is zero or built up by the profile's acceleration, and the approach stops at 0.01 (findings report)."
+notes = "Close ones (target and position within 1 of each other): steps longer than the distance, which cut the step and clear the speed. The flat approach by the spring's profile: with more than 0.01 to go, a step of the motion profile (func_800FF060, maximum speed, acceleration, deceleration at +0x7C, +0x80, +0x84) along the direction, cut to the distance (the speed then 0); within 0.01 only the speed is cleared. The frame time is the state word frame_delta. The speed and the position are arrays of the case. Equal target and position (all specials 0) and near ones come from the random cases (the distance below 0.01 needs the coordinates within a hundredth: the specials 0 for both draw it in some cases)."
+
+[[function]]
+original = "func_80111DB0"
+rust = "Spring::approach_by_profile"
+inputs = [
+  { name = "dyn_cam", type = "DynamicCamera*" },
+  { name = "target", type = "f32[3]", range = [-0.02, 0.02], special = [0.0] },
+  { name = "position", type = "f32[3]", range = [-0.02, 0.02], special = [0.0] },
+  { name = "speed", type = "f32[1]", range = [0.0, 1000.0], special = [0.0, 75.0] },
+]
+allow = ["func_800EFB24", "func_800EEF94", "func_800FF060", "func_800D8FF8", "func_800EF174", "sqrtf"]
+b10 = "Diverges when a coordinate of the target or of the position, or the speed, is just above the smallest normal float: the difference of two such coordinates (the offset the step is taken along), or a product of the profile (the speed times the direction or a time step, a squared speed), is subnormal, which the console flushes to zero and the host keeps. With the values on 67 of 1,635 cases of the three entries differ (56 hold the value in the target, 59 in the position, 18 in the speed); with them off none, and every differing case holds such a value. Unreachable: the position is the camera's and the target the player's point, world coordinates that arithmetic never brings within the subnormal range of one another (the console flushes the subnormal result of such a difference to zero, and a coordinate of 1.2e-38 itself is not produced); the speed is zero or built up by the profile's acceleration, and the approach stops at 0.01 (findings report)."
+notes = "Very close ones (within 0.02): the stop distance 0.01 on both sides, and the cut step. The flat approach by the spring's profile: with more than 0.01 to go, a step of the motion profile (func_800FF060, maximum speed, acceleration, deceleration at +0x7C, +0x80, +0x84) along the direction, cut to the distance (the speed then 0); within 0.01 only the speed is cleared. The frame time is the state word frame_delta. The speed and the position are arrays of the case. Equal target and position (all specials 0) and near ones come from the random cases (the distance below 0.01 needs the coordinates within a hundredth: the specials 0 for both draw it in some cases)."

@@ -1,19 +1,74 @@
 //! The dynamic camera: its header, the table of its modes, its update and
 //! its spring (`core2/1EE9AB0.c`).
 //!
-//! Skeleton of wave 4b's step K0-D: the records `g3/dynamic.md` T1 to T5. The
+//! Wave 4b's step K0-D declared the records `g3/dynamic.md` T1 to T5. The
 //! spring (component 13) is in this file (the plan puts it in
 //! `dynamic/spring.rs`, which the mapping's tree check does not allow). The
-//! sixteen leaf components are 4d L1's records, provisional here. The functions
-//! are ported by the rest of that plan.
+//! sixteen leaf components are 4d L1's records, provisional here. Step
+//! K0-camera (unit `k0_camera_a`) ports the plan's 17 functions of level 0 (the
+//! ones another plan of the module calls and that call no other core function):
+//! 13 are ported here, one is dropped by the plan, three wait for declarations
+//! the coordinator adds. The rest of the plan's functions are ported by the
+//! later steps (K1a, K1b and the plan's rest).
+//!
+//! # What is ported here
+//!
+//! | Original | Rust |
+//! |---|---|
+//! | `func_801106A0`, `func_80110720`, `func_80110770`, `func_80110790`, `func_801107F0`, `func_80110840`, `func_80110898` | [`DynamicCamera::mode`], [`set_active`](DynamicCamera::set_active), [`set_position`](DynamicCamera::set_position), [`set_rotation`](DynamicCamera::set_rotation), [`position`](DynamicCamera::position), [`player`](DynamicCamera::player), [`owner`](DynamicCamera::owner) |
+//! | `func_801106A8` | [`switch_mode`] (with [`DynamicMode::row`], row V6) |
+//! | `func_801107B0` | [`player_position`] |
+//! | `func_80110BF0`, `func_80110C2C` | [`enter_first_person`], [`leave_first_person`] |
+//! | `func_801113B8`, `func_80111590`, `func_80111DB0` | [`Spring::clear_vectors`], [`Spring::set_limits`], [`Spring::approach_by_profile`] |
+//!
+//! `func_80110280` (the 25 component pointers) is dropped by the plan (the
+//! components are typed fields, D-20; the adapter derives the layout), so
+//! nothing is ported for it.
+//!
+//! Not ported by this step, although the unit's list names them: `func_80110B68`
+//! (`set_player_control`) and `func_801112B0` (`player_back_yaw`). Both ask the
+//! player for something `PlayerWorld` on main has no method for (the appearance's
+//! camera switch, `func_80093700` through the player's record `func_800F53D0`,
+//! and the appearance's heading, `func_80092BC4` and `func_80092BD0`); the
+//! coordinator adds the methods (see the unit's report).
+//!
+//! # Original globals and fields
+//!
+//! `D_801247A0`, the table of the modes' hooks, is ROM content and the hooks are
+//! code (R-hook): [`switch_mode`] hands the row and which hook it wants to
+//! [`CameraWorld::run_camera_mode`], which runs the row's function or nothing.
+//! The header's bytes and the components are typed fields of [`DynamicCamera`];
+//! `D_80124950` and `D_80137340`, the size tables, are not read by any ported
+//! function (D-20).
+//!
+//! # Equivalence decisions
+//!
+//! - **The mode's table row.** The original reads the table at the old mode's
+//!   row before the exit hook and at the new mode's row after it; a mode outside
+//!   the 27 rows reads beside the table. The port panics at the same two places
+//!   ("dynamic camera mode out of range", DEVIATIONS row V6, glitch
+//!   candidate); a switch to the current mode returns before any row is read, as
+//!   the original does.
+//! - **The hook sees the old mode.** The mode is stored after both hooks (O7).
+//! - **The first-person view's pose.** `func_80110C2C` hands the leaf the addresses
+//!   of the camera's position and rotation, which the leaf writes; the port takes
+//!   the pose the leaf returns and stores it in those fields.
+//! - **The player's position (K&R).** `func_801107B0` passes its caller's second
+//!   argument, the out-pointer, on to the player's position query without
+//!   declaring it; the port returns the position.
+//! - **Subnormal results (B-10).** [`Spring::approach_by_profile`] divides and
+//!   multiplies by a distance of at least 0.01 and a step; see DEVIATIONS
+//!   section 5.
 
+use crate::actors::framework::world::PlayerWorld;
 use crate::actors::player::PlayerSlot;
-use crate::subsystems::camera::CameraRef;
 use crate::subsystems::camera::collision::CameraCollision;
 use crate::subsystems::camera::components::{
     CButtonTurn, Distance, Pitch, Roll, Sway, Target, Yaw,
 };
-use bt_core::math::vec3::Vec3;
+use crate::subsystems::camera::{CameraRef, CameraState, CameraWorld, FirstPersonState};
+use bt_core::math::motion::motion_profile_step;
+use bt_core::math::vec3::{self, Vec3};
 
 /// FirstPersonView: a leaf component of the dynamic camera (4d L1). **Provisional
 /// declaration of wave 4b's step K0-D** (R-field, P4-06: Q-4dL1-43); the
@@ -128,6 +183,15 @@ impl DynamicMode {
     pub const KAZOOIE_TORPEDO: Self = Self(26);
     /// The table's rows.
     pub const COUNT: usize = 27;
+
+    /// The row index. A mode outside 0 to 26 reads beside the table: panic
+    /// "dynamic camera mode out of range" (DEVIATIONS row V6, glitch candidate).
+    pub fn row(self) -> usize {
+        usize::try_from(self.0)
+            .ok()
+            .filter(|row| *row < Self::COUNT)
+            .expect("dynamic camera mode out of range")
+    }
 }
 
 /// T2 \[fixed\]. Which of a row's three hooks runs [the table's columns 0, 1,
@@ -228,6 +292,52 @@ pub struct DynamicCamera {
     pub yaw: Yaw,
 }
 
+impl DynamicCamera {
+    /// F27 \[fixed\]. The mode.
+    #[doc(alias = "func_801106A0")]
+    pub fn mode(&self) -> DynamicMode {
+        self.mode
+    }
+
+    /// Stores the active byte (the caller's word truncated to a byte, O1).
+    #[doc(alias = "func_80110720")]
+    pub fn set_active(&mut self, active: u8) {
+        self.active = active;
+    }
+
+    /// Stores the position.
+    #[doc(alias = "func_80110770")]
+    pub fn set_position(&mut self, position: &Vec3) {
+        vec3::copy(&mut self.position, position);
+    }
+
+    /// Stores the rotation.
+    #[doc(alias = "func_80110790")]
+    pub fn set_rotation(&mut self, rotation: &Vec3) {
+        vec3::copy(&mut self.rotation, rotation);
+    }
+
+    /// The position.
+    #[doc(alias = "func_801107F0")]
+    pub fn position(&self) -> Vec3 {
+        let mut position = Vec3::ZERO;
+        vec3::copy(&mut position, &self.position);
+        position
+    }
+
+    /// The player the camera follows.
+    #[doc(alias = "func_80110840")]
+    pub fn player(&self) -> PlayerSlot {
+        self.player
+    }
+
+    /// The camera that owns it.
+    #[doc(alias = "func_80110898")]
+    pub fn owner(&self) -> CameraRef {
+        self.owner
+    }
+}
+
 /// T5 \[fixed\]. Component 13, the spring (0x8C bytes, `func_80111340` its
 /// size) \[L1: every byte this unit touches is named\].
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -263,6 +373,149 @@ pub struct Spring {
     pub height_velocity: f32,
 }
 
+impl Spring {
+    /// F32 \[fixed\]. The four vectors at +0x10, +0x24, +0x38 and +0x44 cleared.
+    #[doc(alias = "func_801113B8")]
+    pub fn clear_vectors(&mut self) {
+        vec3::clear(&mut self.unknown_10);
+        vec3::clear(&mut self.velocity);
+        vec3::clear(&mut self.last_target);
+        vec3::clear(&mut self.unknown_44);
+    }
+
+    /// F33 \[fixed\]. The four limits.
+    #[doc(alias = "func_80111590")]
+    pub fn set_limits(&mut self, limits: [f32; 4]) {
+        self.limits = limits;
+    }
+
+    /// F36 \[fixed\]. The flat approach by the profile: with more than 0.01 to
+    /// go, a step of the motion profile (maximum speed, acceleration and
+    /// deceleration are the profile's three values) along the direction to
+    /// `target`, no longer than the distance (the speed is cleared when the step
+    /// reaches the target); within 0.01 only the speed is cleared. `delta` is the
+    /// frame's time (the original asks the clock).
+    #[doc(alias = "func_80111DB0")]
+    pub fn approach_by_profile(
+        &self,
+        target: &Vec3,
+        position: &mut Vec3,
+        speed: &mut f32,
+        delta: f32,
+    ) {
+        let mut offset = Vec3::ZERO;
+        vec3::subtract(&mut offset, target, position);
+        let distance = vec3::length(&offset);
+        if 0.01 < distance {
+            let mut step = motion_profile_step(
+                distance,
+                speed,
+                self.profile[1],
+                self.profile[2],
+                self.profile[0],
+                delta,
+            );
+            if distance < step {
+                step = distance;
+                *speed = 0.0;
+            }
+            vec3::add_assign_scaled(position, &offset, step / distance);
+            return;
+        }
+        *speed = 0.0;
+    }
+}
+
+// =================================================================== world functions
+
+/// The dynamic camera of a slot's camera. A slot without a camera, or a camera
+/// without its dynamic camera, is not a state the callers reach (the original
+/// would read through a NULL pointer).
+fn dynamic_of<W: CameraState>(world: &W, camera: CameraRef) -> &DynamicCamera {
+    world
+        .cameras()
+        .views
+        .slots
+        .get(usize::from(camera.0))
+        .and_then(|slot| slot.camera.as_deref())
+        .and_then(|camera| camera.dynamic.as_deref())
+        .expect("the camera of a slot has no dynamic camera")
+}
+
+/// As [`dynamic_of`], to write.
+fn dynamic_of_mut<W: CameraState>(world: &mut W, camera: CameraRef) -> &mut DynamicCamera {
+    world
+        .cameras_mut()
+        .views
+        .slots
+        .get_mut(usize::from(camera.0))
+        .and_then(|slot| slot.camera.as_deref_mut())
+        .and_then(|camera| camera.dynamic.as_deref_mut())
+        .expect("the camera of a slot has no dynamic camera")
+}
+
+/// F5 \[fixed\]. Changes the mode: nothing if it is the current one; the old
+/// row's exit hook, the new row's enter hook, the store. A hook that asks for the
+/// mode sees the old one (O7). \[Callers: the player camera's entry point 2, the
+/// spline leaf, `player_control`, the free, the reset; O5: any `i32`, Q-4b3-6.\]
+///
+/// # Panics
+///
+/// "dynamic camera mode out of range" for a mode outside the table's 27 rows
+/// (row V6, glitch candidate: the original reads beside the table), the old
+/// mode's row before the exit hook, the new mode's after it.
+#[doc(alias = "func_801106A8")]
+pub fn switch_mode<W: CameraState + CameraWorld>(
+    world: &mut W,
+    camera: CameraRef,
+    mode: DynamicMode,
+) {
+    let old = dynamic_of(world, camera).mode;
+    if mode == old {
+        return;
+    }
+    old.row();
+    world.run_camera_mode(camera, old, ModeHook::Exit);
+    mode.row();
+    world.run_camera_mode(camera, mode, ModeHook::Enter);
+    dynamic_of_mut(world, camera).mode = mode;
+}
+
+/// F7 \[fixed\]. The position of the player the camera follows \[D: K&R, the
+/// out-pointer passes through; O6: returned\].
+#[doc(alias = "func_801107B0")]
+pub fn player_position<W: PlayerWorld>(world: &mut W, dynamic: &DynamicCamera) -> Vec3 {
+    world.player_position_of(dynamic.player)
+}
+
+/// F13 \[fixed\]. The first-person view's start: its state 1 and the camera's
+/// position and rotation (the first-person leaf's entry points 5, 6 and 7).
+#[doc(alias = "func_80110BF0")]
+pub fn enter_first_person<W: CameraState + CameraWorld>(world: &mut W, camera: CameraRef) {
+    world.set_first_person_state(camera, FirstPersonState(1));
+    let position = dynamic_of(world, camera).position;
+    world.set_first_person_position(camera, &position);
+    let rotation = dynamic_of(world, camera).rotation;
+    world.set_first_person_angles(camera, &rotation);
+}
+
+/// F13 \[fixed\]. The first-person view's end: unless its state is 0 or 3, a
+/// frozen camera takes the view's pose (the leaf's entry point 13), and the state
+/// becomes 3 (entry points 10 and 5).
+#[doc(alias = "func_80110C2C")]
+pub fn leave_first_person<W: CameraState + CameraWorld>(world: &mut W, camera: CameraRef) {
+    let state = world.first_person_state(camera);
+    if state != FirstPersonState(0) && state != FirstPersonState(3) {
+        if dynamic_of(world, camera).frozen != 0 {
+            let (position, rotation) = world.first_person_pose(camera);
+            let dynamic = dynamic_of_mut(world, camera);
+            vec3::copy(&mut dynamic.position, &position);
+            vec3::copy(&mut dynamic.rotation, &rotation);
+        }
+        world.set_first_person_state(camera, FirstPersonState(3));
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -296,5 +549,142 @@ mod tests {
         for (mode, row) in rows {
             assert_eq!(mode, DynamicMode(row));
         }
+    }
+
+    fn camera() -> DynamicCamera {
+        DynamicCamera {
+            owner: CameraRef(2),
+            player: PlayerSlot(3),
+            mode: DynamicMode(12),
+            active: 0,
+            first_person: 0,
+            frozen: 0,
+            position: Vec3::ZERO,
+            rotation: Vec3::ZERO,
+            velocity: Vec3::ZERO,
+            first_person_view: FirstPersonView::default(),
+            sway: Sway::default(),
+            c_button: CButtonTurn::default(),
+            climb: ReservedWord::default(),
+            die: DeathCamera::default(),
+            distance: Distance::default(),
+            dive: DiveCamera::default(),
+            dolly: DollyCamera::default(),
+            fixed_position: FixedPositionCamera::default(),
+            fly: ReservedWord::default(),
+            collision: CameraCollision::default(),
+            jig: JigCamera::default(),
+            target: Target::default(),
+            spring: Spring::default(),
+            pan: PanCamera::default(),
+            pitch: Pitch::default(),
+            pivot: ReservedWord::default(),
+            spline: SplineCamera::default(),
+            spiral: SpiralCamera::default(),
+            roll: Roll::default(),
+            string: StringCamera::default(),
+            swim: ReservedWord::default(),
+            target_mode: TargetModeCamera::default(),
+            waypoint: WaypointList::default(),
+            yaw: Yaw::default(),
+        }
+    }
+
+    fn point(x: f32, y: f32, z: f32) -> Vec3 {
+        Vec3 { x, y, z }
+    }
+
+    #[test]
+    fn every_row_of_the_table_has_its_index() {
+        for row in 0..DynamicMode::COUNT {
+            assert_eq!(DynamicMode(row as i32).row(), row);
+        }
+    }
+
+    #[test]
+    #[should_panic(expected = "dynamic camera mode out of range")]
+    fn a_mode_past_the_table_has_no_row() {
+        DynamicMode(27).row();
+    }
+
+    #[test]
+    #[should_panic(expected = "dynamic camera mode out of range")]
+    fn a_negative_mode_has_no_row() {
+        DynamicMode(-1).row();
+    }
+
+    #[test]
+    fn the_header_is_read_and_written_by_its_accessors() {
+        let mut camera = camera();
+        assert_eq!(camera.mode(), DynamicMode(12));
+        assert_eq!(camera.player(), PlayerSlot(3));
+        assert_eq!(camera.owner(), CameraRef(2));
+        camera.set_active(7);
+        assert_eq!(camera.active, 7);
+        camera.set_position(&point(1.0, 2.0, 3.0));
+        camera.set_rotation(&point(4.0, 5.0, 6.0));
+        assert_eq!(camera.position(), point(1.0, 2.0, 3.0));
+        assert_eq!(camera.rotation, point(4.0, 5.0, 6.0));
+        assert_eq!(camera.velocity, Vec3::ZERO);
+    }
+
+    #[test]
+    fn the_spring_clears_its_four_vectors_only() {
+        let mut spring = Spring {
+            unknown_10: point(1.0, 1.0, 1.0),
+            velocity: point(2.0, 2.0, 2.0),
+            last_target: point(3.0, 3.0, 3.0),
+            unknown_44: point(4.0, 4.0, 4.0),
+            moved_position: point(5.0, 5.0, 5.0),
+            target: point(6.0, 6.0, 6.0),
+            ..Spring::default()
+        };
+        spring.clear_vectors();
+        assert_eq!(spring.unknown_10, Vec3::ZERO);
+        assert_eq!(spring.velocity, Vec3::ZERO);
+        assert_eq!(spring.last_target, Vec3::ZERO);
+        assert_eq!(spring.unknown_44, Vec3::ZERO);
+        assert_eq!(spring.moved_position, point(5.0, 5.0, 5.0));
+        assert_eq!(spring.target, point(6.0, 6.0, 6.0));
+        spring.set_limits([10.0, 10.0, 120.0, 120.0]);
+        assert_eq!(spring.limits, [10.0, 10.0, 120.0, 120.0]);
+    }
+
+    fn approach(target: Vec3, mut position: Vec3, mut speed: f32) -> (Vec3, f32) {
+        let spring = Spring {
+            profile: [75.0, 1000.0, -560.0],
+            ..Spring::default()
+        };
+        spring.approach_by_profile(&target, &mut position, &mut speed, 1.0 / 60.0);
+        (position, speed)
+    }
+
+    #[test]
+    fn the_approach_stops_within_a_hundredth_of_the_target() {
+        let (position, speed) = approach(point(0.005, 0.0, 0.0), Vec3::ZERO, 12.0);
+        assert_eq!((position, speed), (Vec3::ZERO, 0.0));
+        let (position, speed) = approach(point(0.01, 0.0, 0.0), Vec3::ZERO, 12.0);
+        assert_eq!(
+            (position, speed),
+            (Vec3::ZERO, 0.0),
+            "exactly 0.01 stops too"
+        );
+    }
+
+    #[test]
+    fn the_approach_moves_along_the_line_to_the_target() {
+        let (position, speed) = approach(point(0.0, 0.0, 100.0), Vec3::ZERO, 0.0);
+        assert_eq!((position.x, position.y), (0.0, 0.0));
+        assert!(position.z > 0.0 && position.z < 100.0);
+        assert!(speed > 0.0);
+    }
+
+    #[test]
+    fn the_approach_ends_on_the_target_and_stops() {
+        // A distance of 0.02 is passed in one step at a speed of 75: the step
+        // is cut to the distance and the speed cleared.
+        let (position, speed) = approach(point(0.0, 0.02, 0.0), Vec3::ZERO, 75.0);
+        assert_eq!(position, point(0.0, 0.02, 0.0));
+        assert_eq!(speed, 0.0);
     }
 }

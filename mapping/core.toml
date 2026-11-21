@@ -6147,7 +6147,6 @@ rust_notes = "The single heap block + 25 size-getter function pointers (D_801249
 open_questions = "Exact meaning of component slots 0x00..0x60 that live in nc/ba overlays (not decompiled); semantics of func_80110B68 (sets player flags 0x6B/0x6C, probably hide/show player model for first person) and func_80111410 (unreferenced in core2?). func_80111680 passes the side normal instead of the front normal to the dot product after the front plane's crossing (a likely copy-and-paste bug in the caller of func_801115C8; DEVIATIONS.md section 1). The height spring func_80111E88 with a target of exactly 0 decays towards zero (B-10, reachability unknown)."
 status = "in_progress"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::subsystems::camera"
@@ -6172,9 +6171,8 @@ evidence = "func_80112160 returns 0x34 (size getter, same pattern as other compo
 merge_with = ["core2/1EE92B0.c", "core2/1EE9AB0.c", "core2/1EEBEA0.c", "core2/1EEC090.c", "core2/1EEC780.c", "core2/1EED8E0.c", "core2/1EEE680.c", "core2/1EEEC40.c", "core2/1EEEF00.c", "core2/1EEF790.c"]
 rust_notes = "Target mode int -> enum TargetMode. func_80112160 size getter disappears (struct field). func_801121B8/func_80112550 are identical wrappers of func_80112168 (return value missing in decomp) -> one method returning (point, height)."
 open_questions = "Difference between target modes 1 and 5, and what func_800F5470 returns for mode 2."
-status = "planned"
+status = "in_progress"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::subsystems::camera"
@@ -6194,9 +6192,8 @@ evidence = "func_801125B0 returns 0x10 (component size getter); all state at *(p
 merge_with = ["core2/1EE92B0.c", "core2/1EE9AB0.c", "core2/1EEBA50.c", "core2/1EEC090.c", "core2/1EEC780.c", "core2/1EED8E0.c", "core2/1EEE680.c", "core2/1EEEC40.c", "core2/1EEEF00.c", "core2/1EEF790.c"]
 rust_notes = "Tiny POD component; no special patterns."
 open_questions = "Which player states make func_801125F4 true (likely flying/swimming), i.e. when the camera banks."
-status = "planned"
+status = "in_progress"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::subsystems::camera"
@@ -6218,7 +6215,6 @@ rust_notes = "Priority request (s16 mode/priority at +0xC/+0xE) -> small struct 
 open_questions = ""
 status = "in_progress"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::subsystems::camera"
@@ -6287,9 +6283,8 @@ evidence = "func_80114D90 returns 8 (component size getter); func_80114D98 is ca
 merge_with = ["core2/1EE92B0.c", "core2/1EE9AB0.c", "core2/1EEBA50.c", "core2/1EEBEA0.c", "core2/1EEC090.c", "core2/1EEC780.c", "core2/1EED8E0.c", "core2/1EEEC40.c", "core2/1EEEF00.c", "core2/1EEF790.c"]
 rust_notes = "Four s16 counters -> small struct; float constants passed as hex ints are a decomp artifact (plain f32 in Rust). Input semantics could alternatively live in bt_input::mapping but it is camera-specific."
 open_questions = ""
-status = "planned"
+status = "in_progress"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::subsystems::camera"
@@ -6335,9 +6330,8 @@ evidence = "func_80115350 returns 0x1C (component size getter); state at *(param
 merge_with = ["core2/1EE92B0.c", "core2/1EE9AB0.c", "core2/1EEBA50.c", "core2/1EEBEA0.c", "core2/1EEC090.c", "core2/1EEC780.c", "core2/1EED8E0.c", "core2/1EEE680.c", "core2/1EEEF00.c", "core2/1EEF790.c"]
 rust_notes = "Plain struct with min/max/current; trivial getters become fields."
 open_questions = ""
-status = "planned"
+status = "in_progress"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::subsystems::camera"
@@ -6359,7 +6353,6 @@ rust_notes = "Mirror of the yaw component structure (request with elapsed/durati
 open_questions = ""
 status = "in_progress"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::subsystems::camera"
@@ -6386,7 +6379,6 @@ rust_notes = "func_80116024 calls func_80116218 with missing arguments (K&R deco
 open_questions = "Exact gameplay meaning of the sway (turn-lag offset vs. bobbing) and of the 0x20/0x44 'override' fields set by func_801160DC."
 status = "in_progress"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::subsystems::camera"
