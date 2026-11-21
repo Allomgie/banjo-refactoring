@@ -3669,7 +3669,6 @@ rust_notes = "Make the abilities an enum Ability with is_learned/has_used/set ba
 open_questions = "Nothing decompiled calls func_800C70F0 or func_800C710C, so the purpose of the throttle channels is unknown. The 'used' flags at 0xEE+id with id >= 0x3C overlap the learned flags of higher ids; the layout should be checked against gameflags.h."
 status = "in_progress"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::subsystems::progress"
@@ -4447,7 +4446,6 @@ rust_notes = "Static float array -> field of Progress/SaveData; the D_8012C768 n
 open_questions = "Which game state func_800A8184()==4 represents (pause?) and what func_80090128 checks."
 status = "in_progress"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::subsystems::progress"

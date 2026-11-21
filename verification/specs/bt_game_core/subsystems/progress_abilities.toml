@@ -1,0 +1,148 @@
+# Harness specification for bt_game_core::subsystems::progress, the abilities
+# (docs/VERIFICATION.md §4).
+#
+# core2/1EA0690.c (decomp dd255b2): an ability is two flags of the game's flag store, "learned"
+# in flag 0xED + ability (func_800C6E38, set by func_800C70B0) and "used" in flag 0xEE +
+# ability (func_800C6E18, func_800C70D0). Plan: g4/progress.md C5.
+#
+# The flag store runs for real on both sides (`allow`: func_800DA298, func_800DA3B8,
+# func_800DA544 and the bit helpers of core2/1EB3750.c; the port's own GameFlags), so the
+# state is the store of progress.toml: the word, the three blocks (all present), the 12
+# global and the 6 extra bytes. Flags 0xED to 0x13D, the range of the abilities 0 to 0x50,
+# lie in block 0; a store that went elsewhere shows in the other words.
+#
+# The ability is an integer in the original and the flag sum is cut to 16 bits in the
+# port (GameFlag::offset; plan C5 "wraps"): the specification keeps the ability inside the
+# plan's domain 0..0x50, with 0x3B/0x3C (the two ranges' seam: the "used" flag of 0x3B is
+# the "learned" flag of 0x3C), 0x42 (no jingle in func_800C6DA0) and the ends. The value of
+# a store is raw (O1).
+#
+# Not here: func_800C6DA0 (use_ability) and func_800C7074 (learn_ability_announced), which
+# call the music (func_800FC6B0) and the actors' broadcast (func_80101238): the service
+# methods are not declared on main (see the report); and the starting and all-abilities
+# functions are entries of their own below.
+
+module = "bt_game_core::subsystems::progress"
+tu = "core2/1EA0690.c"
+verification = "snapshot"
+callees = "tu"
+cases = 600
+
+[[layout]]
+name = "FlagBlocks"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "ptr", name = "block_0", points_to = "Block0" },
+  { offset = 0x4, type = "ptr", name = "block_1", points_to = "Block1" },
+  { offset = 0x8, type = "ptr", name = "block_2", points_to = "Block2" },
+]
+
+[[layout]]
+name = "Block0"
+size = 176
+fields = [
+  { offset = 0x0, type = "u8[176]", name = "bytes", special = [0, 0xFF] },
+]
+
+[[layout]]
+name = "Block1"
+size = 22
+fields = [
+  { offset = 0x0, type = "u8[22]", name = "bytes", special = [0, 0xFF] },
+]
+
+[[layout]]
+name = "Block2"
+size = 32
+fields = [
+  { offset = 0x0, type = "u8[32]", name = "bytes", special = [0, 0xFF] },
+]
+
+[[layout]]
+name = "GlobalFlags"
+size = 12
+fields = [
+  { offset = 0x0, type = "u8[12]", name = "bytes", special = [0, 0xFF] },
+]
+
+[[layout]]
+name = "ExtraFlags"
+size = 6
+fields = [
+  { offset = 0x0, type = "u8[6]", name = "bytes", special = [0, 0xFF] },
+]
+
+[[state]]
+name = "word"
+global = "D_8011B990"
+type = "u32"
+special = [0, 1, 0x80000000, 0xFFFFFFFF]
+
+[[state]]
+name = "blocks"
+global = "D_8012C770"
+layout = "FlagBlocks"
+
+[[state]]
+name = "global_flags"
+global = "D_8012C780"
+layout = "GlobalFlags"
+
+[[state]]
+name = "extra_flags"
+global = "D_8012C78C"
+layout = "ExtraFlags"
+
+[[function]]
+original = "func_800C6E58"
+rust = "abilities_hook"
+notes = "Empty."
+
+[[function]]
+original = "func_800C6E18"
+rust = "Progress::ability_used"
+returns = "i32"
+allow = ["func_800DA298", "bitfield_get_bit"]
+inputs = [
+  { name = "ability", type = "i32", range = [0.0, 80.0], special = [0, 1, 0x3B, 0x3C, 0x42, 0x4F, 0x50] },
+]
+notes = "K&R without a return: the value is func_800DA298's, left in $v0 (the oracle compares it)."
+
+[[function]]
+original = "func_800C6E38"
+rust = "Progress::ability_learned"
+returns = "i32"
+allow = ["func_800DA298", "bitfield_get_bit"]
+inputs = [
+  { name = "ability", type = "i32", range = [0.0, 80.0], special = [0, 1, 0x3B, 0x3C, 0x42, 0x4F, 0x50] },
+]
+
+[[function]]
+original = "func_800C70B0"
+rust = "Progress::set_ability_learned"
+allow = ["func_800DA3B8", "func_800DA544", "bitfield_set_bit", "bitfield_get_bit"]
+inputs = [
+  { name = "ability", type = "i32", range = [0.0, 80.0], special = [0, 1, 0x3B, 0x3C, 0x42, 0x4F, 0x50] },
+  { name = "learned", type = "i32", range = "any", special = [0, 1, 2, -1] },
+]
+
+[[function]]
+original = "func_800C70D0"
+rust = "Progress::set_ability_used"
+allow = ["func_800DA3B8", "func_800DA544", "bitfield_set_bit", "bitfield_get_bit"]
+inputs = [
+  { name = "ability", type = "i32", range = [0.0, 80.0], special = [0, 1, 0x3B, 0x3C, 0x42, 0x4F, 0x50] },
+  { name = "used", type = "i32", range = "any", special = [0, 1, 2, -1] },
+]
+
+[[function]]
+original = "func_800C6E60"
+rust = "Progress::grant_starting_abilities"
+allow = ["func_800DA3B8", "func_800DA544", "bitfield_set_bit", "bitfield_get_bit"]
+notes = "Twenty learned abilities (0 to 0x13, 0x31) and thirteen used (0x3C to 0x48); the state's other bits stay."
+
+[[function]]
+original = "func_800C7010"
+rust = "Progress::grant_all_abilities"
+allow = ["func_800DA3B8", "func_800DA544", "bitfield_set_bit", "bitfield_get_bit"]
+notes = "Learned 0 to 0x3B, used 0x3C to 0x4F."

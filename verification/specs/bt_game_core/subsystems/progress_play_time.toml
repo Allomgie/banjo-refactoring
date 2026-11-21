@@ -1,0 +1,128 @@
+# Harness specification for bt_game_core::subsystems::progress, the play time per level
+# (docs/VERIFICATION.md §4).
+#
+# core2/1EB45C0.c (decomp dd255b2): D_8012C7A0 holds 14 floats, the seconds played in each
+# level (index = level - 0xE; the original also reads the array as D_8012C768[level], 14
+# floats earlier, for func_800DADEC). Plan: g4/progress.md C6, C7.
+#
+# State: the 14 floats (a block, bit-compared), the level D_8012762C (a byte) and the frame
+# time's retraces D_8012C764 (func_800D9004, in core2/1EB2840.c, runs for real: `allow`;
+# it is (float)(int)retraces * (1/60)). The port reads the retraces through a FrameTime.
+#
+# Times: the plan's 0.0, 0.999, 1.0, 65534.5 and 65535.0, one above the cap (65536.0), a
+# time above the i32 range (the conversions of func_800DAD10, func_800DADEC and
+# func_800DAFCC stop the game there: `traps = "float_to_int"`), values whose sum leaves the
+# i32 range only after several levels (2.0e8, 1.6e8), and two negative ones (-1.0, and
+# -70000.0, which the unsigned conversion turns into 0xFFFFFFFF and the signed one does
+# not). Each element of the array is one of these in a quarter of the draws, independently
+# of its neighbours, and a random float of 0 to 70000 otherwise.
+#
+# func_800DAE9C (the frame's update) reads the game mode (func_800A8184) and the main
+# player's presence (func_80090128) from stubs. Entries: mode 3 (running; the player drawn
+# present or not) and mode 4 (paused: no change). The level: 0xE and 0x1C (outside the
+# counted levels), 0xF, 0x11 (the hub-free level that is not counted), 0x1B and others.
+#
+# func_800DADEC takes the level as the original's int; outside 0xE..0x1B the original reads
+# beside the array and the port panics ("play time of a level outside the fourteen": unit
+# test, DEVIATIONS glitch candidate), so the oracle keeps the level inside.
+#
+# B-10: no function here has a float input, so the harness draws none of its special
+# values just above the smallest normal float; the times are state. A subnormal time is
+# not a state the game reaches (the update writes 1.0 or a sum of at least 1.0, the save
+# reader whole seconds, the reset zero).
+
+module = "bt_game_core::subsystems::progress"
+tu = "core2/1EB45C0.c"
+verification = "snapshot"
+callees = "tu"
+cases = 800
+
+[[layout]]
+# D_8012C7A0: the seconds played in levels 0xE to 0x1B.
+name = "PlayTimes"
+size = 56
+fields = [
+  { offset = 0x0, type = "f32[14]", name = "seconds", range = [0.0, 70000.0], special = [0.0, 0.999, 1.0, 65534.5, 65535.0, 65536.0, 2.0e8, 1.6e8, 3.0e9, -1.0, -70000.0] },
+]
+
+[[state]]
+name = "seconds"
+global = "D_8012C7A0"
+layout = "PlayTimes"
+
+[[state]]
+name = "level"
+global = "D_8012762C"
+type = "u8"
+range = [0.0, 32.0]
+special = [0, 0xD, 0xE, 0xF, 0x10, 0x11, 0x12, 0x1A, 0x1B, 0x1C, 0xFF]
+
+[[state]]
+name = "vi_frames"
+global = "D_8012C764"
+type = "i32"
+range = [0.0, 15.0]
+special = [0, 1, 2, 3, 15]
+
+[[function]]
+original = "func_800DACD0"
+rust = "PlayTime::reset"
+
+[[function]]
+original = "func_800DAD10"
+rust = "PlayTime::total"
+returns = "i32"
+traps = "float_to_int"
+notes = "The int += of each float: the running sum goes to a float, takes the level's time, and is truncated again."
+
+[[function]]
+original = "func_800DADEC"
+rust = "PlayTime::level_seconds"
+returns = "u16"
+traps = "float_to_int"
+inputs = [
+  { name = "level", type = "i32", range = [14.0, 27.0], special = [14, 15, 17, 26, 27] },
+]
+
+[[function]]
+original = "func_800DAFC4"
+rust = "PlayTime::SAVE_LEN"
+returns = "i32"
+
+[[function]]
+original = "func_800DAFCC"
+rust = "PlayTime::write_save"
+traps = "float_to_int"
+inputs = [
+  { name = "dst", type = "u8[28]", range = "any", special = [0, 0xFF] },
+]
+notes = "Big-endian halfwords of the unsigned conversion of each time; a conversion that stops leaves the levels before it written."
+
+[[function]]
+original = "func_800DB67C"
+rust = "PlayTime::read_save"
+inputs = [
+  { name = "data", type = "u8[64]", range = "any", special = [0, 0xFF] },
+  { name = "size", type = "u32", range = [0.0, 70.0], special = [0, 1, 2, 27, 28, 29, 30, 63, 64] },
+]
+notes = "Resets, then reads min(14, size / 2) halfwords (the buffer is longer than 28 bytes in every case)."
+
+[[function]]
+original = "func_800DAE9C"
+rust = "update_play_time"
+allow = ["func_800D9004"]
+stubs = [
+  { callee = "func_800A8184", returns = "i16", value = 3 },
+  { callee = "func_80090128", returns = "i32", value = "random_bool" },
+]
+notes = "Mode 3, the player present or not: the level's time grows by the frame's time (below one second it becomes 1.0, above 65535 it is capped)."
+
+[[function]]
+original = "func_800DAE9C"
+rust = "update_play_time (paused)"
+allow = ["func_800D9004"]
+stubs = [
+  { callee = "func_800A8184", returns = "i16", value = 4 },
+  { callee = "func_80090128", returns = "i32", value = "random_bool" },
+]
+notes = "Mode 4 (paused): nothing changes and the player is not asked."
