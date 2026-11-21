@@ -1,0 +1,450 @@
+# Harness specification for bt_game_core::actors::framework::props, the
+# overlay gspropctrl (overlays/gs/propctrl.c; docs/VERIFICATION.md §4).
+#
+# Rest part A of the overlays (`props_overlays_a`, wave 4a): the accessors of
+# the placed node props, gspropctrl_entrypoint_0 to _8 and _10 to _13
+# (entrypoint_9, the position widened to words, is compared in props.toml).
+# The functions read single fields of a node prop (0x14 bytes); each entry has
+# a layout that declares every field of the node with random values and
+# special values for the fields the function reads, so that a read of a
+# neighbouring field is a mismatch. The mapping of the entries to the Rust
+# items:
+#   _0 NodeProp::trigger, _1 NodeProp::position_and_radius,
+#   _2 NodeProp::kind, _3 NodeProp::parameter, _4 NodeProp::id,
+#   _5 NodeProp::set_parameter, _6 NodeProp::spline_control,
+#   _7 node_distance, _8 NodeProp::radius, _10 copy_short,
+#   _11 short_to_float, _12 NodeParameter::high, _13 NodeParameter::low.
+#
+# _7 reads the table D_80800140_gspropctrl (32 halfwords, ROM content): its
+# words are `rom` words of this file, read from the build by symbol; the
+# port's table is filled from them. Its index is drawn in 0 to 31; an index
+# outside the table reads beside it in the original and panics in the port
+# (a glitch candidate; the unit tests see the panic, the original has no
+# "end" to compare with). The function has no caller in the game.
+#
+# _13 has no return statement; the masked word stays in the result register
+# and is what the comparison reads ([E] of props/node.rs).
+#
+# _10 and _11 are the computations of func_800EE814 and func_800EE88C
+# (bt_core::math::vec3::copy_short, short_to_float), which carry the aliases.
+# They declare an int result and return nothing (as _9): only the two arrays
+# are compared.
+
+module = "bt_game_core::actors::framework::props"
+tu = "overlays/gs/propctrl.c"
+overlay = "gspropctrl"
+# The functions read single fields of a node prop and one table (R-6.5):
+# snapshot, confirmed.
+verification = "snapshot"
+callees = "function"
+cases = 400
+
+# ---- layouts ----
+
+# A node of which the trigger byte (+0x0A) is read.
+[[layout]]
+name = "NodeForTrigger"
+size = 0x14
+fields = [
+  { offset = 0x0, type = "i16", name = "x" },
+  { offset = 0x2, type = "i16", name = "y" },
+  { offset = 0x4, type = "i16", name = "z" },
+  { offset = 0x6, type = "u16", name = "shape" },
+  { offset = 0x8, type = "u16", name = "id" },
+  { offset = 0xA, type = "u8", name = "trigger", special = [0, 1, 127, 128, 255] },
+  { offset = 0xB, type = "u8", name = "reserved" },
+  { offset = 0xC, type = "u32", name = "parameter" },
+  { offset = 0x10, type = "u32", name = "links" },
+]
+
+# A node of which the position and the shape's radius are read.
+[[layout]]
+name = "NodeForPosition"
+size = 0x14
+fields = [
+  { offset = 0x0, type = "i16", name = "x", special = [0, -1, 32767, -32768] },
+  { offset = 0x2, type = "i16", name = "y", special = [0, -1, 32767, -32768] },
+  { offset = 0x4, type = "i16", name = "z", special = [0, -1, 32767, -32768] },
+  { offset = 0x6, type = "u16", name = "shape", special = [0, 127, 128, 65535] },
+  { offset = 0x8, type = "u16", name = "id" },
+  { offset = 0xA, type = "u8", name = "trigger" },
+  { offset = 0xB, type = "u8", name = "reserved" },
+  { offset = 0xC, type = "u32", name = "parameter" },
+  { offset = 0x10, type = "u32", name = "links" },
+]
+
+# A node of which the shape's kind (bits 6 to 1) is read.
+[[layout]]
+name = "NodeForKind"
+size = 0x14
+fields = [
+  { offset = 0x0, type = "i16", name = "x" },
+  { offset = 0x2, type = "i16", name = "y" },
+  { offset = 0x4, type = "i16", name = "z" },
+  { offset = 0x6, type = "u16", name = "shape", special = [0, 1, 2, 10, 12, 13, 126, 127, 128, 65535] },
+  { offset = 0x8, type = "u16", name = "id" },
+  { offset = 0xA, type = "u8", name = "trigger" },
+  { offset = 0xB, type = "u8", name = "reserved" },
+  { offset = 0xC, type = "u32", name = "parameter" },
+  { offset = 0x10, type = "u32", name = "links" },
+]
+
+# A node of which the parameter word (+0x0C) is read or written.
+[[layout]]
+name = "NodeForParameter"
+size = 0x14
+fields = [
+  { offset = 0x0, type = "i16", name = "x" },
+  { offset = 0x2, type = "i16", name = "y" },
+  { offset = 0x4, type = "i16", name = "z" },
+  { offset = 0x6, type = "u16", name = "shape" },
+  { offset = 0x8, type = "u16", name = "id" },
+  { offset = 0xA, type = "u8", name = "trigger" },
+  { offset = 0xB, type = "u8", name = "reserved" },
+  { offset = 0xC, type = "u32", name = "parameter", special = [0, 1, 8388607, 8388608, 4286578688, 2147483648, 2147483647, 4294967295] },
+  { offset = 0x10, type = "u32", name = "links" },
+]
+
+# A node of which the id (+0x08) is read.
+[[layout]]
+name = "NodeForId"
+size = 0x14
+fields = [
+  { offset = 0x0, type = "i16", name = "x" },
+  { offset = 0x2, type = "i16", name = "y" },
+  { offset = 0x4, type = "i16", name = "z" },
+  { offset = 0x6, type = "u16", name = "shape" },
+  { offset = 0x8, type = "u16", name = "id", special = [0, 1, 32767, 32768, 65535] },
+  { offset = 0xA, type = "u8", name = "trigger" },
+  { offset = 0xB, type = "u8", name = "reserved" },
+  { offset = 0xC, type = "u32", name = "parameter" },
+  { offset = 0x10, type = "u32", name = "links" },
+]
+
+# A node of which the links' bits 2 to 0 and the trigger's bits 4 and 3 are read.
+[[layout]]
+name = "NodeForSpline"
+size = 0x14
+fields = [
+  { offset = 0x0, type = "i16", name = "x" },
+  { offset = 0x2, type = "i16", name = "y" },
+  { offset = 0x4, type = "i16", name = "z" },
+  { offset = 0x6, type = "u16", name = "shape" },
+  { offset = 0x8, type = "u16", name = "id" },
+  { offset = 0xA, type = "u8", name = "trigger", special = [0, 7, 8, 16, 24, 32, 231, 255] },
+  { offset = 0xB, type = "u8", name = "reserved" },
+  { offset = 0xC, type = "u32", name = "parameter" },
+  { offset = 0x10, type = "u32", name = "links", special = [0, 5, 7, 8, 4294967288, 4294967295] },
+]
+
+# A node of which the shape's radius (bits 15 to 7) is read.
+[[layout]]
+name = "NodeForRadius"
+size = 0x14
+fields = [
+  { offset = 0x0, type = "i16", name = "x" },
+  { offset = 0x2, type = "i16", name = "y" },
+  { offset = 0x4, type = "i16", name = "z" },
+  { offset = 0x6, type = "u16", name = "shape", special = [0, 127, 128, 32768, 65535] },
+  { offset = 0x8, type = "u16", name = "id" },
+  { offset = 0xA, type = "u8", name = "trigger" },
+  { offset = 0xB, type = "u8", name = "reserved" },
+  { offset = 0xC, type = "u32", name = "parameter" },
+  { offset = 0x10, type = "u32", name = "links" },
+]
+
+# ---- the table of gspropctrl_entrypoint_7 (32 halfwords, ROM content) ----
+
+[[rom]]
+name = "distance_0"
+global = "D_80800140_gspropctrl+0"
+type = "i16"
+
+[[rom]]
+name = "distance_1"
+global = "D_80800140_gspropctrl+2"
+type = "i16"
+
+[[rom]]
+name = "distance_2"
+global = "D_80800140_gspropctrl+4"
+type = "i16"
+
+[[rom]]
+name = "distance_3"
+global = "D_80800140_gspropctrl+6"
+type = "i16"
+
+[[rom]]
+name = "distance_4"
+global = "D_80800140_gspropctrl+8"
+type = "i16"
+
+[[rom]]
+name = "distance_5"
+global = "D_80800140_gspropctrl+10"
+type = "i16"
+
+[[rom]]
+name = "distance_6"
+global = "D_80800140_gspropctrl+12"
+type = "i16"
+
+[[rom]]
+name = "distance_7"
+global = "D_80800140_gspropctrl+14"
+type = "i16"
+
+[[rom]]
+name = "distance_8"
+global = "D_80800140_gspropctrl+16"
+type = "i16"
+
+[[rom]]
+name = "distance_9"
+global = "D_80800140_gspropctrl+18"
+type = "i16"
+
+[[rom]]
+name = "distance_10"
+global = "D_80800140_gspropctrl+20"
+type = "i16"
+
+[[rom]]
+name = "distance_11"
+global = "D_80800140_gspropctrl+22"
+type = "i16"
+
+[[rom]]
+name = "distance_12"
+global = "D_80800140_gspropctrl+24"
+type = "i16"
+
+[[rom]]
+name = "distance_13"
+global = "D_80800140_gspropctrl+26"
+type = "i16"
+
+[[rom]]
+name = "distance_14"
+global = "D_80800140_gspropctrl+28"
+type = "i16"
+
+[[rom]]
+name = "distance_15"
+global = "D_80800140_gspropctrl+30"
+type = "i16"
+
+[[rom]]
+name = "distance_16"
+global = "D_80800140_gspropctrl+32"
+type = "i16"
+
+[[rom]]
+name = "distance_17"
+global = "D_80800140_gspropctrl+34"
+type = "i16"
+
+[[rom]]
+name = "distance_18"
+global = "D_80800140_gspropctrl+36"
+type = "i16"
+
+[[rom]]
+name = "distance_19"
+global = "D_80800140_gspropctrl+38"
+type = "i16"
+
+[[rom]]
+name = "distance_20"
+global = "D_80800140_gspropctrl+40"
+type = "i16"
+
+[[rom]]
+name = "distance_21"
+global = "D_80800140_gspropctrl+42"
+type = "i16"
+
+[[rom]]
+name = "distance_22"
+global = "D_80800140_gspropctrl+44"
+type = "i16"
+
+[[rom]]
+name = "distance_23"
+global = "D_80800140_gspropctrl+46"
+type = "i16"
+
+[[rom]]
+name = "distance_24"
+global = "D_80800140_gspropctrl+48"
+type = "i16"
+
+[[rom]]
+name = "distance_25"
+global = "D_80800140_gspropctrl+50"
+type = "i16"
+
+[[rom]]
+name = "distance_26"
+global = "D_80800140_gspropctrl+52"
+type = "i16"
+
+[[rom]]
+name = "distance_27"
+global = "D_80800140_gspropctrl+54"
+type = "i16"
+
+[[rom]]
+name = "distance_28"
+global = "D_80800140_gspropctrl+56"
+type = "i16"
+
+[[rom]]
+name = "distance_29"
+global = "D_80800140_gspropctrl+58"
+type = "i16"
+
+[[rom]]
+name = "distance_30"
+global = "D_80800140_gspropctrl+60"
+type = "i16"
+
+[[rom]]
+name = "distance_31"
+global = "D_80800140_gspropctrl+62"
+type = "i16"
+
+# ---- overlays/gs/propctrl.c ----
+
+# The trigger byte.
+
+[[function]]
+original = "gspropctrl_entrypoint_0"
+rust = "NodeProp::trigger"
+returns = "i32"
+inputs = [
+  { name = "prop", type = "NodeForTrigger*" },
+]
+
+# The position widened to three words (written through the second
+# argument), and the radius.
+
+[[function]]
+original = "gspropctrl_entrypoint_1"
+rust = "NodeProp::position_and_radius"
+returns = "u32"
+inputs = [
+  { name = "prop", type = "NodeForPosition*" },
+  { name = "out", type = "i32[3]", special = [0, 1, -1, 2147483647, -2147483648] },
+]
+
+# The kind: the word at +4 shifted left by 25 and right by 26.
+
+[[function]]
+original = "gspropctrl_entrypoint_2"
+rust = "NodeProp::kind"
+returns = "i32"
+inputs = [
+  { name = "prop", type = "NodeForKind*" },
+]
+
+# The parameter word.
+
+[[function]]
+original = "gspropctrl_entrypoint_3"
+rust = "NodeProp::parameter"
+returns = "i32"
+inputs = [
+  { name = "prop", type = "NodeForParameter*" },
+]
+
+# The id.
+
+[[function]]
+original = "gspropctrl_entrypoint_4"
+rust = "NodeProp::id"
+returns = "i32"
+inputs = [
+  { name = "prop", type = "NodeForId*" },
+]
+
+# Stores the parameter word; the node's bytes are compared afterwards.
+
+[[function]]
+original = "gspropctrl_entrypoint_5"
+rust = "NodeProp::set_parameter"
+inputs = [
+  { name = "prop", type = "NodeForParameter*" },
+  { name = "value", type = "u32", range = "any", special = [0, 1, 0x7FFFFF, 0x800000, 0x80000000, 0xFFFFFFFF] },
+]
+
+# The links' bits 2 to 0 times four plus the trigger's bits 4 and 3.
+
+[[function]]
+original = "gspropctrl_entrypoint_6"
+rust = "NodeProp::spline_control"
+returns = "i32"
+inputs = [
+  { name = "prop", type = "NodeForSpline*" },
+]
+
+# The table entry, sign-extended. The index stays inside the table.
+
+[[function]]
+original = "gspropctrl_entrypoint_7"
+rust = "node_distance"
+returns = "i32"
+inputs = [
+  { name = "index", type = "i32", range = [0.0, 31.0], special = [0, 1, 30, 31] },
+]
+
+# The radius.
+
+[[function]]
+original = "gspropctrl_entrypoint_8"
+rust = "NodeProp::radius"
+returns = "i32"
+inputs = [
+  { name = "prop", type = "NodeForRadius*" },
+]
+
+# Copies three halfwords.
+
+[[function]]
+original = "gspropctrl_entrypoint_10"
+rust = "copy_short"
+inputs = [
+  { name = "src", type = "i16[3]", special = [0, 1, -1, 32767, -32768] },
+  { name = "dst", type = "i16[3]", special = [0, 1, -1, 32767, -32768] },
+]
+
+# Converts three halfwords to floats.
+
+[[function]]
+original = "gspropctrl_entrypoint_11"
+rust = "short_to_float"
+inputs = [
+  { name = "src", type = "i16[3]", special = [0, 1, -1, 32767, -32768] },
+  { name = "dst", type = "f32[3]", range = [-100000.0, 100000.0], special = [0.0, 1.0, -1.0] },
+]
+
+# The parameter's high nine bits.
+
+[[function]]
+original = "gspropctrl_entrypoint_12"
+rust = "NodeParameter::high"
+returns = "i32"
+inputs = [
+  { name = "prop", type = "NodeForParameter*" },
+]
+
+# The parameter's low 23 bits (left in the result register).
+
+[[function]]
+original = "gspropctrl_entrypoint_13"
+rust = "NodeParameter::low"
+returns = "i32"
+inputs = [
+  { name = "prop", type = "NodeForParameter*" },
+]

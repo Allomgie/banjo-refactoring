@@ -18613,10 +18613,9 @@ summary = "Accessors for placed prop records (the 0x14-byte node props in the cu
 confidence = "high"
 evidence = "Callers: core2/1EAEB40 (trigger dispatch: 2/3/4/5), 1EA78C0 (0/1), 1EE1510 (9), 1E68670/1E71B00 (11) and ~40 overlays (ch, nc, su, ba, gl/spline, gc/goto, pl/camera) mostly for entrypoint_11 (position as f32) and 12/13 (parameter fields)."
 merge_with = ["overlays/gs/proplookup.c", "overlays/gs/propsDll.c", "overlays/gs/propmarker.c", "core2/1EC2FD0.c"]
-rust_notes = "Decode the prop once into `struct NodeProp { pos: [i16;3], radius: u16, ctrl: u8, param_hi: u16, param_lo: u32, .. }`; the 14 accessors become fields. entrypoint_13 is K&R without return (value = word & 0x7FFFFF)."
+rust_notes = "All 14 entry points are ported. Entries 0 to 6, 8, 12 and 13 are methods of `NodeProp` and `NodeParameter` (`props/node.rs`); entry 7 is `props::node::node_distance` over `PropTables::distances` (no caller in the game); entries 9, 10 and 11 are `bt_core::math::vec3::short_to_int`, `copy_short` and `short_to_float`, which carry the aliases. Entry 13 has no return statement: the masked word stays in the result register and the port returns it. Compared in `props.toml` (entry 9) and `props_overlays_a.toml` (the others)."
 asm_only = []
-open_questions = "Q-1 (cube props in framework vs world::spatial) applies; this follows the current core mapping of core2/1EC2FD0."
-status = "in_progress"
+status = "ported"
 verification = "snapshot"
 
 [[tu.target]]

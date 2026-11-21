@@ -196,6 +196,7 @@ pub fn copy(dst: &mut Vec3, src: &Vec3) {
 /// Copies a vector of `i16`.
 #[doc(alias = "func_800EE814")]
 #[doc(alias = "ml_vec3s_copy")]
+#[doc(alias = "gspropctrl_entrypoint_10")]
 pub fn copy_short(dst: &mut ShortVec3, src: &ShortVec3) {
     dst.x = src.x;
     dst.y = src.y;
@@ -287,6 +288,7 @@ pub fn int_to_float(dst: &mut Vec3, src: &IntVec3) {
 /// Converts a vector of `i16` to `f32`.
 #[doc(alias = "func_800EE88C")]
 #[doc(alias = "ml_vec3s_to_vec3f")]
+#[doc(alias = "gspropctrl_entrypoint_11")]
 pub fn short_to_float(dst: &mut Vec3, src: &ShortVec3) {
     dst.x = f32::from(src.x);
     dst.y = f32::from(src.y);

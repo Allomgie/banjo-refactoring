@@ -342,3 +342,114 @@ survivor's fix) is the final result; its ticket and counts are in the final answ
 | `node_at`: no panic for a range with a count and no start (na-expect-gone) | caught-unit | the narrowed domain (\[A\]): the oracle does not draw it, the unit test does |
 | `free_cube_props`: the two ranges swapped (fc-ranges-swapped) | timeout | caught as a loop: the original's walk over a garbage range does not end in the mutant |
 | `free_ranges`: nodes freed before props (fr-order) | expected-equivalent | the two arrays are separate; the heap log's order is the adapter's |
+
+## Rest part A of the overlays, `props_overlays_a` (wave 4a, worker w9)
+
+The accessors of `overlays/gs/propctrl.c`: 13 functions (`gspropctrl_entrypoint_0`
+to `_8` and `_10` to `_13`; `_9` was step K0-g2's). Specification
+`verification/specs/bt_game_core/actors/framework/props_overlays_a.toml` (overlay
+`gspropctrl`, `callees = "function"`, no callee beyond the TU), adapter
+`port_tests/src/actors_framework_props_overlays_a.rs`, oracle test
+`port_tests/tests/actors_framework_props_overlays_a.rs`. Verification kind
+`snapshot`, confirmed (R-6.5): the functions read single fields of a node prop and
+one table. Oracle runs until green: 1 (green at the first run). Gate runs: 1 port
+gate, 1 runner gate (fmt, clippy, the oracle test), 1 `gate_full`.
+
+| Original | Rust | File | Cases | Mismatches |
+|---|---|---|---|---|
+| `gspropctrl_entrypoint_0` | `NodeProp::trigger` | `props/node.rs` | 400 | 0 |
+| `gspropctrl_entrypoint_1` | `NodeProp::position_and_radius` | same | 405 | 0 |
+| `gspropctrl_entrypoint_2` | `NodeProp::kind` | same | 400 | 0 |
+| `gspropctrl_entrypoint_3` | `NodeProp::parameter` | same | 400 | 0 |
+| `gspropctrl_entrypoint_4` | `NodeProp::id` | same | 400 | 0 |
+| `gspropctrl_entrypoint_5` | `NodeProp::set_parameter` | same | 406 | 0 |
+| `gspropctrl_entrypoint_6` | `NodeProp::spline_control` | same | 400 | 0 |
+| `gspropctrl_entrypoint_7` | `props::node::node_distance` | same | 404 | 0 |
+| `gspropctrl_entrypoint_8` | `NodeProp::radius` | same | 400 | 0 |
+| `gspropctrl_entrypoint_10` | `bt_core::math::vec3::copy_short` (alias) | `vec3.rs` | 425 | 0 |
+| `gspropctrl_entrypoint_11` | `bt_core::math::vec3::short_to_float` (alias) | `vec3.rs` | 445 | 0 |
+| `gspropctrl_entrypoint_12` | `NodeParameter::high` | `props/node.rs` | 400 | 0 |
+| `gspropctrl_entrypoint_13` | `NodeParameter::low` | same | 400 | 0 |
+
+### Cases, traps and mismatches by function
+
+Every entry has a layout of the whole node (0x14 bytes, all nine fields declared with
+random values) and special values for the fields the function reads; the other fields
+are random, so a read of a neighbouring field is a mismatch.
+
+| Function | Cases drawn | Traps | Mismatches found |
+|---|---|---|---|
+| `_0` | trigger byte 0, 1, 0x7F, 0x80, 0xFF and random | none | none |
+| `_1` | positions at 0, -1, 32767, -32768 and random; shape 0, 0x7F, 0x80, 0xFFFF; the output words at the ends | none | none |
+| `_2` | shape 0, 1, 2, 0x0A, 0x0C, 0x0D, 0x7E, 0x7F, 0x80, 0xFFFF (the kind's bit edges and the special kinds 6 to 12) | none | none |
+| `_3`, `_12`, `_13` | parameter 0, 1, 0x7FFFFF, 0x800000, 0xFF800000, 0x80000000, 0x7FFFFFFF, 0xFFFFFFFF | none | none (`_13`'s result register is compared and equals the masked word) |
+| `_4` | id 0, 1, 0x7FFF, 0x8000, 0xFFFF | none | none |
+| `_5` | the same parameters, and the stored value 0, 1, 0x7FFFFF, 0x800000, 0x80000000, 0xFFFFFFFF; the node's bytes are compared afterwards | none | none |
+| `_6` | links 0, 5, 7, 8, 0xFFFFFFF8, 0xFFFFFFFF; trigger 0, 7, 8, 0x10, 0x18, 0x20, 0xE7, 0xFF | none | none |
+| `_7` | index 0, 1, 30, 31 and random in 0 to 31; the table from the build (32 `rom` words) | none | none |
+| `_8` | shape 0, 0x7F, 0x80, 0x8000, 0xFFFF | none | none |
+| `_10`, `_11` | halfwords at 0, 1, -1, 32767, -32768 and random; the float output between -100000 and 100000 and its specials | none | none |
+
+### Deviations from the plan
+
+| Plan id | What was done instead | Why | Evidence |
+|---|---|---|---|
+| F103 `copy_position` (preferred) | no new function: `gspropctrl_entrypoint_10` is an alias of `bt_core::math::vec3::copy_short` | the same three-halfword copy exists in `bt_core` (PORTING_GUIDE 6.7, as F102 does for `_9` and `_11`) | the oracle compares `copy_short` with the original, 0 mismatches |
+| F102 (`short_to_float` gets the alias) | as the plan: the alias `gspropctrl_entrypoint_11` is on `short_to_float` | -- | -- |
+| §6 / F101: `node_distance` in `tables.rs` | `node_distance` is in `props/node.rs` (not re-exported in `props.rs`) | the part B of the overlays (worker w7) extends `tables.rs` and `props.rs` at the same time; one file apiece avoids a merge conflict | none beyond the cut |
+| C79 (the original reads past the table, the port panics) | as the plan, also for a negative index | -- | the unit tests |
+
+### C lookups
+
+| Function | Kind | What the C showed that the plan did not say |
+|---|---|---|
+| the whole TU (104 lines) | read in full for the bodies | `_2` and `_6` take their bits from words, not bytes: `_2` shifts the word at +4 (z and shape) left by 25 and right by 26 (the shape's bits 6 to 1); `_6` takes the word at +8 (id, trigger, reserved), left by 19 and right by 30: bits 12 and 11, the trigger's bits 4 and 3; added to the links' bits 2 to 0 times four |
+| `_12`, `_13` | plan unclear | `_12` masks with 0xFFFFFFFF in an unsigned context (a logical shift: 0 to 0x1FF); `_13` has no `return`, the masked word is left in `$v0` (the oracle compares it and it agrees) |
+| `_10`, `_11` | plan unclear | both are declared `s32` and have no `return`: nothing is compared but the two arrays |
+
+### Glitch candidates and narrowed domains
+
+| Where | Panic message | DEVIATIONS row |
+|---|---|---|
+| `node_distance` with an index outside the 32 entries | `the node distance index lies inside the table` | the row in `integration/deviations.md` (no caller in the game: latent) |
+
+Narrowed domains: the index of `_7` is drawn in 0 to 31 (the table; outside it the
+original reads beside the block and the port panics).
+
+### Assumptions and limits of the oracle
+
+- **\[A\]** The sign extension of `node_distance`'s table entries is not visible to the
+  oracle: every entry of `D_80800140_gspropctrl` is between 0 and 0x251C. The unit test
+  `a_distance_is_the_table_entry_sign_extended` checks it with a negative entry.
+- **\[A\]** The `special` values of a layout's fields are mixed into the random cases and
+  not combined as a product (a function with only layout specials shows 400 cases); the
+  mutation check shows the bit edges are reached.
+- `_9` (K0-g2's) stays in `props.toml`; this specification has no entry for it.
+
+### Bridge methods this part replaces
+
+None. No `PendingFramework` method has a counterpart among the accessors.
+
+### Changes to code on main
+
+- `bt_core::math::vec3`: the aliases `gspropctrl_entrypoint_10` on `copy_short` and
+  `gspropctrl_entrypoint_11` on `short_to_float` (documentation only).
+- `props/node.rs`: the methods `trigger`, `position_and_radius`, `kind`, `parameter`,
+  `id`, `set_parameter`, `spline_control`, `radius` of `NodeProp`, `node_distance`, the aliases
+  of `NodeParameter::high` and `low`, and unit tests; the module document says so.
+- `port_tests/src/lib.rs` in the runner: the line `pub mod actors_framework_props_overlays_a;`
+  (also in `integration/lib_rs.txt`; the adapter exposes `SPEC` and `candidate`, no helper
+  modules).
+
+### Mutation check
+
+Ticket `w9-0001` (58 mutants over `props/node.rs` and `vec3.rs`'s `copy_short` and
+`short_to_float`): 55 caught, 1 survived, 2 caught-unit. In the final round the
+out-of-unit mutant (47) was dropped; the final job (`w9-0002`, `--only` 24 and 32) shows 24
+as expected-equivalent and 32 as caught-unit (a unit test, not the oracle: see below).
+
+| Mutant | Verdict | Judgement |
+|---|---|---|
+| spline control: `\|` instead of `+` (24) | survived | equivalent: the links' part times four has its two low bits clear and the trigger's part is 0 to 3 |
+| distance zero-extended (32) | caught-unit | equivalent for the oracle: the table has no negative entry (\[A\] above); the unit test sees it |
+| zone kind one bit (47, `NodeLinks::zone_kind`) | caught-unit | not a function of this unit (the zone bounds read it); dropped from the final job file |

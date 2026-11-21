@@ -11,6 +11,22 @@
 //! ([`NodeProp::from_bytes`], [`NodeProp::to_bytes`]: the only place with the
 //! node's offsets, R-4.8). The other views and lookups are the unit's rest.
 //!
+//! **The rest, part A of the overlays (`props_overlays_a`), ports** the
+//! accessors of `gs/propctrl.c` (`gspropctrl_entrypoint_0` to `_8`, `_12` and
+//! `_13`) as methods of [`NodeProp`] and [`NodeParameter`], and the table
+//! lookup [`node_distance`] (`_7`, no caller in the game). Entries 9, 10 and
+//! 11 are computations that `bt_core::math::vec3` already has
+//! (`short_to_int`, `copy_short`, `short_to_float`), which carry their
+//! aliases (F102; `_10` is also merged there, a deviation from F103's
+//! `copy_position`). The table `D_80800140_gspropctrl` is a field of
+//! [`PropTables`] (`distances`), loaded at start-up, and [`node_distance`] lives
+//! here, not in `tables.rs` as the plan's cut says, so that this part and the
+//! part B of the overlays do not both extend one file.
+//!
+//! - **\[E\]** `gspropctrl_entrypoint_13` declares an `int` result and has no
+//!   `return`: the masked word stays in the result register, which its
+//!   callers read, so the port returns it.
+//!
 //! A node's packed words keep their bits (O3); a view reads or writes its bits
 //! and a setter keeps the others.
 //!
@@ -20,7 +36,8 @@
 //!   times 0.01, and 1.0 for 0. A 23-bit number is exact in `f32`, so the
 //!   conversion rounds nothing.
 
-use bt_core::math::vec3::ShortVec3;
+use super::tables::PropTables;
+use bt_core::math::vec3::{IntVec3, ShortVec3, short_to_int};
 
 /// A node prop: its element in the array of node props (the original holds a
 /// pointer, which stays valid when the array moves).
@@ -89,12 +106,16 @@ pub struct NodeParameter(pub u32);
 impl NodeParameter {
     /// Bits 31 to 23: the high part (the yaw of a spawn, the height of a
     /// zone's volume).
+    #[doc(alias = "gspropctrl_entrypoint_12")]
     pub fn high(self) -> u32 {
         self.0 >> 23
     }
 
     /// Bits 22 to 0: the low part (the scale of a node; the open ends of a
-    /// path).
+    /// path). The original (`gspropctrl_entrypoint_13`, a function without a
+    /// return statement) leaves exactly this masked word in the result
+    /// register, and its callers read it from there.
+    #[doc(alias = "gspropctrl_entrypoint_13")]
     pub fn low(self) -> u32 {
         self.0 & 0x7F_FFFF
     }
@@ -243,6 +264,61 @@ impl NodeProp {
         bytes
     }
 
+    /// The node's trigger byte (+0x0A).
+    #[doc(alias = "gspropctrl_entrypoint_0")]
+    pub fn trigger(&self) -> u8 {
+        self.trigger
+    }
+
+    /// The node's position widened to whole words, and its radius (the
+    /// original writes the position through an output pointer and returns the
+    /// radius; nothing can stop between the stores, X12).
+    #[doc(alias = "gspropctrl_entrypoint_1")]
+    pub fn position_and_radius(&self) -> (IntVec3, u32) {
+        let mut position = IntVec3::default();
+        short_to_int(&mut position, &self.position);
+        (position, self.radius())
+    }
+
+    /// The node's kind: six bits of its shape.
+    #[doc(alias = "gspropctrl_entrypoint_2")]
+    pub fn kind(&self) -> NodeKind {
+        self.shape.kind()
+    }
+
+    /// The node's parameter word (+0x0C), as it is stored.
+    #[doc(alias = "gspropctrl_entrypoint_3")]
+    pub fn parameter(&self) -> u32 {
+        self.parameter.0
+    }
+
+    /// The node's id (+0x08): the actor id of a spawn node, a selector for
+    /// other nodes.
+    #[doc(alias = "gspropctrl_entrypoint_4")]
+    pub fn id(&self) -> u16 {
+        self.id
+    }
+
+    /// Stores the node's parameter word (+0x0C) as it comes.
+    #[doc(alias = "gspropctrl_entrypoint_5")]
+    pub fn set_parameter(&mut self, value: u32) {
+        self.parameter = NodeParameter(value);
+    }
+
+    /// The control of a spline path (0 to 31): the links' bits 2 to 0 times
+    /// four, plus the trigger's bits 4 and 3 (the original reads them from the
+    /// word at +0x08, bits 12 and 11).
+    #[doc(alias = "gspropctrl_entrypoint_6")]
+    pub fn spline_control(&self) -> u32 {
+        self.links.path_control() * 4 + u32::from((self.trigger >> 3) & 3)
+    }
+
+    /// The node's radius: bits 15 to 7 of its shape.
+    #[doc(alias = "gspropctrl_entrypoint_8")]
+    pub fn radius(&self) -> u32 {
+        self.shape.radius()
+    }
+
     /// The scale of the actor the node spawns: the parameter's low part over
     /// a hundred, 1.0 where it is 0.
     #[doc(alias = "gspropmarker_entrypoint_3")]
@@ -250,6 +326,23 @@ impl NodeProp {
         let low = self.parameter.low();
         if low != 0 { low as f32 * 0.01 } else { 1.0 }
     }
+}
+
+/// The draw distance of a node prop's type from the table of 32 distances
+/// (`gspropctrl_entrypoint_7`), sign-extended. No caller in the game.
+///
+/// # Panics
+///
+/// With "the node distance index lies inside the table" if the index is
+/// negative or past the table: the original reads beside its table (a glitch
+/// candidate).
+#[doc(alias = "gspropctrl_entrypoint_7")]
+pub fn node_distance(tables: &PropTables, index: i32) -> i32 {
+    let distance = usize::try_from(index)
+        .ok()
+        .and_then(|index| tables.distances.get(index))
+        .expect("the node distance index lies inside the table");
+    i32::from(*distance)
 }
 
 #[cfg(test)]
@@ -394,5 +487,81 @@ mod tests {
         assert_eq!(scale(100), 100.0 * 0.01);
         assert_eq!(scale(0x7F_FFFF), 8_388_607.0 * 0.01);
         assert_eq!(scale(0xFFFF_FFFF), 8_388_607.0 * 0.01);
+    }
+
+    #[test]
+    fn the_accessors_read_the_fields_they_name() {
+        let node = NodeProp {
+            position: ShortVec3::new(-5, 6, 32767),
+            shape: NodeShape(0x1FF << 7 | 9 << 1 | 1),
+            id: 0xBEEF,
+            trigger: 0b0001_1000,
+            reserved: 0xFF,
+            parameter: NodeParameter(0xDEAD_BEEF),
+            links: NodeLinks(0xFFFF_FFFD),
+        };
+        assert_eq!(node.trigger(), 0x18);
+        assert_eq!(node.kind(), NodeKind(9));
+        assert_eq!(node.parameter(), 0xDEAD_BEEF);
+        assert_eq!(node.id(), 0xBEEF);
+        assert_eq!(node.radius(), 0x1FF);
+        assert_eq!(node.parameter.high(), 0x1BD);
+        assert_eq!(node.parameter.low(), 0x2D_BEEF);
+        let (position, radius) = node.position_and_radius();
+        assert_eq!((position.x, position.y, position.z), (-5, 6, 32767));
+        assert_eq!(radius, 0x1FF);
+    }
+
+    #[test]
+    fn the_spline_control_joins_two_fields() {
+        let control = |links: u32, trigger: u8| {
+            NodeProp {
+                links: NodeLinks(links),
+                trigger,
+                ..NodeProp::default()
+            }
+            .spline_control()
+        };
+        assert_eq!(control(0, 0), 0);
+        assert_eq!(control(7, 0), 28);
+        assert_eq!(control(0, 0x18), 3);
+        assert_eq!(control(0xFFFF_FFFF, 0xFF), 31);
+        assert_eq!(control(!7u32, !0x18u8), 0);
+        assert_eq!(control(5, 0x08), 21);
+    }
+
+    #[test]
+    fn the_parameter_is_stored_as_it_comes() {
+        let mut node = NodeProp::default();
+        node.set_parameter(0x8000_0001);
+        assert_eq!(node.parameter(), 0x8000_0001);
+        assert_eq!(node.to_bytes()[0xC..0x10], [0x80, 0, 0, 1]);
+    }
+
+    #[test]
+    fn a_distance_is_the_table_entry_sign_extended() {
+        let tables = PropTables {
+            distances: vec![0, 0x32, -2],
+            ..PropTables::default()
+        };
+        assert_eq!(node_distance(&tables, 0), 0);
+        assert_eq!(node_distance(&tables, 1), 0x32);
+        assert_eq!(node_distance(&tables, 2), -2);
+    }
+
+    #[test]
+    #[should_panic(expected = "the node distance index lies inside the table")]
+    fn an_index_past_the_table_panics() {
+        node_distance(&PropTables::default(), 0);
+    }
+
+    #[test]
+    #[should_panic(expected = "the node distance index lies inside the table")]
+    fn a_negative_index_panics() {
+        let tables = PropTables {
+            distances: vec![1],
+            ..PropTables::default()
+        };
+        node_distance(&tables, -1);
     }
 }
