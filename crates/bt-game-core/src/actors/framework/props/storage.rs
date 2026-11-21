@@ -15,8 +15,27 @@
 //! the original, the function is here because the unit's callers need it),
 //! and the cube-level functions that reach a cube's ranges through
 //! [`SpatialWorld`] ([`new_marker_prop`], [`new_plain_prop`], [`new_node`],
-//! [`remove_prop`], [`remove_node`]). The rest of the unit is the second
-//! part's.
+//! [`remove_prop`], [`remove_node`]). **The rest, part B (`props_core_b`), adds**
+//! the second half of `core2/1EC2FD0.c`: the node at an index of a cube
+//! ([`CubeProps::node_at`], `func_800E9BF4`), the cube's node props
+//! ([`CubeProps::nodes_in_range`], `func_800E9D68` and `func_800E9D90`: the
+//! begin and the end of the range are one iterator), the counts
+//! ([`node_count`], [`prop_count`], [`plain_node_count`]: `func_800E9DC4`,
+//! `func_800E9DCC`, `func_800E9DD4`), the release of a cube's props
+//! ([`free_cube_props`], `func_800E9C44`), the clearing of a cube
+//! ([`reset_cube`], `func_800E9E4C`) and the removal of a node by its
+//! placement number ([`remove_node_by_placement`], `func_800E9EE8`).
+//!
+//! - **\[E\]** `func_800E9DF8` (the defragmentation of both arrays, and the
+//!   re-pointing of the cubes when the cube props moved) has no port: the
+//!   heap's defragmentation is not observable by the port (PORTING_GUIDE
+//!   6.6, D-20), and the re-pointing falls under X10. No other function of the
+//!   original reads the raw storage, so nothing can tell the difference.
+//! - **\[E\]** `func_800E9E4C` takes a second parameter that it does not read;
+//!   the port has none.
+//! - **\[E\]** `func_800E9E4C` clears the two ranges (`func_800B4290`, the
+//!   prop range first) and does not free their elements; it is the cube's
+//!   reset when the whole arrays are gone, `func_800E9C44` the one that frees.
 //!
 //! - **X10 (D-20).** The original compares the array's address before and
 //!   after an insertion or a removal; if the heap moved the block it
@@ -303,6 +322,35 @@ impl CubeProps {
         was_model
     }
 
+    /// Frees the markers of a range's marker props, then gives the prop range
+    /// and the node range back to their arrays and empties both handles (the
+    /// body of `func_800E9C44`; the cube's count of plain nodes is the
+    /// caller's). A range without a start has nothing to free.
+    ///
+    /// # Panics
+    ///
+    /// If an array does not exist, or a marker's prop names no marker.
+    fn free_ranges(
+        &mut self,
+        markers: &mut Markers,
+        props_range: &mut PropRange,
+        nodes_range: &mut PropRange,
+    ) {
+        for prop in self.in_range(*props_range) {
+            let value = self.prop(prop);
+            if value.flags.is_marker() {
+                let marker = value
+                    .marker()
+                    .expect("a marker's prop names its marker (the original frees it)");
+                markers.release(marker);
+            }
+        }
+        let props = self.props.as_mut().expect("the cube prop array exists");
+        let _cut_off = props.free_handle(props_range);
+        let nodes = self.nodes.as_mut().expect("the node prop array exists");
+        let _cut_off = nodes.free_handle(nodes_range);
+    }
+
     /// Writes each marker's prop again for the props of a range that are a
     /// marker's: the marker the prop names points back at the prop. Does
     /// nothing for a range without props.
@@ -345,6 +393,50 @@ impl CubeProps {
             (i32::from(range.start), i32::from(range.count))
         };
         (0..count).map(move |k| CubePropRef((start + k) as u16))
+    }
+
+    /// The node props of a cube's range, in ascending order: the elements from
+    /// the range's start, as many as its count; none for the empty handle
+    /// (start 0). The first is `func_800E9D68`'s result (the array's pointer
+    /// and the range's start), and the iterator ends where `func_800E9D90`
+    /// points (the same address plus the count times the node's size).
+    ///
+    /// # Panics
+    ///
+    /// If the array of node props does not exist.
+    #[doc(alias = "func_800E9D68")]
+    #[doc(alias = "func_800E9D90")]
+    pub fn nodes_in_range(&self, range: PropRange) -> impl Iterator<Item = NodePropRef> + use<> {
+        assert!(self.nodes.is_some(), "the node prop array exists");
+        let (start, count) = if range.start == 0 {
+            (0, 0)
+        } else {
+            (i32::from(range.start), i32::from(range.count))
+        };
+        (0..count).map(move |k| NodePropRef((start + k) as u16))
+    }
+
+    /// The node prop at an index of a cube's range, or `None` for an index
+    /// below 0 or from the range's count on.
+    ///
+    /// # Panics
+    ///
+    /// For an index inside the range, if the array of node props does not
+    /// exist, or the range has a count but no start (the original then
+    /// answers an address that is no node's; the pool's functions never leave
+    /// such a range).
+    #[doc(alias = "func_800E9BF4")]
+    pub fn node_at(&self, range: PropRange, index: i32) -> Option<NodePropRef> {
+        if index < 0 || index >= i32::from(range.count) {
+            return None;
+        }
+        let pool = self.nodes.as_ref().expect("the node prop array exists");
+        let first = pool
+            .first_element(range)
+            .expect("a cube's range with nodes has a start (the original answers a stray address)");
+        Some(NodePropRef(
+            u16::try_from(first + index).expect("an element index of the pool"),
+        ))
     }
 }
 
@@ -449,6 +541,70 @@ pub fn remove_node<W: ActorWorld + SpatialWorld>(world: &mut W, cube: CubeRef, n
         .expect("the node prop array exists");
     let _cut_off = pool.remove_element(&mut range, index);
     *world.node_range_mut(cube) = range;
+}
+
+/// The count of node props in a cube's range (`func_800E9DC4`, the halfword
+/// at +2 of the cube, sign-extended).
+#[doc(alias = "func_800E9DC4")]
+pub fn node_count(range: PropRange) -> i32 {
+    i32::from(range.count)
+}
+
+/// The count of cube props in a cube's range (`func_800E9DCC`, the halfword
+/// at +6 of the cube, sign-extended).
+#[doc(alias = "func_800E9DCC")]
+pub fn prop_count(range: PropRange) -> i32 {
+    i32::from(range.count)
+}
+
+/// The count of plain node props of a cube (`func_800E9DD4`; one call of
+/// `func_800BE5C4`): the cube keeps its plain nodes first.
+#[doc(alias = "func_800E9DD4")]
+pub fn plain_node_count<W: SpatialWorld>(world: &mut W, cube: CubeRef) -> u8 {
+    *world.plain_node_count_mut(cube)
+}
+
+/// Releases a cube's props and nodes (the original's `func_800E9C44`): frees
+/// the marker of every prop of the cube that is a marker's, gives both ranges
+/// back to their arrays (the props first), and sets the cube's count of plain
+/// nodes to 0.
+///
+/// # Panics
+///
+/// If an array does not exist, or a marker's prop names no marker (the
+/// original frees through its first word).
+#[doc(alias = "func_800E9C44")]
+pub fn free_cube_props<W: ActorWorld + SpatialWorld>(world: &mut W, cube: CubeRef) {
+    let mut props_range = world.prop_range(cube);
+    let mut nodes_range = world.node_range(cube);
+    let Framework { markers, props, .. } = world.framework_mut();
+    props.free_ranges(markers, &mut props_range, &mut nodes_range);
+    *world.prop_range_mut(cube) = props_range;
+    *world.node_range_mut(cube) = nodes_range;
+    *world.plain_node_count_mut(cube) = 0;
+}
+
+/// Clears a cube's two ranges without freeing their elements, and its count
+/// of plain nodes (the original's `func_800E9E4C`, whose second parameter it
+/// does not read).
+#[doc(alias = "func_800E9E4C")]
+pub fn reset_cube<W: SpatialWorld>(world: &mut W, cube: CubeRef) {
+    world.prop_range_mut(cube).clear();
+    world.node_range_mut(cube).clear();
+    *world.plain_node_count_mut(cube) = 0;
+}
+
+/// Removes the node prop with a placement number from the cube it lies in
+/// (the original's `func_800E9EE8`); nothing if no node has the number.
+///
+/// # Panics
+///
+/// If the array of node props does not exist (for a node that is found).
+#[doc(alias = "func_800E9EE8")]
+pub fn remove_node_by_placement<W: ActorWorld + SpatialWorld>(world: &mut W, placement: u32) {
+    if let Some((node, cube)) = world.node_and_cube_by_placement(placement) {
+        remove_node(world, cube, node);
+    }
 }
 
 #[cfg(test)]
@@ -780,5 +936,130 @@ mod tests {
     #[should_panic(expected = "a cube prop reference names an element of the array")]
     fn a_prop_past_the_array_is_a_read_beside_the_block() {
         let _ = made().prop(CubePropRef(11));
+    }
+
+    #[test]
+    fn the_nodes_of_a_range_run_from_its_start() {
+        let props = made();
+        let refs = |start, count| {
+            props
+                .nodes_in_range(PropRange { start, count })
+                .map(|r| r.0)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(refs(1, 1), [1]);
+        assert_eq!(refs(4, 3), [4, 5, 6]);
+        assert_eq!(refs(0, 0), Vec::<u16>::new(), "the empty handle");
+        assert_eq!(refs(0, 5), Vec::<u16>::new(), "no start, no nodes");
+        assert_eq!(refs(7, 0), Vec::<u16>::new(), "no count, no nodes");
+        assert_eq!(refs(7, -1), Vec::<u16>::new(), "a negative count");
+    }
+
+    #[test]
+    #[should_panic(expected = "the node prop array exists")]
+    fn the_nodes_of_an_absent_array_are_a_read_through_null() {
+        let _ = CubeProps::default().nodes_in_range(PropRange { start: 1, count: 1 });
+    }
+
+    #[test]
+    fn a_node_at_an_index_is_none_outside_the_range() {
+        let props = made();
+        let range = PropRange { start: 3, count: 4 };
+        let at = |index| props.node_at(range, index).map(|n| n.0);
+        assert_eq!(at(-1), None);
+        assert_eq!(at(0), Some(3));
+        assert_eq!(at(3), Some(6));
+        assert_eq!(at(4), None, "the count itself is outside");
+        assert_eq!(at(i32::MIN), None);
+        assert_eq!(at(i32::MAX), None);
+        let empty = PropRange::default();
+        assert_eq!(props.node_at(empty, 0), None, "an empty range");
+        // Outside the range the array is not asked for.
+        assert_eq!(CubeProps::default().node_at(range, 4), None);
+    }
+
+    #[test]
+    #[should_panic(expected = "the node prop array exists")]
+    fn a_node_at_an_index_of_an_absent_array_is_a_read_through_null() {
+        let _ = CubeProps::default().node_at(PropRange { start: 1, count: 1 }, 0);
+    }
+
+    #[test]
+    #[should_panic(expected = "a cube's range with nodes has a start")]
+    fn a_node_of_a_range_without_a_start_is_a_stray_address() {
+        let _ = made().node_at(PropRange { start: 0, count: 2 }, 1);
+    }
+
+    #[test]
+    fn the_counts_are_the_ranges_halfwords_sign_extended() {
+        let range = PropRange {
+            start: 5,
+            count: -2,
+        };
+        assert_eq!((node_count(range), prop_count(range)), (-2, -2));
+        let range = PropRange {
+            start: 0,
+            count: i16::MAX,
+        };
+        assert_eq!(node_count(range), 32767);
+    }
+
+    #[test]
+    fn a_cube_gives_its_markers_and_both_ranges_back() {
+        let mut props = made();
+        let mut markers = Markers::default();
+        let mut props_range = PropRange::default();
+        let mut nodes_range = PropRange::default();
+        for n in 0..3u8 {
+            let prop = props.push_marker_prop(&mut markers, &mut props_range);
+            props.update_prop(prop, |p| {
+                p.set_marker(Some(MarkerId(10 + n)));
+                // The middle prop is a model's, not a marker's.
+                p.flags.set_is_marker(n != 1);
+            });
+            props.push_node(&mut nodes_range);
+        }
+        for id in 10..13 {
+            markers.used_mut()[1] |= 0x80 >> (id - 8);
+            markers.get_mut(MarkerId(id)).stamp.0 = 0xFFFF;
+        }
+        props.free_ranges(&mut markers, &mut props_range, &mut nodes_range);
+        assert_eq!(markers.get(MarkerId(10)).stamp.0, 1, "released");
+        assert_eq!(markers.get(MarkerId(11)).stamp.0, 0xFFFF, "not a marker's");
+        assert_eq!(markers.get(MarkerId(12)).stamp.0, 1, "released");
+        assert_eq!(markers.used()[1], 0x80 >> 3, "only the model's slot stays");
+        assert_eq!(
+            (props_range, nodes_range),
+            (PropRange::default(), PropRange::default())
+        );
+        assert_eq!(
+            (props.props.unwrap().capacity, props.nodes.unwrap().capacity),
+            (1, 1),
+            "the arrays gave their free tails back"
+        );
+    }
+
+    #[test]
+    fn a_cube_without_props_still_gives_its_nodes_back() {
+        let mut props = made();
+        let mut markers = Markers::default();
+        let mut nodes_range = PropRange::default();
+        props.push_node(&mut nodes_range);
+        let mut props_range = PropRange::default();
+        props.free_ranges(&mut markers, &mut props_range, &mut nodes_range);
+        assert_eq!(nodes_range, PropRange::default());
+        assert_eq!(props.nodes.unwrap().capacity, 1);
+        assert_eq!(markers, Markers::default());
+    }
+
+    #[test]
+    #[should_panic(expected = "a marker's prop names its marker (the original frees it)")]
+    fn a_marker_s_prop_without_a_marker_frees_through_null() {
+        let mut props = made();
+        let mut markers = Markers::default();
+        let mut props_range = PropRange::default();
+        let prop = props.push_marker_prop(&mut markers, &mut props_range);
+        props.update_prop(prop, |p| p.set_marker(None));
+        props.free_ranges(&mut markers, &mut props_range, &mut PropRange::default());
     }
 }
