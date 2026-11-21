@@ -240,9 +240,10 @@ mod tests {
     use crate::actors::framework::deferred::DeferredCalls;
     use crate::actors::framework::kind::{ActorInfo, AnimationTableRef, KindRef};
     use crate::actors::framework::markers::MarkerId;
-    use crate::actors::framework::props::{CubeProp, CubePropRef, NodePropRef};
+    use crate::actors::framework::props::{NodePropRef, PropRange};
     use crate::actors::framework::world::{
         ActorWorld, CubeRef, Framework, ManagerWorld, PendingFramework, PlayerWorld, ProgressWorld,
+        PropChange,
     };
     use crate::actors::player::PlayerSlot;
     use crate::subsystems::progress::GameFlag;
@@ -265,7 +266,8 @@ mod tests {
         lighting: ActorLighting,
         rng: bt_core::math::rng::Rng,
         info: ActorInfo<World>,
-        props: Vec<CubeProp>,
+        /// The range of the one cube's props.
+        range: PropRange,
         log: Vec<String>,
         /// Whether the session suppresses the population.
         suppressed: bool,
@@ -299,8 +301,11 @@ mod tests {
             };
             let marker = self.framework.markers.get_mut(MarkerId(0));
             marker.set_actor_index(index);
-            marker.prop = Some(CubePropRef(0));
-            self.props = vec![CubeProp::default()];
+            self.framework.props.init();
+            let Framework { markers, props, .. } = &mut self.framework;
+            let prop = props.push_marker_prop(markers, &mut self.range);
+            props.update_prop(prop, |entry| entry.set_marker(Some(MarkerId(0))));
+            markers.get_mut(MarkerId(0)).prop = Some(prop);
         }
 
         fn logged(&self) -> Vec<&str> {
@@ -357,14 +362,18 @@ mod tests {
             self.log.push(format!("props_with_id {id} {limit}"));
             Vec::new()
         }
-        fn prop_range(&self, _: CubeRef) -> crate::actors::framework::props::PropRange {
-            unreachable!("the population's tests make no cube prop")
+        fn prop_range(&self, _: CubeRef) -> PropRange {
+            self.range
         }
-        fn prop_range_mut(
-            &mut self,
-            _: CubeRef,
-        ) -> &mut crate::actors::framework::props::PropRange {
-            unreachable!("the population's tests make no cube prop")
+        fn prop_range_mut(&mut self, _: CubeRef) -> &mut PropRange {
+            &mut self.range
+        }
+        /// The marker's free: the removal of an actor.
+        fn prop_range_change(&mut self, _: CubeRef, change: PropChange) {
+            match change {
+                PropChange::Take(prop) => self.log.push(format!("free_marker {}", prop.0)),
+                PropChange::Push => unreachable!("no marker is made"),
+            }
         }
         logged!(
             init_zone_bounds,
@@ -612,14 +621,6 @@ mod tests {
 
     impl PendingFramework for World {
         logged_actor!(update_bounce, update_shadow);
-        fn new_cube_prop(&mut self, _: CubeRef) -> CubePropRef {
-            unreachable!("no marker is made")
-        }
-        /// The marker's free: the removal of an actor.
-        fn remove_cube_prop(&mut self, _: CubeRef, prop: CubePropRef) -> bool {
-            self.log.push(format!("free_marker {}", prop.0));
-            false
-        }
     }
 
     impl bt_render::animation::PoseBuffers for World {
@@ -828,7 +829,7 @@ mod tests {
             at(&log, "init_taxi_pack"),
             at(&log, "restore_map_state 3"),
             at(&log, "progress_flag 0x77"),
-            at(&log, "free_marker 0"),
+            at(&log, "free_marker 1"),
             at(&log, "finish_cube_setup"),
         ];
         assert!(key.windows(2).all(|w| w[0] < w[1]), "{key:?} in {log:?}");
@@ -926,7 +927,7 @@ mod tests {
         end_frame(&mut world);
         assert_eq!(
             world.logged(),
-            ["on_remove 0", "finish_source 7", "free_marker 0"]
+            ["on_remove 0", "finish_source 7", "free_marker 1"]
         );
     }
 
@@ -940,7 +941,7 @@ mod tests {
         world.add_actor();
         world.framework.mark_for_deletion(ActorIndex(0));
         end_frame(&mut world);
-        assert_eq!(world.logged(), ["on_remove 0", "free_marker 0"]);
+        assert_eq!(world.logged(), ["on_remove 0", "free_marker 1"]);
         assert_eq!(world.framework.actors.count(), 0);
         // Two calls: the sense, the hooks in order, then the removal.
         let mut world = World::new();
@@ -951,7 +952,7 @@ mod tests {
         world.clear_log();
         end_frame(&mut world);
         let mut expected: Vec<&str> = SENSE.to_vec();
-        expected.extend(["hook [1, 2]", "hook []", "on_remove 0", "free_marker 0"]);
+        expected.extend(["hook [1, 2]", "hook []", "on_remove 0", "free_marker 1"]);
         assert_eq!(world.logged(), expected);
         assert_eq!(world.queue.count, 0, "the flush empties the queue");
     }

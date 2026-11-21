@@ -988,6 +988,10 @@ stubs = [
   { callee = "func_800D8808", args = ["i32"] },
   { callee = "func_80105634", args = ["ptr"] },
   { callee = "func_800BDB9C", args = ["i32"], returns = "u32", value = "random" },
+  # Step bridge-B5: the port calls new_marker_prop and remove_prop where the original calls
+  # func_800E99E0 and func_800E9AC0; both stay stubs here (D-4a-11: the call site is compared, the
+  # pools' deep paths in props_core_a.toml) and the adapter answers the port's pool calls from
+  # them (reports/porting/bt_game_core/actors_framework_bridge_k1.md, section bridge-B5).
   { callee = "func_800E9AC0", args = ["u32", "ptr"], returns = "u32", value = "random_bool" },
   { callee = "func_80105438" },
   { callee = "func_80105C48" },

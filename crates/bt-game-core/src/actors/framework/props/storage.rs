@@ -70,7 +70,9 @@ use super::cube_prop::{CubeProp, CubePropRef};
 use super::node::{NodeParameter, NodeProp, NodePropRef, NodeShape};
 use super::tables::PropTables;
 use crate::actors::framework::markers::Markers;
-use crate::actors::framework::world::{ActorWorld, CubeRef, EngineWorld, Framework, SpatialWorld};
+use crate::actors::framework::world::{
+    ActorWorld, CubeRef, EngineWorld, Framework, PropChange, SpatialWorld,
+};
 use bt_core::collections::{RunHandle, RunPool};
 use bt_core::math::float::truncate_to_i32;
 use bt_core::math::rng::Rng;
@@ -459,12 +461,12 @@ fn element_at(pool: &RunPool, index: i32, size: i32, what: &str) -> usize {
 /// `func_800E99E0` with the cube): [`CubeProps::push_marker_prop`] on the
 /// cube's prop range.
 ///
-/// `PendingFramework::new_cube_prop` still stands for it in the stage F
-/// callers (the markers and the spawns): step bridge-B3 of wave 4a did not
-/// switch it (see the report), so that those callers' oracles keep the
-/// original's stub.
+/// The marker functions (`markers::add_to_cube`) call it. The world is told
+/// first ([`SpatialWorld::prop_range_change`]; the original has no such
+/// call).
 #[doc(alias = "func_800E99E0")]
 pub fn new_marker_prop<W: ActorWorld + SpatialWorld>(world: &mut W, cube: CubeRef) -> CubePropRef {
+    world.prop_range_change(cube, PropChange::Push);
     let mut range = world.prop_range(cube);
     let Framework { markers, props, .. } = world.framework_mut();
     let prop = props.push_marker_prop(markers, &mut range);
@@ -503,14 +505,15 @@ pub fn new_node<W: ActorWorld + SpatialWorld>(world: &mut W, cube: CubeRef) -> N
 /// Removes a cube prop from the cube (the original's `func_800E9AC0`);
 /// returns whether it was a model.
 ///
-/// `PendingFramework::remove_cube_prop` still stands for it in the stage F
-/// callers (the marker's free): see [`new_marker_prop`].
+/// The marker functions (`markers::move_between_cubes` and `free`) call it.
+/// The world is told first, as [`new_marker_prop`] does.
 #[doc(alias = "func_800E9AC0")]
 pub fn remove_prop<W: ActorWorld + SpatialWorld>(
     world: &mut W,
     cube: CubeRef,
     prop: CubePropRef,
 ) -> bool {
+    world.prop_range_change(cube, PropChange::Take(prop));
     let mut range = world.prop_range(cube);
     let Framework { markers, props, .. } = world.framework_mut();
     let was_model = props.take_prop(markers, &mut range, prop);

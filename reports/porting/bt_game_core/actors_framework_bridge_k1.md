@@ -765,3 +765,171 @@ restricted to actors with a floor record), survived 5, all order mutants:
 
 Round 2 (the five survivors with the unit test and the `expect` flags) and its ticket, counts and source-hash line are in the
 worker's final answer (the report is part of the hashed tree, so it cannot name its own ticket).
+
+## bridge-B5 (wave 4a, worker w7): the switch of `new_cube_prop` and `remove_cube_prop`
+
+bridge-B5 ports no function. It removes the two `PendingFramework` methods that bridge-B3 kept for size, and calls the
+ports instead: `props::storage::new_marker_prop` (`func_800E99E0`, port commit `ac3d34b`) in `markers::add_to_cube` and
+`props::storage::remove_prop` (`func_800E9AC0`) in `markers::move_between_cubes` and `markers::free`. `PendingFramework`
+keeps `update_bounce` and `update_shadow` (bridge-B6's and the unported bounce).
+
+**Result in one line.** Both methods switched; every oracle is green with 0 mismatches. In the five specifications whose
+cubes are plain words of stubs the two originals stay stubs (D-4a-11, the reason is below); the adapters compare the call
+site (the stub's call, its arguments, its place among the other stub calls, and what the caller does with the prop) and
+answer the port's pool calls from the stubs' answers. To do that the port got one seam: a defaulted method on
+`SpatialWorld` (decision for the reviewer, "Deviations from the plan").
+
+### Methods
+
+| Method | Original, port | Switched | Call sites | Bounds |
+|---|---|---|---|---|
+| `new_cube_prop` | `func_800E99E0`, `props::storage::new_marker_prop` | yes | `markers::add_to_cube` (and through it `enter_grid`, `create*`, `move_between_cubes`, `move_to*`, `place`) | `PendingFramework` dropped from the eleven marker functions that had it (`add_to_cube` to `place`): `ActorWorld + SpatialWorld (+ EngineWorld, TriggerWorld)` |
+| `remove_cube_prop` | `func_800E9AC0`, `props::storage::remove_prop` | yes | `markers::move_between_cubes`, `markers::free` (and through them the manager's marker free, `rotation::sync_marker_rotation`, the respawn records' sync and the spawns) | as above |
+
+`ResourceWorld` and `FadeWorld` keep `PendingFramework` as a supertrait (`update_bounce` and `update_shadow` still
+need it, and their implementors are many adapters): narrowing them is not this unit's. `add_to_cube` keeps the random
+number between the two writes; `move_between_cubes` keeps the copy of the old prop's bits (`entry.flags = kept`) behind
+the new prop: it overwrites the answer of the removal, so the removal's answer reaches nothing the oracle sees (mutant
+`move-remove-result-ignored`, equivalent).
+
+### Why the stubs stay, and the seam
+
+Running the two originals for real in `markers.toml` (and in the four other specifications that list them: `manager`,
+`spawn_respawn_state`/`_construct`/`_respawn`, `rotation_flags_floor_sync`, and `props_lighter` and `navigation_util_grid`
+through the overlays' and the navigation adapters) needs, in each: the pool as a state word (`PropPoolRef`), every cube as
+an object of four halfwords instead of a stub's word, the pool's heap and run functions and `func_800BE4C4` in `allow`, and
+cases that shape the pool, the cube's range and the marker's prop so that the original's removal is valid. That is the
+whole of `props_core_a.toml` and its 800-line adapter, five times over, and the specifications' stubs of the cube grid
+(`func_800BDBC4`, `func_800BDB9C`, `func_800BDC44`, `func_800BD948`) would have to become real objects. I judged it not
+to be of reasonable size and took D-4a-11: the call site is compared here, the pools' deep paths are compared in
+`props_core_a.toml` (`new_marker_prop` and `remove_prop` there, 4800 cases, unchanged).
+
+To compare the call site with the stub kept, the adapter has to log the stub at the port's call, with the cube and, for
+the removal, the prop the port passes. Nothing in the port's world calls named the prop: `remove_prop` read
+`prop_range(cube)`, ran the pool function on the framework's array and wrote `prop_range_mut(cube)`. So the pair of calls
+is now preceded by a third, with a default body (**the seam**):
+
+```rust
+// world.rs
+pub enum PropChange { Push, Take(CubePropRef) }
+trait SpatialWorld { fn prop_range_change(&mut self, _cube: CubeRef, _change: PropChange) {} /* ... */ }
+// props/storage.rs: first line of new_marker_prop / remove_prop
+world.prop_range_change(cube, PropChange::Push);        // resp. PropChange::Take(prop)
+```
+
+A real world ignores it. The adapters' worlds implement it with the new helper `actors_framework_bridge_b5.rs`
+(`PoolSeam`): on `Push` the world calls the stub of `func_800E99E0` with the cube and takes its object `k`; on `Take(prop)`
+it calls the stub of `func_800E9AC0` with the cube and the prop's object reference and takes its answer. Then the seam puts
+a **scratch pool** into the framework's array that is valid for exactly that call: for a push the first free element is
+`k` (so the port's push hands out the stub's prop), for a removal the range ends at the prop and the scratch copy of the
+prop has its model bit set to the stub's answer (so the port returns the stub's answer). The port's own `prop_range`
+reads the scratch range; when it writes the range back (`prop_range_mut`) the seam puts the case's array back and hands
+out a sink: what the original's stub did to the pool and the cube is nothing, so the array and the markers are as the
+stub left them, and everything the caller then does to the prop goes into the case's array as before.
+
+What this compares: the stub's call at its place among the other stub calls (`cube_id`, `cube_by_id`, ...), its cube and
+prop arguments (mutants `add-cube-outside`, `move-remove-from-to`, `free-outside-cube`, `move-remove-other-prop`, ...),
+the result the port hands the caller (the prop is the stub's object: `add-result-ignored`), and each write the caller
+makes to the new prop. What it does not compare is the pool's work, the markers' re-pointing and the cube's range (\[A\]1).
+
+### Specifications and adapters
+
+- Specifications: the stubs `func_800E99E0` and `func_800E9AC0` stay in `markers.toml`, `manager.toml`,
+  `spawn_respawn_state.toml`, `spawn_respawn_construct.toml`, `spawn_respawn_respawn.toml`,
+  `rotation_flags_floor_sync.toml`, `navigation_util_grid.toml` and `props_lighter.toml` (the eight specifications that list
+  them under `stubs`; `grep` over `verification/specs`); each got one comment line block saying so. `props_core_a.toml`
+  runs the two for real, as before. `tools/spec_skeleton.py --check`: 0 TODO markers in all eight.
+- New helper `actors_framework_bridge_b5.rs` (`PoolSeam`: `push`, `take`, `range`, `finish`, `restore`). It needs a
+  `pub mod` line in `lib.rs` (a helper, no registry entry: `integration/lib_rs.txt`).
+- Adapters whose world answers the seam (the other plans' adapters; each touch is forced by the removed methods and the
+  call sites): `markers` (`TestWorld`), `manager` (`TestWorld`: `Take` only, `Push` is `unreachable!`),
+  `rotation_flags_floor` (`SyncWorld`, which `navigation_util` builds too: one field), `spawn_respawn` (`TestWorld`, also
+  used by `_construct`, `_state`, `_respawn`, `_lifecycle`; `Push` flushes the timed calls first, as the old method did),
+  `props_overlays_b_world` (`OverlayWorld`: its own ranges stay the answers outside a seam call). Each adapter that
+  collects its props after the run puts the case's array back first (`seam.restore`), so a port that stops inside a pool
+  call fails the case instead of the collection.
+- Adapters that only lost the two methods (`unreachable!` bodies): `animation_world`, `autospawn_snapshot_world`,
+  `damage_targets`, `damage_targets_rest`, `k1c2_resources`, `navigation_world`, `presentation_draw`,
+  `presentation_fade_world` (two worlds), `presentation_sound_shadow_chain`, `props_core_a`, `props_core_b`,
+  `search_links_find`, `search_links_kit`, `search_links_world`. A case that reaches a pool call there now fails at the
+  world's `unreachable!` range accessor, as it failed at the method before.
+- `framework_stubs.rs` (shared): `unreached_spatial_world_but_props_with_id!` split into
+  `unreached_spatial_world_but_props_with_id_or_prop_ranges!` and the new `unreached_prop_ranges!`, so that an adapter that
+  answers the ranges can use the first alone; no change of behaviour for the others.
+- Port repository beyond the call sites: `world.rs` (the two methods out of `PendingFramework`, `PropChange` and
+  `prop_range_change` on `SpatialWorld`), `props/storage.rs` (the hook call, the two functions' doc), `markers.rs` (calls,
+  bounds, module doc; the unit-test `GridWorld` logs the hook instead of implementing the two methods), `manager.rs` and
+  `population.rs` (their unit-test worlds log `free_marker` in the hook; `population.rs`'s `add_actor` now makes a real
+  prop, so its tests expect element 1, the first of the pool). New unit test in `markers.rs`:
+  `a_move_keeps_the_old_bits_although_the_removal_shifts_the_cubes_props` (two props in one cube; the removal moves the
+  second into the first one's element). 496 library tests of the framework pass.
+
+### Oracle results (0 mismatches everywhere)
+`actors_framework_markers` 14000 cases (`add_to_cube`, `move_between_cubes`, `move_to_cube_id`, `enter_grid`, `create`,
+`create_at`, `create_in_grid`, `free`, `move_to`, `move_to_float`, `place` 400 each, the rest as before), `manager` 9600,
+`rotation_flags_floor` 28929, `spawn_respawn` 41000, `_construct` 4000, `_state` 5000, `_respawn` 19000, `_lifecycle`
+2400 + 1200, `props_overlays_b` 5000 (`prop_lighter::first_update` 600 cases, 218 traps, as before), `navigation_util`
+5500 + 400. The adapters that lost methods only are in the whole suite (`gate_full.sh 7 --no-stamp`, below). Oracle runs
+until green: markers 1, manager 1, rotation 1, spawn (five binaries) 1 each, navigation_util 1, props_overlays_b 2 (the
+first run had no seam in `OverlayWorld`: `prop_lighter::first_update` 127 mismatches, "stub calls: 9 vs 4, first
+difference at call 4: func_800E9AC0 vs no call"; the lighter's sync reaches the marker functions). Full suite `gate_full.sh 7 --no-stamp`: green (412 passed, 199 s), 1 run.
+
+### Assumptions \[A\] and limits
+1. \[A\] The array, the markers' prop pointers and the cube's range are as the original's stub leaves them: untouched. The
+   pool's own work (the push into a free element, the removal's shift of the later elements, the free run, the markers'
+   re-pointing, the range's change) is therefore compared only in `props_core_a.toml`, with the pool for real. What the
+   call sites' oracles cannot see is the caller's use of that work: a call site that read the old prop after the removal
+   (the removal moved the second prop into its element) is equivalent here. Mutant `move-kept-after-remove` is caught by
+   a unit test only, the one above, which runs the port with the real array.
+2. \[A\] The stub's prop of a push is object `k` with `k` > 0 (element 0 of the pool is its head; `PoolSeam::push` panics
+   with "the stub's prop is the pool's head element" otherwise). No case of the eight specifications has it.
+3. In `rotation_flags_floor`, `spawn_respawn*` and `props_overlays_b` the cube stubs hand out one word per stub (a stub's
+   value is the same in every call of a case), so a swap of the removal's cube with the target cube is invisible there; the
+   markers oracle sees it, whose entries take the two cubes as separate inputs (`move-remove-from-to`: caught there,
+   `caught-unit` in the three others alone).
+4. \[A\] The removal's answer (was the prop a model) is the stub's: the seam sets the model bit of the scratch copy. In
+   `move_between_cubes` it reaches `add_to_cube`'s `set_for_marker` and is overwritten by the copy of the old bits; in `free` it
+   is dropped. The oracle cannot see a difference, and neither can the game.
+
+### Deviations from the plan
+- **INTERFACE §17, bridge rows `new_cube_prop`, `remove_cube_prop`, and `g2/props.md` F83, F86 (fixed):** switched as planned,
+  the signatures `new_marker_prop<W>(world, cube) -> CubePropRef` and `remove_prop<W>(world, cube, prop) -> bool` unchanged.
+  **One addition the plan does not have:** `SpatialWorld::prop_range_change` (defaulted) and `PropChange`, called as the
+  first line of the two ports. Evidence: without it the world cannot name the prop of a removal, so the stub of
+  `func_800E9AC0` cannot be logged at its place with its argument (the port's other world calls are `prop_range`,
+  `prop_range_mut`, `framework_mut`, none of which receives it), which D-4a-11 needs; the alternative, running the two
+  originals for real in five specifications, is the size described above. Production worlds ignore the method. **The
+  reviewer should decide** whether the seam stays (a defaulted test seam in a world trait) or whether the stub path is
+  replaced by the real run, which needs no port change but the work of `props_core_a`'s adapter in each adapter.
+
+### C lookups
+None.
+
+### Glitch candidates, narrowed domains, deferred entries closed
+None. No panic message and no DEVIATIONS row (the ports are unchanged but for the hook's first line). Fragments:
+`integration/lib_rs.txt` (the helper `pub mod actors_framework_bridge_b5;`, no registry entry); no mapping, deferred, types,
+deviations or decomp-notes fragment (no new function, type, deferred entry or finding).
+
+### Mutation check
+Round 1 (ticket `w7-0001`, `workers/w7/mut/w7-0001/result.md`; 29 mutants of the three call sites, of the seam's hook
+calls in `storage.rs`, and of the same call sites seen by one adapter alone): caught 22, `caught-unit` 4, survived 3,
+`build-error` 0, `not-applied` 0.
+
+- **Caught (22):** the push in the outside cube (the argument), its result ignored, the cube's id asked before the push
+  (the order of two stub calls), the marker's prop, the prop's marker, the position and the cube's id not written after the
+  push; the removal in the target cube, dropped, after the push, the push in the old cube, the old bits not kept; the free's
+  removal dropped and in the outside cube, in the markers' oracle and, for the free, in the manager's alone (303
+  mismatches); the push in the outside cube in the rotation's sync, the spawn's construct and the overlays' oracle alone;
+  the two hook calls dropped and the removal announced as a push.
+- **Survived, equivalent (3; round 2 marks them `expect = "equivalent"`):** `add-flags-before-marker` (the bits written
+  right behind the push, before the position and the marker: two updates of disjoint fields), `move-remove-result-ignored`
+  (the removal's answer, overwritten by the copy of the old bits, \[A\]4), `free-release-first` (the marker released before
+  its prop is removed: the removal reads and changes only the range's props, and the released marker is named by none).
+- **`caught-unit` (4):** `move-kept-after-remove`: only a unit test sees it (\[A\]1). The three `move-remove-from-to-in-*`
+  copies (removal in the target cube, seen by one adapter alone): not a gap of the port; the cube stubs of those
+  adapters hand out one word (\[A\]3), and the same mutant is `caught (markers)`.
+
+Round 2 (`--only` the seven non-caught mutants above, the three `move-remove-dropped-in-*` copies that show the removal is
+reached in each adapter, `move-remove-other-prop`, `free-remove-other-prop` and `add-random-before-push`, which is
+equivalent for the reason in the job file) and its ticket, counts and source-hash line are in the worker's final answer (the
+report is part of the hashed tree, so it cannot name its own ticket).

@@ -15,7 +15,8 @@
 //! id. Making ([`create`]), moving ([`move_to`]) and freeing ([`free`]) a
 //! marker keep the two in step: the props are group 2's of wave 4a (their
 //! array is the framework's [`CubeProps`](super::props::CubeProps), read and
-//! written directly since step bridge-B3; the pushes and the removal are still
+//! written directly since step bridge-B3; the push and the removal are
+//! [`new_marker_prop`] and [`remove_prop`] since step bridge-B5, which replaced
 //! the bridge's `PendingFramework::new_cube_prop` and `remove_cube_prop`), the
 //! cubes `world::spatial`'s (`SpatialWorld`).
 //!
@@ -59,10 +60,11 @@ use super::handlers::MarkerHandlers;
 use super::kit::custom_hits::CustomHitsRef;
 use super::model::model_of;
 use super::props::CubePropRef;
+use super::props::storage::{new_marker_prop, remove_prop};
 use super::resources::ResourceWorld;
 use super::world::{
-    ActorWorld, AssetRef, CubeRef, EngineWorld, Framework, HandlerWorld, ModelWorld,
-    PendingFramework, SpatialWorld, TriggerWorld,
+    ActorWorld, AssetRef, CubeRef, EngineWorld, Framework, HandlerWorld, ModelWorld, SpatialWorld,
+    TriggerWorld,
 };
 use crate::world::scene::{DrawLayer, DrawLayerMask};
 use bt_core::math::float::{truncate_to_i32, truncate_to_u32};
@@ -538,9 +540,9 @@ pub fn add_to_cube<W>(
     marker: MarkerId,
     is_model: bool,
 ) where
-    W: ActorWorld + PendingFramework + SpatialWorld + EngineWorld,
+    W: ActorWorld + SpatialWorld + EngineWorld,
 {
-    let prop = world.new_cube_prop(cube);
+    let prop = new_marker_prop(world, cube);
     world.framework_mut().props.update_prop(prop, |entry| {
         entry.position = short_position(position);
         entry.set_marker(Some(marker));
@@ -570,11 +572,11 @@ pub fn move_between_cubes<W>(
     from: CubeRef,
     to: CubeRef,
 ) where
-    W: ActorWorld + PendingFramework + SpatialWorld + EngineWorld,
+    W: ActorWorld + SpatialWorld + EngineWorld,
 {
     let old = prop_of(world, marker);
     let kept = world.framework().props.prop(old).flags;
-    let is_model = world.remove_cube_prop(from, old);
+    let is_model = remove_prop(world, from, old);
     add_to_cube(world, to, position, marker, is_model);
     let new = prop_of(world, marker);
     world
@@ -591,7 +593,7 @@ pub fn move_between_cubes<W>(
 #[doc(alias = "func_800EBD2C")]
 pub fn move_to_cube_id<W>(world: &mut W, marker: MarkerId, position: &IntVec3, cube_id: i32)
 where
-    W: ActorWorld + PendingFramework + SpatialWorld + EngineWorld,
+    W: ActorWorld + SpatialWorld + EngineWorld,
 {
     let from_id = i32::from(world.markers().get(marker).cube);
     let from = world.cube_by_id(from_id);
@@ -604,7 +606,7 @@ where
 #[doc(alias = "func_800EBE74")]
 pub fn enter_grid<W>(world: &mut W, position: &IntVec3, marker: MarkerId, is_model: bool)
 where
-    W: ActorWorld + PendingFramework + SpatialWorld + EngineWorld,
+    W: ActorWorld + SpatialWorld + EngineWorld,
 {
     let cube = if world.markers().get(marker).stamp.outside_cubes() {
         world.outside_cube()
@@ -632,7 +634,7 @@ pub fn create<W>(
     outside_cubes: bool,
 ) -> MarkerId
 where
-    W: ActorWorld + PendingFramework + SpatialWorld + EngineWorld,
+    W: ActorWorld + SpatialWorld + EngineWorld,
 {
     let markers = world.markers_mut();
     let id = markers.alloc().expect("the marker pool is full");
@@ -663,7 +665,7 @@ pub fn create_at<W>(
     outside_cubes: bool,
 ) -> MarkerId
 where
-    W: ActorWorld + PendingFramework + SpatialWorld + EngineWorld,
+    W: ActorWorld + SpatialWorld + EngineWorld,
 {
     let mut whole = IntVec3::default();
     float_to_int(&mut whole, position);
@@ -678,7 +680,7 @@ where
 #[doc(alias = "func_800EBFD4")]
 pub fn create_in_grid<W>(world: &mut W, position: &Vec3, is_model: bool, kind: u32) -> MarkerId
 where
-    W: ActorWorld + PendingFramework + SpatialWorld + EngineWorld,
+    W: ActorWorld + SpatialWorld + EngineWorld,
 {
     create_at(world, position, is_model, kind, false)
 }
@@ -692,12 +694,12 @@ where
 #[doc(alias = "func_800EBFF4")]
 pub fn free<W>(world: &mut W, marker: MarkerId)
 where
-    W: ActorWorld + PendingFramework + SpatialWorld,
+    W: ActorWorld + SpatialWorld,
 {
     let cube_id = i32::from(world.markers().get(marker).cube);
     let cube = world.cube_by_id(cube_id);
     let prop = prop_of(world, marker);
-    world.remove_cube_prop(cube, prop);
+    remove_prop(world, cube, prop);
     world.markers_mut().release(marker);
 }
 
@@ -730,7 +732,7 @@ where
 #[doc(alias = "func_800EC058")]
 pub fn move_to<W>(world: &mut W, marker: MarkerId, position: &IntVec3)
 where
-    W: ActorWorld + PendingFramework + SpatialWorld + TriggerWorld + EngineWorld,
+    W: ActorWorld + SpatialWorld + TriggerWorld + EngineWorld,
 {
     let cube_id = if world.markers().get(marker).stamp.outside_cubes() {
         -1
@@ -755,7 +757,7 @@ where
 #[doc(alias = "func_800EC0EC")]
 pub fn move_to_float<W>(world: &mut W, marker: MarkerId, position: &Vec3)
 where
-    W: ActorWorld + PendingFramework + SpatialWorld + TriggerWorld + EngineWorld,
+    W: ActorWorld + SpatialWorld + TriggerWorld + EngineWorld,
 {
     let mut whole = IntVec3::default();
     float_to_int(&mut whole, position);
@@ -771,7 +773,7 @@ where
 #[doc(alias = "func_800EC124")]
 pub fn place<W>(world: &mut W, marker: MarkerId, position: &Vec3, rotation: &Vec3)
 where
-    W: ActorWorld + PendingFramework + SpatialWorld + TriggerWorld + EngineWorld,
+    W: ActorWorld + SpatialWorld + TriggerWorld + EngineWorld,
 {
     world
         .markers_mut()
@@ -1157,6 +1159,7 @@ mod tests {
     use crate::actors::framework::Framework;
     use crate::actors::framework::kind::{ActorInfo, KindRef};
     use crate::actors::framework::props::PropRange;
+    use crate::actors::framework::world::{PendingFramework, PropChange};
     use bt_core::math::rng::Rng;
     use bt_render::model::actor_lighting::ActorLighting;
     use std::collections::BTreeMap;
@@ -1345,6 +1348,10 @@ mod tests {
     ) {
     }
 
+    impl PendingFramework for GridWorld {
+        never_actor!(update_bounce, update_shadow);
+    }
+
     impl HandlerWorld for GridWorld {
         fn marker_handlers(&mut self, getter: HandlersRef) -> MarkerHandlers<Self> {
             self.log.push(format!("marker_handlers {}", getter.0));
@@ -1358,19 +1365,6 @@ mod tests {
             _: CustomHitsRef,
         ) -> crate::actors::framework::kit::custom_hits::CustomHits<Self> {
             unreachable!("custom hits are not asked")
-        }
-    }
-
-    impl PendingFramework for GridWorld {
-        never_actor!(update_bounce, update_shadow);
-        fn new_cube_prop(&mut self, cube: CubeRef) -> CubePropRef {
-            self.log.push(format!("new_cube_prop {}", cube.0));
-            crate::actors::framework::props::storage::new_marker_prop(self, cube)
-        }
-        fn remove_cube_prop(&mut self, cube: CubeRef, prop: CubePropRef) -> bool {
-            self.log
-                .push(format!("remove_cube_prop {} {}", cube.0, prop.0));
-            crate::actors::framework::props::storage::remove_prop(self, cube, prop)
         }
     }
 
@@ -1417,6 +1411,12 @@ mod tests {
         }
         fn prop_range_mut(&mut self, cube: CubeRef) -> &mut PropRange {
             self.ranges.entry(cube.0).or_default()
+        }
+        fn prop_range_change(&mut self, cube: CubeRef, change: PropChange) {
+            self.log.push(match change {
+                PropChange::Push => format!("new_cube_prop {}", cube.0),
+                PropChange::Take(prop) => format!("remove_cube_prop {} {}", cube.0, prop.0),
+            });
         }
         fn cube_id(&mut self, cube: CubeRef) -> i32 {
             cube.0 as i32
@@ -1699,6 +1699,33 @@ mod tests {
         assert_eq!(marker.cube, 8);
         let new = marker.prop.unwrap();
         assert_eq!(world.framework.props.prop(new).flags, bits);
+    }
+
+    #[test]
+    fn a_move_keeps_the_old_bits_although_the_removal_shifts_the_cubes_props() {
+        let mut world = GridWorld {
+            at: 7,
+            ..GridWorld::default()
+        };
+        let first = create(&mut world, &AT, true, 0, false);
+        let second = create(&mut world, &AT, false, 0, false);
+        let old = world.framework.markers.get(first).prop.unwrap();
+        let bits = world.framework.props.prop(old).flags;
+        let others = world
+            .framework
+            .props
+            .prop(world.framework.markers.get(second).prop.unwrap())
+            .flags;
+        assert_ne!(bits, others, "the two props differ in their bits");
+        world.at = 8;
+        move_to(&mut world, first, &AT);
+        // The removal moved the second prop down into the first one's element.
+        let new = world.framework.markers.get(first).prop.unwrap();
+        assert_eq!(world.framework.props.prop(new).flags, bits);
+        let moved = world.framework.markers.get(second).prop.unwrap();
+        assert_eq!(moved, old, "the second prop took the first one's element");
+        assert_eq!(world.framework.props.prop(moved).marker(), Some(second));
+        assert_eq!(world.framework.props.prop(moved).flags, others);
     }
 
     #[test]

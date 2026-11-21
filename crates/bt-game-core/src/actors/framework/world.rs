@@ -416,10 +416,10 @@ pub trait PathWorld {
 /// its placement chain needs a world the manager's oracle does not have);
 /// step bridge-B3 switched `model_cached`, `auto_spawn` and the two accessors
 /// `cube_prop` and `cube_prop_mut` (the cube prop array's reads and writes are [`CubeProps::prop`](super::props::CubeProps::prop),
-/// `set_prop` and `update_prop` on the framework's `props`); `new_cube_prop`
-/// and `remove_cube_prop` stay (the pushes and the removal of the array need
-/// the pool, its heap and the cubes' ranges in the oracle's world of every
-/// caller). Step
+/// `set_prop` and `update_prop` on the framework's `props`); step bridge-B5
+/// switched `new_cube_prop` and `remove_cube_prop`
+/// ([`new_marker_prop`](super::props::storage::new_marker_prop) and
+/// [`remove_prop`](super::props::storage::remove_prop)). Step
 /// bridge-B4 switched `init_respawns`, `free_respawns` and `init_respawn_delay`
 /// ([`RespawnRecords::init`](super::respawn::RespawnRecords::init), `free` and
 /// [`init_respawn_delay_factor`](super::respawn::init_respawn_delay_factor)); step
@@ -433,16 +433,6 @@ pub trait PendingFramework {
 
     /// Draws the actor's blob shadow. The original's `func_80103040`.
     fn update_shadow(&mut self, actor: ActorIndex);
-
-    /// Makes a prop in a cube and hands it out; the caller fills it in.
-    /// The original's `func_800E99E0`. The element it hands out is in the
-    /// framework's array of cube props ([`CubeProps`]), where the caller
-    /// reads and writes it.
-    fn new_cube_prop(&mut self, cube: CubeRef) -> CubePropRef;
-
-    /// Removes a prop from its cube; returns whether it was a model (its
-    /// bit 1). The original's `func_800E9AC0`.
-    fn remove_cube_prop(&mut self, cube: CubeRef, prop: CubePropRef) -> bool;
 }
 
 /// An asset of the cache, as `bt_assets::cache` hands it out (the
@@ -589,6 +579,16 @@ pub enum RecolourSource<'a> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct CubeRef(pub u32);
 
+/// What a pool function of the props is about to do to a cube's range of
+/// props: [`SpatialWorld::prop_range_change`] tells the world.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PropChange {
+    /// A prop is pushed onto the range ([`new_marker_prop`](super::props::storage::new_marker_prop)).
+    Push,
+    /// The prop is taken out of the range ([`remove_prop`](super::props::storage::remove_prop)).
+    Take(CubePropRef),
+}
+
 /// Up-calls into `world::spatial`: the cube grid.
 pub trait SpatialWorld {
     /// The id of a cube. The original's `func_800BD948`.
@@ -654,6 +654,17 @@ pub trait SpatialWorld {
 
     /// The range of a cube's props, to change.
     fn prop_range_mut(&mut self, cube: CubeRef) -> &mut PropRange;
+
+    /// Tells the world what the pool function that runs next does to the
+    /// range of a cube's props. [`new_marker_prop`](super::props::storage::new_marker_prop)
+    /// and [`remove_prop`](super::props::storage::remove_prop) call it first,
+    /// before they read the range ([`prop_range`](Self::prop_range)) and
+    /// write it back ([`prop_range_mut`](Self::prop_range_mut)); the
+    /// original has no such call. A world that only keeps the ranges ignores
+    /// it (the default): it is the seam at which the oracle's adapters
+    /// answer the push and the removal from the stubs of `func_800E99E0` and
+    /// `func_800E9AC0` (bridge-B5, D-4a-11).
+    fn prop_range_change(&mut self, _cube: CubeRef, _change: PropChange) {}
 
     /// The count of a cube's plain node props (`func_800BE5C4`; the grid's
     /// own byte for the outside cube).

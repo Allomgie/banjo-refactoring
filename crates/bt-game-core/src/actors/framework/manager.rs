@@ -612,8 +612,8 @@ mod tests {
     use crate::actors::framework::array::Actor;
     use crate::actors::framework::flags::{ActivityFlags, BehaviourFlags, LifecycleFlags};
     use crate::actors::framework::kind::{ActorInfo, KindRef};
-    use crate::actors::framework::props::{CubePropRef, NodePropRef, PropRange};
-    use crate::actors::framework::world::{CubeRef, PendingFramework};
+    use crate::actors::framework::props::{NodePropRef, PropRange};
+    use crate::actors::framework::world::{CubeRef, PendingFramework, PropChange};
     use crate::actors::player::PlayerSlot;
     use bt_core::math::vec3::IntVec3;
 
@@ -780,15 +780,6 @@ mod tests {
 
     impl PendingFramework for TestWorld {
         logged_actor!(update_bounce, update_shadow);
-        fn new_cube_prop(&mut self, _: CubeRef) -> CubePropRef {
-            unreachable!("no marker is made")
-        }
-        /// The marker's free: the prop leaves cube 0's range; `i` is
-        /// marker `i`'s.
-        fn remove_cube_prop(&mut self, cube: CubeRef, prop: CubePropRef) -> bool {
-            self.log.push(format!("free_marker {}", prop.0));
-            crate::actors::framework::props::storage::remove_prop(self, cube, prop)
-        }
     }
 
     /// No actor of the tests has a respawn record in a state that makes a
@@ -867,6 +858,14 @@ mod tests {
         }
         fn prop_range_mut(&mut self, _: CubeRef) -> &mut PropRange {
             &mut self.range
+        }
+        /// The marker's free: the prop leaves cube 0's range; `i` is
+        /// marker `i`'s.
+        fn prop_range_change(&mut self, _: CubeRef, change: PropChange) {
+            match change {
+                PropChange::Take(prop) => self.log.push(format!("free_marker {}", prop.0)),
+                PropChange::Push => unreachable!("no marker is made"),
+            }
         }
         fn cube_id(&mut self, _: CubeRef) -> i32 {
             unreachable!("no marker is made")
