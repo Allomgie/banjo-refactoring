@@ -1,0 +1,281 @@
+# Harness specification for bt_game_core::actors::framework::props, the
+# functions of the overlay gspropsDll that need no further overlay
+# (docs/VERIFICATION.md §4): the rest part `props_overlays_b` of wave 4a (plan
+# g2/props.md, C82, C82a to C82d; F80, F81, F107 to F109).
+#
+# - gspropsDll_entrypoint_0 collects the pointers of a cube's node props of kind
+#   6 into a list the caller owns (`CubeProps::spawn_nodes`; the caller's table of
+#   500 is its own, R-4.11: here a list of eight, appended at the count);
+# - func_808004E0_gspropsDll tells a plain node (kind not 6 to 12) from a special
+#   one (`NodeProp::is_plain`);
+# - func_80800524_gspropsDll moves a cube's plain nodes before its special nodes
+#   and stores their count as a byte (`sort_plain_nodes_first`);
+# - gspropsDll_entrypoint_3 and _4 insert a loaded node prop or cube prop into the
+#   cube its position lies in (`insert_node`, `insert_prop`).
+# gspropsDll_entrypoint_1 (the spawn, which runs gspropctrl and gspropmarker for
+# real) is in props_dll_spawn.toml, and entrypoint_2 (the zone bounds) is 4b's.
+#
+# The two prop arrays (D_80132DB0, D_80132DB4) are run pools on the served heap, as
+# in props_core_a.toml and props_core_b.toml: each global is a block of one pointer
+# to the pool's object, a pool is a case's object of 4 header bytes and 11
+# elements. The oracle test (port_tests/tests/actors_framework_props_overlays_b.rs)
+# draws the pool's shape (the cube's ranges, the used and free elements, the
+# node kinds of the range) and writes the free runs' links; the pools never grow
+# in these entries: the test leaves a free element behind the cube's range or,
+# for an empty range, somewhere (a growth is compared in props_core_a.toml). The
+# insertion of a cube prop draws a number of the primary random stream
+# (func_800DC0C0), whose seed is a state word.
+#
+# A cube is an object of four halfwords: the node range (start, count) and the
+# prop range (start, count). Its plain count is the byte func_800BE5C4 hands out.
+
+module = "bt_game_core::actors::framework::props"
+tu = "overlays/gs/propsDll.c"
+overlay = "gspropsDll"
+# The functions read and write the arrays' blocks and the cube's ranges:
+# snapshot (R-6.5), confirmed.
+verification = "snapshot"
+# The overlay's own functions run for real; the callees of the core are allowed
+# per function; the cube grid's lookups are stubs.
+callees = "tu"
+cases = 400
+
+[heap]
+alloc = "heap_alloc"
+realloc = "heap_realloc"
+free = "heap_free"
+
+# ---- layouts ----
+
+# The array of cube props: 12-byte elements, 11 of them (a pool made for 10), the head included. The first word of an element 1 to 10 is a pointer field (a free run's link or a marker's address); the test writes the links.
+[[layout]]
+name = "PropPool"
+size = 136
+fields = [
+  { offset = 0x0, type = "i16", name = "element_size", range = [12.0, 12.0] },
+  { offset = 0x2, type = "i16", name = "capacity", range = [11.0, 11.0] },
+  { offset = 0x4, type = "i16", name = "next_0", range = [0.0, 10.0], special = [0] },
+  { offset = 0x6, type = "i16", name = "size_0", range = [0.0, 0.0] },
+  { offset = 0x10, type = "ptr", name = "head_1" },
+  { offset = 0x1c, type = "ptr", name = "head_2" },
+  { offset = 0x28, type = "ptr", name = "head_3" },
+  { offset = 0x34, type = "ptr", name = "head_4" },
+  { offset = 0x40, type = "ptr", name = "head_5" },
+  { offset = 0x4c, type = "ptr", name = "head_6" },
+  { offset = 0x58, type = "ptr", name = "head_7" },
+  { offset = 0x64, type = "ptr", name = "head_8" },
+  { offset = 0x70, type = "ptr", name = "head_9" },
+  { offset = 0x7c, type = "ptr", name = "head_10" },
+]
+
+# The array of node props: 0x14-byte elements, 11 of them.
+[[layout]]
+name = "NodePool"
+size = 224
+fields = [
+  { offset = 0x0, type = "i16", name = "element_size", range = [20.0, 20.0] },
+  { offset = 0x2, type = "i16", name = "capacity", range = [11.0, 11.0] },
+  { offset = 0x4, type = "i16", name = "next_0", range = [0.0, 10.0], special = [0] },
+  { offset = 0x6, type = "i16", name = "size_0", range = [0.0, 0.0] },
+  { offset = 0x18, type = "i16", name = "next_1", range = [2.0, 10.0], special = [0] },
+  { offset = 0x1a, type = "i16", name = "size_1", range = [1.0, 3.0], special = [1] },
+  { offset = 0x2c, type = "i16", name = "next_2", range = [3.0, 10.0], special = [0] },
+  { offset = 0x2e, type = "i16", name = "size_2", range = [1.0, 3.0], special = [1] },
+  { offset = 0x40, type = "i16", name = "next_3", range = [4.0, 10.0], special = [0] },
+  { offset = 0x42, type = "i16", name = "size_3", range = [1.0, 3.0], special = [1] },
+  { offset = 0x54, type = "i16", name = "next_4", range = [5.0, 10.0], special = [0] },
+  { offset = 0x56, type = "i16", name = "size_4", range = [1.0, 3.0], special = [1] },
+  { offset = 0x68, type = "i16", name = "next_5", range = [6.0, 10.0], special = [0] },
+  { offset = 0x6a, type = "i16", name = "size_5", range = [1.0, 3.0], special = [1] },
+  { offset = 0x7c, type = "i16", name = "next_6", range = [7.0, 10.0], special = [0] },
+  { offset = 0x7e, type = "i16", name = "size_6", range = [1.0, 3.0], special = [1] },
+  { offset = 0x90, type = "i16", name = "next_7", range = [8.0, 10.0], special = [0] },
+  { offset = 0x92, type = "i16", name = "size_7", range = [1.0, 3.0], special = [1] },
+  { offset = 0xa4, type = "i16", name = "next_8", range = [9.0, 10.0], special = [0] },
+  { offset = 0xa6, type = "i16", name = "size_8", range = [1.0, 3.0], special = [1] },
+  { offset = 0xb8, type = "i16", name = "next_9", range = [10.0, 10.0], special = [0] },
+  { offset = 0xba, type = "i16", name = "size_9", range = [1.0, 3.0], special = [1] },
+  { offset = 0xcc, type = "i16", name = "next_10", range = [0.0, 0.0] },
+  { offset = 0xce, type = "i16", name = "size_10", range = [1.0, 3.0], special = [1] },
+]
+
+# The variable that holds the cube props' pool pointer (D_80132DB4).
+[[layout]]
+name = "PropPoolRef"
+size = 0x4
+fields = [
+  { offset = 0x0, type = "ptr", name = "pool", points_to = "PropPool" },
+]
+
+# The variable that holds the node props' pool pointer (D_80132DB0).
+[[layout]]
+name = "NodePoolRef"
+size = 0x4
+fields = [
+  { offset = 0x0, type = "ptr", name = "pool", points_to = "NodePool" },
+]
+
+# A cube: the node range (start, count) and the prop range (start, count), shaped by the test.
+[[layout]]
+name = "Cube"
+size = 0x8
+fields = [
+  { offset = 0x0, type = "i16", name = "node_start", special = [0, 1, -1, 32767, -32768] },
+  { offset = 0x2, type = "i16", name = "node_count", special = [0, 1, -1, 32767, -32768] },
+  { offset = 0x4, type = "i16", name = "prop_start", special = [0, 1, -1, 32767, -32768] },
+  { offset = 0x6, type = "i16", name = "prop_count", special = [0, 1, -1, 32767, -32768] },
+]
+
+# A cube whose node range lies inside the array: a start at the first to the fifth
+# element and no node to five.
+[[layout]]
+name = "CubeNodes"
+size = 0x8
+fields = [
+  { offset = 0x0, type = "i16", name = "node_start", range = [1.0, 5.0], special = [1, 5] },
+  { offset = 0x2, type = "i16", name = "node_count", range = [0.0, 5.0], special = [0, 1, 5] },
+]
+
+# A cube with the empty handle: start 0, no node (a count with no start reads the
+# array at address 0 in the original).
+[[layout]]
+name = "CubeEmptyNodes"
+size = 0x8
+fields = [
+  { offset = 0x0, type = "i16", name = "node_start", range = [0.0, 0.0] },
+  { offset = 0x2, type = "i16", name = "node_count", range = [0.0, 0.0] },
+]
+
+# The list the caller owns (a table of 500 pointers in the original): eight.
+[[layout]]
+name = "NodeList"
+size = 0x20
+fields = [
+  { offset = 0x0, type = "ptr", name = "node_0" },
+  { offset = 0x4, type = "ptr", name = "node_1" },
+  { offset = 0x8, type = "ptr", name = "node_2" },
+  { offset = 0xC, type = "ptr", name = "node_3" },
+  { offset = 0x10, type = "ptr", name = "node_4" },
+  { offset = 0x14, type = "ptr", name = "node_5" },
+  { offset = 0x18, type = "ptr", name = "node_6" },
+  { offset = 0x1C, type = "ptr", name = "node_7" },
+]
+
+# A node whose shape word is read: the kind is bits 6 to 1.
+[[layout]]
+name = "NodeShapeWord"
+size = 0x14
+fields = [
+  { offset = 0x6, type = "u16", name = "shape", special = [0, 1, 0x0A, 0x0B, 0x0C, 0x0D, 0x18, 0x19, 0x1A, 0x1B, 0x7E, 0x7F, 0xFFFF] },
+]
+
+# A loaded node prop (0x14 bytes): the position selects the cube (a stub), the
+# shape's bit 0 (passes the chain on) and the kind decide the insertion.
+[[layout]]
+name = "LoadedNode"
+size = 0x14
+fields = [
+  { offset = 0x0, type = "i16[3]", name = "position", special = [0, 1, -1, 32767, -32768] },
+  { offset = 0x6, type = "u16", name = "shape", range = [0.0, 255.0], special = [0, 1, 0x0A, 0x0C, 0x0D, 0x18, 0x1A] },
+]
+
+# A loaded cube prop (0xC bytes): the position selects the cube, the flags' bits 1
+# (model), 4 and 5 decide the insertion.
+[[layout]]
+name = "LoadedProp"
+size = 0xC
+fields = [
+  { offset = 0x4, type = "i16[3]", name = "position", special = [0, 1, -1, 32767, -32768] },
+  { offset = 0xA, type = "u16", name = "flags", special = [0, 2, 0x10, 0x20, 0x22, 0x32, 0xFFFF, 0xFFCD] },
+]
+
+# ---- state ----
+
+[[state]]
+name = "nodes"
+global = "D_80132DB0"
+layout = "NodePoolRef"
+
+[[state]]
+name = "props"
+global = "D_80132DB4"
+layout = "PropPoolRef"
+
+# The primary random stream (the phase of an inserted cube prop).
+[[state]]
+name = "primary.seed"
+global = "D_8012C7F0"
+type = "u32"
+special = [0, 1, 0xFFFFFFFF, 0x80000000]
+
+# ---- the functions ----
+
+
+# gspropsDll_entrypoint_0: the spawn nodes of a cube's range appended to the list.
+[[function]]
+original = "gspropsDll_entrypoint_0"
+rust = "CubeProps::spawn_nodes"
+allow = ["func_800E9D68", "func_800E9D90", "func_800B42A0", "func_800B39D0"]
+inputs = [
+  { name = "cube", type = "CubeNodes*" },
+  { name = "list", type = "NodeList*" },
+  { name = "count", type = "i32[1]", range = [0.0, 2.0], special = [0, 1, 2] },
+]
+notes = "Appends the nodes of kind 6 of a range with nodes (a start, a count of 0 to 5) to the list at the count and counts them."
+
+[[function]]
+original = "gspropsDll_entrypoint_0"
+rust = "CubeProps::spawn_nodes (the empty handle)"
+allow = ["func_800E9D68", "func_800E9D90", "func_800B42A0", "func_800B39D0"]
+inputs = [
+  { name = "cube", type = "CubeEmptyNodes*" },
+  { name = "list", type = "NodeList*" },
+  { name = "count", type = "i32[1]", range = [0.0, 2.0], special = [0, 1, 2] },
+]
+notes = "The empty handle has no nodes: the list and the count stay."
+
+[[function]]
+original = "func_808004E0_gspropsDll"
+rust = "NodeProp::is_plain"
+returns = "i32"
+inputs = [
+  { name = "node", type = "NodeShapeWord*" },
+]
+notes = "0 for the kinds 6 to 12, else 1."
+
+[[function]]
+original = "func_80800524_gspropsDll"
+rust = "sort_plain_nodes_first"
+allow = ["func_800E9BF4", "func_800E9D68", "func_800B42A0", "func_800B39D0", "aligned4_memcpy"]
+stubs = [
+  { callee = "func_800BE5C4", args = ["ptr"], returns = "ptr", object = { type = "u8[1]", name = "plain", range = [0.0, 255.0], special = [0, 1, 2, 5, 255] } },
+]
+inputs = [
+  { name = "cube", type = "Cube*" },
+]
+notes = "Moves the plain nodes of the cube's node range before the special nodes (whole elements, order kept) and stores the number of plain nodes as the cube's plain count. The test draws the range and the kinds."
+
+[[function]]
+original = "gspropsDll_entrypoint_3"
+rust = "insert_node"
+allow = ["func_800EE8CC", "func_800E9A24", "func_800E9898", "func_800E9BF4", "func_800E9D68", "func_800B39D0", "func_800B39E8", "func_800B3A40", "func_800B3B08", "func_800B3B8C", "func_800B3BDC", "func_800B3C40", "func_800B3CDC", "func_800B3EDC", "func_800B3FD0", "func_800B4134", "func_800B422C", "func_800B4290", "func_800B42A0", "func_800B42DC", "func_800B42FC", "func_800B4354", "func_800B4374", "aligned4_memcpy"]
+stubs = [
+  { callee = "func_800BDBC4", args = ["i32[3]"], returns = "ptr", object = { type = "Cube*", name = "cube" } },
+  { callee = "func_800BE5C4", args = ["ptr"], returns = "ptr", object = { type = "u8[1]", name = "plain", range = [0.0, 255.0], special = [0, 1, 2, 5, 255] } },
+]
+inputs = [
+  { name = "prop", type = "LoadedNode*" },
+]
+notes = "A new node in the cube of the position, overwritten with the loaded one, marked as the end of its chain unless its shape passes the chain on, then the cube's nodes sorted again."
+
+[[function]]
+original = "gspropsDll_entrypoint_4"
+rust = "insert_prop"
+allow = ["func_800EE8CC", "func_800E98C0", "func_800E9804", "func_800E9CF4", "func_800E9E88", "func_800E9EB4", "func_800DC0C0", "func_800BE4C4", "func_800B39D0", "func_800B39E8", "func_800B3A40", "func_800B3B08", "func_800B3B8C", "func_800B3BDC", "func_800B3C40", "func_800B3CDC", "func_800B3EDC", "func_800B3FD0", "func_800B4134", "func_800B422C", "func_800B4290", "func_800B42A0", "func_800B42DC", "func_800B42FC", "func_800B4354", "func_800B4374", "aligned4_memcpy"]
+stubs = [
+  { callee = "func_800BDBC4", args = ["i32[3]"], returns = "ptr", object = { type = "Cube*", name = "cube" } },
+]
+inputs = [
+  { name = "prop", type = "LoadedProp*" },
+]
+notes = "A new cube prop in the cube of the position (a random phase drawn), overwritten with the loaded one, enabled; a model's prop is not marked replaced."

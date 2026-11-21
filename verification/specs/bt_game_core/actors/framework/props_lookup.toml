@@ -1,0 +1,94 @@
+# Harness specification for bt_game_core::actors::framework::props::tables,
+# the lookups of the overlay gsproplookup (docs/VERIFICATION.md §4): the rest
+# part `props_overlays_b` of wave 4a (plan g2/props.md, C81, F104).
+#
+# gsproplookup_entrypoint_0 and _1 (overlays/gs/proplookup.c) read the first
+# halfword of a cube prop (its upper twelve bits are the prop's type index) and
+# answer the entry of a table at that index, sign-extended: the model asset of
+# the type, or its sprite asset. The tables are initialised data of the overlay
+# (ROM content, R-1.10): the port takes them as an argument
+# (`PropModelTable`, `PropSpriteTable`), so here they are state blocks, drawn at
+# random per case, which the adapter hands to the port. The type index is drawn
+# inside the table (90 and 62 entries): the original reads the memory behind a
+# table for a larger index and the port panics (a glitch candidate, covered by
+# unit tests; the table is followed by the other table in the overlay's data,
+# the sprite table by the bss).
+#
+# Verification kind: snapshot (R-6.5); the functions read the tables, which are
+# state; confirmed.
+
+module = "bt_game_core::actors::framework::props::tables"
+tu = "overlays/gs/proplookup.c"
+overlay = "gsproplookup"
+verification = "snapshot"
+callees = "function"
+cases = 400
+
+# ---- layouts ----
+
+# The model table (D_80800040_gsproplookup): 90 halfwords.
+[[layout]]
+name = "ModelTable"
+size = 180
+fields = [
+  { offset = 0x0, type = "i16[90]", name = "entries", special = [0, 1, -1, 32767, -32768] },
+]
+
+# The sprite table (D_808000F4_gsproplookup): 62 halfwords.
+[[layout]]
+name = "SpriteTable"
+size = 124
+fields = [
+  { offset = 0x0, type = "i16[62]", name = "entries", special = [0, 1, -1, 32767, -32768] },
+]
+
+# A cube prop of which the first halfword is read; its upper twelve bits are an
+# index into the model table (0 to 89: the halfword 0 to 1439).
+[[layout]]
+name = "ModelProp"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "u16", name = "type_word", range = [0.0, 1439.0], special = [0, 15, 16, 17, 1423, 1424, 1439] },
+]
+
+# The same for the sprite table (0 to 61: the halfword 0 to 991).
+[[layout]]
+name = "SpriteProp"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "u16", name = "type_word", range = [0.0, 991.0], special = [0, 15, 16, 17, 975, 976, 991] },
+]
+
+# ---- state ----
+
+[[state]]
+name = "models"
+global = "D_80800040_gsproplookup"
+layout = "ModelTable"
+
+[[state]]
+name = "sprites"
+global = "D_808000F4_gsproplookup"
+layout = "SpriteTable"
+
+# ---- overlays/gs/proplookup.c ----
+
+# The model asset of a prop's type.
+[[function]]
+original = "gsproplookup_entrypoint_0"
+rust = "prop_model"
+returns = "i32"
+inputs = [
+  { name = "prop", type = "ModelProp*" },
+]
+notes = "The model table's entry at the type index, sign-extended."
+
+# The sprite asset of a prop's type.
+[[function]]
+original = "gsproplookup_entrypoint_1"
+rust = "prop_sprite"
+returns = "i32"
+inputs = [
+  { name = "prop", type = "SpriteProp*" },
+]
+notes = "The sprite table's entry at the type index, sign-extended."

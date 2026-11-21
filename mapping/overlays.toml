@@ -13838,12 +13838,11 @@ summary = "A generic 'prop lighter' actor: on spawn it finds the nearest cube pr
 confidence = "medium"
 evidence = "func_8080000C: _gccubesearch_entrypoint_16(pos,&cube,&prop,2,500) (overlays/gc/cubesearch.c), sets two bits of prop word +8, func_800136E4(2*prop[2]/prop[3]) for yaw/pitch, model via _gsproplookup_entrypoint_0(prop) and func_80103140 (core2/1EDCA30), scale prop[0xA]*0.01 via func_80102FDC, floor tint via func_80105010/func_80104E78 (core2/1EDDC40 actor_floor_tint), func_8010A63C. No map ids."
 merge_with = []
-rust_notes = "Belongs to the prop/actor boundary of Q-1: in Rust a spawn-time conversion function 'promote prop to lit actor' in the framework rather than an actor kind with an empty update."
+rust_notes = "prop_lighter.rs: info (hooks only, the descriptor's data is ROM content; not compared), first_update, update (empty). The kind makes its marker's prop solid through markers::set_prop_flag, which still reaches the prop through PendingFramework::cube_prop_mut; the coordinator switches that at integration."
 asm_only = []
-open_questions = "The exact meaning of the two prop flag bits set (26/27 of word +8: 'replaced by actor', 'visible') should be checked with gc/cubesearch."
-status = "planned"
+open_questions = "The prop's flag bits 5 (replaced) and 4 (enabled) are named from the loader and the lighter; the plan's Q-g2-24 stands."
+status = "ported"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::actors::framework::prop_lighter"
@@ -18634,12 +18633,11 @@ summary = "Two lookup tables mapping a static prop's type index (u16 >> 4) to it
 confidence = "high"
 evidence = "Callers: core2/1EC3810, gs/propprop, ch/floater, ch/mine/proplight, ch/proplighter."
 merge_with = ["overlays/gs/propctrl.c", "overlays/gs/propsDll.c", "overlays/gs/propmarker.c", "core2/1EC2FD0.c"]
-rust_notes = "Static arrays indexed by prop kind; return typed AssetId."
+rust_notes = "prop_model and prop_sprite (props/tables.rs) take the tables (ROM content, PropTables) as arguments; a type index past a table panics (glitch candidate)."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::actors::framework::props"
@@ -18707,13 +18705,12 @@ summary = "Cube prop DLL. It collects a cube's actor-spawn props (kind 6), sorts
 confidence = "medium"
 evidence = "func_80108DC0 (core2/1EE1510 spawn from prop), func_80102FDC (scale), _gspropmarker_entrypoint_3, func_800E9A24/func_800E98C0/func_800E9BF4/func_800E9D68/func_800E9D90 (core2/1EC2FD0), func_800BDBC4/func_800BE5C4 (core2/1E96E60 cube of a position). Only caller gc/cubeDll (0, 1, 3, 4)."
 merge_with = ["overlays/gs/propctrl.c", "overlays/gs/proplookup.c", "overlays/gs/propmarker.c", "core2/1EC2FD0.c", "core2/1EE1510.c"]
-rust_notes = "Insertion + stable reordering becomes Vec operations (partition by kind); the bubble sort by id before spawning must keep the same order because it decides actor spawn order."
+rust_notes = "entrypoint_0, _1, _3, _4 and func_808004E0, func_80800524 are ported in props/loader.rs (CubeProps::spawn_nodes, spawn_placed_actors, insert_node, insert_prop, NodeProp::is_plain, sort_plain_nodes_first); entrypoint_2 (the zone bounds' registration) is 4b's."
 asm_only = []
 open_questions = "What do zone kinds 7 (the two flag passes), 9 and 12 mean (territory, sound or ambient zones)? Kind 10 is skipped on purpose."
 asm_review_note = "gspropsDll_entrypoint_2 is the zone-bound registration pass and moves to bt_game::world::spatial::zone_bounds; the other functions stay in actors::framework::props. The TU now has two targets. The old note that gc/cubeDll does not call it was wrong: gccubeDll_entrypoint_6 calls it for every cube with mode 0 and then with mode 1."
-status = "planned"
+status = "in_progress"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::actors::framework::props"

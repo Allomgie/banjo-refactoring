@@ -453,3 +453,135 @@ as expected-equivalent and 32 as caught-unit (a unit test, not the oracle: see b
 | spline control: `\|` instead of `+` (24) | survived | equivalent: the links' part times four has its two low bits clear and the trigger's part is 0 to 3 |
 | distance zero-extended (32) | caught-unit | equivalent for the oracle: the table has no negative entry (\[A\] above); the unit test sees it |
 | zone kind one bit (47, `NodeLinks::zone_kind`) | caught-unit | not a function of this unit (the zone bounds read it); dropped from the final job file |
+
+## Rest part `props_overlays_b` (wave 4a, worker w7)
+
+The overlay functions of `gs/proplookup.c`, `gs/propsDll.c` (without
+`gspropsDll_entrypoint_2`, 4b's) and `ch/proplighter.c`: 11 functions. Code:
+`props/tables.rs` (`prop_model`, `prop_sprite`), `props/loader.rs`
+(`CubeProps::spawn_nodes`, `CubeProps::partition_plain_nodes`,
+`NodeProp::is_plain`, `sort_plain_nodes_first`, `insert_node`, `insert_prop`,
+`spawn_placed_actors`), `prop_lighter.rs` (`info`, `first_update`, `update`).
+Four specifications, one per file the runner needs: `props_lookup.toml`
+(overlay `gsproplookup`), `props_dll.toml` (overlay `gspropsDll`),
+`props_dll_spawn.toml` (no primary overlay: it runs `gspropctrl` and
+`gspropmarker` for real) and `props_lighter.toml` (no primary overlay: it runs
+`gsproplookup` and `subaddiefade` for real). Adapter
+`port_tests/src/actors_framework_props_overlays_b.rs` with the helper module
+`actors_framework_props_overlays_b_world.rs` (the world; no specification, no
+registry entry), oracle test `port_tests/tests/actors_framework_props_overlays_b.rs`.
+Oracle runs until green: 5 (the lookups green at once; the dll entries green at
+once; the spawn entry looped on random chains until the test built acyclic
+ones; the lighter lacked the sine table and an allow). Gate runs: see the final
+answer.
+
+| Original | Rust | Cases | Mismatches |
+|---|---|---|---|
+| `gsproplookup_entrypoint_0` | `props::tables::prop_model` | 400 | 0 |
+| `gsproplookup_entrypoint_1` | `props::tables::prop_sprite` | 400 | 0 |
+| `gspropsDll_entrypoint_0` | `CubeProps::spawn_nodes` (two entries: a range with a start; the empty handle) | 400 + 400 | 0 |
+| `func_808004E0_gspropsDll` | `NodeProp::is_plain` | 400 | 0 |
+| `func_80800524_gspropsDll` | `sort_plain_nodes_first` (`CubeProps::partition_plain_nodes`) | 400 | 0 |
+| `gspropsDll_entrypoint_3` | `insert_node` | 400 | 0 |
+| `gspropsDll_entrypoint_4` | `insert_prop` | 400 | 0 |
+| `gspropsDll_entrypoint_1` | `spawn_placed_actors` | 600 | 0 |
+| `func_8080000C_chproplighter` | `prop_lighter::first_update` | 600 (218 stop in the position's conversion) | 0 |
+| `func_8080017C_chproplighter` | `prop_lighter::update` | 600 | 0 |
+| `chproplighter_entrypoint_0` | `prop_lighter::info` | not compared | – |
+
+`prop_lighter::info` holds the kind's hooks only (the descriptor's data is ROM
+content, Q-g2-22 option a, as the shadow kind's `info`): the original hands out
+the address of initialised data, and the port's descriptor needs the full
+`DrawWorld` to be instantiated, which no adapter world has. **\[A\]** The hooks
+are the plan's (update, alternative update, standard draw, first update, generic
+spawn); the compiler checks their types, nothing else sees them.
+
+### Cases, traps and mismatches by function
+
+The test (`populate`) shapes the generated cases: the pools never grow (a free
+element right behind the cube's range, some free element for an empty range),
+the cube's node kinds come from an alphabet around the special kinds 6 to 12,
+the chain nodes of the search stub get acyclic links, and the lighter's actor
+gets a marker of the pool with a prop, the territory's resource bit cleared and
+the marker's model set to the table's entry for the found prop (so that
+`func_80103140` returns at once).
+
+| Function | Traps | Mismatches found |
+|---|---|---|
+| `spawn_placed_actors` | none | none (the first run did not end: a random chain of nodes can cycle; the test builds acyclic chains, as the spawn_respawn test) |
+| `first_update` | the position's conversion (`3e9`): the original stops before any store, the port panics | none |
+| the others | none | none |
+
+### Deviations from the plan
+
+| Plan id | What was done instead | Why | Evidence |
+|---|---|---|---|
+| F80/F81 (`partition_plain_nodes`, `spawn_nodes` in `storage.rs`) | both are methods of `CubeProps` in `props/loader.rs` | `storage.rs` is the other rests' file; the cut (§6) puts F106 to F109 in `loader.rs` and the methods are their helpers | merge safety |
+| F107 `NodeProp::is_plain` | `impl NodeProp` in `props/loader.rs`, over `shape.kind().is_plain()` | `node.rs` is part A's file for the views | – |
+| F111 `first_update<W>` bounds | `ResourceWorld + SpatialWorld + TriggerWorld` (the callees' union) | compiler | – |
+| F110 `info<W>` | `info<W: PropLighterWorld>`, `PropLighterWorld = DrawWorld + ManagerWorld + PathWorld + TriggerWorld` | the hooks' bounds | compiler |
+| F104 `prop_model` / `prop_sprite` | free functions in `props/tables.rs`, not re-exported by `props.rs` (a shared file) | the brief; callers use `props::tables::prop_model` | – |
+
+### C lookups
+
+| Function | Kind | What the C showed that the plan did not say |
+|---|---|---|
+| `gspropsDll_entrypoint_3` | plan unclear | the `unk_12` store is bit 8 of the links word (the "end of the chain" bit) and is set only when the loaded node's shape bit 0 is clear; the loaded node is copied whole first |
+| `gspropsDll_entrypoint_4` | plan unclear | the flags' low byte gets bit 4 (enabled) set; for a model prop (flags bit 1) bit 5 is cleared; the head and position are copied whole; the push draws a random phase that the copy then overwrites (the random stream advances) |
+| `gspropsDll_entrypoint_1` | unverifiable-style | the fifth argument of `func_80108DC0` (the next link) is unused; the spawn argument is the node pointer; `unk74_7` and `unk7A_5` are behaviour bits 15..7 and presentation bit 5 (confirmed by the oracle through the actor's words) |
+| `func_8080000C_chproplighter` | plan unclear | the yaw is stored at +0x48 (rotation.y) from `prop[2]`, the pitch at +0x44 from `prop[3]`; the lookup is called with the prop itself (its first halfword) and its result masked to 16 bits; the model is set with animation 0 |
+| `func_800136E4` | mismatch (allow list) | a label inside `func_800136D0`: the allow list names the latter |
+
+### Glitch candidates and narrowed domains
+
+| Where | Panic message | DEVIATIONS row |
+|---|---|---|
+| `prop_model` / `prop_sprite` past the table | `a prop's type index lies inside the model table (the original reads past it)` (`... sprite table ...`) | `integration/deviations.md`, row 1 |
+| `partition_plain_nodes` for a range with a count and no start | `a cube's range with nodes has a start (the original answers a stray address)` | row 2 |
+
+Narrowed domains: the oracle draws type indices inside the tables; ranges with a
+start whenever the count is not 0; pools that never grow (a growth is compared
+in `props_core_a.toml`).
+
+### Assumptions and limits of the oracle
+
+- **\[A\]** The callees of `first_update` run for real on their shallow paths:
+  `set_model` returns at once (the marker holds the requested model and
+  animation 0), `copy_lighting_options` releases nothing (no resources held),
+  the floor cast never hits (a hit is compared in
+  `rotation_flags_floor_probe.toml`), `mark_for_deletion` meets no link. The
+  oracle therefore verifies `first_update`'s own steps and their order (the
+  arguments the callees get, the stub log of the cast, the sync and the search),
+  not the callees' deep paths, which their own specifications compare.
+- The spawn entry shares one actor object between all spawns of a case (the
+  stub's object is the same in every call); both sides accumulate the same way.
+- The model table of the lighter is a state block of the further overlay
+  (`gsproplookup:D_80800040_gsproplookup`); the lookups' tables are state blocks
+  too (random per case): ROM content never enters the repository.
+- `gspropsDll_entrypoint_0` appends to a list of eight (the original's table has
+  500); the count starts at 0 to 2.
+
+### Bridge methods this part replaces
+
+None: `first_update` leaves `markers::set_prop_flag` (which reaches the prop
+through `PendingFramework::cube_prop_mut`) in place; the coordinator switches it
+at integration. `gspropsDll_entrypoint_1`'s port replaces nothing; the bridge's
+`SpatialWorld::spawn_placed_actors` (`func_800BDCB8`) is 4b's caller of it.
+
+### Changes to code on main
+
+Additions only: the three bodies (`tables.rs`, `loader.rs`, `prop_lighter.rs`) and
+their unit tests (`loader.rs`: 7; `tables.rs`: 4).
+
+### Mutation check
+
+First job `w7-0001` (52 mutants): 48 caught, 4 survived. The second round (the
+four, with the unit tests added below) is the final result; its ticket and counts
+are in the final answer.
+
+| Mutant | Verdict | Judgement |
+|---|---|---|
+| lookup: index masked to eleven bits (m02) | survived | equivalent in the oracle's domain (the tables have 90 and 62 entries); closed for the unit tests: `the_type_index_has_all_twelve_bits` |
+| partition: the current node's test dropped in the exchange loop (m10) | survived | equivalent: the node being moved down is plain at the start and stays plain |
+| partition: count clamped at 200 (m14) | survived | unreachable by the oracle (ranges of at most five nodes); closed for the unit tests: `the_count_of_plain_nodes_is_exact_up_to_a_byte` (255, 256, 257 nodes) |
+| spawn: the node not read again after the spawn (m33) | survived | equivalent while nothing writes the node during the spawn; the stub's hook cannot |

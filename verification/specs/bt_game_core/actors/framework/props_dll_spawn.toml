@@ -1,0 +1,130 @@
+# Harness specification for bt_game_core::actors::framework::props::loader,
+# gspropsDll_entrypoint_1 (overlays/gs/propsDll.c): the rest part
+# `props_overlays_b` of wave 4a (plan g2/props.md, C82a, F106).
+#
+# The function sorts the caller's list of node props by their actor ids (an
+# exchange sort that is not stable) and spawns each node's actor on its path
+# (func_80108DC0, which runs for real with the registry, the kind's spawn hook,
+# the search by a placement number and the path queries as stubs, as in
+# spawn_respawn_path.toml). An actor that was made gets the node's radius as its
+# placement value (behaviour bits 15 to 7), its overlay marked resident
+# (presentation bit 5) and the node's scale (gspropmarker_entrypoint_3 of the
+# overlay gspropmarker, real; the position's conversion by gspropctrl, real).
+#
+# It is a file of its own because the entry runs two further overlays for real
+# (the overlay sweep loads a specification's primary overlay only, so the file
+# has none: `overlays` names gspropsDll, whose entry point is under test, and the
+# two it calls).
+#
+# The list holds eight pointers to node props the case builds; `count` of them
+# are used. The nodes the port sorts are elements of an array of node props that
+# the adapter builds from the case's objects (element k is object k's 0x14
+# bytes; the chain nodes the search stub hands out are objects too). Every spawn
+# makes the same actor object (the stub's), so the actor accumulates the last
+# node's values on both sides.
+
+module = "bt_game_core::actors::framework::props::loader"
+tu = "overlays/gs/propsDll.c"
+overlays = ["gspropsDll", "gspropctrl", "gspropmarker"]
+# The function reads node props and writes the list and the new actors (R-6.5):
+# snapshot, confirmed.
+verification = "snapshot"
+callees = "tu"
+cases = 600
+
+# ---- layouts ----
+
+# A node prop of the list: the actor id (small, so that equal ids meet), the
+# position, the shape (its radius is the actor's placement value), the
+# parameter (the yaw above, the scale below) and the links (the placement number
+# 0 to 5 in the upper eleven bits, which the search stub is made for).
+[[layout]]
+name = "ListNode"
+size = 0x14
+fields = [
+  { offset = 0x0, type = "i16[3]", name = "position", special = [0, 1, -1, 32767, -32768] },
+  { offset = 0x6, type = "u16", name = "shape", special = [0, 0x80, 0xFF80, 0xFFFF] },
+  { offset = 0x8, type = "u16", name = "id", range = [0.0, 4.0], special = [0, 1, 2] },
+  { offset = 0xC, type = "u32", name = "parameter", special = [0, 1, 99, 100, 0x7FFFFF, 0x800000, 0xFFFFFFFF] },
+  { offset = 0x10, type = "u32", name = "links", range = [0.0, 12582911.0], special = [0, 2097152, 10485760, 12582911] },
+]
+
+# The list: eight pointers.
+[[layout]]
+name = "NodeList"
+size = 0x20
+fields = [
+  { offset = 0x0, type = "ptr", name = "node_0", points_to = "ListNode" },
+  { offset = 0x4, type = "ptr", name = "node_1", points_to = "ListNode" },
+  { offset = 0x8, type = "ptr", name = "node_2", points_to = "ListNode" },
+  { offset = 0xC, type = "ptr", name = "node_3", points_to = "ListNode" },
+  { offset = 0x10, type = "ptr", name = "node_4", points_to = "ListNode" },
+  { offset = 0x14, type = "ptr", name = "node_5", points_to = "ListNode" },
+  { offset = 0x18, type = "ptr", name = "node_6", points_to = "ListNode" },
+  { offset = 0x1C, type = "ptr", name = "node_7", points_to = "ListNode" },
+]
+
+# A node prop of the chain: the shape's bit 0 (the chain goes on through the
+# node) and the link to the next number (bits 20..10 of the word at +0x10) from 0
+# to 5. The position is the path's end.
+[[layout]]
+name = "ChainNode"
+size = 0x14
+fields = [
+  { offset = 0x0, type = "i16[3]", name = "position", special = [0, 1, -1, 32767, -32768] },
+  { offset = 0x6, type = "u16", name = "shape" },
+  { offset = 0x10, type = "u32", name = "links", range = [0.0, 6143.0], special = [0, 0x400] },
+]
+
+# A kind's descriptor, as the spawn reads it: the spawn hook (+0x38, called
+# without a test).
+[[layout]]
+name = "SpawnInfo"
+size = 0x50
+fields = [
+  { offset = 0x38, type = "callback", name = "spawn", callee = "info.spawn" },
+]
+
+# The new actor of a spawn: the whole actor, since the function writes its
+# behaviour, presentation and scale words.
+[[layout]]
+name = "PathActor"
+size = 0x9C
+fields = [
+  { offset = 0x10, type = "u32", name = "kind", range = [0.0, 0.0] },
+]
+
+# The path follower the original acquires.
+[[layout]]
+name = "Follower"
+size = 0x10
+fields = []
+
+# The handle of a path: only its address is passed on.
+[[layout]]
+name = "SplineHandle"
+size = 0x4
+fields = []
+
+# ---- gspropsDll_entrypoint_1 ----
+
+[[function]]
+original = "gspropsDll_entrypoint_1"
+rust = "spawn_placed_actors"
+allow = ["func_80108DC0", "func_80108C90", "func_80108CF4", "func_80102FDC", "gspropctrl:*", "gspropmarker:*"]
+inputs = [
+  { name = "list", type = "NodeList*" },
+  { name = "count", type = "i32", range = [0.0, 8.0], special = [0, 1, 2, 7, 8] },
+]
+stubs = [
+  { callee = "kind_a.info", callback = true, returns = "ptr", object = "SpawnInfo*" },
+  { callee = "_gemarkersDll_entrypoint_0", args = ["i32"], returns = "u32", value = 2164258816 },
+  { callee = "info.spawn", callback = true, args = ["i32[3]", "i32", "ptr", "ptr", "ptr"], returns = "ptr", object = { type = "PathActor*", nullable = true } },
+  { callee = "_gccubesearch_entrypoint_17", args = ["i32", "ptr"], returns = "ptr", object = { type = "ChainNode*", per_arg = 0, count = 6, nullable = true } },
+  { callee = "_glsplinefind_entrypoint_4", args = ["i32[3]", "i32[3]"], returns = "i32", value = "random" },
+  { callee = "_glsplinefind_entrypoint_2", args = ["i32[3]"], returns = "i32", value = "random" },
+  { callee = "func_8010556C", args = ["ptr"], returns = "ptr", object = "Follower*" },
+  { callee = "func_800D7520", args = ["i32"], returns = "ptr", object = "SplineHandle*" },
+  { callee = "func_800C82CC", args = ["ptr", "f32[3]"], returns = "f32", value = "random" },
+]
+notes = "Sorts the first `count` nodes of the list by actor id, then spawns each on its path; an actor made gets the node's radius, residency and scale."
