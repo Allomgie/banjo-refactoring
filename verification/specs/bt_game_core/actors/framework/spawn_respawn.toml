@@ -1034,3 +1034,105 @@ stubs = [
   { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool" },
   { callee = "func_800819B4", args = ["ptr"] },
 ]
+
+# ---- step spawn_b: the other pushes and the by-value spawn wrappers ----
+
+# The pushes with one, two, three and six words (entries 0, 4 and 5 are
+# above): the same port function, the words as given.
+[[function]]
+original = "chbaddiesetup_entrypoint_1"
+rust = "DeferredCalls::push"
+allow = ["func_800A5D60", "func_80800000_chbaddiesetup"]
+inputs = [
+  { name = "hook", type = "fn", one_of = ["_chbaddiesetup_entrypoint_8", "func_80108A8C", "func_80108B44"] },
+  { name = "word_0", type = "u32", special = [0, 1, 0xFFFFFFFF] },
+]
+
+[[function]]
+original = "chbaddiesetup_entrypoint_2"
+rust = "DeferredCalls::push"
+allow = ["func_800A5D60", "func_80800000_chbaddiesetup"]
+inputs = [
+  { name = "hook", type = "fn", one_of = ["_chbaddiesetup_entrypoint_8", "func_80108A8C", "func_80108B44"] },
+  { name = "word_0", type = "u32", special = [0, 1, 0xFFFFFFFF] },
+  { name = "word_1", type = "u32", special = [0, 1, 0xFFFFFFFF] },
+]
+
+[[function]]
+original = "chbaddiesetup_entrypoint_3"
+rust = "DeferredCalls::push"
+allow = ["func_800A5D60", "func_80800000_chbaddiesetup"]
+inputs = [
+  { name = "hook", type = "fn", one_of = ["_chbaddiesetup_entrypoint_8", "func_80108A8C", "func_80108B44"] },
+  { name = "word_0", type = "u32", special = [0, 1, 0xFFFFFFFF] },
+  { name = "word_1", type = "u32", special = [0, 1, 0xFFFFFFFF] },
+  { name = "word_2", type = "u32", special = [0, 1, 0xFFFFFFFF] },
+]
+
+[[function]]
+original = "chbaddiesetup_entrypoint_6"
+rust = "DeferredCalls::push"
+allow = ["func_800A5D60", "func_80800000_chbaddiesetup"]
+inputs = [
+  { name = "hook", type = "fn", one_of = ["_chbaddiesetup_entrypoint_8", "func_80108A8C", "func_80108B44"] },
+  { name = "word_0", type = "u32", special = [0, 1, 0xFFFFFFFF] },
+  { name = "word_1", type = "u32", special = [0, 1, 0xFFFFFFFF] },
+  { name = "word_2", type = "u32", special = [0, 1, 0xFFFFFFFF] },
+  { name = "word_3", type = "u32", special = [0, 1, 0xFFFFFFFF] },
+  { name = "word_4", type = "u32", special = [0, 1, 0xFFFFFFFF] },
+  { name = "word_5", type = "u32", special = [0, 1, 0xFFFFFFFF] },
+]
+
+# The by-value spawn: the struct of an id and three floats is passed in the
+# four argument registers (o32), so its fields are four scalar inputs. The
+# position is converted into whole units (func_800EE904, real) and spawned
+# with the yaw 0 (func_80108474): a component that does not fit an int stops
+# the console there.
+[[function]]
+original = "chbaddiesetup_entrypoint_7"
+rust = "spawn_here"
+traps = "float_to_int"
+allow = ["func_80108474", "func_80108C90", "func_800EE904"]
+inputs = [
+  { name = "actor_id", type = "i32", range = [181.0, 185.0], special = [0xB5, 0xB6, 0xB7, 0xB8, 0xB9, 0x545, 0x546] },
+  { name = "x", type = "f32", range = [-100000.0, 100000.0], special = [0.0, 0.9, -0.9, 32767.5, 2147483520.0, 3.0e9, -3.0e9] },
+  { name = "y", type = "f32", range = [-100000.0, 100000.0], special = [0.0, 0.9, -0.9, 32767.5, 2147483520.0, 3.0e9, -3.0e9] },
+  { name = "z", type = "f32", range = [-100000.0, 100000.0], special = [0.0, 0.9, -0.9, 32767.5, 2147483520.0, 3.0e9, -3.0e9] },
+]
+stubs = [
+  { callee = "kind_a.info", callback = true, returns = "ptr", object = "SpawnInfo*" },
+  { callee = "_gemarkersDll_entrypoint_0", args = ["i32"], returns = "u32", value = 2164258816 },
+  { callee = "info.spawn", callback = true, args = ["i32[3]", "i32", "ptr", "ptr", "u32"], returns = "ptr", object = { type = "NewActor*", nullable = true } },
+]
+
+# The spawns through the bounce: the position is a local array of the
+# original, passed to the bounce's spawn (_chbounce_entrypoint_6); the
+# second one first sets the bounce's angle (_chbounce_entrypoint_2, the
+# fifth argument is on the stack).
+[[function]]
+original = "chbaddiesetup_entrypoint_9"
+rust = "spawn_bounced"
+inputs = [
+  { name = "actor_id", type = "i32", range = [181.0, 185.0], special = [0xB5, 0xB6, 0xB7, 0xB8, 0xB9, 0x545, 0x546] },
+  { name = "x", type = "f32", range = [-100000.0, 100000.0], special = [0.0, 0.9, -0.9, 32767.5, 2147483520.0, 3.0e9, -3.0e9] },
+  { name = "y", type = "f32", range = [-100000.0, 100000.0], special = [0.0, 0.9, -0.9, 32767.5, 2147483520.0, 3.0e9, -3.0e9] },
+  { name = "z", type = "f32", range = [-100000.0, 100000.0], special = [0.0, 0.9, -0.9, 32767.5, 2147483520.0, 3.0e9, -3.0e9] },
+]
+stubs = [
+  { callee = "_chbounce_entrypoint_6", args = ["i32", "f32[3]"] },
+]
+
+[[function]]
+original = "chbaddiesetup_entrypoint_10"
+rust = "spawn_bouncing"
+inputs = [
+  { name = "actor_id", type = "i32", range = [181.0, 185.0], special = [0xB5, 0xB6, 0xB7, 0xB8, 0xB9, 0x545, 0x546] },
+  { name = "x", type = "f32", range = [-100000.0, 100000.0], special = [0.0, 0.9, -0.9, 32767.5, 2147483520.0, 3.0e9, -3.0e9] },
+  { name = "y", type = "f32", range = [-100000.0, 100000.0], special = [0.0, 0.9, -0.9, 32767.5, 2147483520.0, 3.0e9, -3.0e9] },
+  { name = "z", type = "f32", range = [-100000.0, 100000.0], special = [0.0, 0.9, -0.9, 32767.5, 2147483520.0, 3.0e9, -3.0e9] },
+  { name = "angle", type = "f32", range = [-1000.0, 1000.0], special = [0.0, 0.9, -0.9, 1.2, 3.0e9] },
+]
+stubs = [
+  { callee = "_chbounce_entrypoint_2", args = ["f32"] },
+  { callee = "_chbounce_entrypoint_6", args = ["i32", "f32[3]"] },
+]

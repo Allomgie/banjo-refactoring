@@ -4731,10 +4731,10 @@ summary = "Lifecycle hooks of the baddie/actor population ('chbaddie' DLL), call
 confidence = "high"
 evidence = "All four entrypoints are called only from core2/1E7F4D0.c (map_object_population -> actors::framework in core.toml). entrypoint_1 calls func_800CB9B4 (1EA5180 zone bounds), func_800BDD00/func_800BDCB8 (1E96E60 cube grid), func_800FF390 (1ED8C80 actor pool init), _suautobaddies_entrypoint_0; entrypoint_2 calls func_800FF564, func_800CB9D8, heap_free; entrypoint_3 dispatches queued {func, args[6], argc} records (the queue is filled by ch/bad/diesetup.c)."
 merge_with = ["core2/1E7F4D0.c", "overlays/ch/bad/diesetup.c"]
-rust_notes = "A Dll-style overlay that only extends core2/1E7F4D0: merge into the same Rust module. The deferred-call queue becomes Vec<Box<dyn FnOnce(&mut World)>> or an enum DeferredSpawn, flushed once per frame. The argc switch disappears."
+rust_notes = "Steps spawn_b and spawn_b-b (wave 4a) port all four functions into population.rs and deferred.rs: chbaddieDll_entrypoint_0 (init_population), _1 (start_population), _2 (free_population), _3 (flush_deferred). All four are compared by the oracle with 0 mismatches: _0 and _3 in spawn_respawn_population.toml, _1 and _2 in spawn_respawn_lifecycle.toml / spawn_respawn_lifecycle_end.toml (the manager's init and free and the auto-spawn rules run for real on both sides, over an array without actors)."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "verified"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -4754,10 +4754,10 @@ summary = "Deferred-call queue API ('chbaddiesetup'): entrypoints 0-6 append a f
 confidence = "high"
 evidence = "All push functions call func_800A5D60 (core2/1E7F4D0 accessor of the 0x2C0-byte state block) and write 32-byte records {func, arg0..5, argc}; func_80800000 rejects when the queue is missing or holds 0x16 entries. Used by about 50 TUs (ba/*, bs/*, ch/*, su/*, core2/1E68670, 1E6B900, 1EA9160, 1EE1510, 1EE27C0). Wrappers call func_80108474/func_80108454 (1EE1510 actor spawn) and _chbounce_entrypoint_2/6."
 merge_with = ["core2/1E7F4D0.c", "overlays/ch/bad/dieDll.c"]
-rust_notes = "Replace the 7 arity-specific push functions with one generic push(closure) or an enum of deferred commands. Note the hard capacity of 22 (0x16): decide whether to keep it (drop extra calls, which is observable) or make the queue unbounded and list that in DEVIATIONS.md."
+rust_notes = "Step spawn_b (wave 4a): the pushes _1, _2, _3, _6 are DeferredCalls::push (compared with 0 mismatches); _7, _9, _10 are spawn_here, spawn_bounced, spawn_bouncing (compared); _0, _4, _5 and has_room were compared in steps K0 and K1."
 asm_only = []
 open_questions = ""
-status = "in_progress"
+status = "verified"
 verification = "snapshot"
 
 [[tu.target]]

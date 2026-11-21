@@ -1,0 +1,279 @@
+# Harness specification for the population's hooks of the spawn_respawn plan of
+# bt_game_core::actors::framework (docs/VERIFICATION.md §4), step spawn_b of
+# wave 4a: from core2/1E7F4D0.c func_800A5BE0 (`init_population`), func_800A5C04
+# (`DeferredCalls::allocate`) and func_800A5CF0
+# (`Population::set_spawn_after_load`), and the flush of the deferred queue,
+# chbaddieDll_entrypoint_3 of overlays/ch/bad/dieDll.c (`flush_deferred`).
+#
+# The primary overlay is chbaddieDll: func_800A5BE0 calls its entry 0 through
+# the loader stub, which goes on in the overlay's function (allowed). The state
+# block D_80127110 is the queue's block pointer, its count (D_80127114) and the
+# spawn-after-load byte (D_80127115): the overlay's init writes the last two
+# relative to the block's address.
+#
+# func_800A5C04 allocates the 0x2C0-byte block with heap_alloc, served by the
+# runner (I11: a zeroed block), and stores its pointer: the old pointer is
+# lost. The port reports the allocation of its 22 empty calls.
+#
+# The flush runs the hooks of the queued calls. In the original they are
+# functions called with 0 to 6 words; here they are callbacks (I19), one per
+# word count (hook.n0 to hook.n6), and call i of the block holds hook.n(i mod 7).
+# The test gives each call the count i mod 7, and in some cases a count that
+# the flush skips (7, -1, 0x7FFFFFFF): the callbacks log the words they get.
+# The queue is an input object here (the state words are unused), count 0 to 22.
+# A hook that pushes onto the queue is not expressible (the callbacks are
+# stubs); the unit test `a_hook_that_pushes_runs_in_the_same_flush` covers it.
+
+module = "bt_game_core::actors::framework::{population, deferred}"
+tu = "core2/1E7F4D0.c, overlays/ch/bad/dieDll.c"
+overlay = "chbaddieDll"
+verification = "snapshot"
+callees = "function"
+cases = 1000
+
+[heap]
+alloc = "heap_alloc"
+free = "heap_free"
+
+[[layout]]
+name = "CallBlock"
+size = 0x2C0
+fields = [
+  { offset = 0x0, type = "callback", name = "hook_0", callee = "hook.n0" },
+  { offset = 0x20, type = "callback", name = "hook_1", callee = "hook.n1" },
+  { offset = 0x40, type = "callback", name = "hook_2", callee = "hook.n2" },
+  { offset = 0x60, type = "callback", name = "hook_3", callee = "hook.n3" },
+  { offset = 0x80, type = "callback", name = "hook_4", callee = "hook.n4" },
+  { offset = 0xA0, type = "callback", name = "hook_5", callee = "hook.n5" },
+  { offset = 0xC0, type = "callback", name = "hook_6", callee = "hook.n6" },
+  { offset = 0xE0, type = "callback", name = "hook_7", callee = "hook.n0" },
+  { offset = 0x100, type = "callback", name = "hook_8", callee = "hook.n1" },
+  { offset = 0x120, type = "callback", name = "hook_9", callee = "hook.n2" },
+  { offset = 0x140, type = "callback", name = "hook_10", callee = "hook.n3" },
+  { offset = 0x160, type = "callback", name = "hook_11", callee = "hook.n4" },
+  { offset = 0x180, type = "callback", name = "hook_12", callee = "hook.n5" },
+  { offset = 0x1A0, type = "callback", name = "hook_13", callee = "hook.n6" },
+  { offset = 0x1C0, type = "callback", name = "hook_14", callee = "hook.n0" },
+  { offset = 0x1E0, type = "callback", name = "hook_15", callee = "hook.n1" },
+  { offset = 0x200, type = "callback", name = "hook_16", callee = "hook.n2" },
+  { offset = 0x220, type = "callback", name = "hook_17", callee = "hook.n3" },
+  { offset = 0x240, type = "callback", name = "hook_18", callee = "hook.n4" },
+  { offset = 0x260, type = "callback", name = "hook_19", callee = "hook.n5" },
+  { offset = 0x280, type = "callback", name = "hook_20", callee = "hook.n6" },
+  { offset = 0x2A0, type = "callback", name = "hook_21", callee = "hook.n0" },
+  { offset = 0x4, type = "u32", name = "word_0_0" },
+  { offset = 0x8, type = "u32", name = "word_0_1" },
+  { offset = 0xC, type = "u32", name = "word_0_2" },
+  { offset = 0x10, type = "u32", name = "word_0_3" },
+  { offset = 0x14, type = "u32", name = "word_0_4" },
+  { offset = 0x18, type = "u32", name = "word_0_5" },
+  { offset = 0x1C, type = "i32", name = "count_0" },
+  { offset = 0x24, type = "u32", name = "word_1_0" },
+  { offset = 0x28, type = "u32", name = "word_1_1" },
+  { offset = 0x2C, type = "u32", name = "word_1_2" },
+  { offset = 0x30, type = "u32", name = "word_1_3" },
+  { offset = 0x34, type = "u32", name = "word_1_4" },
+  { offset = 0x38, type = "u32", name = "word_1_5" },
+  { offset = 0x3C, type = "i32", name = "count_1" },
+  { offset = 0x44, type = "u32", name = "word_2_0" },
+  { offset = 0x48, type = "u32", name = "word_2_1" },
+  { offset = 0x4C, type = "u32", name = "word_2_2" },
+  { offset = 0x50, type = "u32", name = "word_2_3" },
+  { offset = 0x54, type = "u32", name = "word_2_4" },
+  { offset = 0x58, type = "u32", name = "word_2_5" },
+  { offset = 0x5C, type = "i32", name = "count_2" },
+  { offset = 0x64, type = "u32", name = "word_3_0" },
+  { offset = 0x68, type = "u32", name = "word_3_1" },
+  { offset = 0x6C, type = "u32", name = "word_3_2" },
+  { offset = 0x70, type = "u32", name = "word_3_3" },
+  { offset = 0x74, type = "u32", name = "word_3_4" },
+  { offset = 0x78, type = "u32", name = "word_3_5" },
+  { offset = 0x7C, type = "i32", name = "count_3" },
+  { offset = 0x84, type = "u32", name = "word_4_0" },
+  { offset = 0x88, type = "u32", name = "word_4_1" },
+  { offset = 0x8C, type = "u32", name = "word_4_2" },
+  { offset = 0x90, type = "u32", name = "word_4_3" },
+  { offset = 0x94, type = "u32", name = "word_4_4" },
+  { offset = 0x98, type = "u32", name = "word_4_5" },
+  { offset = 0x9C, type = "i32", name = "count_4" },
+  { offset = 0xA4, type = "u32", name = "word_5_0" },
+  { offset = 0xA8, type = "u32", name = "word_5_1" },
+  { offset = 0xAC, type = "u32", name = "word_5_2" },
+  { offset = 0xB0, type = "u32", name = "word_5_3" },
+  { offset = 0xB4, type = "u32", name = "word_5_4" },
+  { offset = 0xB8, type = "u32", name = "word_5_5" },
+  { offset = 0xBC, type = "i32", name = "count_5" },
+  { offset = 0xC4, type = "u32", name = "word_6_0" },
+  { offset = 0xC8, type = "u32", name = "word_6_1" },
+  { offset = 0xCC, type = "u32", name = "word_6_2" },
+  { offset = 0xD0, type = "u32", name = "word_6_3" },
+  { offset = 0xD4, type = "u32", name = "word_6_4" },
+  { offset = 0xD8, type = "u32", name = "word_6_5" },
+  { offset = 0xDC, type = "i32", name = "count_6" },
+  { offset = 0xE4, type = "u32", name = "word_7_0" },
+  { offset = 0xE8, type = "u32", name = "word_7_1" },
+  { offset = 0xEC, type = "u32", name = "word_7_2" },
+  { offset = 0xF0, type = "u32", name = "word_7_3" },
+  { offset = 0xF4, type = "u32", name = "word_7_4" },
+  { offset = 0xF8, type = "u32", name = "word_7_5" },
+  { offset = 0xFC, type = "i32", name = "count_7" },
+  { offset = 0x104, type = "u32", name = "word_8_0" },
+  { offset = 0x108, type = "u32", name = "word_8_1" },
+  { offset = 0x10C, type = "u32", name = "word_8_2" },
+  { offset = 0x110, type = "u32", name = "word_8_3" },
+  { offset = 0x114, type = "u32", name = "word_8_4" },
+  { offset = 0x118, type = "u32", name = "word_8_5" },
+  { offset = 0x11C, type = "i32", name = "count_8" },
+  { offset = 0x124, type = "u32", name = "word_9_0" },
+  { offset = 0x128, type = "u32", name = "word_9_1" },
+  { offset = 0x12C, type = "u32", name = "word_9_2" },
+  { offset = 0x130, type = "u32", name = "word_9_3" },
+  { offset = 0x134, type = "u32", name = "word_9_4" },
+  { offset = 0x138, type = "u32", name = "word_9_5" },
+  { offset = 0x13C, type = "i32", name = "count_9" },
+  { offset = 0x144, type = "u32", name = "word_10_0" },
+  { offset = 0x148, type = "u32", name = "word_10_1" },
+  { offset = 0x14C, type = "u32", name = "word_10_2" },
+  { offset = 0x150, type = "u32", name = "word_10_3" },
+  { offset = 0x154, type = "u32", name = "word_10_4" },
+  { offset = 0x158, type = "u32", name = "word_10_5" },
+  { offset = 0x15C, type = "i32", name = "count_10" },
+  { offset = 0x164, type = "u32", name = "word_11_0" },
+  { offset = 0x168, type = "u32", name = "word_11_1" },
+  { offset = 0x16C, type = "u32", name = "word_11_2" },
+  { offset = 0x170, type = "u32", name = "word_11_3" },
+  { offset = 0x174, type = "u32", name = "word_11_4" },
+  { offset = 0x178, type = "u32", name = "word_11_5" },
+  { offset = 0x17C, type = "i32", name = "count_11" },
+  { offset = 0x184, type = "u32", name = "word_12_0" },
+  { offset = 0x188, type = "u32", name = "word_12_1" },
+  { offset = 0x18C, type = "u32", name = "word_12_2" },
+  { offset = 0x190, type = "u32", name = "word_12_3" },
+  { offset = 0x194, type = "u32", name = "word_12_4" },
+  { offset = 0x198, type = "u32", name = "word_12_5" },
+  { offset = 0x19C, type = "i32", name = "count_12" },
+  { offset = 0x1A4, type = "u32", name = "word_13_0" },
+  { offset = 0x1A8, type = "u32", name = "word_13_1" },
+  { offset = 0x1AC, type = "u32", name = "word_13_2" },
+  { offset = 0x1B0, type = "u32", name = "word_13_3" },
+  { offset = 0x1B4, type = "u32", name = "word_13_4" },
+  { offset = 0x1B8, type = "u32", name = "word_13_5" },
+  { offset = 0x1BC, type = "i32", name = "count_13" },
+  { offset = 0x1C4, type = "u32", name = "word_14_0" },
+  { offset = 0x1C8, type = "u32", name = "word_14_1" },
+  { offset = 0x1CC, type = "u32", name = "word_14_2" },
+  { offset = 0x1D0, type = "u32", name = "word_14_3" },
+  { offset = 0x1D4, type = "u32", name = "word_14_4" },
+  { offset = 0x1D8, type = "u32", name = "word_14_5" },
+  { offset = 0x1DC, type = "i32", name = "count_14" },
+  { offset = 0x1E4, type = "u32", name = "word_15_0" },
+  { offset = 0x1E8, type = "u32", name = "word_15_1" },
+  { offset = 0x1EC, type = "u32", name = "word_15_2" },
+  { offset = 0x1F0, type = "u32", name = "word_15_3" },
+  { offset = 0x1F4, type = "u32", name = "word_15_4" },
+  { offset = 0x1F8, type = "u32", name = "word_15_5" },
+  { offset = 0x1FC, type = "i32", name = "count_15" },
+  { offset = 0x204, type = "u32", name = "word_16_0" },
+  { offset = 0x208, type = "u32", name = "word_16_1" },
+  { offset = 0x20C, type = "u32", name = "word_16_2" },
+  { offset = 0x210, type = "u32", name = "word_16_3" },
+  { offset = 0x214, type = "u32", name = "word_16_4" },
+  { offset = 0x218, type = "u32", name = "word_16_5" },
+  { offset = 0x21C, type = "i32", name = "count_16" },
+  { offset = 0x224, type = "u32", name = "word_17_0" },
+  { offset = 0x228, type = "u32", name = "word_17_1" },
+  { offset = 0x22C, type = "u32", name = "word_17_2" },
+  { offset = 0x230, type = "u32", name = "word_17_3" },
+  { offset = 0x234, type = "u32", name = "word_17_4" },
+  { offset = 0x238, type = "u32", name = "word_17_5" },
+  { offset = 0x23C, type = "i32", name = "count_17" },
+  { offset = 0x244, type = "u32", name = "word_18_0" },
+  { offset = 0x248, type = "u32", name = "word_18_1" },
+  { offset = 0x24C, type = "u32", name = "word_18_2" },
+  { offset = 0x250, type = "u32", name = "word_18_3" },
+  { offset = 0x254, type = "u32", name = "word_18_4" },
+  { offset = 0x258, type = "u32", name = "word_18_5" },
+  { offset = 0x25C, type = "i32", name = "count_18" },
+  { offset = 0x264, type = "u32", name = "word_19_0" },
+  { offset = 0x268, type = "u32", name = "word_19_1" },
+  { offset = 0x26C, type = "u32", name = "word_19_2" },
+  { offset = 0x270, type = "u32", name = "word_19_3" },
+  { offset = 0x274, type = "u32", name = "word_19_4" },
+  { offset = 0x278, type = "u32", name = "word_19_5" },
+  { offset = 0x27C, type = "i32", name = "count_19" },
+  { offset = 0x284, type = "u32", name = "word_20_0" },
+  { offset = 0x288, type = "u32", name = "word_20_1" },
+  { offset = 0x28C, type = "u32", name = "word_20_2" },
+  { offset = 0x290, type = "u32", name = "word_20_3" },
+  { offset = 0x294, type = "u32", name = "word_20_4" },
+  { offset = 0x298, type = "u32", name = "word_20_5" },
+  { offset = 0x29C, type = "i32", name = "count_20" },
+  { offset = 0x2A4, type = "u32", name = "word_21_0" },
+  { offset = 0x2A8, type = "u32", name = "word_21_1" },
+  { offset = 0x2AC, type = "u32", name = "word_21_2" },
+  { offset = 0x2B0, type = "u32", name = "word_21_3" },
+  { offset = 0x2B4, type = "u32", name = "word_21_4" },
+  { offset = 0x2B8, type = "u32", name = "word_21_5" },
+  { offset = 0x2BC, type = "i32", name = "count_21" },
+]
+
+# D_80127110 to D_80127115.
+[[layout]]
+name = "PopulationState"
+size = 0x6
+fields = [
+  { offset = 0x0, type = "ptr", name = "calls", points_to = "CallBlock", nullable = true },
+  { offset = 0x4, type = "u8", name = "count", special = [0, 1, 21, 22, 23, 255] },
+  { offset = 0x5, type = "u8", name = "spawn_after_load", special = [0, 1, 2, 255] },
+]
+
+# The queue the flush gets: the block and the count.
+[[layout]]
+name = "FlushQueue"
+size = 0x8
+fields = [
+  { offset = 0x0, type = "ptr", name = "calls", points_to = "CallBlock" },
+  { offset = 0x4, type = "u8", name = "count", range = [0.0, 22.0], special = [0, 1, 5, 21, 22] },
+]
+
+[[state]]
+name = "queue"
+global = "D_80127110"
+layout = "PopulationState"
+
+# The boot's set-up: the count is 0 and the spawn flag 1.
+[[function]]
+original = "func_800A5BE0"
+rust = "init_population"
+allow = ["chbaddieDll_entrypoint_0"]
+
+# The allocation of the queue's block.
+[[function]]
+original = "func_800A5C04"
+rust = "DeferredCalls::allocate"
+allow = ["heap_alloc"]
+
+# The spawn flag is the argument's low byte.
+[[function]]
+original = "func_800A5CF0"
+rust = "Population::set_spawn_after_load"
+inputs = [
+  { name = "value", type = "i32", special = [0, 1, 2, 0xFF, 0x100, 0x1FF, -1, 0x7FFFFFFF, -2147483648] },
+]
+
+# The flush: each call's hook with its words, then the count is 0.
+[[function]]
+original = "chbaddieDll_entrypoint_3"
+rust = "flush_deferred"
+inputs = [
+  { name = "queue", type = "FlushQueue*" },
+]
+stubs = [
+  { callee = "hook.n0", callback = true, args = [] },
+  { callee = "hook.n1", callback = true, args = ["i32"] },
+  { callee = "hook.n2", callback = true, args = ["i32", "i32"] },
+  { callee = "hook.n3", callback = true, args = ["i32", "i32", "i32"] },
+  { callee = "hook.n4", callback = true, args = ["i32", "i32", "i32", "i32"] },
+  { callee = "hook.n5", callback = true, args = ["i32", "i32", "i32", "i32", "i32"] },
+  { callee = "hook.n6", callback = true, args = ["i32", "i32", "i32", "i32", "i32", "i32"] },
+]

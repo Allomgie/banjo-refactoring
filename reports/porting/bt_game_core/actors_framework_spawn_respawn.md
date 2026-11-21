@@ -436,3 +436,199 @@ Run once on the final tree (the unit tests, the helper and the specifications as
 | `gate_full.sh 5 --no-stamp` | GREEN (137 executables, 394 passed, 235 s) |
 
 Runs needed: 1 oracle run of the construct and of the reset entries after the specification changes (0 mismatches at once), 1 port gate with one fmt fix, 1 full gate (green at the first run).
+
+
+## Step spawn_b (wave 4a): the rest of `core2/1E7F4D0.c` and `ch/bad/diesetup.c`
+
+Worker w3, branch `port/w4a-rest-spawn-b`. Files: `deferred.rs` (the queue's allocation, the flush, the by-value spawn wrappers, 8 unit tests), `population.rs` (the lifecycle functions, 1 unit test); specifications `spawn_respawn.toml` (extended: pushes 1, 2, 3, 6 and wrappers 7, 9, 10) and the new `spawn_respawn_population.toml`; runner: adapter `actors_framework_spawn_respawn_population.rs` and its test, `actors_framework_spawn_respawn.rs` (new arms, the physics world's two methods). Fragment: `lib_rs.txt` (one new `pub mod`, adapter with `SPEC` and `candidate`), `mapping.toml`, `deviations.md`.
+
+`ch/bad/dieDll.c` (4 functions) is in no porter's list; the plan merges them into the lifecycle functions (F47, F50, F52, F58) and the lifecycle functions call them, so they are ported here (`init_population`, `start_population`, `free_population`, `flush_deferred`).
+
+### The functions
+
+| Original | Rust | Cases | Mismatches |
+|---|---|---|---|
+| `chbaddiesetup_entrypoint_1`, `_2`, `_3`, `_6` | `DeferredCalls::push` (aliases) | 1000 each; the hook one of three, words with specials, count 0..255 around 22 | 0 |
+| `chbaddiesetup_entrypoint_7` | `spawn_here` | 1000; the position's float_to_int traps (3e9, 2147483520.0), ids with and without kind | 0 |
+| `chbaddiesetup_entrypoint_9`, `_10` | `spawn_bounced`, `spawn_bouncing` | 1000 each; the call order of `_chbounce_entrypoint_2` and `_6`, the angle with NaN/subnormal specials | 0 |
+| `func_800A5BE0` (+ `chbaddieDll_entrypoint_0` real) | `init_population` | 1000 | 0 |
+| `func_800A5C04` | `DeferredCalls::allocate` | 1000 (served heap: 0x2C0 zero bytes, pointer replaced) | 0 |
+| `func_800A5CF0` | `Population::set_spawn_after_load` | 1000 (0x100, 0x1FF, -1 as specials) | 0 |
+| `chbaddieDll_entrypoint_3` | `flush_deferred` | 1000; 22 calls, hooks as callbacks `hook.n0..n6`, counts 0..6 and skipped counts 7, -1, MAX, MIN | 0 |
+| `func_800A5C28`, `chbaddieDll_entrypoint_1` | `start_map`, `start_population` | **not compared** | n/a |
+| `func_800A5C94` | `spawn_after_load` | **not compared** | n/a |
+| `func_800A5CC4`, `chbaddieDll_entrypoint_2` | `end_map`, `free_population` | **not compared** | n/a |
+| `func_800A5D1C` | `end_frame` | **not compared** | n/a |
+| `func_800A5D6C` | dropped (defragmentation, §6.6, D-20) | n/a | n/a |
+
+### Not compared, and why (open item for a follow-up porter)
+
+`start_population`, `start_map`, `end_map`, `free_population`, `spawn_after_load` and `end_frame` call ported manager functions directly (`manager::init`, `free`, `settle_actors`, `remove_marked`, `refresh_player_sense`) and `spawn_system_actors`. Run for real on the original side (as the plan's §9 says) they need the manager's pools in the spawn_respawn adapter world (the animation pool, floor pool, pose cache, shared slots, the vector's block: the state words and layouts of `manager.toml`'s `init`/`free` entries, about 15 state words), the player world (`PlayerWorld` is not implemented in the spawn_respawn `TestWorld`), and the `SpatialWorld`, `PendingFramework`, `PathWorld`, `MeshFxWorld`, `SessionWorld`, `CollectiblesWorld`, `ManagerWorld`, `PlayerWorld` methods that are `unreachable!` there today (zone bounds, cube zones, collectibles, taxi pack, map restore, population_suppressed, the init/free of floors, paths, mesh effects, respawns). The ports compile with the bounds that follow from their callees and the orchestration follows the C order read in this step (C lookups below); they have no oracle entry and only `Population` has a unit test. The suggested follow-up: one spec file with `overlay = "chbaddieDll"`, `overlays = ["suautobaddies"]` (the pushes of the auto-spawn are logged stubs, as in `autospawn_snapshot.toml`), the manager's `init`/`free` allow lists and states, and `pending_deletes` in -3..0 so that `remove_marked` is trivial.
+
+### Deviations from the plan
+
+| Plan id | What was done | Why | Evidence |
+|---|---|---|---|
+| F57 (`func_800A5D6C` dropped) | as planned; no Rust item | defragmentation | module doc of `population.rs` |
+| F47, F50, F52, F58 | ported although `ch/bad/dieDll.c` is not in the brief's function list | the lifecycle functions need them | |
+| F61, F63, F64 | `spawn_here`, `spawn_bounced`, `spawn_bouncing` in `deferred.rs` (plan §6.1) | | |
+| F58 `flush_deferred` | skips a call whose count is outside 0..=6, panics for a call without hook or a queue without block | the original's `default: break` and its NULL calls | unit tests |
+
+### C lookups
+
+| Function | Kind | What the C showed |
+|---|---|---|
+| `func_800A5BE0`, `chbaddieDll_entrypoint_0` | plan unclear | the overlay's init writes the bytes at +4 and +5 of the block's address: the count and `D_80127115` (1) |
+| `func_800A5D1C` | plan unclear | the test is the count `D_80127114`, not the block |
+| `chbaddieDll_entrypoint_1`, `_2` | plan unclear | order: count 0, zone bounds, cube zones, manager init, then (not suppressed) placed actors, auto-spawn; the free: manager free, zone bounds, `heap_free`, pointer 0, count 0 |
+
+### Glitch candidates and narrowed domains
+
+| Where | Panic message | DEVIATIONS row |
+|---|---|---|
+| `flush_deferred`: a call to run without hook | `a queued call has a hook` | `deviations.md` row 1 |
+| `flush_deferred`: count above 0 without a block | `a queue that is flushed has its block` | row 1 |
+
+### Bridge
+
+None of the functions replaces a `PendingFramework` method.
+
+### Assumptions \[A\]
+
+- **\[A\]** `heap_free(NULL)` in `chbaddieDll_entrypoint_2` is not modelled (the block exists at the map's end).
+- **\[A\]** The words of a call a push did not write are the old bytes: compared for the pushes; the flush reads only the count's words.
+
+### Changes to code on main, and why
+
+`deferred.rs`: new functions, aliases on `push`. `population.rs`: the functions; `Population::set_spawn_after_load`, `spawns_after_load`. Runner: `queue_of` is `pub(crate)`; the spawn_respawn world's `PhysicsWorld` impl writes out its methods (the macro could not be mixed with the two real ones).
+
+### Mutation check
+
+16 mutants (`scripts/mutants.toml`: flush bounds, count range, index step, word slice, allocation, wrapper yaw and order, push room and count, flag wrap, init), final ticket **w3-0002** (`workers/w3/mut/w3-0002/result.md`): 16 caught, 0 survived, 0 build-error, 0 not-applied. Source hash of the result = source hash of the final tree: yes. Gate: cargo fmt/clippy/test, check_mapping tree and coverage, lint_port, spec_skeleton, cargo doc, runner fmt/clippy and both oracle tests green; `gate_full.sh 3 --no-stamp` red only at `types_classify.py --check` (types_local.toml regenerated at integration). Runs: 3 oracle runs of the main test, 3 of the population test, 1 full gate.
+
+## Step spawn_b-b (wave 4a): the oracle entries of the six lifecycle functions
+
+Worker w3, branch `port/w4a-rest-spawn-b`. The six functions that step spawn_b ported without an oracle entry (`start_map`, `start_population`, `spawn_after_load`, `end_map`, `free_population`, `end_frame`) are compared, have unit tests and mutants. The Rust bodies are unchanged; the work is the specifications, the adapter world, the tests and the mutation check. Files: port repo `population.rs` (module doc, 8 new unit tests), `test_stubs.rs` (macro split, below), the specifications `spawn_respawn_lifecycle.toml` (new, `start_map`, `start_population`) and `spawn_respawn_lifecycle_end.toml` (new, `end_map`, `free_population`, `spawn_after_load`, `end_frame`); runner `port_tests`: adapters `actors_framework_spawn_respawn_lifecycle.rs` (new) and `actors_framework_spawn_respawn_lifecycle_end.rs` (new, a thin module with its own `SPEC`), the oracle test `tests/actors_framework_spawn_respawn_lifecycle.rs` (new, two tests), `actors_framework_spawn_respawn.rs` (the world, extended), `actors_framework_spawn_respawn_population.rs` (`callback_queue` helper), `framework_stubs.rs` (macro split), `lib.rs`. Fragments: `lib_rs.txt` (the two adapter modules and the population one), `mapping.toml` (the three TUs `verified`), `deviations.md` (unchanged from spawn_b).
+
+### The functions
+
+| Original | Rust | Cases | Traps | Mismatches |
+|---|---|---|---|---|
+| `func_800A5C28` | `start_map` | 600; 14666 up-calls | the order of the nine steps; the suppression asked twice (the population's and the map's), answered per call; the map passed to `_cosectionstor_entrypoint_4`; the queue count 0..22 before the reset | 0 |
+| `chbaddieDll_entrypoint_1` | `start_population` | 600; 11317 up-calls | called with the address of `D_80127110` (an input fixed to 0x80127110); the count reset (initial 0, 1, 5, 21, 22 and random), the set-up order, the guard, placed actors before the rules; the rules' pushes logged as the stubs and the count written back without them | 0 |
+| `func_800A5C94` | `spawn_after_load` | 600; 4504 | the flag 0, 1, 2, 255 and random (the byte is tested for not 0); the residency stubs after the settling | 0 |
+| `func_800A5CC4` | `end_map` | 600; 10800 | taxi pack before the population; the pool, array, collector and shared-slot frees in the manager's order; the queue's block freed last | 0 |
+| `chbaddieDll_entrypoint_2` | `free_population` | 600; 10200 | the block freed and its pointer and count cleared; an array without a vector, or with an empty one | 0 |
+| `func_800A5D1C` | `end_frame` | 600; 8619 | the count 0, 1, 5, 21, 22 (the test is for not 0); the sense and the flush with 22 hooks `hook.n0..n6` and skipped counts; `pending_deletes` -3..3 over an empty vector (the removal sets a positive count to 0) | 0 |
+
+How the world is built (the predecessor's proposal, as it turned out):
+
+- **One adapter world.** The spawn_respawn adapter's `TestWorld` serves the lifecycle: it already answers the auto-spawn rules (`spawn_system_actors` runs for real in `suautobaddies_entrypoint_0`, with the stubs of `autospawn_snapshot.toml`) and the queue. What the lifecycle added: `PlayerWorld` (the sense's five stubs, the taxi pack's two) and `ActorLightingEnvironment` (the collector's free) in the new adapter module; in `actors_framework_spawn_respawn.rs` the up-calls that were `unreachable!` now log their stub (the zone bounds, cube zones, placed actors and end of the cubes' set-up; the population question; the stored map state; the collectibles; the set-up and free of floors, paths, mesh effects and respawns; the auto-spawn's entry 1) and two fields (`lighting`, `sense_object`). The macros `unreached_spatial_extras` and `unreached_player_world` of `framework_stubs.rs` (and of `test_stubs.rs`) are split so that the zone methods and the taxi methods can be replaced: the old names expand to the same code.
+- **The manager runs for real** (`manager::init`, `free`, `settle_actors`, `remove_marked`, `refresh_player_sense` against `func_800FF390`, `func_800FF564`, `func_801002C0`, `func_800FFB74`, `func_8010D1E8`), with the layouts of the pools copied from `manager.toml` by `scripts/gen_lifecycle_spec.py` (animation pool, pose cache, floor pool, shared slots, collector cell, player sense) and the adapter code of the manager's adapter (`k1bb_pools::load/store/store_new_pool`, `decode_shared_slots`, `vector_block`), over an array that holds no actor: the manager's loops over actors are compared in `manager.toml`.
+- **The queue.** The pushes of the auto-spawn rules are stubs in the original (the overlay `chbaddiesetup` is not loaded), so the original leaves the block and its count as the reset left them. The adapter logs the calls the port queued as `_chbaddiesetup_entrypoint_0` and `_4` (existing code) and writes the count back without them; an initial count that was not reset would make the port log the old records and fail. The flush of `end_frame` runs the hooks of the population spec (`hook.n0..n6`, callbacks).
+- **Two specifications.** `func_801002C0` calls `_suautobaddies_entrypoint_1`, which cannot be a stub where the overlay `suautobaddies` is loaded (I14); `suautobaddies_entrypoint_0` needs it loaded. So `start_map` and `start_population` are in `spawn_respawn_lifecycle.toml`, with `chbaddieDll` and `suautobaddies` both as further overlays (`overlays`) and **no primary overlay**: the overlay sweep (`i20_further_overlays::overlay_functions_behave_the_same_relocated`) loads only the primary overlay of the first spec file of an overlay, so a primary `chbaddieDll` with a second overlay made it fail (`suautobaddies_entrypoint_0` not found relocated; the first `gate_full` run was red there until I dropped the primary overlay). The other four (`overlay = "chbaddieDll"`, nothing further) are in `spawn_respawn_lifecycle_end.toml`. Each file has its own adapter module (the second only names its `SPEC` and delegates), so the fuzz registry gets two entries.
+- **The overlay entries** (`chbaddieDll_entrypoint_1`, `_2`) get their `state` argument as a `u32` input fixed to 0x80127110, the address of the state block `D_80127110` (the symbol names the address), so the original's pushes and frees and the port's queue are the same block.
+
+### Not observable, and the reasons
+
+- **\[A\]** `delete_flagged_kinds` and the `remove_marked` of `start_map` see no actor in any case: the set-up `func_800FF390` makes a new empty vector, and the placement and the spawn functions are stubs (`func_800BDCB8`, `info.spawn`), so no actor exists when they run. The oracle sees the calls only as real code over an empty vector, which logs nothing. The unit tests (`the_map_starts_with_the_collectibles_and_ends_with_the_cubes`) put a marked actor in with the placement and fix the order.
+- **\[A\]** The removal at the end of `end_frame` is visible through `pending_deletes` (-3..3 over a vector without actors: a positive count is set to 0), but its order against the flush is not (the hooks are callbacks that mark nothing): the unit test `the_frame_ends_with_the_removal_and_senses_and_flushes_only_when_calls_are_queued` fixes it.
+- **\[A\]** `heap_free(NULL)` of the queue's block is not modelled (the block is there in every case), as in step spawn_b.
+- **Runner behaviour found.** A random word of an object that has the top nibble 0xE or 0xF is read as a reference to an object, and relocated in the original only: a hand-made vector object with random bytes failed in about every third case at one random word. The vector's bytes are zero.
+
+### Deviations from the plan
+
+None. The six functions are as step spawn_b ported them (F49 to F52, F55); no code of `population.rs` changed.
+
+### C lookups
+
+| Function | Kind | What the C showed |
+|---|---|---|
+| `func_800FF390`, `func_801065E0`, `func_80106A20` | mismatch | `vector_new(0x9C, 0x1E)` for the array and an empty `func_80106A20`: nothing the plan or the port misses. The mismatch was the runner behaviour above (a random body in my vector object), not the port |
+| `func_80108C90`, `func_80108DC0` | mismatch | `func_80108C90` only calls `info->spawn`; nothing writes the returned actor in the paths the lifecycle reaches |
+
+### Glitch candidates and narrowed domains
+
+None new.
+
+### Bridge
+
+None of the functions replaces a `PendingFramework` method.
+
+### Deferred entries
+
+None closed; none opened.
+
+### Mutation check
+
+46 mutants of the six functions in `population.rs` (`scripts/mutants.toml`, written by `scripts/gen_mutants.py`): per function the call removed, the order swapped, the guard inverted, dropped or changed (`!= 0` to `> 1` or to the block's presence, the flag `!= 0` to `== 1`), the reset or the clearing of the queue left out, the wrong map restored. Targets: the lifecycle oracle test (both specifications) and, for survivors, the unit tests of `population`.
+
+- **First job w3-0003** (`workers/w3/mut/w3-0003/result.md`): 42 caught, 4 `caught-unit`, 0 survived, 0 build-error, 0 not-applied.
+- The four `caught-unit` are not gaps of the specification that can be closed; the oracle cannot see them, and the unit tests do:
+  - `sm-no-despawn`, `sm-no-remove`, `sm-remove-first` (`start_map`: the despawn of the flagged kinds and the removal of the marked actors, and their order). The array is empty when they run in every oracle case: the set-up makes a new empty vector, and the placement and the spawn functions that would fill it are stubs. The real code loops over nothing and logs nothing. Caught by `the_map_starts_with_the_collectibles_and_ends_with_the_cubes`, whose placement puts a marked actor in.
+  - `ef-remove-first` (`end_frame`: the removal before the flush). The flush's hooks are callbacks that mark nothing, so the order shows in no state. Caught by `the_frame_ends_with_the_removal_and_senses_and_flushes_only_when_calls_are_queued` (a hook runs before the removal).
+- **Final job w3-0004** (`workers/w3/mut/w3-0004/result.md`): the four above and `sp-no-reset`, `ef-no-remove` and `sal-always` re-run on the final tree (after the specification lost its primary overlay, the report and the comments were written): 3 caught, 4 `caught-unit`. Source hash of the result = source hash of the final tree: yes.
+
+### Gate
+
+- Port repo: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test` (the 9 `population` unit tests included), `check_mapping.py tree` and `coverage`, `lint_port.py`, `spec_skeleton.py --check verification/specs/bt_game_core/actors/framework/spawn_respawn*.toml` (9 files, 0 TODO markers), `RUSTDOCFLAGS="-D warnings" cargo doc --no-deps -p bt_game_core`: all green.
+- Runner repo: `cargo fmt`, `cargo clippy --release --all-targets -- -D warnings`, the oracle tests `actors_framework_spawn_respawn_lifecycle` (6 entries x 600 cases, 0 mismatches), `actors_framework_spawn_respawn` and `actors_framework_spawn_respawn_population`: green.
+- `gate_full.sh 3 --no-stamp`: 399 of 399 runner tests passed; red only at `types_classify.py --check` ("mapping/types_local.toml is out of date"), which is regenerated at integration (not this step's). The first run was red at `i20_further_overlays::overlay_functions_behave_the_same_relocated` (a spec with a primary overlay and a second overlay, see above); fixed.
+- Runs: 17 runs of the lifecycle oracle test (3 to find the world's gaps, 4 for the vector, the rest after changes), 2 `gate_port.sh`, 2 `gate_full.sh`.
+
+## Step spawn_b-c (wave 4a): the lifecycle oracle on the bridge-B2 base
+
+Worker w12, branch `port/w4a-rest-spawn-b-c`. No Rust function is new and none changed in `population.rs` or `deferred.rs`: step spawn_b and spawn_b-b ported and compared all 19 functions of the unit. This step brings their lifecycle oracle onto the main that has bridge-B2 (commit `1656d1c`): since B2, `manager::init` runs `FloorRecords::init` (`func_80104350`), `manager::free` runs `FloorRecords::free` (`func_80104378`), and `release_components` runs `kit::audio::stop_loop_sound` (`subaddieaudioloop_entrypoint_2`, which calls `_3` and the sound's `func_800C2FDC`).
+
+### Spec changes (stubs to allow)
+
+Both lifecycle specifications are written by `scripts/gen_lifecycle_spec.py` from `manager.toml`, so the change is in the generator (it kept `func_80104378` in the free stubs by name) and the files were regenerated.
+
+| Specification | Entries | Change |
+|---|---|---|
+| `spawn_respawn_lifecycle.toml` | `start_map`, `start_population` | `func_80104350` leaves `stubs` and enters `allow` (with `manager.toml`'s `init` allow list); `subaddieaudioloop_entrypoint_2` and `_3` enter `allow` (from the removal's list); `subaddieaudioloop` joins `overlays` |
+| `spawn_respawn_lifecycle_end.toml` | `end_map`, `free_population`, `spawn_after_load`, `end_frame` | `func_80104378` leaves `stubs` and enters `allow` (with `manager.toml`'s `free` allow list); `subaddieaudioloop_entrypoint_2` and `_3` enter `allow`; `subaddieaudioloop` joins `overlays`; the primary `overlay = "chbaddieDll"` becomes `overlays = ["chbaddieDll", "subaddieaudioloop"]` (the overlay sweep loads only the primary overlay of a spec file, a spec with a second overlay has none, as `spawn_respawn_lifecycle.toml` did since step spawn_b-b) |
+
+Checked in every other spawn_respawn specification (`spawn_respawn`, `_construct`, `_defer`, `_fade`, `_path`, `_population`, `_state`, `autospawn_snapshot*`): none names `func_80104350`, `func_80104378`, `func_80104780`, `subaddieaudioloop_entrypoint_2` or `func_8010A79C`, neither as a stub nor in `allow`, so nothing else changed. `func_80104780` and `func_8010A79C` were not reached by the lifecycle entries as stubs either.
+
+### Adapter changes
+
+- `actors_framework_spawn_respawn_lifecycle.rs`: after a set-up the new floor pool is stored with `component_pools::store_new_floor_pool` (the original's allocation after the controllers' pool); the freed pool is written back through `component_pools::store`'s fourth argument (`freed_floors`, the pool as it was before the free).
+- `actors_framework_spawn_respawn.rs`: `TestWorld` has the field `floors_seen`, kept in `framework_mut` as in `actors_framework_manager.rs`, and the item `FloorRecord` is imported.
+- Port repo, `population.rs` unit tests (no code): the test world no longer logs `init_floors`/`free_floors` (the floors are `Framework::floors`, which the manager runs itself): the set-up test checks that the floor pool exists afterwards and the end-of-map test that it is gone; `stop_loop_sound` is no longer logged by the test world (an actor without a loop sound stops nothing), so one new test, `the_removal_stops_the_loop_sound_of_a_removed_actor`, gives the removed actor a source and expects `finish_source` between the hook and the marker's free.
+
+### Oracle results
+
+| Test | Entries | Cases | Mismatches |
+|---|---|---|---|
+| `actors_framework_spawn_respawn_lifecycle` | `start_map` 600, `start_population` 600, `end_map` 600, `free_population` 600, `spawn_after_load` 600, `end_frame` 600 | 3600 | 0 |
+| `actors_framework_spawn_respawn` | all entries of the main specification | unchanged | 0 |
+| `actors_framework_spawn_respawn_population` | `init_population`, `allocate`, `set_spawn_after_load`, `flush_deferred`, pushes | unchanged | 0 |
+
+The floor pool is compared as memory: the block `FloorRecords::init` makes (header, free chain) and the freed pool's block as it was before the free. Unit tests of the port: 450 passed in `bt_game_core`.
+
+### Not observable (assumptions \[A\])
+
+- **\[A\]** The loop sound's stop (`subaddieaudioloop_entrypoint_2`) is allowed in the specification but never runs in an oracle case: the array holds no actor in any lifecycle case (see step spawn_b-b), so `release_components` has nothing to release. The unit test above fixes the stop and its place before the marker's free. The call is compared where an actor exists, in `manager.toml`.
+
+### Deviations from the plan
+
+None.
+
+### C lookups
+
+None.
+
+### Glitch candidates and narrowed domains
+
+None new.
+
+### Mutation check
+
+`scripts/mutants.toml` (the lifecycle's 46 mutants, unchanged) run once on the final tree: final ticket **w12-0001** (`workers/w12/mut/w12-0001/result.md`). The verdicts and the source-hash line are in the final answer of this step (the result is produced after this report is written and cannot be quoted in it without making it stale; the line was checked to read "source hash of the result = source hash of the final tree: yes").
+
+### Gate
+
+- Port repo: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`, `check_mapping.py tree` and `coverage`, `lint_port.py`, `spec_skeleton.py --check` (9 files, 0 TODO markers), `RUSTDOCFLAGS="-D warnings" cargo doc --no-deps -p bt_game_core`: green. Runner: `cargo fmt`, `cargo clippy --release --all-targets -- -D warnings`, the three oracle tests with 0 mismatches: green.
+- `gate_full.sh 12 --no-stamp`: GREEN (406 of 406 suite jobs passed, `types_classify.py --check` and `gen_tu_map.py --check` included, which passed at this base).
+- Runs: 4 runs of the lifecycle oracle test (a missing `freed_floors` argument, then the missing overlay `subaddieaudioloop`, then green), 1 each of the other two oracle tests, 1 `gate_port.sh`, 1 `gate_full.sh`. No internal compiler error.

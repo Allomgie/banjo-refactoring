@@ -314,7 +314,7 @@ macro_rules! unreached_model_world {
     };
 }
 
-macro_rules! unreached_spatial_world {
+macro_rules! unreached_spatial_world_rest {
     ($who:literal) => {
         #[allow(unused_variables)]
         fn map_segment_hit(
@@ -449,7 +449,14 @@ macro_rules! unreached_spatial_world {
                 $who
             ))
         }
-        unreached_spatial_extras!($who);
+        unreached_spatial_extras_rest!($who);
+    };
+}
+
+macro_rules! unreached_spatial_world {
+    ($who:literal) => {
+        unreached_spatial_world_rest!($who);
+        unreached_zone_methods!($who);
     };
 }
 
@@ -592,7 +599,7 @@ macro_rules! unreached_model_extras {
     };
 }
 
-macro_rules! unreached_spatial_extras {
+macro_rules! unreached_spatial_extras_rest {
     ($who:literal) => {
         #[allow(unused_variables)]
         fn props_with_id(
@@ -717,6 +724,12 @@ macro_rules! unreached_spatial_extras {
                 $who
             ))
         }
+    };
+}
+
+/// The zone and cube set-up methods of `SpatialWorld` (the map's start and end).
+macro_rules! unreached_zone_methods {
+    ($who:literal) => {
         #[allow(unused_variables)]
         fn init_zone_bounds(&mut self) {
             unreachable!(concat!(
@@ -755,7 +768,14 @@ macro_rules! unreached_spatial_extras {
     };
 }
 
-macro_rules! unreached_player_world {
+macro_rules! unreached_spatial_extras {
+    ($who:literal) => {
+        unreached_spatial_extras_rest!($who);
+        unreached_zone_methods!($who);
+    };
+}
+
+macro_rules! unreached_player_rest {
     ($who:literal) => {
         #[allow(unused_variables)]
         fn player_point(&mut self, point: i32) -> bt_core::math::vec3::Vec3 {
@@ -979,6 +999,12 @@ macro_rules! unreached_player_world {
                 $who
             ))
         }
+    };
+}
+
+/// The taxi pack methods of `PlayerWorld` (the map's start and end).
+macro_rules! unreached_taxi_pack {
+    ($who:literal) => {
         #[allow(unused_variables)]
         fn init_taxi_pack(&mut self) {
             unreachable!(concat!(
@@ -993,6 +1019,13 @@ macro_rules! unreached_player_world {
                 $who
             ))
         }
+    };
+}
+
+macro_rules! unreached_player_world {
+    ($who:literal) => {
+        unreached_player_rest!($who);
+        unreached_taxi_pack!($who);
     };
 }
 

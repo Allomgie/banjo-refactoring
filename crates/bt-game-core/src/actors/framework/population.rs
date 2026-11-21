@@ -2,12 +2,61 @@
 //! (`core2/1E7F4D0.c`, `ch/bad/dieDll.c`): wave 4a, group 2
 //! (`spawn_respawn.md`, §6.1). **Step K0-D declares [`Population`]**, a
 //! field of `Framework`; **step K0-g2 ports** `func_800A5CFC`
-//! ([`manager::update`](super::manager::update)); the other lifecycle functions are the unit's rest.
-//! The queue of deferred calls is [`deferred`](super::deferred).
+//! ([`manager::update`]); **the rest (step spawn_b)
+//! ports** the other lifecycle functions: `func_800A5BE0` with
+//! `chbaddieDll_entrypoint_0` ([`init_population`]), `func_800A5C28`
+//! ([`start_map`]) with `chbaddieDll_entrypoint_1` ([`start_population`]),
+//! `func_800A5C94` ([`spawn_after_load`]), `func_800A5CC4`
+//! ([`end_map`]) with `chbaddieDll_entrypoint_2` ([`free_population`]),
+//! `func_800A5CF0` ([`Population::set_spawn_after_load`]) and
+//! `func_800A5D1C` ([`end_frame`]). The queue of deferred calls (its block's
+//! allocation `func_800A5C04`, the flush `chbaddieDll_entrypoint_3`) is
+//! [`deferred`](super::deferred).
+//!
+//! **Step spawn_b-b compares the lifecycle functions** with the original
+//! (`spawn_respawn_lifecycle.toml` and `spawn_respawn_lifecycle_end.toml`),
+//! the actor manager's functions they call running for real on both sides,
+//! and gives them unit tests for the order of their calls and their guards (the
+//! queue's count, the population's suppression, the spawn flag).
 //!
 //! - **\[E\]** `func_800A5CFC` only calls the manager's update
 //!   (`func_800FF62C`). The plan merges it (F54): the alias sits on
-//!   [`manager::update`](super::manager::update).
+//!   [`manager::update`].
+//! - **\[E\]** `func_800A5D60` (the address of the queue's state block) is
+//!   `DeferredWorld::deferred_mut`; the state block's three words
+//!   (`D_80127110` the block, `D_80127114` the count, `D_80127115` the spawn
+//!   flag) are the queue and [`Population`]. The overlay's functions
+//!   `chbaddieDll_entrypoint_0` to `_3` receive the address of the block as
+//!   their state; here they act on the queue and the population of the world.
+//! - **\[E\]** `func_800A5D6C` (the defragmentation of the queue's block) is
+//!   not ported (PORTING_GUIDE §6.6, D-20): no other function reads the
+//!   block's address, and the game's heap is Rust ownership. `\[A\]` the
+//!   original's `defrag` only moves the block.
+//! - **\[E\]** `func_800A5C28` and `func_800A5D1C` return an `int` without a
+//!   `return`; no caller reads it.
+//! - **\[D\]** `chbaddieDll_entrypoint_2` frees the block with `heap_free`
+//!   and clears the pointer; the port drops the box (`calls` is `None`), and
+//!   the count is 0 as the original sets it. `heap_free` of a block that is
+//!   not there (the original's pointer is NULL) is not modelled: `\[A\]` the
+//!   block is there when the map ends, as the set-up
+//!   ([`DeferredCalls::allocate`](super::deferred::DeferredCalls::allocate))
+//!   makes it at start-up.
+//! - **\[D\]** The population's flag `D_80127115` is stored as the argument's
+//!   low byte and tested for zero (O1, X6).
+
+use super::auto_spawn::spawn_system_actors;
+use super::deferred::flush_deferred;
+use super::manager::{self, remove_marked, settle_actors};
+use super::player_sense::refresh_player_sense;
+use super::resources::ResourceWorld;
+use super::spawn::delete_flagged_kinds;
+use super::world::{
+    AnimationWorld, CollectiblesWorld, CutsceneWorld, DeferredWorld, EngineWorld, ManagerWorld,
+    MeshFxWorld, MinigameWorld, PathWorld, PendingFramework, PlayerWorld, ProgressWorld,
+    SoundWorld, SpatialWorld, UiWorld,
+};
+use crate::session::SessionWorld;
+use bt_render::model::actor_lighting::ActorLightingEnvironment;
 
 /// The flags of `core2/1E7F4D0.c` that are not the queue's
 /// (`Framework::population`).
@@ -16,4 +65,901 @@ pub struct Population {
     /// Whether the actors spawn after the map is loaded (`D_80127115`),
     /// stored as it comes (O1); starts 0, the set-up sets 1.
     pub spawn_after_load: u8,
+}
+
+impl Population {
+    /// Sets whether the actors spawn after the map is loaded
+    /// (`func_800A5CF0`): the argument's low byte is stored.
+    #[doc(alias = "func_800A5CF0")]
+    pub fn set_spawn_after_load(&mut self, value: i32) {
+        self.spawn_after_load = value as u8;
+    }
+
+    /// Whether the actors spawn after the map is loaded: the stored byte is
+    /// not 0.
+    pub fn spawns_after_load(&self) -> bool {
+        self.spawn_after_load != 0
+    }
+}
+
+/// The boot's set-up of the population (`func_800A5BE0`, which calls
+/// `chbaddieDll_entrypoint_0` with the state block): the queue's count is 0
+/// and the actors spawn after the map is loaded. The queue's block is made by
+/// [`DeferredCalls::allocate`](super::deferred::DeferredCalls::allocate).
+#[doc(alias = "func_800A5BE0")]
+#[doc(alias = "chbaddieDll_entrypoint_0")]
+pub fn init_population<W: DeferredWorld>(world: &mut W) {
+    world.deferred_mut().count = 0;
+    world.framework_mut().population.set_spawn_after_load(1);
+}
+
+/// The map's start in the population (`chbaddieDll_entrypoint_1`): the
+/// queue's count is 0, the zone bounds and the cubes' zones are made, the
+/// actor system is set up ([`manager::init`]) and, unless the session
+/// suppresses the population, the actors the map's nodes place and the
+/// system actors spawn ([`spawn_system_actors`]).
+#[doc(alias = "chbaddieDll_entrypoint_1")]
+pub fn start_population<W>(world: &mut W)
+where
+    W: DeferredWorld
+        + SpatialWorld
+        + SessionWorld
+        + AnimationWorld
+        + PendingFramework
+        + PathWorld
+        + MeshFxWorld
+        + CutsceneWorld
+        + ProgressWorld
+        + UiWorld
+        + ManagerWorld
+        + CollectiblesWorld
+        + MinigameWorld
+        + EngineWorld,
+{
+    world.deferred_mut().count = 0;
+    world.init_zone_bounds();
+    world.register_cube_zones();
+    manager::init(world);
+    if !world.population_suppressed() {
+        world.spawn_placed_actors();
+        spawn_system_actors(world);
+    }
+}
+
+/// The map's start (`func_800A5C28`): the map's collectibles, the population
+/// ([`start_population`]), the taxi pack, the state the map stored for itself,
+/// the despawn of the kinds whose flag is set ([`delete_flagged_kinds`]), the
+/// removal of the actors marked for deletion ([`remove_marked`]) and, unless
+/// the session suppresses the population, the end of the cubes' set-up.
+#[doc(alias = "func_800A5C28")]
+pub fn start_map<W>(world: &mut W)
+where
+    W: DeferredWorld
+        + SpatialWorld
+        + SoundWorld
+        + SessionWorld
+        + AnimationWorld
+        + PendingFramework
+        + PathWorld
+        + MeshFxWorld
+        + CutsceneWorld
+        + ProgressWorld
+        + UiWorld
+        + ManagerWorld
+        + CollectiblesWorld
+        + MinigameWorld
+        + EngineWorld
+        + PlayerWorld
+        + ResourceWorld,
+{
+    world.register_map_collectibles();
+    start_population(world);
+    world.init_taxi_pack();
+    let map = world.current_map();
+    world.restore_map_state(map);
+    delete_flagged_kinds(world);
+    remove_marked(world);
+    if !world.population_suppressed() {
+        world.finish_cube_setup();
+    }
+}
+
+/// After a map is loaded (`func_800A5C94`): when the flag is set, the actors
+/// settle ([`settle_actors`]: `func_801002C0`).
+#[doc(alias = "func_800A5C94")]
+pub fn spawn_after_load<W>(world: &mut W)
+where
+    W: ResourceWorld + PathWorld + SpatialWorld + SoundWorld + PlayerWorld,
+{
+    if world.framework().population.spawns_after_load() {
+        settle_actors(world);
+    }
+}
+
+/// The map's end (`func_800A5CC4`): the taxi pack is freed, then the
+/// population ([`free_population`]).
+#[doc(alias = "func_800A5CC4")]
+pub fn end_map<W>(world: &mut W)
+where
+    W: DeferredWorld
+        + ResourceWorld
+        + SpatialWorld
+        + SoundWorld
+        + PathWorld
+        + MeshFxWorld
+        + EngineWorld
+        + ActorLightingEnvironment
+        + PlayerWorld,
+{
+    world.free_taxi_pack();
+    free_population(world);
+}
+
+/// Frees the population (`chbaddieDll_entrypoint_2`): the actor system
+/// ([`manager::free`]), the zone bounds, and the queue's block, which is
+/// gone with a count of 0.
+#[doc(alias = "chbaddieDll_entrypoint_2")]
+pub fn free_population<W>(world: &mut W)
+where
+    W: DeferredWorld
+        + ResourceWorld
+        + SpatialWorld
+        + SoundWorld
+        + PathWorld
+        + MeshFxWorld
+        + EngineWorld
+        + ActorLightingEnvironment,
+{
+    manager::free(world);
+    world.free_zone_bounds();
+    let queue = world.deferred_mut();
+    queue.calls = None;
+    queue.count = 0;
+}
+
+/// The end of each frame, after the draw (`func_800A5D1C`): when calls are
+/// queued, what the actors know of the player is refreshed and the calls run
+/// ([`flush_deferred`]); then the actors marked for deletion are removed
+/// ([`remove_marked`]).
+#[doc(alias = "func_800A5D1C")]
+pub fn end_frame<W>(world: &mut W)
+where
+    W: DeferredWorld + PlayerWorld + ResourceWorld + PathWorld + SpatialWorld + SoundWorld,
+{
+    if world.deferred().count != 0 {
+        refresh_player_sense(world);
+        flush_deferred(world);
+    }
+    remove_marked(world);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::actors::framework::ActorIndex;
+    use crate::actors::framework::animation::{ActorAnimations, AnimationEntry};
+    use crate::actors::framework::array::{Actor, Actors};
+    use crate::actors::framework::deferred::DeferredCalls;
+    use crate::actors::framework::kind::{ActorInfo, AnimationTableRef, KindRef};
+    use crate::actors::framework::markers::MarkerId;
+    use crate::actors::framework::props::{CubeProp, CubePropRef};
+    use crate::actors::framework::world::{
+        ActorWorld, CubeRef, Framework, ManagerWorld, PlayerWorld, ProgressWorld,
+    };
+    use crate::actors::player::PlayerSlot;
+    use crate::subsystems::progress::GameFlag;
+    use crate::world::manager::{LevelId, MapId, MapOptions, MapRecordRef, WorldState};
+    use bt_core::math::vec3::{IntVec3, Vec3};
+    use bt_render::model::actor_lighting::{ActorLighting, ActorLightingState, LightCollector};
+    use bt_render::model::settings::ModelAddress;
+
+    /// The flag of the one kind that is despawned on a map's start.
+    const REMOVAL_FLAG: GameFlag = GameFlag(0x77);
+
+    /// A world that logs every up-call the lifecycle functions reach, with
+    /// the actor system real. It answers the auto-spawn rules' questions so
+    /// that none of them does anything (a cutscene runs).
+    #[derive(Default)]
+    struct World {
+        framework: Framework,
+        queue: DeferredCalls<World>,
+        animations: ActorAnimations<World>,
+        lighting: ActorLighting,
+        rng: bt_core::math::rng::Rng,
+        info: ActorInfo<World>,
+        props: Vec<CubeProp>,
+        log: Vec<String>,
+        /// Whether the session suppresses the population.
+        suppressed: bool,
+        /// Whether the placed actors (`spawn_placed_actors`) are one actor
+        /// whose kind is despawned.
+        places_actor: bool,
+    }
+
+    impl World {
+        fn new() -> World {
+            let mut world = World::default();
+            world.info.removal_flag = Some(REMOVAL_FLAG);
+            world.info.on_remove = Some(|world, actor| {
+                world.log.push(format!("on_remove {}", actor.0));
+            });
+            world.queue = DeferredCalls {
+                calls: Some(Box::new(std::array::from_fn(|_| Default::default()))),
+                count: 0,
+            };
+            world.framework.actors.init();
+            world
+        }
+
+        /// One actor of the kind, with a marker.
+        fn add_actor(&mut self) {
+            let index = self.framework.actors.push();
+            *self.framework.actors.get_mut(index) = Actor {
+                marker: Some(MarkerId(0)),
+                kind: Some(KindRef(0)),
+                ..Actor::default()
+            };
+            let marker = self.framework.markers.get_mut(MarkerId(0));
+            marker.set_actor_index(index);
+            marker.prop = Some(CubePropRef(0));
+            self.props = vec![CubeProp::default()];
+        }
+
+        fn logged(&self) -> Vec<&str> {
+            self.log.iter().map(String::as_str).collect()
+        }
+
+        fn clear_log(&mut self) {
+            self.log.clear();
+        }
+    }
+
+    impl ActorWorld for World {
+        unreached_actor_world!("the unit-test world of population");
+        fn framework(&self) -> &Framework {
+            &self.framework
+        }
+        fn framework_mut(&mut self) -> &mut Framework {
+            &mut self.framework
+        }
+        fn kind_info(&mut self, _: KindRef) -> &ActorInfo<Self> {
+            &self.info
+        }
+    }
+
+    impl DeferredWorld for World {
+        fn deferred(&self) -> &DeferredCalls<Self> {
+            &self.queue
+        }
+        fn deferred_mut(&mut self) -> &mut DeferredCalls<Self> {
+            &mut self.queue
+        }
+    }
+
+    macro_rules! logged {
+        ($($name:ident),*) => {
+            $(fn $name(&mut self) {
+                self.log.push(stringify!($name).to_string());
+            })*
+        };
+    }
+
+    macro_rules! logged_actor {
+        ($($name:ident),*) => {
+            $(fn $name(&mut self, actor: ActorIndex) {
+                self.log.push(format!("{} {}", stringify!($name), actor.0));
+            })*
+        };
+    }
+
+    impl SpatialWorld for World {
+        unreached_spatial_world_rest!("the unit-test world of population");
+        logged!(
+            init_zone_bounds,
+            free_zone_bounds,
+            register_cube_zones,
+            finish_cube_setup
+        );
+        fn spawn_placed_actors(&mut self) {
+            self.log.push("spawn_placed_actors".to_string());
+            if self.places_actor {
+                self.add_actor();
+            }
+        }
+        fn cube_id(&mut self, _: CubeRef) -> i32 {
+            0
+        }
+        fn cube_by_id(&mut self, id: i32) -> CubeRef {
+            CubeRef(id as u32)
+        }
+        fn cube_at(&mut self, _: &IntVec3) -> CubeRef {
+            unreachable!("no actor is made")
+        }
+        fn cube_id_at(&mut self, _: &IntVec3) -> i32 {
+            0
+        }
+        fn outside_cube(&mut self) -> CubeRef {
+            unreachable!("no actor is made")
+        }
+    }
+
+    impl SessionWorld for World {
+        fn in_special_sequence(&mut self) -> bool {
+            unreachable!("the rules stop at the cutscene")
+        }
+        fn special_sequence(&mut self) -> u8 {
+            self.log.push("special_sequence".to_string());
+            0
+        }
+        fn in_story_mode(&mut self) -> bool {
+            unreachable!("the rules stop at the cutscene")
+        }
+        fn in_replay_mode(&mut self) -> bool {
+            self.log.push("in_replay_mode".to_string());
+            false
+        }
+        fn replay_entry_unlocked(&mut self, _: i32) -> bool {
+            unreachable!("the rules stop at the cutscene")
+        }
+        fn population_suppressed(&mut self) -> bool {
+            self.log.push("population_suppressed".to_string());
+            self.suppressed
+        }
+        fn in_multiplayer(&mut self) -> bool {
+            unreachable!("the lifecycle asks no multiplayer")
+        }
+    }
+
+    impl ProgressWorld for World {
+        fn progress_flag(&mut self, flag: GameFlag) -> bool {
+            self.log.push(format!("progress_flag {:#x}", flag.0));
+            flag == REMOVAL_FLAG
+        }
+        fn set_progress_flag(&mut self, _: GameFlag) {
+            unreachable!("the rules stop at the cutscene")
+        }
+        fn clear_progress_flag(&mut self, _: GameFlag) {
+            unreachable!("the rules stop at the cutscene")
+        }
+    }
+
+    impl CutsceneWorld for World {
+        unreached_cutscene_extras!("the unit-test world of population");
+        fn in_cutscene(&mut self) -> bool {
+            self.log.push("in_cutscene".to_string());
+            true
+        }
+        fn cutscene_playing(&mut self) -> bool {
+            self.log.push("cutscene_playing".to_string());
+            true
+        }
+        fn cutscene_id(&mut self) -> i32 {
+            unreachable!("the rules stop at the cutscene")
+        }
+        fn cutscene_runs(&mut self, _: i32) -> bool {
+            unreachable!("the rules stop at the cutscene")
+        }
+        fn ending_cutscene_runs(&mut self) -> bool {
+            unreachable!("the rules stop at the cutscene")
+        }
+    }
+
+    impl ManagerWorld for World {
+        fn current_map(&mut self) -> MapId {
+            self.log.push("current_map".to_string());
+            MapId(3)
+        }
+        fn map_has(&mut self, _: MapOptions) -> bool {
+            self.log.push("map_has".to_string());
+            false
+        }
+        fn world_state(&mut self) -> WorldState {
+            unreachable!("the lifecycle asks no world state")
+        }
+        fn current_level(&mut self) -> LevelId {
+            unreachable!("the lifecycle asks no level")
+        }
+        fn map_record(&mut self, _: MapId) -> Option<MapRecordRef> {
+            unreachable!("the lifecycle asks no map record")
+        }
+        fn map_level(&mut self, _: MapId) -> LevelId {
+            unreachable!("the rules stop at the cutscene")
+        }
+        fn level_feature(&mut self, _: i32) -> i32 {
+            unreachable!("the rules stop at the cutscene")
+        }
+        fn map_has_lens_flare(&mut self) -> bool {
+            self.log.push("map_has_lens_flare".to_string());
+            false
+        }
+        fn restore_map_state(&mut self, map: MapId) {
+            self.log.push(format!("restore_map_state {}", map.0));
+        }
+    }
+
+    impl UiWorld for World {
+        fn intro_text_seen(&mut self) -> bool {
+            unreachable!("the rules stop at the cutscene")
+        }
+        fn spawn_intro_text(&mut self, _: bool) -> bool {
+            unreachable!("the rules stop at the cutscene")
+        }
+    }
+
+    impl CollectiblesWorld for World {
+        logged!(register_map_collectibles);
+        fn collected_count(&mut self, _: i32) -> i32 {
+            unreachable!("the rules stop at the cutscene")
+        }
+        fn item_count(&mut self, _: i32) -> i32 {
+            unreachable!("the rules stop at the cutscene")
+        }
+        fn set_item_count(&mut self, _: i32, _: u32, _: bool) {
+            unreachable!("the rules stop at the cutscene")
+        }
+        fn item_counter(&mut self, _: i32) -> i32 {
+            unreachable!("the lifecycle counts no item")
+        }
+        fn add_to_counter(&mut self, _: i32, _: i32) {
+            unreachable!("the lifecycle counts no item")
+        }
+    }
+
+    impl MinigameWorld for World {
+        fn resume_quiz(&mut self) {
+            unreachable!("the quiz's flag is not set")
+        }
+        fn jiggy_challenge_hook(&self) -> crate::actors::framework::deferred::DeferredHook<Self> {
+            unreachable!("no jiggy challenge starts")
+        }
+    }
+
+    impl PlayerWorld for World {
+        unreached_player_rest!("the unit-test world of population");
+        fn main_player(&mut self) -> PlayerSlot {
+            unreachable!("the lifecycle asks no slot")
+        }
+        fn player_position(&mut self) -> Vec3 {
+            self.log.push("player_position".to_string());
+            Vec3::default()
+        }
+        fn player_position_of(&mut self, _: PlayerSlot) -> Vec3 {
+            unreachable!("the lifecycle asks no slot")
+        }
+        fn main_player_present(&mut self) -> i32 {
+            self.log.push("main_player_present".to_string());
+            1
+        }
+        fn main_player_noticeable(&mut self) -> i32 {
+            self.log.push("main_player_noticeable".to_string());
+            1
+        }
+        fn main_player_transformation(&mut self) -> i32 {
+            self.log.push("main_player_transformation".to_string());
+            1
+        }
+        fn main_player_movement_class(&mut self) -> i32 {
+            self.log.push("main_player_movement_class".to_string());
+            1
+        }
+        logged!(init_taxi_pack, free_taxi_pack);
+    }
+
+    impl MeshFxWorld for World {
+        unreached_mesh_fx_world!("the unit-test world of population");
+        logged!(init_mesh_fx, free_mesh_fx);
+        logged_actor!(update_mesh_fx);
+    }
+
+    impl PathWorld for World {
+        unreached_path_world!("the unit-test world of population");
+        logged!(init_path_followers, free_path_followers);
+        logged_actor!(release_path_follower);
+        fn path_focus(&mut self, _: ActorIndex) -> u32 {
+            5
+        }
+        fn release_path_focus(&mut self, focus: u32) {
+            self.log.push(format!("release_path_focus {focus}"));
+        }
+    }
+
+    /// Only the stop of a loop sound is reached (`finish_source`).
+    impl SoundWorld for World {
+        fn run_sound_script(
+            &mut self,
+            _: Option<bt_audio::sfx::SourceId>,
+            _: Option<&bt_core::math::vec3::Vec3>,
+            _: Option<crate::actors::framework::world::SoundScriptRef>,
+        ) -> Option<bt_audio::sfx::SourceId> {
+            unreachable!("no sound is played")
+        }
+        fn play_source(&mut self, _: Option<bt_audio::sfx::SourceId>) {
+            unreachable!("no sound is played")
+        }
+        fn finish_source(&mut self, source: bt_audio::sfx::SourceId) {
+            self.log.push(format!("finish_source {}", source.0));
+        }
+        fn set_source_volume(&mut self, _: bt_audio::sfx::SourceId, _: u32) {
+            unreachable!("no sound is played")
+        }
+        fn set_source_pitch(&mut self, _: bt_audio::sfx::SourceId, _: f32) {
+            unreachable!("no sound is played")
+        }
+        fn set_source_reverb(&mut self, _: Option<bt_audio::sfx::SourceId>, _: i32) {
+            unreachable!("no sound is played")
+        }
+        fn set_listener_mode(
+            &mut self,
+            _: Option<bt_audio::sfx::SourceId>,
+            _: bt_audio::sfx::ListenerMode,
+        ) {
+            unreachable!("no sound is played")
+        }
+    }
+
+    impl PendingFramework for World {
+        logged!(init_respawns, free_respawns, init_respawn_delay);
+        fn auto_spawn(&mut self) {
+            self.log.push("auto_spawn".to_string());
+        }
+        logged_actor!(update_fade, update_respawn, update_bounce, update_shadow);
+        fn model_cached(&mut self, _: ActorIndex) -> bool {
+            false
+        }
+        fn new_cube_prop(&mut self, _: CubeRef) -> CubePropRef {
+            unreachable!("no marker is made")
+        }
+        /// The marker's free: the removal of an actor.
+        fn remove_cube_prop(&mut self, _: CubeRef, prop: CubePropRef) -> bool {
+            self.log.push(format!("free_marker {}", prop.0));
+            false
+        }
+        fn cube_prop(&self, prop: CubePropRef) -> &CubeProp {
+            &self.props[usize::from(prop.0)]
+        }
+        fn cube_prop_mut(&mut self, prop: CubePropRef) -> &mut CubeProp {
+            &mut self.props[usize::from(prop.0)]
+        }
+    }
+
+    impl bt_render::animation::PoseBuffers for World {
+        type Buffer = ();
+        fn allocate_pose(&mut self) -> bt_render::animation::PoseHandle {
+            unreachable!("no controller is made")
+        }
+        fn release_pose(&mut self, _: bt_render::animation::PoseHandle) {
+            unreachable!("no controller is released")
+        }
+        fn pose_buffer(&mut self, _: bt_render::animation::PoseHandle) -> Self::Buffer {
+            unreachable!("no pose is read")
+        }
+        fn reset_pose_to_identity(&mut self, _: Self::Buffer) {
+            unreachable!("no pose is reset")
+        }
+        fn blend_poses(&mut self, _: Self::Buffer, _: Self::Buffer, _: Self::Buffer, _: f32) {
+            unreachable!("no pose is blended")
+        }
+    }
+
+    impl bt_render::animation::AnimationEvaluator for World {
+        type Asset = ();
+        fn animation_asset(&mut self, _: i16) -> Self::Asset {
+            unreachable!("no animation is loaded")
+        }
+        fn evaluate_animation(&mut self, _: Self::Asset, _: f32, _: bool, _: Self::Buffer) {
+            unreachable!("no animation is evaluated")
+        }
+    }
+
+    impl crate::actors::framework::world::AnimationWorld for World {
+        fn animations(&self) -> &ActorAnimations<Self> {
+            &self.animations
+        }
+        fn animations_mut(&mut self) -> &mut ActorAnimations<Self> {
+            &mut self.animations
+        }
+        fn actors_and_animations_mut(&mut self) -> (&mut Actors, &mut ActorAnimations<Self>) {
+            (&mut self.framework.actors, &mut self.animations)
+        }
+        fn animation_table(&self, _: AnimationTableRef) -> &[AnimationEntry] {
+            unreachable!("no animation table is read")
+        }
+    }
+
+    unreached_model_render_world!(World, "the unit-test world of population");
+    unreached_physics_world!(World, "the unit-test world of population");
+
+    impl crate::actors::framework::world::ModelWorld for World {
+        unreached_model_core!("the unit-test world of population");
+        unreached_model_world!("the unit-test world of population");
+    }
+
+    impl EngineWorld for World {
+        unreached_engine_world!("the unit-test world of population");
+        fn actor_lighting(&self) -> &ActorLighting {
+            &self.lighting
+        }
+        fn actor_lighting_mut(&mut self) -> &mut ActorLighting {
+            &mut self.lighting
+        }
+        fn rng_mut(&mut self) -> &mut bt_core::math::rng::Rng {
+            &mut self.rng
+        }
+    }
+
+    impl ActorLightingEnvironment for World {
+        fn packed_vertices(&mut self, _: i16) -> Option<ModelAddress> {
+            unreachable!("only the collector is freed")
+        }
+        fn fade_tint(&mut self, _: &ActorLightingState) -> [i32; 3] {
+            unreachable!("only the collector is freed")
+        }
+        fn create_collector(&mut self, _: i32) -> LightCollector {
+            unreachable!("only the collector is freed")
+        }
+        fn free_collector(&mut self, collector: LightCollector) {
+            self.log.push(format!("free_collector {}", collector.0));
+        }
+        fn floor_ambient(&mut self) -> [i32; 3] {
+            unreachable!("only the collector is freed")
+        }
+        fn set_collector_ambient(&mut self, _: LightCollector, _: &[i32; 3]) {
+            unreachable!("only the collector is freed")
+        }
+        fn model_centre_and_radius(&mut self, _: &ActorLightingState) -> ([f32; 3], f32) {
+            unreachable!("only the collector is freed")
+        }
+        fn gather_point_lights(&mut self, _: LightCollector, _: &[f32; 3], _: f32) -> i32 {
+            unreachable!("only the collector is freed")
+        }
+        fn first_light_radius(&mut self, _: LightCollector) -> f32 {
+            unreachable!("only the collector is freed")
+        }
+        fn ambient_light(&mut self) -> ([i32; 3], [i32; 3]) {
+            unreachable!("only the collector is freed")
+        }
+        fn add_light(&mut self, _: LightCollector, _: &[i32; 3], _: &[i32; 3], _: f32) {
+            unreachable!("only the collector is freed")
+        }
+    }
+
+    /// The up-calls of the actor system's set-up, in the manager's order.
+    const SET_UP: [&str; 4] = [
+        "init_path_followers",
+        "init_mesh_fx",
+        "init_respawns",
+        "init_respawn_delay",
+    ];
+
+    /// The up-calls of the five questions the players' sense asks.
+    const SENSE: [&str; 5] = [
+        "player_position",
+        "main_player_present",
+        "main_player_noticeable",
+        "main_player_transformation",
+        "main_player_movement_class",
+    ];
+
+    /// The auto-spawn rules' questions while a cutscene runs: none of them
+    /// does anything.
+    const RULES: [&str; 12] = [
+        "cutscene_playing",
+        "current_map",
+        "in_cutscene",
+        "progress_flag 0x6b6",
+        "progress_flag 0x650",
+        "current_map",
+        "in_cutscene",
+        "map_has_lens_flare",
+        "in_replay_mode",
+        "in_cutscene",
+        "map_has",
+        "special_sequence",
+    ];
+
+    /// The position of an entry in the log.
+    fn at(log: &[&str], entry: &str) -> usize {
+        log.iter()
+            .position(|e| *e == entry)
+            .unwrap_or_else(|| panic!("{entry} is logged in {log:?}"))
+    }
+
+    #[test]
+    fn the_flag_is_stored_as_its_low_byte_and_tested_for_zero() {
+        let mut population = Population::default();
+        assert!(!population.spawns_after_load());
+        for (value, stored) in [
+            (1, 1),
+            (2, 2),
+            (0xFF, 0xFF),
+            (0x100, 0),
+            (0x1FF, 0xFF),
+            (-1, 0xFF),
+            (0, 0),
+        ] {
+            population.set_spawn_after_load(value);
+            assert_eq!(population.spawn_after_load, stored, "{value:#x}");
+            assert_eq!(population.spawns_after_load(), stored != 0, "{value:#x}");
+        }
+    }
+
+    #[test]
+    fn the_population_starts_with_the_zones_then_the_actor_system_then_the_actors() {
+        let mut world = World::new();
+        world.queue.count = 5;
+        start_population(&mut world);
+        let mut expected = vec!["init_zone_bounds", "register_cube_zones"];
+        expected.extend(SET_UP);
+        expected.push("population_suppressed");
+        expected.push("spawn_placed_actors");
+        expected.extend(RULES);
+        assert_eq!(world.logged(), expected);
+        assert_eq!(world.queue.count, 0, "the queue starts empty");
+        assert!(world.queue.calls.is_some(), "the queue keeps its block");
+        assert!(world.animations.pool.is_some(), "the system has its pool");
+        assert!(
+            world.framework.floors.pool.is_some(),
+            "the set-up makes the floor pool itself"
+        );
+    }
+
+    #[test]
+    fn a_suppressed_population_has_no_placed_actors_and_no_rules() {
+        let mut world = World::new();
+        world.suppressed = true;
+        world.queue.count = 5;
+        start_population(&mut world);
+        let mut expected = vec!["init_zone_bounds", "register_cube_zones"];
+        expected.extend(SET_UP);
+        expected.push("population_suppressed");
+        assert_eq!(world.logged(), expected);
+        assert_eq!(world.queue.count, 0);
+    }
+
+    #[test]
+    fn the_map_starts_with_the_collectibles_and_ends_with_the_cubes() {
+        let mut world = World::new();
+        world.places_actor = true;
+        start_map(&mut world);
+        let log = world.logged();
+        let key = [
+            at(&log, "register_map_collectibles"),
+            at(&log, "init_zone_bounds"),
+            at(&log, "spawn_placed_actors"),
+            at(&log, "init_taxi_pack"),
+            at(&log, "restore_map_state 3"),
+            at(&log, "progress_flag 0x77"),
+            at(&log, "free_marker 0"),
+            at(&log, "finish_cube_setup"),
+        ];
+        assert!(key.windows(2).all(|w| w[0] < w[1]), "{key:?} in {log:?}");
+        assert_eq!(log[0], "register_map_collectibles");
+        assert_eq!(log.last(), Some(&"finish_cube_setup"));
+        assert_eq!(
+            log.iter()
+                .filter(|e| **e == "population_suppressed")
+                .count(),
+            2,
+            "the population and the map's start ask"
+        );
+        assert!(
+            log.contains(&"on_remove 0"),
+            "the actor of the despawned kind is removed: {log:?}"
+        );
+        assert_eq!(world.framework.actors.count(), 0);
+    }
+
+    #[test]
+    fn a_suppressed_map_start_does_not_finish_the_cubes() {
+        let mut world = World::new();
+        world.suppressed = true;
+        start_map(&mut world);
+        let log = world.logged();
+        assert!(!log.contains(&"finish_cube_setup"), "{log:?}");
+        assert!(!log.contains(&"spawn_placed_actors"), "{log:?}");
+        assert_eq!(
+            &log[log.len() - 4..],
+            [
+                "init_taxi_pack",
+                "current_map",
+                "restore_map_state 3",
+                "population_suppressed"
+            ],
+            "the taxi pack and the stored state come last: {log:?}"
+        );
+    }
+
+    #[test]
+    fn the_map_ends_with_the_taxi_pack_then_the_actor_system_then_the_zones() {
+        let mut world = World::new();
+        world.queue.count = 7;
+        world.animations.init();
+        world.lighting.collector = Some(LightCollector(9));
+        end_map(&mut world);
+        let log = world.logged();
+        let key = [
+            at(&log, "free_taxi_pack"),
+            at(&log, "free_path_followers"),
+            at(&log, "free_mesh_fx"),
+            at(&log, "free_collector 9"),
+            at(&log, "free_respawns"),
+            at(&log, "free_zone_bounds"),
+        ];
+        assert!(key.windows(2).all(|w| w[0] < w[1]), "{key:?} in {log:?}");
+        assert_eq!(log.len(), key.len(), "nothing else is called: {log:?}");
+        assert!(world.animations.pool.is_none(), "the pool is freed");
+        assert!(
+            world.framework.floors.pool.is_none(),
+            "the floor pool is freed by the manager itself"
+        );
+        assert!(world.queue.calls.is_none(), "the queue's block is freed");
+        assert_eq!(world.queue.count, 0);
+    }
+
+    #[test]
+    fn the_actors_settle_only_when_the_flag_is_not_zero() {
+        for (flag, settles) in [
+            (0, false),
+            (1, true),
+            (2, true),
+            (0xFF, true),
+            (0x100, false),
+        ] {
+            let mut world = World::new();
+            world.framework.population.set_spawn_after_load(flag);
+            spawn_after_load(&mut world);
+            let mut expected: Vec<&str> = Vec::new();
+            if settles {
+                expected.extend(SENSE);
+                expected.push("auto_spawn");
+            }
+            assert_eq!(world.logged(), expected, "flag {flag:#x}");
+        }
+    }
+
+    #[test]
+    fn the_removal_stops_the_loop_sound_of_a_removed_actor() {
+        let mut world = World::new();
+        world.add_actor();
+        world.framework.actors.get_mut(ActorIndex(0)).loop_sound = Some(bt_audio::sfx::SourceId(7));
+        world.framework.mark_for_deletion(ActorIndex(0));
+        end_frame(&mut world);
+        assert_eq!(
+            world.logged(),
+            ["on_remove 0", "finish_source 7", "free_marker 0"]
+        );
+    }
+
+    #[test]
+    fn the_frame_ends_with_the_removal_and_senses_and_flushes_only_when_calls_are_queued() {
+        fn hook(world: &mut World, words: &[u32]) {
+            world.log.push(format!("hook {words:?}"));
+        }
+        // No call: only the removal.
+        let mut world = World::new();
+        world.add_actor();
+        world.framework.mark_for_deletion(ActorIndex(0));
+        end_frame(&mut world);
+        assert_eq!(world.logged(), ["on_remove 0", "free_marker 0"]);
+        assert_eq!(world.framework.actors.count(), 0);
+        // Two calls: the sense, the hooks in order, then the removal.
+        let mut world = World::new();
+        world.add_actor();
+        world.framework.mark_for_deletion(ActorIndex(0));
+        world.queue.push(hook, &[1, 2]);
+        world.queue.push(hook, &[]);
+        world.clear_log();
+        end_frame(&mut world);
+        let mut expected: Vec<&str> = SENSE.to_vec();
+        expected.extend(["hook [1, 2]", "hook []", "on_remove 0", "free_marker 0"]);
+        assert_eq!(world.logged(), expected);
+        assert_eq!(world.queue.count, 0, "the flush empties the queue");
+    }
+
+    #[test]
+    fn a_frame_end_without_calls_and_without_marked_actors_does_nothing() {
+        let mut world = World::new();
+        end_frame(&mut world);
+        assert!(world.log.is_empty(), "{:?}", world.log);
+    }
 }

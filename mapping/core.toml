@@ -2653,9 +2653,9 @@ summary = "Lifecycle glue for the map's object population: allocates and manages
 confidence = "medium"
 evidence = "Calls _chbaddieDll_entrypoint_0..3, _gccollectDll_entrypoint_4, _subaddietaxi_entrypoint_3/4, _cosectionstor_entrypoint_4(func_800EA05C()); heap_alloc(0x2C0) and defrag on D_80127110; func_800A5C94 -> func_801002C0 (1ED8C80 actor manager: _suautobaddies_entrypoint_1 and spawn near player); func_800A5D1C is called every frame from core1/1E29B60 func_800123BC after the game update/draw; func_800A5BE0 is called at boot from core1/1E29B60; func_800A5C94/func_800A5CF0/func_800A5D6C are called from the map-transition/tidy code in 1E80A70."
 merge_with = []
-rust_notes = "Global heap block + global u8 flags D_80127114/D_80127115 -> fields of a World/ActorPopulation struct. Defrag disappears. Overlay entrypoints become direct calls once the ch/gc/su overlays are ported."
-open_questions = "What chbaddie stores (baddie respawn/kill state across maps?) is not visible because the chbaddie overlay is undecompiled; func_800A5C28 has no decompiled caller."
-status = "in_progress"
+rust_notes = "Steps spawn_b and spawn_b-b (wave 4a) port the lifecycle into population.rs and deferred.rs: func_800A5BE0, _5C04, _5C28 (start_map), _5C94 (spawn_after_load), _5CC4 (end_map), _5CF0, _5D1C (end_frame); func_800A5D6C (defragmentation) is dropped (PORTING_GUIDE 6.6); func_800A5CFC is manager::update (manager.toml) and func_800A5D60 the queue's accessor. All are compared with 0 mismatches: spawn_respawn_population.toml, spawn_respawn_lifecycle.toml (start_map) and spawn_respawn_lifecycle_end.toml (end_map, spawn_after_load, end_frame). The overlay residency at the end of func_801002C0 (not ported, R-3.6) is logged by the adapter."
+open_questions = ""
+status = "verified"
 verification = "snapshot"
 
 [[tu.target]]
