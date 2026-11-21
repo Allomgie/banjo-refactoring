@@ -1,0 +1,86 @@
+# Harness specification for bt_game_core::world::scene::map_layers, the part
+# that wave 4b's step K0-world ports (plan g1/scene_map.md, rows C2, C12, C22;
+# docs/VERIFICATION.md §4).
+#
+# core2/1E97EF0.c (decomp dd255b2), the map model's block D_801285B0: the
+# three level-0 functions of the plan, which call no other function of the
+# core. Their callees are stubs (R-reach, INTERFACE §5.1): the sections' leaf
+# `_gcmapsects_entrypoint_17` (func_800BE9B0) and the draw settings'
+# `func_800DF744` (func_800BF774).
+#
+# The block D_801285B0 is one state block of 0x1B4 bytes (plan T9). The
+# layout lists the fields these three functions read; every other byte is 0 in
+# the generated cases (the functions do not read them, and none of them
+# writes the block, which the comparison of the whole block shows).
+#
+# The sections' byte (+0x77) is the number of the sections' records in the
+# port (plan T9, P4-04: Q-4dL7-26): the adapter makes that many provisional
+# records and writes nothing back. The three functions test it against 0
+# only, so 0, 1 and 255 are the special values (256 records would be a byte
+# of 0, which the port's `len() as u8` keeps: not reachable from the game, the
+# draw's sections are a few dozen).
+#
+# The selectors' highest part runs from 0 to 59 (the block has room for 59;
+# `PartSelectors::set` panics beyond, Q-4b1-6), with 0 (no call), 1 and 59
+# (the whole table) as the specials; every value is any 32-bit word.
+
+module = "bt_game_core::world::scene::map_layers"
+tu = "core2/1E97EF0.c"
+# The three functions read the block and call stubs: a snapshot (R-6.5),
+# confirmed; none has its own state or a loop that could hide a difference.
+verification = "snapshot"
+callees = "function"
+cases = 600
+
+# ---- layouts ----
+
+[[layout]]
+name = "MapBlock"
+size = 0x1B4
+fields = [
+  # +0x5A, +0x5C: the layers' model ids of the map's row (0 for none).
+  { offset = 0x5A, type = "u16", name = "opaque_model", range = [0.0, 65535.0], special = [0, 1, 0xFF, 0x100, 0xFFFF] },
+  { offset = 0x5C, type = "u16", name = "translucent_model", range = [0.0, 65535.0], special = [0, 1, 0xFF, 0x100, 0xFFFF] },
+  # +0x77: the sections' records, as a byte.
+  { offset = 0x77, type = "u8", name = "sections", range = [0.0, 255.0], special = [0, 1, 2, 255] },
+  # +0x88: the highest part set so far, then the 59 values (+0x8C).
+  { offset = 0x88, type = "i32", name = "highest", range = [0.0, 59.0], special = [0, 1, 2, 58, 59] },
+  { offset = 0x8C, type = "i32[59]", name = "values", range = "any", special = [0, 1, -1, 2147483647, -2147483648] },
+]
+
+# ---- state ----
+
+[[state]]
+name = "map"
+global = "D_801285B0"
+layout = "MapBlock"
+
+# ---- functions ----
+
+# F4. With sections: the sections' leaf, given the block's address.
+[[function]]
+original = "func_800BE9B0"
+rust = "prepare_map_sections"
+inputs = []
+stubs = [
+  { callee = "_gcmapsects_entrypoint_17", args = ["ptr"] },
+]
+notes = "The block's address is the stub's argument (the port's up-call has none: the leaf reads the block through SceneState); the adapter logs it."
+
+# F21. A translucent model, and an opaque model or sections: 0 or 1.
+[[function]]
+original = "func_800BF3E4"
+rust = "MapModel::has_translucent_pass"
+returns = "i32"
+inputs = []
+notes = "int in the original, bool in the port; the adapter returns it as 0 or 1. Each of the three words is 0 and non-zero in the special cases and in the random ones (the 16-bit ids are 0 in a quarter of the cases by their specials)."
+
+# F30. Gives the draw settings the parts' values, 1 to highest, ascending.
+[[function]]
+original = "func_800BF774"
+rust = "apply_part_selectors"
+inputs = []
+stubs = [
+  { callee = "func_800DF744", args = ["i32", "i32"] },
+]
+notes = "Part n is the word at +0x8C + 4(n-1); the stub log holds each call's part and value, so the order and the bound are compared."

@@ -4,7 +4,7 @@
 
 decomp_commit = "3b88d228422c90f43051d76cdeb2c30d6eb7e2f3"
 definitions = 3515
-counts = { alias = 645, anonymous = 187, canonical = 344, cast_view = 19, kind_state = 7, layout = 3, local_data = 40, private = 2068, shared = 202 }
+counts = { alias = 650, anonymous = 187, canonical = 346, cast_view = 19, kind_state = 7, layout = 3, local_data = 40, private = 2061, shared = 202 }
 
 local = [
   { file = "include/bs.h", line = 6, name = "BsScriptType", kind = "enum", size = 0x4, class = "canonical", of = "StateScriptKind", module = "unknown", basis = "types.toml" },
@@ -591,29 +591,29 @@ local = [
   { file = "src/core2/1E837B0.c", line = 9, name = "Struct_80127780", kind = "struct", size = 0x14, class = "private", module = "bt_game::subsystems::minigame", split_tu = true, basis = "no evidence that it views a shared type" },
   { file = "src/core2/1E83B90.c", line = 8, name = "VertexAA3B4", kind = "struct", size = 0x10, class = "private", module = "bt_game::world::spatial", split_tu = true, basis = "no evidence that it views a shared type" },
   { file = "src/core2/1E83B90.c", line = 13, name = "BufferAA3B4", kind = "struct", size = 0x54, class = "private", module = "bt_game::world::spatial", split_tu = true, basis = "no evidence that it views a shared type" },
-  { file = "src/core2/1E83B90.c", line = 17, name = "GridAA", kind = "struct", size = 0x1C, class = "private", module = "bt_game::world::spatial", split_tu = true, basis = "no evidence that it views a shared type" },
+  { file = "src/core2/1E83B90.c", line = 17, name = "GridAA", kind = "struct", size = 0x1C, class = "canonical", of = "CollisionList", module = "bt_game::world::spatial", split_tu = true, basis = "types.toml" },
   { file = "src/core2/1E83B90.c", line = 24, name = "ListAA", kind = "struct", size = 0x194, class = "private", module = "bt_game::world::spatial", split_tu = true, basis = "no evidence that it views a shared type" },
   { file = "src/core2/1E83B90.c", line = 30, name = "ColorAAAE0", kind = "struct", size = 0x54, class = "private", module = "bt_game::world::spatial", split_tu = true, basis = "no evidence that it views a shared type" },
-  { file = "src/core2/1E83B90.c", line = 35, name = "ABGeo", kind = "struct", size = 0x4, class = "private", module = "bt_game::world::spatial", split_tu = true, basis = "no evidence that it views a shared type" },
+  { file = "src/core2/1E83B90.c", line = 35, name = "ABGeo", kind = "struct", size = 0x4, class = "canonical", of = "CollisionCell", module = "bt_game::world::spatial", split_tu = true, basis = "types.toml" },
   { file = "src/core2/1E83B90.c", line = 38, name = "ABTri", kind = "struct", size = 0xC, class = "private", module = "bt_game::world::spatial", split_tu = true, basis = "no evidence that it views a shared type" },
   { file = "src/core2/1E83B90.c", line = 43, name = "ABVertex", kind = "struct", size = 0x10, class = "private", module = "bt_game::world::spatial", split_tu = true, basis = "no evidence that it views a shared type" },
   { file = "src/core2/1E83B90.c", line = 50, name = "NodeABA20", kind = "struct", size = 0x8, class = "private", module = "bt_game::world::spatial", split_tu = true, basis = "no evidence that it views a shared type" },
-  { file = "src/core2/1E83B90.c", line = 55, name = "LocalGeo", kind = "struct", size = 0x4, class = "private", module = "bt_game::world::spatial", split_tu = true, basis = "no evidence that it views a shared type" },
+  { file = "src/core2/1E83B90.c", line = 55, name = "LocalGeo", kind = "struct", size = 0x4, class = "alias", of = "CollisionCell", module = "bt_game::world::spatial", split_tu = true, basis = "types.toml" },
   { file = "src/core2/1E83B90.c", line = 58, name = "LocalTri_800ABCE0", kind = "struct", size = 0xC, class = "private", module = "bt_game::world::spatial", split_tu = true, basis = "no evidence that it views a shared type" },
   { file = "src/core2/1E83B90.c", line = 62, name = "LocalEntry", kind = "struct", size = 0x4C, class = "private", module = "bt_game::world::spatial", split_tu = true, basis = "no evidence that it views a shared type" },
   { file = "src/core2/1E83B90.c", line = 67, name = "LocalBlock", kind = "struct", size = 0x5C, class = "private", module = "bt_game::world::spatial", split_tu = true, basis = "no evidence that it views a shared type" },
   { file = "src/core2/1E83B90.c", line = 71, name = "LocalTriangle", kind = "struct", size = 0x4C, class = "private", module = "bt_game::world::spatial", split_tu = true, basis = "no evidence that it views a shared type" },
   { file = "src/core2/1E83B90.c", line = 78, name = "LocalTriangleBlock", kind = "struct", size = 0x5C, class = "private", module = "bt_game::world::spatial", split_tu = true, basis = "no evidence that it views a shared type" },
   { file = "src/core2/1E83B90.c", line = 85, name = "HitAC638", kind = "struct", size = 0x28, class = "private", module = "bt_game::world::spatial", split_tu = true, basis = "no evidence that it views a shared type" },
-  { file = "src/core2/1E83B90.c", line = 96, name = "LocalModel", kind = "struct", size = 0x12, class = "private", module = "bt_game::world::spatial", split_tu = true, basis = "no evidence that it views a shared type" },
-  { file = "src/core2/1E83B90.c", line = 100, name = "LocalGroup", kind = "struct", size = 0x4, class = "private", module = "bt_game::world::spatial", split_tu = true, basis = "no evidence that it views a shared type" },
+  { file = "src/core2/1E83B90.c", line = 96, name = "LocalModel", kind = "struct", size = 0x12, class = "alias", of = "CollisionList", module = "bt_game::world::spatial", split_tu = true, basis = "types.toml" },
+  { file = "src/core2/1E83B90.c", line = 100, name = "LocalGroup", kind = "struct", size = 0x4, class = "alias", of = "CollisionCell", module = "bt_game::world::spatial", split_tu = true, basis = "types.toml" },
   { file = "src/core2/1E83B90.c", line = 103, name = "LocalTri_800AD2C8", kind = "struct", size = 0xC, class = "private", module = "bt_game::world::spatial", split_tu = true, basis = "no evidence that it views a shared type" },
   { file = "src/core2/1E83B90.c", line = 108, name = "LocalVertex", kind = "struct", size = 0x10, class = "private", module = "bt_game::world::spatial", split_tu = true, basis = "no evidence that it views a shared type" },
   { file = "src/core2/1E83B90.c", line = 112, name = "LocalCachedTri", kind = "struct", size = 0x14, class = "private", module = "bt_game::world::spatial", split_tu = true, basis = "no evidence that it views a shared type" },
   { file = "src/core2/1E83B90.c", line = 116, name = "LocalOutput", kind = "struct", size = 0x12, class = "private", module = "bt_game::world::spatial", split_tu = true, basis = "no evidence that it views a shared type" },
   { file = "src/core2/1E83B90.c", line = 119, kind = "struct", size = 0x504, class = "anonymous", module = "bt_game::world::spatial", split_tu = true, basis = "no name; part of another definition or a variable" },
-  { file = "src/core2/1E83B90.c", line = 125, name = "ModelAD894", kind = "struct", size = 0x12, class = "private", module = "bt_game::world::spatial", split_tu = true, basis = "no evidence that it views a shared type" },
-  { file = "src/core2/1E83B90.c", line = 129, name = "GroupAD894", kind = "struct", size = 0x4, class = "private", module = "bt_game::world::spatial", split_tu = true, basis = "no evidence that it views a shared type" },
+  { file = "src/core2/1E83B90.c", line = 125, name = "ModelAD894", kind = "struct", size = 0x12, class = "alias", of = "CollisionList", module = "bt_game::world::spatial", split_tu = true, basis = "types.toml" },
+  { file = "src/core2/1E83B90.c", line = 129, name = "GroupAD894", kind = "struct", size = 0x4, class = "alias", of = "CollisionCell", module = "bt_game::world::spatial", split_tu = true, basis = "types.toml" },
   { file = "src/core2/1E83B90.c", line = 132, name = "TriAD894", kind = "struct", size = 0xC, class = "private", module = "bt_game::world::spatial", split_tu = true, basis = "no evidence that it views a shared type" },
   { file = "src/core2/1E83B90.c", line = 136, name = "VertexAD894", kind = "struct", size = 0x10, class = "private", module = "bt_game::world::spatial", split_tu = true, basis = "no evidence that it views a shared type" },
   { file = "src/core2/1E83B90.c", line = 612, kind = "struct", size = 0x10, class = "anonymous", module = "bt_game::world::spatial", split_tu = true, basis = "no name; part of another definition or a variable" },

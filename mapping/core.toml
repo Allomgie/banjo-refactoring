@@ -2843,11 +2843,10 @@ summary = "Collision queries against a model's collision list (BK BKCollisionLis
 confidence = "high"
 evidence = "Layout matches BK's collision list exactly: cell size at header+0x12 (param_0[9]), triangle stream at +0x18 + geoCount*4, triangle flags tested against a caller mask; flag 0x10000 = two-sided face (normal flipped toward the query); flags 0x20020 counted by func_800AAD80 (called from overlays/gc/water.c) and skipped by func_800AD2C8. Vertex positions come from vertex list +0x18 (func_800B2190 in 1E8A670.c). Callers: core2/1E97EF0.c (map model manager, iterates both map model records) calls func_800AB0BC/AC638/AC978/AD2C8/AD894; core2/1EC3810.c calls the transformed wrappers (mlmtx func_8001980C/func_80019750 build model space). Math via core2/1EC8070.c (vec3 sub/cross/dot/normalize) and mlAbsF/sqrtf. The scratch list uses heap_alloc/heap_free/defrag and the frame counter D_800459C8 (func_8001211C)."
 merge_with = ["core2/1E97EF0.c"]
-rust_notes = "Global mutable state: D_801277A0 (cell index list, 100 entries), D_80127938/D_8012795C (last-hit triangle verts+colors), D_80127990 (64-entry dedup cache), D_8012798C (chunk list) -> put into a CollisionQuery context struct returned by value instead of globals. The chunk list becomes a Vec<Candidate>. Parse the collision list from ROM bytes into typed structs (big-endian) instead of pointer arithmetic. The local-space wrappers depend on the mlmtx matrix stack; replace with explicit Mat4 parameters. Keep float operation order to reproduce edge cases (0.00001 rescale of large normals, -0.5/+0.5 epsilons). Ported in bt_core::math::spatial: func_800AADEC is is_point_near_line (the distance to the infinite line through the segment, not to the segment) and func_800AAEF4 is sphere_may_touch_segment (the line test plus a bound on the distance to the segment's midpoint), compared against the original in the runner (reports/porting/bt_core/math/spatial.md). The bound adds h + r^2 + 2 r^2 h with h the squared half length, which mixes units (a likely bug, listed in DEVIATIONS.md section 1)."
+rust_notes = "Global mutable state: D_801277A0 (cell index list, 100 entries), D_80127938/D_8012795C (last-hit triangle verts+colors), D_80127990 (64-entry dedup cache), D_8012798C (chunk list) -> put into a CollisionQuery context struct returned by value instead of globals. The chunk list becomes a Vec<Candidate>. Parse the collision list from ROM bytes into typed structs (big-endian) instead of pointer arithmetic. The local-space wrappers depend on the mlmtx matrix stack; replace with explicit Mat4 parameters. Keep float operation order to reproduce edge cases (0.00001 rescale of large normals, -0.5/+0.5 epsilons). Ported in bt_core::math::spatial: func_800AADEC is is_point_near_line (the distance to the infinite line through the segment, not to the segment) and func_800AAEF4 is sphere_may_touch_segment (the line test plus a bound on the distance to the segment's midpoint), compared against the original in the runner (reports/porting/bt_core/math/spatial.md). The bound adds h + r^2 + 2 r^2 h with h the squared half length, which mixes units (a likely bug, listed in DEVIATIONS.md section 1). Wave 4b, step K0-world ported func_800AA3B4, func_800AA4D4, func_800AA7FC, func_800AAFEC and func_800ABC58 (bt_game_core::world::spatial: LastHit::remember, CollisionList::cells_in_box and cells_in_int_box, segment_bounds, swept_bounds; the list type CollisionList is declared there). func_800AB980, func_800AB9D0, func_800ABB34 and func_800ABC0C (the chunk list's allocation, free and two cursor steps) have no Rust item: the Vec of candidates replaces the list (D-20; the module doc of world::spatial::sphere_query has the table); they are not compared."
 open_questions = "world::spatial vs subsystems::collision is a judgement call: the same code serves map geometry (1E97EF0) and transformed object/prop models (1EC3810). func_800AD894's exact use (line-of-sight vs. ground continuity) is unclear; it returns 0 when a segment endpoint pair straddles triangle vertices via func_800EED58."
 status = "in_progress"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::world::spatial"
@@ -2855,7 +2854,7 @@ functions = ["func_800AA2A0", "func_800AA3B4", "func_800AA4D4", "func_800AA7FC",
 what = "collision-list grid lookup (point/AABB to cell index list), triangle raycast/sphere/sweep/ground-gather queries, local-space wrappers for transformed models, last-hit triangle vertex/color cache, collision list accessors"
 
 [[tu.target]]
-module = "bt_game::world::spatial"
+module = "none::replaced_by_std"
 functions = ["func_800AB980", "func_800AB9D0", "func_800ABB34", "func_800ABC0C"]
 what = "chunked candidate-triangle scratch list at D_8012798C (0x484/0xEE8-byte blocks of 0x4C-byte entries, linked) used by the sweep query; becomes a Vec in Rust"
 
@@ -3454,9 +3453,8 @@ evidence = "MapRecord stride 0x2C x2 (record[0] drawn with func_800BE9E4 early i
 merge_with = ["core2/1E83B90.c", "core2/1EA0210.c", "overlays/gc/mapDll.c", "overlays/gc/mapsects.c"]
 rust_notes = "Global singleton accessed through a 6-view union -> MapModel struct with two Layer structs. Collision provider registration with 4 function pointers -> a CollisionProvider trait implemented by MapModel. Double-buffered vertex arrays (field_10[2], field_29 toggle) exist because the RSP reads last frame's vertices; in Rust a single mutable vertex buffer suffices. defrag (func_800BF58C) disappears. Many tiny overlay entrypoint wrappers -> direct method calls once overlays are statically linked."
 open_questions = "Exact semantics of func_800BF0E0 vs func_800BF228 (sphere vs. capsule/volume test) and of the map-sections flag at 0x77; func_800BEC4C (bounds incl. func_800E37E8) might be camera-related."
-status = "planned"
+status = "in_progress"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::world::spatial"
@@ -3645,9 +3643,8 @@ evidence = "EntryC6 holds four fn ptrs, D_8012AA40.local_1 is the end pointer at
 merge_with = ["core2/1EA5130.c"]
 rust_notes = "Replace the fn-pointer table with a trait CollisionProvider { fn line(..); fn sweep(..); fn vertical(..); fn owner(..) } and a Vec<Box<dyn CollisionProvider>>, or an enum of map and object providers. The 'last hit owner' global becomes part of the query result."
 open_questions = "Which providers besides map geometry register (e.g. object/prop collision in 1EC3810)? Those registrations may sit in undecompiled overlays."
-status = "planned"
+status = "in_progress"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::subsystems::collision"
@@ -3906,9 +3903,8 @@ evidence = "1E67DA0 calls func_800CB840(1, self+0x184) right after _bsfirstp_ent
 merge_with = ["core2/1EA0210.c"]
 rust_notes = "This is a global used to pass a parameter implicitly. In Rust pass a QueryContext { querier: Option<ActorId>, kind } through the collision query API (see 1EA0210 dispatcher) instead of a global."
 open_questions = "Modes other than 1 are unknown (only 1 and 0 are observed)."
-status = "planned"
+status = "in_progress"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::subsystems::collision"
@@ -4965,9 +4961,8 @@ evidence = "func_800EA05C is commented 'Get World Section', returns MapId and ha
 merge_with = []
 rust_notes = "The three collision-handler functions of the plan's rest (w3, wave 4a, specification damage_targets_handlers.toml, 500 cases each) are ported into bt_game::actors::framework::handlers: func_800EB15C as handlers_enabled (the contact guard: muted, kind 0, multiplayer, the main player's interaction, the kind's busy flag), func_800EB210 as dispatch_contact (the table's contact hook of slot 0, 1 or 2) and func_800EB2DC as dispatch_hit (the hit hook of a collidable marker). The table is a MarkerHandlers value handed out by HandlerWorld::marker_handlers (markers::handlers). The other functions of the TU belong to other modules (world::manager, subsystems::physics, subsystems::collision, world::scene)."
 open_questions = "The exact layout of D_80132DD0 (callback pair plus 8 x 0x14 carry entries vs. D_80132DD8..D_80132E78). What func_800EA090 (D_80132DC8, used by ch/warppad.c and 1E831D0) is: possibly the entry/exit id. Whether func_800EA170 belongs in bt_game::session (top-level loop) instead of world::manager. The meaning of world state values (func_800EA09C: 1 skips the actor update, 2 enables extra updates)."
-status = "planned"
+status = "in_progress"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::world::scene"

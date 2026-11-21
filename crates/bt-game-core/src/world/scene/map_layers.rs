@@ -2,14 +2,42 @@
 //! `core2/1E97EF0.c`): the layer records, the map's row, the part selectors and
 //! the sections' check.
 //!
-//! Skeleton of wave 4b's step K0-D: the records of `g1/scene_map.md` T5 to T9,
-//! which [`Scene::map`](super::Scene::map) holds. The functions (F3 to F37:
-//! everything that reads or writes the map model's block) are ported by the
-//! rest of that plan.
+//! The records of `g1/scene_map.md` T5 to T9 (declared by wave 4b's step K0-D),
+//! which [`Scene::map`](super::Scene::map) holds, and the first functions of
+//! that plan's block, ported by wave 4b's step K0-world (the level-0 core):
+//!
+//! | Original | Rust |
+//! |---|---|
+//! | `func_800BE9B0` | [`prepare_map_sections`] (F4) |
+//! | `func_800BF3E4` | [`MapModel::has_translucent_pass`] (F21) |
+//! | `func_800BF774` | [`apply_part_selectors`] (F30) |
+//!
+//! The rest of the plan (F3, F5 to F20, F22 to F29, F31 to F37) is ported by
+//! the plan's rest; `func_800BF744` (F29, `PartSelectors::set`) and the
+//! sections' byte accessor `func_800BF8B0`/`func_800BFAA4` (F35) are among
+//! them.
+//!
+//! Original globals: `D_801285B0` is [`MapModel`]; its byte +0x77, which
+//! `func_800BE9B0` and `func_800BF3E4` test, is the number of the sections'
+//! records ([`MapSections::records`], P4-04: Q-4dL7-26), taken as a byte
+//! (O1: the original keeps the count in one byte).
+//!
+//! Equivalence decisions:
+//!
+//! * `func_800BE9B0` hands the block's address to the sections' leaf
+//!   (`_gcmapsects_entrypoint_17`); the leaf reads the block through
+//!   [`SceneState`], so the up-call
+//!   ([`SceneWorld::prepare_sections_for_draw`]) takes no argument.
+//! * `func_800BF774` is `func_800BFD00`'s twin for the sky's selectors (the
+//!   two functions compute the same); this function serves the map's block
+//!   and carries only `func_800BF774`'s name, the sky's copy is `scene_draw`'s.
+//!   The selectors come as an argument, since the caller copies them out of
+//!   the state before the up-calls (the plan's F30).
 
+use super::{SceneState, SceneWorld};
 use crate::actors::framework::world::{
-    AssetRef, MeshGroupsRef, ModelSectionRef, PointLightGridRef, TextureBlockRef, VertexBufferRef,
-    ZoneSetRef,
+    AssetRef, MeshGroupsRef, ModelRenderWorld, ModelSectionRef, PointLightGridRef, TextureBlockRef,
+    VertexBufferRef, ZoneSetRef,
 };
 use bt_core::math::vec3::IntVec3;
 use bt_render::model::settings::ModelPointsHandle;
@@ -20,12 +48,24 @@ use bt_render::model::settings::ModelPointsHandle;
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct VertexEffects {}
 
-/// The map sections' state (`MapModel` +0x68 to +0x83; 4d L7
-/// `scene_map_sections`). **Provisional declaration of wave 4b's step K0-D**
-/// (R-leaf, P4-04: Q-4dL7-7, Q-4dL7-26): the owner is 4d's leaf, which
-/// completes it.
+/// One section of the map (4d L7 `scene_map_sections`, its `MapSection`).
+/// **Provisional declaration of wave 4b's step K0-world** (R-leaf): the
+/// owner is 4d's leaf, which gives the record its fields; the root only
+/// counts the records.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct MapSections {}
+pub struct MapSection {}
+
+/// The map sections' state (`MapModel` +0x68 to +0x83; 4d L7
+/// `scene_map_sections`). **Provisional declaration** (R-leaf, P4-04:
+/// Q-4dL7-7, Q-4dL7-26): the owner is 4d's leaf, which completes it. Wave
+/// 4b's step K0-D declared it empty; step K0-world added `records`, which
+/// the root's `func_800BE9B0` and `func_800BF3E4` read through their count
+/// (`MapModel` +0x77, the plan's `sections.records.len() as u8`).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct MapSections {
+    /// +0x68, count +0x77.
+    pub records: Vec<MapSection>,
+}
 
 /// T5 \[fixed\]. One of the two models of a map (0x2C bytes of `D_801285B0`).
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -99,6 +139,27 @@ impl PartSelectors {
     pub const CAPACITY: usize = 59;
 }
 
+/// F30 \[fixed\]. Gives the draw settings every part's value, from part 1 to
+/// the highest (ascending, as the original). The caller copies the selectors
+/// out of the state.
+///
+/// # Panics
+///
+/// If `highest` is above [`PartSelectors::CAPACITY`]: the original would read
+/// the words behind the block's selectors (the point buffer and the zone
+/// set). `PartSelectors::set` never lets `highest` get there (the plan's
+/// Q-4b1-6), so no value of the game reaches the panic.
+#[doc(alias = "func_800BF774")]
+pub fn apply_part_selectors<W: ModelRenderWorld>(world: &mut W, selectors: &PartSelectors) {
+    assert!(
+        selectors.highest <= PartSelectors::CAPACITY as i32,
+        "part selectors: the highest part is beyond the 59 the block has room for"
+    );
+    for part in 1..=selectors.highest {
+        world.set_part_selector(part, selectors.values[(part - 1) as usize]);
+    }
+}
+
 /// T8 \[fixed\]. What the map sections say to the world-bounds check. \[O2: the function makes exactly these\]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum SectionCheck {
@@ -142,6 +203,31 @@ pub struct MapModel {
     pub last_hit_model: Option<AssetRef>,
 }
 
+impl MapModel {
+    /// The sections' byte (`MapModel` +0x77): the number of the sections'
+    /// records, kept in one byte (O1). The plan's F35 (`func_800BF8B0`,
+    /// `func_800BFAA4`) is this accessor; its step is the plan's rest, which
+    /// takes this helper over under its name.
+    fn sections_byte(&self) -> u8 {
+        self.sections.records.len() as u8
+    }
+
+    /// F21 \[fixed\]. Whether the frame draws a translucent pass: a
+    /// translucent model, and an opaque model or sections.
+    #[doc(alias = "func_800BF3E4")]
+    pub fn has_translucent_pass(&self) -> bool {
+        (self.row.opaque_model != 0 || self.sections_byte() != 0) && self.row.translucent_model != 0
+    }
+}
+
+/// F4 \[fixed\]. With sections: the sections' step before the frame's draw.
+#[doc(alias = "func_800BE9B0")]
+pub fn prepare_map_sections<W: SceneState + SceneWorld>(world: &mut W) {
+    if world.scene().map.sections_byte() != 0 {
+        world.prepare_sections_for_draw();
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -155,5 +241,20 @@ mod tests {
         assert_eq!(SectionCheck::NoSections as i32, 0);
         assert_eq!(SectionCheck::Covered as i32, 1);
         assert_eq!(SectionCheck::Lost as i32, 2);
+    }
+
+    #[test]
+    fn a_translucent_pass_needs_a_translucent_model_and_an_opaque_one_or_sections() {
+        let mut map = MapModel::default();
+        assert!(!map.has_translucent_pass());
+        map.row.translucent_model = 7;
+        assert!(!map.has_translucent_pass());
+        map.row.opaque_model = 1;
+        assert!(map.has_translucent_pass());
+        map.row.opaque_model = 0;
+        map.sections.records = vec![MapSection::default(); 3];
+        assert!(map.has_translucent_pass());
+        map.row.translucent_model = 0;
+        assert!(!map.has_translucent_pass());
     }
 }

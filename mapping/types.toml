@@ -23751,16 +23751,6 @@ confidence = "medium"
 summary = "A layer's vertex effects (4d L6, `world::scene`'s vertex-effect module). **Provisional declaration of wave 4b's step K0-D** (R-field): the owner is 4d's leaf, which completes it."
 
 [[type]]
-name = "MapSections"
-module = "bt_game::world::scene::map_layers"
-kind = "struct"
-size = "unknown"
-origin = []
-source = "decomp"
-confidence = "medium"
-summary = "The map sections' state (`MapModel` +0x68 to +0x83; 4d L7 `scene_map_sections`). **Provisional declaration of wave 4b's step K0-D** (R-leaf, P4-04: Q-4dL7-7, Q-4dL7-26): the owner is 4d's leaf, which completes it."
-
-[[type]]
 name = "MapLayerRecord"
 module = "bt_game::world::scene::map_layers"
 kind = "struct"
@@ -24183,3 +24173,81 @@ origin = []
 source = "decomp"
 confidence = "medium"
 summary = "S5 fixed, 4b. The state of `world::triggers`."
+
+# Wave 4b, step K0-world (worker w5): catalogue entries of the collision list
+# and the box of a segment (g1/spatial_collision_list.md T4, F9) and of the map
+# sections' provisional record. The entry `MapSections` of the catalogue gets
+# its first field (a complete copy of the entry with the field in offset order,
+# replacing the K0-D entry).
+
+[[type]]
+name = "CollisionList"
+module = "bt_game::world::spatial::collision_list"
+kind = "struct"
+size = "unknown"
+origin = ["src/core2/1E83B90.c:GridAA"]
+aliases = ["src/core2/1E83B90.c:LocalModel", "src/core2/1E83B90.c:ModelAD894"]
+aliases_note = "The three views of the model's collision list (header, cells, triangles) of core2/1E83B90.c: the grid header of the cell queries, the sweep's model view and the path test's."
+source = "decomp"
+confidence = "medium"
+summary = "T4 fixed (g1/spatial_collision_list.md). A model's collision list, parsed from the model's section (ROM content): the lowest and highest cell, the strides of y and z, the cell edge, the cells and the triangles. Declared by step K0-world for the two cell queries; the parser and the other queries are the plan's rest."
+
+[[type]]
+name = "CollisionCell"
+module = "bt_game::world::spatial::collision_list"
+kind = "struct"
+size = 0x4
+origin = ["src/core2/1E83B90.c:ABGeo"]
+aliases = ["src/core2/1E83B90.c:LocalGeo", "src/core2/1E83B90.c:LocalGroup", "src/core2/1E83B90.c:GroupAD894"]
+aliases_note = "The four views of a cell of core2/1E83B90.c (a run of triangles: first, count)."
+source = "decomp"
+confidence = "medium"
+summary = "A cell of a collision list (4 bytes): the first triangle of a run and the number of triangles in it."
+
+[[type.field]]
+offset = 0x00
+name = "first"
+meaning = "index of the run's first triangle"
+confidence = "high"
+
+[[type.field]]
+offset = 0x02
+name = "count"
+meaning = "number of triangles in the run"
+confidence = "high"
+
+[[type]]
+name = "SegmentBounds"
+module = "bt_game::world::spatial::segment_query"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "F9. The whole-unit box of a segment (one unit wider on each side) and its direction `to - from`: what `func_800AAFEC` writes through its three output pointers."
+
+[[type]]
+name = "MapSection"
+module = "bt_game::world::scene::map_layers"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "One section of the map (4d L7 `scene_map_sections`, `MapSection`). **Provisional declaration of wave 4b's step K0-world** (R-leaf): the owner is 4d's leaf, which gives the record its fields; the root only counts the records."
+
+[[type]]
+name = "MapSections"
+module = "bt_game::world::scene::map_layers"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The map sections' state (`MapModel` +0x68 to +0x83; 4d L7 `scene_map_sections`). **Provisional declaration** (R-leaf, P4-04: Q-4dL7-7, Q-4dL7-26): the owner is 4d's leaf, which completes it. Step K0-D declared it empty; step K0-world added `records`, whose count is the byte at +0x77 that `func_800BE9B0` and `func_800BF3E4` test."
+
+[[type.field]]
+offset = 0x00
+name = "records"
+meaning = "the sections' records (+0x68), their count in the byte at +0x77"
+confidence = "medium"
