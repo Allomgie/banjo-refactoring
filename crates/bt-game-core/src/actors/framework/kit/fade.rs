@@ -42,8 +42,8 @@ use crate::actors::framework::flags::FadeState;
 use crate::actors::framework::floor::grey;
 use crate::actors::framework::respawn::{RespawnState, set_respawn_state};
 use crate::actors::framework::world::{
-    ActorWorld, AnimationWorld, EngineWorld, LightingWorld, ManagerWorld, PendingFramework,
-    SoundWorld, SpatialWorld, TriggerWorld,
+    ActorWorld, AnimationWorld, EngineWorld, LightingWorld, ManagerWorld, PhysicsWorld, SoundWorld,
+    SpatialWorld, TriggerWorld,
 };
 use bt_core::math::color::{
     IntRgb, IntRgba, Rgba8, int_rgb_to_rgb8, int_rgba_to_rgba8, rgb8_to_int_rgb, rgba8_to_int_rgba,
@@ -59,7 +59,7 @@ pub trait FadeWorld:
     AnimationWorld
     + EngineWorld
     + ManagerWorld
-    + PendingFramework
+    + PhysicsWorld
     + SoundWorld
     + SpatialWorld
     + TriggerWorld
@@ -70,7 +70,7 @@ impl<W> FadeWorld for W where
     W: AnimationWorld
         + EngineWorld
         + ManagerWorld
-        + PendingFramework
+        + PhysicsWorld
         + SoundWorld
         + SpatialWorld
         + TriggerWorld

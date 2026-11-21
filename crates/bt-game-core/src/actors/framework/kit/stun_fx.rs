@@ -35,7 +35,7 @@ use super::skeleton::drawn_point;
 use crate::actors::framework::array::ActorIndex;
 use crate::actors::framework::metrics::{scaled_model_height, scaled_model_radius};
 use crate::actors::framework::world::{
-    ActorWorld, CameraWorld, EngineWorld, ModelWorld, ParticleWorld, SoundWorld,
+    ActorWorld, EngineWorld, ModelWorld, ParticleWorld, SoundWorld, ViewWorld,
 };
 use bt_core::math::float::truncate_to_i32;
 use bt_core::math::trig::{normalize_degrees, sin_degrees};
@@ -93,7 +93,7 @@ fn field_15(value: i32) -> i16 {
 #[doc(alias = "subaddiefx_entrypoint_0")]
 pub fn update_stun_fx<W>(world: &mut W, actor: ActorIndex, bone: Option<i32>, state: &mut StunFx)
 where
-    W: ActorWorld + ModelWorld + EngineWorld + ParticleWorld + SoundWorld + CameraWorld,
+    W: ActorWorld + ModelWorld + EngineWorld + ParticleWorld + SoundWorld + ViewWorld,
 {
     let model_radius = scaled_model_radius(world, actor);
     let radius = world.actors().get(actor).collision_scale() * model_radius;

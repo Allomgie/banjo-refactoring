@@ -84,8 +84,8 @@ use super::markers::{prop_flag, replace_prop_flag};
 use super::respawn::{RespawnRecord, release_respawn};
 use super::spawn::spawn_at_point;
 use super::world::{
-    ActorWorld, AnimationWorld, CutsceneWorld, EngineWorld, ManagerWorld, PathWorld,
-    PendingFramework, SpatialWorld, TriggerWorld,
+    ActorWorld, AnimationWorld, CutsceneWorld, EngineWorld, ManagerWorld, PathWorld, PhysicsWorld,
+    SpatialWorld, TriggerWorld,
 };
 use crate::world::scene::DrawLayerMask;
 use bt_core::math::float::{truncate_to_i32, truncate_to_u32};
@@ -388,7 +388,7 @@ fn load_fraction(stored: i16) -> f32 {
 #[doc(alias = "subaddiestore_entrypoint_1")]
 pub fn restore_snapshot<W>(world: &mut W, snapshot: &mut Snapshot)
 where
-    W: PendingFramework
+    W: PhysicsWorld
         + ActorWorld
         + AnimationWorld
         + CutsceneWorld
@@ -450,7 +450,7 @@ where
         + AnimationWorld
         + EngineWorld
         + PathWorld
-        + PendingFramework
+        + PhysicsWorld
         + SpatialWorld
         + TriggerWorld,
 {
@@ -604,7 +604,7 @@ where
     let marker = world.markers_mut().get_mut(marker_id);
     marker
         .packed
-        .set_draw_layers(DrawLayerMask(saved.target_classes));
+        .set_target_classes(DrawLayerMask(saved.target_classes));
     marker.stamp.set_outside_cubes(saved.outside_cubes);
     marker.set_slot_flag(saved.slot_flag);
 }
@@ -652,6 +652,7 @@ pub(crate) mod test_world {
     }
 
     impl CutsceneWorld for TestWorld {
+        k0d_cutscene_world_stubs!("the K0-D additions");
         fn in_cutscene(&mut self) -> bool {
             self.log.push("in_cutscene");
             self.in_cutscene
@@ -674,7 +675,60 @@ pub(crate) mod test_world {
         }
     }
 
+    impl crate::actors::framework::world::SceneWorld for TestWorld {
+        #[allow(unused_variables)]
+        fn map_has_zones(&mut self) -> bool {
+            unreachable!("SceneWorld::map_has_zones is not called by this test world")
+        }
+        #[allow(unused_variables)]
+        fn environment_zone_at(
+            &mut self,
+            position: &bt_core::math::vec3::Vec3,
+            previous: u8,
+        ) -> u8 {
+            unreachable!("SceneWorld::environment_zone_at is not called by this test world")
+        }
+        #[allow(unused_variables)]
+        fn environment_zone_flag(&mut self, zone: u8) -> u8 {
+            unreachable!("SceneWorld::environment_zone_flag is not called by this test world")
+        }
+        #[allow(unused_variables)]
+        fn map_light_state(&mut self) -> i32 {
+            unreachable!("SceneWorld::map_light_state is not called by this test world")
+        }
+        #[allow(unused_variables)]
+        fn far_distance(&mut self) -> i32 {
+            unreachable!("SceneWorld::far_distance is not called by this test world")
+        }
+        #[allow(unused_variables)]
+        fn init_draw_lists(&mut self) {
+            unreachable!("SceneWorld::init_draw_lists is not called by this test world")
+        }
+        #[allow(unused_variables)]
+        fn free_draw_lists(&mut self) {
+            unreachable!("SceneWorld::free_draw_lists is not called by this test world")
+        }
+        #[allow(unused_variables)]
+        fn clear_draw_lists(&mut self) {
+            unreachable!("SceneWorld::clear_draw_lists is not called by this test world")
+        }
+        #[allow(unused_variables)]
+        fn add_to_draw_list(
+            &mut self,
+            prop: crate::actors::framework::props::CubePropRef,
+            layer: crate::world::scene::DrawLayer,
+            reference: &bt_core::math::vec3::ShortVec3,
+        ) {
+            unreachable!("SceneWorld::add_to_draw_list is not called by this test world")
+        }
+        k0d_scene_world_stubs!("the K0-D additions");
+        fn map_has_lens_flare(&mut self) -> bool {
+            unreachable!("the policy asks no lens flare")
+        }
+    }
+
     impl ManagerWorld for TestWorld {
+        k0d_manager_world_stubs!("the K0-D additions");
         fn current_map(&mut self) -> MapId {
             self.log.push("current_map");
             MapId(self.map)
@@ -685,7 +739,7 @@ pub(crate) mod test_world {
         fn world_state(&mut self) -> WorldState {
             unreachable!("the policy asks no world state")
         }
-        fn current_level(&mut self) -> LevelId {
+        fn current_level(&self) -> LevelId {
             unreachable!("the policy asks no level")
         }
         fn map_record(&mut self, _: MapId) -> Option<MapRecordRef> {
@@ -697,9 +751,7 @@ pub(crate) mod test_world {
         fn level_feature(&mut self, _: i32) -> i32 {
             unreachable!("the policy asks no level feature")
         }
-        fn map_has_lens_flare(&mut self) -> bool {
-            unreachable!("the policy asks no lens flare")
-        }
+
         fn restore_map_state(&mut self, _: MapId) {
             unreachable!("the policy restores no map state")
         }
@@ -742,6 +794,8 @@ mod tests {
     use super::*;
     use crate::actors::framework::array::ActorIndex;
     use crate::actors::framework::kit::store::{count_entries, save_placement};
+    #[allow(unused_imports)]
+    use crate::actors::framework::world::SceneWorld;
 
     fn policy(world: &mut test_world::TestWorld, index: usize) -> StorePolicy {
         store_policy(world, ActorIndex(index))

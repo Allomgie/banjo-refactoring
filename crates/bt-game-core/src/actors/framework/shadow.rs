@@ -39,7 +39,7 @@ use super::floor::{floor_collision_flags, floor_placement, store_floor_hit};
 use super::kind::{ActorId, ActorInfo};
 use super::kind::{KindFlag, kind_has};
 use super::kit::skeleton::bone_position;
-use super::markers::{MarkerId, replace_prop_flag, set_target_class};
+use super::markers::{MarkerId, replace_prop_flag, set_draw_layer};
 use super::model::model_of;
 use super::model_draw::draw_offset;
 use super::resources::ResourceWorld;
@@ -153,7 +153,7 @@ fn follow_path<W: PathWorld>(world: &mut W, actor: ActorIndex) {
 /// If the shadow has no marker, or its owner has no kind.
 #[doc(alias = "func_8080000C_chbadshad")]
 pub fn first_update<W: ActorWorld>(world: &mut W, shadow: ActorIndex) {
-    set_target_class(world.framework_mut(), shadow, DrawLayer(5));
+    set_draw_layer(world.framework_mut(), shadow, DrawLayer(5));
     let Some(link) = world.actors().get(shadow).link else {
         return;
     };

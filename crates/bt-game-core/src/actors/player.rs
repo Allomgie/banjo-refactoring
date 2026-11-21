@@ -45,6 +45,12 @@ impl PlayerSlot {
     }
 }
 
+/// An ability (the argument of `func_800C6E38`; T28 of 4c's interface plan,
+/// O2). **Provisional declaration of wave 4b's step K0-D**: the owner is 4c's
+/// group 2, which completes it; 4b's `ProgressWorld` needs it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct AbilityId(pub i32);
+
 #[cfg(test)]
 mod tests {
     use super::*;

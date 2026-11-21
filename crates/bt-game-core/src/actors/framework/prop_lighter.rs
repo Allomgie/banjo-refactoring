@@ -30,7 +30,7 @@
 //!   the prop) is unused by the function; the port takes the prop.
 //! - **\[E\]** The bridge: the kind makes its marker's prop solid through
 //!   `markers::set_prop_flag` (`func_8010A63C`), which still reaches the prop
-//!   through `PendingFramework::cube_prop_mut`; the coordinator switches that
+//!   through `PhysicsWorld::cube_prop_mut`; the coordinator switches that
 //!   at integration.
 
 use super::array::ActorIndex;

@@ -1,4 +1,388 @@
 //! HUD logic, the glue to the pause menu, and counters.
 //!
-//! Nothing is ported here yet. The TUs this module receives are listed under
-//! `bt_game::subsystems::ui` in `docs/TU_MAP.md` and `docs/TU_MAP_OVERLAYS.md`.
+//! **Wave 4b's step K0-D declares this module's shared items; it ports no
+//! original function.** What is declared here: the counter id [`HudItem`] (T30), the
+//! state [`Hud`] (S12) with its records ([`HealthDisplay`], [`Counters`],
+//! [`CounterSlots`], [`HudTables`]), the state trait [`UiState`] (F12) and the
+//! service trait [`UiWorld`] (F32 and the methods `g4/ui.md` adds by R-up and
+//! R-leaf). The module is one file (`g4/ui.md` section 6), which the functions
+//! of `core2/1E7AB30.c`, `core2/1E99980.c`, `core2/1EABAC0.c` and
+//! `core2/1ED3900.c` fill.
+//!
+//! Original globals: `D_80127090` is [`Hud::health`], `D_8011AFB0` and
+//! `D_8012B2C0` are [`Hud::counters`], `D_80123880` and `D_801357B0` are
+//! [`Hud::slots`]. The records of 4d L4's leaves ([`PauseMenu`], [`Infobar`],
+//! [`DialogPictures`], [`InfobarItem`], [`InfobarStyle`]) are provisional.
+
+use crate::actors::player::PlayerSlot;
+use crate::world::manager::MapId;
+use bt_render::gfx::display_list::DisplayList;
+
+// =============================================================== T: types
+
+/// T30 \[fixed 4b T30; O5 narrowed: 0xC0..0x11B, Q-4b4-7\]. An item the counters
+/// show (entry `item - 0xC0` of the counter table).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub struct HudItem(pub u32);
+
+impl HudItem {
+    /// N10 \[fixed\]. The first item of the table (code: the TU's offset).
+    pub const FIRST: Self = Self(0xC0);
+    /// N11 \[fixed\]. The table's length (code: the loops' bound 91).
+    pub const COUNT: usize = 91;
+    /// N12 \[preferred, Q-4b4-3\]. The health counter (health and maximum of the
+    /// main player's transformation, `func_800A1294`).
+    pub const HEALTH: Self = Self(0xCF);
+    /// N13 \[preferred, Q-4b4-3\]. The second health counter (its style is set
+    /// with the first, `func_800A1240`).
+    pub const HEALTH_SECOND: Self = Self(0xCD);
+    /// N14 \[preferred, Q-4b4-3\]. The counter hidden on a change of
+    /// transformation unless the new one is 0x11 (`func_800A1450`).
+    pub const TRANSFORMATION_COUNTER: Self = Self(0xC9);
+}
+
+/// T10 \[fixed 4b S12; fields preferred\]. The state of `subsystems::ui`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Hud {
+    /// `D_80127090` (bytes 0 to 9).
+    pub health: HealthDisplay,
+    /// `D_80128AF0` \[O4: tested against 0 once per user; P2-54\]: the pause
+    /// menu, 4d L4's record (R-object), made by L4's `new_pause_menu` and
+    /// freed by its `free_pause_menu` (which address this field).
+    pub pause_menu: Option<Box<PauseMenu>>,
+    /// `D_80128AF4`: the player who paused (`func_800C0A34` stores, `func_800C0BB4` reads).
+    pub pausing_player: PlayerSlot,
+    /// `D_8011A7D0` \[O1: its first value is ROM content\]: the world was drawn
+    /// in the last frame (`func_800C0984`).
+    pub world_drawn: u8,
+    /// `D_80128B00`: frames until the paused game releases its assets.
+    pub pause_release_countdown: i32,
+    /// `D_8011AFB0`, `D_8012B2C0`: the counters.
+    pub counters: Counters,
+    /// `D_80123880`, `D_801357B0`: the counters' places on the screen.
+    pub slots: CounterSlots,
+    /// The ROM tables of the TU parts (T15).
+    pub tables: HudTables,
+    /// NEW \[P2-54: Q-4dL4-14; R-leaf\]: the dialog pictures' record, 4d L4's
+    /// `DialogPictures` (`screen_text` T3).
+    pub dialog_pictures: DialogPictures,
+}
+
+/// T11 \[preferred\]. The health display (`D_80127090`, ten bytes, by index).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct HealthDisplay {
+    /// Byte 0 \[O1\]: a level was entered (`func_800A13A0`); handled next frame.
+    pub level_entered: u8,
+    /// Byte 1 \[O1\]: show once the screen transition has ended.
+    pub show_after_transition: u8,
+    /// Byte 2 \[O1\]: the map hides the display on entry (its record's flag 0x1000).
+    pub hidden_on_entry: u8,
+    /// Byte 3 \[O1\]: refill the health on the next frame (a party swap on entry).
+    pub refill_pending: u8,
+    /// Byte 4 (`D_80127094`) \[O1\]: re-read the transformation next frame.
+    pub refresh_pending: u8,
+    /// Byte 5 [wraps: `u8` counter, `func_800A16BC`]: the map's or callers'
+    /// hold on the automatic display (0 lets it show).
+    pub hold: u8,
+    /// Byte 6: the transformation shown (its low byte).
+    pub transformation: u8,
+    /// Byte 7 (`D_80127097`) \[O2\]: a pending change of transformation.
+    pub change: TransformationChange,
+    /// Byte 8: the transformation to change to.
+    pub next_transformation: u8,
+    /// Byte 9 (`D_80127099`): the counters' style of the transformation.
+    pub style: u8,
+}
+
+/// T12 [preferred; O2: newtype, a byte the callers read back raw (`func_800A16A4`)].
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub struct TransformationChange(pub u8);
+
+impl TransformationChange {
+    pub const NONE: Self = Self(0);
+    /// Show the new transformation's health when the old counters are gone.
+    pub const SWITCH: Self = Self(1);
+    /// Only hide (`func_800A1694`, the duo's swap).
+    pub const HIDE: Self = Self(2);
+}
+
+/// T13 \[preferred\]. The counters (`D_8011AFB0[91]`, `D_8012B2C0[48]`).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Counters {
+    /// `D_8011AFB0`, 12 bytes each, by `item - 0xC0`; initial values from the
+    /// ROM (T15), changed at run time.
+    pub entries: [CounterEntry; HudItem::COUNT],
+    /// `D_8012B2C0`: the item each slot shows \[O4: -1 is the one "free" value\].
+    pub slot_items: [Option<HudItem>; CounterSlots::COUNT],
+}
+
+/// T14 \[preferred\]. One counter (`D_8011AFB0` entry).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct CounterEntry {
+    /// +0: the group of slots it may take.
+    pub group: u8,
+    /// +1: its style (the infobar's sub-type; L4's `InfobarItem`).
+    pub style: u8,
+    /// +2: its variant (passed to the infobar on creation; L4's `InfobarStyle`).
+    pub variant: u8,
+    /// +3: a byte of the ROM's initial data no function reads; it travels
+    /// with nothing (dropped: the table is not moved) \[O10\].
+    /// +4 [O4: below 0 is "unused", `func_800D24E8`]: the value it rolls to.
+    pub target: i16,
+    /// +6: the second number (a maximum, passed to the infobar).
+    pub extra: i16,
+    /// +8: the value on the screen, rolling towards `target`.
+    pub displayed: f32,
+}
+
+/// T16 \[preferred\]. The 48 places of counters (`D_80123880`, 28 bytes each).
+#[derive(Clone, Debug, PartialEq)]
+pub struct CounterSlots {
+    pub slots: [CounterSlot; CounterSlots::COUNT],
+    /// `D_801357B0` [O1: `func_800FA9A8` stores its argument]: whether the
+    /// counters are drawn.
+    pub draw_enabled: i32,
+}
+
+impl CounterSlots {
+    /// \[fixed R-4.11\] The places (code: the loops' bound).
+    pub const COUNT: usize = 48;
+    /// \[fixed\] The places drawn also in a cutscene or a special sequence
+    /// (`D_80123998`, `D_801239B4`, `D_80123D6C`: elements 10, 11, 45).
+    pub const ALWAYS_DRAWN: [usize; 3] = [10, 11, 45];
+}
+
+/// T17 \[preferred\]. One place (`D_80123880` element).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct CounterSlot {
+    /// +0, +2: where it rests (ROM's initial data).
+    pub rest_x: i16,
+    pub rest_y: i16,
+    /// +4: the side it slides in from (ROM; odd: vertical).
+    pub side: u8,
+    /// +5: the layout the infobar is made with (ROM): L4's `Infobar::side`;
+    /// named `layout` here because the slot's own `side` (+4) is the slide's.
+    pub layout: u8,
+    /// +6, +8: where it is.
+    pub x: i16,
+    pub y: i16,
+    /// +0xA, +0xB: the step's direction.
+    pub dx: i8,
+    pub dy: i8,
+    /// +0xC \[O2\]: the slide's phase.
+    pub phase: SlidePhase,
+    /// +0xD: the slide's step, 0..=10 (the easing table's index).
+    pub step: i8,
+    /// +0xE: the style it shows (L4's `InfobarItem`; the slot keeps its names).
+    pub style: i8,
+    /// +0x10 [O1: `func_800FA240` stores its argument]: shown is wanted.
+    pub wanted: u8,
+    /// +0x11 \[O1\]: shown without its box (`func_800FAAB4`).
+    pub hidden: u8,
+    /// +0x12: the variant it shows (L4's `InfobarStyle`).
+    pub variant: u8,
+    /// +0x14: the seconds until it slides out (below 0: never).
+    pub timer: f32,
+    /// +0x18 \[O4: tested against 0\]: its box, 4d L4's record (R-object).
+    pub infobar: Option<Box<Infobar>>,
+}
+
+/// T18 [preferred; O2 enum: every writer stores one of the four, the
+/// `switch` of `func_800FA2C0` has no default].
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum SlidePhase {
+    #[default]
+    Hidden = 0,
+    SlidingIn = 1,
+    Shown = 2,
+    SlidingOut = 3,
+}
+
+/// T15 \[fixed R-1.10\]. The TU parts' initialised data, read from the ROM by
+/// `bt_game`'s loader: the counters' and slots' first values, the groups'
+/// slot lists (`D_8011B45C`), the easing (`D_80123DC0`).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct HudTables {
+    pub groups: Vec<CounterGroup>,
+    pub easing: [i8; 10],
+}
+
+/// T19 \[preferred\]. A group of slots a counter may take, in the order tried.
+#[derive(Clone, Debug, PartialEq)]
+pub struct CounterGroup {
+    pub slots: Vec<u8>,
+}
+
+/// The state trait \[fixed 4b F12\].
+#[allow(clippy::too_many_arguments)]
+pub trait UiState {
+    fn hud(&self) -> &Hud;
+    fn hud_mut(&mut self) -> &mut Hud;
+}
+
+impl Default for Counters {
+    fn default() -> Self {
+        Counters {
+            entries: std::array::from_fn(|_| CounterEntry::default()),
+            slot_items: [None; CounterSlots::COUNT],
+        }
+    }
+}
+
+impl Default for CounterSlots {
+    fn default() -> Self {
+        CounterSlots {
+            slots: std::array::from_fn(|_| CounterSlot::default()),
+            draw_enabled: 0,
+        }
+    }
+}
+
+impl Default for Hud {
+    fn default() -> Self {
+        Hud {
+            health: HealthDisplay::default(),
+            pause_menu: None,
+            pausing_player: PlayerSlot::NONE,
+            world_drawn: 0,
+            pause_release_countdown: 0,
+            counters: Counters::default(),
+            slots: CounterSlots::default(),
+            tables: HudTables::default(),
+            dialog_pictures: DialogPictures::default(),
+        }
+    }
+}
+
+/// The pause menu `_gcnewpause_entrypoint_0` makes. **Provisional declaration of wave 4b's step K0-D** (owner: 4d L4 (`ui::pause_menu`, `ui::infobar`, `screen_text`);
+/// it completes it).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct PauseMenu {}
+
+/// One counter's box on the screen, made by `_scinfobar_entrypoint_0`. **Provisional declaration of wave 4b's step K0-D** (owner: 4d L4 (`ui::pause_menu`, `ui::infobar`, `screen_text`);
+/// it completes it).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Infobar {}
+
+/// The dialog pictures' record (`screen_text` T3). **Provisional declaration of wave 4b's step K0-D** (owner: 4d L4 (`ui::pause_menu`, `ui::infobar`, `screen_text`);
+/// it completes it).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct DialogPictures {}
+
+/// 4d L4: the infobar's item. **Provisional declaration of wave 4b's step K0-D**.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub struct InfobarItem(pub i16);
+
+/// 4d L4: the infobar's style. **Provisional declaration of wave 4b's step K0-D**.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub struct InfobarStyle(pub u8);
+
+/// Up-calls into `subsystems::ui` and its leaves (`pause_menu`, `infobar`; 4b's
+/// F32 with the methods the plans add by R-up and R-leaf). The first two
+/// methods are 4a's committed ones, the next five the interface plan's, the
+/// rest `g4/ui.md`'s additions for the health display, the pause layer, the
+/// counters and the counter slots, and the root's calls into its leaves.
+#[allow(clippy::too_many_arguments)]
+pub trait UiWorld {
+    /// Whether the intro text has been seen (`_gcintrotext_entrypoint_1`,
+    /// `_chintrotext_entrypoint_2`).
+    fn intro_text_seen(&mut self) -> bool;
+    /// Spawns the intro text; whether it did.
+    fn spawn_intro_text(&mut self, always: bool) -> bool;
+    /// `func_800A1450` \[fixed 4b\].
+    fn update_health_display(&mut self);
+    /// `func_800D2574`, `func_800FA2C0` \[fixed 4b\].
+    fn update_counters(&mut self);
+    fn update_counter_slots(&mut self);
+    /// `func_800D2498` \[fixed 4b\].
+    fn show_counter(&mut self, item: HudItem, value: u32, extra: u32);
+    /// `func_800D284C` [fixed 4b F32, renamed by P2-28 (Q-4b4-8): it slides the
+    /// counter out].
+    fn hide_counter(&mut self, item: HudItem) -> bool;
+    // -- NEW: the root's other functions with a caller outside the unit
+    /// `func_800A1364`, `func_800A13A0`, `func_800A13B0`, `func_800A1624`,
+    /// `func_800A1658`, `func_800A1694`, `func_800A16A4`, `func_800A16BC`.
+    fn reset_health_display(&mut self);
+    fn note_level_entered(&mut self);
+    fn prepare_health_display(&mut self, map: MapId);
+    fn set_health_display(&mut self, show: i32);
+    fn request_transformation_change(&mut self, transformation: u32);
+    fn request_health_hide(&mut self);
+    fn transformation_change(&mut self) -> TransformationChange;
+    fn hold_health_display(&mut self, hold: bool);
+    /// `func_800C08F8`, `func_800C0920`, `func_800C0948`, `func_800C0984`,
+    /// `func_800C0A2C`, `func_800C0A34`.
+    fn open_pause_menu(&mut self);
+    fn close_pause_menu(&mut self);
+    fn update_pause_menu(&mut self) -> i32;
+    fn draw_pause_layer(&mut self, gfx: &mut DisplayList);
+    fn reset_pause_layer(&mut self);
+    fn pause_pressed(&mut self) -> bool;
+    /// `func_800D2438`, `func_800D24E8`, `func_800D2748`, `func_800D2770`,
+    /// `func_800D27A4`, `func_800D27C8`, `func_800D27F4`, `func_800D28A0`,
+    /// `func_800D28E8`.
+    fn reset_counters(&mut self);
+    fn set_counter(&mut self, item: HudItem, value: i32, extra: i32) -> bool;
+    fn set_counter_style(&mut self, item: HudItem, style: u8);
+    fn set_counter_now(&mut self, item: HudItem, value: i32);
+    fn counter_style(&mut self, item: HudItem) -> u8;
+    fn counter_slot(&mut self, item: HudItem) -> Option<usize>;
+    fn counter_settled(&mut self, item: HudItem) -> bool;
+    fn flash_counter(&mut self, item: HudItem) -> bool;
+    fn counter_variant(&mut self, item: HudItem) -> u8;
+    /// `func_800FA010`, `func_800FA508`, `func_800FA660`, `func_800FA708`,
+    /// `func_800FA818`, `func_800FA8E8`, `func_800FA934`, `func_800FA9B4`,
+    /// `func_800FA9F4`, `func_800FAA34`, `func_800FAAB4`.
+    fn reset_counter_slots(&mut self);
+    fn draw_counter_slots(&mut self, gfx: &mut DisplayList);
+    fn free_counter_slots(&mut self);
+    fn show_in_slot(&mut self, value: u32, slot: usize, style: i32, variant: u32) -> bool;
+    fn slide_out_slot(&mut self, slot: usize, style: i32) -> bool;
+    fn slot_state(&mut self, slot: usize, style: i32) -> Option<bool>;
+    fn slot_settled(&mut self, slot: usize, style: i32) -> Option<bool>;
+    fn set_slot_extra(&mut self, slot: usize, extra: i32);
+    fn set_slot_option(&mut self, slot: usize, value: i32);
+    /// `func_800FAA34`: highlight mode 1.
+    fn highlight_slot(&mut self, slot: usize);
+    fn restyle_slot(&mut self, slot: usize, style: i32) -> bool;
+    // -- NEW: the root's calls into its leaves (R-leaf; L4's names and forms, P2-54)
+    /// `_gcnewpause_entrypoint_0` .. `_3` (L4 `ui::pause_menu` F1 to F4;
+    /// Q-4dL4-9): `new` never fails; the other three address `Hud::pause_menu`;
+    /// the run answers `true` on the exit (the root's `update_pause_menu` hands
+    /// it on as 0 or 1).
+    fn new_pause_menu(&mut self, player: PlayerSlot) -> Box<PauseMenu>;
+    fn free_pause_menu(&mut self);
+    fn run_pause_menu(&mut self) -> bool;
+    fn draw_pause_menu(&mut self, gfx: &mut DisplayList);
+    /// L4 `ui::infobar`'s free functions (P2-54: Q-4dL4-11): `_scinfobar_entrypoint_0`
+    /// (F1: the slot's style as the item, its layout as the side, its variant
+    /// as the style), `_1` (F2), `_2` (F3), `_6` (F6), `_24` (F16). The record's
+    /// entry points are `Infobar`'s methods (F4, F5, F7, F10, F11): `_3`
+    /// `set_style`, `_4` `set_extra` (`func_800FA9F4`), `_5` `set_tint`, `_7`
+    /// `swap_item`, `_8` `set_value`, `_9` `set_max` (`func_800FA9B4`), `_16`
+    /// the field `item`, `_21` `is_hidden`, `_22` `is_shown`, `_23` `is_opening`.
+    fn new_infobar(&mut self, item: InfobarItem, side: u8, style: InfobarStyle) -> Box<Infobar>;
+    fn free_infobar(&mut self, infobar: Box<Infobar>);
+    fn update_infobar(&mut self, infobar: &mut Infobar);
+    fn show_infobar(&mut self, infobar: &mut Infobar, shown: bool);
+    fn draw_infobar(&mut self, gfx: &mut DisplayList, infobar: &mut Infobar, x: i16, y: i16);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_counter_items_and_slots_have_the_plans_values() {
+        assert_eq!(HudItem::FIRST, HudItem(0xC0));
+        assert_eq!(HudItem::COUNT, 91);
+        assert_eq!(HudItem::HEALTH, HudItem(0xCF));
+        assert_eq!(HudItem::HEALTH_SECOND, HudItem(0xCD));
+        assert_eq!(HudItem::TRANSFORMATION_COUNTER, HudItem(0xC9));
+        assert_eq!(CounterSlots::COUNT, 48);
+        assert_eq!(CounterSlots::ALWAYS_DRAWN, [10, 11, 45]);
+        assert_eq!(TransformationChange::NONE.0, 0);
+        assert_eq!(TransformationChange::SWITCH.0, 1);
+        assert_eq!(TransformationChange::HIDE.0, 2);
+    }
+}

@@ -769,8 +769,41 @@ mod rg_tests {
             };
         }
 
-        impl SpatialWorld for SlopeWorld {
-            unreached_spatial_extras!("the floor alignment test of rotation");
+        impl crate::actors::framework::world::GridWorld for SlopeWorld {
+            k0d_prop_range_change_unreached!("the K0-D additions");
+            k0d_grid_world_stubs!("the K0-D additions");
+
+            unreached_spatial_extras_grid!("the floor alignment test of rotation");
+
+            fn node_range(&self, _: CubeRef) -> PropRange {
+                unreachable!("align_to_floor does not call node_range")
+            }
+
+            fn prop_range(&self, _: CubeRef) -> PropRange {
+                unreachable!("align_to_floor does not call prop_range")
+            }
+
+            unreached! {
+                fn cube_id(&mut self, cube: CubeRef) -> i32;
+                fn cube_by_id(&mut self, id: i32) -> CubeRef;
+                fn cube_at(&mut self, position: &IntVec3) -> CubeRef;
+                fn cube_id_at(&mut self, position: &IntVec3) -> i32;
+                fn outside_cube(&mut self) -> CubeRef;
+                fn cubes_around(&mut self, position: &Vec3) -> Vec<CubeRef>;
+                fn cubes_around_and_outside(&mut self, position: &Vec3) -> Vec<CubeRef>;
+                fn node_range_mut(&mut self, cube: CubeRef) -> &mut PropRange;
+                fn prop_range_mut(&mut self, cube: CubeRef) -> &mut PropRange;
+                fn plain_node_count_mut(&mut self, cube: CubeRef) -> &mut u8;
+                fn node_by_placement(&mut self, placement: u32) -> Option<NodePropRef>;
+                fn node_and_cube_by_placement(&mut self, placement: u32) -> Option<(NodePropRef, CubeRef)>;
+            }
+        }
+
+        impl crate::actors::framework::world::GeometryWorld for SlopeWorld {
+            k0d_geometry_world_stubs!("the K0-D additions");
+
+            unreached_spatial_extras_geo!("the floor alignment test of rotation");
+
             fn map_segment_hit(
                 &mut self,
                 from: &Vec3,
@@ -784,29 +817,21 @@ mod rg_tests {
                 *normal = hit_normal;
                 Some(TriangleHit::default())
             }
-            fn node_range(&self, _: CubeRef) -> PropRange {
-                unreachable!("align_to_floor does not call node_range")
-            }
-            fn prop_range(&self, _: CubeRef) -> PropRange {
-                unreachable!("align_to_floor does not call prop_range")
-            }
+
             unreached! {
-                fn cube_id(&mut self, cube: CubeRef) -> i32;
-                fn cube_by_id(&mut self, id: i32) -> CubeRef;
-                fn cube_at(&mut self, position: &IntVec3) -> CubeRef;
-                fn cube_id_at(&mut self, position: &IntVec3) -> i32;
-                fn outside_cube(&mut self) -> CubeRef;
-                fn territory_volume_at(&mut self, position: &Vec3, group: i32, first_try: i32) -> i32;
-                fn territory_group_at(&mut self, position: &Vec3) -> i32;
                 fn last_hit_vertices(&mut self) -> [Vec3; 3];
                 fn last_hit_colours(&mut self) -> [[u8; 4]; 3];
-                fn cubes_around(&mut self, position: &Vec3) -> Vec<CubeRef>;
-                fn cubes_around_and_outside(&mut self, position: &Vec3) -> Vec<CubeRef>;
-                fn node_range_mut(&mut self, cube: CubeRef) -> &mut PropRange;
-                fn prop_range_mut(&mut self, cube: CubeRef) -> &mut PropRange;
-                fn plain_node_count_mut(&mut self, cube: CubeRef) -> &mut u8;
-                fn node_by_placement(&mut self, placement: u32) -> Option<NodePropRef>;
-                fn node_and_cube_by_placement(&mut self, placement: u32) -> Option<(NodePropRef, CubeRef)>;
+            }
+        }
+
+        impl crate::actors::framework::world::ZoneWorld for SlopeWorld {
+            k0d_zone_world_stubs!("the K0-D additions");
+
+            unreached_spatial_extras_zone!("the floor alignment test of rotation");
+
+            unreached! {
+                fn territory_volume_at(&mut self, position: &Vec3, group: i32, first_try: i32) -> i32;
+                fn territory_group_at(&mut self, position: &Vec3) -> i32;
             }
         }
 

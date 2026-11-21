@@ -17,7 +17,7 @@
 //! array is the framework's [`CubeProps`](super::props::CubeProps), read and
 //! written directly since step bridge-B3; the push and the removal are
 //! [`new_marker_prop`] and [`remove_prop`] since step bridge-B5, which replaced
-//! the bridge's `PendingFramework::new_cube_prop` and `remove_cube_prop`), the
+//! the bridge's `PhysicsWorld::new_cube_prop` and `remove_cube_prop`), the
 //! cubes `world::spatial`'s (`SpatialWorld`).
 //!
 //! A marker also knows its size: [`radius`] measures the model or the
@@ -39,13 +39,13 @@
 //! functions over the solid bit of the marker's prop ([`set_prop_flag`],
 //! [`clear_prop_flag`], [`replace_prop_flag`], [`prop_flag`]:
 //! `func_8010A63C`, `func_8010A624`, `func_8010A654`, `func_8010A698`) and
-//! [`set_target_class`] (`func_8010A800`), with the views of the marker's
+//! [`set_draw_layer`] (`func_8010A800`), with the views of the marker's
 //! draw layers ([`MarkerPacked::draw_layers`]). The rest of the plan's
 //! accessors (`func_8010A5B0` and its wrappers, `func_8010A828`,
 //! `func_8010A848`) are K1's.
 //!
 //! - **\[E\]** The original's target class is the marker's draw layer
-//!   (Q-g3-1). [`set_target_class`] keeps the original's arithmetic, in which a
+//!   (Q-g3-1). [`set_draw_layer`] keeps the original's arithmetic, in which a
 //!   class from 8 to 31 (the class is the shift count modulo 32) stores an
 //!   empty mask, since only eight bits are stored; it does not use
 //!   `DrawLayerMask::only`, which panics from layer 8 (a provisional
@@ -66,6 +66,7 @@ use super::world::{
     ActorWorld, AssetRef, CubeRef, EngineWorld, Framework, HandlerWorld, ModelWorld, SpatialWorld,
     TriggerWorld,
 };
+use crate::actors::player::PlayerSlot;
 use crate::world::scene::{DrawLayer, DrawLayerMask};
 use bt_core::math::float::{truncate_to_i32, truncate_to_u32};
 use bt_core::math::trig::normalize_degrees;
@@ -256,7 +257,7 @@ impl MarkerPacked {
     }
 
     /// Replaces the draw layers (bits 8 to 1); the other bits stay.
-    pub fn set_draw_layers(&mut self, layers: DrawLayerMask) {
+    pub fn set_target_classes(&mut self, layers: DrawLayerMask) {
         self.0 = (self.0 & !(0xFF << 1)) | u64::from(layers.0) << 1;
     }
 
@@ -293,6 +294,14 @@ impl Marker {
     /// The index of the marker's actor in the actor array.
     pub fn actor_index(&self) -> ActorIndex {
         ActorIndex(usize::from(self.actor_slot >> 5))
+    }
+
+    /// The player's slot of a player's marker: bits 15 to 5 of the halfword
+    /// at +0x1A, the same bits that hold the actor's index for an actor's
+    /// marker (4b interface plan 5.5; read by the path camera and the
+    /// player's dialog, written by 4c).
+    pub fn player(&self) -> PlayerSlot {
+        PlayerSlot(i32::from(self.actor_slot >> 5))
     }
 
     /// Stores the index of the marker's actor in its 11 bits; the low five
@@ -1142,7 +1151,7 @@ pub fn prop_flag<W: ActorWorld>(world: &W, actor: ActorIndex) -> bool {
 ///
 /// If the actor has no marker.
 #[doc(alias = "func_8010A800")]
-pub fn set_target_class(framework: &mut Framework, actor: ActorIndex, class: DrawLayer) {
+pub fn set_draw_layer(framework: &mut Framework, actor: ActorIndex, class: DrawLayer) {
     let marker = marker_of_actor(framework, actor);
     let bit = (1u32 << (u32::from(class.0) & 31)) as u16;
     let field = (u32::from(bit) * 2) & 0x1FE;
@@ -1150,16 +1159,30 @@ pub fn set_target_class(framework: &mut Framework, actor: ActorIndex, class: Dra
         .markers
         .get_mut(marker)
         .packed
-        .set_draw_layers(DrawLayerMask((field >> 1) as u8));
+        .set_target_classes(DrawLayerMask((field >> 1) as u8));
 }
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_players_marker_holds_the_slot_in_bits_15_to_5_of_the_halfword_at_0x1a() {
+        let mut marker = Marker::default();
+        for slot in [0, 1, 7, 0x7FF] {
+            marker.actor_slot = (slot as u16) << 5;
+            assert_eq!(marker.player(), PlayerSlot(slot));
+        }
+        // bit 0 (the muted handlers) and bits 4 to 1 are not part of the slot
+        marker.actor_slot = 0x001F | (3 << 5);
+        assert_eq!(marker.player(), PlayerSlot(3));
+        marker.actor_slot = 0xFFE0;
+        assert_eq!(marker.player(), PlayerSlot(0x7FF));
+    }
+
     use super::*;
     use crate::actors::framework::Framework;
     use crate::actors::framework::kind::{ActorInfo, KindRef};
     use crate::actors::framework::props::PropRange;
-    use crate::actors::framework::world::{PendingFramework, PropChange};
+    use crate::actors::framework::world::PropChange;
     use bt_core::math::rng::Rng;
     use bt_render::model::actor_lighting::ActorLighting;
     use std::collections::BTreeMap;
@@ -1269,9 +1292,9 @@ mod tests {
     /// grid's up-calls are logged.
     struct GridWorld {
         framework: Framework,
-        ranges: BTreeMap<u32, PropRange>,
+        ranges: BTreeMap<i32, PropRange>,
         rng: Rng,
-        at: u32,
+        at: i32,
         log: Vec<String>,
         /// What the asset services answer.
         in_cache: bool,
@@ -1348,10 +1371,6 @@ mod tests {
     ) {
     }
 
-    impl PendingFramework for GridWorld {
-        never_actor!(update_bounce);
-    }
-
     impl HandlerWorld for GridWorld {
         fn marker_handlers(&mut self, getter: HandlersRef) -> MarkerHandlers<Self> {
             self.log.push(format!("marker_handlers {}", getter.0));
@@ -1373,6 +1392,7 @@ mod tests {
     unreached_resource_world!(GridWorld, "the unit-test world of markers");
 
     impl crate::actors::framework::world::MeshFxWorld for GridWorld {
+        k0d_mesh_fx_world_stubs!("the K0-D additions");
         unreached_mesh_fx_world!("the unit-test world of markers");
         never!(init_mesh_fx, free_mesh_fx);
         never_actor!(update_mesh_fx);
@@ -1404,41 +1424,64 @@ mod tests {
         }
     }
 
-    impl SpatialWorld for GridWorld {
-        unreached_spatial_world!("the unit-test world of markers");
+    impl crate::actors::framework::world::GridWorld for GridWorld {
+        k0d_grid_world_stubs!("the K0-D additions");
+
+        unreached_spatial_world_grid!("the unit-test world of markers");
+
         fn prop_range(&self, cube: CubeRef) -> PropRange {
             self.ranges.get(&cube.0).copied().unwrap_or_default()
         }
+
         fn prop_range_mut(&mut self, cube: CubeRef) -> &mut PropRange {
             self.ranges.entry(cube.0).or_default()
         }
+
         fn prop_range_change(&mut self, cube: CubeRef, change: PropChange) {
             self.log.push(match change {
                 PropChange::Push => format!("new_cube_prop {}", cube.0),
                 PropChange::Take(prop) => format!("remove_cube_prop {} {}", cube.0, prop.0),
             });
         }
+
         fn cube_id(&mut self, cube: CubeRef) -> i32 {
-            cube.0 as i32
+            cube.0
         }
+
         fn cube_by_id(&mut self, id: i32) -> CubeRef {
             self.log.push(format!("cube_by_id {id}"));
-            CubeRef(id as u32)
+            CubeRef(id)
         }
+
         fn cube_at(&mut self, _: &IntVec3) -> CubeRef {
             self.log.push("cube_at".to_string());
             CubeRef(self.at)
         }
+
         fn cube_id_at(&mut self, _: &IntVec3) -> i32 {
-            self.at as i32
+            self.at
         }
+
         fn outside_cube(&mut self) -> CubeRef {
             self.log.push("outside_cube".to_string());
             CubeRef(99)
         }
     }
 
+    impl crate::actors::framework::world::GeometryWorld for GridWorld {
+        k0d_geometry_world_stubs!("the K0-D additions");
+
+        unreached_spatial_world_geo!("the unit-test world of markers");
+    }
+
+    impl crate::actors::framework::world::ZoneWorld for GridWorld {
+        k0d_zone_world_stubs!("the K0-D additions");
+
+        unreached_spatial_world_zone!("the unit-test world of markers");
+    }
+
     impl TriggerWorld for GridWorld {
+        k0d_trigger_world_stubs!("the K0-D additions");
         fn touch_triggers(&mut self, marker: MarkerId) {
             self.log.push(format!("touch_triggers {}", marker.0));
         }
@@ -1827,7 +1870,7 @@ mod tests {
         let framework = &mut world.framework;
         framework.markers.get_mut(MarkerId(0)).packed.0 = u64::MAX;
         for class in 0..=255u8 {
-            set_target_class(framework, actor, DrawLayer(class));
+            set_draw_layer(framework, actor, DrawLayer(class));
             let packed = framework.markers.get(MarkerId(0)).packed.0;
             // Only bits 8 to 1 changed; the shift count is taken modulo 32,
             // and a bit beyond the eight stores an empty mask.

@@ -52,8 +52,8 @@ use super::resources::ResourceWorld;
 use super::spawn::delete_flagged_kinds;
 use super::world::{
     AnimationWorld, CollectiblesWorld, CutsceneWorld, DeferredWorld, EngineWorld, ManagerWorld,
-    MeshFxWorld, MinigameWorld, PathWorld, PlayerWorld, ProgressWorld, SoundWorld, SpatialWorld,
-    UiWorld,
+    MeshFxWorld, MinigameWorld, PathWorld, PlayerWorld, ProgressWorld, SceneWorld, SoundWorld,
+    SpatialWorld, UiWorld,
 };
 use crate::session::SessionWorld;
 use bt_render::model::actor_lighting::ActorLightingEnvironment;
@@ -113,6 +113,7 @@ where
         + ManagerWorld
         + CollectiblesWorld
         + MinigameWorld
+        + SceneWorld
         + EngineWorld,
 {
     world.deferred_mut().count = 0;
@@ -146,6 +147,7 @@ where
         + ManagerWorld
         + CollectiblesWorld
         + MinigameWorld
+        + SceneWorld
         + EngineWorld
         + PlayerWorld
         + ResourceWorld,
@@ -241,9 +243,10 @@ mod tests {
     use crate::actors::framework::kind::{ActorInfo, AnimationTableRef, KindRef};
     use crate::actors::framework::markers::MarkerId;
     use crate::actors::framework::props::{NodePropRef, PropRange};
+    #[allow(unused_imports)]
+    use crate::actors::framework::world::SceneWorld;
     use crate::actors::framework::world::{
-        ActorWorld, CubeRef, Framework, ManagerWorld, PendingFramework, PlayerWorld, ProgressWorld,
-        PropChange,
+        ActorWorld, CubeRef, Framework, ManagerWorld, PlayerWorld, ProgressWorld, PropChange,
     };
     use crate::actors::player::PlayerSlot;
     use crate::subsystems::progress::GameFlag;
@@ -355,19 +358,25 @@ mod tests {
         };
     }
 
-    impl SpatialWorld for World {
-        unreached_spatial_world_rest_but_props_with_id!("the unit-test world of population");
+    impl crate::actors::framework::world::GridWorld for World {
+        k0d_grid_world_stubs!("the K0-D additions");
+
+        unreached_spatial_world_rest_but_props_with_id_grid!("the unit-test world of population");
+
         /// The set-up's search for the map's respawn delay.
         fn props_with_id(&mut self, id: i32, limit: usize) -> Vec<NodePropRef> {
             self.log.push(format!("props_with_id {id} {limit}"));
             Vec::new()
         }
+
         fn prop_range(&self, _: CubeRef) -> PropRange {
             self.range
         }
+
         fn prop_range_mut(&mut self, _: CubeRef) -> &mut PropRange {
             &mut self.range
         }
+
         /// The marker's free: the removal of an actor.
         fn prop_range_change(&mut self, _: CubeRef, change: PropChange) {
             match change {
@@ -375,36 +384,60 @@ mod tests {
                 PropChange::Push => unreachable!("no marker is made"),
             }
         }
-        logged!(
-            init_zone_bounds,
-            free_zone_bounds,
-            register_cube_zones,
-            finish_cube_setup
-        );
+
+        logged!(register_cube_zones, finish_cube_setup);
+
         fn spawn_placed_actors(&mut self) {
             self.log.push("spawn_placed_actors".to_string());
             if self.places_actor {
                 self.add_actor();
             }
         }
+
         fn cube_id(&mut self, _: CubeRef) -> i32 {
             0
         }
+
         fn cube_by_id(&mut self, id: i32) -> CubeRef {
-            CubeRef(id as u32)
+            CubeRef(id)
         }
+
         fn cube_at(&mut self, _: &IntVec3) -> CubeRef {
             unreachable!("no actor is made")
         }
+
         fn cube_id_at(&mut self, _: &IntVec3) -> i32 {
             0
         }
+
         fn outside_cube(&mut self) -> CubeRef {
             unreachable!("no actor is made")
         }
     }
 
+    impl crate::actors::framework::world::GeometryWorld for World {
+        k0d_geometry_world_stubs!("the K0-D additions");
+
+        unreached_spatial_world_rest_but_props_with_id_geo!("the unit-test world of population");
+    }
+
+    impl crate::actors::framework::world::ZoneWorld for World {
+        k0d_zone_world_stubs!("the K0-D additions");
+
+        unreached_spatial_world_rest_but_props_with_id_zone!("the unit-test world of population");
+
+        logged!(init_zone_bounds, free_zone_bounds);
+    }
+
     impl SessionWorld for World {
+        #[allow(unused_variables)]
+        fn game_mode(&mut self) -> i16 {
+            unreachable!("SessionWorld::game_mode is not called by this test world")
+        }
+        #[allow(unused_variables)]
+        fn player_count(&mut self) -> i32 {
+            unreachable!("SessionWorld::player_count is not called by this test world")
+        }
         fn in_special_sequence(&mut self) -> bool {
             unreachable!("the rules stop at the cutscene")
         }
@@ -432,6 +465,7 @@ mod tests {
     }
 
     impl ProgressWorld for World {
+        k0d_progress_world_stubs!("the K0-D additions");
         fn progress_flag(&mut self, flag: GameFlag) -> bool {
             self.log.push(format!("progress_flag {:#x}", flag.0));
             flag == REMOVAL_FLAG
@@ -445,6 +479,7 @@ mod tests {
     }
 
     impl CutsceneWorld for World {
+        k0d_cutscene_world_stubs!("the K0-D additions");
         unreached_cutscene_extras!("the unit-test world of population");
         fn in_cutscene(&mut self) -> bool {
             self.log.push("in_cutscene".to_string());
@@ -466,7 +501,61 @@ mod tests {
         }
     }
 
+    impl crate::actors::framework::world::SceneWorld for World {
+        #[allow(unused_variables)]
+        fn map_has_zones(&mut self) -> bool {
+            unreachable!("SceneWorld::map_has_zones is not called by this test world")
+        }
+        #[allow(unused_variables)]
+        fn environment_zone_at(
+            &mut self,
+            position: &bt_core::math::vec3::Vec3,
+            previous: u8,
+        ) -> u8 {
+            unreachable!("SceneWorld::environment_zone_at is not called by this test world")
+        }
+        #[allow(unused_variables)]
+        fn environment_zone_flag(&mut self, zone: u8) -> u8 {
+            unreachable!("SceneWorld::environment_zone_flag is not called by this test world")
+        }
+        #[allow(unused_variables)]
+        fn map_light_state(&mut self) -> i32 {
+            unreachable!("SceneWorld::map_light_state is not called by this test world")
+        }
+        #[allow(unused_variables)]
+        fn far_distance(&mut self) -> i32 {
+            unreachable!("SceneWorld::far_distance is not called by this test world")
+        }
+        #[allow(unused_variables)]
+        fn init_draw_lists(&mut self) {
+            unreachable!("SceneWorld::init_draw_lists is not called by this test world")
+        }
+        #[allow(unused_variables)]
+        fn free_draw_lists(&mut self) {
+            unreachable!("SceneWorld::free_draw_lists is not called by this test world")
+        }
+        #[allow(unused_variables)]
+        fn clear_draw_lists(&mut self) {
+            unreachable!("SceneWorld::clear_draw_lists is not called by this test world")
+        }
+        #[allow(unused_variables)]
+        fn add_to_draw_list(
+            &mut self,
+            prop: crate::actors::framework::props::CubePropRef,
+            layer: crate::world::scene::DrawLayer,
+            reference: &bt_core::math::vec3::ShortVec3,
+        ) {
+            unreachable!("SceneWorld::add_to_draw_list is not called by this test world")
+        }
+        k0d_scene_world_stubs!("the K0-D additions");
+        fn map_has_lens_flare(&mut self) -> bool {
+            self.log.push("map_has_lens_flare".to_string());
+            false
+        }
+    }
+
     impl ManagerWorld for World {
+        k0d_manager_world_stubs!("the K0-D additions");
         fn current_map(&mut self) -> MapId {
             self.log.push("current_map".to_string());
             MapId(3)
@@ -478,7 +567,7 @@ mod tests {
         fn world_state(&mut self) -> WorldState {
             unreachable!("the lifecycle asks no world state")
         }
-        fn current_level(&mut self) -> LevelId {
+        fn current_level(&self) -> LevelId {
             unreachable!("the lifecycle asks no level")
         }
         fn map_record(&mut self, _: MapId) -> Option<MapRecordRef> {
@@ -490,16 +579,14 @@ mod tests {
         fn level_feature(&mut self, _: i32) -> i32 {
             unreachable!("the rules stop at the cutscene")
         }
-        fn map_has_lens_flare(&mut self) -> bool {
-            self.log.push("map_has_lens_flare".to_string());
-            false
-        }
+
         fn restore_map_state(&mut self, map: MapId) {
             self.log.push(format!("restore_map_state {}", map.0));
         }
     }
 
     impl UiWorld for World {
+        k0d_ui_world_stubs!("the K0-D additions");
         fn intro_text_seen(&mut self) -> bool {
             unreachable!("the rules stop at the cutscene")
         }
@@ -537,6 +624,33 @@ mod tests {
     }
 
     impl PlayerWorld for World {
+        #[allow(unused_variables)]
+        fn slot_in_use(&mut self, slot: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!("PlayerWorld::slot_in_use is not called by this test world")
+        }
+        #[allow(unused_variables)]
+        fn player_own_position(
+            &mut self,
+            slot: crate::actors::player::PlayerSlot,
+        ) -> bt_core::math::vec3::Vec3 {
+            unreachable!("PlayerWorld::player_own_position is not called by this test world")
+        }
+        #[allow(unused_variables)]
+        fn interrupt_player(&mut self, slot: crate::actors::player::PlayerSlot, interrupt: u32) {
+            unreachable!("PlayerWorld::interrupt_player is not called by this test world")
+        }
+        #[allow(unused_variables)]
+        fn party_mode(&mut self) -> u8 {
+            unreachable!("PlayerWorld::party_mode is not called by this test world")
+        }
+        #[allow(unused_variables)]
+        fn character_is_parked(&mut self, character: i32) -> bool {
+            unreachable!("PlayerWorld::character_is_parked is not called by this test world")
+        }
+        #[allow(unused_variables)]
+        fn player_transformation(&mut self, slot: crate::actors::player::PlayerSlot) -> i32 {
+            unreachable!("PlayerWorld::player_transformation is not called by this test world")
+        }
         unreached_player_rest!("the unit-test world of population");
         fn main_player(&mut self) -> PlayerSlot {
             unreachable!("the lifecycle asks no slot")
@@ -568,12 +682,14 @@ mod tests {
     }
 
     impl MeshFxWorld for World {
+        k0d_mesh_fx_world_stubs!("the K0-D additions");
         unreached_mesh_fx_world!("the unit-test world of population");
         logged!(init_mesh_fx, free_mesh_fx);
         logged_actor!(update_mesh_fx);
     }
 
     impl PathWorld for World {
+        k0d_path_world_stubs!("the K0-D additions");
         unreached_path_world!("the unit-test world of population");
         logged!(init_path_followers, free_path_followers);
         logged_actor!(release_path_follower);
@@ -617,10 +733,6 @@ mod tests {
         ) {
             unreachable!("no sound is played")
         }
-    }
-
-    impl PendingFramework for World {
-        logged_actor!(update_bounce);
     }
 
     impl bt_render::animation::PoseBuffers for World {

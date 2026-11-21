@@ -37,7 +37,7 @@ use super::messages::{Message, send_message};
 use super::spawn::{spawn_at_point, spawn_at_words};
 use super::world::{
     ActorWorld, CollectiblesWorld, CutsceneWorld, DeferredWorld, EngineWorld, ManagerWorld,
-    MinigameWorld, ProgressWorld, UiWorld,
+    MinigameWorld, ProgressWorld, SceneWorld, UiWorld,
 };
 use crate::session::SessionWorld;
 use crate::subsystems::progress::GameFlag;
@@ -120,7 +120,7 @@ const HAND_OVER_DELAY: f32 = 1.5;
 /// Tells every actor which cutscene the map starts with
 /// (`suautobaddies_entrypoint_1`): the cutscene's id goes to each actor, last
 /// to first, as [`Message::MAP_LOADED`], whether or not the actor is marked
-/// for deletion. Replaced the bridge method `PendingFramework::auto_spawn`
+/// for deletion. Replaced the bridge method `PhysicsWorld::auto_spawn`
 /// (whose name described another function); step bridge-B3 of wave 4a
 /// switched its call site, [`settle_actors`](super::manager::settle_actors).
 ///
@@ -260,7 +260,7 @@ where
 #[doc(alias = "func_808003DC_suautobaddies")]
 pub fn spawn_lens_flare<W>(world: &mut W)
 where
-    W: ManagerWorld + DeferredWorld,
+    W: SceneWorld + DeferredWorld,
 {
     if world.map_has_lens_flare() {
         queue_spawn(world, LENS_FLARE_ACTOR);
@@ -298,7 +298,8 @@ where
         + CollectiblesWorld
         + MinigameWorld
         + EngineWorld
-        + DeferredWorld,
+        + DeferredWorld
+        + SceneWorld,
 {
     spawn_intro_text(world);
     spawn_story_actor(world);
@@ -338,6 +339,7 @@ mod tests {
     }
 
     impl ProgressWorld for Quiz {
+        k0d_progress_world_stubs!("the K0-D additions");
         fn progress_flag(&mut self, flag: GameFlag) -> bool {
             self.log.push(format!("flag {:#x}", flag.0));
             self.flag
@@ -351,6 +353,7 @@ mod tests {
     }
 
     impl CutsceneWorld for Quiz {
+        k0d_cutscene_world_stubs!("the K0-D additions");
         unreached_cutscene_world!("the unit tests of auto_spawn");
         fn in_cutscene(&mut self) -> bool {
             self.log.push("cutscene".to_string());

@@ -1369,6 +1369,7 @@ mod rest_tests {
     }
 
     impl DialogWorld for Dialog {
+        k0d_dialog_world_stubs!("the K0-D additions");
         fn start_dialog(
             &mut self,
             _: crate::subsystems::dialog::DialogId,

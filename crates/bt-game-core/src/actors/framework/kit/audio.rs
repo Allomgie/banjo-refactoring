@@ -40,8 +40,8 @@ use crate::actors::framework::array::ActorIndex;
 use crate::actors::framework::kit::stun_fx::StunFx;
 use crate::actors::framework::player_sense::player_or_camera_position_in_play;
 use crate::actors::framework::world::{
-    ActorWorld, AnimationWorld, CameraWorld, CutsceneWorld, EngineWorld, ParticleScriptRef,
-    PlayerWorld, SoundScriptRef, SoundWorld,
+    ActorWorld, AnimationWorld, CutsceneWorld, EngineWorld, ParticleScriptRef, PlayerWorld,
+    SoundScriptRef, SoundWorld, ViewWorld,
 };
 use bt_audio::sfx::{ListenerMode, SourceId};
 use bt_core::math::vec3::{Vec3, distance_squared};
@@ -191,7 +191,7 @@ pub fn update_loop_sound<W: ActorWorld + SoundWorld>(
 /// wraps, and converted to `f32` for the comparison.
 fn listener_in_range<W>(world: &mut W, position: &Vec3, range: Option<i32>) -> bool
 where
-    W: ActorWorld + PlayerWorld + CutsceneWorld + CameraWorld,
+    W: ActorWorld + PlayerWorld + CutsceneWorld + ViewWorld,
 {
     let listener = player_or_camera_position_in_play(world);
     within_range(&listener, position, range)
@@ -221,7 +221,7 @@ pub fn update_loop_sound_in_range<W>(
     range: Option<i32>,
     sound: SoundDesc,
 ) where
-    W: ActorWorld + SoundWorld + PlayerWorld + CutsceneWorld + CameraWorld,
+    W: ActorWorld + SoundWorld + PlayerWorld + CutsceneWorld + ViewWorld,
 {
     let enable = enable && listener_in_range(world, position, range);
     update_loop_sound(world, actor, position, enable, sound);
@@ -241,7 +241,7 @@ pub fn update_source_in_range<W>(
     positional: bool,
 ) -> Option<SourceId>
 where
-    W: ActorWorld + SoundWorld + PlayerWorld + CutsceneWorld + CameraWorld,
+    W: ActorWorld + SoundWorld + PlayerWorld + CutsceneWorld + ViewWorld,
 {
     let enable = enable && listener_in_range(world, position, range);
     update_source(world, source, position, enable, sound, positional)

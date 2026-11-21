@@ -13,7 +13,7 @@
 #   func_8010A63C  set_prop_flag
 #   func_8010A654  replace_prop_flag            returns the old bit; clears
 #   func_8010A698  prop_flag
-#   func_8010A800  set_target_class             marker bits 8..1, the wrap
+#   func_8010A800  set_draw_layer             marker bits 8..1, the wrap
 #
 # None of them calls another function; there is no stub. The "actor" a
 # function takes is a pointer to the actor, whose first word is the marker;
@@ -138,7 +138,7 @@ inputs = [
 # empty mask. Classes 0..7 are the layers, 8, 15, 16, 31, 32, 255 the wrap.
 [[function]]
 original = "func_8010A800"
-rust = "set_target_class"
+rust = "set_draw_layer"
 inputs = [
   { name = "actor", type = "Actor*" },
   { name = "class", type = "u8", range = [0.0, 40.0], special = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 15, 16, 31, 32, 33, 39, 40, 255] },

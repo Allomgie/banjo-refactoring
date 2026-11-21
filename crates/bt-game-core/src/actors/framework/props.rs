@@ -47,8 +47,8 @@ use super::manager::update;
 use super::resources::ResourceWorld;
 use super::shadow::ShadowWorld;
 use super::world::{
-    ActorWorld, CameraWorld, CutsceneWorld, EngineWorld, ManagerWorld, MeshFxWorld, ParticleWorld,
-    PhysicsWorld, PlayerWorld, SceneWorld, SoundWorld, SpatialWorld, TriggerWorld,
+    ActorWorld, CutsceneWorld, EngineWorld, ManagerWorld, MeshFxWorld, ParticleWorld, PhysicsWorld,
+    PlayerWorld, SceneWorld, SoundWorld, SpatialWorld, TriggerWorld, ViewWorld,
 };
 use bt_render::animation::ControllerTiming;
 
@@ -102,7 +102,7 @@ where
         + ControllerTiming
         + SceneWorld
         + CutsceneWorld
-        + CameraWorld
+        + ViewWorld
         + MeshFxWorld
         + PlayerWorld
         + SpatialWorld

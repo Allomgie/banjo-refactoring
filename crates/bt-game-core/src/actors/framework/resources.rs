@@ -28,8 +28,8 @@ use super::kind::{KindFlag, actor_info};
 use super::messages::{Message, send_message};
 use super::model::{cached_model_of, model_of};
 use super::world::{
-    AnimationWorld, AssetRef, EngineWorld, MeshFxWorld, ModelRenderWorld, ModelWorld,
-    PendingFramework, PhysicsWorld, RecolourSource,
+    AnimationWorld, AssetRef, EngineWorld, MeshFxWorld, ModelRenderWorld, ModelWorld, PhysicsWorld,
+    RecolourSource,
 };
 use super::{
     animation::pool::release_animation,
@@ -49,7 +49,7 @@ pub trait ResourceWorld:
     + ModelRenderWorld
     + MeshFxWorld
     + PhysicsWorld
-    + PendingFramework
+    + PhysicsWorld
 {
 }
 
@@ -60,7 +60,7 @@ impl<W> ResourceWorld for W where
         + ModelRenderWorld
         + MeshFxWorld
         + PhysicsWorld
-        + PendingFramework
+        + PhysicsWorld
 {
 }
 

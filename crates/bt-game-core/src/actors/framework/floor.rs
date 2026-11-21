@@ -1387,6 +1387,7 @@ mod rg_tests {
     }
 
     impl CollisionWorld for CastWorld {
+        k0d_collision_world_stubs!("the K0-D additions");
         fn segment_hit(
             &mut self,
             _: &Vec3,

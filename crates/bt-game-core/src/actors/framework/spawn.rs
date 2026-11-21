@@ -67,7 +67,7 @@ use super::kind::{ActorId, ActorInfo, KindFlag, KindFlags, KindRef, SpawnArgumen
 use super::kit::fade::set_tint;
 use super::kit::util::assign_territory_here;
 use super::kit::zone::refresh_environment_zone;
-use super::markers::{self, HandlersRef, Marker, MarkerId, set_prop_flag, set_target_class};
+use super::markers::{self, HandlersRef, Marker, MarkerId, set_draw_layer, set_prop_flag};
 use super::messages::{Message, send_to_marker};
 use super::props::{NodeProp, NodePropRef};
 use super::resources::{ResourceWorld, release_resources, resources_changed};
@@ -245,7 +245,7 @@ pub fn spawn_on_path<W: ActorWorld + PathWorld + SpatialWorld>(
         }
         None => world.find_path_at(position),
     };
-    if path >= 0 {
+    if path.0 >= 0 {
         world.acquire_path_follower(actor);
         let point = Vec3 {
             x: position.x as f32,
@@ -574,17 +574,17 @@ where
     W: ActorWorld,
 {
     let has = |flag: u32| flags.has(KindFlag(flag));
-    set_target_class(world.framework_mut(), actor, DrawLayer(0));
+    set_draw_layer(world.framework_mut(), actor, DrawLayer(0));
     if has(0x800) {
-        set_target_class(world.framework_mut(), actor, DrawLayer(1));
+        set_draw_layer(world.framework_mut(), actor, DrawLayer(1));
         set_prop_flag(world, actor);
     }
     if has(0x2_0000) {
-        set_target_class(world.framework_mut(), actor, DrawLayer(2));
+        set_draw_layer(world.framework_mut(), actor, DrawLayer(2));
     } else if has(0x40_0000) {
-        set_target_class(world.framework_mut(), actor, DrawLayer(3));
+        set_draw_layer(world.framework_mut(), actor, DrawLayer(3));
     } else if has(0x8000_8000) {
-        set_target_class(world.framework_mut(), actor, DrawLayer(4));
+        set_draw_layer(world.framework_mut(), actor, DrawLayer(4));
     }
 }
 
@@ -994,6 +994,7 @@ mod tests {
     }
 
     impl PathWorld for NodeWorld {
+        k0d_path_world_stubs!("the K0-D additions");
         unreached_path_world!("the unit tests of spawn");
         fn init_path_followers(&mut self) {
             unreachable!()
@@ -1012,29 +1013,77 @@ mod tests {
         }
     }
 
-    impl SpatialWorld for NodeWorld {
-        unreached_spatial_extras!("the spawn test world");
+    impl crate::actors::framework::world::GridWorld for NodeWorld {
+        k0d_prop_range_change_unreached!("the K0-D additions");
+        k0d_grid_world_stubs!("the K0-D additions");
+
+        unreached_spatial_extras_grid!("the spawn test world");
+
         fn node_by_placement(&mut self, placement: u32) -> Option<NodePropRef> {
             self.asked.push(placement);
             self.existing
                 .contains(&placement)
                 .then_some(NodePropRef(placement as u16))
         }
+
         fn cube_id(&mut self, _: CubeRef) -> i32 {
             unreachable!()
         }
+
         fn cube_by_id(&mut self, _: i32) -> CubeRef {
             unreachable!()
         }
+
         fn cube_at(&mut self, _: &IntVec3) -> CubeRef {
             unreachable!()
         }
+
         fn cube_id_at(&mut self, _: &IntVec3) -> i32 {
             unreachable!()
         }
+
         fn outside_cube(&mut self) -> CubeRef {
             unreachable!()
         }
+
+        fn cubes_around(&mut self, _: &Vec3) -> Vec<CubeRef> {
+            unreachable!()
+        }
+
+        fn cubes_around_and_outside(&mut self, _: &Vec3) -> Vec<CubeRef> {
+            unreachable!()
+        }
+
+        fn node_range(&self, _: CubeRef) -> PropRange {
+            unreachable!()
+        }
+
+        fn node_range_mut(&mut self, _: CubeRef) -> &mut PropRange {
+            unreachable!()
+        }
+
+        fn prop_range(&self, _: CubeRef) -> PropRange {
+            unreachable!()
+        }
+
+        fn prop_range_mut(&mut self, _: CubeRef) -> &mut PropRange {
+            unreachable!()
+        }
+
+        fn plain_node_count_mut(&mut self, _: CubeRef) -> &mut u8 {
+            unreachable!()
+        }
+
+        fn node_and_cube_by_placement(&mut self, _: u32) -> Option<(NodePropRef, CubeRef)> {
+            unreachable!()
+        }
+    }
+
+    impl crate::actors::framework::world::GeometryWorld for NodeWorld {
+        k0d_geometry_world_stubs!("the K0-D additions");
+
+        unreached_spatial_extras_geo!("the spawn test world");
+
         fn map_segment_hit(
             &mut self,
             _: &Vec3,
@@ -1044,40 +1093,26 @@ mod tests {
         ) -> Option<TriangleHit> {
             unreachable!()
         }
-        fn territory_volume_at(&mut self, _: &Vec3, _: i32, _: i32) -> i32 {
-            unreachable!()
-        }
-        fn territory_group_at(&mut self, _: &Vec3) -> i32 {
-            unreachable!()
-        }
+
         fn last_hit_vertices(&mut self) -> [Vec3; 3] {
             unreachable!()
         }
+
         fn last_hit_colours(&mut self) -> [[u8; 4]; 3] {
             unreachable!()
         }
-        fn cubes_around(&mut self, _: &Vec3) -> Vec<CubeRef> {
+    }
+
+    impl crate::actors::framework::world::ZoneWorld for NodeWorld {
+        k0d_zone_world_stubs!("the K0-D additions");
+
+        unreached_spatial_extras_zone!("the spawn test world");
+
+        fn territory_volume_at(&mut self, _: &Vec3, _: i32, _: i32) -> i32 {
             unreachable!()
         }
-        fn cubes_around_and_outside(&mut self, _: &Vec3) -> Vec<CubeRef> {
-            unreachable!()
-        }
-        fn node_range(&self, _: CubeRef) -> PropRange {
-            unreachable!()
-        }
-        fn node_range_mut(&mut self, _: CubeRef) -> &mut PropRange {
-            unreachable!()
-        }
-        fn prop_range(&self, _: CubeRef) -> PropRange {
-            unreachable!()
-        }
-        fn prop_range_mut(&mut self, _: CubeRef) -> &mut PropRange {
-            unreachable!()
-        }
-        fn plain_node_count_mut(&mut self, _: CubeRef) -> &mut u8 {
-            unreachable!()
-        }
-        fn node_and_cube_by_placement(&mut self, _: u32) -> Option<(NodePropRef, CubeRef)> {
+
+        fn territory_group_at(&mut self, _: &Vec3) -> i32 {
             unreachable!()
         }
     }
@@ -1222,6 +1257,7 @@ mod tests {
         }
 
         impl ProgressWorld for QueueWorld {
+            k0d_progress_world_stubs!("the K0-D additions");
             fn progress_flag(&mut self, flag: GameFlag) -> bool {
                 self.asked.push(flag.0);
                 self.flags_set.contains(&flag.0)

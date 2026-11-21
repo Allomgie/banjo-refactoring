@@ -21704,3 +21704,2482 @@ source = "decomp"
 confidence = "medium"
 summary = "The two headings of a steering step (kit::route::Headings): the wanted heading, tried first, and the goal heading, which decides the side the alternatives of 30 degrees start on. The flag SWAP_HEADINGS swaps them before the tries. The original takes them as two float parameters of subaddierouteDll_entrypoint_7 (yaw and target)."
 fields_note = "wanted +0x00 (f32), goal +0x04 (f32)."
+
+# ---------------------------------------------------------------------------
+# Wave 4b, step K0-D: the shared declarations of the world and the subsystems
+# (INTERFACE sections 3 to 5 and the 30 group plans). New types only; the
+# existing entries MapId and GameFlag get their Rust type by name. Entries whose
+# origin is [] are port-only types or types the original reaches only through
+# globals; the globals are named where they are known.
+
+[[type]]
+name = "CameraRef"
+module = "bt_game::subsystems::camera"
+kind = "newtype"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "A camera, as the actors' kit and the player ask for it: the view slot that holds the camera's controller, which is the player's slot (O14: the original passes a pointer to the controller). T26 of the 4b interface plan."
+
+[[type]]
+name = "Cameras"
+module = "bt_game::subsystems::camera"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "S10 of the 4b interface plan, with the fields this group fixes [the interface plan's two counts are `views.used` and `views.pane_count`]."
+
+[[type]]
+name = "LeafTables"
+module = "bt_game::subsystems::camera"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "L1's leaf tables (`Cameras::leaf_tables`: the dialog framing steps, the node defaults, the probe ids; ROM content). **Provisional declaration of wave 4b's step K0-D** (R-field, P4-06: Q-4dL1-33): the owner is 4d's L1."
+
+[[type]]
+name = "NodeFlags"
+module = "bt_game::subsystems::camera"
+kind = "newtype"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "L1's `node_db` flag mask (the argument of `node_has_flags`, Q-4dL1-36). **Provisional declaration of wave 4b's step K0-D**: the owner is 4d's L1."
+
+[[type]]
+name = "FirstPersonState"
+module = "bt_game::subsystems::camera"
+kind = "newtype"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "L1's first-person state (`first_person.md`, P2-105). **Provisional declaration of wave 4b's step K0-D**: the owner is 4d's L1."
+
+[[type]]
+name = "ClipPlanes"
+module = "bt_game::subsystems::camera::clip_planes"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T6 fixed. The clip planes of a camera (`heap_alloc` by `func_80114BD4`, 0x9C bytes) [D-20: inline in `Camera`]."
+
+[[type]]
+name = "ProbeRecord"
+module = "bt_game::subsystems::camera::clip_planes"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T7 fixed. A probe's record."
+
+[[type]]
+name = "CameraCollision"
+module = "bt_game::subsystems::camera::collision"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T1 fixed. Component 10, the collision (0x80 bytes) [L1: the bytes this unit touches are named; +0x28 to +0x33 are not touched (`unknown_28`)]."
+
+[[type]]
+name = "EscapeSweeps"
+module = "bt_game::subsystems::camera::collision"
+kind = "struct"
+size = "unknown"
+origin = []
+globals = ["D_80124A38", "D_80124A40", "D_80124A48"]
+source = "decomp"
+confidence = "medium"
+summary = "T2 fixed. ROM content (`D_80124A38`, `D_80124A40`, `D_80124A48` and the angle lists they point to): the escape sweeps' angles; loaded by `bt_game` (R-1.10)."
+
+[[type]]
+name = "SweepKind"
+module = "bt_game::subsystems::camera::collision"
+kind = "newtype"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T3 fixed. The sweep kind of `escape_sweep` [O2: 0 to 3; callers pass literals (0 from `escape_behind`) and `search_free_line`'s argument]."
+
+[[type]]
+name = "TargetMode"
+module = "bt_game::subsystems::camera::components"
+kind = "newtype"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T1 fixed. How the target is found (`s32` at +0x00) [O2: a newtype; stored by `set_mode`, whose callers are the leaves (4d) and the reset]."
+
+[[type]]
+name = "Target"
+module = "bt_game::subsystems::camera::components"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T2 fixed. Component 12, the target."
+
+[[type]]
+name = "YawLimit"
+module = "bt_game::subsystems::camera::components"
+kind = "newtype"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T4 fixed. The yaw's limit (`s32` at +0x08) [O2: values 0 to 5 written by the yaw's update (0, 5) and by the leaves through `set_limit`]."
+
+[[type]]
+name = "CButtonTurn"
+module = "bt_game::subsystems::camera::components"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T6 fixed. Component 2: per direction (left, right) the frames held and whether it was pressed this frame [O1: the pressed halfwords are stored 1 or copied; kept as `i16` with the counts]."
+
+[[type]]
+name = "Distance"
+module = "bt_game::subsystems::camera::components"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T7 fixed. Component 5, the distance."
+
+[[type]]
+name = "PitchBand"
+module = "bt_game::subsystems::camera::components"
+kind = "newtype"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T8 fixed. The pitch's band (`s32` at +0x0C) [O2: 1 the stored band, 2 the wide band; others none; stored by the leaves through `set_band_mode`]."
+
+[[type]]
+name = "Pitch"
+module = "bt_game::subsystems::camera::components"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T9 fixed. Component 15, the pitch."
+
+[[type]]
+name = "Sway"
+module = "bt_game::subsystems::camera::components"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T10 fixed. Component 1, the sway L1: the bytes +0x00 to +0x27 that this unit touches are named by their stores; O3: +0x04 is both the second word of the vector the reset clears and the amount."
+
+[[type]]
+name = "FixedView"
+module = "bt_game::subsystems::camera::controller"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "L1's fixed view (`player_camera.md`, `Camera::fixed`, P4-06: Q-4dL1-39). **Provisional declaration of wave 4b's step K0-D**: the owner is 4d's L1."
+
+[[type]]
+name = "Pod"
+module = "bt_game::subsystems::camera::controller"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "L1's pod (`pod.md`, `Camera::pod`, P2-44: Q-4dL1-20). **Provisional declaration of wave 4b's step K0-D**: the owner is 4d's L1."
+
+[[type]]
+name = "ControllerMode"
+module = "bt_game::subsystems::camera::controller"
+kind = "newtype"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T1 fixed. The controller's mode (`s16` at +0x16) [O2: a newtype, because Terry's `func_80801F44` stores 6, which has no case; 0 is the value before the first `set_mode` and the \"not running\" value of the update]."
+
+[[type]]
+name = "RequestCode"
+module = "bt_game::subsystems::camera::controller"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T2 fixed. The request byte at +0x20 O2: an enum; stored only by the two queues and the start, compared only."
+
+[[type]]
+name = "CameraRequest"
+module = "bt_game::subsystems::camera::controller"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T3 fixed. The queued request (+0x20 to +0x3F) O3: the code and the two payloads keep their storage; the place's vectors and the turn's yaw do not overlap."
+
+[[type]]
+name = "Camera"
+module = "bt_game::subsystems::camera::controller"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T4 fixed. The camera of a view slot (`heap_alloc(0x40)` by `func_8010FB34`) [D-20: the box in `ViewSlot::camera`]."
+
+[[type]]
+name = "FirstPersonView"
+module = "bt_game::subsystems::camera::dynamic"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "FirstPersonView: a leaf component of the dynamic camera (4d L1). **Provisional declaration of wave 4b's step K0-D** (R-field, P4-06: Q-4dL1-43); the owner is 4d's L1."
+
+[[type]]
+name = "ReservedWord"
+module = "bt_game::subsystems::camera::dynamic"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "ReservedWord: a leaf component of the dynamic camera (4d L1). **Provisional declaration of wave 4b's step K0-D** (R-field, P4-06: Q-4dL1-43); the owner is 4d's L1."
+
+[[type]]
+name = "DeathCamera"
+module = "bt_game::subsystems::camera::dynamic"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "DeathCamera: a leaf component of the dynamic camera (4d L1). **Provisional declaration of wave 4b's step K0-D** (R-field, P4-06: Q-4dL1-43); the owner is 4d's L1."
+
+[[type]]
+name = "DiveCamera"
+module = "bt_game::subsystems::camera::dynamic"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "DiveCamera: a leaf component of the dynamic camera (4d L1). **Provisional declaration of wave 4b's step K0-D** (R-field, P4-06: Q-4dL1-43); the owner is 4d's L1."
+
+[[type]]
+name = "DollyCamera"
+module = "bt_game::subsystems::camera::dynamic"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "DollyCamera: a leaf component of the dynamic camera (4d L1). **Provisional declaration of wave 4b's step K0-D** (R-field, P4-06: Q-4dL1-43); the owner is 4d's L1."
+
+[[type]]
+name = "FixedPositionCamera"
+module = "bt_game::subsystems::camera::dynamic"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "FixedPositionCamera: a leaf component of the dynamic camera (4d L1). **Provisional declaration of wave 4b's step K0-D** (R-field, P4-06: Q-4dL1-43); the owner is 4d's L1."
+
+[[type]]
+name = "JigCamera"
+module = "bt_game::subsystems::camera::dynamic"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "JigCamera: a leaf component of the dynamic camera (4d L1). **Provisional declaration of wave 4b's step K0-D** (R-field, P4-06: Q-4dL1-43); the owner is 4d's L1."
+
+[[type]]
+name = "PanCamera"
+module = "bt_game::subsystems::camera::dynamic"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "PanCamera: a leaf component of the dynamic camera (4d L1). **Provisional declaration of wave 4b's step K0-D** (R-field, P4-06: Q-4dL1-43); the owner is 4d's L1."
+
+[[type]]
+name = "SplineCamera"
+module = "bt_game::subsystems::camera::dynamic"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "SplineCamera: a leaf component of the dynamic camera (4d L1). **Provisional declaration of wave 4b's step K0-D** (R-field, P4-06: Q-4dL1-43); the owner is 4d's L1."
+
+[[type]]
+name = "SpiralCamera"
+module = "bt_game::subsystems::camera::dynamic"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "SpiralCamera: a leaf component of the dynamic camera (4d L1). **Provisional declaration of wave 4b's step K0-D** (R-field, P4-06: Q-4dL1-43); the owner is 4d's L1."
+
+[[type]]
+name = "StringCamera"
+module = "bt_game::subsystems::camera::dynamic"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "StringCamera: a leaf component of the dynamic camera (4d L1). **Provisional declaration of wave 4b's step K0-D** (R-field, P4-06: Q-4dL1-43); the owner is 4d's L1."
+
+[[type]]
+name = "TargetModeCamera"
+module = "bt_game::subsystems::camera::dynamic"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "TargetModeCamera: a leaf component of the dynamic camera (4d L1). **Provisional declaration of wave 4b's step K0-D** (R-field, P4-06: Q-4dL1-43); the owner is 4d's L1."
+
+[[type]]
+name = "WaypointList"
+module = "bt_game::subsystems::camera::dynamic"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "WaypointList: a leaf component of the dynamic camera (4d L1). **Provisional declaration of wave 4b's step K0-D** (R-field, P4-06: Q-4dL1-43); the owner is 4d's L1."
+
+[[type]]
+name = "DynamicMode"
+module = "bt_game::subsystems::camera::dynamic"
+kind = "newtype"
+size = "unknown"
+origin = []
+globals = ["D_801247A0"]
+source = "decomp"
+confidence = "medium"
+summary = "T1 fixed. The dynamic camera's mode (`s32` at +0x6C), the row of the mode table `D_801247A0` O2: a newtype; the value is stored and handed to the leaves, and code tests it against literals. Rows without a hook keep their number; the names are the leaves' (4d)."
+
+[[type]]
+name = "ModeHook"
+module = "bt_game::subsystems::camera::dynamic"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T2 fixed. Which of a row's three hooks runs [the table's columns 0, 1, 2; R-hook: the hooks are code, `CameraWorld::run_camera_mode`]."
+
+[[type]]
+name = "ModeFlags"
+module = "bt_game::subsystems::camera::dynamic"
+kind = "struct"
+size = "unknown"
+origin = []
+globals = ["D_801247A0"]
+source = "decomp"
+confidence = "medium"
+summary = "T3 fixed. ROM content: the two halfwords of each row of `D_801247A0` (+0xC: the C-button turn is allowed; +0xE: how the turn resets), loaded by `bt_game` (R-1.10, Q-4b3-1)."
+
+[[type]]
+name = "ModeFlagRow"
+module = "bt_game::subsystems::camera::dynamic"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "Declared by wave 4b step K0-D."
+
+[[type]]
+name = "DynamicCamera"
+module = "bt_game::subsystems::camera::dynamic"
+kind = "struct"
+size = "unknown"
+origin = []
+globals = ["D_80124950"]
+source = "decomp"
+confidence = "medium"
+summary = "T4 fixed. The dynamic camera (`heap_alloc` by `func_80110424`, size the header plus the 25 components, padded) [D-20, ARCHITECTURE §4.4: typed components; the component pointers of +0x00 to +0x60 and the size table `D_80124950` are the adapter's layout]."
+
+[[type]]
+name = "Spring"
+module = "bt_game::subsystems::camera::dynamic"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T5 fixed. Component 13, the spring (0x8C bytes, `func_80111340` its size) L1: every byte this unit touches is named."
+
+[[type]]
+name = "NodeDatabase"
+module = "bt_game::subsystems::camera::nodes"
+kind = "struct"
+size = "unknown"
+origin = []
+globals = ["D_80119540"]
+source = "decomp"
+confidence = "medium"
+summary = "T3 fixed. The block `D_80119540` points to (allocated by the leaf `node_db`'s `_cadbmgrDll_entrypoint_0`): the node data per kind, the node table and the current node. The leaf `node_db` (4d) fills it."
+
+[[type]]
+name = "NodeEntry"
+module = "bt_game::subsystems::camera::nodes"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T4 fixed. A node's entry (two bytes)."
+
+[[type]]
+name = "NodeDataRef"
+module = "bt_game::subsystems::camera::nodes"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T5 fixed. A record of a kind's node data O14: the kind and the index; the adapter derives the address from the kind's data and the stride."
+
+[[type]]
+name = "NodeStrides"
+module = "bt_game::subsystems::camera::nodes"
+kind = "newtype"
+size = "unknown"
+origin = []
+globals = ["D_8011951C"]
+source = "decomp"
+confidence = "medium"
+summary = "T6 fixed. ROM content (`D_8011951C`, nine words): the size of a record per kind; loaded at start-up by `bt_game` (R-1.10)."
+
+[[type]]
+name = "ControlMode"
+module = "bt_game::subsystems::camera::player_control"
+kind = "newtype"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T1 fixed. The control's mode (`u8` at +0x06) [O2: a newtype; values 0 to 9 written by this unit and its callers in 4c (`set_control_mode`'s callers pass literals)]."
+
+[[type]]
+name = "PlayerCameraControl"
+module = "bt_game::subsystems::camera::player_control"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T2 fixed. Player+0x38, 0x40 bytes: the player's camera control L1: every byte is named; O1 notes per field."
+
+[[type]]
+name = "ZoomPresetTables"
+module = "bt_game::subsystems::camera::player_control"
+kind = "struct"
+size = "unknown"
+origin = []
+globals = ["D_80119BC0", "D_80119BD8"]
+source = "decomp"
+confidence = "medium"
+summary = "T3 fixed. ROM content (`D_80119BC0`, `D_80119BD8` and the lists they point to): per level, its list of zoom presets (map, preset, nine values), and the default list; loaded by `bt_game` (R-1.10)."
+
+[[type]]
+name = "ZoomPreset"
+module = "bt_game::subsystems::camera::player_control"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "Declared by wave 4b step K0-D."
+
+[[type]]
+name = "MapCameraTables"
+module = "bt_game::subsystems::camera::player_control"
+kind = "struct"
+size = "unknown"
+origin = []
+globals = ["D_8011A1B0", "D_8011A1BC"]
+source = "decomp"
+confidence = "medium"
+summary = "T4 fixed. ROM content (`D_8011A1B0`, `D_8011A1BC` and the lists): per level, the camera settings per map (12 bytes each)."
+
+[[type]]
+name = "MapCameraSettings"
+module = "bt_game::subsystems::camera::player_control"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "Declared by wave 4b step K0-D."
+
+[[type]]
+name = "CameraTableSelection"
+module = "bt_game::subsystems::camera::player_control"
+kind = "struct"
+size = "unknown"
+origin = []
+globals = ["D_801270F0", "D_80127100"]
+source = "decomp"
+confidence = "medium"
+summary = "T5 fixed. Which list and entry the current level and map use (`D_801270F0`, `D_80127100`) O14: the list's index in the table and the entry's index, fields of `Cameras`."
+
+[[type]]
+name = "RegionTracker"
+module = "bt_game::subsystems::camera::region_tracker"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The tracker of the region a player is in (R-component, INTERFACE 3.3; Player +0x2C, 0x1C bytes, `core2/1E6A480.c`). 4c's `Player` holds the block; the 4b function takes it beside the world and the player's slot."
+
+[[type]]
+name = "ShakeRef"
+module = "bt_game::subsystems::camera::shakes"
+kind = "newtype"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T1 fixed. A shake's index (the original's slot number, returned by the starters and handed back by the callers) O14: the record's index; a value outside 0 to 9 reads beside the block: panic \"shake out of range\", DEVIATIONS row V8."
+
+[[type]]
+name = "ShakeAxis"
+module = "bt_game::subsystems::camera::shakes"
+kind = "newtype"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T2 fixed. The shake's direction (`u8` at +0x75) O2: a newtype; 0 up, 1 sideways, 2 forwards (each turned by the view's rotation), 3 the world's height; other values move nothing; callers pass literals, Q-4b3-6."
+
+[[type]]
+name = "ShakeState"
+module = "bt_game::subsystems::camera::shakes"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T3 fixed. The record's state (`u8` at +0x74) O2: an enum; written only by this unit."
+
+[[type]]
+name = "Shake"
+module = "bt_game::subsystems::camera::shakes"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T5 fixed. A shake record (0x7C bytes)."
+
+[[type]]
+name = "Shakes"
+module = "bt_game::subsystems::camera::shakes"
+kind = "struct"
+size = "unknown"
+origin = []
+globals = ["D_8012CF90"]
+source = "decomp"
+confidence = "medium"
+summary = "T6 fixed. The shakes (`D_8012CF90`), a field of `Cameras`."
+
+[[type]]
+name = "UnderwaterTables"
+module = "bt_game::subsystems::camera::underwater"
+kind = "struct"
+size = "unknown"
+origin = []
+globals = ["D_80124A50", "D_80124A58"]
+source = "decomp"
+confidence = "medium"
+summary = "T5 fixed. ROM content (`D_80124A50`, `D_80124A58`): the maps of the tint table, and the maps without the effect; loaded by `bt_game` (R-1.10)."
+
+[[type]]
+name = "ViewSlots"
+module = "bt_game::subsystems::camera::views"
+kind = "struct"
+size = "unknown"
+origin = []
+globals = ["D_801276D0"]
+source = "decomp"
+confidence = "medium"
+summary = "T1 fixed. `D_801276D0` (0x78 bytes): which view slot shows in which quadrant and pane, and the view and camera of each slot."
+
+[[type]]
+name = "ViewSlot"
+module = "bt_game::subsystems::camera::views"
+kind = "struct"
+size = "unknown"
+origin = []
+globals = ["D_801276D0"]
+source = "decomp"
+confidence = "medium"
+summary = "T2 fixed. One view slot: the four arrays of `D_801276D0` at one index."
+
+[[type]]
+name = "Cheat"
+module = "bt_game::subsystems::cheats"
+kind = "newtype"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "A cheat: the row of the cheat table (T29 of the 4b interface plan; O2: the callers pass a number)."
+
+[[type]]
+name = "Asker"
+module = "bt_game::subsystems::collision"
+kind = "struct"
+size = "unknown"
+origin = []
+globals = ["D_8012AE70"]
+source = "decomp"
+confidence = "medium"
+summary = "Who asks the collision now (T21, `D_8012AE70`, P2-37 and O14): the mode tells the two readings of the asker apart."
+
+[[type]]
+name = "CollisionQuerier"
+module = "bt_game::subsystems::collision"
+kind = "struct"
+size = "unknown"
+origin = []
+globals = ["D_8012AE70"]
+source = "decomp"
+confidence = "medium"
+summary = "Who asks the collision now (T21, `D_8012AE70`): the mode and the asker (`func_800CB840`, `func_800CB854`, `func_800CB870`)."
+
+[[type]]
+name = "CollisionProvider"
+module = "bt_game::subsystems::collision"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "What answers a collision query, in the order of registration (T22, O2: the original keeps four functions per provider; the set is closed)."
+
+[[type]]
+name = "Collision"
+module = "bt_game::subsystems::collision"
+kind = "struct"
+size = "unknown"
+origin = []
+globals = ["D_8012AA40"]
+source = "decomp"
+confidence = "medium"
+summary = "S6 fixed: the interface's four fields; the rest new. `D_8012AA40` and the module's other words."
+
+[[type]]
+name = "MarkerHits"
+module = "bt_game::subsystems::collision"
+kind = "struct"
+size = "unknown"
+origin = []
+globals = ["D_8012AF70"]
+source = "decomp"
+confidence = "medium"
+summary = "T9 fixed; R-4.11: 32 places, the original does not check. The result list of `markers_hit_by_spheres` (`D_8012AF70`)."
+
+[[type]]
+name = "BoundFactors"
+module = "bt_game::subsystems::collision"
+kind = "struct"
+size = "unknown"
+origin = []
+globals = ["D_801259A0"]
+source = "decomp"
+confidence = "medium"
+summary = "T10 fixed: ROM content, Q-4b2-6. The two factors of `D_801259A0`: the sweep's reach (`sweep`) and the sphere set's reach (`spheres`)."
+
+[[type]]
+name = "PosedModel"
+module = "bt_game::subsystems::collision"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "A model as an actor shows it: what the sphere-against-model query tests against. The model whose hit volumes are tested (`func_800B2824` of it), where it stands and how it is turned and scaled, and the actor's marker, whose skeleton poses the model (T-form of `g3/search_links.md`'s `PosedModel`, completed by group 2)."
+
+[[type]]
+name = "SurfaceKind"
+module = "bt_game::subsystems::collision::queries"
+kind = "newtype"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T3 fixed, O2: the kinds come from a ROM table; the code names three."
+
+[[type]]
+name = "SurfaceKinds"
+module = "bt_game::subsystems::collision::queries"
+kind = "newtype"
+size = "unknown"
+origin = []
+globals = ["D_8011A930"]
+source = "decomp"
+confidence = "medium"
+summary = "T4 fixed: ROM content, R-1.10. `D_8011A930`: material bits → kind."
+
+[[type]]
+name = "GroundHit"
+module = "bt_game::subsystems::collision::queries"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T5 fixed. The result of a vertical probe (0x1C bytes, `GroundHit` of `core2/1E9F060.c`): 4c's ground tracker holds several."
+
+[[type]]
+name = "Cutscenes"
+module = "bt_game::subsystems::cutscene"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T25 fixed 4b S14. The state of `subsystems::cutscene`: the root has no global of its own; the leaf `director` (4d L2) adds `Cutscenes::director`."
+
+[[type]]
+name = "DelayedSound"
+module = "bt_game::subsystems::cutscene"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T27 preferred. The block of a delayed positional sound (`S_C9C70`, in the queue's block of `BLOCK_SIZE` bytes, encoded in the original's order)."
+
+[[type]]
+name = "DelayedLine"
+module = "bt_game::subsystems::cutscene"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T28b preferred. The block of a delayed line of the talk kit (`S_C9CD0`)."
+
+[[type]]
+name = "DialogId"
+module = "bt_game::subsystems::dialog"
+kind = "newtype"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "A dialog: the first word `func_800C0534` takes (T28 of the 4b interface plan; O2: the callers pass a number, and a negative one is resolved by the asking actor first)."
+
+[[type]]
+name = "DialogHooks"
+module = "bt_game::subsystems::dialog"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The hooks of who starts a dialog: the three functions `func_800C0534` takes after its owner (arguments 5 to 7). `Copy`; `Default` has none (`kit::talk` passes no hooks, the player's dialog passes them)."
+
+[[type]]
+name = "Zoombox"
+module = "bt_game::subsystems::dialog"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "A zoombox of the conversation. **Provisional declaration of wave 4b's step K0-D** (owner: 4d L3 (`dialog::exec`, `dialog::zoombox`, `dialog::camera`); it completes it)."
+
+[[type]]
+name = "ConversationScript"
+module = "bt_game::subsystems::dialog"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The conversation's script interpreter state (L3 T9). **Provisional declaration of wave 4b's step K0-D** (owner: 4d L3 (`dialog::exec`, `dialog::zoombox`, `dialog::camera`); it completes it)."
+
+[[type]]
+name = "LineCode"
+module = "bt_game::subsystems::dialog"
+kind = "newtype"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The provisional types of 4d L3 (`dialog::exec` T1, T3, T5, T7 to T9, `StartRequest`, `dialog::zoombox`, `dialog::camera`): the fields of the conversation and the arguments of the leaf calls (P4-07). **Provisional declarations of wave 4b's step K0-D**; each is completed by 4d."
+
+[[type]]
+name = "ConversationPhase"
+module = "bt_game::subsystems::dialog"
+kind = "newtype"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "See LineCode."
+
+[[type]]
+name = "SideFlags"
+module = "bt_game::subsystems::dialog"
+kind = "newtype"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "See LineCode."
+
+[[type]]
+name = "QueueCursor"
+module = "bt_game::subsystems::dialog"
+kind = "newtype"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "See LineCode."
+
+[[type]]
+name = "QueuedDialog"
+module = "bt_game::subsystems::dialog"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "See LineCode: one queued dialog (L3 T8)."
+
+[[type]]
+name = "StartRequest"
+module = "bt_game::subsystems::dialog"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "See LineCode: what the start of a dialog and the queue carry."
+
+[[type]]
+name = "Portrait"
+module = "bt_game::subsystems::dialog"
+kind = "newtype"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "See LineCode."
+
+[[type]]
+name = "ZoomboxStatus"
+module = "bt_game::subsystems::dialog"
+kind = "newtype"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "See LineCode."
+
+[[type]]
+name = "ShotCode"
+module = "bt_game::subsystems::dialog"
+kind = "newtype"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "See LineCode."
+
+[[type]]
+name = "ConversationBox"
+module = "bt_game::subsystems::dialog"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "See LineCode: one of the conversation's boxes."
+
+[[type]]
+name = "Dialog"
+module = "bt_game::subsystems::dialog"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T20 fixed 4b S13; fields preferred. The state of `subsystems::dialog`."
+
+[[type]]
+name = "Conversation"
+module = "bt_game::subsystems::dialog"
+kind = "struct"
+size = "unknown"
+origin = []
+globals = ["D_801288B0"]
+source = "decomp"
+confidence = "medium"
+summary = "T21 preferred; the leaf's planner (4d L3) adds the fields only it touches, R-leaf; L3's renames and retypes, P4-07: Q-4dL3-6. The conversation's block (`D_801288B0`, through +0x180), by the fields the root reads or writes, and the leaf's script state (`exec`)."
+
+[[type]]
+name = "ConversationFlags"
+module = "bt_game::subsystems::dialog"
+kind = "newtype"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T24 preferred; O3. The byte +0x15E of the conversation (big-endian bit fields: the first declared is bit 7)."
+
+[[type]]
+name = "DialogTables"
+module = "bt_game::subsystems::dialog"
+kind = "struct"
+size = "unknown"
+origin = []
+globals = ["D_8011A7C0"]
+source = "decomp"
+confidence = "medium"
+summary = "T22 fixed R-1.10. The slide's steps (`D_8011A7C0`, `s816`), read from the ROM by `bt_game`'s loader."
+
+[[type]]
+name = "Effects"
+module = "bt_game::subsystems::effects"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T35 fixed 4b S15. The state of `subsystems::effects`: the root keeps no global (the debris slots are `bt_render::particles`' `SharedEmitterCache`); the leaves (4d L5) add theirs (R-leaf)."
+
+[[type]]
+name = "DebrisKind"
+module = "bt_game::subsystems::effects"
+kind = "newtype"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T37 preferred; O2 newtype, O5 Q-4b4-11, P2-53. A kind of debris: the slot of `SharedEmitterCache` and the sprite (`func_800B4470`'s last argument). A kind of 3 or more panics with \"debris kind outside the three slots\" (the original reads beside the cache and the sprite table; DEVIATIONS row). The case check (`CASE_CHECKS_W4.md`, bundle P2-53) closes the domain: all 12 callers (core2/1EE27C0.c:447 and eleven in wave 5) pass literals 0 to 2; not data-driven, no pointer use."
+
+[[type]]
+name = "DebrisBurst"
+module = "bt_game::subsystems::effects"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T38 preferred. A burst of debris: `func_800B4470`'s arguments."
+
+[[type]]
+name = "DebrisColumn"
+module = "bt_game::subsystems::effects"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T39 preferred. A column of debris (`func_80109748`'s arguments after the base)."
+
+[[type]]
+name = "PathId"
+module = "bt_game::subsystems::paths"
+kind = "newtype"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "A path of the map's path set (T25; O4: -1 is none): the index of the path. The original tests the index twice, `== -1` and `>= 0`; the callers found treat the two alike."
+
+[[type]]
+name = "PathLoader"
+module = "bt_game::subsystems::paths"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The provisional records of 4d L8's leaves, which the registry and the followers hold. **Provisional declarations of wave 4b's step K0-D** (R-field, P4-05: Q-4dL8-8, Q-4dL8-11): the owner is 4d's leaf, which completes each. `PathLoader` is the loader's state (ROM content, filled by `bt_game`'s loader), `NodeEventTables` the node events' tables, `PathScripts` the decoded script asset, and the four `Node...` words the views of a path node's packed words."
+
+[[type]]
+name = "NodeEventTables"
+module = "bt_game::subsystems::paths"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "See PathLoader."
+
+[[type]]
+name = "PathScripts"
+module = "bt_game::subsystems::paths"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "See PathLoader."
+
+[[type]]
+name = "NodeControl"
+module = "bt_game::subsystems::paths"
+kind = "newtype"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "See PathLoader: the word at +0x04 of a path node."
+
+[[type]]
+name = "NodeAnimation"
+module = "bt_game::subsystems::paths"
+kind = "newtype"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "See PathLoader: the word at +0x08 of a path node."
+
+[[type]]
+name = "NodeAction"
+module = "bt_game::subsystems::paths"
+kind = "newtype"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "See PathLoader: the word at +0x0C of a path node."
+
+[[type]]
+name = "NodeLink"
+module = "bt_game::subsystems::paths"
+kind = "newtype"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "See PathLoader: the word at +0x10 of a path node."
+
+[[type]]
+name = "Paths"
+module = "bt_game::subsystems::paths"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "S8 fixed: the interface's two fields; the leaves' state fields by R-field, P4-05 (Q-4dL8-8 (a), Q-4dL8-11 (e))."
+
+[[type]]
+name = "PathFollower"
+module = "bt_game::subsystems::paths::follower"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T7 [fixed; replaces 4a's `PathFollowerState(u8; 0x48)`]. A follower (0x48 bytes). The script leaf (L8) shares the record; the fields only it reads keep its provisional names."
+
+[[type]]
+name = "FollowerHead"
+module = "bt_game::subsystems::paths::follower"
+kind = "newtype"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "Declared by wave 4b step K0-D."
+
+[[type]]
+name = "FollowerMotion"
+module = "bt_game::subsystems::paths::follower"
+kind = "newtype"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "Declared by wave 4b step K0-D."
+
+[[type]]
+name = "FollowerOptions"
+module = "bt_game::subsystems::paths::follower"
+kind = "newtype"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "Declared by wave 4b step K0-D."
+
+[[type]]
+name = "FollowerHolds"
+module = "bt_game::subsystems::paths::follower"
+kind = "newtype"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "Declared by wave 4b step K0-D."
+
+[[type]]
+name = "FollowerAngles"
+module = "bt_game::subsystems::paths::follower"
+kind = "newtype"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "Declared by wave 4b step K0-D."
+
+[[type]]
+name = "FollowerBlend"
+module = "bt_game::subsystems::paths::follower"
+kind = "newtype"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "Declared by wave 4b step K0-D."
+
+[[type]]
+name = "PathRegistry"
+module = "bt_game::subsystems::paths::registry"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T2 fixed. The map's paths and what the followers share."
+
+[[type]]
+name = "RegisteredPath"
+module = "bt_game::subsystems::paths::registry"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "A path of the registry with its nodes."
+
+[[type]]
+name = "PathNode"
+module = "bt_game::subsystems::paths::registry"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T5 fixed; the field names are L8's, Q-4dL8-11 (a). A node of a path (0x14 bytes)."
+
+[[type]]
+name = "PathFocus"
+module = "bt_game::subsystems::paths::registry"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T6 fixed. A focus slot (12 bytes)."
+
+[[type]]
+name = "SurfaceAttachment"
+module = "bt_game::subsystems::physics"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "A point held on a triangle of a moving mesh (T23, 0x1C bytes, `core2/1EB2130.c`): the weights of the point on two edges, the point and the triangle's vertices."
+
+[[type]]
+name = "CarrySlot"
+module = "bt_game::subsystems::physics"
+kind = "struct"
+size = "unknown"
+origin = []
+globals = ["D_80132DD8"]
+source = "decomp"
+confidence = "medium"
+summary = "Who carries a player (T24, 0x14 bytes of `D_80132DD8`, one per player slot): where the player touched the carrier, the carrier's marker and the triangle of its model the player touched (the third word is the hit the query returned: O14)."
+
+[[type]]
+name = "BounceSpawner"
+module = "bt_game::subsystems::physics"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The provisional record of 4d L9 `bounce`: what the bounce spawner keeps (`bounce.md`, T21). **Provisional declaration of wave 4b's step K0-D** (R-field, P4-05): the owner is 4d's leaf, which completes it."
+
+[[type]]
+name = "KeepOut"
+module = "bt_game::subsystems::physics"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The provisional record of 4d L9 `deflect`: the keep-out volumes (`deflect.md`, T30). **Provisional declaration of wave 4b's step K0-D** (R-field, P4-05): the owner is 4d's leaf, which completes it."
+
+[[type]]
+name = "Physics"
+module = "bt_game::subsystems::physics"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "S7. The state of `subsystems::physics`: the carry slots, the surface attachments and the move steps' state, with the two leaf records of 4d's L9."
+
+[[type]]
+name = "LastStep"
+module = "bt_game::subsystems::physics::steps"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T1 fixed: S7's third field. The results of the last wall and floor tests, for the kinds to read after a move."
+
+[[type]]
+name = "Motion"
+module = "bt_game::subsystems::physics::steps"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T3 fixed, Q-5b1-2 option (a). The local block (+0x18, 0x20 bytes) of every actor the move steps move: eight floats. The kind keeps it as its local-block state or embeds it (5-0's `KindState`); the caller copies it out, passes it and stores it back (4a §4.6)."
+
+[[type]]
+name = "MoveSteps"
+module = "bt_game::subsystems::physics::steps"
+kind = "newtype"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T4 fixed. The move word: six 4-bit selectors, row `r` in bits `4r + 3 .. 4r`; the bits above 23 are not read. Callers name their words as constants (wave 5)."
+
+[[type]]
+name = "MoveResult"
+module = "bt_game::subsystems::physics::steps"
+kind = "newtype"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T5 fixed. The result bits of a move: a step's 1 shifted by its row. The motion row's steps never answer 1, row 4 has none."
+
+[[type]]
+name = "SaveSlots"
+module = "bt_game::subsystems::progress"
+kind = "struct"
+size = "unknown"
+origin = []
+globals = ["D_80127618"]
+source = "decomp"
+confidence = "medium"
+summary = "The save files' slots (4d L4 `progress::save_slots`, T1; `D_80127618`). **Provisional declaration of wave 4b's step K0-D** (R-leaf, P4-07: Q-4dL4-17): the owner is 4d's leaf, which completes it."
+
+[[type]]
+name = "Progress"
+module = "bt_game::subsystems::progress"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T1 fixed 4b S11; fields T2, T3 preferred. The state of `subsystems::progress`."
+
+[[type]]
+name = "PlayTime"
+module = "bt_game::subsystems::progress"
+kind = "struct"
+size = "unknown"
+origin = []
+globals = ["D_8012C7A0"]
+source = "decomp"
+confidence = "medium"
+summary = "T3 preferred. The play time per level (`D_8012C7A0`, `f3214`), in seconds."
+
+[[type]]
+name = "ProgressTables"
+module = "bt_game::subsystems::progress"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T4 fixed R-1.10. Initialised data of the TU, read from the ROM by `bt_game`'s loader (D-11)."
+
+[[type]]
+name = "GameFlags"
+module = "bt_game::subsystems::progress"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T2 fixed 4b. The six stores of game flags, by flag range (the ranges are code: the comparisons of `func_800DA298` and its siblings)."
+
+[[type]]
+name = "TimerSlot"
+module = "bt_game::subsystems::timers"
+kind = "newtype"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "One of the nine game timers (T27; O2). 1 is the air meter, 2 the Golden Goliath's countdown."
+
+[[type]]
+name = "TimerExpiry"
+module = "bt_game::subsystems::timers"
+kind = "newtype"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T5 fixed, Q-4b2-29, P3-21: §E Q-5a1-9 (b). The expiry hook as an id: the core stores it, `bt_game` maps it to its function (as the kinds' registry does) through `TimerWorld::run_timer_expiry`, and a kind compares ids, not `fn` pointers. The owners of the functions declare the ids (4c-2's `air_ran_out`, 5a-1's waterfall grill) with the numbers of the plan's id table (APPLY_DECISIONS #15; 0 is not used)."
+
+[[type]]
+name = "Timer"
+module = "bt_game::subsystems::timers"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T6 fixed. One timer (0x20 bytes)."
+
+[[type]]
+name = "TimerConfig"
+module = "bt_game::subsystems::timers"
+kind = "struct"
+size = "unknown"
+origin = []
+globals = ["D_8011AA30"]
+source = "decomp"
+confidence = "medium"
+summary = "T7 fixed. A slot's row of `D_8011AA30`."
+
+[[type]]
+name = "TimerGates"
+module = "bt_game::subsystems::timers"
+kind = "newtype"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T8 fixed. The gate bits of a slot."
+
+[[type]]
+name = "HudItem"
+module = "bt_game::subsystems::ui"
+kind = "newtype"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T30 fixed 4b T30; O5 narrowed: 0xC0..0x11B, Q-4b4-7. An item the counters show (entry `item - 0xC0` of the counter table)."
+
+[[type]]
+name = "Hud"
+module = "bt_game::subsystems::ui"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T10 fixed 4b S12; fields preferred. The state of `subsystems::ui`."
+
+[[type]]
+name = "HealthDisplay"
+module = "bt_game::subsystems::ui"
+kind = "struct"
+size = "unknown"
+origin = []
+globals = ["D_80127090"]
+source = "decomp"
+confidence = "medium"
+summary = "T11 preferred. The health display (`D_80127090`, ten bytes, by index)."
+
+[[type]]
+name = "TransformationChange"
+module = "bt_game::subsystems::ui"
+kind = "newtype"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T12 [preferred; O2: newtype, a byte the callers read back raw (`func_800A16A4`)]."
+
+[[type]]
+name = "Counters"
+module = "bt_game::subsystems::ui"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T13 preferred. The counters (`D_8011AFB091`, `D_8012B2C048`)."
+
+[[type]]
+name = "CounterEntry"
+module = "bt_game::subsystems::ui"
+kind = "struct"
+size = "unknown"
+origin = []
+globals = ["D_8011AFB0"]
+source = "decomp"
+confidence = "medium"
+summary = "T14 preferred. One counter (`D_8011AFB0` entry)."
+
+[[type]]
+name = "CounterSlots"
+module = "bt_game::subsystems::ui"
+kind = "struct"
+size = "unknown"
+origin = []
+globals = ["D_80123880"]
+source = "decomp"
+confidence = "medium"
+summary = "T16 preferred. The 48 places of counters (`D_80123880`, 28 bytes each)."
+
+[[type]]
+name = "CounterSlot"
+module = "bt_game::subsystems::ui"
+kind = "struct"
+size = "unknown"
+origin = []
+globals = ["D_80123880"]
+source = "decomp"
+confidence = "medium"
+summary = "T17 preferred. One place (`D_80123880` element)."
+
+[[type]]
+name = "SlidePhase"
+module = "bt_game::subsystems::ui"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T18 [preferred; O2 enum: every writer stores one of the four, the `switch` of `func_800FA2C0` has no default]."
+
+[[type]]
+name = "HudTables"
+module = "bt_game::subsystems::ui"
+kind = "struct"
+size = "unknown"
+origin = []
+globals = ["D_8011B45C", "D_80123DC0"]
+source = "decomp"
+confidence = "medium"
+summary = "T15 fixed R-1.10. The TU parts' initialised data, read from the ROM by `bt_game`'s loader: the counters' and slots' first values, the groups' slot lists (`D_8011B45C`), the easing (`D_80123DC0`)."
+
+[[type]]
+name = "CounterGroup"
+module = "bt_game::subsystems::ui"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T19 preferred. A group of slots a counter may take, in the order tried."
+
+[[type]]
+name = "PauseMenu"
+module = "bt_game::subsystems::ui"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The pause menu `_gcnewpause_entrypoint_0` makes. **Provisional declaration of wave 4b's step K0-D** (owner: 4d L4 (`ui::pause_menu`, `ui::infobar`, `screen_text`); it completes it)."
+
+[[type]]
+name = "Infobar"
+module = "bt_game::subsystems::ui"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "One counter's box on the screen, made by `_scinfobar_entrypoint_0`. **Provisional declaration of wave 4b's step K0-D** (owner: 4d L4 (`ui::pause_menu`, `ui::infobar`, `screen_text`); it completes it)."
+
+[[type]]
+name = "DialogPictures"
+module = "bt_game::subsystems::ui"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The dialog pictures' record (`screen_text` T3). **Provisional declaration of wave 4b's step K0-D** (owner: 4d L4 (`ui::pause_menu`, `ui::infobar`, `screen_text`); it completes it)."
+
+[[type]]
+name = "InfobarItem"
+module = "bt_game::subsystems::ui"
+kind = "newtype"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "4d L4: the infobar's item. **Provisional declaration of wave 4b's step K0-D**."
+
+[[type]]
+name = "InfobarStyle"
+module = "bt_game::subsystems::ui"
+kind = "newtype"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "4d L4: the infobar's style. **Provisional declaration of wave 4b's step K0-D**."
+
+[[type]]
+name = "LevelId"
+module = "bt_game::world::manager"
+kind = "newtype"
+size = "unknown"
+origin = []
+globals = ["D_8012762C"]
+source = "decomp"
+confidence = "medium"
+summary = "T2 fixed, 4b. A level (`D_8012762C`). O2"
+
+[[type]]
+name = "WorldState"
+module = "bt_game::world::manager"
+kind = "newtype"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T3 [fixed, 4b; `LOADING` preferred]. What the world does in a frame. O2"
+
+[[type]]
+name = "MapOptions"
+module = "bt_game::world::manager"
+kind = "newtype"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T4 fixed, 4b. Options of a map in the map table. O2, R-bit"
+
+[[type]]
+name = "MapRecordRef"
+module = "bt_game::world::manager"
+kind = "newtype"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T6 fixed, 4b. A record of the map table. O14"
+
+[[type]]
+name = "WorldCore"
+module = "bt_game::world::manager"
+kind = "struct"
+size = "unknown"
+origin = []
+globals = ["D_80132DC0"]
+source = "decomp"
+confidence = "medium"
+summary = "T5 fixed, 4b; the two placeholders named. `D_80132DC0` (0x10 bytes)."
+
+[[type]]
+name = "WarpKind"
+module = "bt_game::world::manager"
+kind = "newtype"
+size = "unknown"
+origin = []
+globals = ["D_80127630"]
+source = "decomp"
+confidence = "medium"
+summary = "T7 fixed. The kind of warp the game is asked to make (`D_80127630` +0x12): the setter stores the low byte of its argument, the game's update switches on it. O2"
+
+[[type]]
+name = "WarpRequest"
+module = "bt_game::world::manager"
+kind = "struct"
+size = "unknown"
+origin = []
+globals = ["D_80127630"]
+source = "decomp"
+confidence = "medium"
+summary = "T8 [fixed, 4b T32; `kind` and the four flags named]. The warp request (`D_80127630` +0x10..+0x18); `world::transit`'s part of GameCore."
+
+[[type]]
+name = "GameCore"
+module = "bt_game::world::manager"
+kind = "struct"
+size = "unknown"
+origin = []
+globals = ["D_80127630"]
+source = "decomp"
+confidence = "medium"
+summary = "T9 fixed, 4b T31; the fields group 1's functions touch are named. The game's block `D_80127630` (0x20 bytes)."
+
+[[type]]
+name = "MapStateStore"
+module = "bt_game::world::manager"
+kind = "struct"
+size = "unknown"
+origin = []
+globals = ["D_80127194"]
+source = "decomp"
+confidence = "medium"
+summary = "A leaf's record: what the maps of a level keep (`D_80127194`; 4d L7 `map_state_store`, T9). **Provisional declaration of wave 4b's step K0-D** (R-field, P4-04: Q-4dL7-7): the owner is 4d's leaf, which completes it."
+
+[[type]]
+name = "WorldManager"
+module = "bt_game::world::manager"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "S1 fixed, 4b. The state of `world::manager`."
+
+[[type]]
+name = "EnvironmentHook"
+module = "bt_game::world::manager::environment_markers"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T11 fixed, R-hook. What an environment marker's hook does: the seven functions the table names."
+
+[[type]]
+name = "EnvironmentHooks"
+module = "bt_game::world::manager::environment_markers"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The three hooks of a table entry."
+
+[[type]]
+name = "EnvironmentMarkers"
+module = "bt_game::world::manager::environment_markers"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T12 fixed. The environment markers' state."
+
+[[type]]
+name = "LightEffect"
+module = "bt_game::world::mesh_fx"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The effect data of a mesh effect of the kind `LightEffect`. **Provisional declaration of wave 4b's step K0-D** (owner: 4d L6 (`world::mesh_fx` leaves); it completes it)."
+
+[[type]]
+name = "ScrollEffect"
+module = "bt_game::world::mesh_fx"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The effect data of a mesh effect of the kind `ScrollEffect`. **Provisional declaration of wave 4b's step K0-D** (owner: 4d L6 (`world::mesh_fx` leaves); it completes it)."
+
+[[type]]
+name = "WaterEffect"
+module = "bt_game::world::mesh_fx"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The effect data of a mesh effect of the kind `WaterEffect`. **Provisional declaration of wave 4b's step K0-D** (owner: 4d L6 (`world::mesh_fx` leaves); it completes it)."
+
+[[type]]
+name = "GlowEffect"
+module = "bt_game::world::mesh_fx"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The effect data of a mesh effect of the kind `GlowEffect`. **Provisional declaration of wave 4b's step K0-D** (owner: 4d L6 (`world::mesh_fx` leaves); it completes it)."
+
+[[type]]
+name = "WaveEffect"
+module = "bt_game::world::mesh_fx"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The effect data of a mesh effect of the kind `WaveEffect`. **Provisional declaration of wave 4b's step K0-D** (owner: 4d L6 (`world::mesh_fx` leaves); it completes it)."
+
+[[type]]
+name = "GlowAlphaEffect"
+module = "bt_game::world::mesh_fx"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The effect data of a mesh effect of the kind `GlowAlphaEffect`. **Provisional declaration of wave 4b's step K0-D** (owner: 4d L6 (`world::mesh_fx` leaves); it completes it)."
+
+[[type]]
+name = "FlashAlphaEffect"
+module = "bt_game::world::mesh_fx"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The effect data of a mesh effect of the kind `FlashAlphaEffect`. **Provisional declaration of wave 4b's step K0-D** (owner: 4d L6 (`world::mesh_fx` leaves); it completes it)."
+
+[[type]]
+name = "WibbleEffect"
+module = "bt_game::world::mesh_fx"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The effect data of a mesh effect of the kind `WibbleEffect`. **Provisional declaration of wave 4b's step K0-D** (owner: 4d L6 (`world::mesh_fx` leaves); it completes it)."
+
+[[type]]
+name = "FlameEffect"
+module = "bt_game::world::mesh_fx"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The effect data of a mesh effect of the kind `FlameEffect`. **Provisional declaration of wave 4b's step K0-D** (owner: 4d L6 (`world::mesh_fx` leaves); it completes it)."
+
+[[type]]
+name = "BounceEffect"
+module = "bt_game::world::mesh_fx"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The effect data of a mesh effect of the kind `BounceEffect`. **Provisional declaration of wave 4b's step K0-D** (owner: 4d L6 (`world::mesh_fx` leaves); it completes it)."
+
+[[type]]
+name = "MapMeshEffects"
+module = "bt_game::world::mesh_fx"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The effect data of a mesh effect of the kind `MapMeshEffects`. **Provisional declaration of wave 4b's step K0-D** (owner: 4d L6 (`world::mesh_fx` leaves); it completes it)."
+
+[[type]]
+name = "MeshBounce"
+module = "bt_game::world::mesh_fx"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The effect data of a mesh effect of the kind `MeshBounce`. **Provisional declaration of wave 4b's step K0-D** (owner: 4d L6 (`world::mesh_fx` leaves); it completes it)."
+
+[[type]]
+name = "MeshBounds"
+module = "bt_game::world::mesh_fx"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The effect data of a mesh effect of the kind `MeshBounds`. **Provisional declaration of wave 4b's step K0-D** (owner: 4d L6 (`world::mesh_fx` leaves); it completes it)."
+
+[[type]]
+name = "MeshEffectHost"
+module = "bt_game::world::mesh_fx"
+kind = "newtype"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "Who holds a mesh effect (4d L6 `registry` T1, P3-10). **Provisional declaration of wave 4b's step K0-D**."
+
+[[type]]
+name = "MeshFx"
+module = "bt_game::world::mesh_fx"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T50 [fixed 4b S16; fields beyond `bounce_count` by this plan and L6]. The state of `world::mesh_fx`."
+
+[[type]]
+name = "MeshFxInstance"
+module = "bt_game::world::mesh_fx"
+kind = "struct"
+size = "unknown"
+origin = []
+globals = ["D_80136ED0"]
+source = "decomp"
+confidence = "medium"
+summary = "T51 fixed. One actor's mesh effects: the record of `D_80136ED0` (8 bytes)."
+
+[[type]]
+name = "MeshEffect"
+module = "bt_game::world::mesh_fx"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T52 fixed. One mesh effect (an entry of 0xA8 bytes)."
+
+[[type]]
+name = "MeshEffectData"
+module = "bt_game::world::mesh_fx"
+kind = "struct"
+size = "unknown"
+origin = []
+globals = ["D_80124440"]
+source = "decomp"
+confidence = "medium"
+summary = "T53 [fixed O2: the kind byte is written only by `func_80105DFC`'s eleven arms; R-hook: `D_80124440`'s rows become this enum and `match`]. The kinds and their data. Kind 2 is this module's controller; the others are 4d L6's leaves, each declaring its data type (L6's names, P4-07; stand-ins here)."
+
+[[type]]
+name = "MeshEffectKind"
+module = "bt_game::world::mesh_fx"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T54 fixed O2. The kind number (the entry's +4), for the tests by kind."
+
+[[type]]
+name = "MeshEffectSlot"
+module = "bt_game::world::mesh_fx"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T55 fixed O14. Where a mesh effect is: its instance and its index there."
+
+[[type]]
+name = "ControllerCallback"
+module = "bt_game::world::mesh_fx"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T57 fixed R-hook, Q-4b4-16. The functions the controller can call back: no function stores one (`func_800EE0F0`, `func_800EE0F8` have no caller), so the set is empty and the fields are always `None`."
+
+[[type]]
+name = "ControllerEffect"
+module = "bt_game::world::mesh_fx"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T58 [fixed; O3: the kernels' views are `bt_render`'s state types, built by the accessors below]. The controller's data (0xA0 bytes)."
+
+[[type]]
+name = "MapMeshWave"
+module = "bt_game::world::mesh_fx"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T59 preferred; O3: the registry's data of this kind, Q-4b4-17. The data `func_800EC898` fills (4d L6 `registry` holds it in its entries)."
+
+[[type]]
+name = "LeafKind"
+module = "bt_game::world::mesh_fx"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T61 preferred; Q-4b4-15. The leaf kinds (all but `Controller`), for the three hook methods: one `match` arm per kind in the implementation."
+
+[[type]]
+name = "DrawLayer"
+module = "bt_game::world::scene"
+kind = "newtype"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T1 fixed, 4b T18; the constants preferred. One of the seven lists a frame's props are drawn from. O2"
+
+[[type]]
+name = "DrawLayerMask"
+module = "bt_game::world::scene"
+kind = "newtype"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T2 fixed, 4b T19. The layers a marker's prop is drawn in (bits 8..1 of the marker's word +0x28)."
+
+[[type]]
+name = "MapLayer"
+module = "bt_game::world::scene"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T3 fixed, 4b T20. The two models of a map. O2; O5: Q-4b1-6"
+
+[[type]]
+name = "SkyTable"
+module = "bt_game::world::scene"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "L7's sky table (`gl/sky`, `sky.md`). **Provisional declaration of wave 4b's step K0-D** (R-leaf, P4-04: Q-4dL7-7): the owner is 4d's leaf."
+
+[[type]]
+name = "FlareTable"
+module = "bt_game::world::scene"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "L7's lens-flare table (`ch/lensflare`, `lens_flare.md`). **Provisional declaration of wave 4b's step K0-D** (R-leaf, P4-04: Q-4dL7-7): the owner is 4d's leaf."
+
+[[type]]
+name = "Scene"
+module = "bt_game::world::scene"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "S2 fixed, 4b. The state of `world::scene`."
+
+[[type]]
+name = "LayerGeometry"
+module = "bt_game::world::scene"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T4 fixed. What `world::spatial`'s map queries read of a layer: copies and handles."
+
+[[type]]
+name = "DrawEntry"
+module = "bt_game::world::scene::draw_lists"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T1 fixed, 4b. An entry of a draw list (8 bytes)."
+
+[[type]]
+name = "VertexEffects"
+module = "bt_game::world::scene::map_layers"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "A layer's vertex effects (4d L6, `world::scene`'s vertex-effect module). **Provisional declaration of wave 4b's step K0-D** (R-field): the owner is 4d's leaf, which completes it."
+
+[[type]]
+name = "MapSections"
+module = "bt_game::world::scene::map_layers"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The map sections' state (`MapModel` +0x68 to +0x83; 4d L7 `scene_map_sections`). **Provisional declaration of wave 4b's step K0-D** (R-leaf, P4-04: Q-4dL7-7, Q-4dL7-26): the owner is 4d's leaf, which completes it."
+
+[[type]]
+name = "MapLayerRecord"
+module = "bt_game::world::scene::map_layers"
+kind = "struct"
+size = "unknown"
+origin = []
+globals = ["D_801285B0"]
+source = "decomp"
+confidence = "medium"
+summary = "T5 fixed. One of the two models of a map (0x2C bytes of `D_801285B0`)."
+
+[[type]]
+name = "MapModelRow"
+module = "bt_game::world::scene::map_layers"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T6 fixed: the fields the root reads. The map's row of the map-model table (14 bytes copied to +0x58; ROM content; the leaf `map_model` owns the table and names the rest)."
+
+[[type]]
+name = "PartSelectors"
+module = "bt_game::world::scene::map_layers"
+kind = "struct"
+size = "unknown"
+origin = []
+globals = ["D_801285B0", "D_80128770"]
+source = "decomp"
+confidence = "medium"
+summary = "T7 fixed. The values the draw gives the model's switchable parts (`D_801285B0` +0x88 and `D_80128770` +0x30: a count and 59 words)."
+
+[[type]]
+name = "SectionCheck"
+module = "bt_game::world::scene::map_layers"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T8 fixed. What the map sections say to the world-bounds check. O2: the function makes exactly these"
+
+[[type]]
+name = "MapModel"
+module = "bt_game::world::scene::map_layers"
+kind = "struct"
+size = "unknown"
+origin = []
+globals = ["D_801285B0"]
+source = "decomp"
+confidence = "medium"
+summary = "T9 fixed. The map model's block `D_801285B0` (0x1B4 bytes)."
+
+[[type]]
+name = "MapTintFade"
+module = "bt_game::world::scene::map_tint"
+kind = "struct"
+size = "unknown"
+origin = []
+globals = ["D_8012AA20"]
+source = "decomp"
+confidence = "medium"
+summary = "T10 fixed. The map tint's fade (`D_8012AA20`, 0x12 bytes)."
+
+[[type]]
+name = "SpritePropDraw"
+module = "bt_game::world::scene::prop_draw"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T2 fixed. What a sprite prop is drawn with (the original's nine parameters)."
+
+[[type]]
+name = "SkyLayer"
+module = "bt_game::world::scene::sky_layers"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T3 fixed. One of the two sky layers (the original keeps each field as an array of two)."
+
+[[type]]
+name = "Sky"
+module = "bt_game::world::scene::sky_layers"
+kind = "struct"
+size = "unknown"
+origin = []
+globals = ["D_80128770"]
+source = "decomp"
+confidence = "medium"
+summary = "T4 fixed. The sky (`D_80128770`, 0x140 bytes)."
+
+[[type]]
+name = "CubeRef"
+module = "bt_game::world::spatial"
+kind = "newtype"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "A cube of the grid by its id (T8; O4: one \"outside\"): the index in the grid's array, or CubeRef::OUTSIDE (id -1). The original passes a pointer to the cube; the marker's halfword +0x1C holds the id.  The field is the id as the original's `int`. Only CubeRef::from_id maps every negative id to the outside cube, as `func_800BDB9C` does; the adapters of the oracle build a `CubeRef` straight from a pointer token."
+
+[[type]]
+name = "Cube"
+module = "bt_game::world::spatial"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T2 fixed, 4b T9. A cube (8 bytes)."
+
+[[type]]
+name = "CubeGrid"
+module = "bt_game::world::spatial"
+kind = "struct"
+size = "unknown"
+origin = []
+globals = ["D_80128410"]
+source = "decomp"
+confidence = "medium"
+summary = "T3 fixed, 4b T10. The cube grid (`D_80128410`, 0x48 bytes, and its two arrays)."
+
+[[type]]
+name = "SurfaceFlags"
+module = "bt_game::world::spatial"
+kind = "newtype"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T1 fixed, 4b T11; the constants: R-bit. The flags of a triangle, and the mask of flags a query skips."
+
+[[type]]
+name = "CollisionTriangle"
+module = "bt_game::world::spatial"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T2 fixed, 4b T12. A triangle of a collision list (0xC bytes)."
+
+[[type]]
+name = "TriangleHit"
+module = "bt_game::world::spatial"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T3 fixed, 4b T13; O14. What a query hit: the triangle and its place in its list."
+
+[[type]]
+name = "ZoneList"
+module = "bt_game::world::spatial"
+kind = "struct"
+size = "unknown"
+origin = []
+globals = ["D_8012AE80"]
+source = "decomp"
+confidence = "medium"
+summary = "T1 fixed, 4b T14. The three lists of `D_8012AE80`."
+
+[[type]]
+name = "ZoneVolume"
+module = "bt_game::world::spatial"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T2 fixed, 4b T15; the views: R-bit. A cylinder (0x18 bytes)."
+
+[[type]]
+name = "ZoneGroup"
+module = "bt_game::world::spatial"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T3 fixed, 4b T16; the views: R-bit. A group (0x1C bytes)."
+
+[[type]]
+name = "ZoneCursor"
+module = "bt_game::world::spatial"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T4 fixed, 4b T17. The group and volume a caller was last found in, -1 for none."
+
+[[type]]
+name = "PlacedModel"
+module = "bt_game::world::spatial"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "A model with collision geometry where it stands: what the model queries of `world::spatial` test against (T6b, 4b §4.3; owner: group 1). The handles are 4a group 1's provisional ones."
+
+[[type]]
+name = "Spatial"
+module = "bt_game::world::spatial"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "S3. The state of `world::spatial`: the cube grid, the zone bounds and the triangle the last query hit. Generic over the world because the nearest-prop search holds a filter of the game (4b §3.4)."
+
+[[type]]
+name = "LastHit"
+module = "bt_game::world::spatial::collision_list"
+kind = "struct"
+size = "unknown"
+origin = []
+globals = ["D_80127938", "D_8012795C"]
+source = "decomp"
+confidence = "medium"
+summary = "T5 fixed, 4b. The triangle the last query hit (`D_80127938`, `D_8012795C`)."
+
+[[type]]
+name = "FloorTriangle"
+module = "bt_game::world::spatial::floor_query"
+kind = "newtype"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T8 fixed. A triangle handed to the player's floor search: three corners in whole units (18 bytes)."
+
+[[type]]
+name = "GridLayout"
+module = "bt_game::world::spatial::grid"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T4 fixed. The grid's shape, as the culling and the leaves read it (copies; state, not a call)."
+
+[[type]]
+name = "SearchKind"
+module = "bt_game::world::spatial::nearest_prop"
+kind = "newtype"
+size = "unknown"
+origin = []
+globals = ["D_80132EA0"]
+source = "decomp"
+confidence = "medium"
+summary = "T6 fixed. What a nearest-prop search looks for (`D_80132EA0` +0x10): the starter stores what it gets, the cube step compares. O2"
+
+[[type]]
+name = "NearestPropSearch"
+module = "bt_game::world::spatial::nearest_prop"
+kind = "struct"
+size = "unknown"
+origin = []
+globals = ["D_80132EA0"]
+source = "decomp"
+confidence = "medium"
+summary = "T9 fixed. The nearest-prop search (`D_80132EA0`, 0x28 bytes)."
+
+[[type]]
+name = "WorldBoundsCheck"
+module = "bt_game::world::spatial::world_bounds"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T1 fixed, 4b §3.3. The player's block at +0xBC (0x1C bytes)."
+
+[[type]]
+name = "WorldBoundsMargin"
+module = "bt_game::world::spatial::world_bounds"
+kind = "struct"
+size = "unknown"
+origin = []
+globals = ["D_80117EC0"]
+source = "decomp"
+confidence = "medium"
+summary = "T2 fixed. A row of the table `D_80117EC0` (ROM content): how far a map's check reaches beyond the map's box."
+
+[[type]]
+name = "WorldBoundsMargins"
+module = "bt_game::world::spatial::world_bounds"
+kind = "newtype"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T3 fixed. The table: rows by map, then the row every other map gets (its map is 0). Loaded at start-up by `bt_game`; a field of `Spatial` in the port."
+
+[[type]]
+name = "ZoneBounds"
+module = "bt_game::world::spatial::zones"
+kind = "struct"
+size = "unknown"
+origin = []
+globals = ["D_8012AE80", "D_8012AF60"]
+source = "decomp"
+confidence = "medium"
+summary = "T6 fixed, 4b. The zone bounds of a map (`D_8012AE80`, `D_8012AF60`)."
+
+[[type]]
+name = "ReturnPoint"
+module = "bt_game::world::transit"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T1 fixed. A place to go back to (4 bytes: two halfwords)."
+
+[[type]]
+name = "Warps"
+module = "bt_game::world::transit"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The warps of the map's exits and gotos (4d L8 `goto`, T1). **Provisional declaration of wave 4b's step K0-D** (R-leaf, P4-04: Q-4dL8-15): the owner is 4d's leaf, which completes it."
+
+[[type]]
+name = "GotoTables"
+module = "bt_game::world::transit"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The goto tables (4d L8 `goto`, T2; ROM content, filled by `bt_game`'s loader). **Provisional declaration of wave 4b's step K0-D** (P4-04)."
+
+[[type]]
+name = "RestartTable"
+module = "bt_game::world::transit"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The restart table (4d L8, T5; ROM content). **Provisional declaration of wave 4b's step K0-D** (P4-04)."
+
+[[type]]
+name = "ChuffyTables"
+module = "bt_game::world::transit"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The Chuffy tables (4d L8, U5; ROM content). **Provisional declaration of wave 4b's step K0-D** (P4-04)."
+
+[[type]]
+name = "MapExitTables"
+module = "bt_game::world::transit"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The map-exit tables (4d L8, U7; ROM content). **Provisional declaration of wave 4b's step K0-D** (P4-04)."
+
+[[type]]
+name = "Transit"
+module = "bt_game::world::transit"
+kind = "struct"
+size = "unknown"
+origin = []
+globals = ["D_80127040"]
+source = "decomp"
+confidence = "medium"
+summary = "S4 fixed, 4b. The state of `world::transit` (`D_80127040` +0x10..+0x20)."
+
+[[type]]
+name = "TriggerKind"
+module = "bt_game::world::triggers"
+kind = "newtype"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T1 fixed. A kind of trigger: the byte of a trigger node, the second column of the marker table, a bit of the map's set. O2"
+
+[[type]]
+name = "TriggerMarkerRow"
+module = "bt_game::world::triggers"
+kind = "struct"
+size = "unknown"
+origin = []
+globals = ["D_8011AA10"]
+source = "decomp"
+confidence = "medium"
+summary = "T2 fixed. A row of `D_8011AA10` (ROM content): markers of a kind set off triggers of a kind."
+
+[[type]]
+name = "ZoneTables"
+module = "bt_game::world::triggers"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The tables of the player control zone: two points and three sound scripts (4d L8 `player_control_zone`; ROM content). **Provisional declaration of wave 4b's step K0-D** (R-leaf, P4-04: Q-4dL8-15): the owner is 4d's leaf."
+
+[[type]]
+name = "Triggers"
+module = "bt_game::world::triggers"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "S5 fixed, 4b. The state of `world::triggers`."

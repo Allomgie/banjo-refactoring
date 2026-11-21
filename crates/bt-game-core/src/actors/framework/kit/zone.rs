@@ -25,7 +25,7 @@
 //!   the return register and returns it, so the port returns it: the zone's
 //!   flag byte.
 //! - The bridge: [`refresh_environment_zone`] replaces
-//!   `PendingFramework::refresh_environment_zone`; the manager's update calls
+//!   `PhysicsWorld::refresh_environment_zone`; the manager's update calls
 //!   it.
 //!
 //! [`PresentationFlags::environment_zone`]: crate::actors::framework::flags::PresentationFlags::environment_zone
@@ -94,6 +94,8 @@ mod tests {
     }
 
     impl SceneWorld for Zones {
+        k0d_map_has_lens_flare_unreached!("the K0-D additions");
+        k0d_scene_world_stubs!("the K0-D additions");
         unreached_scene_extras!("the zone queries of kit::zone");
         fn map_has_zones(&mut self) -> bool {
             unreachable!("the zone does not ask whether the map has zones")

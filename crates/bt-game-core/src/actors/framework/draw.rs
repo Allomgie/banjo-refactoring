@@ -32,7 +32,7 @@
 //! - **\[A\]** A drawn marker has its prop (the original passes the field on
 //!   to the list's insertion without a test); the port panics for a marker
 //!   without one.
-//! - The bridge: [`draw_actor`] replaced `PendingFramework::draw_actor`; step
+//! - The bridge: [`draw_actor`] replaced `PhysicsWorld::draw_actor`; step
 //!   bridge-B2 of wave 4a switched the call site of `markers::draw_actor` and
 //!   removed the method.
 
@@ -127,7 +127,7 @@ pub fn set_target_classes(framework: &mut Framework, actor: ActorIndex, classes:
         .markers
         .get_mut(marker)
         .packed
-        .set_draw_layers(classes);
+        .set_target_classes(classes);
 }
 
 /// The draw layers of the actor's marker (the eight bits stored; seven are
@@ -230,6 +230,8 @@ mod tests {
     }
 
     impl SceneWorld for Drawing {
+        k0d_map_has_lens_flare_unreached!("the K0-D additions");
+        k0d_scene_world_stubs!("the K0-D additions");
         fn map_has_zones(&mut self) -> bool {
             unreachable!("the draw does not ask whether the map has zones")
         }
@@ -264,6 +266,11 @@ mod tests {
     }
 
     impl ViewWorld for Drawing {
+        #[allow(unused_variables)]
+        fn camera_position(&mut self) -> bt_core::math::vec3::Vec3 {
+            unreachable!("ViewWorld::camera_position is not called by the K0-D test world")
+        }
+        k0d_view_world_stubs!("the K0-D additions");
         fn camera_grid_position(&mut self) -> ShortVec3 {
             self.log.push("camera".into());
             ShortVec3 { x: 1, y: -2, z: 3 }
@@ -351,7 +358,7 @@ mod tests {
         let mut world = world(3, |i, actor, marker| {
             marker.model = 7;
             marker.prop = Some(CubePropRef(100 + u16::from(i)));
-            marker.packed.set_draw_layers(DrawLayerMask(match i {
+            marker.packed.set_target_classes(DrawLayerMask(match i {
                 0 => 0b1000_0101,
                 1 => 0b0000_0010,
                 _ => 0b0100_0000,
@@ -377,7 +384,7 @@ mod tests {
         let mut world = world(4, |i, actor, marker| {
             marker.model = if i == 0 { 0 } else { 0xFFFF };
             marker.prop = Some(CubePropRef(u16::from(i)));
-            marker.packed.set_draw_layers(DrawLayerMask(0x02));
+            marker.packed.set_target_classes(DrawLayerMask(0x02));
             actor.lifecycle.set_visible(i != 1);
             if i >= 2 {
                 actor.presentation.set_environment_zone(5 + i);

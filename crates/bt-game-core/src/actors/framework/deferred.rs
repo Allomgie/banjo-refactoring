@@ -401,6 +401,8 @@ mod spawn_b_tests {
     }
 
     impl PhysicsWorld for FlushWorld {
+        k0d_update_bounce_unreached!("the K0-D additions");
+        k0d_physics_world_stubs!("the K0-D additions");
         fn acquire_surface_attachment(
             &mut self,
         ) -> Option<crate::actors::framework::components::SurfaceAttachmentId> {

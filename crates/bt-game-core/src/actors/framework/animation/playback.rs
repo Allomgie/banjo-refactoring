@@ -820,6 +820,7 @@ mod rest_tests {
     }
 
     impl CheatWorld for World {
+        k0d_cheat_world_stubs!("the K0-D additions");
         fn cheat_active(&mut self, cheat: Cheat) -> bool {
             self.cheats_asked.push(cheat.0);
             self.cheat

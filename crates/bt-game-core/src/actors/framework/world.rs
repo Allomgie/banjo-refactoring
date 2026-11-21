@@ -40,9 +40,8 @@
 
 use super::animation::ActorAnimations;
 use super::animation::AnimationEntry;
-use super::array::{Actor, ActorCursor, ActorIndex, Actors};
+use super::array::{ActorCursor, ActorIndex, Actors};
 use super::components::BoneMatricesId;
-use super::components::SurfaceAttachmentId;
 use super::deferred::DeferredCalls;
 use super::floor::FloorRecords;
 use super::handlers::MarkerHandlers;
@@ -52,17 +51,11 @@ use super::markers::{HandlersRef, MarkerId, Markers};
 use super::messages::MessageReplies;
 use super::player_sense::PlayerSense;
 use super::population::Population;
-use super::props::{CubePropRef, CubeProps, NodePropRef, PropRange};
+use super::props::{CubePropRef, CubeProps};
 use super::respawn::RespawnRecords;
-use super::snapshot::PathFollowerState;
 use super::state::{BodyState, KitState};
 use crate::actors::player::PlayerSlot;
 use crate::subsystems::camera::CameraRef;
-use crate::subsystems::collision::PosedModel;
-use crate::subsystems::progress::GameFlag;
-use crate::world::manager::{LevelId, MapId, MapOptions, MapRecordRef, WorldState};
-use crate::world::scene::DrawLayer;
-use crate::world::spatial::{SurfaceFlags, TriangleHit, ZoneVolume};
 use bt_assets::anim::AnimationSettings;
 use bt_assets::model::Section;
 use bt_audio::sfx::{ListenerMode, SourceId};
@@ -70,7 +63,7 @@ use bt_core::math::color::IntRgb;
 use bt_core::math::matrix::Mat4;
 use bt_core::math::matrix_stack::MatrixStack;
 use bt_core::math::rng::Rng;
-use bt_core::math::vec3::{IntVec3, ShortVec3, Vec3};
+use bt_core::math::vec3::{IntVec3, Vec3};
 use bt_core::time::{FrameCounter, FrameTime, TimedQueue};
 use bt_input::controller::{InputState, Rumble};
 use bt_render::animation::pose_cache::PoseCache;
@@ -83,6 +76,53 @@ use bt_render::model::points::ModelPoints;
 use bt_render::model::settings::ModelPointsHandle;
 use bt_render::model::vertex_instances::InstanceId;
 use bt_render::particles::manager::EmitterId;
+
+// Re-exports of the service traits that wave 4b's step K0-D moved into the
+// root files of the modules they call into (INTERFACE 5.2.3 row 1, Q-4b-2):
+// 4a's imports keep compiling. `SpatialWorld` is the three traits of
+// `world::spatial` together (Q-4b-4); `PhysicsWorld` is gone (the bridge:
+// its one method is `PhysicsWorld::update_bounce`).
+pub use crate::subsystems::camera::{CameraWorld, ViewWorld};
+pub use crate::subsystems::collision::CollisionWorld;
+pub use crate::subsystems::cutscene::CutsceneWorld;
+pub use crate::subsystems::paths::PathWorld;
+pub use crate::subsystems::physics::PhysicsWorld;
+pub use crate::subsystems::progress::ProgressWorld;
+pub use crate::subsystems::ui::UiWorld;
+pub use crate::world::manager::ManagerWorld;
+pub use crate::world::mesh_fx::MeshFxWorld;
+pub use crate::world::scene::SceneWorld;
+pub use crate::world::spatial::{CubeRef, GeometryWorld, GridWorld, SpatialWorld, ZoneWorld};
+pub use crate::world::triggers::TriggerWorld;
+
+/// Up-calls into `actors::framework` from the core's other modules (4b's
+/// F40, R-reach, INTERFACE 5.2.2): the framework's functions that take the
+/// world and have further bounds. The framework's state and the functions
+/// whose only bound is [`ActorWorld`] are called directly. Each method has
+/// the signature of the 4a function without the world; the five here are the
+/// ones two 4b groups share, the others are added by the one group that calls
+/// them (R-up).
+pub trait FrameworkWorld {
+    /// The model of a marker, when it is in the cache (`func_80103AA0`).
+    fn cached_model_of(&mut self, marker: MarkerId) -> Option<AssetRef>;
+
+    /// The vertices an actor draws a model with (`func_80103CDC`).
+    fn vertices_for(
+        &mut self,
+        actor: ActorIndex,
+        model: Option<AssetRef>,
+    ) -> Option<VertexBufferRef>;
+
+    /// The centre of an actor's model (`func_80103DFC`).
+    fn model_centre(&mut self, actor: ActorIndex) -> Vec3;
+
+    /// The radius and the centre of a marker's bounds (`func_800EC75C`).
+    fn marker_bounds(&mut self, marker: MarkerId) -> (f32, Vec3);
+
+    /// Releases the stale resources of up to ten actors, or of all
+    /// (`func_800FFD10`; `ten_at_most` is the original's argument).
+    fn release_stale_resources(&mut self, ten_at_most: bool);
+}
 
 /// The framework's state: the original's globals of the actor framework.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -232,208 +272,6 @@ pub trait EngineWorld {
     fn rumble_mut(&mut self) -> &mut Rumble;
 }
 
-/// Up-calls into `world::scene`.
-pub trait SceneWorld {
-    /// Whether the map has environment zones, which the update keeps up to
-    /// date for each actor. The original's `func_800BEC1C`.
-    fn map_has_zones(&mut self) -> bool;
-
-    /// The environment zone of a point in the map's zone model, keeping
-    /// the previous one while it still holds the point (`func_800BEC28`
-    /// with `_glzone_entrypoint_5`; 4b's name).
-    fn environment_zone_at(&mut self, position: &Vec3, previous: u8) -> u8;
-
-    /// The flag of a zone in the frame's zone set (`func_800BEC1C` with
-    /// `_glzone_entrypoint_4`).
-    fn environment_zone_flag(&mut self, zone: u8) -> u8;
-
-    /// The map's light state, as the word the original hands out
-    /// (`func_800BF8E4`). Step R-D, `g2/spawn_respawn.md` §5.4.
-    fn map_light_state(&mut self) -> i32;
-
-    /// The map's far distance (`func_800D2F20`; 4b interface plan row 8: it
-    /// is `world::scene`'s, `g1/animation.md` called it
-    /// `SpatialWorld::far_distance`). Step R-D.
-    fn far_distance(&mut self) -> i32;
-
-    /// Makes the scene's seven draw lists (`func_800EB70C`). Step R-D,
-    /// `g2/spawn_respawn.md` §5.4.
-    fn init_draw_lists(&mut self);
-
-    /// Frees the scene's draw lists (`func_800EB750`). Step R-D,
-    /// `g2/spawn_respawn.md` §5.4.
-    fn free_draw_lists(&mut self);
-
-    /// Empties the seven draw lists (`func_800EB800`). Step R-D,
-    /// `g3/damage_targets.md` §0.2.
-    fn clear_draw_lists(&mut self);
-
-    /// Sorts a prop into a draw list by its distance to a reference point,
-    /// in whole units (`func_800EB3D0`; the layer is the marker's draw
-    /// layer, `g3/damage_targets.md` Q-g3-1). Step R-D.
-    fn add_to_draw_list(&mut self, prop: CubePropRef, layer: DrawLayer, reference: &ShortVec3);
-}
-
-/// Up-calls into `subsystems::cutscene`.
-pub trait CutsceneWorld {
-    /// Whether a cutscene runs (the progress flag of the cutscene storage).
-    /// The original's `func_800DB9B0`.
-    fn in_cutscene(&mut self) -> bool;
-
-    /// Whether a cutscene is playing (`_glcutDll_entrypoint_1`).
-    fn cutscene_playing(&mut self) -> bool;
-
-    /// The id of the cutscene that is playing (`_glcutDll_entrypoint_18`).
-    fn cutscene_id(&mut self) -> i32;
-
-    /// Whether the cutscene of an id runs (`_glcutDll_entrypoint_19`).
-    fn cutscene_runs(&mut self, cutscene: i32) -> bool;
-
-    /// Whether the ending cutscene runs (`_glcutDll_entrypoint_20`).
-    fn ending_cutscene_runs(&mut self) -> bool;
-
-    /// The map the cutscene plays in (`_glcutDll_entrypoint_8`; 4b's
-    /// `cutscene_map() -> MapId`, row 5). Step R-D,
-    /// `g2/autospawn_snapshot.md` §5.3 (a neighbour of K1-c3's
-    /// declarations for the auto-spawn rules).
-    fn cutscene_map(&mut self) -> MapId;
-}
-
-/// Up-calls into `subsystems::camera` and the view of `bt_render::camera`.
-pub trait CameraWorld {
-    /// Where the camera is. The original's `func_800E3980`.
-    fn camera_position(&mut self) -> Vec3;
-
-    /// Gives a camera a fixed place (`_ncfixposrot_entrypoint_8`; 4b's F29,
-    /// the camera as a [`CameraRef`], row 7). Step R-D,
-    /// `g3/navigation.md` C34.
-    fn fix_camera(&mut self, camera: Option<CameraRef>, place: i32);
-
-    /// Puts a player's camera behind the player at once
-    /// (`_plcamera_entrypoint_8`; 4b's F29). Step R-D, `g3/navigation.md`.
-    fn snap_player_camera(&mut self, player: PlayerSlot);
-}
-
-/// Up-calls into `bt_render::camera`'s view: the view the frame draws or
-/// updates now (4b's F30, `ViewWorld`, R-lower form 2, Q-4b-3). Its third
-/// method, `camera_position` (`func_800E3980`), is still
-/// [`CameraWorld`]'s as stage F committed it; 4b moves it here.
-///
-/// A new trait of step R-D; the owner is 4b's group 3.
-pub trait ViewWorld {
-    /// The camera's position in whole units on the grid (`func_800E3A30`).
-    /// `g3/damage_targets.md` C26.
-    fn camera_grid_position(&mut self) -> ShortVec3;
-
-    /// The camera's yaw (`func_800E3A80`). `g3/talk_control.md` C20, C23.
-    fn camera_yaw(&mut self) -> f32;
-}
-
-/// Up-calls into `world::mesh_fx`.
-pub trait MeshFxWorld {
-    /// Makes the pool of mesh effects. The original's `func_80105C20`.
-    fn init_mesh_fx(&mut self);
-
-    /// Frees the pool of mesh effects. The original's `func_80105C48`.
-    fn free_mesh_fx(&mut self);
-
-    /// Runs the actor's mesh effect for a frame. The original's
-    /// `func_801061D8`.
-    fn update_mesh_fx(&mut self, actor: ActorIndex);
-
-    /// Makes the actor's mesh effect (`func_80105DFC`).
-    fn acquire_mesh_fx(&mut self, actor: ActorIndex);
-
-    /// Releases the actor's mesh effect (`func_80106138`).
-    fn release_mesh_fx(&mut self, actor: ActorIndex);
-}
-
-/// Up-calls into `subsystems::paths`.
-pub trait PathWorld {
-    /// Makes the pool of path followers. The original's `func_80105410`.
-    fn init_path_followers(&mut self);
-
-    /// Frees the pool of path followers. The original's `func_80105438`.
-    fn free_path_followers(&mut self);
-
-    /// The focus entry (1 to 7, 0 for none) of the actor's path follower:
-    /// the original's `func_80105494`, which hands out the follower, and
-    /// bits 8 to 6 of the follower's word at +0x24, which the caller reads.
-    fn path_focus(&mut self, actor: ActorIndex) -> u32;
-
-    /// Releases a focus entry of the path registry. The original's
-    /// `func_800D8808`.
-    fn release_path_focus(&mut self, focus: u32);
-
-    /// Releases the actor's path follower. The original's `func_80105634`.
-    fn release_path_follower(&mut self, actor: ActorIndex);
-
-    /// Finds the path from one point to another (`_glsplinefind_entrypoint_4`);
-    /// the path's index, -1 for none (a `PathId` of 4b's `subsystems::paths`,
-    /// T25, once it exists).
-    fn find_path_through(&mut self, from: &IntVec3, to: &IntVec3) -> i32;
-
-    /// Finds the path through a point (`_glsplinefind_entrypoint_2`).
-    fn find_path_at(&mut self, position: &IntVec3) -> i32;
-
-    /// Makes a path follower for an actor of the array (`func_8010556C`).
-    fn acquire_path_follower(&mut self, actor: ActorIndex);
-
-    /// The two stores of `func_80108DC0` into the actor's new follower: the
-    /// path and the parameter along it (no call in the original).
-    fn set_follower_path(&mut self, actor: ActorIndex, path: i32, parameter: f32);
-
-    /// The parameter of a point along a path (`func_800D7520`, then
-    /// `func_800C82CC` on its result).
-    fn path_parameter(&mut self, path: i32, point: &Vec3) -> f32;
-
-    /// The state of the actor's path follower as the snapshot keeps it
-    /// (`func_80105494` and the copy of the follower's 0x48 bytes).
-    fn path_follower_state(&mut self, actor: ActorIndex) -> PathFollowerState;
-
-    /// Makes a path follower for a staged actor and copies the saved state
-    /// into it (`func_8010556C`).
-    fn restore_path_follower(&mut self, staged: &mut Actor, state: &PathFollowerState);
-
-    /// Moves an actor along its path (`func_80105834`; 4b's `follow_path`,
-    /// F27): the shadow kind's alternative update. Step R-D,
-    /// `g1/animation.md` §5.1, `g1/presentation.md` F8.
-    fn follow_path(&mut self, actor: ActorIndex);
-}
-
-/// The framework's own functions that wave 4a ports after stage F (Q-F6 of
-/// the stage F record). Each method stands for one function of the
-/// framework's other units, named in its documentation; when that function
-/// is ported, the method goes, its call sites call the port, and the
-/// specifications of stage F run it under `allow` instead of the stub.
-/// Step K1-B switched `update_animation`, `release_animation`, `kind_has`,
-/// `release_resources`, `release_floor_record` and `actor_model` to their
-/// ports (K0 had switched `sync_marker`, `release_floor` and
-/// `release_respawn`); step animation-B switched `init_animations`,
-/// `free_animations`, `free_shared_animations`, `reset_shared_animations` and
-/// `update_shared_animations`; step bridge-B2 switched `init_floors`, `free_floors`,
-/// `update_floor_tint`, `stop_loop_sound` and `draw_actor` (not `update_shadow`:
-/// its placement chain needed a world the manager's oracle did not have, see
-/// bridge-B6 below); step bridge-B3 switched `model_cached`, `auto_spawn` and the two accessors
-/// `cube_prop` and `cube_prop_mut` (the cube prop array's reads and writes are [`CubeProps::prop`](super::props::CubeProps::prop),
-/// `set_prop` and `update_prop` on the framework's `props`); step bridge-B5
-/// switched `new_cube_prop` and `remove_cube_prop`
-/// ([`new_marker_prop`](super::props::storage::new_marker_prop) and
-/// [`remove_prop`](super::props::storage::remove_prop)). Step
-/// bridge-B4 switched `init_respawns`, `free_respawns` and `init_respawn_delay`
-/// ([`RespawnRecords::init`](super::respawn::RespawnRecords::init), `free` and
-/// [`init_respawn_delay_factor`](super::respawn::init_respawn_delay_factor)); step
-/// bridge-B4-b switched `update_respawn` and `update_fade`
-/// ([`update_respawn`](super::respawn::update_respawn) and
-/// [`update_fade`](super::kit::fade::update_fade), called by the manager's
-/// update); step bridge-B6 switched `update_shadow`
-/// ([`update_shadow`](super::body::update_shadow), called by the manager's
-/// update). Only `update_bounce` is left (its original is not ported in 4a).
-pub trait PendingFramework {
-    /// Runs the actor's bounce. The original's `_chbounce_entrypoint_8`.
-    fn update_bounce(&mut self, actor: ActorIndex);
-}
-
 /// An asset of the cache, as `bt_assets::cache` hands it out (the
 /// original's pointer to the asset's data). The framework only passes it
 /// back to the asset services.
@@ -553,6 +391,28 @@ pub struct ModelSectionRef(pub u32);
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct BoneOverridesRef(pub u32);
 
+/// A set of mesh groups of `bt_render::model::mesh_groups` (the original's
+/// pointer): the key of a model's mesh effects. Provisional as
+/// [`VertexBufferRef`] (wave 4b's step K0-D; `g1/scene_map.md`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct MeshGroupsRef(pub u32);
+
+/// A grid of the map's point lights over a layer, of
+/// `bt_render::lighting::map_point_lights` (the original's pointer).
+/// Provisional as [`VertexBufferRef`] (wave 4b's step K0-D).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct PointLightGridRef(pub u32);
+
+/// A model's texture block as the draw settings take it (the original's
+/// pointer). Provisional as [`VertexBufferRef`] (wave 4b's step K0-D).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct TextureBlockRef(pub u32);
+
+/// A zone set of `bt_render::model::zones` (the original's pointer).
+/// Provisional as [`VertexBufferRef`] (wave 4b's step K0-D).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct ZoneSetRef(pub u32);
+
 /// A sound script: ROM content (R-1.10), a place in the table of the sound
 /// data the world loads at run time (O14). The interface plan's `SoundDesc`
 /// is this type.
@@ -572,213 +432,14 @@ pub enum RecolourSource<'a> {
     Colours(&'a [u32; 512]),
 }
 
-/// A cube of the grid, as `world::spatial` (4b) hands it out. The framework
-/// only passes it back to `world::spatial`; 4b gives it its form (the
-/// original passes a pointer to the cube).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub struct CubeRef(pub u32);
-
 /// What a pool function of the props is about to do to a cube's range of
-/// props: [`SpatialWorld::prop_range_change`] tells the world.
+/// props: [`GridWorld::prop_range_change`] tells the world.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PropChange {
     /// A prop is pushed onto the range ([`new_marker_prop`](super::props::storage::new_marker_prop)).
     Push,
     /// The prop is taken out of the range ([`remove_prop`](super::props::storage::remove_prop)).
     Take(CubePropRef),
-}
-
-/// Up-calls into `world::spatial`: the cube grid.
-pub trait SpatialWorld {
-    /// The id of a cube. The original's `func_800BD948`.
-    fn cube_id(&mut self, cube: CubeRef) -> i32;
-
-    /// The cube of an id. The original's `func_800BDB9C`.
-    fn cube_by_id(&mut self, id: i32) -> CubeRef;
-
-    /// The cube a position lies in. The original's `func_800BDBC4`.
-    fn cube_at(&mut self, position: &IntVec3) -> CubeRef;
-
-    /// The id of the cube a position lies in. The original's
-    /// `func_800BD97C`.
-    fn cube_id_at(&mut self, position: &IntVec3) -> i32;
-
-    /// The cube that holds the markers kept out of the grid. The
-    /// original's `func_800BDC44`.
-    fn outside_cube(&mut self) -> CubeRef;
-
-    /// The segment against the map's sections and layers; on a hit `to` is
-    /// the hit point and `normal` the unit normal (`func_800BEF00`; 4b's
-    /// name and types, `skip` is the mask of triangle flags the query
-    /// ignores: the actors pass their collision filter).
-    fn map_segment_hit(
-        &mut self,
-        from: &Vec3,
-        to: &mut Vec3,
-        normal: &mut Vec3,
-        skip: SurfaceFlags,
-    ) -> Option<TriangleHit>;
-
-    /// The volume of a territory group that holds a point, trying one volume
-    /// first; -1 for none (`func_800CC338`; 4b's name).
-    fn territory_volume_at(&mut self, position: &Vec3, group: i32, first_try: i32) -> i32;
-
-    /// The first territory group with a volume that holds a point; -1 for
-    /// none (`func_800CBC3C`).
-    fn territory_group_at(&mut self, position: &Vec3) -> i32;
-
-    /// The three vertices of the triangle the last query hit
-    /// (`func_800AAD28`).
-    fn last_hit_vertices(&mut self) -> [Vec3; 3];
-
-    /// The three vertex colours of that triangle, each float converted to a
-    /// byte (`func_800AAAE0`).
-    fn last_hit_colours(&mut self) -> [[u8; 4]; 3];
-
-    /// The cubes with props among the 27 around a position (`func_800BE3F8`).
-    fn cubes_around(&mut self, position: &Vec3) -> Vec<CubeRef>;
-
-    /// As [`cubes_around`](Self::cubes_around), then the outside cube if it
-    /// has props (`func_800BE444`).
-    fn cubes_around_and_outside(&mut self, position: &Vec3) -> Vec<CubeRef>;
-
-    /// The range of a cube's node props (the cube's first two halfwords).
-    fn node_range(&self, cube: CubeRef) -> PropRange;
-
-    /// The range of a cube's node props, to change.
-    fn node_range_mut(&mut self, cube: CubeRef) -> &mut PropRange;
-
-    /// The range of a cube's props (the cube's last two halfwords).
-    fn prop_range(&self, cube: CubeRef) -> PropRange;
-
-    /// The range of a cube's props, to change.
-    fn prop_range_mut(&mut self, cube: CubeRef) -> &mut PropRange;
-
-    /// Tells the world what the pool function that runs next does to the
-    /// range of a cube's props. [`new_marker_prop`](super::props::storage::new_marker_prop)
-    /// and [`remove_prop`](super::props::storage::remove_prop) call it first,
-    /// before they read the range ([`prop_range`](Self::prop_range)) and
-    /// write it back ([`prop_range_mut`](Self::prop_range_mut)); the
-    /// original has no such call. A world that only keeps the ranges ignores
-    /// it (the default): it is the seam at which the oracle's adapters
-    /// answer the push and the removal from the stubs of `func_800E99E0` and
-    /// `func_800E9AC0` (bridge-B5, D-4a-11).
-    fn prop_range_change(&mut self, _cube: CubeRef, _change: PropChange) {}
-
-    /// The count of a cube's plain node props (`func_800BE5C4`; the grid's
-    /// own byte for the outside cube).
-    fn plain_node_count_mut(&mut self, cube: CubeRef) -> &mut u8;
-
-    /// The node prop with a placement number (`_gccubesearch_entrypoint_17`
-    /// without a cube output).
-    fn node_by_placement(&mut self, placement: u32) -> Option<NodePropRef>;
-
-    /// The node prop with a placement number and its cube
-    /// (`_gccubesearch_entrypoint_17` with the output).
-    fn node_and_cube_by_placement(&mut self, placement: u32) -> Option<(NodePropRef, CubeRef)>;
-
-    /// The node props with an id over all cubes, at most `limit`
-    /// (`_gccubesearch_entrypoint_9`; 4b interface plan row 14, §15: the
-    /// search hands out places in the node array, the caller reads the node
-    /// through `CubeProps::node`). Step R-D, `g2/spawn_respawn.md` §5.4,
-    /// `g3/search_links.md`.
-    fn props_with_id(&mut self, id: i32, limit: usize) -> Vec<NodePropRef>;
-
-    /// As [`props_with_id`](Self::props_with_id), for a list of ids
-    /// (`_gccubesearch_entrypoint_7`). Step R-D, `g3/search_links.md`.
-    fn props_with_ids(&mut self, ids: &[i32], limit: usize) -> Vec<NodePropRef>;
-
-    /// The first node prop with an id, near a point first if one is given
-    /// (`_gccubesearch_entrypoint_14`). Step R-D, `g3/search_links.md`.
-    fn first_prop_with_id(&mut self, id: i32, near: Option<&IntVec3>) -> Option<NodePropRef>;
-
-    /// The nearest prop of a kind within a radius of a position, with its
-    /// cube (`_gccubesearch_entrypoint_16`; §15: entry 16 is the
-    /// nearest-prop query, which `g2/props.md` called `props_near`; 4b's
-    /// group plan gives it a richer search type that 4b's porter adapts).
-    /// Step R-D, `g2/props.md`, `g2/spawn_respawn.md` §5.4.
-    fn nearest_prop(
-        &mut self,
-        position: &IntVec3,
-        kind: i32,
-        radius: i32,
-    ) -> Option<(CubeRef, CubePropRef)>;
-
-    /// The number of territory groups (`func_800CC5E8`). Step R-D,
-    /// `g3/navigation.md`.
-    fn territory_group_count(&mut self) -> i32;
-
-    /// The number of volumes of a territory group (`func_800CC5F4`). Step
-    /// R-D, `g3/navigation.md`.
-    fn territory_volume_count(&mut self, group: i32) -> u32;
-
-    /// The number of blockers of a territory group (`func_800CC61C`). Step
-    /// R-D, `g3/navigation.md`.
-    fn territory_blocker_count(&mut self, group: i32) -> u8;
-
-    /// A volume of a territory group (`func_800CC63C`; the planners'
-    /// `TerritoryVolume` is 4b's [`ZoneVolume`], row 13). Step R-D,
-    /// `g3/navigation.md`.
-    fn territory_volume(&mut self, group: i32, volume: i32) -> ZoneVolume;
-
-    /// A blocker of a territory group (`func_800CC684`). Step R-D,
-    /// `g3/navigation.md`.
-    fn territory_blocker(&mut self, group: i32, blocker: i32) -> ZoneVolume;
-
-    /// Whether a volume asks for the wall probe (`func_800CC6CC`). Step R-D,
-    /// `g3/navigation.md`.
-    fn territory_volume_has_walls(&mut self, group: i32, volume: i32) -> bool;
-
-    /// Whether a map section holds this frame's point; -1 always does
-    /// (`_gcmapsects_entrypoint_5`; 4b's `section_holds_point`, P2-34, which
-    /// replaced `section_loaded`). Step R-D, `g3/search_links.md` (`kit::
-    /// section`).
-    fn section_holds_point(&mut self, section: i32) -> bool;
-
-    /// The map section whose box holds a point; -1 for none
-    /// (`_gcmapsects_entrypoint_4`). Step R-D, `g3/search_links.md`.
-    fn section_at(&mut self, position: &Vec3) -> i32;
-
-    /// The cast against one section's models (`func_800BF704` and
-    /// `_gcmapsects_entrypoint_25`; 4b's `section_segment_hit`, row 15: the
-    /// first call only fetches the object the second works on). On a hit
-    /// `to` is the hit point and `normal` the normal. Step R-D,
-    /// `g3/search_links.md`.
-    fn section_segment_hit(
-        &mut self,
-        section: i32,
-        from: &Vec3,
-        to: &mut Vec3,
-        normal: &mut Vec3,
-        skip: SurfaceFlags,
-    ) -> Option<TriangleHit>;
-
-    /// Makes the zone bounds (`func_800CB9B4`). Step R-D,
-    /// `g2/spawn_respawn.md` §5.4.
-    fn init_zone_bounds(&mut self);
-
-    /// Frees the zone bounds (`func_800CB9D8`). Step R-D,
-    /// `g2/spawn_respawn.md` §5.4.
-    fn free_zone_bounds(&mut self);
-
-    /// Registers the zones of the cubes (`func_800BDD00`). Step R-D,
-    /// `g2/spawn_respawn.md` §5.4.
-    fn register_cube_zones(&mut self);
-
-    /// Spawns the actors the map's nodes place (`func_800BDCB8`). Step R-D,
-    /// `g2/spawn_respawn.md` §5.4.
-    fn spawn_placed_actors(&mut self);
-
-    /// Finishes the cubes' set-up (`func_800BDCDC`). Step R-D,
-    /// `g2/spawn_respawn.md` §5.4.
-    fn finish_cube_setup(&mut self);
-}
-
-/// Up-calls into `world::triggers`.
-pub trait TriggerWorld {
-    /// Lets a marker that has moved set off the triggers it touches. The
-    /// original's `func_800CDFD0`.
-    fn touch_triggers(&mut self, marker: MarkerId);
 }
 
 /// The registries of `bt_game` that hold hooks of markers (R-kinds; a look-up
@@ -821,83 +482,6 @@ pub trait DeferredWorld: ActorWorld {
     /// The queue, to change.
     #[doc(alias = "func_800A5D60")]
     fn deferred_mut(&mut self) -> &mut DeferredCalls<Self>;
-}
-
-/// Up-calls into `world::manager` (4b's `ManagerWorld`; 4b's names, INTERFACE
-/// of 4b §5.2.3 rows 2 to 5).
-pub trait ManagerWorld {
-    /// The map of the world's block (`func_800EA05C`).
-    fn current_map(&mut self) -> MapId;
-
-    /// Whether the current map's record has the options (the map table's
-    /// test; `func_800EA068` with `_gcsectionDll_entrypoint_3`).
-    fn map_has(&mut self, options: MapOptions) -> bool;
-
-    /// The world's state (`func_800EA09C`).
-    fn world_state(&mut self) -> WorldState;
-
-    /// The level (`D_8012762C`).
-    fn current_level(&mut self) -> LevelId;
-
-    /// A map's record in the map table (`_gcsectionDll_entrypoint_2` and
-    /// `_4`).
-    fn map_record(&mut self, map: MapId) -> Option<MapRecordRef>;
-
-    /// A map's level.
-    fn map_level(&mut self, map: MapId) -> LevelId;
-
-    /// Whether the current level has the features of `mask`: the level's
-    /// feature word masked (`_gclevel_entrypoint_4`; 4b interface plan F39's
-    /// `level_feature`).
-    fn level_feature(&mut self, mask: i32) -> i32;
-
-    /// Whether the current map has a lens flare (`_chlensflare_entrypoint_0`;
-    /// `autospawn_snapshot.md` §5.3 puts it on the scene's trait, here it
-    /// sits with the map's other queries).
-    fn map_has_lens_flare(&mut self) -> bool;
-
-    /// Restores the state the map stored for itself
-    /// (`_cosectionstor_entrypoint_4`; 4b's `restore_map_state(MapId)`, row
-    /// 5). Step R-D, `g2/spawn_respawn.md` §5.4 (C45).
-    fn restore_map_state(&mut self, map: MapId);
-}
-
-/// Up-calls into `subsystems::collision`.
-pub trait CollisionWorld {
-    /// A segment against the geometry of the map's collision providers; on
-    /// a hit `to` is the hit point and `normal` the normal
-    /// (`func_800C6A7C`; 4b's name and types).
-    fn segment_hit(
-        &mut self,
-        from: &Vec3,
-        to: &mut Vec3,
-        normal: &mut Vec3,
-        skip: SurfaceFlags,
-    ) -> Option<TriangleHit>;
-
-    /// The height of the floor between two heights around a position, if
-    /// there is one (`func_800C696C`; 4b's form, row 11: no stop point
-    /// between the two results). Step R-D, `g1/rotation_flags_floor.md`
-    /// C45.
-    fn floor_height_between(
-        &mut self,
-        position: &Vec3,
-        above: f32,
-        below: f32,
-        skip: SurfaceFlags,
-    ) -> Option<f32>;
-
-    /// A sphere against the hit volumes of a posed model; on a hit `normal`
-    /// is the up vector (`func_800B1F8C`; 4b's form, row 22). The word the
-    /// collision answers. Step R-D, `g3/search_links.md`.
-    fn sphere_hits_model(
-        &mut self,
-        model: &PosedModel<'_>,
-        centre: &Vec3,
-        radius: f32,
-        normal: &mut Vec3,
-        mask: u32,
-    ) -> i32;
 }
 
 /// Up-calls into `actors::player` (4c: `api`, `party`, `state_machine`,
@@ -1063,71 +647,30 @@ pub trait PlayerWorld {
     /// Frees the taxi pack's state (`_subaddietaxi_entrypoint_3`). Step R-D,
     /// `g2/spawn_respawn.md` §5.4 (C48).
     fn free_taxi_pack(&mut self);
-}
 
-/// Up-calls into `subsystems::progress`.
-pub trait ProgressWorld {
-    /// Whether a game flag is set (`func_800DA298`; false outside the six
-    /// blocks).
-    fn progress_flag(&mut self, flag: GameFlag) -> bool;
+    /// Whether a roster slot is in use (`func_800F6BE4`; 4b's F38).
+    fn slot_in_use(&mut self, slot: PlayerSlot) -> bool;
 
-    /// Sets a game flag (`func_800DA544`).
-    fn set_progress_flag(&mut self, flag: GameFlag);
+    /// A player's position, asked with the player's own object
+    /// (`func_8009C128`; 4b's F38: the same position as
+    /// [`player_position_of`](PlayerWorld::player_position_of), 4b §3.3).
+    fn player_own_position(&mut self, slot: PlayerSlot) -> Vec3;
 
-    /// Clears a game flag (`func_800DA524`).
-    fn clear_progress_flag(&mut self, flag: GameFlag);
-}
+    /// Interrupts a player's state with an interrupt code (`func_800F7B9C`;
+    /// 4b's F38; 4c names the code `InterruptId` and gives the result).
+    fn interrupt_player(&mut self, slot: PlayerSlot, interrupt: u32);
 
-/// Up-calls into `subsystems::physics`.
-pub trait PhysicsWorld {
-    /// Makes a surface attachment (`func_800D88F8`).
-    fn acquire_surface_attachment(&mut self) -> Option<SurfaceAttachmentId>;
+    /// The party's mode, the byte as it is (`func_800F8B88`; 4b's F38; 4c
+    /// calls it `PartyWorld::party_mode` with a `PartyMode`).
+    fn party_mode(&mut self) -> u8;
 
-    /// Releases a surface attachment (`func_800D8954`).
-    fn release_surface_attachment(&mut self, attachment: SurfaceAttachmentId);
+    /// Whether a character of the party is parked (`func_800F8DA8`; 4b's
+    /// F38).
+    fn character_is_parked(&mut self, character: i32) -> bool;
 
-    /// Sets the bounce's spawn angle (`_chbounce_entrypoint_2`; P2-09).
-    fn set_bounce_angle(&mut self, angle: f32);
-
-    /// Whether the bounce is flying and younger than 1.2 seconds
-    /// (`_chbounce_entrypoint_10`).
-    fn bounce_is_fresh(&mut self) -> bool;
-
-    /// Spawns an actor through the bounce (`_chbounce_entrypoint_6`).
-    fn spawn_with_bounce(&mut self, actor_id: ActorId, position: &Vec3);
-
-    /// Slides a point that entered a circle back out along its move
-    /// (`func_8010BFA4`). Step R-D, `g3/navigation.md`.
-    fn slide_out_of_circle(
-        &mut self,
-        position: &mut Vec3,
-        previous: &Vec3,
-        centre: &Vec3,
-        radius: f32,
-    ) -> bool;
-
-    /// Makes the carry state, which is empty (`func_800EA390`: the original
-    /// calls an empty function, so the log has it; 4b's `init_carry`, row
-    /// 20). Step R-D, `g2/props.md` C60.
-    fn init_carry(&mut self);
-
-    /// Frees the carry state, which is empty (`func_800EA398`; 4b's
-    /// `free_carry`, row 20). Step R-D, `g2/props.md`.
-    fn free_carry(&mut self);
-
-    /// Clears the eight carry slots (`func_800EA370`, which only calls
-    /// `func_800EA3A0`: 4b merges the two into `clear_carry_slots`, the
-    /// props' reset and forget `g2/props.md` C60 and C61 call it). Step R-D.
-    fn clear_carry_slots(&mut self);
-
-    /// Records, for each carry slot with a carrier, the player's transform
-    /// relative to the carrier (`func_800EA45C`). Step R-D, `g2/props.md`
-    /// C63.
-    fn record_carried_players(&mut self);
-
-    /// Moves the carried players with their carriers (`func_800EA51C`). Step
-    /// R-D, `g2/props.md` C63.
-    fn move_carried_players(&mut self);
+    /// A player's transformation (`func_800A3274`, without C; 4b's F38: the
+    /// group that first calls it confirms it from the assembly).
+    fn player_transformation(&mut self, slot: PlayerSlot) -> i32;
 }
 
 /// Up-calls into `collectibles`.
@@ -1152,16 +695,6 @@ pub trait CollectiblesWorld {
     /// Adds to a counter (`func_800D175C`). Step R-D, `g3/talk_control.md`
     /// C19.
     fn add_to_counter(&mut self, counter: i32, amount: i32);
-}
-
-/// Up-calls into `subsystems::ui`.
-pub trait UiWorld {
-    /// Whether the intro text has been seen (`_gcintrotext_entrypoint_1`,
-    /// `_chintrotext_entrypoint_2`).
-    fn intro_text_seen(&mut self) -> bool;
-
-    /// Spawns the intro text; whether it did.
-    fn spawn_intro_text(&mut self, always: bool) -> bool;
 }
 
 /// Up-calls into `subsystems::minigame`.

@@ -12,7 +12,7 @@
 //! ([`model_of`]; `func_80103938`, the release of the floor record, is
 //! [`release_floor`]). The rest of the unit (step R-model-draw) ports
 //! `func_80103AC0` ([`model_cached`]); step bridge-B3 of wave 4a switched the
-//! actor manager's call (it asked the bridge's `PendingFramework::model_cached`
+//! actor manager's call (it asked the bridge's `PhysicsWorld::model_cached`
 //! before; D-4a-5).
 //!
 //! - **\[E\]** The model id of the marker has two values for "no model", 0 and

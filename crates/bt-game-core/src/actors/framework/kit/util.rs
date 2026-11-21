@@ -62,8 +62,7 @@ use crate::actors::framework::body::sync_marker_rotation;
 use crate::actors::framework::kind::actor_info;
 use crate::actors::framework::markers::{MarkerId, prop_flag, replace_prop_flag, set_collidable};
 use crate::actors::framework::world::{
-    ActorWorld, EngineWorld, PendingFramework, PlayerWorld, ProgressWorld, SpatialWorld,
-    TriggerWorld,
+    ActorWorld, EngineWorld, PhysicsWorld, PlayerWorld, ProgressWorld, SpatialWorld, TriggerWorld,
 };
 use crate::actors::player::PlayerSlot;
 use crate::subsystems::progress::GameFlag;
@@ -141,7 +140,7 @@ impl GroundRect {
 #[doc(alias = "subaddieDll_entrypoint_0")]
 pub fn leave_cube_grid<W>(world: &mut W, actor: ActorIndex)
 where
-    W: ActorWorld + PendingFramework + SpatialWorld + TriggerWorld + EngineWorld,
+    W: ActorWorld + PhysicsWorld + SpatialWorld + TriggerWorld + EngineWorld,
 {
     let marker = world
         .actors()
@@ -450,29 +449,23 @@ mod tests {
         };
     }
 
-    impl SpatialWorld for Territory {
-        unreached_spatial_extras!("the territory test of kit::util");
-        fn territory_group_at(&mut self, _: &Vec3) -> i32 {
-            self.log.push("group".to_string());
-            self.group
-        }
-        fn territory_volume_at(&mut self, _: &Vec3, group: i32, first_try: i32) -> i32 {
-            self.log.push(format!("volume {group} {first_try}"));
-            self.volume
-        }
+    impl crate::actors::framework::world::GridWorld for Territory {
+        k0d_prop_range_change_unreached!("the K0-D additions");
+        k0d_grid_world_stubs!("the K0-D additions");
+
+        unreached_spatial_extras_grid!("the territory test of kit::util");
+
         unreached! {
             fn node_range(&self, cube: CubeRef) -> PropRange;
             fn prop_range(&self, cube: CubeRef) -> PropRange;
         }
+
         unreached! {
             fn cube_id(&mut self, cube: CubeRef) -> i32;
             fn cube_by_id(&mut self, id: i32) -> CubeRef;
             fn cube_at(&mut self, position: &IntVec3) -> CubeRef;
             fn cube_id_at(&mut self, position: &IntVec3) -> i32;
             fn outside_cube(&mut self) -> CubeRef;
-            fn map_segment_hit(&mut self, from: &Vec3, to: &mut Vec3, normal: &mut Vec3, skip: SurfaceFlags) -> Option<TriangleHit>;
-            fn last_hit_vertices(&mut self) -> [Vec3; 3];
-            fn last_hit_colours(&mut self) -> [[u8; 4]; 3];
             fn cubes_around(&mut self, position: &Vec3) -> Vec<CubeRef>;
             fn cubes_around_and_outside(&mut self, position: &Vec3) -> Vec<CubeRef>;
             fn node_range_mut(&mut self, cube: CubeRef) -> &mut PropRange;
@@ -480,6 +473,34 @@ mod tests {
             fn plain_node_count_mut(&mut self, cube: CubeRef) -> &mut u8;
             fn node_by_placement(&mut self, placement: u32) -> Option<NodePropRef>;
             fn node_and_cube_by_placement(&mut self, placement: u32) -> Option<(NodePropRef, CubeRef)>;
+        }
+    }
+
+    impl crate::actors::framework::world::GeometryWorld for Territory {
+        k0d_geometry_world_stubs!("the K0-D additions");
+
+        unreached_spatial_extras_geo!("the territory test of kit::util");
+
+        unreached! {
+            fn map_segment_hit(&mut self, from: &Vec3, to: &mut Vec3, normal: &mut Vec3, skip: SurfaceFlags) -> Option<TriangleHit>;
+            fn last_hit_vertices(&mut self) -> [Vec3; 3];
+            fn last_hit_colours(&mut self) -> [[u8; 4]; 3];
+        }
+    }
+
+    impl crate::actors::framework::world::ZoneWorld for Territory {
+        k0d_zone_world_stubs!("the K0-D additions");
+
+        unreached_spatial_extras_zone!("the territory test of kit::util");
+
+        fn territory_group_at(&mut self, _: &Vec3) -> i32 {
+            self.log.push("group".to_string());
+            self.group
+        }
+
+        fn territory_volume_at(&mut self, _: &Vec3, group: i32, first_try: i32) -> i32 {
+            self.log.push(format!("volume {group} {first_try}"));
+            self.volume
         }
     }
 
@@ -607,32 +628,23 @@ mod tests {
         }
     }
 
-    impl SpatialWorld for Scene {
-        fn territory_group_at(&mut self, _: &Vec3) -> i32 {
-            unreachable!("the util test asks no group")
-        }
-        fn territory_volume_at(&mut self, position: &Vec3, group: i32, first_try: i32) -> i32 {
-            self.log.push(format!(
-                "volume ({}, {}, {}) {group} {first_try}",
-                position.x, position.y, position.z
-            ));
-            self.volume
-        }
+    impl crate::actors::framework::world::GridWorld for Scene {
+        k0d_prop_range_change_unreached!("the K0-D additions");
+        k0d_grid_world_stubs!("the K0-D additions");
+
         fn props_with_ids(&mut self, ids: &[i32], limit: usize) -> Vec<NodePropRef> {
             self.log.push(format!("props {ids:?} {limit}"));
             (1..=self.nodes_found.min(limit))
                 .map(|n| NodePropRef(n as u16))
                 .collect()
         }
+
         never_reached! {
             fn cube_id(&mut self, cube: CubeRef) -> i32;
             fn cube_by_id(&mut self, id: i32) -> CubeRef;
             fn cube_at(&mut self, position: &IntVec3) -> CubeRef;
             fn cube_id_at(&mut self, position: &IntVec3) -> i32;
             fn outside_cube(&mut self) -> CubeRef;
-            fn map_segment_hit(&mut self, from: &Vec3, to: &mut Vec3, normal: &mut Vec3, skip: SurfaceFlags) -> Option<TriangleHit>;
-            fn last_hit_vertices(&mut self) -> [Vec3; 3];
-            fn last_hit_colours(&mut self) -> [[u8; 4]; 3];
             fn cubes_around(&mut self, position: &Vec3) -> Vec<CubeRef>;
             fn cubes_around_and_outside(&mut self, position: &Vec3) -> Vec<CubeRef>;
             fn node_range(&self, cube: CubeRef) -> PropRange;
@@ -645,24 +657,80 @@ mod tests {
             fn props_with_id(&mut self, id: i32, limit: usize) -> Vec<NodePropRef>;
             fn first_prop_with_id(&mut self, id: i32, near: Option<&IntVec3>) -> Option<NodePropRef>;
             fn nearest_prop(&mut self, position: &IntVec3, kind: i32, radius: i32) -> Option<(CubeRef, CubePropRef)>;
-            fn territory_group_count(&mut self) -> i32;
-            fn territory_volume_count(&mut self, group: i32) -> u32;
-            fn territory_blocker_count(&mut self, group: i32) -> u8;
-            fn territory_volume(&mut self, group: i32, volume: i32) -> ZoneVolume;
-            fn territory_blocker(&mut self, group: i32, blocker: i32) -> ZoneVolume;
-            fn territory_volume_has_walls(&mut self, group: i32, volume: i32) -> bool;
-            fn section_holds_point(&mut self, section: i32) -> bool;
-            fn section_at(&mut self, position: &Vec3) -> i32;
-            fn section_segment_hit(&mut self, section: i32, from: &Vec3, to: &mut Vec3, normal: &mut Vec3, skip: SurfaceFlags) -> Option<TriangleHit>;
-            fn init_zone_bounds(&mut self);
-            fn free_zone_bounds(&mut self);
             fn register_cube_zones(&mut self);
             fn spawn_placed_actors(&mut self);
             fn finish_cube_setup(&mut self);
         }
     }
 
+    impl crate::actors::framework::world::GeometryWorld for Scene {
+        k0d_geometry_world_stubs!("the K0-D additions");
+
+        never_reached! {
+            fn map_segment_hit(&mut self, from: &Vec3, to: &mut Vec3, normal: &mut Vec3, skip: SurfaceFlags) -> Option<TriangleHit>;
+            fn last_hit_vertices(&mut self) -> [Vec3; 3];
+            fn last_hit_colours(&mut self) -> [[u8; 4]; 3];
+            fn section_holds_point(&mut self, section: i32) -> bool;
+            fn section_at(&mut self, position: &Vec3) -> i32;
+            fn section_segment_hit(&mut self, section: i32, from: &Vec3, to: &mut Vec3, normal: &mut Vec3, skip: SurfaceFlags) -> Option<TriangleHit>;
+        }
+    }
+
+    impl crate::actors::framework::world::ZoneWorld for Scene {
+        k0d_zone_world_stubs!("the K0-D additions");
+
+        fn territory_group_at(&mut self, _: &Vec3) -> i32 {
+            unreachable!("the util test asks no group")
+        }
+
+        fn territory_volume_at(&mut self, position: &Vec3, group: i32, first_try: i32) -> i32 {
+            self.log.push(format!(
+                "volume ({}, {}, {}) {group} {first_try}",
+                position.x, position.y, position.z
+            ));
+            self.volume
+        }
+
+        never_reached! {
+            fn territory_group_count(&mut self) -> i32;
+            fn territory_volume_count(&mut self, group: i32) -> u32;
+            fn territory_blocker_count(&mut self, group: i32) -> u8;
+            fn territory_volume(&mut self, group: i32, volume: i32) -> ZoneVolume;
+            fn territory_blocker(&mut self, group: i32, blocker: i32) -> ZoneVolume;
+            fn territory_volume_has_walls(&mut self, group: i32, volume: i32) -> bool;
+            fn init_zone_bounds(&mut self);
+            fn free_zone_bounds(&mut self);
+        }
+    }
+
     impl PlayerWorld for Scene {
+        #[allow(unused_variables)]
+        fn slot_in_use(&mut self, slot: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!("PlayerWorld::slot_in_use is not called by this test world")
+        }
+        #[allow(unused_variables)]
+        fn player_own_position(
+            &mut self,
+            slot: crate::actors::player::PlayerSlot,
+        ) -> bt_core::math::vec3::Vec3 {
+            unreachable!("PlayerWorld::player_own_position is not called by this test world")
+        }
+        #[allow(unused_variables)]
+        fn interrupt_player(&mut self, slot: crate::actors::player::PlayerSlot, interrupt: u32) {
+            unreachable!("PlayerWorld::interrupt_player is not called by this test world")
+        }
+        #[allow(unused_variables)]
+        fn party_mode(&mut self) -> u8 {
+            unreachable!("PlayerWorld::party_mode is not called by this test world")
+        }
+        #[allow(unused_variables)]
+        fn character_is_parked(&mut self, character: i32) -> bool {
+            unreachable!("PlayerWorld::character_is_parked is not called by this test world")
+        }
+        #[allow(unused_variables)]
+        fn player_transformation(&mut self, slot: crate::actors::player::PlayerSlot) -> i32 {
+            unreachable!("PlayerWorld::player_transformation is not called by this test world")
+        }
         fn main_player(&mut self) -> PlayerSlot {
             self.log.push("main_player".to_string());
             PlayerSlot(2)
@@ -717,6 +785,7 @@ mod tests {
     }
 
     impl ProgressWorld for Scene {
+        k0d_progress_world_stubs!("the K0-D additions");
         fn progress_flag(&mut self, _: GameFlag) -> bool {
             unreachable!("the util test reads no flag")
         }

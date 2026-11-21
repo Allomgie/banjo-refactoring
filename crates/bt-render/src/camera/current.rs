@@ -35,7 +35,7 @@
 //!
 //! The globals are the fields of [`ViewContext`]. A view lives where its
 //! owner keeps it (the frame driver's slots), so the context holds the
-//! owner's [`ViewHandle`] for the current view and not the view: the
+//! owner's [`ViewHandle`] (the split screen's: `gfx::split_screen`, P2-19) for the current view and not the view: the
 //! caller resolves the handle and passes the view to the functions that
 //! work on it. The functions of the original that only pass the pointer on
 //! are therefore the methods of [`View`] themselves (their names are doc
@@ -132,6 +132,7 @@ use crate::gfx::display_list::{
     Address, Command, DisplayList, FrameBuffer, MatrixOperation, MatrixTarget, Segment,
     SegmentAddress,
 };
+use crate::gfx::split_screen::ViewHandle;
 
 /// The RSP segment that holds the list which loads the projection while
 /// the override is on. (Sprites use the same segment number for their
@@ -156,12 +157,6 @@ const ORTHO_NEAR: f32 = -50.0;
 const ORTHO_FAR: f32 = 50.0;
 /// The scale of the orthographic projection.
 const ORTHO_SCALE: f32 = 1.0;
-
-/// The owner's name for a view: the frame driver hands it out and resolves
-/// it. The original keeps the view's address; the port passes this handle
-/// on without looking at it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct ViewHandle(pub u32);
 
 /// The place of a matrix in the frame's pool of fixed-point matrices: its
 /// offset from the pool's start in bytes (64 per matrix).

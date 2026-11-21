@@ -80,8 +80,8 @@
 //!   time of 0 makes the factor infinite, and a zero component of the move
 //!   then stops the console (0 times infinity); the port yields NaN there.
 //!   The specification's frame time is above 0 (the game's never is 0).
-//! - The bridge: this module replaces `PendingFramework::refresh_player_sense`
-//!   and `PendingFramework::player_sense_position`; the manager's call sites
+//! - The bridge: this module replaces `PhysicsWorld::refresh_player_sense`
+//!   and `PhysicsWorld::player_sense_position`; the manager's call sites
 //!   call [`refresh_player_sense`] and read [`PlayerSense::position`]. The
 //!   rest of the unit replaces no method of the bridge.
 
@@ -91,8 +91,8 @@ use super::markers::MarkerId;
 use super::messages::{Message, send_to_marker};
 use super::rotation::{turn_towards_and_animate, turn_yaw, yaw_towards};
 use super::world::{
-    ActorWorld, AnimationWorld, CameraWorld, CutsceneWorld, EngineWorld, Framework, PlayerWorld,
-    SpatialWorld,
+    ActorWorld, AnimationWorld, CutsceneWorld, EngineWorld, Framework, PlayerWorld, SpatialWorld,
+    ViewWorld,
 };
 use crate::actors::player::PlayerSlot;
 use bt_core::math::angle::{pitch_and_yaw_between_points, yaw_between_points};
@@ -332,7 +332,7 @@ impl PlayersInRange {
 #[doc(alias = "func_8010D640")]
 pub fn player_or_camera_position_in_play<W>(world: &mut W) -> Vec3
 where
-    W: ActorWorld + PlayerWorld + CutsceneWorld + CameraWorld,
+    W: ActorWorld + PlayerWorld + CutsceneWorld + ViewWorld,
 {
     if world.framework().player_sense.present() != 0 && !world.in_cutscene() {
         world.player_position()
@@ -555,7 +555,7 @@ pub fn turn_to_player_and_animate<W>(
 #[doc(alias = "func_8010CEAC")]
 pub fn turn_yaw_to_player_or_camera<W>(world: &mut W, actor: ActorIndex)
 where
-    W: ActorWorld + PlayerWorld + CameraWorld + EngineWorld,
+    W: ActorWorld + PlayerWorld + ViewWorld + EngineWorld,
 {
     let position = player_or_camera_position(world);
     let yaw = yaw_towards(world.actors().get(actor), &position);
@@ -818,7 +818,7 @@ pub fn nearest_player_in_cone<W: PlayerWorld>(
 #[doc(alias = "func_8010D600")]
 pub fn player_or_camera_position<W>(world: &mut W) -> Vec3
 where
-    W: ActorWorld + PlayerWorld + CameraWorld,
+    W: ActorWorld + PlayerWorld + ViewWorld,
 {
     if world.framework().player_sense.present() != 0 {
         world.player_position()
@@ -931,6 +931,33 @@ mod tests {
     }
 
     impl PlayerWorld for Party {
+        #[allow(unused_variables)]
+        fn slot_in_use(&mut self, slot: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!("PlayerWorld::slot_in_use is not called by this test world")
+        }
+        #[allow(unused_variables)]
+        fn player_own_position(
+            &mut self,
+            slot: crate::actors::player::PlayerSlot,
+        ) -> bt_core::math::vec3::Vec3 {
+            unreachable!("PlayerWorld::player_own_position is not called by this test world")
+        }
+        #[allow(unused_variables)]
+        fn interrupt_player(&mut self, slot: crate::actors::player::PlayerSlot, interrupt: u32) {
+            unreachable!("PlayerWorld::interrupt_player is not called by this test world")
+        }
+        #[allow(unused_variables)]
+        fn party_mode(&mut self) -> u8 {
+            unreachable!("PlayerWorld::party_mode is not called by this test world")
+        }
+        #[allow(unused_variables)]
+        fn character_is_parked(&mut self, character: i32) -> bool {
+            unreachable!("PlayerWorld::character_is_parked is not called by this test world")
+        }
+        #[allow(unused_variables)]
+        fn player_transformation(&mut self, slot: crate::actors::player::PlayerSlot) -> i32 {
+            unreachable!("PlayerWorld::player_transformation is not called by this test world")
+        }
         unreached_player_world!("the player sense test world");
         fn main_player(&mut self) -> PlayerSlot {
             unreachable!("the refresh asks no slot")
@@ -1216,11 +1243,25 @@ mod rest_tests {
         }
     }
 
-    impl CameraWorld for Party {
+    impl ViewWorld for Party {
+        #[allow(unused_variables)]
+        fn camera_grid_position(&mut self) -> bt_core::math::vec3::ShortVec3 {
+            unreachable!("ViewWorld::camera_grid_position is not called by the K0-D test world")
+        }
+        #[allow(unused_variables)]
+        fn camera_yaw(&mut self) -> f32 {
+            unreachable!("ViewWorld::camera_yaw is not called by the K0-D test world")
+        }
+        k0d_view_world_stubs!("the K0-D additions");
         fn camera_position(&mut self) -> Vec3 {
             self.log.push("camera".into());
             Vec3::new(-1.0, -2.0, -3.0)
         }
+    }
+
+    impl crate::actors::framework::world::CameraWorld for Party {
+        k0d_camera_world_stubs!("the K0-D additions");
+
         fn fix_camera(&mut self, _: Option<crate::subsystems::camera::CameraRef>, _: i32) {
             unreachable!("the sense fixes no camera")
         }
@@ -1230,6 +1271,33 @@ mod rest_tests {
     }
 
     impl PlayerWorld for Party {
+        #[allow(unused_variables)]
+        fn slot_in_use(&mut self, slot: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!("PlayerWorld::slot_in_use is not called by this test world")
+        }
+        #[allow(unused_variables)]
+        fn player_own_position(
+            &mut self,
+            slot: crate::actors::player::PlayerSlot,
+        ) -> bt_core::math::vec3::Vec3 {
+            unreachable!("PlayerWorld::player_own_position is not called by this test world")
+        }
+        #[allow(unused_variables)]
+        fn interrupt_player(&mut self, slot: crate::actors::player::PlayerSlot, interrupt: u32) {
+            unreachable!("PlayerWorld::interrupt_player is not called by this test world")
+        }
+        #[allow(unused_variables)]
+        fn party_mode(&mut self) -> u8 {
+            unreachable!("PlayerWorld::party_mode is not called by this test world")
+        }
+        #[allow(unused_variables)]
+        fn character_is_parked(&mut self, character: i32) -> bool {
+            unreachable!("PlayerWorld::character_is_parked is not called by this test world")
+        }
+        #[allow(unused_variables)]
+        fn player_transformation(&mut self, slot: crate::actors::player::PlayerSlot) -> i32 {
+            unreachable!("PlayerWorld::player_transformation is not called by this test world")
+        }
         unreached_rest_of_player_world!("the player sense tests");
         fn main_player(&mut self) -> PlayerSlot {
             self.log.push("main_player".into());
@@ -1362,6 +1430,37 @@ mod rest_tests {
             }
         }
         impl PlayerWorld for Nine {
+            #[allow(unused_variables)]
+            fn slot_in_use(&mut self, slot: crate::actors::player::PlayerSlot) -> bool {
+                unreachable!("PlayerWorld::slot_in_use is not called by this test world")
+            }
+            #[allow(unused_variables)]
+            fn player_own_position(
+                &mut self,
+                slot: crate::actors::player::PlayerSlot,
+            ) -> bt_core::math::vec3::Vec3 {
+                unreachable!("PlayerWorld::player_own_position is not called by this test world")
+            }
+            #[allow(unused_variables)]
+            fn interrupt_player(
+                &mut self,
+                slot: crate::actors::player::PlayerSlot,
+                interrupt: u32,
+            ) {
+                unreachable!("PlayerWorld::interrupt_player is not called by this test world")
+            }
+            #[allow(unused_variables)]
+            fn party_mode(&mut self) -> u8 {
+                unreachable!("PlayerWorld::party_mode is not called by this test world")
+            }
+            #[allow(unused_variables)]
+            fn character_is_parked(&mut self, character: i32) -> bool {
+                unreachable!("PlayerWorld::character_is_parked is not called by this test world")
+            }
+            #[allow(unused_variables)]
+            fn player_transformation(&mut self, slot: crate::actors::player::PlayerSlot) -> i32 {
+                unreachable!("PlayerWorld::player_transformation is not called by this test world")
+            }
             unreached_rest_of_player_world!("the ninth player");
             fn main_player(&mut self) -> PlayerSlot {
                 unreachable!("not asked")

@@ -35,7 +35,7 @@
 //!   `int` without a `return`; they pass the reply of the message on in the
 //!   result register (the plan's C4 and C5 say so: "the reply is returned as
 //!   it is"), and the port returns it.
-//! - The bridge: no `PendingFramework` method is replaced by this file.
+//! - The bridge: no `PhysicsWorld` method is replaced by this file.
 //!
 //! [`HandlersRef`]: super::markers::HandlersRef
 //! [`Marker::handlers_muted`]: super::markers::Marker::handlers_muted

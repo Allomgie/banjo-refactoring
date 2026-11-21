@@ -29,7 +29,7 @@ use super::array::{Actor, ActorIndex};
 use super::kind::actor_info;
 use super::markers::place;
 use super::shadow::{ShadowWorld, place_shadow};
-use super::world::{ActorWorld, EngineWorld, PendingFramework, SpatialWorld, TriggerWorld};
+use super::world::{ActorWorld, EngineWorld, PhysicsWorld, SpatialWorld, TriggerWorld};
 use bt_core::math::vec3::Vec3;
 
 impl Actor {
@@ -150,7 +150,7 @@ pub fn update_shadow<W: ShadowWorld>(world: &mut W, actor: ActorIndex) {
 #[doc(alias = "func_80103014")]
 pub fn sync_marker_rotation<W>(world: &mut W, actor: ActorIndex)
 where
-    W: ActorWorld + PendingFramework + SpatialWorld + TriggerWorld + EngineWorld,
+    W: ActorWorld + PhysicsWorld + SpatialWorld + TriggerWorld + EngineWorld,
 {
     let this = world.actors().get(actor);
     let marker = this.marker.expect("the actor has a marker");
@@ -351,28 +351,26 @@ mod tests {
             };
         }
 
-        impl SpatialWorld for ZoneWorld {
-            unreached_spatial_extras!("the territory test of body");
-            fn territory_volume_at(&mut self, _: &Vec3, group: i32, first_try: i32) -> i32 {
-                self.asked.push((group, first_try));
-                self.answer
-            }
+        impl crate::actors::framework::world::GridWorld for ZoneWorld {
+            k0d_prop_range_change_unreached!("the K0-D additions");
+            k0d_grid_world_stubs!("the K0-D additions");
+
+            unreached_spatial_extras_grid!("the territory test of body");
+
             fn node_range(&self, _: CubeRef) -> PropRange {
                 unreachable!("in_territory does not call node_range")
             }
+
             fn prop_range(&self, _: CubeRef) -> PropRange {
                 unreachable!("in_territory does not call prop_range")
             }
+
             unreached! {
                 fn cube_id(&mut self, cube: CubeRef) -> i32;
                 fn cube_by_id(&mut self, id: i32) -> CubeRef;
                 fn cube_at(&mut self, position: &IntVec3) -> CubeRef;
                 fn cube_id_at(&mut self, position: &IntVec3) -> i32;
                 fn outside_cube(&mut self) -> CubeRef;
-                fn map_segment_hit(&mut self, from: &Vec3, to: &mut Vec3, normal: &mut Vec3, skip: SurfaceFlags) -> Option<TriangleHit>;
-                fn territory_group_at(&mut self, position: &Vec3) -> i32;
-                fn last_hit_vertices(&mut self) -> [Vec3; 3];
-                fn last_hit_colours(&mut self) -> [[u8; 4]; 3];
                 fn cubes_around(&mut self, position: &Vec3) -> Vec<CubeRef>;
                 fn cubes_around_and_outside(&mut self, position: &Vec3) -> Vec<CubeRef>;
                 fn node_range_mut(&mut self, cube: CubeRef) -> &mut PropRange;
@@ -380,6 +378,33 @@ mod tests {
                 fn plain_node_count_mut(&mut self, cube: CubeRef) -> &mut u8;
                 fn node_by_placement(&mut self, placement: u32) -> Option<NodePropRef>;
                 fn node_and_cube_by_placement(&mut self, placement: u32) -> Option<(NodePropRef, CubeRef)>;
+            }
+        }
+
+        impl crate::actors::framework::world::GeometryWorld for ZoneWorld {
+            k0d_geometry_world_stubs!("the K0-D additions");
+
+            unreached_spatial_extras_geo!("the territory test of body");
+
+            unreached! {
+                fn map_segment_hit(&mut self, from: &Vec3, to: &mut Vec3, normal: &mut Vec3, skip: SurfaceFlags) -> Option<TriangleHit>;
+                fn last_hit_vertices(&mut self) -> [Vec3; 3];
+                fn last_hit_colours(&mut self) -> [[u8; 4]; 3];
+            }
+        }
+
+        impl crate::actors::framework::world::ZoneWorld for ZoneWorld {
+            k0d_zone_world_stubs!("the K0-D additions");
+
+            unreached_spatial_extras_zone!("the territory test of body");
+
+            fn territory_volume_at(&mut self, _: &Vec3, group: i32, first_try: i32) -> i32 {
+                self.asked.push((group, first_try));
+                self.answer
+            }
+
+            unreached! {
+                fn territory_group_at(&mut self, position: &Vec3) -> i32;
             }
         }
 

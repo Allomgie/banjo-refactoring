@@ -10,7 +10,7 @@
 //! - [`RespawnRecords::release`] and [`release_respawn`]
 //!   (`func_80106EE0`): the actor gives its record back to the pool and
 //!   forgets its id. [`release_respawn`] replaces the stage-F bridge method
-//!   `PendingFramework::release_respawn`, which the manager called.
+//!   `PhysicsWorld::release_respawn`, which the manager called.
 //! - [`RespawnRecords::of_actor`] and [`RespawnRecords::of_actor_mut`]
 //!   (`func_80106F30`): the actor's record, `None` for an actor without one.
 //! - [`respawn_table`] (`func_80107388`): the respawn table of the actor's
@@ -32,11 +32,11 @@
 //!
 //! - [`RespawnRecords::init`] (`func_80106DF0`) and [`RespawnRecords::free`]
 //!   (`func_80106E18`) replace the bridge methods
-//!   `PendingFramework::init_respawns` and `free_respawns`;
+//!   `PhysicsWorld::init_respawns` and `free_respawns`;
 //!   `func_80106E50` (the defragmentation) is dropped (D-20, PORTING_GUIDE
 //!   §6.6): a pool of the port is a `Vec`, so there is nothing to move.
 //! - [`update_respawn`] (`func_80106F70`) replaces
-//!   `PendingFramework::update_respawn`; the helpers it calls are
+//!   `PhysicsWorld::update_respawn`; the helpers it calls are
 //!   [`update_relocation`] (`func_80107858`), [`update_return`]
 //!   (`func_80107784`), [`wait_elapsed`] (`func_801078AC`) and [`emit_burst`]
 //!   (`func_801078DC`, with [`emit_burst_from`]; [`update_relocation_with`] and
@@ -50,7 +50,7 @@
 //!   [`RespawnRecords::delay_factor`] (`func_80107C00`) read the record or
 //!   the factor.
 //! - [`init_respawn_delay_factor`] (`func_80107BB0`) replaces
-//!   `PendingFramework::init_respawn_delay`.
+//!   `PhysicsWorld::init_respawn_delay`.
 //!
 //! Step K1-c3b compares the five state-machine functions with the original
 //! (`spawn_respawn_state.toml`): `announce_state`, `restore_home`, `begin_wait`
@@ -133,7 +133,7 @@ use super::messages::{Message, send_message};
 use super::metrics::sphere_centre;
 use super::world::{
     ActorWorld, AnimationWorld, EngineWorld, Framework, ManagerWorld, ModelRenderWorld, ModelWorld,
-    ParticleScriptRef, ParticleWorld, PendingFramework, SoundWorld, SpatialWorld, TriggerWorld,
+    ParticleScriptRef, ParticleWorld, PhysicsWorld, SoundWorld, SpatialWorld, TriggerWorld,
 };
 use bt_core::collections::FreeListPool;
 use bt_core::math::float::truncate_to_i32;
@@ -355,7 +355,7 @@ impl RespawnRecords {
 /// Releases the respawn record of an actor of the array
 /// ([`RespawnRecords::release`]); the manager calls it when it releases an
 /// actor's components. Replaces the bridge method
-/// `PendingFramework::release_respawn`.
+/// `PhysicsWorld::release_respawn`.
 ///
 /// # Panics
 ///
@@ -543,7 +543,7 @@ where
 #[doc(alias = "func_8010754C")]
 pub fn restore_home<W>(world: &mut W, actor: ActorIndex)
 where
-    W: ActorWorld + PendingFramework + SpatialWorld + TriggerWorld + EngineWorld,
+    W: ActorWorld + PhysicsWorld + SpatialWorld + TriggerWorld + EngineWorld,
 {
     let framework = world.framework_mut();
     let record = *framework
@@ -589,7 +589,7 @@ fn record_of(framework: &mut Framework, actor: ActorIndex) -> &mut RespawnRecord
 #[doc(alias = "func_80107448")]
 pub fn begin_wait<W>(world: &mut W, actor: ActorIndex)
 where
-    W: PendingFramework + AnimationWorld + EngineWorld + ManagerWorld + SpatialWorld + TriggerWorld,
+    W: PhysicsWorld + AnimationWorld + EngineWorld + ManagerWorld + SpatialWorld + TriggerWorld,
 {
     if !has_respawn_option(
         world,
@@ -633,7 +633,7 @@ where
 #[doc(alias = "func_801075E4")]
 pub fn begin_return<W>(world: &mut W, actor: ActorIndex)
 where
-    W: PendingFramework + AnimationWorld + EngineWorld + SoundWorld + SpatialWorld + TriggerWorld,
+    W: PhysicsWorld + AnimationWorld + EngineWorld + SoundWorld + SpatialWorld + TriggerWorld,
 {
     let info = actor_info(world, actor);
     restore_home(world, actor);
@@ -700,7 +700,7 @@ pub fn begin_vanish<W: ActorWorld>(world: &mut W, actor: ActorIndex) {
 #[doc(alias = "func_80107070")]
 pub fn set_respawn_state<W>(world: &mut W, actor: ActorIndex, state: RespawnState) -> bool
 where
-    W: PendingFramework
+    W: PhysicsWorld
         + AnimationWorld
         + EngineWorld
         + ManagerWorld
@@ -779,14 +779,14 @@ const OPAQUE: u8 = 0xFF;
 
 impl RespawnRecords {
     /// Makes the pool of records (`RESPAWN_POOL_INITIAL` of them, all free).
-    /// Replaces the bridge method `PendingFramework::init_respawns`.
+    /// Replaces the bridge method `PhysicsWorld::init_respawns`.
     #[doc(alias = "func_80106DF0")]
     pub fn init(&mut self) {
         self.pool = Some(FreeListPool::new(RESPAWN_POOL_INITIAL));
     }
 
     /// Frees the pool of records; without a pool nothing happens. Replaces
-    /// the bridge method `PendingFramework::free_respawns`.
+    /// the bridge method `PhysicsWorld::free_respawns`.
     #[doc(alias = "func_80106E18")]
     pub fn free(&mut self) {
         if let Some(pool) = self.pool.take() {
@@ -843,7 +843,7 @@ impl RespawnRecords {
 
 /// Reads the map's respawn delay factor: the scale of the first node prop with
 /// the id [`DELAY_PROP_ID`], 1.0 where the map has none. Replaces the bridge
-/// method `PendingFramework::init_respawn_delay`.
+/// method `PhysicsWorld::init_respawn_delay`.
 ///
 /// # Panics
 ///
@@ -1037,7 +1037,7 @@ where
 /// waiting; waiting, when the wait has run out ([`wait_elapsed`]) and no player
 /// is within 200 units of the home, it becomes returning; returning, when the
 /// actor is back ([`update_return`]) it becomes alive. Any other state does
-/// nothing. Replaces the bridge method `PendingFramework::update_respawn`.
+/// nothing. Replaces the bridge method `PhysicsWorld::update_respawn`.
 ///
 /// # Panics
 ///
@@ -1055,7 +1055,7 @@ where
         + ModelWorld
         + HitVolumeWorld
         + ParticleWorld
-        + PendingFramework
+        + PhysicsWorld
         + SoundWorld
         + SpatialWorld
         + TriggerWorld,

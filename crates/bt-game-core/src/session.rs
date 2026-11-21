@@ -38,4 +38,10 @@ pub trait SessionWorld {
     /// plan F39's `in_multiplayer`; `g3/damage_targets.md` C1, the contact
     /// handlers' guard; step R-D).
     fn in_multiplayer(&mut self) -> bool;
+
+    /// The game's mode, the halfword as it is (`func_800A8184`; 4b's F39).
+    fn game_mode(&mut self) -> i16;
+
+    /// The number of players (`_gcstatusDll_entrypoint_11`; 4b's F39).
+    fn player_count(&mut self) -> i32;
 }

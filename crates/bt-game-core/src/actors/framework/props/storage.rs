@@ -462,7 +462,7 @@ fn element_at(pool: &RunPool, index: i32, size: i32, what: &str) -> usize {
 /// cube's prop range.
 ///
 /// The marker functions (`markers::add_to_cube`) call it. The world is told
-/// first ([`SpatialWorld::prop_range_change`]; the original has no such
+/// first ([`GridWorld::prop_range_change`](crate::world::spatial::GridWorld::prop_range_change); the original has no such
 /// call).
 #[doc(alias = "func_800E99E0")]
 pub fn new_marker_prop<W: ActorWorld + SpatialWorld>(world: &mut W, cube: CubeRef) -> CubePropRef {

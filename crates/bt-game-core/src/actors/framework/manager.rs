@@ -22,7 +22,7 @@
 //!
 //! The pools of the components belong to other units; the calls into them
 //! are the up-calls of the service traits and, for the framework's own
-//! units of wave 4a, of [`PendingFramework`](super::world::PendingFramework). Step K1-B of wave 4a switched
+//! units of wave 4a, of [`PhysicsWorld`](super::world::PhysicsWorld). Step K1-B of wave 4a switched
 //! the calls whose function is ported to the ports: the actor's animation
 //! ([`update_animation`], [`release_animation`]), its resources
 //! ([`release_resources`]), its floor record ([`release_floor`]) and the
@@ -98,9 +98,9 @@ use super::resources::{ResourceWorld, release_resources};
 use super::respawn::{init_respawn_delay_factor, release_respawn, update_respawn};
 use super::shadow::ShadowWorld;
 use super::world::{
-    ActorWorld, AnimationWorld, CameraWorld, CutsceneWorld, EngineWorld, Framework, ManagerWorld,
-    MeshFxWorld, ParticleWorld, PathWorld, PlayerWorld, SceneWorld, SoundWorld, SpatialWorld,
-    TriggerWorld,
+    ActorWorld, AnimationWorld, CutsceneWorld, EngineWorld, Framework, ManagerWorld, MeshFxWorld,
+    ParticleWorld, PathWorld, PlayerWorld, SceneWorld, SoundWorld, SpatialWorld, TriggerWorld,
+    ViewWorld,
 };
 use bt_core::math::geometry::is_point_in_sphere;
 use bt_core::math::vec3::Vec3;
@@ -240,7 +240,7 @@ where
         + ControllerTiming
         + SceneWorld
         + CutsceneWorld
-        + CameraWorld
+        + ViewWorld
         + ManagerWorld
         + MeshFxWorld
         + PlayerWorld
@@ -619,9 +619,7 @@ mod tests {
     use crate::actors::framework::flags::{ActivityFlags, BehaviourFlags, LifecycleFlags};
     use crate::actors::framework::kind::{ActorInfo, KindRef};
     use crate::actors::framework::props::{NodePropRef, PropRange};
-    use crate::actors::framework::world::{
-        CollisionWorld, CubeRef, DeferredWorld, PendingFramework, PropChange,
-    };
+    use crate::actors::framework::world::{CollisionWorld, CubeRef, DeferredWorld, PropChange};
     use crate::actors::player::PlayerSlot;
     use bt_core::math::vec3::IntVec3;
 
@@ -669,6 +667,11 @@ mod tests {
     }
 
     impl SceneWorld for TestWorld {
+        fn map_has_lens_flare(&mut self) -> bool {
+            unreachable!("the manager asks no lens flare")
+        }
+
+        k0d_scene_world_stubs!("the K0-D additions");
         unreached_scene_extras!("the manager test world");
         fn map_has_zones(&mut self) -> bool {
             true
@@ -683,6 +686,33 @@ mod tests {
     }
 
     impl PlayerWorld for TestWorld {
+        #[allow(unused_variables)]
+        fn slot_in_use(&mut self, slot: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!("PlayerWorld::slot_in_use is not called by this test world")
+        }
+        #[allow(unused_variables)]
+        fn player_own_position(
+            &mut self,
+            slot: crate::actors::player::PlayerSlot,
+        ) -> bt_core::math::vec3::Vec3 {
+            unreachable!("PlayerWorld::player_own_position is not called by this test world")
+        }
+        #[allow(unused_variables)]
+        fn interrupt_player(&mut self, slot: crate::actors::player::PlayerSlot, interrupt: u32) {
+            unreachable!("PlayerWorld::interrupt_player is not called by this test world")
+        }
+        #[allow(unused_variables)]
+        fn party_mode(&mut self) -> u8 {
+            unreachable!("PlayerWorld::party_mode is not called by this test world")
+        }
+        #[allow(unused_variables)]
+        fn character_is_parked(&mut self, character: i32) -> bool {
+            unreachable!("PlayerWorld::character_is_parked is not called by this test world")
+        }
+        #[allow(unused_variables)]
+        fn player_transformation(&mut self, slot: crate::actors::player::PlayerSlot) -> i32 {
+            unreachable!("PlayerWorld::player_transformation is not called by this test world")
+        }
         unreached_player_world!("the manager test world");
         fn main_player(&mut self) -> PlayerSlot {
             unreachable!("the manager asks no slot")
@@ -709,6 +739,7 @@ mod tests {
     }
 
     impl CutsceneWorld for TestWorld {
+        k0d_cutscene_world_stubs!("the K0-D additions");
         unreached_cutscene_extras!("the unit-test world of manager");
         fn cutscene_playing(&mut self) -> bool {
             unreachable!("the manager asks no cutscene")
@@ -729,20 +760,35 @@ mod tests {
         }
     }
 
-    impl CameraWorld for TestWorld {
-        unreached_camera_world!("the manager test world");
+    impl ViewWorld for TestWorld {
+        #[allow(unused_variables)]
+        fn camera_grid_position(&mut self) -> bt_core::math::vec3::ShortVec3 {
+            unreachable!("ViewWorld::camera_grid_position is not called by the K0-D test world")
+        }
+        #[allow(unused_variables)]
+        fn camera_yaw(&mut self) -> f32 {
+            unreachable!("ViewWorld::camera_yaw is not called by the K0-D test world")
+        }
+        k0d_view_world_stubs!("the K0-D additions");
         fn camera_position(&mut self) -> Vec3 {
             unreachable!("no cutscene")
         }
     }
 
+    impl crate::actors::framework::world::CameraWorld for TestWorld {
+        k0d_camera_world_stubs!("the K0-D additions");
+        unreached_camera_world!("the manager test world");
+    }
+
     impl MeshFxWorld for TestWorld {
+        k0d_mesh_fx_world_stubs!("the K0-D additions");
         unreached_mesh_fx_world!("the unit-test world of manager");
         logged!(init_mesh_fx, free_mesh_fx);
         logged_actor!(update_mesh_fx);
     }
 
     impl PathWorld for TestWorld {
+        k0d_path_world_stubs!("the K0-D additions");
         unreached_path_world!("the unit-test world of manager");
         logged!(init_path_followers, free_path_followers);
         logged_actor!(release_path_follower);
@@ -756,6 +802,7 @@ mod tests {
 
     /// Only the fade's up-calls are named, and no actor of the tests fades.
     impl crate::actors::framework::world::ManagerWorld for TestWorld {
+        k0d_manager_world_stubs!("the K0-D additions");
         fn current_map(&mut self) -> crate::world::manager::MapId {
             unreachable!("the manager asks no map")
         }
@@ -765,7 +812,7 @@ mod tests {
         fn world_state(&mut self) -> crate::world::manager::WorldState {
             unreachable!("the manager asks no world state")
         }
-        fn current_level(&mut self) -> crate::world::manager::LevelId {
+        fn current_level(&self) -> crate::world::manager::LevelId {
             unreachable!("the manager asks no level")
         }
         fn map_record(
@@ -780,16 +827,10 @@ mod tests {
         fn level_feature(&mut self, _: i32) -> i32 {
             unreachable!("the manager asks no level feature")
         }
-        fn map_has_lens_flare(&mut self) -> bool {
-            unreachable!("the manager asks no lens flare")
-        }
+
         fn restore_map_state(&mut self, _: crate::world::manager::MapId) {
             unreachable!("the manager restores no map state")
         }
-    }
-
-    impl PendingFramework for TestWorld {
-        logged_actor!(update_bounce);
     }
 
     impl DeferredWorld for TestWorld {
@@ -803,6 +844,7 @@ mod tests {
 
     /// No actor of the tests has a blob shadow that is placed on a floor.
     impl CollisionWorld for TestWorld {
+        k0d_collision_world_stubs!("the K0-D additions");
         fn segment_hit(
             &mut self,
             _: &Vec3,
@@ -897,19 +939,25 @@ mod tests {
         }
     }
 
-    impl SpatialWorld for TestWorld {
-        unreached_spatial_world_but_props_with_id!("the unit-test world of manager");
+    impl crate::actors::framework::world::GridWorld for TestWorld {
+        k0d_grid_world_stubs!("the K0-D additions");
+
+        unreached_spatial_world_but_props_with_id_grid!("the unit-test world of manager");
+
         /// The set-up's search for the map's respawn delay.
         fn props_with_id(&mut self, id: i32, limit: usize) -> Vec<NodePropRef> {
             self.log.push(format!("props_with_id {id} {limit}"));
             Vec::new()
         }
+
         fn prop_range(&self, _: CubeRef) -> PropRange {
             self.range
         }
+
         fn prop_range_mut(&mut self, _: CubeRef) -> &mut PropRange {
             &mut self.range
         }
+
         /// The marker's free: the prop leaves cube 0's range; `i` is
         /// marker `i`'s.
         fn prop_range_change(&mut self, _: CubeRef, change: PropChange) {
@@ -918,23 +966,40 @@ mod tests {
                 PropChange::Push => unreachable!("no marker is made"),
             }
         }
+
         fn cube_id(&mut self, _: CubeRef) -> i32 {
             unreachable!("no marker is made")
         }
+
         fn cube_by_id(&mut self, id: i32) -> CubeRef {
-            CubeRef(id as u32)
+            CubeRef(id)
         }
+
         fn cube_at(&mut self, _: &IntVec3) -> CubeRef {
             unreachable!("no marker is made")
         }
+
         /// The cube of every marker is 0: a move only changes the prop's
         /// position.
         fn cube_id_at(&mut self, _: &IntVec3) -> i32 {
             0
         }
+
         fn outside_cube(&mut self) -> CubeRef {
             unreachable!("no marker is made")
         }
+    }
+
+    impl crate::actors::framework::world::GeometryWorld for TestWorld {
+        k0d_geometry_world_stubs!("the K0-D additions");
+
+        unreached_spatial_world_but_props_with_id_geo!("the unit-test world of manager");
+    }
+
+    impl crate::actors::framework::world::ZoneWorld for TestWorld {
+        k0d_zone_world_stubs!("the K0-D additions");
+
+        unreached_spatial_world_but_props_with_id_zone!("the unit-test world of manager");
     }
 
     // The resource functions run for real (step K1-B) over actors without
@@ -947,6 +1012,7 @@ mod tests {
     }
 
     impl TriggerWorld for TestWorld {
+        k0d_trigger_world_stubs!("the K0-D additions");
         fn touch_triggers(&mut self, marker: MarkerId) {
             self.log.push(format!("touch_triggers {}", marker.0));
         }
