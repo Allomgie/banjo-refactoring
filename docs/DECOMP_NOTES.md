@@ -507,6 +507,10 @@ Bugs in the game itself (category G) are not listed here; they are in
 | `core2/1E7AB30.c` | `D_80127092` | Declared as a variable of its own, but it is byte 2 of `D_80127090` (the machine code of `func_800A1618` stores to 0x80127092, the display's byte 2): the health display and the vitals' no-damage flag share a byte (DEVIATIONS) | wave 4b, step rest_ui_a, the build's machine code |
 | `core2/1E99980.c` | `func_800C1044` | Declared with one argument (the cursor `gfx`), which it stores on the stack and never reads; the whole function is one call of `func_800EA34C(1)` | wave 4b, step rest_ui_a, the build's machine code |
 | `core2/1E99980.c` | `func_800C0F8C` | Declared `int` and without a `return`: no value is left in `$v0` for a caller (the last call, `func_800C0BC0`, is the end) | wave 4b, step rest_ui_a, the build's machine code |
+| `core2/1EE92B0.c` | `func_8010FE14`, `func_8010FFB0` | K&R functions declared with one parameter (`s32 ctrl[3]`) that pass only `ctrl[0]` on, but their callers pass three arguments (the controller and two vectors); the callees `func_800CA628` and `func_800CA8B4` take the vectors from `$a1`, `$a2`. `func_8010FFB0` also has no return statement | k0_camera_b port, 2026-11-21 |
+| `core2/1EED8E0.c` | `func_80114444` | Declared without a parameter and calls `func_800F5410()` without an argument; its caller `func_8011447C` passes the slot `i`, which reaches `func_800F5410` through `$a0` (the plan said the slot was unread) | k0_camera_b port, 2026-11-21 |
+| `core2/1EED8E0.c` | `func_80114BD4` | Has no return statement; the block's address stays in `$v0` and the caller stores it | k0_camera_b port, 2026-11-21 |
+| `core2/1EEC780.c` | `func_801134F0` | The loop's counter is 1 at both exit tests after its first round, so the loop always ends after one round (the second sphere query's answer is unused) | k0_camera_b port, 2026-11-21 |
 
 The trial translations were quick and not checked against the assembly; each
 entry should be confirmed before it is acted on.

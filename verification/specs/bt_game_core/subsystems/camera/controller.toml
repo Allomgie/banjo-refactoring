@@ -1,0 +1,168 @@
+# Harness specification for bt_game_core::subsystems::camera::controller
+# (docs/VERIFICATION.md §4).
+#
+# Eleven entries of core2/1EE92B0.c, the camera of a view slot (plan
+# g3/controller.md, decomp dd255b2): the mode (func_8010FAE4 and its copy
+# func_8010FFA8, merged in the port), the world-state broadcast (func_8010FE00),
+# the view (func_8010FF80), the update flag (func_8010FFD0), the dynamic camera
+# (func_80110014), the fixed view (func_8011001C), the clip planes
+# (func_80110060) and the two functions that pass the view's pose through
+# (func_8010FE14, func_8010FFB0). The other functions of the TU are ported by
+# the rest of that plan; func_80110068 (the defragmentation) is dropped (D-20).
+#
+# The controller is the 0x40-byte block (layout Controller). The pointers at
+# +0x00 (the view), +0x04 (the dynamic camera), +0x08 (the fixed view) and +0x10
+# (the clip planes) refer to objects of the case, or are NULL where the field
+# may be (the dynamic camera, the fixed view, the underwater state).
+#
+# Callee boundary (R-7.4). func_8010FE14 and func_8010FFB0 are K&R functions that
+# read only the controller's first word and pass their vector arguments on to the
+# view's functions (func_800CA628, func_800CA8B4: bt_render::camera::view, another
+# module, stubs, logged with the caller's vectors).
+#
+# Domains (R-7.3). The mode is any halfword (Terry's 6 has no case; callers pass
+# 1, 2, 3, 6, 8); the world state a halfword (the world's state values 1 to 3).
+# The controller's own fields draw their whole bytes: the runs and the update
+# flags are the bytes the original keeps (0 or 1 for the comparison it makes
+# there; the update flag any byte).
+
+module = "bt_game_core::subsystems::camera::controller"
+tu = "core2/1EE92B0.c"
+# Every function reads or writes the controller's block (R-6.5): snapshot,
+# confirmed.
+verification = "snapshot"
+callees = "function"
+cases = 300
+
+# A vector.
+[[layout]]
+name = "Vec3F"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "f32[3]", name = "components", range = [-5000.0, 5000.0], special = [0.0, -0.0, 1.0, -1.0] },
+]
+
+# A pointee nothing reads: a view, a dynamic camera, a fixed view.
+[[layout]]
+name = "Block"
+size = 4
+fields = []
+
+# The clip planes' block: the adapter reads it to make the port's camera, which
+# the functions here never use; only its size matters.
+[[layout]]
+name = "ClipBlock"
+size = 0x9C
+fields = []
+
+# The controller (0x40 bytes).
+[[layout]]
+name = "Controller"
+size = 0x40
+fields = [
+  { offset = 0x0, type = "ptr", name = "view", points_to = "Block" },
+  { offset = 0x4, type = "ptr", name = "dynamic", points_to = "Block", nullable = true },
+  { offset = 0x8, type = "ptr", name = "fixed", points_to = "Block", nullable = true },
+  { offset = 0xC, type = "ptr", name = "underwater", points_to = "Block", nullable = true },
+  { offset = 0x10, type = "ptr", name = "clip", points_to = "ClipBlock" },
+  { offset = 0x16, type = "i16", name = "mode", special = [0, 1, 2, 3, 6, 8, -1, 32767, -32768] },
+  { offset = 0x18, type = "u8", name = "runs", range = [0.0, 1.0] },
+  { offset = 0x19, type = "u8", name = "updating_now", special = [0, 1, 2, 255] },
+  { offset = 0x1C, type = "i32", name = "player", range = [-1.0, 7.0] },
+  { offset = 0x20, type = "u8", name = "request", range = [0.0, 41.0], special = [0, 40, 41] },
+]
+
+[[function]]
+original = "func_8010FAE4"
+rust = "Camera::mode"
+returns = "i32"
+inputs = [
+  { name = "ctrl", type = "Controller*" },
+]
+
+# A copy of func_8010FAE4, merged with it in the port (PORTING_GUIDE 6.7).
+[[function]]
+original = "func_8010FFA8"
+rust = "Camera::mode"
+returns = "i32"
+inputs = [
+  { name = "ctrl", type = "Controller*" },
+]
+
+# runs = (next == 2): the second argument is not read.
+[[function]]
+original = "func_8010FE00"
+rust = "Camera::set_runs"
+inputs = [
+  { name = "ctrl", type = "Controller*" },
+  { name = "previous", type = "i32", range = "any", special = [0, 1, 2, 3, -1] },
+  { name = "next", type = "i16", range = "any", special = [0, 1, 2, 3, -2, -1, 32767, -32768] },
+]
+
+[[function]]
+original = "func_8010FF80"
+rust = "Camera::view"
+returns = "ptr"
+inputs = [
+  { name = "ctrl", type = "Controller*" },
+]
+
+[[function]]
+original = "func_8010FFD0"
+rust = "Camera::updating_now"
+returns = "u8"
+inputs = [
+  { name = "ctrl", type = "Controller*" },
+]
+
+[[function]]
+original = "func_80110014"
+rust = "Camera::dynamic"
+returns = "ptr"
+inputs = [
+  { name = "ctrl", type = "Controller*" },
+]
+
+[[function]]
+original = "func_8011001C"
+rust = "Camera::fixed"
+returns = "ptr"
+inputs = [
+  { name = "ctrl", type = "Controller*" },
+]
+
+[[function]]
+original = "func_80110060"
+rust = "Camera::clip_planes_mut"
+returns = "ptr"
+inputs = [
+  { name = "ctrl", type = "Controller*" },
+]
+
+# Sets the view's pose: K&R, the position and rotation (the caller's vectors)
+# pass through to func_800CA628.
+[[function]]
+original = "func_8010FE14"
+rust = "set_camera_pose"
+inputs = [
+  { name = "ctrl", type = "Controller*" },
+  { name = "position", type = "Vec3F*" },
+  { name = "rotation", type = "Vec3F*" },
+]
+stubs = [
+  { callee = "func_800CA628", args = ["ptr", "f32[3]", "f32[3]"] },
+]
+
+# The view's pose: K&R, the out-pointers pass through to func_800CA8B4 (the
+# function has no return statement: its result is not compared).
+[[function]]
+original = "func_8010FFB0"
+rust = "camera_pose"
+inputs = [
+  { name = "ctrl", type = "Controller*" },
+  { name = "position", type = "Vec3F*" },
+  { name = "rotation", type = "Vec3F*" },
+]
+stubs = [
+  { callee = "func_800CA8B4", args = ["ptr", { out = "f32[3]", range = [-5000.0, 5000.0] }, { out = "f32[3]", range = [-360.0, 360.0] }] },
+]

@@ -1,0 +1,80 @@
+# Harness specification for bt_game_core::subsystems::camera::underwater
+# (docs/VERIFICATION.md §4).
+#
+# Two functions of core2/1EEE770.c, the camera's underwater state (plan
+# g3/controller.md, decomp dd255b2): the index of a map's tint entry
+# (func_80114E80) and the submerged flag (func_801150F0). The other functions of
+# the TU are ported by the rest of that plan; func_801150F8 (the free) is the drop
+# of the camera's Option and func_80115324 (the defragmentation) is dropped
+# (D-20).
+#
+# State: the tint table D_80124A50, ROM content in the game (R-1.10): entries of
+# five bytes (the map, three colours, the alpha) up to the first entry whose map
+# byte is 0. The case's table has eight entries whose last map byte is 0, so the
+# search ends (the original runs on until it meets a 0). The map bytes are 0 to 6
+# in the first seven, so the map the function looks for is found, or it is not.
+# The port's UnderwaterTables holds the map bytes up to the terminator; the
+# adapter builds it from the block.
+#
+# Domain (R-7.3). The map is the current map, 0 to 65,535 (map ids are 16 bits);
+# the original compares it as a word with a byte, so a map above 255 never
+# matches (special values 256, 257 and 65,535).
+
+module = "bt_game_core::subsystems::camera::underwater"
+tu = "core2/1EEE770.c"
+# The functions read the tint table and the state block (R-6.5): snapshot,
+# confirmed.
+verification = "snapshot"
+callees = "function"
+cases = 300
+
+# The tint table: eight entries of five bytes. Only the map bytes are named; the
+# colour bytes are random and untouched.
+[[layout]]
+name = "TintTable"
+size = 40
+fields = [
+  { offset = 0x0, type = "u8", name = "map0", range = [0.0, 6.0] },
+  { offset = 0x5, type = "u8", name = "map1", range = [0.0, 6.0] },
+  { offset = 0xA, type = "u8", name = "map2", range = [0.0, 6.0] },
+  { offset = 0xF, type = "u8", name = "map3", range = [0.0, 6.0] },
+  { offset = 0x14, type = "u8", name = "map4", range = [0.0, 6.0] },
+  { offset = 0x19, type = "u8", name = "map5", range = [0.0, 6.0] },
+  { offset = 0x1E, type = "u8", name = "map6", range = [0.0, 6.0] },
+  { offset = 0x23, type = "u8", name = "map7", range = [0.0, 0.0] },
+]
+
+# The underwater state (0x14 bytes).
+[[layout]]
+name = "Underwater"
+size = 0x14
+fields = [
+  { offset = 0x0, type = "i32", name = "camera", range = [0.0, 7.0] },
+  { offset = 0x4, type = "i32", name = "table_index", range = [0.0, 7.0] },
+  { offset = 0x8, type = "f32", name = "depth", range = [0.0, 5000.0] },
+  { offset = 0xC, type = "u8", name = "submerged", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0xD, type = "u8", name = "wobbled", range = [0.0, 1.0] },
+  { offset = 0xE, type = "u8", name = "enabled", range = [0.0, 1.0] },
+  { offset = 0x10, type = "f32", name = "phase", range = [0.0, 360.0] },
+]
+
+[[state]]
+name = "tint_table"
+global = "D_80124A50"
+layout = "TintTable"
+
+[[function]]
+original = "func_80114E80"
+rust = "UnderwaterTables::tint_index"
+returns = "i32"
+inputs = [
+  { name = "map_id", type = "i32", range = [0.0, 65535.0], special = [0, 1, 2, 3, 4, 5, 6, 7, 255, 256, 257, 65535] },
+]
+
+[[function]]
+original = "func_801150F0"
+rust = "underwater_submerged"
+returns = "i32"
+inputs = [
+  { name = "state", type = "Underwater*" },
+]

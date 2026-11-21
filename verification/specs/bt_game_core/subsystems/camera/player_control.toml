@@ -1,0 +1,65 @@
+# Harness specification for bt_game_core::subsystems::camera::player_control
+# (docs/VERIFICATION.md §4).
+#
+# One function of core2/1E7D460.c, the player's camera control (plan
+# g3/player_control.md, decomp dd255b2): func_800A509C turns the zoom and
+# C-button input off for the frame by storing 1 in the control block's byte at
+# +0x3B. The block is the 0x40 bytes the player's pointer at +0x38 refers to.
+# The other functions of the TU are ported by the rest of that plan.
+#
+# No callee. Every other byte of the block must stay as it was: the layout
+# names them all (the adapter reads and writes the whole block), with the
+# values the game stores (zoom 1 to 4, a preset or 0xFF, the modes 0 to 9).
+
+module = "bt_game_core::subsystems::camera::player_control"
+tu = "core2/1E7D460.c"
+# The function writes the control block (R-6.5): snapshot, confirmed.
+verification = "snapshot"
+callees = "function"
+cases = 200
+
+# The player: only the pointer to the control block (+0x38).
+[[layout]]
+name = "Player"
+size = 0x3C
+fields = [
+  { offset = 0x38, type = "ptr", name = "camera_control", points_to = "CameraControl" },
+]
+
+# The first-person look view: a word the port keeps and never reads.
+[[layout]]
+name = "ViewObject"
+size = 4
+fields = []
+
+# The control block (0x40 bytes).
+[[layout]]
+name = "CameraControl"
+size = 0x40
+fields = [
+  { offset = 0x0, type = "u8", name = "forced_mode", range = [0.0, 26.0] },
+  { offset = 0x1, type = "u8", name = "preset", special = [0, 1, 255] },
+  { offset = 0x2, type = "u8", name = "zoom", range = [1.0, 4.0] },
+  { offset = 0x3, type = "u8", name = "saved_zoom", range = [0.0, 4.0] },
+  { offset = 0x4, type = "u8", name = "requested_zoom", range = [0.0, 4.0] },
+  { offset = 0x5, type = "u8", name = "auto_turn_back", range = [0.0, 1.0] },
+  { offset = 0x6, type = "u8", name = "mode", range = [0.0, 9.0] },
+  { offset = 0x7, type = "u8", name = "slope_suppressed", special = [0, 1, 255] },
+  { offset = 0x8, type = "i32[9]", name = "presets" },
+  { offset = 0x2C, type = "f32", name = "scale_flat", range = [0.0, 4.0] },
+  { offset = 0x30, type = "f32", name = "scale_height", range = [0.0, 4.0] },
+  { offset = 0x34, type = "i16", name = "pitch_range" },
+  { offset = 0x36, type = "i16", name = "static_volume", range = [-1.0, 100.0] },
+  { offset = 0x38, type = "u8", name = "loaded_volume" },
+  { offset = 0x39, type = "u8", name = "no_far_zoom", range = [0.0, 1.0] },
+  { offset = 0x3A, type = "u8", name = "zoom_before_torpedo", range = [0.0, 4.0] },
+  { offset = 0x3B, type = "u8", name = "input_blocked", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x3C, type = "ptr", name = "look_view", points_to = "ViewObject", nullable = true },
+]
+
+[[function]]
+original = "func_800A509C"
+rust = "PlayerCameraControl::block_input"
+inputs = [
+  { name = "player", type = "Player*" },
+]

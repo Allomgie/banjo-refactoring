@@ -2457,11 +2457,10 @@ summary = "Player-side camera controller (PlayerState+0x38, 0x40-byte block). Tr
 confidence = "high"
 evidence = "Calls _ncbadolly_entrypoint_4, _ncbafixpos_entrypoint_4, _ncbaspiral_entrypoint_5, _ncbaspline_entrypoint_8, _cadbfunc_entrypoint_* (camera database node fields), bainput_should_rotate_camera_left/right, bainput_should_exit_first_person; uses camera-node lookups func_800A5800/5854/5904 (1E7EE40) and per-map presets func_800A59B8 (1E7F220) and func_800A5B6C..BCC (1E7F3A0); func_800A4CA8 resolves PlayerState->unk184 -> per-player camera slot (1E82660 func_800A93E4) -> camera instance (1EE92B0 func_80110014); func_800A3B70 returns 0x40 (block size). Callers: player state overlays bs/kaz/fly, glide, swim, ledge, firstp, die etc. use func_800A4DA4/4DFC/4E30 to request camera modes."
 merge_with = ["core2/1E7F220.c", "core2/1E7F3A0.c", "core2/1E7EE40.c"]
-rust_notes = "Camera control block is a raw sub-struct at PlayerState+0x38 -> field of Player. Mode and zoom are small u8 codes -> enums. Uses an overlay timer (_batimer_*) slot 7 for zoom debounce. func_800A4338 contains the whole volume-type dispatch -> match on CameraNodeKind enum. No pointer tricks beyond offset access."
+rust_notes = "Ported (k0_camera_b): PlayerCameraControl::block_input."
 open_questions = "Meaning of camera modes 5 and 8 and of byte +0x3B (camera lock flag set by func_800A509C from 1EE9AB0) is not certain."
-status = "planned"
+status = "in_progress"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::subsystems::camera"
@@ -2586,11 +2585,10 @@ summary = "Global camera-database (camera volumes/nodes of the current map) owne
 confidence = "medium"
 evidence = "Calls _cadbmgrDll_entrypoint_0/1/2 with &D_80119540; func_800A56A4 frees asset slots via func_8001B754 (core1 asset slot heap_free) and resets the node table to (0,0xFF); func_800A5790 computes data = func_8001B798(asset) + index*D_8011951C[kind]; func_800A5800/5854/5904 are consumed by 1E7D460 (player camera controller, switch on kinds 1/2/3/4/7); func_800A5654 is called from the global tidy (1E80A70 func_800A7FD4) and calls defrag; func_800A5550/5598 call _ncbaspline_entrypoint_5/6 on a per-player camera instance."
 merge_with = ["core2/1E7D460.c"]
-rust_notes = "Single global heap pointer -> owned CameraDb struct in world/camera state. Node data is raw ROM asset bytes indexed by stride -> parse into typed Vec<CameraNode> once in bt_assets::level. Defrag function disappears."
+rust_notes = "Ported (k0_camera_b): NodeDatabase::kind_of."
 open_questions = "The node-data parsing really belongs to an asset format (bt_assets::level) once the cadb* overlays are decompiled; asset id 0x7D passed by func_800A55E0 not identified."
-status = "planned"
+status = "in_progress"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::subsystems::camera"
@@ -2746,11 +2744,10 @@ summary = "Per-player view slots (D_801276D0): for up to 8 players it binds a vi
 confidence = "medium"
 evidence = "func_800A8D70 reads _gcstatusDll_entrypoint_11 (player count) if _gcsectionDll_entrypoint_3(map,0x20) and allocates viewports via func_800A877C (1E80A70); func_800A907C allocates func_800CA334 (view object, 1EA3AA0) and func_8010FB34 (camera instance, 1EE92B0) and binds them via func_800A88C4 (viewport-camera); func_800A93E4/93F8/940C are indexed by PlayerState->unk184 from 1E7D460 and 1E79FD0; func_800A9514 picks min distance func_800EEB40 over all view positions; func_800A9828 stores framebuffer ptr + width/height (defaults 0x130/0xE4) and calls func_800A8D00 (1E80A70 viewport relayout); 1EC1990 calls func_800A9828(buf,0xA0,0x80) for the Jiggywiggy puzzle render target and func_800A9800 to restore."
 merge_with = ["core2/1E80A70.c", "core2/1E9E480.c", "core2/1EE92B0.c"]
-rust_notes = "Parallel fixed arrays of 8 (ids, view objects, camera instances) at hard-coded offsets in one blob -> Vec<PlayerView { viewport, view, camera }>. Defrag (func_800A95C4) disappears. Framebuffer pointer override is an N64 render-to-RAM trick -> render-target handle in the renderer. The render target (func_800A9800, func_800A9828, func_800A989C) is ported as bt_render::gfx::render_target::RenderTarget with Screen::set_render_target and Screen::reset_render_target, and compared against the original in the runner without a mismatch (reports/porting/bt_render/gfx.md). D_80127754 is an ImageHandle (None for the platform's frame buffer), D_80127750 and D_80127752 the size; a change resets the scissors (func_800E7F60) and tells the split screen the size (func_800A8D00)."
+rust_notes = "Ported (k0_camera_b): ViewSlots::camera, view, pane. func_800A9420 waits for a GfxWorld pane-view lookup (not declared by K0-D)."
 open_questions = "func_800A9010/func_800A9670 use 4 'quadrant used' bytes D_801276D4..D7; semantics of the second index argument (param_2) of func_800A907C not fully clear."
 status = "in_progress"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::subsystems::camera"
@@ -4643,11 +4640,10 @@ summary = "Camera shake/quake system: a global pool of 10 slots of 0x7C bytes (D
 confidence = "high"
 evidence = "core2/1EE92B0.c (the camera mode dispatcher with _ncfixposrot/_ncpod cases) reads the viewport position/rotation (func_800CA8B4), calls func_800E1A58(&pos,&rot) and writes them back (func_800CA628). func_800E1804 is called from the world update func_800EA170 in 1EC3810. func_800E1A58 attenuates by distance (func_800EEAD4) between local_1/local_2 (set by func_800E148C to 1000/2000). The offsets are rotated by pitch/yaw (func_800EF8BC/func_800EF934) in func_800E1120/119C/1218. When a slot is full, the slot is chosen at random (func_800DC128(0,10)). ch/cauldronentrydoor.c stops a shake with func_800E1720. The map-property check func_800EA068(0x20) changes the default attenuation."
 merge_with = []
-rust_notes = "Global static array -> a CameraShake struct owned by the camera subsystem, with [ShakeSlot;10] or a Vec. The raw byte-offset accesses (0x74 state, 0x76 positional flag, 0x78 key count, 0x34 keys) must become proper fields; the four overlapping typedef views (LocalEffect, S8012CF90, EffectE1804, EntryE1A58) describe the same struct. Random slot stealing uses the game RNG, so keep it deterministic. func_800E1748 has no return value (an int function); ignore."
+rust_notes = "Ported (k0_camera_b): offset_up, offset_forwards, offset_sideways."
 open_questions = "The exact meaning of map property 0x20 in func_800E1378 (it sets the 'local_3' decay to 0 instead of 0.5), and which of local_2..local_5 is frequency and which is decay, are not fully pinned down."
-status = "planned"
+status = "in_progress"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::subsystems::camera"
@@ -6118,11 +6114,10 @@ summary = "Per-player camera controller object (0x40 bytes, heap-allocated per v
 confidence = "high"
 evidence = "1E82660 creates one controller per player/viewport (func_8010FB34(func_800CA334(), playerIndex)) and calls func_8010FE34/func_80110164 per frame for each of up to 8 players. The mode switch calls _ncfixposrot_entrypoint_0/1/6 and _ncpod_entrypoint_0/1/2/14 ('nc' = camera overlays, as in Banjo-Kazooie's ncDynamicCamera/ncStaticCamera naming) and func_80110424/func_80110B68 (dynamic camera in 1EE9AB0). The update writes position/rotation with func_800CA5B8/func_800CA668/func_800CA628/func_800CAF34 (view setters in 1EA3AA0). func_80110068 relocates the inner objects after defrag(). Accessors are used by 1E7D460, 1E7E9A0, 1E9A960, baanim.c, 1EE9AB0, 1EEBA50, 1EEC780, 1EED8E0 and 1EEE770."
 merge_with = ["core2/1EE9AB0.c"]
-rust_notes = "heap_alloc(0x40) plus manual defrag relocation (func_80110068) becomes Box<CameraController> with owned sub-objects. The s16 mode with switch on enter/exit becomes an enum CameraMode { None, Dynamic(DynamicCam), Fixed(FixedCam), Pod(PodCam) } whose variant data replaces the separate +4/+8/+0x14 handles. Pending-request byte codes 0x28/0x29 become an enum Option<CameraRequest>. Overlay entry points (_ncpod, _ncfixposrot, _ncstart) become direct module calls."
+rust_notes = "Ported (k0_camera_b): the Camera accessors (mode with its copy func_8010FFA8, set_runs, view, updating_now, dynamic, fixed, clip_planes_mut), set_camera_pose, camera_pose."
 open_questions = "The meaning of game flag 0x6B5 (it enables the 1EEE770 helper, which may be a first-person/aim mode or a debug camera) and of the +0x18/+0x19 'force update' bytes."
-status = "planned"
+status = "in_progress"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::subsystems::camera"
@@ -6234,11 +6229,10 @@ summary = "Dynamic-camera collision/obstruction component (slot at camera+0x28, 
 confidence = "high"
 evidence = "func_80112E90 returns 0x80 (component size getter); state at *(param+0x28); all functions called only from 1EE9AB0 (constructor func_8011337C, update func_8011347C/func_80113D30, position-spring update func_8011329C/func_80113640, C-button check func_8011349C) and nc/ba overlays (per header comment). Uses collision raycasts func_800C6A7C, func_800FAB50, func_800FB3C0 and sphere probes func_800E8714/E8870/E8830/E8918/E87E0; stores the hit triangle via func_80114CF4 (1EED8E0)."
 merge_with = ["core2/1EE92B0.c", "core2/1EE9AB0.c", "core2/1EEBA50.c", "core2/1EEBEA0.c", "core2/1EEC090.c", "core2/1EED8E0.c", "core2/1EEE680.c", "core2/1EEEC40.c", "core2/1EEEF00.c", "core2/1EEF790.c"]
-rust_notes = "4 probe handles allocated with func_800E8714 and freed with func_800E87E0 -> owned probe objects with Drop. Collision flag constants (0x860020, 0x820020, 0x20020) -> named bitflags. Angle tables -> const arrays. Depends on world::spatial raycast API."
+rust_notes = "Ported (k0_camera_b): path_is_free, push_out, slide, place_directly, CameraCollision::blocked_long, set_disabled. func_80113410 waits for OcclusionWorld (not declared by K0-D)."
 open_questions = "What the func_800E87xx/E89xx probe objects are (collision sphere tests?)."
-status = "planned"
+status = "in_progress"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::subsystems::camera"
@@ -6256,11 +6250,10 @@ summary = "Camera clip-plane (near/far) computation owned by the camera object i
 confidence = "medium"
 evidence = "Callers only in 1EE92B0 (func_80114BD4 alloc at camera+0x10, func_8011490C + func_80114C9C in func_80110164 feeding func_800CA6C0 = set projection near/far, func_80114CB0/CC0 setters, func_80114CD4 defrag) and func_80114CF4 from 1EEC780. Constants 1000/32000, *0.0078125 (=1/128), min near 10/25; iterates players (func_800F5898) and marker actors (func_800BE444, func_80106790)."
 merge_with = ["core2/1EE92B0.c", "core2/1EE9AB0.c", "core2/1EEBA50.c", "core2/1EEBEA0.c", "core2/1EEC090.c", "core2/1EEC780.c", "core2/1EEE680.c", "core2/1EEEC40.c", "core2/1EEEF00.c", "core2/1EEF790.c"]
-rust_notes = "Fixed 7-entry hit history -> [Hit; 7] ring buffer. heap_alloc/defrag wrappers disappear. Near/far output feeds bt_render::camera projection; the decision logic is game-side (queries players/markers/collision)."
+rust_notes = "Ported (k0_camera_b): ClipPlanes::new, nearest_probe, near_and_far, store_triangle, probe_end, lower_to_sphere, target_radius_factor. func_80114C7C and func_80114CD4 dropped (D-20). func_80114444 ported as target_radius_factor(world, slot) (D-4b-3; plan gap: the plan's signature has no slot, the original passes its own argument to func_800F5410)."
 open_questions = "Could be split so pure projection-range math sits in bt_render::camera; kept together because every step queries game state."
-status = "planned"
+status = "in_progress"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::subsystems::camera"
@@ -6299,7 +6292,7 @@ summary = "Per-camera underwater view effect: allocated by the camera object (ca
 confidence = "medium"
 evidence = "All callers in 1EE92B0: func_80115118 in camera constructor func_8010FB34, func_801151C4 in camera update func_8010FC38, func_80114FA4 in draw func_8010FAEC, func_801150F8 in destructor, func_80115324 after defrag. func_800B99CC (1E93280) emits G_SETPRIMCOLOR-like 0xF8 colour + fill rect (screen tint); func_800EA05C = current map id used as table key; ray func_800BEF00 with mask 0x1F00 checks surface flag 0x20000."
 merge_with = ["core2/1EE92B0.c"]
-rust_notes = "Per-map colour table and excluded-map list -> const tables keyed by map enum (data is code-side, not ROM asset). defrag back-pointer fix-up (func_80115324) disappears. Display-list emission goes through bt_render. The visual side (func_80114EEC, func_80114FA4) is bt_render::effects::underwater (wave 3b, w2) and compared against the original in the runner without a mismatch: UnderwaterView is the 0x14-byte block that func_80115118 allocates (camera, table_index, depth, submerged, wobbled, enabled, phase), wobble shakes the view slot of the camera's player (ViewLenses::add_shake) and draw_tint covers the active scissor with the map's tint (table D_80124A50 is an argument, UnderwaterTint). The kind is changed from snapshot to command_list for this TU (the draw writes a list); the other six functions are bt_game::subsystems::camera and are compared as a snapshot. The flag at +0xC (`submerged`) is what the fog reads through the player's camera: bt_render::effects::fog::FogRangeSlot::Submerged is the confirmed name of the second range."
+rust_notes = "Ported (k0_camera_b): UnderwaterTables::tint_index, underwater_submerged. func_801150F8 and func_80115324 dropped (D-20)."
 open_questions = "Exact meaning of flag 0x6B5 checked by func_800DA298 (game flag or feature toggle) and of func_800C4B90's target (viewport/perspective of the player's view)."
 status = "in_progress"
 verification = "command_list"

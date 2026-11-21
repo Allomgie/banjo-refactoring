@@ -1,16 +1,38 @@
 //! The camera of a view slot: its mode, its queued request and the blocks it
 //! owns (`core2/1EE92B0.c`).
 //!
-//! Skeleton of wave 4b's step K0-D: the records `g3/controller.md` T1 to T4.
-//! [`Camera`] is the controller of a view slot ([`ViewSlot::camera`]); it holds
-//! the dynamic camera, the underwater state and the clip planes. The functions
-//! (`func_8010FB34` and its neighbours) are ported by the rest of that plan.
+//! The records `g3/controller.md` T1 to T4. [`Camera`] is the controller of a
+//! view slot ([`ViewSlot::camera`]); it holds the dynamic camera, the
+//! underwater state and the clip planes.
+//!
+//! Ported here (wave 4b, step K0-camera-b): the controller's accessors
+//! ([`Camera::mode`], [`Camera::view`], [`Camera::updating_now`],
+//! [`Camera::dynamic`], [`Camera::fixed`], [`Camera::clip_planes_mut`]:
+//! `func_8010FAE4` with its copy `func_8010FFA8`, `func_8010FF80`,
+//! `func_8010FFD0`, `func_80110014`, `func_8011001C`, `func_80110060`), the
+//! broadcast of the world's state ([`Camera::set_runs`], `func_8010FE00`) and
+//! the two functions that pass the view's pose through ([`set_camera_pose`],
+//! [`camera_pose`]: `func_8010FE14`, `func_8010FFB0`). The rest of that plan's
+//! functions are ported by the rest of that plan.
+//!
+//! Equivalence decisions:
+//! - `func_8010FFA8` is a copy of `func_8010FAE4` and is merged with it
+//!   (PORTING_GUIDE 6.7): both aliases are on [`Camera::mode`].
+//! - `func_8010FE14` and `func_8010FFB0` are K&R functions that read only the
+//!   controller's first word (the view); the vectors pass through to the
+//!   view's functions, the port hands them over by name. The camera is found
+//!   in its slot again at each call (C1).
+//! - **\[A\]** A camera reference whose slot holds no camera panics
+//!   ("camera without a controller"): the original would read through a NULL
+//!   controller; every caller holds the camera it passes.
 //!
 //! [`ViewSlot::camera`]: super::views::ViewSlot::camera
 
 use crate::actors::player::PlayerSlot;
 use crate::subsystems::camera::clip_planes::ClipPlanes;
 use crate::subsystems::camera::dynamic::DynamicCamera;
+use crate::subsystems::camera::{CameraRef, CameraState, ViewWorld};
+use crate::world::manager::WorldState;
 use bt_core::math::vec3::Vec3;
 use bt_render::effects::underwater::UnderwaterView;
 use bt_render::gfx::split_screen::ViewHandle;
@@ -106,6 +128,108 @@ pub struct Camera {
     pub request: CameraRequest,
 }
 
+// =================================================================== camera: state methods
+
+impl Camera {
+    /// F11 \[fixed\]. The mode. `func_8010FFA8` is a copy \[merged\].
+    #[doc(alias = "func_8010FAE4")]
+    #[doc(alias = "func_8010FFA8")]
+    pub fn mode(&self) -> ControllerMode {
+        self.mode
+    }
+
+    /// F16 \[fixed\]. `runs` = `next` is `WorldState::PLAYING` \[D: the first
+    /// argument passes through unread\].
+    #[doc(alias = "func_8010FE00")]
+    pub fn set_runs(&mut self, next: WorldState) {
+        self.runs = next == WorldState::PLAYING;
+    }
+
+    /// F17 \[fixed\]. The view.
+    #[doc(alias = "func_8010FF80")]
+    pub fn view(&self) -> ViewHandle {
+        self.view
+    }
+
+    /// F19 \[fixed\]. `updating_now` as the byte.
+    #[doc(alias = "func_8010FFD0")]
+    pub fn updating_now(&self) -> u8 {
+        self.updating_now
+    }
+
+    /// F19. Whether an update of the moment runs.
+    pub fn is_updating_now(&self) -> bool {
+        self.updating_now != 0
+    }
+
+    /// F21 \[fixed\]. The dynamic camera \[O4\].
+    #[doc(alias = "func_80110014")]
+    pub fn dynamic(&self) -> Option<&DynamicCamera> {
+        self.dynamic.as_deref()
+    }
+
+    /// F21. The dynamic camera, to change.
+    pub fn dynamic_mut(&mut self) -> Option<&mut DynamicCamera> {
+        self.dynamic.as_deref_mut()
+    }
+
+    /// F22 \[fixed\]. The fixed view \[O4; P4-06\].
+    #[doc(alias = "func_8011001C")]
+    pub fn fixed(&self) -> Option<&FixedView> {
+        self.fixed.as_deref()
+    }
+
+    /// F23 \[fixed\]. The clip planes.
+    #[doc(alias = "func_80110060")]
+    pub fn clip_planes_mut(&mut self) -> &mut ClipPlanes {
+        &mut self.clip
+    }
+}
+
+// =================================================================== camera: the view's pose
+
+/// The camera's view, found in its slot.
+///
+/// # Panics
+///
+/// "camera without a controller" when the slot holds no camera.
+fn view_of<W: CameraState>(world: &W, camera: CameraRef) -> ViewHandle {
+    world.cameras().views.slots[usize::from(camera.0)]
+        .camera
+        .as_ref()
+        .expect("camera without a controller")
+        .view
+}
+
+/// F24 \[fixed\]. Sets the view's pose (`ViewWorld::set_view_pose`) \[D: K&R,
+/// the two vectors pass through\].
+///
+/// # Panics
+///
+/// "camera without a controller" when the slot holds no camera.
+#[doc(alias = "func_8010FE14")]
+pub fn set_camera_pose<W: CameraState + ViewWorld>(
+    world: &mut W,
+    camera: CameraRef,
+    position: &Vec3,
+    rotation: &Vec3,
+) {
+    let view = view_of(world, camera);
+    world.set_view_pose(view, position, rotation);
+}
+
+/// F25 \[fixed\]. The view's pose \[D: K&R, the out-pointers pass through;
+/// O6: returned\].
+///
+/// # Panics
+///
+/// "camera without a controller" when the slot holds no camera.
+#[doc(alias = "func_8010FFB0")]
+pub fn camera_pose<W: CameraState + ViewWorld>(world: &mut W, camera: CameraRef) -> (Vec3, Vec3) {
+    let view = view_of(world, camera);
+    world.view_pose(view)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -118,5 +242,59 @@ mod tests {
         assert_eq!(ControllerMode::FIXED.0, 3);
         assert_eq!(ControllerMode::TERRY.0, 6);
         assert_eq!(ControllerMode::POD.0, 8);
+    }
+
+    fn camera() -> Camera {
+        Camera {
+            view: ViewHandle(0x8000_1230),
+            dynamic: None,
+            fixed: None,
+            underwater: None,
+            clip: ClipPlanes::default(),
+            pod: None,
+            mode: ControllerMode::FIXED,
+            runs: false,
+            updating_now: 0,
+            player: PlayerSlot(0),
+            request: CameraRequest::default(),
+        }
+    }
+
+    #[test]
+    fn the_accessors_read_the_cameras_fields() {
+        let mut camera = camera();
+        assert_eq!(camera.mode(), ControllerMode::FIXED);
+        assert_eq!(camera.view(), ViewHandle(0x8000_1230));
+        assert!(camera.dynamic().is_none());
+        assert!(camera.fixed().is_none());
+        camera.fixed = Some(Box::new(FixedView {}));
+        assert!(camera.fixed().is_some());
+        camera.updating_now = 7;
+        assert_eq!(camera.updating_now(), 7);
+        assert!(camera.is_updating_now());
+        camera.clip_planes_mut().near_override = 3.0;
+        assert_eq!(camera.clip.near_override, 3.0);
+    }
+
+    #[test]
+    fn the_camera_runs_only_while_the_world_plays() {
+        let mut camera = camera();
+        camera.set_runs(WorldState::PLAYING);
+        assert!(camera.runs);
+        camera.set_runs(WorldState::HELD);
+        assert!(!camera.runs);
+        camera.set_runs(WorldState::PLAYING);
+        camera.set_runs(WorldState::LOADING);
+        assert!(!camera.runs);
+    }
+
+    #[test]
+    fn the_update_predicate_is_true_for_any_nonzero_byte() {
+        let mut camera = camera();
+        assert!(!camera.is_updating_now());
+        camera.updating_now = 2;
+        assert!(camera.is_updating_now());
+        camera.updating_now = 1;
+        assert!(camera.is_updating_now());
     }
 }

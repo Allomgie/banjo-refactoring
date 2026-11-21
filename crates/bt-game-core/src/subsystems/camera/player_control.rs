@@ -2,11 +2,19 @@
 //! presets per level and the camera settings per map (`core2/1E7D460.c`,
 //! `core2/1E7F220.c`, `core2/1E7F3A0.c`).
 //!
-//! Skeleton of wave 4b's step K0-D: the records `g3/player_control.md` T1 to T5.
-//! [`PlayerCameraControl`] is a block of 4c's `Player` that 4b owns
-//! (R-component, INTERFACE 3.3); the tables are ROM content held by
-//! [`Cameras`](super::Cameras). The functions are ported by the rest of that
-//! plan.
+//! The records `g3/player_control.md` T1 to T5. [`PlayerCameraControl`] is a
+//! block of 4c's `Player` that 4b owns (R-component, INTERFACE 3.3); the
+//! tables are ROM content held by [`Cameras`](super::Cameras).
+//!
+//! Ported here (wave 4b, step K0-camera-b): the one function that only sets a
+//! byte of the control block, [`PlayerCameraControl::block_input`]
+//! (`func_800A509C`). The rest of that plan's functions are ported by the rest
+//! of that plan.
+//!
+//! Equivalence decisions:
+//! - The original reaches the block through the player's pointer at
+//!   Player+0x38 (`func_800A509C(player)`); the port's method is on the block,
+//!   which 4c copies out and back (INTERFACE 3.3, 4c row 1204).
 
 use bt_render::gfx::split_screen::ViewHandle;
 
@@ -135,4 +143,30 @@ pub struct CameraTableSelection {
     pub zoom_list: Option<usize>,
     pub map_list: Option<usize>,
     pub map_entry: usize,
+}
+
+impl PlayerCameraControl {
+    /// F25 \[fixed\]. Turns the zoom and C-button input off for this frame
+    /// (the update of the player's camera turns it on again).
+    #[doc(alias = "func_800A509C")]
+    pub fn block_input(&mut self) {
+        self.input_blocked = 1;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn blocking_the_input_sets_the_flag_and_nothing_else() {
+        let mut control = PlayerCameraControl::default();
+        control.block_input();
+        assert_eq!(control.input_blocked, 1);
+        let blocked = PlayerCameraControl {
+            input_blocked: 1,
+            ..PlayerCameraControl::default()
+        };
+        assert_eq!(control, blocked);
+    }
 }

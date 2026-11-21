@@ -1,0 +1,231 @@
+# Harness specification for bt_game_core::subsystems::camera::clip_planes
+# (docs/VERIFICATION.md §4).
+#
+# Seven functions of core2/1EED8E0.c, the clip planes of a camera (plan
+# g3/controller.md, decomp dd255b2): the nearest probe record (func_80113FF0),
+# the probe's end point (func_8011413C), the lowering of the nearest distance to
+# a visible sphere (func_801143A4), the radius factor of another player's
+# target (func_80114444), the creation of the block (func_80114BD4),
+# the near and far planes (func_80114C9C) and the storing of a hit triangle
+# (func_80114CF4). The other functions of the TU are ported by the rest of that
+# plan; func_80114C7C (the free) and func_80114CD4 (the defragmentation) are
+# dropped (D-20: the block is inline in the camera). func_80114444 takes the
+# player's slot (D-4b-3; the plan's signature has none): see the findings report.
+#
+# The clip planes are the 0x9C-byte block (layout ClipBlock): the ring position,
+# three flags, the near override, near and far, the stored triangle (three
+# vertices, flags, normal) and seven probe records of twelve bytes.
+#
+# Callee boundary (R-7.4). The view's functions (bt_render::camera::view, another
+# module) are stubs: func_800CB0E8 (the ray along an edge) and func_800CA740 (the
+# forward vector) write the caller's vector, func_800CA8F4 (position and
+# forward vector) writes two locals and func_800CACEC (is the sphere seen) answers
+# per case. The vector library runs for real (allow).
+#
+# Domains (R-7.3). The distances are -1 (no hit) or a distance up to 5,000 (the
+# probe's length); the flags are the surface flags (the stored triangle keeps
+# its bit 18 test: 0x40000); the direction index of the probe is the ray's edge
+# plus one (0 for the forward vector). func_80114BD4 allocates the block: the
+# heap is the runner's served heap (I11, zeroed), which is what the port's block
+# holds beyond the fields func_80114BD4 sets.
+
+module = "bt_game_core::subsystems::camera::clip_planes"
+tu = "core2/1EED8E0.c"
+# Every function reads or writes the planes' block or a stub's vectors (R-6.5):
+# snapshot, confirmed.
+verification = "snapshot"
+callees = "function"
+cases = 300
+
+[heap]
+alloc = "heap_alloc"
+free = "heap_free"
+layouts = ["ClipBlock"]
+
+# A vector.
+[[layout]]
+name = "Vec3F"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "f32[3]", name = "components", range = [-5000.0, 5000.0], special = [0.0, -0.0, 1.0, -1.0] },
+]
+
+# The clip planes (0x9C bytes).
+[[layout]]
+name = "ClipBlock"
+size = 0x9C
+fields = [
+  { offset = 0x0, type = "i16", name = "ring_position", range = [0.0, 5.0] },
+  { offset = 0x2, type = "u8", name = "near_wall", range = [0.0, 1.0] },
+  { offset = 0x3, type = "u8", name = "has_triangle", range = [0.0, 1.0] },
+  { offset = 0x4, type = "u8", name = "override_once", range = [0.0, 1.0] },
+  { offset = 0x8, type = "f32", name = "near_override", range = [0.0, 100.0], special = [0.0, 1.0] },
+  { offset = 0xC, type = "f32", name = "near", range = [0.0, 100.0], special = [0.0, 1.0] },
+  { offset = 0x10, type = "f32", name = "far", range = [0.0, 20000.0], special = [0.0, 1.0] },
+  { offset = 0x14, type = "f32[9]", name = "triangle", range = [-5000.0, 5000.0] },
+  { offset = 0x38, type = "u32", name = "triangle_flags" },
+  { offset = 0x3C, type = "f32[3]", name = "triangle_normal", range = [-1.0, 1.0] },
+  { offset = 0x48, type = "u32", name = "probe0_flags", special = [0, 1, 0x40000, 0x20020] },
+  { offset = 0x4C, type = "f32", name = "probe0_distance", range = [-1.0, 5000.0], special = [-1.0, 0.0, 10.0, 25.0, 1000.0] },
+  { offset = 0x50, type = "u8", name = "probe0_valid", range = [0.0, 1.0] },
+  { offset = 0x54, type = "u32", name = "probe1_flags", special = [0, 1, 0x40000, 0x20020] },
+  { offset = 0x58, type = "f32", name = "probe1_distance", range = [-1.0, 5000.0], special = [-1.0, 0.0, 10.0, 25.0, 1000.0] },
+  { offset = 0x5C, type = "u8", name = "probe1_valid", range = [0.0, 1.0] },
+  { offset = 0x60, type = "u32", name = "probe2_flags", special = [0, 1, 0x40000, 0x20020] },
+  { offset = 0x64, type = "f32", name = "probe2_distance", range = [-1.0, 5000.0], special = [-1.0, 0.0, 10.0, 25.0, 1000.0] },
+  { offset = 0x68, type = "u8", name = "probe2_valid", range = [0.0, 1.0] },
+  { offset = 0x6C, type = "u32", name = "probe3_flags", special = [0, 1, 0x40000, 0x20020] },
+  { offset = 0x70, type = "f32", name = "probe3_distance", range = [-1.0, 5000.0], special = [-1.0, 0.0, 10.0, 25.0, 1000.0] },
+  { offset = 0x74, type = "u8", name = "probe3_valid", range = [0.0, 1.0] },
+  { offset = 0x78, type = "u32", name = "probe4_flags", special = [0, 1, 0x40000, 0x20020] },
+  { offset = 0x7C, type = "f32", name = "probe4_distance", range = [-1.0, 5000.0], special = [-1.0, 0.0, 10.0, 25.0, 1000.0] },
+  { offset = 0x80, type = "u8", name = "probe4_valid", range = [0.0, 1.0] },
+  { offset = 0x84, type = "u32", name = "probe5_flags", special = [0, 1, 0x40000, 0x20020] },
+  { offset = 0x88, type = "f32", name = "probe5_distance", range = [-1.0, 5000.0], special = [-1.0, 0.0, 10.0, 25.0, 1000.0] },
+  { offset = 0x8C, type = "u8", name = "probe5_valid", range = [0.0, 1.0] },
+  { offset = 0x90, type = "u32", name = "probe6_flags", special = [0, 1, 0x40000, 0x20020] },
+  { offset = 0x94, type = "f32", name = "probe6_distance", range = [-1.0, 5000.0], special = [-1.0, 0.0, 10.0, 25.0, 1000.0] },
+  { offset = 0x98, type = "u8", name = "probe6_valid", range = [0.0, 1.0] },
+]
+
+[[function]]
+original = "func_80113FF0"
+rust = "ClipPlanes::nearest_probe"
+returns = "i32"
+inputs = [
+  { name = "state", type = "ClipBlock*" },
+]
+
+# The end point: the view's edge ray (dir_index - 1) or its forward vector (0),
+# scaled to `length`. The function writes through its second argument.
+[[function]]
+original = "func_8011413C"
+rust = "probe_end"
+inputs = [
+  { name = "cam", type = "u32" },
+  { name = "out", type = "Vec3F*" },
+  { name = "length", type = "f32", range = [0.0, 5000.0], special = [0.0, 1.0, 100.0] },
+  { name = "dir_index", type = "i32", range = [-1.0, 8.0], special = [0, 1, 2, 7] },
+]
+allow = ["func_800EF334"]
+b10 = "The same effect as in bt_core::math::vec3::scale_assign, which the function calls: a ray component just above the smallest normal float (about 1.2e-38) times a length below 1 is subnormal, which the console flushes to zero and the host keeps (36 of 300 cases with the values on; with them off none, and every differing case holds such a value). Unreachable through the callers: the ray is an edge of the view's frustum or its forward vector, a direction whose components are zero or far above 1e-38, scaled by a probe length of 1 or more (findings report, DEVIATIONS section 5)."
+stubs = [
+  { callee = "func_800CB0E8", args = ["u32", { out = "f32[3]", range = [-1.0, 1.0] }, "i32"] },
+  { callee = "func_800CA740", args = ["u32", { out = "f32[3]", range = [-1.0, 1.0] }] },
+]
+
+# Lowers min_dist to the sphere's distance along the view when that is nearer and
+# the view sees the sphere.
+[[function]]
+original = "func_801143A4"
+rust = "lower_to_sphere"
+returns = "i32"
+inputs = [
+  { name = "cam", type = "u32" },
+  { name = "center", type = "Vec3F*" },
+  { name = "radius", type = "f32", range = [0.0, 500.0], special = [0.0, 1.0, 40.0] },
+  { name = "min_dist", type = "f32[1]", range = [-100.0, 5000.0], special = [0.0, 25.0, 1000.0] },
+]
+allow = ["func_800EFB24", "func_800EEAA4"]
+stubs = [
+  { callee = "func_800CA8F4", args = ["u32", { out = "f32[3]", range = [-5000.0, 5000.0] }, { out = "f32[3]", range = [-1.0, 1.0] }] },
+  { callee = "func_800CACEC", args = ["u32", "f32[3]", "f32"], returns = "u32", value = "random_bool" },
+]
+
+# The distance's boundary: the view is at the origin looking along +z (fixed
+# stub outputs), the radius 0 and the nearest distance 0, so the sphere's
+# distance is the centre's z: a centre with z exactly 0 (a special value) is a
+# distance equal to the nearest, which is not lowered (strict comparison).
+[[function]]
+original = "func_801143A4"
+rust = "lower_to_sphere"
+returns = "i32"
+inputs = [
+  { name = "cam", type = "u32" },
+  { name = "center", type = "Vec3F*" },
+  { name = "radius", type = "f32", range = [0.0, 0.0] },
+  { name = "min_dist", type = "f32[1]", range = [0.0, 0.0] },
+]
+allow = ["func_800EFB24", "func_800EEAA4"]
+stubs = [
+  { callee = "func_800CA8F4", args = ["u32", { out = "f32[3]", value = [0.0, 0.0, 0.0] }, { out = "f32[3]", value = [0.0, 0.0, 1.0] }] },
+  { callee = "func_800CACEC", args = ["u32", "f32[3]", "f32"], returns = "u32", value = 1 },
+]
+
+# The radius factor: 1.1 when func_800F5410 (the slot's transformation; a stub of
+# this unit, the original's own $a0 passes through to it) answers 0xD, 0.8
+# otherwise. The slot is an input and logged by the stub. Two entries: one where
+# the stub answers 0xD (a random answer would almost never), one where it answers
+# a drawn value (any other transformation, 0xC and 0xE the neighbours).
+[[function]]
+original = "func_80114444"
+rust = "target_radius_factor"
+returns = "f32"
+inputs = [
+  { name = "slot", type = "i32", range = [0.0, 7.0], special = [0, 1, 7] },
+]
+stubs = [
+  { callee = "func_800F5410", args = ["i32"], returns = "i32", value = 13 },
+]
+
+[[function]]
+original = "func_80114444"
+rust = "target_radius_factor"
+returns = "f32"
+inputs = [
+  { name = "slot", type = "i32", range = [0.0, 7.0], special = [0, 1, 7] },
+]
+stubs = [
+  { callee = "func_800F5410", args = ["i32"], returns = "i32", value = "random" },
+]
+
+[[function]]
+original = "func_80114444"
+rust = "target_radius_factor"
+returns = "f32"
+inputs = [
+  { name = "slot", type = "i32", range = [0.0, 7.0], special = [0, 1, 7] },
+]
+stubs = [
+  { callee = "func_800F5410", args = ["i32"], returns = "i32", value = 12 },
+]
+
+[[function]]
+original = "func_80114444"
+rust = "target_radius_factor"
+returns = "f32"
+inputs = [
+  { name = "slot", type = "i32", range = [0.0, 7.0], special = [0, 1, 7] },
+]
+stubs = [
+  { callee = "func_800F5410", args = ["i32"], returns = "i32", value = 14 },
+]
+
+# A new block: heap_alloc(0x9C), the ring, flags, override and the seven records
+# cleared (distance -1). The near, far and triangle are not written.
+[[function]]
+original = "func_80114BD4"
+rust = "ClipPlanes::new"
+returns = "ptr"
+
+[[function]]
+original = "func_80114C9C"
+rust = "ClipPlanes::near_and_far"
+inputs = [
+  { name = "state", type = "ClipBlock*" },
+  { name = "near_out", type = "f32[1]", range = [-1.0, 1.0] },
+  { name = "far_out", type = "f32[1]", range = [-1.0, 1.0] },
+]
+
+# Stores the hit triangle (the vertices, the normal and the flags) unless the
+# flags have bit 18.
+[[function]]
+original = "func_80114CF4"
+rust = "ClipPlanes::store_triangle"
+inputs = [
+  { name = "state", type = "ClipBlock*" },
+  { name = "verts", type = "f32[9]", range = [-5000.0, 5000.0], special = [0.0, 1.0] },
+  { name = "flags", type = "u32", range = "any", special = [0, 0x40000, 0x3FFFF, 0x40001, 0xFFFBFFFF, 0xFFFFFFFF] },
+  { name = "normal", type = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0, -1.0] },
+]
+allow = ["func_800EE7F8"]

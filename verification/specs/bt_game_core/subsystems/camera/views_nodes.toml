@@ -1,0 +1,59 @@
+# Harness specification for bt_game_core::subsystems::camera::nodes
+# (docs/VERIFICATION.md §4).
+#
+# One function of core2/1E7EE40.c, the camera node database (plan g3/views.md,
+# decomp dd255b2): func_800A5854 returns the kind byte of a node, read at
+# node * 2 + 0x3C of the block D_80119540 points to. The other functions of the
+# TU are ported by the rest of that plan.
+#
+# State: the pointer D_80119540, which refers to the database's block here
+# (the case's own object: a block of 0x4C bytes, room for the eight nodes the
+# domain below names). Its node table is the bytes from +0x3C, a kind and an
+# index per node.
+#
+# Domain (R-7.3, Q-4b3-7). The node is 0 to 7 (the table the case holds): a
+# node beyond the table reads past the block in the original; the port panics
+# ("camera node out of range", DEVIATIONS row V4, glitch candidate: the nodes
+# come from map data), which a unit test of the port checks. The kind is a byte
+# of map data, 0 for none.
+#
+# No callee.
+
+module = "bt_game_core::subsystems::camera::nodes"
+tu = "core2/1E7EE40.c"
+# The function reads the database (R-6.5): snapshot, confirmed.
+verification = "snapshot"
+callees = "function"
+cases = 300
+
+# The block D_80119540 points to: eight nodes (+0x3C), the slot count (+0x38),
+# the current node (+0x30).
+[[layout]]
+name = "NodeDatabase"
+size = 0x4C
+fields = [
+  { offset = 0x30, type = "i32", name = "current_node", range = [-1.0, 7.0] },
+  { offset = 0x38, type = "i32", name = "slot_count", range = [0.0, 6.0] },
+  { offset = 0x3C, type = "u8[16]", name = "nodes", special = [0, 1, 8, 255] },
+]
+
+# The cell D_80119540.
+[[layout]]
+name = "DatabaseCell"
+size = 4
+fields = [
+  { offset = 0x0, type = "ptr", name = "database", points_to = "NodeDatabase" },
+]
+
+[[state]]
+name = "database"
+global = "D_80119540"
+layout = "DatabaseCell"
+
+[[function]]
+original = "func_800A5854"
+rust = "NodeDatabase::kind_of"
+returns = "u8"
+inputs = [
+  { name = "node", type = "i32", range = [0.0, 7.0], special = [0, 1, 6, 7] },
+]

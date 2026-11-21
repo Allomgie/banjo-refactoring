@@ -1,0 +1,63 @@
+# Harness specification for bt_game_core::subsystems::camera::shakes
+# (docs/VERIFICATION.md §4).
+#
+# Three functions of core2/1EBAA10.c, the camera shakes (plan g3/shakes.md,
+# decomp dd255b2): the offsets of a camera pose along its up, forward and
+# sideways axes (func_800E1120, func_800E119C, func_800E1218). The other
+# functions of the TU are ported by the rest of that plan.
+#
+# Each builds the vector (0, amount, 0), (0, 0, amount) or (amount, 0, 0),
+# turns it by the rotation's pitch about X and then its yaw about Y, and adds
+# it to the position (the first argument, in and out). The vector library
+# (set, rotate_x, rotate_y, add) runs for real (allow), with the sine table
+# of the build, which the test installs into the port (ROM content, D-18).
+#
+# Domains (R-7.3). The rotation is a camera pose's angles in degrees: the
+# game keeps them in 0 to 360, the range here is wider (-720 to 720) to meet
+# the wrap of the sine table's index; the amount is a shake's offset (the
+# callers' literals reach a few hundred units) and the position a world
+# position. A conversion the console cannot make (an angle that turns the
+# table index out of the integer range) stops the game: traps = "float_to_int".
+
+module = "bt_game_core::subsystems::camera::shakes"
+tu = "core2/1EBAA10.c"
+# Pure functions of their arguments (R-6.5): snapshot, confirmed.
+verification = "snapshot"
+callees = "tu"
+cases = 500
+
+[[function]]
+original = "func_800E1120"
+rust = "offset_up"
+inputs = [
+  { name = "position", type = "f32[3]", range = [-5000.0, 5000.0], special = [0.0, 1.0, -1.0] },
+  { name = "rotation", type = "f32[3]", range = [-720.0, 720.0], special = [0.0, 90.0, -90.0, 180.0, 360.0, 1.0e12, -1.0e12] },
+  { name = "amount", type = "f32", range = [-1000.0, 1000.0], special = [0.0, 1.0, -1.0, 25.0] },
+]
+allow = ["func_800EFA4C", "func_800EF8BC", "func_800EF934", "func_800EF04C", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818"]
+b10 = "The same effect as in bt_core::math::vec3::rotate_x and rotate_y, which the function calls: with a rotation angle just above the smallest normal float (about 1.2e-38) the product with 1/360 is subnormal, which the console flushes to zero and goes on, and the port's truncate_to_i32 panics; and a product of a sine with the amount or a position component that small is subnormal, which the console flushes and the host keeps. 733 of 1,490 cases differ with the values on; with them off none, and every differing case holds such a value. Unreachable through the callers: the rotation is a view's pose (angles in degrees from the trig helpers), the amount a shake's offset, which the update stops when it falls below a threshold far above 1e-38 (findings report, DEVIATIONS section 5)."
+traps = "float_to_int"
+
+[[function]]
+original = "func_800E119C"
+rust = "offset_forwards"
+inputs = [
+  { name = "position", type = "f32[3]", range = [-5000.0, 5000.0], special = [0.0, 1.0, -1.0] },
+  { name = "rotation", type = "f32[3]", range = [-720.0, 720.0], special = [0.0, 90.0, -90.0, 180.0, 360.0, 1.0e12, -1.0e12] },
+  { name = "amount", type = "f32", range = [-1000.0, 1000.0], special = [0.0, 1.0, -1.0, 25.0] },
+]
+allow = ["func_800EFA4C", "func_800EF8BC", "func_800EF934", "func_800EF04C", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818"]
+b10 = "The same effect as in bt_core::math::vec3::rotate_x and rotate_y, which the function calls: with a rotation angle just above the smallest normal float (about 1.2e-38) the product with 1/360 is subnormal, which the console flushes to zero and goes on, and the port's truncate_to_i32 panics; and a product of a sine with the amount or a position component that small is subnormal, which the console flushes and the host keeps. 732 of 1,490 cases differ with the values on; with them off none, and every differing case holds such a value. Unreachable through the callers: the rotation is a view's pose (angles in degrees from the trig helpers), the amount a shake's offset, which the update stops when it falls below a threshold far above 1e-38 (findings report, DEVIATIONS section 5)."
+traps = "float_to_int"
+
+[[function]]
+original = "func_800E1218"
+rust = "offset_sideways"
+inputs = [
+  { name = "position", type = "f32[3]", range = [-5000.0, 5000.0], special = [0.0, 1.0, -1.0] },
+  { name = "rotation", type = "f32[3]", range = [-720.0, 720.0], special = [0.0, 90.0, -90.0, 180.0, 360.0, 1.0e12, -1.0e12] },
+  { name = "amount", type = "f32", range = [-1000.0, 1000.0], special = [0.0, 1.0, -1.0, 25.0] },
+]
+allow = ["func_800EFA4C", "func_800EF8BC", "func_800EF934", "func_800EF04C", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818"]
+b10 = "The same effect as in bt_core::math::vec3::rotate_x and rotate_y, which the function calls: with a rotation angle just above the smallest normal float (about 1.2e-38) the product with 1/360 is subnormal, which the console flushes to zero and goes on, and the port's truncate_to_i32 panics; and a product of a sine with the amount or a position component that small is subnormal, which the console flushes and the host keeps. 743 of 1,490 cases differ with the values on; with them off none, and every differing case holds such a value. Unreachable through the callers: the rotation is a view's pose (angles in degrees from the trig helpers), the amount a shake's offset, which the update stops when it falls below a threshold far above 1e-38 (findings report, DEVIATIONS section 5)."
+traps = "float_to_int"

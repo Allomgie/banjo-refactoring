@@ -1,11 +1,23 @@
 //! The camera shakes: ten records, their start, their update and their offset
 //! of every camera's pose (`D_8012CF90`, `core2/1EBAA10.c`).
 //!
-//! Skeleton of wave 4b's step K0-D: the records `g3/shakes.md` T1 to T6, which
-//! [`Cameras::shakes`](super::Cameras::shakes) holds. The functions are ported
-//! by the rest of that plan.
+//! Records `g3/shakes.md` T1 to T6, which
+//! [`Cameras::shakes`](super::Cameras::shakes) holds.
+//!
+//! Ported here (wave 4b, step K0-camera-b): the three offsets of a pose along
+//! one axis, turned by the pose's rotation ([`offset_up`], [`offset_forwards`],
+//! [`offset_sideways`]: `func_800E1120`, `func_800E119C`, `func_800E1218`).
+//! They are pure: the position is the only thing they change. The starters,
+//! the frame's update and the offset of every camera
+//! (`func_800E1294` to `func_800E1A58`) are ported by the rest of that plan.
+//!
+//! Equivalence decisions:
+//! - The original rotates its local vector in place (`dst` is `src`); the
+//!   port copies it first, as `bt_core::math::vec3::rotate_x` documents.
+//! - The rotation is the pose's pitch (`rotation.x`) about the X axis, then
+//!   its yaw (`rotation.y`) about the Y axis; the roll is not used.
 
-use bt_core::math::vec3::Vec3;
+use bt_core::math::vec3::{self, Vec3};
 
 /// The shake records (`D_8012CF90`, ten of 0x7C bytes).
 pub const SHAKE_COUNT: usize = 10;
@@ -94,4 +106,104 @@ pub struct Shake {
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Shakes {
     pub records: [Shake; SHAKE_COUNT],
+}
+
+// =================================================================== the pose's offsets
+
+/// Adds the vector (`x`, `y`, `z`) to `position`, turned by the rotation's
+/// pitch about X and then its yaw about Y: the common body of the three
+/// offsets.
+fn add_turned(position: &mut Vec3, rotation: &Vec3, x: f32, y: f32, z: f32) {
+    let mut offset = Vec3::default();
+    vec3::set(&mut offset, x, y, z);
+    let turned = offset;
+    vec3::rotate_x(&mut offset, &turned, rotation.x);
+    let turned = offset;
+    vec3::rotate_y(&mut offset, &turned, rotation.y);
+    vec3::add_assign(position, &offset);
+}
+
+/// F1 \[fixed\]. Adds `amount` along the pose's up axis (the Y axis turned
+/// by the rotation's pitch and yaw) to `position`.
+///
+/// # Panics
+///
+/// As [`vec3::rotate_x`], for a rotation the console cannot convert.
+#[doc(alias = "func_800E1120")]
+pub fn offset_up(position: &mut Vec3, rotation: &Vec3, amount: f32) {
+    add_turned(position, rotation, 0.0, amount, 0.0);
+}
+
+/// F1 \[fixed\]. Adds `amount` along the pose's forward axis (the Z axis
+/// turned by the rotation's pitch and yaw) to `position`.
+///
+/// # Panics
+///
+/// As [`offset_up`].
+#[doc(alias = "func_800E119C")]
+pub fn offset_forwards(position: &mut Vec3, rotation: &Vec3, amount: f32) {
+    add_turned(position, rotation, 0.0, 0.0, amount);
+}
+
+/// F1 \[fixed\]. Adds `amount` along the pose's sideways axis (the X axis
+/// turned by the rotation's pitch and yaw) to `position`.
+///
+/// # Panics
+///
+/// As [`offset_up`].
+#[doc(alias = "func_800E1218")]
+pub fn offset_sideways(position: &mut Vec3, rotation: &Vec3, amount: f32) {
+    add_turned(position, rotation, amount, 0.0, 0.0);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use bt_core::math::trig::{SINE_TABLE_LEN, SineTable, TWO_PI};
+
+    /// Installs the sine table of the tests (`f32::sin`, the quarter points
+    /// exact; not the game's table). Every test of this crate that needs a
+    /// sine table installs this one.
+    fn install_test_sine_table() {
+        let words: Vec<u32> = (0..SINE_TABLE_LEN)
+            .map(|k| {
+                let exact = match k {
+                    0 | 1024 => Some(0.0),
+                    512 => Some(1.0),
+                    1536 => Some(-1.0),
+                    _ => None,
+                };
+                exact
+                    .unwrap_or_else(|| (k as f32 * TWO_PI / SINE_TABLE_LEN as f32).sin())
+                    .to_bits()
+            })
+            .collect();
+        SineTable::from_words(&words).expect("2048 words").install();
+    }
+
+    fn rotation(pitch: f32, yaw: f32) -> Vec3 {
+        Vec3::new(pitch, yaw, 0.0)
+    }
+
+    #[test]
+    fn an_unturned_pose_offsets_along_the_axes() {
+        install_test_sine_table();
+        let flat = rotation(0.0, 0.0);
+        let mut position = Vec3::new(1.0, 2.0, 3.0);
+        offset_up(&mut position, &flat, 10.0);
+        assert_eq!(position, Vec3::new(1.0, 12.0, 3.0));
+        offset_forwards(&mut position, &flat, 5.0);
+        assert_eq!(position, Vec3::new(1.0, 12.0, 8.0));
+        offset_sideways(&mut position, &flat, -4.0);
+        assert_eq!(position, Vec3::new(-3.0, 12.0, 8.0));
+    }
+
+    #[test]
+    fn the_yaw_turns_the_sideways_axis_into_the_forward_one() {
+        install_test_sine_table();
+        let mut position = Vec3::default();
+        offset_sideways(&mut position, &rotation(0.0, 90.0), 1.0);
+        assert!(position.x.abs() < 1.0e-6);
+        assert!((position.z + 1.0).abs() < 1.0e-6);
+    }
 }

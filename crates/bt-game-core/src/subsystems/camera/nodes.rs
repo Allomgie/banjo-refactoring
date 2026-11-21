@@ -1,9 +1,18 @@
 //! The camera node database: per kind of node the data the map loads, the node
 //! table and the current node (`D_80119540`, `core2/1E7EE40.c`).
 //!
-//! Skeleton of wave 4b's step K0-D: the records `g3/views.md` T3 to T6, which
-//! [`Cameras::nodes`](super::Cameras::nodes) holds. The functions are ported by
-//! the rest of that plan.
+//! The records `g3/views.md` T3 to T6, which
+//! [`Cameras::nodes`](super::Cameras::nodes) holds.
+//!
+//! Ported here (wave 4b, step K0-camera-b): the kind of a node
+//! ([`NodeDatabase::kind_of`], `func_800A5854`). The rest of the database's
+//! functions are ported by the rest of that plan.
+//!
+//! Equivalence decisions:
+//! - **\[G\]** The original reads the kind byte at `node * 2 + 0x3C` of the
+//!   block without a bound; a node beyond the table reads past the block.
+//!   The port panics ("camera node out of range", DEVIATIONS row V4, glitch
+//!   candidate: the nodes come from map data).
 
 // `func_800A95C4` (the defrag of the slots' cameras and views) is dropped
 // (D-20).
@@ -61,3 +70,56 @@ pub struct NodeDataRef {
 /// per kind; loaded at start-up by `bt_game` (R-1.10).
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct NodeStrides(pub Vec<i32>);
+
+impl NodeDatabase {
+    /// F39 \[fixed\]. The kind of a node (0 is "no kind").
+    ///
+    /// # Panics
+    ///
+    /// "camera node out of range" for a node beyond the table (row V4).
+    #[doc(alias = "func_800A5854")]
+    pub fn kind_of(&self, node: i32) -> u8 {
+        usize::try_from(node)
+            .ok()
+            .and_then(|index| self.nodes.get(index))
+            .expect("camera node out of range")
+            .kind
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_kind_of_a_node_is_its_entrys_first_byte() {
+        let database = NodeDatabase {
+            nodes: vec![
+                NodeEntry {
+                    kind: 0,
+                    index: 0xFF,
+                },
+                NodeEntry { kind: 5, index: 2 },
+            ],
+            ..NodeDatabase::default()
+        };
+        assert_eq!(database.kind_of(0), 0);
+        assert_eq!(database.kind_of(1), 5);
+    }
+
+    #[test]
+    #[should_panic(expected = "camera node out of range")]
+    fn a_node_beyond_the_table_panics() {
+        NodeDatabase::default().kind_of(0);
+    }
+
+    #[test]
+    #[should_panic(expected = "camera node out of range")]
+    fn a_negative_node_panics() {
+        let database = NodeDatabase {
+            nodes: vec![NodeEntry { kind: 5, index: 2 }],
+            ..NodeDatabase::default()
+        };
+        database.kind_of(-1);
+    }
+}
