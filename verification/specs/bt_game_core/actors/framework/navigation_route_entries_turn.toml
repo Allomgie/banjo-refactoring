@@ -1,0 +1,166 @@
+# Harness specification for bt_game_core::actors::framework::kit::route
+# (docs/VERIFICATION.md §4): the turning entry points _3 (reset), _4 (turn frame), _5 (turn after a step), _6 (turn randomly unless blocked).
+#
+# Wave 4a, step "rest navigation_route" (g3/navigation.md): the ten entry
+# points of su/baddie/routeDll.c (subaddierouteDll_entrypoint_0 to _9). The
+# static helpers are compared in navigation_route.toml; here they run for real
+# inside the entry points. One file per set of states (the layouts below are
+# those of navigation_route.toml). The territory getters are stubs
+# (navigation_route.toml explains why: the plan's Q-g3-28 option b), every
+# call is logged and the port makes them in the original's order.
+#
+# The actor and its marker are objects; the marker's stamp (+0x12) holds the
+# number, the frame counter (func_8001210C), the primary random stream and the
+# time step run for real over their state words, as in navigation_route.toml
+# and rotation_flags_floor.toml.
+
+# Verification kind: snapshot (R-6.5): the functions read and write the bytes
+# of the actor, the result and the graph blocks, and the up-calls are logged;
+# confirmed.
+
+module = "bt_game_core::actors::framework::kit::route"
+tu = "overlays/su/baddie/routeDll.c"
+overlay = "subaddierouteDll"
+verification = "snapshot"
+callees = "tu"
+cases = 500
+
+# ---- layouts ----
+
+# An actor of the steering helpers. The marker is the actor's first word; the
+# territory word's group and volume (bits 31..25 and 9..4) are set by the
+# oracle test; +0x18 holds the anchor (three floats) of func_8080183C.
+[[layout]]
+name = "RouteActor"
+size = 0x9C
+fields = [
+  { offset = 0x0, type = "ptr", name = "marker", points_to = "RouteMarker" },
+  { offset = 0x4, type = "f32[3]", name = "position", range = [-500.0, 500.0] },
+  { offset = 0x14, type = "u32", name = "collision_filter" },
+  { offset = 0x18, type = "f32[3]", name = "anchor", range = [-500.0, 500.0] },
+  { offset = 0x38, type = "f32", name = "scale", range = [0.1, 4.0], special = [1.0] },
+  { offset = 0x44, type = "f32[3]", name = "rotation", range = [0.0, 360.0], special = [0.0, 180.0, 359.0, 360.0] },
+  { offset = 0x54, type = "f32", name = "target_yaw", range = [0.0, 360.0], special = [0.0, 180.0, 359.0, 360.0] },
+  { offset = 0x62, type = "u16", name = "model_radius", range = [0.0, 400.0], special = [0, 1, 0x7FFF, 0x8000, 0xFFFF] },
+  { offset = 0x64, type = "u32", name = "lifecycle", special = [0, 0x80000000, 0x7FFFFFFF, 0xFFFFFFFF] },
+  { offset = 0x70, type = "u32", name = "territory" },
+]
+
+# A marker (core2/1EC4CC0.c): the prop (+0x00, set by the oracle test), the
+# flags with the cached radius in bits 15..5 and bit 0 (the marker belongs to
+# an actor), the actor index in bits 15..5 of +0x1A, the centre of its model
+# in whole units (+0x1E) and its kind in the top ten bits of +0x24.
+[[layout]]
+name = "RouteMarker"
+size = 0x30
+fields = [
+  { offset = 0x0, type = "ptr", name = "prop" },
+  { offset = 0x12, type = "u16", name = "stamp" },
+  { offset = 0x18, type = "u16", name = "flags", range = [32.0, 65535.0], special = [32, 33, 0xFFE0, 0xFFFF] },
+  { offset = 0x1A, type = "u16", name = "actor_slot" },
+  { offset = 0x1E, type = "i16[3]", name = "centre", range = [-100.0, 100.0], special = [0] },
+  { offset = 0x24, type = "u32", name = "packed_high", special = [0, 0x3FFFFF, 0x400000, 0xFFC00000, 0xFFFFFFFF] },
+]
+
+# The result a steering step leaves (0xC bytes).
+[[layout]]
+name = "SteerResult"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "i16[3]", name = "obstacle_position", range = [-1000.0, 1000.0] },
+  { offset = 0x6, type = "u16", name = "block", special = [0, 1, 2, 4, 8, 0x10, 0x1F, 0xFFFF] },
+  { offset = 0x8, type = "ptr", name = "obstacle" },
+]
+
+[[layout]]
+name = "ShortPoint"
+size = 0x8
+fields = [
+  { offset = 0x0, type = "i16[3]", name = "coordinates", range = [-500.0, 500.0], special = [0] },
+]
+
+# ---- state ----
+
+# The frame counter (bt_core::time::FrameCounter), read by func_8001210C.
+[[state]]
+name = "frame_counter"
+global = "D_800459C8"
+type = "i32"
+range = [0.0, 4095.0]
+special = [0, 1, 2, 3, 7, 0x3FF, 0x7FF, 0x7FFFFFFF, -1, -2]
+
+[[state]]
+name = "rng_primary"
+global = "D_8012C7F0"
+type = "u32"
+special = [0, 1, 0xFFFFFFFF]
+
+[[state]]
+name = "frame_delta"
+global = "D_8012C760"
+type = "f32"
+range = [0.0, 0.05]
+special = [0.0, 0.016666668, 0.033333335, 0.050000004]
+
+# ---- functions ----
+
+# Clears all 0xC bytes of the result (the first and the third parameter are not
+# read). The C function has no return value (the register is whatever the
+# callee left).
+[[function]]
+original = "subaddierouteDll_entrypoint_3"
+rust = "SteerResult::reset"
+inputs = [
+  { name = "unused_0", type = "i32" },
+  { name = "result", type = "SteerResult*" },
+  { name = "unused_2", type = "i32" },
+]
+allow = ["rare_memset"]
+
+# True in one frame of four: the frame counter's low two bits equal the low
+# two bits of the marker's number.
+[[function]]
+original = "subaddierouteDll_entrypoint_4"
+rust = "is_turn_frame"
+returns = "i32"
+inputs = [
+  { name = "actor", type = "RouteActor*" },
+]
+allow = ["func_8001210C"]
+
+# With the obstacle bit (4) of the flags the actor turns away from the
+# obstacle (func_808005B0), else the damped turn (func_80102BF8).
+[[function]]
+original = "subaddierouteDll_entrypoint_5"
+rust = "turn_after_step"
+traps = "float_to_int"
+inputs = [
+  { name = "actor", type = "RouteActor*" },
+  { name = "target", type = "ShortPoint*" },
+  { name = "flags", type = "i32", special = [0, 4, 3, 0xFB, 0x1C, -1, 0x10000, 0x10004] },
+  { name = "limit", type = "f32", range = [0.0, 2.0], special = [0.0, 0.5, 1.0] },
+  { name = "speed", type = "f32", range = [0.0, 60.0], special = [0.0, 1.0, 5.0] },
+  { name = "acceleration", type = "f32", range = [0.0, 600.0], special = [0.0, 100.0, 1000.0] },
+]
+allow = ["func_800EE88C", "func_800F1DF4", "func_80102CF4", "func_80102BF8", "func_800F20BC", "func_800F2094", "func_800F1DCC", "func_80013728", "func_800136D0", "mlAbsF", "func_800F1FF0", "func_800D8FF8", "func_80013B70", "func_80013ABC", "func_80102BF8"]
+b10 = "As navigation_route.toml's func_808005B0 and func_80102BF8: an angle just above the smallest normal float is flushed by the console inside the wrap and panics here (docs/DEVIATIONS.md section 5); the angles are an actor's yaw fields, latent."
+
+# Any of the block bits 4, 8, 0x10 (0x1C) ends it with false; else
+# func_80102D98 with the mask, the value 0, the chance (read from the stack as
+# the float the callers pass) and the two offsets as floats.
+[[function]]
+original = "subaddierouteDll_entrypoint_6"
+rust = "turn_randomly_unless_blocked"
+returns = "i32"
+traps = "float_to_int"
+inputs = [
+  { name = "actor", type = "RouteActor*" },
+  { name = "unused_1", type = "i32" },
+  { name = "flags", type = "u32", special = [0, 0x1C, 4, 8, 0x10, 1, 2, 0x20, 0xFFFFFFE3, 0xFFFFFFFF] },
+  { name = "mask", type = "u32", special = [0, 1, 3, 7, 0x3FF, 0x7FFF, 0xFFFFFFFF] },
+  { name = "chance", type = "f32", range = [0.0, 1.0], special = [0.0, 1.0, 0.5] },
+  { name = "min_offset", type = "i32", range = [-100.0, 100.0], special = [0, 1, -1] },
+  { name = "max_offset", type = "i32", range = [-100.0, 100.0], special = [0, 1, -1] },
+]
+allow = ["func_80102D98", "func_80102924", "func_8001210C", "func_800DC298", "func_8010297C", "func_800DC0C0", "func_800136D0", "func_80013728", "func_800DC128", "func_800DC090"]
+b10 = "As rotation_flags_floor.toml's func_80102D98: the angle times 1/360 inside the wrap is subnormal for an offset or yaw just above the smallest normal float, which the console flushes to zero and goes on, where the port's truncation panics. The offsets are integers here, so only the yaw is concerned."

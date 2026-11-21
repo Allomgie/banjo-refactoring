@@ -21689,3 +21689,18 @@ globals = ["src/core2/1EE06E0.c:D_801244F0", "src/core2/1EE06E0.c:D_801244FC", "
 source = "decomp"
 confidence = "medium"
 summary = "The respawn's initialised data (ROM content, places in the tables the world loads): the vanish and return sound scripts (D_801244F0, D_801244FC) and the burst's set-up and particle scripts (D_80124508, D_80124538)."
+
+# Wave 4a, step "rest navigation_route" (w11): the two headings of a steering
+# step, as the port holds them (kit::route::Headings). The original passes them
+# as two float parameters of subaddierouteDll_entrypoint_7.
+
+[[type]]
+name = "Headings"
+module = "bt_game::actors::framework::kit::route"
+kind = "struct"
+size = 0x8
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The two headings of a steering step (kit::route::Headings): the wanted heading, tried first, and the goal heading, which decides the side the alternatives of 30 degrees start on. The flag SWAP_HEADINGS swaps them before the tries. The original takes them as two float parameters of subaddierouteDll_entrypoint_7 (yaw and target)."
+fields_note = "wanted +0x00 (f32), goal +0x04 (f32)."

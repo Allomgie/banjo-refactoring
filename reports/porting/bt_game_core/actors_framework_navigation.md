@@ -335,3 +335,125 @@ The mutants cover every comparison, boundary, constant (the drill attack 0xB), w
 the two draws, the four node-prop min/max and their sources, the group/volume arguments of the query, the
 `everywhere` flag, the bit-field store of the radius (the low half of the activity word must stay), the slot of the
 drilling player, and the stand test.
+
+## Step "rest navigation_route" (wave 4a, worker w11): the ten entry points of `su/baddie/routeDll.c`
+
+Ports `subaddierouteDll_entrypoint_0` to `_9` (plan rows C2, C4 to C10, C17, C18; F2, F4, F5, F6, F8, F10, F11,
+F12, F22, F23) into `kit::route`, which now holds all 24 functions of the TU. Specifications (one per set of state;
+the overlay sweep loads the TU's one overlay for each): `navigation_route_entries_graph.toml` (`_0`, `_1`, `_2`),
+`_turn.toml` (`_3` to `_6`), `_steer.toml` (`_7`), `_follow.toml` (`_8`, `_9`). Adapter
+`port_tests/src/actors_framework_navigation_route_entries.rs`, oracle test
+`port_tests/tests/actors_framework_navigation_route_entries.rs`.
+
+### Functions ported
+
+| Original | Rust item | Cases (traps) | Mismatches | Cases and traps |
+|---|---|---|---|---|
+| `_0` | `RouteGraphs::free` | 600 (0) | 0 | the directory made or not (handle 0 with a count, or handle 1), 0 to 4 slots with or without a graph; the frees of the slots in order, then the directory's, are replayed from the port's before/after |
+| `_1` | `acquire_route` | 600 (0) | 0 | first use (the directory is made: group counts 1, 2, 3, 5, 32) or an existing directory; the actor's own group or the respawn record's (the pool is a real object, `func_80106F30` runs for real); the group with a graph (user counts 1, 2, 3, 0, -1, 32767, -32768: the wrap) or without (0 to 5 volumes that touch, overlap and lie apart); the second allocation's handle 2 or 3 |
+| `_2` | `release_route` | 600 (0) | 0 | the same user counts (1 frees, 0 and -32768 wrap); both groups |
+| `_3` | `SteerResult::reset` | 500 (0) | 0 | with and without an obstacle pointer |
+| `_4` | `is_turn_frame` | 500 (0) | 0 | the frame counter's low two bits equal to the marker number's in a third |
+| `_5` | `turn_after_step` | 500 (0) | 0 | the flags over 0, 4, 3, 0xFB, 0x1C, -1, 0x10000, 0x10004 |
+| `_6` | `turn_randomly_unless_blocked` | 500 (0) | 0 | the flags over the three blocking bits and their neighbours, the mask over 0 to all ones, the frame test passing in half, the chance over 0, 0.5, 1 and random, offsets -100 to 100 |
+| `_7` | `steer` | 800 (141) | 0 | the cases of `try_heading` and `find_obstacle` (territory of 1 to 5 volumes, blockers, graph, walls, rays on a circle's edge, a walk over several volumes, obstacles incl. the stop at 3e9 and the touching sphere) under the flag combinations 0, 0x1000 (anchor), 0x800, 0x4000, 0x100, 0x200, 0x400, 0x2000 and sums; the cube list is asked in every case |
+| `_8` | `follow_territory` | 800 (0) | 0 | the actor on a height bound, on the circle's edge, inside, one unit short, for a blocker, the own volume or any volume; 0 to 3 blockers, also over each other; random neighbour lists |
+| `_9` | `follow_territory_sliding` | 800 (0) | 0 | as `_8`; the flag 2 set or clear; the slide stub's answer and new position random |
+
+### Mismatches found and fixed during the work
+
+None in the port. The oracle runs needed fixes of the oracle test and the spec only: the first allocation of a
+call is the graph's when the directory exists (the test gave it the directory's handle: the original wrote the
+graph into the slots block); `func_80102D98` and `func_80102924` had to be in `_6`'s `allow` (the TU of the
+original `func_80102D98` is core2's, not routeDll's); `func_800EFC7C` in `_8`'s and `_9`'s.
+
+### Heap calls and the adapter (decision for the reviewer)
+
+The port keeps no handles (D-20), so `func_8001B668`, `func_8001B7F0` and `func_8001B754` are stubs whose calls the
+adapter replays from the port's results, at the point of the original's sequence: the directory's allocation right
+after the port has asked the group count (`NavWorld::territory_group_count`), a new graph's before the third volume
+count of the call (the first is the entry's, the second the counting pass's, the third the first list's; if the graph
+has no list the entry replays it after the call). The size passed is derived from the volumes' objects by the
+adapter's own copy of the neighbour test and the block layout of `neighbour_counts`'s arm (which the earlier step
+compared with the original). The graph block is written from the port's lists (the padding bytes stay). `NavWorld`
+got a field `entry: EntryState` (idle for every other function) and calls into the hooks; the territory getters'
+stub log (compared in order) pins the port's calls to the original's. The `acquire_route` of the plan makes the
+counting pass `neighbour_counts` only for its calls (the plan's Q-g3-28 option (b), as the earlier report's open
+point asked).
+
+### Deviations from the plan
+
+| Plan id | What I did instead | Why | Evidence |
+|---|---|---|---|
+| F12 (`steer<W: SteerWorld>`) | as planned; `Headings` is declared in `kit::route` (T7) | the plan declares it | compile |
+| F5 (`release_route(framework, actor)`) | as planned | | |
+| F23 (`reset_at_once: bool`) | as planned; the adapter derives `flags & 2 != 0` | O1 | oracle |
+| C18 / Q-g3-29 | the assembly of the pinned build agrees with the decompiled C in every call, test and order; no deviation of F23 | read `subaddierouteDll_entrypoint_9` (0x80801320 to 0x80801608) with `mips-linux-gnu-objdump -j .subaddierouteDll` | 0 mismatches in 800 cases |
+| Q-g3-28 | the territory getters are stubs (option (b)) | as the earlier steps | |
+
+Further: `follow_territory*` need `PhysicsWorld` (for `slide_out_of_circle`) only in `_9`; `SteerWorld` is unchanged
+(`ActorWorld + SpatialWorld + PlayerWorld + EngineWorld + ModelWorld`).
+
+### Narrowed domains and glitch candidates
+
+| Function | Panic message | DEVIATIONS row |
+|---|---|---|
+| `acquire_route`, `release_route` | "route: the actor has no territory group" (slot -1); "route: the graph directory does not exist"; "route: the group lies outside the graph directory" | `_1` (fragment), `_1`/`_2` (fragment) |
+| `release_route` | "route: the group has no graph to release" | `_2` (fragment) |
+| `follow_territory*` (through `neighbour_holding`) | "route: the group has no graph (no actor acquired it)" and its siblings, as `next_volume`'s | none (as `next_volume`) |
+
+Not compared by the oracle (the original reads beside its blocks): the group -1 cases and a group without a graph.
+The port's panics are covered by unit tests of `release_route`; `acquire_route`'s have no unit test (they need a
+world; the same message comes from `route_slot_mut`, which `release_route`'s tests reach).
+
+### C lookups
+
+| Function | Kind | What the C showed that the plan did not say |
+|---|---|---|
+| `_9` | unverifiable (Q-g3-29) | C and assembly agree (see above); `func_8010BFA4`'s arguments are the actor's position (in/out), the fallback, the zone and the radius as a float |
+| `_6` | plan unclear | the chance is the fifth argument, passed on in `$a3`; the callers pass a float (the stack word is the float's bits); the spec declares it `f32` |
+| `_3` | plan silent | the entry returns garbage (no `return`): not compared |
+| `_1`, `_2`, `_0` | plan unclear (call order for the stub log) | `_1` asks the volume count before it looks at the slot, the counting pass and the allocation follow, one list per volume; `_0` frees the slots in order, then the directory |
+
+### Findings
+
+- **[G]** three rows in the DEVIATIONS fragment. **[D]** four rows in the DECOMP_NOTES fragment.
+- **[E]** `follow_territory` walks the neighbours by the neighbour's own number (unlike `next_volume`'s place in the
+  list: `_8` stores `*data + 1`).
+- **[Q]** B-10: `_5`, `_6`, `_7` keep the values off as the helpers do (reason in the specs, a row in the §5 fragment).
+- **[A]** The slot count of a graph and its handles are checked only through the block bytes the original writes.
+  The padding of the directory block and of the lists is random in the cases and unchanged.
+
+### Changes to code on main
+
+`kit/route.rs`: the ten entry points, `Headings`, `neighbour_holding`, `holds_strictly`, `holds_in_cylinder`,
+`reset_position`, `route_slot_mut`, the module doc; no existing item changed. Runner repository: the helpers of
+`actors_framework_navigation.rs` (`vec3_at`, `set_vec3`, `result_of`, `store_result`, `route_world`,
+`finish_route`, `cubes_of`) and its state constants are `pub(crate)`; `actors_framework_navigation_world.rs`
+got the field `entry` and the calls of the hooks in `territory_group_count`, `territory_volume_count` and the
+blocker getter (no change of behaviour for the other functions).
+
+### Bridge methods replaced
+
+None: the entry points' callers (the kinds) are not ported yet; no `PendingFramework` method names them.
+
+### Oracle runs, gate runs
+
+Oracle runs until green: 7 (graph handles of the first allocation, the `allow` lists of `_6`, `_8`, `_9`, and
+the populate of `steer`'s result). Gate: see the final report of the porter (`gate_full.sh 11 --no-stamp`).
+
+### Mutation check
+
+Job `w11-0001` (104 mutants, one target per entry point, `scripts/mutants.toml`): 103 caught, 1 survived; no
+caught-unit, no build-error, no not-applied. The survivor:
+
+| Mutant | Verdict | Judgement |
+|---|---|---|
+| `steer-noreset-obstacle` (the obstacle is not cleared at the start of `steer`) | survived, **gap closed** | every case gave `steer` a result with no obstacle, so the mutant could not be seen. `populate_steer` now puts an obstacle (a marker) in the input result in half the cases |
+
+Round 2 is job `w11-0002`, `--only steer-noreset-obstacle`, against the final tree (the result of that job is the
+last one). The mutants cover: every comparison and constant of the entry points (user counts and their wraps,
+the respawn record's group and its plus one, the frame test's masks, the three block bits, the 30-degree step,
+four pairs, the side of the goal and its zero, the swap and its order against the search, the normalisation of
+both running headings, the height bounds and the radius of `_8` and `_9`, the order of the neighbours, the
+second pass over the other blockers and its break, the position written back after a slide).

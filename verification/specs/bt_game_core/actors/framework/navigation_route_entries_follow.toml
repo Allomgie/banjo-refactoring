@@ -1,0 +1,149 @@
+# Harness specification for bt_game_core::actors::framework::kit::route
+# (docs/VERIFICATION.md §4): the territory-following entry points _8 and _9.
+#
+# Wave 4a, step "rest navigation_route" (g3/navigation.md): the ten entry
+# points of su/baddie/routeDll.c (subaddierouteDll_entrypoint_0 to _9). The
+# static helpers are compared in navigation_route.toml; here they run for real
+# inside the entry points. One file per set of states (the layouts below are
+# those of navigation_route.toml). The territory getters are stubs
+# (navigation_route.toml explains why: the plan's Q-g3-28 option b), every
+# call is logged and the port makes them in the original's order.
+#
+# _8 and _9 read the actor's position (+0x04) and territory word, the blockers
+# and volumes (stubs, an object per number), the graph (state and blocks as in
+# the graph spec) and the fallback position they reset to. _9 asks
+# func_8010BFA4 (slide out of a circle) through a stub that rewrites the actor's
+# position (an in/out parameter). The decompilation of _9 is a repair of a
+# partial match (Q-g3-29): the oracle decides.
+
+# Verification kind: snapshot (R-6.5): the functions read and write the bytes
+# of the actor, the result and the graph blocks, and the up-calls are logged;
+# confirmed.
+
+module = "bt_game_core::actors::framework::kit::route"
+tu = "overlays/su/baddie/routeDll.c"
+overlay = "subaddierouteDll"
+verification = "snapshot"
+callees = "tu"
+cases = 800
+
+# ---- layouts ----
+
+# The directory of the route graphs (D_80135A90): the handle of the block of
+# slots and the count of groups.
+[[layout]]
+name = "Directory"
+size = 0x4
+fields = [
+  { offset = 0x0, type = "i16", name = "handle", range = [0.0, 3.0] },
+  { offset = 0x2, type = "i16", name = "count", special = [0, 1, 2, 3, 4] },
+]
+
+# A volume or blocker of a territory group (0x18 bytes): the centre, the
+# radius in whole units (+0x0C) and half the height (+0x0E).
+[[layout]]
+name = "TerritoryVolume"
+size = 0x18
+fields = [
+  { offset = 0x0, type = "f32[3]", name = "centre", range = [-300.0, 300.0] },
+  { offset = 0xC, type = "i16", name = "whole_radius", range = [1.0, 300.0], special = [1, 2, 300] },
+  { offset = 0xE, type = "i16", name = "half_height", range = [1.0, 300.0] },
+  { offset = 0x10, type = "f32", name = "radius", range = [1.0, 300.0] },
+  { offset = 0x14, type = "u32", name = "flags" },
+]
+
+# The table of the heap's handles: entries of the block's address and its
+# type; handle h is entry h. Every entry points at a block (all zero unless the
+# oracle test replaces it), and the directory's handle lies in 0 to 3: the
+# overlay sweep of the runner (i20) runs the first seed cases of every
+# function relocated and at its link address and compares them, and a seed case
+# that reads through a wild handle faults at a different pc in the two images.
+[[layout]]
+name = "HandleTable"
+size = 0x20
+fields = [
+  { offset = 0x0, type = "ptr", name = "unused_handle", points_to = "GraphBlock" },
+  { offset = 0x8, type = "ptr", name = "directory", points_to = "GraphBlock" },
+  { offset = 0x10, type = "ptr", name = "graph_first", points_to = "GraphBlock" },
+  { offset = 0x18, type = "ptr", name = "graph_second", points_to = "GraphBlock" },
+]
+
+# A graph block: the offsets table, then the lists (built by the oracle test).
+[[layout]]
+name = "GraphBlock"
+size = 0x80
+fields = [
+  { offset = 0x0, type = "u8[128]", name = "bytes", range = [0.0, 0.0] },
+]
+
+# A point (three floats) and a point in whole units (three halfwords).
+[[layout]]
+name = "Point"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "f32[3]", name = "coordinates", range = [-300.0, 300.0] },
+]
+
+# An actor of the following entry points: the position (+0x04) and the
+# territory word (+0x70: the group plus one in bits 31..25, the volume plus one
+# in bits 9..4).
+[[layout]]
+name = "FollowActor"
+size = 0x9C
+fields = [
+  { offset = 0x4, type = "f32[3]", name = "position", range = [-300.0, 300.0] },
+  { offset = 0x70, type = "u32", name = "territory" },
+]
+
+# ---- state ----
+
+[[state]]
+name = "directory"
+global = "D_80135A90"
+layout = "Directory"
+
+[[state]]
+name = "handle_table"
+global = "D_8007BF10"
+layout = "HandleTable"
+
+# ---- functions ----
+
+# Resets the position to the fallback inside a blocker, keeps the volume
+# up to date through the graph's neighbours; true when the position was reset.
+[[function]]
+original = "subaddierouteDll_entrypoint_8"
+rust = "follow_territory"
+returns = "i32"
+inputs = [
+  { name = "actor", type = "FollowActor*" },
+  { name = "fallback", type = "Point*" },
+  { name = "unused_2", type = "i32" },
+  { name = "unused_3", type = "i32" },
+]
+allow = ["func_801015B0", "func_8001B798", "func_800EE7F8", "func_800EFC7C", "func_800F0064"]
+stubs = [
+  { callee = "func_800CC61C", args = ["i32"], returns = "u8", value = "random" },
+  { callee = "func_800CC684", args = ["i32", "i32"], returns = "ptr", object = { type = "TerritoryVolume*", per_arg = 1, count = 4 } },
+  { callee = "func_800CC63C", args = ["i32", "i32"], returns = "ptr", object = { type = "TerritoryVolume*", per_arg = 1, count = 8 } },
+]
+
+# As _8 with the cylinder test, and with bit 2 of the flags the position is
+# reset at once inside a blocker, else it is slid out of the blocker.
+[[function]]
+original = "subaddierouteDll_entrypoint_9"
+rust = "follow_territory_sliding"
+returns = "i32"
+inputs = [
+  { name = "actor", type = "FollowActor*" },
+  { name = "fallback", type = "Point*" },
+  { name = "unused_2", type = "i32" },
+  { name = "flags", type = "i32", special = [0, 2, 1, 3, -1, 0x7FFFFFFD] },
+]
+allow = ["func_801015B0", "func_8001B798", "func_800EE7F8", "func_800EFC7C", "func_800F0064", "func_800F00A4"]
+stubs = [
+  { callee = "func_800CC61C", args = ["i32"], returns = "u8", value = "random" },
+  { callee = "func_800CC684", args = ["i32", "i32"], returns = "ptr", object = { type = "TerritoryVolume*", per_arg = 1, count = 4 } },
+  { callee = "func_800CC63C", args = ["i32", "i32"], returns = "ptr", object = { type = "TerritoryVolume*", per_arg = 1, count = 8 } },
+  { callee = "func_8010BFA4", args = [{ inout = "f32[3]", range = [-300.0, 300.0] }, "f32[3]", "ptr", "f32"], returns = "i32", value = "random_bool" },
+]

@@ -1,0 +1,186 @@
+# Harness specification for bt_game_core::actors::framework::kit::route
+# (docs/VERIFICATION.md §4): the route graphs' entry points _0 (free), _1 (acquire) and _2 (release).
+#
+# Wave 4a, step "rest navigation_route" (g3/navigation.md): the ten entry
+# points of su/baddie/routeDll.c (subaddierouteDll_entrypoint_0 to _9). The
+# static helpers are compared in navigation_route.toml; here they run for real
+# inside the entry points. One file per set of states (the layouts below are
+# those of navigation_route.toml). The territory getters are stubs
+# (navigation_route.toml explains why: the plan's Q-g3-28 option b), every
+# call is logged and the port makes them in the original's order.
+#
+# The directory D_80135A90 (a handle and a count) and the blocks behind the
+# handles, found through the heap's table of handles (D_8007BF10: func_8001B798
+# runs for real), are state and objects as in navigation_route.toml. The
+# allocations (func_8001B668, func_8001B7F0) and the free (func_8001B754) are
+# stubs: the port keeps no handles (D-20), so the adapter replays the heap
+# calls at the points of the original's sequence and writes the new graph into
+# the block the stub's handle names (the padding bytes of the lists are not
+# written, as in the original). The respawn record an actor without a territory
+# group takes its group from (func_80106F30) runs for real over the respawn
+# pool D_80136F00 (spawn_respawn.toml's layouts). The graph blocks of a case
+# are built by the oracle test.
+
+# Verification kind: snapshot (R-6.5): the functions read and write the bytes
+# of the actor, the result and the graph blocks, and the up-calls are logged;
+# confirmed.
+
+module = "bt_game_core::actors::framework::kit::route"
+tu = "overlays/su/baddie/routeDll.c"
+overlay = "subaddierouteDll"
+verification = "snapshot"
+callees = "tu"
+cases = 600
+
+# ---- layouts ----
+
+# The directory of the route graphs (D_80135A90): the handle of the block of
+# slots and the count of groups.
+[[layout]]
+name = "Directory"
+size = 0x4
+fields = [
+  { offset = 0x0, type = "i16", name = "handle", range = [0.0, 3.0] },
+  { offset = 0x2, type = "i16", name = "count", special = [0, 1, 2, 3, 4] },
+]
+
+# A volume or blocker of a territory group (0x18 bytes): the centre, the
+# radius in whole units (+0x0C) and half the height (+0x0E).
+[[layout]]
+name = "TerritoryVolume"
+size = 0x18
+fields = [
+  { offset = 0x0, type = "f32[3]", name = "centre", range = [-300.0, 300.0] },
+  { offset = 0xC, type = "i16", name = "whole_radius", range = [1.0, 300.0], special = [1, 2, 300] },
+  { offset = 0xE, type = "i16", name = "half_height", range = [1.0, 300.0] },
+  { offset = 0x10, type = "f32", name = "radius", range = [1.0, 300.0] },
+  { offset = 0x14, type = "u32", name = "flags" },
+]
+
+# The table of the heap's handles: entries of the block's address and its
+# type; handle h is entry h. Every entry points at a block (all zero unless the
+# oracle test replaces it), and the directory's handle lies in 0 to 3: the
+# overlay sweep of the runner (i20) runs the first seed cases of every
+# function relocated and at its link address and compares them, and a seed case
+# that reads through a wild handle faults at a different pc in the two images.
+[[layout]]
+name = "HandleTable"
+size = 0x20
+fields = [
+  { offset = 0x0, type = "ptr", name = "unused_handle", points_to = "GraphBlock" },
+  { offset = 0x8, type = "ptr", name = "directory", points_to = "GraphBlock" },
+  { offset = 0x10, type = "ptr", name = "graph_first", points_to = "GraphBlock" },
+  { offset = 0x18, type = "ptr", name = "graph_second", points_to = "GraphBlock" },
+]
+
+# A graph block: the offsets table, then the lists (built by the oracle test).
+[[layout]]
+name = "GraphBlock"
+size = 0x80
+fields = [
+  { offset = 0x0, type = "u8[128]", name = "bytes", range = [0.0, 0.0] },
+]
+
+# An actor of the graph entry points: the territory word (+0x70: the group plus
+# one in bits 31..25) and the components word (+0x94: the respawn record id in
+# bits 29..20).
+[[layout]]
+name = "GraphActor"
+size = 0x9C
+fields = [
+  { offset = 0x70, type = "u32", name = "territory" },
+  { offset = 0x94, type = "u32", name = "components" },
+]
+
+# The respawn pool (spawn_respawn.toml): 12 records and the head.
+[[layout]]
+name = "RespawnPool"
+size = 316
+fields = [
+  { offset = 0x0, type = "i16", name = "element_size", range = [24.0, 24.0] },
+  { offset = 0x2, type = "i16", name = "capacity", range = [13.0, 13.0] },
+  { offset = 0x4, type = "i16", name = "link_0", range = [1.0, 12.0] },
+  { offset = 0x1C, type = "i16", name = "link_1", range = [0.0, 12.0] },
+  { offset = 0x34, type = "i16", name = "link_2", range = [0.0, 12.0] },
+  { offset = 0x4C, type = "i16", name = "link_3", range = [0.0, 12.0] },
+  { offset = 0x64, type = "i16", name = "link_4", range = [0.0, 12.0] },
+  { offset = 0x7C, type = "i16", name = "link_5", range = [0.0, 12.0] },
+  { offset = 0x94, type = "i16", name = "link_6", range = [0.0, 12.0] },
+  { offset = 0xAC, type = "i16", name = "link_7", range = [0.0, 12.0] },
+  { offset = 0xC4, type = "i16", name = "link_8", range = [0.0, 12.0] },
+  { offset = 0xDC, type = "i16", name = "link_9", range = [0.0, 12.0] },
+  { offset = 0xF4, type = "i16", name = "link_10", range = [0.0, 12.0] },
+  { offset = 0x10C, type = "i16", name = "link_11", range = [0.0, 12.0] },
+  { offset = 0x124, type = "i16", name = "link_12", range = [0.0, 12.0] },
+]
+
+# The variable D_80136F00 that holds the pool's pointer.
+[[layout]]
+name = "RespawnPoolRef"
+size = 0x4
+fields = [
+  { offset = 0x0, type = "ptr", name = "pool", points_to = "RespawnPool" },
+]
+
+# ---- state ----
+
+[[state]]
+name = "directory"
+global = "D_80135A90"
+layout = "Directory"
+
+[[state]]
+name = "handle_table"
+global = "D_8007BF10"
+layout = "HandleTable"
+
+[[state]]
+name = "respawn_pool"
+global = "D_80136F00"
+layout = "RespawnPoolRef"
+
+# ---- functions ----
+
+# Frees every graph (the slots whose handle is not 0, in order) and the
+# directory, and clears the directory's handle and count.
+[[function]]
+original = "subaddierouteDll_entrypoint_0"
+rust = "RouteGraphs::free"
+inputs = []
+allow = ["func_801015B0", "func_8001B798"]
+stubs = [
+  { callee = "func_8001B754", args = ["i32"] },
+]
+
+# Acquires the graph of the actor's territory group: the directory on first
+# use, the respawn record's group for an actor without one, the user count
+# plus one when the graph exists, else the graph is built (the sizing pass,
+# the allocation, a list per volume).
+[[function]]
+original = "subaddierouteDll_entrypoint_1"
+rust = "acquire_route"
+inputs = [
+  { name = "actor", type = "GraphActor*" },
+]
+allow = ["func_801015B0", "func_801015BC", "func_8001B798", "func_80106F30", "freelist_at", "func_800EFC7C"]
+stubs = [
+  { callee = "func_800CC5E8", returns = "i32", value = "random" },
+  { callee = "func_8001B668", args = ["i32", "i32"], returns = "i16", value = "random", per_call = 2 },
+  { callee = "func_8001B7F0", args = ["i32", "i32", "i32"] },
+  { callee = "func_800CC5F4", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "func_800CC63C", args = ["i32", "i32"], returns = "ptr", object = { type = "TerritoryVolume*", per_arg = 1, count = 8 } },
+]
+notes = "The stop of the plan's C4 (no group from either source) is not a case: the original indexes the slot -1 (a glitch candidate, DEVIATIONS); the unit test covers the port's panic."
+
+# Drops a user of the actor's own group's graph; at 0 the graph is freed (the
+# slot's handle and count are cleared).
+[[function]]
+original = "subaddierouteDll_entrypoint_2"
+rust = "release_route"
+inputs = [
+  { name = "actor", type = "GraphActor*" },
+]
+allow = ["func_801015B0", "func_8001B798"]
+stubs = [
+  { callee = "func_8001B754", args = ["i32"] },
+]
