@@ -44,15 +44,16 @@
 //! placement chain needs a world the manager's oracle does not have.
 //! Step bridge-B3 switched the cutscene broadcast of the settling
 //! ([`broadcast_cutscene`]) and the asset-cache test of the stale-resource
-//! release ([`model_cached`]); the fade ([`PendingFramework::update_fade`](super::world::PendingFramework::update_fade))
-//! stays a bridge method, because its end asks the actor's respawn record,
-//! whose state machine needs a world the manager's oracle does not have.
+//! release ([`model_cached`]).
 //! Step bridge-B4 switched the respawn pool's set-up and freeing
 //! ([`RespawnRecords::init`](super::respawn::RespawnRecords::init) and
 //! `free`, reached through the framework) and the map's respawn delay
-//! ([`init_respawn_delay_factor`]: the set-up needs a [`SpatialWorld`]); the
-//! actor's respawn record ([`PendingFramework::update_respawn`](super::world::PendingFramework::update_respawn)) stays a
-//! bridge method for the same reason as the fade.
+//! ([`init_respawn_delay_factor`]: the set-up needs a [`SpatialWorld`]).
+//! Step bridge-B4-b switched the two that bridge-B4 kept: the fade
+//! ([`update_fade`]) and the actor's respawn
+//! record ([`update_respawn`]), so that the
+//! update needs the worlds of their callees as well ([`ManagerWorld`],
+//! [`SoundWorld`], [`HitVolumeWorld`] and [`ParticleWorld`]).
 //!
 //! - **\[E\]** The overlay residency (R-3.6): `func_801002C0` asks for the
 //!   main player's position and unloads the code of the kinds of active
@@ -84,16 +85,19 @@ use super::body::sync_marker_rotation;
 use super::floor::{release_floor, update_floor_tint};
 use super::kind::{ActorId, KindFlag, actor_info, kind_has};
 use super::kit::audio::stop_loop_sound;
+use super::kit::fade::update_fade;
+use super::kit::volume::HitVolumeWorld;
 use super::kit::zone::refresh_environment_zone;
 use super::markers::{MarkerId, free as free_marker};
 use super::messages::{Message, broadcast, send_message};
 use super::model::model_cached;
 use super::player_sense::refresh_player_sense;
 use super::resources::{ResourceWorld, release_resources};
-use super::respawn::{init_respawn_delay_factor, release_respawn};
+use super::respawn::{init_respawn_delay_factor, release_respawn, update_respawn};
 use super::world::{
-    ActorWorld, AnimationWorld, CameraWorld, CutsceneWorld, EngineWorld, Framework, MeshFxWorld,
-    PathWorld, PlayerWorld, SceneWorld, SoundWorld, SpatialWorld, TriggerWorld,
+    ActorWorld, AnimationWorld, CameraWorld, CutsceneWorld, EngineWorld, Framework, ManagerWorld,
+    MeshFxWorld, ParticleWorld, PathWorld, PlayerWorld, SceneWorld, SoundWorld, SpatialWorld,
+    TriggerWorld,
 };
 use bt_core::math::geometry::is_point_in_sphere;
 use bt_core::math::vec3::Vec3;
@@ -234,11 +238,15 @@ where
         + SceneWorld
         + CutsceneWorld
         + CameraWorld
+        + ManagerWorld
         + MeshFxWorld
         + PlayerWorld
         + SpatialWorld
         + TriggerWorld
-        + EngineWorld,
+        + EngineWorld
+        + SoundWorld
+        + HitVolumeWorld
+        + ParticleWorld,
 {
     let zones = world.map_has_zones();
     refresh_player_sense(world);
@@ -271,11 +279,15 @@ fn update_actor<W>(
 ) where
     W: ResourceWorld
         + ControllerTiming
+        + ManagerWorld
         + MeshFxWorld
         + SceneWorld
         + SpatialWorld
         + TriggerWorld
-        + EngineWorld,
+        + EngineWorld
+        + SoundWorld
+        + HitVolumeWorld
+        + ParticleWorld,
 {
     if world.actors().get(index).behaviour.alternative_update() {
         if is_active(world, index, reference) {
@@ -300,7 +312,7 @@ fn update_actor<W>(
         world.update_mesh_fx(index);
     }
     if world.actors().get(index).presentation.fading() {
-        world.update_fade(index);
+        update_fade(world, index);
     }
     if world
         .actors()
@@ -309,7 +321,7 @@ fn update_actor<W>(
         .respawn_record()
         .is_some()
     {
-        world.update_respawn(index);
+        update_respawn(world, index);
     }
     if world.actors().get(index).floor.is_some() {
         update_floor_tint(world.framework_mut(), index);
@@ -767,7 +779,7 @@ mod tests {
     }
 
     impl PendingFramework for TestWorld {
-        logged_actor!(update_fade, update_respawn, update_bounce, update_shadow);
+        logged_actor!(update_bounce, update_shadow);
         fn new_cube_prop(&mut self, _: CubeRef) -> CubePropRef {
             unreachable!("no marker is made")
         }
@@ -776,6 +788,36 @@ mod tests {
         fn remove_cube_prop(&mut self, cube: CubeRef, prop: CubePropRef) -> bool {
             self.log.push(format!("free_marker {}", prop.0));
             crate::actors::framework::props::storage::remove_prop(self, cube, prop)
+        }
+    }
+
+    /// No actor of the tests has a respawn record in a state that makes a
+    /// burst of particles, so the volumes and the particles are never asked.
+    impl crate::actors::framework::kit::volume::HitVolumeWorld for TestWorld {
+        fn hit_volumes(
+            &mut self,
+            _: crate::actors::framework::world::ModelSectionRef,
+        ) -> crate::actors::framework::kit::volume::HitVolumes {
+            unreachable!("the manager's unit tests draw no volumes")
+        }
+    }
+
+    impl crate::actors::framework::world::ParticleWorld for TestWorld {
+        fn slot_emitter(&mut self, _: u32) -> bt_render::particles::manager::EmitterId {
+            unreachable!("the manager's unit tests emit no particles")
+        }
+        fn set_emitter_asset(&mut self, _: bt_render::particles::manager::EmitterId, _: u16) {
+            unreachable!("the manager's unit tests emit no particles")
+        }
+        fn run_particle_script(
+            &mut self,
+            _: bt_render::particles::manager::EmitterId,
+            _: Option<&Vec3>,
+            _: Option<&Vec3>,
+            _: f32,
+            _: crate::actors::framework::world::ParticleScriptRef,
+        ) -> bt_render::particles::manager::EmitterId {
+            unreachable!("the manager's unit tests emit no particles")
         }
     }
 
@@ -1132,6 +1174,61 @@ mod tests {
                 .collect::<Vec<_>>(),
             ["finish_source 7"]
         );
+    }
+
+    /// An actor of kind 0 (no update hook) with a respawn record in the
+    /// state, at the alpha, fading out (the stepped fade, without deletion).
+    fn fading_respawner(
+        state: crate::actors::framework::respawn::RespawnState,
+        alpha: u8,
+    ) -> TestWorld {
+        let mut world = world(&[0]);
+        world.infos[0].update = None;
+        world.framework.respawns.init();
+        let Framework {
+            actors, respawns, ..
+        } = &mut world.framework;
+        let actor = actors.get_mut(ActorIndex(0));
+        respawns.acquire(actor);
+        respawns.of_actor_mut(actor).expect("a record").state = state;
+        actor.alpha = alpha;
+        actor
+            .presentation
+            .set_fade_state(crate::actors::framework::flags::FadeState::Out);
+        world
+    }
+
+    #[test]
+    fn the_update_fades_an_actor_out_by_seven_a_frame() {
+        use crate::actors::framework::respawn::RespawnState;
+        // The record is alive: the respawn arm leaves it alone.
+        let mut world = fading_respawner(RespawnState::ALIVE, 20);
+        update(&mut world);
+        assert_eq!(world.framework.actors.get(ActorIndex(0)).alpha, 13);
+    }
+
+    /// The fade runs before the record: a vanishing record sees the alpha the
+    /// fade has just brought to 0 and takes its next state in the same frame,
+    /// which asks the kind's respawn table (the unit-test world has none).
+    #[test]
+    #[should_panic(expected = "the kind of a respawning actor has a table")]
+    fn the_respawn_record_sees_the_alpha_the_fade_left() {
+        use crate::actors::framework::respawn::RespawnState;
+        let mut world = fading_respawner(RespawnState::VANISHING, 7);
+        update(&mut world);
+    }
+
+    /// With the alpha still above 0 after the fade the vanishing record waits.
+    #[test]
+    fn a_vanishing_record_waits_while_the_alpha_is_above_zero() {
+        use crate::actors::framework::respawn::RespawnState;
+        let mut world = fading_respawner(RespawnState::VANISHING, 8);
+        update(&mut world);
+        let framework = &world.framework;
+        let actor = framework.actors.get(ActorIndex(0));
+        assert_eq!(actor.alpha, 1);
+        let record = framework.respawns.of_actor(actor).expect("a record");
+        assert_eq!(record.state, RespawnState::VANISHING);
     }
 
     #[test]

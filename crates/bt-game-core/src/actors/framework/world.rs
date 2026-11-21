@@ -419,22 +419,15 @@ pub trait PathWorld {
 /// `set_prop` and `update_prop` on the framework's `props`); `new_cube_prop`
 /// and `remove_cube_prop` stay (the pushes and the removal of the array need
 /// the pool, its heap and the cubes' ranges in the oracle's world of every
-/// caller), and `update_fade` stays (its end asks the respawn record, whose
-/// state machine needs a world the manager's oracle does not have). Step
+/// caller). Step
 /// bridge-B4 switched `init_respawns`, `free_respawns` and `init_respawn_delay`
 /// ([`RespawnRecords::init`](super::respawn::RespawnRecords::init), `free` and
-/// [`init_respawn_delay_factor`](super::respawn::init_respawn_delay_factor)); it
-/// keeps `update_respawn` and `update_fade` (the manager's oracle would need
-/// the kinds' respawn and animation tables, the map table, the sound, particle
-/// and hit-volume services and the cube grid answered like the original's
-/// real state machine; see the report's section bridge-B4).
+/// [`init_respawn_delay_factor`](super::respawn::init_respawn_delay_factor)); step
+/// bridge-B4-b switched `update_respawn` and `update_fade`
+/// ([`update_respawn`](super::respawn::update_respawn) and
+/// [`update_fade`](super::kit::fade::update_fade), called by the manager's
+/// update).
 pub trait PendingFramework {
-    /// Runs the actor's fade. The original's `_subaddiefade_entrypoint_7`.
-    fn update_fade(&mut self, actor: ActorIndex);
-
-    /// Runs the actor's respawn record. The original's `func_80106F70`.
-    fn update_respawn(&mut self, actor: ActorIndex);
-
     /// Runs the actor's bounce. The original's `_chbounce_entrypoint_8`.
     fn update_bounce(&mut self, actor: ActorIndex);
 

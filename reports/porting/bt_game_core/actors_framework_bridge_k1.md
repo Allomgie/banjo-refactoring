@@ -622,3 +622,146 @@ pool, `free` with the pool dropped before the light collector's release, behind 
 `init_respawn_delay_factor` that the manager's and the lifecycle's oracles must see too (the default factor, the search's
 id, the search's limit); its ticket, counts and source-hash line are in the worker's final answer (the report is part of
 the hashed tree, so it cannot name its own ticket).
+
+## bridge-B4-b (wave 4a, worker w9): the switch of `update_respawn` and `update_fade`
+
+bridge-B4-b ports no function. It removes the last two `PendingFramework` methods of the respawn rest and the fade that
+bridge-B4 kept, and calls the ports instead: `respawn::update_respawn` (`func_80106F70`, port commit `049e809`) and
+`kit::fade::update_fade` (`subaddiefade_entrypoint_7`, `4b803cb`). `PendingFramework` keeps `update_bounce`,
+`update_shadow`, `new_cube_prop` and `remove_cube_prop`.
+
+**Result in one line.** Both methods switched. The manager's oracle compares the call sites with the originals running
+`func_80106F70`, `func_801078AC`, `subaddiefade_entrypoint_7` and `func_80107070` for real, in a domain that stops
+short of the state machine's transitions (limit \[A\]1 below); the transitions are compared in
+`spawn_respawn_state.toml` and `spawn_respawn_respawn.toml`, as before.
+
+### Methods
+
+| Method | Original, port | Switched | Call site | Bounds |
+|---|---|---|---|---|
+| `update_respawn` | `func_80106F70`, `respawn::update_respawn` | yes | `manager::update_actor`: `update_respawn(world, index)` behind the record test | `update`, `update_actor` and `props::update_world_objects`: `ManagerWorld + SoundWorld + HitVolumeWorld + ParticleWorld` added (the compile error names exactly these four) |
+| `update_fade` | `subaddiefade_entrypoint_7`, `kit::fade::update_fade` | yes | `manager::update_actor`: `update_fade(world, index)` behind `presentation.fading()` | none beyond the four (`FadeWorld` is covered by `ResourceWorld`, `ManagerWorld`, `SoundWorld`, `SpatialWorld`, `TriggerWorld`) |
+
+The order is the original's and the port's before: animation, mesh effect, fade, respawn record, floor tint. Removed from
+`PendingFramework` (`world.rs`) and from every implementor: the two methods, in 17 adapters of the runner (the same
+one-line edits as in bridge-B3 and bridge-B4: `never_actor!(update_bounce, update_shadow)` or the two `fn`s), in the unit-test
+worlds of `manager.rs` and `markers.rs` and in `population.rs`'s `logged_actor!` list. Forced touches of other plans' files
+(each only that line): adapters `search_links_kit`, `search_links_world`, `search_links_find`, `rotation_flags_floor`,
+`damage_targets`, `damage_targets_rest`, `markers`, `props_core_a`, `props_core_b`, `props_overlays_b_world`,
+`k1c2_resources`, `presentation_sound_shadow_chain`, `presentation_draw`, `presentation_fade_world` (two worlds),
+`spawn_respawn`, `animation_world`, `navigation_world`, `autospawn_snapshot_world`. `props_core_a` (the adapter whose
+world calls `update_world_objects`) also got the three unreachable impls (`SoundWorld`, `HitVolumeWorld`,
+`ParticleWorld`: new macros `unreached_sound_world!`, `unreached_hit_volume_world!`, `unreached_particle_world!` in
+the shared `framework_stubs.rs`).
+
+### The way chosen: (a), in a smaller form, and why
+
+Two ways were open: (a) give the manager's adapter the respawn chain's world, or (b) a specification of its own on the
+respawn adapters' world. (b) saves nothing: `update` needs every trait of the manager's world (the array in the served
+heap, the marker pool, the props, the player's sense, the pools of the components), which only the manager's adapter has,
+so the new specification would have needed the manager's world with the respawn chain added: the same work with a second
+specification file. So (a): the manager's own specification and adapter, with the update entries
+(`func_800FF62C`, `func_800A5CFC`) widened:
+
+- **What the original runs for real now** (`manager.toml`, `allow`): `func_80106F70`, `func_80107070`, `func_801078AC`,
+  `func_800D90A4`, `func_800F1574` (the frame time's timer), `func_80106F30`, `func_80106E88` (the record lookup), and the
+  whole overlay `subaddiefade` (`subaddiefade:*`, which holds `subaddiefade_entrypoint_7`). The two stubs
+  `func_80106F70` and `subaddiefade_entrypoint_7` are gone from both entries.
+- **Domain of the cases** (`tests/actors_framework_manager.rs`, `give_fades_and_records`, for `update` only): the fade
+  alpha takes the values around the steps of seven in half of the actors; the timed fade's duration and elapsed time (the
+  actor's first two local words) are drawn from a small set whose ratio an `i32` holds (the trap
+  `presentation_fade.toml` compares); the records of the pool (slots 1 to 12) hold a timer of at least 0.5 (the frame's
+  step is at most 0.25), a home, and the waiting state (3, three quarters) or a state `update_respawn` leaves alone (0,
+  5, -1, 6, 1000). A record whose actor fades out with deletion (the stepped fade, state 2 of the fade bits) is always
+  waiting.
+- **What this reaches:** the fade (stepped and timed, all four states, the end of the fade out with deletion: the early
+  return of `set_respawn_state` for a record that waits, and `mark_for_deletion` for an actor without one), the record's
+  waiting arm (`wait_elapsed`: the timer counts down by the frame time), the arms that do nothing, the record test, the
+  order of the calls, and the frame time.
+- **What it does not reach (the limit \[A\]1):** the state machine's transitions (`set_respawn_state` to a state that is
+  not the current one, the relocating, vanishing and returning arms with their burst, sound, animations and cube grid, a
+  waiting record whose timer runs out). They need the kinds' respawn and animation tables, the map table, the sound
+  library's one-shot, the burst's particle and volume stand-ins, the cube grid and the state machine's whole callee chain
+  (about 150 names) in the manager's world: bridge-B4's five steps, about 1000 lines of adapter on top of the manager's
+  1300. They are compared where they are ported, with the same port functions and the original running for real:
+  `spawn_respawn_state.toml` (`set_respawn_state`, `announce_state`, `restore_home`, `begin_wait`, `begin_return`) and
+  `spawn_respawn_respawn.toml` (`update_respawn` with all five states, `update_relocation`, `update_return`,
+  `wait_elapsed`, the burst), and the fade's own `presentation_fade.toml`. What the manager's oracle adds is the
+  composition: the call, its condition, its place in the order, the frame time and the actor it is handed. The widening is
+  a follow-up whose cost is the world's (the five steps of bridge-B4); it needs no change to the port.
+
+### Bounds
+
+- `manager::update`, `manager::update_actor` and `props::update_world_objects`: `+ ManagerWorld + SoundWorld +
+  HitVolumeWorld + ParticleWorld` (`update_world_objects` had `ManagerWorld` already).
+- Nothing else changes: `update_fade` is `FadeWorld` (animation, engine, manager, pending framework, sound, spatial, trigger),
+  `update_respawn` adds the model, model-render, hit-volume and particle worlds; all are in the bound above or in
+  `ResourceWorld`.
+
+### Specifications and adapters
+
+- `manager.toml`: `func_800FF62C` and `func_800A5CFC`, see above (`allow` grew by seven names and the overlay's wildcard
+  replaced the single colour helper `subaddiefade:func_80800450_subaddiefade`, which the wildcard covers; the two stubs
+  are gone). No other specification lists a switched original under `stubs` (`grep` over `verification/specs`).
+- Adapter `actors_framework_manager.rs`: `EngineWorld::frame_time` answers the frame time (the state word
+  `frame_delta`, which the controllers' step read already), `ManagerWorld`, `HitVolumeWorld` and `ParticleWorld` are
+  unreachable impls (the cases reach none of their methods), the two `PendingFramework` methods are gone, and the pool
+  of the respawn records is written back with `store_pool_keeping_used` for the update entries (a record in use keeps the
+  bytes of its timer, which lie over the first two bytes where a free slot has its link).
+- Test `tests/actors_framework_manager.rs`: `give_fades_and_records` (above).
+- Unit tests of `manager.rs` (new): `the_update_fades_an_actor_out_by_seven_a_frame`,
+  `a_vanishing_record_waits_while_the_alpha_is_above_zero` and
+  `the_respawn_record_sees_the_alpha_the_fade_left` (a vanishing record whose actor the fade brings to alpha 0 takes its
+  next state in the same frame: the world has no respawn table, so the state machine's lookup panics; the oracle cannot see
+  this order, see the mutation check).
+- `framework_stubs.rs` (shared): the three macros above.
+
+### Oracle results (0 mismatches everywhere)
+`actors_framework_manager`: 9600 cases (400 per entry, 24 entries), `func_800FF62C` (update) 400 cases and 8061 calls,
+`func_800A5CFC` 400 cases and 7565 calls; all other entries as before, 0 mismatches. Runs until green: the manager's
+oracle 1 (green at the first run after the generator's change).
+
+### Assumptions \[A\] and limits
+1. \[A\] The manager's update cases stop short of the state machine's transitions (see "What it does not reach").
+   Consequently the callees of `set_respawn_state` that the port's `update_respawn` reaches (`ModelWorld`,
+   `ModelRenderWorld`, `AnimationWorld::animation_table`, the cube grid, `SoundWorld::run_sound_script`,
+   `ParticleWorld`, `HitVolumeWorld`) are `unreachable!` in this adapter; a case that reached one would fail with that
+   message, not pass.
+2. \[A\] A waiting record's timer is at least 0.5 and the frame step at most 0.25 (`frame_delta` of `manager.toml`), so
+   the wait never runs out within the frame; a timer that runs out is compared in `spawn_respawn_respawn.toml`.
+3. The limits of bridge-B2 (`update_shadow`) and bridge-B3 (`new_cube_prop`, `remove_cube_prop`) still hold; `update_bounce`
+   is also still a bridge method.
+
+### Deviations from the plan
+- **INTERFACE §17, bridge rows `update_respawn` and `update_fade`:** switched, as planned. The oracle's world is the
+  smaller form described above, not bridge-B4's five steps in full: the brief asks to choose the smaller way and to say
+  why. No deviation in the port.
+
+### C lookups
+None.
+
+### Glitch candidates, narrowed domains, deferred entries closed
+None in the port. The adapter's domain narrowing is \[A\]1 and \[A\]2; no panic message and no DEVIATIONS row (the port
+is unchanged). Fragments: none needed (no new module, no type, no deferred entry closed or added, no new finding, no
+new `pub mod`).
+
+### Mutation check
+Round 1 (13 mutants of the two call sites in `manager::update_actor`, `scripts/mutants.toml`, target: the manager's
+oracle restricted to the update's two entries `func_800FF62C` and `func_800A5CFC`): caught 8 (the fade's call removed, run
+for every actor, negated, or tested on the mesh effect; the respawn call removed, run for every actor, negated or
+restricted to actors with a floor record), survived 5, all order mutants:
+
+- **fade and respawn swapped** (`fade-after-respawn`) and **the fade moved behind the floor tint** (`fade-after-marker`,
+  which also puts it behind the respawn record): the oracle cannot see them, because its domain stops short of the
+  transitions (\[A\]1: the only arm of the record that reads what the fade writes, the vanishing arm's test of the alpha,
+  ends in a transition). Closed by a unit test (`the_respawn_record_sees_the_alpha_the_fade_left`); round 2: both
+  `caught-unit` (`fade-after-marker` was first marked equivalent, which was wrong: the flag is removed).
+- **the respawn record moved behind the floor tint** and **the fade moved before the mesh effect's update or before the
+  animation**: equivalent in this oracle (round 2: `expected-equivalent`, the reason is in the job file): the neighbours
+  write and read disjoint state (the mesh effect's update is a stub that logs the actor; the animation's update reads
+  neither the alpha nor the fade state; the respawn arms the cases reach touch the record only, the floor tint the actor's
+  tint). The order of the fade against the unported mesh effect's update is therefore not compared (the original's own
+  function is a stub in every oracle that reaches it).
+
+Round 2 (the five survivors with the unit test and the `expect` flags) and its ticket, counts and source-hash line are in the
+worker's final answer (the report is part of the hashed tree, so it cannot name its own ticket).

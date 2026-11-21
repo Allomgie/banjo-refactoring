@@ -611,7 +611,7 @@ mod tests {
     }
 
     impl PendingFramework for World {
-        logged_actor!(update_fade, update_respawn, update_bounce, update_shadow);
+        logged_actor!(update_bounce, update_shadow);
         fn new_cube_prop(&mut self, _: CubeRef) -> CubePropRef {
             unreachable!("no marker is made")
         }

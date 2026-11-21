@@ -42,11 +42,12 @@ pub mod node;
 pub mod storage;
 pub mod tables;
 
+use super::kit::volume::HitVolumeWorld;
 use super::manager::update;
 use super::resources::ResourceWorld;
 use super::world::{
-    ActorWorld, CameraWorld, CutsceneWorld, EngineWorld, ManagerWorld, MeshFxWorld, PhysicsWorld,
-    PlayerWorld, SceneWorld, SpatialWorld, TriggerWorld,
+    ActorWorld, CameraWorld, CutsceneWorld, EngineWorld, ManagerWorld, MeshFxWorld, ParticleWorld,
+    PhysicsWorld, PlayerWorld, SceneWorld, SoundWorld, SpatialWorld, TriggerWorld,
 };
 use bt_render::animation::ControllerTiming;
 
@@ -105,7 +106,10 @@ where
         + PlayerWorld
         + SpatialWorld
         + TriggerWorld
-        + EngineWorld,
+        + EngineWorld
+        + SoundWorld
+        + HitVolumeWorld
+        + ParticleWorld,
 {
     if world.world_state().0 != 1 {
         world.record_carried_players();

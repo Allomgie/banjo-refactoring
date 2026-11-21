@@ -1362,7 +1362,7 @@ mod tests {
     }
 
     impl PendingFramework for GridWorld {
-        never_actor!(update_fade, update_respawn, update_bounce, update_shadow);
+        never_actor!(update_bounce, update_shadow);
         fn new_cube_prop(&mut self, cube: CubeRef) -> CubePropRef {
             self.log.push(format!("new_cube_prop {}", cube.0));
             crate::actors::framework::props::storage::new_marker_prop(self, cube)
