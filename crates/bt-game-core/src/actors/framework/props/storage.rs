@@ -459,8 +459,10 @@ fn element_at(pool: &RunPool, index: i32, size: i32, what: &str) -> usize {
 /// `func_800E99E0` with the cube): [`CubeProps::push_marker_prop`] on the
 /// cube's prop range.
 ///
-/// Replaces `PendingFramework::new_cube_prop`, which stays until the
-/// coordinator switches its call sites.
+/// `PendingFramework::new_cube_prop` still stands for it in the stage F
+/// callers (the markers and the spawns): step bridge-B3 of wave 4a did not
+/// switch it (see the report), so that those callers' oracles keep the
+/// original's stub.
 #[doc(alias = "func_800E99E0")]
 pub fn new_marker_prop<W: ActorWorld + SpatialWorld>(world: &mut W, cube: CubeRef) -> CubePropRef {
     let mut range = world.prop_range(cube);
@@ -501,8 +503,8 @@ pub fn new_node<W: ActorWorld + SpatialWorld>(world: &mut W, cube: CubeRef) -> N
 /// Removes a cube prop from the cube (the original's `func_800E9AC0`);
 /// returns whether it was a model.
 ///
-/// Replaces `PendingFramework::remove_cube_prop`, which stays until the
-/// coordinator switches its call sites.
+/// `PendingFramework::remove_cube_prop` still stands for it in the stage F
+/// callers (the marker's free): see [`new_marker_prop`].
 #[doc(alias = "func_800E9AC0")]
 pub fn remove_prop<W: ActorWorld + SpatialWorld>(
     world: &mut W,

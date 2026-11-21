@@ -44,8 +44,7 @@ use super::model_draw::draw_offset;
 use super::resources::ResourceWorld;
 use super::spawn::spawn_at_actor;
 use super::world::{
-    ActorWorld, CollisionWorld, CutsceneWorld, DeferredWorld, EngineWorld, PathWorld,
-    PendingFramework, SpatialWorld,
+    ActorWorld, CollisionWorld, CutsceneWorld, DeferredWorld, EngineWorld, PathWorld, SpatialWorld,
 };
 use crate::world::scene::DrawLayer;
 use crate::world::spatial::{SurfaceFlags, TriangleHit};
@@ -58,14 +57,7 @@ use bt_render::gfx::display_list::DisplayList;
 /// What the shadow kind reaches: the collision casts, the cutscene, the path
 /// followers, the deferred calls and the floor.
 pub trait ShadowWorld:
-    ActorWorld
-    + EngineWorld
-    + CollisionWorld
-    + CutsceneWorld
-    + PathWorld
-    + DeferredWorld
-    + PendingFramework
-    + SpatialWorld
+    ActorWorld + EngineWorld + CollisionWorld + CutsceneWorld + PathWorld + DeferredWorld + SpatialWorld
 {
 }
 
@@ -76,7 +68,6 @@ impl<W> ShadowWorld for W where
         + CutsceneWorld
         + PathWorld
         + DeferredWorld
-        + PendingFramework
         + SpatialWorld
 {
 }

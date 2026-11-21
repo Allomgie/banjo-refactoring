@@ -206,3 +206,259 @@ job `w12-0002` (`workers/w12/mut/w12-0002/result.md`, only the six survivors and
 Caught: floors init/free removed (400 mismatches each), the stop removed, moved before the animation release and doubled
 (`free` and `release_components` entries), the tint removed, negated, unconditional and doubled after the fade, and the
 draw removed (55 mismatches in `markers`).
+
+## bridge-B3 (wave 4a): the bridge switch of model_draw, props_core_a, presentation fade, autospawn_snapshot and presentation draw
+
+bridge-B3 ports no function (decision D-4a-10). It removes the `PendingFramework` methods whose originals the rests
+ported and compared, and calls the ports instead. Each original is ported on main (`grep 'doc(alias = ...)'`):
+`func_80103AC0` (`model::model_cached`), `suautobaddies_entrypoint_1` (`auto_spawn::broadcast_cutscene`),
+`func_800E99E0` (`props::storage::new_marker_prop`), `func_800E9AC0` (`props::storage::remove_prop`),
+`subaddiefade_entrypoint_7` (`kit::fade::update_fade`), `subaddieskeleton_entrypoint_0` (`kit::skeleton::bone_position`)
+and `subaddieskeleton_entrypoint_2` (`kit::skeleton::drawn_point`).
+
+**Result in one line.** Switched: `model_cached`, `auto_spawn`, `cube_prop`, `cube_prop_mut`. Kept, each with its reason
+below: `update_fade`, `new_cube_prop`, `remove_cube_prop`, and the two local traits `shadow::BonePositions` and
+`kit::stun_fx::DrawnPoints`. The brief allows keeping a method whose oracle world cannot be built in reasonable size
+(item 3 of "Per switched method"); what a follow-up needs is stated for each.
+
+### Methods
+
+| Method | Original, port | Switched | Call sites | Bounds |
+|---|---|---|---|---|
+| `model_cached` | `func_80103AC0`, `model::model_cached` | yes | `manager::release_stale_resources` | none (`ResourceWorld` has `ModelWorld`) |
+| `auto_spawn` | `suautobaddies_entrypoint_1`, `auto_spawn::broadcast_cutscene` | yes | `manager::settle_actors` | `CutsceneWorld` added to `settle_actors` |
+| `cube_prop`, `cube_prop_mut` | none (reads and writes of the cube prop array) | yes | `markers.rs` (`add_to_cube`, `move_between_cubes`, `set_prop_position`, `prop_position`, `cached_radius`, `radius`, `set_prop_flag`, `clear_prop_flag`, `replace_prop_flag`, `prop_flag`), `model.rs` (`model_of`, `set_model_keeping_animation`), `kit/find.rs`, `kit/route.rs`, `kit/custom_hits.rs`, `kit/draw_2_5d.rs` | `PendingFramework` dropped where nothing else needed it, see "Bounds" |
+| `update_fade` | `subaddiefade_entrypoint_7`, `kit::fade::update_fade` | **no** | `manager::update_actor` stays `world.update_fade(index)` | |
+| `new_cube_prop` | `func_800E99E0`, `props::storage::new_marker_prop` | **no** | `markers::add_to_cube` stays `world.new_cube_prop(cube)` | |
+| `remove_cube_prop` | `func_800E9AC0`, `props::storage::remove_prop` | **no** | `markers::move_between_cubes` and `markers::free` stay `world.remove_cube_prop(..)` | |
+| `BonePositions::bone_position_of` | `subaddieskeleton_entrypoint_0`, `kit::skeleton::bone_position` | **no** | `shadow::place_shadow_at_bone`, `place_shadow_by_state` | |
+| `DrawnPoints::drawn_point` | `subaddieskeleton_entrypoint_2`, `kit::skeleton::drawn_point` | **no** | `kit::stun_fx::update_stun_fx` | |
+
+A `&CubeProp` call site became a value read (`world.framework().props.prop(prop)`), a `&mut CubeProp` call site an
+`update_prop` closure (`world.framework_mut().props.update_prop(prop, |entry| ..)`); the closure runs once, so the
+order of the reads and writes is the original's. `add_to_cube` keeps the random number between the two stores.
+
+**Why `update_fade` stays.** The fixed-step fade ends a fade out with deletion by asking the actor's respawn record
+(`set_respawn_state(.., WAITING)`, the original's `func_80107070`). The manager's cases give every actor random
+presentation and alpha words, so the update reaches that call; the original's `func_80107070` would have to run for real
+(an `allow`), and its callees are the record's state machine: `begin_wait` calls the marker's sync (`restore_home`), the
+floor, the prop flag, the map's level and the respawn delay, so the manager's world would need the cube grid, the props
+and the map table (`ManagerWorld`) answered like the original. The rest `presentation_fade` solved the question for one
+actor with two dry runs of the port (a record in the waiting state, or none) and the stub's answer; that does not carry
+to the manager's whole update loop. The method, its doc and the call site stay. A follow-up needs the respawn chain's
+world of `spawn_respawn_state` in the manager's adapter (the brief's own example for a method to keep).
+
+**Why `new_cube_prop` and `remove_cube_prop` stay.** The ports push onto and take from the pool of cube props
+(`RunPool`, in the served heap: it grows and shrinks by new heap blocks) and the cube's range (the cube is a pointer to
+four halfwords in the original). The callers of the two methods are the marker functions of `markers.toml` and the
+spawns of `spawn_respawn_*`, `rotation_flags_floor_sync` and the manager's marker free: five specifications whose cubes
+are plain words of stubs (`func_800BDBC4`, `func_800BDB9C`, `func_800BDC44`, `func_800BD948`) and whose props are
+objects the stub of `func_800E99E0` hands out. Running `func_800E99E0` and `func_800E9AC0` for real needs, in each of the
+five: a state word for the pool (`PropPoolRef`, as `props_core_a.toml`), the cubes as objects (`Cube`, four halfwords)
+instead of words, the pool's heap functions and `func_800BE4C4` (the re-pointing of the markers) in `allow`, a test that
+shapes the pool, the cube's range and the marker's prop so that the original's removal is valid (the pool's free runs,
+the range containing the prop), and the adapters' `props` maps replaced by the pool's bytes with the heads swapped as
+`actors_framework_props_core_a.rs` does (`swap_head`, `load_pool`, `finish_pool`). I judged that not to be of reasonable
+size for this unit and kept the two methods; **a follow-up unit can switch them**. This step is the first half of it:
+since now the adapters install their props as elements of `framework.props.props` (`actors_framework_bridge_b3`), only
+the pushes and the removal are left. The accessors were switched without them: a prop that `new_cube_prop` hands out is
+element `k` of the array (the adapter holds all of the case's props, the stub's objects included, in the array from the
+start), and the caller fills it in through `update_prop`.
+
+**Why the two local traits stay.** `BonePositions` is called by the shadow's placement chain
+(`presentation_sound_shadow_chain.toml`: `place_shadow_at_bone`, `place_shadow_by_state`). `kit::skeleton::bone_position`
+needs a `ResourceWorld` (`model_of`, the bone matrices, the skeleton section, the model's joint positions), so the
+chain's world (`LoopWorld`) would need `AnimationWorld`, `ModelRenderWorld`, `MeshFxWorld`, `PhysicsWorld` and a real
+`ModelWorld` answered like the original's `model_of` chain: the world of `actors_framework_presentation_draw.rs`
+(`DrawWorld`, several hundred lines). I tried the switch first: the first compile error is exactly that bound.
+`DrawnPoints` is called by `update_stun_fx` (`presentation_sound_shadow_fx.toml`, `_fx_tie.toml`);
+`kit::skeleton::drawn_point` needs the actor array, the marker pool with its point buffers and `EngineWorld::model_points`
+over the original's memory (`skeleton_world` of the draw adapter), none of which the fx oracles' single actor has. Both
+traits keep their doc and the module \[E\] notes; the switch is the follow-up's.
+
+### Bounds
+
+- `ResourceWorld` and `FadeWorld` keep `PendingFramework`.
+- Dropped, because the function needed `PendingFramework` only for `cube_prop`: `SpriteDrawWorld` (the brief),
+  `ShadowWorld`, `kit::chase` (three functions), `kit::section` (one), `kit::store` (one), `kit::route` (`SteerWorld`,
+  `markers_in_cube`), `kit::find` (`markers_in_cube`, `actors_near`), `kit::custom_hits::target_sphere`,
+  `spawn::assign_target_class`, `snapshot` (two functions), `respawn::begin_vanish`, and in `markers.rs` the functions
+  that neither push nor remove (`set_prop_position`, `prop_position`, `prop_position_f32`, `cached_radius`, `radius`,
+  `bounds`, `set_prop_flag`, `clear_prop_flag`, `replace_prop_flag`, `prop_flag`).
+- Widened: `CutsceneWorld` for `manager::settle_actors`; `PendingFramework` stays for the other marker functions.
+
+### Specifications and adapters
+
+- `manager.toml`:
+  - `func_800FFD10` (`release_stale_resources`): `func_80103AC0` from `stubs` to `allow`; the stub of its callee
+    `func_800D6C34` (the asset cache's test, `i32` to `i32`, `random_bool`) takes its place.
+  - `func_801002C0` (`settle_actors`): `_suautobaddies_entrypoint_1` from `stubs` to `allow` as
+    `suautobaddies_entrypoint_1`, with `func_80101080`, `func_800DC298` and `func_800DC0C0` (the callees the rest's
+    specification allows); `_glcutDll_entrypoint_18` (the cutscene's id, `random`) is a new stub; `func_8010108C` and the
+    array walkers were already allowed. `overlays` gained `suautobaddies`.
+- No other specification lists a switched original under `stubs` (`grep` over `verification/specs`): the specifications
+  of `markers`, `spawn_respawn_*` and `rotation_flags_floor_sync` list `func_800E99E0` and `func_800E9AC0`, which stay.
+- Adapter `actors_framework_manager.rs`: `ModelWorld::asset_cached` is the stub `func_800D6C34`; `CutsceneWorld::cutscene_id`
+  is the stub `_glcutDll_entrypoint_18`; the case's props are installed as elements of `framework.props.props` and read
+  back. The `update_fade` and `remove_cube_prop` stubs are as before.
+- New helper `actors_framework_bridge_b3.rs` (`install`, `add`, `collect`): the case's props by object as the array's
+  elements. It needs a `pub mod` line in `lib.rs` (a helper, no registry entry: `integration/lib_rs.txt`).
+- Adapters that lost methods or moved their props into the array (every implementor of `PendingFramework`):
+  `markers`, `damage_targets`, `damage_targets_rest`, `rotation_flags_floor`, `spawn_respawn` (and its `_state` and
+  `_construct` parts), `search_links_world`, `search_links_kit`, `search_links_find` (its own pool: the props' heads are
+  now set through `update_prop`), `k1c2_resources`, `animation_world`, `navigation_world`, `presentation_draw`,
+  `presentation_fade_world`, `presentation_sound_shadow_chain`, `autospawn_snapshot_world`, `props_core_a`. Where an
+  adapter kept a map or a pair `(CubePropRef, CubeProp)` for the bridge's accessors, the map is installed into the
+  framework's array before the call and read back after it; the `prop` fields of the worlds of `spawn_respawn`,
+  `search_links_world` and `damage_targets` and the `props` fields of `presentation_draw` and `search_links_find` are gone.
+  These are the other plans' adapters and the touches are forced by the removed accessors.
+- `framework_stubs.rs` (shared): two macros split without a change of behaviour, `unreached_model_world_but_extras!` and
+  `unreached_model_extras_but_asset_cached!` (`unreached_model_world!` and `unreached_model_extras!` expand to them), so
+  that the manager's world answers `asset_cached` alone.
+- Port repository, beyond the call sites: `test_stubs.rs` (`unreached_spatial_world!` no longer defines `prop_range` and
+  `prop_range_mut`; the two unit-test worlds of `manager.rs` and `markers.rs` keep real cube props and answer the ranges
+  themselves; no other test world used the macro), and the unit tests of `manager.rs` and `markers.rs`.
+- Unit tests: `manager.rs`'s `TestWorld` keeps a real array of cube props and the range of cube 0 (the marker free runs
+  `remove_prop` behind its logged `remove_cube_prop`); its settling test now sends the map-loaded message through the
+  port's broadcast (the last actor accepts messages and marks itself) instead of a bridge stub. `markers.rs`'s `GridWorld`
+  uses the real array and `new_marker_prop` / `remove_prop` behind its logged `new_cube_prop` / `remove_cube_prop`. 424
+  library tests of the framework pass.
+
+### Oracle results (0 mismatches everywhere)
+Every oracle of an adapter that implements `PendingFramework` is green with 0 mismatches (cases per test binary, as the
+binaries print their totals): manager 9600 (`func_800FFD10` 1499 calls, `func_801002C0` 7745 calls), markers 14000,
+damage_targets 5500 + 5000 + 3000 + 4000, rotation_flags_floor 28929, spawn_respawn 34000, spawn_respawn_state 5000,
+spawn_respawn_construct 4000, search_links 2500 + 1000 + 500 + 20 + 6800 + 500 + 1500 + 1000 + 1000 + 1500 + 2500,
+presentation_draw 4000, navigation 1000 + 7000 + 2000 + 3500, animation 800 + 23091 + 1500, autospawn_snapshot 4400 +
+18400, model_draw 10000 + 3200 + 800 + 2800 + 2800, props_core_a 4800, presentation_sound_shadow 13272, presentation_fade
+6878. Full suite `gate_full.sh 10 --no-stamp`: green (403 passed, 194 s). Runs until green: gate_full 2 (the first was
+red in `actors_framework_model_draw`: `k1c2_resources` had not installed its props into the array); oracle runs until
+green per adapter: manager 1 (first run green), markers 2, damage_targets 2, rotation_flags_floor 1, spawn_respawn
+(three binaries) 1 each, search_links 2, presentation_draw 2, navigation 2, animation 2, autospawn_snapshot 2,
+model_draw 2 (the first failures were all "the cube prop array exists": the adapter had not installed the case's props).
+The manager's calls of the real `func_80103AC0` and `suautobaddies_entrypoint_1` are in the totals above; a trial in which
+the message hook of kind a marked its actor for deletion (to make the removal behind the broadcast visible) was dropped:
+it reached the narrowed domain of the module's \[A\] (the link of an actor the settling has removed), 4 cases.
+
+### Assumptions \[A\] and limits
+1. \[A\] The oracle compares the cube props through the objects the adapters write back (flags, position, marker), as
+   before; the array's bytes themselves are the port's, and the heads of the props are swapped to the port's marker
+   slots by the adapters, as before.
+2. \[A\] `suautobaddies_entrypoint_1` sends the message to every actor, accepting or not; the port's `send_message` answers
+   -1 without a hook call for an actor that does not accept messages, as the original's `func_8010108C` does: the hooks'
+   replies are not used (the specification's note).
+3. The asset-cache answer of `model_cached` is the stub `func_800D6C34` (`random_bool`): both outcomes are reached in the
+   `release_stale_resources` cases (`model-cached-negated` and `model-cached-dropped` are caught).
+4. The bridge-B2 limit for `update_shadow` still holds.
+
+### Deviations from the plan
+- **INTERFACE §17, bridge rows `update_fade`, `new_cube_prop`, `remove_cube_prop`:** not switched. Evidence: the port's
+  `update_fade` ends in `set_respawn_state`, whose record state machine reaches the marker's sync, the floor, the prop
+  flags and the map table (`respawn.rs`, `begin_wait` and `begin_return`); the ports of the pool functions need the
+  served heap, the cubes as objects and the pool's state in five specifications (above). Permitted by the brief (keep a
+  method whose world cannot be built in reasonable size, and say why).
+- **`BonePositions` and `DrawnPoints` (brief: "in the same way switch two local stand-in traits"):** not switched.
+  Evidence: the compile error of `place_shadow_at_bone` once the bound is `ResourceWorld` (`LoopWorld` lacks
+  `AnimationWorld`, `ModelRenderWorld`, `MeshFxWorld`, `PhysicsWorld`); the fx oracle lacks the actor array, the markers
+  and the point buffers (above).
+
+### C lookups
+None.
+
+### Glitch candidates, narrowed domains, deferred entries closed
+None. Fragments: `lib_rs.txt` (the helper's `pub mod` line); no mapping, deferred, types, deviations or decomp-note
+fragment is needed (no new module, no type, no deferred entry closed, no new finding).
+
+### Mutation check
+Round 1, job `w10-0001` (`workers/w10/mut/w10-0001/result.md`): 33 mutants of the switched call sites and their stores:
+the cache test of the stale release negated and dropped, the broadcast removed, moved before the first updates, after
+the removal and doubled, `add_to_cube`'s stores (position, marker, model bit, flags, random phase), `move_between_cubes`'s
+kept flags, `set_prop_position`, `prop_position`, `cached_radius`, `radius`, the four prop-flag functions, the reads in
+`find`, `route`, `custom_hits`, `draw_2_5d` and `model_of`, and `set_model`'s model bit. Result: caught 28, caught-unit 2,
+survived 2, build-error 1, not-applied 0.
+
+| id | mutant | verdict | why |
+|---|---|---|---|
+| model-cached-only | the acquired test dropped | build-error | my mutant did not compile; rewritten in round 2 |
+| model-set-is-model, model-set-is-model-dropped | `set_model_keeping_animation`: the model bit negated, not stored | survived | my targets were wrong: the entry is compared by `actors_framework_model_draw`, not by the animation test; round 2 adds that target |
+| broadcast-last | `settle_actors`: the broadcast behind the last removal | caught-unit | the broadcast's hooks do not mark actors in the oracle (a hook that goes on in `func_800FFAB0` reaches the narrowed domain of the module's \[A\]), so the removal behind it has nothing to remove; only the unit test (whose hook marks its actor) sees the order |
+| move-kept-after | `move_between_cubes`: the old flags read behind the removal | caught-unit | the oracle stubs the removal (`func_800E9AC0` leaves the prop as it is), so before or after gives the same bits; the unit test of `markers.rs`, whose world removes the prop for real, sees the order. This goes with the kept method, not with this unit |
+
+Round 2, job `w10-0002` (`workers/w10/mut/w10-0002/result.md`, `--only` the five mutants above, the rewritten one, and
+two new ones on `broadcast_cutscene`: the cutscene's id replaced by 0, and another message): `model-cached-only` caught
+by the manager, `model-set-is-model` and `-dropped` caught by `actors_framework_model_draw`, `cutscene-id-zero` and
+`cutscene-message-activated` caught by the manager, `broadcast-last` and `move-kept-after` caught-unit (the reasons
+above). No `survived` remains. The source hash of the last result equals the final tree's.
+
+Caught in round 1 by the oracle: the cache test negated and dropped (258 mismatches in `func_800FFD10`), the broadcast
+removed, moved first and doubled (400 mismatches in `func_801002C0`), all stores of `add_to_cube`, `move_between_cubes`'s
+kept flags, `set_prop_position`, `prop_position`, `cached_radius`, `radius` (two mutants), the four prop-flag functions,
+and the reads of `find` (228 mismatches), `route` (318), `custom_hits` (500), `draw_2_5d` (233 and 347) and `model_of` (47).
+
+## bridge-B3-b (wave 4a, worker w12): the three red tests of bridge-B3 on the current main
+
+bridge-B3-b changes no Rust code outside tests. bridge-B3 switched `auto_spawn`, `cube_prop` and `cube_prop_mut` on a base
+before the rests spawn_b, props_core_b and navigation_util; on the current main three tests treated as stand-ins what now
+runs for real. The coordinator had carried the result over and dropped the removed methods; the work here is the tests,
+two specification edits and two adapter edits.
+
+### Red test 1: `population::tests::the_actors_settle_only_when_the_flag_is_not_zero` (unit test)
+- **Cause.** `spawn_after_load` calls `settle_actors`, which calls the port `auto_spawn::broadcast_cutscene` (it asks
+  `CutsceneWorld::cutscene_id` once, then sends to the actors) and no longer logs the bridge method `auto_spawn`. The
+  test world's `cutscene_id` was `unreachable!`, so the test panicked.
+- **Change (`population.rs`, test module only).** The test world's `cutscene_id` logs `cutscene_id` and returns 0; the
+  test expects `cutscene_id` where it expected `auto_spawn`. The point is kept: the log has the sense calls and the
+  broadcast's one world call only for a flag whose low byte is not zero (flags 0 and 0x100 log nothing). The world has no
+  actor, so the broadcast ends after the id; the order and the sending are covered by the manager's oracle and tests.
+- **Result.** 472 library tests of `bt_game_core` pass.
+
+### Red test 2: `actors_framework_spawn_respawn_lifecycle`, case `func_800A5C94 (spawn_after_load)`
+- **Cause.** `spawn_respawn_lifecycle_end.toml` listed `_suautobaddies_entrypoint_1` (the settling's cutscene broadcast)
+  under `stubs`; the port now runs `broadcast_cutscene`, so the original had 8 stub calls against the port's 5 and the
+  adapter's `cutscene_id` was `unreachable!` (563 of 600 cases).
+- **Specification change.** `func_800A5C94`: `suautobaddies_entrypoint_1`, `func_80101080`, `func_800DC298` and
+  `func_800DC0C0` added to `allow` (bridge-B3's list in `manager.toml`), the stub `_suautobaddies_entrypoint_1` replaced
+  by the stub `_glcutDll_entrypoint_18` (`returns = "i32"`, `random`: the cutscene's id); `overlays` gained
+  `suautobaddies` (the file's own header said it was not loaded in the end entries; a comment states why it is now).
+  `func_8010108C` and the array walkers were allowed already. The other specifications of spawn_respawn were checked:
+  no other `stubs` list names `suautobaddies_entrypoint_1` (`grep` over `verification/specs`); `spawn_respawn_lifecycle.toml`
+  (the map's start) lists the overlay but does not call the settling.
+- **Adapter change.** `actors_framework_spawn_respawn.rs`: `CutsceneWorld::cutscene_id` calls the stub
+  `_glcutDll_entrypoint_18`, as the manager's adapter does. The doc of `actors_framework_spawn_respawn_lifecycle_end.rs`
+  was updated.
+- **Result.** `actors_framework_spawn_respawn_lifecycle`: 0 mismatches (`spawn_after_load` 600 cases, 4504 calls; the other
+  four entries unchanged).
+
+### Red test 3: `actors_framework_navigation_util`, case `subaddieDll_entrypoint_0 (leave_cube_grid)`
+- **Cause.** The port reads and writes the actor's prop flag through `framework().props` (props_core_a's `CubeProps`) since
+  bridge-B3; the adapter's `leave` kept the case's props only in the sync world's map, so the port stopped with "the cube
+  prop array exists" (193 mismatches, 22 traps expected).
+- **Adapter change.** `actors_framework_navigation_util.rs`, `leave`: the case's props are installed into the framework's
+  array with `actors_framework_bridge_b3::install` before the call and read back with `collect` after it, exactly as
+  `rotation_flags_floor`'s `sync` does. No specification change.
+- **Result.** 400 cases, 22 traps, 0 mismatches; the other eleven entries 500 cases each, 0 mismatches.
+
+### Shared files
+`lib.rs` of `port_tests` did not carry the helper `actors_framework_bridge_b3` after the carry-over (23 build errors); the
+line `pub mod actors_framework_bridge_b3;` is in my copy and in `integration/lib_rs.txt` (a helper, no registry entry). No
+other fragment is needed.
+
+### Gate
+Port: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`, `check_mapping.py tree` and `coverage`,
+`lint_port.py`, `spec_skeleton.py --check` of the three edited or relevant specifications, `cargo doc` with warnings as
+errors: pass. Runner: `cargo fmt`, `cargo clippy --release --all-targets -- -D warnings`: pass.
+`gate_full.sh 12 --no-stamp`: GREEN, 408 passed (146 executables), 236 s. Runs until green: oracle runs 1 per red
+test after the fix (lifecycle once red before the fix, to read the mismatch), `gate_full` 1. The first oracle run of
+lifecycle failed to build only because of the missing `pub mod` line (above). No internal compiler error occurred.
+
+### Assumptions, deviations, C lookups
+- Deviations from the plan: none. C lookups: none. Glitch candidates, narrowed domains, deferred entries closed: none.
+- \[A\] The hooks of the actors in `spawn_after_load`'s cases do not mark actors for deletion (as in the manager's
+  adapter); the broadcast's hooks' replies are unused.
+
+### Mutation check
+No Rust code outside tests changed, so there are no new mutants. bridge-B3's `mutants.toml` (35 mutants of the switched
+call sites) was run once on the final tree to show that its verdicts still hold with the green oracles; the ticket, its counts
+and its source-hash line are in the worker's final answer (the report is part of the hashed tree, so it cannot name
+its own ticket). Verdicts expected as in bridge-B3's round 2: `broadcast-last` and `move-kept-after` caught-unit, the
+rest caught.

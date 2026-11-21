@@ -37,7 +37,7 @@ use crate::actors::framework::array::ActorIndex;
 use crate::actors::framework::floor::store_floor_hit;
 use crate::actors::framework::markers::{clear_prop_flag, set_collidable, set_prop_flag};
 use crate::actors::framework::resources::{ResourceWorld, release_resources};
-use crate::actors::framework::world::{ActorWorld, PendingFramework, SpatialWorld};
+use crate::actors::framework::world::{ActorWorld, SpatialWorld};
 use crate::world::spatial::SurfaceFlags;
 use bt_core::math::angle::slope_pitch_and_roll;
 use bt_core::math::vec3::Vec3;
@@ -120,7 +120,7 @@ where
 /// The options of a section that is loaded.
 fn enter_loaded_section<W>(world: &mut W, actor: ActorIndex, options: SectionOptions)
 where
-    W: ActorWorld + PendingFramework,
+    W: ActorWorld,
 {
     if options.has(SectionOptions::COLLISION) {
         set_collidable(world, actor, true);

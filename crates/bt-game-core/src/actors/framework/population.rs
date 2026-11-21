@@ -169,7 +169,7 @@ where
 #[doc(alias = "func_800A5C94")]
 pub fn spawn_after_load<W>(world: &mut W)
 where
-    W: ResourceWorld + PathWorld + SpatialWorld + SoundWorld + PlayerWorld,
+    W: ResourceWorld + PathWorld + SpatialWorld + SoundWorld + PlayerWorld + CutsceneWorld,
 {
     if world.framework().population.spawns_after_load() {
         settle_actors(world);
@@ -354,6 +354,15 @@ mod tests {
 
     impl SpatialWorld for World {
         unreached_spatial_world_rest!("the unit-test world of population");
+        fn prop_range(&self, _: CubeRef) -> crate::actors::framework::props::PropRange {
+            unreachable!("the population's tests make no cube prop")
+        }
+        fn prop_range_mut(
+            &mut self,
+            _: CubeRef,
+        ) -> &mut crate::actors::framework::props::PropRange {
+            unreachable!("the population's tests make no cube prop")
+        }
         logged!(
             init_zone_bounds,
             free_zone_bounds,
@@ -434,7 +443,8 @@ mod tests {
             true
         }
         fn cutscene_id(&mut self) -> i32 {
-            unreachable!("the rules stop at the cutscene")
+            self.log.push("cutscene_id".to_string());
+            0
         }
         fn cutscene_runs(&mut self, _: i32) -> bool {
             unreachable!("the rules stop at the cutscene")
@@ -599,13 +609,7 @@ mod tests {
 
     impl PendingFramework for World {
         logged!(init_respawns, free_respawns, init_respawn_delay);
-        fn auto_spawn(&mut self) {
-            self.log.push("auto_spawn".to_string());
-        }
         logged_actor!(update_fade, update_respawn, update_bounce, update_shadow);
-        fn model_cached(&mut self, _: ActorIndex) -> bool {
-            false
-        }
         fn new_cube_prop(&mut self, _: CubeRef) -> CubePropRef {
             unreachable!("no marker is made")
         }
@@ -613,12 +617,6 @@ mod tests {
         fn remove_cube_prop(&mut self, _: CubeRef, prop: CubePropRef) -> bool {
             self.log.push(format!("free_marker {}", prop.0));
             false
-        }
-        fn cube_prop(&self, prop: CubePropRef) -> &CubeProp {
-            &self.props[usize::from(prop.0)]
-        }
-        fn cube_prop_mut(&mut self, prop: CubePropRef) -> &mut CubeProp {
-            &mut self.props[usize::from(prop.0)]
         }
     }
 
@@ -911,7 +909,9 @@ mod tests {
             let mut expected: Vec<&str> = Vec::new();
             if settles {
                 expected.extend(SENSE);
-                expected.push("auto_spawn");
+                // The settling's cutscene broadcast (`auto_spawn`) asks the
+                // cutscene's id once; the test world has no actor to tell.
+                expected.push("cutscene_id");
             }
             assert_eq!(world.logged(), expected, "flag {flag:#x}");
         }

@@ -48,7 +48,7 @@ use crate::actors::framework::metrics::{
 };
 use crate::actors::framework::model::cached_model_of;
 use crate::actors::framework::world::{
-    ActorWorld, CollisionWorld, EngineWorld, ModelRenderWorld, ModelWorld, PendingFramework,
+    ActorWorld, CollisionWorld, EngineWorld, ModelRenderWorld, ModelWorld,
 };
 use crate::subsystems::collision::PosedModel;
 use crate::world::spatial::{SurfaceFlags, TriangleHit};
@@ -301,7 +301,7 @@ where
 #[doc(alias = "subaddiecustomhits_entrypoint_5")]
 pub fn target_sphere<W>(world: &mut W, actor: ActorIndex) -> (f32, Vec3)
 where
-    W: ActorWorld + ModelWorld + PendingFramework,
+    W: ActorWorld + ModelWorld,
 {
     let marker = world
         .actors()
@@ -313,7 +313,7 @@ where
         .get(marker)
         .prop
         .expect("kit::custom_hits::target_sphere: the marker has no prop");
-    if !world.cube_prop(prop).flags.is_model() {
+    if !world.framework().props.prop(prop).flags.is_model() {
         return bounds(world, marker);
     }
     measure_model(world, actor);

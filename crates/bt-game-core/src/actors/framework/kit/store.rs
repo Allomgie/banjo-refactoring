@@ -20,7 +20,7 @@
 use crate::actors::framework::array::{Actor, ActorCursor, ActorIndex};
 use crate::actors::framework::snapshot::{ActorRecord, StorePolicy, save_record, store_policy};
 use crate::actors::framework::world::{
-    ActorWorld, AnimationWorld, CutsceneWorld, ManagerWorld, PathWorld, PendingFramework,
+    ActorWorld, AnimationWorld, CutsceneWorld, ManagerWorld, PathWorld,
 };
 
 /// The saved state of a map's actors: the actors saved in full, in the
@@ -133,7 +133,7 @@ where
 #[doc(alias = "subaddiestore_entrypoint_0")]
 pub fn take_snapshot<W>(world: &mut W) -> Snapshot
 where
-    W: ActorWorld + AnimationWorld + CutsceneWorld + ManagerWorld + PathWorld + PendingFramework,
+    W: ActorWorld + AnimationWorld + CutsceneWorld + ManagerWorld + PathWorld,
 {
     let (records, placements) = count_entries(world);
     let mut snapshot = Snapshot {

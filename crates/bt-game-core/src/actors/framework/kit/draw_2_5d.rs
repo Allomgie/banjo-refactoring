@@ -29,8 +29,9 @@
 //! - **\[E\]** The bound of the plan's `SpriteDrawWorld` (T11) is
 //!   [`SpriteDrawWorld`]: the actors, the asset cache and the format flags
 //!   ([`ModelWorld`]), the sprite renderer ([`SpriteWorld`]), the map's far
-//!   distance ([`SceneWorld`]) and the bridge's prop lookup
-//!   ([`PendingFramework::cube_prop`]).
+//!   distance ([`SceneWorld`]); the sprite's prop is read from the framework's
+//!   array of cube props (since step bridge-B3 of wave 4a; the bound had the
+//!   bridge's `cube_prop` before).
 //!
 //! Where the original reads through a NULL pointer (a marker without a prop:
 //! the draw reads the prop's flags at +0xA) the port panics.
@@ -39,9 +40,7 @@ use crate::actors::framework::array::ActorIndex;
 use crate::actors::framework::kind::actor_info;
 use crate::actors::framework::markers::MarkerId;
 use crate::actors::framework::model::model_asset_of;
-use crate::actors::framework::world::{
-    ActorWorld, AssetRef, ModelWorld, PendingFramework, SceneWorld, SpriteWorld,
-};
+use crate::actors::framework::world::{ActorWorld, AssetRef, ModelWorld, SceneWorld, SpriteWorld};
 use bt_core::math::vec3::Vec3;
 use bt_render::gfx::display_list::DisplayList;
 
@@ -59,15 +58,9 @@ const COMBINE_OPAQUE: u32 = 3;
 /// What the sprite draw reaches: the actors, the asset cache, the sprite
 /// renderer, the map's far distance and the bridge's props (T11 of the
 /// plan).
-pub trait SpriteDrawWorld:
-    ActorWorld + ModelWorld + SpriteWorld + SceneWorld + PendingFramework
-{
-}
+pub trait SpriteDrawWorld: ActorWorld + ModelWorld + SpriteWorld + SceneWorld {}
 
-impl<W> SpriteDrawWorld for W where
-    W: ActorWorld + ModelWorld + SpriteWorld + SceneWorld + PendingFramework
-{
-}
+impl<W> SpriteDrawWorld for W where W: ActorWorld + ModelWorld + SpriteWorld + SceneWorld {}
 
 /// The sprite hook: marks the actor as drawn in this frame (the
 /// drawn-this-frame flag of its activity word). The sprite renderer calls
@@ -219,6 +212,6 @@ fn frame_and_flip<W: SpriteDrawWorld>(world: &W, marker: MarkerId) -> (u32, bool
         .get(marker)
         .prop
         .expect("a sprite's marker has its prop");
-    let flags = world.cube_prop(prop).flags;
+    let flags = world.framework().props.prop(prop).flags;
     (u32::from(flags.frame()), flags.marker_mirrored())
 }

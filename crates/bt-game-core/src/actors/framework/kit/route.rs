@@ -72,8 +72,7 @@ use crate::actors::framework::array::ActorIndex;
 use crate::actors::framework::markers::{self, MarkerId};
 use crate::actors::framework::rotation::turn_yaw;
 use crate::actors::framework::world::{
-    ActorWorld, CubeRef, EngineWorld, Framework, ModelWorld, PendingFramework, PlayerWorld,
-    SpatialWorld,
+    ActorWorld, CubeRef, EngineWorld, Framework, ModelWorld, PlayerWorld, SpatialWorld,
 };
 use crate::world::spatial::SurfaceFlags;
 use bt_core::math::angle::{signed_angle_difference, yaw_between_points, yaw_of_xz_vector};
@@ -232,15 +231,9 @@ pub struct ObstacleSphere {
 }
 
 /// Everything a steering step reaches.
-pub trait SteerWorld:
-    ActorWorld + SpatialWorld + PlayerWorld + EngineWorld + ModelWorld + PendingFramework
-{
-}
+pub trait SteerWorld: ActorWorld + SpatialWorld + PlayerWorld + EngineWorld + ModelWorld {}
 
-impl<W> SteerWorld for W where
-    W: ActorWorld + SpatialWorld + PlayerWorld + EngineWorld + ModelWorld + PendingFramework
-{
-}
+impl<W> SteerWorld for W where W: ActorWorld + SpatialWorld + PlayerWorld + EngineWorld + ModelWorld {}
 
 /// The room of [`stays_in_territory`]'s list of visited volumes: the
 /// original's `B_808018E0_subaddierouteDll` holds 32 halfwords, the last of
@@ -607,17 +600,14 @@ pub fn clear_of_walls<W: SteerWorld>(
 
 /// The markers of a cube's props that carry the marker flag, in the prop
 /// array's order. The range is asked once, before the props are read.
-fn markers_in_cube<W: ActorWorld + SpatialWorld + PendingFramework>(
-    world: &W,
-    cube: CubeRef,
-) -> Vec<MarkerId> {
+fn markers_in_cube<W: ActorWorld + SpatialWorld>(world: &W, cube: CubeRef) -> Vec<MarkerId> {
     let range = world.prop_range(cube);
     world
         .framework()
         .props
         .in_range(range)
         .filter_map(|prop| {
-            let prop = world.cube_prop(prop);
+            let prop = world.framework().props.prop(prop);
             prop.flags.is_marker().then(|| {
                 prop.marker()
                     .expect("a marker's prop in a cube holds its marker")

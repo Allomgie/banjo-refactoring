@@ -242,7 +242,7 @@ where
 #[doc(alias = "func_808004FC_subaddiestore")]
 pub fn save_record<W>(world: &mut W, actor: ActorIndex, snapshot: &mut Snapshot)
 where
-    W: ActorWorld + AnimationWorld + CutsceneWorld + ManagerWorld + PathWorld + PendingFramework,
+    W: ActorWorld + AnimationWorld + CutsceneWorld + ManagerWorld + PathWorld,
 {
     if store_policy(world, actor) != StorePolicy::Full {
         return;
@@ -388,12 +388,12 @@ fn load_fraction(stored: i16) -> f32 {
 #[doc(alias = "subaddiestore_entrypoint_1")]
 pub fn restore_snapshot<W>(world: &mut W, snapshot: &mut Snapshot)
 where
-    W: ActorWorld
+    W: PendingFramework
+        + ActorWorld
         + AnimationWorld
         + CutsceneWorld
         + EngineWorld
         + PathWorld
-        + PendingFramework
         + SpatialWorld
         + TriggerWorld,
 {
@@ -579,7 +579,7 @@ where
 /// If the actor has no marker or the marker no prop.
 fn restore_marker<W>(world: &mut W, record: &ActorRecord, actor: ActorIndex)
 where
-    W: ActorWorld + PendingFramework,
+    W: ActorWorld,
 {
     let marker_id = world
         .actors()

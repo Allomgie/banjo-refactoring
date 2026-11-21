@@ -11,9 +11,9 @@
 //! `func_801032B0` ([`set_model_keeping_animation`]) and `func_801039E4`
 //! ([`model_of`]; `func_80103938`, the release of the floor record, is
 //! [`release_floor`]). The rest of the unit (step R-model-draw) ports
-//! `func_80103AC0` ([`model_cached`]); the actor manager still asks the
-//! bridge's `PendingFramework::model_cached`, which the coordinator switches
-//! to it (D-4a-5).
+//! `func_80103AC0` ([`model_cached`]); step bridge-B3 of wave 4a switched the
+//! actor manager's call (it asked the bridge's `PendingFramework::model_cached`
+//! before; D-4a-5).
 //!
 //! - **\[E\]** The model id of the marker has two values for "no model", 0 and
 //!   0xFFFF ([`Marker::has_model`](super::markers::Marker::has_model)); the
@@ -131,7 +131,8 @@ pub fn model_of<W: ResourceWorld>(world: &mut W, marker: MarkerId) -> Option<Ass
             .get(marker)
             .prop
             .expect("a marker in the grid has its prop");
-        if world.cube_prop(prop).flags.is_model() && world.model_has_hit_volumes(model) {
+        if world.framework().props.prop(prop).flags.is_model() && world.model_has_hit_volumes(model)
+        {
             use_custom_hits(world, actor, custom_hits_table());
         }
         world
@@ -206,9 +207,9 @@ pub fn set_model<W: ResourceWorld>(
         .prop
         .expect("a marker in the grid has its prop");
     world
-        .cube_prop_mut(prop)
-        .flags
-        .set_is_model(asset_type == 0);
+        .framework_mut()
+        .props
+        .update_prop(prop, |entry| entry.flags.set_is_model(asset_type == 0));
     if asset_type == 0 {
         measure_model(world, actor);
     }

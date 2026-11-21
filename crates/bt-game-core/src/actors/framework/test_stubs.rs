@@ -314,6 +314,9 @@ macro_rules! unreached_model_world {
     };
 }
 
+/// The unreached `SpatialWorld` methods but the two of the cube props'
+/// ranges (`prop_range`, `prop_range_mut`): a test world gives those itself
+/// (the framework's cube props are real since step bridge-B3 of wave 4a).
 macro_rules! unreached_spatial_world_rest {
     ($who:literal) => {
         #[allow(unused_variables)]
@@ -396,23 +399,6 @@ macro_rules! unreached_spatial_world_rest {
         ) -> &mut crate::actors::framework::props::PropRange {
             unreachable!(concat!(
                 "SpatialWorld::node_range_mut is not called by ",
-                $who
-            ))
-        }
-        #[allow(unused_variables)]
-        fn prop_range(
-            &self,
-            cube: crate::actors::framework::world::CubeRef,
-        ) -> crate::actors::framework::props::PropRange {
-            unreachable!(concat!("SpatialWorld::prop_range is not called by ", $who))
-        }
-        #[allow(unused_variables)]
-        fn prop_range_mut(
-            &mut self,
-            cube: crate::actors::framework::world::CubeRef,
-        ) -> &mut crate::actors::framework::props::PropRange {
-            unreachable!(concat!(
-                "SpatialWorld::prop_range_mut is not called by ",
                 $who
             ))
         }

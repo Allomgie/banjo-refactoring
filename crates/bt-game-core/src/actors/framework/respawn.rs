@@ -520,7 +520,7 @@ fn record_of(framework: &mut Framework, actor: ActorIndex) -> &mut RespawnRecord
 #[doc(alias = "func_80107448")]
 pub fn begin_wait<W>(world: &mut W, actor: ActorIndex)
 where
-    W: AnimationWorld + EngineWorld + ManagerWorld + PendingFramework + SpatialWorld + TriggerWorld,
+    W: PendingFramework + AnimationWorld + EngineWorld + ManagerWorld + SpatialWorld + TriggerWorld,
 {
     if !has_respawn_option(
         world,
@@ -564,7 +564,7 @@ where
 #[doc(alias = "func_801075E4")]
 pub fn begin_return<W>(world: &mut W, actor: ActorIndex)
 where
-    W: AnimationWorld + EngineWorld + PendingFramework + SoundWorld + SpatialWorld + TriggerWorld,
+    W: PendingFramework + AnimationWorld + EngineWorld + SoundWorld + SpatialWorld + TriggerWorld,
 {
     let info = actor_info(world, actor);
     restore_home(world, actor);
@@ -611,7 +611,7 @@ where
 ///
 /// If the actor has no marker or the marker no prop.
 #[doc(alias = "func_80107750")]
-pub fn begin_vanish<W: ActorWorld + PendingFramework>(world: &mut W, actor: ActorIndex) {
+pub fn begin_vanish<W: ActorWorld>(world: &mut W, actor: ActorIndex) {
     world.actors_mut().get_mut(actor).start_fade_out();
     set_collidable(world, actor, false);
     clear_prop_flag(world, actor);
@@ -631,10 +631,10 @@ pub fn begin_vanish<W: ActorWorld + PendingFramework>(world: &mut W, actor: Acto
 #[doc(alias = "func_80107070")]
 pub fn set_respawn_state<W>(world: &mut W, actor: ActorIndex, state: RespawnState) -> bool
 where
-    W: AnimationWorld
+    W: PendingFramework
+        + AnimationWorld
         + EngineWorld
         + ManagerWorld
-        + PendingFramework
         + SoundWorld
         + SpatialWorld
         + TriggerWorld,

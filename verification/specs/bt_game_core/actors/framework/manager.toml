@@ -84,6 +84,21 @@
 # free (4b's func_800BDB9C, wave 4a's func_800E9AC0), the light
 # collector's free and the handle table (core1/1E32FE0.c: the extra data
 # blocks are owned buffers in the port, D-20).
+#
+# Step bridge-B3: the asset-cache test of the stale-resource release
+# (func_80103AC0, core2/1EDCA30.c; its one callee func_800D6C34 is the stub) and
+# the cutscene broadcast of the settling (suautobaddies_entrypoint_1, the
+# overlay `suautobaddies`; the cutscene's id _glcutDll_entrypoint_18 is the
+# stub, func_8010108C runs for real) run for real in the original, as the
+# port's model_cached and broadcast_cutscene do. The message hooks' replies
+# are not used and the hooks do not mark actors for deletion (a hook that goes
+# on in func_800FFAB0 would mark the linked actor of an actor that the settling
+# has removed: the narrowed domain of the module's [A]); the removal behind the
+# broadcast is therefore seen by the unit test only. The fade
+# (subaddiefade_entrypoint_7) and the marker's prop removal (func_800E9AC0)
+# stay stubs: see the report (reports/porting/bt_game_core/
+# actors_framework_bridge_k1.md, section bridge-B3). The props of the marker's
+# sync are read from and written to the framework's array of cube props.
 
 module = "bt_game_core::actors::framework::manager"
 tu = "core2/1ED8C80.c"
@@ -91,7 +106,7 @@ tu = "core2/1ED8C80.c"
 # (subaddiezone_entrypoint_0), the loop sound's stop
 # (subaddieaudioloop_entrypoint_2) and the fade's colour helpers that the floor
 # tint calls (subaddiefade).
-overlays = ["subaddiezone", "subaddieaudioloop", "subaddiefade"]
+overlays = ["subaddiezone", "subaddieaudioloop", "subaddiefade", "suautobaddies"]
 # Every function reads or writes the actors and the framework's globals
 # (R-6.5): snapshot, confirmed.
 verification = "snapshot"
@@ -1131,9 +1146,9 @@ rust = "release_stale_resources"
 inputs = [
   { name = "limit", type = "i32", range = [-2.0, 3.0], special = [0, 1, 2] },
 ]
-allow = ["func_801068A8", "func_80106920", "func_80106730", "vector_size", "vector_at", "func_8010381C", "func_80103938", "func_8010108C", "func_80081D34", "func_80104504", "func_80102F74", "func_80102FA0", "func_80104248", "func_8008ADE4", "func_80104328", "func_801042D8", "func_80104200", "freelist_erase", "freelist_at", "func_80106790", "func_8008B5E8", "func_8008C0D8", "func_8008B954", "func_80104460", "freelist_next", "func_800D8FF8", "func_8008C0C8", "func_8008C1C0", "func_8008C0D0", "func_8008C1E4", "func_8008C1F0", "func_8008C0AC", "func_8008C270", "func_8008C1B8", "func_8008C0C0", "func_8008C1CC", "func_8008C1D4", "func_8008C1DC", "func_8008A990", "func_8008AA0C", "func_8008AAC0", "func_8008AB84", "func_8008AC4C", "func_8008AD80", "func_8008ADBC", "func_8008AEB4", "anctrl_setIndex", "func_8008AEDC", "func_8008AEE4", "func_8008AF04", "anctrl_reset", "func_8008AFCC", "anctrl_start", "func_8008B10C", "anctrl_setPlaybackType", "func_8008B188", "anctrl_setSmoothTransition", "anctrl_setDuration", "func_8008B1C8", "anctrl_setSubrange", "func_8008B238", "anctrl_setStart", "anctrl_getIndex", "anctrl_getPlaybackType", "func_8008B28C", "func_8008B29C", "func_8008B2AC", "anctrl_getAnimTimer", "func_8008B2D4", "func_8008B2DC", "func_8008B2E8", "func_8008B304", "anctrl_isStopped", "anctrl_isAt", "func_8008B4A8", "func_8008B4C4", "func_8008B4D4", "func_8008B4F4", "func_8008B518", "func_8008C124", "func_8008C038", "func_8008C0B8", "func_8008C27C", "func_8008BD1C", "func_8008BD3C", "func_8008BD74", "func_8008BD94", "func_8008BEB4", "func_8008BCEC", "func_8008BCB4", "func_8008BC94", "func_8008BC6C", "func_8008BC2C", "func_8008BC4C", "func_8008BBF0", "func_8008B8E0", "func_8008B90C", "func_8008B9C4", "func_8008BAC0", "func_8008BBC0"]
+allow = ["func_80103AC0", "func_801068A8", "func_80106920", "func_80106730", "vector_size", "vector_at", "func_8010381C", "func_80103938", "func_8010108C", "func_80081D34", "func_80104504", "func_80102F74", "func_80102FA0", "func_80104248", "func_8008ADE4", "func_80104328", "func_801042D8", "func_80104200", "freelist_erase", "freelist_at", "func_80106790", "func_8008B5E8", "func_8008C0D8", "func_8008B954", "func_80104460", "freelist_next", "func_800D8FF8", "func_8008C0C8", "func_8008C1C0", "func_8008C0D0", "func_8008C1E4", "func_8008C1F0", "func_8008C0AC", "func_8008C270", "func_8008C1B8", "func_8008C0C0", "func_8008C1CC", "func_8008C1D4", "func_8008C1DC", "func_8008A990", "func_8008AA0C", "func_8008AAC0", "func_8008AB84", "func_8008AC4C", "func_8008AD80", "func_8008ADBC", "func_8008AEB4", "anctrl_setIndex", "func_8008AEDC", "func_8008AEE4", "func_8008AF04", "anctrl_reset", "func_8008AFCC", "anctrl_start", "func_8008B10C", "anctrl_setPlaybackType", "func_8008B188", "anctrl_setSmoothTransition", "anctrl_setDuration", "func_8008B1C8", "anctrl_setSubrange", "func_8008B238", "anctrl_setStart", "anctrl_getIndex", "anctrl_getPlaybackType", "func_8008B28C", "func_8008B29C", "func_8008B2AC", "anctrl_getAnimTimer", "func_8008B2D4", "func_8008B2DC", "func_8008B2E8", "func_8008B304", "anctrl_isStopped", "anctrl_isAt", "func_8008B4A8", "func_8008B4C4", "func_8008B4D4", "func_8008B4F4", "func_8008B518", "func_8008C124", "func_8008C038", "func_8008C0B8", "func_8008C27C", "func_8008BD1C", "func_8008BD3C", "func_8008BD74", "func_8008BD94", "func_8008BEB4", "func_8008BCEC", "func_8008BCB4", "func_8008BC94", "func_8008BC6C", "func_8008BC2C", "func_8008BC4C", "func_8008BBF0", "func_8008B8E0", "func_8008B90C", "func_8008B9C4", "func_8008BAC0", "func_8008BBC0"]
 stubs = [
-  { callee = "func_80103AC0", args = ["ptr"], returns = "i32", value = "random_bool" },
+  { callee = "func_800D6C34", args = ["i32"], returns = "i32", value = "random_bool" },
   { callee = "kind_a.info", callback = true, returns = "ptr", object = { type = "ActorInfoA*", name = "info_a" } },
   { callee = "a.on_message", callback = true, args = ["ptr", "i32", "i32"], returns = "i32", value = "random" },
   { callee = "kind_b.info", callback = true, returns = "ptr", object = { type = "ActorInfoB*", name = "info_b" } },
@@ -1300,7 +1315,7 @@ stubs = [
 [[function]]
 original = "func_801002C0"
 rust = "settle_actors"
-allow = ["func_801067C4", "func_8010682C", "vector_size", "vector_at", "func_801066C0", "vector_erase_unordered", "aligned4_memcpy", "func_800FFAB0", "func_80106790", "func_800EEB40", "func_80081D34", "func_800EBFF4", "func_800EBE24", "func_80106EE0", "freelist_erase", "func_8010D1E8", "func_80104504", "func_8010381C", "func_80103938", "func_8010108C", "func_80102F74", "func_80102FA0", "func_80104248", "func_8008ADE4", "func_80104328", "func_801042D8", "func_80104200", "freelist_at", "func_8008B5E8", "func_8008C0D8", "func_8008B954", "func_80104460", "freelist_next", "func_800D8FF8", "func_8008C0C8", "func_8008C1C0", "func_8008C0D0", "func_8008C1E4", "func_8008C1F0", "func_8008C0AC", "func_8008C270", "func_8008C1B8", "func_8008C0C0", "func_8008C1CC", "func_8008C1D4", "func_8008C1DC", "func_8008A990", "func_8008AA0C", "func_8008AAC0", "func_8008AB84", "func_8008AC4C", "func_8008AD80", "func_8008ADBC", "func_8008AEB4", "anctrl_setIndex", "func_8008AEDC", "func_8008AEE4", "func_8008AF04", "anctrl_reset", "func_8008AFCC", "anctrl_start", "func_8008B10C", "anctrl_setPlaybackType", "func_8008B188", "anctrl_setSmoothTransition", "anctrl_setDuration", "func_8008B1C8", "anctrl_setSubrange", "func_8008B238", "anctrl_setStart", "anctrl_getIndex", "anctrl_getPlaybackType", "func_8008B28C", "func_8008B29C", "func_8008B2AC", "anctrl_getAnimTimer", "func_8008B2D4", "func_8008B2DC", "func_8008B2E8", "func_8008B304", "anctrl_isStopped", "anctrl_isAt", "func_8008B4A8", "func_8008B4C4", "func_8008B4D4", "func_8008B4F4", "func_8008B518", "func_8008C124", "func_8008C038", "func_8008C0B8", "func_8008C27C", "func_8008BD1C", "func_8008BD3C", "func_8008BD74", "func_8008BD94", "func_8008BEB4", "func_8008BCEC", "func_8008BCB4", "func_8008BC94", "func_8008BC6C", "func_8008BC2C", "func_8008BC4C", "func_8008BBF0", "func_8008B8E0", "func_8008B90C", "func_8008B9C4", "func_8008BAC0", "func_8008BBC0", "subaddieaudioloop_entrypoint_2", "subaddieaudioloop_entrypoint_3"]
+allow = ["func_801067C4", "func_8010682C", "vector_size", "vector_at", "func_801066C0", "vector_erase_unordered", "aligned4_memcpy", "func_800FFAB0", "func_80106790", "func_800EEB40", "func_80081D34", "func_800EBFF4", "func_800EBE24", "func_80106EE0", "freelist_erase", "func_8010D1E8", "func_80104504", "func_8010381C", "func_80103938", "func_8010108C", "func_80102F74", "func_80102FA0", "func_80104248", "func_8008ADE4", "func_80104328", "func_801042D8", "func_80104200", "freelist_at", "func_8008B5E8", "func_8008C0D8", "func_8008B954", "func_80104460", "freelist_next", "func_800D8FF8", "func_8008C0C8", "func_8008C1C0", "func_8008C0D0", "func_8008C1E4", "func_8008C1F0", "func_8008C0AC", "func_8008C270", "func_8008C1B8", "func_8008C0C0", "func_8008C1CC", "func_8008C1D4", "func_8008C1DC", "func_8008A990", "func_8008AA0C", "func_8008AAC0", "func_8008AB84", "func_8008AC4C", "func_8008AD80", "func_8008ADBC", "func_8008AEB4", "anctrl_setIndex", "func_8008AEDC", "func_8008AEE4", "func_8008AF04", "anctrl_reset", "func_8008AFCC", "anctrl_start", "func_8008B10C", "anctrl_setPlaybackType", "func_8008B188", "anctrl_setSmoothTransition", "anctrl_setDuration", "func_8008B1C8", "anctrl_setSubrange", "func_8008B238", "anctrl_setStart", "anctrl_getIndex", "anctrl_getPlaybackType", "func_8008B28C", "func_8008B29C", "func_8008B2AC", "anctrl_getAnimTimer", "func_8008B2D4", "func_8008B2DC", "func_8008B2E8", "func_8008B304", "anctrl_isStopped", "anctrl_isAt", "func_8008B4A8", "func_8008B4C4", "func_8008B4D4", "func_8008B4F4", "func_8008B518", "func_8008C124", "func_8008C038", "func_8008C0B8", "func_8008C27C", "func_8008BD1C", "func_8008BD3C", "func_8008BD74", "func_8008BD94", "func_8008BEB4", "func_8008BCEC", "func_8008BCB4", "func_8008BC94", "func_8008BC6C", "func_8008BC2C", "func_8008BC4C", "func_8008BBF0", "func_8008B8E0", "func_8008B90C", "func_8008B9C4", "func_8008BAC0", "func_8008BBC0", "subaddieaudioloop_entrypoint_2", "subaddieaudioloop_entrypoint_3", "suautobaddies_entrypoint_1", "func_80101080", "func_800DC298", "func_800DC0C0"]
 stubs = [
   { callee = "func_8008FE68", args = [{ out = "f32[3]", range = [-1000.0, 1000.0] }] },
   { callee = "func_80090128", returns = "i32", value = "random" },
@@ -1321,7 +1336,7 @@ stubs = [
   { callee = "func_80105634", args = ["ptr"] },
   { callee = "func_800BDB9C", args = ["i32"], returns = "u32", value = "random" },
   { callee = "func_800E9AC0", args = ["u32", "ptr"], returns = "u32", value = "random_bool" },
-  { callee = "_suautobaddies_entrypoint_1" },
+  { callee = "_glcutDll_entrypoint_18", returns = "i32", value = "random" },
   { callee = "func_800F54E4", returns = "i32", value = "random" },
   { callee = "func_800F5A00", args = ["i32", { out = "f32[3]", range = [-1000.0, 1000.0] }] },
   { callee = "a.on_message", callback = true, args = ["ptr", "i32", "i32"], returns = "i32", value = "random" },

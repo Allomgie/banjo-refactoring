@@ -571,7 +571,7 @@ fn floor_probe_options(flags: KindFlags) -> (bool, bool) {
 /// or 4.
 fn assign_target_class<W>(world: &mut W, actor: ActorIndex, flags: KindFlags)
 where
-    W: ActorWorld + super::world::PendingFramework,
+    W: ActorWorld,
 {
     let has = |flag: u32| flags.has(KindFlag(flag));
     set_target_class(world.framework_mut(), actor, DrawLayer(0));

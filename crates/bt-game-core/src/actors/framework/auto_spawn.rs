@@ -120,10 +120,9 @@ const HAND_OVER_DELAY: f32 = 1.5;
 /// Tells every actor which cutscene the map starts with
 /// (`suautobaddies_entrypoint_1`): the cutscene's id goes to each actor, last
 /// to first, as [`Message::MAP_LOADED`], whether or not the actor is marked
-/// for deletion. Replaces the bridge method
-/// [`PendingFramework::auto_spawn`](super::world::PendingFramework::auto_spawn)
-/// (whose name described another function); the bridge stays until the
-/// coordinator switches the call site.
+/// for deletion. Replaced the bridge method `PendingFramework::auto_spawn`
+/// (whose name described another function); step bridge-B3 of wave 4a
+/// switched its call site, [`settle_actors`](super::manager::settle_actors).
 ///
 /// # Panics
 ///

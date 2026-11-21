@@ -3,8 +3,8 @@
 # map's start, func_800A5C28 (`start_map`) and chbaddieDll_entrypoint_1 (`start_population`) of
 # core2/1E7F4D0.c and overlays/ch/bad/dieDll.c, which were ported without an oracle entry in step
 # spawn_b. The settling, the end of the map and the end of the frame are in
-# spawn_respawn_lifecycle_end.toml (they stub the overlay suautobaddies' entry 1, which cannot be
-# a stub where that overlay is loaded).
+# spawn_respawn_lifecycle_end.toml (they were split off to stub the overlay suautobaddies'
+# entry 1; since bridge-B3-b it runs for real there too).
 #
 # The manager's functions run for real, as in manager.toml: the set-up func_800FF390
 # (vector_new, the animation pool func_80104170), the removal of the marked actors

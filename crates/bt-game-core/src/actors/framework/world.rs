@@ -52,7 +52,7 @@ use super::markers::{HandlersRef, MarkerId, Markers};
 use super::messages::MessageReplies;
 use super::player_sense::PlayerSense;
 use super::population::Population;
-use super::props::{CubeProp, CubePropRef, CubeProps, NodePropRef, PropRange};
+use super::props::{CubePropRef, CubeProps, NodePropRef, PropRange};
 use super::respawn::RespawnRecords;
 use super::snapshot::PathFollowerState;
 use super::state::{BodyState, KitState};
@@ -413,7 +413,14 @@ pub trait PathWorld {
 /// `free_animations`, `free_shared_animations`, `reset_shared_animations` and
 /// `update_shared_animations`; step bridge-B2 switched `init_floors`, `free_floors`,
 /// `update_floor_tint`, `stop_loop_sound` and `draw_actor` (not `update_shadow`:
-/// its placement chain needs a world the manager's oracle does not have).
+/// its placement chain needs a world the manager's oracle does not have);
+/// step bridge-B3 switched `model_cached`, `auto_spawn` and the two accessors
+/// `cube_prop` and `cube_prop_mut` (the cube prop array's reads and writes are [`CubeProps::prop`](super::props::CubeProps::prop),
+/// `set_prop` and `update_prop` on the framework's `props`); `new_cube_prop`
+/// and `remove_cube_prop` stay (the pushes and the removal of the array need
+/// the pool, its heap and the cubes' ranges in the oracle's world of every
+/// caller), and `update_fade` stays (its end asks the respawn record, whose
+/// state machine needs a world the manager's oracle does not have).
 pub trait PendingFramework {
     /// Makes the pool of respawn records. The original's `func_80106DF0`.
     fn init_respawns(&mut self);
@@ -436,27 +443,15 @@ pub trait PendingFramework {
     /// Draws the actor's blob shadow. The original's `func_80103040`.
     fn update_shadow(&mut self, actor: ActorIndex);
 
-    /// Whether the asset cache still holds the model of the actor's marker.
-    /// The original's `func_80103AC0`.
-    fn model_cached(&mut self, actor: ActorIndex) -> bool;
-
-    /// Spawns the actors of the map that appear on their own. The
-    /// original's `_suautobaddies_entrypoint_1`.
-    fn auto_spawn(&mut self);
-
     /// Makes a prop in a cube and hands it out; the caller fills it in.
-    /// The original's `func_800E99E0`.
+    /// The original's `func_800E99E0`. The element it hands out is in the
+    /// framework's array of cube props ([`CubeProps`]), where the caller
+    /// reads and writes it.
     fn new_cube_prop(&mut self, cube: CubeRef) -> CubePropRef;
 
     /// Removes a prop from its cube; returns whether it was a model (its
     /// bit 1). The original's `func_800E9AC0`.
     fn remove_cube_prop(&mut self, cube: CubeRef, prop: CubePropRef) -> bool;
-
-    /// A prop of the cube grid (the array `D_80132DB4`).
-    fn cube_prop(&self, prop: CubePropRef) -> &CubeProp;
-
-    /// A prop of the cube grid, to change.
-    fn cube_prop_mut(&mut self, prop: CubePropRef) -> &mut CubeProp;
 }
 
 /// An asset of the cache, as `bt_assets::cache` hands it out (the

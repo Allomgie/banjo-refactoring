@@ -42,6 +42,11 @@
 //! needs a [`SoundWorld`] in the functions that release components). The
 //! shadow stays a bridge method ([`PendingFramework::update_shadow`]): its
 //! placement chain needs a world the manager's oracle does not have.
+//! Step bridge-B3 switched the cutscene broadcast of the settling
+//! ([`broadcast_cutscene`]) and the asset-cache test of the stale-resource
+//! release ([`model_cached`]); the fade ([`PendingFramework::update_fade`])
+//! stays a bridge method, because its end asks the actor's respawn record,
+//! whose state machine needs a world the manager's oracle does not have.
 //!
 //! - **\[E\]** The overlay residency (R-3.6): `func_801002C0` asks for the
 //!   main player's position and unloads the code of the kinds of active
@@ -68,6 +73,7 @@
 use super::animation::pool::{release_animation, update_animation};
 use super::animation::shared::{free_shared, reset_shared_applied, update_shared};
 use super::array::{ActorCursor, ActorIndex, Actors};
+use super::auto_spawn::broadcast_cutscene;
 use super::body::sync_marker_rotation;
 use super::floor::{release_floor, update_floor_tint};
 use super::kind::{ActorId, KindFlag, actor_info, kind_has};
@@ -75,6 +81,7 @@ use super::kit::audio::stop_loop_sound;
 use super::kit::zone::refresh_environment_zone;
 use super::markers::{MarkerId, free as free_marker};
 use super::messages::{Message, broadcast, send_message};
+use super::model::model_cached;
 use super::player_sense::refresh_player_sense;
 use super::resources::{ResourceWorld, release_resources};
 use super::respawn::release_respawn;
@@ -183,7 +190,8 @@ where
         + MeshFxWorld
         + EngineWorld
         + SoundWorld
-        + ActorLightingEnvironment,
+        + ActorLightingEnvironment
+        + PendingFramework,
 {
     broadcast(world, Message::REMOVING_ALL, 0);
     let mut cursor = ActorCursor::default();
@@ -469,7 +477,7 @@ where
     while let Some(index) = next
         && remaining > 0
     {
-        if world.actors().get(index).territory.resources_acquired() && !world.model_cached(index) {
+        if world.actors().get(index).territory.resources_acquired() && !model_cached(world, index) {
             release_resources(world, index);
         }
         let mut cursor = world.framework().release_cursor;
@@ -542,10 +550,10 @@ where
 #[doc(alias = "func_801002C0")]
 pub fn settle_actors<W>(world: &mut W)
 where
-    W: ResourceWorld + PathWorld + SpatialWorld + PlayerWorld + SoundWorld,
+    W: ResourceWorld + PathWorld + SpatialWorld + PlayerWorld + SoundWorld + CutsceneWorld,
 {
     run_first_updates(world);
-    world.auto_spawn();
+    broadcast_cutscene(world);
     remove_marked(world);
 }
 
@@ -587,7 +595,7 @@ mod tests {
     use crate::actors::framework::array::Actor;
     use crate::actors::framework::flags::{ActivityFlags, BehaviourFlags, LifecycleFlags};
     use crate::actors::framework::kind::{ActorInfo, KindRef};
-    use crate::actors::framework::props::{CubeProp, CubePropRef};
+    use crate::actors::framework::props::{CubePropRef, PropRange};
     use crate::actors::framework::world::CubeRef;
     use crate::actors::player::PlayerSlot;
     use bt_core::math::vec3::IntVec3;
@@ -599,7 +607,8 @@ mod tests {
         framework: Framework,
         infos: [ActorInfo<TestWorld>; 2],
         log: Vec<String>,
-        props: Vec<CubeProp>,
+        /// The range of the props of cube 0, which holds every marker's.
+        range: PropRange,
         rng: bt_core::math::rng::Rng,
     }
 
@@ -673,7 +682,21 @@ mod tests {
     }
 
     impl CutsceneWorld for TestWorld {
-        unreached_cutscene_world!("the unit-test world of manager");
+        unreached_cutscene_extras!("the unit-test world of manager");
+        fn cutscene_playing(&mut self) -> bool {
+            unreachable!("the manager asks no cutscene")
+        }
+        /// The id the map-loaded message carries.
+        fn cutscene_id(&mut self) -> i32 {
+            self.log.push("cutscene_id".to_string());
+            11
+        }
+        fn cutscene_runs(&mut self, _: i32) -> bool {
+            unreachable!("the manager asks no cutscene")
+        }
+        fn ending_cutscene_runs(&mut self) -> bool {
+            unreachable!("the manager asks no cutscene")
+        }
         fn in_cutscene(&mut self) -> bool {
             false
         }
@@ -704,31 +727,51 @@ mod tests {
         }
     }
 
+    /// Only the fade's up-calls are named, and no actor of the tests fades.
+    impl crate::actors::framework::world::ManagerWorld for TestWorld {
+        fn current_map(&mut self) -> crate::world::manager::MapId {
+            unreachable!("the manager asks no map")
+        }
+        fn map_has(&mut self, _: crate::world::manager::MapOptions) -> bool {
+            unreachable!("the manager asks no map option")
+        }
+        fn world_state(&mut self) -> crate::world::manager::WorldState {
+            unreachable!("the manager asks no world state")
+        }
+        fn current_level(&mut self) -> crate::world::manager::LevelId {
+            unreachable!("the manager asks no level")
+        }
+        fn map_record(
+            &mut self,
+            _: crate::world::manager::MapId,
+        ) -> Option<crate::world::manager::MapRecordRef> {
+            unreachable!("the manager asks no map record")
+        }
+        fn map_level(&mut self, _: crate::world::manager::MapId) -> crate::world::manager::LevelId {
+            unreachable!("the manager asks no map level")
+        }
+        fn level_feature(&mut self, _: i32) -> i32 {
+            unreachable!("the manager asks no level feature")
+        }
+        fn map_has_lens_flare(&mut self) -> bool {
+            unreachable!("the manager asks no lens flare")
+        }
+        fn restore_map_state(&mut self, _: crate::world::manager::MapId) {
+            unreachable!("the manager restores no map state")
+        }
+    }
+
     impl PendingFramework for TestWorld {
         logged!(init_respawns, free_respawns, init_respawn_delay);
-        /// Marks the last actor for deletion, as a spawn that replaces it.
-        fn auto_spawn(&mut self) {
-            self.log.push("auto_spawn".to_string());
-            let last = self.framework.actors.count() - 1;
-            self.framework.mark_for_deletion(ActorIndex(last));
-        }
         logged_actor!(update_fade, update_respawn, update_bounce, update_shadow);
-        fn model_cached(&mut self, _: ActorIndex) -> bool {
-            false
-        }
         fn new_cube_prop(&mut self, _: CubeRef) -> CubePropRef {
             unreachable!("no marker is made")
         }
-        /// The marker's free: its prop `i` is marker `i`'s.
-        fn remove_cube_prop(&mut self, _: CubeRef, prop: CubePropRef) -> bool {
+        /// The marker's free: the prop leaves cube 0's range; `i` is
+        /// marker `i`'s.
+        fn remove_cube_prop(&mut self, cube: CubeRef, prop: CubePropRef) -> bool {
             self.log.push(format!("free_marker {}", prop.0));
-            false
-        }
-        fn cube_prop(&self, prop: CubePropRef) -> &CubeProp {
-            &self.props[usize::from(prop.0)]
-        }
-        fn cube_prop_mut(&mut self, prop: CubePropRef) -> &mut CubeProp {
-            &mut self.props[usize::from(prop.0)]
+            crate::actors::framework::props::storage::remove_prop(self, cube, prop)
         }
     }
 
@@ -768,6 +811,12 @@ mod tests {
 
     impl SpatialWorld for TestWorld {
         unreached_spatial_world!("the unit-test world of manager");
+        fn prop_range(&self, _: CubeRef) -> PropRange {
+            self.range
+        }
+        fn prop_range_mut(&mut self, _: CubeRef) -> &mut PropRange {
+            &mut self.range
+        }
         fn cube_id(&mut self, _: CubeRef) -> i32 {
             unreachable!("no marker is made")
         }
@@ -825,6 +874,21 @@ mod tests {
         world.framework.actors.push();
     }
 
+    /// A message hook: the map-loaded message marks the actor for deletion,
+    /// as a spawn that replaces it.
+    fn deleted_on_map_loaded(
+        world: &mut TestWorld,
+        actor: ActorIndex,
+        message: Message,
+        argument: i32,
+    ) -> i32 {
+        world.log.push(format!("message {} {argument}", actor.0));
+        if message == Message::MAP_LOADED {
+            world.framework.mark_for_deletion(actor);
+        }
+        0
+    }
+
     fn removed(world: &mut TestWorld, actor: ActorIndex) {
         world.log.push(format!("on_remove {}", actor.0));
     }
@@ -837,6 +901,7 @@ mod tests {
         world.infos[1].update = Some(spawns);
         for info in &mut world.infos {
             info.on_remove = Some(removed);
+            info.on_message = Some(deleted_on_map_loaded);
         }
         let actors = kinds
             .iter()
@@ -853,9 +918,14 @@ mod tests {
         for i in 0..kinds.len() {
             let marker = world.framework.markers.get_mut(MarkerId(i as u8));
             marker.set_actor_index(ActorIndex(i));
-            marker.prop = Some(CubePropRef(i as u16));
         }
-        world.props = vec![CubeProp::default(); kinds.len()];
+        world.framework.props.init();
+        for i in 0..kinds.len() {
+            let Framework { markers, props, .. } = &mut world.framework;
+            let prop = props.push_marker_prop(markers, &mut world.range);
+            props.update_prop(prop, |entry| entry.set_marker(Some(MarkerId(i as u8))));
+            markers.get_mut(MarkerId(i as u8)).prop = Some(prop);
+        }
         world
     }
 
@@ -911,8 +981,15 @@ mod tests {
         assert_eq!(world.framework.actors.count(), 0);
         for i in 0..4 {
             assert!(logged(&world, &format!("on_remove {i}")));
-            assert!(logged(&world, &format!("free_marker {i}")));
         }
+        assert_eq!(world.range.count, 0, "every marker's prop left its cube");
+        // The props go in the order of the removals, which are the actors'.
+        let freed: Vec<_> = world
+            .log
+            .iter()
+            .filter(|l| l.starts_with("free_marker"))
+            .collect();
+        assert_eq!(freed.len(), 4);
     }
 
     #[test]
@@ -921,12 +998,31 @@ mod tests {
         world.infos[0].first_update = Some(deletes_itself);
         let first = &mut world.framework.actors.get_mut(ActorIndex(0)).behaviour;
         first.set_first_update_done(false);
+        // The last actor takes the map-loaded message, which marks it.
+        world
+            .framework
+            .actors
+            .get_mut(ActorIndex(2))
+            .behaviour
+            .set_accepts_messages(true);
         settle_actors(&mut world);
-        // Actor 0's first update marks it; once it is removed, actor 1 is
-        // the last, which the spawns mark.
+        // Actor 0's first update marks it; the broadcast of the map-loaded
+        // message with the cutscene's id (11) then reaches the actor that
+        // accepts messages, which marks itself; both are removed together.
         assert_eq!(world.framework.actors.count(), 1);
         assert_eq!(world.framework.pending_deletes, 0);
-        assert!(logged(&world, "free_marker 0") && logged(&world, "free_marker 1"));
+        assert!(logged(&world, "cutscene_id"));
+        assert_eq!(
+            world
+                .log
+                .iter()
+                .filter(|line| line.starts_with("message "))
+                .count(),
+            1,
+            "only the actor that accepts messages is told"
+        );
+        assert!(world.log.iter().any(|line| line.ends_with(" 11")));
+        assert_eq!(world.range.count, 1, "two markers' props left the cube");
     }
 
     #[test]

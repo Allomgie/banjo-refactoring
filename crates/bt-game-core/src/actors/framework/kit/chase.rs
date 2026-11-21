@@ -33,7 +33,7 @@
 use crate::actors::framework::array::ActorIndex;
 use crate::actors::framework::kit::find::markers_in_cube;
 use crate::actors::framework::markers::MarkerId;
-use crate::actors::framework::world::{ActorWorld, EngineWorld, PendingFramework, SpatialWorld};
+use crate::actors::framework::world::{ActorWorld, EngineWorld, SpatialWorld};
 use bt_core::math::vec3::{Vec3, distance_squared};
 
 /// The squared distance the search starts at.
@@ -69,7 +69,7 @@ impl Default for ChaseCache {
 #[doc(alias = "suchase_entrypoint_0")]
 pub fn nearest_chaser<W>(world: &mut W) -> Option<MarkerId>
 where
-    W: ActorWorld + EngineWorld + SpatialWorld + PendingFramework,
+    W: ActorWorld + EngineWorld + SpatialWorld,
 {
     let frame = world.frame_counter().frames();
     if frame != world.framework().kit.chase.frame {
@@ -92,7 +92,7 @@ where
 #[doc(alias = "suchase_entrypoint_1")]
 pub fn may_chase<W>(world: &mut W, actor: ActorIndex) -> bool
 where
-    W: ActorWorld + EngineWorld + SpatialWorld + PendingFramework,
+    W: ActorWorld + EngineWorld + SpatialWorld,
 {
     let nearest = nearest_chaser(world);
     nearest.is_none() || nearest == world.actors().get(actor).marker
@@ -108,7 +108,7 @@ where
 #[doc(alias = "func_808000A8_suchase")]
 pub fn find_nearest_chaser<W>(world: &mut W, point: &Vec3) -> Option<MarkerId>
 where
-    W: ActorWorld + SpatialWorld + PendingFramework,
+    W: ActorWorld + SpatialWorld,
 {
     let mut best = START_DISTANCE;
     let mut found = None;

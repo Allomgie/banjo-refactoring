@@ -67,9 +67,7 @@ use crate::actors::framework::kind::ActorId;
 use crate::actors::framework::manager::KEEPS_LINKED_ACTOR;
 use crate::actors::framework::markers::MarkerId;
 use crate::actors::framework::props::CubePropRef;
-use crate::actors::framework::world::{
-    ActorWorld, CubeRef, Framework, PendingFramework, SpatialWorld,
-};
+use crate::actors::framework::world::{ActorWorld, CubeRef, Framework, SpatialWorld};
 use bt_core::math::float::truncate_to_i32;
 use bt_core::math::vec3::{Vec3, distance, distance_squared};
 
@@ -393,14 +391,14 @@ pub fn actor_by_placement(framework: &Framework, placement: i32) -> Option<Actor
 /// If the cube prop array does not exist, or a marker's prop has no marker.
 pub(crate) fn markers_in_cube<W>(world: &mut W, cube: CubeRef) -> Vec<MarkerId>
 where
-    W: ActorWorld + SpatialWorld + PendingFramework,
+    W: ActorWorld + SpatialWorld,
 {
     let range = world.prop_range(cube);
     let props: Vec<CubePropRef> = world.framework().props.in_range(range).collect();
     props
         .into_iter()
         .filter_map(|prop| {
-            let prop = world.cube_prop(prop);
+            let prop = world.framework().props.prop(prop);
             if !prop.flags.is_marker() {
                 return None;
             }
@@ -419,7 +417,7 @@ where
 #[doc(alias = "subaddiefind_entrypoint_13")]
 pub fn actors_near<W>(world: &mut W, point: &Vec3) -> Vec<ActorIndex>
 where
-    W: ActorWorld + SpatialWorld + PendingFramework,
+    W: ActorWorld + SpatialWorld,
 {
     let mut list = Vec::new();
     for cube in world.cubes_around(point) {

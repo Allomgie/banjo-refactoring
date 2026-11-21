@@ -13,8 +13,11 @@
 //! ([`CubePropRef`]), in the cube of its position
 //! or in the cube of the markers kept out of the grid, and keeps the cube's
 //! id. Making ([`create`]), moving ([`move_to`]) and freeing ([`free`]) a
-//! marker keep the two in step: the props are group 2's of wave 4a
-//! (`PendingFramework`), the cubes `world::spatial`'s (`SpatialWorld`).
+//! marker keep the two in step: the props are group 2's of wave 4a (their
+//! array is the framework's [`CubeProps`](super::props::CubeProps), read and
+//! written directly since step bridge-B3; the pushes and the removal are still
+//! the bridge's `PendingFramework::new_cube_prop` and `remove_cube_prop`), the
+//! cubes `world::spatial`'s (`SpatialWorld`).
 //!
 //! A marker also knows its size: [`radius`] measures the model or the
 //! sprite once and keeps the result in the marker (its centre too, for a
@@ -538,14 +541,15 @@ pub fn add_to_cube<W>(
     W: ActorWorld + PendingFramework + SpatialWorld + EngineWorld,
 {
     let prop = world.new_cube_prop(cube);
-    let entry = world.cube_prop_mut(prop);
-    entry.position = short_position(position);
-    entry.set_marker(Some(marker));
+    world.framework_mut().props.update_prop(prop, |entry| {
+        entry.position = short_position(position);
+        entry.set_marker(Some(marker));
+    });
     let random = world.rng_mut().next_secondary_int_in(0, 0x20);
     world
-        .cube_prop_mut(prop)
-        .flags
-        .set_for_marker(is_model, random);
+        .framework_mut()
+        .props
+        .update_prop(prop, |entry| entry.flags.set_for_marker(is_model, random));
     world.markers_mut().get_mut(marker).prop = Some(prop);
     let cube_id = world.cube_id(cube);
     world.markers_mut().get_mut(marker).cube = cube_id as i16;
@@ -569,11 +573,14 @@ pub fn move_between_cubes<W>(
     W: ActorWorld + PendingFramework + SpatialWorld + EngineWorld,
 {
     let old = prop_of(world, marker);
-    let kept = world.cube_prop(old).flags;
+    let kept = world.framework().props.prop(old).flags;
     let is_model = world.remove_cube_prop(from, old);
     add_to_cube(world, to, position, marker, is_model);
     let new = prop_of(world, marker);
-    world.cube_prop_mut(new).flags = kept;
+    world
+        .framework_mut()
+        .props
+        .update_prop(new, |entry| entry.flags = kept);
 }
 
 /// Moves a marker's prop from its cube to the cube of an id.
@@ -703,10 +710,13 @@ where
 #[doc(alias = "func_800EC030")]
 pub fn set_prop_position<W>(world: &mut W, marker: MarkerId, position: &IntVec3)
 where
-    W: ActorWorld + PendingFramework,
+    W: ActorWorld,
 {
     let prop = prop_of(world, marker);
-    world.cube_prop_mut(prop).position = short_position(position);
+    world
+        .framework_mut()
+        .props
+        .update_prop(prop, |entry| entry.position = short_position(position));
 }
 
 /// Moves a marker: its prop moves to the cube of the new position when the
@@ -779,9 +789,13 @@ where
 #[doc(alias = "func_800EC370")]
 pub fn prop_position<W>(world: &W, marker: MarkerId) -> ShortVec3
 where
-    W: ActorWorld + PendingFramework,
+    W: ActorWorld,
 {
-    world.cube_prop(prop_of(world, marker)).position
+    world
+        .framework()
+        .props
+        .prop(prop_of(world, marker))
+        .position
 }
 
 /// The position of a marker's prop, as floats.
@@ -792,7 +806,7 @@ where
 #[doc(alias = "func_800EC398")]
 pub fn prop_position_f32<W>(world: &W, marker: MarkerId) -> Vec3
 where
-    W: ActorWorld + PendingFramework,
+    W: ActorWorld,
 {
     let mut position = Vec3::default();
     short_to_float(&mut position, &prop_position(world, marker));
@@ -912,11 +926,13 @@ where
 #[doc(alias = "func_800EC5C0")]
 pub fn cached_radius<W, F>(world: &mut W, prop: CubePropRef, measure: F) -> f32
 where
-    W: ActorWorld + PendingFramework,
+    W: ActorWorld,
     F: FnOnce(&mut W, MarkerId) -> f32,
 {
     let marker = world
-        .cube_prop(prop)
+        .framework()
+        .props
+        .prop(prop)
         .marker()
         .expect("a marker's prop holds the marker");
     let mut radius = f32::from(world.markers().get(marker).cached_radius());
@@ -944,10 +960,10 @@ where
 #[doc(alias = "func_800EC708")]
 pub fn radius<W>(world: &mut W, marker: MarkerId) -> f32
 where
-    W: ActorWorld + PendingFramework + ModelWorld,
+    W: ActorWorld + ModelWorld,
 {
     let prop = prop_of(world, marker);
-    if world.cube_prop(prop).flags.is_model() {
+    if world.framework().props.prop(prop).flags.is_model() {
         cached_radius(world, prop, model_radius)
     } else {
         cached_radius(world, prop, sprite_radius)
@@ -964,7 +980,7 @@ where
 #[doc(alias = "func_800EC75C")]
 pub fn bounds<W>(world: &mut W, marker: MarkerId) -> (f32, Vec3)
 where
-    W: ActorWorld + PendingFramework + ModelWorld,
+    W: ActorWorld + ModelWorld,
 {
     let radius = radius(world, marker);
     let mut centre = Vec3::default();
@@ -1062,9 +1078,12 @@ pub fn set_collidable<W: ActorWorld>(world: &mut W, actor: ActorIndex, on: bool)
 ///
 /// If the actor has no marker or the marker has no prop.
 #[doc(alias = "func_8010A63C")]
-pub fn set_prop_flag<W: ActorWorld + PendingFramework>(world: &mut W, actor: ActorIndex) {
+pub fn set_prop_flag<W: ActorWorld>(world: &mut W, actor: ActorIndex) {
     let prop = prop_of_actor(world, actor);
-    world.cube_prop_mut(prop).flags.set_solid(true);
+    world
+        .framework_mut()
+        .props
+        .update_prop(prop, |entry| entry.flags.set_solid(true));
 }
 
 /// Clears the solid bit (bit 3) of the flags of the actor's marker's prop.
@@ -1073,9 +1092,12 @@ pub fn set_prop_flag<W: ActorWorld + PendingFramework>(world: &mut W, actor: Act
 ///
 /// As [`set_prop_flag`].
 #[doc(alias = "func_8010A624")]
-pub fn clear_prop_flag<W: ActorWorld + PendingFramework>(world: &mut W, actor: ActorIndex) {
+pub fn clear_prop_flag<W: ActorWorld>(world: &mut W, actor: ActorIndex) {
     let prop = prop_of_actor(world, actor);
-    world.cube_prop_mut(prop).flags.set_solid(false);
+    world
+        .framework_mut()
+        .props
+        .update_prop(prop, |entry| entry.flags.set_solid(false));
 }
 
 /// Sets or clears the solid bit of the actor's marker's prop and returns
@@ -1086,15 +1108,13 @@ pub fn clear_prop_flag<W: ActorWorld + PendingFramework>(world: &mut W, actor: A
 ///
 /// As [`set_prop_flag`].
 #[doc(alias = "func_8010A654")]
-pub fn replace_prop_flag<W: ActorWorld + PendingFramework>(
-    world: &mut W,
-    actor: ActorIndex,
-    on: bool,
-) -> bool {
+pub fn replace_prop_flag<W: ActorWorld>(world: &mut W, actor: ActorIndex, on: bool) -> bool {
     let prop = prop_of_actor(world, actor);
-    let flags = &mut world.cube_prop_mut(prop).flags;
-    let old = flags.solid();
-    flags.set_solid(on);
+    let mut old = false;
+    world.framework_mut().props.update_prop(prop, |entry| {
+        old = entry.flags.solid();
+        entry.flags.set_solid(on);
+    });
     old
 }
 
@@ -1104,9 +1124,9 @@ pub fn replace_prop_flag<W: ActorWorld + PendingFramework>(
 ///
 /// As [`set_prop_flag`].
 #[doc(alias = "func_8010A698")]
-pub fn prop_flag<W: ActorWorld + PendingFramework>(world: &W, actor: ActorIndex) -> bool {
+pub fn prop_flag<W: ActorWorld>(world: &W, actor: ActorIndex) -> bool {
     let prop = prop_of_actor(world, actor);
-    world.cube_prop(prop).flags.solid()
+    world.framework().props.prop(prop).flags.solid()
 }
 
 /// Replaces the draw layers of the actor's marker by the one layer
@@ -1136,9 +1156,10 @@ mod tests {
     use super::*;
     use crate::actors::framework::Framework;
     use crate::actors::framework::kind::{ActorInfo, KindRef};
-    use crate::actors::framework::props::CubeProp;
+    use crate::actors::framework::props::PropRange;
     use bt_core::math::rng::Rng;
     use bt_render::model::actor_lighting::ActorLighting;
+    use std::collections::BTreeMap;
 
     #[test]
     fn the_has_actor_bit_is_bit_zero_of_the_flags() {
@@ -1240,12 +1261,12 @@ mod tests {
     }
 
     /// A world of the grid: cube `c` has id `c`, the position's cube is
-    /// `at`, the outside cube is 99; the props are a list; the grid's and
-    /// the props' up-calls are logged.
-    #[derive(Default)]
+    /// `at`, the outside cube is 99; the props are the framework's real
+    /// array of cube props, a cube's range of it is kept in `ranges`; the
+    /// grid's up-calls are logged.
     struct GridWorld {
         framework: Framework,
-        props: Vec<CubeProp>,
+        ranges: BTreeMap<u32, PropRange>,
         rng: Rng,
         at: u32,
         log: Vec<String>,
@@ -1254,6 +1275,24 @@ mod tests {
         loads: bool,
         extent: i32,
         model_bounds: (Vec3, f32),
+    }
+
+    impl Default for GridWorld {
+        fn default() -> Self {
+            let mut framework = Framework::default();
+            framework.props.init();
+            GridWorld {
+                framework,
+                ranges: BTreeMap::new(),
+                rng: Rng::default(),
+                at: 0,
+                log: Vec::new(),
+                in_cache: false,
+                loads: false,
+                extent: 0,
+                model_bounds: (Vec3::default(), 0.0),
+            }
+        }
     }
 
     impl ActorWorld for GridWorld {
@@ -1323,27 +1362,16 @@ mod tests {
     }
 
     impl PendingFramework for GridWorld {
-        never!(init_respawns, free_respawns, init_respawn_delay, auto_spawn);
+        never!(init_respawns, free_respawns, init_respawn_delay);
         never_actor!(update_fade, update_respawn, update_bounce, update_shadow);
-        fn model_cached(&mut self, _: ActorIndex) -> bool {
-            unreachable!("model_cached")
-        }
         fn new_cube_prop(&mut self, cube: CubeRef) -> CubePropRef {
             self.log.push(format!("new_cube_prop {}", cube.0));
-            self.props.push(CubeProp::default());
-            CubePropRef(self.props.len() as u16 - 1)
+            crate::actors::framework::props::storage::new_marker_prop(self, cube)
         }
-        /// Answers the prop's model bit.
         fn remove_cube_prop(&mut self, cube: CubeRef, prop: CubePropRef) -> bool {
             self.log
                 .push(format!("remove_cube_prop {} {}", cube.0, prop.0));
-            self.props[usize::from(prop.0)].flags.is_model()
-        }
-        fn cube_prop(&self, prop: CubePropRef) -> &CubeProp {
-            &self.props[usize::from(prop.0)]
-        }
-        fn cube_prop_mut(&mut self, prop: CubePropRef) -> &mut CubeProp {
-            &mut self.props[usize::from(prop.0)]
+            crate::actors::framework::props::storage::remove_prop(self, cube, prop)
         }
     }
 
@@ -1385,6 +1413,12 @@ mod tests {
 
     impl SpatialWorld for GridWorld {
         unreached_spatial_world!("the unit-test world of markers");
+        fn prop_range(&self, cube: CubeRef) -> PropRange {
+            self.ranges.get(&cube.0).copied().unwrap_or_default()
+        }
+        fn prop_range_mut(&mut self, cube: CubeRef) -> &mut PropRange {
+            self.ranges.entry(cube.0).or_default()
+        }
         fn cube_id(&mut self, cube: CubeRef) -> i32 {
             cube.0 as i32
         }
@@ -1518,7 +1552,9 @@ mod tests {
         m.set_actor_index(actor);
         m.centre = ShortVec3 { x: 2, y: 0, z: -4 };
         let prop = m.prop.unwrap();
-        world.cube_prop_mut(prop).position = ShortVec3 { x: 100, y: 0, z: 0 };
+        world.framework.props.update_prop(prop, |entry| {
+            entry.position = ShortVec3 { x: 100, y: 0, z: 0 }
+        });
         // The sprite writes its radius (10) into the centre's y first.
         let (r, centre) = bounds(&mut world, marker);
         assert_eq!(r, 15.0);
@@ -1569,14 +1605,14 @@ mod tests {
         assert_eq!(id, MarkerId(0));
         assert_eq!(world.log, ["cube_at", "new_cube_prop 7"]);
         let marker = world.framework.markers.get(id);
-        assert_eq!(marker.prop, Some(CubePropRef(0)));
+        assert_eq!(world.ranges[&7].count, 1, "the prop is in cube 7");
         assert_eq!(marker.cube, 7);
         assert_eq!(marker.handlers, Some(HandlersRef::DEFAULT));
         assert_eq!(marker.packed.kind(), 0x123);
         assert!(marker.packed.collidable());
         assert_eq!(i32::from(marker.stamp.number()), FIRST_NUMBER);
         assert!(!marker.stamp.outside_cubes());
-        let prop = world.props[0];
+        let prop = world.framework.props.prop(marker.prop.unwrap());
         assert_eq!(prop.marker(), Some(id));
         // The low 16 bits of each component.
         assert_eq!(
@@ -1596,8 +1632,17 @@ mod tests {
         let mut world = GridWorld::default();
         let id = create(&mut world, &AT, false, 0, true);
         assert_eq!(world.log, ["outside_cube", "new_cube_prop 99"]);
-        assert!(world.framework.markers.get(id).stamp.outside_cubes());
-        assert!(!world.props[0].flags.is_model());
+        assert_eq!(world.ranges[&99].count, 1, "the prop is in cube 99");
+        let marker = world.framework.markers.get(id);
+        assert!(marker.stamp.outside_cubes());
+        assert!(
+            !world
+                .framework
+                .props
+                .prop(marker.prop.unwrap())
+                .flags
+                .is_model()
+        );
     }
 
     #[test]
@@ -1630,7 +1675,8 @@ mod tests {
             ..GridWorld::default()
         };
         let id = create(&mut world, &AT, true, 0, false);
-        let bits = world.props[0].flags;
+        let old = world.framework.markers.get(id).prop.unwrap();
+        let bits = world.framework.props.prop(old).flags;
         world.framework.markers.get_mut(id).packed.0 |= 1 << 10;
         world.log.clear();
         world.at = 8;
@@ -1640,14 +1686,20 @@ mod tests {
             [
                 "cube_by_id 7",
                 "cube_by_id 8",
-                "remove_cube_prop 7 0",
+                "remove_cube_prop 7 1",
                 "new_cube_prop 8",
                 "touch_triggers 0"
             ]
         );
+        assert_eq!(
+            (world.ranges[&7].count, world.ranges[&8].count),
+            (0, 1),
+            "the prop left cube 7 for cube 8"
+        );
         let marker = world.framework.markers.get(id);
-        assert_eq!((marker.prop, marker.cube), (Some(CubePropRef(1)), 8));
-        assert_eq!(world.props[1].flags, bits);
+        assert_eq!(marker.cube, 8);
+        let new = marker.prop.unwrap();
+        assert_eq!(world.framework.props.prop(new).flags, bits);
     }
 
     #[test]
@@ -1668,7 +1720,8 @@ mod tests {
         let id = create(&mut world, &AT, false, 0, false);
         world.log.clear();
         free(&mut world, id);
-        assert_eq!(world.log, ["cube_by_id 7", "remove_cube_prop 7 0"]);
+        assert_eq!(world.log, ["cube_by_id 7", "remove_cube_prop 7 1"]);
+        assert_eq!(world.ranges[&7].count, 0, "the prop left cube 7");
         assert_eq!(world.framework.markers.used(), &[0; 25]);
     }
 
@@ -1697,25 +1750,31 @@ mod tests {
     fn the_prop_flag_is_bit_three_of_the_props_flags() {
         let (mut world, actor) = actor_with_prop();
         let prop = world.framework.markers.get(MarkerId(0)).prop.unwrap();
-        world.props[usize::from(prop.0)].flags.0 = 0xFFF7;
+        world
+            .framework
+            .props
+            .update_prop(prop, |entry| entry.flags.0 = 0xFFF7);
         assert!(!prop_flag(&world, actor));
         set_prop_flag(&mut world, actor);
-        assert_eq!(world.props[usize::from(prop.0)].flags.0, 0xFFFF);
+        assert_eq!(world.framework.props.prop(prop).flags.0, 0xFFFF);
         assert!(prop_flag(&world, actor));
         clear_prop_flag(&mut world, actor);
-        assert_eq!(world.props[usize::from(prop.0)].flags.0, 0xFFF7);
+        assert_eq!(world.framework.props.prop(prop).flags.0, 0xFFF7);
     }
 
     #[test]
     fn replacing_the_prop_flag_returns_the_old_one_and_sets_or_clears() {
         let (mut world, actor) = actor_with_prop();
         let prop = world.framework.markers.get(MarkerId(0)).prop.unwrap();
-        world.props[usize::from(prop.0)].flags.0 = 0;
+        world
+            .framework
+            .props
+            .update_prop(prop, |entry| entry.flags.0 = 0);
         assert!(!replace_prop_flag(&mut world, actor, true));
-        assert_eq!(world.props[usize::from(prop.0)].flags.0, 8);
+        assert_eq!(world.framework.props.prop(prop).flags.0, 8);
         assert!(replace_prop_flag(&mut world, actor, true));
         assert!(replace_prop_flag(&mut world, actor, false));
-        assert_eq!(world.props[usize::from(prop.0)].flags.0, 0);
+        assert_eq!(world.framework.props.prop(prop).flags.0, 0);
         assert!(!replace_prop_flag(&mut world, actor, false));
     }
 
