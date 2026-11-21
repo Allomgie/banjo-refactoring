@@ -38,6 +38,14 @@ callees = "tu"
 cases = 800
 
 [[layout]]
+# A save image (the section lookup is a stub; the image is random bytes).
+name = "SaveImage"
+size = 128
+fields = [
+  { offset = 0x0, type = "u8[128]", name = "bytes", special = [0, 0xFF] },
+]
+
+[[layout]]
 # D_8012C7A0: the seconds played in levels 0xE to 0x1B.
 name = "PlayTimes"
 size = 56
@@ -126,3 +134,28 @@ stubs = [
   { callee = "func_80090128", returns = "i32", value = "random_bool" },
 ]
 notes = "Mode 4 (paused): nothing changes and the player is not asked."
+
+[[function]]
+original = "func_800DB7C0"
+rust = "saved_total_time"
+returns = "i32"
+inputs = [
+  { name = "save", type = "SaveImage*" },
+]
+stubs = [
+  { callee = "_glgamedata_entrypoint_3", args = ["ptr", "i32", { out = "i32", range = [32.0, 64.0], special = [32, 64] }, { out = "u32", range = [0.0, 40.0], special = [0, 1, 2, 3, 40] }], returns = "i32", value = "random_bool" },
+]
+notes = "The sum of the section's big-endian halfwords (section 3, length / 2 of them), -1 without the section. The section is at 32..=64 of 128 bytes with a length of 0 to 40 (odd lengths drop the last byte); the halfwords' sum is in 32 bits."
+
+[[function]]
+original = "func_800DB83C"
+rust = "saved_level_time"
+returns = "i32"
+inputs = [
+  { name = "save", type = "SaveImage*" },
+  { name = "level", type = "i32", range = [0.0, 40.0], special = [0, 0xD, 0xE, 0xF, 0x10, 0x11, 0x12, 0x1B, 0x1C, 0x22, 0x23, 40] },
+]
+stubs = [
+  { callee = "_glgamedata_entrypoint_3", args = ["ptr", "i32", { out = "i32", range = [32.0, 64.0], special = [32, 64] }, { out = "u32", range = [0.0, 40.0], special = [0, 1, 2, 3, 20, 21, 40] }], returns = "i32", value = "random_bool" },
+]
+notes = "One level's halfword from section 3: -1 without it or when length / 2 < level - 0xE; the test lets level - 0xE == length / 2 through (the halfword after the section, G) and a level below 0xE reads before the section (the offset is 32 or more, so the read stays in the image)."

@@ -12,9 +12,14 @@
 # allocation, block 0 present the zeroing of a case's random bytes; blocks 1 and 2, present
 # or missing, must stay as they are.
 #
-# func_800DA054 itself (a block and a length as inputs) is the next part's: the port
-# gives it the entry point reset_block there; here it is reached through func_800DA0B4,
-# the only caller with the block 0.
+# func_800DA054 itself (a block and a length as inputs) is an entry of part b (rest_progress_b):
+# the port's reset_block takes the block only and uses the block's own length, which is what
+# every caller passes, so there is one entry per block with the block and its length fixed
+# (range of one value). The resets of blocks 1 and 2 (func_800DA0D8, func_800DA104) run the
+# same function and then call the anti-tamper fills of the overlay gldbDll
+# (_gldbDll_entrypoint_2 and _1, Q-4b4-4): stubs that log. func_800DA188 frees the blocks that
+# are present (heap_free, logged as a free of the reference the pointer holds) and clears
+# their pointers; the block objects of the case stand for the heap's blocks.
 
 module = "bt_game_core::subsystems::progress"
 tu = "core2/1EB3750.c"
@@ -67,3 +72,56 @@ original = "func_800DA0B4"
 rust = "Progress::reset_first_block"
 allow = ["rare_memset"]
 notes = "Allocates block 0 if it is missing, then zeroes its 176 bytes."
+
+[[function]]
+original = "func_800DA054"
+rust = "GameFlags::reset_block (block 0)"
+allow = ["rare_memset"]
+inputs = [
+  { name = "block", type = "i32", range = [0.0, 0.0], special = [0] },
+  { name = "length", type = "i32", range = [176.0, 176.0], special = [176] },
+]
+notes = "Allocates block 0 if it is missing (176 bytes), then zeroes it; the others stay."
+
+[[function]]
+original = "func_800DA054"
+rust = "GameFlags::reset_block (block 1)"
+allow = ["rare_memset"]
+inputs = [
+  { name = "block", type = "i32", range = [1.0, 1.0], special = [1] },
+  { name = "length", type = "i32", range = [22.0, 22.0], special = [22] },
+]
+notes = "Allocates block 1 if it is missing (22 bytes), then zeroes it; the others stay."
+
+[[function]]
+original = "func_800DA054"
+rust = "GameFlags::reset_block (block 2)"
+allow = ["rare_memset"]
+inputs = [
+  { name = "block", type = "i32", range = [2.0, 2.0], special = [2] },
+  { name = "length", type = "i32", range = [32.0, 32.0], special = [32] },
+]
+notes = "Allocates block 2 if it is missing (32 bytes), then zeroes it; the others stay."
+
+[[function]]
+original = "func_800DA0D8"
+rust = "reset_second_block"
+allow = ["rare_memset"]
+stubs = [
+  { callee = "_gldbDll_entrypoint_2" },
+]
+notes = "Block 1's reset, then the anti-tamper fill _gldbDll_entrypoint_2 (logged only)."
+
+[[function]]
+original = "func_800DA104"
+rust = "reset_third_block"
+allow = ["rare_memset"]
+stubs = [
+  { callee = "_gldbDll_entrypoint_1" },
+]
+notes = "Block 2's reset, then the anti-tamper fill _gldbDll_entrypoint_1 (logged only)."
+
+[[function]]
+original = "func_800DA188"
+rust = "GameFlags::free_blocks"
+notes = "Frees each block that is present (in the order 0, 1, 2) and sets its pointer to NULL."

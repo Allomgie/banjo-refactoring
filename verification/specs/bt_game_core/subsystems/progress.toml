@@ -25,6 +25,30 @@
 #
 # D_8011B994, the one flag the reset list holds, is ROM content (initialised data of the
 # TU, 0x6C9: in block 1); the port gets it as ProgressTables::reset_flags.
+#
+# Part b (rest_progress_b) adds the counters (func_800DA564, func_800DA7A8, func_800DA944,
+# func_800DA980), the word's and the zeroing functions, the save buffer's copies of block 0
+# and the save image's flag reader (func_800DAC78). The blocks' allocation and free, and the
+# resets of blocks 1 and 2, are in progress_blocks.toml (the served heap).
+#
+# Counters. `first` is a flag as in `get`; `bits` is the field's length: 0, 1, 31, 32, 33 (the
+# word's shifts wrap at 32, plan C2), -1 (the loops do not run) and 0 to 40 random. A field
+# that crosses the end of a block, the global or the extra bytes reads or writes the
+# neighbouring memory in the original and panics in the port ("progress: counter field past
+# the end of its store", DEVIATIONS glitch candidate): the adapter reports such a case as
+# undefined in the port, and the runner counts it without comparing it. A field in the word's
+# range that runs past flag 0x1F is defined (the port stores flag by flag, the reads wrap).
+# `set_counter` also takes 3002 bits (a field from the word through every range up to the global
+# one: the stores go flag by flag, the global range's change flag is set by the raw masked
+# bits) and `count_set` 3500 flags (every range once). `value` is raw (O1): 0, 1, 2, -1, 5, the
+# ends of an int and an alternating pattern; the global
+# range compares it as an integer with the field.
+#
+# The save image (func_800DAC78): a struct input of 128 bytes; the section lookup
+# (_glgamedata_entrypoint_3) is a stub that answers yes or no and draws the section's offset
+# in 32..=64 (so that a flag below 0x29 reads before the section and stays in the image) and
+# its length; `flag` is 0 to 400 with the flags around the block's start (0x28 is bit 0, flags
+# below it read before the section, the truncating division of the negative bit index).
 
 module = "bt_game_core::subsystems::progress"
 tu = "core2/1EB3750.c"
@@ -61,6 +85,14 @@ name = "Block2"
 size = 32
 fields = [
   { offset = 0x0, type = "u8[32]", name = "bytes", special = [0, 0xFF] },
+]
+
+[[layout]]
+# A save image (the section lookup is a stub; the image is random bytes).
+name = "SaveImage"
+size = 128
+fields = [
+  { offset = 0x0, type = "u8[128]", name = "bytes", special = [0, 0xFF] },
 ]
 
 [[layout]]
@@ -151,3 +183,116 @@ notes = "The old value, then the store of func_800DA3B8 (the raw value)."
 original = "func_800D9FFC"
 rust = "Progress::clear_reset_flags"
 notes = "Clears the flags of the list D_8011B994 (one flag, 0x6C9, in block 1)."
+
+[[function]]
+original = "func_800DA564"
+rust = "GameFlags::counter"
+returns = "i32"
+inputs = [
+  { name = "first", type = "i32", range = [0.0, 3456.0], special = [0, 1, 0x1F, 0x20, 0x28, 0x29, 0x5A4, 0x5A5, 0x640, 0x641, 0x6EC, 0x6ED, 0x9C4, 0x9C5, 0xAC3, 0xAC4, 0xBB8, 0xBB9, 0xC15, 0xC16, 0xD48, 0xD49, 0xD54, 0xD74, 0xD75, 0xFFFF] },
+  { name = "bits", type = "i32", range = [0.0, 40.0], special = [-1, 0, 1, 31, 32, 33] },
+]
+notes = "bits flags from first as an integer, flag first is bit 0; 0 outside every range; the word's shifts wrap modulo 32."
+
+[[function]]
+original = "func_800DA7A8"
+rust = "GameFlags::set_counter"
+inputs = [
+  { name = "first", type = "i32", range = [0.0, 3456.0], special = [0, 1, 0x1F, 0x20, 0x28, 0x29, 0x5A4, 0x5A5, 0x640, 0x641, 0x6EC, 0x6ED, 0x9C4, 0x9C5, 0xAC3, 0xAC4, 0xBB8, 0xBB9, 0xC15, 0xC16, 0xD48, 0xD49, 0xD54, 0xD74, 0xD75, 0xFFFF] },
+  { name = "value", type = "i32", range = "any", special = [0, 1, 2, -1, 5, 2147483647, -2147483648, 1431655765] },
+  { name = "bits", type = "i32", range = [0.0, 40.0], special = [-1, 0, 1, 31, 32, 33, 3002] },
+]
+notes = "The word's range stores flag by flag (a field past 0x1F reaches the later ranges); the global range tests the whole field against the raw value first (0xD54)."
+
+[[function]]
+original = "func_800DA944"
+rust = "GameFlags::increment_counter"
+returns = "i32"
+inputs = [
+  { name = "first", type = "i32", range = [0.0, 3456.0], special = [0, 1, 0x1F, 0x20, 0x28, 0x29, 0x5A4, 0x5A5, 0x640, 0x641, 0x6EC, 0x6ED, 0x9C4, 0x9C5, 0xAC3, 0xAC4, 0xBB8, 0xBB9, 0xC15, 0xC16, 0xD48, 0xD49, 0xD54, 0xD74, 0xD75, 0xFFFF] },
+  { name = "bits", type = "i32", range = [0.0, 40.0], special = [-1, 0, 1, 31, 32, 33] },
+]
+notes = "The counter plus one, stored back (cut to the field), returned whole."
+
+[[function]]
+original = "func_800DA980"
+rust = "GameFlags::count_set"
+returns = "i32"
+inputs = [
+  { name = "first", type = "i32", range = [0.0, 3456.0], special = [0, 1, 0x1F, 0x20, 0x28, 0x29, 0x5A4, 0x5A5, 0x640, 0x641, 0x6EC, 0x6ED, 0x9C4, 0x9C5, 0xAC3, 0xAC4, 0xBB8, 0xBB9, 0xC15, 0xC16, 0xD48, 0xD49, 0xD54, 0xD74, 0xD75, 0xFFFF] },
+  { name = "count", type = "i32", range = [0.0, 40.0], special = [-1, 0, 1, 31, 32, 33, 3500] },
+]
+notes = "How many of count flags from first are set; a flag in no range counts 0."
+
+[[function]]
+original = "func_800DAA1C"
+rust = "GameFlags::word"
+returns = "i32"
+
+[[function]]
+original = "func_800DAA28"
+rust = "GameFlags::set_word"
+inputs = [
+  { name = "word", type = "i32", range = "any", special = [0, 1, -1, 2147483647, -2147483648] },
+]
+
+[[function]]
+original = "func_800DA048"
+rust = "GameFlags::clear_word"
+notes = "Zeroes the word D_8011B990 and nothing else."
+
+[[function]]
+original = "func_800DA238"
+rust = "GameFlags::clear_global"
+notes = "Zeroes the 12 global bytes."
+
+[[function]]
+original = "func_800DA268"
+rust = "GameFlags::clear_extra"
+notes = "Zeroes the 6 extra bytes."
+
+[[function]]
+original = "func_800DABF0"
+rust = "GameFlags::global_bytes"
+inputs = [
+  { name = "out_length", type = "i32[1]", range = "any", special = [0, 0xFF] },
+  { name = "out_data", type = "u32[1]", range = "any", special = [0, 0xFF] },
+]
+notes = "Writes the global bytes' length (12) and address through two out-parameters: the port returns the array, the adapter writes 12 and the address of D_8012C780 (and checks that the returned slice is the port's global array)."
+
+[[function]]
+original = "func_800DAC08"
+rust = "GameFlags::first_block_len"
+returns = "i32"
+
+[[function]]
+original = "func_800DAC10"
+rust = "GameFlags::load_first_block"
+allow = ["rare_memcpy", "aligned4_memcpy"]
+inputs = [
+  { name = "src", type = "u8[200]", range = "any", special = [0, 0xFF] },
+  { name = "length", type = "i32", range = [0.0, 200.0], special = [0, 1, 175, 176, 177, 200] },
+]
+notes = "Copies min(176, length) bytes of src into block 0. The port takes the slice src[..length] (the buffer holds 200 bytes: a length above it is not drawn)."
+
+[[function]]
+original = "func_800DAC50"
+rust = "GameFlags::store_first_block"
+allow = ["rare_memcpy", "aligned4_memcpy"]
+inputs = [
+  { name = "dst", type = "u8[180]", range = "any", special = [0, 0xFF] },
+]
+notes = "Copies block 0's 176 bytes to the start of dst; the 4 bytes behind stay (the buffer holds 180)."
+
+[[function]]
+original = "func_800DAC78"
+rust = "saved_flag"
+returns = "i32"
+inputs = [
+  { name = "save", type = "SaveImage*" },
+  { name = "flag", type = "i32", range = [0.0, 400.0], special = [0x20, 0x21, 0x27, 0x28, 0x29, 0x2A, 0x30, 0x31, 400] },
+]
+stubs = [
+  { callee = "_glgamedata_entrypoint_3", args = ["ptr", "i32", { out = "i32", range = [32.0, 64.0], special = [32, 64] }, { out = "u32", range = [0.0, 40.0], special = [0, 1, 2, 40] }], returns = "i32", value = "random_bool" },
+]
+notes = "A flag of block 0 read from a save image: section 6 (answered or not); bit = flag - 0x28 counted from the section's start, so flags below 0x29 read before it. The result is the bit, or -1 without a section."

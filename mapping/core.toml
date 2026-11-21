@@ -3660,9 +3660,9 @@ summary = "Ability (learned move) flags on top of game flags. 'Has ability' is f
 confidence = "high"
 evidence = "func_800C6E38 and func_800C70B0 use FLAG_0ED_ABILITY_BK_BEAK_BARGE, and func_800C70D0 uses FLAG_0EE_ABILITY_BK_BEAK_BOMB (gameflags.h), through func_800DA298/func_800DA3B8 (flag get/set, 1EB3750). Many bs overlays (bflip, bbarge, beggass, fly, jump, shock, twirl, ...) call func_800C6DA0 or func_800C6E38. func_800C7074 also calls func_80101238(0x1A, id). func_800C6DA0 calls func_800FC6B0(0xE) in the music track manager 1ED4E30. func_800C718C (frame counter++) is called from 1EC3810, and func_800C7170 from overlays/gc/game.c."
 merge_with = []
-rust_notes = "Make the abilities an enum Ability with is_learned/has_used/set backed by the GameFlags bitset. The flag offsets 0xED/0xEE are save-format details and should be constants. The throttle is tiny global state that can become a struct inside the frame clock. func_800C6DA0 has a dead debug_call that is only there for matching. The 4-slot throttle (func_800C70F0, func_800C710C, func_800C7170, func_800C718C) is ported as bt_core::time::FrameThrottle (reports/porting/bt_core/time.md)."
+rust_notes = "The abilities are two ranges of game flags (learned from 0xED, used from 0xEE, Progress::ability_learned and friends) over GameFlags; use_ability (the first-use jingle through MusicWorld::start_track_if_free) and learn_ability_announced (the broadcast through FrameworkWorld::broadcast_message) are in bt_game_core::subsystems::progress. func_800C6DA0 has a dead debug call that is not ported. The 4-slot throttle (func_800C70F0, func_800C710C, func_800C7170, func_800C718C) is ported as bt_core::time::FrameThrottle (reports/porting/bt_core/time.md)."
 open_questions = "Nothing decompiled calls func_800C70F0 or func_800C710C, so the purpose of the throttle channels is unknown. The 'used' flags at 0xEE+id with id >= 0x3C overlap the learned flags of higher ids; the layout should be checked against gameflags.h."
-status = "in_progress"
+status = "ported"
 verification = "snapshot"
 
 [[tu.target]]
@@ -4409,9 +4409,9 @@ summary = "Game-flag storage: generic byte-array bitfield helpers, the global fl
 confidence = "high"
 evidence = "Header core2/1EB3750.h uses GameFlag from gameflags.h; ranges 0..0x20 (D_8011B990), 0x29..0x5A4, 0x641..0x6EC, 0x9C5..0xAC3, 0xBB9..0xC15 (sets FLAG5_D54_IF_GLOBALFLAGS_CHANGED on change), 0xD49..0xD74. func_800DA298 called from ~60 TUs/overlays (su/jiggy, ch/warppad, gc/game ...). func_800DAC10/DAC50 copy block 0 for save; func_800DAC78 reads a flag from a save image via _glgamedata_entrypoint_3. BitFieldBuffer only used by 1EA78C0."
 merge_with = ["core2/1EB45C0.c", "overlays/gl/gamedata.c", "overlays/gl/savegame.c"]
-rust_notes = "Index-range dispatch -> enum FlagBlock + typed GameFlag newtype; blocks -> fixed [u8;N] in a Progress struct (no heap_alloc_sided/defrag). func_800DAA34 has a missing return (UB in C); the oracle shows that the pointer left in $v0 is the new block, so BitFieldBuffer::new returns the buffer. func_800DAA8C is not buggy: length is the size of the whole buffer in words including the count (the only caller passes 2 for 7 bits). The byte-array helpers and BitFieldBuffer (new, free, reinit, set_bit, get_bit, fill) are ported and verified as bit_array_* and BitFieldBuffer in bt_core::collections; the flag API stays in progress."
+rust_notes = "The flag ranges are GameFlags (one private place() for the six ranges), the counters, the block resets and the save buffer's copies are its methods; the resets of blocks 1 and 2 run the anti-tamper fills through VerifyWorld, the save image's flag reader through SaveDataWorld (both declared in subsystems/progress.rs). func_800DA1E0 (defrag of the three blocks, D-20) and func_800DA130 (the 1024-frame repeat of the two fills, no caller, D-21) are dropped and live on as doc aliases. The byte-array helpers and BitFieldBuffer are bt_core::collections (reports/porting/bt_core/collections.md)."
 open_questions = "func_800DA130 calls _gldbDll_entrypoint_2/1 every 1024/2048 frames and on block init; gldb's role (validation/anti-tamper checksum of flag blocks?) is unknown. D_8011B994=0x6C9 is a single flag cleared by func_800D9FFC (reset-on-something list). func_800DAA34 and func_800DAA6C (BitFieldBuffer new and free) have no caller in the game: the one buffer, in core2/1EA78C0.c, is static."
-status = "in_progress"
+status = "ported"
 verification = "snapshot"
 
 [[tu.target]]

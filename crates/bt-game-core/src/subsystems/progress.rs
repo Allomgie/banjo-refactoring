@@ -28,12 +28,47 @@
 //!   [`PlayTime::write_save`], [`PlayTime::read_save`] and the frame's
 //!   [`update_play_time`].
 //!
-//! Not ported in this part: `func_800C6DA0` (`use_ability`) and
-//! `func_800C7074` (`learn_ability_announced`), which need a method of a
-//! service trait that no step has declared yet (`MusicWorld::
-//! start_track_if_free` and `FrameworkWorld::broadcast_message`); the
-//! coordinator adds them on main. The rest of the module (the counters, the
-//! block allocation, the save image's readers) is the next part's.
+//! # Ported in the second part (`rest_progress_b`)
+//!
+//! - The first-use jingle [`use_ability`] (`func_800C6DA0`) and the
+//!   announcement [`learn_ability_announced`] (`func_800C7074`), which the
+//!   first part left because `MusicWorld::start_track_if_free` and
+//!   `FrameworkWorld::broadcast_message` were not declared; this part adds
+//!   both methods.
+//! - The flag counters [`GameFlags::counter`], [`GameFlags::set_counter`],
+//!   [`GameFlags::increment_counter`] and [`GameFlags::count_set`]
+//!   (`func_800DA564`, `func_800DA7A8`, `func_800DA944`, `func_800DA980`).
+//! - The blocks: [`GameFlags::reset_block`] (`func_800DA054`),
+//!   [`reset_second_block`] and [`reset_third_block`] (`func_800DA0D8`,
+//!   `func_800DA104`), [`GameFlags::free_blocks`] (`func_800DA188`), the
+//!   three zeroing functions [`GameFlags::clear_word`],
+//!   [`GameFlags::clear_global`] and [`GameFlags::clear_extra`]
+//!   (`func_800DA048`, `func_800DA238`, `func_800DA268`), the word's
+//!   accessors [`GameFlags::word`] and [`GameFlags::set_word`]
+//!   (`func_800DAA1C`, `func_800DAA28`), the save buffer's copies
+//!   [`GameFlags::global_bytes`], [`GameFlags::first_block_len`],
+//!   [`GameFlags::load_first_block`] and [`GameFlags::store_first_block`]
+//!   (`func_800DABF0`, `func_800DAC08`, `func_800DAC10`, `func_800DAC50`).
+//! - The readers of a save image: [`saved_flag`], [`saved_total_time`] and
+//!   [`saved_level_time`] (`func_800DAC78`, `func_800DB7C0`,
+//!   `func_800DB83C`), over the section lookup [`SaveDataWorld`].
+//!
+//! Dropped, as the plan decides (the functions keep their names as doc
+//! aliases, so the coverage of the mapping sees them): `func_800DA1E0`, the
+//! defragmentation of the three blocks (D-20: the heap is Rust ownership;
+//! alias on [`GameFlags::blocks`]), and `func_800DA130`, which re-runs the
+//! two anti-tamper fills every 1024 frames and has no caller in the game
+//! (D-21, Q-4b4-4; alias on [`reset_second_block`]).
+//!
+//! Every function of the plan is ported or dropped; the module is complete.
+//!
+//! # Services declared here
+//!
+//! [`VerifyWorld`] (the two anti-tamper fills of the block resets) and
+//! [`SaveDataWorld`] (the section lookup of a save image) are traits only
+//! this module calls: they are declared here, as the plan's stand-ins say
+//! (`g4/progress.md` section 0.2). The concrete world forwards them to
+//! `bt_rom::verify` (computed state, D-11) and to 4d's save reader.
 //!
 //! # Original globals
 //!
@@ -63,15 +98,35 @@
 //! - **The play time** is a float per level; the sums and the conversions
 //!   are the original's (a conversion outside the `i32` range stops the game
 //!   and panics here, R-4.5b).
+//! - **A counter field past the end of its store panics.** `func_800DA564`
+//!   and `func_800DA7A8` walk `length` bits from a flag; a field that leaves
+//!   its block, the global or the extra bytes would read or write the
+//!   neighbouring memory in the original. The port panics with "progress:
+//!   counter field past the end of its store" (DEVIATIONS, glitch candidate;
+//!   the callers pass fields that fit, not traced). In the word's range the
+//!   shift count wraps modulo 32 as on the console, so a field over bit 31
+//!   reads bits again from bit 0 and `set_counter` stores flag by flag
+//!   through [`GameFlags::store`] into whatever range the later flags fall
+//!   in. A length of zero or below touches no store, a missing block
+//!   included (the original does not read its pointer then); the global
+//!   range's change test of `set_counter` still runs on it.
+//! - **A save image read outside the image panics.** The readers of a save
+//!   image add an offset and an index the section lookup and the caller
+//!   give; the original may read before the section (`saved_level_time` of
+//!   a level under 0xE, `saved_flag` of a flag under 0x29) or after it (the
+//!   count test lets the level `count + 0xE` through). The port reproduces
+//!   that and panics only when the byte lies outside the image ("progress:
+//!   ... reads outside the save image", DEVIATIONS, glitch candidate).
 //! - **`func_800DADEC` of a level outside the fourteen** panics with "play
 //!   time of a level outside the fourteen" (the original reads beside the
 //!   array; DEVIATIONS, glitch candidate; P2-50).
 
-use crate::actors::framework::world::{EngineWorld, PlayerWorld};
+use crate::actors::framework::messages::Message;
+use crate::actors::framework::world::{EngineWorld, FrameworkWorld, MusicWorld, PlayerWorld};
 use crate::actors::player::AbilityId;
 use crate::session::SessionWorld;
 use crate::world::manager::{LevelId, ManagerWorld};
-use bt_core::collections::{bit_array_get, bit_array_set};
+use bt_core::collections::{bit_array_get, bit_array_get_bits, bit_array_set, bit_array_set_bits};
 use bt_core::math::float::{truncate_to_i32, truncate_to_u32};
 
 /// A game flag: the original's index into the flags of the save data
@@ -269,6 +324,8 @@ pub struct GameFlags {
     /// `D_8012C770[3]`: the heap blocks of flags 0x29..0x5A5, 0x641..0x6ED,
     /// 0x9C5..0xAC4 (bit 1 of a block is its first flag) [O4: the original
     /// tests `NULL` once, in `func_800DA054`; a read of a missing block panics, C3].
+    /// The defragmentation of the blocks (`func_800DA1E0`) is dropped (D-20).
+    #[doc(alias = "func_800DA1E0")]
     pub blocks: [Option<Vec<u8>>; 3],
     /// `D_8012C780`: flags 0xBB9..0xC16 (the "global" flags of the settings save).
     pub global: [u8; 12],
@@ -396,17 +453,233 @@ impl GameFlags {
         old
     }
 
-    /// The reset of block `block` (`func_800DA054` with the block's
-    /// length): allocates it if it is missing, then zeroes it. Ported in this
-    /// part because [`Progress::reset_first_block`] needs it; the next part
-    /// gives it its entry point and the other two blocks' resets.
-    fn reset_block(&mut self, block: usize) {
+    /// F19 \[fixed\]. Resets block `block`: allocates it if it is missing,
+    /// then zeroes it. The original takes the block's length as an argument;
+    /// every caller passes the block's own, [`GameFlags::BLOCK_LENGTHS`].
+    ///
+    /// # Panics
+    ///
+    /// With "progress: flag block above 2" for a block above 2 (the original
+    /// indexes beside its three pointers; the callers pass literals 0 to 2).
+    #[doc(alias = "func_800DA054")]
+    pub fn reset_block(&mut self, block: usize) {
+        assert!(block < 3, "progress: flag block above 2");
         let length = Self::BLOCK_LENGTHS[block];
         match &mut self.blocks[block] {
             Some(bytes) => bytes.fill(0),
             missing => *missing = Some(vec![0; length]),
         }
     }
+
+    /// F20 \[fixed\]. Frees the three blocks; a block that is missing stays
+    /// so.
+    #[doc(alias = "func_800DA188")]
+    pub fn free_blocks(&mut self) {
+        self.blocks = [None, None, None];
+    }
+
+    /// The flag `offset` places after `first`; `None` where the sum leaves
+    /// the original's flag numbers (the original adds in an `int` and no
+    /// range holds a number above 0xFFFF).
+    fn flag_after(first: GameFlag, offset: i32) -> Option<GameFlag> {
+        let index = i32::from(first.0).wrapping_add(offset);
+        u16::try_from(index).ok().map(GameFlag)
+    }
+
+    /// F15 \[fixed\]. `bits` flags from `first` as an integer; flag `first`
+    /// is bit 0. 0 outside every range and for `bits` of 0 or below. In the
+    /// word's range the shifts take their amount modulo 32 (MIPS).
+    ///
+    /// # Panics
+    ///
+    /// If the field lies in the range of a missing block, or leaves its
+    /// store (see the module doc).
+    #[doc(alias = "func_800DA564")]
+    pub fn counter(&self, first: GameFlag, bits: i32) -> i32 {
+        let Some((store, bit)) = Self::place(first) else {
+            return 0;
+        };
+        if bits <= 0 {
+            return 0;
+        }
+        match store {
+            Store::Word => (0..bits).fold(0, |value, i| {
+                let flag = self.word & 1u32.wrapping_shl(bit.wrapping_add(i) as u32) != 0;
+                value | i32::from(flag).wrapping_shl(i as u32)
+            }),
+            Store::Block(block) => read_field(self.block(block), bit, bits),
+            Store::Global => read_field(&self.global, bit, bits),
+            Store::Extra => read_field(&self.extra, bit, bits),
+        }
+    }
+
+    /// F16 \[fixed O1, O7\]. Stores `value` into `bits` flags from `first`
+    /// (bit 0 of `value` into flag `first`). The word's range stores one flag
+    /// at a time through [`GameFlags::store`] with the raw masked bit, so a
+    /// field that runs past flag 0x1F stores into the range the later flags
+    /// fall in. The global range tests the whole field against the raw
+    /// `value` as an integer and sets [`GameFlag::GLOBAL_FLAGS_CHANGED`]
+    /// first when they differ. `bits` of 0 or below stores nothing (the
+    /// global range's change test still runs).
+    ///
+    /// # Panics
+    ///
+    /// As [`GameFlags::counter`].
+    #[doc(alias = "func_800DA7A8")]
+    pub fn set_counter(&mut self, first: GameFlag, value: i32, bits: i32) {
+        let Some((store, bit)) = Self::place(first) else {
+            return;
+        };
+        match store {
+            Store::Word => {
+                for i in 0..bits {
+                    if let Some(flag) = Self::flag_after(first, i) {
+                        self.store(flag, 1i32.wrapping_shl(i as u32) & value);
+                    }
+                }
+            }
+            Store::Block(block) => {
+                if bits > 0 {
+                    write_field(self.block_mut(block), bit, value, bits);
+                }
+            }
+            Store::Global => {
+                if read_field(&self.global, bit, bits) != value {
+                    self.set(GameFlag::GLOBAL_FLAGS_CHANGED);
+                }
+                write_field(&mut self.global, bit, value, bits);
+            }
+            Store::Extra => write_field(&mut self.extra, bit, value, bits),
+        }
+    }
+
+    /// F17 \[fixed\]. Adds one to the counter, stores it back and returns it.
+    /// The sum wraps in 32 bits; the store cuts it to the field.
+    #[doc(alias = "func_800DA944")]
+    pub fn increment_counter(&mut self, first: GameFlag, bits: i32) -> i32 {
+        let value = self.counter(first, bits).wrapping_add(1);
+        self.set_counter(first, value, bits);
+        value
+    }
+
+    /// F18 \[fixed\]. How many of `count` flags from `first` are set.
+    #[doc(alias = "func_800DA980")]
+    pub fn count_set(&self, first: GameFlag, count: i32) -> i32 {
+        (0..count).fold(0, |sum: i32, i| {
+            let flag = Self::flag_after(first, i).is_some_and(|flag| self.get(flag));
+            sum.wrapping_add(i32::from(flag))
+        })
+    }
+
+    /// F29 \[fixed\]. The word of flags 0 to 0x1F as an `int`.
+    #[doc(alias = "func_800DAA1C")]
+    pub fn word(&self) -> i32 {
+        self.word as i32
+    }
+
+    /// F29 \[fixed\]. Replaces the word of flags 0 to 0x1F whole.
+    #[doc(alias = "func_800DAA28")]
+    pub fn set_word(&mut self, word: i32) {
+        self.word = word as u32;
+    }
+
+    /// F21 \[fixed\]. Zeroes the global flags' bytes.
+    #[doc(alias = "func_800DA238")]
+    pub fn clear_global(&mut self) {
+        self.global = [0; 12];
+    }
+
+    /// F21 \[fixed\]. Zeroes the extra flags' bytes.
+    #[doc(alias = "func_800DA268")]
+    pub fn clear_extra(&mut self) {
+        self.extra = [0; 6];
+    }
+
+    /// F21 \[fixed\]. Zeroes the word of flags 0 to 0x1F.
+    #[doc(alias = "func_800DA048")]
+    pub fn clear_word(&mut self) {
+        self.word = 0;
+    }
+
+    /// F22 \[fixed O6: returned\]. The global flags' bytes (the original
+    /// writes their length and address through two out-parameters).
+    #[doc(alias = "func_800DABF0")]
+    pub fn global_bytes(&mut self) -> &mut [u8; 12] {
+        &mut self.global
+    }
+
+    /// F23 \[fixed\]. The length of block 0 in bytes.
+    #[doc(alias = "func_800DAC08")]
+    pub const fn first_block_len() -> usize {
+        Self::BLOCK_LENGTHS[0]
+    }
+
+    /// F24 \[fixed\]. Copies `source`, at most block 0's length of it, to the
+    /// start of block 0 (the save buffer coming in; the original's length
+    /// argument is the slice's).
+    ///
+    /// # Panics
+    ///
+    /// With "progress: the first flag block is missing" if block 0 is missing.
+    #[doc(alias = "func_800DAC10")]
+    pub fn load_first_block(&mut self, source: &[u8]) {
+        let block = self.blocks[0]
+            .as_deref_mut()
+            .expect("progress: the first flag block is missing");
+        let length = source.len().min(Self::first_block_len());
+        block[..length].copy_from_slice(&source[..length]);
+    }
+
+    /// F25 \[fixed O6: the caller's buffer\]. Copies block 0 to the start of
+    /// `target` (the save buffer going out).
+    ///
+    /// # Panics
+    ///
+    /// With "progress: the first flag block is missing" if block 0 is missing;
+    /// with "progress: save buffer shorter than the first flag block" if
+    /// `target` is shorter than block 0 (the original writes past the
+    /// caller's buffer; DEVIATIONS, glitch candidate).
+    #[doc(alias = "func_800DAC50")]
+    pub fn store_first_block(&self, target: &mut [u8]) {
+        let block = self.blocks[0]
+            .as_deref()
+            .expect("progress: the first flag block is missing");
+        assert!(
+            target.len() >= block.len(),
+            "progress: save buffer shorter than the first flag block"
+        );
+        target[..block.len()].copy_from_slice(block);
+    }
+}
+
+/// The error of a counter field that leaves its store.
+const FIELD_PAST_STORE: &str = "progress: counter field past the end of its store";
+
+/// `bits` flags from bit `bit` of `bytes` as an integer (`bits` of 0 or below
+/// read nothing).
+fn read_field(bytes: &[u8], bit: i32, bits: i32) -> i32 {
+    if bits <= 0 {
+        return 0;
+    }
+    assert!(field_fits(bytes.len(), bit, bits), "{FIELD_PAST_STORE}");
+    bit_array_get_bits(bytes, bit, bits)
+}
+
+/// Stores the low bits of `value` into `bits` flags from bit `bit` of `bytes`
+/// (`bits` of 0 or below store nothing).
+fn write_field(bytes: &mut [u8], bit: i32, value: i32, bits: i32) {
+    if bits <= 0 {
+        return;
+    }
+    assert!(field_fits(bytes.len(), bit, bits), "{FIELD_PAST_STORE}");
+    bit_array_set_bits(bytes, bit, value, bits);
+}
+
+/// Whether the last bit of a field of `bits` (above 0) bits from `bit` lies in
+/// a store of `length` bytes.
+fn field_fits(length: usize, bit: i32, bits: i32) -> bool {
+    let last = i64::from(bit) + i64::from(bits) - 1;
+    last / 8 < length as i64
 }
 
 impl Progress {
@@ -482,6 +755,178 @@ impl Progress {
 /// F0 \[fixed\]. Empty; kept as an entry point (a caller in 4c).
 #[doc(alias = "func_800C6E58")]
 pub fn abilities_hook() {}
+
+/// The music track of the first-use jingle.
+const FIRST_USE_JINGLE_TRACK: i32 = 0xE;
+
+/// The ability whose first use plays no jingle (`func_800C6DA0`'s switch:
+/// the one case that clears the flag of the music).
+const SILENT_FIRST_USE: AbilityId = AbilityId(0x42);
+
+/// The message that tells the actors an ability has been learned.
+const ABILITY_LEARNED: Message = Message(0x1A);
+
+/// F1 \[fixed\]. Unless the ability has been used, plays the first-use
+/// jingle (music track 0xE, started only if the music is free; not for the
+/// ability 0x42) and marks the ability used. The original's debug call is
+/// dead code and is not ported.
+#[doc(alias = "func_800C6DA0")]
+pub fn use_ability<W: ProgressState + MusicWorld>(world: &mut W, ability: AbilityId) {
+    if world.progress().ability_used(ability) {
+        return;
+    }
+    if ability != SILENT_FIRST_USE {
+        world.start_track_if_free(FIRST_USE_JINGLE_TRACK);
+    }
+    world.progress_mut().set_ability_used(ability, 1);
+}
+
+/// F7 \[fixed\]. Stores the ability's "learned" flag (raw value); if `learned`
+/// is not 0, broadcasts the message 0x1A with the ability to the actors.
+#[doc(alias = "func_800C7074")]
+pub fn learn_ability_announced<W: ProgressState + FrameworkWorld>(
+    world: &mut W,
+    ability: AbilityId,
+    learned: i32,
+) {
+    world.progress_mut().set_ability_learned(ability, learned);
+    if learned != 0 {
+        world.broadcast_message(ABILITY_LEARNED, ability.0);
+    }
+}
+
+/// The anti-tamper fills of the block resets (`bt_rom::verify`, ARCHITECTURE
+/// 4.9, D-11): overlay functions that write flags into the stores from values
+/// computed out of the ROM. A service trait because the original calls into
+/// the overlay `gldbDll` (R-reach); the oracle's world logs each call.
+pub trait VerifyWorld {
+    /// The original's `_gldbDll_entrypoint_2`: the flag writes of
+    /// `bt_rom::verify::tamper_flag_writes`.
+    fn apply_tamper_flag_writes(&mut self);
+    /// The original's `_gldbDll_entrypoint_1`: the flags of
+    /// `bt_rom::verify::tamper_marker_flag`.
+    fn apply_tamper_marker_flags(&mut self);
+}
+
+/// The section lookup of a save image (4d's save reader).
+pub trait SaveDataWorld {
+    /// The original's `_glgamedata_entrypoint_3`: the offset and the length in
+    /// bytes of section `section` of the save image, `None` if the image has
+    /// no such section.
+    fn save_section(&mut self, save: &[u8], section: i32) -> Option<(usize, usize)>;
+}
+
+/// F26 \[fixed\]. Resets block 1 of the flags ([`GameFlags::reset_block`]),
+/// then runs the anti-tamper fill of its flags (Q-4b4-4).
+///
+/// The original's `func_800DA130`, which runs both fills again every 1024
+/// frames, has no caller in the game and is dropped as anti-tamper code
+/// (D-21).
+#[doc(alias = "func_800DA0D8")]
+#[doc(alias = "func_800DA130")]
+pub fn reset_second_block<W: ProgressState + VerifyWorld>(world: &mut W) {
+    world.progress_mut().flags.reset_block(1);
+    world.apply_tamper_flag_writes();
+}
+
+/// F27 \[fixed\]. Resets block 2 of the flags ([`GameFlags::reset_block`]),
+/// then runs the anti-tamper fill of its flags.
+#[doc(alias = "func_800DA104")]
+pub fn reset_third_block<W: ProgressState + VerifyWorld>(world: &mut W) {
+    world.progress_mut().flags.reset_block(2);
+    world.apply_tamper_marker_flags();
+}
+
+/// The section of a save image that holds the play times.
+const SAVED_TIMES_SECTION: i32 = 3;
+
+/// The section of a save image that holds block 0 of the flags.
+const SAVED_FLAGS_SECTION: i32 = 6;
+
+/// The flag number below block 0's first flag: `saved_flag` counts the bit
+/// from it, so flag 0x29 is bit 1 as in the block.
+const SAVED_FLAGS_BASE: i32 = 0x28;
+
+/// The byte of a save image at `index`.
+///
+/// # Panics
+///
+/// With "progress: `reader` reads outside the save image" outside the image
+/// (the original reads the memory beside it).
+fn save_byte(save: &[u8], index: i64, reader: &str) -> u8 {
+    usize::try_from(index)
+        .ok()
+        .and_then(|index| save.get(index))
+        .copied()
+        .unwrap_or_else(|| panic!("progress: {reader} reads outside the save image"))
+}
+
+/// The big-endian halfword of a save image at `index`.
+fn save_halfword(save: &[u8], index: i64, reader: &str) -> i32 {
+    let high = i32::from(save_byte(save, index, reader));
+    let low = i32::from(save_byte(save, index + 1, reader));
+    (high << 8) | low
+}
+
+/// F28 \[fixed\]. A flag of block 0 read from a save image: `None` when the
+/// image has no flag section (the original's -1). The bit is counted from
+/// flag 0x28, so a flag below 0x29 reads before the section: the division of
+/// its negative bit index truncates towards zero and the bit is the low three
+/// bits of the index, as in the original's bit helper.
+///
+/// # Panics
+///
+/// With "progress: saved_flag reads outside the save image" for a byte
+/// outside `save`.
+#[doc(alias = "func_800DAC78")]
+pub fn saved_flag<W: SaveDataWorld>(world: &mut W, save: &[u8], flag: GameFlag) -> Option<bool> {
+    let (offset, _) = world.save_section(save, SAVED_FLAGS_SECTION)?;
+    let bit = i32::from(flag.0) - SAVED_FLAGS_BASE;
+    let byte = save_byte(save, offset as i64 + i64::from(bit / 8), "saved_flag");
+    Some(byte & (1 << (bit & 7)) != 0)
+}
+
+/// F38 \[fixed\]. The sum of the big-endian halfword times of a save image,
+/// `None` without a time section (the original's -1).
+///
+/// # Panics
+///
+/// With "progress: saved_total_time reads outside the save image" if the
+/// section's length reaches past `save`.
+#[doc(alias = "func_800DB7C0")]
+pub fn saved_total_time<W: SaveDataWorld>(world: &mut W, save: &[u8]) -> Option<i32> {
+    let (offset, length) = world.save_section(save, SAVED_TIMES_SECTION)?;
+    let count = length / 2;
+    Some((0..count).fold(0i32, |sum, i| {
+        let time = save_halfword(save, (offset + 2 * i) as i64, "saved_total_time");
+        sum.wrapping_add(time)
+    }))
+}
+
+/// F39 \[fixed C8, O4\]. One level's time in a save image: `None` (the
+/// original's -1) without a time section or for a level past the count. The
+/// test lets the level `count + 0xE` through, which reads the halfword after
+/// the section, and a level below 0xE reads before it (G: reproduced).
+///
+/// # Panics
+///
+/// With "progress: saved_level_time reads outside the save image" for a
+/// halfword outside `save`.
+#[doc(alias = "func_800DB83C")]
+pub fn saved_level_time<W: SaveDataWorld>(
+    world: &mut W,
+    save: &[u8],
+    level: LevelId,
+) -> Option<i32> {
+    let (offset, length) = world.save_section(save, SAVED_TIMES_SECTION)?;
+    let index = i32::from(level.0) - i32::from(PlayTime::FIRST_LEVEL);
+    let count = (length as u32 / 2) as i32;
+    if count < index {
+        return None;
+    }
+    let position = offset as i64 + 2 * i64::from(index);
+    Some(save_halfword(save, position, "saved_level_time"))
+}
 
 // =============================================================== F: functions
 
@@ -893,6 +1338,487 @@ mod tests {
         let mut bytes = [0; PlayTime::SAVE_LEN];
         time.write_save(&mut bytes);
         assert_eq!(u16::from_be_bytes([bytes[4], bytes[5]]), 70_000u32 as u16);
+    }
+
+    #[test]
+    fn a_counter_in_the_word_reads_flag_n_as_bit_n() {
+        let mut flags = flags();
+        flags.word = 0b1011_0000;
+        assert_eq!(flags.counter(GameFlag(4), 4), 0b1011);
+        assert_eq!(flags.counter(GameFlag(5), 2), 0b01);
+        assert_eq!(flags.counter(GameFlag(4), 0), 0);
+        assert_eq!(flags.counter(GameFlag(4), -3), 0);
+        // Outside every range: 0.
+        assert_eq!(flags.counter(GameFlag(0x20), 4), 0);
+    }
+
+    #[test]
+    fn a_counter_in_the_word_wraps_its_shifts_modulo_32() {
+        let mut flags = flags();
+        flags.word = 0x8000_0001;
+        // Flags 0x1F, 0x20 (bit 0 again, the shift count wraps), 0x21.
+        assert_eq!(flags.counter(GameFlag(0x1F), 3), 0b011);
+        flags.word = 0x8000_0000;
+        assert_eq!(flags.counter(GameFlag(0), 33), i32::MIN);
+    }
+
+    #[test]
+    fn a_counter_in_a_block_round_trips() {
+        let mut flags = flags();
+        flags.set_counter(GameFlag(0x30), 0b1011, 4);
+        assert!(flags.get(GameFlag(0x30)) && flags.get(GameFlag(0x31)));
+        assert!(!flags.get(GameFlag(0x32)) && flags.get(GameFlag(0x33)));
+        assert_eq!(flags.counter(GameFlag(0x30), 4), 0b1011);
+        // Bits above the field are cut.
+        flags.set_counter(GameFlag(0x30), 0xFF, 2);
+        assert_eq!(flags.counter(GameFlag(0x30), 4), 0b1011 | 0b11);
+        // A field may cross a byte of the block.
+        flags.set_counter(GameFlag(0x2F), 0b1_0000_0001, 9);
+        assert_eq!(flags.counter(GameFlag(0x2F), 9), 0b1_0000_0001);
+    }
+
+    #[test]
+    fn a_counter_in_the_extra_bytes_and_a_field_that_ends_at_the_store() {
+        let mut flags = flags();
+        // The last flag of the extra range is bit 0x2C of 48; 0xD74 is the last.
+        flags.set_counter(GameFlag(0xD74), 1, 1);
+        assert_eq!(flags.counter(GameFlag(0xD74), 1), 1);
+        flags.set_counter(GameFlag(0xD49), 0b101, 3);
+        assert_eq!(flags.extra[0], 0b1010);
+    }
+
+    #[test]
+    fn the_word_range_stores_flag_by_flag_through_store() {
+        let mut flags = flags();
+        flags.set_counter(GameFlag(0x1E), 0b1111, 4);
+        // Flags 0x1E, 0x1F in the word; 0x20 and 0x21 in no range.
+        assert_eq!(flags.word, 0xC000_0000);
+        // A field from the word's end into block 0: flag 0x29 is bit 1.
+        let mut flags = self::flags();
+        flags.set_counter(GameFlag(0x1F), u32::MAX as i32, 0x12);
+        assert!(flags.get(GameFlag(0x1F)) && flags.get(GameFlag(0x29)));
+        assert!(flags.get(GameFlag(0x2A)));
+        // The raw masked value reaches the global change test as an integer.
+        let mut flags = self::flags();
+        flags.set_counter(GameFlag(0), -1, 0xBBA);
+        assert!(flags.get(GameFlag(0xBB9)));
+        assert!(flags.get(GameFlag::GLOBAL_FLAGS_CHANGED));
+    }
+
+    #[test]
+    fn a_counter_into_the_global_range_tests_the_whole_field() {
+        let changed = GameFlag::GLOBAL_FLAGS_CHANGED;
+        let mut flags = flags();
+        flags.set_counter(GameFlag(0xBB9), 0, 3);
+        assert!(!flags.get(changed), "0 over 0");
+        flags.set_counter(GameFlag(0xBB9), 5, 3);
+        assert!(flags.get(changed), "5 over 0");
+        flags.clear(changed);
+        flags.set_counter(GameFlag(0xBB9), 5, 3);
+        assert!(!flags.get(changed), "5 over 5");
+        // The raw value is compared as an integer: 0xD does not equal the
+        // field 5 although both give the same three bits.
+        flags.set_counter(GameFlag(0xBB9), 0xD, 3);
+        assert!(flags.get(changed), "0xD over 5");
+        assert_eq!(flags.counter(GameFlag(0xBB9), 3), 5);
+        // A length of zero stores nothing but still tests: 1 over an empty field.
+        flags.clear(changed);
+        flags.set_counter(GameFlag(0xBB9), 0, 0);
+        assert!(!flags.get(changed));
+        flags.set_counter(GameFlag(0xBB9), 1, 0);
+        assert!(flags.get(changed));
+    }
+
+    #[test]
+    fn a_counter_that_stores_nothing_does_not_touch_a_missing_block() {
+        let mut flags = GameFlags::default();
+        assert_eq!(flags.counter(GameFlag(0x30), 0), 0);
+        assert_eq!(flags.counter(GameFlag(0x30), -1), 0);
+        flags.set_counter(GameFlag(0x30), 7, 0);
+        flags.set_counter(GameFlag(0x9C5), 7, -4);
+        assert_eq!(flags.count_set(GameFlag(0x30), 0), 0);
+    }
+
+    #[test]
+    #[should_panic(expected = "progress: flag of a missing block")]
+    fn a_counter_of_a_missing_block_panics() {
+        let _ = GameFlags::default().counter(GameFlag(0x641), 1);
+    }
+
+    #[test]
+    #[should_panic(expected = "progress: flag of a missing block")]
+    fn a_set_counter_of_a_missing_block_panics() {
+        GameFlags::default().set_counter(GameFlag(0x641), 1, 1);
+    }
+
+    #[test]
+    #[should_panic(expected = "progress: counter field past the end of its store")]
+    fn a_counter_past_the_end_of_a_block_panics() {
+        // Block 1 has 22 bytes = 176 bits; flag 0x6EC is bit 0xAC.
+        let _ = flags().counter(GameFlag(0x6EC), 5);
+    }
+
+    #[test]
+    #[should_panic(expected = "progress: counter field past the end of its store")]
+    fn a_set_counter_past_the_end_of_the_global_bytes_panics() {
+        flags().set_counter(GameFlag(0xC15), 1, 4);
+    }
+
+    #[test]
+    fn a_field_up_to_the_last_bit_of_a_store_fits() {
+        let mut flags = flags();
+        // The global bytes hold 96 bits; flag 0xC15 is bit 93: three more.
+        flags.set_counter(GameFlag(0xC15), 0b1111, 3);
+        assert_eq!(flags.global[11], 0b1110_0000);
+        assert_eq!(flags.counter(GameFlag(0xC15), 3), 0b111);
+    }
+
+    #[test]
+    fn increment_adds_one_and_cuts_to_the_field() {
+        let mut flags = flags();
+        assert_eq!(flags.increment_counter(GameFlag(0x30), 3), 1);
+        assert_eq!(flags.increment_counter(GameFlag(0x30), 3), 2);
+        flags.set_counter(GameFlag(0x30), 7, 3);
+        // The result is the sum, the store keeps the field's bits.
+        assert_eq!(flags.increment_counter(GameFlag(0x30), 3), 8);
+        assert_eq!(flags.counter(GameFlag(0x30), 3), 0);
+        // In no range: the sum is 1 and nothing is stored.
+        assert_eq!(flags.increment_counter(GameFlag(0x20), 3), 1);
+    }
+
+    #[test]
+    fn count_set_counts_across_the_ranges() {
+        let mut flags = flags();
+        for flag in [0x1E, 0x1F, 0x29, 0x2B] {
+            flags.set(GameFlag(flag));
+        }
+        assert_eq!(flags.count_set(GameFlag(0x1E), 12), 3);
+        assert_eq!(flags.count_set(GameFlag(0x1E), 0), 0);
+        assert_eq!(flags.count_set(GameFlag(0x1E), -2), 0);
+        // A flag number past 0xFFFF is in no range.
+        assert_eq!(flags.count_set(GameFlag(0xFFFE), 8), 0);
+    }
+
+    #[test]
+    fn the_blocks_are_allocated_zeroed_and_freed() {
+        let mut flags = GameFlags::default();
+        for block in 0..3 {
+            flags.reset_block(block);
+            assert_eq!(
+                flags.blocks[block],
+                Some(vec![0; GameFlags::BLOCK_LENGTHS[block]])
+            );
+        }
+        flags.blocks[1].as_mut().unwrap()[3] = 9;
+        flags.reset_block(1);
+        assert_eq!(flags.blocks[1], Some(vec![0; 22]));
+        flags.free_blocks();
+        assert_eq!(flags.blocks, [None, None, None]);
+        flags.free_blocks();
+        assert_eq!(flags.blocks, [None, None, None]);
+    }
+
+    #[test]
+    #[should_panic(expected = "progress: flag block above 2")]
+    fn a_block_above_two_does_not_exist() {
+        GameFlags::default().reset_block(3);
+    }
+
+    #[test]
+    fn the_stores_are_zeroed_one_by_one() {
+        let mut flags = flags();
+        flags.word = 5;
+        flags.global = [7; 12];
+        flags.extra = [9; 6];
+        flags.clear_word();
+        assert_eq!((flags.word, flags.global[0], flags.extra[0]), (0, 7, 9));
+        flags.clear_global();
+        assert_eq!((flags.global, flags.extra[0]), ([0; 12], 9));
+        flags.clear_extra();
+        assert_eq!(flags.extra, [0; 6]);
+    }
+
+    #[test]
+    fn the_word_is_read_and_replaced_whole() {
+        let mut flags = flags();
+        flags.set_word(-1);
+        assert_eq!(flags.word, u32::MAX);
+        assert_eq!(flags.word(), -1);
+        flags.set_word(i32::MIN);
+        assert!(flags.get(GameFlag(0x1F)) && !flags.get(GameFlag(0x1E)));
+    }
+
+    #[test]
+    fn the_global_bytes_are_handed_out() {
+        let mut flags = flags();
+        flags.global_bytes()[3] = 0x55;
+        assert_eq!(flags.global[3], 0x55);
+        assert_eq!(flags.global_bytes().len(), 12);
+    }
+
+    #[test]
+    fn the_first_block_goes_to_and_from_a_save_buffer() {
+        assert_eq!(GameFlags::first_block_len(), 176);
+        let mut flags = flags();
+        let source: Vec<u8> = (0..200).map(|n| n as u8).collect();
+        flags.load_first_block(&source);
+        assert_eq!(flags.blocks[0].as_ref().unwrap()[..], source[..176]);
+        // A shorter source leaves the rest of the block.
+        flags.load_first_block(&[0xFF; 4]);
+        let block = flags.blocks[0].as_ref().unwrap();
+        assert_eq!(block[..5], [0xFF, 0xFF, 0xFF, 0xFF, 4]);
+        let mut target = vec![0xAA; 180];
+        flags.store_first_block(&mut target);
+        assert_eq!(target[..176], flags.blocks[0].as_ref().unwrap()[..]);
+        assert_eq!(target[176..], [0xAA; 4]);
+    }
+
+    #[test]
+    #[should_panic(expected = "progress: the first flag block is missing")]
+    fn loading_into_a_missing_first_block_panics() {
+        GameFlags::default().load_first_block(&[1]);
+    }
+
+    #[test]
+    #[should_panic(expected = "progress: the first flag block is missing")]
+    fn storing_a_missing_first_block_panics() {
+        GameFlags::default().store_first_block(&mut [0; 176]);
+    }
+
+    #[test]
+    #[should_panic(expected = "progress: save buffer shorter than the first flag block")]
+    fn storing_into_a_short_buffer_panics() {
+        flags().store_first_block(&mut [0; 175]);
+    }
+
+    #[test]
+    fn a_buffer_of_exactly_the_blocks_length_is_enough() {
+        let mut flags = flags();
+        flags.blocks[0].as_mut().unwrap()[175] = 0x7E;
+        let mut target = [0; 176];
+        flags.store_first_block(&mut target);
+        assert_eq!(target[175], 0x7E);
+    }
+
+    use crate::actors::framework::array::ActorIndex;
+    use crate::actors::framework::markers::MarkerId;
+    use crate::actors::framework::world::{AssetRef, VertexBufferRef};
+    use bt_core::math::vec3::Vec3;
+
+    /// A world with the progress state and a log of the calls out.
+    #[derive(Default)]
+    struct LogWorld {
+        progress: Progress,
+        log: Vec<String>,
+    }
+
+    impl ProgressState for LogWorld {
+        fn progress(&self) -> &Progress {
+            &self.progress
+        }
+        fn progress_mut(&mut self) -> &mut Progress {
+            &mut self.progress
+        }
+    }
+
+    impl MusicWorld for LogWorld {
+        fn start_track(&mut self, _: i32) {
+            unreachable!()
+        }
+        fn start_track_if_free(&mut self, track: i32) {
+            self.log.push(format!("track {track:#x}"));
+        }
+    }
+
+    impl FrameworkWorld for LogWorld {
+        fn cached_model_of(&mut self, _: MarkerId) -> Option<AssetRef> {
+            unreachable!()
+        }
+        fn vertices_for(&mut self, _: ActorIndex, _: Option<AssetRef>) -> Option<VertexBufferRef> {
+            unreachable!()
+        }
+        fn model_centre(&mut self, _: ActorIndex) -> Vec3 {
+            unreachable!()
+        }
+        fn marker_bounds(&mut self, _: MarkerId) -> (f32, Vec3) {
+            unreachable!()
+        }
+        fn release_stale_resources(&mut self, _: bool) {
+            unreachable!()
+        }
+        fn broadcast_message(&mut self, message: Message, argument: i32) {
+            self.log
+                .push(format!("message {:#x} {argument}", message.0));
+        }
+    }
+
+    impl VerifyWorld for LogWorld {
+        fn apply_tamper_flag_writes(&mut self) {
+            self.log.push("fill 2".into());
+        }
+        fn apply_tamper_marker_flags(&mut self) {
+            self.log.push("fill 1".into());
+        }
+    }
+
+    fn log_world() -> LogWorld {
+        LogWorld {
+            progress: fresh_progress(),
+            log: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn the_first_use_of_an_ability_plays_the_jingle_once() {
+        let mut world = log_world();
+        use_ability(&mut world, AbilityId(5));
+        assert_eq!(world.log, ["track 0xe"]);
+        assert!(world.progress.ability_used(AbilityId(5)));
+        use_ability(&mut world, AbilityId(5));
+        assert_eq!(world.log, ["track 0xe"], "the second use is silent");
+    }
+
+    #[test]
+    fn the_ability_0x42_is_marked_used_without_a_jingle() {
+        let mut world = log_world();
+        use_ability(&mut world, AbilityId(0x42));
+        assert!(world.log.is_empty());
+        assert!(world.progress.ability_used(AbilityId(0x42)));
+        for ability in [0x41, 0x43] {
+            use_ability(&mut world, AbilityId(ability));
+        }
+        assert_eq!(world.log, ["track 0xe", "track 0xe"]);
+    }
+
+    #[test]
+    fn a_learned_ability_is_announced_only_when_set() {
+        let mut world = log_world();
+        learn_ability_announced(&mut world, AbilityId(7), 1);
+        assert!(world.progress.ability_learned(AbilityId(7)));
+        assert_eq!(world.log, ["message 0x1a 7"]);
+        learn_ability_announced(&mut world, AbilityId(7), 0);
+        assert!(!world.progress.ability_learned(AbilityId(7)));
+        learn_ability_announced(&mut world, AbilityId(8), -1);
+        assert_eq!(world.log, ["message 0x1a 7", "message 0x1a 8"]);
+    }
+
+    #[test]
+    fn the_second_and_third_block_reset_then_run_their_fill() {
+        let mut world = LogWorld::default();
+        reset_second_block(&mut world);
+        reset_third_block(&mut world);
+        assert_eq!(world.log, ["fill 2", "fill 1"]);
+        assert_eq!(world.progress.flags.blocks[0], None);
+        assert_eq!(world.progress.flags.blocks[1], Some(vec![0; 22]));
+        assert_eq!(world.progress.flags.blocks[2], Some(vec![0; 32]));
+    }
+
+    /// A save image with one section lookup the test sets.
+    struct Image {
+        section: Option<(usize, usize)>,
+        asked: Vec<i32>,
+    }
+
+    impl SaveDataWorld for Image {
+        fn save_section(&mut self, _: &[u8], section: i32) -> Option<(usize, usize)> {
+            self.asked.push(section);
+            self.section
+        }
+    }
+
+    fn image(section: Option<(usize, usize)>) -> Image {
+        Image {
+            section,
+            asked: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn a_saved_flag_is_a_bit_of_the_section_counted_from_flag_0x28() {
+        let mut save = [0u8; 64];
+        save[10 + 1] = 0b0000_0100; // flag 0x28 + 8 + 2
+        let mut world = image(Some((10, 22)));
+        assert_eq!(saved_flag(&mut world, &save, GameFlag(0x32)), Some(true));
+        assert_eq!(saved_flag(&mut world, &save, GameFlag(0x33)), Some(false));
+        assert_eq!(world.asked, [6, 6]);
+        assert_eq!(saved_flag(&mut image(None), &save, GameFlag(0x32)), None);
+    }
+
+    #[test]
+    fn a_saved_flag_below_0x29_reads_before_the_section() {
+        let mut save = [0u8; 64];
+        save[10] = 0x80;
+        save[9] = 0x01;
+        let mut world = image(Some((10, 22)));
+        // Flag 0x21 is bit -7: byte -7 / 8 = 0 (truncated), bit -7 & 7 = 1.
+        assert_eq!(saved_flag(&mut world, &save, GameFlag(0x21)), Some(false));
+        save[10] = 0x02;
+        assert_eq!(saved_flag(&mut world, &save, GameFlag(0x21)), Some(true));
+        // Flag 0x20 is bit -8: byte -1, bit 0.
+        assert_eq!(saved_flag(&mut world, &save, GameFlag(0x20)), Some(true));
+    }
+
+    #[test]
+    #[should_panic(expected = "progress: saved_flag reads outside the save image")]
+    fn a_saved_flag_outside_the_image_panics() {
+        saved_flag(&mut image(Some((0, 4))), &[0; 8], GameFlag(0x20));
+    }
+
+    #[test]
+    fn the_saved_times_are_big_endian_halfwords() {
+        let mut save = [0u8; 40];
+        save[8..16].copy_from_slice(&[0, 1, 1, 0, 0xFF, 0xFF, 0, 2]);
+        let mut world = image(Some((8, 8)));
+        assert_eq!(
+            saved_total_time(&mut world, &save),
+            Some(1 + 256 + 65535 + 2)
+        );
+        assert_eq!(world.asked, [3]);
+        assert_eq!(
+            saved_total_time(&mut image(Some((8, 9))), &save),
+            Some(1 + 256 + 65535 + 2)
+        );
+        assert_eq!(saved_total_time(&mut image(Some((8, 0))), &save), Some(0));
+        assert_eq!(saved_total_time(&mut image(None), &save), None);
+        assert_eq!(saved_level_time(&mut world, &save, LevelId(0xE)), Some(1));
+        assert_eq!(saved_level_time(&mut world, &save, LevelId(0xF)), Some(256));
+        assert_eq!(
+            saved_level_time(&mut world, &save, LevelId(0x10)),
+            Some(65535)
+        );
+        assert_eq!(
+            saved_level_time(&mut image(None), &save, LevelId(0xE)),
+            None
+        );
+    }
+
+    #[test]
+    fn a_saved_level_time_reads_one_halfword_past_the_count_and_before_the_start() {
+        let mut save = [0u8; 40];
+        save[6..8].copy_from_slice(&[0, 7]);
+        save[8..12].copy_from_slice(&[0, 1, 0, 2]);
+        save[12..14].copy_from_slice(&[0, 9]);
+        // Two times: levels 0xE and 0xF; level 0x10 (count) passes the test
+        // and reads the halfword after the section, level 0x11 is refused.
+        let mut world = image(Some((8, 4)));
+        assert_eq!(saved_level_time(&mut world, &save, LevelId(0xF)), Some(2));
+        assert_eq!(saved_level_time(&mut world, &save, LevelId(0x10)), Some(9));
+        assert_eq!(saved_level_time(&mut world, &save, LevelId(0x11)), None);
+        assert_eq!(saved_level_time(&mut world, &save, LevelId(0xFF)), None);
+        // Level 0xD is index -1: the halfword before the section.
+        assert_eq!(saved_level_time(&mut world, &save, LevelId(0xD)), Some(7));
+    }
+
+    #[test]
+    #[should_panic(expected = "progress: saved_level_time reads outside the save image")]
+    fn a_saved_level_time_before_the_image_panics() {
+        saved_level_time(&mut image(Some((0, 4))), &[0; 8], LevelId(0xD));
+    }
+
+    #[test]
+    #[should_panic(expected = "progress: saved_total_time reads outside the save image")]
+    fn a_time_section_past_the_image_panics() {
+        saved_total_time(&mut image(Some((4, 8))), &[0; 8]);
     }
 
     #[test]

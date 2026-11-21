@@ -48,7 +48,7 @@ use super::handlers::MarkerHandlers;
 use super::kind::{ActorId, ActorInfo, AnimationTableRef, KindRef};
 use super::kit::custom_hits::{CustomHits, CustomHitsRef};
 use super::markers::{HandlersRef, MarkerId, Markers};
-use super::messages::MessageReplies;
+use super::messages::{Message, MessageReplies};
 use super::player_sense::PlayerSense;
 use super::population::Population;
 use super::props::{CubePropRef, CubeProps};
@@ -122,6 +122,11 @@ pub trait FrameworkWorld {
     /// Releases the stale resources of up to ten actors, or of all
     /// (`func_800FFD10`; `ten_at_most` is the original's argument).
     fn release_stale_resources(&mut self, ten_at_most: bool);
+
+    /// Sends a message with an argument to every actor
+    /// (`func_80101238`; `subsystems::progress`'s "ability learned"
+    /// announcement, `g4/progress.md` F7).
+    fn broadcast_message(&mut self, message: Message, argument: i32);
 }
 
 /// The framework's state: the original's globals of the actor framework.
@@ -826,6 +831,10 @@ pub trait LightingWorld {
 pub trait MusicWorld {
     /// Starts a track with its own volume (`func_800FC660`).
     fn start_track(&mut self, track: i32);
+
+    /// Starts a track unless the music slot is taken (`func_800FC6B0`; the
+    /// first-use jingle of `subsystems::progress`, `g4/progress.md` F1).
+    fn start_track_if_free(&mut self, track: i32);
 }
 
 /// Up-calls into `bt_render::model` (all of it but `points`): the draw

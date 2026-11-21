@@ -17,10 +17,10 @@
 # the "learned" flag of 0x3C), 0x42 (no jingle in func_800C6DA0) and the ends. The value of
 # a store is raw (O1).
 #
-# Not here: func_800C6DA0 (use_ability) and func_800C7074 (learn_ability_announced), which
-# call the music (func_800FC6B0) and the actors' broadcast (func_80101238): the service
-# methods are not declared on main (see the report); and the starting and all-abilities
-# functions are entries of their own below.
+# func_800C6DA0 (use_ability) and func_800C7074 (learn_ability_announced) are entries of part b
+# (rest_progress_b): the music (func_800FC6B0, the first-use jingle) and the actors' broadcast
+# (func_80101238, message 0x1A) are stubs that log; the flag store runs for real. The
+# starting and all-abilities functions are entries of their own below.
 
 module = "bt_game_core::subsystems::progress"
 tu = "core2/1EA0690.c"
@@ -146,3 +146,28 @@ original = "func_800C7010"
 rust = "Progress::grant_all_abilities"
 allow = ["func_800DA3B8", "func_800DA544", "bitfield_set_bit", "bitfield_get_bit"]
 notes = "Learned 0 to 0x3B, used 0x3C to 0x4F."
+
+[[function]]
+original = "func_800C6DA0"
+rust = "use_ability"
+allow = ["func_800DA298", "func_800DA3B8", "func_800DA544", "bitfield_set_bit", "bitfield_get_bit"]
+inputs = [
+  { name = "ability", type = "i32", range = [0.0, 80.0], special = [0, 1, 0x3B, 0x3C, 0x41, 0x42, 0x43, 0x4F, 0x50] },
+]
+stubs = [
+  { callee = "func_800FC6B0", args = ["i32"] },
+]
+notes = "Unless the ability's used flag is set: the jingle (track 0xE, not for ability 0x42) and the used flag. The random flag words make the used flag set in about half the cases."
+
+[[function]]
+original = "func_800C7074"
+rust = "learn_ability_announced"
+allow = ["func_800DA3B8", "func_800DA544", "bitfield_set_bit", "bitfield_get_bit"]
+inputs = [
+  { name = "ability", type = "i32", range = [0.0, 80.0], special = [0, 1, 0x3B, 0x3C, 0x42, 0x4F, 0x50] },
+  { name = "set", type = "i32", range = "any", special = [0, 1, 2, -1] },
+]
+stubs = [
+  { callee = "func_80101238", args = ["i32", "i32"] },
+]
+notes = "The learned flag (raw value), then message 0x1A with the ability to every actor if the value is not 0."
