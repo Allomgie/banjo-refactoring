@@ -413,8 +413,8 @@ pub trait PathWorld {
 /// `free_animations`, `free_shared_animations`, `reset_shared_animations` and
 /// `update_shared_animations`; step bridge-B2 switched `init_floors`, `free_floors`,
 /// `update_floor_tint`, `stop_loop_sound` and `draw_actor` (not `update_shadow`:
-/// its placement chain needs a world the manager's oracle does not have);
-/// step bridge-B3 switched `model_cached`, `auto_spawn` and the two accessors
+/// its placement chain needed a world the manager's oracle did not have, see
+/// bridge-B6 below); step bridge-B3 switched `model_cached`, `auto_spawn` and the two accessors
 /// `cube_prop` and `cube_prop_mut` (the cube prop array's reads and writes are [`CubeProps::prop`](super::props::CubeProps::prop),
 /// `set_prop` and `update_prop` on the framework's `props`); step bridge-B5
 /// switched `new_cube_prop` and `remove_cube_prop`
@@ -426,13 +426,12 @@ pub trait PathWorld {
 /// bridge-B4-b switched `update_respawn` and `update_fade`
 /// ([`update_respawn`](super::respawn::update_respawn) and
 /// [`update_fade`](super::kit::fade::update_fade), called by the manager's
-/// update).
+/// update); step bridge-B6 switched `update_shadow`
+/// ([`update_shadow`](super::body::update_shadow), called by the manager's
+/// update). Only `update_bounce` is left (its original is not ported in 4a).
 pub trait PendingFramework {
     /// Runs the actor's bounce. The original's `_chbounce_entrypoint_8`.
     fn update_bounce(&mut self, actor: ActorIndex);
-
-    /// Draws the actor's blob shadow. The original's `func_80103040`.
-    fn update_shadow(&mut self, actor: ActorIndex);
 }
 
 /// An asset of the cache, as `bt_assets::cache` hands it out (the

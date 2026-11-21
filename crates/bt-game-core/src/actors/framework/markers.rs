@@ -1349,7 +1349,7 @@ mod tests {
     }
 
     impl PendingFramework for GridWorld {
-        never_actor!(update_bounce, update_shadow);
+        never_actor!(update_bounce);
     }
 
     impl HandlerWorld for GridWorld {

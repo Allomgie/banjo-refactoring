@@ -45,6 +45,7 @@ pub mod tables;
 use super::kit::volume::HitVolumeWorld;
 use super::manager::update;
 use super::resources::ResourceWorld;
+use super::shadow::ShadowWorld;
 use super::world::{
     ActorWorld, CameraWorld, CutsceneWorld, EngineWorld, ManagerWorld, MeshFxWorld, ParticleWorld,
     PhysicsWorld, PlayerWorld, SceneWorld, SoundWorld, SpatialWorld, TriggerWorld,
@@ -109,7 +110,8 @@ where
         + EngineWorld
         + SoundWorld
         + HitVolumeWorld
-        + ParticleWorld,
+        + ParticleWorld
+        + ShadowWorld,
 {
     if world.world_state().0 != 1 {
         world.record_carried_players();

@@ -20,19 +20,19 @@
 //!   field keeps its value and the second ring's bob restarts from the
 //!   value it had. The port does the same ([`update_stun_fx`] stores
 //!   `first_phase` twice).
-//! - **\[E\]** The original takes the bone's point from
-//!   `_subaddieskeleton_entrypoint_2` (the point of the actor's drawn model).
-//!   That function is the other part of the plan's (`kit::skeleton`, F64)
-//!   and was not on main when this unit was ported: [`DrawnPoints`] stands
-//!   for it, and the coordinator replaces the bound by the function at
-//!   integration.
+//! - The original takes the bone's point from
+//!   `_subaddieskeleton_entrypoint_2` (the point of the actor's drawn model),
+//!   which is [`drawn_point`]. Step bridge-B6 replaced the local trait that
+//!   stood for it while it was not on main (`DrawnPoints`) by the call: the
+//!   bound needs nothing more (the function takes an [`ActorWorld`] and an
+//!   [`EngineWorld`], which the stun effect has).
 //! - **\[E\]** The bound of the plan (`ResourceWorld`) is narrowed to what
 //!   the function reaches ([`ModelWorld`] through the measuring of the
 //!   model); a `ResourceWorld` satisfies it.
 
 use super::audio::{KitScripts, update_source};
+use super::skeleton::drawn_point;
 use crate::actors::framework::array::ActorIndex;
-use crate::actors::framework::markers::MarkerId;
 use crate::actors::framework::metrics::{scaled_model_height, scaled_model_radius};
 use crate::actors::framework::world::{
     ActorWorld, CameraWorld, EngineWorld, ModelWorld, ParticleWorld, SoundWorld,
@@ -56,15 +56,6 @@ pub struct StunFx {
     pub first_phase: i16,
     /// The second ring's bob phase, in 8.8 fixed point.
     pub second_phase: i16,
-}
-
-/// The point of a bone of the actor's drawn model (`kit::skeleton`'s
-/// `drawn_point`, F64; see the module's \[E\]). The original's
-/// `_subaddieskeleton_entrypoint_2`; its answer is `None` for a marker that
-/// is not drawn in this frame or has no such point.
-pub trait DrawnPoints {
-    /// The point `point` of the model of a marker, if it is drawn.
-    fn drawn_point(&mut self, marker: MarkerId, point: i32) -> Option<Vec3>;
 }
 
 /// The number of particles in each ring.
@@ -96,19 +87,13 @@ fn field_15(value: i32) -> i16 {
 ///
 /// # Panics
 ///
-/// As [`scaled_model_radius`], and if an angle or a phase does not fit an
-/// `i32` (the console's float conversion stops there; nothing of the frame's
-/// state is stored then).
+/// As [`scaled_model_radius`] and [`drawn_point`], and if an angle or a phase
+/// does not fit an `i32` (the console's float conversion stops there; nothing
+/// of the frame's state is stored then).
 #[doc(alias = "subaddiefx_entrypoint_0")]
 pub fn update_stun_fx<W>(world: &mut W, actor: ActorIndex, bone: Option<i32>, state: &mut StunFx)
 where
-    W: ActorWorld
-        + ModelWorld
-        + EngineWorld
-        + ParticleWorld
-        + SoundWorld
-        + CameraWorld
-        + DrawnPoints,
+    W: ActorWorld + ModelWorld + EngineWorld + ParticleWorld + SoundWorld + CameraWorld,
 {
     let model_radius = scaled_model_radius(world, actor);
     let radius = world.actors().get(actor).collision_scale() * model_radius;
@@ -117,7 +102,7 @@ where
         .get(actor)
         .marker
         .expect("the actor has a marker");
-    let point = real_bone(bone).and_then(|bone| world.drawn_point(marker, bone));
+    let point = real_bone(bone).and_then(|bone| drawn_point(world, marker, bone));
     let centre = match point {
         Some(point) => point,
         None => {

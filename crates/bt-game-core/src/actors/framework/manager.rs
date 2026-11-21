@@ -39,9 +39,7 @@
 //! ([`FloorRecords::init`](super::floor::FloorRecords::init) and `free`,
 //! reached through the framework), the actor's floor tint
 //! ([`update_floor_tint`]) and its loop sound ([`stop_loop_sound`], which
-//! needs a [`SoundWorld`] in the functions that release components). The
-//! shadow stays a bridge method ([`PendingFramework::update_shadow`](super::world::PendingFramework::update_shadow)): its
-//! placement chain needs a world the manager's oracle does not have.
+//! needs a [`SoundWorld`] in the functions that release components).
 //! Step bridge-B3 switched the cutscene broadcast of the settling
 //! ([`broadcast_cutscene`]) and the asset-cache test of the stale-resource
 //! release ([`model_cached`]).
@@ -54,6 +52,10 @@
 //! record ([`update_respawn`]), so that the
 //! update needs the worlds of their callees as well ([`ManagerWorld`],
 //! [`SoundWorld`], [`HitVolumeWorld`] and [`ParticleWorld`]).
+//! Step bridge-B6 switched the blob shadow ([`update_shadow`], the last call of
+//! an actor's step): the update needs a [`ShadowWorld`] (the shadow kind's
+//! placement chain: collision casts, the deferred queue, the floor), whose
+//! parts the manager's oracle answers like the original's callees.
 //!
 //! - **\[E\]** The overlay residency (R-3.6): `func_801002C0` asks for the
 //!   main player's position and unloads the code of the kinds of active
@@ -81,7 +83,7 @@ use super::animation::pool::{release_animation, update_animation};
 use super::animation::shared::{free_shared, reset_shared_applied, update_shared};
 use super::array::{ActorCursor, ActorIndex, Actors};
 use super::auto_spawn::broadcast_cutscene;
-use super::body::sync_marker_rotation;
+use super::body::{sync_marker_rotation, update_shadow};
 use super::floor::{release_floor, update_floor_tint};
 use super::kind::{ActorId, KindFlag, actor_info, kind_has};
 use super::kit::audio::stop_loop_sound;
@@ -94,6 +96,7 @@ use super::model::model_cached;
 use super::player_sense::refresh_player_sense;
 use super::resources::{ResourceWorld, release_resources};
 use super::respawn::{init_respawn_delay_factor, release_respawn, update_respawn};
+use super::shadow::ShadowWorld;
 use super::world::{
     ActorWorld, AnimationWorld, CameraWorld, CutsceneWorld, EngineWorld, Framework, ManagerWorld,
     MeshFxWorld, ParticleWorld, PathWorld, PlayerWorld, SceneWorld, SoundWorld, SpatialWorld,
@@ -246,7 +249,8 @@ where
         + EngineWorld
         + SoundWorld
         + HitVolumeWorld
-        + ParticleWorld,
+        + ParticleWorld
+        + ShadowWorld,
 {
     let zones = world.map_has_zones();
     refresh_player_sense(world);
@@ -287,7 +291,8 @@ fn update_actor<W>(
         + EngineWorld
         + SoundWorld
         + HitVolumeWorld
-        + ParticleWorld,
+        + ParticleWorld
+        + ShadowWorld,
 {
     if world.actors().get(index).behaviour.alternative_update() {
         if is_active(world, index, reference) {
@@ -344,7 +349,7 @@ fn update_actor<W>(
             .packed
             .set_rotation(&rotation);
     }
-    world.update_shadow(index);
+    update_shadow(world, index);
 }
 
 /// Takes one actor marked for deletion out of the game: its on-remove
@@ -610,10 +615,13 @@ pub fn is_active<W: ActorWorld>(world: &mut W, actor: ActorIndex, reference: &Ve
 mod tests {
     use super::*;
     use crate::actors::framework::array::Actor;
+    use crate::actors::framework::deferred::DeferredCalls;
     use crate::actors::framework::flags::{ActivityFlags, BehaviourFlags, LifecycleFlags};
     use crate::actors::framework::kind::{ActorInfo, KindRef};
     use crate::actors::framework::props::{NodePropRef, PropRange};
-    use crate::actors::framework::world::{CubeRef, PendingFramework, PropChange};
+    use crate::actors::framework::world::{
+        CollisionWorld, CubeRef, DeferredWorld, PendingFramework, PropChange,
+    };
     use crate::actors::player::PlayerSlot;
     use bt_core::math::vec3::IntVec3;
 
@@ -627,6 +635,8 @@ mod tests {
         /// The range of the props of cube 0, which holds every marker's.
         range: PropRange,
         rng: bt_core::math::rng::Rng,
+        /// The queue of deferred calls, which the shadow's placement pushes onto.
+        queue: crate::actors::framework::deferred::DeferredCalls<TestWorld>,
     }
 
     impl ActorWorld for TestWorld {
@@ -779,7 +789,48 @@ mod tests {
     }
 
     impl PendingFramework for TestWorld {
-        logged_actor!(update_bounce, update_shadow);
+        logged_actor!(update_bounce);
+    }
+
+    impl DeferredWorld for TestWorld {
+        fn deferred(&self) -> &DeferredCalls<Self> {
+            &self.queue
+        }
+        fn deferred_mut(&mut self) -> &mut DeferredCalls<Self> {
+            &mut self.queue
+        }
+    }
+
+    /// No actor of the tests has a blob shadow that is placed on a floor.
+    impl CollisionWorld for TestWorld {
+        fn segment_hit(
+            &mut self,
+            _: &Vec3,
+            _: &mut Vec3,
+            _: &mut Vec3,
+            _: crate::world::spatial::SurfaceFlags,
+        ) -> Option<crate::world::spatial::TriangleHit> {
+            unreachable!("the manager's unit tests cast no ray")
+        }
+        fn floor_height_between(
+            &mut self,
+            _: &Vec3,
+            _: f32,
+            _: f32,
+            _: crate::world::spatial::SurfaceFlags,
+        ) -> Option<f32> {
+            unreachable!("the manager's unit tests ask no floor height")
+        }
+        fn sphere_hits_model(
+            &mut self,
+            _: &crate::subsystems::collision::PosedModel<'_>,
+            _: &Vec3,
+            _: f32,
+            _: &mut Vec3,
+            _: u32,
+        ) -> i32 {
+            unreachable!("the manager's unit tests test no sphere")
+        }
     }
 
     /// No actor of the tests has a respawn record in a state that makes a
@@ -1228,6 +1279,59 @@ mod tests {
         assert_eq!(actor.alpha, 1);
         let record = framework.respawns.of_actor(actor).expect("a record");
         assert_eq!(record.state, RespawnState::VANISHING);
+    }
+
+    /// The shadow is the last call of an actor's step: a drawn actor with a
+    /// blob shadow and no shadow yet asks the shadow kind to place one, which
+    /// queues the spawn (the owner's marker, the scale, the position) (step
+    /// bridge-B6).
+    #[test]
+    fn the_update_asks_for_the_blob_shadow_of_a_drawn_actor() {
+        use crate::actors::framework::deferred::{
+            DEFERRED_CAPACITY, DeferredCall, DeferredCalls, float_word, marker_word,
+        };
+        let mut world = world(&[0]);
+        world.infos[0].update = None;
+        world.infos[0].shadow_scale = 0.5;
+        world.queue = DeferredCalls {
+            calls: Some(Box::new([DeferredCall::default(); DEFERRED_CAPACITY])),
+            count: 0,
+        };
+        let actor = world.framework.actors.get_mut(ActorIndex(0));
+        actor.behaviour.0 |= 1 << 20;
+        actor.activity.set_drawn_this_frame(true);
+        actor.scale = 2.0;
+        actor.position = Vec3::new(1.0, 2.0, 3.0);
+        update(&mut world);
+        assert_eq!(world.queue.count, 1);
+        let call = world.queue.calls.as_ref().expect("the queue")[0];
+        assert_eq!(call.count, 5);
+        assert_eq!(
+            call.words[..5],
+            [
+                marker_word(MarkerId(0)),
+                float_word(1.0),
+                float_word(1.0),
+                float_word(2.0),
+                float_word(3.0)
+            ]
+        );
+    }
+
+    /// An actor that was not drawn in this frame and has no shadow to look at
+    /// asks for none.
+    #[test]
+    fn the_update_asks_for_no_blob_shadow_of_an_actor_that_was_not_drawn() {
+        use crate::actors::framework::deferred::{DEFERRED_CAPACITY, DeferredCall, DeferredCalls};
+        let mut world = world(&[0]);
+        world.infos[0].update = None;
+        world.queue = DeferredCalls {
+            calls: Some(Box::new([DeferredCall::default(); DEFERRED_CAPACITY])),
+            count: 0,
+        };
+        world.framework.actors.get_mut(ActorIndex(0)).behaviour.0 |= 1 << 20;
+        update(&mut world);
+        assert_eq!(world.queue.count, 0);
     }
 
     #[test]

@@ -620,7 +620,7 @@ mod tests {
     }
 
     impl PendingFramework for World {
-        logged_actor!(update_bounce, update_shadow);
+        logged_actor!(update_bounce);
     }
 
     impl bt_render::animation::PoseBuffers for World {

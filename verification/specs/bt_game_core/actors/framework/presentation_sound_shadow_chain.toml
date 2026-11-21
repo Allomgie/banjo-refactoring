@@ -26,8 +26,17 @@
 # flags; the same object for both of the function's casts, so the cast that
 # follows a miss misses too: the retry is covered by the unit test), the
 # last hit's triangle and colours (written into the owner's record), the
-# deferred queue's entry _chbaddiesetup_entrypoint_5 and the skeleton's bone
-# position.
+# deferred queue's entry _chbaddiesetup_entrypoint_5.
+#
+# Step bridge-B6: the two bone placements (chbadshad_entrypoint_2 and _3) run the
+# real _subaddieskeleton_entrypoint_0 (the port's kit::skeleton::bone_position),
+# in the domain of presentation_draw_skeleton.toml: the owner has its resources
+# acquired (territory bit 3) and its hits set up (behaviour bit 31), its marker
+# a model (2 to 500) and a handle of bone matrices (0 to 8, 0 for none); the
+# stubs are the handle table (func_8001B798), the asset cache (func_800D674C,
+# func_800D70F8), the skeleton section (func_800B27E0), the pose's bone
+# (func_800AE630) and the bind pose's joint (_dbskeleton_entrypoint_2). The
+# bone's own paths are compared in presentation_draw_skeleton.toml.
 #
 # [A] The ray's hit point lies within +-3000: store_floor_hit's float-to-int
 # traps are compared in rotation_flags_floor_probe.toml.
@@ -35,7 +44,7 @@
 module = "bt_game_core::actors::framework::shadow"
 tu = "overlays/ch/bad/shad.c"
 overlay = "chbadshad"
-overlays = ["subaddiefade"]
+overlays = ["subaddiefade", "subaddieskeleton"]
 verification = "snapshot"
 callees = "tu"
 cases = 400
@@ -73,6 +82,22 @@ fields = [
   { offset = 0x18, type = "u16", name = "flags" },
   { offset = 0x1a, type = "u16", name = "actor_slot" },
 ]
+# The block of bone matrices the handle table hands out (the bone placements,
+# step bridge-B6): its first word is the number of matrices.
+[[layout]]
+name = "BoneBlock"
+size = 0x150
+fields = [
+  { offset = 0x0, type = "i32", name = "count", range = [0.0, 5.0], special = [0, 1, -1] },
+]
+
+[[layout]]
+name = "Asset"
+size = 0x10
+fields = [
+  { offset = 0x0, type = "u32", name = "word" },
+]
+
 # A position the placement writes out.
 [[layout]]
 name = "Vec3"
@@ -308,14 +333,19 @@ inputs = [
   { name = "scale", type = "f32", range = [0.0, 3.0], special = [0.0, 1.0] },
   { name = "out_position", type = "Vec3*" },
 ]
-allow = ["freelist_at", "func_8001211C", "func_800136D0", "func_80013728", "func_80013788", "func_800137F4", "func_80013818", "func_80013AAC", "func_80013ABC", "func_80013B70", "func_800EE7F8", "func_800EE830", "func_800EE88C", "func_800EE904", "func_800EE940", "func_800EE97C", "func_800EEAA4", "func_800EEF94", "func_800EF1B8", "func_800EFA4C", "func_800EFA88", "func_800EFB24", "func_800EFD24", "func_800F0E00", "func_800F10B4", "func_800F1800", "func_800F1988", "func_800F1B78", "func_800F1DCC", "func_800F1DF4", "func_800F2F20", "func_800F36D4", "func_800FFAB0", "func_8010279C", "func_801043D8", "func_80104410", "func_80104544", "func_801045AC", "func_80104668", "func_8010486C", "func_801048E4", "func_80104958", "func_801049B4", "func_80104D80", "func_80104E24", "func_8010518C", "func_80105390", "func_80105494", "func_80106790", "func_801084B0", "func_80108C90", "func_8010A654", "mlAbsF", "sqrtf", "subaddiefade:*", "vector_at"]
+allow = ["freelist_at", "func_8001211C", "func_800136D0", "func_80013728", "func_80013788", "func_800137F4", "func_80013818", "func_80013AAC", "func_80013ABC", "func_80013B70", "func_800EE7F8", "func_800EE830", "func_800EE88C", "func_800EE904", "func_800EE940", "func_800EE97C", "func_800EEAA4", "func_800EEF94", "func_800EF1B8", "func_800EFA4C", "func_800EFA88", "func_800EFB24", "func_800EFD24", "func_800F0E00", "func_800F10B4", "func_800F1800", "func_800F1988", "func_800F1B78", "func_800F1DCC", "func_800F1DF4", "func_800F2F20", "func_800F36D4", "func_800FFAB0", "func_8010279C", "func_801043D8", "func_80104410", "func_80104544", "func_801045AC", "func_80104668", "func_8010486C", "func_801048E4", "func_80104958", "func_801049B4", "func_80104D80", "func_80104E24", "func_8010518C", "func_80105390", "func_80105494", "func_80106790", "func_801084B0", "func_80108C90", "func_8010A654", "mlAbsF", "sqrtf", "subaddiefade:*", "vector_at", "func_801040A8", "func_800AE080", "func_800AE0D0", "func_801039E4", "func_80103964", "func_80103D48", "func_80103D70", "func_80103508", "func_80081D34", "func_80100368", "func_800EF334", "func_800EF5A0", "func_800EE780", "func_800137AC", "func_800137C4", "subaddieskeleton:*"]
 stubs = [
   { callee = "func_800DB9B0", returns = "i32", value = "random_bool" },
   { callee = "func_800C6A7C", args = ["f32[3]", { inout = "f32[3]", range = [-3000.0, 3000.0], special = [0.0] }, { out = "f32[3]", range = [-0.7, 0.7], special = [0.0, 0.7, -0.7] }, "u32"], returns = "ptr", object = { type = "Hit*", nullable = true } },
   { callee = "func_800AAD28", args = [{ out = "f32[9]", range = [-3000.0, 3000.0], special = [0.0, 0.9, 32768.0] }] },
   { callee = "func_800AAAE0", args = [{ out = "u8[12]", special = [0, 255] }] },
   { callee = "_chbaddiesetup_entrypoint_5", args = ["ptr", "ptr", "u32", "u32", "u32", "u32"] },
-  { callee = "_subaddieskeleton_entrypoint_0", args = ["ptr", "i32", { out = "f32[3]", range = [-1000.0, 1000.0], special = [0.0] }], returns = "i32", value = "random_bool" },
+  { callee = "func_8001B798", args = ["i16"], returns = "ptr", object = "BoneBlock*" },
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = "Asset*" },
+  { callee = "func_800D70F8", args = ["i32", "i32"] },
+  { callee = "func_800B27E0", args = ["ptr"], returns = "ptr", object = { type = "u8[16]" } },
+  { callee = "func_800AE630", args = ["ptr", "ptr", "i32", { out = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] }], returns = "i32", value = "random_bool" },
+  { callee = "_dbskeleton_entrypoint_2", args = ["ptr", "i32", { out = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] }], returns = "i32", value = "random_bool" },
 ]
 b10 = "the height is the difference of two world coordinates; it is subnormal only for coordinates within about 1e-38 of each other, which the map's units (thousands, fractions of a unit) never reach; the console flushes a subnormal result and the port keeps it (DEVIATIONS 5, unreachable)"
 notes = "Places the shadow under a bone: the skeleton's position (a stub) goes to the placement; the position returned is the shadow's own when the owner has a shadow after it. 0 for an owner without the bone."
@@ -330,14 +360,19 @@ inputs = [
   { name = "scale", type = "f32", range = [0.0, 3.0], special = [0.0, 1.0] },
   { name = "states", type = "i16[4]" },
 ]
-allow = ["freelist_at", "func_8001211C", "func_800136D0", "func_80013728", "func_80013788", "func_800137F4", "func_80013818", "func_80013AAC", "func_80013ABC", "func_80013B70", "func_800EE7F8", "func_800EE830", "func_800EE88C", "func_800EE904", "func_800EE940", "func_800EE97C", "func_800EEAA4", "func_800EEF94", "func_800EF1B8", "func_800EFA4C", "func_800EFA88", "func_800EFB24", "func_800EFD24", "func_800F0E00", "func_800F10B4", "func_800F1800", "func_800F1988", "func_800F1B78", "func_800F1DCC", "func_800F1DF4", "func_800F2F20", "func_800F36D4", "func_800FFAB0", "func_8010279C", "func_801043D8", "func_80104410", "func_80104544", "func_801045AC", "func_80104668", "func_8010486C", "func_801048E4", "func_80104958", "func_801049B4", "func_80104D80", "func_80104E24", "func_8010518C", "func_80105390", "func_80105494", "func_80106790", "func_801084B0", "func_80108C90", "func_8010A654", "mlAbsF", "sqrtf", "subaddiefade:*", "vector_at"]
+allow = ["freelist_at", "func_8001211C", "func_800136D0", "func_80013728", "func_80013788", "func_800137F4", "func_80013818", "func_80013AAC", "func_80013ABC", "func_80013B70", "func_800EE7F8", "func_800EE830", "func_800EE88C", "func_800EE904", "func_800EE940", "func_800EE97C", "func_800EEAA4", "func_800EEF94", "func_800EF1B8", "func_800EFA4C", "func_800EFA88", "func_800EFB24", "func_800EFD24", "func_800F0E00", "func_800F10B4", "func_800F1800", "func_800F1988", "func_800F1B78", "func_800F1DCC", "func_800F1DF4", "func_800F2F20", "func_800F36D4", "func_800FFAB0", "func_8010279C", "func_801043D8", "func_80104410", "func_80104544", "func_801045AC", "func_80104668", "func_8010486C", "func_801048E4", "func_80104958", "func_801049B4", "func_80104D80", "func_80104E24", "func_8010518C", "func_80105390", "func_80105494", "func_80106790", "func_801084B0", "func_80108C90", "func_8010A654", "mlAbsF", "sqrtf", "subaddiefade:*", "vector_at", "func_801040A8", "func_800AE080", "func_800AE0D0", "func_801039E4", "func_80103964", "func_80103D48", "func_80103D70", "func_80103508", "func_80081D34", "func_80100368", "func_800EF334", "func_800EF5A0", "func_800EE780", "func_800137AC", "func_800137C4", "subaddieskeleton:*"]
 stubs = [
   { callee = "func_800DB9B0", returns = "i32", value = "random_bool" },
   { callee = "func_800C6A7C", args = ["f32[3]", { inout = "f32[3]", range = [-3000.0, 3000.0], special = [0.0] }, { out = "f32[3]", range = [-0.7, 0.7], special = [0.0, 0.7, -0.7] }, "u32"], returns = "ptr", object = { type = "Hit*", nullable = true } },
   { callee = "func_800AAD28", args = [{ out = "f32[9]", range = [-3000.0, 3000.0], special = [0.0, 0.9, 32768.0] }] },
   { callee = "func_800AAAE0", args = [{ out = "u8[12]", special = [0, 255] }] },
   { callee = "_chbaddiesetup_entrypoint_5", args = ["ptr", "ptr", "u32", "u32", "u32", "u32"] },
-  { callee = "_subaddieskeleton_entrypoint_0", args = ["ptr", "i32", { out = "f32[3]", range = [-1000.0, 1000.0], special = [0.0] }], returns = "i32", value = "random_bool" },
+  { callee = "func_8001B798", args = ["i16"], returns = "ptr", object = "BoneBlock*" },
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = "Asset*" },
+  { callee = "func_800D70F8", args = ["i32", "i32"] },
+  { callee = "func_800B27E0", args = ["ptr"], returns = "ptr", object = { type = "u8[16]" } },
+  { callee = "func_800AE630", args = ["ptr", "ptr", "i32", { out = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] }], returns = "i32", value = "random_bool" },
+  { callee = "_dbskeleton_entrypoint_2", args = ["ptr", "i32", { out = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] }], returns = "i32", value = "random_bool" },
 ]
 b10 = "the height is the difference of two world coordinates; it is subnormal only for coordinates within about 1e-38 of each other, which the map's units (thousands, fractions of a unit) never reach; the console flushes a subnormal result and the port keeps it (DEVIATIONS 5, unreachable)"
 notes = "The bone placement while the owner's state is in the list (the list ends at -1, the test puts the end mark in), else the placement at the position."

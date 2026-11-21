@@ -14,7 +14,7 @@
 module = "bt_game_core::actors::framework::kit::audio"
 tu = "overlays/su/baddie/fx.c"
 overlay = "subaddiefx"
-overlays = ["subaddieaudioloop", "subaddieaudioquick"]
+overlays = ["subaddieaudioloop", "subaddieaudioquick", "subaddieskeleton"]
 verification = "snapshot"
 callees = "tu"
 cases = 400
@@ -71,7 +71,7 @@ fields = [
   { offset = 0x4, type = "f32", name = "x", range = [-1000.0, 1000.0] },
   { offset = 0x8, type = "f32", name = "y", range = [-1000.0, 1000.0] },
   { offset = 0xc, type = "f32", name = "z", range = [-1000.0, 1000.0] },
-  { offset = 0x10, type = "u32", name = "kind", range = [0.0, 0.0] },
+  { offset = 0x10, type = "callback", name = "kind", callee = "kind_a.info" },
   { offset = 0x38, type = "f32", name = "scale", range = [0.0, 4.0], special = [0.0, 1.0, 0.5] },
   { offset = 0x3c, type = "u32", name = "partner", range = [0.0, 0.0] },
   { offset = 0x40, type = "u32", name = "link", range = [0.0, 0.0] },
@@ -84,12 +84,69 @@ fields = [
   { offset = 0x92, type = "i16", name = "collision_scale", range = [0.0, 512.0], special = [0, 256, 1, -256] },
 ]
 
+# The marker: its point buffer (a model's points, the bone's point of
+# _subaddieskeleton_entrypoint_2; none in a third of the cases, the kind's flag
+# then decides on the shared buffer) and its actor's index in the array (the
+# stunned actor is the array's actor 0).
 [[layout]]
 name = "Marker"
 size = 0x30
 fields = [
   { offset = 0x0, type = "u32", name = "prop", range = [0.0, 0.0] },
+  { offset = 0x4, type = "ptr", name = "points", points_to = "PointBuffer", nullable = true },
+  { offset = 0x1a, type = "u16", name = "actor_slot", range = [0.0, 0.0] },
 ]
+
+# A model point buffer: a header word and 23 vectors.
+[[layout]]
+name = "PointBuffer"
+size = 0x118
+fields = [
+  { offset = 0x0, type = "u32", name = "head" },
+  { offset = 0x4, type = "f32[69]", name = "points", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0, -1.0] },
+]
+
+# The kind's descriptor (kind_a.info): the flag word whose bit 1 gives the kind
+# the shared point buffer (func_80102F74).
+[[layout]]
+name = "ActorInfoA"
+size = 0x50
+fields = [
+  { offset = 0x24, type = "u32", name = "flags_first", special = [0, 2, 0xFFFFFFFD, 0xFFFFFFFF] },
+  { offset = 0x3c, type = "u32", name = "flags_second", special = [0, 2, 0xFFFFFFFD, 0xFFFFFFFF] },
+]
+
+# The array of actors D_80136EE0 (the vector's header and room for the one
+# actor, at +0x10: the test copies the stunned actor's bytes into it) and the
+# shared point buffer D_80136BF8, which the real _subaddieskeleton_entrypoint_2
+# reads through the marker.
+[[layout]]
+name = "ActorArray"
+size = 0x4
+fields = [
+  { offset = 0x0, type = "ptr", name = "vector", points_to = "ActorVector" },
+]
+[[layout]]
+name = "ActorVector"
+size = 0xAC
+fields = [
+  { offset = 0x0, type = "u32", name = "element_size", range = [156.0, 156.0] },
+  { offset = 0x4, type = "ptr", name = "begin" },
+  { offset = 0x8, type = "ptr", name = "end" },
+  { offset = 0xc, type = "ptr", name = "mem_end" },
+  { offset = 0x10, type = "ptr", name = "marker", points_to = "Marker" },
+  { offset = 0x20, type = "callback", name = "kind", callee = "kind_a.info" },
+]
+
+[[state]]
+name = "actor_array"
+global = "D_80136EE0"
+layout = "ActorArray"
+
+[[state]]
+name = "shared_points"
+global = "D_80136BF8"
+layout = "PointBuffer"
 
 [[state]]
 name = "frame_delta"
@@ -100,6 +157,11 @@ special = [0.016666668, 0.033333335, 0.25, 0.0]
 
 # The bone is -1 (no bone) or a bone number; the stun state's angles are 15-bit
 # fields and the phases 8.8 fixed point, whose conversion stays inside i32.
+# Since step bridge-B6 of wave 4a the bone's point is the real
+# _subaddieskeleton_entrypoint_2 (the port's kit::skeleton::drawn_point): the
+# actor is element 0 of the array D_80136EE0 (a copy of the input actor's
+# bytes), its marker has a point buffer or the kind has the shared-points flag,
+# and the point is read from that buffer if the actor was drawn in this frame.
 [[function]]
 original = "subaddiefx_entrypoint_0"
 rust = "update_stun_fx"
@@ -109,9 +171,9 @@ inputs = [
   { name = "state", type = "FxState*" },
   { name = "overlay_window", type = "u32", special = [0x80800000], range = [0.0, 0.0] },
 ]
-allow = ["func_80103EAC", "func_80103328", "func_8010A40C", "func_80103EF4", "func_800EE7F8", "func_800EEB9C", "func_800EE780", "func_8001395C", "func_800136D0", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800D8FF8", "func_800EEB40", "func_80104118", "subaddieaudioloop:subaddieaudioloop_entrypoint_7", "subaddieaudioquick:subaddieaudioquick_entrypoint_0"]
+allow = ["func_80103EAC", "func_80103328", "func_8010A40C", "func_80103EF4", "func_800EE7F8", "func_800EEB9C", "func_800EE780", "func_8001395C", "func_800136D0", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800D8FF8", "func_800EEB40", "func_80104118", "subaddieaudioloop:subaddieaudioloop_entrypoint_7", "subaddieaudioquick:subaddieaudioquick_entrypoint_0", "subaddieskeleton:*", "func_80106790", "vector_at", "func_80102F74", "func_80102FA0", "func_80100368", "func_80081D34", "func_80104130", "func_800DBEFC"]
 stubs = [
-  { callee = "_subaddieskeleton_entrypoint_2", args = ["ptr", "i32", { out = "f32[3]", range = [-1000.0, 1000.0] }], returns = "i32", value = "random_bool" },
+  { callee = "kind_a.info", callback = true, returns = "ptr", object = { type = "ActorInfoA*", name = "info_a" } },
   { callee = "func_800B5BE4", args = ["i32"], returns = "i32", value = "random" },
   { callee = "func_800BA3FC", args = ["i32", "i32"] },
   { callee = "func_800BABB8", args = ["i32", "f32[3]", "i32", "f32", "ptr"], returns = "i32" },

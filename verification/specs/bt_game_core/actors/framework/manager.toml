@@ -111,6 +111,28 @@
 # read and written back. The actor's respawn record (func_80106F70) and the
 # fade (subaddiefade_entrypoint_7) stay stubs: see the report, section
 # bridge-B4.
+#
+# Step bridge-B6: the blob shadow (func_80103040, core2/1EDC7B0.c) runs for real
+# in the update entries (func_800FF62C and func_800A5CFC), with the shadow
+# kind's whole placement chain (the overlay chbadshad, _chbadshad_entrypoint_1
+# and its callees: the shadow's refresh, settling and cast, the floor records,
+# the frame counter D_800459C8 and the path followers D_80136EC0 for the
+# owner's follower test), as the port's update_shadow and place_shadow do. The
+# stubs are the map's ray (func_800C6A7C: a hit is an object whose word at +8 is
+# the triangle's flags, as in presentation_sound_shadow_chain.toml), the last
+# hit's triangle and colours (func_800AAD28, func_800AAAE0) and the deferred
+# queue's push (_chbaddiesetup_entrypoint_5). The chain's own paths are compared
+# in presentation_sound_shadow_chain.toml; what this adds is the composition: the
+# call, its place in the actor's step (the last), its condition, the actor it is
+# handed and the frame counter. The test draws half of the actors with the
+# blob-shadow bit, a follower index of 0 to 8, a scale of 0 to 4 and no link to
+# themselves (the shadow of an actor is another actor), without the stay-put
+# territory bit, with distinct positions, and without a fade for an actor that
+# an owner links to (the shadow keeps its state in the first words of its local
+# block, which the timed fade reads as floats): see the report, section
+# bridge-B6. The update entries declare the float trap (`traps`) of the
+# placement's conversions and switch the B-10 values off (`b10`), as the chain's
+# entries do.
 
 module = "bt_game_core::actors::framework::manager"
 tu = "core2/1ED8C80.c"
@@ -118,7 +140,7 @@ tu = "core2/1ED8C80.c"
 # (subaddiezone_entrypoint_0), the loop sound's stop
 # (subaddieaudioloop_entrypoint_2) and the fade's colour helpers that the floor
 # tint calls (subaddiefade).
-overlays = ["subaddiezone", "subaddieaudioloop", "subaddiefade", "suautobaddies", "gspropmarker"]
+overlays = ["subaddiezone", "subaddieaudioloop", "subaddiefade", "suautobaddies", "gspropmarker", "chbadshad"]
 # Every function reads or writes the actors and the framework's globals
 # (R-6.5): snapshot, confirmed.
 verification = "snapshot"
@@ -249,6 +271,7 @@ size = 0x50
 fields = [
   { offset = 0xC, type = "callback", name = "update", callee = "a.update", nullable = true },
   { offset = 0x10, type = "callback", name = "alternative_update", callee = "a.alternative_update" },
+  { offset = 0x1C, type = "f32", name = "shadow_scale", range = [0.0, 10.0], special = [0.0, -0.0, 1.0, 2.5, -1.0] },
   { offset = 0x24, type = "u32", name = "flags", special = [0, 0x7FFFFFFF, 0xFFFFFFFF] },
   { offset = 0x28, type = "callback", name = "on_remove", callee = "a.on_remove", nullable = true },
   { offset = 0x34, type = "callback", name = "first_update", callee = "a.first_update", nullable = true },
@@ -262,6 +285,7 @@ size = 0x50
 fields = [
   { offset = 0xC, type = "callback", name = "update", callee = "b.update", nullable = true },
   { offset = 0x10, type = "callback", name = "alternative_update", callee = "b.alternative_update" },
+  { offset = 0x1C, type = "f32", name = "shadow_scale", range = [0.0, 10.0], special = [0.0, -0.0, 1.0, 2.5, -1.0] },
   { offset = 0x24, type = "u32", name = "flags", special = [0, 0x7FFFFFFF, 0xFFFFFFFF] },
   { offset = 0x28, type = "callback", name = "on_remove", callee = "b.on_remove", nullable = true },
   { offset = 0x34, type = "callback", name = "first_update", callee = "b.first_update", nullable = true },
@@ -275,11 +299,39 @@ size = 0x50
 fields = [
   { offset = 0xC, type = "callback", name = "update", callee = "c.update", nullable = true },
   { offset = 0x10, type = "callback", name = "alternative_update", callee = "c.alternative_update" },
+  { offset = 0x1C, type = "f32", name = "shadow_scale", range = [0.0, 10.0], special = [0.0, -0.0, 1.0, 2.5, -1.0] },
   { offset = 0x24, type = "u32", name = "flags", special = [0, 0x7FFFFFFF, 0xFFFFFFFF] },
   { offset = 0x28, type = "callback", name = "on_remove", callee = "c.on_remove", nullable = true },
   { offset = 0x34, type = "callback", name = "first_update", callee = "c.first_update", nullable = true },
   { offset = 0x3C, type = "u32", name = "flags_second", special = [0, 0x80000, 0x7FFFFFFF, 0x80080000, 0xFFFFFFFF, 0x80000000] },
   { offset = 0x40, type = "callback", name = "on_message", callee = "c.on_message" },
+]
+
+# What func_800C6A7C hands out (the blob shadow's cast, step bridge-B6): the
+# triangle's flags are at +8.
+[[layout]]
+name = "Hit"
+size = 0x10
+fields = [
+  { offset = 0x8, type = "u32", name = "flags", special = [0, 0x80000000, 0x8000, 0x80008000, 0x2000000, 2097152, 0xFFFFFFFF] },
+]
+
+# The path followers D_80136EC0 (nine elements of 0x48 bytes), which the blob
+# shadow's settling asks for the existence of a record by (func_80105494, real,
+# through freelist_at): the actor's follower index is the low twelve bits of
+# its activity word.
+[[layout]]
+name = "PathPool"
+size = 0x28c
+fields = [
+  { offset = 0x0, type = "i16", name = "element_size", range = [72, 72] },
+  { offset = 0x2, type = "i16", name = "capacity", range = [9.0, 9.0] },
+]
+[[layout]]
+name = "PathCell"
+size = 0x4
+fields = [
+  { offset = 0x0, type = "ptr", name = "pool", points_to = "PathPool" },
 ]
 
 # The path follower a stub hands out: the word whose bits 8..6 are read.
@@ -897,6 +949,18 @@ special = [0.016666668, 0.033333335, 0.05, 0.25]
 # D_80136F10: the map's respawn delay factor (the set-up reads it from the
 # map's node props; the record's wait scales by it).
 [[state]]
+name = "frame_counter"
+global = "D_800459C8"
+type = "i32"
+range = [0.0, 4095.0]
+special = [0, 1, 2, 3, 0x7FFFFFFF]
+
+[[state]]
+name = "path_pool"
+global = "D_80136EC0"
+layout = "PathCell"
+
+[[state]]
 name = "delay_factor"
 global = "D_80136F10"
 type = "f32"
@@ -1012,7 +1076,9 @@ stubs = [
 [[function]]
 original = "func_800FF62C"
 rust = "update"
-allow = ["func_801067C4", "func_8010682C", "vector_size", "vector_at", "func_8010108C", "func_80081D34", "func_800EFFB4", "func_800EEFD4", "func_800EFB24", "func_800136D0", "func_80106790", "func_800FFAB0", "func_80106668", "vector_push_back", "vector_index_of", "_bzero", "func_8010D1E8", "func_8010D254", "func_800EE7F8", "subaddiezone_entrypoint_0", "func_80103014", "func_800EC124", "func_800EC0EC", "func_800EC058", "func_800EC030", "func_800EE904", "func_8010381C", "func_80103938", "func_80104504", "func_80102F74", "func_80102FA0", "func_80104248", "func_8008ADE4", "func_80104328", "func_801042D8", "func_80104200", "freelist_erase", "freelist_at", "func_8008B5E8", "func_8008C0D8", "func_8008B954", "func_80104460", "freelist_next", "func_800D8FF8", "func_8008C0C8", "func_8008C1C0", "func_8008C0D0", "func_8008C1E4", "func_8008C1F0", "func_8008C0AC", "func_8008C270", "func_8008C1B8", "func_8008C0C0", "func_8008C1CC", "func_8008C1D4", "func_8008C1DC", "func_8008A990", "func_8008AA0C", "func_8008AAC0", "func_8008AB84", "func_8008AC4C", "func_8008AD80", "func_8008ADBC", "func_8008AEB4", "anctrl_setIndex", "func_8008AEDC", "func_8008AEE4", "func_8008AF04", "anctrl_reset", "func_8008AFCC", "anctrl_start", "func_8008B10C", "anctrl_setPlaybackType", "func_8008B188", "anctrl_setSmoothTransition", "anctrl_setDuration", "func_8008B1C8", "anctrl_setSubrange", "func_8008B238", "anctrl_setStart", "anctrl_getIndex", "anctrl_getPlaybackType", "func_8008B28C", "func_8008B29C", "func_8008B2AC", "anctrl_getAnimTimer", "func_8008B2D4", "func_8008B2DC", "func_8008B2E8", "func_8008B304", "anctrl_isStopped", "anctrl_isAt", "func_8008B4A8", "func_8008B4C4", "func_8008B4D4", "func_8008B4F4", "func_8008B518", "func_8008C124", "func_8008C038", "func_8008C0B8", "func_8008C27C", "func_8008BD1C", "func_8008BD3C", "func_8008BD74", "func_8008BD94", "func_8008BEB4", "func_8008BCEC", "func_8008BCB4", "func_8008BC94", "func_8008BC6C", "func_8008BC2C", "func_8008BC4C", "func_8008BBF0", "func_8008B8E0", "func_8008B90C", "func_8008B9C4", "func_8008BAC0", "func_8008BBC0", "func_8010DF3C", "func_80104148", "func_80104780", "func_801043D8", "func_801049B4", "func_80104D80", "func_80104E24", "func_80105390", "func_800EE830", "func_800EE88C", "func_800EE940", "func_800EE97C", "func_800EEAA4", "func_800EEF94", "func_800EFA4C", "func_800EFA88", "func_800F0E00", "func_800F36D4", "func_800EF1B8", "func_800F1B78", "func_800F1988", "sqrtf", "func_800F2F20", "func_800137F4", "func_80013AAC", "func_80013ABC", "func_80013B70", "func_80013728", "func_80013788", "func_800EFD24", "mlAbsF", "func_800F1DF4", "func_800F10B4", "func_800F1DCC", "func_800F1800", "func_80013818", "subaddiefade:*", "func_80106F70", "func_80107070", "func_801078AC", "func_800D90A4", "func_800F1574", "func_80106F30", "func_80106E88"]
+traps = "float_to_int"
+b10 = "the blob shadow's cast (stubs of the map's ray: the hit point, the normal and the triangle) is compared with the B-10 values off, as in presentation_sound_shadow_chain.toml: the shadow's tilt and height are products and differences of the map's coordinates and normals, which are whole and fractional units, never within about 1e-38 of 0; the console flushes a subnormal result and the port keeps it (DEVIATIONS 5, unreachable). The other float inputs of the update (the player's and the camera's position, the frame time) keep their ranges, whose B-10 values lay within the reference-point test and the timers only"
+allow = ["func_801067C4", "func_8010682C", "vector_size", "vector_at", "func_8010108C", "func_80081D34", "func_800EFFB4", "func_800EEFD4", "func_800EFB24", "func_800136D0", "func_80106790", "func_800FFAB0", "func_80106668", "vector_push_back", "vector_index_of", "_bzero", "func_8010D1E8", "func_8010D254", "func_800EE7F8", "subaddiezone_entrypoint_0", "func_80103014", "func_800EC124", "func_800EC0EC", "func_800EC058", "func_800EC030", "func_800EE904", "func_8010381C", "func_80103938", "func_80104504", "func_80102F74", "func_80102FA0", "func_80104248", "func_8008ADE4", "func_80104328", "func_801042D8", "func_80104200", "freelist_erase", "freelist_at", "func_8008B5E8", "func_8008C0D8", "func_8008B954", "func_80104460", "freelist_next", "func_800D8FF8", "func_8008C0C8", "func_8008C1C0", "func_8008C0D0", "func_8008C1E4", "func_8008C1F0", "func_8008C0AC", "func_8008C270", "func_8008C1B8", "func_8008C0C0", "func_8008C1CC", "func_8008C1D4", "func_8008C1DC", "func_8008A990", "func_8008AA0C", "func_8008AAC0", "func_8008AB84", "func_8008AC4C", "func_8008AD80", "func_8008ADBC", "func_8008AEB4", "anctrl_setIndex", "func_8008AEDC", "func_8008AEE4", "func_8008AF04", "anctrl_reset", "func_8008AFCC", "anctrl_start", "func_8008B10C", "anctrl_setPlaybackType", "func_8008B188", "anctrl_setSmoothTransition", "anctrl_setDuration", "func_8008B1C8", "anctrl_setSubrange", "func_8008B238", "anctrl_setStart", "anctrl_getIndex", "anctrl_getPlaybackType", "func_8008B28C", "func_8008B29C", "func_8008B2AC", "anctrl_getAnimTimer", "func_8008B2D4", "func_8008B2DC", "func_8008B2E8", "func_8008B304", "anctrl_isStopped", "anctrl_isAt", "func_8008B4A8", "func_8008B4C4", "func_8008B4D4", "func_8008B4F4", "func_8008B518", "func_8008C124", "func_8008C038", "func_8008C0B8", "func_8008C27C", "func_8008BD1C", "func_8008BD3C", "func_8008BD74", "func_8008BD94", "func_8008BEB4", "func_8008BCEC", "func_8008BCB4", "func_8008BC94", "func_8008BC6C", "func_8008BC2C", "func_8008BC4C", "func_8008BBF0", "func_8008B8E0", "func_8008B90C", "func_8008B9C4", "func_8008BAC0", "func_8008BBC0", "func_8010DF3C", "func_80104148", "func_80104780", "func_801043D8", "func_801049B4", "func_80104D80", "func_80104E24", "func_80105390", "func_800EE830", "func_800EE88C", "func_800EE940", "func_800EE97C", "func_800EEAA4", "func_800EEF94", "func_800EFA4C", "func_800EFA88", "func_800F0E00", "func_800F36D4", "func_800EF1B8", "func_800F1B78", "func_800F1988", "sqrtf", "func_800F2F20", "func_800137F4", "func_80013AAC", "func_80013ABC", "func_80013B70", "func_80013728", "func_80013788", "func_800EFD24", "mlAbsF", "func_800F1DF4", "func_800F10B4", "func_800F1DCC", "func_800F1800", "func_80013818", "subaddiefade:*", "func_80106F70", "func_80107070", "func_801078AC", "func_800D90A4", "func_800F1574", "func_80106F30", "func_80106E88", "func_80103040", "func_8001211C", "func_8010279C", "func_80104410", "func_80104544", "func_801045AC", "func_80104668", "func_8010486C", "func_801048E4", "func_80104958", "func_8010518C", "func_80105494", "func_801084B0", "func_80108C90", "func_8010A654", "chbadshad:*"]
 stubs = [
   { callee = "func_800BEC1C", returns = "i32", value = "random_bool" },
   { callee = "func_8008FE68", args = [{ out = "f32[3]", range = [-1000.0, 1000.0] }] },
@@ -1041,7 +1107,10 @@ stubs = [
   { callee = "_chbounce_entrypoint_8", args = ["ptr"] },
   { callee = "func_800BEC28", args = ["i32"], returns = "u32", value = "random" },
   { callee = "_glzone_entrypoint_5", args = ["u32", "ptr", "u32"], returns = "i32", value = "random" },
-  { callee = "func_80103040", args = ["ptr"] },
+  { callee = "func_800C6A7C", args = ["f32[3]", { inout = "f32[3]", range = [-3000.0, 3000.0] }, { out = "f32[3]", range = [-0.7, 0.7], special = [0.0, 0.7, -0.7] }, "u32"], returns = "ptr", object = { type = "Hit*", nullable = true } },
+  { callee = "func_800AAD28", args = [{ out = "f32[9]", range = [-3000.0, 3000.0], special = [0.0, 0.9, 32768.0] }] },
+  { callee = "func_800AAAE0", args = [{ out = "u8[12]", special = [0, 255] }] },
+  { callee = "_chbaddiesetup_entrypoint_5", args = ["ptr", "ptr", "u32", "u32", "u32", "u32"] },
   { callee = "func_800BD97C", args = ["i32[3]"], returns = "i32", value = 0 },
   { callee = "func_800CDFD0", args = ["ptr"] },
   { callee = "func_80106138", args = ["ptr"] },
@@ -1059,7 +1128,9 @@ stubs = [
 [[function]]
 original = "func_800A5CFC"
 rust = "update"
-allow = ["func_800FF62C", "func_801067C4", "func_8010682C", "vector_size", "vector_at", "func_8010108C", "func_80081D34", "func_800EFFB4", "func_800EEFD4", "func_800EFB24", "func_800136D0", "func_80106790", "func_800FFAB0", "func_80106668", "vector_push_back", "vector_index_of", "_bzero", "func_8010D1E8", "func_8010D254", "func_800EE7F8", "subaddiezone_entrypoint_0", "func_800FF390", "func_800FF3EC", "func_800FF44C", "func_800FF4A4", "func_800FF564", "func_800FFA3C", "func_800FFA88", "func_800FFB74", "func_800FFBEC", "func_800FFC14", "func_800FFC3C", "func_800FFC90", "func_800FFD10", "func_800FFDBC", "func_800FFECC", "func_80100074", "func_80100094", "func_801000D8", "func_80100120", "func_801001D8", "func_801002C0", "func_80100368", "func_8010038C", "func_800FFE08", "func_80100230", "func_800FFBE4", "func_80103014", "func_800EC124", "func_800EC0EC", "func_800EC058", "func_800EC030", "func_800EE904", "func_8010381C", "func_80103938", "func_80104504", "func_80102F74", "func_80102FA0", "func_80104248", "func_8008ADE4", "func_80104328", "func_801042D8", "func_80104200", "freelist_erase", "freelist_at", "func_8008B5E8", "func_8008C0D8", "func_8008B954", "func_80104460", "freelist_next", "func_800D8FF8", "func_8008C0C8", "func_8008C1C0", "func_8008C0D0", "func_8008C1E4", "func_8008C1F0", "func_8008C0AC", "func_8008C270", "func_8008C1B8", "func_8008C0C0", "func_8008C1CC", "func_8008C1D4", "func_8008C1DC", "func_8008A990", "func_8008AA0C", "func_8008AAC0", "func_8008AB84", "func_8008AC4C", "func_8008AD80", "func_8008ADBC", "func_8008AEB4", "anctrl_setIndex", "func_8008AEDC", "func_8008AEE4", "func_8008AF04", "anctrl_reset", "func_8008AFCC", "anctrl_start", "func_8008B10C", "anctrl_setPlaybackType", "func_8008B188", "anctrl_setSmoothTransition", "anctrl_setDuration", "func_8008B1C8", "anctrl_setSubrange", "func_8008B238", "anctrl_setStart", "anctrl_getIndex", "anctrl_getPlaybackType", "func_8008B28C", "func_8008B29C", "func_8008B2AC", "anctrl_getAnimTimer", "func_8008B2D4", "func_8008B2DC", "func_8008B2E8", "func_8008B304", "anctrl_isStopped", "anctrl_isAt", "func_8008B4A8", "func_8008B4C4", "func_8008B4D4", "func_8008B4F4", "func_8008B518", "func_8008C124", "func_8008C038", "func_8008C0B8", "func_8008C27C", "func_8008BD1C", "func_8008BD3C", "func_8008BD74", "func_8008BD94", "func_8008BEB4", "func_8008BCEC", "func_8008BCB4", "func_8008BC94", "func_8008BC6C", "func_8008BC2C", "func_8008BC4C", "func_8008BBF0", "func_8008B8E0", "func_8008B90C", "func_8008B9C4", "func_8008BAC0", "func_8008BBC0", "func_8010DF3C", "func_80104148", "func_80104780", "func_801043D8", "func_801049B4", "func_80104D80", "func_80104E24", "func_80105390", "func_800EE830", "func_800EE88C", "func_800EE940", "func_800EE97C", "func_800EEAA4", "func_800EEF94", "func_800EFA4C", "func_800EFA88", "func_800F0E00", "func_800F36D4", "func_800EF1B8", "func_800F1B78", "func_800F1988", "sqrtf", "func_800F2F20", "func_800137F4", "func_80013AAC", "func_80013ABC", "func_80013B70", "func_80013728", "func_80013788", "func_800EFD24", "mlAbsF", "func_800F1DF4", "func_800F10B4", "func_800F1DCC", "func_800F1800", "func_80013818", "subaddiefade:*", "func_80106F70", "func_80107070", "func_801078AC", "func_800D90A4", "func_800F1574", "func_80106F30", "func_80106E88"]
+traps = "float_to_int"
+b10 = "the blob shadow's cast (stubs of the map's ray: the hit point, the normal and the triangle) is compared with the B-10 values off, as in presentation_sound_shadow_chain.toml: the shadow's tilt and height are products and differences of the map's coordinates and normals, which are whole and fractional units, never within about 1e-38 of 0; the console flushes a subnormal result and the port keeps it (DEVIATIONS 5, unreachable). The other float inputs of the update (the player's and the camera's position, the frame time) keep their ranges, whose B-10 values lay within the reference-point test and the timers only"
+allow = ["func_800FF62C", "func_801067C4", "func_8010682C", "vector_size", "vector_at", "func_8010108C", "func_80081D34", "func_800EFFB4", "func_800EEFD4", "func_800EFB24", "func_800136D0", "func_80106790", "func_800FFAB0", "func_80106668", "vector_push_back", "vector_index_of", "_bzero", "func_8010D1E8", "func_8010D254", "func_800EE7F8", "subaddiezone_entrypoint_0", "func_800FF390", "func_800FF3EC", "func_800FF44C", "func_800FF4A4", "func_800FF564", "func_800FFA3C", "func_800FFA88", "func_800FFB74", "func_800FFBEC", "func_800FFC14", "func_800FFC3C", "func_800FFC90", "func_800FFD10", "func_800FFDBC", "func_800FFECC", "func_80100074", "func_80100094", "func_801000D8", "func_80100120", "func_801001D8", "func_801002C0", "func_80100368", "func_8010038C", "func_800FFE08", "func_80100230", "func_800FFBE4", "func_80103014", "func_800EC124", "func_800EC0EC", "func_800EC058", "func_800EC030", "func_800EE904", "func_8010381C", "func_80103938", "func_80104504", "func_80102F74", "func_80102FA0", "func_80104248", "func_8008ADE4", "func_80104328", "func_801042D8", "func_80104200", "freelist_erase", "freelist_at", "func_8008B5E8", "func_8008C0D8", "func_8008B954", "func_80104460", "freelist_next", "func_800D8FF8", "func_8008C0C8", "func_8008C1C0", "func_8008C0D0", "func_8008C1E4", "func_8008C1F0", "func_8008C0AC", "func_8008C270", "func_8008C1B8", "func_8008C0C0", "func_8008C1CC", "func_8008C1D4", "func_8008C1DC", "func_8008A990", "func_8008AA0C", "func_8008AAC0", "func_8008AB84", "func_8008AC4C", "func_8008AD80", "func_8008ADBC", "func_8008AEB4", "anctrl_setIndex", "func_8008AEDC", "func_8008AEE4", "func_8008AF04", "anctrl_reset", "func_8008AFCC", "anctrl_start", "func_8008B10C", "anctrl_setPlaybackType", "func_8008B188", "anctrl_setSmoothTransition", "anctrl_setDuration", "func_8008B1C8", "anctrl_setSubrange", "func_8008B238", "anctrl_setStart", "anctrl_getIndex", "anctrl_getPlaybackType", "func_8008B28C", "func_8008B29C", "func_8008B2AC", "anctrl_getAnimTimer", "func_8008B2D4", "func_8008B2DC", "func_8008B2E8", "func_8008B304", "anctrl_isStopped", "anctrl_isAt", "func_8008B4A8", "func_8008B4C4", "func_8008B4D4", "func_8008B4F4", "func_8008B518", "func_8008C124", "func_8008C038", "func_8008C0B8", "func_8008C27C", "func_8008BD1C", "func_8008BD3C", "func_8008BD74", "func_8008BD94", "func_8008BEB4", "func_8008BCEC", "func_8008BCB4", "func_8008BC94", "func_8008BC6C", "func_8008BC2C", "func_8008BC4C", "func_8008BBF0", "func_8008B8E0", "func_8008B90C", "func_8008B9C4", "func_8008BAC0", "func_8008BBC0", "func_8010DF3C", "func_80104148", "func_80104780", "func_801043D8", "func_801049B4", "func_80104D80", "func_80104E24", "func_80105390", "func_800EE830", "func_800EE88C", "func_800EE940", "func_800EE97C", "func_800EEAA4", "func_800EEF94", "func_800EFA4C", "func_800EFA88", "func_800F0E00", "func_800F36D4", "func_800EF1B8", "func_800F1B78", "func_800F1988", "sqrtf", "func_800F2F20", "func_800137F4", "func_80013AAC", "func_80013ABC", "func_80013B70", "func_80013728", "func_80013788", "func_800EFD24", "mlAbsF", "func_800F1DF4", "func_800F10B4", "func_800F1DCC", "func_800F1800", "func_80013818", "subaddiefade:*", "func_80106F70", "func_80107070", "func_801078AC", "func_800D90A4", "func_800F1574", "func_80106F30", "func_80106E88", "func_80103040", "func_8001211C", "func_8010279C", "func_80104410", "func_80104544", "func_801045AC", "func_80104668", "func_8010486C", "func_801048E4", "func_80104958", "func_8010518C", "func_80105494", "func_801084B0", "func_80108C90", "func_8010A654", "chbadshad:*"]
 stubs = [
   { callee = "func_800BEC1C", returns = "i32", value = "random_bool" },
   { callee = "func_8008FE68", args = [{ out = "f32[3]", range = [-1000.0, 1000.0] }] },
@@ -1090,7 +1161,10 @@ stubs = [
   { callee = "_glzone_entrypoint_5", args = ["u32", "ptr", "u32"], returns = "i32", value = "random" },
   { callee = "func_800BD97C", args = ["i32[3]"], returns = "i32", value = 0 },
   { callee = "func_800CDFD0", args = ["ptr"] },
-  { callee = "func_80103040", args = ["ptr"] },
+  { callee = "func_800C6A7C", args = ["f32[3]", { inout = "f32[3]", range = [-3000.0, 3000.0] }, { out = "f32[3]", range = [-0.7, 0.7], special = [0.0, 0.7, -0.7] }, "u32"], returns = "ptr", object = { type = "Hit*", nullable = true } },
+  { callee = "func_800AAD28", args = [{ out = "f32[9]", range = [-3000.0, 3000.0], special = [0.0, 0.9, 32768.0] }] },
+  { callee = "func_800AAAE0", args = [{ out = "u8[12]", special = [0, 255] }] },
+  { callee = "_chbaddiesetup_entrypoint_5", args = ["ptr", "ptr", "u32", "u32", "u32", "u32"] },
   { callee = "func_80106138", args = ["ptr"] },
   { callee = "func_800DFCC0", args = ["i32"] },
   { callee = "func_80100E18", args = ["i32"] },

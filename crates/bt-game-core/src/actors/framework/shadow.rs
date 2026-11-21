@@ -27,17 +27,18 @@
 //!   [`ShadowWorld`] and [`ResourceWorld`]: the draw reaches the model's
 //!   resources and the renderer only, so the plan's `DrawWorld` (which
 //!   contains `ResourceWorld`) is narrowed.
-//! - **\[E\]** The skeleton's bone position (`_subaddieskeleton_entrypoint_0`)
-//!   is the other part of the plan's (`kit::skeleton`, F62) and was not on
-//!   main when this unit was ported: [`BonePositions`] stands for it in
-//!   [`place_shadow_at_bone`] and [`place_shadow_by_state`], and the
-//!   coordinator replaces the bound by the function at integration.
+//! - The skeleton's bone position (`_subaddieskeleton_entrypoint_0`) is
+//!   [`bone_position`]. Step bridge-B6 replaced the local trait that stood for
+//!   it while it was not on main (`BonePositions`) by the call: the two bone
+//!   placements ([`place_shadow_at_bone`] and [`place_shadow_by_state`]) need a
+//!   [`ResourceWorld`] besides the [`ShadowWorld`].
 
 use super::array::{Actor, ActorIndex};
 use super::deferred::{float_word, marker_word, word_float, word_marker};
 use super::floor::{floor_collision_flags, floor_placement, store_floor_hit};
 use super::kind::{ActorId, ActorInfo};
 use super::kind::{KindFlag, kind_has};
+use super::kit::skeleton::bone_position;
 use super::markers::{MarkerId, replace_prop_flag, set_target_class};
 use super::model::model_of;
 use super::model_draw::draw_offset;
@@ -77,16 +78,6 @@ impl<W> ShadowWorld for W where
 pub trait ShadowKindWorld: ShadowWorld + ResourceWorld {}
 
 impl<W> ShadowKindWorld for W where W: ShadowWorld + ResourceWorld {}
-
-/// The skeleton's bone position, as the shadow's bone placement asks for it
-/// (`kit::skeleton::bone_position`, F62 of the plan, owned by the part
-/// `fade_draw` of `presentation.md`, which is not on main yet; see the module's
-/// \[E\]). The original's `_subaddieskeleton_entrypoint_0`; the answer is `None`
-/// for an actor without such a bone.
-pub trait BonePositions {
-    /// The position of a bone of the actor's model in the world.
-    fn bone_position_of(&mut self, actor: ActorIndex, bone: i32) -> Option<Vec3>;
-}
 
 /// The actor id of the shadow kind.
 pub const ACTOR_ID: ActorId = ActorId(0x243);
@@ -579,15 +570,15 @@ pub fn spawn<W: ShadowWorld>(world: &mut W, owner: MarkerId, scale: f32, positio
 ///
 /// # Panics
 ///
-/// As [`place_shadow`].
+/// As [`place_shadow`] and [`bone_position`].
 #[doc(alias = "chbadshad_entrypoint_2")]
-pub fn place_shadow_at_bone<W: ShadowWorld + BonePositions>(
+pub fn place_shadow_at_bone<W: ShadowWorld + ResourceWorld>(
     world: &mut W,
     owner: ActorIndex,
     bone: i32,
     scale: f32,
 ) -> Option<Vec3> {
-    let mut position = world.bone_position_of(owner, bone)?;
+    let mut position = bone_position(world, owner, bone)?;
     place_shadow(world, owner, &position, scale);
     if let Some(link) = world.actors().get(owner).link {
         let shadow = world.actors().of_marker(world.markers(), link);
@@ -603,9 +594,9 @@ pub fn place_shadow_at_bone<W: ShadowWorld + BonePositions>(
 ///
 /// # Panics
 ///
-/// As [`place_shadow`].
+/// As [`place_shadow`] and [`bone_position`].
 #[doc(alias = "chbadshad_entrypoint_3")]
-pub fn place_shadow_by_state<W: ShadowWorld + BonePositions>(
+pub fn place_shadow_by_state<W: ShadowWorld + ResourceWorld>(
     world: &mut W,
     owner: ActorIndex,
     position: &Vec3,

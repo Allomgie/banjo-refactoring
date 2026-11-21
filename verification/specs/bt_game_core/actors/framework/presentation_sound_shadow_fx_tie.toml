@@ -89,8 +89,10 @@ type = "f32"
 range = [0.0166, 0.25]
 special = [0.016666668, 0.033333335, 0.25, 0.0]
 
-# The bone is -1 (no bone) or a bone number; the stun state's angles are 15-bit
-# fields and the phases 8.8 fixed point, whose conversion stays inside i32.
+# The bone is -1 (no bone): the bone's point (_subaddieskeleton_entrypoint_2, the
+# port's kit::skeleton::drawn_point since step bridge-B6 of wave 4a) is never
+# asked and has no stub here. The stun state's angles are 15-bit fields and the
+# phases 8.8 fixed point, whose conversion stays inside i32.
 [[function]]
 original = "subaddiefx_entrypoint_0"
 rust = "update_stun_fx"
@@ -102,7 +104,6 @@ inputs = [
 ]
 allow = ["func_80103EAC", "func_80103328", "func_8010A40C", "func_80103EF4", "func_800EE7F8", "func_800EEB9C", "func_800EE780", "func_8001395C", "func_800136D0", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800D8FF8", "func_800EEB40", "func_80104118", "subaddieaudioloop:subaddieaudioloop_entrypoint_7", "subaddieaudioquick:subaddieaudioquick_entrypoint_0"]
 stubs = [
-  { callee = "_subaddieskeleton_entrypoint_2", args = ["ptr", "i32", { out = "f32[3]", range = [0.0, 0.0] }], returns = "i32", value = "random_bool" },
   { callee = "func_800B5BE4", args = ["i32"], returns = "i32", value = "random" },
   { callee = "func_800BA3FC", args = ["i32", "i32"] },
   { callee = "func_800BABB8", args = ["i32", "f32[3]", "i32", "f32", "ptr"], returns = "i32" },

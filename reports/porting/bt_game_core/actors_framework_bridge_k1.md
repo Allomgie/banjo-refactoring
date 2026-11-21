@@ -933,3 +933,111 @@ Round 2 (`--only` the seven non-caught mutants above, the three `move-remove-dro
 reached in each adapter, `move-remove-other-prop`, `free-remove-other-prop` and `add-random-before-push`, which is
 equivalent for the reason in the job file) and its ticket, counts and source-hash line are in the worker's final answer (the
 report is part of the hashed tree, so it cannot name its own ticket).
+
+## bridge-B6 (wave 4a, worker w9): the switch of `update_shadow` and the two local traits `BonePositions` and `DrawnPoints`
+
+bridge-B6 ports no function. It switches the last bridge method of 4a that a port answers, `update_shadow`
+(`func_80103040`, `body::update_shadow`: `shadow_request`, then `place_shadow`), and replaces the two local stand-in
+traits of bridge-B3 by the ports they stood for: `shadow::BonePositions` (`bone_position_of`) by
+`kit::skeleton::bone_position` (`subaddieskeleton_entrypoint_0`) and `kit::stun_fx::DrawnPoints` (`drawn_point`) by
+`kit::skeleton::drawn_point` (`subaddieskeleton_entrypoint_2`).
+
+**Result in one line.** All three switched, no new hook (D-4a-12): the originals run for real and the worlds answer the
+existing world methods. `PendingFramework` is left with `update_bounce` alone (its original is not ported in 4a).
+
+### Methods
+
+| Item | Original, port | Switched | Call sites | Bounds |
+|---|---|---|---|---|
+| `update_shadow` | `func_80103040`, `body::update_shadow` | yes | `manager::update_actor` (the step's last call) | `update`, `update_actor` and `props::update_world_objects`: `ShadowWorld` added (that is `CollisionWorld` and `DeferredWorld`; the rest was there) |
+| `BonePositions::bone_position_of` | `subaddieskeleton_entrypoint_0`, `kit::skeleton::bone_position` | yes | `shadow::place_shadow_at_bone`, reached by `place_shadow_by_state` | both functions: `ResourceWorld` added (the trait is removed) |
+| `DrawnPoints::drawn_point` | `subaddieskeleton_entrypoint_2`, `kit::skeleton::drawn_point` | yes | `kit::stun_fx::update_stun_fx` | none: `drawn_point` needs `ActorWorld + EngineWorld`, which the function has; the trait is removed |
+
+Removed: `update_shadow` from `PendingFramework` (`world.rs`) and from every implementor (the unit-test worlds of
+`manager.rs`, `markers.rs`, `population.rs`; in `port_tests` the adapters `damage_targets`, `damage_targets_rest`,
+`rotation_flags_floor`, `props_core_a`, `props_core_b`, `props_overlays_b_world`, `search_links_kit`, `search_links_world`,
+`search_links_find`, `k1c2_resources`, `animation_world`, `navigation_world`, `presentation_draw`, `presentation_fade_world`
+(two worlds), `autospawn_snapshot_world`, `spawn_respawn`, `markers`, `presentation_sound_shadow_chain`): one line each, forced
+by the removed method. `props_core_a` (whose world calls `update_world_objects`) also got unreachable `CollisionWorld` and
+`DeferredWorld` impls: its update has no actor. The manager's unit-test world got a deferred queue and an unreachable
+`CollisionWorld`.
+
+### Specifications and adapters
+
+- `manager.toml` (`func_800FF62C`, `func_800A5CFC`): `func_80103040` from `stubs` to `allow`, with the shadow kind's chain
+  (`chbadshad:*`, new in `overlays`) and the callees the chain's specification allows (14 names); stubs for the map's ray
+  (`func_800C6A7C`), the last hit's triangle and colours (`func_800AAD28`, `func_800AAAE0`) and the queue's push
+  (`_chbaddiesetup_entrypoint_5`); `traps = "float_to_int"` and `b10` (reason in the file: the cast's hit point and normal are the
+  map's coordinates; DEVIATIONS 5, as in the chain's entries); new layouts `Hit`, `PathPool`, `PathCell`, the descriptors'
+  `shadow_scale`; new state words `frame_counter` (`D_800459C8`) and `path_pool` (`D_80136EC0`, read by the real
+  `func_80105494`). The `special = [0.0]` of the ray's inout was dropped: it made all casts of a case hit the same point.
+- `presentation_sound_shadow_chain.toml` (`place_shadow_at_bone`, `place_shadow_by_state`): `_subaddieskeleton_entrypoint_0`
+  from `stubs` to the real overlay function (`subaddieskeleton:*`), with the skeleton specification's callees and stubs
+  (handle table, asset cache, skeleton section, pose bone, bind-pose joint) and its domain: the owner's resources acquired
+  (territory bit 3) and hits set up (behaviour bit 31), a model id 2 to 500 and a handle of bone matrices 0 to 8.
+- `presentation_sound_shadow_fx.toml` (`update_stun_fx`): `_subaddieskeleton_entrypoint_2` from `stubs` to real; the actor array
+  holds a copy of the input actor, the marker has a point buffer or not, the shared buffer is a state block, the kind
+  `kind_a.info` has the shared-points flag in half of the cases. `presentation_sound_shadow_fx_tie.toml`: its bone is -1, so the
+  call is never made; the unreached stub was removed.
+- Adapter `actors_framework_manager.rs`: `frame_counter`, `DeferredWorld` (the port's queue; its pushes are logged as the
+  original's calls of the stub, before the next up-call: the world's `logging()` flushes them, also in the macro
+  `components_world!`), `CollisionWorld::segment_hit` (the stub), `last_hit_vertices` and `last_hit_colours` (the stubs; the colours
+  go to the owner's floor record), the descriptor's `shadow_scale`. The adapter finds two actors it is not told: the owner of a
+  cast (by its position, its blob-shadow bit and the shadow's collision filter, which is the cast's mask) and the actor of an
+  environment-zone query (by position, zone and the backward walk); see \[A\]3. The update writes its state back also after a stop.
+  The packed normal of a floor record lies over its free-list link in the original: the bytes of every actor's record are patched
+  behind the pool's store.
+- Test `actors_framework_manager.rs`: `give_shadows`; the update entries run five times the cases (2000; the placement has many
+  paths); the sine table and the arcsine index are installed (the shadow's tilt).
+- Adapter `presentation_sound_shadow` (`LoopWorld`): `ResourceWorld` for the bone placements (`ModelWorld`, `ModelRenderWorld`,
+  `AnimationWorld`, `MeshFxWorld`, `PhysicsWorld`: the stubs as the adapter of `presentation_draw` answers them; the draw adapter's
+  macros are reused) and the point buffers for the stun effect (`EngineWorld::model_points`). The stun effect's case is a manual
+  one (`populate_fx`). `BonePositions` and `DrawnPoints` impls and the chain's bone stub out-values are gone: the real function
+  writes its out-parameter only for a bone it found.
+- `framework_stubs.rs` (shared): the macro `unreached_last_hit_methods!` split off `unreached_spatial_world_but_props_with_id_or_prop_ranges!`
+  (no change of behaviour). `k1bb_pools.rs`: `components_world!` goes through `logging()`.
+
+### Oracle results (0 mismatches everywhere)
+manager (update entries 2000 cases each, the other entries 400; a one-off run of 12000 cases per update entry also had 0 mismatches), where the
+shadow's stubs are called: queue push 680 and 716, ray 139 and 156, store of the floor record 48 and 39 per 2000 cases;
+`presentation_sound_shadow`: `place_shadow_at_bone` 400, `place_shadow_by_state` 400, `update_stun_fx` 400 + 400 (tie), all
+0 mismatches. The three oracles with the other entries of their files and the whole suite are green (`gate_full.sh 9 --no-stamp`).
+Runs until green: manager about 12 (the stub's order, the arcsine table, the floor pool's link bytes, the float trap, two
+ambiguities of the adapter, below), `place_shadow_at_bone` 1, stun effect 4 (the layout's pointer fields).
+
+### Assumptions \[A\] and limits
+1. \[A\] The manager's update cases leave out what no game actor has, as the report of bridge-B4-b: a scale outside 0 to 4, a
+   path-follower index beyond the pool of nine, an actor that links to itself, the stay-put territory bit, an actor with a fade that
+   an owner links to (the shadow's first two local words are integers that the timed fade would read as floats: subnormal, flushed
+   by the console and kept by the port, DEVIATIONS 5), and the B-10 values (the cast's inputs). The deep paths of the placement are
+   compared in `presentation_sound_shadow_chain.toml`.
+2. \[A\] The cast's check that the owner's prop is not solid is the adapter's (the ray is a stub), as in the chain's adapter.
+3. \[A\] The adapter's identification of the owner of a cast and of the actor of a zone query could be wrong for actors that share a
+   position and every other property it uses; 12000 cases per entry show no such case.
+4. The bone placements' and the stun effect's deep paths (the pose, the joints, the point buffers' contents) are compared in
+   `presentation_draw_skeleton.toml`; here the call site: the call, its arguments, its order and its use.
+5. The fx tie specification never asks for a bone's point (its bone is -1).
+6. \[A\] The chain's test draws the floor records' packed normals with components of at most 73/127 (it drew any byte): a normal longer
+   than 1 makes the shadow's tilt read past the arcsine table in the original (the port stops), which the random stream of the
+   changed test reached once in `spawn_deferred`; no game's floor has such a normal.
+
+### Deviations from the plan
+- **INTERFACE §17, bridge rows `update_shadow`, `BonePositions`, `DrawnPoints`:** switched, as planned. None in the port.
+
+### C lookups
+`func_8080028C_chbadshad` (plan unclear): the owner's follower test calls `func_80105494`, a pool lookup (the port reads the
+activity word's index); the manager's old stub for it would have answered an object for any owner, so the update entries run it
+for real with the pool of the followers. `subaddieskeleton_entrypoint_2` and `fx.c`'s call (survivor): the call is made only
+for a bone other than -1.
+
+### Glitch candidates, narrowed domains, deferred entries closed
+None in the port. Fragments: none needed (no new module, type, deferred entry or finding, no new `pub mod`).
+
+### Mutation check
+Round 1, job `w9-0001` (`workers/w9/mut/w9-0001/result.md`): 19 mutants of the three call sites (the shadow's call removed,
+doubled, made conditional on the blob bit, on the zones and on the activity, moved before the marker's sync, the floor tint,
+the animation and the kind's update; the bone's call removed and its bone, its result and its place changed; the stun effect's
+point removed, its bone changed, replaced by 0, and asked for the bone -1): caught 18, survived 1. The survivor `fx-point-for-no-bone`
+(`real_bone` replaced by the plain `Option`) is equivalent in the oracle: the adapter turns the original's -1 into `None` before the call;
+`Some(-1)` is the unit test's (`the_original_s_minus_one_is_no_bone`). Round 2 reruns all 19 with that mutant marked
+`expect = "equivalent"`; its ticket and the source-hash line are in the worker's final answer.
