@@ -438,6 +438,14 @@ pub trait MeshFxWorld: Sized {
     /// `_idbounce_entrypoint_6`, `_7`.
     fn mesh_bounce_before_actors(&mut self);
     fn mesh_bounce_after_actors(&mut self);
+
+    /// Whether the map has mesh effects (`D_80127EF8`: state, not a call;
+    /// `g1/manager.md` F11, D-4b-5).
+    fn has_map_mesh_effects(&self) -> bool;
+
+    /// A frame of the map's mesh effects (`_idworld_entrypoint_5`;
+    /// `g1/manager.md` F11, D-4b-5).
+    fn update_map_mesh_effects(&mut self);
 }
 
 // =============================================================== the actor's fields

@@ -432,6 +432,19 @@ mod tests {
         fn in_multiplayer(&mut self) -> bool {
             unreachable!("the entrance lookup asks no multiplayer state")
         }
+
+        #[allow(unused_variables)]
+        fn set_game_mode(&mut self, mode: i16, fade_in: i32) {
+            unreachable!("SessionWorld::set_game_mode is not called by this test world")
+        }
+        #[allow(unused_variables)]
+        fn free_game(&mut self) {
+            unreachable!("SessionWorld::free_game is not called by this test world")
+        }
+        #[allow(unused_variables)]
+        fn init_game(&mut self, with_fixups: bool) {
+            unreachable!("SessionWorld::init_game is not called by this test world")
+        }
     }
 
     fn point(map: u16, entrance: i16) -> ReturnPoint {

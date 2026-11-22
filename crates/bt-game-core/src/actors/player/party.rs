@@ -33,4 +33,8 @@ pub trait PartyWorld {
     /// The entrance of a parked member (`func_800F8A80`; 4c's
     /// `parked_entrance`).
     fn parked_entrance(&mut self, who: i32) -> u8;
+
+    /// A frame of the players (`func_800F84FC`; added by `g1/manager.md`
+    /// F11, D-4b-5).
+    fn update_players(&mut self);
 }

@@ -83,6 +83,35 @@ macro_rules! unreached_engine_world {
             ))
         }
         unreached_engine_input!($who);
+
+        #[allow(unused_variables)]
+        fn frame_throttle_mut(&mut self) -> &mut bt_core::time::FrameThrottle {
+            unreachable!(concat!(
+                "EngineWorld::frame_throttle_mut is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn frame_pacing_mut(&mut self) -> &mut bt_core::time::FramePacing {
+            unreachable!(concat!(
+                "EngineWorld::frame_pacing_mut is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn age_pose_buffers(&mut self) {
+            unreachable!(concat!(
+                "EngineWorld::age_pose_buffers is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn release_pose_buffers(&mut self) {
+            unreachable!(concat!(
+                "EngineWorld::release_pose_buffers is not called by ",
+                $who
+            ))
+        }
     };
 }
 
@@ -2087,6 +2116,28 @@ macro_rules! unreached_model_render_world {
                     $who
                 ))
             }
+
+            #[allow(unused_variables)]
+            fn reset_animated_textures(&mut self) {
+                unreachable!(concat!(
+                    "ModelRenderWorld::reset_animated_textures is not called by ",
+                    $who
+                ))
+            }
+            #[allow(unused_variables)]
+            fn advance_animated_textures(&mut self) {
+                unreachable!(concat!(
+                    "ModelRenderWorld::advance_animated_textures is not called by ",
+                    $who
+                ))
+            }
+            #[allow(unused_variables)]
+            fn release_pending_vertex_instances(&mut self) {
+                unreachable!(concat!(
+                    "ModelRenderWorld::release_pending_vertex_instances is not called by ",
+                    $who
+                ))
+            }
         }
     };
 }
@@ -3764,6 +3815,21 @@ macro_rules! k0d_mesh_fx_world_stubs {
         fn mesh_bounce_after_actors(&mut self) {
             unreachable!(concat!(
                 "MeshFxWorld::mesh_bounce_after_actors is not called by ",
+                $who
+            ))
+        }
+
+        #[allow(unused_variables)]
+        fn has_map_mesh_effects(&self) -> bool {
+            unreachable!(concat!(
+                "MeshFxWorld::has_map_mesh_effects is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn update_map_mesh_effects(&mut self) {
+            unreachable!(concat!(
+                "MeshFxWorld::update_map_mesh_effects is not called by ",
                 $who
             ))
         }
@@ -5980,6 +6046,21 @@ macro_rules! k0d_cutscene_world_stubs {
         fn set_cutscene_return_map(&mut self, map: crate::world::manager::MapId) {
             unreachable!(concat!(
                 "CutsceneWorld::set_cutscene_return_map is not called by ",
+                $who
+            ))
+        }
+
+        #[allow(unused_variables)]
+        fn start_intro_sync(&mut self, map: crate::world::manager::MapId) {
+            unreachable!(concat!(
+                "CutsceneWorld::start_intro_sync is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn wait_for_intro_sync(&mut self) {
+            unreachable!(concat!(
+                "CutsceneWorld::wait_for_intro_sync is not called by ",
                 $who
             ))
         }

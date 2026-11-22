@@ -56,6 +56,7 @@ use super::respawn::RespawnRecords;
 use super::state::{BodyState, KitState};
 use crate::actors::player::PlayerSlot;
 use crate::subsystems::camera::CameraRef;
+use crate::world::manager::MapId;
 use bt_assets::anim::AnimationSettings;
 use bt_assets::model::Section;
 use bt_audio::sfx::{ListenerMode, SourceId};
@@ -64,7 +65,7 @@ use bt_core::math::matrix::Mat4;
 use bt_core::math::matrix_stack::MatrixStack;
 use bt_core::math::rng::Rng;
 use bt_core::math::vec3::{IntVec3, Vec3};
-use bt_core::time::{FrameCounter, FrameTime, TimedQueue};
+use bt_core::time::{FrameCounter, FramePacing, FrameThrottle, FrameTime, TimedQueue};
 use bt_input::controller::{InputState, Rumble};
 use bt_render::animation::pose_cache::PoseCache;
 use bt_render::animation::{AnimationEvaluator, PoseBuffers};
@@ -163,6 +164,30 @@ pub trait FrameworkWorld {
         other: Option<MarkerId>,
         slot: super::handlers::ContactSlot,
     );
+
+    /// A frame of the world's objects (`func_800E97C0`,
+    /// `props::update_world_objects`; `g1/manager.md` F11, D-4b-5). Owner: 4a
+    /// group 2.
+    fn update_world_objects(&mut self);
+
+    /// The end of a frame of the actor framework (`func_800FFBEC`,
+    /// `manager::finish_frame`; `g1/manager.md` F11, D-4b-5). Owner: stage F.
+    fn finish_frame(&mut self);
+
+    /// Spawns what the map's population holds back until the map is loaded
+    /// (`func_800A5C94`, `population::spawn_after_load`; `g1/manager.md` F20,
+    /// D-4b-5). Owner: 4a group 2.
+    fn spawn_after_load(&mut self);
+
+    /// Sets the population's switch for the spawn after a load
+    /// (`func_800A5CF0`, `Population::set_spawn_after_load`; `g1/manager.md`
+    /// F20, D-4b-5). Owner: 4a group 2.
+    fn set_spawn_after_load(&mut self, value: i32);
+
+    /// Frees the world's objects of the map that ends (`func_800E96E0`,
+    /// `props::reset_world_objects`; `g1/manager.md` F18, D-4b-5). Owner: 4a
+    /// group 2.
+    fn reset_world_objects(&mut self);
 }
 
 /// The framework's state: the original's globals of the actor framework.
@@ -311,6 +336,23 @@ pub trait EngineWorld {
     /// The rumble requests of the pads (`bt_input`), to change (`kit::joy`).
     /// Step R-D, `g3/damage_targets.md` §0.2.
     fn rumble_mut(&mut self) -> &mut Rumble;
+
+    /// The frame-count throttle (`bt_core::time`, `func_800C718C` advances
+    /// it; `g1/manager.md` F11, Q-4b1-3, D-4b-5).
+    fn frame_throttle_mut(&mut self) -> &mut FrameThrottle;
+
+    /// The frame pacing (`bt_core::time`, `func_80015178` sets its minimum;
+    /// `g1/manager.md` F31a, D-4b-5).
+    fn frame_pacing_mut(&mut self) -> &mut FramePacing;
+
+    /// Ages the pose buffers of the animation controllers by a frame
+    /// (`func_8008B850`, the pose cache's step; `g1/manager.md` F11, Q-4b1-3,
+    /// D-4b-5).
+    fn age_pose_buffers(&mut self);
+
+    /// Releases the pose buffers that no controller uses (`func_8008B768`,
+    /// the pose cache's step; `g1/manager.md` F19, Q-4b1-3, D-4b-5).
+    fn release_pose_buffers(&mut self);
 }
 
 /// An asset of the cache, as `bt_assets::cache` hands it out (the
@@ -433,6 +475,10 @@ pub trait ModelWorld {
         &self,
         model: AssetRef,
     ) -> crate::subsystems::collision::hit_volumes::ModelHitVolumes;
+
+    /// Empties the asset cache but for the resident assets (`func_800D6C64`;
+    /// `g1/manager.md` F19, D-4b-5).
+    fn evict_assets(&mut self);
 }
 
 /// A list of vertices a model is drawn or posed from: a buffer of an
@@ -956,6 +1002,19 @@ pub trait SoundWorld {
 
     /// Sets how a source is heard by the listener (`func_800C3418`).
     fn set_listener_mode(&mut self, source: Option<SourceId>, mode: ListenerMode);
+
+    /// Frees the sound channels that finished (`func_8010D7EC`;
+    /// `g1/manager.md` F11, D-4b-5). Owner: `bt_audio::sfx`.
+    fn free_finished_channels(&mut self);
+
+    /// Frees the sound sources that finished (`func_800C2AB8`;
+    /// `g1/manager.md` F19, D-4b-5). Owner: `bt_audio::sfx`.
+    fn free_finished_sources(&mut self);
+
+    /// Sets the sound effects' reverb: an offset and a scale
+    /// (`func_800C4308`; `g1/manager.md` F26 and F31c, D-4b-5). Owner:
+    /// `bt_audio::sfx`.
+    fn set_reverb_settings(&mut self, offset: f32, scale: f32);
 }
 
 /// Up-calls into `bt_render::particles` (R-lower, form 2; owner: group 1).
@@ -975,6 +1034,18 @@ pub trait ParticleWorld {
         scale: f32,
         script: ParticleScriptRef,
     ) -> EmitterId;
+
+    /// A frame of the weather's particles (`func_800B7E38`; `g1/manager.md`
+    /// F11, D-4b-5). Owner: `bt_render::particles`.
+    fn update_weather(&mut self);
+
+    /// A frame of the shared emitters (`func_800B592C`; `g1/manager.md` F11,
+    /// D-4b-5).
+    fn update_shared_emitters(&mut self);
+
+    /// A frame of the emitters (`func_800B50F0`; `g1/manager.md` F11,
+    /// D-4b-5).
+    fn update_emitters(&mut self);
 }
 
 /// Up-calls into `bt_render::gfx` (R-lower, form 2; owner: group 1).
@@ -1115,6 +1186,10 @@ pub trait SpriteWorld: Sized {
         rotation: &Vec3,
         scale: &Vec3,
     );
+
+    /// Advances the sprites' animations by a frame (`func_800E8A68`;
+    /// `g1/manager.md` F11, D-4b-5). Owner: `bt_render::sprite`.
+    fn advance_sprite_animations(&mut self);
 }
 
 /// Up-calls into `bt_render::lighting` (R-lower, form 2; owner: group 1). A
@@ -1122,6 +1197,18 @@ pub trait SpriteWorld: Sized {
 pub trait LightingWorld {
     /// The map's ambient colour (`func_800C87DC`).
     fn ambient_colour(&mut self) -> IntRgb;
+
+    /// Whether the lights have tweens running (`D_80127EF0`: state, not a
+    /// call; `g1/manager.md` F11, D-4b-5). Owner: `bt_render::lighting`.
+    fn has_light_tweens(&self) -> bool;
+
+    /// A frame of the lights' tweens (`_sulights_entrypoint_9`;
+    /// `g1/manager.md` F11, D-4b-5).
+    fn update_light_tweens(&mut self);
+
+    /// The end of the frame's lights (`func_800C8A08`; `g1/manager.md` F11,
+    /// D-4b-5).
+    fn end_light_frame(&mut self);
 }
 
 /// Up-calls into `bt_audio::music` (R-lower, form 2; the owner is 4b's group
@@ -1148,6 +1235,27 @@ pub trait MusicWorld {
     /// (`g1/transit.md` F14, F15, F17, D-4b-5). The original's callers pass
     /// the map as the `int` they hold.
     fn switch_level_theme(&mut self, new_map: i32);
+
+    /// A frame of the music (`func_800FB968`; `g1/manager.md` F19 and F20,
+    /// D-4b-5). Owner: `bt_audio::music`.
+    fn update_music(&mut self);
+
+    /// Turns the theme's volume control on or off (`func_800FF000`;
+    /// `g1/manager.md` F31a, D-4b-5).
+    fn set_theme_volume_enabled(&mut self, on: bool);
+
+    /// Sets the theme's volume scale (`func_800FF01C`; `g1/manager.md` F24,
+    /// D-4b-5).
+    fn set_theme_volume(&mut self, volume: f32);
+
+    /// Switches the music's default pair of tracks and sets its volume
+    /// (`func_800FC9B4`; `g1/manager.md` F26 and F31a, D-4b-5).
+    fn set_default_pair(&mut self, on: bool, value: f32);
+
+    /// Preloads the theme of the map that loads (`_cothemedll_entrypoint_0`;
+    /// the original is a K&R declaration, the map stays in its argument
+    /// register; `g1/manager.md` F8, D-4b-5).
+    fn preload_level_theme(&mut self, map: MapId);
 }
 
 /// Up-calls into `bt_render::model` (all of it but `points`): the draw
@@ -1403,4 +1511,28 @@ pub trait ModelRenderWorld: PoseBuffers + Sized {
         groups: MeshGroupsRef,
         mesh: i16,
     ) -> crate::world::mesh_fx::MeshBounds;
+
+    /// Resets the animated textures (`func_800DBB5C`, empty in the game;
+    /// `g1/manager.md` F8, D-4b-5). Owner: `bt_render::model`.
+    fn reset_animated_textures(&mut self);
+
+    /// Advances the animated textures by a frame (`func_800DBC68`;
+    /// `g1/manager.md` F11, D-4b-5).
+    fn advance_animated_textures(&mut self);
+
+    /// Releases the vertex instances whose release was left pending
+    /// (`func_80100C74`; `g1/manager.md` F11, D-4b-5).
+    fn release_pending_vertex_instances(&mut self);
+}
+
+/// Up-calls into the platform (`bt_platform`, R-lower, form 2): the two
+/// hardware steps of a map change. A new trait of `g1/manager.md` (F19, F20;
+/// D-4b-5).
+pub trait PlatformWorld {
+    /// Waits until the graphics task has finished (`func_8001A2B0`).
+    fn wait_for_graphics(&mut self);
+
+    /// Sets the platform's byte for a map that is loaded (`func_80015768`,
+    /// `D_80078F62`).
+    fn note_map_loaded(&mut self);
 }

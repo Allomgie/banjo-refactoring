@@ -1,0 +1,708 @@
+# Harness specification for bt_game_core::world::manager, the rest of the unit
+# `rest_manager` (plan g1/manager.md; docs/VERIFICATION.md section 4).
+#
+# core2/1EC3810.c, core2/1E80A70.c and core2/1EA0AA0.c of the decomp dd255b2:
+# 32 functions of the plan. The five hooks of the environment markers' table
+# (func_800C7230, func_800C725C, func_800C7290, func_800C72C0 with its twin
+# func_800C72EC, func_800C72E4, func_800C7310) and the scale func_800C71B0 take
+# an entry of the table by its address; they only read and write the entry's
+# found word, so the cases give them an entry of their own (an object), and
+# func_800C73A4, func_800C7494 and func_800C7500 call them through the table's
+# pointers, which the table block of the case holds, and compare the port's
+# `environment_hooks` assignment with it.
+#
+# State. D_80132DC0 is the world's block (seven fields, 0x10 bytes), D_80127630
+# the game's block (0x20 bytes, the warp request at +0x10), D_8012762C the
+# level. D_8011A8A0 is the environment markers' table as one block: the node
+# ids (initialised data of the build, ROM content: drawn here, the port
+# reads them from its state), the node each entry found (NULL or a node
+# object of the case: +0x06 is the halfword whose nine top bits are the node's
+# value) and the three hooks of each entry (function pointers, which the table
+# of the build holds as code addresses: the cases hold the functions the build's
+# table names, an entry without a hook has NULL). D_8011A904 and D_8012AAF0 are
+# bytes; D_80127EF0 and D_80127EF8 (other modules' "exists" words) are read as
+# non-zero tests. D_8012AAE0 and D_8007913C are the frame throttle's counter
+# and the frame pacing's minimum (func_800C718C and func_80015178 run for real).
+#
+# Callees. Every function of this unit that another function of the unit
+# calls runs for real (`allow`); the calls into other modules are stubs
+# (R-reach, INTERFACE 5.1), whose log is compared. The original's calls
+# that the port does not make (the defragmentation and the heap's ageing,
+# D-20: func_800FFBE4, func_800BFCC4, func_8001B50C, func_800ABA9C,
+# func_80100534, func_800D154C, func_801101C0, func_80081724 and the tidy
+# func_800A71E0, of which the port keeps the first call) are stubs too: the
+# adapter logs them at the places where the original makes them, so the
+# comparison holds the order of what the port does make against them
+# \[A\] (it does not check that the port leaves them out).
+#
+# The maps of the warp request are halfwords that the original sign-extends
+# and the port zero-extends: the generated maps stay below 0x8000, as the
+# maps of the game do. The level the map table answers is a byte; the stub
+# answers 0 or 1 and the level word is 0 or 1 in most cases, so that equal and
+# different answers both occur.
+
+module = "bt_game_core::world::manager"
+tu = "core2/1EC3810.c, core2/1E80A70.c, core2/1EA0AA0.c"
+# Every function reads or writes the blocks above and calls stubs: snapshot
+# (R-6.5), confirmed (no function is pure; none draws).
+verification = "snapshot"
+callees = "function"
+cases = 600
+
+# ---- layouts ----
+
+# The record of the map table that the world's block points to (a stand-in
+# object: the table is ROM content).
+[[layout]]
+name = "MapRecord"
+size = 0x10
+fields = []
+
+# D_80132DC0: state, map, record, entrance, update switch, draw switch, previous map.
+[[layout]]
+name = "WorldBlock"
+size = 0x10
+fields = [
+  { offset = 0x0, type = "i16", name = "state", range = [0.0, 4.0], special = [0, 1, 2, 3, 4, -1] },
+  { offset = 0x2, type = "u16", name = "map", range = [0.0, 65535.0], special = [0, 1, 0x7FFF, 0x8000, 0xFFFF] },
+  { offset = 0x4, type = "ptr", name = "record", points_to = "MapRecord", nullable = true },
+  { offset = 0x8, type = "i16", name = "entrance", range = "any", special = [0, 1, -1, 0x7FFF, -32768] },
+  { offset = 0xA, type = "i16", name = "update", range = "any", special = [0, 1, -1, 2, 0x7FFF, -32768] },
+  { offset = 0xC, type = "i16", name = "draw", range = "any", special = [0, 1, -1, 2, 0x7FFF, -32768] },
+  { offset = 0xE, type = "u16", name = "previous", range = [0.0, 65535.0], special = [0, 1, 0x7FFF, 0x8000, 0xFFFF] },
+]
+
+# D_80127630: the game's block. +0x10 to +0x18 is the warp request.
+[[layout]]
+name = "GameBlock"
+size = 0x20
+fields = [
+  { offset = 0x0, type = "i16", name = "carried_over", range = "any", special = [0, 1, -1, 0x7FFF, -32768] },
+  { offset = 0x2, type = "i16", name = "mode", range = [0.0, 6.0], special = [2, 3, 4, 5] },
+  { offset = 0x4, type = "i16", name = "unknown_04", range = "any" },
+  { offset = 0x6, type = "i16", name = "keep_level", range = "any", special = [0, 1] },
+  { offset = 0x8, type = "u8[8]", name = "unknown_08", range = [0.0, 255.0] },
+  { offset = 0x10, type = "i16", name = "warp_map", range = [0.0, 32767.0], special = [0, 1, 0x7FFF] },
+  { offset = 0x12, type = "u8", name = "warp_kind", range = [0.0, 255.0], special = [0, 1, 2, 3] },
+  { offset = 0x13, type = "u8", name = "warp_entrance", range = [0.0, 255.0], special = [0, 1, 255] },
+  { offset = 0x14, type = "u8", name = "warp_transition", range = [0.0, 255.0], special = [0, 1, 2, 255] },
+  { offset = 0x15, type = "u8", name = "warp_reload_level", range = [0.0, 255.0], special = [0, 1, 255] },
+  { offset = 0x16, type = "u8", name = "warp_reset_game", range = [0.0, 255.0], special = [0, 1, 255] },
+  { offset = 0x17, type = "u8", name = "warp_transition_entry", range = [0.0, 255.0] },
+  { offset = 0x18, type = "u8", name = "warp_reload_level_next", range = [0.0, 255.0] },
+  { offset = 0x19, type = "u8", name = "unknown_19", range = [0.0, 255.0] },
+  { offset = 0x1A, type = "u8", name = "queued_mode", range = [0.0, 255.0] },
+  { offset = 0x1B, type = "u8", name = "queued_mode_fade_in", range = [0.0, 255.0] },
+  { offset = 0x1C, type = "u8", name = "mode_after_load", range = [0.0, 255.0], special = [0, 2, 255] },
+  { offset = 0x1D, type = "u8[3]", name = "unknown_1d", range = [0.0, 255.0] },
+]
+
+# D_8011A8A0: the environment markers' table, five entries of 0x14 bytes: the
+# node id, the node the entry found, and the hooks for the map's load, for each
+# frame and for the map's end. The ids are initialised data of the build (ROM
+# content): the cases draw them. The hooks are the functions the build's table
+# names; an entry without a hook has 0 there (the words of a layout that no field
+# names are random in the generated cases, so every word the original reads is
+# declared). The node is a pointer to a node object or NULL.
+[[layout]]
+name = "MarkerTable"
+size = 0x64
+fields = [
+  { offset = 0x0, type = "i16", name = "id0", range = "any", special = [0, 1, 0x7B, 0x7F, -1] },
+  { offset = 0x4, type = "ptr", name = "node0", points_to = "MapNode", nullable = true },
+  { offset = 0x8, type = "fn", name = "load0", one_of = ["func_800C72C0"] },
+  { offset = 0xc, type = "fn", name = "frame0", one_of = ["func_800C72E4"] },
+  { offset = 0x10, type = "u32", name = "leave0", range = [0.0, 0.0] },
+  { offset = 0x14, type = "i16", name = "id1", range = "any", special = [0, 1, 0x7B, 0x7F, -1] },
+  { offset = 0x18, type = "ptr", name = "node1", points_to = "MapNode", nullable = true },
+  { offset = 0x1c, type = "fn", name = "load1", one_of = ["func_800C72EC"] },
+  { offset = 0x20, type = "fn", name = "frame1", one_of = ["func_800C7310"] },
+  { offset = 0x24, type = "u32", name = "leave1", range = [0.0, 0.0] },
+  { offset = 0x28, type = "i16", name = "id2", range = "any", special = [0, 1, 0x7B, 0x7F, -1] },
+  { offset = 0x2c, type = "ptr", name = "node2", points_to = "MapNode", nullable = true },
+  { offset = 0x30, type = "fn", name = "load2", one_of = ["func_800C7290"] },
+  { offset = 0x34, type = "u32", name = "frame2", range = [0.0, 0.0] },
+  { offset = 0x38, type = "u32", name = "leave2", range = [0.0, 0.0] },
+  { offset = 0x3c, type = "i16", name = "id3", range = "any", special = [0, 1, 0x7B, 0x7F, -1] },
+  { offset = 0x40, type = "ptr", name = "node3", points_to = "MapNode", nullable = true },
+  { offset = 0x44, type = "fn", name = "load3", one_of = ["func_800C7230"] },
+  { offset = 0x48, type = "u32", name = "frame3", range = [0.0, 0.0] },
+  { offset = 0x4c, type = "u32", name = "leave3", range = [0.0, 0.0] },
+  { offset = 0x50, type = "i16", name = "id4", range = "any", special = [0, 1, 0x7B, 0x7F, -1] },
+  { offset = 0x54, type = "ptr", name = "node4", points_to = "MapNode", nullable = true },
+  { offset = 0x58, type = "fn", name = "load4", one_of = ["func_800C725C"] },
+  { offset = 0x5c, type = "u32", name = "frame4", range = [0.0, 0.0] },
+  { offset = 0x60, type = "u32", name = "leave4", range = [0.0, 0.0] },
+]
+
+# A node prop (0x14 bytes); the nine top bits of the halfword at +0x06 are its
+# value, 0 to 100 in the maps. The specials are 49, 50 and 51 (the default for
+# exactly 50) and the ends.
+[[layout]]
+name = "MapNode"
+size = 0x14
+fields = [
+  { offset = 0x6, type = "u16", name = "shape", range = [0.0, 65535.0], special = [0, 6272, 6399, 6400, 6527, 6528, 12800, 12928, 65535] },
+]
+
+# One entry of the environment table as the hooks get it (a pointer to the
+# entry): the node the entry found at +0x04. The hooks of the table are called
+# through the table in the entries of the markers' functions; here they are
+# called with an entry of the case (the hooks read and write nothing else of
+# the table). `MarkerEntry` may have found nothing (the forget and the soft
+# reset hooks do not read the node); `MarkerEntryFound` has a node (the hooks that
+# read its value would read through NULL).
+[[layout]]
+name = "MarkerEntry"
+size = 0x14
+fields = [
+  { offset = 0x4, type = "ptr", name = "node", points_to = "MapNode", nullable = true },
+]
+
+[[layout]]
+name = "MarkerEntryFound"
+size = 0x14
+fields = [
+  { offset = 0x4, type = "ptr", name = "node", points_to = "MapNode" },
+]
+
+# ---- state ----
+
+[[state]]
+name = "world_block"
+global = "D_80132DC0"
+layout = "WorldBlock"
+
+[[state]]
+name = "level"
+global = "D_8012762C"
+type = "u8"
+range = [0.0, 1.0]
+special = [0, 1, 2, 255]
+
+[[state]]
+name = "game_block"
+global = "D_80127630"
+layout = "GameBlock"
+
+[[state]]
+name = "markers"
+global = "D_8011A8A0"
+layout = "MarkerTable"
+
+[[state]]
+name = "forget_armed"
+global = "D_8011A904"
+type = "u8"
+range = [0.0, 1.0]
+special = [0, 1, 2, 255]
+
+[[state]]
+name = "frame_hooks_enabled"
+global = "D_8012AAF0"
+type = "u8"
+range = [0.0, 1.0]
+special = [0, 1, 2, 255]
+
+[[state]]
+name = "has_light_tweens"
+global = "D_80127EF0"
+type = "u32"
+range = [0.0, 1.0]
+special = [0, 1, 0xFFFFFFFF]
+
+[[state]]
+name = "has_map_mesh_effects"
+global = "D_80127EF8"
+type = "u32"
+range = [0.0, 1.0]
+special = [0, 1, 0xFFFFFFFF]
+
+[[state]]
+name = "throttle_frame"
+global = "D_8012AAE0"
+type = "i32"
+range = [0.0, 30.0]
+special = [-1, 2147483647, -2147483648, 2147483642]
+
+[[state]]
+name = "min_retraces"
+global = "D_8007913C"
+type = "i32"
+special = [0, 1, 2, 3, 4]
+
+# ---- functions ----
+
+# ---- core2/1EC3810.c: the world's block ----
+
+[[function]]
+original = "func_800EA05C"
+rust = "WorldManager::current_map"
+returns = "u16"
+
+[[function]]
+original = "func_800EA068"
+rust = "map_has"
+returns = "i32"
+inputs = [
+  { name = "options", type = "u32", range = "any", special = [0, 1, 0x20, 0x40, 0x80, 0x200, 0x400, 0x800, 0x4000, 0xFFFFFFFF] },
+]
+stubs = [
+  { callee = "_gcsectionDll_entrypoint_3", args = ["ptr", "u32"], returns = "i32", value = "random_bool" },
+]
+notes = "The original has no return: the callee's result is the function's (D). The record is the world block's pointer, logged as a reference."
+
+[[function]]
+original = "func_800EA090"
+rust = "WorldManager::map_entrance"
+returns = "i32"
+notes = "The halfword, sign-extended."
+
+[[function]]
+original = "func_800EA09C"
+rust = "WorldManager::world_state"
+returns = "i32"
+notes = "The halfword, sign-extended."
+
+[[function]]
+original = "func_800EA0A8"
+rust = "free_world"
+stubs = [
+  { callee = "_gsworldDll_entrypoint_1", args = ["ptr"] },
+]
+
+[[function]]
+original = "func_800EA0CC"
+rust = "init_world"
+inputs = [
+  { name = "map", type = "u16", range = [0.0, 65535.0], special = [0, 1, 0x7FFF, 0x8000, 0xFFFF] },
+  { name = "entrance", type = "i32", range = "any", special = [0, 1, -1, 2147483647, -2147483648] },
+  { name = "setup_mode", type = "i32", range = "any", special = [0, 1, -1, 2147483647, -2147483648] },
+]
+stubs = [
+  { callee = "_cothemedll_entrypoint_0", args = ["i32"] },
+  { callee = "func_800DBB5C" },
+  { callee = "func_800BF8BC", args = ["i32"] },
+  { callee = "func_800C0064", args = ["i32"] },
+  { callee = "_gsworldDll_entrypoint_2", args = ["ptr", "i32", "i32", "i32"] },
+]
+notes = "K&R: the map stays in its argument register for _cothemedll_entrypoint_0, which the stub logs as its argument."
+
+[[function]]
+original = "func_800EA124"
+rust = "check_world"
+stubs = [
+  { callee = "_gsworldDll_entrypoint_4", args = ["ptr"] },
+]
+notes = "The original hands the block to the lifecycle's stripped assertion, which does nothing; the port does nothing, and the adapter logs the call the original makes (A)."
+
+[[function]]
+original = "func_800EA148"
+rust = "set_world_state"
+inputs = [
+  { name = "state", type = "i16", range = "any", special = [1, 2, 3, 0, -1, 32767, -32768] },
+]
+stubs = [
+  { callee = "_gsworldDll_entrypoint_3", args = ["ptr", "i32"] },
+]
+notes = "The state is narrowed to the halfword (Q-4b1-6): the callers pass 2 and 3."
+
+[[function]]
+original = "func_800EA170"
+rust = "update_world"
+returns = "i32"
+allow = ["func_800C718C", "func_800EA09C", "func_800C7494", "func_800C7230", "func_800C725C", "func_800C7290", "func_800C72C0", "func_800C72E4", "func_800C72EC", "func_800C7310", "func_800C71B0", "func_800F10B4"]
+stubs = [
+  { callee = "func_800D8744" },
+  { callee = "func_800FA2C0" },
+  { callee = "func_800A8184", returns = "i16", value = "random_bool" },
+  { callee = "func_800B7E38" },
+  { callee = "func_800FFBE4" },
+  { callee = "func_800EE718" },
+  { callee = "_idworld_entrypoint_5" },
+  { callee = "func_800E97C0" },
+  { callee = "func_8010D7EC" },
+  { callee = "func_800EE748" },
+  { callee = "func_800F84FC" },
+  { callee = "func_800BF710" },
+  { callee = "func_800B592C" },
+  { callee = "func_8008B850" },
+  { callee = "func_800E1804" },
+  { callee = "func_800A8E9C" },
+  { callee = "func_800CF264" },
+  { callee = "func_800CE628" },
+  { callee = "func_800D2574" },
+  { callee = "func_800A1450" },
+  { callee = "func_800DAE9C" },
+  { callee = "func_800C57F0" },
+  { callee = "_sulights_entrypoint_9" },
+  { callee = "func_800BFCC4", args = ["i32"] },
+  { callee = "func_8001B50C" },
+  { callee = "func_800D6E54", args = ["i32"] },
+  { callee = "func_800ABA9C" },
+  { callee = "func_800BFF70" },
+  { callee = "func_800B50F0" },
+  { callee = "func_800DBC68" },
+  { callee = "func_800E8A68" },
+  { callee = "func_800D5270" },
+  { callee = "func_800C0438" },
+  { callee = "func_800FFD10", args = ["i32"] },
+  { callee = "func_80100534" },
+  { callee = "func_80100C74" },
+  { callee = "func_800FFBEC" },
+  { callee = "func_800BF7E0" },
+  { callee = "func_800C8A08" },
+  { callee = "func_800D154C" },
+  { callee = "_gcgoto_entrypoint_8", args = ["i32", "i32"] },
+]
+notes = "The game's mode is not paused (the stub answers 0 or 1)."
+
+[[function]]
+original = "func_800EA170"
+rust = "update_world (paused)"
+returns = "i32"
+allow = ["func_800C718C", "func_800EA09C", "func_800C7494", "func_800C7230", "func_800C725C", "func_800C7290", "func_800C72C0", "func_800C72E4", "func_800C72EC", "func_800C7310", "func_800C71B0", "func_800F10B4"]
+stubs = [
+  { callee = "func_800D8744" },
+  { callee = "func_800FA2C0" },
+  { callee = "func_800A8184", returns = "i16", value = 4 },
+  { callee = "func_800B7E38" },
+  { callee = "func_800FFBE4" },
+  { callee = "func_800EE718" },
+  { callee = "_idworld_entrypoint_5" },
+  { callee = "func_800E97C0" },
+  { callee = "func_8010D7EC" },
+  { callee = "func_800EE748" },
+  { callee = "func_800F84FC" },
+  { callee = "func_800BF710" },
+  { callee = "func_800B592C" },
+  { callee = "func_8008B850" },
+  { callee = "func_800E1804" },
+  { callee = "func_800A8E9C" },
+  { callee = "func_800CF264" },
+  { callee = "func_800CE628" },
+  { callee = "func_800D2574" },
+  { callee = "func_800A1450" },
+  { callee = "func_800DAE9C" },
+  { callee = "func_800C57F0" },
+  { callee = "_sulights_entrypoint_9" },
+  { callee = "func_800BFCC4", args = ["i32"] },
+  { callee = "func_8001B50C" },
+  { callee = "func_800D6E54", args = ["i32"] },
+  { callee = "func_800ABA9C" },
+  { callee = "func_800BFF70" },
+  { callee = "func_800B50F0" },
+  { callee = "func_800DBC68" },
+  { callee = "func_800E8A68" },
+  { callee = "func_800D5270" },
+  { callee = "func_800C0438" },
+  { callee = "func_800FFD10", args = ["i32"] },
+  { callee = "func_80100534" },
+  { callee = "func_80100C74" },
+  { callee = "func_800FFBEC" },
+  { callee = "func_800BF7E0" },
+  { callee = "func_800C8A08" },
+  { callee = "func_800D154C" },
+  { callee = "_gcgoto_entrypoint_8", args = ["i32", "i32"] },
+]
+notes = "The game's mode is 4 (paused): no weather."
+
+[[function]]
+original = "func_800EA334"
+rust = "WorldManager::set_update_enabled"
+inputs = [
+  { name = "enabled", type = "i32", range = "any", special = [0, 1, -1, 0x10000, 0x10001, 0x7FFFFFFF, -2147483648] },
+]
+notes = "Stores the low halfword."
+
+[[function]]
+original = "func_800EA340"
+rust = "WorldManager::update_enabled"
+returns = "i32"
+notes = "The halfword, sign-extended."
+
+[[function]]
+original = "func_800EA34C"
+rust = "WorldManager::set_draw_enabled"
+inputs = [
+  { name = "enabled", type = "i32", range = "any", special = [0, 1, -1, 0x10000, 0x10001, 0x7FFFFFFF, -2147483648] },
+]
+notes = "Stores the low halfword."
+
+[[function]]
+original = "func_800EA358"
+rust = "WorldManager::draw_enabled"
+returns = "i32"
+notes = "The halfword, sign-extended."
+
+[[function]]
+original = "func_800EA364"
+rust = "WorldManager::previous_map"
+returns = "u16"
+
+# ---- core2/1E80A70.c: the map change ----
+
+[[function]]
+original = "func_800A718C"
+rust = "reset_default_view"
+stubs = [
+  { callee = "func_800E3BFC", args = ["f32", "f32", "f32"] },
+  { callee = "func_800E3C58", args = ["f32", "f32", "f32"] },
+  { callee = "func_800E3900", args = ["f32"] },
+  { callee = "func_800E3CE8" },
+]
+
+[[function]]
+original = "func_800A72A4"
+rust = "load_map"
+inputs = [
+  { name = "map", type = "u16", range = [0.0, 65535.0], special = [0, 1, 0x7FFF, 0x8000, 0xFFFF] },
+  { name = "entrance", type = "i32", range = "any", special = [0, 1, -1, 2147483647, -2147483648] },
+  { name = "reload_level", type = "i32", range = "any", special = [0, 1, -1, 256] },
+  { name = "reset_game", type = "i32", range = "any", special = [0, 1, -1, 256] },
+]
+allow = ["func_800EA0CC", "func_800A718C"]
+stubs = [
+  { callee = "_gcsectionDll_entrypoint_4", args = ["i32"], returns = "u8", value = "random_bool", per_call = 2 },
+  { callee = "func_800E96E0" },
+  { callee = "_gcsectionDll_entrypoint_1", args = ["i32"] },
+  { callee = "_gclevel_entrypoint_1" },
+  { callee = "_gcgame_entrypoint_1" },
+  { callee = "_gcgame_entrypoint_0", args = ["i32"] },
+  { callee = "_gclevel_entrypoint_0", args = ["i32", "i32"] },
+  { callee = "_gcsectionDll_entrypoint_0", args = ["i32"] },
+  { callee = "func_801101C0" },
+  { callee = "func_800A8D70", args = ["i32", "i32"] },
+  { callee = "func_80081724" },
+  { callee = "_cothemedll_entrypoint_0", args = ["i32"] },
+  { callee = "func_800DBB5C" },
+  { callee = "func_800BF8BC", args = ["i32"] },
+  { callee = "func_800C0064", args = ["i32"] },
+  { callee = "_gsworldDll_entrypoint_2", args = ["ptr", "i32", "i32", "i32"] },
+  { callee = "func_800E3BFC", args = ["f32", "f32", "f32"] },
+  { callee = "func_800E3C58", args = ["f32", "f32", "f32"] },
+  { callee = "func_800E3900", args = ["f32"] },
+  { callee = "func_800E3CE8" },
+]
+notes = "K&R: _gcsectionDll_entrypoint_4 is called with the map still in its argument register. The level word is 0 or 1, the stub answers 0 or 1: equal and different. _gcsectionDll_entrypoint_0 takes the entrance too, which the leaf does not read (P2-31): only its first argument is logged."
+
+[[function]]
+original = "func_800A7380"
+rust = "unload_map"
+inputs = [
+  { name = "flush", type = "i32", range = "any", special = [0, 1, -1, 256] },
+]
+allow = ["func_800EA0A8"]
+stubs = [
+  { callee = "_gsworldDll_entrypoint_1", args = ["ptr"] },
+  { callee = "func_800A8F68" },
+  { callee = "func_800C2AB8" },
+  { callee = "func_800FB968" },
+  { callee = "func_8001A2B0" },
+  { callee = "func_800D6C64" },
+  { callee = "func_800D58CC" },
+  { callee = "func_8008B768" },
+  { callee = "func_80081724" },
+  { callee = "func_800A71E0" },
+]
+notes = "With flush the tidy func_800A71E0 runs; the port keeps its first call (release_deferred_assets), which the adapter logs as func_800A71E0."
+
+[[function]]
+original = "func_800A76F4"
+rust = "change_map"
+inputs = [
+  { name = "mode", type = "i16", range = "any", special = [2, 3, 4, 5, 0, 1, -1, 255, 256, 32767, -32768] },
+]
+allow = ["func_800EA05C", "func_800A7380", "func_800EA0A8", "func_800A72A4", "func_800EA0CC", "func_800A718C"]
+stubs = [
+  { callee = "func_800FB968" },
+  { callee = "_glintrosyncDll_entrypoint_0", args = ["i32"] },
+  { callee = "func_8001A2B0" },
+  { callee = "func_800A759C", args = ["i32", "i32"] },
+  { callee = "func_800A5CF0", args = ["i32"] },
+  { callee = "func_800DA9E4", args = ["i32", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "_cosectionstor_entrypoint_3", args = ["i32"] },
+  { callee = "func_800A5C94" },
+  { callee = "_glintrosyncDll_entrypoint_1" },
+  { callee = "func_80015768" },
+  { callee = "_gcsectionDll_entrypoint_4", args = ["i32"], returns = "u8", value = "random_bool", per_call = 2 },
+  { callee = "func_800E96E0" },
+  { callee = "_gcsectionDll_entrypoint_1", args = ["i32"] },
+  { callee = "_gclevel_entrypoint_1" },
+  { callee = "_gcgame_entrypoint_1" },
+  { callee = "_gcgame_entrypoint_0", args = ["i32"] },
+  { callee = "_gclevel_entrypoint_0", args = ["i32", "i32"] },
+  { callee = "_gcsectionDll_entrypoint_0", args = ["i32"] },
+  { callee = "func_801101C0" },
+  { callee = "func_800A8D70", args = ["i32", "i32"] },
+  { callee = "func_80081724" },
+  { callee = "_cothemedll_entrypoint_0", args = ["i32"] },
+  { callee = "func_800DBB5C" },
+  { callee = "func_800BF8BC", args = ["i32"] },
+  { callee = "func_800C0064", args = ["i32"] },
+  { callee = "_gsworldDll_entrypoint_2", args = ["ptr", "i32", "i32", "i32"] },
+  { callee = "func_800E3BFC", args = ["f32", "f32", "f32"] },
+  { callee = "func_800E3C58", args = ["f32", "f32", "f32"] },
+  { callee = "func_800E3900", args = ["f32"] },
+  { callee = "func_800E3CE8" },
+  { callee = "_gsworldDll_entrypoint_1", args = ["ptr"] },
+  { callee = "func_800A8F68" },
+  { callee = "func_800C2AB8" },
+  { callee = "func_800D6C64" },
+  { callee = "func_800D58CC" },
+  { callee = "func_8008B768" },
+  { callee = "func_800A71E0" },
+]
+notes = "The warp request is taken out (five bytes cleared), the old map's state is stored unless a flag forbids it (the two flags' answers and the level of map 0 are drawn), then the unload and the load run for real."
+
+# ---- core2/1EA0AA0.c: the environment markers ----
+
+[[function]]
+original = "func_800C71B0"
+rust = "marker_scale"
+returns = "f32"
+inputs = [
+  { name = "marker", type = "MarkerEntryFound*" },
+  { name = "default_scale", type = "f32", range = [0.0, 1.0], special = [0.0, 0.2, 0.51, 1.0] },
+]
+allow = ["func_800F10B4"]
+notes = "The scale of the entry's node: its value 50 gives the default, others the remap from 50..100 to 0..1 clamped."
+
+[[function]]
+original = "func_800C7230"
+rust = "set_music_volume_from_marker"
+inputs = [
+  { name = "marker", type = "MarkerEntryFound*" },
+]
+allow = ["func_800C71B0", "func_800F10B4"]
+stubs = [
+  { callee = "func_800FF01C", args = ["f32"] },
+]
+
+[[function]]
+original = "func_800C725C"
+rust = "set_reverb_from_marker"
+inputs = [
+  { name = "marker", type = "MarkerEntryFound*" },
+]
+allow = ["func_800C71B0", "func_800F10B4"]
+stubs = [
+  { callee = "func_800C4308", args = ["f32", "f32"] },
+]
+
+[[function]]
+original = "func_800C7290"
+rust = "set_track_volume_from_marker"
+inputs = [
+  { name = "marker", type = "MarkerEntryFound*" },
+]
+allow = ["func_800C71B0", "func_800F10B4"]
+stubs = [
+  { callee = "func_800FC9B4", args = ["i32", "f32"] },
+]
+
+[[function]]
+original = "func_800C72C0"
+rust = "forget_marker_once"
+inputs = [
+  { name = "marker", type = "MarkerEntry*" },
+]
+notes = "While armed, disarms and clears the entry's node."
+
+[[function]]
+original = "func_800C72EC"
+rust = "forget_marker_once (twin)"
+inputs = [
+  { name = "marker", type = "MarkerEntry*" },
+]
+notes = "The same code as func_800C72C0."
+
+[[function]]
+original = "func_800C72E4"
+rust = "run_environment_hook (nothing)"
+inputs = [
+  { name = "marker", type = "MarkerEntry*" },
+]
+notes = "An empty function: the port's hook that does nothing."
+
+[[function]]
+original = "func_800C7310"
+rust = "soft_reset_from_marker"
+inputs = [
+  { name = "marker", type = "MarkerEntry*" },
+]
+stubs = [
+  { callee = "_gcgoto_entrypoint_8", args = ["i32", "i32"] },
+]
+
+[[function]]
+original = "func_800C7338"
+rust = "map_has_node"
+returns = "i32"
+inputs = [
+  { name = "node_id", type = "i32", range = "any", special = [0, 1, 0x7B, 0x7F, -1] },
+]
+stubs = [
+  { callee = "_gccubesearch_entrypoint_3", args = ["i32", { out = "f32[3]", range = [-1000.0, 1000.0] }], returns = "i32", value = "random_bool", per_call = 6 },
+]
+
+[[function]]
+original = "func_800C7364"
+rust = "vote_frame_divisor"
+inputs = [
+  { name = "node_id", type = "i32", range = "any", special = [0, 1, 0x7B, 0x7F, -1] },
+  { name = "divisor", type = "i32", range = "any", special = [0, 1, 2, 5, -1] },
+  { name = "chosen", type = "i32[1]", range = "any", special = [0, 1, 2, 5] },
+]
+allow = ["func_800C7338"]
+stubs = [
+  { callee = "_gccubesearch_entrypoint_3", args = ["i32", { out = "f32[3]", range = [-1000.0, 1000.0] }], returns = "i32", value = "random_bool", per_call = 6 },
+]
+notes = "Stores the divisor in the caller's variable when the map has the node and the variable is 0; the port returns the new value."
+
+[[function]]
+original = "func_800C73A4"
+rust = "load_environment_markers"
+allow = ["func_800C7230", "func_800C725C", "func_800C7290", "func_800C72C0", "func_800C72E4", "func_800C72EC", "func_800C7310", "func_800C71B0", "func_800F10B4", "func_800C7338", "func_800C7364", "func_80015178"]
+stubs = [
+  { callee = "func_800FF000", args = ["i32"] },
+  { callee = "func_800FC9B4", args = ["i32", "f32"] },
+  { callee = "_gccubesearch_entrypoint_14", args = ["i32", "ptr"], returns = "ptr", object = { type = "MapNode*", per_arg = 0, count = 8, keyed = true, nullable = true } },
+  { callee = "_gccubesearch_entrypoint_3", args = ["i32", { out = "f32[3]", range = [-1000.0, 1000.0] }], returns = "i32", value = "random_bool", per_call = 6 },
+  { callee = "func_800FF01C", args = ["f32"] },
+  { callee = "func_800C4308", args = ["f32", "f32"] },
+  { callee = "_gcgoto_entrypoint_8", args = ["i32", "i32"] },
+]
+notes = "The five entries are searched by their ids (ROM content), found or not; the hooks of the table run for real."
+
+[[function]]
+original = "func_800C7494"
+rust = "update_environment_markers"
+allow = ["func_800C7230", "func_800C725C", "func_800C7290", "func_800C72C0", "func_800C72E4", "func_800C72EC", "func_800C7310", "func_800C71B0", "func_800F10B4"]
+stubs = [
+  { callee = "_gcgoto_entrypoint_8", args = ["i32", "i32"] },
+  { callee = "func_800FF01C", args = ["f32"] },
+  { callee = "func_800C4308", args = ["f32", "f32"] },
+  { callee = "func_800FC9B4", args = ["i32", "f32"] },
+]
+
+[[function]]
+original = "func_800C7500"
+rust = "leave_environment_markers"
+allow = ["func_800C7230", "func_800C725C", "func_800C7290", "func_800C72C0", "func_800C72E4", "func_800C72EC", "func_800C7310", "func_800C71B0", "func_800F10B4"]
+stubs = [
+  { callee = "func_800C4308", args = ["f32", "f32"] },
+  { callee = "func_800FF01C", args = ["f32"] },
+  { callee = "func_800FC9B4", args = ["i32", "f32"] },
+  { callee = "_gcgoto_entrypoint_8", args = ["i32", "i32"] },
+]
+
+[[function]]
+original = "func_800C7574"
+rust = "EnvironmentMarkers::world_state_changed"
+inputs = [
+  { name = "previous", type = "i32", range = "any", special = [0, 1, 2, 3] },
+  { name = "next", type = "i16", range = "any", special = [0, 1, 2, 3, -1, 32767, -32768] },
+]
+notes = "The first argument is not used; the state is narrowed to the halfword the callers pass (the world's state)."

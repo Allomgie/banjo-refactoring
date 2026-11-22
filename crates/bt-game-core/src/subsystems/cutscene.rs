@@ -91,4 +91,13 @@ pub trait CutsceneWorld {
     fn suppress_theme_hold(&mut self, suppress: bool);
     /// `_glcutDll_entrypoint_10` (4d F4 `set_cutscene_return_map`; repeated here as the root calls it).
     fn set_cutscene_return_map(&mut self, map: MapId);
+
+    /// Starts the clock of a map's scripted timing
+    /// (`_glintrosyncDll_entrypoint_0`, the leaf `intro_sync`: its signature
+    /// takes the target map, P2-102; `g1/manager.md` F20, D-4b-5).
+    fn start_intro_sync(&mut self, map: MapId);
+
+    /// Waits until real time has caught up with the script
+    /// (`_glintrosyncDll_entrypoint_1`; `g1/manager.md` F20, D-4b-5).
+    fn wait_for_intro_sync(&mut self);
 }

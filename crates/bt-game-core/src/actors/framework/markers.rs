@@ -1428,6 +1428,11 @@ mod tests {
             self.log.push(format!("billboard_extent {sprite:?}"));
             self.extent
         }
+
+        #[allow(unused_variables)]
+        fn evict_assets(&mut self) {
+            unreachable!("ModelWorld::evict_assets is not called by this test world")
+        }
     }
 
     impl crate::actors::framework::world::GridWorld for GridWorld {

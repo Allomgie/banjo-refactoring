@@ -768,6 +768,23 @@ mod rest_tests {
             unreachable!("no point buffers")
         }
         unreached_engine_input!("the unit-test world of the animation rest");
+
+        #[allow(unused_variables)]
+        fn frame_throttle_mut(&mut self) -> &mut bt_core::time::FrameThrottle {
+            unreachable!("EngineWorld::frame_throttle_mut is not called by this test world")
+        }
+        #[allow(unused_variables)]
+        fn frame_pacing_mut(&mut self) -> &mut bt_core::time::FramePacing {
+            unreachable!("EngineWorld::frame_pacing_mut is not called by this test world")
+        }
+        #[allow(unused_variables)]
+        fn age_pose_buffers(&mut self) {
+            unreachable!("EngineWorld::age_pose_buffers is not called by this test world")
+        }
+        #[allow(unused_variables)]
+        fn release_pose_buffers(&mut self) {
+            unreachable!("EngineWorld::release_pose_buffers is not called by this test world")
+        }
     }
 
     impl PoseBuffers for World {

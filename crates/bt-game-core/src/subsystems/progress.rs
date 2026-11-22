@@ -1636,6 +1636,27 @@ mod tests {
         fn start_track_if_free(&mut self, track: i32) {
             self.log.push(format!("track {track:#x}"));
         }
+
+        #[allow(unused_variables)]
+        fn update_music(&mut self) {
+            unreachable!("MusicWorld::update_music is not called by this test world")
+        }
+        #[allow(unused_variables)]
+        fn set_theme_volume_enabled(&mut self, on: bool) {
+            unreachable!("MusicWorld::set_theme_volume_enabled is not called by this test world")
+        }
+        #[allow(unused_variables)]
+        fn set_theme_volume(&mut self, volume: f32) {
+            unreachable!("MusicWorld::set_theme_volume is not called by this test world")
+        }
+        #[allow(unused_variables)]
+        fn set_default_pair(&mut self, on: bool, value: f32) {
+            unreachable!("MusicWorld::set_default_pair is not called by this test world")
+        }
+        #[allow(unused_variables)]
+        fn preload_level_theme(&mut self, map: crate::world::manager::MapId) {
+            unreachable!("MusicWorld::preload_level_theme is not called by this test world")
+        }
     }
 
     impl FrameworkWorld for LogWorld {
@@ -1678,6 +1699,27 @@ mod tests {
         fn broadcast_message(&mut self, message: Message, argument: i32) {
             self.log
                 .push(format!("message {:#x} {argument}", message.0));
+        }
+
+        #[allow(unused_variables)]
+        fn update_world_objects(&mut self) {
+            unreachable!("FrameworkWorld::update_world_objects is not called by this test world")
+        }
+        #[allow(unused_variables)]
+        fn finish_frame(&mut self) {
+            unreachable!("FrameworkWorld::finish_frame is not called by this test world")
+        }
+        #[allow(unused_variables)]
+        fn spawn_after_load(&mut self) {
+            unreachable!("FrameworkWorld::spawn_after_load is not called by this test world")
+        }
+        #[allow(unused_variables)]
+        fn set_spawn_after_load(&mut self, value: i32) {
+            unreachable!("FrameworkWorld::set_spawn_after_load is not called by this test world")
+        }
+        #[allow(unused_variables)]
+        fn reset_world_objects(&mut self) {
+            unreachable!("FrameworkWorld::reset_world_objects is not called by this test world")
         }
     }
 

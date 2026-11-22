@@ -903,6 +903,19 @@ mod tests {
         ) -> bt_render::particles::manager::EmitterId {
             unreachable!("the manager's unit tests emit no particles")
         }
+
+        #[allow(unused_variables)]
+        fn update_weather(&mut self) {
+            unreachable!("ParticleWorld::update_weather is not called by this test world")
+        }
+        #[allow(unused_variables)]
+        fn update_shared_emitters(&mut self) {
+            unreachable!("ParticleWorld::update_shared_emitters is not called by this test world")
+        }
+        #[allow(unused_variables)]
+        fn update_emitters(&mut self) {
+            unreachable!("ParticleWorld::update_emitters is not called by this test world")
+        }
     }
 
     /// Only the stop of a loop sound is reached (`finish_source`).
@@ -936,6 +949,19 @@ mod tests {
             _: bt_audio::sfx::ListenerMode,
         ) {
             unreachable!("no sound is played")
+        }
+
+        #[allow(unused_variables)]
+        fn free_finished_channels(&mut self) {
+            unreachable!("SoundWorld::free_finished_channels is not called by this test world")
+        }
+        #[allow(unused_variables)]
+        fn free_finished_sources(&mut self) {
+            unreachable!("SoundWorld::free_finished_sources is not called by this test world")
+        }
+        #[allow(unused_variables)]
+        fn set_reverb_settings(&mut self, offset: f32, scale: f32) {
+            unreachable!("SoundWorld::set_reverb_settings is not called by this test world")
         }
     }
 
@@ -1009,6 +1035,11 @@ mod tests {
     impl crate::actors::framework::world::ModelWorld for TestWorld {
         unreached_model_core!("the unit-test world of manager");
         unreached_model_world!("the unit-test world of manager");
+
+        #[allow(unused_variables)]
+        fn evict_assets(&mut self) {
+            unreachable!("ModelWorld::evict_assets is not called by this test world")
+        }
     }
 
     impl TriggerWorld for TestWorld {

@@ -54,4 +54,16 @@ pub trait SessionWorld {
     /// (`func_800A8178`; added by `subsystems::ui`, D-4b-5; `g4/progress.md`
     /// names it). The paused game's layer draws only in sub-mode 0.
     fn game_sub_mode(&mut self) -> i16;
+
+    /// Switches the game's mode; `fade_in` is only tested (`func_800A759C`;
+    /// `g1/manager.md` F20, D-4b-5).
+    fn set_game_mode(&mut self, mode: i16, fade_in: i32);
+
+    /// Shuts the game's subsystems down (`_gcgame_entrypoint_1`;
+    /// `g1/manager.md` F18, D-4b-5).
+    fn free_game(&mut self);
+
+    /// Sets the game's subsystems up; `with_fixups` is only tested
+    /// (`_gcgame_entrypoint_0`; `g1/manager.md` F18, D-4b-5).
+    fn init_game(&mut self, with_fixups: bool);
 }

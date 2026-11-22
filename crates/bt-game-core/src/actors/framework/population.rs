@@ -470,6 +470,19 @@ mod tests {
         fn in_multiplayer(&mut self) -> bool {
             unreachable!("the lifecycle asks no multiplayer")
         }
+
+        #[allow(unused_variables)]
+        fn set_game_mode(&mut self, mode: i16, fade_in: i32) {
+            unreachable!("SessionWorld::set_game_mode is not called by this test world")
+        }
+        #[allow(unused_variables)]
+        fn free_game(&mut self) {
+            unreachable!("SessionWorld::free_game is not called by this test world")
+        }
+        #[allow(unused_variables)]
+        fn init_game(&mut self, with_fixups: bool) {
+            unreachable!("SessionWorld::init_game is not called by this test world")
+        }
     }
 
     impl ProgressWorld for World {
@@ -743,6 +756,19 @@ mod tests {
         ) {
             unreachable!("no sound is played")
         }
+
+        #[allow(unused_variables)]
+        fn free_finished_channels(&mut self) {
+            unreachable!("SoundWorld::free_finished_channels is not called by this test world")
+        }
+        #[allow(unused_variables)]
+        fn free_finished_sources(&mut self) {
+            unreachable!("SoundWorld::free_finished_sources is not called by this test world")
+        }
+        #[allow(unused_variables)]
+        fn set_reverb_settings(&mut self, offset: f32, scale: f32) {
+            unreachable!("SoundWorld::set_reverb_settings is not called by this test world")
+        }
     }
 
     impl bt_render::animation::PoseBuffers for World {
@@ -795,6 +821,11 @@ mod tests {
     impl crate::actors::framework::world::ModelWorld for World {
         unreached_model_core!("the unit-test world of population");
         unreached_model_world!("the unit-test world of population");
+
+        #[allow(unused_variables)]
+        fn evict_assets(&mut self) {
+            unreachable!("ModelWorld::evict_assets is not called by this test world")
+        }
     }
 
     impl EngineWorld for World {

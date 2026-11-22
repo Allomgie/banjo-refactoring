@@ -1,25 +1,68 @@
 //! Loading and switching maps: the world's block, the game's block and the
 //! level.
 //!
-//! **Wave 4b's step K0-D declares this module's shared items; it ports no
-//! original function.** What is declared here: the ids T1 to T4 and T6, the
-//! world's block `WorldCore` (T5), the game's block `GameCore` with the warp
-//! request `WarpRequest` (T31, T32; Q-4b-5: one block, the warp request is
-//! `world::transit`'s typed part), the state `WorldManager` (S1) with the
-//! state trait [`ManagerState`] (F1) and the service trait [`ManagerWorld`]
-//! (F20 and the methods `g1/manager.md` adds by R-up and R-leaf). The
-//! functions of the TUs `core2/1EC3810.c`, `core2/1E80A70.c` and
-//! `core2/1EA0AA0.c` come with the unit `g1/manager.md`: its files are
-//! [`map_change`] and [`environment_markers`], the rest are methods on
-//! [`WorldManager`] and free functions of this file.
+//! The root of the world (`g1/manager.md`, from `core2/1EC3810.c`,
+//! `core2/1E80A70.c` and `core2/1EA0AA0.c`). Wave 4b's step K0-D declared the
+//! shared items: the ids T1 to T4 and T6, the world's block `WorldCore` (T5),
+//! the game's block `GameCore` with the warp request `WarpRequest` (T31, T32;
+//! Q-4b-5: one block, the warp request is `world::transit`'s typed part), the
+//! state `WorldManager` (S1) with the state trait [`ManagerState`] (F1) and the
+//! service trait [`ManagerWorld`] (F20 and the methods the plan adds by R-up
+//! and R-leaf). The step `rest_manager` ports **the 32 functions of the
+//! plan**, split over three files:
+//!
+//! | Original | Rust |
+//! |---|---|
+//! | `func_800EA05C`, `func_800EA090`, `func_800EA09C`, `func_800EA364` | [`WorldManager::current_map`], [`WorldManager::map_entrance`], [`WorldManager::world_state`], [`WorldManager::previous_map`] |
+//! | `func_800EA334`, `func_800EA340`, `func_800EA34C`, `func_800EA358` | [`WorldManager::set_update_enabled`], [`WorldManager::update_enabled`], [`WorldManager::set_draw_enabled`], [`WorldManager::draw_enabled`] |
+//! | `func_800EA068`, `func_800EA0A8`, `func_800EA0CC`, `func_800EA124`, `func_800EA148` | [`map_has`], [`free_world`], [`init_world`], [`check_world`], [`set_world_state`] |
+//! | `func_800EA170` | [`update_world`] (with the private `update_simulation` and `update_presentation`) |
+//! | `func_800A718C`, `func_800A72A4`, `func_800A7380`, `func_800A76F4` | [`map_change::reset_default_view`], [`map_change::load_map`], [`map_change::unload_map`], [`map_change::change_map`] |
+//! | `func_800C71B0` to `func_800C7574` | [`environment_markers`] (F21 to F32) |
 //!
 //! Original globals: `D_80132DC0` is [`WorldManager::core`], `D_8012762C` is
 //! [`WorldManager::level`], `D_80127630` is [`WorldManager::game`],
 //! `D_8011A8A0`, `D_8011A904` and `D_8012AAF0` are
 //! [`WorldManager::environment`]. The leaves' record in
 //! [`WorldManager::map_states`] is 4d's: provisional until it ports it.
+//!
+//! # Equivalence decisions
+//!
+//! - **The drivers are lists of up-calls** (4b §5.3 step 9): `update_world`,
+//!   `load_map`, `unload_map` and `change_map` call the other modules through
+//!   their service traits in the original's order and keep no state of their
+//!   own. What the original calls and the port drops (the defragmentation and
+//!   the heap's ageing, D-20, R-3.6): `func_800FFBE4`, `func_800BFCC4` (an empty
+//!   function), `func_8001B50C`, `func_800ABA9C`, `func_80100534`,
+//!   `func_800D154C` in the update, `func_801101C0` and `func_80081724` in the
+//!   map's load, unload and change, and the loop of `func_800A71E0` after its
+//!   first call.
+//! - **The getters and setters are methods of [`WorldManager`].** The two
+//!   switches store the low halfword of their argument (\[O1\]); the setters'
+//!   `int` argument is the original's.
+//! - **`check_world`** (`func_800EA124`) hands the world's block to the
+//!   lifecycle's stripped assertion (`_gsworldDll_entrypoint_4`), which has no
+//!   effect; `func_800EA124` itself has no caller in the game: the port does
+//!   nothing.
+//! - **`map_has`** (`func_800EA068`) has no `return` in the original; its
+//!   result is the callee's, which the port returns.
 
-use self::environment_markers::EnvironmentMarkers;
+use self::environment_markers::{EnvironmentMarkers, EnvironmentWorld, update_environment_markers};
+use crate::actors::framework::world::{
+    FrameworkWorld, LightingWorld, ModelRenderWorld, ModelWorld, MusicWorld, ParticleWorld,
+    SoundWorld, SpriteWorld,
+};
+use crate::actors::player::party::PartyWorld;
+use crate::actors::player::vitals::VitalsWorld;
+use crate::session::SessionWorld;
+use crate::subsystems::camera::CameraWorld;
+use crate::subsystems::dialog::DialogWorld;
+use crate::subsystems::paths::PathWorld;
+use crate::subsystems::progress::ProgressWorld;
+use crate::subsystems::timers::TimerWorld;
+use crate::subsystems::ui::UiWorld;
+use crate::world::mesh_fx::MeshFxWorld;
+use crate::world::scene::SceneWorld;
 
 pub mod environment_markers;
 pub mod map_change;
@@ -292,6 +335,226 @@ pub trait ManagerWorld {
     /// table knows the map.
     fn map_known(&mut self, map: MapId) -> bool;
     fn release_map(&mut self, save_settings: bool);
+}
+
+// ---------------------------------------------------------------- the world's block (F3-F16)
+
+impl WorldManager {
+    /// F3 \[fixed\]. The map of the world's block.
+    #[doc(alias = "func_800EA05C")]
+    pub fn current_map(&self) -> MapId {
+        self.core.map
+    }
+
+    /// F5 \[fixed\]. The entrance the map was entered by, the halfword as it is.
+    #[doc(alias = "func_800EA090")]
+    pub fn map_entrance(&self) -> i16 {
+        self.core.entrance
+    }
+
+    /// F6 \[fixed\]. The world's state.
+    #[doc(alias = "func_800EA09C")]
+    pub fn world_state(&self) -> WorldState {
+        self.core.state
+    }
+
+    /// F12 \[fixed\]. Switches the world's update on or off: stores the low
+    /// halfword of its argument \[O1\].
+    #[doc(alias = "func_800EA334")]
+    pub fn set_update_enabled(&mut self, enabled: i32) {
+        self.core.update_enabled = enabled as i16;
+    }
+
+    /// F13 \[fixed\]. The update switch, the halfword as it is.
+    #[doc(alias = "func_800EA340")]
+    pub fn update_enabled(&self) -> i16 {
+        self.core.update_enabled
+    }
+
+    /// F14 \[fixed\]. Switches the world's draw on or off: stores the low
+    /// halfword of its argument \[O1\].
+    #[doc(alias = "func_800EA34C")]
+    pub fn set_draw_enabled(&mut self, enabled: i32) {
+        self.core.draw_enabled = enabled as i16;
+    }
+
+    /// F15 \[fixed\]. The draw switch, the halfword as it is.
+    #[doc(alias = "func_800EA358")]
+    pub fn draw_enabled(&self) -> i16 {
+        self.core.draw_enabled
+    }
+
+    /// F16 \[fixed\]. The map before this one. One caller, in wave 5.
+    #[doc(alias = "func_800EA364")]
+    pub fn previous_map(&self) -> MapId {
+        self.core.previous_map
+    }
+}
+
+/// F4 \[fixed, 4b\]. Whether the current map's record has the options: the
+/// map table's test with the record of the world's block. \[D\]: the original
+/// has no `return`; the callee's result stays in the result register.
+#[doc(alias = "func_800EA068")]
+pub fn map_has<W: ManagerState + ManagerWorld>(world: &mut W, options: MapOptions) -> bool {
+    let record = world.manager().core.map_record;
+    world.record_has(record, options)
+}
+
+/// F7 \[fixed\]. Frees the map's subsystems (the lifecycle's step with the
+/// world's block).
+#[doc(alias = "func_800EA0A8")]
+pub fn free_world<W: ManagerWorld>(world: &mut W) {
+    world.free_map_subsystems();
+}
+
+/// F8 \[fixed\]. Sets a map up: the level theme's preload, the animated
+/// textures' reset, the map model's and the sky's load, then the lifecycle's
+/// set-up, in this order. `setup_mode` goes to the lifecycle as it comes (its
+/// one caller passes 0).
+#[doc(alias = "func_800EA0CC")]
+pub fn init_world<W>(world: &mut W, map: MapId, entrance: i32, setup_mode: i32)
+where
+    W: ManagerWorld + MusicWorld + ModelRenderWorld + SceneWorld,
+{
+    world.preload_level_theme(map);
+    world.reset_animated_textures();
+    world.load_map_model(map);
+    world.load_sky_textures(map);
+    world.init_map_subsystems(map, entrance, setup_mode);
+}
+
+/// F9 \[fixed\]. The lifecycle's stripped assertion: the original hands the
+/// world's block to `_gsworldDll_entrypoint_4`, which does nothing observable
+/// (P2-30: Q-4dL7-2, the mapping gives it to `none::matching_artifact`). No
+/// caller in the game (decomp `dd255b2`).
+#[doc(alias = "func_800EA124")]
+pub fn check_world<W: ManagerWorld>(world: &mut W) {
+    let _ = world;
+}
+
+/// F10 \[fixed\]. Changes the world's state through the lifecycle, which tells
+/// the subsystems and stores it.
+#[doc(alias = "func_800EA148")]
+pub fn set_world_state<W: ManagerWorld>(world: &mut W, state: WorldState) {
+    world.apply_world_state(state);
+}
+
+/// What [`update_world`] reaches: one bound for the driver.
+pub trait WorldUpdate:
+    EnvironmentWorld
+    + PathWorld
+    + UiWorld
+    + SessionWorld
+    + ParticleWorld
+    + MeshFxWorld
+    + FrameworkWorld
+    + SoundWorld
+    + PartyWorld
+    + SceneWorld
+    + CameraWorld
+    + VitalsWorld
+    + TimerWorld
+    + ProgressWorld
+    + LightingWorld
+    + ModelWorld
+    + ModelRenderWorld
+    + SpriteWorld
+    + DialogWorld
+{
+}
+
+impl<W> WorldUpdate for W where
+    W: EnvironmentWorld
+        + PathWorld
+        + UiWorld
+        + SessionWorld
+        + ParticleWorld
+        + MeshFxWorld
+        + FrameworkWorld
+        + SoundWorld
+        + PartyWorld
+        + SceneWorld
+        + CameraWorld
+        + VitalsWorld
+        + TimerWorld
+        + ProgressWorld
+        + LightingWorld
+        + ModelWorld
+        + ModelRenderWorld
+        + SpriteWorld
+        + DialogWorld
+{
+}
+
+/// F11 \[fixed\]. A frame of the world: the steps of `g1/manager.md` §6.1 in
+/// the original's order; always `true`.
+///
+/// Always: the frame throttle counts the frame, the path clock and the
+/// counters' slots advance, and unless the game is paused the weather. Then
+/// nothing more while the update switch is 0. Otherwise the simulation's steps
+/// (`update_simulation`) and the presentation's (`update_presentation`) follow.
+#[doc(alias = "func_800EA170")]
+pub fn update_world<W: WorldUpdate>(world: &mut W) -> bool {
+    world.frame_throttle_mut().advance();
+    world.advance_path_clock();
+    world.update_counter_slots();
+    if world.game_mode() != GameCore::MODE_PAUSED {
+        world.update_weather();
+    }
+    if world.manager().update_enabled() == 0 {
+        return true;
+    }
+    update_simulation(world);
+    update_presentation(world);
+    true
+}
+
+/// H1 \[preferred\]. The steps of [`update_world`] that run only while the
+/// update is enabled, up to the timers and counters; while the world plays,
+/// the health display and the play time.
+fn update_simulation<W: WorldUpdate>(world: &mut W) {
+    world.update_mesh_bounce_before_actors();
+    if world.has_map_mesh_effects() {
+        world.update_map_mesh_effects();
+    }
+    world.update_world_objects();
+    world.free_finished_channels();
+    world.update_mesh_bounce_after_actors();
+    world.update_players();
+    world.update_map_sections();
+    world.update_shared_emitters();
+    world.age_pose_buffers();
+    world.update_shakes();
+    world.update_cameras();
+    world.update_air();
+    world.update_timers();
+    world.update_counters();
+    if world.manager().world_state() == WorldState::PLAYING {
+        world.update_health_display();
+        world.update_play_time();
+    }
+}
+
+/// H2 \[preferred\]. The rest of an enabled frame: from the map tint to the
+/// lights' end of frame.
+fn update_presentation<W: WorldUpdate>(world: &mut W) {
+    world.update_map_tint();
+    if world.has_light_tweens() {
+        world.update_light_tweens();
+    }
+    world.collect_unused_assets(1);
+    world.advance_sky();
+    world.update_emitters();
+    world.advance_animated_textures();
+    world.advance_sprite_animations();
+    world.end_dialog_line();
+    world.update_dialog();
+    world.release_stale_resources(true);
+    update_environment_markers(world);
+    world.release_pending_vertex_instances();
+    world.finish_frame();
+    world.update_map_lighting();
+    world.end_light_frame();
 }
 
 #[cfg(test)]
