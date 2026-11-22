@@ -1058,12 +1058,31 @@ pub trait ModelRenderWorld: PoseBuffers + Sized {
     /// Sets the render mode (`func_800DF830`).
     fn set_render_mode(&mut self, mode: u32);
 
+    /// Sets the zone set the draw lights the model with (`func_800DF83C`;
+    /// D-4b-7, `world::scene`'s plan `g1/scene_map.md` H1: the opaque layer
+    /// of the map passes the map's zone set, or none).
+    fn set_zone_state(&mut self, zones: Option<ZoneSetRef>);
+
+    /// Sets the draw's environment colour and alpha (`func_800DF5D8`; D-4b-7,
+    /// the map's layers pass the map's tint with alpha 255).
+    fn set_env_colour(&mut self, red: u8, green: u8, blue: u8, alpha: i32);
+
+    /// Sets the block of textures the draw binds (`func_800DF7DC`; D-4b-7).
+    fn set_texture_block(&mut self, textures: Option<TextureBlockRef>);
+
+    /// Selects the table of geometry-command handlers of the draw
+    /// (`func_800DF4B0`; D-4b-7).
+    fn select_geometry_table(&mut self, table: bt_render::model::settings::GeometryTable);
+
     /// Draws a model (`func_800DE448`); whether it was drawn (not culled).
+    /// The position and the rotation are optional (Q-4b1-19, `world::scene`'s
+    /// plan `g1/scene_map.md`): the map's layers pass NULL for both, every
+    /// other caller passes `Some`.
     fn draw_model(
         &mut self,
         list: &mut DisplayList,
-        position: &Vec3,
-        rotation: &Vec3,
+        position: Option<&Vec3>,
+        rotation: Option<&Vec3>,
         scale: f32,
         offset: Option<[f32; 2]>,
         model: Option<AssetRef>,

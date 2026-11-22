@@ -225,11 +225,18 @@ pub fn draw<W: ShadowKindWorld>(world: &mut W, shadow: ActorIndex, list: &mut Di
     let marker = marker.expect("the shadow has a marker");
     let drawn = if mode == 3 {
         let model = model_of(world, marker);
-        world.draw_model(list, &position, &rotation, scale, None, model)
+        world.draw_model(list, Some(&position), Some(&rotation), scale, None, model)
     } else {
         let offset = draw_offset(world.framework_mut(), scale);
         let model = model_of(world, marker);
-        world.draw_model(list, &position, &rotation, scale, Some(offset), model)
+        world.draw_model(
+            list,
+            Some(&position),
+            Some(&rotation),
+            scale,
+            Some(offset),
+            model,
+        )
     };
     world
         .actors_mut()

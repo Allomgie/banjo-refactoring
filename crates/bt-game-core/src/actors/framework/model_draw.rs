@@ -386,7 +386,7 @@ pub fn draw_with_hook<W: DrawWorld>(
     prepare_model_override(world, marker);
     let this = world.actors().get(actor);
     let (position, scale) = (this.position, this.scale);
-    world.draw_model(list, &position, &rotation, scale, offset, None);
+    world.draw_model(list, Some(&position), Some(&rotation), scale, offset, None);
 }
 
 /// The standard draw of an actor: sets the draw distance

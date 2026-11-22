@@ -8,11 +8,14 @@
 //!
 //! | Original | Rust |
 //! |---|---|
+//! | `func_800BE7F8` | [`draw_map_layer`] (F3, with the helpers H1 and H2) |
 //! | `func_800BE9B0` | [`prepare_map_sections`] (F4) |
+//! | `func_800BE9E4` | [`draw_opaque_map`] (F5) |
+//! | `func_800BEA24` | [`draw_translucent_map`] (F6) |
 //! | `func_800BF3E4` | [`MapModel::has_translucent_pass`] (F21) |
 //! | `func_800BF774` | [`apply_part_selectors`] (F30) |
 //!
-//! The rest of the plan (F3, F5 to F20, F22 to F29, F31 to F37) is ported by
+//! The rest of the plan (F7 to F20, F22 to F29, F31 to F37) is ported by
 //! the plan's rest; `func_800BF744` (F29, `PartSelectors::set`) and the
 //! sections' byte accessor `func_800BF8B0`/`func_800BFAA4` (F35) are among
 //! them.
@@ -28,19 +31,33 @@
 //!   (`_gcmapsects_entrypoint_17`); the leaf reads the block through
 //!   [`SceneState`], so the up-call
 //!   ([`SceneWorld::prepare_sections_for_draw`]) takes no argument.
+//! * `func_800BE7F8` draws one layer. The original is called with the frame's
+//!   draw context and the layer's number; the port takes the display list
+//!   and the [`MapLayer`]. The settings of the draw are set in the original's
+//!   order and the draw is given no position, no rotation and no offset
+//!   (NULL in the original, `None` here: `ModelRenderWorld::draw_model` takes
+//!   them as options, Q-4b1-19). The vertex-set index is a byte the original
+//!   uses unchecked; the port panics for an index beyond the two sets the
+//!   record holds (see [`draw_map_layer`]).
+//! * `func_800BE9E4` and `func_800BEA24` return no value in the port (the C
+//!   declares an `int` the code never sets); the sections' draw leaves take
+//!   the display list in place of the original's block address and actor
+//!   argument, the leaves read the block through [`SceneState`].
 //! * `func_800BF774` is `func_800BFD00`'s twin for the sky's selectors (the
 //!   two functions compute the same); this function serves the map's block
 //!   and carries only `func_800BF774`'s name, the sky's copy is `scene_draw`'s.
 //!   The selectors come as an argument, since the caller copies them out of
 //!   the state before the up-calls (the plan's F30).
 
-use super::{SceneState, SceneWorld};
+use super::{MapLayer, SceneState, SceneWorld};
 use crate::actors::framework::world::{
     AssetRef, MeshGroupsRef, ModelRenderWorld, ModelSectionRef, PointLightGridRef, TextureBlockRef,
     VertexBufferRef, ZoneSetRef,
 };
+use crate::world::manager::ManagerWorld;
 use bt_core::math::vec3::IntVec3;
-use bt_render::model::settings::ModelPointsHandle;
+use bt_render::gfx::display_list::DisplayList;
+use bt_render::model::settings::{GeometryTable, ModelPointsHandle};
 
 /// A layer's vertex effects (4d L6, `world::scene`'s vertex-effect module).
 /// **Provisional declaration of wave 4b's step K0-D** (R-field): the owner is
@@ -228,9 +245,140 @@ pub fn prepare_map_sections<W: SceneState + SceneWorld>(world: &mut W) {
     }
 }
 
+/// What the layers' draw reaches: the map's state, the scene's up-calls (the
+/// vertex effects, the sections' draw), the draw settings and the world's
+/// update switch. Every world that has the four traits has it.
+pub trait MapDraw: SceneState + SceneWorld + ModelRenderWorld + ManagerWorld {}
+
+impl<W: SceneState + SceneWorld + ModelRenderWorld + ManagerWorld> MapDraw for W {}
+
+/// The draw distance the map's layers are drawn with.
+const MAP_DRAW_DISTANCE: f32 = 29999.0;
+
+/// The environment alpha of the map's layers (the tint's three bytes are the
+/// colour).
+const MAP_ENV_ALPHA: i32 = 255;
+
+/// The vertex buffer a layer is drawn from now: its `vertex_set`'s one of the
+/// two.
+///
+/// # Panics
+///
+/// If the layer's `vertex_set` is not 0 or 1. The original indexes the
+/// record's words by the byte without a test (a 2 reads the layer's vertex
+/// effect section as a vertex block); the byte is 0 from the set-up on and
+/// only `^ 1` changes it (plan T5), so no state of the game reaches the panic.
+fn layer_vertices<W: SceneState>(world: &W, layer: MapLayer) -> Option<VertexBufferRef> {
+    let record = &world.scene().map.layers[layer as usize];
+    *record
+        .vertex_sets
+        .get(usize::from(record.vertex_set))
+        .expect("map layer: the vertex set index is beyond the record's two vertex sets")
+}
+
+/// H1 \[preferred\]. The draw settings of a layer, in the original's order, up
+/// to the geometry table.
+fn set_up_layer_draw<W: MapDraw>(world: &mut W, layer: MapLayer) {
+    let map = &world.scene().map;
+    let (points, zones, tint) = (map.points, map.zones, map.tint);
+    world.set_point_buffer(points);
+    if layer == MapLayer::Opaque {
+        world.set_zone_state(zones);
+    }
+    world.set_render_mode(match layer {
+        MapLayer::Opaque => 1,
+        MapLayer::Translucent => 2,
+    });
+    let slot = world.scene().map.layers[layer as usize].anim_texture_slot;
+    if slot != 0 {
+        world.set_anim_texture_slot(slot);
+    }
+    world.set_env_colour(tint[0], tint[1], tint[2], MAP_ENV_ALPHA);
+    let textures = world.scene().map.layers[layer as usize].textures;
+    world.set_texture_block(textures);
+    let vertices = layer_vertices(world, layer);
+    world.set_vertex_block(vertices);
+    world.set_draw_distance(MAP_DRAW_DISTANCE);
+    world.set_frustum_test(false);
+    world.select_geometry_table(GeometryTable::Scaled);
+}
+
+/// H2 \[preferred\]. The flip of a layer's vertex sets: the mesh groups get
+/// the set just drawn as their other list, the layer's index changes, then the
+/// mesh groups get the new set as their list. The index changes whether the
+/// layer has mesh groups or not.
+fn flip_layer_vertices<W: MapDraw>(world: &mut W, layer: MapLayer) {
+    if let Some(groups) = world.scene().map.layers[layer as usize].mesh_groups {
+        let drawn = layer_vertices(world, layer);
+        world.set_mesh_group_other_vertices(groups, drawn);
+    }
+    world.scene_mut().map.layers[layer as usize].vertex_set ^= 1;
+    if let Some(groups) = world.scene().map.layers[layer as usize].mesh_groups {
+        let next = layer_vertices(world, layer);
+        world.set_mesh_group_vertices(groups, next);
+    }
+}
+
+/// F3 \[fixed\]. Draws a layer that has a model and is visible: the part
+/// selectors, the settings of H1, the draw, the vertex effects, and with a
+/// second vertex set and the world's update enabled the flip of the sets (H2).
+/// A layer without a model, or whose `visible` byte is 0, is not touched.
+///
+/// # Panics
+///
+/// If the layer's `vertex_set` is not 0 or 1 (see `layer_vertices`): the
+/// original would read the record's words behind the two vertex sets.
+#[doc(alias = "func_800BE7F8")]
+pub fn draw_map_layer<W: MapDraw>(world: &mut W, list: &mut DisplayList, layer: MapLayer) {
+    let record = &world.scene().map.layers[layer as usize];
+    let Some(model) = record.model else {
+        return;
+    };
+    if record.visible == 0 {
+        return;
+    }
+    let selectors = world.scene().map.part_selectors;
+    apply_part_selectors(world, &selectors);
+    set_up_layer_draw(world, layer);
+    world.draw_model(list, None, None, 1.0, None, Some(model));
+    let record = &mut world.scene_mut().map.layers[layer as usize];
+    if let Some(mut effects) = record.vertex_effects.take() {
+        let section = record.vertex_effect_section;
+        let vertices = layer_vertices(world, layer);
+        world.apply_vertex_effects(&mut effects, section, vertices);
+        world.scene_mut().map.layers[layer as usize].vertex_effects = Some(effects);
+    }
+    if world.scene().map.layers[layer as usize].vertex_sets[1].is_some()
+        && world.update_enabled() != 0
+    {
+        flip_layer_vertices(world, layer);
+    }
+}
+
+/// F5 \[fixed\]. The opaque layer, then with sections their opaque models.
+/// \[D\]: the original's `int` has no result.
+#[doc(alias = "func_800BE9E4")]
+pub fn draw_opaque_map<W: MapDraw>(world: &mut W, list: &mut DisplayList) {
+    draw_map_layer(world, list, MapLayer::Opaque);
+    if world.scene().map.sections_byte() != 0 {
+        world.draw_opaque_sections(list);
+    }
+}
+
+/// F6 \[fixed\]. The translucent layer, then with sections their translucent
+/// models. \[D\]: the original's `int` has no result.
+#[doc(alias = "func_800BEA24")]
+pub fn draw_translucent_map<W: MapDraw>(world: &mut W, list: &mut DisplayList) {
+    draw_map_layer(world, list, MapLayer::Translucent);
+    if world.scene().map.sections_byte() != 0 {
+        world.draw_translucent_sections(list);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::world::scene::Scene;
 
     #[test]
     fn the_part_selectors_have_room_for_59_parts() {
@@ -241,6 +389,46 @@ mod tests {
         assert_eq!(SectionCheck::NoSections as i32, 0);
         assert_eq!(SectionCheck::Covered as i32, 1);
         assert_eq!(SectionCheck::Lost as i32, 2);
+    }
+
+    /// A world that is only the scene's state.
+    struct StateOnly(Scene);
+
+    impl SceneState for StateOnly {
+        fn scene(&self) -> &Scene {
+            &self.0
+        }
+
+        fn scene_mut(&mut self) -> &mut Scene {
+            &mut self.0
+        }
+    }
+
+    #[test]
+    fn a_layer_is_drawn_from_the_vertex_set_it_names() {
+        let mut world = StateOnly(Scene::default());
+        let layer = &mut world.0.map.layers[MapLayer::Translucent as usize];
+        layer.vertex_sets = [Some(VertexBufferRef(7)), Some(VertexBufferRef(9))];
+        assert_eq!(
+            layer_vertices(&world, MapLayer::Translucent),
+            Some(VertexBufferRef(7))
+        );
+        world.0.map.layers[1].vertex_set = 1;
+        assert_eq!(
+            layer_vertices(&world, MapLayer::Translucent),
+            Some(VertexBufferRef(9))
+        );
+        assert_eq!(layer_vertices(&world, MapLayer::Opaque), None);
+    }
+
+    #[test]
+    #[should_panic(
+        expected = "map layer: the vertex set index is beyond the record's two vertex sets"
+    )]
+    fn a_vertex_set_index_beyond_the_two_sets_panics() {
+        let mut world = StateOnly(Scene::default());
+        world.0.map.layers[0].vertex_set = 2;
+        let _ = layer_vertices(&world, MapLayer::Opaque);
     }
 
     #[test]

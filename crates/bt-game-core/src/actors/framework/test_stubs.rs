@@ -1598,11 +1598,45 @@ macro_rules! unreached_model_render_world {
                 ))
             }
             #[allow(unused_variables)]
+            fn set_zone_state(
+                &mut self,
+                zones: Option<crate::actors::framework::world::ZoneSetRef>,
+            ) {
+                unreachable!(concat!(
+                    "ModelRenderWorld::set_zone_state is not called by ",
+                    $who
+                ))
+            }
+            #[allow(unused_variables)]
+            fn set_env_colour(&mut self, red: u8, green: u8, blue: u8, alpha: i32) {
+                unreachable!(concat!(
+                    "ModelRenderWorld::set_env_colour is not called by ",
+                    $who
+                ))
+            }
+            #[allow(unused_variables)]
+            fn set_texture_block(
+                &mut self,
+                textures: Option<crate::actors::framework::world::TextureBlockRef>,
+            ) {
+                unreachable!(concat!(
+                    "ModelRenderWorld::set_texture_block is not called by ",
+                    $who
+                ))
+            }
+            #[allow(unused_variables)]
+            fn select_geometry_table(&mut self, table: bt_render::model::settings::GeometryTable) {
+                unreachable!(concat!(
+                    "ModelRenderWorld::select_geometry_table is not called by ",
+                    $who
+                ))
+            }
+            #[allow(unused_variables)]
             fn draw_model(
                 &mut self,
                 list: &mut bt_render::gfx::display_list::DisplayList,
-                position: &bt_core::math::vec3::Vec3,
-                rotation: &bt_core::math::vec3::Vec3,
+                position: Option<&bt_core::math::vec3::Vec3>,
+                rotation: Option<&bt_core::math::vec3::Vec3>,
                 scale: f32,
                 offset: Option<[f32; 2]>,
                 model: Option<crate::actors::framework::world::AssetRef>,

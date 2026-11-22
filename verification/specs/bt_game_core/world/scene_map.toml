@@ -1,36 +1,51 @@
-# Harness specification for bt_game_core::world::scene::map_layers, the part
-# that wave 4b's step K0-world ports (plan g1/scene_map.md, rows C2, C12, C22;
-# docs/VERIFICATION.md §4).
+# Harness specification for bt_game_core::world::scene::map_layers (plan
+# g1/scene_map.md; docs/VERIFICATION.md §4).
 #
-# core2/1E97EF0.c (decomp dd255b2), the map model's block D_801285B0: the
-# three level-0 functions of the plan, which call no other function of the
-# core. Their callees are stubs (R-reach, INTERFACE §5.1): the sections' leaf
-# `_gcmapsects_entrypoint_17` (func_800BE9B0) and the draw settings'
-# `func_800DF744` (func_800BF774).
+# core2/1E97EF0.c (decomp dd255b2), the map model's block D_801285B0. Wave 4b's
+# step K0-world ported the three level-0 functions (rows C2, C12, C22: the
+# sections' step func_800BE9B0, the translucent-pass test func_800BF3E4 and the
+# part selectors func_800BF774); step k1_world_b adds the draw of a layer and
+# its two callers (row C1/C3: func_800BE7F8, func_800BE9E4, func_800BEA24).
+# Their callees are stubs (R-reach, INTERFACE §5.1) except func_800BF774 and
+# func_800BE7F8, which are on main and run for real (`allow`): the sections'
+# leaf (_gcmapsects_entrypoint_17/18/19), the draw settings (func_800DF4B0,
+# DF5D8, DF738, DF744, DF7DC, DF7E8, DF818, DF830, DF83C, DF428, DF440), the
+# draw (func_800DE448), the vertex effects (_vpmodule_entrypoint_3), the world's
+# update switch (func_800EA340) and the mesh groups' two vertex lists
+# (_glid_entrypoint_5 and _6).
 #
 # The block D_801285B0 is one state block of 0x1B4 bytes (plan T9). The
-# layout lists the fields these three functions read; every other byte is 0 in
-# the generated cases (the functions do not read them, and none of them
-# writes the block, which the comparison of the whole block shows).
+# layout lists the fields these functions read; every other byte is 0 in the
+# generated cases (the functions do not read them, and none of them writes
+# the block, which the comparison of the whole block shows). The pointer fields
+# of a layer (mesh groups, model, the two vertex sets, the vertex-effect
+# section, the vertex effects, the textures) and the map's point buffer and
+# zone set are NULL in about a quarter of the cases and otherwise point to an
+# object of their own: the port's handles are those references.
 #
 # The sections' byte (+0x77) is the number of the sections' records in the
 # port (plan T9, P4-04: Q-4dL7-26): the adapter makes that many provisional
-# records and writes nothing back. The three functions test it against 0
-# only, so 0, 1 and 255 are the special values (256 records would be a byte
-# of 0, which the port's `len() as u8` keeps: not reachable from the game, the
-# draw's sections are a few dozen).
+# records and writes nothing back. The functions test it against 0 only, so
+# 0, 1 and 255 are the special values (256 records would be a byte of 0,
+# which the port's `len() as u8` keeps: not reachable from the game, the draw's
+# sections are a few dozen).
 #
 # The selectors' highest part runs from 0 to 59 (the block has room for 59;
 # `PartSelectors::set` panics beyond, Q-4b1-6), with 0 (no call), 1 and 59
 # (the whole table) as the specials; every value is any 32-bit word.
+#
+# A layer's vertex-set byte (+0x29 and +0x55) is 0 or 1: the set-up stores 0 and
+# the flip is `^ 1` (plan T5). The original would index the record by any byte;
+# the port panics beyond 1 (not compared, unit-tested).
 
 module = "bt_game_core::world::scene::map_layers"
 tu = "core2/1E97EF0.c"
-# The three functions read the block and call stubs: a snapshot (R-6.5),
-# confirmed; none has its own state or a loop that could hide a difference.
+# The functions read the block and call stubs: a snapshot (R-6.5),
+# confirmed; none has its own state, and the loop of the part selectors is the
+# original's own, over a bounded count.
 verification = "snapshot"
 callees = "function"
-cases = 600
+cases = 1500
 
 # ---- layouts ----
 
@@ -38,15 +53,51 @@ cases = 600
 name = "MapBlock"
 size = 0x1B4
 fields = [
-  # +0x5A, +0x5C: the layers' model ids of the map's row (0 for none).
+  # layer 0 record (+0x00..+0x2B).
+  { offset = 0x4, type = "ptr", name = "mesh_groups0", points_to = "Handle", nullable = true },
+  { offset = 0xC, type = "ptr", name = "model0", points_to = "Handle", nullable = true },
+  { offset = 0x10, type = "ptr", name = "first_vertices0", points_to = "Handle", nullable = true },
+  { offset = 0x14, type = "ptr", name = "second_vertices0", points_to = "Handle", nullable = true },
+  { offset = 0x18, type = "ptr", name = "vertex_effect_section0", points_to = "Handle", nullable = true },
+  { offset = 0x1C, type = "ptr", name = "vertex_effects0", points_to = "Handle", nullable = true },
+  { offset = 0x24, type = "ptr", name = "textures0", points_to = "Handle", nullable = true },
+  { offset = 0x28, type = "u8", name = "anim_texture_slot0", range = [0.0, 255.0], special = [0, 5] },
+  { offset = 0x29, type = "u8", name = "vertex_set0", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x2B, type = "u8", name = "visible0", range = [0.0, 255.0], special = [0, 1, 2] },
+  # layer 1 record (+0x2C..+0x57).
+  { offset = 0x30, type = "ptr", name = "mesh_groups1", points_to = "Handle", nullable = true },
+  { offset = 0x38, type = "ptr", name = "model1", points_to = "Handle", nullable = true },
+  { offset = 0x3C, type = "ptr", name = "first_vertices1", points_to = "Handle", nullable = true },
+  { offset = 0x40, type = "ptr", name = "second_vertices1", points_to = "Handle", nullable = true },
+  { offset = 0x44, type = "ptr", name = "vertex_effect_section1", points_to = "Handle", nullable = true },
+  { offset = 0x48, type = "ptr", name = "vertex_effects1", points_to = "Handle", nullable = true },
+  { offset = 0x50, type = "ptr", name = "textures1", points_to = "Handle", nullable = true },
+  { offset = 0x54, type = "u8", name = "anim_texture_slot1", range = [0.0, 255.0], special = [0, 5] },
+  { offset = 0x55, type = "u8", name = "vertex_set1", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x57, type = "u8", name = "visible1", range = [0.0, 255.0], special = [0, 1, 2] },
+  # +0x58..: the map's row: the layers' model ids (0 for none).
   { offset = 0x5A, type = "u16", name = "opaque_model", range = [0.0, 65535.0], special = [0, 1, 0xFF, 0x100, 0xFFFF] },
   { offset = 0x5C, type = "u16", name = "translucent_model", range = [0.0, 65535.0], special = [0, 1, 0xFF, 0x100, 0xFFFF] },
   # +0x77: the sections' records, as a byte.
   { offset = 0x77, type = "u8", name = "sections", range = [0.0, 255.0], special = [0, 1, 2, 255] },
+  # +0x85: the tint the layers are drawn with.
+  { offset = 0x85, type = "u8", name = "tint_red", range = [0.0, 255.0], special = [0, 1, 255] },
+  { offset = 0x86, type = "u8", name = "tint_green", range = [0.0, 255.0], special = [0, 1, 255] },
+  { offset = 0x87, type = "u8", name = "tint_blue", range = [0.0, 255.0], special = [0, 1, 255] },
   # +0x88: the highest part set so far, then the 59 values (+0x8C).
   { offset = 0x88, type = "i32", name = "highest", range = [0.0, 59.0], special = [0, 1, 2, 58, 59] },
   { offset = 0x8C, type = "i32[59]", name = "values", range = "any", special = [0, 1, -1, 2147483647, -2147483648] },
+  # +0x178, +0x17C: the point buffer and the zone set of the map.
+  { offset = 0x178, type = "ptr", name = "points", points_to = "Handle", nullable = true },
+  { offset = 0x17C, type = "ptr", name = "zones", points_to = "Handle", nullable = true },
 ]
+
+# What a handle of the map's block points to: an object of its own, which
+# the functions never read (they pass the pointers on).
+[[layout]]
+name = "Handle"
+size = 0x10
+fields = []
 
 # ---- state ----
 
@@ -84,3 +135,151 @@ stubs = [
   { callee = "func_800DF744", args = ["i32", "i32"] },
 ]
 notes = "Part n is the word at +0x8C + 4(n-1); the stub log holds each call's part and value, so the order and the bound are compared."
+
+# ---- the draw of the layers (plan rows C1 and C3) ----
+
+# F3 + H1 + H2. The layer's draw: part selectors (func_800BF774 runs for
+# real), the settings, the draw, the vertex effects, the flip. `layer` is 0
+# (opaque) or 1 (translucent), Q-4b1-6; the original's first argument (the
+# draw context) is not read. func_800EA340 is the world's update switch: the
+# first entry draws a 0 or a 1 per case, the second a word other than 1 (the
+# test is "not 0"), the third a halfword whose low byte is 0.
+
+[[function]]
+original = "func_800BE7F8"
+rust = "draw_map_layer"
+allow = ["func_800BF774"]
+inputs = [
+  { name = "context", type = "ptr" },
+  { name = "layer", type = "i32", range = [0.0, 1.0], special = [0, 1] },
+]
+stubs = [
+  { callee = "func_800DF744", args = ["i32", "i32"] },
+  { callee = "func_800DF738", args = ["ptr"] },
+  { callee = "func_800DF83C", args = ["ptr"] },
+  { callee = "func_800DF830", args = ["i32"] },
+  { callee = "func_800DF7E8", args = ["i32"] },
+  { callee = "func_800DF5D8", args = ["u32", "u32", "u32", "i32"] },
+  { callee = "func_800DF7DC", args = ["ptr"] },
+  { callee = "func_800DF818", args = ["ptr"] },
+  { callee = "func_800DF428", args = ["f32"] },
+  { callee = "func_800DF440", args = ["i32"] },
+  { callee = "func_800DF4B0", args = ["i32"] },
+  { callee = "func_800DE448", args = ["ptr", "ptr", "f32", "ptr", "ptr"], returns = "i32", value = "random_bool" },
+  { callee = "_vpmodule_entrypoint_3", args = ["ptr", "ptr", "ptr"] },
+  { callee = "func_800EA340", returns = "i16", value = "random_bool" },
+  { callee = "_glid_entrypoint_6", args = ["ptr", "ptr"] },
+  { callee = "_glid_entrypoint_5", args = ["ptr", "ptr"] },
+]
+
+[[function]]
+original = "func_800BE7F8"
+rust = "draw_map_layer (update enabled: -2)"
+allow = ["func_800BF774"]
+inputs = [
+  { name = "context", type = "ptr" },
+  { name = "layer", type = "i32", range = [0.0, 1.0], special = [0, 1] },
+]
+stubs = [
+  { callee = "func_800DF744", args = ["i32", "i32"] },
+  { callee = "func_800DF738", args = ["ptr"] },
+  { callee = "func_800DF83C", args = ["ptr"] },
+  { callee = "func_800DF830", args = ["i32"] },
+  { callee = "func_800DF7E8", args = ["i32"] },
+  { callee = "func_800DF5D8", args = ["u32", "u32", "u32", "i32"] },
+  { callee = "func_800DF7DC", args = ["ptr"] },
+  { callee = "func_800DF818", args = ["ptr"] },
+  { callee = "func_800DF428", args = ["f32"] },
+  { callee = "func_800DF440", args = ["i32"] },
+  { callee = "func_800DF4B0", args = ["i32"] },
+  { callee = "func_800DE448", args = ["ptr", "ptr", "f32", "ptr", "ptr"], returns = "i32", value = "random_bool" },
+  { callee = "_vpmodule_entrypoint_3", args = ["ptr", "ptr", "ptr"] },
+  { callee = "func_800EA340", returns = "i16", value = -2 },
+  { callee = "_glid_entrypoint_6", args = ["ptr", "ptr"] },
+  { callee = "_glid_entrypoint_5", args = ["ptr", "ptr"] },
+]
+
+[[function]]
+original = "func_800BE7F8"
+rust = "draw_map_layer (update enabled: 256)"
+allow = ["func_800BF774"]
+inputs = [
+  { name = "context", type = "ptr" },
+  { name = "layer", type = "i32", range = [0.0, 1.0], special = [0, 1] },
+]
+stubs = [
+  { callee = "func_800DF744", args = ["i32", "i32"] },
+  { callee = "func_800DF738", args = ["ptr"] },
+  { callee = "func_800DF83C", args = ["ptr"] },
+  { callee = "func_800DF830", args = ["i32"] },
+  { callee = "func_800DF7E8", args = ["i32"] },
+  { callee = "func_800DF5D8", args = ["u32", "u32", "u32", "i32"] },
+  { callee = "func_800DF7DC", args = ["ptr"] },
+  { callee = "func_800DF818", args = ["ptr"] },
+  { callee = "func_800DF428", args = ["f32"] },
+  { callee = "func_800DF440", args = ["i32"] },
+  { callee = "func_800DF4B0", args = ["i32"] },
+  { callee = "func_800DE448", args = ["ptr", "ptr", "f32", "ptr", "ptr"], returns = "i32", value = "random_bool" },
+  { callee = "_vpmodule_entrypoint_3", args = ["ptr", "ptr", "ptr"] },
+  { callee = "func_800EA340", returns = "i16", value = 256 },
+  { callee = "_glid_entrypoint_6", args = ["ptr", "ptr"] },
+  { callee = "_glid_entrypoint_5", args = ["ptr", "ptr"] },
+]
+
+# F5. The opaque layer, then with sections their opaque models: the leaf
+# gets the block's address and the draw context. The port has no result (the
+# C's int is never set).
+[[function]]
+original = "func_800BE9E4"
+rust = "draw_opaque_map"
+allow = ["func_800BE7F8", "func_800BF774"]
+inputs = [
+  { name = "context", type = "ptr" },
+]
+stubs = [
+  { callee = "func_800DF744", args = ["i32", "i32"] },
+  { callee = "func_800DF738", args = ["ptr"] },
+  { callee = "func_800DF83C", args = ["ptr"] },
+  { callee = "func_800DF830", args = ["i32"] },
+  { callee = "func_800DF7E8", args = ["i32"] },
+  { callee = "func_800DF5D8", args = ["u32", "u32", "u32", "i32"] },
+  { callee = "func_800DF7DC", args = ["ptr"] },
+  { callee = "func_800DF818", args = ["ptr"] },
+  { callee = "func_800DF428", args = ["f32"] },
+  { callee = "func_800DF440", args = ["i32"] },
+  { callee = "func_800DF4B0", args = ["i32"] },
+  { callee = "func_800DE448", args = ["ptr", "ptr", "f32", "ptr", "ptr"], returns = "i32", value = "random_bool" },
+  { callee = "_vpmodule_entrypoint_3", args = ["ptr", "ptr", "ptr"] },
+  { callee = "func_800EA340", returns = "i16", value = "random_bool" },
+  { callee = "_glid_entrypoint_6", args = ["ptr", "ptr"] },
+  { callee = "_glid_entrypoint_5", args = ["ptr", "ptr"] },
+  { callee = "_gcmapsects_entrypoint_18", args = ["ptr", "ptr"] },
+]
+
+# F6. The translucent layer, then with sections their translucent models.
+[[function]]
+original = "func_800BEA24"
+rust = "draw_translucent_map"
+allow = ["func_800BE7F8", "func_800BF774"]
+inputs = [
+  { name = "context", type = "ptr" },
+]
+stubs = [
+  { callee = "func_800DF744", args = ["i32", "i32"] },
+  { callee = "func_800DF738", args = ["ptr"] },
+  { callee = "func_800DF83C", args = ["ptr"] },
+  { callee = "func_800DF830", args = ["i32"] },
+  { callee = "func_800DF7E8", args = ["i32"] },
+  { callee = "func_800DF5D8", args = ["u32", "u32", "u32", "i32"] },
+  { callee = "func_800DF7DC", args = ["ptr"] },
+  { callee = "func_800DF818", args = ["ptr"] },
+  { callee = "func_800DF428", args = ["f32"] },
+  { callee = "func_800DF440", args = ["i32"] },
+  { callee = "func_800DF4B0", args = ["i32"] },
+  { callee = "func_800DE448", args = ["ptr", "ptr", "f32", "ptr", "ptr"], returns = "i32", value = "random_bool" },
+  { callee = "_vpmodule_entrypoint_3", args = ["ptr", "ptr", "ptr"] },
+  { callee = "func_800EA340", returns = "i16", value = "random_bool" },
+  { callee = "_glid_entrypoint_6", args = ["ptr", "ptr"] },
+  { callee = "_glid_entrypoint_5", args = ["ptr", "ptr"] },
+  { callee = "_gcmapsects_entrypoint_19", args = ["ptr", "ptr"] },
+]
