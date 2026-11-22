@@ -44,4 +44,9 @@ pub trait SessionWorld {
 
     /// The number of players (`_gcstatusDll_entrypoint_11`; 4b's F39).
     fn player_count(&mut self) -> i32;
+
+    /// Asks the special sequence to end: sets its byte to 1 if it is clear
+    /// (`func_800A9CDC`; 4b's `world::transit`, `g1/transit.md` F11, D-4b-5;
+    /// `g1/manager.md` names it too).
+    fn end_special_sequence(&mut self);
 }

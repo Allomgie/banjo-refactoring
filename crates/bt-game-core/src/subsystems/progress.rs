@@ -1622,6 +1622,14 @@ mod tests {
     }
 
     impl MusicWorld for LogWorld {
+        fn stop_theme(&mut self) {
+            unreachable!("MusicWorld::stop_theme is not called by this test world")
+        }
+
+        fn switch_level_theme(&mut self, _: i32) {
+            unreachable!("MusicWorld::switch_level_theme is not called by this test world")
+        }
+
         fn start_track(&mut self, _: i32) {
             unreachable!()
         }

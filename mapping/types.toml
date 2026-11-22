@@ -24022,16 +24022,6 @@ confidence = "medium"
 summary = "T6 fixed, 4b. The zone bounds of a map (`D_8012AE80`, `D_8012AF60`)."
 
 [[type]]
-name = "ReturnPoint"
-module = "bt_game::world::transit"
-kind = "struct"
-size = "unknown"
-origin = []
-source = "decomp"
-confidence = "medium"
-summary = "T1 fixed. A place to go back to (4 bytes: two halfwords)."
-
-[[type]]
 name = "Warps"
 module = "bt_game::world::transit"
 kind = "struct"
@@ -24417,3 +24407,27 @@ origin = ["src/core2/1E83B90.c:LocalOutput"]
 source = "decomp"
 confidence = "medium"
 summary = "T8 fixed. A triangle handed to the player's floor search: three corners in whole units (nine halfwords, 18 bytes), which the floor gather appends behind the caller's cursor."
+
+# rest_transit (wave 4b, g1/transit.md): the entry ReturnPoint of K0-D with its two fields.
+
+[[type]]
+name = "ReturnPoint"
+module = "bt_game::world::transit"
+kind = "struct"
+size = 0x4
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T1 fixed. A place to go back to (4 bytes: two halfwords): an entry of the return points `D_80127050` (four of them, the newest first) that `func_8009EB24` pushes and `func_8009EC08` reads."
+
+[[type.field]]
+offset = 0x00
+name = "map"
+meaning = "the map; 0 marks an empty entry (the one test of the newest entry)"
+confidence = "high"
+
+[[type.field]]
+offset = 0x02
+name = "entrance"
+meaning = "the entrance of the map, a signed halfword"
+confidence = "high"

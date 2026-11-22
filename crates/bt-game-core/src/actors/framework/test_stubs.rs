@@ -4998,6 +4998,27 @@ macro_rules! k0d_underwater_world_stubs {
 macro_rules! k0d_screen_effect_world_stubs {
     ($who:literal) => {
         #[allow(unused_variables)]
+        fn transition_covers_screen(&mut self) -> bool {
+            unreachable!(concat!(
+                "ScreenEffectWorld::transition_covers_screen is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn start_exit_transition(&mut self) {
+            unreachable!(concat!(
+                "ScreenEffectWorld::start_exit_transition is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn start_listed_transition(&mut self, entry: i32) {
+            unreachable!(concat!(
+                "ScreenEffectWorld::start_listed_transition is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
         fn mirror_is_reflecting(&mut self) -> bool {
             unreachable!(concat!(
                 "ScreenEffectWorld::mirror_is_reflecting is not called by ",

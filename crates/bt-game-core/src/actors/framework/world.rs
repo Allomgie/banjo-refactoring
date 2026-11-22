@@ -928,6 +928,19 @@ pub trait ScreenEffectWorld {
     /// Whether the main screen transition is on (`func_800C954C`,
     /// `TransitionObjects::main_is_active`).
     fn main_transition_active(&mut self) -> bool;
+
+    /// Whether the transition has covered the screen (`func_800C9510`).
+    /// Added by 4b's `world::transit` (`g1/transit.md` F20, D-4b-5, D-4b-9).
+    fn transition_covers_screen(&mut self) -> bool;
+
+    /// Starts the exit transition (`func_800C9610`). Added by
+    /// `world::transit` (F20).
+    fn start_exit_transition(&mut self);
+
+    /// Starts the transition of an entry of the transition list
+    /// (`func_800C964C`; `Transition::start_listed_transition`): the entry as
+    /// the `int` the warp request's setter got. Added by `world::transit` (F21).
+    fn start_listed_transition(&mut self, entry: i32);
 }
 
 /// Up-calls into `bt_render::sprite` (R-lower, form 2; owner: group 1). A
@@ -997,6 +1010,19 @@ pub trait MusicWorld {
     /// Starts a track unless the music slot is taken (`func_800FC6B0`; the
     /// first-use jingle of `subsystems::progress`, `g4/progress.md` F1).
     fn start_track_if_free(&mut self, track: i32);
+
+    /// Stops the theme (`func_800FE4E4`; `bt_audio::music`'s
+    /// `Music::stop_theme`, whose result the callers do not read). Added by
+    /// 4b's `world::transit` (`g1/transit.md` F16, D-4b-5; 4c's
+    /// `g3/machine.md` names it too).
+    fn stop_theme(&mut self);
+
+    /// The game changes the map to `new_map`: the level theme keeps or
+    /// stops the music (`func_800FE8EC`; `bt_audio::music`'s
+    /// `Music::switch_level_theme`). Added by 4b's `world::transit`
+    /// (`g1/transit.md` F14, F15, F17, D-4b-5). The original's callers pass
+    /// the map as the `int` they hold.
+    fn switch_level_theme(&mut self, new_map: i32);
 }
 
 /// Up-calls into `bt_render::model` (all of it but `points`): the draw

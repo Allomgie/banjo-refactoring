@@ -1,0 +1,233 @@
+# Harness specification for return_to_map of bt_game_core::world::transit
+# (plan g1/transit.md, row C9; step rest_transit; docs/VERIFICATION.md §4).
+#
+# core2/1E78BF0.c (decomp dd255b2), func_800A05DC: sends the player back to
+# the newest return point (the parked member's place is pushed for the one
+# read while the pair is split up). Every callee of another module is a stub
+# (R-reach): the party (func_800F9110, func_8008E23C, func_800F8F3C,
+# func_800F8DA8, func_800F89E4, func_800F8A80), the session (func_800A9C98,
+# func_800A9CDC), the map manager (func_800EA05C, func_800EA090), the level
+# theme (func_800FE8EC) and the screen's transitions (func_800C9510,
+# func_800C9610). The functions of this module the original calls run for real
+# under `allow`: the return points' push, read and pop, and the warp
+# request's func_800A794C with its callees; so the state is the stack, its
+# count and the game's block.
+#
+# The newest return point has a map (1 to 0x7FFF) in every case: without one
+# the original warps to two halfwords that nothing has set (Q-4b1-13) and the
+# port panics (a unit test of the adapter asserts it; DEVIATIONS glitch
+# candidate). The range stops at 0x7FFF: the original's halfword is signed
+# where the port's MapId is not; they differ from 0x8000 on (the level
+# theme's switch gets the map as an int), which no map of the game has
+# (the maps are below 0x200). The same holds for the party's left map: the
+# stub's values below keep its low halfword below 0x8000.
+#
+# The stubs that answer yes or no draw random_bool; the party's left map
+# (func_800F89E4) and the current map (func_800EA05C) are fixed per entry, so
+# that each branch of the comparison and the "no map" test is reached: equal
+# maps (also through the low halfword: 0x10005 is the map 5), unequal maps,
+# the map 0 (nothing to push) and a map whose low halfword is 0 (0x20000:
+# nothing to push either). The second argument of func_800F89E4 is a local of
+# the original (the stack).
+
+module = "bt_game_core::world::transit"
+tu = "core2/1E78BF0.c"
+# The function calls stubs and writes the stack and the game's block: a
+# snapshot (R-6.5), confirmed.
+verification = "snapshot"
+callees = "function"
+cases = 600
+
+# ---- layouts ----
+
+[[layout]]
+name = "ReturnPoints"
+size = 16
+fields = [
+  { offset = 0x00, type = "u16", name = "map0", range = [1.0, 32767.0], special = [1, 2, 0x1FF, 0x7FFF] },
+  { offset = 0x02, type = "i16", name = "entrance0", range = [-32768.0, 32767.0], special = [0, 1, -1, 32767, -32768] },
+  { offset = 0x04, type = "u16", name = "map1", range = [0.0, 65535.0], special = [0, 1, 0x7FFF, 0x8000, 0xFFFF] },
+  { offset = 0x06, type = "i16", name = "entrance1", range = [-32768.0, 32767.0], special = [0, 1, -1, 32767, -32768] },
+  { offset = 0x08, type = "u16", name = "map2", range = [0.0, 65535.0], special = [0, 1, 0x7FFF, 0x8000, 0xFFFF] },
+  { offset = 0x0A, type = "i16", name = "entrance2", range = [-32768.0, 32767.0], special = [0, 1, -1, 32767, -32768] },
+  { offset = 0x0C, type = "u16", name = "map3", range = [0.0, 65535.0], special = [0, 1, 0x7FFF, 0x8000, 0xFFFF] },
+  { offset = 0x0E, type = "i16", name = "entrance3", range = [-32768.0, 32767.0], special = [0, 1, -1, 32767, -32768] },
+]
+
+[[layout]]
+name = "GameBlock"
+size = 0x20
+fields = [
+  # +0x06: the "keep the level" halfword (setters 1 and 0, the getter returns it).
+  { offset = 0x06, type = "i16", name = "keep_level", range = "any", special = [0, 1, -1, 0x100, 0x7FFF, -32768] },
+  # +0x10: the warp request's target map (a halfword; 0 is none). Maps are below
+  # 0x200: the range stops at 0x7FFF (the original's halfword is signed, the
+  # port's MapId is not: they differ from 0x8000 on, which no map has).
+  { offset = 0x10, type = "u16", name = "map", range = [0.0, 32767.0], special = [0, 1, 0x1FF, 0x7FFF] },
+  # +0x12: the kind (the byte the update switches on).
+  { offset = 0x12, type = "u8", name = "kind", range = [0.0, 255.0], special = [0, 1, 2, 3, 255] },
+  { offset = 0x13, type = "u8", name = "entrance", range = [0.0, 255.0], special = [0, 1, 255] },
+  { offset = 0x14, type = "u8", name = "transition", range = [0.0, 255.0], special = [0, 1, 255] },
+  { offset = 0x15, type = "u8", name = "reload_level", range = [0.0, 255.0], special = [0, 1, 255] },
+  { offset = 0x16, type = "u8", name = "reset_game", range = [0.0, 255.0], special = [0, 1, 255] },
+  { offset = 0x17, type = "u8", name = "transition_entry", range = [0.0, 255.0], special = [0, 1, 255] },
+  { offset = 0x18, type = "u8", name = "reload_level_next", range = [0.0, 255.0], special = [0, 1, 2, 255] },
+  # +0x1A, +0x1B: the queued change of mode and its second argument.
+  { offset = 0x1A, type = "u8", name = "queued_mode", range = [0.0, 255.0], special = [0, 1, 255] },
+  { offset = 0x1B, type = "u8", name = "queued_mode_fade_in", range = [0.0, 255.0], special = [0, 1, 255] },
+]
+
+# ---- state ----
+
+[[state]]
+name = "return_points"
+global = "D_80127050"
+layout = "ReturnPoints"
+
+[[state]]
+name = "count"
+global = "D_80127060"
+type = "u8"
+special = [0, 1, 2, 3, 4, 5, 255]
+
+[[state]]
+name = "game"
+global = "D_80127630"
+layout = "GameBlock"
+
+# ---- functions ----
+
+[[function]]
+original = "func_800A05DC"
+rust = "return_to_map"
+allow = [
+  "func_8009EB24", "func_8009EC60", "func_8009EC08", "func_8009EBD0",
+  "func_800A794C", "func_800A7A18", "func_800A7A90", "func_800A7B18",
+]
+inputs = [
+  { name = "player", type = "i32", range = [0.0, 7.0], special = [0, 1, 7] },
+]
+stubs = [
+  { callee = "func_800F9110", args = ["i32"] },
+  { callee = "func_800A9C98", returns = "i32", value = "random_bool" },
+  { callee = "func_800A9CDC" },
+  { callee = "func_8008E23C", returns = "i32", value = "random_bool" },
+  { callee = "func_800F8F3C" },
+  { callee = "func_800F8DA8", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F89E4", args = ["i32", "ptr"], returns = "i32", value = "random_bool" },
+  { callee = "func_800EA05C", returns = "u16", value = "random_bool" },
+  { callee = "func_800F8A80", args = ["i32"], returns = "u8", value = "random" },
+  { callee = "func_800EA090", returns = "i16", value = "random" },
+  { callee = "func_800FE8EC", args = ["i32"] },
+  { callee = "func_800C9510", returns = "i32", value = "random_bool" },
+  { callee = "func_800C9610" },
+]
+notes = "The left map and the current map are 0 or 1: no map to push (0), the equal maps (1 and 1) and the unequal (1 and 0). The special sequence, the split pair, the member and the transitions are drawn per case."
+
+[[function]]
+original = "func_800A05DC"
+rust = "return_to_map"
+allow = [
+  "func_8009EB24", "func_8009EC60", "func_8009EC08", "func_8009EBD0",
+  "func_800A794C", "func_800A7A18", "func_800A7A90", "func_800A7B18",
+]
+inputs = [
+  { name = "player", type = "i32", range = [0.0, 7.0], special = [0, 1, 7] },
+]
+stubs = [
+  { callee = "func_800F9110", args = ["i32"] },
+  { callee = "func_800A9C98", returns = "i32", value = "random_bool" },
+  { callee = "func_800A9CDC" },
+  { callee = "func_8008E23C", returns = "i32", value = "random_bool" },
+  { callee = "func_800F8F3C" },
+  { callee = "func_800F8DA8", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F89E4", args = ["i32", "ptr"], returns = "i32", value = 0x10005 },
+  { callee = "func_800EA05C", returns = "u16", value = 5 },
+  { callee = "func_800F8A80", args = ["i32"], returns = "u8", value = "random" },
+  { callee = "func_800EA090", returns = "i16", value = "random" },
+  { callee = "func_800FE8EC", args = ["i32"] },
+  { callee = "func_800C9510", returns = "i32", value = "random_bool" },
+  { callee = "func_800C9610" },
+]
+notes = "The left map 0x10005 is the halfword 5: equal to the current map 5 (the member's map entrance is asked, func_800EA090), pushed as the map 5."
+
+[[function]]
+original = "func_800A05DC"
+rust = "return_to_map"
+allow = [
+  "func_8009EB24", "func_8009EC60", "func_8009EC08", "func_8009EBD0",
+  "func_800A794C", "func_800A7A18", "func_800A7A90", "func_800A7B18",
+]
+inputs = [
+  { name = "player", type = "i32", range = [0.0, 7.0], special = [0, 1, 7] },
+]
+stubs = [
+  { callee = "func_800F9110", args = ["i32"] },
+  { callee = "func_800A9C98", returns = "i32", value = "random_bool" },
+  { callee = "func_800A9CDC" },
+  { callee = "func_8008E23C", returns = "i32", value = "random_bool" },
+  { callee = "func_800F8F3C" },
+  { callee = "func_800F8DA8", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F89E4", args = ["i32", "ptr"], returns = "i32", value = 0x1FF },
+  { callee = "func_800EA05C", returns = "u16", value = 0x1FE },
+  { callee = "func_800F8A80", args = ["i32"], returns = "u8", value = "random" },
+  { callee = "func_800EA090", returns = "i16", value = "random" },
+  { callee = "func_800FE8EC", args = ["i32"] },
+  { callee = "func_800C9510", returns = "i32", value = "random_bool" },
+  { callee = "func_800C9610" },
+]
+notes = "Unequal maps: the member's own entrance is asked (func_800F8A80)."
+
+[[function]]
+original = "func_800A05DC"
+rust = "return_to_map"
+allow = [
+  "func_8009EB24", "func_8009EC60", "func_8009EC08", "func_8009EBD0",
+  "func_800A794C", "func_800A7A18", "func_800A7A90", "func_800A7B18",
+]
+inputs = [
+  { name = "player", type = "i32", range = [0.0, 7.0], special = [0, 1, 7] },
+]
+stubs = [
+  { callee = "func_800F9110", args = ["i32"] },
+  { callee = "func_800A9C98", returns = "i32", value = "random_bool" },
+  { callee = "func_800A9CDC" },
+  { callee = "func_8008E23C", returns = "i32", value = "random_bool" },
+  { callee = "func_800F8F3C" },
+  { callee = "func_800F8DA8", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F89E4", args = ["i32", "ptr"], returns = "i32", value = 0x7FFF },
+  { callee = "func_800EA05C", returns = "u16", value = 0x7FFF },
+  { callee = "func_800F8A80", args = ["i32"], returns = "u8", value = "random" },
+  { callee = "func_800EA090", returns = "i16", value = "random" },
+  { callee = "func_800FE8EC", args = ["i32"] },
+  { callee = "func_800C9510", returns = "i32", value = "random_bool" },
+  { callee = "func_800C9610" },
+]
+notes = "Equal maps at the top of the range."
+
+[[function]]
+original = "func_800A05DC"
+rust = "return_to_map"
+allow = [
+  "func_8009EB24", "func_8009EC60", "func_8009EC08", "func_8009EBD0",
+  "func_800A794C", "func_800A7A18", "func_800A7A90", "func_800A7B18",
+]
+inputs = [
+  { name = "player", type = "i32", range = [0.0, 7.0], special = [0, 1, 7] },
+]
+stubs = [
+  { callee = "func_800F9110", args = ["i32"] },
+  { callee = "func_800A9C98", returns = "i32", value = "random_bool" },
+  { callee = "func_800A9CDC" },
+  { callee = "func_8008E23C", returns = "i32", value = "random_bool" },
+  { callee = "func_800F8F3C" },
+  { callee = "func_800F8DA8", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F89E4", args = ["i32", "ptr"], returns = "i32", value = 0x20000 },
+  { callee = "func_800EA05C", returns = "u16", value = 3 },
+  { callee = "func_800F8A80", args = ["i32"], returns = "u8", value = "random" },
+  { callee = "func_800EA090", returns = "i16", value = "random" },
+  { callee = "func_800FE8EC", args = ["i32"] },
+  { callee = "func_800C9510", returns = "i32", value = "random_bool" },
+  { callee = "func_800C9610" },
+]
+notes = "A left map of 0x20000 is the halfword 0: nothing is pushed, whatever the current map (3 here)."

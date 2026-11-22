@@ -6,22 +6,68 @@
 //! **Wave 4b's step K0-D declares this module's shared items.** What is declared
 //! here: the state [`Transit`] (S4) with the state trait [`TransitState`] (F1),
 //! the return point [`ReturnPoint`] and the service trait [`TransitWorld`] (F23
-//! and the methods `g1/transit.md` adds by R-up and R-leaf). The functions of
-//! the TUs `core2/1E78170.c`, `core2/1E78BF0.c` and `core2/1E80A70.c` come with
-//! the unit `g1/transit.md`: [`warp_request`] is its second file, the rest are
-//! methods on [`Transit`] and free functions of this file. The warp request's
+//! and the methods `g1/transit.md` adds by R-up and R-leaf). The warp request's
 //! record is [`WarpRequest`](crate::world::manager::WarpRequest), a part of
 //! `world::manager`'s [`GameCore`](crate::world::manager::GameCore) (Q-4b-5).
+//!
+//! **The rest of `g1/transit.md` (step `rest_transit`) ports the 26 functions
+//! of the three TUs `core2/1E78170.c`, `core2/1E78BF0.c` and
+//! `core2/1E80A70.c` that the mapping gives to `bt_game::world::transit`.**
+//! This file holds the return points and the way back to them:
+//!
+//! | Original | Port |
+//! |---|---|
+//! | `func_8009EB24`, `func_8009EB8C`, `func_8009EBD0` | [`Transit::push_return_point`], [`Transit::reset_to_return_point`], [`Transit::pop_return_point`] |
+//! | `func_8009EC08`, `func_8009EC3C`, `func_8009EC60`, `func_8009EC7C`, `func_8009EC88` | [`Transit::return_point`], [`Transit::clear_return_points`], [`Transit::set_newest_return_point`], [`Transit::return_point_count`], [`Transit::replace_return_point`] |
+//! | `func_800A05DC` | [`return_to_map`] (with [`ReturnWorld`]) |
+//!
+//! The warp request's functions (`core2/1E80A70.c`) are in [`warp_request`].
 //!
 //! Original globals: `D_80127040` +0x10 to +0x20 are [`Transit::return_points`]
 //! and [`Transit::return_point_count`]. The leaves' records
 //! ([`Transit::warps`] and the tables) are 4d's: provisional until it ports them.
+//!
+//! Equivalence decisions:
+//!
+//! - **\[E\] The stack is a shift register.** A push moves the three newest
+//!   entries one place down and a pop moves the three oldest one place up,
+//!   leaving the oldest entry as it is (so it is held twice). The count is a
+//!   byte that only counts: it wraps (a pop at 0 gives 255, 255 pushes give 0
+//!   again) and the entries do not follow it. [`Transit::return_point`] tests
+//!   the newest entry's map, never the count.
+//! - **\[E\] The halfwords.** The K&R functions with `s16` parameters
+//!   (`func_8009EB24`, `func_8009EB8C`, `func_8009EC60`) keep the low halfword
+//!   of what they get: the typed [`ReturnPoint`] has no more bits. The
+//!   comparison of `func_8009EC88` is between its `int` arguments and the
+//!   sign-extended halfwords; for arguments of a halfword's range it is the
+//!   comparison of two return points. Arguments beyond a halfword never match
+//!   in the original and are not expressible: a caller holds a [`ReturnPoint`].
+//! - **\[E\] `func_800A05DC`** holds the pushed point only for the one read:
+//!   push, read the newest, pop (the push has lost the oldest return point by
+//!   then, and the pop holds the new oldest one twice, which the state shows).
+//!   The parked member's map is narrowed to the halfword the original keeps it in (`as i16`), and
+//!   compared with the current map as the original does: the map as an
+//!   unsigned halfword, the narrowed value signed.
+//! - **\[E\] The player's slot** that `func_800A05DC` passes to
+//!   `func_8008E23C` is not passed on: `PartyWorld::is_split_up` takes none
+//!   (4c's form; the callee does not read it).
+//!
+//! Bugs of the game: with no return point at all, `func_800A05DC` warps to
+//! two halfwords that nothing has set (Q-4b1-13): the port panics, with the
+//! message "return_to_map: no return point"; and `func_8009EC88` with a count
+//! above 4 and no match reads past the four entries (the port panics, "the
+//! count passes the four return points"). Both are glitch candidates
+//! (DEVIATIONS §1).
 
 use crate::actors::framework::markers::MarkerId;
 use crate::actors::framework::props::NodePropRef;
+use crate::actors::framework::world::{MusicWorld, PlayerWorld, ScreenEffectWorld};
 use crate::actors::player::PlayerSlot;
+use crate::actors::player::party::PartyWorld;
 use crate::session::SessionWorld;
-use crate::world::manager::{MapId, WarpKind};
+use crate::world::manager::{ManagerWorld, MapId, WarpKind};
+
+use self::warp_request::request_return_warp;
 
 pub mod warp_request;
 
@@ -146,6 +192,86 @@ pub trait TransitWorld {
     fn empty_warp_trigger(&mut self, node: NodePropRef, marker: MarkerId);
 }
 
+impl Transit {
+    /// F3 \[fixed\]. Pushes a return point: the three newest move down (the
+    /// oldest is lost), the count goes up (wrapping), the point becomes the
+    /// newest.
+    #[doc(alias = "func_8009EB24")]
+    pub fn push_return_point(&mut self, point: ReturnPoint) {
+        self.return_points
+            .copy_within(0..RETURN_POINT_CAPACITY - 1, 1);
+        self.return_point_count = self.return_point_count.wrapping_add(1);
+        self.set_newest_return_point(point);
+    }
+
+    /// F4 \[fixed\]. Forgets all return points, then holds this one (count 1).
+    /// No caller in the game (decomp `dd255b2`).
+    #[doc(alias = "func_8009EB8C")]
+    pub fn reset_to_return_point(&mut self, point: ReturnPoint) {
+        self.clear_return_points();
+        self.return_point_count = self.return_point_count.wrapping_add(1);
+        self.set_newest_return_point(point);
+    }
+
+    /// F5 \[fixed\]. Pops the newest: the three older move up (the oldest
+    /// stays in place, so it is held twice), the count goes down (wrapping).
+    #[doc(alias = "func_8009EBD0")]
+    pub fn pop_return_point(&mut self) {
+        self.return_points.copy_within(1..RETURN_POINT_CAPACITY, 0);
+        self.return_point_count = self.return_point_count.wrapping_sub(1);
+    }
+
+    /// F6 \[fixed; O4, O6: returned\]. The newest return point; `None` when
+    /// its map is none (the count is not asked).
+    #[doc(alias = "func_8009EC08")]
+    pub fn return_point(&self) -> Option<ReturnPoint> {
+        let newest = self.return_points[0];
+        (newest.map != MapId::NONE).then_some(newest)
+    }
+
+    /// F7 \[fixed\]. Empties the four entries and the count.
+    #[doc(alias = "func_8009EC3C")]
+    pub fn clear_return_points(&mut self) {
+        self.return_points = [ReturnPoint::default(); RETURN_POINT_CAPACITY];
+        self.return_point_count = 0;
+    }
+
+    /// F8 \[fixed\]. Overwrites the newest entry.
+    #[doc(alias = "func_8009EC60")]
+    pub fn set_newest_return_point(&mut self, point: ReturnPoint) {
+        self.return_points[0] = point;
+    }
+
+    /// F9 \[fixed\]. The count, the byte as it is.
+    #[doc(alias = "func_8009EC7C")]
+    pub fn return_point_count(&self) -> i32 {
+        i32::from(self.return_point_count)
+    }
+
+    /// F10 \[fixed\]. Replaces the first of the counted entries that equals
+    /// `old`, newest first; whether one did.
+    ///
+    /// The original reads on past the four entries when the count is above 4
+    /// and none of the four matches (into the count's own bytes); the port
+    /// panics there (a glitch candidate, DEVIATIONS §1).
+    #[doc(alias = "func_8009EC88")]
+    pub fn replace_return_point(&mut self, old: ReturnPoint, new: ReturnPoint) -> bool {
+        for place in 0..usize::from(self.return_point_count) {
+            let Some(entry) = self.return_points.get_mut(place) else {
+                panic!(
+                    "return points: replace_return_point: the count {} passes the four return points without a match",
+                    self.return_point_count
+                );
+            };
+            if *entry == old {
+                *entry = new;
+                return true;
+            }
+        }
+        false
+    }
+}
+
 /// The entrance markers of a special sequence are numbered from this offset
 /// (entrance 1 is marker 0x80).
 const SPECIAL_SEQUENCE_OFFSET: i32 = 0x7F;
@@ -168,6 +294,100 @@ pub fn entrance_marker_id<W: SessionWorld>(world: &mut W, entrance: i32) -> i32 
     0
 }
 
+/// What the way back reaches: the state of `world::transit`, the warp request
+/// (`world::manager`'s block, the music, the screen's transitions), the party,
+/// the player's roster and the session.
+pub trait ReturnWorld:
+    TransitState
+    + ManagerWorld
+    + PartyWorld
+    + PlayerWorld
+    + SessionWorld
+    + MusicWorld
+    + ScreenEffectWorld
+{
+}
+
+impl<W> ReturnWorld for W where
+    W: TransitState
+        + ManagerWorld
+        + PartyWorld
+        + PlayerWorld
+        + SessionWorld
+        + MusicWorld
+        + ScreenEffectWorld
+{
+}
+
+/// The member of the party whose place the way back goes to: Banjo's number.
+const BANJO: i32 = 0xA;
+/// Kazooie's number.
+const KAZOOIE: i32 = 0xB;
+
+/// F11 \[fixed\]. Sends the player back: in a special sequence only its end
+/// is asked for; else, while the pair is split up, the parked member's
+/// place is pushed for the moment; the newest return point is the warp's
+/// target (a level-reloading warp with transition 1).
+///
+/// The party's byte `D_801354FD` is set to 1 first, in every case. The
+/// player's slot is passed to `func_8008E23C` in the original, which does not
+/// read it: [`PartyWorld::is_split_up`] takes none.
+///
+/// Panics, with "return_to_map: no return point", when there is none to go
+/// back to: the original warps to two halfwords that nothing has set
+/// (Q-4b1-13; a glitch candidate, DEVIATIONS §1).
+#[doc(alias = "func_800A05DC")]
+pub fn return_to_map<W: ReturnWorld>(world: &mut W, _player: PlayerSlot) {
+    world.set_party_byte_fd(1);
+    if world.in_special_sequence() {
+        world.end_special_sequence();
+        return;
+    }
+    let pushed = if world.is_split_up() {
+        Some(parked_return_point(world)).filter(|point| point.map != MapId::NONE)
+    } else {
+        None
+    };
+    if let Some(point) = pushed {
+        world.transit_mut().push_return_point(point);
+    }
+    let newest = world.transit().return_point();
+    if pushed.is_some() {
+        world.transit_mut().pop_return_point();
+    }
+    let Some(target) = newest else {
+        panic!("return_to_map: no return point");
+    };
+    request_return_warp(world, target.map, i32::from(target.entrance), 1);
+}
+
+/// H1 \[preferred\]. Where the parked member waits: its map and the
+/// entrance (the map's own entrance when it is the current map).
+///
+/// The parked pair is placed first; Banjo is the member when he is parked,
+/// else Kazooie. The map is the halfword the original keeps it in; it is
+/// compared with the current map as the original does (the narrowed map
+/// signed, the current map unsigned).
+fn parked_return_point<W: ReturnWorld>(world: &mut W) -> ReturnPoint {
+    world.place_parked_pair();
+    let member = if world.character_is_parked(BANJO) {
+        BANJO
+    } else {
+        KAZOOIE
+    };
+    let (_place, left_map) = world.left_at(member);
+    let map = left_map as i16;
+    let entrance = if i32::from(world.current_map().0) != i32::from(map) {
+        i16::from(world.parked_entrance(member))
+    } else {
+        world.map_entrance()
+    };
+    ReturnPoint {
+        map: MapId(map as u16),
+        entrance,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -175,6 +395,10 @@ mod tests {
     struct Sequence(bool);
 
     impl SessionWorld for Sequence {
+        fn end_special_sequence(&mut self) {
+            unreachable!("SessionWorld::end_special_sequence is not called by this test world")
+        }
+
         #[allow(unused_variables)]
         fn game_mode(&mut self) -> i16 {
             unreachable!("SessionWorld::game_mode is not called by this test world")
@@ -204,6 +428,128 @@ mod tests {
         fn in_multiplayer(&mut self) -> bool {
             unreachable!("the entrance lookup asks no multiplayer state")
         }
+    }
+
+    fn point(map: u16, entrance: i16) -> ReturnPoint {
+        ReturnPoint {
+            map: MapId(map),
+            entrance,
+        }
+    }
+
+    /// A stack with the points 1 to 4 pushed in this order (4 is the newest).
+    fn four_points() -> Transit {
+        let mut transit = Transit::default();
+        for n in 1..=4 {
+            transit.push_return_point(point(n, -(n as i16)));
+        }
+        transit
+    }
+
+    #[test]
+    fn a_push_moves_the_points_down_and_loses_the_oldest() {
+        let mut transit = four_points();
+        assert_eq!(transit.return_point_count(), 4);
+        assert_eq!(
+            transit.return_points,
+            [point(4, -4), point(3, -3), point(2, -2), point(1, -1)]
+        );
+        transit.push_return_point(point(5, -5));
+        assert_eq!(
+            transit.return_points,
+            [point(5, -5), point(4, -4), point(3, -3), point(2, -2)]
+        );
+        // The count is not tied to the entries: it goes on to 5.
+        assert_eq!(transit.return_point_count(), 5);
+    }
+
+    #[test]
+    fn a_pop_moves_the_points_up_and_holds_the_oldest_twice() {
+        let mut transit = four_points();
+        transit.pop_return_point();
+        assert_eq!(
+            transit.return_points,
+            [point(3, -3), point(2, -2), point(1, -1), point(1, -1)]
+        );
+        assert_eq!(transit.return_point_count(), 3);
+    }
+
+    #[test]
+    fn the_count_wraps_as_a_byte() {
+        let mut transit = Transit::default();
+        transit.pop_return_point();
+        assert_eq!(transit.return_point_count(), 255);
+        transit.push_return_point(point(7, 1));
+        assert_eq!(transit.return_point_count(), 0);
+        // The count 0 does not hide the point: the map is what is tested.
+        assert_eq!(transit.return_point(), Some(point(7, 1)));
+    }
+
+    #[test]
+    fn the_newest_point_is_none_when_its_map_is_none() {
+        let mut transit = Transit::default();
+        assert_eq!(transit.return_point(), None);
+        // A point with an entrance and no map is no point (a count of 3 is not asked).
+        transit.set_newest_return_point(point(0, 9));
+        transit.return_point_count = 3;
+        assert_eq!(transit.return_point(), None);
+        transit.set_newest_return_point(point(0x25, 9));
+        assert_eq!(transit.return_point(), Some(point(0x25, 9)));
+    }
+
+    #[test]
+    fn a_reset_holds_this_point_alone() {
+        let mut transit = four_points();
+        transit.return_point_count = 200;
+        transit.reset_to_return_point(point(9, 8));
+        assert_eq!(
+            transit.return_points,
+            [point(9, 8), point(0, 0), point(0, 0), point(0, 0)]
+        );
+        assert_eq!(transit.return_point_count(), 1);
+    }
+
+    #[test]
+    fn clearing_empties_the_entries_and_the_count() {
+        let mut transit = four_points();
+        transit.clear_return_points();
+        assert_eq!(transit, Transit::default());
+    }
+
+    #[test]
+    fn a_replace_changes_the_first_counted_match_only() {
+        let mut transit = four_points();
+        transit.return_points[2] = point(4, -4);
+        assert!(transit.replace_return_point(point(4, -4), point(8, 8)));
+        assert_eq!(
+            transit.return_points,
+            [point(8, 8), point(3, -3), point(4, -4), point(1, -1)]
+        );
+        // A match in the map alone or in the entrance alone is no match.
+        assert!(!transit.replace_return_point(point(3, 0), point(5, 5)));
+        assert!(!transit.replace_return_point(point(0, -3), point(5, 5)));
+        // An entry past the count is never replaced.
+        transit.return_point_count = 1;
+        assert!(!transit.replace_return_point(point(1, -1), point(5, 5)));
+        transit.return_point_count = 0;
+        assert!(!transit.replace_return_point(point(8, 8), point(5, 5)));
+        assert_eq!(transit.return_points[0], point(8, 8));
+    }
+
+    #[test]
+    fn a_match_among_the_four_is_found_whatever_the_count() {
+        let mut transit = four_points();
+        transit.return_point_count = 255;
+        assert!(transit.replace_return_point(point(1, -1), point(6, 6)));
+        assert_eq!(transit.return_points[3], point(6, 6));
+    }
+
+    #[test]
+    #[should_panic(expected = "passes the four return points without a match")]
+    fn a_replace_past_the_four_entries_panics() {
+        let mut transit = four_points();
+        transit.return_point_count = 5;
+        transit.replace_return_point(point(9, 9), point(1, 1));
     }
 
     #[test]
