@@ -531,6 +531,9 @@ Bugs in the game itself (category G) are not listed here; they are in
 | `core2/1E80A70.c` | `func_800A7FB4` | Declared without parameters and calls `func_800A7584()` without arguments: its own `$a0` and `$a1` pass through (no caller in the game) | rest_transit port, 2026-11-22 |
 | `core2/1E80A70.c` | `func_800A81C4` | Passes the target's map `mapValue` (an `s16`) to `_gcsectionDll_entrypoint_4` sign-extended, and the current map (a `u16`) zero-extended | rest_transit port, 2026-11-22 |
 | `core2/1E78170.c` | `func_8009EB24`, `func_8009EB8C`, `func_8009EC60` | K&R definitions with `s16` parameters: they keep the low halfword of an `int` argument | rest_transit port, 2026-11-22 |
+| `core2/1E7AB30.c` | `func_800A13B0` | Calls `_gcsectionDll_entrypoint_2()` without an argument at its first lookup; the machine code passes `$a0`, which still holds `param_0`, so both lookups take the map. Passing `param_0` would produce the same code | machine code, rest_ui_a2, 2026-11-22 |
+| `core2/1EABAC0.c` | `func_800D2820`, `func_800D27F4` | Declared `void` and calling `func_800D21D0()` without an argument (the item passes in `$a0`); the wrapper returns what its callee (`func_800D2398`, `func_800D23E8`) left in `$v0`, and `func_800A1450` tests that result | machine code of `func_800A1450`, rest_ui_a2, 2026-11-22 |
+| `core2/1E7AB30.c` | `func_800A1240` | Calls `func_800D5210()` without an argument; `$a0` still holds `param_0` (the transformation), which `func_800D5210` takes | machine code, rest_ui_a2, 2026-11-22 |
 
 The trial translations were quick and not checked against the assembly; each
 entry should be confirmed before it is acted on.

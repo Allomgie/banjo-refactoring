@@ -1,35 +1,46 @@
 # Harness specification for bt_game_core::subsystems::ui (docs/VERIFICATION.md
-# §4), plan g4/ui.md, the first rest (`rest_ui_a`): the pause layer's functions
-# of core2/1E99980.c that need no other module (C5, C6's helpers, C7's reader).
+# §4), plan g4/ui.md: the pause layer's functions of core2/1E99980.c, the first
+# rest (`rest_ui_a`: C5, C6's helpers) and the second (`rest_ui_a2`: C6's
+# func_800C0984 and func_800C0FD8, C7's func_800C0A34).
 #
-# The state is the three words of the layer: D_80128AF0 (the pause menu's
-# record, tested against 0 once per user: the case holds 0 or a pointer-like
-# word, and the leaf's record is the adapter's `menu_word`, the word the leaf
-# returned), D_80128AF4 (the player who paused) and D_80128B00 (the countdown
-# to the release of the game's assets). D_8011A7D0 (`world_drawn`) is read and
-# written by func_800C0984 only, which this part does not port.
+# The state is the words of the layer: D_80128AF0 (the pause menu's record,
+# tested against 0 once per user: the case holds 0 or a pointer-like word, and
+# the leaf's record is the adapter's `menu_word`, the word the leaf returned),
+# D_80128AF4 (the player who paused), D_80128B00 (the countdown to the release
+# of the game's assets), D_8011A7D0 (the world was drawn in the last frame; the
+# plan's `world_drawn`, 0 or 1: the original stores only those two) and
+# D_8012762C (the level, a byte the pause test reads itself: state, not a call).
 #
-# Ported here: func_800C08F8, func_800C0920 and func_800C0948 (make, free and
-# run the menu), func_800C0A2C (empty), func_800C0BB4 (the player who paused),
-# func_800C0F8C (keeps the frame) and func_800C1044 (draws the world again).
-# func_800C08C0 (the defrag of the record) is dropped (D-20): the port has no
-# heap block to move. func_800C0F8C and func_800C1044 have no C in the plan's
-# sense ([A] the plan's P4-25): they were checked against the build's machine
-# code (a call of func_800EA34C with 0 or 1; func_800C0F8C then stores 2 in the
-# countdown, asks for the spare image, then the frame image and calls
-# func_800C0BC0 with the cursor, the spare image and the frame image).
+# Ported by the first rest: func_800C08F8, func_800C0920 and func_800C0948
+# (make, free and run the menu), func_800C0A2C (empty), func_800C0BB4 (the
+# player who paused), func_800C0F8C (keeps the frame) and func_800C1044
+# (draws the world again). func_800C08C0 (the defrag of the record) is dropped
+# (D-20): the port has no heap block to move. func_800C0F8C and func_800C1044
+# have no C in the plan's sense ([A] the plan's P4-25): they were checked
+# against the build's machine code (a call of func_800EA34C with 0 or 1;
+# func_800C0F8C then stores 2 in the countdown, asks for the spare image, then
+# the frame image and calls func_800C0BC0 with the cursor, the spare image and
+# the frame image).
 #
-# Not ported by this part (declarations missing, see the report):
-# func_800C0984, func_800C0A34 and func_800C0FD8.
+# Ported by the second rest: func_800C0984 (the paused frame's picture),
+# func_800C0FD8 (shows the kept frame) and func_800C0A34 (the Start test).
+# func_800C0984 runs func_800C0FD8, func_800C0F8C and func_800C1044 for real
+# (`allow`); the game mode and sub-mode, the asset releases, the frame images,
+# the copy and the pause menu's leaf are stubs. func_800C0A34 asks the level
+# (state), then stubs only: the transition, the dialog, the cutscene, the
+# session, the players, the flags and the pads. The oracle test draws the game
+# mode from 0..5 (4 often), the sub-mode from -1..2 and the players' count from
+# 0..4: the answers the plan's C6 and C7 name.
 #
 # Stubs: the three entry points of the pause menu (_gcnewpause_entrypoint_0 to
-# _2), the frame images (func_80014F00, func_8001A0A8), the copy
+# _3), the frame images (func_80014F00, func_8001A0A8), the copy
 # (func_800C0BC0, which writes the copy's commands into the list: a stub, the
 # copy is compared in reports/porting/bt_render/gfx.md) and func_800EA34C (the
-# world's draw switch). The cursor `gfx` of func_800C0F8C is only passed on to
-# the copy: the input is its word (an opaque value, as the stub logs it).
-# The menu's word and the player are the stubs' argument; for the oracle the
-# leaf returns a fixed non-zero word (the leaf never fails, plan C5).
+# world's draw switch). The cursor `gfx` of the layer's functions is only
+# passed on to the copy and the menu's draw: the input is its word (an opaque
+# value, as the stub logs it). The menu's word and the player are the stubs'
+# argument; for the oracle the leaf returns a fixed non-zero word (the leaf
+# never fails, plan C5).
 
 module = "bt_game_core::subsystems::ui"
 tu = "core2/1E99980.c"
@@ -57,6 +68,20 @@ global = "D_80128B00"
 type = "i32"
 range = [-2.0, 3.0]
 special = [0, 1, 2, -1, 2147483647, -2147483648]
+
+[[state]]
+name = "world_drawn"
+global = "D_8011A7D0"
+type = "i32"
+range = [0.0, 1.0]
+special = [0, 1]
+
+[[state]]
+name = "level"
+global = "D_8012762C"
+type = "u8"
+range = [0.0, 30.0]
+special = [0, 1]
 
 [[function]]
 original = "func_800C08F8"
@@ -119,3 +144,58 @@ stubs = [
   { callee = "func_800EA34C", args = ["i32"] },
 ]
 notes = "Turns the world's drawing on (the draw switch 1). The cursor argument is stored on the stack and never used."
+
+[[function]]
+original = "func_800C0984"
+rust = "draw_pause_layer"
+allow = ["func_800C0FD8", "func_800C0F8C", "func_800C1044"]
+inputs = [
+  { name = "gfx", type = "u32", range = [0.0, 0.0], special = [0x80300000, 0x8011A000] },
+]
+stubs = [
+  { callee = "func_800A8184", returns = "i16", value = "random" },
+  { callee = "func_800A8178", returns = "i16", value = "random" },
+  { callee = "func_800EA34C", args = ["i32"] },
+  { callee = "func_800D58CC" },
+  { callee = "func_800D6E54", args = ["i32"] },
+  { callee = "func_800FFD10", args = ["i32"] },
+  { callee = "func_8001A0A8", returns = "u32", value = "random" },
+  { callee = "func_80014F00", returns = "u32", value = "random" },
+  { callee = "func_800C0BC0", args = ["u32", "u32", "u32"] },
+  { callee = "_gcnewpause_entrypoint_3", args = ["u32", "u32"] },
+]
+notes = "Game mode not 4: func_800C1044 when the world was not drawn, then the drawn word 1. Game mode 4 and sub-mode 0: drawn: the deferred assets are released (func_800D58CC), func_800C0F8C keeps the frame, the word is 0; else func_800C0FD8 shows the kept frame (the countdown at 0: both releases with 2; else counts down, wrapping as an int). Then the pause menu's draw (the stub gets the cursor and the menu's word) if the word is not 0. Sub-mode other than 0: nothing."
+
+[[function]]
+original = "func_800C0FD8"
+rust = "show_paused_frame"
+inputs = [
+  { name = "gfx", type = "u32", range = [0.0, 0.0], special = [0x80300000, 0x8011A000] },
+]
+stubs = [
+  { callee = "func_800D6E54", args = ["i32"] },
+  { callee = "func_800FFD10", args = ["i32"] },
+  { callee = "func_80014F00", returns = "u32", value = "random" },
+  { callee = "func_8001A0A8", returns = "u32", value = "random" },
+  { callee = "func_800C0BC0", args = ["u32", "u32", "u32"] },
+]
+notes = "The countdown at 0: the cache's collection (2) and the actors' release (2: every actor); else the countdown goes down by one (an int: below 0 it goes on). Then the frame buffer's image (first), the spare image, and the copy: cursor, destination = the frame buffer's, source = the spare (the reverse of func_800C0F8C)."
+
+[[function]]
+original = "func_800C0A34"
+rust = "pause_pressed"
+returns = "i32"
+stubs = [
+  { callee = "func_800C95D4", returns = "i32", value = "random_bool" },
+  { callee = "func_800C9510", returns = "i32", value = "random_bool" },
+  { callee = "func_800C0638", returns = "i32", value = "random_bool" },
+  { callee = "func_800D3948", returns = "i32", value = "random_bool" },
+  { callee = "func_800F54E4", returns = "i32", value = "random" },
+  { callee = "func_800F6438", args = ["i32"], returns = "i32", value = "random_bool", per_call = 4 },
+  { callee = "func_800DB9B0", returns = "i32", value = "random_bool" },
+  { callee = "func_800F6774", args = ["i32"], returns = "i32", value = "random_bool", per_call = 4 },
+  { callee = "func_80015FA0", args = ["i32"], returns = "i32", value = "random_bool", per_call = 4 },
+  { callee = "_gcstatusDll_entrypoint_11", returns = "i32", value = "random" },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool", per_call = 2 },
+]
+notes = "A level (state), the transition ended, not covering the screen, no dialog, each asked only when the one before passed. [G] Single player: the main player is present (func_800F6438) and no cutscene runs (func_800DB9B0, only when present), both asked whatever the first chain gave; then, with the pause allowed, the player can interact and pad 0 reports 1: the slot 0 is stored, 1 returned (the controlled player is tested, pad 0 read, slot 0 stored). Multiplayer: nothing unless the pause is allowed; per pad up to the players' count: the pad reports 1 and (the flags 0x6B6 and not 0x6E3, or the player present and can interact): that pad is stored. The pad's answer is compared with 1 exactly (0 or 1 here)."

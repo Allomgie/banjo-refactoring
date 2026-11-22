@@ -49,4 +49,9 @@ pub trait SessionWorld {
     /// (`func_800A9CDC`; 4b's `world::transit`, `g1/transit.md` F11, D-4b-5;
     /// `g1/manager.md` names it too).
     fn end_special_sequence(&mut self);
+
+    /// The frame's sub-mode of the game, the halfword as it is
+    /// (`func_800A8178`; added by `subsystems::ui`, D-4b-5; `g4/progress.md`
+    /// names it). The paused game's layer draws only in sub-mode 0.
+    fn game_sub_mode(&mut self) -> i16;
 }

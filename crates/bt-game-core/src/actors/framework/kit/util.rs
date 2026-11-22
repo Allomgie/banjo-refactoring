@@ -704,6 +704,7 @@ mod tests {
     }
 
     impl PlayerWorld for Scene {
+        unreached_player_health!("the unit-test world of kit util");
         #[allow(unused_variables)]
         fn slot_in_use(&mut self, slot: crate::actors::player::PlayerSlot) -> bool {
             unreachable!("PlayerWorld::slot_in_use is not called by this test world")

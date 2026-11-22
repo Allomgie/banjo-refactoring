@@ -1400,6 +1400,12 @@ mod tests {
 
     impl ModelWorld for GridWorld {
         unreached_model_world!("the unit-test world of markers");
+        fn release_deferred_assets(&mut self) {
+            unreachable!("ModelWorld::release_deferred_assets is not called by this test world")
+        }
+        fn collect_unused_assets(&mut self, _pass: i32) {
+            unreachable!("ModelWorld::collect_unused_assets is not called by this test world")
+        }
         fn cached_asset(&mut self, id: u16) -> Option<AssetRef> {
             self.log.push(format!("cached_asset {id}"));
             self.loads.then_some(AssetRef(u32::from(id)))

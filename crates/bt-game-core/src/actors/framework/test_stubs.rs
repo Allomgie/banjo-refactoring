@@ -1333,10 +1333,69 @@ macro_rules! unreached_taxi_pack {
     };
 }
 
+/// The health and party methods of `PlayerWorld` that `subsystems::ui` added
+/// (D-4b-5).
+macro_rules! unreached_player_health {
+    ($who:literal) => {
+        #[allow(unused_variables)]
+        fn health(&mut self, transformation: i32) -> u8 {
+            unreachable!(concat!("PlayerWorld::health is not called by ", $who))
+        }
+        #[allow(unused_variables)]
+        fn max_health(&mut self, transformation: i32) -> u8 {
+            unreachable!(concat!("PlayerWorld::max_health is not called by ", $who))
+        }
+        #[allow(unused_variables)]
+        fn refill_health_on_change(&mut self, from: i32, to: i32) {
+            unreachable!(concat!(
+                "PlayerWorld::refill_health_on_change is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn init_health(&mut self) {
+            unreachable!(concat!("PlayerWorld::init_health is not called by ", $who))
+        }
+        #[allow(unused_variables)]
+        fn health_display_style(&mut self, transformation: i32) -> u8 {
+            unreachable!(concat!(
+                "PlayerWorld::health_display_style is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn starting_transformation(&mut self) -> i32 {
+            unreachable!(concat!(
+                "PlayerWorld::starting_transformation is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn party_swapped_on_entry(&mut self) -> bool {
+            unreachable!(concat!(
+                "PlayerWorld::party_swapped_on_entry is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn swap_running(&mut self) -> bool {
+            unreachable!(concat!("PlayerWorld::swap_running is not called by ", $who))
+        }
+        #[allow(unused_variables)]
+        fn show_air_meter(&mut self, show: bool) {
+            unreachable!(concat!(
+                "PlayerWorld::show_air_meter is not called by ",
+                $who
+            ))
+        }
+    };
+}
+
 macro_rules! unreached_player_world {
     ($who:literal) => {
         unreached_player_rest!($who);
         unreached_taxi_pack!($who);
+        unreached_player_health!($who);
     };
 }
 
@@ -2097,6 +2156,20 @@ macro_rules! unreached_model_core {
         ) -> i32 {
             unreachable!(concat!(
                 "ModelWorld::billboard_extent is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn release_deferred_assets(&mut self) {
+            unreachable!(concat!(
+                "ModelWorld::release_deferred_assets is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn collect_unused_assets(&mut self, pass: i32) {
+            unreachable!(concat!(
+                "ModelWorld::collect_unused_assets is not called by ",
                 $who
             ))
         }
@@ -4997,6 +5070,13 @@ macro_rules! k0d_underwater_world_stubs {
 #[allow(unused_macros)]
 macro_rules! k0d_screen_effect_world_stubs {
     ($who:literal) => {
+        #[allow(unused_variables)]
+        fn transition_finished(&mut self) -> bool {
+            unreachable!(concat!(
+                "ScreenEffectWorld::transition_finished is not called by ",
+                $who
+            ))
+        }
         #[allow(unused_variables)]
         fn transition_covers_screen(&mut self) -> bool {
             unreachable!(concat!(

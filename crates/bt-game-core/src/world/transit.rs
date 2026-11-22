@@ -407,6 +407,10 @@ mod tests {
         fn player_count(&mut self) -> i32 {
             unreachable!("SessionWorld::player_count is not called by this test world")
         }
+        #[allow(unused_variables)]
+        fn game_sub_mode(&mut self) -> i16 {
+            unreachable!("SessionWorld::game_sub_mode is not called by this test world")
+        }
         fn in_special_sequence(&mut self) -> bool {
             self.0
         }

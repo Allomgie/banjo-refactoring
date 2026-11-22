@@ -1,24 +1,35 @@
 # Harness specification for bt_game_core::subsystems::ui (docs/VERIFICATION.md
-# §4), plan g4/ui.md, the first rest (`rest_ui_a`): the health display's
-# functions of core2/1E7AB30.c that need no other module (C2, C4).
+# §4), plan g4/ui.md: the health display's functions of core2/1E7AB30.c,
+# the first rest (`rest_ui_a`: C2, C4) and the second (`rest_ui_a2`: the six
+# that call other modules).
 #
 # The health display is ten bytes (D_80127090; the aliases D_80127094,
 # D_80127097 and D_80127099 are its bytes 4, 7 and 9), a block of one layout
 # here, so that every case sets all ten and compares all ten afterwards.
 #
-# Ported here: func_800A13A0 (a level was entered), func_800A1658 (asks for a
-# change of transformation), func_800A1694 (asks to hide), func_800A16A4 and
-# func_800A16B0 (bytes 7 and 9 read back), func_800A16BC (the hold, a wrapping
-# byte). None of them calls anything: the six are pure functions of the ten
-# bytes, so the callee boundary is trivial.
+# Ported by the first rest: func_800A13A0 (a level was entered), func_800A1658
+# (asks for a change of transformation), func_800A1694 (asks to hide),
+# func_800A16A4 and func_800A16B0 (bytes 7 and 9 read back), func_800A16BC
+# (the hold, a wrapping byte). None of them calls anything.
 #
-# Not ported by this part (a declaration K0-D did not make is missing; the
-# report lists each): func_800A1240, func_800A1294, func_800A1364,
-# func_800A13B0, func_800A1450, func_800A1624.
+# Ported by the second rest: func_800A1240 (the style of a transformation),
+# func_800A1294 (shows the health counter), func_800A1364 (resets the
+# display), func_800A13B0 (the display for a new map) and func_800A1624 (shows
+# or hides). Every call into another module is a stub (the player's health
+# table and party, the session, the game flags, the cheats, the section
+# table, the counters of the later part); the callees of the TU the function
+# reaches (func_800A1240, func_800A1294) run for real (`allow`). func_800A1450
+# is in `ui_update.toml`: it also runs the counters' lookup for real.
+#
+# The transformation is the original's `int`: func_800A1240 keeps its low
+# byte (byte 6); the style is the callee's byte (byte 9).
 #
 # [A] func_800A1694 and func_800A1624 have no `return` in the C (K&R); no
 # caller reads a value (plan C4, "Not observable"), so the port returns
 # nothing and the entry compares no result.
+# [A] func_800A13B0 stores the raw result of the section test (byte 2 and byte
+# 5) in the original; the stubs answer 0 or 1 (the plan's C2: "the section
+# test is 0/1, checked"), the port stores `u8::from(bool)`.
 
 module = "bt_game_core::subsystems::ui"
 tu = "core2/1E7AB30.c"
@@ -88,3 +99,82 @@ inputs = [
   { name = "on", type = "bool" },
 ]
 notes = "Byte 5 plus one (on) or minus one, wrapping as a byte: 0xFF + 1 = 0 and 0 - 1 = 0xFF are in the special values of the byte."
+
+[[function]]
+original = "func_800A1240"
+rust = "set_health_transformation"
+inputs = [
+  # The transformation: the callers pass a character id below 0x20; the
+  # original keeps the low byte (byte 6) and gives the whole word to the style
+  # lookup, so values above a byte and below 0 are cases too.
+  { name = "transformation", type = "i32", range = [0.0, 32.0], special = [0, 1, 9, 0x11, 0x1F, 0xFF, 0x100, 0x111, -1] },
+]
+stubs = [
+  { callee = "func_800D5210", args = ["i32"], returns = "u8", value = "random" },
+  { callee = "func_800D2748", args = ["i32", "u32"] },
+]
+notes = "Byte 9 takes the style the player's health table gives (the stub), byte 6 the low byte of the argument; then both health counters (0xCF, 0xCD) get the style (the byte as an unsigned word, the stub of the later part func_800D2748)."
+
+[[function]]
+original = "func_800A1294"
+rust = "show_health_display"
+inputs = [
+  { name = "at_once", type = "bool" },
+]
+stubs = [
+  { callee = "func_800D3948", returns = "i32", value = "random_bool" },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800D3E40", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_8008FD48", returns = "i32", value = "random" },
+  { callee = "func_800D4EB8", args = ["i32"], returns = "u8", value = "random" },
+  { callee = "func_800D4E7C", args = ["i32"], returns = "u8", value = "random" },
+  { callee = "func_800D2498", args = ["i32", "u32", "u32"] },
+  { callee = "func_800D24E8", args = ["i32", "i32", "i32"] },
+]
+notes = "Refresh pending (byte 4), multiplayer, the flag 0x6B6, the cheat 9, a change pending (byte 7), each asked only when the one before passed; then the main transformation, its maximum (0: nothing), its health, and the show (at once) or the rolling set. The oracle test draws the maximum and the health from small values (0, 1, 2, 3, 0x13, 0xFF) and keeps bytes 4 and 7 at 0 in most cases, so the whole chain is met."
+
+[[function]]
+original = "func_800A1364"
+rust = "reset_health_display"
+allow = ["func_800A1240"]
+stubs = [
+  { callee = "func_800D517C" },
+  { callee = "func_8009E958", returns = "i32", value = "random" },
+  { callee = "func_800D5210", args = ["i32"], returns = "u8", value = "random" },
+  { callee = "func_800D2748", args = ["i32", "u32"] },
+]
+notes = "Bytes 1 and 0 cleared, the health table filled (the stub), the starting transformation (the stub, any int) into func_800A1240 (runs for real: bytes 9 and 6, two style calls)."
+
+[[function]]
+original = "func_800A13B0"
+rust = "prepare_health_display"
+inputs = [
+  { name = "map", type = "u16", range = [0.0, 700.0], special = [0, 1, 0x1FF, 0xFFFF] },
+]
+stubs = [
+  { callee = "_gcsectionDll_entrypoint_2", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "_gcsectionDll_entrypoint_3", args = ["i32", "i32"], returns = "i32", value = "random_bool", per_call = 2 },
+  { callee = "func_800F8B64", returns = "i32", value = "random_bool" },
+  { callee = "func_800F99E8", returns = "i32", value = "random_bool" },
+]
+notes = "[D] The first lookup of the map's record has no argument in the C; the machine code passes the register's value, the function's own argument, so both lookups take the map. The record's test of the option 0x1000 gives byte 2 and byte 5 (each its own call: per_call), the party's byte and the swap give bytes 1 and 3, byte 4 is 1."
+
+[[function]]
+original = "func_800A1624"
+rust = "set_health_display"
+allow = ["func_800A1294"]
+inputs = [
+  { name = "show", type = "i32", range = [-2.0, 2.0], special = [0, 1, -1, 2, 0x100, 2147483647, -2147483648] },
+]
+stubs = [
+  { callee = "func_800D284C", args = ["u32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800D3948", returns = "i32", value = "random_bool" },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800D3E40", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_8008FD48", returns = "i32", value = "random" },
+  { callee = "func_800D4EB8", args = ["i32"], returns = "u8", value = "random" },
+  { callee = "func_800D4E7C", args = ["i32"], returns = "u8", value = "random" },
+  { callee = "func_800D2498", args = ["i32", "u32", "u32"] },
+  { callee = "func_800D24E8", args = ["i32", "i32", "i32"] },
+]
+notes = "Non-zero: func_800A1294(0) runs for real; zero: the health counter (0xCF) slides out (the stub of the later part func_800D284C; its answer is dropped). No `return` in the C ([A])."

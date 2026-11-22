@@ -442,6 +442,10 @@ mod tests {
         fn player_count(&mut self) -> i32 {
             unreachable!("SessionWorld::player_count is not called by this test world")
         }
+        #[allow(unused_variables)]
+        fn game_sub_mode(&mut self) -> i16 {
+            unreachable!("SessionWorld::game_sub_mode is not called by this test world")
+        }
         fn in_special_sequence(&mut self) -> bool {
             unreachable!("the rules stop at the cutscene")
         }
@@ -656,6 +660,7 @@ mod tests {
             unreachable!("PlayerWorld::player_transformation is not called by this test world")
         }
         unreached_player_rest!("the unit-test world of population");
+        unreached_player_health!("the unit-test world of population");
         fn main_player(&mut self) -> PlayerSlot {
             unreachable!("the lifecycle asks no slot")
         }

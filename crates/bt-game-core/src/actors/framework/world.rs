@@ -390,6 +390,17 @@ pub trait ModelWorld {
     /// not a call. Step R-D, `g1/animation.md` §5.1, `g1/presentation.md`
     /// F53.
     fn palette_colours(&self, palette: AssetRef) -> [u32; 512];
+
+    /// Carries out every queued release of the cache (`func_800D58CC`,
+    /// `bt_assets::cache::SlotTable::flush_all_deferred`). Added by
+    /// `subsystems::ui` (D-4b-5).
+    fn release_deferred_assets(&mut self);
+
+    /// The cache's collection of the assets nothing uses, by age
+    /// (`func_800D6E54`, `bt_assets::cache::AssetCache::collect_garbage`);
+    /// `pass` is the original's argument. Added by `subsystems::ui`
+    /// (D-4b-5).
+    fn collect_unused_assets(&mut self, pass: i32);
 }
 
 /// A list of vertices a model is drawn or posed from: a buffer of an
@@ -772,6 +783,50 @@ pub trait PlayerWorld {
     /// The model's byte "shown in its own view", as it is (`func_800F6690`;
     /// 4c's `model_shown_in_own_view`).
     fn model_shown_in_own_view(&mut self, slot: PlayerSlot) -> i32;
+
+    /// The health of a transformation, 9 counting as 1 (`func_800D4E7C`;
+    /// 4c's `HealthTable::current`). Added by `subsystems::ui` (D-4b-5):
+    /// the transformation travels as the original's `int` (as
+    /// [`main_player_transformation`](PlayerWorld::main_player_transformation)).
+    fn health(&mut self, transformation: i32) -> u8;
+
+    /// The highest health of a transformation (`func_800D4EB8`; 4c's
+    /// `HealthTable::max`). Added by `subsystems::ui` (D-4b-5).
+    fn max_health(&mut self, transformation: i32) -> u8;
+
+    /// Sets the health of the transformation the player changes to, by the
+    /// one it comes from (`func_800D5034`; 4c's
+    /// `HealthTable::refill_on_change`). Added by `subsystems::ui` (D-4b-5).
+    fn refill_health_on_change(&mut self, from: i32, to: i32);
+
+    /// Fills the health table: each transformation's base and the extra
+    /// honeycombs (`func_800D517C`; 4c's `init_health`). Added by
+    /// `subsystems::ui` (D-4b-5).
+    fn init_health(&mut self);
+
+    /// The counters' style of a transformation: the first byte of its health
+    /// entry (`func_800D5210`; 4c's `HealthTable::first_byte`). Added by
+    /// `subsystems::ui` (D-4b-5).
+    fn health_display_style(&mut self, transformation: i32) -> u8;
+
+    /// The transformation the player starts the map with
+    /// (`func_8009E958`; 4c's `PlayerHandover::transformation`). Added by
+    /// `subsystems::ui` (D-4b-5).
+    fn starting_transformation(&mut self) -> i32;
+
+    /// Whether the party was swapped on entry: the party's byte `D_801354F9`
+    /// is not 0 (`func_800F8B64`; 4c's `party_byte_f9`). Added by
+    /// `subsystems::ui` (D-4b-5).
+    fn party_swapped_on_entry(&mut self) -> bool;
+
+    /// Whether a swap of the party runs (`func_800F99E8`; 4c's
+    /// `Party::swap_running`). Added by `subsystems::ui` (D-4b-5).
+    fn swap_running(&mut self) -> bool;
+
+    /// Shows or hides the air meter (`func_800CF7F4`; 4c-2's
+    /// `VitalsWorld::show_air_meter`, `air.md` F14). Added by
+    /// `subsystems::ui` (D-4b-5).
+    fn show_air_meter(&mut self, show: bool);
 }
 
 /// Up-calls into `collectibles`.
@@ -941,6 +996,11 @@ pub trait ScreenEffectWorld {
     /// (`func_800C964C`; `Transition::start_listed_transition`): the entry as
     /// the `int` the warp request's setter got. Added by `world::transit` (F21).
     fn start_listed_transition(&mut self, entry: i32);
+
+    /// Whether the main transition has ended, no effect is running
+    /// (`func_800C95D4`, `TransitionPool::main_is_idle`). Added by
+    /// `subsystems::ui` (`g4/ui.md`, D-4b-5, D-4b-9).
+    fn transition_finished(&mut self) -> bool;
 }
 
 /// Up-calls into `bt_render::sprite` (R-lower, form 2; owner: group 1). A

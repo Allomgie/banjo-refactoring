@@ -8,12 +8,14 @@
 //! (`g4/ui.md` section 6), which the functions of `core2/1E7AB30.c`,
 //! `core2/1E99980.c`, `core2/1EABAC0.c` and `core2/1ED3900.c` fill.
 //!
-//! **Ported so far (the first rest, `rest_ui_a`).**
+//! **Ported so far (the first rest, `rest_ui_a`, and the second, `rest_ui_a2`).**
 //!
 //! | Original | Port |
 //! |---|---|
+//! | `func_800A1240`, `func_800A1294`, `func_800A1364`, `func_800A13B0`, `func_800A1450`, `func_800A1624` | [`set_health_transformation`], [`show_health_display`], [`reset_health_display`], [`prepare_health_display`], [`update_health_display`], [`set_health_display`] |
 //! | `func_800A13A0`, `func_800A1658`, `func_800A1694`, `func_800A16A4`, `func_800A16B0`, `func_800A16BC` | [`HealthDisplay`]'s methods |
 //! | `func_800C08F8`, `func_800C0920`, `func_800C0948` | [`open_pause_menu`], [`close_pause_menu`], [`update_pause_menu`] |
+//! | `func_800C0984`, `func_800C0FD8`, `func_800C0A34` | [`draw_pause_layer`], [`show_paused_frame`], [`pause_pressed`] |
 //! | `func_800C0A2C` | [`reset_pause_layer`] (empty) |
 //! | `func_800C0BB4` | [`Hud::pausing_player`] |
 //! | `func_800C0F8C`, `func_800C1044` | [`keep_paused_frame`], [`resume_world_drawing`] |
@@ -22,10 +24,17 @@
 //!
 //! `func_800C08C0` (the defragmentation of the pause menu's record) is dropped
 //! (D-20: the record is a `Box`; nothing can observe its address). The rest of
-//! the plan's functions (the other health functions, the pause layer's draw and
-//! Start test, the counters' updates and setters, the slots) are not ported
-//! yet: some wait for a declaration of another module's trait that K0-D did not
-//! make, the others belong to a later part.
+//! the plan's functions (the counters' updates and setters, the slots) belong
+//! to a later part.
+//!
+//! The second rest declared the service methods its functions needed (decision
+//! D-4b-5): nine on `PlayerWorld` (the health table, the party's bytes, the
+//! air meter), `SessionWorld::game_sub_mode`, `ModelWorld::release_deferred_assets`
+//! and `collect_unused_assets`, [`ScreenEffectWorld::transition_finished`]
+//! (the one trait in stage F's `world.rs`, D-4b-9) and the trait
+//! [`InputWorld`] of this file. The transformation travels as the original's
+//! `int` (as `PlayerWorld::main_player_transformation` does): the shared type
+//! `TransformationId` is not on main.
 //!
 //! Original globals: `D_80127090` is [`Hud::health`], `D_80128AF0`,
 //! `D_80128AF4`, `D_8011A7D0` and `D_80128B00` are [`Hud::pause_menu`],
@@ -50,11 +59,30 @@
 //!   candidates); so does `func_800D22C8` on an empty group.
 //! - \[E\] `func_800D225C`'s dead load through a pointer it has not set yet is
 //!   not ported (Q-4b4-9; the oracle shows no difference).
+//! - \[E\] The counter functions of the later part (`func_800D2748`,
+//!   `func_800D2498`, `func_800D24E8`, `func_800D284C`) are reached through
+//!   [`UiWorld`] (`set_counter_style`, `show_counter`, `set_counter`,
+//!   `hide_counter`) until then; `func_800D2820` (the wrapper of
+//!   `func_800D2398`, whose result passes through) is [`counter_visible`], a
+//!   direct call.
+//! - \[E\] `func_800C0A34` asks the transition pool, the dialog, the player
+//!   and the cutscene in the original's order, including the calls the
+//!   original makes although the transition already forbids the pause
+//!   (`func_800F6438` and `func_800DB9B0` run whatever the first chain gave).
+//! - \[E\] `func_800FFD10(2)` of `func_800C0FD8` is `release_stale_resources(false)`
+//!   (every actor: the original's argument 1 stands for ten at most).
 //! - \[E\] The pause menu is the original's word (`D_80128AF0`, tested against
 //!   0) as an `Option<Box<PauseMenu>>`; the leaf's `new` never fails (plan C5).
 
+use crate::actors::framework::world::{FrameworkWorld, ModelWorld, PlayerWorld, ScreenEffectWorld};
 use crate::actors::player::PlayerSlot;
-use crate::world::manager::{ManagerWorld, MapId};
+use crate::session::SessionWorld;
+use crate::subsystems::cheats::{Cheat, CheatWorld};
+use crate::subsystems::cutscene::CutsceneWorld;
+use crate::subsystems::dialog::DialogWorld;
+use crate::subsystems::progress::{GameFlag, ProgressWorld};
+use crate::subsystems::timers::{TimerSlot, TimerWorld};
+use crate::world::manager::{ManagerWorld, MapId, MapOptions};
 use bt_core::math::float::truncate_to_i32;
 use bt_render::gfx::display_list::DisplayList;
 
@@ -425,7 +453,205 @@ pub trait FrameImageWorld {
     fn copy_frame_image(&mut self, gfx: &mut DisplayList, destination: u32, source: u32);
 }
 
+/// The pads (`bt_input::controller`). The plan's own trait (`g4/ui.md`,
+/// 4b-4); its method carries no alias.
+pub trait InputWorld {
+    /// How many frames a pad's Start button has been held, once the pad is
+    /// ready: the original's `func_80015FA0`. The pause test compares the
+    /// answer with 1.
+    fn start_hold_frames_when_ready(&mut self, pad: usize) -> i32;
+}
+
 // =============================================================== F: health display (1E7AB30)
+
+/// The map option that hides the health display on entry (the map record's
+/// flag 0x1000, `func_800A13B0`).
+const HIDES_HEALTH_DISPLAY: MapOptions = MapOptions(0x1000);
+
+/// The game flag that suppresses the health display (`func_800A1294`).
+const HEALTH_DISPLAY_SUPPRESSED: GameFlag = GameFlag(0x6B6);
+
+/// The game flags the pause test reads (`func_800C0A34`): the first lets
+/// every pad pause, the second takes that back.
+const PAUSE_BY_ANY_PAD: GameFlag = GameFlag(0x6B6);
+const PAUSE_BY_ANY_PAD_WITHDRAWN: GameFlag = GameFlag(0x6E3);
+
+/// The game mode of the pause (`func_800C0984`).
+const PAUSED_GAME_MODE: i16 = 4;
+
+/// F41 \[fixed\]. `func_800A1240`: stores the counters' style of
+/// `transformation` and the transformation's low byte, and gives both health
+/// counters the style. The transformation is the original's `int`.
+#[doc(alias = "func_800A1240")]
+pub fn set_health_transformation<W: UiState + UiWorld + PlayerWorld>(
+    world: &mut W,
+    transformation: i32,
+) {
+    let style = world.health_display_style(transformation);
+    let health = &mut world.hud_mut().health;
+    health.style = style;
+    health.transformation = transformation as u8;
+    world.set_counter_style(HudItem::HEALTH, style);
+    world.set_counter_style(HudItem::HEALTH_SECOND, style);
+}
+
+/// F42 \[fixed; callers F46, F47 only\]. `func_800A1294`: shows the health
+/// counter (`at_once`, or rolling) unless the display refreshes, the game is
+/// in multiplayer, flag 0x6B6 or cheat 9 suppresses it, a change of
+/// transformation is pending, or the main transformation's maximum is 0.
+/// Each condition is asked only when the ones before it passed.
+#[doc(alias = "func_800A1294")]
+pub fn show_health_display<W>(world: &mut W, at_once: bool)
+where
+    W: UiState + UiWorld + PlayerWorld + SessionWorld + ProgressWorld + CheatWorld,
+{
+    if world.hud().health.refresh_pending != 0
+        || world.in_multiplayer()
+        || world.progress_flag(HEALTH_DISPLAY_SUPPRESSED)
+        || world.cheat_active(Cheat::HONEYKING)
+        || world.hud().health.change != TransformationChange::NONE
+    {
+        return;
+    }
+    let character = world.main_player_transformation();
+    let max = world.max_health(character);
+    if max == 0 {
+        return;
+    }
+    let health = world.health(character);
+    if at_once {
+        world.show_counter(HudItem::HEALTH, u32::from(health), u32::from(max));
+    } else {
+        world.set_counter(HudItem::HEALTH, i32::from(health), i32::from(max));
+    }
+}
+
+/// F43 \[fixed\]. `func_800A1364`: clears bytes 1 and 0, fills the health
+/// table, then sets the starting transformation (F41).
+#[doc(alias = "func_800A1364")]
+pub fn reset_health_display<W: UiState + UiWorld + PlayerWorld>(world: &mut W) {
+    let health = &mut world.hud_mut().health;
+    health.show_after_transition = 0;
+    health.level_entered = 0;
+    world.init_health();
+    let transformation = world.starting_transformation();
+    set_health_transformation(world, transformation);
+}
+
+/// F45 \[fixed\]. `func_800A13B0`: bytes 1 to 5 for a new `map`. Both lookups
+/// of the map's record take the argument (the original's first lookup has no
+/// argument of its own: the register still holds it, \[D\] confirmed from the
+/// machine code). Byte 2 and byte 5 are the record's test of the option 0x1000.
+#[doc(alias = "func_800A13B0")]
+pub fn prepare_health_display<W: UiState + PlayerWorld + ManagerWorld>(world: &mut W, map: MapId) {
+    let record = world.map_record(map);
+    let hides = world.record_has(record, HIDES_HEALTH_DISPLAY);
+    let health = &mut world.hud_mut().health;
+    health.hidden_on_entry = u8::from(hides);
+    health.show_after_transition = 0;
+    if world.party_swapped_on_entry() {
+        let health = &mut world.hud_mut().health;
+        health.show_after_transition = 1;
+        health.refill_pending = 1;
+    }
+    if world.swap_running() {
+        world.hud_mut().health.show_after_transition = 1;
+    }
+    world.hud_mut().health.refresh_pending = 1;
+    let record = world.map_record(map);
+    let hold = world.record_has(record, HIDES_HEALTH_DISPLAY);
+    world.hud_mut().health.hold = u8::from(hold);
+}
+
+/// F46 \[fixed\]. `func_800A1450`: the frame of the display. In the
+/// original's order, one `if` per byte: a refill, a level entered, a refresh
+/// of the transformation, the display's time to show (after the transition,
+/// else at 1 or 2 health), a change of transformation (hides the counters and
+/// switches once none is visible), and last the show itself.
+#[doc(alias = "func_800A1450")]
+pub fn update_health_display<W>(world: &mut W)
+where
+    W: UiState
+        + UiWorld
+        + PlayerWorld
+        + ProgressWorld
+        + ScreenEffectWorld
+        + TimerWorld
+        + CheatWorld
+        + SessionWorld,
+{
+    let mut show = false;
+    if world.hud().health.refill_pending != 0 {
+        let character = world.main_player_transformation();
+        world.refill_health_on_change(0, character);
+        world.hud_mut().health.refill_pending = 0;
+    }
+    if world.hud().health.level_entered != 0 {
+        if world.main_player_present() != 0 && world.hud().health.hidden_on_entry == 0 {
+            world.hud_mut().health.show_after_transition = 1;
+        }
+        world.hud_mut().health.level_entered = 0;
+    }
+    if world.hud().health.refresh_pending != 0 {
+        let character = world.main_player_transformation();
+        set_health_transformation(world, character);
+        world.hud_mut().health.refresh_pending = 0;
+    }
+    if world.hud().health.show_after_transition != 0 {
+        if world.transition_finished() {
+            show = true;
+            world.hud_mut().health.show_after_transition = 0;
+        }
+    } else {
+        let character = world.main_player_transformation();
+        let health = world.health(character);
+        if health != 0 && health < 3 {
+            show = true;
+        }
+    }
+    if world.hud().health.change != TransformationChange::NONE {
+        show = false;
+        set_health_display(world, 0);
+        world.hold_timer(TimerSlot::AIR);
+        world.show_air_meter(false);
+        let mut visible = counter_visible(world, HudItem::HEALTH)
+            || counter_visible(world, HudItem::HEALTH_SECOND);
+        if world.hud().health.next_transformation != 0x11 {
+            world.hide_counter(HudItem::TRANSFORMATION_COUNTER);
+            visible |= counter_visible(world, HudItem::TRANSFORMATION_COUNTER);
+        }
+        if !visible {
+            let pending = world.hud().health.change;
+            world.hud_mut().health.change = TransformationChange::NONE;
+            if pending == TransformationChange::SWITCH {
+                let next = world.hud().health.next_transformation;
+                set_health_transformation(world, i32::from(next));
+                show_health_display(world, true);
+                world.hud_mut().health.next_transformation = 0;
+            } else {
+                world.hud_mut().health.transformation = 0;
+            }
+        }
+    }
+    if world.main_player_present() != 0 && show && world.hud().health.hold == 0 {
+        show_health_display(world, false);
+    }
+}
+
+/// F47 \[fixed; O13 none: K&R without `return`, no caller reads it\].
+/// `func_800A1624`: shows the health counter (`show` non-zero) or slides it
+/// out.
+#[doc(alias = "func_800A1624")]
+pub fn set_health_display<W>(world: &mut W, show: i32)
+where
+    W: UiState + UiWorld + PlayerWorld + SessionWorld + ProgressWorld + CheatWorld,
+{
+    if show != 0 {
+        show_health_display(world, false);
+    } else {
+        world.hide_counter(HudItem::HEALTH);
+    }
+}
 
 impl HealthDisplay {
     /// F44 \[fixed\]. `func_800A13A0`: a level was entered; the next frame
@@ -516,6 +742,117 @@ pub fn update_pause_menu<W: UiState + UiWorld>(world: &mut W) -> i32 {
 /// Kept as an entry point.
 #[doc(alias = "func_800C0A2C")]
 pub fn reset_pause_layer() {}
+
+/// F53 \[fixed\]. `func_800C0984`: the paused frame's picture. Outside the
+/// pause (game mode not 4) the world is drawn again (once, when it was not);
+/// in the pause, and only while the sub-mode is 0: on the first frame the
+/// deferred assets are released and the frame is kept, on the later ones the
+/// kept frame is shown; then the pause menu, if there is one.
+#[doc(alias = "func_800C0984")]
+pub fn draw_pause_layer<W>(world: &mut W, gfx: &mut DisplayList)
+where
+    W: UiState
+        + UiWorld
+        + SessionWorld
+        + ModelWorld
+        + ManagerWorld
+        + FrameworkWorld
+        + FrameImageWorld,
+{
+    if world.game_mode() != PAUSED_GAME_MODE {
+        if world.hud().world_drawn == 0 {
+            resume_world_drawing(world);
+        }
+        world.hud_mut().world_drawn = 1;
+        return;
+    }
+    if world.game_sub_mode() == 0 {
+        if world.hud().world_drawn != 0 {
+            world.release_deferred_assets();
+            keep_paused_frame(world, gfx);
+            world.hud_mut().world_drawn = 0;
+        } else {
+            show_paused_frame(world, gfx);
+        }
+        if world.hud().pause_menu.is_some() {
+            world.draw_pause_menu(gfx);
+        }
+    }
+}
+
+/// F55 \[fixed; G: in single player it tests the controlled player but reads
+/// pad 0 and stores slot 0\]. `func_800C0A34`: whether a player pressed Start
+/// where pausing is allowed (a level, the transition ended and not covering
+/// the screen, no dialog); stores that player. Single player: the main player
+/// must be present and no cutscene run (both asked whatever the first chain
+/// gave), can interact, and pad 0 reports a Start hold of 1 frame; multiplayer:
+/// per pad, the flags let any pad pause, or its player is present and can
+/// interact.
+#[doc(alias = "func_800C0A34")]
+pub fn pause_pressed<W>(world: &mut W) -> bool
+where
+    W: UiState
+        + ManagerWorld
+        + ScreenEffectWorld
+        + DialogWorld
+        + SessionWorld
+        + PlayerWorld
+        + CutsceneWorld
+        + ProgressWorld
+        + InputWorld,
+{
+    let mut can_pause = world.current_level().0 != 0
+        && world.transition_finished()
+        && !world.transition_covers_screen()
+        && !world.dialog_active();
+    if !world.in_multiplayer() {
+        let player = world.main_player();
+        let in_play = world.is_present(player) && !world.in_cutscene();
+        can_pause &= in_play;
+        if can_pause && world.can_interact(player) && world.start_hold_frames_when_ready(0) == 1 {
+            world.hud_mut().pausing_player = PlayerSlot(0);
+            return true;
+        }
+        return false;
+    }
+    if !can_pause {
+        return false;
+    }
+    let count = world.player_count();
+    let flags_allow =
+        world.progress_flag(PAUSE_BY_ANY_PAD) && !world.progress_flag(PAUSE_BY_ANY_PAD_WITHDRAWN);
+    for pad in 0..count {
+        if world.start_hold_frames_when_ready(pad as usize) == 1
+            && (flags_allow
+                || (world.is_present(PlayerSlot(pad)) && world.can_interact(PlayerSlot(pad))))
+        {
+            world.hud_mut().pausing_player = PlayerSlot(pad);
+            return true;
+        }
+    }
+    false
+}
+
+/// F56 \[fixed\]. `func_800C0FD8`: shows the kept frame: with the countdown
+/// at 0 the cache's unused assets (pass 2) and every actor's stale resources
+/// are released, else the countdown counts down; then the spare image is
+/// copied over the frame buffer's.
+#[doc(alias = "func_800C0FD8")]
+pub fn show_paused_frame<W: UiState + ModelWorld + FrameworkWorld + FrameImageWorld>(
+    world: &mut W,
+    gfx: &mut DisplayList,
+) {
+    let countdown = world.hud().pause_release_countdown;
+    if countdown == 0 {
+        world.collect_unused_assets(2);
+        world.release_stale_resources(false);
+    } else {
+        world.hud_mut().pause_release_countdown = countdown.wrapping_sub(1);
+    }
+    let destination = world.frame_buffer_image();
+    let source = world.spare_frame_image();
+    world.copy_frame_image(gfx, destination, source);
+}
 
 /// F56 \[fixed\]. `func_800C0F8C`: keeps the frame: the world is not drawn,
 /// the countdown to the release of the game's assets is 2, and the frame
