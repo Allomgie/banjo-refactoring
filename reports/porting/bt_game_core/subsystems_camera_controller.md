@@ -67,3 +67,22 @@ Follow-up round 2: survivor clip-106 (`<=` for `<` in `lower_to_sphere`) was a g
 ### Runs
 
 Oracle runs until green: collision 3 (the first showed the B-10 case of `slide`), shakes 5 (allow list of the sine helpers; B-10 reasons; trap specials), player_control 1, views 1, controller 3 (a pointee layout of the wrong size; B-10 of `probe_end`). Gate runs: see the final answer.
+
+
+## Step K1a (unit `k1a_camera`, worker w3): six functions
+
+| Original | Rust | Cases | Traps | Mismatches / notes |
+|---|---|---|---|---|
+| `func_8010FFD8` | `Camera::is_submerged` | 300 | 0 | none |
+| `func_8010FAEC` | `draw_camera_effect` | 300 | 0 | none; the tint is the stub `func_80114FA4` |
+| `func_80114184` | `probe` | 300 | 0 | none; B-10: 12 differ |
+| `func_80115118` | `create_underwater` | 11 entries x 302 | 0 | none (the spec `controller_underwater_state.toml`: the two tables lie 8 bytes apart in the original, so the tint table of the K0 spec cannot be reused) |
+| `func_801151C4` | `update_underwater` | 300 | 0 | none |
+| `func_8011458C` | `lower_to_markers` | - | - | **not compared by the oracle** (its inputs are the framework's own props, markers, actors and the respawn records; an adapter would rebuild the whole 4a state). Ported and unit-tested in `clip_planes.rs` (`marker_tests`) |
+
+- **Deviations from the plan:** `update_underwater` takes the camera and finds the state in it (the original takes the state). `lower_to_markers` bounds `GridWorld + ActorWorld + ModelWorld + ViewWorld`.
+- **[A]** `probe`: the ring position outside 0 to 5 panics; the original writes beside the block.
+
+- **C lookups:** the constants, masks and call orders of every function (plan gives only the shape); `func_80110D28` (plan unclear: the parameter type), `func_80116218` (plan unclear: sine and cosine), `func_8011458C` (the bit tests of the entry and the actor).
+- **Glitch candidates and narrowed domains:** none new (slot, node and ring indices outside their tables panic with the messages of the earlier steps, "view slot out of range", "camera node out of range"; `probe`: "clip planes ring position out of range", [A], not reachable).
+- **Deferred entries closed:** none. Oracle runs until green: see the table of the unit in `subsystems_camera_dynamic.md`.

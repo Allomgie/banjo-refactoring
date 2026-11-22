@@ -32,6 +32,17 @@
 //! `set_appearance_camera_switch` (`func_80093700` through the player's record
 //! `func_800F53D0`) and `appearance_heading` (`func_80092BC4`, `func_80092BD0`).
 //!
+//! Step K1a (unit `k1a_camera`) ported nine functions of level 1:
+//! `func_801104F4` ([`free_dynamic_camera`]), `func_80110A24`
+//! ([`DynamicCamera::rotation_from_focus_to`]), the four forwards to the
+//! components `func_80110D08`, `func_80110D28`, `func_80110D58`, `func_80110D80`
+//! ([`DynamicCamera::set_slope_suppressed`], [`set_sway_amount`](DynamicCamera::set_sway_amount),
+//! [`set_roll_factor`](DynamicCamera::set_roll_factor),
+//! [`set_avoidance_disabled`](DynamicCamera::set_avoidance_disabled)),
+//! `func_80111B8C` and `func_801120CC` ([`set_spring`], [`set_profile`]) and
+//! `func_80111F70` ([`approach_flat_and_height`]). `func_80110FCC` (the
+//! defragmentation, which the plan drops with D-20) is not ported.
+//!
 //! # Original globals and fields
 //!
 //! `D_801247A0`, the table of the modes' hooks, is ROM content and the hooks are
@@ -49,6 +60,13 @@
 //!   ("dynamic camera mode out of range", DEVIATIONS row V6, glitch
 //!   candidate); a switch to the current mode returns before any row is read, as
 //!   the original does.
+//! - **The sway's amount.** `func_80110D28` takes the amount as the whole number
+//!   (`s32`) the node or the map setting holds and converts it to a float before
+//!   it passes it on (`cvt.s.w`); [`DynamicCamera::set_sway_amount`] takes the
+//!   `i32` and converts it (the plan's signature has an `f32`: deviation).
+//! - **The dynamic camera's drop.** [`free_dynamic_camera`] drops the camera
+//!   (the heap block of the original); the mode store and the cleared probe
+//!   handles before it are dead stores.
 //! - **The hook sees the old mode.** The mode is stored after both hooks (O7).
 //! - **The first-person view's pose.** `func_80110C2C` hands the leaf the addresses
 //!   of the camera's position and rotation, which the leaf writes; the port takes
@@ -60,14 +78,15 @@
 //!   multiplies by a distance of at least 0.01 and a step; see DEVIATIONS
 //!   section 5.
 
-use crate::actors::framework::world::PlayerWorld;
+use crate::actors::framework::world::{OcclusionWorld, PlayerWorld};
 use crate::actors::player::PlayerSlot;
-use crate::subsystems::camera::collision::CameraCollision;
+use crate::subsystems::camera::collision::{CameraCollision, release_collision};
 use crate::subsystems::camera::components::{
     CButtonTurn, Distance, Pitch, Roll, Sway, Target, Yaw,
 };
 use crate::subsystems::camera::{CameraRef, CameraState, CameraWorld, FirstPersonState};
-use bt_core::math::motion::motion_profile_step;
+use bt_core::math::motion::{damped_spring_step, motion_profile_step};
+use bt_core::math::spatial::look_rotation;
 use bt_core::math::vec3::{self, Vec3};
 
 /// FirstPersonView: a leaf component of the dynamic camera (4d L1). **Provisional
@@ -336,6 +355,53 @@ impl DynamicCamera {
     pub fn owner(&self) -> CameraRef {
         self.owner
     }
+
+    /// F28 \[fixed\]. The rotation (pitch and yaw, roll 0) of the view from the
+    /// target's focus to the point `from`; the original writes it through a
+    /// pointer \[O6: returned\].
+    ///
+    /// # Panics
+    ///
+    /// As [`look_rotation`].
+    #[doc(alias = "func_80110A24")]
+    pub fn rotation_from_focus_to(&self, from: &Vec3) -> Vec3 {
+        let focus = self.target.focus();
+        let mut rotation = Vec3::ZERO;
+        look_rotation(&mut rotation, &focus, from);
+        rotation.z = 0.0;
+        rotation
+    }
+
+    /// F30 \[fixed\]. The pitch's suppression of its slope limit, stored as the
+    /// caller's word \[D: K&R, the arguments pass through to
+    /// [`Pitch::set_slope_suppressed`](super::components::Pitch::set_slope_suppressed)\].
+    #[doc(alias = "func_80110D08")]
+    pub fn set_slope_suppressed(&mut self, value: i32) {
+        self.pitch.set_slope_suppressed(value);
+    }
+
+    /// F30 \[fixed\]. The sway's amount from the whole number a node or a table
+    /// holds (the original converts it to a float before it passes it on;
+    /// [`Sway::set_amount`](super::components::Sway::set_amount)).
+    #[doc(alias = "func_80110D28")]
+    pub fn set_sway_amount(&mut self, amount: i32) {
+        self.sway.set_amount(amount as f32);
+    }
+
+    /// F30 \[fixed\]. The roll's factor
+    /// ([`Roll::set_factor`](super::components::Roll::set_factor)).
+    #[doc(alias = "func_80110D58")]
+    pub fn set_roll_factor(&mut self, factor: f32) {
+        self.roll.set_factor(factor);
+    }
+
+    /// F30 \[fixed\]. The collision's avoidance switch, stored as the caller's word
+    /// \[D: K&R, the arguments pass through to
+    /// [`CameraCollision::set_disabled`](super::collision::CameraCollision::set_disabled)\].
+    #[doc(alias = "func_80110D80")]
+    pub fn set_avoidance_disabled(&mut self, value: i32) {
+        self.collision.set_disabled(value);
+    }
 }
 
 /// T5 \[fixed\]. Component 13, the spring (0x8C bytes, `func_80111340` its
@@ -431,7 +497,7 @@ impl Spring {
 /// The dynamic camera of a slot's camera. A slot without a camera, or a camera
 /// without its dynamic camera, is not a state the callers reach (the original
 /// would read through a NULL pointer).
-fn dynamic_of<W: CameraState>(world: &W, camera: CameraRef) -> &DynamicCamera {
+pub(super) fn dynamic_of<W: CameraState>(world: &W, camera: CameraRef) -> &DynamicCamera {
     world
         .cameras()
         .views
@@ -443,7 +509,10 @@ fn dynamic_of<W: CameraState>(world: &W, camera: CameraRef) -> &DynamicCamera {
 }
 
 /// As [`dynamic_of`], to write.
-fn dynamic_of_mut<W: CameraState>(world: &mut W, camera: CameraRef) -> &mut DynamicCamera {
+pub(super) fn dynamic_of_mut<W: CameraState>(
+    world: &mut W,
+    camera: CameraRef,
+) -> &mut DynamicCamera {
     world
         .cameras_mut()
         .views
@@ -479,6 +548,102 @@ pub fn switch_mode<W: CameraState + CameraWorld>(
     mode.row();
     world.run_camera_mode(camera, mode, ModeHook::Enter);
     dynamic_of_mut(world, camera).mode = mode;
+}
+
+/// F2 \[fixed\]. Frees the dynamic camera of a slot's camera: the mode becomes
+/// `NONE` (the old mode's exit hook runs), the collision's probes are released,
+/// and the dynamic camera is dropped (the heap block of the original).
+///
+/// # Panics
+///
+/// As [`switch_mode`].
+#[doc(alias = "func_801104F4")]
+pub fn free_dynamic_camera<W: CameraState + CameraWorld + OcclusionWorld>(
+    world: &mut W,
+    camera: CameraRef,
+) {
+    switch_mode(world, camera, DynamicMode::NONE);
+    release_collision(world, camera);
+    world
+        .cameras_mut()
+        .views
+        .slots
+        .get_mut(usize::from(camera.0))
+        .and_then(|slot| slot.camera.as_deref_mut())
+        .expect("the camera of a slot has no dynamic camera")
+        .dynamic = None;
+}
+
+/// The stiffness and damping of a camera of the size of the player's character:
+/// the scale of the player's record, 1 for a slot that has none.
+fn character_scale<W: PlayerWorld>(world: &mut W, player: PlayerSlot) -> f32 {
+    if world.slot_in_use(player) {
+        world.size_factor(player)
+    } else {
+        1.0
+    }
+}
+
+/// F24 \[fixed\]. Sets the spring's stiffness and damping, each times the
+/// character's camera scale (1 without a character).
+#[doc(alias = "func_80111B8C")]
+pub fn set_spring<W: CameraState + PlayerWorld>(
+    world: &mut W,
+    camera: CameraRef,
+    stiffness: f32,
+    damping: f32,
+) {
+    let player = dynamic_of(world, camera).player();
+    let scale = character_scale(world, player);
+    let spring = &mut dynamic_of_mut(world, camera).spring;
+    spring.stiffness = stiffness * scale;
+    spring.damping = damping * scale;
+}
+
+/// F24 \[fixed\]. Sets the spring's profile (the maximum speed, the acceleration
+/// and the deceleration), each times the character's camera scale (1 without a
+/// character).
+#[doc(alias = "func_801120CC")]
+pub fn set_profile<W: CameraState + PlayerWorld>(
+    world: &mut W,
+    camera: CameraRef,
+    first: f32,
+    second: f32,
+    third: f32,
+) {
+    let player = dynamic_of(world, camera).player();
+    let scale = character_scale(world, player);
+    let profile = &mut dynamic_of_mut(world, camera).spring.profile;
+    profile[0] = first * scale;
+    profile[1] = second * scale;
+    profile[2] = third * scale;
+}
+
+/// F37 \[fixed\]. The flat approach to `target` by the spring's profile (the
+/// height kept: the position's height is saved around it), then the height by
+/// the damped spring with the spring's stiffness and damping. `speed` and
+/// `height_velocity` are the target component's (`components::update_target`) or
+/// the spring's own; `delta` is the frame's time (the original asks the clock).
+#[doc(alias = "func_80111F70")]
+pub fn approach_flat_and_height(
+    spring: &Spring,
+    target: &Vec3,
+    position: &mut Vec3,
+    speed: &mut f32,
+    height_velocity: &mut f32,
+    delta: f32,
+) {
+    let height = position.y;
+    spring.approach_by_profile(target, position, speed, delta);
+    position.y = height;
+    damped_spring_step(
+        target.y,
+        &mut position.y,
+        height_velocity,
+        spring.stiffness,
+        spring.damping,
+        delta,
+    );
 }
 
 /// The interrupt that hands the player's control to the camera.

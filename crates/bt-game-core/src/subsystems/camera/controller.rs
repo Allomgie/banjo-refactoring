@@ -12,8 +12,10 @@
 //! `func_8010FFD0`, `func_80110014`, `func_8011001C`, `func_80110060`), the
 //! broadcast of the world's state ([`Camera::set_runs`], `func_8010FE00`) and
 //! the two functions that pass the view's pose through ([`set_camera_pose`],
-//! [`camera_pose`]: `func_8010FE14`, `func_8010FFB0`). The rest of that plan's
-//! functions are ported by the rest of that plan.
+//! [`camera_pose`]: `func_8010FE14`, `func_8010FFB0`). Step K1a (unit
+//! `k1a_camera`) ported [`Camera::is_submerged`] (`func_8010FFD8`) and
+//! [`draw_camera_effect`] (`func_8010FAEC`). The rest of that plan's functions are
+//! ported by the rest of that plan.
 //!
 //! Equivalence decisions:
 //! - `func_8010FFA8` is a copy of `func_8010FAE4` and is merged with it
@@ -28,13 +30,17 @@
 //!
 //! [`ViewSlot::camera`]: super::views::ViewSlot::camera
 
+use crate::actors::framework::world::{GfxWorld, UnderwaterWorld};
 use crate::actors::player::PlayerSlot;
 use crate::subsystems::camera::clip_planes::ClipPlanes;
 use crate::subsystems::camera::dynamic::DynamicCamera;
+use crate::subsystems::camera::underwater::underwater_submerged;
+use crate::subsystems::camera::views::view_is_shown;
 use crate::subsystems::camera::{CameraRef, CameraState, ViewWorld};
 use crate::world::manager::WorldState;
 use bt_core::math::vec3::Vec3;
 use bt_render::effects::underwater::UnderwaterView;
+use bt_render::gfx::display_list::DisplayList;
 use bt_render::gfx::split_screen::ViewHandle;
 
 /// L1's fixed view (`player_camera.md`, `Camera::fixed`, P4-06: Q-4dL1-39).
@@ -162,6 +168,13 @@ impl Camera {
         self.updating_now != 0
     }
 
+    /// F20 \[fixed\]. Whether the camera is under water: the underwater state's
+    /// flag, `false` without the state.
+    #[doc(alias = "func_8010FFD8")]
+    pub fn is_submerged(&self) -> bool {
+        self.underwater.as_ref().is_some_and(underwater_submerged)
+    }
+
     /// F21 \[fixed\]. The dynamic camera \[O4\].
     #[doc(alias = "func_80110014")]
     pub fn dynamic(&self) -> Option<&DynamicCamera> {
@@ -199,6 +212,32 @@ fn view_of<W: CameraState>(world: &W, camera: CameraRef) -> ViewHandle {
         .as_ref()
         .expect("camera without a controller")
         .view
+}
+
+/// F6 \[fixed\]. The underwater tint of a camera's frame: when the camera has the
+/// underwater state and the view of its player's slot is the one its pane shows
+/// ([`view_is_shown`]), the tint is drawn into `list`.
+///
+/// # Panics
+///
+/// "camera without a controller" when the slot holds no camera, and as
+/// [`view_is_shown`] for a player slot outside 0 to 7.
+#[doc(alias = "func_8010FAEC")]
+pub fn draw_camera_effect<W: CameraState + GfxWorld + UnderwaterWorld>(
+    world: &mut W,
+    list: &mut DisplayList,
+    camera: CameraRef,
+) {
+    let controller = world.cameras().views.slots[usize::from(camera.0)]
+        .camera
+        .as_ref()
+        .expect("camera without a controller");
+    let (underwater, player) = (controller.underwater, controller.player);
+    if let Some(underwater) = underwater
+        && view_is_shown(world, player.0 as usize)
+    {
+        world.draw_underwater_tint(list, &underwater);
+    }
 }
 
 /// F24 \[fixed\]. Sets the view's pose (`ViewWorld::set_view_pose`) \[D: K&R,

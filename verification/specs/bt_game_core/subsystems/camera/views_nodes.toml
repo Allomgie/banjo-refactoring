@@ -1,10 +1,12 @@
 # Harness specification for bt_game_core::subsystems::camera::nodes
 # (docs/VERIFICATION.md §4).
 #
-# One function of core2/1E7EE40.c, the camera node database (plan g3/views.md,
+# Two functions of core2/1E7EE40.c, the camera node database (plan g3/views.md,
 # decomp dd255b2): func_800A5854 returns the kind byte of a node, read at
-# node * 2 + 0x3C of the block D_80119540 points to. The other functions of the
-# TU are ported by the rest of that plan.
+# node * 2 + 0x3C of the block D_80119540 points to, and (step K1a, unit
+# k1a_camera) func_800A5904 whether it is not 0 (K&R: the node passes through to
+# func_800A5854, which runs for real). The other functions of the TU are ported
+# by the rest of that plan.
 #
 # State: the pointer D_80119540, which refers to the database's block here
 # (the case's own object: a block of 0x4C bytes, room for the eight nodes the
@@ -57,3 +59,15 @@ returns = "u8"
 inputs = [
   { name = "node", type = "i32", range = [0.0, 7.0], special = [0, 1, 6, 7] },
 ]
+
+# Whether a node has a kind: func_800A5904 is K&R and passes the node in $a0 to
+# func_800A5854, which reads the kind byte; the result is 1 when the byte is not
+# 0. Both kinds of byte, 0 and non-0, come from the node table's specials.
+[[function]]
+original = "func_800A5904"
+rust = "NodeDatabase::has_kind"
+returns = "i32"
+inputs = [
+  { name = "node", type = "i32", range = [0.0, 7.0], special = [0, 1, 6, 7] },
+]
+allow = ["func_800A5854"]

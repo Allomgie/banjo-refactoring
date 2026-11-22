@@ -1,13 +1,16 @@
 # Harness specification for bt_game_core::subsystems::camera::collision
 # (docs/VERIFICATION.md §4).
 #
-# Seven functions of core2/1EEC780.c, the dynamic camera's collision component
+# Eleven functions of core2/1EEC780.c, the dynamic camera's collision component
 # (plan g3/collision.md, decomp dd255b2): the four wall tests the component's
 # other functions are built from (func_8011349C, func_801134F0, func_801135D0,
 # func_80113640), the two state functions of the avoidance (func_801138A0,
 # func_8011396C) and, since step K0-D-b (unit k0d_b), the release of the four
 # occlusion probes (func_80113410, release_collision), which waited for
-# OcclusionWorld.
+# OcclusionWorld. Step K1a (unit k1a_camera) adds the four functions of level 1
+# the plan lists for it: func_8011337C (set_up_collision), func_8011347C
+# (remember_position), func_80112E98 (escape_sweep) and func_80113688
+# (resolve_move).
 #
 # Callee boundary (R-7.4). The release's callee, the occlusion's unregistration
 # (func_800E87E0, OcclusionWorld::unregister_probe), is a stub logged with the
@@ -230,3 +233,366 @@ stubs = [
   { callee = "func_800E87E0", args = ["u8"] },
 ]
 notes = "The occlusion's unregistration is the stub of OcclusionWorld::unregister_probe, called once per registered probe in order; the handle is cleared after the call (the component is compared as a byte image afterwards)."
+
+# ---- step K1a (unit k1a_camera) ----
+
+# The dynamic camera as the new functions see it: the collision component's
+# pointer (+0x28), the position (+0x74).
+[[layout]]
+name = "PositionedHead"
+size = 0x98
+fields = [
+  { offset = 0x28, type = "ptr", name = "collision", points_to = "Collision" },
+  { offset = 0x74, type = "f32[3]", name = "position", range = [-3000.0, 3000.0], special = [0.0] },
+]
+
+# The spring's four vectors, which an escape sweep that finds a position clears
+# (func_801113B8: +0x10, +0x24, +0x38, +0x44).
+[[layout]]
+name = "SweepSpring"
+size = 0x8C
+fields = [
+  { offset = 0x10, type = "f32[3]", name = "unknown_10", range = [-1000.0, 1000.0] },
+  { offset = 0x24, type = "f32[3]", name = "velocity", range = [-1000.0, 1000.0] },
+  { offset = 0x38, type = "f32[3]", name = "last_target", range = [-1000.0, 1000.0] },
+  { offset = 0x44, type = "f32[3]", name = "unknown_44", range = [-1000.0, 1000.0] },
+]
+
+# The camera an escape sweep moves: the spring's pointer (+0x34) and the
+# position (+0x74).
+[[layout]]
+name = "SweepCamera"
+size = 0x98
+fields = [
+  { offset = 0x34, type = "ptr", name = "spring", points_to = "SweepSpring" },
+  { offset = 0x74, type = "f32[3]", name = "position", range = [-3000.0, 3000.0] },
+]
+
+# One list of an escape sweep's angles (D_80124A38 and its neighbours point to
+# them): up to five angles in degrees.
+[[layout]]
+name = "AngleList"
+size = 0x14
+fields = [
+  { offset = 0x0, type = "f32[5]", name = "angles", range = [-180.0, 180.0], special = [0.0, 90.0] },
+]
+
+# A table of D_80124A38, D_80124A40, D_80124A48: the list and its count (0 to 5).
+[[layout]]
+name = "SweepTable"
+size = 8
+fields = [
+  { offset = 0x0, type = "ptr", name = "values", points_to = "AngleList" },
+  { offset = 0x4, type = "i32", name = "count", range = [0.0, 5.0], special = [0, 1, 5] },
+]
+
+[[state]]
+name = "sweep_straight"
+global = "D_80124A38"
+layout = "SweepTable"
+
+[[state]]
+name = "sweep_narrow"
+global = "D_80124A40"
+layout = "SweepTable"
+
+[[state]]
+name = "sweep_wide"
+global = "D_80124A48"
+layout = "SweepTable"
+
+# The surface a collision query hits: only its flags (+0x08) are read.
+[[layout]]
+name = "Hit"
+size = 0xC
+fields = [
+  { offset = 0x8, type = "u32", name = "flags", special = [0, 1, 0x40000, 0x820020, 0x20020, 0x80000] },
+]
+
+# The camera (controller) that owns the dynamic camera: its clip planes' pointer
+# (+0x10).
+[[layout]]
+name = "OwnerCamera"
+size = 0x40
+fields = [
+  { offset = 0x10, type = "ptr", name = "clip", points_to = "ClipBlock" },
+]
+
+# The dynamic camera of a move: the owner (+0x64) and the position.
+[[layout]]
+name = "MovingCamera"
+size = 0x98
+fields = [
+  { offset = 0x64, type = "ptr", name = "owner", points_to = "OwnerCamera" },
+]
+
+# The clip planes (0x9C bytes).
+[[layout]]
+name = "ClipBlock"
+size = 0x9C
+fields = [
+  { offset = 0x0, type = "i16", name = "ring_position", range = [0.0, 5.0] },
+  { offset = 0x2, type = "u8", name = "near_wall", range = [0.0, 1.0] },
+  { offset = 0x3, type = "u8", name = "has_triangle", range = [0.0, 1.0] },
+  { offset = 0x4, type = "u8", name = "override_once", range = [0.0, 1.0] },
+  { offset = 0x8, type = "f32", name = "near_override", range = [0.0, 100.0], special = [0.0, 1.0] },
+  { offset = 0xC, type = "f32", name = "near", range = [0.0, 100.0], special = [0.0, 1.0] },
+  { offset = 0x10, type = "f32", name = "far", range = [0.0, 20000.0], special = [0.0, 1.0] },
+  { offset = 0x14, type = "f32[9]", name = "triangle", range = [-5000.0, 5000.0] },
+  { offset = 0x38, type = "u32", name = "triangle_flags" },
+  { offset = 0x3C, type = "f32[3]", name = "triangle_normal", range = [-1.0, 1.0] },
+  { offset = 0x48, type = "u32", name = "probe0_flags", special = [0, 1, 0x40000, 0x20020] },
+  { offset = 0x4C, type = "f32", name = "probe0_distance", range = [-1.0, 5000.0], special = [-1.0, 0.0, 10.0, 25.0, 1000.0] },
+  { offset = 0x50, type = "u8", name = "probe0_valid", range = [0.0, 1.0] },
+  { offset = 0x54, type = "u32", name = "probe1_flags", special = [0, 1, 0x40000, 0x20020] },
+  { offset = 0x58, type = "f32", name = "probe1_distance", range = [-1.0, 5000.0], special = [-1.0, 0.0, 10.0, 25.0, 1000.0] },
+  { offset = 0x5C, type = "u8", name = "probe1_valid", range = [0.0, 1.0] },
+  { offset = 0x60, type = "u32", name = "probe2_flags", special = [0, 1, 0x40000, 0x20020] },
+  { offset = 0x64, type = "f32", name = "probe2_distance", range = [-1.0, 5000.0], special = [-1.0, 0.0, 10.0, 25.0, 1000.0] },
+  { offset = 0x68, type = "u8", name = "probe2_valid", range = [0.0, 1.0] },
+  { offset = 0x6C, type = "u32", name = "probe3_flags", special = [0, 1, 0x40000, 0x20020] },
+  { offset = 0x70, type = "f32", name = "probe3_distance", range = [-1.0, 5000.0], special = [-1.0, 0.0, 10.0, 25.0, 1000.0] },
+  { offset = 0x74, type = "u8", name = "probe3_valid", range = [0.0, 1.0] },
+  { offset = 0x78, type = "u32", name = "probe4_flags", special = [0, 1, 0x40000, 0x20020] },
+  { offset = 0x7C, type = "f32", name = "probe4_distance", range = [-1.0, 5000.0], special = [-1.0, 0.0, 10.0, 25.0, 1000.0] },
+  { offset = 0x80, type = "u8", name = "probe4_valid", range = [0.0, 1.0] },
+  { offset = 0x84, type = "u32", name = "probe5_flags", special = [0, 1, 0x40000, 0x20020] },
+  { offset = 0x88, type = "f32", name = "probe5_distance", range = [-1.0, 5000.0], special = [-1.0, 0.0, 10.0, 25.0, 1000.0] },
+  { offset = 0x8C, type = "u8", name = "probe5_valid", range = [0.0, 1.0] },
+  { offset = 0x90, type = "u32", name = "probe6_flags", special = [0, 1, 0x40000, 0x20020] },
+  { offset = 0x94, type = "f32", name = "probe6_distance", range = [-1.0, 5000.0], special = [-1.0, 0.0, 10.0, 25.0, 1000.0] },
+  { offset = 0x98, type = "u8", name = "probe6_valid", range = [0.0, 1.0] },
+]
+
+# A vector close to the origin, so that a start and an end of one move come
+# within 0.01 of each other (a squared distance under 0.0001).
+[[layout]]
+name = "Vec3Tiny"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "f32[3]", name = "components", range = [-0.004, 0.004], special = [0.0, -0.0] },
+]
+
+# The set-up (func_8011337C): the position is the camera's (func_801107F0, a
+# function of another TU part, copies it), the search's step and the disabled
+# byte are cleared, and four probes are registered (mode 1) with the tolerance
+# 10: a stub each, in order, the handle the second takes back being the byte the
+# first answered.
+[[function]]
+original = "func_8011337C"
+rust = "set_up_collision"
+inputs = [
+  { name = "camera", type = "PositionedHead*" },
+]
+allow = ["func_801107F0", "func_800EE7F8"]
+stubs = [
+  { callee = "func_800E8714", args = ["i32"], returns = "i32", value = "random", per_call = 4 },
+  { callee = "func_800E8870", args = ["i32", "f32"] },
+]
+notes = "The probes' handles are the low bytes of what the registration answers (a stub, one word per call); the tolerance is asked with each, as the zero-extended byte."
+
+# The frame's start position (func_8011347C): the camera's position
+# (func_801107F0, which writes it through the component's pointer) is the
+# component's first vector.
+[[function]]
+original = "func_8011347C"
+rust = "CameraCollision::remember_position"
+inputs = [
+  { name = "camera", type = "PositionedHead*" },
+]
+allow = ["func_801107F0", "func_800EE7F8"]
+notes = "The component's position (+0x00) becomes the dynamic camera's position (+0x74)."
+
+# An escape sweep (func_80112E98): the angles of the table the kind picks, the
+# collision queries (a segment with a margin, then a short sweep) that shorten the
+# candidate (a vector of the original's frame, so the stubs write it through their
+# in-out argument), the first candidate further from the target than the minimum
+# becomes the camera's position (func_80110770, another TU part, runs for real)
+# and clears the spring's vectors (func_801113B8). The target is the caller's
+# vector, an object of the case. The minimum is 150 for the straight sweep; the
+# stubs' candidates lie within 400 of the origin and the target within 3000, so
+# both outcomes occur; the distance input makes the other kinds' minimum (the
+# larger of 150 and the distance less 100) meet the candidates' distances.
+[[function]]
+original = "func_80112E98"
+rust = "escape_sweep"
+returns = "i32"
+inputs = [
+  { name = "camera", type = "SweepCamera*" },
+  { name = "target", type = "Vec3F*" },
+  { name = "direction", type = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0, -1.0] },
+  { name = "distance", type = "f32", range = [0.0, 600.0], special = [0.0, 100.0, 250.0, 500.0] },
+  { name = "kind", type = "i32", range = [-1.0, 4.0], special = [0, 1, 2, 3, 4, -1] },
+  { name = "skip", type = "u32", special = [0x820020, 0x860020, 0] },
+]
+allow = ["func_800F0E00", "func_800EFA20", "func_800EF934", "func_800EE780", "func_800EEAD4", "func_80110770", "func_801113B8", "func_800EE7F8", "func_800EFD24", "func_800137AC", "func_80013818", "func_800137C4", "sqrtf"]
+stubs = [
+  { callee = "func_800FAB50", args = ["f32[3]", { inout = "f32[3]", range = [-400.0, 400.0], special = [0.0] }, { out = "f32[3]", range = [-1.0, 1.0] }, "u32", "f32"], returns = "u32", value = "random_bool", per_call = 6 },
+  { callee = "func_800FB3C0", args = ["f32[3]", { inout = "f32[3]", range = [-400.0, 400.0], special = [0.0] }, "f32", { out = "f32[3]", range = [-1.0, 1.0] }, "i32", "u32"], returns = "u32", value = "random_bool", per_call = 6 },
+]
+b10 = "The rotation of the offset by an angle just above the smallest normal float (about 1.2e-38) and the scaling by a distance that small make subnormal products, which the console flushes to zero and the host keeps; the angle's conversion for the sine table stops the port and not the console (the product with 1/360 is subnormal). Unreachable through the callers: the angles are the ROM tables' (a few tens of degrees) and the distance a mode's (tens to hundreds; findings report, DEVIATIONS section 5)."
+traps = "float_to_int"
+notes = "The kind picks the list (1 narrow, 2 and 3 wide, any other the straight one with the minimum 150), kind 3 negates the angles. Each angle: the offset (the direction times the negated distance) turned about the Y axis, added to the target, then the segment and the sweep (both stubs, which write the candidate); the first candidate whose distance from the target exceeds the minimum is stored as the camera's position. The tables are state blocks of the case (a list's address and count)."
+
+# The move through the walls (func_80113688). The start is pushed out of the
+# walls (the sphere query, func_800C6C94: a stub, twice at most), nothing more
+# happens when the two points are closer than 0.01; then the segment from copies
+# of the points (locals of the original's frame) and, when it hits nothing, the
+# sweep (3 steps) are stubs that answer a surface or NULL (flags at +8); on a hit
+# the last query's triangle (func_800AAD28, a stub) goes into the owner's clip
+# planes (func_80114CF4 for the owner's block, another TU part, runs for real:
+# not stored when the flags have bit 18), the end slides along the normal
+# (func_801135D0, this TU) and the segment is asked once more from the start and
+# the end themselves (objects of the case).
+[[function]]
+original = "func_80113688"
+rust = "resolve_move"
+inputs = [
+  { name = "camera", type = "MovingCamera*" },
+  { name = "start", type = "Vec3F*" },
+  { name = "end", type = "Vec3F*" },
+]
+allow = ["func_80110898", "func_80110060", "func_80114CF4", "func_801134F0", "func_801135D0", "func_800EEFD4", "func_800EF174", "func_800EEB40", "func_800EE7F8", "func_800EFB24", "func_800EEAA4"]
+stubs = [
+  { callee = "func_800C6C94", args = ["f32[3]", "f32", { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 0.05, -0.05, 0.1, -0.1, 0.099999994] }, "u32"], returns = "u32", value = "random_bool", per_call = 2 },
+  { callee = "func_800FAB50", args = ["f32[3]", { inout = "f32[3]", range = [-3000.0, 3000.0] }, { out = "f32[3]", range = [-1.0, 1.0] }, "u32", "f32"], returns = "ptr", object = { type = "Hit*", nullable = true } },
+  { callee = "func_800FB3C0", args = ["f32[3]", { inout = "f32[3]", range = [-3000.0, 3000.0] }, "f32", { out = "f32[3]", range = [-1.0, 1.0] }, "i32", "u32"], returns = "ptr", object = { type = "Hit*", nullable = true } },
+  { callee = "func_800AAD28", args = [{ out = "f32[9]", range = [-3000.0, 3000.0] }] },
+]
+b10 = "The slide's products and sums with the normal and the pushed start and end take values just above the smallest normal float to subnormal results, which the console flushes to zero and the host keeps (func_801135D0, whose own switch has the same reason). Unreachable through the callers: the points are positions of the camera and its target in world coordinates (findings report, DEVIATIONS section 5)."
+notes = "The owner's clip planes (the controller the camera's pointer at +0x64 refers to, its block at +0x10) change only on a hit with the surface flags without bit 18; the triangle's vertices are the stub func_800AAD28's, the normal the query's out vector."
+
+[[function]]
+original = "func_80113688"
+rust = "resolve_move"
+inputs = [
+  { name = "camera", type = "MovingCamera*" },
+  { name = "start", type = "Vec3Tiny*" },
+  { name = "end", type = "Vec3Tiny*" },
+]
+allow = ["func_80110898", "func_80110060", "func_80114CF4", "func_801134F0", "func_801135D0", "func_800EEFD4", "func_800EF174", "func_800EEB40", "func_800EE7F8", "func_800EFB24", "func_800EEAA4"]
+stubs = [
+  { callee = "func_800C6C94", args = ["f32[3]", "f32", { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 0.05, -0.05, 0.1, -0.1, 0.099999994] }, "u32"], returns = "u32", value = "random_bool", per_call = 2 },
+  { callee = "func_800FAB50", args = ["f32[3]", { inout = "f32[3]", range = [-3000.0, 3000.0] }, { out = "f32[3]", range = [-1.0, 1.0] }, "u32", "f32"], returns = "ptr", object = { type = "Hit*", nullable = true } },
+  { callee = "func_800FB3C0", args = ["f32[3]", { inout = "f32[3]", range = [-3000.0, 3000.0] }, "f32", { out = "f32[3]", range = [-1.0, 1.0] }, "i32", "u32"], returns = "ptr", object = { type = "Hit*", nullable = true } },
+  { callee = "func_800AAD28", args = [{ out = "f32[9]", range = [-3000.0, 3000.0] }] },
+]
+b10 = "As the entry above."
+notes = "Start and end within 0.004 of the origin in every coordinate, so that they are often closer than 0.01 (squared distance under 0.0001) and the move returns after the push, and sometimes not."
+
+# Boundaries of the escape sweep's minimum and of the close test of the move
+# (gap closed after the first mutation round): the target is the origin and the
+# stubs' candidate is fixed on the x axis, so the candidate's distance is exact.
+[[layout]]
+name = "Vec3Zero"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "f32[3]", name = "components", range = [0.0, 0.0] },
+]
+
+[[layout]]
+name = "Vec3Edge"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "f32", name = "x", range = [0.0099, 0.0145], special = [0.01, 0.0099, 0.0101, 0.0141, 0.0142, 0.0143] },
+  { offset = 0x4, type = "f32", name = "y", range = [0.0, 0.0] },
+  { offset = 0x8, type = "f32", name = "z", range = [0.0, 0.0] },
+]
+
+[[function]]
+original = "func_80112E98"
+rust = "escape_sweep"
+returns = "i32"
+inputs = [
+  { name = "camera", type = "SweepCamera*" },
+  { name = "target", type = "Vec3Zero*" },
+  { name = "direction", type = "f32[3]", range = [0.0, 0.0] },
+  { name = "distance", type = "f32", range = [0.0, 0.0] },
+  { name = "kind", type = "i32", range = [0.0, 0.0] },
+  { name = "skip", type = "u32", special = [0x820020] },
+]
+allow = ["func_800F0E00", "func_800EFA20", "func_800EF934", "func_800EE780", "func_800EEAD4", "func_80110770", "func_801113B8", "func_800EE7F8", "func_800EFD24", "func_800137AC", "func_80013818", "func_800137C4", "sqrtf"]
+stubs = [
+  { callee = "func_800FAB50", args = ["f32[3]", { inout = "f32[3]", value = [150.0, 0.0, 0.0] }, { out = "f32[3]", range = [-1.0, 1.0] }, "u32", "f32"], returns = "u32", value = "random_bool", per_call = 6 },
+  { callee = "func_800FB3C0", args = ["f32[3]", { inout = "f32[3]", value = [150.0, 0.0, 0.0] }, "f32", { out = "f32[3]", range = [-1.0, 1.0] }, "i32", "u32"], returns = "u32", value = "random_bool", per_call = 6 },
+]
+b10 = "as the entry of func_80112E98 above (every input here is fixed; the switch only keeps the B-10 inputs off)"
+notes = "The straight sweep's minimum 150: a candidate at exactly 150 is not further."
+
+[[function]]
+original = "func_80112E98"
+rust = "escape_sweep"
+returns = "i32"
+inputs = [
+  { name = "camera", type = "SweepCamera*" },
+  { name = "target", type = "Vec3Zero*" },
+  { name = "direction", type = "f32[3]", range = [0.0, 0.0] },
+  { name = "distance", type = "f32", range = [0.0, 0.0] },
+  { name = "kind", type = "i32", range = [0.0, 0.0] },
+  { name = "skip", type = "u32", special = [0x820020] },
+]
+allow = ["func_800F0E00", "func_800EFA20", "func_800EF934", "func_800EE780", "func_800EEAD4", "func_80110770", "func_801113B8", "func_800EE7F8", "func_800EFD24", "func_800137AC", "func_80013818", "func_800137C4", "sqrtf"]
+stubs = [
+  { callee = "func_800FAB50", args = ["f32[3]", { inout = "f32[3]", value = [150.5, 0.0, 0.0] }, { out = "f32[3]", range = [-1.0, 1.0] }, "u32", "f32"], returns = "u32", value = "random_bool", per_call = 6 },
+  { callee = "func_800FB3C0", args = ["f32[3]", { inout = "f32[3]", value = [150.5, 0.0, 0.0] }, "f32", { out = "f32[3]", range = [-1.0, 1.0] }, "i32", "u32"], returns = "u32", value = "random_bool", per_call = 6 },
+]
+b10 = "as the entry of func_80112E98 above (every input here is fixed; the switch only keeps the B-10 inputs off)"
+notes = "The straight sweep: a candidate at 150.5 is further than 150 (and not than 151)."
+
+[[function]]
+original = "func_80112E98"
+rust = "escape_sweep"
+returns = "i32"
+inputs = [
+  { name = "camera", type = "SweepCamera*" },
+  { name = "target", type = "Vec3Zero*" },
+  { name = "direction", type = "f32[3]", range = [0.0, 0.0] },
+  { name = "distance", type = "f32", range = [300.0, 300.0] },
+  { name = "kind", type = "i32", range = [2.0, 2.0] },
+  { name = "skip", type = "u32", special = [0x820020] },
+]
+allow = ["func_800F0E00", "func_800EFA20", "func_800EF934", "func_800EE780", "func_800EEAD4", "func_80110770", "func_801113B8", "func_800EE7F8", "func_800EFD24", "func_800137AC", "func_80013818", "func_800137C4", "sqrtf"]
+stubs = [
+  { callee = "func_800FAB50", args = ["f32[3]", { inout = "f32[3]", value = [200.5, 0.0, 0.0] }, { out = "f32[3]", range = [-1.0, 1.0] }, "u32", "f32"], returns = "u32", value = "random_bool", per_call = 6 },
+  { callee = "func_800FB3C0", args = ["f32[3]", { inout = "f32[3]", value = [200.5, 0.0, 0.0] }, "f32", { out = "f32[3]", range = [-1.0, 1.0] }, "i32", "u32"], returns = "u32", value = "random_bool", per_call = 6 },
+]
+b10 = "as the entry of func_80112E98 above (every input here is fixed; the switch only keeps the B-10 inputs off)"
+notes = "A wide sweep of distance 300: the minimum is 200 (the distance less 100); 200.5 is further (not than 201)."
+
+[[function]]
+original = "func_80112E98"
+rust = "escape_sweep"
+returns = "i32"
+inputs = [
+  { name = "camera", type = "SweepCamera*" },
+  { name = "target", type = "Vec3Zero*" },
+  { name = "direction", type = "f32[3]", range = [0.0, 0.0] },
+  { name = "distance", type = "f32", range = [300.0, 300.0] },
+  { name = "kind", type = "i32", range = [2.0, 2.0] },
+  { name = "skip", type = "u32", special = [0x820020] },
+]
+allow = ["func_800F0E00", "func_800EFA20", "func_800EF934", "func_800EE780", "func_800EEAD4", "func_80110770", "func_801113B8", "func_800EE7F8", "func_800EFD24", "func_800137AC", "func_80013818", "func_800137C4", "sqrtf"]
+stubs = [
+  { callee = "func_800FAB50", args = ["f32[3]", { inout = "f32[3]", value = [200.0, 0.0, 0.0] }, { out = "f32[3]", range = [-1.0, 1.0] }, "u32", "f32"], returns = "u32", value = "random_bool", per_call = 6 },
+  { callee = "func_800FB3C0", args = ["f32[3]", { inout = "f32[3]", value = [200.0, 0.0, 0.0] }, "f32", { out = "f32[3]", range = [-1.0, 1.0] }, "i32", "u32"], returns = "u32", value = "random_bool", per_call = 6 },
+]
+b10 = "as the entry of func_80112E98 above (every input here is fixed; the switch only keeps the B-10 inputs off)"
+notes = "A wide sweep of distance 300: a candidate at exactly 200 is not further."
+
+[[function]]
+original = "func_80113688"
+rust = "resolve_move"
+inputs = [
+  { name = "camera", type = "MovingCamera*" },
+  { name = "start", type = "Vec3Zero*" },
+  { name = "end", type = "Vec3Edge*" },
+]
+allow = ["func_80110898", "func_80110060", "func_80114CF4", "func_801134F0", "func_801135D0", "func_800EEFD4", "func_800EF174", "func_800EEB40", "func_800EE7F8", "func_800EFB24", "func_800EEAA4"]
+stubs = [
+  { callee = "func_800C6C94", args = ["f32[3]", "f32", { out = "f32[3]", range = [-1.0, 1.0] }, "u32"], returns = "u32", value = 0 },
+  { callee = "func_800FAB50", args = ["f32[3]", { inout = "f32[3]", range = [-3000.0, 3000.0] }, { out = "f32[3]", range = [-1.0, 1.0] }, "u32", "f32"], returns = "ptr", object = { type = "Hit*", nullable = true } },
+  { callee = "func_800FB3C0", args = ["f32[3]", { inout = "f32[3]", range = [-3000.0, 3000.0] }, "f32", { out = "f32[3]", range = [-1.0, 1.0] }, "i32", "u32"], returns = "ptr", object = { type = "Hit*", nullable = true } },
+  { callee = "func_800AAD28", args = [{ out = "f32[9]", range = [-3000.0, 3000.0] }] },
+]
+b10 = "As the other entries of func_80113688."
+notes = "The start at the origin, the end 0.0099 to 0.0145 along each axis, no push: the squared distance meets the threshold 0.0001 (and 0.0002) from both sides."

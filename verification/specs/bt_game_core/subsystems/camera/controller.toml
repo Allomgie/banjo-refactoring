@@ -166,3 +166,79 @@ inputs = [
 stubs = [
   { callee = "func_800CA8B4", args = ["ptr", { out = "f32[3]", range = [-5000.0, 5000.0] }, { out = "f32[3]", range = [-360.0, 360.0] }] },
 ]
+
+# ---- step K1a (unit k1a_camera) ----
+#
+# Two functions of core2/1E92B0.c's controller that ask the underwater state of
+# a camera: func_8010FFD8 (is_submerged) and func_8010FAEC (draw_camera_effect).
+# The state is the 0x14-byte block the pointer at +0xC refers to (NULL in about a
+# quarter of the cases); func_8010FFD8 reads its submerged byte through
+# func_801150F0 (another TU part, runs for real). func_8010FAEC draws the tint
+# (func_80114FA4, a stub: the list's word, the state and the controller) when the
+# state exists and the view of the camera's player's slot is the one its pane shows
+# (func_800A9420, the views' TU, runs for real with its two lookups; the pane's view
+# is the stub func_800A8984, as in views_shown.toml).
+
+[[layout]]
+name = "Underwater"
+size = 0x14
+fields = [
+  { offset = 0x0, type = "i32", name = "camera", range = [0.0, 7.0] },
+  { offset = 0x4, type = "i32", name = "table_index", range = [0.0, 7.0] },
+  { offset = 0x8, type = "f32", name = "depth", range = [0.0, 5000.0] },
+  { offset = 0xC, type = "u8", name = "submerged", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0xD, type = "u8", name = "wobbled", range = [0.0, 1.0] },
+  { offset = 0xE, type = "u8", name = "enabled", range = [0.0, 1.0] },
+  { offset = 0x10, type = "f32", name = "phase", range = [0.0, 360.0] },
+]
+
+# A controller as these two functions read it: the underwater state (+0xC, NULL in
+# a quarter) and the player's slot (+0x1C, 0 to 7: a slot beyond the views' block
+# reads beside it in the original; the port panics, row V1, which a unit test of
+# the port checks).
+[[layout]]
+name = "SwimmingCamera"
+size = 0x40
+fields = [
+  { offset = 0xC, type = "ptr", name = "underwater", points_to = "Underwater", nullable = true },
+  { offset = 0x1C, type = "i32", name = "player", range = [0.0, 7.0], special = [0, 1, 7] },
+]
+
+# D_801276D0 as view_is_shown reads it (see views_shown.toml): the pane and view
+# arrays, the views plain words.
+[[layout]]
+name = "ShownSlots"
+size = 0x78
+fields = [
+  { offset = 0x18, type = "i32[8]", name = "pane", range = [-1.0, 3.0], special = [0, 1, -1, 2147483647, -2147483648] },
+  { offset = 0x38, type = "u32[8]", name = "view", range = [0.0, 2.0], special = [0, 1, 2] },
+]
+
+[[state]]
+name = "views"
+global = "D_801276D0"
+layout = "ShownSlots"
+
+[[function]]
+original = "func_8010FFD8"
+rust = "Camera::is_submerged"
+returns = "i32"
+inputs = [
+  { name = "ctrl", type = "SwimmingCamera*" },
+]
+allow = ["func_801150F0"]
+notes = "The state's submerged byte (func_801150F0) when the controller has a state at +0xC, else 0."
+
+[[function]]
+original = "func_8010FAEC"
+rust = "draw_camera_effect"
+inputs = [
+  { name = "list", type = "u32" },
+  { name = "ctrl", type = "SwimmingCamera*" },
+]
+allow = ["func_800A9420", "func_800A93F8", "func_800A940C"]
+stubs = [
+  { callee = "func_800A8984", args = ["i32"], returns = "u32", value = "random_bool" },
+  { callee = "func_80114FA4", args = ["u32", "ptr", "ptr"] },
+]
+notes = "With an underwater state, and when the view of the slot the controller's player names is the one its pane shows (the pane's view is the stub, 0 or 1), the tint is drawn: the stub gets the list's word, the state and the controller. The original passes the display list cursor on unread; the port's list is the adapter's own."

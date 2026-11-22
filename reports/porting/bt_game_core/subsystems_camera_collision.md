@@ -65,3 +65,21 @@ Specification: a layout of its own (`ProbeCollision`, `ProbeHead`) in `collision
 - **Deviations from the plan:** none. **C lookups:** none (the C of `func_80113410` is eleven lines; the plan's one line is complete). **Glitch candidates and narrowed domains:** none. **Deferred entries closed:** none.
 - **[E]** `OcclusionProbes::unregister` panics when no probe is registered ("no probe is registered"); the original frees through a NULL list. The release only unregisters handles other than 0 that the setup registered, so the panic is not reachable from this function's callers; the oracle runs the stub, not the lower crate.
 - Oracle runs until green: 1 (first run green).
+
+
+## Step K1a (unit `k1a_camera`, worker w3): `set_up_collision`, `remember_position`, `escape_sweep`, `resolve_move`
+
+| Original | Rust | Cases | Traps | Mismatches / notes |
+|---|---|---|---|---|
+| `func_8011337C` | `set_up_collision` | 400 | 0 | none; stubs `func_800E8714` (4 answers), `func_800E8870` |
+| `func_8011347C` | `CameraCollision::remember_position` | 400 | 0 | none |
+| `func_80112E98` | `escape_sweep` | 616 | 0 | none; the three angle tables are state blocks; B-10: 34 of 1,534 cases differ with the values on (all hold a B-10 value) |
+| `func_80113688` | `resolve_move` | 400 + 400 | 0 | none; stubs return surfaces as objects (flags at +8); B-10: 8 of 400 differ; a second entry has start and end within 0.004 (the early return) |
+
+- **Deviations from the plan:** `escape_sweep`'s caller-visible signature as planned; `resolve_move` bounds `GeometryWorld` (the part of `SpatialWorld` it uses). The clip planes are those of the dynamic camera's owner, as the original (`func_80110898`, `func_80110060`).
+- **[E]** The angle lists are copied before the loop (the queries do not change them).
+- **Not observable:** the return of the original's `func_80113688` (the decomp omits it, Q-4b3-11).
+
+- **C lookups:** the constants, masks and call orders of every function (plan gives only the shape); `func_80110D28` (plan unclear: the parameter type), `func_80116218` (plan unclear: sine and cosine), `func_8011458C` (the bit tests of the entry and the actor).
+- **Glitch candidates and narrowed domains:** none new (slot, node and ring indices outside their tables panic with the messages of the earlier steps, "view slot out of range", "camera node out of range"; `probe`: "clip planes ring position out of range", [A], not reachable).
+- **Deferred entries closed:** none. Oracle runs until green: see the table of the unit in `subsystems_camera_dynamic.md`.

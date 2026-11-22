@@ -79,3 +79,25 @@ The original is K&R without a parameter: the caller's player passes through `$a0
 
 - **Deviations from the plan:** none. **C lookups:** none. **Glitch candidates and narrowed domains:** none. **Deferred entries closed:** none.
 - Oracle runs until green: 1.
+
+
+## Step K1a (unit `k1a_camera`, worker w3): eight functions of level 1
+
+| Original | Rust | Cases | Traps | Mismatches / notes |
+|---|---|---|---|---|
+| `func_80112168` | `target_sphere` | 300 | 0 | none; B-10: 7 differ (stub values summed) |
+| `func_801121D8` | `target_at_position` | 300 | 0 | none |
+| `func_80112648` | `update_roll` | 300 + 300 | 0 | none (modes (1,2) and drawn) |
+| `func_80114DD8` | `update_c_button` | 300 | 0 | none |
+| `func_8011539C` | `Distance::set` | 336 | 0 | none |
+| `func_80115484` | `Target::focus` | 306 | 0 | none (merged copy, same method as `func_80112524`) |
+| `func_80115D08` | `Pitch::set_band_from` | 300 | 0 | none; B-10: 39 differ |
+| `func_80116024`/`func_80116218` | `apply_sway` | 301 | 0 | first run 289 mismatches: the decomp's `sin_yaw` is the cosine (found, fixed) |
+
+- **Deviations from the plan:** `apply_sway` is the wrapper `func_80116024` and `func_80116218` in one function, as the plan merges them: the oracle entry is the wrapper (`func_80116218` runs for real inside). K1b need not port `func_80116024`. `EngineWorld` replaces the plan's `ClockWorld` (K0-D-b). `func_801121B8`, `func_80112550`, `func_801127A8`, `func_801158CC` (copies of `target_sphere`) are not compared here.
+- **[D]** `func_800137AC` returns the cosine (decomp name `sin_yaw`): DECOMP_NOTES fragment.
+- **[Q]** Bit 14 of the actor's word at +0x94 has no name in `ComponentFlags` (used by `lower_to_markers`).
+
+- **C lookups:** the constants, masks and call orders of every function (plan gives only the shape); `func_80110D28` (plan unclear: the parameter type), `func_80116218` (plan unclear: sine and cosine), `func_8011458C` (the bit tests of the entry and the actor).
+- **Glitch candidates and narrowed domains:** none new (slot, node and ring indices outside their tables panic with the messages of the earlier steps, "view slot out of range", "camera node out of range"; `probe`: "clip planes ring position out of range", [A], not reachable).
+- **Deferred entries closed:** none. Oracle runs until green: see the table of the unit in `subsystems_camera_dynamic.md`.

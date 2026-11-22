@@ -34,13 +34,23 @@
 //! section 7); its alias is kept here, its comparison with the original is that
 //! of the step that ports `func_80115484` (K1a).
 //!
+//! Step K1a (unit `k1a_camera`) ported eight functions of level 1:
+//! `func_80112168` ([`target_sphere`]), `func_801121D8` ([`target_at_position`]),
+//! `func_80112648` ([`update_roll`]), `func_80114DD8` ([`update_c_button`]),
+//! `func_8011539C` ([`Distance::set`]), `func_80115D08`
+//! ([`Pitch::set_band_from`]) and `func_80116218` with its wrapper
+//! `func_80116024`, which the plan merges ([`apply_sway`]); the comparison of
+//! `func_80115484` with [`Target::focus`] is also this step's. `func_801121B8`,
+//! `func_80112550`, `func_801127A8` and `func_801158CC` (the callers' copies of
+//! `target_sphere`, listed in its aliases) are the later steps'.
+//!
 //! # Original globals and fields
 //!
 //! Every function works on one component of the dynamic camera, reached
 //! through the pointers at +0x00 to +0x60 of the camera's header (the
 //! pointer is the `+0x04` sway, `+0x08` C-button turn, `+0x14` distance,
 //! `+0x30` target, `+0x3C` pitch, `+0x4C` roll and `+0x60` yaw; D-20 makes the
-//! components typed fields of [`DynamicCamera`](super::dynamic::DynamicCamera)).
+//! components typed fields of [`DynamicCamera`]).
 //! No function reads or writes a global.
 //!
 //! # Equivalence decisions
@@ -54,12 +64,26 @@
 //!   The held count is an `s16` and wraps.
 //! - **Priority of a nudge.** `func_80112E50` compares its `s32` priority with
 //!   a halfword; the plan's `priority: i16` is the callers' literals (O5).
+//! - **The sway's turn.** The decomp names the result of `func_800137AC`
+//!   `sin_yaw`, but that function returns the cosine and `func_800137C4` the
+//!   sine: the sway's flat target is (minus the sine, the cosine) times the
+//!   offset (DECOMP_NOTES row).
+//! - **The sway's wrapper.** `func_80116024` (K&R: the rotation passes through)
+//!   calls `func_80116218` and clears the reference-yaw flag; [`apply_sway`] is
+//!   both, as the plan merges them.
 //! - **Subnormal results (B-10).** `Sway::set_amount` multiplies by 0.5 and
 //!   `Yaw::nudge` adds two floats; where a result is subnormal the console flushes
 //!   it to zero and the host keeps it (DEVIATIONS section 5).
-use crate::actors::framework::world::PlayerWorld;
+use crate::actors::framework::world::{EngineWorld, PlayerWorld};
 use crate::actors::player::PlayerSlot;
-use bt_core::math::vec3::Vec3;
+use crate::subsystems::camera::dynamic::{DynamicCamera, dynamic_of, dynamic_of_mut};
+use crate::subsystems::camera::{CameraRef, CameraState};
+use bt_core::math::motion::{approach_point_by_profile, approach_value_by_profile};
+use bt_core::math::trig::{
+    atan2_degrees, normalize_degrees, normalize_degrees_signed, sin_cos_degrees,
+};
+use bt_core::math::vec2::Vec2;
+use bt_core::math::vec3::{self, Vec3};
 
 // =================================================================== target (component 12, 0x34 bytes)
 
@@ -113,6 +137,32 @@ impl Target {
     }
 }
 
+/// F1 \[fixed\]. The player's target sphere: the radius (returned) and the
+/// centre (the player's aim offset plus the player's position) \[O6: the
+/// centre is returned with the radius\]. `func_801121B8` and `func_80112550` are
+/// the same call, and `func_801127A8` and `func_801158CC` pass on to it and drop
+/// the radius \[D: `func_80112550` has no return statement\]; they are ported
+/// with the steps that port their callers' group. The player is the dynamic
+/// camera's.
+#[doc(alias = "func_80112168")]
+#[doc(alias = "func_801121B8")]
+#[doc(alias = "func_80112550")]
+#[doc(alias = "func_801127A8")]
+#[doc(alias = "func_801158CC")]
+pub fn target_sphere<W: PlayerWorld>(world: &mut W, dynamic: &DynamicCamera) -> (f32, Vec3) {
+    let player = dynamic.player();
+    let (mut centre, radius) = world.aim_offset(player);
+    let position = world.player_position_of(player);
+    vec3::add_assign(&mut centre, &position);
+    (radius, centre)
+}
+
+/// F2 \[fixed\]. The target point of mode 4: the player's position.
+#[doc(alias = "func_801121D8")]
+pub fn target_at_position<W: PlayerWorld>(world: &mut W, dynamic: &DynamicCamera) -> Vec3 {
+    world.player_position_of(dynamic.player())
+}
+
 // =================================================================== roll (component 19, 0x10 bytes)
 
 /// T3 \[fixed\]. Component 19, the roll.
@@ -152,6 +202,46 @@ impl Roll {
 pub fn player_rolls<W: PlayerWorld>(world: &mut W, player: PlayerSlot) -> bool {
     let (turn_mode, physics_mode) = world.player_roll_kinds(player);
     turn_mode == 1 && physics_mode == 2
+}
+
+/// The folding limit of the roll's lean, in degrees.
+const LEAN_LIMIT: f32 = 90.0;
+
+/// The speed below which the player stands still (the roll's speed is 0).
+const STANDING_SPEED: f32 = 0.01;
+
+/// F9 \[fixed\]. A frame of the roll: the lean is the angle of the player's stick
+/// turned 90 degrees, folded into -90 to 90 (a lean past 90 becomes 180 less,
+/// one before -90 becomes -180 less); the speed is the stick's distance, 0 when
+/// the player's horizontal velocity is under 0.01, when the control lock is on or
+/// when the player does not roll ([`player_rolls`], asked last); the roll is the
+/// factor times the speed times the negated lean.
+///
+/// # Panics
+///
+/// As [`normalize_degrees_signed`], for a stick angle the console cannot convert.
+#[doc(alias = "func_80112648")]
+pub fn update_roll<W: CameraState + PlayerWorld>(world: &mut W, camera: CameraRef) {
+    let player = dynamic_of(world, camera).player();
+    let stick_angle = world.stick_angle_of(player);
+    let lean = normalize_degrees_signed(stick_angle + 90.0);
+    dynamic_of_mut(world, camera).roll.lean = lean;
+    if lean > LEAN_LIMIT {
+        dynamic_of_mut(world, camera).roll.lean = 180.0 - lean;
+    } else if lean < -LEAN_LIMIT {
+        dynamic_of_mut(world, camera).roll.lean = -180.0 - lean;
+    }
+    let speed = world.stick_distance_of(player);
+    dynamic_of_mut(world, camera).roll.speed = speed;
+    let velocity = world.player_velocity(player);
+    if vec3::length_xz(&velocity) < STANDING_SPEED
+        || world.control_lock_of(player) != 0
+        || !player_rolls(world, player)
+    {
+        dynamic_of_mut(world, camera).roll.speed = 0.0;
+    }
+    let roll = &mut dynamic_of_mut(world, camera).roll;
+    roll.roll = roll.factor * (roll.speed * -roll.lean);
 }
 
 // =================================================================== yaw (component 24, 0x24 bytes)
@@ -233,6 +323,38 @@ impl CButtonTurn {
     }
 }
 
+/// The frames a C button is held before its release nudges the yaw.
+const HELD_FRAMES_FOR_A_NUDGE: i16 = 5;
+
+/// The angle a released C button turns the camera by, in degrees.
+const C_BUTTON_NUDGE: f32 = 5.0;
+
+/// The priority of the C-button turn's nudge.
+const C_BUTTON_PRIORITY: i16 = 2;
+
+/// F15 \[fixed\]. A frame of the C-button turn: for each direction (left, then
+/// right) that was not pressed this frame, a hold of 5 frames or more nudges the
+/// yaw by 5 degrees (left negative) at priority 2, and the count is cleared; the
+/// pressed flags are cleared, both. \[D: the angles are passed as the words of the
+/// floats; the same register.\]
+#[doc(alias = "func_80114DD8")]
+pub fn update_c_button(dynamic: &mut DynamicCamera) {
+    if dynamic.c_button.pressed[0] == 0 {
+        if dynamic.c_button.held[0] >= HELD_FRAMES_FOR_A_NUDGE {
+            dynamic.yaw.nudge(-C_BUTTON_NUDGE, C_BUTTON_PRIORITY);
+        }
+        dynamic.c_button.held[0] = 0;
+    }
+    if dynamic.c_button.pressed[1] == 0 {
+        if dynamic.c_button.held[1] >= HELD_FRAMES_FOR_A_NUDGE {
+            dynamic.yaw.nudge(C_BUTTON_NUDGE, C_BUTTON_PRIORITY);
+        }
+        dynamic.c_button.held[1] = 0;
+    }
+    dynamic.c_button.pressed[1] = 0;
+    dynamic.c_button.pressed[0] = dynamic.c_button.pressed[1];
+}
+
 // =================================================================== distance (component 5, 0x1C bytes)
 
 /// T7 \[fixed\]. Component 5, the distance.
@@ -251,6 +373,19 @@ pub struct Distance {
 }
 
 impl Distance {
+    /// F17 \[fixed\]. Stores the three values and the range from them: the
+    /// minimum is the root of the near distance squared plus the height squared,
+    /// the maximum that of the far distance's.
+    #[doc(alias = "func_8011539C")]
+    pub fn set(&mut self, near: f32, far: f32, height: f32) {
+        self.near = near;
+        self.far = far;
+        self.height = height;
+        let height_squared = height * height;
+        let min = (near * near + height_squared).sqrt();
+        self.set_range(min, (far * far + height_squared).sqrt());
+    }
+
     /// F17 \[fixed\]. Stores the range (not the frame's).
     #[doc(alias = "func_80115428")]
     pub fn set_range(&mut self, min: f32, max: f32) {
@@ -352,6 +487,27 @@ impl Pitch {
     pub fn high(&self) -> f32 {
         self.high
     }
+
+    /// F24 \[fixed\]. The band from the angle of the distance's slope (the
+    /// height over the far distance, in degrees) and a range: a range of 0 or more
+    /// is above the angle (from it to it plus the range), a negative one around it
+    /// (from the angle plus the range to the angle less the range); both ends
+    /// wrapped into 0 to 360. \[D: the original's second parameter, the near
+    /// distance its caller passes, is not read; the port has no such parameter.\]
+    ///
+    /// # Panics
+    ///
+    /// As [`atan2_degrees`] and [`normalize_degrees`].
+    #[doc(alias = "func_80115D08")]
+    pub fn set_band_from(&mut self, far: f32, height: f32, range: f32) {
+        let angle = atan2_degrees(height, far);
+        let (low, high) = if 0.0 <= range {
+            (angle, angle + range)
+        } else {
+            (angle + range, angle - range)
+        };
+        self.set_band(normalize_degrees(low), normalize_degrees(high));
+    }
 }
 
 // =================================================================== sway (component 1, 0x5C bytes)
@@ -433,6 +589,99 @@ impl Sway {
         self.override_target = value;
         self.override_set = true;
     }
+}
+
+/// The speed limit, acceleration and deceleration of the sway's two approaches.
+const SWAY_MAX_SPEED: f32 = 20.0;
+const SWAY_ACCELERATION: f32 = 40.0;
+const SWAY_DECELERATION: f32 = -10.0;
+
+/// The yaw the sway's direction is measured from is the reference yaw turned
+/// by this many degrees.
+const SWAY_HALF_TURN: f32 = 180.0;
+
+/// The part of the flat sway's second coordinate that turns the pitch.
+const SWAY_PITCH_SHARE: f32 = 0.5;
+
+/// F27 \[fixed\]. The sway applied to the camera's `rotation`, and then the
+/// reference yaw cleared (`func_80116024`, which the plan merges with the
+/// function it calls: K&R, the rotation passes through). The reference yaw (the
+/// sway's own while it is set this frame, else the player's ideal yaw) is taken
+/// from the rotation's yaw, plus a half turn; the offset
+/// approaches the sway's target (the override's while it is set, 0 while the sway
+/// is not enabled) by the motion profile (20, 40, -10); the flat point approaches
+/// the point (minus the yaw's sine, its cosine) times the offset by the same
+/// profile; the rotation's pitch gains
+/// the scale times half the point's second coordinate, its yaw the scale times
+/// its first; the override is cleared.
+///
+/// # Panics
+///
+/// As [`normalize_degrees`] and [`sin_cos_degrees`].
+#[doc(alias = "func_80116024")]
+#[doc(alias = "func_80116218")]
+pub fn apply_sway<W: CameraState + PlayerWorld + EngineWorld>(
+    world: &mut W,
+    camera: CameraRef,
+    rotation: &mut Vec3,
+) {
+    let (has_reference, reference_yaw, player) = {
+        let dynamic = dynamic_of(world, camera);
+        (
+            dynamic.sway.has_reference_yaw,
+            dynamic.sway.reference_yaw,
+            dynamic.player(),
+        )
+    };
+    let yaw = if has_reference {
+        reference_yaw
+    } else {
+        world.ideal_yaw_of(player)
+    };
+    let yaw = normalize_degrees(rotation.y - yaw + SWAY_HALF_TURN);
+    let delta = world.frame_time().delta();
+    let sway = &mut dynamic_of_mut(world, camera).sway;
+    let target = if sway.enabled != 0 {
+        if sway.override_set {
+            sway.override_target
+        } else {
+            sway.target
+        }
+    } else {
+        0.0
+    };
+    approach_value_by_profile(
+        target,
+        &mut sway.offset,
+        &mut sway.offset_velocity,
+        SWAY_MAX_SPEED,
+        SWAY_ACCELERATION,
+        SWAY_DECELERATION,
+        delta,
+    );
+    let turn = sin_cos_degrees(yaw);
+    let direction = Vec2 {
+        x: -turn.sin * sway.offset,
+        y: turn.cos * sway.offset,
+    };
+    let mut position = Vec2 {
+        x: sway.position[0],
+        y: sway.position[1],
+    };
+    approach_point_by_profile(
+        &direction,
+        &mut position,
+        &mut sway.speed,
+        SWAY_MAX_SPEED,
+        SWAY_ACCELERATION,
+        SWAY_DECELERATION,
+        delta,
+    );
+    sway.position = [position.x, position.y];
+    rotation.x += sway.scale * (sway.position[1] * SWAY_PITCH_SHARE);
+    rotation.y += sway.scale * sway.position[0];
+    sway.override_set = false;
+    sway.has_reference_yaw = false;
 }
 
 #[cfg(test)]

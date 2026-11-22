@@ -9,7 +9,15 @@
 # D-20), func_80110B68 (set_player_control) and func_801112B0 (player_back_yaw)
 # were ported by step K0-D-b (unit k0d_b), which declared the PlayerWorld methods
 # they ask (the appearance's camera switch and heading). The rest of the plan's
-# functions are the later steps' and extend this file.
+# functions are the later steps' and extend this file. Step K1a (unit k1a_camera)
+# adds nine of the plan's functions of level 1: func_801104F4 (free_dynamic_camera;
+# func_80110FCC, the defragmentation, is dropped by the plan), func_80110A24
+# (rotation_from_focus_to), the four forwards to the components (func_80110D08,
+# func_80110D28, func_80110D58, func_80110D80), func_80111B8C and func_801120CC
+# (set_spring, set_profile) and func_80111F70 (approach_flat_and_height). The
+# components the new functions work on are objects of their own (the camera's
+# pointers at +0x04, +0x28, +0x30, +0x3C and +0x4C); the layouts are those of
+# components.toml and collision.toml.
 #
 # The layout DynamicCamera is the camera's header (0x98 bytes) as these
 # functions read it: the spring's pointer (+0x34, an object of the layout
@@ -95,7 +103,12 @@ layout = "ModeTable"
 name = "DynamicCamera"
 size = 0x98
 fields = [
+  { offset = 0x04, type = "ptr", name = "sway", points_to = "Sway" },
+  { offset = 0x28, type = "ptr", name = "collision", points_to = "Collision" },
+  { offset = 0x30, type = "ptr", name = "target", points_to = "Target" },
   { offset = 0x34, type = "ptr", name = "spring", points_to = "Spring" },
+  { offset = 0x3C, type = "ptr", name = "pitch", points_to = "Pitch" },
+  { offset = 0x4C, type = "ptr", name = "roll", points_to = "Roll" },
   { offset = 0x64, type = "ptr", name = "owner", points_to = "Controller" },
   { offset = 0x68, type = "i32", name = "player", range = [-1.0, 7.0], special = [-1, 0, 7, 1, 2147483647, -2147483648] },
   { offset = 0x6C, type = "i32", name = "mode", range = [0.0, 26.0], special = [0, 5, 26, 13, 2, 20] },
@@ -135,6 +148,104 @@ fields = [
   { offset = 0x80, type = "f32", name = "profile_acceleration", range = [0.5, 5000.0], special = [4000.0] },
   { offset = 0x84, type = "f32", name = "profile_deceleration", range = [-5000.0, -0.5], special = [-4000.0] },
   { offset = 0x88, type = "f32", name = "height_velocity", range = [-1000.0, 1000.0] },
+]
+
+# The components of the other TU parts that the new functions work on (step K1a),
+# as in components.toml and collision.toml.
+# Component 12, the target (0x34 bytes).
+[[layout]]
+name = "Target"
+size = 0x34
+fields = [
+  { offset = 0x00, type = "i32", name = "mode", range = [-2.0, 8.0], special = [0, 1, 6] },
+  { offset = 0x04, type = "f32[3]", name = "focus", range = [-3000.0, 3000.0] },
+  { offset = 0x10, type = "f32", name = "speed", range = [-100.0, 100.0] },
+  { offset = 0x14, type = "f32", name = "height_velocity", range = [-100.0, 100.0] },
+  { offset = 0x18, type = "f32[3]", name = "unknown_18", range = [-3000.0, 3000.0] },
+  { offset = 0x24, type = "f32", name = "unknown_24", range = [-3000.0, 3000.0] },
+  { offset = 0x28, type = "f32[3]", name = "held", range = [-3000.0, 3000.0] },
+]
+
+# Component 19, the roll (0x10 bytes).
+[[layout]]
+name = "Roll"
+size = 0x10
+fields = [
+  { offset = 0x0, type = "f32", name = "lean", range = [-90.0, 90.0], special = [0.0, 1.0] },
+  { offset = 0x4, type = "f32", name = "speed", range = [0.0, 100.0], special = [0.0, 1.0] },
+  { offset = 0x8, type = "f32", name = "factor", range = [-100.0, 100.0], special = [0.0, 1.0] },
+  { offset = 0xC, type = "f32", name = "roll", range = [-90.0, 90.0], special = [0.0, 1.0] },
+]
+
+# Component 15, the pitch (0x38 bytes); the flag bytes are 0 or 1 in the
+# original, the suppress byte is the caller's byte.
+[[layout]]
+name = "Pitch"
+size = 0x38
+fields = [
+  { offset = 0x00, type = "f32", name = "min", range = [-90.0, 90.0] },
+  { offset = 0x04, type = "f32", name = "max", range = [-90.0, 90.0] },
+  { offset = 0x08, type = "f32", name = "slope_offset", range = [-90.0, 90.0] },
+  { offset = 0x0C, type = "i32", name = "band", range = [-1.0, 3.0], special = [0, 1, 2] },
+  { offset = 0x10, type = "u8", name = "slope_on", range = [0.0, 1.0] },
+  { offset = 0x11, type = "u8", name = "has_min", range = [0.0, 1.0] },
+  { offset = 0x12, type = "u8", name = "has_max", range = [0.0, 1.0] },
+  { offset = 0x14, type = "f32", name = "low", range = [-90.0, 90.0] },
+  { offset = 0x18, type = "f32", name = "high", range = [-90.0, 90.0] },
+  { offset = 0x1C, type = "u8", name = "slope_suppressed", special = [0, 1, 255] },
+  { offset = 0x1D, type = "u8", name = "turning", range = [0.0, 1.0] },
+  { offset = 0x20, type = "f32", name = "target", range = [-90.0, 90.0] },
+  { offset = 0x24, type = "f32", name = "current", range = [-90.0, 90.0] },
+  { offset = 0x28, type = "f32", name = "velocity", range = [-300.0, 300.0] },
+  { offset = 0x2C, type = "f32", name = "elapsed", range = [0.0, 10.0] },
+  { offset = 0x30, type = "f32", name = "duration", range = [0.0, 10.0] },
+]
+
+# Component 1, the sway (0x5C bytes): the vectors at +0x00 and +0x14 (the
+# amount is the second float of the first, its half that of the second), the
+# copies of the override at +0x0C and +0x10, the override as first stored at
+# +0x20 and +0x24, the reference yaw, the enable word, the offset, the
+# target, the one-frame override and the flat speed and position.
+[[layout]]
+name = "Sway"
+size = 0x5C
+fields = [
+  { offset = 0x00, type = "f32[3]", name = "vector", range = [-1000.0, 1000.0] },
+  { offset = 0x0C, type = "f32", name = "override_copy", range = [-1000.0, 1000.0] },
+  { offset = 0x10, type = "u8", name = "override_copy_flag", special = [0, 1, 255] },
+  { offset = 0x14, type = "f32[3]", name = "half_vector", range = [-1000.0, 1000.0] },
+  { offset = 0x20, type = "f32", name = "override_value", range = [-1000.0, 1000.0] },
+  { offset = 0x24, type = "u8", name = "override_flag", special = [0, 1, 255] },
+  { offset = 0x28, type = "f32", name = "reference_yaw", range = [-360.0, 360.0] },
+  { offset = 0x2C, type = "u8", name = "has_reference_yaw", range = [0.0, 1.0] },
+  { offset = 0x2E, type = "i16", name = "enabled", range = [-1.0, 2.0], special = [0, 1, -1, 32767, -32768] },
+  { offset = 0x34, type = "f32", name = "offset", range = [-100.0, 100.0] },
+  { offset = 0x3C, type = "f32", name = "offset_velocity", range = [-100.0, 100.0] },
+  { offset = 0x40, type = "f32", name = "target", range = [-1000.0, 1000.0] },
+  { offset = 0x44, type = "f32", name = "override_target", range = [-1000.0, 1000.0] },
+  { offset = 0x48, type = "u8", name = "override_set", range = [0.0, 1.0] },
+  { offset = 0x4C, type = "f32", name = "speed", range = [-100.0, 100.0] },
+  { offset = 0x50, type = "f32[2]", name = "position", range = [-1000.0, 1000.0] },
+  { offset = 0x58, type = "f32", name = "scale", range = [-10.0, 10.0], special = [0.0, 1.0] },
+]
+
+# Component 10 (0x80 bytes). The blocked count and the frames count meet the
+# thresholds (4 and 5) of func_801138A0 and its 16-bit wrap; the disabled byte
+# is 0 or any other.
+[[layout]]
+name = "Collision"
+size = 0x80
+fields = [
+  { offset = 0x0, type = "f32[3]", name = "position", range = [-5000.0, 5000.0] },
+  { offset = 0xC, type = "i16", name = "blocked_count", range = [-2.0, 8.0], special = [0, 3, 4, 5, -1, 32767, -32768] },
+  { offset = 0xE, type = "i16", name = "blocked_frames", range = [-3.0, 12.0], special = [0, 3, 4, 5, 6, -1, 32766, 32767, -32768] },
+  { offset = 0x10, type = "i32", name = "search_step", range = [0.0, 4.0] },
+  { offset = 0x14, type = "u8", name = "disabled", special = [0, 1, 2, 255] },
+  { offset = 0x18, type = "i32[4]", name = "blocked_since" },
+  { offset = 0x34, type = "u8[4]", name = "probe" },
+  { offset = 0x38, type = "i8[4]", name = "visibility" },
+  { offset = 0x3C, type = "i32[4]", name = "streak" },
+  { offset = 0x7C, type = "i32", name = "turn_side", range = [-1.0, 1.0] },
 ]
 
 # The dynamic camera as a mode hook sees it: the hooks of the mode table are
@@ -532,3 +643,189 @@ stubs = [
   { callee = "func_800F5F24", args = ["i32"], returns = "f32", value = "random" },
 ]
 notes = "The record of the player at +0x68 is asked first; when the appearance forces a heading (func_80092BC4 non-zero) the result is that heading (func_80092BD0) minus 180, else the player's yaw (func_800F5F24); only the one that is used is asked."
+
+# ---- step K1a (unit k1a_camera) ----
+
+# Frees the dynamic camera: the mode becomes 0 (the old mode's exit hook runs
+# through the table, as in func_801106A8, which runs for real), the collision's
+# probes are unregistered (func_80113410, another TU part, runs for real: a stub
+# per registered probe) and the block is freed (heap_free, a stub). The port drops
+# the dynamic camera; the mode and the probes' cleared handles are dead stores
+# after that, which the adapter derives (findings report, "not observable").
+[[function]]
+original = "func_801104F4"
+rust = "free_dynamic_camera"
+inputs = [
+  { name = "dyn_cam", type = "DynamicCamera*" },
+]
+allow = ["func_801106A8", "func_80113410"]
+stubs = [
+  { callee = "mode0.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode0.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode1.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode1.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode2.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode2.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode3.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode3.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode4.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode4.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode5.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode5.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode6.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode6.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode7.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode7.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode8.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode8.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode9.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode9.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode10.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode10.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode11.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode11.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode12.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode12.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode13.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode13.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode14.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode14.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode15.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode15.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode16.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode16.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode17.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode17.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode18.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode18.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode19.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode19.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode20.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode20.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode21.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode21.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode22.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode22.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode23.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode23.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode24.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode24.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode25.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode25.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode26.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode26.exit", callback = true, args = ["ModeView*"] },
+  { callee = "func_800E87E0", args = ["u8"] },
+  { callee = "heap_free", args = ["ptr"] },
+]
+notes = "The exit hook of the mode at +0x6C (a callback of the table, its argument the camera as it is: still in the old mode), then one unregistration per registered probe of the collision component (the handles at +0x34 that are not 0), in the probes' order, then heap_free of the dynamic camera. The mode word and the probes' handles after the call are not observable in the port, which drops the camera."
+
+# The rotation from the target's focus to a point (func_80110A24): the focus is
+# the target's (func_80112524, another TU part, runs for real); the angles are
+# those of func_800A516C, the third is 0. The out array is written whole.
+[[function]]
+original = "func_80110A24"
+rust = "DynamicCamera::rotation_from_focus_to"
+inputs = [
+  { name = "dyn_cam", type = "DynamicCamera*" },
+  { name = "out_rot", type = "f32[3]", range = [-360.0, 360.0], special = [0.0, 45.0] },
+  { name = "from", type = "f32[3]", range = [-3000.0, 3000.0], special = [0.0] },
+]
+allow = ["func_80112524", "func_800EE7F8", "func_800A516C", "func_800F18FC", "func_800136D0", "func_80013AAC", "func_80013ABC", "func_80013B70", "func_80013728", "sqrtf"]
+notes = "The pitch and yaw of the direction from the target's focus (+0x04 of the component at +0x30) to the point, roll 0, written through the caller's array."
+
+# The forwards to the components: K&R functions whose arguments pass through in the
+# registers (the camera in $a0 is the dynamic camera, which the component's own
+# function takes as it is).
+[[function]]
+original = "func_80110D08"
+rust = "DynamicCamera::set_slope_suppressed"
+inputs = [
+  { name = "dyn_cam", type = "DynamicCamera*" },
+  { name = "value", type = "i32", range = [-2.0, 3.0], special = [0, 1, 255, 256, -1, 2147483647, -2147483648] },
+]
+allow = ["func_80115864"]
+notes = "The pitch's suppression byte at +0x1C takes the low byte of the word (func_80115864, K&R: the register pass-through)."
+
+[[function]]
+original = "func_80110D28"
+rust = "DynamicCamera::set_sway_amount"
+inputs = [
+  { name = "dyn_cam", type = "DynamicCamera*" },
+  { name = "amount", type = "i32", range = [-100.0, 100.0], special = [0, 1, -1, 8388607, 8388608, 16777217, 2147483647, -2147483648] },
+]
+allow = ["func_80116050"]
+notes = "The amount is a whole number (a node's or a map's setting) that the function converts to a float (cvt.s.w, rounding to nearest: the specials above 2^24 round) before it passes it to the sway's setter (func_80116050: the amount at +0x04, half of it at +0x18 and at +0x40 the amount)."
+
+[[function]]
+original = "func_80110D58"
+rust = "DynamicCamera::set_roll_factor"
+inputs = [
+  { name = "dyn_cam", type = "DynamicCamera*" },
+  { name = "factor", type = "f32", range = [-100.0, 100.0], special = [0.0, 1.0, -1.0] },
+]
+allow = ["func_801125D8"]
+notes = "The roll's factor at +0x08 (func_801125D8)."
+
+[[function]]
+original = "func_80110D80"
+rust = "DynamicCamera::set_avoidance_disabled"
+inputs = [
+  { name = "dyn_cam", type = "DynamicCamera*" },
+  { name = "value", type = "i32", range = [-2.0, 3.0], special = [0, 1, 255, 256, -1, 2147483647, -2147483648] },
+]
+allow = ["func_8011396C"]
+notes = "The collision's disabled byte at +0x14 takes the low byte of the word (func_8011396C, K&R: the register pass-through)."
+
+# The spring's stiffness and damping, and its profile, times the scale of the
+# player's character (func_800A3048 for the player's record func_800F53E4, which is
+# NULL for a player that is not in use: the scale is then 1). The player is the
+# word at +0x68 (func_80110840, a function of this TU, runs for real).
+[[function]]
+original = "func_80111B8C"
+rust = "set_spring"
+inputs = [
+  { name = "dyn_cam", type = "DynamicCamera*" },
+  { name = "stiffness", type = "f32", range = [0.0, 100.0], special = [0.0, 1.0, 10.0] },
+  { name = "damping", type = "f32", range = [0.0, 100.0], special = [0.0, 1.0, 10.0] },
+]
+allow = ["func_80110840"]
+stubs = [
+  { callee = "func_800F53E4", args = ["i32"], returns = "u32", value = "random_bool" },
+  { callee = "func_800A3048", args = ["u32"], returns = "f32", value = "random" },
+]
+notes = "The player's record (func_800F53E4) is 0 or 1 here; a non-zero record gives the scale func_800A3048 answers for it, else the scale is 1. The two stores follow the scale."
+
+[[function]]
+original = "func_801120CC"
+rust = "set_profile"
+inputs = [
+  { name = "dyn_cam", type = "DynamicCamera*" },
+  { name = "maximum", type = "f32", range = [-5000.0, 5000.0], special = [0.0, 2000.0] },
+  { name = "acceleration", type = "f32", range = [-5000.0, 5000.0], special = [0.0, 4000.0] },
+  { name = "deceleration", type = "f32", range = [-5000.0, 5000.0], special = [0.0, -4000.0] },
+]
+allow = ["func_80110840"]
+stubs = [
+  { callee = "func_800F53E4", args = ["i32"], returns = "u32", value = "random_bool" },
+  { callee = "func_800A3048", args = ["u32"], returns = "f32", value = "random" },
+]
+notes = "The profile at +0x7C, +0x80, +0x84 is the three values times the scale (1 for a player that is not in use)."
+
+# The flat approach and the height's spring (func_80111F70): the target is a
+# vector (the height at +4 is the spring's goal), the flat position approaches it
+# by the profile (func_80111DB0, this TU, runs for real) with the height kept, then
+# the height by the damped spring (func_80111E88) with the spring's stiffness and
+# damping. The speed and the height's velocity are one-float arrays of the case.
+[[function]]
+original = "func_80111F70"
+rust = "approach_flat_and_height"
+inputs = [
+  { name = "dyn_cam", type = "DynamicCamera*" },
+  { name = "target", type = "f32[3]", range = [-3000.0, 3000.0], special = [0.0] },
+  { name = "position", type = "f32[3]", range = [-3000.0, 3000.0], special = [0.0] },
+  { name = "speed", type = "f32[1]", range = [0.0, 1000.0], special = [0.0, 75.0] },
+  { name = "height_velocity", type = "f32[1]", range = [-1000.0, 1000.0], special = [0.0] },
+]
+allow = ["func_80111DB0", "func_80111E88", "func_800EFB24", "func_800EEF94", "func_800FF060", "func_800D8FF8", "func_800EF174", "sqrtf"]
+b10 = "Diverges as func_80111DB0 and the damped spring do for values just above the smallest normal float (differences and products of such values are subnormal, which the console flushes and the host keeps). Unreachable through the callers: the target and the position are world coordinates, the speeds decay to exactly 0 (findings report, DEVIATIONS section 5)."
+notes = "The position's height is restored after the flat approach and then moved by the damped spring towards the target's height (+4 of the target vector). The frame time is the state word frame_delta."

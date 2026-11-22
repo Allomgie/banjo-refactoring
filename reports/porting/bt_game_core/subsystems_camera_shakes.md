@@ -43,3 +43,14 @@ Follow-up porter (worker w3), 2026-11-21. Nothing changed in this plan's port. T
 ### Runs
 
 Oracle runs until green: collision 3 (the first showed the B-10 case of `slide`), shakes 5 (allow list of the sine helpers; B-10 reasons; trap specials), player_control 1, views 1, controller 3 (a pointee layout of the wrong size; B-10 of `probe_end`). Gate runs: see the final answer.
+
+
+## Step K1a (unit `k1a_camera`, worker w3): `offset_along`
+
+| Original | Rust | Cases | Traps | Mismatches / notes |
+|---|---|---|---|---|
+| `func_800E1294` | `offset_along` | 1,004 | 76 | none; the axis is a `u8` (record byte) |
+
+- **C lookups:** the constants, masks and call orders of every function (plan gives only the shape); `func_80110D28` (plan unclear: the parameter type), `func_80116218` (plan unclear: sine and cosine), `func_8011458C` (the bit tests of the entry and the actor).
+- **Glitch candidates and narrowed domains:** none new (slot, node and ring indices outside their tables panic with the messages of the earlier steps, "view slot out of range", "camera node out of range"; `probe`: "clip planes ring position out of range", [A], not reachable).
+- **Deferred entries closed:** none. Oracle runs until green: see the table of the unit in `subsystems_camera_dynamic.md`.

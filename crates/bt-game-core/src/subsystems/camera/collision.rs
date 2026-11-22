@@ -12,8 +12,11 @@
 //! ([`CameraCollision::blocked_long`], [`CameraCollision::set_disabled`]:
 //! `func_801138A0`, `func_8011396C`). Step K0-D-b (unit `k0d_b`) declared
 //! `OcclusionWorld` and ported [`release_collision`] (`func_80113410`), which
-//! unregisters the four probes. The rest of the plan's functions are ported by
-//! the rest of that plan.
+//! unregisters the four probes. Step K1a (unit `k1a_camera`) ported the four
+//! functions of level 1: [`set_up_collision`] (`func_8011337C`),
+//! [`CameraCollision::remember_position`] (`func_8011347C`), [`escape_sweep`]
+//! (`func_80112E98`) and [`resolve_move`] (`func_80113688`). The rest of the
+//! plan's functions are ported by the rest of that plan.
 //!
 //! Equivalence decisions:
 //! - All four wall tests use one mask, bits 23, 17 and 5
@@ -26,12 +29,26 @@
 //!   written as that single round.
 //! - `set_disabled` stores the low byte of the caller's word, as the
 //!   original's byte store does.
+//! - `escape_sweep`'s angle lists are ROM content ([`EscapeSweeps`]); the port
+//!   reads the list of the kind (every kind but 1 to 3 the straight one, with
+//!   the minimum 150) and goes through a copy of it, since the queries do not
+//!   change it. The sweeps' rotation of the offset in place is a rotation of a
+//!   copy.
+//! - `resolve_move` ends after the push when the two points are closer than
+//!   0.01 (the oracle build returns there; the decomp's C omits the return,
+//!   Q-4b3-11). The hit's triangle goes into the clip planes of the dynamic
+//!   camera's owner (`func_80110898`, `func_80110060`), not of the camera the
+//!   function was asked for: they are the same camera by construction (the owner
+//!   holds the dynamic camera).
 
 use crate::actors::framework::world::OcclusionWorld;
+use crate::subsystems::camera::dynamic::dynamic_of_mut;
 use crate::subsystems::camera::{CameraRef, CameraState};
 use crate::subsystems::collision::CollisionWorld;
-use crate::world::spatial::SurfaceFlags;
+use crate::world::spatial::{GeometryWorld, SurfaceFlags};
+use bt_core::math::scalar::max_f32;
 use bt_core::math::vec3::{self, Vec3};
+use bt_render::occlusion::ProbeMode;
 
 /// The occlusion probes around the target (up, right, down, left of the
 /// view, in the original's order).
@@ -119,6 +136,111 @@ pub fn release_collision<W: CameraState + OcclusionWorld>(world: &mut W, camera:
     }
 }
 
+/// The tolerance of the probes [`set_up_collision`] registers.
+const PROBE_TOLERANCE: f32 = 10.0;
+
+/// F5 \[fixed\]. The set-up: the position taken from the dynamic camera, the
+/// search's step 0, the avoidance enabled, then the four occlusion probes
+/// registered (mode 1, the depth test) with their tolerance (10), one after the
+/// other.
+#[doc(alias = "func_8011337C")]
+pub fn set_up_collision<W: CameraState + OcclusionWorld>(world: &mut W, camera: CameraRef) {
+    let position = dynamic_of_mut(world, camera).position();
+    let collision = collision_mut(world, camera);
+    collision.position = position;
+    collision.search_step = 0;
+    collision.disabled = 0;
+    for index in 0..PROBE_COUNT {
+        let handle = world.register_probe(ProbeMode::DEPTH);
+        collision_mut(world, camera).probe[index] = handle;
+        world.set_probe_tolerance(handle, PROBE_TOLERANCE);
+    }
+}
+
+// =================================================================== the escape sweeps
+
+/// The distance an escape sweep's candidate must exceed at least.
+const SMALLEST_FREE_DISTANCE: f32 = 150.0;
+
+/// How much nearer than the asked distance a candidate may be (the free
+/// distance is the asked one less this, from 150).
+const DISTANCE_SLACK: f32 = 100.0;
+
+/// The margin of an escape sweep's segment and sweep.
+const SWEEP_MARGIN: f32 = 50.0;
+
+/// The steps of an escape sweep's short sweep.
+const SWEEP_STEPS: i32 = 4;
+
+/// F1 \[fixed\]. Tries the sweep's angles in order: the camera at `distance`
+/// behind the target along `direction` (the direction scaled by `-distance`),
+/// turned about the Y axis by the angle (negated for kind 3), moved to the
+/// target; the segment from the target to it (margin 50) and then the sweep
+/// (radius 50, 4 steps) shorten it; the first point further from the target than
+/// the minimum becomes the camera's position (and the spring's vectors are
+/// cleared) and the result is `true`; `false` if none. The minimum is 150 for the
+/// straight sweep (kind 0 and any kind but 1 to 3), else the larger of 150 and
+/// the distance less 100. The angle lists are ROM content
+/// ([`Cameras::escape_sweeps`](super::Cameras::escape_sweeps)).
+///
+/// # Panics
+///
+/// As [`vec3::rotate_y`], for an angle the console cannot convert.
+#[doc(alias = "func_80112E98")]
+#[allow(clippy::too_many_arguments)]
+pub fn escape_sweep<W: CameraState + CollisionWorld>(
+    world: &mut W,
+    camera: CameraRef,
+    target: &Vec3,
+    direction: &Vec3,
+    distance: f32,
+    kind: SweepKind,
+    skip: SurfaceFlags,
+) -> bool {
+    let mut minimum = max_f32(SMALLEST_FREE_DISTANCE, distance - DISTANCE_SLACK);
+    let sweeps = &world.cameras().escape_sweeps;
+    let angles = match kind.0 {
+        1 => sweeps.narrow.clone(),
+        2 | 3 => sweeps.wide.clone(),
+        _ => {
+            minimum = SMALLEST_FREE_DISTANCE;
+            sweeps.straight.clone()
+        }
+    };
+    for angle in angles {
+        let angle = if kind.0 == 3 { -angle } else { angle };
+        let mut behind = Vec3::default();
+        vec3::scale_into(&mut behind, direction, -distance);
+        let unturned = behind;
+        vec3::rotate_y(&mut behind, &unturned, angle);
+        let mut candidate = Vec3::default();
+        vec3::add(&mut candidate, target, &behind);
+        let mut hit_normal = Vec3::default();
+        let _ = world.segment_hit_with_margin(
+            target,
+            &mut candidate,
+            &mut hit_normal,
+            skip,
+            SWEEP_MARGIN,
+        );
+        let _ = world.short_sweep_hit(
+            target,
+            &mut candidate,
+            SWEEP_MARGIN,
+            &mut hit_normal,
+            SWEEP_STEPS,
+            skip,
+        );
+        if vec3::distance(target, &candidate) > minimum {
+            let dynamic = dynamic_of_mut(world, camera);
+            dynamic.set_position(&candidate);
+            dynamic.spring.clear_vectors();
+            return true;
+        }
+    }
+    false
+}
+
 // =================================================================== the wall tests
 
 /// The surfaces the camera's wall tests skip: bits 23, 17 and 5.
@@ -200,9 +322,95 @@ pub fn place_directly<W: CollisionWorld>(world: &mut W, from: &Vec3, to: &mut Ve
         world.segment_hit_with_margin(from, to, &mut hit_normal, WALLS_AND_WATER, PLACEMENT_MARGIN);
 }
 
+/// The margin of [`resolve_move`]'s segment, sweep and push.
+const MOVE_MARGIN: f32 = 45.0;
+
+/// The radius of [`resolve_move`]'s push out of the walls.
+const MOVE_RADIUS: f32 = 45.0;
+
+/// The steps of [`resolve_move`]'s sweep.
+const MOVE_STEPS: i32 = 3;
+
+/// The squared distance below which a move is not made.
+const SMALLEST_MOVE_SQUARED: f32 = 0.0001;
+
+/// F11 \[fixed\]. The move from `start` to `end` through the walls: `start` is
+/// pushed out of the walls (radius 45); nothing more when the two points are
+/// closer than 0.01 (the oracle build returns there; the decomp's C omits the
+/// return, Q-4b3-11); the segment from a copy of the start to a copy of the end
+/// (margin 45), or when it hits nothing the sweep (radius 45, 3 steps); on a hit
+/// the triangle of the last query goes into the clip planes of the dynamic
+/// camera's owner ([`ClipPlanes::store_triangle`](super::clip_planes::ClipPlanes::store_triangle),
+/// before the slide), `end`
+/// slides along the normal and the segment is asked once more from `start` to
+/// `end` (its answer is not used).
+///
+/// # Panics
+///
+/// "the camera of a slot has no dynamic camera" for a camera without a dynamic
+/// camera, and "the owner of the dynamic camera has no camera" for an owner's
+/// slot without one.
+#[doc(alias = "func_80113688")]
+pub fn resolve_move<W: CameraState + CollisionWorld + GeometryWorld>(
+    world: &mut W,
+    camera: CameraRef,
+    start: &mut Vec3,
+    end: &mut Vec3,
+) {
+    push_out(world, start, MOVE_RADIUS);
+    if vec3::distance_squared(start, end) < SMALLEST_MOVE_SQUARED {
+        return;
+    }
+    let mut old_start = Vec3::default();
+    let mut old_end = Vec3::default();
+    vec3::copy(&mut old_start, start);
+    vec3::copy(&mut old_end, end);
+    let mut normal = Vec3::default();
+    let mut hit = world.segment_hit_with_margin(
+        &old_start,
+        &mut old_end,
+        &mut normal,
+        WALLS_AND_WATER,
+        MOVE_MARGIN,
+    );
+    if hit.is_none() {
+        hit = world.short_sweep_hit(
+            &old_start,
+            &mut old_end,
+            MOVE_MARGIN,
+            &mut normal,
+            MOVE_STEPS,
+            WALLS_AND_WATER,
+        );
+    }
+    if let Some(hit) = hit {
+        let vertices = world.last_hit_vertices();
+        let owner = dynamic_of_mut(world, camera).owner();
+        world
+            .cameras_mut()
+            .views
+            .slots
+            .get_mut(usize::from(owner.0))
+            .and_then(|slot| slot.camera.as_deref_mut())
+            .expect("the owner of the dynamic camera has no camera")
+            .clip_planes_mut()
+            .store_triangle(&vertices, hit.triangle.flags, &normal);
+        slide(&old_start, &old_end, start, end, &normal);
+        let _ =
+            world.segment_hit_with_margin(start, end, &mut normal, WALLS_AND_WATER, MOVE_MARGIN);
+    }
+}
+
 // =================================================================== the avoidance's state
 
 impl CameraCollision {
+    /// F16 \[fixed\]. The frame's start position: the position of the dynamic
+    /// camera (the original asks the camera for it).
+    #[doc(alias = "func_8011347C")]
+    pub fn remember_position(&mut self, position: &Vec3) {
+        vec3::copy(&mut self.position, position);
+    }
+
     /// F17 \[fixed\]. Counts the frames with four or more blocked probes
     /// (`blocked_count`; the count wraps as the original's `s16`); `true` from
     /// the fifth; `false` (no count) while disabled.

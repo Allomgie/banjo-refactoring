@@ -8,14 +8,17 @@
 //!
 //! Ported here (wave 4b, step K0-camera-b): the one function that only sets a
 //! byte of the control block, [`PlayerCameraControl::block_input`]
-//! (`func_800A509C`). The rest of that plan's functions are ported by the rest
-//! of that plan.
+//! (`func_800A509C`). Step K1a (unit `k1a_camera`) ported [`player_camera`]
+//! (`func_800A4C88`). The rest of that plan's functions are ported by the rest of
+//! that plan.
 //!
 //! Equivalence decisions:
 //! - The original reaches the block through the player's pointer at
 //!   Player+0x38 (`func_800A509C(player)`); the port's method is on the block,
 //!   which 4c copies out and back (INTERFACE 3.3, 4c row 1204).
 
+use crate::actors::player::PlayerSlot;
+use crate::subsystems::camera::{CameraRef, CameraState};
 use bt_render::gfx::split_screen::ViewHandle;
 
 // =================================================================== types
@@ -154,9 +157,74 @@ impl PlayerCameraControl {
     }
 }
 
+// =================================================================== the player's camera
+
+/// F19 \[fixed\]. The camera of a player's view slot (the slot is the player's
+/// number), `None` when the slot has no camera \[D: `func_800A4C88` has no
+/// return statement; the lookup's result stays in `$v0`\].
+///
+/// # Panics
+///
+/// "view slot out of range" for a slot outside 0 to 7 (row V1, glitch
+/// candidate).
+#[doc(alias = "func_800A4C88")]
+pub fn player_camera<W: CameraState>(world: &mut W, player: PlayerSlot) -> Option<CameraRef> {
+    world.cameras().views.camera(player.0 as usize)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A world that is only the camera state.
+    #[derive(Default)]
+    struct Cameras {
+        cameras: crate::subsystems::camera::Cameras,
+    }
+
+    impl CameraState for Cameras {
+        fn cameras(&self) -> &crate::subsystems::camera::Cameras {
+            &self.cameras
+        }
+        fn cameras_mut(&mut self) -> &mut crate::subsystems::camera::Cameras {
+            &mut self.cameras
+        }
+    }
+
+    #[test]
+    fn the_players_camera_is_the_camera_of_the_players_slot() {
+        use crate::subsystems::camera::controller::{Camera, CameraRequest, ControllerMode};
+        use crate::subsystems::camera::{clip_planes::ClipPlanes, dynamic::DynamicCamera};
+        let mut world = Cameras::default();
+        assert_eq!(player_camera(&mut world, PlayerSlot(2)), None);
+        world.cameras.views.slots[2].camera = Some(Box::new(Camera {
+            view: ViewHandle(0),
+            dynamic: None::<Box<DynamicCamera>>,
+            fixed: None,
+            underwater: None,
+            clip: ClipPlanes::default(),
+            pod: None,
+            mode: ControllerMode::default(),
+            runs: false,
+            updating_now: 0,
+            player: PlayerSlot(2),
+            request: CameraRequest::default(),
+        }));
+        assert_eq!(player_camera(&mut world, PlayerSlot(2)), Some(CameraRef(2)));
+        assert_eq!(player_camera(&mut world, PlayerSlot(3)), None);
+    }
+
+    #[test]
+    #[should_panic(expected = "view slot out of range")]
+    fn a_slot_beyond_the_eighth_panics() {
+        player_camera(&mut Cameras::default(), PlayerSlot(8));
+    }
+
+    #[test]
+    #[should_panic(expected = "view slot out of range")]
+    fn a_negative_slot_panics() {
+        player_camera(&mut Cameras::default(), PlayerSlot(-1));
+    }
 
     #[test]
     fn blocking_the_input_sets_the_flag_and_nothing_else() {

@@ -63,3 +63,14 @@ Specification: a file of its own, `views_shown.toml` (the views are plain words,
 - **Deviations from the plan:** none. **C lookups:** none. **Glitch candidates and narrowed domains:** V1 (slot outside 0 to 7) as for the lookups; the port panics "view slot out of range" (the lookup's), the oracle domain is 0 to 7, a unit test of the port (`a_view_is_shown_when_it_is_the_one_of_its_pane`, `a_slot_beyond_the_eighth_panics`) covers the rest. **Deferred entries closed:** none.
 - **[E]** A slot without a view in a pane without one is "shown" (NULL equals NULL), as the original's word comparison; the port compares the two `Option`s.
 - Oracle runs until green: 1.
+
+
+## Step K1a (unit `k1a_camera`, worker w3): `has_kind`
+
+| Original | Rust | Cases | Traps | Mismatches / notes |
+|---|---|---|---|---|
+| `func_800A5904` | `NodeDatabase::has_kind` | 304 | 0 | none |
+
+- **C lookups:** the constants, masks and call orders of every function (plan gives only the shape); `func_80110D28` (plan unclear: the parameter type), `func_80116218` (plan unclear: sine and cosine), `func_8011458C` (the bit tests of the entry and the actor).
+- **Glitch candidates and narrowed domains:** none new (slot, node and ring indices outside their tables panic with the messages of the earlier steps, "view slot out of range", "camera node out of range"; `probe`: "clip planes ring position out of range", [A], not reachable).
+- **Deferred entries closed:** none. Oracle runs until green: see the table of the unit in `subsystems_camera_dynamic.md`.

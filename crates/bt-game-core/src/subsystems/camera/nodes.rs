@@ -5,8 +5,10 @@
 //! [`Cameras::nodes`](super::Cameras::nodes) holds.
 //!
 //! Ported here (wave 4b, step K0-camera-b): the kind of a node
-//! ([`NodeDatabase::kind_of`], `func_800A5854`). The rest of the database's
-//! functions are ported by the rest of that plan.
+//! ([`NodeDatabase::kind_of`], `func_800A5854`), and, in step K1a (unit
+//! `k1a_camera`), whether a node has a kind ([`NodeDatabase::has_kind`],
+//! `func_800A5904`). The rest of the database's functions are ported by the rest
+//! of that plan.
 //!
 //! Equivalence decisions:
 //! - **\[G\]** The original reads the kind byte at `node * 2 + 0x3C` of the
@@ -84,6 +86,17 @@ impl NodeDatabase {
             .and_then(|index| self.nodes.get(index))
             .expect("camera node out of range")
             .kind
+    }
+
+    /// F40 \[fixed\]. Whether a node has a kind \[D: K&R, the node passes
+    /// through to [`NodeDatabase::kind_of`]\].
+    ///
+    /// # Panics
+    ///
+    /// As [`NodeDatabase::kind_of`].
+    #[doc(alias = "func_800A5904")]
+    pub fn has_kind(&self, node: i32) -> bool {
+        self.kind_of(node) != 0
     }
 }
 

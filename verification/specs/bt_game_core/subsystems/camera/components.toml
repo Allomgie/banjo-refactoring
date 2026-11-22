@@ -11,7 +11,14 @@
 # K0-D-b (unit k0d_b), which declared the PlayerWorld method it asks
 # (player_roll_kinds: the turn mode func_8009D2E4 and the physics mode
 # func_8009BAF4 of the player's record func_800F53D0). The rest of the plan's
-# functions are the later steps' and extend this file.
+# functions are the later steps' and extend this file. Step K1a (unit
+# k1a_camera) adds eight of the plan's functions of level 1: func_80115484 (the
+# merged copy of the target's focus), func_8011539C (Distance::set),
+# func_80114DD8 (update_c_button), func_80115D08 (Pitch::set_band_from),
+# func_80112168 (target_sphere), func_801121D8 (target_at_position),
+# func_80112648 (update_roll) and func_80116024 / func_80116218 (apply_sway:
+# the plan merges the wrapper that clears the reference yaw with the function it
+# calls; the entry is the wrapper, func_80116218 runs for real inside it).
 #
 # The functions work on one component each, which the camera's header points to
 # (the dynamic camera, one pointer per component at +0x04 to +0x60). The layout
@@ -71,6 +78,15 @@ verification = "snapshot"
 callees = "tu"
 cases = 300
 
+# D_8012C760: the frame time in seconds (func_800D8FF8 returns it; as in
+# dynamic.toml and motion.toml). Only the sway's application reads it.
+[[state]]
+name = "frame_delta"
+global = "D_8012C760"
+type = "f32"
+range = [0.0, 0.05]
+special = [0.0, 0.01, 0.016666668, 0.033333335, 0.05]
+
 # ---- layouts ----
 
 # The dynamic camera, as far as these functions need it: the component
@@ -86,6 +102,26 @@ fields = [
   { offset = 0x3C, type = "ptr", name = "pitch", points_to = "Pitch" },
   { offset = 0x4C, type = "ptr", name = "roll", points_to = "Roll" },
   { offset = 0x60, type = "ptr", name = "yaw", points_to = "Yaw" },
+]
+
+# The dynamic camera for the functions that ask the player (step K1a): the
+# player's number at +0x68 (the camera's header) and the pointers to the
+# components they work on (the sway at +0x04, the roll at +0x4C).
+[[layout]]
+name = "PlayerCamera"
+size = 0x98
+fields = [
+  { offset = 0x04, type = "ptr", name = "sway", points_to = "Sway" },
+  { offset = 0x4C, type = "ptr", name = "roll", points_to = "Roll" },
+  { offset = 0x68, type = "i32", name = "player", range = [-1.0, 7.0], special = [-1, 0, 7, 1, 2147483647, -2147483648] },
+]
+
+# The out vector the player's position and aim offset are written through.
+[[layout]]
+name = "Vec3Out"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "f32[3]", name = "vector", range = [-3000.0, 3000.0] },
 ]
 
 # Component 12, the target (0x34 bytes).
@@ -490,3 +526,263 @@ stubs = [
   { callee = "func_8009BAF4", args = ["u32"], returns = "i32", value = "random" },
 ]
 notes = "Any two words as the modes (the callees' own range is a small enumeration; any word is the wide case)."
+
+# ---- step K1a (unit k1a_camera) ----
+
+# func_80115484 is the merged copy of func_80112524 (Target::focus), one call
+# deeper: it passes the camera and the out-pointer on (PlayerState *camera in the
+# C, the dynamic camera). It is compared with the same Rust method.
+[[function]]
+original = "func_80115484"
+rust = "Target::focus"
+inputs = [
+  { name = "camera", type = "DynamicCamera*" },
+  { name = "out", type = "f32[3]", range = [-3000.0, 3000.0] },
+]
+allow = ["func_80112524", "func_800EE7F8"]
+notes = "Copies the target's focus (+0x04) into the caller's vector, through func_80112524 (the target's focus, another TU part, which runs for real). The Rust method returns the focus, the adapter writes it into the array."
+
+[[function]]
+original = "func_8011539C"
+rust = "Distance::set"
+inputs = [
+  { name = "camera", type = "DynamicCamera*" },
+  { name = "near", type = "f32", range = [0.0, 4000.0], special = [0.0, 1.0, 100.0] },
+  { name = "far", type = "f32", range = [0.0, 4000.0], special = [0.0, 1.0, 100.0] },
+  { name = "height", type = "f32", range = [-1000.0, 1000.0], special = [0.0, 1.0, -1.0, 50.0] },
+]
+allow = ["sqrtf"]
+notes = "Stores the near and far distance and the height (+0x00 to +0x08), then the range: the roots of the near and far distance each squared plus the height squared (sqrtf, the library function, runs for real), through func_80115428."
+
+[[function]]
+original = "func_80114DD8"
+rust = "update_c_button"
+inputs = [
+  { name = "camera", type = "DynamicCamera*" },
+]
+allow = ["func_80112E50"]
+notes = "A direction not pressed this frame (the pressed halfword 0) with 5 frames or more held nudges the yaw (func_80112E50, the yaw's nudge, another TU part, runs for real) by -5 (left) or 5 (right) at priority 2, and its count is cleared; the pressed halfwords are cleared, both whatever they were. The holds range over -100 to 100 with the s16 extremes and the thresholds 4, 5 and 6 among the specials; the yaw's request kind and priority (0 to 3, with 2 and 0 among the specials) decide whether a nudge is stored."
+
+[[function]]
+original = "func_80115D08"
+rust = "Pitch::set_band_from"
+inputs = [
+  { name = "camera", type = "DynamicCamera*" },
+  { name = "unused", type = "i32", range = [0.0, 4000.0] },
+  { name = "far", type = "f32", range = [0.0, 4000.0], special = [0.0, 1.0, 100.0] },
+  { name = "height", type = "f32", range = [-1000.0, 1000.0], special = [0.0, 1.0, -1.0, 50.0] },
+  { name = "range", type = "f32", range = [-90.0, 90.0], special = [0.0, -0.0, 1.0, -1.0, 10.0, -10.0] },
+]
+allow = ["func_80013AAC", "func_80013ABC", "func_80013B70", "func_800136D0", "func_801158B0"]
+b10 = "The angle's sum with the range is subnormal where the angle and the range are of opposite signs just above the smallest normal float; the console flushes it to zero and the host keeps it (and normalising it, the console stops at the subnormal operand). Unreachable through the callers: the range is a camera preset's whole number of degrees, the angle an arc tangent of a height over a distance of tens to thousands of units (findings report, DEVIATIONS section 5)."
+traps = "float_to_int"
+notes = "The band from the angle of the slope (atan2 of the height over the far distance, in degrees): a range of 0 or more gives the angle and the angle plus the range, a negative one the angle plus the range and the angle minus the range; both wrapped into 0 to 360 and stored at +0x14 and +0x18 (func_801158B0). The second parameter of the original is not read (D: the caller passes the near distance)."
+
+# The target's sphere (func_80112168): the radius func_800F5BC4 answers with the
+# player's aim offset written through the caller's vector, then the player's
+# position (func_800F5A00, into a local) added to it; the radius is returned.
+# The player is the camera's (func_80110840, a function of another TU, runs for
+# real, as the vector sum func_800EF04C).
+[[function]]
+original = "func_80112168"
+rust = "target_sphere"
+returns = "f32"
+inputs = [
+  { name = "camera", type = "PlayerCamera*" },
+  { name = "out", type = "Vec3Out*" },
+]
+allow = ["func_80110840", "func_800EF04C"]
+b10 = "The sum of the aim offset and the player's position (both written by stubs, B-10 values among them) is subnormal where the two are of opposite signs just above the smallest normal float: the console flushes it to zero and the host keeps it. Unreachable through the callers: the aim offset and the position are a player's coordinates (tens to thousands of units; findings report, DEVIATIONS section 5)."
+stubs = [
+  { callee = "func_800F5BC4", args = ["i32", { out = "f32[3]", range = [-1000.0, 1000.0], special = [0.0] }], returns = "f32", value = "random" },
+  { callee = "func_800F5A00", args = ["i32", { out = "f32[3]", range = [-3000.0, 3000.0], special = [0.0] }] },
+]
+notes = "The aim offset is written through the caller's out vector and the radius returned; the player's position is added to the vector. The Rust function returns the radius and the centre; the adapter writes the centre into the out object after the call, over what the stub wrote, so a wrong sum shows. The player is the word at +0x68."
+
+# The target point of mode 4 (func_801121D8): the player's position, written
+# through the caller's vector by the stub (func_800F5A00); no return value (the
+# C declares int and has no return statement).
+[[function]]
+original = "func_801121D8"
+rust = "target_at_position"
+inputs = [
+  { name = "camera", type = "PlayerCamera*" },
+  { name = "out", type = "Vec3Out*" },
+]
+allow = ["func_80110840"]
+stubs = [
+  { callee = "func_800F5A00", args = ["i32", { out = "f32[3]", range = [-3000.0, 3000.0] }] },
+]
+notes = "The player's position (func_800F5A00, for the player at +0x68) written through the caller's vector; the Rust function returns it and the adapter writes it into the out object after the call."
+
+# A frame of the roll (func_80112648). The stick's angle and distance, the
+# player's velocity (an out vector, 0 among the specials so that a standing
+# player is drawn) and the control lock are stubs, as are the two modes the
+# player's record answers (player_rolls, func_801125F4, runs for real): in the
+# first entry the modes are 1 and 2 (the player rolls) and the lock is 0 or 1,
+# in the second the modes are drawn (the player almost never rolls).
+[[function]]
+original = "func_80112648"
+rust = "update_roll"
+inputs = [
+  { name = "camera", type = "PlayerCamera*" },
+]
+allow = ["func_80110840", "func_80013728", "func_800EEFFC", "func_801125F4", "sqrtf"]
+stubs = [
+  { callee = "func_800F5CC0", args = ["i32"], returns = "f32", value = "random" },
+  { callee = "func_800F5CEC", args = ["i32"], returns = "f32", value = "random" },
+  { callee = "func_800F5D70", args = ["i32", { out = "f32[3]", range = [-100.0, 100.0], special = [0.0] }] },
+  { callee = "func_800F5B0C", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F53D0", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "func_8009D2E4", args = ["u32"], returns = "i32", value = 1 },
+  { callee = "func_8009BAF4", args = ["u32"], returns = "i32", value = 2 },
+]
+notes = "The lean is the stick's angle plus 90 normalised to -180 to 180 and folded into -90 to 90; the speed is the stick's distance, 0 for a standing player (the velocity's length in the plane under 0.01), a control lock or a player that does not roll (asked last, the turn mode first); the roll is factor * (speed * -lean)."
+
+[[function]]
+original = "func_80112648"
+rust = "update_roll"
+inputs = [
+  { name = "camera", type = "PlayerCamera*" },
+]
+allow = ["func_80110840", "func_80013728", "func_800EEFFC", "func_801125F4", "sqrtf"]
+stubs = [
+  { callee = "func_800F5CC0", args = ["i32"], returns = "f32", value = "random" },
+  { callee = "func_800F5CEC", args = ["i32"], returns = "f32", value = "random" },
+  { callee = "func_800F5D70", args = ["i32", { out = "f32[3]", range = [-100.0, 100.0], special = [0.0] }] },
+  { callee = "func_800F5B0C", args = ["i32"], returns = "i32", value = 0 },
+  { callee = "func_800F53D0", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "func_8009D2E4", args = ["u32"], returns = "i32", value = "random_bool" },
+  { callee = "func_8009BAF4", args = ["u32"], returns = "i32", value = 2 },
+]
+notes = "The modes are drawn (the turn mode 0 or 1, the physics mode 2) with the lock 0: both outcomes of the roll test, each with the standing and the moving player."
+
+# The sway's application (func_80116024, which clears the reference yaw after
+# calling func_80116218; the plan merges the two, the entry is the wrapper). The
+# player's ideal yaw is a stub, asked only without a reference yaw; the two
+# approaches by the motion profile (func_80115EA8, func_80116120) and the sine
+# helpers run for real with the frame time of the state word.
+[[function]]
+original = "func_80116024"
+rust = "apply_sway"
+inputs = [
+  { name = "camera", type = "PlayerCamera*" },
+  { name = "rotation", type = "f32[3]", range = [-360.0, 360.0], special = [0.0] },
+]
+allow = ["func_80116218", "func_80110840", "func_800136D0", "func_80115EA8", "func_80116120", "func_800137AC", "func_800137C4", "func_800137F4", "func_80013788", "func_80013818", "func_800D8FF8", "func_800FF060", "func_800EEF94", "mlAbsF", "sqrtf", "func_800F2388", "func_800F22EC"]
+stubs = [
+  { callee = "func_800F5F50", args = ["i32"], returns = "f32", value = "random" },
+]
+traps = "float_to_int"
+notes = "The camera's rotation (an array of the case, in and out) gains the sway; the sway's reference yaw flag is cleared after it (the wrapper's store). The frame time is the state word frame_delta."
+
+# ---- gaps closed after the first mutation round (step K1a) ----
+
+# The C-button turn with the holds at the threshold 5 (4, 5 and 6) and a nudge that
+# is stored (a request of priority 2).
+[[layout]]
+name = "HeldTurn"
+size = 0x8
+fields = [
+  { offset = 0x0, type = "i16[2]", name = "held", special = [4, 5, 6] },
+  { offset = 0x4, type = "i16[2]", name = "pressed", special = [0] },
+]
+
+[[layout]]
+name = "HeldCamera"
+size = 0x98
+fields = [
+  { offset = 0x08, type = "ptr", name = "c_button", points_to = "HeldTurn" },
+  { offset = 0x60, type = "ptr", name = "yaw", points_to = "NudgedYaw" },
+]
+
+[[layout]]
+name = "NudgedYaw"
+size = 0x24
+fields = [
+  { offset = 0x0C, type = "i16", name = "request", range = [1.0, 1.0] },
+  { offset = 0x0E, type = "i16", name = "priority", range = [2.0, 2.0] },
+  { offset = 0x10, type = "f32", name = "target_yaw", range = [-720.0, 720.0] },
+  { offset = 0x14, type = "f32", name = "yaw", range = [-720.0, 720.0] },
+]
+
+[[function]]
+original = "func_80114DD8"
+rust = "update_c_button"
+inputs = [
+  { name = "camera", type = "HeldCamera*" },
+]
+allow = ["func_80112E50"]
+notes = "The holds 4, 5 and 6 in both directions with a running request of priority 2: a hold of 5 nudges, a hold of 4 does not."
+
+[[function]]
+original = "func_80112648"
+rust = "update_roll"
+inputs = [
+  { name = "camera", type = "PlayerCamera*" },
+]
+allow = ["func_80110840", "func_80013728", "func_800EEFFC", "func_801125F4", "sqrtf"]
+stubs = [
+  { callee = "func_800F5CC0", args = ["i32"], returns = "f32", value = 0.5 },
+  { callee = "func_800F5CEC", args = ["i32"], returns = "f32", value = 50.0 },
+  { callee = "func_800F5D70", args = ["i32", { out = "f32[3]", value = [50.0, 0.0, 0.0] }] },
+  { callee = "func_800F5B0C", args = ["i32"], returns = "i32", value = 0 },
+  { callee = "func_800F53D0", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "func_8009D2E4", args = ["u32"], returns = "i32", value = 1 },
+  { callee = "func_8009BAF4", args = ["u32"], returns = "i32", value = 2 },
+]
+notes = "Fixed stick angle 0.5 and velocity 50.0 along x: the lean's fold (a lean of 90.5 or -90.5) and the standing test (0.01 and between 0.01 and 0.02)."
+
+[[function]]
+original = "func_80112648"
+rust = "update_roll"
+inputs = [
+  { name = "camera", type = "PlayerCamera*" },
+]
+allow = ["func_80110840", "func_80013728", "func_800EEFFC", "func_801125F4", "sqrtf"]
+stubs = [
+  { callee = "func_800F5CC0", args = ["i32"], returns = "f32", value = -180.5 },
+  { callee = "func_800F5CEC", args = ["i32"], returns = "f32", value = 50.0 },
+  { callee = "func_800F5D70", args = ["i32", { out = "f32[3]", value = [50.0, 0.0, 0.0] }] },
+  { callee = "func_800F5B0C", args = ["i32"], returns = "i32", value = 0 },
+  { callee = "func_800F53D0", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "func_8009D2E4", args = ["u32"], returns = "i32", value = 1 },
+  { callee = "func_8009BAF4", args = ["u32"], returns = "i32", value = 2 },
+]
+notes = "Fixed stick angle -180.5 and velocity 50.0 along x: the lean's fold (a lean of 90.5 or -90.5) and the standing test (0.01 and between 0.01 and 0.02)."
+
+[[function]]
+original = "func_80112648"
+rust = "update_roll"
+inputs = [
+  { name = "camera", type = "PlayerCamera*" },
+]
+allow = ["func_80110840", "func_80013728", "func_800EEFFC", "func_801125F4", "sqrtf"]
+stubs = [
+  { callee = "func_800F5CC0", args = ["i32"], returns = "f32", value = 0.0 },
+  { callee = "func_800F5CEC", args = ["i32"], returns = "f32", value = 50.0 },
+  { callee = "func_800F5D70", args = ["i32", { out = "f32[3]", value = [0.01, 0.0, 0.0] }] },
+  { callee = "func_800F5B0C", args = ["i32"], returns = "i32", value = 0 },
+  { callee = "func_800F53D0", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "func_8009D2E4", args = ["u32"], returns = "i32", value = 1 },
+  { callee = "func_8009BAF4", args = ["u32"], returns = "i32", value = 2 },
+]
+notes = "Fixed stick angle 0.0 and velocity 0.01 along x: the lean's fold (a lean of 90.5 or -90.5) and the standing test (0.01 and between 0.01 and 0.02)."
+
+[[function]]
+original = "func_80112648"
+rust = "update_roll"
+inputs = [
+  { name = "camera", type = "PlayerCamera*" },
+]
+allow = ["func_80110840", "func_80013728", "func_800EEFFC", "func_801125F4", "sqrtf"]
+stubs = [
+  { callee = "func_800F5CC0", args = ["i32"], returns = "f32", value = 0.0 },
+  { callee = "func_800F5CEC", args = ["i32"], returns = "f32", value = 50.0 },
+  { callee = "func_800F5D70", args = ["i32", { out = "f32[3]", value = [0.015, 0.0, 0.0] }] },
+  { callee = "func_800F5B0C", args = ["i32"], returns = "i32", value = 0 },
+  { callee = "func_800F53D0", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "func_8009D2E4", args = ["u32"], returns = "i32", value = 1 },
+  { callee = "func_8009BAF4", args = ["u32"], returns = "i32", value = 2 },
+]
+notes = "Fixed stick angle 0.0 and velocity 0.015 along x: the lean's fold (a lean of 90.5 or -90.5) and the standing test (0.01 and between 0.01 and 0.02)."

@@ -3,8 +3,9 @@
 #
 # Two functions of core2/1EEE770.c, the camera's underwater state (plan
 # g3/controller.md, decomp dd255b2): the index of a map's tint entry
-# (func_80114E80) and the submerged flag (func_801150F0). The other functions of
-# the TU are ported by the rest of that plan; func_801150F8 (the free) is the drop
+# (func_80114E80) and the submerged flag (func_801150F0). The creation of the state
+# and its frame are in controller_underwater_state.toml (step K1a). The other
+# functions of the TU are ported by the rest of that plan; func_801150F8 (the free) is the drop
 # of the camera's Option and func_80115324 (the defragmentation) is dropped
 # (D-20).
 #

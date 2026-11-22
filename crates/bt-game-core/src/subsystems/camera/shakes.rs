@@ -9,7 +9,9 @@
 //! [`offset_sideways`]: `func_800E1120`, `func_800E119C`, `func_800E1218`).
 //! They are pure: the position is the only thing they change. The starters,
 //! the frame's update and the offset of every camera
-//! (`func_800E1294` to `func_800E1A58`) are ported by the rest of that plan.
+//! (`func_800E1294` to `func_800E1A58`) are ported by the rest of that plan,
+//! except [`offset_along`] (`func_800E1294`, step K1a, unit `k1a_camera`), which
+//! picks one of the three offsets by the shake's axis.
 //!
 //! Equivalence decisions:
 //! - The original rotates its local vector in place (`dst` is `src`); the
@@ -154,6 +156,24 @@ pub fn offset_forwards(position: &mut Vec3, rotation: &Vec3, amount: f32) {
 #[doc(alias = "func_800E1218")]
 pub fn offset_sideways(position: &mut Vec3, rotation: &Vec3, amount: f32) {
     add_turned(position, rotation, amount, 0.0, 0.0);
+}
+
+/// F2 \[fixed\]. The shake's offset along its axis (0 up, 1 sideways, 2
+/// forwards: turned by the pose's rotation; 3 the height alone); any other axis
+/// leaves `position` alone.
+///
+/// # Panics
+///
+/// As [`offset_up`].
+#[doc(alias = "func_800E1294")]
+pub fn offset_along(axis: ShakeAxis, position: &mut Vec3, rotation: &Vec3, amount: f32) {
+    match axis {
+        ShakeAxis::SIDEWAYS => offset_sideways(position, rotation, amount),
+        ShakeAxis::UP => offset_up(position, rotation, amount),
+        ShakeAxis::FORWARDS => offset_forwards(position, rotation, amount),
+        ShakeAxis::HEIGHT => position.y += amount,
+        _ => {}
+    }
 }
 
 #[cfg(test)]
