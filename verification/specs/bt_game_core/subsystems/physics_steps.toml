@@ -1,0 +1,261 @@
+# Harness specification for the part `rest_physics_steps_a` of
+# bt_game_core::subsystems::physics::steps (docs/VERIFICATION.md §4; plan
+# `g2/physics_steps.md`, wave 4b).
+#
+# core2/1EE4270.c (decomp dd255b2): the wall steps of the move table and the
+# readers of their results.
+#
+#   func_8010A980  wall_segment_step     the segment form (all providers)
+#   func_8010AA54  last_wall_normal      the three readers of the last results
+#   func_8010AA78  last_step_end
+#   func_8010AA9C  last_floor_normal
+#   func_8010AD4C  wall_ray_step         the map's ray form
+#   func_8010AE9C  wall_sweep_step       the map's sweep form
+#   func_8010AE30  in_walled_volume      the guard of the ray form, then F7
+#   func_8010AF8C  in_walled_volume      the guard of the sweep form, then F8
+#   func_8010B69C  cap_below_ground_step the cap under the ground height
+#
+# Not here (blocked, see the findings report): func_8010AAC0 and its guard
+# func_8010ACE0 (they need the collision mover, `g2/collision_resolve.md`);
+# func_8010AFF8 to func_8010B190, func_8010B1F4, func_8010B330 and
+# func_8010B410 (they call func_8010C4AC, func_8010C460 and func_8010C3E8,
+# which the plan's later part ports).
+#
+# The state is the three vectors of the last wall and floor tests (D_80136F20,
+# D_80136F30, D_80136F40; the four bytes after each are padding that nothing
+# reads) and the cell of the actor array (D_80136EE0). The actor of a case is
+# a pointer into the actor vector; the test builds the vector (one to three
+# actors), one marker per actor and one cube prop per marker (the actor's
+# first word is its marker, the marker's first word its prop, the prop's
+# first word its marker). The marker's radius is cached in its flags (bits 15
+# to 5, never 0 here: the measuring functions func_800EC504 and func_800EC48C
+# are reached only for a marker whose radius is not yet kept, which the
+# markers' own specification markers.toml covers), so that func_800EC708 runs
+# for real without a model or a sprite; a marker with the actor bit (bit 0 of
+# its flags) multiplies it by its actor's scale (func_80106790 and
+# vector_at). The solid bit of the prop (bit 3 of its flags) is the one
+# func_8010A980 clears and puts back.
+#
+# Stubs (R-reach, R-7.4): the providers' segment query func_800C6A7C
+# (`CollisionWorld::segment_hit`), the map's ray, sweep and ground-height
+# queries func_800BF340, func_800BF0E0, func_800BED50 (`GeometryWorld`) and
+# the territory volume's wall test func_800CC6CC (`ZoneWorld`). A query
+# answers 0 or 1 and writes its `to` and `normal` vectors (inout), drawn per
+# case, whether it hits or not (a stub cannot tell); both sides take the
+# written values, so the in-out chain is compared.
+#
+# Verification kind: snapshot (R-6.5); confirmed: the functions read and write
+# the actor's position, the last results and the prop's flags, and call stubs.
+#
+# B-10: the specials just above the smallest normal float apply to the
+# vectors' floats as everywhere; a sum with 4.0 or a lift cannot become
+# subnormal from a normal operand, so no function here switches it off.
+
+module = "bt_game_core::subsystems::physics::steps"
+tu = "core2/1EE4270.c"
+verification = "snapshot"
+callees = "function"
+cases = 600
+
+# ---- layouts ----
+
+# A vector (the run's start position, a function's input).
+[[layout]]
+name = "Vec3"
+size = 12
+fields = [
+  { offset = 0x0, type = "f32", name = "x", range = [-1000.0, 1000.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x4, type = "f32", name = "y", range = [-1000.0, 1000.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x8, type = "f32", name = "z", range = [-1000.0, 1000.0], special = [0.0, 1.0, -1.0] },
+]
+
+# D_80136F20 to D_80136F4F: the end of the last wall test, the normal of the
+# last wall hit and the normal of the last floor hit, 0x10 bytes apart.
+[[layout]]
+name = "LastStep"
+size = 0x30
+fields = [
+  { offset = 0x00, type = "f32[3]", name = "end", range = [-1000.0, 1000.0], special = [0.0, 1.0] },
+  { offset = 0x10, type = "f32[3]", name = "wall_normal", range = [-1.0, 1.0], special = [0.0, 1.0] },
+  { offset = 0x20, type = "f32[3]", name = "floor_normal", range = [-1.0, 1.0], special = [0.0, 1.0] },
+]
+
+# D_80136EE0: the cell of the actor array, a pointer to the vector.
+[[layout]]
+name = "ActorArray"
+size = 0x4
+fields = [
+  { offset = 0x0, type = "ptr", name = "vector" },
+]
+
+# The actor vector: the header (the begin, end and memory end pointers, +0x4
+# to +0xC, which the test sets) and the actors of 0x9C bytes from +0x10 (room
+# for three; the test fills them, the first word of each is its marker).
+[[layout]]
+name = "ActorVector"
+size = 0x1E4
+fields = [
+  { offset = 0x4, type = "ptr", name = "begin" },
+  { offset = 0x8, type = "ptr", name = "end" },
+  { offset = 0xC, type = "ptr", name = "mem_end" },
+  { offset = 0x10, type = "ptr", name = "actor_0_marker" },
+  { offset = 0xAC, type = "ptr", name = "actor_1_marker" },
+  { offset = 0x148, type = "ptr", name = "actor_2_marker" },
+]
+
+# A marker: the prop (+0x00), the flags (+0x18: the actor bit and the cached
+# radius) and the actor's slot (+0x1A), which the test sets.
+[[layout]]
+name = "Marker"
+size = 0x30
+fields = [
+  { offset = 0x0, type = "ptr", name = "prop" },
+]
+
+# A marker's prop in the cube grid: the marker (+0x00) and the flags (+0x0A,
+# bit 3 the solid bit), which the test sets.
+[[layout]]
+name = "CubeProp"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "ptr", name = "marker" },
+]
+
+# ---- state ----
+
+[[state]]
+name = "last_step"
+global = "D_80136F20"
+layout = "LastStep"
+
+[[state]]
+name = "actor_array"
+global = "D_80136EE0"
+layout = "ActorArray"
+
+# ---- functions ----
+
+# F1. The segment from 4 above the start position to 4 above the actor's
+# position against all the providers, the actor's own prop not solid meanwhile.
+# The stub writes `to` and `normal`; the port stores them both into the last
+# results (the end and the normal), hit or not, as the original does.
+[[function]]
+original = "func_8010A980"
+rust = "wall_segment_step"
+returns = "i32"
+inputs = [
+  { name = "actor", type = "ptr" },
+  { name = "previous", type = "Vec3*" },
+]
+allow = ["func_8010A698", "func_8010A624", "func_8010A654", "func_800EE7F8"]
+stubs = [
+  { callee = "func_800C6A7C", args = ["f32[3]", { inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, { inout = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "u32"], returns = "i32", value = "random_bool" },
+]
+
+# F2 to F4. The readers of the last results: the original copies the vector
+# into the caller's, the port returns it (O6).
+[[function]]
+original = "func_8010AA54"
+rust = "last_wall_normal"
+inputs = [
+  { name = "destination", type = "f32[3]", range = "any" },
+]
+allow = ["func_800EE7F8"]
+
+[[function]]
+original = "func_8010AA78"
+rust = "last_step_end"
+inputs = [
+  { name = "destination", type = "f32[3]", range = "any" },
+]
+allow = ["func_800EE7F8"]
+
+# No caller in the game.
+[[function]]
+original = "func_8010AA9C"
+rust = "last_floor_normal"
+inputs = [
+  { name = "destination", type = "f32[3]", range = "any" },
+]
+allow = ["func_800EE7F8"]
+
+# F7. Both points raised by the lift (the collision scale times 0.666 of the
+# marker's radius), the map's ray from the start position towards the actor's
+# position (the query may move it), the end copied out, both lowered. The
+# start position is the runner's copy: the float round trip can change it.
+[[function]]
+original = "func_8010AD4C"
+rust = "wall_ray_step"
+returns = "i32"
+inputs = [
+  { name = "actor", type = "ptr" },
+  { name = "previous", type = "Vec3*" },
+]
+allow = ["func_800EC708", "func_800EC5C0", "func_80106790", "vector_at", "func_8010A40C", "func_800EE7F8"]
+stubs = [
+  { callee = "func_800BF340", args = ["Vec3*", { inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, { inout = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "u32", "f32"], returns = "i32", value = "random_bool" },
+]
+
+# F8. As F7 with the map's sweep: the lift as the radius, three steps.
+[[function]]
+original = "func_8010AE9C"
+rust = "wall_sweep_step"
+returns = "i32"
+inputs = [
+  { name = "actor", type = "ptr" },
+  { name = "previous", type = "Vec3*" },
+]
+allow = ["func_800EC708", "func_800EC5C0", "func_80106790", "vector_at", "func_8010A40C", "func_800EE7F8"]
+stubs = [
+  { callee = "func_800BF0E0", args = ["Vec3*", { inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, "f32", { inout = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "i32", "u32"], returns = "i32", value = "random_bool" },
+]
+
+# F6 and F7. The ray form for an actor in a territory volume that asks for the
+# wall probe (or without a territory): the guard, then func_8010AD4C, which
+# runs for real. The port is `in_walled_volume` and `wall_ray_step`.
+[[function]]
+original = "func_8010AE30"
+rust = "in_walled_volume"
+returns = "i32"
+inputs = [
+  { name = "actor", type = "ptr" },
+  { name = "previous", type = "Vec3*" },
+]
+allow = ["func_8010AD4C", "func_800EC708", "func_800EC5C0", "func_80106790", "vector_at", "func_8010A40C", "func_800EE7F8"]
+stubs = [
+  { callee = "func_800CC6CC", args = ["i32", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800BF340", args = ["Vec3*", { inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, { inout = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "u32", "f32"], returns = "i32", value = "random_bool" },
+]
+
+# F6 and F8. The sweep form behind the same guard.
+[[function]]
+original = "func_8010AF8C"
+rust = "in_walled_volume"
+returns = "i32"
+inputs = [
+  { name = "actor", type = "ptr" },
+  { name = "previous", type = "Vec3*" },
+]
+allow = ["func_8010AE9C", "func_800EC708", "func_800EC5C0", "func_80106790", "vector_at", "func_8010A40C", "func_800EE7F8"]
+stubs = [
+  { callee = "func_800CC6CC", args = ["i32", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800BF0E0", args = ["Vec3*", { inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, "f32", { inout = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "i32", "u32"], returns = "i32", value = "random_bool" },
+]
+
+# F14. `y` capped at the ground height under the position less 130; the
+# answer is the comparison after the store. The test draws the stub's height
+# around the actor's `y` (below, equal, above, infinite) so that every branch
+# runs. A NaN height is outside the domain: the console stops at the compare
+# (an invalid operation), the port does not (the plan's "a NaN limit gives 0"
+# does not hold on the console); a ground height is a height of the map and is
+# never NaN.
+[[function]]
+original = "func_8010B69C"
+rust = "cap_below_ground_step"
+returns = "i32"
+inputs = [
+  { name = "actor", type = "ptr" },
+]
+stubs = [
+  { callee = "func_800BED50", args = ["f32[3]"], returns = "f32", value = 0.0 },
+]

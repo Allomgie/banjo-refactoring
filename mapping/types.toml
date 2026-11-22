@@ -24526,3 +24526,15 @@ rust_type = "PlayerExtent::height"
 meaning = "the cylinder's height (halved by the push-out)"
 confidence = "high"
 evidence = "core2/1E78BF0.c func_8009F860"
+
+# Types of wave 4b, part rest_physics_steps_a (bt_game::subsystems::physics::steps).
+
+[[type]]
+name = "StepOutcome"
+module = "bt_game::subsystems::physics::steps"
+kind = "enum"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T6 [fixed]. What a move step answers: 0 (nothing), 1 (a hit) or -1 (the step deleted the actor, which ends the run with no result). The first part ports the steps that answer 0 or 1."
