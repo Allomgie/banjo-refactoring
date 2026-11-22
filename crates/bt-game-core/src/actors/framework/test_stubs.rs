@@ -5721,6 +5721,68 @@ macro_rules! k0d_ui_world_stubs {
         ) {
             unreachable!(concat!("UiWorld::draw_infobar is not called by ", $who))
         }
+        #[allow(unused_variables)]
+        fn set_infobar_style(&mut self, infobar: &mut crate::subsystems::ui::Infobar, style: i32) {
+            unreachable!(concat!(
+                "UiWorld::set_infobar_style is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn set_infobar_extra(&mut self, infobar: &mut crate::subsystems::ui::Infobar, extra: i32) {
+            unreachable!(concat!(
+                "UiWorld::set_infobar_extra is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn set_infobar_tint(&mut self, infobar: &mut crate::subsystems::ui::Infobar, tint: i32) {
+            unreachable!(concat!("UiWorld::set_infobar_tint is not called by ", $who))
+        }
+        #[allow(unused_variables)]
+        fn swap_infobar_item(
+            &mut self,
+            infobar: &mut crate::subsystems::ui::Infobar,
+            item: i32,
+        ) -> bool {
+            unreachable!(concat!(
+                "UiWorld::swap_infobar_item is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn set_infobar_value(&mut self, infobar: &mut crate::subsystems::ui::Infobar, value: u32) {
+            unreachable!(concat!(
+                "UiWorld::set_infobar_value is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn set_infobar_max(&mut self, infobar: &mut crate::subsystems::ui::Infobar, max: i32) {
+            unreachable!(concat!("UiWorld::set_infobar_max is not called by ", $who))
+        }
+        #[allow(unused_variables)]
+        fn infobar_item(&mut self, infobar: &crate::subsystems::ui::Infobar) -> i32 {
+            unreachable!(concat!("UiWorld::infobar_item is not called by ", $who))
+        }
+        #[allow(unused_variables)]
+        fn infobar_is_hidden(&mut self, infobar: &crate::subsystems::ui::Infobar) -> bool {
+            unreachable!(concat!(
+                "UiWorld::infobar_is_hidden is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn infobar_is_shown(&mut self, infobar: &crate::subsystems::ui::Infobar) -> bool {
+            unreachable!(concat!("UiWorld::infobar_is_shown is not called by ", $who))
+        }
+        #[allow(unused_variables)]
+        fn infobar_is_opening(&mut self, infobar: &crate::subsystems::ui::Infobar) -> bool {
+            unreachable!(concat!(
+                "UiWorld::infobar_is_opening is not called by ",
+                $who
+            ))
+        }
     };
 }
 

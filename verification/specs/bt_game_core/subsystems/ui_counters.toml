@@ -1,32 +1,41 @@
 # Harness specification for bt_game_core::subsystems::ui (docs/VERIFICATION.md
-# §4), plan g4/ui.md, the first rest (`rest_ui_a`): the counters' helpers of
-# core2/1EABAC0.c that need no other function of the TU that a later part
-# ports (C8 in part, C10, C11, C12 in part).
+# §4), plan g4/ui.md: the counters of core2/1EABAC0.c. The first rest
+# (`rest_ui_a`) ported the helpers (C8 in part, C10, C11, C12 in part); the
+# third part (`rest_ui_b`) ports the rest (C8, C9, C12's frame): func_800D2498,
+# func_800D24E8, func_800D2574, func_800D2748, func_800D2770, func_800D27A4,
+# func_800D27C8, func_800D27F4, func_800D2820 (the wrapper of func_800D2398),
+# func_800D284C, func_800D28A0, func_800D28E8 and func_800D23E8.
 #
 # The state: the 91 counter entries (D_8011AFB0, 12 bytes each, entry
-# `item - 0xC0`) and the item each of the 48 slots shows (D_8012B2C0, halfwords,
-# -1 for free). The groups' slot lists are ROM content (R-1.10): the table
+# `item - 0xC0`), the item each of the 48 slots shows (D_8012B2C0, halfwords,
+# -1 for free), and, since the third part, the 48 places of the screen
+# (D_80123880, the layout of ui_slots.toml): the functions of this TU reach the
+# places' functions of core2/1ED3900.c, which now run for real (`allow`;
+# func_800FA708, func_800FA9B4, func_800FA8E8, func_800FA874, func_800FA818,
+# func_800FAA74 and what they call); only the infobar overlay's entry points
+# (`_scinfobar_entrypoint_N`) are stubs. A box is the word 1 (see
+# ui_slots.toml).
+#
+# The groups' slot lists are ROM content (R-1.1, R-1.10): the table
 # D_8011B45C (26 groups, each a count and a pointer) and the lists the
 # pointers name (26 words from D_8011B3F4, the bytes in order), read by symbol
 # as ROM words; the adapter builds `HudTables` from them (`group_tables`).
 #
-# Ported here: func_800D21D0 (an item's entry), func_800D21F0 (the slot that
-# shows an item), func_800D225C (a group's first free slot), func_800D22C8 (a
-# group's first slot), func_800D22E0 (shows an entry), func_800D2398 (the
-# item's slot has started to show) and func_800D2438 (resets everything).
+# func_800D22E0, func_800D2398 and func_800D23E8 take the entry (a pointer) and
+# the item: the callers pass the table's entry of the item. The port takes the
+# item only and reads the entry from the table (plan F57, F61); so the entry
+# input here is an object of its own (the original reads nothing else of the
+# table) and the adapter puts it into the table before the call. The wrappers
+# func_800D2820 and func_800D27F4 look the entry up themselves.
 #
-# Not ported by this part: func_800D23E8 needs func_800FA874, which is
-# neither ported (a later part) nor a method of `UiWorld`: the report lists it.
-#
-# func_800D22E0 and func_800D2398 take the entry (a pointer) and the item:
-# the callers pass the table's entry of the item. The port takes the item
-# only and reads the entry from the table (plan F57, F61); so the entry input
-# here is an object of its own (the original reads nothing else of the table)
-# and the adapter puts it into the table before the call. The callees in the
-# slot functions (func_800FA708, func_800FA9B4, func_800FA8E8) belong to a
-# later part of the plan; they are stubs here, and the port reaches them
-# through `UiWorld` until then ([A]: the later part replaces the three calls
-# by direct calls and lists the functions under `allow`).
+# [D] func_800D2498, func_800D27C8, func_800D27F4, func_800D2820 and
+# func_800D28A0 call func_800D21D0 without its argument in the C: the item
+# passes in the register (confirmed from the machine code). func_800D2820 and
+# func_800D27F4 are declared `void` but return their callee's result;
+# func_800D27C8 returns the slot lookup's result; func_800D2498 returns the
+# show's answer (func_800D24E8 returns it on its "unused" path: the machine
+# code leaves it in the result register). func_800D2748 has no `return`
+# (nothing is compared).
 #
 # [A] func_800D225C reads through a pointer it has not set yet (a dead load,
 # Q-4b4-9); the port does not. The oracle shows whether the load is harmless
@@ -36,6 +45,11 @@
 # domain, Q-4b4-7); an item outside the table and a group outside the groups'
 # table are panics of the port (unit tests): the original reads beside its
 # tables there.
+#
+# The oracle test arranges the slots (`populate`): the slot items, the
+# style, the variant and the phase of the places of the item's group, and the
+# answers of the box's queries (`tweak`), because random values almost never
+# reach the branches that compare a style.
 
 module = "bt_game_core::subsystems::ui"
 tu = "core2/1EABAC0.c"
@@ -72,6 +86,36 @@ count = 91
 name = "slot_items"
 global = "D_8012B2C0"
 layout = "SlotItems"
+
+[[layout]]
+name = "Slot"
+size = 28
+fields = [
+  { offset = 0x0, type = "i16", name = "rest_x", range = [0.0, 320.0], special = [0, 0x16, 0x11A, -1, 32767, -32768] },
+  { offset = 0x2, type = "i16", name = "rest_y", range = [0.0, 240.0], special = [0, 0x18, 0xCE, -1, 32767, -32768] },
+  { offset = 0x4, type = "u8", name = "side", range = [0.0, 3.0], special = [0, 1, 2, 3, 0x80, 0xFF] },
+  { offset = 0x5, type = "u8", name = "layout", special = [0, 1, 2, 3, 0xFF] },
+  { offset = 0x6, type = "i16", name = "x", special = [0, -1, 32767, -32768] },
+  { offset = 0x8, type = "i16", name = "y", special = [0, -1, 32767, -32768] },
+  { offset = 0xA, type = "i8", name = "dx", special = [-128, -1, 0, 1, 127] },
+  { offset = 0xB, type = "i8", name = "dy", special = [-128, -1, 0, 1, 127] },
+  { offset = 0xC, type = "u8", name = "phase", range = [0.0, 3.0], special = [0, 1, 2, 3] },
+  { offset = 0xD, type = "i8", name = "step", range = [0.0, 10.0], special = [-128, -1, 0, 1, 9, 10] },
+  { offset = 0xE, type = "i8", name = "style", special = [-128, -1, 0, 1, 0x7F] },
+  { offset = 0xF, type = "u8", name = "unused_f" },
+  { offset = 0x10, type = "u8", name = "wanted", range = [0.0, 1.0], special = [0, 1, 2, 0xFF] },
+  { offset = 0x11, type = "u8", name = "hidden", range = [0.0, 1.0], special = [0, 1, 0xFF] },
+  { offset = 0x12, type = "u8", name = "variant", special = [0, 1, 0xFF] },
+  { offset = 0x13, type = "u8", name = "unused_13" },
+  { offset = 0x14, type = "f32", name = "timer", range = [-3.0, 3.0], special = [0.0, -0.0, 0.5, 1.0, 2.0, -1.0] },
+  { offset = 0x18, type = "u32", name = "handle", range = [0.0, 1.0], special = [0, 1] },
+]
+
+[[state]]
+name = "slots"
+global = "D_80123880"
+layout = "Slot"
+count = 48
 
 [[rom]]
 name = "group_count_0"
@@ -506,60 +550,216 @@ original = "func_800D22E0"
 rust = "show_entry"
 returns = "i32"
 traps = "float_to_int"
-allow = ["func_800D21F0", "func_800D225C", "func_800D22C8"]
+allow = ["func_800D21F0", "func_800D225C", "func_800D22C8", "func_800FA708", "func_800FA9B4", "func_800FA240", "func_800FA130", "func_800FA6B8"]
 inputs = [
   { name = "entry", type = "CounterEntry*" },
   { name = "item", type = "i32", range = [192.0, 282.0], special = [0xC0, 0xCF, 0x11A] },
 ]
 stubs = [
-  { callee = "func_800FA708", args = ["i32", "i32", "i32", "i32"], returns = "i32", value = "random_bool" },
-  { callee = "func_800FA9B4", args = ["i32", "i32"] },
+  { callee = "_scinfobar_entrypoint_23", args = ["u32"], returns = "i32", value = "random_bool", per_call = 4 },
+  { callee = "_scinfobar_entrypoint_7", args = ["u32", "i32"], returns = "i32", value = "random_bool", per_call = 4 },
+  { callee = "_scinfobar_entrypoint_16", args = ["u32"], returns = "i32", value = "random", per_call = 4 },
+  { callee = "_scinfobar_entrypoint_22", args = ["u32"], returns = "i32", value = "random_bool", per_call = 4 },
+  { callee = "_scinfobar_entrypoint_6", args = ["u32", "i32"] },
+  { callee = "_scinfobar_entrypoint_3", args = ["u32", "i32"] },
+  { callee = "_scinfobar_entrypoint_8", args = ["u32", "i32"] },
+  { callee = "_scinfobar_entrypoint_9", args = ["u32", "i32"] },
+  { callee = "_scinfobar_entrypoint_0", args = ["i32", "i32", "i32"], returns = "u32", value = 1 },
 ]
-notes = "The slot: the one that shows the item, else a free one, else the group's first; func_800FA708 (the stub answers 0 or 1) gets the display truncated to an int, the slot, the style and the variant; on 1 func_800FA9B4 gets the slot and the second number and the slot's item is stored. The float-to-int stops on NaN, infinity and values outside the int range (R-4.5b)."
+notes = "The slot: the one that shows the item, else a free one, else the group's first; func_800FA708 gets the display truncated to an int, the slot, the style and the variant (it runs for real: another style or variant asks the box, the stubs answer 0 or 1; the place's phase, style, variant, timer and box change); on 1 func_800FA9B4 gets the slot and the second number and the slot's item is stored. The float-to-int stops on NaN, infinity and values outside the int range (R-4.5b)."
 
 [[function]]
 original = "func_800D2398"
 rust = "counter_visible"
 returns = "i32"
-allow = ["func_800D21F0"]
+allow = ["func_800D21F0", "func_800FA8E8"]
 inputs = [
   { name = "entry", type = "CounterEntry*" },
   { name = "item", type = "i32", range = [192.0, 282.0], special = [0xC0, 0xCF, 0x11A] },
 ]
-stubs = [
-  { callee = "func_800FA8E8", args = ["i32", "i32"], returns = "i32", value = -1 },
-]
-notes = "No slot shows the item: 0 without a call. Else the stub func_800FA8E8 answers -1 (no box or another style): 0."
+notes = "No slot shows the item: 0 without a call. Else func_800FA8E8 (runs for real) asks the place: -1 (no box or another style) and 0 (phase 0) answer 0, 1 (a box with the style, phase not 0) answers 1. The test arranges the place's style, box and phase."
 
 [[function]]
-original = "func_800D2398"
+original = "func_800D2820"
 rust = "counter_visible"
 returns = "i32"
-allow = ["func_800D21F0"]
+allow = ["func_800D21D0", "func_800D2398", "func_800D21F0", "func_800FA8E8"]
 inputs = [
-  { name = "entry", type = "CounterEntry*" },
-  { name = "item", type = "i32", range = [192.0, 282.0], special = [0xC0, 0xCF, 0x11A] },
+  { name = "item", type = "i32", range = [192.0, 282.0], special = [0xC0, 0xC1, 0xC9, 0xCD, 0xCF, 0x119, 0x11A] },
 ]
-stubs = [
-  { callee = "func_800FA8E8", args = ["i32", "i32"], returns = "i32", value = 0 },
-]
-notes = "As above, the stub answers 0 (the slot has not started): 0."
+notes = "[D] The wrapper of func_800D2398: it looks the entry up (func_800D21D0 without its argument in the C, the item in the register) and returns its callee's result (declared `void`)."
 
 [[function]]
-original = "func_800D2398"
-rust = "counter_visible"
+original = "func_800D23E8"
+rust = "counter_settled"
 returns = "i32"
-allow = ["func_800D21F0"]
+allow = ["func_800D21F0", "func_800FA874"]
 inputs = [
   { name = "entry", type = "CounterEntry*" },
   { name = "item", type = "i32", range = [192.0, 282.0], special = [0xC0, 0xCF, 0x11A] },
 ]
 stubs = [
-  { callee = "func_800FA8E8", args = ["i32", "i32"], returns = "i32", value = 1 },
+  { callee = "_scinfobar_entrypoint_22", args = ["u32"], returns = "i32", value = "random_bool" },
 ]
-notes = "As above, the stub answers 1: 1 when a slot shows the item. The style (a byte) is passed on as an int."
+notes = "No slot shows the item: 0 without a call. Else func_800FA874 (runs for real: a box with the style, phase 2, then the box's is-shown) answers 1 or 0."
+
+[[function]]
+original = "func_800D27F4"
+rust = "counter_settled"
+returns = "i32"
+allow = ["func_800D21D0", "func_800D23E8", "func_800D21F0", "func_800FA874"]
+inputs = [
+  { name = "item", type = "i32", range = [192.0, 282.0], special = [0xC0, 0xC1, 0xC9, 0xCD, 0xCF, 0x119, 0x11A] },
+]
+stubs = [
+  { callee = "_scinfobar_entrypoint_22", args = ["u32"], returns = "i32", value = "random_bool" },
+]
+notes = "[D] The wrapper of func_800D23E8 (void in the C, returns its callee's result)."
 
 [[function]]
 original = "func_800D2438"
 rust = "Counters::reset"
 notes = "Every entry: target -1, second number 0, display 0.0; every slot -1. Group, style, variant and the unused byte stay (compared in the block's bytes)."
+
+[[function]]
+original = "func_800D2498"
+rust = "show_counter"
+traps = "float_to_int"
+allow = ["func_800D21D0", "func_800D22E0", "func_800D21F0", "func_800D225C", "func_800D22C8", "func_800FA708", "func_800FA9B4", "func_800FA240", "func_800FA130", "func_800FA6B8"]
+inputs = [
+  { name = "item", type = "i32", range = [192.0, 282.0], special = [0xC0, 0xC1, 0xC9, 0xCD, 0xCF, 0x119, 0x11A] },
+  { name = "value", type = "u32", range = [0.0, 1000.0], special = [0, 1, 999, 0x7FFF, 0x8000, 0xFFFF, 0x10000, 0x12345, 0xFFFFFFFF, 0x80000000] },
+  { name = "extra", type = "u32", range = [0.0, 1000.0], special = [0, 1, 0x7FFF, 0x8000, 0xFFFF, 0x10000, 0xFFFFFFFF] },
+]
+stubs = [
+  { callee = "_scinfobar_entrypoint_23", args = ["u32"], returns = "i32", value = "random_bool", per_call = 4 },
+  { callee = "_scinfobar_entrypoint_7", args = ["u32", "i32"], returns = "i32", value = "random_bool", per_call = 4 },
+  { callee = "_scinfobar_entrypoint_16", args = ["u32"], returns = "i32", value = "random", per_call = 4 },
+  { callee = "_scinfobar_entrypoint_22", args = ["u32"], returns = "i32", value = "random_bool", per_call = 4 },
+  { callee = "_scinfobar_entrypoint_6", args = ["u32", "i32"] },
+  { callee = "_scinfobar_entrypoint_3", args = ["u32", "i32"] },
+  { callee = "_scinfobar_entrypoint_8", args = ["u32", "i32"] },
+  { callee = "_scinfobar_entrypoint_9", args = ["u32", "i32"] },
+  { callee = "_scinfobar_entrypoint_0", args = ["i32", "i32", "i32"], returns = "u32", value = 1 },
+]
+notes = "Target and second number as halfwords (a value from 0x8000 on makes the entry unused: the target is negative), the display from the whole value as a signed word, then func_800D22E0 shows it (runs for real). The result (the show's) is not compared: the C declares `void`."
+
+[[function]]
+original = "func_800D24E8"
+rust = "set_counter"
+traps = "float_to_int"
+returns = "i32"
+allow = ["func_800D21D0", "func_800D2498", "func_800D22E0", "func_800D21F0", "func_800D225C", "func_800D22C8", "func_800FA708", "func_800FA9B4", "func_800FA240", "func_800FA130", "func_800FA6B8"]
+inputs = [
+  { name = "item", type = "i32", range = [192.0, 282.0], special = [0xC0, 0xC1, 0xC9, 0xCD, 0xCF, 0x119, 0x11A] },
+  { name = "value", type = "i32", range = [-3.0, 1000.0], special = [0, 1, -1, 999, 0x7FFF, 0x8000, -32768, -32769, 0xFFFF, 0x10000, 2147483647, -2147483648] },
+  { name = "extra", type = "i32", range = [-3.0, 1000.0], special = [0, 1, -1, 0x7FFF, 0x8000, 0xFFFF, 0x10000, 2147483647, -2147483648] },
+]
+stubs = [
+  { callee = "_scinfobar_entrypoint_23", args = ["u32"], returns = "i32", value = "random_bool", per_call = 4 },
+  { callee = "_scinfobar_entrypoint_7", args = ["u32", "i32"], returns = "i32", value = "random_bool", per_call = 4 },
+  { callee = "_scinfobar_entrypoint_16", args = ["u32"], returns = "i32", value = "random", per_call = 4 },
+  { callee = "_scinfobar_entrypoint_22", args = ["u32"], returns = "i32", value = "random_bool", per_call = 4 },
+  { callee = "_scinfobar_entrypoint_6", args = ["u32", "i32"] },
+  { callee = "_scinfobar_entrypoint_3", args = ["u32", "i32"] },
+  { callee = "_scinfobar_entrypoint_8", args = ["u32", "i32"] },
+  { callee = "_scinfobar_entrypoint_9", args = ["u32", "i32"] },
+  { callee = "_scinfobar_entrypoint_0", args = ["i32", "i32", "i32"], returns = "u32", value = 1 },
+]
+notes = "An unused entry (target below 0) is shown as func_800D2498 does and the answer is that show's [D: no `return` there, the machine code leaves the show's answer in the result register]; a used one takes the new target and second number (halfwords), is shown, and when the show answered 0 its display is the target as a float. The entries' targets are drawn with -1 among the special values."
+
+[[function]]
+original = "func_800D2574"
+rust = "update_counters"
+traps = "float_to_int"
+allow = ["func_800D21F0", "func_800FA8E8", "func_800FA874", "func_800D22E0", "func_800D225C", "func_800D22C8", "func_800FA708", "func_800FA9B4", "func_800FA240", "func_800FA130", "func_800FA6B8"]
+stubs = [
+  { callee = "_scinfobar_entrypoint_23", args = ["u32"], returns = "i32", value = "random_bool", per_call = 128 },
+  { callee = "_scinfobar_entrypoint_7", args = ["u32", "i32"], returns = "i32", value = "random_bool", per_call = 128 },
+  { callee = "_scinfobar_entrypoint_16", args = ["u32"], returns = "i32", value = "random", per_call = 128 },
+  { callee = "_scinfobar_entrypoint_22", args = ["u32"], returns = "i32", value = "random_bool", per_call = 128 },
+  { callee = "_scinfobar_entrypoint_6", args = ["u32", "i32"] },
+  { callee = "_scinfobar_entrypoint_3", args = ["u32", "i32"] },
+  { callee = "_scinfobar_entrypoint_8", args = ["u32", "i32"] },
+  { callee = "_scinfobar_entrypoint_9", args = ["u32", "i32"] },
+  { callee = "_scinfobar_entrypoint_0", args = ["i32", "i32", "i32"], returns = "u32", value = 1 },
+  { callee = "func_800D8FF8", returns = "f32", value = "random" },
+]
+notes = "The frame time first (the test draws it from 0 to 2 s). Per item in order: its slot (func_800D21F0 with the entry's group); none: next. The place's state (func_800FA8E8 with the style as an unsigned byte) not 1: the slot's item is -1 and next. Settled in (func_800FA874): when the target differs from the display truncated to an int (the float-to-int stops on NaN, infinity and values outside the int range), the display moves by direction * min(1.0, max(distance, 8.0) * time) and func_800D22E0 shows it. The test places items in places of their groups with the entry's style, a box and phase 2, so that the rolling is reached."
+
+[[function]]
+original = "func_800D2748"
+rust = "Counters::set_style"
+allow = ["func_800D21D0"]
+inputs = [
+  { name = "item", type = "i32", range = [192.0, 282.0], special = [0xC0, 0xC1, 0xC9, 0xCD, 0xCF, 0x119, 0x11A] },
+  { name = "sub_type", type = "i32", range = [0.0, 255.0], special = [0, 1, 0x7F, 0x80, 0xFF] },
+]
+notes = "The entry's style byte; the callers pass a byte (the health display's style, 0 to 255). No `return` in the C: nothing is compared."
+
+[[function]]
+original = "func_800D2770"
+rust = "Counters::set_now"
+allow = ["func_800D21D0"]
+inputs = [
+  { name = "item", type = "i32", range = [192.0, 282.0], special = [0xC0, 0xC1, 0xC9, 0xCD, 0xCF, 0x119, 0x11A] },
+  { name = "value", type = "i32", range = [-3.0, 1000.0], special = [0, 1, -1, 999, 0x7FFF, 0x8000, 0xFFFF, 0x10000, 16777217, 2147483647, -2147483648] },
+]
+notes = "The display as the float of the value (rounded to nearest for values above 2^24), then the target as a halfword."
+
+[[function]]
+original = "func_800D27A4"
+rust = "Counters::style"
+returns = "i32"
+allow = ["func_800D21D0"]
+inputs = [
+  { name = "item", type = "i32", range = [192.0, 282.0], special = [0xC0, 0xC1, 0xC9, 0xCD, 0xCF, 0x119, 0x11A] },
+]
+notes = "The entry's style byte, zero-extended."
+
+[[function]]
+original = "func_800D27C8"
+rust = "Counters::slot"
+returns = "i32"
+allow = ["func_800D21D0", "func_800D21F0"]
+inputs = [
+  { name = "item", type = "i32", range = [192.0, 282.0], special = [0xC0, 0xC1, 0xC9, 0xCD, 0xCF, 0x119, 0x11A] },
+]
+notes = "[D] The slot that shows the item or -1 (func_800D21D0 without an argument in the C; the lookup's result is the function's)."
+
+[[function]]
+original = "func_800D284C"
+rust = "hide_counter"
+returns = "i32"
+allow = ["func_800D21D0", "func_800D21F0", "func_800FA818", "func_800FA240", "func_800FA130"]
+inputs = [
+  { name = "item", type = "i32", range = [192.0, 282.0], special = [0xC0, 0xC1, 0xC9, 0xCD, 0xCF, 0x119, 0x11A] },
+]
+stubs = [
+  { callee = "_scinfobar_entrypoint_6", args = ["u32", "i32"] },
+]
+notes = "0 without a slot; else func_800FA818 (runs for real: 0 without a box or with another style, else the place slides out) and its answer."
+
+[[function]]
+original = "func_800D28A0"
+rust = "flash_counter"
+returns = "i32"
+allow = ["func_800D21D0", "func_800D21F0", "func_800FAA74"]
+inputs = [
+  { name = "item", type = "i32", range = [192.0, 282.0], special = [0xC0, 0xC1, 0xC9, 0xCD, 0xCF, 0x119, 0x11A] },
+]
+stubs = [
+  { callee = "_scinfobar_entrypoint_5", args = ["u32", "i32"] },
+]
+notes = "[D] 0 without a slot; else func_800FAA74 (runs for real: the box's highlight 2, nothing without a box) and 1."
+
+[[function]]
+original = "func_800D28E8"
+rust = "Counters::variant"
+returns = "u32"
+allow = ["func_800D21D0"]
+inputs = [
+  { name = "item", type = "i32", range = [192.0, 282.0], special = [0xC0, 0xC1, 0xC9, 0xCD, 0xCF, 0x119, 0x11A] },
+]
+notes = "The entry's variant byte, zero-extended."
+

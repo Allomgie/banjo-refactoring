@@ -243,3 +243,176 @@ Tool `mut.sh`, job file `scripts/mutants.toml` (212 mutants over `subsystems/ui.
 - `counter_visible` called directly, the four counter functions of the later part through `UiWorld`.
 - The unconditional `func_800F6438` and `func_800DB9B0` calls of `pause_pressed` (the machine code, against the plan's wording).
 - Gate and oracle runs: one oracle run to green, two full port gates before the mutation job.
+
+---
+
+## Findings: bt_game_core::subsystems::ui, the third rest (`rest_ui_b`; wave 4b; plan `g4/ui.md`; from `core2/1EABAC0.c`, `core2/1ED3900.c`)
+
+The unit's 32 functions are **ported and compared: 31 of 31 that the plan ports**; `func_800FA608` (the defrag of the
+counters' boxes) is in the brief's list but dropped by the plan (D-20: the boxes are `Box`es, nothing can observe their
+addresses), so there is nothing to port. With this part the module is complete (the plan's 62 functions: 60 ported, 2 dropped).
+The oracle: five specifications now (`ui.toml`, `ui_update.toml`, `ui_pause.toml`, `ui_counters.toml`, and the new
+`ui_slots.toml` for `core2/1ED3900.c`), adapter `port_tests/src/subsystems_ui.rs` with the helper module
+`subsystems_ui_world.rs`, test `port_tests/tests/subsystems_ui.rs`: 32 526 cases over the whole adapter, 0 mismatches.
+
+The earlier parts called the counters' and the places' functions through `UiWorld` and promised that this part would
+replace those calls by direct ones (R-reach): done (see "Changes to code on main"), so the health display's specifications
+(`ui.toml`, `ui_update.toml`) and the counters' (`ui_counters.toml`) now run `func_800D2498`, `func_800D24E8`, `func_800D284C`,
+`func_800D2748`, `func_800D22E0` and the places' `func_800FA708`, `func_800FA9B4`, `func_800FA8E8`, ... for real (`allow`); only
+the infobar overlay's entry points (`_scinfobar_entrypoint_N`) are stubs. They hold the counters' table, the slot items, the 48
+places and the groups' lists as state.
+
+### Functions
+
+| Original | Rust | Cases | Traps / special | Mismatches |
+|---|---|---|---|---|
+| `func_800D2498` | `show_counter` | 600 | values 0, 0x7FFF, 0x8000, 0xFFFF, 0x10000, 0x12345, the word's limits (halfword wrap; the display from the signed word); float traps of the display | 0 |
+| `func_800D24E8` | `set_counter` | 600 (22 traps) | targets -1, 0, 1, 0x7FFF, -32768 in the entries (unused and used path); values around 0x8000; the show refusing (the display jumps to the target) | 0 |
+| `func_800D2574` | `update_counters` | 600 (140 traps) | items placed in places of their group with the entry's style, a box and phase 2 in 4 of 10 cases; frame time 0 to 100 s (the cap 1.0, the floor 8); rising and falling; targets equal after truncation; NaN, infinity and out-of-range displays (float traps) | 0 |
+| `func_800D2748`, `func_800D2770` | `Counters::set_style`, `set_now` | 600 each | style 0, 0x7F, 0x80, 0xFF; values around 0x8000 and 2^24 + 1 | 0 |
+| `func_800D27A4`, `func_800D28E8`, `func_800D27C8` | `Counters::style`, `variant`, `slot` | 600 each | the slot found and not (items arranged in the group's places) | 0 |
+| `func_800D23E8`, `func_800D27F4` | `counter_settled` | 600 each | the entry as an object of its own (`func_800D23E8`) and the wrapper; the box's is-shown 0 and 1; phase 2 and not | 0 |
+| `func_800D2820` | `counter_visible` (added alias) | 600 | the wrapper of `func_800D2398`, which now runs `func_800FA8E8` for real (style 0x80 against a place's -128) | 0 |
+| `func_800D284C`, `func_800D28A0` | `hide_counter`, `flash_counter` | 600 each | places with and without a box, the style matching and not | 0 |
+| `func_800FA010` | `reset_counter_slots` | 500 | sides 0 to 3, 0x80, 0xFF; the rests at the halfword's limits; the easing's sum 76 | 0 |
+| `func_800FA130` | `set_slot_phase` | 500 | each phase from each phase; hidden and not; a box and none | 0 |
+| `func_800FA240` | `want_slot` | 500 | the request 0 and 1 against each phase | 0 |
+| `func_800FA2C0` | `update_counter_slots` | 500 | the timer 0.0, -0.0, 0.5, 1, 2, -1 against the frame time 0 to 100 s; step -128, -1, 0, 1, 9, 10; each phase; wanted 0, 1, 2, 0xFF; hidden; positions wrapping in 16 bits | 0 |
+| `func_800FA508` | `draw_counter_slots` | 500 | the draw byte 0, 1, 2, 0x80, 0xFF; special sequence and cutscene each alone and both; the places 10, 11, 45 | 0 |
+| `func_800FA660`, `func_800FA6B8` | `free_counter_slots`, `set_slot_value` | 500 each | the variant as a whole word (0x100, the int limits); the value's limits | 0 |
+| `func_800FA708` | `show_in_slot` | 500 | style 0x7F, 0x80, 0xFF, 0x100, -1, -128, -129 against the place's signed byte; variant 0xFF, 0x100, 0xFFFFFFFF against its byte; the box's item answer equal to the style in half of the cases; opening and refusing boxes | 0 |
+| `func_800FA818`, `func_800FA874`, `func_800FA8E8`, `func_800FA934` | `slide_out_slot`, `slot_settled_in`, `slot_state`, `slot_settled` | 500 each | style 0x7F, 0x80 (never equal to a place's byte), 0xFF, -1, -128; each phase; with and without a box | 0 |
+| `func_800FA9A8` | `CounterSlots::set_draw_enabled` | 500 | 0x100, 0xFF, -1, the int limits (the switch is one byte) | 0 |
+| `func_800FA9B4`, `func_800FA9F4`, `func_800FAA34`, `func_800FAA74` | `set_slot_extra`, `set_slot_option`, `highlight_slot` (mode 1, 2) | 500 each | with and without a box | 0 |
+| `func_800FAAB4` | `restyle_slot` | 500 | a box and none; the swap refused (the style stays stored) | 0 |
+
+Unit tests (`subsystems::ui::tests`, 36 now): the places' phases and the box calls they make, the five panics of a missing box,
+a place beyond 48, a step beyond the easing, the reset's positions, the signed style compare, the draw byte, the timer, the
+slide in and out, the counters' first value (halfword wrap, "unused" path), the jump of the display, the rolling step and its
+cap, the freed slot, the setters and the queries. A small world (`PlaceWorld`) implements `UiWorld` for them.
+
+Oracle runs until green: 10 (the first four went to the adapter and the specification: a `Slot` layout copied twice into
+`ui.toml`, the trap's partial state that the adapter did not store, the float traps that five entries had to declare (`traps = "float_to_int"`), the
+`returns` of `func_800FA708`, NaN and infinity in the timer, which the game never has, and the entry table the adapter
+overwrote for the functions that take the entry as an object). No mismatch of the port itself.
+
+### Declarations added (D-4b-5; every one required, no default body)
+
+| Trait | Method | Original (owner) | Needed by |
+|---|---|---|---|
+| `UiWorld` | `set_infobar_style(infobar: &mut Infobar, style: i32)` | `_scinfobar_entrypoint_3` (4d L4 `Infobar::set_style`) | `func_800FA6B8` |
+| `UiWorld` | `set_infobar_extra(infobar: &mut Infobar, extra: i32)` | `_scinfobar_entrypoint_4` (4d L4 `Infobar::set_extra`) | `func_800FA9F4` |
+| `UiWorld` | `set_infobar_tint(infobar: &mut Infobar, tint: i32)` | `_scinfobar_entrypoint_5` (4d L4 `Infobar::set_tint`) | `func_800FAA34`, `func_800FAA74` |
+| `UiWorld` | `swap_infobar_item(infobar: &mut Infobar, item: i32) -> bool` | `_scinfobar_entrypoint_7` (4d L4 `Infobar::swap_item`) | `func_800FA708`, `func_800FAAB4` |
+| `UiWorld` | `set_infobar_value(infobar: &mut Infobar, value: u32)` | `_scinfobar_entrypoint_8` (4d L4 `Infobar::set_value`) | `func_800FA6B8` |
+| `UiWorld` | `set_infobar_max(infobar: &mut Infobar, max: i32)` | `_scinfobar_entrypoint_9` (4d L4 `Infobar::set_max`) | `func_800FA9B4` |
+| `UiWorld` | `infobar_item(infobar: &Infobar) -> i32` | `_scinfobar_entrypoint_16` (4d L4 field `Infobar::item`) | `func_800FA708` |
+| `UiWorld` | `infobar_is_hidden(infobar: &Infobar) -> bool` | `_scinfobar_entrypoint_21` (4d L4 `Infobar::is_hidden`) | `func_800FA2C0`, `func_800FA934` |
+| `UiWorld` | `infobar_is_shown(infobar: &Infobar) -> bool` | `_scinfobar_entrypoint_22` (4d L4 `Infobar::is_shown`) | `func_800FA874`, `func_800FA708` |
+| `UiWorld` | `infobar_is_opening(infobar: &Infobar) -> bool` | `_scinfobar_entrypoint_23` (4d L4 `Infobar::is_opening`) | `func_800FA708` |
+
+Stubs: one unreached stub each in `k0d_ui_world_stubs!` of `actors/framework/test_stubs.rs` and in the runner's copy
+(`framework_stubs.rs`); the unit-test worlds that use the macro (`population.rs`) and the runner's (`actors_framework_spawn_respawn.rs`)
+need no further body. The adapter's `HudWorld` (and the helper module `subsystems_ui_world.rs`, which also implements
+`EngineWorld` now) gives each method its stub call. `ScreenEffectWorld` and `InputWorld` are as the earlier part left them
+(no new method).
+
+### Deviations from the plan
+
+| Plan id | Done instead | Why | Evidence |
+|---|---|---|---|
+| §3, F80 to F86 (P2-54: "the infobar's record entry points are L4's `Infobar` methods") | the ten record entry points are required methods of `UiWorld` that take the slot's record | `Infobar` is an empty provisional record on main and has no method; a method of it cannot be called, and the oracle could not tell one box from another by a record with no content (the adapter makes the stubs' arguments from a word per box, see the specification's header: every box is the word 1) | `cargo check` (no such method); 4d L4 turns them into the record's methods |
+| C14 (phases 2, 3 with no box panic) | phase 2 panics only when the place is not `hidden`; phase 3 always; the update's phases 2 and 3 panic with a message of their own | the C calls the box in phase 2 only when `hidden` is 0 (the function breaks out first), and in the update asks `_scinfobar_entrypoint_21` untested in both phases | the C of `func_800FA130` and `func_800FA2C0` |
+| F66, F77 | `update_counters` and `update_counter_slots` read the frame time and call private bodies `roll_counters` and `advance_counter_slots` that take it | the unit tests run the bodies without an `EngineWorld` (fourteen methods) | private helpers (allowed) |
+| F63, F65 | a private body `store_and_show_counter` returns `func_800D22E0`'s answer; `show_counter` drops it, `set_counter`'s unused path returns it | the machine code of `func_800D24E8` returns what `func_800D2498` left in `$v0` (plan: "likely", to confirm) | `func_800D2498`, `func_800D24E8` disassembled (`oracle_build/us`) |
+| F84 | `set_draw_enabled` stores the argument's low byte as the `i32` field | `D_801357B0` is one byte (`sb`) and the draw test reads it with `lbu`; the plan's O1 "stores its argument" (an `int`) would draw a word the original reads as a byte | machine code of `func_800FA9A8`, `func_800FA508` |
+| F62 | `counter_visible` also carries `func_800D2820` and `counter_settled` `func_800D23E8` and `func_800D27F4` | the plan's F62/F71 merge | the plan's aliases |
+| F41, F43 (bounds) | `set_health_transformation` and `reset_health_display` bound `UiState + PlayerWorld` only, as the plan has them | the earlier part added `UiWorld` for the counters' call through the service; now direct | the plan's declarations |
+| the brief's list | `func_800FA608` not ported | dropped by the plan (D-20) | plan §5, "Dropped" |
+
+### C lookups
+
+| Function | Kind | What the C showed that the plan did not say |
+|---|---|---|
+| `func_800FA130`, `func_800FA240`, `func_800FA2C0`, `func_800FA708`, `func_800FAAB4` (C of `1ED3900.c`) | plan unclear | the exact order and conditions the contract rows only name: phase 2 breaks out when `hidden` before the box call; `func_800FA708` reads the item after `func_800FA240` (a box made by the request is used) and gives the variant whole to `func_800FA6B8`; `func_800FA2C0` compares `wanted` with 1 exactly and the step as an unsigned word (a negative step is never below 10 and is then "above 10"); phase 3 compares the step signed |
+| `func_800FA010` (C, machine code) | unverifiable (float to int) | the order of the float operations (`rest - dx * length`), the direction bytes (`1 - side`, `side - 2` as bytes) and the byte store of `D_801357B0` |
+| `func_800FA508`, `func_800FA9A8` (machine code) | confirm | the draw switch is a byte; the three always-drawn places are the slots 10, 11, 45 (offsets 0x118, 0x134, 0x4EC); the arguments of the draw (`gfx`, the box, two halfwords) |
+| `func_800D2498`, `func_800D24E8`, `func_800D22E0`, `func_800D27C8`, `func_800D27F4`, `func_800D2820`, `func_800D28A0` (machine code, the plan's [D] sites) | confirm | `func_800D21D0` takes the item in `$a0` in all of them; `func_800D2498` returns `func_800D22E0`'s answer, which `func_800D24E8` returns on its unused path; `func_800D27C8` returns the slot lookup's result, `func_800D27F4` and `func_800D2820` their callees'; `func_800D28A0` calls `func_800FAA74` and answers 1 |
+| `func_800D2574` (machine code) | confirm | the macros `MAX(a, b) = (a < b) ? b : a` and `MIN(a, b) = (a < b) ? a : b` in the compare and select instructions: the floor is `distance < 8.0 ? 8.0 : distance`, the cap `1.0 < speed * time ? 1.0 : speed * time`; the style of the entry is passed as an unsigned byte (`lbu`) |
+
+### Findings
+
+- **[G, latent]** a place in phase 2 (not hidden) or 3 without a box, a value asked of a place without a box, a step above 10 and a place
+  from 48 on: the original calls through a null record or reads beside its tables. The port panics with unique messages (below); five
+  DEVIATIONS rows, glitch candidates (fragment `deviations.md`). The world's unload frees the boxes and its load resets the phases
+  (`gs/worldDll`), so the null-record states exist only between the two.
+- **[D]** `func_800D2498`, `func_800D27C8`, `func_800D28A0` call `func_800D21D0()` without an argument; `func_800D2498` is `void` but its
+  answer is returned by `func_800D24E8`; `func_800D2748` and `func_800FA9A8` have no `return`; `func_800FA240` takes a `long`;
+  `func_800FA130`'s case 2 compares a position with `target_y` through a cast; the variant of `func_800FA708` is stored as a byte and passed
+  whole (DECOMP_NOTES rows, fragment `decomp_notes.md`).
+- **[E]** a place's box is `Option<Box<Infobar>>`; a call that needs the record takes it out of the place for the call (the world is
+  borrowed meanwhile), and puts it back (module doc).
+- **[A]** every box is the word 1 in the oracle (the specification keeps the handle in 0 to 1 and the stub of the box's maker answers 1): which
+  place a call went to is seen in the places' state, not in the stubs' arguments. A port that confused two places' boxes is caught by the
+  box words after the call; one that sent a box call to the wrong place and changed nothing else cannot be told apart.
+- **[A]** the box's item query (`_scinfobar_entrypoint_16`) answers any word in the specification; the test sets it to the style in half of the
+  cases of `func_800FA708` only (the other callers' stubs answer random words, so the equal branch is met there by chance only).
+- **[A]** the timer of a place has no NaN or infinity (the specification's `timer` has none): the game sets it to 0.0, 2.0 or counts down from
+  2.0; the original traps on a NaN compare and the port would not.
+- **[A]** `func_800FA240` takes a `long`; the callers pass 0 and 1 (literals): the input is drawn from those two (the port's `u8` is the stored byte).
+- **[A]** the oracle test arranges what random bytes almost never reach (the test's `populate`, `arrange_slots`, `avoid_null_boxes`, `tweak`):
+  items placed in places, styles equal, boxes given to places that would be asked through a null record, the frame time drawn from a set.
+- **[Q]** 4d L4 turns the ten box methods of `UiWorld` into methods of its `Infobar` record (P2-54); the adapter's box word (1) then goes away or
+  moves into the record.
+- Function without a caller in the game (decomp `dd255b2`): `func_800FA9A8` (`set_draw_enabled`). `func_800D2820` is called by the health
+  display (`func_800A1450`), `func_800D27F4` by the egg code (`core2/1E6B900.c`) and `ch/honeyb`; `func_800D23E8` only by its wrapper.
+
+### Glitch candidates and narrowed domains
+
+| Panic message | Where | DEVIATIONS row |
+|---|---|---|
+| "slot slid in without a box" | `set_slot_phase` (phase `Shown`, place not `hidden`) | yes (glitch candidate) |
+| "slot slid out without a box" | `set_slot_phase` (phase `SlidingOut`) | yes (same row) |
+| "slot asked without a box" | `advance_counter_slots` (phases `Shown`, `SlidingOut`) | yes (glitch candidate) |
+| "slot shown without a box" | `show_in_slot` | yes (glitch candidate) |
+| "slot value without a box" | `set_slot_value` | yes (same row) |
+| "slide step beyond the easing table: {index}" | `easing_step` (phase 3, a step above 10) | yes (unreachable) |
+| "counter slot beyond the 48 places: {slot}" | `slot_ref`, `slot_mut` | yes (glitch candidate) |
+
+Narrowed domains: none beyond the plan's (the item 0xC0..0x11A and the group of the first part). `want_slot` takes the request as a byte (the plan's F76)
+and the transformation as an `int` (the second part).
+
+### Changes to code on main
+
+| File | Change | Why |
+|---|---|---|
+| `subsystems/ui.rs` | the ported functions; ten methods on `UiWorld`; the health functions (`set_health_transformation`, `show_health_display`, `reset_health_display`, `update_health_display`, `set_health_display`) and `show_entry`, `counter_visible` call the counters' and the places' functions directly instead of through `UiWorld` (the earlier parts' deviation, closed); `set_health_transformation` and `reset_health_display` drop the `UiWorld` bound; the module doc | this unit |
+| `actors/framework/test_stubs.rs` | ten unreached stubs in `k0d_ui_world_stubs!` | D-4b-5 |
+| runner `port_tests/src/framework_stubs.rs` | the same stubs in the runner's copy | same |
+| runner `port_tests/src/subsystems_ui.rs`, `subsystems_ui_world.rs`, `tests/subsystems_ui.rs` | the adapter's world (the box methods, the frame time, `EngineWorld`, the special sequence), the places' state and functions, the arrangement of the test | this unit |
+| specifications | `ui.toml`, `ui_update.toml`, `ui_counters.toml` hold the counters' and the places' state and run the counters' and places' functions for real; the stubs of the counters' functions are gone; new `ui_slots.toml` | this unit |
+
+### Deferred entries closed
+
+`core2/1EABAC0.c`: `func_800D23E8` (fragment `deferred.toml`, `remove`).
+
+### Fragments
+
+`integration/`: `mapping.toml` (the notes of `core2/1EABAC0.c`, `core2/1ED3900.c` and `core2/1E7AB30.c`; the first two `ported`), `deferred.toml`
+(the removal), `deviations.md` (five rows), `decomp_notes.md` (six rows). No `types.toml` (no new record), no `cargo_deps.txt`, no `lib_rs.txt`
+(the adapter `subsystems_ui` and the helper `subsystems_ui_world` are on main with their lines).
+
+### Mutation check
+
+Tool `mut.sh`, job file `scripts/mutants.toml` (241 mutants over `subsystems/ui.rs`, nine oracle targets by group of functions, the module's
+unit tests; generated by `scripts/gen_mutants.py`). The ticket, the result path and the counts are in the final answer (the report is in the
+hashed tree).
+
+### Decisions a reviewer should check
+
+- The ten box methods of `UiWorld` (instead of `Infobar` methods that do not exist yet) and the word-per-box oracle.
+- The direct calls of the counters' and the places' functions from the health display and from `show_entry`, `counter_visible` (R-reach), with the
+  specifications' growth.
+- Phase 2 panics only when the place is not hidden (the C's `break`), and the update's phases 2 and 3 have a message of their own.
+- `func_800D24E8` returns the show's answer on the unused path (machine code); the draw switch is a byte.
+- The unit tests of the panics run on a small `UiWorld` (`PlaceWorld`), the oracle never reaches them.
