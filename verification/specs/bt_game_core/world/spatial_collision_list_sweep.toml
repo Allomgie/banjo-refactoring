@@ -1,0 +1,327 @@
+# Harness specification for the sweep of bt_game_core::world::spatial (plan
+# g1/spatial_collision_list.md, rows C11 and C13; docs/VERIFICATION.md section
+# 4), step k1_world.
+#
+# core2/1E83B90.c (decomp dd255b2): func_800ABCE0 (gather_sweep_candidates, F13)
+# and func_800AC638 (sweep_hit, F15), which calls func_800AC100 (F14,
+# sphere_touches: its own entry is in spatial_collision_list_sweep_candidates.toml)
+# and the chunk list's cursor step func_800ABB34 (no Rust item).
+#
+# The chunk list D_8012798C (a list of heap blocks of 15 candidates) is the
+# plan's problem (section 9): `setup = func_800AB980` cannot give the original
+# its block (the set-up runs before the heap is served, and the allocation
+# leaves the allowed code). The word D_8012798C is therefore a state word of
+# its own, fixed to the address of D_80127990, an area of the build of 0x510
+# bytes (the seen-triangle cache of the floor gather, not used by these
+# functions),
+# whose first 0x10 bytes are the block's header (`ChunkHead`: no previous or
+# next block, capacity 15). The candidates the original writes behind the
+# header are not declared: the cache of the sweep is "not observable" (plan);
+# the sweep is compared by what it hands out (the return value, the end and
+# the normal, the last hit) and func_800ABCE0 by the number of its candidates
+# (its end pointer). A sweep of more than 14 candidates would make
+# func_800ABB34 allocate a second block (the original leaves the allowed code),
+# so the cells name at most one triangle each (at most 8 candidates).
+#
+# The collision list and the vertex lists are as in
+# spatial_collision_list_queries.toml, but of 2 x 2 x 2 cells (the cell count is
+# 8, the strides 2 and 4; the highest cell is 0, so a coordinate beyond it
+# clamps and a negative lowest cell makes the second cell) and a cell names at
+# most one triangle.
+
+
+module = "bt_game_core::world::spatial::sphere_query"
+tu = "core2/1E83B90.c"
+# The functions read their inputs and write the last hit, the end of the sweep
+# and the normal, which the case holds: a snapshot (R-6.5), confirmed.
+verification = "snapshot"
+callees = "function"
+cases = 3000
+
+# ---- layouts ----
+
+[[layout]]
+name = "Collision"
+size = 0x80
+fields = [
+  { offset = 0x00, type = "i16[3]", name = "lowest", range = [-1.0, 0.0], special = [0, -1] },
+  { offset = 0x06, type = "i16[3]", name = "highest", range = [0.0, 0.0], special = [0, 0] },
+  { offset = 0x0C, type = "u16", name = "stride_y", range = [2.0, 2.0] },
+  { offset = 0x0E, type = "u16", name = "stride_z", range = [4.0, 4.0] },
+  { offset = 0x10, type = "u16", name = "cell_count", range = [8.0, 8.0] },
+  { offset = 0x12, type = "i16", name = "cell_edge", range = [0.0, 200.0], special = [0, 1, 7, 50, 100] },
+  { offset = 0x14, type = "u16", name = "triangle_count", range = [6.0, 6.0] },
+  { offset = 0x18, type = "u16", name = "cell0_first", range = [0.0, 5.0], special = [0, 1] },
+  { offset = 0x1a, type = "u16", name = "cell0_count", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x1c, type = "u16", name = "cell1_first", range = [0.0, 5.0], special = [0, 1] },
+  { offset = 0x1e, type = "u16", name = "cell1_count", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x20, type = "u16", name = "cell2_first", range = [0.0, 5.0], special = [0, 1] },
+  { offset = 0x22, type = "u16", name = "cell2_count", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x24, type = "u16", name = "cell3_first", range = [0.0, 5.0], special = [0, 1] },
+  { offset = 0x26, type = "u16", name = "cell3_count", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x28, type = "u16", name = "cell4_first", range = [0.0, 5.0], special = [0, 1] },
+  { offset = 0x2a, type = "u16", name = "cell4_count", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x2c, type = "u16", name = "cell5_first", range = [0.0, 5.0], special = [0, 1] },
+  { offset = 0x2e, type = "u16", name = "cell5_count", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x30, type = "u16", name = "cell6_first", range = [0.0, 5.0], special = [0, 1] },
+  { offset = 0x32, type = "u16", name = "cell6_count", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x34, type = "u16", name = "cell7_first", range = [0.0, 5.0], special = [0, 1] },
+  { offset = 0x36, type = "u16", name = "cell7_count", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x38, type = "u16[3]", name = "tri0_vertex", range = [0.0, 7.0], special = [0, 1, 7] },
+  { offset = 0x40, type = "u32", name = "tri0_flags", range = [0.0, 262143.0], special = [0, 0x10000, 0x20020, 0x20000, 0x20, 0x1F00, 0x10100, 0x3FFFF] },
+  { offset = 0x44, type = "u16[3]", name = "tri1_vertex", range = [0.0, 7.0], special = [0, 1, 7] },
+  { offset = 0x4c, type = "u32", name = "tri1_flags", range = [0.0, 262143.0], special = [0, 0x10000, 0x20020, 0x20000, 0x20, 0x1F00, 0x10100, 0x3FFFF] },
+  { offset = 0x50, type = "u16[3]", name = "tri2_vertex", range = [0.0, 7.0], special = [0, 1, 7] },
+  { offset = 0x58, type = "u32", name = "tri2_flags", range = [0.0, 262143.0], special = [0, 0x10000, 0x20020, 0x20000, 0x20, 0x1F00, 0x10100, 0x3FFFF] },
+  { offset = 0x5c, type = "u16[3]", name = "tri3_vertex", range = [0.0, 7.0], special = [0, 1, 7] },
+  { offset = 0x64, type = "u32", name = "tri3_flags", range = [0.0, 262143.0], special = [0, 0x10000, 0x20020, 0x20000, 0x20, 0x1F00, 0x10100, 0x3FFFF] },
+  { offset = 0x68, type = "u16[3]", name = "tri4_vertex", range = [0.0, 7.0], special = [0, 1, 7] },
+  { offset = 0x70, type = "u32", name = "tri4_flags", range = [0.0, 262143.0], special = [0, 0x10000, 0x20020, 0x20000, 0x20, 0x1F00, 0x10100, 0x3FFFF] },
+  { offset = 0x74, type = "u16[3]", name = "tri5_vertex", range = [0.0, 7.0], special = [0, 1, 7] },
+  { offset = 0x7c, type = "u32", name = "tri5_flags", range = [0.0, 262143.0], special = [0, 0x10000, 0x20020, 0x20000, 0x20, 0x1F00, 0x10100, 0x3FFFF] },
+]
+
+[[layout]]
+name = "Vertices"
+size = 0x98
+fields = [
+  { offset = 0x14, type = "u16", name = "extent", range = [2000.0, 2000.0], special = [2000] },
+  { offset = 0x16, type = "u16", name = "count_word", range = [16.0, 16.0] },
+  { offset = 0x18, type = "i16[3]", name = "position0", range = [-100.0, 100.0], special = [0, 1, -1, 100, -100] },
+  { offset = 0x24, type = "u8[4]", name = "colour0", range = [0.0, 255.0], special = [0, 255] },
+  { offset = 0x28, type = "i16[3]", name = "position1", range = [-100.0, 100.0], special = [0, 1, -1, 100, -100] },
+  { offset = 0x34, type = "u8[4]", name = "colour1", range = [0.0, 255.0], special = [0, 255] },
+  { offset = 0x38, type = "i16[3]", name = "position2", range = [-100.0, 100.0], special = [0, 1, -1, 100, -100] },
+  { offset = 0x44, type = "u8[4]", name = "colour2", range = [0.0, 255.0], special = [0, 255] },
+  { offset = 0x48, type = "i16[3]", name = "position3", range = [-100.0, 100.0], special = [0, 1, -1, 100, -100] },
+  { offset = 0x54, type = "u8[4]", name = "colour3", range = [0.0, 255.0], special = [0, 255] },
+  { offset = 0x58, type = "i16[3]", name = "position4", range = [-100.0, 100.0], special = [0, 1, -1, 100, -100] },
+  { offset = 0x64, type = "u8[4]", name = "colour4", range = [0.0, 255.0], special = [0, 255] },
+  { offset = 0x68, type = "i16[3]", name = "position5", range = [-100.0, 100.0], special = [0, 1, -1, 100, -100] },
+  { offset = 0x74, type = "u8[4]", name = "colour5", range = [0.0, 255.0], special = [0, 255] },
+  { offset = 0x78, type = "i16[3]", name = "position6", range = [-100.0, 100.0], special = [0, 1, -1, 100, -100] },
+  { offset = 0x84, type = "u8[4]", name = "colour6", range = [0.0, 255.0], special = [0, 255] },
+  { offset = 0x88, type = "i16[3]", name = "position7", range = [-100.0, 100.0], special = [0, 1, -1, 100, -100] },
+  { offset = 0x94, type = "u8[4]", name = "colour7", range = [0.0, 255.0], special = [0, 255] },
+]
+
+# The extent between 0 and 300: a sweep outside it misses the model.
+[[layout]]
+name = "VerticesNear"
+size = 0x98
+fields = [
+  { offset = 0x14, type = "u16", name = "extent", range = [0.0, 300.0], special = [0, 1, 2, 50, 100, 101, 150, 300] },
+  { offset = 0x16, type = "u16", name = "count_word", range = [16.0, 16.0] },
+  { offset = 0x18, type = "i16[3]", name = "position0", range = [-100.0, 100.0], special = [0, 1, -1, 100, -100] },
+  { offset = 0x24, type = "u8[4]", name = "colour0", range = [0.0, 255.0], special = [0, 255] },
+  { offset = 0x28, type = "i16[3]", name = "position1", range = [-100.0, 100.0], special = [0, 1, -1, 100, -100] },
+  { offset = 0x34, type = "u8[4]", name = "colour1", range = [0.0, 255.0], special = [0, 255] },
+  { offset = 0x38, type = "i16[3]", name = "position2", range = [-100.0, 100.0], special = [0, 1, -1, 100, -100] },
+  { offset = 0x44, type = "u8[4]", name = "colour2", range = [0.0, 255.0], special = [0, 255] },
+  { offset = 0x48, type = "i16[3]", name = "position3", range = [-100.0, 100.0], special = [0, 1, -1, 100, -100] },
+  { offset = 0x54, type = "u8[4]", name = "colour3", range = [0.0, 255.0], special = [0, 255] },
+  { offset = 0x58, type = "i16[3]", name = "position4", range = [-100.0, 100.0], special = [0, 1, -1, 100, -100] },
+  { offset = 0x64, type = "u8[4]", name = "colour4", range = [0.0, 255.0], special = [0, 255] },
+  { offset = 0x68, type = "i16[3]", name = "position5", range = [-100.0, 100.0], special = [0, 1, -1, 100, -100] },
+  { offset = 0x74, type = "u8[4]", name = "colour5", range = [0.0, 255.0], special = [0, 255] },
+  { offset = 0x78, type = "i16[3]", name = "position6", range = [-100.0, 100.0], special = [0, 1, -1, 100, -100] },
+  { offset = 0x84, type = "u8[4]", name = "colour6", range = [0.0, 255.0], special = [0, 255] },
+  { offset = 0x88, type = "i16[3]", name = "position7", range = [-100.0, 100.0], special = [0, 1, -1, 100, -100] },
+  { offset = 0x94, type = "u8[4]", name = "colour7", range = [0.0, 255.0], special = [0, 255] },
+]
+
+# Vertices of small whole numbers: touches on planes, edges and corners.
+[[layout]]
+name = "VerticesLattice"
+size = 0x98
+fields = [
+  { offset = 0x14, type = "u16", name = "extent", range = [2000.0, 2000.0], special = [2000] },
+  { offset = 0x16, type = "u16", name = "count_word", range = [16.0, 16.0] },
+  { offset = 0x18, type = "i16[3]", name = "position0", range = [-3.0, 3.0], special = [0, 1, -1, 3, -3] },
+  { offset = 0x24, type = "u8[4]", name = "colour0", range = [0.0, 255.0], special = [0, 255] },
+  { offset = 0x28, type = "i16[3]", name = "position1", range = [-3.0, 3.0], special = [0, 1, -1, 3, -3] },
+  { offset = 0x34, type = "u8[4]", name = "colour1", range = [0.0, 255.0], special = [0, 255] },
+  { offset = 0x38, type = "i16[3]", name = "position2", range = [-3.0, 3.0], special = [0, 1, -1, 3, -3] },
+  { offset = 0x44, type = "u8[4]", name = "colour2", range = [0.0, 255.0], special = [0, 255] },
+  { offset = 0x48, type = "i16[3]", name = "position3", range = [-3.0, 3.0], special = [0, 1, -1, 3, -3] },
+  { offset = 0x54, type = "u8[4]", name = "colour3", range = [0.0, 255.0], special = [0, 255] },
+  { offset = 0x58, type = "i16[3]", name = "position4", range = [-3.0, 3.0], special = [0, 1, -1, 3, -3] },
+  { offset = 0x64, type = "u8[4]", name = "colour4", range = [0.0, 255.0], special = [0, 255] },
+  { offset = 0x68, type = "i16[3]", name = "position5", range = [-3.0, 3.0], special = [0, 1, -1, 3, -3] },
+  { offset = 0x74, type = "u8[4]", name = "colour5", range = [0.0, 255.0], special = [0, 255] },
+  { offset = 0x78, type = "i16[3]", name = "position6", range = [-3.0, 3.0], special = [0, 1, -1, 3, -3] },
+  { offset = 0x84, type = "u8[4]", name = "colour6", range = [0.0, 255.0], special = [0, 255] },
+  { offset = 0x88, type = "i16[3]", name = "position7", range = [-3.0, 3.0], special = [0, 1, -1, 3, -3] },
+  { offset = 0x94, type = "u8[4]", name = "colour7", range = [0.0, 255.0], special = [0, 255] },
+]
+
+[[layout]]
+name = "LastHit"
+size = 0x54
+fields = [
+  { offset = 0x00, type = "f32[9]", name = "vertices", range = [-1000.0, 1000.0], special = [0.0, 1.0] },
+  { offset = 0x24, type = "f32[12]", name = "colours", range = [0.0, 255.0], special = [0.0, 255.0] },
+]
+
+[[state]]
+name = "last_hit"
+global = "D_80127938"
+layout = "LastHit"
+
+
+# The first block of the chunk list: its header (D_80127990 +0x00 to +0x0F).
+[[layout]]
+name = "ChunkHead"
+size = 0x10
+fields = [
+  { offset = 0x00, type = "u32", name = "previous", range = [0.0, 0.0] },
+  { offset = 0x04, type = "u32", name = "next", range = [0.0, 0.0] },
+  { offset = 0x08, type = "u32", name = "stamp", range = [0.0, 0.0] },
+  { offset = 0x0C, type = "u32", name = "capacity", range = [15.0, 15.0] },
+]
+
+# Where func_800ABCE0 leaves the end of the candidates: the address of the
+# slot behind the last one. The word starts at the address of the first slot,
+# which is also what the function stores for no candidate, so a miss of the
+# extent (which stores nothing) and an empty list look the same, as they do to
+# every caller.
+[[layout]]
+name = "EndSlot"
+size = 4
+fields = [
+  { offset = 0x0, type = "u32", name = "end", range = [2148694432.0, 2148694432.0] },
+]
+
+# ---- state ----
+
+[[state]]
+name = "chunk_list"
+global = "D_8012798C"
+type = "u32"
+range = [2148694416.0, 2148694416.0]
+
+[[state]]
+name = "chunk_head"
+global = "D_80127990"
+layout = "ChunkHead"
+
+
+# ---- functions ----
+
+# F13. The candidates of a sweep: the number of them is the end's distance
+# from the first slot (0x4C bytes each).
+[[function]]
+original = "func_800ABCE0"
+rust = "gather_sweep_candidates"
+returns = "i32"
+allow = ["func_800ABC58", "func_800AA4D4", "func_800ABB34", "func_800EFB24", "func_800EE97C", "func_800EEAA4", "func_800EF2A0", "func_800EE88C", "func_800EE7F8", "mlAbsF", "sqrtf"]
+b10 = "the box of the sphere and the products with the normal near the smallest normal float are subnormal or flushed (B-10, docs/DEVIATIONS.md section 5): the console flushes them to zero, the host keeps them. The callers pass the ends of a sweep in world coordinates."
+inputs = [
+  { name = "collision", type = "Collision*" },
+  { name = "vertices", type = "Vertices*" },
+  { name = "from", type = "f32[3]", range = [-150.0, 150.0], special = [0.0, -0.0, 1.0, -1.0, 50.0, -50.0, 100.0, -100.0] },
+  { name = "to", type = "f32[3]", range = [-150.0, 150.0], special = [0.0, -0.0, 1.0, -1.0, 50.0, -50.0, 100.0, -100.0] },
+  { name = "direction", type = "f32[3]", range = [-100.0, 100.0], special = [0.0, 1.0, -1.0, 50.0, -50.0] },
+  { name = "radius", type = "f32", range = [0.0, 40.0], special = [0.0, 0.5, 1.0, 5.0, 10.5] },
+  { name = "skip", type = "u32", range = [0.0, 0.0], special = [0, 0x10000, 0x20020, 0x1F00, 0x20] },
+  { name = "end", type = "EndSlot*" },
+]
+notes = "The direction is drawn on its own (the sweep passes the segment's), so both signs of its product with a normal are met; the result is the number of candidates (the end pointer's distance), the candidates themselves are not observable."
+
+# F13 with an extent that decides.
+[[function]]
+original = "func_800ABCE0"
+rust = "gather_sweep_candidates"
+returns = "i32"
+allow = ["func_800ABC58", "func_800AA4D4", "func_800ABB34", "func_800EFB24", "func_800EE97C", "func_800EEAA4", "func_800EF2A0", "func_800EE88C", "func_800EE7F8", "mlAbsF", "sqrtf"]
+b10 = "as the first entry of this function"
+inputs = [
+  { name = "collision", type = "Collision*" },
+  { name = "vertices", type = "VerticesNear*" },
+  { name = "from", type = "f32[3]", range = [-320.0, 320.0], special = [0.0, 99.0, -99.0, 100.0, -100.0, 101.0, -101.0, 149.0, 150.0, 151.0, -150.0, 300.0, -300.0] },
+  { name = "to", type = "f32[3]", range = [-320.0, 320.0], special = [0.0, 99.0, -99.0, 100.0, -100.0, 101.0, -101.0, 149.0, 150.0, 151.0, -150.0, 300.0, -300.0] },
+  { name = "direction", type = "f32[3]", range = [-100.0, 100.0], special = [0.0, 1.0, -1.0] },
+  { name = "radius", type = "f32", range = [0.0, 40.0], special = [0.0, 0.5, 1.0, 5.0] },
+  { name = "skip", type = "u32", range = [0.0, 0.0], special = [0] },
+  { name = "end", type = "EndSlot*" },
+]
+notes = "The swept box (grown by the radius) against the extent: strict comparisons."
+
+# F13 on the lattice.
+[[function]]
+original = "func_800ABCE0"
+rust = "gather_sweep_candidates"
+returns = "i32"
+allow = ["func_800ABC58", "func_800AA4D4", "func_800ABB34", "func_800EFB24", "func_800EE97C", "func_800EEAA4", "func_800EF2A0", "func_800EE88C", "func_800EE7F8", "mlAbsF", "sqrtf"]
+b10 = "as the first entry of this function"
+inputs = [
+  { name = "collision", type = "Collision*" },
+  { name = "vertices", type = "VerticesLattice*" },
+  { name = "from", type = "f32[3]", range = [-4.0, 4.0], special = [0.0, 1.0, -1.0, 2.0, -2.0, 3.0, -3.0, 0.5, -0.5] },
+  { name = "to", type = "f32[3]", range = [-4.0, 4.0], special = [0.0, 1.0, -1.0, 2.0, -2.0, 3.0, -3.0, 0.5, -0.5] },
+  { name = "direction", type = "f32[3]", range = [-2.0, 2.0], special = [0.0, 1.0, -1.0, 2.0, -2.0] },
+  { name = "radius", type = "f32", range = [0.0, 3.0], special = [0.0, 0.5, 1.0, 1.5, 2.0] },
+  { name = "skip", type = "u32", range = [0.0, 0.0], special = [0, 0x10000, 0x20020] },
+  { name = "end", type = "EndSlot*" },
+]
+notes = "Boxes that meet a triangle's box exactly at an edge (the comparisons are strict), a normal whose product with the direction is exactly 0 (a candidate), degenerate triangles (a zero normal: the product is 0), two-sided triangles seen from the start's two sides."
+
+
+# F15. The sweep of a sphere.
+[[function]]
+original = "func_800AC638"
+rust = "sweep_hit"
+returns = "ptr"
+allow = ["func_800ABCE0", "func_800AC100", "func_800ABC58", "func_800AA4D4", "func_800ABB34", "func_800ABC0C", "func_800AA3B4", "func_800EFB24", "func_800EE97C", "func_800EEAA4", "func_800EF2A0", "func_800EE88C", "func_800EE7F8", "func_800EFD24", "func_800EF04C", "func_800EEFD4", "func_800EFA4C", "mlAbsF", "sqrtf"]
+b10 = "the end of the sweep, the radius and the products with the normals near the smallest normal float are subnormal or flushed (B-10, docs/DEVIATIONS.md section 5): the console flushes them to zero, the host keeps them. The callers pass world coordinates."
+inputs = [
+  { name = "collision", type = "Collision*" },
+  { name = "vertices", type = "Vertices*" },
+  { name = "from", type = "f32[3]", range = [-130.0, 130.0], special = [0.0, -0.0, 1.0, -1.0, 50.0, -50.0, 100.0, -100.0] },
+  { name = "to", type = "f32[3]", range = [-130.0, 130.0], special = [0.0, -0.0, 1.0, -1.0, 50.0, -50.0, 100.0, -100.0] },
+  { name = "radius", type = "f32", range = [0.0, 60.0], special = [0.0, 0.5, 1.0, 1.5, 2.0] },
+  { name = "normal", type = "f32[3]", range = [-1.0, 1.0] },
+  { name = "steps", type = "i32", range = [0.0, 8.0], special = [0, 1, 2, 3, 8] },
+  { name = "skip", type = "u32", range = [0.0, 0.0], special = [0, 0x10000, 0x20020, 0x1F00, 0x20] },
+]
+notes = "The sphere moves between ends drawn around the triangles; the touch at the end decides (nothing is written without one), then the bisection finds the last free position. The end and the normal are in-out arrays."
+
+
+# F15 with an extent that decides.
+[[function]]
+original = "func_800AC638"
+rust = "sweep_hit"
+returns = "ptr"
+allow = ["func_800ABCE0", "func_800AC100", "func_800ABC58", "func_800AA4D4", "func_800ABB34", "func_800ABC0C", "func_800AA3B4", "func_800EFB24", "func_800EE97C", "func_800EEAA4", "func_800EF2A0", "func_800EE88C", "func_800EE7F8", "func_800EFD24", "func_800EF04C", "func_800EEFD4", "func_800EFA4C", "mlAbsF", "sqrtf"]
+b10 = "the end of the sweep, the radius and the products with the normals near the smallest normal float are subnormal or flushed (B-10, docs/DEVIATIONS.md section 5): the console flushes them to zero, the host keeps them. The callers pass world coordinates."
+inputs = [
+  { name = "collision", type = "Collision*" },
+  { name = "vertices", type = "VerticesNear*" },
+  { name = "from", type = "f32[3]", range = [-320.0, 320.0], special = [0.0, 99.0, -99.0, 100.0, -100.0, 101.0, -101.0, 149.0, 150.0, 151.0, -150.0, 300.0, -300.0] },
+  { name = "to", type = "f32[3]", range = [-320.0, 320.0], special = [0.0, 99.0, -99.0, 100.0, -100.0, 101.0, -101.0, 149.0, 150.0, 151.0, -150.0, 300.0, -300.0] },
+  { name = "radius", type = "f32", range = [0.0, 60.0], special = [0.0, 0.5, 1.0, 1.5, 2.0] },
+  { name = "normal", type = "f32[3]", range = [-1.0, 1.0] },
+  { name = "steps", type = "i32", range = [0.0, 8.0], special = [0, 1, 8] },
+  { name = "skip", type = "u32", range = [0.0, 0.0], special = [0] },
+]
+notes = "The swept box against the extent. The end and the normal are in-out arrays."
+
+
+# F15 on the lattice.
+[[function]]
+original = "func_800AC638"
+rust = "sweep_hit"
+returns = "ptr"
+allow = ["func_800ABCE0", "func_800AC100", "func_800ABC58", "func_800AA4D4", "func_800ABB34", "func_800ABC0C", "func_800AA3B4", "func_800EFB24", "func_800EE97C", "func_800EEAA4", "func_800EF2A0", "func_800EE88C", "func_800EE7F8", "func_800EFD24", "func_800EF04C", "func_800EEFD4", "func_800EFA4C", "mlAbsF", "sqrtf"]
+b10 = "the end of the sweep, the radius and the products with the normals near the smallest normal float are subnormal or flushed (B-10, docs/DEVIATIONS.md section 5): the console flushes them to zero, the host keeps them. The callers pass world coordinates."
+inputs = [
+  { name = "collision", type = "Collision*" },
+  { name = "vertices", type = "VerticesLattice*" },
+  { name = "from", type = "f32[3]", range = [-4.0, 4.0], special = [0.0, 1.0, -1.0, 2.0, -2.0, 3.0, -3.0, 0.5, -0.5] },
+  { name = "to", type = "f32[3]", range = [-4.0, 4.0], special = [0.0, 1.0, -1.0, 2.0, -2.0, 3.0, -3.0, 0.5, -0.5] },
+  { name = "radius", type = "f32", range = [0.0, 4.0], special = [0.0, 0.5, 1.0, 1.5, 2.0] },
+  { name = "normal", type = "f32[3]", range = [-1.0, 1.0] },
+  { name = "steps", type = "i32", range = [0.0, 8.0], special = [0, 1, 2, 3, 4, 8] },
+  { name = "skip", type = "u32", range = [0.0, 0.0], special = [0, 0x10000, 0x20020] },
+]
+notes = "The plane distance at exactly radius - 0.5 (not touching) and one half step to each side, a corner at exactly the radius, the projection on an edge or a corner, bisections whose midpoints touch and miss (both branches), two-sided triangles. The end and the normal are in-out arrays."

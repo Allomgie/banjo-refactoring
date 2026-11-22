@@ -2,11 +2,37 @@
 //! model (`func_800AB0BC` and its neighbours, `core2/1E83B90.c`).
 //!
 //! Wave 4b's step K0-world (the level-0 core) ports [`segment_bounds`]
-//! (`func_800AAFEC`, F9); the rest of `g1/spatial_collision_list.md` (F10,
-//! F11 with the helpers H2 to H5) is ported by the plan's rest.
+//! (`func_800AAFEC`, F9); step k1_world ports [`segment_hit`]
+//! (`func_800AB0BC`, F10) with the helpers H2 (`corners_in_bounds`), H3
+//! (`segment_crossing`) and H4 (`plane_weights`, which the sweep and the
+//! sphere query of `sphere_query` use too). The wrappers for a placed model
+//! (F11, H5) are the plan's rest.
+//!
+//! Original globals: the last hit (`D_80127938`, `D_8012795C`) is the
+//! caller's [`LastHit`]; the list of cells the query walks (`D_801277A0`) is
+//! the `Vec` of `CollisionList::cells_in_int_box`.
+//!
+//! Equivalence decisions:
+//!
+//! * The query shortens the segment after each accepted hit (`to` becomes the
+//!   hit point, the box and the direction are made anew), so that later
+//!   triangles are tested against the shorter segment and the nearest
+//!   crossing wins. A triangle that lies in two cells is tested twice; the
+//!   second time the segment ends on its plane, and a crossing at the end is
+//!   not strictly between the ends (up to the rounding of the crossing point).
+//! * The original divides by the plane's determinant without a test
+//!   (`plane_weights` with `guard_zero` off). A zero determinant means a
+//!   zero normal, which the plane tests have passed over before, so the
+//!   division is not reached with one (assumption \[A\]: the weights of a
+//!   degenerate triangle are never compared; the console's compare of a
+//!   not-a-number weight would stop the game, the port's would not).
 
+use super::collision_list::{LastHit, ModelGeometry, axes, vertex_of};
+use super::{CollisionTriangle, SurfaceFlags, TriangleHit};
+use bt_assets::model::VertexList;
 use bt_core::math::float::truncate_to_i32;
-use bt_core::math::vec3::{IntVec3, Vec3, subtract};
+use bt_core::math::scalar::abs_f32;
+use bt_core::math::vec3::{IntVec3, Vec3, cross, dot, normalize, set, subtract};
 
 /// The whole-unit box of a segment and its direction.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -57,9 +83,399 @@ pub fn segment_bounds(from: &Vec3, to: &Vec3) -> SegmentBounds {
     }
 }
 
+/// F10 \[fixed\]. The nearest triangle a segment crosses from its front:
+/// `to` becomes the hit point, `normal` the unit normal; the hit is
+/// remembered in `last_hit` (nothing is remembered on a miss). Triangles
+/// with a flag of `skip` are left out.
+///
+/// The segment is shortened after each accepted crossing, so a later
+/// triangle must cross the shorter segment; the cells and their triangles
+/// are walked once, in the list's order, with the cells of the first box.
+///
+/// # Panics
+///
+/// With the console's floating-point exception if an end does not fit an
+/// `i32` (the start of the query, before anything is written; and the new
+/// box after an accepted hit, whose point lies between the ends: it cannot
+/// stop if the first did not). A triangle that names a vertex beyond the
+/// vertex list panics too, as `corners_in_bounds` says.
+#[doc(alias = "func_800AB0BC")]
+pub fn segment_hit(
+    last_hit: &mut LastHit,
+    geometry: &ModelGeometry<'_>,
+    from: &Vec3,
+    to: &mut Vec3,
+    normal: &mut Vec3,
+    skip: SurfaceFlags,
+) -> Option<TriangleHit> {
+    let extent = geometry.vertices.draw_radius();
+    let mut bounds = segment_bounds(from, to);
+    // A segment outside the vertex list's extent misses the whole model.
+    for (low, high) in [
+        (bounds.low.x, bounds.high.x),
+        (bounds.low.y, bounds.high.y),
+        (bounds.low.z, bounds.high.z),
+    ] {
+        if high as f32 <= -extent || extent <= low as f32 {
+            return None;
+        }
+    }
+    let mut hit = None;
+    for cell in geometry.list.cells_in_int_box(&bounds.low, &bounds.high) {
+        for candidate in geometry.list.triangles_of(cell) {
+            if candidate.triangle.flags.intersects(skip) {
+                continue;
+            }
+            let Some(corners) = corners_in_bounds(geometry.vertices, &candidate.triangle, &bounds)
+            else {
+                continue;
+            };
+            let two_sided = candidate.triangle.flags.intersects(SurfaceFlags::TWO_SIDED);
+            let Some((point, crossing_normal)) =
+                segment_crossing(&corners, two_sided, from, to, &bounds.delta)
+            else {
+                continue;
+            };
+            hit = Some(candidate);
+            *to = point;
+            *normal = crossing_normal;
+            bounds = segment_bounds(from, to);
+        }
+    }
+    if hit.is_some() {
+        normalize(normal);
+    }
+    last_hit.remember(hit.as_ref(), geometry.vertices);
+    hit
+}
+
+/// H2 \[preferred\]. The three corners of a triangle as floats, or `None`
+/// when all three lie on one side of the box on some axis (tested axis by
+/// axis, x first, in whole units: the first axis that rejects ends the test).
+///
+/// # Panics
+///
+/// If the triangle names a vertex beyond the vertex list.
+fn corners_in_bounds(
+    vertices: &VertexList,
+    triangle: &CollisionTriangle,
+    bounds: &SegmentBounds,
+) -> Option<[Vec3; 3]> {
+    let positions = triangle
+        .vertices
+        .map(|index| vertex_of(vertices, index).position);
+    let (low, high) = (
+        [bounds.low.x, bounds.low.y, bounds.low.z],
+        [bounds.high.x, bounds.high.y, bounds.high.z],
+    );
+    let mut corners = [[0.0; 3]; 3];
+    for axis in 0..3 {
+        let c = positions.map(|position| i32::from(position[axis]));
+        if c.iter().all(|&value| value < low[axis]) || c.iter().all(|&value| high[axis] < value) {
+            return None;
+        }
+        for (corner, &value) in corners.iter_mut().zip(&c) {
+            corner[axis] = value as f32;
+        }
+    }
+    Some(corners.map(|[x, y, z]| Vec3 { x, y, z }))
+}
+
+/// H3 \[preferred\]. Where the segment crosses a triangle from its front:
+/// the point and the normal turned to the start (not normalised; scaled
+/// down by 1e-5 when a component beyond 100000 would make the products
+/// large).
+///
+/// No crossing when both ends lie on one side of the plane (zero counts for
+/// both sides), when the segment runs along the normal (`normal . delta` not
+/// below 0 after a two-sided triangle's normal was turned to the start), when
+/// the crossing is not strictly between the ends, or when its weights fall
+/// outside the triangle (the edges count).
+#[allow(clippy::manual_range_contains)] // the original's comparisons as written
+fn segment_crossing(
+    corners: &[Vec3; 3],
+    two_sided: bool,
+    from: &Vec3,
+    to: &Vec3,
+    delta: &Vec3,
+) -> Option<(Vec3, Vec3)> {
+    let mut edge_ab = Vec3::ZERO;
+    let mut edge_ac = Vec3::ZERO;
+    subtract(&mut edge_ab, &corners[1], &corners[0]);
+    subtract(&mut edge_ac, &corners[2], &corners[0]);
+    let mut normal = Vec3::ZERO;
+    cross(&mut normal, &edge_ab, &edge_ac);
+    if abs_f32(normal.x) > 100_000.0
+        || abs_f32(normal.y) > 100_000.0
+        || abs_f32(normal.z) > 100_000.0
+    {
+        normal.x *= 0.00001;
+        normal.y *= 0.00001;
+        normal.z *= 0.00001;
+    }
+    let mut start_side = Vec3::ZERO;
+    let mut end_side = Vec3::ZERO;
+    subtract(&mut start_side, from, &corners[0]);
+    subtract(&mut end_side, to, &corners[0]);
+    let start_distance = dot(&start_side, &normal);
+    let end_distance = dot(&end_side, &normal);
+    if start_distance >= 0.0 && end_distance >= 0.0 {
+        return None;
+    }
+    if start_distance <= 0.0 && end_distance <= 0.0 {
+        return None;
+    }
+    // A two-sided triangle seen from behind faces the start.
+    if two_sided && start_distance < 0.0 {
+        normal.x = -normal.x;
+        normal.y = -normal.y;
+        normal.z = -normal.z;
+    }
+    let plane_offset = -dot(&corners[0], &normal);
+    let along = dot(&normal, delta);
+    if along >= 0.0 {
+        return None;
+    }
+    let fraction = -(dot(&normal, from) + plane_offset) / along;
+    if fraction <= 0.0 || 1.0 <= fraction {
+        return None;
+    }
+    let mut point = Vec3::ZERO;
+    set(
+        &mut point,
+        from.x + delta.x * fraction,
+        from.y + delta.y * fraction,
+        from.z + delta.z * fraction,
+    );
+    let (u, v) = plane_weights(&point, &corners[0], &edge_ab, &edge_ac, &normal, false)?;
+    if u < 0.0 || 1.0 < u {
+        return None;
+    }
+    if v < 0.0 || 1.0 < v || 1.0 < u + v {
+        return None;
+    }
+    Some((point, normal))
+}
+
+/// H4 \[preferred\]. The two barycentric weights of a point of a triangle's
+/// plane, worked out in the plane without the normal's largest axis (x
+/// against y with a strict comparison, then z against the winner, strict;
+/// the other two axes follow in cyclic order): the weight of the first edge,
+/// then of the second. `None` when the determinant is 0 and `guard_zero` asks
+/// for the test; without it the division goes on (an infinity or a
+/// not-a-number, as the original's).
+pub(super) fn plane_weights(
+    point: &Vec3,
+    corner: &Vec3,
+    edge_ab: &Vec3,
+    edge_ac: &Vec3,
+    normal: &Vec3,
+    guard_zero: bool,
+) -> Option<(f32, f32)> {
+    let normal = axes(normal);
+    let mut dropped = if abs_f32(normal[0]) > abs_f32(normal[1]) {
+        0
+    } else {
+        1
+    };
+    if abs_f32(normal[2]) > abs_f32(normal[dropped]) {
+        dropped = 2;
+    }
+    let (point, corner, edge_ab, edge_ac) =
+        (axes(point), axes(corner), axes(edge_ab), axes(edge_ac));
+    let along = |axis: usize| [point[axis] - corner[axis], edge_ab[axis], edge_ac[axis]];
+    let first = along((dropped + 1) % 3);
+    let second = along((dropped + 2) % 3);
+    let determinant = first[1] * second[2] - second[1] * first[2];
+    if guard_zero && determinant == 0.0 {
+        return None;
+    }
+    let inverse = 1.0 / determinant;
+    let u = (first[0] * second[2] - second[0] * first[2]) * inverse;
+    let v = (first[1] * second[0] - second[1] * first[0]) * inverse;
+    Some((u, v))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::world::spatial::collision_list::CollisionList;
+    use crate::world::spatial::collision_list::test_support::{one_cell, triangle, v, vertex_list};
+
+    /// A triangle in the plane y = 0 whose normal points up: the corners
+    /// (0,0,0), (0,0,10) and (10,0,0).
+    fn floor() -> (CollisionList, VertexList) {
+        (
+            one_cell(vec![triangle([0, 1, 2], 0)]),
+            vertex_list(&[[0, 0, 0], [0, 0, 10], [10, 0, 0]], 1000),
+        )
+    }
+
+    fn query(
+        geometry: &(CollisionList, VertexList),
+        from: Vec3,
+        to: Vec3,
+        skip: u32,
+    ) -> (Option<TriangleHit>, Vec3, Vec3, LastHit) {
+        let (mut to, mut normal, mut last) = (to, Vec3::ZERO, LastHit::default());
+        let model = ModelGeometry {
+            list: &geometry.0,
+            vertices: &geometry.1,
+        };
+        let hit = segment_hit(
+            &mut last,
+            &model,
+            &from,
+            &mut to,
+            &mut normal,
+            SurfaceFlags(skip),
+        );
+        (hit, to, normal, last)
+    }
+
+    #[test]
+    fn a_segment_crossing_the_front_hits_and_ends_at_the_crossing() {
+        let (hit, to, normal, last) = query(&floor(), v(2.0, 5.0, 2.0), v(2.0, -5.0, 2.0), 0);
+        assert_eq!(hit.map(|h| h.index), Some(0));
+        assert_eq!(to, v(2.0, 0.0, 2.0));
+        assert_eq!(normal, v(0.0, 1.0, 0.0));
+        assert_eq!(last.vertices[2], v(10.0, 0.0, 0.0));
+    }
+
+    #[test]
+    fn a_segment_from_behind_misses_unless_the_triangle_is_two_sided() {
+        let from = v(2.0, -5.0, 2.0);
+        let to = v(2.0, 5.0, 2.0);
+        let (hit, end, normal, last) = query(&floor(), from, to, 0);
+        assert_eq!(
+            (hit, end, normal, last),
+            (None, to, Vec3::ZERO, LastHit::default())
+        );
+        let two_sided = (
+            one_cell(vec![triangle([0, 1, 2], SurfaceFlags::TWO_SIDED.0)]),
+            floor().1,
+        );
+        let (hit, end, normal, _) = query(&two_sided, from, to, 0);
+        assert!(hit.is_some());
+        assert_eq!(end, v(2.0, 0.0, 2.0));
+        assert_eq!(normal, v(0.0, -1.0, 0.0));
+    }
+
+    #[test]
+    fn an_end_on_the_plane_is_not_a_crossing() {
+        let (hit, ..) = query(&floor(), v(2.0, 5.0, 2.0), v(2.0, 0.0, 2.0), 0);
+        assert!(hit.is_none());
+    }
+
+    #[test]
+    fn the_edges_and_the_corners_of_the_triangle_count() {
+        for (x, z) in [(0.0, 0.0), (5.0, 5.0), (0.0, 10.0), (10.0, 0.0), (0.0, 4.0)] {
+            let (hit, ..) = query(&floor(), v(x, 5.0, z), v(x, -5.0, z), 0);
+            assert!(hit.is_some(), "({x}, {z})");
+        }
+        for (x, z) in [(5.1, 5.1), (-0.1, 4.0), (4.0, -0.1)] {
+            let (hit, ..) = query(&floor(), v(x, 5.0, z), v(x, -5.0, z), 0);
+            assert!(hit.is_none(), "({x}, {z})");
+        }
+    }
+
+    #[test]
+    fn the_nearest_triangle_wins_in_either_order() {
+        let vertices = vertex_list(
+            &[
+                [0, 0, 0],
+                [0, 0, 10],
+                [10, 0, 0],
+                [0, -3, 0],
+                [0, -3, 10],
+                [10, -3, 0],
+            ],
+            1000,
+        );
+        for order in [[0, 1], [1, 0]] {
+            let triangles = order
+                .map(|i| triangle([3 * i, 3 * i + 1, 3 * i + 2], 0))
+                .to_vec();
+            let (hit, to, ..) = query(
+                &(one_cell(triangles.clone()), vertices.clone()),
+                v(2.0, 4.0, 2.0),
+                v(2.0, -12.0, 2.0),
+                0,
+            );
+            // The far triangle first: the segment ends at y = -3, and the near
+            // triangle then crosses the shortened segment (about y = 0).
+            assert!(to.y.abs() < 1e-5, "order {order:?}: {to:?}");
+            assert_eq!(hit.unwrap().triangle.vertices[0], 0);
+        }
+    }
+
+    #[test]
+    fn a_skipped_flag_leaves_the_triangle_out() {
+        let geometry = (one_cell(vec![triangle([0, 1, 2], 0x20)]), floor().1);
+        let (from, to) = (v(2.0, 5.0, 2.0), v(2.0, -5.0, 2.0));
+        assert!(query(&geometry, from, to, 0x20).0.is_none());
+        assert!(query(&geometry, from, to, 0x10).0.is_some());
+    }
+
+    #[test]
+    fn a_segment_outside_the_extent_misses_the_whole_model() {
+        // A triangle around x = 100 to 110: the box of the segment at x = 101
+        // starts at 100, which the extent 100 excludes (strictly) and 101 does not.
+        let vertices = |extent| vertex_list(&[[100, 0, 0], [100, 0, 10], [110, 0, 0]], extent);
+        let (from, to) = (v(101.0, 5.0, 2.0), v(101.0, -5.0, 2.0));
+        let list = one_cell(vec![triangle([0, 1, 2], 0)]);
+        assert!(
+            query(&(list.clone(), vertices(100)), from, to, 0)
+                .0
+                .is_none()
+        );
+        assert!(query(&(list, vertices(101)), from, to, 0).0.is_some());
+        // The same at the negative end: the box ends at -100.
+        let vertices = |extent| vertex_list(&[[-110, 0, 0], [-110, 0, 10], [-90, 0, 0]], extent);
+        let (from, to) = (v(-101.0, 5.0, 2.0), v(-101.0, -5.0, 2.0));
+        let list = one_cell(vec![triangle([0, 1, 2], 0)]);
+        assert!(
+            query(&(list.clone(), vertices(100)), from, to, 0)
+                .0
+                .is_none()
+        );
+        assert!(query(&(list, vertices(101)), from, to, 0).0.is_some());
+    }
+
+    #[test]
+    fn a_miss_leaves_the_last_hit_alone() {
+        let (_, _, _, last) = query(&floor(), v(50.0, 5.0, 50.0), v(50.0, -5.0, 50.0), 0);
+        assert_eq!(last, LastHit::default());
+    }
+
+    #[test]
+    #[should_panic(expected = "floating-point exception")]
+    fn an_end_beyond_the_integers_stops_before_anything_is_written() {
+        let _ = query(&floor(), v(0.0, 3.0e9, 0.0), v(0.0, 0.0, 0.0), 0);
+    }
+
+    #[test]
+    #[should_panic(expected = "a triangle names a vertex beyond the vertex list")]
+    fn a_vertex_beyond_the_list_panics() {
+        let geometry = (one_cell(vec![triangle([0, 1, 9], 0)]), floor().1);
+        let _ = query(&geometry, v(2.0, 5.0, 2.0), v(2.0, -5.0, 2.0), 0);
+    }
+
+    #[test]
+    fn the_weights_of_a_point_in_the_plane() {
+        let (corner, ab, ac) = (v(0.0, 0.0, 0.0), v(0.0, 0.0, 8.0), v(8.0, 0.0, 0.0));
+        let up = v(0.0, 64.0, 0.0);
+        let weights = plane_weights(&v(2.0, 0.0, 4.0), &corner, &ab, &ac, &up, false);
+        assert_eq!(weights, Some((0.5, 0.25)));
+        // A flat triangle (a zero determinant): the guard passes it over.
+        let flat = v(0.0, 0.0, 0.0);
+        assert_eq!(
+            plane_weights(&v(1.0, 0.0, 1.0), &corner, &flat, &flat, &up, true),
+            None
+        );
+        let (u, v) = plane_weights(&v(1.0, 0.0, 1.0), &corner, &flat, &flat, &up, false).unwrap();
+        assert!(u.is_nan() && v.is_nan());
+    }
 
     #[test]
     fn the_box_is_one_unit_wider_than_the_cut_ends() {

@@ -1,0 +1,475 @@
+# Harness specification for the floor queries of bt_game_core::world::spatial
+# (plan g1/spatial_collision_list.md, rows C17 and C18; docs/VERIFICATION.md
+# section 4), step k1_world.
+#
+# core2/1E83B90.c (decomp dd255b2): func_800AD2C8 (gather_floor_triangles, F19)
+# and func_800AD894 (path_is_clear, F20). The callees run for real (R-7.4): the
+# cell query func_800AA7FC, the vertex array of a vertex list func_800B2190, and
+# the integer vector helpers of bt_core::math::vec3. The seen-triangle cache
+# D_80127990 and the cell scratch list D_801277A0 are not state here (the plan:
+# not observable); F19 writes the first and reads it back within the call.
+#
+# The collision list and the vertex lists are as in
+# spatial_collision_list_queries.toml: 3 x 3 x 3 cells and six triangles over
+# eight vertices, `VerticesLattice` with whole numbers within 3 (equal triangles,
+# triangles seen twice through two cells, edges that equal the segment).
+#
+# F19's output is a cursor (`FloorCursor`: a pointer to the array the triangles
+# are appended to, which the function moves on) and the array (`FloorOut`:
+# twelve triangles of nine halfwords). The limit is at most 12.
+
+
+module = "bt_game_core::world::spatial::floor_query"
+tu = "core2/1E83B90.c"
+# The functions read their inputs and write the output array and its cursor,
+# which the case holds: a snapshot (R-6.5), confirmed.
+verification = "snapshot"
+callees = "function"
+cases = 3000
+
+# ---- layouts ----
+
+[[layout]]
+name = "Collision"
+size = 0xcc
+fields = [
+  { offset = 0x00, type = "i16[3]", name = "lowest", range = [-1.0, 0.0], special = [0, -1] },
+  { offset = 0x06, type = "i16[3]", name = "highest", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x0C, type = "u16", name = "stride_y", range = [3.0, 3.0] },
+  { offset = 0x0E, type = "u16", name = "stride_z", range = [9.0, 9.0] },
+  { offset = 0x10, type = "u16", name = "cell_count", range = [27.0, 27.0] },
+  { offset = 0x12, type = "i16", name = "cell_edge", range = [0.0, 200.0], special = [0, 1, 7, 50, 100] },
+  { offset = 0x14, type = "u16", name = "triangle_count", range = [6.0, 6.0] },
+  { offset = 0x18, type = "u16", name = "cell0_first", range = [0.0, 4.0], special = [0, 1] },
+  { offset = 0x1a, type = "u16", name = "cell0_count", range = [0.0, 2.0], special = [0, 1] },
+  { offset = 0x1c, type = "u16", name = "cell1_first", range = [0.0, 4.0], special = [0, 1] },
+  { offset = 0x1e, type = "u16", name = "cell1_count", range = [0.0, 2.0], special = [0, 1] },
+  { offset = 0x20, type = "u16", name = "cell2_first", range = [0.0, 4.0], special = [0, 1] },
+  { offset = 0x22, type = "u16", name = "cell2_count", range = [0.0, 2.0], special = [0, 1] },
+  { offset = 0x24, type = "u16", name = "cell3_first", range = [0.0, 4.0], special = [0, 1] },
+  { offset = 0x26, type = "u16", name = "cell3_count", range = [0.0, 2.0], special = [0, 1] },
+  { offset = 0x28, type = "u16", name = "cell4_first", range = [0.0, 4.0], special = [0, 1] },
+  { offset = 0x2a, type = "u16", name = "cell4_count", range = [0.0, 2.0], special = [0, 1] },
+  { offset = 0x2c, type = "u16", name = "cell5_first", range = [0.0, 4.0], special = [0, 1] },
+  { offset = 0x2e, type = "u16", name = "cell5_count", range = [0.0, 2.0], special = [0, 1] },
+  { offset = 0x30, type = "u16", name = "cell6_first", range = [0.0, 4.0], special = [0, 1] },
+  { offset = 0x32, type = "u16", name = "cell6_count", range = [0.0, 2.0], special = [0, 1] },
+  { offset = 0x34, type = "u16", name = "cell7_first", range = [0.0, 4.0], special = [0, 1] },
+  { offset = 0x36, type = "u16", name = "cell7_count", range = [0.0, 2.0], special = [0, 1] },
+  { offset = 0x38, type = "u16", name = "cell8_first", range = [0.0, 4.0], special = [0, 1] },
+  { offset = 0x3a, type = "u16", name = "cell8_count", range = [0.0, 2.0], special = [0, 1] },
+  { offset = 0x3c, type = "u16", name = "cell9_first", range = [0.0, 4.0], special = [0, 1] },
+  { offset = 0x3e, type = "u16", name = "cell9_count", range = [0.0, 2.0], special = [0, 1] },
+  { offset = 0x40, type = "u16", name = "cell10_first", range = [0.0, 4.0], special = [0, 1] },
+  { offset = 0x42, type = "u16", name = "cell10_count", range = [0.0, 2.0], special = [0, 1] },
+  { offset = 0x44, type = "u16", name = "cell11_first", range = [0.0, 4.0], special = [0, 1] },
+  { offset = 0x46, type = "u16", name = "cell11_count", range = [0.0, 2.0], special = [0, 1] },
+  { offset = 0x48, type = "u16", name = "cell12_first", range = [0.0, 4.0], special = [0, 1] },
+  { offset = 0x4a, type = "u16", name = "cell12_count", range = [0.0, 2.0], special = [0, 1] },
+  { offset = 0x4c, type = "u16", name = "cell13_first", range = [0.0, 4.0], special = [0, 1] },
+  { offset = 0x4e, type = "u16", name = "cell13_count", range = [0.0, 2.0], special = [0, 1] },
+  { offset = 0x50, type = "u16", name = "cell14_first", range = [0.0, 4.0], special = [0, 1] },
+  { offset = 0x52, type = "u16", name = "cell14_count", range = [0.0, 2.0], special = [0, 1] },
+  { offset = 0x54, type = "u16", name = "cell15_first", range = [0.0, 4.0], special = [0, 1] },
+  { offset = 0x56, type = "u16", name = "cell15_count", range = [0.0, 2.0], special = [0, 1] },
+  { offset = 0x58, type = "u16", name = "cell16_first", range = [0.0, 4.0], special = [0, 1] },
+  { offset = 0x5a, type = "u16", name = "cell16_count", range = [0.0, 2.0], special = [0, 1] },
+  { offset = 0x5c, type = "u16", name = "cell17_first", range = [0.0, 4.0], special = [0, 1] },
+  { offset = 0x5e, type = "u16", name = "cell17_count", range = [0.0, 2.0], special = [0, 1] },
+  { offset = 0x60, type = "u16", name = "cell18_first", range = [0.0, 4.0], special = [0, 1] },
+  { offset = 0x62, type = "u16", name = "cell18_count", range = [0.0, 2.0], special = [0, 1] },
+  { offset = 0x64, type = "u16", name = "cell19_first", range = [0.0, 4.0], special = [0, 1] },
+  { offset = 0x66, type = "u16", name = "cell19_count", range = [0.0, 2.0], special = [0, 1] },
+  { offset = 0x68, type = "u16", name = "cell20_first", range = [0.0, 4.0], special = [0, 1] },
+  { offset = 0x6a, type = "u16", name = "cell20_count", range = [0.0, 2.0], special = [0, 1] },
+  { offset = 0x6c, type = "u16", name = "cell21_first", range = [0.0, 4.0], special = [0, 1] },
+  { offset = 0x6e, type = "u16", name = "cell21_count", range = [0.0, 2.0], special = [0, 1] },
+  { offset = 0x70, type = "u16", name = "cell22_first", range = [0.0, 4.0], special = [0, 1] },
+  { offset = 0x72, type = "u16", name = "cell22_count", range = [0.0, 2.0], special = [0, 1] },
+  { offset = 0x74, type = "u16", name = "cell23_first", range = [0.0, 4.0], special = [0, 1] },
+  { offset = 0x76, type = "u16", name = "cell23_count", range = [0.0, 2.0], special = [0, 1] },
+  { offset = 0x78, type = "u16", name = "cell24_first", range = [0.0, 4.0], special = [0, 1] },
+  { offset = 0x7a, type = "u16", name = "cell24_count", range = [0.0, 2.0], special = [0, 1] },
+  { offset = 0x7c, type = "u16", name = "cell25_first", range = [0.0, 4.0], special = [0, 1] },
+  { offset = 0x7e, type = "u16", name = "cell25_count", range = [0.0, 2.0], special = [0, 1] },
+  { offset = 0x80, type = "u16", name = "cell26_first", range = [0.0, 4.0], special = [0, 1] },
+  { offset = 0x82, type = "u16", name = "cell26_count", range = [0.0, 2.0], special = [0, 1] },
+  { offset = 0x84, type = "u16[3]", name = "tri0_vertex", range = [0.0, 7.0], special = [0, 1, 7] },
+  { offset = 0x8c, type = "u32", name = "tri0_flags", range = [0.0, 262143.0], special = [0, 0x10000, 0x20020, 0x20000, 0x20, 0x1F00, 0x10100, 0x3FFFF] },
+  { offset = 0x90, type = "u16[3]", name = "tri1_vertex", range = [0.0, 7.0], special = [0, 1, 7] },
+  { offset = 0x98, type = "u32", name = "tri1_flags", range = [0.0, 262143.0], special = [0, 0x10000, 0x20020, 0x20000, 0x20, 0x1F00, 0x10100, 0x3FFFF] },
+  { offset = 0x9c, type = "u16[3]", name = "tri2_vertex", range = [0.0, 7.0], special = [0, 1, 7] },
+  { offset = 0xa4, type = "u32", name = "tri2_flags", range = [0.0, 262143.0], special = [0, 0x10000, 0x20020, 0x20000, 0x20, 0x1F00, 0x10100, 0x3FFFF] },
+  { offset = 0xa8, type = "u16[3]", name = "tri3_vertex", range = [0.0, 7.0], special = [0, 1, 7] },
+  { offset = 0xb0, type = "u32", name = "tri3_flags", range = [0.0, 262143.0], special = [0, 0x10000, 0x20020, 0x20000, 0x20, 0x1F00, 0x10100, 0x3FFFF] },
+  { offset = 0xb4, type = "u16[3]", name = "tri4_vertex", range = [0.0, 7.0], special = [0, 1, 7] },
+  { offset = 0xbc, type = "u32", name = "tri4_flags", range = [0.0, 262143.0], special = [0, 0x10000, 0x20020, 0x20000, 0x20, 0x1F00, 0x10100, 0x3FFFF] },
+  { offset = 0xc0, type = "u16[3]", name = "tri5_vertex", range = [0.0, 7.0], special = [0, 1, 7] },
+  { offset = 0xc8, type = "u32", name = "tri5_flags", range = [0.0, 262143.0], special = [0, 0x10000, 0x20020, 0x20000, 0x20, 0x1F00, 0x10100, 0x3FFFF] },
+]
+
+[[layout]]
+name = "CollisionDry"
+size = 0xcc
+fields = [
+  { offset = 0x00, type = "i16[3]", name = "lowest", range = [-1.0, 0.0], special = [0, -1] },
+  { offset = 0x06, type = "i16[3]", name = "highest", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x0C, type = "u16", name = "stride_y", range = [3.0, 3.0] },
+  { offset = 0x0E, type = "u16", name = "stride_z", range = [9.0, 9.0] },
+  { offset = 0x10, type = "u16", name = "cell_count", range = [27.0, 27.0] },
+  { offset = 0x12, type = "i16", name = "cell_edge", range = [0.0, 200.0], special = [0, 1, 7, 50, 100] },
+  { offset = 0x14, type = "u16", name = "triangle_count", range = [6.0, 6.0] },
+  { offset = 0x18, type = "u16", name = "cell0_first", range = [0.0, 4.0], special = [0, 1] },
+  { offset = 0x1a, type = "u16", name = "cell0_count", range = [0.0, 2.0], special = [0, 1] },
+  { offset = 0x1c, type = "u16", name = "cell1_first", range = [0.0, 4.0], special = [0, 1] },
+  { offset = 0x1e, type = "u16", name = "cell1_count", range = [0.0, 2.0], special = [0, 1] },
+  { offset = 0x20, type = "u16", name = "cell2_first", range = [0.0, 4.0], special = [0, 1] },
+  { offset = 0x22, type = "u16", name = "cell2_count", range = [0.0, 2.0], special = [0, 1] },
+  { offset = 0x24, type = "u16", name = "cell3_first", range = [0.0, 4.0], special = [0, 1] },
+  { offset = 0x26, type = "u16", name = "cell3_count", range = [0.0, 2.0], special = [0, 1] },
+  { offset = 0x28, type = "u16", name = "cell4_first", range = [0.0, 4.0], special = [0, 1] },
+  { offset = 0x2a, type = "u16", name = "cell4_count", range = [0.0, 2.0], special = [0, 1] },
+  { offset = 0x2c, type = "u16", name = "cell5_first", range = [0.0, 4.0], special = [0, 1] },
+  { offset = 0x2e, type = "u16", name = "cell5_count", range = [0.0, 2.0], special = [0, 1] },
+  { offset = 0x30, type = "u16", name = "cell6_first", range = [0.0, 4.0], special = [0, 1] },
+  { offset = 0x32, type = "u16", name = "cell6_count", range = [0.0, 2.0], special = [0, 1] },
+  { offset = 0x34, type = "u16", name = "cell7_first", range = [0.0, 4.0], special = [0, 1] },
+  { offset = 0x36, type = "u16", name = "cell7_count", range = [0.0, 2.0], special = [0, 1] },
+  { offset = 0x38, type = "u16", name = "cell8_first", range = [0.0, 4.0], special = [0, 1] },
+  { offset = 0x3a, type = "u16", name = "cell8_count", range = [0.0, 2.0], special = [0, 1] },
+  { offset = 0x3c, type = "u16", name = "cell9_first", range = [0.0, 4.0], special = [0, 1] },
+  { offset = 0x3e, type = "u16", name = "cell9_count", range = [0.0, 2.0], special = [0, 1] },
+  { offset = 0x40, type = "u16", name = "cell10_first", range = [0.0, 4.0], special = [0, 1] },
+  { offset = 0x42, type = "u16", name = "cell10_count", range = [0.0, 2.0], special = [0, 1] },
+  { offset = 0x44, type = "u16", name = "cell11_first", range = [0.0, 4.0], special = [0, 1] },
+  { offset = 0x46, type = "u16", name = "cell11_count", range = [0.0, 2.0], special = [0, 1] },
+  { offset = 0x48, type = "u16", name = "cell12_first", range = [0.0, 4.0], special = [0, 1] },
+  { offset = 0x4a, type = "u16", name = "cell12_count", range = [0.0, 2.0], special = [0, 1] },
+  { offset = 0x4c, type = "u16", name = "cell13_first", range = [0.0, 4.0], special = [0, 1] },
+  { offset = 0x4e, type = "u16", name = "cell13_count", range = [0.0, 2.0], special = [0, 1] },
+  { offset = 0x50, type = "u16", name = "cell14_first", range = [0.0, 4.0], special = [0, 1] },
+  { offset = 0x52, type = "u16", name = "cell14_count", range = [0.0, 2.0], special = [0, 1] },
+  { offset = 0x54, type = "u16", name = "cell15_first", range = [0.0, 4.0], special = [0, 1] },
+  { offset = 0x56, type = "u16", name = "cell15_count", range = [0.0, 2.0], special = [0, 1] },
+  { offset = 0x58, type = "u16", name = "cell16_first", range = [0.0, 4.0], special = [0, 1] },
+  { offset = 0x5a, type = "u16", name = "cell16_count", range = [0.0, 2.0], special = [0, 1] },
+  { offset = 0x5c, type = "u16", name = "cell17_first", range = [0.0, 4.0], special = [0, 1] },
+  { offset = 0x5e, type = "u16", name = "cell17_count", range = [0.0, 2.0], special = [0, 1] },
+  { offset = 0x60, type = "u16", name = "cell18_first", range = [0.0, 4.0], special = [0, 1] },
+  { offset = 0x62, type = "u16", name = "cell18_count", range = [0.0, 2.0], special = [0, 1] },
+  { offset = 0x64, type = "u16", name = "cell19_first", range = [0.0, 4.0], special = [0, 1] },
+  { offset = 0x66, type = "u16", name = "cell19_count", range = [0.0, 2.0], special = [0, 1] },
+  { offset = 0x68, type = "u16", name = "cell20_first", range = [0.0, 4.0], special = [0, 1] },
+  { offset = 0x6a, type = "u16", name = "cell20_count", range = [0.0, 2.0], special = [0, 1] },
+  { offset = 0x6c, type = "u16", name = "cell21_first", range = [0.0, 4.0], special = [0, 1] },
+  { offset = 0x6e, type = "u16", name = "cell21_count", range = [0.0, 2.0], special = [0, 1] },
+  { offset = 0x70, type = "u16", name = "cell22_first", range = [0.0, 4.0], special = [0, 1] },
+  { offset = 0x72, type = "u16", name = "cell22_count", range = [0.0, 2.0], special = [0, 1] },
+  { offset = 0x74, type = "u16", name = "cell23_first", range = [0.0, 4.0], special = [0, 1] },
+  { offset = 0x76, type = "u16", name = "cell23_count", range = [0.0, 2.0], special = [0, 1] },
+  { offset = 0x78, type = "u16", name = "cell24_first", range = [0.0, 4.0], special = [0, 1] },
+  { offset = 0x7a, type = "u16", name = "cell24_count", range = [0.0, 2.0], special = [0, 1] },
+  { offset = 0x7c, type = "u16", name = "cell25_first", range = [0.0, 4.0], special = [0, 1] },
+  { offset = 0x7e, type = "u16", name = "cell25_count", range = [0.0, 2.0], special = [0, 1] },
+  { offset = 0x80, type = "u16", name = "cell26_first", range = [0.0, 4.0], special = [0, 1] },
+  { offset = 0x82, type = "u16", name = "cell26_count", range = [0.0, 2.0], special = [0, 1] },
+  { offset = 0x84, type = "u16[3]", name = "tri0_vertex", range = [0.0, 7.0], special = [0, 1, 7] },
+  { offset = 0x8c, type = "u32", name = "tri0_flags", range = [0.0, 0.0], special = [0, 0x10000] },
+  { offset = 0x90, type = "u16[3]", name = "tri1_vertex", range = [0.0, 7.0], special = [0, 1, 7] },
+  { offset = 0x98, type = "u32", name = "tri1_flags", range = [0.0, 0.0], special = [0, 0x10000] },
+  { offset = 0x9c, type = "u16[3]", name = "tri2_vertex", range = [0.0, 7.0], special = [0, 1, 7] },
+  { offset = 0xa4, type = "u32", name = "tri2_flags", range = [0.0, 0.0], special = [0, 0x10000] },
+  { offset = 0xa8, type = "u16[3]", name = "tri3_vertex", range = [0.0, 7.0], special = [0, 1, 7] },
+  { offset = 0xb0, type = "u32", name = "tri3_flags", range = [0.0, 0.0], special = [0, 0x10000] },
+  { offset = 0xb4, type = "u16[3]", name = "tri4_vertex", range = [0.0, 7.0], special = [0, 1, 7] },
+  { offset = 0xbc, type = "u32", name = "tri4_flags", range = [0.0, 0.0], special = [0, 0x10000] },
+  { offset = 0xc0, type = "u16[3]", name = "tri5_vertex", range = [0.0, 7.0], special = [0, 1, 7] },
+  { offset = 0xc8, type = "u32", name = "tri5_flags", range = [0.0, 0.0], special = [0, 0x10000] },
+]
+
+[[layout]]
+name = "Vertices"
+size = 0x98
+fields = [
+  { offset = 0x14, type = "u16", name = "extent", range = [2000.0, 2000.0], special = [2000] },
+  { offset = 0x16, type = "u16", name = "count_word", range = [16.0, 16.0] },
+  { offset = 0x18, type = "i16[3]", name = "position0", range = [-100.0, 100.0], special = [0, 1, -1, 100, -100] },
+  { offset = 0x24, type = "u8[4]", name = "colour0", range = [0.0, 255.0], special = [0, 255] },
+  { offset = 0x28, type = "i16[3]", name = "position1", range = [-100.0, 100.0], special = [0, 1, -1, 100, -100] },
+  { offset = 0x34, type = "u8[4]", name = "colour1", range = [0.0, 255.0], special = [0, 255] },
+  { offset = 0x38, type = "i16[3]", name = "position2", range = [-100.0, 100.0], special = [0, 1, -1, 100, -100] },
+  { offset = 0x44, type = "u8[4]", name = "colour2", range = [0.0, 255.0], special = [0, 255] },
+  { offset = 0x48, type = "i16[3]", name = "position3", range = [-100.0, 100.0], special = [0, 1, -1, 100, -100] },
+  { offset = 0x54, type = "u8[4]", name = "colour3", range = [0.0, 255.0], special = [0, 255] },
+  { offset = 0x58, type = "i16[3]", name = "position4", range = [-100.0, 100.0], special = [0, 1, -1, 100, -100] },
+  { offset = 0x64, type = "u8[4]", name = "colour4", range = [0.0, 255.0], special = [0, 255] },
+  { offset = 0x68, type = "i16[3]", name = "position5", range = [-100.0, 100.0], special = [0, 1, -1, 100, -100] },
+  { offset = 0x74, type = "u8[4]", name = "colour5", range = [0.0, 255.0], special = [0, 255] },
+  { offset = 0x78, type = "i16[3]", name = "position6", range = [-100.0, 100.0], special = [0, 1, -1, 100, -100] },
+  { offset = 0x84, type = "u8[4]", name = "colour6", range = [0.0, 255.0], special = [0, 255] },
+  { offset = 0x88, type = "i16[3]", name = "position7", range = [-100.0, 100.0], special = [0, 1, -1, 100, -100] },
+  { offset = 0x94, type = "u8[4]", name = "colour7", range = [0.0, 255.0], special = [0, 255] },
+]
+
+# Vertices of small whole numbers: equal triangles, steep and flat ones, edges equal to the segment.
+[[layout]]
+name = "VerticesLattice"
+size = 0x98
+fields = [
+  { offset = 0x14, type = "u16", name = "extent", range = [2000.0, 2000.0], special = [2000] },
+  { offset = 0x16, type = "u16", name = "count_word", range = [16.0, 16.0] },
+  { offset = 0x18, type = "i16[3]", name = "position0", range = [-3.0, 3.0], special = [0, 1, -1, 3, -3] },
+  { offset = 0x24, type = "u8[4]", name = "colour0", range = [0.0, 255.0], special = [0, 255] },
+  { offset = 0x28, type = "i16[3]", name = "position1", range = [-3.0, 3.0], special = [0, 1, -1, 3, -3] },
+  { offset = 0x34, type = "u8[4]", name = "colour1", range = [0.0, 255.0], special = [0, 255] },
+  { offset = 0x38, type = "i16[3]", name = "position2", range = [-3.0, 3.0], special = [0, 1, -1, 3, -3] },
+  { offset = 0x44, type = "u8[4]", name = "colour2", range = [0.0, 255.0], special = [0, 255] },
+  { offset = 0x48, type = "i16[3]", name = "position3", range = [-3.0, 3.0], special = [0, 1, -1, 3, -3] },
+  { offset = 0x54, type = "u8[4]", name = "colour3", range = [0.0, 255.0], special = [0, 255] },
+  { offset = 0x58, type = "i16[3]", name = "position4", range = [-3.0, 3.0], special = [0, 1, -1, 3, -3] },
+  { offset = 0x64, type = "u8[4]", name = "colour4", range = [0.0, 255.0], special = [0, 255] },
+  { offset = 0x68, type = "i16[3]", name = "position5", range = [-3.0, 3.0], special = [0, 1, -1, 3, -3] },
+  { offset = 0x74, type = "u8[4]", name = "colour5", range = [0.0, 255.0], special = [0, 255] },
+  { offset = 0x78, type = "i16[3]", name = "position6", range = [-3.0, 3.0], special = [0, 1, -1, 3, -3] },
+  { offset = 0x84, type = "u8[4]", name = "colour6", range = [0.0, 255.0], special = [0, 255] },
+  { offset = 0x88, type = "i16[3]", name = "position7", range = [-3.0, 3.0], special = [0, 1, -1, 3, -3] },
+  { offset = 0x94, type = "u8[4]", name = "colour7", range = [0.0, 255.0], special = [0, 255] },
+]
+
+# Vertices of -1, 0 and 1: many triangles share corners or are degenerate.
+[[layout]]
+name = "VerticesTiny"
+size = 0x98
+fields = [
+  { offset = 0x14, type = "u16", name = "extent", range = [2000.0, 2000.0], special = [2000] },
+  { offset = 0x16, type = "u16", name = "count_word", range = [16.0, 16.0] },
+  { offset = 0x18, type = "i16[3]", name = "position0", range = [-1.0, 1.0], special = [0, 1, -1, 1, -1] },
+  { offset = 0x24, type = "u8[4]", name = "colour0", range = [0.0, 255.0], special = [0, 255] },
+  { offset = 0x28, type = "i16[3]", name = "position1", range = [-1.0, 1.0], special = [0, 1, -1, 1, -1] },
+  { offset = 0x34, type = "u8[4]", name = "colour1", range = [0.0, 255.0], special = [0, 255] },
+  { offset = 0x38, type = "i16[3]", name = "position2", range = [-1.0, 1.0], special = [0, 1, -1, 1, -1] },
+  { offset = 0x44, type = "u8[4]", name = "colour2", range = [0.0, 255.0], special = [0, 255] },
+  { offset = 0x48, type = "i16[3]", name = "position3", range = [-1.0, 1.0], special = [0, 1, -1, 1, -1] },
+  { offset = 0x54, type = "u8[4]", name = "colour3", range = [0.0, 255.0], special = [0, 255] },
+  { offset = 0x58, type = "i16[3]", name = "position4", range = [-1.0, 1.0], special = [0, 1, -1, 1, -1] },
+  { offset = 0x64, type = "u8[4]", name = "colour4", range = [0.0, 255.0], special = [0, 255] },
+  { offset = 0x68, type = "i16[3]", name = "position5", range = [-1.0, 1.0], special = [0, 1, -1, 1, -1] },
+  { offset = 0x74, type = "u8[4]", name = "colour5", range = [0.0, 255.0], special = [0, 255] },
+  { offset = 0x78, type = "i16[3]", name = "position6", range = [-1.0, 1.0], special = [0, 1, -1, 1, -1] },
+  { offset = 0x84, type = "u8[4]", name = "colour6", range = [0.0, 255.0], special = [0, 255] },
+  { offset = 0x88, type = "i16[3]", name = "position7", range = [-1.0, 1.0], special = [0, 1, -1, 1, -1] },
+  { offset = 0x94, type = "u8[4]", name = "colour7", range = [0.0, 255.0], special = [0, 255] },
+]
+
+# F19's output: the cursor the function moves on, and the array behind it.
+[[layout]]
+name = "FloorCursor"
+size = 4
+fields = [
+  { offset = 0x0, type = "ptr", name = "cursor", points_to = "FloorOut" },
+]
+
+[[layout]]
+name = "FloorOut"
+size = 216
+fields = []
+
+
+# F19. The up-facing triangles of a segment's box.
+[[function]]
+original = "func_800AD2C8"
+rust = "gather_floor_triangles"
+returns = "i32"
+allow = ["func_800AA7FC", "func_800B2190", "func_800EE8CC", "func_800EFB58", "func_800EE9EC", "func_800EF2A0", "func_800EED58", "func_800EEAA4", "mlAbsF", "sqrtf"]
+b10 = "the differences of the segment's ends and the origin, and the unit normal's y, near the smallest normal float are subnormal or flushed (B-10, docs/DEVIATIONS.md section 5): the console flushes them to zero, the host keeps them. The callers pass world coordinates."
+inputs = [
+  { name = "collision", type = "Collision*" },
+  { name = "vertices", type = "Vertices*" },
+  { name = "from", type = "f32[3]", range = [-130.0, 130.0], special = [0.0, -0.0, 1.0, -1.0, 50.0, -50.0, 100.0, -100.0] },
+  { name = "to", type = "f32[3]", range = [-130.0, 130.0], special = [0.0, -0.0, 1.0, -1.0, 50.0, -50.0, 100.0, -100.0] },
+  { name = "origin", type = "f32[3]", range = [-20.0, 20.0], special = [0.0, 10.5, -10.5, 1.0, -1.0] },
+  { name = "out", type = "FloorCursor*" },
+  { name = "limit", type = "i32", range = [0.0, 12.0], special = [0, 1, 2, 3, 12, -1] },
+  { name = "min_normal_y", type = "f32", range = [0.0, 1.0], special = [0.0, 0.5, 1.0, 0.7071, 0.99] },
+]
+notes = "The segment's box meets triangles within 100; the origin moves the box and the output. The result is the number appended; the triangles go to the array behind the cursor and the cursor moves past them."
+
+
+# F19 on the lattice.
+[[function]]
+original = "func_800AD2C8"
+rust = "gather_floor_triangles"
+returns = "i32"
+allow = ["func_800AA7FC", "func_800B2190", "func_800EE8CC", "func_800EFB58", "func_800EE9EC", "func_800EF2A0", "func_800EED58", "func_800EEAA4", "mlAbsF", "sqrtf"]
+b10 = "the differences of the segment's ends and the origin, and the unit normal's y, near the smallest normal float are subnormal or flushed (B-10, docs/DEVIATIONS.md section 5): the console flushes them to zero, the host keeps them. The callers pass world coordinates."
+inputs = [
+  { name = "collision", type = "Collision*" },
+  { name = "vertices", type = "VerticesLattice*" },
+  { name = "from", type = "f32[3]", range = [-4.0, 4.0], special = [0.0, 1.0, -1.0, 2.0, -2.0, 3.0, -3.0, 0.5, -0.5] },
+  { name = "to", type = "f32[3]", range = [-4.0, 4.0], special = [0.0, 1.0, -1.0, 2.0, -2.0, 3.0, -3.0, 0.5, -0.5] },
+  { name = "origin", type = "f32[3]", range = [-2.0, 2.0], special = [0.0, 1.0, -1.0, 0.5, 2.0] },
+  { name = "out", type = "FloorCursor*" },
+  { name = "limit", type = "i32", range = [0.0, 12.0], special = [0, 1, 2, 3, 12, -1] },
+  { name = "min_normal_y", type = "f32", range = [0.0, 1.0], special = [0.0, 0.5, 1.0, 0.7071, 0.99] },
+]
+notes = "Triangles shared by several cells come once (the seen cache), equal triangles come once, flat and steep triangles against the limit on the unit normal, a normal with y at 0 (passed over), flags with a water bit (left out). The result is the number appended; the triangles go to the array behind the cursor and the cursor moves past them."
+
+
+# F19 on the smallest lattice.
+[[function]]
+original = "func_800AD2C8"
+rust = "gather_floor_triangles"
+returns = "i32"
+allow = ["func_800AA7FC", "func_800B2190", "func_800EE8CC", "func_800EFB58", "func_800EE9EC", "func_800EF2A0", "func_800EED58", "func_800EEAA4", "mlAbsF", "sqrtf"]
+b10 = "the differences of the segment's ends and the origin, and the unit normal's y, near the smallest normal float are subnormal or flushed (B-10, docs/DEVIATIONS.md section 5): the console flushes them to zero, the host keeps them. The callers pass world coordinates."
+inputs = [
+  { name = "collision", type = "Collision*" },
+  { name = "vertices", type = "VerticesTiny*" },
+  { name = "from", type = "f32[3]", range = [-2.0, 2.0], special = [0.0, 1.0, -1.0, 0.5, -0.5] },
+  { name = "to", type = "f32[3]", range = [-2.0, 2.0], special = [0.0, 1.0, -1.0, 0.5, -0.5] },
+  { name = "origin", type = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0, -1.0] },
+  { name = "out", type = "FloorCursor*" },
+  { name = "limit", type = "i32", range = [0.0, 12.0], special = [0, 1, 2, 3, 12, -1] },
+  { name = "min_normal_y", type = "f32", range = [0.0, 1.0], special = [0.0, 0.5, 1.0, 0.7071, 0.99] },
+]
+notes = "Vertices of -1, 0 and 1: most triangles are equal or degenerate. The result is the number appended; the triangles go to the array behind the cursor and the cursor moves past them."
+
+
+# F19 with lists without water flags and a small limit: more qualifying triangles
+# than the limit, so the limit decides.
+[[function]]
+original = "func_800AD2C8"
+rust = "gather_floor_triangles"
+returns = "i32"
+allow = ["func_800AA7FC", "func_800B2190", "func_800EE8CC", "func_800EFB58", "func_800EE9EC", "func_800EF2A0", "func_800EED58", "func_800EEAA4", "mlAbsF", "sqrtf"]
+b10 = "as the first entry of this function"
+inputs = [
+  { name = "collision", type = "CollisionDry*" },
+  { name = "vertices", type = "VerticesTiny*" },
+  { name = "from", type = "f32[3]", range = [-2.0, 0.0], special = [-1.0, 0.0, -2.0] },
+  { name = "to", type = "f32[3]", range = [0.0, 2.0], special = [0.0, 1.0, 2.0] },
+  { name = "origin", type = "f32[3]", range = [0.0, 0.0] },
+  { name = "out", type = "FloorCursor*" },
+  { name = "limit", type = "i32", range = [1.0, 3.0], special = [1, 2, 3] },
+  { name = "min_normal_y", type = "f32", range = [0.0, 1.0], special = [0.0] },
+]
+notes = "Dry lists (the flags are 0 or two-sided), the segment's ends ordered (start below end on every axis, so its box is not empty) and a limit of 1 to 3: the walk stops at the limit inside a cell and then at the head of the next cell's first triangle."
+
+
+# F19: the corner plus the origin is stored as a halfword. The segment and the
+# origin are near 32760, so the sums leave the halfword's range and keep their
+# low 16 bits.
+[[function]]
+original = "func_800AD2C8"
+rust = "gather_floor_triangles"
+returns = "i32"
+allow = ["func_800AA7FC", "func_800B2190", "func_800EE8CC", "func_800EFB58", "func_800EE9EC", "func_800EF2A0", "func_800EED58", "func_800EEAA4", "mlAbsF", "sqrtf"]
+b10 = "as the first entry of this function"
+inputs = [
+  { name = "collision", type = "Collision*" },
+  { name = "vertices", type = "VerticesLattice*" },
+  { name = "from", type = "f32[3]", range = [-4.0, 4.0], special = [32760.0, 32762.0, 32764.0, 65536.0, 65538.0, -32760.0, -32762.0, 0.0] },
+  { name = "to", type = "f32[3]", range = [-4.0, 4.0], special = [32760.0, 32762.0, 32764.0, 65536.0, 65538.0, -32760.0, -32762.0, 0.0] },
+  { name = "origin", type = "f32[3]", range = [-4.0, 4.0], special = [32760.0, 32761.0, 65536.0, -32760.0, -32761.0, 0.0] },
+  { name = "out", type = "FloorCursor*" },
+  { name = "limit", type = "i32", range = [0.0, 12.0], special = [3, 12] },
+  { name = "min_normal_y", type = "f32", range = [0.0, 1.0], special = [0.0] },
+]
+notes = "The origin's whole part is added to the corners (32-bit sum, the low 16 bits stored)."
+
+# F19 stopping: a coordinate or the origin beyond the 32-bit integers.
+[[function]]
+original = "func_800AD2C8"
+rust = "gather_floor_triangles"
+returns = "i32"
+traps = "float_to_int"
+allow = ["func_800AA7FC", "func_800B2190", "func_800EE8CC", "func_800EFB58", "func_800EE9EC", "func_800EF2A0", "func_800EED58", "func_800EEAA4", "mlAbsF", "sqrtf"]
+b10 = "as the first entry of this function"
+inputs = [
+  { name = "collision", type = "Collision*" },
+  { name = "vertices", type = "Vertices*" },
+  { name = "from", type = "f32[3]", range = [-4.0e9, 4.0e9], special = [0.0, 2147483520.0, -2147483648.0, 2147483648.0, 3.0e9, 50.0] },
+  { name = "to", type = "f32[3]", range = [-4.0e9, 4.0e9], special = [0.0, 2147483520.0, -2147483648.0, 2147483648.0, 3.0e9, 50.0] },
+  { name = "origin", type = "f32[3]", range = [-4.0e9, 4.0e9], special = [0.0, 2147483648.0, 3.0e9, 50.0] },
+  { name = "out", type = "FloorCursor*" },
+  { name = "limit", type = "i32", range = [0.0, 12.0], special = [3, 12] },
+  { name = "min_normal_y", type = "f32", range = [0.0, 1.0], special = [0.0] },
+]
+notes = "Stopping inputs (INTERFACE O9): the three truncations of the box and of the origin, before anything is written (the cursor and the array stay)."
+
+
+# F20. Whether the path is clear.
+[[function]]
+original = "func_800AD894"
+rust = "path_is_clear"
+returns = "i32"
+allow = ["func_800AA7FC", "func_800B2190", "func_800EE8CC", "func_800EFB58", "func_800EE9EC", "func_800EF2A0", "func_800EED58", "func_800EEAA4", "mlAbsF", "sqrtf"]
+b10 = "the differences of the segment's ends and the origin, and the unit normal's products, near the smallest normal float are subnormal or flushed (B-10, docs/DEVIATIONS.md section 5): the console flushes them to zero, the host keeps them. The callers pass world coordinates."
+inputs = [
+  { name = "collision", type = "Collision*" },
+  { name = "vertices", type = "Vertices*" },
+  { name = "from", type = "f32[3]", range = [-130.0, 130.0], special = [0.0, -0.0, 1.0, -1.0, 50.0, -50.0, 100.0, -100.0] },
+  { name = "to", type = "f32[3]", range = [-130.0, 130.0], special = [0.0, -0.0, 1.0, -1.0, 50.0, -50.0, 100.0, -100.0] },
+  { name = "direction", type = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0, -1.0] },
+  { name = "origin", type = "f32[3]", range = [-20.0, 20.0], special = [0.0, 10.5, -10.5, 1.0, -1.0] },
+  { name = "normal_y_limit", type = "f32", range = [-1.0, 1.0], special = [0.0, 0.5, 1.0, -1.0, 0.7071] },
+]
+notes = "The segment's box meets triangles; a triangle's edge equal to the segment reversed blocks the path (rare with these vertices). The result is 0 when an edge blocks the path and 1 otherwise."
+
+
+# F20 on the lattice.
+[[function]]
+original = "func_800AD894"
+rust = "path_is_clear"
+returns = "i32"
+allow = ["func_800AA7FC", "func_800B2190", "func_800EE8CC", "func_800EFB58", "func_800EE9EC", "func_800EF2A0", "func_800EED58", "func_800EEAA4", "mlAbsF", "sqrtf"]
+b10 = "the differences of the segment's ends and the origin, and the unit normal's products, near the smallest normal float are subnormal or flushed (B-10, docs/DEVIATIONS.md section 5): the console flushes them to zero, the host keeps them. The callers pass world coordinates."
+inputs = [
+  { name = "collision", type = "Collision*" },
+  { name = "vertices", type = "VerticesLattice*" },
+  { name = "from", type = "f32[3]", range = [-4.0, 4.0], special = [0.0, 1.0, -1.0, 2.0, -2.0, 3.0, -3.0, 0.5, -0.5] },
+  { name = "to", type = "f32[3]", range = [-4.0, 4.0], special = [0.0, 1.0, -1.0, 2.0, -2.0, 3.0, -3.0, 0.5, -0.5] },
+  { name = "direction", type = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0, -1.0] },
+  { name = "origin", type = "f32[3]", range = [-2.0, 2.0], special = [0.0, 1.0, -1.0, 0.5] },
+  { name = "normal_y_limit", type = "f32", range = [-1.0, 1.0], special = [0.0, 0.5, 1.0, -1.0, 0.7071] },
+]
+notes = "An edge that equals the segment reversed, on each of the three edges; a triangle that counts and one that does not (steepness against the limit, facing along the direction). The result is 0 when an edge blocks the path and 1 otherwise."
+
+
+# F20 on the smallest lattice.
+[[function]]
+original = "func_800AD894"
+rust = "path_is_clear"
+returns = "i32"
+allow = ["func_800AA7FC", "func_800B2190", "func_800EE8CC", "func_800EFB58", "func_800EE9EC", "func_800EF2A0", "func_800EED58", "func_800EEAA4", "mlAbsF", "sqrtf"]
+b10 = "the differences of the segment's ends and the origin, and the unit normal's products, near the smallest normal float are subnormal or flushed (B-10, docs/DEVIATIONS.md section 5): the console flushes them to zero, the host keeps them. The callers pass world coordinates."
+inputs = [
+  { name = "collision", type = "Collision*" },
+  { name = "vertices", type = "VerticesTiny*" },
+  { name = "from", type = "f32[3]", range = [-2.0, 2.0], special = [0.0, 1.0, -1.0, 0.5, -0.5] },
+  { name = "to", type = "f32[3]", range = [-2.0, 2.0], special = [0.0, 1.0, -1.0, 0.5, -0.5] },
+  { name = "direction", type = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0, -1.0] },
+  { name = "origin", type = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0, -1.0] },
+  { name = "normal_y_limit", type = "f32", range = [-1.0, 1.0], special = [0.0, 0.5, 1.0, -1.0, 0.7071] },
+]
+notes = "Vertices of -1, 0 and 1: edges equal to the segment reversed are common. The result is 0 when an edge blocks the path and 1 otherwise."
+
+
+# F20 stopping: a coordinate or the origin beyond the 32-bit integers.
+[[function]]
+original = "func_800AD894"
+rust = "path_is_clear"
+returns = "i32"
+traps = "float_to_int"
+allow = ["func_800AA7FC", "func_800B2190", "func_800EE8CC", "func_800EFB58", "func_800EE9EC", "func_800EF2A0", "func_800EED58", "func_800EEAA4", "mlAbsF", "sqrtf"]
+b10 = "as the first entry of this function"
+inputs = [
+  { name = "collision", type = "Collision*" },
+  { name = "vertices", type = "Vertices*" },
+  { name = "from", type = "f32[3]", range = [-4.0e9, 4.0e9], special = [0.0, 2147483520.0, -2147483648.0, 2147483648.0, 3.0e9, 50.0] },
+  { name = "to", type = "f32[3]", range = [-4.0e9, 4.0e9], special = [0.0, 2147483520.0, -2147483648.0, 2147483648.0, 3.0e9, 50.0] },
+  { name = "direction", type = "f32[3]", range = [-1.0, 1.0] },
+  { name = "origin", type = "f32[3]", range = [-4.0e9, 4.0e9], special = [0.0, 2147483648.0, 3.0e9, 50.0] },
+  { name = "normal_y_limit", type = "f32", range = [-1.0, 1.0], special = [0.0] },
+]
+notes = "Stopping inputs (INTERFACE O9): the truncation of the segment's ends relative to the origin."

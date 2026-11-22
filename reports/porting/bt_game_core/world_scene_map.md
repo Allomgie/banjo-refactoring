@@ -29,3 +29,51 @@ Specials: the two model ids and the sections byte 0, 1, 255 (and 0x100 for ids);
 - Glitch candidates: none. Deferred entries closed: none. Changes to code on main: `MapSections` as above.
 
 Runs: 1 oracle run until green.
+
+## Step k1_world (wave 4b): `func_800BE7F8`, `func_800BE9E4`, `func_800BEA24` not ported
+
+The step's three functions of this plan (F3 `draw_map_layer`, F5 `draw_opaque_map`, F6
+`draw_translucent_map`, with the helpers H1 and H2) are **not ported**: the plan's C1 sets the
+draw settings of a layer through methods of `ModelRenderWorld` that are not on main, and the
+three functions are one chain (F5 and F6 call F3). By the brief ("if a function needs a
+declaration K0-D did not make, stop at that function, finish the others and report exactly
+what is missing") nothing was written for them; the unit's other seven functions are in
+`world_spatial_collision_list.md`. A `[[deferred]]` entry (fragment `deferred.toml`) and the
+mapping note (fragment `mapping.toml`) record it. No spec entry, no adapter arm, no unit test
+and no mutant was written for the three functions.
+
+### What is missing on main, exactly
+
+Stage F's `ModelRenderWorld` (`crates/bt-game-core/src/actors/framework/world.rs`; the brief
+forbids touching that file) lacks six methods, which the plan declares in its stand-ins
+(`workers/p4b/g1/src/standins.rs`, section `ModelRenderWorld`, marked NEW) and C1/F3/H1/H2 call:
+
+| Method (the plan's signature) | Original |
+|---|---|
+| `fn set_zone_state(&mut self, zones: Option<ZoneSetRef>)` | `func_800DF83C` |
+| `fn set_env_colour(&mut self, red: u8, green: u8, blue: u8, alpha: i32)` | `func_800DF5D8` |
+| `fn set_texture_block(&mut self, textures: Option<TextureBlockRef>)` | `func_800DF7DC` |
+| `fn select_geometry_table(&mut self, table: GeometryTable)` | `func_800DF4B0` (`GeometryTable` is `bt_render::model::settings::GeometryTable`) |
+| `fn set_mesh_group_vertices(&mut self, groups: MeshGroupsRef, vertices: Option<VertexBufferRef>)` | `_glid_entrypoint_5` (H2, the flip) |
+| `fn set_mesh_group_other_vertices(&mut self, groups: MeshGroupsRef, vertices: Option<VertexBufferRef>)` | `_glid_entrypoint_6` (H2, the flip) |
+
+and one signature that differs: main's `ModelRenderWorld::draw_model` takes `position: &Vec3,
+rotation: &Vec3`, where the map's layers pass NULL for both (**Q-4b1-19**, open in the plan:
+recommended `Option<&Vec3>` for both). With references the port would pass zero vectors and the
+stub log (a pointer where the original passes NULL) would differ; the decision is the
+coordinator's (it changes 4a's `model_draw`). Everything else the three functions call is on main
+(`set_point_buffer`, `set_render_mode`, `set_anim_texture_slot`, `set_vertex_block`,
+`set_draw_distance`, `set_frustum_test`, `SceneWorld::apply_vertex_effects`,
+`prepare_sections_for_draw`/`draw_*_sections`, `ManagerWorld::update_enabled`, `apply_part_selectors`);
+the `MapDraw` bound (`SceneState + SceneWorld + ModelRenderWorld + ManagerWorld`), H1
+(`set_up_layer_draw`) and H2 (`flip_layer_vertices`) are the plan's own items in
+`world/scene/map_layers.rs` and need no declaration of the coordinator. With the seven methods
+and the decision on main a follow-up porter writes the three functions from the plan's C1 (order of
+the up-calls, the two literals of `set_render_mode`, `vertex_set ^ 1`, the
+`update_enabled` test only for a layer with a second set) and the spec rows of its section 9.
+
+### Deviations from the plan
+
+None (nothing was written). C lookups: none. Glitch candidates and narrowed domains: none.
+Changes to code on main: none. Deferred entries closed: none; one added (`func_800BE7F8`,
+`func_800BE9E4`, `func_800BEA24`).

@@ -130,3 +130,13 @@ waits_for_step = []
 where = "core2/1ED3900.c func_800FA874 (slot_settled_in), a later part of the plan g4/ui.md; it is no method of UiWorld"
 wave = 4
 reason = "func_800D23E8 asks whether the item's slot has settled in with func_800FA874, which is in the next part of this plan and has no service method."
+
+[[deferred]]
+module = "bt_game::world::scene"
+tu = "core2/1E97EF0.c"
+functions = ["func_800BE7F8", "func_800BE9E4", "func_800BEA24"]
+waits_for = []
+waits_for_step = ["six methods of stage F's ModelRenderWorld that K0-D did not declare (set_zone_state, set_env_colour, set_texture_block, select_geometry_table, set_mesh_group_vertices, set_mesh_group_other_vertices) and the decision Q-4b1-19 (draw_model's position and rotation optional, as the plan recommends)"]
+where = "crates/bt-game-core/src/actors/framework/world.rs (ModelRenderWorld, stage F's file: the coordinator adds the methods on main); plan g1/scene_map.md F3, H1, H2, F5, F6 and workers/p4b/g1/src/standins.rs for the declarations"
+wave = 4
+reason = "func_800BE7F8 (draw_map_layer) sets the draw settings of a layer through six ModelRenderWorld methods that do not exist on main and calls draw_model with NULL for the position and the rotation, which main's draw_model (references) cannot express; func_800BE9E4 and func_800BEA24 (draw_opaque_map, draw_translucent_map) call it. Nothing else is missing: the plan's bodies, the MapDraw bound and the helpers H1 and H2 are written from the plan."

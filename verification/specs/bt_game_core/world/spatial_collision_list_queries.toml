@@ -1,0 +1,409 @@
+# Harness specification for the segment query and the sphere query of
+# bt_game_core::world::spatial (plan g1/spatial_collision_list.md, rows C8 and
+# C15; docs/VERIFICATION.md section 4), step k1_world.
+#
+# core2/1E83B90.c (decomp dd255b2): func_800AB0BC (segment_hit, F10) and
+# func_800AC978 (sphere_hit, F17). The callees run for real (R-7.4): the box of
+# the segment func_800AAFEC, the cell queries func_800AA4D4 and func_800AA7FC,
+# the last hit's remembering func_800AA3B4 and the vector helpers of
+# bt_core::math::vec3 (all ported). The collision list is a struct input built
+# from the plan's shape (section 9): 3 x 3 x 3 cells (the cell count is 27, the
+# strides 3 and 9; the lowest and the highest cell make 1 to 3 cells per axis)
+# and six triangles over eight vertices; the cells name runs of the triangles (a
+# triangle may lie in several cells, which the queries test more than once, as
+# the original); a cell edge of 0 makes the list one cell.
+# The scratch list of the cells (D_801277A0) is not state here: the queries
+# write it and nothing reads it outside the TU (plan: not observable).
+#
+# The vertex lists: `Vertices` has a draw extent of 2000 that lets every query
+# through (the extent test is the early exit of a query that misses the model),
+# `VerticesNear` has an extent between 0 and 300 (the vertices lie within 100,
+# so the extent decides for some queries), `VerticesLattice` has vertices of
+# small whole numbers (-3 to 3) so that a segment end or a crossing lies on a
+# plane, an edge or a corner in many cases (the plan's specials).
+#
+# A triangle's flags are drawn from 18 bits (two-sided is bit 16, water bits 17
+# and 5, the five material bits 12 to 8); the skip mask is 0 in most cases.
+
+
+module = "bt_game_core::world::spatial::segment_query"
+tu = "core2/1E83B90.c"
+# The functions read their inputs and write the last hit, the end of the
+# segment and the normal, which the case holds: a snapshot (R-6.5), confirmed.
+verification = "snapshot"
+callees = "function"
+cases = 3000
+
+# ---- layouts ----
+
+[[layout]]
+name = "Collision"
+size = 0xcc
+fields = [
+  { offset = 0x00, type = "i16[3]", name = "lowest", range = [-1.0, 0.0], special = [0, -1] },
+  { offset = 0x06, type = "i16[3]", name = "highest", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x0C, type = "u16", name = "stride_y", range = [3.0, 3.0] },
+  { offset = 0x0E, type = "u16", name = "stride_z", range = [9.0, 9.0] },
+  { offset = 0x10, type = "u16", name = "cell_count", range = [27.0, 27.0] },
+  { offset = 0x12, type = "i16", name = "cell_edge", range = [0.0, 200.0], special = [0, 1, 7, 50, 100] },
+  { offset = 0x14, type = "u16", name = "triangle_count", range = [6.0, 6.0] },
+  { offset = 0x18, type = "u16", name = "cell0_first", range = [0.0, 4.0], special = [0, 1] },
+  { offset = 0x1a, type = "u16", name = "cell0_count", range = [0.0, 2.0], special = [0, 1] },
+  { offset = 0x1c, type = "u16", name = "cell1_first", range = [0.0, 4.0], special = [0, 1] },
+  { offset = 0x1e, type = "u16", name = "cell1_count", range = [0.0, 2.0], special = [0, 1] },
+  { offset = 0x20, type = "u16", name = "cell2_first", range = [0.0, 4.0], special = [0, 1] },
+  { offset = 0x22, type = "u16", name = "cell2_count", range = [0.0, 2.0], special = [0, 1] },
+  { offset = 0x24, type = "u16", name = "cell3_first", range = [0.0, 4.0], special = [0, 1] },
+  { offset = 0x26, type = "u16", name = "cell3_count", range = [0.0, 2.0], special = [0, 1] },
+  { offset = 0x28, type = "u16", name = "cell4_first", range = [0.0, 4.0], special = [0, 1] },
+  { offset = 0x2a, type = "u16", name = "cell4_count", range = [0.0, 2.0], special = [0, 1] },
+  { offset = 0x2c, type = "u16", name = "cell5_first", range = [0.0, 4.0], special = [0, 1] },
+  { offset = 0x2e, type = "u16", name = "cell5_count", range = [0.0, 2.0], special = [0, 1] },
+  { offset = 0x30, type = "u16", name = "cell6_first", range = [0.0, 4.0], special = [0, 1] },
+  { offset = 0x32, type = "u16", name = "cell6_count", range = [0.0, 2.0], special = [0, 1] },
+  { offset = 0x34, type = "u16", name = "cell7_first", range = [0.0, 4.0], special = [0, 1] },
+  { offset = 0x36, type = "u16", name = "cell7_count", range = [0.0, 2.0], special = [0, 1] },
+  { offset = 0x38, type = "u16", name = "cell8_first", range = [0.0, 4.0], special = [0, 1] },
+  { offset = 0x3a, type = "u16", name = "cell8_count", range = [0.0, 2.0], special = [0, 1] },
+  { offset = 0x3c, type = "u16", name = "cell9_first", range = [0.0, 4.0], special = [0, 1] },
+  { offset = 0x3e, type = "u16", name = "cell9_count", range = [0.0, 2.0], special = [0, 1] },
+  { offset = 0x40, type = "u16", name = "cell10_first", range = [0.0, 4.0], special = [0, 1] },
+  { offset = 0x42, type = "u16", name = "cell10_count", range = [0.0, 2.0], special = [0, 1] },
+  { offset = 0x44, type = "u16", name = "cell11_first", range = [0.0, 4.0], special = [0, 1] },
+  { offset = 0x46, type = "u16", name = "cell11_count", range = [0.0, 2.0], special = [0, 1] },
+  { offset = 0x48, type = "u16", name = "cell12_first", range = [0.0, 4.0], special = [0, 1] },
+  { offset = 0x4a, type = "u16", name = "cell12_count", range = [0.0, 2.0], special = [0, 1] },
+  { offset = 0x4c, type = "u16", name = "cell13_first", range = [0.0, 4.0], special = [0, 1] },
+  { offset = 0x4e, type = "u16", name = "cell13_count", range = [0.0, 2.0], special = [0, 1] },
+  { offset = 0x50, type = "u16", name = "cell14_first", range = [0.0, 4.0], special = [0, 1] },
+  { offset = 0x52, type = "u16", name = "cell14_count", range = [0.0, 2.0], special = [0, 1] },
+  { offset = 0x54, type = "u16", name = "cell15_first", range = [0.0, 4.0], special = [0, 1] },
+  { offset = 0x56, type = "u16", name = "cell15_count", range = [0.0, 2.0], special = [0, 1] },
+  { offset = 0x58, type = "u16", name = "cell16_first", range = [0.0, 4.0], special = [0, 1] },
+  { offset = 0x5a, type = "u16", name = "cell16_count", range = [0.0, 2.0], special = [0, 1] },
+  { offset = 0x5c, type = "u16", name = "cell17_first", range = [0.0, 4.0], special = [0, 1] },
+  { offset = 0x5e, type = "u16", name = "cell17_count", range = [0.0, 2.0], special = [0, 1] },
+  { offset = 0x60, type = "u16", name = "cell18_first", range = [0.0, 4.0], special = [0, 1] },
+  { offset = 0x62, type = "u16", name = "cell18_count", range = [0.0, 2.0], special = [0, 1] },
+  { offset = 0x64, type = "u16", name = "cell19_first", range = [0.0, 4.0], special = [0, 1] },
+  { offset = 0x66, type = "u16", name = "cell19_count", range = [0.0, 2.0], special = [0, 1] },
+  { offset = 0x68, type = "u16", name = "cell20_first", range = [0.0, 4.0], special = [0, 1] },
+  { offset = 0x6a, type = "u16", name = "cell20_count", range = [0.0, 2.0], special = [0, 1] },
+  { offset = 0x6c, type = "u16", name = "cell21_first", range = [0.0, 4.0], special = [0, 1] },
+  { offset = 0x6e, type = "u16", name = "cell21_count", range = [0.0, 2.0], special = [0, 1] },
+  { offset = 0x70, type = "u16", name = "cell22_first", range = [0.0, 4.0], special = [0, 1] },
+  { offset = 0x72, type = "u16", name = "cell22_count", range = [0.0, 2.0], special = [0, 1] },
+  { offset = 0x74, type = "u16", name = "cell23_first", range = [0.0, 4.0], special = [0, 1] },
+  { offset = 0x76, type = "u16", name = "cell23_count", range = [0.0, 2.0], special = [0, 1] },
+  { offset = 0x78, type = "u16", name = "cell24_first", range = [0.0, 4.0], special = [0, 1] },
+  { offset = 0x7a, type = "u16", name = "cell24_count", range = [0.0, 2.0], special = [0, 1] },
+  { offset = 0x7c, type = "u16", name = "cell25_first", range = [0.0, 4.0], special = [0, 1] },
+  { offset = 0x7e, type = "u16", name = "cell25_count", range = [0.0, 2.0], special = [0, 1] },
+  { offset = 0x80, type = "u16", name = "cell26_first", range = [0.0, 4.0], special = [0, 1] },
+  { offset = 0x82, type = "u16", name = "cell26_count", range = [0.0, 2.0], special = [0, 1] },
+  { offset = 0x84, type = "u16[3]", name = "tri0_vertex", range = [0.0, 7.0], special = [0, 1, 7] },
+  { offset = 0x8c, type = "u32", name = "tri0_flags", range = [0.0, 262143.0], special = [0, 0x10000, 0x20020, 0x20000, 0x20, 0x1F00, 0x10100, 0x3FFFF] },
+  { offset = 0x90, type = "u16[3]", name = "tri1_vertex", range = [0.0, 7.0], special = [0, 1, 7] },
+  { offset = 0x98, type = "u32", name = "tri1_flags", range = [0.0, 262143.0], special = [0, 0x10000, 0x20020, 0x20000, 0x20, 0x1F00, 0x10100, 0x3FFFF] },
+  { offset = 0x9c, type = "u16[3]", name = "tri2_vertex", range = [0.0, 7.0], special = [0, 1, 7] },
+  { offset = 0xa4, type = "u32", name = "tri2_flags", range = [0.0, 262143.0], special = [0, 0x10000, 0x20020, 0x20000, 0x20, 0x1F00, 0x10100, 0x3FFFF] },
+  { offset = 0xa8, type = "u16[3]", name = "tri3_vertex", range = [0.0, 7.0], special = [0, 1, 7] },
+  { offset = 0xb0, type = "u32", name = "tri3_flags", range = [0.0, 262143.0], special = [0, 0x10000, 0x20020, 0x20000, 0x20, 0x1F00, 0x10100, 0x3FFFF] },
+  { offset = 0xb4, type = "u16[3]", name = "tri4_vertex", range = [0.0, 7.0], special = [0, 1, 7] },
+  { offset = 0xbc, type = "u32", name = "tri4_flags", range = [0.0, 262143.0], special = [0, 0x10000, 0x20020, 0x20000, 0x20, 0x1F00, 0x10100, 0x3FFFF] },
+  { offset = 0xc0, type = "u16[3]", name = "tri5_vertex", range = [0.0, 7.0], special = [0, 1, 7] },
+  { offset = 0xc8, type = "u32", name = "tri5_flags", range = [0.0, 262143.0], special = [0, 0x10000, 0x20020, 0x20000, 0x20, 0x1F00, 0x10100, 0x3FFFF] },
+]
+
+[[layout]]
+name = "Vertices"
+size = 0x98
+fields = [
+  { offset = 0x14, type = "u16", name = "extent", range = [2000.0, 2000.0], special = [2000] },
+  { offset = 0x16, type = "u16", name = "count_word", range = [16.0, 16.0] },
+  { offset = 0x18, type = "i16[3]", name = "position0", range = [-100.0, 100.0], special = [0, 1, -1, 100, -100] },
+  { offset = 0x24, type = "u8[4]", name = "colour0", range = [0.0, 255.0], special = [0, 255] },
+  { offset = 0x28, type = "i16[3]", name = "position1", range = [-100.0, 100.0], special = [0, 1, -1, 100, -100] },
+  { offset = 0x34, type = "u8[4]", name = "colour1", range = [0.0, 255.0], special = [0, 255] },
+  { offset = 0x38, type = "i16[3]", name = "position2", range = [-100.0, 100.0], special = [0, 1, -1, 100, -100] },
+  { offset = 0x44, type = "u8[4]", name = "colour2", range = [0.0, 255.0], special = [0, 255] },
+  { offset = 0x48, type = "i16[3]", name = "position3", range = [-100.0, 100.0], special = [0, 1, -1, 100, -100] },
+  { offset = 0x54, type = "u8[4]", name = "colour3", range = [0.0, 255.0], special = [0, 255] },
+  { offset = 0x58, type = "i16[3]", name = "position4", range = [-100.0, 100.0], special = [0, 1, -1, 100, -100] },
+  { offset = 0x64, type = "u8[4]", name = "colour4", range = [0.0, 255.0], special = [0, 255] },
+  { offset = 0x68, type = "i16[3]", name = "position5", range = [-100.0, 100.0], special = [0, 1, -1, 100, -100] },
+  { offset = 0x74, type = "u8[4]", name = "colour5", range = [0.0, 255.0], special = [0, 255] },
+  { offset = 0x78, type = "i16[3]", name = "position6", range = [-100.0, 100.0], special = [0, 1, -1, 100, -100] },
+  { offset = 0x84, type = "u8[4]", name = "colour6", range = [0.0, 255.0], special = [0, 255] },
+  { offset = 0x88, type = "i16[3]", name = "position7", range = [-100.0, 100.0], special = [0, 1, -1, 100, -100] },
+  { offset = 0x94, type = "u8[4]", name = "colour7", range = [0.0, 255.0], special = [0, 255] },
+]
+
+# The extent between 0 and 300: a segment or sphere outside it misses the model.
+[[layout]]
+name = "VerticesNear"
+size = 0x98
+fields = [
+  { offset = 0x14, type = "u16", name = "extent", range = [0.0, 300.0], special = [0, 1, 2, 50, 100, 101, 150, 300] },
+  { offset = 0x16, type = "u16", name = "count_word", range = [16.0, 16.0] },
+  { offset = 0x18, type = "i16[3]", name = "position0", range = [-100.0, 100.0], special = [0, 1, -1, 100, -100] },
+  { offset = 0x24, type = "u8[4]", name = "colour0", range = [0.0, 255.0], special = [0, 255] },
+  { offset = 0x28, type = "i16[3]", name = "position1", range = [-100.0, 100.0], special = [0, 1, -1, 100, -100] },
+  { offset = 0x34, type = "u8[4]", name = "colour1", range = [0.0, 255.0], special = [0, 255] },
+  { offset = 0x38, type = "i16[3]", name = "position2", range = [-100.0, 100.0], special = [0, 1, -1, 100, -100] },
+  { offset = 0x44, type = "u8[4]", name = "colour2", range = [0.0, 255.0], special = [0, 255] },
+  { offset = 0x48, type = "i16[3]", name = "position3", range = [-100.0, 100.0], special = [0, 1, -1, 100, -100] },
+  { offset = 0x54, type = "u8[4]", name = "colour3", range = [0.0, 255.0], special = [0, 255] },
+  { offset = 0x58, type = "i16[3]", name = "position4", range = [-100.0, 100.0], special = [0, 1, -1, 100, -100] },
+  { offset = 0x64, type = "u8[4]", name = "colour4", range = [0.0, 255.0], special = [0, 255] },
+  { offset = 0x68, type = "i16[3]", name = "position5", range = [-100.0, 100.0], special = [0, 1, -1, 100, -100] },
+  { offset = 0x74, type = "u8[4]", name = "colour5", range = [0.0, 255.0], special = [0, 255] },
+  { offset = 0x78, type = "i16[3]", name = "position6", range = [-100.0, 100.0], special = [0, 1, -1, 100, -100] },
+  { offset = 0x84, type = "u8[4]", name = "colour6", range = [0.0, 255.0], special = [0, 255] },
+  { offset = 0x88, type = "i16[3]", name = "position7", range = [-100.0, 100.0], special = [0, 1, -1, 100, -100] },
+  { offset = 0x94, type = "u8[4]", name = "colour7", range = [0.0, 255.0], special = [0, 255] },
+]
+
+# Vertices of small whole numbers: ends and crossings on planes, edges and corners.
+[[layout]]
+name = "VerticesLattice"
+size = 0x98
+fields = [
+  { offset = 0x14, type = "u16", name = "extent", range = [2000.0, 2000.0], special = [2000] },
+  { offset = 0x16, type = "u16", name = "count_word", range = [16.0, 16.0] },
+  { offset = 0x18, type = "i16[3]", name = "position0", range = [-3.0, 3.0], special = [0, 1, -1, 3, -3] },
+  { offset = 0x24, type = "u8[4]", name = "colour0", range = [0.0, 255.0], special = [0, 255] },
+  { offset = 0x28, type = "i16[3]", name = "position1", range = [-3.0, 3.0], special = [0, 1, -1, 3, -3] },
+  { offset = 0x34, type = "u8[4]", name = "colour1", range = [0.0, 255.0], special = [0, 255] },
+  { offset = 0x38, type = "i16[3]", name = "position2", range = [-3.0, 3.0], special = [0, 1, -1, 3, -3] },
+  { offset = 0x44, type = "u8[4]", name = "colour2", range = [0.0, 255.0], special = [0, 255] },
+  { offset = 0x48, type = "i16[3]", name = "position3", range = [-3.0, 3.0], special = [0, 1, -1, 3, -3] },
+  { offset = 0x54, type = "u8[4]", name = "colour3", range = [0.0, 255.0], special = [0, 255] },
+  { offset = 0x58, type = "i16[3]", name = "position4", range = [-3.0, 3.0], special = [0, 1, -1, 3, -3] },
+  { offset = 0x64, type = "u8[4]", name = "colour4", range = [0.0, 255.0], special = [0, 255] },
+  { offset = 0x68, type = "i16[3]", name = "position5", range = [-3.0, 3.0], special = [0, 1, -1, 3, -3] },
+  { offset = 0x74, type = "u8[4]", name = "colour5", range = [0.0, 255.0], special = [0, 255] },
+  { offset = 0x78, type = "i16[3]", name = "position6", range = [-3.0, 3.0], special = [0, 1, -1, 3, -3] },
+  { offset = 0x84, type = "u8[4]", name = "colour6", range = [0.0, 255.0], special = [0, 255] },
+  { offset = 0x88, type = "i16[3]", name = "position7", range = [-3.0, 3.0], special = [0, 1, -1, 3, -3] },
+  { offset = 0x94, type = "u8[4]", name = "colour7", range = [0.0, 255.0], special = [0, 255] },
+]
+
+# Vertices within 40: spheres above the middle of a triangle, away from its edges.
+[[layout]]
+name = "VerticesMid"
+size = 0x98
+fields = [
+  { offset = 0x14, type = "u16", name = "extent", range = [2000.0, 2000.0], special = [2000] },
+  { offset = 0x16, type = "u16", name = "count_word", range = [16.0, 16.0] },
+  { offset = 0x18, type = "i16[3]", name = "position0", range = [-40.0, 40.0], special = [0, 1, -1, 40, -40] },
+  { offset = 0x24, type = "u8[4]", name = "colour0", range = [0.0, 255.0], special = [0, 255] },
+  { offset = 0x28, type = "i16[3]", name = "position1", range = [-40.0, 40.0], special = [0, 1, -1, 40, -40] },
+  { offset = 0x34, type = "u8[4]", name = "colour1", range = [0.0, 255.0], special = [0, 255] },
+  { offset = 0x38, type = "i16[3]", name = "position2", range = [-40.0, 40.0], special = [0, 1, -1, 40, -40] },
+  { offset = 0x44, type = "u8[4]", name = "colour2", range = [0.0, 255.0], special = [0, 255] },
+  { offset = 0x48, type = "i16[3]", name = "position3", range = [-40.0, 40.0], special = [0, 1, -1, 40, -40] },
+  { offset = 0x54, type = "u8[4]", name = "colour3", range = [0.0, 255.0], special = [0, 255] },
+  { offset = 0x58, type = "i16[3]", name = "position4", range = [-40.0, 40.0], special = [0, 1, -1, 40, -40] },
+  { offset = 0x64, type = "u8[4]", name = "colour4", range = [0.0, 255.0], special = [0, 255] },
+  { offset = 0x68, type = "i16[3]", name = "position5", range = [-40.0, 40.0], special = [0, 1, -1, 40, -40] },
+  { offset = 0x74, type = "u8[4]", name = "colour5", range = [0.0, 255.0], special = [0, 255] },
+  { offset = 0x78, type = "i16[3]", name = "position6", range = [-40.0, 40.0], special = [0, 1, -1, 40, -40] },
+  { offset = 0x84, type = "u8[4]", name = "colour6", range = [0.0, 255.0], special = [0, 255] },
+  { offset = 0x88, type = "i16[3]", name = "position7", range = [-40.0, 40.0], special = [0, 1, -1, 40, -40] },
+  { offset = 0x94, type = "u8[4]", name = "colour7", range = [0.0, 255.0], special = [0, 255] },
+]
+
+# Vertices within 3000: the cross product of two edges exceeds 100000 (the segment query rescales it).
+[[layout]]
+name = "VerticesBig"
+size = 0x98
+fields = [
+  { offset = 0x14, type = "u16", name = "extent", range = [8000.0, 8000.0], special = [8000] },
+  { offset = 0x16, type = "u16", name = "count_word", range = [16.0, 16.0] },
+  { offset = 0x18, type = "i16[3]", name = "position0", range = [-3000.0, 3000.0], special = [0, 1, -1, 3000, -3000] },
+  { offset = 0x24, type = "u8[4]", name = "colour0", range = [0.0, 255.0], special = [0, 255] },
+  { offset = 0x28, type = "i16[3]", name = "position1", range = [-3000.0, 3000.0], special = [0, 1, -1, 3000, -3000] },
+  { offset = 0x34, type = "u8[4]", name = "colour1", range = [0.0, 255.0], special = [0, 255] },
+  { offset = 0x38, type = "i16[3]", name = "position2", range = [-3000.0, 3000.0], special = [0, 1, -1, 3000, -3000] },
+  { offset = 0x44, type = "u8[4]", name = "colour2", range = [0.0, 255.0], special = [0, 255] },
+  { offset = 0x48, type = "i16[3]", name = "position3", range = [-3000.0, 3000.0], special = [0, 1, -1, 3000, -3000] },
+  { offset = 0x54, type = "u8[4]", name = "colour3", range = [0.0, 255.0], special = [0, 255] },
+  { offset = 0x58, type = "i16[3]", name = "position4", range = [-3000.0, 3000.0], special = [0, 1, -1, 3000, -3000] },
+  { offset = 0x64, type = "u8[4]", name = "colour4", range = [0.0, 255.0], special = [0, 255] },
+  { offset = 0x68, type = "i16[3]", name = "position5", range = [-3000.0, 3000.0], special = [0, 1, -1, 3000, -3000] },
+  { offset = 0x74, type = "u8[4]", name = "colour5", range = [0.0, 255.0], special = [0, 255] },
+  { offset = 0x78, type = "i16[3]", name = "position6", range = [-3000.0, 3000.0], special = [0, 1, -1, 3000, -3000] },
+  { offset = 0x84, type = "u8[4]", name = "colour6", range = [0.0, 255.0], special = [0, 255] },
+  { offset = 0x88, type = "i16[3]", name = "position7", range = [-3000.0, 3000.0], special = [0, 1, -1, 3000, -3000] },
+  { offset = 0x94, type = "u8[4]", name = "colour7", range = [0.0, 255.0], special = [0, 255] },
+]
+
+[[layout]]
+name = "LastHit"
+size = 0x54
+fields = [
+  { offset = 0x00, type = "f32[9]", name = "vertices", range = [-1000.0, 1000.0], special = [0.0, 1.0] },
+  { offset = 0x24, type = "f32[12]", name = "colours", range = [0.0, 255.0], special = [0.0, 255.0] },
+]
+
+[[state]]
+name = "last_hit"
+global = "D_80127938"
+layout = "LastHit"
+
+
+# ---- functions ----
+
+# F10. The nearest triangle a segment crosses from its front.
+[[function]]
+original = "func_800AB0BC"
+rust = "segment_hit"
+returns = "ptr"
+allow = ["func_800AAFEC", "func_800AA7FC", "func_800AA3B4", "func_800EFB24", "func_800EE97C", "func_800EEAA4", "func_800EFA4C", "func_800EE7F8", "func_800EF2A0", "func_800EE88C", "mlAbsF", "sqrtf"]
+b10 = "the differences of coordinates near the smallest normal float and the products with the normal are subnormal or flushed (B-10, docs/DEVIATIONS.md section 5): the console flushes them to zero, the host keeps them. The callers pass the ends of a segment in world coordinates."
+inputs = [
+  { name = "collision", type = "Collision*" },
+  { name = "vertices", type = "Vertices*" },
+  { name = "from", type = "f32[3]", range = [-150.0, 150.0], special = [0.0, -0.0, 1.0, -1.0, 50.0, -50.0, 100.0, -100.0] },
+  { name = "to", type = "f32[3]", range = [-150.0, 150.0], special = [0.0, -0.0, 1.0, -1.0, 50.0, -50.0, 100.0, -100.0] },
+  { name = "normal", type = "f32[3]", range = [-1.0, 1.0] },
+  { name = "skip", type = "u32", range = [0.0, 0.0], special = [0, 0x10000, 0x20020, 0x1F00, 0x20] },
+]
+notes = "The segment is drawn around the triangles (vertices within 100, ends within 150). The end and the normal are in-out arrays: a hit moves the end to the hit point and writes the unit normal, a miss leaves both."
+
+# F10 with an extent that decides.
+[[function]]
+original = "func_800AB0BC"
+rust = "segment_hit"
+returns = "ptr"
+allow = ["func_800AAFEC", "func_800AA7FC", "func_800AA3B4", "func_800EFB24", "func_800EE97C", "func_800EEAA4", "func_800EFA4C", "func_800EE7F8", "func_800EF2A0", "func_800EE88C", "mlAbsF", "sqrtf"]
+b10 = "as the first entry of this function"
+inputs = [
+  { name = "collision", type = "Collision*" },
+  { name = "vertices", type = "VerticesNear*" },
+  { name = "from", type = "f32[3]", range = [-320.0, 320.0], special = [0.0, 99.0, -99.0, 100.0, -100.0, 101.0, -101.0, 149.0, 150.0, 151.0, -150.0, 300.0, -300.0] },
+  { name = "to", type = "f32[3]", range = [-320.0, 320.0], special = [0.0, 99.0, -99.0, 100.0, -100.0, 101.0, -101.0, 149.0, 150.0, 151.0, -150.0, 300.0, -300.0] },
+  { name = "normal", type = "f32[3]", range = [-1.0, 1.0] },
+  { name = "skip", type = "u32", range = [0.0, 0.0], special = [0] },
+]
+notes = "The box of the segment, one unit wider, against the extent: the segment misses the model when its box lies beyond the extent on any axis (the comparisons are strict: a box edge at the extent is outside)."
+
+# F10 on the lattice.
+[[function]]
+original = "func_800AB0BC"
+rust = "segment_hit"
+returns = "ptr"
+allow = ["func_800AAFEC", "func_800AA7FC", "func_800AA3B4", "func_800EFB24", "func_800EE97C", "func_800EEAA4", "func_800EFA4C", "func_800EE7F8", "func_800EF2A0", "func_800EE88C", "mlAbsF", "sqrtf"]
+b10 = "as the first entry of this function"
+inputs = [
+  { name = "collision", type = "Collision*" },
+  { name = "vertices", type = "VerticesLattice*" },
+  { name = "from", type = "f32[3]", range = [-4.0, 4.0], special = [0.0, 1.0, -1.0, 2.0, -2.0, 3.0, -3.0, 0.5, -0.5, 4.0, -4.0] },
+  { name = "to", type = "f32[3]", range = [-4.0, 4.0], special = [0.0, 1.0, -1.0, 2.0, -2.0, 3.0, -3.0, 0.5, -0.5, 4.0, -4.0] },
+  { name = "normal", type = "f32[3]", range = [-1.0, 1.0] },
+  { name = "skip", type = "u32", range = [0.0, 0.0], special = [0, 0x10000, 0x20020] },
+]
+notes = "Vertices of whole numbers within 3 and ends of whole and half numbers: an end on a triangle's plane (not a crossing), a crossing on an edge or a corner (accepted), a start behind a two-sided triangle, degenerate triangles (equal or collinear corners), segments in the plane of a triangle."
+
+# F10 with large triangles: the normal's components exceed 100000 and are
+# scaled down by 1e-5 before they are used.
+[[function]]
+original = "func_800AB0BC"
+rust = "segment_hit"
+returns = "ptr"
+allow = ["func_800AAFEC", "func_800AA7FC", "func_800AA3B4", "func_800EFB24", "func_800EE97C", "func_800EEAA4", "func_800EFA4C", "func_800EE7F8", "func_800EF2A0", "func_800EE88C", "mlAbsF", "sqrtf"]
+b10 = "as the first entry of this function"
+inputs = [
+  { name = "collision", type = "Collision*" },
+  { name = "vertices", type = "VerticesBig*" },
+  { name = "from", type = "f32[3]", range = [-4000.0, 4000.0], special = [0.0, -0.0, 1.0, -1.0, 1000.0, -1000.0, 3000.0, -3000.0] },
+  { name = "to", type = "f32[3]", range = [-4000.0, 4000.0], special = [0.0, -0.0, 1.0, -1.0, 1000.0, -1000.0, 3000.0, -3000.0] },
+  { name = "normal", type = "f32[3]", range = [-1.0, 1.0] },
+  { name = "skip", type = "u32", range = [0.0, 0.0], special = [0, 0x10000, 0x20020] },
+]
+notes = "Vertices within 3000 (the draw extent is 8000) and ends within 4000: the cross product of two edges exceeds 100000 in one component or more for most triangles, which the segment query scales down by 1e-5 before the tests; a hit moves the end and writes the unit normal."
+
+# F10 stopping: an end beyond the 32-bit integers stops the box of the
+# segment before anything is written.
+[[function]]
+original = "func_800AB0BC"
+rust = "segment_hit"
+returns = "ptr"
+traps = "float_to_int"
+allow = ["func_800AAFEC", "func_800AA7FC", "func_800AA3B4", "func_800EFB24", "func_800EE97C", "func_800EEAA4", "func_800EFA4C", "func_800EE7F8", "func_800EF2A0", "func_800EE88C", "mlAbsF", "sqrtf"]
+b10 = "as the first entry of this function"
+inputs = [
+  { name = "collision", type = "Collision*" },
+  { name = "vertices", type = "Vertices*" },
+  { name = "from", type = "f32[3]", range = [-4.0e9, 4.0e9], special = [0.0, 2147483520.0, -2147483648.0, 2147483648.0, -2147483904.0, 3.0e9, 50.0] },
+  { name = "to", type = "f32[3]", range = [-4.0e9, 4.0e9], special = [0.0, 2147483520.0, -2147483648.0, 2147483648.0, -2147483904.0, 3.0e9, 50.0] },
+  { name = "normal", type = "f32[3]", range = [-1.0, 1.0] },
+  { name = "skip", type = "u32", range = [0.0, 0.0], special = [0] },
+]
+notes = "Stopping inputs (INTERFACE O9): an end whose truncation leaves the 32-bit integers. The box of the segment is the first thing the original makes (nothing is stored before it: the end and the normal stay)."
+
+# F17. The last triangle a sphere at rest touches.
+[[function]]
+original = "func_800AC978"
+rust = "sphere_hit"
+returns = "ptr"
+allow = ["func_800AA4D4", "func_800AA3B4", "func_800EFB24", "func_800EE97C", "func_800EEAA4", "func_800EFA4C", "func_800EE7F8", "func_800EF2A0", "func_800EF410", "func_800EF04C", "func_800EEFD4", "func_800EFD24", "func_800EE88C", "func_800EFA20", "mlAbsF", "sqrtf"]
+inputs = [
+  { name = "collision", type = "Collision*" },
+  { name = "vertices", type = "Vertices*" },
+  { name = "centre", type = "f32[3]", range = [-130.0, 130.0], special = [0.0, -0.0, 1.0, -1.0, 50.0, -50.0, 100.0, -100.0] },
+  { name = "radius", type = "f32", range = [0.0, 80.0], special = [0.0, 0.5, 1.0, 1.5, 10.0, 40.0] },
+  { name = "normal", type = "f32[3]", range = [-1.0, 1.0] },
+  { name = "skip", type = "u32", range = [0.0, 0.0], special = [0, 0x10000, 0x20020, 0x1F00, 0x20] },
+]
+notes = "The sphere is drawn around the triangles; a radius of at most 0.5 touches nothing (the plane distance is compared with radius - 0.5), a hit writes the normalised sum of the touched triangles' normals."
+
+# F17 with an extent that decides.
+[[function]]
+original = "func_800AC978"
+rust = "sphere_hit"
+returns = "ptr"
+allow = ["func_800AA4D4", "func_800AA3B4", "func_800EFB24", "func_800EE97C", "func_800EEAA4", "func_800EFA4C", "func_800EE7F8", "func_800EF2A0", "func_800EF410", "func_800EF04C", "func_800EEFD4", "func_800EFD24", "func_800EE88C", "func_800EFA20", "mlAbsF", "sqrtf"]
+inputs = [
+  { name = "collision", type = "Collision*" },
+  { name = "vertices", type = "VerticesNear*" },
+  { name = "centre", type = "f32[3]", range = [-320.0, 320.0], special = [0.0, 99.0, -99.0, 100.0, -100.0, 101.0, -101.0, 149.0, 150.0, 151.0, -150.0, 300.0, -300.0] },
+  { name = "radius", type = "f32", range = [0.0, 80.0], special = [0.0, 0.5, 1.0, 10.0, 50.0] },
+  { name = "normal", type = "f32[3]", range = [-1.0, 1.0] },
+  { name = "skip", type = "u32", range = [0.0, 0.0], special = [0] },
+]
+notes = "The box of the sphere (radius plus a half unit) against the extent."
+
+# F17 with triangles larger than the sphere: the face test decides (the
+# sphere's centre projects well inside the triangle).
+[[function]]
+original = "func_800AC978"
+rust = "sphere_hit"
+returns = "ptr"
+allow = ["func_800AA4D4", "func_800AA3B4", "func_800EFB24", "func_800EE97C", "func_800EEAA4", "func_800EFA4C", "func_800EE7F8", "func_800EF2A0", "func_800EF410", "func_800EF04C", "func_800EEFD4", "func_800EFD24", "func_800EE88C", "func_800EFA20", "mlAbsF", "sqrtf"]
+inputs = [
+  { name = "collision", type = "Collision*" },
+  { name = "vertices", type = "VerticesMid*" },
+  { name = "centre", type = "f32[3]", range = [-45.0, 45.0], special = [0.0, 1.0, -1.0, 10.0, -10.0, 20.0] },
+  { name = "radius", type = "f32", range = [0.0, 8.0], special = [0.5, 1.0, 1.5, 2.4, 3.0] },
+  { name = "normal", type = "f32[3]", range = [-1.0, 1.0] },
+  { name = "skip", type = "u32", range = [0.0, 0.0], special = [0, 0x10000] },
+]
+notes = "Vertices within 40, centres within 45 and radii up to 8: most triangles are larger than the sphere and the centre lies above their face, so the face test (the projection of the centre on the plane) decides, not the corners and edges."
+
+# F17 on the lattice.
+[[function]]
+original = "func_800AC978"
+rust = "sphere_hit"
+returns = "ptr"
+allow = ["func_800AA4D4", "func_800AA3B4", "func_800EFB24", "func_800EE97C", "func_800EEAA4", "func_800EFA4C", "func_800EE7F8", "func_800EF2A0", "func_800EF410", "func_800EF04C", "func_800EEFD4", "func_800EFD24", "func_800EE88C", "func_800EFA20", "mlAbsF", "sqrtf"]
+inputs = [
+  { name = "collision", type = "Collision*" },
+  { name = "vertices", type = "VerticesLattice*" },
+  { name = "centre", type = "f32[3]", range = [-4.0, 4.0], special = [0.0, 1.0, -1.0, 2.0, -2.0, 3.0, -3.0, 0.5, -0.5] },
+  { name = "radius", type = "f32", range = [0.0, 6.0], special = [0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0] },
+  { name = "normal", type = "f32[3]", range = [-1.0, 1.0] },
+  { name = "skip", type = "u32", range = [0.0, 0.0], special = [0, 0x10000, 0x20020] },
+]
+notes = "Vertices of whole numbers within 3, centres of whole and half numbers and radii of half numbers: the plane distance at exactly radius - 0.5 (not touching) and one half step to each side, a corner at exactly the radius (not touching), the projection on an edge or a corner of the triangle, degenerate triangles (a zero normal: passed over), two-sided triangles seen from behind."

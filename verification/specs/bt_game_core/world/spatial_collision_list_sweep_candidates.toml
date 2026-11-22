@@ -1,0 +1,224 @@
+# Harness specification for the sphere test of the sweep of
+# bt_game_core::world::spatial (plan g1/spatial_collision_list.md, row C12;
+# docs/VERIFICATION.md section 4), step k1_world.
+#
+# core2/1E83B90.c (decomp dd255b2): func_800AC100 (sphere_touches, F14), which
+# reads the candidates of the sweep from the chunk list D_8012798C and its end
+# pointer. The chunk list is a state block here: D_8012798C holds the address of
+# D_80127990 (an area of the build of 0x510 bytes, the floor gather's cache, not
+# used by this function), whose first 0x10 bytes are the block's header (capacity 15)
+# and whose entries (0x4C bytes each: the two edges, the unit normal, the
+# triangle's address, the three corners as floats) the case draws. The end
+# pointer is an input of a fixed value, the address of the slot behind the first
+# n entries, one entry per n below (1, 2, 4, 6, 8, 14): the function reads n
+# entries and nothing else of the block. The cursor step func_800ABC0C runs for
+# real.
+#
+# The entries are drawn independently (an edge is not the difference of the
+# corners, the normal is not a unit vector, as in a real sweep they are), which
+# is enough for the function, since it reads each field as a number: the
+# corners within 4 of the centre, the edges and the normal within 4 and 1, so
+# that the plane test, the projection (the weights in and out of the
+# triangle), the corners and the edges meet in many cases. An edge of 0 (a
+# special value for the whole array) makes the determinant 0, which the
+# function passes over.
+
+
+module = "bt_game_core::world::spatial::sphere_query"
+tu = "core2/1E83B90.c"
+# The function reads the block, the centre and the radius and writes the normal
+# sum, which the case holds: a snapshot (R-6.5), confirmed.
+verification = "snapshot"
+callees = "function"
+cases = 3000
+
+# ---- layouts ----
+
+# The first block of the chunk list: the header (previous, next, stamp,
+# capacity) and the 14 entries the cases use (0x4C bytes each: edge AB, edge AC,
+# normal, the triangle's address, three corners).
+[[layout]]
+name = "ChunkBlock"
+size = 0x458
+fields = [
+  { offset = 0x00, type = "u32", name = "previous", range = [0.0, 0.0] },
+  { offset = 0x04, type = "u32", name = "next", range = [0.0, 0.0] },
+  { offset = 0x08, type = "u32", name = "stamp", range = [0.0, 0.0] },
+  { offset = 0x0C, type = "u32", name = "capacity", range = [15.0, 15.0] },
+
+  { offset = 0x10, type = "f32[3]", name = "e0_edge_ab", range = [-4.0, 4.0], special = [0.0, 1.0, -1.0, 2.0] },
+  { offset = 0x1c, type = "f32[3]", name = "e0_edge_ac", range = [-4.0, 4.0], special = [0.0, 1.0, -1.0, 2.0] },
+  { offset = 0x28, type = "f32[3]", name = "e0_normal", range = [-1.0, 1.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x34, type = "u32", name = "e0_triangle", range = [0.0, 0.0] },
+  { offset = 0x38, type = "f32[9]", name = "e0_corners", range = [-4.0, 4.0], special = [0.0, 1.0, -1.0, 2.0] },
+  { offset = 0x5c, type = "f32[3]", name = "e1_edge_ab", range = [-4.0, 4.0], special = [0.0, 1.0, -1.0, 2.0] },
+  { offset = 0x68, type = "f32[3]", name = "e1_edge_ac", range = [-4.0, 4.0], special = [0.0, 1.0, -1.0, 2.0] },
+  { offset = 0x74, type = "f32[3]", name = "e1_normal", range = [-1.0, 1.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x80, type = "u32", name = "e1_triangle", range = [0.0, 0.0] },
+  { offset = 0x84, type = "f32[9]", name = "e1_corners", range = [-4.0, 4.0], special = [0.0, 1.0, -1.0, 2.0] },
+  { offset = 0xa8, type = "f32[3]", name = "e2_edge_ab", range = [-4.0, 4.0], special = [0.0, 1.0, -1.0, 2.0] },
+  { offset = 0xb4, type = "f32[3]", name = "e2_edge_ac", range = [-4.0, 4.0], special = [0.0, 1.0, -1.0, 2.0] },
+  { offset = 0xc0, type = "f32[3]", name = "e2_normal", range = [-1.0, 1.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0xcc, type = "u32", name = "e2_triangle", range = [0.0, 0.0] },
+  { offset = 0xd0, type = "f32[9]", name = "e2_corners", range = [-4.0, 4.0], special = [0.0, 1.0, -1.0, 2.0] },
+  { offset = 0xf4, type = "f32[3]", name = "e3_edge_ab", range = [-4.0, 4.0], special = [0.0, 1.0, -1.0, 2.0] },
+  { offset = 0x100, type = "f32[3]", name = "e3_edge_ac", range = [-4.0, 4.0], special = [0.0, 1.0, -1.0, 2.0] },
+  { offset = 0x10c, type = "f32[3]", name = "e3_normal", range = [-1.0, 1.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x118, type = "u32", name = "e3_triangle", range = [0.0, 0.0] },
+  { offset = 0x11c, type = "f32[9]", name = "e3_corners", range = [-4.0, 4.0], special = [0.0, 1.0, -1.0, 2.0] },
+  { offset = 0x140, type = "f32[3]", name = "e4_edge_ab", range = [-4.0, 4.0], special = [0.0, 1.0, -1.0, 2.0] },
+  { offset = 0x14c, type = "f32[3]", name = "e4_edge_ac", range = [-4.0, 4.0], special = [0.0, 1.0, -1.0, 2.0] },
+  { offset = 0x158, type = "f32[3]", name = "e4_normal", range = [-1.0, 1.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x164, type = "u32", name = "e4_triangle", range = [0.0, 0.0] },
+  { offset = 0x168, type = "f32[9]", name = "e4_corners", range = [-4.0, 4.0], special = [0.0, 1.0, -1.0, 2.0] },
+  { offset = 0x18c, type = "f32[3]", name = "e5_edge_ab", range = [-4.0, 4.0], special = [0.0, 1.0, -1.0, 2.0] },
+  { offset = 0x198, type = "f32[3]", name = "e5_edge_ac", range = [-4.0, 4.0], special = [0.0, 1.0, -1.0, 2.0] },
+  { offset = 0x1a4, type = "f32[3]", name = "e5_normal", range = [-1.0, 1.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x1b0, type = "u32", name = "e5_triangle", range = [0.0, 0.0] },
+  { offset = 0x1b4, type = "f32[9]", name = "e5_corners", range = [-4.0, 4.0], special = [0.0, 1.0, -1.0, 2.0] },
+  { offset = 0x1d8, type = "f32[3]", name = "e6_edge_ab", range = [-4.0, 4.0], special = [0.0, 1.0, -1.0, 2.0] },
+  { offset = 0x1e4, type = "f32[3]", name = "e6_edge_ac", range = [-4.0, 4.0], special = [0.0, 1.0, -1.0, 2.0] },
+  { offset = 0x1f0, type = "f32[3]", name = "e6_normal", range = [-1.0, 1.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x1fc, type = "u32", name = "e6_triangle", range = [0.0, 0.0] },
+  { offset = 0x200, type = "f32[9]", name = "e6_corners", range = [-4.0, 4.0], special = [0.0, 1.0, -1.0, 2.0] },
+  { offset = 0x224, type = "f32[3]", name = "e7_edge_ab", range = [-4.0, 4.0], special = [0.0, 1.0, -1.0, 2.0] },
+  { offset = 0x230, type = "f32[3]", name = "e7_edge_ac", range = [-4.0, 4.0], special = [0.0, 1.0, -1.0, 2.0] },
+  { offset = 0x23c, type = "f32[3]", name = "e7_normal", range = [-1.0, 1.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x248, type = "u32", name = "e7_triangle", range = [0.0, 0.0] },
+  { offset = 0x24c, type = "f32[9]", name = "e7_corners", range = [-4.0, 4.0], special = [0.0, 1.0, -1.0, 2.0] },
+  { offset = 0x270, type = "f32[3]", name = "e8_edge_ab", range = [-4.0, 4.0], special = [0.0, 1.0, -1.0, 2.0] },
+  { offset = 0x27c, type = "f32[3]", name = "e8_edge_ac", range = [-4.0, 4.0], special = [0.0, 1.0, -1.0, 2.0] },
+  { offset = 0x288, type = "f32[3]", name = "e8_normal", range = [-1.0, 1.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x294, type = "u32", name = "e8_triangle", range = [0.0, 0.0] },
+  { offset = 0x298, type = "f32[9]", name = "e8_corners", range = [-4.0, 4.0], special = [0.0, 1.0, -1.0, 2.0] },
+  { offset = 0x2bc, type = "f32[3]", name = "e9_edge_ab", range = [-4.0, 4.0], special = [0.0, 1.0, -1.0, 2.0] },
+  { offset = 0x2c8, type = "f32[3]", name = "e9_edge_ac", range = [-4.0, 4.0], special = [0.0, 1.0, -1.0, 2.0] },
+  { offset = 0x2d4, type = "f32[3]", name = "e9_normal", range = [-1.0, 1.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x2e0, type = "u32", name = "e9_triangle", range = [0.0, 0.0] },
+  { offset = 0x2e4, type = "f32[9]", name = "e9_corners", range = [-4.0, 4.0], special = [0.0, 1.0, -1.0, 2.0] },
+  { offset = 0x308, type = "f32[3]", name = "e10_edge_ab", range = [-4.0, 4.0], special = [0.0, 1.0, -1.0, 2.0] },
+  { offset = 0x314, type = "f32[3]", name = "e10_edge_ac", range = [-4.0, 4.0], special = [0.0, 1.0, -1.0, 2.0] },
+  { offset = 0x320, type = "f32[3]", name = "e10_normal", range = [-1.0, 1.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x32c, type = "u32", name = "e10_triangle", range = [0.0, 0.0] },
+  { offset = 0x330, type = "f32[9]", name = "e10_corners", range = [-4.0, 4.0], special = [0.0, 1.0, -1.0, 2.0] },
+  { offset = 0x354, type = "f32[3]", name = "e11_edge_ab", range = [-4.0, 4.0], special = [0.0, 1.0, -1.0, 2.0] },
+  { offset = 0x360, type = "f32[3]", name = "e11_edge_ac", range = [-4.0, 4.0], special = [0.0, 1.0, -1.0, 2.0] },
+  { offset = 0x36c, type = "f32[3]", name = "e11_normal", range = [-1.0, 1.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x378, type = "u32", name = "e11_triangle", range = [0.0, 0.0] },
+  { offset = 0x37c, type = "f32[9]", name = "e11_corners", range = [-4.0, 4.0], special = [0.0, 1.0, -1.0, 2.0] },
+  { offset = 0x3a0, type = "f32[3]", name = "e12_edge_ab", range = [-4.0, 4.0], special = [0.0, 1.0, -1.0, 2.0] },
+  { offset = 0x3ac, type = "f32[3]", name = "e12_edge_ac", range = [-4.0, 4.0], special = [0.0, 1.0, -1.0, 2.0] },
+  { offset = 0x3b8, type = "f32[3]", name = "e12_normal", range = [-1.0, 1.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x3c4, type = "u32", name = "e12_triangle", range = [0.0, 0.0] },
+  { offset = 0x3c8, type = "f32[9]", name = "e12_corners", range = [-4.0, 4.0], special = [0.0, 1.0, -1.0, 2.0] },
+  { offset = 0x3ec, type = "f32[3]", name = "e13_edge_ab", range = [-4.0, 4.0], special = [0.0, 1.0, -1.0, 2.0] },
+  { offset = 0x3f8, type = "f32[3]", name = "e13_edge_ac", range = [-4.0, 4.0], special = [0.0, 1.0, -1.0, 2.0] },
+  { offset = 0x404, type = "f32[3]", name = "e13_normal", range = [-1.0, 1.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x410, type = "u32", name = "e13_triangle", range = [0.0, 0.0] },
+  { offset = 0x414, type = "f32[9]", name = "e13_corners", range = [-4.0, 4.0], special = [0.0, 1.0, -1.0, 2.0] },
+]
+
+# ---- state ----
+
+[[state]]
+name = "chunk_list"
+global = "D_8012798C"
+type = "u32"
+range = [2148694416.0, 2148694416.0]
+
+[[state]]
+name = "chunk_block"
+global = "D_80127990"
+layout = "ChunkBlock"
+
+# ---- functions ----
+
+
+# F14 over 1 candidate.
+[[function]]
+original = "func_800AC100"
+rust = "sphere_touches"
+returns = "ptr"
+allow = ["func_800ABC0C", "func_800EFB24", "func_800EEAA4", "func_800EFA4C", "func_800EF04C", "func_800EEFD4", "func_800EF2A0", "func_800EFD24", "mlAbsF", "sqrtf"]
+inputs = [
+  { name = "end", type = "u32", range = [2148694508.0, 2148694508.0] },
+  { name = "centre", type = "f32[3]", range = [-4.0, 4.0], special = [0.0, -0.0, 1.0, -1.0, 2.0, 0.5] },
+  { name = "radius", type = "f32", range = [0.0, 6.0], special = [0.0, 0.5, 1.0, 1.5, 2.0, 3.0] },
+  { name = "normal", type = "f32[3]", range = [-1.0, 1.0] },
+]
+notes = "The entries before the end are read; the sum of the touched entries' normals goes to the normal array (zeroed first), the result is the address of the last touched entry or NULL."
+
+
+# F14 over 2 candidates.
+[[function]]
+original = "func_800AC100"
+rust = "sphere_touches"
+returns = "ptr"
+allow = ["func_800ABC0C", "func_800EFB24", "func_800EEAA4", "func_800EFA4C", "func_800EF04C", "func_800EEFD4", "func_800EF2A0", "func_800EFD24", "mlAbsF", "sqrtf"]
+inputs = [
+  { name = "end", type = "u32", range = [2148694584.0, 2148694584.0] },
+  { name = "centre", type = "f32[3]", range = [-4.0, 4.0], special = [0.0, -0.0, 1.0, -1.0, 2.0, 0.5] },
+  { name = "radius", type = "f32", range = [0.0, 6.0], special = [0.0, 0.5, 1.0, 1.5, 2.0, 3.0] },
+  { name = "normal", type = "f32[3]", range = [-1.0, 1.0] },
+]
+notes = "The entries before the end are read; the sum of the touched entries' normals goes to the normal array (zeroed first), the result is the address of the last touched entry or NULL."
+
+
+# F14 over 4 candidates.
+[[function]]
+original = "func_800AC100"
+rust = "sphere_touches"
+returns = "ptr"
+allow = ["func_800ABC0C", "func_800EFB24", "func_800EEAA4", "func_800EFA4C", "func_800EF04C", "func_800EEFD4", "func_800EF2A0", "func_800EFD24", "mlAbsF", "sqrtf"]
+inputs = [
+  { name = "end", type = "u32", range = [2148694736.0, 2148694736.0] },
+  { name = "centre", type = "f32[3]", range = [-4.0, 4.0], special = [0.0, -0.0, 1.0, -1.0, 2.0, 0.5] },
+  { name = "radius", type = "f32", range = [0.0, 6.0], special = [0.0, 0.5, 1.0, 1.5, 2.0, 3.0] },
+  { name = "normal", type = "f32[3]", range = [-1.0, 1.0] },
+]
+notes = "The entries before the end are read; the sum of the touched entries' normals goes to the normal array (zeroed first), the result is the address of the last touched entry or NULL."
+
+
+# F14 over 6 candidates.
+[[function]]
+original = "func_800AC100"
+rust = "sphere_touches"
+returns = "ptr"
+allow = ["func_800ABC0C", "func_800EFB24", "func_800EEAA4", "func_800EFA4C", "func_800EF04C", "func_800EEFD4", "func_800EF2A0", "func_800EFD24", "mlAbsF", "sqrtf"]
+inputs = [
+  { name = "end", type = "u32", range = [2148694888.0, 2148694888.0] },
+  { name = "centre", type = "f32[3]", range = [-4.0, 4.0], special = [0.0, -0.0, 1.0, -1.0, 2.0, 0.5] },
+  { name = "radius", type = "f32", range = [0.0, 6.0], special = [0.0, 0.5, 1.0, 1.5, 2.0, 3.0] },
+  { name = "normal", type = "f32[3]", range = [-1.0, 1.0] },
+]
+notes = "The entries before the end are read; the sum of the touched entries' normals goes to the normal array (zeroed first), the result is the address of the last touched entry or NULL."
+
+
+# F14 over 8 candidates.
+[[function]]
+original = "func_800AC100"
+rust = "sphere_touches"
+returns = "ptr"
+allow = ["func_800ABC0C", "func_800EFB24", "func_800EEAA4", "func_800EFA4C", "func_800EF04C", "func_800EEFD4", "func_800EF2A0", "func_800EFD24", "mlAbsF", "sqrtf"]
+inputs = [
+  { name = "end", type = "u32", range = [2148695040.0, 2148695040.0] },
+  { name = "centre", type = "f32[3]", range = [-4.0, 4.0], special = [0.0, -0.0, 1.0, -1.0, 2.0, 0.5] },
+  { name = "radius", type = "f32", range = [0.0, 6.0], special = [0.0, 0.5, 1.0, 1.5, 2.0, 3.0] },
+  { name = "normal", type = "f32[3]", range = [-1.0, 1.0] },
+]
+notes = "The entries before the end are read; the sum of the touched entries' normals goes to the normal array (zeroed first), the result is the address of the last touched entry or NULL."
+
+
+# F14 over 14 candidates.
+[[function]]
+original = "func_800AC100"
+rust = "sphere_touches"
+returns = "ptr"
+allow = ["func_800ABC0C", "func_800EFB24", "func_800EEAA4", "func_800EFA4C", "func_800EF04C", "func_800EEFD4", "func_800EF2A0", "func_800EFD24", "mlAbsF", "sqrtf"]
+inputs = [
+  { name = "end", type = "u32", range = [2148695496.0, 2148695496.0] },
+  { name = "centre", type = "f32[3]", range = [-4.0, 4.0], special = [0.0, -0.0, 1.0, -1.0, 2.0, 0.5] },
+  { name = "radius", type = "f32", range = [0.0, 6.0], special = [0.0, 0.5, 1.0, 1.5, 2.0, 3.0] },
+  { name = "normal", type = "f32[3]", range = [-1.0, 1.0] },
+]
+notes = "The entries before the end are read; the sum of the touched entries' normals goes to the normal array (zeroed first), the result is the address of the last touched entry or NULL."

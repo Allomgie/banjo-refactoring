@@ -16,6 +16,12 @@
 //! which the two cell queries need; the plan's rest ports `parse` (the
 //! asset's byte layout, checked against the ROM's models), F1, F7 and F8.
 //!
+//! Step k1_world adds what the queries of `segment_query`, `sphere_query` and
+//! `floor_query` read: [`ModelGeometry`] (T6, the list with its vertex list),
+//! the two tests of [`SurfaceFlags`] (T1, which K0-D left without methods;
+//! the flag word itself stays in the root file) and
+//! [`CollisionList::triangles_of`] (the run of triangles of one cell).
+//!
 //! Original globals: `D_80127938` and `D_8012795C` are [`LastHit`] (state);
 //! `D_801277A0`, the scratch list of cell pointers that the two cell queries
 //! fill, has no counterpart: the queries return the cells (O6), as indices
@@ -33,10 +39,23 @@
 //!   cell above the highest) panics with a message of its own; no list of
 //!   the game reaches it. See the report, "narrowed domains".
 
-use super::{CollisionTriangle, TriangleHit};
-use bt_assets::model::VertexList;
+use super::{CollisionTriangle, SurfaceFlags, TriangleHit};
+use bt_assets::model::{N64Vertex, VertexList};
 use bt_core::math::float::truncate_to_i32;
 use bt_core::math::vec3::{IntVec3, ShortVec3, Vec3, short_to_float};
+
+impl SurfaceFlags {
+    /// T1 \[fixed\]. Whether any bit of `other` is set (the original's
+    /// `flags & mask` tested against 0: a query's skip mask, the water bits).
+    pub fn intersects(self, other: SurfaceFlags) -> bool {
+        self.0 & other.0 != 0
+    }
+
+    /// T1 \[fixed\]. Whether every bit of `other` is set.
+    pub fn contains(self, other: SurfaceFlags) -> bool {
+        self.0 & other.0 == other.0
+    }
+}
 
 /// T5 \[fixed, 4b\]. The triangle the last query hit (`D_80127938`, `D_8012795C`).
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -103,6 +122,17 @@ pub struct CollisionList {
     pub triangles: Vec<CollisionTriangle>,
 }
 
+/// T6 \[fixed\]. The data a query runs against: a model's collision list and
+/// the vertex list its triangles index.
+#[derive(Clone, Copy, Debug)]
+pub struct ModelGeometry<'a> {
+    /// The collision list (the original's `coll`).
+    pub list: &'a CollisionList,
+    /// The vertices the list's triangles index (the original's `vtx_list`);
+    /// its extent is [`VertexList::draw_radius`].
+    pub vertices: &'a VertexList,
+}
+
 /// R-4.11: a query visits at most this many cells; further cells are left
 /// out, as the original (the scratch list `D_801277A0` has room for 100).
 pub const QUERY_CELL_CAPACITY: usize = 100;
@@ -151,6 +181,33 @@ impl CollisionList {
         self.cells_between(first, last)
     }
 
+    /// The triangles of a cell, with their indices in the list, in the list's
+    /// order (the original walks `first` to `first + count` of the triangle
+    /// array behind the cells).
+    ///
+    /// # Panics
+    ///
+    /// If the cell lies beyond the list's cells or names triangles beyond the
+    /// list: the original reads the bytes behind the list (a glitch candidate,
+    /// no list of the game does it; DEVIATIONS).
+    pub fn triangles_of(&self, cell: u16) -> impl Iterator<Item = TriangleHit> + '_ {
+        let cell = self
+            .cells
+            .get(usize::from(cell))
+            .expect("collision list: a cell index lies beyond the list's cells");
+        let first = usize::from(cell.first);
+        let run = self
+            .triangles
+            .get(first..first + usize::from(cell.count))
+            .expect("collision list: a cell names triangles beyond the list's triangles");
+        run.iter()
+            .enumerate()
+            .map(move |(i, &triangle)| TriangleHit {
+                index: (first + i) as u32,
+                triangle,
+            })
+    }
+
     /// H1 \[preferred\]. The cell coordinate of one axis kept inside the list
     /// (lowest first, then highest, as the original tests them) and counted
     /// from the list's lowest cell.
@@ -193,6 +250,26 @@ impl CollisionList {
     }
 }
 
+/// A vertex of a triangle (`vertices[index]`, 16 bytes each behind the
+/// header) for the queries that read the triangles' corners.
+///
+/// # Panics
+///
+/// If the vertex lies beyond the vertex list: the original reads the bytes
+/// behind the list (a glitch candidate, no model of the game does it;
+/// DEVIATIONS).
+pub(super) fn vertex_of(vertices: &VertexList, index: u16) -> &N64Vertex {
+    vertices
+        .vertices()
+        .get(usize::from(index))
+        .expect("collision query: a triangle names a vertex beyond the vertex list")
+}
+
+/// A vector's three components as an array (to index them by axis).
+pub(super) fn axes(vector: &Vec3) -> [f32; 3] {
+    [vector.x, vector.y, vector.z]
+}
+
 /// A header's three halfwords as an array.
 fn shorts(v: &ShortVec3) -> [i16; 3] {
     [v.x, v.y, v.z]
@@ -217,6 +294,52 @@ fn whole_cell_coordinate(value: i32, size: i32) -> i32 {
         quotient
     } else {
         quotient.wrapping_sub(1)
+    }
+}
+
+/// Builders of the small lists the unit tests of the queries use.
+#[cfg(test)]
+pub(super) mod test_support {
+    use super::*;
+
+    /// A vertex list of the given positions with the given draw extent.
+    pub fn vertex_list(positions: &[[i16; 3]], extent: u16) -> VertexList {
+        let mut bytes = vec![0; 0x18 + 16 * positions.len()];
+        bytes[0x14..0x16].copy_from_slice(&extent.to_be_bytes());
+        bytes[0x16..0x18].copy_from_slice(&(2 * positions.len() as u16).to_be_bytes());
+        for (i, position) in positions.iter().enumerate() {
+            for (j, value) in position.iter().enumerate() {
+                let at = 0x18 + 16 * i + 2 * j;
+                bytes[at..at + 2].copy_from_slice(&value.to_be_bytes());
+            }
+        }
+        VertexList::parse(&bytes).unwrap()
+    }
+
+    /// A triangle of three vertex numbers and flags.
+    pub fn triangle(vertices: [u16; 3], flags: u32) -> CollisionTriangle {
+        CollisionTriangle {
+            vertices,
+            flags: SurfaceFlags(flags),
+            ..CollisionTriangle::default()
+        }
+    }
+
+    /// A list of one cell that names all the triangles.
+    pub fn one_cell(triangles: Vec<CollisionTriangle>) -> CollisionList {
+        CollisionList {
+            cells: vec![CollisionCell {
+                first: 0,
+                count: triangles.len() as u16,
+            }],
+            triangles,
+            ..CollisionList::default()
+        }
+    }
+
+    /// A vector.
+    pub fn v(x: f32, y: f32, z: f32) -> Vec3 {
+        Vec3 { x, y, z }
     }
 }
 
@@ -307,6 +430,64 @@ mod tests {
         let mut corrupt = list();
         corrupt.strides = [4, 0xFFFF];
         let _ = corrupt.cells_in_int_box(&IntVec3::new(0, 0, 100), &IntVec3::new(0, 0, 100));
+    }
+
+    #[test]
+    fn a_cell_lists_its_run_of_triangles_with_their_indices() {
+        let triangle = |first: u16| CollisionTriangle {
+            vertices: [first, 0, 0],
+            ..CollisionTriangle::default()
+        };
+        let list = CollisionList {
+            cells: vec![
+                CollisionCell { first: 1, count: 2 },
+                CollisionCell { first: 0, count: 0 },
+            ],
+            triangles: (0..4).map(triangle).collect(),
+            ..CollisionList::default()
+        };
+        let hits: Vec<_> = list.triangles_of(0).collect();
+        assert_eq!(
+            hits,
+            vec![
+                TriangleHit {
+                    index: 1,
+                    triangle: triangle(1)
+                },
+                TriangleHit {
+                    index: 2,
+                    triangle: triangle(2)
+                },
+            ]
+        );
+        assert_eq!(list.triangles_of(1).count(), 0);
+    }
+
+    #[test]
+    #[should_panic(expected = "a cell names triangles beyond the list's triangles")]
+    fn a_run_beyond_the_triangles_panics() {
+        let list = CollisionList {
+            cells: vec![CollisionCell { first: 1, count: 2 }],
+            triangles: vec![CollisionTriangle::default(); 2],
+            ..CollisionList::default()
+        };
+        let _ = list.triangles_of(0);
+    }
+
+    #[test]
+    #[should_panic(expected = "a cell index lies beyond the list's cells")]
+    fn a_cell_beyond_the_cells_panics() {
+        let _ = CollisionList::default().triangles_of(0);
+    }
+
+    #[test]
+    fn the_flag_tests_look_at_any_and_at_all_bits() {
+        let flags = SurfaceFlags(0x1_0020);
+        assert!(flags.intersects(SurfaceFlags::WATER));
+        assert!(!flags.contains(SurfaceFlags::WATER));
+        assert!(flags.contains(SurfaceFlags::TWO_SIDED));
+        assert!(!SurfaceFlags(0).intersects(SurfaceFlags(u32::MAX)));
+        assert!(SurfaceFlags(0).contains(SurfaceFlags(0)));
     }
 
     #[test]

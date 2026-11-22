@@ -23877,16 +23877,6 @@ confidence = "medium"
 summary = "T1 fixed, 4b T11; the constants: R-bit. The flags of a triangle, and the mask of flags a query skips."
 
 [[type]]
-name = "CollisionTriangle"
-module = "bt_game::world::spatial"
-kind = "struct"
-size = "unknown"
-origin = []
-source = "decomp"
-confidence = "medium"
-summary = "T2 fixed, 4b T12. A triangle of a collision list (0xC bytes)."
-
-[[type]]
 name = "TriangleHit"
 module = "bt_game::world::spatial"
 kind = "struct"
@@ -23956,27 +23946,6 @@ origin = []
 source = "decomp"
 confidence = "medium"
 summary = "S3. The state of `world::spatial`: the cube grid, the zone bounds and the triangle the last query hit. Generic over the world because the nearest-prop search holds a filter of the game (4b §3.4)."
-
-[[type]]
-name = "LastHit"
-module = "bt_game::world::spatial::collision_list"
-kind = "struct"
-size = "unknown"
-origin = []
-globals = ["D_80127938", "D_8012795C"]
-source = "decomp"
-confidence = "medium"
-summary = "T5 fixed, 4b. The triangle the last query hit (`D_80127938`, `D_8012795C`)."
-
-[[type]]
-name = "FloorTriangle"
-module = "bt_game::world::spatial::floor_query"
-kind = "newtype"
-size = "unknown"
-origin = []
-source = "decomp"
-confidence = "medium"
-summary = "T8 fixed. A triangle handed to the player's floor search: three corners in whole units (18 bytes)."
 
 [[type]]
 name = "GridLayout"
@@ -24309,3 +24278,142 @@ globals = ["D_80123580"]
 source = "decomp"
 confidence = "medium"
 summary = "T60 fixed (R-1.10). The ROM table `D_80123580` of the map's wave: rows of four halfwords (map, mesh id, period, amplitude), ended by a row with map 0 whose period and amplitude `func_800EC898` uses when no row matches. ROM content, read by the loader and reached through `MeshWaveTableQuery`."
+
+# Step k1_world (wave 4b): the queries against a collision list
+# (g1/spatial_collision_list.md, core2/1E83B90.c). Two new entries, then
+# complete copies of K0-D's entries for the three records the queries read and
+# write, with the decomp views they are made from (origin, aliases) and their
+# fields (replacing the K0-D entries).
+
+[[type]]
+name = "SweepCandidate"
+module = "bt_game::world::spatial::sphere_query"
+kind = "struct"
+size = 0x4C
+origin = ["src/core2/1E83B90.c:LocalEntry"]
+aliases = ["src/core2/1E83B90.c:LocalTriangle"]
+aliases_note = "The two views of an entry of the sweep's chunk list `D_8012798C` in core2/1E83B90.c: the gather's (`LocalEntry`, which names the edges, the normal, the triangle and the corners) and the sphere test's (`LocalTriangle`)."
+source = "decomp"
+confidence = "medium"
+summary = "T7 fixed (g1/spatial_collision_list.md). A triangle a sweep may touch: its two edges from the first corner, its unit normal (turned to the sweep's start for a two-sided triangle), the triangle it comes from (its index in the collision list) and its corners as floats. The original's 0x4C-byte entry of the chunk list, which a `Vec` replaces (D-20)."
+
+[[type.field]]
+offset = 0x00
+name = "edge_ab"
+c_name = "edge0"
+seen_as = ["src/core2/1E83B90.c:LocalTriangle.edgeAB"]
+meaning = "the first corner to the second"
+confidence = "high"
+
+[[type.field]]
+offset = 0x0C
+name = "edge_ac"
+c_name = "edge1"
+seen_as = ["src/core2/1E83B90.c:LocalTriangle.edgeAC"]
+meaning = "the first corner to the third"
+confidence = "high"
+
+[[type.field]]
+offset = 0x18
+name = "normal"
+c_name = "normal"
+meaning = "the unit normal; for a two-sided triangle turned to the sweep's start"
+confidence = "high"
+
+[[type.field]]
+offset = 0x24
+name = "hit"
+c_name = "tri"
+seen_as = ["src/core2/1E83B90.c:LocalTriangle.triangle"]
+meaning = "the triangle the entry comes from (a pointer into the collision list; the port keeps its index and a copy)"
+confidence = "high"
+
+[[type.field]]
+offset = 0x28
+name = "corners"
+c_name = "points"
+seen_as = ["src/core2/1E83B90.c:LocalTriangle.vertices"]
+meaning = "the three corners as floats"
+confidence = "high"
+
+[[type]]
+name = "ModelGeometry"
+module = "bt_game::world::spatial::collision_list"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T6 fixed (g1/spatial_collision_list.md). The data a query runs against: a model's collision list and the vertex list its triangles index (the original's `coll` and `vtx_list`); the vertex list's extent is the early exit of every query."
+
+[[type]]
+name = "CollisionTriangle"
+module = "bt_game::world::spatial"
+kind = "struct"
+size = 0xC
+origin = ["src/core2/1E83B90.c:ABTri"]
+aliases = ["src/core2/1E83B90.c:LocalTri_800ABCE0", "src/core2/1E83B90.c:LocalTri_800AD2C8", "src/core2/1E83B90.c:TriAD894"]
+aliases_note = "The four views of a triangle of a collision list in core2/1E83B90.c (the segment and sphere queries', the sweep's gather's, the floor gather's and the path test's): three vertex numbers, a halfword nobody reads, the flags."
+source = "decomp"
+confidence = "medium"
+summary = "T2 fixed, 4b T12. A triangle of a collision list (0xC bytes): its three vertex numbers (halfwords into the model's vertex list) and its flags."
+
+[[type.field]]
+offset = 0x00
+name = "vertices"
+c_name = "vertex"
+seen_as = ["src/core2/1E83B90.c:LocalTri_800AD2C8.index", "src/core2/1E83B90.c:TriAD894.local_0"]
+meaning = "the numbers of the three corners in the model's vertex list"
+confidence = "high"
+
+[[type.field]]
+offset = 0x06
+name = "unknown_06"
+c_name = "pad"
+meaning = "no reader in the queries (the first reader names it)"
+confidence = "low"
+
+[[type.field]]
+offset = 0x08
+name = "flags"
+c_name = "flags"
+meaning = "surface flags: bit 16 two-sided, bits 17 and 5 water, bits 12 to 8 the materials"
+confidence = "high"
+
+[[type]]
+name = "LastHit"
+module = "bt_game::world::spatial::collision_list"
+kind = "struct"
+size = 0x54
+origin = ["src/core2/1E83B90.c:BufferAA3B4"]
+aliases = ["src/core2/1E83B90.c:ColorAAAE0"]
+globals = ["D_80127938", "D_8012795C"]
+aliases_note = "`D_80127938` and `D_8012795C` are one block of 0x54 bytes in the original (three vertices as floats, then their colours as four floats each): the remembering function sees it as `BufferAA3B4`, the colour getter as `ColorAAAE0` (from +0x24)."
+source = "decomp"
+confidence = "medium"
+summary = "T5 fixed, 4b. The triangle the last query hit (`D_80127938`, `D_8012795C`): its three vertices and their colours, which the callers that tint and attach read."
+
+[[type.field]]
+offset = 0x00
+name = "vertices"
+c_name = "local_0"
+meaning = "the three corners as floats (`D_80127938`)"
+confidence = "high"
+
+[[type.field]]
+offset = 0x24
+name = "colours"
+c_name = "local_1"
+seen_as = ["src/core2/1E83B90.c:ColorAAAE0.local_0"]
+meaning = "the corners' colours as four floats each, 0 to 255 (`D_8012795C`)"
+confidence = "high"
+
+[[type]]
+name = "FloorTriangle"
+module = "bt_game::world::spatial::floor_query"
+kind = "newtype"
+size = 0x12
+origin = ["src/core2/1E83B90.c:LocalOutput"]
+source = "decomp"
+confidence = "medium"
+summary = "T8 fixed. A triangle handed to the player's floor search: three corners in whole units (nine halfwords, 18 bytes), which the floor gather appends behind the caller's cursor."
