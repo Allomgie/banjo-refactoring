@@ -1,0 +1,302 @@
+# Harness specification for bt_game_core::world::spatial::zones, the plan's
+# rest `rest_spatial_zones_a` (g1/spatial_zones.md; docs/VERIFICATION.md §4):
+# the first part of core2/1EA5180.c (decomp dd255b2).
+#
+# Compared here, 17 of the 20 functions of the part: the run's address
+# helpers func_800CB890, CB8BC, CB8F0, CB910, CB948, CB968 (a group's first
+# volume, the end of its volumes, the end of its run: addresses of the volume
+# pool, which the port gives as places, F2 to F4), the leaf's six steps
+# func_800CB988, CB9B4, CB9D8, CB9FC, CBA20, CBA44 (stubs of
+# _gcboundDll_entrypoint_0, 1, 2, 6, 7, 8, each given the address of
+# D_8012AE80), the empty func_800CB9AC, the sets' switch func_800CBB70, the
+# regions' switch func_800CBB80 and the set getters func_800CBBC0 and
+# func_800CBBE0.
+# func_800CBA68, func_800CBAC8 and func_800CBB18 (the leaf's entry points 3, 4
+# and 5) have no Rust item (the plan merges them with the leaf's functions:
+# 4d, zone_bounds) and no entry here.
+#
+# State. D_8012AE80 is one block of 0xE0 bytes: three (count, pointer) pairs
+# to arrays of groups (0x1C bytes each) and the sets' table D_8012AE98 (+0x18,
+# 200 bytes). The three counts are 3 and the arrays hold three groups, so that
+# the group indices the functions take (0 to 2) lie inside the lists, as the
+# port requires (Q-4b1-6). D_8012AF60 points to the volume pool (a run pool,
+# bt_core::collections: element size 0x18, 16 elements, head included); the
+# six address helpers only compute with its address, through func_800B42A0,
+# which runs for real. A group's run is its handle at +0x18 (start, count).
+# The helpers' group is a struct input of its own: its run starts at 1 to 8
+# and has 0 to 8 elements, its packed word names 0 to 6 volumes, so that
+# every address lies inside the pool's object. The empty run (start 0, the
+# original's address 0) has its own file, spatial_zones_empty.toml.
+#
+# The helpers return addresses: the adapter turns the port's place into
+# the pool's address plus 4 plus 0x18 times the place, as the original
+# computes it (a reference to the pool's object).
+
+module = "bt_game_core::world::spatial::zones"
+tu = "core2/1EA5180.c"
+# Every function reads the lists, the sets' table or a group's run and writes
+# the same (or calls a stub): snapshot (R-6.5), confirmed.
+verification = "snapshot"
+callees = "function"
+cases = 600
+
+# ---- layouts ----
+
+# A group (GroupCB, 0x1C bytes) as a helper's input: the packed word names
+# 0 to 6 volumes (bits 31..9), any switch and blocker count; the run begins at
+# element 1 to 8 and holds 0 to 8 elements (the volumes may be more than the
+# run holds: the blocker range is then reversed).
+[[layout]]
+name = "Group"
+size = 0x1C
+fields = [
+  { offset = 0x00, type = "u32", name = "packed", range = [0.0, 3583.0], special = [0, 256, 255, 512, 511, 768, 1536, 3072, 3583] },
+  { offset = 0x04, type = "f32[3]", name = "centre", range = [-1000.0, 1000.0], special = [0.0, 1.0] },
+  { offset = 0x10, type = "f32", name = "radius", range = [0.0, 1000000.0], special = [0.0, 1.0] },
+  { offset = 0x14, type = "i32", name = "set", range = "any", special = [0, 1, -1] },
+  { offset = 0x18, type = "i16", name = "start", range = [1.0, 8.0], special = [1, 2, 8] },
+  { offset = 0x1A, type = "i16", name = "count", range = [0.0, 8.0], special = [0, 1, 2, 8] },
+]
+
+# The array of three groups a list points to (a heap block of the original).
+[[layout]]
+name = "GroupArray"
+size = 0x54
+fields = [
+  { offset = 0x00, type = "u32", name = "packed0", range = "any", special = [0, 256, 255, 512, 511, 4294967295, 2147483648] },
+  { offset = 0x04, type = "f32[3]", name = "centre0", range = [-1000.0, 1000.0], special = [0.0, 1.0] },
+  { offset = 0x10, type = "f32", name = "radius0", range = [0.0, 1000000.0], special = [0.0, 1.0] },
+  { offset = 0x14, type = "i32", name = "set0", range = "any", special = [0, 1, -1, 199, 2147483647, -2147483648] },
+  { offset = 0x18, type = "i16", name = "start0", range = [0.0, 8.0], special = [0, 1, 8] },
+  { offset = 0x1A, type = "i16", name = "count0", range = [0.0, 8.0], special = [0, 1, 8] },
+  { offset = 0x1C, type = "u32", name = "packed1", range = "any", special = [0, 256, 255, 512, 511, 4294967295, 2147483648] },
+  { offset = 0x20, type = "f32[3]", name = "centre1", range = [-1000.0, 1000.0], special = [0.0, 1.0] },
+  { offset = 0x2C, type = "f32", name = "radius1", range = [0.0, 1000000.0], special = [0.0, 1.0] },
+  { offset = 0x30, type = "i32", name = "set1", range = "any", special = [0, 1, -1, 199, 2147483647, -2147483648] },
+  { offset = 0x34, type = "i16", name = "start1", range = [0.0, 8.0], special = [0, 1, 8] },
+  { offset = 0x36, type = "i16", name = "count1", range = [0.0, 8.0], special = [0, 1, 8] },
+  { offset = 0x38, type = "u32", name = "packed2", range = "any", special = [0, 256, 255, 512, 511, 4294967295, 2147483648] },
+  { offset = 0x3C, type = "f32[3]", name = "centre2", range = [-1000.0, 1000.0], special = [0.0, 1.0] },
+  { offset = 0x48, type = "f32", name = "radius2", range = [0.0, 1000000.0], special = [0.0, 1.0] },
+  { offset = 0x4C, type = "i32", name = "set2", range = "any", special = [0, 1, -1, 199, 2147483647, -2147483648] },
+  { offset = 0x50, type = "i16", name = "start2", range = [0.0, 8.0], special = [0, 1, 8] },
+  { offset = 0x52, type = "i16", name = "count2", range = [0.0, 8.0], special = [0, 1, 8] },
+]
+
+# D_8012AE80 and D_8012AE98: the three lists (count, pointer) and the sets'
+# table.
+[[layout]]
+name = "ZoneBounds"
+size = 0xE0
+fields = [
+  { offset = 0x00, type = "i32", name = "territories_count", range = [3.0, 3.0] },
+  { offset = 0x04, type = "ptr", name = "territories", points_to = "GroupArray" },
+  { offset = 0x08, type = "i32", name = "regions_count", range = [3.0, 3.0] },
+  { offset = 0x0C, type = "ptr", name = "regions", points_to = "GroupArray" },
+  { offset = 0x10, type = "i32", name = "sound_areas_count", range = [3.0, 3.0] },
+  { offset = 0x14, type = "ptr", name = "sound_areas", points_to = "GroupArray" },
+  { offset = 0x18, type = "u8[200]", name = "set_enabled", range = [0.0, 255.0], special = [0, 1, 255] },
+]
+
+# The volume pool: the header (element size 0x18, 16 elements with the head)
+# and the elements, which the helpers never read.
+[[layout]]
+name = "VolumePool"
+size = 0x184
+fields = [
+  { offset = 0x0, type = "i16", name = "element_size", range = [24.0, 24.0] },
+  { offset = 0x2, type = "i16", name = "capacity", range = [16.0, 16.0] },
+  { offset = 0x4, type = "u32[3]", name = "head", range = "any" },
+]
+
+# D_8012AF60, the pool pointer.
+[[layout]]
+name = "VolumePoolRef"
+size = 4
+fields = [
+  { offset = 0x0, type = "ptr", name = "pool", points_to = "VolumePool" },
+]
+
+# ---- state ----
+
+[[state]]
+name = "zones"
+global = "D_8012AE80"
+layout = "ZoneBounds"
+
+[[state]]
+name = "volumes"
+global = "D_8012AF60"
+layout = "VolumePoolRef"
+
+# ---- the run's address helpers (F2 to F4) ----
+
+# F2. The address of a group's first volume (the pool's address plus 4 plus
+# 0x18 times the run's start); func_800B42A0 runs for real.
+[[function]]
+original = "func_800CB890"
+rust = "ZoneBounds::first_volume"
+returns = "ptr"
+allow = ["func_800B42A0", "func_800B39D0"]
+inputs = [
+  { name = "group", type = "Group*" },
+]
+notes = "The place of the first volume as the address of the pool's element."
+
+# F3. The same address through a K&R wrapper that passes the group on.
+[[function]]
+original = "func_800CB8F0"
+rust = "ZoneBounds::volume_span (start)"
+returns = "ptr"
+allow = ["func_800CB890", "func_800B42A0", "func_800B39D0"]
+inputs = [
+  { name = "group", type = "Group*" },
+]
+notes = "[D] K&R: declared without parameters, the group passes through the register."
+
+# F3. The end of the volumes: the first volume's address plus 0x18 times the
+# volume count (bits 31..9 of the packed word).
+[[function]]
+original = "func_800CB910"
+rust = "ZoneBounds::volume_span (end)"
+returns = "ptr"
+allow = ["func_800CB8F0", "func_800CB890", "func_800B42A0", "func_800B39D0"]
+inputs = [
+  { name = "group", type = "Group*" },
+]
+notes = "The packed word names 0 to 6 volumes."
+
+# F4. The beginning of the blockers is the end of the volumes (a K&R wrapper).
+[[function]]
+original = "func_800CB948"
+rust = "ZoneBounds::blocker_span (start)"
+returns = "ptr"
+allow = ["func_800CB910", "func_800CB8F0", "func_800CB890", "func_800B42A0", "func_800B39D0"]
+inputs = [
+  { name = "group", type = "Group*" },
+]
+notes = "[D] K&R: declared without parameters."
+
+# F4. The end of the run: the first volume's address plus 0x18 times the
+# run's count (the halfword at +0x1A).
+[[function]]
+original = "func_800CB8BC"
+rust = "ZoneBounds::blocker_span (end)"
+returns = "ptr"
+allow = ["func_800CB890", "func_800B42A0", "func_800B39D0"]
+inputs = [
+  { name = "group", type = "Group*" },
+]
+notes = "The run holds 0 to 8 elements; the packed word's volumes may exceed them (the start of the blockers is then behind the end)."
+
+[[function]]
+original = "func_800CB968"
+rust = "ZoneBounds::blocker_span (end)"
+returns = "ptr"
+allow = ["func_800CB8BC", "func_800CB890", "func_800B42A0", "func_800B39D0"]
+inputs = [
+  { name = "group", type = "Group*" },
+]
+notes = "[D] K&R: declared without parameters; the same end as func_800CB8BC."
+
+# ---- the leaf's steps (F5 to F7) ----
+
+# F5. Empty.
+[[function]]
+original = "func_800CB9AC"
+rust = "ZoneBounds::end_map"
+inputs = []
+notes = "Empty in the original: the lists, the sets' table and the pool stay as the case holds them."
+
+# F6. The leaf's reset, set-up and free. The block's address is the stub's
+# argument (the port's up-call has none: the leaf reaches the state through
+# SpatialState); the adapter logs it.
+[[function]]
+original = "func_800CB988"
+rust = "reset_zone_bounds"
+inputs = []
+stubs = [
+  { callee = "_gcboundDll_entrypoint_0", args = ["ptr"] },
+]
+
+[[function]]
+original = "func_800CB9B4"
+rust = "init_zone_bounds"
+inputs = []
+stubs = [
+  { callee = "_gcboundDll_entrypoint_1", args = ["ptr"] },
+]
+
+[[function]]
+original = "func_800CB9D8"
+rust = "free_zone_bounds"
+inputs = []
+stubs = [
+  { callee = "_gcboundDll_entrypoint_2", args = ["ptr"] },
+]
+
+# F7. The three closing steps.
+[[function]]
+original = "func_800CB9FC"
+rust = "sort_zone_volumes"
+inputs = []
+stubs = [
+  { callee = "_gcboundDll_entrypoint_6", args = ["ptr"] },
+]
+
+[[function]]
+original = "func_800CBA20"
+rust = "merge_zone_groups"
+inputs = []
+stubs = [
+  { callee = "_gcboundDll_entrypoint_7", args = ["ptr"] },
+]
+
+[[function]]
+original = "func_800CBA44"
+rust = "finish_zone_bounds"
+inputs = []
+stubs = [
+  { callee = "_gcboundDll_entrypoint_8", args = ["ptr"] },
+]
+
+# ---- the regions' sets and switches (F15 to F18) ----
+
+# F15. Stores the low byte of `enabled` at the set's index [O1]. The sets of
+# the callers are 0 to 199 (an index beyond the table is a unit test).
+[[function]]
+original = "func_800CBB70"
+rust = "ZoneBounds::set_region_set_enabled"
+inputs = [
+  { name = "set", type = "i32", range = [0.0, 199.0], special = [0, 1, 198, 199] },
+  { name = "enabled", type = "i32", range = "any", special = [0, 1, 2, 255, 256, 257, -1, 65536, 2147483647, -2147483648] },
+]
+notes = "The word is stored as a byte: 256 and 65536 store 0, -1 stores 255."
+
+# F16. Sets or clears bit 8 of a region group's packed word.
+[[function]]
+original = "func_800CBB80"
+rust = "ZoneBounds::set_region_group_enabled"
+inputs = [
+  { name = "group", type = "i32", range = [0.0, 2.0], special = [0, 1, 2] },
+  { name = "enable", type = "i32", range = "any", special = [0, 1, 2, 255, 256, 65536, -1, 2147483647, -2147483648] },
+]
+notes = "The argument is only tested against 0; the other bits of the word stay (the lists' packed words are any word)."
+
+# F17. The set of a region group.
+[[function]]
+original = "func_800CBBC0"
+rust = "ZoneBounds::region_set"
+returns = "i32"
+inputs = [
+  { name = "group", type = "i32", range = [0.0, 2.0], special = [0, 1, 2] },
+]
+
+# F18. The reverb kind (the set field) of a sound-area group.
+[[function]]
+original = "func_800CBBE0"
+rust = "ZoneBounds::sound_area_set"
+returns = "i32"
+inputs = [
+  { name = "group", type = "i32", range = [0.0, 2.0], special = [0, 1, 2] },
+]

@@ -1,0 +1,107 @@
+# Harness specification for bt_game_core::world::spatial::zones, the empty
+# run (rest_spatial_zones_a; docs/VERIFICATION.md §4): the run's address
+# helpers of core2/1EA5180.c (func_800CB890, CB8BC, CB8F0, CB910, CB948,
+# CB968) for a group without a run.
+#
+# A group without a run has the handle (0, 0) and, in the game, no volumes and
+# no blockers: the original computes with address 0 (func_800B42A0 gives 0
+# for a handle that starts at 0, without reading the pool, which may then be
+# missing) and every address is 0. The packed word names no volumes here
+# (bits 31..9 are 0; the switch and the blocker count are any), because the
+# port has no place to give for volumes behind address 0 and panics there
+# (a glitch candidate, DEVIATIONS; a unit test). The pool pointer is NULL in
+# about a quarter of the cases.
+
+module = "bt_game_core::world::spatial::zones"
+tu = "core2/1EA5180.c"
+verification = "snapshot"
+callees = "function"
+cases = 300
+
+[[layout]]
+name = "Group"
+size = 0x1C
+fields = [
+  { offset = 0x00, type = "u32", name = "packed", range = [0.0, 511.0], special = [0, 256, 255, 511] },
+  { offset = 0x04, type = "f32[3]", name = "centre", range = [-1000.0, 1000.0], special = [0.0, 1.0] },
+  { offset = 0x10, type = "f32", name = "radius", range = [0.0, 1000000.0], special = [0.0, 1.0] },
+  { offset = 0x14, type = "i32", name = "set", range = "any", special = [0, 1, -1] },
+  { offset = 0x18, type = "i16", name = "start", range = [0.0, 0.0] },
+  { offset = 0x1A, type = "i16", name = "count", range = [0.0, 0.0] },
+]
+
+[[layout]]
+name = "VolumePool"
+size = 0x184
+fields = [
+  { offset = 0x0, type = "i16", name = "element_size", range = [24.0, 24.0] },
+  { offset = 0x2, type = "i16", name = "capacity", range = [16.0, 16.0] },
+  { offset = 0x4, type = "u32[3]", name = "head", range = "any" },
+]
+
+[[layout]]
+name = "VolumePoolRef"
+size = 4
+fields = [
+  { offset = 0x0, type = "ptr", name = "pool", points_to = "VolumePool", nullable = true },
+]
+
+[[state]]
+name = "volumes"
+global = "D_8012AF60"
+layout = "VolumePoolRef"
+
+[[function]]
+original = "func_800CB890"
+rust = "ZoneBounds::first_volume"
+returns = "ptr"
+allow = ["func_800B42A0", "func_800B39D0"]
+inputs = [
+  { name = "group", type = "Group*" },
+]
+notes = "No run: 0, whether or not the pool exists."
+
+[[function]]
+original = "func_800CB8F0"
+rust = "ZoneBounds::volume_span (start)"
+returns = "ptr"
+allow = ["func_800CB890", "func_800B42A0", "func_800B39D0"]
+inputs = [
+  { name = "group", type = "Group*" },
+]
+
+[[function]]
+original = "func_800CB910"
+rust = "ZoneBounds::volume_span (end)"
+returns = "ptr"
+allow = ["func_800CB8F0", "func_800CB890", "func_800B42A0", "func_800B39D0"]
+inputs = [
+  { name = "group", type = "Group*" },
+]
+
+[[function]]
+original = "func_800CB948"
+rust = "ZoneBounds::blocker_span (start)"
+returns = "ptr"
+allow = ["func_800CB910", "func_800CB8F0", "func_800CB890", "func_800B42A0", "func_800B39D0"]
+inputs = [
+  { name = "group", type = "Group*" },
+]
+
+[[function]]
+original = "func_800CB8BC"
+rust = "ZoneBounds::blocker_span (end)"
+returns = "ptr"
+allow = ["func_800CB890", "func_800B42A0", "func_800B39D0"]
+inputs = [
+  { name = "group", type = "Group*" },
+]
+
+[[function]]
+original = "func_800CB968"
+rust = "ZoneBounds::blocker_span (end)"
+returns = "ptr"
+allow = ["func_800CB8BC", "func_800CB890", "func_800B42A0", "func_800B39D0"]
+inputs = [
+  { name = "group", type = "Group*" },
+]
