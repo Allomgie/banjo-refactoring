@@ -127,6 +127,18 @@ pub trait FrameworkWorld {
     /// (`func_80101238`; `subsystems::progress`'s "ability learned"
     /// announcement, `g4/progress.md` F7).
     fn broadcast_message(&mut self, message: Message, argument: i32);
+
+    /// The other vertex buffer an actor draws a model with (`func_80103D00`;
+    /// `g4/mesh_fx.md` C2, step `rest_mesh_fx_a`, D-4b-5; owner: 4a group 1).
+    fn other_vertices_for(
+        &mut self,
+        actor: ActorIndex,
+        model: Option<AssetRef>,
+    ) -> Option<VertexBufferRef>;
+
+    /// Releases an actor's resources (`func_8010381C`; as
+    /// [`FrameworkWorld::other_vertices_for`]).
+    fn release_resources(&mut self, actor: ActorIndex);
 }
 
 /// The framework's state: the original's globals of the actor framework.
@@ -1029,4 +1041,36 @@ pub trait ModelRenderWorld: PoseBuffers + Sized {
         source: VertexBufferRef,
         colours: RecolourSource<'_>,
     );
+
+    /// Binds a set of mesh groups to a vertex buffer (`_glid_entrypoint_5`;
+    /// `g4/mesh_fx.md` C2, step `rest_mesh_fx_a`, D-4b-5; owner: group 1 of 4b).
+    fn set_mesh_group_vertices(&mut self, groups: MeshGroupsRef, vertices: Option<VertexBufferRef>);
+
+    /// Binds a set of mesh groups to the second vertex buffer
+    /// (`_glid_entrypoint_6`; as [`ModelRenderWorld::set_mesh_group_vertices`]).
+    fn set_mesh_group_other_vertices(
+        &mut self,
+        groups: MeshGroupsRef,
+        vertices: Option<VertexBufferRef>,
+    );
+
+    /// Makes the mesh groups of a model (`_glidmake_entrypoint_5`, called with
+    /// no translation); `None` for a model without groups.
+    fn new_mesh_groups(&mut self, model_asset: u16) -> Option<MeshGroupsRef>;
+
+    /// Frees a set of mesh groups (`_glidmake_entrypoint_4`).
+    fn free_mesh_groups(&mut self, groups: MeshGroupsRef);
+
+    /// The mesh ids of a set of mesh groups, in the list's order
+    /// (`_glidmake_entrypoint_1`; the original's list of ids with a skip count
+    /// per id is the lower crate's).
+    fn mesh_group_ids(&mut self, groups: MeshGroupsRef) -> Vec<i16>;
+
+    /// The bounds of one mesh of a set of mesh groups
+    /// (`_glidmake_entrypoint_2`).
+    fn mesh_group_bounds(
+        &mut self,
+        groups: MeshGroupsRef,
+        mesh: i16,
+    ) -> crate::world::mesh_fx::MeshBounds;
 }

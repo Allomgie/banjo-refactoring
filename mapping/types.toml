@@ -23539,16 +23539,6 @@ confidence = "medium"
 summary = "The effect data of a mesh effect of the kind `MeshBounce`. **Provisional declaration of wave 4b's step K0-D** (owner: 4d L6 (`world::mesh_fx` leaves); it completes it)."
 
 [[type]]
-name = "MeshBounds"
-module = "bt_game::world::mesh_fx"
-kind = "struct"
-size = "unknown"
-origin = []
-source = "decomp"
-confidence = "medium"
-summary = "The effect data of a mesh effect of the kind `MeshBounds`. **Provisional declaration of wave 4b's step K0-D** (owner: 4d L6 (`world::mesh_fx` leaves); it completes it)."
-
-[[type]]
 name = "MeshEffectHost"
 module = "bt_game::world::mesh_fx"
 kind = "newtype"
@@ -24273,3 +24263,49 @@ origin = []
 source = "decomp"
 confidence = "medium"
 summary = "T9 [preferred]. A node index of func_800D7E38's walk: an index, or the end marker -9999 (the last node as a start, the node count plus the offset as an end)."
+
+# Step rest_mesh_fx_a of wave 4b: bt_game::world::mesh_fx.
+# MeshBounds is K0-D's stand-in completed (a complete copy of its entry, the
+# fields in offset order); MeshWaveTable is new.
+
+[[type]]
+name = "MeshBounds"
+module = "bt_game::world::mesh_fx"
+kind = "struct"
+size = 12
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The bounds of one mesh of a set of mesh groups: two corners in whole units, the two s16 triples `_glidmake_entrypoint_2` writes through its two output pointers (the controller keeps them at +0x14 and +0x1A, the map's wave at +0 and +6). The original has no struct for them (a pair of `s16 *`)."
+fields_note = "The two corners of the bounds."
+
+[[type.field]]
+offset = 0x0
+name = "low"
+c_name = "-"
+c_type = "s16[3]"
+rust_type = "[i16; 3]"
+meaning = "the lower corner (x, y, z)"
+confidence = "medium"
+evidence = "func_800EDA2C compares x and z of a point with the corners; func_800EC898 passes the wave's +0 and +6 to _glidmake_entrypoint_2"
+
+[[type.field]]
+offset = 0x6
+name = "high"
+c_name = "-"
+c_type = "s16[3]"
+rust_type = "[i16; 3]"
+meaning = "the upper corner (x, y, z)"
+confidence = "medium"
+evidence = "as low"
+
+[[type]]
+name = "MeshWaveTable"
+module = "bt_game::world::mesh_fx"
+kind = "struct"
+size = "unknown"
+origin = []
+globals = ["D_80123580"]
+source = "decomp"
+confidence = "medium"
+summary = "T60 fixed (R-1.10). The ROM table `D_80123580` of the map's wave: rows of four halfwords (map, mesh id, period, amplitude), ended by a row with map 0 whose period and amplitude `func_800EC898` uses when no row matches. ROM content, read by the loader and reached through `MeshWaveTableQuery`."

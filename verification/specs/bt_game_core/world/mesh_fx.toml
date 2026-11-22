@@ -1,0 +1,519 @@
+# Harness specification for the part of bt_game_core::world::mesh_fx that wave 4b's
+# step rest_mesh_fx_a ports from g4/mesh_fx.md (docs/VERIFICATION.md section 4).
+#
+# core2/1EDED00.c (the actors' mesh effects), core2/1EC6180.c (the controller
+# and the map's wave) of the decomp dd255b2: func_80105C20, func_80105C48,
+# func_80105DFC, func_80106138, func_801061D8, func_80106314, func_801063C0,
+# func_801063EC, func_8010647C, func_8010649C, func_80106520, func_801065A4,
+# func_800EC890, func_800EC898, func_800EC9E0, func_800ED9B4, func_800EDA24 and
+# func_800EDA2C. Compared through their callers (they run for real, `allow`):
+# func_801060E4 (the release of one instance, the port's private
+# `free_instance`), func_80106320 (one effect appended, `make_effect`) and
+# func_800ED964 (`ControllerEffect::begin`). Dropped: func_80105CD0 (the
+# defragmentation, D-20); it has no Rust item and no entry.
+#
+# State. D_80136ED0 is the pool of instances: a free list of the heap
+# (core2/freelist.c: { element_size = 8, capacity, slots }, slot 0 the head),
+# each slot in use being { handle, vector }, the handle the mesh groups of the
+# actor's model (stubbed: a word) and the vector (core2/vector.c: element
+# size 0xA8, begin, end, end of the room, then the entries { key, kind, id,
+# data[0xA0] }) the instance's effects. D_80136ED4 points at the vector of the
+# instance that runs, D_80136ED8 at the marker the running effect is made for.
+# The standard generator can only make NULL pointers, so the oracle test
+# (port_tests/tests/world_mesh_fx.rs) gives every case its pool (`Pool5`: head
+# and four slots, some in use, each with a vector of room for five effects,
+# `EffVec5`), its actor and marker, and the stubs' objects (the list of mesh
+# ids, the model, the vertex buffers); see the test.
+#
+# The pool and the vectors live in the served heap (I11): a new pool, a pool
+# that grows by ten slots, a new vector, a vector that grows by five effects and
+# the frees of all of them are compared with their bytes (`layouts`: the blocks
+# have pointers into each other). The callees that belong to the TU or the
+# libraries run for real (`allow`); the mesh groups' calls (_glidmake_*,
+# _glid_*) and the kinds' hooks (the eleven rows of D_80124440: the
+# loader stubs _id*_entrypoint_N and func_800EDB20, func_800EE108,
+# func_800EDAF4, which the next part ports) are stubs, logged with their
+# arguments.
+#
+# D_80123580 is the table of the map's wave (func_800EC898): two rows of
+# four halfwords (map, mesh, period, amplitude), the second the end row.
+
+module = "bt_game_core::world::mesh_fx"
+tu = "core2/1EDED00.c, core2/1EC6180.c"
+# The functions read and write defined state (the pool, the instances, the
+# actor's fields, the controller and the wave), no display list: snapshot (R-6.5),
+# confirmed (the automatic suggestion for the TUs was not a pure one).
+verification = "snapshot"
+callees = "function"
+cases = 600
+
+[heap]
+alloc = "heap_alloc"
+realloc = "heap_realloc"
+free = "heap_free"
+layouts = ["Pool15"]
+
+# ---- layouts ----
+
+# The actor: the marker, the three flag words and the mesh effect's id
+# (the halfword at +0x90, 0 for none).
+[[layout]]
+name = "Actor"
+size = 0xA0
+fields = [
+  { offset = 0x0, type = "ptr", name = "marker", points_to = "Marker" },
+  { offset = 0x70, type = "u32", name = "territory" },
+  { offset = 0x74, type = "u32", name = "behaviour" },
+  { offset = 0x7C, type = "u32", name = "activity" },
+  { offset = 0x90, type = "i16", name = "mesh_fx", range = [0.0, 0.0] },
+]
+
+# The marker: the model asset (+0x14).
+[[layout]]
+name = "Marker"
+size = 0x30
+fields = [
+  { offset = 0x14, type = "u16", name = "model", special = [0, 1, 0x1234, 0xFFFF] },
+]
+
+# The pool: head and four slots; slot i is { handle (or the link of a free
+# slot in its first halfword), vector }.
+[[layout]]
+name = "Pool5"
+size = 44
+fields = [
+  { offset = 0x8, type = "ptr", name = "vector0", points_to = "EffVec5", nullable = true },
+  { offset = 0x10, type = "ptr", name = "vector1", points_to = "EffVec5", nullable = true },
+  { offset = 0x18, type = "ptr", name = "vector2", points_to = "EffVec5", nullable = true },
+  { offset = 0x20, type = "ptr", name = "vector3", points_to = "EffVec5", nullable = true },
+  { offset = 0x28, type = "ptr", name = "vector4", points_to = "EffVec5", nullable = true },
+]
+
+# The pool after it grew by ten slots (a block of the heap).
+[[layout]]
+name = "Pool15"
+size = 124
+fields = [
+
+  { offset = 8, type = "ptr", name = "vector0" },
+  { offset = 16, type = "ptr", name = "vector1" },
+  { offset = 24, type = "ptr", name = "vector2" },
+  { offset = 32, type = "ptr", name = "vector3" },
+  { offset = 40, type = "ptr", name = "vector4" },
+  { offset = 48, type = "ptr", name = "vector5" },
+  { offset = 56, type = "ptr", name = "vector6" },
+  { offset = 64, type = "ptr", name = "vector7" },
+  { offset = 72, type = "ptr", name = "vector8" },
+  { offset = 80, type = "ptr", name = "vector9" },
+  { offset = 88, type = "ptr", name = "vector10" },
+  { offset = 96, type = "ptr", name = "vector11" },
+  { offset = 104, type = "ptr", name = "vector12" },
+  { offset = 112, type = "ptr", name = "vector13" },
+  { offset = 120, type = "ptr", name = "vector14" },
+]
+
+# A case's vector of effects: element size, begin, end, end of the room; the
+# entries follow (key, kind, id, data), room for five. The object is 16 bytes
+# longer than its room, so that the end of the room does not lie at the start of
+# the next object (normalised pointers, VERIFICATION section 3). The vectors the
+# functions make are blocks of the heap without a layout: their pointers are
+# raw addresses, which the adapter computes from the heap's bump allocation.
+[[layout]]
+name = "EffVec5"
+size = 872
+fields = [
+  { offset = 0x4, type = "ptr", name = "begin" },
+  { offset = 0x8, type = "ptr", name = "end" },
+  { offset = 0xC, type = "ptr", name = "mem_end" },
+]
+
+# The list of mesh ids a set of mesh groups gives (the stub's object): the
+# count, then per id its number, a skip count and that many halfwords.
+[[layout]]
+name = "IdList"
+size = 0x80
+fields = []
+
+# What the model cache and the vertex calls hand out (opaque).
+[[layout]]
+name = "Model"
+size = 0x10
+fields = []
+
+[[layout]]
+name = "Vertices"
+size = 0x10
+fields = []
+
+# The controller (core2/1EC6180.c, 0xA0 bytes): what the functions here read
+# and write. The callbacks are none (no function stores one in the game), the
+# mode is 0 to 7.
+[[layout]]
+name = "Controller"
+size = 0xA0
+fields = [
+  { offset = 0x0, type = "u8", name = "sound", special = [0, 1, 255] },
+  { offset = 0x4, type = "f32", name = "from", range = [-100.0, 100.0] },
+  { offset = 0x8, type = "f32", name = "to", range = [-100.0, 100.0] },
+  { offset = 0xC, type = "u32", name = "callback", range = [0.0, 0.0] },
+  { offset = 0x10, type = "u32", name = "stored_callback", range = [0.0, 0.0] },
+  { offset = 0x14, type = "i16[3]", name = "low", range = [-100.0, 100.0], special = [0, -1, 1] },
+  { offset = 0x1A, type = "i16[3]", name = "high", range = [-100.0, 100.0], special = [0, -1, 1] },
+  { offset = 0x20, type = "f32", name = "pitch_min", range = [0.0, 2.0] },
+  { offset = 0x24, type = "f32", name = "pitch_max", range = [0.0, 2.0] },
+  { offset = 0x28, type = "u8", name = "pending", special = [0, 1, 2] },
+  { offset = 0x29, type = "u8", name = "mode", range = [0.0, 7.0] },
+  { offset = 0x2C, type = "f32[3]", name = "start", range = [-1000.0, 1000.0] },
+  { offset = 0x38, type = "f32[3]", name = "end", range = [-1000.0, 1000.0] },
+  { offset = 0x44, type = "f32", name = "time", range = [-10.0, 10.0] },
+  { offset = 0x48, type = "f32", name = "duration", range = [-10.0, 10.0] },
+  { offset = 0x4C, type = "i16", name = "current" },
+  { offset = 0x4E, type = "i16", name = "target" },
+  { offset = 0x50, type = "f32[4]", name = "fade_from", range = [-300.0, 300.0] },
+  { offset = 0x60, type = "f32[4]", name = "fade_to", range = [-300.0, 300.0] },
+  { offset = 0x70, type = "f32", name = "fade_time", range = [-10.0, 10.0] },
+  { offset = 0x74, type = "f32", name = "fade_duration", range = [-10.0, 10.0] },
+  { offset = 0x78, type = "f32[4]", name = "color_from", range = [-300.0, 300.0] },
+  { offset = 0x88, type = "f32[4]", name = "color_to", range = [-300.0, 300.0] },
+  { offset = 0x98, type = "f32", name = "color_time", range = [-10.0, 10.0] },
+  { offset = 0x9C, type = "f32", name = "color_duration", range = [-10.0, 10.0] },
+]
+
+# The map's wave (func_800EC898): the bounds (+0, +6), the amplitude and the
+# rates, the second period (read) and the three axes.
+[[layout]]
+name = "Wave"
+size = 0x20
+fields = [
+  { offset = 0x0, type = "i16[3]", name = "low", range = [-100.0, 100.0] },
+  { offset = 0x6, type = "i16[3]", name = "high", range = [-100.0, 100.0] },
+  { offset = 0xC, type = "f32", name = "amplitude", range = [-100.0, 100.0] },
+  { offset = 0x10, type = "f32", name = "second_rate", range = [-100.0, 100.0] },
+  { offset = 0x14, type = "f32", name = "rate", range = [-100.0, 100.0] },
+  { offset = 0x18, type = "i16", name = "second_period", special = [0, 1, -1, 50, 100] },
+  { offset = 0x1A, type = "u8[3]", name = "axes", special = [0, 1] },
+]
+
+# ---- state ----
+
+[[state]]
+name = "pool"
+global = "D_80136ED0"
+type = "ptr"
+
+[[state]]
+name = "running"
+global = "D_80136ED4"
+type = "ptr"
+
+[[state]]
+name = "making_for"
+global = "D_80136ED8"
+type = "ptr"
+
+# ---- ROM content: the wave's table (two rows of four halfwords) ----
+
+[[rom]]
+name = "wave_0"
+global = "D_80123580+0"
+type = "i16"
+
+[[rom]]
+name = "wave_1"
+global = "D_80123580+2"
+type = "i16"
+
+[[rom]]
+name = "wave_2"
+global = "D_80123580+4"
+type = "i16"
+
+[[rom]]
+name = "wave_3"
+global = "D_80123580+6"
+type = "i16"
+
+[[rom]]
+name = "wave_4"
+global = "D_80123580+8"
+type = "i16"
+
+[[rom]]
+name = "wave_5"
+global = "D_80123580+10"
+type = "i16"
+
+[[rom]]
+name = "wave_6"
+global = "D_80123580+12"
+type = "i16"
+
+[[rom]]
+name = "wave_7"
+global = "D_80123580+14"
+type = "i16"
+
+# ---- the pool ----
+
+[[function]]
+original = "func_80105C20"
+rust = "init_mesh_fx"
+allow = ["freelist_new", "freelist_clear"]
+notes = "A new pool for no instance: freelist_new(8, 0), a block of 12 bytes. The old pool is not freed (the original leaks it)."
+
+[[function]]
+original = "func_80105C48"
+rust = "free_mesh_fx"
+allow = ["func_801060E4", "freelist_at", "freelist_capacity", "freelist_is_element_alive", "freelist_erase", "freelist_free", "freelist_next", "freelist_new", "freelist_clear", "vector_new", "vector_push_back", "vector_free", "vector_begin", "vector_end"]
+stubs = [
+  { callee = "_glidmake_entrypoint_4", args = ["u32"] },
+]
+
+# An actor without an instance gets one (the model's mesh groups, a vector, an
+# effect per mesh id in a kind's range); an actor with one is left alone. The
+# pool grows by ten slots when it has no free slot.
+[[function]]
+original = "func_80105DFC"
+rust = "acquire_mesh_fx"
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+allow = ["func_80106320", "func_801063C0", "freelist_at", "freelist_capacity", "freelist_is_element_alive", "freelist_erase", "freelist_free", "freelist_next", "freelist_new", "freelist_clear", "vector_new", "vector_push_back", "vector_free", "vector_begin", "vector_end"]
+stubs = [
+  { callee = "_glidmake_entrypoint_5", args = ["u32", "ptr"], returns = "u32", value = "random" },
+  { callee = "_glidmake_entrypoint_1", args = ["u32"], returns = "ptr", object = "IdList*" },
+  { callee = "_idlight_entrypoint_2", args = ["ptr", "i32", "u32", "i16", "i32"] },
+  { callee = "_idscroll_entrypoint_2", args = ["ptr", "i32", "u32", "i16", "i32"] },
+  { callee = "func_800EDB20", args = ["ptr", "i32", "u32", "i16", "i32"] },
+  { callee = "_idwater_entrypoint_3", args = ["ptr", "i32", "u32", "i16", "i32"] },
+  { callee = "_idglow_entrypoint_2", args = ["ptr", "i32", "u32", "i16", "i32"] },
+  { callee = "_idwave_entrypoint_2", args = ["ptr", "i32", "u32", "i16", "i32"] },
+  { callee = "_idglowa_entrypoint_3", args = ["ptr", "i32", "u32", "i16", "i32"] },
+  { callee = "_idflasha_entrypoint_3", args = ["ptr", "i32", "u32", "i16", "i32"] },
+  { callee = "_idwibble_entrypoint_2", args = ["ptr", "i32", "u32", "i16", "i32"] },
+  { callee = "_idflame_entrypoint_3", args = ["ptr", "i32", "u32", "i16", "i32"] },
+  { callee = "_idbounce_entrypoint_4", args = ["ptr", "i32", "u32", "i16", "i32"] },
+]
+
+# The model has no mesh groups: the slot is given back, the actor's id is 0.
+[[function]]
+original = "func_80105DFC"
+rust = "acquire_mesh_fx"
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+allow = ["func_80106320", "func_801063C0", "freelist_at", "freelist_capacity", "freelist_is_element_alive", "freelist_erase", "freelist_free", "freelist_next", "freelist_new", "freelist_clear", "vector_new", "vector_push_back", "vector_free", "vector_begin", "vector_end"]
+stubs = [
+  { callee = "_glidmake_entrypoint_5", args = ["u32", "ptr"], returns = "u32", value = 0 },
+  { callee = "_glidmake_entrypoint_1", args = ["u32"], returns = "ptr", object = "IdList*" },
+  { callee = "_idlight_entrypoint_2", args = ["ptr", "i32", "u32", "i16", "i32"] },
+  { callee = "_idscroll_entrypoint_2", args = ["ptr", "i32", "u32", "i16", "i32"] },
+  { callee = "func_800EDB20", args = ["ptr", "i32", "u32", "i16", "i32"] },
+  { callee = "_idwater_entrypoint_3", args = ["ptr", "i32", "u32", "i16", "i32"] },
+  { callee = "_idglow_entrypoint_2", args = ["ptr", "i32", "u32", "i16", "i32"] },
+  { callee = "_idwave_entrypoint_2", args = ["ptr", "i32", "u32", "i16", "i32"] },
+  { callee = "_idglowa_entrypoint_3", args = ["ptr", "i32", "u32", "i16", "i32"] },
+  { callee = "_idflasha_entrypoint_3", args = ["ptr", "i32", "u32", "i16", "i32"] },
+  { callee = "_idwibble_entrypoint_2", args = ["ptr", "i32", "u32", "i16", "i32"] },
+  { callee = "_idflame_entrypoint_3", args = ["ptr", "i32", "u32", "i16", "i32"] },
+  { callee = "_idbounce_entrypoint_4", args = ["ptr", "i32", "u32", "i16", "i32"] },
+]
+
+[[function]]
+original = "func_80106138"
+rust = "release_mesh_fx"
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+allow = ["func_801063C0", "func_801060E4", "freelist_at", "freelist_capacity", "freelist_is_element_alive", "freelist_erase", "freelist_free", "freelist_next", "freelist_new", "freelist_clear", "vector_new", "vector_push_back", "vector_free", "vector_begin", "vector_end"]
+stubs = [
+  { callee = "_glidmake_entrypoint_4", args = ["u32"] },
+  { callee = "_idlight_entrypoint_1", args = ["ptr"] },
+  { callee = "_idscroll_entrypoint_1", args = ["ptr"] },
+  { callee = "func_800EDAF4", args = ["ptr"] },
+  { callee = "_idwater_entrypoint_2", args = ["ptr"] },
+  { callee = "_idglow_entrypoint_1", args = ["ptr"] },
+  { callee = "_idwave_entrypoint_1", args = ["ptr"] },
+  { callee = "_idglowa_entrypoint_2", args = ["ptr"] },
+  { callee = "_idflasha_entrypoint_2", args = ["ptr"] },
+  { callee = "_idwibble_entrypoint_1", args = ["ptr"] },
+  { callee = "_idflame_entrypoint_2", args = ["ptr"] },
+  { callee = "_idbounce_entrypoint_3", args = ["ptr"] },
+]
+
+# The model is in the cache or not; the flags decide the rest. The cached model,
+# its vertex buffers and the hooks' calls are stubs.
+[[function]]
+original = "func_801061D8"
+rust = "update_mesh_fx"
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+allow = ["func_801063C0", "freelist_at", "vector_begin", "vector_end"]
+stubs = [
+  { callee = "func_80103AA0", args = ["ptr"], returns = "ptr", object = { type = "Model*", nullable = true } },
+  { callee = "func_800D62E4", args = ["u16"] },
+  { callee = "func_80103CDC", args = ["ptr", "ptr"], returns = "ptr", object = { type = "Vertices*", nullable = true } },
+  { callee = "func_80103D00", args = ["ptr", "ptr"], returns = "ptr", object = { type = "Vertices*", nullable = true } },
+  { callee = "_glid_entrypoint_5", args = ["u32", "ptr"] },
+  { callee = "_glid_entrypoint_6", args = ["u32", "ptr"] },
+  { callee = "func_8010381C", args = ["ptr"] },
+  { callee = "_idlight_entrypoint_3", args = ["ptr", "u32", "i16"] },
+  { callee = "_idscroll_entrypoint_3", args = ["ptr", "u32", "i16"] },
+  { callee = "func_800EE108", args = ["ptr", "u32", "i16"] },
+  { callee = "_idwater_entrypoint_4", args = ["ptr", "u32", "i16"] },
+  { callee = "_idglow_entrypoint_3", args = ["ptr", "u32", "i16"] },
+  { callee = "_idwave_entrypoint_3", args = ["ptr", "u32", "i16"] },
+  { callee = "_idglowa_entrypoint_4", args = ["ptr", "u32", "i16"] },
+  { callee = "_idflasha_entrypoint_4", args = ["ptr", "u32", "i16"] },
+  { callee = "_idwibble_entrypoint_3", args = ["ptr", "u32", "i16"] },
+  { callee = "_idflame_entrypoint_4", args = ["ptr", "u32", "i16"] },
+  { callee = "_idbounce_entrypoint_5", args = ["ptr", "u32", "i16"] },
+]
+
+# The actor's instance: the pointer to its slot of the pool.
+[[function]]
+original = "func_801063C0"
+rust = "MeshFx::instance"
+returns = "ptr"
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+allow = ["freelist_at"]
+
+[[function]]
+original = "func_80106314"
+rust = "MeshFx::making_for"
+returns = "ptr"
+
+# The index is a live slot, the handle the instance's or another.
+[[function]]
+original = "func_801063EC"
+rust = "MeshFx::rebind"
+inputs = [
+  { name = "index", type = "i16", range = [1.0, 4.0] },
+  { name = "handle", type = "u32", range = "any", special = [0, 1, 0xFFFFFFFF] },
+]
+allow = ["freelist_at", "vector_begin", "vector_end"]
+
+# The caller's second argument (the new handle) is not declared (decomp artefact).
+[[function]]
+original = "func_8010647C"
+rust = "rebind_mesh_fx"
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "handle", type = "u32", range = "any", special = [0, 1, 0xFFFFFFFF] },
+]
+allow = ["func_801063EC", "freelist_at", "vector_begin", "vector_end"]
+
+[[function]]
+original = "func_8010649C"
+rust = "MeshFx::find_controller"
+returns = "ptr"
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "id", type = "i32", range = [0.0, 0.0], special = [0, 1, 400, 600, 0x7FFF, -1] },
+]
+allow = ["func_801063C0", "freelist_at", "vector_begin", "vector_end"]
+
+[[function]]
+original = "func_80106520"
+rust = "MeshFx::running_flash_effect"
+returns = "ptr"
+inputs = [
+  { name = "id", type = "i32", range = [0.0, 0.0], special = [0, 1, 900, 0x7FFF, -1] },
+]
+allow = ["vector_begin", "vector_end"]
+
+[[function]]
+original = "func_801065A4"
+rust = "MeshFx::groups_of"
+returns = "i32"
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+allow = ["func_801063C0", "freelist_at"]
+
+# ---- the controller ----
+
+# Mode 1, a quartic translation; the duration 0 becomes 1e-5 (func_800ED964 runs
+# for real, no callback is set).
+[[function]]
+original = "func_800ED9B4"
+rust = "ControllerEffect::start_translation"
+inputs = [
+  { name = "effect", type = "Controller*" },
+  { name = "start", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0] },
+  { name = "end", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0] },
+  { name = "duration", type = "f32", range = [-10.0, 10.0], special = [0.0, -1.0, 0.001, 1e-5] },
+  { name = "target", type = "i32", range = "any", special = [0, 1, -1, 0x7FFF, 0x8000, 0x10000, 0xFFFF, -32769] },
+]
+allow = ["func_800ED964"]
+
+[[function]]
+original = "func_800EDA24"
+rust = "ControllerEffect::current"
+returns = "i16"
+inputs = [
+  { name = "effect", type = "Controller*" },
+]
+
+# The bounds' low x and z inclusive, the high ones exclusive; the test puts the
+# position on the edges in a part of the cases.
+[[function]]
+original = "func_800EDA2C"
+rust = "ControllerEffect::contains_xz"
+returns = "i32"
+inputs = [
+  { name = "effect", type = "Controller*" },
+  { name = "position", type = "f32[3]", range = [-120.0, 120.0], special = [0.0] },
+]
+
+# ---- the map's wave ----
+
+[[function]]
+original = "func_800EC890"
+rust = "release_map_mesh_wave"
+inputs = [
+  { name = "wave", type = "Wave*" },
+]
+
+[[function]]
+original = "func_800EC9E0"
+rust = "update_map_mesh_wave"
+inputs = [
+  { name = "wave", type = "Wave*" },
+  { name = "groups", type = "u32" },
+  { name = "mesh", type = "i32", range = [0.0, 0.0], special = [0, 1, 0x514, 0x7FFF, -1] },
+]
+
+# The current map is the table's row (map 0xB0, mesh 0x514 among the specials) or not.
+[[function]]
+original = "func_800EC898"
+rust = "init_map_mesh_wave"
+inputs = [
+  { name = "wave", type = "Wave*" },
+  { name = "argument", type = "i32", range = [-100.0, 100.0], special = [0, 10, 70, 20, 30, 40, 50, 60, 9, 11, -10, 0x7FFFFFFF] },
+  { name = "groups", type = "u32" },
+  { name = "mesh", type = "i32", range = [0.0, 0.0], special = [0, 1, 0x514, 0x7FFF, -1] },
+]
+stubs = [
+  { callee = "func_800EA05C", args = [], returns = "i32", value = 176 },
+  { callee = "_glidmake_entrypoint_2", args = ["u32", "i32", { out = "i16[3]", range = [-100.0, 100.0] }, { out = "i16[3]", range = [-100.0, 100.0] }] },
+]
+
+# The current map is not in the table: the end row.
+[[function]]
+original = "func_800EC898"
+rust = "init_map_mesh_wave"
+inputs = [
+  { name = "wave", type = "Wave*" },
+  { name = "argument", type = "i32", range = [-100.0, 100.0], special = [0, 10, 70, 20, 30, 40, 50, 60, 9, 11, -10, 0x7FFFFFFF] },
+  { name = "groups", type = "u32" },
+  { name = "mesh", type = "i32", range = [0.0, 0.0], special = [0, 1, 0x514, 0x7FFF, -1] },
+]
+stubs = [
+  { callee = "func_800EA05C", args = [], returns = "i32", value = "random" },
+  { callee = "_glidmake_entrypoint_2", args = ["u32", "i32", { out = "i16[3]", range = [-100.0, 100.0] }, { out = "i16[3]", range = [-100.0, 100.0] }] },
+]
+

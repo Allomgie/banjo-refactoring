@@ -1744,6 +1744,66 @@ macro_rules! unreached_model_render_world {
                     $who
                 ))
             }
+            #[allow(unused_variables)]
+            fn set_mesh_group_vertices(
+                &mut self,
+                groups: crate::actors::framework::world::MeshGroupsRef,
+                vertices: Option<crate::actors::framework::world::VertexBufferRef>,
+            ) {
+                unreachable!(concat!(
+                    "ModelRenderWorld::set_mesh_group_vertices is not called by ",
+                    $who
+                ))
+            }
+            #[allow(unused_variables)]
+            fn set_mesh_group_other_vertices(
+                &mut self,
+                groups: crate::actors::framework::world::MeshGroupsRef,
+                vertices: Option<crate::actors::framework::world::VertexBufferRef>,
+            ) {
+                unreachable!(concat!(
+                    "ModelRenderWorld::set_mesh_group_other_vertices is not called by ",
+                    $who
+                ))
+            }
+            #[allow(unused_variables)]
+            fn new_mesh_groups(
+                &mut self,
+                model_asset: u16,
+            ) -> Option<crate::actors::framework::world::MeshGroupsRef> {
+                unreachable!(concat!(
+                    "ModelRenderWorld::new_mesh_groups is not called by ",
+                    $who
+                ))
+            }
+            #[allow(unused_variables)]
+            fn free_mesh_groups(&mut self, groups: crate::actors::framework::world::MeshGroupsRef) {
+                unreachable!(concat!(
+                    "ModelRenderWorld::free_mesh_groups is not called by ",
+                    $who
+                ))
+            }
+            #[allow(unused_variables)]
+            fn mesh_group_ids(
+                &mut self,
+                groups: crate::actors::framework::world::MeshGroupsRef,
+            ) -> Vec<i16> {
+                unreachable!(concat!(
+                    "ModelRenderWorld::mesh_group_ids is not called by ",
+                    $who
+                ))
+            }
+            #[allow(unused_variables)]
+            fn mesh_group_bounds(
+                &mut self,
+                groups: crate::actors::framework::world::MeshGroupsRef,
+                mesh: i16,
+            ) -> crate::world::mesh_fx::MeshBounds {
+                unreachable!(concat!(
+                    "ModelRenderWorld::mesh_group_bounds is not called by ",
+                    $who
+                ))
+            }
         }
     };
 }

@@ -1631,6 +1631,16 @@ mod tests {
     }
 
     impl FrameworkWorld for LogWorld {
+        fn other_vertices_for(
+            &mut self,
+            _: ActorIndex,
+            _: Option<AssetRef>,
+        ) -> Option<VertexBufferRef> {
+            unreachable!()
+        }
+        fn release_resources(&mut self, _: ActorIndex) {
+            unreachable!()
+        }
         fn cached_model_of(&mut self, _: MarkerId) -> Option<AssetRef> {
             unreachable!()
         }
