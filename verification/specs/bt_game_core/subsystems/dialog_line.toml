@@ -1,0 +1,41 @@
+# Harness specification for bt_game_core::subsystems::dialog (docs/VERIFICATION.md
+# §4), plan g4/dialog.md: the line state of core2/1EAEB40.c, the first rest
+# (`rest_dialog_a`: func_800D5250). The three bytes the zoomboxes set and the
+# talkers' faces read: D_8012B430 (the expression plus one; 0 for none),
+# D_8012B431 (a line started: 0 or 1, O1 checked: the three writers store those)
+# and D_8012B432 (the speaker, a halfword; -1 for none). The talkers' reads and
+# the other writers are the next part's.
+#
+# func_800D5250 calls func_800D52B0 (the same TU, the next part's): it runs for
+# real (`allow`). The port's `Dialog::reset_line` is the body of both.
+
+module = "bt_game_core::subsystems::dialog"
+tu = "core2/1EAEB40.c"
+verification = "snapshot"
+callees = "function"
+cases = 200
+
+[[state]]
+name = "expression"
+global = "D_8012B430"
+type = "u8"
+special = [0, 1, 0xFF]
+
+[[state]]
+name = "line_started"
+global = "D_8012B431"
+type = "u8"
+range = [0.0, 1.0]
+special = [0, 1]
+
+[[state]]
+name = "speaker"
+global = "D_8012B432"
+type = "i16"
+special = [-1, 0, 1, 0x7FFF, -32768]
+
+[[function]]
+original = "func_800D5250"
+rust = "Dialog::reset_line"
+allow = ["func_800D52B0"]
+notes = "Calls func_800D52B0: no expression (0), no line started (0), no speaker (-1), whatever the three held. No other call, no result."

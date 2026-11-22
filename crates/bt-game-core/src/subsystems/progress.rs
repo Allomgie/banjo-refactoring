@@ -1622,6 +1622,10 @@ mod tests {
     }
 
     impl MusicWorld for LogWorld {
+        #[allow(unused_variables)]
+        fn remove_duck(&mut self, request: u32) {
+            unreachable!("MusicWorld::remove_duck is not called by this test world")
+        }
         fn stop_theme(&mut self) {
             unreachable!("MusicWorld::stop_theme is not called by this test world")
         }

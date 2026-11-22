@@ -5958,6 +5958,28 @@ macro_rules! k0d_dialog_world_stubs {
                 $who
             ))
         }
+        #[allow(unused_variables)]
+        fn draw_conversation_zoombox(
+            &mut self,
+            which: crate::subsystems::dialog::ConversationBox,
+            gfx: &mut bt_render::gfx::display_list::DisplayList,
+        ) {
+            unreachable!(concat!(
+                "DialogWorld::draw_conversation_zoombox is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn set_conversation_zoombox_y(
+            &mut self,
+            which: crate::subsystems::dialog::ConversationBox,
+            y: i16,
+        ) {
+            unreachable!(concat!(
+                "DialogWorld::set_conversation_zoombox_y is not called by ",
+                $who
+            ))
+        }
     };
 }
 

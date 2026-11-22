@@ -562,6 +562,7 @@ Bugs in the game itself (category G) are not listed here; they are in
 | `core2/1EC6180.c` | `func_800EDC10`, `func_800EDC64`, `func_800EDFBC` | Declared `int` with no `return` (K&R style); `func_800EDC10` stores a `s32` target through an `s16 *` (the low halfword) and its callers (`func_800EDCB8`, `func_800EDD20`) pass the duration `0` as an `int` constant that the call converts to a float | port of `g4/mesh_fx.md`, part b, 2026-11-22 |
 | `core2/1EC6180.c` | `func_800EE100` | Stores `value` through the pointer `effect + 0x4A` advanced by one halfword (comma expression), which is the halfword at +0x4C (`current`) | port of `g4/mesh_fx.md`, part b, 2026-11-22 |
 | `core2/1EC7E20.c` | `func_800EE718`, `func_800EE748` | Declared `int` with no `return`; no caller reads the value | port of `g4/mesh_fx.md`, part b, 2026-11-22 |
+| `core2/1E99980.c` | `func_800C0638` | The C compares `D_80128A12` with `(unsigned long)(float)-0x7FFF` and the mapping's evidence says "`!= -0x7FFF`"; the build compares the halfword plus one with 0 (`addiu 1`, `sltu zero`), so the constant is -1 (the compiler folds the conversion of a negative float to unsigned). "No dialog" is -1, as the leaf writes it. The expression in the C only matches the build, it does not say what the game means | assembly of `oracle_build/us`, wave 4b `rest_dialog_a`, 2026-11-22 |
 
 The trial translations were quick and not checked against the assembly; each
 entry should be confirmed before it is acted on.

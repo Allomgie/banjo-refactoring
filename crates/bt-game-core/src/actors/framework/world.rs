@@ -1277,6 +1277,11 @@ pub trait MusicWorld {
     /// the original is a K&R declaration, the map stays in its argument
     /// register; `g1/manager.md` F8, D-4b-5).
     fn preload_level_theme(&mut self, map: MapId);
+    /// Takes a request off the music's duck (`func_800FECB8`;
+    /// `bt_audio::music`'s `Music::remove_duck`). Added by `subsystems::dialog`
+    /// (D-4b-5; `g4/progress.md` names it): the dialog gives back the request
+    /// it took when it ends.
+    fn remove_duck(&mut self, request: u32);
 }
 
 /// Up-calls into `bt_render::model` (all of it but `points`): the draw

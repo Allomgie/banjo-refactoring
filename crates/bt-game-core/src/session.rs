@@ -66,4 +66,8 @@ pub trait SessionWorld {
     /// Sets the game's subsystems up; `with_fixups` is only tested
     /// (`_gcgame_entrypoint_0`; `g1/manager.md` F18, D-4b-5).
     fn init_game(&mut self, with_fixups: bool);
+    /// Whether the game runs: the frame's mode is 3 or 5 (`func_800A819C`;
+    /// added by `subsystems::dialog`, D-4b-5; `g4/progress.md` names it). The
+    /// dialog's frame goes on only then.
+    fn game_running(&mut self) -> bool;
 }

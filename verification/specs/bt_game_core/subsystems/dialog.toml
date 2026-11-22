@@ -1,0 +1,330 @@
+# Harness specification for bt_game_core::subsystems::dialog (docs/VERIFICATION.md
+# §4), plan g4/dialog.md: the dialog front end of core2/1E99980.c, the first
+# rest (`rest_dialog_a`: C1, C2, C4, C5 and C3's func_800C04C8). The line state
+# of core2/1EAEB40.c is in `dialog_line.toml`.
+#
+# Not here: func_800C0534 and func_800C05B8 (C3). They hand the leaf a
+# `StartRequest` that K0-D declared without fields, so the port cannot carry the
+# request's words: blocked until 4d L3's record is on main (report).
+#
+# The state is the conversation block D_801288B0 through +0x180 as one layout:
+# the fields the functions of this part read or write, at the offsets of the
+# plan's section 3. The bytes between them are 0 in every case and compared
+# afterwards, so a write beside the named fields is caught. The sides' flags
+# (+0x11C, +0x11D) are no function's of this part; they stay in the layout so
+# that an unintended write is seen. The slide table D_8011A7C0 is ROM.
+#
+# The zoomboxes (+0x120, +0x124, +0x12C) are pointers to objects of the case or
+# NULL: the functions only test them and hand them to the zoombox library,
+# whose entry points are stubs (the library is another module). The owner
+# (+0x168) is a pointer to a marker object, whose halfword at +0x12 holds the
+# marker's id in its upper 15 bits.
+#
+# Stubs: the leaf's entry points of gc/dialog/exec and gc/dialog/camera, the
+# zoombox library's three (draw, frame, set the height), the music's duck
+# (func_800FECB8) and the session's "the game runs" (func_800A819C). The
+# functions of the TU a function calls run for real (`allow`): func_800C0638,
+# func_800C064C, func_800C0658, func_800C0090, func_800C0308, func_800C0284.
+#
+# Ranges and special values: from the plan's section 9 and the callers.
+#  - the dialog ids the callers pass to func_800C067C are 0x129E, 0x129F,
+#    0x17FC, 0x11DD ...; `current` is drawn near them and near 0 and -1, with
+#    -0x7FFF (the plan's "none"; the build compares with -1, see the report)
+#    and the ends of a halfword among the special values;
+#  - the slide step is drawn from 1..14 here, which is an index of the table
+#    whichever way the boxes slide, with 11 and 12 (the end of the slide) as
+#    special values. A step that leaves the table is where the original reads
+#    beside it and the port panics: dialog_slide_open.toml and
+#    dialog_slide_close.toml draw the table's ends with the direction fixed, and
+#    dialog_page.toml draws the paging's 8-bit wrap (func_800C06C4 reads no
+#    table); no specification draws a case beside the table.
+#  - the flags byte is drawn from all bytes with the combinations of
+#    SLIDING (0x20) and OPENING (0x10) and bit 7 as special values.
+
+module = "bt_game_core::subsystems::dialog"
+tu = "core2/1E99980.c"
+verification = "snapshot"
+callees = "function"
+cases = 600
+
+# A marker the owner points to: only its id halfword matters (id = the halfword's
+# upper 15 bits). Ids 0..5 are drawn, with the two ends of the 15 bits.
+[[layout]]
+name = "Marker"
+size = 0x30
+fields = [
+  { offset = 0x12, type = "u16", name = "id_word", range = [0.0, 11.0], special = [0, 1, 2, 3, 10, 11, 0xFFFE, 0xFFFF] },
+]
+
+# A zoombox: the functions never read it (the library's entry points are stubs).
+[[layout]]
+name = "Zoombox"
+size = 0x1F8
+fields = []
+
+[[layout]]
+name = "Conversation"
+size = 0x184
+fields = [
+  { offset = 0x118, type = "i16", name = "line_code_0", special = [0, 12, -12, 0x7FF4, 0x7FFF, -32768] },
+  { offset = 0x11A, type = "i16", name = "line_code_1", special = [0, 12, -12, 0x7FF4, 0x7FFF, -32768] },
+  { offset = 0x11C, type = "u8", name = "side_flags_0", special = [0, 0x40, 0x80, 0xC0, 0xFF] },
+  { offset = 0x11D, type = "u8", name = "side_flags_1", special = [0, 0x40, 0x80, 0xC0, 0xFF] },
+  { offset = 0x120, type = "ptr", name = "zoombox_0", points_to = "Zoombox", nullable = true },
+  { offset = 0x124, type = "ptr", name = "zoombox_1", points_to = "Zoombox", nullable = true },
+  { offset = 0x128, type = "i16", name = "box_y_0", special = [0, 0xC8, 0x1C, 0x7FFF, -32768, -1] },
+  { offset = 0x12A, type = "i16", name = "box_y_1", special = [0, 0xC8, 0x1C, 0x7FFF, -32768, -1] },
+  { offset = 0x12C, type = "ptr", name = "extra_zoombox", points_to = "Zoombox", nullable = true },
+  { offset = 0x15C, type = "u8", name = "phase", range = [0.0, 8.0], special = [0, 1, 6, 0xFF] },
+  { offset = 0x15E, type = "u8", name = "flags", special = [0x00, 0x10, 0x20, 0x30, 0x80, 0xB0, 0xFF] },
+  { offset = 0x161, type = "u8", name = "queue", special = [0, 0x0F, 0x10, 0x1F, 0xF0, 0xFF] },
+  { offset = 0x162, type = "i16", name = "current", range = [-3.0, 3.0], special = [-1, 0, 0x129E, -32767, 0x7FFF, -32768] },
+  { offset = 0x166, type = "i8", name = "slide_step", range = [1.0, 14.0], special = [1, 11, 12, 13, 14] },
+  { offset = 0x168, type = "ptr", name = "owner", points_to = "Marker", nullable = true },
+  { offset = 0x16C, type = "i32", name = "owner_id", range = [-1.0, 5.0], special = [-1, 0, 1, 2, 5, 0x7FFF] },
+  { offset = 0x180, type = "u8", name = "enabled", range = [0.0, 1.0], special = [0, 1, 2, 0xFF] },
+]
+
+[[state]]
+name = "conversation"
+global = "D_801288B0"
+layout = "Conversation"
+
+# The slide table D_8011A7C0 (s8[16]): ROM, read from the build by symbol.
+
+[[rom]]
+name = "slide_step_0"
+global = "D_8011A7C0+0x0"
+type = "i8"
+
+[[rom]]
+name = "slide_step_1"
+global = "D_8011A7C0+0x1"
+type = "i8"
+
+[[rom]]
+name = "slide_step_2"
+global = "D_8011A7C0+0x2"
+type = "i8"
+
+[[rom]]
+name = "slide_step_3"
+global = "D_8011A7C0+0x3"
+type = "i8"
+
+[[rom]]
+name = "slide_step_4"
+global = "D_8011A7C0+0x4"
+type = "i8"
+
+[[rom]]
+name = "slide_step_5"
+global = "D_8011A7C0+0x5"
+type = "i8"
+
+[[rom]]
+name = "slide_step_6"
+global = "D_8011A7C0+0x6"
+type = "i8"
+
+[[rom]]
+name = "slide_step_7"
+global = "D_8011A7C0+0x7"
+type = "i8"
+
+[[rom]]
+name = "slide_step_8"
+global = "D_8011A7C0+0x8"
+type = "i8"
+
+[[rom]]
+name = "slide_step_9"
+global = "D_8011A7C0+0x9"
+type = "i8"
+
+[[rom]]
+name = "slide_step_10"
+global = "D_8011A7C0+0xa"
+type = "i8"
+
+[[rom]]
+name = "slide_step_11"
+global = "D_8011A7C0+0xb"
+type = "i8"
+
+[[rom]]
+name = "slide_step_12"
+global = "D_8011A7C0+0xc"
+type = "i8"
+
+[[rom]]
+name = "slide_step_13"
+global = "D_8011A7C0+0xd"
+type = "i8"
+
+[[rom]]
+name = "slide_step_14"
+global = "D_8011A7C0+0xe"
+type = "i8"
+
+[[rom]]
+name = "slide_step_15"
+global = "D_8011A7C0+0xf"
+type = "i8"
+
+[[function]]
+original = "func_800C0090"
+rust = "owner_matches"
+returns = "i32"
+inputs = [
+  { name = "marker", type = "Marker*" },
+  { name = "id", type = "i32", range = [-1.0, 5.0], special = [-1, 0, 1, 2, 5, 0x7FFF, -2, 0x8000, 0xFFFF] },
+]
+notes = "-1 never matches, whatever the marker's word holds (0xFFFF gives the id 0x7FFF, not -1); else the id equals the marker's halfword at +0x12 shifted right by one. The result is 0 or 1."
+
+[[function]]
+original = "func_800C00BC"
+rust = "init_dialog"
+stubs = [
+  { callee = "_gcdialogDll_entrypoint_0", args = ["ptr"] },
+]
+notes = "One call: the leaf sets the block up (the stub's argument is the block). The block itself is compared afterwards: nothing else changes."
+
+[[function]]
+original = "func_800C00E0"
+rust = "free_dialog"
+allow = ["func_800C0638", "func_800C0658"]
+stubs = [
+  { callee = "func_800FECB8", args = ["u32"] },
+  { callee = "_gcdialogexec_entrypoint_2", args = ["ptr"] },
+  { callee = "_gcdialogexec_entrypoint_7", args = ["ptr"] },
+]
+notes = "While a dialog runs (current not -1) the music's duck 0 is removed; then, in this order, the conversation is closed (func_800C0658 runs for real: the leaf's entry point 2), the leaf frees it (entry point 7), and phase (+0x15C) and enabled (+0x180) are stored 0."
+
+[[function]]
+original = "func_800C0130"
+rust = "draw_dialog"
+inputs = [
+  { name = "gfx", type = "u32", range = [0.0, 0.0], special = [0x80300000, 0x8011A000] },
+]
+stubs = [
+  { callee = "_gczoombox_entrypoint_2", args = ["ptr", "u32"] },
+]
+notes = "Each side's box that is there (first side 0, then side 1), then the extra box: the library's draw entry point gets the box and the cursor word as it is (an opaque value, as in ui_pause.toml)."
+
+[[function]]
+original = "func_800C01A8"
+rust = "set_dialog_camera"
+inputs = [
+  { name = "shot", type = "i16", range = [-3.0, 3.0], special = [0, 100, 107, -1, 32767, -32768] },
+  { name = "argument", type = "i32", range = [-3.0, 3.0], special = [0, 1, -1, 2147483647, -2147483648] },
+]
+stubs = [
+  { callee = "_gcdialogcamera_entrypoint_10", args = ["ptr", "i32", "u32"] },
+]
+notes = "One call: the camera leaf gets the block, the shot (the halfword sign-extended) and the flags word as it is. The original has no `return` (K&R): nothing is compared."
+
+[[function]]
+original = "func_800C01D8"
+rust = "conversation_box_status"
+inputs = [
+  { name = "portrait", type = "i16", range = [-3.0, 3.0], special = [0, 1, 32767, -32768] },
+  { name = "status", type = "u8", range = [0.0, 4.0], special = [0, 1, 2, 255] },
+]
+stubs = [
+  { callee = "_gcdialogexec_entrypoint_5", args = ["ptr", "i32", "i32"] },
+]
+notes = "One call into the leaf (entry point 5) with the block and both words. The original returns the leaf's word; nothing reads it (plan C5), the port returns nothing. The words are the types the leaf takes (a portrait is an s16, a status a byte, K0-D's `Portrait` and `ZoomboxStatus`): the listener passes those."
+
+[[function]]
+original = "func_800C0208"
+rust = "dialog_owner"
+returns = "ptr"
+allow = ["func_800C0090"]
+notes = "The owner pointer (+0x168) when it is not NULL and its marker's id (halfword at +0x12, upper 15 bits) is the stored id (+0x16C) and that is not -1; else NULL. The result is the pointer as stored."
+
+[[function]]
+original = "func_800C0258"
+rust = "Conversation::text_line"
+returns = "i16"
+notes = "The line code of the side bit 7 of byte +0x15E picks, plus 12, in 16 bits."
+
+[[function]]
+original = "func_800C0284"
+rust = "update_conversation"
+stubs = [
+  { callee = "_gcdialogexec_entrypoint_10", args = ["ptr"] },
+  { callee = "_gczoombox_entrypoint_4", args = ["ptr"] },
+]
+notes = "The leaf's frame (entry point 10) when phase (+0x15C) is not 0; then the library's frame of each side box that is there and of the extra box."
+
+[[function]]
+original = "func_800C0308"
+rust = "slide_step"
+stubs = [
+  { callee = "_gczoombox_entrypoint_38", args = ["ptr", "i32"] },
+]
+notes = "OPENING (0x10): the step goes up by one (8 bits), side 0's box_y loses the table's entry at the new step and side 1's gains it; closing: the step goes down, side 0 gains and side 1 loses. A box that is not there is skipped; each that is there gets the library's set-height call with its new height (16 bits, wrapping). At the step 12 (opening) or 0 (closing) SLIDING (0x20) is cleared. A step the table does not hold (not 0..15 after the move) is where the original reads beside the table: the specifications draw none (the port panics there: glitch candidate, unit tests)."
+
+[[function]]
+original = "func_800C0438"
+rust = "update_dialog"
+allow = ["func_800C0308", "func_800C0284", "func_800C0638"]
+stubs = [
+  { callee = "func_800A819C", returns = "i32", value = "random_bool" },
+  { callee = "_gcdialogexec_entrypoint_1", args = ["ptr"] },
+  { callee = "_gcdialogexec_entrypoint_10", args = ["ptr"] },
+  { callee = "_gczoombox_entrypoint_4", args = ["ptr"] },
+  { callee = "_gczoombox_entrypoint_38", args = ["ptr", "i32"] },
+]
+notes = "SLIDING: a slide step (func_800C0308 for real). Then, whether the game runs (the stub: always asked), and SLIDING asked again (the step may have cleared it): clear: no dialog runs (current -1) and the queue's high nibble (+0x161) not 0: the leaf starts the next queued one (entry point 1); else the conversation's frame (func_800C0284 for real). A slide that leaves the table is not drawn, as in func_800C0308."
+
+[[function]]
+original = "func_800C04C8"
+rust = "start_script_dialog"
+returns = "i32"
+inputs = [
+  { name = "dialog", type = "i32", range = [0.0, 0.0], special = [0, -1, 0x1234] },
+  { name = "first", type = "i32", range = [0.0, 0.0], special = [0, -1] },
+  { name = "second", type = "i32", range = [0.0, 0.0], special = [0, 2147483647] },
+  { name = "third", type = "i32", range = [0.0, 0.0], special = [0, 5] },
+  { name = "hook", type = "fn", one_of = ["_glsplinenode_entrypoint_0", "_glsplinecs_entrypoint_0"] },
+]
+stubs = [
+  { callee = "_gcdialogexec_entrypoint_3", args = ["ptr", "i32", "i32", "i32", "i32", "u32"], returns = "i32", value = "random" },
+]
+notes = "enabled (+0x180) 0: 0 and no call; else the leaf's start (entry point 3) with the block, the four words and the hook, and its word as it is. The hook is the value hook of a scripted dialog (a function of the path scripts: the two the game passes, compared by name)."
+
+[[function]]
+original = "func_800C0638"
+rust = "Conversation::active"
+returns = "i32"
+notes = "current (+0x162, a halfword) plus one is not 0, that is, current is not -1 (the assembly: the C's -0x7FFF is folded to -1). -0x7FFF is a running dialog."
+
+[[function]]
+original = "func_800C064C"
+rust = "Conversation::current"
+returns = "i32"
+notes = "The halfword at +0x162 sign-extended."
+
+[[function]]
+original = "func_800C0658"
+rust = "close_conversation"
+stubs = [
+  { callee = "_gcdialogexec_entrypoint_2", args = ["ptr"] },
+]
+notes = "One call into the leaf (entry point 2) with the block."
+
+[[function]]
+original = "func_800C067C"
+rust = "end_dialog_if"
+returns = "i32"
+allow = ["func_800C064C"]
+inputs = [
+  { name = "id", type = "i32", range = [-3.0, 3.0], special = [-1, 0, 1, 0x129E, 0x7FFF, -32767, 0xFFFF, 0x10000, -32768, 0x8000] },
+]
+stubs = [
+  { callee = "_gcdialogexec_entrypoint_6", args = ["ptr", "i32"] },
+]
+notes = "The id equal to current (the halfword sign-extended, so 0xFFFF is not -1): the leaf enters the phase 6 (entry point 6) and the result is 1; else 0 and no call."
+

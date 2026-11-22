@@ -430,6 +430,10 @@ mod tests {
     }
 
     impl SessionWorld for World {
+        #[allow(unused_variables)]
+        fn game_running(&mut self) -> bool {
+            unreachable!("SessionWorld::game_running is not called by this test world")
+        }
         fn end_special_sequence(&mut self) {
             unreachable!("SessionWorld::end_special_sequence is not called by this test world")
         }

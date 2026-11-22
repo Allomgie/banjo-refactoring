@@ -4221,11 +4221,10 @@ summary = "Prop-control trigger dispatcher plus a small pending-trigger state. f
 confidence = "medium"
 evidence = "func_800D5318 is called only from func_800CDFD0 (1EA78C0) for an actor inside a trigger prop. It uses _gspropctrl_entrypoint_2..5 (prop control type / last frame / handler index / set frame) and _gcsectionskip_entrypoint_1 (gc/sectionskip overlay). Function-pointer tables D_8011B680/D_8011B7C0 take (prop, actor). func_800D5270 reset is called from the map init sequence in 1EC3810. Overlay asm review: the D_8012B430/D_8012B432 accessors are the dialog speaker/expression state, written by gc/zoombox func_808009E4 and read by the expression components."
 merge_with = ["core2/1EA78C0.c"]
-rust_notes = "Function-pointer handler tables indexed by a prop field become an enum TriggerKind with a match, or a registry of Box<dyn Fn(&Prop,&Actor)>. The frame-stamp dedupe uses the global frame counter. Empty stubs func_800D5300/func_800D530C are probably table entries (no-op handlers) and should be kept as no-op variants."
+rust_notes = "func_800D5250 (and func_800D52B0, the same body) is bt_game_core::subsystems::dialog::Dialog::reset_line: no expression, no line started, no speaker (-1); the bytes D_8012B430 to D_8012B432 are Dialog::expression, line_started, speaker. The handler tables D_8011B680 and D_8011B7C0 and func_800D5318 are another plan's."
 open_questions = "The purpose of the D_8012B430/D_8012B432 state and of func_800D5424 (-0x16) / func_800D542C (+0x9A) is unknown; no decompiled callers outside the TU."
-status = "planned"
+status = "in_progress"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::subsystems::dialog"
