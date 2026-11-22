@@ -1,0 +1,415 @@
+# Harness specification for the registry half of bt_game_core::subsystems::paths
+# (docs/VERIFICATION.md §4; wave 4b, the part `rest_paths_a` of the plan
+# `g2/paths.md`).
+#
+# The spline path registry of core2/1EAF950.c (decomp dd255b2): the map's
+# paths and their nodes, the follow targets, the path clock and the empty and
+# forwarding functions of the loader. 17 functions: func_800D7400,
+# func_800D740C, func_800D7418, func_800D743C, func_800D7460, func_800D7488,
+# func_800D7520, func_800D7570, func_800D75DC, func_800D7708, func_800D8648,
+# func_800D86F0, func_800D8744, func_800D87B0, func_800D87D4, func_800D87EC and
+# func_800D8800. The stepping functions are in paths_follower.toml, the two of
+# core2/1EA1270.c in paths_stepper.toml.
+#
+# The registry D_8012BE70 is a state block: the handles of the two lists
+# (+0x184, +0x186), the count (+0x188), the scripts' variables, the follow
+# targets, the "step again" word, the clock and the focus table. The lists
+# and the paths and node lists behind them are blocks of the resident handle
+# table D_8007BF10, which func_8001B798 reads for real: the table is a state
+# block of 24 entries, each pointing to an object, and the oracle test fills
+# the blocks the role of their handle needs (a list of s16 handles, a path, a
+# node list). The port holds the values; the adapter builds the registry from
+# the blocks and writes what the port changed back.
+#
+# Callee boundary (R-7.4): the TU's functions and the library calls run for
+# real (the spline evaluators of the overlay mlspline, the handle table's
+# getter, the frame time's getter); the loader's entries of the overlay
+# glsplineDll, the intro's clock (glintrosyncDll) and the heap's resize
+# (func_8001B710, the movable-block table of core1) are stubs.
+#
+# Glitch candidates (G12, G13: DEVIATIONS.md). A path id the registry does
+# not have, and a follow slot beyond the table of 33, make the port stop with
+# a message of its own where the original reads beside a list; the adapter
+# reports such a case as undefined (not compared). The test draws path ids
+# from -1 to the count and slots 0 to 32.
+#
+# Verification kind: snapshot (R-6.5): the functions read and write the
+# registry; confirmed.
+
+module = "bt_game_core::subsystems::paths::registry"
+tu = "core2/1EAF950.c"
+overlay = "mlspline"
+verification = "snapshot"
+callees = "tu"
+cases = 400
+
+[heap]
+alloc = "heap_alloc"
+realloc = "heap_realloc"
+free = "heap_free"
+
+# ---- layouts ----
+
+# D_8012BE70 (0x1AC bytes): the registry. The scripts' variables (barriers and
+# their start values), the follow targets (marker pointers: the test sets
+# them), the two handles of the lists (+0x184, +0x186), the path count, the
+# "step again" word, the clock, the focus table and the clock's intro flag.
+[[layout]]
+name = "Registry"
+size = 0x1AC
+fields = [
+  { offset = 0x0, type = "u8[128]", name = "barriers", range = [0.0, 2.0] },
+  { offset = 0x80, type = "u8[128]", name = "barrier_starts", range = [0.0, 2.0] },
+  { offset = 0x100, type = "ptr", name = "follow_target_0" },
+  { offset = 0x104, type = "ptr", name = "follow_target_1" },
+  { offset = 0x108, type = "ptr", name = "follow_target_2" },
+  { offset = 0x10C, type = "ptr", name = "follow_target_3" },
+  { offset = 0x110, type = "ptr", name = "follow_target_4" },
+  { offset = 0x114, type = "ptr", name = "follow_target_5" },
+  { offset = 0x118, type = "ptr", name = "follow_target_6" },
+  { offset = 0x11C, type = "ptr", name = "follow_target_7" },
+  { offset = 0x120, type = "ptr", name = "follow_target_8" },
+  { offset = 0x124, type = "ptr", name = "follow_target_9" },
+  { offset = 0x128, type = "ptr", name = "follow_target_10" },
+  { offset = 0x12C, type = "ptr", name = "follow_target_11" },
+  { offset = 0x130, type = "ptr", name = "follow_target_12" },
+  { offset = 0x134, type = "ptr", name = "follow_target_13" },
+  { offset = 0x138, type = "ptr", name = "follow_target_14" },
+  { offset = 0x13C, type = "ptr", name = "follow_target_15" },
+  { offset = 0x140, type = "ptr", name = "follow_target_16" },
+  { offset = 0x144, type = "ptr", name = "follow_target_17" },
+  { offset = 0x148, type = "ptr", name = "follow_target_18" },
+  { offset = 0x14C, type = "ptr", name = "follow_target_19" },
+  { offset = 0x150, type = "ptr", name = "follow_target_20" },
+  { offset = 0x154, type = "ptr", name = "follow_target_21" },
+  { offset = 0x158, type = "ptr", name = "follow_target_22" },
+  { offset = 0x15C, type = "ptr", name = "follow_target_23" },
+  { offset = 0x160, type = "ptr", name = "follow_target_24" },
+  { offset = 0x164, type = "ptr", name = "follow_target_25" },
+  { offset = 0x168, type = "ptr", name = "follow_target_26" },
+  { offset = 0x16C, type = "ptr", name = "follow_target_27" },
+  { offset = 0x170, type = "ptr", name = "follow_target_28" },
+  { offset = 0x174, type = "ptr", name = "follow_target_29" },
+  { offset = 0x178, type = "ptr", name = "follow_target_30" },
+  { offset = 0x17C, type = "ptr", name = "follow_target_31" },
+  { offset = 0x180, type = "ptr", name = "follow_target_32" },
+  { offset = 0x184, type = "i16", name = "paths_handle", range = [1.0, 1.0] },
+  { offset = 0x186, type = "i16", name = "nodes_handle", range = [2.0, 2.0] },
+  { offset = 0x188, type = "i32", name = "count", range = [0.0, 6.0] },
+  { offset = 0x18C, type = "i32", name = "step_again", range = [0.0, 3.0] },
+  { offset = 0x190, type = "f32", name = "clock", range = [0.0, 3000.0] },
+  { offset = 0x194, type = "f32", name = "previous_clock", range = [0.0, 3000.0] },
+  { offset = 0x198, type = "i32", name = "script_asset", range = [0.0, 3.0] },
+  { offset = 0x19C, type = "u32", name = "programs", range = [0.0, 3.0] },
+  { offset = 0x1A0, type = "u32", name = "script_variables", range = [0.0, 3.0] },
+  { offset = 0x1A4, type = "ptr", name = "focus", points_to = "FocusTable" },
+  { offset = 0x1A8, type = "u8", name = "intro_sync_clock", range = [0.0, 1.0] },
+]
+
+# The focus slots of D_8012C014 (seven of 12 bytes): taken and fixed bits in
+# the first word, the point at +2 and the marker at +8 (the test sets it).
+[[layout]]
+name = "FocusTable"
+size = 0x54
+fields = [
+  { offset = 0x0, type = "u32", name = "slot_1_flags" },
+  { offset = 0x8, type = "ptr", name = "slot_1_marker" },
+  { offset = 0x2, type = "i16[3]", name = "slot_1_point", range = [-300.0, 300.0] },
+  { offset = 0xC, type = "u32", name = "slot_2_flags" },
+  { offset = 0x14, type = "ptr", name = "slot_2_marker" },
+  { offset = 0xE, type = "i16[3]", name = "slot_2_point", range = [-300.0, 300.0] },
+  { offset = 0x18, type = "u32", name = "slot_3_flags" },
+  { offset = 0x20, type = "ptr", name = "slot_3_marker" },
+  { offset = 0x1A, type = "i16[3]", name = "slot_3_point", range = [-300.0, 300.0] },
+  { offset = 0x24, type = "u32", name = "slot_4_flags" },
+  { offset = 0x2C, type = "ptr", name = "slot_4_marker" },
+  { offset = 0x26, type = "i16[3]", name = "slot_4_point", range = [-300.0, 300.0] },
+  { offset = 0x30, type = "u32", name = "slot_5_flags" },
+  { offset = 0x38, type = "ptr", name = "slot_5_marker" },
+  { offset = 0x32, type = "i16[3]", name = "slot_5_point", range = [-300.0, 300.0] },
+  { offset = 0x3C, type = "u32", name = "slot_6_flags" },
+  { offset = 0x44, type = "ptr", name = "slot_6_marker" },
+  { offset = 0x3E, type = "i16[3]", name = "slot_6_point", range = [-300.0, 300.0] },
+  { offset = 0x48, type = "u32", name = "slot_7_flags" },
+  { offset = 0x50, type = "ptr", name = "slot_7_marker" },
+  { offset = 0x4A, type = "i16[3]", name = "slot_7_point", range = [-300.0, 300.0] },
+]
+
+# A block behind a handle of the resident handle table: a list of handles (an
+# s16 per path), a path (the header, then the control points from +0x14) or a
+# node list (the count, then the 0x14-byte nodes). The test fills each with
+# what its role needs.
+[[layout]]
+name = "Block"
+size = 0x100
+fields = []
+
+# The cell D_80136EC0 and the pool it points to (the free list of followers:
+# a header of the element size and the capacity, then the slots of 0x48 bytes,
+# slot 0 being the list's head).
+[[layout]]
+name = "PoolCell"
+size = 0x4
+fields = [
+  { offset = 0x0, type = "ptr", name = "pool", points_to = "FollowerPool" },
+]
+
+[[layout]]
+name = "FollowerPool"
+size = 0x16C
+fields = []
+
+# The actor array of core2/1EDFED0.c: the cell, the vector (a 16-byte header,
+# then 0x9C bytes per actor), and the markers (0x30 bytes; the first word is
+# the prop's pointer, the halfword at +0x1A the actor's slot) and the props.
+[[layout]]
+name = "ActorArray"
+size = 0x4
+fields = [
+  { offset = 0x0, type = "ptr", name = "vector" },
+]
+
+[[layout]]
+name = "ActorVector"
+size = 0x31C
+fields = [
+  { offset = 0x4, type = "ptr", name = "begin" },
+  { offset = 0x8, type = "ptr", name = "end" },
+  { offset = 0xC, type = "ptr", name = "mem_end" },
+  { offset = 0x10, type = "ptr", name = "actor_0_marker" },
+  { offset = 0xAC, type = "ptr", name = "actor_1_marker" },
+  { offset = 0x148, type = "ptr", name = "actor_2_marker" },
+  { offset = 0x1E4, type = "ptr", name = "actor_3_marker" },
+  { offset = 0x280, type = "ptr", name = "actor_4_marker" },
+]
+
+[[layout]]
+name = "Marker"
+size = 0x30
+fields = [
+  { offset = 0x0, type = "ptr", name = "prop" },
+  { offset = 0x8, type = "ptr", name = "handlers" },
+  { offset = 0x0C, type = "u32", name = "custom_hits", range = [0.0, 0.0] },
+]
+
+[[layout]]
+name = "CubeProp"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "ptr", name = "marker" },
+  { offset = 0x4, type = "i16[3]", name = "position", range = [-300.0, 300.0] },
+]
+
+# An entry of the resident handle table D_8007BF10 (func_8001B798 gives the
+# block of a handle): the pointer, then the type word.
+[[layout]]
+name = "HandleEntry"
+size = 0x8
+fields = [
+  { offset = 0x0, type = "ptr", name = "block", points_to = "Block" },
+  { offset = 0x4, type = "u32", name = "kind", range = [0.0, 0.0] },
+]
+
+# ---- state ----
+
+# The first 24 handles of the table: handle h is entry h.
+[[state]]
+name = "handles"
+global = "D_8007BF10"
+layout = "HandleEntry"
+count = 24
+
+[[state]]
+name = "registry"
+global = "D_8012BE70"
+layout = "Registry"
+
+[[state]]
+name = "follower_pool"
+global = "D_80136EC0"
+layout = "PoolCell"
+
+[[state]]
+name = "actor_array"
+global = "D_80136EE0"
+layout = "ActorArray"
+
+# D_8012C760: the frame time in seconds (the Rust side's `FrameTime`).
+[[state]]
+name = "frame_delta"
+global = "D_8012C760"
+type = "f32"
+range = [0.0, 0.05]
+special = [0.0, 0.01, 0.016666668, 0.033333335, 0.05]
+
+# D_8011B920: the flag that nudges the parameter after a node's stop (data of
+# the TU: written by no function; the oracle test reads its value from the
+# build and compares it with the port's `node_nudge()`).
+[[rom]]
+name = "node_nudge"
+global = "D_8011B920"
+type = "u32"
+
+# ---- functions ----
+
+# Returns the address of the registry.
+[[function]]
+original = "func_800D7400"
+rust = "registry"
+returns = "ptr"
+
+# Clears the word a node sets to ask for another step.
+[[function]]
+original = "func_800D740C"
+rust = "clear_step_again"
+
+# The loader's three entries are stubs: the port forwards to the leaf.
+[[function]]
+original = "func_800D7418"
+rust = "load_paths"
+stubs = [
+  { callee = "_glsplineDll_entrypoint_0", args = ["ptr"] },
+]
+
+[[function]]
+original = "func_800D743C"
+rust = "free_paths"
+stubs = [
+  { callee = "_glsplineDll_entrypoint_1", args = ["ptr"] },
+]
+
+[[function]]
+original = "func_800D7460"
+rust = "reload_paths"
+allow = ["func_800D743C", "func_800D7418"]
+stubs = [
+  { callee = "_glsplineDll_entrypoint_0", args = ["ptr"] },
+  { callee = "_glsplineDll_entrypoint_1", args = ["ptr"] },
+]
+
+[[function]]
+original = "func_800D87B0"
+rust = "load_path_scripts"
+stubs = [
+  { callee = "_glsplineDll_entrypoint_2", args = ["ptr"] },
+]
+
+# Does nothing.
+[[function]]
+original = "func_800D8800"
+rust = "reset_path_state"
+
+# K&R function of two s16 handles (the new entries of the two lists): grows
+# both lists by one (the heap's resize is a stub that hands out the block of
+# the handle) and stores the handles at their ends; returns the new index. The
+# port takes the path and its nodes the two handles name.
+[[function]]
+original = "func_800D7488"
+rust = "register_path"
+returns = "i32"
+inputs = [
+  { name = "value_a", type = "i16", range = [3.0, 8.0] },
+  { name = "value_b", type = "i16", range = [9.0, 14.0] },
+]
+allow = ["func_8001B798"]
+stubs = [
+  { callee = "func_8001B710", args = ["i16", "i32"], returns = "ptr", object = { type = "Block*", per_arg = 0, count = 24 } },
+]
+
+# The path of an id (NULL for -1): the block of the id's handle in the list.
+[[function]]
+original = "func_800D7520"
+rust = "path"
+returns = "ptr"
+inputs = [
+  { name = "path", type = "i32", range = [-1.0, 5.0], special = [-1, 0, 1, 5] },
+]
+allow = ["func_8001B798"]
+
+[[function]]
+original = "func_800D7570"
+rust = "path_nodes"
+returns = "ptr"
+inputs = [
+  { name = "path", type = "i32", range = [-1.0, 5.0], special = [-1, 0, 1, 5] },
+]
+allow = ["func_8001B798"]
+
+# The count of nodes before the position (a node at exactly 1.0 counts at 1.0).
+[[function]]
+original = "func_800D75DC"
+rust = "nodes_passed"
+returns = "i32"
+inputs = [
+  { name = "path", type = "i32", range = [-1.0, 5.0], special = [-1, 0, 1, 5] },
+  { name = "position", type = "f32", range = [0.0, 1.0], special = [0.0, 0.25, 0.5, 0.75, 1.0] },
+]
+allow = ["func_8001B798"]
+
+# K&R function: `param_1` is a float passed in an integer register (the
+# callers pass the parameter), `param_2` the divisor's four times. The length
+# of the path from the parameter to its end over the divisor.
+[[function]]
+original = "func_800D7708"
+rust = "speed_to_end"
+returns = "f32"
+traps = "float_to_int"
+b10 = "the parameter is a progress within 0 to 1 that the callers read from a follower, and the path's points are authored positions: no operand of the arc length is near the smallest normal float (B-10, docs/DEVIATIONS.md section 5); see the findings report"
+inputs = [
+  { name = "path", type = "i32", range = [0.0, 5.0], special = [0, 1, 5] },
+  { name = "param_1", type = "f32", range = [0.0, 1.0], special = [0.0, 0.5, 1.0] },
+  { name = "param_2", type = "i32", range = [1.0, 200.0], special = [1, 4, 8] },
+]
+allow = ["func_8001B798", "func_800D7520", "func_800C7AE4", "func_800C7980", "_mlspline_entrypoint_6", "mlspline_entrypoint_6", "_mlspline_entrypoint_7", "mlspline_entrypoint_7", "_mlspline_entrypoint_8", "mlspline_entrypoint_8", "_mlspline_entrypoint_10", "mlspline_entrypoint_10", "func_800EFB24", "func_800F0D50", "func_8080145C_mlspline", "func_80801488_mlspline", "func_800EEF94", "sqrtf", "mlAbsF", "_mlspline_entrypoint_11", "mlspline_entrypoint_11"]
+
+# Copies the position over the path's first control point (the destination is
+# the path plus 0x14: the plan reads it the other way round; the assembly
+# shows the original).
+[[function]]
+original = "func_800D8648"
+rust = "set_path_start"
+inputs = [
+  { name = "path", type = "i32", range = [0.0, 5.0], special = [0, 1, 5] },
+  { name = "position", type = "f32[3]", range = [-300.0, 300.0], special = [0.0] },
+]
+allow = ["func_8001B798", "func_800D7520", "func_800EE7F8"]
+
+# The point of the path at the parameter, written to the vector.
+[[function]]
+original = "func_800D86F0"
+rust = "place_on_path"
+traps = "float_to_int"
+b10 = "the parameter is a progress within 0 to 1 and the path's points are authored positions (B-10, docs/DEVIATIONS.md section 5); see the findings report"
+inputs = [
+  { name = "index", type = "i32", range = [0.0, 5.0], special = [0, 1, 5] },
+  { name = "t", type = "f32", range = [-0.5, 1.5], special = [0.0, 1.0, -1.0, 2.0, 0.5] },
+  { name = "out", type = "f32[3]", range = [-300.0, 300.0] },
+]
+allow = ["func_8001B798", "func_800C7A68", "func_800C79EC", "_mlspline_entrypoint_0", "mlspline_entrypoint_0", "_mlspline_entrypoint_2", "mlspline_entrypoint_2", "_mlspline_entrypoint_4", "mlspline_entrypoint_4", "_mlspline_entrypoint_5", "mlspline_entrypoint_5", "func_800F0D50", "func_800EE7F8"]
+
+# Keeps the clock's last value and adds 60 times the frame's time (the
+# intro's, from the overlay glintrosyncDll, when the registry's flag says so).
+[[function]]
+original = "func_800D8744"
+rust = "advance_path_clock"
+allow = ["func_800D8FF8"]
+stubs = [
+  { callee = "_glintrosyncDll_entrypoint_5", returns = "f32", value = 0.0625 },
+]
+
+# The follow table's entries are marker pointers: the port holds marker ids.
+[[function]]
+original = "func_800D87D4"
+rust = "set_follow_target"
+inputs = [
+  { name = "value", type = "ptr" },
+  { name = "index", type = "i32", range = [0.0, 32.0], special = [0, 1, 32] },
+]
+
+[[function]]
+original = "func_800D87EC"
+rust = "follow_target"
+returns = "ptr"
+inputs = [
+  { name = "index", type = "i32", range = [0.0, 32.0], special = [0, 1, 32] },
+]

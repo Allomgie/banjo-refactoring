@@ -511,6 +511,10 @@ Bugs in the game itself (category G) are not listed here; they are in
 | `core2/1EED8E0.c` | `func_80114444` | Declared without a parameter and calls `func_800F5410()` without an argument; its caller `func_8011447C` passes the slot `i`, which reaches `func_800F5410` through `$a0` (the plan said the slot was unread) | k0_camera_b port, 2026-11-21 |
 | `core2/1EED8E0.c` | `func_80114BD4` | Has no return statement; the block's address stays in `$v0` and the caller stores it | k0_camera_b port, 2026-11-21 |
 | `core2/1EEC780.c` | `func_801134F0` | The loop's counter is 1 at both exit tests after its first round, so the loop always ends after one round (the second sphere query's answer is unused) | k0_camera_b port, 2026-11-21 |
+| `core2/1EAF950.c` | `func_800D8648` | Copies the second argument (the actor's position) over the path's first control point (`func_800EE7F8(path + 0x14, position)`: the destination is first); the name and its callers' use (`start_path`'s "to start") suggest the reverse, a copy of the path's start to the actor. The assembly confirms the order: `a0` is the path plus 20. The function is declared `int` and has no `return`. | porting `paths::registry::set_path_start`, 2026-11-21 |
+| `core2/1EAF950.c` | `func_800D7488` | K&R definition with two `s16` handles (the new entries of the two lists); the lists are resident handles of `func_8001B710`. | porting `paths::registry::register_path`, 2026-11-21 |
+| `core2/1EAF950.c` | `func_800D8588` | Calls `func_80105494()` without an argument; the actor is still in the first argument register. | porting `paths::follower::step_follower`, 2026-11-21 |
+| `core2/1EAF950.c` | `func_800D7708` | K&R-style: the float `param_1` is declared `s32` and passed in an integer register, the bits unchanged. | porting `paths::registry::speed_to_end`, 2026-11-21 |
 
 The trial translations were quick and not checked against the assembly; each
 entry should be confirmed before it is acted on.

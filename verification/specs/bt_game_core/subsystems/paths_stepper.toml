@@ -1,0 +1,74 @@
+# Harness specification for the stepper half of bt_game_core::subsystems::paths
+# (docs/VERIFICATION.md §4; part `rest_paths_a` of `g2/paths.md`).
+#
+# func_800C7FD4 and func_800C8070 of core2/1EA1270.c: a path's parameter
+# advanced by the speed times the frame time (the intro's time, a stub of the
+# overlay glintrosyncDll, when the path's flag at +4 says so). The rest of the
+# TU is bt_core::math::spline_path (verification/specs/bt_core/math/spline_path.toml).
+# The path is the header (point count +2, subtype +3, intro flag +4, cached
+# loop parameter +0xC) and up to ten control points from +0x14; the function
+# stores the loop parameter. The evaluators of the overlay mlspline run for
+# real. A path of two points or more (the port panics below; the original
+# calls a null evaluator). func_800C8070's wrap flag is written through the
+# fourth argument; the Rust side returns it.
+#
+# Verification kind: snapshot (R-6.5): the functions store the loop parameter
+# in the path; confirmed.
+
+module = "bt_game_core::subsystems::paths::registry"
+tu = "core2/1EA1270.c"
+overlay = "mlspline"
+verification = "snapshot"
+callees = "tu"
+cases = 500
+
+[[layout]]
+name = "SplinePath"
+size = 0x8C
+fields = [
+  { offset = 2, type = "u8", name = "point_count", range = [2, 10], special = [2, 3, 4, 5, 10] },
+  { offset = 3, type = "u8", name = "subtype", range = [0, 2], special = [0, 1, 2] },
+  { offset = 4, type = "u8", name = "intro_sync", range = [0, 1], special = [0, 1] },
+  { offset = 0x14, type = "f32[30]", name = "points", range = [-2000.0, 2000.0], special = [0.0, 100.0] },
+]
+
+# D_8012C760: the frame time in seconds (the Rust side's `FrameTime`).
+[[state]]
+name = "frame_delta"
+global = "D_8012C760"
+type = "f32"
+range = [0.0, 0.05]
+special = [0.0, 0.016666668, 0.033333335]
+
+[[function]]
+original = "func_800C7FD4"
+rust = "advance_parameter"
+returns = "f32"
+traps = "float_to_int"
+b10 = "the speed times the frame time is a distance of at most some hundred units and the parameter a progress within 0 to 1 (B-10, docs/DEVIATIONS.md section 5); see the findings report"
+inputs = [
+  { name = "path", type = "SplinePath*" },
+  { name = "t", type = "f32", range = [0.0, 1.0], special = [0.0, 1.0, 0.5] },
+  { name = "speed", type = "f32", range = [-300.0, 300.0], special = [0.0, 100.0, -100.0] },
+]
+allow = ["func_800C7FD4", "func_800C8070", "func_800C7E28", "func_800C7980", "_mlspline_entrypoint_6", "mlspline_entrypoint_6", "_mlspline_entrypoint_7", "mlspline_entrypoint_7", "_mlspline_entrypoint_8", "mlspline_entrypoint_8", "_mlspline_entrypoint_10", "mlspline_entrypoint_10", "func_800EFB24", "func_800F0D50", "func_8080145C_mlspline", "func_80801488_mlspline", "func_800EEF94", "sqrtf", "mlAbsF", "func_800D8FF8", "_mlspline_entrypoint_13", "mlspline_entrypoint_13"]
+stubs = [
+  { callee = "_glintrosyncDll_entrypoint_5", returns = "f32", value = 0.5 },
+]
+
+[[function]]
+original = "func_800C8070"
+rust = "advance_parameter_wrapped"
+returns = "f32"
+traps = "float_to_int"
+b10 = "as func_800C7FD4"
+inputs = [
+  { name = "path", type = "SplinePath*" },
+  { name = "t", type = "f32", range = [0.0, 1.0], special = [0.0, 1.0, 0.5] },
+  { name = "speed", type = "f32", range = [-300.0, 300.0], special = [0.0, 100.0, -100.0] },
+  { name = "wrapped", type = "i32[1]", range = [0, 0] },
+]
+allow = ["func_800C7FD4", "func_800C8070", "func_800C7E28", "func_800C7980", "_mlspline_entrypoint_6", "mlspline_entrypoint_6", "_mlspline_entrypoint_7", "mlspline_entrypoint_7", "_mlspline_entrypoint_8", "mlspline_entrypoint_8", "_mlspline_entrypoint_10", "mlspline_entrypoint_10", "func_800EFB24", "func_800F0D50", "func_8080145C_mlspline", "func_80801488_mlspline", "func_800EEF94", "sqrtf", "mlAbsF", "func_800D8FF8", "_mlspline_entrypoint_13", "mlspline_entrypoint_13"]
+stubs = [
+  { callee = "_glintrosyncDll_entrypoint_5", returns = "f32", value = 0.5 },
+]

@@ -24251,3 +24251,25 @@ offset = 0x00
 name = "records"
 meaning = "the sections' records (+0x68), their count in the byte at +0x77"
 confidence = "medium"
+
+# Types of wave 4b, part rest_paths_a (bt_game::subsystems::paths::follower, ::registry).
+
+[[type]]
+name = "OrientFlags"
+module = "bt_game::subsystems::paths::follower"
+kind = "newtype"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T8 [fixed]. The orientation flags, the second argument of func_800D7948 (an s32): bit 0 the tangent as it is, 0x100 and 0x200 the tangent's yaw and pitch, 0x800 and 0x1000 the blend's, 0x3F00 the bits the step compares."
+
+[[type]]
+name = "NodeIndex"
+module = "bt_game::subsystems::paths::follower"
+kind = "enum"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T9 [preferred]. A node index of func_800D7E38's walk: an index, or the end marker -9999 (the last node as a start, the node count plus the offset as an end)."
