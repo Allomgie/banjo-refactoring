@@ -963,6 +963,21 @@ mod tests {
         fn set_reverb_settings(&mut self, offset: f32, scale: f32) {
             unreachable!("SoundWorld::set_reverb_settings is not called by this test world")
         }
+        fn allocate_source(&mut self) -> bt_audio::sfx::SourceId {
+            unreachable!("no sound is played")
+        }
+        fn set_source_sound(&mut self, _: bt_audio::sfx::SourceId, _: i32) {
+            unreachable!("no sound is played")
+        }
+        fn set_source_release_policy(&mut self, _: bt_audio::sfx::SourceId, _: i32) {
+            unreachable!("no sound is played")
+        }
+        fn source_volume(&mut self, _: bt_audio::sfx::SourceId) -> i16 {
+            unreachable!("no sound is played")
+        }
+        fn source_pitch(&mut self, _: bt_audio::sfx::SourceId) -> f32 {
+            unreachable!("no sound is played")
+        }
     }
 
     impl crate::actors::framework::world::GridWorld for TestWorld {

@@ -1015,6 +1015,27 @@ pub trait SoundWorld {
     /// (`func_800C4308`; `g1/manager.md` F26 and F31c, D-4b-5). Owner:
     /// `bt_audio::sfx`.
     fn set_reverb_settings(&mut self, offset: f32, scale: f32);
+    /// Allocates a source; [`SourceId::NONE`] when the pool is full
+    /// (`func_800C2E04`; `g4/mesh_fx.md` C5, step `rest_mesh_fx_b`, D-4b-5; owner:
+    /// group 1 of 4a).
+    fn allocate_source(&mut self) -> SourceId;
+
+    /// Sets a source's sound (`func_800C301C`; as
+    /// [`SoundWorld::allocate_source`]).
+    fn set_source_sound(&mut self, source: SourceId, sound: i32);
+
+    /// Sets a source's release policy, by the bits of
+    /// `bt_audio::sfx::ReleasePolicy` (`func_800C330C`; as
+    /// [`SoundWorld::allocate_source`]).
+    fn set_source_release_policy(&mut self, source: SourceId, policy: i32);
+
+    /// A source's volume (`func_800C3920`; 0 for none; as
+    /// [`SoundWorld::allocate_source`]).
+    fn source_volume(&mut self, source: SourceId) -> i16;
+
+    /// A source's pitch (`func_800C395C`; 1 for none; as
+    /// [`SoundWorld::allocate_source`]).
+    fn source_pitch(&mut self, source: SourceId) -> f32;
 }
 
 /// Up-calls into `bt_render::particles` (R-lower, form 2; owner: group 1).
@@ -1523,6 +1544,17 @@ pub trait ModelRenderWorld: PoseBuffers + Sized {
     /// Releases the vertex instances whose release was left pending
     /// (`func_80100C74`; `g1/manager.md` F11, D-4b-5).
     fn release_pending_vertex_instances(&mut self);
+
+    /// Runs a kernel of `bt_render::model::mesh_kernels` over every run of the
+    /// vertices of one mesh of a set of mesh groups (`_glid_entrypoint_0` with
+    /// the kernel's function and the controller's state as its argument;
+    /// `g4/mesh_fx.md` C6, step `rest_mesh_fx_b`, D-4b-5; owner: group 1 of 4b).
+    fn run_mesh_kernel(
+        &mut self,
+        groups: MeshGroupsRef,
+        mesh: i16,
+        kernel: crate::world::mesh_fx::MeshKernel,
+    );
 }
 
 /// Up-calls into the platform (`bt_platform`, R-lower, form 2): the two

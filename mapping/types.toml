@@ -15913,172 +15913,6 @@ confidence = "high"
 evidence = "core2/1ED9D70.c func_80100B3C, func_80100F0C"
 
 [[type]]
-name = "MeshFxEffectState"
-module = "bt_game::world::mesh_fx"
-kind = "struct"
-size = 0xA0
-origin = ["src/core2/1EC6180.c:ColorState", "src/core2/1EC6180.c:StateECEEC", "src/core2/1EC6180.c:ColorED144", "src/core2/1EC6180.c:StateED7F8", "src/core2/1EC6180.c:LocalEffect"]
-source = "decomp"
-confidence = "medium"
-summary = "The state block of one map mesh effect (about 0xA0 bytes), as far as the per-vertex kernels read it: the translation's start and end and the time and duration of the translation, offset and rotation (+0x2C to +0x4B), two floats at +4 and +8 (the ends of an offset or of the rotation's angle), the six s16 bounds at +0x14, the fade colours and time (+0x50 to +0x77) and the colours and time of the lerps (+0x78 to +0x9F). The kernels of core2/1EC6180.c read it through five different struct views. The Rust types are the views the kernels take: `ColorBlend` (the fade and the colour parts), `Translation`, `Offset` and `Rotation` of bt_render::model::mesh_kernels; the controller (bt_game::world::mesh_fx) is not ported yet and will own the block. Evidence: core2/1EC6180.c func_800EC9F0 to func_800ED7F8; compared against the original in the runner."
-
-[[type.field]]
-offset = 0x04
-name = "from"
-c_name = "scale_from"
-c_type = "f32"
-rust_type = "Offset::from, Rotation::from"
-meaning = "the start of an offset, or of the rotation's angle in degrees (the C calls it the scale)"
-confidence = "medium"
-evidence = "core2/1EC6180.c func_800ED064, func_800ED0D4, func_800ED7F8"
-
-[[type.field]]
-offset = 0x08
-name = "to"
-c_name = "scale_to"
-c_type = "f32"
-rust_type = "Offset::to, Rotation::to"
-meaning = "the end of an offset, or of the rotation's angle in degrees"
-confidence = "medium"
-evidence = "core2/1EC6180.c func_800ED064, func_800ED0D4, func_800ED7F8"
-
-[[type.field]]
-offset = 0x14
-name = "bounds"
-c_name = "bbox"
-c_type = "s16[6]"
-rust_type = "Rotation::bounds"
-meaning = "the group's bounding box: minimum x, y, z then maximum x, y, z; the rotation turns about its centre"
-confidence = "medium"
-evidence = "core2/1EC6180.c func_800ED7F8"
-
-[[type.field]]
-offset = 0x2C
-name = "start"
-c_name = "start"
-c_type = "f32[3]"
-rust_type = "Translation::start"
-meaning = "the translation's offset at time 0"
-confidence = "medium"
-evidence = "core2/1EC6180.c func_800ECD60, func_800ECEEC"
-
-[[type.field]]
-offset = 0x38
-name = "end"
-c_name = "end"
-c_type = "f32[3]"
-rust_type = "Translation::end"
-meaning = "the translation's offset at the end of the duration"
-confidence = "medium"
-evidence = "core2/1EC6180.c func_800ECD60, func_800ECEEC"
-
-[[type.field]]
-offset = 0x44
-name = "time"
-c_name = "time"
-c_type = "f32"
-rust_type = "Translation::time, Offset::time, Rotation::time"
-meaning = "the time that has passed"
-confidence = "medium"
-evidence = "core2/1EC6180.c func_800ECD60, func_800ED064, func_800ED7F8"
-
-[[type.field]]
-offset = 0x48
-name = "duration"
-c_name = "duration"
-c_type = "f32"
-rust_type = "Translation::duration, Offset::duration, Rotation::duration"
-meaning = "the duration"
-confidence = "medium"
-evidence = "core2/1EC6180.c func_800ECD60, func_800ED064, func_800ED7F8"
-
-[[type.field]]
-offset = 0x50
-name = "fade_from"
-c_name = "fade_from"
-c_type = "f32[4]"
-rust_type = "ColorBlend::from (the fade)"
-meaning = "the vertex colour fade's factors at time 0 (red, green, blue, alpha)"
-confidence = "medium"
-evidence = "core2/1EC6180.c func_800EC9F0"
-
-[[type.field]]
-offset = 0x60
-name = "fade_to"
-c_name = "fade_to"
-c_type = "f32[4]"
-rust_type = "ColorBlend::to (the fade)"
-meaning = "the fade's factors at the end"
-confidence = "medium"
-evidence = "core2/1EC6180.c func_800EC9F0"
-
-[[type.field]]
-offset = 0x70
-name = "fade_time"
-c_name = "fade_time"
-c_type = "f32"
-rust_type = "ColorBlend::time (the fade)"
-meaning = "the fade's time"
-confidence = "medium"
-evidence = "core2/1EC6180.c func_800EC9F0"
-
-[[type.field]]
-offset = 0x74
-name = "fade_duration"
-c_name = "fade_duration"
-c_type = "f32"
-rust_type = "ColorBlend::duration (the fade)"
-meaning = "the fade's duration"
-confidence = "medium"
-evidence = "core2/1EC6180.c func_800EC9F0"
-
-[[type.field]]
-offset = 0x78
-name = "color_from"
-c_name = "color_from"
-c_type = "f32[4]"
-rust_type = "ColorBlend::from"
-meaning = "the colour (red, green, blue, alpha) at time 0 of the colour lerp, scale and alpha kernels"
-confidence = "medium"
-evidence = "core2/1EC6180.c func_800ED144, func_800ED424, func_800ED79C"
-
-[[type.field]]
-offset = 0x88
-name = "color_to"
-c_name = "color_to"
-c_type = "f32[4]"
-rust_type = "ColorBlend::to"
-meaning = "the colour at the end"
-confidence = "medium"
-evidence = "core2/1EC6180.c func_800ED144, func_800ED424, func_800ED79C"
-
-[[type.field]]
-offset = 0x98
-name = "color_time"
-c_name = "color_time"
-c_type = "f32"
-rust_type = "ColorBlend::time"
-meaning = "the colour's time"
-confidence = "medium"
-evidence = "core2/1EC6180.c func_800ED144, func_800ED424, func_800ED79C"
-
-[[type.field]]
-offset = 0x9C
-name = "color_duration"
-c_name = "color_duration"
-c_type = "f32"
-rust_type = "ColorBlend::duration"
-meaning = "the colour's duration"
-confidence = "medium"
-evidence = "core2/1EC6180.c func_800ED144, func_800ED424, func_800ED79C"
-
-# bt_render::animation (core2/anctrl.c, core2/1E64F00.c): the playback controller, the animation
-# object embedded in it and the entry of the pose cache. The entry AnimationController replaces the
-# one of the catalogue (the first pass saw only the header's one-byte AnimCtrl): the fields are
-# complete and in offset order, the flag byte is split into its bits, and the size is the 0x3C
-# bytes that func_8008B4F4 gives (the 0x1C controller words plus the 0x20 animation object).
-
-[[type]]
 name = "AnimationController"
 module = "bt_render::animation"
 kind = "struct"
@@ -24538,3 +24372,183 @@ origin = []
 source = "decomp"
 confidence = "medium"
 summary = "T6 [fixed]. What a move step answers: 0 (nothing), 1 (a hit) or -1 (the step deleted the actor, which ends the run with no result). The first part ports the steps that answer 0 or 1."
+
+# Step rest_mesh_fx_b of wave 4b: bt_game::world::mesh_fx. MeshFxEffectState is
+# the existing entry as a complete copy (the summary says the controller is
+# ported now; the fields are as they were); MeshKernel is new.
+
+[[type]]
+name = "MeshFxEffectState"
+module = "bt_game::world::mesh_fx"
+kind = "struct"
+size = 0xA0
+origin = ["src/core2/1EC6180.c:ColorState", "src/core2/1EC6180.c:StateECEEC", "src/core2/1EC6180.c:ColorED144", "src/core2/1EC6180.c:StateED7F8", "src/core2/1EC6180.c:LocalEffect"]
+source = "decomp"
+confidence = "medium"
+summary = "The state block of one map mesh effect (about 0xA0 bytes), as far as the per-vertex kernels read it: the translation's start and end and the time and duration of the translation, offset and rotation (+0x2C to +0x4B), two floats at +4 and +8 (the ends of an offset or of the rotation's angle), the six s16 bounds at +0x14, the fade colours and time (+0x50 to +0x77) and the colours and time of the lerps (+0x78 to +0x9F). The kernels of core2/1EC6180.c read it through five different struct views. The Rust types are the views the kernels take: `ColorBlend` (the fade and the colour parts), `Translation`, `Offset` and `Rotation` of bt_render::model::mesh_kernels; the controller (bt_game::world::mesh_fx::ControllerEffect, ported in steps rest_mesh_fx_a and rest_mesh_fx_b) owns the block, and hands the views to the kernels through MeshKernel. Evidence: core2/1EC6180.c func_800EC9F0 to func_800ED7F8; compared against the original in the runner."
+
+[[type.field]]
+offset = 0x04
+name = "from"
+c_name = "scale_from"
+c_type = "f32"
+rust_type = "Offset::from, Rotation::from"
+meaning = "the start of an offset, or of the rotation's angle in degrees (the C calls it the scale)"
+confidence = "medium"
+evidence = "core2/1EC6180.c func_800ED064, func_800ED0D4, func_800ED7F8"
+
+[[type.field]]
+offset = 0x08
+name = "to"
+c_name = "scale_to"
+c_type = "f32"
+rust_type = "Offset::to, Rotation::to"
+meaning = "the end of an offset, or of the rotation's angle in degrees"
+confidence = "medium"
+evidence = "core2/1EC6180.c func_800ED064, func_800ED0D4, func_800ED7F8"
+
+[[type.field]]
+offset = 0x14
+name = "bounds"
+c_name = "bbox"
+c_type = "s16[6]"
+rust_type = "Rotation::bounds"
+meaning = "the group's bounding box: minimum x, y, z then maximum x, y, z; the rotation turns about its centre"
+confidence = "medium"
+evidence = "core2/1EC6180.c func_800ED7F8"
+
+[[type.field]]
+offset = 0x2C
+name = "start"
+c_name = "start"
+c_type = "f32[3]"
+rust_type = "Translation::start"
+meaning = "the translation's offset at time 0"
+confidence = "medium"
+evidence = "core2/1EC6180.c func_800ECD60, func_800ECEEC"
+
+[[type.field]]
+offset = 0x38
+name = "end"
+c_name = "end"
+c_type = "f32[3]"
+rust_type = "Translation::end"
+meaning = "the translation's offset at the end of the duration"
+confidence = "medium"
+evidence = "core2/1EC6180.c func_800ECD60, func_800ECEEC"
+
+[[type.field]]
+offset = 0x44
+name = "time"
+c_name = "time"
+c_type = "f32"
+rust_type = "Translation::time, Offset::time, Rotation::time"
+meaning = "the time that has passed"
+confidence = "medium"
+evidence = "core2/1EC6180.c func_800ECD60, func_800ED064, func_800ED7F8"
+
+[[type.field]]
+offset = 0x48
+name = "duration"
+c_name = "duration"
+c_type = "f32"
+rust_type = "Translation::duration, Offset::duration, Rotation::duration"
+meaning = "the duration"
+confidence = "medium"
+evidence = "core2/1EC6180.c func_800ECD60, func_800ED064, func_800ED7F8"
+
+[[type.field]]
+offset = 0x50
+name = "fade_from"
+c_name = "fade_from"
+c_type = "f32[4]"
+rust_type = "ColorBlend::from (the fade)"
+meaning = "the vertex colour fade's factors at time 0 (red, green, blue, alpha)"
+confidence = "medium"
+evidence = "core2/1EC6180.c func_800EC9F0"
+
+[[type.field]]
+offset = 0x60
+name = "fade_to"
+c_name = "fade_to"
+c_type = "f32[4]"
+rust_type = "ColorBlend::to (the fade)"
+meaning = "the fade's factors at the end"
+confidence = "medium"
+evidence = "core2/1EC6180.c func_800EC9F0"
+
+[[type.field]]
+offset = 0x70
+name = "fade_time"
+c_name = "fade_time"
+c_type = "f32"
+rust_type = "ColorBlend::time (the fade)"
+meaning = "the fade's time"
+confidence = "medium"
+evidence = "core2/1EC6180.c func_800EC9F0"
+
+[[type.field]]
+offset = 0x74
+name = "fade_duration"
+c_name = "fade_duration"
+c_type = "f32"
+rust_type = "ColorBlend::duration (the fade)"
+meaning = "the fade's duration"
+confidence = "medium"
+evidence = "core2/1EC6180.c func_800EC9F0"
+
+[[type.field]]
+offset = 0x78
+name = "color_from"
+c_name = "color_from"
+c_type = "f32[4]"
+rust_type = "ColorBlend::from"
+meaning = "the colour (red, green, blue, alpha) at time 0 of the colour lerp, scale and alpha kernels"
+confidence = "medium"
+evidence = "core2/1EC6180.c func_800ED144, func_800ED424, func_800ED79C"
+
+[[type.field]]
+offset = 0x88
+name = "color_to"
+c_name = "color_to"
+c_type = "f32[4]"
+rust_type = "ColorBlend::to"
+meaning = "the colour at the end"
+confidence = "medium"
+evidence = "core2/1EC6180.c func_800ED144, func_800ED424, func_800ED79C"
+
+[[type.field]]
+offset = 0x98
+name = "color_time"
+c_name = "color_time"
+c_type = "f32"
+rust_type = "ColorBlend::time"
+meaning = "the colour's time"
+confidence = "medium"
+evidence = "core2/1EC6180.c func_800ED144, func_800ED424, func_800ED79C"
+
+[[type.field]]
+offset = 0x9C
+name = "color_duration"
+c_name = "color_duration"
+c_type = "f32"
+rust_type = "ColorBlend::duration"
+meaning = "the colour's duration"
+confidence = "medium"
+evidence = "core2/1EC6180.c func_800ED144, func_800ED424, func_800ED79C"
+
+# bt_render::animation (core2/anctrl.c, core2/1E64F00.c): the playback controller, the animation
+# object embedded in it and the entry of the pose cache. The entry AnimationController replaces the
+# one of the catalogue (the first pass saw only the header's one-byte AnimCtrl): the fields are
+# complete and in offset order, the flag byte is split into its bits, and the size is the 0x3C
+# bytes that func_8008B4F4 gives (the 0x1C controller words plus the 0x20 animation object).
+
+[[type]]
+name = "MeshKernel"
+module = "bt_game::world::mesh_fx"
+kind = "enum"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "A kernel of bt_render::model::mesh_kernels with the state it reads (func_800EC9F0, func_800ED144, func_800ED424, func_800ED79C, func_800ECD60, func_800ECEEC, func_800ED064, func_800ED0D4, func_800ED7F8): what the controller's update (func_800EE108) has ModelRenderWorld::run_mesh_kernel run over every run of a mesh's vertices, in place of the original's call of _glid_entrypoint_0 with the kernel's function and the controller's block. The state is a view of the controller (ColorBlend, Translation, Offset, Rotation)."

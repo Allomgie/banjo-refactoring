@@ -556,6 +556,12 @@ Bugs in the game itself (category G) are not listed here; they are in
 | `core2/1EED8E0.c` | `func_8011458C` | Tests bit 14 of the actor word at +0x94 (`unk_94_14`), which no view of `ComponentFlags` names; the port reads it as a named constant in `clip_planes.rs` | k1a_camera port, 2026-11-22 |
 | `core2/1EED8E0.c` | `func_80114184` | The bare `return` in the `!trace` branch leaves the nearest index (result of `func_80113FF0`) in `$v0`; the port returns it | k1a_camera port, 2026-11-22 |
 | `core2/1E7D460.c` | `func_800A4C88` | No `return`: the result of `func_800A93E4` stays in `$v0`; the port returns it | k1a_camera port, 2026-11-22 |
+| `core2/1EC6180.c` | `func_800EE040` | Calls `func_800C2E04` with the effect pointer as an argument (the function takes none; the K&R call passes the register's value on), and `func_800C301C` with three arguments (the source, the sound and the source again) where `include/core2/1E9A960.h` declares two; neither extra argument is read | port of `g4/mesh_fx.md`, part b, 2026-11-22 |
+| `core2/1EC6180.c` | `func_800EE108` | The sound's random steps come from `func_800DC264` and `func_800DC214`, the secondary random stream (`core2/1EB5980.c`), not the primary one; `func_800C3920` is declared `s32` and returns the source's volume as a signed halfword | port of `g4/mesh_fx.md`, part b, 2026-11-22 |
+| `core2/1EC6180.c` | `func_800EDAF4`, `func_800EDD20` | Declared `int` / `s32` with no `return`; no caller reads the value | port of `g4/mesh_fx.md`, part b, 2026-11-22 |
+| `core2/1EC6180.c` | `func_800EDC10`, `func_800EDC64`, `func_800EDFBC` | Declared `int` with no `return` (K&R style); `func_800EDC10` stores a `s32` target through an `s16 *` (the low halfword) and its callers (`func_800EDCB8`, `func_800EDD20`) pass the duration `0` as an `int` constant that the call converts to a float | port of `g4/mesh_fx.md`, part b, 2026-11-22 |
+| `core2/1EC6180.c` | `func_800EE100` | Stores `value` through the pointer `effect + 0x4A` advanced by one halfword (comma expression), which is the halfword at +0x4C (`current`) | port of `g4/mesh_fx.md`, part b, 2026-11-22 |
+| `core2/1EC7E20.c` | `func_800EE718`, `func_800EE748` | Declared `int` with no `return`; no caller reads the value | port of `g4/mesh_fx.md`, part b, 2026-11-22 |
 
 The trial translations were quick and not checked against the assembly; each
 entry should be confirmed before it is acted on.

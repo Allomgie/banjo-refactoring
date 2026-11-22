@@ -2138,6 +2138,18 @@ macro_rules! unreached_model_render_world {
                     $who
                 ))
             }
+            #[allow(unused_variables)]
+            fn run_mesh_kernel(
+                &mut self,
+                groups: crate::actors::framework::world::MeshGroupsRef,
+                mesh: i16,
+                kernel: crate::world::mesh_fx::MeshKernel,
+            ) {
+                unreachable!(concat!(
+                    "ModelRenderWorld::run_mesh_kernel is not called by ",
+                    $who
+                ))
+            }
         }
     };
 }

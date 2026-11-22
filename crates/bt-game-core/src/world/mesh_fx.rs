@@ -5,8 +5,8 @@
 //! `core2/1EC7E20.c`, the bounce's frame hooks). K0-D declared the shared items
 //! (the state [`MeshFx`], the instances, the effect kinds, the controller, the
 //! state trait [`MeshFxState`] and the service trait [`MeshFxWorld`]); the
-//! step `rest_mesh_fx_a` of wave 4b is the first of the parts that fill the
-//! module with the plan's functions. **This part ports** (22 originals):
+//! steps `rest_mesh_fx_a` and `rest_mesh_fx_b` of wave 4b are the two parts that
+//! fill the module with the plan's functions. **Part a ports** (22 originals):
 //!
 //! | Original | Rust |
 //! |---|---|
@@ -21,10 +21,25 @@
 //! | `func_800EDA24`, `func_800EDA2C` | [`ControllerEffect::current`], [`ControllerEffect::contains_xz`] |
 //! | `func_800EC898`, `func_800EC890`, `func_800EC9E0` | [`init_map_mesh_wave`], [`release_map_mesh_wave`], [`update_map_mesh_wave`] |
 //!
+//! **Part b ports** (22 originals, the rest of the controller and the bounce's
+//! frame hooks):
+//!
+//! | Original | Rust |
+//! |---|---|
+//! | `func_800EDB20`, `func_800EE108`, `func_800EDAF4` | [`init_controller`], [`update_controller`], [`release_controller`] |
+//! | `func_800EDBA0` | [`ControllerEffect::start_translation`] with [`Easing::Linear`] |
+//! | `func_800EDC10`, `func_800EDC64`, `func_800EDFBC` | [`ControllerEffect::start_offset`] (modes 3, 7, 4) |
+//! | `func_800EDCB8`, `func_800EDCEC` | [`ControllerEffect::hold_offset`] |
+//! | `func_800EDD68`, `func_800EDDDC` | [`ControllerEffect::start_fade`] |
+//! | `func_800EDE54` | [`ControllerEffect::start_color`] |
+//! | `func_800EDF2C`, `func_800EDF98` | [`ControllerEffect::start_alpha`] |
+//! | `func_800EE0F0`, `func_800EE0F8` | [`ControllerEffect::set_callback`], [`ControllerEffect::set_stored_callback`] |
+//! | `func_800EE100` | [`ControllerEffect::set_current`] |
+//! | `func_800EDD20`, `func_800EE010`, `func_800EE040` | [`start_offset_with_sound`], [`start_moving_sound`], [`start_sound`] |
+//! | `func_800EE718`, `func_800EE748` | [`update_mesh_bounce_before_actors`], [`update_mesh_bounce_after_actors`] |
+//!
 //! **Dropped:** `func_80105CD0`, the defragmentation of the instances (D-20:
-//! nothing moves under its owner). **Left to the next part:** the rest of the
-//! controller (`func_800EDB20`, `func_800EE108`, `func_800EDAF4`, the setters
-//! and the sound), the bounce's frame hooks and the leaves' dispatch tests.
+//! nothing moves under its owner).
 //!
 //! Original globals: `D_80135483` is [`MeshFx::bounce_count`], `D_80136ED0`,
 //! `D_80136ED4` and `D_80136ED8` are [`MeshFx::instances`], [`MeshFx::running`]
@@ -39,12 +54,13 @@
 //! - **The kinds' hooks** (`D_80124440`) are a `match` over [`MeshEffectData`]:
 //!   the ten leaves are reached through [`MeshFxWorld::init_mesh_effect`],
 //!   `update_mesh_effect` and `release_mesh_effect`. The controller's own three
-//!   hooks (`func_800EDB20`, `func_800EE108`, `func_800EDAF4`) belong to the
-//!   next part, so this part reaches them through the same service trait
+//!   hooks (`func_800EDB20`, `func_800EE108`, `func_800EDAF4`) are
+//!   [`init_controller`], [`update_controller`] and [`release_controller`]; the
+//!   root reaches them through the same service trait
 //!   ([`MeshFxWorld::init_controller`], `update_controller`,
 //!   `release_controller`) with the controller taken out of its entry for the
-//!   call and put back; the concrete world forwards each to the hook's
-//!   function. The calls and their order are those of the original's table.
+//!   call and put back, and the concrete world forwards each to these
+//!   functions. The calls and their order are those of the original's table.
 //! - **No instance, a freed slot:** `func_801063C0` indexes the pool with the
 //!   actor's id without a test. An actor without an instance reads the pool's
 //!   head slot, a freed slot reads stale bytes; both panic here, with their own
@@ -53,18 +69,42 @@
 //!   loop does, and uses that row when nothing matches.
 //! - **The effect's mesh groups** are a copy of the instance's at the time the
 //!   effect is made and are rewritten with them by [`MeshFx::rebind`].
+//! - **The merged setters** (`func_800EDC10`, `func_800EDC64`, `func_800EDFBC`;
+//!   `func_800EDCB8`, `func_800EDCEC`; `func_800EDD68`, `func_800EDDDC`;
+//!   `func_800EDF2C`, `func_800EDF98`; `func_800EDBA0`) differ only in the mode
+//!   byte (or an axis, or a constant argument); the parameter selects it. The
+//!   stores of a setter come in the original's order, which nothing can observe
+//!   (no call and no stop lies between them).
+//! - **The kernels** the update runs through `_glid_entrypoint_0` are
+//!   [`MeshKernel`] values: the kernel and the state it reads (the views of
+//!   [`ControllerEffect::fade_blend`] and its siblings), which the world hands to
+//!   `bt_render::model::mesh_kernels` over every run of the mesh's vertices. The
+//!   original's kernel reads the controller's bytes at the call; the view holds
+//!   the same fields at the same moment.
+//! - **The sound's random steps** draw from the secondary random stream (the
+//!   original calls `func_800DC264` and `func_800DC214`; the plan's
+//!   `next_float_in` and `next_int_in` are the primary stream's).
+//! - **The update's division** `time / duration` of a sounding controller is
+//!   0 / 0 when both are 0, which the console stops on (an invalid
+//!   operation); the port stops there too ([`bt_core::math::float::float_trap`]),
+//!   before it reads the sound. A glitch candidate; DEVIATIONS row.
+//! - **The fields `func_800EDB20` leaves alone** (`from`, `to`, the pitch range,
+//!   the translation's ends, the fade's and the colour's ends) hold what the
+//!   entry's memory held in the original (a fresh heap block) and zero here; each
+//!   is written by the setter of the mode that reads it before anything reads it.
 
 use crate::actors::framework::array::ActorIndex;
 use crate::actors::framework::components::MeshFxId;
 use crate::actors::framework::markers::MarkerId;
 use crate::actors::framework::world::{
-    FrameworkWorld, MeshGroupsRef, ModelRenderWorld, ModelWorld,
+    EngineWorld, FrameworkWorld, MeshGroupsRef, ModelRenderWorld, ModelWorld, SoundWorld,
 };
 use crate::world::manager::ManagerWorld;
 use bt_audio::sfx::SourceId;
 use bt_core::collections::FreeListPool;
+use bt_core::math::float::{float_trap, truncate_to_i32};
 use bt_core::math::vec3::Vec3;
-use bt_render::model::mesh_kernels::Easing;
+use bt_render::model::mesh_kernels::{Axis, ColorBlend, Easing, Offset, Rotation, Translation};
 
 /// The effect data of a mesh effect of the kind `LightEffect`. **Provisional declaration of wave 4b's step K0-D** (owner: 4d L6 (`world::mesh_fx` leaves);
 /// it completes it).
@@ -724,7 +764,8 @@ pub fn rebind_mesh_fx<W: MeshFxState + MeshFxActorQuery>(
 
 impl ControllerEffect {
     /// F190 \[fixed; O13 none\]. `func_800ED9B4` (the quartic one) and
-    /// `func_800EDBA0` (the linear one, the next part's original; the two differ
+    /// `func_800EDBA0` (the linear one, part b's original; no caller of either
+    /// in the game, decomp `dd255b2`; the two differ
     /// only in the mode byte and in the order of two plain stores): a
     /// translation from `start` to `end`, then `ControllerEffect::begin` (private).
     #[doc(alias = "func_800ED9B4")]
@@ -780,6 +821,483 @@ impl ControllerEffect {
             && position.x < f32::from(bounds.high[0])
             && f32::from(bounds.low[2]) <= position.z
             && position.z < f32::from(bounds.high[2])
+    }
+
+    /// F191 \[fixed\]. `func_800EDC10` (mode 3, an offset of y), `func_800EDC64`
+    /// (mode 7, an offset of z) and `func_800EDFBC` (mode 4, a rotation about the
+    /// bounds' centre): `from` and `to` are the offset's or the angle's ends.
+    /// Then `ControllerEffect::begin` (private). The original's three functions
+    /// differ only in the mode byte they store. Panics for another mode.
+    /// `func_800EDC10` and `func_800EDC64` are called by the game; no caller of
+    /// `func_800EDFBC` (decomp `dd255b2`).
+    #[doc(alias = "func_800EDC10")]
+    #[doc(alias = "func_800EDC64")]
+    #[doc(alias = "func_800EDFBC")]
+    pub fn start_offset(
+        &mut self,
+        mode: ControllerMode,
+        from: f32,
+        to: f32,
+        duration: f32,
+        target: i32,
+    ) {
+        assert!(
+            matches!(
+                mode,
+                ControllerMode::OffsetY | ControllerMode::OffsetZ | ControllerMode::Rotate
+            ),
+            "start_offset: {mode:?} is neither an offset nor a rotation"
+        );
+        self.mode = mode;
+        self.from = from;
+        self.time = 0.0;
+        self.duration = duration;
+        self.to = to;
+        self.current = 0;
+        // The original stores the low halfword.
+        self.target = target as i16;
+        self.begin();
+    }
+
+    /// F192 \[fixed\]. `func_800EDCB8` (y) and `func_800EDCEC` (z): an offset
+    /// held at `amount`, the original's call of `func_800EDC10` or
+    /// `func_800EDC64` with both ends `amount`, no time (the duration 0 that
+    /// `ControllerEffect::begin` makes 1e-5) and the target 1. Both are called by
+    /// the game's lava overlays.
+    #[doc(alias = "func_800EDCB8")]
+    #[doc(alias = "func_800EDCEC")]
+    pub fn hold_offset(&mut self, axis: Axis, amount: f32) {
+        let mode = match axis {
+            Axis::Y => ControllerMode::OffsetY,
+            Axis::Z => ControllerMode::OffsetZ,
+        };
+        self.start_offset(mode, amount, amount, 0.0, 1);
+    }
+
+    /// F193 \[fixed\]. `func_800EDD68` (the fade only) and `func_800EDDDC` (the
+    /// fade with `scale_colors`, which also sets mode 6): the fade from `from` to
+    /// `to`, its time 0, its duration (0.001 for one not above 0) and the shared
+    /// `pending` counter 0. No caller of `func_800EDD68` in the game (decomp
+    /// `dd255b2`).
+    #[doc(alias = "func_800EDD68")]
+    #[doc(alias = "func_800EDDDC")]
+    pub fn start_fade(
+        &mut self,
+        from: &[f32; 4],
+        to: &[f32; 4],
+        duration: f32,
+        scale_colors: bool,
+    ) {
+        self.fade_from = *from;
+        self.fade_to = *to;
+        self.pending = 0;
+        self.fade_time = 0.0;
+        self.fade_duration = if duration > 0.0 { duration } else { 0.001 };
+        if scale_colors {
+            self.mode = ControllerMode::ScaleColors;
+        }
+    }
+
+    /// F194 \[fixed C4\]. `func_800EDE54`: the colour from `from` to `to` (the
+    /// integers converted to float), its time 0, its duration (0.001 for one not
+    /// above 0) and `pending` 0. The mode stays as it is.
+    #[doc(alias = "func_800EDE54")]
+    pub fn start_color(&mut self, from: &[i32; 4], to: &[i32; 4], duration: f32) {
+        self.color_from = from.map(|channel| channel as f32);
+        self.color_to = to.map(|channel| channel as f32);
+        self.pending = 0;
+        self.color_duration = if duration > 0.0 { duration } else { 0.001 };
+        self.color_time = 0.0;
+    }
+
+    /// F195 \[fixed C4\]. `func_800EDF2C` (and `func_800EDF98`, the same with
+    /// both ends `from` and no time): mode 5, an alpha only. The colour's other
+    /// channels are 0; the duration is 0.001 when it is not above 0 (it is for
+    /// `func_800EDF98`). No caller of either in the game (decomp `dd255b2`; the
+    /// only caller of `func_800EDF2C` is `func_800EDF98`).
+    #[doc(alias = "func_800EDF2C")]
+    #[doc(alias = "func_800EDF98")]
+    pub fn start_alpha(&mut self, from: i32, to: i32, duration: f32) {
+        self.mode = ControllerMode::Alpha;
+        self.pending = 0;
+        self.color_from = [0.0, 0.0, 0.0, from as f32];
+        self.color_to = [0.0, 0.0, 0.0, to as f32];
+        self.color_duration = if duration > 0.0 { duration } else { 0.001 };
+        self.color_time = 0.0;
+    }
+
+    /// F196 \[fixed\]. `func_800EE0F0`: the callback that `ControllerEffect::begin`
+    /// and the update's end call. No caller in the game (decomp `dd255b2`): the
+    /// set of callbacks is empty ([`ControllerCallback`]), so only `None` can be
+    /// stored.
+    #[doc(alias = "func_800EE0F0")]
+    pub fn set_callback(&mut self, callback: Option<ControllerCallback>) {
+        self.callback = callback;
+    }
+
+    /// F196 \[fixed\]. `func_800EE0F8`: the second callback, which nothing
+    /// reads. No caller in the game (decomp `dd255b2`).
+    #[doc(alias = "func_800EE0F8")]
+    pub fn set_stored_callback(&mut self, callback: Option<ControllerCallback>) {
+        self.stored_callback = callback;
+    }
+
+    /// F197 \[fixed\]. `func_800EE100`: `current`'s setter (the original stores
+    /// through the pointer arithmetic of a halfword at +0x4C; the low halfword of
+    /// `value`). No caller in the game (decomp `dd255b2`).
+    #[doc(alias = "func_800EE100")]
+    pub fn set_current(&mut self, value: i32) {
+        self.current = value as i16;
+    }
+
+    /// The fade's state as the kernels read it (O3).
+    pub fn fade_blend(&self) -> ColorBlend {
+        ColorBlend {
+            from: self.fade_from,
+            to: self.fade_to,
+            time: self.fade_time,
+            duration: self.fade_duration,
+        }
+    }
+
+    /// The colour's state as the kernels read it (O3).
+    pub fn color_blend(&self) -> ColorBlend {
+        ColorBlend {
+            from: self.color_from,
+            to: self.color_to,
+            time: self.color_time,
+            duration: self.color_duration,
+        }
+    }
+
+    /// The translation's state as the kernels read it (O3).
+    pub fn translation(&self) -> Translation {
+        Translation {
+            start: self.start,
+            end: self.end,
+            time: self.time,
+            duration: self.duration,
+        }
+    }
+
+    /// The offset's state as the kernels read it (O3).
+    pub fn offset(&self) -> Offset {
+        Offset {
+            from: self.from,
+            to: self.to,
+            time: self.time,
+            duration: self.duration,
+        }
+    }
+
+    /// The rotation's state as the kernels read it (O3): the angle's ends and
+    /// the bounds.
+    pub fn rotation(&self) -> Rotation {
+        Rotation {
+            from: self.from,
+            to: self.to,
+            min: self.bounds.low,
+            max: self.bounds.high,
+            time: self.time,
+            duration: self.duration,
+        }
+    }
+}
+
+/// A kernel of `bt_render::model::mesh_kernels` with the state it reads: what
+/// the controller's update has [`ModelRenderWorld::run_mesh_kernel`] run over
+/// every run of a mesh's vertices (`_glid_entrypoint_0` with the kernel's
+/// function; `g4/mesh_fx.md` C6, D-4b-5).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum MeshKernel {
+    /// `func_800EC9F0`.
+    FadeColors(ColorBlend),
+    /// `func_800ED144`.
+    LerpColors(ColorBlend),
+    /// `func_800ED424`.
+    ScaleColors(ColorBlend),
+    /// `func_800ED79C`.
+    LerpAlpha(ColorBlend),
+    /// `func_800ECD60` (quartic) and `func_800ECEEC` (linear).
+    Translate(Translation, Easing),
+    /// `func_800ED064` (y) and `func_800ED0D4` (z).
+    Offset(Offset, Axis),
+    /// `func_800ED7F8`.
+    Rotate(Rotation),
+}
+
+/// The time step of a fade or a colour before its kernel runs: the time moves
+/// on and stops at the duration, where `pending` becomes 2 unless it runs
+/// already (the fade and the colour share it).
+fn advance_blend(time: &mut f32, duration: f32, pending: &mut u8, dt: f32) {
+    *time += dt;
+    if duration <= *time {
+        *time = duration;
+        if *pending == 0 {
+            *pending = 2;
+        }
+    }
+}
+
+/// What follows a fade's or a colour's kernel: a running `pending` counts down,
+/// and the frame it reaches 0 the duration is cleared, which stops the blend.
+fn settle_blend(duration: &mut f32, pending: &mut u8) {
+    if *pending != 0 {
+        *pending -= 1;
+        if *pending == 0 {
+            *duration = 0.0;
+        }
+    }
+}
+
+/// F199 \[fixed C5\]. `func_800EDD20`: the sound of a moving mesh
+/// ([`start_moving_sound`]), then an offset of y ([`ControllerEffect::start_offset`]
+/// with [`ControllerMode::OffsetY`]). No caller in the game (decomp `dd255b2`).
+#[doc(alias = "func_800EDD20")]
+pub fn start_offset_with_sound<W: SoundWorld>(
+    world: &mut W,
+    effect: &mut ControllerEffect,
+    from: f32,
+    to: f32,
+    duration: f32,
+    target: i32,
+) {
+    start_moving_sound(world, effect);
+    effect.start_offset(ControllerMode::OffsetY, from, to, duration, target);
+}
+
+/// The sound of a moving mesh: sound 1004 at a pitch of 0.7 to 0.9.
+const MOVING_SOUND: i32 = 1004;
+
+/// F199 \[fixed C5\]. `func_800EE010`: [`start_sound`] with the sound 1004 and
+/// the pitch range 0.7 to 0.9. Its only caller is `func_800EDD20`.
+#[doc(alias = "func_800EE010")]
+pub fn start_moving_sound<W: SoundWorld>(world: &mut W, effect: &mut ControllerEffect) {
+    start_sound(world, effect, MOVING_SOUND, 0.7, 0.9);
+}
+
+/// The release policy `func_800EE040` gives its source (the bits of
+/// `bt_audio::sfx::ReleasePolicy`).
+const SOUND_RELEASE_POLICY: i32 = 3;
+
+/// The volume `func_800EE040` starts its source at.
+const SOUND_START_VOLUME: u32 = 0x7D00;
+
+/// F199 \[fixed C5\]. `func_800EE040`: a looping sound for the controller:
+/// the source allocated once (the controller keeps it; no source when the pool is
+/// full, and the calls then name source 0 as the original's do), the pitch range
+/// stored, the source's sound set, its release policy, its pitch (the middle of
+/// the range) and its volume, then played. Its only caller is `func_800EE010`.
+#[doc(alias = "func_800EE040")]
+pub fn start_sound<W: SoundWorld>(
+    world: &mut W,
+    effect: &mut ControllerEffect,
+    sound: i32,
+    pitch_min: f32,
+    pitch_max: f32,
+) {
+    let source = match effect.sound {
+        Some(source) => source,
+        None => {
+            let source = world.allocate_source();
+            effect.sound = (!source.is_none()).then_some(source);
+            source
+        }
+    };
+    effect.pitch_min = pitch_min;
+    effect.pitch_max = pitch_max;
+    world.set_source_sound(source, sound);
+    world.set_source_release_policy(source, SOUND_RELEASE_POLICY);
+    world.set_source_pitch(source, (pitch_min + pitch_max) * 0.5);
+    world.set_source_volume(source, SOUND_START_VOLUME);
+    world.play_source(effect.sound);
+}
+
+/// F200 \[fixed\]. `func_800EDB20`: the controller's init hook (`range_index`
+/// is not read): the controller cleared (no sound, no callback, mode 0, no
+/// pending step, the current and target values, the times and the durations
+/// 0), and the mesh's bounds from its mesh groups. Every other field keeps what
+/// it held (see the module doc).
+#[doc(alias = "func_800EDB20")]
+pub fn init_controller<W: ModelRenderWorld>(
+    world: &mut W,
+    effect: &mut ControllerEffect,
+    _range_index: i32,
+    groups: MeshGroupsRef,
+    mesh: i16,
+) {
+    effect.sound = None;
+    effect.callback = None;
+    effect.stored_callback = None;
+    effect.mode = ControllerMode::Idle;
+    effect.pending = 0;
+    effect.current = 0;
+    effect.target = 0;
+    effect.fade_time = 0.0;
+    effect.fade_duration = 0.0;
+    effect.color_duration = 0.0;
+    effect.color_time = 0.0;
+    effect.time = 0.0;
+    effect.duration = 0.0;
+    effect.bounds = world.mesh_group_bounds(groups, mesh);
+}
+
+/// F202 \[fixed; no `return` read\]. `func_800EDAF4`: the controller's release
+/// hook: its sound source, if it has one, is finished.
+#[doc(alias = "func_800EDAF4")]
+pub fn release_controller<W: SoundWorld>(world: &mut W, effect: &mut ControllerEffect) {
+    if let Some(source) = effect.sound {
+        world.finish_source(source);
+    }
+}
+
+/// The progress from which the sound's volume fades out.
+const FADE_OUT_FROM: f32 = 0.85;
+
+/// The span of the progress over which the volume falls to 0 (the original's
+/// constant, a little less than 1 - 0.85).
+const FADE_OUT_SPAN: f32 = 0.14999998;
+
+/// The range the sound's volume is kept in: the lowest and the highest.
+const SOUND_VOLUME_RANGE: (i32, i32) = (0x7918, 0x7FFF);
+
+/// The sound's random walk of one frame (the part of `func_800EE108` that
+/// runs with a source): the pitch and the volume move by a random step within
+/// their limits, the volume falls off towards the end of the movement.
+fn jitter_sound<W: EngineWorld + SoundWorld>(
+    world: &mut W,
+    effect: &ControllerEffect,
+    source: SourceId,
+    dt: f32,
+) {
+    if effect.time == 0.0 && effect.duration == 0.0 {
+        float_trap(format_args!(
+            "mesh effect controller: the sound's progress is 0 / 0 (the console stops on an invalid operation)"
+        ));
+    }
+    let progress = effect.time / effect.duration;
+    let mut pitch = world.source_pitch(source);
+    let mut volume = i32::from(world.source_volume(source));
+    pitch += world.rng_mut().next_secondary_float_in(-1.0, 1.0) * dt;
+    pitch = if effect.pitch_min > pitch {
+        effect.pitch_min
+    } else {
+        pitch
+    };
+    pitch = if effect.pitch_max < pitch {
+        effect.pitch_max
+    } else {
+        pitch
+    };
+    volume += world.rng_mut().next_secondary_int_in(-15, 15);
+    let (lowest, highest) = SOUND_VOLUME_RANGE;
+    volume = if highest < volume { highest } else { volume };
+    volume = if lowest > volume { lowest } else { volume };
+    if progress >= FADE_OUT_FROM {
+        volume =
+            truncate_to_i32((1.0 - (progress - FADE_OUT_FROM) / FADE_OUT_SPAN) * volume as f32);
+    }
+    world.set_source_pitch(source, pitch);
+    world.set_source_volume(source, volume as u32);
+}
+
+/// F201 \[fixed C6\]. `func_800EE108`: the controller's update hook, once per
+/// frame. The fade runs while its duration is above 0, then the colour
+/// likewise (a fade or a colour that has reached its end runs its kernel for
+/// two more frames, counted by the shared `pending`, before its duration is
+/// cleared). Then, in the modes with a movement (all but 0 and 5), the time moves
+/// on (it stops at the duration), the sound, if any, takes its random step, the
+/// mode's kernel runs and, at the end, the mode is 0, `current` is `target`, the
+/// callback is called (none in the game) and the sound is finished and dropped.
+/// The kernels run through [`ModelRenderWorld::run_mesh_kernel`], over the
+/// mesh `mesh` of `groups`.
+#[doc(alias = "func_800EE108")]
+pub fn update_controller<W: EngineWorld + SoundWorld + ModelRenderWorld>(
+    world: &mut W,
+    effect: &mut ControllerEffect,
+    groups: MeshGroupsRef,
+    mesh: i16,
+) {
+    let dt = world.frame_time().delta();
+    if effect.fade_duration > 0.0 {
+        advance_blend(
+            &mut effect.fade_time,
+            effect.fade_duration,
+            &mut effect.pending,
+            dt,
+        );
+        world.run_mesh_kernel(groups, mesh, MeshKernel::FadeColors(effect.fade_blend()));
+        settle_blend(&mut effect.fade_duration, &mut effect.pending);
+    }
+    if effect.color_duration > 0.0 {
+        advance_blend(
+            &mut effect.color_time,
+            effect.color_duration,
+            &mut effect.pending,
+            dt,
+        );
+        let blend = effect.color_blend();
+        let kernel = match effect.mode {
+            ControllerMode::Alpha => MeshKernel::LerpAlpha(blend),
+            ControllerMode::ScaleColors => MeshKernel::ScaleColors(blend),
+            _ => MeshKernel::LerpColors(blend),
+        };
+        world.run_mesh_kernel(groups, mesh, kernel);
+        settle_blend(&mut effect.color_duration, &mut effect.pending);
+    }
+    if matches!(effect.mode, ControllerMode::Idle | ControllerMode::Alpha) {
+        return;
+    }
+    effect.time += dt;
+    if effect.duration < effect.time {
+        effect.time = effect.duration;
+    }
+    if let Some(source) = effect.sound {
+        jitter_sound(world, effect, source, dt);
+    }
+    let kernel = match effect.mode {
+        ControllerMode::TranslateQuartic => {
+            Some(MeshKernel::Translate(effect.translation(), Easing::Quartic))
+        }
+        ControllerMode::TranslateLinear => {
+            Some(MeshKernel::Translate(effect.translation(), Easing::Linear))
+        }
+        ControllerMode::OffsetY => Some(MeshKernel::Offset(effect.offset(), Axis::Y)),
+        ControllerMode::Rotate => Some(MeshKernel::Rotate(effect.rotation())),
+        ControllerMode::OffsetZ => Some(MeshKernel::Offset(effect.offset(), Axis::Z)),
+        ControllerMode::ScaleColors | ControllerMode::Idle | ControllerMode::Alpha => None,
+    };
+    if let Some(kernel) = kernel {
+        world.run_mesh_kernel(groups, mesh, kernel);
+    }
+    if effect.duration <= effect.time {
+        effect.mode = ControllerMode::Idle;
+        effect.current = effect.target;
+        if let Some(callback) = effect.callback {
+            match callback {}
+        }
+        if let Some(source) = effect.sound.take() {
+            world.finish_source(source);
+        }
+    }
+}
+
+/// F176 \[fixed 4b; no `return` read\]. `func_800EE718`: while a bounce
+/// effect exists (`bounce_count` is not 0, a wrapping count), the bounce leaf's
+/// step before the actors.
+#[doc(alias = "func_800EE718")]
+pub fn update_mesh_bounce_before_actors<W: MeshFxWorld + MeshFxState>(world: &mut W) {
+    if world.mesh_fx().bounce_count != 0 {
+        world.mesh_bounce_before_actors();
+    }
+}
+
+/// F176 \[fixed 4b; no `return` read\]. `func_800EE748`: as
+/// [`update_mesh_bounce_before_actors`], the bounce leaf's step after the actors.
+#[doc(alias = "func_800EE748")]
+pub fn update_mesh_bounce_after_actors<W: MeshFxWorld + MeshFxState>(world: &mut W) {
+    if world.mesh_fx().bounce_count != 0 {
+        world.mesh_bounce_after_actors();
     }
 }
 
@@ -1281,5 +1799,345 @@ mod tests {
         assert!(!at(0.0, 40.0));
         assert!(!at(-10.5, 30.0));
         assert!(!at(0.0, 19.5));
+    }
+
+    /// A controller whose every field has a value of its own, to tell the
+    /// views' fields apart.
+    fn marked() -> ControllerEffect {
+        ControllerEffect {
+            from: 1.0,
+            to: 2.0,
+            bounds: MeshBounds {
+                low: [-3, -4, -5],
+                high: [6, 7, 8],
+            },
+            start: Vec3::new(10.0, 11.0, 12.0),
+            end: Vec3::new(13.0, 14.0, 15.0),
+            time: 16.0,
+            duration: 17.0,
+            fade_from: [20.0, 21.0, 22.0, 23.0],
+            fade_to: [24.0, 25.0, 26.0, 27.0],
+            fade_time: 28.0,
+            fade_duration: 29.0,
+            color_from: [30.0, 31.0, 32.0, 33.0],
+            color_to: [34.0, 35.0, 36.0, 37.0],
+            color_time: 38.0,
+            color_duration: 39.0,
+            ..ControllerEffect::default()
+        }
+    }
+
+    #[test]
+    fn the_views_hold_the_fields_the_kernels_read() {
+        let c = marked();
+        assert_eq!(
+            c.fade_blend(),
+            ColorBlend {
+                from: [20.0, 21.0, 22.0, 23.0],
+                to: [24.0, 25.0, 26.0, 27.0],
+                time: 28.0,
+                duration: 29.0
+            }
+        );
+        assert_eq!(
+            c.color_blend(),
+            ColorBlend {
+                from: [30.0, 31.0, 32.0, 33.0],
+                to: [34.0, 35.0, 36.0, 37.0],
+                time: 38.0,
+                duration: 39.0
+            }
+        );
+        assert_eq!(
+            c.translation(),
+            Translation {
+                start: Vec3::new(10.0, 11.0, 12.0),
+                end: Vec3::new(13.0, 14.0, 15.0),
+                time: 16.0,
+                duration: 17.0
+            }
+        );
+        assert_eq!(
+            c.offset(),
+            Offset {
+                from: 1.0,
+                to: 2.0,
+                time: 16.0,
+                duration: 17.0
+            }
+        );
+        assert_eq!(
+            c.rotation(),
+            Rotation {
+                from: 1.0,
+                to: 2.0,
+                min: [-3, -4, -5],
+                max: [6, 7, 8],
+                time: 16.0,
+                duration: 17.0
+            }
+        );
+    }
+
+    #[test]
+    fn an_offset_stores_its_ends_and_the_mode_and_a_zero_duration_becomes_a_tiny_one() {
+        for mode in [
+            ControllerMode::OffsetY,
+            ControllerMode::OffsetZ,
+            ControllerMode::Rotate,
+        ] {
+            let mut effect = marked();
+            effect.current = 9;
+            effect.start_offset(mode, -1.5, 2.5, 0.0, 0x1_0007);
+            assert_eq!(effect.mode, mode);
+            assert_eq!((effect.from, effect.to), (-1.5, 2.5));
+            assert_eq!((effect.time, effect.duration), (0.0, 1e-5));
+            assert_eq!((effect.current, effect.target), (0, 7));
+            // The translation's ends and the blends are not touched.
+            assert_eq!(effect.start, marked().start);
+            assert_eq!(effect.fade_blend(), marked().fade_blend());
+            effect.start_offset(mode, 0.0, 1.0, -3.0, -1);
+            assert_eq!((effect.duration, effect.target), (-3.0, -1));
+        }
+    }
+
+    #[test]
+    #[should_panic(expected = "is neither an offset nor a rotation")]
+    fn an_offset_cannot_be_started_in_another_mode() {
+        ControllerEffect::default().start_offset(ControllerMode::Alpha, 0.0, 1.0, 1.0, 0);
+    }
+
+    #[test]
+    fn a_held_offset_has_both_ends_at_the_amount_and_the_target_1() {
+        let mut effect = marked();
+        effect.hold_offset(Axis::Y, 4.5);
+        assert_eq!(effect.mode, ControllerMode::OffsetY);
+        assert_eq!((effect.from, effect.to), (4.5, 4.5));
+        assert_eq!(
+            (effect.duration, effect.target, effect.current),
+            (1e-5, 1, 0)
+        );
+        effect.hold_offset(Axis::Z, -4.5);
+        assert_eq!(effect.mode, ControllerMode::OffsetZ);
+        assert_eq!((effect.from, effect.to), (-4.5, -4.5));
+    }
+
+    #[test]
+    fn a_fade_starts_at_time_0_with_a_duration_above_0_and_no_pending_step() {
+        let mut effect = marked();
+        effect.pending = 2;
+        effect.mode = ControllerMode::OffsetY;
+        let (from, to) = ([1.0, 2.0, 3.0, 4.0], [5.0, 6.0, 7.0, 8.0]);
+        effect.start_fade(&from, &to, 2.5, false);
+        assert_eq!((effect.fade_from, effect.fade_to), (from, to));
+        assert_eq!((effect.fade_time, effect.fade_duration), (0.0, 2.5));
+        assert_eq!(effect.pending, 0);
+        assert_eq!(effect.mode, ControllerMode::OffsetY, "the mode stays");
+        assert_eq!(effect.color_blend(), marked().color_blend());
+        for duration in [0.0, -1.0, f32::NAN] {
+            effect.start_fade(&from, &to, duration, true);
+            assert_eq!(effect.fade_duration, 0.001);
+            assert_eq!(effect.mode, ControllerMode::ScaleColors);
+        }
+    }
+
+    #[test]
+    fn a_colour_converts_its_integers_and_keeps_the_mode() {
+        let mut effect = marked();
+        effect.pending = 1;
+        effect.mode = ControllerMode::Rotate;
+        effect.start_color(&[0, 255, -1, 16_777_217], &[1, 2, 3, i32::MAX], 0.5);
+        assert_eq!(effect.color_from, [0.0, 255.0, -1.0, 16_777_216.0]);
+        assert_eq!(effect.color_to, [1.0, 2.0, 3.0, 2_147_483_648.0]);
+        assert_eq!((effect.color_time, effect.color_duration), (0.0, 0.5));
+        assert_eq!(effect.pending, 0);
+        assert_eq!(effect.mode, ControllerMode::Rotate);
+        assert_eq!(effect.fade_blend(), marked().fade_blend());
+        effect.start_color(&[0; 4], &[0; 4], 0.0);
+        assert_eq!(effect.color_duration, 0.001);
+    }
+
+    #[test]
+    fn an_alpha_sets_only_the_alpha_channel_and_mode_5() {
+        let mut effect = marked();
+        effect.pending = 2;
+        effect.start_alpha(10, 200, 3.0);
+        assert_eq!(effect.mode, ControllerMode::Alpha);
+        assert_eq!(effect.color_from, [0.0, 0.0, 0.0, 10.0]);
+        assert_eq!(effect.color_to, [0.0, 0.0, 0.0, 200.0]);
+        assert_eq!((effect.color_time, effect.color_duration), (0.0, 3.0));
+        assert_eq!(effect.pending, 0);
+        effect.start_alpha(-1, 1, -2.0);
+        assert_eq!(effect.color_duration, 0.001);
+    }
+
+    #[test]
+    fn the_setters_store_into_their_own_fields() {
+        let mut effect = marked();
+        effect.set_callback(None);
+        effect.set_stored_callback(None);
+        assert_eq!((effect.callback, effect.stored_callback), (None, None));
+        effect.set_current(0x1_2345);
+        assert_eq!(effect.current(), 0x2345);
+        effect.set_current(-1);
+        assert_eq!(effect.current(), -1);
+        assert_eq!(effect.target, 0, "only current is set");
+    }
+
+    #[test]
+    fn a_blend_stops_at_its_duration_and_counts_down_two_more_frames() {
+        let (mut time, mut duration, mut pending) = (0.0, 1.0, 0);
+        advance_blend(&mut time, duration, &mut pending, 0.25);
+        assert_eq!((time, pending), (0.25, 0));
+        settle_blend(&mut duration, &mut pending);
+        assert_eq!((duration, pending), (1.0, 0));
+        // Reaching the end: the time stops there and the counter starts.
+        advance_blend(&mut time, duration, &mut pending, 5.0);
+        assert_eq!((time, pending), (1.0, 2));
+        settle_blend(&mut duration, &mut pending);
+        assert_eq!((duration, pending), (1.0, 1));
+        // The next frame the counter, already running, is not restarted.
+        advance_blend(&mut time, duration, &mut pending, 0.0);
+        assert_eq!(pending, 1);
+        settle_blend(&mut duration, &mut pending);
+        assert_eq!((duration, pending), (0.0, 0));
+    }
+
+    /// A sound world that logs its calls and hands out the source it is told.
+    struct Sounds {
+        next: SourceId,
+        log: Vec<String>,
+    }
+
+    impl SoundWorld for Sounds {
+        fn run_sound_script(
+            &mut self,
+            _: Option<SourceId>,
+            _: Option<&Vec3>,
+            _: Option<crate::actors::framework::world::SoundScriptRef>,
+        ) -> Option<SourceId> {
+            unreachable!("no script is run")
+        }
+        fn play_source(&mut self, source: Option<SourceId>) {
+            self.log.push(format!("play {source:?}"));
+        }
+        fn finish_source(&mut self, source: SourceId) {
+            self.log.push(format!("finish {}", source.0));
+        }
+        fn set_source_volume(&mut self, source: SourceId, volume: u32) {
+            self.log.push(format!("volume {} {volume:#x}", source.0));
+        }
+        fn set_source_pitch(&mut self, source: SourceId, pitch: f32) {
+            self.log.push(format!("pitch {} {pitch}", source.0));
+        }
+        fn set_source_reverb(&mut self, _: Option<SourceId>, _: i32) {
+            unreachable!("no reverb is set")
+        }
+        fn set_listener_mode(&mut self, _: Option<SourceId>, _: bt_audio::sfx::ListenerMode) {
+            unreachable!("no listener mode is set")
+        }
+        fn allocate_source(&mut self) -> SourceId {
+            self.log.push("allocate".to_string());
+            self.next
+        }
+        fn set_source_sound(&mut self, source: SourceId, sound: i32) {
+            self.log.push(format!("sound {} {sound}", source.0));
+        }
+        fn set_source_release_policy(&mut self, source: SourceId, policy: i32) {
+            self.log.push(format!("policy {} {policy}", source.0));
+        }
+        fn source_volume(&mut self, _: SourceId) -> i16 {
+            unreachable!("no volume is read")
+        }
+        fn source_pitch(&mut self, _: SourceId) -> f32 {
+            unreachable!("no pitch is read")
+        }
+        fn set_reverb_settings(&mut self, _: f32, _: f32) {
+            unreachable!("set_reverb_settings is not called by mesh_fx")
+        }
+        fn free_finished_channels(&mut self) {
+            unreachable!("free_finished_channels is not called by mesh_fx")
+        }
+        fn free_finished_sources(&mut self) {
+            unreachable!("free_finished_sources is not called by mesh_fx")
+        }
+    }
+
+    fn sounds(next: u8) -> Sounds {
+        Sounds {
+            next: SourceId(next),
+            log: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn a_sound_allocates_its_source_once_and_plays_it_at_the_middle_pitch() {
+        let mut world = sounds(7);
+        let mut effect = ControllerEffect::default();
+        start_sound(&mut world, &mut effect, 1234, 0.5, 1.5);
+        assert_eq!(effect.sound, Some(SourceId(7)));
+        assert_eq!((effect.pitch_min, effect.pitch_max), (0.5, 1.5));
+        assert_eq!(
+            world.log,
+            [
+                "allocate",
+                "sound 7 1234",
+                "policy 7 3",
+                "pitch 7 1",
+                "volume 7 0x7d00",
+                "play Some(SourceId(7))"
+            ]
+        );
+        // The source is kept: a second start does not allocate again.
+        world.log.clear();
+        world.next = SourceId(9);
+        start_sound(&mut world, &mut effect, 5, 0.0, 2.0);
+        assert_eq!(effect.sound, Some(SourceId(7)));
+        assert_eq!(world.log[0], "sound 7 5");
+        assert_eq!(world.log.len(), 5);
+    }
+
+    #[test]
+    fn a_full_pool_of_sources_leaves_the_controller_without_one() {
+        let mut world = sounds(0);
+        let mut effect = ControllerEffect::default();
+        start_sound(&mut world, &mut effect, 1, 0.0, 0.0);
+        assert_eq!(effect.sound, None);
+        assert_eq!(world.log[1], "sound 0 1");
+        assert_eq!(world.log[5], "play None");
+        // Another start asks again.
+        world.log.clear();
+        start_sound(&mut world, &mut effect, 1, 0.0, 0.0);
+        assert_eq!(world.log[0], "allocate");
+    }
+
+    #[test]
+    fn the_moving_sound_is_1004_at_0_7_to_0_9_and_the_offset_follows() {
+        let mut world = sounds(3);
+        let mut effect = ControllerEffect::default();
+        start_offset_with_sound(&mut world, &mut effect, -2.0, 6.0, 4.0, 5);
+        assert_eq!(world.log[1], "sound 3 1004");
+        assert_eq!((effect.pitch_min, effect.pitch_max), (0.7, 0.9));
+        assert_eq!(world.log[3], format!("pitch 3 {}", (0.7f32 + 0.9) * 0.5));
+        assert_eq!(effect.mode, ControllerMode::OffsetY);
+        assert_eq!((effect.from, effect.to, effect.duration), (-2.0, 6.0, 4.0));
+        assert_eq!(effect.target, 5);
+        let mut other = ControllerEffect::default();
+        let mut quiet = sounds(4);
+        start_moving_sound(&mut quiet, &mut other);
+        assert_eq!(other.sound, Some(SourceId(4)));
+        assert_eq!(other.mode, ControllerMode::Idle);
+    }
+
+    #[test]
+    fn a_release_finishes_the_source_it_has_and_keeps_it() {
+        let mut world = sounds(0);
+        let mut effect = ControllerEffect::default();
+        release_controller(&mut world, &mut effect);
+        assert!(world.log.is_empty());
+        effect.sound = Some(SourceId(12));
+        release_controller(&mut world, &mut effect);
+        assert_eq!(world.log, ["finish 12"]);
+        assert_eq!(effect.sound, Some(SourceId(12)));
     }
 }

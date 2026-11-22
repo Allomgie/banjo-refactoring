@@ -32,11 +32,29 @@
 # libraries run for real (`allow`); the mesh groups' calls (_glidmake_*,
 # _glid_*) and the kinds' hooks (the eleven rows of D_80124440: the
 # loader stubs _id*_entrypoint_N and func_800EDB20, func_800EE108,
-# func_800EDAF4, which the next part ports) are stubs, logged with their
-# arguments.
+# func_800EDAF4, which part b of the step ports) are stubs of part a's entries,
+# logged with their arguments.
 #
 # D_80123580 is the table of the map's wave (func_800EC898): two rows of
 # four halfwords (map, mesh, period, amplitude), the second the end row.
+#
+# Part b (step rest_mesh_fx_b) adds the rest of the controller of
+# core2/1EC6180.c and the bounce's frame hooks of core2/1EC7E20.c:
+# func_800EDAF4, func_800EDB20, func_800EDBA0, func_800EDC10, func_800EDC64,
+# func_800EDCB8, func_800EDCEC, func_800EDD20, func_800EDD68, func_800EDDDC,
+# func_800EDE54, func_800EDF2C, func_800EDF98, func_800EDFBC, func_800EE010,
+# func_800EE040, func_800EE0F0, func_800EE0F8, func_800EE100, func_800EE108,
+# func_800EE718 and func_800EE748. The controller is an object of the layout
+# `Controller` (`ControllerRun` and `ControllerLate` give the update's cases
+# their ranges). The sound's calls (func_800C2E04, func_800C301C,
+# func_800C330C, func_800C31DC, func_800C3058, func_800C3BDC, func_800C2FDC,
+# func_800C395C, func_800C3920) and the mesh groups' (`_glidmake_entrypoint_2`,
+# `_glid_entrypoint_0`) are stubs; the frame's delta (D_8012C760) and the
+# secondary random stream (D_8012C7F4) are state words, the functions that read
+# them (func_800D8FF8, func_800DC264, func_800DC214, func_800DC1AC) run for
+# real. The kernel `_glid_entrypoint_0` runs is a function address (its word
+# names the kernel) and the controller's state is logged as a pointee
+# (`KernelState`), so the state each kernel gets is compared field by field.
 
 module = "bt_game_core::world::mesh_fx"
 tu = "core2/1EDED00.c, core2/1EC6180.c"
@@ -179,6 +197,99 @@ fields = [
   { offset = 0x9C, type = "f32", name = "color_duration", range = [-10.0, 10.0] },
 ]
 
+# The controller for the update (func_800EE108): the times and durations near
+# each other, so that the end of a fade, of a colour and of a movement is
+# reached with and without a step to spare, and the sound's pitch range around
+# the stub's pitch (`ControllerLate`: the movement's last stretch, where the
+# volume falls off).
+[[layout]]
+name = "ControllerRun"
+size = 0xA0
+fields = [
+  { offset = 0x0, type = "u8", name = "sound", special = [0, 1, 255] },
+  { offset = 0x4, type = "f32", name = "from", range = [-100.0, 100.0] },
+  { offset = 0x8, type = "f32", name = "to", range = [-100.0, 100.0] },
+  { offset = 0xC, type = "u32", name = "callback", range = [0.0, 0.0] },
+  { offset = 0x10, type = "u32", name = "stored_callback", range = [0.0, 0.0] },
+  { offset = 0x14, type = "i16[3]", name = "low", range = [-100.0, 100.0], special = [0, -1, 1] },
+  { offset = 0x1A, type = "i16[3]", name = "high", range = [-100.0, 100.0], special = [0, -1, 1] },
+  { offset = 0x20, type = "f32", name = "pitch_min", range = [0.5, 1.0] },
+  { offset = 0x24, type = "f32", name = "pitch_max", range = [0.5, 1.0] },
+  { offset = 0x28, type = "u8", name = "pending", special = [0, 1, 2] },
+  { offset = 0x29, type = "u8", name = "mode", range = [0.0, 7.0] },
+  { offset = 0x2C, type = "f32[3]", name = "start", range = [-1000.0, 1000.0] },
+  { offset = 0x38, type = "f32[3]", name = "end", range = [-1000.0, 1000.0] },
+  { offset = 0x44, type = "f32", name = "time", range = [-2.0, 2.0], special = [0.0, 1.0] },
+  { offset = 0x48, type = "f32", name = "duration", range = [-2.0, 2.0], special = [0.0, 1.0] },
+  { offset = 0x4C, type = "i16", name = "current" },
+  { offset = 0x4E, type = "i16", name = "target" },
+  { offset = 0x50, type = "f32[4]", name = "fade_from", range = [-300.0, 300.0] },
+  { offset = 0x60, type = "f32[4]", name = "fade_to", range = [-300.0, 300.0] },
+  { offset = 0x70, type = "f32", name = "fade_time", range = [-2.0, 2.0], special = [0.0, 1.0] },
+  { offset = 0x74, type = "f32", name = "fade_duration", range = [-2.0, 2.0], special = [0.0, 1.0] },
+  { offset = 0x78, type = "f32[4]", name = "color_from", range = [-300.0, 300.0] },
+  { offset = 0x88, type = "f32[4]", name = "color_to", range = [-300.0, 300.0] },
+  { offset = 0x98, type = "f32", name = "color_time", range = [-2.0, 2.0], special = [0.0, 1.0] },
+  { offset = 0x9C, type = "f32", name = "color_duration", range = [-2.0, 2.0], special = [0.0, 1.0] },
+]
+
+[[layout]]
+name = "ControllerLate"
+size = 0xA0
+fields = [
+  { offset = 0x0, type = "u8", name = "sound", special = [0, 1, 255] },
+  { offset = 0x4, type = "f32", name = "from", range = [-100.0, 100.0] },
+  { offset = 0x8, type = "f32", name = "to", range = [-100.0, 100.0] },
+  { offset = 0xC, type = "u32", name = "callback", range = [0.0, 0.0] },
+  { offset = 0x10, type = "u32", name = "stored_callback", range = [0.0, 0.0] },
+  { offset = 0x14, type = "i16[3]", name = "low", range = [-100.0, 100.0], special = [0, -1, 1] },
+  { offset = 0x1A, type = "i16[3]", name = "high", range = [-100.0, 100.0], special = [0, -1, 1] },
+  { offset = 0x20, type = "f32", name = "pitch_min", range = [0.5, 1.0] },
+  { offset = 0x24, type = "f32", name = "pitch_max", range = [0.5, 1.0] },
+  { offset = 0x28, type = "u8", name = "pending", special = [0, 1, 2] },
+  { offset = 0x29, type = "u8", name = "mode", range = [0.0, 7.0] },
+  { offset = 0x2C, type = "f32[3]", name = "start", range = [-1000.0, 1000.0] },
+  { offset = 0x38, type = "f32[3]", name = "end", range = [-1000.0, 1000.0] },
+  { offset = 0x44, type = "f32", name = "time", range = [0.7, 1.0] },
+  { offset = 0x48, type = "f32", name = "duration", range = [0.9, 1.1] },
+  { offset = 0x4C, type = "i16", name = "current" },
+  { offset = 0x4E, type = "i16", name = "target" },
+  { offset = 0x50, type = "f32[4]", name = "fade_from", range = [-300.0, 300.0] },
+  { offset = 0x60, type = "f32[4]", name = "fade_to", range = [-300.0, 300.0] },
+  { offset = 0x70, type = "f32", name = "fade_time", range = [-2.0, 2.0], special = [0.0, 1.0] },
+  { offset = 0x74, type = "f32", name = "fade_duration", range = [-2.0, 2.0], special = [0.0, 1.0] },
+  { offset = 0x78, type = "f32[4]", name = "color_from", range = [-300.0, 300.0] },
+  { offset = 0x88, type = "f32[4]", name = "color_to", range = [-300.0, 300.0] },
+  { offset = 0x98, type = "f32", name = "color_time", range = [-2.0, 2.0], special = [0.0, 1.0] },
+  { offset = 0x9C, type = "f32", name = "color_duration", range = [-2.0, 2.0], special = [0.0, 1.0] },
+]
+
+# What the kernels read of the controller (core2/1EC6180.c: func_800EC9F0 to
+# func_800ED7F8), as the pointee of the argument `_glid_entrypoint_0` passes
+# them: the offsets' and the rotation's ends (+4, +8), the bounds, the
+# translation's ends, the time and the duration, the fade and the colour.
+[[layout]]
+name = "KernelState"
+size = 0xA0
+fields = [
+  { offset = 0x4, type = "f32", name = "from" },
+  { offset = 0x8, type = "f32", name = "to" },
+  { offset = 0x14, type = "i16[3]", name = "low" },
+  { offset = 0x1A, type = "i16[3]", name = "high" },
+  { offset = 0x2C, type = "f32[3]", name = "start" },
+  { offset = 0x38, type = "f32[3]", name = "end" },
+  { offset = 0x44, type = "f32", name = "time" },
+  { offset = 0x48, type = "f32", name = "duration" },
+  { offset = 0x50, type = "f32[4]", name = "fade_from" },
+  { offset = 0x60, type = "f32[4]", name = "fade_to" },
+  { offset = 0x70, type = "f32", name = "fade_time" },
+  { offset = 0x74, type = "f32", name = "fade_duration" },
+  { offset = 0x78, type = "f32[4]", name = "color_from" },
+  { offset = 0x88, type = "f32[4]", name = "color_to" },
+  { offset = 0x98, type = "f32", name = "color_time" },
+  { offset = 0x9C, type = "f32", name = "color_duration" },
+]
+
 # The map's wave (func_800EC898): the bounds (+0, +6), the amplitude and the
 # rates, the second period (read) and the three axes.
 [[layout]]
@@ -210,6 +321,28 @@ type = "ptr"
 name = "making_for"
 global = "D_80136ED8"
 type = "ptr"
+
+# The frame's time step (core2/1EB2840.c; func_800D8FF8 reads it), the secondary
+# random stream's seed (core2/1EB5980.c; func_800DC1AC advances it) and the
+# number of bounce effects (core2/1EC7E20.c; a wrapping count). Part b's.
+[[state]]
+name = "frame_delta"
+global = "D_8012C760"
+type = "f32"
+range = [0.0, 0.05]
+special = [0.0, 0.01, 0.016666668, 0.033333335, 0.050000004]
+
+[[state]]
+name = "secondary_seed"
+global = "D_8012C7F4"
+type = "u32"
+special = [0, 1, 0xFFFFFFFF, 0x80000000]
+
+[[state]]
+name = "bounce_count"
+global = "D_80135483"
+type = "u8"
+special = [0, 1, 2, 255]
 
 # ---- ROM content: the wave's table (two rows of four halfwords) ----
 
@@ -517,3 +650,370 @@ stubs = [
   { callee = "_glidmake_entrypoint_2", args = ["u32", "i32", { out = "i16[3]", range = [-100.0, 100.0] }, { out = "i16[3]", range = [-100.0, 100.0] }] },
 ]
 
+
+# ---- the controller: part b ----
+
+# Mode 2, a linear translation (func_800ED9B4's twin; no caller in the game).
+[[function]]
+original = "func_800EDBA0"
+rust = "ControllerEffect::start_translation"
+inputs = [
+  { name = "effect", type = "Controller*" },
+  { name = "start", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0] },
+  { name = "end", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0] },
+  { name = "duration", type = "f32", range = [-10.0, 10.0], special = [0.0, -1.0, 0.001, 1e-5] },
+  { name = "target", type = "i32", range = "any", special = [0, 1, -1, 0x7FFF, 0x8000, 0x10000, 0xFFFF, -32769] },
+]
+allow = ["func_800ED964"]
+
+# Mode 3, an offset of y: from and to are the offset's or the angle's ends.
+[[function]]
+original = "func_800EDC10"
+rust = "ControllerEffect::start_offset"
+inputs = [
+  { name = "effect", type = "Controller*" },
+  { name = "from", type = "f32", range = [-100.0, 100.0], special = [0.0] },
+  { name = "to", type = "f32", range = [-100.0, 100.0], special = [0.0] },
+  { name = "duration", type = "f32", range = [-10.0, 10.0], special = [0.0, -1.0, 0.001, 1e-5] },
+  { name = "target", type = "i32", range = "any", special = [0, 1, -1, 0x7FFF, 0x8000, 0x10000, 0xFFFF, -32769] },
+]
+allow = ["func_800ED964"]
+
+# Mode 7, an offset of z: from and to are the offset's or the angle's ends.
+[[function]]
+original = "func_800EDC64"
+rust = "ControllerEffect::start_offset"
+inputs = [
+  { name = "effect", type = "Controller*" },
+  { name = "from", type = "f32", range = [-100.0, 100.0], special = [0.0] },
+  { name = "to", type = "f32", range = [-100.0, 100.0], special = [0.0] },
+  { name = "duration", type = "f32", range = [-10.0, 10.0], special = [0.0, -1.0, 0.001, 1e-5] },
+  { name = "target", type = "i32", range = "any", special = [0, 1, -1, 0x7FFF, 0x8000, 0x10000, 0xFFFF, -32769] },
+]
+allow = ["func_800ED964"]
+
+# Mode 4, a rotation about the bounds' centre (no caller in the game): from and to are the offset's or the angle's ends.
+[[function]]
+original = "func_800EDFBC"
+rust = "ControllerEffect::start_offset"
+inputs = [
+  { name = "effect", type = "Controller*" },
+  { name = "from", type = "f32", range = [-100.0, 100.0], special = [0.0] },
+  { name = "to", type = "f32", range = [-100.0, 100.0], special = [0.0] },
+  { name = "duration", type = "f32", range = [-10.0, 10.0], special = [0.0, -1.0, 0.001, 1e-5] },
+  { name = "target", type = "i32", range = "any", special = [0, 1, -1, 0x7FFF, 0x8000, 0x10000, 0xFFFF, -32769] },
+]
+allow = ["func_800ED964"]
+
+# An offset of y held at the amount: func_800EDC10 with both ends the amount, the duration 0
+# and the target 1 (the duration becomes 1e-5).
+[[function]]
+original = "func_800EDCB8"
+rust = "ControllerEffect::hold_offset"
+inputs = [
+  { name = "effect", type = "Controller*" },
+  { name = "amount", type = "f32", range = [-100.0, 100.0], special = [0.0] },
+]
+allow = ["func_800EDC10", "func_800ED964"]
+
+# An offset of z held at the amount: func_800EDC64 with both ends the amount, the duration 0
+# and the target 1 (the duration becomes 1e-5).
+[[function]]
+original = "func_800EDCEC"
+rust = "ControllerEffect::hold_offset"
+inputs = [
+  { name = "effect", type = "Controller*" },
+  { name = "amount", type = "f32", range = [-100.0, 100.0], special = [0.0] },
+]
+allow = ["func_800EDC64", "func_800ED964"]
+
+# The sound of a moving mesh (no caller in the game), then an offset of y.
+[[function]]
+original = "func_800EDD20"
+rust = "start_offset_with_sound"
+inputs = [
+  { name = "effect", type = "Controller*" },
+  { name = "from", type = "f32", range = [-100.0, 100.0], special = [0.0] },
+  { name = "to", type = "f32", range = [-100.0, 100.0], special = [0.0] },
+  { name = "duration", type = "f32", range = [-10.0, 10.0], special = [0.0, -1.0, 0.001, 1e-5] },
+  { name = "target", type = "i32", range = "any", special = [0, 1, -1, 0x7FFF, 0x8000, 0x10000, 0xFFFF, -32769] },
+]
+allow = ["func_800EE010", "func_800EE040", "func_800EDC10", "func_800ED964"]
+stubs = [
+  { callee = "func_800C2E04", args = [], returns = "u8", value = "random" },
+  { callee = "func_800C301C", args = ["u8", "i32"] },
+  { callee = "func_800C330C", args = ["u8", "i32"] },
+  { callee = "func_800C31DC", args = ["u8", "f32"] },
+  { callee = "func_800C3058", args = ["u8", "u32"] },
+  { callee = "func_800C3BDC", args = ["u8"] },
+]
+
+
+# The sound 1004 at the pitch 0.7 to 0.9 (its only caller is func_800EDD20).
+[[function]]
+original = "func_800EE010"
+rust = "start_moving_sound"
+inputs = [
+  { name = "effect", type = "Controller*" },
+]
+allow = ["func_800EE040"]
+stubs = [
+  { callee = "func_800C2E04", args = [], returns = "u8", value = "random" },
+  { callee = "func_800C301C", args = ["u8", "i32"] },
+  { callee = "func_800C330C", args = ["u8", "i32"] },
+  { callee = "func_800C31DC", args = ["u8", "f32"] },
+  { callee = "func_800C3058", args = ["u8", "u32"] },
+  { callee = "func_800C3BDC", args = ["u8"] },
+]
+
+
+# The looping sound: A source already there, or a new one (the stub answers a drawn id).
+# B-10 is off: the pitch of the source is the middle of the range, whose sum
+# of two values just above the smallest normal float halves into a subnormal
+# result that the console flushes; the only caller (func_800EE010) passes 0.7 and
+# 0.9, so the case is unreachable (DEVIATIONS section 5, unreachable).
+[[function]]
+original = "func_800EE040"
+rust = "start_sound"
+b10 = "the only caller passes the pitch range 0.7 to 0.9"
+inputs = [
+  { name = "effect", type = "Controller*" },
+  { name = "sound", type = "i32", range = "any", special = [0, 1004, -1, 0x7FFF, 0x8000] },
+  { name = "pitch_min", type = "f32", range = [0.0, 2.0], special = [0.0] },
+  { name = "pitch_max", type = "f32", range = [0.0, 2.0], special = [0.0] },
+]
+stubs = [
+  { callee = "func_800C2E04", args = [], returns = "u8", value = "random" },
+  { callee = "func_800C301C", args = ["u8", "i32"] },
+  { callee = "func_800C330C", args = ["u8", "i32"] },
+  { callee = "func_800C31DC", args = ["u8", "f32"] },
+  { callee = "func_800C3058", args = ["u8", "u32"] },
+  { callee = "func_800C3BDC", args = ["u8"] },
+]
+
+
+# The looping sound: The pool of sources is full: the stub answers 0 and the calls name source 0.
+# B-10 is off: the pitch of the source is the middle of the range, whose sum
+# of two values just above the smallest normal float halves into a subnormal
+# result that the console flushes; the only caller (func_800EE010) passes 0.7 and
+# 0.9, so the case is unreachable (DEVIATIONS section 5, unreachable).
+[[function]]
+original = "func_800EE040"
+rust = "start_sound"
+b10 = "the only caller passes the pitch range 0.7 to 0.9"
+inputs = [
+  { name = "effect", type = "Controller*" },
+  { name = "sound", type = "i32", range = "any", special = [0, 1004, -1, 0x7FFF, 0x8000] },
+  { name = "pitch_min", type = "f32", range = [0.0, 2.0], special = [0.0] },
+  { name = "pitch_max", type = "f32", range = [0.0, 2.0], special = [0.0] },
+]
+stubs = [
+  { callee = "func_800C2E04", args = [], returns = "u8", value = 0 },
+  { callee = "func_800C301C", args = ["u8", "i32"] },
+  { callee = "func_800C330C", args = ["u8", "i32"] },
+  { callee = "func_800C31DC", args = ["u8", "f32"] },
+  { callee = "func_800C3058", args = ["u8", "u32"] },
+  { callee = "func_800C3BDC", args = ["u8"] },
+]
+
+
+# The release hook: the source, if any, is finished.
+[[function]]
+original = "func_800EDAF4"
+rust = "release_controller"
+inputs = [
+  { name = "effect", type = "Controller*" },
+]
+stubs = [
+  { callee = "func_800C2FDC", args = ["u8"] },
+]
+
+# A fade (the second also mode 6); a duration not above 0 becomes 0.001.
+[[function]]
+original = "func_800EDD68"
+rust = "ControllerEffect::start_fade"
+inputs = [
+  { name = "effect", type = "Controller*" },
+  { name = "fade_from", type = "f32[4]", range = [-300.0, 300.0], special = [0.0] },
+  { name = "fade_to", type = "f32[4]", range = [-300.0, 300.0], special = [0.0] },
+  { name = "duration", type = "f32", range = [-10.0, 10.0], special = [0.0, -1.0, 0.001] },
+]
+
+[[function]]
+original = "func_800EDDDC"
+rust = "ControllerEffect::start_fade"
+inputs = [
+  { name = "effect", type = "Controller*" },
+  { name = "fade_from", type = "f32[4]", range = [-300.0, 300.0], special = [0.0] },
+  { name = "fade_to", type = "f32[4]", range = [-300.0, 300.0], special = [0.0] },
+  { name = "duration", type = "f32", range = [-10.0, 10.0], special = [0.0, -1.0, 0.001] },
+]
+
+# A colour: the integers are converted to float (2^24 + 1 rounds).
+[[function]]
+original = "func_800EDE54"
+rust = "ControllerEffect::start_color"
+inputs = [
+  { name = "effect", type = "Controller*" },
+  { name = "color_from", type = "i32[4]", range = "any", special = [0, 1, 255, -1, 16777217, 0x7FFFFFFF, -2147483648] },
+  { name = "color_to", type = "i32[4]", range = "any", special = [0, 1, 255, -1, 16777217, 0x7FFFFFFF, -2147483648] },
+  { name = "duration", type = "f32", range = [-10.0, 10.0], special = [0.0, -1.0, 0.001] },
+]
+
+# Mode 5, an alpha only.
+[[function]]
+original = "func_800EDF2C"
+rust = "ControllerEffect::start_alpha"
+inputs = [
+  { name = "effect", type = "Controller*" },
+  { name = "alpha_from", type = "i32", range = "any", special = [0, 1, 255, -1, 16777217, 0x7FFFFFFF] },
+  { name = "alpha_to", type = "i32", range = "any", special = [0, 1, 255, -1, 16777217, 0x7FFFFFFF] },
+  { name = "duration", type = "f32", range = [-10.0, 10.0], special = [0.0, -1.0, 0.001] },
+]
+
+# Mode 5 at one alpha, no time (no caller in the game).
+[[function]]
+original = "func_800EDF98"
+rust = "ControllerEffect::start_alpha"
+inputs = [
+  { name = "effect", type = "Controller*" },
+  { name = "alpha", type = "i32", range = "any", special = [0, 1, 255, -1, 16777217, 0x7FFFFFFF] },
+]
+allow = ["func_800EDF2C"]
+
+# The callbacks (no caller in the game). The port's set of callbacks is empty
+# (T57: no function stores one), so the callback is NULL; a function address as
+# the argument is not compared (D-4a-7).
+[[function]]
+original = "func_800EE0F0"
+rust = "ControllerEffect::set_callback"
+inputs = [
+  { name = "effect", type = "Controller*" },
+  { name = "callback", type = "u32", range = [0.0, 0.0] },
+]
+
+[[function]]
+original = "func_800EE0F8"
+rust = "ControllerEffect::set_stored_callback"
+inputs = [
+  { name = "effect", type = "Controller*" },
+  { name = "callback", type = "u32", range = [0.0, 0.0] },
+]
+
+# current's setter, a halfword (no caller in the game).
+[[function]]
+original = "func_800EE100"
+rust = "ControllerEffect::set_current"
+inputs = [
+  { name = "effect", type = "Controller*" },
+  { name = "value", type = "i32", range = "any", special = [0, 1, -1, 0x7FFF, 0x8000, 0xFFFF, 0x10000, -32769] },
+]
+
+# The init hook: the controller cleared, the bounds from the mesh groups.
+[[function]]
+original = "func_800EDB20"
+rust = "init_controller"
+inputs = [
+  { name = "effect", type = "Controller*" },
+  { name = "range_index", type = "i32", range = [0.0, 0.0], special = [0, 1, 99, -1] },
+  { name = "groups", type = "u32", range = "any", special = [0, 1, 0xFFFFFFFF] },
+  { name = "mesh", type = "i32", range = [0.0, 0.0], special = [0, 1, 0x514, 0x7FFF, -1] },
+]
+stubs = [
+  { callee = "_glidmake_entrypoint_2", args = ["u32", "i32", { out = "i16[3]", range = [-100.0, 100.0] }, { out = "i16[3]", range = [-100.0, 100.0] }] },
+]
+
+# The update: the fade, the colour and the mode, the stub gives a drawn pitch and volume (the clamps).
+[[function]]
+original = "func_800EE108"
+rust = "update_controller"
+inputs = [
+  { name = "effect", type = "ControllerRun*" },
+  { name = "groups", type = "u32", range = "any", special = [0, 1, 0xFFFFFFFF] },
+  { name = "mesh", type = "i32", range = [0.0, 0.0], special = [0, 1, 0x514, 0x7FFF, -1] },
+]
+allow = ["func_800D8FF8", "func_800DC264", "func_800DC214", "func_800DC1AC"]
+traps = "float_to_int"
+stubs = [
+  { callee = "_glid_entrypoint_0", args = ["u32", "i32", "u32", "KernelState*"] },
+  { callee = "func_800C395C", args = ["u8"], returns = "f32", value = "random" },
+  { callee = "func_800C3920", args = ["u8"], returns = "i16", value = "random" },
+  { callee = "func_800C31DC", args = ["u8", "f32"] },
+  { callee = "func_800C3058", args = ["u8", "u32"] },
+  { callee = "func_800C2FDC", args = ["u8"] },
+]
+
+# The same with a pitch near the range and a volume at the top clamp (0x7FFF).
+[[function]]
+original = "func_800EE108"
+rust = "update_controller"
+inputs = [
+  { name = "effect", type = "ControllerRun*" },
+  { name = "groups", type = "u32", range = "any", special = [0, 1, 0xFFFFFFFF] },
+  { name = "mesh", type = "i32", range = [0.0, 0.0], special = [0, 1, 0x514, 0x7FFF, -1] },
+]
+allow = ["func_800D8FF8", "func_800DC264", "func_800DC214", "func_800DC1AC"]
+traps = "float_to_int"
+stubs = [
+  { callee = "_glid_entrypoint_0", args = ["u32", "i32", "u32", "KernelState*"] },
+  { callee = "func_800C395C", args = ["u8"], returns = "f32", value = 0.8 },
+  { callee = "func_800C3920", args = ["u8"], returns = "i16", value = 0x7FFA },
+  { callee = "func_800C31DC", args = ["u8", "f32"] },
+  { callee = "func_800C3058", args = ["u8", "u32"] },
+  { callee = "func_800C2FDC", args = ["u8"] },
+]
+
+# The same with a volume at the bottom clamp (0x7918).
+[[function]]
+original = "func_800EE108"
+rust = "update_controller"
+inputs = [
+  { name = "effect", type = "ControllerRun*" },
+  { name = "groups", type = "u32", range = "any", special = [0, 1, 0xFFFFFFFF] },
+  { name = "mesh", type = "i32", range = [0.0, 0.0], special = [0, 1, 0x514, 0x7FFF, -1] },
+]
+allow = ["func_800D8FF8", "func_800DC264", "func_800DC214", "func_800DC1AC"]
+traps = "float_to_int"
+stubs = [
+  { callee = "_glid_entrypoint_0", args = ["u32", "i32", "u32", "KernelState*"] },
+  { callee = "func_800C395C", args = ["u8"], returns = "f32", value = 0.8 },
+  { callee = "func_800C3920", args = ["u8"], returns = "i16", value = 0x7920 },
+  { callee = "func_800C31DC", args = ["u8", "f32"] },
+  { callee = "func_800C3058", args = ["u8", "u32"] },
+  { callee = "func_800C2FDC", args = ["u8"] },
+]
+
+# The movement's last stretch: the progress from 0.7 on, the volume falling off from 0.85.
+[[function]]
+original = "func_800EE108"
+rust = "update_controller"
+inputs = [
+  { name = "effect", type = "ControllerLate*" },
+  { name = "groups", type = "u32", range = "any", special = [0, 1, 0xFFFFFFFF] },
+  { name = "mesh", type = "i32", range = [0.0, 0.0], special = [0, 1, 0x514, 0x7FFF, -1] },
+]
+allow = ["func_800D8FF8", "func_800DC264", "func_800DC214", "func_800DC1AC"]
+traps = "float_to_int"
+stubs = [
+  { callee = "_glid_entrypoint_0", args = ["u32", "i32", "u32", "KernelState*"] },
+  { callee = "func_800C395C", args = ["u8"], returns = "f32", value = 0.8 },
+  { callee = "func_800C3920", args = ["u8"], returns = "i16", value = 0x7C00 },
+  { callee = "func_800C31DC", args = ["u8", "f32"] },
+  { callee = "func_800C3058", args = ["u8", "u32"] },
+  { callee = "func_800C2FDC", args = ["u8"] },
+]
+
+# The bounce's frame hooks: the leaf's step while a bounce effect exists.
+[[function]]
+original = "func_800EE718"
+rust = "update_mesh_bounce_before_actors"
+stubs = [
+  { callee = "_idbounce_entrypoint_6", args = [] },
+]
+
+[[function]]
+original = "func_800EE748"
+rust = "update_mesh_bounce_after_actors"
+stubs = [
+  { callee = "_idbounce_entrypoint_7", args = [] },
+]
