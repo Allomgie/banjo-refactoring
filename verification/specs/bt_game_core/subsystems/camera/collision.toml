@@ -1,14 +1,17 @@
 # Harness specification for bt_game_core::subsystems::camera::collision
 # (docs/VERIFICATION.md §4).
 #
-# Six functions of core2/1EEC780.c, the dynamic camera's collision component
+# Seven functions of core2/1EEC780.c, the dynamic camera's collision component
 # (plan g3/collision.md, decomp dd255b2): the four wall tests the component's
 # other functions are built from (func_8011349C, func_801134F0, func_801135D0,
-# func_80113640) and the two state functions of the avoidance (func_801138A0,
-# func_8011396C). func_80113410 (release_collision) is not ported yet: it needs
-# OcclusionWorld, which K0-D did not declare (findings report).
+# func_80113640), the two state functions of the avoidance (func_801138A0,
+# func_8011396C) and, since step K0-D-b (unit k0d_b), the release of the four
+# occlusion probes (func_80113410, release_collision), which waited for
+# OcclusionWorld.
 #
-# Callee boundary (R-7.4). The collision queries are other modules' (R-reach:
+# Callee boundary (R-7.4). The release's callee, the occlusion's unregistration
+# (func_800E87E0, OcclusionWorld::unregister_probe), is a stub logged with the
+# handle. The collision queries are other modules' (R-reach:
 # 4b-2's collision world) and are stubs, logged with their vectors:
 # func_800FAB50 (the segment with a margin; a vector the function passes on
 # from its caller is an object of the case, a local is the stack) and
@@ -180,3 +183,50 @@ inputs = [
   { name = "camera", type = "DynamicHead*" },
   { name = "value", type = "i32", range = "any", special = [0, 1, 2, 255, 256, 257, -1, 2147483647] },
 ]
+
+# ---- the release of the probes (K0-D-b) ----
+
+# The probe handles of component 10 (+0x34, four bytes): a handle of 0 is a
+# probe that is not registered. The range gives 0 in about one case of 13 per
+# handle, so that some probes are registered and some are not in one case, and
+# the handles differ (a wrong index or a wrong handle shows in the stub's log);
+# the specials 0, 1 and 255 fill all four with one value (nothing released, all
+# released, the largest handle). The other bytes of the block are random and
+# stay untouched.
+[[layout]]
+name = "ProbeCollision"
+size = 0x80
+fields = [
+  { offset = 0x0, type = "f32[3]", name = "position", range = [-5000.0, 5000.0] },
+  { offset = 0xC, type = "i16", name = "blocked_count", range = [-2.0, 8.0] },
+  { offset = 0xE, type = "i16", name = "blocked_frames", range = [-3.0, 12.0] },
+  { offset = 0x10, type = "i32", name = "search_step", range = [0.0, 4.0] },
+  { offset = 0x14, type = "u8", name = "disabled", special = [0, 1, 2, 255] },
+  { offset = 0x18, type = "i32[4]", name = "blocked_since" },
+  { offset = 0x34, type = "u8[4]", name = "probe", range = [0.0, 12.0], special = [0, 1, 255] },
+  { offset = 0x38, type = "i8[4]", name = "visibility" },
+  { offset = 0x3C, type = "i32[4]", name = "streak" },
+  { offset = 0x7C, type = "i32", name = "turn_side", range = [-1.0, 1.0] },
+]
+
+[[layout]]
+name = "ProbeHead"
+size = 0x2C
+fields = [
+  { offset = 0x28, type = "ptr", name = "collision", points_to = "ProbeCollision" },
+]
+
+# Unregisters each registered probe (a handle other than 0), in the probes'
+# order, and clears its handle. The stub (func_800E87E0) takes the handle; the
+# original declares it with extra arguments some callers pass (a pointer, an
+# actor) and never reads, so only the handle is logged.
+[[function]]
+original = "func_80113410"
+rust = "release_collision"
+inputs = [
+  { name = "camera", type = "ProbeHead*" },
+]
+stubs = [
+  { callee = "func_800E87E0", args = ["u8"] },
+]
+notes = "The occlusion's unregistration is the stub of OcclusionWorld::unregister_probe, called once per registered probe in order; the handle is cleared after the call (the component is compared as a byte image afterwards)."

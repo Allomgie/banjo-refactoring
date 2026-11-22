@@ -1211,6 +1211,126 @@ mod rest_tests {
                     $who
                 ))
             }
+            #[allow(unused_variables)]
+            fn player_roll_kinds(&mut self, slot: crate::actors::player::PlayerSlot) -> (i32, i32) {
+                unreachable!(concat!(
+                    "PlayerWorld::player_roll_kinds is not called by ",
+                    $who
+                ))
+            }
+            #[allow(unused_variables)]
+            fn set_appearance_camera_switch(
+                &mut self,
+                slot: crate::actors::player::PlayerSlot,
+                on: bool,
+            ) {
+                unreachable!(concat!(
+                    "PlayerWorld::set_appearance_camera_switch is not called by ",
+                    $who
+                ))
+            }
+            #[allow(unused_variables)]
+            fn appearance_heading(
+                &mut self,
+                slot: crate::actors::player::PlayerSlot,
+            ) -> Option<f32> {
+                unreachable!(concat!(
+                    "PlayerWorld::appearance_heading is not called by ",
+                    $who
+                ))
+            }
+            #[allow(unused_variables)]
+            fn aim_offset(
+                &mut self,
+                slot: crate::actors::player::PlayerSlot,
+            ) -> (bt_core::math::vec3::Vec3, f32) {
+                unreachable!(concat!("PlayerWorld::aim_offset is not called by ", $who))
+            }
+            #[allow(unused_variables)]
+            fn pitch_of(&mut self, slot: crate::actors::player::PlayerSlot) -> f32 {
+                unreachable!(concat!("PlayerWorld::pitch_of is not called by ", $who))
+            }
+            #[allow(unused_variables)]
+            fn stick_angle_of(&mut self, slot: crate::actors::player::PlayerSlot) -> f32 {
+                unreachable!(concat!(
+                    "PlayerWorld::stick_angle_of is not called by ",
+                    $who
+                ))
+            }
+            #[allow(unused_variables)]
+            fn stick_distance_of(&mut self, slot: crate::actors::player::PlayerSlot) -> f32 {
+                unreachable!(concat!(
+                    "PlayerWorld::stick_distance_of is not called by ",
+                    $who
+                ))
+            }
+            #[allow(unused_variables)]
+            fn control_lock_of(&mut self, slot: crate::actors::player::PlayerSlot) -> i32 {
+                unreachable!(concat!(
+                    "PlayerWorld::control_lock_of is not called by ",
+                    $who
+                ))
+            }
+            #[allow(unused_variables)]
+            fn player_velocity(
+                &mut self,
+                slot: crate::actors::player::PlayerSlot,
+            ) -> bt_core::math::vec3::Vec3 {
+                unreachable!(concat!(
+                    "PlayerWorld::player_velocity is not called by ",
+                    $who
+                ))
+            }
+            #[allow(unused_variables)]
+            fn ideal_yaw_of(&mut self, slot: crate::actors::player::PlayerSlot) -> f32 {
+                unreachable!(concat!("PlayerWorld::ideal_yaw_of is not called by ", $who))
+            }
+            #[allow(unused_variables)]
+            fn size_factor(&mut self, slot: crate::actors::player::PlayerSlot) -> f32 {
+                unreachable!(concat!("PlayerWorld::size_factor is not called by ", $who))
+            }
+            #[allow(unused_variables)]
+            fn climb_bottom_of(
+                &mut self,
+                slot: crate::actors::player::PlayerSlot,
+            ) -> bt_core::math::vec3::Vec3 {
+                unreachable!(concat!(
+                    "PlayerWorld::climb_bottom_of is not called by ",
+                    $who
+                ))
+            }
+            #[allow(unused_variables)]
+            fn model_to_world(
+                &mut self,
+                slot: crate::actors::player::PlayerSlot,
+                vector: &bt_core::math::vec3::Vec3,
+            ) -> bt_core::math::vec3::Vec3 {
+                unreachable!(concat!(
+                    "PlayerWorld::model_to_world is not called by ",
+                    $who
+                ))
+            }
+            #[allow(unused_variables)]
+            fn player_facing_of(
+                &mut self,
+                slot: crate::actors::player::PlayerSlot,
+            ) -> bt_core::math::vec3::Vec3 {
+                unreachable!(concat!(
+                    "PlayerWorld::player_facing_of is not called by ",
+                    $who
+                ))
+            }
+            #[allow(unused_variables)]
+            fn is_drawn(&mut self, slot: crate::actors::player::PlayerSlot) -> bool {
+                unreachable!(concat!("PlayerWorld::is_drawn is not called by ", $who))
+            }
+            #[allow(unused_variables)]
+            fn model_shown_in_own_view(&mut self, slot: crate::actors::player::PlayerSlot) -> i32 {
+                unreachable!(concat!(
+                    "PlayerWorld::model_shown_in_own_view is not called by ",
+                    $who
+                ))
+            }
         };
     }
 

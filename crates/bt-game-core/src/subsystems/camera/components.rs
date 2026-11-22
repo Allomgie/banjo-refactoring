@@ -20,19 +20,19 @@
 //! |---|---|
 //! | `func_80112524` (and `func_80115484`, its merged copy) | [`Target::focus`] |
 //! | `func_801125B8`, `func_801125D8` | [`Roll::reset`], [`Roll::set_factor`] |
+//! | `func_801125F4` | [`player_rolls`] |
 //! | `func_80112D08`, `func_80112E50`, `func_80112E84` | [`Yaw::set_limit`], [`Yaw::nudge`], [`Yaw::request_kind`] |
 //! | `func_80114D98` | [`CButtonTurn::press`] |
 //! | `func_80115428`, `func_80115460`, `func_8011546C`, `func_80115478`, `func_80115564` | [`Distance::set_range`], [`Distance::height`], [`Distance::near`], [`Distance::far`], [`Distance::reset_current`] |
 //! | `func_80115828`, `func_80115864`, `func_801158B0`, `func_80115E88` | [`Pitch::set_limits`], [`Pitch::set_slope_suppressed`], [`Pitch::set_band`], [`Pitch::high`] |
 //! | `func_80115FB0`, `func_80116050`, `func_8011607C`, `func_801160DC` | [`Sway::reset`], [`Sway::set_amount`], [`Sway::set_enabled`], [`Sway::set_override`] |
 //!
-//! Not ported by this step, although the unit's list names it:
-//! `func_801125F4` (`player_rolls`, F8). It asks the player for two words (the
-//! turn mode, `func_8009D2E4`, and the physics mode, `func_8009BAF4`), and
-//! `PlayerWorld` on main has no method for either; the coordinator adds them
-//! (see the unit's report). `func_80115484` is the plan's merge into
-//! [`Target::focus`] (plan section 7); its alias is kept here, its comparison
-//! with the original is that of the step that ports `func_80115484` (K1a).
+//! Step K0-D-b (unit `k0d_b`) ported `func_801125F4` ([`player_rolls`], F8): it
+//! asks the player for two words (the turn mode, `func_8009D2E4`, and the
+//! physics mode, `func_8009BAF4`), which `PlayerWorld::player_roll_kinds`
+//! answers. `func_80115484` is the plan's merge into [`Target::focus`] (plan
+//! section 7); its alias is kept here, its comparison with the original is that
+//! of the step that ports `func_80115484` (K1a).
 //!
 //! # Original globals and fields
 //!
@@ -57,6 +57,8 @@
 //! - **Subnormal results (B-10).** `Sway::set_amount` multiplies by 0.5 and
 //!   `Yaw::nudge` adds two floats; where a result is subnormal the console flushes
 //!   it to zero and the host keeps it (DEVIATIONS section 5).
+use crate::actors::framework::world::PlayerWorld;
+use crate::actors::player::PlayerSlot;
 use bt_core::math::vec3::Vec3;
 
 // =================================================================== target (component 12, 0x34 bytes)
@@ -140,6 +142,16 @@ impl Roll {
     pub fn set_factor(&mut self, factor: f32) {
         self.factor = factor;
     }
+}
+
+/// F8 \[fixed\]. Whether the player is in the one state of two kinds the roll
+/// needs: the turn mode is 1 and the physics mode is 2. Both are asked, in
+/// that order, whatever the first answers. \[D: declared without parameters;
+/// the caller's player passes through to the record's lookup.\]
+#[doc(alias = "func_801125F4")]
+pub fn player_rolls<W: PlayerWorld>(world: &mut W, player: PlayerSlot) -> bool {
+    let (turn_mode, physics_mode) = world.player_roll_kinds(player);
+    turn_mode == 1 && physics_mode == 2
 }
 
 // =================================================================== yaw (component 24, 0x24 bytes)

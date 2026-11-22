@@ -781,6 +781,22 @@ mod tests {
             fn set_input_frozen(&mut self, frozen: bool);
             fn init_taxi_pack(&mut self);
             fn free_taxi_pack(&mut self);
+            fn player_roll_kinds(&mut self, slot: PlayerSlot) -> (i32, i32);
+            fn set_appearance_camera_switch(&mut self, slot: PlayerSlot, on: bool);
+            fn appearance_heading(&mut self, slot: PlayerSlot) -> Option<f32>;
+            fn aim_offset(&mut self, slot: PlayerSlot) -> (Vec3, f32);
+            fn pitch_of(&mut self, slot: PlayerSlot) -> f32;
+            fn stick_angle_of(&mut self, slot: PlayerSlot) -> f32;
+            fn stick_distance_of(&mut self, slot: PlayerSlot) -> f32;
+            fn control_lock_of(&mut self, slot: PlayerSlot) -> i32;
+            fn player_velocity(&mut self, slot: PlayerSlot) -> Vec3;
+            fn ideal_yaw_of(&mut self, slot: PlayerSlot) -> f32;
+            fn size_factor(&mut self, slot: PlayerSlot) -> f32;
+            fn climb_bottom_of(&mut self, slot: PlayerSlot) -> Vec3;
+            fn model_to_world(&mut self, slot: PlayerSlot, vector: &Vec3) -> Vec3;
+            fn player_facing_of(&mut self, slot: PlayerSlot) -> Vec3;
+            fn is_drawn(&mut self, slot: PlayerSlot) -> bool;
+            fn model_shown_in_own_view(&mut self, slot: PlayerSlot) -> i32;
         }
     }
 

@@ -4,10 +4,10 @@
 # Three functions of core2/1E82660.c, the view slots (plan g3/views.md, decomp
 # dd255b2): the camera, the view and the pane of a slot (func_800A93E4,
 # func_800A93F8, func_800A940C). Each reads one of the three arrays of the
-# block D_801276D0 at the slot's index. func_800A9420 (view_is_shown) is not
-# ported yet: it needs GfxWorld's lookup of a pane's view, which K0-D did not
-# declare (findings report). The other functions of the TU are ported by the
-# rest of that plan.
+# block D_801276D0 at the slot's index. func_800A9420 (view_is_shown) is in the
+# specification views_shown.toml (step K0-D-b, unit k0d_b): its answer compares
+# the slot's view with a stub's, which needs plain words in the block. The other
+# functions of the TU are ported by the rest of that plan.
 #
 # State: D_801276D0, the 0x78-byte block of the slots (its symbols D_801276E8,
 # D_80127708 and D_80127728 are the pane, view and camera arrays inside it).

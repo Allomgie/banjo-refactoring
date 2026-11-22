@@ -419,4 +419,8 @@ pub trait ViewWorld {
     fn pane_zoom(&mut self, pane: i32) -> f32;
     /// NEW. `func_800C4B90` (`ViewLenses::add_shake`).
     fn add_lens_shake(&mut self, pane: i32, first: f32, second: f32);
+    /// NEW, step K0-D-b. `func_800CA7A4` (`View::camera_to_world`): the
+    /// rotation from a view's camera space to the world, of its last rebuild.
+    /// `g3/collision.md` F15 (`update_probes` sets the matrix stack to it).
+    fn view_camera_to_world(&mut self, view: ViewHandle) -> bt_core::math::matrix::Mat4;
 }

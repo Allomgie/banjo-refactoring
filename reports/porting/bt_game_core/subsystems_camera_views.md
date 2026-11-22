@@ -48,3 +48,18 @@ Follow-up round 2: survivor nodes-63 (a negative node clamps to 0) was a gap of 
 ### Runs
 
 Oracle runs until green: collision 3 (the first showed the B-10 case of `slide`), shakes 5 (allow list of the sine helpers; B-10 reasons; trap specials), player_control 1, views 1, controller 3 (a pointee layout of the wrong size; B-10 of `probe_end`). Gate runs: see the final answer.
+
+
+## Step K0-D-b (unit `k0d_b`, worker w3, wave 4b): `view_is_shown`
+
+`func_800A9420` (`view_is_shown`, F22) is ported in `subsystems/camera/views.rs` (the "Not ported" paragraph above is the state before this step). `GfxWorld::pane_view` (`func_800A8984`) is declared in `actors/framework/world.rs` (see "Step K0-D-b: declarations" in `subsystems_camera_dynamic.md`).
+
+| Original | Rust | Cases | Traps | Mismatches / notes |
+|---|---|---|---|---|
+| `func_800A9420` | `view_is_shown` | 404 | 0 | none; the stub `func_800A8984` answers 0 or 1 (`random_bool`) against view words 0 to 2, so NULL = NULL, a view = the same view, a view = another view and a view = NULL all occur |
+
+Specification: a file of its own, `views_shown.toml` (the views are plain words, not pointers to objects, so the stub's answer can equal a slot's view; `views.toml`'s `ViewSlots` layout holds pointers to objects of the case). The adapter's `SPECS` lists it between the two others.
+
+- **Deviations from the plan:** none. **C lookups:** none. **Glitch candidates and narrowed domains:** V1 (slot outside 0 to 7) as for the lookups; the port panics "view slot out of range" (the lookup's), the oracle domain is 0 to 7, a unit test of the port (`a_view_is_shown_when_it_is_the_one_of_its_pane`, `a_slot_beyond_the_eighth_panics`) covers the rest. **Deferred entries closed:** none.
+- **[E]** A slot without a view in a pane without one is "shown" (NULL equals NULL), as the original's word comparison; the port compares the two `Option`s.
+- Oracle runs until green: 1.

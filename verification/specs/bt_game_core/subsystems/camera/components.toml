@@ -7,9 +7,11 @@
 # (1EEF790.c), decomp dd255b2. Step K0-camera (unit k0_camera_a) of wave 4b
 # ports 20 of the 21 functions of the plan g3/components.md that call no other
 # core function and that another plan of the module calls (INTERFACE section
-# 14, table K0); the 21st, func_801125F4 (player_rolls), waits for two
-# PlayerWorld methods that main does not have (the unit's report). The rest of
-# the plan's functions are the later steps' and extend this file.
+# 14, table K0); the 21st, func_801125F4 (player_rolls), was ported by step
+# K0-D-b (unit k0d_b), which declared the PlayerWorld method it asks
+# (player_roll_kinds: the turn mode func_8009D2E4 and the physics mode
+# func_8009BAF4 of the player's record func_800F53D0). The rest of the plan's
+# functions are the later steps' and extend this file.
 #
 # The functions work on one component each, which the camera's header points to
 # (the dynamic camera, one pointer per component at +0x04 to +0x60). The layout
@@ -22,6 +24,15 @@
 # A boolean byte of the port is 0 or 1 in the original (the stores are
 # comparisons or the literal 1), so the layouts give those bytes the range 0 to
 # 1.
+#
+# func_801125F4 (player_rolls) is the one function here that calls out: the
+# player's record (func_800F53D0, a stub that answers a word the other two stubs
+# take back) and the two modes (func_8009D2E4, func_8009BAF4, stubs). The
+# original declares no parameter; its caller's player passes through in $a0 to
+# func_800F53D0, so the specification gives the player as the one input. It is
+# true only for the turn mode 1 with the physics mode 2: five entries with the
+# modes fixed, so that the true case is not left to chance (random words never
+# are 1 and 2), and one with drawn modes.
 #
 # Callees (R-7.4): the TU's own functions run for real (func_80115F98, the
 # vector clear of the sway's reset, is in the TU of func_80115FB0); func_800EE7F8
@@ -393,3 +404,89 @@ inputs = [
   { name = "value", type = "f32", range = [-1000.0, 1000.0], special = [0.0, 1.0, -0.0] },
 ]
 notes = "Stores the value at +0x20 and +0x44, copies +0x20 to +0x0C, sets the bytes +0x24 and +0x48 to 1 and copies +0x24 to +0x10. The layout draws +0x10 and +0x24 as any byte and +0x48 as 0 or 1, so a missing or a wrong store shows. The callers pass 0."
+
+# ---- the roll's player test (K0-D-b) ----
+
+[[function]]
+original = "func_801125F4"
+rust = "player_rolls"
+returns = "i32"
+inputs = [
+  { name = "player", type = "i32", range = [-1.0, 7.0], special = [-1, 0, 7, 2147483647, -2147483648] },
+]
+stubs = [
+  { callee = "func_800F53D0", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "func_8009D2E4", args = ["u32"], returns = "i32", value = 1 },
+  { callee = "func_8009BAF4", args = ["u32"], returns = "i32", value = 2 },
+]
+notes = "True: the turn mode is 1 and the physics mode is 2. Both modes are asked, the turn mode first, whatever it answers."
+
+[[function]]
+original = "func_801125F4"
+rust = "player_rolls"
+returns = "i32"
+inputs = [
+  { name = "player", type = "i32", range = [-1.0, 7.0], special = [-1, 0, 7] },
+]
+stubs = [
+  { callee = "func_800F53D0", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "func_8009D2E4", args = ["u32"], returns = "i32", value = 1 },
+  { callee = "func_8009BAF4", args = ["u32"], returns = "i32", value = 1 },
+]
+notes = "The turn mode is 1, the physics mode 1: false."
+
+[[function]]
+original = "func_801125F4"
+rust = "player_rolls"
+returns = "i32"
+inputs = [
+  { name = "player", type = "i32", range = [-1.0, 7.0], special = [-1, 0, 7] },
+]
+stubs = [
+  { callee = "func_800F53D0", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "func_8009D2E4", args = ["u32"], returns = "i32", value = 0 },
+  { callee = "func_8009BAF4", args = ["u32"], returns = "i32", value = 2 },
+]
+notes = "The turn mode is 0, the physics mode 2: false."
+
+[[function]]
+original = "func_801125F4"
+rust = "player_rolls"
+returns = "i32"
+inputs = [
+  { name = "player", type = "i32", range = [-1.0, 7.0], special = [-1, 0, 7] },
+]
+stubs = [
+  { callee = "func_800F53D0", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "func_8009D2E4", args = ["u32"], returns = "i32", value = 2 },
+  { callee = "func_8009BAF4", args = ["u32"], returns = "i32", value = 2 },
+]
+notes = "The turn mode is 2, the physics mode 2: false (the turn mode is tested for 1 only)."
+
+[[function]]
+original = "func_801125F4"
+rust = "player_rolls"
+returns = "i32"
+inputs = [
+  { name = "player", type = "i32", range = [-1.0, 7.0], special = [-1, 0, 7] },
+]
+stubs = [
+  { callee = "func_800F53D0", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "func_8009D2E4", args = ["u32"], returns = "i32", value = 1 },
+  { callee = "func_8009BAF4", args = ["u32"], returns = "i32", value = 3 },
+]
+notes = "The turn mode is 1, the physics mode 3: false (the physics mode is tested for 2 only)."
+
+[[function]]
+original = "func_801125F4"
+rust = "player_rolls"
+returns = "i32"
+inputs = [
+  { name = "player", type = "i32", range = [-1.0, 7.0], special = [-1, 0, 7] },
+]
+stubs = [
+  { callee = "func_800F53D0", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "func_8009D2E4", args = ["u32"], returns = "i32", value = "random" },
+  { callee = "func_8009BAF4", args = ["u32"], returns = "i32", value = "random" },
+]
+notes = "Any two words as the modes (the callees' own range is a small enumeration; any word is the wide case)."

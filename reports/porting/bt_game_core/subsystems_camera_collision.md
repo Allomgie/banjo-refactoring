@@ -50,3 +50,18 @@ Follow-up round 2: survivor collision-13 (length instead of squared length again
 ### Runs
 
 Oracle runs until green: collision 3 (the first showed the B-10 case of `slide`), shakes 5 (allow list of the sine helpers; B-10 reasons; trap specials), player_control 1, views 1, controller 3 (a pointee layout of the wrong size; B-10 of `probe_end`). Gate runs: see the final answer.
+
+
+## Step K0-D-b (unit `k0d_b`, worker w3, wave 4b): `release_collision`
+
+`func_80113410` (`release_collision`, F6) is ported in `subsystems/camera/collision.rs` (the "Not ported" and "Follow-up" paragraphs above are the state before this step). The declarations that unblocked it (`OcclusionWorld` and the others) are listed in the section "Step K0-D-b: declarations" of `subsystems_camera_dynamic.md`.
+
+| Original | Rust | Cases | Traps | Mismatches / notes |
+|---|---|---|---|---|
+| `func_80113410` | `release_collision` | 400 | 0 | none; the occlusion's unregistration is the stub `func_800E87E0` (one `u8` handle, logged per registered probe in order), the component is compared as a byte image after the call (handle cleared) |
+
+Specification: a layout of its own (`ProbeCollision`, `ProbeHead`) in `collision.toml`, with the four handles in 0 to 12 (about one in 13 is 0, so a case mixes registered and free probes with distinct handles) and the specials 0, 1 and 255 for all four. Adapter: the `CamWorld` of `subsystems_camera_support` implements `OcclusionWorld::unregister_probe` as the stub and `GfxWorld::pane_view` as `func_800A8984`; the other occlusion methods are unreached.
+
+- **Deviations from the plan:** none. **C lookups:** none (the C of `func_80113410` is eleven lines; the plan's one line is complete). **Glitch candidates and narrowed domains:** none. **Deferred entries closed:** none.
+- **[E]** `OcclusionProbes::unregister` panics when no probe is registered ("no probe is registered"); the original frees through a NULL list. The release only unregisters handles other than 0 that the setup registered, so the panic is not reachable from this function's callers; the oracle runs the stub, not the lower crate.
+- Oracle runs until green: 1 (first run green).

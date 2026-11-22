@@ -9,20 +9,24 @@
 //! Ported here (wave 4b, step K0-camera-b): the three lookups of a slot's
 //! camera, view and pane ([`ViewSlots::camera`], [`ViewSlots::view`],
 //! [`ViewSlots::pane`]: `func_800A93E4`, `func_800A93F8`, `func_800A940C`).
-//! The rest of the unit (`func_800A8D70` and its neighbours) is ported by the
-//! rest of that plan; `func_800A9420` (`view_is_shown`) waits for
-//! `GfxWorld`'s pane lookup, which K0-D did not declare.
+//! Step K0-D-b (unit `k0d_b`) declared `GfxWorld::pane_view` and ported
+//! [`view_is_shown`] (`func_800A9420`). The rest of the unit (`func_800A8D70`
+//! and its neighbours) is ported by the rest of that plan.
 //!
 //! Equivalence decisions:
 //! - **\[G\]** The original indexes three arrays of eight entries by a slot
 //!   without a bound. The port panics for a slot outside 0 to 7 ("view slot
 //!   out of range", DEVIATIONS row V1, glitch candidate: the callers pass
 //!   slots from 4c's loops).
+//! - **A slot without a view** shows when its pane has none either: the
+//!   original compares the two words, and NULL equals NULL ([`view_is_shown`]
+//!   compares the two `Option`s).
 //! - A camera is named by its slot ([`CameraRef`]), so `camera` answers the
 //!   slot's own number when the slot holds a camera.
 
+use crate::actors::framework::world::GfxWorld;
 use crate::subsystems::camera::controller::Camera;
-use crate::subsystems::camera::{CameraRef, VIEW_SLOT_COUNT};
+use crate::subsystems::camera::{CameraRef, CameraState, VIEW_SLOT_COUNT};
 use bt_render::gfx::split_screen::ViewHandle;
 
 // =================================================================== view slots
@@ -105,9 +109,23 @@ impl ViewSlots {
     }
 }
 
+/// F22 \[fixed\]. Whether a slot's view is the one bound to its pane: the
+/// slot's view equals what the split screen holds for the slot's pane.
+///
+/// # Panics
+///
+/// "view slot out of range" for a slot outside 0 to 7 (row V1).
+#[doc(alias = "func_800A9420")]
+pub fn view_is_shown<W: CameraState + GfxWorld>(world: &mut W, slot: usize) -> bool {
+    let views = &world.cameras().views;
+    let (view, pane) = (views.view(slot), views.pane(slot));
+    view == world.pane_view(pane)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::subsystems::camera::Cameras;
 
     #[test]
     fn a_slot_answers_its_view_pane_and_camera() {
@@ -124,5 +142,49 @@ mod tests {
     #[should_panic(expected = "view slot out of range")]
     fn a_slot_beyond_the_eighth_panics() {
         ViewSlots::default().pane(VIEW_SLOT_COUNT);
+    }
+
+    /// A world with the camera state and a split screen that binds the view
+    /// `0x77` to the pane 2 only.
+    #[derive(Default)]
+    struct Screen {
+        cameras: Cameras,
+    }
+
+    impl CameraState for Screen {
+        fn cameras(&self) -> &Cameras {
+            &self.cameras
+        }
+        fn cameras_mut(&mut self) -> &mut Cameras {
+            &mut self.cameras
+        }
+    }
+
+    impl GfxWorld for Screen {
+        fn matrix_cursor(&mut self) -> bt_render::camera::current::MatrixSlot {
+            unreachable!("the views test draws nothing")
+        }
+        fn pane_view(&mut self, pane: i32) -> Option<ViewHandle> {
+            (pane == 2).then_some(ViewHandle(0x77))
+        }
+    }
+
+    #[test]
+    fn a_view_is_shown_when_it_is_the_one_of_its_pane() {
+        let mut screen = Screen::default();
+        let slots = &mut screen.cameras.views.slots;
+        slots[1].pane = 2;
+        slots[1].view = Some(ViewHandle(0x77));
+        slots[2].pane = 2;
+        slots[2].view = Some(ViewHandle(0x78));
+        slots[3].pane = 1;
+        slots[3].view = None;
+        slots[4].pane = 2;
+        slots[4].view = None;
+        assert!(view_is_shown(&mut screen, 1));
+        assert!(!view_is_shown(&mut screen, 2));
+        // No view in a pane without one: both words are NULL.
+        assert!(view_is_shown(&mut screen, 3));
+        assert!(!view_is_shown(&mut screen, 4));
     }
 }

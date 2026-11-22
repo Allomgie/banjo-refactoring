@@ -1193,6 +1193,123 @@ macro_rules! unreached_player_rest {
                 $who
             ))
         }
+        #[allow(unused_variables)]
+        fn player_roll_kinds(&mut self, slot: crate::actors::player::PlayerSlot) -> (i32, i32) {
+            unreachable!(concat!(
+                "PlayerWorld::player_roll_kinds is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn set_appearance_camera_switch(
+            &mut self,
+            slot: crate::actors::player::PlayerSlot,
+            on: bool,
+        ) {
+            unreachable!(concat!(
+                "PlayerWorld::set_appearance_camera_switch is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn appearance_heading(&mut self, slot: crate::actors::player::PlayerSlot) -> Option<f32> {
+            unreachable!(concat!(
+                "PlayerWorld::appearance_heading is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn aim_offset(
+            &mut self,
+            slot: crate::actors::player::PlayerSlot,
+        ) -> (bt_core::math::vec3::Vec3, f32) {
+            unreachable!(concat!("PlayerWorld::aim_offset is not called by ", $who))
+        }
+        #[allow(unused_variables)]
+        fn pitch_of(&mut self, slot: crate::actors::player::PlayerSlot) -> f32 {
+            unreachable!(concat!("PlayerWorld::pitch_of is not called by ", $who))
+        }
+        #[allow(unused_variables)]
+        fn stick_angle_of(&mut self, slot: crate::actors::player::PlayerSlot) -> f32 {
+            unreachable!(concat!(
+                "PlayerWorld::stick_angle_of is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn stick_distance_of(&mut self, slot: crate::actors::player::PlayerSlot) -> f32 {
+            unreachable!(concat!(
+                "PlayerWorld::stick_distance_of is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn control_lock_of(&mut self, slot: crate::actors::player::PlayerSlot) -> i32 {
+            unreachable!(concat!(
+                "PlayerWorld::control_lock_of is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn player_velocity(
+            &mut self,
+            slot: crate::actors::player::PlayerSlot,
+        ) -> bt_core::math::vec3::Vec3 {
+            unreachable!(concat!(
+                "PlayerWorld::player_velocity is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn ideal_yaw_of(&mut self, slot: crate::actors::player::PlayerSlot) -> f32 {
+            unreachable!(concat!("PlayerWorld::ideal_yaw_of is not called by ", $who))
+        }
+        #[allow(unused_variables)]
+        fn size_factor(&mut self, slot: crate::actors::player::PlayerSlot) -> f32 {
+            unreachable!(concat!("PlayerWorld::size_factor is not called by ", $who))
+        }
+        #[allow(unused_variables)]
+        fn climb_bottom_of(
+            &mut self,
+            slot: crate::actors::player::PlayerSlot,
+        ) -> bt_core::math::vec3::Vec3 {
+            unreachable!(concat!(
+                "PlayerWorld::climb_bottom_of is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn model_to_world(
+            &mut self,
+            slot: crate::actors::player::PlayerSlot,
+            vector: &bt_core::math::vec3::Vec3,
+        ) -> bt_core::math::vec3::Vec3 {
+            unreachable!(concat!(
+                "PlayerWorld::model_to_world is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn player_facing_of(
+            &mut self,
+            slot: crate::actors::player::PlayerSlot,
+        ) -> bt_core::math::vec3::Vec3 {
+            unreachable!(concat!(
+                "PlayerWorld::player_facing_of is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn is_drawn(&mut self, slot: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!(concat!("PlayerWorld::is_drawn is not called by ", $who))
+        }
+        #[allow(unused_variables)]
+        fn model_shown_in_own_view(&mut self, slot: crate::actors::player::PlayerSlot) -> i32 {
+            unreachable!(concat!(
+                "PlayerWorld::model_shown_in_own_view is not called by ",
+                $who
+            ))
+        }
     };
 }
 
@@ -4761,6 +4878,114 @@ macro_rules! k0d_view_world_stubs {
         #[allow(unused_variables)]
         fn add_lens_shake(&mut self, pane: i32, first: f32, second: f32) {
             unreachable!(concat!("ViewWorld::add_lens_shake is not called by ", $who))
+        }
+        #[allow(unused_variables)]
+        fn view_camera_to_world(
+            &mut self,
+            view: bt_render::gfx::split_screen::ViewHandle,
+        ) -> bt_core::math::matrix::Mat4 {
+            unreachable!(concat!(
+                "ViewWorld::view_camera_to_world is not called by ",
+                $who
+            ))
+        }
+    };
+}
+
+/// The methods of `OcclusionWorld` (step K0-D-b).
+#[allow(unused_macros)]
+macro_rules! k0d_occlusion_world_stubs {
+    ($who:literal) => {
+        #[allow(unused_variables)]
+        fn register_probe(&mut self, mode: bt_render::occlusion::ProbeMode) -> u8 {
+            unreachable!(concat!(
+                "OcclusionWorld::register_probe is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn set_probe_tolerance(&mut self, handle: u8, tolerance: f32) {
+            unreachable!(concat!(
+                "OcclusionWorld::set_probe_tolerance is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn unregister_probe(&mut self, handle: u8) {
+            unreachable!(concat!(
+                "OcclusionWorld::unregister_probe is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn set_probe_position(&mut self, handle: u8, position: &bt_core::math::vec3::Vec3) {
+            unreachable!(concat!(
+                "OcclusionWorld::set_probe_position is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn probe_visibility(&mut self, handle: u8, pane: i32) -> bt_render::occlusion::ProbeResult {
+            unreachable!(concat!(
+                "OcclusionWorld::probe_visibility is not called by ",
+                $who
+            ))
+        }
+    };
+}
+
+/// The methods of `UnderwaterWorld` (step K0-D-b).
+#[allow(unused_macros)]
+macro_rules! k0d_underwater_world_stubs {
+    ($who:literal) => {
+        #[allow(unused_variables)]
+        fn draw_underwater_tint(
+            &mut self,
+            list: &mut bt_render::gfx::display_list::DisplayList,
+            view: &bt_render::effects::underwater::UnderwaterView,
+        ) {
+            unreachable!(concat!(
+                "UnderwaterWorld::draw_underwater_tint is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn wobble_underwater(&mut self, view: &mut bt_render::effects::underwater::UnderwaterView) {
+            unreachable!(concat!(
+                "UnderwaterWorld::wobble_underwater is not called by ",
+                $who
+            ))
+        }
+    };
+}
+
+/// The methods of `ScreenEffectWorld` (step K0-D-b).
+#[allow(unused_macros)]
+macro_rules! k0d_screen_effect_world_stubs {
+    ($who:literal) => {
+        #[allow(unused_variables)]
+        fn mirror_is_reflecting(&mut self) -> bool {
+            unreachable!(concat!(
+                "ScreenEffectWorld::mirror_is_reflecting is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn mirror_reflect(
+            &mut self,
+            point: &bt_core::math::vec3::Vec3,
+        ) -> bt_core::math::vec3::Vec3 {
+            unreachable!(concat!(
+                "ScreenEffectWorld::mirror_reflect is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn main_transition_active(&mut self) -> bool {
+            unreachable!(concat!(
+                "ScreenEffectWorld::main_transition_active is not called by ",
+                $who
+            ))
         }
     };
 }

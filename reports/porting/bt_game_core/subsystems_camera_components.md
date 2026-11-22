@@ -65,3 +65,17 @@ Oracle runs until green: 1 (all green at the first run); one more after adding B
 
 - One spec and one adapter for the seven TU parts (`tu` lists all seven).
 - Layouts declare every field of the component (the adapter round-trips whole records).
+
+
+## Step K0-D-b (unit `k0d_b`, worker w3, wave 4b): `player_rolls`
+
+`func_801125F4` (`player_rolls`, F8 of `g3/components.md`; the unit's list names it under `g3/dynamic.md`, where it is not) is ported in `subsystems/camera/components.rs` (the "Not ported" paragraph above is the state before this step). The `PlayerWorld` method it needed, `player_roll_kinds`, is declared in `actors/framework/world.rs` (see "Step K0-D-b: declarations" in `subsystems_camera_dynamic.md`).
+
+| Original | Rust | Cases | Traps | Mismatches / notes |
+|---|---|---|---|---|
+| `func_801125F4` | `player_rolls` | 305 + 5 x 303 | 0 | none; six entries of one function: the modes fixed at (1, 2) true, (1, 1), (0, 2), (2, 2), (1, 3) false, and both drawn |
+
+The original is K&R without a parameter: the caller's player passes through `$a0` to `func_800F53D0` (`[D]`, DECOMP_NOTES fragment); the port takes the player. Both modes are asked, the turn mode first, whatever it answers (the stubs' log shows it). The adapter's world is the `PlayerQueryWorld` of the dynamic adapter's helper module; the components adapter's candidate delegates every other function to its `simple` candidate and handles this one with the call.
+
+- **Deviations from the plan:** none. **C lookups:** none. **Glitch candidates and narrowed domains:** none. **Deferred entries closed:** none.
+- Oracle runs until green: 1.

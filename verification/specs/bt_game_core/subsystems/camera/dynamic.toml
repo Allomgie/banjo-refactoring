@@ -7,8 +7,9 @@
 # and that another plan of the module calls (INTERFACE section 14, table K0):
 # func_80110280 (the component pointers) is dropped by the plan (typed fields,
 # D-20), func_80110B68 (set_player_control) and func_801112B0 (player_back_yaw)
-# wait for PlayerWorld methods that main does not have (the unit's report). The
-# rest of the plan's functions are the later steps' and extend this file.
+# were ported by step K0-D-b (unit k0d_b), which declared the PlayerWorld methods
+# they ask (the appearance's camera switch and heading). The rest of the plan's
+# functions are the later steps' and extend this file.
 #
 # The layout DynamicCamera is the camera's header (0x98 bytes) as these
 # functions read it: the spring's pointer (+0x34, an object of the layout
@@ -40,6 +41,14 @@
 # The frame time (func_800D8FF8 returns D_8012C760) is a state word, as in the
 # motion specification: Spring::approach_by_profile takes it as the argument
 # `delta`, the adapter passes the word.
+#
+# set_player_control and player_back_yaw ask the player through stubs only
+# (func_800F6BE4, func_800F7B9C, func_800F53D0, func_80093700, func_80092BC4,
+# func_80092BD0, func_800F5F24); the player's record (func_800F53D0) is a word
+# the next stubs take back. The frame time and the stubs' floats are drawn as in
+# the other entries (the heading and the yaw are any value up to a million). The
+# enable argument of set_player_control is the literal 0 or 1 of its two callers
+# (O5: no data reaches it).
 #
 # Callees (R-7.4): the TU's own functions and the allowed math helpers run for
 # real; the leaf of the first-person view (_ncba1p_entrypoint_5, _6, _7, _10 and
@@ -486,3 +495,40 @@ inputs = [
 allow = ["func_800EFB24", "func_800EEF94", "func_800FF060", "func_800D8FF8", "func_800EF174", "sqrtf"]
 b10 = "Diverges when a coordinate of the target or of the position, or the speed, is just above the smallest normal float: the difference of two such coordinates (the offset the step is taken along), or a product of the profile (the speed times the direction or a time step, a squared speed), is subnormal, which the console flushes to zero and the host keeps. With the values on 67 of 1,635 cases of the three entries differ (56 hold the value in the target, 59 in the position, 18 in the speed); with them off none, and every differing case holds such a value. Unreachable: the position is the camera's and the target the player's point, world coordinates that arithmetic never brings within the subnormal range of one another (the console flushes the subnormal result of such a difference to zero, and a coordinate of 1.2e-38 itself is not produced); the speed is zero or built up by the profile's acceleration, and the approach stops at 0.01 (findings report)."
 notes = "Very close ones (within 0.02): the stop distance 0.01 on both sides, and the cut step. The flat approach by the spring's profile: with more than 0.01 to go, a step of the motion profile (func_800FF060, maximum speed, acceleration, deceleration at +0x7C, +0x80, +0x84) along the direction, cut to the distance (the speed then 0); within 0.01 only the speed is cleared. The frame time is the state word frame_delta. The speed and the position are arrays of the case. Equal target and position (all specials 0) and near ones come from the random cases (the distance below 0.01 needs the coordinates within a hundredth: the specials 0 for both draw it in some cases)."
+
+# ---- the player's control and heading (K0-D-b) ----
+
+# Hands the player's control to the camera or back. Stubs in the original's
+# order: the slot's use, the interrupt, the player's record, the appearance's
+# switch. Nothing happens when the slot is not in use.
+[[function]]
+original = "func_80110B68"
+rust = "set_player_control"
+inputs = [
+  { name = "dyn_cam", type = "DynamicCamera*" },
+  { name = "enable", type = "i32", range = [0.0, 1.0], special = [0, 1] },
+]
+stubs = [
+  { callee = "func_800F6BE4", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F7B9C", args = ["i32", "u32"] },
+  { callee = "func_800F53D0", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "func_80093700", args = ["u32", "i32"] },
+]
+notes = "When the player at +0x68 is in use: the interrupt 0x6C and the switch 1 for a non-zero enable, 0x6B and 0 for zero. The record is the stub's word, passed on to the switch."
+
+# The yaw behind the player: the appearance's heading minus 180 when it forces
+# one, else the player's yaw.
+[[function]]
+original = "func_801112B0"
+rust = "player_back_yaw"
+returns = "f32"
+inputs = [
+  { name = "dyn_cam", type = "DynamicCamera*" },
+]
+stubs = [
+  { callee = "func_800F53D0", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "func_80092BC4", args = ["u32"], returns = "i32", value = "random_bool" },
+  { callee = "func_80092BD0", args = ["u32"], returns = "f32", value = "random" },
+  { callee = "func_800F5F24", args = ["i32"], returns = "f32", value = "random" },
+]
+notes = "The record of the player at +0x68 is asked first; when the appearance forces a heading (func_80092BC4 non-zero) the result is that heading (func_80092BD0) minus 180, else the player's yaw (func_800F5F24); only the one that is used is asked."

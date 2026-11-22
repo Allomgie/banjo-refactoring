@@ -1,0 +1,60 @@
+# Harness specification for bt_game_core::subsystems::camera::views, the view
+# test of a slot (plan g3/views.md F22; step K0-D-b, unit k0d_b).
+#
+# One function of core2/1E82660.c, func_800A9420 (view_is_shown): whether the
+# view of a slot is the one the split screen holds for the slot's pane. The
+# original compares the slot's view word (D_801276D0 + 0x38 + 4 * slot) with
+# what func_800A8984 (GfxWorld::pane_view, a stub) answers for the slot's pane
+# word (D_801276D0 + 0x18 + 4 * slot).
+#
+# The specification is a file of its own because its state block differs from
+# views.toml's: the views are plain words (0, 1 or 2) here, not pointers to
+# objects, so that the stub's answer (0 or 1: NULL or a view) equals the slot's
+# view in some cases and differs in others (NULL against NULL, one view against
+# the same, one view against another, a view against NULL); with pointers to
+# objects of the case the stub could never answer the slot's own object. The
+# port keeps a view as `ViewHandle(word)`, NULL as `None`.
+#
+# Domain (R-7.3, Q-4b3-6). The slot is 0 to 7: the callers pass 0 to 7
+# (`update_clip_planes`, `player_of_pane`, `draw_camera_effect`); a slot outside
+# it reads beside the block, which the port reports as a panic ("view slot out of
+# range", DEVIATIONS row V1, glitch candidate; a unit test of the port checks
+# it). The pane words are the split screen's panes, -1 to 3, any i32 among the
+# specials.
+#
+# Callee (R-7.4): func_800A8984 is a stub (R-reach: bt_render::gfx's split
+# screen), logged with the pane. Verification kind: snapshot (the function reads
+# the slots' block); confirmed.
+
+module = "bt_game_core::subsystems::camera::views"
+tu = "core2/1E82660.c"
+verification = "snapshot"
+callees = "function"
+cases = 400
+
+# D_801276D0 as view_is_shown reads it: the pane and view arrays; every other
+# byte of the block is 0 and untouched.
+[[layout]]
+name = "ShownSlots"
+size = 0x78
+fields = [
+  { offset = 0x18, type = "i32[8]", name = "pane", range = [-1.0, 3.0], special = [0, 1, -1, 2147483647, -2147483648] },
+  { offset = 0x38, type = "u32[8]", name = "view", range = [0.0, 2.0], special = [0, 1, 2] },
+]
+
+[[state]]
+name = "views"
+global = "D_801276D0"
+layout = "ShownSlots"
+
+[[function]]
+original = "func_800A9420"
+rust = "view_is_shown"
+returns = "i32"
+inputs = [
+  { name = "slot", type = "i32", range = [0.0, 7.0], special = [0, 1, 6, 7] },
+]
+stubs = [
+  { callee = "func_800A8984", args = ["i32"], returns = "u32", value = "random_bool" },
+]
+notes = "Compares the slot's view word with the stub's answer for the slot's pane: 0 (no view) or 1 (a view). The port compares the two Options (None for 0); the answer is 1 when equal."

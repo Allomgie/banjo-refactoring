@@ -18,6 +18,7 @@
 //! | `func_801106A0`, `func_80110720`, `func_80110770`, `func_80110790`, `func_801107F0`, `func_80110840`, `func_80110898` | [`DynamicCamera::mode`], [`set_active`](DynamicCamera::set_active), [`set_position`](DynamicCamera::set_position), [`set_rotation`](DynamicCamera::set_rotation), [`position`](DynamicCamera::position), [`player`](DynamicCamera::player), [`owner`](DynamicCamera::owner) |
 //! | `func_801106A8` | [`switch_mode`] (with [`DynamicMode::row`], row V6) |
 //! | `func_801107B0` | [`player_position`] |
+//! | `func_80110B68`, `func_801112B0` | [`set_player_control`], [`player_back_yaw`] |
 //! | `func_80110BF0`, `func_80110C2C` | [`enter_first_person`], [`leave_first_person`] |
 //! | `func_801113B8`, `func_80111590`, `func_80111DB0` | [`Spring::clear_vectors`], [`Spring::set_limits`], [`Spring::approach_by_profile`] |
 //!
@@ -25,12 +26,11 @@
 //! components are typed fields, D-20; the adapter derives the layout), so
 //! nothing is ported for it.
 //!
-//! Not ported by this step, although the unit's list names them: `func_80110B68`
-//! (`set_player_control`) and `func_801112B0` (`player_back_yaw`). Both ask the
-//! player for something `PlayerWorld` on main has no method for (the appearance's
-//! camera switch, `func_80093700` through the player's record `func_800F53D0`,
-//! and the appearance's heading, `func_80092BC4` and `func_80092BD0`); the
-//! coordinator adds the methods (see the unit's report).
+//! Step K0-D-b (unit `k0d_b`) ported the two the player's appearance blocked:
+//! [`set_player_control`] (`func_80110B68`) and [`player_back_yaw`]
+//! (`func_801112B0`), over the `PlayerWorld` methods
+//! `set_appearance_camera_switch` (`func_80093700` through the player's record
+//! `func_800F53D0`) and `appearance_heading` (`func_80092BC4`, `func_80092BD0`).
 //!
 //! # Original globals and fields
 //!
@@ -481,11 +481,44 @@ pub fn switch_mode<W: CameraState + CameraWorld>(
     dynamic_of_mut(world, camera).mode = mode;
 }
 
+/// The interrupt that hands the player's control to the camera.
+const CAMERA_CONTROL_ON_INTERRUPT: u32 = 0x6C;
+
+/// The interrupt that hands the player's control back.
+const CAMERA_CONTROL_OFF_INTERRUPT: u32 = 0x6B;
+
 /// F7 \[fixed\]. The position of the player the camera follows \[D: K&R, the
 /// out-pointer passes through; O6: returned\].
 #[doc(alias = "func_801107B0")]
 pub fn player_position<W: PlayerWorld>(world: &mut W, dynamic: &DynamicCamera) -> Vec3 {
     world.player_position_of(dynamic.player)
+}
+
+/// F12 \[fixed\]. Hands the player's control to the camera (`enable`) or back:
+/// when the player's slot is in use, the interrupt 0x6C (on) or 0x6B (off) and
+/// then the appearance's camera switch, 1 or 0.
+#[doc(alias = "func_80110B68")]
+pub fn set_player_control<W: PlayerWorld>(world: &mut W, dynamic: &DynamicCamera, enable: bool) {
+    let player = dynamic.player;
+    if world.slot_in_use(player) {
+        let interrupt = if enable {
+            CAMERA_CONTROL_ON_INTERRUPT
+        } else {
+            CAMERA_CONTROL_OFF_INTERRUPT
+        };
+        world.interrupt_player(player, interrupt);
+        world.set_appearance_camera_switch(player, enable);
+    }
+}
+
+/// F21 \[fixed\]. The yaw behind the player: the heading the player's
+/// appearance forces minus 180 when it forces one, else the player's yaw.
+#[doc(alias = "func_801112B0")]
+pub fn player_back_yaw<W: PlayerWorld>(world: &mut W, dynamic: &DynamicCamera) -> f32 {
+    match world.appearance_heading(dynamic.player) {
+        Some(heading) => heading - 180.0,
+        None => world.yaw_of(dynamic.player),
+    }
 }
 
 /// F13 \[fixed\]. The first-person view's start: its state 1 and the camera's

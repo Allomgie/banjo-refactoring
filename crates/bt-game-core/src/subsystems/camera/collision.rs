@@ -10,9 +10,10 @@
 //! [`place_directly`]: `func_8011349C`, `func_801134F0`, `func_801135D0`,
 //! `func_80113640`) and the two state methods of the avoidance
 //! ([`CameraCollision::blocked_long`], [`CameraCollision::set_disabled`]:
-//! `func_801138A0`, `func_8011396C`). The rest of the plan's functions are
-//! ported by the rest of that plan; `func_80113410` (`release_collision`)
-//! waits for `OcclusionWorld`, which K0-D did not declare.
+//! `func_801138A0`, `func_8011396C`). Step K0-D-b (unit `k0d_b`) declared
+//! `OcclusionWorld` and ported [`release_collision`] (`func_80113410`), which
+//! unregisters the four probes. The rest of the plan's functions are ported by
+//! the rest of that plan.
 //!
 //! Equivalence decisions:
 //! - All four wall tests use one mask, bits 23, 17 and 5
@@ -26,6 +27,8 @@
 //! - `set_disabled` stores the low byte of the caller's word, as the
 //!   original's byte store does.
 
+use crate::actors::framework::world::OcclusionWorld;
+use crate::subsystems::camera::{CameraRef, CameraState};
 use crate::subsystems::collision::CollisionWorld;
 use crate::world::spatial::SurfaceFlags;
 use bt_core::math::vec3::{self, Vec3};
@@ -82,6 +85,39 @@ pub struct EscapeSweeps {
 /// literals (0 from `escape_behind`) and `search_free_line`'s argument].
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct SweepKind(pub i32);
+
+// =================================================================== the probes
+
+/// The collision component of a camera's dynamic camera, to change.
+///
+/// # Panics
+///
+/// For a camera without a dynamic camera, a state the callers do not reach
+/// (the original would read through a NULL pointer).
+fn collision_mut<W: CameraState>(world: &mut W, camera: CameraRef) -> &mut CameraCollision {
+    &mut world
+        .cameras_mut()
+        .views
+        .slots
+        .get_mut(usize::from(camera.0))
+        .and_then(|slot| slot.camera.as_deref_mut())
+        .and_then(|camera| camera.dynamic.as_deref_mut())
+        .expect("the camera of a slot has no dynamic camera")
+        .collision
+}
+
+/// F6 \[fixed\]. The release: each registered probe (a handle other than 0)
+/// is unregistered and its handle cleared, in the probes' order.
+#[doc(alias = "func_80113410")]
+pub fn release_collision<W: CameraState + OcclusionWorld>(world: &mut W, camera: CameraRef) {
+    for index in 0..PROBE_COUNT {
+        let handle = collision_mut(world, camera).probe[index];
+        if handle != 0 {
+            world.unregister_probe(handle);
+            collision_mut(world, camera).probe[index] = 0;
+        }
+    }
+}
 
 // =================================================================== the wall tests
 

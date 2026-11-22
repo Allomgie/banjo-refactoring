@@ -69,12 +69,15 @@ use bt_input::controller::{InputState, Rumble};
 use bt_render::animation::pose_cache::PoseCache;
 use bt_render::animation::{AnimationEvaluator, PoseBuffers};
 use bt_render::camera::current::MatrixSlot;
+use bt_render::effects::underwater::UnderwaterView;
 use bt_render::gfx::display_list::DisplayList;
+use bt_render::gfx::split_screen::ViewHandle;
 use bt_render::model::actor_lighting::ActorLighting;
 use bt_render::model::bone_overrides::OverrideKind;
 use bt_render::model::points::ModelPoints;
 use bt_render::model::settings::ModelPointsHandle;
 use bt_render::model::vertex_instances::InstanceId;
+use bt_render::occlusion::{ProbeMode, ProbeResult};
 use bt_render::particles::manager::EmitterId;
 
 // Re-exports of the service traits that wave 4b's step K0-D moved into the
@@ -688,6 +691,87 @@ pub trait PlayerWorld {
     /// A player's transformation (`func_800A3274`, without C; 4b's F38: the
     /// group that first calls it confirms it from the assembly).
     fn player_transformation(&mut self, slot: PlayerSlot) -> i32;
+
+    // -- Step K0-D-b (D-4b-4, D-4b-5): the player queries the camera core
+    // (`subsystems::camera`, plans `g3/dynamic.md`, `g3/components.md`) calls.
+    // The names are 4c's where its plans name the method; the others are the
+    // 4b plans' stand-ins.
+
+    /// The two kinds the camera's roll tests, as the words the original
+    /// hands out: the turn mode (`func_8009D2E4`, 4c's `turn_mode`) and the
+    /// physics mode (`func_8009BAF4`, 4c's `physics_mode`), both asked of the
+    /// player's record (`func_800F53D0`). `g3/components.md` F8
+    /// (`player_rolls`).
+    fn player_roll_kinds(&mut self, slot: PlayerSlot) -> (i32, i32);
+
+    /// Switches the camera's hold on the player's appearance on or off:
+    /// `func_80093700` of the player's record (`func_800F53D0`), with 1 or 0.
+    /// `g3/dynamic.md` F12 (`set_player_control`). 4c's plans do not name it.
+    fn set_appearance_camera_switch(&mut self, slot: PlayerSlot, on: bool);
+
+    /// The heading the player's appearance forces, `None` when it forces
+    /// none: `func_80092BC4` (4c's `PlayerModel::yaw_override_on`) tested,
+    /// then `func_80092BD0` (`yaw_override`), both through the player's record
+    /// (`func_800F53D0`). `g3/dynamic.md` F21 (`player_back_yaw`).
+    fn appearance_heading(&mut self, slot: PlayerSlot) -> Option<f32>;
+
+    /// The player's aim offset and its reach (`func_800F5BC4`; 4c's
+    /// `aim_offset`). The 4b plan's stand-in is `player_sphere` with the pair
+    /// the other way round. `g3/components.md` F1 (`target_sphere`).
+    fn aim_offset(&mut self, slot: PlayerSlot) -> (Vec3, f32);
+
+    /// The player's pitch (`func_800F5AE0`; 4c's `pitch_of`).
+    fn pitch_of(&mut self, slot: PlayerSlot) -> f32;
+
+    /// The angle of the player's stick (`func_800F5CC0`; 4c's
+    /// `stick_angle_of`).
+    fn stick_angle_of(&mut self, slot: PlayerSlot) -> f32;
+
+    /// How far the player's stick is pushed (`func_800F5CEC`; 4c's
+    /// `stick_distance_of`).
+    fn stick_distance_of(&mut self, slot: PlayerSlot) -> f32;
+
+    /// The kind of the player's top control lock, the word as it is
+    /// (`func_800F5B0C`; 4c's `control_lock_of`; the 4b plan's stand-in calls
+    /// it `player_airborne`, which it is not).
+    fn control_lock_of(&mut self, slot: PlayerSlot) -> i32;
+
+    /// The player's velocity (`func_800F5D70`; 4c names only the callee
+    /// `Physics::velocity`, the name is the 4b plan's).
+    fn player_velocity(&mut self, slot: PlayerSlot) -> Vec3;
+
+    /// The yaw the player turns to (`func_800F5F50`; 4c's `ideal_yaw_of`).
+    fn ideal_yaw_of(&mut self, slot: PlayerSlot) -> f32;
+
+    /// The player's size factor (`func_800A3048` of the record
+    /// `func_800F53E4` hands out; 4c's `size_factor`). The camera asks it
+    /// only for a slot in use ([`slot_in_use`](Self::slot_in_use); the
+    /// original's `func_800F53E4` gives NULL otherwise and the camera takes
+    /// 1).
+    fn size_factor(&mut self, slot: PlayerSlot) -> f32;
+
+    /// The lower end of the player's climb target (`func_800F5470`; 4c's
+    /// `climb_bottom_of`).
+    fn climb_bottom_of(&mut self, slot: PlayerSlot) -> Vec3;
+
+    /// Turns a vector from the player's model space into the world
+    /// (`func_800F51F0` over `func_80093504`; 4c's `model_to_world`). \[D\]
+    /// The original's wrapper takes only the player: the vector and the result
+    /// pass through in `$a1` and `$a2` (the camera calls it with one vector for
+    /// both), which 4c's table leaves out.
+    fn model_to_world(&mut self, slot: PlayerSlot, vector: &Vec3) -> Vec3;
+
+    /// The facing of the player (`func_800F5B38`, which asks `func_800F3E84`
+    /// of the record); the 4b plan's `player_facing_of`.
+    fn player_facing_of(&mut self, slot: PlayerSlot) -> Vec3;
+
+    /// Whether the player's model is shown and the control mask lets it be
+    /// drawn (`func_800F6640`; 4c's `is_drawn`).
+    fn is_drawn(&mut self, slot: PlayerSlot) -> bool;
+
+    /// The model's byte "shown in its own view", as it is (`func_800F6690`;
+    /// 4c's `model_shown_in_own_view`).
+    fn model_shown_in_own_view(&mut self, slot: PlayerSlot) -> i32;
 }
 
 /// Up-calls into `collectibles`.
@@ -778,6 +862,72 @@ pub trait GfxWorld {
     /// Where the next matrix of the frame's pool goes (`func_800A7180` and
     /// the cursor of its matrix buffer).
     fn matrix_cursor(&mut self) -> MatrixSlot;
+
+    /// The view bound to a pane of the split screen, `None` for a pane
+    /// without one (`func_800A8984`, `SplitScreen::view`). Step K0-D-b,
+    /// `g3/views.md` F22 (`view_is_shown`).
+    fn pane_view(&mut self, pane: i32) -> Option<ViewHandle>;
+}
+
+/// Up-calls into `bt_render::occlusion` (R-lower, form 2; the owner is 4b's
+/// group 3, whose camera collision registers four probes). Step K0-D-b
+/// (D-4b-4): the five methods the camera's collision component calls
+/// (`g3/collision.md` F5, F6, F15). A probe is named by the handle the
+/// registration hands out.
+pub trait OcclusionWorld {
+    /// Registers a probe and gives its handle (`func_800E8714`,
+    /// `OcclusionProbes::register`). `g3/collision.md` F5.
+    fn register_probe(&mut self, mode: ProbeMode) -> u8;
+
+    /// Sets the tolerance of a probe (`func_800E8870`,
+    /// `OcclusionProbes::set_tolerance`). `g3/collision.md` F5.
+    fn set_probe_tolerance(&mut self, handle: u8, tolerance: f32);
+
+    /// Removes a probe (`func_800E87E0`, `OcclusionProbes::unregister`).
+    /// `g3/collision.md` F6.
+    fn unregister_probe(&mut self, handle: u8);
+
+    /// Sets the position of a probe (`func_800E8830`,
+    /// `OcclusionProbes::set_position`). `g3/collision.md` F15.
+    fn set_probe_position(&mut self, handle: u8, position: &Vec3);
+
+    /// The visibility of a probe on the screen of a pane, with the screen
+    /// position and the hit position (`func_800E8918`,
+    /// `OcclusionProbes::visibility`). `g3/collision.md` F15.
+    fn probe_visibility(&mut self, handle: u8, pane: i32) -> ProbeResult;
+}
+
+/// Up-calls into `bt_render::effects::underwater` (R-lower, form 2; the
+/// owner is 4b's group 3). Step K0-D-b (D-4b-4): the two functions the
+/// camera's controller calls on the underwater state of a camera
+/// (`g3/controller.md` F6, F28).
+pub trait UnderwaterWorld {
+    /// Covers the screen with the tint of the map while the camera is under
+    /// the water (`func_80114FA4`, `UnderwaterView::draw_tint`).
+    fn draw_underwater_tint(&mut self, list: &mut DisplayList, view: &UnderwaterView);
+
+    /// Shakes the camera's view by the water's wobble (`func_80114EEC`,
+    /// `UnderwaterView::wobble`).
+    fn wobble_underwater(&mut self, view: &mut UnderwaterView);
+}
+
+/// Up-calls into `bt_render::effects` that the camera's clip planes ask:
+/// the mirror and the screen transition (R-lower, form 2; INTERFACE §5.2.2
+/// fixes the name `ScreenEffectWorld`, so that it is not taken for
+/// `subsystems::effects`' `EffectsWorld`). Step K0-D-b (D-4b-4): the three
+/// stateful calls of `g3/controller.md` F42, F43. `func_800C9588` (the
+/// transition's distance) is a constant function of `bt_render` and is called
+/// directly.
+pub trait ScreenEffectWorld {
+    /// Whether a mirror is on (`func_800BCC58`, `Mirror::is_reflecting`).
+    fn mirror_is_reflecting(&mut self) -> bool;
+
+    /// A point reflected in the mirror (`func_800BCC28`, `Mirror::reflect`).
+    fn mirror_reflect(&mut self, point: &Vec3) -> Vec3;
+
+    /// Whether the main screen transition is on (`func_800C954C`,
+    /// `TransitionObjects::main_is_active`).
+    fn main_transition_active(&mut self) -> bool;
 }
 
 /// Up-calls into `bt_render::sprite` (R-lower, form 2; owner: group 1). A

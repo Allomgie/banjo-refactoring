@@ -62,3 +62,81 @@ See the components report and the final answer.
 
 - The adapter's world macro `camera_world_stubs_but_the_ones_the_dynamic_adapter_answers` is a generated copy of K0-D's `k0d_camera_world_stubs` minus six methods; it must follow that macro when `CameraWorld` grows.
 - Camera lookup helpers `dynamic_of`/`dynamic_of_mut` are private to `dynamic.rs`.
+
+
+## Step K0-D-b (unit `k0d_b`, worker w3, wave 4b): `set_player_control`, `player_back_yaw`, and the declarations
+
+Unit `k0d_b` is the coordinator's D-4b-4: declarations first, then the five level-0 functions they unblock. The five: `func_80113410` (collision report), `func_800A9420` (views report), `func_801125F4` (components report), and here `func_80110B68` and `func_801112B0`. The two above under "Not ported" are ported now, in `subsystems/camera/dynamic.rs`.
+
+| Original | Rust | Cases | Traps | Mismatches / notes |
+|---|---|---|---|---|
+| `func_80110B68` | `set_player_control` | 302 | 0 | none; stubs in order: `func_800F6BE4` (random bool), `func_800F7B9C` (player, 0x6C or 0x6B), `func_800F53D0` (a word), `func_80093700` (the word, 1 or 0) |
+| `func_801112B0` | `player_back_yaw` | 300 | 0 | none; stubs: `func_800F53D0`, `func_80092BC4` (random bool), then `func_80092BD0` or `func_800F5F24` (floats up to a million) |
+
+Their adapter world is `PlayerQueryWorld` (`subsystems_camera_dynamic_world.rs`, a helper module without specification or registry entry): `slot_in_use`, `interrupt_player`, `set_appearance_camera_switch`, `appearance_heading`, `yaw_of` and `player_roll_kinds` are the stubs of the original's calls; the 56 other `PlayerWorld` methods are unreached (the list is generated from the trait; regenerate it when `PlayerWorld` grows).
+
+### Step K0-D-b: declarations
+
+By file, with the function that needs each (all methods required, no default body, no `doc(alias)`; the doc names the original callee and the owner). Each has one unreached stub in the generated macros of `actors/framework/test_stubs.rs` and in the runner's copy `port_tests/src/framework_stubs.rs`; each test world that implements the trait without the macros got an explicit body.
+
+`crates/bt-game-core/src/actors/framework/world.rs`:
+
+| Trait | Method | Original | Needed by |
+|---|---|---|---|
+| `GfxWorld` | `pane_view(pane) -> Option<ViewHandle>` | `func_800A8984` | `view_is_shown` |
+| `OcclusionWorld` (new) | `register_probe(mode: ProbeMode) -> u8` | `func_800E8714` | `set_up_collision` (K1a) |
+| | `set_probe_tolerance(handle, tolerance)` | `func_800E8870` | `set_up_collision` (K1a) |
+| | `unregister_probe(handle)` | `func_800E87E0` | `release_collision`, `free_dynamic_camera`, `copy_components` (via the release) |
+| | `set_probe_position(handle, &Vec3)` | `func_800E8830` | `update_probes` (K1b) |
+| | `probe_visibility(handle, pane) -> ProbeResult` | `func_800E8918` | `update_probes` (K1b) |
+| `UnderwaterWorld` (new) | `draw_underwater_tint(list, &UnderwaterView)` | `func_80114FA4` | `draw_camera_effect` (K1a) |
+| | `wobble_underwater(&mut UnderwaterView)` | `func_80114EEC` | `update_underwater` (K1a) |
+| `ScreenEffectWorld` (new; INTERFACE 5.2.2's name) | `mirror_is_reflecting() -> bool` | `func_800BCC58` | `update_planes` (K1b) |
+| | `mirror_reflect(&Vec3) -> Vec3` | `func_800BCC28` | `update_planes` (K1b) |
+| | `main_transition_active() -> bool` | `func_800C954C` | `near_from_surroundings` (K1b) |
+| `PlayerWorld` | `player_roll_kinds(slot) -> (i32, i32)` | `func_800F53D0`, `func_8009D2E4`, `func_8009BAF4` | `player_rolls` |
+| | `set_appearance_camera_switch(slot, on)` | `func_800F53D0`, `func_80093700` | `set_player_control` |
+| | `appearance_heading(slot) -> Option<f32>` | `func_800F53D0`, `func_80092BC4`, `func_80092BD0` | `player_back_yaw` |
+| | `aim_offset(slot) -> (Vec3, f32)` | `func_800F5BC4` (4c's name) | `target_sphere` (K1a) |
+| | `pitch_of(slot) -> f32` | `func_800F5AE0` (4c) | `target_raised`, `c_button_turn` (K1b) |
+| | `stick_angle_of`, `stick_distance_of(slot) -> f32` | `func_800F5CC0`, `func_800F5CEC` (4c) | `update_roll` (K1a) |
+| | `control_lock_of(slot) -> i32` | `func_800F5B0C` (4c) | `update_roll` (K1a) |
+| | `player_velocity(slot) -> Vec3` | `func_800F5D70` (the plan's name; 4c names only the callee) | `update_roll` (K1a) |
+| | `ideal_yaw_of(slot) -> f32` | `func_800F5F50` (4c) | `apply_sway` (K1a) |
+| | `size_factor(slot) -> f32` | `func_800A3048` (4c), asked only for a slot in use (`slot_in_use`) | `set_spring`, `set_profile` (K1a) |
+| | `climb_bottom_of(slot) -> Vec3` | `func_800F5470` (4c) | `target_shared` (K1b) |
+| | `model_to_world(slot, &Vec3) -> Vec3` | `func_800F51F0` (4c; the vector argument is the \[D\] of DECOMP_NOTES) | `target_raised` (K1b) |
+| | `player_facing_of(slot) -> Vec3` | `func_800F5B38` (the plan's name) | `reset_from_player` (K1b) |
+| | `is_drawn(slot) -> bool`, `model_shown_in_own_view(slot) -> i32` | `func_800F6640`, `func_800F6690` (4c) | `lower_to_players` (K1b) |
+
+`crates/bt-game-core/src/subsystems/camera.rs`: `ViewWorld::view_camera_to_world(view) -> Mat4` (`func_800CA7A4`, `View::camera_to_world`), needed by `update_probes` (K1b).
+
+**Not declared, with the reason (the plans' stand-ins name them):** `ClockWorld` and `RngWorld`: `EngineWorld` on main already gives `frame_time()` (`func_800D8FF8`, `func_800D8FEC`), `frame_counter()` (`func_8001211C`) and `rng_mut()` (`func_800DC128`), as INTERFACE 5.2.2 says ("`EngineWorld` for the frame time, the frame counter, the random numbers"); the plans' `ClockWorld` and `RngWorld` bounds become `EngineWorld`. `MarkerAccess`: the markers, the actor array and the cubes' prop entries are 4a's state, reached directly through `ActorWorld` (INTERFACE 5.1; `func_80106790`, `func_801072A8`, `func_800EC75C`, `func_800E9E88`, `func_800E9EB4` are ported on main). `func_800C9588` (the transition's distance) is a `const fn` of `bt_render` and is called directly. The collision queries `func_800FAB50`, `func_800FB3C0`, `func_800C6A7C`, `func_800AAD28` (`CollisionWorld`, `SpatialWorld`), `func_800BED18`, `func_800BEAAC` (`SceneWorld`), `func_800BE444`, `func_800BEF00` (`SpatialWorld`), `func_800DA298` (`ProgressWorld`), `func_800EA05C` (`ManagerWorld`), `func_800F5410`, `func_800F5A00`, `func_800F5898`, `func_800F6438`, `func_800F6BE4`, `func_800F5EF8`, `func_800F5F24`, `func_800F7B9C` (`PlayerWorld`, on main), and the leaf calls `_ncba1p_*`, `_ncbaspline_*`, `_ncbastring_*`, `_ncbawaypoint_*`, `_ncfixposrot_*`, `_ncpod_*`, `_ncstart_*` (`CameraWorld`, declared by K0-D) are on main.
+
+**Missing, for the coordinator (not declared):** K1b's `report_distance` (`func_80110F44`) hands the focus distance to `set_zoom_from_distance`, which takes the player's `PlayerCameraControl` and `RegionTracker` (plan `player_control.md`: "4c copies the blocks out and back"). No method of any trait on main gives the camera core those two blocks of a player's record (`func_800F53D0`); the plans' stand-ins have none. It needs one decision: an accessor on `PlayerWorld` that lends the two blocks (its owner is 4c-1's `Players::get`). I stopped there, as the brief says.
+
+### Deviations from the plan (unit `k0d_b`)
+
+| Plan id | Done instead | Why | Evidence |
+|---|---|---|---|
+| unit list: `func_801125F4` under `g3/dynamic.md` | ported with `g3/components.md` F8 (`components.rs`, `components.toml`, adapter `subsystems_camera_components`) | the function is in `1EEBEA0`, the roll's TU part, and only `components.md` has it | the plans' tables |
+| stand-in `OcclusionWorld::register_probe(mode: i32)`, `probe_visibility(handle, pane, &mut Vec3, flag) -> i8` | `register_probe(ProbeMode)`, `probe_visibility(handle, pane) -> ProbeResult` | the lower crate's own types (`bt_render::occlusion`); the C passes 0 for the unused out-pointer and the port returns both out values | `OcclusionProbes::register`, `::visibility` |
+| stand-ins `player_sphere`, `player_airborne`, `player_lean`, `player_speed_factor`, `player_sway_yaw`, `character_camera_scale`, `player_is_visible`, `player_is_drawn`, `shared_position`, `turn_by_player`, `player_pitch` | 4c's names (`aim_offset`, `control_lock_of`, `stick_angle_of`, `stick_distance_of`, `ideal_yaw_of`, `size_factor`, `is_drawn`, `model_shown_in_own_view`, `climb_bottom_of`, `model_to_world`, `pitch_of`) | the brief: 4c's names where its plans name the method. `aim_offset`'s pair is (vector, reach), the stand-in's was the other way round. `func_800F5B0C` is the control lock's kind, not "airborne"; `func_800F53E4` gives the record or NULL (the camera tests the slot, `slot_in_use`, then `size_factor`) | 4c INTERFACE 5.2.1; `func_800F53E4`, `func_800F5B0C` in `1ECE0B0.c` |
+| stand-in `ClockWorld`, `RngWorld`, `RenderEffectsWorld`, `MarkerAccess` | `EngineWorld` (on main), `ScreenEffectWorld` (3 methods), `ActorWorld` (on main) | INTERFACE 5.1 and 5.2.2; `func_800C9588` is a `const fn` | see "Not declared" |
+| `set_player_control(enable: bool)` | as the plan | both callers pass the literal 0 or 1 (`func_8010F9C0`); the spec's domain is 0 and 1 (O5, no data reaches it) | `1EE92B0.c` |
+
+### Glitch candidates, narrowed domains, deferred entries, fragments
+
+None new. `integration/mapping.toml` updates the `rust_notes` of the four TU entries; `integration/decomp_notes.md` has two D rows (`func_801125F4` K&R, `func_800F51F0` passes a vector); no `types.toml`, `deviations.md`, `deferred.toml`, `lib_rs.txt` (no adapter was created; the helper `subsystems_camera_dynamic_world` already has its line) or `cargo_deps.txt`.
+
+### Findings (unit `k0d_b`)
+
+- **[D]** `func_801125F4` is K&R without a parameter; the caller's player passes through `$a0` (see the DECOMP_NOTES row).
+- **[D]** `func_800F51F0` passes its second and third arguments through to `func_80093504` (the point and the result); 4c's table lists the player only.
+- **[A]** `OcclusionProbes::unregister` panics for a list that was never created; the release calls it for handles the setup registered, so only a camera whose probes were registered and released twice would reach it (the second release finds the handles cleared, so it calls nothing). Not seen by the oracle (the lower crate is a stub there).
+- **[Q]** The plans' `ClockWorld`, `RngWorld`, `MarkerAccess` and `RenderEffectsWorld` bounds on K1a/K1b functions need `EngineWorld`, `ActorWorld` and `ScreenEffectWorld` instead; the plan texts are not corrected here (the coordinator's plan check).
+- **[Q]** The accessor for the player's camera-control blocks (above).
+
+### Runs and checks (unit `k0d_b`)
+
+Oracle runs until green: 1 per adapter (collision, views, dynamic, components), after the declarations compiled: the first `cargo check` of the declarations showed the test worlds that implement `PlayerWorld`, `ViewWorld` or `GfxWorld` without the macros (3 in the crate, 17 in the runner: one explicit body each). The mutation job's ticket, counts and survivors are in the final answer (this report is part of the hashed tree and is written before the last submit).
