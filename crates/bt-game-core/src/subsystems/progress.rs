@@ -1639,6 +1639,17 @@ mod tests {
     }
 
     impl FrameworkWorld for LogWorld {
+        fn target_points(&mut self, _: ActorIndex) -> Vec<Vec3> {
+            unreachable!()
+        }
+        fn dispatch_contact(
+            &mut self,
+            _: MarkerId,
+            _: Option<MarkerId>,
+            _: crate::actors::framework::handlers::ContactSlot,
+        ) {
+            unreachable!()
+        }
         fn other_vertices_for(
             &mut self,
             _: ActorIndex,

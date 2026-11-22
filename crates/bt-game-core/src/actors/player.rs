@@ -51,6 +51,20 @@ impl PlayerSlot {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct AbilityId(pub i32);
 
+/// The cylinder others push a player out of (`func_800A3148`'s three results;
+/// T33 of 4c's interface plan, O6: returned). **Provisional declaration of wave
+/// 4b's step `rest_collision_volumes`** (D-4b-5: `PlayerWorld::extent` needs
+/// it; the owner is 4c's group 2, which may complete it).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct PlayerExtent {
+    /// The cylinder's radius.
+    pub radius: f32,
+    /// The height of the cylinder's centre above the player's position.
+    pub centre_y: f32,
+    /// The cylinder's height.
+    pub height: f32,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

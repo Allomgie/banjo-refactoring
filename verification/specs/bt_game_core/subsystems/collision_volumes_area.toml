@@ -1,0 +1,398 @@
+# Harness specification for bt_game_core::subsystems::collision::area
+# (docs/VERIFICATION.md §4): the radius hits of core2/1EE27C0.c (plan
+# g2/collision_volumes.md F16 to F20, decomp dd255b2): func_801098D0 (whether a
+# marker lies within a radius of a point), func_801099D0 and its wrapper
+# func_80109BEC (every marker in the cubes around a point within the radius gets
+# a contact), func_80109C20, func_80109C4C (with the attacker's kind replaced
+# for the query) and func_80109CC4 (the markers of another kind than the
+# attacker's). The cone and target-point queries of the same TU are in
+# collision_volumes_target.toml.
+#
+# Callee boundary (R-7.4). The functions of the TU run for real (callees =
+# "tu"); `allow` adds what lies outside it and runs for real on both sides: the
+# actor of a marker (func_80106790 over the actor vector D_80136EE0), the props
+# of a cube's range (func_800E9E88, func_800E9EB4 over the pool D_80132DB4), the
+# querier's reader (func_800CB854 over D_8012AE70) and the vector helpers. The
+# other modules' functions are stubs, logged with their arguments (pointers as
+# references into the case): the cubes around a point (func_800BE444: a list of
+# the case's cubes, ended by NULL), the marker's bounds (func_800EC75C: the radius
+# and the centre), the marker's handler table (func_800EC3C4: an object per
+# marker), the hit table's match (_glhittableDll_entrypoint_1) and the contact
+# (func_800EB210). The hooks are callbacks (I19): the marker's getter of its
+# custom hit table (marker.get_info, which hands out the table), its hit test
+# (info.hit_test), the handler's test before a hit (handlers.can_hit) and the
+# caller's filter (filter), the last of which the oracle test writes into the
+# `filter` input.
+#
+# The scene (built by the oracle test): up to four actors in the vector, up to
+# five markers (the objects of the case: the props' markers and the attacker) with
+# the kinds 0 to 3, props in the pool (the elements 1 to 10) and up to three cubes
+# with their ranges; the actors' flag words are drawn so that some are marked for
+# deletion, ignore the querier's source or are not targetable.
+#
+# Special values. The querier's mode is 0, a player's (1) or an actor's (3 to 7),
+# so the mask has no bit, bit 0 or one of bits 2 to 6; the radii include 0 and the
+# sum of the bounds radius and the distance (equality misses).
+#
+# Verification kind: snapshot (R-6.5): the functions read the actors, markers, props
+# and the querier and write marker words; confirmed.
+
+module = "bt_game_core::subsystems::collision::area"
+tu = "core2/1EE27C0.c"
+verification = "snapshot"
+callees = "tu"
+cases = 600
+
+# ---- layouts ----
+
+# A marker (0x30 bytes): the hooks and words the area queries read. The
+# getter of the custom hit table (+0x0C) is a callback or NULL; the id (+0x14,
+# the model asset), the flags (+0x18: bit 0 is "belongs to an actor", bits 4 to
+# 1 the part struck), the actor's index (+0x1A, bits 15 to 5; bits 4 to 1 the
+# part a custom hit is asked for) and the packed words (+0x24: the kind in its
+# top ten bits; +0x28: bit 9 is the collidable bit); the oracle test draws the
+# kinds from a small set and the actor's index below the vector's count.
+[[layout]]
+name = "Marker"
+size = 0x30
+fields = [
+  { offset = 0xC, type = "callback", name = "get_info", callee = "marker.get_info", nullable = true },
+  { offset = 0x14, type = "u16", name = "id", special = [0, 1, 0xFFFF] },
+  { offset = 0x18, type = "u16", name = "flags", special = [0, 1, 0xFFFF] },
+  { offset = 0x1A, type = "u16", name = "actor_slot" },
+  { offset = 0x24, type = "u32", name = "kind_word", special = [0, 0x400000, 0x800000, 0x40000000, 0xFFC00000] },
+  { offset = 0x28, type = "u32", name = "packed", special = [0, 0x200, 0xFFFFFFFF] },
+]
+
+# What a marker's getter hands out: the table of custom hits, of which the
+# area queries read the hit test (+0x0C).
+[[layout]]
+name = "Info"
+size = 0x10
+fields = [
+  { offset = 0xC, type = "callback", name = "hit_test", callee = "info.hit_test", nullable = true },
+]
+
+# What the marker's handler getter (func_800EC3C4) hands out: the table of
+# five hooks, of which the area queries read the one asked before a hit (+0x10).
+[[layout]]
+name = "Handlers"
+size = 0x14
+fields = [
+  { offset = 0x10, type = "callback", name = "can_hit", callee = "handlers.can_hit", nullable = true },
+]
+
+# The target points of an actor (message 0xA2's reply): three points.
+[[layout]]
+name = "Points"
+size = 0x24
+fields = [
+  { offset = 0x0, type = "f32[9]", name = "points", range = [-50.0, 50.0], special = [0.0] },
+]
+
+# A vector of three floats.
+[[layout]]
+name = "Vec3F"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "f32[3]", name = "components", range = [-50.0, 50.0], special = [0.0] },
+]
+
+# The origin.
+[[layout]]
+name = "Origin"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "f32[3]", name = "components", range = [0.0, 0.0] },
+]
+
+# A cube: its prop range in the last two halfwords (the first element and the count).
+[[layout]]
+name = "Cube"
+size = 0x8
+fields = [
+  { offset = 0x4, type = "i16", name = "prop_start" },
+  { offset = 0x6, type = "i16", name = "prop_count" },
+]
+
+# What func_800BE444 hands out: the cubes, ended by NULL.
+[[layout]]
+name = "CubeList"
+size = 0x10
+fields = [
+  { offset = 0x0, type = "ptr", name = "cube_0" },
+  { offset = 0x4, type = "ptr", name = "cube_1" },
+  { offset = 0x8, type = "ptr", name = "cube_2" },
+  { offset = 0xC, type = "ptr", name = "cube_3" },
+]
+
+# D_80136EE0: the pointer to the actor vector (core2/vector.c).
+[[layout]]
+name = "ActorArray"
+size = 0x4
+fields = [
+  { offset = 0x0, type = "ptr", name = "vector" },
+]
+
+# The vector with room for 4 actors; the fields of an actor the area queries read or write.
+[[layout]]
+name = "ActorVector"
+size = 0x290
+fields = [
+  { offset = 0x0, type = "u32", name = "element_size", range = [156.0, 156.0] },
+  { offset = 0x4, type = "ptr", name = "begin" },
+  { offset = 0x8, type = "ptr", name = "end" },
+  { offset = 0xC, type = "ptr", name = "mem_end" },
+  { offset = 0x74, type = "u32", name = "lifecycle_0" },
+  { offset = 0x80, type = "u32", name = "territory_0" },
+  { offset = 0xA4, type = "u32", name = "components_0" },
+  { offset = 0x110, type = "u32", name = "lifecycle_1" },
+  { offset = 0x11C, type = "u32", name = "territory_1" },
+  { offset = 0x140, type = "u32", name = "components_1" },
+  { offset = 0x1AC, type = "u32", name = "lifecycle_2" },
+  { offset = 0x1B8, type = "u32", name = "territory_2" },
+  { offset = 0x1DC, type = "u32", name = "components_2" },
+  { offset = 0x248, type = "u32", name = "lifecycle_3" },
+  { offset = 0x254, type = "u32", name = "territory_3" },
+  { offset = 0x278, type = "u32", name = "components_3" },
+]
+
+# D_80132DB4: the pointer to the pool of cube props (run pool of 12-byte
+# elements behind a header of 4 bytes: the element size and the capacity).
+[[layout]]
+name = "PoolRef"
+size = 0x4
+fields = [
+  { offset = 0x0, type = "ptr", name = "pool", points_to = "PropPool" },
+]
+
+[[layout]]
+name = "PropPool"
+size = 136
+fields = [
+  { offset = 0x0, type = "i16", name = "element_size", range = [12.0, 12.0] },
+  { offset = 0x2, type = "i16", name = "capacity", range = [11.0, 11.0] },
+  { offset = 0x10, type = "ptr", name = "marker_1" },
+  { offset = 0x18, type = "u32", name = "flags_1", special = [0x11, 0x10, 0x01, 0x1F, 0] },
+  { offset = 0x1C, type = "ptr", name = "marker_2" },
+  { offset = 0x24, type = "u32", name = "flags_2", special = [0x11, 0x10, 0x01, 0x1F, 0] },
+  { offset = 0x28, type = "ptr", name = "marker_3" },
+  { offset = 0x30, type = "u32", name = "flags_3", special = [0x11, 0x10, 0x01, 0x1F, 0] },
+  { offset = 0x34, type = "ptr", name = "marker_4" },
+  { offset = 0x3C, type = "u32", name = "flags_4", special = [0x11, 0x10, 0x01, 0x1F, 0] },
+  { offset = 0x40, type = "ptr", name = "marker_5" },
+  { offset = 0x48, type = "u32", name = "flags_5", special = [0x11, 0x10, 0x01, 0x1F, 0] },
+  { offset = 0x4C, type = "ptr", name = "marker_6" },
+  { offset = 0x54, type = "u32", name = "flags_6", special = [0x11, 0x10, 0x01, 0x1F, 0] },
+  { offset = 0x58, type = "ptr", name = "marker_7" },
+  { offset = 0x60, type = "u32", name = "flags_7", special = [0x11, 0x10, 0x01, 0x1F, 0] },
+  { offset = 0x64, type = "ptr", name = "marker_8" },
+  { offset = 0x6C, type = "u32", name = "flags_8", special = [0x11, 0x10, 0x01, 0x1F, 0] },
+  { offset = 0x70, type = "ptr", name = "marker_9" },
+  { offset = 0x78, type = "u32", name = "flags_9", special = [0x11, 0x10, 0x01, 0x1F, 0] },
+  { offset = 0x7C, type = "ptr", name = "marker_10" },
+  { offset = 0x84, type = "u32", name = "flags_10", special = [0x11, 0x10, 0x01, 0x1F, 0] },
+]
+
+# D_8012AE70: the querier (the mode and the asker word).
+[[layout]]
+name = "Querier"
+size = 0x8
+fields = [
+  { offset = 0x0, type = "i16", name = "mode" },
+  { offset = 0x4, type = "u32", name = "asker" },
+]
+
+[[state]]
+name = "actor_array"
+global = "D_80136EE0"
+layout = "ActorArray"
+
+[[state]]
+name = "props"
+global = "D_80132DB4"
+layout = "PoolRef"
+
+[[state]]
+name = "querier"
+global = "D_8012AE70"
+layout = "Querier"
+
+# Whether the marker lies within the radius: its custom hit test (the answer
+# is stored as the part struck) or its bounds. random hit-test answers (any word: the part struck is its low four bits).
+[[function]]
+original = "func_801098D0"
+rust = "marker_within"
+returns = "i32"
+inputs = [
+  { name = "pos", type = "Vec3F*" },
+  { name = "radius", type = "f32", range = [0.0, 40.0], special = [0.0, 1.0, 5.0] },
+  { name = "marker", type = "ptr" },
+]
+allow = ["func_800EEFD4", "func_800EF3DC"]
+stubs = [
+  { callee = "marker.get_info", callback = true, args = [], returns = "ptr", object = "Info*" },
+  { callee = "info.hit_test", callback = true, args = ["ptr", "f32[3]", "f32", { out = "f32[3]", range = [-50.0, 50.0] }, "u32"], returns = "i32", value = "random" },
+  { callee = "func_800EC75C", args = ["ptr", { out = "f32[3]", range = [-30.0, 30.0] }], returns = "f32", value = 8.0 },
+]
+
+# Whether the marker lies within the radius: its custom hit test (the answer
+# is stored as the part struck) or its bounds. hit-test answers 0 and 1.
+[[function]]
+original = "func_801098D0"
+rust = "marker_within"
+returns = "i32"
+inputs = [
+  { name = "pos", type = "Vec3F*" },
+  { name = "radius", type = "f32", range = [0.0, 40.0], special = [0.0, 1.0, 5.0] },
+  { name = "marker", type = "ptr" },
+]
+allow = ["func_800EEFD4", "func_800EF3DC"]
+stubs = [
+  { callee = "marker.get_info", callback = true, args = [], returns = "ptr", object = "Info*" },
+  { callee = "info.hit_test", callback = true, args = ["ptr", "f32[3]", "f32", { out = "f32[3]", range = [-50.0, 50.0] }, "u32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800EC75C", args = ["ptr", { out = "f32[3]", range = [-30.0, 30.0] }], returns = "f32", value = 8.0 },
+]
+
+# The bounds' boundary: the marker's centre at (3, 4, 0) from the point at the
+# origin, its bounds radius 3 and the query radius 2: the squared distance 25
+# equals the reach squared 25 (a miss); the radius 3 hits.
+[[function]]
+original = "func_801098D0"
+rust = "marker_within"
+returns = "i32"
+inputs = [
+  { name = "pos", type = "Origin*" },
+  { name = "radius", type = "f32", range = [2.0, 2.0], special = [2.0, 3.0, 1.0, 0.0] },
+  { name = "marker", type = "ptr" },
+]
+allow = ["func_800EEFD4", "func_800EF3DC"]
+stubs = [
+  { callee = "marker.get_info", callback = true, args = [], returns = "ptr", object = "Info*" },
+  { callee = "info.hit_test", callback = true, args = ["ptr", "f32[3]", "f32", { out = "f32[3]", range = [-50.0, 50.0] }, "u32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800EC75C", args = ["ptr", { out = "f32[3]", value = [3.0, 4.0, 0.0] }], returns = "f32", value = 3.0 },
+]
+
+# Every marker of the cubes around the point within the radius that the
+# filter and its handlers accept gets the contact.
+[[function]]
+original = "func_801099D0"
+rust = "hit_markers_in_radius"
+returns = "i32"
+inputs = [
+  { name = "pos", type = "Vec3F*" },
+  { name = "radius", type = "f32", range = [0.0, 40.0], special = [0.0, 1.0, 5.0] },
+  { name = "hit_type", type = "i32", range = [0.0, 2.0], special = [0, 1, 2, 3, -1] },
+  { name = "filter", type = "u32", range = [0.0, 0.0] },
+  { name = "filter_arg", type = "u32" },
+  { name = "attacker", type = "ptr" },
+]
+allow = ["func_80106790", "vector_at", "vector_size", "func_801067C4", "func_8010682C", "func_800E9E88", "func_800E9EB4", "func_800CB854", "func_800B42A0", "func_800B39D0", "func_800EEFD4", "func_800EF3DC", "func_801098D0"]
+stubs = [
+  { callee = "marker.get_info", callback = true, args = [], returns = "ptr", object = "Info*" },
+  { callee = "info.hit_test", callback = true, args = ["ptr", "f32[3]", "f32", { out = "f32[3]", range = [-50.0, 50.0] }, "u32"], returns = "i32", value = "random" },
+  { callee = "func_800EC75C", args = ["ptr", { out = "f32[3]", range = [-30.0, 30.0] }], returns = "f32", value = 8.0 },
+  { callee = "func_800BE444", args = ["f32[3]"], returns = "ptr" },
+  { callee = "func_800EC3C4", args = ["ptr"], returns = "ptr", object = "Handlers*" },
+  { callee = "handlers.can_hit", callback = true, args = ["ptr", "ptr"], returns = "i32", value = "random_bool" },
+  { callee = "filter", callback = true, args = ["ptr", "u32"], returns = "i32", value = "random_bool" },
+  { callee = "_glhittableDll_entrypoint_1", args = ["ptr", "ptr"], returns = "i32", value = "random_bool" },
+  { callee = "func_800EB210", args = ["ptr", "ptr", "i32"] },
+]
+
+# The wrapper of the same query that drops its answer.
+[[function]]
+original = "func_80109BEC"
+rust = "hit_markers_in_radius"
+inputs = [
+  { name = "pos", type = "Vec3F*" },
+  { name = "radius", type = "f32", range = [0.0, 40.0], special = [0.0, 1.0, 5.0] },
+  { name = "hit_type", type = "i32", range = [0.0, 2.0], special = [0, 1, 2, 3, -1] },
+  { name = "filter", type = "u32", range = [0.0, 0.0] },
+  { name = "filter_arg", type = "u32" },
+  { name = "attacker", type = "ptr" },
+]
+allow = ["func_80106790", "vector_at", "vector_size", "func_801067C4", "func_8010682C", "func_800E9E88", "func_800E9EB4", "func_800CB854", "func_800B42A0", "func_800B39D0", "func_800EEFD4", "func_800EF3DC", "func_801098D0"]
+stubs = [
+  { callee = "marker.get_info", callback = true, args = [], returns = "ptr", object = "Info*" },
+  { callee = "info.hit_test", callback = true, args = ["ptr", "f32[3]", "f32", { out = "f32[3]", range = [-50.0, 50.0] }, "u32"], returns = "i32", value = "random" },
+  { callee = "func_800EC75C", args = ["ptr", { out = "f32[3]", range = [-30.0, 30.0] }], returns = "f32", value = 8.0 },
+  { callee = "func_800BE444", args = ["f32[3]"], returns = "ptr" },
+  { callee = "func_800EC3C4", args = ["ptr"], returns = "ptr", object = "Handlers*" },
+  { callee = "handlers.can_hit", callback = true, args = ["ptr", "ptr"], returns = "i32", value = "random_bool" },
+  { callee = "filter", callback = true, args = ["ptr", "u32"], returns = "i32", value = "random_bool" },
+  { callee = "_glhittableDll_entrypoint_1", args = ["ptr", "ptr"], returns = "i32", value = "random_bool" },
+  { callee = "func_800EB210", args = ["ptr", "ptr", "i32"] },
+]
+
+# The query without a filter word and without an attacker (no caller in the game).
+[[function]]
+original = "func_80109C20"
+rust = "hit_markers_in_radius_unaimed"
+inputs = [
+  { name = "pos", type = "Vec3F*" },
+  { name = "radius", type = "f32", range = [0.0, 40.0], special = [0.0, 1.0, 5.0] },
+  { name = "hit_type", type = "i32", range = [0.0, 2.0], special = [0, 1, 2, 3, -1] },
+  { name = "filter", type = "u32", range = [0.0, 0.0] },
+]
+allow = ["func_80106790", "vector_at", "vector_size", "func_801067C4", "func_8010682C", "func_800E9E88", "func_800E9EB4", "func_800CB854", "func_800B42A0", "func_800B39D0", "func_800EEFD4", "func_800EF3DC", "func_801098D0"]
+stubs = [
+  { callee = "marker.get_info", callback = true, args = [], returns = "ptr", object = "Info*" },
+  { callee = "info.hit_test", callback = true, args = ["ptr", "f32[3]", "f32", { out = "f32[3]", range = [-50.0, 50.0] }, "u32"], returns = "i32", value = "random" },
+  { callee = "func_800EC75C", args = ["ptr", { out = "f32[3]", range = [-30.0, 30.0] }], returns = "f32", value = 8.0 },
+  { callee = "func_800BE444", args = ["f32[3]"], returns = "ptr" },
+  { callee = "func_800EC3C4", args = ["ptr"], returns = "ptr", object = "Handlers*" },
+  { callee = "handlers.can_hit", callback = true, args = ["ptr", "ptr"], returns = "i32", value = "random_bool" },
+  { callee = "filter", callback = true, args = ["ptr", "u32"], returns = "i32", value = "random_bool" },
+  { callee = "_glhittableDll_entrypoint_1", args = ["ptr", "ptr"], returns = "i32", value = "random_bool" },
+  { callee = "func_800EB210", args = ["ptr", "ptr", "i32"] },
+]
+
+# The query with the attacker's kind replaced for its duration (the kind is a ten-bit field).
+[[function]]
+original = "func_80109C4C"
+rust = "hit_markers_in_radius_as"
+inputs = [
+  { name = "pos", type = "Vec3F*" },
+  { name = "radius", type = "f32", range = [0.0, 40.0], special = [0.0, 1.0, 5.0] },
+  { name = "hit_type", type = "i32", range = [0.0, 2.0], special = [0, 1, 2, 3, -1] },
+  { name = "filter", type = "u32", range = [0.0, 0.0] },
+  { name = "filter_arg", type = "u32" },
+  { name = "attacker", type = "ptr" },
+  { name = "kind", type = "i32", range = [0.0, 3.0], special = [0, 1, 2, 3, 1023, 1024, 0x7FFFFFFF, -1, 65535, 65536] },
+]
+allow = ["func_80106790", "vector_at", "vector_size", "func_801067C4", "func_8010682C", "func_800E9E88", "func_800E9EB4", "func_800CB854", "func_800B42A0", "func_800B39D0", "func_800EEFD4", "func_800EF3DC", "func_801098D0"]
+stubs = [
+  { callee = "marker.get_info", callback = true, args = [], returns = "ptr", object = "Info*" },
+  { callee = "info.hit_test", callback = true, args = ["ptr", "f32[3]", "f32", { out = "f32[3]", range = [-50.0, 50.0] }, "u32"], returns = "i32", value = "random" },
+  { callee = "func_800EC75C", args = ["ptr", { out = "f32[3]", range = [-30.0, 30.0] }], returns = "f32", value = 8.0 },
+  { callee = "func_800BE444", args = ["f32[3]"], returns = "ptr" },
+  { callee = "func_800EC3C4", args = ["ptr"], returns = "ptr", object = "Handlers*" },
+  { callee = "handlers.can_hit", callback = true, args = ["ptr", "ptr"], returns = "i32", value = "random_bool" },
+  { callee = "filter", callback = true, args = ["ptr", "u32"], returns = "i32", value = "random_bool" },
+  { callee = "_glhittableDll_entrypoint_1", args = ["ptr", "ptr"], returns = "i32", value = "random_bool" },
+  { callee = "func_800EB210", args = ["ptr", "ptr", "i32"] },
+]
+
+# The markers of another kind than the attacker's; each actor hit gets its area-hit bit.
+[[function]]
+original = "func_80109CC4"
+rust = "area_hit_other_kinds"
+returns = "i32"
+inputs = [
+  { name = "pos", type = "Vec3F*" },
+  { name = "radius", type = "f32", range = [0.0, 40.0], special = [0.0, 1.0, 5.0] },
+  { name = "attacker", type = "ptr" },
+]
+allow = ["func_80106790", "vector_at", "vector_size", "func_801067C4", "func_8010682C", "func_800E9E88", "func_800E9EB4", "func_800CB854", "func_800B42A0", "func_800B39D0", "func_800EEFD4", "func_800EF3DC", "func_801098D0"]
+stubs = [
+  { callee = "marker.get_info", callback = true, args = [], returns = "ptr", object = "Info*" },
+  { callee = "info.hit_test", callback = true, args = ["ptr", "f32[3]", "f32", { out = "f32[3]", range = [-50.0, 50.0] }, "u32"], returns = "i32", value = "random" },
+  { callee = "func_800EC75C", args = ["ptr", { out = "f32[3]", range = [-30.0, 30.0] }], returns = "f32", value = 8.0 },
+  { callee = "func_800BE444", args = ["f32[3]"], returns = "ptr" },
+  { callee = "func_800EC3C4", args = ["ptr"], returns = "ptr", object = "Handlers*" },
+  { callee = "handlers.can_hit", callback = true, args = ["ptr", "ptr"], returns = "i32", value = "random_bool" },
+  { callee = "_glhittableDll_entrypoint_1", args = ["ptr", "ptr"], returns = "i32", value = "random_bool" },
+  { callee = "func_800EB210", args = ["ptr", "ptr", "i32"] },
+]
+

@@ -690,6 +690,13 @@ macro_rules! unreached_model_extras {
                 $who
             ))
         }
+        #[allow(unused_variables)]
+        fn hit_volumes(
+            &self,
+            model: crate::actors::framework::world::AssetRef,
+        ) -> crate::subsystems::collision::hit_volumes::ModelHitVolumes {
+            unreachable!(concat!("ModelWorld::hit_volumes is not called by ", $who))
+        }
     };
 }
 
@@ -1391,11 +1398,67 @@ macro_rules! unreached_player_health {
     };
 }
 
+/// The `PlayerWorld` methods that wave 4b's step `rest_collision_volumes` added
+/// (D-4b-5: the push-outs and the line of sight).
+macro_rules! unreached_player_volumes {
+    ($who:literal) => {
+        #[allow(unused_variables)]
+        fn extent_box(
+            &mut self,
+            slot: crate::actors::player::PlayerSlot,
+        ) -> (bt_core::math::vec3::Vec3, bt_core::math::vec3::Vec3) {
+            unreachable!(concat!("PlayerWorld::extent_box is not called by ", $who))
+        }
+        #[allow(unused_variables)]
+        fn next_position(
+            &mut self,
+            slot: crate::actors::player::PlayerSlot,
+        ) -> bt_core::math::vec3::Vec3 {
+            unreachable!(concat!(
+                "PlayerWorld::next_position is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn extent(
+            &mut self,
+            slot: crate::actors::player::PlayerSlot,
+        ) -> crate::actors::player::PlayerExtent {
+            unreachable!(concat!("PlayerWorld::extent is not called by ", $who))
+        }
+        #[allow(unused_variables)]
+        fn sphere_extent(&mut self, slot: crate::actors::player::PlayerSlot) -> (f32, f32) {
+            unreachable!(concat!(
+                "PlayerWorld::sphere_extent is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn state_lacks_trait_200000(&mut self, slot: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!(concat!(
+                "PlayerWorld::state_lacks_trait_200000 is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn first_hit_sphere(
+            &mut self,
+            slot: crate::actors::player::PlayerSlot,
+        ) -> (bt_core::math::vec3::Vec3, f32) {
+            unreachable!(concat!(
+                "PlayerWorld::first_hit_sphere is not called by ",
+                $who
+            ))
+        }
+    };
+}
+
 macro_rules! unreached_player_world {
     ($who:literal) => {
         unreached_player_rest!($who);
         unreached_taxi_pack!($who);
         unreached_player_health!($who);
+        unreached_player_volumes!($who);
     };
 }
 
@@ -1797,6 +1860,16 @@ macro_rules! unreached_model_render_world {
             ) -> bt_core::math::matrix::Mat4 {
                 unreachable!(concat!(
                     "ModelRenderWorld::bone_matrix is not called by ",
+                    $who
+                ))
+            }
+            #[allow(unused_variables)]
+            fn bone_matrix_list(
+                &self,
+                matrices: crate::actors::framework::components::BoneMatricesId,
+            ) -> bt_render::model::bone_matrices::BoneMatrixList {
+                unreachable!(concat!(
+                    "ModelRenderWorld::bone_matrix_list is not called by ",
                     $who
                 ))
             }

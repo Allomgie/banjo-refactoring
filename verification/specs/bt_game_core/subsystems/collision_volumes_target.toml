@@ -1,0 +1,423 @@
+# Harness specification for bt_game_core::subsystems::collision::area, the
+# target queries of core2/1EE27C0.c (plan g2/collision_volumes.md F22 to F24):
+# func_8010A01C (the marker of a kind with a target point nearest the origin
+# inside a cone), func_8010A2FC (the target point of an actor nearest a point) and
+# func_8010A6B0 (the player's line of sight to an actor). The radius hits of the
+# same TU are in collision_volumes_area.toml, whose scene, layouts and callee
+# boundary these entries share.
+#
+# The target points of an actor are the reply to the message 0xA2:
+# func_8010108C sends it (the stub's value is the count of points: fixed per
+# entry, -1, 0, 1 or 3, because a drawn count would loop for billions of points)
+# and func_80101080 hands out the list (an object of three points, read when the
+# count is positive). func_80103DFC is the model centre of an actor, func_800EC75C
+# the centre of a marker's bounds.
+#
+# The cone's length is positive in the game (a projectile's search reach): a length
+# of 0 with a radius of 0 divides 0 by 0, which stops the console.
+#
+# func_8010A01C: the cubes around the origin (func_800BE444, K&R: the origin is in
+# the argument register), the cone's axis and cosine (func_800F0C68, func_800F0BD0,
+# real).
+#
+# func_8010A6B0: the player's state test (func_800F4B4C), its first hit sphere
+# (func_800F57F0) and the segment query (func_800C6A7C, real over the provider
+# registry D_8012AA40; its map and cube props providers are stubs).
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+
+module = "bt_game_core::subsystems::collision::area"
+tu = "core2/1EE27C0.c"
+verification = "snapshot"
+callees = "tu"
+cases = 600
+
+# ---- layouts ----
+
+# A marker (0x30 bytes): the hooks and words the area queries read. The
+# getter of the custom hit table (+0x0C) is a callback or NULL; the id (+0x14,
+# the model asset), the flags (+0x18: bit 0 is "belongs to an actor", bits 4 to
+# 1 the part struck), the actor's index (+0x1A, bits 15 to 5; bits 4 to 1 the
+# part a custom hit is asked for) and the packed words (+0x24: the kind in its
+# top ten bits; +0x28: bit 9 is the collidable bit); the oracle test draws the
+# kinds from a small set and the actor's index below the vector's count.
+[[layout]]
+name = "Marker"
+size = 0x30
+fields = [
+  { offset = 0x14, type = "u16", name = "id", special = [0, 1, 0xFFFF] },
+  { offset = 0x18, type = "u16", name = "flags", special = [0, 1, 0xFFFF] },
+  { offset = 0x1A, type = "u16", name = "actor_slot" },
+  { offset = 0x24, type = "u32", name = "kind_word", special = [0, 0x400000, 0x800000, 0x40000000, 0xFFC00000] },
+  { offset = 0x28, type = "u32", name = "packed", special = [0, 0x200, 0xFFFFFFFF] },
+]
+
+
+# The target points of an actor (message 0xA2's reply): three points.
+[[layout]]
+name = "Points"
+size = 0x24
+fields = [
+  { offset = 0x0, type = "f32[9]", name = "points", range = [-50.0, 50.0], special = [0.0] },
+]
+
+# A vector of three floats.
+[[layout]]
+name = "Vec3F"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "f32[3]", name = "components", range = [-50.0, 50.0], special = [0.0] },
+]
+
+# The origin.
+[[layout]]
+name = "Origin"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "f32[3]", name = "components", range = [0.0, 0.0] },
+]
+
+# A cube: its prop range in the last two halfwords (the first element and the count).
+[[layout]]
+name = "Cube"
+size = 0x8
+fields = [
+  { offset = 0x4, type = "i16", name = "prop_start" },
+  { offset = 0x6, type = "i16", name = "prop_count" },
+]
+
+# What func_800BE444 hands out: the cubes, ended by NULL.
+[[layout]]
+name = "CubeList"
+size = 0x10
+fields = [
+  { offset = 0x0, type = "ptr", name = "cube_0" },
+  { offset = 0x4, type = "ptr", name = "cube_1" },
+  { offset = 0x8, type = "ptr", name = "cube_2" },
+  { offset = 0xC, type = "ptr", name = "cube_3" },
+]
+
+# D_80136EE0: the pointer to the actor vector (core2/vector.c).
+[[layout]]
+name = "ActorArray"
+size = 0x4
+fields = [
+  { offset = 0x0, type = "ptr", name = "vector" },
+]
+
+# The vector with room for 4 actors; the fields of an actor the area queries read or write.
+[[layout]]
+name = "ActorVector"
+size = 0x290
+fields = [
+  { offset = 0x0, type = "u32", name = "element_size", range = [156.0, 156.0] },
+  { offset = 0x4, type = "ptr", name = "begin" },
+  { offset = 0x8, type = "ptr", name = "end" },
+  { offset = 0xC, type = "ptr", name = "mem_end" },
+  { offset = 0x74, type = "u32", name = "lifecycle_0" },
+  { offset = 0x80, type = "u32", name = "territory_0" },
+  { offset = 0xA4, type = "u32", name = "components_0" },
+  { offset = 0x110, type = "u32", name = "lifecycle_1" },
+  { offset = 0x11C, type = "u32", name = "territory_1" },
+  { offset = 0x140, type = "u32", name = "components_1" },
+  { offset = 0x1AC, type = "u32", name = "lifecycle_2" },
+  { offset = 0x1B8, type = "u32", name = "territory_2" },
+  { offset = 0x1DC, type = "u32", name = "components_2" },
+  { offset = 0x248, type = "u32", name = "lifecycle_3" },
+  { offset = 0x254, type = "u32", name = "territory_3" },
+  { offset = 0x278, type = "u32", name = "components_3" },
+]
+
+# D_80132DB4: the pointer to the pool of cube props (run pool of 12-byte
+# elements behind a header of 4 bytes: the element size and the capacity).
+[[layout]]
+name = "PoolRef"
+size = 0x4
+fields = [
+  { offset = 0x0, type = "ptr", name = "pool", points_to = "PropPool" },
+]
+
+[[layout]]
+name = "PropPool"
+size = 136
+fields = [
+  { offset = 0x0, type = "i16", name = "element_size", range = [12.0, 12.0] },
+  { offset = 0x2, type = "i16", name = "capacity", range = [11.0, 11.0] },
+  { offset = 0x10, type = "ptr", name = "marker_1" },
+  { offset = 0x18, type = "u32", name = "flags_1", special = [0x11, 0x10, 0x01, 0x1F, 0] },
+  { offset = 0x1C, type = "ptr", name = "marker_2" },
+  { offset = 0x24, type = "u32", name = "flags_2", special = [0x11, 0x10, 0x01, 0x1F, 0] },
+  { offset = 0x28, type = "ptr", name = "marker_3" },
+  { offset = 0x30, type = "u32", name = "flags_3", special = [0x11, 0x10, 0x01, 0x1F, 0] },
+  { offset = 0x34, type = "ptr", name = "marker_4" },
+  { offset = 0x3C, type = "u32", name = "flags_4", special = [0x11, 0x10, 0x01, 0x1F, 0] },
+  { offset = 0x40, type = "ptr", name = "marker_5" },
+  { offset = 0x48, type = "u32", name = "flags_5", special = [0x11, 0x10, 0x01, 0x1F, 0] },
+  { offset = 0x4C, type = "ptr", name = "marker_6" },
+  { offset = 0x54, type = "u32", name = "flags_6", special = [0x11, 0x10, 0x01, 0x1F, 0] },
+  { offset = 0x58, type = "ptr", name = "marker_7" },
+  { offset = 0x60, type = "u32", name = "flags_7", special = [0x11, 0x10, 0x01, 0x1F, 0] },
+  { offset = 0x64, type = "ptr", name = "marker_8" },
+  { offset = 0x6C, type = "u32", name = "flags_8", special = [0x11, 0x10, 0x01, 0x1F, 0] },
+  { offset = 0x70, type = "ptr", name = "marker_9" },
+  { offset = 0x78, type = "u32", name = "flags_9", special = [0x11, 0x10, 0x01, 0x1F, 0] },
+  { offset = 0x7C, type = "ptr", name = "marker_10" },
+  { offset = 0x84, type = "u32", name = "flags_10", special = [0x11, 0x10, 0x01, 0x1F, 0] },
+]
+
+# D_8012AE70: the querier (the mode and the asker word).
+[[layout]]
+name = "Querier"
+size = 0x8
+fields = [
+  { offset = 0x0, type = "i16", name = "mode" },
+  { offset = 0x4, type = "u32", name = "asker" },
+]
+
+[[state]]
+name = "actor_array"
+global = "D_80136EE0"
+layout = "ActorArray"
+
+[[state]]
+name = "props"
+global = "D_80132DB4"
+layout = "PoolRef"
+
+[[state]]
+name = "querier"
+global = "D_8012AE70"
+layout = "Querier"
+
+# D_8012AA40 and D_8012AAC4: the registry of providers and the last hit's owner.
+[[layout]]
+name = "Providers"
+size = 0x88
+fields = [
+  { offset = 0x0, type = "fn", name = "entry0_line_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x4, type = "fn", name = "entry0_sweep_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x8, type = "fn", name = "entry0_vertical_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0xC, type = "fn", name = "entry0_get_owner", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x10, type = "fn", name = "entry1_line_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x14, type = "fn", name = "entry1_sweep_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x18, type = "fn", name = "entry1_vertical_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x1C, type = "fn", name = "entry1_get_owner", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x20, type = "fn", name = "entry2_line_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x24, type = "fn", name = "entry2_sweep_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x28, type = "fn", name = "entry2_vertical_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x2C, type = "fn", name = "entry2_get_owner", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x30, type = "fn", name = "entry3_line_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x34, type = "fn", name = "entry3_sweep_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x38, type = "fn", name = "entry3_vertical_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x3C, type = "fn", name = "entry3_get_owner", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x40, type = "fn", name = "entry4_line_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x44, type = "fn", name = "entry4_sweep_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x48, type = "fn", name = "entry4_vertical_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x4C, type = "fn", name = "entry4_get_owner", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x50, type = "fn", name = "entry5_line_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x54, type = "fn", name = "entry5_sweep_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x58, type = "fn", name = "entry5_vertical_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x5C, type = "fn", name = "entry5_get_owner", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x60, type = "fn", name = "entry6_line_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x64, type = "fn", name = "entry6_sweep_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x68, type = "fn", name = "entry6_vertical_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x6C, type = "fn", name = "entry6_get_owner", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x70, type = "fn", name = "entry7_line_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x74, type = "fn", name = "entry7_sweep_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x78, type = "fn", name = "entry7_vertical_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x7C, type = "fn", name = "entry7_get_owner", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x80, type = "ptr", name = "end" },
+  { offset = 0x84, type = "ptr", name = "hit_owner", points_to = "Owner", nullable = true },
+]
+
+# A model a provider's owner getter hands out.
+[[layout]]
+name = "Owner"
+size = 4
+fields = [
+  { offset = 0x0, type = "u32", name = "id", range = "any" },
+]
+
+# A triangle a provider's test hands out (the pointer is the result).
+[[layout]]
+name = "Triangle"
+size = 12
+fields = [
+  { offset = 0x0, type = "u16[3]", name = "vertex", range = "any" },
+  { offset = 0x8, type = "u32", name = "flags", range = "any" },
+]
+
+# D_8012AA40: the registry of providers, with the last hit's owner at +0x84.
+[[state]]
+name = "providers"
+global = "D_8012AA40"
+layout = "Providers"
+
+# No actor takes the message: the model centre is the one target point.
+[[function]]
+original = "func_8010A01C"
+rust = "nearest_marker_in_cone"
+returns = "ptr"
+b10 = "a component of the direction just above the smallest normal float, or one of 1e-19 or less: the squared length of the axis underflows into the subnormal range; the console flushes it to zero and leaves the axis unnormalised, the host keeps it and normalises (B-10, docs/DEVIATIONS.md section 5). The caller (a homing projectile's search) passes the projectile's velocity, a few hundred units per second: unreachable (a velocity of 1e-19 would need hundreds of frames of damping, and the search runs only for a projectile in flight); findings report."
+inputs = [
+  { name = "origin", type = "Vec3F*" },
+  { name = "direction", type = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0, -1.0] },
+  { name = "length", type = "f32", range = [1.0, 40.0], special = [1.0, 10.0, 100.0] },
+  { name = "radius", type = "f32", range = [0.0, 400.0], special = [0.0, 10.0, 1000.0] },
+  { name = "kind", type = "i32", range = [-1.0, 3.0], special = [-1, 0, 1, 2, 3, 1023, -2] },
+]
+allow = ["func_80106790", "vector_at", "vector_size", "func_801067C4", "func_8010682C", "func_800E9E88", "func_800E9EB4", "func_800CB854", "func_800B42A0", "func_800B39D0", "sqrtf", "func_800EEFD4", "func_800F0C68", "func_800F0BD0", "func_800EEEA8", "func_800EEAA4", "func_800EEF94", "func_800EF2A0", "func_800EE7F8", "func_800EFB24"]
+stubs = [
+  { callee = "func_800BE444", args = ["f32[3]"], returns = "ptr" },
+  { callee = "func_8010108C", args = ["ptr", "i32", "i32"], returns = "i32", values = [-1] },
+  { callee = "func_80101080", args = [], returns = "ptr", object = "Points*" },
+  { callee = "func_80103DFC", args = ["ptr", { out = "f32[3]", range = [-30.0, 30.0] }] },
+]
+
+# The actors answer 0 points: the model centre.
+[[function]]
+original = "func_8010A01C"
+rust = "nearest_marker_in_cone"
+returns = "ptr"
+b10 = "a component of the direction just above the smallest normal float, or one of 1e-19 or less: the squared length of the axis underflows into the subnormal range; the console flushes it to zero and leaves the axis unnormalised, the host keeps it and normalises (B-10, docs/DEVIATIONS.md section 5). The caller (a homing projectile's search) passes the projectile's velocity, a few hundred units per second: unreachable (a velocity of 1e-19 would need hundreds of frames of damping, and the search runs only for a projectile in flight); findings report."
+inputs = [
+  { name = "origin", type = "Vec3F*" },
+  { name = "direction", type = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0, -1.0] },
+  { name = "length", type = "f32", range = [1.0, 40.0], special = [1.0, 10.0, 100.0] },
+  { name = "radius", type = "f32", range = [0.0, 400.0], special = [0.0, 10.0, 1000.0] },
+  { name = "kind", type = "i32", range = [-1.0, 3.0], special = [-1, 0, 1, 2, 3, 1023, -2] },
+]
+allow = ["func_80106790", "vector_at", "vector_size", "func_801067C4", "func_8010682C", "func_800E9E88", "func_800E9EB4", "func_800CB854", "func_800B42A0", "func_800B39D0", "sqrtf", "func_800EEFD4", "func_800F0C68", "func_800F0BD0", "func_800EEEA8", "func_800EEAA4", "func_800EEF94", "func_800EF2A0", "func_800EE7F8", "func_800EFB24"]
+stubs = [
+  { callee = "func_800BE444", args = ["f32[3]"], returns = "ptr" },
+  { callee = "func_8010108C", args = ["ptr", "i32", "i32"], returns = "i32", values = [0] },
+  { callee = "func_80101080", args = [], returns = "ptr", object = "Points*" },
+  { callee = "func_80103DFC", args = ["ptr", { out = "f32[3]", range = [-30.0, 30.0] }] },
+]
+
+# The actors offer two target points (of the object's three).
+[[function]]
+original = "func_8010A01C"
+rust = "nearest_marker_in_cone"
+returns = "ptr"
+b10 = "a component of the direction just above the smallest normal float, or one of 1e-19 or less: the squared length of the axis underflows into the subnormal range; the console flushes it to zero and leaves the axis unnormalised, the host keeps it and normalises (B-10, docs/DEVIATIONS.md section 5). The caller (a homing projectile's search) passes the projectile's velocity, a few hundred units per second: unreachable (a velocity of 1e-19 would need hundreds of frames of damping, and the search runs only for a projectile in flight); findings report."
+inputs = [
+  { name = "origin", type = "Vec3F*" },
+  { name = "direction", type = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0, -1.0] },
+  { name = "length", type = "f32", range = [1.0, 40.0], special = [1.0, 10.0, 100.0] },
+  { name = "radius", type = "f32", range = [0.0, 400.0], special = [0.0, 10.0, 1000.0] },
+  { name = "kind", type = "i32", range = [-1.0, 3.0], special = [-1, 0, 1, 2, 3, 1023, -2] },
+]
+allow = ["func_80106790", "vector_at", "vector_size", "func_801067C4", "func_8010682C", "func_800E9E88", "func_800E9EB4", "func_800CB854", "func_800B42A0", "func_800B39D0", "sqrtf", "func_800EEFD4", "func_800F0C68", "func_800F0BD0", "func_800EEEA8", "func_800EEAA4", "func_800EEF94", "func_800EF2A0", "func_800EE7F8", "func_800EFB24"]
+stubs = [
+  { callee = "func_800BE444", args = ["f32[3]"], returns = "ptr" },
+  { callee = "func_8010108C", args = ["ptr", "i32", "i32"], returns = "i32", values = [2] },
+  { callee = "func_80101080", args = [], returns = "ptr", object = "Points*" },
+  { callee = "func_80103DFC", args = ["ptr", { out = "f32[3]", range = [-30.0, 30.0] }] },
+]
+
+# The actors offer three target points.
+[[function]]
+original = "func_8010A01C"
+rust = "nearest_marker_in_cone"
+returns = "ptr"
+b10 = "a component of the direction just above the smallest normal float, or one of 1e-19 or less: the squared length of the axis underflows into the subnormal range; the console flushes it to zero and leaves the axis unnormalised, the host keeps it and normalises (B-10, docs/DEVIATIONS.md section 5). The caller (a homing projectile's search) passes the projectile's velocity, a few hundred units per second: unreachable (a velocity of 1e-19 would need hundreds of frames of damping, and the search runs only for a projectile in flight); findings report."
+inputs = [
+  { name = "origin", type = "Vec3F*" },
+  { name = "direction", type = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0, -1.0] },
+  { name = "length", type = "f32", range = [1.0, 40.0], special = [1.0, 10.0, 100.0] },
+  { name = "radius", type = "f32", range = [0.0, 400.0], special = [0.0, 10.0, 1000.0] },
+  { name = "kind", type = "i32", range = [-1.0, 3.0], special = [-1, 0, 1, 2, 3, 1023, -2] },
+]
+allow = ["func_80106790", "vector_at", "vector_size", "func_801067C4", "func_8010682C", "func_800E9E88", "func_800E9EB4", "func_800CB854", "func_800B42A0", "func_800B39D0", "sqrtf", "func_800EEFD4", "func_800F0C68", "func_800F0BD0", "func_800EEEA8", "func_800EEAA4", "func_800EEF94", "func_800EF2A0", "func_800EE7F8", "func_800EFB24"]
+stubs = [
+  { callee = "func_800BE444", args = ["f32[3]"], returns = "ptr" },
+  { callee = "func_8010108C", args = ["ptr", "i32", "i32"], returns = "i32", values = [3] },
+  { callee = "func_80101080", args = [], returns = "ptr", object = "Points*" },
+  { callee = "func_80103DFC", args = ["ptr", { out = "f32[3]", range = [-30.0, 30.0] }] },
+]
+
+# The nearest target point of an actor: no points (the actor takes no message): the centre of its marker's bounds.
+[[function]]
+original = "func_8010A2FC"
+rust = "nearest_target_point"
+inputs = [
+  { name = "actor", type = "ptr" },
+  { name = "out_pos", type = "Vec3F*" },
+  { name = "ref_pos", type = "f32[3]", range = [-50.0, 50.0], special = [0.0] },
+]
+allow = ["func_800EE7F8", "func_800EEB40"]
+stubs = [
+  { callee = "func_8010108C", args = ["ptr", "i32", "i32"], returns = "i32", values = [-1] },
+  { callee = "func_80101080", args = [], returns = "ptr", object = "Points*" },
+  { callee = "func_800EC75C", args = ["ptr", { out = "f32[3]", range = [-30.0, 30.0] }], returns = "f32", value = 4.0 },
+]
+
+# The actor answers 0 points.
+[[function]]
+original = "func_8010A2FC"
+rust = "nearest_target_point"
+inputs = [
+  { name = "actor", type = "ptr" },
+  { name = "out_pos", type = "Vec3F*" },
+  { name = "ref_pos", type = "f32[3]", range = [-50.0, 50.0], special = [0.0] },
+]
+allow = ["func_800EE7F8", "func_800EEB40"]
+stubs = [
+  { callee = "func_8010108C", args = ["ptr", "i32", "i32"], returns = "i32", values = [0] },
+  { callee = "func_80101080", args = [], returns = "ptr", object = "Points*" },
+  { callee = "func_800EC75C", args = ["ptr", { out = "f32[3]", range = [-30.0, 30.0] }], returns = "f32", value = 4.0 },
+]
+
+# One point: it is the answer when it is nearer than the limit.
+[[function]]
+original = "func_8010A2FC"
+rust = "nearest_target_point"
+inputs = [
+  { name = "actor", type = "ptr" },
+  { name = "out_pos", type = "Vec3F*" },
+  { name = "ref_pos", type = "f32[3]", range = [-50.0, 50.0], special = [0.0] },
+]
+allow = ["func_800EE7F8", "func_800EEB40"]
+stubs = [
+  { callee = "func_8010108C", args = ["ptr", "i32", "i32"], returns = "i32", values = [1] },
+  { callee = "func_80101080", args = [], returns = "ptr", object = "Points*" },
+  { callee = "func_800EC75C", args = ["ptr", { out = "f32[3]", range = [-30.0, 30.0] }], returns = "f32", value = 4.0 },
+]
+
+# Three points: the nearest wins; a tie keeps the first.
+[[function]]
+original = "func_8010A2FC"
+rust = "nearest_target_point"
+inputs = [
+  { name = "actor", type = "ptr" },
+  { name = "out_pos", type = "Vec3F*" },
+  { name = "ref_pos", type = "f32[3]", range = [-50.0, 50.0], special = [0.0] },
+]
+allow = ["func_800EE7F8", "func_800EEB40"]
+stubs = [
+  { callee = "func_8010108C", args = ["ptr", "i32", "i32"], returns = "i32", values = [3] },
+  { callee = "func_80101080", args = [], returns = "ptr", object = "Points*" },
+  { callee = "func_800EC75C", args = ["ptr", { out = "f32[3]", range = [-30.0, 30.0] }], returns = "f32", value = 4.0 },
+]
+
+# Whether the player sees the actor's centre: the state test, the first hit
+# sphere, the model centre and the segment query over the provider registry.
+[[function]]
+original = "func_8010A6B0"
+rust = "player_sees_actor"
+returns = "i32"
+inputs = [
+  { name = "actor", type = "ptr" },
+  { name = "player", type = "u32", range = [0.0, 7.0] },
+]
+allow = ["func_800C6A7C"]
+stubs = [
+  { callee = "func_800F4B4C", args = ["u32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F57F0", args = ["u32", { out = "f32[3]", range = [-50.0, 50.0] }], returns = "f32", value = 1.5 },
+  { callee = "func_80103DFC", args = ["ptr", { out = "f32[3]", range = [-50.0, 50.0] }] },
+  { callee = "func_800BEF00", args = ["f32[3]", "f32[3]", "ptr", "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800CD23C", args = ["f32[3]", "f32[3]", "ptr", "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800BEB4C", returns = "ptr", object = { type = "Owner*", nullable = true } },
+]
+

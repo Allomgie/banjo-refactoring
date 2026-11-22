@@ -1,0 +1,306 @@
+# Harness specification for bt_game_core::subsystems::collision::push_out
+# (docs/VERIFICATION.md §4): the four push-outs of the player out of a solid
+# volume in core2/1E78BF0.c (plan g2/collision_volumes.md F11 to F15, decomp
+# dd255b2): func_8009F440 (a box turned about a point), func_8009F678 (a box in
+# world axes), func_8009F860 (a cylinder) and func_8009FA20 (a sphere).
+#
+# Callee boundary (R-7.4). The player is another module's (R-reach: 4c's
+# PlayerWorld) and its five queries are stubs, logged with the player and the
+# vectors the original passes: func_800A30B4 (the corners of the player's box
+# relative to its position, two out vectors), func_800F4200 (the position of
+# the player's next move), func_800A3148 (the cylinder: radius, the height of its
+# centre and its height, three out numbers), func_800A3200 (the sphere: radius
+# and the height of its centre, two out numbers) and func_800F4648, which moves
+# the next move to a point (the vector is logged). The matrix stack, the
+# vector and scalar helpers, the frame time (func_800D8FF8) and the random
+# number (func_800DC0C0) run for real (allow); the sine table is ROM content
+# the oracle test installs into the port (port_tests::trig::install_tables).
+#
+# State. D_8007B4F0 and s_mtx_stack: the matrix stack as in bt_core/math/
+# matrix_stack.toml (the turned box resets it twice). D_8012C760: the frame's
+# delta time, in seconds (0 to 0.05). D_8012C7F0: the primary random seed (a
+# player exactly on the axis of a cylinder, or at the centre of a sphere,
+# draws two or three numbers).
+#
+# Domains (R-7.3). The player is a slot word (0 to 7). Positions and extents
+# are the world's units: a player's box corners within 15 units, its position
+# within 20, volumes within 30; the speed is a few units per second (0 to
+# 10). The second entry of each function fixes the stubs' vectors at small
+# integers and draws the volume from small integers, so that the boundaries
+# are met: touching a box's face (a miss), the distance exactly the sum of the
+# radii (a push), the distance 0 (a random direction).
+#
+# Verification kind: snapshot (R-6.5): the functions read the frame time, the
+# random seed and the stack and call the player's stubs; confirmed.
+
+module = "bt_game_core::subsystems::collision::push_out"
+tu = "core2/1E78BF0.c"
+verification = "snapshot"
+callees = "tu"
+cases = 600
+
+# D_8007B4F0: the stack of 31 matrices.
+[[state]]
+name = "stack"
+global = "D_8007B4F0"
+layout = "Matrix4F"
+count = 31
+
+# s_mtx_stack: the pointer to the top matrix.
+[[state]]
+name = "top"
+global = "s_mtx_stack"
+type = "u32"
+range = [2147988784.0, 2147988784.0]
+special = [2147988784, 2147988848, 2147988912, 2147988976, 2147989040, 2147989104, 2147989168, 2147989232, 2147989296, 2147989360, 2147989424, 2147989488, 2147989552, 2147989616, 2147989680, 2147989744, 2147989808, 2147989872, 2147989936, 2147990000, 2147990064, 2147990128, 2147990192, 2147990256, 2147990320, 2147990384, 2147990448, 2147990512, 2147990576]
+
+# D_8012C760: the time step in seconds.
+[[state]]
+name = "frame_delta"
+global = "D_8012C760"
+type = "f32"
+range = [0.0, 0.05]
+special = [0.0, 0.01, 0.016666668, 0.033333335, 0.050000004]
+
+# D_8012C7F0: the primary random seed.
+[[state]]
+name = "primary_seed"
+global = "D_8012C7F0"
+type = "u32"
+special = [0, 1, 0xFFFFFFFF, 0x80000000, 0x8975B720, 0x25D60FE5]
+
+[[layout]]
+name = "Matrix4F"
+size = 64
+fields = [
+  { offset = 0, type = "f32[16]", name = "elements", range = [-3.0, 3.0], special = [0.0, -0.0, 1.0, -1.0] },
+]
+
+# The player out of a box turned about a point: the player's box and position
+# go into the box's frame (the inverse placement), the overlap is tested there,
+# and the pushed position goes back through the placement.
+[[function]]
+original = "func_8009F440"
+rust = "push_player_out_of_turned_box"
+returns = "i32"
+b10 = "a corner of the box, the player's box or position just above the smallest normal float (about 1.2e-38), or for the turned box an angle of that size (the sine unit scales it by 1/360, subnormal: the console flushes it to zero and goes on, the port's truncate_to_i32 panics on it: docs/DEVIATIONS.md section 5): the sums and differences of the overlap test come out subnormal and the console flushes them, the host keeps them, so the pushed position differs in a subnormal word (B-10). The callers pass the corners of an actor's collision box (whole units of the actor's data), a position and the placement's turn: no value of that size is reached (unreachable for the corners, latent for the turn); findings report."
+inputs = [
+  { name = "player", type = "u32", range = [0.0, 7.0] },
+  { name = "box_pos", type = "f32[3]", range = [-20.0, 20.0], special = [0.0] },
+  { name = "box_rot", type = "f32[3]", range = [-360.0, 360.0], special = [0.0, 90.0, 180.0, -90.0] },
+  { name = "box_min", type = "f32[3]", range = [-30.0, 0.0], special = [0.0, -1.0, -2.0] },
+  { name = "box_max", type = "f32[3]", range = [0.0, 30.0], special = [0.0, 1.0, 2.0] },
+  { name = "speed", type = "f32", range = [0.0, 10.0], special = [0.0, 1.0, 60.0] },
+]
+allow = ["func_80019CD4", "func_8001980C", "func_80019750", "func_800193C4", "func_800EF04C", "func_800EFA4C", "func_800D8FF8", "func_800F0DC0", "func_800F1660", "func_800137F4", "func_80013788", "func_80013818", "mlMtxTranslate", "mlMtxScale_xyz", "mlMtxRotRoll", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxRotatePYR", "mlMtxScale", "func_800137AC", "func_800137C4"]
+stubs = [
+  { callee = "func_800A30B4", args = ["u32", { out = "f32[3]", range = [-15.0, 0.0] }, { out = "f32[3]", range = [0.0, 15.0] }] },
+  { callee = "func_800F4200", args = ["u32", { out = "f32[3]", range = [-20.0, 20.0] }] },
+  { callee = "func_800F4648", args = ["u32", "f32[3]"] },
+]
+
+# The boundaries of the box test: the player's box is (-1, -2, -1) to (1, 2, 1)
+# at the origin and the box has integer corners; the rotation is a multiple of
+# 90 degrees.
+[[function]]
+original = "func_8009F440"
+rust = "push_player_out_of_turned_box"
+returns = "i32"
+b10 = "a corner of the box, the player's box or position just above the smallest normal float (about 1.2e-38), or for the turned box an angle of that size (the sine unit scales it by 1/360, subnormal: the console flushes it to zero and goes on, the port's truncate_to_i32 panics on it: docs/DEVIATIONS.md section 5): the sums and differences of the overlap test come out subnormal and the console flushes them, the host keeps them, so the pushed position differs in a subnormal word (B-10). The callers pass the corners of an actor's collision box (whole units of the actor's data), a position and the placement's turn: no value of that size is reached (unreachable for the corners, latent for the turn); findings report."
+inputs = [
+  { name = "player", type = "u32", range = [0.0, 7.0] },
+  { name = "box_pos", type = "f32[3]", range = [-2.0, 2.0], special = [0.0, 1.0, -1.0] },
+  { name = "box_rot", type = "f32[3]", range = [0.0, 0.0], special = [0.0, 90.0, 180.0, 270.0] },
+  { name = "box_min", type = "f32[3]", range = [-3.0, 0.0], special = [-3.0, -2.0, -1.0, 0.0, 1.0, 2.0] },
+  { name = "box_max", type = "f32[3]", range = [0.0, 3.0], special = [-1.0, 0.0, 1.0, 2.0, 3.0] },
+  { name = "speed", type = "f32", range = [0.0, 10.0], special = [0.0, 1.0, 60.0] },
+]
+allow = ["func_80019CD4", "func_8001980C", "func_80019750", "func_800193C4", "func_800EF04C", "func_800EFA4C", "func_800D8FF8", "func_800F0DC0", "func_800F1660", "func_800137F4", "func_80013788", "func_80013818", "mlMtxTranslate", "mlMtxScale_xyz", "mlMtxRotRoll", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxRotatePYR", "mlMtxScale", "func_800137AC", "func_800137C4"]
+stubs = [
+  { callee = "func_800A30B4", args = ["u32", { out = "f32[3]", value = [-1.0, -2.0, -1.0] }, { out = "f32[3]", value = [1.0, 2.0, 1.0] }] },
+  { callee = "func_800F4200", args = ["u32", { out = "f32[3]", value = [0.0, 0.0, 0.0] }] },
+  { callee = "func_800F4648", args = ["u32", "f32[3]"] },
+]
+
+# The player out of a box in world axes.
+[[function]]
+original = "func_8009F678"
+rust = "push_player_out_of_box"
+returns = "i32"
+b10 = "a corner of the box, the player's box or position just above the smallest normal float (about 1.2e-38), or for the turned box an angle of that size (the sine unit scales it by 1/360, subnormal: the console flushes it to zero and goes on, the port's truncate_to_i32 panics on it: docs/DEVIATIONS.md section 5): the sums and differences of the overlap test come out subnormal and the console flushes them, the host keeps them, so the pushed position differs in a subnormal word (B-10). The callers pass the corners of an actor's collision box (whole units of the actor's data), a position and the placement's turn: no value of that size is reached (unreachable for the corners, latent for the turn); findings report."
+inputs = [
+  { name = "player", type = "u32", range = [0.0, 7.0] },
+  { name = "box_min", type = "f32[3]", range = [-30.0, 0.0], special = [0.0, -1.0, -2.0] },
+  { name = "box_max", type = "f32[3]", range = [0.0, 30.0], special = [0.0, 1.0, 2.0] },
+  { name = "speed", type = "f32", range = [0.0, 10.0], special = [0.0, 1.0, 60.0] },
+]
+allow = ["func_80019CD4", "func_8001980C", "func_80019750", "func_800193C4", "func_800EF04C", "func_800EFA4C", "func_800D8FF8", "func_800F0DC0", "func_800F1660", "func_800137F4", "func_80013788", "func_80013818", "mlMtxTranslate", "mlMtxScale_xyz", "mlMtxRotRoll", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxRotatePYR", "mlMtxScale", "func_800137AC", "func_800137C4"]
+stubs = [
+  { callee = "func_800A30B4", args = ["u32", { out = "f32[3]", range = [-15.0, 0.0] }, { out = "f32[3]", range = [0.0, 15.0] }] },
+  { callee = "func_800F4200", args = ["u32", { out = "f32[3]", range = [-20.0, 20.0] }] },
+  { callee = "func_800F4648", args = ["u32", "f32[3]"] },
+]
+
+# The boundaries: the player's box (-1, -2, -1) to (1, 2, 1) at the origin.
+[[function]]
+original = "func_8009F678"
+rust = "push_player_out_of_box"
+returns = "i32"
+b10 = "a corner of the box, the player's box or position just above the smallest normal float (about 1.2e-38), or for the turned box an angle of that size (the sine unit scales it by 1/360, subnormal: the console flushes it to zero and goes on, the port's truncate_to_i32 panics on it: docs/DEVIATIONS.md section 5): the sums and differences of the overlap test come out subnormal and the console flushes them, the host keeps them, so the pushed position differs in a subnormal word (B-10). The callers pass the corners of an actor's collision box (whole units of the actor's data), a position and the placement's turn: no value of that size is reached (unreachable for the corners, latent for the turn); findings report."
+inputs = [
+  { name = "player", type = "u32", range = [0.0, 7.0] },
+  { name = "box_min", type = "f32[3]", range = [-3.0, 0.0], special = [-3.0, -2.0, -1.0, 0.0, 1.0, 2.0] },
+  { name = "box_max", type = "f32[3]", range = [0.0, 3.0], special = [-1.0, 0.0, 1.0, 2.0, 3.0] },
+  { name = "speed", type = "f32", range = [0.0, 10.0], special = [0.0, 1.0, 60.0] },
+]
+allow = ["func_80019CD4", "func_8001980C", "func_80019750", "func_800193C4", "func_800EF04C", "func_800EFA4C", "func_800D8FF8", "func_800F0DC0", "func_800F1660", "func_800137F4", "func_80013788", "func_80013818", "mlMtxTranslate", "mlMtxScale_xyz", "mlMtxRotRoll", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxRotatePYR", "mlMtxScale", "func_800137AC", "func_800137C4"]
+stubs = [
+  { callee = "func_800A30B4", args = ["u32", { out = "f32[3]", value = [-1.0, -2.0, -1.0] }, { out = "f32[3]", value = [1.0, 2.0, 1.0] }] },
+  { callee = "func_800F4200", args = ["u32", { out = "f32[3]", value = [0.0, 0.0, 0.0] }] },
+  { callee = "func_800F4648", args = ["u32", "f32[3]"] },
+]
+
+# The player's cylinder out of a cylinder: the vertical extents first, then the horizontal distance against the sum of the radii.
+[[function]]
+original = "func_8009F860"
+rust = "push_player_out_of_cylinder"
+returns = "i32"
+b10 = "the centre, an extent, the radius or the speed just above the smallest normal float (about 1.2e-38): the squares and differences of the reach test and the push come out subnormal; the console flushes them to zero, the host keeps them, so the pushed position differs in a subnormal word or the test decides the other way (B-10). The callers pass the centre and size of an actor's volume (whole or fractional units of the actor's data) and a push speed of a few units per second: no value of that size is reached (unreachable); findings report."
+inputs = [
+  { name = "player", type = "u32", range = [0.0, 7.0] },
+  { name = "centre", type = "f32[3]", range = [-20.0, 20.0], special = [0.0] },
+  { name = "top", type = "f32", range = [0.0, 20.0], special = [0.0, 2.0, 4.0] },
+  { name = "bottom", type = "f32", range = [-20.0, 0.0], special = [0.0, -2.0, -4.0] },
+  { name = "radius", type = "f32", range = [0.0, 15.0], special = [0.0, 1.0, 3.0, 5.0] },
+  { name = "speed", type = "f32", range = [0.0, 10.0], special = [0.0, 1.0, 60.0] },
+]
+allow = ["sqrtf", "func_800EF334", "func_800EFA4C", "func_800D8FF8", "func_800F13F0", "func_800DC0C0", "func_800EF368", "func_800EF04C"]
+stubs = [
+  { callee = "func_800A3148", args = ["u32", { out = "f32", range = [0.0, 8.0] }, { out = "f32", range = [-4.0, 4.0] }, { out = "f32", range = [0.0, 20.0] }] },
+  { callee = "func_800F4200", args = ["u32", { out = "f32[3]", range = [-25.0, 25.0] }] },
+  { callee = "func_800F4648", args = ["u32", "f32[3]"] },
+]
+
+# The boundaries: the player at (3, -2, 4) from a centre at the origin, its radius 2 (the sum of the radii 5 for the volume's radius 3), its height 4 at 0 above the position: the squared distance equals the reach squared (a push) and its upper extent touches the bottom 0.
+[[function]]
+original = "func_8009F860"
+rust = "push_player_out_of_cylinder"
+returns = "i32"
+b10 = "the centre, an extent, the radius or the speed just above the smallest normal float (about 1.2e-38): the squares and differences of the reach test and the push come out subnormal; the console flushes them to zero, the host keeps them, so the pushed position differs in a subnormal word or the test decides the other way (B-10). The callers pass the centre and size of an actor's volume (whole or fractional units of the actor's data) and a push speed of a few units per second: no value of that size is reached (unreachable); findings report."
+inputs = [
+  { name = "player", type = "u32", range = [0.0, 7.0] },
+  { name = "centre", type = "f32[3]", range = [-20.0, 20.0], special = [0.0] },
+  { name = "top", type = "f32", range = [0.0, 20.0], special = [0.0, 2.0, 4.0] },
+  { name = "bottom", type = "f32", range = [-20.0, 0.0], special = [0.0, -2.0, -4.0] },
+  { name = "radius", type = "f32", range = [0.0, 15.0], special = [0.0, 1.0, 3.0, 5.0] },
+  { name = "speed", type = "f32", range = [0.0, 10.0], special = [0.0, 1.0, 60.0] },
+]
+allow = ["sqrtf", "func_800EF334", "func_800EFA4C", "func_800D8FF8", "func_800F13F0", "func_800DC0C0", "func_800EF368", "func_800EF04C"]
+stubs = [
+  { callee = "func_800A3148", args = ["u32", { out = "f32", value = 2.0 }, { out = "f32", value = 0.0 }, { out = "f32", value = 4.0 }] },
+  { callee = "func_800F4200", args = ["u32", { out = "f32[3]", value = [3.0, -2.0, 4.0] }] },
+  { callee = "func_800F4648", args = ["u32", "f32[3]"] },
+]
+
+# The same with the player above: its lower extent at the centre's top when the top is 0.
+[[function]]
+original = "func_8009F860"
+rust = "push_player_out_of_cylinder"
+returns = "i32"
+b10 = "the centre, an extent, the radius or the speed just above the smallest normal float (about 1.2e-38): the squares and differences of the reach test and the push come out subnormal; the console flushes them to zero, the host keeps them, so the pushed position differs in a subnormal word or the test decides the other way (B-10). The callers pass the centre and size of an actor's volume (whole or fractional units of the actor's data) and a push speed of a few units per second: no value of that size is reached (unreachable); findings report."
+inputs = [
+  { name = "player", type = "u32", range = [0.0, 7.0] },
+  { name = "centre", type = "f32[3]", range = [-20.0, 20.0], special = [0.0] },
+  { name = "top", type = "f32", range = [0.0, 20.0], special = [0.0, 2.0, 4.0] },
+  { name = "bottom", type = "f32", range = [-20.0, 0.0], special = [0.0, -2.0, -4.0] },
+  { name = "radius", type = "f32", range = [0.0, 15.0], special = [0.0, 1.0, 3.0, 5.0] },
+  { name = "speed", type = "f32", range = [0.0, 10.0], special = [0.0, 1.0, 60.0] },
+]
+allow = ["sqrtf", "func_800EF334", "func_800EFA4C", "func_800D8FF8", "func_800F13F0", "func_800DC0C0", "func_800EF368", "func_800EF04C"]
+stubs = [
+  { callee = "func_800A3148", args = ["u32", { out = "f32", value = 2.0 }, { out = "f32", value = 0.0 }, { out = "f32", value = 4.0 }] },
+  { callee = "func_800F4200", args = ["u32", { out = "f32[3]", value = [3.0, 2.0, 4.0] }] },
+  { callee = "func_800F4648", args = ["u32", "f32[3]"] },
+]
+
+# A player on the axis (the distance 0): the direction is drawn, two numbers.
+[[function]]
+original = "func_8009F860"
+rust = "push_player_out_of_cylinder"
+returns = "i32"
+b10 = "the centre, an extent, the radius or the speed just above the smallest normal float (about 1.2e-38): the squares and differences of the reach test and the push come out subnormal; the console flushes them to zero, the host keeps them, so the pushed position differs in a subnormal word or the test decides the other way (B-10). The callers pass the centre and size of an actor's volume (whole or fractional units of the actor's data) and a push speed of a few units per second: no value of that size is reached (unreachable); findings report."
+inputs = [
+  { name = "player", type = "u32", range = [0.0, 7.0] },
+  { name = "centre", type = "f32[3]", range = [-20.0, 20.0], special = [0.0] },
+  { name = "top", type = "f32", range = [0.0, 20.0], special = [0.0, 2.0, 4.0] },
+  { name = "bottom", type = "f32", range = [-20.0, 0.0], special = [0.0, -2.0, -4.0] },
+  { name = "radius", type = "f32", range = [0.0, 15.0], special = [0.0, 1.0, 3.0, 5.0] },
+  { name = "speed", type = "f32", range = [0.0, 10.0], special = [0.0, 1.0, 60.0] },
+]
+allow = ["sqrtf", "func_800EF334", "func_800EFA4C", "func_800D8FF8", "func_800F13F0", "func_800DC0C0", "func_800EF368", "func_800EF04C"]
+stubs = [
+  { callee = "func_800A3148", args = ["u32", { out = "f32", value = 2.0 }, { out = "f32", value = 0.0 }, { out = "f32", value = 4.0 }] },
+  { callee = "func_800F4200", args = ["u32", { out = "f32[3]", value = [0.0, 0.0, 0.0] }] },
+  { callee = "func_800F4648", args = ["u32", "f32[3]"] },
+]
+
+# The player's sphere out of a sphere: the squared distance against the reach squared; a push by at most the frame's share of the speed.
+[[function]]
+original = "func_8009FA20"
+rust = "push_player_out_of_sphere"
+returns = "i32"
+b10 = "the centre, an extent, the radius or the speed just above the smallest normal float (about 1.2e-38): the squares and differences of the reach test and the push come out subnormal; the console flushes them to zero, the host keeps them, so the pushed position differs in a subnormal word or the test decides the other way (B-10). The callers pass the centre and size of an actor's volume (whole or fractional units of the actor's data) and a push speed of a few units per second: no value of that size is reached (unreachable); findings report."
+inputs = [
+  { name = "player", type = "u32", range = [0.0, 7.0] },
+  { name = "centre", type = "f32[3]", range = [-20.0, 20.0], special = [0.0] },
+  { name = "lift", type = "f32", range = [-10.0, 10.0], special = [0.0, 1.0, 2.0] },
+  { name = "radius", type = "f32", range = [0.0, 15.0], special = [0.0, 1.0, 3.0, 5.0] },
+  { name = "speed", type = "f32", range = [0.0, 10.0], special = [0.0, 1.0, 60.0] },
+]
+allow = ["sqrtf", "func_800EF334", "func_800EFA4C", "func_800D8FF8", "func_800F13F0", "func_800DC0C0", "func_800EF368", "func_800EF04C"]
+stubs = [
+  { callee = "func_800A3200", args = ["u32", { out = "f32", range = [0.0, 8.0] }, { out = "f32", range = [-4.0, 4.0] }] },
+  { callee = "func_800F4200", args = ["u32", { out = "f32[3]", range = [-25.0, 25.0] }] },
+  { callee = "func_800F4648", args = ["u32", "f32[3]"] },
+]
+
+# The boundaries: the player's sphere (radius 2, lifted by 1) at (3, 0, 4) from a centre at the origin: the squared distance 25 + (1 - lift)² against the reach squared.
+[[function]]
+original = "func_8009FA20"
+rust = "push_player_out_of_sphere"
+returns = "i32"
+b10 = "the centre, an extent, the radius or the speed just above the smallest normal float (about 1.2e-38): the squares and differences of the reach test and the push come out subnormal; the console flushes them to zero, the host keeps them, so the pushed position differs in a subnormal word or the test decides the other way (B-10). The callers pass the centre and size of an actor's volume (whole or fractional units of the actor's data) and a push speed of a few units per second: no value of that size is reached (unreachable); findings report."
+inputs = [
+  { name = "player", type = "u32", range = [0.0, 7.0] },
+  { name = "centre", type = "f32[3]", range = [-20.0, 20.0], special = [0.0] },
+  { name = "lift", type = "f32", range = [-10.0, 10.0], special = [0.0, 1.0, 2.0] },
+  { name = "radius", type = "f32", range = [0.0, 15.0], special = [0.0, 1.0, 3.0, 5.0] },
+  { name = "speed", type = "f32", range = [0.0, 10.0], special = [0.0, 1.0, 60.0] },
+]
+allow = ["sqrtf", "func_800EF334", "func_800EFA4C", "func_800D8FF8", "func_800F13F0", "func_800DC0C0", "func_800EF368", "func_800EF04C"]
+stubs = [
+  { callee = "func_800A3200", args = ["u32", { out = "f32", value = 2.0 }, { out = "f32", value = 1.0 }] },
+  { callee = "func_800F4200", args = ["u32", { out = "f32[3]", value = [3.0, 0.0, 4.0] }] },
+  { callee = "func_800F4648", args = ["u32", "f32[3]"] },
+]
+
+# The player at the sphere's centre (the distance 0): the direction is drawn, three numbers.
+[[function]]
+original = "func_8009FA20"
+rust = "push_player_out_of_sphere"
+returns = "i32"
+b10 = "the centre, an extent, the radius or the speed just above the smallest normal float (about 1.2e-38): the squares and differences of the reach test and the push come out subnormal; the console flushes them to zero, the host keeps them, so the pushed position differs in a subnormal word or the test decides the other way (B-10). The callers pass the centre and size of an actor's volume (whole or fractional units of the actor's data) and a push speed of a few units per second: no value of that size is reached (unreachable); findings report."
+inputs = [
+  { name = "player", type = "u32", range = [0.0, 7.0] },
+  { name = "centre", type = "f32[3]", range = [-20.0, 20.0], special = [0.0] },
+  { name = "lift", type = "f32", range = [-10.0, 10.0], special = [0.0, 1.0, 2.0] },
+  { name = "radius", type = "f32", range = [0.0, 15.0], special = [0.0, 1.0, 3.0, 5.0] },
+  { name = "speed", type = "f32", range = [0.0, 10.0], special = [0.0, 1.0, 60.0] },
+]
+allow = ["sqrtf", "func_800EF334", "func_800EFA4C", "func_800D8FF8", "func_800F13F0", "func_800DC0C0", "func_800EF368", "func_800EF04C"]
+stubs = [
+  { callee = "func_800A3200", args = ["u32", { out = "f32", value = 2.0 }, { out = "f32", value = 0.0 }] },
+  { callee = "func_800F4200", args = ["u32", { out = "f32[3]", value = [0.0, 0.0, 0.0] }] },
+  { callee = "func_800F4648", args = ["u32", "f32[3]"] },
+]
+

@@ -1,0 +1,281 @@
+# Harness specification for bt_game_core::subsystems::collision::hit_volumes
+# (docs/VERIFICATION.md §4): the eight functions of core2/1E8A670.c that test a
+# sphere against a model's hit volumes (plan g2/collision_volumes.md F1 to F8,
+# decomp dd255b2): func_800B0D80 (the place of a hit sphere), the three
+# model-space tests (func_800B0ECC boxes, func_800B1110 cylinders,
+# func_800B1328 spheres), the three bone-space tests (func_800B1508,
+# func_800B196C, func_800B1D3C) and func_800B1F8C, which chooses between the
+# two sets by whether the model has a skeleton.
+#
+# Callee boundary (R-7.4). The functions of the TU run for real (callees =
+# "tu"); `allow` adds what lies outside it on both sides: the matrix stack
+# (core1/mlmtx.c and the assembly entries), the sine unit it calls for the
+# rotations (the sine table is ROM content and the oracle test installs it into
+# the port: port_tests::trig::install_tables), the vector library and
+# func_800ADE2C (the bone's matrix in a bone list, bt_render). Nothing is a stub.
+#
+# State. D_8007B4F0 and s_mtx_stack: the matrix stack, a block of 31 matrices and
+# the pointer to the top one, as in bt_core/math/matrix_stack.toml (the pointer
+# starts at the matrix of index 1 in three quarters of the cases and at one of
+# the indices 1 to 29 in the rest; the pushes of the bone tests stay inside the
+# array). D_80127EA0: the model matrix the bone box and cylinder tests start
+# from (the port takes it as a parameter, O10: func_800B1F8C and func_800B0D80
+# write it from the stack before the bone tests read it; the adapter derives the
+# word the original leaves). D_80127EE0: the index of the last sphere hit.
+#
+# Inputs. A model's hit section is an object of 0xB0 bytes: the three counts
+# (boxes 0 to 3, cylinders 0 to 3, spheres 0 to 4) behind an eight-byte header,
+# the elements follow packed (boxes of 0x18 bytes, cylinders of 0x10, spheres of
+# 0xC). The layout declares the counts; the oracle test writes the elements
+# (ids from 0 to 9, a few beyond 32 for the mask's shift, bones from -1 to 3,
+# corners, centres and radii near the query), because the offsets of the
+# cylinders and spheres move with the counts. A bone list is a block of 0x150
+# bytes: the count and the capacity (4), the base matrix (+0x10) and four
+# matrices (+0x50); the test writes sane matrices (a placement each). The
+# pivot argument of the original is always NULL (Q-4b2-15) and fixed at 0.
+# The pose: the position within 100 units, the angles in degrees, the scale
+# from 0.1 to 4 (the callers do not pass 0: customhits skips a scale of 0).
+#
+# Special values. The mask is drawn from 0 to 255 with the specials 0,
+# 0x80000000 (the id 0 tests bit 31), 0xFFFFFFFF and single bits. Touching
+# cases (a box's face, a cylinder's end, two spheres at the sum of their radii,
+# the bone sphere's equality) are built by the test: random floats never meet
+# them.
+#
+# Verification kind: snapshot (R-6.5): the functions read and write the matrix
+# stack and the sphere index; confirmed. B-10: see each function.
+
+module = "bt_game_core::subsystems::collision::hit_volumes"
+tu = "core2/1E8A670.c"
+verification = "snapshot"
+callees = "tu"
+cases = 600
+
+# ---- state ----
+
+# D_8007B4F0: the stack of 31 matrices.
+[[state]]
+name = "stack"
+global = "D_8007B4F0"
+layout = "Matrix4F"
+count = 31
+
+# s_mtx_stack: the pointer to the top matrix.
+[[state]]
+name = "top"
+global = "s_mtx_stack"
+type = "u32"
+range = [2147988784.0, 2147988784.0]
+special = [2147988784, 2147988848, 2147988912, 2147988976, 2147989040, 2147989104, 2147989168, 2147989232, 2147989296, 2147989360, 2147989424, 2147989488, 2147989552, 2147989616, 2147989680, 2147989744, 2147989808, 2147989872, 2147989936, 2147990000, 2147990064, 2147990128, 2147990192, 2147990256, 2147990320, 2147990384, 2147990448, 2147990512, 2147990576]
+
+# D_80127EA0: the model matrix.
+[[state]]
+name = "model_matrix"
+global = "D_80127EA0"
+layout = "Matrix4F"
+
+# D_80127EE0: the index of the last sphere hit.
+[[state]]
+name = "last_hit_sphere"
+global = "D_80127EE0"
+type = "i16"
+range = [-1.0, 8.0]
+
+# ---- layouts ----
+
+[[layout]]
+name = "Matrix4F"
+size = 64
+fields = [
+  { offset = 0, type = "f32[16]", name = "elements", range = [-3.0, 3.0], special = [0.0, -0.0, 1.0, -1.0] },
+]
+
+# A model's hit section: the counts; the elements are written by the test.
+[[layout]]
+name = "HitSection"
+size = 0xB0
+fields = [
+  { offset = 0x0, type = "i16", name = "box_count", range = [0.0, 3.0] },
+  { offset = 0x2, type = "i16", name = "cylinder_count", range = [0.0, 3.0] },
+  { offset = 0x4, type = "i16", name = "sphere_count", range = [0.0, 4.0] },
+]
+
+# A bone list: the count and the capacity, the base matrix and four matrices.
+[[layout]]
+name = "BoneList"
+size = 0x150
+fields = [
+  { offset = 0x0, type = "i32", name = "count", range = [4.0, 4.0] },
+  { offset = 0x4, type = "i32", name = "capacity", range = [4.0, 4.0] },
+  { offset = 0x10, type = "f32[16]", name = "base", range = [-3.0, 3.0], special = [0.0, 1.0] },
+  { offset = 0x50, type = "f32[64]", name = "matrices", range = [-3.0, 3.0], special = [0.0, 1.0] },
+]
+
+# The place and radius of the sphere with an id: the model's placement, then the bone's matrix pushed on the stack. The out radius is never NULL in the game (the one caller). A miss leaves the outputs and the stack alone.
+[[function]]
+original = "func_800B0D80"
+rust = "hit_sphere_place"
+returns = "i32"
+inputs = [
+  { name = "model", type = "HitSection*" },
+  { name = "hit_id", type = "i32", range = [0.0, 9.0], special = [0, 1, 255, 256, -1] },
+  { name = "pos", type = "f32[3]", range = [-100.0, 100.0], special = [0.0] },
+  { name = "rot", type = "f32[3]", range = [-360.0, 360.0], special = [0.0, 90.0, 180.0, -90.0] },
+  { name = "scale", type = "f32", range = [0.1, 4.0], special = [1.0, 2.0, 0.5] },
+  { name = "pivot", type = "u32", range = [0.0, 0.0] },
+  { name = "anim_list", type = "BoneList*" },
+  { name = "out_pos", type = "f32[3]", range = [-1.0, 1.0] },
+  { name = "out_radius", type = "f32[1]", range = [-1.0, 1.0] },
+]
+allow = ["func_800EE88C", "func_800EFA4C", "func_80019CD4", "func_80019750", "mlMtxGet", "func_80019AA0", "func_80019224", "func_800EEAD4", "func_800EF334", "func_80019A10", "func_800193C4", "func_8001980C", "func_80019924", "func_80019994", "func_80019480", "func_800EFB24", "func_800EF2A0", "mlMtxPop", "func_800198D4", "func_800EF3DC", "mlMtxSet", "func_800EEFD4", "func_800EEB40", "func_800ADE2C", "sqrtf", "mlMtxTranslate", "mlMtxScale_xyz", "mlMtxRotRoll", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxRotatePYR", "mlMtxScale", "func_800137AC", "func_800137C4", "func_800137F4", "func_80013788", "func_80013818"]
+b10 = "an angle just above the smallest normal float (about 1.2e-38): the sine unit scales it by 1/360, which is subnormal; the console flushes it to zero and goes on, the port's truncate_to_i32 panics on the subnormal (the effect listed for the trig helpers in docs/DEVIATIONS.md section 5). The callers pass the rotation of an actor's model (turned towards a goal in steps of degrees, never decaying towards 1e-38) and the same for the scale (an actor's scale is a constant or a ramp between sizes; a scale that shrinks to 1e-38 would also overflow the radius / scale of the console): latent, findings report."
+
+# The sphere against the boxes in model space: touching is a miss; the stack is reset for every box the mask lets through.
+[[function]]
+original = "func_800B0ECC"
+rust = "sphere_hits_boxes"
+returns = "i32"
+inputs = [
+  { name = "model", type = "HitSection*" },
+  { name = "pos", type = "f32[3]", range = [-100.0, 100.0], special = [0.0] },
+  { name = "rot", type = "f32[3]", range = [-360.0, 360.0], special = [0.0, 90.0, 180.0, -90.0] },
+  { name = "scale", type = "f32", range = [0.1, 4.0], special = [1.0, 2.0, 0.5] },
+  { name = "pivot", type = "u32", range = [0.0, 0.0] },
+  { name = "query_pos", type = "f32[3]", range = [-100.0, 100.0], special = [0.0] },
+  { name = "query_radius", type = "f32", range = [0.0, 40.0], special = [0.0, 1.0, 5.0] },
+  { name = "hit_mask", type = "u32", range = [0.0, 255.0], special = [0, 1, 2, 0x80000000, 0xFFFFFFFF, 0x80000001, 0x100, 0x7FFFFFFF] },
+]
+allow = ["func_800EE88C", "func_800EFA4C", "func_80019CD4", "func_80019750", "mlMtxGet", "func_80019AA0", "func_80019224", "func_800EEAD4", "func_800EF334", "func_80019A10", "func_800193C4", "func_8001980C", "func_80019924", "func_80019994", "func_80019480", "func_800EFB24", "func_800EF2A0", "mlMtxPop", "func_800198D4", "func_800EF3DC", "mlMtxSet", "func_800EEFD4", "func_800EEB40", "func_800ADE2C", "sqrtf", "mlMtxTranslate", "mlMtxScale_xyz", "mlMtxRotRoll", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxRotatePYR", "mlMtxScale", "func_800137AC", "func_800137C4", "func_800137F4", "func_80013788", "func_80013818"]
+b10 = "an angle just above the smallest normal float (about 1.2e-38): the sine unit scales it by 1/360, which is subnormal; the console flushes it to zero and goes on, the port's truncate_to_i32 panics on the subnormal (the effect listed for the trig helpers in docs/DEVIATIONS.md section 5). The callers pass the rotation of an actor's model (turned towards a goal in steps of degrees, never decaying towards 1e-38) and the same for the scale (an actor's scale is a constant or a ramp between sizes; a scale that shrinks to 1e-38 would also overflow the radius / scale of the console): latent, findings report."
+
+# The sphere against the cylinders in model space (z against half the height, x² + y² against the sum of the radii squared).
+[[function]]
+original = "func_800B1110"
+rust = "sphere_hits_cylinders"
+returns = "i32"
+inputs = [
+  { name = "model", type = "HitSection*" },
+  { name = "pos", type = "f32[3]", range = [-100.0, 100.0], special = [0.0] },
+  { name = "rot", type = "f32[3]", range = [-360.0, 360.0], special = [0.0, 90.0, 180.0, -90.0] },
+  { name = "scale", type = "f32", range = [0.1, 4.0], special = [1.0, 2.0, 0.5] },
+  { name = "pivot", type = "u32", range = [0.0, 0.0] },
+  { name = "query_pos", type = "f32[3]", range = [-100.0, 100.0], special = [0.0] },
+  { name = "query_radius", type = "f32", range = [0.0, 40.0], special = [0.0, 1.0, 5.0] },
+  { name = "hit_mask", type = "u32", range = [0.0, 255.0], special = [0, 1, 2, 0x80000000, 0xFFFFFFFF, 0x80000001, 0x100, 0x7FFFFFFF] },
+]
+allow = ["func_800EE88C", "func_800EFA4C", "func_80019CD4", "func_80019750", "mlMtxGet", "func_80019AA0", "func_80019224", "func_800EEAD4", "func_800EF334", "func_80019A10", "func_800193C4", "func_8001980C", "func_80019924", "func_80019994", "func_80019480", "func_800EFB24", "func_800EF2A0", "mlMtxPop", "func_800198D4", "func_800EF3DC", "mlMtxSet", "func_800EEFD4", "func_800EEB40", "func_800ADE2C", "sqrtf", "mlMtxTranslate", "mlMtxScale_xyz", "mlMtxRotRoll", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxRotatePYR", "mlMtxScale", "func_800137AC", "func_800137C4", "func_800137F4", "func_80013788", "func_80013818"]
+b10 = "an angle just above the smallest normal float (about 1.2e-38): the sine unit scales it by 1/360, which is subnormal; the console flushes it to zero and goes on, the port's truncate_to_i32 panics on the subnormal (the effect listed for the trig helpers in docs/DEVIATIONS.md section 5). The callers pass the rotation of an actor's model (turned towards a goal in steps of degrees, never decaying towards 1e-38) and the same for the scale (an actor's scale is a constant or a ramp between sizes; a scale that shrinks to 1e-38 would also overflow the radius / scale of the console): latent, findings report."
+
+# The sphere against the spheres in model space; a hit stores the sphere's index. The stack is set to the placement before the first sphere.
+[[function]]
+original = "func_800B1328"
+rust = "sphere_hits_spheres"
+returns = "i32"
+inputs = [
+  { name = "model", type = "HitSection*" },
+  { name = "pos", type = "f32[3]", range = [-100.0, 100.0], special = [0.0] },
+  { name = "rot", type = "f32[3]", range = [-360.0, 360.0], special = [0.0, 90.0, 180.0, -90.0] },
+  { name = "scale", type = "f32", range = [0.1, 4.0], special = [1.0, 2.0, 0.5] },
+  { name = "pivot", type = "u32", range = [0.0, 0.0] },
+  { name = "query_pos", type = "f32[3]", range = [-100.0, 100.0], special = [0.0] },
+  { name = "query_radius", type = "f32", range = [0.0, 40.0], special = [0.0, 1.0, 5.0] },
+  { name = "hit_mask", type = "u32", range = [0.0, 255.0], special = [0, 1, 2, 0x80000000, 0xFFFFFFFF, 0x80000001, 0x100, 0x7FFFFFFF] },
+]
+allow = ["func_800EE88C", "func_800EFA4C", "func_80019CD4", "func_80019750", "mlMtxGet", "func_80019AA0", "func_80019224", "func_800EEAD4", "func_800EF334", "func_80019A10", "func_800193C4", "func_8001980C", "func_80019924", "func_80019994", "func_80019480", "func_800EFB24", "func_800EF2A0", "mlMtxPop", "func_800198D4", "func_800EF3DC", "mlMtxSet", "func_800EEFD4", "func_800EEB40", "func_800ADE2C", "sqrtf", "mlMtxTranslate", "mlMtxScale_xyz", "mlMtxRotRoll", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxRotatePYR", "mlMtxScale", "func_800137AC", "func_800137C4", "func_800137F4", "func_80013788", "func_80013818"]
+b10 = "an angle just above the smallest normal float (about 1.2e-38): the sine unit scales it by 1/360, which is subnormal; the console flushes it to zero and goes on, the port's truncate_to_i32 panics on the subnormal (the effect listed for the trig helpers in docs/DEVIATIONS.md section 5). The callers pass the rotation of an actor's model (turned towards a goal in steps of degrees, never decaying towards 1e-38) and the same for the scale (an actor's scale is a constant or a ramp between sizes; a scale that shrinks to 1e-38 would also overflow the radius / scale of the console): latent, findings report."
+
+# The sphere against the boxes in their bones' space: six plane tests in three pairs; a hit leaves the bone's matrix pushed (G5), a miss pops it. The pose is not read (the model matrix is the word D_80127EA0).
+[[function]]
+original = "func_800B1508"
+rust = "sphere_hits_bone_boxes"
+returns = "i32"
+inputs = [
+  { name = "model", type = "HitSection*" },
+  { name = "pos", type = "f32[3]", range = [-100.0, 100.0], special = [0.0] },
+  { name = "rot", type = "f32[3]", range = [-360.0, 360.0], special = [0.0, 90.0, 180.0, -90.0] },
+  { name = "scale", type = "f32", range = [0.1, 4.0], special = [1.0, 2.0, 0.5] },
+  { name = "pivot", type = "u32", range = [0.0, 0.0] },
+  { name = "anim_list", type = "BoneList*" },
+  { name = "query_pos", type = "f32[3]", range = [-100.0, 100.0], special = [0.0] },
+  { name = "query_radius", type = "f32", range = [0.0, 40.0], special = [0.0, 1.0, 5.0] },
+  { name = "hit_mask", type = "u32", range = [0.0, 255.0], special = [0, 1, 2, 0x80000000, 0xFFFFFFFF, 0x80000001, 0x100, 0x7FFFFFFF] },
+]
+allow = ["func_800EE88C", "func_800EFA4C", "func_80019CD4", "func_80019750", "mlMtxGet", "func_80019AA0", "func_80019224", "func_800EEAD4", "func_800EF334", "func_80019A10", "func_800193C4", "func_8001980C", "func_80019924", "func_80019994", "func_80019480", "func_800EFB24", "func_800EF2A0", "mlMtxPop", "func_800198D4", "func_800EF3DC", "mlMtxSet", "func_800EEFD4", "func_800EEB40", "func_800ADE2C", "sqrtf", "mlMtxTranslate", "mlMtxScale_xyz", "mlMtxRotRoll", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxRotatePYR", "mlMtxScale", "func_800137AC", "func_800137C4", "func_800137F4", "func_80013788", "func_80013818"]
+
+# The sphere against the cylinders in their bones' space; a hit leaves the bone's matrix pushed (G5), a miss pops it.
+[[function]]
+original = "func_800B196C"
+rust = "sphere_hits_bone_cylinders"
+returns = "i32"
+inputs = [
+  { name = "model", type = "HitSection*" },
+  { name = "pos", type = "f32[3]", range = [-100.0, 100.0], special = [0.0] },
+  { name = "rot", type = "f32[3]", range = [-360.0, 360.0], special = [0.0, 90.0, 180.0, -90.0] },
+  { name = "scale", type = "f32", range = [0.1, 4.0], special = [1.0, 2.0, 0.5] },
+  { name = "pivot", type = "u32", range = [0.0, 0.0] },
+  { name = "anim_list", type = "BoneList*" },
+  { name = "query_pos", type = "f32[3]", range = [-100.0, 100.0], special = [0.0] },
+  { name = "query_radius", type = "f32", range = [0.0, 40.0], special = [0.0, 1.0, 5.0] },
+  { name = "hit_mask", type = "u32", range = [0.0, 255.0], special = [0, 1, 2, 0x80000000, 0xFFFFFFFF, 0x80000001, 0x100, 0x7FFFFFFF] },
+]
+allow = ["func_800EE88C", "func_800EFA4C", "func_80019CD4", "func_80019750", "mlMtxGet", "func_80019AA0", "func_80019224", "func_800EEAD4", "func_800EF334", "func_80019A10", "func_800193C4", "func_8001980C", "func_80019924", "func_80019994", "func_80019480", "func_800EFB24", "func_800EF2A0", "mlMtxPop", "func_800198D4", "func_800EF3DC", "mlMtxSet", "func_800EEFD4", "func_800EEB40", "func_800ADE2C", "sqrtf", "mlMtxTranslate", "mlMtxScale_xyz", "mlMtxRotRoll", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxRotatePYR", "mlMtxScale", "func_800137AC", "func_800137C4", "func_800137F4", "func_80013788", "func_80013818"]
+
+# The sphere against the spheres in their bones' space: the bone's matrix replaces the stack; equality hits; a hit stores the sphere's index.
+[[function]]
+original = "func_800B1D3C"
+rust = "sphere_hits_bone_spheres"
+returns = "i32"
+inputs = [
+  { name = "model", type = "HitSection*" },
+  { name = "pos", type = "f32[3]", range = [-100.0, 100.0], special = [0.0] },
+  { name = "rot", type = "f32[3]", range = [-360.0, 360.0], special = [0.0, 90.0, 180.0, -90.0] },
+  { name = "scale", type = "f32", range = [0.1, 4.0], special = [1.0, 2.0, 0.5] },
+  { name = "pivot", type = "u32", range = [0.0, 0.0] },
+  { name = "anim_list", type = "BoneList*" },
+  { name = "query_pos", type = "f32[3]", range = [-100.0, 100.0], special = [0.0] },
+  { name = "query_radius", type = "f32", range = [0.0, 40.0], special = [0.0, 1.0, 5.0] },
+  { name = "hit_mask", type = "u32", range = [0.0, 255.0], special = [0, 1, 2, 0x80000000, 0xFFFFFFFF, 0x80000001, 0x100, 0x7FFFFFFF] },
+]
+allow = ["func_800EE88C", "func_800EFA4C", "func_80019CD4", "func_80019750", "mlMtxGet", "func_80019AA0", "func_80019224", "func_800EEAD4", "func_800EF334", "func_80019A10", "func_800193C4", "func_8001980C", "func_80019924", "func_80019994", "func_80019480", "func_800EFB24", "func_800EF2A0", "mlMtxPop", "func_800198D4", "func_800EF3DC", "mlMtxSet", "func_800EEFD4", "func_800EEB40", "func_800ADE2C", "sqrtf", "mlMtxTranslate", "mlMtxScale_xyz", "mlMtxRotRoll", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxRotatePYR", "mlMtxScale", "func_800137AC", "func_800137C4", "func_800137F4", "func_80013788", "func_80013818"]
+b10 = "an angle just above the smallest normal float (about 1.2e-38): the sine unit scales it by 1/360, which is subnormal; the console flushes it to zero and goes on, the port's truncate_to_i32 panics on the subnormal (the effect listed for the trig helpers in docs/DEVIATIONS.md section 5). The callers pass the rotation of an actor's model (turned towards a goal in steps of degrees, never decaying towards 1e-38) and the same for the scale (an actor's scale is a constant or a ramp between sizes; a scale that shrinks to 1e-38 would also overflow the radius / scale of the console): latent, findings report."
+
+# The sphere against the model's volumes with a skeleton: the bone spheres, boxes and cylinders in this order; the up vector into the normal on a hit.
+[[function]]
+original = "func_800B1F8C"
+rust = "sphere_hits_model"
+returns = "i32"
+inputs = [
+  { name = "model", type = "HitSection*" },
+  { name = "pos", type = "f32[3]", range = [-100.0, 100.0], special = [0.0] },
+  { name = "rot", type = "f32[3]", range = [-360.0, 360.0], special = [0.0, 90.0, 180.0, -90.0] },
+  { name = "scale", type = "f32", range = [0.1, 4.0], special = [1.0, 2.0, 0.5] },
+  { name = "pivot", type = "u32", range = [0.0, 0.0] },
+  { name = "anim_list", type = "BoneList*" },
+  { name = "query_pos", type = "f32[3]", range = [-100.0, 100.0], special = [0.0] },
+  { name = "query_radius", type = "f32", range = [0.0, 40.0], special = [0.0, 1.0, 5.0] },
+  { name = "out_normal", type = "f32[3]", range = [-1.0, 1.0] },
+  { name = "hit_mask", type = "u32", range = [0.0, 255.0], special = [0, 1, 2, 0x80000000, 0xFFFFFFFF, 0x80000001, 0x100, 0x7FFFFFFF] },
+]
+allow = ["func_800EE88C", "func_800EFA4C", "func_80019CD4", "func_80019750", "mlMtxGet", "func_80019AA0", "func_80019224", "func_800EEAD4", "func_800EF334", "func_80019A10", "func_800193C4", "func_8001980C", "func_80019924", "func_80019994", "func_80019480", "func_800EFB24", "func_800EF2A0", "mlMtxPop", "func_800198D4", "func_800EF3DC", "mlMtxSet", "func_800EEFD4", "func_800EEB40", "func_800ADE2C", "sqrtf", "mlMtxTranslate", "mlMtxScale_xyz", "mlMtxRotRoll", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxRotatePYR", "mlMtxScale", "func_800137AC", "func_800137C4", "func_800137F4", "func_80013788", "func_80013818"]
+b10 = "an angle just above the smallest normal float (about 1.2e-38): the sine unit scales it by 1/360, which is subnormal; the console flushes it to zero and goes on, the port's truncate_to_i32 panics on the subnormal (the effect listed for the trig helpers in docs/DEVIATIONS.md section 5). The callers pass the rotation of an actor's model (turned towards a goal in steps of degrees, never decaying towards 1e-38) and the same for the scale (an actor's scale is a constant or a ramp between sizes; a scale that shrinks to 1e-38 would also overflow the radius / scale of the console): latent, findings report."
+
+# The same without a skeleton (the list is NULL): the model-space spheres, boxes and cylinders in this order.
+[[function]]
+original = "func_800B1F8C"
+rust = "sphere_hits_model"
+returns = "i32"
+inputs = [
+  { name = "model", type = "HitSection*" },
+  { name = "pos", type = "f32[3]", range = [-100.0, 100.0], special = [0.0] },
+  { name = "rot", type = "f32[3]", range = [-360.0, 360.0], special = [0.0, 90.0, 180.0, -90.0] },
+  { name = "scale", type = "f32", range = [0.1, 4.0], special = [1.0, 2.0, 0.5] },
+  { name = "pivot", type = "u32", range = [0.0, 0.0] },
+  { name = "anim_list", type = "u32", range = [0.0, 0.0] },
+  { name = "query_pos", type = "f32[3]", range = [-100.0, 100.0], special = [0.0] },
+  { name = "query_radius", type = "f32", range = [0.0, 40.0], special = [0.0, 1.0, 5.0] },
+  { name = "out_normal", type = "f32[3]", range = [-1.0, 1.0] },
+  { name = "hit_mask", type = "u32", range = [0.0, 255.0], special = [0, 1, 2, 0x80000000, 0xFFFFFFFF, 0x80000001, 0x100, 0x7FFFFFFF] },
+]
+allow = ["func_800EE88C", "func_800EFA4C", "func_80019CD4", "func_80019750", "mlMtxGet", "func_80019AA0", "func_80019224", "func_800EEAD4", "func_800EF334", "func_80019A10", "func_800193C4", "func_8001980C", "func_80019924", "func_80019994", "func_80019480", "func_800EFB24", "func_800EF2A0", "mlMtxPop", "func_800198D4", "func_800EF3DC", "mlMtxSet", "func_800EEFD4", "func_800EEB40", "func_800ADE2C", "sqrtf", "mlMtxTranslate", "mlMtxScale_xyz", "mlMtxRotRoll", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxRotatePYR", "mlMtxScale", "func_800137AC", "func_800137C4", "func_800137F4", "func_80013788", "func_80013818"]
+b10 = "an angle just above the smallest normal float (about 1.2e-38): the sine unit scales it by 1/360, which is subnormal; the console flushes it to zero and goes on, the port's truncate_to_i32 panics on the subnormal (the effect listed for the trig helpers in docs/DEVIATIONS.md section 5). The callers pass the rotation of an actor's model (turned towards a goal in steps of degrees, never decaying towards 1e-38) and the same for the scale (an actor's scale is a constant or a ramp between sizes; a scale that shrinks to 1e-38 would also overflow the radius / scale of the console): latent, findings report."
+

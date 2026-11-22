@@ -142,6 +142,27 @@ pub trait FrameworkWorld {
     /// Releases an actor's resources (`func_8010381C`; as
     /// [`FrameworkWorld::other_vertices_for`]).
     fn release_resources(&mut self, actor: ActorIndex);
+
+    /// The points an actor offers as targets: the reply to message 0xA2
+    /// (`func_8010108C` with the message, then `func_80101080`'s pointer
+    /// register as a list of as many points as the reply counts); empty when
+    /// the actor answers 0 or less (or takes no messages, answer -1). One
+    /// method for both calls (INTERFACE 5.1, one method per callee: the second
+    /// only fetches what the first prepared; the reply registers of 4a hold no
+    /// list of points). `g2/collision_volumes.md` F22 and F23, step
+    /// `rest_collision_volumes`, D-4b-5; owner: 4a group 1.
+    fn target_points(&mut self, actor: ActorIndex) -> Vec<Vec3>;
+
+    /// Tells the handlers of a marker of a contact with another marker
+    /// (`func_800EB210`, [`dispatch_contact`](super::handlers::dispatch_contact);
+    /// the original's third argument is the slot). `g2/collision_volumes.md`
+    /// F17 and F20, step `rest_collision_volumes`, D-4b-5; owner: 4a group 3.
+    fn dispatch_contact(
+        &mut self,
+        marker: MarkerId,
+        other: Option<MarkerId>,
+        slot: super::handlers::ContactSlot,
+    );
 }
 
 /// The framework's state: the original's globals of the actor framework.
@@ -401,6 +422,17 @@ pub trait ModelWorld {
     /// `pass` is the original's argument. Added by `subsystems::ui`
     /// (D-4b-5).
     fn collect_unused_assets(&mut self, pass: i32);
+
+    /// The hit volumes of a model: the typed view of the hit section that
+    /// `func_800B2824` finds ([`model_has_hit_volumes`](Self::model_has_hit_volumes)),
+    /// data of the asset, not a call. Panics for a model without the section
+    /// (the original reads through its NULL pointer). `g2/collision_volumes.md`
+    /// F8 (T3), step `rest_collision_volumes`, D-4b-5; owner: `bt_assets::model`
+    /// (P3-24).
+    fn hit_volumes(
+        &self,
+        model: AssetRef,
+    ) -> crate::subsystems::collision::hit_volumes::ModelHitVolumes;
 }
 
 /// A list of vertices a model is drawn or posed from: a buffer of an
@@ -827,6 +859,39 @@ pub trait PlayerWorld {
     /// `VitalsWorld::show_air_meter`, `air.md` F14). Added by
     /// `subsystems::ui` (D-4b-5).
     fn show_air_meter(&mut self, show: bool);
+
+    /// The two corners of the box others push the player out of, relative to
+    /// the player's position (`func_800A30B4`; 4c's `extent_box`).
+    /// `g2/collision_volumes.md` F11 and F12, step `rest_collision_volumes`,
+    /// D-4b-5; owner: 4c group 2.
+    fn extent_box(&mut self, slot: PlayerSlot) -> (Vec3, Vec3);
+
+    /// Where the player's next move leads: the position plus the pending
+    /// displacement (`func_800F4200`; 4c's `Player::next_position`).
+    /// `g2/collision_volumes.md` F11, F12, F14 and F15, step
+    /// `rest_collision_volumes`, D-4b-5; owner: 4c group 2.
+    fn next_position(&mut self, slot: PlayerSlot) -> Vec3;
+
+    /// The cylinder others push the player out of (`func_800A3148`; 4c's
+    /// `extent`). `g2/collision_volumes.md` F14, step `rest_collision_volumes`,
+    /// D-4b-5; owner: 4c group 2.
+    fn extent(&mut self, slot: PlayerSlot) -> crate::actors::player::PlayerExtent;
+
+    /// The radius and the height of the centre of the sphere others push the
+    /// player out of (`func_800A3200`; 4c's `sphere_extent`).
+    /// `g2/collision_volumes.md` F15, step `rest_collision_volumes`, D-4b-5;
+    /// owner: 4c group 2.
+    fn sphere_extent(&mut self, slot: PlayerSlot) -> (f32, f32);
+
+    /// Whether the player's state lacks the trait 0x200000 (`func_800F4B4C`;
+    /// 4c's `state_lacks_trait_200000`). `g2/collision_volumes.md` F24, step
+    /// `rest_collision_volumes`, D-4b-5; owner: 4c group 1.
+    fn state_lacks_trait_200000(&mut self, slot: PlayerSlot) -> bool;
+
+    /// The centre and the radius of the player's first hit sphere
+    /// (`func_800F57F0`; 4c's `first_hit_sphere`). `g2/collision_volumes.md`
+    /// F24, step `rest_collision_volumes`, D-4b-5; owner: 4c group 4.
+    fn first_hit_sphere(&mut self, slot: PlayerSlot) -> (Vec3, f32);
 }
 
 /// Up-calls into `collectibles`.
@@ -1209,6 +1274,16 @@ pub trait ModelRenderWorld: PoseBuffers + Sized {
     /// A bone's matrix, pushed on the matrix stack (`func_800ADE2C`;
     /// `func_80019AA0` runs in the port).
     fn bone_matrix(&mut self, matrices: Option<BoneMatricesId>, bone: i32) -> Mat4;
+
+    /// The block of bone matrices as a list, to look bones up in (the block
+    /// `func_800ADE2C` indexes): data of the block, not a call. A copy, so
+    /// that the matrix stack can be borrowed while the hit tests run.
+    /// `g2/collision_volumes.md` F8, step `rest_collision_volumes`, D-4b-5;
+    /// owner: group 1 of 4a.
+    fn bone_matrix_list(
+        &self,
+        matrices: BoneMatricesId,
+    ) -> bt_render::model::bone_matrices::BoneMatrixList;
 
     /// The block's list of bone overrides (`func_800AE6BC`).
     fn bone_overrides(&mut self, matrices: Option<BoneMatricesId>) -> Option<BoneOverridesRef>;

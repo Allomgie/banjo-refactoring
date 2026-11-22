@@ -1392,6 +1392,7 @@ mod rest_tests {
 
     impl PlayerWorld for Party {
         unreached_player_health!("the player sense test world");
+        unreached_player_volumes!("the party test world of player_sense");
         #[allow(unused_variables)]
         fn slot_in_use(&mut self, slot: crate::actors::player::PlayerSlot) -> bool {
             unreachable!("PlayerWorld::slot_in_use is not called by this test world")
@@ -1552,6 +1553,7 @@ mod rest_tests {
         }
         impl PlayerWorld for Nine {
             unreached_player_health!("the player sense test world");
+            unreached_player_volumes!("the nine-player test world of player_sense");
             #[allow(unused_variables)]
             fn slot_in_use(&mut self, slot: crate::actors::player::PlayerSlot) -> bool {
                 unreachable!("PlayerWorld::slot_in_use is not called by this test world")

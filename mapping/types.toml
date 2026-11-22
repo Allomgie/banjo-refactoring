@@ -24434,3 +24434,95 @@ origin = []
 source = "decomp"
 confidence = "medium"
 summary = "S8 fixed: the interface's two fields; the leaves' state fields by R-field, P4-05 (Q-4dL8-8 (a), Q-4dL8-11 (e)); node_nudge (D_8011B920, D-4b-6): the switch the node walk reads, set from the ROM's word by the paths' loader, false by Default."
+
+# Wave 4b, step `rest_collision_volumes` (worker w2, plan `g2/collision_volumes.md`):
+# the model's hit volumes with their ids, as the sphere tests of core2/1E8A670.c
+# read them, and the player's push-out extent. `HitBox`, `HitCylinder` and
+# `HitSphere` are in the catalogue already (module bt_assets::model): the Rust
+# records `ModelHitBox`, `ModelHitCylinder` and `ModelHitSphere` of
+# `bt_game_core::subsystems::collision::hit_volumes` are their views with the hit
+# id and the padding (the plan's T4 to T6, which the plan puts into
+# `bt_assets::model`; they are declared next to the tests until bt_assets has the
+# typed view, as `kit::volume` does for its decoded volumes).
+
+[[type]]
+name = "ModelHitVolumes"
+module = "bt_game::subsystems::collision::hit_volumes"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "A model's hit volumes with the hit ids, as the sphere tests of the collision read them: the boxes, the cylinders and the spheres of the section at the model header's +0x14 (an eight-byte header of the three counts, then the boxes of 0x18 bytes, the cylinders of 0x10 and the spheres of 0xC back to back). The original reaches the section through a pointer typed as its header (LocalModel_800B0ECC and its siblings in core2/1E8A670.c, which read the counts at +0, +2 and +4); the Rust type holds the three runs as vectors (the counts are their lengths). Each record keeps what the tests read: the corners, the centre or the origin, the turn in units of two degrees (the three bytes before the id, which the tests double and hand to the matrix library as the volume's rotation), the hit id (the mask bit is id - 1), the bone (-1 for the base matrix) and the element's padding byte, which travels with the element. The model's world decodes the section (`ModelWorld::hit_volumes`). A second view of the same section without the ids is `HitVolumes` of `kit::volume` (4a's surface points)."
+fields_note = "The three runs; the records are the catalogue's HitBox, HitCylinder and HitSphere with the hit id."
+
+[[type.field]]
+offset = 0x00
+name = "boxes"
+c_name = "-"
+c_type = "LocalBox_800B1508[]"
+rust_type = "Vec<ModelHitBox>"
+meaning = "the boxes: corners, the origin the box is turned about, its turn in units of two degrees, the hit id and the bone"
+confidence = "high"
+evidence = "core2/1E8A670.c func_800B0ECC, func_800B1508"
+
+[[type.field]]
+offset = 0x02
+name = "cylinders"
+c_name = "-"
+c_type = "CylinderB196C[]"
+rust_type = "Vec<ModelHitCylinder>"
+meaning = "the cylinders: radius, height, centre, turn, hit id and bone; standing along their z axis, centred on their centre"
+confidence = "high"
+evidence = "core2/1E8A670.c func_800B1110, func_800B196C"
+
+[[type.field]]
+offset = 0x04
+name = "spheres"
+c_name = "-"
+c_type = "SphereB1D3C[]"
+rust_type = "Vec<ModelHitSphere>"
+meaning = "the spheres: radius, centre, hit id and bone"
+confidence = "high"
+evidence = "core2/1E8A670.c func_800B1328, func_800B1D3C, func_800B0D80"
+
+[[type]]
+name = "PlayerExtent"
+module = "bt_game::actors::player"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The cylinder others push the player out of: the three results of func_800A3148 (core2/1E78BF0.c reads them through three output pointers): the radius, the height of the cylinder's centre above the player's position and the cylinder's height. 4c's T33; declared provisionally by wave 4b's step rest_collision_volumes (D-4b-5) because `PlayerWorld::extent` returns it."
+fields_note = "The three outputs in the order of the call."
+
+[[type.field]]
+offset = 0x00
+name = "radius"
+c_name = "-"
+c_type = "f32"
+rust_type = "PlayerExtent::radius"
+meaning = "the cylinder's radius"
+confidence = "high"
+evidence = "core2/1E78BF0.c func_8009F860"
+
+[[type.field]]
+offset = 0x04
+name = "centre_y"
+c_name = "-"
+c_type = "f32"
+rust_type = "PlayerExtent::centre_y"
+meaning = "the height of the cylinder's centre above the player's position"
+confidence = "high"
+evidence = "core2/1E78BF0.c func_8009F860"
+
+[[type.field]]
+offset = 0x08
+name = "height"
+c_name = "-"
+c_type = "f32"
+rust_type = "PlayerExtent::height"
+meaning = "the cylinder's height (halved by the push-out)"
+confidence = "high"
+evidence = "core2/1E78BF0.c func_8009F860"
