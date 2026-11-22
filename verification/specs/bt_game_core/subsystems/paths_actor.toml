@@ -1,0 +1,529 @@
+# Harness specification for the actor's path and the pool of followers of
+# bt_game_core::subsystems::paths (docs/VERIFICATION.md §4; part `rest_paths_b`
+# of `g2/paths.md`).
+#
+# core2/1EDED00.c, the per-actor spline component: func_80105410,
+# func_80105438, func_80105494, func_801054D4, func_8010556C, func_80105634,
+# func_8010568C, func_801056EC, func_8010573C, func_80105834, func_80105854,
+# func_8010588C, func_801058C4, func_80105998, func_80105A5C, func_80105A9C,
+# func_80105AC4, func_80105AE8, func_80105B0C, func_80105BAC and func_80105BE0
+# (func_8010545C, the pool's defragmentation, is dropped: D-20). func_800D8808
+# (the focus slot's release) is in paths.toml, func_800D7900 and func_800D8674
+# are dropped.
+#
+# The follower is an element of the pool D_80136EC0 (a state cell that points
+# to the free list: a header of two halfwords, then the slots of 0x48 bytes,
+# slot 0 the list's head; the link of a free slot lies over the first two
+# bytes of its record). The actor is a pointer into the actor vector; the
+# registry, its handle lists, the paths and node lists are as in paths.toml
+# and paths_follower.toml, whose functions run for real here (the step, the
+# orientation and the node walk).
+#
+# Callee boundary (R-7.4): the TU's functions, the free list, the heap, the
+# marker's bit accessors (func_8010A570 on), func_800FFAB0 (the actor marked
+# for deletion), func_800E6A00 (the animation settings' flag) and the
+# functions of core2/1EAF950.c and core2/1EA1270.c run for real. The move step
+# func_8010B990 (4b physics), the node events, the script, the intro's clock,
+# the sequence flag, the camera pod's clock, the game flags and the player's
+# position are stubs. The pool is made, grown and freed through the served
+# heap; the adapter lays the free list out as the original has it.
+#
+# The move step's motion is the 0x20 bytes at +0x18 of the actor (Q-4b2-25 (a)):
+# the stub leaves them alone, and the compare of the actor's bytes after the
+# call shows that the port stored them back unchanged.
+#
+# Glitch candidates (G11 to G15): see paths.toml; a stop of the port with a
+# `paths: ` message is undefined in the oracle (the adapter reports it so).
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+
+module = "bt_game_core::subsystems::paths::follower"
+tu = "core2/1EDED00.c"
+overlay = "mlspline"
+verification = "snapshot"
+callees = "tu"
+cases = 1500
+
+[heap]
+alloc = "heap_alloc"
+realloc = "heap_realloc"
+free = "heap_free"
+
+# ---- layouts ----
+
+# D_8012BE70 (0x1AC bytes): the registry. The scripts' variables (barriers and
+# their start values), the follow targets (marker pointers: the test sets
+# them), the two handles of the lists (+0x184, +0x186), the path count, the
+# "step again" word, the clock, the focus table and the clock's intro flag.
+[[layout]]
+name = "Registry"
+size = 0x1AC
+fields = [
+  { offset = 0x0, type = "u8[128]", name = "barriers", range = [0.0, 2.0] },
+  { offset = 0x80, type = "u8[128]", name = "barrier_starts", range = [0.0, 2.0] },
+  { offset = 0x100, type = "ptr", name = "follow_target_0" },
+  { offset = 0x104, type = "ptr", name = "follow_target_1" },
+  { offset = 0x108, type = "ptr", name = "follow_target_2" },
+  { offset = 0x10C, type = "ptr", name = "follow_target_3" },
+  { offset = 0x110, type = "ptr", name = "follow_target_4" },
+  { offset = 0x114, type = "ptr", name = "follow_target_5" },
+  { offset = 0x118, type = "ptr", name = "follow_target_6" },
+  { offset = 0x11C, type = "ptr", name = "follow_target_7" },
+  { offset = 0x120, type = "ptr", name = "follow_target_8" },
+  { offset = 0x124, type = "ptr", name = "follow_target_9" },
+  { offset = 0x128, type = "ptr", name = "follow_target_10" },
+  { offset = 0x12C, type = "ptr", name = "follow_target_11" },
+  { offset = 0x130, type = "ptr", name = "follow_target_12" },
+  { offset = 0x134, type = "ptr", name = "follow_target_13" },
+  { offset = 0x138, type = "ptr", name = "follow_target_14" },
+  { offset = 0x13C, type = "ptr", name = "follow_target_15" },
+  { offset = 0x140, type = "ptr", name = "follow_target_16" },
+  { offset = 0x144, type = "ptr", name = "follow_target_17" },
+  { offset = 0x148, type = "ptr", name = "follow_target_18" },
+  { offset = 0x14C, type = "ptr", name = "follow_target_19" },
+  { offset = 0x150, type = "ptr", name = "follow_target_20" },
+  { offset = 0x154, type = "ptr", name = "follow_target_21" },
+  { offset = 0x158, type = "ptr", name = "follow_target_22" },
+  { offset = 0x15C, type = "ptr", name = "follow_target_23" },
+  { offset = 0x160, type = "ptr", name = "follow_target_24" },
+  { offset = 0x164, type = "ptr", name = "follow_target_25" },
+  { offset = 0x168, type = "ptr", name = "follow_target_26" },
+  { offset = 0x16C, type = "ptr", name = "follow_target_27" },
+  { offset = 0x170, type = "ptr", name = "follow_target_28" },
+  { offset = 0x174, type = "ptr", name = "follow_target_29" },
+  { offset = 0x178, type = "ptr", name = "follow_target_30" },
+  { offset = 0x17C, type = "ptr", name = "follow_target_31" },
+  { offset = 0x180, type = "ptr", name = "follow_target_32" },
+  { offset = 0x184, type = "i16", name = "paths_handle", range = [1.0, 1.0] },
+  { offset = 0x186, type = "i16", name = "nodes_handle", range = [2.0, 2.0] },
+  { offset = 0x188, type = "i32", name = "count", range = [0.0, 6.0] },
+  { offset = 0x18C, type = "i32", name = "step_again", range = [0.0, 3.0] },
+  { offset = 0x190, type = "f32", name = "clock", range = [0.0, 3000.0] },
+  { offset = 0x194, type = "f32", name = "previous_clock", range = [0.0, 3000.0] },
+  { offset = 0x198, type = "i32", name = "script_asset", range = [0.0, 3.0] },
+  { offset = 0x19C, type = "u32", name = "programs", range = [0.0, 3.0] },
+  { offset = 0x1A0, type = "u32", name = "script_variables", range = [0.0, 3.0] },
+  { offset = 0x1A4, type = "ptr", name = "focus", points_to = "FocusTable" },
+  { offset = 0x1A8, type = "u8", name = "intro_sync_clock", range = [0.0, 1.0] },
+]
+
+# The focus slots of D_8012C014 (seven of 12 bytes): taken and fixed bits in
+# the first word, the point at +2 and the marker at +8 (the test sets it).
+[[layout]]
+name = "FocusTable"
+size = 0x54
+fields = [
+  { offset = 0x0, type = "u32", name = "slot_1_flags" },
+  { offset = 0x8, type = "ptr", name = "slot_1_marker" },
+  { offset = 0x2, type = "i16[3]", name = "slot_1_point", range = [-300.0, 300.0] },
+  { offset = 0xC, type = "u32", name = "slot_2_flags" },
+  { offset = 0x14, type = "ptr", name = "slot_2_marker" },
+  { offset = 0xE, type = "i16[3]", name = "slot_2_point", range = [-300.0, 300.0] },
+  { offset = 0x18, type = "u32", name = "slot_3_flags" },
+  { offset = 0x20, type = "ptr", name = "slot_3_marker" },
+  { offset = 0x1A, type = "i16[3]", name = "slot_3_point", range = [-300.0, 300.0] },
+  { offset = 0x24, type = "u32", name = "slot_4_flags" },
+  { offset = 0x2C, type = "ptr", name = "slot_4_marker" },
+  { offset = 0x26, type = "i16[3]", name = "slot_4_point", range = [-300.0, 300.0] },
+  { offset = 0x30, type = "u32", name = "slot_5_flags" },
+  { offset = 0x38, type = "ptr", name = "slot_5_marker" },
+  { offset = 0x32, type = "i16[3]", name = "slot_5_point", range = [-300.0, 300.0] },
+  { offset = 0x3C, type = "u32", name = "slot_6_flags" },
+  { offset = 0x44, type = "ptr", name = "slot_6_marker" },
+  { offset = 0x3E, type = "i16[3]", name = "slot_6_point", range = [-300.0, 300.0] },
+  { offset = 0x48, type = "u32", name = "slot_7_flags" },
+  { offset = 0x50, type = "ptr", name = "slot_7_marker" },
+  { offset = 0x4A, type = "i16[3]", name = "slot_7_point", range = [-300.0, 300.0] },
+]
+
+# A block behind a handle of the resident handle table: a list of handles (an
+# s16 per path), a path (the header, then the control points from +0x14) or a
+# node list (the count, then the 0x14-byte nodes). The test fills each with
+# what its role needs.
+[[layout]]
+name = "Block"
+size = 0x100
+fields = []
+
+# The cell D_80136EC0 and the pool it points to (the free list of followers:
+# a header of the element size and the capacity, then the slots of 0x48 bytes,
+# slot 0 being the list's head).
+[[layout]]
+name = "PoolCell"
+size = 0x4
+fields = [
+  { offset = 0x0, type = "ptr", name = "pool", points_to = "FollowerPool" },
+]
+
+[[layout]]
+name = "FollowerPool"
+size = 0x16C
+fields = []
+
+# The actor array of core2/1EDFED0.c: the cell, the vector (a 16-byte header,
+# then 0x9C bytes per actor), and the markers (0x30 bytes; the first word is
+# the prop's pointer, the halfword at +0x1A the actor's slot) and the props.
+[[layout]]
+name = "ActorArray"
+size = 0x4
+fields = [
+  { offset = 0x0, type = "ptr", name = "vector" },
+]
+
+[[layout]]
+name = "ActorVector"
+size = 0x31C
+fields = [
+  { offset = 0x4, type = "ptr", name = "begin" },
+  { offset = 0x8, type = "ptr", name = "end" },
+  { offset = 0xC, type = "ptr", name = "mem_end" },
+  { offset = 0x10, type = "ptr", name = "actor_0_marker" },
+  { offset = 0xAC, type = "ptr", name = "actor_1_marker" },
+  { offset = 0x148, type = "ptr", name = "actor_2_marker" },
+  { offset = 0x1E4, type = "ptr", name = "actor_3_marker" },
+  { offset = 0x280, type = "ptr", name = "actor_4_marker" },
+]
+
+[[layout]]
+name = "Marker"
+size = 0x30
+fields = [
+  { offset = 0x0, type = "ptr", name = "prop" },
+  { offset = 0x8, type = "ptr", name = "handlers" },
+  { offset = 0x0C, type = "u32", name = "custom_hits", range = [0.0, 0.0] },
+]
+
+[[layout]]
+name = "CubeProp"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "ptr", name = "marker" },
+  { offset = 0x4, type = "i16[3]", name = "position", range = [-300.0, 300.0] },
+]
+
+# An entry of the resident handle table D_8007BF10 (func_8001B798 gives the
+# block of a handle): the pointer, then the type word.
+[[layout]]
+name = "HandleEntry"
+size = 0x8
+fields = [
+  { offset = 0x0, type = "ptr", name = "block", points_to = "Block" },
+  { offset = 0x4, type = "u32", name = "kind", range = [0.0, 0.0] },
+]
+
+# ---- state ----
+
+# The first 24 handles of the table: handle h is entry h.
+[[state]]
+name = "handles"
+global = "D_8007BF10"
+layout = "HandleEntry"
+count = 24
+
+[[state]]
+name = "registry"
+global = "D_8012BE70"
+layout = "Registry"
+
+[[state]]
+name = "follower_pool"
+global = "D_80136EC0"
+layout = "PoolCell"
+
+[[state]]
+name = "actor_array"
+global = "D_80136EE0"
+layout = "ActorArray"
+
+# D_8012C760: the frame time in seconds (the Rust side's `FrameTime`).
+# D_80135A50: the count of actors marked for deletion (func_800FFAB0).
+[[state]]
+name = "pending_deletes"
+global = "D_80135A50"
+type = "i32"
+range = [0.0, 20.0]
+special = [0, 1, 2]
+
+# D_801275E0: the byte func_800E6A00 returns (the animation settings' flag; its
+# low bit becomes a new follower's intro flag).
+[[state]]
+name = "default_mode_flag"
+global = "D_801275E0"
+type = "u8"
+range = [0.0, 3.0]
+special = [0, 1, 2, 3, 254, 255]
+
+[[state]]
+name = "frame_delta"
+global = "D_8012C760"
+type = "f32"
+range = [0.0, 0.05]
+special = [0.0, 0.01, 0.016666668, 0.033333335, 0.05]
+
+# D_8011B920: the flag that nudges the parameter after a node's stop (data of
+# the TU: written by no function). The adapter sets `Paths::node_nudge` from
+# the build's word (D-4b-6).
+[[rom]]
+name = "node_nudge"
+global = "D_8011B920"
+type = "u32"
+
+# ---- functions ----
+
+[[function]]
+original = "func_80105410"
+rust = "init_path_followers"
+inputs = [
+]
+allow = ["func_8001B798", "func_80105494", "freelist_at", "func_80106790", "vector_at", "func_800A516C", "func_800F18FC", "func_800F1DCC", "func_800136D0", "func_800F1A88", "func_80013B70", "func_80013ABC", "func_800EF2A0", "func_800F0D50", "func_800EFB24", "sqrtf", "mlAbsF", "func_800D8FF8", "func_80013728", "func_800C7A68", "func_800C79EC", "_mlspline_entrypoint_0", "mlspline_entrypoint_0", "_mlspline_entrypoint_2", "mlspline_entrypoint_2", "_mlspline_entrypoint_4", "mlspline_entrypoint_4", "_mlspline_entrypoint_5", "mlspline_entrypoint_5", "func_800EE7F8", "func_800C810C", "func_800C7980", "_mlspline_entrypoint_6", "mlspline_entrypoint_6", "_mlspline_entrypoint_7", "mlspline_entrypoint_7", "_mlspline_entrypoint_8", "mlspline_entrypoint_8", "_mlspline_entrypoint_10", "mlspline_entrypoint_10", "func_8080145C_mlspline", "func_80801488_mlspline", "func_800EEF94", "func_800C7FD4", "func_800C8070", "func_800C7E28", "_mlspline_entrypoint_13", "mlspline_entrypoint_13", "func_800D8588", "func_800D8070", "func_800D7DE8", "func_800D7948", "func_800D7E38", "func_800D7908", "func_800D7754", "func_800D7520", "func_800D86F0", "func_800D8648", "func_800D75DC", "func_800D87EC", "func_800D7900", "func_800D8744", "func_800D7570", "func_800FFAB0", "func_8010A570", "func_8010A5B0", "func_8010A610", "freelist_next", "freelist_erase", "freelist_new", "freelist_free", "freelist_clear", "rare_memset", "func_800E6A00"]
+notes = "Makes a pool of eight (nine slots with the head); the old pointer, if any, is lost."
+
+[[function]]
+original = "func_80105438"
+rust = "free_path_followers"
+inputs = [
+]
+allow = ["func_8001B798", "func_80105494", "freelist_at", "func_80106790", "vector_at", "func_800A516C", "func_800F18FC", "func_800F1DCC", "func_800136D0", "func_800F1A88", "func_80013B70", "func_80013ABC", "func_800EF2A0", "func_800F0D50", "func_800EFB24", "sqrtf", "mlAbsF", "func_800D8FF8", "func_80013728", "func_800C7A68", "func_800C79EC", "_mlspline_entrypoint_0", "mlspline_entrypoint_0", "_mlspline_entrypoint_2", "mlspline_entrypoint_2", "_mlspline_entrypoint_4", "mlspline_entrypoint_4", "_mlspline_entrypoint_5", "mlspline_entrypoint_5", "func_800EE7F8", "func_800C810C", "func_800C7980", "_mlspline_entrypoint_6", "mlspline_entrypoint_6", "_mlspline_entrypoint_7", "mlspline_entrypoint_7", "_mlspline_entrypoint_8", "mlspline_entrypoint_8", "_mlspline_entrypoint_10", "mlspline_entrypoint_10", "func_8080145C_mlspline", "func_80801488_mlspline", "func_800EEF94", "func_800C7FD4", "func_800C8070", "func_800C7E28", "_mlspline_entrypoint_13", "mlspline_entrypoint_13", "func_800D8588", "func_800D8070", "func_800D7DE8", "func_800D7948", "func_800D7E38", "func_800D7908", "func_800D7754", "func_800D7520", "func_800D86F0", "func_800D8648", "func_800D75DC", "func_800D87EC", "func_800D7900", "func_800D8744", "func_800D7570", "func_800FFAB0", "func_8010A570", "func_8010A5B0", "func_8010A610", "freelist_next", "freelist_erase", "freelist_new", "freelist_free", "freelist_clear", "rare_memset", "func_800E6A00"]
+notes = "Frees the pool; the global keeps its pointer."
+
+[[function]]
+original = "func_80105494"
+rust = "follower"
+returns = "ptr"
+inputs = [
+  { name = "actor", type = "ptr" },
+]
+allow = ["func_8001B798", "func_80105494", "freelist_at", "func_80106790", "vector_at", "func_800A516C", "func_800F18FC", "func_800F1DCC", "func_800136D0", "func_800F1A88", "func_80013B70", "func_80013ABC", "func_800EF2A0", "func_800F0D50", "func_800EFB24", "sqrtf", "mlAbsF", "func_800D8FF8", "func_80013728", "func_800C7A68", "func_800C79EC", "_mlspline_entrypoint_0", "mlspline_entrypoint_0", "_mlspline_entrypoint_2", "mlspline_entrypoint_2", "_mlspline_entrypoint_4", "mlspline_entrypoint_4", "_mlspline_entrypoint_5", "mlspline_entrypoint_5", "func_800EE7F8", "func_800C810C", "func_800C7980", "_mlspline_entrypoint_6", "mlspline_entrypoint_6", "_mlspline_entrypoint_7", "mlspline_entrypoint_7", "_mlspline_entrypoint_8", "mlspline_entrypoint_8", "_mlspline_entrypoint_10", "mlspline_entrypoint_10", "func_8080145C_mlspline", "func_80801488_mlspline", "func_800EEF94", "func_800C7FD4", "func_800C8070", "func_800C7E28", "_mlspline_entrypoint_13", "mlspline_entrypoint_13", "func_800D8588", "func_800D8070", "func_800D7DE8", "func_800D7948", "func_800D7E38", "func_800D7908", "func_800D7754", "func_800D7520", "func_800D86F0", "func_800D8648", "func_800D75DC", "func_800D87EC", "func_800D7900", "func_800D8744", "func_800D7570", "func_800FFAB0", "func_8010A570", "func_8010A5B0", "func_8010A610", "freelist_next", "freelist_erase", "freelist_new", "freelist_free", "freelist_clear", "rare_memset", "func_800E6A00"]
+
+[[function]]
+original = "func_801054D4"
+rust = "step_path"
+returns = "i32"
+traps = "float_to_int"
+b10 = "angles are whole degrees or authored positions and times are progress values within 0 to 1 (B-10, docs/DEVIATIONS.md section 5); see the findings report"
+inputs = [
+  { name = "actor", type = "ptr" },
+]
+allow = ["func_8001B798", "func_80105494", "freelist_at", "func_80106790", "vector_at", "func_800A516C", "func_800F18FC", "func_800F1DCC", "func_800136D0", "func_800F1A88", "func_80013B70", "func_80013ABC", "func_800EF2A0", "func_800F0D50", "func_800EFB24", "sqrtf", "mlAbsF", "func_800D8FF8", "func_80013728", "func_800C7A68", "func_800C79EC", "_mlspline_entrypoint_0", "mlspline_entrypoint_0", "_mlspline_entrypoint_2", "mlspline_entrypoint_2", "_mlspline_entrypoint_4", "mlspline_entrypoint_4", "_mlspline_entrypoint_5", "mlspline_entrypoint_5", "func_800EE7F8", "func_800C810C", "func_800C7980", "_mlspline_entrypoint_6", "mlspline_entrypoint_6", "_mlspline_entrypoint_7", "mlspline_entrypoint_7", "_mlspline_entrypoint_8", "mlspline_entrypoint_8", "_mlspline_entrypoint_10", "mlspline_entrypoint_10", "func_8080145C_mlspline", "func_80801488_mlspline", "func_800EEF94", "func_800C7FD4", "func_800C8070", "func_800C7E28", "_mlspline_entrypoint_13", "mlspline_entrypoint_13", "func_800D8588", "func_800D8070", "func_800D7DE8", "func_800D7948", "func_800D7E38", "func_800D7908", "func_800D7754", "func_800D7520", "func_800D86F0", "func_800D8648", "func_800D75DC", "func_800D87EC", "func_800D7900", "func_800D8744", "func_800D7570", "func_800FFAB0", "func_8010A570", "func_8010A5B0", "func_8010A610", "freelist_next", "freelist_erase", "freelist_new", "freelist_free", "freelist_clear", "rare_memset", "func_800E6A00"]
+stubs = [
+  { callee = "_glsplinenode_entrypoint_1", args = ["ptr", "ptr", "ptr", "ptr"], returns = "i32", value = 0 },
+  { callee = "func_8008FE68", args = [{ out = "f32[3]", range = [-300.0, 300.0] }] },
+  { callee = "_glintrosyncDll_entrypoint_5", returns = "f32", value = 0.5 },
+  { callee = "_seqdefine_entrypoint_0", args = ["i32"], returns = "i32", value = 677 },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800DA524", args = ["i32"] },
+  { callee = "_capod_entrypoint_16", args = ["f32"], returns = "i32", value = "random_bool" },
+  { callee = "_glsplinecs_entrypoint_1", args = ["ptr", "ptr"] },
+  { callee = "func_8010B990", args = ["ptr", "i32"], returns = "i32", value = "random" },
+]
+
+[[function]]
+original = "func_8010556C"
+rust = "acquire_path_follower"
+returns = "ptr"
+inputs = [
+  { name = "actor", type = "ptr" },
+]
+allow = ["func_8001B798", "func_80105494", "freelist_at", "func_80106790", "vector_at", "func_800A516C", "func_800F18FC", "func_800F1DCC", "func_800136D0", "func_800F1A88", "func_80013B70", "func_80013ABC", "func_800EF2A0", "func_800F0D50", "func_800EFB24", "sqrtf", "mlAbsF", "func_800D8FF8", "func_80013728", "func_800C7A68", "func_800C79EC", "_mlspline_entrypoint_0", "mlspline_entrypoint_0", "_mlspline_entrypoint_2", "mlspline_entrypoint_2", "_mlspline_entrypoint_4", "mlspline_entrypoint_4", "_mlspline_entrypoint_5", "mlspline_entrypoint_5", "func_800EE7F8", "func_800C810C", "func_800C7980", "_mlspline_entrypoint_6", "mlspline_entrypoint_6", "_mlspline_entrypoint_7", "mlspline_entrypoint_7", "_mlspline_entrypoint_8", "mlspline_entrypoint_8", "_mlspline_entrypoint_10", "mlspline_entrypoint_10", "func_8080145C_mlspline", "func_80801488_mlspline", "func_800EEF94", "func_800C7FD4", "func_800C8070", "func_800C7E28", "_mlspline_entrypoint_13", "mlspline_entrypoint_13", "func_800D8588", "func_800D8070", "func_800D7DE8", "func_800D7948", "func_800D7E38", "func_800D7908", "func_800D7754", "func_800D7520", "func_800D86F0", "func_800D8648", "func_800D75DC", "func_800D87EC", "func_800D7900", "func_800D8744", "func_800D7570", "func_800FFAB0", "func_8010A570", "func_8010A5B0", "func_8010A610", "freelist_next", "freelist_erase", "freelist_new", "freelist_free", "freelist_clear", "rare_memset", "func_800E6A00"]
+
+[[function]]
+original = "func_80105634"
+rust = "release_path_follower"
+inputs = [
+  { name = "actor", type = "ptr" },
+]
+allow = ["func_8001B798", "func_80105494", "freelist_at", "func_80106790", "vector_at", "func_800A516C", "func_800F18FC", "func_800F1DCC", "func_800136D0", "func_800F1A88", "func_80013B70", "func_80013ABC", "func_800EF2A0", "func_800F0D50", "func_800EFB24", "sqrtf", "mlAbsF", "func_800D8FF8", "func_80013728", "func_800C7A68", "func_800C79EC", "_mlspline_entrypoint_0", "mlspline_entrypoint_0", "_mlspline_entrypoint_2", "mlspline_entrypoint_2", "_mlspline_entrypoint_4", "mlspline_entrypoint_4", "_mlspline_entrypoint_5", "mlspline_entrypoint_5", "func_800EE7F8", "func_800C810C", "func_800C7980", "_mlspline_entrypoint_6", "mlspline_entrypoint_6", "_mlspline_entrypoint_7", "mlspline_entrypoint_7", "_mlspline_entrypoint_8", "mlspline_entrypoint_8", "_mlspline_entrypoint_10", "mlspline_entrypoint_10", "func_8080145C_mlspline", "func_80801488_mlspline", "func_800EEF94", "func_800C7FD4", "func_800C8070", "func_800C7E28", "_mlspline_entrypoint_13", "mlspline_entrypoint_13", "func_800D8588", "func_800D8070", "func_800D7DE8", "func_800D7948", "func_800D7E38", "func_800D7908", "func_800D7754", "func_800D7520", "func_800D86F0", "func_800D8648", "func_800D75DC", "func_800D87EC", "func_800D7900", "func_800D8744", "func_800D7570", "func_800FFAB0", "func_8010A570", "func_8010A5B0", "func_8010A610", "freelist_next", "freelist_erase", "freelist_new", "freelist_free", "freelist_clear", "rare_memset", "func_800E6A00"]
+
+[[function]]
+original = "func_8010568C"
+rust = "has_path"
+returns = "i32"
+inputs = [
+  { name = "actor", type = "ptr" },
+  { name = "delete_actor", type = "i32", range = [0.0, 1.0], special = [0, 1] },
+]
+allow = ["func_8001B798", "func_80105494", "freelist_at", "func_80106790", "vector_at", "func_800A516C", "func_800F18FC", "func_800F1DCC", "func_800136D0", "func_800F1A88", "func_80013B70", "func_80013ABC", "func_800EF2A0", "func_800F0D50", "func_800EFB24", "sqrtf", "mlAbsF", "func_800D8FF8", "func_80013728", "func_800C7A68", "func_800C79EC", "_mlspline_entrypoint_0", "mlspline_entrypoint_0", "_mlspline_entrypoint_2", "mlspline_entrypoint_2", "_mlspline_entrypoint_4", "mlspline_entrypoint_4", "_mlspline_entrypoint_5", "mlspline_entrypoint_5", "func_800EE7F8", "func_800C810C", "func_800C7980", "_mlspline_entrypoint_6", "mlspline_entrypoint_6", "_mlspline_entrypoint_7", "mlspline_entrypoint_7", "_mlspline_entrypoint_8", "mlspline_entrypoint_8", "_mlspline_entrypoint_10", "mlspline_entrypoint_10", "func_8080145C_mlspline", "func_80801488_mlspline", "func_800EEF94", "func_800C7FD4", "func_800C8070", "func_800C7E28", "_mlspline_entrypoint_13", "mlspline_entrypoint_13", "func_800D8588", "func_800D8070", "func_800D7DE8", "func_800D7948", "func_800D7E38", "func_800D7908", "func_800D7754", "func_800D7520", "func_800D86F0", "func_800D8648", "func_800D75DC", "func_800D87EC", "func_800D7900", "func_800D8744", "func_800D7570", "func_800FFAB0", "func_8010A570", "func_8010A5B0", "func_8010A610", "freelist_next", "freelist_erase", "freelist_new", "freelist_free", "freelist_clear", "rare_memset", "func_800E6A00"]
+
+[[function]]
+original = "func_801056EC"
+rust = "set_path_parameter"
+traps = "float_to_int"
+b10 = "angles are whole degrees or authored positions and times are progress values within 0 to 1 (B-10, docs/DEVIATIONS.md section 5); see the findings report"
+inputs = [
+  { name = "actor", type = "ptr" },
+  { name = "t", type = "f32", range = [-0.5, 1.5], special = [0.0, 1.0, 0.5, -0.0] },
+]
+allow = ["func_8001B798", "func_80105494", "freelist_at", "func_80106790", "vector_at", "func_800A516C", "func_800F18FC", "func_800F1DCC", "func_800136D0", "func_800F1A88", "func_80013B70", "func_80013ABC", "func_800EF2A0", "func_800F0D50", "func_800EFB24", "sqrtf", "mlAbsF", "func_800D8FF8", "func_80013728", "func_800C7A68", "func_800C79EC", "_mlspline_entrypoint_0", "mlspline_entrypoint_0", "_mlspline_entrypoint_2", "mlspline_entrypoint_2", "_mlspline_entrypoint_4", "mlspline_entrypoint_4", "_mlspline_entrypoint_5", "mlspline_entrypoint_5", "func_800EE7F8", "func_800C810C", "func_800C7980", "_mlspline_entrypoint_6", "mlspline_entrypoint_6", "_mlspline_entrypoint_7", "mlspline_entrypoint_7", "_mlspline_entrypoint_8", "mlspline_entrypoint_8", "_mlspline_entrypoint_10", "mlspline_entrypoint_10", "func_8080145C_mlspline", "func_80801488_mlspline", "func_800EEF94", "func_800C7FD4", "func_800C8070", "func_800C7E28", "_mlspline_entrypoint_13", "mlspline_entrypoint_13", "func_800D8588", "func_800D8070", "func_800D7DE8", "func_800D7948", "func_800D7E38", "func_800D7908", "func_800D7754", "func_800D7520", "func_800D86F0", "func_800D8648", "func_800D75DC", "func_800D87EC", "func_800D7900", "func_800D8744", "func_800D7570", "func_800FFAB0", "func_8010A570", "func_8010A5B0", "func_8010A610", "freelist_next", "freelist_erase", "freelist_new", "freelist_free", "freelist_clear", "rare_memset", "func_800E6A00"]
+
+[[function]]
+original = "func_8010573C"
+rust = "place_and_orient"
+traps = "float_to_int"
+b10 = "angles are whole degrees or authored positions and times are progress values within 0 to 1 (B-10, docs/DEVIATIONS.md section 5); see the findings report"
+inputs = [
+  { name = "actor", type = "ptr" },
+  { name = "t", type = "f32", range = [-0.5, 1.5], special = [0.0, 1.0, 0.5, -0.0] },
+]
+allow = ["func_8001B798", "func_80105494", "freelist_at", "func_80106790", "vector_at", "func_800A516C", "func_800F18FC", "func_800F1DCC", "func_800136D0", "func_800F1A88", "func_80013B70", "func_80013ABC", "func_800EF2A0", "func_800F0D50", "func_800EFB24", "sqrtf", "mlAbsF", "func_800D8FF8", "func_80013728", "func_800C7A68", "func_800C79EC", "_mlspline_entrypoint_0", "mlspline_entrypoint_0", "_mlspline_entrypoint_2", "mlspline_entrypoint_2", "_mlspline_entrypoint_4", "mlspline_entrypoint_4", "_mlspline_entrypoint_5", "mlspline_entrypoint_5", "func_800EE7F8", "func_800C810C", "func_800C7980", "_mlspline_entrypoint_6", "mlspline_entrypoint_6", "_mlspline_entrypoint_7", "mlspline_entrypoint_7", "_mlspline_entrypoint_8", "mlspline_entrypoint_8", "_mlspline_entrypoint_10", "mlspline_entrypoint_10", "func_8080145C_mlspline", "func_80801488_mlspline", "func_800EEF94", "func_800C7FD4", "func_800C8070", "func_800C7E28", "_mlspline_entrypoint_13", "mlspline_entrypoint_13", "func_800D8588", "func_800D8070", "func_800D7DE8", "func_800D7948", "func_800D7E38", "func_800D7908", "func_800D7754", "func_800D7520", "func_800D86F0", "func_800D8648", "func_800D75DC", "func_800D87EC", "func_800D7900", "func_800D8744", "func_800D7570", "func_800FFAB0", "func_8010A570", "func_8010A5B0", "func_8010A610", "freelist_next", "freelist_erase", "freelist_new", "freelist_free", "freelist_clear", "rare_memset", "func_800E6A00"]
+stubs = [
+  { callee = "_glsplinenode_entrypoint_1", args = ["ptr", "ptr", "ptr", "ptr"], returns = "i32", value = 0 },
+  { callee = "func_8008FE68", args = [{ out = "f32[3]", range = [-300.0, 300.0] }] },
+  { callee = "_glintrosyncDll_entrypoint_5", returns = "f32", value = 0.5 },
+  { callee = "_seqdefine_entrypoint_0", args = ["i32"], returns = "i32", value = 677 },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800DA524", args = ["i32"] },
+  { callee = "_capod_entrypoint_16", args = ["f32"], returns = "i32", value = "random_bool" },
+  { callee = "_glsplinecs_entrypoint_1", args = ["ptr", "ptr"] },
+  { callee = "func_8010B990", args = ["ptr", "i32"], returns = "i32", value = "random" },
+]
+
+[[function]]
+original = "func_80105834"
+rust = "follow_path"
+traps = "float_to_int"
+b10 = "angles are whole degrees or authored positions and times are progress values within 0 to 1 (B-10, docs/DEVIATIONS.md section 5); see the findings report"
+inputs = [
+  { name = "actor", type = "ptr" },
+]
+allow = ["func_8001B798", "func_80105494", "freelist_at", "func_80106790", "vector_at", "func_800A516C", "func_800F18FC", "func_800F1DCC", "func_800136D0", "func_800F1A88", "func_80013B70", "func_80013ABC", "func_800EF2A0", "func_800F0D50", "func_800EFB24", "sqrtf", "mlAbsF", "func_800D8FF8", "func_80013728", "func_800C7A68", "func_800C79EC", "_mlspline_entrypoint_0", "mlspline_entrypoint_0", "_mlspline_entrypoint_2", "mlspline_entrypoint_2", "_mlspline_entrypoint_4", "mlspline_entrypoint_4", "_mlspline_entrypoint_5", "mlspline_entrypoint_5", "func_800EE7F8", "func_800C810C", "func_800C7980", "_mlspline_entrypoint_6", "mlspline_entrypoint_6", "_mlspline_entrypoint_7", "mlspline_entrypoint_7", "_mlspline_entrypoint_8", "mlspline_entrypoint_8", "_mlspline_entrypoint_10", "mlspline_entrypoint_10", "func_8080145C_mlspline", "func_80801488_mlspline", "func_800EEF94", "func_800C7FD4", "func_800C8070", "func_800C7E28", "_mlspline_entrypoint_13", "mlspline_entrypoint_13", "func_800D8588", "func_800D8070", "func_800D7DE8", "func_800D7948", "func_800D7E38", "func_800D7908", "func_800D7754", "func_800D7520", "func_800D86F0", "func_800D8648", "func_800D75DC", "func_800D87EC", "func_800D7900", "func_800D8744", "func_800D7570", "func_800FFAB0", "func_8010A570", "func_8010A5B0", "func_8010A610", "freelist_next", "freelist_erase", "freelist_new", "freelist_free", "freelist_clear", "rare_memset", "func_800E6A00"]
+stubs = [
+  { callee = "_glsplinenode_entrypoint_1", args = ["ptr", "ptr", "ptr", "ptr"], returns = "i32", value = 0 },
+  { callee = "func_8008FE68", args = [{ out = "f32[3]", range = [-300.0, 300.0] }] },
+  { callee = "_glintrosyncDll_entrypoint_5", returns = "f32", value = 0.5 },
+  { callee = "_seqdefine_entrypoint_0", args = ["i32"], returns = "i32", value = 677 },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800DA524", args = ["i32"] },
+  { callee = "_capod_entrypoint_16", args = ["f32"], returns = "i32", value = "random_bool" },
+  { callee = "_glsplinecs_entrypoint_1", args = ["ptr", "ptr"] },
+  { callee = "func_8010B990", args = ["ptr", "i32"], returns = "i32", value = "random" },
+]
+
+[[function]]
+original = "func_80105854"
+rust = "follow_path_to_end"
+traps = "float_to_int"
+b10 = "angles are whole degrees or authored positions and times are progress values within 0 to 1 (B-10, docs/DEVIATIONS.md section 5); see the findings report"
+inputs = [
+  { name = "actor", type = "ptr" },
+]
+allow = ["func_8001B798", "func_80105494", "freelist_at", "func_80106790", "vector_at", "func_800A516C", "func_800F18FC", "func_800F1DCC", "func_800136D0", "func_800F1A88", "func_80013B70", "func_80013ABC", "func_800EF2A0", "func_800F0D50", "func_800EFB24", "sqrtf", "mlAbsF", "func_800D8FF8", "func_80013728", "func_800C7A68", "func_800C79EC", "_mlspline_entrypoint_0", "mlspline_entrypoint_0", "_mlspline_entrypoint_2", "mlspline_entrypoint_2", "_mlspline_entrypoint_4", "mlspline_entrypoint_4", "_mlspline_entrypoint_5", "mlspline_entrypoint_5", "func_800EE7F8", "func_800C810C", "func_800C7980", "_mlspline_entrypoint_6", "mlspline_entrypoint_6", "_mlspline_entrypoint_7", "mlspline_entrypoint_7", "_mlspline_entrypoint_8", "mlspline_entrypoint_8", "_mlspline_entrypoint_10", "mlspline_entrypoint_10", "func_8080145C_mlspline", "func_80801488_mlspline", "func_800EEF94", "func_800C7FD4", "func_800C8070", "func_800C7E28", "_mlspline_entrypoint_13", "mlspline_entrypoint_13", "func_800D8588", "func_800D8070", "func_800D7DE8", "func_800D7948", "func_800D7E38", "func_800D7908", "func_800D7754", "func_800D7520", "func_800D86F0", "func_800D8648", "func_800D75DC", "func_800D87EC", "func_800D7900", "func_800D8744", "func_800D7570", "func_800FFAB0", "func_8010A570", "func_8010A5B0", "func_8010A610", "freelist_next", "freelist_erase", "freelist_new", "freelist_free", "freelist_clear", "rare_memset", "func_800E6A00"]
+stubs = [
+  { callee = "_glsplinenode_entrypoint_1", args = ["ptr", "ptr", "ptr", "ptr"], returns = "i32", value = 0 },
+  { callee = "func_8008FE68", args = [{ out = "f32[3]", range = [-300.0, 300.0] }] },
+  { callee = "_glintrosyncDll_entrypoint_5", returns = "f32", value = 0.5 },
+  { callee = "_seqdefine_entrypoint_0", args = ["i32"], returns = "i32", value = 677 },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800DA524", args = ["i32"] },
+  { callee = "_capod_entrypoint_16", args = ["f32"], returns = "i32", value = "random_bool" },
+  { callee = "_glsplinecs_entrypoint_1", args = ["ptr", "ptr"] },
+  { callee = "func_8010B990", args = ["ptr", "i32"], returns = "i32", value = "random" },
+]
+
+[[function]]
+original = "func_8010588C"
+rust = "follow_path_uncollidable"
+traps = "float_to_int"
+b10 = "angles are whole degrees or authored positions and times are progress values within 0 to 1 (B-10, docs/DEVIATIONS.md section 5); see the findings report"
+inputs = [
+  { name = "actor", type = "ptr" },
+]
+allow = ["func_8001B798", "func_80105494", "freelist_at", "func_80106790", "vector_at", "func_800A516C", "func_800F18FC", "func_800F1DCC", "func_800136D0", "func_800F1A88", "func_80013B70", "func_80013ABC", "func_800EF2A0", "func_800F0D50", "func_800EFB24", "sqrtf", "mlAbsF", "func_800D8FF8", "func_80013728", "func_800C7A68", "func_800C79EC", "_mlspline_entrypoint_0", "mlspline_entrypoint_0", "_mlspline_entrypoint_2", "mlspline_entrypoint_2", "_mlspline_entrypoint_4", "mlspline_entrypoint_4", "_mlspline_entrypoint_5", "mlspline_entrypoint_5", "func_800EE7F8", "func_800C810C", "func_800C7980", "_mlspline_entrypoint_6", "mlspline_entrypoint_6", "_mlspline_entrypoint_7", "mlspline_entrypoint_7", "_mlspline_entrypoint_8", "mlspline_entrypoint_8", "_mlspline_entrypoint_10", "mlspline_entrypoint_10", "func_8080145C_mlspline", "func_80801488_mlspline", "func_800EEF94", "func_800C7FD4", "func_800C8070", "func_800C7E28", "_mlspline_entrypoint_13", "mlspline_entrypoint_13", "func_800D8588", "func_800D8070", "func_800D7DE8", "func_800D7948", "func_800D7E38", "func_800D7908", "func_800D7754", "func_800D7520", "func_800D86F0", "func_800D8648", "func_800D75DC", "func_800D87EC", "func_800D7900", "func_800D8744", "func_800D7570", "func_800FFAB0", "func_8010A570", "func_8010A5B0", "func_8010A610", "freelist_next", "freelist_erase", "freelist_new", "freelist_free", "freelist_clear", "rare_memset", "func_800E6A00"]
+stubs = [
+  { callee = "_glsplinenode_entrypoint_1", args = ["ptr", "ptr", "ptr", "ptr"], returns = "i32", value = 0 },
+  { callee = "func_8008FE68", args = [{ out = "f32[3]", range = [-300.0, 300.0] }] },
+  { callee = "_glintrosyncDll_entrypoint_5", returns = "f32", value = 0.5 },
+  { callee = "_seqdefine_entrypoint_0", args = ["i32"], returns = "i32", value = 677 },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800DA524", args = ["i32"] },
+  { callee = "_capod_entrypoint_16", args = ["f32"], returns = "i32", value = "random_bool" },
+  { callee = "_glsplinecs_entrypoint_1", args = ["ptr", "ptr"] },
+  { callee = "func_8010B990", args = ["ptr", "i32"], returns = "i32", value = "random" },
+]
+
+[[function]]
+original = "func_801058C4"
+rust = "start_path"
+b10 = "angles are whole degrees or authored positions and times are progress values within 0 to 1 (B-10, docs/DEVIATIONS.md section 5); see the findings report"
+inputs = [
+  { name = "actor", type = "ptr" },
+  { name = "path", type = "i32", range = [-1.0, 5.0], special = [-1, 0] },
+  { name = "speed", type = "f32", range = [-300.0, 300.0], special = [0.0, 100.0, -100.0] },
+  { name = "to_start", type = "i32", range = [0.0, 1.0], special = [0, 1] },
+]
+allow = ["func_8001B798", "func_80105494", "freelist_at", "func_80106790", "vector_at", "func_800A516C", "func_800F18FC", "func_800F1DCC", "func_800136D0", "func_800F1A88", "func_80013B70", "func_80013ABC", "func_800EF2A0", "func_800F0D50", "func_800EFB24", "sqrtf", "mlAbsF", "func_800D8FF8", "func_80013728", "func_800C7A68", "func_800C79EC", "_mlspline_entrypoint_0", "mlspline_entrypoint_0", "_mlspline_entrypoint_2", "mlspline_entrypoint_2", "_mlspline_entrypoint_4", "mlspline_entrypoint_4", "_mlspline_entrypoint_5", "mlspline_entrypoint_5", "func_800EE7F8", "func_800C810C", "func_800C7980", "_mlspline_entrypoint_6", "mlspline_entrypoint_6", "_mlspline_entrypoint_7", "mlspline_entrypoint_7", "_mlspline_entrypoint_8", "mlspline_entrypoint_8", "_mlspline_entrypoint_10", "mlspline_entrypoint_10", "func_8080145C_mlspline", "func_80801488_mlspline", "func_800EEF94", "func_800C7FD4", "func_800C8070", "func_800C7E28", "_mlspline_entrypoint_13", "mlspline_entrypoint_13", "func_800D8588", "func_800D8070", "func_800D7DE8", "func_800D7948", "func_800D7E38", "func_800D7908", "func_800D7754", "func_800D7520", "func_800D86F0", "func_800D8648", "func_800D75DC", "func_800D87EC", "func_800D7900", "func_800D8744", "func_800D7570", "func_800FFAB0", "func_8010A570", "func_8010A5B0", "func_8010A610", "freelist_next", "freelist_erase", "freelist_new", "freelist_free", "freelist_clear", "rare_memset", "func_800E6A00"]
+
+[[function]]
+original = "func_80105998"
+rust = "parameter_passed"
+returns = "i32"
+inputs = [
+  { name = "actor", type = "ptr" },
+  { name = "t", type = "f32", range = [0.0, 1.0], special = [0.0, 1.0, 0.5] },
+]
+allow = ["func_8001B798", "func_80105494", "freelist_at", "func_80106790", "vector_at", "func_800A516C", "func_800F18FC", "func_800F1DCC", "func_800136D0", "func_800F1A88", "func_80013B70", "func_80013ABC", "func_800EF2A0", "func_800F0D50", "func_800EFB24", "sqrtf", "mlAbsF", "func_800D8FF8", "func_80013728", "func_800C7A68", "func_800C79EC", "_mlspline_entrypoint_0", "mlspline_entrypoint_0", "_mlspline_entrypoint_2", "mlspline_entrypoint_2", "_mlspline_entrypoint_4", "mlspline_entrypoint_4", "_mlspline_entrypoint_5", "mlspline_entrypoint_5", "func_800EE7F8", "func_800C810C", "func_800C7980", "_mlspline_entrypoint_6", "mlspline_entrypoint_6", "_mlspline_entrypoint_7", "mlspline_entrypoint_7", "_mlspline_entrypoint_8", "mlspline_entrypoint_8", "_mlspline_entrypoint_10", "mlspline_entrypoint_10", "func_8080145C_mlspline", "func_80801488_mlspline", "func_800EEF94", "func_800C7FD4", "func_800C8070", "func_800C7E28", "_mlspline_entrypoint_13", "mlspline_entrypoint_13", "func_800D8588", "func_800D8070", "func_800D7DE8", "func_800D7948", "func_800D7E38", "func_800D7908", "func_800D7754", "func_800D7520", "func_800D86F0", "func_800D8648", "func_800D75DC", "func_800D87EC", "func_800D7900", "func_800D8744", "func_800D7570", "func_800FFAB0", "func_8010A570", "func_8010A5B0", "func_8010A610", "freelist_next", "freelist_erase", "freelist_new", "freelist_free", "freelist_clear", "rare_memset", "func_800E6A00"]
+
+[[function]]
+original = "func_80105A5C"
+rust = "at_path_end"
+returns = "i32"
+inputs = [
+  { name = "actor", type = "ptr" },
+]
+allow = ["func_8001B798", "func_80105494", "freelist_at", "func_80106790", "vector_at", "func_800A516C", "func_800F18FC", "func_800F1DCC", "func_800136D0", "func_800F1A88", "func_80013B70", "func_80013ABC", "func_800EF2A0", "func_800F0D50", "func_800EFB24", "sqrtf", "mlAbsF", "func_800D8FF8", "func_80013728", "func_800C7A68", "func_800C79EC", "_mlspline_entrypoint_0", "mlspline_entrypoint_0", "_mlspline_entrypoint_2", "mlspline_entrypoint_2", "_mlspline_entrypoint_4", "mlspline_entrypoint_4", "_mlspline_entrypoint_5", "mlspline_entrypoint_5", "func_800EE7F8", "func_800C810C", "func_800C7980", "_mlspline_entrypoint_6", "mlspline_entrypoint_6", "_mlspline_entrypoint_7", "mlspline_entrypoint_7", "_mlspline_entrypoint_8", "mlspline_entrypoint_8", "_mlspline_entrypoint_10", "mlspline_entrypoint_10", "func_8080145C_mlspline", "func_80801488_mlspline", "func_800EEF94", "func_800C7FD4", "func_800C8070", "func_800C7E28", "_mlspline_entrypoint_13", "mlspline_entrypoint_13", "func_800D8588", "func_800D8070", "func_800D7DE8", "func_800D7948", "func_800D7E38", "func_800D7908", "func_800D7754", "func_800D7520", "func_800D86F0", "func_800D8648", "func_800D75DC", "func_800D87EC", "func_800D7900", "func_800D8744", "func_800D7570", "func_800FFAB0", "func_8010A570", "func_8010A5B0", "func_8010A610", "freelist_next", "freelist_erase", "freelist_new", "freelist_free", "freelist_clear", "rare_memset", "func_800E6A00"]
+
+[[function]]
+original = "func_80105A9C"
+rust = "set_path_speed"
+inputs = [
+  { name = "actor", type = "ptr" },
+  { name = "speed", type = "f32", range = [-300.0, 300.0], special = [0.0, 100.0, -100.0] },
+]
+allow = ["func_8001B798", "func_80105494", "freelist_at", "func_80106790", "vector_at", "func_800A516C", "func_800F18FC", "func_800F1DCC", "func_800136D0", "func_800F1A88", "func_80013B70", "func_80013ABC", "func_800EF2A0", "func_800F0D50", "func_800EFB24", "sqrtf", "mlAbsF", "func_800D8FF8", "func_80013728", "func_800C7A68", "func_800C79EC", "_mlspline_entrypoint_0", "mlspline_entrypoint_0", "_mlspline_entrypoint_2", "mlspline_entrypoint_2", "_mlspline_entrypoint_4", "mlspline_entrypoint_4", "_mlspline_entrypoint_5", "mlspline_entrypoint_5", "func_800EE7F8", "func_800C810C", "func_800C7980", "_mlspline_entrypoint_6", "mlspline_entrypoint_6", "_mlspline_entrypoint_7", "mlspline_entrypoint_7", "_mlspline_entrypoint_8", "mlspline_entrypoint_8", "_mlspline_entrypoint_10", "mlspline_entrypoint_10", "func_8080145C_mlspline", "func_80801488_mlspline", "func_800EEF94", "func_800C7FD4", "func_800C8070", "func_800C7E28", "_mlspline_entrypoint_13", "mlspline_entrypoint_13", "func_800D8588", "func_800D8070", "func_800D7DE8", "func_800D7948", "func_800D7E38", "func_800D7908", "func_800D7754", "func_800D7520", "func_800D86F0", "func_800D8648", "func_800D75DC", "func_800D87EC", "func_800D7900", "func_800D8744", "func_800D7570", "func_800FFAB0", "func_8010A570", "func_8010A5B0", "func_8010A610", "freelist_next", "freelist_erase", "freelist_new", "freelist_free", "freelist_clear", "rare_memset", "func_800E6A00"]
+
+[[function]]
+original = "func_80105AC4"
+rust = "path_speed"
+returns = "f32"
+inputs = [
+  { name = "actor", type = "ptr" },
+]
+allow = ["func_8001B798", "func_80105494", "freelist_at", "func_80106790", "vector_at", "func_800A516C", "func_800F18FC", "func_800F1DCC", "func_800136D0", "func_800F1A88", "func_80013B70", "func_80013ABC", "func_800EF2A0", "func_800F0D50", "func_800EFB24", "sqrtf", "mlAbsF", "func_800D8FF8", "func_80013728", "func_800C7A68", "func_800C79EC", "_mlspline_entrypoint_0", "mlspline_entrypoint_0", "_mlspline_entrypoint_2", "mlspline_entrypoint_2", "_mlspline_entrypoint_4", "mlspline_entrypoint_4", "_mlspline_entrypoint_5", "mlspline_entrypoint_5", "func_800EE7F8", "func_800C810C", "func_800C7980", "_mlspline_entrypoint_6", "mlspline_entrypoint_6", "_mlspline_entrypoint_7", "mlspline_entrypoint_7", "_mlspline_entrypoint_8", "mlspline_entrypoint_8", "_mlspline_entrypoint_10", "mlspline_entrypoint_10", "func_8080145C_mlspline", "func_80801488_mlspline", "func_800EEF94", "func_800C7FD4", "func_800C8070", "func_800C7E28", "_mlspline_entrypoint_13", "mlspline_entrypoint_13", "func_800D8588", "func_800D8070", "func_800D7DE8", "func_800D7948", "func_800D7E38", "func_800D7908", "func_800D7754", "func_800D7520", "func_800D86F0", "func_800D8648", "func_800D75DC", "func_800D87EC", "func_800D7900", "func_800D8744", "func_800D7570", "func_800FFAB0", "func_8010A570", "func_8010A5B0", "func_8010A610", "freelist_next", "freelist_erase", "freelist_new", "freelist_free", "freelist_clear", "rare_memset", "func_800E6A00"]
+
+[[function]]
+original = "func_80105AE8"
+rust = "follower_parameter"
+returns = "f32"
+inputs = [
+  { name = "actor", type = "ptr" },
+]
+allow = ["func_8001B798", "func_80105494", "freelist_at", "func_80106790", "vector_at", "func_800A516C", "func_800F18FC", "func_800F1DCC", "func_800136D0", "func_800F1A88", "func_80013B70", "func_80013ABC", "func_800EF2A0", "func_800F0D50", "func_800EFB24", "sqrtf", "mlAbsF", "func_800D8FF8", "func_80013728", "func_800C7A68", "func_800C79EC", "_mlspline_entrypoint_0", "mlspline_entrypoint_0", "_mlspline_entrypoint_2", "mlspline_entrypoint_2", "_mlspline_entrypoint_4", "mlspline_entrypoint_4", "_mlspline_entrypoint_5", "mlspline_entrypoint_5", "func_800EE7F8", "func_800C810C", "func_800C7980", "_mlspline_entrypoint_6", "mlspline_entrypoint_6", "_mlspline_entrypoint_7", "mlspline_entrypoint_7", "_mlspline_entrypoint_8", "mlspline_entrypoint_8", "_mlspline_entrypoint_10", "mlspline_entrypoint_10", "func_8080145C_mlspline", "func_80801488_mlspline", "func_800EEF94", "func_800C7FD4", "func_800C8070", "func_800C7E28", "_mlspline_entrypoint_13", "mlspline_entrypoint_13", "func_800D8588", "func_800D8070", "func_800D7DE8", "func_800D7948", "func_800D7E38", "func_800D7908", "func_800D7754", "func_800D7520", "func_800D86F0", "func_800D8648", "func_800D75DC", "func_800D87EC", "func_800D7900", "func_800D8744", "func_800D7570", "func_800FFAB0", "func_8010A570", "func_8010A5B0", "func_8010A610", "freelist_next", "freelist_erase", "freelist_new", "freelist_free", "freelist_clear", "rare_memset", "func_800E6A00"]
+
+[[function]]
+original = "func_80105B0C"
+rust = "path_yaw"
+returns = "f32"
+traps = "float_to_int"
+b10 = "angles are whole degrees or authored positions and times are progress values within 0 to 1 (B-10, docs/DEVIATIONS.md section 5); see the findings report"
+inputs = [
+  { name = "actor", type = "ptr" },
+  { name = "unused", type = "i32", range = [0.0, 0.0] },
+]
+allow = ["func_8001B798", "func_80105494", "freelist_at", "func_80106790", "vector_at", "func_800A516C", "func_800F18FC", "func_800F1DCC", "func_800136D0", "func_800F1A88", "func_80013B70", "func_80013ABC", "func_800EF2A0", "func_800F0D50", "func_800EFB24", "sqrtf", "mlAbsF", "func_800D8FF8", "func_80013728", "func_800C7A68", "func_800C79EC", "_mlspline_entrypoint_0", "mlspline_entrypoint_0", "_mlspline_entrypoint_2", "mlspline_entrypoint_2", "_mlspline_entrypoint_4", "mlspline_entrypoint_4", "_mlspline_entrypoint_5", "mlspline_entrypoint_5", "func_800EE7F8", "func_800C810C", "func_800C7980", "_mlspline_entrypoint_6", "mlspline_entrypoint_6", "_mlspline_entrypoint_7", "mlspline_entrypoint_7", "_mlspline_entrypoint_8", "mlspline_entrypoint_8", "_mlspline_entrypoint_10", "mlspline_entrypoint_10", "func_8080145C_mlspline", "func_80801488_mlspline", "func_800EEF94", "func_800C7FD4", "func_800C8070", "func_800C7E28", "_mlspline_entrypoint_13", "mlspline_entrypoint_13", "func_800D8588", "func_800D8070", "func_800D7DE8", "func_800D7948", "func_800D7E38", "func_800D7908", "func_800D7754", "func_800D7520", "func_800D86F0", "func_800D8648", "func_800D75DC", "func_800D87EC", "func_800D7900", "func_800D8744", "func_800D7570", "func_800FFAB0", "func_8010A570", "func_8010A5B0", "func_8010A610", "freelist_next", "freelist_erase", "freelist_new", "freelist_free", "freelist_clear", "rare_memset", "func_800E6A00"]
+
+[[function]]
+original = "func_80105BAC"
+rust = "set_snap_to_floor"
+inputs = [
+  { name = "actor", type = "ptr" },
+]
+allow = ["func_8001B798", "func_80105494", "freelist_at", "func_80106790", "vector_at", "func_800A516C", "func_800F18FC", "func_800F1DCC", "func_800136D0", "func_800F1A88", "func_80013B70", "func_80013ABC", "func_800EF2A0", "func_800F0D50", "func_800EFB24", "sqrtf", "mlAbsF", "func_800D8FF8", "func_80013728", "func_800C7A68", "func_800C79EC", "_mlspline_entrypoint_0", "mlspline_entrypoint_0", "_mlspline_entrypoint_2", "mlspline_entrypoint_2", "_mlspline_entrypoint_4", "mlspline_entrypoint_4", "_mlspline_entrypoint_5", "mlspline_entrypoint_5", "func_800EE7F8", "func_800C810C", "func_800C7980", "_mlspline_entrypoint_6", "mlspline_entrypoint_6", "_mlspline_entrypoint_7", "mlspline_entrypoint_7", "_mlspline_entrypoint_8", "mlspline_entrypoint_8", "_mlspline_entrypoint_10", "mlspline_entrypoint_10", "func_8080145C_mlspline", "func_80801488_mlspline", "func_800EEF94", "func_800C7FD4", "func_800C8070", "func_800C7E28", "_mlspline_entrypoint_13", "mlspline_entrypoint_13", "func_800D8588", "func_800D8070", "func_800D7DE8", "func_800D7948", "func_800D7E38", "func_800D7908", "func_800D7754", "func_800D7520", "func_800D86F0", "func_800D8648", "func_800D75DC", "func_800D87EC", "func_800D7900", "func_800D8744", "func_800D7570", "func_800FFAB0", "func_8010A570", "func_8010A5B0", "func_8010A610", "freelist_next", "freelist_erase", "freelist_new", "freelist_free", "freelist_clear", "rare_memset", "func_800E6A00"]
+
+[[function]]
+original = "func_80105BE0"
+rust = "set_delete_at_end"
+inputs = [
+  { name = "actor", type = "ptr" },
+  { name = "delete_at_end", type = "i32", range = [0.0, 1.0], special = [0, 1] },
+]
+allow = ["func_8001B798", "func_80105494", "freelist_at", "func_80106790", "vector_at", "func_800A516C", "func_800F18FC", "func_800F1DCC", "func_800136D0", "func_800F1A88", "func_80013B70", "func_80013ABC", "func_800EF2A0", "func_800F0D50", "func_800EFB24", "sqrtf", "mlAbsF", "func_800D8FF8", "func_80013728", "func_800C7A68", "func_800C79EC", "_mlspline_entrypoint_0", "mlspline_entrypoint_0", "_mlspline_entrypoint_2", "mlspline_entrypoint_2", "_mlspline_entrypoint_4", "mlspline_entrypoint_4", "_mlspline_entrypoint_5", "mlspline_entrypoint_5", "func_800EE7F8", "func_800C810C", "func_800C7980", "_mlspline_entrypoint_6", "mlspline_entrypoint_6", "_mlspline_entrypoint_7", "mlspline_entrypoint_7", "_mlspline_entrypoint_8", "mlspline_entrypoint_8", "_mlspline_entrypoint_10", "mlspline_entrypoint_10", "func_8080145C_mlspline", "func_80801488_mlspline", "func_800EEF94", "func_800C7FD4", "func_800C8070", "func_800C7E28", "_mlspline_entrypoint_13", "mlspline_entrypoint_13", "func_800D8588", "func_800D8070", "func_800D7DE8", "func_800D7948", "func_800D7E38", "func_800D7908", "func_800D7754", "func_800D7520", "func_800D86F0", "func_800D8648", "func_800D75DC", "func_800D87EC", "func_800D7900", "func_800D8744", "func_800D7570", "func_800FFAB0", "func_8010A570", "func_8010A5B0", "func_8010A610", "freelist_next", "freelist_erase", "freelist_new", "freelist_free", "freelist_clear", "rare_memset", "func_800E6A00"]
+

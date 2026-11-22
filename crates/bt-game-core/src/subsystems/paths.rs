@@ -78,6 +78,12 @@ pub struct Paths {
     pub loader: PathLoader,
     /// L8 node events' tables (`NodeEventTables`).
     pub node_events: NodeEventTables,
+    /// T3 (`D_8011B920`, D-4b-6): the switch the node walk reads; set from
+    /// the ROM's word by the paths' loader, `false` by `Default` (the word is
+    /// 0 in the build, and no function writes it). When it is set, a node's
+    /// stop that ends a walk moves the follower's parameter 0.00001 past the
+    /// value it had before the node ran.
+    pub node_nudge: bool,
 }
 
 /// F8. The state trait.

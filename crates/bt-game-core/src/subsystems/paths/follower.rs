@@ -21,20 +21,45 @@
 //! | `func_800D8070` | [`advance_follower`] (with the helpers `hold_follower`, `trigger_passed_nodes`) |
 //! | `func_800D8588` | [`step_follower`] |
 //!
-//! `func_800D7900` (empty, called once by `func_800D7948`) is dropped. The
-//! functions from `func_80105410` on (F30 to F51) are the next part's.
+//! `func_800D7900` (empty, called once by `func_800D7948`) is dropped.
+//!
+//! The part `rest_paths_b` ports the pool of followers and the functions of
+//! the actor's path (`core2/1EDED00.c`, F30 to F51):
+//!
+//! | Original | Rust |
+//! |---|---|
+//! | `func_80105410`, `func_80105438` | [`init_path_followers`], [`free_path_followers`] |
+//! | `func_8010545C` | dropped (the pool's defragmentation, D-20) |
+//! | `func_80105494` | [`follower`], [`follower_mut`] |
+//! | `func_801054D4` | [`step_path`] |
+//! | `func_8010556C`, `func_80105634` | [`acquire_path_follower`], [`release_path_follower`] |
+//! | `func_8010568C` | [`has_path`] |
+//! | `func_801056EC` | [`set_path_parameter`] |
+//! | `func_8010573C` | [`place_and_orient`] |
+//! | `func_80105834` | [`follow_path`] |
+//! | `func_80105854` | [`follow_path_to_end`] |
+//! | `func_8010588C` | [`follow_path_uncollidable`] |
+//! | `func_801058C4` | [`start_path`] |
+//! | `func_80105998` | [`parameter_passed`] |
+//! | `func_80105A5C` | [`at_path_end`] |
+//! | `func_80105A9C`, `func_80105AC4`, `func_80105AE8` | [`set_path_speed`], [`path_speed`], [`follower_parameter`] |
+//! | `func_80105B0C` | [`path_yaw`] |
+//! | `func_80105BAC`, `func_80105BE0` | [`set_snap_to_floor`], [`set_delete_at_end`] |
+//!
+//! `func_800D8808` (F29) is [`release_path_focus`](super::registry::release_path_focus).
 //!
 //! # The follower of an actor
 //!
-//! The original reaches the follower through `func_80105494` (F33, the next
-//! part), which gives the pool's element of the actor's follower id, or NULL
-//! for the id 0; every function here then reads or writes through the
-//! pointer without a test. The functions here reach it through a private
-//! accessor that stops with `paths: <function> on an actor without a
-//! follower` (G11: the original reads or writes through NULL), or with `paths:
-//! no follower pool` when the pool does not exist. A function that the
-//! original lets pass without touching the follower (an unknown mode, a node
-//! walk of a path without nodes) does not stop.
+//! The original reaches the follower through `func_80105494` ([`follower`]),
+//! which gives the pool's element of the actor's follower id, or NULL for
+//! the id 0; most functions then read or write through the pointer without
+//! a test. The functions of this file reach it through [`follower`] and stop
+//! with `paths: <function> on an actor without a follower` (G11: the
+//! original reads or writes through NULL), or with `paths: no follower pool`
+//! when the pool does not exist. A function that the original lets pass
+//! without touching the follower (an unknown mode, a node walk of a path
+//! without nodes, [`set_snap_to_floor`], [`set_delete_at_end`], [`has_path`])
+//! does not stop.
 //!
 //! # Equivalence decisions
 //!
@@ -54,7 +79,8 @@
 //!   only (every caller passes a literal); the original steps by `direction`
 //!   nodes of 20 bytes. A walk that leaves the node list stops (G15): `paths:
 //!   node walk leaves the node list`. The nudge of the parameter after a
-//!   stop ([`node_nudge`]) is off in the data.
+//!   stop ([`Paths::node_nudge`](super::Paths::node_nudge), `D_8011B920`) is
+//!   off in the data.
 //! - **The calls into 4d** are [`PathLeafWorld`] methods (the node events,
 //!   the script, the intro's clock, the sequence flag, the camera pod's
 //!   clock); the game flags are [`ProgressWorld`](crate::subsystems::progress::ProgressWorld)'s, the player's position
@@ -62,14 +88,40 @@
 //! - **Order of the stores** of a step: the previous parameter, the
 //!   parameter, the actor's position, then the first-step copy of the angles
 //!   to the rotation and the orientation (the yaw before the pitch).
+//! - **The pool** (`D_80136EC0`, D-20): the original makes it with
+//!   `freelist_new(0x48, 8)` and frees it with `freelist_free`, which leaves
+//!   the global pointing at the freed block. The port has `followers` as
+//!   `Some(pool)` and `None` after the free; a call that reaches the pool
+//!   after its free stops (`paths: no follower pool`) where the original
+//!   reads the stale block \[A\]. A second free does nothing.
+//! - **The move step** of a follower that snaps to the floor
+//!   (`func_8010B990(actor, 0x6000)`) moves the actor with the `Motion` of
+//!   its local block: [`step_path`] reads the 0x20 bytes of the actor's
+//!   `local` as a [`Motion`] (big-endian floats, Q-4b2-25, answered (b): a
+//!   kind that snaps to the floor keeps `Motion` as its local block), calls
+//!   [`PhysicsWorld::move_actor`](crate::actors::framework::world::PhysicsWorld::move_actor) and stores the block back.
+//! - **The marker's path bit** (F42): the plan names marker +0x28 bit 10
+//!   `path_steered` (N10, "read by no function found"). It is bit 10 of the
+//!   marker's packed word, which stage F names
+//!   [`MarkerPacked::touches_triggers`](crate::actors::framework::markers::MarkerPacked::touches_triggers)
+//!   and `move_to` reads: a steered marker sets off the triggers it touches.
+//!   [`follow_path_uncollidable`] sets that bit (the marker has no setter
+//!   for it) and no `path_steered` is declared.
+//! - **Bitfield stores** (`func_8010556C`, `func_80105BE0`): a one-bit field
+//!   takes the low bit of the stored `int` (`motion.intro_sync` the low bit
+//!   of the animation settings' flag byte; `delete_at_end` of `on`).
 
 use crate::actors::framework::array::ActorIndex;
-use crate::actors::framework::world::ActorWorld;
+use crate::actors::framework::components::PathFollowerId;
+use crate::actors::framework::markers::set_collidable;
+use crate::actors::framework::world::{ActorWorld, EngineWorld};
 use crate::subsystems::paths::registry::{
-    PathLeafWorld, PathsEnv, SplinePath, cache_loop_parameter, node_nudge, nodes_passed,
-    untested_nodes, untested_path, untested_path_mut, wrapped_step,
+    PathLeafWorld, PathsEnv, SplinePath, cache_loop_parameter, nodes_passed, place_on_path,
+    set_path_start, untested_nodes, untested_path, untested_path_mut, wrapped_step,
 };
 use crate::subsystems::paths::{PathId, PathState};
+use crate::subsystems::physics::steps::{Motion, MoveSteps};
+use bt_core::collections::FreeListPool;
 use bt_core::math::angle::signed_angle_difference;
 use bt_core::math::spatial::look_rotation;
 use bt_core::math::spline_path::{position, tangent_and_angles};
@@ -192,6 +244,14 @@ impl FollowerMotion {
         self.0 >> 31 != 0
     }
 
+    pub fn set_snap_to_floor(&mut self, on: bool) {
+        self.0 = with_flag(self.0, 31, on);
+    }
+
+    pub fn set_intro_sync(&mut self, on: bool) {
+        self.0 = with_flag(self.0, 30, on);
+    }
+
     /// Bit 30: the follower's waits use the intro's time.
     pub fn intro_sync(self) -> bool {
         self.0 >> 30 & 1 != 0
@@ -244,12 +304,20 @@ impl FollowerOptions {
     pub fn delete_at_end(self) -> bool {
         self.0 >> 5 & 1 != 0
     }
+
+    pub fn set_delete_at_end(&mut self, on: bool) {
+        self.0 = with_flag(self.0, 5, on);
+    }
 }
 
 impl FollowerHolds {
     /// Bits 31 to 29: the speed class.
     pub fn speed_class(self) -> u32 {
         bit_field(self.0, 29, 3)
+    }
+
+    pub fn set_speed_class(&mut self, class: u32) {
+        self.0 = with_field(self.0, 29, 3, class);
     }
 
     /// Bit 28 (L8, Q-4dL8-11 (c)).
@@ -363,24 +431,51 @@ pub enum NodeIndex {
     End,
 }
 
+/// F33. The path follower of an actor: the pool's element of the follower id
+/// in the actor's word at +0x7C, or `None` for the id 0 (the original's
+/// NULL).
+///
+/// # Panics
+///
+/// For an actor that has a follower id while the pool does not exist
+/// (`paths: no follower pool`).
+#[doc(alias = "func_80105494")]
+pub fn follower<W: ActorWorld + PathState>(world: &W, actor: ActorIndex) -> Option<&PathFollower> {
+    let id = world.actors().get(actor).activity.path_follower()?;
+    let pool = world
+        .paths()
+        .followers
+        .as_ref()
+        .expect("paths: no follower pool");
+    Some(pool.at(i32::from(id.0.get())))
+}
+
+/// F33. [`follower`], to change.
+///
+/// # Panics
+///
+/// As [`follower`].
+#[doc(alias = "func_80105494")]
+pub fn follower_mut<W: ActorWorld + PathState>(
+    world: &mut W,
+    actor: ActorIndex,
+) -> Option<&mut PathFollower> {
+    let id = world.actors().get(actor).activity.path_follower()?;
+    let pool = world
+        .paths_mut()
+        .followers
+        .as_mut()
+        .expect("paths: no follower pool");
+    Some(pool.at_mut(i32::from(id.0.get())))
+}
+
 /// The follower of an actor, or the stop of the original on its NULL (G11).
 fn record<'w, W: ActorWorld + PathState>(
     world: &'w W,
     actor: ActorIndex,
     who: &'static str,
 ) -> &'w PathFollower {
-    let id = world
-        .actors()
-        .get(actor)
-        .activity
-        .path_follower()
-        .unwrap_or_else(|| panic!("paths: {who} on an actor without a follower"));
-    let pool = world
-        .paths()
-        .followers
-        .as_ref()
-        .expect("paths: no follower pool");
-    pool.at(i32::from(id.0.get()))
+    follower(world, actor).unwrap_or_else(|| panic!("paths: {who} on an actor without a follower"))
 }
 
 /// The follower of an actor to change (G11).
@@ -389,18 +484,8 @@ fn record_mut<'w, W: ActorWorld + PathState>(
     actor: ActorIndex,
     who: &'static str,
 ) -> &'w mut PathFollower {
-    let id = world
-        .actors()
-        .get(actor)
-        .activity
-        .path_follower()
-        .unwrap_or_else(|| panic!("paths: {who} on an actor without a follower"));
-    let pool = world
-        .paths_mut()
-        .followers
-        .as_mut()
-        .expect("paths: no follower pool");
-    pool.at_mut(i32::from(id.0.get()))
+    follower_mut(world, actor)
+        .unwrap_or_else(|| panic!("paths: {who} on an actor without a follower"))
 }
 
 /// F13. Sets the follower's orientation options for the mode 1 to 7: no
@@ -646,7 +731,7 @@ pub fn orientation_flags<W: ActorWorld + PathState>(world: &W, actor: ActorIndex
 /// not marked backward, backward the marked ones; the walk stops after a
 /// node whose event answers 1, and the answer is the last node's. After each
 /// node that ran, a window of the follower that the parameter has left is
-/// cleared. With the nudge set ([`node_nudge`]) a walk that ended on a stop
+/// cleared. With the nudge set ([`Paths::node_nudge`](super::Paths::node_nudge)) a walk that ended on a stop
 /// moves the follower's parameter 0.00001 past the value it had before the
 /// last node ran.
 ///
@@ -675,7 +760,7 @@ pub fn trigger_nodes<W: ActorWorld + PathState + PathLeafWorld>(
         end,
         end_offset,
         direction,
-        node_nudge(),
+        world.paths().node_nudge,
     )
 }
 
@@ -989,11 +1074,459 @@ pub fn step_follower<W: PathsEnv>(world: &mut W, actor: ActorIndex, flags: Orien
     total != 0
 }
 
+/// F30. Makes the pool of followers, eight to start with (it grows when they
+/// are taken). A pool that exists is replaced (the original loses it).
+#[doc(alias = "func_80105410")]
+pub fn init_path_followers<W: PathState>(world: &mut W) {
+    world.paths_mut().followers = Some(FreeListPool::new(8));
+}
+
+/// F31. Frees the pool of followers. The original leaves the global pointing
+/// at the freed block; the port has no pool afterwards (see the module
+/// documentation). Nothing happens without a pool.
+#[doc(alias = "func_80105438")]
+pub fn free_path_followers<W: PathState>(world: &mut W) {
+    if let Some(pool) = world.paths_mut().followers.take() {
+        pool.free();
+    }
+}
+
+/// The 0x20 bytes of an actor's local block as the `Motion` the move steps
+/// take (eight big-endian floats, `Motion`'s fields in order).
+fn motion_of(local: &[u8; 0x20]) -> Motion {
+    let float = |index: usize| {
+        f32::from_be_bytes(
+            local[4 * index..4 * index + 4]
+                .try_into()
+                .expect("four bytes"),
+        )
+    };
+    Motion {
+        anchor: Vec3 {
+            x: float(0),
+            y: float(1),
+            z: float(2),
+        },
+        speed: float(3),
+        velocity: Vec3 {
+            x: float(4),
+            y: float(5),
+            z: float(6),
+        },
+        vertical: float(7),
+    }
+}
+
+/// Stores a `Motion` back into the local block it came from.
+fn store_motion(local: &mut [u8; 0x20], motion: &Motion) {
+    let floats = [
+        motion.anchor.x,
+        motion.anchor.y,
+        motion.anchor.z,
+        motion.speed,
+        motion.velocity.x,
+        motion.velocity.y,
+        motion.velocity.z,
+        motion.vertical,
+    ];
+    for (index, value) in floats.into_iter().enumerate() {
+        local[4 * index..4 * index + 4].copy_from_slice(&value.to_be_bytes());
+    }
+}
+
+/// Runs `step` on the `Motion` of the actor's local block, which it then
+/// stores back (Q-4b2-25 (a)).
+fn with_motion<W: ActorWorld>(
+    world: &mut W,
+    actor: ActorIndex,
+    step: impl FnOnce(&mut W, &mut Motion),
+) {
+    let mut motion = motion_of(&world.actors().get(actor).local);
+    step(world, &mut motion);
+    store_motion(&mut world.actors_mut().get_mut(actor).local, &motion);
+}
+
+/// The move word of a follower that snaps to the floor.
+const SNAP_STEPS: MoveSteps = MoveSteps(0x6000);
+
+/// F34. One step of the actor's follower ([`step_follower`] with the flags
+/// of [`orientation_flags`]); then, for a follower that snaps to the floor,
+/// one move step of the actor ([`PhysicsWorld::move_actor`](crate::actors::framework::world::PhysicsWorld::move_actor) with the word
+/// `0x6000`, on the `Motion` of the actor's local block), and, for a
+/// follower that deletes its actor at the path's end, the actor marked for
+/// deletion once the parameter is 1. Whether the step had a path.
+///
+/// # Panics
+///
+/// For an actor without a follower (G11) and as [`step_follower`].
+#[doc(alias = "func_801054D4")]
+pub fn step_path<W: PathsEnv>(world: &mut W, actor: ActorIndex) -> bool {
+    let flags = orientation_flags(world, actor);
+    let result = step_follower(world, actor, flags);
+    let follower = record(world, actor, "step_path");
+    let (snaps, deletes) = (
+        follower.motion.snap_to_floor(),
+        follower.options.delete_at_end(),
+    );
+    if snaps {
+        with_motion(world, actor, |world, motion| {
+            world.move_actor(actor, motion, SNAP_STEPS);
+        });
+    }
+    if deletes && at_path_end(world, actor) {
+        world.framework_mut().mark_for_deletion(actor);
+    }
+    result
+}
+
+/// F35. Gives the actor a new follower: the pool's next slot, zeroed, with no
+/// path (-1), speed 100, speed class 7 (all set), and the intro flag of the
+/// animation settings (`func_800E6A00`, its low bit). The actor's follower
+/// id becomes the slot (its low twelve bits).
+///
+/// # Panics
+///
+/// Without a pool (`paths: no follower pool`).
+#[doc(alias = "func_8010556C")]
+pub fn acquire_path_follower<W: ActorWorld + PathState + EngineWorld>(
+    world: &mut W,
+    actor: ActorIndex,
+) -> &mut PathFollower {
+    let intro_flag = world.animation_settings().default_mode_flag() & 1 != 0;
+    acquire_with(world, actor, intro_flag)
+}
+
+/// F35 with the intro flag given.
+fn acquire_with<W: ActorWorld + PathState>(
+    world: &mut W,
+    actor: ActorIndex,
+    intro_flag: bool,
+) -> &mut PathFollower {
+    let pool = world
+        .paths_mut()
+        .followers
+        .as_mut()
+        .expect("paths: no follower pool");
+    let (index, record) = pool.take_slot();
+    *record = PathFollower::default();
+    record.head.set_path(PathId(-1));
+    record.holds.set_speed_class(7);
+    record.speed = 100.0;
+    record.motion.set_intro_sync(intro_flag);
+    world
+        .actors_mut()
+        .get_mut(actor)
+        .activity
+        .set_path_follower(PathFollowerId::from_raw((index & 0xFFF) as u16));
+    follower_mut(world, actor).expect("the follower just given")
+}
+
+/// F36. Gives the actor's follower back: the slot is erased, the actor's
+/// follower id cleared (the other bits of the word stay) and its behaviour
+/// bit 4 ([`alternative_update`](crate::actors::framework::flags::BehaviourFlags::alternative_update))
+/// cleared. An actor without a follower is left alone.
+///
+/// # Panics
+///
+/// For a follower id while the pool does not exist (`paths: no follower pool`).
+#[doc(alias = "func_80105634")]
+pub fn release_path_follower<W: ActorWorld + PathState>(world: &mut W, actor: ActorIndex) {
+    let Some(id) = world.actors().get(actor).activity.path_follower() else {
+        return;
+    };
+    world
+        .paths_mut()
+        .followers
+        .as_mut()
+        .expect("paths: no follower pool")
+        .erase(i32::from(id.0.get()));
+    let actor = world.actors_mut().get_mut(actor);
+    actor.activity.set_path_follower(None);
+    actor.behaviour.set_alternative_update(false);
+}
+
+/// F37. Whether the actor has a follower with a path (the path -1 is none);
+/// otherwise false, and the actor is marked for deletion if `delete_if_not`.
+///
+/// # Panics
+///
+/// As [`follower`].
+#[doc(alias = "func_8010568C")]
+pub fn has_path<W: ActorWorld + PathState>(
+    world: &mut W,
+    actor: ActorIndex,
+    delete_if_not: bool,
+) -> bool {
+    if follower(world, actor).is_some_and(|follower| follower.head.path() != PathId(-1)) {
+        return true;
+    }
+    if delete_if_not {
+        world.framework_mut().mark_for_deletion(actor);
+    }
+    false
+}
+
+/// F38. Puts the actor's follower at the parameter `t` and the actor on the
+/// path there: the previous parameter becomes the old one, then `t`, then
+/// the position.
+///
+/// # Panics
+///
+/// For an actor without a follower (G11), a path id the registry does not
+/// have (-1 included, G12) and as [`place_on_path`].
+#[doc(alias = "func_801056EC")]
+pub fn set_path_parameter<W: ActorWorld + PathState>(world: &mut W, actor: ActorIndex, t: f32) {
+    let follower = record_mut(world, actor, "set_path_parameter");
+    follower.previous_t = follower.t;
+    follower.t = t;
+    let path = follower.head.path();
+    place_actor(world, actor, path, t);
+}
+
+/// The actor's position set to the point of a path at `t`.
+fn place_actor<W: ActorWorld + PathState>(world: &mut W, actor: ActorIndex, path: PathId, t: f32) {
+    let mut position = world.actors().get(actor).position;
+    place_on_path(&world.paths().registry, path, t, &mut position);
+    world.actors_mut().get_mut(actor).position = position;
+}
+
+/// F39. [`set_path_parameter`] and the actor's angles from the path's
+/// tangent there, for the bits [`orientation_flags`] gives (a source that is
+/// the blend leaves its angle alone): the tangent's yaw turned by 180
+/// degrees and its pitch mirrored; the rotation then becomes the target
+/// angles (the yaw first).
+///
+/// # Panics
+///
+/// As [`set_path_parameter`] (the follower is read before the stores), and as
+/// the tangent's angles.
+#[doc(alias = "func_8010573C")]
+pub fn place_and_orient<W: ActorWorld + PathState>(world: &mut W, actor: ActorIndex, t: f32) {
+    let flags = orientation_flags(world, actor);
+    let follower = record_mut(world, actor, "place_and_orient");
+    follower.previous_t = follower.t;
+    follower.t = t;
+    let path = follower.head.path();
+    place_actor(world, actor, path, t);
+    let (yaw, pitch) = tangent_angles(untested_path(&world.paths().registry, path), t, false);
+    let actor = world.actors_mut().get_mut(actor);
+    if flags.0 & OrientFlags::TANGENT_YAW != 0 {
+        actor.target_yaw = yaw;
+    }
+    if flags.0 & OrientFlags::TANGENT_PITCH != 0 {
+        actor.target_pitch = pitch;
+    }
+    actor.rotation.y = actor.target_yaw;
+    actor.rotation.x = actor.target_pitch;
+}
+
+/// F40. The actor's follower steps ([`step_path`]); the shadow kind's
+/// alternative update. The original is declared without an argument and
+/// passes its caller's.
+///
+/// # Panics
+///
+/// As [`step_path`].
+#[doc(alias = "func_80105834")]
+pub fn follow_path<W: PathsEnv>(world: &mut W, actor: ActorIndex) {
+    step_path(world, actor);
+}
+
+/// F41. [`step_path`], then the actor is marked for deletion if its follower
+/// is at the path's end (whatever the follower's own delete bit says).
+///
+/// # Panics
+///
+/// As [`step_path`].
+#[doc(alias = "func_80105854")]
+pub fn follow_path_to_end<W: PathsEnv>(world: &mut W, actor: ActorIndex) {
+    step_path(world, actor);
+    if at_path_end(world, actor) {
+        world.framework_mut().mark_for_deletion(actor);
+    }
+}
+
+/// F42. Makes the actor's marker not collidable and sets its bit 10 (the
+/// triggers bit: see the module documentation), then [`step_path`].
+///
+/// # Panics
+///
+/// For an actor without a marker, and as [`step_path`].
+#[doc(alias = "func_8010588C")]
+pub fn follow_path_uncollidable<W: PathsEnv>(world: &mut W, actor: ActorIndex) {
+    set_collidable(world, actor, false);
+    let marker = world
+        .actors()
+        .get(actor)
+        .marker
+        .expect("paths: follow_path_uncollidable on an actor without a marker");
+    world.markers_mut().get_mut(marker).packed.0 |= 1 << 10;
+    step_path(world, actor);
+}
+
+/// F43. Starts the actor on a path: the follower (made if the actor has
+/// none) takes the path unless it is -1; when `to_start`, the path's first
+/// point is set to the actor's position ([`set_path_start`]: the original
+/// moves the path start to the actor, not the actor to the start); the
+/// parameter and the previous one become 0, the speed `speed`, the actor's
+/// path bit (behaviour bit 4) is set, the follower is started and its speed
+/// class is 0.
+///
+/// # Panics
+///
+/// For an actor without a follower while the pool does not exist, and for
+/// `to_start` on no path or a path the registry does not have (G12).
+#[doc(alias = "func_801058C4")]
+pub fn start_path<W: ActorWorld + PathState + EngineWorld>(
+    world: &mut W,
+    actor: ActorIndex,
+    path: PathId,
+    speed: f32,
+    to_start: bool,
+) {
+    if follower(world, actor).is_none() {
+        acquire_path_follower(world, actor);
+    }
+    begin_path(world, actor, path, speed, to_start);
+}
+
+/// F43 for an actor that has a follower.
+fn begin_path<W: ActorWorld + PathState>(
+    world: &mut W,
+    actor: ActorIndex,
+    path: PathId,
+    speed: f32,
+    to_start: bool,
+) {
+    let follower = record_mut(world, actor, "start_path");
+    if path != PathId(-1) {
+        follower.head.set_path(path);
+    }
+    let path = follower.head.path();
+    if to_start {
+        let position = world.actors().get(actor).position;
+        set_path_start(&mut world.paths_mut().registry, path, &position);
+    }
+    let follower = record_mut(world, actor, "start_path");
+    follower.t = 0.0;
+    follower.previous_t = 0.0;
+    follower.speed = speed;
+    world
+        .actors_mut()
+        .get_mut(actor)
+        .behaviour
+        .set_alternative_update(true);
+    let follower = record_mut(world, actor, "start_path");
+    follower.head.set_started(true);
+    follower.holds.set_speed_class(0);
+}
+
+/// F44. Whether `t` lies in the span the follower's last step covered, from
+/// the previous parameter up to (not including) the current one; a span that
+/// wrapped (previous above current) is the two ends. Equal parameters cover
+/// nothing.
+///
+/// # Panics
+///
+/// For an actor without a follower (G11).
+#[doc(alias = "func_80105998")]
+pub fn parameter_passed<W: ActorWorld + PathState>(world: &W, actor: ActorIndex, t: f32) -> bool {
+    let follower = record(world, actor, "parameter_passed");
+    let (current, previous) = (follower.t, follower.previous_t);
+    if previous == current {
+        false
+    } else if previous < current {
+        previous <= t && t < current
+    } else {
+        previous <= t || t < current
+    }
+}
+
+/// F45. Whether the actor's follower is at the path's end: its parameter is
+/// exactly 1.0.
+///
+/// # Panics
+///
+/// For an actor without a follower (G11).
+#[doc(alias = "func_80105A5C")]
+pub fn at_path_end<W: ActorWorld + PathState>(world: &W, actor: ActorIndex) -> bool {
+    record(world, actor, "at_path_end").t == 1.0
+}
+
+/// F46. Sets the speed of the actor's follower.
+///
+/// # Panics
+///
+/// For an actor without a follower (G11).
+#[doc(alias = "func_80105A9C")]
+pub fn set_path_speed<W: ActorWorld + PathState>(world: &mut W, actor: ActorIndex, speed: f32) {
+    record_mut(world, actor, "set_path_speed").speed = speed;
+}
+
+/// F47. The speed of the actor's follower.
+///
+/// # Panics
+///
+/// For an actor without a follower (G11).
+#[doc(alias = "func_80105AC4")]
+pub fn path_speed<W: ActorWorld + PathState>(world: &W, actor: ActorIndex) -> f32 {
+    record(world, actor, "path_speed").speed
+}
+
+/// F48. The parameter of the actor's follower.
+///
+/// # Panics
+///
+/// For an actor without a follower (G11).
+#[doc(alias = "func_80105AE8")]
+pub fn follower_parameter<W: ActorWorld + PathState>(world: &W, actor: ActorIndex) -> f32 {
+    record(world, actor, "follower_parameter").t
+}
+
+/// F49. The yaw of the path's tangent at the follower's parameter, turned by
+/// 180 degrees when [`orientation_flags`] takes the yaw from the tangent. (The
+/// original's second argument is unused and dropped.)
+///
+/// # Panics
+///
+/// For an actor without a follower (G11), a path id the registry does not
+/// have (-1 included, G12) and as the tangent's angles.
+#[doc(alias = "func_80105B0C")]
+pub fn path_yaw<W: ActorWorld + PathState>(world: &W, actor: ActorIndex) -> f32 {
+    let t = record(world, actor, "path_yaw").t;
+    let flags = orientation_flags(world, actor);
+    let path = record(world, actor, "path_yaw").head.path();
+    let path = untested_path(&world.paths().registry, path);
+    tangent_angles(path, t, flags.0 & OrientFlags::TANGENT_YAW == 0).0
+}
+
+/// F50. Makes the actor's follower snap to the floor (see [`step_path`]).
+/// Nothing happens for an actor without a follower.
+#[doc(alias = "func_80105BAC")]
+pub fn set_snap_to_floor<W: ActorWorld + PathState>(world: &mut W, actor: ActorIndex) {
+    if let Some(follower) = follower_mut(world, actor) {
+        follower.motion.set_snap_to_floor(true);
+    }
+}
+
+/// F51. Sets whether the actor is deleted when its follower reaches the
+/// path's end ([`step_path`]). Nothing happens for an actor without a
+/// follower. (The original's argument is an `int` stored into a one-bit
+/// field, so its low bit counts; no caller exists, and the port takes the
+/// flag.)
+#[doc(alias = "func_80105BE0")]
+pub fn set_delete_at_end<W: ActorWorld + PathState>(world: &mut W, actor: ActorIndex, on: bool) {
+    if let Some(follower) = follower_mut(world, actor) {
+        follower.options.set_delete_at_end(on);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::actors::framework::array::{Actor, Actors};
     use crate::actors::framework::components::PathFollowerId;
+    use crate::actors::framework::flags::{ActivityFlags, BehaviourFlags};
     use crate::actors::framework::kind::{ActorId, ActorInfo, KindRef};
     use crate::actors::framework::markers::MarkerId;
     use crate::actors::framework::world::Framework;
@@ -1400,7 +1933,7 @@ mod tests {
         walk_nodes(&mut world, A, PathId(0), first, end, 0, 1, true);
         assert_eq!(follower_of(&world).t, 0.25);
         // The data's flag is off.
-        assert!(!node_nudge());
+        assert!(!Paths::default().node_nudge);
     }
 
     #[test]
@@ -1696,5 +2229,405 @@ mod tests {
         off_clock.blend = FollowerBlend(2 << 29);
         blend_window(&mut world, A, OrientFlags(0), &off_clock);
         assert_eq!(follower_of(&world).window_start, 0.0);
+    }
+
+    #[test]
+    fn the_pool_is_made_with_eight_and_freed() {
+        let mut world = world(vec![]);
+        init_path_followers(&mut world);
+        let pool = world.paths.followers.as_ref().expect("the pool");
+        assert_eq!(pool.capacity(), 9);
+        assert_eq!(pool.slots[0].next_free, 1);
+        free_path_followers(&mut world);
+        assert!(world.paths.followers.is_none());
+        // A second free does nothing.
+        free_path_followers(&mut world);
+        assert!(world.paths.followers.is_none());
+    }
+
+    #[test]
+    fn the_follower_of_an_actor_is_the_pools_element_of_its_id() {
+        let mut world = world(vec![]);
+        follower_mut_of(&mut world).speed = 7.0;
+        assert_eq!(follower(&world, A).map(|f| f.speed), Some(7.0));
+        follower_mut(&mut world, A).unwrap().speed = 9.0;
+        assert_eq!(follower_of(&world).speed, 9.0);
+        without_follower(&mut world);
+        assert!(follower(&world, A).is_none());
+        assert!(follower_mut(&mut world, A).is_none());
+    }
+
+    #[test]
+    #[should_panic(expected = "paths: no follower pool")]
+    fn a_follower_id_without_a_pool_stops() {
+        let mut world = world(vec![]);
+        world.paths.followers = None;
+        follower(&world, A);
+    }
+
+    #[test]
+    fn a_new_follower_is_zeroed_with_no_path_speed_100_and_class_7() {
+        let mut world = world(vec![]);
+        without_follower(&mut world);
+        // The slot is taken from the chain: slot 2, the first one free after
+        // slot 1 (which `world` took).
+        let record = acquire_with(&mut world, A, true);
+        assert_eq!(record.head.path(), PathId(-1));
+        assert_eq!((record.speed, record.holds.speed_class()), (100.0, 7));
+        assert!(record.motion.intro_sync() && !record.motion.snap_to_floor());
+        assert_eq!(
+            (record.t, record.previous_t, record.options.0),
+            (0.0, 0.0, 0)
+        );
+        assert_eq!(
+            world.framework.actors.get(A).activity.path_follower(),
+            PathFollowerId::from_raw(2)
+        );
+        // A slot given back keeps its old bytes until it is taken again: the
+        // new follower is zeroed anyway.
+        follower_mut_of(&mut world).speed = 3.0;
+        release_path_follower(&mut world, A);
+        assert!(
+            world
+                .framework
+                .actors
+                .get(A)
+                .activity
+                .path_follower()
+                .is_none()
+        );
+        let record = acquire_with(&mut world, A, false);
+        assert_eq!((record.speed, record.t), (100.0, 0.0));
+        assert!(!record.motion.intro_sync());
+        assert_eq!(
+            world.framework.actors.get(A).activity.path_follower(),
+            PathFollowerId::from_raw(2)
+        );
+    }
+
+    #[test]
+    fn a_released_follower_clears_its_id_and_the_actors_path_bit_only() {
+        let mut world = world(vec![]);
+        let actor = world.framework.actors.get_mut(A);
+        actor.behaviour = BehaviourFlags(u32::MAX);
+        actor.activity = ActivityFlags(actor.activity.0 | 0xFFFF_F000);
+        release_path_follower(&mut world, A);
+        let actor = world.framework.actors.get(A);
+        assert_eq!(actor.behaviour.0, !0x10u32);
+        assert_eq!(actor.activity.0, 0xFFFF_F000);
+        // The slot is the next one handed out.
+        assert_eq!(
+            world.paths.followers.as_ref().unwrap().slots[0].next_free,
+            1
+        );
+        // An actor without one is left alone.
+        release_path_follower(&mut world, A);
+        assert_eq!(world.framework.actors.get(A).behaviour.0, !0x10u32);
+    }
+
+    fn world_without_follower() -> TestWorld {
+        let mut w = world(vec![]);
+        without_follower(&mut w);
+        w
+    }
+
+    #[test]
+    fn an_actor_has_a_path_when_its_follower_has_one() {
+        let mut world = world(vec![]);
+        assert!(has_path(&mut world, A, true));
+        assert_eq!(world.framework.pending_deletes, 0);
+        // Only -1 is no path.
+        follower_mut_of(&mut world).head.set_path(PathId(-2));
+        assert!(has_path(&mut world, A, true));
+        follower_mut_of(&mut world).head.set_path(PathId(-1));
+        assert!(!has_path(&mut world, A, false));
+        assert_eq!(world.framework.pending_deletes, 0);
+        assert!(!has_path(&mut world, A, true));
+        assert_eq!(world.framework.pending_deletes, 1);
+        assert!(world.framework.actors.get(A).lifecycle.pending_delete());
+        // No follower: the same.
+        let mut world = world_without_follower();
+        assert!(!has_path(&mut world, A, false));
+        assert_eq!(world.framework.pending_deletes, 0);
+        assert!(!has_path(&mut world, A, true));
+        assert_eq!(world.framework.pending_deletes, 1);
+    }
+
+    #[test]
+    fn the_parameter_is_set_and_the_actor_placed() {
+        let mut world = world(vec![]);
+        follower_mut_of(&mut world).t = 0.25;
+        set_path_parameter(&mut world, A, 0.5);
+        let follower = follower_of(&world);
+        assert_eq!((follower.previous_t, follower.t), (0.25, 0.5));
+        assert_eq!(
+            world.framework.actors.get(A).position,
+            point(50.0, 0.0, 0.0)
+        );
+    }
+
+    #[test]
+    #[should_panic(expected = "paths: set_path_parameter on an actor without a follower")]
+    fn g11_setting_the_parameter_of_no_follower_stops() {
+        set_path_parameter(&mut world_without_follower(), A, 0.5);
+    }
+
+    #[test]
+    #[should_panic(expected = "paths: no path -1")]
+    fn g12_setting_the_parameter_of_a_follower_without_a_path_stops() {
+        let mut world = world(vec![]);
+        follower_mut_of(&mut world).head.set_path(PathId(-1));
+        set_path_parameter(&mut world, A, 0.5);
+    }
+
+    #[test]
+    fn placing_and_orienting_turns_the_tangent_for_the_flags_of_the_options() {
+        let mut world = world(vec![]);
+        let actor = world.framework.actors.get_mut(A);
+        actor.target_yaw = 11.0;
+        actor.target_pitch = 22.0;
+        // Both angles from the tangent (the options blend neither): the line
+        // along +x points at yaw 270, pitch 0; turned: yaw 90, pitch 360.
+        place_and_orient(&mut world, A, 0.5);
+        let actor = world.framework.actors.get(A);
+        assert_eq!(actor.position, point(50.0, 0.0, 0.0));
+        assert_eq!((actor.target_yaw, actor.target_pitch), (90.0, 360.0));
+        assert_eq!((actor.rotation.y, actor.rotation.x), (90.0, 360.0));
+        // The yaw blended: its target stays, and the rotation follows it.
+        follower_mut_of(&mut world)
+            .options
+            .set_interpolates_yaw(true);
+        world.framework.actors.get_mut(A).target_yaw = 11.0;
+        place_and_orient(&mut world, A, 0.75);
+        let actor = world.framework.actors.get(A);
+        assert_eq!((actor.target_yaw, actor.rotation.y), (11.0, 11.0));
+        assert_eq!(actor.target_pitch, 360.0);
+        // The pitch blended too.
+        follower_mut_of(&mut world)
+            .options
+            .set_interpolates_pitch(true);
+        world.framework.actors.get_mut(A).target_pitch = 5.0;
+        place_and_orient(&mut world, A, 0.75);
+        let follower = follower_of(&world);
+        assert_eq!((follower.previous_t, follower.t), (0.75, 0.75));
+        assert_eq!(world.framework.actors.get(A).rotation.x, 5.0);
+    }
+
+    #[test]
+    #[should_panic(expected = "paths: orientation_flags on an actor without a follower")]
+    fn g11_placing_and_orienting_no_follower_stops() {
+        place_and_orient(&mut world_without_follower(), A, 0.5);
+    }
+
+    #[test]
+    fn the_parameter_has_passed_in_the_span_of_the_last_step() {
+        let mut world = world(vec![]);
+        let set = |world: &mut TestWorld, previous: f32, current: f32| {
+            let follower = follower_mut_of(world);
+            follower.previous_t = previous;
+            follower.t = current;
+        };
+        set(&mut world, 0.2, 0.6);
+        assert!(parameter_passed(&world, A, 0.2));
+        assert!(parameter_passed(&world, A, 0.4));
+        assert!(!parameter_passed(&world, A, 0.6));
+        assert!(!parameter_passed(&world, A, 0.1));
+        // Wrapped: the two ends.
+        set(&mut world, 0.8, 0.1);
+        assert!(parameter_passed(&world, A, 0.8));
+        assert!(parameter_passed(&world, A, 0.95));
+        assert!(parameter_passed(&world, A, 0.05));
+        assert!(!parameter_passed(&world, A, 0.1));
+        assert!(!parameter_passed(&world, A, 0.5));
+        // Equal: nothing.
+        set(&mut world, 0.3, 0.3);
+        assert!(!parameter_passed(&world, A, 0.3));
+    }
+
+    #[test]
+    fn the_path_end_is_exactly_one() {
+        let mut world = world(vec![]);
+        follower_mut_of(&mut world).t = 0.99999994;
+        assert!(!at_path_end(&world, A));
+        follower_mut_of(&mut world).t = 1.0;
+        assert!(at_path_end(&world, A));
+        follower_mut_of(&mut world).t = 1.0000001;
+        assert!(!at_path_end(&world, A));
+    }
+
+    #[test]
+    fn the_speed_and_the_parameter_are_read_and_the_speed_set() {
+        let mut world = world(vec![]);
+        follower_mut_of(&mut world).t = 0.4;
+        set_path_speed(&mut world, A, -12.5);
+        assert_eq!(path_speed(&world, A), -12.5);
+        assert_eq!(follower_parameter(&world, A), 0.4);
+        assert_eq!(follower_of(&world).speed, -12.5);
+    }
+
+    #[test]
+    #[should_panic(expected = "paths: path_speed on an actor without a follower")]
+    fn g11_the_speed_of_no_follower_stops() {
+        path_speed(&world_without_follower(), A);
+    }
+
+    #[test]
+    #[should_panic(expected = "paths: at_path_end on an actor without a follower")]
+    fn g11_the_end_of_no_follower_stops() {
+        at_path_end(&world_without_follower(), A);
+    }
+
+    #[test]
+    #[should_panic(expected = "paths: parameter_passed on an actor without a follower")]
+    fn g11_the_span_of_no_follower_stops() {
+        parameter_passed(&world_without_follower(), A, 0.5);
+    }
+
+    #[test]
+    #[should_panic(expected = "paths: set_path_speed on an actor without a follower")]
+    fn g11_setting_the_speed_of_no_follower_stops() {
+        set_path_speed(&mut world_without_follower(), A, 1.0);
+    }
+
+    #[test]
+    #[should_panic(expected = "paths: follower_parameter on an actor without a follower")]
+    fn g11_the_parameter_of_no_follower_stops() {
+        follower_parameter(&world_without_follower(), A);
+    }
+
+    #[test]
+    fn the_path_yaw_is_turned_when_the_tangent_gives_the_yaw() {
+        let mut world = world(vec![]);
+        follower_mut_of(&mut world).t = 0.5;
+        // The line along +x: yaw 270, turned 90.
+        assert_eq!(path_yaw(&world, A), 90.0);
+        follower_mut_of(&mut world)
+            .options
+            .set_interpolates_yaw(true);
+        assert_eq!(path_yaw(&world, A), 270.0);
+    }
+
+    #[test]
+    #[should_panic(expected = "paths: path_yaw on an actor without a follower")]
+    fn g11_the_yaw_of_no_follower_stops() {
+        path_yaw(&world_without_follower(), A);
+    }
+
+    #[test]
+    #[should_panic(expected = "paths: no path -1")]
+    fn g12_the_yaw_of_a_follower_without_a_path_stops() {
+        let mut world = world(vec![]);
+        follower_mut_of(&mut world).head.set_path(PathId(-1));
+        path_yaw(&world, A);
+    }
+
+    #[test]
+    fn the_snap_and_the_delete_bits_are_set_and_nothing_else() {
+        let mut world = world(vec![]);
+        follower_mut_of(&mut world).motion = FollowerMotion(0x0123_4567);
+        set_snap_to_floor(&mut world, A);
+        assert_eq!(follower_of(&world).motion.0, 0x8123_4567);
+        set_delete_at_end(&mut world, A, true);
+        assert!(follower_of(&world).options.delete_at_end());
+        assert_eq!(follower_of(&world).options.0, 1 << 5);
+        set_delete_at_end(&mut world, A, false);
+        assert_eq!(follower_of(&world).options.0, 0);
+        // An actor without a follower is left alone.
+        let mut world = world_without_follower();
+        set_snap_to_floor(&mut world, A);
+        set_delete_at_end(&mut world, A, true);
+    }
+
+    #[test]
+    fn a_started_path_has_its_start_speed_and_the_actors_path_bit() {
+        let mut world = world(vec![]);
+        world.framework.actors.get_mut(A).position = point(5.0, 6.0, 7.0);
+        let follower = follower_mut_of(&mut world);
+        follower.t = 0.5;
+        follower.previous_t = 0.25;
+        follower.holds.set_speed_class(5);
+        begin_path(&mut world, A, PathId(-1), 33.0, false);
+        let follower = follower_of(&world);
+        assert_eq!(follower.head.path(), PathId(0));
+        assert_eq!(
+            (follower.t, follower.previous_t, follower.speed),
+            (0.0, 0.0, 33.0)
+        );
+        assert!(follower.head.started());
+        assert_eq!(follower.holds.speed_class(), 0);
+        assert!(world.framework.actors.get(A).behaviour.alternative_update());
+        // The path's start is untouched without `to_start`.
+        let first = crate::subsystems::paths::registry::path(&world.paths.registry, PathId(0));
+        assert_eq!(first.unwrap().points[0], point(0.0, 0.0, 0.0));
+        // A second path: the follower takes it, and `to_start` moves the
+        // path's first point to the actor (not the other way round).
+        let line = SplinePath {
+            points: vec![point(1.0, 1.0, 1.0), point(2.0, 2.0, 2.0)],
+            ..SplinePath::default()
+        };
+        let second = register_path(&mut world.paths.registry, line, vec![]);
+        begin_path(&mut world, A, second, 10.0, true);
+        assert_eq!(follower_of(&world).head.path(), second);
+        let path = crate::subsystems::paths::registry::path(&world.paths.registry, second);
+        let path = path.unwrap();
+        assert_eq!(path.points[0], point(5.0, 6.0, 7.0));
+        assert_eq!(path.points[1], point(2.0, 2.0, 2.0));
+        assert_eq!(world.framework.actors.get(A).position, point(5.0, 6.0, 7.0));
+    }
+
+    #[test]
+    #[should_panic(expected = "paths: no path -1")]
+    fn g12_starting_at_the_start_of_no_path_stops() {
+        let mut world = world(vec![]);
+        follower_mut_of(&mut world).head.set_path(PathId(-1));
+        begin_path(&mut world, A, PathId(-1), 1.0, true);
+    }
+
+    fn local_with(values: &[f32]) -> [u8; 0x20] {
+        let mut local = [0u8; 0x20];
+        for (index, value) in values.iter().enumerate() {
+            local[4 * index..4 * index + 4].copy_from_slice(&value.to_be_bytes());
+        }
+        local
+    }
+
+    #[test]
+    fn the_move_step_runs_on_the_motion_of_the_local_block() {
+        let mut world = world(vec![]);
+        world.framework.actors.get_mut(A).local =
+            local_with(&[1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0]);
+        with_motion(&mut world, A, |_, motion| {
+            assert_eq!(motion.anchor, point(1.0, 2.0, 3.0));
+            assert_eq!(motion.speed, 4.0);
+            assert_eq!(motion.velocity, point(5.0, 6.0, 7.0));
+            assert_eq!(motion.vertical, 8.0);
+            motion.vertical = -9.0;
+            motion.velocity.y = 0.5;
+        });
+        assert_eq!(
+            world.framework.actors.get(A).local,
+            local_with(&[1.0, 2.0, 3.0, 4.0, 5.0, 0.5, 7.0, -9.0])
+        );
+    }
+
+    #[test]
+    fn the_marker_bit_of_the_path_is_the_triggers_bit() {
+        // Bit 10 of the packed word: byte +0x2A, mask 4 of the original.
+        let packed = crate::actors::framework::markers::MarkerPacked(1 << 10);
+        assert!(packed.touches_triggers());
+    }
+
+    #[test]
+    fn a_follower_id_is_the_whole_slot_up_to_twelve_bits() {
+        let mut world = world(vec![]);
+        world.paths.followers = Some(FreeListPool::new(300));
+        without_follower(&mut world);
+        for _ in 0..299 {
+            acquire_with(&mut world, A, false);
+        }
+        assert_eq!(
+            world.framework.actors.get(A).activity.path_follower(),
+            PathFollowerId::from_raw(299)
+        );
     }
 }

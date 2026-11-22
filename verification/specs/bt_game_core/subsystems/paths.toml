@@ -243,8 +243,8 @@ range = [0.0, 0.05]
 special = [0.0, 0.01, 0.016666668, 0.033333335, 0.05]
 
 # D_8011B920: the flag that nudges the parameter after a node's stop (data of
-# the TU: written by no function; the oracle test reads its value from the
-# build and compares it with the port's `node_nudge()`).
+# the TU: written by no function). The adapter sets `Paths::node_nudge` from
+# the build's word (D-4b-6).
 [[rom]]
 name = "node_nudge"
 global = "D_8011B920"
@@ -412,4 +412,12 @@ rust = "follow_target"
 returns = "ptr"
 inputs = [
   { name = "index", type = "i32", range = [0.0, 32.0], special = [0, 1, 32] },
+]
+
+# The part `rest_paths_b`: gives a focus slot back (clears its taken bit).
+[[function]]
+original = "func_800D8808"
+rust = "release_path_focus"
+inputs = [
+  { name = "index", type = "i32", range = [0.0, 7.0], special = [0, 1, 7] },
 ]

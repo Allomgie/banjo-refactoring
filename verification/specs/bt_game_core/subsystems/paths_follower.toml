@@ -228,8 +228,8 @@ range = [0.0, 0.05]
 special = [0.0, 0.01, 0.016666668, 0.033333335, 0.05]
 
 # D_8011B920: the flag that nudges the parameter after a node's stop (data of
-# the TU: written by no function; the oracle test reads its value from the
-# build and compares it with the port's `node_nudge()`).
+# the TU: written by no function). The adapter sets `Paths::node_nudge` from
+# the build's word (D-4b-6).
 [[rom]]
 name = "node_nudge"
 global = "D_8011B920"

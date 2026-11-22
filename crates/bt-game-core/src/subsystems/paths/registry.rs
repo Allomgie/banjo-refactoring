@@ -21,10 +21,10 @@
 //! | `func_800D8744` | [`advance_path_clock`] |
 //! | `func_800D87D4`, `func_800D87EC` | [`set_follow_target`], [`follow_target`] |
 //! | `func_800D8800` | [`reset_path_state`] |
+//! | `func_800D8808` | [`release_path_focus`] (part `rest_paths_b`) |
 //!
-//! Left to the next part of the plan's rest: `func_800D8808`
-//! ([`release_path_focus`](super::registry), F29) and the functions of
-//! `follower.rs` from `func_80105410` on.
+//! The functions of `follower.rs` from `func_80105410` on are part
+//! `rest_paths_b`'s too.
 //!
 //! # Original globals
 //!
@@ -35,7 +35,7 @@
 //! [`PathRegistry::clock`], `D_8012BE6F` the byte before the registry
 //! (`barriers[event - 1]`, see [`PathRegistry::script_variable`]),
 //! `D_8012BF70` [`PathRegistry::follow_targets`] and `D_8012C014`
-//! [`PathRegistry::focus`]. `D_8011B920` is [`node_nudge`].
+//! [`PathRegistry::focus`]. `D_8011B920` is [`Paths::node_nudge`](super::Paths::node_nudge) (D-4b-6).
 //!
 //! # Equivalence decisions
 //!
@@ -70,7 +70,7 @@
 
 use crate::actors::framework::array::ActorIndex;
 use crate::actors::framework::markers::MarkerId;
-use crate::actors::framework::world::{ActorWorld, EngineWorld, PlayerWorld};
+use crate::actors::framework::world::{ActorWorld, EngineWorld, PhysicsWorld, PlayerWorld};
 use crate::subsystems::paths::{
     NodeAction, NodeAnimation, NodeControl, NodeLink, PathId, PathScripts, PathState,
 };
@@ -247,24 +247,23 @@ pub trait PathLeafWorld {
 
 /// What the registry's and the followers' functions need of a world: the
 /// paths' state, the framework's actors, the frame's time, the player's
-/// position, the game flags and the leaves ([`PathLeafWorld`]).
+/// position, the game flags, the move step ([`PhysicsWorld::move_actor`],
+/// which `step_path` runs for a follower that snaps to the floor) and the
+/// leaves ([`PathLeafWorld`]).
 pub trait PathsEnv:
-    PathState + ActorWorld + EngineWorld + PlayerWorld + ProgressWorld + PathLeafWorld
+    PathState + ActorWorld + EngineWorld + PlayerWorld + ProgressWorld + PhysicsWorld + PathLeafWorld
 {
 }
 
 impl<W> PathsEnv for W where
-    W: PathState + ActorWorld + EngineWorld + PlayerWorld + ProgressWorld + PathLeafWorld
+    W: PathState
+        + ActorWorld
+        + EngineWorld
+        + PlayerWorld
+        + ProgressWorld
+        + PhysicsWorld
+        + PathLeafWorld
 {
-}
-
-/// T3. `D_8011B920`: the flag as the TU's data holds it (0; the build's data
-/// word is compared by the specification, and no function writes it). When
-/// it is set, a node's stop that ends a walk moves the follower's parameter
-/// 0.00001 past the value it had before the node ran.
-#[doc(alias = "D_8011B920")]
-pub const fn node_nudge() -> bool {
-    false
 }
 
 /// The registered path of an id, or the stop of the original on its NULL (a
@@ -568,6 +567,27 @@ pub fn follow_target<W: PathState>(world: &W, slot: usize) -> Option<MarkerId> {
 #[doc(alias = "func_800D8800")]
 pub fn reset_path_state<W: PathState>(_world: &mut W) {}
 
+/// F29. Gives a focus slot of the registry back: the slot's taken bit is
+/// cleared (the other bits stay). Focus 0 is no focus and does nothing.
+///
+/// # Panics
+///
+/// For a focus beyond the slots (G14: the original writes beside the table):
+/// `paths: focus <n> beyond the slots`.
+#[doc(alias = "func_800D8808")]
+pub fn release_path_focus<W: PathState>(world: &mut W, focus: u32) {
+    let Some(index) = focus.checked_sub(1) else {
+        return;
+    };
+    world
+        .paths_mut()
+        .registry
+        .focus
+        .get_mut(index as usize)
+        .unwrap_or_else(|| panic!("paths: focus {focus} beyond the slots"))
+        .in_use = false;
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -803,5 +823,59 @@ mod tests {
             ..SplinePath::default()
         };
         advance_parameter_by(&mut dot, 1.0, 0.0, 10.0);
+    }
+
+    struct Focused(crate::subsystems::paths::Paths);
+
+    impl PathState for Focused {
+        fn paths(&self) -> &crate::subsystems::paths::Paths {
+            &self.0
+        }
+        fn paths_mut(&mut self) -> &mut crate::subsystems::paths::Paths {
+            &mut self.0
+        }
+    }
+
+    fn focused() -> Focused {
+        let mut state = crate::subsystems::paths::Paths::default();
+        state.registry.focus = vec![
+            PathFocus {
+                in_use: true,
+                fixed: true,
+                unknown_00: 5,
+                ..PathFocus::default()
+            };
+            3
+        ];
+        Focused(state)
+    }
+
+    #[test]
+    fn a_released_focus_loses_its_taken_bit_only() {
+        let mut world = focused();
+        release_path_focus(&mut world, 2);
+        let focus = &world.0.registry.focus;
+        assert!(focus[0].in_use && !focus[1].in_use && focus[2].in_use);
+        assert!(focus[1].fixed && focus[1].unknown_00 == 5);
+        // Releasing it again changes nothing.
+        release_path_focus(&mut world, 2);
+        assert!(!world.0.registry.focus[1].in_use);
+        // Focus 0 is none.
+        let before = world.0.registry.focus.clone();
+        release_path_focus(&mut world, 0);
+        assert_eq!(world.0.registry.focus, before);
+        release_path_focus(&mut world, 3);
+        assert!(!world.0.registry.focus[2].in_use);
+    }
+
+    #[test]
+    #[should_panic(expected = "paths: focus 4 beyond the slots")]
+    fn g14_releasing_a_focus_beyond_the_slots_stops() {
+        release_path_focus(&mut focused(), 4);
+    }
+
+    #[test]
+    fn the_nudge_is_off_by_default() {
+        assert!(!crate::subsystems::paths::Paths::default().node_nudge);
     }
 }

@@ -22804,16 +22804,6 @@ confidence = "medium"
 summary = "See PathLoader: the word at +0x10 of a path node."
 
 [[type]]
-name = "Paths"
-module = "bt_game::subsystems::paths"
-kind = "struct"
-size = "unknown"
-origin = []
-source = "decomp"
-confidence = "medium"
-summary = "S8 fixed: the interface's two fields; the leaves' state fields by R-field, P4-05 (Q-4dL8-8 (a), Q-4dL8-11 (e))."
-
-[[type]]
 name = "PathFollower"
 module = "bt_game::subsystems::paths::follower"
 kind = "struct"
@@ -24431,3 +24421,16 @@ offset = 0x02
 name = "entrance"
 meaning = "the entrance of the map, a signed halfword"
 confidence = "high"
+
+# bt_game_core::subsystems::paths, part rest_paths_b (wave 4b): D-4b-6 adds the field
+# node_nudge to the state Paths (D_8011B920); the entry is a complete copy.
+
+[[type]]
+name = "Paths"
+module = "bt_game::subsystems::paths"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "S8 fixed: the interface's two fields; the leaves' state fields by R-field, P4-05 (Q-4dL8-8 (a), Q-4dL8-11 (e)); node_nudge (D_8011B920, D-4b-6): the switch the node walk reads, set from the ROM's word by the paths' loader, false by Default."
