@@ -1,0 +1,119 @@
+# Harness specification for bt_game_core::subsystems::dialog (docs/VERIFICATION.md
+# §4), plan g4/dialog.md, the second rest (`rest_dialog_b`): the player's dialog
+# hooks of overlays/ba/dialog.c (C7, F109 to F112). The overlay is `badialog`.
+#
+# The overlay has no state of its own: the functions read the marker a dialog
+# was started for (the close hook), start dialogs through func_800C0534 (a
+# stub: the core's front end is another TU) and read and write one game flag
+# (func_800DA298, func_800DA3B8: stubs). Every call into the player's code is a
+# stub:
+#  - func_800F53D0 (the roster's record of a slot): the original asks it once in
+#    the close hook; the port has no record, it hands the slot on (4c's
+#    `Players::get` is merged into the slot-based world methods). The adapter
+#    asks the stub where the port first uses the player, which is the same place
+#    in the log (nothing is logged between);
+#  - func_8009AD20, func_8009AD2C (the two words of the interrupt block),
+#    func_8009E7C8 (the interrupt), func_8009C128 (the player's position, written
+#    to a local), func_8008E938 (the player's marker, an object of the case or NULL).
+# The hooks the dialog gets are the loader stubs of the three entry points
+# (`_badialog_entrypoint_0` .. `_2`, in the core: their addresses), logged as
+# pointer words.
+#
+# badialog_entrypoint_3 has no `return` (its value is func_800C0534's); the
+# result is compared. badialog_entrypoint_4 calls badialog_entrypoint_3, which
+# runs for real (`allow`); its flag is a game flag (a halfword's range; the only
+# caller passes 0x51).
+
+module = "bt_game_core::subsystems::dialog"
+tu = "overlays/ba/dialog.c"
+overlay = "badialog"
+verification = "snapshot"
+callees = "function"
+cases = 600
+
+# The owner marker of the close hook: only the halfword at +0x1A matters (its
+# bits 15 to 5 are the player's slot).
+[[layout]]
+name = "OwnerMarker"
+size = 0x30
+fields = [
+  { offset = 0x1a, type = "u16", name = "player_word", special = [0, 0x1F, 0x20, 0x21, 0xFFE0, 0xFFFF, 0x7FE0] },
+]
+
+[[layout]]
+name = "PlayerMarker"
+size = 0x30
+fields = []
+
+[[function]]
+original = "badialog_entrypoint_0"
+rust = "player_dialog_closed"
+inputs = [
+  { name = "owner", type = "OwnerMarker*" },
+  { name = "first", type = "i32", range = [-3.0, 3.0], special = [0, 1, -1, 2147483647, -2147483648] },
+  { name = "second", type = "i32", range = [-3.0, 3.0], special = [0, 1, -1, 2147483647, -2147483648] },
+]
+stubs = [
+  { callee = "func_800F53D0", args = ["i32"], returns = "ptr", value = "random" },
+  { callee = "func_8009AD20", args = ["ptr", "i32"] },
+  { callee = "func_8009AD2C", args = ["ptr", "i32"] },
+  { callee = "func_8009E7C8", args = ["ptr", "i32"] },
+]
+notes = "The player of the owner marker (the halfword at +0x1A shifted right by 5: 0 to 2047), its record from the roster (func_800F53D0), then its two interrupt words and the interrupt 0x81, in this order. The original has no defined result (no return): not compared."
+
+[[function]]
+original = "badialog_entrypoint_1"
+rust = "player_dialog_page"
+inputs = [
+  { name = "owner", type = "ptr" },
+  { name = "first", type = "i32", range = [-3.0, 3.0], special = [0, -1] },
+  { name = "second", type = "i32", range = [-3.0, 3.0], special = [0, -1] },
+]
+notes = "Does nothing: no call, no state, no result."
+
+[[function]]
+original = "badialog_entrypoint_2"
+rust = "player_dialog_choice"
+returns = "i32"
+inputs = [
+  { name = "owner", type = "ptr" },
+  { name = "first", type = "i32", range = [-3.0, 3.0], special = [0, -1] },
+  { name = "second", type = "i32", range = [-3.0, 3.0], special = [0, -1] },
+]
+notes = "Answers 0, whatever it is given; no call."
+
+[[function]]
+original = "badialog_entrypoint_3"
+rust = "start_player_dialog"
+returns = "u32"
+inputs = [
+  { name = "player", type = "i32", range = [0.0, 8.0], special = [-1, 0, 1, 7, 8] },
+  { name = "dialog", type = "i32", range = [0.0, 0.0], special = [0, 0x11E8, -1, 0x7FFFFFFF] },
+  { name = "options", type = "u32", range = [0.0, 65535.0], special = [0, 4, 0xFFFF, 0x51] },
+]
+stubs = [
+  { callee = "func_8009C128", args = ["i32", { out = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, -1.0] }] },
+  { callee = "func_8008E938", args = ["i32"], returns = "ptr", object = { type = "PlayerMarker*", nullable = true } },
+  { callee = "func_800C0534", args = ["i32", "u32", "f32[3]", "ptr", "ptr", "ptr", "ptr", "i16"], returns = "u32", value = "random" },
+]
+notes = "The player's position (func_8009C128, into a local), the player's marker (func_8008E938: an object or NULL), then func_800C0534 with the dialog, the options, the position, the marker, the loader stubs of the three hooks and the portrait 0; its word is the result (the function has no return, the value stays in the result register)."
+
+[[function]]
+original = "badialog_entrypoint_4"
+rust = "start_player_dialog_once"
+returns = "i32"
+allow = ["badialog_entrypoint_3"]
+inputs = [
+  { name = "player", type = "i32", range = [0.0, 8.0], special = [-1, 0, 1, 7, 8] },
+  { name = "dialog", type = "i32", range = [0.0, 0.0], special = [0, 0x11E8, -1] },
+  { name = "options", type = "u32", range = [0.0, 65535.0], special = [0, 4, 0xFFFF] },
+  { name = "flag", type = "i32", range = [0.0, 65535.0], special = [0, 0x51, 0xFFFF, 1] },
+]
+stubs = [
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool", per_call = 4 },
+  { callee = "func_800DA3B8", args = ["i32", "i32"] },
+  { callee = "func_8009C128", args = ["i32", { out = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, -1.0] }] },
+  { callee = "func_8008E938", args = ["i32"], returns = "ptr", object = { type = "PlayerMarker*", nullable = true } },
+  { callee = "func_800C0534", args = ["i32", "u32", "f32[3]", "ptr", "ptr", "ptr", "ptr", "i16"], returns = "u32", value = "random" },
+]
+notes = "The flag set (func_800DA298 not 0): 0 and nothing else. Else badialog_entrypoint_3 runs for real (its calls are the stubs'); when its word is not 0 the flag is stored 1 (func_800DA3B8); the result is the flag as func_800DA298 answers then (a second answer, drawn per call)."

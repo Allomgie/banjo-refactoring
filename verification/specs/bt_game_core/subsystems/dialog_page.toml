@@ -1,5 +1,5 @@
 # Harness specification for bt_game_core::subsystems::dialog (docs/VERIFICATION.md
-# §4), plan g4/dialog.md, the first rest (`rest_dialog_a`): the paging (func_800C06C4).
+# §4), plan g4/dialog.md, the first rest (`rest_dialog_a`): the paging (func_800C06C4; `rest_dialog_b` adds func_800C0710).
 #
 # The step is any byte here (the wrap of the paging at 127 is a special value); the
 # function does not read the table.
@@ -142,3 +142,9 @@ original = "func_800C06C4"
 rust = "Conversation::next_page"
 allow = ["func_800C0638"]
 notes = "While a dialog runs (current not -1): byte +0x15E gets 0x20 set and 0x10 cleared, and the step (+0x166) goes up by one in 8 bits (127 wraps to -128). Nothing else changes; no call."
+
+[[function]]
+original = "func_800C0710"
+rust = "Conversation::previous_page"
+allow = ["func_800C0638"]
+notes = "While a dialog runs (current not -1): byte +0x15E gets 0x20 and 0x10 set, and the step (+0x166) goes down by one in 8 bits (-128 wraps to 127). Nothing else changes; no call."

@@ -980,6 +980,21 @@ pub trait PlayerWorld {
     /// (`func_800F4924`; 4c's `change_health`). `g4/cheats.md` F168 (the
     /// cheat `HONEYKING` gives 999), step `rest_cheats`, D-4b-5; owner: 4c.
     fn change_health(&mut self, slot: PlayerSlot, delta: i32);
+    /// The marker of a player (`func_8008E938`; 4c's
+    /// `PlayerMarker::marker`, `player_marker` in `g4/progress.md`).
+    /// `g4/dialog.md` F111, step `rest_dialog_b`, D-4b-5; owner: 4c group 4.
+    fn player_marker(&mut self, slot: PlayerSlot) -> Option<MarkerId>;
+
+    /// Sets the first word of the player's interrupt block, the word a
+    /// dialog's close hook hands over (`func_8009AD20`; 4c's
+    /// `Interrupt::set_word`). `g4/dialog.md` F109, step `rest_dialog_b`,
+    /// D-4b-5; owner: 4c group 3 (`interrupt`).
+    fn set_dialog_value_a(&mut self, slot: PlayerSlot, value: i32);
+
+    /// Sets the second word of the player's interrupt block
+    /// (`func_8009AD2C`; 4c's `Interrupt::set_word`). `g4/dialog.md` F109,
+    /// step `rest_dialog_b`, D-4b-5; owner: 4c group 3 (`interrupt`).
+    fn set_dialog_value_b(&mut self, slot: PlayerSlot, value: i32);
 }
 
 /// Up-calls into `collectibles`.

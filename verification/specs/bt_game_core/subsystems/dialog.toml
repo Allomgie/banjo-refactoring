@@ -3,9 +3,10 @@
 # rest (`rest_dialog_a`: C1, C2, C4, C5 and C3's func_800C04C8). The line state
 # of core2/1EAEB40.c is in `dialog_line.toml`.
 #
-# Not here: func_800C0534 and func_800C05B8 (C3). They hand the leaf a
-# `StartRequest` that K0-D declared without fields, so the port cannot carry the
-# request's words: blocked until 4d L3's record is on main (report).
+# `rest_dialog_b` (the second rest) adds func_800C0534 and func_800C05B8 (C3;
+# D-4b-12 gave `StartRequest` its fields), func_800C07F4, func_800C0808,
+# func_800C082C, func_800C0850 and func_800C0890 (C4, C5). func_800C0710 is in
+# `dialog_page.toml`, with the other paging function.
 #
 # The state is the conversation block D_801288B0 through +0x180 as one layout:
 # the fields the functions of this part read or write, at the offsets of the
@@ -328,3 +329,214 @@ stubs = [
 ]
 notes = "The id equal to current (the halfword sign-extended, so 0xFFFF is not -1): the leaf enters the phase 6 (entry point 6) and the result is 1; else 0 and no call."
 
+# ---------------------------------------------------------------- rest_dialog_b
+
+# A camera target: three floats (the leaf is handed the pointer; the port copies the vector).
+[[layout]]
+name = "Aim"
+size = 0xc
+fields = [
+  { offset = 0x0, type = "f32", name = "x", range = [-1000.0, 1000.0], special = [0.0, -1.0, 1.0] },
+  { offset = 0x4, type = "f32", name = "y", range = [-1000.0, 1000.0], special = [0.0, 250.5] },
+  { offset = 0x8, type = "f32", name = "z", range = [-1000.0, 1000.0], special = [0.0, -73.25] },
+]
+
+# func_800C0534 and func_800C05B8 hand the leaf (entry point 0) nine words: the block,
+# the dialog, the options, the camera target, the owner, the three hooks and the portrait.
+# The camera target, the owner and the hooks are NULL or not, each on its own; an input
+# cannot be both, so each function has four entries (all present, all NULL, and two
+# mixed) that the adapter tells apart by the kind of input. The hooks are `fn` words
+# (I21): three functions of the build stand for them, compared by name.
+#
+# The options are drawn from 16 bits: the leaf keeps them in a halfword (4d L3's
+# `StartOptions`) and the port panics above (narrowed domain, unit test).
+
+[[function]]
+original = "func_800C0534"
+rust = "start_dialog"
+returns = "u32"
+inputs = [
+  { name = "dialog", type = "u32", range = [0.0, 0.0], special = [0, 0x133A, 0x1234, 0xFFFFFFFF, 0x80000000] },
+  { name = "options", type = "u32", range = [0.0, 65535.0], special = [0, 1, 4, 0x20, 0x400, 0xFFFF] },
+  { name = "camera_target", type = "Aim*" },
+  { name = "owner", type = "Marker*" },
+  { name = "on_close", type = "fn", one_of = ["func_800C0638", "func_800C064C", "func_800C0658"] },
+  { name = "on_page", type = "fn", one_of = ["func_800C0638", "func_800C064C", "func_800C0658"] },
+  { name = "on_choice", type = "fn", one_of = ["func_800C0638", "func_800C064C", "func_800C0658"] },
+  { name = "argument", type = "i16", range = [-3.0, 3.0], special = [0, 0xA3, -1, 32767, -32768] },
+]
+stubs = [
+  { callee = "_gcdialogexec_entrypoint_0", args = ["ptr", "u32", "u32", "f32[3]", "ptr", "ptr", "ptr", "ptr", "i16"], returns = "u32", value = "random" },
+]
+notes = "enabled (+0x180) 0: 0 and no call; else the leaf's start (entry point 0) with the block, the dialog, the options, the camera target (the three floats), the owner, the three hooks as they are and the portrait (the last word's low halfword), and its word as it is. Camera target, owner and hooks all present."
+
+[[function]]
+original = "func_800C0534"
+rust = "start_dialog"
+returns = "u32"
+inputs = [
+  { name = "dialog", type = "u32", range = [0.0, 0.0], special = [0, 0x133A, 0x1234, 0xFFFFFFFF, 0x80000000] },
+  { name = "options", type = "u32", range = [0.0, 65535.0], special = [0, 1, 4, 0x20, 0x400, 0xFFFF] },
+  { name = "camera_target", type = "ptr" },
+  { name = "owner", type = "ptr" },
+  { name = "on_close", type = "ptr" },
+  { name = "on_page", type = "ptr" },
+  { name = "on_choice", type = "ptr" },
+  { name = "argument", type = "i16", range = [-3.0, 3.0], special = [0, 0xA3, -1, 32767, -32768] },
+]
+stubs = [
+  { callee = "_gcdialogexec_entrypoint_0", args = ["ptr", "u32", "u32", "ptr", "ptr", "ptr", "ptr", "ptr", "i16"], returns = "u32", value = "random" },
+]
+notes = "As the first entry, the camera target, the owner and the hooks all NULL (`None`)."
+
+[[function]]
+original = "func_800C0534"
+rust = "start_dialog"
+returns = "u32"
+inputs = [
+  { name = "dialog", type = "u32", range = [0.0, 0.0], special = [0, 0x133A, 0x1234, 0xFFFFFFFF, 0x80000000] },
+  { name = "options", type = "u32", range = [0.0, 65535.0], special = [0, 1, 4, 0x20, 0x400, 0xFFFF] },
+  { name = "camera_target", type = "Aim*" },
+  { name = "owner", type = "ptr" },
+  { name = "on_close", type = "fn", one_of = ["func_800C0638", "func_800C064C", "func_800C0658"] },
+  { name = "on_page", type = "fn", one_of = ["func_800C0638", "func_800C064C", "func_800C0658"] },
+  { name = "on_choice", type = "fn", one_of = ["func_800C0638", "func_800C064C", "func_800C0658"] },
+  { name = "argument", type = "i16", range = [-3.0, 3.0], special = [0, 0xA3, -1, 32767, -32768] },
+]
+stubs = [
+  { callee = "_gcdialogexec_entrypoint_0", args = ["ptr", "u32", "u32", "f32[3]", "ptr", "ptr", "ptr", "ptr", "i16"], returns = "u32", value = "random" },
+]
+notes = "As the first entry, without an owner (NULL)."
+
+[[function]]
+original = "func_800C0534"
+rust = "start_dialog"
+returns = "u32"
+inputs = [
+  { name = "dialog", type = "u32", range = [0.0, 0.0], special = [0, 0x133A, 0x1234, 0xFFFFFFFF, 0x80000000] },
+  { name = "options", type = "u32", range = [0.0, 65535.0], special = [0, 1, 4, 0x20, 0x400, 0xFFFF] },
+  { name = "camera_target", type = "ptr" },
+  { name = "owner", type = "Marker*" },
+  { name = "on_close", type = "ptr" },
+  { name = "on_page", type = "fn", one_of = ["func_800C0638", "func_800C064C", "func_800C0658"] },
+  { name = "on_choice", type = "ptr" },
+  { name = "argument", type = "i16", range = [-3.0, 3.0], special = [0, 0xA3, -1, 32767, -32768] },
+]
+stubs = [
+  { callee = "_gcdialogexec_entrypoint_0", args = ["ptr", "u32", "u32", "ptr", "ptr", "ptr", "ptr", "ptr", "i16"], returns = "u32", value = "random" },
+]
+notes = "As the first entry, with an owner and the page hook only (no camera target, no close or choice hook)."
+
+[[function]]
+original = "func_800C05B8"
+rust = "start_dialog_without_choice"
+returns = "i32"
+inputs = [
+  { name = "dialog", type = "i32", range = [0.0, 0.0], special = [0, 0x1276, 0xCDA, -1, 0x10000, 0x7FFF8000, -2147483648] },
+  { name = "options", type = "u32", range = [0.0, 65535.0], special = [0, 1, 7, 0x44, 0xFFFF] },
+  { name = "camera_target", type = "Aim*" },
+  { name = "owner", type = "Marker*" },
+  { name = "on_close", type = "fn", one_of = ["func_800C0638", "func_800C064C", "func_800C0658"] },
+  { name = "on_page", type = "fn", one_of = ["func_800C0638", "func_800C064C", "func_800C0658"] },
+  { name = "argument", type = "i32", range = [-3.0, 3.0], special = [0, 0x77, -1, 0x10005, 0x7FFFFFFF, -2147483648] },
+]
+stubs = [
+  { callee = "_gcdialogexec_entrypoint_0", args = ["ptr", "u32", "u32", "f32[3]", "ptr", "ptr", "ptr", "ptr", "i16"], returns = "u32", value = "random" },
+]
+notes = "enabled (+0x180) 0: 0 and no call; else the leaf's start (entry point 0) with the block, the dialog as the caller's whole word (the function reads its stack slot back as a word), the options, the camera target, the owner, the two hooks as they are, NO choice hook (0) and the portrait, the low halfword of the last word. Everything present."
+
+[[function]]
+original = "func_800C05B8"
+rust = "start_dialog_without_choice"
+returns = "i32"
+inputs = [
+  { name = "dialog", type = "i32", range = [0.0, 0.0], special = [0, 0x1276, 0xCDA, -1, 0x10000, 0x7FFF8000, -2147483648] },
+  { name = "options", type = "u32", range = [0.0, 65535.0], special = [0, 1, 7, 0x44, 0xFFFF] },
+  { name = "camera_target", type = "ptr" },
+  { name = "owner", type = "ptr" },
+  { name = "on_close", type = "ptr" },
+  { name = "on_page", type = "ptr" },
+  { name = "argument", type = "i32", range = [-3.0, 3.0], special = [0, 0x77, -1, 0x10005, 0x7FFFFFFF, -2147483648] },
+]
+stubs = [
+  { callee = "_gcdialogexec_entrypoint_0", args = ["ptr", "u32", "u32", "ptr", "ptr", "ptr", "ptr", "ptr", "i16"], returns = "u32", value = "random" },
+]
+notes = "As the first entry, the camera target, the owner and the hooks NULL."
+
+[[function]]
+original = "func_800C05B8"
+rust = "start_dialog_without_choice"
+returns = "i32"
+inputs = [
+  { name = "dialog", type = "i32", range = [0.0, 0.0], special = [0, 0x1276, 0xCDA, -1, 0x10000, 0x7FFF8000, -2147483648] },
+  { name = "options", type = "u32", range = [0.0, 65535.0], special = [0, 1, 7, 0x44, 0xFFFF] },
+  { name = "camera_target", type = "Aim*" },
+  { name = "owner", type = "ptr" },
+  { name = "on_close", type = "fn", one_of = ["func_800C0638", "func_800C064C", "func_800C0658"] },
+  { name = "on_page", type = "fn", one_of = ["func_800C0638", "func_800C064C", "func_800C0658"] },
+  { name = "argument", type = "i32", range = [-3.0, 3.0], special = [0, 0x77, -1, 0x10005, 0x7FFFFFFF, -2147483648] },
+]
+stubs = [
+  { callee = "_gcdialogexec_entrypoint_0", args = ["ptr", "u32", "u32", "f32[3]", "ptr", "ptr", "ptr", "ptr", "i16"], returns = "u32", value = "random" },
+]
+notes = "As the first entry, without an owner."
+
+[[function]]
+original = "func_800C05B8"
+rust = "start_dialog_without_choice"
+returns = "i32"
+inputs = [
+  { name = "dialog", type = "i32", range = [0.0, 0.0], special = [0, 0x1276, 0xCDA, -1, 0x10000, 0x7FFF8000, -2147483648] },
+  { name = "options", type = "u32", range = [0.0, 65535.0], special = [0, 1, 7, 0x44, 0xFFFF] },
+  { name = "camera_target", type = "ptr" },
+  { name = "owner", type = "Marker*" },
+  { name = "on_close", type = "ptr" },
+  { name = "on_page", type = "fn", one_of = ["func_800C0638", "func_800C064C", "func_800C0658"] },
+  { name = "argument", type = "i32", range = [-3.0, 3.0], special = [0, 0x77, -1, 0x10005, 0x7FFFFFFF, -2147483648] },
+]
+stubs = [
+  { callee = "_gcdialogexec_entrypoint_0", args = ["ptr", "u32", "u32", "ptr", "ptr", "ptr", "ptr", "ptr", "i16"], returns = "u32", value = "random" },
+]
+notes = "As the first entry, with an owner and the page hook only."
+
+[[function]]
+original = "func_800C07F4"
+rust = "Conversation::side_bit"
+returns = "i32"
+notes = "Bit 2 (0x04) of the flags byte (+0x15E): the word at +0x15C shifted left by 21 and right by 31. 0 or 1."
+
+[[function]]
+original = "func_800C0808"
+rust = "next_conversation_line"
+stubs = [
+  { callee = "_gcdialogexec_entrypoint_8", args = ["ptr"] },
+]
+notes = "One call into the leaf (entry point 8) with the block."
+
+[[function]]
+original = "func_800C082C"
+rust = "Conversation::set_side_flag"
+inputs = [
+  { name = "value", type = "u32", range = [0.0, 3.0], special = [0, 1, 2, 3, 0xFFFE, 0xFFFF, 0x10000, 0x10001, 0xFFFFFFFF, 0x80000001] },
+]
+notes = "Bit 3 (0x08) of the flags byte (+0x15E) becomes bit 0 of the argument; the other bits are kept."
+
+[[function]]
+original = "func_800C0850"
+rust = "clear_dialog_choice"
+stubs = [
+  { callee = "_gcdialogexec_entrypoint_6", args = ["ptr", "i32"] },
+]
+notes = "Bits 7 and 6 of each side's flags (+0x11C, +0x11D) are cleared, then the leaf enters the phase 6 (entry point 6, with the block and 6)."
+
+[[function]]
+original = "func_800C0890"
+rust = "extra_box_status"
+inputs = [
+  { name = "portrait", type = "i16", range = [-3.0, 3.0], special = [0, 1, 32767, -32768] },
+  { name = "status", type = "u8", range = [0.0, 4.0], special = [0, 1, 2, 255] },
+]
+stubs = [
+  { callee = "_gcdialogexec_entrypoint_9", args = ["ptr", "i32", "i32"] },
+]
+notes = "One call into the leaf (entry point 9) with the block and both words. The original returns the leaf's word; nothing reads it (plan C5), the port returns nothing."

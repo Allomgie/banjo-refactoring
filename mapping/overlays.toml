@@ -323,12 +323,11 @@ summary = "Player-started dialog helper: starts a dialog at the player's positio
 confidence = "high"
 evidence = "func_800C0534 (dialog front-end in core2/1E99980) with _badialog_entrypoint_0/1/2 as callbacks; func_8009AD20/AD2C/func_8009E7C8(…,0x81) interrupt send (1E72EA0/1E77A20); func_800DA298/func_800DA3B8 game flags. Only caller bs/statue.c."
 merge_with = ["core2/1E99980.c"]
-rust_notes = "Callbacks become a closure or a `DialogListener` impl that queues `Interrupt::DialogClosed`."
+rust_notes = "Wave 4b, step rest_dialog_b: badialog_entrypoint_0 to _4 are player_dialog_closed, player_dialog_page, player_dialog_choice, start_player_dialog and start_player_dialog_once (bt_game_core::subsystems::dialog). The hooks are plain functions the dialog system gets as DialogHooks (the original passes the loader stubs of the entry points); the roster's record of the player (func_800F53D0) is the slot. Declarations (D-4b-5): PlayerWorld::player_marker, set_dialog_value_a, set_dialog_value_b. Spec dialog_player.toml (overlay badialog), 0 mismatches. badialog_entrypoint_3 has no return: its value is func_800C0534's."
 asm_only = []
-open_questions = ""
-status = "planned"
+open_questions = "The close hook reads the owner marker's player (+0x1A, bits 15 to 5); a dialog started with the player's marker missing (func_8008E938 NULL) would read beside NULL: the port panics (glitch candidate, DEVIATIONS)."
+status = "ported"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::subsystems::dialog"

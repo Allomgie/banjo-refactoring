@@ -22426,16 +22426,6 @@ confidence = "medium"
 summary = "See LineCode: one queued dialog (L3 T8)."
 
 [[type]]
-name = "StartRequest"
-module = "bt_game::subsystems::dialog"
-kind = "struct"
-size = "unknown"
-origin = []
-source = "decomp"
-confidence = "medium"
-summary = "See LineCode: what the start of a dialog and the queue carry."
-
-[[type]]
 name = "Portrait"
 module = "bt_game::subsystems::dialog"
 kind = "newtype"
@@ -24875,3 +24865,27 @@ globals = ["D_8011B5B8", "D_8011B620"]
 source = "decomp"
 confidence = "medium"
 summary = "T41 fixed (R-1.10). The unit's ROM tables: the cheat rows of `D_8011B5B8` and the seven pairs (item, ability that gates it) of `D_8011B620`, whose value 0x3C means no ability. Reached through `CheatTablesQuery`."
+
+# rest_dialog_b (D-4b-12): `StartRequest` gets the fields of 4d L3's compiled form (the entry
+# below is a complete copy of the K0-D entry with the summary updated; the record has no byte
+# offsets: it is the eight words of `_gcdialogexec_entrypoint_0`), and `StartOptions` is declared.
+
+[[type]]
+name = "StartRequest"
+module = "bt_game::subsystems::dialog"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "What the start of a dialog and the queue carry: the words of `_gcdialogexec_entrypoint_0` as fields `dialog` (the caller's whole word), `options` (StartOptions), `camera_target` (an optional vector), `owner` (an optional marker), `hooks` (DialogHooks) and `portrait` (the low halfword of the last word). 4d L3's compiled form; completed by 4d (K0-D's declaration had no field)."
+
+[[type]]
+name = "StartOptions"
+module = "bt_game::subsystems::dialog"
+kind = "newtype"
+size = 2
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The start options of a dialog: the halfword at +0x15A of the conversation's block (4d L3 T4, fixed), with the bit constants of L3's compiled form (skip with B, answers input, queue, player talks, replace, no advance, menu input, no voice falloff, no camera, voice reverb). A start word above 16 bits is outside the domain (the port panics)."

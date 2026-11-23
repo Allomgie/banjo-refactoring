@@ -8,7 +8,7 @@
 //! section 6), which the functions of `core2/1E99980.c` (the dialog part),
 //! `core2/1EAEB40.c` and `overlays/ba/dialog.c` fill.
 //!
-//! # Ported so far: the first rest, `rest_dialog_a`
+//! # The first rest, `rest_dialog_a`
 //!
 //! | Original | Port |
 //! |---|---|
@@ -26,15 +26,38 @@
 //! | `func_800C06C4` | [`Conversation::next_page`] |
 //! | `func_800D5250` | [`Dialog::reset_line`] (the one body of `func_800D5250` and `func_800D52B0`) |
 //!
-//! **Not ported yet, and why.** `func_800C0534` (`start_dialog`) and
-//! `func_800C05B8` (`start_dialog_without_choice`) hand the leaf a
-//! [`StartRequest`]; K0-D's provisional record holds no field, so the request
-//! cannot carry its eight words (the dialog, the options, the camera's
-//! target, the owner, the hooks and the portrait), and 4d L3's `StartOptions`
-//! is not on main either. The other functions of the plan (`func_800C0710`,
-//! `func_800C07F4`, `func_800C0808`, `func_800C082C`, `func_800C0850`,
-//! `func_800C0890`, `func_800D5270` and the rest of `func_800D52xx`, and
-//! `ba/dialog.c`) are not part of this first rest.
+//! # The second rest, `rest_dialog_b`
+//!
+//! | Original | Port |
+//! |---|---|
+//! | `func_800C0534`, `func_800C05B8` | [`start_dialog`], [`start_dialog_without_choice`] (D-4b-12: [`StartRequest`] got its fields, [`StartOptions`] is declared here) |
+//! | `func_800C0710` | [`Conversation::previous_page`] |
+//! | `func_800C07F4`, `func_800C082C` | [`Conversation::side_bit`], [`Conversation::set_side_flag`] |
+//! | `func_800C0808`, `func_800C0890` | [`next_conversation_line`], [`extra_box_status`] (forwards into the leaf) |
+//! | `func_800C0850` | [`clear_dialog_choice`] |
+//! | `func_800D5270`, `func_800D527C`, `func_800D5298` | [`Dialog::end_line`], [`Dialog::start_line`], [`Dialog::line_started`] |
+//! | `func_800D52A4`, `func_800D52F4`, `func_800D52CC` | [`Dialog::expression`], [`Dialog::speaker`], [`Dialog::set_speaker`] |
+//! | `func_800D52B0` | [`Dialog::reset_line`] (one body with `func_800D5250`) |
+//! | `badialog_entrypoint_0` to `_4` (`overlays/ba/dialog.c`) | [`player_dialog_closed`], [`player_dialog_page`], [`player_dialog_choice`], [`start_player_dialog`], [`start_player_dialog_once`] |
+//!
+//! `func_800C075C` (the defragmentation of the conversation's handles) is
+//! dropped (D-20); its alias is on [`Conversation`].
+//!
+//! **Equivalence decisions of the second rest.**
+//! - `func_800C05B8` reads its dialog back as the caller's whole word (the
+//!   original declares the parameter `s16` but the function stores the whole
+//!   register and reads the word again, the machine code of `oracle_build/us`):
+//!   [`start_dialog_without_choice`] takes an `i32`. The trait method
+//!   [`DialogWorld::start_dialog_without_choice`] (K0-D) keeps its `i16`.
+//! - The options of a start are the leaf's halfword
+//!   ([`StartOptions`], 4d L3 T4, fixed): a word above 16 bits panics.
+//! - The player's close hook of `ba/dialog.c` reads the owner marker's
+//!   halfword at +0x1A; the owner of a dialog the player started is the
+//!   player's marker, which may be missing: the original reads beside NULL, the
+//!   port panics (glitch candidate).
+//! - The roster's record of a player (`func_800F53D0`) is not a call of the
+//!   port: the slot stands for it (4c merges `Players::get` into the slot-based
+//!   world methods).
 //!
 //! **Original globals.** `D_801288B0` is [`Dialog::conversation`] (the block
 //! through +0x180; the leaf's own bytes are [`Conversation::exec`]),
@@ -65,7 +88,10 @@
 
 use crate::actors::framework::markers::MarkerId;
 use crate::actors::framework::world::MusicWorld;
+use crate::actors::framework::world::PlayerWorld;
+use crate::actors::player::PlayerSlot;
 use crate::session::SessionWorld;
+use crate::subsystems::progress::{GameFlag, ProgressWorld};
 use bt_core::math::vec3::Vec3;
 use bt_render::gfx::display_list::DisplayList;
 
@@ -153,9 +179,52 @@ impl<W> Default for QueuedDialog<W> {
     }
 }
 
-/// See [`LineCode`]: what the start of a dialog and the queue carry.
+/// What the start of a dialog and the queue carry: the eight words of
+/// `_gcdialogexec_entrypoint_0` (4d L3's compiled form; `rest_dialog_b`,
+/// D-4b-12 gave the record its fields). **Provisional declaration of wave 4b's
+/// step K0-D**, completed by 4d.
 pub struct StartRequest<W> {
-    marker: std::marker::PhantomData<fn(&mut W)>,
+    /// The dialog, the caller's whole word.
+    pub dialog: i32,
+    /// The start options (+0x15A of the running dialog).
+    pub options: StartOptions,
+    /// Where the camera looks; `None` where the caller passes NULL.
+    pub camera_target: Option<Vec3>,
+    /// Who starts the dialog.
+    pub owner: Option<MarkerId>,
+    /// The close, page and choice hooks.
+    pub hooks: DialogHooks<W>,
+    /// The portrait argument, the low halfword of the caller's last word.
+    pub portrait: i16,
+}
+
+/// The start options of a dialog (4d L3 T4, fixed): the halfword at +0x15A of
+/// the running dialog. **Declared by `rest_dialog_b`** (D-4b-12) with the
+/// names of L3's compiled form.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub struct StartOptions(pub u16);
+
+impl StartOptions {
+    /// Bit 0: the player may skip with B.
+    pub const SKIP_WITH_B: u16 = 0x1;
+    /// Bit 1: the dialog answers input.
+    pub const ANSWERS_INPUT: u16 = 0x2;
+    /// Bit 2: queue the dialog when one runs.
+    pub const QUEUE: u16 = 0x4;
+    /// Bit 3: the player talks.
+    pub const PLAYER_TALKS: u16 = 0x8;
+    /// Bit 5: replace a running dialog.
+    pub const REPLACE: u16 = 0x20;
+    /// Bit 6: no advance.
+    pub const NO_ADVANCE: u16 = 0x40;
+    /// Bit 7: menu input.
+    pub const MENU_INPUT: u16 = 0x80;
+    /// Bit 8: no voice falloff.
+    pub const NO_VOICE_FALLOFF: u16 = 0x100;
+    /// Bit 9: no camera.
+    pub const NO_CAMERA: u16 = 0x200;
+    /// Bit 10: voice reverb.
+    pub const VOICE_REVERB: u16 = 0x400;
 }
 
 /// See [`LineCode`].
@@ -687,6 +756,281 @@ impl<W> Dialog<W> {
     }
 }
 
+// ====================================================================== additions of `rest_dialog_b`
+
+/// F101 \[fixed\]. `func_800C0534`: hands the request to the leaf while
+/// dialogs may start (`enabled` not 0), else 0; the leaf's word as it is.
+/// `argument` is the portrait (the low halfword of the original's last word).
+///
+/// # Panics
+///
+/// When `options` does not fit 16 bits: the leaf keeps the options in a
+/// halfword (4d L3's `StartOptions`, fixed), so the port does not cut the word
+/// silently (narrowed domain: the options are the leaf's flag bits, 0x1 to 0x400).
+#[doc(alias = "func_800C0534")]
+pub fn start_dialog<W: DialogState + DialogWorld>(
+    world: &mut W,
+    dialog: DialogId,
+    options: u32,
+    camera_target: Option<&Vec3>,
+    owner: Option<MarkerId>,
+    hooks: DialogHooks<W>,
+    argument: i16,
+) -> u32 {
+    if world.dialog().conversation.enabled == 0 {
+        return 0;
+    }
+    let options = u16::try_from(options).unwrap_or_else(|_| {
+        panic!("dialog start options {options:#x} do not fit the leaf's halfword (narrowed domain)")
+    });
+    world.start_or_queue_dialog(StartRequest {
+        dialog: dialog.0 as i32,
+        options: StartOptions(options),
+        camera_target: camera_target.copied(),
+        owner,
+        hooks,
+        portrait: argument,
+    })
+}
+
+/// F101 \[fixed\]. `func_800C05B8`: as [`start_dialog`] without the choice
+/// hook. The dialog is the caller's whole register (the original's parameter
+/// is declared `s16` but the function reads its stack slot back as a word),
+/// the portrait the low halfword of `argument`'s word.
+///
+/// # Panics
+///
+/// As [`start_dialog`], for `options`.
+#[doc(alias = "func_800C05B8")]
+#[allow(clippy::too_many_arguments)] // the original's seven words and the world
+pub fn start_dialog_without_choice<W: DialogState + DialogWorld>(
+    world: &mut W,
+    dialog: i32,
+    options: u32,
+    camera_target: Option<&Vec3>,
+    owner: Option<MarkerId>,
+    on_close: Option<DialogHook<W>>,
+    on_page: Option<DialogHook<W>>,
+    argument: i16,
+) -> i32 {
+    let hooks = DialogHooks {
+        on_close,
+        on_page,
+        on_choice: None,
+    };
+    start_dialog(
+        world,
+        DialogId(dialog as u32),
+        options,
+        camera_target,
+        owner,
+        hooks,
+        argument,
+    ) as i32
+}
+
+/// F94 \[fixed\]. `func_800C0808`: the forward of
+/// `_gcdialogexec_entrypoint_8` (the next line), which the leaf's own callers
+/// use.
+#[doc(alias = "func_800C0808")]
+pub fn next_conversation_line<W: DialogWorld>(world: &mut W) {
+    world.next_conversation_line();
+}
+
+/// F94 \[fixed\]. `func_800C0890`: the forward of
+/// `_gcdialogexec_entrypoint_9` (the extra box changed its status). The
+/// original returns the leaf's word; nothing reads it.
+#[doc(alias = "func_800C0890")]
+pub fn extra_box_status<W: DialogWorld>(world: &mut W, portrait: Portrait, status: ZoomboxStatus) {
+    world.extra_box_status(portrait, status);
+}
+
+/// F103 \[fixed\]. `func_800C0850`: clears the choice bits (7 and 6) of both
+/// sides' flags, then the leaf enters the phase 6.
+#[doc(alias = "func_800C0850")]
+pub fn clear_dialog_choice<W: DialogState + DialogWorld>(world: &mut W) {
+    for side in &mut world.dialog_mut().conversation.sides {
+        side.0 &= !0xC0;
+    }
+    world.enter_conversation_phase(ConversationPhase(6));
+}
+
+impl Conversation {
+    /// F99 \[fixed\]. `func_800C0710`: while a dialog runs, the boxes slide
+    /// back: [`SLIDING`](ConversationFlags::SLIDING) and
+    /// [`OPENING`](ConversationFlags::OPENING) set (they slide in) and the
+    /// step one less (8 bits, wrapping).
+    #[doc(alias = "func_800C0710")]
+    pub fn previous_page(&mut self) {
+        if self.active() {
+            self.flags.0 |= ConversationFlags::SLIDING | ConversationFlags::OPENING;
+            self.slide_step = self.slide_step.wrapping_sub(1);
+        }
+    }
+
+    /// F100 \[fixed\]. `func_800C07F4`: bit 2
+    /// ([`ADVANCING`](ConversationFlags::ADVANCING)) of the flags byte.
+    #[doc(alias = "func_800C07F4")]
+    pub fn side_bit(&self) -> bool {
+        self.flags.0 & ConversationFlags::ADVANCING != 0
+    }
+
+    /// F100 \[fixed\]. `func_800C082C`: bit 3
+    /// ([`RESULT_LINE_GUARD`](ConversationFlags::RESULT_LINE_GUARD)) becomes
+    /// bit 0 of `value`.
+    #[doc(alias = "func_800C082C")]
+    pub fn set_side_flag(&mut self, value: u32) {
+        let bit = if value & 1 != 0 {
+            ConversationFlags::RESULT_LINE_GUARD
+        } else {
+            0
+        };
+        self.flags.0 = (self.flags.0 & !ConversationFlags::RESULT_LINE_GUARD) | bit;
+    }
+}
+
+impl<W> Dialog<W> {
+    /// F105 \[fixed\]. `func_800D5270`: the line ended (no line started).
+    #[doc(alias = "func_800D5270")]
+    pub fn end_line(&mut self) {
+        self.line_started = false;
+    }
+
+    /// F106 \[fixed\]. `func_800D527C`: a line with the expression `id`
+    /// starts: the expression is the id's low byte plus one (8 bits) and the
+    /// line is started.
+    #[doc(alias = "func_800D527C")]
+    pub fn start_line(&mut self, id: i32) {
+        self.expression = (id as u8).wrapping_add(1);
+        self.line_started = true;
+    }
+
+    /// F107 \[fixed\]. `func_800D5298`: whether a line started.
+    #[doc(alias = "func_800D5298")]
+    pub fn line_started(&self) -> bool {
+        self.line_started
+    }
+
+    /// F107 \[fixed\]. `func_800D52A4`: the expression plus one, 0 for none.
+    #[doc(alias = "func_800D52A4")]
+    pub fn expression(&self) -> i32 {
+        i32::from(self.expression)
+    }
+
+    /// F107 \[fixed\]. `func_800D52F4`: the speaker, -1 for none (the halfword
+    /// sign-extended).
+    #[doc(alias = "func_800D52F4")]
+    pub fn speaker(&self) -> i32 {
+        i32::from(self.speaker)
+    }
+
+    /// F108 \[fixed\]. `func_800D52CC`: the line state is reset (which also
+    /// stores -1 for the speaker), then the speaker is stored.
+    #[doc(alias = "func_800D52CC")]
+    pub fn set_speaker(&mut self, speaker: i16) {
+        self.reset_line();
+        self.speaker = speaker;
+    }
+}
+
+// ---------------------------------------------------------------- the player's dialog (`ba/dialog.c`)
+
+/// The player of a marker (the marker's halfword at +0x1A, bits 15 to 5):
+/// state of the marker, not a call (`g4/dialog.md` F109, 4b interface plan
+/// §5.5).
+pub trait MarkerPlayer {
+    /// The slot the marker belongs to.
+    fn marker_player(&self, marker: MarkerId) -> PlayerSlot;
+}
+
+/// F109 \[fixed\]. `badialog_entrypoint_0`: the close hook of a dialog the
+/// player started: the owner marker's player gets the two words and the
+/// interrupt 0x81. The original returns nothing it defines.
+///
+/// # Panics
+///
+/// When the dialog has no owner: the original reads the halfword at address
+/// 0x1A (glitch candidate; the hook is installed together with the player's
+/// own marker as the owner, which a player without a marker lacks).
+#[doc(alias = "_badialog_entrypoint_0")]
+#[doc(alias = "badialog_entrypoint_0")]
+pub fn player_dialog_closed<W: PlayerWorld + MarkerPlayer>(
+    world: &mut W,
+    owner: Option<MarkerId>,
+    first: i32,
+    second: i32,
+) {
+    let Some(owner) = owner else {
+        panic!(
+            "the player's close hook of a dialog without an owner reads beside the marker (glitch candidate)"
+        );
+    };
+    let player = world.marker_player(owner);
+    world.set_dialog_value_a(player, first);
+    world.set_dialog_value_b(player, second);
+    world.interrupt_player(player, 0x81);
+}
+
+/// F110 \[fixed\]. `badialog_entrypoint_1`: the page hook; it does nothing.
+#[doc(alias = "_badialog_entrypoint_1")]
+#[doc(alias = "badialog_entrypoint_1")]
+pub fn player_dialog_page<W>(_world: &mut W, _owner: Option<MarkerId>, _first: i32, _second: i32) {}
+
+/// F110 \[fixed\]. `badialog_entrypoint_2`: the choice hook; it answers 0.
+#[doc(alias = "_badialog_entrypoint_2")]
+#[doc(alias = "badialog_entrypoint_2")]
+pub fn player_dialog_choice<W>(
+    _world: &mut W,
+    _owner: Option<MarkerId>,
+    _first: i32,
+    _second: i32,
+) -> i32 {
+    0
+}
+
+/// F111 \[fixed\]. `badialog_entrypoint_3`: starts a dialog at the player,
+/// the camera on the player's position, the player's marker as the owner and
+/// the three hooks above, with the portrait argument 0. The word is the
+/// dialog system's (the original has no `return`: its value is the call's).
+#[doc(alias = "_badialog_entrypoint_3")]
+#[doc(alias = "badialog_entrypoint_3")]
+pub fn start_player_dialog<W: PlayerWorld + DialogWorld + MarkerPlayer>(
+    world: &mut W,
+    player: PlayerSlot,
+    dialog: DialogId,
+    options: u32,
+) -> u32 {
+    let position = world.player_own_position(player);
+    let owner = world.player_marker(player);
+    let hooks = DialogHooks {
+        on_close: Some(player_dialog_closed::<W> as DialogHook<W>),
+        on_page: Some(player_dialog_page::<W> as DialogHook<W>),
+        on_choice: Some(player_dialog_choice::<W> as DialogChoiceHook<W>),
+    };
+    world.start_dialog(dialog, options, Some(&position), owner, hooks, 0)
+}
+
+/// F112 \[fixed\]. `badialog_entrypoint_4`: as [`start_player_dialog`], once
+/// per game flag: nothing happens while the flag is set; when the dialog
+/// started, the flag is stored 1. The answer is the flag afterwards.
+#[doc(alias = "_badialog_entrypoint_4")]
+#[doc(alias = "badialog_entrypoint_4")]
+pub fn start_player_dialog_once<W: PlayerWorld + DialogWorld + MarkerPlayer + ProgressWorld>(
+    world: &mut W,
+    player: PlayerSlot,
+    dialog: DialogId,
+    options: u32,
+    flag: GameFlag,
+) -> bool {
+    if world.progress_flag(flag) {
+        return false;
+    }
+    if start_player_dialog(world, player, dialog, options) != 0 {
+        world.store_progress_flag(flag, 1);
+    }
+    world.progress_flag(flag)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -699,6 +1043,14 @@ mod tests {
         /// The marker ids of `MarkerId(0)` and `MarkerId(1)`.
         marker_ids: [i32; 2],
         log: Vec<String>,
+        /// The requests the leaf got.
+        requests: Vec<StartRequest<World>>,
+        /// The player of a marker, for the player's hooks.
+        marker_player: PlayerSlot,
+        /// The player's marker, or none.
+        player_marker: Option<MarkerId>,
+        /// The progress flag's answers, in order (the last repeats).
+        flag_answers: Vec<bool>,
     }
 
     impl World {
@@ -713,6 +1065,10 @@ mod tests {
                 running: true,
                 marker_ids: [7, 9],
                 log: Vec::new(),
+                requests: Vec::new(),
+                marker_player: PlayerSlot(3),
+                player_marker: Some(MarkerId(1)),
+                flag_answers: vec![false],
             }
         }
 
@@ -864,8 +1220,46 @@ mod tests {
         fn conversation_box_status(&mut self, portrait: Portrait, status: ZoomboxStatus) {
             self.log.push(format!("status {} {}", portrait.0, status.0));
         }
+        fn extra_box_status(&mut self, portrait: Portrait, status: ZoomboxStatus) {
+            self.log
+                .push(format!("extra status {} {}", portrait.0, status.0));
+        }
+        fn next_conversation_line(&mut self) {
+            self.log.push("next_conversation_line".into());
+        }
+        fn start_or_queue_dialog(&mut self, request: StartRequest<Self>) -> u32 {
+            self.log.push("start_or_queue_dialog".into());
+            self.requests.push(request);
+            0xFFFF_FFF1
+        }
+        fn start_dialog(
+            &mut self,
+            dialog: DialogId,
+            options: u32,
+            camera_target: Option<&Vec3>,
+            owner: Option<MarkerId>,
+            hooks: DialogHooks<Self>,
+            argument: i16,
+        ) -> u32 {
+            self.log.push(format!(
+                "start_dialog {} {options} {camera_target:?} {owner:?} {} {} {} {argument}",
+                dialog.0,
+                hooks.on_close.is_some_and(|hook| std::ptr::fn_addr_eq(
+                    hook,
+                    player_dialog_closed::<World> as DialogHook<World>
+                )),
+                hooks.on_page.is_some_and(|hook| std::ptr::fn_addr_eq(
+                    hook,
+                    player_dialog_page::<World> as DialogHook<World>
+                )),
+                hooks.on_choice.is_some_and(|hook| std::ptr::fn_addr_eq(
+                    hook,
+                    player_dialog_choice::<World> as DialogChoiceHook<World>
+                )),
+            ));
+            u32::from(self.flag_answers.len() != 1)
+        }
         unreached! {
-            start_dialog(dialog: DialogId, options: u32, camera_target: Option<&Vec3>, owner: Option<MarkerId>, hooks: DialogHooks<Self>, argument: i16) -> u32;
             dialog_active() -> bool;
             dialog_speaker() -> i32;
             dialog_expression() -> i32;
@@ -886,9 +1280,179 @@ mod tests {
             clear_dialog_choice();
             set_result_line_guard(value: u32);
             reset_dialog_line();
-            start_or_queue_dialog(request: StartRequest<Self>) -> u32;
-            extra_box_status(portrait: Portrait, status: ZoomboxStatus);
-            next_conversation_line();
+        }
+    }
+
+    impl MarkerPlayer for World {
+        fn marker_player(&self, _: MarkerId) -> PlayerSlot {
+            self.marker_player
+        }
+    }
+
+    impl PlayerWorld for World {
+        unreached! {
+            main_player() -> PlayerSlot;
+            player_position() -> Vec3;
+            player_position_of(slot: PlayerSlot) -> Vec3;
+            main_player_present() -> i32;
+            main_player_noticeable() -> i32;
+            main_player_transformation() -> i32;
+            main_player_movement_class() -> i32;
+            player_point(point: i32) -> Vec3;
+            slot_count() -> i32;
+            is_present(slot: PlayerSlot) -> bool;
+            hit_sphere_count(slot: PlayerSlot) -> i32;
+            hit_sphere(slot: PlayerSlot, index: i32) -> (Vec3, f32);
+            main_player_hit_sphere() -> (Vec3, f32);
+            anchor_position(slot: PlayerSlot, anchor: i32) -> Vec3;
+            has_transformation_in(slot: PlayerSlot, transformations: u32) -> bool;
+            add_aim_offset(slot: PlayerSlot, point: &mut Vec3) -> f32;
+            can_interact(slot: PlayerSlot) -> bool;
+            can_talk(slot: PlayerSlot, transformations: u32, classes: u32) -> bool;
+            can_talk_on_button(slot: PlayerSlot, transformations: u32, classes: u32) -> i32;
+            yaw_of(slot: PlayerSlot) -> f32;
+            cancel_talk(slot: PlayerSlot);
+            attack_on(slot: PlayerSlot, target: MarkerId) -> i32;
+            standing_on(slot: PlayerSlot) -> Option<MarkerId>;
+            set_control_lock(slot: PlayerSlot, mode: i32);
+            set_control_lock_with(slot: PlayerSlot, mode: i32, argument: i32);
+            force_state(slot: PlayerSlot, state: i32);
+            place(slot: PlayerSlot, position: &Vec3);
+            set_rotation(slot: PlayerSlot, rotation: &Vec3);
+            move_to(slot: PlayerSlot, position: &Vec3);
+            camera_of(slot: PlayerSlot) -> Option<crate::subsystems::camera::CameraRef>;
+            eggs_have_owners() -> bool;
+            egg_owner(egg: MarkerId) -> PlayerSlot;
+            offers_item(position: &Vec3, radius: f32, item: i32, receiver: MarkerId) -> bool;
+            held_item() -> i32;
+            held_item_marker() -> Option<MarkerId>;
+            held_item_ready() -> bool;
+            hand_over_to(position: &Vec3);
+            set_input_frozen(frozen: bool);
+            init_taxi_pack();
+            free_taxi_pack();
+            slot_in_use(slot: PlayerSlot) -> bool;
+            party_mode() -> u8;
+            character_is_parked(character: i32) -> bool;
+            player_transformation(slot: PlayerSlot) -> i32;
+            player_roll_kinds(slot: PlayerSlot) -> (i32, i32);
+            set_appearance_camera_switch(slot: PlayerSlot, on: bool);
+            appearance_heading(slot: PlayerSlot) -> Option<f32>;
+            aim_offset(slot: PlayerSlot) -> (Vec3, f32);
+            pitch_of(slot: PlayerSlot) -> f32;
+            stick_angle_of(slot: PlayerSlot) -> f32;
+            stick_distance_of(slot: PlayerSlot) -> f32;
+            control_lock_of(slot: PlayerSlot) -> i32;
+            player_velocity(slot: PlayerSlot) -> Vec3;
+            ideal_yaw_of(slot: PlayerSlot) -> f32;
+            size_factor(slot: PlayerSlot) -> f32;
+            climb_bottom_of(slot: PlayerSlot) -> Vec3;
+            model_to_world(slot: PlayerSlot, vector: &Vec3) -> Vec3;
+            player_facing_of(slot: PlayerSlot) -> Vec3;
+            is_drawn(slot: PlayerSlot) -> bool;
+            model_shown_in_own_view(slot: PlayerSlot) -> i32;
+            health(transformation: i32) -> u8;
+            max_health(transformation: i32) -> u8;
+            refill_health_on_change(from: i32, to: i32);
+            init_health();
+            health_display_style(transformation: i32) -> u8;
+            starting_transformation() -> i32;
+            party_swapped_on_entry() -> bool;
+            swap_running() -> bool;
+            show_air_meter(show: bool);
+            extent_box(slot: PlayerSlot) -> (Vec3, Vec3);
+            next_position(slot: PlayerSlot) -> Vec3;
+            extent(slot: PlayerSlot) -> crate::actors::player::PlayerExtent;
+            sphere_extent(slot: PlayerSlot) -> (f32, f32);
+            state_lacks_trait_200000(slot: PlayerSlot) -> bool;
+            first_hit_sphere(slot: PlayerSlot) -> (Vec3, f32);
+        }
+        fn player_marker(&mut self, slot: PlayerSlot) -> Option<MarkerId> {
+            self.log.push(format!("player_marker {}", slot.0));
+            self.player_marker
+        }
+        fn set_dialog_value_a(&mut self, slot: PlayerSlot, value: i32) {
+            self.log.push(format!("value_a {} {value}", slot.0));
+        }
+        fn set_dialog_value_b(&mut self, slot: PlayerSlot, value: i32) {
+            self.log.push(format!("value_b {} {value}", slot.0));
+        }
+        fn interrupt_player(&mut self, slot: PlayerSlot, interrupt: u32) {
+            self.log
+                .push(format!("interrupt {} {interrupt:#x}", slot.0));
+        }
+        fn player_own_position(&mut self, slot: PlayerSlot) -> Vec3 {
+            self.log.push(format!("position {}", slot.0));
+            Vec3::new(1.0, 2.0, 3.0)
+        }
+        fn input_frozen(&mut self, _: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!("input_frozen is not called by dialog")
+        }
+        fn model_point(
+            &mut self,
+            _: crate::actors::player::PlayerSlot,
+            _: i32,
+        ) -> bt_core::math::vec3::Vec3 {
+            unreachable!("model_point is not called by dialog")
+        }
+        fn is_locked(&mut self, _: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!("is_locked is not called by dialog")
+        }
+        fn is_walking_as_drone(&mut self, _: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!("is_walking_as_drone is not called by dialog")
+        }
+        fn player_own_yaw(&mut self, _: crate::actors::player::PlayerSlot) -> f32 {
+            unreachable!("player_own_yaw is not called by dialog")
+        }
+        fn water_found(&mut self, _: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!("water_found is not called by dialog")
+        }
+        fn change_health(&mut self, _: crate::actors::player::PlayerSlot, _: i32) {
+            unreachable!("change_health is not called by dialog")
+        }
+        fn water_height(&mut self, _: crate::actors::player::PlayerSlot) -> f32 {
+            unreachable!("water_height is not called by dialog")
+        }
+        fn water_flags(&mut self, _: crate::actors::player::PlayerSlot) -> u32 {
+            unreachable!("water_flags is not called by dialog")
+        }
+    }
+
+    impl ProgressWorld for World {
+        fn progress_flag(&mut self, flag: GameFlag) -> bool {
+            self.log.push(format!("flag {}", flag.0));
+            if self.flag_answers.len() > 1 {
+                self.flag_answers.remove(0)
+            } else {
+                self.flag_answers[0]
+            }
+        }
+        fn store_progress_flag(&mut self, flag: GameFlag, value: i32) {
+            self.log.push(format!("store {} {value}", flag.0));
+        }
+        unreached! {
+            set_progress_flag(flag: GameFlag);
+            clear_progress_flag(flag: GameFlag);
+            replace_progress_flag(flag: GameFlag, on: bool) -> bool;
+            update_play_time();
+            progress_counter(first: GameFlag, bits: i32) -> i32;
+            set_progress_counter(first: GameFlag, value: i32, bits: i32);
+            increment_progress_counter(first: GameFlag, bits: i32) -> i32;
+            count_progress_flags(first: GameFlag, count: i32) -> i32;
+            ability_learned(ability: crate::actors::player::AbilityId) -> bool;
+            ability_used(ability: crate::actors::player::AbilityId) -> bool;
+            use_ability(ability: crate::actors::player::AbilityId);
+            learn_ability_announced(ability: crate::actors::player::AbilityId, learned: i32);
+            set_ability_learned(ability: crate::actors::player::AbilityId, learned: i32);
+            set_ability_used(ability: crate::actors::player::AbilityId, used: i32);
+            save_settings_if_changed() -> i32;
+            widescreen_enabled() -> bool;
+            abilities_hook();
+            progress_word() -> i32;
+            set_progress_word(word: i32);
+            saved_flag(save: &[u8], flag: GameFlag) -> Option<bool>;
+            saved_total_time(save: &[u8]) -> Option<i32>;
+            saved_level_time(save: &[u8], level: crate::world::manager::LevelId) -> Option<i32>;
         }
     }
 
@@ -1197,5 +1761,268 @@ mod tests {
             (dialog.expression, dialog.line_started, dialog.speaker),
             (0, false, -1)
         );
+    }
+
+    fn close_hook(world: &mut World, _: Option<MarkerId>, a: i32, b: i32) {
+        world.log.push(format!("close {a} {b}"));
+    }
+    fn page_hook(world: &mut World, _: Option<MarkerId>, a: i32, b: i32) {
+        world.log.push(format!("page {a} {b}"));
+    }
+    fn choice_hook(world: &mut World, _: Option<MarkerId>, a: i32, b: i32) -> i32 {
+        world.log.push(format!("choice {a} {b}"));
+        7
+    }
+
+    #[test]
+    fn a_dialog_starts_only_while_dialogs_may_and_the_request_carries_every_word() {
+        let mut world = World::new();
+        let hooks = DialogHooks {
+            on_close: Some(close_hook as DialogHook<World>),
+            on_page: Some(page_hook as DialogHook<World>),
+            on_choice: Some(choice_hook as DialogChoiceHook<World>),
+        };
+        let target = Vec3::new(4.0, 5.0, 6.0);
+        let start = |world: &mut World| {
+            start_dialog(
+                world,
+                DialogId(0x133A),
+                0x404,
+                Some(&target),
+                Some(MarkerId(1)),
+                hooks,
+                -0xA3,
+            )
+        };
+        assert_eq!(start(&mut world), 0);
+        assert!(world.requests.is_empty());
+        world.conversation().enabled = 0xFF;
+        assert_eq!(start(&mut world), 0xFFFF_FFF1);
+        let request = world.requests.pop().unwrap();
+        assert_eq!(request.dialog, 0x133A);
+        assert_eq!(request.options, StartOptions(0x404));
+        assert_eq!(request.camera_target, Some(target));
+        assert_eq!(request.owner, Some(MarkerId(1)));
+        assert_eq!(request.portrait, -0xA3);
+        world.take_log();
+        (request.hooks.on_close.unwrap())(&mut world, None, 1, 2);
+        (request.hooks.on_page.unwrap())(&mut world, None, 3, 4);
+        assert_eq!(
+            (request.hooks.on_choice.unwrap())(&mut world, None, 5, 6),
+            7
+        );
+        assert_eq!(world.take_log(), ["close 1 2", "page 3 4", "choice 5 6"]);
+        assert_eq!(
+            start_dialog(
+                &mut world,
+                DialogId(u32::MAX),
+                0,
+                None,
+                None,
+                DialogHooks::default(),
+                0
+            ),
+            0xFFFF_FFF1
+        );
+        let request = world.requests.pop().unwrap();
+        assert_eq!(request.dialog, -1);
+        assert!(request.camera_target.is_none() && request.owner.is_none());
+        assert!(request.hooks.on_close.is_none() && request.hooks.on_choice.is_none());
+    }
+
+    #[test]
+    #[should_panic(expected = "do not fit the leaf's halfword")]
+    fn start_options_above_sixteen_bits_panic() {
+        let mut world = World::new();
+        world.conversation().enabled = 1;
+        start_dialog(
+            &mut world,
+            DialogId(1),
+            0x1_0000,
+            None,
+            None,
+            DialogHooks::default(),
+            0,
+        );
+    }
+
+    #[test]
+    fn a_dialog_without_choice_reads_its_whole_word_and_has_no_choice_hook() {
+        let mut world = World::new();
+        assert_eq!(
+            start_dialog_without_choice(&mut world, 5, 1, None, None, None, None, 0),
+            0
+        );
+        world.conversation().enabled = 1;
+        let target = Vec3::new(1.0, 2.0, 3.0);
+        let result = start_dialog_without_choice(
+            &mut world,
+            0x7FFF_8000,
+            0x44,
+            Some(&target),
+            Some(MarkerId(0)),
+            Some(close_hook as DialogHook<World>),
+            Some(page_hook as DialogHook<World>),
+            -3,
+        );
+        assert_eq!(result, -15);
+        let request = world.requests.pop().unwrap();
+        assert_eq!(request.dialog, 0x7FFF_8000);
+        assert_eq!(request.options, StartOptions(0x44));
+        assert_eq!(request.camera_target, Some(target));
+        assert_eq!(request.owner, Some(MarkerId(0)));
+        assert_eq!(request.portrait, -3);
+        assert!(request.hooks.on_close.is_some() && request.hooks.on_page.is_some());
+        assert!(request.hooks.on_choice.is_none());
+    }
+
+    #[test]
+    fn paging_back_slides_the_boxes_in_one_step_down_and_only_while_a_dialog_runs() {
+        let mut conversation = Conversation {
+            flags: ConversationFlags(0x85),
+            slide_step: -128,
+            ..Conversation::default()
+        };
+        conversation.previous_page();
+        assert_eq!((conversation.flags.0, conversation.slide_step), (0xB5, 127));
+        conversation.current = -1;
+        conversation.flags = ConversationFlags(0);
+        conversation.slide_step = 3;
+        conversation.previous_page();
+        assert_eq!((conversation.flags.0, conversation.slide_step), (0, 3));
+    }
+
+    #[test]
+    fn the_side_bit_is_bit_two_and_the_guard_follows_bit_zero_of_the_value() {
+        let mut conversation = Conversation::default();
+        assert!(!conversation.side_bit());
+        conversation.flags = ConversationFlags(ConversationFlags::ADVANCING);
+        assert!(conversation.side_bit());
+        conversation.flags = ConversationFlags(!ConversationFlags::ADVANCING);
+        assert!(!conversation.side_bit());
+        conversation.flags = ConversationFlags(0xF7);
+        conversation.set_side_flag(0x10001);
+        assert_eq!(conversation.flags.0, 0xFF);
+        conversation.set_side_flag(0xFFFE);
+        assert_eq!(conversation.flags.0, 0xF7);
+        conversation.set_side_flag(0);
+        assert_eq!(conversation.flags.0, 0xF7);
+    }
+
+    #[test]
+    fn the_choice_bits_of_both_sides_are_cleared_before_the_leaf_enters_phase_six() {
+        let mut world = World::new();
+        world.conversation().sides = [SideFlags(0xFF), SideFlags(0xC5)];
+        clear_dialog_choice(&mut world);
+        assert_eq!(
+            world.conversation().sides,
+            [SideFlags(0x3F), SideFlags(0x05)]
+        );
+        assert_eq!(world.take_log(), ["phase 6"]);
+    }
+
+    #[test]
+    fn the_leafs_forwards_hand_their_words_on() {
+        let mut world = World::new();
+        next_conversation_line(&mut world);
+        extra_box_status(&mut world, Portrait(-1), ZoomboxStatus(255));
+        assert_eq!(
+            world.take_log(),
+            ["next_conversation_line", "extra status -1 255"]
+        );
+    }
+
+    #[test]
+    fn the_line_state_starts_ends_and_answers() {
+        let mut dialog = Dialog::<World>::default();
+        dialog.start_line(0xFE);
+        assert_eq!((dialog.expression(), dialog.line_started()), (0xFF, true));
+        dialog.start_line(0x1FF);
+        assert_eq!(dialog.expression(), 0);
+        dialog.start_line(-1);
+        assert_eq!(dialog.expression(), 0);
+        dialog.end_line();
+        assert!(!dialog.line_started());
+        assert_eq!(dialog.expression(), 0);
+        dialog.set_speaker(-5);
+        assert_eq!(dialog.speaker(), -5);
+        dialog.start_line(3);
+        dialog.set_speaker(0x7FFF);
+        assert_eq!(
+            (dialog.expression(), dialog.line_started(), dialog.speaker()),
+            (0, false, 0x7FFF)
+        );
+    }
+
+    #[test]
+    fn the_close_hook_hands_the_words_and_the_interrupt_to_the_owners_player() {
+        let mut world = World::new();
+        player_dialog_closed(&mut world, Some(MarkerId(0)), 11, -12);
+        assert_eq!(
+            world.take_log(),
+            ["value_a 3 11", "value_b 3 -12", "interrupt 3 0x81"]
+        );
+    }
+
+    #[test]
+    #[should_panic(expected = "without an owner")]
+    fn the_close_hook_without_an_owner_panics() {
+        let mut world = World::new();
+        player_dialog_closed(&mut world, None, 0, 0);
+    }
+
+    #[test]
+    fn the_page_hook_does_nothing_and_the_choice_hook_answers_zero() {
+        let mut world = World::new();
+        player_dialog_page(&mut world, Some(MarkerId(0)), 1, 2);
+        assert_eq!(player_dialog_choice(&mut world, None, 3, 4), 0);
+        assert!(world.take_log().is_empty());
+    }
+
+    #[test]
+    fn a_player_dialog_looks_at_the_player_with_the_markers_and_the_three_own_hooks() {
+        let mut world = World::new();
+        world.flag_answers = vec![false, true];
+        let result = start_player_dialog(&mut world, PlayerSlot(2), DialogId(0x11E8), 4);
+        assert_eq!(result, 1);
+        assert_eq!(
+            world.take_log(),
+            [
+                "position 2",
+                "player_marker 2",
+                "start_dialog 4584 4 Some(Vec3 { x: 1.0, y: 2.0, z: 3.0 }) Some(MarkerId(1)) true true true 0",
+            ]
+        );
+        world.player_marker = None;
+        start_player_dialog(&mut world, PlayerSlot(0), DialogId(1), 0);
+        assert!(world.take_log()[2].contains("None true true true"));
+    }
+
+    #[test]
+    fn a_player_dialog_once_per_flag_stores_the_flag_only_when_it_started() {
+        let mut world = World::new();
+        world.flag_answers = vec![true];
+        assert!(!start_player_dialog_once(
+            &mut world,
+            PlayerSlot(0),
+            DialogId(1),
+            0,
+            GameFlag(0x51)
+        ));
+        assert_eq!(world.take_log(), ["flag 81"]);
+        // The flag is clear, the dialog is refused (the test world answers 0
+        // while one answer is left), then the flag is asked again.
+        world.flag_answers = vec![false];
+        assert!(!start_player_dialog_once(
+            &mut world,
+            PlayerSlot(0),
+            DialogId(1),
+            0,
+            GameFlag(0x51)
+        ));
+        let log = world.take_log();
+        assert_eq!(log.first().map(String::as_str), Some("flag 81"));
+        assert!(!log.iter().any(|entry| entry.starts_with("store")));
+        assert_eq!(log.last().map(String::as_str), Some("flag 81"));
     }
 }

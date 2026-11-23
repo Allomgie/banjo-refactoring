@@ -1447,10 +1447,40 @@ macro_rules! unreached_player_health {
         unreached_player_change_health!($who);
     };
 }
+/// The `PlayerWorld` methods that wave 4b's step `rest_dialog_b` added
+/// (D-4b-5: the player's dialog hooks).
+macro_rules! unreached_player_dialog {
+    ($who:literal) => {
+        #[allow(unused_variables)]
+        fn player_marker(
+            &mut self,
+            slot: crate::actors::player::PlayerSlot,
+        ) -> Option<crate::actors::framework::markers::MarkerId> {
+            unreachable!(concat!(
+                "PlayerWorld::player_marker is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn set_dialog_value_a(&mut self, slot: crate::actors::player::PlayerSlot, value: i32) {
+            unreachable!(concat!(
+                "PlayerWorld::set_dialog_value_a is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn set_dialog_value_b(&mut self, slot: crate::actors::player::PlayerSlot, value: i32) {
+            unreachable!(concat!(
+                "PlayerWorld::set_dialog_value_b is not called by ",
+                $who
+            ))
+        }
+    };
+}
 
 /// The `PlayerWorld` methods that wave 4b's step `rest_collision_volumes` added
 /// (D-4b-5: the push-outs and the line of sight).
-macro_rules! unreached_player_volumes {
+macro_rules! unreached_player_volumes_but_dialog {
     ($who:literal) => {
         #[allow(unused_variables)]
         fn extent_box(
@@ -1522,6 +1552,12 @@ macro_rules! unreached_player_gates {
                 $who
             ))
         }
+    };
+}
+macro_rules! unreached_player_volumes {
+    ($who:literal) => {
+        unreached_player_volumes_but_dialog!($who);
+        unreached_player_dialog!($who);
     };
 }
 

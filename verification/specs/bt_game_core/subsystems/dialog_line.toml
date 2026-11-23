@@ -3,10 +3,10 @@
 # (`rest_dialog_a`: func_800D5250). The three bytes the zoomboxes set and the
 # talkers' faces read: D_8012B430 (the expression plus one; 0 for none),
 # D_8012B431 (a line started: 0 or 1, O1 checked: the three writers store those)
-# and D_8012B432 (the speaker, a halfword; -1 for none). The talkers' reads and
-# the other writers are the next part's.
+# and D_8012B432 (the speaker, a halfword; -1 for none). `rest_dialog_b` adds the
+# other writers and the readers.
 #
-# func_800D5250 calls func_800D52B0 (the same TU, the next part's): it runs for
+# func_800D5250 and func_800D52CC call func_800D52B0 (the same TU): it runs for
 # real (`allow`). The port's `Dialog::reset_line` is the body of both.
 
 module = "bt_game_core::subsystems::dialog"
@@ -39,3 +39,50 @@ original = "func_800D5250"
 rust = "Dialog::reset_line"
 allow = ["func_800D52B0"]
 notes = "Calls func_800D52B0: no expression (0), no line started (0), no speaker (-1), whatever the three held. No other call, no result."
+
+# `rest_dialog_b`: the rest of the line state's functions.
+
+[[function]]
+original = "func_800D52B0"
+rust = "Dialog::reset_line"
+notes = "No expression (0), no line started (0), no speaker (-1), whatever the three held. No call, no result."
+
+[[function]]
+original = "func_800D5270"
+rust = "Dialog::end_line"
+notes = "The line-started byte (D_8012B431) is stored 0; the other two stay."
+
+[[function]]
+original = "func_800D527C"
+rust = "Dialog::start_line"
+inputs = [
+  { name = "id", type = "i32", range = [0.0, 0.0], special = [0, 1, 0xFE, 0xFF, 0x100, 0x1FF, -1, 2147483647, -2147483648] },
+]
+notes = "The expression byte (D_8012B430) becomes the id's low byte plus one (8 bits: 0xFF gives 0, 0x1FF gives 0), the line-started byte 1; the speaker stays."
+
+[[function]]
+original = "func_800D5298"
+rust = "Dialog::line_started"
+returns = "u8"
+notes = "The line-started byte (0 or 1: O1)."
+
+[[function]]
+original = "func_800D52A4"
+rust = "Dialog::expression"
+returns = "i32"
+notes = "The expression byte, zero-extended."
+
+[[function]]
+original = "func_800D52CC"
+rust = "Dialog::set_speaker"
+allow = ["func_800D52B0"]
+inputs = [
+  { name = "speaker", type = "i16", range = [-3.0, 3.0], special = [-1, 0, 1, 0x7FFF, -32768] },
+]
+notes = "Calls func_800D52B0 (no expression, no line, speaker -1), then stores the speaker halfword."
+
+[[function]]
+original = "func_800D52F4"
+rust = "Dialog::speaker"
+returns = "i32"
+notes = "The speaker halfword, sign-extended."
