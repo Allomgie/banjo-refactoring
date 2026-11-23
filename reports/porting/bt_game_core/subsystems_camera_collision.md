@@ -120,3 +120,49 @@ None in the functions. `update_probes` leaves out the original's normalisation o
 - **Glitch candidates and narrowed domains:** none new.
 - **Deferred entries closed:** none.
 - **Oracle runs until green:** 4 (the first: `sqrtf`; the second: `func_800EFA20`; the third: the fourth argument of `func_800E8918`; then green). The mutation check of the unit (one job over the six files, then survivors only) is in the final answer (this report is part of the hashed tree and is written before the last submit); the gate runs are there too.
+
+## Step rest_camera_collision (unit `rest_camera_collision`, worker w3): `search_free_line`, `target_sees`, `avoidance_angle`, `avoid_walls`
+
+All 19 functions of the TU are now on main (`func_80112E90`, the component's size, is dropped by the plan: nothing to port or compare).
+
+| Original | Rust | Cases | Traps | Mismatches / notes |
+|---|---|---|---|---|
+| `func_8011309C` | `search_free_line` | 406 + 406 + 400 | 0 | none; three entries (the second with the step at 4 and every ray hitting: the escape sweep runs for every kind; the third with the ray exactly 1500 long: the cut's boundary, a gap the first mutation round showed); B-10: 31 and 58 differ |
+| `func_80113320` | `target_sees` | 400 | 0 | none; no caller in the game; the second argument of the original (the decomp prototype leaves it out) is the point |
+| `func_801137E4` | `avoidance_angle` | 400 | 0 | none; the plan's `&Vec3` for the point became `&mut Vec3` (see deviations); the out-angle is left alone when the result is 0 |
+| `func_80113978` | `avoid_walls` | 416 + 416 | 0 | none; two entries (the drone stub random, then always a player who is no drone with every query hitting); B-10: 4 and 9 differ |
+
+The oracle runs `func_80112E98`, `func_801137E4`, `func_8011349C`, the yaw requests (`func_80112D90`, `func_80112D2C`, `func_80112E50`) and the vector and trigonometry library for real (allow); the player's collision point, the drone test, the target sphere, the view's position and the three collision queries are stubs. The first runs showed only gaps of the specification: `func_800136E4` is an entry label of `func_800136D0` (the latter goes under `allow`). Oracle runs until green: 3 (the first: all new entries but `avoid_walls` green; the second and third: the allow name).
+
+### Deviations from the plan
+
+- **F12 `avoidance_angle`** [plan: `point: &Vec3`]: the port takes `point: &mut Vec3`. The original hands the probe's own vector (`controls->point58` and the others) to the segment query as its end (`func_800C6A7C`'s in-out argument, which writes the hit point into it); the direction is then taken to the hit point, and the probe's point stays changed for later calls of the avoidance. Evidence: the C of `func_801137E4` and the oracle's component compare (a port that did not write the point back differs in the component's bytes). `avoid_walls` writes the changed point back into the component.
+- Missing declarations added (D-4b-5), see below. No other deviation.
+
+### Missing declarations added (D-4b-5)
+
+Two required methods of `PlayerWorld` (4c group 1 owns them; names from `plans/4c/INTERFACE.md` rows 984 and 1015), with the doc naming the original callee:
+- `collision_point(&mut self, slot: PlayerSlot) -> (Vec3, f32)` (`func_800F5B64`): the player's position raised by the collision's first size, and the second size. Needed by `search_free_line` (F2) and `target_sees` (F4).
+- `is_not_drone(&mut self, slot: PlayerSlot) -> bool` (`func_800F711C`). Needed by `avoid_walls` (F14).
+
+Where: `actors/framework/world.rs` (the trait), the macro `unreached_player_gates` of `actors/framework/test_stubs.rs` and of the runner's copy `port_tests/src/framework_stubs.rs`, an explicit unreached body in the test worlds that spell the trait out (`subsystems/dialog.rs` tests of the port; `subsystems_effects_world`, `subsystems_dialog`, `subsystems_timers_world`, `subsystems_cutscene`, `subsystems_cheats` of the runner) and the real stubs (`func_800F5B64`, `func_800F711C`) in `subsystems_camera_k1a_world`, which also got `segment_to_at` and `segment_calls` (where the n-th plain segment query's end lies: the avoidance asks about a probe's point). Both greps (main and the callee's port) found neither method before.
+
+### C lookups
+
+| Function | Kind | What the C showed |
+|---|---|---|
+| `func_80113320` | plan unclear | the decomp's `func_800EE7F8(end)` has one argument; the plan's note (D) says the source is the second argument passed through, which is the point (the spec gives the function two inputs) |
+| `func_801137E4` | plan gap | the query's end is the probe's own vector and is overwritten with the hit point (see deviations); the direction `dir` is taken to that updated point |
+| `func_80113978` | plan unclear | the probe indices: the yaw uses the streaks at +0x40 and +0x48 (probes 1 and 3), the points +0x58 and +0x70, the tie-break `blocked_since[3] < blocked_since[1]` (positive side if so, else negative); the pitch the streaks +0x44 and +0x3C (probes 2 and 0), points +0x64 and +0x4C, tie-break `blocked_since[0] < blocked_since[2]`; the "nudge" branch belongs to `if (found)` (taken when no angle was found, including blocked probes without a hit) |
+| `func_8011309C` | unverifiable (a local never written) | the `switch` over the step has no default: a step outside 0 to 4 leaves the side offset unwritten (glitch candidate) |
+
+### Glitch candidates and narrowed domains
+
+- `search_free_line`: a search step outside 0 to 4 panics with "the search step of the camera's collision is not 0 to 4" (the step starts at 0 and is reset before it reaches 5). DEVIATIONS row in the fragment. The specification keeps the step in 0 to 4.
+- `avoid_walls` and `avoidance_angle`: the arccosine is defined for a dot product from -1 to 1 (the port panics beyond, as `arccos_degrees` does); the specification draws the hit's normal with every component within 0.5 so that the dot product with a unit direction stays inside. Both are unreachable through the callers (a triangle's normal is a unit vector).
+
+### Findings
+
+- **[Q, B-10]** the four new entries: DEVIATIONS section 5 rows in the fragment; unreachable.
+- No fault found in the functions of earlier steps.
+- Deferred entries closed: none.

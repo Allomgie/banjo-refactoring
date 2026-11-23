@@ -6210,9 +6210,9 @@ summary = "Dynamic-camera collision/obstruction component (slot at camera+0x28, 
 confidence = "high"
 evidence = "func_80112E90 returns 0x80 (component size getter); state at *(param+0x28); all functions called only from 1EE9AB0 (constructor func_8011337C, update func_8011347C/func_80113D30, position-spring update func_8011329C/func_80113640, C-button check func_8011349C) and nc/ba overlays (per header comment). Uses collision raycasts func_800C6A7C, func_800FAB50, func_800FB3C0 and sphere probes func_800E8714/E8870/E8830/E8918/E87E0; stores the hit triangle via func_80114CF4 (1EED8E0)."
 merge_with = ["core2/1EE92B0.c", "core2/1EE9AB0.c", "core2/1EEBA50.c", "core2/1EEBEA0.c", "core2/1EEC090.c", "core2/1EED8E0.c", "core2/1EEE680.c", "core2/1EEEC40.c", "core2/1EEEF00.c", "core2/1EEF790.c"]
-rust_notes = "Ported (k0_camera_b): path_is_free, push_out, slide, place_directly, CameraCollision::blocked_long, set_disabled. Ported (k0d_b, D-4b-4): release_collision (func_80113410, over the new OcclusionWorld::unregister_probe). Ported (k1b_camera_a, wave 4b): resolve_frame (func_8011329C), escape_behind (func_801138F4; the sweep's result is returned) and update_probes (func_80113D30)."
+rust_notes = "Ported (k0_camera_b): path_is_free, push_out, slide, place_directly, CameraCollision::blocked_long, set_disabled. Ported (k0d_b, D-4b-4): release_collision (func_80113410, over the new OcclusionWorld::unregister_probe). Ported (k1a_camera): set_up_collision, remember_position, escape_sweep, resolve_move. Ported (k1b_camera_a, wave 4b): resolve_frame (func_8011329C), escape_behind (func_801138F4; the sweep's result is returned) and update_probes (func_80113D30). Ported (rest_camera_collision, wave 4b): search_free_line (func_8011309C), target_sees (func_80113320, no caller), avoidance_angle (func_801137E4; the probe's point is &mut, the query writes the hit point over it) and avoid_walls (func_80113978); new PlayerWorld methods collision_point (func_800F5B64) and is_not_drone (func_800F711C, D-4b-5). func_80112E90 (the component's size, 0x80) is dropped by the plan."
 open_questions = "What the func_800E87xx/E89xx probe objects are (collision sphere tests?)."
-status = "in_progress"
+status = "ported"
 verification = "snapshot"
 
 [[tu.target]]

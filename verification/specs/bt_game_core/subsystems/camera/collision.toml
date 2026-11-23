@@ -827,3 +827,280 @@ stubs = [
   { callee = "func_800E8918", args = ["u8", "i32", { out = "f32[3]", range = [-1000.0, 1000.0] }, "u32"], returns = "i16", values = [-1, 0, 1, -1] },
 ]
 notes = "The visibility the probes answer is -1, 0, 1, -1 in turn: the unknown (-1) is a seen probe, as 1."
+
+# ---- step rest_camera_collision (unit rest_camera_collision, worker w3) ----
+#
+# The rest of the plan g3/collision.md: the search for a free line of sight
+# (func_8011309C, search_free_line), the line test from the player's collision
+# point (func_80113320, target_sees; no caller in the game), the avoidance angle
+# at a probe's point (func_801137E4, avoidance_angle) and the modes' avoidance of
+# walls (func_80113978, avoid_walls). func_80112E90 (the component's size) is
+# dropped by the plan: there is nothing to compare.
+#
+# Callee boundary (R-7.4, R-reach). The player's collision point (func_800F5B64:
+# the point is the out-vector, the reach the result), the drone test
+# (func_800F711C), the player's target sphere (func_800F5BC4, func_800F5A00), the
+# view's position (func_800CA7E4) and the collision queries (func_800C6A7C, the
+# segment; func_800FAB50, the segment with a margin; func_800FB3C0, the short
+# sweep) are other modules' and are stubs; the vector library, the angle and the
+# trigonometry functions and the camera's own accessors, the yaw requests
+# (func_80112D90, func_80112D2C, func_80112E50) and the escape sweep
+# (func_80112E98), the wall test (func_8011349C) and the avoidance angle
+# (func_801137E4) of this TU run for real (allow).
+#
+# Domains (R-7.3). The hit's normal is drawn with every component within 0.5, so
+# that its length stays below 1 and the dot product with a unit direction is a
+# cosine (arccos is defined from -1 to 1; the table lookup outside leaves the
+# original's reading of the neighbouring ROM bytes, which the port panics on).
+
+# The camera header of the search: the component (+0x28), the spring (+0x34), the
+# player (+0x68) and the position (+0x74).
+[[layout]]
+name = "SearchCamera"
+size = 0x98
+fields = [
+  { offset = 0x28, type = "ptr", name = "collision", points_to = "Collision" },
+  { offset = 0x34, type = "ptr", name = "spring", points_to = "SweepSpring" },
+  { offset = 0x68, type = "i32", name = "player", range = [-1.0, 7.0], special = [-1, 0, 7, 2147483647, -2147483648] },
+  { offset = 0x74, type = "f32[3]", name = "position", range = [-3000.0, 3000.0], special = [0.0] },
+]
+
+# Component 10 with the search's step at its last value (4): the next hit ends
+# the search and runs the escape sweep.
+[[layout]]
+name = "LastStepCollision"
+size = 0x80
+fields = [
+  { offset = 0x10, type = "i32", name = "search_step", range = [4.0, 4.0] },
+]
+
+[[layout]]
+name = "LastStepCamera"
+size = 0x98
+fields = [
+  { offset = 0x28, type = "ptr", name = "collision", points_to = "LastStepCollision" },
+  { offset = 0x34, type = "ptr", name = "spring", points_to = "SweepSpring" },
+  { offset = 0x68, type = "i32", name = "player", range = [0.0, 7.0] },
+  { offset = 0x74, type = "f32[3]", name = "position", range = [-3000.0, 3000.0], special = [0.0] },
+]
+
+# The search: the player's collision point and reach (func_800F5B64), the ray
+# from the camera to it (cut to 1500) shifted by the step's offset, the segment
+# query (func_800C6A7C, the mask 0x860020) and, after the fifth hit, the escape
+# sweep (func_80112E98 runs for real over the angle tables of the file's state
+# words, its queries func_800FAB50 and func_800FB3C0 are stubs).
+[[function]]
+original = "func_8011309C"
+rust = "search_free_line"
+returns = "i32"
+inputs = [
+  { name = "camera", type = "SearchCamera*" },
+  { name = "sweep", type = "i32", range = [-1.0, 4.0], special = [0, 1, 2, 3, 4, -1] },
+]
+allow = ["func_80110840", "func_801107F0", "func_800EFB24", "func_800EF410", "func_800EE7F8", "func_800EEF94", "func_800EFA20", "func_800EE780", "func_800EFD24", "func_800EF934", "func_800EFA4C", "func_80112E98", "func_800F0E00", "func_800EEAD4", "func_80110770", "func_801113B8", "func_800137AC", "func_80013818", "func_800137C4", "sqrtf"]
+stubs = [
+  { callee = "func_800F5B64", args = ["i32", { out = "f32[3]", range = [-3000.0, 3000.0], special = [0.0] }], returns = "f32", value = "random" },
+  { callee = "func_800C6A7C", args = ["f32[3]", { inout = "f32[3]", range = [-3000.0, 3000.0] }, { out = "f32[3]", range = [-1.0, 1.0] }, "u32"], returns = "u32", value = "random_bool" },
+  { callee = "func_800FAB50", args = ["f32[3]", { inout = "f32[3]", range = [-400.0, 400.0], special = [0.0] }, { out = "f32[3]", range = [-1.0, 1.0] }, "u32", "f32"], returns = "u32", value = "random_bool", per_call = 6 },
+  { callee = "func_800FB3C0", args = ["f32[3]", { inout = "f32[3]", range = [-400.0, 400.0], special = [0.0] }, "f32", { out = "f32[3]", range = [-1.0, 1.0] }, "i32", "u32"], returns = "u32", value = "random_bool", per_call = 6 },
+]
+b10 = "The ray's direction (the normalisation of the difference, its length) and the escape sweep's rotation and sums take values just above the smallest normal float (in the camera's position or the stubs' vectors) to subnormal results, which the console flushes to zero and the host keeps; the angle's conversion for the sine table stops the port and not the console. Unreachable through the callers: the positions are world coordinates and the angles the ROM tables' (findings report, DEVIATIONS section 5)."
+traps = "float_to_int"
+notes = "The step (0 to 4) picks the ray's offset: 0 and 4 none, 1 and 2 the direction scaled by the reach and turned by -90 and 90 degrees, 3 straight up by the reach. A hit takes the next step; from the fifth the step is cleared and the escape sweep (kind = the argument, the mask 0x860020) is the result; a ray that hits nothing clears the step and the result is 0. The tables are the state words of this file."
+
+[[function]]
+original = "func_8011309C"
+rust = "search_free_line"
+returns = "i32"
+inputs = [
+  { name = "camera", type = "LastStepCamera*" },
+  { name = "sweep", type = "i32", range = [-1.0, 4.0], special = [0, 1, 2, 3, 4, -1] },
+]
+allow = ["func_80110840", "func_801107F0", "func_800EFB24", "func_800EF410", "func_800EE7F8", "func_800EEF94", "func_800EFA20", "func_800EE780", "func_800EFD24", "func_800EF934", "func_800EFA4C", "func_80112E98", "func_800F0E00", "func_800EEAD4", "func_80110770", "func_801113B8", "func_800137AC", "func_80013818", "func_800137C4", "sqrtf"]
+stubs = [
+  { callee = "func_800F5B64", args = ["i32", { out = "f32[3]", range = [-3000.0, 3000.0], special = [0.0] }], returns = "f32", value = "random" },
+  { callee = "func_800C6A7C", args = ["f32[3]", { inout = "f32[3]", range = [-3000.0, 3000.0] }, { out = "f32[3]", range = [-1.0, 1.0] }, "u32"], returns = "u32", value = 1 },
+  { callee = "func_800FAB50", args = ["f32[3]", { inout = "f32[3]", range = [-400.0, 400.0], special = [0.0] }, { out = "f32[3]", range = [-1.0, 1.0] }, "u32", "f32"], returns = "u32", value = "random_bool", per_call = 6 },
+  { callee = "func_800FB3C0", args = ["f32[3]", { inout = "f32[3]", range = [-400.0, 400.0], special = [0.0] }, "f32", { out = "f32[3]", range = [-1.0, 1.0] }, "i32", "u32"], returns = "u32", value = "random_bool", per_call = 6 },
+]
+b10 = "As the entry of func_8011309C above."
+traps = "float_to_int"
+notes = "The step is 4 and the ray hits: the step becomes 5, is cleared, and the escape sweep decides (every kind)."
+
+# The player's slot, the one word the line test reads of the camera.
+[[layout]]
+name = "PlayerHead"
+size = 0x98
+fields = [
+  { offset = 0x68, type = "i32", name = "player", range = [-1.0, 7.0], special = [-1, 0, 7, 2147483647, -2147483648] },
+]
+
+# Whether the line from the player's collision point to the point is free: the
+# copy of the point (the original's second argument, passed through to the first
+# call; the decomp's prototype leaves it out) is the segment's end.
+[[function]]
+original = "func_80113320"
+rust = "target_sees"
+returns = "i32"
+inputs = [
+  { name = "camera", type = "PlayerHead*" },
+  { name = "point", type = "Vec3F*" },
+]
+allow = ["func_800EE7F8", "func_80110840"]
+stubs = [
+  { callee = "func_800F5B64", args = ["i32", { out = "f32[3]", range = [-3000.0, 3000.0], special = [0.0] }], returns = "f32", value = "random" },
+  { callee = "func_800C6A7C", args = ["f32[3]", { inout = "f32[3]", range = [-3000.0, 3000.0] }, { out = "f32[3]", range = [-1.0, 1.0] }, "u32"], returns = "u32", value = "random_bool" },
+]
+notes = "1 when the segment query finds no hit (the mask 0x860020); the original's result is 0 for a hit."
+
+# The avoidance angle at a probe's point: the hit's normal is a vector within 0.5
+# of the origin in every component (its length stays below 1).
+[[layout]]
+name = "ProbePoint"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "f32[3]", name = "components", range = [-1500.0, 1500.0], special = [0.0, -0.0] },
+]
+
+[[function]]
+original = "func_801137E4"
+rust = "avoidance_angle"
+returns = "i32"
+inputs = [
+  { name = "camera", type = "u32" },
+  { name = "target", type = "Vec3F*" },
+  { name = "position", type = "Vec3F*" },
+  { name = "point", type = "ProbePoint*" },
+  { name = "angle", type = "f32[1]", range = [-1000.0, 1000.0] },
+]
+allow = ["func_800EFB24", "func_800EF2A0", "func_800EEAA4", "func_80013A7C", "func_80013ABC", "func_8001395C", "func_800138BC", "func_80013AAC", "mlAbsF", "sqrtf"]
+stubs = [
+  { callee = "func_800C6A7C", args = ["f32[3]", { inout = "f32[3]", range = [-1500.0, 1500.0] }, { out = "f32[3]", range = [-0.5, 0.5], special = [0.0, 0.5, -0.5] }, "u32"], returns = "u32", value = "random_bool" },
+]
+traps = "float_to_int"
+notes = "On a hit of the segment from the target to the point (the mask 0x860020, which writes the hit point over the probe's point) the direction from the position to that point is normalised and its dot product with the hit's normal decides: negative returns 0 and leaves the out-angle; else 90 less the arccosine plus 5 is written and 1 returned."
+
+# The modes' avoidance of walls (func_80113978). The camera header: the component
+# (+0x28), the yaw (+0x60), the owner's controller (+0x64: its first word is the
+# view), the player (+0x68) and the position (+0x74, which a yaw request reads).
+#
+# Component 10 as the avoidance sees it: the streaks (the blocked probes: 4 or
+# more), the frames the probes became blocked (the tie-break of the side: small
+# numbers, so that the two are often equal), the probes' points, the side of the
+# last turn and the disabled byte (0 most of the time).
+[[layout]]
+name = "AvoidCollision"
+size = 0x80
+fields = [
+  { offset = 0x14, type = "u8", name = "disabled", range = [0.0, 0.0], special = [1, 255] },
+  { offset = 0x18, type = "i32[4]", name = "blocked_since", range = [0.0, 3.0], special = [0, 1, 2147483647, -1] },
+  { offset = 0x3C, type = "i32[4]", name = "streak", range = [2.0, 6.0], special = [0, 3, 4, 5, 2147483647, -1] },
+  { offset = 0x4C, type = "f32[12]", name = "probe_point", range = [-1500.0, 1500.0], special = [0.0] },
+  { offset = 0x7C, type = "i32", name = "turn_side", range = [-1.0, 1.0] },
+]
+
+# The yaw component (0x24 bytes): the request's kind and priority decide whether a
+# nudge is stored and whether a request is ignored.
+[[layout]]
+name = "AvoidYaw"
+size = 0x24
+fields = [
+  { offset = 0x00, type = "f32", name = "limit_from", range = [-720.0, 720.0] },
+  { offset = 0x04, type = "f32", name = "limit_to", range = [-720.0, 720.0] },
+  { offset = 0x08, type = "i32", name = "limit", range = [-1.0, 6.0], special = [0, 5, 3] },
+  { offset = 0x0C, type = "i16", name = "request", range = [0.0, 2.0], special = [0, 1, 2] },
+  { offset = 0x0E, type = "i16", name = "priority", range = [0.0, 3.0], special = [0, 1, 2, 3] },
+  { offset = 0x10, type = "f32", name = "target_yaw", range = [0.0, 360.0], special = [0.0, 90.0, 180.0] },
+  { offset = 0x14, type = "f32", name = "yaw", range = [0.0, 360.0], special = [0.0, 90.0, 180.0, 359.5] },
+  { offset = 0x18, type = "f32", name = "speed", range = [-300.0, 300.0], special = [0.0] },
+  { offset = 0x1C, type = "f32", name = "elapsed", range = [0.0, 10.0], special = [0.0] },
+  { offset = 0x20, type = "f32", name = "duration", range = [0.0, 10.0], special = [0.0, 0.01] },
+]
+
+[[layout]]
+name = "AvoidCamera"
+size = 0x98
+fields = [
+  { offset = 0x28, type = "ptr", name = "collision", points_to = "AvoidCollision" },
+  { offset = 0x60, type = "ptr", name = "yaw", points_to = "AvoidYaw" },
+  { offset = 0x64, type = "ptr", name = "owner", points_to = "ViewOwner" },
+  { offset = 0x68, type = "i32", name = "player", range = [0.0, 7.0], special = [0, 1, 7] },
+  { offset = 0x74, type = "f32[3]", name = "position", range = [-1500.0, 1500.0], special = [0.0] },
+]
+
+[[function]]
+original = "func_80113978"
+rust = "avoid_walls"
+returns = "f32"
+inputs = [
+  { name = "camera", type = "AvoidCamera*" },
+  { name = "yaw", type = "i32", range = [0.0, 1.0], special = [0, 1, 2, -1] },
+  { name = "pitch", type = "i32", range = [0.0, 1.0], special = [0, 1, 2, -1] },
+]
+allow = ["func_80110840", "func_80110898", "func_8010FF80", "func_80112550", "func_80112168", "func_800EFB24", "func_800F1A88", "func_800EF934", "func_800EF04C", "func_8011349C", "func_801137E4", "func_800EF2A0", "func_800EEAA4", "func_80013A7C", "func_800F0DC0", "func_80112D90", "func_80112D2C", "func_80112E50", "func_80112E84", "func_801127A8", "func_801107F0", "func_800EE7F8", "func_800EEF94", "func_800F1DCC", "func_800F1EA4", "func_800136D0", "func_800137AC", "func_800137C4", "func_800137F4", "func_80013788", "func_80013818", "func_800F10B4", "func_80013728", "func_80013B70", "func_80013ABC", "func_80013AAC", "func_8001395C", "func_800138BC", "mlAbsF", "sqrtf"]
+stubs = [
+  { callee = "func_800F711C", args = ["i32"], returns = "u32", value = "random_bool" },
+  { callee = "func_800F5BC4", args = ["i32", { out = "f32[3]", range = [-300.0, 300.0], special = [0.0] }], returns = "f32", value = "random" },
+  { callee = "func_800F5A00", args = ["i32", { out = "f32[3]", range = [-1500.0, 1500.0], special = [0.0] }] },
+  { callee = "func_800CA7E4", args = ["u32", { out = "f32[3]", range = [-1500.0, 1500.0], special = [0.0] }] },
+  { callee = "func_800C6A7C", args = ["f32[3]", { inout = "f32[3]", range = [-1500.0, 1500.0] }, { out = "f32[3]", range = [-0.5, 0.5], special = [0.0, 0.5, -0.5] }, "u32"], returns = "u32", value = "random_bool", per_call = 2 },
+  { callee = "func_800FAB50", args = ["f32[3]", { inout = "f32[3]", range = [-1500.0, 1500.0] }, { out = "f32[3]", range = [-1.0, 1.0] }, "u32", "f32"], returns = "u32", value = "random_bool" },
+]
+b10 = "The turn's rotation and sums, the angle of the camera's offset and the request's duration take values just above the smallest normal float (in the stubs' vectors or the component's points) to subnormal results, which the console flushes to zero and the host keeps; the angle's conversion for the sine table stops the port and not the console. Unreachable through the callers: the points are world coordinates and the hit's normal a triangle's (findings report, DEVIATIONS section 5)."
+traps = "float_to_int"
+notes = "A drone (the stub func_800F711C answers 0) or a disabled component returns 0 and nothing else. Else: with the yaw, the blocked probes of the sides (streaks 4 or more) pick a side (both: the one blocked since the smaller frame number, the negative side on a tie), the avoidance angle at its probe's point (func_801137E4 runs for real; the query's hit point is written over the probe's point), the turned offset's wall test (func_8011349C) and the yaw request (func_80112D90, kind 1, priority 1) with the side kept; without an angle a kept side nudges the yaw's target back (func_80112E50) and is cleared. With the pitch the vertical probes the same way: the angle clamped to 10 is the result."
+
+[[function]]
+original = "func_80113978"
+rust = "avoid_walls"
+returns = "f32"
+inputs = [
+  { name = "camera", type = "AvoidCamera*" },
+  { name = "yaw", type = "i32", range = [0.0, 1.0], special = [0, 1, 2, -1] },
+  { name = "pitch", type = "i32", range = [0.0, 1.0], special = [0, 1, 2, -1] },
+]
+allow = ["func_80110840", "func_80110898", "func_8010FF80", "func_80112550", "func_80112168", "func_800EFB24", "func_800F1A88", "func_800EF934", "func_800EF04C", "func_8011349C", "func_801137E4", "func_800EF2A0", "func_800EEAA4", "func_80013A7C", "func_800F0DC0", "func_80112D90", "func_80112D2C", "func_80112E50", "func_80112E84", "func_801127A8", "func_801107F0", "func_800EE7F8", "func_800EEF94", "func_800F1DCC", "func_800F1EA4", "func_800136D0", "func_800137AC", "func_800137C4", "func_800137F4", "func_80013788", "func_80013818", "func_800F10B4", "func_80013728", "func_80013B70", "func_80013ABC", "func_80013AAC", "func_8001395C", "func_800138BC", "mlAbsF", "sqrtf"]
+stubs = [
+  { callee = "func_800F711C", args = ["i32"], returns = "u32", value = 1 },
+  { callee = "func_800F5BC4", args = ["i32", { out = "f32[3]", range = [-300.0, 300.0], special = [0.0] }], returns = "f32", value = "random" },
+  { callee = "func_800F5A00", args = ["i32", { out = "f32[3]", range = [-1500.0, 1500.0], special = [0.0] }] },
+  { callee = "func_800CA7E4", args = ["u32", { out = "f32[3]", range = [-1500.0, 1500.0], special = [0.0] }] },
+  { callee = "func_800C6A7C", args = ["f32[3]", { inout = "f32[3]", range = [-1500.0, 1500.0] }, { out = "f32[3]", range = [-0.5, 0.5], special = [0.0, 0.5, -0.5] }, "u32"], returns = "u32", value = 1, per_call = 2 },
+  { callee = "func_800FAB50", args = ["f32[3]", { inout = "f32[3]", range = [-1500.0, 1500.0] }, { out = "f32[3]", range = [-1.0, 1.0] }, "u32", "f32"], returns = "u32", value = "random_bool" },
+]
+b10 = "As the entry of func_80113978 above."
+traps = "float_to_int"
+notes = "The player is no drone and the queries hit: the avoidance runs on whichever probes are blocked."
+
+# The boundary of the ray's cut (gap closed after the first mutation round): the
+# camera at the origin and the collision point at (900, 1200, 0), exactly 1500
+# away, so that a ray cut at 1500 (its end rebuilt from the rounded direction)
+# differs from one that is not.
+[[layout]]
+name = "OriginCamera"
+size = 0x98
+fields = [
+  { offset = 0x28, type = "ptr", name = "collision", points_to = "Collision" },
+  { offset = 0x34, type = "ptr", name = "spring", points_to = "SweepSpring" },
+  { offset = 0x68, type = "i32", name = "player", range = [0.0, 7.0] },
+  { offset = 0x74, type = "f32[3]", name = "position", range = [0.0, 0.0] },
+]
+
+[[function]]
+original = "func_8011309C"
+rust = "search_free_line"
+returns = "i32"
+inputs = [
+  { name = "camera", type = "OriginCamera*" },
+  { name = "sweep", type = "i32", range = [0.0, 3.0] },
+]
+allow = ["func_80110840", "func_801107F0", "func_800EFB24", "func_800EF410", "func_800EE7F8", "func_800EEF94", "func_800EFA20", "func_800EE780", "func_800EFD24", "func_800EF934", "func_800EFA4C", "func_80112E98", "func_800F0E00", "func_800EEAD4", "func_80110770", "func_801113B8", "func_800137AC", "func_80013818", "func_800137C4", "sqrtf"]
+stubs = [
+  { callee = "func_800F5B64", args = ["i32", { out = "f32[3]", value = [900.0, 1200.0, 0.0] }], returns = "f32", value = "random" },
+  { callee = "func_800C6A7C", args = ["f32[3]", { inout = "f32[3]", range = [-3000.0, 3000.0] }, { out = "f32[3]", range = [-1.0, 1.0] }, "u32"], returns = "u32", value = "random_bool" },
+  { callee = "func_800FAB50", args = ["f32[3]", { inout = "f32[3]", range = [-400.0, 400.0], special = [0.0] }, { out = "f32[3]", range = [-1.0, 1.0] }, "u32", "f32"], returns = "u32", value = "random_bool", per_call = 6 },
+  { callee = "func_800FB3C0", args = ["f32[3]", { inout = "f32[3]", range = [-400.0, 400.0], special = [0.0] }, "f32", { out = "f32[3]", range = [-1.0, 1.0] }, "i32", "u32"], returns = "u32", value = "random_bool", per_call = 6 },
+]
+b10 = "As the entry of func_8011309C above (every vector is fixed; the switch only keeps the B-10 inputs off)."
+traps = "float_to_int"
+notes = "The ray's length is exactly 1500: not cut."

@@ -17,8 +17,12 @@
 //! [`CameraCollision::remember_position`] (`func_8011347C`), [`escape_sweep`]
 //! (`func_80112E98`) and [`resolve_move`] (`func_80113688`). Step K1b (unit
 //! `k1b_camera_a`) ported [`resolve_frame`] (`func_8011329C`), [`escape_behind`]
-//! (`func_801138F4`) and [`update_probes`] (`func_80113D30`). The rest of the
-//! plan's functions are ported by the rest of that plan.
+//! (`func_801138F4`) and [`update_probes`] (`func_80113D30`). Step
+//! `rest_camera_collision` ported the rest of the plan: [`search_free_line`]
+//! (`func_8011309C`), [`target_sees`] (`func_80113320`), [`avoidance_angle`]
+//! (`func_801137E4`) and [`avoid_walls`] (`func_80113978`). `func_80112E90` (the
+//! component's size, 0x80) is dropped by the plan: the adapter's layout is the
+//! size.
 //!
 //! Equivalence decisions:
 //! - [`resolve_frame`] moves a copy of the component's remembered position
@@ -45,6 +49,22 @@
 //!   the minimum 150) and goes through a copy of it, since the queries do not
 //!   change it. The sweeps' rotation of the offset in place is a rotation of a
 //!   copy.
+//! - [`search_free_line`], [`target_sees`], [`avoidance_angle`] and the avoidance
+//!   use one mask for their rays, bits 23, 18, 17 and 5 (`SEARCH_SKIPPED`:
+//!   [`SurfaceFlags::CAMERA_SKIPPED`], [`SurfaceFlags::CAMERA_IGNORED`] and
+//!   [`SurfaceFlags::WATER`]).
+//! - [`avoidance_angle`] takes the probe's point as `&mut`: the original hands
+//!   the probe's own vector to the segment query as its end, which writes the hit
+//!   point over it (the plan has `&Vec3`; a later call of the avoidance reads the
+//!   changed point). The avoidance reads the component's probes by the same
+//!   indices as the original's fields: the yaw the probes 1 (negative side) and
+//!   3, the pitch 2 and 0.
+//! - [`search_free_line`] stops with a panic for a search step outside 0 to 4: the
+//!   original then adds an offset it never wrote (the step is reset before it
+//!   reaches 5, so the game does not get there).
+//! - [`target_sees`] copies its `point` argument: the original's first call
+//!   copies the second argument of the function, which the decomp's prototype
+//!   leaves out.
 //! - `resolve_move` ends after the push when the two points are closer than
 //!   0.01 (the oracle build returns there; the decomp's C omits the return,
 //!   Q-4b3-11). The hit's triangle goes into the clip planes of the dynamic
@@ -53,12 +73,14 @@
 //!   holds the dynamic camera).
 
 use crate::actors::framework::world::{EngineWorld, OcclusionWorld, PlayerWorld};
-use crate::subsystems::camera::components::player_target_sphere;
+use crate::subsystems::camera::components::{player_target_sphere, request_yaw};
 use crate::subsystems::camera::dynamic::{dynamic_of, dynamic_of_mut};
 use crate::subsystems::camera::{CameraRef, CameraState, ViewWorld};
 use crate::subsystems::collision::CollisionWorld;
 use crate::world::spatial::{GeometryWorld, SurfaceFlags};
-use bt_core::math::scalar::max_f32;
+use bt_core::math::angle::pitch_and_yaw_of_vector;
+use bt_core::math::scalar::{clamp_symmetric, max_f32};
+use bt_core::math::trig::{arccos_degrees, normalize_degrees};
 use bt_core::math::vec3::{self, Vec3};
 use bt_render::occlusion::ProbeMode;
 
@@ -558,6 +580,301 @@ pub fn update_probes<W: CameraState + PlayerWorld + ViewWorld + OcclusionWorld +
     }
 }
 
+// =================================================================== the search for a free line
+
+/// The surfaces the search's ray and the avoidance's rays skip: bits 23, 18, 17
+/// and 5 (the camera's skipped surfaces, the ones it does not keep, and water).
+const SEARCH_SKIPPED: SurfaceFlags = SurfaceFlags(
+    SurfaceFlags::CAMERA_SKIPPED.0 | SurfaceFlags::CAMERA_IGNORED.0 | SurfaceFlags::WATER.0,
+);
+
+/// The farthest the search's ray reaches from the camera towards the target.
+const SEARCH_REACH: f32 = 1500.0;
+
+/// The angle the search turns the sideways step by, in degrees.
+const SEARCH_SIDE_TURN: f32 = 90.0;
+
+/// The step at which the search gives up its probes and sweeps.
+const SEARCH_LAST_STEP: i32 = 5;
+
+/// F2 \[fixed\]. One step of the search for a free line. The ray runs from the
+/// camera to the player's collision point (cut to 1500 from the camera), its
+/// end shifted by the step's offset: the steps 0 and 4 do not shift it, 1 and 2
+/// shift it by the player's reach at right angles to the line (turned by -90
+/// and 90 degrees), 3 straight up by the reach. A ray that hits something
+/// (the mask `SEARCH_SKIPPED`) takes the next step, and at the fifth the
+/// step is reset and the escape sweep ([`escape_sweep`], `kind`, the same mask,
+/// the line's direction and its whole length) gives the result (1 when it found
+/// a position); a ray that hits nothing resets the step. The result is 0
+/// otherwise.
+///
+/// # Panics
+///
+/// "the search step of the camera's collision is not 0 to 4" for any other step:
+/// the original reads an offset it never wrote (a glitch candidate; the step is
+/// reset to 0 before it reaches 5). As [`escape_sweep`].
+#[doc(alias = "func_8011309C")]
+pub fn search_free_line<W: CameraState + CollisionWorld + PlayerWorld>(
+    world: &mut W,
+    camera: CameraRef,
+    kind: SweepKind,
+) -> i32 {
+    let player = dynamic_of(world, camera).player();
+    let (target, reach) = world.collision_point(player);
+    let position = dynamic_of(world, camera).position();
+    let mut delta = Vec3::default();
+    vec3::subtract(&mut delta, &target, &position);
+    let mut direction = Vec3::default();
+    vec3::normalize_into(&mut direction, &delta);
+    let mut anchor = Vec3::default();
+    vec3::copy(&mut anchor, &target);
+    let distance = vec3::length(&delta);
+    if SEARCH_REACH < distance {
+        vec3::scale_into(&mut delta, &direction, SEARCH_REACH);
+        vec3::add(&mut anchor, &position, &delta);
+    }
+    let mut side_offset = Vec3::default();
+    let mut along = Vec3::default();
+    vec3::scale_into(&mut along, &direction, reach);
+    match collision_mut(world, camera).search_step {
+        0 | 4 => vec3::clear(&mut side_offset),
+        1 => vec3::rotate_y(&mut side_offset, &along, -SEARCH_SIDE_TURN),
+        2 => vec3::rotate_y(&mut side_offset, &along, SEARCH_SIDE_TURN),
+        3 => vec3::set(&mut side_offset, 0.0, reach, 0.0),
+        _ => panic!("the search step of the camera's collision is not 0 to 4"),
+    }
+    let mut ray_end = Vec3::default();
+    vec3::add(&mut ray_end, &side_offset, &anchor);
+    let mut hit_normal = Vec3::default();
+    let hit = world.segment_hit(&position, &mut ray_end, &mut hit_normal, SEARCH_SKIPPED);
+    let collision = collision_mut(world, camera);
+    if hit.is_none() {
+        collision.search_step = 0;
+        return 0;
+    }
+    collision.search_step += 1;
+    if collision.search_step < SEARCH_LAST_STEP {
+        return 0;
+    }
+    collision.search_step = 0;
+    i32::from(escape_sweep(
+        world,
+        camera,
+        &target,
+        &direction,
+        distance,
+        kind,
+        SEARCH_SKIPPED,
+    ))
+}
+
+/// F4 \[fixed\]. Whether the line from the player's collision point to `point` is
+/// free: no hit of the segment query (the mask `SEARCH_SKIPPED`). No caller in
+/// the game (decomp `dd255b2`). \[D: the original's second argument is `point`,
+/// which the decomp's prototype leaves out; the function's first call copies
+/// it.\]
+#[doc(alias = "func_80113320")]
+pub fn target_sees<W: CameraState + CollisionWorld + PlayerWorld>(
+    world: &mut W,
+    camera: CameraRef,
+    point: &Vec3,
+) -> bool {
+    let mut end = Vec3::default();
+    vec3::copy(&mut end, point);
+    let player = dynamic_of(world, camera).player();
+    let (target, _) = world.collision_point(player);
+    let mut hit_normal = Vec3::default();
+    world
+        .segment_hit(&target, &mut end, &mut hit_normal, SEARCH_SKIPPED)
+        .is_none()
+}
+
+// =================================================================== the avoidance
+
+/// The base and the extra of an avoidance angle, in degrees.
+const AVOIDANCE_ANGLE_BASE: f32 = 90.0;
+const AVOIDANCE_ANGLE_EXTRA: f32 = 5.0;
+
+/// F12 \[fixed\]. The avoidance angle at a probe's point: when the segment from
+/// `target` to `point` (the mask `SEARCH_SKIPPED`) hits something, 90 less the
+/// angle between the direction from `position` to the point and the hit's normal,
+/// plus 5; `None` without a hit or when the direction faces away from the normal
+/// (a negative dot product) \[O6: the original writes its out-pointer only with
+/// the result 1\]. The query writes the hit point into `point`, and the
+/// direction is taken to that point.
+///
+/// Deviation from the plan: `point` is `&mut` (the plan has `&Vec3`): the
+/// original passes the probe's own point to the query as the segment's end, which
+/// changes it, and a later call of the avoidance sees the changed point.
+///
+/// # Panics
+///
+/// As [`arccos_degrees`].
+#[doc(alias = "func_801137E4")]
+pub fn avoidance_angle<W: CollisionWorld>(
+    world: &mut W,
+    target: &Vec3,
+    position: &Vec3,
+    point: &mut Vec3,
+) -> Option<f32> {
+    let mut hit_normal = Vec3::default();
+    world.segment_hit(target, point, &mut hit_normal, SEARCH_SKIPPED)?;
+    let mut direction = Vec3::default();
+    vec3::subtract(&mut direction, point, position);
+    vec3::normalize(&mut direction);
+    let dot = vec3::dot(&direction, &hit_normal);
+    if dot < 0.0 {
+        return None;
+    }
+    Some(AVOIDANCE_ANGLE_BASE - arccos_degrees(dot) + AVOIDANCE_ANGLE_EXTRA)
+}
+
+/// The streak from which the avoidance reacts to a probe.
+const AVOIDANCE_STREAK: i32 = 4;
+
+/// The probes of the avoidance's yaw (right and left of the view) and of its
+/// pitch (down and up): the negative side's first.
+const YAW_PROBES: (usize, usize) = (1, 3);
+const PITCH_PROBES: (usize, usize) = (2, 0);
+
+/// The probe the avoidance reacts to and the side it turns to (-1 or 1), from the
+/// two probes of an axis (the negative side's, the positive side's): the one
+/// blocked four frames or more; when both are, the positive one if its blocked
+/// frame is the smaller number, else the negative one. `None` when neither is blocked that long.
+fn blocked_probe(collision: &CameraCollision, probes: (usize, usize)) -> Option<(usize, i32)> {
+    let (negative, positive) = probes;
+    let blocked = |probe: usize| collision.streak[probe] >= AVOIDANCE_STREAK;
+    let side = match (blocked(negative), blocked(positive)) {
+        (false, false) => return None,
+        (true, false) => -1,
+        (false, true) => 1,
+        (true, true) => {
+            if collision.blocked_since[positive] < collision.blocked_since[negative] {
+                1
+            } else {
+                -1
+            }
+        }
+    };
+    Some((if side < 0 { negative } else { positive }, side))
+}
+
+/// The side and the avoidance angle at the point of the probe an axis picks
+/// ([`blocked_probe`]); the probe's point is the one the query updated.
+fn probe_avoidance<W: CameraState + CollisionWorld>(
+    world: &mut W,
+    camera: CameraRef,
+    probes: (usize, usize),
+    target: &Vec3,
+    position: &Vec3,
+) -> Option<(i32, f32)> {
+    let (probe, side) = blocked_probe(collision_mut(world, camera), probes)?;
+    let mut point = collision_mut(world, camera).probe_point[probe];
+    let angle = avoidance_angle(world, target, position, &mut point);
+    collision_mut(world, camera).probe_point[probe] = point;
+    angle.map(|angle| (side, angle))
+}
+
+/// The part of the avoidance angle the looked-at turn takes.
+const TURN_LOOK_AHEAD: f32 = 0.2;
+
+/// The part of the avoidance angle the request's rate is.
+const TURN_RATE: f32 = 0.25;
+
+/// The kind and the priority of the avoidance's yaw request (and of its nudge).
+const AVOIDANCE_KIND: i16 = 1;
+const AVOIDANCE_PRIORITY: i16 = 1;
+
+/// The nudge back per remembered side, in degrees.
+const NUDGE_PER_SIDE: f32 = 2.5;
+
+/// The most the pitch correction is, in degrees.
+const PITCH_LIMIT: f32 = 10.0;
+
+/// The yaw's half of the avoidance for the camera at `position`, the target at
+/// `target`. With an avoidance angle at the blocked side's probe: the offset of
+/// the camera from the target, turned by a fifth of the turn, must have a free
+/// path from the camera ([`path_is_free`]); then the yaw is requested to turn by
+/// the angle (to the side, rate a quarter of the angle) and the side is
+/// remembered. Without one, a remembered side nudges the yaw's target back and is
+/// forgotten.
+fn avoid_by_yaw<W: CameraState + CollisionWorld + PlayerWorld>(
+    world: &mut W,
+    camera: CameraRef,
+    target: &Vec3,
+    position: &Vec3,
+) {
+    let Some((side, angle)) = probe_avoidance(world, camera, YAW_PROBES, target, position) else {
+        let remembered = collision_mut(world, camera).turn_side;
+        if remembered != 0 {
+            dynamic_of_mut(world, camera)
+                .yaw
+                .nudge(remembered as f32 * NUDGE_PER_SIDE, AVOIDANCE_PRIORITY);
+            collision_mut(world, camera).turn_side = 0;
+        }
+        return;
+    };
+    let mut to_camera = Vec3::default();
+    vec3::subtract(&mut to_camera, position, target);
+    let mut angles = Vec3::default();
+    pitch_and_yaw_of_vector(&to_camera, &mut angles);
+    let turn = (if side < 0 { -1.0 } else { 1.0 }) * angle;
+    let mut turned = Vec3::default();
+    vec3::rotate_y(&mut turned, &to_camera, turn * TURN_LOOK_AHEAD);
+    vec3::add_assign(&mut turned, target);
+    if path_is_free(world, position, &turned) {
+        request_yaw(
+            world,
+            camera,
+            normalize_degrees(angles.y + turn),
+            angle * TURN_RATE,
+            AVOIDANCE_KIND,
+            AVOIDANCE_PRIORITY,
+        );
+        collision_mut(world, camera).turn_side = side;
+    }
+}
+
+/// F14 \[fixed\]. The modes' avoidance of walls: 0 and nothing else when the
+/// player is a drone ([`PlayerWorld::is_not_drone`] false) or the component is
+/// disabled. Else, with `yaw`, the yaw's half (`avoid_by_yaw`); with `pitch`, the
+/// avoidance angle at the point of the blocked probe of the vertical axis,
+/// returned clamped to 10 (0 when there is none).
+///
+/// # Panics
+///
+/// "camera without a controller" for an owner's slot without a camera; as
+/// [`avoidance_angle`], [`request_yaw`] and `normalize_degrees`.
+#[doc(alias = "func_80113978")]
+pub fn avoid_walls<W: CameraState + CollisionWorld + PlayerWorld + ViewWorld>(
+    world: &mut W,
+    camera: CameraRef,
+    yaw: bool,
+    pitch: bool,
+) -> f32 {
+    let dynamic = dynamic_of(world, camera);
+    let (player, owner) = (dynamic.player(), dynamic.owner());
+    let view = world.cameras().views.slots[usize::from(owner.0)]
+        .camera
+        .as_ref()
+        .expect("camera without a controller")
+        .view();
+    if !world.is_not_drone(player) || collision_mut(world, camera).disabled != 0 {
+        return 0.0;
+    }
+    let (_, target) = player_target_sphere(world, player);
+    let position = world.view_position(view);
+    if yaw {
+        avoid_by_yaw(world, camera, &target, &position);
+    }
+    if pitch
+        && let Some((_, angle)) = probe_avoidance(world, camera, PITCH_PROBES, &target, &position)
+    {
+        return clamp_symmetric(angle, PITCH_LIMIT);
+    }
+    0.0
+}
+
 // =================================================================== the avoidance's state
 
 impl CameraCollision {
@@ -642,6 +959,32 @@ mod tests {
         assert_eq!(collision.disabled, 1);
         assert!(!collision.blocked_long());
         assert_eq!(collision.blocked_frames, 9);
+    }
+
+    #[test]
+    fn the_blocked_probe_of_an_axis_is_the_one_blocked_four_frames() {
+        let mut collision = CameraCollision::default();
+        assert_eq!(blocked_probe(&collision, YAW_PROBES), None);
+        collision.streak[3] = 4;
+        assert_eq!(blocked_probe(&collision, YAW_PROBES), Some((3, 1)));
+        collision.streak[1] = 9;
+        collision.streak[3] = 3;
+        assert_eq!(blocked_probe(&collision, YAW_PROBES), Some((1, -1)));
+    }
+
+    #[test]
+    fn two_blocked_probes_pick_the_one_blocked_since_the_smaller_frame() {
+        let mut collision = CameraCollision {
+            streak: [4; PROBE_COUNT],
+            blocked_since: [0, 7, 0, 5],
+            ..CameraCollision::default()
+        };
+        assert_eq!(blocked_probe(&collision, YAW_PROBES), Some((3, 1)));
+        collision.blocked_since[3] = 7;
+        assert_eq!(blocked_probe(&collision, YAW_PROBES), Some((1, -1)));
+        assert_eq!(blocked_probe(&collision, PITCH_PROBES), Some((2, -1)));
+        collision.blocked_since[0] = -1;
+        assert_eq!(blocked_probe(&collision, PITCH_PROBES), Some((0, 1)));
     }
 
     #[test]

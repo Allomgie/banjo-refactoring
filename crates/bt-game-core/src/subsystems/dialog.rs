@@ -1416,6 +1416,12 @@ mod tests {
         fn is_walking_as_drone(&mut self, _: crate::actors::player::PlayerSlot) -> bool {
             unreachable!("is_walking_as_drone is not called by dialog")
         }
+        fn collision_point(&mut self, _: crate::actors::player::PlayerSlot) -> (Vec3, f32) {
+            unreachable!("collision_point is not called by dialog")
+        }
+        fn is_not_drone(&mut self, _: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!("is_not_drone is not called by dialog")
+        }
         fn player_own_yaw(&mut self, _: crate::actors::player::PlayerSlot) -> f32 {
             unreachable!("player_own_yaw is not called by dialog")
         }

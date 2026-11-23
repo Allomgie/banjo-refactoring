@@ -1050,6 +1050,17 @@ pub trait PlayerWorld {
     /// 4c's `is_walking_as_drone`). `g2/timers.md` F7 and F25 (the gate
     /// `DRONE_WALK`), step `rest_timers`, D-4b-5; owner: 4c group 1.
     fn is_walking_as_drone(&mut self, slot: PlayerSlot) -> bool;
+    /// The point the camera's line tests start from: the player's position
+    /// raised by the collision's first size, and the collision's second size
+    /// (`func_800F5B64`; 4c's `collision_point`, `INTERFACE` row 984).
+    /// `g3/collision.md` F2 and F4 (`search_free_line`, `target_sees`), step
+    /// `rest_camera_collision`, D-4b-5; owner: 4c group 1.
+    fn collision_point(&mut self, slot: PlayerSlot) -> (Vec3, f32);
+    /// Whether the player's state is not a drone state, one that lacks the
+    /// trait 8 (`func_800F711C`; 4c's `is_not_drone`, `INTERFACE` row 1015).
+    /// `g3/collision.md` F14 (`avoid_walls`), step `rest_camera_collision`,
+    /// D-4b-5; owner: 4c group 1.
+    fn is_not_drone(&mut self, slot: PlayerSlot) -> bool;
     /// Changes the player's health by an amount, negative for damage
     /// (`func_800F4924`; 4c's `change_health`). `g4/cheats.md` F168 (the
     /// cheat `HONEYKING` gives 999), step `rest_cheats`, D-4b-5; owner: 4c.

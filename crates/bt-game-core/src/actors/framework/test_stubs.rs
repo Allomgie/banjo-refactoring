@@ -1576,6 +1576,20 @@ macro_rules! unreached_player_gates {
                 $who
             ))
         }
+        #[allow(unused_variables)]
+        fn collision_point(
+            &mut self,
+            slot: crate::actors::player::PlayerSlot,
+        ) -> (bt_core::math::vec3::Vec3, f32) {
+            unreachable!(concat!(
+                "PlayerWorld::collision_point is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn is_not_drone(&mut self, slot: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!(concat!("PlayerWorld::is_not_drone is not called by ", $who))
+        }
     };
 }
 macro_rules! unreached_player_volumes {
