@@ -76,4 +76,10 @@ pub trait SessionWorld {
     /// passes through in `$a0`; `g3/views.md` Q-4b3-13, step
     /// `rest_camera_views_b`, D-4b-5).
     fn set_status_map(&mut self, map: crate::world::manager::MapId);
+
+    /// Goes back to the replay menu (`_gcfrontend_entrypoint_12`; added by
+    /// `g1/spatial_map.md` F17, D-4b-5: the world-bounds check ends a
+    /// multiplayer or replay game with it; the interface plan puts it in
+    /// `SessionWorld`).
+    fn return_to_replay_menu(&mut self);
 }

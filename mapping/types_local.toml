@@ -4,7 +4,7 @@
 
 decomp_commit = "3b88d228422c90f43051d76cdeb2c30d6eb7e2f3"
 definitions = 3515
-counts = { alias = 658, anonymous = 187, canonical = 359, cast_view = 19, kind_state = 7, layout = 3, local_data = 40, private = 2042, shared = 200 }
+counts = { alias = 658, anonymous = 187, canonical = 361, cast_view = 19, kind_state = 7, layout = 3, local_data = 40, private = 2040, shared = 200 }
 
 local = [
   { file = "include/bs.h", line = 6, name = "BsScriptType", kind = "enum", size = 0x4, class = "canonical", of = "StateScriptKind", module = "unknown", basis = "types.toml" },
@@ -518,8 +518,8 @@ local = [
   { file = "src/core2/1E700B0.c", line = 69, name = "local_0", kind = "struct", size = 0x50, class = "private", module = "bt_game::actors::player::collision", basis = "no evidence that it views a shared type" },
   { file = "src/core2/1E71B00.c", line = 10, name = "LocalState", kind = "struct", size = 0x30, class = "private", module = "bt_game::actors::player::movement", split_tu = true, basis = "no evidence that it views a shared type" },
   { file = "src/core2/1E71B00.c", line = 19, name = "S_987CC", kind = "struct", size = 0x2D, class = "private", module = "bt_game::actors::player::movement", split_tu = true, basis = "no evidence that it views a shared type" },
-  { file = "src/core2/1E72180.c", line = 10, name = "Unknown", kind = "struct", size = 0xE, class = "private", module = "bt_game::actors::player::lifecycle", split_tu = true, basis = "no evidence that it views a shared type" },
-  { file = "src/core2/1E72180.c", line = 19, name = "LocalBounds", kind = "struct", size = 0x1A, class = "private", module = "bt_game::actors::player::lifecycle", split_tu = true, basis = "no evidence that it views a shared type" },
+  { file = "src/core2/1E72180.c", line = 10, name = "Unknown", kind = "struct", size = 0xE, class = "canonical", of = "WorldBoundsMargin", module = "bt_game::actors::player::lifecycle", split_tu = true, basis = "types.toml" },
+  { file = "src/core2/1E72180.c", line = 19, name = "LocalBounds", kind = "struct", size = 0x1A, class = "canonical", of = "WorldBoundsCheck", module = "bt_game::actors::player::lifecycle", split_tu = true, basis = "types.toml" },
   { file = "src/core2/1E72180.c", line = 23, name = "LocalPlayer", kind = "struct", size = 0x188, class = "private", module = "bt_game::actors::player::lifecycle", split_tu = true, basis = "no evidence that it views a shared type" },
   { file = "src/core2/1E72EA0.c", line = 18, name = "QueueEntry", kind = "struct", size = 0x28, class = "private", module = "bt_game::actors::player::state_machine", basis = "no evidence that it views a shared type" },
   { file = "src/core2/1E72EA0.c", line = 22, name = "Sub", kind = "struct", size = 0x114, class = "private", module = "bt_game::actors::player::state_machine", basis = "no evidence that it views a shared type" },

@@ -23733,37 +23733,6 @@ confidence = "medium"
 summary = "T9 fixed. The nearest-prop search (`D_80132EA0`, 0x28 bytes)."
 
 [[type]]
-name = "WorldBoundsCheck"
-module = "bt_game::world::spatial::world_bounds"
-kind = "struct"
-size = "unknown"
-origin = []
-source = "decomp"
-confidence = "medium"
-summary = "T1 fixed, 4b §3.3. The player's block at +0xBC (0x1C bytes)."
-
-[[type]]
-name = "WorldBoundsMargin"
-module = "bt_game::world::spatial::world_bounds"
-kind = "struct"
-size = "unknown"
-origin = []
-globals = ["D_80117EC0"]
-source = "decomp"
-confidence = "medium"
-summary = "T2 fixed. A row of the table `D_80117EC0` (ROM content): how far a map's check reaches beyond the map's box."
-
-[[type]]
-name = "WorldBoundsMargins"
-module = "bt_game::world::spatial::world_bounds"
-kind = "newtype"
-size = "unknown"
-origin = []
-source = "decomp"
-confidence = "medium"
-summary = "T3 fixed. The table: rows by map, then the row every other map gets (its map is 0). Loaded at start-up by `bt_game`; a field of `Spatial` in the port."
-
-[[type]]
 name = "Warps"
 module = "bt_game::world::transit"
 kind = "struct"
@@ -25126,3 +25095,86 @@ rust_type = "Option<TriangleHit>"
 meaning = "The triangle of the carrier's model the player touched, as the query's hit (a pointer to its first halfword); func_800EA45C passes it as the vertex indices."
 confidence = "high"
 evidence = "func_800EA400 stores the hit; func_800EA45C reads three halfwords through it."
+
+# rest_spatial_map (wave 4b, g1/spatial_map.md): the three entries of K0-D with their origins and fields.
+
+[[type]]
+name = "WorldBoundsCheck"
+module = "bt_game::world::spatial::world_bounds"
+kind = "struct"
+size = 0x1C
+origin = ["src/core2/1E72180.c:LocalBounds"]
+source = "decomp"
+confidence = "medium"
+summary = "T1 fixed, 4b §3.3. The player's block at +0xBC (0x1C bytes): the world-bounds check's box (the high corner first), whether the player was found outside, and whether the check is disabled."
+
+[[type.field]]
+offset = 0x00
+name = "high"
+c_name = "first"
+meaning = "the box's high corner as floats (`first[3]`, the maximum)"
+confidence = "high"
+
+[[type.field]]
+offset = 0x0C
+name = "low"
+c_name = "second"
+meaning = "the box's low corner as floats (`second[3]`, the minimum)"
+confidence = "high"
+
+[[type.field]]
+offset = 0x18
+name = "outside"
+c_name = "active"
+meaning = "0 or 1: the player was found outside the box"
+confidence = "high"
+
+[[type.field]]
+offset = 0x19
+name = "disabled"
+c_name = "disabled"
+meaning = "0 or 1: the check is switched off (`func_80098B4C` stores the negation of its argument)"
+confidence = "high"
+
+[[type]]
+name = "WorldBoundsMargin"
+module = "bt_game::world::spatial::world_bounds"
+kind = "struct"
+size = 0xE
+origin = ["src/core2/1E72180.c:Unknown"]
+globals = ["D_80117EC0"]
+source = "decomp"
+confidence = "medium"
+summary = "T2 fixed. A row of the table `D_80117EC0` (ROM content): how far a map's check reaches beyond the map's box."
+
+[[type.field]]
+offset = 0x00
+name = "map"
+c_name = "map_id"
+meaning = "the map the row is for; 0 for the row every other map gets"
+confidence = "high"
+
+[[type.field]]
+offset = 0x02
+name = "below"
+c_name = "unk_2"
+meaning = "three halfwords (`unk_2`, `unk_4`, `unk_6`): taken off the box's low corner"
+confidence = "high"
+
+[[type.field]]
+offset = 0x08
+name = "above"
+c_name = "unk_8"
+meaning = "three halfwords (`unk_8`, `unk_A`, `unk_C`): added to the box's high corner"
+confidence = "high"
+
+[[type]]
+name = "WorldBoundsMargins"
+module = "bt_game::world::spatial::world_bounds"
+kind = "newtype"
+size = "unknown"
+origin = []
+globals = ["D_80117EC0"]
+source = "decomp"
+confidence = "medium"
+summary = "T3 fixed. The table `D_80117EC0`: rows by map, then the row every other map gets (its map is 0). Loaded at start-up by `bt_game`; a field of `Spatial` in the port."

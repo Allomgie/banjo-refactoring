@@ -1,0 +1,376 @@
+# Harness specification for the map's queries of bt_game_core::world::spatial
+# (plan g1/spatial_map.md, rows C3, C4, C5, C8 to C13; docs/VERIFICATION.md
+# section 4), step rest_spatial_map.
+#
+# core2/1E97EF0.c (decomp dd255b2): func_800BEB4C and func_800BEB58 (the map's hit
+# model), func_800BED70 and func_800BEE40 (the floor triangles and the path test),
+# func_800BEF00 (the segment), func_800BF0E0 (the sweep), func_800BF228 (the
+# sphere), func_800BF340 (the ray), func_800BF444 (the provider registration) and
+# func_800BFA1C (the box test). The layers' queries run for real (R-7.4, `allow`:
+# the module's own, another TU: func_800AB0BC, func_800AC638, func_800AC978,
+# func_800AD2C8, func_800AD894 with their helpers); the sections' queries
+# (_gcmapsects_entrypoint_20 to _23 and _26), the leaf's set-up
+# (_gcmapDll_entrypoint_3) and the provider list (func_800C6A28) are stubs.
+#
+# The map's block D_801285B0 is one state block of 0x1B4 bytes (plan T9); the
+# layout lists the fields these functions read and write: the two layers' records
+# (the collision list, the model, the two vertex sets, the vertex-set byte and
+# the collision byte), the sections' byte, the opaque layer's box and the model of
+# the last hit (+0x1B0). The lists are objects of the case: the opaque layer's
+# triangles have the tag 0 in the halfword at +6 of each triangle, the translucent
+# layer's the tag 1 (the original never reads it; the adapter tells from it which
+# layer made a hit); a sections' hit is the stub's word. Each switch of the three
+# (the sections' byte and the two collision bytes) is 0 or 1 in about half of the
+# cases, with 2 and 255 as special values (the original tests each against 0), and
+# the vertex-set byte is 0 or 1 (plan T5; the port panics beyond 1, not compared).
+# Both layers have a collision list and both vertex sets in every case (the
+# original passes NULL to the query otherwise, a glitch candidate; the port
+# panics with its own message, unit-tested, not compared).
+#
+# The sections' stubs hand out a hit (the word 1) or NULL, drawn per call (I23),
+# and write the end and the normal (I16); the layers' queries run on what they
+# leave. The vectors are objects of the case (`Point`, `Normal`), so the stubs log
+# where they lie. The ray's end is a local of the original (the stack).
+
+module = "bt_game_core::world::spatial::map_query"
+tu = "core2/1E97EF0.c"
+# The functions read the block and the lists and write the last hit, the model of
+# the last hit and their outputs, which the case holds: a snapshot (R-6.5),
+# confirmed.
+verification = "snapshot"
+callees = "function"
+cases = 3000
+
+# ---- layouts ----
+
+[[layout]]
+name = "CollisionOpaque"
+size = 0x34
+fields = [
+  { offset = 0x00, type = "i16[3]", name = "lowest", range = [0.0, 0.0] },
+  { offset = 0x06, type = "i16[3]", name = "highest", range = [0.0, 0.0] },
+  { offset = 0x0C, type = "u16", name = "stride_y", range = [0.0, 0.0] },
+  { offset = 0x0E, type = "u16", name = "stride_z", range = [0.0, 0.0] },
+  { offset = 0x10, type = "u16", name = "cell_count", range = [1.0, 1.0] },
+  { offset = 0x12, type = "i16", name = "cell_edge", range = [0.0, 0.0] },
+  { offset = 0x14, type = "u16", name = "triangle_count", range = [2.0, 2.0] },
+  { offset = 0x18, type = "u16", name = "cell0_first", range = [0.0, 0.0] },
+  { offset = 0x1a, type = "u16", name = "cell0_count", range = [2.0, 2.0] },
+  { offset = 0x1c, type = "u16", name = "tri0_vertex0", range = [0.0, 0.0] },
+  { offset = 0x1e, type = "u16", name = "tri0_vertex1", range = [2.0, 2.0] },
+  { offset = 0x20, type = "u16", name = "tri0_vertex2", range = [1.0, 1.0] },
+  { offset = 0x22, type = "i16", name = "tri0_tag", range = [0.0, 0.0] },
+  { offset = 0x24, type = "u32", name = "tri0_flags", range = [65536.0, 65536.0], special = [0x10000, 0x11F00, 0x30020, 0x10100, 0x30000, 0x10020, 0x0, 0x1F00, 0x20000] },
+  { offset = 0x28, type = "u16", name = "tri1_vertex0", range = [0.0, 0.0] },
+  { offset = 0x2a, type = "u16", name = "tri1_vertex1", range = [3.0, 3.0] },
+  { offset = 0x2c, type = "u16", name = "tri1_vertex2", range = [2.0, 2.0] },
+  { offset = 0x2e, type = "i16", name = "tri1_tag", range = [0.0, 0.0] },
+  { offset = 0x30, type = "u32", name = "tri1_flags", range = [65536.0, 65536.0], special = [0x10000, 0x11F00, 0x30020, 0x10100, 0x30000, 0x10020, 0x0, 0x1F00, 0x20000] },
+]
+
+[[layout]]
+name = "CollisionTranslucent"
+size = 0x34
+fields = [
+  { offset = 0x00, type = "i16[3]", name = "lowest", range = [0.0, 0.0] },
+  { offset = 0x06, type = "i16[3]", name = "highest", range = [0.0, 0.0] },
+  { offset = 0x0C, type = "u16", name = "stride_y", range = [0.0, 0.0] },
+  { offset = 0x0E, type = "u16", name = "stride_z", range = [0.0, 0.0] },
+  { offset = 0x10, type = "u16", name = "cell_count", range = [1.0, 1.0] },
+  { offset = 0x12, type = "i16", name = "cell_edge", range = [0.0, 0.0] },
+  { offset = 0x14, type = "u16", name = "triangle_count", range = [2.0, 2.0] },
+  { offset = 0x18, type = "u16", name = "cell0_first", range = [0.0, 0.0] },
+  { offset = 0x1a, type = "u16", name = "cell0_count", range = [2.0, 2.0] },
+  { offset = 0x1c, type = "u16", name = "tri0_vertex0", range = [0.0, 0.0] },
+  { offset = 0x1e, type = "u16", name = "tri0_vertex1", range = [2.0, 2.0] },
+  { offset = 0x20, type = "u16", name = "tri0_vertex2", range = [1.0, 1.0] },
+  { offset = 0x22, type = "i16", name = "tri0_tag", range = [1.0, 1.0] },
+  { offset = 0x24, type = "u32", name = "tri0_flags", range = [65536.0, 65536.0], special = [0x10000, 0x11F00, 0x30020, 0x10100, 0x30000, 0x10020, 0x0, 0x1F00, 0x20000] },
+  { offset = 0x28, type = "u16", name = "tri1_vertex0", range = [0.0, 0.0] },
+  { offset = 0x2a, type = "u16", name = "tri1_vertex1", range = [3.0, 3.0] },
+  { offset = 0x2c, type = "u16", name = "tri1_vertex2", range = [2.0, 2.0] },
+  { offset = 0x2e, type = "i16", name = "tri1_tag", range = [1.0, 1.0] },
+  { offset = 0x30, type = "u32", name = "tri1_flags", range = [65536.0, 65536.0], special = [0x10000, 0x11F00, 0x30020, 0x10100, 0x30000, 0x10020, 0x0, 0x1F00, 0x20000] },
+]
+
+[[layout]]
+name = "Vertices"
+size = 0x58
+fields = [
+  { offset = 0x14, type = "u16", name = "extent", range = [2000.0, 2000.0] },
+  { offset = 0x16, type = "u16", name = "count_word", range = [8.0, 8.0] },
+  { offset = 0x18, type = "i16", name = "x0", range = [-300.0, -300.0] },
+  { offset = 0x1a, type = "i16", name = "y0", range = [-100.0, 100.0], special = [0, 1, -1, 50, -50, 100, -100] },
+  { offset = 0x1c, type = "i16", name = "z0", range = [-300.0, -300.0] },
+  { offset = 0x28, type = "i16", name = "x1", range = [300.0, 300.0] },
+  { offset = 0x2a, type = "i16", name = "y1", range = [-100.0, 100.0], special = [0, 1, -1, 50, -50, 100, -100] },
+  { offset = 0x2c, type = "i16", name = "z1", range = [-300.0, -300.0] },
+  { offset = 0x38, type = "i16", name = "x2", range = [300.0, 300.0] },
+  { offset = 0x3a, type = "i16", name = "y2", range = [-100.0, 100.0], special = [0, 1, -1, 50, -50, 100, -100] },
+  { offset = 0x3c, type = "i16", name = "z2", range = [300.0, 300.0] },
+  { offset = 0x48, type = "i16", name = "x3", range = [-300.0, -300.0] },
+  { offset = 0x4a, type = "i16", name = "y3", range = [-100.0, 100.0], special = [0, 1, -1, 50, -50, 100, -100] },
+  { offset = 0x4c, type = "i16", name = "z3", range = [300.0, 300.0] },
+]
+
+[[layout]]
+name = "LastHit"
+size = 0x54
+fields = [
+  { offset = 0x00, type = "f32[9]", name = "vertices", range = [-1000.0, 1000.0], special = [0.0, 1.0] },
+  { offset = 0x24, type = "f32[12]", name = "colours", range = [0.0, 255.0], special = [0.0, 255.0] },
+]
+
+[[layout]]
+name = "Point"
+size = 12
+fields = [
+  { offset = 0, type = "f32[3]", name = "v", range = [-200.0, 200.0], special = [0.0, -0.0, 1.0, -1.0, 50.0, -50.0, 100.0, -100.0] },
+]
+
+[[layout]]
+name = "NearPoint"
+size = 12
+fields = [
+  { offset = 0, type = "f32", name = "x", range = [-250.0, 250.0], special = [0.0, 100.0, -100.0] },
+  { offset = 4, type = "f32", name = "y", range = [-130.0, 130.0], special = [0.0, 1.0, -1.0, 50.0, -50.0, 100.0, -100.0] },
+  { offset = 8, type = "f32", name = "z", range = [-250.0, 250.0], special = [0.0, 100.0, -100.0] },
+]
+
+[[layout]]
+name = "FloorFrom"
+size = 12
+fields = [
+  { offset = 0, type = "f32", name = "x", range = [-250.0, 0.0], special = [0.0, -1.0, -100.0] },
+  { offset = 4, type = "f32", name = "y", range = [-150.0, 0.0], special = [0.0, -1.0, -100.0] },
+  { offset = 8, type = "f32", name = "z", range = [-250.0, 0.0], special = [0.0, -1.0, -100.0] },
+]
+
+[[layout]]
+name = "FloorTo"
+size = 12
+fields = [
+  { offset = 0, type = "f32", name = "x", range = [0.0, 250.0], special = [0.0, 1.0, 100.0] },
+  { offset = 4, type = "f32", name = "y", range = [0.0, 150.0], special = [0.0, 1.0, 100.0] },
+  { offset = 8, type = "f32", name = "z", range = [0.0, 250.0], special = [0.0, 1.0, 100.0] },
+]
+
+[[layout]]
+name = "Direction"
+size = 12
+fields = [
+  { offset = 0, type = "f32[3]", name = "v", range = [-200.0, 200.0], special = [0.0, 1.0, -1.0, 100.0] },
+]
+
+[[layout]]
+name = "Normal"
+size = 12
+fields = [
+  { offset = 0, type = "f32[3]", name = "v", range = [-1.0, 1.0], special = [0.0, 1.0, -1.0] },
+]
+
+[[layout]]
+name = "Handle"
+size = 0x10
+fields = []
+
+[[layout]]
+name = "FloorCursor"
+size = 4
+fields = [
+  { offset = 0x0, type = "ptr", name = "cursor", points_to = "FloorOut" },
+]
+
+[[layout]]
+name = "FloorOut"
+size = 216
+fields = []
+
+[[layout]]
+name = "MapBlock"
+size = 0x1B4
+fields = [
+  { offset = 0x00, type = "ptr", name = "collision0", points_to = "CollisionOpaque" },
+  { offset = 0x0c, type = "ptr", name = "model0", points_to = "Handle", nullable = true },
+  { offset = 0x10, type = "ptr", name = "vertices0a", points_to = "Vertices" },
+  { offset = 0x14, type = "ptr", name = "vertices0b", points_to = "Vertices" },
+  { offset = 0x29, type = "u8", name = "vertex_set0", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x2a, type = "u8", name = "collision_enabled0", range = [0.0, 1.0], special = [0, 1, 2, 255] },
+  { offset = 0x2c, type = "ptr", name = "collision1", points_to = "CollisionTranslucent" },
+  { offset = 0x38, type = "ptr", name = "model1", points_to = "Handle", nullable = true },
+  { offset = 0x3c, type = "ptr", name = "vertices1a", points_to = "Vertices" },
+  { offset = 0x40, type = "ptr", name = "vertices1b", points_to = "Vertices" },
+  { offset = 0x55, type = "u8", name = "vertex_set1", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x56, type = "u8", name = "collision_enabled1", range = [0.0, 1.0], special = [0, 1, 2, 255] },
+  { offset = 0x77, type = "u8", name = "sections", range = [0.0, 1.0], special = [0, 1, 2, 255] },
+  { offset = 0x180, type = "i32[3]", name = "opaque_low", range = [-300.0, 300.0], special = [0, 1, -1, 99, 100, -100, -101, -2147483648, 2147483647] },
+  { offset = 0x18C, type = "i32[3]", name = "opaque_high", range = [-300.0, 300.0], special = [0, 1, -1, 99, 100, -100, -101, -2147483648, 2147483647] },
+  { offset = 0x1B0, type = "ptr", name = "hit_model", points_to = "Handle", nullable = true },
+]
+
+# ---- state ----
+
+[[state]]
+name = "map"
+global = "D_801285B0"
+layout = "MapBlock"
+
+[[state]]
+name = "last_hit"
+global = "D_80127938"
+layout = "LastHit"
+
+
+# ---- functions ----
+
+# C8. The segment against the sections and both layers (any mask).
+[[function]]
+original = "func_800BEF00"
+rust = "map_segment_hit"
+returns = "ptr"
+allow = ["func_800AB0BC", "func_800AAFEC", "func_800AA7FC", "func_800AA3B4", "func_800EFB24", "func_800EE97C", "func_800EEAA4", "func_800EFA4C", "func_800EE7F8", "func_800EF2A0", "func_800EE88C", "mlAbsF", "sqrtf"]
+b10 = "the ends of the query and the products with the triangles' normals near the smallest normal float are subnormal or flushed (B-10, docs/DEVIATIONS.md section 5): the console flushes them to zero, the host keeps them, as in the layer queries' own specifications (spatial_collision_list_queries.toml, _sweep.toml). The callers pass world coordinates."
+inputs = [
+  { name = "from", type = "Point*" },
+  { name = "to", type = "Point*" },
+  { name = "normal", type = "Normal*" },
+  { name = "skip", type = "u32", range = [0.0, 0.0], special = [0, 0x20020, 0x1F00, 0x1E00, 0x1700, 0x0F00, 0x20000, 0x10000, 0x20, 0x3FFFF] },
+]
+stubs = [
+  { callee = "_gcmapsects_entrypoint_22", args = ["ptr", "f32[3]", { inout = "f32[3]", range = [-200.0, 200.0], special = [0.0, 50.0, -50.0, 100.0] }, { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0, -1.0] }, "u32"], returns = "u32", value = "random_bool", per_call = 4 },
+]
+notes = "The eight combinations of the three switches; each query hits or misses. Every later query starts from the end the earlier ones left. The result is the pointer of the triangle that was hit (a layer's list, the sections' word 1) or NULL; the model of the last hit is compared in the block."
+
+# C8. The segment against the sections and both layers (a mask that holds all five material bits).
+[[function]]
+original = "func_800BEF00"
+rust = "map_segment_hit"
+returns = "ptr"
+allow = ["func_800AB0BC", "func_800AAFEC", "func_800AA7FC", "func_800AA3B4", "func_800EFB24", "func_800EE97C", "func_800EEAA4", "func_800EFA4C", "func_800EE7F8", "func_800EF2A0", "func_800EE88C", "mlAbsF", "sqrtf"]
+b10 = "the ends of the query and the products with the triangles' normals near the smallest normal float are subnormal or flushed (B-10, docs/DEVIATIONS.md section 5): the console flushes them to zero, the host keeps them, as in the layer queries' own specifications (spatial_collision_list_queries.toml, _sweep.toml). The callers pass world coordinates."
+inputs = [
+  { name = "from", type = "Point*" },
+  { name = "to", type = "Point*" },
+  { name = "normal", type = "Normal*" },
+  { name = "skip", type = "u32", range = [7936.0, 7936.0], special = [0x1F00, 0x3F00, 0x1F01, 0x11F00, 0x21F00, 0x3FFFF] },
+]
+stubs = [
+  { callee = "_gcmapsects_entrypoint_22", args = ["ptr", "f32[3]", { inout = "f32[3]", range = [-200.0, 200.0], special = [0.0, 50.0, -50.0, 100.0] }, { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0, -1.0] }, "u32"], returns = "u32", value = "random_bool", per_call = 4 },
+]
+notes = "The eight combinations of the three switches; each query hits or misses. Every later query starts from the end the earlier ones left. The result is the pointer of the triangle that was hit (a layer's list, the sections' word 1) or NULL; the model of the last hit is compared in the block."
+
+# C10. The sphere at rest against the sections and both layers.
+[[function]]
+original = "func_800BF228"
+rust = "map_sphere_hit"
+returns = "ptr"
+allow = ["func_800AC978", "func_800AA4D4", "func_800AA3B4", "func_800EFB24", "func_800EE97C", "func_800EEAA4", "func_800EFA4C", "func_800EE7F8", "func_800EF2A0", "func_800EF410", "func_800EF04C", "func_800EEFD4", "func_800EFD24", "func_800EE88C", "func_800EFA20", "mlAbsF", "sqrtf"]
+b10 = "the ends of the query and the products with the triangles' normals near the smallest normal float are subnormal or flushed (B-10, docs/DEVIATIONS.md section 5): the console flushes them to zero, the host keeps them, as in the layer queries' own specifications (spatial_collision_list_queries.toml, _sweep.toml). The callers pass world coordinates."
+inputs = [
+  { name = "centre", type = "NearPoint*" },
+  { name = "radius", type = "f32", range = [5.0, 40.0], special = [0.0, 0.5, 1.0, 10.0] },
+  { name = "normal", type = "Normal*" },
+  { name = "skip", type = "u32", range = [0.0, 0.0], special = [0, 0x20020, 0x1F00, 0x1E00, 0x1700, 0x0F00, 0x20000, 0x10000, 0x20, 0x3FFFF] },
+]
+stubs = [
+  { callee = "_gcmapsects_entrypoint_26", args = ["ptr", { inout = "f32[3]", range = [-100.0, 100.0], special = [0.0, 50.0, -50.0] }, "f32", { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0, -1.0] }, "u32"], returns = "u32", value = "random_bool", per_call = 4 },
+]
+notes = "As C9 with the sphere query; the radius is the float the original declares an integer."
+
+# C11. The ray: the segment query on the longer segment, the point moved back.
+[[function]]
+original = "func_800BF340"
+rust = "map_ray_hit"
+returns = "ptr"
+allow = ["func_800BEF00", "func_800AB0BC", "func_800AAFEC", "func_800AA7FC", "func_800AA3B4", "func_800EFB24", "func_800EE97C", "func_800EEAA4", "func_800EFA4C", "func_800EE7F8", "func_800EF2A0", "func_800EE88C", "mlAbsF", "sqrtf", "func_800EF368", "func_800EF334", "func_800EF04C", "func_800EF3DC", "func_800EFD24"]
+b10 = "the ends of the query and the products with the triangles' normals near the smallest normal float are subnormal or flushed (B-10, docs/DEVIATIONS.md section 5): the console flushes them to zero, the host keeps them, as in the layer queries' own specifications (spatial_collision_list_queries.toml, _sweep.toml). The callers pass world coordinates."
+inputs = [
+  { name = "from", type = "Point*" },
+  { name = "towards", type = "Point*" },
+  { name = "normal", type = "Normal*" },
+  { name = "skip", type = "u32", range = [0.0, 0.0], special = [0, 0x20020, 0x1F00, 0x1E00, 0x1700, 0x0F00, 0x20000, 0x10000, 0x20, 0x3FFFF] },
+  { name = "length", type = "f32", range = [0.0, 100.0], special = [0.0, 1.0, 10.0, 50.0] },
+]
+stubs = [
+  { callee = "_gcmapsects_entrypoint_22", args = ["ptr", "f32[3]", { inout = "f32[3]", range = [-200.0, 200.0], special = [0.0, 50.0, -50.0, 100.0] }, { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0, -1.0] }, "u32"], returns = "u32", value = "random_bool", per_call = 4 },
+]
+notes = "The end of the segment is a local of the original; a miss leaves `towards` untouched, a hit writes the point moved back."
+
+# C4. The floor triangles of the opaque layer, then the sections'.
+[[function]]
+original = "func_800BED70"
+rust = "gather_map_floor_triangles"
+returns = "i32"
+allow = ["func_800AD2C8", "func_800AA7FC", "func_800B2190", "func_800EE8CC", "func_800EFB58", "func_800EE9EC", "func_800EF2A0", "func_800EED58", "func_800EEAA4", "func_800EFD24", "mlAbsF", "sqrtf"]
+b10 = "the ends of the query and the products with the triangles' normals near the smallest normal float are subnormal or flushed (B-10, docs/DEVIATIONS.md section 5): the console flushes them to zero, the host keeps them, as in the layer queries' own specifications (spatial_collision_list_queries.toml, _sweep.toml). The callers pass world coordinates."
+inputs = [
+  { name = "from", type = "FloorFrom*" },
+  { name = "to", type = "FloorTo*" },
+  { name = "out", type = "FloorCursor*" },
+  { name = "limit", type = "i32", range = [0.0, 12.0], special = [0, 1, 2, 3, 12, -1] },
+  { name = "min_normal_y", type = "f32", range = [0.0, 1.0], special = [0.0, 0.5, 1.0, 0.7071, 0.99] },
+]
+stubs = [
+  { callee = "_gcmapsects_entrypoint_20", args = ["ptr", "f32[3]", "f32[3]", "ptr", "i32", "f32"], returns = "i32", value = "random", per_call = 2 },
+]
+notes = "The opaque layer's gather runs with the origin zero when its collision is on; with none found, the sections' count is the result (the stub's word)."
+
+# C5. Whether the path is clear: the opaque layer, then the sections.
+[[function]]
+original = "func_800BEE40"
+rust = "map_path_is_clear"
+returns = "i32"
+allow = ["func_800AD894", "func_800AA7FC", "func_800B2190", "func_800EE8CC", "func_800EFB58", "func_800EE9EC", "func_800EF2A0", "func_800EED58", "func_800EEAA4", "func_800EFD24", "mlAbsF", "sqrtf"]
+b10 = "the ends of the query and the products with the triangles' normals near the smallest normal float are subnormal or flushed (B-10, docs/DEVIATIONS.md section 5): the console flushes them to zero, the host keeps them, as in the layer queries' own specifications (spatial_collision_list_queries.toml, _sweep.toml). The callers pass world coordinates."
+inputs = [
+  { name = "from", type = "Point*" },
+  { name = "to", type = "Point*" },
+  { name = "direction", type = "Direction*" },
+  { name = "normal_y_limit", type = "f32", range = [0.0, 1.0], special = [0.0, 0.5, 1.0, 0.7071, 0.99] },
+]
+stubs = [
+  { callee = "_gcmapsects_entrypoint_21", args = ["ptr", "f32[3]", "f32[3]", "f32[3]", "f32"], returns = "i32", value = "random_bool", per_call = 2 },
+]
+notes = "The opaque layer's clear answer ends the test; otherwise the sections' (the stub's word 0 or 1); 0 without sections."
+
+# C3. The model of the layer the last query hit.
+[[function]]
+original = "func_800BEB4C"
+rust = "map_hit_model"
+returns = "ptr"
+inputs = [
+
+]
+notes = "The word at +0x1B0 of the block."
+
+[[function]]
+original = "func_800BEB58"
+rust = "set_map_hit_model"
+inputs = [
+  { name = "model", type = "u32", range = "any", special = [0, 1, 0xFFFFFFFF, 0x80000000] },
+]
+notes = "Stores the word at +0x1B0 of the block. Not a pointer of the case: the harness compares the word."
+
+# C12. The leaf's set-up, then the registration of the four functions as the collision provider.
+[[function]]
+original = "func_800BF444"
+rust = "register_map_collision"
+inputs = [
+
+]
+stubs = [
+  { callee = "_gcmapDll_entrypoint_3", args = ["ptr"] },
+  { callee = "func_800C6A28", args = ["u32", "u32", "u32", "u32"] },
+]
+notes = "The four function pointers are logged as the addresses of func_800BEF00, func_800BF0E0, func_800BF228 and func_800BEB4C (the adapter passes the same addresses)."
+
+# C13. Whether a position lies inside the opaque layer's box grown by 100.
+[[function]]
+original = "func_800BFA1C"
+rust = "in_map_bounds"
+returns = "i32"
+inputs = [
+  { name = "position", type = "f32[3]", range = [-500.0, 500.0], special = [0.0, -0.0, 99.0, 100.0, 101.0, -99.0, -100.0, -101.0, 200.0, -200.0, 1.0e10, -1.0e10, 2147483648.0, -2147483648.0] },
+]
+notes = "The corner less 100 and plus 100 is taken in 32 bits (the box specials at the integers' ends wrap); each axis just inside and just outside both sides."
+

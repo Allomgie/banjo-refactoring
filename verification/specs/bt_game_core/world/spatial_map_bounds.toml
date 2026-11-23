@@ -1,0 +1,507 @@
+# Harness specification for the world-bounds check of bt_game_core::world::spatial
+# (plan g1/spatial_map.md, rows C15 to C17; docs/VERIFICATION.md section 4), step
+# rest_spatial_map.
+#
+# core2/1E72180.c (decomp dd255b2): func_80098898 (init_world_bounds), func_800989E4
+# (check_world_bounds), func_80098B4C (set_enabled) and func_80098B5C (corners).
+# func_80098890 (the size of the block) is dropped (plan C14, D-20).
+#
+# The player is an object of the case: the pointer at +0xBC names its block of
+# 0x1C bytes (the box, the outside byte and the disabled byte), the word at +0x184
+# its index. The margins table D_80117EC0 is ROM content (three rows of seven
+# halfwords: the maps 0x136 and 0x155 and the row every other map gets); the
+# map of func_80098898 is the stub's value, one entry per row of the table and
+# one for another map. Every callee of func_800989E4 is a stub (R-reach): the
+# player's control, the sections' answer (0, 1 and 2, one entry each), the player's
+# position (written through a local), the session's two tests, the way back to the
+# replay menu, the player's transformation (the two tested ids and another, one
+# entry each), the party's mode (the tested value and another), the interrupt, the
+# way back to the map and the physics mode; func_800EFED0 (the box test) runs for
+# real. A block's outside and disabled bytes are 0 or 1 (the writers store 0 and
+# 1), with 2 and 255 as special values.
+
+module = "bt_game_core::world::spatial::world_bounds"
+tu = "core2/1E72180.c"
+verification = "snapshot"
+callees = "function"
+cases = 300
+
+[[layout]]
+name = "BoundsBlock"
+size = 0x1C
+fields = [
+  { offset = 0x00, type = "f32[3]", name = "high", range = [100.0, 1000.0], special = [0.0, 100.0, -100.0, 1000.0, -1000.0] },
+  { offset = 0x0C, type = "f32[3]", name = "low", range = [-1000.0, -100.0], special = [0.0, 100.0, -100.0, 1000.0, -1000.0] },
+  { offset = 0x18, type = "u8", name = "outside", range = [0.0, 1.0], special = [0, 1, 2, 255] },
+  { offset = 0x19, type = "u8", name = "disabled", range = [0.0, 1.0], special = [0, 1, 2, 255] },
+]
+
+[[layout]]
+name = "BoundsPlayer"
+size = 0x188
+fields = [
+  { offset = 0xBC, type = "ptr", name = "bounds", points_to = "BoundsBlock" },
+  { offset = 0x184, type = "i32", name = "index", range = [-2.0, 9.0], special = [0, 1, 7, -1, 2147483647, -2147483648] },
+]
+
+[[rom]]
+name = "margin_0_0"
+global = "D_80117EC0+0"
+type = "i16"
+
+[[rom]]
+name = "margin_0_1"
+global = "D_80117EC0+2"
+type = "i16"
+
+[[rom]]
+name = "margin_0_2"
+global = "D_80117EC0+4"
+type = "i16"
+
+[[rom]]
+name = "margin_0_3"
+global = "D_80117EC0+6"
+type = "i16"
+
+[[rom]]
+name = "margin_0_4"
+global = "D_80117EC0+8"
+type = "i16"
+
+[[rom]]
+name = "margin_0_5"
+global = "D_80117EC0+10"
+type = "i16"
+
+[[rom]]
+name = "margin_0_6"
+global = "D_80117EC0+12"
+type = "i16"
+
+[[rom]]
+name = "margin_1_0"
+global = "D_80117EC0+14"
+type = "i16"
+
+[[rom]]
+name = "margin_1_1"
+global = "D_80117EC0+16"
+type = "i16"
+
+[[rom]]
+name = "margin_1_2"
+global = "D_80117EC0+18"
+type = "i16"
+
+[[rom]]
+name = "margin_1_3"
+global = "D_80117EC0+20"
+type = "i16"
+
+[[rom]]
+name = "margin_1_4"
+global = "D_80117EC0+22"
+type = "i16"
+
+[[rom]]
+name = "margin_1_5"
+global = "D_80117EC0+24"
+type = "i16"
+
+[[rom]]
+name = "margin_1_6"
+global = "D_80117EC0+26"
+type = "i16"
+
+[[rom]]
+name = "margin_2_0"
+global = "D_80117EC0+28"
+type = "i16"
+
+[[rom]]
+name = "margin_2_1"
+global = "D_80117EC0+30"
+type = "i16"
+
+[[rom]]
+name = "margin_2_2"
+global = "D_80117EC0+32"
+type = "i16"
+
+[[rom]]
+name = "margin_2_3"
+global = "D_80117EC0+34"
+type = "i16"
+
+[[rom]]
+name = "margin_2_4"
+global = "D_80117EC0+36"
+type = "i16"
+
+[[rom]]
+name = "margin_2_5"
+global = "D_80117EC0+38"
+type = "i16"
+
+[[rom]]
+name = "margin_2_6"
+global = "D_80117EC0+40"
+type = "i16"
+
+# ---- functions ----
+
+# C15. Sets the block up for map 0x136.
+[[function]]
+original = "func_80098898"
+rust = "init_world_bounds"
+allow = ["func_800EE84C"]
+inputs = [
+  { name = "player", type = "BoundsPlayer*" },
+]
+stubs = [
+  { callee = "func_800EA05C", returns = "i32", value = 310 },
+  { callee = "func_800BED18", args = [{ out = "i32[3]", range = [-5000.0, 5000.0], special = [0, 1, -1, 99, 100, 2147483647, -2147483648, 16777217] }, { out = "i32[3]", range = [-5000.0, 5000.0], special = [0, 1, -1, 99, 100, 2147483647, -2147483648, 16777217] }] },
+]
+notes = "The play bounds (low, high) as floats, widened by the row of the map; the block stores the high corner first; outside and disabled become 0."
+
+# C15. Sets the block up for map 0x155.
+[[function]]
+original = "func_80098898"
+rust = "init_world_bounds"
+allow = ["func_800EE84C"]
+inputs = [
+  { name = "player", type = "BoundsPlayer*" },
+]
+stubs = [
+  { callee = "func_800EA05C", returns = "i32", value = 341 },
+  { callee = "func_800BED18", args = [{ out = "i32[3]", range = [-5000.0, 5000.0], special = [0, 1, -1, 99, 100, 2147483647, -2147483648, 16777217] }, { out = "i32[3]", range = [-5000.0, 5000.0], special = [0, 1, -1, 99, 100, 2147483647, -2147483648, 16777217] }] },
+]
+notes = "The play bounds (low, high) as floats, widened by the row of the map; the block stores the high corner first; outside and disabled become 0."
+
+# C15. Sets the block up for another map.
+[[function]]
+original = "func_80098898"
+rust = "init_world_bounds"
+allow = ["func_800EE84C"]
+inputs = [
+  { name = "player", type = "BoundsPlayer*" },
+]
+stubs = [
+  { callee = "func_800EA05C", returns = "i32", value = 7 },
+  { callee = "func_800BED18", args = [{ out = "i32[3]", range = [-5000.0, 5000.0], special = [0, 1, -1, 99, 100, 2147483647, -2147483648, 16777217] }, { out = "i32[3]", range = [-5000.0, 5000.0], special = [0, 1, -1, 99, 100, 2147483647, -2147483648, 16777217] }] },
+]
+notes = "The play bounds (low, high) as floats, widened by the row of the map; the block stores the high corner first; outside and disabled become 0."
+
+# C15. Sets the block up for map 0.
+[[function]]
+original = "func_80098898"
+rust = "init_world_bounds"
+allow = ["func_800EE84C"]
+inputs = [
+  { name = "player", type = "BoundsPlayer*" },
+]
+stubs = [
+  { callee = "func_800EA05C", returns = "i32", value = 0 },
+  { callee = "func_800BED18", args = [{ out = "i32[3]", range = [-5000.0, 5000.0], special = [0, 1, -1, 99, 100, 2147483647, -2147483648, 16777217] }, { out = "i32[3]", range = [-5000.0, 5000.0], special = [0, 1, -1, 99, 100, 2147483647, -2147483648, 16777217] }] },
+]
+notes = "The play bounds (low, high) as floats, widened by the row of the map; the block stores the high corner first; outside and disabled become 0."
+
+# C16. A frame of the check: the sections say 0, the clockwork Kazooie.
+[[function]]
+original = "func_800989E4"
+rust = "check_world_bounds"
+allow = ["func_800EFED0"]
+inputs = [
+  { name = "player", type = "BoundsPlayer*" },
+]
+stubs = [
+  { callee = "func_8008DAA8", args = ["ptr"], returns = "i32", value = "random_bool" },
+  { callee = "func_800BF6B8", returns = "i32", value = 0 },
+  { callee = "func_8009C128", args = ["ptr", { out = "f32[3]", range = [-1200.0, 1200.0], special = [0.0, 100.0, -100.0, 1000.0, -1000.0] }] },
+  { callee = "func_800D3948", returns = "i32", value = "random_bool" },
+  { callee = "func_800D395C", returns = "i32", value = "random_bool" },
+  { callee = "_gcfrontend_entrypoint_12" },
+  { callee = "func_800A3274", args = ["ptr"], returns = "i32", value = 17 },
+  { callee = "func_800F8B88", returns = "i32", value = 0 },
+  { callee = "func_800F7B9C", args = ["i32", "i32"] },
+  { callee = "func_800A05DC", args = ["ptr"] },
+  { callee = "baphysics_set_type", args = ["ptr", "i32"] },
+]
+notes = "Nothing for an uncontrolled player, a disabled check or sections that cover the player; else outside the box (or lost by the sections) the first time: the way out; every later frame: the physics mode 7."
+
+# C16. A frame of the check: the sections say 0, Kazooie in party mode 3.
+[[function]]
+original = "func_800989E4"
+rust = "check_world_bounds"
+allow = ["func_800EFED0"]
+inputs = [
+  { name = "player", type = "BoundsPlayer*" },
+]
+stubs = [
+  { callee = "func_8008DAA8", args = ["ptr"], returns = "i32", value = "random_bool" },
+  { callee = "func_800BF6B8", returns = "i32", value = 0 },
+  { callee = "func_8009C128", args = ["ptr", { out = "f32[3]", range = [-1200.0, 1200.0], special = [0.0, 100.0, -100.0, 1000.0, -1000.0] }] },
+  { callee = "func_800D3948", returns = "i32", value = "random_bool" },
+  { callee = "func_800D395C", returns = "i32", value = "random_bool" },
+  { callee = "_gcfrontend_entrypoint_12" },
+  { callee = "func_800A3274", args = ["ptr"], returns = "i32", value = 11 },
+  { callee = "func_800F8B88", returns = "i32", value = 3 },
+  { callee = "func_800F7B9C", args = ["i32", "i32"] },
+  { callee = "func_800A05DC", args = ["ptr"] },
+  { callee = "baphysics_set_type", args = ["ptr", "i32"] },
+]
+notes = "Nothing for an uncontrolled player, a disabled check or sections that cover the player; else outside the box (or lost by the sections) the first time: the way out; every later frame: the physics mode 7."
+
+# C16. A frame of the check: the sections say 0, Kazooie in another party mode.
+[[function]]
+original = "func_800989E4"
+rust = "check_world_bounds"
+allow = ["func_800EFED0"]
+inputs = [
+  { name = "player", type = "BoundsPlayer*" },
+]
+stubs = [
+  { callee = "func_8008DAA8", args = ["ptr"], returns = "i32", value = "random_bool" },
+  { callee = "func_800BF6B8", returns = "i32", value = 0 },
+  { callee = "func_8009C128", args = ["ptr", { out = "f32[3]", range = [-1200.0, 1200.0], special = [0.0, 100.0, -100.0, 1000.0, -1000.0] }] },
+  { callee = "func_800D3948", returns = "i32", value = "random_bool" },
+  { callee = "func_800D395C", returns = "i32", value = "random_bool" },
+  { callee = "_gcfrontend_entrypoint_12" },
+  { callee = "func_800A3274", args = ["ptr"], returns = "i32", value = 11 },
+  { callee = "func_800F8B88", returns = "i32", value = 1 },
+  { callee = "func_800F7B9C", args = ["i32", "i32"] },
+  { callee = "func_800A05DC", args = ["ptr"] },
+  { callee = "baphysics_set_type", args = ["ptr", "i32"] },
+]
+notes = "Nothing for an uncontrolled player, a disabled check or sections that cover the player; else outside the box (or lost by the sections) the first time: the way out; every later frame: the physics mode 7."
+
+# C16. A frame of the check: the sections say 0, another transformation.
+[[function]]
+original = "func_800989E4"
+rust = "check_world_bounds"
+allow = ["func_800EFED0"]
+inputs = [
+  { name = "player", type = "BoundsPlayer*" },
+]
+stubs = [
+  { callee = "func_8008DAA8", args = ["ptr"], returns = "i32", value = "random_bool" },
+  { callee = "func_800BF6B8", returns = "i32", value = 0 },
+  { callee = "func_8009C128", args = ["ptr", { out = "f32[3]", range = [-1200.0, 1200.0], special = [0.0, 100.0, -100.0, 1000.0, -1000.0] }] },
+  { callee = "func_800D3948", returns = "i32", value = "random_bool" },
+  { callee = "func_800D395C", returns = "i32", value = "random_bool" },
+  { callee = "_gcfrontend_entrypoint_12" },
+  { callee = "func_800A3274", args = ["ptr"], returns = "i32", value = 5 },
+  { callee = "func_800F8B88", returns = "i32", value = 3 },
+  { callee = "func_800F7B9C", args = ["i32", "i32"] },
+  { callee = "func_800A05DC", args = ["ptr"] },
+  { callee = "baphysics_set_type", args = ["ptr", "i32"] },
+]
+notes = "Nothing for an uncontrolled player, a disabled check or sections that cover the player; else outside the box (or lost by the sections) the first time: the way out; every later frame: the physics mode 7."
+
+# C16. A frame of the check: the sections say 1, the clockwork Kazooie.
+[[function]]
+original = "func_800989E4"
+rust = "check_world_bounds"
+allow = ["func_800EFED0"]
+inputs = [
+  { name = "player", type = "BoundsPlayer*" },
+]
+stubs = [
+  { callee = "func_8008DAA8", args = ["ptr"], returns = "i32", value = "random_bool" },
+  { callee = "func_800BF6B8", returns = "i32", value = 1 },
+  { callee = "func_8009C128", args = ["ptr", { out = "f32[3]", range = [-1200.0, 1200.0], special = [0.0, 100.0, -100.0, 1000.0, -1000.0] }] },
+  { callee = "func_800D3948", returns = "i32", value = "random_bool" },
+  { callee = "func_800D395C", returns = "i32", value = "random_bool" },
+  { callee = "_gcfrontend_entrypoint_12" },
+  { callee = "func_800A3274", args = ["ptr"], returns = "i32", value = 17 },
+  { callee = "func_800F8B88", returns = "i32", value = 0 },
+  { callee = "func_800F7B9C", args = ["i32", "i32"] },
+  { callee = "func_800A05DC", args = ["ptr"] },
+  { callee = "baphysics_set_type", args = ["ptr", "i32"] },
+]
+notes = "Nothing for an uncontrolled player, a disabled check or sections that cover the player; else outside the box (or lost by the sections) the first time: the way out; every later frame: the physics mode 7."
+
+# C16. A frame of the check: the sections say 1, Kazooie in party mode 3.
+[[function]]
+original = "func_800989E4"
+rust = "check_world_bounds"
+allow = ["func_800EFED0"]
+inputs = [
+  { name = "player", type = "BoundsPlayer*" },
+]
+stubs = [
+  { callee = "func_8008DAA8", args = ["ptr"], returns = "i32", value = "random_bool" },
+  { callee = "func_800BF6B8", returns = "i32", value = 1 },
+  { callee = "func_8009C128", args = ["ptr", { out = "f32[3]", range = [-1200.0, 1200.0], special = [0.0, 100.0, -100.0, 1000.0, -1000.0] }] },
+  { callee = "func_800D3948", returns = "i32", value = "random_bool" },
+  { callee = "func_800D395C", returns = "i32", value = "random_bool" },
+  { callee = "_gcfrontend_entrypoint_12" },
+  { callee = "func_800A3274", args = ["ptr"], returns = "i32", value = 11 },
+  { callee = "func_800F8B88", returns = "i32", value = 3 },
+  { callee = "func_800F7B9C", args = ["i32", "i32"] },
+  { callee = "func_800A05DC", args = ["ptr"] },
+  { callee = "baphysics_set_type", args = ["ptr", "i32"] },
+]
+notes = "Nothing for an uncontrolled player, a disabled check or sections that cover the player; else outside the box (or lost by the sections) the first time: the way out; every later frame: the physics mode 7."
+
+# C16. A frame of the check: the sections say 1, Kazooie in another party mode.
+[[function]]
+original = "func_800989E4"
+rust = "check_world_bounds"
+allow = ["func_800EFED0"]
+inputs = [
+  { name = "player", type = "BoundsPlayer*" },
+]
+stubs = [
+  { callee = "func_8008DAA8", args = ["ptr"], returns = "i32", value = "random_bool" },
+  { callee = "func_800BF6B8", returns = "i32", value = 1 },
+  { callee = "func_8009C128", args = ["ptr", { out = "f32[3]", range = [-1200.0, 1200.0], special = [0.0, 100.0, -100.0, 1000.0, -1000.0] }] },
+  { callee = "func_800D3948", returns = "i32", value = "random_bool" },
+  { callee = "func_800D395C", returns = "i32", value = "random_bool" },
+  { callee = "_gcfrontend_entrypoint_12" },
+  { callee = "func_800A3274", args = ["ptr"], returns = "i32", value = 11 },
+  { callee = "func_800F8B88", returns = "i32", value = 1 },
+  { callee = "func_800F7B9C", args = ["i32", "i32"] },
+  { callee = "func_800A05DC", args = ["ptr"] },
+  { callee = "baphysics_set_type", args = ["ptr", "i32"] },
+]
+notes = "Nothing for an uncontrolled player, a disabled check or sections that cover the player; else outside the box (or lost by the sections) the first time: the way out; every later frame: the physics mode 7."
+
+# C16. A frame of the check: the sections say 1, another transformation.
+[[function]]
+original = "func_800989E4"
+rust = "check_world_bounds"
+allow = ["func_800EFED0"]
+inputs = [
+  { name = "player", type = "BoundsPlayer*" },
+]
+stubs = [
+  { callee = "func_8008DAA8", args = ["ptr"], returns = "i32", value = "random_bool" },
+  { callee = "func_800BF6B8", returns = "i32", value = 1 },
+  { callee = "func_8009C128", args = ["ptr", { out = "f32[3]", range = [-1200.0, 1200.0], special = [0.0, 100.0, -100.0, 1000.0, -1000.0] }] },
+  { callee = "func_800D3948", returns = "i32", value = "random_bool" },
+  { callee = "func_800D395C", returns = "i32", value = "random_bool" },
+  { callee = "_gcfrontend_entrypoint_12" },
+  { callee = "func_800A3274", args = ["ptr"], returns = "i32", value = 5 },
+  { callee = "func_800F8B88", returns = "i32", value = 3 },
+  { callee = "func_800F7B9C", args = ["i32", "i32"] },
+  { callee = "func_800A05DC", args = ["ptr"] },
+  { callee = "baphysics_set_type", args = ["ptr", "i32"] },
+]
+notes = "Nothing for an uncontrolled player, a disabled check or sections that cover the player; else outside the box (or lost by the sections) the first time: the way out; every later frame: the physics mode 7."
+
+# C16. A frame of the check: the sections say 2, the clockwork Kazooie.
+[[function]]
+original = "func_800989E4"
+rust = "check_world_bounds"
+allow = ["func_800EFED0"]
+inputs = [
+  { name = "player", type = "BoundsPlayer*" },
+]
+stubs = [
+  { callee = "func_8008DAA8", args = ["ptr"], returns = "i32", value = "random_bool" },
+  { callee = "func_800BF6B8", returns = "i32", value = 2 },
+  { callee = "func_8009C128", args = ["ptr", { out = "f32[3]", range = [-1200.0, 1200.0], special = [0.0, 100.0, -100.0, 1000.0, -1000.0] }] },
+  { callee = "func_800D3948", returns = "i32", value = "random_bool" },
+  { callee = "func_800D395C", returns = "i32", value = "random_bool" },
+  { callee = "_gcfrontend_entrypoint_12" },
+  { callee = "func_800A3274", args = ["ptr"], returns = "i32", value = 17 },
+  { callee = "func_800F8B88", returns = "i32", value = 0 },
+  { callee = "func_800F7B9C", args = ["i32", "i32"] },
+  { callee = "func_800A05DC", args = ["ptr"] },
+  { callee = "baphysics_set_type", args = ["ptr", "i32"] },
+]
+notes = "Nothing for an uncontrolled player, a disabled check or sections that cover the player; else outside the box (or lost by the sections) the first time: the way out; every later frame: the physics mode 7."
+
+# C16. A frame of the check: the sections say 2, Kazooie in party mode 3.
+[[function]]
+original = "func_800989E4"
+rust = "check_world_bounds"
+allow = ["func_800EFED0"]
+inputs = [
+  { name = "player", type = "BoundsPlayer*" },
+]
+stubs = [
+  { callee = "func_8008DAA8", args = ["ptr"], returns = "i32", value = "random_bool" },
+  { callee = "func_800BF6B8", returns = "i32", value = 2 },
+  { callee = "func_8009C128", args = ["ptr", { out = "f32[3]", range = [-1200.0, 1200.0], special = [0.0, 100.0, -100.0, 1000.0, -1000.0] }] },
+  { callee = "func_800D3948", returns = "i32", value = "random_bool" },
+  { callee = "func_800D395C", returns = "i32", value = "random_bool" },
+  { callee = "_gcfrontend_entrypoint_12" },
+  { callee = "func_800A3274", args = ["ptr"], returns = "i32", value = 11 },
+  { callee = "func_800F8B88", returns = "i32", value = 3 },
+  { callee = "func_800F7B9C", args = ["i32", "i32"] },
+  { callee = "func_800A05DC", args = ["ptr"] },
+  { callee = "baphysics_set_type", args = ["ptr", "i32"] },
+]
+notes = "Nothing for an uncontrolled player, a disabled check or sections that cover the player; else outside the box (or lost by the sections) the first time: the way out; every later frame: the physics mode 7."
+
+# C16. A frame of the check: the sections say 2, Kazooie in another party mode.
+[[function]]
+original = "func_800989E4"
+rust = "check_world_bounds"
+allow = ["func_800EFED0"]
+inputs = [
+  { name = "player", type = "BoundsPlayer*" },
+]
+stubs = [
+  { callee = "func_8008DAA8", args = ["ptr"], returns = "i32", value = "random_bool" },
+  { callee = "func_800BF6B8", returns = "i32", value = 2 },
+  { callee = "func_8009C128", args = ["ptr", { out = "f32[3]", range = [-1200.0, 1200.0], special = [0.0, 100.0, -100.0, 1000.0, -1000.0] }] },
+  { callee = "func_800D3948", returns = "i32", value = "random_bool" },
+  { callee = "func_800D395C", returns = "i32", value = "random_bool" },
+  { callee = "_gcfrontend_entrypoint_12" },
+  { callee = "func_800A3274", args = ["ptr"], returns = "i32", value = 11 },
+  { callee = "func_800F8B88", returns = "i32", value = 1 },
+  { callee = "func_800F7B9C", args = ["i32", "i32"] },
+  { callee = "func_800A05DC", args = ["ptr"] },
+  { callee = "baphysics_set_type", args = ["ptr", "i32"] },
+]
+notes = "Nothing for an uncontrolled player, a disabled check or sections that cover the player; else outside the box (or lost by the sections) the first time: the way out; every later frame: the physics mode 7."
+
+# C16. A frame of the check: the sections say 2, another transformation.
+[[function]]
+original = "func_800989E4"
+rust = "check_world_bounds"
+allow = ["func_800EFED0"]
+inputs = [
+  { name = "player", type = "BoundsPlayer*" },
+]
+stubs = [
+  { callee = "func_8008DAA8", args = ["ptr"], returns = "i32", value = "random_bool" },
+  { callee = "func_800BF6B8", returns = "i32", value = 2 },
+  { callee = "func_8009C128", args = ["ptr", { out = "f32[3]", range = [-1200.0, 1200.0], special = [0.0, 100.0, -100.0, 1000.0, -1000.0] }] },
+  { callee = "func_800D3948", returns = "i32", value = "random_bool" },
+  { callee = "func_800D395C", returns = "i32", value = "random_bool" },
+  { callee = "_gcfrontend_entrypoint_12" },
+  { callee = "func_800A3274", args = ["ptr"], returns = "i32", value = 5 },
+  { callee = "func_800F8B88", returns = "i32", value = 3 },
+  { callee = "func_800F7B9C", args = ["i32", "i32"] },
+  { callee = "func_800A05DC", args = ["ptr"] },
+  { callee = "baphysics_set_type", args = ["ptr", "i32"] },
+]
+notes = "Nothing for an uncontrolled player, a disabled check or sections that cover the player; else outside the box (or lost by the sections) the first time: the way out; every later frame: the physics mode 7."
+
+# C17. Switches the check on or off.
+[[function]]
+original = "func_80098B4C"
+rust = "WorldBoundsCheck::set_enabled"
+inputs = [
+  { name = "player", type = "BoundsPlayer*" },
+  { name = "enabled", type = "i32", range = [0.0, 2.0], special = [0, 1, 2, -1, 256, -2147483648] },
+]
+notes = "The disabled byte becomes the negation of the argument, 0 or 1."
+
+# C17. The low and the high corner.
+[[function]]
+original = "func_80098B5C"
+rust = "WorldBoundsCheck::corners"
+allow = ["func_800EE7F8"]
+inputs = [
+  { name = "player", type = "BoundsPlayer*" },
+  { name = "low", type = "f32[3]", range = [-1000.0, 1000.0] },
+  { name = "high", type = "f32[3]", range = [-1000.0, 1000.0] },
+]
+notes = "The block's low corner (+0xC) is copied to the first array, its high corner (+0) to the second."
+

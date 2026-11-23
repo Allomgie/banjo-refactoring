@@ -1,0 +1,155 @@
+# Harness specification for the floor probes of bt_game_core::world::spatial
+# (plan g1/spatial_map.md, rows C1 and C2; docs/VERIFICATION.md section 4), step
+# rest_spatial_map.
+#
+# core2/1E97EF0.c (decomp dd255b2): func_800BE600 (probe_ground_height), func_800BEA64
+# (ground_height_below_ignoring_water) and func_800BED50 (ground_height_below).
+# The probes cast through func_800BEF00, which runs for real with the layer query
+# func_800AB0BC and its helpers, and draw their random numbers from func_800DC178.
+# The map is fixed: the opaque layer holds one triangle (a collision list of one
+# cell and one triangle, a vertex list of three vertices: a big triangle over the
+# origin whose heights are drawn from -32768 to 300), the translucent layer's
+# collision and the sections' byte are 0, so no sections' stub is reached. The seed
+# D_8012C7F0 is state: the probe draws four numbers per cast (also when the cast
+# hits), so the seed after the call counts the casts. The plane's height below the
+# position decides which cast hits: the first (from 200 above to 2000 below), or a
+# later one (3000, 5000, ... below, to the cast 17: the vertices are halfwords, so
+# the casts to 51000 below only ever miss, which the seed shows).
+#
+# The ends of the casts lie in the triangle's projection (position within 150, the
+# special positions outside it), so a miss comes from the height, the triangle's
+# flags (the skip mask) or the layer's collision byte.
+
+module = "bt_game_core::world::spatial::map_query"
+tu = "core2/1E97EF0.c"
+verification = "snapshot"
+callees = "function"
+cases = 3000
+
+[[layout]]
+name = "FloorList"
+size = 0x28
+fields = [
+  { offset = 0x00, type = "i16[3]", name = "lowest", range = [0.0, 0.0] },
+  { offset = 0x06, type = "i16[3]", name = "highest", range = [0.0, 0.0] },
+  { offset = 0x0C, type = "u16", name = "stride_y", range = [0.0, 0.0] },
+  { offset = 0x0E, type = "u16", name = "stride_z", range = [0.0, 0.0] },
+  { offset = 0x10, type = "u16", name = "cell_count", range = [1.0, 1.0] },
+  { offset = 0x12, type = "i16", name = "cell_edge", range = [0.0, 0.0] },
+  { offset = 0x14, type = "u16", name = "triangle_count", range = [1.0, 1.0] },
+  { offset = 0x18, type = "u16", name = "cell0_first", range = [0.0, 0.0] },
+  { offset = 0x1a, type = "u16", name = "cell0_count", range = [1.0, 1.0] },
+  { offset = 0x1c, type = "u16", name = "tri_vertex0", range = [0.0, 0.0] },
+  { offset = 0x1e, type = "u16", name = "tri_vertex1", range = [1.0, 1.0] },
+  { offset = 0x20, type = "u16", name = "tri_vertex2", range = [2.0, 2.0] },
+  { offset = 0x22, type = "i16", name = "tri_tag", range = [0.0, 0.0] },
+  { offset = 0x24, type = "u32", name = "tri_flags", range = [65536.0, 65536.0], special = [0x10000, 0x10100, 0x30020, 0x11F00, 0x10020, 0x20000, 0x10800, 0x0, 0x11000] },
+]
+
+[[layout]]
+name = "Handle"
+size = 0x10
+fields = []
+
+[[layout]]
+name = "FloorVertices"
+size = 0x48
+fields = [
+  { offset = 0x14, type = "u16", name = "extent", range = [65000.0, 65000.0] },
+  { offset = 0x16, type = "u16", name = "count_word", range = [6.0, 6.0] },
+  { offset = 0x18, type = "i16", name = "x0", range = [-400.0, -400.0] },
+  { offset = 0x1a, type = "i16", name = "y0", range = [-32768.0, 300.0], special = [300, 200, 199, 150, 0, -2000, -2001, -3000, -3001, -32768] },
+  { offset = 0x1c, type = "i16", name = "z0", range = [-400.0, -400.0] },
+  { offset = 0x28, type = "i16", name = "x1", range = [400.0, 400.0] },
+  { offset = 0x2a, type = "i16", name = "y1", range = [-32768.0, 300.0], special = [300, 200, 199, 150, 0, -2000, -2001, -3000, -3001, -32768] },
+  { offset = 0x2c, type = "i16", name = "z1", range = [-400.0, -400.0] },
+  { offset = 0x38, type = "i16", name = "x2", range = [0.0, 0.0] },
+  { offset = 0x3a, type = "i16", name = "y2", range = [-32768.0, 300.0], special = [300, 200, 199, 150, 0, -2000, -2001, -3000, -3001, -32768] },
+  { offset = 0x3c, type = "i16", name = "z2", range = [1200.0, 1200.0] },
+]
+
+[[layout]]
+name = "MapBlock"
+size = 0x1B4
+fields = [
+  { offset = 0x00, type = "ptr", name = "collision0", points_to = "FloorList" },
+  { offset = 0x0c, type = "ptr", name = "model0", points_to = "Handle", nullable = true },
+  { offset = 0x10, type = "ptr", name = "vertices0a", points_to = "FloorVertices" },
+  { offset = 0x14, type = "ptr", name = "vertices0b", points_to = "FloorVertices" },
+  { offset = 0x29, type = "u8", name = "vertex_set0", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x2a, type = "u8", name = "collision_enabled0", range = [0.0, 1.0], special = [0, 1, 2, 255] },
+  { offset = 0x2c, type = "ptr", name = "collision1", points_to = "FloorList" },
+  { offset = 0x38, type = "ptr", name = "model1", points_to = "Handle", nullable = true },
+  { offset = 0x3c, type = "ptr", name = "vertices1a", points_to = "FloorVertices" },
+  { offset = 0x40, type = "ptr", name = "vertices1b", points_to = "FloorVertices" },
+  { offset = 0x55, type = "u8", name = "vertex_set1", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x56, type = "u8", name = "collision_enabled1", range = [0.0, 0.0] },
+  { offset = 0x77, type = "u8", name = "sections", range = [0.0, 0.0] },
+  { offset = 0x180, type = "i32[3]", name = "opaque_low", range = [-300.0, 300.0], special = [0, 1, -1, 99, 100, -100, -101, -2147483648, 2147483647] },
+  { offset = 0x18C, type = "i32[3]", name = "opaque_high", range = [-300.0, 300.0], special = [0, 1, -1, 99, 100, -100, -101, -2147483648, 2147483647] },
+  { offset = 0x1B0, type = "ptr", name = "hit_model", points_to = "Handle", nullable = true },
+]
+
+[[layout]]
+name = "LastHit"
+size = 0x54
+fields = [
+  { offset = 0x00, type = "f32[9]", name = "vertices", range = [-1000.0, 1000.0], special = [0.0, 1.0] },
+  { offset = 0x24, type = "f32[12]", name = "colours", range = [0.0, 255.0], special = [0.0, 255.0] },
+]
+
+[[state]]
+name = "map"
+global = "D_801285B0"
+layout = "MapBlock"
+
+[[state]]
+name = "last_hit"
+global = "D_80127938"
+layout = "LastHit"
+
+[[state]]
+name = "seed"
+global = "D_8012C7F0"
+type = "u32"
+special = [0, 1, 0xFFFFFFFF, 0x80000000, 0x8975B720, 0x25D60FE5]
+
+# ---- functions ----
+
+# C1. The ground height below a position.
+[[function]]
+original = "func_800BE600"
+rust = "probe_ground_height"
+returns = "f32"
+allow = ["func_800BEF00", "func_800AB0BC", "func_800AAFEC", "func_800AA7FC", "func_800AA3B4", "func_800EFB24", "func_800EE97C", "func_800EEAA4", "func_800EFA4C", "func_800EE7F8", "func_800EF2A0", "func_800EE88C", "mlAbsF", "sqrtf", "func_800DC178", "func_800DC0C0", "func_800DC090"]
+b10 = "the ends of the query and the products with the triangles' normals near the smallest normal float are subnormal or flushed (B-10, docs/DEVIATIONS.md section 5): the console flushes them to zero, the host keeps them, as in the layer queries' own specifications (spatial_collision_list_queries.toml, _sweep.toml). The callers pass world coordinates."
+inputs = [
+  { name = "position", type = "f32[3]", range = [-150.0, 150.0], special = [0.0, -0.0, 1.0, -1.0, 399.0, 401.0, 500.0, -500.0] },
+  { name = "skip", type = "u32", range = [0.0, 0.0], special = [0, 0x20020, 0x1F00, 0x20000, 0x20, 0x10000, 0x800] },
+]
+notes = "The height of the plane at the position decides the cast that hits; the result is the y of the end the hit moved, 0.0 for no hit; the seed counts the draws."
+
+# C2. The probe that skips water (the result is the callee's float: [D]).
+[[function]]
+original = "func_800BEA64"
+rust = "ground_height_below_ignoring_water"
+returns = "f32"
+allow = ["func_800BE600", "func_800BEF00", "func_800AB0BC", "func_800AAFEC", "func_800AA7FC", "func_800AA3B4", "func_800EFB24", "func_800EE97C", "func_800EEAA4", "func_800EFA4C", "func_800EE7F8", "func_800EF2A0", "func_800EE88C", "mlAbsF", "sqrtf", "func_800DC178", "func_800DC0C0", "func_800DC090"]
+b10 = "the ends of the query and the products with the triangles' normals near the smallest normal float are subnormal or flushed (B-10, docs/DEVIATIONS.md section 5): the console flushes them to zero, the host keeps them, as in the layer queries' own specifications (spatial_collision_list_queries.toml, _sweep.toml). The callers pass world coordinates."
+inputs = [
+  { name = "position", type = "f32[3]", range = [-150.0, 150.0], special = [0.0, -0.0, 1.0, -1.0, 399.0, 401.0, 500.0, -500.0] },
+]
+notes = "The height of the plane at the position decides the cast that hits; the result is the y of the end the hit moved, 0.0 for no hit; the seed counts the draws."
+
+# C2. The probe that skips all five materials (the result is the callee's float: [D]).
+[[function]]
+original = "func_800BED50"
+rust = "ground_height_below"
+returns = "f32"
+allow = ["func_800BE600", "func_800BEF00", "func_800AB0BC", "func_800AAFEC", "func_800AA7FC", "func_800AA3B4", "func_800EFB24", "func_800EE97C", "func_800EEAA4", "func_800EFA4C", "func_800EE7F8", "func_800EF2A0", "func_800EE88C", "mlAbsF", "sqrtf", "func_800DC178", "func_800DC0C0", "func_800DC090"]
+b10 = "the ends of the query and the products with the triangles' normals near the smallest normal float are subnormal or flushed (B-10, docs/DEVIATIONS.md section 5): the console flushes them to zero, the host keeps them, as in the layer queries' own specifications (spatial_collision_list_queries.toml, _sweep.toml). The callers pass world coordinates."
+inputs = [
+  { name = "position", type = "f32[3]", range = [-150.0, 150.0], special = [0.0, -0.0, 1.0, -1.0, 399.0, 401.0, 500.0, -500.0] },
+]
+notes = "The height of the plane at the position decides the cast that hits; the result is the y of the end the hit moved, 0.0 for no hit; the seed counts the draws."
+

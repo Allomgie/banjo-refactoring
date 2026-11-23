@@ -58,4 +58,9 @@ pub trait PartyWorld {
     /// `slot_of_transformation`). `g2/physics.md` F16, step `rest_physics`,
     /// D-4b-5; owner: 4c group 1.
     fn slot_of_transformation(&mut self, transformation: i32) -> PlayerSlot;
+
+    /// Whether the player is the one the controller drives (`func_8008DAA8`;
+    /// 4c's `is_controlled`: the main player, and in level 0x1B every
+    /// player). Added by `g1/spatial_map.md` F17, D-4b-5; owner: 4c group 1.
+    fn is_controlled(&mut self, player: PlayerSlot) -> bool;
 }

@@ -1,0 +1,397 @@
+# Harness specification for the path test of bt_game_core::world::spatial (plan
+# g1/spatial_map.md, row C5; docs/VERIFICATION.md section 4), step rest_spatial_map.
+#
+# core2/1E97EF0.c (decomp dd255b2): func_800BEE40 (map_path_is_clear) on a flat map. The
+# opaque layer is a horizontal quad (four vertices at height 0, one cell, two
+# triangles; the layer's query func_800AD894 runs for real), the sections' byte is 0, so
+# no stub is reached. The layer blocks the path only when a triangle's edge equals the
+# segment reversed (the end is the first corner, the start the second) and the triangle
+# is not passed over (its normal's y is above the limit, or the normal's product with
+# the direction is not positive): each entry of the function names one of the six
+# directed edges (and the same edge the other way round), so a blocked path is
+# frequent; the limit 1.0 passes over a flat triangle and 0.0 does not, which shows
+# the limit reaching the layer's test.
+
+module = "bt_game_core::world::spatial::map_query"
+tu = "core2/1E97EF0.c"
+verification = "snapshot"
+callees = "function"
+cases = 400
+
+[[layout]]
+name = "CollisionOpaque"
+size = 0x34
+fields = [
+  { offset = 0x00, type = "i16[3]", name = "lowest", range = [0.0, 0.0] },
+  { offset = 0x06, type = "i16[3]", name = "highest", range = [0.0, 0.0] },
+  { offset = 0x0C, type = "u16", name = "stride_y", range = [0.0, 0.0] },
+  { offset = 0x0E, type = "u16", name = "stride_z", range = [0.0, 0.0] },
+  { offset = 0x10, type = "u16", name = "cell_count", range = [1.0, 1.0] },
+  { offset = 0x12, type = "i16", name = "cell_edge", range = [0.0, 0.0] },
+  { offset = 0x14, type = "u16", name = "triangle_count", range = [2.0, 2.0] },
+  { offset = 0x18, type = "u16", name = "cell0_first", range = [0.0, 0.0] },
+  { offset = 0x1a, type = "u16", name = "cell0_count", range = [2.0, 2.0] },
+  { offset = 0x1c, type = "u16", name = "tri0_vertex0", range = [0.0, 0.0] },
+  { offset = 0x1e, type = "u16", name = "tri0_vertex1", range = [2.0, 2.0] },
+  { offset = 0x20, type = "u16", name = "tri0_vertex2", range = [1.0, 1.0] },
+  { offset = 0x22, type = "i16", name = "tri0_tag", range = [0.0, 0.0] },
+  { offset = 0x24, type = "u32", name = "tri0_flags", range = [65536.0, 65536.0], special = [0x10000, 0x11F00, 0x30020, 0x10100, 0x30000, 0x10020, 0x0, 0x1F00, 0x20000] },
+  { offset = 0x28, type = "u16", name = "tri1_vertex0", range = [0.0, 0.0] },
+  { offset = 0x2a, type = "u16", name = "tri1_vertex1", range = [3.0, 3.0] },
+  { offset = 0x2c, type = "u16", name = "tri1_vertex2", range = [2.0, 2.0] },
+  { offset = 0x2e, type = "i16", name = "tri1_tag", range = [0.0, 0.0] },
+  { offset = 0x30, type = "u32", name = "tri1_flags", range = [65536.0, 65536.0], special = [0x10000, 0x11F00, 0x30020, 0x10100, 0x30000, 0x10020, 0x0, 0x1F00, 0x20000] },
+]
+
+[[layout]]
+name = "CollisionTranslucent"
+size = 0x34
+fields = [
+  { offset = 0x00, type = "i16[3]", name = "lowest", range = [0.0, 0.0] },
+  { offset = 0x06, type = "i16[3]", name = "highest", range = [0.0, 0.0] },
+  { offset = 0x0C, type = "u16", name = "stride_y", range = [0.0, 0.0] },
+  { offset = 0x0E, type = "u16", name = "stride_z", range = [0.0, 0.0] },
+  { offset = 0x10, type = "u16", name = "cell_count", range = [1.0, 1.0] },
+  { offset = 0x12, type = "i16", name = "cell_edge", range = [0.0, 0.0] },
+  { offset = 0x14, type = "u16", name = "triangle_count", range = [2.0, 2.0] },
+  { offset = 0x18, type = "u16", name = "cell0_first", range = [0.0, 0.0] },
+  { offset = 0x1a, type = "u16", name = "cell0_count", range = [2.0, 2.0] },
+  { offset = 0x1c, type = "u16", name = "tri0_vertex0", range = [0.0, 0.0] },
+  { offset = 0x1e, type = "u16", name = "tri0_vertex1", range = [2.0, 2.0] },
+  { offset = 0x20, type = "u16", name = "tri0_vertex2", range = [1.0, 1.0] },
+  { offset = 0x22, type = "i16", name = "tri0_tag", range = [1.0, 1.0] },
+  { offset = 0x24, type = "u32", name = "tri0_flags", range = [65536.0, 65536.0], special = [0x10000, 0x11F00, 0x30020, 0x10100, 0x30000, 0x10020, 0x0, 0x1F00, 0x20000] },
+  { offset = 0x28, type = "u16", name = "tri1_vertex0", range = [0.0, 0.0] },
+  { offset = 0x2a, type = "u16", name = "tri1_vertex1", range = [3.0, 3.0] },
+  { offset = 0x2c, type = "u16", name = "tri1_vertex2", range = [2.0, 2.0] },
+  { offset = 0x2e, type = "i16", name = "tri1_tag", range = [1.0, 1.0] },
+  { offset = 0x30, type = "u32", name = "tri1_flags", range = [65536.0, 65536.0], special = [0x10000, 0x11F00, 0x30020, 0x10100, 0x30000, 0x10020, 0x0, 0x1F00, 0x20000] },
+]
+
+[[layout]]
+name = "Vertices"
+size = 0x58
+fields = [
+  { offset = 0x14, type = "u16", name = "extent", range = [2000.0, 2000.0] },
+  { offset = 0x16, type = "u16", name = "count_word", range = [8.0, 8.0] },
+  { offset = 0x18, type = "i16", name = "x0", range = [-300.0, -300.0] },
+  { offset = 0x1a, type = "i16", name = "y0", range = [0.0, 0.0] },
+  { offset = 0x1c, type = "i16", name = "z0", range = [-300.0, -300.0] },
+  { offset = 0x28, type = "i16", name = "x1", range = [300.0, 300.0] },
+  { offset = 0x2a, type = "i16", name = "y1", range = [0.0, 0.0] },
+  { offset = 0x2c, type = "i16", name = "z1", range = [-300.0, -300.0] },
+  { offset = 0x38, type = "i16", name = "x2", range = [300.0, 300.0] },
+  { offset = 0x3a, type = "i16", name = "y2", range = [0.0, 0.0] },
+  { offset = 0x3c, type = "i16", name = "z2", range = [300.0, 300.0] },
+  { offset = 0x48, type = "i16", name = "x3", range = [-300.0, -300.0] },
+  { offset = 0x4a, type = "i16", name = "y3", range = [0.0, 0.0] },
+  { offset = 0x4c, type = "i16", name = "z3", range = [300.0, 300.0] },
+]
+
+[[layout]]
+name = "Point"
+size = 12
+fields = [
+  { offset = 0, type = "f32[3]", name = "v", range = [-200.0, 200.0], special = [0.0, -0.0, 1.0, -1.0, 50.0, -50.0, 100.0, -100.0] },
+]
+
+[[layout]]
+name = "NearPoint"
+size = 12
+fields = [
+  { offset = 0, type = "f32", name = "x", range = [-250.0, 250.0], special = [0.0, 100.0, -100.0] },
+  { offset = 4, type = "f32", name = "y", range = [-130.0, 130.0], special = [0.0, 1.0, -1.0, 50.0, -50.0, 100.0, -100.0] },
+  { offset = 8, type = "f32", name = "z", range = [-250.0, 250.0], special = [0.0, 100.0, -100.0] },
+]
+
+[[layout]]
+name = "FloorFrom"
+size = 12
+fields = [
+  { offset = 0, type = "f32", name = "x", range = [-250.0, 0.0], special = [0.0, -1.0, -100.0] },
+  { offset = 4, type = "f32", name = "y", range = [-150.0, 0.0], special = [0.0, -1.0, -100.0] },
+  { offset = 8, type = "f32", name = "z", range = [-250.0, 0.0], special = [0.0, -1.0, -100.0] },
+]
+
+[[layout]]
+name = "FloorTo"
+size = 12
+fields = [
+  { offset = 0, type = "f32", name = "x", range = [0.0, 250.0], special = [0.0, 1.0, 100.0] },
+  { offset = 4, type = "f32", name = "y", range = [0.0, 150.0], special = [0.0, 1.0, 100.0] },
+  { offset = 8, type = "f32", name = "z", range = [0.0, 250.0], special = [0.0, 1.0, 100.0] },
+]
+
+[[layout]]
+name = "Direction"
+size = 12
+fields = [
+  { offset = 0, type = "f32[3]", name = "v", range = [-200.0, 200.0], special = [0.0, 1.0, -1.0, 100.0] },
+]
+
+[[layout]]
+name = "Normal"
+size = 12
+fields = [
+  { offset = 0, type = "f32[3]", name = "v", range = [-1.0, 1.0], special = [0.0, 1.0, -1.0] },
+]
+
+[[layout]]
+name = "Handle"
+size = 0x10
+fields = []
+
+[[layout]]
+name = "Corner0"
+size = 12
+fields = [
+  { offset = 0, type = "f32", name = "x", range = [-300.0, -300.0] },
+  { offset = 4, type = "f32", name = "y", range = [0.0, 0.0] },
+  { offset = 8, type = "f32", name = "z", range = [-300.0, -300.0] },
+]
+
+[[layout]]
+name = "Corner1"
+size = 12
+fields = [
+  { offset = 0, type = "f32", name = "x", range = [300.0, 300.0] },
+  { offset = 4, type = "f32", name = "y", range = [0.0, 0.0] },
+  { offset = 8, type = "f32", name = "z", range = [-300.0, -300.0] },
+]
+
+[[layout]]
+name = "Corner2"
+size = 12
+fields = [
+  { offset = 0, type = "f32", name = "x", range = [300.0, 300.0] },
+  { offset = 4, type = "f32", name = "y", range = [0.0, 0.0] },
+  { offset = 8, type = "f32", name = "z", range = [300.0, 300.0] },
+]
+
+[[layout]]
+name = "Corner3"
+size = 12
+fields = [
+  { offset = 0, type = "f32", name = "x", range = [-300.0, -300.0] },
+  { offset = 4, type = "f32", name = "y", range = [0.0, 0.0] },
+  { offset = 8, type = "f32", name = "z", range = [300.0, 300.0] },
+]
+
+[[layout]]
+name = "Aim"
+size = 12
+fields = [
+  { offset = 0, type = "f32[3]", name = "v", range = [-1.0, 1.0], special = [0.0, 1.0, -1.0] },
+]
+
+[[layout]]
+name = "MapBlock"
+size = 0x1B4
+fields = [
+  { offset = 0x00, type = "ptr", name = "collision0", points_to = "CollisionOpaque" },
+  { offset = 0x0c, type = "ptr", name = "model0", points_to = "Handle", nullable = true },
+  { offset = 0x10, type = "ptr", name = "vertices0a", points_to = "Vertices" },
+  { offset = 0x14, type = "ptr", name = "vertices0b", points_to = "Vertices" },
+  { offset = 0x29, type = "u8", name = "vertex_set0", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x2a, type = "u8", name = "collision_enabled0", range = [1.0, 1.0], special = [0, 1, 2, 255] },
+  { offset = 0x2c, type = "ptr", name = "collision1", points_to = "CollisionTranslucent" },
+  { offset = 0x38, type = "ptr", name = "model1", points_to = "Handle", nullable = true },
+  { offset = 0x3c, type = "ptr", name = "vertices1a", points_to = "Vertices" },
+  { offset = 0x40, type = "ptr", name = "vertices1b", points_to = "Vertices" },
+  { offset = 0x55, type = "u8", name = "vertex_set1", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x56, type = "u8", name = "collision_enabled1", range = [0.0, 1.0], special = [0, 1, 2, 255] },
+  { offset = 0x77, type = "u8", name = "sections", range = [0.0, 0.0] },
+  { offset = 0x180, type = "i32[3]", name = "opaque_low", range = [-300.0, 300.0], special = [0, 1, -1, 99, 100, -100, -101, -2147483648, 2147483647] },
+  { offset = 0x18C, type = "i32[3]", name = "opaque_high", range = [-300.0, 300.0], special = [0, 1, -1, 99, 100, -100, -101, -2147483648, 2147483647] },
+  { offset = 0x1B0, type = "ptr", name = "hit_model", points_to = "Handle", nullable = true },
+]
+
+# ---- state ----
+
+[[state]]
+name = "map"
+global = "D_801285B0"
+layout = "MapBlock"
+
+# ---- functions ----
+
+# C5. The path from corner 2 to corner 0 (the edge reversed).
+[[function]]
+original = "func_800BEE40"
+rust = "map_path_is_clear"
+returns = "i32"
+allow = ["func_800AD894", "func_800AA7FC", "func_800B2190", "func_800EE8CC", "func_800EFB58", "func_800EE9EC", "func_800EF2A0", "func_800EED58", "func_800EEAA4", "func_800EFD24", "mlAbsF", "sqrtf"]
+b10 = "the ends of the query and the products with the triangles' normals near the smallest normal float are subnormal or flushed (B-10, docs/DEVIATIONS.md section 5): the console flushes them to zero, the host keeps them, as in the layer queries' own specifications (spatial_collision_list_queries.toml, _sweep.toml). The callers pass world coordinates."
+inputs = [
+  { name = "from", type = "Corner2*" },
+  { name = "to", type = "Corner0*" },
+  { name = "direction", type = "Aim*" },
+  { name = "normal_y_limit", type = "f32", range = [0.0, 1.0], special = [0.0, 0.5, 1.0, 0.7071, 0.99] },
+]
+notes = "A segment along an edge of the quad."
+
+# C5. The path from corner 0 to corner 2 (the edge).
+[[function]]
+original = "func_800BEE40"
+rust = "map_path_is_clear"
+returns = "i32"
+allow = ["func_800AD894", "func_800AA7FC", "func_800B2190", "func_800EE8CC", "func_800EFB58", "func_800EE9EC", "func_800EF2A0", "func_800EED58", "func_800EEAA4", "func_800EFD24", "mlAbsF", "sqrtf"]
+b10 = "the ends of the query and the products with the triangles' normals near the smallest normal float are subnormal or flushed (B-10, docs/DEVIATIONS.md section 5): the console flushes them to zero, the host keeps them, as in the layer queries' own specifications (spatial_collision_list_queries.toml, _sweep.toml). The callers pass world coordinates."
+inputs = [
+  { name = "from", type = "Corner0*" },
+  { name = "to", type = "Corner2*" },
+  { name = "direction", type = "Aim*" },
+  { name = "normal_y_limit", type = "f32", range = [0.0, 1.0], special = [0.0, 0.5, 1.0, 0.7071, 0.99] },
+]
+notes = "A segment along an edge of the quad."
+
+# C5. The path from corner 1 to corner 2 (the edge reversed).
+[[function]]
+original = "func_800BEE40"
+rust = "map_path_is_clear"
+returns = "i32"
+allow = ["func_800AD894", "func_800AA7FC", "func_800B2190", "func_800EE8CC", "func_800EFB58", "func_800EE9EC", "func_800EF2A0", "func_800EED58", "func_800EEAA4", "func_800EFD24", "mlAbsF", "sqrtf"]
+b10 = "the ends of the query and the products with the triangles' normals near the smallest normal float are subnormal or flushed (B-10, docs/DEVIATIONS.md section 5): the console flushes them to zero, the host keeps them, as in the layer queries' own specifications (spatial_collision_list_queries.toml, _sweep.toml). The callers pass world coordinates."
+inputs = [
+  { name = "from", type = "Corner1*" },
+  { name = "to", type = "Corner2*" },
+  { name = "direction", type = "Aim*" },
+  { name = "normal_y_limit", type = "f32", range = [0.0, 1.0], special = [0.0, 0.5, 1.0, 0.7071, 0.99] },
+]
+notes = "A segment along an edge of the quad."
+
+# C5. The path from corner 2 to corner 1 (the edge).
+[[function]]
+original = "func_800BEE40"
+rust = "map_path_is_clear"
+returns = "i32"
+allow = ["func_800AD894", "func_800AA7FC", "func_800B2190", "func_800EE8CC", "func_800EFB58", "func_800EE9EC", "func_800EF2A0", "func_800EED58", "func_800EEAA4", "func_800EFD24", "mlAbsF", "sqrtf"]
+b10 = "the ends of the query and the products with the triangles' normals near the smallest normal float are subnormal or flushed (B-10, docs/DEVIATIONS.md section 5): the console flushes them to zero, the host keeps them, as in the layer queries' own specifications (spatial_collision_list_queries.toml, _sweep.toml). The callers pass world coordinates."
+inputs = [
+  { name = "from", type = "Corner2*" },
+  { name = "to", type = "Corner1*" },
+  { name = "direction", type = "Aim*" },
+  { name = "normal_y_limit", type = "f32", range = [0.0, 1.0], special = [0.0, 0.5, 1.0, 0.7071, 0.99] },
+]
+notes = "A segment along an edge of the quad."
+
+# C5. The path from corner 0 to corner 1 (the edge reversed).
+[[function]]
+original = "func_800BEE40"
+rust = "map_path_is_clear"
+returns = "i32"
+allow = ["func_800AD894", "func_800AA7FC", "func_800B2190", "func_800EE8CC", "func_800EFB58", "func_800EE9EC", "func_800EF2A0", "func_800EED58", "func_800EEAA4", "func_800EFD24", "mlAbsF", "sqrtf"]
+b10 = "the ends of the query and the products with the triangles' normals near the smallest normal float are subnormal or flushed (B-10, docs/DEVIATIONS.md section 5): the console flushes them to zero, the host keeps them, as in the layer queries' own specifications (spatial_collision_list_queries.toml, _sweep.toml). The callers pass world coordinates."
+inputs = [
+  { name = "from", type = "Corner0*" },
+  { name = "to", type = "Corner1*" },
+  { name = "direction", type = "Aim*" },
+  { name = "normal_y_limit", type = "f32", range = [0.0, 1.0], special = [0.0, 0.5, 1.0, 0.7071, 0.99] },
+]
+notes = "A segment along an edge of the quad."
+
+# C5. The path from corner 1 to corner 0 (the edge).
+[[function]]
+original = "func_800BEE40"
+rust = "map_path_is_clear"
+returns = "i32"
+allow = ["func_800AD894", "func_800AA7FC", "func_800B2190", "func_800EE8CC", "func_800EFB58", "func_800EE9EC", "func_800EF2A0", "func_800EED58", "func_800EEAA4", "func_800EFD24", "mlAbsF", "sqrtf"]
+b10 = "the ends of the query and the products with the triangles' normals near the smallest normal float are subnormal or flushed (B-10, docs/DEVIATIONS.md section 5): the console flushes them to zero, the host keeps them, as in the layer queries' own specifications (spatial_collision_list_queries.toml, _sweep.toml). The callers pass world coordinates."
+inputs = [
+  { name = "from", type = "Corner1*" },
+  { name = "to", type = "Corner0*" },
+  { name = "direction", type = "Aim*" },
+  { name = "normal_y_limit", type = "f32", range = [0.0, 1.0], special = [0.0, 0.5, 1.0, 0.7071, 0.99] },
+]
+notes = "A segment along an edge of the quad."
+
+# C5. The path from corner 3 to corner 0 (the edge reversed).
+[[function]]
+original = "func_800BEE40"
+rust = "map_path_is_clear"
+returns = "i32"
+allow = ["func_800AD894", "func_800AA7FC", "func_800B2190", "func_800EE8CC", "func_800EFB58", "func_800EE9EC", "func_800EF2A0", "func_800EED58", "func_800EEAA4", "func_800EFD24", "mlAbsF", "sqrtf"]
+b10 = "the ends of the query and the products with the triangles' normals near the smallest normal float are subnormal or flushed (B-10, docs/DEVIATIONS.md section 5): the console flushes them to zero, the host keeps them, as in the layer queries' own specifications (spatial_collision_list_queries.toml, _sweep.toml). The callers pass world coordinates."
+inputs = [
+  { name = "from", type = "Corner3*" },
+  { name = "to", type = "Corner0*" },
+  { name = "direction", type = "Aim*" },
+  { name = "normal_y_limit", type = "f32", range = [0.0, 1.0], special = [0.0, 0.5, 1.0, 0.7071, 0.99] },
+]
+notes = "A segment along an edge of the quad."
+
+# C5. The path from corner 0 to corner 3 (the edge).
+[[function]]
+original = "func_800BEE40"
+rust = "map_path_is_clear"
+returns = "i32"
+allow = ["func_800AD894", "func_800AA7FC", "func_800B2190", "func_800EE8CC", "func_800EFB58", "func_800EE9EC", "func_800EF2A0", "func_800EED58", "func_800EEAA4", "func_800EFD24", "mlAbsF", "sqrtf"]
+b10 = "the ends of the query and the products with the triangles' normals near the smallest normal float are subnormal or flushed (B-10, docs/DEVIATIONS.md section 5): the console flushes them to zero, the host keeps them, as in the layer queries' own specifications (spatial_collision_list_queries.toml, _sweep.toml). The callers pass world coordinates."
+inputs = [
+  { name = "from", type = "Corner0*" },
+  { name = "to", type = "Corner3*" },
+  { name = "direction", type = "Aim*" },
+  { name = "normal_y_limit", type = "f32", range = [0.0, 1.0], special = [0.0, 0.5, 1.0, 0.7071, 0.99] },
+]
+notes = "A segment along an edge of the quad."
+
+# C5. The path from corner 2 to corner 3 (the edge reversed).
+[[function]]
+original = "func_800BEE40"
+rust = "map_path_is_clear"
+returns = "i32"
+allow = ["func_800AD894", "func_800AA7FC", "func_800B2190", "func_800EE8CC", "func_800EFB58", "func_800EE9EC", "func_800EF2A0", "func_800EED58", "func_800EEAA4", "func_800EFD24", "mlAbsF", "sqrtf"]
+b10 = "the ends of the query and the products with the triangles' normals near the smallest normal float are subnormal or flushed (B-10, docs/DEVIATIONS.md section 5): the console flushes them to zero, the host keeps them, as in the layer queries' own specifications (spatial_collision_list_queries.toml, _sweep.toml). The callers pass world coordinates."
+inputs = [
+  { name = "from", type = "Corner2*" },
+  { name = "to", type = "Corner3*" },
+  { name = "direction", type = "Aim*" },
+  { name = "normal_y_limit", type = "f32", range = [0.0, 1.0], special = [0.0, 0.5, 1.0, 0.7071, 0.99] },
+]
+notes = "A segment along an edge of the quad."
+
+# C5. The path from corner 3 to corner 2 (the edge).
+[[function]]
+original = "func_800BEE40"
+rust = "map_path_is_clear"
+returns = "i32"
+allow = ["func_800AD894", "func_800AA7FC", "func_800B2190", "func_800EE8CC", "func_800EFB58", "func_800EE9EC", "func_800EF2A0", "func_800EED58", "func_800EEAA4", "func_800EFD24", "mlAbsF", "sqrtf"]
+b10 = "the ends of the query and the products with the triangles' normals near the smallest normal float are subnormal or flushed (B-10, docs/DEVIATIONS.md section 5): the console flushes them to zero, the host keeps them, as in the layer queries' own specifications (spatial_collision_list_queries.toml, _sweep.toml). The callers pass world coordinates."
+inputs = [
+  { name = "from", type = "Corner3*" },
+  { name = "to", type = "Corner2*" },
+  { name = "direction", type = "Aim*" },
+  { name = "normal_y_limit", type = "f32", range = [0.0, 1.0], special = [0.0, 0.5, 1.0, 0.7071, 0.99] },
+]
+notes = "A segment along an edge of the quad."
+
+# C5. The path from corner 0 to corner 2 (the edge reversed).
+[[function]]
+original = "func_800BEE40"
+rust = "map_path_is_clear"
+returns = "i32"
+allow = ["func_800AD894", "func_800AA7FC", "func_800B2190", "func_800EE8CC", "func_800EFB58", "func_800EE9EC", "func_800EF2A0", "func_800EED58", "func_800EEAA4", "func_800EFD24", "mlAbsF", "sqrtf"]
+b10 = "the ends of the query and the products with the triangles' normals near the smallest normal float are subnormal or flushed (B-10, docs/DEVIATIONS.md section 5): the console flushes them to zero, the host keeps them, as in the layer queries' own specifications (spatial_collision_list_queries.toml, _sweep.toml). The callers pass world coordinates."
+inputs = [
+  { name = "from", type = "Corner0*" },
+  { name = "to", type = "Corner2*" },
+  { name = "direction", type = "Aim*" },
+  { name = "normal_y_limit", type = "f32", range = [0.0, 1.0], special = [0.0, 0.5, 1.0, 0.7071, 0.99] },
+]
+notes = "A segment along an edge of the quad."
+
+# C5. The path from corner 2 to corner 0 (the edge).
+[[function]]
+original = "func_800BEE40"
+rust = "map_path_is_clear"
+returns = "i32"
+allow = ["func_800AD894", "func_800AA7FC", "func_800B2190", "func_800EE8CC", "func_800EFB58", "func_800EE9EC", "func_800EF2A0", "func_800EED58", "func_800EEAA4", "func_800EFD24", "mlAbsF", "sqrtf"]
+b10 = "the ends of the query and the products with the triangles' normals near the smallest normal float are subnormal or flushed (B-10, docs/DEVIATIONS.md section 5): the console flushes them to zero, the host keeps them, as in the layer queries' own specifications (spatial_collision_list_queries.toml, _sweep.toml). The callers pass world coordinates."
+inputs = [
+  { name = "from", type = "Corner2*" },
+  { name = "to", type = "Corner0*" },
+  { name = "direction", type = "Aim*" },
+  { name = "normal_y_limit", type = "f32", range = [0.0, 1.0], special = [0.0, 0.5, 1.0, 0.7071, 0.99] },
+]
+notes = "A segment along an edge of the quad."
+

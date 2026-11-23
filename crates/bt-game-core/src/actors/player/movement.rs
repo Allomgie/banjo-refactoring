@@ -64,4 +64,11 @@ pub trait MovementWorld: Sized {
     /// The player's mover state, written into its collision block whole
     /// (4c-4's `set_mover_state`; the name is P).
     fn set_mover_state(&mut self, player: PlayerSlot, state: MoverState<Self>);
+
+    /// Switches the player's integrator: nothing if it is the one in use,
+    /// else the old one's leave function, the store and the new one's enter
+    /// function (`baphysics_set_type`; 4c's `set_physics_mode`, the mode as
+    /// the word the original takes: 4c's `PlayerPhysicsMode` is not on main).
+    /// Added by `g1/spatial_map.md` F17, D-4b-5; owner: 4c group 4.
+    fn set_physics_mode(&mut self, player: PlayerSlot, mode: i32);
 }

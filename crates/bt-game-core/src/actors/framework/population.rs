@@ -430,6 +430,9 @@ mod tests {
     }
 
     impl SessionWorld for World {
+        fn return_to_replay_menu(&mut self) {
+            unreachable!("SessionWorld::return_to_replay_menu is not called by this test world")
+        }
         #[allow(unused_variables)]
         fn set_status_map(&mut self, map: crate::world::manager::MapId) {
             unreachable!("SessionWorld::set_status_map is not called by this test world")
