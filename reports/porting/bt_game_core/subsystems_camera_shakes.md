@@ -84,3 +84,66 @@ None.
 - **Glitch candidates and narrowed domains:** none.
 - **Deferred entries closed:** none.
 - **Oracle runs until green:** 2. The mutation check of the unit (one job over the six files, then survivors only) is in the final answer (this report is part of the hashed tree and is written before the last submit); the gate runs are there too.
+
+
+## Step rest_camera_shakes (wave 4b, worker w11): the rest of the plan
+
+Plan `g3/shakes.md`, TU `core2/1EBAA10.c`. Port file `subsystems/camera/shakes.rs` (extended below K0-D's and the earlier steps' code). Specification `shakes_rest.toml` (new; `shakes.toml` is untouched), adapter `subsystems_camera_shakes` (extended; helper module `subsystems_camera_shakes_world`, the test world, no registry entry), kind `snapshot` (confirmed: the records and the returned slot are compared whole). The ten records are the state block `D_8012CF90`; the frame time `D_8012C760` and the primary random seed `D_8012C7F0` are state words; the map's option test `func_800EA068` is a stub with a drawn answer (ten draws in `init_shakes`); the vector copy and clear, the maxima, the remap, the curve, the absolute value, `rare_memcpy` and the random draw run for real (`allow`). The adapter test now runs both specifications and the B-10 test covers both.
+
+### Per function
+
+| Original | Rust | Cases | Traps | Mismatches / notes |
+|---|---|---|---|---|
+| `func_800E1338` | `Shakes::amplitude` | 504 | 0 | none |
+| `func_800E1354` | `Shakes::is_running` | 504 | 0 | none; returns 0 or 1 |
+| `func_800E1378` | `set_defaults` | 504 | 0 | none; both answers of the option stub |
+| `func_800E13F0` | `Shakes::set_amplitude` | 536 | 0 | none |
+| `func_800E1410` | `Shakes::ramp` | 716 | 0 | none; no B-10 switch needed |
+| `func_800E144C` | `Shakes::set_decay` | 524 | 0 | none |
+| `func_800E146C` | `Shakes::set_min_scale` | 524 | 0 | none |
+| `func_800E148C` | `Shakes::set_range` | 600 | 0 | none |
+| `func_800E14B8` | `Shakes::set_position` | 536 | 0 | none |
+| `func_800E14F8` | `Shakes::set_curve` | 628 | 0 | none; counts 0 to 8 |
+| `func_800E1540` | `acquire_shake` | 506 | 0 | none; the random record when all ten run (seed word) |
+| `func_800E15CC` | `start_shake` | 824 | 0 | none |
+| `func_800E1610` | `start_shake_at` | 3,416 | 0 | none |
+| `func_800E1664` | `start_curve_shake` | 10,100 (null position) and the entry with a position | 0 | none |
+| `func_800E1720` | `Shakes::stop` | 504 | 0 | none |
+| `func_800E1748` | `stop_all_shakes` | 500 | 0 | none; no return value compared [D] |
+| `func_800E1788` | `init_shakes` | 500 | 0 | none |
+| `func_800E1804` | `update_shakes` | 500 | 0 | none; no B-10 switch needed |
+
+No B-10 switch is needed for any of the eighteen: the B-10 test (specifications without a `b10` key must agree with the special values on) passes.
+
+### Missing declarations
+
+None. No service method was added (D-4b-5): the clock and the random stream are `EngineWorld::frame_time` and `rng_mut`, the option test is `ManagerWorld::map_has`, all on main.
+
+### Deviations from the plan
+
+| Plan id | What I did | Why | Evidence |
+|---|---|---|---|
+| F7 to F12 (`W: ... + ManagerWorld`, `RngWorld`, `ClockWorld`) | The starters and the update take `W: CameraState + EngineWorld` (`rng_mut()`, `frame_time()`); `set_defaults` and `init_shakes` take `W: CameraState + ManagerWorld` as planned | `RngWorld` and `ClockWorld` are not on main (the coordinator's `DECISIONS_OPEN_4B` collects them); every other module of the crate reaches both through `EngineWorld` | grep of `crates/`; `subsystems/effects.rs`, `physics/separation.rs` |
+| F5 `set_curve` (count > 8 panics) | A count outside 0 to 8 panics "shake curve too long" (a negative count is a copy of about 2^35 bytes in the original) and a curve slice shorter than the count panics "shake curve shorter than its count" | the plan names only count > 8; a negative `i16` is the same write beside the record | unit test `a_curve_of_up_to_eight_points_is_stored` |
+
+### C lookups
+
+| Function | Kind | What the C showed |
+|---|---|---|
+| all eighteen | plan unclear (the stores' field offsets and the update's order) | the offsets of the ramp (`+0x24` start, `+0x20` end, `+0x30` clock, `+0x18` length), the update's order (clock, then the remap only in the odd phase, then the phase and the sign flip, then the stop test), `acquire_shake` clearing neither the position flag nor the position, `func_800E1748` having no return statement; nothing contradicted the plan |
+
+### Glitch candidates and narrowed domains
+
+- A shake outside 0 to 9 ("shake out of range", all `Shakes` methods and everything that takes a `ShakeRef`): glitch candidate, DEVIATIONS row in `integration/deviations.md`. Not reachable in the oracle (the spec keeps the slot 0 to 9); shown by the unit test `a_shake_outside_the_ten_panics`.
+- A curve count outside 0 to 8 ("shake curve too long"): not a glitch candidate (one caller, a literal list); same row.
+- A curve shake with `curve_count` 0 reaches `curve_lookup::evaluate`'s panic (the original reads before the table); no function here stores one, the spec keeps 1 to 8 \[A\].
+
+### Findings
+
+- **Reproduced behaviour:** `acquire_shake` does not clear the source position of a record it takes at random while it runs (the original neither); `start_shake` over such a record keeps the old source. No separate DECOMP_NOTES row (it is behaviour, not a misleading C).
+- `Shakes::ramp`'s argument is the change, not the end value (the C names it `amp_delta`).
+- Deferred entries closed: none.
+
+### Runs
+
+Oracle runs until green: 1 (after the build). Unit tests: 8 in the module. Gate runs: see the final answer. The mutation check (one job of 88 mutants, then survivors only) is in the final answer (this report is part of the hashed tree and is written before the last submit).

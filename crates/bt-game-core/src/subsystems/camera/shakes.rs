@@ -4,16 +4,22 @@
 //! Records `g3/shakes.md` T1 to T6, which
 //! [`Cameras::shakes`](super::Cameras::shakes) holds.
 //!
-//! Ported here (wave 4b, step K0-camera-b): the three offsets of a pose along
-//! one axis, turned by the pose's rotation ([`offset_up`], [`offset_forwards`],
-//! [`offset_sideways`]: `func_800E1120`, `func_800E119C`, `func_800E1218`).
-//! They are pure: the position is the only thing they change. The starters,
-//! the frame's update and the offset of every camera
-//! (`func_800E1294` to `func_800E1A58`) are ported by the rest of that plan,
-//! except [`offset_along`] (`func_800E1294`, step K1a, unit `k1a_camera`), which
-//! picks one of the three offsets by the shake's axis, and [`apply_shakes`]
-//! (`func_800E1A58`, step K1b, unit `k1b_camera_a`), which offsets a pose by
-//! every running shake.
+//! Ported here: the three offsets of a pose along one axis, turned by the
+//! pose's rotation ([`offset_up`], [`offset_forwards`], [`offset_sideways`]:
+//! `func_800E1120`, `func_800E119C`, `func_800E1218`; step K0-camera-b), the
+//! dispatch on the axis ([`offset_along`], `func_800E1294`, step K1a), the offset
+//! of a pose by every running shake ([`apply_shakes`], `func_800E1A58`, step
+//! K1b), and, in step `rest_camera_shakes`, the rest of the plan: the stores of a
+//! record (the [`Shakes`] methods, `func_800E1338` to `func_800E14F8`,
+//! `func_800E1720`), the defaults ([`set_defaults`]), the starters
+//! ([`acquire_shake`], [`start_shake`], [`start_shake_at`], [`start_curve_shake`]),
+//! the stop of all ten ([`stop_all_shakes`]), the map's load ([`init_shakes`]) and
+//! the frame's update ([`update_shakes`]). Nothing of the plan is deferred.
+//!
+//! Original globals: `D_8012CF90` (the ten records) is
+//! [`Cameras::shakes`](super::Cameras::shakes); the original's other names for
+//! its fields (`D_8012CFB8`, `D_8012CFAC`, `D_8012CFA4`, `D_8012D004`) are
+//! offsets into the same block.
 //!
 //! Equivalence decisions:
 //! - The original rotates its local vector in place (`dst` is `src`); the
@@ -21,11 +27,27 @@
 //! - The rotation is the pose's pitch (`rotation.x`) about the X axis, then
 //!   its yaw (`rotation.y`) about the Y axis; the roll is not used.
 //! - [`apply_shakes`] takes the records (`D_8012CF90`) as an argument, the
-//!   plan's form (the frame's update, `func_800E1804`, is the rest of the plan's);
-//!   the fall-off's distance is measured from a copy of the position taken
-//!   before any shake moves it, as the original does.
+//!   plan's form; the fall-off's distance is measured from a copy of the
+//!   position taken before any shake moves it, as the original does.
+//! - The functions that need the clock, the random number or the map's option
+//!   take the world: the frame time and the random stream through
+//!   [`EngineWorld`] (the plan's `ClockWorld` and `RngWorld` are not on main; every
+//!   other module of this crate reaches both through `EngineWorld`), the option
+//!   0x20 through [`ManagerWorld::map_has`] ([`MapOptions::SPLIT_SCREEN`]).
+//! - A shake outside 0 to 9 panics ("shake out of range": the original reads
+//!   beside the block, glitch candidate, row V8); a curve of more than eight
+//!   points panics ("shake curve too long", V8, one caller, a literal list).
+//! - [`acquire_shake`] does not clear a record's source position: a record taken
+//!   at random while it still runs keeps it, as in the original.
+//! - Without a stored curve (`curve_count` 0) a curve shake's frame has no value
+//!   to take: `curve_lookup::evaluate` panics (the original reads before the
+//!   table); no function here stores such a curve.
 
-use bt_core::math::scalar::{max_f32, remap_clamped};
+use super::CameraState;
+use crate::actors::framework::world::EngineWorld;
+use crate::world::manager::{ManagerWorld, MapOptions};
+use bt_core::math::curve_lookup;
+use bt_core::math::scalar::{abs_f32, max_f32, min_f32, remap_clamped};
 use bt_core::math::vec3::{self, Vec3};
 
 /// The shake records (`D_8012CF90`, ten of 0x7C bytes).
@@ -237,6 +259,374 @@ pub fn apply_shakes(shakes: &Shakes, position: &mut Vec3, rotation: &Vec3) {
     }
 }
 
+// =================================================================== the records
+
+/// The record of a shake: a [`ShakeRef`] outside 0 to 9 reads beside the
+/// block in the original (row V8, glitch candidate).
+fn slot_of(shake: ShakeRef) -> usize {
+    match usize::try_from(shake.0) {
+        Ok(slot) if slot < SHAKE_COUNT => slot,
+        _ => panic!("shake out of range"),
+    }
+}
+
+impl Shakes {
+    /// F3 \[fixed\]. The record of a shake.
+    ///
+    /// # Panics
+    ///
+    /// "shake out of range" for a shake outside 0 to 9 (glitch candidate, row
+    /// V8: the original reads beside the block).
+    pub fn record(&self, shake: ShakeRef) -> &Shake {
+        &self.records[slot_of(shake)]
+    }
+
+    /// F3 \[fixed\]. The record of a shake, to change.
+    ///
+    /// # Panics
+    ///
+    /// As [`Shakes::record`].
+    pub fn record_mut(&mut self, shake: ShakeRef) -> &mut Shake {
+        &mut self.records[slot_of(shake)]
+    }
+
+    /// F4 \[fixed\]. The shake's offset now.
+    ///
+    /// # Panics
+    ///
+    /// As [`Shakes::record`].
+    #[doc(alias = "func_800E1338")]
+    pub fn amplitude(&self, shake: ShakeRef) -> f32 {
+        self.record(shake).amplitude
+    }
+
+    /// F4 \[fixed\]. Whether the shake runs: its state is not free.
+    ///
+    /// # Panics
+    ///
+    /// As [`Shakes::record`].
+    #[doc(alias = "func_800E1354")]
+    pub fn is_running(&self, shake: ShakeRef) -> bool {
+        self.record(shake).state != ShakeState::Free
+    }
+
+    /// F5 \[fixed\]. Sets the shake's offset.
+    ///
+    /// # Panics
+    ///
+    /// As [`Shakes::record`].
+    #[doc(alias = "func_800E13F0")]
+    pub fn set_amplitude(&mut self, shake: ShakeRef, amplitude: f32) {
+        self.record_mut(shake).amplitude = amplitude;
+    }
+
+    /// F5 \[fixed\]. A ramp from the offset now to the offset plus `change`
+    /// over `duration`: the start is the offset now, the end the offset plus
+    /// `change`, and the clock and the length are `duration`.
+    ///
+    /// # Panics
+    ///
+    /// As [`Shakes::record`].
+    #[doc(alias = "func_800E1410")]
+    pub fn ramp(&mut self, shake: ShakeRef, change: f32, duration: f32) {
+        let record = self.record_mut(shake);
+        let current = record.amplitude;
+        let target = current + change;
+        record.ramp_start = current;
+        record.timer = duration;
+        record.peak = target;
+        record.duration = duration;
+    }
+
+    /// F5 \[fixed\]. Sets the factor per swing pair.
+    ///
+    /// # Panics
+    ///
+    /// As [`Shakes::record`].
+    #[doc(alias = "func_800E144C")]
+    pub fn set_decay(&mut self, shake: ShakeRef, decay: f32) {
+        self.record_mut(shake).decay = decay;
+    }
+
+    /// F5 \[fixed\]. Sets the smallest fall-off factor.
+    ///
+    /// # Panics
+    ///
+    /// As [`Shakes::record`].
+    #[doc(alias = "func_800E146C")]
+    pub fn set_min_scale(&mut self, shake: ShakeRef, min_scale: f32) {
+        self.record_mut(shake).min_scale = min_scale;
+    }
+
+    /// F5 \[fixed\]. Sets the distances of the fall-off.
+    ///
+    /// # Panics
+    ///
+    /// As [`Shakes::record`].
+    #[doc(alias = "func_800E148C")]
+    pub fn set_range(&mut self, shake: ShakeRef, near: f32, far: f32) {
+        let record = self.record_mut(shake);
+        record.near = near;
+        record.far = far;
+    }
+
+    /// F5 \[fixed\]. Gives the shake a source position (the fall-off then
+    /// applies).
+    ///
+    /// # Panics
+    ///
+    /// As [`Shakes::record`].
+    #[doc(alias = "func_800E14B8")]
+    pub fn set_position(&mut self, shake: ShakeRef, position: &Vec3) {
+        let record = self.record_mut(shake);
+        vec3::copy(&mut record.position, position);
+        record.has_position = true;
+    }
+
+    /// F5 \[fixed\]. Stores a curve of `count` points (the first `count` of
+    /// `curve`).
+    ///
+    /// # Panics
+    ///
+    /// "shake curve too long" for a `count` outside 0 to 8 (the original
+    /// writes beside the record, row V8; the one caller, the intro cutscene,
+    /// passes a literal list, so this is not a glitch candidate; a negative
+    /// count is a huge copy in the original and is the same panic), and "shake
+    /// curve shorter than its count" when `curve` has fewer points than
+    /// `count`; as [`Shakes::record`].
+    #[doc(alias = "func_800E14F8")]
+    pub fn set_curve(&mut self, shake: ShakeRef, curve: &[CurvePoint], count: i16) {
+        let record = self.record_mut(shake);
+        let points = match usize::try_from(count) {
+            Ok(points) if points <= CURVE_POINTS => points,
+            _ => panic!("shake curve too long"),
+        };
+        assert!(curve.len() >= points, "shake curve shorter than its count");
+        record.curve_count = points as u8;
+        record.curve[..points].copy_from_slice(&curve[..points]);
+    }
+
+    /// F6 \[fixed\]. Stops a shake: free, without a source position.
+    ///
+    /// # Panics
+    ///
+    /// As [`Shakes::record`].
+    #[doc(alias = "func_800E1720")]
+    pub fn stop(&mut self, shake: ShakeRef) {
+        let record = self.record_mut(shake);
+        record.state = ShakeState::Free;
+        record.has_position = false;
+    }
+}
+
+// =================================================================== the starters
+
+/// F7 \[fixed\]. A shake's defaults: the offset 30, the decay 0.65, the range
+/// 1000 to 2000, and the smallest factor 0 when the map has the option 0x20
+/// ([`MapOptions::SPLIT_SCREEN`]), else a half. The map is asked after the
+/// range is set, as the original does.
+///
+/// # Panics
+///
+/// As [`Shakes::record`].
+#[doc(alias = "func_800E1378")]
+pub fn set_defaults<W: CameraState + ManagerWorld>(world: &mut W, shake: ShakeRef) {
+    let shakes = &mut world.cameras_mut().shakes;
+    shakes.set_amplitude(shake, 30.0);
+    shakes.set_decay(shake, 0.65);
+    shakes.set_range(shake, 1000.0, 2000.0);
+    let min_scale = if world.map_has(MapOptions::SPLIT_SCREEN) {
+        0.0
+    } else {
+        0.5
+    };
+    world.cameras_mut().shakes.set_min_scale(shake, min_scale);
+}
+
+/// F8 \[fixed\]. Takes the first free record, or, when all ten run, a random
+/// one (`Rng::next_int_in(0, 10)`); sets its axis, its state started and its
+/// phase clear, and returns it. The source position of a record that was
+/// running stays.
+#[doc(alias = "func_800E1540")]
+pub fn acquire_shake<W: CameraState + EngineWorld>(world: &mut W, axis: ShakeAxis) -> ShakeRef {
+    let free = world
+        .cameras()
+        .shakes
+        .records
+        .iter()
+        .position(|record| record.state == ShakeState::Free);
+    let slot = match free {
+        Some(slot) => slot as i32,
+        None => world.rng_mut().next_int_in(0, SHAKE_COUNT as i32),
+    };
+    let shake = ShakeRef(slot);
+    let record = world.cameras_mut().shakes.record_mut(shake);
+    record.axis = axis;
+    record.state = ShakeState::Started;
+    record.phase = false;
+    shake
+}
+
+/// F9 \[fixed\]. Starts a shake of `amplitude` that decays by `decay`.
+#[doc(alias = "func_800E15CC")]
+pub fn start_shake<W: CameraState + EngineWorld>(
+    world: &mut W,
+    axis: ShakeAxis,
+    amplitude: f32,
+    decay: f32,
+) -> ShakeRef {
+    let shake = acquire_shake(world, axis);
+    let shakes = &mut world.cameras_mut().shakes;
+    shakes.set_amplitude(shake, amplitude);
+    shakes.set_decay(shake, decay);
+    shake
+}
+
+/// F9 \[fixed\]. Starts a shake of `amplitude` that decays by `decay`, with a
+/// source at `position` (the fall-off by the camera's distance applies).
+#[doc(alias = "func_800E1610")]
+pub fn start_shake_at<W: CameraState + EngineWorld>(
+    world: &mut W,
+    axis: ShakeAxis,
+    amplitude: f32,
+    decay: f32,
+    position: &Vec3,
+) -> ShakeRef {
+    let shake = acquire_shake(world, axis);
+    let shakes = &mut world.cameras_mut().shakes;
+    shakes.set_amplitude(shake, amplitude);
+    shakes.set_decay(shake, decay);
+    shakes.set_position(shake, position);
+    shake
+}
+
+/// F9 \[fixed\]. Starts a shake that follows a curve of `count` points: state
+/// [`ShakeState::Curve`], the peak, the clock 0, the length `duration`, the
+/// sign of the peak (1 for 0 and above), and the source position when given.
+///
+/// # Panics
+///
+/// As [`Shakes::set_curve`].
+#[doc(alias = "func_800E1664")]
+pub fn start_curve_shake<W: CameraState + EngineWorld>(
+    world: &mut W,
+    axis: ShakeAxis,
+    peak: f32,
+    duration: f32,
+    position: Option<&Vec3>,
+    curve: &[CurvePoint],
+    count: i16,
+) -> ShakeRef {
+    let shake = acquire_shake(world, axis);
+    let shakes = &mut world.cameras_mut().shakes;
+    shakes.set_curve(shake, curve, count);
+    let record = shakes.record_mut(shake);
+    record.state = ShakeState::Curve;
+    record.peak = peak;
+    record.timer = 0.0;
+    record.duration = duration;
+    record.sign = if peak >= 0.0 { 1.0 } else { -1.0 };
+    if let Some(position) = position {
+        shakes.set_position(shake, position);
+    }
+    shake
+}
+
+/// F10 \[fixed\]. Stops the ten shakes (the original returns nothing useful
+/// \[D: no return value\]).
+#[doc(alias = "func_800E1748")]
+pub fn stop_all_shakes<W: CameraState>(world: &mut W) {
+    let shakes = &mut world.cameras_mut().shakes;
+    for slot in 0..SHAKE_COUNT {
+        shakes.stop(ShakeRef(slot as i32));
+    }
+}
+
+/// F11 \[fixed\]. The map's load (`CameraWorld::init_shakes`): every record
+/// free, its clock 0, without a source position, its position cleared, and
+/// the defaults ([`set_defaults`]), one record after the other.
+#[doc(alias = "func_800E1788")]
+pub fn init_shakes<W: CameraState + ManagerWorld>(world: &mut W) {
+    for slot in 0..SHAKE_COUNT {
+        let shake = ShakeRef(slot as i32);
+        let record = world.cameras_mut().shakes.record_mut(shake);
+        record.state = ShakeState::Free;
+        record.timer = 0.0;
+        record.has_position = false;
+        vec3::clear(&mut record.position);
+        set_defaults(world, shake);
+    }
+}
+
+/// F12 \[fixed\]. A frame of the ten shakes (`CameraWorld::update_shakes`),
+/// with the frame's time step. A started shake takes the sign of its offset
+/// and becomes a swinging one. A swinging one: with a clock, the clock runs
+/// down (not below 0) and, every other frame, the offset follows the ramp
+/// (from the start at the clock's end to the end at its beginning); without
+/// one, the offset is multiplied by the square of the decay every other frame;
+/// then the phase and the sign flip, and the shake stops when its decay is
+/// not 1 and its offset is below 0.001 in size. A curve shake runs its clock
+/// up to its length, takes the curve's value at the clock's share of the
+/// length times the peak, and flips the sign, and stops once the clock has
+/// reached the length.
+///
+/// # Panics
+///
+/// "shake curve too long" for a curve shake whose `curve_count` is above eight,
+/// and `curve_lookup::evaluate`'s panic for one without points: no function
+/// here stores either.
+#[doc(alias = "func_800E1804")]
+pub fn update_shakes<W: CameraState + EngineWorld>(world: &mut W) {
+    let step = world.frame_time().delta();
+    let shakes = &mut world.cameras_mut().shakes;
+    for slot in 0..SHAKE_COUNT {
+        let record = &mut shakes.records[slot];
+        match record.state {
+            ShakeState::Started => {
+                record.sign = if record.amplitude >= 0.0 { 1.0 } else { -1.0 };
+                record.state = ShakeState::Swinging;
+                record.phase = false;
+            }
+            ShakeState::Swinging => {
+                if record.timer != 0.0 {
+                    record.timer = max_f32(0.0, record.timer - step);
+                    if record.phase {
+                        record.amplitude = remap_clamped(
+                            record.timer,
+                            record.duration,
+                            0.0,
+                            record.ramp_start,
+                            record.peak,
+                        );
+                    }
+                } else if record.phase {
+                    record.amplitude *= record.decay * record.decay;
+                }
+                record.phase = !record.phase;
+                record.sign = -record.sign;
+                if record.decay != 1.0 && abs_f32(record.amplitude) < 0.001 {
+                    shakes.stop(ShakeRef(slot as i32));
+                }
+            }
+            ShakeState::Curve => {
+                if record.timer < record.duration {
+                    record.timer = min_f32(record.duration, record.timer + step);
+                    let count = usize::from(record.curve_count);
+                    assert!(count <= CURVE_POINTS, "shake curve too long");
+                    record.amplitude = curve_lookup::evaluate(
+                        &record.curve[..count],
+                        record.timer / record.duration,
+                    ) * record.peak;
+                    record.sign = -record.sign;
+                } else {
+                    shakes.stop(ShakeRef(slot as i32));
+                }
+            }
+            ShakeState::Cleared | ShakeState::Free => {}
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -369,5 +759,79 @@ mod tests {
         position = Vec3::ZERO;
         apply_shakes(&shakes_of(&[first, second]), &mut position, &rotation);
         assert_eq!(position.y, 1008.0);
+    }
+
+    #[test]
+    fn a_shake_outside_the_ten_panics() {
+        let shakes = Shakes::default();
+        for shake in [-1, 10, i32::MAX] {
+            let caught = std::panic::catch_unwind(|| shakes.amplitude(ShakeRef(shake)));
+            let message = *caught.unwrap_err().downcast::<&str>().unwrap();
+            assert_eq!(message, "shake out of range");
+        }
+    }
+
+    #[test]
+    fn the_stores_set_their_fields_and_stop_frees_the_record() {
+        let mut shakes = Shakes::default();
+        let shake = ShakeRef(3);
+        shakes.set_amplitude(shake, 5.0);
+        shakes.set_decay(shake, 0.5);
+        shakes.set_min_scale(shake, 0.25);
+        shakes.set_range(shake, 10.0, 20.0);
+        shakes.set_position(shake, &Vec3::new(1.0, 2.0, 3.0));
+        let record = shakes.record(shake);
+        assert_eq!(
+            (record.amplitude, record.decay, record.min_scale),
+            (5.0, 0.5, 0.25)
+        );
+        assert_eq!((record.near, record.far), (10.0, 20.0));
+        assert!(record.has_position);
+        assert_eq!(record.position, Vec3::new(1.0, 2.0, 3.0));
+        shakes.record_mut(shake).state = ShakeState::Swinging;
+        assert!(shakes.is_running(shake));
+        shakes.stop(shake);
+        assert!(!shakes.is_running(shake));
+        assert!(!shakes.record(shake).has_position);
+        assert_eq!(shakes.amplitude(shake), 5.0);
+    }
+
+    #[test]
+    fn a_ramp_runs_from_the_offset_now_by_the_change() {
+        let mut shakes = Shakes::default();
+        let shake = ShakeRef(0);
+        shakes.set_amplitude(shake, 10.0);
+        shakes.ramp(shake, -4.0, 2.5);
+        let record = shakes.record(shake);
+        assert_eq!((record.ramp_start, record.peak), (10.0, 6.0));
+        assert_eq!((record.timer, record.duration), (2.5, 2.5));
+    }
+
+    #[test]
+    fn a_curve_of_up_to_eight_points_is_stored() {
+        let mut shakes = Shakes::default();
+        let curve: Vec<CurvePoint> = (0..8)
+            .map(|i| CurvePoint {
+                x: i as f32,
+                y: 2.0 * i as f32,
+            })
+            .collect();
+        shakes.set_curve(ShakeRef(1), &curve, 8);
+        assert_eq!(shakes.record(ShakeRef(1)).curve_count, 8);
+        assert_eq!(shakes.record(ShakeRef(1)).curve[7], curve[7]);
+        shakes.set_curve(ShakeRef(1), &curve, 2);
+        assert_eq!(shakes.record(ShakeRef(1)).curve_count, 2);
+        assert_eq!(
+            shakes.record(ShakeRef(1)).curve[7],
+            curve[7],
+            "the rest stays"
+        );
+        for count in [9, -1] {
+            let caught = std::panic::catch_unwind(|| {
+                Shakes::default().set_curve(ShakeRef(0), &[CurvePoint::default(); 8], count);
+            });
+            let message = *caught.unwrap_err().downcast::<&str>().unwrap();
+            assert_eq!(message, "shake curve too long");
+        }
     }
 }

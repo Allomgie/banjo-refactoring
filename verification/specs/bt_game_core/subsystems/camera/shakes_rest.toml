@@ -1,0 +1,266 @@
+# Harness specification for bt_game_core::subsystems::camera::shakes, the rest
+# of the plan (docs/VERIFICATION.md §4; step rest_camera_shakes, worker w11).
+#
+# Eighteen functions of core2/1EBAA10.c, the camera shakes (plan g3/shakes.md,
+# decomp dd255b2): the stores of a shake record (func_800E1338 to
+# func_800E14F8, func_800E1720), the starters (func_800E1540, func_800E15CC,
+# func_800E1610, func_800E1664), the stop of all ten (func_800E1748), the
+# map's load (func_800E1788) and the frame's update (func_800E1804). The
+# offsets, the dispatch on the axis and the offset of a pose by every shake
+# (func_800E1120 to func_800E1294, func_800E1A58) are in shakes.toml.
+#
+# The records are the state block D_8012CF90 (ten of 0x7C bytes, layout
+# ShakeRecord below; the layout of shakes.toml with the specials the update
+# needs). The functions of the TU run for real on both sides (callees = "tu");
+# the map's option test (func_800EA068) is a stub with a drawn answer; the
+# vector copy and clear, the maxima and minima, the remap, the curve, the
+# absolute value, the memory copy and the random draw are allowed (they run
+# for real; ported and compared elsewhere).
+#
+# Domains (R-7.3). A slot is 0 to 9: the original reads beside the block
+# outside it, the port panics ("shake out of range", glitch candidate, V8),
+# which the unit tests of the port show. The axis is a byte (the callers'
+# literals 0 to 3, any other stored as it is). The amplitude and its change a
+# few hundred units, the decay 0 to 1, the ranges a few thousand, a curve's
+# count 0 to 8 (the one caller, the intro cutscene, passes a literal list;
+# more than eight would write beside the record, panic "shake curve too
+# long"). A curve shake of the update has one to eight points (the port stores
+# one to eight; none is not started by anything here).
+
+module = "bt_game_core::subsystems::camera::shakes"
+tu = "core2/1EBAA10.c"
+# The records and what the functions return are compared whole: snapshot (R-6.5).
+verification = "snapshot"
+callees = "tu"
+cases = 500
+
+# The records of D_8012CF90 (the layout of shakes.toml, with the decay's, the
+# amplitude's and the timers' specials the update's thresholds need).
+[[layout]]
+name = "ShakeRecord"
+size = 0x7C
+fields = [
+  { offset = 0x00, type = "f32[3]", name = "position", range = [-5000.0, 5000.0], special = [0.0] },
+  { offset = 0x0C, type = "f32", name = "near", range = [0.0, 3000.0], special = [0.0, 1000.0] },
+  { offset = 0x10, type = "f32", name = "far", range = [0.0, 6000.0], special = [0.0, 2000.0, 1000.0] },
+  { offset = 0x14, type = "f32", name = "min_scale", range = [0.0, 1.0], special = [0.0, 0.5, 1.0] },
+  { offset = 0x18, type = "f32", name = "duration", range = [0.0, 10.0], special = [0.0, 1.0] },
+  { offset = 0x1C, type = "f32", name = "decay", range = [0.0, 1.0], special = [0.0, 1.0, 0.65] },
+  { offset = 0x20, type = "f32", name = "peak", range = [-500.0, 500.0], special = [0.0] },
+  { offset = 0x24, type = "f32", name = "ramp_start", range = [-500.0, 500.0], special = [0.0] },
+  { offset = 0x28, type = "f32", name = "amplitude", range = [-500.0, 500.0], special = [0.0, 25.0, 0.001, -0.001, 0.0009999999, 0.0010000001] },
+  { offset = 0x2C, type = "f32", name = "sign", range = [-1.0, 1.0], special = [1.0, -1.0] },
+  { offset = 0x30, type = "f32", name = "timer", range = [0.0, 10.0], special = [0.0, 1.0] },
+  { offset = 0x34, type = "f32[16]", name = "curve", range = [-100.0, 100.0] },
+  { offset = 0x74, type = "u8", name = "state", range = [0.0, 4.0], special = [0, 1, 2, 3, 4] },
+  { offset = 0x75, type = "u8", name = "axis", range = [0.0, 255.0], special = [0, 1, 2, 3, 4, 255] },
+  { offset = 0x76, type = "u8", name = "has_position", range = [0.0, 1.0] },
+  { offset = 0x77, type = "u8", name = "phase", range = [0.0, 1.0] },
+  { offset = 0x78, type = "u8", name = "curve_count", range = [1.0, 8.0], special = [1, 2, 8] },
+]
+
+[[state]]
+name = "shakes"
+global = "D_8012CF90"
+layout = "ShakeRecord"
+count = 10
+
+# D_8012C760: the frame time in seconds (func_800D8FF8 returns it; as in
+# motion.toml and dynamic.toml).
+[[state]]
+name = "frame_delta"
+global = "D_8012C760"
+type = "f32"
+range = [0.0, 0.05]
+special = [0.0, 0.01, 0.016666668, 0.033333335, 0.05]
+
+# The primary random stream (core2/1EB5980.c, bt_core::math::rng).
+[[state]]
+name = "primary.seed"
+global = "D_8012C7F0"
+type = "u32"
+special = [0, 1, 0xFFFFFFFF, 0x80000000]
+
+[[function]]
+original = "func_800E1338"
+rust = "Shakes::amplitude"
+returns = "f32"
+inputs = [
+  { name = "slot", type = "i32", range = [0.0, 9.0], special = [0, 1, 5, 9] },
+]
+notes = "Reads the offset at +0x28 of the slot's record."
+
+[[function]]
+original = "func_800E1354"
+rust = "Shakes::is_running"
+returns = "i32"
+inputs = [
+  { name = "slot", type = "i32", range = [0.0, 9.0], special = [0, 1, 5, 9] },
+]
+notes = "1 when the state byte at +0x74 is not 1 (free), else 0."
+
+[[function]]
+original = "func_800E1378"
+rust = "set_defaults"
+inputs = [
+  { name = "slot", type = "i32", range = [0.0, 9.0], special = [0, 1, 5, 9] },
+]
+stubs = [
+  { callee = "func_800EA068", args = ["i32"], returns = "i32", value = "random_bool" },
+]
+notes = "The offset 30, the decay 0.65, the range 1000 to 2000 (func_800E13F0, func_800E144C, func_800E148C, this TU), then the map's option 0x20 (the stub, drawn): the smallest factor 0 when it is set, else a half."
+
+[[function]]
+original = "func_800E13F0"
+rust = "Shakes::set_amplitude"
+inputs = [
+  { name = "slot", type = "i32", range = [0.0, 9.0], special = [0, 1, 5, 9] },
+  { name = "amplitude", type = "f32", range = [-500.0, 500.0], special = [0.0, 30.0, -30.0] },
+]
+
+[[function]]
+original = "func_800E1410"
+rust = "Shakes::ramp"
+inputs = [
+  { name = "slot", type = "i32", range = [0.0, 9.0], special = [0, 1, 5, 9] },
+  { name = "change", type = "f32", range = [-500.0, 500.0], special = [0.0, 1.0, -1.0] },
+  { name = "duration", type = "f32", range = [0.0, 10.0], special = [0.0, 1.0, 0.5] },
+]
+notes = "The start is the offset now (+0x24), the end the offset plus the change (+0x20), the clock (+0x30) and the length (+0x18) the duration."
+
+[[function]]
+original = "func_800E144C"
+rust = "Shakes::set_decay"
+inputs = [
+  { name = "slot", type = "i32", range = [0.0, 9.0], special = [0, 1, 5, 9] },
+  { name = "decay", type = "f32", range = [0.0, 1.0], special = [0.0, 0.65, 1.0] },
+]
+
+[[function]]
+original = "func_800E146C"
+rust = "Shakes::set_min_scale"
+inputs = [
+  { name = "slot", type = "i32", range = [0.0, 9.0], special = [0, 1, 5, 9] },
+  { name = "min_scale", type = "f32", range = [0.0, 1.0], special = [0.0, 0.5, 1.0] },
+]
+
+[[function]]
+original = "func_800E148C"
+rust = "Shakes::set_range"
+inputs = [
+  { name = "slot", type = "i32", range = [0.0, 9.0], special = [0, 1, 5, 9] },
+  { name = "near", type = "f32", range = [0.0, 3000.0], special = [0.0, 1000.0] },
+  { name = "far", type = "f32", range = [0.0, 6000.0], special = [0.0, 2000.0] },
+]
+
+[[function]]
+original = "func_800E14B8"
+rust = "Shakes::set_position"
+inputs = [
+  { name = "slot", type = "i32", range = [0.0, 9.0], special = [0, 1, 5, 9] },
+  { name = "position", type = "f32[3]", range = [-5000.0, 5000.0], special = [0.0, 1.0, -1.0] },
+]
+allow = ["func_800EE7F8"]
+notes = "Copies the position (func_800EE7F8) and sets the flag at +0x76."
+
+[[function]]
+original = "func_800E14F8"
+rust = "Shakes::set_curve"
+inputs = [
+  { name = "slot", type = "i32", range = [0.0, 9.0], special = [0, 1, 5, 9] },
+  { name = "curve", type = "f32[16]", range = [-100.0, 100.0], special = [0.0, 1.0] },
+  { name = "count", type = "i16", range = [0.0, 8.0], special = [0, 1, 7, 8] },
+]
+allow = ["rare_memcpy"]
+notes = "Stores the count at +0x78 and copies count pairs (count times 8 bytes, rare_memcpy) to +0x34. The count is 0 to 8: more would write beside the record (the port panics, shown by its unit tests)."
+
+[[function]]
+original = "func_800E1540"
+rust = "acquire_shake"
+returns = "i32"
+inputs = [
+  { name = "axis", type = "u8", range = [0.0, 255.0], special = [0, 1, 2, 3, 4, 255] },
+]
+allow = ["func_800DC128", "func_800DC0C0", "func_800DC090"]
+notes = "The first record whose state is 1, else (all ten run) a random one from the primary stream, func_800DC128(0, 10). Sets the axis, the state 2 and the phase 0. The seed is the state word primary.seed."
+
+[[function]]
+original = "func_800E15CC"
+rust = "start_shake"
+returns = "i32"
+inputs = [
+  { name = "axis", type = "u8", range = [0.0, 255.0], special = [0, 1, 2, 3, 4, 255] },
+  { name = "amplitude", type = "f32", range = [-500.0, 500.0], special = [0.0, 30.0, -30.0] },
+  { name = "decay", type = "f32", range = [0.0, 1.0], special = [0.0, 0.65, 1.0] },
+]
+allow = ["func_800DC128", "func_800DC0C0", "func_800DC090"]
+
+[[function]]
+original = "func_800E1610"
+rust = "start_shake_at"
+returns = "i32"
+inputs = [
+  { name = "axis", type = "u8", range = [0.0, 255.0], special = [0, 1, 2, 3, 4, 255] },
+  { name = "amplitude", type = "f32", range = [-500.0, 500.0], special = [0.0, 30.0, -30.0] },
+  { name = "decay", type = "f32", range = [0.0, 1.0], special = [0.0, 0.65, 1.0] },
+  { name = "position", type = "f32[3]", range = [-5000.0, 5000.0], special = [0.0, 1.0, -1.0] },
+]
+allow = ["func_800DC128", "func_800DC0C0", "func_800DC090", "func_800EE7F8"]
+
+[[function]]
+original = "func_800E1664"
+rust = "start_curve_shake"
+returns = "i32"
+inputs = [
+  { name = "axis", type = "u8", range = [0.0, 255.0], special = [0, 1, 2, 3, 4, 255] },
+  { name = "peak", type = "f32", range = [-500.0, 500.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "duration", type = "f32", range = [0.0, 10.0], special = [0.0, 1.0] },
+  { name = "position", type = "f32[3]", range = [-5000.0, 5000.0], special = [0.0, 1.0, -1.0] },
+  { name = "curve", type = "f32[16]", range = [-100.0, 100.0] },
+  { name = "count", type = "i16", range = [0.0, 8.0], special = [0, 1, 7, 8] },
+]
+allow = ["func_800DC128", "func_800DC0C0", "func_800DC090", "func_800EE7F8", "rare_memcpy"]
+notes = "With a source position (the pointer to three floats)."
+
+[[function]]
+original = "func_800E1664"
+rust = "start_curve_shake"
+returns = "i32"
+inputs = [
+  { name = "axis", type = "u8", range = [0.0, 255.0], special = [0, 1, 2, 3, 4, 255] },
+  { name = "peak", type = "f32", range = [-500.0, 500.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "duration", type = "f32", range = [0.0, 10.0], special = [0.0, 1.0] },
+  { name = "position", type = "u32", range = [0.0, 0.0], special = [0] },
+  { name = "curve", type = "f32[16]", range = [-100.0, 100.0] },
+  { name = "count", type = "i16", range = [0.0, 8.0], special = [0, 1, 7, 8] },
+]
+allow = ["func_800DC128", "func_800DC0C0", "func_800DC090", "func_800EE7F8", "rare_memcpy"]
+notes = "Without a source position (the pointer NULL): the record's position and flag stay as they were."
+
+[[function]]
+original = "func_800E1720"
+rust = "Shakes::stop"
+inputs = [
+  { name = "slot", type = "i32", range = [0.0, 9.0], special = [0, 1, 5, 9] },
+]
+
+[[function]]
+original = "func_800E1748"
+rust = "stop_all_shakes"
+notes = "The original returns nothing useful (no return statement): not compared [D]."
+
+[[function]]
+original = "func_800E1788"
+rust = "init_shakes"
+allow = ["func_800EFD24"]
+stubs = [
+  { callee = "func_800EA068", args = ["i32"], returns = "i32", value = "random_bool", per_call = 10 },
+]
+notes = "Ten times: free, clock 0, no position, the position cleared (func_800EFD24), the defaults; the stub of the option test answers per call."
+
+[[function]]
+original = "func_800E1804"
+rust = "update_shakes"
+allow = ["func_800D8FF8", "func_800F0E00", "func_800F10B4", "func_800F13F0", "func_800F3780", "mlAbsF"]
+notes = "A started shake takes the sign of its offset and swings; a swinging one ramps by its clock (func_800F0E00, func_800F10B4) or decays every other frame, flips its sign and stops below 0.001 unless the decay is 1; a curve shake runs its clock (func_800F13F0), takes the curve's value (func_800F3780) times the peak and stops at its end. The frame time is the state word frame_delta."
+

@@ -4626,9 +4626,9 @@ summary = "Camera shake/quake system: a global pool of 10 slots of 0x7C bytes (D
 confidence = "high"
 evidence = "core2/1EE92B0.c (the camera mode dispatcher with _ncfixposrot/_ncpod cases) reads the viewport position/rotation (func_800CA8B4), calls func_800E1A58(&pos,&rot) and writes them back (func_800CA628). func_800E1804 is called from the world update func_800EA170 in 1EC3810. func_800E1A58 attenuates by distance (func_800EEAD4) between local_1/local_2 (set by func_800E148C to 1000/2000). The offsets are rotated by pitch/yaw (func_800EF8BC/func_800EF934) in func_800E1120/119C/1218. When a slot is full, the slot is chosen at random (func_800DC128(0,10)). ch/cauldronentrydoor.c stops a shake with func_800E1720. The map-property check func_800EA068(0x20) changes the default attenuation."
 merge_with = []
-rust_notes = "Ported (k0_camera_b): offset_up, offset_forwards, offset_sideways. Ported (k1b_camera_a, wave 4b): apply_shakes (func_800E1A58)."
+rust_notes = "Ported (k0_camera_b): offset_up, offset_forwards, offset_sideways. Ported (k1a_camera): offset_along. Ported (k1b_camera_a): apply_shakes (func_800E1A58). Ported (rest_camera_shakes, wave 4b): the stores of a record (Shakes::amplitude, is_running, set_amplitude, ramp, set_decay, set_min_scale, set_range, set_position, set_curve, stop), set_defaults, acquire_shake, start_shake, start_shake_at, start_curve_shake, stop_all_shakes, init_shakes, update_shakes. A shake outside 0 to 9 panics ('shake out of range', glitch candidate), a curve of more than eight points panics ('shake curve too long'). The frame time and the random stream come through EngineWorld, the map option 0x20 through ManagerWorld::map_has (MapOptions::SPLIT_SCREEN)."
 open_questions = "The exact meaning of map property 0x20 in func_800E1378 (it sets the 'local_3' decay to 0 instead of 0.5), and which of local_2..local_5 is frequency and which is decay, are not fully pinned down."
-status = "in_progress"
+status = "verified"
 verification = "snapshot"
 
 [[tu.target]]
