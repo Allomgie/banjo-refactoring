@@ -1,0 +1,217 @@
+# Harness specification for bt_game_core::world::spatial::grid, the plan's rest
+# `rest_spatial_grid_b` (g1/spatial_grid.md; docs/VERIFICATION.md section 4):
+# the neighbourhood queries' conversion of a whole-unit position (func_800BDD24, func_800BE09C) of core2/1E96E60.c (decomp dd255b2) where it stops the game.
+#
+# D_80128410 is one block of 0x48 bytes (the cube array's pointer, the lowest
+# and highest cube coordinates, the two strides, the cube count, the
+# dimensions, the outside cube at +0x34 (D_80128444: the node range, then the
+# prop range, a start and a count each), the cube size at +0x3C (D_8012844C),
+# the outside cube's plain-node byte at +0x3E (D_8012844E), the inverse cube
+# size at +0x40 (D_80128450) and the plain-node array's pointer at +0x44
+# (D_80128454)); the cube array is an object of the case that the pointers of
+# the original point into: a cube is its pointer for the original and its id
+# for the port, the adapter turns one into the other (the array's address
+# plus 8 times the id; the address of D_80128444 for the outside cube).
+#
+# This file: 3 x 3 x 3 cubes, the lowest cube (-1, -2, 0), the inverse cube size exactly 1.0 (a cube edge of 1 unit, which no map has) so that a position near 2^31 gives a product that no longer converts: the conversion stops the original before the list is written. The positions come near the grid's cubes (-4 to 4) and from the whole word range with the extremes as specials.
+
+module = "bt_game_core::world::spatial::grid"
+tu = "core2/1E96E60.c"
+# The functions read the grid's block and the cubes' counts and write a caller's list or a scratch list: snapshot (R-6.5), confirmed.
+verification = "snapshot"
+callees = "function"
+cases = 800
+
+# ---- layouts ----
+
+[[layout]]
+name = "Grid"
+size = 0x48
+fields = [
+  { offset = 0x00, type = "ptr", name = "cubes", points_to = "CubeArray" },
+  { offset = 0x04, type = "i32", name = "min_x", range = [-1.0, -1.0] },
+  { offset = 0x08, type = "i32", name = "min_y", range = [-2.0, -2.0] },
+  { offset = 0x0c, type = "i32", name = "min_z", range = [0.0, 0.0] },
+  { offset = 0x10, type = "i32", name = "max_x", range = [1.0, 1.0] },
+  { offset = 0x14, type = "i32", name = "max_y", range = [0.0, 0.0] },
+  { offset = 0x18, type = "i32", name = "max_z", range = [2.0, 2.0] },
+  { offset = 0x1c, type = "i32", name = "stride_y", range = [3.0, 3.0] },
+  { offset = 0x20, type = "i32", name = "stride_z", range = [9.0, 9.0] },
+  { offset = 0x24, type = "i32", name = "cube_count", range = [27.0, 27.0] },
+  { offset = 0x28, type = "i32", name = "dim_x", range = [3.0, 3.0] },
+  { offset = 0x2c, type = "i32", name = "dim_y", range = [3.0, 3.0] },
+  { offset = 0x30, type = "i32", name = "dim_z", range = [3.0, 3.0] },
+  { offset = 0x34, type = "i16", name = "outside_nodes_start", range = "any" },
+  { offset = 0x36, type = "i16", name = "outside_nodes_count", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x38, type = "i16", name = "outside_props_start", range = "any" },
+  { offset = 0x3a, type = "i16", name = "outside_props_count", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x3c, type = "i16", name = "cube_size", range = [500.0, 1000.0], special = [500, 1000] },
+  { offset = 0x3e, type = "u8", name = "outside_plain_nodes", range = "any" },
+  { offset = 0x40, type = "f32", name = "inverse_cube_size", range = [1.0, 1.0], special = [1.0] },
+  { offset = 0x44, type = "ptr", name = "plain_nodes", points_to = "PlainNodes" },
+]
+
+# The cube array: the cubes' node and prop counts drawn a cube, one cube more than the
+# grid holds so that the end of the array lies in the object.
+[[layout]]
+name = "CubeArray"
+size = 0xe0
+fields = [
+  { offset = 0x02, type = "i16", name = "nodes_count_0", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x06, type = "i16", name = "props_count_0", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x0a, type = "i16", name = "nodes_count_1", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x0e, type = "i16", name = "props_count_1", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x12, type = "i16", name = "nodes_count_2", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x16, type = "i16", name = "props_count_2", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x1a, type = "i16", name = "nodes_count_3", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x1e, type = "i16", name = "props_count_3", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x22, type = "i16", name = "nodes_count_4", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x26, type = "i16", name = "props_count_4", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x2a, type = "i16", name = "nodes_count_5", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x2e, type = "i16", name = "props_count_5", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x32, type = "i16", name = "nodes_count_6", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x36, type = "i16", name = "props_count_6", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x3a, type = "i16", name = "nodes_count_7", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x3e, type = "i16", name = "props_count_7", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x42, type = "i16", name = "nodes_count_8", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x46, type = "i16", name = "props_count_8", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x4a, type = "i16", name = "nodes_count_9", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x4e, type = "i16", name = "props_count_9", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x52, type = "i16", name = "nodes_count_10", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x56, type = "i16", name = "props_count_10", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x5a, type = "i16", name = "nodes_count_11", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x5e, type = "i16", name = "props_count_11", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x62, type = "i16", name = "nodes_count_12", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x66, type = "i16", name = "props_count_12", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x6a, type = "i16", name = "nodes_count_13", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x6e, type = "i16", name = "props_count_13", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x72, type = "i16", name = "nodes_count_14", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x76, type = "i16", name = "props_count_14", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x7a, type = "i16", name = "nodes_count_15", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x7e, type = "i16", name = "props_count_15", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x82, type = "i16", name = "nodes_count_16", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x86, type = "i16", name = "props_count_16", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x8a, type = "i16", name = "nodes_count_17", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x8e, type = "i16", name = "props_count_17", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x92, type = "i16", name = "nodes_count_18", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x96, type = "i16", name = "props_count_18", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x9a, type = "i16", name = "nodes_count_19", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x9e, type = "i16", name = "props_count_19", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0xa2, type = "i16", name = "nodes_count_20", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0xa6, type = "i16", name = "props_count_20", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0xaa, type = "i16", name = "nodes_count_21", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0xae, type = "i16", name = "props_count_21", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0xb2, type = "i16", name = "nodes_count_22", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0xb6, type = "i16", name = "props_count_22", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0xba, type = "i16", name = "nodes_count_23", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0xbe, type = "i16", name = "props_count_23", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0xc2, type = "i16", name = "nodes_count_24", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0xc6, type = "i16", name = "props_count_24", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0xca, type = "i16", name = "nodes_count_25", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0xce, type = "i16", name = "props_count_25", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0xd2, type = "i16", name = "nodes_count_26", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0xd6, type = "i16", name = "props_count_26", range = [0.0, 1.0], special = [0, 1] },
+]
+
+# The plain-node array: a byte a cube (random bytes).
+[[layout]]
+name = "PlainNodes"
+size = 0x1c
+fields = [
+]
+
+# A list of cube pointers: D_80128458 (28 words) and the caller's list of func_800BE09C.
+[[layout]]
+name = "CubeList28"
+size = 0x70
+fields = [
+  { offset = 0x00, type = "ptr", name = "cube0" },
+  { offset = 0x04, type = "ptr", name = "cube1" },
+  { offset = 0x08, type = "ptr", name = "cube2" },
+  { offset = 0x0c, type = "ptr", name = "cube3" },
+  { offset = 0x10, type = "ptr", name = "cube4" },
+  { offset = 0x14, type = "ptr", name = "cube5" },
+  { offset = 0x18, type = "ptr", name = "cube6" },
+  { offset = 0x1c, type = "ptr", name = "cube7" },
+  { offset = 0x20, type = "ptr", name = "cube8" },
+  { offset = 0x24, type = "ptr", name = "cube9" },
+  { offset = 0x28, type = "ptr", name = "cube10" },
+  { offset = 0x2c, type = "ptr", name = "cube11" },
+  { offset = 0x30, type = "ptr", name = "cube12" },
+  { offset = 0x34, type = "ptr", name = "cube13" },
+  { offset = 0x38, type = "ptr", name = "cube14" },
+  { offset = 0x3c, type = "ptr", name = "cube15" },
+  { offset = 0x40, type = "ptr", name = "cube16" },
+  { offset = 0x44, type = "ptr", name = "cube17" },
+  { offset = 0x48, type = "ptr", name = "cube18" },
+  { offset = 0x4c, type = "ptr", name = "cube19" },
+  { offset = 0x50, type = "ptr", name = "cube20" },
+  { offset = 0x54, type = "ptr", name = "cube21" },
+  { offset = 0x58, type = "ptr", name = "cube22" },
+  { offset = 0x5c, type = "ptr", name = "cube23" },
+  { offset = 0x60, type = "ptr", name = "cube24" },
+  { offset = 0x64, type = "ptr", name = "cube25" },
+  { offset = 0x68, type = "ptr", name = "cube26" },
+  { offset = 0x6c, type = "ptr", name = "cube27" },
+]
+
+# ---- state ----
+
+[[state]]
+name = "grid"
+global = "D_80128410"
+layout = "Grid"
+
+[[state]]
+name = "nearby_nodes"
+global = "D_80128458"
+layout = "CubeList28"
+
+# ---- the functions ----
+
+[[function]]
+original = "func_800BDD24"
+rust = "Spatial::find_cubes_with_nodes_around"
+returns = "ptr"
+traps = "float_to_int"
+allow = ["func_800E9DC4"]
+inputs = [
+  { name = "pos", type = "i32[3]", range = [-4.0, 4.0], special = [-4, -3, -2, -1, 0, 1, 2, 3, 4] },
+]
+notes = "F21 with a cube edge of one unit: the cubes next to the grid, and positions whose product with 1.0, less the lowest cube, no longer converts (the list stays as it was)."
+
+[[function]]
+original = "func_800BE09C"
+rust = "CubeGrid::cubes_with_props_around"
+returns = "i32"
+traps = "float_to_int"
+allow = ["func_800E9DCC"]
+inputs = [
+  { name = "out", type = "CubeList28*" },
+  { name = "pos", type = "i32[3]", range = [-4.0, 4.0], special = [-4, -3, -2, -1, 0, 1, 2, 3, 4] },
+]
+notes = "F22 with a cube edge of one unit, as F21."
+
+[[function]]
+original = "func_800BDD24"
+rust = "Spatial::find_cubes_with_nodes_around"
+returns = "ptr"
+traps = "float_to_int"
+allow = ["func_800E9DC4"]
+inputs = [
+  { name = "pos", type = "i32[3]", range = "any", special = [2147483647, 2147483584, 2147483520, 2147483392, -2147483648, -2147483647, 0, 1, -1] },
+]
+notes = "F21 with a cube edge of one unit: the cubes next to the grid, and positions whose product with 1.0, less the lowest cube, no longer converts (the list stays as it was)."
+
+[[function]]
+original = "func_800BE09C"
+rust = "CubeGrid::cubes_with_props_around"
+returns = "i32"
+traps = "float_to_int"
+allow = ["func_800E9DCC"]
+inputs = [
+  { name = "out", type = "CubeList28*" },
+  { name = "pos", type = "i32[3]", range = "any", special = [2147483647, 2147483584, 2147483520, 2147483392, -2147483648, -2147483647, 0, 1, -1] },
+]
+notes = "F22 with a cube edge of one unit, as F21."
+

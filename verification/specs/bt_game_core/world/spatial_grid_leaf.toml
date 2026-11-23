@@ -107,6 +107,15 @@ stubs = [
 notes = "The leaf's entry point 5."
 
 [[function]]
+original = "func_800BDD00"
+rust = "register_cube_zones"
+inputs = []
+stubs = [
+  { callee = "_gccubeDll_entrypoint_6", args = ["ptr"] },
+]
+notes = "The leaf's entry point 6 (the part rest_spatial_grid_b): collects the zones the cubes hold."
+
+[[function]]
 original = "func_800BDC68"
 rust = "read_cubes"
 inputs = [

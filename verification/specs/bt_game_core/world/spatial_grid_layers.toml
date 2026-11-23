@@ -1,0 +1,226 @@
+# Harness specification for bt_game_core::world::spatial::grid, the plan's rest
+# `rest_spatial_grid_b` (g1/spatial_grid.md; docs/VERIFICATION.md section 4):
+# the node counts per grid layer: func_800D2CD0 (the count) and func_800D2E4C (the free) of core2/1EAC200.c (decomp dd255b2).
+#
+# D_80128410 is one block of 0x48 bytes (the cube array's pointer, the lowest
+# and highest cube coordinates, the two strides, the cube count, the
+# dimensions, the outside cube at +0x34 (D_80128444: the node range, then the
+# prop range, a start and a count each), the cube size at +0x3C (D_8012844C),
+# the outside cube's plain-node byte at +0x3E (D_8012844E), the inverse cube
+# size at +0x40 (D_80128450) and the plain-node array's pointer at +0x44
+# (D_80128454)); the cube array is an object of the case that the pointers of
+# the original point into: a cube is its pointer for the original and its id
+# for the port, the adapter turns one into the other (the array's address
+# plus 8 times the id; the address of D_80128444 for the outside cube).
+#
+# This file: the count walks cubes at index y * 3 + x + z * 9 of a 27-cube array (strides 3 and 9) with the dimensions drawn from 0 to 3 each: grids of no, one and several layers, and of no cubes; a cube's node range has a start of 0 (not counted), -1, 1 or 2 and a count from -3 to 3 with the halfword extremes as specials (the layer sums wrap). The pointer of D_80132DB0 is the node pool (only its element size is read: the first element's address).
+
+module = "bt_game_core::world::spatial::grid"
+tu = "core2/1EAC200.c"
+# The functions read the grid's block and the cubes' node ranges and write the counts' block and heap, or read the counts: snapshot (R-6.5), confirmed.
+verification = "snapshot"
+callees = "function"
+cases = 400
+
+[heap]
+alloc = "heap_alloc"
+free = "heap_free"
+
+# ---- layouts ----
+
+[[layout]]
+name = "Grid"
+size = 0x48
+fields = [
+  { offset = 0x00, type = "ptr", name = "cubes", points_to = "CubeArray" },
+  { offset = 0x04, type = "i32", name = "min_x", range = [-1.0, -1.0] },
+  { offset = 0x08, type = "i32", name = "min_y", range = [-2.0, -2.0] },
+  { offset = 0x0c, type = "i32", name = "min_z", range = [0.0, 0.0] },
+  { offset = 0x10, type = "i32", name = "max_x", range = [1.0, 1.0] },
+  { offset = 0x14, type = "i32", name = "max_y", range = [0.0, 0.0] },
+  { offset = 0x18, type = "i32", name = "max_z", range = [2.0, 2.0] },
+  { offset = 0x1c, type = "i32", name = "stride_y", range = [3.0, 3.0] },
+  { offset = 0x20, type = "i32", name = "stride_z", range = [9.0, 9.0] },
+  { offset = 0x24, type = "i32", name = "cube_count", range = [27.0, 27.0] },
+  { offset = 0x28, type = "i32", name = "dim_x", range = [0.0, 3.0], special = [0, 1, 3] },
+  { offset = 0x2c, type = "i32", name = "dim_y", range = [0.0, 3.0], special = [0, 1, 3] },
+  { offset = 0x30, type = "i32", name = "dim_z", range = [0.0, 3.0], special = [0, 1, 3] },
+  { offset = 0x34, type = "i16", name = "outside_nodes_start", range = "any" },
+  { offset = 0x36, type = "i16", name = "outside_nodes_count", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x38, type = "i16", name = "outside_props_start", range = "any" },
+  { offset = 0x3a, type = "i16", name = "outside_props_count", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x3c, type = "i16", name = "cube_size", range = [500.0, 1000.0], special = [500, 1000] },
+  { offset = 0x3e, type = "u8", name = "outside_plain_nodes", range = "any" },
+  { offset = 0x40, type = "f32", name = "inverse_cube_size", range = [0.002, 0.002], special = [0.002] },
+  { offset = 0x44, type = "ptr", name = "plain_nodes", points_to = "PlainNodes" },
+]
+
+# The cube array: the cubes' node and prop counts drawn a cube, one cube more than the
+# grid holds so that the end of the array lies in the object.
+[[layout]]
+name = "CubeArray"
+size = 0xe0
+fields = [
+  { offset = 0x00, type = "i16", name = "nodes_start_0", range = [-1.0, 2.0], special = [-1, 0, 1] },
+  { offset = 0x02, type = "i16", name = "nodes_count_0", range = [-3.0, 3.0], special = [0, 1, 32767, -32768, -1] },
+  { offset = 0x06, type = "i16", name = "props_count_0", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x08, type = "i16", name = "nodes_start_1", range = [-1.0, 2.0], special = [-1, 0, 1] },
+  { offset = 0x0a, type = "i16", name = "nodes_count_1", range = [-3.0, 3.0], special = [0, 1, 32767, -32768, -1] },
+  { offset = 0x0e, type = "i16", name = "props_count_1", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x10, type = "i16", name = "nodes_start_2", range = [-1.0, 2.0], special = [-1, 0, 1] },
+  { offset = 0x12, type = "i16", name = "nodes_count_2", range = [-3.0, 3.0], special = [0, 1, 32767, -32768, -1] },
+  { offset = 0x16, type = "i16", name = "props_count_2", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x18, type = "i16", name = "nodes_start_3", range = [-1.0, 2.0], special = [-1, 0, 1] },
+  { offset = 0x1a, type = "i16", name = "nodes_count_3", range = [-3.0, 3.0], special = [0, 1, 32767, -32768, -1] },
+  { offset = 0x1e, type = "i16", name = "props_count_3", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x20, type = "i16", name = "nodes_start_4", range = [-1.0, 2.0], special = [-1, 0, 1] },
+  { offset = 0x22, type = "i16", name = "nodes_count_4", range = [-3.0, 3.0], special = [0, 1, 32767, -32768, -1] },
+  { offset = 0x26, type = "i16", name = "props_count_4", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x28, type = "i16", name = "nodes_start_5", range = [-1.0, 2.0], special = [-1, 0, 1] },
+  { offset = 0x2a, type = "i16", name = "nodes_count_5", range = [-3.0, 3.0], special = [0, 1, 32767, -32768, -1] },
+  { offset = 0x2e, type = "i16", name = "props_count_5", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x30, type = "i16", name = "nodes_start_6", range = [-1.0, 2.0], special = [-1, 0, 1] },
+  { offset = 0x32, type = "i16", name = "nodes_count_6", range = [-3.0, 3.0], special = [0, 1, 32767, -32768, -1] },
+  { offset = 0x36, type = "i16", name = "props_count_6", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x38, type = "i16", name = "nodes_start_7", range = [-1.0, 2.0], special = [-1, 0, 1] },
+  { offset = 0x3a, type = "i16", name = "nodes_count_7", range = [-3.0, 3.0], special = [0, 1, 32767, -32768, -1] },
+  { offset = 0x3e, type = "i16", name = "props_count_7", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x40, type = "i16", name = "nodes_start_8", range = [-1.0, 2.0], special = [-1, 0, 1] },
+  { offset = 0x42, type = "i16", name = "nodes_count_8", range = [-3.0, 3.0], special = [0, 1, 32767, -32768, -1] },
+  { offset = 0x46, type = "i16", name = "props_count_8", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x48, type = "i16", name = "nodes_start_9", range = [-1.0, 2.0], special = [-1, 0, 1] },
+  { offset = 0x4a, type = "i16", name = "nodes_count_9", range = [-3.0, 3.0], special = [0, 1, 32767, -32768, -1] },
+  { offset = 0x4e, type = "i16", name = "props_count_9", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x50, type = "i16", name = "nodes_start_10", range = [-1.0, 2.0], special = [-1, 0, 1] },
+  { offset = 0x52, type = "i16", name = "nodes_count_10", range = [-3.0, 3.0], special = [0, 1, 32767, -32768, -1] },
+  { offset = 0x56, type = "i16", name = "props_count_10", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x58, type = "i16", name = "nodes_start_11", range = [-1.0, 2.0], special = [-1, 0, 1] },
+  { offset = 0x5a, type = "i16", name = "nodes_count_11", range = [-3.0, 3.0], special = [0, 1, 32767, -32768, -1] },
+  { offset = 0x5e, type = "i16", name = "props_count_11", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x60, type = "i16", name = "nodes_start_12", range = [-1.0, 2.0], special = [-1, 0, 1] },
+  { offset = 0x62, type = "i16", name = "nodes_count_12", range = [-3.0, 3.0], special = [0, 1, 32767, -32768, -1] },
+  { offset = 0x66, type = "i16", name = "props_count_12", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x68, type = "i16", name = "nodes_start_13", range = [-1.0, 2.0], special = [-1, 0, 1] },
+  { offset = 0x6a, type = "i16", name = "nodes_count_13", range = [-3.0, 3.0], special = [0, 1, 32767, -32768, -1] },
+  { offset = 0x6e, type = "i16", name = "props_count_13", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x70, type = "i16", name = "nodes_start_14", range = [-1.0, 2.0], special = [-1, 0, 1] },
+  { offset = 0x72, type = "i16", name = "nodes_count_14", range = [-3.0, 3.0], special = [0, 1, 32767, -32768, -1] },
+  { offset = 0x76, type = "i16", name = "props_count_14", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x78, type = "i16", name = "nodes_start_15", range = [-1.0, 2.0], special = [-1, 0, 1] },
+  { offset = 0x7a, type = "i16", name = "nodes_count_15", range = [-3.0, 3.0], special = [0, 1, 32767, -32768, -1] },
+  { offset = 0x7e, type = "i16", name = "props_count_15", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x80, type = "i16", name = "nodes_start_16", range = [-1.0, 2.0], special = [-1, 0, 1] },
+  { offset = 0x82, type = "i16", name = "nodes_count_16", range = [-3.0, 3.0], special = [0, 1, 32767, -32768, -1] },
+  { offset = 0x86, type = "i16", name = "props_count_16", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x88, type = "i16", name = "nodes_start_17", range = [-1.0, 2.0], special = [-1, 0, 1] },
+  { offset = 0x8a, type = "i16", name = "nodes_count_17", range = [-3.0, 3.0], special = [0, 1, 32767, -32768, -1] },
+  { offset = 0x8e, type = "i16", name = "props_count_17", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x90, type = "i16", name = "nodes_start_18", range = [-1.0, 2.0], special = [-1, 0, 1] },
+  { offset = 0x92, type = "i16", name = "nodes_count_18", range = [-3.0, 3.0], special = [0, 1, 32767, -32768, -1] },
+  { offset = 0x96, type = "i16", name = "props_count_18", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x98, type = "i16", name = "nodes_start_19", range = [-1.0, 2.0], special = [-1, 0, 1] },
+  { offset = 0x9a, type = "i16", name = "nodes_count_19", range = [-3.0, 3.0], special = [0, 1, 32767, -32768, -1] },
+  { offset = 0x9e, type = "i16", name = "props_count_19", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0xa0, type = "i16", name = "nodes_start_20", range = [-1.0, 2.0], special = [-1, 0, 1] },
+  { offset = 0xa2, type = "i16", name = "nodes_count_20", range = [-3.0, 3.0], special = [0, 1, 32767, -32768, -1] },
+  { offset = 0xa6, type = "i16", name = "props_count_20", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0xa8, type = "i16", name = "nodes_start_21", range = [-1.0, 2.0], special = [-1, 0, 1] },
+  { offset = 0xaa, type = "i16", name = "nodes_count_21", range = [-3.0, 3.0], special = [0, 1, 32767, -32768, -1] },
+  { offset = 0xae, type = "i16", name = "props_count_21", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0xb0, type = "i16", name = "nodes_start_22", range = [-1.0, 2.0], special = [-1, 0, 1] },
+  { offset = 0xb2, type = "i16", name = "nodes_count_22", range = [-3.0, 3.0], special = [0, 1, 32767, -32768, -1] },
+  { offset = 0xb6, type = "i16", name = "props_count_22", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0xb8, type = "i16", name = "nodes_start_23", range = [-1.0, 2.0], special = [-1, 0, 1] },
+  { offset = 0xba, type = "i16", name = "nodes_count_23", range = [-3.0, 3.0], special = [0, 1, 32767, -32768, -1] },
+  { offset = 0xbe, type = "i16", name = "props_count_23", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0xc0, type = "i16", name = "nodes_start_24", range = [-1.0, 2.0], special = [-1, 0, 1] },
+  { offset = 0xc2, type = "i16", name = "nodes_count_24", range = [-3.0, 3.0], special = [0, 1, 32767, -32768, -1] },
+  { offset = 0xc6, type = "i16", name = "props_count_24", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0xc8, type = "i16", name = "nodes_start_25", range = [-1.0, 2.0], special = [-1, 0, 1] },
+  { offset = 0xca, type = "i16", name = "nodes_count_25", range = [-3.0, 3.0], special = [0, 1, 32767, -32768, -1] },
+  { offset = 0xce, type = "i16", name = "props_count_25", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0xd0, type = "i16", name = "nodes_start_26", range = [-1.0, 2.0], special = [-1, 0, 1] },
+  { offset = 0xd2, type = "i16", name = "nodes_count_26", range = [-3.0, 3.0], special = [0, 1, 32767, -32768, -1] },
+  { offset = 0xd6, type = "i16", name = "props_count_26", range = [0.0, 1.0], special = [0, 1] },
+]
+
+# The plain-node array: a byte a cube (random bytes).
+[[layout]]
+name = "PlainNodes"
+size = 0x1c
+fields = [
+]
+
+# The node props' pool (D_80132DB0 points at it): only the element size is read.
+[[layout]]
+name = "NodePool"
+size = 0xe0
+fields = [
+  { offset = 0x00, type = "i16", name = "element_size", range = [20.0, 20.0] },
+  { offset = 0x02, type = "i16", name = "capacity", range = [11.0, 11.0] },
+]
+
+# The variable D_80132DB0.
+[[layout]]
+name = "NodePoolRef"
+size = 0x4
+fields = [
+  { offset = 0x00, type = "ptr", name = "pool", points_to = "NodePool" },
+]
+
+# The counts of the layers (a block of the case; the count function allocates a new one).
+[[layout]]
+name = "Counts"
+size = 0x10
+fields = [
+  { offset = 0x00, type = "i16", name = "c0", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x02, type = "i16", name = "c1", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x04, type = "i16", name = "c2", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x06, type = "i16", name = "c3", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x08, type = "i16", name = "c4", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x0a, type = "i16", name = "c5", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x0c, type = "i16", name = "c6", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x0e, type = "i16", name = "c7", range = [-2.0, 2.0], special = [0] },
+]
+
+# D_8012B360: the pointer to the counts and the number of layers.
+[[layout]]
+name = "LayerCounts"
+size = 0x8
+fields = [
+  { offset = 0x00, type = "ptr", name = "counts", points_to = "Counts", nullable = true },
+  { offset = 0x04, type = "i32", name = "layer_count", range = "any", special = [0, 1, 3, -1] },
+]
+
+# ---- state ----
+
+[[state]]
+name = "grid"
+global = "D_80128410"
+layout = "Grid"
+
+[[state]]
+name = "nodes"
+global = "D_80132DB0"
+layout = "NodePoolRef"
+
+[[state]]
+name = "layer_counts"
+global = "D_8012B360"
+layout = "LayerCounts"
+
+# ---- the functions ----
+
+[[function]]
+original = "func_800D2CD0"
+rust = "count_layer_nodes"
+allow = ["func_800BE58C", "func_800BE52C", "func_800E9D68", "func_800E9DC4", "func_800B42A0", "func_800B39D0", "func_800EE830"]
+inputs = []
+notes = "F31. A zeroed halfword count per layer (the dimension y) on the served heap, then every cube in the order y, x, z: a cube with a node range that has a first element (a start other than 0) adds its node count."
+
+[[function]]
+original = "func_800D2E4C"
+rust = "Spatial::free_layer_counts"
+inputs = []
+notes = "F32. Frees the counts block (if there is one) and clears the pointer and the number of layers. [D]: int without a result."
+

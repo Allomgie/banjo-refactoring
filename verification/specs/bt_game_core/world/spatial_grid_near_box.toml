@@ -1,0 +1,790 @@
+# Harness specification for bt_game_core::world::spatial::grid, the plan's rest
+# `rest_spatial_grid_b` (g1/spatial_grid.md; docs/VERIFICATION.md section 4):
+# the neighbourhood queries and the shape getters of core2/1E96E60.c (decomp dd255b2), a grid of 4 x 5 x 6 cubes.
+#
+# D_80128410 is one block of 0x48 bytes (the cube array's pointer, the lowest
+# and highest cube coordinates, the two strides, the cube count, the
+# dimensions, the outside cube at +0x34 (D_80128444: the node range, then the
+# prop range, a start and a count each), the cube size at +0x3C (D_8012844C),
+# the outside cube's plain-node byte at +0x3E (D_8012844E), the inverse cube
+# size at +0x40 (D_80128450) and the plain-node array's pointer at +0x44
+# (D_80128454)); the cube array is an object of the case that the pointers of
+# the original point into: a cube is its pointer for the original and its id
+# for the port, the adapter turns one into the other (the array's address
+# plus 8 times the id; the address of D_80128444 for the outside cube).
+#
+# This file: 4 x 5 x 6 cubes (every dimension different, so that a dimension or a stride of the wrong axis shows, and a centre can be one or two cubes in from a face), the lowest cube (-1, -2, 0), strides 4 and 20, the inverse cube size 0.002 (a cube edge of 500). The entries with the position in the grid's inside run the original's fast order from first cubes other than 0.
+
+module = "bt_game_core::world::spatial::grid"
+tu = "core2/1E96E60.c"
+# The functions read the grid's block and the cubes' counts and write a caller's list or array or a scratch list, or return an address: snapshot (R-6.5), confirmed.
+verification = "snapshot"
+callees = "function"
+cases = 800
+
+# ---- layouts ----
+
+[[layout]]
+name = "Grid"
+size = 0x48
+fields = [
+  { offset = 0x00, type = "ptr", name = "cubes", points_to = "CubeArray" },
+  { offset = 0x04, type = "i32", name = "min_x", range = [-1.0, -1.0] },
+  { offset = 0x08, type = "i32", name = "min_y", range = [-2.0, -2.0] },
+  { offset = 0x0c, type = "i32", name = "min_z", range = [0.0, 0.0] },
+  { offset = 0x10, type = "i32", name = "max_x", range = [2.0, 2.0] },
+  { offset = 0x14, type = "i32", name = "max_y", range = [2.0, 2.0] },
+  { offset = 0x18, type = "i32", name = "max_z", range = [5.0, 5.0] },
+  { offset = 0x1c, type = "i32", name = "stride_y", range = [4.0, 4.0] },
+  { offset = 0x20, type = "i32", name = "stride_z", range = [20.0, 20.0] },
+  { offset = 0x24, type = "i32", name = "cube_count", range = [120.0, 120.0] },
+  { offset = 0x28, type = "i32", name = "dim_x", range = [4.0, 4.0] },
+  { offset = 0x2c, type = "i32", name = "dim_y", range = [5.0, 5.0] },
+  { offset = 0x30, type = "i32", name = "dim_z", range = [6.0, 6.0] },
+  { offset = 0x34, type = "i16", name = "outside_nodes_start", range = "any" },
+  { offset = 0x36, type = "i16", name = "outside_nodes_count", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x38, type = "i16", name = "outside_props_start", range = "any" },
+  { offset = 0x3a, type = "i16", name = "outside_props_count", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x3c, type = "i16", name = "cube_size", range = [500.0, 1000.0], special = [500, 1000] },
+  { offset = 0x3e, type = "u8", name = "outside_plain_nodes", range = "any" },
+  { offset = 0x40, type = "f32", name = "inverse_cube_size", range = [0.002, 0.002], special = [0.002] },
+  { offset = 0x44, type = "ptr", name = "plain_nodes", points_to = "PlainNodes" },
+]
+
+# The cube array: the cubes' node and prop counts drawn a cube, one cube more than the
+# grid holds so that the end of the array lies in the object.
+[[layout]]
+name = "CubeArray"
+size = 0x3c8
+fields = [
+  { offset = 0x02, type = "i16", name = "nodes_count_0", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x06, type = "i16", name = "props_count_0", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x0a, type = "i16", name = "nodes_count_1", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x0e, type = "i16", name = "props_count_1", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x12, type = "i16", name = "nodes_count_2", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x16, type = "i16", name = "props_count_2", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x1a, type = "i16", name = "nodes_count_3", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x1e, type = "i16", name = "props_count_3", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x22, type = "i16", name = "nodes_count_4", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x26, type = "i16", name = "props_count_4", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x2a, type = "i16", name = "nodes_count_5", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x2e, type = "i16", name = "props_count_5", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x32, type = "i16", name = "nodes_count_6", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x36, type = "i16", name = "props_count_6", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x3a, type = "i16", name = "nodes_count_7", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x3e, type = "i16", name = "props_count_7", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x42, type = "i16", name = "nodes_count_8", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x46, type = "i16", name = "props_count_8", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x4a, type = "i16", name = "nodes_count_9", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x4e, type = "i16", name = "props_count_9", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x52, type = "i16", name = "nodes_count_10", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x56, type = "i16", name = "props_count_10", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x5a, type = "i16", name = "nodes_count_11", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x5e, type = "i16", name = "props_count_11", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x62, type = "i16", name = "nodes_count_12", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x66, type = "i16", name = "props_count_12", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x6a, type = "i16", name = "nodes_count_13", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x6e, type = "i16", name = "props_count_13", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x72, type = "i16", name = "nodes_count_14", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x76, type = "i16", name = "props_count_14", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x7a, type = "i16", name = "nodes_count_15", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x7e, type = "i16", name = "props_count_15", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x82, type = "i16", name = "nodes_count_16", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x86, type = "i16", name = "props_count_16", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x8a, type = "i16", name = "nodes_count_17", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x8e, type = "i16", name = "props_count_17", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x92, type = "i16", name = "nodes_count_18", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x96, type = "i16", name = "props_count_18", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x9a, type = "i16", name = "nodes_count_19", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x9e, type = "i16", name = "props_count_19", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0xa2, type = "i16", name = "nodes_count_20", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0xa6, type = "i16", name = "props_count_20", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0xaa, type = "i16", name = "nodes_count_21", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0xae, type = "i16", name = "props_count_21", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0xb2, type = "i16", name = "nodes_count_22", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0xb6, type = "i16", name = "props_count_22", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0xba, type = "i16", name = "nodes_count_23", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0xbe, type = "i16", name = "props_count_23", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0xc2, type = "i16", name = "nodes_count_24", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0xc6, type = "i16", name = "props_count_24", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0xca, type = "i16", name = "nodes_count_25", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0xce, type = "i16", name = "props_count_25", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0xd2, type = "i16", name = "nodes_count_26", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0xd6, type = "i16", name = "props_count_26", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0xda, type = "i16", name = "nodes_count_27", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0xde, type = "i16", name = "props_count_27", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0xe2, type = "i16", name = "nodes_count_28", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0xe6, type = "i16", name = "props_count_28", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0xea, type = "i16", name = "nodes_count_29", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0xee, type = "i16", name = "props_count_29", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0xf2, type = "i16", name = "nodes_count_30", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0xf6, type = "i16", name = "props_count_30", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0xfa, type = "i16", name = "nodes_count_31", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0xfe, type = "i16", name = "props_count_31", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x102, type = "i16", name = "nodes_count_32", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x106, type = "i16", name = "props_count_32", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x10a, type = "i16", name = "nodes_count_33", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x10e, type = "i16", name = "props_count_33", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x112, type = "i16", name = "nodes_count_34", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x116, type = "i16", name = "props_count_34", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x11a, type = "i16", name = "nodes_count_35", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x11e, type = "i16", name = "props_count_35", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x122, type = "i16", name = "nodes_count_36", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x126, type = "i16", name = "props_count_36", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x12a, type = "i16", name = "nodes_count_37", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x12e, type = "i16", name = "props_count_37", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x132, type = "i16", name = "nodes_count_38", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x136, type = "i16", name = "props_count_38", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x13a, type = "i16", name = "nodes_count_39", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x13e, type = "i16", name = "props_count_39", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x142, type = "i16", name = "nodes_count_40", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x146, type = "i16", name = "props_count_40", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x14a, type = "i16", name = "nodes_count_41", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x14e, type = "i16", name = "props_count_41", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x152, type = "i16", name = "nodes_count_42", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x156, type = "i16", name = "props_count_42", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x15a, type = "i16", name = "nodes_count_43", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x15e, type = "i16", name = "props_count_43", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x162, type = "i16", name = "nodes_count_44", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x166, type = "i16", name = "props_count_44", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x16a, type = "i16", name = "nodes_count_45", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x16e, type = "i16", name = "props_count_45", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x172, type = "i16", name = "nodes_count_46", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x176, type = "i16", name = "props_count_46", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x17a, type = "i16", name = "nodes_count_47", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x17e, type = "i16", name = "props_count_47", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x182, type = "i16", name = "nodes_count_48", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x186, type = "i16", name = "props_count_48", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x18a, type = "i16", name = "nodes_count_49", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x18e, type = "i16", name = "props_count_49", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x192, type = "i16", name = "nodes_count_50", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x196, type = "i16", name = "props_count_50", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x19a, type = "i16", name = "nodes_count_51", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x19e, type = "i16", name = "props_count_51", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x1a2, type = "i16", name = "nodes_count_52", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x1a6, type = "i16", name = "props_count_52", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x1aa, type = "i16", name = "nodes_count_53", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x1ae, type = "i16", name = "props_count_53", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x1b2, type = "i16", name = "nodes_count_54", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x1b6, type = "i16", name = "props_count_54", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x1ba, type = "i16", name = "nodes_count_55", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x1be, type = "i16", name = "props_count_55", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x1c2, type = "i16", name = "nodes_count_56", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x1c6, type = "i16", name = "props_count_56", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x1ca, type = "i16", name = "nodes_count_57", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x1ce, type = "i16", name = "props_count_57", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x1d2, type = "i16", name = "nodes_count_58", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x1d6, type = "i16", name = "props_count_58", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x1da, type = "i16", name = "nodes_count_59", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x1de, type = "i16", name = "props_count_59", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x1e2, type = "i16", name = "nodes_count_60", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x1e6, type = "i16", name = "props_count_60", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x1ea, type = "i16", name = "nodes_count_61", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x1ee, type = "i16", name = "props_count_61", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x1f2, type = "i16", name = "nodes_count_62", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x1f6, type = "i16", name = "props_count_62", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x1fa, type = "i16", name = "nodes_count_63", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x1fe, type = "i16", name = "props_count_63", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x202, type = "i16", name = "nodes_count_64", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x206, type = "i16", name = "props_count_64", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x20a, type = "i16", name = "nodes_count_65", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x20e, type = "i16", name = "props_count_65", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x212, type = "i16", name = "nodes_count_66", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x216, type = "i16", name = "props_count_66", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x21a, type = "i16", name = "nodes_count_67", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x21e, type = "i16", name = "props_count_67", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x222, type = "i16", name = "nodes_count_68", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x226, type = "i16", name = "props_count_68", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x22a, type = "i16", name = "nodes_count_69", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x22e, type = "i16", name = "props_count_69", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x232, type = "i16", name = "nodes_count_70", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x236, type = "i16", name = "props_count_70", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x23a, type = "i16", name = "nodes_count_71", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x23e, type = "i16", name = "props_count_71", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x242, type = "i16", name = "nodes_count_72", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x246, type = "i16", name = "props_count_72", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x24a, type = "i16", name = "nodes_count_73", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x24e, type = "i16", name = "props_count_73", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x252, type = "i16", name = "nodes_count_74", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x256, type = "i16", name = "props_count_74", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x25a, type = "i16", name = "nodes_count_75", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x25e, type = "i16", name = "props_count_75", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x262, type = "i16", name = "nodes_count_76", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x266, type = "i16", name = "props_count_76", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x26a, type = "i16", name = "nodes_count_77", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x26e, type = "i16", name = "props_count_77", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x272, type = "i16", name = "nodes_count_78", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x276, type = "i16", name = "props_count_78", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x27a, type = "i16", name = "nodes_count_79", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x27e, type = "i16", name = "props_count_79", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x282, type = "i16", name = "nodes_count_80", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x286, type = "i16", name = "props_count_80", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x28a, type = "i16", name = "nodes_count_81", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x28e, type = "i16", name = "props_count_81", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x292, type = "i16", name = "nodes_count_82", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x296, type = "i16", name = "props_count_82", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x29a, type = "i16", name = "nodes_count_83", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x29e, type = "i16", name = "props_count_83", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x2a2, type = "i16", name = "nodes_count_84", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x2a6, type = "i16", name = "props_count_84", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x2aa, type = "i16", name = "nodes_count_85", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x2ae, type = "i16", name = "props_count_85", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x2b2, type = "i16", name = "nodes_count_86", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x2b6, type = "i16", name = "props_count_86", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x2ba, type = "i16", name = "nodes_count_87", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x2be, type = "i16", name = "props_count_87", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x2c2, type = "i16", name = "nodes_count_88", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x2c6, type = "i16", name = "props_count_88", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x2ca, type = "i16", name = "nodes_count_89", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x2ce, type = "i16", name = "props_count_89", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x2d2, type = "i16", name = "nodes_count_90", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x2d6, type = "i16", name = "props_count_90", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x2da, type = "i16", name = "nodes_count_91", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x2de, type = "i16", name = "props_count_91", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x2e2, type = "i16", name = "nodes_count_92", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x2e6, type = "i16", name = "props_count_92", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x2ea, type = "i16", name = "nodes_count_93", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x2ee, type = "i16", name = "props_count_93", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x2f2, type = "i16", name = "nodes_count_94", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x2f6, type = "i16", name = "props_count_94", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x2fa, type = "i16", name = "nodes_count_95", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x2fe, type = "i16", name = "props_count_95", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x302, type = "i16", name = "nodes_count_96", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x306, type = "i16", name = "props_count_96", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x30a, type = "i16", name = "nodes_count_97", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x30e, type = "i16", name = "props_count_97", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x312, type = "i16", name = "nodes_count_98", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x316, type = "i16", name = "props_count_98", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x31a, type = "i16", name = "nodes_count_99", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x31e, type = "i16", name = "props_count_99", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x322, type = "i16", name = "nodes_count_100", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x326, type = "i16", name = "props_count_100", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x32a, type = "i16", name = "nodes_count_101", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x32e, type = "i16", name = "props_count_101", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x332, type = "i16", name = "nodes_count_102", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x336, type = "i16", name = "props_count_102", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x33a, type = "i16", name = "nodes_count_103", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x33e, type = "i16", name = "props_count_103", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x342, type = "i16", name = "nodes_count_104", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x346, type = "i16", name = "props_count_104", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x34a, type = "i16", name = "nodes_count_105", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x34e, type = "i16", name = "props_count_105", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x352, type = "i16", name = "nodes_count_106", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x356, type = "i16", name = "props_count_106", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x35a, type = "i16", name = "nodes_count_107", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x35e, type = "i16", name = "props_count_107", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x362, type = "i16", name = "nodes_count_108", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x366, type = "i16", name = "props_count_108", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x36a, type = "i16", name = "nodes_count_109", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x36e, type = "i16", name = "props_count_109", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x372, type = "i16", name = "nodes_count_110", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x376, type = "i16", name = "props_count_110", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x37a, type = "i16", name = "nodes_count_111", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x37e, type = "i16", name = "props_count_111", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x382, type = "i16", name = "nodes_count_112", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x386, type = "i16", name = "props_count_112", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x38a, type = "i16", name = "nodes_count_113", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x38e, type = "i16", name = "props_count_113", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x392, type = "i16", name = "nodes_count_114", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x396, type = "i16", name = "props_count_114", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x39a, type = "i16", name = "nodes_count_115", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x39e, type = "i16", name = "props_count_115", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x3a2, type = "i16", name = "nodes_count_116", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x3a6, type = "i16", name = "props_count_116", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x3aa, type = "i16", name = "nodes_count_117", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x3ae, type = "i16", name = "props_count_117", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x3b2, type = "i16", name = "nodes_count_118", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x3b6, type = "i16", name = "props_count_118", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x3ba, type = "i16", name = "nodes_count_119", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x3be, type = "i16", name = "props_count_119", range = [-1.0, 1.0], special = [-1, 0, 1] },
+]
+
+# The plain-node array: a byte a cube (random bytes).
+[[layout]]
+name = "PlainNodes"
+size = 0x79
+fields = [
+]
+
+# A list of cube pointers: D_80128458 and D_801284C8 (28 words), and the caller's list of func_800BE09C.
+[[layout]]
+name = "CubeList28"
+size = 0x70
+fields = [
+  { offset = 0x00, type = "ptr", name = "cube0" },
+  { offset = 0x04, type = "ptr", name = "cube1" },
+  { offset = 0x08, type = "ptr", name = "cube2" },
+  { offset = 0x0c, type = "ptr", name = "cube3" },
+  { offset = 0x10, type = "ptr", name = "cube4" },
+  { offset = 0x14, type = "ptr", name = "cube5" },
+  { offset = 0x18, type = "ptr", name = "cube6" },
+  { offset = 0x1c, type = "ptr", name = "cube7" },
+  { offset = 0x20, type = "ptr", name = "cube8" },
+  { offset = 0x24, type = "ptr", name = "cube9" },
+  { offset = 0x28, type = "ptr", name = "cube10" },
+  { offset = 0x2c, type = "ptr", name = "cube11" },
+  { offset = 0x30, type = "ptr", name = "cube12" },
+  { offset = 0x34, type = "ptr", name = "cube13" },
+  { offset = 0x38, type = "ptr", name = "cube14" },
+  { offset = 0x3c, type = "ptr", name = "cube15" },
+  { offset = 0x40, type = "ptr", name = "cube16" },
+  { offset = 0x44, type = "ptr", name = "cube17" },
+  { offset = 0x48, type = "ptr", name = "cube18" },
+  { offset = 0x4c, type = "ptr", name = "cube19" },
+  { offset = 0x50, type = "ptr", name = "cube20" },
+  { offset = 0x54, type = "ptr", name = "cube21" },
+  { offset = 0x58, type = "ptr", name = "cube22" },
+  { offset = 0x5c, type = "ptr", name = "cube23" },
+  { offset = 0x60, type = "ptr", name = "cube24" },
+  { offset = 0x64, type = "ptr", name = "cube25" },
+  { offset = 0x68, type = "ptr", name = "cube26" },
+  { offset = 0x6c, type = "ptr", name = "cube27" },
+]
+
+# D_80128538: 28 cube pointers and the terminator.
+[[layout]]
+name = "CubeList29"
+size = 0x74
+fields = [
+  { offset = 0x00, type = "ptr", name = "cube0" },
+  { offset = 0x04, type = "ptr", name = "cube1" },
+  { offset = 0x08, type = "ptr", name = "cube2" },
+  { offset = 0x0c, type = "ptr", name = "cube3" },
+  { offset = 0x10, type = "ptr", name = "cube4" },
+  { offset = 0x14, type = "ptr", name = "cube5" },
+  { offset = 0x18, type = "ptr", name = "cube6" },
+  { offset = 0x1c, type = "ptr", name = "cube7" },
+  { offset = 0x20, type = "ptr", name = "cube8" },
+  { offset = 0x24, type = "ptr", name = "cube9" },
+  { offset = 0x28, type = "ptr", name = "cube10" },
+  { offset = 0x2c, type = "ptr", name = "cube11" },
+  { offset = 0x30, type = "ptr", name = "cube12" },
+  { offset = 0x34, type = "ptr", name = "cube13" },
+  { offset = 0x38, type = "ptr", name = "cube14" },
+  { offset = 0x3c, type = "ptr", name = "cube15" },
+  { offset = 0x40, type = "ptr", name = "cube16" },
+  { offset = 0x44, type = "ptr", name = "cube17" },
+  { offset = 0x48, type = "ptr", name = "cube18" },
+  { offset = 0x4c, type = "ptr", name = "cube19" },
+  { offset = 0x50, type = "ptr", name = "cube20" },
+  { offset = 0x54, type = "ptr", name = "cube21" },
+  { offset = 0x58, type = "ptr", name = "cube22" },
+  { offset = 0x5c, type = "ptr", name = "cube23" },
+  { offset = 0x60, type = "ptr", name = "cube24" },
+  { offset = 0x64, type = "ptr", name = "cube25" },
+  { offset = 0x68, type = "ptr", name = "cube26" },
+  { offset = 0x6c, type = "ptr", name = "cube27" },
+  { offset = 0x70, type = "ptr", name = "cube28" },
+]
+
+# A pointer the caller's local holds.
+[[layout]]
+name = "CellPointer"
+size = 0x4
+fields = [
+  { offset = 0x00, type = "ptr", name = "cell" },
+]
+
+# Every axis may be beyond the 32-bit range: the stop is on the first axis in most cases.
+[[layout]]
+name = "PointStop1"
+size = 0xc
+fields = [
+  { offset = 0x00, type = "f32", name = "x", range = [-4000000000000.0, 4000000000000.0], special = [0.0, 1000000000.0, 500000000000.0, 1000000000000.0, 2000000000000.0, -500000000000.0, -1000000000000.0, -2000000000000.0] },
+  { offset = 0x04, type = "f32", name = "y", range = [-4000000000000.0, 4000000000000.0], special = [0.0, 1000000000.0, 500000000000.0, 1000000000000.0, 2000000000000.0, -500000000000.0, -1000000000000.0, -2000000000000.0] },
+  { offset = 0x08, type = "f32", name = "z", range = [-4000000000000.0, 4000000000000.0], special = [0.0, 1000000000.0, 500000000000.0, 1000000000000.0, 2000000000000.0, -500000000000.0, -1000000000000.0, -2000000000000.0] },
+]
+
+# The first two axes convert, the third may stop.
+[[layout]]
+name = "PointStop3"
+size = 0xc
+fields = [
+  { offset = 0x00, type = "f32", name = "x", range = [-1500.0, 1500.0], special = [0.0, 1000000000.0, 500000000000.0, 1000000000000.0, 2000000000000.0, -500000000000.0, -1000000000000.0, -2000000000000.0] },
+  { offset = 0x04, type = "f32", name = "y", range = [-1500.0, 1500.0], special = [0.0, 1000000000.0, 500000000000.0, 1000000000000.0, 2000000000000.0, -500000000000.0, -1000000000000.0, -2000000000000.0] },
+  { offset = 0x08, type = "f32", name = "z", range = [-4000000000000.0, 4000000000000.0], special = [0.0, 1000000000.0, 500000000000.0, 1000000000000.0, 2000000000000.0, -500000000000.0, -1000000000000.0, -2000000000000.0] },
+]
+
+# A whole-unit position whose query centre is one cube from each face of the grid (inverse cube size 0.002).
+[[layout]]
+name = "PositionFast"
+size = 0xc
+fields = [
+  { offset = 0x00, type = "i32", name = "x", range = [0.0, 999.0], special = [0, 999] },
+  { offset = 0x04, type = "i32", name = "y", range = [-500.0, 999.0], special = [-500, 999] },
+  { offset = 0x08, type = "i32", name = "z", range = [500.0, 2499.0], special = [500, 2499] },
+]
+
+# A float position whose truncation has its query centre one cube from each face of the grid.
+[[layout]]
+name = "FloatFast"
+size = 0xc
+fields = [
+  { offset = 0x00, type = "f32", name = "x", range = [0.0, 999.99], special = [0.0, 999.99] },
+  { offset = 0x04, type = "f32", name = "y", range = [-500.99, 999.99], special = [-500.99, 999.99] },
+  { offset = 0x08, type = "f32", name = "z", range = [500.0, 2499.99], special = [500.0, 2499.99] },
+]
+
+# A whole-unit position on the grid's low face of the x axis (the query's centre is 0 on it), inside on the other two.
+[[layout]]
+name = "PositionFaceXLow"
+size = 0xc
+fields = [
+  { offset = 0x00, type = "i32", name = "x", range = [-999.0, -1.0], special = [-999, -1] },
+  { offset = 0x04, type = "i32", name = "y", range = [-500.0, 999.0], special = [-500, 999] },
+  { offset = 0x08, type = "i32", name = "z", range = [500.0, 2499.0], special = [500, 2499] },
+]
+
+# A whole-unit position on the grid's low face of the y axis (the query's centre is 0 on it), inside on the other two.
+[[layout]]
+name = "PositionFaceYLow"
+size = 0xc
+fields = [
+  { offset = 0x00, type = "i32", name = "x", range = [0.0, 999.0], special = [0, 999] },
+  { offset = 0x04, type = "i32", name = "y", range = [-1499.0, -501.0], special = [-1499, -501] },
+  { offset = 0x08, type = "i32", name = "z", range = [500.0, 2499.0], special = [500, 2499] },
+]
+
+# A whole-unit position on the grid's low face of the z axis (the query's centre is 0 on it), inside on the other two.
+[[layout]]
+name = "PositionFaceZLow"
+size = 0xc
+fields = [
+  { offset = 0x00, type = "i32", name = "x", range = [0.0, 999.0], special = [0, 999] },
+  { offset = 0x04, type = "i32", name = "y", range = [-500.0, 999.0], special = [-500, 999] },
+  { offset = 0x08, type = "i32", name = "z", range = [-499.0, 499.0], special = [-499, 499] },
+]
+
+# A whole-unit position on the grid's high face of the x axis (the query's centre is 3 on it), inside on the other two.
+[[layout]]
+name = "PositionFaceXHigh"
+size = 0xc
+fields = [
+  { offset = 0x00, type = "i32", name = "x", range = [1000.0, 1499.0], special = [1000, 1499] },
+  { offset = 0x04, type = "i32", name = "y", range = [-500.0, 999.0], special = [-500, 999] },
+  { offset = 0x08, type = "i32", name = "z", range = [500.0, 2499.0], special = [500, 2499] },
+]
+
+# A whole-unit position on the grid's high face of the y axis (the query's centre is 4 on it), inside on the other two.
+[[layout]]
+name = "PositionFaceYHigh"
+size = 0xc
+fields = [
+  { offset = 0x00, type = "i32", name = "x", range = [0.0, 999.0], special = [0, 999] },
+  { offset = 0x04, type = "i32", name = "y", range = [1000.0, 1499.0], special = [1000, 1499] },
+  { offset = 0x08, type = "i32", name = "z", range = [500.0, 2499.0], special = [500, 2499] },
+]
+
+# A whole-unit position on the grid's high face of the z axis (the query's centre is 5 on it), inside on the other two.
+[[layout]]
+name = "PositionFaceZHigh"
+size = 0xc
+fields = [
+  { offset = 0x00, type = "i32", name = "x", range = [0.0, 999.0], special = [0, 999] },
+  { offset = 0x04, type = "i32", name = "y", range = [-500.0, 999.0], special = [-500, 999] },
+  { offset = 0x08, type = "i32", name = "z", range = [2500.0, 2999.0], special = [2500, 2999] },
+]
+
+# ---- state ----
+
+[[state]]
+name = "grid"
+global = "D_80128410"
+layout = "Grid"
+
+[[state]]
+name = "nearby_nodes"
+global = "D_80128458"
+layout = "CubeList28"
+
+[[state]]
+name = "around"
+global = "D_801284C8"
+layout = "CubeList28"
+
+[[state]]
+name = "around_outside"
+global = "D_80128538"
+layout = "CubeList29"
+
+# ---- the functions ----
+
+[[function]]
+original = "func_800BDD24"
+rust = "Spatial::find_cubes_with_nodes_around"
+returns = "ptr"
+allow = ["func_800E9DC4"]
+inputs = [
+  { name = "pos", type = "i32[3]", range = [-2200.0, 3200.0], special = [-2001, -2000, -1001, -1000, -999, -501, -500, -499, -250, -1, 0, 1, 249, 499, 500, 501, 999, 1000, 1001, 1499, 1500, 1999, 2000, 2001, 2500, 2999, 3000, 3001, 2499] },
+]
+notes = "F21. The cubes with node props among the 27 around the position (the cubes whose node count is not 0), in the original's order; the list and its terminator go into D_80128458, the result is the list's address."
+
+[[function]]
+original = "func_800BDD24"
+rust = "Spatial::find_cubes_with_nodes_around"
+returns = "ptr"
+allow = ["func_800E9DC4"]
+inputs = [
+  { name = "pos", type = "PositionFast*" },
+]
+notes = "F21 with the position in the grid's centre cube (one cube from each face): the 27 cubes come z outermost, then y, then x, without a test of the bounds."
+
+[[function]]
+original = "func_800BDD24"
+rust = "Spatial::find_cubes_with_nodes_around"
+returns = "ptr"
+allow = ["func_800E9DC4"]
+inputs = [
+  { name = "pos", type = "PositionFaceXLow*" },
+]
+notes = "F21 with the position's centre on the XLow face of the grid: the checked order (x outermost) with the bounds tested."
+
+[[function]]
+original = "func_800BDD24"
+rust = "Spatial::find_cubes_with_nodes_around"
+returns = "ptr"
+allow = ["func_800E9DC4"]
+inputs = [
+  { name = "pos", type = "PositionFaceXHigh*" },
+]
+notes = "F21 with the position's centre on the XHigh face of the grid: the checked order (x outermost) with the bounds tested."
+
+[[function]]
+original = "func_800BDD24"
+rust = "Spatial::find_cubes_with_nodes_around"
+returns = "ptr"
+allow = ["func_800E9DC4"]
+inputs = [
+  { name = "pos", type = "PositionFaceYLow*" },
+]
+notes = "F21 with the position's centre on the YLow face of the grid: the checked order (x outermost) with the bounds tested."
+
+[[function]]
+original = "func_800BDD24"
+rust = "Spatial::find_cubes_with_nodes_around"
+returns = "ptr"
+allow = ["func_800E9DC4"]
+inputs = [
+  { name = "pos", type = "PositionFaceYHigh*" },
+]
+notes = "F21 with the position's centre on the YHigh face of the grid: the checked order (x outermost) with the bounds tested."
+
+[[function]]
+original = "func_800BDD24"
+rust = "Spatial::find_cubes_with_nodes_around"
+returns = "ptr"
+allow = ["func_800E9DC4"]
+inputs = [
+  { name = "pos", type = "PositionFaceZLow*" },
+]
+notes = "F21 with the position's centre on the ZLow face of the grid: the checked order (x outermost) with the bounds tested."
+
+[[function]]
+original = "func_800BDD24"
+rust = "Spatial::find_cubes_with_nodes_around"
+returns = "ptr"
+allow = ["func_800E9DC4"]
+inputs = [
+  { name = "pos", type = "PositionFaceZHigh*" },
+]
+notes = "F21 with the position's centre on the ZHigh face of the grid: the checked order (x outermost) with the bounds tested."
+
+[[function]]
+original = "func_800BE09C"
+rust = "CubeGrid::cubes_with_props_around"
+returns = "i32"
+allow = ["func_800E9DCC"]
+inputs = [
+  { name = "out", type = "CubeList28*" },
+  { name = "pos", type = "i32[3]", range = [-2200.0, 3200.0], special = [-2001, -2000, -1001, -1000, -999, -501, -500, -499, -250, -1, 0, 1, 249, 499, 500, 501, 999, 1000, 1001, 1499, 1500, 1999, 2000, 2001, 2500, 2999, 3000, 3001, 2499] },
+]
+notes = "F22. As F21 for the prop counts, into the caller's list (no terminator); the result is the number of cubes."
+
+[[function]]
+original = "func_800BE09C"
+rust = "CubeGrid::cubes_with_props_around"
+returns = "i32"
+allow = ["func_800E9DCC"]
+inputs = [
+  { name = "out", type = "CubeList28*" },
+  { name = "pos", type = "PositionFast*" },
+]
+notes = "F22 with the position in the grid's centre cube (the fast order)."
+
+[[function]]
+original = "func_800BE09C"
+rust = "CubeGrid::cubes_with_props_around"
+returns = "i32"
+allow = ["func_800E9DCC"]
+inputs = [
+  { name = "out", type = "CubeList28*" },
+  { name = "pos", type = "PositionFaceXLow*" },
+]
+notes = "F22 with the position's centre on the XLow face of the grid (the checked order)."
+
+[[function]]
+original = "func_800BE09C"
+rust = "CubeGrid::cubes_with_props_around"
+returns = "i32"
+allow = ["func_800E9DCC"]
+inputs = [
+  { name = "out", type = "CubeList28*" },
+  { name = "pos", type = "PositionFaceXHigh*" },
+]
+notes = "F22 with the position's centre on the XHigh face of the grid (the checked order)."
+
+[[function]]
+original = "func_800BE09C"
+rust = "CubeGrid::cubes_with_props_around"
+returns = "i32"
+allow = ["func_800E9DCC"]
+inputs = [
+  { name = "out", type = "CubeList28*" },
+  { name = "pos", type = "PositionFaceYLow*" },
+]
+notes = "F22 with the position's centre on the YLow face of the grid (the checked order)."
+
+[[function]]
+original = "func_800BE09C"
+rust = "CubeGrid::cubes_with_props_around"
+returns = "i32"
+allow = ["func_800E9DCC"]
+inputs = [
+  { name = "out", type = "CubeList28*" },
+  { name = "pos", type = "PositionFaceYHigh*" },
+]
+notes = "F22 with the position's centre on the YHigh face of the grid (the checked order)."
+
+[[function]]
+original = "func_800BE09C"
+rust = "CubeGrid::cubes_with_props_around"
+returns = "i32"
+allow = ["func_800E9DCC"]
+inputs = [
+  { name = "out", type = "CubeList28*" },
+  { name = "pos", type = "PositionFaceZLow*" },
+]
+notes = "F22 with the position's centre on the ZLow face of the grid (the checked order)."
+
+[[function]]
+original = "func_800BE09C"
+rust = "CubeGrid::cubes_with_props_around"
+returns = "i32"
+allow = ["func_800E9DCC"]
+inputs = [
+  { name = "out", type = "CubeList28*" },
+  { name = "pos", type = "PositionFaceZHigh*" },
+]
+notes = "F22 with the position's centre on the ZHigh face of the grid (the checked order)."
+
+[[function]]
+original = "func_800BE3F8"
+rust = "CubeGrid::cubes_around"
+returns = "ptr"
+allow = ["func_800EE904", "func_800BE09C", "func_800E9DCC"]
+inputs = [
+  { name = "src", type = "f32[3]", range = [-2200.0, 3200.0], special = [0.0, -0.0, 0.5, -0.5, 1.0, -1.0, 499.0, 499.5, 500.0, 500.5, 999.0, 999.5, 1000.0, 1000.5, -499.0, -499.5, -500.0, -500.5, -999.5, -1000.0, 1499.5, 1500.0, 1999.5, 2000.0, 2500.0, 2999.0, 3000.0, 3001.0, 2499.0] },
+]
+notes = "F23. The position's floats are truncated (func_800EE904, which can stop), then F22 into D_801284C8 with the terminator; the result is the list's address."
+
+[[function]]
+original = "func_800BE3F8"
+rust = "CubeGrid::cubes_around"
+returns = "ptr"
+allow = ["func_800EE904", "func_800BE09C", "func_800E9DCC"]
+inputs = [
+  { name = "src", type = "FloatFast*" },
+]
+notes = "F23 with the position in the grid's centre cube (the fast order)."
+
+[[function]]
+original = "func_800BE3F8"
+rust = "CubeGrid::cubes_around"
+returns = "ptr"
+traps = "float_to_int"
+allow = ["func_800EE904", "func_800BE09C", "func_800E9DCC"]
+inputs = [
+  { name = "src", type = "PointStop1*" },
+]
+notes = "F23 stopping: an axis beyond the 32-bit range stops the truncation before the list is written (the third axis for PointStop3)."
+
+[[function]]
+original = "func_800BE3F8"
+rust = "CubeGrid::cubes_around"
+returns = "ptr"
+traps = "float_to_int"
+allow = ["func_800EE904", "func_800BE09C", "func_800E9DCC"]
+inputs = [
+  { name = "src", type = "PointStop3*" },
+]
+notes = "F23 stopping: an axis beyond the 32-bit range stops the truncation before the list is written (the third axis for PointStop3)."
+
+[[function]]
+original = "func_800BE444"
+rust = "CubeGrid::cubes_around_and_outside"
+returns = "ptr"
+allow = ["func_800EE904", "func_800BE09C", "func_800E9DCC"]
+inputs = [
+  { name = "src", type = "f32[3]", range = [-2200.0, 3200.0], special = [0.0, -0.0, 0.5, -0.5, 1.0, -1.0, 499.0, 499.5, 500.0, 500.5, 999.0, 999.5, 1000.0, 1000.5, -499.0, -499.5, -500.0, -500.5, -999.5, -1000.0, 1499.5, 1500.0, 1999.5, 2000.0, 2500.0, 2999.0, 3000.0, 3001.0, 2499.0] },
+]
+notes = "F24. As F23 into D_80128538, then the outside cube if it has props (its prop count is not 0)."
+
+[[function]]
+original = "func_800BE444"
+rust = "CubeGrid::cubes_around_and_outside"
+returns = "ptr"
+allow = ["func_800EE904", "func_800BE09C", "func_800E9DCC"]
+inputs = [
+  { name = "src", type = "FloatFast*" },
+]
+notes = "F24 with the position in the grid's centre cube."
+
+[[function]]
+original = "func_800BE444"
+rust = "CubeGrid::cubes_around_and_outside"
+returns = "ptr"
+traps = "float_to_int"
+allow = ["func_800EE904", "func_800BE09C", "func_800E9DCC"]
+inputs = [
+  { name = "src", type = "PointStop1*" },
+]
+notes = "F24 stopping: the truncation stops before the list is written."
+
+[[function]]
+original = "func_800BE52C"
+rust = "CubeGrid::all_cubes"
+inputs = [
+  { name = "begin", type = "CellPointer*" },
+  { name = "end", type = "CellPointer*" },
+]
+notes = "F26. The start of the cube array and its end (the start plus 8 times the count): the port's iterator over the ids 0 to cube_count - 1."
+
+[[function]]
+original = "func_800BE554"
+rust = "CubeGrid::coordinate_bounds"
+allow = ["func_800EE830"]
+inputs = [
+  { name = "min", type = "i32[3]", range = "any" },
+  { name = "max", type = "i32[3]", range = "any" },
+]
+notes = "F27. The lowest and highest cube coordinates into the caller's arrays (K&R: the prop search passes a third argument that the function does not take)."
+
+[[function]]
+original = "func_800BE58C"
+rust = "CubeGrid::dimensions_and_strides"
+allow = ["func_800EE830"]
+inputs = [
+  { name = "dims", type = "i32[3]", range = "any" },
+  { name = "strides", type = "i32[3]", range = "any" },
+]
+notes = "F28. The dimensions and the strides into the caller's arrays; the original copies three words from the strides on (the third is the cube count), which the adapter adds (the port hands out the two strides)."
+
+[[function]]
+original = "func_800BE5C4"
+rust = "CubeGrid::plain_node_count_mut"
+returns = "ptr"
+inputs = [
+  { name = "cube", type = "ptr" },
+]
+notes = "F29. The address of a cube's plain-node byte: the outside cube's own byte (+0x3E of the block), else the plain-node array's start plus the cube's index. The test points `cube` to a cube of the array or to the outside cube."
+

@@ -1,0 +1,68 @@
+# Harness specification for bt_game_core::world::spatial::grid, the plan's rest
+# `rest_spatial_grid_b` (g1/spatial_grid.md; docs/VERIFICATION.md section 4):
+# the node counts per grid layer: func_800D2E90 (the test of a layer) of core2/1EAC200.c (decomp dd255b2).
+#
+# D_80128410 is one block of 0x48 bytes (the cube array's pointer, the lowest
+# and highest cube coordinates, the two strides, the cube count, the
+# dimensions, the outside cube at +0x34 (D_80128444: the node range, then the
+# prop range, a start and a count each), the cube size at +0x3C (D_8012844C),
+# the outside cube's plain-node byte at +0x3E (D_8012844E), the inverse cube
+# size at +0x40 (D_80128450) and the plain-node array's pointer at +0x44
+# (D_80128454)); the cube array is an object of the case that the pointers of
+# the original point into: a cube is its pointer for the original and its id
+# for the port, the adapter turns one into the other (the array's address
+# plus 8 times the id; the address of D_80128444 for the outside cube).
+#
+# This file: the counts block D_8012B360 (the pointer to the counts and the number of layers), a layer test with the layer from -2 to 10 around the count.
+
+module = "bt_game_core::world::spatial::grid"
+tu = "core2/1EAC200.c"
+# The functions read the grid's block and the cubes' node ranges and write the counts' block and heap, or read the counts: snapshot (R-6.5), confirmed.
+verification = "snapshot"
+callees = "function"
+cases = 800
+
+# ---- layouts ----
+
+# The counts of the layers: eight halfwords.
+[[layout]]
+name = "Counts"
+size = 0x10
+fields = [
+  { offset = 0x00, type = "i16", name = "c0", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x02, type = "i16", name = "c1", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x04, type = "i16", name = "c2", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x06, type = "i16", name = "c3", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x08, type = "i16", name = "c4", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x0a, type = "i16", name = "c5", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x0c, type = "i16", name = "c6", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x0e, type = "i16", name = "c7", range = [-2.0, 2.0], special = [0] },
+]
+
+# D_8012B360: the pointer to the counts and the number of layers (at most the eight the counts hold).
+[[layout]]
+name = "LayerCounts"
+size = 0x8
+fields = [
+  { offset = 0x00, type = "ptr", name = "counts", points_to = "Counts" },
+  { offset = 0x04, type = "i32", name = "layer_count", range = [-2.0, 8.0], special = [0, 1, 8, -1] },
+]
+
+# ---- state ----
+
+[[state]]
+name = "layer_counts"
+global = "D_8012B360"
+layout = "LayerCounts"
+
+# ---- the functions ----
+
+[[function]]
+original = "func_800D2E90"
+rust = "Spatial::layer_has_nodes"
+returns = "u32"
+inputs = [
+  { name = "layer", type = "i32", range = [-2.0, 10.0], special = [-2, -1, 0, 1, 2, 3, 7, 8, 9] },
+]
+notes = "F33. Whether a layer has node props: false outside 0 to the number of layers, else the layer's count is not 0."
+
