@@ -64,6 +64,25 @@
 //! 0.2 of [`turn_by`], is a literal of the original's rodata (its decomp declaration
 //! is the compiler's literal pool, TU-NOTE) and is a code literal here.
 //!
+//! Step "rest_camera_dynamic" (unit `rest_camera_dynamic_w2`, the last of the plan's
+//! functions) ported the 30 that were left:
+//!
+//! | Original | Rust |
+//! |---|---|
+//! | `func_80110728`, `func_80110818`, `func_80110848`, `func_80110888`, `func_80110890`, `func_8011106C`, `func_80111094`, `func_801110C4` | [`DynamicCamera::set_first_person`], [`rotation`](DynamicCamera::rotation), [`pose`](DynamicCamera::pose), [`first_person`](DynamicCamera::first_person), [`frozen`](DynamicCamera::frozen), [`velocity`](DynamicCamera::velocity), [`next_position`](DynamicCamera::next_position), [`set_velocity_towards`](DynamicCamera::set_velocity_towards) |
+//! | `func_80110A68`, `func_80110DA0`, `func_80110DC0`, `func_80110DE0` | [`DynamicCamera::rotation_from`], [`distance_height`](DynamicCamera::distance_height), [`distance_near`](DynamicCamera::distance_near), [`distance_far`](DynamicCamera::distance_far) |
+//! | `func_8011113C`, `func_80111144`, `func_8011114C` | [`zero_8011113c`], [`zero_80111144`], [`zero_8011114c`] |
+//! | `func_80110528`, `func_80110730` | [`look_at_focus`], [`set_frozen`] |
+//! | `func_801107D0`, `func_80110A9C`, `func_80111310`, `func_801110EC` | [`player_facing`], [`distance_to_player`], [`notify_player_record`], [`set_target_words`] |
+//! | `func_80111A98`, `func_80111ABC`, `func_80111410` | [`Spring::remember_start`], [`remember_target`](Spring::remember_target), [`approach_linearly`](Spring::approach_linearly) |
+//! | `func_80111680`, `func_80111A38`, `func_80111C04` | [`spring_step`], [`spring_towards`], [`check_overshoot`] |
+//! | `func_80111AE0`, `func_80111CC8`, `func_80111FD4` | [`follow`], [`follow_with_collision`], [`follow_flat_with_collision`] |
+//!
+//! `func_801101C0` (the component sizes) and `func_80111340` (the spring's size) are
+//! dropped by the plan (the layout is the adapter's, D-20), like `func_80110280`
+//! and `func_80110FCC`: nothing is ported for them. With this step every function
+//! of the plan is ported or dropped.
+//!
 //! # Original globals and fields
 //!
 //! `D_801247A0`, the table of the modes' hooks, is ROM content and the hooks are
@@ -101,6 +120,32 @@
 //! - **The player's position (K&R).** `func_801107B0` passes its caller's second
 //!   argument, the out-pointer, on to the player's position query without
 //!   declaring it; the port returns the position.
+//! - **The follows' target vector.** While the camera's owner updates now, the
+//!   original stops the caller's own vector at the walls in place
+//!   (`func_80113640`) and stores it as the position; [`follow`],
+//!   [`follow_with_collision`] and [`follow_flat_with_collision`] take the vector by
+//!   reference and stop a copy, which is stored as the position. Every caller of
+//!   the original (the modes' updates in `overlays/nc/ba`) reads its vector again
+//!   only to overwrite it or not at all, so the difference is not observable
+//!   \[A\]; the oracle's adapter writes the stored position into the case's vector.
+//! - **The spring's integration.** [`spring_step`] leaves out the two sums the
+//!   original keeps in locals (the velocity's change per step and the steps'
+//!   lengths) and never reads. The front plane's stop removes the velocity's
+//!   component along the **side** normal, as the original does (category G,
+//!   DEVIATIONS: the original's line multiplies by the side plane's normal where the
+//!   front plane's is meant); the velocity is then added along the front normal.
+//! - **The flat follow's spring.** [`follow_flat_with_collision`] reads the spring
+//!   from a copy and writes its flat speed and height velocity after
+//!   [`approach_flat_and_height`] (C8); nothing else of the spring is written
+//!   between.
+//! - **The freeze.** [`set_frozen`] takes the byte; the original tests the caller's
+//!   whole word where the byte holds its low byte; both callers pass 0 or 1.
+//! - **The bounds of the plan's signatures.** [`look_at_focus`] needs the collision
+//!   queries and the player's sphere (`CollisionWorld` and `PlayerWorld`, not
+//!   `CameraWorld`); [`set_frozen`] registers probes (`OcclusionWorld`);
+//!   [`spring_towards`] and the follows take `PlayerWorld` and `EngineWorld` for the
+//!   target sphere and the frame time, the follows with the collision also
+//!   `GeometryWorld` ([`resolve_frame`]).
 //! - **Subnormal results (B-10).** [`Spring::approach_by_profile`] divides and
 //!   multiplies by a distance of at least 0.01 and a step; see DEVIATIONS
 //!   section 5.
@@ -108,21 +153,24 @@
 use crate::actors::framework::world::{EngineWorld, OcclusionWorld, PlayerWorld};
 use crate::actors::player::PlayerSlot;
 use crate::subsystems::camera::collision::{
-    CameraCollision, path_is_free, release_collision, set_up_collision, update_probes,
+    CameraCollision, escape_behind, path_is_free, place_directly, release_collision, resolve_frame,
+    set_up_collision, update_probes,
 };
 use crate::subsystems::camera::components::{
     self, CButtonTurn, Distance, Pitch, Roll, Sway, Target, Yaw, apply_sway, player_target_sphere,
-    reset_target, update_c_button, update_distance, update_pitch, update_roll, update_target,
-    update_yaw,
+    reset_target, target_sphere, update_c_button, update_distance, update_pitch, update_roll,
+    update_target, update_yaw,
 };
 use crate::subsystems::camera::controller::{camera_pose, set_camera_pose, view_of};
 use crate::subsystems::camera::player_control::set_zoom_from_distance;
 use crate::subsystems::camera::{CameraRef, CameraState, CameraWorld, FirstPersonState, ViewWorld};
 use crate::subsystems::collision::CollisionWorld;
+use crate::world::spatial::GeometryWorld;
 use bt_core::math::angle::yaw_of_xz_vector;
 use bt_core::math::motion::{damped_spring_step, motion_profile_step};
-use bt_core::math::spatial::look_rotation;
-use bt_core::math::trig::normalize_degrees;
+use bt_core::math::scalar::smaller_magnitude;
+use bt_core::math::spatial::{look_rotation, segment_plane_crossing};
+use bt_core::math::trig::{normalize_degrees, normalize_degrees_signed};
 use bt_core::math::vec3::{self, Vec3};
 
 /// FirstPersonView: a leaf component of the dynamic camera (4d L1). **Provisional
@@ -1340,6 +1388,612 @@ pub fn c_button_turn_if_allowed<W: CameraState + PlayerWorld + CollisionWorld>(
     }
 }
 
+// =================================================================== the rest of the header (step "rest_camera_dynamic")
+
+impl DynamicCamera {
+    /// F27 \[fixed\]. Stores the first-person byte (the caller's word truncated to a
+    /// byte, O1).
+    #[doc(alias = "func_80110728")]
+    pub fn set_first_person(&mut self, on: u8) {
+        self.first_person = on;
+    }
+
+    /// Whether the camera runs its frames: the active byte is not 0 (the
+    /// predicate of `func_80110720`'s byte; the original tests the byte where it
+    /// needs it).
+    pub fn is_active(&self) -> bool {
+        self.active != 0
+    }
+
+    /// F27 \[fixed\]. The rotation \[O6: returned, the original writes it through a
+    /// pointer\].
+    #[doc(alias = "func_80110818")]
+    pub fn rotation(&self) -> Vec3 {
+        let mut rotation = Vec3::ZERO;
+        vec3::copy(&mut rotation, &self.rotation);
+        rotation
+    }
+
+    /// F27 \[fixed\]. The position and the rotation \[O6: returned\].
+    #[doc(alias = "func_80110848")]
+    pub fn pose(&self) -> (Vec3, Vec3) {
+        (self.position(), self.rotation())
+    }
+
+    /// F27 \[fixed\]. The first-person byte.
+    #[doc(alias = "func_80110888")]
+    pub fn first_person(&self) -> u8 {
+        self.first_person
+    }
+
+    /// F27 \[fixed\]. The frozen byte.
+    #[doc(alias = "func_80110890")]
+    pub fn frozen(&self) -> u8 {
+        self.frozen
+    }
+
+    /// F27 \[fixed\]. The velocity \[O6: returned\].
+    #[doc(alias = "func_8011106C")]
+    pub fn velocity(&self) -> Vec3 {
+        let mut velocity = Vec3::ZERO;
+        vec3::copy(&mut velocity, &self.velocity);
+        velocity
+    }
+
+    /// F27 \[fixed\]. The position plus the velocity: where the camera is next
+    /// frame \[O6: returned\].
+    #[doc(alias = "func_80111094")]
+    pub fn next_position(&self) -> Vec3 {
+        let mut next = Vec3::ZERO;
+        vec3::add(&mut next, &self.position, &self.velocity);
+        next
+    }
+
+    /// F27 \[fixed\]. The velocity that moves the position to `target` in one
+    /// step: the vector from the position to `target`.
+    #[doc(alias = "func_801110C4")]
+    pub fn set_velocity_towards(&mut self, target: &Vec3) {
+        vec3::subtract(&mut self.velocity, target, &self.position);
+    }
+
+    /// F28 \[fixed\]. The rotation (pitch and yaw, roll 0) of the view from `focus`
+    /// to the camera's position \[O6: returned\].
+    ///
+    /// # Panics
+    ///
+    /// As [`look_rotation`].
+    #[doc(alias = "func_80110A68")]
+    pub fn rotation_from(&self, focus: &Vec3) -> Vec3 {
+        let mut rotation = Vec3::ZERO;
+        look_rotation(&mut rotation, focus, &self.position);
+        rotation
+    }
+
+    /// F30 \[fixed\]. The distance component's height \[D: K&R, the camera passes
+    /// through to [`Distance::height`]\].
+    #[doc(alias = "func_80110DA0")]
+    pub fn distance_height(&self) -> f32 {
+        self.distance.height()
+    }
+
+    /// F30 \[fixed\]. The distance component's near flat distance \[D: K&R, as
+    /// [`distance_height`](Self::distance_height)\].
+    #[doc(alias = "func_80110DC0")]
+    pub fn distance_near(&self) -> f32 {
+        self.distance.near()
+    }
+
+    /// F30 \[fixed\]. The distance component's far flat distance \[D: K&R, as
+    /// [`distance_height`](Self::distance_height)\].
+    #[doc(alias = "func_80110DE0")]
+    pub fn distance_far(&self) -> f32 {
+        self.distance.far()
+    }
+}
+
+/// F31 \[fixed\]. Returns 0. No caller in the game (decomp `dd255b2`); kept for the
+/// mapping.
+#[doc(alias = "func_8011113C")]
+pub fn zero_8011113c() -> i32 {
+    0
+}
+
+/// F31 \[fixed\]. Returns 0. No caller in the game (decomp `dd255b2`); kept for the
+/// mapping.
+#[doc(alias = "func_80111144")]
+pub fn zero_80111144() -> i32 {
+    0
+}
+
+/// F31 \[fixed\]. Returns 0. No caller in the game (decomp `dd255b2`); kept for the
+/// mapping.
+#[doc(alias = "func_8011114C")]
+pub fn zero_8011114c() -> i32 {
+    0
+}
+
+/// F3 \[fixed\]. The update of mode 5: when the avoidance's blocked count has
+/// stayed long ([`CameraCollision::blocked_long`]) the escape behind the target
+/// ([`escape_behind`], its result unused), then the rotation from the target's
+/// focus to the camera's position. \[D: no return value, `$v0` unused by the
+/// table's caller.\]
+///
+/// # Panics
+///
+/// As [`escape_behind`] and [`DynamicCamera::rotation_from`].
+#[doc(alias = "func_80110528")]
+pub fn look_at_focus<W: CameraState + CollisionWorld + PlayerWorld>(
+    world: &mut W,
+    camera: CameraRef,
+) {
+    if dynamic_of_mut(world, camera).collision.blocked_long() {
+        escape_behind(world, camera);
+    }
+    let dynamic = dynamic_of_mut(world, camera);
+    let focus = dynamic.target.focus();
+    let rotation = dynamic.rotation_from(&focus);
+    dynamic.set_rotation(&rotation);
+}
+
+/// F6 \[fixed\]. Freezes or thaws the camera: the byte is stored, the collision's
+/// probes are released, and unless the camera is frozen the collision is set up
+/// again (new probes). The original tests the caller's whole word where the byte
+/// holds its low byte; both callers pass 0 or 1.
+#[doc(alias = "func_80110730")]
+pub fn set_frozen<W: CameraState + OcclusionWorld>(world: &mut W, camera: CameraRef, frozen: u8) {
+    dynamic_of_mut(world, camera).frozen = frozen;
+    release_collision(world, camera);
+    if frozen != 0 {
+        return;
+    }
+    set_up_collision(world, camera);
+}
+
+/// F7 \[fixed\]. The facing of the player the camera follows \[D: K&R, the
+/// out-pointer passes through; O6: returned\].
+#[doc(alias = "func_801107D0")]
+pub fn player_facing<W: PlayerWorld>(world: &mut W, dynamic: &DynamicCamera) -> Vec3 {
+    world.player_facing_of(dynamic.player)
+}
+
+/// F11 \[fixed\]. The distance from `point` to the player's target sphere (the
+/// length of the offset from the sphere's centre less its radius), `None` when the
+/// player is not in use, present, drawn and shown in its own view, asked in this
+/// order and stopping at the first that fails \[O6: the original writes the distance
+/// through a pointer only on success and returns 1, else 0\].
+#[doc(alias = "func_80110A9C")]
+pub fn distance_to_player<W: PlayerWorld>(
+    world: &mut W,
+    dynamic: &DynamicCamera,
+    point: &Vec3,
+) -> Option<f32> {
+    let player = dynamic.player;
+    if !world.slot_in_use(player)
+        || !world.is_present(player)
+        || !world.is_drawn(player)
+        || world.model_shown_in_own_view(player) == 0
+    {
+        return None;
+    }
+    let (radius, centre) = target_sphere(world, dynamic);
+    let mut offset = Vec3::ZERO;
+    vec3::subtract(&mut offset, point, &centre);
+    Some(vec3::length(&offset) - radius)
+}
+
+/// F22 \[fixed\]. Blocks the zoom and C-button input of the player's camera
+/// control for this frame ([`PlayerCameraControl::block_input`], on the copy of
+/// the player's control block that the world lends and takes back, D-4b-8)
+/// \[D: K&R, the camera passes through to [`DynamicCamera::player`]\].
+///
+/// [`PlayerCameraControl::block_input`]: super::player_control::PlayerCameraControl::block_input
+#[doc(alias = "func_80111310")]
+pub fn notify_player_record<W: CameraState + PlayerWorld>(world: &mut W, camera: CameraRef) {
+    let player = dynamic_of(world, camera).player();
+    let (_, mut control) = world.player_camera_blocks(player);
+    control.block_input();
+    world.store_player_camera_control(player, control);
+}
+
+/// F19 \[fixed\]. The target mode's point and blend words, in mode 20 (the
+/// target leaf's entry points 5 and 4); `false` in the other modes.
+#[doc(alias = "func_801110EC")]
+pub fn set_target_words<W: CameraState + CameraWorld>(
+    world: &mut W,
+    camera: CameraRef,
+    point: &Vec3,
+    blend: f32,
+) -> bool {
+    if dynamic_of(world, camera).mode != DynamicMode::TARGET {
+        return false;
+    }
+    world.set_target_mode_words(camera, point, blend);
+    true
+}
+
+// =================================================================== the spring's moves and the follows
+
+impl Spring {
+    /// F34 \[fixed\]. The frame's start position (the original asks the camera for
+    /// its position).
+    #[doc(alias = "func_80111A98")]
+    pub fn remember_start(&mut self, position: &Vec3) {
+        vec3::copy(&mut self.start_position, position);
+    }
+
+    /// F34 \[fixed\]. The frame's target.
+    #[doc(alias = "func_80111ABC")]
+    pub fn remember_target(&mut self, target: &Vec3) {
+        vec3::copy(&mut self.target, target);
+    }
+
+    /// F35 \[fixed\]. Moves `position` towards `target`: the offset on each axis
+    /// is wrapped to a turn's half ([`normalize_degrees_signed`]), the step on
+    /// each axis is the axis' speed (the limits at +0x08 and +0x0C for x and y,
+    /// `speed_z` for z) times `delta` times the offset's share of its length, and
+    /// no longer than the offset ([`smaller_magnitude`]). Nothing moves when the
+    /// offset is zero. `delta` is the frame's time (the original asks the clock).
+    ///
+    /// # Panics
+    ///
+    /// As [`normalize_degrees_signed`].
+    #[doc(alias = "func_80111410")]
+    pub fn approach_linearly(&self, target: &Vec3, position: &mut Vec3, speed_z: f32, delta: f32) {
+        let offset = Vec3 {
+            x: normalize_degrees_signed(target.x - position.x),
+            y: normalize_degrees_signed(target.y - position.y),
+            z: normalize_degrees_signed(target.z - position.z),
+        };
+        let distance = vec3::length(&offset);
+        if distance != 0.0 {
+            let inverse = 1.0 / distance;
+            let step = Vec3 {
+                x: smaller_magnitude((self.limits[2] * delta) * (offset.x * inverse), offset.x),
+                y: smaller_magnitude((self.limits[3] * delta) * (offset.y * inverse), offset.y),
+                z: smaller_magnitude((speed_z * delta) * (offset.z * inverse), offset.z),
+            };
+            vec3::add_assign(position, &step);
+        }
+    }
+}
+
+/// The distance within which the spring's position is the target (the integration
+/// restarts from rest there) and within which the target counts as resting.
+const SPRING_REST_DISTANCE: f32 = 0.01;
+
+/// The length of one step of the spring's integration, a three-hundredth of a
+/// second, and how many steps a frame has per retrace.
+const SPRING_STEP_SECONDS: f32 = 0.0033333334;
+const SPRING_STEPS_PER_FRAME: i32 = 5;
+
+/// The two planes of the spring's integration while its target rests: the side
+/// plane (the normalised cross product of the direction from the target to the
+/// anchor and the up axis) and the front plane (that direction); each stops the
+/// motion once, when a step crosses it.
+struct RestPlanes {
+    side: Vec3,
+    side_distance: f32,
+    side_active: bool,
+    front: Vec3,
+    front_distance: f32,
+    front_active: bool,
+}
+
+impl RestPlanes {
+    /// The planes through `target`, facing `anchor`: the front direction is the
+    /// one from the target to the anchor ((1, 0, 0) when they coincide).
+    fn new(target: &Vec3, anchor: &Vec3) -> Self {
+        let mut front = Vec3::ZERO;
+        vec3::subtract(&mut front, anchor, target);
+        if vec3::is_zero(&front) {
+            vec3::set(&mut front, 1.0, 0.0, 0.0);
+        }
+        let mut up = Vec3::ZERO;
+        vec3::set(&mut up, 0.0, 1.0, 0.0);
+        let mut side = Vec3::ZERO;
+        vec3::cross(&mut side, &front, &up);
+        vec3::normalize(&mut side);
+        let side_distance = vec3::dot(&side, target);
+        vec3::normalize(&mut front);
+        let front_distance = vec3::dot(&front, target);
+        RestPlanes {
+            side,
+            side_distance,
+            side_active: true,
+            front,
+            front_distance,
+            front_active: true,
+        }
+    }
+}
+
+/// One step of the spring's integration (a three-hundredth of a second): the
+/// acceleration from the displacement to `target` and the velocity, the velocity
+/// advanced, the position moved by the mean of the two velocities. While a plane
+/// of `planes` is active and the step crosses it the step is cut at the crossing,
+/// the plane becomes inactive and the new velocity loses its component along
+/// the plane's normal; the front plane removes the component along the side
+/// normal (category G, DEVIATIONS: the original's `func_80111680` multiplies by
+/// the side normal there).
+fn spring_substep(
+    target: &Vec3,
+    position: &mut Vec3,
+    velocity: &mut Vec3,
+    stiffness: f32,
+    damping: f32,
+    planes: &mut Option<RestPlanes>,
+) {
+    let mut displacement = Vec3::ZERO;
+    vec3::subtract(&mut displacement, target, position);
+    vec3::scale_assign(&mut displacement, stiffness);
+    let mut acceleration = Vec3::ZERO;
+    vec3::subtract(&mut acceleration, &displacement, velocity);
+    vec3::scale_assign(&mut acceleration, damping);
+    let mut old_velocity = Vec3::ZERO;
+    vec3::copy(&mut old_velocity, velocity);
+    let mut new_velocity = Vec3::ZERO;
+    vec3::copy(&mut new_velocity, &old_velocity);
+    vec3::add_assign_scaled(&mut new_velocity, &acceleration, SPRING_STEP_SECONDS);
+    let mut old_position = Vec3::ZERO;
+    vec3::copy(&mut old_position, position);
+    let mut step = Vec3::ZERO;
+    vec3::add(&mut step, &old_velocity, &new_velocity);
+    vec3::scale_assign(&mut step, 0.5 * SPRING_STEP_SECONDS);
+    if let Some(planes) = planes.as_mut().filter(|p| p.side_active || p.front_active) {
+        let mut new_position = Vec3::ZERO;
+        vec3::add(&mut new_position, &old_position, &step);
+        let side_hit = if planes.side_active {
+            segment_plane_crossing(&planes.side, planes.side_distance, position, &new_position)
+        } else {
+            None
+        };
+        if let Some(fraction) = side_hit {
+            vec3::scale_assign(&mut step, fraction);
+            planes.side_active = false;
+            let along = -vec3::dot(&new_velocity, &planes.side);
+            vec3::add_assign_scaled(&mut new_velocity, &planes.side, along);
+        } else if planes.front_active
+            && let Some(fraction) = segment_plane_crossing(
+                &planes.front,
+                planes.front_distance,
+                position,
+                &new_position,
+            )
+        {
+            vec3::scale_assign(&mut step, fraction);
+            planes.front_active = false;
+            let along = -vec3::dot(&new_velocity, &planes.side);
+            vec3::add_assign_scaled(&mut new_velocity, &planes.front, along);
+        }
+    }
+    let mut new_position = Vec3::ZERO;
+    vec3::add(&mut new_position, &old_position, &step);
+    vec3::copy(position, &new_position);
+    vec3::copy(velocity, &new_velocity);
+}
+
+/// F39 \[fixed\]. The spring's integration of one frame: the position is `target`
+/// and the velocity is cleared when it is within 0.01 of it; when `target` is
+/// within 0.01 of where it was last frame (`last_target`) it rests, and the side
+/// and front planes are set up through it (facing `anchor`, the player's
+/// target sphere's centre); then `5 × frames` steps of a three-hundredth of a
+/// second; last the target is remembered. `frames` is the
+/// frame time's retraces (the original asks the clock). The original also sums
+/// the velocity's change and the steps' lengths into two locals that it never
+/// reads; the port leaves them out.
+#[doc(alias = "func_80111680")]
+#[allow(clippy::too_many_arguments)]
+pub fn spring_step(
+    target: &Vec3,
+    position: &mut Vec3,
+    anchor: &Vec3,
+    velocity: &mut Vec3,
+    stiffness: f32,
+    damping: f32,
+    last_target: &mut Vec3,
+    frames: u32,
+) {
+    if vec3::distance(target, position) < SPRING_REST_DISTANCE {
+        vec3::copy(position, target);
+        vec3::clear(velocity);
+    }
+    let mut planes = None;
+    if vec3::distance(target, last_target) < SPRING_REST_DISTANCE {
+        planes = Some(RestPlanes::new(target, anchor));
+    }
+    let steps = (frames as i32).wrapping_mul(SPRING_STEPS_PER_FRAME);
+    for _ in 0..steps {
+        spring_substep(target, position, velocity, stiffness, damping, &mut planes);
+    }
+    vec3::copy(last_target, target);
+}
+
+/// F25 \[fixed\]. Moves `position` towards `target` by the camera's spring
+/// ([`spring_step`]): the anchor of the planes is the player's target sphere's
+/// centre, the frame is the clock's retraces.
+#[doc(alias = "func_80111A38")]
+pub fn spring_towards<W: CameraState + PlayerWorld + EngineWorld>(
+    world: &mut W,
+    camera: CameraRef,
+    target: &Vec3,
+    position: &mut Vec3,
+) {
+    let player = dynamic_of(world, camera).player();
+    let (_, centre) = player_target_sphere(world, player);
+    let frames = world.frame_time().vi_frames();
+    let spring = &mut dynamic_of_mut(world, camera).spring;
+    spring_step(
+        target,
+        position,
+        &centre,
+        &mut spring.velocity,
+        spring.stiffness,
+        spring.damping,
+        &mut spring.last_target,
+        frames,
+    );
+}
+
+/// Whether the camera `owner` updates now (the byte at its controller's
+/// `updating_now`).
+fn owner_updates_now<W: CameraState>(world: &W, owner: CameraRef) -> bool {
+    world.cameras().views.slots[usize::from(owner.0)]
+        .camera
+        .as_ref()
+        .expect("camera without a controller")
+        .is_updating_now()
+}
+
+/// F26 \[fixed\]. The follow of a frame without the collision's move: while the
+/// camera's owner updates now the spring's velocity is cleared and the camera is
+/// placed directly at `target` stopped at the walls ([`place_directly`]; the
+/// original stops the caller's own vector, which no caller reads again); else
+/// the frame's start and target are remembered and the camera is moved towards
+/// `target` by the spring ([`spring_towards`]).
+///
+/// # Panics
+///
+/// "camera without a controller" for an owner's slot without a camera, and as
+/// [`target_sphere`].
+#[doc(alias = "func_80111AE0")]
+pub fn follow<W: CameraState + PlayerWorld + EngineWorld + CollisionWorld>(
+    world: &mut W,
+    camera: CameraRef,
+    target: &Vec3,
+) {
+    let dynamic = dynamic_of(world, camera);
+    let (owner, mut position) = (dynamic.owner(), dynamic.position());
+    if owner_updates_now(world, owner) {
+        vec3::clear(&mut dynamic_of_mut(world, camera).spring.velocity);
+        let mut placed = *target;
+        place_directly(world, &position, &mut placed);
+        dynamic_of_mut(world, camera).set_position(&placed);
+        return;
+    }
+    let dynamic = dynamic_of_mut(world, camera);
+    let start = dynamic.position();
+    dynamic.spring.remember_start(&start);
+    dynamic.spring.remember_target(target);
+    spring_towards(world, camera, target, &mut position);
+    dynamic_of_mut(world, camera).set_position(&position);
+}
+
+/// F38 \[fixed\]. The overshoot check after the move: the position after the move is
+/// remembered; when the direction of the move from the frame's start is opposite
+/// to the direction to the frame's target (a negative dot product of the two
+/// unit directions), or the last frame's product was negative, the position goes
+/// back to the frame's start; the product is stored.
+#[doc(alias = "func_80111C04")]
+pub fn check_overshoot(dynamic: &mut DynamicCamera) {
+    dynamic.spring.moved_position = dynamic.position();
+    let spring = dynamic.spring;
+    let mut wanted = Vec3::ZERO;
+    let mut moved = Vec3::ZERO;
+    vec3::subtract(&mut wanted, &spring.target, &spring.start_position);
+    vec3::subtract(&mut moved, &spring.moved_position, &spring.start_position);
+    vec3::normalize(&mut wanted);
+    vec3::normalize(&mut moved);
+    let dot = vec3::dot(&wanted, &moved);
+    if dot < 0.0 || spring.last_dot < 0.0 {
+        dynamic.set_position(&spring.start_position);
+    }
+    dynamic.spring.last_dot = dot;
+}
+
+/// F26 \[fixed\]. The follow of a frame with the collision's move: as [`follow`],
+/// the spring's move and then the velocity added to the position, the position
+/// stored and the move through the walls ([`resolve_frame`]); when the collision
+/// moved the camera the overshoot is checked ([`check_overshoot`]) and the result
+/// is `true`.
+///
+/// # Panics
+///
+/// As [`follow`] and [`resolve_frame`].
+#[doc(alias = "func_80111CC8")]
+pub fn follow_with_collision<
+    W: CameraState + PlayerWorld + EngineWorld + CollisionWorld + GeometryWorld,
+>(
+    world: &mut W,
+    camera: CameraRef,
+    target: &Vec3,
+) -> bool {
+    let dynamic = dynamic_of(world, camera);
+    let (owner, mut position) = (dynamic.owner(), dynamic.position());
+    if owner_updates_now(world, owner) {
+        vec3::clear(&mut dynamic_of_mut(world, camera).spring.velocity);
+        let mut placed = *target;
+        place_directly(world, &position, &mut placed);
+        dynamic_of_mut(world, camera).set_position(&placed);
+        return false;
+    }
+    let dynamic = dynamic_of_mut(world, camera);
+    let start = dynamic.position();
+    dynamic.spring.remember_start(&start);
+    dynamic.spring.remember_target(target);
+    spring_towards(world, camera, target, &mut position);
+    let dynamic = dynamic_of_mut(world, camera);
+    let velocity = dynamic.velocity();
+    vec3::add_assign(&mut position, &velocity);
+    dynamic.set_position(&position);
+    if resolve_frame(world, camera) {
+        check_overshoot(dynamic_of_mut(world, camera));
+        return true;
+    }
+    false
+}
+
+/// F26 \[fixed\]. The follow of a frame on the flat profile with the collision's
+/// move: as [`follow_with_collision`], with the flat approach and the height's
+/// spring ([`approach_flat_and_height`]) in place of the spring's integration;
+/// while the owner updates now the flat speed is cleared (not the velocity).
+/// \[C8: the spring is read from a copy and its flat speed and height velocity
+/// are written after the approach; nothing else is written between.\]
+///
+/// # Panics
+///
+/// As [`follow_with_collision`].
+#[doc(alias = "func_80111FD4")]
+pub fn follow_flat_with_collision<W: CameraState + EngineWorld + CollisionWorld + GeometryWorld>(
+    world: &mut W,
+    camera: CameraRef,
+    target: &Vec3,
+) -> bool {
+    let dynamic = dynamic_of(world, camera);
+    let (owner, mut position) = (dynamic.owner(), dynamic.position());
+    if owner_updates_now(world, owner) {
+        dynamic_of_mut(world, camera).spring.speed = 0.0;
+        let mut placed = *target;
+        place_directly(world, &position, &mut placed);
+        dynamic_of_mut(world, camera).set_position(&placed);
+        return false;
+    }
+    let delta = world.frame_time().delta();
+    let dynamic = dynamic_of_mut(world, camera);
+    let start = dynamic.position();
+    dynamic.spring.remember_start(&start);
+    dynamic.spring.remember_target(target);
+    let spring = dynamic.spring;
+    let (mut speed, mut height_velocity) = (spring.speed, spring.height_velocity);
+    approach_flat_and_height(
+        &spring,
+        target,
+        &mut position,
+        &mut speed,
+        &mut height_velocity,
+        delta,
+    );
+    dynamic.spring.speed = speed;
+    dynamic.spring.height_velocity = height_velocity;
+    let velocity = dynamic.velocity();
+    vec3::add_assign(&mut position, &velocity);
+    dynamic.set_position(&position);
+    if resolve_frame(world, camera) {
+        check_overshoot(dynamic_of_mut(world, camera));
+        return true;
+    }
+    false
+}
+
 #[cfg(test)]
 impl DynamicCamera {
     /// A dynamic camera of a player with every other field at its default, for
@@ -1634,5 +2288,300 @@ mod tests {
         let (position, speed) = approach(point(0.0, 0.02, 0.0), Vec3::ZERO, 75.0);
         assert_eq!(position, point(0.0, 0.02, 0.0));
         assert_eq!(speed, 0.0);
+    }
+
+    #[test]
+    fn the_header_getters_return_the_header_words() {
+        let mut dynamic = camera();
+        dynamic.first_person = 7;
+        dynamic.frozen = 9;
+        dynamic.active = 2;
+        dynamic.position = point(1.0, 2.0, 3.0);
+        dynamic.rotation = point(4.0, 5.0, 6.0);
+        dynamic.velocity = point(0.5, 0.25, -1.0);
+        assert_eq!(dynamic.first_person(), 7);
+        assert_eq!(dynamic.frozen(), 9);
+        assert!(dynamic.is_active());
+        dynamic.set_active(0);
+        assert!(!dynamic.is_active());
+        dynamic.set_first_person(0);
+        assert_eq!(dynamic.first_person(), 0);
+        assert_eq!(dynamic.rotation(), point(4.0, 5.0, 6.0));
+        assert_eq!(dynamic.pose(), (point(1.0, 2.0, 3.0), point(4.0, 5.0, 6.0)));
+        assert_eq!(dynamic.velocity(), point(0.5, 0.25, -1.0));
+        assert_eq!(dynamic.next_position(), point(1.5, 2.25, 2.0));
+    }
+
+    #[test]
+    fn the_velocity_towards_a_target_is_the_vector_to_it() {
+        let mut dynamic = camera();
+        dynamic.position = point(1.0, 2.0, 3.0);
+        dynamic.set_velocity_towards(&point(4.0, 2.0, 0.0));
+        assert_eq!(dynamic.velocity, point(3.0, 0.0, -3.0));
+        assert_eq!(dynamic.position, point(1.0, 2.0, 3.0));
+    }
+
+    #[test]
+    fn the_distance_forwards_read_the_distance_component() {
+        let mut dynamic = camera();
+        dynamic.distance.set(100.0, 200.0, 30.0);
+        assert_eq!(dynamic.distance_near(), dynamic.distance.near());
+        assert_eq!(dynamic.distance_far(), dynamic.distance.far());
+        assert_eq!(dynamic.distance_height(), dynamic.distance.height());
+        assert_ne!(dynamic.distance_near(), dynamic.distance_far());
+    }
+
+    #[test]
+    fn the_three_zeros_are_zero() {
+        assert_eq!(zero_8011113c(), 0);
+        assert_eq!(zero_80111144(), 0);
+        assert_eq!(zero_8011114c(), 0);
+    }
+
+    #[test]
+    fn the_rotation_from_a_focus_looks_from_the_focus_to_the_camera() {
+        let mut dynamic = camera();
+        dynamic.position = point(0.0, 0.0, 100.0);
+        let rotation = dynamic.rotation_from(&point(0.0, 0.0, 0.0));
+        assert_eq!(rotation.z, 0.0);
+        let mut expected = Vec3::ZERO;
+        look_rotation(&mut expected, &point(0.0, 0.0, 0.0), &dynamic.position);
+        assert_eq!(rotation, expected);
+    }
+
+    #[test]
+    fn the_spring_remembers_the_start_and_the_target() {
+        let mut spring = Spring::default();
+        spring.remember_start(&point(1.0, 2.0, 3.0));
+        spring.remember_target(&point(4.0, 5.0, 6.0));
+        assert_eq!(spring.start_position, point(1.0, 2.0, 3.0));
+        assert_eq!(spring.target, point(4.0, 5.0, 6.0));
+        assert_eq!(spring.moved_position, Vec3::ZERO);
+    }
+
+    #[test]
+    fn the_linear_approach_moves_each_axis_at_its_own_speed_and_not_past_the_target() {
+        let spring = Spring {
+            limits: [0.0, 0.0, 30.0, 60.0],
+            ..Spring::default()
+        };
+        // One second at the speeds 30, 60 and 90 towards (3, 4, 12): the steps
+        // would be far beyond each offset, so every axis arrives.
+        let mut position = point(0.0, 0.0, 0.0);
+        spring.approach_linearly(&point(3.0, 4.0, 12.0), &mut position, 90.0, 1.0);
+        assert_eq!(position, point(3.0, 4.0, 12.0));
+        // A tenth of a second: each step is its speed times the tenth times the
+        // offset's share of the length (13).
+        let mut position = point(0.0, 0.0, 0.0);
+        spring.approach_linearly(&point(3.0, 4.0, 12.0), &mut position, 90.0, 0.1);
+        assert_eq!(position.x, (30.0 * 0.1) * (3.0 * (1.0 / 13.0)));
+        assert_eq!(position.y, (60.0 * 0.1) * (4.0 * (1.0 / 13.0)));
+        assert_eq!(position.z, (90.0 * 0.1) * (12.0 * (1.0 / 13.0)));
+        // Nothing moves for a zero offset.
+        let mut position = point(1.0, 2.0, 3.0);
+        spring.approach_linearly(&point(1.0, 2.0, 3.0), &mut position, 90.0, 0.1);
+        assert_eq!(position, point(1.0, 2.0, 3.0));
+    }
+
+    #[test]
+    fn the_linear_approach_wraps_the_offset_to_half_a_turn() {
+        let spring = Spring {
+            limits: [0.0, 0.0, 1.0, 1.0],
+            ..Spring::default()
+        };
+        // 350 degrees away is 10 the other way round.
+        let mut position = point(0.0, 0.0, 0.0);
+        spring.approach_linearly(&point(350.0, 0.0, 0.0), &mut position, 1.0, 1000.0);
+        assert_eq!(position.x, -10.0);
+    }
+
+    #[test]
+    fn the_spring_step_at_rest_on_the_target_stays_there() {
+        let target = point(10.0, 20.0, 30.0);
+        let mut position = point(10.0, 20.0, 30.005);
+        let mut velocity = point(5.0, 5.0, 5.0);
+        let mut last_target = point(10.0, 20.0, 30.0);
+        spring_step(
+            &target,
+            &mut position,
+            &point(0.0, 0.0, 0.0),
+            &mut velocity,
+            1.4,
+            14.0,
+            &mut last_target,
+            2,
+        );
+        // The position was within 0.01: it is the target and the velocity 0, and
+        // every step of the integration from rest stays on the target.
+        assert_eq!(position, target);
+        assert_eq!(velocity, Vec3::ZERO);
+        assert_eq!(last_target, target);
+    }
+
+    #[test]
+    fn the_spring_step_without_frames_only_snaps_and_remembers() {
+        let target = point(1.0, 2.0, 3.0);
+        let mut position = point(100.0, 0.0, 0.0);
+        let mut velocity = point(1.0, 1.0, 1.0);
+        let mut last_target = Vec3::ZERO;
+        spring_step(
+            &target,
+            &mut position,
+            &Vec3::ZERO,
+            &mut velocity,
+            1.4,
+            14.0,
+            &mut last_target,
+            0,
+        );
+        assert_eq!(position, point(100.0, 0.0, 0.0));
+        assert_eq!(velocity, point(1.0, 1.0, 1.0));
+        assert_eq!(last_target, target);
+    }
+
+    #[test]
+    fn the_spring_step_approaches_the_target_and_moves_the_velocity_to_it() {
+        let target = point(100.0, 0.0, 0.0);
+        let mut position = Vec3::ZERO;
+        let mut velocity = Vec3::ZERO;
+        let mut last_target = point(0.0, 500.0, 0.0);
+        spring_step(
+            &target,
+            &mut position,
+            &Vec3::ZERO,
+            &mut velocity,
+            1.4,
+            14.0,
+            &mut last_target,
+            1,
+        );
+        assert!(position.x > 0.0 && position.x < 100.0);
+        assert!(velocity.x > 0.0);
+        assert_eq!((position.y, position.z), (0.0, 0.0));
+        assert_eq!(last_target, target);
+    }
+
+    #[test]
+    fn a_resting_spring_is_stopped_by_the_side_plane_once() {
+        // The target rests; the camera comes from the side of the plane through
+        // the target (the plane's normal is the anchor's side) fast enough to cross
+        // it: the step is cut at the plane and the velocity loses its component
+        // along the normal (here the x axis: the anchor is along z, the up axis y,
+        // so the side is z x ... the cross of (0, 0, 1) and (0, 1, 0) is (-1, 0, 0)).
+        let target = Vec3::ZERO;
+        let anchor = point(0.0, 0.0, 10.0);
+        let mut position = point(-1.0, 0.0, 5.0);
+        let mut velocity = point(4000.0, 0.0, 0.0);
+        let mut last_target = Vec3::ZERO;
+        spring_step(
+            &target,
+            &mut position,
+            &anchor,
+            &mut velocity,
+            1.0,
+            0.0,
+            &mut last_target,
+            1,
+        );
+        // Without the plane the camera would have run past x = 0 by a lot.
+        assert!(position.x.abs() < 1.0e-4, "{position:?}");
+        assert!(velocity.x.abs() < 1.0e-3, "{velocity:?}");
+    }
+
+    #[test]
+    fn a_target_at_exactly_a_hundredth_does_not_snap_the_position() {
+        let target = point(0.01, 0.0, 0.0);
+        let mut position = Vec3::ZERO;
+        assert_eq!(vec3::distance(&target, &position), SPRING_REST_DISTANCE);
+        let mut velocity = point(1.0, 1.0, 1.0);
+        let mut last_target = point(100.0, 0.0, 0.0);
+        spring_step(
+            &target,
+            &mut position,
+            &Vec3::ZERO,
+            &mut velocity,
+            1.0,
+            1.0,
+            &mut last_target,
+            0,
+        );
+        assert_eq!(position, Vec3::ZERO);
+        assert_eq!(velocity, point(1.0, 1.0, 1.0));
+    }
+
+    #[test]
+    fn a_target_exactly_a_hundredth_from_the_last_one_does_not_rest() {
+        // The same crossing as in the test of the side plane, with the last target
+        // exactly 0.01 away: no planes, the velocity keeps its component.
+        let target = Vec3::ZERO;
+        let mut last_target = point(0.01, 0.0, 0.0);
+        assert_eq!(vec3::distance(&target, &last_target), SPRING_REST_DISTANCE);
+        let mut position = point(-1.0, 0.0, 5.0);
+        let mut velocity = point(4000.0, 0.0, 0.0);
+        spring_step(
+            &target,
+            &mut position,
+            &point(0.0, 0.0, 10.0),
+            &mut velocity,
+            1.0,
+            0.0,
+            &mut last_target,
+            1,
+        );
+        assert_eq!(velocity.x, 4000.0);
+    }
+
+    #[test]
+    fn a_resting_spring_with_the_anchor_on_the_target_faces_along_x() {
+        // The front direction is (1, 0, 0), so the side plane is z = 0: a camera
+        // moving in z through it is stopped; the other default direction would
+        // make the plane x = 0, which the camera does not cross.
+        let target = Vec3::ZERO;
+        let mut last_target = Vec3::ZERO;
+        let mut position = point(0.5, 0.0, -1.0);
+        let mut velocity = point(0.0, 0.0, 4000.0);
+        spring_step(
+            &target,
+            &mut position,
+            &Vec3::ZERO,
+            &mut velocity,
+            1.0,
+            0.0,
+            &mut last_target,
+            1,
+        );
+        assert_eq!(velocity.z, 0.0);
+    }
+
+    fn overshoot(start: Vec3, target: Vec3, moved: Vec3, last_dot: f32) -> DynamicCamera {
+        let mut dynamic = camera();
+        dynamic.position = moved;
+        dynamic.spring.start_position = start;
+        dynamic.spring.target = target;
+        dynamic.spring.last_dot = last_dot;
+        check_overshoot(&mut dynamic);
+        dynamic
+    }
+
+    #[test]
+    fn the_overshoot_check_puts_the_camera_back_only_for_a_negative_product() {
+        let start = Vec3::ZERO;
+        let target = point(1.0, 0.0, 0.0);
+        // Moving away: the product is -1, the camera goes back to the start.
+        let back = overshoot(start, target, point(-1.0, 0.0, 0.0), 1.0);
+        assert_eq!(back.position, start);
+        assert_eq!(back.spring.last_dot, -1.0);
+        assert_eq!(back.spring.moved_position, point(-1.0, 0.0, 0.0));
+        // Perpendicular: the product is exactly 0, the camera stays.
+        let side = overshoot(start, target, point(0.0, 1.0, 0.0), 1.0);
+        assert_eq!(side.position, point(0.0, 1.0, 0.0));
+        assert_eq!(side.spring.last_dot, 0.0);
+        // Along the target, but the last product was negative: back.
+        let late = overshoot(start, target, point(2.0, 0.0, 0.0), -0.5);
+        assert_eq!(late.position, start);
+        assert_eq!(late.spring.last_dot, 1.0);
+        // The last product exactly 0 does not send it back.
+        let stays = overshoot(start, target, point(2.0, 0.0, 0.0), 0.0);
+        assert_eq!(stays.position, point(2.0, 0.0, 0.0));
     }
 }
