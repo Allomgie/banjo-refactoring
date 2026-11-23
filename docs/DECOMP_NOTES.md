@@ -603,6 +603,10 @@ Bugs in the game itself (category G) are not listed here; they are in
 | `D_80126540` (core2/1EE9AB0.c) | declared as a 16-byte `const` struct holding 0.2f; the decomp's TU-NOTE says it is the rodata's first float literal with its alignment padding. `func_801111D0` reads it as the factor 0.2 | the port treats it as the literal 0.2 (R-1.10 first rule) | k1b_camera_b |
 | `func_80110928` | the C reads an uninitialised local `yaw`; in the oracle build it is the second word of the facing vector the stub `func_800F5B38` writes over the adjacent locals | the port takes the facing's y | k1b_camera_b |
 | `func_8010FE34` | passes the queued turn's yaw (a float word at +0x3C) to `func_80110970` as an integer argument without conversion (same register) | the port hands the float on | k1b_camera_b |
+| `core2/1EA6B20.c` | `func_800CD820`, `func_800CDBA8` | Both marker searches build the ignored-sources mask as `1 << (func_800CB854(0) + 31)` (the plan says `+ 31` in one and `- 1` in the other; the C of both shows `+ 31`): the shift is taken modulo 32, so it is the bit `mode - 1`, and 0 for mode 0 | port of `rest_collision_core`, 2026-11 |
+| `core2/1EC3810.c` | `func_800EB350` | Called with the segment as two more arguments of the one-parameter `func_80103328` (K&R declaration `extern void func_80103328();`): the callee reads the actor only, the port passes the actor | port of `rest_collision_core`, 2026-11 |
+| `core2/1EA0210.c` | `func_800C6A08`, `func_800C6A28` | `func_800C6A08` names its three parameters `map`, `exit` and `direction` in some copies; they are function pointers (the three tests), and the owner getter it passes on is 0 | port of `rest_collision_core`, 2026-11 |
+| `core2/1EC3810.c` | `func_800BFC34`, `func_800BFC54`, `func_800BFC74` | The asset cache's wrappers are void functions without parameters that call `func_800D674C`, `func_800D6B0C` and `func_800D62E4` and leave the argument in `$a0` (K&R): the oracle runs them for real and stubs the three callees | port of `rest_collision_core`, 2026-11 |
 
 The trial translations were quick and not checked against the assembly; each
 entry should be confirmed before it is acted on.

@@ -1,28 +1,78 @@
 //! Collision providers, hit boxes, push-out, ray probes and surface types.
 //!
-//! **Wave 4b's step K0-D declares this module's shared items; it ports no
-//! original function.** What is declared here: the querier [`CollisionQuerier`] with
-//! its [`Asker`] (T21) and the providers [`CollisionProvider`] (T22), the state
-//! [`Collision`] (S6, generic over the world) with the state trait
-//! [`CollisionState`] (F6), the service trait [`CollisionWorld`] (F25 and the
-//! methods the plans add by R-up) and [`PosedModel`], the model a sphere is
-//! tested against. The submodules are the files the three plans of this module
-//! name in their section 6 (`g2/collision.md`: [`cube_props`];
-//! `g2/collision_resolve.md`: [`queries`], [`mover`]; `g2/collision_volumes.md`:
-//! [`hit_volumes`], [`push_out`], [`area`]); each declares the records its plan
-//! puts there and is filled by that plan's functions.
+//! **Wave 4b's step K0-D declares this module's shared items:** the querier
+//! [`CollisionQuerier`] with its [`Asker`] (T21) and the providers
+//! [`CollisionProvider`] (T22), the state [`Collision`] (S6, generic over the
+//! world) with the state trait [`CollisionState`] (F6), the service trait
+//! [`CollisionWorld`] (F25 and the methods the plans add by R-up) and
+//! [`PosedModel`], the model a sphere is tested against. The submodules are the
+//! files the three plans of this module name in their section 6
+//! (`g2/collision.md`: [`cube_props`]; `g2/collision_resolve.md`: [`queries`],
+//! [`mover`]; `g2/collision_volumes.md`: [`hit_volumes`], [`push_out`],
+//! [`area`]); each declares the records its plan puts there and is filled by
+//! that plan's functions.
 //!
-//! Original globals: `D_8012AA40` is [`Collision::providers`], `D_8012AE70` is
-//! [`Collision::querier`], `D_80132DD0` is [`Collision::on_marker_hit`],
-//! `D_801357C0`, `D_8011A930` and `D_80127EE0` are the fields the two other
-//! plans add.
+//! **This root file holds the registry, the querier and the hook of
+//! `g2/collision.md`** (its section 6: F1 to F14 and F35; the core step
+//! K0-world ported F3 to F5, F7, F12 and F35 into [`cube_props`], the rest step
+//! `rest_collision_core` moved them here and ported the others):
+//!
+//! | Original | Rust |
+//! |---|---|
+//! | `func_800C6920` | [`floor_height_or_default`] (F1) |
+//! | `func_800C696C` | [`floor_height_between`] (F2) |
+//! | `func_800C6A7C` | [`segment_hit`] (F3) |
+//! | `func_800C6B78` | [`sweep_hit`] (F4) |
+//! | `func_800C6C94` | [`sphere_hit`] (F5) |
+//! | `func_800C69FC` | [`hit_owner`] (F7) |
+//! | `func_800C6A28`, `func_800C6A08` | [`register_provider`] (F8) |
+//! | `func_800C6A60` | [`init_collision`] (F9) |
+//! | `func_800C6A68` | [`reset_providers`] (F10) |
+//! | `func_800CB840` | [`set_querier`] (F11) |
+//! | `func_800CB854` | [`querier`] (F12) |
+//! | `func_800CB870` | [`clear_querier`] (F13) |
+//! | `func_800EA600` | [`set_marker_hit_hook`] (F35) |
+//! | `func_800EA614` | [`clear_marker_hit_hook`] (F35) |
+//!
+//! Original globals: `D_8012AA40` is [`Collision::providers`] (the original
+//! keeps four function addresses per provider; the set is closed, T22),
+//! `D_8012AAC4` is [`Collision::hit_owner`], `D_8012AE70` and `D_8012AE74` are
+//! [`Collision::querier`], `D_80132DD0` and `D_80132DD4` are
+//! [`Collision::on_marker_hit`]; `D_801357C0`, `D_8011A930` and `D_80127EE0`
+//! are the fields the two other plans add.
+//!
+//! Equivalence decisions:
+//!
+//! * A provider is an enum, and the original's four tests (segment, sweep,
+//!   sphere, owner) are the arms of a `match`. The map's arms are
+//!   [`GeometryWorld`]'s (`func_800BEF00`, `func_800BF0E0`, `func_800BF228`,
+//!   `func_800BEB4C`). The cube props' arms are the plan's F16 to F18 of
+//!   [`cube_props`] (`func_800CD23C`, `func_800CD3A8`, `func_800CD544`), reached
+//!   through the registry's up-call [`CubePropsQueries`] (see the file's
+//!   documentation for why the seam stays). The cube props have no owner
+//!   getter: their hits have no owner.
+//! * The registration of a provider takes the variant, whose four words are
+//!   fixed by it (`func_800C6A08` registers the cube props' with an owner
+//!   getter of 0); a ninth registration panics where the original writes over
+//!   the registry's end pointer and the last hit's owner (R-4.11).
+//! * The original skips an entry whose test word is 0; an enum variant has all
+//!   its tests, so no entry is skipped.
+//! * The three queries share one loop (`ask_providers`): they differ only
+//!   in the test they ask.
+//! * `func_800CB854` has an optional out-parameter for the asker; the port
+//!   returns the whole [`CollisionQuerier`] (O6).
+//! * The marker-hit hook is a value of the world's own function type; the
+//!   original's NULL callback with a non-zero argument has no counterpart
+//!   (`set_marker_hit_hook(None, argument)` keeps no argument, and no caller
+//!   of the game stores a NULL callback: the clear writes both words).
 
 use crate::actors::framework::array::ActorIndex;
 use crate::actors::framework::markers::MarkerId;
 use crate::actors::framework::world::AssetRef;
 use crate::actors::player::PlayerSlot;
+use crate::subsystems::collision::cube_props::CubePropsQueries;
 use crate::subsystems::collision::queries::{GroundHit, SurfaceKinds};
-use crate::world::spatial::{CollisionTriangle, SurfaceFlags, TriangleHit};
+use crate::world::spatial::{CollisionTriangle, GeometryWorld, SurfaceFlags, TriangleHit};
 use bt_core::math::vec3::Vec3;
 
 pub mod area;
@@ -274,14 +324,337 @@ pub struct PosedModel<'a> {
     pub actor: Option<MarkerId>,
 }
 
+/// The world the provider registry's queries need (the plan's `CollisionEnv`,
+/// F, preferred: one bound for the module): the state, the map's queries and
+/// the cube props' three ([`CubePropsQueries`]).
+pub trait CollisionEnv: CollisionState + GeometryWorld + CubePropsQueries {}
+
+impl<W: CollisionState + GeometryWorld + CubePropsQueries> CollisionEnv for W {}
+
+/// The size of the provider registry (`D_8012AA40`: eight entries of four
+/// words).
+const PROVIDER_ROOM: usize = 8;
+
+/// F1 \[fixed\]. The floor's height between `above` and `below` the position
+/// (both added to the position's height); 100 when nothing is hit. No caller in
+/// the core.
+#[doc(alias = "func_800C6920")]
+pub fn floor_height_or_default<W: CollisionEnv>(
+    world: &mut W,
+    position: &Vec3,
+    above: f32,
+    below: f32,
+    skip: SurfaceFlags,
+) -> f32 {
+    floor_height_between(world, position, above, below, skip).unwrap_or(100.0)
+}
+
+/// F2 \[fixed\]. The height of the first hit of the vertical segment from
+/// `above` to `below` the position (both added to the position's height), the
+/// hit point's: the query moves the segment's end onto the hit.
+#[doc(alias = "func_800C696C")]
+pub fn floor_height_between<W: CollisionEnv>(
+    world: &mut W,
+    position: &Vec3,
+    above: f32,
+    below: f32,
+    skip: SurfaceFlags,
+) -> Option<f32> {
+    let mut start = *position;
+    start.y += above;
+    let mut end = *position;
+    end.y += below;
+    let mut normal = Vec3::ZERO;
+    segment_hit(world, &start, &mut end, &mut normal, skip).map(|_| end.y)
+}
+
+/// F3 \[fixed\]. Every provider's segment query in the order of
+/// registration, each with the `to` the one before left; the last hit; its
+/// owner kept.
+#[doc(alias = "func_800C6A7C")]
+pub fn segment_hit<W: CollisionEnv>(
+    world: &mut W,
+    from: &Vec3,
+    to: &mut Vec3,
+    normal: &mut Vec3,
+    skip: SurfaceFlags,
+) -> Option<TriangleHit> {
+    ask_providers(world, |world, provider| match provider {
+        CollisionProvider::Map => world.map_segment_hit(from, to, normal, skip),
+        CollisionProvider::CubeProps => world.cube_props_segment_hit(from, to, normal, skip),
+    })
+}
+
+/// F4 \[fixed\]. As [`segment_hit`] with the providers' sweep (`steps`
+/// sub-steps of the sphere).
+#[doc(alias = "func_800C6B78")]
+pub fn sweep_hit<W: CollisionEnv>(
+    world: &mut W,
+    from: &Vec3,
+    to: &mut Vec3,
+    radius: f32,
+    normal: &mut Vec3,
+    steps: i32,
+    skip: SurfaceFlags,
+) -> Option<TriangleHit> {
+    ask_providers(world, |world, provider| match provider {
+        CollisionProvider::Map => world.map_sweep_hit(from, to, radius, normal, steps, skip),
+        CollisionProvider::CubeProps => {
+            world.cube_props_sweep_hit(from, to, radius, normal, steps, skip)
+        }
+    })
+}
+
+/// F5 \[fixed\]. As [`segment_hit`] with the providers' sphere query; the
+/// model queries may move the centre (Q-4b2-2). \[D\]: the original's
+/// parameter list names the radius second, as the providers' tests take it.
+#[doc(alias = "func_800C6C94")]
+pub fn sphere_hit<W: CollisionEnv>(
+    world: &mut W,
+    centre: &mut Vec3,
+    radius: f32,
+    normal: &mut Vec3,
+    skip: SurfaceFlags,
+) -> Option<TriangleHit> {
+    ask_providers(world, |world, provider| match provider {
+        CollisionProvider::Map => world.map_sphere_hit(centre, radius, normal, skip),
+        CollisionProvider::CubeProps => world.cube_props_sphere_hit(centre, radius, normal, skip),
+    })
+}
+
+/// F6 \[preferred\]. The loop of the three queries: the owner is cleared,
+/// then every provider in the order of registration is asked; a provider that
+/// hits becomes the owner of the last hit (the cube props have none, so
+/// their hit clears it), and the last hit is the result.
+fn ask_providers<W: CollisionEnv>(
+    world: &mut W,
+    mut ask: impl FnMut(&mut W, CollisionProvider) -> Option<TriangleHit>,
+) -> Option<TriangleHit> {
+    world.collision_mut().hit_owner = None;
+    let mut result = None;
+    for index in 0..world.collision().providers.len() {
+        let provider = world.collision().providers[index];
+        let hit = ask(world, provider);
+        if hit.is_some() {
+            let owner = provider_owner(world, provider);
+            world.collision_mut().hit_owner = owner;
+        }
+        result = hit.or(result);
+    }
+    result
+}
+
+/// F6 \[preferred\]. The owner getter of a provider: the map's `map_hit_model`
+/// (`func_800BEB4C`); `None` for the cube props, which have no getter.
+fn provider_owner<W: CollisionEnv>(world: &mut W, provider: CollisionProvider) -> Option<AssetRef> {
+    match provider {
+        CollisionProvider::Map => world.map_hit_model(),
+        CollisionProvider::CubeProps => None,
+    }
+}
+
+/// F7 \[fixed\]. The owner of the last query's last hit.
+#[doc(alias = "func_800C69FC")]
+pub fn hit_owner<W: CollisionState>(world: &W) -> Option<AssetRef> {
+    world.collision().hit_owner
+}
+
+/// F8 \[fixed\]. Appends a provider (`func_800C6A28` with its four tests,
+/// `func_800C6A08` for the cube props, whose owner getter is 0: the variant
+/// carries the getter).
+///
+/// # Panics
+///
+/// For a ninth provider ("collision: more than eight providers"): the
+/// original writes the entry over the registry's end pointer and the last
+/// hit's owner (R-4.11).
+#[doc(alias = "func_800C6A28")]
+#[doc(alias = "func_800C6A08")]
+pub fn register_provider<W: CollisionState>(world: &mut W, provider: CollisionProvider) {
+    let providers = &mut world.collision_mut().providers;
+    assert!(
+        providers.len() < PROVIDER_ROOM,
+        "collision: more than eight providers"
+    );
+    providers.push(provider);
+}
+
+/// F9 \[fixed\]. Does nothing (`gs/worldDll` calls it at set-up).
+#[doc(alias = "func_800C6A60")]
+pub fn init_collision<W: CollisionState>(_world: &mut W) {}
+
+/// F10 \[fixed\]. No providers, no owner (the registry's end pointer goes back
+/// to its first entry and the last hit's owner to 0; the entries keep their
+/// words, which nothing reads).
+#[doc(alias = "func_800C6A68")]
+pub fn reset_providers<W: CollisionState>(world: &mut W) {
+    let collision = world.collision_mut();
+    collision.providers.clear();
+    collision.hit_owner = None;
+}
+
+/// F11 \[fixed\]. Stores who asks the collision now: the mode as a halfword
+/// (the setter stores any value, O2) and the asker.
+#[doc(alias = "func_800CB840")]
+pub fn set_querier<W: CollisionState>(world: &mut W, mode: i16, asker: Asker) {
+    world.collision_mut().querier = CollisionQuerier { mode, asker };
+}
+
+/// F12 \[fixed; O6: the out-parameter becomes the returned pair\]. The mode
+/// and the asker of the current querier.
+#[doc(alias = "func_800CB854")]
+pub fn querier<W: CollisionState>(world: &W) -> CollisionQuerier {
+    world.collision().querier
+}
+
+/// F13 \[fixed\]. Nobody asks: mode 0 and no asker.
+#[doc(alias = "func_800CB870")]
+pub fn clear_querier<W: CollisionState>(world: &mut W) {
+    world.collision_mut().querier = CollisionQuerier::default();
+}
+
+/// F14 \[preferred\]. The bit of the querier's mode in an actor's ignored hit
+/// sources: bit `mode - 1`, none for mode 0. The original shifts by `mode + 31`
+/// (one marker search) or by `mode - 1` (the other); the shift amount is taken
+/// modulo 32, so the two are equal, and Rust's `<<` would panic for a mode
+/// beyond 32 (the setter stores any value, O2): the shift wraps as the
+/// console's does.
+pub(crate) fn source_bit(mode: i16) -> u32 {
+    if mode == 0 {
+        0
+    } else {
+        1u32.wrapping_shl(i32::from(mode).wrapping_add(31) as u32)
+    }
+}
+
+/// F35 \[fixed\]. Stores the hook the query calls when it hits a marker, and
+/// the argument it is called with. A NULL hook (`None`) stores no argument
+/// either (the original stores both words; the equivalence decision in the
+/// module's documentation).
+#[doc(alias = "func_800EA600")]
+pub fn set_marker_hit_hook<W: CollisionState>(
+    world: &mut W,
+    hook: Option<MarkerHitHook<W>>,
+    argument: i32,
+) {
+    world.collision_mut().on_marker_hit = hook.map(|hook| (hook, argument));
+}
+
+/// F35 \[fixed\]. Clears the marker-hit hook and its argument.
+#[doc(alias = "func_800EA614")]
+pub fn clear_marker_hit_hook<W: CollisionState>(world: &mut W) {
+    world.collision_mut().on_marker_hit = None;
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A world with the collision state and nothing else of the traits (the
+    /// queries are the oracle's business; these tests cover the state's
+    /// functions).
+    struct State(Collision<State>);
+
+    impl CollisionState for State {
+        fn collision(&self) -> &Collision<Self> {
+            &self.0
+        }
+        fn collision_mut(&mut self) -> &mut Collision<Self> {
+            &mut self.0
+        }
+    }
+
+    fn hook(_: &mut State, _: Option<MarkerId>, _: i32) {}
 
     #[test]
     fn the_querier_mode_of_a_player_is_one() {
         assert_eq!(CollisionQuerier::PLAYER, 1);
         assert_eq!(MarkerHits::ROOM, 32);
         assert_eq!(MarkerHits::default().markers.len(), MarkerHits::ROOM);
+    }
+
+    #[test]
+    fn the_hook_is_stored_with_its_argument_and_cleared_with_it() {
+        let mut state = State(Collision::default());
+        set_marker_hit_hook(&mut state, Some(hook), -7);
+        let (stored, argument) = state.0.on_marker_hit.expect("a hook");
+        assert!(std::ptr::fn_addr_eq(stored, hook as MarkerHitHook<State>));
+        assert_eq!(argument, -7);
+        clear_marker_hit_hook(&mut state);
+        assert!(state.0.on_marker_hit.is_none());
+        set_marker_hit_hook(&mut state, Some(hook), 1);
+        set_marker_hit_hook(&mut state, None, 1);
+        assert!(state.0.on_marker_hit.is_none());
+    }
+
+    #[test]
+    fn the_querier_is_set_read_and_cleared() {
+        let mut state = State(Collision::default());
+        assert_eq!(querier(&state), CollisionQuerier::default());
+        set_querier(&mut state, 3, Asker::Actor(ActorIndex(5)));
+        assert_eq!(
+            querier(&state),
+            CollisionQuerier {
+                mode: 3,
+                asker: Asker::Actor(ActorIndex(5)),
+            }
+        );
+        set_querier(&mut state, 1, Asker::Player(PlayerSlot(2)));
+        assert_eq!(querier(&state).asker, Asker::Player(PlayerSlot(2)));
+        clear_querier(&mut state);
+        assert_eq!(querier(&state), CollisionQuerier::default());
+    }
+
+    #[test]
+    fn the_owner_is_read_from_the_state() {
+        let mut state = State(Collision::default());
+        assert_eq!(hit_owner(&state), None);
+        state.0.hit_owner = Some(AssetRef(9));
+        assert_eq!(hit_owner(&state), Some(AssetRef(9)));
+    }
+
+    #[test]
+    fn providers_are_appended_in_order_and_reset_clears_them_and_the_owner() {
+        let mut state = State(Collision::default());
+        state.0.hit_owner = Some(AssetRef(1));
+        init_collision(&mut state);
+        register_provider(&mut state, CollisionProvider::Map);
+        register_provider(&mut state, CollisionProvider::CubeProps);
+        assert_eq!(
+            state.0.providers,
+            [CollisionProvider::Map, CollisionProvider::CubeProps]
+        );
+        reset_providers(&mut state);
+        assert!(state.0.providers.is_empty());
+        assert_eq!(state.0.hit_owner, None);
+    }
+
+    #[test]
+    fn eight_providers_are_registered() {
+        let mut state = State(Collision::default());
+        for _ in 0..PROVIDER_ROOM {
+            register_provider(&mut state, CollisionProvider::Map);
+        }
+        assert_eq!(state.0.providers.len(), PROVIDER_ROOM);
+    }
+
+    #[test]
+    #[should_panic(expected = "collision: more than eight providers")]
+    fn a_ninth_provider_panics() {
+        let mut state = State(Collision::default());
+        for _ in 0..=PROVIDER_ROOM {
+            register_provider(&mut state, CollisionProvider::CubeProps);
+        }
+    }
+
+    #[test]
+    fn the_source_bit_is_the_modes_bit_modulo_32() {
+        assert_eq!(source_bit(0), 0);
+        assert_eq!(source_bit(1), 1);
+        assert_eq!(source_bit(3), 1 << 2);
+        assert_eq!(source_bit(32), 1 << 31);
+        assert_eq!(source_bit(33), 1);
+        assert_eq!(source_bit(-1), 1 << 30);
+        assert_eq!(source_bit(i16::MIN), 1 << ((i32::from(i16::MIN) + 31) & 31));
     }
 }

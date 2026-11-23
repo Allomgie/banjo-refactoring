@@ -206,6 +206,35 @@ pub trait FrameworkWorld {
     /// a \[D\] of the decompilation), so the concrete world drops the one
     /// it is given. Owner: 4a group 3.
     fn fill_draw_lists_with_actors(&mut self, list: &mut DisplayList);
+
+    /// Measures an actor's model once: its radii, extents and centre
+    /// (`func_80103328`, [`measure_model`](super::metrics::measure_model)).
+    /// `g2/collision.md` C11 and C12 (the cube props' queries and the bounds
+    /// test), step `rest_collision_core`, D-4b-5; owner: 4a group 1.
+    fn measure_model(&mut self, actor: ActorIndex);
+
+    /// Gives an actor the resources its kind needs: model, vertex instance,
+    /// components (`func_80103508`,
+    /// [`acquire_resources`](super::resources::acquire_resources)).
+    /// `g2/collision.md` C11, as [`FrameworkWorld::measure_model`]; owner: 4a
+    /// group 1.
+    fn acquire_resources(&mut self, actor: ActorIndex);
+
+    /// The model asset of a marker, loaded and made ready, with the actor's
+    /// resources acquired (`func_801039E4`,
+    /// [`model_of`](super::model::model_of)); `None` for a marker without a
+    /// model. `g2/collision.md` C11, as [`FrameworkWorld::measure_model`];
+    /// owner: 4a group 1.
+    fn model_of(&mut self, marker: MarkerId) -> Option<AssetRef>;
+
+    /// The radius and the centre of the sphere a shot at an actor aims at
+    /// (`_subaddiecustomhits_entrypoint_5`,
+    /// [`target_sphere`](super::kit::custom_hits::target_sphere)): the
+    /// marker's bounds for a prop that is not a model, else the actor's
+    /// position and its model's radius times its scale times 1.15.
+    /// `g2/collision.md` C14 and C15 (the marker searches), as
+    /// [`FrameworkWorld::measure_model`]; owner: 4a group 3.
+    fn custom_hit_bounds(&mut self, actor: ActorIndex) -> (f32, Vec3);
 }
 
 /// The framework's state: the original's globals of the actor framework.

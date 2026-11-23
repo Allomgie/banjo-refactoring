@@ -21,7 +21,7 @@
 //!
 //! The mover calls the collision queries of its own module directly
 //! ([`queries`](super::queries): the margin segment, the push-out, the slide,
-//! the sweeps; [`cube_props`](super::cube_props): the providers' sweep and the
+//! the sweeps; the module root: the providers' sweep and the
 //! marker-hit hook), the map's last hit through [`GeometryWorld`], the
 //! tracker's six calls through [`MovementWorld`] (4c's, by handle) and the
 //! progress flag through [`ProgressWorld`] (R-reach).
@@ -54,10 +54,10 @@
 //! * `contact_count` is a byte: it wraps at 256 (C13).
 
 use super::MarkerHitHook;
-use super::cube_props::{CollisionEnv, clear_marker_hit_hook, set_marker_hit_hook, sweep_hit};
 use super::queries::{
     push_out_from, raised_segment_hit_with_margin, raised_sweep_hit, slide_along,
 };
+use super::{CollisionEnv, clear_marker_hit_hook, set_marker_hit_hook, sweep_hit};
 use crate::actors::framework::markers::MarkerId;
 use crate::actors::player::PlayerSlot;
 use crate::actors::player::movement::{GroundTrackerRef, MovementWorld};

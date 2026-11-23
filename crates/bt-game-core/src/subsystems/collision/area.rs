@@ -64,7 +64,7 @@
 //!   does not take it.
 
 use super::CollisionState;
-use super::cube_props::{CollisionEnv, querier, segment_hit};
+use super::{CollisionEnv, querier, segment_hit};
 use crate::actors::framework::array::ActorIndex;
 use crate::actors::framework::flags::TerritoryFlags;
 use crate::actors::framework::handlers::ContactSlot;

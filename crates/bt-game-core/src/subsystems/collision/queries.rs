@@ -36,8 +36,8 @@
 //! R-1.10: the adapter reads the table from the build).
 //!
 //! The functions call the providers' queries of their own module directly
-//! ([`segment_hit`], [`sweep_hit`], [`sphere_hit`], [`hit_owner`] of
-//! [`cube_props`](super::cube_props), R-reach) and the map's segment query and
+//! ([`segment_hit`], [`sweep_hit`], [`sphere_hit`], [`hit_owner`] of the
+//! module root, R-reach) and the map's segment query and
 //! the last hit's vertices through [`GeometryWorld`].
 //!
 //! Equivalence decisions:
@@ -74,7 +74,7 @@
 //!   is [`mover::ResolveEnv`](super::mover::ResolveEnv).
 
 use super::CollisionState;
-use super::cube_props::{CollisionEnv, hit_owner, segment_hit, sphere_hit, sweep_hit};
+use super::{CollisionEnv, hit_owner, segment_hit, sphere_hit, sweep_hit};
 use crate::actors::framework::world::AssetRef;
 use crate::world::spatial::{CollisionTriangle, GeometryWorld, SurfaceFlags, TriangleHit};
 use bt_core::math::scalar::abs_f32;

@@ -1,0 +1,981 @@
+# Harness specification for bt_game_core::subsystems::collision::cube_props
+# (docs/VERIFICATION.md §4): the cube props' queries and the marker searches of
+# core2/1EA6B20.c and the collision part of core2/1EC3810.c (plan g2/collision.md
+# F16 to F18, F20, F23, F24, F26 to F28 and F32; decomp dd255b2): func_800CD23C,
+# func_800CD3A8 and func_800CD544 (the segment, the sweep and the sphere against
+# the props of the cubes they reach and of the outside cube), func_800EA628,
+# func_800EAA2C and func_800EADFC (the same against one cube's props),
+# func_800EB350 (whether a segment misses an actor's bounding sphere),
+# func_800CD6B4 (whether a sphere moved along a path hits a marker),
+# func_800CD820 (the marker nearest the first sphere of a sweep of spheres) and
+# func_800CDBA8 (every marker a set of spheres hits). The registry's, the querier's
+# and the margin's functions are in collision.toml.
+#
+# Callee boundary (R-7.4). callees = "function": the function itself runs for real,
+# and `allow` adds what lies outside it and runs for real on both sides: the
+# plan's own functions (the per-cube queries func_800EA628, func_800EAA2C,
+# func_800EADFC, the bounds test func_800EB350, the path test func_800CD6B4), the
+# props of a cube's range (func_800E9E88, func_800E9EB4 over the pool D_80132DB4),
+# the actor of a marker (func_80106790 over the actor vector D_80136EE0), the
+# querier's reader (func_800CB854 over D_8012AE70), the prop's asset id
+# (gsproplookup_entrypoint_0 of the further overlay gsproplookup over its model
+# table: the port takes the table from `Framework::props.tables`), the asset
+# cache's three wrappers (func_800BFC34, func_800BFC54, func_800BFC74: the
+# calls into func_800D674C, func_800D6B0C, func_800D62E4 are the stubs, one per
+# meaning), the model's sections and radius (func_800B2720, func_800B2840,
+# func_800B2354 over the model objects), the bounding test (func_800AAEF4) and the
+# vector helpers. The other modules' functions are stubs, logged with their
+# arguments (pointers as references into the case): the cube grid (func_800BD708:
+# the cube range as two out-parameters; func_800BDAD4: the cube at coordinates;
+# func_800BDC44: the outside cube; func_800BE444: the cubes around a point),
+# the assets (the cache's lookups: an object per asset id), the model queries
+# (func_800AB868, func_800AC848, func_800AD1AC: a triangle or none; the segment's
+# end and the normal are written through the pointers, the end in and out), the
+# actor's resources (func_80103328, func_80103508, func_801039E4, func_80103AA0,
+# func_80103CDC), the carry contact (func_800EA400), the marker's bounds
+# (func_800EC75C), the actor's target sphere (_subaddiecustomhits_entrypoint_5)
+# and the marker's handler table (func_800EC3C4). The hooks are callbacks (I19):
+# the hit hook (D_80132DD0), the marker's getter of its custom hit table
+# (marker.get_info: the table with the four hooks info.segment, info.sweep,
+# info.sphere and info.hit_test) and the handler's test before a hit
+# (handlers.can_hit).
+#
+# The scene (built by the oracle test): up to four actors in the vector, up to
+# five markers, props in the pool (the elements 1 to 10: a marker's, a model's or
+# neither, in most cases enabled) and up to three cubes with their ranges, a model
+# table of the asset ids 0 to 11 and, per id, a model object (or none) the asset
+# stubs hand out; the actors' flag words are drawn so that some are marked for
+# deletion or ignore the querier's source, and the querier is nobody, a player
+# or an actor. A model object's vertex list lies 0x40 bytes into it (the
+# original adds the header word; the object is 0x80 bytes), its collision section
+# at 0x60 or none.
+#
+# The model table is initialised data of the overlay gsproplookup (ROM content,
+# R-1.10): here a state block drawn at random in the ids 0 to 11 (the asset
+# stubs hand out an object per id), which the adapter hands to the port. The two
+# factors of D_801259A0 (the sweep search's and the spheres search's reach) are
+# ROM content too (the build's values).
+#
+# Verification kind: snapshot (R-6.5): the functions read the actors, markers,
+# props, the querier, the margin and the hook and write the props' solid bit, the
+# markers' struck part and the list of hits; confirmed.
+
+module = "bt_game_core::subsystems::collision::cube_props"
+tu = "core2/1EA6B20.c"
+overlays = ["gsproplookup"]
+verification = "snapshot"
+callees = "function"
+cases = 600
+
+# ---- layouts ----
+
+# A marker (0x30 bytes): the getter of the custom hit table (+0x0C, a callback
+# or NULL), the model id (+0x14), the flags (+0x18: bit 0 is "belongs to an actor",
+# bits 4 to 1 the part struck), the actor's index (+0x1A, bits 15 to 5; bits 4 to
+# 1 the part a custom hit is asked for), the centre of the bounds (+0x1E: three
+# halfwords) and the packed words (+0x24: the kind in its top ten bits; +0x28:
+# bit 9 is the collidable bit).
+[[layout]]
+name = "Marker"
+size = 0x30
+fields = [
+  { offset = 0xC, type = "callback", name = "get_info", callee = "marker.get_info", nullable = true },
+  { offset = 0x14, type = "u16", name = "id", special = [0, 1, 0xFFFF] },
+  { offset = 0x18, type = "u16", name = "flags", special = [0, 1, 0xFFFF] },
+  { offset = 0x1A, type = "u16", name = "actor_slot" },
+  { offset = 0x1E, type = "i16[3]", name = "centre", range = [-50.0, 50.0], special = [0, 1] },
+  { offset = 0x24, type = "u32", name = "kind_word", special = [0, 0x400000, 0x800000, 0x40000000, 0xFFC00000] },
+  { offset = 0x28, type = "u32", name = "packed", special = [0, 0x200, 0xFFFFFFFF] },
+]
+
+# What a marker's getter hands out: the table of custom hooks (the segment, the
+# sweep, the sphere and the hit test).
+[[layout]]
+name = "Info"
+size = 0x10
+fields = [
+  { offset = 0x0, type = "callback", name = "segment", callee = "info.segment", nullable = true },
+  { offset = 0x4, type = "callback", name = "sweep", callee = "info.sweep", nullable = true },
+  { offset = 0x8, type = "callback", name = "sphere", callee = "info.sphere", nullable = true },
+  { offset = 0xC, type = "callback", name = "hit_test", callee = "info.hit_test", nullable = true },
+]
+
+# What the marker's handler getter (func_800EC3C4) hands out: the table of five
+# hooks, of which the searches read the one asked before a hit (+0x10).
+[[layout]]
+name = "Handlers"
+size = 0x14
+fields = [
+  { offset = 0x10, type = "callback", name = "can_hit", callee = "handlers.can_hit", nullable = true },
+]
+
+# The centres and the radii of a set of spheres (four at most).
+[[layout]]
+name = "Centres"
+size = 48
+fields = [
+  { offset = 0x0, type = "f32[12]", name = "centres", range = [-30.0, 30.0], special = [0.0] },
+]
+
+[[layout]]
+name = "Radii"
+size = 16
+fields = [
+  { offset = 0x0, type = "f32[4]", name = "radii", range = [0.0, 15.0], special = [0.0, 1.0, 5.0] },
+]
+
+# One sphere at the origin, of the radius 2 or 3 (the boundary entry).
+[[layout]]
+name = "OriginCentre"
+size = 48
+fields = [
+  { offset = 0x0, type = "f32[12]", name = "centres", range = [0.0, 0.0] },
+]
+
+[[layout]]
+name = "FixedRadii"
+size = 16
+fields = [
+  { offset = 0x0, type = "f32[4]", name = "radii", range = [2.0, 2.0], special = [2.0, 3.0] },
+]
+
+# A vector of three floats.
+[[layout]]
+name = "Vec3F"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "f32[3]", name = "components", range = [-60.0, 60.0], special = [0.0] },
+]
+
+# The query's three vectors: from (or the centre), to, normal.
+[[layout]]
+name = "Vectors"
+size = 36
+fields = [
+  { offset = 0x00, type = "f32[3]", name = "from", range = [-60.0, 60.0], special = [0.0, 1.0] },
+  { offset = 0x0C, type = "f32[3]", name = "to", range = [-60.0, 60.0], special = [0.0, 1.0] },
+  { offset = 0x18, type = "f32[3]", name = "normal", range = [-1.0, 1.0], special = [0.0, 1.0] },
+]
+
+# A triangle a model query hands out (the pointer is the result).
+[[layout]]
+name = "Triangle"
+size = 12
+fields = [
+  { offset = 0x0, type = "u16[3]", name = "vertex", range = "any" },
+  { offset = 0x8, type = "u32", name = "flags", range = "any" },
+]
+
+# A cube: its prop range in the last two halfwords (the first element and the count).
+[[layout]]
+name = "Cube"
+size = 0x8
+fields = [
+  { offset = 0x4, type = "i16", name = "prop_start" },
+  { offset = 0x6, type = "i16", name = "prop_count" },
+]
+
+# What func_800BE444 hands out: the cubes, ended by NULL.
+[[layout]]
+name = "CubeList"
+size = 0x10
+fields = [
+  { offset = 0x0, type = "ptr", name = "cube_0" },
+  { offset = 0x4, type = "ptr", name = "cube_1" },
+  { offset = 0x8, type = "ptr", name = "cube_2" },
+  { offset = 0xC, type = "ptr", name = "cube_3" },
+]
+
+# A model the asset stubs hand out (0x80 bytes): the word at +0x10 is the offset
+# of its vertex list (0x40: the list's two radii lie at +0x52 and +0x54), the word
+# at +0x1C the offset of its collision section (0 for none, else 0x60).
+[[layout]]
+name = "Model"
+size = 0x80
+fields = [
+  { offset = 0x10, type = "u32", name = "vertex_offset", range = [64.0, 64.0] },
+  { offset = 0x1C, type = "u32", name = "collision_offset", range = [96.0, 96.0], special = [0, 96] },
+  { offset = 0x52, type = "u16", name = "radius", range = [0.0, 300.0], special = [0, 1, 100] },
+  { offset = 0x54, type = "u16", name = "draw_radius", range = [0.0, 300.0], special = [0, 1, 100, 200] },
+]
+
+# The vertex list an actor is drawn from (func_80103CDC: read by nothing here).
+[[layout]]
+name = "ActorVertices"
+size = 0x20
+fields = [
+  { offset = 0x0, type = "u32", name = "word" },
+]
+
+# D_80136EE0: the pointer to the actor vector (core2/vector.c).
+[[layout]]
+name = "ActorArray"
+size = 0x4
+fields = [
+  { offset = 0x0, type = "ptr", name = "vector" },
+]
+# The vector with room for 4 actors; the fields of an actor the queries read.
+[[layout]]
+name = "ActorVector"
+size = 0x290
+fields = [
+  { offset = 0x0, type = "u32", name = "element_size", range = [156.0, 156.0] },
+  { offset = 0x4, type = "ptr", name = "begin" },
+  { offset = 0x8, type = "ptr", name = "end" },
+  { offset = 0xC, type = "ptr", name = "mem_end" },
+  { offset = 0x10, type = "ptr", name = "marker_0" },
+  { offset = 0x14, type = "f32[3]", name = "position_0", range = [-60.0, 60.0], special = [0.0] },
+  { offset = 0x48, type = "f32", name = "scale_0", range = [0.0, 3.0], special = [0.0, 1.0] },
+  { offset = 0x54, type = "f32[3]", name = "rotation_0", range = [-360.0, 360.0], special = [0.0] },
+  { offset = 0x74, type = "u32", name = "lifecycle_0" },
+  { offset = 0x7a, type = "u16", name = "draw_radius_0", range = [0.0, 100.0], special = [0, 1, 50] },
+  { offset = 0x90, type = "u16", name = "attachment_0", special = [0, 1] },
+  { offset = 0xac, type = "ptr", name = "marker_1" },
+  { offset = 0xb0, type = "f32[3]", name = "position_1", range = [-60.0, 60.0], special = [0.0] },
+  { offset = 0xe4, type = "f32", name = "scale_1", range = [0.0, 3.0], special = [0.0, 1.0] },
+  { offset = 0xf0, type = "f32[3]", name = "rotation_1", range = [-360.0, 360.0], special = [0.0] },
+  { offset = 0x110, type = "u32", name = "lifecycle_1" },
+  { offset = 0x116, type = "u16", name = "draw_radius_1", range = [0.0, 100.0], special = [0, 1, 50] },
+  { offset = 0x12c, type = "u16", name = "attachment_1", special = [0, 1] },
+  { offset = 0x148, type = "ptr", name = "marker_2" },
+  { offset = 0x14c, type = "f32[3]", name = "position_2", range = [-60.0, 60.0], special = [0.0] },
+  { offset = 0x180, type = "f32", name = "scale_2", range = [0.0, 3.0], special = [0.0, 1.0] },
+  { offset = 0x18c, type = "f32[3]", name = "rotation_2", range = [-360.0, 360.0], special = [0.0] },
+  { offset = 0x1ac, type = "u32", name = "lifecycle_2" },
+  { offset = 0x1b2, type = "u16", name = "draw_radius_2", range = [0.0, 100.0], special = [0, 1, 50] },
+  { offset = 0x1c8, type = "u16", name = "attachment_2", special = [0, 1] },
+  { offset = 0x1e4, type = "ptr", name = "marker_3" },
+  { offset = 0x1e8, type = "f32[3]", name = "position_3", range = [-60.0, 60.0], special = [0.0] },
+  { offset = 0x21c, type = "f32", name = "scale_3", range = [0.0, 3.0], special = [0.0, 1.0] },
+  { offset = 0x228, type = "f32[3]", name = "rotation_3", range = [-360.0, 360.0], special = [0.0] },
+  { offset = 0x248, type = "u32", name = "lifecycle_3" },
+  { offset = 0x24e, type = "u16", name = "draw_radius_3", range = [0.0, 100.0], special = [0, 1, 50] },
+  { offset = 0x264, type = "u16", name = "attachment_3", special = [0, 1] },
+]
+
+# D_80132DB4: the pointer to the pool of cube props (run pool of 12-byte
+# elements behind a header of 4 bytes: the element size and the capacity).
+[[layout]]
+name = "PoolRef"
+size = 0x4
+fields = [
+  { offset = 0x0, type = "ptr", name = "pool", points_to = "PropPool" },
+]
+# A cube prop is a marker's (the first word a pointer to the marker; bit 0 of
+# the flags at +0x0A), a model's (the first word the type, the yaw and the pitch;
+# bit 1) or neither; bit 4 enables it, bit 3 makes it solid, and a model's scale in
+# percent is the flags' high byte.
+[[layout]]
+name = "PropPool"
+size = 136
+fields = [
+  { offset = 0x0, type = "i16", name = "element_size", range = [12.0, 12.0] },
+  { offset = 0x2, type = "i16", name = "capacity", range = [11.0, 11.0] },
+  { offset = 0x10, type = "ptr", name = "head_1" },
+  { offset = 0x14, type = "i16[3]", name = "position_1", range = [-60.0, 60.0], special = [0] },
+  { offset = 0x1a, type = "u16", name = "flags_1" },
+  { offset = 0x1c, type = "ptr", name = "head_2" },
+  { offset = 0x20, type = "i16[3]", name = "position_2", range = [-60.0, 60.0], special = [0] },
+  { offset = 0x26, type = "u16", name = "flags_2" },
+  { offset = 0x28, type = "ptr", name = "head_3" },
+  { offset = 0x2c, type = "i16[3]", name = "position_3", range = [-60.0, 60.0], special = [0] },
+  { offset = 0x32, type = "u16", name = "flags_3" },
+  { offset = 0x34, type = "ptr", name = "head_4" },
+  { offset = 0x38, type = "i16[3]", name = "position_4", range = [-60.0, 60.0], special = [0] },
+  { offset = 0x3e, type = "u16", name = "flags_4" },
+  { offset = 0x40, type = "ptr", name = "head_5" },
+  { offset = 0x44, type = "i16[3]", name = "position_5", range = [-60.0, 60.0], special = [0] },
+  { offset = 0x4a, type = "u16", name = "flags_5" },
+  { offset = 0x4c, type = "ptr", name = "head_6" },
+  { offset = 0x50, type = "i16[3]", name = "position_6", range = [-60.0, 60.0], special = [0] },
+  { offset = 0x56, type = "u16", name = "flags_6" },
+  { offset = 0x58, type = "ptr", name = "head_7" },
+  { offset = 0x5c, type = "i16[3]", name = "position_7", range = [-60.0, 60.0], special = [0] },
+  { offset = 0x62, type = "u16", name = "flags_7" },
+  { offset = 0x64, type = "ptr", name = "head_8" },
+  { offset = 0x68, type = "i16[3]", name = "position_8", range = [-60.0, 60.0], special = [0] },
+  { offset = 0x6e, type = "u16", name = "flags_8" },
+  { offset = 0x70, type = "ptr", name = "head_9" },
+  { offset = 0x74, type = "i16[3]", name = "position_9", range = [-60.0, 60.0], special = [0] },
+  { offset = 0x7a, type = "u16", name = "flags_9" },
+  { offset = 0x7c, type = "ptr", name = "head_10" },
+  { offset = 0x80, type = "i16[3]", name = "position_10", range = [-60.0, 60.0], special = [0] },
+  { offset = 0x86, type = "u16", name = "flags_10" },
+]
+
+# D_8012AE70: the querier (the mode and the asker word).
+[[layout]]
+name = "Querier"
+size = 0x8
+fields = [
+  { offset = 0x0, type = "i16", name = "mode" },
+  { offset = 0x4, type = "u32", name = "asker" },
+]
+
+# D_80132DD0: the hit hook (a callback of the hit hook's stub) and its argument.
+[[layout]]
+name = "Hook"
+size = 0x8
+fields = [
+  { offset = 0x0, type = "callback", name = "hook", callee = "hook", nullable = true },
+  { offset = 0x4, type = "i32", name = "argument", special = [0, 1, -1] },
+]
+
+# The model table of the overlay gsproplookup (D_80800040_gsproplookup): 90
+# halfwords, the asset id of each prop type; the ids 0 to 11 (an object each).
+[[layout]]
+name = "ModelTable"
+size = 180
+fields = [
+  { offset = 0x0, type = "i16[90]", name = "entries", range = [0.0, 11.0], special = [0, 1, 11] },
+]
+
+# A marker the list of marker hits names.
+[[layout]]
+name = "HitMarker"
+size = 4
+fields = [
+  { offset = 0x0, type = "u32", name = "word", range = "any" },
+]
+
+# D_8012AF70 and D_8012AFF0: the markers the last search hit (32 pointers) and,
+# 0x80 bytes on, the index of the sphere that hit each (32 bytes).
+[[layout]]
+name = "Hits"
+size = 0xA0
+fields = [
+  { offset = 0x0, type = "ptr", name = "marker_0", points_to = "HitMarker", nullable = true },
+  { offset = 0x4, type = "ptr", name = "marker_1", points_to = "HitMarker", nullable = true },
+  { offset = 0x8, type = "ptr", name = "marker_2", points_to = "HitMarker", nullable = true },
+  { offset = 0xc, type = "ptr", name = "marker_3", points_to = "HitMarker", nullable = true },
+  { offset = 0x10, type = "ptr", name = "marker_4", points_to = "HitMarker", nullable = true },
+  { offset = 0x14, type = "ptr", name = "marker_5", points_to = "HitMarker", nullable = true },
+  { offset = 0x18, type = "ptr", name = "marker_6", points_to = "HitMarker", nullable = true },
+  { offset = 0x1c, type = "ptr", name = "marker_7", points_to = "HitMarker", nullable = true },
+  { offset = 0x20, type = "ptr", name = "marker_8", points_to = "HitMarker", nullable = true },
+  { offset = 0x24, type = "ptr", name = "marker_9", points_to = "HitMarker", nullable = true },
+  { offset = 0x28, type = "ptr", name = "marker_10", points_to = "HitMarker", nullable = true },
+  { offset = 0x2c, type = "ptr", name = "marker_11", points_to = "HitMarker", nullable = true },
+  { offset = 0x30, type = "ptr", name = "marker_12", points_to = "HitMarker", nullable = true },
+  { offset = 0x34, type = "ptr", name = "marker_13", points_to = "HitMarker", nullable = true },
+  { offset = 0x38, type = "ptr", name = "marker_14", points_to = "HitMarker", nullable = true },
+  { offset = 0x3c, type = "ptr", name = "marker_15", points_to = "HitMarker", nullable = true },
+  { offset = 0x40, type = "ptr", name = "marker_16", points_to = "HitMarker", nullable = true },
+  { offset = 0x44, type = "ptr", name = "marker_17", points_to = "HitMarker", nullable = true },
+  { offset = 0x48, type = "ptr", name = "marker_18", points_to = "HitMarker", nullable = true },
+  { offset = 0x4c, type = "ptr", name = "marker_19", points_to = "HitMarker", nullable = true },
+  { offset = 0x50, type = "ptr", name = "marker_20", points_to = "HitMarker", nullable = true },
+  { offset = 0x54, type = "ptr", name = "marker_21", points_to = "HitMarker", nullable = true },
+  { offset = 0x58, type = "ptr", name = "marker_22", points_to = "HitMarker", nullable = true },
+  { offset = 0x5c, type = "ptr", name = "marker_23", points_to = "HitMarker", nullable = true },
+  { offset = 0x60, type = "ptr", name = "marker_24", points_to = "HitMarker", nullable = true },
+  { offset = 0x64, type = "ptr", name = "marker_25", points_to = "HitMarker", nullable = true },
+  { offset = 0x68, type = "ptr", name = "marker_26", points_to = "HitMarker", nullable = true },
+  { offset = 0x6c, type = "ptr", name = "marker_27", points_to = "HitMarker", nullable = true },
+  { offset = 0x70, type = "ptr", name = "marker_28", points_to = "HitMarker", nullable = true },
+  { offset = 0x74, type = "ptr", name = "marker_29", points_to = "HitMarker", nullable = true },
+  { offset = 0x78, type = "ptr", name = "marker_30", points_to = "HitMarker", nullable = true },
+  { offset = 0x7c, type = "ptr", name = "marker_31", points_to = "HitMarker", nullable = true },
+  { offset = 0x80, type = "u8[32]", name = "sphere", range = "any" },
+]
+
+# ---- state ----
+
+[[state]]
+name = "actor_array"
+global = "D_80136EE0"
+layout = "ActorArray"
+
+[[state]]
+name = "props"
+global = "D_80132DB4"
+layout = "PoolRef"
+
+[[state]]
+name = "querier"
+global = "D_8012AE70"
+layout = "Querier"
+
+[[state]]
+name = "hook"
+global = "D_80132DD0"
+layout = "Hook"
+
+[[state]]
+name = "margin"
+global = "D_8012B010"
+type = "f32"
+range = [0.0, 20.0]
+special = [0.0, 1.0, 5.0]
+
+[[state]]
+name = "models"
+global = "gsproplookup:D_80800040_gsproplookup"
+layout = "ModelTable"
+
+[[state]]
+name = "hits"
+global = "D_8012AF70"
+layout = "Hits"
+
+# The two factors of D_801259A0 (ROM content: the sweep search's and the spheres
+# search's reach, R-1.10).
+[[rom]]
+name = "sweep_factor"
+global = "D_801259A0+0"
+type = "f32"
+
+[[rom]]
+name = "sphere_factor"
+global = "D_801259A0+4"
+type = "f32"
+
+# The origin.
+[[layout]]
+name = "Origin"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "f32[3]", name = "components", range = [0.0, 0.0] },
+]
+
+# The boundary entries' fixed points: the start (-5, 0, 0) and the end (5, 0, 0) of a
+# segment whose middle is the origin.
+[[layout]]
+name = "StartPoint"
+size = 12
+fields = [
+  { offset = 0x0, type = "f32", name = "x", range = [-5.0, -5.0] },
+  { offset = 0x4, type = "f32", name = "y", range = [0.0, 0.0] },
+  { offset = 0x8, type = "f32", name = "z", range = [0.0, 0.0] },
+]
+
+[[layout]]
+name = "EndPoint"
+size = 12
+fields = [
+  { offset = 0x0, type = "f32", name = "x", range = [5.0, 5.0] },
+  { offset = 0x4, type = "f32", name = "y", range = [0.0, 0.0] },
+  { offset = 0x8, type = "f32", name = "z", range = [0.0, 0.0] },
+]
+
+[[layout]]
+name = "FixedRadius2"
+size = 16
+fields = [
+  { offset = 0x0, type = "f32[4]", name = "radii", range = [2.0, 2.0] },
+]
+
+# ---- functions ----
+
+# F16. The segment against the props of every cube it reaches, then the outside cube.
+[[function]]
+original = "func_800CD23C"
+rust = "cube_props_segment_hit"
+returns = "ptr"
+b10 = "the arithmetic of the bounds tests and the pose (scale 0.01 times a byte, a model radius times it): the inputs are positions and radii of a map, whole units; a subnormal operand or result needs a position within 1e-38 of a boundary (B-10, docs/DEVIATIONS.md section 5)"
+inputs = [
+  { name = "from", type = "ptr" },
+  { name = "to", type = "ptr" },
+  { name = "normal", type = "ptr" },
+  { name = "skip", type = "u32", range = "any", special = [0, 0x10000, 0x20020, 0x1F00, 0xFFFFFFFF] },
+]
+allow = ["func_800E9E88", "func_800E9EB4", "func_800CB854", "func_80106790", "vector_at", "vector_size", "func_801067C4", "func_8010682C", "func_800B42A0", "func_800B39D0", "gsproplookup:gsproplookup_entrypoint_0", "func_800B2720", "func_800B2840", "func_800B2354", "func_800BFC54", "func_800BFC34", "func_800BFC74", "func_800AAEF4", "func_800AADEC", "func_800EEAD4", "func_800EEB40", "func_800EFB24", "func_800EEFD4", "sqrtf", "func_800EA628", "func_800EAA2C", "func_800EADFC", "func_800EB350", "func_800EE7F8", "func_800EE814", "func_800EE830", "func_800EFA4C", "func_800EE84C", "func_800EE88C", "func_800EE8CC", "func_800EE904", "func_800EE940", "func_800EE780", "func_800EE7B4", "func_800EF04C", "func_800EF3DC", "func_800EF334", "func_800EFA20", "func_800EE97C", "func_800EE9EC", "func_800EEAA4", "func_800EEF94", "func_800EF2A0", "func_800EF410", "func_800EFE50", "func_800EEFFC", "func_800EF030", "func_800EE8E8", "mlAbsF"]
+stubs = [
+  { callee = "func_800BD708", args = [{ out = "i32[3]", range = [0.0, 1.0] }, { out = "i32[3]", range = [0.0, 1.0] }, "f32[3]", "f32[3]", "f32"] },
+  { callee = "func_800BDAD4", args = ["i32[3]"], returns = "ptr", object = "Cube*" },
+  { callee = "func_800BDC44", args = [], returns = "ptr", object = "Cube*" },
+  { callee = "func_800D6B0C", args = ["i32"], returns = "ptr", object = { type = "Model*", nullable = true, per_arg = 0, count = 12 } },
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = { type = "Model*", nullable = true, per_arg = 0, count = 12 } },
+  { callee = "func_800D62E4", args = ["i32"] },
+  { callee = "func_800AB868", args = ["ptr", "ptr", "f32[3]", "f32[3]", "f32", "f32[3]", { inout = "f32[3]", range = [-60.0, 60.0] }, { out = "f32[3]", range = [-1.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800AC848", args = ["ptr", "ptr", "f32[3]", "f32[3]", "f32", "f32[3]", { inout = "f32[3]", range = [-60.0, 60.0] }, "f32", { out = "f32[3]", range = [-1.0, 1.0] }, "i32", "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800AD1AC", args = ["ptr", "ptr", "f32[3]", "f32[3]", "f32", { inout = "f32[3]", range = [-60.0, 60.0] }, "f32", { out = "f32[3]", range = [-1.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_80103328", args = ["ptr"] },
+  { callee = "func_80103508", args = ["ptr"] },
+  { callee = "func_80103AA0", args = ["ptr"], returns = "ptr", object = { type = "Model*", nullable = true } },
+  { callee = "func_80103CDC", args = ["ptr", "ptr"], returns = "ptr", object = "ActorVertices*" },
+  { callee = "func_801039E4", args = ["ptr"], returns = "ptr" },
+  { callee = "func_800EA400", args = ["i32", "ptr", "f32[3]", "ptr"] },
+  { callee = "hook", callback = true, args = ["ptr", "i32"] },
+  { callee = "marker.get_info", callback = true, args = [], returns = "ptr", object = "Info*" },
+  { callee = "info.segment", callback = true, args = ["ptr", "f32[3]", { inout = "f32[3]", range = [-60.0, 60.0] }, { out = "f32[3]", range = [-1.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "info.sweep", callback = true, args = ["ptr", "f32[3]", { inout = "f32[3]", range = [-60.0, 60.0] }, "f32", { out = "f32[3]", range = [-1.0, 1.0] }, "i32", "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "info.sphere", callback = true, args = ["ptr", { inout = "f32[3]", range = [-60.0, 60.0] }, "f32", { out = "f32[3]", range = [-1.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+]
+
+# F17. The sweep against the props of every cube it reaches, then the outside cube.
+[[function]]
+original = "func_800CD3A8"
+rust = "cube_props_sweep_hit"
+returns = "ptr"
+inputs = [
+  { name = "from", type = "ptr" },
+  { name = "to", type = "ptr" },
+  { name = "radius", type = "f32", range = [0.0, 40.0], special = [0.0, 1.0, 38.0] },
+  { name = "normal", type = "ptr" },
+  { name = "steps", type = "i32", range = [0.0, 8.0], special = [0, 1, 8, -1] },
+  { name = "skip", type = "u32", range = "any", special = [0, 0x10000, 0x20020, 0x1F00, 0xFFFFFFFF] },
+]
+allow = ["func_800E9E88", "func_800E9EB4", "func_800CB854", "func_80106790", "vector_at", "vector_size", "func_801067C4", "func_8010682C", "func_800B42A0", "func_800B39D0", "gsproplookup:gsproplookup_entrypoint_0", "func_800B2720", "func_800B2840", "func_800B2354", "func_800BFC54", "func_800BFC34", "func_800BFC74", "func_800AAEF4", "func_800AADEC", "func_800EEAD4", "func_800EEB40", "func_800EFB24", "func_800EEFD4", "sqrtf", "func_800EA628", "func_800EAA2C", "func_800EADFC", "func_800EB350", "func_800EE7F8", "func_800EE814", "func_800EE830", "func_800EFA4C", "func_800EE84C", "func_800EE88C", "func_800EE8CC", "func_800EE904", "func_800EE940", "func_800EE780", "func_800EE7B4", "func_800EF04C", "func_800EF3DC", "func_800EF334", "func_800EFA20", "func_800EE97C", "func_800EE9EC", "func_800EEAA4", "func_800EEF94", "func_800EF2A0", "func_800EF410", "func_800EFE50", "func_800EEFFC", "func_800EF030", "func_800EE8E8", "mlAbsF"]
+stubs = [
+  { callee = "func_800BD708", args = [{ out = "i32[3]", range = [0.0, 1.0] }, { out = "i32[3]", range = [0.0, 1.0] }, "f32[3]", "f32[3]", "f32"] },
+  { callee = "func_800BDAD4", args = ["i32[3]"], returns = "ptr", object = "Cube*" },
+  { callee = "func_800BDC44", args = [], returns = "ptr", object = "Cube*" },
+  { callee = "func_800D6B0C", args = ["i32"], returns = "ptr", object = { type = "Model*", nullable = true, per_arg = 0, count = 12 } },
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = { type = "Model*", nullable = true, per_arg = 0, count = 12 } },
+  { callee = "func_800D62E4", args = ["i32"] },
+  { callee = "func_800AB868", args = ["ptr", "ptr", "f32[3]", "f32[3]", "f32", "f32[3]", { inout = "f32[3]", range = [-60.0, 60.0] }, { out = "f32[3]", range = [-1.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800AC848", args = ["ptr", "ptr", "f32[3]", "f32[3]", "f32", "f32[3]", { inout = "f32[3]", range = [-60.0, 60.0] }, "f32", { out = "f32[3]", range = [-1.0, 1.0] }, "i32", "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800AD1AC", args = ["ptr", "ptr", "f32[3]", "f32[3]", "f32", { inout = "f32[3]", range = [-60.0, 60.0] }, "f32", { out = "f32[3]", range = [-1.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_80103328", args = ["ptr"] },
+  { callee = "func_80103508", args = ["ptr"] },
+  { callee = "func_80103AA0", args = ["ptr"], returns = "ptr", object = { type = "Model*", nullable = true } },
+  { callee = "func_80103CDC", args = ["ptr", "ptr"], returns = "ptr", object = "ActorVertices*" },
+  { callee = "func_801039E4", args = ["ptr"], returns = "ptr" },
+  { callee = "func_800EA400", args = ["i32", "ptr", "f32[3]", "ptr"] },
+  { callee = "hook", callback = true, args = ["ptr", "i32"] },
+  { callee = "marker.get_info", callback = true, args = [], returns = "ptr", object = "Info*" },
+  { callee = "info.segment", callback = true, args = ["ptr", "f32[3]", { inout = "f32[3]", range = [-60.0, 60.0] }, { out = "f32[3]", range = [-1.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "info.sweep", callback = true, args = ["ptr", "f32[3]", { inout = "f32[3]", range = [-60.0, 60.0] }, "f32", { out = "f32[3]", range = [-1.0, 1.0] }, "i32", "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "info.sphere", callback = true, args = ["ptr", { inout = "f32[3]", range = [-60.0, 60.0] }, "f32", { out = "f32[3]", range = [-1.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+]
+
+# F18. The sphere against the props of every cube around it, then the outside cube.
+[[function]]
+original = "func_800CD544"
+rust = "cube_props_sphere_hit"
+returns = "ptr"
+inputs = [
+  { name = "centre", type = "ptr" },
+  { name = "radius", type = "f32", range = [0.0, 40.0], special = [0.0, 1.0, 38.0] },
+  { name = "normal", type = "ptr" },
+  { name = "skip", type = "u32", range = "any", special = [0, 0x10000, 0x20020, 0x1F00, 0xFFFFFFFF] },
+]
+allow = ["func_800E9E88", "func_800E9EB4", "func_800CB854", "func_80106790", "vector_at", "vector_size", "func_801067C4", "func_8010682C", "func_800B42A0", "func_800B39D0", "gsproplookup:gsproplookup_entrypoint_0", "func_800B2720", "func_800B2840", "func_800B2354", "func_800BFC54", "func_800BFC34", "func_800BFC74", "func_800AAEF4", "func_800AADEC", "func_800EEAD4", "func_800EEB40", "func_800EFB24", "func_800EEFD4", "sqrtf", "func_800EA628", "func_800EAA2C", "func_800EADFC", "func_800EB350", "func_800EE7F8", "func_800EE814", "func_800EE830", "func_800EFA4C", "func_800EE84C", "func_800EE88C", "func_800EE8CC", "func_800EE904", "func_800EE940", "func_800EE780", "func_800EE7B4", "func_800EF04C", "func_800EF3DC", "func_800EF334", "func_800EFA20", "func_800EE97C", "func_800EE9EC", "func_800EEAA4", "func_800EEF94", "func_800EF2A0", "func_800EF410", "func_800EFE50", "func_800EEFFC", "func_800EF030", "func_800EE8E8", "mlAbsF"]
+stubs = [
+  { callee = "func_800BD708", args = [{ out = "i32[3]", range = [0.0, 1.0] }, { out = "i32[3]", range = [0.0, 1.0] }, "f32[3]", "f32[3]", "f32"] },
+  { callee = "func_800BDAD4", args = ["i32[3]"], returns = "ptr", object = "Cube*" },
+  { callee = "func_800BDC44", args = [], returns = "ptr", object = "Cube*" },
+  { callee = "func_800D6B0C", args = ["i32"], returns = "ptr", object = { type = "Model*", nullable = true, per_arg = 0, count = 12 } },
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = { type = "Model*", nullable = true, per_arg = 0, count = 12 } },
+  { callee = "func_800D62E4", args = ["i32"] },
+  { callee = "func_800AB868", args = ["ptr", "ptr", "f32[3]", "f32[3]", "f32", "f32[3]", { inout = "f32[3]", range = [-60.0, 60.0] }, { out = "f32[3]", range = [-1.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800AC848", args = ["ptr", "ptr", "f32[3]", "f32[3]", "f32", "f32[3]", { inout = "f32[3]", range = [-60.0, 60.0] }, "f32", { out = "f32[3]", range = [-1.0, 1.0] }, "i32", "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800AD1AC", args = ["ptr", "ptr", "f32[3]", "f32[3]", "f32", { inout = "f32[3]", range = [-60.0, 60.0] }, "f32", { out = "f32[3]", range = [-1.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_80103328", args = ["ptr"] },
+  { callee = "func_80103508", args = ["ptr"] },
+  { callee = "func_80103AA0", args = ["ptr"], returns = "ptr", object = { type = "Model*", nullable = true } },
+  { callee = "func_80103CDC", args = ["ptr", "ptr"], returns = "ptr", object = "ActorVertices*" },
+  { callee = "func_801039E4", args = ["ptr"], returns = "ptr" },
+  { callee = "func_800EA400", args = ["i32", "ptr", "f32[3]", "ptr"] },
+  { callee = "hook", callback = true, args = ["ptr", "i32"] },
+  { callee = "marker.get_info", callback = true, args = [], returns = "ptr", object = "Info*" },
+  { callee = "info.segment", callback = true, args = ["ptr", "f32[3]", { inout = "f32[3]", range = [-60.0, 60.0] }, { out = "f32[3]", range = [-1.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "info.sweep", callback = true, args = ["ptr", "f32[3]", { inout = "f32[3]", range = [-60.0, 60.0] }, "f32", { out = "f32[3]", range = [-1.0, 1.0] }, "i32", "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "info.sphere", callback = true, args = ["ptr", { inout = "f32[3]", range = [-60.0, 60.0] }, "f32", { out = "f32[3]", range = [-1.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+]
+
+# F20. The segment against one cube's enabled props.
+[[function]]
+original = "func_800EA628"
+rust = "cube_segment_hit"
+returns = "ptr"
+inputs = [
+  { name = "cube", type = "Cube*" },
+  { name = "from", type = "ptr" },
+  { name = "to", type = "ptr" },
+  { name = "normal", type = "ptr" },
+  { name = "skip", type = "u32", range = "any", special = [0, 0x10000, 0x20020, 0x1F00, 0xFFFFFFFF] },
+]
+allow = ["func_800E9E88", "func_800E9EB4", "func_800CB854", "func_80106790", "vector_at", "vector_size", "func_801067C4", "func_8010682C", "func_800B42A0", "func_800B39D0", "gsproplookup:gsproplookup_entrypoint_0", "func_800B2720", "func_800B2840", "func_800B2354", "func_800BFC54", "func_800BFC34", "func_800BFC74", "func_800AAEF4", "func_800AADEC", "func_800EEAD4", "func_800EEB40", "func_800EFB24", "func_800EEFD4", "sqrtf", "func_800EB350", "func_800EE7F8", "func_800EE814", "func_800EE830", "func_800EFA4C", "func_800EE84C", "func_800EE88C", "func_800EE8CC", "func_800EE904", "func_800EE940", "func_800EE780", "func_800EE7B4", "func_800EF04C", "func_800EF3DC", "func_800EF334", "func_800EFA20", "func_800EE97C", "func_800EE9EC", "func_800EEAA4", "func_800EEF94", "func_800EF2A0", "func_800EF410", "func_800EFE50", "func_800EEFFC", "func_800EF030", "func_800EE8E8", "mlAbsF"]
+stubs = [
+  { callee = "func_800D6B0C", args = ["i32"], returns = "ptr", object = { type = "Model*", nullable = true, per_arg = 0, count = 12 } },
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = { type = "Model*", nullable = true, per_arg = 0, count = 12 } },
+  { callee = "func_800D62E4", args = ["i32"] },
+  { callee = "func_800AB868", args = ["ptr", "ptr", "f32[3]", "f32[3]", "f32", "f32[3]", { inout = "f32[3]", range = [-60.0, 60.0] }, { out = "f32[3]", range = [-1.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800AC848", args = ["ptr", "ptr", "f32[3]", "f32[3]", "f32", "f32[3]", { inout = "f32[3]", range = [-60.0, 60.0] }, "f32", { out = "f32[3]", range = [-1.0, 1.0] }, "i32", "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800AD1AC", args = ["ptr", "ptr", "f32[3]", "f32[3]", "f32", { inout = "f32[3]", range = [-60.0, 60.0] }, "f32", { out = "f32[3]", range = [-1.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_80103328", args = ["ptr"] },
+  { callee = "func_80103508", args = ["ptr"] },
+  { callee = "func_80103AA0", args = ["ptr"], returns = "ptr", object = { type = "Model*", nullable = true } },
+  { callee = "func_80103CDC", args = ["ptr", "ptr"], returns = "ptr", object = "ActorVertices*" },
+  { callee = "func_801039E4", args = ["ptr"], returns = "ptr" },
+  { callee = "func_800EA400", args = ["i32", "ptr", "f32[3]", "ptr"] },
+  { callee = "hook", callback = true, args = ["ptr", "i32"] },
+  { callee = "marker.get_info", callback = true, args = [], returns = "ptr", object = "Info*" },
+  { callee = "info.segment", callback = true, args = ["ptr", "f32[3]", { inout = "f32[3]", range = [-60.0, 60.0] }, { out = "f32[3]", range = [-1.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "info.sweep", callback = true, args = ["ptr", "f32[3]", { inout = "f32[3]", range = [-60.0, 60.0] }, "f32", { out = "f32[3]", range = [-1.0, 1.0] }, "i32", "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "info.sphere", callback = true, args = ["ptr", { inout = "f32[3]", range = [-60.0, 60.0] }, "f32", { out = "f32[3]", range = [-1.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+]
+
+# F23. The sweep against one cube's enabled props.
+[[function]]
+original = "func_800EAA2C"
+rust = "cube_sweep_hit"
+returns = "ptr"
+inputs = [
+  { name = "cube", type = "Cube*" },
+  { name = "from", type = "ptr" },
+  { name = "to", type = "ptr" },
+  { name = "radius", type = "f32", range = [0.0, 40.0], special = [0.0, 1.0, 38.0] },
+  { name = "normal", type = "ptr" },
+  { name = "steps", type = "i32", range = [0.0, 8.0], special = [0, 1, 8, -1] },
+  { name = "skip", type = "u32", range = "any", special = [0, 0x10000, 0x20020, 0x1F00, 0xFFFFFFFF] },
+]
+allow = ["func_800E9E88", "func_800E9EB4", "func_800CB854", "func_80106790", "vector_at", "vector_size", "func_801067C4", "func_8010682C", "func_800B42A0", "func_800B39D0", "gsproplookup:gsproplookup_entrypoint_0", "func_800B2720", "func_800B2840", "func_800B2354", "func_800BFC54", "func_800BFC34", "func_800BFC74", "func_800AAEF4", "func_800AADEC", "func_800EEAD4", "func_800EEB40", "func_800EFB24", "func_800EEFD4", "sqrtf", "func_800EE7F8", "func_800EE814", "func_800EE830", "func_800EFA4C", "func_800EE84C", "func_800EE88C", "func_800EE8CC", "func_800EE904", "func_800EE940", "func_800EE780", "func_800EE7B4", "func_800EF04C", "func_800EF3DC", "func_800EF334", "func_800EFA20", "func_800EE97C", "func_800EE9EC", "func_800EEAA4", "func_800EEF94", "func_800EF2A0", "func_800EF410", "func_800EFE50", "func_800EEFFC", "func_800EF030", "func_800EE8E8", "mlAbsF"]
+stubs = [
+  { callee = "func_800D6B0C", args = ["i32"], returns = "ptr", object = { type = "Model*", nullable = true, per_arg = 0, count = 12 } },
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = { type = "Model*", nullable = true, per_arg = 0, count = 12 } },
+  { callee = "func_800D62E4", args = ["i32"] },
+  { callee = "func_800AB868", args = ["ptr", "ptr", "f32[3]", "f32[3]", "f32", "f32[3]", { inout = "f32[3]", range = [-60.0, 60.0] }, { out = "f32[3]", range = [-1.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800AC848", args = ["ptr", "ptr", "f32[3]", "f32[3]", "f32", "f32[3]", { inout = "f32[3]", range = [-60.0, 60.0] }, "f32", { out = "f32[3]", range = [-1.0, 1.0] }, "i32", "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800AD1AC", args = ["ptr", "ptr", "f32[3]", "f32[3]", "f32", { inout = "f32[3]", range = [-60.0, 60.0] }, "f32", { out = "f32[3]", range = [-1.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_80103328", args = ["ptr"] },
+  { callee = "func_80103508", args = ["ptr"] },
+  { callee = "func_80103AA0", args = ["ptr"], returns = "ptr", object = { type = "Model*", nullable = true } },
+  { callee = "func_80103CDC", args = ["ptr", "ptr"], returns = "ptr", object = "ActorVertices*" },
+  { callee = "func_801039E4", args = ["ptr"], returns = "ptr" },
+  { callee = "func_800EA400", args = ["i32", "ptr", "f32[3]", "ptr"] },
+  { callee = "hook", callback = true, args = ["ptr", "i32"] },
+  { callee = "marker.get_info", callback = true, args = [], returns = "ptr", object = "Info*" },
+  { callee = "info.segment", callback = true, args = ["ptr", "f32[3]", { inout = "f32[3]", range = [-60.0, 60.0] }, { out = "f32[3]", range = [-1.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "info.sweep", callback = true, args = ["ptr", "f32[3]", { inout = "f32[3]", range = [-60.0, 60.0] }, "f32", { out = "f32[3]", range = [-1.0, 1.0] }, "i32", "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "info.sphere", callback = true, args = ["ptr", { inout = "f32[3]", range = [-60.0, 60.0] }, "f32", { out = "f32[3]", range = [-1.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+]
+
+# F24. The sphere against one cube's enabled props.
+[[function]]
+original = "func_800EADFC"
+rust = "cube_sphere_hit"
+returns = "ptr"
+inputs = [
+  { name = "cube", type = "Cube*" },
+  { name = "centre", type = "ptr" },
+  { name = "radius", type = "f32", range = [0.0, 40.0], special = [0.0, 1.0, 38.0] },
+  { name = "normal", type = "ptr" },
+  { name = "skip", type = "u32", range = "any", special = [0, 0x10000, 0x20020, 0x1F00, 0xFFFFFFFF] },
+]
+allow = ["func_800E9E88", "func_800E9EB4", "func_800CB854", "func_80106790", "vector_at", "vector_size", "func_801067C4", "func_8010682C", "func_800B42A0", "func_800B39D0", "gsproplookup:gsproplookup_entrypoint_0", "func_800B2720", "func_800B2840", "func_800B2354", "func_800BFC54", "func_800BFC34", "func_800BFC74", "func_800AAEF4", "func_800AADEC", "func_800EEAD4", "func_800EEB40", "func_800EFB24", "func_800EEFD4", "sqrtf", "func_800EE7F8", "func_800EE814", "func_800EE830", "func_800EFA4C", "func_800EE84C", "func_800EE88C", "func_800EE8CC", "func_800EE904", "func_800EE940", "func_800EE780", "func_800EE7B4", "func_800EF04C", "func_800EF3DC", "func_800EF334", "func_800EFA20", "func_800EE97C", "func_800EE9EC", "func_800EEAA4", "func_800EEF94", "func_800EF2A0", "func_800EF410", "func_800EFE50", "func_800EEFFC", "func_800EF030", "func_800EE8E8", "mlAbsF"]
+stubs = [
+  { callee = "func_800D6B0C", args = ["i32"], returns = "ptr", object = { type = "Model*", nullable = true, per_arg = 0, count = 12 } },
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = { type = "Model*", nullable = true, per_arg = 0, count = 12 } },
+  { callee = "func_800D62E4", args = ["i32"] },
+  { callee = "func_800AB868", args = ["ptr", "ptr", "f32[3]", "f32[3]", "f32", "f32[3]", { inout = "f32[3]", range = [-60.0, 60.0] }, { out = "f32[3]", range = [-1.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800AC848", args = ["ptr", "ptr", "f32[3]", "f32[3]", "f32", "f32[3]", { inout = "f32[3]", range = [-60.0, 60.0] }, "f32", { out = "f32[3]", range = [-1.0, 1.0] }, "i32", "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800AD1AC", args = ["ptr", "ptr", "f32[3]", "f32[3]", "f32", { inout = "f32[3]", range = [-60.0, 60.0] }, "f32", { out = "f32[3]", range = [-1.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_80103328", args = ["ptr"] },
+  { callee = "func_80103508", args = ["ptr"] },
+  { callee = "func_80103AA0", args = ["ptr"], returns = "ptr", object = { type = "Model*", nullable = true } },
+  { callee = "func_80103CDC", args = ["ptr", "ptr"], returns = "ptr", object = "ActorVertices*" },
+  { callee = "func_801039E4", args = ["ptr"], returns = "ptr" },
+  { callee = "func_800EA400", args = ["i32", "ptr", "f32[3]", "ptr"] },
+  { callee = "hook", callback = true, args = ["ptr", "i32"] },
+  { callee = "marker.get_info", callback = true, args = [], returns = "ptr", object = "Info*" },
+  { callee = "info.segment", callback = true, args = ["ptr", "f32[3]", { inout = "f32[3]", range = [-60.0, 60.0] }, { out = "f32[3]", range = [-1.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "info.sweep", callback = true, args = ["ptr", "f32[3]", { inout = "f32[3]", range = [-60.0, 60.0] }, "f32", { out = "f32[3]", range = [-1.0, 1.0] }, "i32", "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "info.sphere", callback = true, args = ["ptr", { inout = "f32[3]", range = [-60.0, 60.0] }, "f32", { out = "f32[3]", range = [-1.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+]
+
+# F23. The actor's reach boundary (boundary: the oracle test puts every actor at the origin with the scale 1 and the radius 10, and the sweep's end at (15, 0, 0): with the query's radius 5 the actor's reach 10 equals the distance 15 minus 5, which is a miss).
+[[function]]
+original = "func_800EAA2C"
+rust = "cube_sweep_hit"
+returns = "ptr"
+notes = "boundary: see the comment."
+inputs = [
+  { name = "cube", type = "Cube*" },
+  { name = "from", type = "ptr" },
+  { name = "to", type = "ptr" },
+  { name = "radius", type = "f32", range = [5.0, 5.0] },
+  { name = "normal", type = "ptr" },
+  { name = "steps", type = "i32", range = [0.0, 8.0], special = [0, 1, 8, -1] },
+  { name = "skip", type = "u32", range = "any", special = [0, 0x10000, 0x20020, 0x1F00, 0xFFFFFFFF] },
+]
+allow = ["func_800E9E88", "func_800E9EB4", "func_800CB854", "func_80106790", "vector_at", "vector_size", "func_801067C4", "func_8010682C", "func_800B42A0", "func_800B39D0", "gsproplookup:gsproplookup_entrypoint_0", "func_800B2720", "func_800B2840", "func_800B2354", "func_800BFC54", "func_800BFC34", "func_800BFC74", "func_800AAEF4", "func_800AADEC", "func_800EEAD4", "func_800EEB40", "func_800EFB24", "func_800EEFD4", "sqrtf", "func_800EE7F8", "func_800EE814", "func_800EE830", "func_800EFA4C", "func_800EE84C", "func_800EE88C", "func_800EE8CC", "func_800EE904", "func_800EE940", "func_800EE780", "func_800EE7B4", "func_800EF04C", "func_800EF3DC", "func_800EF334", "func_800EFA20", "func_800EE97C", "func_800EE9EC", "func_800EEAA4", "func_800EEF94", "func_800EF2A0", "func_800EF410", "func_800EFE50", "func_800EEFFC", "func_800EF030", "func_800EE8E8", "mlAbsF"]
+stubs = [
+  { callee = "func_800D6B0C", args = ["i32"], returns = "ptr", object = { type = "Model*", nullable = true, per_arg = 0, count = 12 } },
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = { type = "Model*", nullable = true, per_arg = 0, count = 12 } },
+  { callee = "func_800D62E4", args = ["i32"] },
+  { callee = "func_800AB868", args = ["ptr", "ptr", "f32[3]", "f32[3]", "f32", "f32[3]", { inout = "f32[3]", range = [-60.0, 60.0] }, { out = "f32[3]", range = [-1.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800AC848", args = ["ptr", "ptr", "f32[3]", "f32[3]", "f32", "f32[3]", { inout = "f32[3]", range = [-60.0, 60.0] }, "f32", { out = "f32[3]", range = [-1.0, 1.0] }, "i32", "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800AD1AC", args = ["ptr", "ptr", "f32[3]", "f32[3]", "f32", { inout = "f32[3]", range = [-60.0, 60.0] }, "f32", { out = "f32[3]", range = [-1.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_80103328", args = ["ptr"] },
+  { callee = "func_80103508", args = ["ptr"] },
+  { callee = "func_80103AA0", args = ["ptr"], returns = "ptr", object = { type = "Model*", nullable = true } },
+  { callee = "func_80103CDC", args = ["ptr", "ptr"], returns = "ptr", object = "ActorVertices*" },
+  { callee = "func_801039E4", args = ["ptr"], returns = "ptr" },
+  { callee = "func_800EA400", args = ["i32", "ptr", "f32[3]", "ptr"] },
+  { callee = "hook", callback = true, args = ["ptr", "i32"] },
+  { callee = "marker.get_info", callback = true, args = [], returns = "ptr", object = "Info*" },
+  { callee = "info.segment", callback = true, args = ["ptr", "f32[3]", { inout = "f32[3]", range = [-60.0, 60.0] }, { out = "f32[3]", range = [-1.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "info.sweep", callback = true, args = ["ptr", "f32[3]", { inout = "f32[3]", range = [-60.0, 60.0] }, "f32", { out = "f32[3]", range = [-1.0, 1.0] }, "i32", "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "info.sphere", callback = true, args = ["ptr", { inout = "f32[3]", range = [-60.0, 60.0] }, "f32", { out = "f32[3]", range = [-1.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+]
+
+# F24. The actor's reach boundary (boundary: every actor at the origin with the scale 1 and the radius 10, the sphere's centre at (15, 0, 0), the radius 5: the reach 10 equals the distance 15 minus 5, which is a miss).
+[[function]]
+original = "func_800EADFC"
+rust = "cube_sphere_hit"
+returns = "ptr"
+notes = "boundary: see the comment."
+inputs = [
+  { name = "cube", type = "Cube*" },
+  { name = "centre", type = "ptr" },
+  { name = "radius", type = "f32", range = [5.0, 5.0] },
+  { name = "normal", type = "ptr" },
+  { name = "skip", type = "u32", range = "any", special = [0, 0x10000, 0x20020, 0x1F00, 0xFFFFFFFF] },
+]
+allow = ["func_800E9E88", "func_800E9EB4", "func_800CB854", "func_80106790", "vector_at", "vector_size", "func_801067C4", "func_8010682C", "func_800B42A0", "func_800B39D0", "gsproplookup:gsproplookup_entrypoint_0", "func_800B2720", "func_800B2840", "func_800B2354", "func_800BFC54", "func_800BFC34", "func_800BFC74", "func_800AAEF4", "func_800AADEC", "func_800EEAD4", "func_800EEB40", "func_800EFB24", "func_800EEFD4", "sqrtf", "func_800EE7F8", "func_800EE814", "func_800EE830", "func_800EFA4C", "func_800EE84C", "func_800EE88C", "func_800EE8CC", "func_800EE904", "func_800EE940", "func_800EE780", "func_800EE7B4", "func_800EF04C", "func_800EF3DC", "func_800EF334", "func_800EFA20", "func_800EE97C", "func_800EE9EC", "func_800EEAA4", "func_800EEF94", "func_800EF2A0", "func_800EF410", "func_800EFE50", "func_800EEFFC", "func_800EF030", "func_800EE8E8", "mlAbsF"]
+stubs = [
+  { callee = "func_800D6B0C", args = ["i32"], returns = "ptr", object = { type = "Model*", nullable = true, per_arg = 0, count = 12 } },
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = { type = "Model*", nullable = true, per_arg = 0, count = 12 } },
+  { callee = "func_800D62E4", args = ["i32"] },
+  { callee = "func_800AB868", args = ["ptr", "ptr", "f32[3]", "f32[3]", "f32", "f32[3]", { inout = "f32[3]", range = [-60.0, 60.0] }, { out = "f32[3]", range = [-1.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800AC848", args = ["ptr", "ptr", "f32[3]", "f32[3]", "f32", "f32[3]", { inout = "f32[3]", range = [-60.0, 60.0] }, "f32", { out = "f32[3]", range = [-1.0, 1.0] }, "i32", "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800AD1AC", args = ["ptr", "ptr", "f32[3]", "f32[3]", "f32", { inout = "f32[3]", range = [-60.0, 60.0] }, "f32", { out = "f32[3]", range = [-1.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_80103328", args = ["ptr"] },
+  { callee = "func_80103508", args = ["ptr"] },
+  { callee = "func_80103AA0", args = ["ptr"], returns = "ptr", object = { type = "Model*", nullable = true } },
+  { callee = "func_80103CDC", args = ["ptr", "ptr"], returns = "ptr", object = "ActorVertices*" },
+  { callee = "func_801039E4", args = ["ptr"], returns = "ptr" },
+  { callee = "func_800EA400", args = ["i32", "ptr", "f32[3]", "ptr"] },
+  { callee = "hook", callback = true, args = ["ptr", "i32"] },
+  { callee = "marker.get_info", callback = true, args = [], returns = "ptr", object = "Info*" },
+  { callee = "info.segment", callback = true, args = ["ptr", "f32[3]", { inout = "f32[3]", range = [-60.0, 60.0] }, { out = "f32[3]", range = [-1.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "info.sweep", callback = true, args = ["ptr", "f32[3]", { inout = "f32[3]", range = [-60.0, 60.0] }, "f32", { out = "f32[3]", range = [-1.0, 1.0] }, "i32", "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "info.sphere", callback = true, args = ["ptr", { inout = "f32[3]", range = [-60.0, 60.0] }, "f32", { out = "f32[3]", range = [-1.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+]
+
+# F26. Whether the segment misses the actor's bounding sphere (the model is measured first).
+[[function]]
+original = "func_800EB350"
+rust = "misses_bounds"
+returns = "i32"
+inputs = [
+  { name = "actor", type = "ptr" },
+  { name = "from", type = "Vec3F*" },
+  { name = "to", type = "Vec3F*" },
+]
+allow = ["func_800AAEF4", "func_800AADEC", "func_800EEFD4", "func_800EEAD4", "func_800EEB40", "func_800EFB24", "sqrtf", "func_800EEAA4", "func_800EE7F8", "func_800EE814", "func_800EE830", "func_800EFA4C", "func_800EE84C", "func_800EE88C", "func_800EE8CC", "func_800EE904", "func_800EE940", "func_800EE780", "func_800EE7B4", "func_800EF04C", "func_800EF3DC", "func_800EF334", "func_800EFA20", "func_800EE97C", "func_800EE9EC", "func_800EEF94", "func_800EF2A0", "func_800EF410", "func_800EFE50", "func_800EEFFC", "func_800EF030", "func_800EE8E8", "mlAbsF"]
+stubs = [
+  { callee = "func_80103328", args = ["ptr"] },
+]
+
+# F27. Whether a sphere moved along a path hits the marker: its custom hit test or its bounds; random hit-test answers (any word: the part struck is its low four bits).
+[[function]]
+original = "func_800CD6B4"
+rust = "sphere_path_hits_marker"
+returns = "i32"
+inputs = [
+  { name = "marker", type = "ptr" },
+  { name = "pos", type = "Vec3F*" },
+  { name = "radius", type = "f32", range = [0.0, 30.0], special = [0.0, 1.0, 5.0] },
+  { name = "step", type = "Vec3F*" },
+  { name = "count", type = "i32", range = [-1.0, 4.0], special = [-1, 0, 1, 2, 4] },
+]
+allow = ["func_800EE7F8", "func_800EF04C", "func_800EEB40", "func_800EE814", "func_800EE830", "func_800EFA4C", "func_800EE84C", "func_800EE88C", "func_800EE8CC", "func_800EE904", "func_800EE940", "func_800EE780", "func_800EE7B4", "func_800EF3DC", "func_800EFB24", "func_800EF334", "func_800EFA20", "func_800EE97C", "func_800EE9EC", "func_800EEAA4", "func_800EEAD4", "func_800EEF94", "func_800EEFD4", "func_800EF2A0", "func_800EF410", "func_800EFE50", "func_800EEFFC", "func_800EF030", "func_800EE8E8", "sqrtf", "mlAbsF"]
+stubs = [
+  { callee = "marker.get_info", callback = true, args = [], returns = "ptr", object = "Info*" },
+  { callee = "info.hit_test", callback = true, args = ["ptr", "f32[3]", "f32", { out = "f32[3]", range = [-50.0, 50.0] }, "u32"], returns = "i32", value = "random" },
+  { callee = "func_800EC75C", args = ["ptr", { out = "f32[3]", range = [-30.0, 30.0] }], returns = "f32", value = 8.0 },
+]
+
+# F27. Whether a sphere moved along a path hits the marker: its custom hit test or its bounds; hit-test answers 0 and 1.
+[[function]]
+original = "func_800CD6B4"
+rust = "sphere_path_hits_marker"
+returns = "i32"
+inputs = [
+  { name = "marker", type = "ptr" },
+  { name = "pos", type = "Vec3F*" },
+  { name = "radius", type = "f32", range = [0.0, 30.0], special = [0.0, 1.0, 5.0] },
+  { name = "step", type = "Vec3F*" },
+  { name = "count", type = "i32", range = [-1.0, 4.0], special = [-1, 0, 1, 2, 4] },
+]
+allow = ["func_800EE7F8", "func_800EF04C", "func_800EEB40", "func_800EE814", "func_800EE830", "func_800EFA4C", "func_800EE84C", "func_800EE88C", "func_800EE8CC", "func_800EE904", "func_800EE940", "func_800EE780", "func_800EE7B4", "func_800EF3DC", "func_800EFB24", "func_800EF334", "func_800EFA20", "func_800EE97C", "func_800EE9EC", "func_800EEAA4", "func_800EEAD4", "func_800EEF94", "func_800EEFD4", "func_800EF2A0", "func_800EF410", "func_800EFE50", "func_800EEFFC", "func_800EF030", "func_800EE8E8", "sqrtf", "mlAbsF"]
+stubs = [
+  { callee = "marker.get_info", callback = true, args = [], returns = "ptr", object = "Info*" },
+  { callee = "info.hit_test", callback = true, args = ["ptr", "f32[3]", "f32", { out = "f32[3]", range = [-50.0, 50.0] }, "u32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800EC75C", args = ["ptr", { out = "f32[3]", range = [-30.0, 30.0] }], returns = "f32", value = 8.0 },
+]
+
+# F27. The bounds' boundary: the marker's centre at (3, 4, 0) from the sphere at the origin, bounds radius 3 and radius 2: the squared distance 25 equals the reach squared 25 (a miss); with the radius 3 or a step, a hit.
+[[function]]
+original = "func_800CD6B4"
+rust = "sphere_path_hits_marker"
+returns = "i32"
+inputs = [
+  { name = "marker", type = "ptr" },
+  { name = "pos", type = "Origin*" },
+  { name = "radius", type = "f32", range = [2.0, 2.0], special = [2.0, 3.0, 1.0, 0.0] },
+  { name = "step", type = "Origin*" },
+  { name = "count", type = "i32", range = [1.0, 2.0], special = [1, 2] },
+]
+allow = ["func_800EE7F8", "func_800EF04C", "func_800EEB40", "func_800EE814", "func_800EE830", "func_800EFA4C", "func_800EE84C", "func_800EE88C", "func_800EE8CC", "func_800EE904", "func_800EE940", "func_800EE780", "func_800EE7B4", "func_800EF3DC", "func_800EFB24", "func_800EF334", "func_800EFA20", "func_800EE97C", "func_800EE9EC", "func_800EEAA4", "func_800EEAD4", "func_800EEF94", "func_800EEFD4", "func_800EF2A0", "func_800EF410", "func_800EFE50", "func_800EEFFC", "func_800EF030", "func_800EE8E8", "sqrtf", "mlAbsF"]
+stubs = [
+  { callee = "marker.get_info", callback = true, args = [], returns = "ptr", object = "Info*" },
+  { callee = "info.hit_test", callback = true, args = ["ptr", "f32[3]", "f32", { out = "f32[3]", range = [-50.0, 50.0] }, "u32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800EC75C", args = ["ptr", { out = "f32[3]", value = [3.0, 4.0, 0.0] }], returns = "f32", value = 3.0 },
+]
+
+# F28. The marker nearest the first sphere of a sweep of spheres; the targets' bounds radius 8.0.
+[[function]]
+original = "func_800CD820"
+rust = "first_marker_on_sweep"
+returns = "ptr"
+traps = "float_to_int"
+b10 = "the sweep of spheres divides the segment's length by twice the radius and converts the quotient: a radius or a segment of the smallest normal float and its neighbours underflow or overflow in the divide (B-10, docs/DEVIATIONS.md section 5); the callers pass a projectile's radius of 38 to 80 and a segment of its velocity"
+inputs = [
+  { name = "asker", type = "ptr" },
+  { name = "start", type = "Vec3F*" },
+  { name = "end", type = "Vec3F*" },
+  { name = "radius", type = "f32", range = [0.5, 25.0], special = [0.0, 1.0, 5.0, 0.5] },
+]
+allow = ["func_800E9E88", "func_800E9EB4", "func_800CB854", "func_80106790", "vector_at", "vector_size", "func_801067C4", "func_8010682C", "func_800B42A0", "func_800B39D0", "func_800EE7F8", "func_800EF04C", "func_800EEB40", "func_800EEAD4", "func_800EFB24", "func_800EEF94", "func_800EF410", "func_800EFE50", "func_800EFA20", "func_800EE88C", "func_800EF334", "func_800EEFD4", "func_800EEAA4", "func_800EF3DC", "sqrtf", "func_800CD6B4", "func_800EE814", "func_800EE830", "func_800EFA4C", "func_800EE84C", "func_800EE8CC", "func_800EE904", "func_800EE940", "func_800EE780", "func_800EE7B4", "func_800EE97C", "func_800EE9EC", "func_800EF2A0", "func_800EEFFC", "func_800EF030", "func_800EE8E8", "mlAbsF"]
+stubs = [
+  { callee = "func_800BE444", args = ["f32[3]"], returns = "ptr" },
+  { callee = "_subaddiecustomhits_entrypoint_5", args = ["ptr", { out = "f32[3]", range = [-30.0, 30.0] }], returns = "f32", value = 8.0, per_call = 6 },
+  { callee = "func_800EC3C4", args = ["ptr"], returns = "ptr", object = "Handlers*" },
+  { callee = "handlers.can_hit", callback = true, args = ["ptr", "ptr"], returns = "i32", value = "random_bool" },
+  { callee = "marker.get_info", callback = true, args = [], returns = "ptr", object = "Info*" },
+  { callee = "info.hit_test", callback = true, args = ["ptr", "f32[3]", "f32", { out = "f32[3]", range = [-50.0, 50.0] }, "u32"], returns = "i32", value = "random" },
+  { callee = "func_800EC75C", args = ["ptr", { out = "f32[3]", range = [-30.0, 30.0] }], returns = "f32", value = 8.0 },
+]
+
+# F28. The marker nearest the first sphere of a sweep of spheres; the targets' bounds radius 3.0.
+[[function]]
+original = "func_800CD820"
+rust = "first_marker_on_sweep"
+returns = "ptr"
+traps = "float_to_int"
+b10 = "the sweep of spheres divides the segment's length by twice the radius and converts the quotient: a radius or a segment of the smallest normal float and its neighbours underflow or overflow in the divide (B-10, docs/DEVIATIONS.md section 5); the callers pass a projectile's radius of 38 to 80 and a segment of its velocity"
+inputs = [
+  { name = "asker", type = "ptr" },
+  { name = "start", type = "Vec3F*" },
+  { name = "end", type = "Vec3F*" },
+  { name = "radius", type = "f32", range = [0.5, 25.0], special = [0.0, 1.0, 5.0, 0.5] },
+]
+allow = ["func_800E9E88", "func_800E9EB4", "func_800CB854", "func_80106790", "vector_at", "vector_size", "func_801067C4", "func_8010682C", "func_800B42A0", "func_800B39D0", "func_800EE7F8", "func_800EF04C", "func_800EEB40", "func_800EEAD4", "func_800EFB24", "func_800EEF94", "func_800EF410", "func_800EFE50", "func_800EFA20", "func_800EE88C", "func_800EF334", "func_800EEFD4", "func_800EEAA4", "func_800EF3DC", "sqrtf", "func_800CD6B4", "func_800EE814", "func_800EE830", "func_800EFA4C", "func_800EE84C", "func_800EE8CC", "func_800EE904", "func_800EE940", "func_800EE780", "func_800EE7B4", "func_800EE97C", "func_800EE9EC", "func_800EF2A0", "func_800EEFFC", "func_800EF030", "func_800EE8E8", "mlAbsF"]
+stubs = [
+  { callee = "func_800BE444", args = ["f32[3]"], returns = "ptr" },
+  { callee = "_subaddiecustomhits_entrypoint_5", args = ["ptr", { out = "f32[3]", range = [-30.0, 30.0] }], returns = "f32", value = 3.0, per_call = 6 },
+  { callee = "func_800EC3C4", args = ["ptr"], returns = "ptr", object = "Handlers*" },
+  { callee = "handlers.can_hit", callback = true, args = ["ptr", "ptr"], returns = "i32", value = "random_bool" },
+  { callee = "marker.get_info", callback = true, args = [], returns = "ptr", object = "Info*" },
+  { callee = "info.hit_test", callback = true, args = ["ptr", "f32[3]", "f32", { out = "f32[3]", range = [-50.0, 50.0] }, "u32"], returns = "i32", value = "random" },
+  { callee = "func_800EC75C", args = ["ptr", { out = "f32[3]", range = [-30.0, 30.0] }], returns = "f32", value = 8.0 },
+]
+
+# F28. The bounds' boundary: the segment from (-5, 0, 0) to (5, 0, 0) with the radius 5 is two spheres 10 apart (the quotient 1.0 is not above its truncation, so the count is one more); the targets' bounds radius 3 plus the spheres' reach 2 times 5 times the factor 1.1 (11.0 in a float) is 14, and their centre at (14, 0, 0) is 14 from the middle: the squared distance equals the reach squared (a miss of the bounds test, the candidate is tested).
+[[function]]
+original = "func_800CD820"
+rust = "first_marker_on_sweep"
+returns = "ptr"
+inputs = [
+  { name = "asker", type = "ptr" },
+  { name = "start", type = "StartPoint*" },
+  { name = "end", type = "EndPoint*" },
+  { name = "radius", type = "f32", range = [5.0, 5.0] },
+]
+allow = ["func_800E9E88", "func_800E9EB4", "func_800CB854", "func_80106790", "vector_at", "vector_size", "func_801067C4", "func_8010682C", "func_800B42A0", "func_800B39D0", "func_800EE7F8", "func_800EF04C", "func_800EEB40", "func_800EEAD4", "func_800EFB24", "func_800EEF94", "func_800EF410", "func_800EFE50", "func_800EFA20", "func_800EE88C", "func_800EF334", "func_800EEFD4", "func_800EEAA4", "func_800EF3DC", "sqrtf", "func_800CD6B4", "func_800EE814", "func_800EE830", "func_800EFA4C", "func_800EE84C", "func_800EE8CC", "func_800EE904", "func_800EE940", "func_800EE780", "func_800EE7B4", "func_800EE97C", "func_800EE9EC", "func_800EF2A0", "func_800EEFFC", "func_800EF030", "func_800EE8E8", "mlAbsF"]
+stubs = [
+  { callee = "func_800BE444", args = ["f32[3]"], returns = "ptr" },
+  { callee = "_subaddiecustomhits_entrypoint_5", args = ["ptr", { out = "f32[3]", value = [14.0, 0.0, 0.0] }], returns = "f32", value = 3.0 },
+  { callee = "func_800EC3C4", args = ["ptr"], returns = "ptr", object = "Handlers*" },
+  { callee = "handlers.can_hit", callback = true, args = ["ptr", "ptr"], returns = "i32", value = "random_bool" },
+  { callee = "marker.get_info", callback = true, args = [], returns = "ptr", object = "Info*" },
+  { callee = "info.hit_test", callback = true, args = ["ptr", "f32[3]", "f32", { out = "f32[3]", range = [-50.0, 50.0] }, "u32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800EC75C", args = ["ptr", { out = "f32[3]", range = [-30.0, 30.0] }], returns = "f32", value = 8.0 },
+]
+
+# F32. Every marker one of the spheres hits; the targets' bounds radius 8.0.
+[[function]]
+original = "func_800CDBA8"
+rust = "markers_hit_by_spheres"
+returns = "i32"
+b10 = "the mean of the centres (the sum scaled by one over the count) and the radii plus distances: a subnormal sum or product needs centres whose components cancel to within 1e-38; the caller passes the player's hit spheres, positions of a map (B-10, docs/DEVIATIONS.md section 5); the console flushes it to zero, the host keeps it"
+inputs = [
+  { name = "asker", type = "ptr" },
+  { name = "centres", type = "Centres*" },
+  { name = "radii", type = "Radii*" },
+  { name = "count", type = "i32", range = [1.0, 4.0], special = [1, 2, 3, 4] },
+]
+allow = ["func_800E9E88", "func_800E9EB4", "func_800CB854", "func_80106790", "vector_at", "vector_size", "func_801067C4", "func_8010682C", "func_800B42A0", "func_800B39D0", "func_800EE7F8", "func_800EF04C", "func_800EEB40", "func_800EEAD4", "func_800EFB24", "func_800EEF94", "func_800EF410", "func_800EFE50", "func_800EFA20", "func_800EE88C", "func_800EF334", "func_800EEFD4", "func_800EEAA4", "func_800EF3DC", "sqrtf", "func_800EE814", "func_800EE830", "func_800EFA4C", "func_800EE84C", "func_800EE8CC", "func_800EE904", "func_800EE940", "func_800EE780", "func_800EE7B4", "func_800EE97C", "func_800EE9EC", "func_800EF2A0", "func_800EEFFC", "func_800EF030", "func_800EE8E8", "mlAbsF"]
+stubs = [
+  { callee = "func_800BE444", args = ["f32[3]"], returns = "ptr" },
+  { callee = "_subaddiecustomhits_entrypoint_5", args = ["ptr", { out = "f32[3]", range = [-30.0, 30.0] }], returns = "f32", value = 8.0 },
+  { callee = "func_800EC3C4", args = ["ptr"], returns = "ptr", object = "Handlers*" },
+  { callee = "handlers.can_hit", callback = true, args = ["ptr", "ptr"], returns = "i32", value = "random_bool" },
+  { callee = "marker.get_info", callback = true, args = [], returns = "ptr", object = "Info*" },
+  { callee = "info.hit_test", callback = true, args = ["ptr", "f32[3]", "f32", { out = "f32[3]", range = [-50.0, 50.0] }, "u32"], returns = "i32", value = "random" },
+  { callee = "func_800EC75C", args = ["ptr", { out = "f32[3]", range = [-30.0, 30.0] }], returns = "f32", value = 8.0 },
+]
+
+# F32. Every marker one of the spheres hits; the targets' bounds radius 3.0.
+[[function]]
+original = "func_800CDBA8"
+rust = "markers_hit_by_spheres"
+returns = "i32"
+b10 = "the mean of the centres (the sum scaled by one over the count) and the radii plus distances: a subnormal sum or product needs centres whose components cancel to within 1e-38; the caller passes the player's hit spheres, positions of a map (B-10, docs/DEVIATIONS.md section 5); the console flushes it to zero, the host keeps it"
+inputs = [
+  { name = "asker", type = "ptr" },
+  { name = "centres", type = "Centres*" },
+  { name = "radii", type = "Radii*" },
+  { name = "count", type = "i32", range = [1.0, 4.0], special = [1, 2, 3, 4] },
+]
+allow = ["func_800E9E88", "func_800E9EB4", "func_800CB854", "func_80106790", "vector_at", "vector_size", "func_801067C4", "func_8010682C", "func_800B42A0", "func_800B39D0", "func_800EE7F8", "func_800EF04C", "func_800EEB40", "func_800EEAD4", "func_800EFB24", "func_800EEF94", "func_800EF410", "func_800EFE50", "func_800EFA20", "func_800EE88C", "func_800EF334", "func_800EEFD4", "func_800EEAA4", "func_800EF3DC", "sqrtf", "func_800EE814", "func_800EE830", "func_800EFA4C", "func_800EE84C", "func_800EE8CC", "func_800EE904", "func_800EE940", "func_800EE780", "func_800EE7B4", "func_800EE97C", "func_800EE9EC", "func_800EF2A0", "func_800EEFFC", "func_800EF030", "func_800EE8E8", "mlAbsF"]
+stubs = [
+  { callee = "func_800BE444", args = ["f32[3]"], returns = "ptr" },
+  { callee = "_subaddiecustomhits_entrypoint_5", args = ["ptr", { out = "f32[3]", range = [-30.0, 30.0] }], returns = "f32", value = 3.0 },
+  { callee = "func_800EC3C4", args = ["ptr"], returns = "ptr", object = "Handlers*" },
+  { callee = "handlers.can_hit", callback = true, args = ["ptr", "ptr"], returns = "i32", value = "random_bool" },
+  { callee = "marker.get_info", callback = true, args = [], returns = "ptr", object = "Info*" },
+  { callee = "info.hit_test", callback = true, args = ["ptr", "f32[3]", "f32", { out = "f32[3]", range = [-50.0, 50.0] }, "u32"], returns = "i32", value = "random" },
+  { callee = "func_800EC75C", args = ["ptr", { out = "f32[3]", range = [-30.0, 30.0] }], returns = "f32", value = 8.0 },
+]
+
+# F32. The set's boundary: one sphere at the origin of the radius 2: the set's reach is 2 times the factor 1.1; the targets' bounds radius 3 plus it is 5.2 (in a float) and their centre at (5.2, 0, 0) is as far from the set's centre: the squared distance equals the reach squared (a miss of the set's test, the candidate is tested against the sphere).
+[[function]]
+original = "func_800CDBA8"
+rust = "markers_hit_by_spheres"
+returns = "i32"
+b10 = "the mean of the centres (the sum scaled by one over the count) and the radii plus distances: a subnormal sum or product needs centres whose components cancel to within 1e-38; the caller passes the player's hit spheres, positions of a map (B-10, docs/DEVIATIONS.md section 5); the console flushes it to zero, the host keeps it"
+inputs = [
+  { name = "asker", type = "ptr" },
+  { name = "centres", type = "OriginCentre*" },
+  { name = "radii", type = "FixedRadius2*" },
+  { name = "count", type = "i32", range = [1.0, 1.0], special = [1] },
+]
+allow = ["func_800E9E88", "func_800E9EB4", "func_800CB854", "func_80106790", "vector_at", "vector_size", "func_801067C4", "func_8010682C", "func_800B42A0", "func_800B39D0", "func_800EE7F8", "func_800EF04C", "func_800EEB40", "func_800EEAD4", "func_800EFB24", "func_800EEF94", "func_800EF410", "func_800EFE50", "func_800EFA20", "func_800EE88C", "func_800EF334", "func_800EEFD4", "func_800EEAA4", "func_800EF3DC", "sqrtf", "func_800EE814", "func_800EE830", "func_800EFA4C", "func_800EE84C", "func_800EE8CC", "func_800EE904", "func_800EE940", "func_800EE780", "func_800EE7B4", "func_800EE97C", "func_800EE9EC", "func_800EF2A0", "func_800EEFFC", "func_800EF030", "func_800EE8E8", "mlAbsF"]
+stubs = [
+  { callee = "func_800BE444", args = ["f32[3]"], returns = "ptr" },
+  { callee = "_subaddiecustomhits_entrypoint_5", args = ["ptr", { out = "f32[3]", value = [5.199999809265137, 0.0, 0.0] }], returns = "f32", value = 3.0 },
+  { callee = "func_800EC3C4", args = ["ptr"], returns = "ptr", object = "Handlers*" },
+  { callee = "handlers.can_hit", callback = true, args = ["ptr", "ptr"], returns = "i32", value = "random_bool" },
+  { callee = "marker.get_info", callback = true, args = [], returns = "ptr", object = "Info*" },
+  { callee = "info.hit_test", callback = true, args = ["ptr", "f32[3]", "f32", { out = "f32[3]", range = [-50.0, 50.0] }, "u32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800EC75C", args = ["ptr", { out = "f32[3]", value = [0.0, 0.0, 0.0] }], returns = "f32", value = 8.0 },
+]
+
+# F32. The bounds' boundary: one sphere at the origin of radius 2, a marker with the centre (3, 4, 0) and bounds radius 3 (squared distance 25, reach squared 25: a miss); the radius 3 hits.
+[[function]]
+original = "func_800CDBA8"
+rust = "markers_hit_by_spheres"
+returns = "i32"
+b10 = "the mean of the centres (the sum scaled by one over the count) and the radii plus distances: a subnormal sum or product needs centres whose components cancel to within 1e-38; the caller passes the player's hit spheres, positions of a map (B-10, docs/DEVIATIONS.md section 5); the console flushes it to zero, the host keeps it"
+inputs = [
+  { name = "asker", type = "ptr" },
+  { name = "centres", type = "OriginCentre*" },
+  { name = "radii", type = "FixedRadii*" },
+  { name = "count", type = "i32", range = [1.0, 1.0], special = [1] },
+]
+allow = ["func_800E9E88", "func_800E9EB4", "func_800CB854", "func_80106790", "vector_at", "vector_size", "func_801067C4", "func_8010682C", "func_800B42A0", "func_800B39D0", "func_800EE7F8", "func_800EF04C", "func_800EEB40", "func_800EEAD4", "func_800EFB24", "func_800EEF94", "func_800EF410", "func_800EFE50", "func_800EFA20", "func_800EE88C", "func_800EF334", "func_800EEFD4", "func_800EEAA4", "func_800EF3DC", "sqrtf", "func_800EE814", "func_800EE830", "func_800EFA4C", "func_800EE84C", "func_800EE8CC", "func_800EE904", "func_800EE940", "func_800EE780", "func_800EE7B4", "func_800EE97C", "func_800EE9EC", "func_800EF2A0", "func_800EEFFC", "func_800EF030", "func_800EE8E8", "mlAbsF"]
+stubs = [
+  { callee = "func_800BE444", args = ["f32[3]"], returns = "ptr" },
+  { callee = "_subaddiecustomhits_entrypoint_5", args = ["ptr", { out = "f32[3]", value = [0.0, 0.0, 0.0] }], returns = "f32", value = 30.0 },
+  { callee = "func_800EC3C4", args = ["ptr"], returns = "ptr", object = "Handlers*" },
+  { callee = "handlers.can_hit", callback = true, args = ["ptr", "ptr"], returns = "i32", value = "random_bool" },
+  { callee = "marker.get_info", callback = true, args = [], returns = "ptr", object = "Info*" },
+  { callee = "info.hit_test", callback = true, args = ["ptr", "f32[3]", "f32", { out = "f32[3]", range = [-50.0, 50.0] }, "u32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800EC75C", args = ["ptr", { out = "f32[3]", value = [3.0, 4.0, 0.0] }], returns = "f32", value = 3.0 },
+]

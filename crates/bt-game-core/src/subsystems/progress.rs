@@ -1711,6 +1711,18 @@ mod tests {
         ) -> Option<VertexBufferRef> {
             unreachable!()
         }
+        fn measure_model(&mut self, _: ActorIndex) {
+            unreachable!("FrameworkWorld::measure_model is not called by LogWorld")
+        }
+        fn acquire_resources(&mut self, _: ActorIndex) {
+            unreachable!("FrameworkWorld::acquire_resources is not called by LogWorld")
+        }
+        fn model_of(&mut self, _: MarkerId) -> Option<AssetRef> {
+            unreachable!("FrameworkWorld::model_of is not called by LogWorld")
+        }
+        fn custom_hit_bounds(&mut self, _: ActorIndex) -> (f32, Vec3) {
+            unreachable!("FrameworkWorld::custom_hit_bounds is not called by LogWorld")
+        }
         fn release_resources(&mut self, _: ActorIndex) {
             unreachable!()
         }

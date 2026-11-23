@@ -843,6 +843,24 @@ mod tests {
         ) {
             unreachable!("fill_draw_lists_with_actors is not called by cutscene")
         }
+        fn model_of(
+            &mut self,
+            _: crate::actors::framework::markers::MarkerId,
+        ) -> Option<crate::actors::framework::world::AssetRef> {
+            unreachable!("model_of is not called by cutscene")
+        }
+        fn acquire_resources(&mut self, _: crate::actors::framework::array::ActorIndex) {
+            unreachable!("acquire_resources is not called by cutscene")
+        }
+        fn custom_hit_bounds(
+            &mut self,
+            _: crate::actors::framework::array::ActorIndex,
+        ) -> (f32, bt_core::math::vec3::Vec3) {
+            unreachable!("custom_hit_bounds is not called by cutscene")
+        }
+        fn measure_model(&mut self, _: crate::actors::framework::array::ActorIndex) {
+            unreachable!("measure_model is not called by cutscene")
+        }
     }
 
     impl MarkerQuery for MarkerWorld {
