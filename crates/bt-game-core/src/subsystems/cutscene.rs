@@ -837,6 +837,9 @@ mod tests {
         fn reset_world_objects(&mut self) {
             unreachable!()
         }
+        fn vertex_list_of(&mut self, _: ActorIndex) -> Option<bt_assets::model::VertexList> {
+            unreachable!()
+        }
         fn fill_draw_lists_with_actors(
             &mut self,
             _: &mut bt_render::gfx::display_list::DisplayList,

@@ -1557,6 +1557,61 @@ macro_rules! unreached_player_volumes_but_dialog {
     };
 }
 
+/// The `PlayerWorld` methods that wave 4b's step `rest_physics` added (D-4b-5:
+/// the pushes of the players out of an actor and the interrupt test of the
+/// sphere push); part of the gates' group, so that every world that has one
+/// has the other.
+macro_rules! unreached_player_push_outs {
+    ($who:literal) => {
+        #[allow(unused_variables)]
+        fn push_out_of_cylinder(
+            &mut self,
+            slot: crate::actors::player::PlayerSlot,
+            centre: &bt_core::math::vec3::Vec3,
+            top: f32,
+            bottom: f32,
+            radius: f32,
+        ) {
+            unreachable!(concat!(
+                "PlayerWorld::push_out_of_cylinder is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn push_out_of_sphere(
+            &mut self,
+            slot: crate::actors::player::PlayerSlot,
+            centre: &bt_core::math::vec3::Vec3,
+            height: f32,
+            radius: f32,
+        ) {
+            unreachable!(concat!(
+                "PlayerWorld::push_out_of_sphere is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn push_main_player_out_of_sphere(
+            &mut self,
+            centre: &bt_core::math::vec3::Vec3,
+            height: f32,
+            radius: f32,
+        ) {
+            unreachable!(concat!(
+                "PlayerWorld::push_main_player_out_of_sphere is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn can_be_interrupted(&mut self, slot: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!(concat!(
+                "PlayerWorld::can_be_interrupted is not called by ",
+                $who
+            ))
+        }
+    };
+}
+
 /// The `PlayerWorld` methods that wave 4b's step `rest_timers` added (D-4b-5:
 /// the three conditions the timers' gates test).
 macro_rules! unreached_player_gates {
@@ -1590,6 +1645,7 @@ macro_rules! unreached_player_gates {
         fn is_not_drone(&mut self, slot: crate::actors::player::PlayerSlot) -> bool {
             unreachable!(concat!("PlayerWorld::is_not_drone is not called by ", $who))
         }
+        unreached_player_push_outs!($who);
     };
 }
 macro_rules! unreached_player_volumes {

@@ -22718,27 +22718,6 @@ confidence = "medium"
 summary = "T6 fixed. A focus slot (12 bytes)."
 
 [[type]]
-name = "SurfaceAttachment"
-module = "bt_game::subsystems::physics"
-kind = "struct"
-size = "unknown"
-origin = []
-source = "decomp"
-confidence = "medium"
-summary = "A point held on a triangle of a moving mesh (T23, 0x1C bytes, `core2/1EB2130.c`): the weights of the point on two edges, the point and the triangle's vertices."
-
-[[type]]
-name = "CarrySlot"
-module = "bt_game::subsystems::physics"
-kind = "struct"
-size = "unknown"
-origin = []
-globals = ["D_80132DD8"]
-source = "decomp"
-confidence = "medium"
-summary = "Who carries a player (T24, 0x14 bytes of `D_80132DD8`, one per player slot): where the player touched the carrier, the carrier's marker and the triangle of its model the player touched (the third word is the hit the query returned: O14)."
-
-[[type]]
 name = "BounceSpawner"
 module = "bt_game::subsystems::physics"
 kind = "struct"
@@ -25050,3 +25029,100 @@ origin = []
 source = "decomp"
 confidence = "medium"
 summary = "T4 fixed, R-hook. What a touch trigger does in every frame (the table D_8011B7C0, 80 entries, the last two NULL): nothing, leaves or enters a camera path, interrupts the player. `of(selector)` is the table; `None` for the two NULL entries and beyond it."
+
+# Step `rest_physics` (wave 4b, `g2/physics.md`): the two records of the carry code, completed
+# (K0-D declared them with the size and the origin unknown). A complete copy of each entry,
+# fields in offset order; the entries replace K0-D's.
+
+[[type]]
+name = "SurfaceAttachment"
+module = "bt_game::subsystems::physics"
+kind = "struct"
+size = 0x1C
+origin = ["src/core2/1EB2130.c:StateD89C8"]
+aliases = ["src/core2/1EB2130.c:LocalAttachment"]
+source = "decomp"
+confidence = "high"
+summary = "A point held on a triangle of a moving mesh (T23, 0x1C bytes, `core2/1EB2130.c`): the weights of the point on two edges, the point and the triangle's vertices. Four of them make a block of the pool `D_8012C020` (0x70 bytes, an actor's `+0x80` is its id); the record of a player's slot is the one the carry code uses. The byte at +0x1B is padding that nothing reads."
+
+[[type.field]]
+offset = 0x00
+name = "weights"
+c_name = "weights"
+seen_as = ["src/core2/1EB2130.c:StateD89C8.weight_0", "src/core2/1EB2130.c:StateD89C8.weight_1"]
+c_type = "f32[2]"
+rust_type = "[f32; 2]"
+meaning = "The weights of the point on the triangle's two edges from its first vertex (barycentric, two of the three)."
+confidence = "high"
+evidence = "func_800D8B80 solves them, func_800D89C8 rebuilds the point from them."
+
+[[type.field]]
+offset = 0x08
+name = "point"
+c_name = "point"
+c_type = "f32[3]"
+rust_type = "Vec3"
+meaning = "The point as recorded (in the world): the next frame's tolerance test compares the player's position with it."
+confidence = "high"
+evidence = "func_800D8B80 stores it first; func_800D89C8 tests the distance to it."
+
+[[type.field]]
+offset = 0x14
+name = "vertices"
+c_name = "indices"
+c_type = "s16[3]"
+rust_type = "[i16; 3]"
+meaning = "The indices of the triangle's three vertices in the carrier's vertex list."
+confidence = "high"
+evidence = "func_800D8B80 stores them from the hit's triangle; both functions read the vertices through them."
+
+[[type.field]]
+offset = 0x1A
+name = "active"
+c_name = "active"
+c_type = "u8"
+rust_type = "bool"
+meaning = "Whether the record holds a point: set by func_800D8B80 (0 for a degenerate triangle), cleared by func_800D88F8 and by func_800D89C8."
+confidence = "high"
+evidence = "Every writer stores 0 or 1 and the one reader tests it for non-zero (O1)."
+
+[[type]]
+name = "CarrySlot"
+module = "bt_game::subsystems::physics"
+kind = "struct"
+size = 0x14
+origin = ["src/core2/1EC3810.c:LocalDraw"]
+globals = ["D_80132DD8"]
+source = "decomp"
+confidence = "high"
+summary = "Who carries a player (T24, 0x14 bytes of `D_80132DD8`, one per player slot): where the player touched the carrier, the carrier's marker and the triangle of its model the player touched (the third word is the hit the query returned: O14). The two words before the block (`D_80132DD0`) are the collision's hit hook and its argument."
+
+[[type.field]]
+offset = 0x00
+name = "contact"
+c_name = "position"
+c_type = "f32[3]"
+rust_type = "Vec3"
+meaning = "Where the player touched the carrier."
+confidence = "high"
+evidence = "func_800EA400 stores the query's point; func_800EA45C holds it on the triangle."
+
+[[type.field]]
+offset = 0x0C
+name = "carrier"
+c_name = "marker"
+c_type = "void *"
+rust_type = "Option<MarkerId>"
+meaning = "The marker of the actor that carries the player; 0 for none. func_800EA51C clears it after the move."
+confidence = "high"
+evidence = "func_800EA400, func_800EA45C, func_800EA51C."
+
+[[type.field]]
+offset = 0x10
+name = "triangle"
+c_name = "argument"
+c_type = "s32"
+rust_type = "Option<TriangleHit>"
+meaning = "The triangle of the carrier's model the player touched, as the query's hit (a pointer to its first halfword); func_800EA45C passes it as the vertex indices."
+confidence = "high"
+evidence = "func_800EA400 stores the hit; func_800EA45C reads three halfwords through it."

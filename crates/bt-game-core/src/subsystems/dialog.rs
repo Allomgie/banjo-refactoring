@@ -1413,6 +1413,36 @@ mod tests {
         fn is_locked(&mut self, _: crate::actors::player::PlayerSlot) -> bool {
             unreachable!("is_locked is not called by dialog")
         }
+        fn push_out_of_cylinder(
+            &mut self,
+            _: crate::actors::player::PlayerSlot,
+            _: &bt_core::math::vec3::Vec3,
+            _: f32,
+            _: f32,
+            _: f32,
+        ) {
+            unreachable!("push_out_of_cylinder is not called by dialog")
+        }
+        fn push_out_of_sphere(
+            &mut self,
+            _: crate::actors::player::PlayerSlot,
+            _: &bt_core::math::vec3::Vec3,
+            _: f32,
+            _: f32,
+        ) {
+            unreachable!("push_out_of_sphere is not called by dialog")
+        }
+        fn push_main_player_out_of_sphere(
+            &mut self,
+            _: &bt_core::math::vec3::Vec3,
+            _: f32,
+            _: f32,
+        ) {
+            unreachable!("push_main_player_out_of_sphere is not called by dialog")
+        }
+        fn can_be_interrupted(&mut self, _: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!("can_be_interrupted is not called by dialog")
+        }
         fn is_walking_as_drone(&mut self, _: crate::actors::player::PlayerSlot) -> bool {
             unreachable!("is_walking_as_drone is not called by dialog")
         }

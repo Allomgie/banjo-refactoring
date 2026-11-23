@@ -1,0 +1,515 @@
+# Harness specification for the step `rest_physics` of bt_game_core::subsystems::physics
+# (docs/VERIFICATION.md §4; plan `g2/physics.md`, wave 4b): the carry and push-out parts of
+# the physics module, from three TUs of the core (decomp dd255b2).
+#
+# core2/1EB2130.c: the pool of surface attachments and the barycentric record of a point on a
+# triangle of a moving mesh.
+#
+#   func_800D8870  init_surface_attachments      the pool, none to start
+#   func_800D8898  free_surface_attachments
+#   func_800D88F8  acquire_surface_attachment    a block of four records, inactive
+#   func_800D8954  release_surface_attachment
+#   func_800D8988  attachment                    the record `slot` of a block
+#   func_800D89C8  rebuild_attached_point        the point rebuilt from the moved triangle
+#   func_800D8B80  attach_point                  the point held on a triangle
+#
+# core2/1EC3810.c: the carry slots, one per player slot.
+#
+#   func_800EA370, func_800EA3A0  clear_carry_slots   (the first calls the second)
+#   func_800EA390, func_800EA398  init_carry, free_carry   (both empty)
+#   func_800EA400  carry_contact
+#   func_800EA45C  record_carried_players
+#   func_800EA51C  move_carried_players
+#
+# core2/1EE5DF0.c: the pushes of the players out of an actor.
+#
+#   func_8010C788  push_players_out_of_cylinder
+#   func_8010C820  push_players_out_of_actor_column
+#   func_8010C878, func_8010C93C  push_players_out_of_actor
+#   func_8010C908  push_players_out_of_actor_scaled
+#   func_8010C964  push_main_player_out_of_actor_sphere
+#   func_8010D690  push_players_out_of_actor_sphere
+#   func_8010D6E0  push_players_out_of_sphere
+#
+# Not here: func_800D88C0 (the pool's defragmentation, dropped: D-20, plan F3) and func_800D8F40
+# (the address of the hit table, moved to `combat::hit_table` with the table: plan F10, Q-4b2-16).
+#
+# State. D_8012C020: the pool of attachment blocks, a pointer to a free list of the game's heap
+# (the block of the cell is `PoolCell`; the pool is built by the test: a header of two halfwords,
+# the element size 0x70 and the capacity, then the slots of 0x70 bytes, each four records of
+# 0x1C bytes; a free slot's link overlays the first halfword of its first record). D_80132DD8:
+# the eight carry slots of 0x14 bytes (the contact, the carrier's marker, the triangle the
+# player touched). D_8007B4F0 and s_mtx_stack: the matrix stack (the two functions of
+# 1EB2130.c reset it, as in bt_core/math/matrix_stack.toml). D_80136EE0: the actor array, as in
+# physics_steps.toml (the actor vector, its markers and the actor the function gets are built
+# by the test; the actor's first word is its marker).
+#
+# Callee boundary (R-reach, R-7.4). The players are 4c's (`PlayerWorld`, `PartyWorld`): their
+# queries and pushes are stubs, logged with the slots and vectors the original passes. The
+# carrier's vertex list (`func_80103C94`, `FrameworkWorld::vertex_list_of`) is a stub that hands
+# out an object of the case: eight vertices behind a header of 0x18 bytes, the count word
+# (+0x16) 16. The free list, the matrix stack, the vector helpers, the actor of a marker
+# (func_80106790) and the framework's sphere (`func_80103F38`, over an actor that was
+# measured, so that no model asset is asked for) run for real (allow).
+#
+# Domains (R-7.3). A block id is a slot of the pool (1 to 5 of a pool with at least 6 slots); a
+# record slot is 0 to 3 (a slot from 4 to 7 is the glitch G6, a unit test; a carry slot from 4
+# to 7 is the glitch of the plan's C3, outside what the original's players reach). A triangle's
+# vertex indices are 0 to 7 (the vertex list holds eight). Positions and contacts are within
+# 300 units, rotations are degrees (-360 to 360, the multiples of 90 as special values) and a
+# scale is 0.25 to 4 (1 skips the scale in the placement). A record's weights are -2 to 3 and
+# its point within 300. The player's slot of a push is the stub's word.
+#
+# Verification kind: snapshot (R-6.5); confirmed: the functions read and write the pool, the
+# carry slots, the matrix stack and the physics state, and call stubs.
+
+module = "bt_game_core::subsystems::physics"
+tu = "core2/1EB2130.c, core2/1EC3810.c, core2/1EE5DF0.c"
+verification = "snapshot"
+callees = "function"
+cases = 400
+
+[heap]
+alloc = "heap_alloc"
+realloc = "heap_realloc"
+free = "heap_free"
+
+# ---- layouts ----
+
+# D_80132DD8: a carry slot (0x14 bytes): the contact, the carrier's marker and the hit.
+[[layout]]
+name = "CarrySlot"
+size = 0x14
+fields = [
+  { offset = 0x0, type = "f32[3]", name = "contact", range = [-300.0, 300.0], special = [0.0] },
+  { offset = 0xC, type = "ptr", name = "carrier" },
+  { offset = 0x10, type = "ptr", name = "triangle" },
+]
+
+# A pool of attachment blocks: the header (the element size 0x70 and the capacity, the head
+# slot included) and the slots of 0x70 bytes, four records of 0x1C bytes each, the link of a
+# free slot over the first halfword of its first record. The test builds the pool (one to nine
+# slots), so the layout names only the header.
+[[layout]]
+name = "AttachPool"
+size = 0x2C4
+fields = [
+  { offset = 0x0, type = "i16", name = "element_size", range = [112.0, 112.0], special = [] },
+  { offset = 0x2, type = "i16", name = "capacity", range = [6.0, 6.0], special = [] },
+]
+
+# D_8012C020: the cell that points to the pool of attachment blocks (the test builds the pool).
+[[layout]]
+name = "PoolCell"
+size = 0x4
+fields = [
+  { offset = 0x0, type = "ptr", name = "pool" },
+]
+
+# The vertex list of a carrier: the header of 0x18 bytes (the count word, twice the vertex
+# count, at +0x16) and eight vertices of 0x10 bytes (three halfwords of position first).
+[[layout]]
+name = "VertexList"
+size = 0x98
+fields = [
+  { offset = 0x16, type = "u16", name = "count_word", range = [16.0, 16.0], special = [] },
+  { offset = 0x18, type = "i16[3]", name = "v0", range = [-300.0, 300.0], special = [0] },
+  { offset = 0x28, type = "i16[3]", name = "v1", range = [-300.0, 300.0], special = [0] },
+  { offset = 0x38, type = "i16[3]", name = "v2", range = [-300.0, 300.0], special = [0] },
+  { offset = 0x48, type = "i16[3]", name = "v3", range = [-300.0, 300.0], special = [0] },
+  { offset = 0x58, type = "i16[3]", name = "v4", range = [-300.0, 300.0], special = [0] },
+  { offset = 0x68, type = "i16[3]", name = "v5", range = [-300.0, 300.0], special = [0] },
+  { offset = 0x78, type = "i16[3]", name = "v6", range = [-300.0, 300.0], special = [0] },
+  { offset = 0x88, type = "i16[3]", name = "v7", range = [-300.0, 300.0], special = [0] },
+]
+
+# A vector (the position a push is asked about; the stubs log the pointer).
+[[layout]]
+name = "Vec3"
+size = 12
+fields = [
+  { offset = 0x0, type = "f32", name = "x", range = [-300.0, 300.0], special = [0.0] },
+  { offset = 0x4, type = "f32", name = "y", range = [-300.0, 300.0], special = [0.0] },
+  { offset = 0x8, type = "f32", name = "z", range = [-300.0, 300.0], special = [0.0] },
+]
+
+# A triangle of a collision list (0xC bytes): three vertex indices, a halfword and the flags.
+[[layout]]
+name = "Tri"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "u16[3]", name = "vertices", range = [0.0, 7.0] },
+  { offset = 0x6, type = "i16", name = "unknown_06" },
+  { offset = 0x8, type = "u32", name = "flags" },
+]
+
+# D_8007B4F0: the stack of 31 matrices.
+[[layout]]
+name = "Matrix4F"
+size = 64
+fields = [
+  { offset = 0, type = "f32[16]", name = "elements", range = [-3.0, 3.0], special = [0.0, -0.0, 1.0, -1.0] },
+]
+
+# D_80136EE0: the cell of the actor array, a pointer to the vector.
+[[layout]]
+name = "ActorArray"
+size = 0x4
+fields = [
+  { offset = 0x0, type = "ptr", name = "vector" },
+]
+
+# The actor vector: the header (the begin, end and memory end pointers, +0x4 to +0xC) and the
+# actors of 0x9C bytes from +0x10 (room for three; the test fills them).
+[[layout]]
+name = "ActorVector"
+size = 0x1E4
+fields = [
+  { offset = 0x4, type = "ptr", name = "begin" },
+  { offset = 0x8, type = "ptr", name = "end" },
+  { offset = 0xC, type = "ptr", name = "mem_end" },
+  { offset = 0x10, type = "ptr", name = "actor_0_marker" },
+  { offset = 0xAC, type = "ptr", name = "actor_1_marker" },
+  { offset = 0x148, type = "ptr", name = "actor_2_marker" },
+]
+
+# A marker: the flags (+0x18: the actor bit and the cached radius) and the actor's slot (+0x1A),
+# which the test sets.
+[[layout]]
+name = "Marker"
+size = 0x30
+fields = [
+  { offset = 0x0, type = "ptr", name = "prop" },
+]
+
+# ---- state ----
+
+[[state]]
+name = "attachments"
+global = "D_8012C020"
+layout = "PoolCell"
+
+[[state]]
+name = "carry"
+global = "D_80132DD8"
+layout = "CarrySlot"
+count = 8
+
+[[state]]
+name = "stack"
+global = "D_8007B4F0"
+layout = "Matrix4F"
+count = 31
+
+[[state]]
+name = "top"
+global = "s_mtx_stack"
+type = "u32"
+range = [2147988784.0, 2147988784.0]
+special = [2147988784, 2147988848, 2147988912, 2147988976, 2147989040, 2147989104, 2147989168, 2147989232, 2147989296, 2147989360, 2147989424, 2147989488, 2147989552, 2147989616, 2147989680, 2147989744, 2147989808, 2147989872, 2147989936, 2147990000, 2147990064, 2147990128, 2147990192, 2147990256, 2147990320, 2147990384, 2147990448, 2147990512, 2147990576]
+
+[[state]]
+name = "actor_array"
+global = "D_80136EE0"
+layout = "ActorArray"
+
+# ---- functions ----
+
+# The pool: a new pool of no block replaces the pointer (an old pool is not freed).
+[[function]]
+original = "func_800D8870"
+rust = "init_surface_attachments"
+allow = ["freelist_new", "freelist_clear"]
+notes = "The pool pointer is overwritten by a new pool of no block (a head slot only); the old pool, if the case has one, is not freed."
+
+# The pool is freed and the pointer cleared.
+[[function]]
+original = "func_800D8898"
+rust = "free_surface_attachments"
+allow = ["freelist_free"]
+notes = "The pool's block is freed and the pointer cleared. The C declares an int result and returns none (D): not compared."
+
+# A new block: its four records inactive, the id the slot's index.
+[[function]]
+original = "func_800D88F8"
+rust = "acquire_surface_attachment"
+returns = "i32"
+allow = ["freelist_next", "func_800D8988", "freelist_at"]
+notes = "The next free slot (the pool grows by ten slots when the chain is empty), its four records inactive; the answer is the low halfword of the slot's index."
+
+# A block released: its slot to the front of the chain.
+[[function]]
+original = "func_800D8954"
+rust = "release_surface_attachment"
+inputs = [
+  { name = "index", type = "i16", range = [1.0, 5.0], special = [1, 5] },
+]
+allow = ["freelist_erase"]
+notes = "The slot goes to the front of the chain of free slots."
+
+# The record `slot` of a block.
+[[function]]
+original = "func_800D8988"
+rust = "attachment"
+returns = "ptr"
+inputs = [
+  { name = "index", type = "i16", range = [1.0, 5.0], special = [1, 5] },
+  { name = "slot", type = "i32", range = [0.0, 3.0], special = [0, 3] },
+]
+allow = ["freelist_at"]
+notes = "The address of record `slot` of the block: the pool's data, the block's 0x70 bytes, the slot's 0x1C. A slot from 4 to 7 is the glitch G6 (the next block): the port panics, a unit test."
+
+# The point rebuilt from the moved triangle.
+[[function]]
+original = "func_800D89C8"
+rust = "rebuild_attached_point"
+returns = "i32"
+b10 = "a position, rotation or scale just above the smallest normal float (about 1.2e-38): the placement's matrix entries, the point's coordinates and the sums of the weighted edges come out subnormal; the console flushes them to zero (and stops on a subnormal operand of the next operation), the host keeps them, so the point differs in a subnormal word or the console stops where the port goes on (B-10). The callers pass a carrier's position, rotation and scale and the contact point of a collision, in the game's units: no value of that size is reached (unreachable); findings report."
+inputs = [
+  { name = "index", type = "i16", range = [1.0, 5.0], special = [1, 5] },
+  { name = "slot", type = "i32", range = [0.0, 3.0], special = [0, 3] },
+  { name = "pos", type = "f32[3]", range = [-300.0, 300.0], special = [0.0] },
+  { name = "rot", type = "f32[3]", range = [-360.0, 360.0], special = [0.0, 90.0, 180.0, -90.0] },
+  { name = "scale", type = "f32", range = [0.25, 4.0], special = [1.0, 0.5] },
+  { name = "pivot", type = "ptr" },
+  { name = "mesh", type = "VertexList*" },
+  { name = "current", type = "f32[3]", range = [-300.0, 300.0], special = [0.0] },
+  { name = "point", type = "f32[3]", range = [-300.0, 300.0], special = [0.0] },
+]
+allow = ["func_800D8988", "freelist_at", "func_80019CD4", "func_80019750", "func_8001980C", "func_80019224", "func_800137F4", "func_80013788", "func_80013818", "func_800137AC", "func_800137C4", "mlMtxTranslate", "mlMtxScale_xyz", "mlMtxRotRoll", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxRotatePYR", "mlMtxScale", "func_800EFB24", "func_800EFA4C", "func_800EE7F8", "func_800EEAD4", "func_800EE97C", "func_800EEF94", "mlAbsF", "sqrtf"]
+notes = "An active record becomes inactive; the point is rebuilt (the triangle's first vertex plus the weights on its two edges, taken to the world by the carrier's placement) only when `current` is within 0.1 of the recorded point (equal rebuilds). The record's `active`, the stack (reset, the placement left on it) and, on an answer of 1, the out point are compared. The test sets the record: active, a point near `current` in a third of the cases and on the tolerance in some."
+
+# The point held on a triangle.
+[[function]]
+original = "func_800D8B80"
+rust = "attach_point"
+b10 = "a position, rotation or scale just above the smallest normal float (about 1.2e-38): the placement's matrix entries, the point's coordinates and the sums of the weighted edges come out subnormal; the console flushes them to zero (and stops on a subnormal operand of the next operation), the host keeps them, so the point differs in a subnormal word or the console stops where the port goes on (B-10). The callers pass a carrier's position, rotation and scale and the contact point of a collision, in the game's units: no value of that size is reached (unreachable); findings report."
+traps = "float_to_int"
+inputs = [
+  { name = "index", type = "i16", range = [1.0, 5.0], special = [1, 5] },
+  { name = "slot", type = "i32", range = [0.0, 3.0], special = [0, 3] },
+  { name = "pos", type = "f32[3]", range = [-300.0, 300.0], special = [0.0] },
+  { name = "rot", type = "f32[3]", range = [-360.0, 360.0], special = [0.0, 90.0, 180.0, -90.0] },
+  { name = "scale", type = "f32", range = [0.25, 4.0], special = [1.0, 0.5] },
+  { name = "pivot", type = "ptr" },
+  { name = "tri", type = "u16[3]", range = [0.0, 7.0], special = [] },
+  { name = "mesh", type = "VertexList*" },
+  { name = "point", type = "f32[3]", range = [-300.0, 300.0], special = [0.0] },
+]
+allow = ["func_800D8988", "freelist_at", "func_80019CD4", "func_80019750", "func_8001980C", "func_80019224", "func_800137F4", "func_80013788", "func_80013818", "func_800137AC", "func_800137C4", "mlMtxTranslate", "mlMtxScale_xyz", "mlMtxRotRoll", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxRotatePYR", "mlMtxScale", "func_800EFB24", "func_800EFA4C", "func_800EE7F8", "func_800EEAD4", "func_800EE97C", "func_800EEF94", "mlAbsF", "sqrtf"]
+notes = "The point is stored, the stack reset to the inverse of the carrier's placement, the point taken into the carrier's space, then the vertex indices are stored; a degenerate triangle (the normal's length below 0.001) leaves the record inactive with the old weights, any other gets the weights of the point on the two edges, solved in the two axes other than the normal's largest. A rotation the matrix stack stops at ends the call after the point is stored and before the indices (the test draws such a rotation in a few cases). The test draws triangles of repeated and collinear vertices."
+
+# The carry slots cleared (the first function calls the second).
+[[function]]
+original = "func_800EA370"
+rust = "clear_carry_slots"
+allow = ["func_800EA3A0", "func_800EFD24"]
+notes = "All eight slots: the contact zero, no carrier, no triangle."
+
+[[function]]
+original = "func_800EA3A0"
+rust = "clear_carry_slots"
+allow = ["func_800EFD24"]
+notes = "As func_800EA370."
+
+# The carry state's make and free: empty.
+[[function]]
+original = "func_800EA390"
+rust = "init_carry"
+notes = "Empty."
+
+[[function]]
+original = "func_800EA398"
+rust = "free_carry"
+notes = "Empty."
+
+# A contact recorded in a player's slot.
+[[function]]
+original = "func_800EA400"
+rust = "carry_contact"
+inputs = [
+  { name = "slot", type = "i32", range = [0.0, 7.0], special = [0, 7] },
+  { name = "marker", type = "ptr" },
+  { name = "pos", type = "f32[3]", range = [-300.0, 300.0], special = [0.0] },
+  { name = "argument", type = "ptr" },
+]
+allow = ["func_800EE7F8"]
+notes = "The slot's contact, carrier and triangle. A slot beyond 7 is the glitch G3 of collision.md (writes beside the block): the port panics, a unit test of the plan's domain. The test makes one marker and one triangle object."
+
+# The carried players' contacts held on their carriers' triangles.
+[[function]]
+original = "func_800EA45C"
+rust = "record_carried_players"
+allow = ["func_80106790", "vector_at", "func_800D8B80", "func_800D8988", "freelist_at", "func_80019CD4", "func_80019750", "func_8001980C", "func_80019224", "func_800137F4", "func_80013788", "func_80013818", "func_800137AC", "func_800137C4", "mlMtxTranslate", "mlMtxScale_xyz", "mlMtxRotRoll", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxRotatePYR", "mlMtxScale", "func_800EFB24", "func_800EFA4C", "func_800EE7F8", "func_800EEAD4", "func_800EE97C", "func_800EEF94", "mlAbsF", "sqrtf"]
+stubs = [
+  { callee = "func_800F5A00", args = ["i32", { out = "f32[3]", range = [-300.0, 300.0], special = [0.0] }], per_call = 8 },
+  { callee = "func_80103C94", args = ["ptr"], returns = "ptr", object = { type = "VertexList*", name = "carrier_vertices" } },
+]
+notes = "For each slot with a carrier (0 to 7): the carrier's actor, the player's position (asked, not used), the carrier's vertices, and the actor's attachment record of the slot holds the contact on the slot's triangle. The test builds an actor vector of up to three actors, each with an attachment block and a pose, and carriers in a random set of slots (4 to 7 only in the glitch's unit test: the records are those of slots 0 to 3)."
+
+# The carried players moved with their carriers.
+[[function]]
+original = "func_800EA51C"
+rust = "move_carried_players"
+allow = ["func_80106790", "vector_at", "func_800D89C8", "func_800D8988", "freelist_at", "func_80019CD4", "func_80019750", "func_8001980C", "func_80019224", "func_800137F4", "func_80013788", "func_80013818", "func_800137AC", "func_800137C4", "mlMtxTranslate", "mlMtxScale_xyz", "mlMtxRotRoll", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxRotatePYR", "mlMtxScale", "func_800EFB24", "func_800EFA4C", "func_800EE7F8", "func_800EEAD4", "func_800EE97C", "func_800EEF94", "mlAbsF", "sqrtf"]
+stubs = [
+  { callee = "func_800F5A00", args = ["i32", { out = "f32[3]", range = [-300.0, 300.0], special = [0.0] }], per_call = 8 },
+  { callee = "func_80103C94", args = ["ptr"], returns = "ptr", object = { type = "VertexList*", name = "carrier_vertices" } },
+  { callee = "func_800F8418", args = ["i32", "f32[3]"] },
+]
+notes = "For each slot with a carrier: the point rebuilt from the carrier's moved triangle, if it holds (the player's position within 0.1 of the recorded point), goes 10 lower to the player's next move; the carrier is cleared (the contact and the triangle stay). The test sets the player's position to the recorded point in half of the cases."
+
+# The players pushed out of a cylinder: the party in mode 3 (the partner first).
+[[function]]
+original = "func_8010C788"
+rust = "push_players_out_of_cylinder"
+inputs = [
+  { name = "pos", type = "Vec3*" },
+  { name = "top", type = "f32", range = [0.0, 300.0], special = [0.0, 30.0] },
+  { name = "bottom", type = "f32", range = [-300.0, 0.0], special = [0.0] },
+  { name = "radius", type = "f32", range = [0.0, 300.0], special = [0.0, 30.0, 60.0] },
+]
+stubs = [
+  { callee = "func_800F54E4", returns = "i32", value = "random" },
+  { callee = "func_800F8B88", returns = "i32", value = 3 },
+  { callee = "_plsu_entrypoint_1", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_800F4EC8", args = ["i32", "f32[3]", "f32", "f32", "f32"] },
+]
+notes = "With the party in mode 3 the partner (transformation 0xA's slot, when it is not negative) is pushed first, then the main player, the radius 30 smaller; the slots are the stubs' words (the main player's may be -1). The stubs' words are random, so the partner's slot is negative in half of the cases."
+
+# The same, the party in another mode.
+[[function]]
+original = "func_8010C788"
+rust = "push_players_out_of_cylinder"
+inputs = [
+  { name = "pos", type = "Vec3*" },
+  { name = "top", type = "f32", range = [0.0, 300.0], special = [0.0, 30.0] },
+  { name = "bottom", type = "f32", range = [-300.0, 0.0], special = [0.0] },
+  { name = "radius", type = "f32", range = [0.0, 300.0], special = [0.0, 30.0, 60.0] },
+]
+stubs = [
+  { callee = "func_800F54E4", returns = "i32", value = "random" },
+  { callee = "func_800F8B88", returns = "i32", value = 1 },
+  { callee = "_plsu_entrypoint_1", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_800F4EC8", args = ["i32", "f32[3]", "f32", "f32", "f32"] },
+]
+notes = "The party in another mode: the main player only (the transformation's slot is not asked)."
+
+# The column at the actor's position (the numbers are ints).
+[[function]]
+original = "func_8010C820"
+rust = "push_players_out_of_actor_column"
+inputs = [
+  { name = "actor", type = "ptr" },
+  { name = "top", type = "i32", range = [-1000.0, 1000.0], special = [0, 1, -1, 2147483647] },
+  { name = "radius", type = "i32", range = [-1000.0, 1000.0], special = [0, 30, -30, 2147483647, -2147483648] },
+]
+allow = ["func_8010C788"]
+stubs = [
+  { callee = "func_800F54E4", returns = "i32", value = "random" },
+  { callee = "func_800F8B88", returns = "i32", value = 3 },
+  { callee = "_plsu_entrypoint_1", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_800F4EC8", args = ["i32", "f32[3]", "f32", "f32", "f32"] },
+]
+notes = "The cylinder at the actor's position (+4), from `top` to 0, the radius plus 30 added as integers (it wraps) and then converted; the number 0x7FFFFFFF is a special value for the wrap."
+
+# The cylinder of an actor's model: its height and radius scaled.
+[[function]]
+original = "func_8010C878"
+rust = "push_players_out_of_actor"
+b10 = "a size scale or an extent just above the smallest normal float (about 1.2e-38): the products of the scale, the radius and the model's extents come out subnormal; the console flushes them to zero, the host keeps them, so the radius handed to the player's push differs in a subnormal word (B-10). The callers pass the actor's collision scale (an 8.8 fixed-point halfword, at least 1/256) or a literal: no value of that size is reached (unreachable); findings report."
+inputs = [
+  { name = "actor", type = "ptr" },
+  { name = "pos", type = "Vec3*" },
+  { name = "size_scale", type = "f32", range = [0.0, 4.0], special = [0.0, 1.0, 0.5, 2.0] },
+]
+allow = ["func_8010C788"]
+stubs = [
+  { callee = "func_800F54E4", returns = "i32", value = "random" },
+  { callee = "func_800F8B88", returns = "i32", value = 3 },
+  { callee = "_plsu_entrypoint_1", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_800F4EC8", args = ["i32", "f32[3]", "f32", "f32", "f32"] },
+]
+notes = "The model's highest and lowest y and the radius, each scaled by the actor's scale, the radius by `size_scale` too; nothing for a model radius of 0 (the test gives the actor a radius of 0 in a fifth of the cases)."
+
+# The same function behind a second name (it passes its arguments on).
+[[function]]
+original = "func_8010C93C"
+rust = "push_players_out_of_actor"
+b10 = "a size scale or an extent just above the smallest normal float (about 1.2e-38): the products of the scale, the radius and the model's extents come out subnormal; the console flushes them to zero, the host keeps them, so the radius handed to the player's push differs in a subnormal word (B-10). The callers pass the actor's collision scale (an 8.8 fixed-point halfword, at least 1/256) or a literal: no value of that size is reached (unreachable); findings report."
+inputs = [
+  { name = "actor", type = "ptr" },
+  { name = "pos", type = "Vec3*" },
+  { name = "size_scale", type = "f32", range = [0.0, 4.0], special = [0.0, 1.0, 0.5, 2.0] },
+]
+allow = ["func_8010C878", "func_8010C788"]
+stubs = [
+  { callee = "func_800F54E4", returns = "i32", value = "random" },
+  { callee = "func_800F8B88", returns = "i32", value = 3 },
+  { callee = "_plsu_entrypoint_1", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_800F4EC8", args = ["i32", "f32[3]", "f32", "f32", "f32"] },
+]
+notes = "The model's highest and lowest y and the radius, each scaled by the actor's scale, the radius by `size_scale` too; nothing for a model radius of 0 (the test gives the actor a radius of 0 in a fifth of the cases)."
+
+# As func_8010C878 with the actor's collision scale.
+[[function]]
+original = "func_8010C908"
+rust = "push_players_out_of_actor_scaled"
+inputs = [
+  { name = "actor", type = "ptr" },
+  { name = "pos", type = "Vec3*" },
+]
+allow = ["func_8010C878", "func_8010C788", "func_8010A40C"]
+stubs = [
+  { callee = "func_800F54E4", returns = "i32", value = "random" },
+  { callee = "func_800F8B88", returns = "i32", value = 3 },
+  { callee = "_plsu_entrypoint_1", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_800F4EC8", args = ["i32", "f32[3]", "f32", "f32", "f32"] },
+]
+notes = "The collision scale (the 8.8 halfword at +0x92) is asked of the actor: the C's call has no argument (D) and the register holds the actor."
+
+# The main player out of an actor's sphere.
+[[function]]
+original = "func_8010C964"
+rust = "push_main_player_out_of_actor_sphere"
+inputs = [
+  { name = "actor", type = "ptr" },
+]
+allow = ["func_80103F38", "func_80103328", "func_80103964", "func_8010A40C", "func_800EE830", "func_800EE88C", "func_800EE940", "func_800EF334", "func_800EF368", "func_800EF04C"]
+stubs = [
+  { callee = "func_8008FB58", args = ["f32[3]", "f32", "f32"] },
+]
+notes = "The centre and the radius of the actor's model sphere (a measured model: the vertex radius is not 0), the radius times the collision scale; the main player's push gets no lift."
+
+# The players out of an actor's sphere.
+[[function]]
+original = "func_8010D690"
+rust = "push_players_out_of_actor_sphere"
+inputs = [
+  { name = "actor", type = "ptr" },
+]
+allow = ["func_8010D6E0", "func_80109EE0", "func_80103F38", "func_80103328", "func_80103964", "func_8010A40C", "func_800EE830", "func_800EE88C", "func_800EE940", "func_800EF334", "func_800EF368", "func_800EF04C"]
+stubs = [
+  { callee = "func_800F6438", args = ["i32"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "func_800F682C", args = ["i32"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "func_800F4F34", args = ["i32", "f32[3]", "f32", "f32"] },
+]
+notes = "Every player in play out of the actor's sphere (no lift), as func_8010D6E0."
+
+# Every player in play out of a sphere.
+[[function]]
+original = "func_8010D6E0"
+rust = "push_players_out_of_sphere"
+inputs = [
+  { name = "actor", type = "ptr" },
+  { name = "pos", type = "Vec3*" },
+  { name = "lift", type = "f32", range = [-30.0, 30.0], special = [0.0] },
+  { name = "radius", type = "f32", range = [0.0, 300.0], special = [0.0, 1.0] },
+]
+allow = ["func_80109EE0"]
+stubs = [
+  { callee = "func_800F6438", args = ["i32"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "func_800F682C", args = ["i32"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "func_800F4F34", args = ["i32", "f32[3]", "f32", "f32"] },
+]
+notes = "Slots 0 to 7: a player in play (func_800F6438) that can be interrupted (func_800F682C) is pushed only when the actor ignores hit source 1 (the low half of the actor's word at +0x64, bit 0); the others are pushed."

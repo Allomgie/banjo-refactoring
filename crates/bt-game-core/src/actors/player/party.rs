@@ -3,6 +3,7 @@
 //! Nothing is ported here yet. The TUs this module receives are listed under
 //! `bt_game::actors::player::party` in `docs/TU_MAP.md` and `docs/TU_MAP_OVERLAYS.md`.
 
+use crate::actors::player::PlayerSlot;
 use bt_core::math::vec3::Vec3;
 use bt_render::gfx::display_list::DisplayList;
 
@@ -51,4 +52,10 @@ pub trait PartyWorld {
     /// Each active player's overlays (`func_800F51CC`; 4c's
     /// `draw_player_overlays`; added by `g1/scene_draw.md` F1, D-4b-5).
     fn draw_player_overlays(&mut self);
+
+    /// The first slot in use whose player has the transformation;
+    /// [`PlayerSlot::NONE`] without one (`_plsu_entrypoint_1`; 4c's
+    /// `slot_of_transformation`). `g2/physics.md` F16, step `rest_physics`,
+    /// D-4b-5; owner: 4c group 1.
+    fn slot_of_transformation(&mut self, transformation: i32) -> PlayerSlot;
 }

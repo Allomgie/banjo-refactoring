@@ -58,7 +58,7 @@ use crate::actors::player::PlayerSlot;
 use crate::subsystems::camera::CameraRef;
 use crate::world::manager::MapId;
 use bt_assets::anim::AnimationSettings;
-use bt_assets::model::Section;
+use bt_assets::model::{Section, VertexList};
 use bt_audio::sfx::{ListenerMode, SourceId};
 use bt_core::math::color::IntRgb;
 use bt_core::math::matrix::Mat4;
@@ -239,6 +239,14 @@ pub trait FrameworkWorld {
     /// Draws a marker's actor (`func_800EC7D4`, `markers::draw_actor`;
     /// `g1/scene_draw.md` F3, D-4b-5). Owner: stage F.
     fn draw_actor(&mut self, marker: MarkerId, list: &mut DisplayList);
+
+    /// The vertex list an actor is drawn from (`func_80103C94`,
+    /// [`vertices_of`](super::vertices::vertices_of)), as a copy of the list
+    /// its handle names: the carry code reads three vertices of it while it
+    /// holds the world's matrix stack and the physics state, which a borrow of
+    /// the list would block. `None` without a model. `g2/physics.md` F14 and
+    /// F15, step `rest_physics`, D-4b-5; owner: 4a group 1.
+    fn vertex_list_of(&mut self, actor: ActorIndex) -> Option<VertexList>;
 }
 
 /// The framework's state: the original's globals of the actor framework.
@@ -1129,6 +1137,36 @@ pub trait PlayerWorld {
     /// `g1/triggers.md` (the touch trigger `InterruptPlayer`), step
     /// `rest_triggers`, D-4b-5.
     fn interrupt_58_at(&mut self, position: &bt_core::math::vec3::ShortVec3, marker: MarkerId);
+
+    /// Pushes a player out of a cylinder: the centre, the top and the bottom
+    /// above it, the radius; at a speed scaled by the player's size
+    /// (`func_800F4EC8`; 4c's `push_out_of_cylinder`; the push itself is
+    /// `subsystems::collision::push_out`'s). `g2/physics.md` F16, step
+    /// `rest_physics`, D-4b-5; owner: 4c group 2.
+    fn push_out_of_cylinder(
+        &mut self,
+        slot: PlayerSlot,
+        centre: &Vec3,
+        top: f32,
+        bottom: f32,
+        radius: f32,
+    );
+
+    /// Pushes a player out of a sphere: the centre raised by `height`, the
+    /// radius (`func_800F4F34`; 4c's `push_out_of_sphere`). `g2/physics.md`
+    /// F22, step `rest_physics`, D-4b-5; owner: 4c group 2.
+    fn push_out_of_sphere(&mut self, slot: PlayerSlot, centre: &Vec3, height: f32, radius: f32);
+
+    /// As [`push_out_of_sphere`](Self::push_out_of_sphere) for the main
+    /// player (`func_8008FB58`; 4c's `push_main_player_out_of_sphere`).
+    /// `g2/physics.md` F20, step `rest_physics`, D-4b-5; owner: 4c group 2.
+    fn push_main_player_out_of_sphere(&mut self, centre: &Vec3, height: f32, radius: f32);
+
+    /// Whether the player can take an interrupt from the world now: not
+    /// locked, noticeable, not invulnerable, in a state with an interrupt
+    /// hook (`func_800F682C`; 4c's `can_be_interrupted`). `g2/physics.md`
+    /// F22, step `rest_physics`, D-4b-5; owner: 4c group 1.
+    fn can_be_interrupted(&mut self, slot: PlayerSlot) -> bool;
 }
 
 /// Up-calls into `collectibles`.

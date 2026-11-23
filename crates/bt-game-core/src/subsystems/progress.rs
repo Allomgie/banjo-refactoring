@@ -1769,6 +1769,9 @@ mod tests {
         fn reset_world_objects(&mut self) {
             unreachable!("FrameworkWorld::reset_world_objects is not called by this test world")
         }
+        fn vertex_list_of(&mut self, _: ActorIndex) -> Option<bt_assets::model::VertexList> {
+            unreachable!()
+        }
         fn fill_draw_lists_with_actors(
             &mut self,
             _list: &mut bt_render::gfx::display_list::DisplayList,
