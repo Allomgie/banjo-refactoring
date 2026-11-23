@@ -1,0 +1,426 @@
+# Harness specification for bt_game_core::subsystems::camera::controller, the
+# functions of core2/1EE92B0.c that change or run the camera of a view slot (plan
+# g3/controller.md, decomp dd255b2; step K1b-b, unit k1b_camera_b): the mode
+# (func_8010F9C0), the free (func_8010FBD4), the frame (func_8010FC38) and its
+# copies with the update flag (func_8010FD08, func_8010FD88) and the start
+# (func_8010FE34) and the clip planes' frame (func_80110164).
+#
+# The controller is the 0x40-byte block; its pointers lead to objects of the case
+# (the dynamic camera, the clip planes). The mode's leaves are stubs
+# (_ncfixposrot_entrypoint_*, _ncpod_entrypoint_*). Where the port logs an
+# original's call that has no counterpart in the Rust code (the drop of the fixed
+# view, the creation of a new fixed view, the heap's frees), the adapter logs it
+# itself at its place in the original's order: the fixed view's free is the first
+# event of a mode change from 3 and its creation the last of one to 3; the frees
+# of the free are the last events. The dynamic camera's creation by a mode change
+# (the dynamic camera NULL) is compared by func_80110424's own entry; here the
+# dynamic camera is always present (the entries of the mode, the free and the frame
+# keep its mode 0 or its active byte 0 where the original would run its hooks or
+# its frame: those are compared by the dynamic camera's entries; [A]).
+#
+# Domains (R-7.3): the callers pass the modes 1, 2, 3, 6, 8 (the specification
+# draws 0 to 8 and a few wider halfwords); the player 0 to 7.
+
+module = "bt_game_core::subsystems::camera::controller"
+tu = "core2/1EE92B0.c"
+verification = "snapshot"
+callees = "tu"
+cases = 300
+
+[[state]]
+name = "frame_delta"
+global = "D_8012C760"
+type = "f32"
+range = [0.0, 0.05]
+special = [0.0, 0.01, 0.016666668, 0.033333335, 0.05]
+
+[[layout]]
+name = "View"
+size = 4
+fields = []
+
+[[layout]]
+name = "ClipBlock"
+size = 0x9C
+fields = [
+  { offset = 0x0, type = "i16", name = "ring_position", range = [0.0, 5.0] },
+  { offset = 0x2, type = "u8", name = "near_wall", range = [0.0, 1.0] },
+  { offset = 0x3, type = "u8", name = "has_triangle", range = [0.0, 1.0] },
+  { offset = 0x4, type = "u8", name = "override_once", range = [0.0, 1.0] },
+  { offset = 0x8, type = "f32", name = "near_override", range = [0.0, 500.0], special = [0.0] },
+  { offset = 0xC, type = "f32", name = "near", range = [0.0, 1000.0] },
+  { offset = 0x10, type = "f32", name = "far", range = [0.0, 40000.0] },
+]
+
+[[layout]]
+name = "ModeDynamic"
+size = 0x98
+fields = [
+  { offset = 0x68, type = "i32", name = "player", range = [0.0, 7.0], special = [0, 7] },
+]
+
+[[layout]]
+name = "ModeController"
+size = 0x40
+fields = [
+  { offset = 0x0, type = "u32", name = "view" },
+  { offset = 0x4, type = "ptr", name = "dynamic", points_to = "ModeDynamic" },
+  { offset = 0x8, type = "u32", name = "fixed", special = [0, 1, 4096] },
+  { offset = 0x14, type = "i16", name = "pod", special = [0, 1, 5, -1] },
+  { offset = 0x16, type = "i16", name = "mode", range = [0.0, 8.0], special = [0, 1, 2, 3, 6, 8, -1, 32767, -32768] },
+  { offset = 0x1C, type = "i32", name = "player", range = [0.0, 7.0], special = [0, 7] },
+]
+
+[[function]]
+original = "func_8010F9C0"
+rust = "set_mode"
+inputs = [
+  { name = "ctrl", type = "ModeController*" },
+  { name = "mode", type = "i16", range = [0.0, 8.0], special = [0, 1, 2, 3, 6, 8, -1, 32767, -32768] },
+]
+allow = ["func_80110B68"]
+stubs = [
+  { callee = "_ncfixposrot_entrypoint_1", args = ["u32"] },
+  { callee = "_ncfixposrot_entrypoint_0", args = [], returns = "u32", value = "random" },
+  { callee = "_ncpod_entrypoint_1", args = ["i16"] },
+  { callee = "_ncpod_entrypoint_0", args = ["i32"], returns = "i16", value = "random" },
+  { callee = "func_800F6BE4", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F7B9C", args = ["i32", "u32"] },
+  { callee = "func_800F53D0", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "func_80093700", args = ["u32", "i32"] },
+]
+notes = "Nothing for the current mode; else the old mode's exit (3: the fixed view's free, 8: the pod's free and the handle cleared, 2: the player's control back), the store, the new mode's entry (3: a new fixed view, 2: the player's control, 8: a new pod)."
+
+# A controller whose dynamic camera has no components the free reads but the
+# collision's probes (+0x28) and a mode 0.
+[[layout]]
+name = "FreeCollision"
+size = 0x80
+fields = [
+  { offset = 0x34, type = "u8[4]", name = "probe", special = [0, 1, 255] },
+]
+
+[[layout]]
+name = "FreeDynamic"
+size = 0x98
+fields = [
+  { offset = 0x28, type = "ptr", name = "collision", points_to = "FreeCollision" },
+  { offset = 0x68, type = "i32", name = "player", range = [0.0, 7.0], special = [0, 7] },
+  { offset = 0x6C, type = "i32", name = "mode", range = [0.0, 0.0] },
+]
+
+[[layout]]
+name = "FreeController"
+size = 0x40
+fields = [
+  { offset = 0x0, type = "u32", name = "view" },
+  { offset = 0x4, type = "ptr", name = "dynamic", points_to = "FreeDynamic" },
+  { offset = 0x8, type = "u32", name = "fixed", special = [0, 1, 4096] },
+  { offset = 0xC, type = "ptr", name = "underwater", points_to = "View", nullable = true },
+  { offset = 0x10, type = "ptr", name = "clip", points_to = "ClipBlock" },
+  { offset = 0x14, type = "i16", name = "pod", special = [0, 1, 5, -1] },
+  { offset = 0x16, type = "i16", name = "mode", range = [0.0, 8.0], special = [0, 1, 2, 3, 6, 8] },
+  { offset = 0x1C, type = "i32", name = "player", range = [0.0, 7.0], special = [0, 7] },
+]
+
+[[function]]
+original = "func_8010FBD4"
+rust = "free_camera"
+inputs = [
+  { name = "ctrl", type = "FreeController*" },
+]
+allow = ["func_8010F9C0", "func_80110B68", "func_801104F4", "func_801106A8", "func_80113410", "func_801150F8", "func_80114C7C", "func_801150F8"]
+stubs = [
+  { callee = "_ncfixposrot_entrypoint_1", args = ["u32"] },
+  { callee = "_ncpod_entrypoint_1", args = ["i16"] },
+  { callee = "func_800F6BE4", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F7B9C", args = ["i32", "u32"] },
+  { callee = "func_800F53D0", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "func_80093700", args = ["u32", "i32"] },
+  { callee = "func_800E87E0", args = ["u8"] },
+  { callee = "heap_free", args = ["ptr"] },
+]
+notes = "The mode set to 1 (the old mode's exit), the dynamic camera's free (its collision's probes released), the underwater state's, the clip planes' and the controller's frees, in this order."
+
+# ---- the frame ----
+#
+# func_8010FC38 runs the mode's update only when the world plays (+0x18) or an
+# update of the moment runs (+0x19): the dynamic camera's (mode 2: its active byte
+# is 0 here, so its frame returns at once and is compared by its own entry), the
+# fixed view's (3, _ncfixposrot_entrypoint_6) or the pod's (8, _ncpod_entrypoint_14);
+# then the view's pose goes through the ten shake records (func_800E1A58, all free
+# or cleared here: they move nothing) and back (func_800CA8B4, func_800CA628). The
+# underwater state is NULL (its frame is compared by its own specification).
+# func_8010FD08 and its copy func_8010FD88 set the update byte around it.
+
+[[layout]]
+name = "NoShake"
+size = 0x7C
+fields = [
+  { offset = 0x74, type = "u8", name = "state", range = [1.0, 1.0] },
+]
+
+[[state]]
+name = "shakes"
+global = "D_8012CF90"
+layout = "NoShake"
+count = 10
+
+[[layout]]
+name = "InactiveDynamic"
+size = 0x98
+fields = [
+  { offset = 0x70, type = "u8", name = "active", range = [0.0, 0.0] },
+]
+
+[[layout]]
+name = "FrameController"
+size = 0x40
+fields = [
+  { offset = 0x0, type = "u32", name = "view" },
+  { offset = 0x4, type = "ptr", name = "dynamic", points_to = "InactiveDynamic" },
+  { offset = 0x8, type = "u32", name = "fixed", special = [0, 1, 4096] },
+  { offset = 0xC, type = "u32", name = "underwater", range = [0.0, 0.0] },
+  { offset = 0x14, type = "i16", name = "pod", special = [0, 1, 5, -1] },
+  { offset = 0x16, type = "i16", name = "mode", range = [0.0, 8.0], special = [0, 1, 2, 3, 6, 8, -1, 32767, -32768] },
+  { offset = 0x18, type = "u8", name = "runs", range = [0.0, 1.0] },
+  { offset = 0x19, type = "u8", name = "updating_now", range = [0.0, 1.0], special = [0, 1, 2] },
+  { offset = 0x1C, type = "i32", name = "player", range = [0.0, 7.0], special = [0, 7] },
+]
+
+[[function]]
+original = "func_8010FC38"
+b10 = "The shakes' offsets and the pose's copies take B-10 values among the view pose stub's vectors to flushed results; unreachable (world coordinates; findings report, DEVIATIONS section 5)."
+rust = "update_camera"
+inputs = [
+  { name = "ctrl", type = "FrameController*" },
+]
+allow = ["func_80110588", "func_800E1A58", "func_800EE7F8", "func_800F0E00", "func_800F10B4", "func_800EEAD4", "func_800EFA4C", "func_800EF8BC", "func_800EF934", "func_800EF04C", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800136D0", "func_800EFD24", "func_800EFB24", "func_800EEF94", "sqrtf"]
+traps = "float_to_int"
+stubs = [
+  { callee = "_ncfixposrot_entrypoint_6", args = ["u32", "ptr"] },
+  { callee = "_ncpod_entrypoint_14", args = ["i16", "ptr"] },
+  { callee = "func_800CA8B4", args = ["u32", { out = "f32[3]", range = [-3000.0, 3000.0] }, { out = "f32[3]", range = [-360.0, 360.0] }] },
+  { callee = "func_800CA628", args = ["u32", "f32[3]", "f32[3]"] },
+]
+notes = "A frame of the camera (see the comment above)."
+
+[[function]]
+original = "func_8010FD08"
+b10 = "The shakes' offsets and the pose's copies take B-10 values among the view pose stub's vectors to flushed results; unreachable (world coordinates; findings report, DEVIATIONS section 5)."
+rust = "update_camera_now"
+inputs = [
+  { name = "ctrl", type = "FrameController*" },
+]
+allow = ["func_80110588", "func_800E1A58", "func_800EE7F8", "func_800F0E00", "func_800F10B4", "func_800EEAD4", "func_800EFA4C", "func_800EF8BC", "func_800EF934", "func_800EF04C", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800136D0", "func_800EFD24", "func_800EFB24", "func_800EEF94", "sqrtf", "func_8010FC38"]
+traps = "float_to_int"
+stubs = [
+  { callee = "_ncfixposrot_entrypoint_6", args = ["u32", "ptr"] },
+  { callee = "_ncpod_entrypoint_14", args = ["i16", "ptr"] },
+  { callee = "func_800CA8B4", args = ["u32", { out = "f32[3]", range = [-3000.0, 3000.0] }, { out = "f32[3]", range = [-360.0, 360.0] }] },
+  { callee = "func_800CA628", args = ["u32", "f32[3]", "f32[3]"] },
+]
+notes = "A frame of the camera (see the comment above)."
+
+[[function]]
+original = "func_8010FD88"
+b10 = "The shakes' offsets and the pose's copies take B-10 values among the view pose stub's vectors to flushed results; unreachable (world coordinates; findings report, DEVIATIONS section 5)."
+rust = "update_camera_now"
+inputs = [
+  { name = "ctrl", type = "FrameController*" },
+]
+allow = ["func_80110588", "func_800E1A58", "func_800EE7F8", "func_800F0E00", "func_800F10B4", "func_800EEAD4", "func_800EFA4C", "func_800EF8BC", "func_800EF934", "func_800EF04C", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800136D0", "func_800EFD24", "func_800EFB24", "func_800EEF94", "sqrtf", "func_8010FC38"]
+traps = "float_to_int"
+stubs = [
+  { callee = "_ncfixposrot_entrypoint_6", args = ["u32", "ptr"] },
+  { callee = "_ncpod_entrypoint_14", args = ["i16", "ptr"] },
+  { callee = "func_800CA8B4", args = ["u32", { out = "f32[3]", range = [-3000.0, 3000.0] }, { out = "f32[3]", range = [-360.0, 360.0] }] },
+  { callee = "func_800CA628", args = ["u32", "f32[3]", "f32[3]"] },
+]
+notes = "A frame of the camera (see the comment above)."
+
+# ---- the creation ----
+#
+# func_8010FB34 (create_camera): the controller (0x40 bytes), the clip planes
+# (func_80114BD4, 0x9C bytes), the dynamic camera (func_80110424, its block as in
+# the dynamic camera's entry), the mode 0 and then mode 1 (func_8010F9C0). The
+# game flag 0x6B5 (func_800DA298) is clear here: the underwater state's creation
+# (func_80115118) is compared by its own entry ([A]). The blocks are the served
+# heap's (zeroed); the adapter allocates the controller's and the clip planes'
+# first, the dynamic camera's block is allocated at its first view call.
+
+[heap]
+alloc = "heap_alloc"
+layouts = ["CtrlBlock", "ClipBlock", "CreatedBlock"]
+
+[[layout]]
+name = "CtrlBlock"
+size = 0x40
+fields = [
+  { offset = 0x4, type = "ptr", name = "dynamic", points_to = "View" },
+  { offset = 0x10, type = "ptr", name = "clip", points_to = "View" },
+]
+
+[[layout]]
+name = "CreatedBlock"
+size = 0x474
+fields = [
+  { offset = 0x0, type = "ptr", name = "first_person_pointer", points_to = "View" },
+  { offset = 0x4, type = "ptr", name = "sway_pointer", points_to = "View" },
+  { offset = 0x8, type = "ptr", name = "c_button_pointer", points_to = "View" },
+  { offset = 0xC, type = "ptr", name = "climb_pointer", points_to = "View" },
+  { offset = 0x10, type = "ptr", name = "die_pointer", points_to = "View" },
+  { offset = 0x14, type = "ptr", name = "distance_pointer", points_to = "View" },
+  { offset = 0x18, type = "ptr", name = "dive_pointer", points_to = "View" },
+  { offset = 0x1C, type = "ptr", name = "dolly_pointer", points_to = "View" },
+  { offset = 0x20, type = "ptr", name = "fixed_position_pointer", points_to = "View" },
+  { offset = 0x24, type = "ptr", name = "fly_pointer", points_to = "View" },
+  { offset = 0x28, type = "ptr", name = "collision_pointer", points_to = "View" },
+  { offset = 0x2C, type = "ptr", name = "jig_pointer", points_to = "View" },
+  { offset = 0x30, type = "ptr", name = "target_pointer", points_to = "View" },
+  { offset = 0x34, type = "ptr", name = "spring_pointer", points_to = "View" },
+  { offset = 0x38, type = "ptr", name = "pan_pointer", points_to = "View" },
+  { offset = 0x3C, type = "ptr", name = "pitch_pointer", points_to = "View" },
+  { offset = 0x40, type = "ptr", name = "pivot_pointer", points_to = "View" },
+  { offset = 0x44, type = "ptr", name = "spline_pointer", points_to = "View" },
+  { offset = 0x48, type = "ptr", name = "spiral_pointer", points_to = "View" },
+  { offset = 0x4C, type = "ptr", name = "roll_pointer", points_to = "View" },
+  { offset = 0x50, type = "ptr", name = "string_pointer", points_to = "View" },
+  { offset = 0x54, type = "ptr", name = "swim_pointer", points_to = "View" },
+  { offset = 0x58, type = "ptr", name = "target_mode_pointer", points_to = "View" },
+  { offset = 0x5C, type = "ptr", name = "waypoint_pointer", points_to = "View" },
+  { offset = 0x60, type = "ptr", name = "yaw_pointer", points_to = "View" },
+  { offset = 0x64, type = "ptr", name = "owner", points_to = "View" },
+]
+
+[[layout]]
+name = "ComponentSizes"
+size = 0x32
+fields = [
+  { offset = 0x0, type = "i16", name = "size0", range = [84.0, 84.0] },
+  { offset = 0x2, type = "i16", name = "size1", range = [92.0, 92.0] },
+  { offset = 0x4, type = "i16", name = "size2", range = [8.0, 8.0] },
+  { offset = 0x6, type = "i16", name = "size3", range = [4.0, 4.0] },
+  { offset = 0x8, type = "i16", name = "size4", range = [4.0, 4.0] },
+  { offset = 0xA, type = "i16", name = "size5", range = [28.0, 28.0] },
+  { offset = 0xC, type = "i16", name = "size6", range = [16.0, 16.0] },
+  { offset = 0xE, type = "i16", name = "size7", range = [44.0, 44.0] },
+  { offset = 0x10, type = "i16", name = "size8", range = [28.0, 28.0] },
+  { offset = 0x12, type = "i16", name = "size9", range = [4.0, 4.0] },
+  { offset = 0x14, type = "i16", name = "size10", range = [128.0, 128.0] },
+  { offset = 0x16, type = "i16", name = "size11", range = [12.0, 12.0] },
+  { offset = 0x18, type = "i16", name = "size12", range = [52.0, 52.0] },
+  { offset = 0x1A, type = "i16", name = "size13", range = [140.0, 140.0] },
+  { offset = 0x1C, type = "i16", name = "size14", range = [4.0, 4.0] },
+  { offset = 0x1E, type = "i16", name = "size15", range = [56.0, 56.0] },
+  { offset = 0x20, type = "i16", name = "size16", range = [4.0, 4.0] },
+  { offset = 0x22, type = "i16", name = "size17", range = [48.0, 48.0] },
+  { offset = 0x24, type = "i16", name = "size18", range = [16.0, 16.0] },
+  { offset = 0x26, type = "i16", name = "size19", range = [16.0, 16.0] },
+  { offset = 0x28, type = "i16", name = "size20", range = [12.0, 12.0] },
+  { offset = 0x2A, type = "i16", name = "size21", range = [4.0, 4.0] },
+  { offset = 0x2C, type = "i16", name = "size22", range = [16.0, 16.0] },
+  { offset = 0x2E, type = "i16", name = "size23", range = [132.0, 132.0] },
+  { offset = 0x30, type = "i16", name = "size24", range = [36.0, 36.0] },
+]
+
+[[state]]
+name = "component_sizes"
+global = "D_80137340"
+layout = "ComponentSizes"
+
+[[state]]
+name = "block_size"
+global = "D_80137372"
+type = "i16"
+range = [1140.0, 1140.0]
+
+[[function]]
+original = "func_8010FB34"
+b10 = "The default distances' arc tangent and root and the pose copy take B-10 values among the view pose stub to flushed results; unreachable (the distances are literals; findings report, DEVIATIONS section 5)."
+rust = "create_camera"
+returns = "ptr"
+inputs = [
+  { name = "view", type = "u32" },
+  { name = "player", type = "i32", range = [0.0, 7.0], special = [0, 1, 7] },
+]
+allow = ["func_801107F0", "func_80110840", "func_80110898", "func_800EF04C", "func_80114BD4", "func_80110424", "func_8010F9C0", "_bzero", "func_80110280", "func_80110720", "func_8010FFB0", "func_80112398", "func_801124D0", "func_8011337C", "func_80111348", "func_801113B8", "func_80111590", "func_80111B8C", "func_801120CC", "func_80115FB0", "func_801125B8", "func_80110C88", "func_80110CC0", "func_8011539C", "func_80115428", "func_80115D08", "func_801158B0", "func_800EFD24", "func_800EE7F8", "func_800EFA4C", "func_800F10B4", "func_800EFB24", "func_800EEF94", "func_800F1DCC", "func_80115F98", "func_80115E88", "func_80115484", "func_801158EC", "func_80112D08", "func_800136D0", "func_80013B70", "func_80013ABC", "func_80013AAC", "mlAbsF", "sqrtf"]
+stubs = [
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = 0 },
+  { callee = "func_800CA8B4", args = ["u32", { out = "f32[3]", range = [-3000.0, 3000.0] }, { out = "f32[3]", range = [-360.0, 360.0] }] },
+  { callee = "_ncba1p_entrypoint_1", args = ["ptr"] },
+  { callee = "_ncbaspline_entrypoint_1", args = ["ptr"] },
+  { callee = "func_800F53E4", args = ["i32"], returns = "u32", value = "random_bool", per_call = 2 },
+  { callee = "func_800A3048", args = ["u32"], returns = "f32", value = "random", per_call = 2 },
+  { callee = "func_800E8714", args = ["i32"], returns = "i32", value = "random", per_call = 4 },
+  { callee = "func_800E8870", args = ["i32", "f32"] },
+]
+notes = "The three blocks the original allocates and fills, as the port's camera written into them."
+
+# ---- the start ----
+#
+# func_8010FE34 (start_camera): a queued request (+0x20: 40 place, 41 turn) is
+# cleared and, in the dynamic mode, applied; otherwise the start leaf
+# (_ncstart_entrypoint_0, which writes D_80137320 and D_80137330) decides: with no
+# start the camera updates now (the dynamic mode first re-seats from the player);
+# with one the view takes the position and the rotation and is rebuilt. The
+# dynamic mode's branches call functions that have their own entries (the
+# re-seats, the placement, the rotation to the focus); here the mode is not the
+# dynamic one (the controller's mode 0, 1, 3, 6 or 8), which keeps the request,
+# the leaf, the view and the update ([A]: the order of the dynamic branches is
+# not compared here).
+
+[[layout]]
+name = "StartVector"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "f32[3]", name = "vector", range = [-3000.0, 3000.0] },
+]
+
+[[state]]
+name = "start_position"
+global = "D_80137320"
+layout = "StartVector"
+
+[[state]]
+name = "start_rotation"
+global = "D_80137330"
+layout = "StartVector"
+
+[[layout]]
+name = "StartController"
+size = 0x40
+fields = [
+  { offset = 0x0, type = "u32", name = "view" },
+  { offset = 0x4, type = "ptr", name = "dynamic", points_to = "InactiveDynamic" },
+  { offset = 0x8, type = "u32", name = "fixed", special = [0, 1, 4096] },
+  { offset = 0xC, type = "u32", name = "underwater", range = [0.0, 0.0] },
+  { offset = 0x14, type = "i16", name = "pod", special = [0, 1, 5, -1] },
+  { offset = 0x16, type = "i16", name = "mode", range = [3.0, 8.0], special = [0, 1, 3, 6, 8] },
+  { offset = 0x18, type = "u8", name = "runs", range = [0.0, 1.0] },
+  { offset = 0x19, type = "u8", name = "updating_now", range = [0.0, 1.0], special = [0, 1, 2] },
+  { offset = 0x1C, type = "i32", name = "player", range = [0.0, 7.0], special = [0, 7] },
+  { offset = 0x20, type = "u8", name = "request", range = [0.0, 41.0], special = [0, 40, 41] },
+]
+
+[[function]]
+original = "func_8010FE34"
+b10 = "The shakes' offsets and the pose's copies take B-10 values among the stubs' vectors to flushed results; unreachable (world coordinates; findings report, DEVIATIONS section 5)."
+rust = "start_camera"
+inputs = [
+  { name = "ctrl", type = "StartController*" },
+  { name = "entrance", type = "i32", range = [0.0, 40.0], special = [0, 1, -1] },
+]
+allow = ["func_8010FD08", "func_8010FC38", "func_80110588", "func_800E1A58", "func_800EE7F8", "func_800F0E00", "func_800F10B4", "func_800EEAD4", "func_800EFA4C", "func_800EF8BC", "func_800EF934", "func_800EF04C", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800136D0", "func_800EFD24", "func_800EFB24", "func_800EEF94", "sqrtf"]
+traps = "float_to_int"
+stubs = [
+  { callee = "_ncstart_entrypoint_0", args = ["i32", { out = "f32[3]", range = [-3000.0, 3000.0] }, { out = "f32[3]", range = [-360.0, 360.0] }], returns = "i32", value = "random_bool" },
+  { callee = "func_800CA5B8", args = ["u32", "f32[3]"] },
+  { callee = "func_800CA668", args = ["u32", "f32[3]"] },
+  { callee = "func_800CAF34", args = ["u32"] },
+  { callee = "_ncfixposrot_entrypoint_6", args = ["u32", "ptr"] },
+  { callee = "_ncpod_entrypoint_14", args = ["i16", "ptr"] },
+  { callee = "func_800CA8B4", args = ["u32", { out = "f32[3]", range = [-3000.0, 3000.0] }, { out = "f32[3]", range = [-360.0, 360.0] }] },
+  { callee = "func_800CA628", args = ["u32", "f32[3]", "f32[3]"] },
+]
+notes = "The start of the camera (see the comment above)."

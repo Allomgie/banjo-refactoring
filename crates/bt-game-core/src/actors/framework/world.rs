@@ -880,6 +880,29 @@ pub trait PlayerWorld {
     /// 4c's `model_shown_in_own_view`).
     fn model_shown_in_own_view(&mut self, slot: PlayerSlot) -> i32;
 
+    /// Copies out the two camera blocks of a player's record (`func_800F53D0`):
+    /// the region tracker (Player+0x2C) and the camera control (Player+0x38).
+    /// The blocks are fields of 4c's `Player` (owner 4c-1 `Players`) whose types
+    /// 4b owns; `g3/player_control.md` section 3: "4c copies the blocks out and
+    /// back". Added by `k1b_camera_b` (D-4b-5, D-4b-8) for `report_distance`
+    /// (`g3/dynamic.md` F17), which hands them to `set_zoom_from_distance`.
+    fn player_camera_blocks(
+        &mut self,
+        slot: PlayerSlot,
+    ) -> (
+        crate::subsystems::camera::region_tracker::RegionTracker,
+        crate::subsystems::camera::player_control::PlayerCameraControl,
+    );
+
+    /// Copies the camera control block back into the player's record
+    /// (`func_800F53D0`, Player+0x38), after `player_camera_blocks` lent it.
+    /// Added by `k1b_camera_b` (D-4b-5, D-4b-8) for `report_distance`.
+    fn store_player_camera_control(
+        &mut self,
+        slot: PlayerSlot,
+        control: crate::subsystems::camera::player_control::PlayerCameraControl,
+    );
+
     /// The health of a transformation, 9 counting as 1 (`func_800D4E7C`;
     /// 4c's `HealthTable::current`). Added by `subsystems::ui` (D-4b-5):
     /// the transformation travels as the original's `int` (as

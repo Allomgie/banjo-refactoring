@@ -1460,6 +1460,22 @@ mod tests {
         fn set_member_controlled(&mut self, _: i32, _: i32) {
             unreachable!("set_member_controlled is not called by dialog")
         }
+        fn player_camera_blocks(
+            &mut self,
+            _: crate::actors::player::PlayerSlot,
+        ) -> (
+            crate::subsystems::camera::region_tracker::RegionTracker,
+            crate::subsystems::camera::player_control::PlayerCameraControl,
+        ) {
+            unreachable!("player_camera_blocks is not called by dialog")
+        }
+        fn store_player_camera_control(
+            &mut self,
+            _: crate::actors::player::PlayerSlot,
+            _: crate::subsystems::camera::player_control::PlayerCameraControl,
+        ) {
+            unreachable!("store_player_camera_control is not called by dialog")
+        }
     }
 
     impl ProgressWorld for World {

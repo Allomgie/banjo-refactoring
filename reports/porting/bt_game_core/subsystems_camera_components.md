@@ -145,3 +145,23 @@ The first run of the oracle showed no mismatch of the port. What it showed were 
 - **Glitch candidates and narrowed domains:** V7 (`update_target`, "target mode without a point"); no narrowing.
 - **Deferred entries closed:** none.
 - **Oracle runs until green:** 3 (the first showed the allow-list and the adapter's header-pointer gaps; the second the `sqrtf` and `func_800EF334` gaps of `target_raised` and `update_distance`; the third was green). The mutation check of the unit (one job over the six files, then survivors only) is in the final answer (this report is part of the hashed tree and is written before the last submit); the gate runs are there too.
+
+
+## Step K1b-b (unit `k1b_camera_b`, worker w3): seven functions
+
+| Original | Rust | Cases | Traps | Mismatches / notes |
+|---|---|---|---|---|
+| `func_80112398` | `reset_target` | 300 | 0 | none |
+| `func_80112A84` | `update_yaw` | 300 | 0 | none with the B-10 switch (1 of 300 differs without it) |
+| `func_80112D2C` | `start_yaw` | 300 | 0 | none; B-10: 1 differs |
+| `func_80112D90` | `request_yaw` | 636 | 0 | none; B-10: 3 of 888 differ |
+| `func_80115A9C` | `update_pitch` | 300 | 0 | none, no B-10 difference |
+| `func_80115D88` | `start_pitch` | 300 | 0 | none; B-10: 2 differ |
+| `func_80115DEC` | `request_pitch` | 302 | 0 | none; B-10: 3 of 308 differ |
+
+The first runs showed only gaps of the specification: the `allow` lists lacked the helpers the angle approaches call (`func_80013B70`, `func_800F10B4`, `func_801160DC`, ...; `func_800136E4` is the label of `func_800136D0` in the build). The remaining differences all hold a B-10 value (the angle helpers' float conversion traps on a subnormal quotient in the port, the console flushes it first): `b10` switches with reasons.
+- **Deviations from the plan:** none (`EngineWorld` for `ClockWorld`, as earlier steps). `request_yaw`'s kind and priority are `i16` as the plan; the specification passes halfwords.
+- **C lookups:** `func_80112A84`, `func_80115A9C`, `func_80112D90`, `func_80115D88`, `func_80115DEC`, `func_80112D2C` (plan unclear: order of the stores and the limit's arguments); `func_801127C8`/`func_801128D4` are `bt_core::math::motion` items.
+- **Glitch candidates and narrowed domains:** none. **Deferred entries closed:** none.
+- **[A]** A start from a direction without a horizontal part stores 0 (the helpers' own rule); a zero `rate` or `speed` of a request is not drawn (the original divides by it: a float trap; no caller passes 0).
+- Oracle runs until green: 5.

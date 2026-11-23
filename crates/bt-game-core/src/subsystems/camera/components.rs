@@ -53,6 +53,16 @@
 //! `func_801127A8` and `func_801158CC` are compared there as the aliases of
 //! [`target_sphere`] they are, and `func_80116024` is [`apply_sway`] (K1a).
 //!
+//! Step K1b-b (unit `k1b_camera_b`) ported seven functions: the target's reset
+//! ([`reset_target`], `func_80112398`), the yaw's frame, start and request
+//! ([`update_yaw`], [`start_yaw`], [`request_yaw`]: `func_80112A84`,
+//! `func_80112D2C`, `func_80112D90`) and the pitch's ([`update_pitch`],
+//! [`start_pitch`], [`request_pitch`]: `func_80115A9C`, `func_80115D88`,
+//! `func_80115DEC`). The approaches are `bt_core`'s [`approach_yaw_by_profile`] and
+//! [`approach_angle`] (`func_801127C8`, `func_801128D4`/`func_801158EC`); a start with
+//! a direction that has no horizontal part (yaw) or no horizontal length (pitch)
+//! stores 0, as the original's angle helpers do.
+//!
 //! # Original globals and fields
 //!
 //! Every function works on one component of the dynamic camera, reached
@@ -101,8 +111,13 @@ use crate::subsystems::camera::dynamic::{
     DynamicCamera, approach_flat_and_height, dynamic_of, dynamic_of_mut,
 };
 use crate::subsystems::camera::{CameraRef, CameraState};
-use bt_core::math::motion::{approach_point_by_profile, approach_value_by_profile};
-use bt_core::math::scalar::remap_clamped;
+use bt_core::math::angle::{
+    pitch_and_yaw_of_vector, pitch_of_vector, signed_angle_difference, yaw_of_xz_vector,
+};
+use bt_core::math::motion::{
+    approach_angle, approach_point_by_profile, approach_value_by_profile, approach_yaw_by_profile,
+};
+use bt_core::math::scalar::{abs_f32, remap_clamped};
 use bt_core::math::trig::{
     atan2_degrees, normalize_degrees, normalize_degrees_signed, sin_cos_degrees,
 };
@@ -350,6 +365,16 @@ pub fn set_target_mode<W: CameraState + PlayerWorld>(
     dynamic_of_mut(world, camera).target.mode = mode;
 }
 
+/// F4 \[fixed\]. The target's reset: the mode 0, then the mode of the player's
+/// target sphere ([`set_target_mode`] with [`TargetMode::PLAYER`]), then the
+/// focus cleared. \[D: no return value.\]
+#[doc(alias = "func_80112398")]
+pub fn reset_target<W: CameraState + PlayerWorld>(world: &mut W, camera: CameraRef) {
+    dynamic_of_mut(world, camera).target.mode = TargetMode::RESET;
+    set_target_mode(world, camera, TargetMode::PLAYER);
+    vec3::clear(&mut dynamic_of_mut(world, camera).target.focus);
+}
+
 // =================================================================== roll (component 19, 0x10 bytes)
 
 /// T3 \[fixed\]. Component 19, the roll.
@@ -481,6 +506,140 @@ impl Yaw {
     #[doc(alias = "func_80112E84")]
     pub fn request_kind(&self) -> i16 {
         self.request
+    }
+}
+
+/// The yaw's limit kind while a request runs.
+const YAW_LIMIT_WHILE_TURNING: YawLimit = YawLimit(5);
+
+/// The request kind that approaches by the motion profile; any other kind
+/// approaches by acceleration ([`approach_angle`]).
+const YAW_REQUEST_BY_PROFILE: i16 = 1;
+
+/// The acceleration, the speed limit and the slow range of the angle approach of
+/// a yaw or pitch request, in degrees.
+const REQUEST_APPROACH: (f32, f32, f32) = (800.0, 160.0, 100.0);
+
+/// How near (degrees) the direction to the target sphere must be to the
+/// request's target for the request to end.
+const REQUEST_ARRIVED_WITHIN: f32 = 1.0;
+
+/// A request's duration is this many times the angle over the rate.
+const REQUEST_DURATION_FACTOR: f32 = 1.2;
+
+/// F10 \[fixed\]. A frame of the yaw: with a request running (its kind is not 0)
+/// the elapsed time grows by the frame's time, and the direction from the target
+/// sphere's centre to the camera gives the yaw the camera has (the request's
+/// target once its time is out); the yaw approaches the request's target (kind 1
+/// by the motion profile, any other kind by acceleration at 800, 160 and 100),
+/// the sway's override is cleared to 0, and the request ends when the direction's
+/// yaw is within 1 degree of the target (kind and priority 0). The limit is stored
+/// for the frame: the kind 5 with the yaw before the approach and the target
+/// while a request ran, else kind 0 with both angles 0.
+///
+/// # Panics
+///
+/// As [`normalize_degrees_signed`], [`atan2_degrees`] and
+/// [`normalize_degrees`].
+#[doc(alias = "func_80112A84")]
+pub fn update_yaw<W: CameraState + PlayerWorld + EngineWorld>(world: &mut W, camera: CameraRef) {
+    let (limit, limit_from, limit_to);
+    if dynamic_of(world, camera).yaw.request != 0 {
+        let delta = world.frame_time().delta();
+        dynamic_of_mut(world, camera).yaw.elapsed += delta;
+        let player = dynamic_of(world, camera).player();
+        let (_, centre) = player_target_sphere(world, player);
+        let position = dynamic_of(world, camera).position();
+        let mut direction = Vec3::default();
+        vec3::subtract(&mut direction, &position, &centre);
+        let mut angles = Vec3::default();
+        pitch_and_yaw_of_vector(&direction, &mut angles);
+        let yaw = &mut dynamic_of_mut(world, camera).yaw;
+        if yaw.elapsed > yaw.duration {
+            angles.y = yaw.target_yaw;
+        }
+        let arrived = abs_f32(yaw.target_yaw - angles.y) < REQUEST_ARRIVED_WITHIN;
+        limit = YAW_LIMIT_WHILE_TURNING;
+        limit_from = yaw.yaw;
+        limit_to = yaw.target_yaw;
+        if yaw.request == YAW_REQUEST_BY_PROFILE {
+            approach_yaw_by_profile(yaw.target_yaw, &mut yaw.yaw, &mut yaw.speed, delta);
+        } else {
+            approach_angle(
+                yaw.target_yaw,
+                &mut yaw.yaw,
+                &mut yaw.speed,
+                REQUEST_APPROACH.0,
+                REQUEST_APPROACH.1,
+                REQUEST_APPROACH.2,
+                delta,
+            );
+        }
+        let dynamic = dynamic_of_mut(world, camera);
+        dynamic.sway.set_override(0.0);
+        if arrived {
+            dynamic.yaw.request = 0;
+            dynamic.yaw.priority = 0;
+        }
+    } else {
+        limit = YawLimit(0);
+        limit_from = 0.0;
+        limit_to = 0.0;
+    }
+    dynamic_of_mut(world, camera)
+        .yaw
+        .set_limit(limit, limit_from, limit_to);
+}
+
+/// F11 \[fixed\]. Starts a yaw request: the yaw becomes the yaw of the direction
+/// from the target sphere's centre to the camera (0 when that direction has no
+/// horizontal part) and the speed 0.
+///
+/// # Panics
+///
+/// As [`yaw_of_xz_vector`].
+#[doc(alias = "func_80112D2C")]
+pub fn start_yaw<W: CameraState + PlayerWorld>(world: &mut W, camera: CameraRef) {
+    let player = dynamic_of(world, camera).player();
+    let position = dynamic_of(world, camera).position();
+    let (_, centre) = player_target_sphere(world, player);
+    let mut direction = Vec3::default();
+    vec3::subtract(&mut direction, &position, &centre);
+    let yaw = &mut dynamic_of_mut(world, camera).yaw;
+    yaw.yaw = yaw_of_xz_vector(&direction).unwrap_or(0.0);
+    yaw.speed = 0.0;
+}
+
+/// F12 \[fixed\]. A yaw request of `kind` and `priority`: ignored when the running
+/// request has a higher priority; else the start ([`start_yaw`]) when the kind
+/// changes, the target, the time 0, the duration (the angle from the yaw to the
+/// target, times 1.2, over the `rate`), the kind and the priority. \[O5: kinds and
+/// priorities are literals of the callers.\]
+///
+/// # Panics
+///
+/// As [`signed_angle_difference`] and [`start_yaw`].
+#[doc(alias = "func_80112D90")]
+pub fn request_yaw<W: CameraState + PlayerWorld>(
+    world: &mut W,
+    camera: CameraRef,
+    target_yaw: f32,
+    rate: f32,
+    kind: i16,
+    priority: i16,
+) {
+    if priority >= dynamic_of(world, camera).yaw.priority {
+        if kind != dynamic_of(world, camera).yaw.request {
+            start_yaw(world, camera);
+        }
+        let yaw = &mut dynamic_of_mut(world, camera).yaw;
+        yaw.target_yaw = target_yaw;
+        yaw.elapsed = 0.0;
+        yaw.duration = abs_f32(signed_angle_difference(yaw.target_yaw, yaw.yaw))
+            * REQUEST_DURATION_FACTOR
+            / rate;
+        yaw.request = kind;
+        yaw.priority = priority;
     }
 }
 
@@ -721,6 +880,118 @@ impl Pitch {
         };
         self.set_band(normalize_degrees(low), normalize_degrees(high));
     }
+}
+
+/// The band of the pitch that reads its own stored limits.
+const PITCH_BAND_STORED: PitchBand = PitchBand(1);
+
+/// The band of the pitch that allows -80 to 80 degrees.
+const PITCH_BAND_WIDE: PitchBand = PitchBand(2);
+
+/// The limits of the wide band, in degrees.
+const PITCH_WIDE_LIMITS: (f32, f32) = (-80.0, 80.0);
+
+/// F21 \[fixed\]. A frame of the pitch: the limits are unset, then set by the
+/// band (1 the stored band's ends, 2 the wide band of -80 to 80); with a request
+/// running the elapsed time grows by the frame's time, the direction from the
+/// target sphere's centre to the camera gives the pitch the camera has (the
+/// request's target once its time is out), the limits are the current pitch and
+/// the target, the pitch approaches the target ([`approach_angle`] at 800, 160 and
+/// 100), the sway's override is cleared to 0, and the request ends when the
+/// direction's pitch is within 1 degree of the target.
+///
+/// # Panics
+///
+/// As [`approach_angle`] and [`atan2_degrees`].
+#[doc(alias = "func_80115A9C")]
+pub fn update_pitch<W: CameraState + PlayerWorld + EngineWorld>(world: &mut W, camera: CameraRef) {
+    let pitch = &mut dynamic_of_mut(world, camera).pitch;
+    pitch.has_min = false;
+    pitch.has_max = false;
+    match pitch.band {
+        PITCH_BAND_STORED => pitch.set_limits(pitch.low, pitch.high),
+        PITCH_BAND_WIDE => pitch.set_limits(PITCH_WIDE_LIMITS.0, PITCH_WIDE_LIMITS.1),
+        _ => {}
+    }
+    if !pitch.turning {
+        return;
+    }
+    let delta = world.frame_time().delta();
+    dynamic_of_mut(world, camera).pitch.elapsed += delta;
+    let player = dynamic_of(world, camera).player();
+    let (_, centre) = player_target_sphere(world, player);
+    let position = dynamic_of(world, camera).position();
+    let mut direction = Vec3::default();
+    vec3::subtract(&mut direction, &position, &centre);
+    let mut angles = Vec3::default();
+    pitch_and_yaw_of_vector(&direction, &mut angles);
+    let dynamic = dynamic_of_mut(world, camera);
+    let pitch = &mut dynamic.pitch;
+    if pitch.duration < pitch.elapsed {
+        angles.x = pitch.target;
+    }
+    let reached = abs_f32(pitch.target - angles.x) < REQUEST_ARRIVED_WITHIN;
+    pitch.set_limits(pitch.current, pitch.target);
+    approach_angle(
+        pitch.target,
+        &mut pitch.current,
+        &mut pitch.velocity,
+        REQUEST_APPROACH.0,
+        REQUEST_APPROACH.1,
+        REQUEST_APPROACH.2,
+        delta,
+    );
+    dynamic.sway.set_override(0.0);
+    if reached {
+        dynamic.pitch.turning = false;
+    }
+}
+
+/// F22 \[fixed\]. Starts a pitch request: the current pitch becomes the pitch of
+/// the direction from the target sphere's centre to the camera (0 when that
+/// direction has no horizontal length) and the velocity 0. \[D: no return
+/// value.\]
+///
+/// # Panics
+///
+/// As [`pitch_of_vector`].
+#[doc(alias = "func_80115D88")]
+pub fn start_pitch<W: CameraState + PlayerWorld>(world: &mut W, camera: CameraRef) {
+    let position = dynamic_of(world, camera).position();
+    let player = dynamic_of(world, camera).player();
+    let (_, centre) = player_target_sphere(world, player);
+    let mut direction = Vec3::default();
+    vec3::subtract(&mut direction, &position, &centre);
+    let pitch = &mut dynamic_of_mut(world, camera).pitch;
+    pitch.current = pitch_of_vector(&direction).unwrap_or(0.0);
+    pitch.velocity = 0.0;
+}
+
+/// F23 \[fixed\]. A pitch request towards `target` at `speed`: the start
+/// ([`start_pitch`]) unless one runs, the target, the time 0, the duration (the
+/// angle from the current pitch to the target, times 1.2, over the speed), the
+/// request on.
+///
+/// # Panics
+///
+/// As [`signed_angle_difference`] and [`start_pitch`].
+#[doc(alias = "func_80115DEC")]
+pub fn request_pitch<W: CameraState + PlayerWorld>(
+    world: &mut W,
+    camera: CameraRef,
+    target: f32,
+    speed: f32,
+) {
+    if !dynamic_of(world, camera).pitch.turning {
+        start_pitch(world, camera);
+    }
+    let pitch = &mut dynamic_of_mut(world, camera).pitch;
+    pitch.target = target;
+    pitch.elapsed = 0.0;
+    pitch.duration = abs_f32(signed_angle_difference(pitch.target, pitch.current))
+        * REQUEST_DURATION_FACTOR
+        / speed;
+    pitch.turning = true;
 }
 
 // =================================================================== sway (component 1, 0x5C bytes)

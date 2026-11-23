@@ -21,6 +21,11 @@
 //! ([`lower_to_players`], `func_8011447C`). The rest of that plan's functions
 //! are ported by the rest of that plan.
 //!
+//! Step K1b-b (unit `k1b_camera_b`) ported [`near_from_surroundings`]
+//! (`func_80114774`) and [`update_planes`] (`func_8011490C`). The plan's C6 takes the
+//! clip planes out of the camera for the call; the port works on a copy (the planes
+//! are `Copy`) and stores it back, which is the same where the call does not fail.
+//!
 //! Equivalence decisions:
 //! - The original's block comes from the heap and `func_80114BD4` does not
 //!   write the near and far planes or the stored triangle; they are written
@@ -29,14 +34,20 @@
 //!   returns what they write (O6).
 
 use crate::actors::framework::markers::bounds;
-use crate::actors::framework::world::{ActorWorld, ModelWorld, PlayerWorld};
+use crate::actors::framework::world::{ActorWorld, ModelWorld, PlayerWorld, ScreenEffectWorld};
 use crate::actors::player::PlayerSlot;
 use crate::subsystems::camera::components::player_target_sphere;
+use crate::subsystems::camera::controller::view_of;
 use crate::subsystems::camera::dynamic::dynamic_of;
-use crate::subsystems::camera::{CameraState, ViewWorld};
+use crate::subsystems::camera::{CameraRef, CameraState, ViewWorld};
 use crate::subsystems::collision::CollisionWorld;
+use crate::world::scene::SceneWorld;
 use crate::world::spatial::{GridWorld, SurfaceFlags};
-use bt_core::math::vec3::{self, Vec3};
+use bt_core::math::float::truncate_to_i32;
+use bt_core::math::scalar::{max_f32, min_f32};
+use bt_core::math::spatial::farthest_corner_distance;
+use bt_core::math::vec3::{self, IntVec3, Vec3};
+use bt_render::effects::transition_objects::main_transition_distance;
 use bt_render::gfx::split_screen::ViewHandle;
 
 // =================================================================== clip planes (1EED8E0)
@@ -417,6 +428,198 @@ pub fn lower_to_players<W: CameraState + ViewWorld + PlayerWorld>(
         index += 1;
     }
     found
+}
+
+/// The longest probe ray's floor and the near plane's cap for the wall probe.
+const WALL_RAY_FLOOR: f32 = 350.0;
+
+/// The surfaces the wall probe of a frame skips: bits 23, 17 and 5.
+const WALL_PROBE_SKIP: SurfaceFlags =
+    SurfaceFlags(SurfaceFlags::CAMERA_SKIPPED.0 | SurfaceFlags::WATER.0);
+
+/// How much of a wall probe's distance the near plane keeps, and how much is
+/// taken off it.
+const WALL_NEAR_SHARE: f32 = 0.8;
+const WALL_NEAR_MARGIN: f32 = 15.0;
+
+/// How much of the main transition's distance the near plane keeps.
+const TRANSITION_NEAR_SHARE: f32 = 0.8;
+
+/// The near plane above which the marker actors are asked.
+const MARKERS_ASKED_ABOVE: f32 = 25.0;
+
+/// The smallest near plane beside a wall and elsewhere.
+const NEAR_MINIMUM_BESIDE_WALL: f32 = 25.0;
+const NEAR_MINIMUM: f32 = 10.0;
+
+/// F42 \[fixed\]. The near plane from the surroundings of the view: the nearest
+/// wall of a probe of a frame (a ray of the near plane or 350, whichever is
+/// longer, [`probe`] with the wall mask: 0.8 times its distance less 15), the
+/// other players' spheres ([`lower_to_players`]; a negative distance is 0), the
+/// marker actors' ([`lower_to_markers`], asked only above a near plane of 25) and
+/// the main transition (0.8 times its distance), each taking the smaller of it and
+/// the plane so far; at least 25 beside a wall (the clip planes' flag), else at
+/// least 10. \[The original's second argument, the camera, is not read.\]
+///
+/// # Panics
+///
+/// As [`probe`], [`lower_to_players`] and [`lower_to_markers`].
+#[doc(alias = "func_80114774")]
+pub fn near_from_surroundings<W>(
+    world: &mut W,
+    clip: &mut ClipPlanes,
+    view: ViewHandle,
+    position: &Vec3,
+) -> f32
+where
+    W: CameraState
+        + ViewWorld
+        + CollisionWorld
+        + PlayerWorld
+        + GridWorld
+        + ActorWorld
+        + ModelWorld
+        + ScreenEffectWorld,
+{
+    let ray = max_f32(WALL_RAY_FLOOR, clip.near);
+    let nearest = probe(world, clip, view, ray, true, WALL_PROBE_SKIP);
+    let mut near = clip.near;
+    if let Some(index) = nearest {
+        let wall = clip.probes[index].distance * WALL_NEAR_SHARE - WALL_NEAR_MARGIN;
+        near = min_f32(near, wall);
+    }
+    let mut distance = near;
+    if lower_to_players(world, view, &mut distance) {
+        if distance < 0.0 {
+            distance = 0.0;
+        }
+        near = min_f32(near, distance);
+    }
+    distance = near;
+    if near > MARKERS_ASKED_ABOVE && lower_to_markers(world, view, position, &mut distance) {
+        near = min_f32(near, distance);
+    }
+    if world.main_transition_active() {
+        near = min_f32(near, main_transition_distance() * TRANSITION_NEAR_SHARE);
+    }
+    let minimum = if clip.near_wall {
+        NEAR_MINIMUM_BESIDE_WALL
+    } else {
+        NEAR_MINIMUM
+    };
+    if near < minimum {
+        near = minimum;
+    }
+    near
+}
+
+/// What is added to the farthest corner's distance for the far plane, and the
+/// far plane's range.
+const FAR_MARGIN: f32 = 100.0;
+const FAR_RANGE: (f32, f32) = (1000.0, 32000.0);
+
+/// The near plane's share of the far plane (1/128), and its smallest value
+/// before the surroundings are asked.
+const NEAR_OF_FAR: f32 = 0.0078125;
+const NEAR_FLOOR: f32 = 10.0;
+
+/// One axis of the mirrored bounds: the box grows to the reflected corners
+/// (the original compares the integer bounds as floats and stores the reflected
+/// float converted back).
+fn grow_bounds(low: &mut i32, high: &mut i32, corner_low: f32, corner_high: f32) {
+    if corner_low < *low as f32 {
+        *low = truncate_to_i32(corner_low);
+    }
+    if (*high as f32) < corner_high {
+        *high = truncate_to_i32(corner_high);
+    }
+    if (*high as f32) < corner_low {
+        *high = truncate_to_i32(corner_low);
+    }
+    if corner_high < *low as f32 {
+        *low = truncate_to_i32(corner_high);
+    }
+}
+
+/// F43 \[fixed\]. The clip planes of a camera for a frame. The far plane is the
+/// distance to the farthest corner of the play bounds seen from the view
+/// ([`farthest_corner_distance`]) plus 100, held to 1000 to 32000; with a mirror
+/// on, the bounds first grow to the mirrored corners. The near plane is 1/128 of
+/// it, or the override when that is above 0, else at least 10 and the smaller of
+/// it and [`near_from_surroundings`]. Both are divided by the zoom of the
+/// player's pane when that is not 1, a one-frame override is cleared after use,
+/// and the stored triangle is forgotten (`has_triangle`). \[C6: the planes are
+/// worked on as a copy and stored back at the end; the world calls in between do
+/// not read them.\]
+///
+/// # Panics
+///
+/// "camera without a controller" when the slot holds no camera, and as
+/// [`near_from_surroundings`] and [`farthest_corner_distance`].
+#[doc(alias = "func_8011490C")]
+pub fn update_planes<W>(world: &mut W, camera: CameraRef)
+where
+    W: CameraState
+        + ViewWorld
+        + SceneWorld
+        + CollisionWorld
+        + PlayerWorld
+        + GridWorld
+        + ActorWorld
+        + ModelWorld
+        + ScreenEffectWorld,
+{
+    let view = view_of(world, camera);
+    let controller = world.cameras().views.slots[usize::from(camera.0)]
+        .camera
+        .as_ref()
+        .expect("camera without a controller");
+    let (mut clip, player) = (controller.clip, controller.player);
+    let (mut low, mut high) = world.play_bounds();
+    let (position, direction) = world.view_position_and_forward(view);
+    if world.mirror_is_reflecting() {
+        let mut corner_low = Vec3::default();
+        let mut corner_high = Vec3::default();
+        vec3::int_to_float(&mut corner_low, &low);
+        vec3::int_to_float(&mut corner_high, &high);
+        corner_low = world.mirror_reflect(&corner_low);
+        corner_high = world.mirror_reflect(&corner_high);
+        grow_bounds(&mut low.x, &mut high.x, corner_low.x, corner_high.x);
+        grow_bounds(&mut low.y, &mut high.y, corner_low.y, corner_high.y);
+        grow_bounds(&mut low.z, &mut high.z, corner_low.z, corner_high.z);
+    }
+    let low: IntVec3 = low;
+    clip.far = farthest_corner_distance(&low, &high, &position, &direction) as f32 + FAR_MARGIN;
+    if clip.far < FAR_RANGE.0 {
+        clip.far = FAR_RANGE.0;
+    } else if FAR_RANGE.1 < clip.far {
+        clip.far = FAR_RANGE.1;
+    }
+    clip.near = clip.far * NEAR_OF_FAR;
+    if clip.near_override > 0.0 {
+        clip.near = clip.near_override;
+    } else if clip.near < NEAR_FLOOR {
+        clip.near = NEAR_FLOOR;
+    } else {
+        let surroundings = near_from_surroundings(world, &mut clip, view, &position);
+        clip.near = min_f32(clip.near, surroundings);
+    }
+    let pane = world.cameras().views.pane(player.0 as usize);
+    let scale = 1.0 / world.pane_zoom(pane);
+    if scale != 1.0 {
+        clip.near *= scale;
+        clip.far *= scale;
+    }
+    if clip.near_override > 0.0 && clip.override_once {
+        clip.override_once = false;
+        clip.near_override = 0.0;
+    }
+    clip.has_triangle = false;
+    world.cameras_mut().views.slots[usize::from(camera.0)]
+        .camera
+        .as_mut()
+        .expect("camera without a controller")
+        .clip = clip;
 }
 
 #[cfg(test)]

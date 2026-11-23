@@ -120,3 +120,33 @@ The roster's slot test of the original is `func_800F6BE4`; the K1a world answere
 - **Glitch candidates and narrowed domains:** "the player has no camera" (`lower_to_players`).
 - **Deferred entries closed:** none.
 - **Oracle runs until green:** 3 (the first: `func_80110014` missing from `allow`; the second: the B-10 switches; then green). The mutation check of the unit (one job over the six files, then survivors only) is in the final answer (this report is part of the hashed tree and is written before the last submit); the gate runs are there too.
+
+
+## Step K1b-b (unit `k1b_camera_b`, worker w3): ten functions (nine entries beside the alias)
+
+New specification `controller_camera.toml` (the adapter's `SPECS` has it), entries added to `controller_clip_planes.toml`.
+
+| Original | Rust | Cases | Notes |
+|---|---|---|---|
+| `func_8010F9C0` | `set_mode` | 309 | none; the fixed view's free and creation are logged by the adapter at their places (first and last event), the pod through `CameraWorld` |
+| `func_8010FB34` | `create_camera` | 300 | none; three heap blocks compared (controller, clip planes, the dynamic camera's) |
+| `func_8010FBD4` | `free_camera` | 300 | none; the four frees logged by the adapter after the stubs |
+| `func_8010FC38`, `func_8010FD08`, `func_8010FD88` | `update_camera`, `update_camera_now` (merged alias) | 300 each | none |
+| `func_8010FE34` | `start_camera` | 303 | none |
+| `func_80110164` | `update_clip_planes` | 300 | none |
+| `func_80114774` | `near_from_surroundings` | 300 | none |
+| `func_8011490C` | `update_planes` | 302 | none |
+
+### Reduced comparisons ([A]; the units are compared by their own entries)
+- `set_mode`, `free_camera`, `update_camera`: the dynamic camera is always present and in mode 0 or with its active byte 0 (the hooks and the frame belong to the dynamic camera's entries); a mode change into 2 with no dynamic camera (the creation) is `create_dynamic_camera`'s entry.
+- `create_camera`: the game flag is clear (the underwater state's creation is its own entry).
+- `start_camera`: the controller's mode is not the dynamic mode; the dynamic branches (request placement, turn, re-seats, rotation to the focus) call functions with entries of their own; their order inside `start_camera` is covered by unit review only.
+- `near_from_surroundings`, `update_planes`: the player roster is empty and the cube list has no cube (`lower_to_players`, `lower_to_markers` have their own entries).
+
+### Deviations from the plan
+| Plan id | Done instead | Why |
+|---|---|---|
+| F1 `set_mode` player of the control | the dynamic camera's own player | `func_80110B68` reads it from the dynamic camera |
+| F43 C6 (planes taken out) | a copy stored back | `ClipPlanes` is `Copy`; same unless the call panics |
+| bounds | `ProgressWorld`, `OcclusionWorld`, `GridWorld`+`ActorWorld`+`ModelWorld` where the callees need them | callees |
+`FixedView::default()` stands for L1's `FixedView::new`. Glitch candidates: none new. Oracle runs until green: 9.

@@ -1346,6 +1346,30 @@ macro_rules! unreached_player_rest {
                 $who
             ))
         }
+        #[allow(unused_variables)]
+        fn player_camera_blocks(
+            &mut self,
+            slot: crate::actors::player::PlayerSlot,
+        ) -> (
+            crate::subsystems::camera::region_tracker::RegionTracker,
+            crate::subsystems::camera::player_control::PlayerCameraControl,
+        ) {
+            unreachable!(concat!(
+                "PlayerWorld::player_camera_blocks is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn store_player_camera_control(
+            &mut self,
+            slot: crate::actors::player::PlayerSlot,
+            control: crate::subsystems::camera::player_control::PlayerCameraControl,
+        ) {
+            unreachable!(concat!(
+                "PlayerWorld::store_player_camera_control is not called by ",
+                $who
+            ))
+        }
     };
 }
 

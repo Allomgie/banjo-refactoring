@@ -211,3 +211,61 @@ inputs = [
 allow = ["func_800A4CA8", "func_800A4C88", "func_800A93E4", "func_80110014", "func_80110CC0", "func_80115564", "func_8011539C", "func_80115428", "func_80115D08", "func_801158B0", "func_80013AAC", "func_80013ABC", "func_80013B70", "func_800136D0", "sqrtf"]
 traps = "float_to_int"
 notes = "The distances come from the preset of the zoom times the scales, or from the torpedo's literals; the pitch range is the halfword at +0x34 converted to a float."
+
+# ---- step K1b-b (unit k1b_camera_b) ----
+#
+# Two functions of core2/1E7D460.c: a new zoom (func_800A3D78) and the zoom nearest
+# to a distance (func_800A4EFC).
+#
+# func_800A3D78 is K&R (player, zoom, reset): the zoom byte (+0x02) takes the new
+# zoom unless it is the same, and the zoom is applied (func_800A3BA8 runs for
+# real, as in its own entry above) with the third argument as the reset. The
+# callers pass the zooms 1 to 4 and the saved byte (0 to 4); the specification
+# draws 0 to 5 with 1 to 4 among the specials. func_800A4EFC passes a fourth
+# argument that func_800A3D78 does not read (the port has none).
+#
+# func_800A4EFC (player, distance): unless a zoom is requested (+0x04), the three
+# presets' first values (+0x08, +0x14, +0x20) are compared with the distance and
+# the nearest (the first of equal ones) becomes the zoom; the reset is the byte
+# func_80090E30 reads in the player's tracker (+0x2C, byte +0x1A). The original
+# tests the player for NULL first: the port's caller lends the blocks of a player
+# that has them, so the specification's player is an object.
+
+[[layout]]
+name = "Tracker"
+size = 0x1C
+fields = [
+  { offset = 0x1A, type = "u8", name = "found_last_frame", range = [0.0, 1.0] },
+]
+
+[[layout]]
+name = "TrackedPlayer"
+size = 0x188
+fields = [
+  { offset = 0x2C, type = "ptr", name = "tracker", points_to = "Tracker" },
+  { offset = 0x38, type = "ptr", name = "camera_control", points_to = "CameraControl" },
+  { offset = 0x184, type = "i32", name = "camera_slot", range = [0.0, 7.0], special = [0, 7] },
+]
+
+[[function]]
+original = "func_800A3D78"
+rust = "set_zoom"
+inputs = [
+  { name = "player", type = "Player*" },
+  { name = "zoom", type = "i32", range = [0.0, 5.0], special = [1, 2, 3, 4, 0, 5] },
+  { name = "reset", type = "i32", range = [0.0, 1.0], special = [0, 1, 2, -1, 256] },
+]
+allow = ["func_800A3BA8", "func_800A4CA8", "func_800A4C88", "func_800A93E4", "func_80110014", "func_80110CC0", "func_80115564", "func_8011539C", "func_80115428", "func_80115D08", "func_801158B0", "func_80013AAC", "func_80013ABC", "func_80013B70", "func_800136D0", "sqrtf"]
+traps = "float_to_int"
+notes = "The new zoom is stored unless it is the current one and then applied; the control block's zoom is drawn 0 to 5 and the new zoom 0 to 5 with the zooms 1 to 4 among the specials, so that the same zoom happens."
+
+[[function]]
+original = "func_800A4EFC"
+rust = "set_zoom_from_distance"
+inputs = [
+  { name = "player", type = "TrackedPlayer*" },
+  { name = "distance", type = "f32", range = [-100.0, 3500.0], special = [0.0, 1.0, 50.0, 100.0, 250.0, 300.0, 500.0, 1000.0] },
+]
+allow = ["func_800A3D78", "func_800A3BA8", "func_800A4CA8", "func_800A4C88", "func_800A93E4", "func_80110014", "func_80110CC0", "func_80115564", "func_8011539C", "func_80115428", "func_80115D08", "func_801158B0", "func_80090E30", "func_80013AAC", "func_80013ABC", "func_80013B70", "func_800136D0", "mlAbsF", "sqrtf"]
+traps = "float_to_int"
+notes = "Without a requested zoom: the nearest of the three presets' first values to the distance becomes the zoom (the first of equal ones), reset by the tracker's last-frame byte."

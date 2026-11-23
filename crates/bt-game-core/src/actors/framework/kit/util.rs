@@ -840,6 +840,8 @@ mod tests {
             fn player_facing_of(&mut self, slot: PlayerSlot) -> Vec3;
             fn is_drawn(&mut self, slot: PlayerSlot) -> bool;
             fn model_shown_in_own_view(&mut self, slot: PlayerSlot) -> i32;
+            fn player_camera_blocks(&mut self, slot: PlayerSlot) -> (crate::subsystems::camera::region_tracker::RegionTracker, crate::subsystems::camera::player_control::PlayerCameraControl);
+            fn store_player_camera_control(&mut self, slot: PlayerSlot, control: crate::subsystems::camera::player_control::PlayerCameraControl);
         }
     }
 

@@ -275,59 +275,140 @@ name = "ModeTable"
 size = 0x1B0
 fields = [
   { offset = 0x0, type = "callback", name = "enter0", callee = "mode0.enter", nullable = true },
+  { offset = 0x4, type = "callback", name = "update0", callee = "mode0.update", nullable = true },
   { offset = 0x8, type = "callback", name = "exit0", callee = "mode0.exit", nullable = true },
+  { offset = 0xC, type = "i16", name = "turnable0", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0xE, type = "i16", name = "reset0", range = [0.0, 2.0], special = [0, 1, 2] },
   { offset = 0x10, type = "callback", name = "enter1", callee = "mode1.enter", nullable = true },
+  { offset = 0x14, type = "callback", name = "update1", callee = "mode1.update", nullable = true },
   { offset = 0x18, type = "callback", name = "exit1", callee = "mode1.exit", nullable = true },
+  { offset = 0x1C, type = "i16", name = "turnable1", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x1E, type = "i16", name = "reset1", range = [0.0, 2.0], special = [0, 1, 2] },
   { offset = 0x20, type = "callback", name = "enter2", callee = "mode2.enter", nullable = true },
+  { offset = 0x24, type = "callback", name = "update2", callee = "mode2.update", nullable = true },
   { offset = 0x28, type = "callback", name = "exit2", callee = "mode2.exit", nullable = true },
+  { offset = 0x2C, type = "i16", name = "turnable2", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x2E, type = "i16", name = "reset2", range = [0.0, 2.0], special = [0, 1, 2] },
   { offset = 0x30, type = "callback", name = "enter3", callee = "mode3.enter", nullable = true },
+  { offset = 0x34, type = "callback", name = "update3", callee = "mode3.update", nullable = true },
   { offset = 0x38, type = "callback", name = "exit3", callee = "mode3.exit", nullable = true },
+  { offset = 0x3C, type = "i16", name = "turnable3", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x3E, type = "i16", name = "reset3", range = [0.0, 2.0], special = [0, 1, 2] },
   { offset = 0x40, type = "callback", name = "enter4", callee = "mode4.enter", nullable = true },
+  { offset = 0x44, type = "callback", name = "update4", callee = "mode4.update", nullable = true },
   { offset = 0x48, type = "callback", name = "exit4", callee = "mode4.exit", nullable = true },
+  { offset = 0x4C, type = "i16", name = "turnable4", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x4E, type = "i16", name = "reset4", range = [0.0, 2.0], special = [0, 1, 2] },
   { offset = 0x50, type = "callback", name = "enter5", callee = "mode5.enter", nullable = true },
+  { offset = 0x54, type = "callback", name = "update5", callee = "mode5.update", nullable = true },
   { offset = 0x58, type = "callback", name = "exit5", callee = "mode5.exit", nullable = true },
+  { offset = 0x5C, type = "i16", name = "turnable5", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x5E, type = "i16", name = "reset5", range = [0.0, 2.0], special = [0, 1, 2] },
   { offset = 0x60, type = "callback", name = "enter6", callee = "mode6.enter", nullable = true },
+  { offset = 0x64, type = "callback", name = "update6", callee = "mode6.update", nullable = true },
   { offset = 0x68, type = "callback", name = "exit6", callee = "mode6.exit", nullable = true },
+  { offset = 0x6C, type = "i16", name = "turnable6", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x6E, type = "i16", name = "reset6", range = [0.0, 2.0], special = [0, 1, 2] },
   { offset = 0x70, type = "callback", name = "enter7", callee = "mode7.enter", nullable = true },
+  { offset = 0x74, type = "callback", name = "update7", callee = "mode7.update", nullable = true },
   { offset = 0x78, type = "callback", name = "exit7", callee = "mode7.exit", nullable = true },
+  { offset = 0x7C, type = "i16", name = "turnable7", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x7E, type = "i16", name = "reset7", range = [0.0, 2.0], special = [0, 1, 2] },
   { offset = 0x80, type = "callback", name = "enter8", callee = "mode8.enter", nullable = true },
+  { offset = 0x84, type = "callback", name = "update8", callee = "mode8.update", nullable = true },
   { offset = 0x88, type = "callback", name = "exit8", callee = "mode8.exit", nullable = true },
+  { offset = 0x8C, type = "i16", name = "turnable8", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x8E, type = "i16", name = "reset8", range = [0.0, 2.0], special = [0, 1, 2] },
   { offset = 0x90, type = "callback", name = "enter9", callee = "mode9.enter", nullable = true },
+  { offset = 0x94, type = "callback", name = "update9", callee = "mode9.update", nullable = true },
   { offset = 0x98, type = "callback", name = "exit9", callee = "mode9.exit", nullable = true },
+  { offset = 0x9C, type = "i16", name = "turnable9", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x9E, type = "i16", name = "reset9", range = [0.0, 2.0], special = [0, 1, 2] },
   { offset = 0xA0, type = "callback", name = "enter10", callee = "mode10.enter", nullable = true },
+  { offset = 0xA4, type = "callback", name = "update10", callee = "mode10.update", nullable = true },
   { offset = 0xA8, type = "callback", name = "exit10", callee = "mode10.exit", nullable = true },
+  { offset = 0xAC, type = "i16", name = "turnable10", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0xAE, type = "i16", name = "reset10", range = [0.0, 2.0], special = [0, 1, 2] },
   { offset = 0xB0, type = "callback", name = "enter11", callee = "mode11.enter", nullable = true },
+  { offset = 0xB4, type = "callback", name = "update11", callee = "mode11.update", nullable = true },
   { offset = 0xB8, type = "callback", name = "exit11", callee = "mode11.exit", nullable = true },
+  { offset = 0xBC, type = "i16", name = "turnable11", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0xBE, type = "i16", name = "reset11", range = [0.0, 2.0], special = [0, 1, 2] },
   { offset = 0xC0, type = "callback", name = "enter12", callee = "mode12.enter", nullable = true },
+  { offset = 0xC4, type = "callback", name = "update12", callee = "mode12.update", nullable = true },
   { offset = 0xC8, type = "callback", name = "exit12", callee = "mode12.exit", nullable = true },
+  { offset = 0xCC, type = "i16", name = "turnable12", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0xCE, type = "i16", name = "reset12", range = [0.0, 2.0], special = [0, 1, 2] },
   { offset = 0xD0, type = "callback", name = "enter13", callee = "mode13.enter", nullable = true },
+  { offset = 0xD4, type = "callback", name = "update13", callee = "mode13.update", nullable = true },
   { offset = 0xD8, type = "callback", name = "exit13", callee = "mode13.exit", nullable = true },
+  { offset = 0xDC, type = "i16", name = "turnable13", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0xDE, type = "i16", name = "reset13", range = [0.0, 2.0], special = [0, 1, 2] },
   { offset = 0xE0, type = "callback", name = "enter14", callee = "mode14.enter", nullable = true },
+  { offset = 0xE4, type = "callback", name = "update14", callee = "mode14.update", nullable = true },
   { offset = 0xE8, type = "callback", name = "exit14", callee = "mode14.exit", nullable = true },
+  { offset = 0xEC, type = "i16", name = "turnable14", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0xEE, type = "i16", name = "reset14", range = [0.0, 2.0], special = [0, 1, 2] },
   { offset = 0xF0, type = "callback", name = "enter15", callee = "mode15.enter", nullable = true },
+  { offset = 0xF4, type = "callback", name = "update15", callee = "mode15.update", nullable = true },
   { offset = 0xF8, type = "callback", name = "exit15", callee = "mode15.exit", nullable = true },
+  { offset = 0xFC, type = "i16", name = "turnable15", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0xFE, type = "i16", name = "reset15", range = [0.0, 2.0], special = [0, 1, 2] },
   { offset = 0x100, type = "callback", name = "enter16", callee = "mode16.enter", nullable = true },
+  { offset = 0x104, type = "callback", name = "update16", callee = "mode16.update", nullable = true },
   { offset = 0x108, type = "callback", name = "exit16", callee = "mode16.exit", nullable = true },
+  { offset = 0x10C, type = "i16", name = "turnable16", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x10E, type = "i16", name = "reset16", range = [0.0, 2.0], special = [0, 1, 2] },
   { offset = 0x110, type = "callback", name = "enter17", callee = "mode17.enter", nullable = true },
+  { offset = 0x114, type = "callback", name = "update17", callee = "mode17.update", nullable = true },
   { offset = 0x118, type = "callback", name = "exit17", callee = "mode17.exit", nullable = true },
+  { offset = 0x11C, type = "i16", name = "turnable17", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x11E, type = "i16", name = "reset17", range = [0.0, 2.0], special = [0, 1, 2] },
   { offset = 0x120, type = "callback", name = "enter18", callee = "mode18.enter", nullable = true },
+  { offset = 0x124, type = "callback", name = "update18", callee = "mode18.update", nullable = true },
   { offset = 0x128, type = "callback", name = "exit18", callee = "mode18.exit", nullable = true },
+  { offset = 0x12C, type = "i16", name = "turnable18", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x12E, type = "i16", name = "reset18", range = [0.0, 2.0], special = [0, 1, 2] },
   { offset = 0x130, type = "callback", name = "enter19", callee = "mode19.enter", nullable = true },
+  { offset = 0x134, type = "callback", name = "update19", callee = "mode19.update", nullable = true },
   { offset = 0x138, type = "callback", name = "exit19", callee = "mode19.exit", nullable = true },
+  { offset = 0x13C, type = "i16", name = "turnable19", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x13E, type = "i16", name = "reset19", range = [0.0, 2.0], special = [0, 1, 2] },
   { offset = 0x140, type = "callback", name = "enter20", callee = "mode20.enter", nullable = true },
+  { offset = 0x144, type = "callback", name = "update20", callee = "mode20.update", nullable = true },
   { offset = 0x148, type = "callback", name = "exit20", callee = "mode20.exit", nullable = true },
+  { offset = 0x14C, type = "i16", name = "turnable20", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x14E, type = "i16", name = "reset20", range = [0.0, 2.0], special = [0, 1, 2] },
   { offset = 0x150, type = "callback", name = "enter21", callee = "mode21.enter", nullable = true },
+  { offset = 0x154, type = "callback", name = "update21", callee = "mode21.update", nullable = true },
   { offset = 0x158, type = "callback", name = "exit21", callee = "mode21.exit", nullable = true },
+  { offset = 0x15C, type = "i16", name = "turnable21", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x15E, type = "i16", name = "reset21", range = [0.0, 2.0], special = [0, 1, 2] },
   { offset = 0x160, type = "callback", name = "enter22", callee = "mode22.enter", nullable = true },
+  { offset = 0x164, type = "callback", name = "update22", callee = "mode22.update", nullable = true },
   { offset = 0x168, type = "callback", name = "exit22", callee = "mode22.exit", nullable = true },
+  { offset = 0x16C, type = "i16", name = "turnable22", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x16E, type = "i16", name = "reset22", range = [0.0, 2.0], special = [0, 1, 2] },
   { offset = 0x170, type = "callback", name = "enter23", callee = "mode23.enter", nullable = true },
+  { offset = 0x174, type = "callback", name = "update23", callee = "mode23.update", nullable = true },
   { offset = 0x178, type = "callback", name = "exit23", callee = "mode23.exit", nullable = true },
+  { offset = 0x17C, type = "i16", name = "turnable23", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x17E, type = "i16", name = "reset23", range = [0.0, 2.0], special = [0, 1, 2] },
   { offset = 0x180, type = "callback", name = "enter24", callee = "mode24.enter", nullable = true },
+  { offset = 0x184, type = "callback", name = "update24", callee = "mode24.update", nullable = true },
   { offset = 0x188, type = "callback", name = "exit24", callee = "mode24.exit", nullable = true },
+  { offset = 0x18C, type = "i16", name = "turnable24", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x18E, type = "i16", name = "reset24", range = [0.0, 2.0], special = [0, 1, 2] },
   { offset = 0x190, type = "callback", name = "enter25", callee = "mode25.enter", nullable = true },
+  { offset = 0x194, type = "callback", name = "update25", callee = "mode25.update", nullable = true },
   { offset = 0x198, type = "callback", name = "exit25", callee = "mode25.exit", nullable = true },
+  { offset = 0x19C, type = "i16", name = "turnable25", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x19E, type = "i16", name = "reset25", range = [0.0, 2.0], special = [0, 1, 2] },
   { offset = 0x1A0, type = "callback", name = "enter26", callee = "mode26.enter", nullable = true },
+  { offset = 0x1A4, type = "callback", name = "update26", callee = "mode26.update", nullable = true },
   { offset = 0x1A8, type = "callback", name = "exit26", callee = "mode26.exit", nullable = true },
+  { offset = 0x1AC, type = "i16", name = "turnable26", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x1AE, type = "i16", name = "reset26", range = [0.0, 2.0], special = [0, 1, 2] },
 ]
 
 # ---- the header's accessors (core2/1EE9AB0.c) ----
@@ -1047,3 +1128,824 @@ stubs = [
   { callee = "_ncba1p_entrypoint_1", args = ["ptr"] },
 ]
 notes = "The collision's probes are released (the unregistration stub is asked for each registered handle), the components' bytes are copied, the four probes are registered again and the first-person leaf is set up with the camera."
+
+# ---- step K1b-b (unit k1b_camera_b): the C-button turns ----
+#
+# Five functions of core2/1EE9AB0.c: the yaw's and the pitch's requests of a turn
+# (func_80111154, func_80111198), the turn around the target (func_801111D0) and
+# the C-button turns with the table's gate (func_80110E00, func_80110EFC). The
+# mode table D_801247A0 now also has the update hook (+0x4) and the two halfwords
+# (+0xC: the C-button turn is allowed, +0xE: how it resets the pitch) of each row
+# in its layout; the functions read the halfwords of the row of the camera's mode
+# (a mode beyond the 27 rows reads beside the table: the port panics, V6, tested
+# apart). The turn's callees run for real (the yaw's and pitch's requests, the
+# C-button press, the wall test func_8011349C); the player's sphere, position,
+# pitch and heading and the wall query are stubs.
+#
+# The camera of these functions holds the yaw (+0x60), the pitch (+0x3C) and the
+# C-button turn (+0x08), the player (+0x68), the mode (+0x6C) and the position
+# (+0x74). The callers pass the angles +-45 and the actions 0, 1 and 2 (O5); the
+# specification draws any action in -1 to 4 and the angles around +-45.
+
+[[layout]]
+name = "CButtonTurn"
+size = 0x8
+fields = [
+  { offset = 0x0, type = "i16[2]", name = "held", range = [-100.0, 100.0], special = [0, 1, 32767, -32768, -1] },
+  { offset = 0x4, type = "i16[2]", name = "pressed", range = [-1.0, 2.0], special = [0, 1, 2, 256] },
+]
+
+[[layout]]
+name = "Yaw"
+size = 0x24
+fields = [
+  { offset = 0x00, type = "f32", name = "limit_from", range = [-720.0, 720.0] },
+  { offset = 0x04, type = "f32", name = "limit_to", range = [-720.0, 720.0] },
+  { offset = 0x08, type = "i32", name = "limit", range = [-1.0, 6.0], special = [0, 5, 3] },
+  { offset = 0x0C, type = "i16", name = "request", range = [0.0, 2.0], special = [0, 1, 2] },
+  { offset = 0x0E, type = "i16", name = "priority", range = [0.0, 3.0], special = [0, 1, 2, 3] },
+  { offset = 0x10, type = "f32", name = "target_yaw", range = [0.0, 360.0], special = [0.0, 90.0, 180.0] },
+  { offset = 0x14, type = "f32", name = "yaw", range = [0.0, 360.0], special = [0.0, 90.0, 180.0, 359.5] },
+  { offset = 0x18, type = "f32", name = "speed", range = [-300.0, 300.0], special = [0.0] },
+  { offset = 0x1C, type = "f32", name = "elapsed", range = [0.0, 10.0], special = [0.0] },
+  { offset = 0x20, type = "f32", name = "duration", range = [0.0, 10.0], special = [0.0, 0.01] },
+]
+
+[[layout]]
+name = "TurnCamera"
+size = 0x98
+fields = [
+  { offset = 0x3C, type = "ptr", name = "pitch", points_to = "Pitch" },
+  { offset = 0x60, type = "ptr", name = "yaw", points_to = "Yaw" },
+  { offset = 0x68, type = "i32", name = "player", range = [-1.0, 7.0], special = [0, 1, 7] },
+  { offset = 0x6C, type = "i32", name = "mode", range = [0.0, 26.0], special = [0, 5, 26] },
+  { offset = 0x74, type = "f32[3]", name = "position", range = [-2000.0, 2000.0], special = [0.0] },
+]
+
+[[layout]]
+name = "ButtonCamera"
+size = 0x98
+fields = [
+  { offset = 0x08, type = "ptr", name = "c_button", points_to = "CButtonTurn" },
+  { offset = 0x3C, type = "ptr", name = "pitch", points_to = "Pitch" },
+  { offset = 0x60, type = "ptr", name = "yaw", points_to = "Yaw" },
+  { offset = 0x68, type = "i32", name = "player", range = [-1.0, 7.0], special = [0, 1, 7] },
+  { offset = 0x6C, type = "i32", name = "mode", range = [0.0, 26.0], special = [0, 5, 26, 13, 2, 20] },
+  { offset = 0x74, type = "f32[3]", name = "position", range = [-2000.0, 2000.0], special = [0.0] },
+]
+
+[[function]]
+original = "func_80111154"
+b10 = "The angle differences and the duration's quotient take B-10 values among the request's fields and the stubs' vectors to flushed results (the console flushes a subnormal to zero before the float conversion of the angle's turns, the host keeps it and its conversion stops); unreachable through the callers: the yaw comes from the player's motion or a literal and positions are world coordinates (findings report, DEVIATIONS section 5)."
+rust = "dynamic::request_yaw"
+returns = "i32"
+inputs = [
+  { name = "dyn_cam", type = "TurnCamera*" },
+  { name = "yaw", type = "f32", range = [-720.0, 720.0], special = [0.0, 90.0, 180.0, 360.0, -45.0] },
+]
+allow = ["func_800136D0", "func_800F1EA4", "func_800F1DCC", "func_800EF04C", "func_800EE7F8", "func_800EFB24", "func_800EEF94", "func_80112D90", "func_80112D2C", "func_801127A8", "func_80112550", "func_80112168", "func_80110840", "func_801107F0", "func_80112E84", "func_80013728", "func_80013B70", "func_80013ABC", "func_80013AAC", "mlAbsF", "sqrtf"]
+traps = "float_to_int"
+stubs = [
+  { callee = "func_800F5BC4", args = ["i32", { out = "f32[3]", range = [-300.0, 300.0], special = [0.0] }], returns = "f32", value = "random" },
+  { callee = "func_800F5A00", args = ["i32", { out = "f32[3]", range = [-1500.0, 1500.0], special = [0.0] }] },
+]
+notes = "The yaw normalised, rate 75, kind 2 and priority 2 (func_80112D90 runs for real); returns 1."
+
+[[function]]
+original = "func_80111198"
+b10 = "The angle differences and the duration's quotient take B-10 values among the request's fields and the stubs' vectors to flushed results (the console flushes a subnormal to zero before the float conversion of the angle's turns, the host keeps it and its conversion stops); unreachable through the callers: the yaw comes from the player's motion or a literal and positions are world coordinates (findings report, DEVIATIONS section 5)."
+rust = "dynamic::request_pitch"
+returns = "i32"
+inputs = [
+  { name = "dyn_cam", type = "TurnCamera*" },
+  { name = "pitch", type = "f32", range = [-720.0, 720.0], special = [0.0, 90.0, 30.0, 360.0, -45.0] },
+]
+allow = ["func_80115DEC", "func_80115D88", "func_801158CC", "func_800F1884", "func_800136D0", "func_800F1EA4", "func_800F1DCC", "func_800EF04C", "func_800EE7F8", "func_800EFB24", "func_800EEF94", "func_80112D90", "func_80112D2C", "func_801127A8", "func_80112550", "func_80112168", "func_80110840", "func_801107F0", "func_80112E84", "func_80013728", "func_80013B70", "func_80013ABC", "func_80013AAC", "mlAbsF", "sqrtf"]
+traps = "float_to_int"
+stubs = [
+  { callee = "func_800F5BC4", args = ["i32", { out = "f32[3]", range = [-300.0, 300.0], special = [0.0] }], returns = "f32", value = "random" },
+  { callee = "func_800F5A00", args = ["i32", { out = "f32[3]", range = [-1500.0, 1500.0], special = [0.0] }] },
+]
+notes = "The pitch normalised, rate 75 (func_80115DEC runs for real); returns 1."
+
+[[function]]
+original = "func_801111D0"
+b10 = "The angle differences and the duration's quotient take B-10 values among the request's fields and the stubs' vectors to flushed results (the console flushes a subnormal to zero before the float conversion of the angle's turns, the host keeps it and its conversion stops); unreachable through the callers: the yaw comes from the player's motion or a literal and positions are world coordinates (findings report, DEVIATIONS section 5)."
+rust = "turn_by"
+returns = "i32"
+inputs = [
+  { name = "dyn_cam", type = "TurnCamera*" },
+  { name = "angle", type = "f32", range = [-60.0, 60.0], special = [-45.0, 45.0, 0.0] },
+]
+allow = ["func_8011349C", "func_800EF934", "func_800137AC", "func_800137C4", "func_800137F4", "func_80013788", "func_80013818", "func_800F10B4", "func_800F1EA4", "func_800136D0", "func_800F1EA4", "func_800F1DCC", "func_800EF04C", "func_800EE7F8", "func_800EFB24", "func_800EEF94", "func_80112D90", "func_80112D2C", "func_801127A8", "func_80112550", "func_80112168", "func_80110840", "func_801107F0", "func_80112E84", "func_80013728", "func_80013B70", "func_80013ABC", "func_80013AAC", "mlAbsF", "sqrtf"]
+traps = "float_to_int"
+stubs = [
+  { callee = "func_800F5BC4", args = ["i32", { out = "f32[3]", range = [-300.0, 300.0], special = [0.0] }], returns = "f32", value = "random" },
+  { callee = "func_800F5A00", args = ["i32", { out = "f32[3]", range = [-1500.0, 1500.0], special = [0.0] }] },
+  { callee = "func_800FAB50", args = ["f32[3]", { inout = "f32[3]", range = [-5000.0, 5000.0] }, { out = "f32[3]", range = [-1.0, 1.0] }, "u32", "f32"], returns = "u32", value = "random_bool" },
+]
+notes = "Unless the yaw's request is by the profile (kind 1) the wall test of the turned point (the offset rotated by a fifth of the angle, plus the centre) decides: blocked returns 0; else the yaw request (the yaw of the offset plus the angle, rate 45, kind 1, priority 2); returns 1."
+
+[[function]]
+original = "func_80110E00"
+b10 = "The angle differences and the duration's quotient take B-10 values among the request's fields and the stubs' vectors to flushed results (the console flushes a subnormal to zero before the float conversion of the angle's turns, the host keeps it and its conversion stops); unreachable through the callers: the yaw comes from the player's motion or a literal and positions are world coordinates (findings report, DEVIATIONS section 5)."
+rust = "c_button_turn"
+returns = "i32"
+inputs = [
+  { name = "dyn_cam", type = "ButtonCamera*" },
+  { name = "action", type = "i32", range = [-1.0, 4.0], special = [0, 1, 2, 3, -1] },
+]
+allow = ["func_80114D98", "func_80111154", "func_80111198", "func_801111D0", "func_801112B0", "func_80115E88", "func_80115DEC", "func_80115D88", "func_801158CC", "func_800F1884", "func_8011349C", "func_800EF934", "func_800137AC", "func_800137C4", "func_800137F4", "func_80013788", "func_80013818", "func_800F10B4", "func_800F1EA4", "func_800136D0", "func_800F1EA4", "func_800F1DCC", "func_800EF04C", "func_800EE7F8", "func_800EFB24", "func_800EEF94", "func_80112D90", "func_80112D2C", "func_801127A8", "func_80112550", "func_80112168", "func_80110840", "func_801107F0", "func_80112E84", "func_80013728", "func_80013B70", "func_80013ABC", "func_80013AAC", "mlAbsF", "sqrtf"]
+traps = "float_to_int"
+stubs = [
+  { callee = "func_800F5BC4", args = ["i32", { out = "f32[3]", range = [-300.0, 300.0], special = [0.0] }], returns = "f32", value = "random" },
+  { callee = "func_800F5A00", args = ["i32", { out = "f32[3]", range = [-1500.0, 1500.0], special = [0.0] }] },
+  { callee = "func_800F5AE0", args = ["i32"], returns = "f32", value = "random" },
+  { callee = "func_800F53D0", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "func_80092BC4", args = ["u32"], returns = "i32", value = "random_bool" },
+  { callee = "func_80092BD0", args = ["u32"], returns = "f32", value = "random" },
+  { callee = "func_800F5F24", args = ["i32"], returns = "f32", value = "random" },
+  { callee = "func_800FAB50", args = ["f32[3]", { inout = "f32[3]", range = [-5000.0, 5000.0] }, { out = "f32[3]", range = [-1.0, 1.0] }, "u32", "f32"], returns = "u32", value = "random_bool" },
+]
+notes = "The press of the C-button component first (the action passes through); action 2: the row's reset (1: the pitch of the player, 2: the pitch component's high end) then the yaw behind the player plus 180, returns 1; actions 0 and 1: the turn by -45 or 45; any other action 0."
+
+[[function]]
+original = "func_80110EFC"
+b10 = "The angle differences and the duration's quotient take B-10 values among the request's fields and the stubs' vectors to flushed results (the console flushes a subnormal to zero before the float conversion of the angle's turns, the host keeps it and its conversion stops); unreachable through the callers: the yaw comes from the player's motion or a literal and positions are world coordinates (findings report, DEVIATIONS section 5)."
+rust = "c_button_turn_if_allowed"
+returns = "i32"
+inputs = [
+  { name = "dyn_cam", type = "ButtonCamera*" },
+  { name = "action", type = "i32", range = [-1.0, 4.0], special = [0, 1, 2, 3, -1] },
+]
+allow = ["func_80110E00", "func_80114D98", "func_80111154", "func_80111198", "func_801111D0", "func_801112B0", "func_80115E88", "func_80115DEC", "func_80115D88", "func_801158CC", "func_800F1884", "func_8011349C", "func_800EF934", "func_800137AC", "func_800137C4", "func_800137F4", "func_80013788", "func_80013818", "func_800F10B4", "func_800F1EA4", "func_800136D0", "func_800F1EA4", "func_800F1DCC", "func_800EF04C", "func_800EE7F8", "func_800EFB24", "func_800EEF94", "func_80112D90", "func_80112D2C", "func_801127A8", "func_80112550", "func_80112168", "func_80110840", "func_801107F0", "func_80112E84", "func_80013728", "func_80013B70", "func_80013ABC", "func_80013AAC", "mlAbsF", "sqrtf"]
+traps = "float_to_int"
+stubs = [
+  { callee = "func_800F5BC4", args = ["i32", { out = "f32[3]", range = [-300.0, 300.0], special = [0.0] }], returns = "f32", value = "random" },
+  { callee = "func_800F5A00", args = ["i32", { out = "f32[3]", range = [-1500.0, 1500.0], special = [0.0] }] },
+  { callee = "func_800F5AE0", args = ["i32"], returns = "f32", value = "random" },
+  { callee = "func_800F53D0", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "func_80092BC4", args = ["u32"], returns = "i32", value = "random_bool" },
+  { callee = "func_80092BD0", args = ["u32"], returns = "f32", value = "random" },
+  { callee = "func_800F5F24", args = ["i32"], returns = "f32", value = "random" },
+  { callee = "func_800FAB50", args = ["f32[3]", { inout = "f32[3]", range = [-5000.0, 5000.0] }, { out = "f32[3]", range = [-1.0, 1.0] }, "u32", "f32"], returns = "u32", value = "random_bool" },
+]
+notes = "K&R: both arguments pass through to func_80110E00, which runs when the first halfword of the mode's table row is not 0; else 0."
+
+# ---- step K1b-b (unit k1b_camera_b): placing the camera ----
+#
+# Four functions of core2/1EE9AB0.c that re-seat or place the dynamic camera:
+# from its owner's view (func_801108A0), behind the player (func_80110970 with a
+# yaw, func_80110928 from the player's facing) and the report of the distance to
+# the player's zoom (func_80110F44). The re-seat takes the view's pose
+# (func_8010FFB0, K&R: func_800CA8B4 is the stub that writes the two locals),
+# resets the spring (the character's scale stubs, asked twice), leaves and enters
+# the mode again (the table's hooks, callbacks of the case's block: the camera's
+# mode as the hook sees it is logged), sets up the first-person leaf and resets
+# the target. The placement acts in the modes 2, 8, 17 and 19 only. The
+# player's facing is the stub func_800F5B38, which writes three words at the
+# local: the C's yaw is its second word (the plan's observation, g3/dynamic.md
+# section 12).
+#
+# report_distance asks the focus (func_80112524), the position, the player's
+# record (func_800F53D0: an object of the layout TrackedPlayer, the control
+# block's and the tracker's owner) and runs func_800A4EFC for real (the zoom
+# nearest to the flat distance; the views' block holds no camera, so the zoom
+# changes the control block only). In the mode 17 the string leaf runs
+# (_ncbastring_entrypoint_4).
+
+[[layout]]
+name = "Owner"
+size = 0x40
+fields = [
+  { offset = 0x0, type = "ptr", name = "view", points_to = "View" },
+]
+
+[[layout]]
+name = "View"
+size = 4
+fields = []
+
+[[layout]]
+name = "PlaceCamera"
+size = 0x98
+fields = [
+  { offset = 0x30, type = "ptr", name = "target", points_to = "Target" },
+  { offset = 0x34, type = "ptr", name = "spring", points_to = "Spring" },
+  { offset = 0x64, type = "ptr", name = "owner", points_to = "Owner" },
+  { offset = 0x68, type = "i32", name = "player", range = [-1.0, 7.0], special = [-1, 0, 7, 1, 2147483647, -2147483648] },
+  { offset = 0x6C, type = "i32", name = "mode", range = [0.0, 26.0], special = [0, 2, 8, 17, 19, 5, 26, 13, 20] },
+  { offset = 0x74, type = "f32[3]", name = "position", range = [-3000.0, 3000.0] },
+  { offset = 0x80, type = "f32[3]", name = "rotation", range = [-360.0, 360.0] },
+]
+
+[[function]]
+original = "func_801108A0"
+b10 = "The offsets, angles and sums take values just above the smallest normal float (the B-10 values among the stubs' vectors, the camera's fields and the spring's) to flushed results: the console flushes a subnormal to zero and the host keeps it; unreachable through the callers (world coordinates and degrees; findings report, DEVIATIONS section 5)."
+rust = "reset_from_camera"
+inputs = [
+  { name = "dyn_cam", type = "PlaceCamera*" },
+]
+allow = ["func_8010FFB0", "func_80110770", "func_80110790", "func_80111348", "func_801113B8", "func_80111590", "func_80111B8C", "func_801120CC", "func_801106A0", "func_801106A8", "func_80112398", "func_801124D0", "func_80110840", "func_800136D0", "func_800EE7F8", "func_800EFB24", "func_800EEF94", "func_800EFD24", "func_800EFA4C", "func_80013728", "func_80013B70", "func_80013ABC", "func_80013AAC", "func_800F1DCC", "mlAbsF", "sqrtf"]
+stubs = [
+  { callee = "mode0.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode0.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode1.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode1.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode2.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode2.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode3.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode3.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode4.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode4.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode5.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode5.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode6.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode6.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode7.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode7.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode8.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode8.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode9.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode9.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode10.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode10.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode11.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode11.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode12.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode12.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode13.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode13.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode14.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode14.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode15.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode15.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode16.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode16.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode17.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode17.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode18.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode18.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode19.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode19.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode20.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode20.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode21.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode21.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode22.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode22.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode23.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode23.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode24.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode24.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode25.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode25.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode26.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode26.exit", callback = true, args = ["ModeView*"] },
+  { callee = "func_800CA8B4", args = ["ptr", { out = "f32[3]", range = [-3000.0, 3000.0] }, { out = "f32[3]", range = [-360.0, 360.0] }] },
+  { callee = "func_800F53E4", args = ["i32"], returns = "u32", value = "random_bool", per_call = 2 },
+  { callee = "func_800A3048", args = ["u32"], returns = "f32", value = "random", per_call = 2 },
+  { callee = "_ncba1p_entrypoint_1", args = ["ptr"] },
+]
+notes = "The pose of the owner's view, the spring's reset, the mode left (0) and entered again, the first-person leaf's set-up, the target's reset."
+
+[[function]]
+original = "func_80110970"
+b10 = "The offsets, angles and sums take values just above the smallest normal float (the B-10 values among the stubs' vectors, the camera's fields and the spring's) to flushed results: the console flushes a subnormal to zero and the host keeps it; unreachable through the callers (world coordinates and degrees; findings report, DEVIATIONS section 5)."
+rust = "place_behind"
+inputs = [
+  { name = "dyn_cam", type = "PlaceCamera*" },
+  { name = "yaw", type = "f32", range = [0.0, 360.0], special = [0.0, 90.0, 180.0, 360.0] },
+]
+allow = ["func_801108A0", "func_8010FE14", "func_8010FF80", "func_8010FFB0", "func_80110770", "func_80110790", "func_80111348", "func_801113B8", "func_80111590", "func_80111B8C", "func_801120CC", "func_801106A0", "func_801106A8", "func_80112398", "func_801124D0", "func_80110840", "func_800136D0", "func_800EE7F8", "func_800EFB24", "func_800EEF94", "func_800EFD24", "func_800EFA4C", "func_80013728", "func_80013B70", "func_80013ABC", "func_80013AAC", "func_800F1DCC", "mlAbsF", "sqrtf"]
+stubs = [
+  { callee = "mode0.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode0.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode1.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode1.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode2.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode2.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode3.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode3.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode4.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode4.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode5.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode5.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode6.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode6.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode7.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode7.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode8.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode8.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode9.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode9.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode10.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode10.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode11.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode11.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode12.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode12.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode13.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode13.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode14.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode14.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode15.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode15.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode16.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode16.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode17.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode17.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode18.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode18.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode19.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode19.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode20.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode20.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode21.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode21.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode22.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode22.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode23.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode23.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode24.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode24.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode25.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode25.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode26.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode26.exit", callback = true, args = ["ModeView*"] },
+  { callee = "func_800F5A00", args = ["i32", { out = "f32[3]", range = [-1500.0, 1500.0], special = [0.0] }] },
+  { callee = "func_800CA628", args = ["ptr", "f32[3]", "f32[3]"] },
+  { callee = "func_800CA3A4", args = ["ptr", "f32"] },
+  { callee = "func_800CA8B4", args = ["ptr", { out = "f32[3]", range = [-3000.0, 3000.0] }, { out = "f32[3]", range = [-360.0, 360.0] }] },
+  { callee = "func_800F53E4", args = ["i32"], returns = "u32", value = "random_bool", per_call = 2 },
+  { callee = "func_800A3048", args = ["u32"], returns = "f32", value = "random", per_call = 2 },
+  { callee = "_ncba1p_entrypoint_1", args = ["ptr"] },
+]
+notes = "In the modes 2, 8, 17 and 19 only: the view put 100 above the player's position, turned to the yaw, advanced 300, and the camera re-seated from it."
+
+[[function]]
+original = "func_80110928"
+b10 = "The offsets, angles and sums take values just above the smallest normal float (the B-10 values among the stubs' vectors, the camera's fields and the spring's) to flushed results: the console flushes a subnormal to zero and the host keeps it; unreachable through the callers (world coordinates and degrees; findings report, DEVIATIONS section 5)."
+rust = "reset_from_player"
+inputs = [
+  { name = "dyn_cam", type = "PlaceCamera*" },
+]
+allow = ["func_80110970", "func_801108A0", "func_8010FE14", "func_8010FF80", "func_8010FFB0", "func_80110770", "func_80110790", "func_80111348", "func_801113B8", "func_80111590", "func_80111B8C", "func_801120CC", "func_801106A0", "func_801106A8", "func_80112398", "func_801124D0", "func_80110840", "func_800136D0", "func_800EE7F8", "func_800EFB24", "func_800EEF94", "func_800EFD24", "func_800EFA4C", "func_80013728", "func_80013B70", "func_80013ABC", "func_80013AAC", "func_800F1DCC", "mlAbsF", "sqrtf"]
+stubs = [
+  { callee = "mode0.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode0.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode1.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode1.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode2.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode2.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode3.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode3.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode4.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode4.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode5.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode5.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode6.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode6.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode7.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode7.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode8.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode8.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode9.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode9.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode10.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode10.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode11.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode11.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode12.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode12.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode13.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode13.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode14.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode14.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode15.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode15.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode16.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode16.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode17.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode17.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode18.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode18.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode19.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode19.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode20.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode20.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode21.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode21.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode22.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode22.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode23.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode23.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode24.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode24.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode25.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode25.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode26.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode26.exit", callback = true, args = ["ModeView*"] },
+  { callee = "func_800F5B38", args = ["i32", { out = "f32[3]", range = [-720.0, 720.0], special = [0.0, 180.0, -180.0] }] },
+  { callee = "func_800F5A00", args = ["i32", { out = "f32[3]", range = [-1500.0, 1500.0], special = [0.0] }] },
+  { callee = "func_800CA628", args = ["ptr", "f32[3]", "f32[3]"] },
+  { callee = "func_800CA3A4", args = ["ptr", "f32"] },
+  { callee = "func_800CA8B4", args = ["ptr", { out = "f32[3]", range = [-3000.0, 3000.0] }, { out = "f32[3]", range = [-360.0, 360.0] }] },
+  { callee = "func_800F53E4", args = ["i32"], returns = "u32", value = "random_bool", per_call = 2 },
+  { callee = "func_800A3048", args = ["u32"], returns = "f32", value = "random", per_call = 2 },
+  { callee = "_ncba1p_entrypoint_1", args = ["ptr"] },
+]
+notes = "The yaw of the player's facing (its second word) plus 180, normalised, to the placement behind the player."
+
+[[layout]]
+name = "Tracker"
+size = 0x1C
+fields = [
+  { offset = 0x1A, type = "u8", name = "found_last_frame", range = [0.0, 1.0] },
+]
+
+[[layout]]
+name = "ReportControl"
+size = 0x40
+fields = [
+  { offset = 0x0, type = "u8", name = "forced_mode", range = [0.0, 26.0] },
+  { offset = 0x1, type = "u8", name = "preset", special = [0, 1, 255] },
+  { offset = 0x2, type = "u8", name = "zoom", range = [0.0, 5.0], special = [1, 2, 3, 4, 0, 5] },
+  { offset = 0x3, type = "u8", name = "saved_zoom", range = [0.0, 4.0] },
+  { offset = 0x4, type = "u8", name = "requested_zoom", range = [0.0, 1.0], special = [0, 0, 1] },
+  { offset = 0x5, type = "u8", name = "auto_turn_back", range = [0.0, 1.0] },
+  { offset = 0x6, type = "u8", name = "mode", range = [0.0, 9.0] },
+  { offset = 0x7, type = "u8", name = "slope_suppressed", special = [0, 1, 255] },
+  { offset = 0x8, type = "i32[9]", name = "presets", range = [-100.0, 3000.0], special = [0, 1] },
+  { offset = 0x2C, type = "f32", name = "scale_flat", range = [0.0, 4.0], special = [0.0, 1.0] },
+  { offset = 0x30, type = "f32", name = "scale_height", range = [0.0, 4.0], special = [0.0, 1.0] },
+  { offset = 0x34, type = "i16", name = "pitch_range", range = [-90.0, 90.0], special = [0, 10, -10] },
+  { offset = 0x36, type = "i16", name = "static_volume", range = [-1.0, 100.0] },
+  { offset = 0x38, type = "u8", name = "loaded_volume" },
+  { offset = 0x39, type = "u8", name = "no_far_zoom", range = [0.0, 1.0] },
+  { offset = 0x3A, type = "u8", name = "zoom_before_torpedo", range = [0.0, 4.0] },
+  { offset = 0x3B, type = "u8", name = "input_blocked", range = [0.0, 1.0], special = [0, 1] },
+]
+
+[[layout]]
+name = "TrackedPlayer"
+size = 0x188
+fields = [
+  { offset = 0x2C, type = "ptr", name = "tracker", points_to = "Tracker" },
+  { offset = 0x38, type = "ptr", name = "camera_control", points_to = "ReportControl" },
+  { offset = 0x184, type = "i32", name = "camera_slot", range = [0.0, 7.0], special = [0, 7] },
+]
+
+# D_801276D0 without cameras: the zoom's lookups find no dynamic camera, so a
+# changed zoom changes the control block only.
+[[layout]]
+name = "NoCameras"
+size = 0x78
+fields = [
+  { offset = 0x0, type = "i16", name = "used", range = [0.0, 8.0] },
+  { offset = 0x18, type = "i32[8]", name = "pane", range = [-1.0, 3.0], special = [0, 1] },
+  { offset = 0x38, type = "u32[8]", name = "view", range = [0.0, 0.0] },
+  { offset = 0x58, type = "u32[8]", name = "camera", range = [0.0, 0.0] },
+]
+
+[[state]]
+name = "views"
+global = "D_801276D0"
+layout = "NoCameras"
+
+[[layout]]
+name = "ReportCamera"
+size = 0x98
+fields = [
+  { offset = 0x30, type = "ptr", name = "target", points_to = "Target" },
+  { offset = 0x68, type = "i32", name = "player", range = [0.0, 7.0], special = [0, 7] },
+  { offset = 0x6C, type = "i32", name = "mode", range = [0.0, 26.0], special = [17, 17, 0, 5, 26] },
+  { offset = 0x74, type = "f32[3]", name = "position", range = [-3000.0, 3000.0] },
+]
+
+[[function]]
+original = "func_80110F44"
+b10 = "The flat distance of the offset takes B-10 values among the target's focus and the camera's position to a flushed result; unreachable through the callers (world coordinates; findings report, DEVIATIONS section 5)."
+rust = "report_distance"
+inputs = [
+  { name = "dyn_cam", type = "ReportCamera*" },
+]
+allow = ["func_800A4EFC", "func_800A3D78", "func_800A3BA8", "func_800A4CA8", "func_800A4C88", "func_800A93E4", "func_80110014", "func_80090E30", "func_80112524", "func_800EEFFC", "func_800EFB24", "func_800EE7F8", "func_80110840", "func_801107F0", "mlAbsF", "sqrtf"]
+stubs = [
+  { callee = "func_800F53D0", args = ["i32"], returns = "ptr", object = "TrackedPlayer*" },
+  { callee = "_ncbastring_entrypoint_4", args = ["ptr"] },
+]
+notes = "The flat distance from the target's focus to the camera goes to the zoom nearest to it (func_800A4EFC on the player's record); in the mode 17 the string leaf runs."
+
+# ---- step K1b-b (unit k1b_camera_b): a frame of the dynamic camera ----
+#
+# func_80110588 (update_dynamic_camera): only when the camera is active, the sway
+# is disabled (the enable word 0); unless frozen the collision remembers the
+# position, the eight component frames run (target, pitch, yaw, distance, roll,
+# C-button turn, collision probes) and the mode's update hook; the velocity is
+# cleared; the pose is copied, the first-person leaf may take it over
+# (_ncba1p_entrypoint_3, in-out), the sway applies to the rotation, the pose goes to
+# the owner's view (func_800CA628) and the waypoint leaf runs when its list is not
+# empty. Every component frame runs for real; their callees are the stubs of the
+# components' entries (the player's sphere, position, pitch, roll inputs, the
+# probes' view, the ideal yaw). The update hook of the mode's row is a callback of
+# the table.
+
+[[state]]
+name = "frame_counter"
+global = "D_800459C8"
+type = "i32"
+range = [0.0, 100000.0]
+special = [0, 1, -1, 2147483647]
+
+[[layout]]
+name = "Waypoints"
+size = 0x84
+fields = [
+  { offset = 0x0, type = "i32", name = "count", range = [0.0, 4.0], special = [0, 1] },
+]
+
+[[layout]]
+name = "FrameOwner"
+size = 0x40
+fields = [
+  { offset = 0x0, type = "u32", name = "view" },
+  { offset = 0x19, type = "u8", name = "updating_now", range = [0.0, 2.0], special = [0, 1, 2, 255] },
+]
+
+[[layout]]
+name = "FrameCollision"
+size = 0x80
+fields = [
+  { offset = 0x0, type = "f32[3]", name = "position", range = [-5000.0, 5000.0] },
+  { offset = 0xC, type = "i16", name = "blocked_count", range = [-2.0, 8.0] },
+  { offset = 0xE, type = "i16", name = "blocked_frames", range = [-3.0, 12.0] },
+  { offset = 0x10, type = "i32", name = "search_step", range = [0.0, 4.0] },
+  { offset = 0x14, type = "u8", name = "disabled", special = [0, 1, 2, 255] },
+  { offset = 0x18, type = "i32[4]", name = "blocked_since", range = [0.0, 2.0], special = [0, 1, 2147483647, -1] },
+  { offset = 0x34, type = "u8[4]", name = "probe", special = [0, 1, 255] },
+  { offset = 0x38, type = "i8[4]", name = "visibility", range = [-1.0, 1.0] },
+  { offset = 0x3C, type = "i32[4]", name = "streak", range = [0.0, 7.0], special = [0, 2, 3, 4, 5, 2147483647, -1] },
+  { offset = 0x4C, type = "f32[12]", name = "probe_point", range = [-1000.0, 1000.0] },
+  { offset = 0x7C, type = "i32", name = "turn_side", range = [-1.0, 1.0] },
+]
+
+[[layout]]
+name = "FrameTarget"
+size = 0x34
+fields = [
+  { offset = 0x00, type = "i32", name = "mode", range = [1.0, 6.0], special = [1, 2, 3, 4, 5, 6] },
+  { offset = 0x04, type = "f32[3]", name = "focus", range = [-3000.0, 3000.0] },
+  { offset = 0x10, type = "f32", name = "speed", range = [-100.0, 100.0], special = [0.0, 75.0] },
+  { offset = 0x14, type = "f32", name = "height_velocity", range = [-100.0, 100.0] },
+  { offset = 0x18, type = "f32[3]", name = "unknown_18", range = [-3000.0, 3000.0] },
+  { offset = 0x24, type = "f32", name = "unknown_24", range = [-3000.0, 3000.0] },
+  { offset = 0x28, type = "f32[3]", name = "held", range = [-3000.0, 3000.0] },
+]
+
+[[layout]]
+name = "FrameCamera"
+size = 0x98
+fields = [
+  { offset = 0x04, type = "ptr", name = "sway", points_to = "Sway" },
+  { offset = 0x08, type = "ptr", name = "c_button", points_to = "CButtonTurn" },
+  { offset = 0x14, type = "ptr", name = "distance", points_to = "Distance" },
+  { offset = 0x28, type = "ptr", name = "collision", points_to = "FrameCollision" },
+  { offset = 0x30, type = "ptr", name = "target", points_to = "FrameTarget" },
+  { offset = 0x34, type = "ptr", name = "spring", points_to = "Spring" },
+  { offset = 0x3C, type = "ptr", name = "pitch", points_to = "Pitch" },
+  { offset = 0x4C, type = "ptr", name = "roll", points_to = "Roll" },
+  { offset = 0x5C, type = "ptr", name = "waypoint", points_to = "Waypoints" },
+  { offset = 0x60, type = "ptr", name = "yaw", points_to = "Yaw" },
+  { offset = 0x64, type = "ptr", name = "owner", points_to = "FrameOwner" },
+  { offset = 0x68, type = "i32", name = "player", range = [0.0, 7.0], special = [0, 1, 7] },
+  { offset = 0x6C, type = "i32", name = "mode", range = [0.0, 26.0], special = [0, 5, 26, 13, 2, 20] },
+  { offset = 0x70, type = "u8", name = "active", range = [0.0, 1.0], special = [0, 1, 1, 255] },
+  { offset = 0x71, type = "u8", name = "first_person", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x72, type = "u8", name = "frozen", range = [0.0, 1.0], special = [0, 0, 1] },
+  { offset = 0x74, type = "f32[3]", name = "position", range = [-2000.0, 2000.0], special = [0.0] },
+  { offset = 0x80, type = "f32[3]", name = "rotation", range = [-360.0, 360.0] },
+  { offset = 0x8C, type = "f32[3]", name = "velocity", range = [-300.0, 300.0] },
+]
+
+[[function]]
+original = "func_80110588"
+b10 = "The frame's component updates (target, pitch, yaw, distance, roll, probes), the sway and the pose take values just above the smallest normal float (the B-10 values among the case's floats and the stubs') to flushed results, which the console flushes to zero and the host keeps; unreachable through the callers (world coordinates and degrees; findings report, DEVIATIONS section 5)."
+rust = "update_dynamic_camera"
+inputs = [
+  { name = "dyn_cam", type = "FrameCamera*" },
+]
+allow = ["func_8011607C", "func_80116050", "func_801160DC", "func_80115FB0", "func_80115EA8", "func_80116120", "func_801158EC", "func_80115828", "func_80112D08", "func_80112E50", "func_80114D98", "func_801127C8", "func_801128D4", "func_80115484", "func_80112524", "func_801158CC", "func_801127A8", "func_80112550", "func_800F10B4", "func_8001211C", "func_800136D0", "func_80013728", "func_80013788", "func_800137AC", "func_800137C4", "func_800137F4", "func_80013818", "func_80013AAC", "func_80013ABC", "func_80013B70", "func_80019224", "func_800A940C", "func_800D8FF8", "func_800EE780", "func_800EE7F8", "func_800EEAA4", "func_800EEAD4", "func_800EEB40", "func_800EECE0", "func_800EEF94", "func_800EEFD4", "func_800EEFFC", "func_800EF04C", "func_800EF174", "func_800EF334", "func_800EF368", "func_800EF410", "func_800EF934", "func_800EFA20", "func_800EFA4C", "func_800EFB24", "func_800EFD24", "func_800F0E00", "func_800F10B4", "func_800F1344", "func_800F1738", "func_800F1884", "func_800F1A88", "func_800F1DCC", "func_800F1EA4", "func_800F22EC", "func_800F2388", "func_800FF060", "func_8010FE14", "func_8010FF80", "func_8010FFD0", "func_80110060", "func_80110770", "func_801107F0", "func_80110840", "func_80110898", "func_801113B8", "func_80111DB0", "func_80111E88", "func_80111F70", "func_80112168", "func_801121B8", "func_801121D8", "func_80112204", "func_80112250", "func_80112354", "func_801123D4", "func_801124D0", "func_80112524", "func_80112550", "func_801125F4", "func_80112648", "func_801127A8", "func_80112A84", "func_80112D2C", "func_80112E50", "func_80112E98", "func_8011347C", "func_801134F0", "func_801135D0", "func_80113688", "func_80113D30", "func_80114CF4", "func_80114DD8", "func_8011539C", "func_80115484", "func_801154A4", "func_801158B0", "func_801158CC", "func_80115A9C", "func_80115D88", "func_80115EA8", "func_80116024", "func_801160DC", "func_80116120", "func_80116218", "mlAbsF", "mlMtxSet", "sqrtf"]
+traps = "float_to_int"
+stubs = [
+  { callee = "mode0.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode0.update", callback = true, args = ["ModeView*"] },
+  { callee = "mode0.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode1.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode1.update", callback = true, args = ["ModeView*"] },
+  { callee = "mode1.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode2.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode2.update", callback = true, args = ["ModeView*"] },
+  { callee = "mode2.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode3.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode3.update", callback = true, args = ["ModeView*"] },
+  { callee = "mode3.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode4.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode4.update", callback = true, args = ["ModeView*"] },
+  { callee = "mode4.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode5.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode5.update", callback = true, args = ["ModeView*"] },
+  { callee = "mode5.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode6.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode6.update", callback = true, args = ["ModeView*"] },
+  { callee = "mode6.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode7.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode7.update", callback = true, args = ["ModeView*"] },
+  { callee = "mode7.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode8.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode8.update", callback = true, args = ["ModeView*"] },
+  { callee = "mode8.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode9.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode9.update", callback = true, args = ["ModeView*"] },
+  { callee = "mode9.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode10.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode10.update", callback = true, args = ["ModeView*"] },
+  { callee = "mode10.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode11.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode11.update", callback = true, args = ["ModeView*"] },
+  { callee = "mode11.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode12.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode12.update", callback = true, args = ["ModeView*"] },
+  { callee = "mode12.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode13.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode13.update", callback = true, args = ["ModeView*"] },
+  { callee = "mode13.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode14.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode14.update", callback = true, args = ["ModeView*"] },
+  { callee = "mode14.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode15.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode15.update", callback = true, args = ["ModeView*"] },
+  { callee = "mode15.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode16.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode16.update", callback = true, args = ["ModeView*"] },
+  { callee = "mode16.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode17.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode17.update", callback = true, args = ["ModeView*"] },
+  { callee = "mode17.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode18.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode18.update", callback = true, args = ["ModeView*"] },
+  { callee = "mode18.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode19.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode19.update", callback = true, args = ["ModeView*"] },
+  { callee = "mode19.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode20.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode20.update", callback = true, args = ["ModeView*"] },
+  { callee = "mode20.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode21.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode21.update", callback = true, args = ["ModeView*"] },
+  { callee = "mode21.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode22.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode22.update", callback = true, args = ["ModeView*"] },
+  { callee = "mode22.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode23.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode23.update", callback = true, args = ["ModeView*"] },
+  { callee = "mode23.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode24.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode24.update", callback = true, args = ["ModeView*"] },
+  { callee = "mode24.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode25.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode25.update", callback = true, args = ["ModeView*"] },
+  { callee = "mode25.exit", callback = true, args = ["ModeView*"] },
+  { callee = "mode26.enter", callback = true, args = ["ModeView*"] },
+  { callee = "mode26.update", callback = true, args = ["ModeView*"] },
+  { callee = "mode26.exit", callback = true, args = ["ModeView*"] },
+  { callee = "func_800F5BC4", args = ["i32", { out = "f32[3]", range = [-300.0, 300.0], special = [0.0] }], returns = "f32", value = "random" },
+  { callee = "func_800F5A00", args = ["i32", { out = "f32[3]", range = [-1500.0, 1500.0], special = [0.0] }] },
+  { callee = "func_800F5470", args = ["i32", { out = "f32[3]", range = [-1500.0, 1500.0], special = [0.0] }] },
+  { callee = "func_800F51F0", args = ["i32", "f32[3]", { out = "f32[3]", range = [-300.0, 300.0], special = [0.0] }] },
+  { callee = "func_800F5AE0", args = ["i32"], returns = "f32", value = "random" },
+  { callee = "func_800F5CC0", args = ["i32"], returns = "f32", value = "random" },
+  { callee = "func_800F5CEC", args = ["i32"], returns = "f32", value = 50.0 },
+  { callee = "func_800F5D70", args = ["i32", { out = "f32[3]", value = [0.015, 0.0, 0.0] }] },
+  { callee = "func_800F5B0C", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F53D0", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "func_8009D2E4", args = ["u32"], returns = "i32", value = 1 },
+  { callee = "func_8009BAF4", args = ["u32"], returns = "i32", value = 2 },
+  { callee = "func_800F5F50", args = ["i32"], returns = "f32", value = "random" },
+  { callee = "func_800CA7E4", args = ["u32", { out = "f32[3]", range = [-1500.0, 1500.0], special = [0.0] }] },
+  { callee = "func_800CA7A4", args = ["u32"], returns = "ptr", object = { type = "f32[16]", range = [-2.0, 2.0], special = [0.0, 1.0] } },
+  { callee = "func_800E8830", args = ["u8", "f32[3]"] },
+  { callee = "func_800E8918", args = ["u8", "i32", { out = "f32[3]", range = [-1000.0, 1000.0] }, "u32"], returns = "i16", value = "random_bool", per_call = 4 },
+  { callee = "func_800CA628", args = ["u32", "f32[3]", "f32[3]"] },
+  { callee = "_ncba1p_entrypoint_3", args = ["ptr", { inout = "f32[3]", range = [-2000.0, 2000.0] }, { inout = "f32[3]", range = [-360.0, 360.0] }] },
+  { callee = "_ncbawaypoint_entrypoint_1", args = ["ptr"] },
+]
+notes = "A frame of the dynamic camera; see the comment above."
+
+# ---- step K1b-b (unit k1b_camera_b): the creation of a dynamic camera ----
+#
+# func_80110424 (create_dynamic_camera): the block of D_80137372 bytes (the served
+# heap: zeroed; the port's box becomes the block the adapter writes), the 25
+# component pointers (func_80110280, runs for real: the block's own addresses, the
+# adapter writes references into the block), the owner and the player, active, the
+# view's pose through func_8010FFB0 (the stub func_800CA8B4 writes into the new
+# block), the first-person and spline leaves, the target's reset, the collision's
+# set-up (four probes), the spring's reset, the sway's and roll's resets and the
+# default distances, then the mode 0, not frozen, not first person, no velocity.
+# The leaves' bytes stay 0. The size is the state word of the copy entry above.
+
+[heap]
+alloc = "heap_alloc"
+layouts = ["CreatedBlock"]
+
+[[layout]]
+name = "CreatedBlock"
+size = 0x474
+fields = [
+  { offset = 0x0, type = "ptr", name = "first_person_pointer", points_to = "View" },
+  { offset = 0x4, type = "ptr", name = "sway_pointer", points_to = "View" },
+  { offset = 0x8, type = "ptr", name = "c_button_pointer", points_to = "View" },
+  { offset = 0xC, type = "ptr", name = "climb_pointer", points_to = "View" },
+  { offset = 0x10, type = "ptr", name = "die_pointer", points_to = "View" },
+  { offset = 0x14, type = "ptr", name = "distance_pointer", points_to = "View" },
+  { offset = 0x18, type = "ptr", name = "dive_pointer", points_to = "View" },
+  { offset = 0x1C, type = "ptr", name = "dolly_pointer", points_to = "View" },
+  { offset = 0x20, type = "ptr", name = "fixed_position_pointer", points_to = "View" },
+  { offset = 0x24, type = "ptr", name = "fly_pointer", points_to = "View" },
+  { offset = 0x28, type = "ptr", name = "collision_pointer", points_to = "View" },
+  { offset = 0x2C, type = "ptr", name = "jig_pointer", points_to = "View" },
+  { offset = 0x30, type = "ptr", name = "target_pointer", points_to = "View" },
+  { offset = 0x34, type = "ptr", name = "spring_pointer", points_to = "View" },
+  { offset = 0x38, type = "ptr", name = "pan_pointer", points_to = "View" },
+  { offset = 0x3C, type = "ptr", name = "pitch_pointer", points_to = "View" },
+  { offset = 0x40, type = "ptr", name = "pivot_pointer", points_to = "View" },
+  { offset = 0x44, type = "ptr", name = "spline_pointer", points_to = "View" },
+  { offset = 0x48, type = "ptr", name = "spiral_pointer", points_to = "View" },
+  { offset = 0x4C, type = "ptr", name = "roll_pointer", points_to = "View" },
+  { offset = 0x50, type = "ptr", name = "string_pointer", points_to = "View" },
+  { offset = 0x54, type = "ptr", name = "swim_pointer", points_to = "View" },
+  { offset = 0x58, type = "ptr", name = "target_mode_pointer", points_to = "View" },
+  { offset = 0x5C, type = "ptr", name = "waypoint_pointer", points_to = "View" },
+  { offset = 0x60, type = "ptr", name = "yaw_pointer", points_to = "View" },
+  { offset = 0x64, type = "ptr", name = "owner", points_to = "Owner" },
+]
+
+[[function]]
+original = "func_80110424"
+b10 = "The default distances' arc tangent and root and the pose copy take B-10 values among the view pose's stub to flushed results; unreachable through the callers (the distances are literals; findings report, DEVIATIONS section 5)."
+rust = "create_dynamic_camera"
+returns = "ptr"
+inputs = [
+  { name = "camera", type = "Owner*" },
+  { name = "player", type = "i32", range = [0.0, 7.0], special = [0, 1, 7] },
+]
+allow = ["func_80115F98", "func_80115E88", "func_80115484", "func_800EE7F8", "func_800EFA4C", "func_800F10B4", "func_800EFB24", "func_800EEF94", "func_800F1DCC", "mlAbsF", "func_801158EC", "func_80112D08", "_bzero", "func_80110280", "func_80110720", "func_8010FFB0", "func_80112398", "func_801124D0", "func_8011337C", "func_80111348", "func_801113B8", "func_80111590", "func_80111B8C", "func_801120CC", "func_80115FB0", "func_801125B8", "func_80110C88", "func_80110CC0", "func_8011539C", "func_80115428", "func_80115D08", "func_801158B0", "func_800EFD24", "func_800136D0", "func_80013B70", "func_80013ABC", "func_80013AAC", "sqrtf"]
+stubs = [
+  { callee = "func_800CA8B4", args = ["ptr", { out = "f32[3]", range = [-3000.0, 3000.0] }, { out = "f32[3]", range = [-360.0, 360.0] }] },
+  { callee = "_ncba1p_entrypoint_1", args = ["ptr"] },
+  { callee = "_ncbaspline_entrypoint_1", args = ["ptr"] },
+  { callee = "func_800F53E4", args = ["i32"], returns = "u32", value = "random_bool", per_call = 2 },
+  { callee = "func_800A3048", args = ["u32"], returns = "f32", value = "random", per_call = 2 },
+  { callee = "func_800E8714", args = ["i32"], returns = "i32", value = "random", per_call = 4 },
+  { callee = "func_800E8870", args = ["i32", "f32"] },
+]
+notes = "The block the original fills and the port's box written into it; see the comment above."
+
+# D_80137340: the 25 component sizes func_801101C0 computes at start-up (the
+# getters' answers, in the order of the header's pointers), which func_80110280
+# turns into the pointers.
+[[layout]]
+name = "ComponentSizes"
+size = 0x32
+fields = [
+  { offset = 0x0, type = "i16", name = "size0", range = [84.0, 84.0] },
+  { offset = 0x2, type = "i16", name = "size1", range = [92.0, 92.0] },
+  { offset = 0x4, type = "i16", name = "size2", range = [8.0, 8.0] },
+  { offset = 0x6, type = "i16", name = "size3", range = [4.0, 4.0] },
+  { offset = 0x8, type = "i16", name = "size4", range = [4.0, 4.0] },
+  { offset = 0xA, type = "i16", name = "size5", range = [28.0, 28.0] },
+  { offset = 0xC, type = "i16", name = "size6", range = [16.0, 16.0] },
+  { offset = 0xE, type = "i16", name = "size7", range = [44.0, 44.0] },
+  { offset = 0x10, type = "i16", name = "size8", range = [28.0, 28.0] },
+  { offset = 0x12, type = "i16", name = "size9", range = [4.0, 4.0] },
+  { offset = 0x14, type = "i16", name = "size10", range = [128.0, 128.0] },
+  { offset = 0x16, type = "i16", name = "size11", range = [12.0, 12.0] },
+  { offset = 0x18, type = "i16", name = "size12", range = [52.0, 52.0] },
+  { offset = 0x1A, type = "i16", name = "size13", range = [140.0, 140.0] },
+  { offset = 0x1C, type = "i16", name = "size14", range = [4.0, 4.0] },
+  { offset = 0x1E, type = "i16", name = "size15", range = [56.0, 56.0] },
+  { offset = 0x20, type = "i16", name = "size16", range = [4.0, 4.0] },
+  { offset = 0x22, type = "i16", name = "size17", range = [48.0, 48.0] },
+  { offset = 0x24, type = "i16", name = "size18", range = [16.0, 16.0] },
+  { offset = 0x26, type = "i16", name = "size19", range = [16.0, 16.0] },
+  { offset = 0x28, type = "i16", name = "size20", range = [12.0, 12.0] },
+  { offset = 0x2A, type = "i16", name = "size21", range = [4.0, 4.0] },
+  { offset = 0x2C, type = "i16", name = "size22", range = [16.0, 16.0] },
+  { offset = 0x2E, type = "i16", name = "size23", range = [132.0, 132.0] },
+  { offset = 0x30, type = "i16", name = "size24", range = [36.0, 36.0] },
+]
+
+[[state]]
+name = "component_sizes"
+global = "D_80137340"
+layout = "ComponentSizes"

@@ -48,6 +48,22 @@
 //! [`set_default_distances`]), `func_80111348` ([`reset_spring`]) and
 //! `func_80111018` ([`copy_components`]).
 //!
+//! Step K1b-b (unit `k1b_camera_b`) ported eleven functions: the creation
+//! ([`create_dynamic_camera`], `func_80110424`, over the new constructor
+//! [`DynamicCamera::new`]), the frame ([`update_dynamic_camera`], `func_80110588`),
+//! the re-seats and placements ([`reset_from_camera`], [`place_behind`],
+//! [`reset_from_player`]: `func_801108A0`, `func_80110970`, `func_80110928`), the report
+//! of the distance ([`report_distance`], `func_80110F44`, through the two
+//! `PlayerWorld` methods `player_camera_blocks` and `store_player_camera_control`,
+//! D-4b-8), the turns ([`turn_by`], [`c_button_turn`], [`c_button_turn_if_allowed`],
+//! [`request_yaw`], [`request_pitch`]: `func_801111D0`, `func_80110E00`,
+//! `func_80110EFC`, `func_80111154`, `func_80111198`). Deviations: the plan's
+//! `request_yaw` and `request_pitch` are functions of the camera (the request's start
+//! asks the player's sphere), not methods; [`WaypointList`] has the field `count`
+//! the frame tests (K0-D's provisional record had none); `D_80126540`, the float
+//! 0.2 of [`turn_by`], is a literal of the original's rodata (its decomp declaration
+//! is the compiler's literal pool, TU-NOTE) and is a code literal here.
+//!
 //! # Original globals and fields
 //!
 //! `D_801247A0`, the table of the modes' hooks, is ROM content and the hooks are
@@ -89,15 +105,24 @@
 //!   multiplies by a distance of at least 0.01 and a step; see DEVIATIONS
 //!   section 5.
 
-use crate::actors::framework::world::{OcclusionWorld, PlayerWorld};
+use crate::actors::framework::world::{EngineWorld, OcclusionWorld, PlayerWorld};
 use crate::actors::player::PlayerSlot;
-use crate::subsystems::camera::collision::{CameraCollision, release_collision, set_up_collision};
-use crate::subsystems::camera::components::{
-    CButtonTurn, Distance, Pitch, Roll, Sway, Target, Yaw,
+use crate::subsystems::camera::collision::{
+    CameraCollision, path_is_free, release_collision, set_up_collision, update_probes,
 };
-use crate::subsystems::camera::{CameraRef, CameraState, CameraWorld, FirstPersonState};
+use crate::subsystems::camera::components::{
+    self, CButtonTurn, Distance, Pitch, Roll, Sway, Target, Yaw, apply_sway, player_target_sphere,
+    reset_target, update_c_button, update_distance, update_pitch, update_roll, update_target,
+    update_yaw,
+};
+use crate::subsystems::camera::controller::{camera_pose, set_camera_pose, view_of};
+use crate::subsystems::camera::player_control::set_zoom_from_distance;
+use crate::subsystems::camera::{CameraRef, CameraState, CameraWorld, FirstPersonState, ViewWorld};
+use crate::subsystems::collision::CollisionWorld;
+use bt_core::math::angle::yaw_of_xz_vector;
 use bt_core::math::motion::{damped_spring_step, motion_profile_step};
 use bt_core::math::spatial::look_rotation;
+use bt_core::math::trig::normalize_degrees;
 use bt_core::math::vec3::{self, Vec3};
 
 /// FirstPersonView: a leaf component of the dynamic camera (4d L1). **Provisional
@@ -176,7 +201,13 @@ pub struct TargetModeCamera {}
 /// declaration of wave 4b's step K0-D** (R-field, P4-06: Q-4dL1-43); the
 /// owner is 4d's L1.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct WaypointList {}
+pub struct WaypointList {
+    /// +0x00: how many waypoints the list holds (0 to 4; `update_dynamic_camera`
+    /// runs the waypoint leaf when it is not 0). **Added by step K1b-b** (unit
+    /// `k1b_camera_b`): K0-D's provisional declaration had no field, and the
+    /// frame's test of the count needs it; 4d L1's `WaypointList` (T12) has it.
+    pub count: i32,
+}
 
 // =================================================================== types
 
@@ -819,7 +850,17 @@ pub fn player_position<W: PlayerWorld>(world: &mut W, dynamic: &DynamicCamera) -
 /// then the appearance's camera switch, 1 or 0.
 #[doc(alias = "func_80110B68")]
 pub fn set_player_control<W: PlayerWorld>(world: &mut W, dynamic: &DynamicCamera, enable: bool) {
-    let player = dynamic.player;
+    set_player_control_of(world, dynamic.player, enable);
+}
+
+/// [`set_player_control`] by the player's slot, for the callers that hold the
+/// camera in the world (which cannot borrow the dynamic camera beside `&mut
+/// world`).
+pub(super) fn set_player_control_of<W: PlayerWorld>(
+    world: &mut W,
+    player: PlayerSlot,
+    enable: bool,
+) {
     if world.slot_in_use(player) {
         let interrupt = if enable {
             CAMERA_CONTROL_ON_INTERRUPT
@@ -835,9 +876,15 @@ pub fn set_player_control<W: PlayerWorld>(world: &mut W, dynamic: &DynamicCamera
 /// appearance forces minus 180 when it forces one, else the player's yaw.
 #[doc(alias = "func_801112B0")]
 pub fn player_back_yaw<W: PlayerWorld>(world: &mut W, dynamic: &DynamicCamera) -> f32 {
-    match world.appearance_heading(dynamic.player) {
+    back_yaw_of(world, dynamic.player)
+}
+
+/// [`player_back_yaw`] by the player's slot, for the callers that hold the camera
+/// in the world (which cannot borrow the dynamic camera beside `&mut world`).
+fn back_yaw_of<W: PlayerWorld>(world: &mut W, player: PlayerSlot) -> f32 {
+    match world.appearance_heading(player) {
         Some(heading) => heading - 180.0,
-        None => world.yaw_of(dynamic.player),
+        None => world.yaw_of(player),
     }
 }
 
@@ -866,6 +913,430 @@ pub fn leave_first_person<W: CameraState + CameraWorld>(world: &mut W, camera: C
             vec3::copy(&mut dynamic.rotation, &rotation);
         }
         world.set_first_person_state(camera, FirstPersonState(3));
+    }
+}
+
+impl DynamicCamera {
+    /// A dynamic camera as the original's `bzero` leaves its block: every field
+    /// 0 (the components at their defaults), the owning camera and the player
+    /// set (`func_80110424`'s first stores).
+    pub fn new(owner: CameraRef, player: PlayerSlot) -> Self {
+        DynamicCamera {
+            owner,
+            player,
+            mode: DynamicMode::NONE,
+            active: 0,
+            first_person: 0,
+            frozen: 0,
+            position: Vec3::ZERO,
+            rotation: Vec3::ZERO,
+            velocity: Vec3::ZERO,
+            first_person_view: FirstPersonView::default(),
+            sway: Sway::default(),
+            c_button: CButtonTurn::default(),
+            climb: ReservedWord::default(),
+            die: DeathCamera::default(),
+            distance: Distance::default(),
+            dive: DiveCamera::default(),
+            dolly: DollyCamera::default(),
+            fixed_position: FixedPositionCamera::default(),
+            fly: ReservedWord::default(),
+            collision: CameraCollision::default(),
+            jig: JigCamera::default(),
+            target: Target::default(),
+            spring: Spring::default(),
+            pan: PanCamera::default(),
+            pitch: Pitch::default(),
+            pivot: ReservedWord::default(),
+            spline: SplineCamera::default(),
+            spiral: SpiralCamera::default(),
+            roll: Roll::default(),
+            string: StringCamera::default(),
+            swim: ReservedWord::default(),
+            target_mode: TargetModeCamera::default(),
+            waypoint: WaypointList::default(),
+            yaw: Yaw::default(),
+        }
+    }
+}
+
+/// F1 \[fixed\]. Creates the dynamic camera of `camera` for `player`: a cleared
+/// camera that is active and has the camera's view pose, then the set-ups in the
+/// original's order (the first-person leaf, the target's reset, the spline leaf,
+/// the collision, the spring's reset, the sway's and the roll's, the default
+/// distances), the mode `NONE`, not frozen, not first person, no velocity. The
+/// original's `heap_alloc` and `bzero` become the new box; \[C4: the box is
+/// stored in the camera first, the original stores its pointer after the call;
+/// no set-up reads it.\]
+///
+/// # Panics
+///
+/// "camera without a controller" when the slot holds no camera, and as
+/// [`set_default_distances`].
+#[doc(alias = "func_80110424")]
+pub fn create_dynamic_camera<W>(world: &mut W, camera: CameraRef, player: PlayerSlot)
+where
+    W: CameraState + CameraWorld + PlayerWorld + ViewWorld + OcclusionWorld,
+{
+    world.cameras_mut().views.slots[usize::from(camera.0)]
+        .camera
+        .as_mut()
+        .expect("camera without a controller")
+        .dynamic = Some(Box::new(DynamicCamera::new(camera, player)));
+    dynamic_of_mut(world, camera).set_active(1);
+    let (position, rotation) = camera_pose(world, camera);
+    let dynamic = dynamic_of_mut(world, camera);
+    vec3::copy(&mut dynamic.position, &position);
+    vec3::copy(&mut dynamic.rotation, &rotation);
+    world.set_up_first_person(camera);
+    reset_target(world, camera);
+    world.set_up_spline(camera);
+    set_up_collision(world, camera);
+    reset_spring(world, camera);
+    let dynamic = dynamic_of_mut(world, camera);
+    dynamic.sway.reset();
+    dynamic.roll.reset();
+    set_default_distances(world, camera);
+    let dynamic = dynamic_of_mut(world, camera);
+    dynamic.mode = DynamicMode::NONE;
+    dynamic.frozen = 0;
+    dynamic.first_person = 0;
+    vec3::clear(&mut dynamic.velocity);
+}
+
+/// F4 \[fixed\]. A frame of the dynamic camera, only when it is active: the
+/// sway is disabled first; unless the camera is frozen the collision remembers
+/// the position and the eight component frames run in the original's order (the
+/// target, the pitch, the yaw, the distance, the roll, the C-button turn, the
+/// collision's probes) and then the mode's update hook; the velocity is cleared;
+/// the pose is copied, the first-person leaf may override the copy, the sway is
+/// applied to the rotation, the pose goes into the owner's view
+/// ([`set_camera_pose`]), and the waypoint leaf runs when the list is not empty.
+///
+/// # Panics
+///
+/// "dynamic camera mode out of range" for a mode outside the table's rows when the
+/// camera is not frozen (the row is read for the update hook, row V6), and as the
+/// component frames.
+#[doc(alias = "func_80110588")]
+pub fn update_dynamic_camera<W>(world: &mut W, camera: CameraRef)
+where
+    W: CameraState + CameraWorld + ViewWorld + PlayerWorld + OcclusionWorld + EngineWorld,
+{
+    if dynamic_of(world, camera).active == 0 {
+        return;
+    }
+    dynamic_of_mut(world, camera).sway.set_enabled(0);
+    if dynamic_of(world, camera).frozen == 0 {
+        let dynamic = dynamic_of_mut(world, camera);
+        let position = dynamic.position;
+        dynamic.collision.remember_position(&position);
+        update_target(world, camera);
+        update_pitch(world, camera);
+        update_yaw(world, camera);
+        update_distance(dynamic_of_mut(world, camera));
+        update_roll(world, camera);
+        update_c_button(dynamic_of_mut(world, camera));
+        update_probes(world, camera);
+        let mode = dynamic_of(world, camera).mode;
+        mode.row();
+        world.run_camera_mode(camera, mode, ModeHook::Update);
+    }
+    let dynamic = dynamic_of_mut(world, camera);
+    vec3::clear(&mut dynamic.velocity);
+    let mut position = Vec3::ZERO;
+    let mut rotation = Vec3::ZERO;
+    vec3::copy(&mut position, &dynamic.position);
+    vec3::copy(&mut rotation, &dynamic.rotation);
+    if dynamic.first_person != 0 {
+        world.apply_first_person(camera, &mut position, &mut rotation);
+    }
+    apply_sway(world, camera, &mut rotation);
+    let owner = dynamic_of(world, camera).owner();
+    set_camera_pose(world, owner, &position, &rotation);
+    if dynamic_of(world, camera).waypoint.count != 0 {
+        world.update_waypoint(camera);
+    }
+}
+
+/// F8 \[fixed\]. Re-seats the dynamic camera from its owner's view: the pose
+/// is the view's, the spring is reset, the mode is left (`NONE`) and entered again
+/// (so both hooks run), then the first-person leaf's and the target's set-ups.
+///
+/// # Panics
+///
+/// As [`switch_mode`].
+#[doc(alias = "func_801108A0")]
+pub fn reset_from_camera<W>(world: &mut W, camera: CameraRef)
+where
+    W: CameraState + CameraWorld + PlayerWorld + ViewWorld,
+{
+    let owner = dynamic_of(world, camera).owner();
+    let (position, rotation) = camera_pose(world, owner);
+    let dynamic = dynamic_of_mut(world, camera);
+    dynamic.set_position(&position);
+    dynamic.set_rotation(&rotation);
+    reset_spring(world, camera);
+    let mode = dynamic_of(world, camera).mode();
+    switch_mode(world, camera, DynamicMode::NONE);
+    switch_mode(world, camera, mode);
+    world.set_up_first_person(camera);
+    reset_target(world, camera);
+}
+
+/// How far above the player's position the camera is placed behind it.
+const PLACE_BEHIND_HEIGHT: f32 = 100.0;
+
+/// How far the camera is moved back along its view when it is placed behind the
+/// player.
+const PLACE_BEHIND_DISTANCE: f32 = 300.0;
+
+/// The modes in which a placement behind the player acts: the swim (2), the pan
+/// (8), the string (17) and the pivot (19).
+const PLACE_BEHIND_MODES: [DynamicMode; 4] = [
+    DynamicMode::SWIM,
+    DynamicMode::PAN,
+    DynamicMode::STRING,
+    DynamicMode::PIVOT,
+];
+
+/// F10 \[fixed\]. In the modes 2, 8, 17 and 19 only: the owner's view is put at
+/// the player's position 100 up, turned to `yaw` (pitch and roll 0), advanced 300
+/// along its view, and the dynamic camera is re-seated from it
+/// ([`reset_from_camera`]). Other modes do nothing.
+///
+/// # Panics
+///
+/// As [`reset_from_camera`] and the view's advance.
+#[doc(alias = "func_80110970")]
+pub fn place_behind<W>(world: &mut W, camera: CameraRef, yaw: f32)
+where
+    W: CameraState + CameraWorld + PlayerWorld + ViewWorld,
+{
+    let dynamic = dynamic_of(world, camera);
+    if !PLACE_BEHIND_MODES.contains(&dynamic.mode) {
+        return;
+    }
+    let (player, owner) = (dynamic.player(), dynamic.owner());
+    let mut position = world.player_position_of(player);
+    position.y += PLACE_BEHIND_HEIGHT;
+    let mut rotation = Vec3::ZERO;
+    vec3::set(&mut rotation, 0.0, yaw, 0.0);
+    set_camera_pose(world, owner, &position, &rotation);
+    let view = view_of(world, owner);
+    world.advance_view(view, PLACE_BEHIND_DISTANCE);
+    reset_from_camera(world, camera);
+}
+
+/// F9 \[fixed\]. Places the camera behind the player ([`place_behind`]) at the
+/// yaw of the player's facing (the second word of the facing) plus 180 degrees,
+/// normalised. \[The C's `yaw` is not an undefined local: in the oracle build it is
+/// the facing's second word.\]
+///
+/// # Panics
+///
+/// As [`place_behind`] and [`normalize_degrees`].
+#[doc(alias = "func_80110928")]
+pub fn reset_from_player<W>(world: &mut W, camera: CameraRef)
+where
+    W: CameraState + CameraWorld + PlayerWorld + ViewWorld,
+{
+    let player = dynamic_of(world, camera).player();
+    let facing = world.player_facing_of(player);
+    place_behind(world, camera, normalize_degrees(facing.y + 180.0));
+}
+
+/// F17 \[fixed\]. Hands the flat distance from the target's focus to the
+/// camera to the player's zoom ([`set_zoom_from_distance`], on copies of the
+/// player's camera blocks that the world lends and takes back, D-4b-8), and runs
+/// the string leaf's distance update in the mode 17.
+///
+/// # Panics
+///
+/// As [`set_zoom_from_distance`].
+#[doc(alias = "func_80110F44")]
+pub fn report_distance<W: CameraState + CameraWorld + PlayerWorld>(
+    world: &mut W,
+    camera: CameraRef,
+) {
+    let dynamic = dynamic_of(world, camera);
+    let focus = dynamic.target.focus();
+    let position = dynamic.position();
+    let player = dynamic.player();
+    let mut offset = Vec3::ZERO;
+    vec3::subtract(&mut offset, &position, &focus);
+    let (tracker, mut control) = world.player_camera_blocks(player);
+    set_zoom_from_distance(
+        world,
+        player,
+        &tracker,
+        &mut control,
+        vec3::length_xz(&offset),
+    );
+    world.store_player_camera_control(player, control);
+    if dynamic_of(world, camera).mode == DynamicMode::STRING {
+        world.update_string_distance(camera);
+    }
+}
+
+/// The rate of the yaw and pitch requests of a turn (degrees per second).
+const TURN_REQUEST_RATE: f32 = 75.0;
+
+/// F29 \[fixed\]. A yaw request of the C-button turn: the yaw normalised, the rate
+/// 75, kind 2 and priority 2 ([`components::request_yaw`]); returns 1. The plan
+/// puts it on [`DynamicCamera`]; it needs the world (the request's start asks the
+/// player's target sphere), so it is a function of the camera.
+///
+/// # Panics
+///
+/// As [`components::request_yaw`] and [`normalize_degrees`].
+#[doc(alias = "func_80111154")]
+pub fn request_yaw<W: CameraState + PlayerWorld>(
+    world: &mut W,
+    camera: CameraRef,
+    yaw: f32,
+) -> i32 {
+    components::request_yaw(
+        world,
+        camera,
+        normalize_degrees(yaw),
+        TURN_REQUEST_RATE,
+        2,
+        2,
+    );
+    1
+}
+
+/// F29 \[fixed\]. A pitch request of the C-button turn: the pitch normalised, the
+/// rate 75 ([`components::request_pitch`]); returns 1. As [`request_yaw`], a
+/// function of the camera and not of [`DynamicCamera`].
+///
+/// # Panics
+///
+/// As [`components::request_pitch`] and [`normalize_degrees`].
+#[doc(alias = "func_80111198")]
+pub fn request_pitch<W: CameraState + PlayerWorld>(
+    world: &mut W,
+    camera: CameraRef,
+    pitch: f32,
+) -> i32 {
+    components::request_pitch(world, camera, normalize_degrees(pitch), TURN_REQUEST_RATE);
+    1
+}
+
+/// How much of the turn's angle the probe point is turned (the float `D_80126540`,
+/// a literal of the original's rodata).
+const TURN_PROBE_SHARE: f32 = 0.2;
+
+/// The rate and the kind and priority of the yaw request of a turn.
+const TURN_BY_RATE: f32 = 45.0;
+
+/// The request kind that approaches by the motion profile.
+const TURN_BY_KIND: i16 = 1;
+
+/// The kind a request must not have for the turn to probe its way first.
+const PROFILE_REQUEST_KIND: i16 = 1;
+
+/// F20 \[fixed\]. Turns the camera by `angle` degrees around the target sphere's
+/// centre: unless the yaw's request is already by the profile (kind 1), a probe
+/// point (the offset from the centre rotated about the up axis by a fifth of the
+/// angle, plus the centre) is tested from the position
+/// ([`path_is_free`]) and a blocked path returns `false`; else the yaw request
+/// ([`components::request_yaw`]: the yaw of the offset plus `angle`, normalised,
+/// rate 45, kind 1, priority 2); `true`.
+///
+/// # Panics
+///
+/// As [`components::request_yaw`], [`yaw_of_xz_vector`] and [`normalize_degrees`].
+#[doc(alias = "func_801111D0")]
+pub fn turn_by<W: CameraState + PlayerWorld + CollisionWorld>(
+    world: &mut W,
+    camera: CameraRef,
+    angle: f32,
+) -> bool {
+    let dynamic = dynamic_of(world, camera);
+    let position = dynamic.position();
+    let player = dynamic.player();
+    let (_, centre) = player_target_sphere(world, player);
+    let mut offset = Vec3::ZERO;
+    vec3::subtract(&mut offset, &position, &centre);
+    let yaw = yaw_of_xz_vector(&offset).unwrap_or(0.0);
+    let new_yaw = normalize_degrees(yaw + angle);
+    if dynamic_of(world, camera).yaw.request_kind() != PROFILE_REQUEST_KIND {
+        let mut probe = Vec3::ZERO;
+        vec3::rotate_y(&mut probe, &offset, angle * TURN_PROBE_SHARE);
+        vec3::add_assign(&mut probe, &centre);
+        if !path_is_free(world, &position, &probe) {
+            return false;
+        }
+    }
+    components::request_yaw(world, camera, new_yaw, TURN_BY_RATE, TURN_BY_KIND, 2);
+    true
+}
+
+/// The turn of the C-button's left and right buttons, in degrees.
+const C_BUTTON_TURN_ANGLE: f32 = 45.0;
+
+/// F15 \[fixed\]. The C-button turns: the C-button component's press first
+/// ([`CButtonTurn::press`], the action passes through, D), then by the action: 0
+/// turns left and 1 right by 45 degrees ([`turn_by`], its result), 2 puts the
+/// camera back behind the player (the row's reset 1 resets the pitch to the
+/// player's, 2 to the pitch component's high end; the yaw is the player's back yaw
+/// plus 180; returns 1); any other action returns 0.
+///
+/// # Panics
+///
+/// "dynamic camera mode out of range" for action 2 when the mode has no table row
+/// (V6), and as [`turn_by`].
+#[doc(alias = "func_80110E00")]
+pub fn c_button_turn<W: CameraState + PlayerWorld + CollisionWorld>(
+    world: &mut W,
+    camera: CameraRef,
+    action: i32,
+) -> i32 {
+    dynamic_of_mut(world, camera).c_button.press(action);
+    match action {
+        2 => {
+            let dynamic = dynamic_of(world, camera);
+            let (player, mode) = (dynamic.player(), dynamic.mode);
+            match world.cameras().mode_flags.rows[mode.row()].reset {
+                1 => {
+                    let pitch = world.pitch_of(player);
+                    request_pitch(world, camera, pitch);
+                }
+                2 => {
+                    let high = dynamic_of(world, camera).pitch.high();
+                    request_pitch(world, camera, high);
+                }
+                _ => {}
+            }
+            let yaw = back_yaw_of(world, player);
+            request_yaw(world, camera, yaw + 180.0)
+        }
+        0 => i32::from(turn_by(world, camera, -C_BUTTON_TURN_ANGLE)),
+        1 => i32::from(turn_by(world, camera, C_BUTTON_TURN_ANGLE)),
+        _ => 0,
+    }
+}
+
+/// F16 \[fixed\]. [`c_button_turn`] when the mode's table row allows it (its
+/// first halfword is not 0), else 0 \[D: K&R, both arguments pass through\].
+///
+/// # Panics
+///
+/// "dynamic camera mode out of range" for a mode without a table row (V6), and as
+/// [`c_button_turn`].
+#[doc(alias = "func_80110EFC")]
+pub fn c_button_turn_if_allowed<W: CameraState + PlayerWorld + CollisionWorld>(
+    world: &mut W,
+    camera: CameraRef,
+    action: i32,
+) -> i32 {
+    let mode = dynamic_of(world, camera).mode;
+    if world.cameras().mode_flags.rows[mode.row()].turnable != 0 {
+        c_button_turn(world, camera, action)
+    } else {
+        0
     }
 }
 
@@ -989,6 +1460,20 @@ mod tests {
 
     fn point(x: f32, y: f32, z: f32) -> Vec3 {
         Vec3 { x, y, z }
+    }
+
+    #[test]
+    fn a_new_dynamic_camera_is_the_zeroed_block_with_its_owner_and_player() {
+        let camera = DynamicCamera::new(CameraRef(1), PlayerSlot(2));
+        assert_eq!((camera.owner, camera.player), (CameraRef(1), PlayerSlot(2)));
+        assert_eq!(camera.mode, DynamicMode::NONE);
+        assert_eq!(
+            (camera.active, camera.first_person, camera.frozen),
+            (0, 0, 0)
+        );
+        assert_eq!(camera.position, Vec3::ZERO);
+        assert_eq!(camera.waypoint.count, 0);
+        assert_eq!(camera.yaw, Yaw::default());
     }
 
     #[test]

@@ -13,14 +13,21 @@
 //! (`func_800A4CA8`) and [`apply_zoom`] (`func_800A3BA8`). The rest of that
 //! plan's functions are ported by the rest of that plan.
 //!
+//! Step K1b-b (unit `k1b_camera_b`) ported [`set_zoom`] (`func_800A3D78`) and
+//! [`set_zoom_from_distance`] (`func_800A4EFC`). The latter reads the tracker's
+//! `found_last_frame` field, which is what `func_80090E30` (not yet ported) returns.
+//!
 //! Equivalence decisions:
 //! - The original reaches the block through the player's pointer at
 //!   Player+0x38 (`func_800A509C(player)`); the port's method is on the block,
 //!   which 4c copies out and back (INTERFACE 3.3, 4c row 1204).
 
+use crate::actors::framework::world::PlayerWorld;
 use crate::actors::player::PlayerSlot;
 use crate::subsystems::camera::dynamic::{dynamic_of_mut, set_distances};
+use crate::subsystems::camera::region_tracker::RegionTracker;
 use crate::subsystems::camera::{CameraRef, CameraState};
+use bt_core::math::scalar::abs_f32;
 use bt_render::gfx::split_screen::ViewHandle;
 
 // =================================================================== types
@@ -243,6 +250,65 @@ pub fn apply_zoom<W: CameraState>(
     if reset {
         dynamic_of_mut(world, camera).distance.reset_current();
     }
+}
+
+/// F7 \[fixed\]. A new zoom: nothing when it is the current one; else it is
+/// stored and applied ([`apply_zoom`], with `reset`). \[D: K&R; `func_800A4EFC`
+/// passes a fourth argument that is not read.\]
+///
+/// # Panics
+///
+/// As [`apply_zoom`].
+#[doc(alias = "func_800A3D78")]
+pub fn set_zoom<W: CameraState + PlayerWorld>(
+    world: &mut W,
+    player: PlayerSlot,
+    control: &mut PlayerCameraControl,
+    zoom: u8,
+    reset: bool,
+) {
+    if control.zoom != zoom {
+        control.zoom = zoom;
+        apply_zoom(world, player, control, reset);
+    }
+}
+
+/// F24 \[fixed\]. The zoom nearest to a distance: unless a zoom is requested
+/// (`requested_zoom` is not 0), the distances of the three presets' near values
+/// (whole numbers) are compared with `distance` and the nearest, the first of
+/// equal ones, becomes the zoom 1 to 3 ([`set_zoom`]; `reset` is whether the
+/// tracker found a region in the last frame, `func_80090E30`, the field's value).
+/// The original tests the player's record for NULL first; the port's caller
+/// lends the blocks of a player that has them.
+///
+/// # Panics
+///
+/// As [`set_zoom`].
+#[doc(alias = "func_800A4EFC")]
+pub fn set_zoom_from_distance<W: CameraState + PlayerWorld>(
+    world: &mut W,
+    player: PlayerSlot,
+    tracker: &RegionTracker,
+    control: &mut PlayerCameraControl,
+    distance: f32,
+) {
+    if control.requested_zoom != 0 {
+        return;
+    }
+    let distances = [0, 1, 2].map(|zoom| abs_f32(distance - control.presets[zoom][0] as f32));
+    let mut best = 0;
+    for zoom in 1..3 {
+        if distances[zoom] < distances[best] {
+            best = zoom;
+        }
+    }
+    set_zoom(
+        world,
+        player,
+        control,
+        best as u8 + 1,
+        tracker.found_last_frame != 0,
+    );
 }
 
 #[cfg(test)]

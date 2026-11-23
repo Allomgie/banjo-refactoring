@@ -430,3 +430,132 @@ stubs = [
   { callee = "func_800CACEC", args = ["u32", "f32[3]", "f32"], returns = "u32", value = 1 },
 ]
 notes = "A roster of five slots: slot 0 passes the five tests, slot 1 is not present, slot 2 is not in use (the second of the two asks is not made), slot 3 is not drawn and slot 4 is not shown; the answers are given per call, and a slot that fails a test does not ask the later ones."
+
+# ---- step K1b-b (unit k1b_camera_b): the planes of a frame ----
+#
+# func_80114774 (near_from_surroundings): the near plane from the probe of a frame
+# (func_80114184 with the wall mask 0x820020), the other players (func_8011447C:
+# the roster is empty here, func_800F5898 answers 0; compared by its own entry), the
+# marker actors (func_8011458C: the cubes' list func_800BE444 answers an object whose
+# first word is 0, no cube; [A] its loop is compared by its own entry) and the main
+# transition (func_800C954C, 0.8 of func_800C9588's 300), at least 25 beside a wall,
+# else 10. func_8011490C (update_planes) and func_80110164 (update_clip_planes, in
+# the controller's file) add the far plane from the play bounds and the mirror, the
+# override and the pane's zoom.
+
+[[layout]]
+name = "CellList"
+size = 4
+fields = [
+  { offset = 0x0, type = "u32", name = "first", range = [0.0, 0.0] },
+]
+
+[[layout]]
+name = "ViewWord"
+size = 0x40
+fields = [
+  { offset = 0x0, type = "u32", name = "view" },
+]
+
+[[function]]
+original = "func_80114774"
+b10 = "The sums, products and minima of the planes and the probes' distances take values just above the smallest normal float (stubs' vectors, the block's floats) to flushed results; unreachable through the callers (world coordinates; findings report, DEVIATIONS section 5)."
+rust = "near_from_surroundings"
+returns = "f32"
+inputs = [
+  { name = "state", type = "ClipBlock*" },
+  { name = "cam", type = "u32" },
+  { name = "camera", type = "i32", range = [0.0, 7.0] },
+  { name = "pos", type = "Vec3F*" },
+]
+allow = ["func_80114184", "func_8011413C", "func_80113FF0", "func_8011447C", "func_8011458C", "func_801143A4", "func_80114444", "func_800F0E00", "func_800F13F0", "func_800EF334", "func_800EF04C", "func_800EEAA4", "func_800EFB24", "func_800EEAD4", "func_800EF3DC", "func_800C9588", "func_800E36D0", "func_800EE84C", "func_8010FF80", "func_800A940C", "sqrtf"]
+traps = "float_to_int"
+stubs = [
+  { callee = "func_800F5898", returns = "i32", value = 0 },
+  { callee = "func_800BE444", args = ["f32[3]"], returns = "ptr", object = "CellList*" },
+  { callee = "func_800CA8F4", args = ["u32", { out = "f32[3]", range = [-5000.0, 5000.0] }, { out = "f32[3]", range = [-1.0, 1.0], special = [0.0] }] },
+  { callee = "func_800CB0E8", args = ["u32", { out = "f32[3]", range = [-1.0, 1.0] }, "i32"] },
+  { callee = "func_800CA740", args = ["u32", { out = "f32[3]", range = [-1.0, 1.0] }] },
+  { callee = "func_800C6A7C", args = ["f32[3]", { inout = "f32[3]", range = [-5000.0, 5000.0] }, { out = "f32[3]", range = [-1.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Hit*", nullable = true } },
+  { callee = "func_800C954C", returns = "i32", value = "random_bool" },
+]
+notes = "The near plane from the surroundings (see the comment above)."
+
+[[layout]]
+name = "PaneSlots"
+size = 0x78
+fields = [
+  { offset = 0x18, type = "i32[8]", name = "pane", range = [-1.0, 3.0], special = [0, 1] },
+]
+
+[[state]]
+name = "views"
+global = "D_801276D0"
+layout = "PaneSlots"
+
+[[layout]]
+name = "ClipCtrl"
+size = 0x40
+fields = [
+  { offset = 0x0, type = "u32", name = "view" },
+  { offset = 0x10, type = "ptr", name = "clip", points_to = "ClipBlock" },
+  { offset = 0x1C, type = "i32", name = "player", range = [0.0, 7.0], special = [0, 7] },
+]
+
+# func_8011490C (update_planes): the far plane from the play bounds
+# (func_800BED18) seen from the view (func_800CA8F4), grown by the mirror's
+# reflection of the corners when a mirror is on (func_800BCC58, func_800BCC28),
+# held to 1000 to 32000; the near plane 1/128 of it, the override, or at least 10
+# and the smaller of it and func_80114774; both divided by the pane's zoom
+# (func_800C5190, the pane of the player's slot func_800A940C) when it is not 1;
+# the one-frame override cleared; no stored triangle.
+[[function]]
+original = "func_8011490C"
+b10 = "The planes' sums, products and quotients take values just above the smallest normal float (stubs' vectors, the block's floats) to flushed results; unreachable through the callers (world coordinates; findings report, DEVIATIONS section 5)."
+rust = "update_planes"
+inputs = [
+  { name = "state", type = "ClipBlock*" },
+  { name = "camera", type = "ViewWord*" },
+  { name = "player", type = "i32", range = [0.0, 7.0], special = [0, 7] },
+]
+allow = ["func_80114774", "func_80114184", "func_8011413C", "func_80113FF0", "func_8011447C", "func_8011458C", "func_801143A4", "func_80114444", "func_800F0E00", "func_800F13F0", "func_800EF334", "func_800EF04C", "func_800EEAA4", "func_800EFB24", "func_800EEAD4", "func_800EF3DC", "func_800C9588", "func_800E36D0", "func_800EE84C", "func_8010FF80", "func_800A940C", "func_80114C9C", "func_80013728", "func_800F1418", "sqrtf"]
+traps = "float_to_int"
+stubs = [
+  { callee = "func_800BED18", args = [{ out = "i32[3]", range = [-30000.0, 30000.0] }, { out = "i32[3]", range = [-30000.0, 30000.0] }] },
+  { callee = "func_800CA8F4", args = ["u32", { out = "f32[3]", range = [-5000.0, 5000.0] }, { out = "f32[3]", range = [-1.0, 1.0], special = [0.0] }] },
+  { callee = "func_800BCC58", returns = "i32", value = "random_bool" },
+  { callee = "func_800BCC28", args = ["f32[3]", { out = "f32[3]", range = [-30000.0, 30000.0] }] },
+  { callee = "func_800C5190", args = ["i32"], returns = "f32", value = "random" },
+  { callee = "func_800F5898", returns = "i32", value = 0 },
+  { callee = "func_800BE444", args = ["f32[3]"], returns = "ptr", object = "CellList*" },
+  { callee = "func_800CB0E8", args = ["u32", { out = "f32[3]", range = [-1.0, 1.0] }, "i32"] },
+  { callee = "func_800CA740", args = ["u32", { out = "f32[3]", range = [-1.0, 1.0] }] },
+  { callee = "func_800C6A7C", args = ["f32[3]", { inout = "f32[3]", range = [-5000.0, 5000.0] }, { out = "f32[3]", range = [-1.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Hit*", nullable = true } },
+  { callee = "func_800C954C", returns = "i32", value = "random_bool" },
+]
+notes = "The planes of a frame (see the comment above)."
+
+[[function]]
+original = "func_80110164"
+b10 = "The planes' sums, products and quotients take values just above the smallest normal float (stubs' vectors, the block's floats) to flushed results; unreachable through the callers (world coordinates; findings report, DEVIATIONS section 5)."
+rust = "update_clip_planes"
+inputs = [
+  { name = "ctrl", type = "ClipCtrl*" },
+]
+allow = ["func_8011490C", "func_80114774", "func_80114184", "func_8011413C", "func_80113FF0", "func_8011447C", "func_8011458C", "func_801143A4", "func_80114444", "func_800F0E00", "func_800F13F0", "func_800EF334", "func_800EF04C", "func_800EEAA4", "func_800EFB24", "func_800EEAD4", "func_800EF3DC", "func_800C9588", "func_800E36D0", "func_800EE84C", "func_8010FF80", "func_800A940C", "func_80114C9C", "func_80013728", "func_800F1418", "sqrtf"]
+traps = "float_to_int"
+stubs = [
+  { callee = "func_800BED18", args = [{ out = "i32[3]", range = [-30000.0, 30000.0] }, { out = "i32[3]", range = [-30000.0, 30000.0] }] },
+  { callee = "func_800CA8F4", args = ["u32", { out = "f32[3]", range = [-5000.0, 5000.0] }, { out = "f32[3]", range = [-1.0, 1.0], special = [0.0] }] },
+  { callee = "func_800BCC58", returns = "i32", value = "random_bool" },
+  { callee = "func_800BCC28", args = ["f32[3]", { out = "f32[3]", range = [-30000.0, 30000.0] }] },
+  { callee = "func_800C5190", args = ["i32"], returns = "f32", value = "random" },
+  { callee = "func_800F5898", returns = "i32", value = 0 },
+  { callee = "func_800BE444", args = ["f32[3]"], returns = "ptr", object = "CellList*" },
+  { callee = "func_800CB0E8", args = ["u32", { out = "f32[3]", range = [-1.0, 1.0] }, "i32"] },
+  { callee = "func_800CA740", args = ["u32", { out = "f32[3]", range = [-1.0, 1.0] }] },
+  { callee = "func_800C6A7C", args = ["f32[3]", { inout = "f32[3]", range = [-5000.0, 5000.0] }, { out = "f32[3]", range = [-1.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Hit*", nullable = true } },
+  { callee = "func_800C954C", returns = "i32", value = "random_bool" },
+  { callee = "func_800CA6C0", args = ["u32", "f32", "f32"] },
+]
+notes = "The planes of a frame, then the view's clip range from the near and far planes."

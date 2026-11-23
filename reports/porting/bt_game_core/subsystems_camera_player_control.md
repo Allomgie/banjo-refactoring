@@ -86,3 +86,13 @@ The oracle test of this adapter installs the sine and arcsine tables (the pitch'
 - **Glitch candidates and narrowed domains:** none new (a slot outside 0 to 7 panics as `player_camera`).
 - **Deferred entries closed:** none.
 - **Oracle runs until green:** 2 (the first showed the missing tables of the test). The mutation check of the unit (one job over the six files, then survivors only) is in the final answer (this report is part of the hashed tree and is written before the last submit); the gate runs are there too.
+
+
+## Step K1b-b (unit `k1b_camera_b`, worker w3): `set_zoom`, `set_zoom_from_distance`
+
+| Original | Rust | Cases | Notes |
+|---|---|---|---|
+| `func_800A3D78` | `set_zoom` | 230 | none; zoom 0 to 5, reset any word |
+| `func_800A4EFC` | `set_zoom_from_distance` | 214 | none |
+
+`set_zoom_from_distance` reads `RegionTracker::found_last_frame`, which is what `func_80090E30` (the plan's F4, not in this unit) returns; the original's NULL test of the player is the caller's (the world lends blocks of a player that has them). No deviations from the plan; C lookups: none; glitch candidates: none. Oracle runs until green: 1.
