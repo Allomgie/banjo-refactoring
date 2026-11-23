@@ -1,0 +1,199 @@
+# Harness specification for the surface kind of
+# bt_game_core::subsystems::collision::queries (F18, plan g2/collision_resolve.md).
+#
+# core2/1EA1DA0.c (decomp dd255b2): `func_800C84B0`, the kind of surface a triangle's flags
+# give: water (bit 17) first, none for no material bits (flags 12..8), the table's kind for
+# the first entry whose key is the material, or 1. The table D_8011A930 (17 pairs of a key
+# and a kind, 0x88 bytes) is ROM content (R-1.1): its words are read from the build by
+# symbol and offset, and the adapter builds the port's `SurfaceKinds` from them. The
+# flags' special values are every material (32) with and without bit 17.
+
+module = "bt_game_core::subsystems::collision::queries"
+tu = "core2/1EA1DA0.c"
+verification = "snapshot"
+callees = "function"
+cases = 600
+
+# ---- rom ----
+
+[[rom]]
+name = "surface_table_0"
+global = "D_8011A930"
+type = "i32"
+
+[[rom]]
+name = "surface_table_1"
+global = "D_8011A934"
+type = "i32"
+
+[[rom]]
+name = "surface_table_2"
+global = "D_8011A938+0"
+type = "i32"
+
+[[rom]]
+name = "surface_table_3"
+global = "D_8011A938+4"
+type = "i32"
+
+[[rom]]
+name = "surface_table_4"
+global = "D_8011A938+8"
+type = "i32"
+
+[[rom]]
+name = "surface_table_5"
+global = "D_8011A938+12"
+type = "i32"
+
+[[rom]]
+name = "surface_table_6"
+global = "D_8011A938+16"
+type = "i32"
+
+[[rom]]
+name = "surface_table_7"
+global = "D_8011A938+20"
+type = "i32"
+
+[[rom]]
+name = "surface_table_8"
+global = "D_8011A938+24"
+type = "i32"
+
+[[rom]]
+name = "surface_table_9"
+global = "D_8011A938+28"
+type = "i32"
+
+[[rom]]
+name = "surface_table_10"
+global = "D_8011A938+32"
+type = "i32"
+
+[[rom]]
+name = "surface_table_11"
+global = "D_8011A938+36"
+type = "i32"
+
+[[rom]]
+name = "surface_table_12"
+global = "D_8011A938+40"
+type = "i32"
+
+[[rom]]
+name = "surface_table_13"
+global = "D_8011A938+44"
+type = "i32"
+
+[[rom]]
+name = "surface_table_14"
+global = "D_8011A938+48"
+type = "i32"
+
+[[rom]]
+name = "surface_table_15"
+global = "D_8011A938+52"
+type = "i32"
+
+[[rom]]
+name = "surface_table_16"
+global = "D_8011A938+56"
+type = "i32"
+
+[[rom]]
+name = "surface_table_17"
+global = "D_8011A938+60"
+type = "i32"
+
+[[rom]]
+name = "surface_table_18"
+global = "D_8011A938+64"
+type = "i32"
+
+[[rom]]
+name = "surface_table_19"
+global = "D_8011A938+68"
+type = "i32"
+
+[[rom]]
+name = "surface_table_20"
+global = "D_8011A938+72"
+type = "i32"
+
+[[rom]]
+name = "surface_table_21"
+global = "D_8011A938+76"
+type = "i32"
+
+[[rom]]
+name = "surface_table_22"
+global = "D_8011A938+80"
+type = "i32"
+
+[[rom]]
+name = "surface_table_23"
+global = "D_8011A938+84"
+type = "i32"
+
+[[rom]]
+name = "surface_table_24"
+global = "D_8011A938+88"
+type = "i32"
+
+[[rom]]
+name = "surface_table_25"
+global = "D_8011A938+92"
+type = "i32"
+
+[[rom]]
+name = "surface_table_26"
+global = "D_8011A938+96"
+type = "i32"
+
+[[rom]]
+name = "surface_table_27"
+global = "D_8011A938+100"
+type = "i32"
+
+[[rom]]
+name = "surface_table_28"
+global = "D_8011A938+104"
+type = "i32"
+
+[[rom]]
+name = "surface_table_29"
+global = "D_8011A938+108"
+type = "i32"
+
+[[rom]]
+name = "surface_table_30"
+global = "D_8011A938+112"
+type = "i32"
+
+[[rom]]
+name = "surface_table_31"
+global = "D_8011A938+116"
+type = "i32"
+
+[[rom]]
+name = "surface_table_32"
+global = "D_8011A938+120"
+type = "i32"
+
+[[rom]]
+name = "surface_table_33"
+global = "D_8011A938+124"
+type = "i32"
+
+# ---- functions ----
+
+# F18. Water (bit 17) first, none for no material, the table's kind, or unlisted.
+[[function]]
+original = "func_800C84B0"
+rust = "surface_kind"
+returns = "i32"
+inputs = [
+  { name = "flags", type = "u32", range = "any", special = [0x0, 0x100, 0x200, 0x300, 0x400, 0x500, 0x600, 0x700, 0x800, 0x900, 0xA00, 0xB00, 0xC00, 0xD00, 0xE00, 0xF00, 0x1000, 0x1100, 0x1200, 0x1300, 0x1400, 0x1500, 0x1600, 0x1700, 0x1800, 0x1900, 0x1A00, 0x1B00, 0x1C00, 0x1D00, 0x1E00, 0x1F00, 0x20000, 0x20500, 0x20A00, 0x20F00, 0x21400, 0x21900, 0x21E00, 0, 0xFFFFFFFF, 0x20000] },
+]
+

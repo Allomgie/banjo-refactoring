@@ -24745,3 +24745,46 @@ origin = []
 source = "decomp"
 confidence = "medium"
 summary = "T9 preferred. What the four gate bits of a timer's slot test, asked once per update: a cutscene runs, the main player is locked, its input is frozen, it is a drone that walks. The original passes them as four `int` arguments of `func_800CE59C`."
+
+# Types of wave 4b, part rest_collision_resolve (bt_game::subsystems::collision::mover and
+# actors::player::movement). SurfaceKind, SurfaceKinds and GroundHit are on main (K0-D).
+
+[[type]]
+name = "MoverState"
+module = "bt_game::subsystems::collision::mover"
+kind = "struct"
+size = 0x58
+origin = ["src/core2/1EADCF0.c:CollisionStateD4584"]
+source = "decomp"
+confidence = "high"
+summary = "T6 fixed. The mover's state (CollisionStateD4584, 0x58 bytes): the ground tracker's handle, the sweep's lift and radius, the hit hook and the refresh hook, the skipped surfaces, the last contact (triangle, vertices, normal), the marker stood on, and the bytes stuck, contact count and on ground; the hit hook's argument is a port field (the original passes the state's address). The player's state lives in its collision block (reached by MoverAt::Player), a move step's is a local."
+
+[[type]]
+name = "MoverPass"
+module = "bt_game::subsystems::collision::mover"
+kind = "struct"
+size = 0x90
+origin = ["src/core2/1EADCF0.c:CollisionRecordD4584"]
+source = "decomp"
+confidence = "high"
+summary = "T7 preferred. One pass of the mover (CollisionRecordD4584, a local array of five in the original): the pass's ends and their raised forms, the contact triangle and normal, the early test's hit and normal, the contact's vertices and the state's on-ground byte."
+
+[[type]]
+name = "MoverAt"
+module = "bt_game::subsystems::collision::mover"
+kind = "enum"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T9 fixed (APPLY_DECISIONS #8). Where the mover's state lives: the player's collision block (a slot, read and written through MovementWorld) or a move step's local state."
+
+[[type]]
+name = "GroundTrackerRef"
+module = "bt_game::actors::player::movement"
+kind = "newtype"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The handle of a player's ground tracker (the block the mover state's first word points to): the owning player's slot. 4c's (movement_ground.md T1); declared by collision_resolve (D-4b-5) for MoverState::ground_tracker."

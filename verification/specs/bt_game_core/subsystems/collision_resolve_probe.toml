@@ -1,0 +1,157 @@
+# Harness specification for the vertical probes of
+# bt_game_core::subsystems::collision::queries (F16 and F17, plan
+# g2/collision_resolve.md).
+#
+# core2/1E9F060.c (decomp dd255b2): `func_800C5BE4` (one vertical segment: the map alone when
+# every material is skipped, else every provider) and `func_800C5CC0` (the same in two parts
+# when the span exceeds 500). The record the probe fills is a `GroundHit` object (0x1C bytes:
+# the normal through the query, the end's height, the flags, the cleared halfword at +0x14,
+# the untouched halfword at +0x16 and the owner of the last hit). The providers' queries and
+# the last hit's owner (`func_800C69FC`) are the module's own (on main, `allow`); the map's and
+# the cube props' tests and the owner getter are stubs, as in collision_resolve.toml.
+
+module = "bt_game_core::subsystems::collision::queries"
+tu = "core2/1E9F060.c"
+verification = "snapshot"
+callees = "function"
+cases = 600
+
+# ---- layouts ----
+
+[[layout]]
+name = "Vec3"
+size = 12
+fields = [
+  { offset = 0x0, type = "f32", name = "x", range = [-1000.0, 1000.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x4, type = "f32", name = "y", range = [-1000.0, 1000.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x8, type = "f32", name = "z", range = [-1000.0, 1000.0], special = [0.0, 1.0, -1.0] },
+]
+
+# A triangle a provider's test hands out (the pointer is the result): the vertex
+# indices, the halfword at +6 (CollisionTriangle::unknown_06) and the flags.
+[[layout]]
+name = "Triangle"
+size = 12
+fields = [
+  { offset = 0x0, type = "u16[3]", name = "vertex", range = "any" },
+  { offset = 0x6, type = "i16", name = "unknown_06", range = "any" },
+  { offset = 0x8, type = "u32", name = "flags", range = "any", special = [0, 0x10000, 0x20000, 0x1F00, 0x20020, 0x11F00] },
+]
+
+# A model a provider's owner getter hands out.
+[[layout]]
+name = "Owner"
+size = 4
+fields = [
+  { offset = 0x0, type = "u32", name = "id", range = "any" },
+]
+
+# D_8012AA40 and D_8012AAC4: the registry of providers and the last hit's owner. The
+# registry is one state block of 0x88 bytes: eight entries of four function words (the
+# segment test, the sweep test, the sphere test and the owner getter), the end pointer
+# (+0x80) and the last hit's owner (+0x84, the word D_8012AAC4). The test writes whole
+# entries (all four words of the map's provider or the three of the cube props' with a 0
+# owner) and the end pointer, which a layout cannot draw.
+[[layout]]
+name = "Providers"
+size = 0x88
+fields = [
+  { offset = 0x0, type = "fn", name = "entry0_line_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x4, type = "fn", name = "entry0_sweep_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x8, type = "fn", name = "entry0_vertical_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0xc, type = "fn", name = "entry0_get_owner", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x10, type = "fn", name = "entry1_line_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x14, type = "fn", name = "entry1_sweep_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x18, type = "fn", name = "entry1_vertical_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x1c, type = "fn", name = "entry1_get_owner", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x20, type = "fn", name = "entry2_line_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x24, type = "fn", name = "entry2_sweep_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x28, type = "fn", name = "entry2_vertical_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x2c, type = "fn", name = "entry2_get_owner", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x30, type = "fn", name = "entry3_line_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x34, type = "fn", name = "entry3_sweep_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x38, type = "fn", name = "entry3_vertical_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x3c, type = "fn", name = "entry3_get_owner", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x40, type = "fn", name = "entry4_line_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x44, type = "fn", name = "entry4_sweep_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x48, type = "fn", name = "entry4_vertical_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x4c, type = "fn", name = "entry4_get_owner", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x50, type = "fn", name = "entry5_line_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x54, type = "fn", name = "entry5_sweep_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x58, type = "fn", name = "entry5_vertical_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x5c, type = "fn", name = "entry5_get_owner", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x60, type = "fn", name = "entry6_line_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x64, type = "fn", name = "entry6_sweep_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x68, type = "fn", name = "entry6_vertical_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x6c, type = "fn", name = "entry6_get_owner", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x70, type = "fn", name = "entry7_line_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x74, type = "fn", name = "entry7_sweep_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x78, type = "fn", name = "entry7_vertical_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x7c, type = "fn", name = "entry7_get_owner", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x80, type = "ptr", name = "end" },
+  { offset = 0x84, type = "ptr", name = "hit_owner", points_to = "Owner", nullable = true },
+]
+
+# The probe's record: the normal, the end's height, the flags, the two halfwords and the
+# owner of the last hit.
+[[layout]]
+name = "GroundHit"
+size = 0x1C
+fields = [
+  { offset = 0x00, type = "f32[3]", name = "normal", range = [-1.0, 1.0], special = [0.0, 1.0] },
+  { offset = 0x0C, type = "f32", name = "height", range = [-1000.0, 1000.0] },
+  { offset = 0x10, type = "u32", name = "flags", range = "any" },
+  { offset = 0x14, type = "u16", name = "reserved", range = "any" },
+  { offset = 0x16, type = "u16", name = "spare", range = "any" },
+  { offset = 0x18, type = "ptr", name = "owner" },
+]
+
+# ---- state ----
+
+[[state]]
+name = "providers"
+global = "D_8012AA40"
+layout = "Providers"
+
+# ---- functions ----
+
+# F16. The vertical segment from `from_y` to `to_y` over the position: the map alone when
+# every material is skipped (0x1F00), else every provider.
+[[function]]
+original = "func_800C5BE4"
+rust = "probe"
+returns = "ptr"
+allow = ["func_800C6A7C", "func_800C69FC", "func_800EE7F8", "func_800EFB24", "func_800EF368", "func_800EF04C", "func_800EF3DC", "func_800EFA4C", "func_800EE780", "func_800EF934", "func_800EF410", "func_800EEAA4", "func_800EEB40", "func_800EF2A0", "func_800EFA20", "func_800EEF24", "func_800EF334", "sqrtf", "mlAbsF"]
+inputs = [
+  { name = "position", type = "Vec3*" },
+  { name = "from_y", type = "f32", range = [-1000.0, 1000.0], special = [0.0, 500.0, -500.0, 250.0, -250.0, 1.0, 1000.0, -1000.0] },
+  { name = "to_y", type = "f32", range = [-1000.0, 1000.0], special = [0.0, 500.0, -500.0, 250.0, -250.0, 1.0, 1000.0, -1000.0] },
+  { name = "skip", type = "u32", range = "any", special = [0x1F00, 0x1F00, 0, 0x10000, 0x20020, 0xFFFFFFFF] },
+  { name = "hit", type = "GroundHit*" },
+]
+stubs = [
+  { callee = "func_800BEF00", args = ["f32[3]", { inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800CD23C", args = ["f32[3]", { inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800BEB4C", returns = "ptr", object = { type = "Owner*", nullable = true } },
+]
+
+# F17. F16 in two parts when the span exceeds 500 (the second starts one unit back into the
+# first); equality is one probe.
+[[function]]
+original = "func_800C5CC0"
+rust = "probe_in_steps"
+returns = "ptr"
+allow = ["func_800C5BE4", "func_800C6A7C", "func_800C69FC", "func_800EE7F8", "func_800EFB24", "func_800EF368", "func_800EF04C", "func_800EF3DC", "func_800EFA4C", "func_800EE780", "func_800EF934", "func_800EF410", "func_800EEAA4", "func_800EEB40", "func_800EF2A0", "func_800EFA20", "func_800EEF24", "func_800EF334", "sqrtf", "mlAbsF"]
+inputs = [
+  { name = "position", type = "Vec3*" },
+  { name = "from_y", type = "f32", range = [-1000.0, 1000.0], special = [0.0, 500.0, -500.0, 250.0, -250.0, 1.0, 1000.0, -1000.0] },
+  { name = "to_y", type = "f32", range = [-1000.0, 1000.0], special = [0.0, 500.0, -500.0, 250.0, -250.0, 1.0, 1000.0, -1000.0] },
+  { name = "skip", type = "u32", range = "any", special = [0x1F00, 0x1F00, 0, 0x10000, 0x20020, 0xFFFFFFFF] },
+  { name = "hit", type = "GroundHit*" },
+]
+stubs = [
+  { callee = "func_800BEF00", args = ["f32[3]", { inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800CD23C", args = ["f32[3]", { inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800BEB4C", returns = "ptr", object = { type = "Owner*", nullable = true } },
+]
+

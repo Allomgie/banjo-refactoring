@@ -4,7 +4,7 @@
 
 decomp_commit = "3b88d228422c90f43051d76cdeb2c30d6eb7e2f3"
 definitions = 3515
-counts = { alias = 657, anonymous = 187, canonical = 352, cast_view = 19, kind_state = 7, layout = 3, local_data = 40, private = 2048, shared = 202 }
+counts = { alias = 657, anonymous = 187, canonical = 354, cast_view = 19, kind_state = 7, layout = 3, local_data = 40, private = 2046, shared = 202 }
 
 local = [
   { file = "include/bs.h", line = 6, name = "BsScriptType", kind = "enum", size = 0x4, class = "canonical", of = "StateScriptKind", module = "unknown", basis = "types.toml" },
@@ -856,8 +856,8 @@ local = [
   { file = "src/core2/1EAD060.c", line = 20, name = "G_D389C", kind = "struct", size = 0xC, class = "private", module = "bt_game::session", basis = "no evidence that it views a shared type" },
   { file = "src/core2/1EAD6C0.c", line = 9, name = "S8_D3F58", kind = "struct", size = 0x8, class = "shared", group = "1EAD6C0.c:S8_D3F58", module = "bt_game::subsystems::cheats", basis = "same layout in 2 TUs" },
   { file = "src/core2/1EAD6C0.c", line = 21, name = "P8011B620", kind = "struct", size = 0x4, class = "private", module = "bt_game::subsystems::cheats", basis = "no evidence that it views a shared type" },
-  { file = "src/core2/1EADCF0.c", line = 5, name = "CollisionStateD4584", kind = "struct", size = 0x58, class = "private", module = "bt_game::subsystems::collision", basis = "no evidence that it views a shared type" },
-  { file = "src/core2/1EADCF0.c", line = 24, name = "CollisionRecordD4584", kind = "struct", size = 0x90, class = "private", module = "bt_game::subsystems::collision", basis = "no evidence that it views a shared type" },
+  { file = "src/core2/1EADCF0.c", line = 5, name = "CollisionStateD4584", kind = "struct", size = 0x58, class = "canonical", of = "MoverState", module = "bt_game::subsystems::collision", basis = "types.toml" },
+  { file = "src/core2/1EADCF0.c", line = 24, name = "CollisionRecordD4584", kind = "struct", size = 0x90, class = "canonical", of = "MoverPass", module = "bt_game::subsystems::collision", basis = "types.toml" },
   { file = "src/core2/1EAE6C0.c", line = 8, name = "LocalEntry", kind = "struct", size = 0x3, class = "shared", group = "1EA9160.c:LocalRecord", module = "bt_game::actors::player::vitals", basis = "same layout in 3 TUs" },
   { file = "src/core2/1EAED30.c", line = 7, name = "local_type", kind = "struct", size = 0x8, class = "canonical", of = "SlotTable", module = "bt_assets::cache", split_tu = true, basis = "types.toml" },
   { file = "src/core2/1EAED30.c", line = 23, name = "AssetD5B34", kind = "struct", size = 0x4, class = "canonical", of = "AssetTableEntry", module = "bt_assets::cache", split_tu = true, basis = "types.toml" },

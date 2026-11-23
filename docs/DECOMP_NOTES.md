@@ -584,6 +584,10 @@ Bugs in the game itself (category G) are not listed here; they are in
 | `core2/1EEC780.c` | `func_80113D30` | Normalises the direction from the camera to the target sphere's centre into `dir` (`func_800EF410`) and never reads it; the loop's offsets come from the sphere's radius alone | k1b_camera_a, 2026-11-22 |
 | `core2/1EE9AB0.c` | `func_80111018` | Calls the collision's release `func_80113410()` without an argument (the dynamic camera passes through in `$a0`); the copy's size is `D_80137372 - 0x98`, the sum of the 25 components' sizes each padded to four bytes | k1b_camera_a, 2026-11-22 |
 | `core2/1EED8E0.c` | `func_8011447C` | Calls `func_80114444(i)` for the radius factor although the function is declared without a parameter: the slot passes through in `$a0` to `func_800F5410` | k1b_camera_a, 2026-11-22 |
+| `core2/1ED4440.c` `func_800FAB50` | The copy of `end` is a K&R call `func_800EE7F8(hit_pos)` with one argument; the second argument register still holds `end` | the port copies `end` (`g2/collision_resolve.md` F1) |
+| `core2/1ED4440.c` `func_800FB3C0` | The squared distance is `func_800EEB40()` called without arguments; the registers still hold the two points | the port passes `start` and `end` (F13) |
+| `core2/1EADCF0.c` `func_800D4564`, `func_800D4D5C` | `func_800D4564()` takes no parameter but passes the state's vertices on in the argument register; `func_800D4D5C` hands `func_800EA600` the hook alone and the state's address stays in the second register, which becomes the hook's argument | the port passes the vertices through the world and the state's `hook_argument` (F21, F29) |
+| `core2/1EADCF0.c` `func_800D4584` | The previous position is a parameter the function writes (the pushed start, `func_800FAE44`), not only reads | the port takes it as `&mut` (F22) |
 
 The trial translations were quick and not checked against the assembly; each
 entry should be confirmed before it is acted on.

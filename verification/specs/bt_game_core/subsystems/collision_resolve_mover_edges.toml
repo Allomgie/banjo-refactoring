@@ -1,0 +1,632 @@
+# Harness specification for the boundaries of func_800D4584 (F22, plan g2/collision_resolve.md)
+# that collision_resolve_mover.toml reaches by chance only: the squared length of a pass's move
+# around 100, the normals around 0.01, 0.02 and 0.6 (fixed in the stubs), the tracker's step
+# height less one against the end's height moved by the early test, the height of the end
+# equal to the previous one, and the end's height within 0.01 of the triangle's plane. The test
+# (collision_resolve.rs, `populate`) builds the positions and the vertices from the entry's name.
+# Everything else is the mover's specification: layouts, state, stubs.
+#
+# core2/1EADCF0.c (decomp dd255b2): the snap to the tracked ground (func_800D4400), the
+# vertices of the last hit (func_800D4534, func_800D4564), the move-and-slide
+# (func_800D4584) and the tracker's refresh (func_800D4D5C).
+#
+# The mover's state is a `MoverState` object (0x58 bytes) of the case. The port reads it
+# whole into its record and writes it back (`MoverAt::Local`: the adapter's own record;
+# `MoverAt::Player`: the world's mover_state / set_mover_state over the same object); each
+# function has an entry per form (`rust` ends in `_local` or `_player`). The ground tracker
+# is an object of the case (`Tracker`); the handle `GroundTrackerRef(slot 0)` stands for it.
+# The hit hook (+0x0C) and the refresh hook (+0x10) are `fn` words of two functions of the
+# build each; the refresh hooks are stubs (the original calls through the word), logged
+# with the state's address, and the hit hook is stored in D_80132DD0 by func_800EA600 (which
+# runs for real) with the state's address as its argument (the port passes the state's
+# `hook_argument`, which the adapter sets to the state's reference).
+#
+# The module's own functions run for real (R-reach: the providers' queries, the margin
+# segment, the push-out, the slide, the sweeps, the hook setters, the vertices); the
+# registry D_8012AA40 is state and the test writes it as in collision_resolve.toml. The
+# callees of other modules are stubs: the providers' tests, the six calls on the tracker
+# (func_800C6784 floor height, func_800C675C floor normal, func_800C673C step height,
+# func_800C68AC position, func_800C68CC skip flags, func_800C65E0 update), and the progress
+# flag func_800DA298 (0x664, the mover off: 0 here, 1 in the `_off` entries). The vertices of
+# the last hit (func_800AAD28, core2/1E83B90.c of world::spatial) are a pure copy of the block
+# D_80127938 (36 bytes) to the caller's pointer: it runs for real and the block is state;
+# the adapter's `last_hit_vertices` reads the same block. A stub could not log the pointer
+# it writes through (the state's own vertices or a local of the frame, which the port's
+# `[Vec3; 3]` result does not tell apart); this keeps the data flow compared.
+#
+# The sweep stubs hand out the same triangle in every call of a case (a stub's output is the
+# same in every call, I17), so the passes of one case see one triangle or none: the branches
+# of the third pass that need two different triangles (the combined normal) are covered by
+# the unit tests of the module only.
+
+module = "bt_game_core::subsystems::collision::mover"
+tu = "core2/1EADCF0.c"
+verification = "snapshot"
+callees = "function"
+cases = 400
+
+# ---- layouts ----
+
+[[layout]]
+name = "Vec3"
+size = 12
+fields = [
+  { offset = 0x0, type = "f32", name = "x", range = [-1000.0, 1000.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x4, type = "f32", name = "y", range = [-1000.0, 1000.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x8, type = "f32", name = "z", range = [-1000.0, 1000.0], special = [0.0, 1.0, -1.0] },
+]
+
+# A triangle a provider's test hands out (the pointer is the result): the vertex
+# indices, the halfword at +6 (CollisionTriangle::unknown_06) and the flags.
+[[layout]]
+name = "Triangle"
+size = 12
+fields = [
+  { offset = 0x0, type = "u16[3]", name = "vertex", range = "any" },
+  { offset = 0x6, type = "i16", name = "unknown_06", range = "any" },
+  { offset = 0x8, type = "u32", name = "flags", range = "any", special = [0, 0x10000, 0x20000, 0x1F00, 0x20020, 0x11F00] },
+]
+
+# A model a provider's owner getter hands out.
+[[layout]]
+name = "Owner"
+size = 4
+fields = [
+  { offset = 0x0, type = "u32", name = "id", range = "any" },
+]
+
+# D_8012AA40 and D_8012AAC4: the registry of providers and the last hit's owner. The
+# registry is one state block of 0x88 bytes: eight entries of four function words (the
+# segment test, the sweep test, the sphere test and the owner getter), the end pointer
+# (+0x80) and the last hit's owner (+0x84, the word D_8012AAC4). The test writes whole
+# entries (all four words of the map's provider or the three of the cube props' with a 0
+# owner) and the end pointer, which a layout cannot draw.
+[[layout]]
+name = "Providers"
+size = 0x88
+fields = [
+  { offset = 0x0, type = "fn", name = "entry0_line_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x4, type = "fn", name = "entry0_sweep_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x8, type = "fn", name = "entry0_vertical_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0xc, type = "fn", name = "entry0_get_owner", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x10, type = "fn", name = "entry1_line_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x14, type = "fn", name = "entry1_sweep_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x18, type = "fn", name = "entry1_vertical_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x1c, type = "fn", name = "entry1_get_owner", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x20, type = "fn", name = "entry2_line_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x24, type = "fn", name = "entry2_sweep_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x28, type = "fn", name = "entry2_vertical_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x2c, type = "fn", name = "entry2_get_owner", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x30, type = "fn", name = "entry3_line_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x34, type = "fn", name = "entry3_sweep_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x38, type = "fn", name = "entry3_vertical_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x3c, type = "fn", name = "entry3_get_owner", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x40, type = "fn", name = "entry4_line_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x44, type = "fn", name = "entry4_sweep_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x48, type = "fn", name = "entry4_vertical_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x4c, type = "fn", name = "entry4_get_owner", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x50, type = "fn", name = "entry5_line_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x54, type = "fn", name = "entry5_sweep_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x58, type = "fn", name = "entry5_vertical_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x5c, type = "fn", name = "entry5_get_owner", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x60, type = "fn", name = "entry6_line_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x64, type = "fn", name = "entry6_sweep_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x68, type = "fn", name = "entry6_vertical_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x6c, type = "fn", name = "entry6_get_owner", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x70, type = "fn", name = "entry7_line_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x74, type = "fn", name = "entry7_sweep_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x78, type = "fn", name = "entry7_vertical_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x7c, type = "fn", name = "entry7_get_owner", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x80, type = "ptr", name = "end" },
+  { offset = 0x84, type = "ptr", name = "hit_owner", points_to = "Owner", nullable = true },
+]
+# The mover's state (CollisionStateD4584); the ground tracker is non-NULL.
+[[layout]]
+name = "MoverState"
+size = 0x58
+fields = [
+  { offset = 0x00, type = "ptr", name = "ground_tracker", points_to = "Tracker" },
+  { offset = 0x04, type = "f32", name = "lift", range = [0.0, 80.0], special = [0.0, 1.0, 10.0, 38.0] },
+  { offset = 0x08, type = "f32", name = "radius", range = [0.0, 80.0], special = [0.0, 1.0, 10.0, 38.0] },
+  { offset = 0x0C, type = "fn", name = "on_hit", one_of = ["func_80109FB8", "func_800C6920"] },
+  { offset = 0x10, type = "fn", name = "refresh", one_of = ["func_800D5270", "func_800D52A4"] },
+  { offset = 0x14, type = "u32", name = "skip", range = "any", special = [0, 0x20020, 0x1F00, 0x10000, 0xFFFFFFFF] },
+  { offset = 0x18, type = "u8", name = "was_on_ground", range = "any" },
+  { offset = 0x1C, type = "ptr", name = "contact", points_to = "Triangle", nullable = true },
+  { offset = 0x20, type = "f32[9]", name = "contact_vertices", range = [-1000.0, 1000.0] },
+  { offset = 0x44, type = "f32[3]", name = "contact_normal", range = [-1.0, 1.0] },
+  { offset = 0x50, type = "u32", name = "standing_on", range = [0, 8] },
+  { offset = 0x54, type = "u8", name = "stuck", range = [0, 2], special = [0, 1, 2] },
+  { offset = 0x55, type = "u8", name = "contact_count", range = "any", special = [0, 1, 253, 254, 255] },
+  { offset = 0x56, type = "u8", name = "on_ground", range = [0, 2], special = [0, 1, 2] },
+]
+
+# The same with a ground tracker that may be NULL (func_800D4584 tests it).
+[[layout]]
+name = "MoverStateOpt"
+size = 0x58
+fields = [
+  { offset = 0x00, type = "ptr", name = "ground_tracker", points_to = "Tracker", nullable = true },
+  { offset = 0x04, type = "f32", name = "lift", range = [0.0, 80.0], special = [0.0, 1.0, 10.0, 38.0] },
+  { offset = 0x08, type = "f32", name = "radius", range = [0.0, 80.0], special = [0.0, 1.0, 10.0, 38.0] },
+  { offset = 0x0C, type = "fn", name = "on_hit", one_of = ["func_80109FB8", "func_800C6920"] },
+  { offset = 0x10, type = "fn", name = "refresh", one_of = ["func_800D5270", "func_800D52A4"] },
+  { offset = 0x14, type = "u32", name = "skip", range = "any", special = [0, 0x20020, 0x1F00, 0x10000, 0xFFFFFFFF] },
+  { offset = 0x18, type = "u8", name = "was_on_ground", range = "any" },
+  { offset = 0x1C, type = "ptr", name = "contact", points_to = "Triangle", nullable = true },
+  { offset = 0x20, type = "f32[9]", name = "contact_vertices", range = [-1000.0, 1000.0] },
+  { offset = 0x44, type = "f32[3]", name = "contact_normal", range = [-1.0, 1.0] },
+  { offset = 0x50, type = "u32", name = "standing_on", range = [0, 8] },
+  { offset = 0x54, type = "u8", name = "stuck", range = [0, 2], special = [0, 1, 2] },
+  { offset = 0x55, type = "u8", name = "contact_count", range = "any", special = [0, 1, 253, 254, 255] },
+  { offset = 0x56, type = "u8", name = "on_ground", range = [0, 2], special = [0, 1, 2] },
+]
+
+# The ground tracker (the 0xA0-byte block the state's first word names): the calls on it are stubs.
+[[layout]]
+name = "Tracker"
+size = 0xA0
+fields = [
+  { offset = 0x0, type = "u32", name = "word", range = "any" },
+]
+
+# The three vertices of the last hit, D_80127938 (36 bytes; D_8012795C is its end).
+[[layout]]
+name = "LastVertices"
+size = 36
+fields = [
+  { offset = 0x0, type = "f32[9]", name = "vertices", range = [-1000.0, 1000.0], special = [0.0, 1.0] },
+]
+
+# What a hook that gets the state (or the tracker, which a case may make the state itself)
+# writes into it: the skipped surfaces, the old on-ground byte, `stuck`, the contact count and `on_ground`.
+[[layout]]
+name = "StateWrites"
+size = 0x58
+fields = [
+  { offset = 0x14, type = "u32", name = "skip", range = "any", special = [0, 0x20020, 0x1F00] },
+  { offset = 0x18, type = "u8", name = "was_on_ground", range = "any" },
+  { offset = 0x54, type = "u8", name = "stuck", range = [0, 2] },
+  { offset = 0x55, type = "u8", name = "contact_count", range = "any", special = [0, 255] },
+  { offset = 0x56, type = "u8", name = "on_ground", range = [0, 2], special = [0, 1, 2] },
+]
+
+# The vertices a function writes (the state's +0x20 for func_800D4564).
+[[layout]]
+name = "Vertices"
+size = 36
+fields = [
+  { offset = 0x0, type = "f32[9]", name = "vertices", range = [-1000.0, 1000.0] },
+]
+
+# D_80132DD0: the marker-hit hook and its argument.
+[[layout]]
+name = "Hook"
+size = 8
+fields = [
+  { offset = 0x0, type = "fn", name = "hook", one_of = ["func_80109FB8", "func_800C6920"] },
+  { offset = 0x4, type = "i32", name = "argument", range = "any", special = [0, 1, -1] },
+]
+
+# ---- state ----
+
+[[state]]
+name = "providers"
+global = "D_8012AA40"
+layout = "Providers"
+
+[[state]]
+name = "hook"
+global = "D_80132DD0"
+layout = "Hook"
+
+[[state]]
+name = "last_vertices"
+global = "D_80127938"
+layout = "LastVertices"
+
+# ---- functions ----
+
+# F22, the boundary case `edge_plain`.
+[[function]]
+original = "func_800D4584"
+rust = "edge_plain"
+allow = ["func_800C6A7C", "func_800C6B78", "func_800C6C94", "func_800FAE44", "func_800FABF4", "func_800FAB50", "func_800FACA0", "func_800FAF78", "func_800FB434", "func_800D4400", "func_800D4534", "func_800D4564", "func_800D4D5C", "func_800EA600", "func_800EA614", "func_800AAD28", "func_800F03AC", "func_800F0274", "func_800F0524", "func_800F0410", "func_800F0CB4", "func_800EF174", "func_800EE97C", "func_800EEFD4", "func_800EEF94", "func_800EE7F8", "func_800EFB24", "func_800EF368", "func_800EF04C", "func_800EF3DC", "func_800EFA4C", "func_800EE780", "func_800EF934", "func_800EF410", "func_800EEAA4", "func_800EEB40", "func_800EF2A0", "func_800EFA20", "func_800EEF24", "func_800EF334", "sqrtf", "mlAbsF"]
+b10 = "a sum, difference or product of operands just above the smallest normal float is subnormal; the console flushes it to zero, the host keeps it (B-10, docs/DEVIATIONS.md section 5). As func_800D4584 in collision_resolve_mover.toml (the geometry functions and the position sums); the entries here use whole-unit and fixed values, so the special values that decide are the layouts' only."
+inputs = [
+  { name = "state", type = "MoverState*" },
+  { name = "previous", type = "Vec3*" },
+  { name = "position", type = "Vec3*" },
+  { name = "motion", type = "Vec3*" },
+]
+stubs = [
+  { callee = "func_800BEF00", args = ["f32[3]", { inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800CD23C", args = ["f32[3]", { inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800BF0E0", args = ["f32[3]", { inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, "f32", { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "i32", "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800CD3A8", args = ["f32[3]", { inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, "f32", { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "i32", "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800BF228", args = [{ inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, "f32", { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800CD544", args = [{ inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, "f32", { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800BEB4C", returns = "ptr", object = { type = "Owner*", nullable = true } },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = 0 },
+  { callee = "func_800C6784", args = ["ptr"], returns = "f32", value = 0.0 },
+  { callee = "func_800C675C", args = ["ptr", { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0, 0.432, 0.9, -1.0] }] },
+  { callee = "func_800C673C", args = ["ptr"], returns = "f32", value = 0.0 },
+  { callee = "func_800C68AC", args = ["ptr", "f32[3]"] },
+  { callee = "func_800C68CC", args = ["ptr", "u32"] },
+  { callee = "func_800C65E0", args = [{ inout = "StateWrites*" }] },
+  { callee = "func_800D5270", args = [{ inout = "StateWrites*" }] },
+  { callee = "func_800D52A4", args = [{ inout = "StateWrites*" }] },
+]
+
+# F22, the boundary case `edge_sweep_normal_0`.
+[[function]]
+original = "func_800D4584"
+rust = "edge_sweep_normal_0"
+allow = ["func_800C6A7C", "func_800C6B78", "func_800C6C94", "func_800FAE44", "func_800FABF4", "func_800FAB50", "func_800FACA0", "func_800FAF78", "func_800FB434", "func_800D4400", "func_800D4534", "func_800D4564", "func_800D4D5C", "func_800EA600", "func_800EA614", "func_800AAD28", "func_800F03AC", "func_800F0274", "func_800F0524", "func_800F0410", "func_800F0CB4", "func_800EF174", "func_800EE97C", "func_800EEFD4", "func_800EEF94", "func_800EE7F8", "func_800EFB24", "func_800EF368", "func_800EF04C", "func_800EF3DC", "func_800EFA4C", "func_800EE780", "func_800EF934", "func_800EF410", "func_800EEAA4", "func_800EEB40", "func_800EF2A0", "func_800EFA20", "func_800EEF24", "func_800EF334", "sqrtf", "mlAbsF"]
+b10 = "a sum, difference or product of operands just above the smallest normal float is subnormal; the console flushes it to zero, the host keeps it (B-10, docs/DEVIATIONS.md section 5). As func_800D4584 in collision_resolve_mover.toml (the geometry functions and the position sums); the entries here use whole-unit and fixed values, so the special values that decide are the layouts' only."
+inputs = [
+  { name = "state", type = "MoverState*" },
+  { name = "previous", type = "Vec3*" },
+  { name = "position", type = "Vec3*" },
+  { name = "motion", type = "Vec3*" },
+]
+stubs = [
+  { callee = "func_800BEF00", args = ["f32[3]", { inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800CD23C", args = ["f32[3]", { inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800BF0E0", args = ["f32[3]", { inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, "f32", { out = "f32[3]", value = [0.5, 0.005, 0.5] }, "i32", "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800CD3A8", args = ["f32[3]", { inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, "f32", { out = "f32[3]", value = [0.5, 0.005, 0.5] }, "i32", "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800BF228", args = [{ inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, "f32", { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800CD544", args = [{ inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, "f32", { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800BEB4C", returns = "ptr", object = { type = "Owner*", nullable = true } },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = 0 },
+  { callee = "func_800C6784", args = ["ptr"], returns = "f32", value = 0.0 },
+  { callee = "func_800C675C", args = ["ptr", { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0, 0.432, 0.9, -1.0] }] },
+  { callee = "func_800C673C", args = ["ptr"], returns = "f32", value = 0.0 },
+  { callee = "func_800C68AC", args = ["ptr", "f32[3]"] },
+  { callee = "func_800C68CC", args = ["ptr", "u32"] },
+  { callee = "func_800C65E0", args = [{ inout = "StateWrites*" }] },
+  { callee = "func_800D5270", args = [{ inout = "StateWrites*" }] },
+  { callee = "func_800D52A4", args = [{ inout = "StateWrites*" }] },
+]
+
+# F22, the boundary case `edge_sweep_normal_1`.
+[[function]]
+original = "func_800D4584"
+rust = "edge_sweep_normal_1"
+allow = ["func_800C6A7C", "func_800C6B78", "func_800C6C94", "func_800FAE44", "func_800FABF4", "func_800FAB50", "func_800FACA0", "func_800FAF78", "func_800FB434", "func_800D4400", "func_800D4534", "func_800D4564", "func_800D4D5C", "func_800EA600", "func_800EA614", "func_800AAD28", "func_800F03AC", "func_800F0274", "func_800F0524", "func_800F0410", "func_800F0CB4", "func_800EF174", "func_800EE97C", "func_800EEFD4", "func_800EEF94", "func_800EE7F8", "func_800EFB24", "func_800EF368", "func_800EF04C", "func_800EF3DC", "func_800EFA4C", "func_800EE780", "func_800EF934", "func_800EF410", "func_800EEAA4", "func_800EEB40", "func_800EF2A0", "func_800EFA20", "func_800EEF24", "func_800EF334", "sqrtf", "mlAbsF"]
+b10 = "a sum, difference or product of operands just above the smallest normal float is subnormal; the console flushes it to zero, the host keeps it (B-10, docs/DEVIATIONS.md section 5). As func_800D4584 in collision_resolve_mover.toml (the geometry functions and the position sums); the entries here use whole-unit and fixed values, so the special values that decide are the layouts' only."
+inputs = [
+  { name = "state", type = "MoverState*" },
+  { name = "previous", type = "Vec3*" },
+  { name = "position", type = "Vec3*" },
+  { name = "motion", type = "Vec3*" },
+]
+stubs = [
+  { callee = "func_800BEF00", args = ["f32[3]", { inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800CD23C", args = ["f32[3]", { inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800BF0E0", args = ["f32[3]", { inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, "f32", { out = "f32[3]", value = [0.5, 0.01, 0.5] }, "i32", "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800CD3A8", args = ["f32[3]", { inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, "f32", { out = "f32[3]", value = [0.5, 0.01, 0.5] }, "i32", "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800BF228", args = [{ inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, "f32", { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800CD544", args = [{ inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, "f32", { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800BEB4C", returns = "ptr", object = { type = "Owner*", nullable = true } },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = 0 },
+  { callee = "func_800C6784", args = ["ptr"], returns = "f32", value = 0.0 },
+  { callee = "func_800C675C", args = ["ptr", { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0, 0.432, 0.9, -1.0] }] },
+  { callee = "func_800C673C", args = ["ptr"], returns = "f32", value = 0.0 },
+  { callee = "func_800C68AC", args = ["ptr", "f32[3]"] },
+  { callee = "func_800C68CC", args = ["ptr", "u32"] },
+  { callee = "func_800C65E0", args = [{ inout = "StateWrites*" }] },
+  { callee = "func_800D5270", args = [{ inout = "StateWrites*" }] },
+  { callee = "func_800D52A4", args = [{ inout = "StateWrites*" }] },
+]
+
+# F22, the boundary case `edge_sweep_normal_2`.
+[[function]]
+original = "func_800D4584"
+rust = "edge_sweep_normal_2"
+allow = ["func_800C6A7C", "func_800C6B78", "func_800C6C94", "func_800FAE44", "func_800FABF4", "func_800FAB50", "func_800FACA0", "func_800FAF78", "func_800FB434", "func_800D4400", "func_800D4534", "func_800D4564", "func_800D4D5C", "func_800EA600", "func_800EA614", "func_800AAD28", "func_800F03AC", "func_800F0274", "func_800F0524", "func_800F0410", "func_800F0CB4", "func_800EF174", "func_800EE97C", "func_800EEFD4", "func_800EEF94", "func_800EE7F8", "func_800EFB24", "func_800EF368", "func_800EF04C", "func_800EF3DC", "func_800EFA4C", "func_800EE780", "func_800EF934", "func_800EF410", "func_800EEAA4", "func_800EEB40", "func_800EF2A0", "func_800EFA20", "func_800EEF24", "func_800EF334", "sqrtf", "mlAbsF"]
+b10 = "a sum, difference or product of operands just above the smallest normal float is subnormal; the console flushes it to zero, the host keeps it (B-10, docs/DEVIATIONS.md section 5). As func_800D4584 in collision_resolve_mover.toml (the geometry functions and the position sums); the entries here use whole-unit and fixed values, so the special values that decide are the layouts' only."
+inputs = [
+  { name = "state", type = "MoverState*" },
+  { name = "previous", type = "Vec3*" },
+  { name = "position", type = "Vec3*" },
+  { name = "motion", type = "Vec3*" },
+]
+stubs = [
+  { callee = "func_800BEF00", args = ["f32[3]", { inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800CD23C", args = ["f32[3]", { inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800BF0E0", args = ["f32[3]", { inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, "f32", { out = "f32[3]", value = [0.5, 0.015, 0.5] }, "i32", "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800CD3A8", args = ["f32[3]", { inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, "f32", { out = "f32[3]", value = [0.5, 0.015, 0.5] }, "i32", "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800BF228", args = [{ inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, "f32", { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800CD544", args = [{ inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, "f32", { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800BEB4C", returns = "ptr", object = { type = "Owner*", nullable = true } },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = 0 },
+  { callee = "func_800C6784", args = ["ptr"], returns = "f32", value = 0.0 },
+  { callee = "func_800C675C", args = ["ptr", { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0, 0.432, 0.9, -1.0] }] },
+  { callee = "func_800C673C", args = ["ptr"], returns = "f32", value = 0.0 },
+  { callee = "func_800C68AC", args = ["ptr", "f32[3]"] },
+  { callee = "func_800C68CC", args = ["ptr", "u32"] },
+  { callee = "func_800C65E0", args = [{ inout = "StateWrites*" }] },
+  { callee = "func_800D5270", args = [{ inout = "StateWrites*" }] },
+  { callee = "func_800D52A4", args = [{ inout = "StateWrites*" }] },
+]
+
+# F22, the boundary case `edge_sweep_normal_3`.
+[[function]]
+original = "func_800D4584"
+rust = "edge_sweep_normal_3"
+allow = ["func_800C6A7C", "func_800C6B78", "func_800C6C94", "func_800FAE44", "func_800FABF4", "func_800FAB50", "func_800FACA0", "func_800FAF78", "func_800FB434", "func_800D4400", "func_800D4534", "func_800D4564", "func_800D4D5C", "func_800EA600", "func_800EA614", "func_800AAD28", "func_800F03AC", "func_800F0274", "func_800F0524", "func_800F0410", "func_800F0CB4", "func_800EF174", "func_800EE97C", "func_800EEFD4", "func_800EEF94", "func_800EE7F8", "func_800EFB24", "func_800EF368", "func_800EF04C", "func_800EF3DC", "func_800EFA4C", "func_800EE780", "func_800EF934", "func_800EF410", "func_800EEAA4", "func_800EEB40", "func_800EF2A0", "func_800EFA20", "func_800EEF24", "func_800EF334", "sqrtf", "mlAbsF"]
+b10 = "a sum, difference or product of operands just above the smallest normal float is subnormal; the console flushes it to zero, the host keeps it (B-10, docs/DEVIATIONS.md section 5). As func_800D4584 in collision_resolve_mover.toml (the geometry functions and the position sums); the entries here use whole-unit and fixed values, so the special values that decide are the layouts' only."
+inputs = [
+  { name = "state", type = "MoverState*" },
+  { name = "previous", type = "Vec3*" },
+  { name = "position", type = "Vec3*" },
+  { name = "motion", type = "Vec3*" },
+]
+stubs = [
+  { callee = "func_800BEF00", args = ["f32[3]", { inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800CD23C", args = ["f32[3]", { inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800BF0E0", args = ["f32[3]", { inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, "f32", { out = "f32[3]", value = [0.0, 0.6, 0.8] }, "i32", "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800CD3A8", args = ["f32[3]", { inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, "f32", { out = "f32[3]", value = [0.0, 0.6, 0.8] }, "i32", "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800BF228", args = [{ inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, "f32", { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800CD544", args = [{ inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, "f32", { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800BEB4C", returns = "ptr", object = { type = "Owner*", nullable = true } },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = 0 },
+  { callee = "func_800C6784", args = ["ptr"], returns = "f32", value = 0.0 },
+  { callee = "func_800C675C", args = ["ptr", { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0, 0.432, 0.9, -1.0] }] },
+  { callee = "func_800C673C", args = ["ptr"], returns = "f32", value = 0.0 },
+  { callee = "func_800C68AC", args = ["ptr", "f32[3]"] },
+  { callee = "func_800C68CC", args = ["ptr", "u32"] },
+  { callee = "func_800C65E0", args = [{ inout = "StateWrites*" }] },
+  { callee = "func_800D5270", args = [{ inout = "StateWrites*" }] },
+  { callee = "func_800D52A4", args = [{ inout = "StateWrites*" }] },
+]
+
+# F22, the boundary case `edge_sweep_normal_4`.
+[[function]]
+original = "func_800D4584"
+rust = "edge_sweep_normal_4"
+allow = ["func_800C6A7C", "func_800C6B78", "func_800C6C94", "func_800FAE44", "func_800FABF4", "func_800FAB50", "func_800FACA0", "func_800FAF78", "func_800FB434", "func_800D4400", "func_800D4534", "func_800D4564", "func_800D4D5C", "func_800EA600", "func_800EA614", "func_800AAD28", "func_800F03AC", "func_800F0274", "func_800F0524", "func_800F0410", "func_800F0CB4", "func_800EF174", "func_800EE97C", "func_800EEFD4", "func_800EEF94", "func_800EE7F8", "func_800EFB24", "func_800EF368", "func_800EF04C", "func_800EF3DC", "func_800EFA4C", "func_800EE780", "func_800EF934", "func_800EF410", "func_800EEAA4", "func_800EEB40", "func_800EF2A0", "func_800EFA20", "func_800EEF24", "func_800EF334", "sqrtf", "mlAbsF"]
+b10 = "a sum, difference or product of operands just above the smallest normal float is subnormal; the console flushes it to zero, the host keeps it (B-10, docs/DEVIATIONS.md section 5). As func_800D4584 in collision_resolve_mover.toml (the geometry functions and the position sums); the entries here use whole-unit and fixed values, so the special values that decide are the layouts' only."
+inputs = [
+  { name = "state", type = "MoverState*" },
+  { name = "previous", type = "Vec3*" },
+  { name = "position", type = "Vec3*" },
+  { name = "motion", type = "Vec3*" },
+]
+stubs = [
+  { callee = "func_800BEF00", args = ["f32[3]", { inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800CD23C", args = ["f32[3]", { inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800BF0E0", args = ["f32[3]", { inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, "f32", { out = "f32[3]", value = [0.0, 0.61, 0.79] }, "i32", "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800CD3A8", args = ["f32[3]", { inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, "f32", { out = "f32[3]", value = [0.0, 0.61, 0.79] }, "i32", "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800BF228", args = [{ inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, "f32", { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800CD544", args = [{ inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, "f32", { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800BEB4C", returns = "ptr", object = { type = "Owner*", nullable = true } },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = 0 },
+  { callee = "func_800C6784", args = ["ptr"], returns = "f32", value = 0.0 },
+  { callee = "func_800C675C", args = ["ptr", { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0, 0.432, 0.9, -1.0] }] },
+  { callee = "func_800C673C", args = ["ptr"], returns = "f32", value = 0.0 },
+  { callee = "func_800C68AC", args = ["ptr", "f32[3]"] },
+  { callee = "func_800C68CC", args = ["ptr", "u32"] },
+  { callee = "func_800C65E0", args = [{ inout = "StateWrites*" }] },
+  { callee = "func_800D5270", args = [{ inout = "StateWrites*" }] },
+  { callee = "func_800D52A4", args = [{ inout = "StateWrites*" }] },
+]
+
+# F22, the boundary case `edge_sweep_normal_5`.
+[[function]]
+original = "func_800D4584"
+rust = "edge_sweep_normal_5"
+allow = ["func_800C6A7C", "func_800C6B78", "func_800C6C94", "func_800FAE44", "func_800FABF4", "func_800FAB50", "func_800FACA0", "func_800FAF78", "func_800FB434", "func_800D4400", "func_800D4534", "func_800D4564", "func_800D4D5C", "func_800EA600", "func_800EA614", "func_800AAD28", "func_800F03AC", "func_800F0274", "func_800F0524", "func_800F0410", "func_800F0CB4", "func_800EF174", "func_800EE97C", "func_800EEFD4", "func_800EEF94", "func_800EE7F8", "func_800EFB24", "func_800EF368", "func_800EF04C", "func_800EF3DC", "func_800EFA4C", "func_800EE780", "func_800EF934", "func_800EF410", "func_800EEAA4", "func_800EEB40", "func_800EF2A0", "func_800EFA20", "func_800EEF24", "func_800EF334", "sqrtf", "mlAbsF"]
+b10 = "a sum, difference or product of operands just above the smallest normal float is subnormal; the console flushes it to zero, the host keeps it (B-10, docs/DEVIATIONS.md section 5). As func_800D4584 in collision_resolve_mover.toml (the geometry functions and the position sums); the entries here use whole-unit and fixed values, so the special values that decide are the layouts' only."
+inputs = [
+  { name = "state", type = "MoverState*" },
+  { name = "previous", type = "Vec3*" },
+  { name = "position", type = "Vec3*" },
+  { name = "motion", type = "Vec3*" },
+]
+stubs = [
+  { callee = "func_800BEF00", args = ["f32[3]", { inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800CD23C", args = ["f32[3]", { inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800BF0E0", args = ["f32[3]", { inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, "f32", { out = "f32[3]", value = [0.0, 0.8, 0.6] }, "i32", "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800CD3A8", args = ["f32[3]", { inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, "f32", { out = "f32[3]", value = [0.0, 0.8, 0.6] }, "i32", "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800BF228", args = [{ inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, "f32", { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800CD544", args = [{ inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, "f32", { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800BEB4C", returns = "ptr", object = { type = "Owner*", nullable = true } },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = 0 },
+  { callee = "func_800C6784", args = ["ptr"], returns = "f32", value = 0.0 },
+  { callee = "func_800C675C", args = ["ptr", { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0, 0.432, 0.9, -1.0] }] },
+  { callee = "func_800C673C", args = ["ptr"], returns = "f32", value = 0.0 },
+  { callee = "func_800C68AC", args = ["ptr", "f32[3]"] },
+  { callee = "func_800C68CC", args = ["ptr", "u32"] },
+  { callee = "func_800C65E0", args = [{ inout = "StateWrites*" }] },
+  { callee = "func_800D5270", args = [{ inout = "StateWrites*" }] },
+  { callee = "func_800D52A4", args = [{ inout = "StateWrites*" }] },
+]
+
+# F22, the boundary case `edge_early_normal_0`.
+[[function]]
+original = "func_800D4584"
+rust = "edge_early_normal_0"
+allow = ["func_800C6A7C", "func_800C6B78", "func_800C6C94", "func_800FAE44", "func_800FABF4", "func_800FAB50", "func_800FACA0", "func_800FAF78", "func_800FB434", "func_800D4400", "func_800D4534", "func_800D4564", "func_800D4D5C", "func_800EA600", "func_800EA614", "func_800AAD28", "func_800F03AC", "func_800F0274", "func_800F0524", "func_800F0410", "func_800F0CB4", "func_800EF174", "func_800EE97C", "func_800EEFD4", "func_800EEF94", "func_800EE7F8", "func_800EFB24", "func_800EF368", "func_800EF04C", "func_800EF3DC", "func_800EFA4C", "func_800EE780", "func_800EF934", "func_800EF410", "func_800EEAA4", "func_800EEB40", "func_800EF2A0", "func_800EFA20", "func_800EEF24", "func_800EF334", "sqrtf", "mlAbsF"]
+b10 = "a sum, difference or product of operands just above the smallest normal float is subnormal; the console flushes it to zero, the host keeps it (B-10, docs/DEVIATIONS.md section 5). As func_800D4584 in collision_resolve_mover.toml (the geometry functions and the position sums); the entries here use whole-unit and fixed values, so the special values that decide are the layouts' only."
+inputs = [
+  { name = "state", type = "MoverState*" },
+  { name = "previous", type = "Vec3*" },
+  { name = "position", type = "Vec3*" },
+  { name = "motion", type = "Vec3*" },
+]
+stubs = [
+  { callee = "func_800BEF00", args = ["f32[3]", { inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, { out = "f32[3]", value = [0.0, 0.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800CD23C", args = ["f32[3]", { inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, { out = "f32[3]", value = [0.0, 0.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800BF0E0", args = ["f32[3]", { inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, "f32", { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "i32", "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800CD3A8", args = ["f32[3]", { inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, "f32", { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "i32", "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800BF228", args = [{ inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, "f32", { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800CD544", args = [{ inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, "f32", { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800BEB4C", returns = "ptr", object = { type = "Owner*", nullable = true } },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = 0 },
+  { callee = "func_800C6784", args = ["ptr"], returns = "f32", value = 0.0 },
+  { callee = "func_800C675C", args = ["ptr", { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0, 0.432, 0.9, -1.0] }] },
+  { callee = "func_800C673C", args = ["ptr"], returns = "f32", value = 0.0 },
+  { callee = "func_800C68AC", args = ["ptr", "f32[3]"] },
+  { callee = "func_800C68CC", args = ["ptr", "u32"] },
+  { callee = "func_800C65E0", args = [{ inout = "StateWrites*" }] },
+  { callee = "func_800D5270", args = [{ inout = "StateWrites*" }] },
+  { callee = "func_800D52A4", args = [{ inout = "StateWrites*" }] },
+]
+
+# F22, the boundary case `edge_early_normal_1`.
+[[function]]
+original = "func_800D4584"
+rust = "edge_early_normal_1"
+allow = ["func_800C6A7C", "func_800C6B78", "func_800C6C94", "func_800FAE44", "func_800FABF4", "func_800FAB50", "func_800FACA0", "func_800FAF78", "func_800FB434", "func_800D4400", "func_800D4534", "func_800D4564", "func_800D4D5C", "func_800EA600", "func_800EA614", "func_800AAD28", "func_800F03AC", "func_800F0274", "func_800F0524", "func_800F0410", "func_800F0CB4", "func_800EF174", "func_800EE97C", "func_800EEFD4", "func_800EEF94", "func_800EE7F8", "func_800EFB24", "func_800EF368", "func_800EF04C", "func_800EF3DC", "func_800EFA4C", "func_800EE780", "func_800EF934", "func_800EF410", "func_800EEAA4", "func_800EEB40", "func_800EF2A0", "func_800EFA20", "func_800EEF24", "func_800EF334", "sqrtf", "mlAbsF"]
+b10 = "a sum, difference or product of operands just above the smallest normal float is subnormal; the console flushes it to zero, the host keeps it (B-10, docs/DEVIATIONS.md section 5). As func_800D4584 in collision_resolve_mover.toml (the geometry functions and the position sums); the entries here use whole-unit and fixed values, so the special values that decide are the layouts' only."
+inputs = [
+  { name = "state", type = "MoverState*" },
+  { name = "previous", type = "Vec3*" },
+  { name = "position", type = "Vec3*" },
+  { name = "motion", type = "Vec3*" },
+]
+stubs = [
+  { callee = "func_800BEF00", args = ["f32[3]", { inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, { out = "f32[3]", value = [0.0, 0.01, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800CD23C", args = ["f32[3]", { inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, { out = "f32[3]", value = [0.0, 0.01, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800BF0E0", args = ["f32[3]", { inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, "f32", { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "i32", "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800CD3A8", args = ["f32[3]", { inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, "f32", { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "i32", "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800BF228", args = [{ inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, "f32", { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800CD544", args = [{ inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, "f32", { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800BEB4C", returns = "ptr", object = { type = "Owner*", nullable = true } },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = 0 },
+  { callee = "func_800C6784", args = ["ptr"], returns = "f32", value = 0.0 },
+  { callee = "func_800C675C", args = ["ptr", { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0, 0.432, 0.9, -1.0] }] },
+  { callee = "func_800C673C", args = ["ptr"], returns = "f32", value = 0.0 },
+  { callee = "func_800C68AC", args = ["ptr", "f32[3]"] },
+  { callee = "func_800C68CC", args = ["ptr", "u32"] },
+  { callee = "func_800C65E0", args = [{ inout = "StateWrites*" }] },
+  { callee = "func_800D5270", args = [{ inout = "StateWrites*" }] },
+  { callee = "func_800D52A4", args = [{ inout = "StateWrites*" }] },
+]
+
+# F22, the boundary case `edge_early_normal_2`.
+[[function]]
+original = "func_800D4584"
+rust = "edge_early_normal_2"
+allow = ["func_800C6A7C", "func_800C6B78", "func_800C6C94", "func_800FAE44", "func_800FABF4", "func_800FAB50", "func_800FACA0", "func_800FAF78", "func_800FB434", "func_800D4400", "func_800D4534", "func_800D4564", "func_800D4D5C", "func_800EA600", "func_800EA614", "func_800AAD28", "func_800F03AC", "func_800F0274", "func_800F0524", "func_800F0410", "func_800F0CB4", "func_800EF174", "func_800EE97C", "func_800EEFD4", "func_800EEF94", "func_800EE7F8", "func_800EFB24", "func_800EF368", "func_800EF04C", "func_800EF3DC", "func_800EFA4C", "func_800EE780", "func_800EF934", "func_800EF410", "func_800EEAA4", "func_800EEB40", "func_800EF2A0", "func_800EFA20", "func_800EEF24", "func_800EF334", "sqrtf", "mlAbsF"]
+b10 = "a sum, difference or product of operands just above the smallest normal float is subnormal; the console flushes it to zero, the host keeps it (B-10, docs/DEVIATIONS.md section 5). As func_800D4584 in collision_resolve_mover.toml (the geometry functions and the position sums); the entries here use whole-unit and fixed values, so the special values that decide are the layouts' only."
+inputs = [
+  { name = "state", type = "MoverState*" },
+  { name = "previous", type = "Vec3*" },
+  { name = "position", type = "Vec3*" },
+  { name = "motion", type = "Vec3*" },
+]
+stubs = [
+  { callee = "func_800BEF00", args = ["f32[3]", { inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, { out = "f32[3]", value = [0.0, 0.02, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800CD23C", args = ["f32[3]", { inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, { out = "f32[3]", value = [0.0, 0.02, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800BF0E0", args = ["f32[3]", { inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, "f32", { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "i32", "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800CD3A8", args = ["f32[3]", { inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, "f32", { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "i32", "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800BF228", args = [{ inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, "f32", { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800CD544", args = [{ inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, "f32", { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800BEB4C", returns = "ptr", object = { type = "Owner*", nullable = true } },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = 0 },
+  { callee = "func_800C6784", args = ["ptr"], returns = "f32", value = 0.0 },
+  { callee = "func_800C675C", args = ["ptr", { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0, 0.432, 0.9, -1.0] }] },
+  { callee = "func_800C673C", args = ["ptr"], returns = "f32", value = 0.0 },
+  { callee = "func_800C68AC", args = ["ptr", "f32[3]"] },
+  { callee = "func_800C68CC", args = ["ptr", "u32"] },
+  { callee = "func_800C65E0", args = [{ inout = "StateWrites*" }] },
+  { callee = "func_800D5270", args = [{ inout = "StateWrites*" }] },
+  { callee = "func_800D52A4", args = [{ inout = "StateWrites*" }] },
+]
+
+# F22, the boundary case `edge_early_normal_3`.
+[[function]]
+original = "func_800D4584"
+rust = "edge_early_normal_3"
+allow = ["func_800C6A7C", "func_800C6B78", "func_800C6C94", "func_800FAE44", "func_800FABF4", "func_800FAB50", "func_800FACA0", "func_800FAF78", "func_800FB434", "func_800D4400", "func_800D4534", "func_800D4564", "func_800D4D5C", "func_800EA600", "func_800EA614", "func_800AAD28", "func_800F03AC", "func_800F0274", "func_800F0524", "func_800F0410", "func_800F0CB4", "func_800EF174", "func_800EE97C", "func_800EEFD4", "func_800EEF94", "func_800EE7F8", "func_800EFB24", "func_800EF368", "func_800EF04C", "func_800EF3DC", "func_800EFA4C", "func_800EE780", "func_800EF934", "func_800EF410", "func_800EEAA4", "func_800EEB40", "func_800EF2A0", "func_800EFA20", "func_800EEF24", "func_800EF334", "sqrtf", "mlAbsF"]
+b10 = "a sum, difference or product of operands just above the smallest normal float is subnormal; the console flushes it to zero, the host keeps it (B-10, docs/DEVIATIONS.md section 5). As func_800D4584 in collision_resolve_mover.toml (the geometry functions and the position sums); the entries here use whole-unit and fixed values, so the special values that decide are the layouts' only."
+inputs = [
+  { name = "state", type = "MoverState*" },
+  { name = "previous", type = "Vec3*" },
+  { name = "position", type = "Vec3*" },
+  { name = "motion", type = "Vec3*" },
+]
+stubs = [
+  { callee = "func_800BEF00", args = ["f32[3]", { inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, { out = "f32[3]", value = [0.0, 0.025, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800CD23C", args = ["f32[3]", { inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, { out = "f32[3]", value = [0.0, 0.025, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800BF0E0", args = ["f32[3]", { inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, "f32", { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "i32", "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800CD3A8", args = ["f32[3]", { inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, "f32", { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "i32", "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800BF228", args = [{ inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, "f32", { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800CD544", args = [{ inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, "f32", { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800BEB4C", returns = "ptr", object = { type = "Owner*", nullable = true } },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = 0 },
+  { callee = "func_800C6784", args = ["ptr"], returns = "f32", value = 0.0 },
+  { callee = "func_800C675C", args = ["ptr", { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0, 0.432, 0.9, -1.0] }] },
+  { callee = "func_800C673C", args = ["ptr"], returns = "f32", value = 0.0 },
+  { callee = "func_800C68AC", args = ["ptr", "f32[3]"] },
+  { callee = "func_800C68CC", args = ["ptr", "u32"] },
+  { callee = "func_800C65E0", args = [{ inout = "StateWrites*" }] },
+  { callee = "func_800D5270", args = [{ inout = "StateWrites*" }] },
+  { callee = "func_800D52A4", args = [{ inout = "StateWrites*" }] },
+]
+
+# F22, the boundary case `edge_early_normal_4`.
+[[function]]
+original = "func_800D4584"
+rust = "edge_early_normal_4"
+allow = ["func_800C6A7C", "func_800C6B78", "func_800C6C94", "func_800FAE44", "func_800FABF4", "func_800FAB50", "func_800FACA0", "func_800FAF78", "func_800FB434", "func_800D4400", "func_800D4534", "func_800D4564", "func_800D4D5C", "func_800EA600", "func_800EA614", "func_800AAD28", "func_800F03AC", "func_800F0274", "func_800F0524", "func_800F0410", "func_800F0CB4", "func_800EF174", "func_800EE97C", "func_800EEFD4", "func_800EEF94", "func_800EE7F8", "func_800EFB24", "func_800EF368", "func_800EF04C", "func_800EF3DC", "func_800EFA4C", "func_800EE780", "func_800EF934", "func_800EF410", "func_800EEAA4", "func_800EEB40", "func_800EF2A0", "func_800EFA20", "func_800EEF24", "func_800EF334", "sqrtf", "mlAbsF"]
+b10 = "a sum, difference or product of operands just above the smallest normal float is subnormal; the console flushes it to zero, the host keeps it (B-10, docs/DEVIATIONS.md section 5). As func_800D4584 in collision_resolve_mover.toml (the geometry functions and the position sums); the entries here use whole-unit and fixed values, so the special values that decide are the layouts' only."
+inputs = [
+  { name = "state", type = "MoverState*" },
+  { name = "previous", type = "Vec3*" },
+  { name = "position", type = "Vec3*" },
+  { name = "motion", type = "Vec3*" },
+]
+stubs = [
+  { callee = "func_800BEF00", args = ["f32[3]", { inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, { out = "f32[3]", value = [0.0, -0.3, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800CD23C", args = ["f32[3]", { inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, { out = "f32[3]", value = [0.0, -0.3, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800BF0E0", args = ["f32[3]", { inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, "f32", { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "i32", "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800CD3A8", args = ["f32[3]", { inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, "f32", { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "i32", "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800BF228", args = [{ inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, "f32", { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800CD544", args = [{ inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, "f32", { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800BEB4C", returns = "ptr", object = { type = "Owner*", nullable = true } },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = 0 },
+  { callee = "func_800C6784", args = ["ptr"], returns = "f32", value = 0.0 },
+  { callee = "func_800C675C", args = ["ptr", { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0, 0.432, 0.9, -1.0] }] },
+  { callee = "func_800C673C", args = ["ptr"], returns = "f32", value = 0.0 },
+  { callee = "func_800C68AC", args = ["ptr", "f32[3]"] },
+  { callee = "func_800C68CC", args = ["ptr", "u32"] },
+  { callee = "func_800C65E0", args = [{ inout = "StateWrites*" }] },
+  { callee = "func_800D5270", args = [{ inout = "StateWrites*" }] },
+  { callee = "func_800D52A4", args = [{ inout = "StateWrites*" }] },
+]
+
+# F22, the boundary case `edge_step_height`.
+[[function]]
+original = "func_800D4584"
+rust = "edge_step_height"
+allow = ["func_800C6A7C", "func_800C6B78", "func_800C6C94", "func_800FAE44", "func_800FABF4", "func_800FAB50", "func_800FACA0", "func_800FAF78", "func_800FB434", "func_800D4400", "func_800D4534", "func_800D4564", "func_800D4D5C", "func_800EA600", "func_800EA614", "func_800AAD28", "func_800F03AC", "func_800F0274", "func_800F0524", "func_800F0410", "func_800F0CB4", "func_800EF174", "func_800EE97C", "func_800EEFD4", "func_800EEF94", "func_800EE7F8", "func_800EFB24", "func_800EF368", "func_800EF04C", "func_800EF3DC", "func_800EFA4C", "func_800EE780", "func_800EF934", "func_800EF410", "func_800EEAA4", "func_800EEB40", "func_800EF2A0", "func_800EFA20", "func_800EEF24", "func_800EF334", "sqrtf", "mlAbsF"]
+b10 = "a sum, difference or product of operands just above the smallest normal float is subnormal; the console flushes it to zero, the host keeps it (B-10, docs/DEVIATIONS.md section 5). As func_800D4584 in collision_resolve_mover.toml (the geometry functions and the position sums); the entries here use whole-unit and fixed values, so the special values that decide are the layouts' only."
+inputs = [
+  { name = "state", type = "MoverState*" },
+  { name = "previous", type = "Vec3*" },
+  { name = "position", type = "Vec3*" },
+  { name = "motion", type = "Vec3*" },
+]
+stubs = [
+  { callee = "func_800BEF00", args = ["f32[3]", { inout = "f32[3]", value = [0.0, 29.0, 0.0] }, { out = "f32[3]", value = [0.0, 0.01, -1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800CD23C", args = ["f32[3]", { inout = "f32[3]", value = [0.0, 29.0, 0.0] }, { out = "f32[3]", value = [0.0, 0.01, -1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800BF0E0", args = ["f32[3]", { inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, "f32", { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "i32", "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800CD3A8", args = ["f32[3]", { inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, "f32", { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "i32", "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800BF228", args = [{ inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, "f32", { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800CD544", args = [{ inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, "f32", { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800BEB4C", returns = "ptr", object = { type = "Owner*", nullable = true } },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = 0 },
+  { callee = "func_800C6784", args = ["ptr"], returns = "f32", value = 0.0 },
+  { callee = "func_800C675C", args = ["ptr", { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0, 0.432, 0.9, -1.0] }] },
+  { callee = "func_800C673C", args = ["ptr"], returns = "f32", value = 0.0 },
+  { callee = "func_800C68AC", args = ["ptr", "f32[3]"] },
+  { callee = "func_800C68CC", args = ["ptr", "u32"] },
+  { callee = "func_800C65E0", args = [{ inout = "StateWrites*" }] },
+  { callee = "func_800D5270", args = [{ inout = "StateWrites*" }] },
+  { callee = "func_800D52A4", args = [{ inout = "StateWrites*" }] },
+]
+

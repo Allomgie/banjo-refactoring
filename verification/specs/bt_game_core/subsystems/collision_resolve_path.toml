@@ -1,0 +1,225 @@
+# Harness specification for the visible path parameter of
+# bt_game_core::subsystems::collision::queries (F9, plan g2/collision_resolve.md).
+#
+# core2/1ED4440.c (decomp dd255b2): `func_800FB1EC`, the first of t, 1 and 0 whose point of
+# a spline path is in sight of a position. It calls the spline path's position
+# (`func_800C7A68` of bt_core::math, ported: it runs for real, with the overlay `mlspline`
+# whose evaluators it reaches through resident stubs, loaded as a further overlay, I20) and
+# the line of sight (F8), which calls the providers' segment query of the same module
+# (on main, `allow`). The map's, the cube props' tests and the owner getter are stubs, as
+# in collision_resolve.toml. The path is a `SplinePath` object (the layout of
+# bt_core/math/spline_path.toml): 2 to 10 points, subtype 0 to 2.
+
+module = "bt_game_core::subsystems::collision::queries"
+tu = "core2/1ED4440.c"
+overlays = ["mlspline"]
+verification = "snapshot"
+callees = "function"
+cases = 600
+
+# ---- layouts ----
+
+[[layout]]
+name = "Vec3"
+size = 12
+fields = [
+  { offset = 0x0, type = "f32", name = "x", range = [-1000.0, 1000.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x4, type = "f32", name = "y", range = [-1000.0, 1000.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x8, type = "f32", name = "z", range = [-1000.0, 1000.0], special = [0.0, 1.0, -1.0] },
+]
+
+# A triangle a provider's test hands out (the pointer is the result): the vertex
+# indices, the halfword at +6 (CollisionTriangle::unknown_06) and the flags.
+[[layout]]
+name = "Triangle"
+size = 12
+fields = [
+  { offset = 0x0, type = "u16[3]", name = "vertex", range = "any" },
+  { offset = 0x6, type = "i16", name = "unknown_06", range = "any" },
+  { offset = 0x8, type = "u32", name = "flags", range = "any", special = [0, 0x10000, 0x20000, 0x1F00, 0x20020, 0x11F00] },
+]
+
+# A model a provider's owner getter hands out.
+[[layout]]
+name = "Owner"
+size = 4
+fields = [
+  { offset = 0x0, type = "u32", name = "id", range = "any" },
+]
+
+# D_8012AA40 and D_8012AAC4: the registry of providers and the last hit's owner. The
+# registry is one state block of 0x88 bytes: eight entries of four function words (the
+# segment test, the sweep test, the sphere test and the owner getter), the end pointer
+# (+0x80) and the last hit's owner (+0x84, the word D_8012AAC4). The test writes whole
+# entries (all four words of the map's provider or the three of the cube props' with a 0
+# owner) and the end pointer, which a layout cannot draw.
+[[layout]]
+name = "Providers"
+size = 0x88
+fields = [
+  { offset = 0x0, type = "fn", name = "entry0_line_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x4, type = "fn", name = "entry0_sweep_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x8, type = "fn", name = "entry0_vertical_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0xc, type = "fn", name = "entry0_get_owner", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x10, type = "fn", name = "entry1_line_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x14, type = "fn", name = "entry1_sweep_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x18, type = "fn", name = "entry1_vertical_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x1c, type = "fn", name = "entry1_get_owner", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x20, type = "fn", name = "entry2_line_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x24, type = "fn", name = "entry2_sweep_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x28, type = "fn", name = "entry2_vertical_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x2c, type = "fn", name = "entry2_get_owner", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x30, type = "fn", name = "entry3_line_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x34, type = "fn", name = "entry3_sweep_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x38, type = "fn", name = "entry3_vertical_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x3c, type = "fn", name = "entry3_get_owner", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x40, type = "fn", name = "entry4_line_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x44, type = "fn", name = "entry4_sweep_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x48, type = "fn", name = "entry4_vertical_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x4c, type = "fn", name = "entry4_get_owner", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x50, type = "fn", name = "entry5_line_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x54, type = "fn", name = "entry5_sweep_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x58, type = "fn", name = "entry5_vertical_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x5c, type = "fn", name = "entry5_get_owner", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x60, type = "fn", name = "entry6_line_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x64, type = "fn", name = "entry6_sweep_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x68, type = "fn", name = "entry6_vertical_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x6c, type = "fn", name = "entry6_get_owner", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x70, type = "fn", name = "entry7_line_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x74, type = "fn", name = "entry7_sweep_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x78, type = "fn", name = "entry7_vertical_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x7c, type = "fn", name = "entry7_get_owner", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x80, type = "ptr", name = "end" },
+  { offset = 0x84, type = "ptr", name = "hit_owner", points_to = "Owner", nullable = true },
+]
+
+# The path (the layout of bt_core/math/spline_path.toml): the point count (+2), the
+# subtype (+3) and the control points from +0x14.
+[[layout]]
+name = "SplinePath"
+size = 0x8C
+fields = [
+  { offset = 2, type = "u8", name = "point_count", range = [2, 10], special = [2, 3, 4, 5, 10] },
+  { offset = 3, type = "u8", name = "subtype", range = [0, 2], special = [0, 1, 2] },
+  { offset = 0x14, type = "f32[30]", name = "points", range = [-2000.0, 2000.0], special = [0.0, 100.0] },
+]
+
+# ---- state ----
+
+[[state]]
+name = "providers"
+global = "D_8012AA40"
+layout = "Providers"
+
+# ---- functions ----
+
+# F9. The first of t, 1 and 0 whose point of the path is visible from `start`; `t` if none is.
+[[function]]
+original = "func_800FB1EC"
+rust = "visible_path_parameter"
+returns = "f32"
+allow = ["func_800FB1B0", "func_800C6A7C", "func_800C7A68", "func_800C79EC", "func_800C7980", "mlspline:*", "func_800F0D50", "func_800EE7F8", "func_800EFB24", "func_800EF368", "func_800EF04C", "func_800EF3DC", "func_800EFA4C", "func_800EE780", "func_800EF934", "func_800EF410", "func_800EEAA4", "func_800EEB40", "func_800EF2A0", "func_800EFA20", "func_800EEF24", "func_800EF334", "sqrtf", "mlAbsF"]
+b10 = "a sum, difference or product of operands just above the smallest normal float is subnormal; the console flushes it to zero, the host keeps it (B-10, docs/DEVIATIONS.md section 5). The path's position is a spline evaluation at a parameter that can be just above the smallest normal float (the clamp keeps it), whose products are subnormal; the position is then the end of the line of sight. Unreachable through the callers: the parameter of a path follower is a progress along a path (0 to 1 in steps of a frame's advance)."
+inputs = [
+  { name = "path", type = "SplinePath*" },
+  { name = "t", type = "f32", range = [-0.5, 1.5], special = [0.0, 1.0, 0.5, 0.25] },
+  { name = "start", type = "Vec3*" },
+  { name = "skip", type = "u32", range = "any", special = [0, 0x10000, 0x20020, 0x1F00, 0xFFFFFFFF] },
+]
+stubs = [
+  { callee = "func_800BEF00", args = ["f32[3]", { inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800CD23C", args = ["f32[3]", { inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800BEB4C", returns = "ptr", object = { type = "Owner*", nullable = true } },
+]
+notes = "The answer is `t` itself, not its clamp; the point is the path's position at the clamped parameter."
+
+# F9 with one map provider whose test answers [0x80123450] in its calls (0: the way is clear).
+[[function]]
+original = "func_800FB1EC"
+rust = "visible_path_parameter_sequence_0"
+returns = "f32"
+allow = ["func_800FB1B0", "func_800C6A7C", "func_800C7A68", "func_800C79EC", "func_800C7980", "mlspline:*", "func_800F0D50", "func_800EE7F8", "func_800EFB24", "func_800EF368", "func_800EF04C", "func_800EF3DC", "func_800EFA4C", "func_800EE780", "func_800EF934", "func_800EF410", "func_800EEAA4", "func_800EEB40", "func_800EF2A0", "func_800EFA20", "func_800EEF24", "func_800EF334", "sqrtf", "mlAbsF"]
+b10 = "a sum, difference or product of operands just above the smallest normal float is subnormal; the console flushes it to zero, the host keeps it (B-10, docs/DEVIATIONS.md section 5). The path's position is a spline evaluation at a parameter that can be just above the smallest normal float (the clamp keeps it), whose products are subnormal; the position is then the end of the line of sight. Unreachable through the callers: the parameter of a path follower is a progress along a path (0 to 1 in steps of a frame's advance)."
+inputs = [
+  { name = "path", type = "SplinePath*" },
+  { name = "t", type = "f32", range = [-0.5, 1.5], special = [0.0, 1.0, 0.5, 0.25] },
+  { name = "start", type = "Vec3*" },
+  { name = "skip", type = "u32", range = "any", special = [0, 0x10000, 0x20020, 0x1F00, 0xFFFFFFFF] },
+]
+stubs = [
+  { callee = "func_800BEF00", args = ["f32[3]", { inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "u32"], returns = "u32", values = [0x80123450] },
+  { callee = "func_800BEB4C", returns = "ptr", object = { type = "Owner*", nullable = true } },
+]
+
+# F9 with one map provider whose test answers [0x80123450, 0] in its calls (0: the way is clear).
+[[function]]
+original = "func_800FB1EC"
+rust = "visible_path_parameter_sequence_1"
+returns = "f32"
+allow = ["func_800FB1B0", "func_800C6A7C", "func_800C7A68", "func_800C79EC", "func_800C7980", "mlspline:*", "func_800F0D50", "func_800EE7F8", "func_800EFB24", "func_800EF368", "func_800EF04C", "func_800EF3DC", "func_800EFA4C", "func_800EE780", "func_800EF934", "func_800EF410", "func_800EEAA4", "func_800EEB40", "func_800EF2A0", "func_800EFA20", "func_800EEF24", "func_800EF334", "sqrtf", "mlAbsF"]
+b10 = "a sum, difference or product of operands just above the smallest normal float is subnormal; the console flushes it to zero, the host keeps it (B-10, docs/DEVIATIONS.md section 5). The path's position is a spline evaluation at a parameter that can be just above the smallest normal float (the clamp keeps it), whose products are subnormal; the position is then the end of the line of sight. Unreachable through the callers: the parameter of a path follower is a progress along a path (0 to 1 in steps of a frame's advance)."
+inputs = [
+  { name = "path", type = "SplinePath*" },
+  { name = "t", type = "f32", range = [-0.5, 1.5], special = [0.0, 1.0, 0.5, 0.25] },
+  { name = "start", type = "Vec3*" },
+  { name = "skip", type = "u32", range = "any", special = [0, 0x10000, 0x20020, 0x1F00, 0xFFFFFFFF] },
+]
+stubs = [
+  { callee = "func_800BEF00", args = ["f32[3]", { inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "u32"], returns = "u32", values = [0x80123450, 0] },
+  { callee = "func_800BEB4C", returns = "ptr", object = { type = "Owner*", nullable = true } },
+]
+
+# F9 with one map provider whose test answers [0x80123450, 0x80123450, 0] in its calls (0: the way is clear).
+[[function]]
+original = "func_800FB1EC"
+rust = "visible_path_parameter_sequence_2"
+returns = "f32"
+allow = ["func_800FB1B0", "func_800C6A7C", "func_800C7A68", "func_800C79EC", "func_800C7980", "mlspline:*", "func_800F0D50", "func_800EE7F8", "func_800EFB24", "func_800EF368", "func_800EF04C", "func_800EF3DC", "func_800EFA4C", "func_800EE780", "func_800EF934", "func_800EF410", "func_800EEAA4", "func_800EEB40", "func_800EF2A0", "func_800EFA20", "func_800EEF24", "func_800EF334", "sqrtf", "mlAbsF"]
+b10 = "a sum, difference or product of operands just above the smallest normal float is subnormal; the console flushes it to zero, the host keeps it (B-10, docs/DEVIATIONS.md section 5). The path's position is a spline evaluation at a parameter that can be just above the smallest normal float (the clamp keeps it), whose products are subnormal; the position is then the end of the line of sight. Unreachable through the callers: the parameter of a path follower is a progress along a path (0 to 1 in steps of a frame's advance)."
+inputs = [
+  { name = "path", type = "SplinePath*" },
+  { name = "t", type = "f32", range = [-0.5, 1.5], special = [0.0, 1.0, 0.5, 0.25] },
+  { name = "start", type = "Vec3*" },
+  { name = "skip", type = "u32", range = "any", special = [0, 0x10000, 0x20020, 0x1F00, 0xFFFFFFFF] },
+]
+stubs = [
+  { callee = "func_800BEF00", args = ["f32[3]", { inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "u32"], returns = "u32", values = [0x80123450, 0x80123450, 0] },
+  { callee = "func_800BEB4C", returns = "ptr", object = { type = "Owner*", nullable = true } },
+]
+
+# F9 with one map provider whose test answers [0x80123450, 0x80123450, 0x80123450] in its calls (0: the way is clear).
+[[function]]
+original = "func_800FB1EC"
+rust = "visible_path_parameter_sequence_3"
+returns = "f32"
+allow = ["func_800FB1B0", "func_800C6A7C", "func_800C7A68", "func_800C79EC", "func_800C7980", "mlspline:*", "func_800F0D50", "func_800EE7F8", "func_800EFB24", "func_800EF368", "func_800EF04C", "func_800EF3DC", "func_800EFA4C", "func_800EE780", "func_800EF934", "func_800EF410", "func_800EEAA4", "func_800EEB40", "func_800EF2A0", "func_800EFA20", "func_800EEF24", "func_800EF334", "sqrtf", "mlAbsF"]
+b10 = "a sum, difference or product of operands just above the smallest normal float is subnormal; the console flushes it to zero, the host keeps it (B-10, docs/DEVIATIONS.md section 5). The path's position is a spline evaluation at a parameter that can be just above the smallest normal float (the clamp keeps it), whose products are subnormal; the position is then the end of the line of sight. Unreachable through the callers: the parameter of a path follower is a progress along a path (0 to 1 in steps of a frame's advance)."
+inputs = [
+  { name = "path", type = "SplinePath*" },
+  { name = "t", type = "f32", range = [-0.5, 1.5], special = [0.0, 1.0, 0.5, 0.25] },
+  { name = "start", type = "Vec3*" },
+  { name = "skip", type = "u32", range = "any", special = [0, 0x10000, 0x20020, 0x1F00, 0xFFFFFFFF] },
+]
+stubs = [
+  { callee = "func_800BEF00", args = ["f32[3]", { inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "u32"], returns = "u32", values = [0x80123450, 0x80123450, 0x80123450] },
+  { callee = "func_800BEB4C", returns = "ptr", object = { type = "Owner*", nullable = true } },
+]
+
+# F9 with one map provider whose test answers [0, 0x80123450] in its calls (0: the way is clear).
+[[function]]
+original = "func_800FB1EC"
+rust = "visible_path_parameter_sequence_4"
+returns = "f32"
+allow = ["func_800FB1B0", "func_800C6A7C", "func_800C7A68", "func_800C79EC", "func_800C7980", "mlspline:*", "func_800F0D50", "func_800EE7F8", "func_800EFB24", "func_800EF368", "func_800EF04C", "func_800EF3DC", "func_800EFA4C", "func_800EE780", "func_800EF934", "func_800EF410", "func_800EEAA4", "func_800EEB40", "func_800EF2A0", "func_800EFA20", "func_800EEF24", "func_800EF334", "sqrtf", "mlAbsF"]
+b10 = "a sum, difference or product of operands just above the smallest normal float is subnormal; the console flushes it to zero, the host keeps it (B-10, docs/DEVIATIONS.md section 5). The path's position is a spline evaluation at a parameter that can be just above the smallest normal float (the clamp keeps it), whose products are subnormal; the position is then the end of the line of sight. Unreachable through the callers: the parameter of a path follower is a progress along a path (0 to 1 in steps of a frame's advance)."
+inputs = [
+  { name = "path", type = "SplinePath*" },
+  { name = "t", type = "f32", range = [-0.5, 1.5], special = [0.0, 1.0, 0.5, 0.25] },
+  { name = "start", type = "Vec3*" },
+  { name = "skip", type = "u32", range = "any", special = [0, 0x10000, 0x20020, 0x1F00, 0xFFFFFFFF] },
+]
+stubs = [
+  { callee = "func_800BEF00", args = ["f32[3]", { inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "u32"], returns = "u32", values = [0, 0x80123450] },
+  { callee = "func_800BEB4C", returns = "ptr", object = { type = "Owner*", nullable = true } },
+]
+

@@ -1,0 +1,387 @@
+# Harness specification for the queries of bt_game_core::subsystems::collision::queries
+# that wave 4b's step rest_collision_resolve ports (docs/VERIFICATION.md §4; plan
+# g2/collision_resolve.md, F1 to F8, F10 to F15).
+#
+# core2/1ED4440.c (decomp dd255b2): the segment with a margin and its raised form, the
+# ground snap, the two sphere push-outs, the two wall slides, the line of sight, the map's
+# ray and its two surface wrappers, the short sweep and its raised form, and the copy of a
+# triangle. `func_800FB1EC` (the visible path parameter) is in collision_resolve_path.toml
+# (it needs the spline overlay), the probes and the surface kind are in
+# collision_resolve_probe.toml and collision_resolve_kind.toml.
+#
+# The providers' queries of the same module (func_800C6A7C, func_800C6B78, func_800C6C94)
+# are on main and run for real (`allow`, R-reach: a callee of the module's own); the
+# registry D_8012AA40 is state, the test writes 0 to 8 whole entries of it. Every other
+# callee of another module is a stub: the map's segment, sweep and sphere tests, the cube
+# props' three and the owner getter (the entries' words), each handing out a `Triangle`
+# object or NULL, and writing its `to` (or centre) and `normal` vectors (inout), whether it
+# hits or not (a stub cannot tell); both sides take the written values, so the in-out
+# chain is compared.
+#
+# The vectors the functions take are `Vec3*` objects of the case (the caller's positions
+# and normals); a vector the function copies is a local of the frame (the stack token in
+# the log).
+#
+# Verification kind: snapshot (R-6.5); confirmed: the functions read and write their
+# vector arguments, the registry's last owner and the slide side, and call stubs.
+#
+# B-10: the special values just above the smallest normal float apply to the vectors'
+# floats as everywhere; the entries that diverge on them say so in `b10`.
+
+module = "bt_game_core::subsystems::collision::queries"
+tu = "core2/1ED4440.c"
+verification = "snapshot"
+callees = "function"
+cases = 600
+
+# ---- layouts ----
+
+[[layout]]
+name = "Vec3"
+size = 12
+fields = [
+  { offset = 0x0, type = "f32", name = "x", range = [-1000.0, 1000.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x4, type = "f32", name = "y", range = [-1000.0, 1000.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x8, type = "f32", name = "z", range = [-1000.0, 1000.0], special = [0.0, 1.0, -1.0] },
+]
+
+# A normal (an input that is only written by the function, or a unit direction).
+[[layout]]
+name = "Normal"
+size = 12
+fields = [
+  { offset = 0x0, type = "f32", name = "x", range = [-1.0, 1.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x4, type = "f32", name = "y", range = [-1.0, 1.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x8, type = "f32", name = "z", range = [-1.0, 1.0], special = [0.0, 1.0, -1.0] },
+]
+
+# A triangle a provider's test hands out (the pointer is the result): the vertex
+# indices, the halfword at +6 (CollisionTriangle::unknown_06) and the flags.
+[[layout]]
+name = "Triangle"
+size = 12
+fields = [
+  { offset = 0x0, type = "u16[3]", name = "vertex", range = "any" },
+  { offset = 0x6, type = "i16", name = "unknown_06", range = "any" },
+  { offset = 0x8, type = "u32", name = "flags", range = "any", special = [0, 0x10000, 0x20000, 0x1F00, 0x20020, 0x11F00] },
+]
+
+# A model a provider's owner getter hands out.
+[[layout]]
+name = "Owner"
+size = 4
+fields = [
+  { offset = 0x0, type = "u32", name = "id", range = "any" },
+]
+
+# D_8012AA40 and D_8012AAC4: the registry of providers and the last hit's owner. The
+# registry is one state block of 0x88 bytes: eight entries of four function words (the
+# segment test, the sweep test, the sphere test and the owner getter), the end pointer
+# (+0x80) and the last hit's owner (+0x84, the word D_8012AAC4). The test writes whole
+# entries (all four words of the map's provider or the three of the cube props' with a 0
+# owner) and the end pointer, which a layout cannot draw.
+[[layout]]
+name = "Providers"
+size = 0x88
+fields = [
+  { offset = 0x0, type = "fn", name = "entry0_line_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x4, type = "fn", name = "entry0_sweep_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x8, type = "fn", name = "entry0_vertical_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0xc, type = "fn", name = "entry0_get_owner", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x10, type = "fn", name = "entry1_line_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x14, type = "fn", name = "entry1_sweep_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x18, type = "fn", name = "entry1_vertical_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x1c, type = "fn", name = "entry1_get_owner", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x20, type = "fn", name = "entry2_line_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x24, type = "fn", name = "entry2_sweep_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x28, type = "fn", name = "entry2_vertical_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x2c, type = "fn", name = "entry2_get_owner", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x30, type = "fn", name = "entry3_line_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x34, type = "fn", name = "entry3_sweep_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x38, type = "fn", name = "entry3_vertical_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x3c, type = "fn", name = "entry3_get_owner", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x40, type = "fn", name = "entry4_line_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x44, type = "fn", name = "entry4_sweep_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x48, type = "fn", name = "entry4_vertical_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x4c, type = "fn", name = "entry4_get_owner", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x50, type = "fn", name = "entry5_line_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x54, type = "fn", name = "entry5_sweep_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x58, type = "fn", name = "entry5_vertical_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x5c, type = "fn", name = "entry5_get_owner", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x60, type = "fn", name = "entry6_line_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x64, type = "fn", name = "entry6_sweep_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x68, type = "fn", name = "entry6_vertical_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x6c, type = "fn", name = "entry6_get_owner", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x70, type = "fn", name = "entry7_line_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x74, type = "fn", name = "entry7_sweep_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x78, type = "fn", name = "entry7_vertical_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x7c, type = "fn", name = "entry7_get_owner", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x80, type = "ptr", name = "end" },
+  { offset = 0x84, type = "ptr", name = "hit_owner", points_to = "Owner", nullable = true },
+]
+
+# ---- state ----
+
+[[state]]
+name = "providers"
+global = "D_8012AA40"
+layout = "Providers"
+
+# D_801357C0: the side func_800FB040 remembers.
+[[state]]
+name = "slide_side"
+global = "D_801357C0"
+type = "f32"
+range = [-1.0, 1.0]
+special = [0.0, 1.0, -1.0, -0.0]
+
+# ---- functions ----
+
+# F1. The segment with its end moved outwards by the margin; on a hit `end` is the hit
+# point moved back. [D]: the copy of `end` is a K&R call with one argument.
+[[function]]
+original = "func_800FAB50"
+rust = "segment_hit_with_margin"
+returns = "ptr"
+allow = ["func_800C6A7C", "func_800EE7F8", "func_800EFB24", "func_800EF368", "func_800EF04C", "func_800EF3DC", "func_800EFA4C", "func_800EE780", "func_800EF934", "func_800EF410", "func_800EEAA4", "func_800EEB40", "func_800EF2A0", "func_800EFA20", "func_800EEF24", "func_800EF334", "sqrtf", "mlAbsF"]
+b10 = "a sum, difference or product of operands just above the smallest normal float is subnormal; the console flushes it to zero, the host keeps it (B-10, docs/DEVIATIONS.md section 5). The offset's length is set by a division by the square root of its squared length (set_length, which has the same divergence in bt_core/math/vec3.toml), and the vectors' sums and differences, so a coordinate just above the smallest normal float gives a subnormal intermediate that the host keeps. Unreachable through the callers: positions and offsets of the game."
+inputs = [
+  { name = "start", type = "Vec3*" },
+  { name = "end", type = "Vec3*" },
+  { name = "normal", type = "Normal*" },
+  { name = "skip", type = "u32", range = "any", special = [0, 0x10000, 0x20020, 0x1F00, 0xFFFFFFFF] },
+  { name = "margin", type = "f32", range = [-50.0, 50.0], special = [0.0, 1.0, -1.0, 15.0] },
+]
+stubs = [
+  { callee = "func_800BEF00", args = ["f32[3]", { inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800CD23C", args = ["f32[3]", { inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800BEB4C", returns = "ptr", object = { type = "Owner*", nullable = true } },
+]
+notes = "The offset is `end - start` set to the length `margin`; a zero distance leaves it zero."
+
+# F2. F1 with both ends raised by the lift; `end` lowered back on a hit.
+[[function]]
+original = "func_800FABF4"
+rust = "raised_segment_hit_with_margin"
+returns = "ptr"
+allow = ["func_800FAB50", "func_800C6A7C", "func_800EE7F8", "func_800EFB24", "func_800EF368", "func_800EF04C", "func_800EF3DC", "func_800EFA4C", "func_800EE780", "func_800EF934", "func_800EF410", "func_800EEAA4", "func_800EEB40", "func_800EF2A0", "func_800EFA20", "func_800EEF24", "func_800EF334", "sqrtf", "mlAbsF"]
+b10 = "a sum, difference or product of operands just above the smallest normal float is subnormal; the console flushes it to zero, the host keeps it (B-10, docs/DEVIATIONS.md section 5). The offset's length is set by a division by the square root of its squared length (set_length, which has the same divergence in bt_core/math/vec3.toml), and the vectors' sums and differences, so a coordinate just above the smallest normal float gives a subnormal intermediate that the host keeps. Unreachable through the callers: positions and offsets of the game."
+inputs = [
+  { name = "start", type = "Vec3*" },
+  { name = "end", type = "Vec3*" },
+  { name = "normal", type = "Normal*" },
+  { name = "skip", type = "u32", range = "any", special = [0, 0x10000, 0x20020, 0x1F00, 0xFFFFFFFF] },
+  { name = "margin", type = "f32", range = [-50.0, 50.0], special = [0.0, 1.0, -1.0, 15.0] },
+  { name = "lift", type = "f32", range = [-100.0, 100.0], special = [0.0, 1.0, 10.0] },
+]
+stubs = [
+  { callee = "func_800BEF00", args = ["f32[3]", { inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800CD23C", args = ["f32[3]", { inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800BEB4C", returns = "ptr", object = { type = "Owner*", nullable = true } },
+]
+
+# F3. The segment from 100 above to 500 below; a hit facing down that is not two-sided is
+# ignored; else the position is raised to the hit.
+[[function]]
+original = "func_800FACA0"
+rust = "snap_to_ground"
+allow = ["func_800C6A7C", "func_800EE7F8", "func_800EFB24", "func_800EF368", "func_800EF04C", "func_800EF3DC", "func_800EFA4C", "func_800EE780", "func_800EF934", "func_800EF410", "func_800EEAA4", "func_800EEB40", "func_800EF2A0", "func_800EFA20", "func_800EEF24", "func_800EF334", "sqrtf", "mlAbsF"]
+inputs = [
+  { name = "position", type = "Vec3*" },
+  { name = "unused", type = "f32", range = [-100.0, 100.0] },
+  { name = "skip", type = "u32", range = "any", special = [0, 0x10000, 0x20020, 0x1F00, 0xFFFFFFFF] },
+]
+stubs = [
+  { callee = "func_800BEF00", args = ["f32[3]", { inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800CD23C", args = ["f32[3]", { inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800BEB4C", returns = "ptr", object = { type = "Owner*", nullable = true } },
+]
+
+# F4. The sphere at the raised position, pushed out by 1.3 times the answer, then F3 if
+# `snap`. No caller in the game.
+[[function]]
+original = "func_800FAD68"
+rust = "push_out"
+allow = ["func_800C6C94", "func_800FACA0", "func_800C6A7C", "func_800EE7F8", "func_800EFB24", "func_800EF368", "func_800EF04C", "func_800EF3DC", "func_800EFA4C", "func_800EE780", "func_800EF934", "func_800EF410", "func_800EEAA4", "func_800EEB40", "func_800EF2A0", "func_800EFA20", "func_800EEF24", "func_800EF334", "sqrtf", "mlAbsF"]
+b10 = "a sum, difference or product of operands just above the smallest normal float is subnormal; the console flushes it to zero, the host keeps it (B-10, docs/DEVIATIONS.md section 5). The sphere's centre adds the lift to the position's height, so a lift just above the smallest normal float leaves a subnormal sum that the host keeps. Unreachable through the callers: the lift is the mover's (about 10 to 60)."
+inputs = [
+  { name = "position", type = "Vec3*" },
+  { name = "radius", type = "f32", range = [0.0, 100.0], special = [0.0, 1.0, 38.0] },
+  { name = "lift", type = "f32", range = [-100.0, 100.0], special = [0.0, 1.0, 10.0] },
+  { name = "snap", type = "i32", range = [0, 1], special = [0, 1] },
+  { name = "skip", type = "u32", range = "any", special = [0, 0x10000, 0x20020, 0x1F00, 0xFFFFFFFF] },
+]
+stubs = [
+  { callee = "func_800BEF00", args = ["f32[3]", { inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800CD23C", args = ["f32[3]", { inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800BF228", args = [{ inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, "f32", { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800CD544", args = [{ inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, "f32", { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800BEB4C", returns = "ptr", object = { type = "Owner*", nullable = true } },
+]
+
+# F5. As F4 with twice the answer; `pushed` gets the position before the snap.
+[[function]]
+original = "func_800FAE44"
+rust = "push_out_from"
+allow = ["func_800C6C94", "func_800FACA0", "func_800C6A7C", "func_800EE7F8", "func_800EFB24", "func_800EF368", "func_800EF04C", "func_800EF3DC", "func_800EFA4C", "func_800EE780", "func_800EF934", "func_800EF410", "func_800EEAA4", "func_800EEB40", "func_800EF2A0", "func_800EFA20", "func_800EEF24", "func_800EF334", "sqrtf", "mlAbsF"]
+b10 = "a sum, difference or product of operands just above the smallest normal float is subnormal; the console flushes it to zero, the host keeps it (B-10, docs/DEVIATIONS.md section 5). The sphere's centre adds the lift to the position's height, so a lift just above the smallest normal float leaves a subnormal sum that the host keeps. Unreachable through the callers: the lift is the mover's (about 10 to 60)."
+inputs = [
+  { name = "position", type = "Vec3*" },
+  { name = "pushed", type = "Vec3*" },
+  { name = "radius", type = "f32", range = [0.0, 100.0], special = [0.0, 1.0, 38.0] },
+  { name = "lift", type = "f32", range = [-100.0, 100.0], special = [0.0, 1.0, 10.0] },
+  { name = "snap", type = "i32", range = [0, 1], special = [0, 1] },
+  { name = "skip", type = "u32", range = "any", special = [0, 0x10000, 0x20020, 0x1F00, 0xFFFFFFFF] },
+]
+stubs = [
+  { callee = "func_800BEF00", args = ["f32[3]", { inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800CD23C", args = ["f32[3]", { inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800BF228", args = [{ inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, "f32", { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800CD544", args = [{ inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, "f32", { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800BEB4C", returns = "ptr", object = { type = "Owner*", nullable = true } },
+]
+
+# F6. `end` moved along the normal by the difference of the two moves against it, at least 5.
+[[function]]
+original = "func_800FAF78"
+rust = "slide_along"
+allow = ["func_800EE7F8", "func_800EFB24", "func_800EF368", "func_800EF04C", "func_800EF3DC", "func_800EFA4C", "func_800EE780", "func_800EF934", "func_800EF410", "func_800EEAA4", "func_800EEB40", "func_800EF2A0", "func_800EFA20", "func_800EEF24", "func_800EF334", "sqrtf", "mlAbsF"]
+inputs = [
+  { name = "start", type = "Vec3*" },
+  { name = "end", type = "Vec3*" },
+  { name = "raised_start", type = "Vec3*" },
+  { name = "raised_end", type = "Vec3*" },
+  { name = "normal", type = "Normal*" },
+]
+
+# F7. As F6 along the normal turned by 45 degrees times the move's dot, to the side
+# remembered (renewed if `renew_side`). No caller in the game.
+[[function]]
+original = "func_800FB040"
+rust = "slide_along_sideways"
+allow = ["func_800EE7F8", "func_800EFB24", "func_800EF368", "func_800EF04C", "func_800EF3DC", "func_800EFA4C", "func_800EE780", "func_800EF934", "func_800EF410", "func_800EEAA4", "func_800EEB40", "func_800EF2A0", "func_800EFA20", "func_800EEF24", "func_800EF334", "sqrtf", "mlAbsF", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818"]
+traps = "float_to_int"
+b10 = "a sum, difference or product of operands just above the smallest normal float is subnormal; the console flushes it to zero, the host keeps it (B-10, docs/DEVIATIONS.md section 5). The slide direction is a normalisation and a rotation of the move's difference (func_800EF410 and func_800EF934 diverge there in bt_core/math/vec3.toml). No caller in the game."
+inputs = [
+  { name = "start", type = "Vec3*" },
+  { name = "end", type = "Vec3*" },
+  { name = "raised_start", type = "Vec3*" },
+  { name = "raised_end", type = "Vec3*" },
+  { name = "normal", type = "Normal*" },
+  { name = "renew_side", type = "i32", range = [0, 1], special = [0, 1] },
+]
+
+# F8. The first hit between the points, NULL when the way is clear.
+[[function]]
+original = "func_800FB1B0"
+rust = "line_of_sight_hit"
+returns = "ptr"
+allow = ["func_800C6A7C", "func_800EE7F8", "func_800EFB24", "func_800EF368", "func_800EF04C", "func_800EF3DC", "func_800EFA4C", "func_800EE780", "func_800EF934", "func_800EF410", "func_800EEAA4", "func_800EEB40", "func_800EF2A0", "func_800EFA20", "func_800EEF24", "func_800EF334", "sqrtf", "mlAbsF"]
+inputs = [
+  { name = "start", type = "Vec3*" },
+  { name = "end", type = "Vec3*" },
+  { name = "skip", type = "u32", range = "any", special = [0, 0x10000, 0x20020, 0x1F00, 0xFFFFFFFF] },
+]
+stubs = [
+  { callee = "func_800BEF00", args = ["f32[3]", { inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800CD23C", args = ["f32[3]", { inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800BEB4C", returns = "ptr", object = { type = "Owner*", nullable = true } },
+]
+
+# F10. The map's segment `height` above to below the position, skipping every material;
+# on a hit the position moves there.
+[[function]]
+original = "func_800FB2AC"
+rust = "snap_to_map"
+returns = "ptr"
+allow = ["func_800EE7F8", "func_800EFB24", "func_800EF368", "func_800EF04C", "func_800EF3DC", "func_800EFA4C", "func_800EE780", "func_800EF934", "func_800EF410", "func_800EEAA4", "func_800EEB40", "func_800EF2A0", "func_800EFA20", "func_800EEF24", "func_800EF334", "sqrtf", "mlAbsF"]
+inputs = [
+  { name = "position", type = "Vec3*" },
+  { name = "height", type = "f32", range = [-100.0, 100.0], special = [0.0, 1.0, 20.0] },
+]
+stubs = [
+  { callee = "func_800BEF00", args = ["f32[3]", { inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+]
+
+# F11. Always 0; `height` gets the point's y (G4).
+[[function]]
+original = "func_800FB338"
+rust = "surface_below"
+returns = "i32"
+allow = ["func_800EE7F8", "func_800EFB24", "func_800EF368", "func_800EF04C", "func_800EF3DC", "func_800EFA4C", "func_800EE780", "func_800EF934", "func_800EF410", "func_800EEAA4", "func_800EEB40", "func_800EF2A0", "func_800EFA20", "func_800EEF24", "func_800EF334", "sqrtf", "mlAbsF"]
+inputs = [
+  { name = "point", type = "Vec3*" },
+  { name = "hit", type = "u32", range = "any" },
+  { name = "surface", type = "u32", range = "any" },
+  { name = "height", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] },
+]
+
+# F12. The surface word cleared, `height` the position's y, then F10 20 either way and F11
+# on a hit; always 0 (G4).
+[[function]]
+original = "func_800FB350"
+rust = "surface_at"
+returns = "i32"
+allow = ["func_800FB2AC", "func_800FB338", "func_800EE7F8", "func_800EFB24", "func_800EF368", "func_800EF04C", "func_800EF3DC", "func_800EFA4C", "func_800EE780", "func_800EF934", "func_800EF410", "func_800EEAA4", "func_800EEB40", "func_800EF2A0", "func_800EFA20", "func_800EEF24", "func_800EF334", "sqrtf", "mlAbsF"]
+inputs = [
+  { name = "position", type = "Vec3*" },
+  { name = "surface", type = "i32[1]", range = "any" },
+  { name = "height", type = "f32[1]", range = [-1000.0, 1000.0], special = [0.0, 1.0] },
+]
+stubs = [
+  { callee = "func_800BEF00", args = ["f32[3]", { inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+]
+
+# F13. NULL when the points lie farther apart than the radius (radius squared below the
+# distance squared: equality sweeps); else the providers' sweep. [D]: the distance is a K&R call
+# without arguments.
+[[function]]
+original = "func_800FB3C0"
+rust = "short_sweep_hit"
+returns = "ptr"
+allow = ["func_800C6B78", "func_800EEB40", "func_800EE7F8", "func_800EFB24", "func_800EF368", "func_800EF04C", "func_800EF3DC", "func_800EFA4C", "func_800EE780", "func_800EF934", "func_800EF410", "func_800EEAA4", "func_800EEB40", "func_800EF2A0", "func_800EFA20", "func_800EEF24", "func_800EF334", "sqrtf", "mlAbsF"]
+inputs = [
+  { name = "start", type = "Vec3*" },
+  { name = "end", type = "Vec3*" },
+  { name = "radius", type = "f32", range = [0.0, 100.0], special = [0.0, 1.0, 38.0] },
+  { name = "normal", type = "Normal*" },
+  { name = "steps", type = "i32", range = [0, 8], special = [0, 1, 3, 8, -1] },
+  { name = "skip", type = "u32", range = "any", special = [0, 0x10000, 0x20020, 0x1F00, 0xFFFFFFFF] },
+]
+stubs = [
+  { callee = "func_800BF0E0", args = ["f32[3]", { inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, "f32", { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "i32", "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800CD3A8", args = ["f32[3]", { inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, "f32", { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "i32", "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800BEB4C", returns = "ptr", object = { type = "Owner*", nullable = true } },
+]
+
+# F14. The sweep with both ends raised by the lift; `end` lowered back on a hit.
+[[function]]
+original = "func_800FB434"
+rust = "raised_sweep_hit"
+returns = "ptr"
+allow = ["func_800C6B78", "func_800EE7F8", "func_800EFB24", "func_800EF368", "func_800EF04C", "func_800EF3DC", "func_800EFA4C", "func_800EE780", "func_800EF934", "func_800EF410", "func_800EEAA4", "func_800EEB40", "func_800EF2A0", "func_800EFA20", "func_800EEF24", "func_800EF334", "sqrtf", "mlAbsF"]
+b10 = "a sum, difference or product of operands just above the smallest normal float is subnormal; the console flushes it to zero, the host keeps it (B-10, docs/DEVIATIONS.md section 5). The lift is added to and subtracted from the end's height, so a lift just above the smallest normal float leaves a subnormal remainder that the host keeps. Unreachable through the callers: the lift is the mover's, a length of the game (about 10 to 60)."
+inputs = [
+  { name = "start", type = "Vec3*" },
+  { name = "end", type = "Vec3*" },
+  { name = "lift", type = "f32", range = [-100.0, 100.0], special = [0.0, 1.0, 10.0] },
+  { name = "radius", type = "f32", range = [0.0, 100.0], special = [0.0, 1.0, 38.0] },
+  { name = "normal", type = "Normal*" },
+  { name = "steps", type = "i32", range = [0, 8], special = [0, 1, 3, 8, -1] },
+  { name = "skip", type = "u32", range = "any", special = [0, 0x10000, 0x20020, 0x1F00, 0xFFFFFFFF] },
+]
+stubs = [
+  { callee = "func_800BF0E0", args = ["f32[3]", { inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, "f32", { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "i32", "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800CD3A8", args = ["f32[3]", { inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, "f32", { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "i32", "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800BEB4C", returns = "ptr", object = { type = "Owner*", nullable = true } },
+]
+
+# F15. A copy of the triangle record (all twelve bytes).
+[[function]]
+original = "func_800FB508"
+rust = "copy_triangle"
+inputs = [
+  { name = "destination", type = "Triangle*" },
+  { name = "source", type = "Triangle*" },
+]
+
