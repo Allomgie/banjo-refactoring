@@ -580,6 +580,15 @@ mod tests {
     }
 
     impl ParticleWorld for Recorder {
+        fn draw_emitters_second_pass(&mut self, _: &mut bt_render::gfx::display_list::DisplayList) {
+            unreachable!()
+        }
+        fn draw_emitters_first_pass(&mut self, _: &mut bt_render::gfx::display_list::DisplayList) {
+            unreachable!()
+        }
+        fn draw_weather(&mut self) {
+            unreachable!()
+        }
         fn slot_emitter(&mut self, _: u32) -> EmitterId {
             unreachable!()
         }

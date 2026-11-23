@@ -25012,3 +25012,18 @@ origin = []
 source = "decomp"
 confidence = "medium"
 summary = "T26 preferred. What a delayed player-control action (func_800C9AB0's switch) does for a queued word: 0, 1, 2, 3 set the main player's control lock to 0, 1, 3, 2 (the words 2 and 3 swap, `Lock` carries the lock's raw value) and 5 puts the main camera back to the player (`ResetCamera`); every other word does nothing (the switch has no default), which is `None` from `from_word`."
+
+# rest_scene_draw (plan g1/scene_draw.md): the one type this step declares.
+# DrawEntry (alias EntryEB of core2/1EC4CC0.c), Sky (alias D_80128770_unk of
+# core2/1E995C0.c), SkyLayer and SpritePropDraw are K0-D's entries; their
+# aliases are not added here (origins stay empty: no decomp struct covers them).
+
+[[type]]
+name = "CubeSpan"
+module = "bt_game::world::scene::culling"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "H4. The range of grid-relative cube coordinates the culling of `func_800D3104` walks (low and high corner)."

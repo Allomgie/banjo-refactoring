@@ -1,0 +1,1222 @@
+# Harness specification for bt_game_core::world::scene::draw_lists (plan
+# g1/scene_draw.md C2 to C7; docs/VERIFICATION.md section 4).
+#
+# core2/1EC4CC0.c (decomp dd255b2): func_800EB3D0 (a prop into a list by its
+# distance), func_800EB51C (a layer's list drawn), func_800EB5E0 (a cube's
+# props into the lists), func_800EB70C, func_800EB750, func_800EB800 and
+# func_800EB854 (the lists' set-up, tear-down, clearing and the layer drawn
+# last). func_800EB7A8 (the tidy) is dropped (defragmentation, D-20).
+#
+# The seven lists are vectors of the original's heap (core2/vector.c: element
+# size, begin, end, end of the room, then the entries; room for 5 at the start,
+# 5 more at each growth by `heap_realloc`). The oracle test
+# (port_tests/tests/world_scene_draw.rs) builds them: each list absent or a
+# vector with room for 5, 10, ... entries holding 0 to the room, sorted from
+# the farthest to the nearest as the game keeps them, or in a random order
+# (the wrapped distances make that possible); the vector functions run for
+# real (`allow`), the served heap (I11) hands out their blocks, and the
+# adapter reports the allocations and frees the port's `Vec`s stand for.
+#
+# The props are the pool D_80132DB4 (the oracle test fills the 10 elements:
+# marker props hold a marker's address, the flags a random mix of the marker,
+# model, solid and enabled bits) and the markers are objects of the case. The
+# functions call the prop and marker leaves (_gspropprop_entrypoint_2 and 3,
+# func_800EC7D4) as stubs; func_800EC800 (whether a marker's actor has a
+# model) runs for real.
+
+module = "bt_game_core::world::scene::draw_lists"
+tu = "core2/1EC4CC0.c"
+# The functions read and write the draw lists, the props and the heap's
+# vectors and call stubs: a snapshot (R-6.5), confirmed.
+verification = "snapshot"
+callees = "function"
+cases = 600
+
+[heap]
+alloc = "heap_alloc"
+realloc = "heap_realloc"
+free = "heap_free"
+layouts = ["DrawVec5", "DrawVec10", "DrawVec15", "DrawVec20", "DrawVec25", "DrawVec30", "DrawVec35", "DrawVec40", "DrawVec45", "DrawVec50", "DrawVec55", "DrawVec60"]
+
+[[state]]
+name = "props"
+global = "D_80132DB4"
+layout = "PropPoolRef"
+
+[[state]]
+name = "lists"
+global = "D_80132E80"
+layout = "DrawLists"
+
+[[layout]]
+name = "DrawVec5"
+size = 56
+fields = [
+  { offset = 0x4, type = "ptr", name = "begin" },
+  { offset = 0x8, type = "ptr", name = "end" },
+  { offset = 0xC, type = "ptr", name = "mem_end" },
+  { offset = 16, type = "ptr", name = "prop0" },
+  { offset = 24, type = "ptr", name = "prop1" },
+  { offset = 32, type = "ptr", name = "prop2" },
+  { offset = 40, type = "ptr", name = "prop3" },
+  { offset = 48, type = "ptr", name = "prop4" },
+]
+
+# The same with 16 bytes to spare, for a vector the case holds (the end of its room is then inside it).
+[[layout]]
+name = "DrawVecCase5"
+size = 72
+fields = [
+  { offset = 0x4, type = "ptr", name = "begin" },
+  { offset = 0x8, type = "ptr", name = "end" },
+  { offset = 0xC, type = "ptr", name = "mem_end" },
+  { offset = 16, type = "ptr", name = "prop0" },
+  { offset = 24, type = "ptr", name = "prop1" },
+  { offset = 32, type = "ptr", name = "prop2" },
+  { offset = 40, type = "ptr", name = "prop3" },
+  { offset = 48, type = "ptr", name = "prop4" },
+]
+
+[[layout]]
+name = "DrawVec10"
+size = 96
+fields = [
+  { offset = 0x4, type = "ptr", name = "begin" },
+  { offset = 0x8, type = "ptr", name = "end" },
+  { offset = 0xC, type = "ptr", name = "mem_end" },
+  { offset = 16, type = "ptr", name = "prop0" },
+  { offset = 24, type = "ptr", name = "prop1" },
+  { offset = 32, type = "ptr", name = "prop2" },
+  { offset = 40, type = "ptr", name = "prop3" },
+  { offset = 48, type = "ptr", name = "prop4" },
+  { offset = 56, type = "ptr", name = "prop5" },
+  { offset = 64, type = "ptr", name = "prop6" },
+  { offset = 72, type = "ptr", name = "prop7" },
+  { offset = 80, type = "ptr", name = "prop8" },
+  { offset = 88, type = "ptr", name = "prop9" },
+]
+
+# The same with 16 bytes to spare, for a vector the case holds (the end of its room is then inside it).
+[[layout]]
+name = "DrawVecCase10"
+size = 112
+fields = [
+  { offset = 0x4, type = "ptr", name = "begin" },
+  { offset = 0x8, type = "ptr", name = "end" },
+  { offset = 0xC, type = "ptr", name = "mem_end" },
+  { offset = 16, type = "ptr", name = "prop0" },
+  { offset = 24, type = "ptr", name = "prop1" },
+  { offset = 32, type = "ptr", name = "prop2" },
+  { offset = 40, type = "ptr", name = "prop3" },
+  { offset = 48, type = "ptr", name = "prop4" },
+  { offset = 56, type = "ptr", name = "prop5" },
+  { offset = 64, type = "ptr", name = "prop6" },
+  { offset = 72, type = "ptr", name = "prop7" },
+  { offset = 80, type = "ptr", name = "prop8" },
+  { offset = 88, type = "ptr", name = "prop9" },
+]
+
+[[layout]]
+name = "DrawVec15"
+size = 136
+fields = [
+  { offset = 0x4, type = "ptr", name = "begin" },
+  { offset = 0x8, type = "ptr", name = "end" },
+  { offset = 0xC, type = "ptr", name = "mem_end" },
+  { offset = 16, type = "ptr", name = "prop0" },
+  { offset = 24, type = "ptr", name = "prop1" },
+  { offset = 32, type = "ptr", name = "prop2" },
+  { offset = 40, type = "ptr", name = "prop3" },
+  { offset = 48, type = "ptr", name = "prop4" },
+  { offset = 56, type = "ptr", name = "prop5" },
+  { offset = 64, type = "ptr", name = "prop6" },
+  { offset = 72, type = "ptr", name = "prop7" },
+  { offset = 80, type = "ptr", name = "prop8" },
+  { offset = 88, type = "ptr", name = "prop9" },
+  { offset = 96, type = "ptr", name = "prop10" },
+  { offset = 104, type = "ptr", name = "prop11" },
+  { offset = 112, type = "ptr", name = "prop12" },
+  { offset = 120, type = "ptr", name = "prop13" },
+  { offset = 128, type = "ptr", name = "prop14" },
+]
+
+# The same with 16 bytes to spare, for a vector the case holds (the end of its room is then inside it).
+[[layout]]
+name = "DrawVecCase15"
+size = 152
+fields = [
+  { offset = 0x4, type = "ptr", name = "begin" },
+  { offset = 0x8, type = "ptr", name = "end" },
+  { offset = 0xC, type = "ptr", name = "mem_end" },
+  { offset = 16, type = "ptr", name = "prop0" },
+  { offset = 24, type = "ptr", name = "prop1" },
+  { offset = 32, type = "ptr", name = "prop2" },
+  { offset = 40, type = "ptr", name = "prop3" },
+  { offset = 48, type = "ptr", name = "prop4" },
+  { offset = 56, type = "ptr", name = "prop5" },
+  { offset = 64, type = "ptr", name = "prop6" },
+  { offset = 72, type = "ptr", name = "prop7" },
+  { offset = 80, type = "ptr", name = "prop8" },
+  { offset = 88, type = "ptr", name = "prop9" },
+  { offset = 96, type = "ptr", name = "prop10" },
+  { offset = 104, type = "ptr", name = "prop11" },
+  { offset = 112, type = "ptr", name = "prop12" },
+  { offset = 120, type = "ptr", name = "prop13" },
+  { offset = 128, type = "ptr", name = "prop14" },
+]
+
+[[layout]]
+name = "DrawVec20"
+size = 176
+fields = [
+  { offset = 0x4, type = "ptr", name = "begin" },
+  { offset = 0x8, type = "ptr", name = "end" },
+  { offset = 0xC, type = "ptr", name = "mem_end" },
+  { offset = 16, type = "ptr", name = "prop0" },
+  { offset = 24, type = "ptr", name = "prop1" },
+  { offset = 32, type = "ptr", name = "prop2" },
+  { offset = 40, type = "ptr", name = "prop3" },
+  { offset = 48, type = "ptr", name = "prop4" },
+  { offset = 56, type = "ptr", name = "prop5" },
+  { offset = 64, type = "ptr", name = "prop6" },
+  { offset = 72, type = "ptr", name = "prop7" },
+  { offset = 80, type = "ptr", name = "prop8" },
+  { offset = 88, type = "ptr", name = "prop9" },
+  { offset = 96, type = "ptr", name = "prop10" },
+  { offset = 104, type = "ptr", name = "prop11" },
+  { offset = 112, type = "ptr", name = "prop12" },
+  { offset = 120, type = "ptr", name = "prop13" },
+  { offset = 128, type = "ptr", name = "prop14" },
+  { offset = 136, type = "ptr", name = "prop15" },
+  { offset = 144, type = "ptr", name = "prop16" },
+  { offset = 152, type = "ptr", name = "prop17" },
+  { offset = 160, type = "ptr", name = "prop18" },
+  { offset = 168, type = "ptr", name = "prop19" },
+]
+
+# The same with 16 bytes to spare, for a vector the case holds (the end of its room is then inside it).
+[[layout]]
+name = "DrawVecCase20"
+size = 192
+fields = [
+  { offset = 0x4, type = "ptr", name = "begin" },
+  { offset = 0x8, type = "ptr", name = "end" },
+  { offset = 0xC, type = "ptr", name = "mem_end" },
+  { offset = 16, type = "ptr", name = "prop0" },
+  { offset = 24, type = "ptr", name = "prop1" },
+  { offset = 32, type = "ptr", name = "prop2" },
+  { offset = 40, type = "ptr", name = "prop3" },
+  { offset = 48, type = "ptr", name = "prop4" },
+  { offset = 56, type = "ptr", name = "prop5" },
+  { offset = 64, type = "ptr", name = "prop6" },
+  { offset = 72, type = "ptr", name = "prop7" },
+  { offset = 80, type = "ptr", name = "prop8" },
+  { offset = 88, type = "ptr", name = "prop9" },
+  { offset = 96, type = "ptr", name = "prop10" },
+  { offset = 104, type = "ptr", name = "prop11" },
+  { offset = 112, type = "ptr", name = "prop12" },
+  { offset = 120, type = "ptr", name = "prop13" },
+  { offset = 128, type = "ptr", name = "prop14" },
+  { offset = 136, type = "ptr", name = "prop15" },
+  { offset = 144, type = "ptr", name = "prop16" },
+  { offset = 152, type = "ptr", name = "prop17" },
+  { offset = 160, type = "ptr", name = "prop18" },
+  { offset = 168, type = "ptr", name = "prop19" },
+]
+
+[[layout]]
+name = "DrawVec25"
+size = 216
+fields = [
+  { offset = 0x4, type = "ptr", name = "begin" },
+  { offset = 0x8, type = "ptr", name = "end" },
+  { offset = 0xC, type = "ptr", name = "mem_end" },
+  { offset = 16, type = "ptr", name = "prop0" },
+  { offset = 24, type = "ptr", name = "prop1" },
+  { offset = 32, type = "ptr", name = "prop2" },
+  { offset = 40, type = "ptr", name = "prop3" },
+  { offset = 48, type = "ptr", name = "prop4" },
+  { offset = 56, type = "ptr", name = "prop5" },
+  { offset = 64, type = "ptr", name = "prop6" },
+  { offset = 72, type = "ptr", name = "prop7" },
+  { offset = 80, type = "ptr", name = "prop8" },
+  { offset = 88, type = "ptr", name = "prop9" },
+  { offset = 96, type = "ptr", name = "prop10" },
+  { offset = 104, type = "ptr", name = "prop11" },
+  { offset = 112, type = "ptr", name = "prop12" },
+  { offset = 120, type = "ptr", name = "prop13" },
+  { offset = 128, type = "ptr", name = "prop14" },
+  { offset = 136, type = "ptr", name = "prop15" },
+  { offset = 144, type = "ptr", name = "prop16" },
+  { offset = 152, type = "ptr", name = "prop17" },
+  { offset = 160, type = "ptr", name = "prop18" },
+  { offset = 168, type = "ptr", name = "prop19" },
+  { offset = 176, type = "ptr", name = "prop20" },
+  { offset = 184, type = "ptr", name = "prop21" },
+  { offset = 192, type = "ptr", name = "prop22" },
+  { offset = 200, type = "ptr", name = "prop23" },
+  { offset = 208, type = "ptr", name = "prop24" },
+]
+
+# The same with 16 bytes to spare, for a vector the case holds (the end of its room is then inside it).
+[[layout]]
+name = "DrawVecCase25"
+size = 232
+fields = [
+  { offset = 0x4, type = "ptr", name = "begin" },
+  { offset = 0x8, type = "ptr", name = "end" },
+  { offset = 0xC, type = "ptr", name = "mem_end" },
+  { offset = 16, type = "ptr", name = "prop0" },
+  { offset = 24, type = "ptr", name = "prop1" },
+  { offset = 32, type = "ptr", name = "prop2" },
+  { offset = 40, type = "ptr", name = "prop3" },
+  { offset = 48, type = "ptr", name = "prop4" },
+  { offset = 56, type = "ptr", name = "prop5" },
+  { offset = 64, type = "ptr", name = "prop6" },
+  { offset = 72, type = "ptr", name = "prop7" },
+  { offset = 80, type = "ptr", name = "prop8" },
+  { offset = 88, type = "ptr", name = "prop9" },
+  { offset = 96, type = "ptr", name = "prop10" },
+  { offset = 104, type = "ptr", name = "prop11" },
+  { offset = 112, type = "ptr", name = "prop12" },
+  { offset = 120, type = "ptr", name = "prop13" },
+  { offset = 128, type = "ptr", name = "prop14" },
+  { offset = 136, type = "ptr", name = "prop15" },
+  { offset = 144, type = "ptr", name = "prop16" },
+  { offset = 152, type = "ptr", name = "prop17" },
+  { offset = 160, type = "ptr", name = "prop18" },
+  { offset = 168, type = "ptr", name = "prop19" },
+  { offset = 176, type = "ptr", name = "prop20" },
+  { offset = 184, type = "ptr", name = "prop21" },
+  { offset = 192, type = "ptr", name = "prop22" },
+  { offset = 200, type = "ptr", name = "prop23" },
+  { offset = 208, type = "ptr", name = "prop24" },
+]
+
+[[layout]]
+name = "DrawVec30"
+size = 256
+fields = [
+  { offset = 0x4, type = "ptr", name = "begin" },
+  { offset = 0x8, type = "ptr", name = "end" },
+  { offset = 0xC, type = "ptr", name = "mem_end" },
+  { offset = 16, type = "ptr", name = "prop0" },
+  { offset = 24, type = "ptr", name = "prop1" },
+  { offset = 32, type = "ptr", name = "prop2" },
+  { offset = 40, type = "ptr", name = "prop3" },
+  { offset = 48, type = "ptr", name = "prop4" },
+  { offset = 56, type = "ptr", name = "prop5" },
+  { offset = 64, type = "ptr", name = "prop6" },
+  { offset = 72, type = "ptr", name = "prop7" },
+  { offset = 80, type = "ptr", name = "prop8" },
+  { offset = 88, type = "ptr", name = "prop9" },
+  { offset = 96, type = "ptr", name = "prop10" },
+  { offset = 104, type = "ptr", name = "prop11" },
+  { offset = 112, type = "ptr", name = "prop12" },
+  { offset = 120, type = "ptr", name = "prop13" },
+  { offset = 128, type = "ptr", name = "prop14" },
+  { offset = 136, type = "ptr", name = "prop15" },
+  { offset = 144, type = "ptr", name = "prop16" },
+  { offset = 152, type = "ptr", name = "prop17" },
+  { offset = 160, type = "ptr", name = "prop18" },
+  { offset = 168, type = "ptr", name = "prop19" },
+  { offset = 176, type = "ptr", name = "prop20" },
+  { offset = 184, type = "ptr", name = "prop21" },
+  { offset = 192, type = "ptr", name = "prop22" },
+  { offset = 200, type = "ptr", name = "prop23" },
+  { offset = 208, type = "ptr", name = "prop24" },
+  { offset = 216, type = "ptr", name = "prop25" },
+  { offset = 224, type = "ptr", name = "prop26" },
+  { offset = 232, type = "ptr", name = "prop27" },
+  { offset = 240, type = "ptr", name = "prop28" },
+  { offset = 248, type = "ptr", name = "prop29" },
+]
+
+# The same with 16 bytes to spare, for a vector the case holds (the end of its room is then inside it).
+[[layout]]
+name = "DrawVecCase30"
+size = 272
+fields = [
+  { offset = 0x4, type = "ptr", name = "begin" },
+  { offset = 0x8, type = "ptr", name = "end" },
+  { offset = 0xC, type = "ptr", name = "mem_end" },
+  { offset = 16, type = "ptr", name = "prop0" },
+  { offset = 24, type = "ptr", name = "prop1" },
+  { offset = 32, type = "ptr", name = "prop2" },
+  { offset = 40, type = "ptr", name = "prop3" },
+  { offset = 48, type = "ptr", name = "prop4" },
+  { offset = 56, type = "ptr", name = "prop5" },
+  { offset = 64, type = "ptr", name = "prop6" },
+  { offset = 72, type = "ptr", name = "prop7" },
+  { offset = 80, type = "ptr", name = "prop8" },
+  { offset = 88, type = "ptr", name = "prop9" },
+  { offset = 96, type = "ptr", name = "prop10" },
+  { offset = 104, type = "ptr", name = "prop11" },
+  { offset = 112, type = "ptr", name = "prop12" },
+  { offset = 120, type = "ptr", name = "prop13" },
+  { offset = 128, type = "ptr", name = "prop14" },
+  { offset = 136, type = "ptr", name = "prop15" },
+  { offset = 144, type = "ptr", name = "prop16" },
+  { offset = 152, type = "ptr", name = "prop17" },
+  { offset = 160, type = "ptr", name = "prop18" },
+  { offset = 168, type = "ptr", name = "prop19" },
+  { offset = 176, type = "ptr", name = "prop20" },
+  { offset = 184, type = "ptr", name = "prop21" },
+  { offset = 192, type = "ptr", name = "prop22" },
+  { offset = 200, type = "ptr", name = "prop23" },
+  { offset = 208, type = "ptr", name = "prop24" },
+  { offset = 216, type = "ptr", name = "prop25" },
+  { offset = 224, type = "ptr", name = "prop26" },
+  { offset = 232, type = "ptr", name = "prop27" },
+  { offset = 240, type = "ptr", name = "prop28" },
+  { offset = 248, type = "ptr", name = "prop29" },
+]
+
+[[layout]]
+name = "DrawVec35"
+size = 296
+fields = [
+  { offset = 0x4, type = "ptr", name = "begin" },
+  { offset = 0x8, type = "ptr", name = "end" },
+  { offset = 0xC, type = "ptr", name = "mem_end" },
+  { offset = 16, type = "ptr", name = "prop0" },
+  { offset = 24, type = "ptr", name = "prop1" },
+  { offset = 32, type = "ptr", name = "prop2" },
+  { offset = 40, type = "ptr", name = "prop3" },
+  { offset = 48, type = "ptr", name = "prop4" },
+  { offset = 56, type = "ptr", name = "prop5" },
+  { offset = 64, type = "ptr", name = "prop6" },
+  { offset = 72, type = "ptr", name = "prop7" },
+  { offset = 80, type = "ptr", name = "prop8" },
+  { offset = 88, type = "ptr", name = "prop9" },
+  { offset = 96, type = "ptr", name = "prop10" },
+  { offset = 104, type = "ptr", name = "prop11" },
+  { offset = 112, type = "ptr", name = "prop12" },
+  { offset = 120, type = "ptr", name = "prop13" },
+  { offset = 128, type = "ptr", name = "prop14" },
+  { offset = 136, type = "ptr", name = "prop15" },
+  { offset = 144, type = "ptr", name = "prop16" },
+  { offset = 152, type = "ptr", name = "prop17" },
+  { offset = 160, type = "ptr", name = "prop18" },
+  { offset = 168, type = "ptr", name = "prop19" },
+  { offset = 176, type = "ptr", name = "prop20" },
+  { offset = 184, type = "ptr", name = "prop21" },
+  { offset = 192, type = "ptr", name = "prop22" },
+  { offset = 200, type = "ptr", name = "prop23" },
+  { offset = 208, type = "ptr", name = "prop24" },
+  { offset = 216, type = "ptr", name = "prop25" },
+  { offset = 224, type = "ptr", name = "prop26" },
+  { offset = 232, type = "ptr", name = "prop27" },
+  { offset = 240, type = "ptr", name = "prop28" },
+  { offset = 248, type = "ptr", name = "prop29" },
+  { offset = 256, type = "ptr", name = "prop30" },
+  { offset = 264, type = "ptr", name = "prop31" },
+  { offset = 272, type = "ptr", name = "prop32" },
+  { offset = 280, type = "ptr", name = "prop33" },
+  { offset = 288, type = "ptr", name = "prop34" },
+]
+
+# The same with 16 bytes to spare, for a vector the case holds (the end of its room is then inside it).
+[[layout]]
+name = "DrawVecCase35"
+size = 312
+fields = [
+  { offset = 0x4, type = "ptr", name = "begin" },
+  { offset = 0x8, type = "ptr", name = "end" },
+  { offset = 0xC, type = "ptr", name = "mem_end" },
+  { offset = 16, type = "ptr", name = "prop0" },
+  { offset = 24, type = "ptr", name = "prop1" },
+  { offset = 32, type = "ptr", name = "prop2" },
+  { offset = 40, type = "ptr", name = "prop3" },
+  { offset = 48, type = "ptr", name = "prop4" },
+  { offset = 56, type = "ptr", name = "prop5" },
+  { offset = 64, type = "ptr", name = "prop6" },
+  { offset = 72, type = "ptr", name = "prop7" },
+  { offset = 80, type = "ptr", name = "prop8" },
+  { offset = 88, type = "ptr", name = "prop9" },
+  { offset = 96, type = "ptr", name = "prop10" },
+  { offset = 104, type = "ptr", name = "prop11" },
+  { offset = 112, type = "ptr", name = "prop12" },
+  { offset = 120, type = "ptr", name = "prop13" },
+  { offset = 128, type = "ptr", name = "prop14" },
+  { offset = 136, type = "ptr", name = "prop15" },
+  { offset = 144, type = "ptr", name = "prop16" },
+  { offset = 152, type = "ptr", name = "prop17" },
+  { offset = 160, type = "ptr", name = "prop18" },
+  { offset = 168, type = "ptr", name = "prop19" },
+  { offset = 176, type = "ptr", name = "prop20" },
+  { offset = 184, type = "ptr", name = "prop21" },
+  { offset = 192, type = "ptr", name = "prop22" },
+  { offset = 200, type = "ptr", name = "prop23" },
+  { offset = 208, type = "ptr", name = "prop24" },
+  { offset = 216, type = "ptr", name = "prop25" },
+  { offset = 224, type = "ptr", name = "prop26" },
+  { offset = 232, type = "ptr", name = "prop27" },
+  { offset = 240, type = "ptr", name = "prop28" },
+  { offset = 248, type = "ptr", name = "prop29" },
+  { offset = 256, type = "ptr", name = "prop30" },
+  { offset = 264, type = "ptr", name = "prop31" },
+  { offset = 272, type = "ptr", name = "prop32" },
+  { offset = 280, type = "ptr", name = "prop33" },
+  { offset = 288, type = "ptr", name = "prop34" },
+]
+
+[[layout]]
+name = "DrawVec40"
+size = 336
+fields = [
+  { offset = 0x4, type = "ptr", name = "begin" },
+  { offset = 0x8, type = "ptr", name = "end" },
+  { offset = 0xC, type = "ptr", name = "mem_end" },
+  { offset = 16, type = "ptr", name = "prop0" },
+  { offset = 24, type = "ptr", name = "prop1" },
+  { offset = 32, type = "ptr", name = "prop2" },
+  { offset = 40, type = "ptr", name = "prop3" },
+  { offset = 48, type = "ptr", name = "prop4" },
+  { offset = 56, type = "ptr", name = "prop5" },
+  { offset = 64, type = "ptr", name = "prop6" },
+  { offset = 72, type = "ptr", name = "prop7" },
+  { offset = 80, type = "ptr", name = "prop8" },
+  { offset = 88, type = "ptr", name = "prop9" },
+  { offset = 96, type = "ptr", name = "prop10" },
+  { offset = 104, type = "ptr", name = "prop11" },
+  { offset = 112, type = "ptr", name = "prop12" },
+  { offset = 120, type = "ptr", name = "prop13" },
+  { offset = 128, type = "ptr", name = "prop14" },
+  { offset = 136, type = "ptr", name = "prop15" },
+  { offset = 144, type = "ptr", name = "prop16" },
+  { offset = 152, type = "ptr", name = "prop17" },
+  { offset = 160, type = "ptr", name = "prop18" },
+  { offset = 168, type = "ptr", name = "prop19" },
+  { offset = 176, type = "ptr", name = "prop20" },
+  { offset = 184, type = "ptr", name = "prop21" },
+  { offset = 192, type = "ptr", name = "prop22" },
+  { offset = 200, type = "ptr", name = "prop23" },
+  { offset = 208, type = "ptr", name = "prop24" },
+  { offset = 216, type = "ptr", name = "prop25" },
+  { offset = 224, type = "ptr", name = "prop26" },
+  { offset = 232, type = "ptr", name = "prop27" },
+  { offset = 240, type = "ptr", name = "prop28" },
+  { offset = 248, type = "ptr", name = "prop29" },
+  { offset = 256, type = "ptr", name = "prop30" },
+  { offset = 264, type = "ptr", name = "prop31" },
+  { offset = 272, type = "ptr", name = "prop32" },
+  { offset = 280, type = "ptr", name = "prop33" },
+  { offset = 288, type = "ptr", name = "prop34" },
+  { offset = 296, type = "ptr", name = "prop35" },
+  { offset = 304, type = "ptr", name = "prop36" },
+  { offset = 312, type = "ptr", name = "prop37" },
+  { offset = 320, type = "ptr", name = "prop38" },
+  { offset = 328, type = "ptr", name = "prop39" },
+]
+
+# The same with 16 bytes to spare, for a vector the case holds (the end of its room is then inside it).
+[[layout]]
+name = "DrawVecCase40"
+size = 352
+fields = [
+  { offset = 0x4, type = "ptr", name = "begin" },
+  { offset = 0x8, type = "ptr", name = "end" },
+  { offset = 0xC, type = "ptr", name = "mem_end" },
+  { offset = 16, type = "ptr", name = "prop0" },
+  { offset = 24, type = "ptr", name = "prop1" },
+  { offset = 32, type = "ptr", name = "prop2" },
+  { offset = 40, type = "ptr", name = "prop3" },
+  { offset = 48, type = "ptr", name = "prop4" },
+  { offset = 56, type = "ptr", name = "prop5" },
+  { offset = 64, type = "ptr", name = "prop6" },
+  { offset = 72, type = "ptr", name = "prop7" },
+  { offset = 80, type = "ptr", name = "prop8" },
+  { offset = 88, type = "ptr", name = "prop9" },
+  { offset = 96, type = "ptr", name = "prop10" },
+  { offset = 104, type = "ptr", name = "prop11" },
+  { offset = 112, type = "ptr", name = "prop12" },
+  { offset = 120, type = "ptr", name = "prop13" },
+  { offset = 128, type = "ptr", name = "prop14" },
+  { offset = 136, type = "ptr", name = "prop15" },
+  { offset = 144, type = "ptr", name = "prop16" },
+  { offset = 152, type = "ptr", name = "prop17" },
+  { offset = 160, type = "ptr", name = "prop18" },
+  { offset = 168, type = "ptr", name = "prop19" },
+  { offset = 176, type = "ptr", name = "prop20" },
+  { offset = 184, type = "ptr", name = "prop21" },
+  { offset = 192, type = "ptr", name = "prop22" },
+  { offset = 200, type = "ptr", name = "prop23" },
+  { offset = 208, type = "ptr", name = "prop24" },
+  { offset = 216, type = "ptr", name = "prop25" },
+  { offset = 224, type = "ptr", name = "prop26" },
+  { offset = 232, type = "ptr", name = "prop27" },
+  { offset = 240, type = "ptr", name = "prop28" },
+  { offset = 248, type = "ptr", name = "prop29" },
+  { offset = 256, type = "ptr", name = "prop30" },
+  { offset = 264, type = "ptr", name = "prop31" },
+  { offset = 272, type = "ptr", name = "prop32" },
+  { offset = 280, type = "ptr", name = "prop33" },
+  { offset = 288, type = "ptr", name = "prop34" },
+  { offset = 296, type = "ptr", name = "prop35" },
+  { offset = 304, type = "ptr", name = "prop36" },
+  { offset = 312, type = "ptr", name = "prop37" },
+  { offset = 320, type = "ptr", name = "prop38" },
+  { offset = 328, type = "ptr", name = "prop39" },
+]
+
+[[layout]]
+name = "DrawVec45"
+size = 376
+fields = [
+  { offset = 0x4, type = "ptr", name = "begin" },
+  { offset = 0x8, type = "ptr", name = "end" },
+  { offset = 0xC, type = "ptr", name = "mem_end" },
+  { offset = 16, type = "ptr", name = "prop0" },
+  { offset = 24, type = "ptr", name = "prop1" },
+  { offset = 32, type = "ptr", name = "prop2" },
+  { offset = 40, type = "ptr", name = "prop3" },
+  { offset = 48, type = "ptr", name = "prop4" },
+  { offset = 56, type = "ptr", name = "prop5" },
+  { offset = 64, type = "ptr", name = "prop6" },
+  { offset = 72, type = "ptr", name = "prop7" },
+  { offset = 80, type = "ptr", name = "prop8" },
+  { offset = 88, type = "ptr", name = "prop9" },
+  { offset = 96, type = "ptr", name = "prop10" },
+  { offset = 104, type = "ptr", name = "prop11" },
+  { offset = 112, type = "ptr", name = "prop12" },
+  { offset = 120, type = "ptr", name = "prop13" },
+  { offset = 128, type = "ptr", name = "prop14" },
+  { offset = 136, type = "ptr", name = "prop15" },
+  { offset = 144, type = "ptr", name = "prop16" },
+  { offset = 152, type = "ptr", name = "prop17" },
+  { offset = 160, type = "ptr", name = "prop18" },
+  { offset = 168, type = "ptr", name = "prop19" },
+  { offset = 176, type = "ptr", name = "prop20" },
+  { offset = 184, type = "ptr", name = "prop21" },
+  { offset = 192, type = "ptr", name = "prop22" },
+  { offset = 200, type = "ptr", name = "prop23" },
+  { offset = 208, type = "ptr", name = "prop24" },
+  { offset = 216, type = "ptr", name = "prop25" },
+  { offset = 224, type = "ptr", name = "prop26" },
+  { offset = 232, type = "ptr", name = "prop27" },
+  { offset = 240, type = "ptr", name = "prop28" },
+  { offset = 248, type = "ptr", name = "prop29" },
+  { offset = 256, type = "ptr", name = "prop30" },
+  { offset = 264, type = "ptr", name = "prop31" },
+  { offset = 272, type = "ptr", name = "prop32" },
+  { offset = 280, type = "ptr", name = "prop33" },
+  { offset = 288, type = "ptr", name = "prop34" },
+  { offset = 296, type = "ptr", name = "prop35" },
+  { offset = 304, type = "ptr", name = "prop36" },
+  { offset = 312, type = "ptr", name = "prop37" },
+  { offset = 320, type = "ptr", name = "prop38" },
+  { offset = 328, type = "ptr", name = "prop39" },
+  { offset = 336, type = "ptr", name = "prop40" },
+  { offset = 344, type = "ptr", name = "prop41" },
+  { offset = 352, type = "ptr", name = "prop42" },
+  { offset = 360, type = "ptr", name = "prop43" },
+  { offset = 368, type = "ptr", name = "prop44" },
+]
+
+# The same with 16 bytes to spare, for a vector the case holds (the end of its room is then inside it).
+[[layout]]
+name = "DrawVecCase45"
+size = 392
+fields = [
+  { offset = 0x4, type = "ptr", name = "begin" },
+  { offset = 0x8, type = "ptr", name = "end" },
+  { offset = 0xC, type = "ptr", name = "mem_end" },
+  { offset = 16, type = "ptr", name = "prop0" },
+  { offset = 24, type = "ptr", name = "prop1" },
+  { offset = 32, type = "ptr", name = "prop2" },
+  { offset = 40, type = "ptr", name = "prop3" },
+  { offset = 48, type = "ptr", name = "prop4" },
+  { offset = 56, type = "ptr", name = "prop5" },
+  { offset = 64, type = "ptr", name = "prop6" },
+  { offset = 72, type = "ptr", name = "prop7" },
+  { offset = 80, type = "ptr", name = "prop8" },
+  { offset = 88, type = "ptr", name = "prop9" },
+  { offset = 96, type = "ptr", name = "prop10" },
+  { offset = 104, type = "ptr", name = "prop11" },
+  { offset = 112, type = "ptr", name = "prop12" },
+  { offset = 120, type = "ptr", name = "prop13" },
+  { offset = 128, type = "ptr", name = "prop14" },
+  { offset = 136, type = "ptr", name = "prop15" },
+  { offset = 144, type = "ptr", name = "prop16" },
+  { offset = 152, type = "ptr", name = "prop17" },
+  { offset = 160, type = "ptr", name = "prop18" },
+  { offset = 168, type = "ptr", name = "prop19" },
+  { offset = 176, type = "ptr", name = "prop20" },
+  { offset = 184, type = "ptr", name = "prop21" },
+  { offset = 192, type = "ptr", name = "prop22" },
+  { offset = 200, type = "ptr", name = "prop23" },
+  { offset = 208, type = "ptr", name = "prop24" },
+  { offset = 216, type = "ptr", name = "prop25" },
+  { offset = 224, type = "ptr", name = "prop26" },
+  { offset = 232, type = "ptr", name = "prop27" },
+  { offset = 240, type = "ptr", name = "prop28" },
+  { offset = 248, type = "ptr", name = "prop29" },
+  { offset = 256, type = "ptr", name = "prop30" },
+  { offset = 264, type = "ptr", name = "prop31" },
+  { offset = 272, type = "ptr", name = "prop32" },
+  { offset = 280, type = "ptr", name = "prop33" },
+  { offset = 288, type = "ptr", name = "prop34" },
+  { offset = 296, type = "ptr", name = "prop35" },
+  { offset = 304, type = "ptr", name = "prop36" },
+  { offset = 312, type = "ptr", name = "prop37" },
+  { offset = 320, type = "ptr", name = "prop38" },
+  { offset = 328, type = "ptr", name = "prop39" },
+  { offset = 336, type = "ptr", name = "prop40" },
+  { offset = 344, type = "ptr", name = "prop41" },
+  { offset = 352, type = "ptr", name = "prop42" },
+  { offset = 360, type = "ptr", name = "prop43" },
+  { offset = 368, type = "ptr", name = "prop44" },
+]
+
+[[layout]]
+name = "DrawVec50"
+size = 416
+fields = [
+  { offset = 0x4, type = "ptr", name = "begin" },
+  { offset = 0x8, type = "ptr", name = "end" },
+  { offset = 0xC, type = "ptr", name = "mem_end" },
+  { offset = 16, type = "ptr", name = "prop0" },
+  { offset = 24, type = "ptr", name = "prop1" },
+  { offset = 32, type = "ptr", name = "prop2" },
+  { offset = 40, type = "ptr", name = "prop3" },
+  { offset = 48, type = "ptr", name = "prop4" },
+  { offset = 56, type = "ptr", name = "prop5" },
+  { offset = 64, type = "ptr", name = "prop6" },
+  { offset = 72, type = "ptr", name = "prop7" },
+  { offset = 80, type = "ptr", name = "prop8" },
+  { offset = 88, type = "ptr", name = "prop9" },
+  { offset = 96, type = "ptr", name = "prop10" },
+  { offset = 104, type = "ptr", name = "prop11" },
+  { offset = 112, type = "ptr", name = "prop12" },
+  { offset = 120, type = "ptr", name = "prop13" },
+  { offset = 128, type = "ptr", name = "prop14" },
+  { offset = 136, type = "ptr", name = "prop15" },
+  { offset = 144, type = "ptr", name = "prop16" },
+  { offset = 152, type = "ptr", name = "prop17" },
+  { offset = 160, type = "ptr", name = "prop18" },
+  { offset = 168, type = "ptr", name = "prop19" },
+  { offset = 176, type = "ptr", name = "prop20" },
+  { offset = 184, type = "ptr", name = "prop21" },
+  { offset = 192, type = "ptr", name = "prop22" },
+  { offset = 200, type = "ptr", name = "prop23" },
+  { offset = 208, type = "ptr", name = "prop24" },
+  { offset = 216, type = "ptr", name = "prop25" },
+  { offset = 224, type = "ptr", name = "prop26" },
+  { offset = 232, type = "ptr", name = "prop27" },
+  { offset = 240, type = "ptr", name = "prop28" },
+  { offset = 248, type = "ptr", name = "prop29" },
+  { offset = 256, type = "ptr", name = "prop30" },
+  { offset = 264, type = "ptr", name = "prop31" },
+  { offset = 272, type = "ptr", name = "prop32" },
+  { offset = 280, type = "ptr", name = "prop33" },
+  { offset = 288, type = "ptr", name = "prop34" },
+  { offset = 296, type = "ptr", name = "prop35" },
+  { offset = 304, type = "ptr", name = "prop36" },
+  { offset = 312, type = "ptr", name = "prop37" },
+  { offset = 320, type = "ptr", name = "prop38" },
+  { offset = 328, type = "ptr", name = "prop39" },
+  { offset = 336, type = "ptr", name = "prop40" },
+  { offset = 344, type = "ptr", name = "prop41" },
+  { offset = 352, type = "ptr", name = "prop42" },
+  { offset = 360, type = "ptr", name = "prop43" },
+  { offset = 368, type = "ptr", name = "prop44" },
+  { offset = 376, type = "ptr", name = "prop45" },
+  { offset = 384, type = "ptr", name = "prop46" },
+  { offset = 392, type = "ptr", name = "prop47" },
+  { offset = 400, type = "ptr", name = "prop48" },
+  { offset = 408, type = "ptr", name = "prop49" },
+]
+
+# The same with 16 bytes to spare, for a vector the case holds (the end of its room is then inside it).
+[[layout]]
+name = "DrawVecCase50"
+size = 432
+fields = [
+  { offset = 0x4, type = "ptr", name = "begin" },
+  { offset = 0x8, type = "ptr", name = "end" },
+  { offset = 0xC, type = "ptr", name = "mem_end" },
+  { offset = 16, type = "ptr", name = "prop0" },
+  { offset = 24, type = "ptr", name = "prop1" },
+  { offset = 32, type = "ptr", name = "prop2" },
+  { offset = 40, type = "ptr", name = "prop3" },
+  { offset = 48, type = "ptr", name = "prop4" },
+  { offset = 56, type = "ptr", name = "prop5" },
+  { offset = 64, type = "ptr", name = "prop6" },
+  { offset = 72, type = "ptr", name = "prop7" },
+  { offset = 80, type = "ptr", name = "prop8" },
+  { offset = 88, type = "ptr", name = "prop9" },
+  { offset = 96, type = "ptr", name = "prop10" },
+  { offset = 104, type = "ptr", name = "prop11" },
+  { offset = 112, type = "ptr", name = "prop12" },
+  { offset = 120, type = "ptr", name = "prop13" },
+  { offset = 128, type = "ptr", name = "prop14" },
+  { offset = 136, type = "ptr", name = "prop15" },
+  { offset = 144, type = "ptr", name = "prop16" },
+  { offset = 152, type = "ptr", name = "prop17" },
+  { offset = 160, type = "ptr", name = "prop18" },
+  { offset = 168, type = "ptr", name = "prop19" },
+  { offset = 176, type = "ptr", name = "prop20" },
+  { offset = 184, type = "ptr", name = "prop21" },
+  { offset = 192, type = "ptr", name = "prop22" },
+  { offset = 200, type = "ptr", name = "prop23" },
+  { offset = 208, type = "ptr", name = "prop24" },
+  { offset = 216, type = "ptr", name = "prop25" },
+  { offset = 224, type = "ptr", name = "prop26" },
+  { offset = 232, type = "ptr", name = "prop27" },
+  { offset = 240, type = "ptr", name = "prop28" },
+  { offset = 248, type = "ptr", name = "prop29" },
+  { offset = 256, type = "ptr", name = "prop30" },
+  { offset = 264, type = "ptr", name = "prop31" },
+  { offset = 272, type = "ptr", name = "prop32" },
+  { offset = 280, type = "ptr", name = "prop33" },
+  { offset = 288, type = "ptr", name = "prop34" },
+  { offset = 296, type = "ptr", name = "prop35" },
+  { offset = 304, type = "ptr", name = "prop36" },
+  { offset = 312, type = "ptr", name = "prop37" },
+  { offset = 320, type = "ptr", name = "prop38" },
+  { offset = 328, type = "ptr", name = "prop39" },
+  { offset = 336, type = "ptr", name = "prop40" },
+  { offset = 344, type = "ptr", name = "prop41" },
+  { offset = 352, type = "ptr", name = "prop42" },
+  { offset = 360, type = "ptr", name = "prop43" },
+  { offset = 368, type = "ptr", name = "prop44" },
+  { offset = 376, type = "ptr", name = "prop45" },
+  { offset = 384, type = "ptr", name = "prop46" },
+  { offset = 392, type = "ptr", name = "prop47" },
+  { offset = 400, type = "ptr", name = "prop48" },
+  { offset = 408, type = "ptr", name = "prop49" },
+]
+
+[[layout]]
+name = "DrawVec55"
+size = 456
+fields = [
+  { offset = 0x4, type = "ptr", name = "begin" },
+  { offset = 0x8, type = "ptr", name = "end" },
+  { offset = 0xC, type = "ptr", name = "mem_end" },
+  { offset = 16, type = "ptr", name = "prop0" },
+  { offset = 24, type = "ptr", name = "prop1" },
+  { offset = 32, type = "ptr", name = "prop2" },
+  { offset = 40, type = "ptr", name = "prop3" },
+  { offset = 48, type = "ptr", name = "prop4" },
+  { offset = 56, type = "ptr", name = "prop5" },
+  { offset = 64, type = "ptr", name = "prop6" },
+  { offset = 72, type = "ptr", name = "prop7" },
+  { offset = 80, type = "ptr", name = "prop8" },
+  { offset = 88, type = "ptr", name = "prop9" },
+  { offset = 96, type = "ptr", name = "prop10" },
+  { offset = 104, type = "ptr", name = "prop11" },
+  { offset = 112, type = "ptr", name = "prop12" },
+  { offset = 120, type = "ptr", name = "prop13" },
+  { offset = 128, type = "ptr", name = "prop14" },
+  { offset = 136, type = "ptr", name = "prop15" },
+  { offset = 144, type = "ptr", name = "prop16" },
+  { offset = 152, type = "ptr", name = "prop17" },
+  { offset = 160, type = "ptr", name = "prop18" },
+  { offset = 168, type = "ptr", name = "prop19" },
+  { offset = 176, type = "ptr", name = "prop20" },
+  { offset = 184, type = "ptr", name = "prop21" },
+  { offset = 192, type = "ptr", name = "prop22" },
+  { offset = 200, type = "ptr", name = "prop23" },
+  { offset = 208, type = "ptr", name = "prop24" },
+  { offset = 216, type = "ptr", name = "prop25" },
+  { offset = 224, type = "ptr", name = "prop26" },
+  { offset = 232, type = "ptr", name = "prop27" },
+  { offset = 240, type = "ptr", name = "prop28" },
+  { offset = 248, type = "ptr", name = "prop29" },
+  { offset = 256, type = "ptr", name = "prop30" },
+  { offset = 264, type = "ptr", name = "prop31" },
+  { offset = 272, type = "ptr", name = "prop32" },
+  { offset = 280, type = "ptr", name = "prop33" },
+  { offset = 288, type = "ptr", name = "prop34" },
+  { offset = 296, type = "ptr", name = "prop35" },
+  { offset = 304, type = "ptr", name = "prop36" },
+  { offset = 312, type = "ptr", name = "prop37" },
+  { offset = 320, type = "ptr", name = "prop38" },
+  { offset = 328, type = "ptr", name = "prop39" },
+  { offset = 336, type = "ptr", name = "prop40" },
+  { offset = 344, type = "ptr", name = "prop41" },
+  { offset = 352, type = "ptr", name = "prop42" },
+  { offset = 360, type = "ptr", name = "prop43" },
+  { offset = 368, type = "ptr", name = "prop44" },
+  { offset = 376, type = "ptr", name = "prop45" },
+  { offset = 384, type = "ptr", name = "prop46" },
+  { offset = 392, type = "ptr", name = "prop47" },
+  { offset = 400, type = "ptr", name = "prop48" },
+  { offset = 408, type = "ptr", name = "prop49" },
+  { offset = 416, type = "ptr", name = "prop50" },
+  { offset = 424, type = "ptr", name = "prop51" },
+  { offset = 432, type = "ptr", name = "prop52" },
+  { offset = 440, type = "ptr", name = "prop53" },
+  { offset = 448, type = "ptr", name = "prop54" },
+]
+
+# The same with 16 bytes to spare, for a vector the case holds (the end of its room is then inside it).
+[[layout]]
+name = "DrawVecCase55"
+size = 472
+fields = [
+  { offset = 0x4, type = "ptr", name = "begin" },
+  { offset = 0x8, type = "ptr", name = "end" },
+  { offset = 0xC, type = "ptr", name = "mem_end" },
+  { offset = 16, type = "ptr", name = "prop0" },
+  { offset = 24, type = "ptr", name = "prop1" },
+  { offset = 32, type = "ptr", name = "prop2" },
+  { offset = 40, type = "ptr", name = "prop3" },
+  { offset = 48, type = "ptr", name = "prop4" },
+  { offset = 56, type = "ptr", name = "prop5" },
+  { offset = 64, type = "ptr", name = "prop6" },
+  { offset = 72, type = "ptr", name = "prop7" },
+  { offset = 80, type = "ptr", name = "prop8" },
+  { offset = 88, type = "ptr", name = "prop9" },
+  { offset = 96, type = "ptr", name = "prop10" },
+  { offset = 104, type = "ptr", name = "prop11" },
+  { offset = 112, type = "ptr", name = "prop12" },
+  { offset = 120, type = "ptr", name = "prop13" },
+  { offset = 128, type = "ptr", name = "prop14" },
+  { offset = 136, type = "ptr", name = "prop15" },
+  { offset = 144, type = "ptr", name = "prop16" },
+  { offset = 152, type = "ptr", name = "prop17" },
+  { offset = 160, type = "ptr", name = "prop18" },
+  { offset = 168, type = "ptr", name = "prop19" },
+  { offset = 176, type = "ptr", name = "prop20" },
+  { offset = 184, type = "ptr", name = "prop21" },
+  { offset = 192, type = "ptr", name = "prop22" },
+  { offset = 200, type = "ptr", name = "prop23" },
+  { offset = 208, type = "ptr", name = "prop24" },
+  { offset = 216, type = "ptr", name = "prop25" },
+  { offset = 224, type = "ptr", name = "prop26" },
+  { offset = 232, type = "ptr", name = "prop27" },
+  { offset = 240, type = "ptr", name = "prop28" },
+  { offset = 248, type = "ptr", name = "prop29" },
+  { offset = 256, type = "ptr", name = "prop30" },
+  { offset = 264, type = "ptr", name = "prop31" },
+  { offset = 272, type = "ptr", name = "prop32" },
+  { offset = 280, type = "ptr", name = "prop33" },
+  { offset = 288, type = "ptr", name = "prop34" },
+  { offset = 296, type = "ptr", name = "prop35" },
+  { offset = 304, type = "ptr", name = "prop36" },
+  { offset = 312, type = "ptr", name = "prop37" },
+  { offset = 320, type = "ptr", name = "prop38" },
+  { offset = 328, type = "ptr", name = "prop39" },
+  { offset = 336, type = "ptr", name = "prop40" },
+  { offset = 344, type = "ptr", name = "prop41" },
+  { offset = 352, type = "ptr", name = "prop42" },
+  { offset = 360, type = "ptr", name = "prop43" },
+  { offset = 368, type = "ptr", name = "prop44" },
+  { offset = 376, type = "ptr", name = "prop45" },
+  { offset = 384, type = "ptr", name = "prop46" },
+  { offset = 392, type = "ptr", name = "prop47" },
+  { offset = 400, type = "ptr", name = "prop48" },
+  { offset = 408, type = "ptr", name = "prop49" },
+  { offset = 416, type = "ptr", name = "prop50" },
+  { offset = 424, type = "ptr", name = "prop51" },
+  { offset = 432, type = "ptr", name = "prop52" },
+  { offset = 440, type = "ptr", name = "prop53" },
+  { offset = 448, type = "ptr", name = "prop54" },
+]
+
+[[layout]]
+name = "DrawVec60"
+size = 496
+fields = [
+  { offset = 0x4, type = "ptr", name = "begin" },
+  { offset = 0x8, type = "ptr", name = "end" },
+  { offset = 0xC, type = "ptr", name = "mem_end" },
+  { offset = 16, type = "ptr", name = "prop0" },
+  { offset = 24, type = "ptr", name = "prop1" },
+  { offset = 32, type = "ptr", name = "prop2" },
+  { offset = 40, type = "ptr", name = "prop3" },
+  { offset = 48, type = "ptr", name = "prop4" },
+  { offset = 56, type = "ptr", name = "prop5" },
+  { offset = 64, type = "ptr", name = "prop6" },
+  { offset = 72, type = "ptr", name = "prop7" },
+  { offset = 80, type = "ptr", name = "prop8" },
+  { offset = 88, type = "ptr", name = "prop9" },
+  { offset = 96, type = "ptr", name = "prop10" },
+  { offset = 104, type = "ptr", name = "prop11" },
+  { offset = 112, type = "ptr", name = "prop12" },
+  { offset = 120, type = "ptr", name = "prop13" },
+  { offset = 128, type = "ptr", name = "prop14" },
+  { offset = 136, type = "ptr", name = "prop15" },
+  { offset = 144, type = "ptr", name = "prop16" },
+  { offset = 152, type = "ptr", name = "prop17" },
+  { offset = 160, type = "ptr", name = "prop18" },
+  { offset = 168, type = "ptr", name = "prop19" },
+  { offset = 176, type = "ptr", name = "prop20" },
+  { offset = 184, type = "ptr", name = "prop21" },
+  { offset = 192, type = "ptr", name = "prop22" },
+  { offset = 200, type = "ptr", name = "prop23" },
+  { offset = 208, type = "ptr", name = "prop24" },
+  { offset = 216, type = "ptr", name = "prop25" },
+  { offset = 224, type = "ptr", name = "prop26" },
+  { offset = 232, type = "ptr", name = "prop27" },
+  { offset = 240, type = "ptr", name = "prop28" },
+  { offset = 248, type = "ptr", name = "prop29" },
+  { offset = 256, type = "ptr", name = "prop30" },
+  { offset = 264, type = "ptr", name = "prop31" },
+  { offset = 272, type = "ptr", name = "prop32" },
+  { offset = 280, type = "ptr", name = "prop33" },
+  { offset = 288, type = "ptr", name = "prop34" },
+  { offset = 296, type = "ptr", name = "prop35" },
+  { offset = 304, type = "ptr", name = "prop36" },
+  { offset = 312, type = "ptr", name = "prop37" },
+  { offset = 320, type = "ptr", name = "prop38" },
+  { offset = 328, type = "ptr", name = "prop39" },
+  { offset = 336, type = "ptr", name = "prop40" },
+  { offset = 344, type = "ptr", name = "prop41" },
+  { offset = 352, type = "ptr", name = "prop42" },
+  { offset = 360, type = "ptr", name = "prop43" },
+  { offset = 368, type = "ptr", name = "prop44" },
+  { offset = 376, type = "ptr", name = "prop45" },
+  { offset = 384, type = "ptr", name = "prop46" },
+  { offset = 392, type = "ptr", name = "prop47" },
+  { offset = 400, type = "ptr", name = "prop48" },
+  { offset = 408, type = "ptr", name = "prop49" },
+  { offset = 416, type = "ptr", name = "prop50" },
+  { offset = 424, type = "ptr", name = "prop51" },
+  { offset = 432, type = "ptr", name = "prop52" },
+  { offset = 440, type = "ptr", name = "prop53" },
+  { offset = 448, type = "ptr", name = "prop54" },
+  { offset = 456, type = "ptr", name = "prop55" },
+  { offset = 464, type = "ptr", name = "prop56" },
+  { offset = 472, type = "ptr", name = "prop57" },
+  { offset = 480, type = "ptr", name = "prop58" },
+  { offset = 488, type = "ptr", name = "prop59" },
+]
+
+# The same with 16 bytes to spare, for a vector the case holds (the end of its room is then inside it).
+[[layout]]
+name = "DrawVecCase60"
+size = 512
+fields = [
+  { offset = 0x4, type = "ptr", name = "begin" },
+  { offset = 0x8, type = "ptr", name = "end" },
+  { offset = 0xC, type = "ptr", name = "mem_end" },
+  { offset = 16, type = "ptr", name = "prop0" },
+  { offset = 24, type = "ptr", name = "prop1" },
+  { offset = 32, type = "ptr", name = "prop2" },
+  { offset = 40, type = "ptr", name = "prop3" },
+  { offset = 48, type = "ptr", name = "prop4" },
+  { offset = 56, type = "ptr", name = "prop5" },
+  { offset = 64, type = "ptr", name = "prop6" },
+  { offset = 72, type = "ptr", name = "prop7" },
+  { offset = 80, type = "ptr", name = "prop8" },
+  { offset = 88, type = "ptr", name = "prop9" },
+  { offset = 96, type = "ptr", name = "prop10" },
+  { offset = 104, type = "ptr", name = "prop11" },
+  { offset = 112, type = "ptr", name = "prop12" },
+  { offset = 120, type = "ptr", name = "prop13" },
+  { offset = 128, type = "ptr", name = "prop14" },
+  { offset = 136, type = "ptr", name = "prop15" },
+  { offset = 144, type = "ptr", name = "prop16" },
+  { offset = 152, type = "ptr", name = "prop17" },
+  { offset = 160, type = "ptr", name = "prop18" },
+  { offset = 168, type = "ptr", name = "prop19" },
+  { offset = 176, type = "ptr", name = "prop20" },
+  { offset = 184, type = "ptr", name = "prop21" },
+  { offset = 192, type = "ptr", name = "prop22" },
+  { offset = 200, type = "ptr", name = "prop23" },
+  { offset = 208, type = "ptr", name = "prop24" },
+  { offset = 216, type = "ptr", name = "prop25" },
+  { offset = 224, type = "ptr", name = "prop26" },
+  { offset = 232, type = "ptr", name = "prop27" },
+  { offset = 240, type = "ptr", name = "prop28" },
+  { offset = 248, type = "ptr", name = "prop29" },
+  { offset = 256, type = "ptr", name = "prop30" },
+  { offset = 264, type = "ptr", name = "prop31" },
+  { offset = 272, type = "ptr", name = "prop32" },
+  { offset = 280, type = "ptr", name = "prop33" },
+  { offset = 288, type = "ptr", name = "prop34" },
+  { offset = 296, type = "ptr", name = "prop35" },
+  { offset = 304, type = "ptr", name = "prop36" },
+  { offset = 312, type = "ptr", name = "prop37" },
+  { offset = 320, type = "ptr", name = "prop38" },
+  { offset = 328, type = "ptr", name = "prop39" },
+  { offset = 336, type = "ptr", name = "prop40" },
+  { offset = 344, type = "ptr", name = "prop41" },
+  { offset = 352, type = "ptr", name = "prop42" },
+  { offset = 360, type = "ptr", name = "prop43" },
+  { offset = 368, type = "ptr", name = "prop44" },
+  { offset = 376, type = "ptr", name = "prop45" },
+  { offset = 384, type = "ptr", name = "prop46" },
+  { offset = 392, type = "ptr", name = "prop47" },
+  { offset = 400, type = "ptr", name = "prop48" },
+  { offset = 408, type = "ptr", name = "prop49" },
+  { offset = 416, type = "ptr", name = "prop50" },
+  { offset = 424, type = "ptr", name = "prop51" },
+  { offset = 432, type = "ptr", name = "prop52" },
+  { offset = 440, type = "ptr", name = "prop53" },
+  { offset = 448, type = "ptr", name = "prop54" },
+  { offset = 456, type = "ptr", name = "prop55" },
+  { offset = 464, type = "ptr", name = "prop56" },
+  { offset = 472, type = "ptr", name = "prop57" },
+  { offset = 480, type = "ptr", name = "prop58" },
+  { offset = 488, type = "ptr", name = "prop59" },
+]
+
+# The array of cube props (D_80132DB4): a run pool of 12-byte elements, 11 of
+# them, the head included: element i is at +4 + 12 i (its first word is a
+# marker's address for a marker's prop, else 0; its position is three halfwords
+# at +4, its flags a halfword at +0xA). The oracle test fills it.
+[[layout]]
+name = "PropPool"
+size = 136
+fields = [
+  { offset = 0x0, type = "i16", name = "element_size", range = [12.0, 12.0] },
+  { offset = 0x2, type = "i16", name = "capacity", range = [11.0, 11.0] },
+  { offset = 16, type = "ptr", name = "head_1" },
+  { offset = 28, type = "ptr", name = "head_2" },
+  { offset = 40, type = "ptr", name = "head_3" },
+  { offset = 52, type = "ptr", name = "head_4" },
+  { offset = 64, type = "ptr", name = "head_5" },
+  { offset = 76, type = "ptr", name = "head_6" },
+  { offset = 88, type = "ptr", name = "head_7" },
+  { offset = 100, type = "ptr", name = "head_8" },
+  { offset = 112, type = "ptr", name = "head_9" },
+  { offset = 124, type = "ptr", name = "head_10" },
+]
+
+# The variable that holds the pool's pointer.
+[[layout]]
+name = "PropPoolRef"
+size = 0x4
+fields = [
+  { offset = 0x0, type = "ptr", name = "pool", points_to = "PropPool" },
+]
+
+# A marker (0x30 bytes): the prop it holds, the model asset (+0x14), the flags
+# (+0x18, bit 0: the marker belongs to an actor) and the two packed words
+# (+0x24, +0x28; bits 8 to 1 of the second are the draw layers).
+[[layout]]
+name = "Marker"
+size = 0x30
+fields = [
+  { offset = 0x0, type = "ptr", name = "prop" },
+  { offset = 0x14, type = "u16", name = "model" },
+  { offset = 0x18, type = "u16", name = "flags" },
+  { offset = 0x24, type = "u32", name = "packed_high" },
+  { offset = 0x28, type = "u32", name = "packed_low" },
+]
+
+# A cube of the grid: the node range and the prop range, each a start and a
+# count (halfwords).
+[[layout]]
+name = "Cube"
+size = 8
+fields = [
+  { offset = 0x0, type = "i16", name = "node_start" },
+  { offset = 0x2, type = "i16", name = "node_count" },
+  { offset = 0x4, type = "i16", name = "start" },
+  { offset = 0x6, type = "i16", name = "count" },
+]
+
+# D_80132E80: the seven draw lists (pointers to vectors of 8-byte entries:
+# the prop and its squared distance), then the layer drawn last (D_80132E9C).
+# The oracle test builds the vectors: a header (element size, begin, end, end
+# of the room) and the entries, with room for 5, 10, ... entries.
+[[layout]]
+name = "DrawLists"
+size = 0x20
+fields = [
+  { offset = 0, type = "ptr", name = "list0" },
+  { offset = 4, type = "ptr", name = "list1" },
+  { offset = 8, type = "ptr", name = "list2" },
+  { offset = 12, type = "ptr", name = "list3" },
+  { offset = 16, type = "ptr", name = "list4" },
+  { offset = 20, type = "ptr", name = "list5" },
+  { offset = 24, type = "ptr", name = "list6" },
+  { offset = 0x1C, type = "i16", name = "current_layer", range = [-1.0, 6.0], special = [-1, 0, 6] },
+]
+
+[[function]]
+original = "func_800EB3D0"
+rust = "add_to_draw_list"
+allow = ["vector_new", "vector_push_back", "vector_begin", "vector_end", "aligned4_memmove"]
+inputs = [
+  { name = "prop", type = "ptr" },
+  { name = "layer", type = "i32", range = [0.0, 6.0], special = [0, 1, 5, 6] },
+  { name = "ref_pos", type = "i16[3]", range = [-40.0, 40.0], special = [0, 1, -1] },
+]
+notes = "The prop is an element of the pool (the test points it at one); the list is made on first use."
+
+[[function]]
+original = "func_800EB3D0"
+rust = "add_to_draw_list (wide positions)"
+allow = ["vector_new", "vector_push_back", "vector_begin", "vector_end", "aligned4_memmove"]
+inputs = [
+  { name = "prop", type = "ptr" },
+  { name = "layer", type = "i32", range = [0.0, 6.0], special = [0, 1, 5, 6] },
+  { name = "ref_pos", type = "i16[3]", range = "any", special = [0, 32767, -32768] },
+]
+notes = "The positions fill the halfwords' range: the squares and their sum wrap in 32 bits."
+
+[[function]]
+original = "func_800EB51C"
+rust = "draw_layer"
+allow = ["vector_begin", "vector_end"]
+inputs = [
+  { name = "layer", type = "i32", range = [0.0, 6.0], special = [0, 1, 2, 3, 4, 5, 6] },
+  { name = "gfx", type = "ptr" },
+]
+stubs = [
+  { callee = "func_800EC7D4", args = ["ptr", "ptr", "ptr"] },
+  { callee = "_gspropprop_entrypoint_3", args = ["ptr", "ptr", "ptr"] },
+]
+notes = "A marker's prop is drawn by the framework (func_800EC7D4 with the marker, the display list and the prop), another by the prop leaf."
+
+[[function]]
+original = "func_800EB5E0"
+rust = "collect_cube_props"
+allow = ["func_800EB3D0", "func_800E9E88", "func_800E9EB4", "func_800B42A0", "func_800B39D0", "func_800EC800", "vector_new", "vector_push_back", "vector_begin", "vector_end", "aligned4_memmove"]
+inputs = [
+  { name = "cube", type = "Cube*" },
+  { name = "layer", type = "i32" },
+]
+stubs = [
+  { callee = "func_800E3A30", args = [{ out = "i16[3]", range = [-6.0, 6.0], special = [0] }] },
+  { callee = "_gspropprop_entrypoint_2", args = ["ptr"] },
+]
+notes = "The cube's prop range is read by func_800E9E88 and func_800E9EB4 (for real); the reference is the camera's position, small so that distances tie."
+
+[[function]]
+original = "func_800EB5E0"
+rust = "collect_cube_props (wide camera)"
+allow = ["func_800EB3D0", "func_800E9E88", "func_800E9EB4", "func_800B42A0", "func_800B39D0", "func_800EC800", "vector_new", "vector_push_back", "vector_begin", "vector_end", "aligned4_memmove"]
+inputs = [
+  { name = "cube", type = "Cube*" },
+  { name = "layer", type = "i32" },
+]
+stubs = [
+  { callee = "func_800E3A30", args = [{ out = "i16[3]", range = "any", special = [0, 32767, -32768] }] },
+  { callee = "_gspropprop_entrypoint_2", args = ["ptr"] },
+]
+notes = "As above with the camera anywhere in the halfwords' range (wrapping distances)."
+
+[[function]]
+original = "func_800EB70C"
+rust = "Scene::init_draw_lists"
+inputs = []
+notes = "The seven pointers become NULL (the lists are not freed), the current layer -1."
+
+[[function]]
+original = "func_800EB750"
+rust = "Scene::free_draw_lists"
+allow = ["vector_free"]
+inputs = []
+notes = "Every list that exists is freed (heap_free), in ascending order, and its pointer cleared."
+
+[[function]]
+original = "func_800EB800"
+rust = "Scene::clear_draw_lists"
+allow = ["vector_clear"]
+inputs = []
+notes = "Every list that exists is emptied (its end is its begin)."
+
+[[function]]
+original = "func_800EB854"
+rust = "Scene::current_draw_layer"
+returns = "i32"
+inputs = []
+notes = "The halfword behind the lists, sign-extended."

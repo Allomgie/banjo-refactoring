@@ -235,6 +235,10 @@ pub trait FrameworkWorld {
     /// `g2/collision.md` C14 and C15 (the marker searches), as
     /// [`FrameworkWorld::measure_model`]; owner: 4a group 3.
     fn custom_hit_bounds(&mut self, actor: ActorIndex) -> (f32, Vec3);
+
+    /// Draws a marker's actor (`func_800EC7D4`, `markers::draw_actor`;
+    /// `g1/scene_draw.md` F3, D-4b-5). Owner: stage F.
+    fn draw_actor(&mut self, marker: MarkerId, list: &mut DisplayList);
 }
 
 /// The framework's state: the original's globals of the actor framework.
@@ -1296,6 +1300,18 @@ pub trait ParticleWorld {
     /// One setter of an emitter (the `Emitter` setters `func_800BA594` and
     /// the others of [`EmitterSetting`]). `g4/effects.md` F144, F145, D-4b-5.
     fn configure_emitter(&mut self, emitter: EmitterId, setting: EmitterSetting);
+
+    /// Draws the emitters of the second pass (`func_800B525C`;
+    /// `g1/scene_draw.md` F1, D-4b-5).
+    fn draw_emitters_second_pass(&mut self, list: &mut DisplayList);
+
+    /// Draws the emitters of the first pass (`func_800B52EC`;
+    /// `g1/scene_draw.md` F1, D-4b-5).
+    fn draw_emitters_first_pass(&mut self, list: &mut DisplayList);
+
+    /// Draws the weather (`func_800B7BB0`; the display list is the frame's,
+    /// which the original asks for itself; `g1/scene_draw.md` F1, D-4b-5).
+    fn draw_weather(&mut self);
 }
 
 /// One setter call of `bt_render::particles::emitter::Emitter`, named after
@@ -1415,6 +1431,26 @@ pub trait ScreenEffectWorld {
     /// (`func_800C95D4`, `TransitionPool::main_is_idle`). Added by
     /// `subsystems::ui` (`g4/ui.md`, D-4b-5, D-4b-9).
     fn transition_finished(&mut self) -> bool;
+
+    /// Emits the frame's fog (`func_800D2A44`; `g1/scene_draw.md` F1, D-4b-5,
+    /// D-4b-9).
+    fn emit_fog(&mut self, list: &mut DisplayList);
+
+    /// Sets the reflection up before the map is drawn (`func_800BC8F8`;
+    /// `g1/scene_draw.md` F1, D-4b-5).
+    fn set_up_reflection(&mut self, list: &mut DisplayList);
+
+    /// Draws the reflection (`func_800BC948`; `g1/scene_draw.md` F1,
+    /// D-4b-5).
+    fn draw_reflection(&mut self, list: &mut DisplayList);
+
+    /// Whether screen flashes are on: state, not a call (`D_80127EF4` is
+    /// not 0; `g1/scene_draw.md` F1, D-4b-5).
+    fn has_screen_flashes(&self) -> bool;
+
+    /// Draws the screen flashes (`_sufade_entrypoint_1`; `g1/scene_draw.md`
+    /// F1, D-4b-5).
+    fn draw_screen_flashes(&mut self, list: &mut DisplayList);
 }
 
 /// Up-calls into `bt_render::sprite` (R-lower, form 2; owner: group 1). A
@@ -1627,6 +1663,10 @@ pub trait ModelRenderWorld: PoseBuffers + Sized {
 
     /// Sets a part selector (`func_800DF744`).
     fn set_part_selector(&mut self, part: i32, value: i32);
+
+    /// Clears every part selector (`func_800DF3E0`; `g1/scene_draw.md` F12,
+    /// D-4b-5; `DrawSettings::clear_part_selectors`).
+    fn clear_part_selectors(&mut self);
 
     /// Sets the animated-texture slot (`func_800DF7E8`).
     fn set_anim_texture_slot(&mut self, slot: u8);

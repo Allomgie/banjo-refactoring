@@ -4,6 +4,7 @@
 //! `bt_game::actors::player::party` in `docs/TU_MAP.md` and `docs/TU_MAP_OVERLAYS.md`.
 
 use bt_core::math::vec3::Vec3;
+use bt_render::gfx::display_list::DisplayList;
 
 /// Up-calls into the party (4c's `PartyWorld`, `actors/player/party.rs`;
 /// Q-4b-2: a service trait lives in the root file of the module it calls
@@ -37,4 +38,17 @@ pub trait PartyWorld {
     /// A frame of the players (`func_800F84FC`; added by `g1/manager.md`
     /// F11, D-4b-5).
     fn update_players(&mut self);
+
+    /// Draws the opaque players and collects the others (`func_800F5008`;
+    /// 4c's `draw_players`; added by `g1/scene_draw.md` F1, D-4b-5).
+    fn draw_players(&mut self, list: &mut DisplayList);
+
+    /// Draws the collected players, the farthest from the view first
+    /// (`func_800F50D0`; 4c's `draw_players_last`; added by
+    /// `g1/scene_draw.md` F1, D-4b-5).
+    fn draw_players_last(&mut self, list: &mut DisplayList);
+
+    /// Each active player's overlays (`func_800F51CC`; 4c's
+    /// `draw_player_overlays`; added by `g1/scene_draw.md` F1, D-4b-5).
+    fn draw_player_overlays(&mut self);
 }

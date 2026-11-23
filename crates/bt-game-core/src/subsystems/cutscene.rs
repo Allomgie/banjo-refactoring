@@ -861,6 +861,13 @@ mod tests {
         fn measure_model(&mut self, _: crate::actors::framework::array::ActorIndex) {
             unreachable!("measure_model is not called by cutscene")
         }
+        fn draw_actor(
+            &mut self,
+            _: crate::actors::framework::markers::MarkerId,
+            _: &mut bt_render::gfx::display_list::DisplayList,
+        ) {
+            unreachable!("draw_actor is not called by cutscene")
+        }
     }
 
     impl MarkerQuery for MarkerWorld {

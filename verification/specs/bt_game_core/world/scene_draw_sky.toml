@@ -1,0 +1,261 @@
+# Harness specification for the sky of bt_game_core::world::scene::sky_layers
+# (plan g1/scene_draw.md; docs/VERIFICATION.md section 4).
+#
+# core2/1E995C0.c (decomp dd255b2), the sky block D_80128770 (0x140 bytes, plan
+# T3/T4): func_800BFCD0, func_800BFD00 (the part selectors' store and the draw
+# settings' loop), func_800BFD6C (the draw), func_800BFF28, func_800BFF4C,
+# func_800C0064 (the leaf's steps), func_800BFF70 (the time), func_800BFFA0
+# and func_800BFFB4 (the layers' mesh groups and points). func_800BFFF4 is
+# dropped (defragmentation, D-20) and has no entry.
+#
+# The block is one state block. The layout lists every field the functions
+# read: the original keeps each field as an array of two layers (plan T3), so
+# the layer n of a field is at the field's offset plus 4n (the vertex sets: 8n).
+# The pointer fields (the points, the mesh groups, the model, the textures and
+# the vertex sets) are NULL in about a quarter of the cases and otherwise point
+# to an object of their own, which the functions only pass on; the port's
+# handles are those references. The points of a layer are a buffer of 23
+# points, which func_800BFFB4 reads through func_800DBEFC (runs for real). The
+# vertex-set index of a layer (+0x138, +0x13C) is 0 or 1: the set-up stores 0
+# and the flip is `^ 1` (the port panics beyond, unit-tested, not compared).
+# The highest part set so far runs from 0 to 59 (the block has room for 59:
+# func_800BFCD0 is narrowed to parts 1 to 59, Q-4b1-6, not compared beyond).
+#
+# The sky's time (+0x134) and the frame's delta (D_8012C760) are floats of the
+# game (seconds); the turn rates and the far plane are the sky's data.
+
+module = "bt_game_core::world::scene::sky_layers"
+tu = "core2/1E995C0.c"
+# The functions read and write the sky block and call stubs: a snapshot
+# (R-6.5), confirmed; none keeps state of its own.
+verification = "snapshot"
+callees = "function"
+cases = 1200
+
+# ---- layouts ----
+
+[[layout]]
+name = "SkyBlock"
+size = 0x140
+fields = [
+  { offset = 0x00, type = "ptr", name = "points0", points_to = "PointBuffer", nullable = true },
+  { offset = 0x04, type = "ptr", name = "points1", points_to = "PointBuffer", nullable = true },
+  { offset = 0x08, type = "ptr", name = "groups0", points_to = "Handle", nullable = true },
+  { offset = 0x0C, type = "ptr", name = "groups1", points_to = "Handle", nullable = true },
+  { offset = 0x10, type = "ptr", name = "model0", points_to = "Handle", nullable = true },
+  { offset = 0x14, type = "ptr", name = "model1", points_to = "Handle", nullable = true },
+  { offset = 0x18, type = "ptr", name = "textures0", points_to = "Handle", nullable = true },
+  { offset = 0x1C, type = "ptr", name = "textures1", points_to = "Handle", nullable = true },
+  { offset = 0x20, type = "ptr", name = "first_vertices0", points_to = "Handle", nullable = true },
+  { offset = 0x24, type = "ptr", name = "second_vertices0", points_to = "Handle", nullable = true },
+  { offset = 0x28, type = "ptr", name = "first_vertices1", points_to = "Handle", nullable = true },
+  { offset = 0x2C, type = "ptr", name = "second_vertices1", points_to = "Handle", nullable = true },
+  { offset = 0x30, type = "i32", name = "highest", range = [0.0, 59.0], special = [0, 1, 2, 58, 59] },
+  { offset = 0x34, type = "i32[59]", name = "values", range = "any", special = [0, 1, -1, 2147483647, -2147483648] },
+  { offset = 0x120, type = "f32", name = "turn_rate0", range = [-90.0, 90.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x124, type = "f32", name = "turn_rate1", range = [-90.0, 90.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x128, type = "f32", name = "scale0", range = [0.0, 100.0], special = [0.0, 1.0] },
+  { offset = 0x12C, type = "f32", name = "scale1", range = [0.0, 100.0], special = [0.0, 1.0] },
+  { offset = 0x130, type = "f32", name = "far", range = [10.0, 30000.0], special = [5.0, 29999.0] },
+  { offset = 0x134, type = "f32", name = "time", range = [0.0, 100000.0], special = [0.0, 1.0] },
+  { offset = 0x138, type = "i32", name = "vertex_set0", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x13C, type = "i32", name = "vertex_set1", range = [0.0, 1.0], special = [0, 1] },
+]
+
+# What a handle of the sky points to: an object of its own, which the
+# functions never read (they pass the pointers on).
+[[layout]]
+name = "Handle"
+size = 0x10
+fields = []
+
+# A layer's point buffer: a header word, then 23 points of three floats
+# (plan: ModelPoints; point i is at +4 + 12 i, as func_800DBEFC reads it).
+[[layout]]
+name = "PointBuffer"
+size = 280
+fields = [
+  { offset = 0x4, type = "f32[69]", name = "points", range = [-30000.0, 30000.0], special = [0.0, 1.0, -1.0] },
+]
+
+# ---- state ----
+
+[[state]]
+name = "sky"
+global = "D_80128770"
+layout = "SkyBlock"
+
+[[state]]
+name = "frame_delta"
+global = "D_8012C760"
+type = "f32"
+range = [0.0, 0.05]
+special = [0.0, 0.016666668, 0.05]
+
+# ---- functions ----
+
+# func_800BFCD0: the part's value, and the highest raised to the part. The
+# port narrows the part to 1..59 (Q-4b1-6): the original writes part 0 into the
+# highest and the parts above 59 behind the selectors.
+[[function]]
+original = "func_800BFCD0"
+rust = "set_sky_part"
+inputs = [
+  { name = "part", type = "i32", range = [1.0, 59.0], special = [1, 2, 58, 59] },
+  { name = "value", type = "i32", range = "any", special = [0, 1, -1, 2147483647, -2147483648] },
+]
+notes = "No callee; the block is compared as bytes (the part's word and the highest)."
+
+# func_800BFD00: the draw settings' part selectors, 1 to the highest.
+[[function]]
+original = "func_800BFD00"
+rust = "apply_sky_part_selectors"
+inputs = []
+stubs = [
+  { callee = "func_800DF744", args = ["i32", "i32"] },
+]
+notes = "The stub log holds each call's part and value, so the order and the bound are compared."
+
+[[function]]
+original = "func_800BFF28"
+rust = "free_sky"
+inputs = []
+stubs = [
+  { callee = "_gcskyDll_entrypoint_0", args = ["ptr"] },
+]
+notes = "The block's address is the stub's argument (the port's up-call has none: the leaf reads the block through SceneState); the adapter logs it."
+
+[[function]]
+original = "func_800BFF4C"
+rust = "load_sky"
+inputs = []
+stubs = [
+  { callee = "_gcskyDll_entrypoint_1", args = ["ptr"] },
+]
+notes = "As func_800BFF28."
+
+[[function]]
+original = "func_800C0064"
+rust = "load_sky_textures"
+inputs = [
+  { name = "map", type = "i32", range = [0.0, 65535.0], special = [0, 1, 0x1F8, 65535] },
+]
+stubs = [
+  { callee = "_gcskyDll_entrypoint_2", args = ["ptr", "i32"] },
+]
+notes = "The map is a MapId (16 bits) in the port; the stub gets the block's address and the map."
+
+[[function]]
+original = "func_800BFF70"
+rust = "advance_sky"
+inputs = []
+allow = ["func_800D8FF8"]
+notes = "The time grows by the frame's delta (func_800D8FF8 runs for real)."
+
+[[function]]
+original = "func_800BFFA0"
+rust = "Sky::layer_mesh_groups"
+returns = "ptr"
+inputs = [
+  { name = "layer", type = "i32", range = [0.0, 1.0], special = [0, 1] },
+]
+notes = "The layer's mesh groups: the reference, or NULL; no caller in the game."
+
+[[function]]
+original = "func_800BFFB4"
+rust = "sky_point"
+returns = "i32"
+allow = ["func_800DBEFC", "func_800EE7F8"]
+inputs = [
+  { name = "layer", type = "i32", range = [0.0, 1.0], special = [0, 1] },
+  { name = "index", type = "i32", range = [0.0, 22.0], special = [0, 1, 21, 22] },
+  { name = "out", type = "f32[3]" },
+]
+notes = "1 and the point in the caller's vector with a buffer, else 0; func_800DBEFC (the point's copy, func_800EE7F8) runs for real. The index is a place of the buffer of 23 (the port panics beyond, ModelPoints)."
+
+# func_800BFD6C: the draw. The widened clip range, the perspective once, then
+# each layer with a model (func_800BFD00 runs for real per layer); the update
+# switch (func_800EA340) is a random 0 or 1 here, -2 in the second entry (the
+# test is "not 0") and 256 in the third (a halfword whose low byte is 0).
+[[function]]
+original = "func_800BFD6C"
+rust = "draw_sky"
+allow = ["func_800BFD00"]
+b10 = "the rotation of a layer is its turn rate times the sky's time: a product of values just above the smallest normal float is subnormal; the console flushes it to zero and the port keeps the subnormal. The turn rates are the sky's data (degrees per second, never near 1e-38) and the time is the accumulated frame time (seconds)."
+inputs = [
+  { name = "gfx", type = "ptr" },
+  { name = "pane", type = "i32" },
+]
+stubs = [
+  { callee = "func_800DF744", args = ["i32", "i32"] },
+  { callee = "func_800E3CB8", args = [{ out = "f32", range = [0.1, 10.0], special = [1.0] }, { out = "f32", range = [100.0, 30000.0], special = [29999.0] }] },
+  { callee = "func_800E3C8C", args = ["f32", "f32"] },
+  { callee = "func_800E3980", args = [{ out = "f32[3]", range = [-3000.0, 3000.0], special = [0.0] }] },
+  { callee = "func_800E44FC", args = ["ptr"] },
+  { callee = "func_800DF738", args = ["ptr"] },
+  { callee = "func_800DF7DC", args = ["ptr"] },
+  { callee = "func_800DF818", args = ["ptr"] },
+  { callee = "func_800DF4B0", args = ["i32"] },
+  { callee = "func_800DE448", args = ["f32[3]", "f32[3]", "f32", "ptr", "ptr"], returns = "i32", value = "random_bool" },
+  { callee = "func_800EA340", returns = "i16", value = "random_bool" },
+  { callee = "_glid_entrypoint_6", args = ["ptr", "ptr"] },
+  { callee = "_glid_entrypoint_5", args = ["ptr", "ptr"] },
+]
+
+# func_800BFD6C: the draw. The widened clip range, the perspective once, then
+# each layer with a model (func_800BFD00 runs for real per layer); the update
+# switch (func_800EA340) is a random 0 or 1 here, -2 in the second entry (the
+# test is "not 0") and 256 in the third (a halfword whose low byte is 0).
+[[function]]
+original = "func_800BFD6C"
+rust = "draw_sky (update enabled: -2)"
+allow = ["func_800BFD00"]
+b10 = "the rotation of a layer is its turn rate times the sky's time: a product of values just above the smallest normal float is subnormal; the console flushes it to zero and the port keeps the subnormal. The turn rates are the sky's data (degrees per second, never near 1e-38) and the time is the accumulated frame time (seconds)."
+inputs = [
+  { name = "gfx", type = "ptr" },
+  { name = "pane", type = "i32" },
+]
+stubs = [
+  { callee = "func_800DF744", args = ["i32", "i32"] },
+  { callee = "func_800E3CB8", args = [{ out = "f32", range = [0.1, 10.0], special = [1.0] }, { out = "f32", range = [100.0, 30000.0], special = [29999.0] }] },
+  { callee = "func_800E3C8C", args = ["f32", "f32"] },
+  { callee = "func_800E3980", args = [{ out = "f32[3]", range = [-3000.0, 3000.0], special = [0.0] }] },
+  { callee = "func_800E44FC", args = ["ptr"] },
+  { callee = "func_800DF738", args = ["ptr"] },
+  { callee = "func_800DF7DC", args = ["ptr"] },
+  { callee = "func_800DF818", args = ["ptr"] },
+  { callee = "func_800DF4B0", args = ["i32"] },
+  { callee = "func_800DE448", args = ["f32[3]", "f32[3]", "f32", "ptr", "ptr"], returns = "i32", value = "random_bool" },
+  { callee = "func_800EA340", returns = "i16", value = -2 },
+  { callee = "_glid_entrypoint_6", args = ["ptr", "ptr"] },
+  { callee = "_glid_entrypoint_5", args = ["ptr", "ptr"] },
+]
+
+# func_800BFD6C: the draw. The widened clip range, the perspective once, then
+# each layer with a model (func_800BFD00 runs for real per layer); the update
+# switch (func_800EA340) is a random 0 or 1 here, -2 in the second entry (the
+# test is "not 0") and 256 in the third (a halfword whose low byte is 0).
+[[function]]
+original = "func_800BFD6C"
+rust = "draw_sky (update enabled: 256)"
+allow = ["func_800BFD00"]
+b10 = "the rotation of a layer is its turn rate times the sky's time: a product of values just above the smallest normal float is subnormal; the console flushes it to zero and the port keeps the subnormal. The turn rates are the sky's data (degrees per second, never near 1e-38) and the time is the accumulated frame time (seconds)."
+inputs = [
+  { name = "gfx", type = "ptr" },
+  { name = "pane", type = "i32" },
+]
+stubs = [
+  { callee = "func_800DF744", args = ["i32", "i32"] },
+  { callee = "func_800E3CB8", args = [{ out = "f32", range = [0.1, 10.0], special = [1.0] }, { out = "f32", range = [100.0, 30000.0], special = [29999.0] }] },
+  { callee = "func_800E3C8C", args = ["f32", "f32"] },
+  { callee = "func_800E3980", args = [{ out = "f32[3]", range = [-3000.0, 3000.0], special = [0.0] }] },
+  { callee = "func_800E44FC", args = ["ptr"] },
+  { callee = "func_800DF738", args = ["ptr"] },
+  { callee = "func_800DF7DC", args = ["ptr"] },
+  { callee = "func_800DF818", args = ["ptr"] },
+  { callee = "func_800DF4B0", args = ["i32"] },
+  { callee = "func_800DE448", args = ["f32[3]", "f32[3]", "f32", "ptr", "ptr"], returns = "i32", value = "random_bool" },
+  { callee = "func_800EA340", returns = "i16", value = 256 },
+  { callee = "_glid_entrypoint_6", args = ["ptr", "ptr"] },
+  { callee = "_glid_entrypoint_5", args = ["ptr", "ptr"] },
+]

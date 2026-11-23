@@ -1693,6 +1693,9 @@ mod tests {
         ) -> i32 {
             unreachable!("FrameworkWorld::send_message is not called by this test world")
         }
+        fn draw_actor(&mut self, _: MarkerId, _: &mut bt_render::gfx::display_list::DisplayList) {
+            unreachable!()
+        }
         fn target_points(&mut self, _: ActorIndex) -> Vec<Vec3> {
             unreachable!()
         }

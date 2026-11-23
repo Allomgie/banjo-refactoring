@@ -17,17 +17,25 @@
 //! `D_80132E9C` are [`Scene::draw_lists`] and [`Scene::current_layer`].
 
 use crate::actors::framework::props::CubePropRef;
-use crate::actors::framework::world::{AssetRef, MeshGroupsRef, ModelSectionRef, VertexBufferRef};
-use crate::world::manager::MapId;
+use crate::actors::framework::world::{
+    ActorWorld, AssetRef, FrameworkWorld, MeshGroupsRef, ModelRenderWorld, ModelSectionRef,
+    ParticleWorld, ScreenEffectWorld, VertexBufferRef,
+};
+use crate::actors::player::party::PartyWorld;
+use crate::subsystems::camera::{CameraWorld, ViewWorld};
+use crate::world::manager::{ManagerWorld, MapId};
 use crate::world::scene::draw_lists::DrawEntry;
 use crate::world::scene::map_layers::{SectionCheck, VertexEffects};
 use crate::world::scene::map_tint::MapTintFade;
 use crate::world::scene::prop_draw::SpritePropDraw;
 use crate::world::scene::sky_layers::Sky;
+use crate::world::spatial::GridWorld;
 use bt_core::math::vec3::{IntVec3, ShortVec3, Vec3};
 use bt_render::gfx::display_list::DisplayList;
 use bt_render::model::settings::ModelPointsHandle;
-use map_layers::MapModel;
+use draw_lists::draw_layer;
+use map_layers::{MapModel, draw_opaque_map, draw_translucent_map, prepare_map_sections};
+use sky_layers::draw_sky;
 
 pub mod culling;
 pub mod draw_lists;
@@ -313,6 +321,95 @@ pub trait SceneWorld {
     fn set_mesh_effects_enabled(&mut self, owner: MeshGroupsRef, enabled: i32);
     fn set_mesh_effects_enabled_except(&mut self, owner: MeshGroupsRef, enabled: i32, kinds: u32);
     fn set_mesh_effect_enabled(&mut self, owner: MeshGroupsRef, mesh: i32, enabled: i32);
+}
+
+/// What the draw pass reaches (plan `g1/scene_draw.md`, the stand-ins of
+/// its bounds taken from the traits on main: `PropsAccess` is
+/// [`ActorWorld`]). Every world that has the traits has it.
+pub trait WorldDraw:
+    SceneState
+    + SceneWorld
+    + ManagerWorld
+    + ViewWorld
+    + ScreenEffectWorld
+    + GridWorld
+    + PartyWorld
+    + ParticleWorld
+    + CameraWorld
+    + ModelRenderWorld
+    + ActorWorld
+    + FrameworkWorld
+{
+}
+
+impl<
+    W: SceneState
+        + SceneWorld
+        + ManagerWorld
+        + ViewWorld
+        + ScreenEffectWorld
+        + GridWorld
+        + PartyWorld
+        + ParticleWorld
+        + CameraWorld
+        + ModelRenderWorld
+        + ActorWorld
+        + FrameworkWorld,
+> WorldDraw for W
+{
+}
+
+/// F1 \[fixed\]. Draws the world into a pane: with the draw switched off
+/// only the perspective; else the steps of the plan's section 6.1 in the
+/// original's order (the opaque pass, then the translucent one). The
+/// original's second parameter is not used and not ported; its display list
+/// comes from the frame's buffers (`func_800A7180`) and is the caller's
+/// here. \[D\]: `int` without a result.
+#[doc(alias = "func_800E9F20")]
+pub fn draw_world<W: WorldDraw>(world: &mut W, list: &mut DisplayList, pane: i32) {
+    if world.draw_switch() == 0 {
+        world.load_perspective(list);
+        return;
+    }
+    draw_opaque_pass(world, list);
+    draw_translucent_pass(world, list, pane);
+}
+
+/// H1 \[preferred\]. The steps before the players: the sections'
+/// preparation, the sky, the perspective, the fog, the reflection's set-up,
+/// the opaque map, the lists' fill and the two solid layers.
+fn draw_opaque_pass<W: WorldDraw>(world: &mut W, list: &mut DisplayList) {
+    prepare_map_sections(world);
+    draw_sky(world, list);
+    world.load_perspective(list);
+    world.emit_fog(list);
+    world.set_up_reflection(list);
+    draw_opaque_map(world, list);
+    world.fill_draw_lists(list);
+    draw_layer(world, DrawLayer::SOLID, list);
+    draw_layer(world, DrawLayer::SOLID_LATE, list);
+}
+
+/// H2 \[preferred\]. From the players to the camera's effects and the
+/// players' overlays.
+fn draw_translucent_pass<W: WorldDraw>(world: &mut W, list: &mut DisplayList, pane: i32) {
+    world.draw_players(list);
+    draw_layer(world, DrawLayer::DEFAULT, list);
+    world.draw_emitters_second_pass(list);
+    if world.scene().map.has_translucent_pass() {
+        draw_translucent_map(world, list);
+    }
+    world.draw_weather();
+    world.draw_players_last(list);
+    draw_layer(world, DrawLayer::AFTER_TRANSLUCENT_MAP, list);
+    world.draw_emitters_first_pass(list);
+    world.draw_reflection(list);
+    draw_layer(world, DrawLayer::AFTER_REFLECTION, list);
+    if world.has_screen_flashes() {
+        world.draw_screen_flashes(list);
+    }
+    world.draw_camera_effects(list, pane);
+    world.draw_player_overlays();
 }
 
 #[cfg(test)]

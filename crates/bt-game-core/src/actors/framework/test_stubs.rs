@@ -1854,6 +1854,13 @@ macro_rules! unreached_model_render_world {
                 ))
             }
             #[allow(unused_variables)]
+            fn clear_part_selectors(&mut self) {
+                unreachable!(concat!(
+                    "ModelRenderWorld::clear_part_selectors is not called by ",
+                    $who
+                ))
+            }
+            #[allow(unused_variables)]
             fn set_zone_state(
                 &mut self,
                 zones: Option<crate::actors::framework::world::ZoneSetRef>,
@@ -5327,6 +5334,41 @@ macro_rules! k0d_underwater_world_stubs {
 macro_rules! k0d_screen_effect_world_stubs {
     ($who:literal) => {
         #[allow(unused_variables)]
+        fn emit_fog(&mut self, list: &mut bt_render::gfx::display_list::DisplayList) {
+            unreachable!(concat!(
+                "ScreenEffectWorld::emit_fog is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn set_up_reflection(&mut self, list: &mut bt_render::gfx::display_list::DisplayList) {
+            unreachable!(concat!(
+                "ScreenEffectWorld::set_up_reflection is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn draw_reflection(&mut self, list: &mut bt_render::gfx::display_list::DisplayList) {
+            unreachable!(concat!(
+                "ScreenEffectWorld::draw_reflection is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn has_screen_flashes(&self) -> bool {
+            unreachable!(concat!(
+                "ScreenEffectWorld::has_screen_flashes is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn draw_screen_flashes(&mut self, list: &mut bt_render::gfx::display_list::DisplayList) {
+            unreachable!(concat!(
+                "ScreenEffectWorld::draw_screen_flashes is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
         fn transition_finished(&mut self) -> bool {
             unreachable!(concat!(
                 "ScreenEffectWorld::transition_finished is not called by ",
@@ -6407,6 +6449,33 @@ macro_rules! unreached_player_effects {
 #[allow(unused_macros)]
 macro_rules! k0d_particle_world_stubs {
     ($who:literal) => {
+        #[allow(unused_variables)]
+        fn draw_emitters_second_pass(
+            &mut self,
+            list: &mut bt_render::gfx::display_list::DisplayList,
+        ) {
+            unreachable!(concat!(
+                "ParticleWorld::draw_emitters_second_pass is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn draw_emitters_first_pass(
+            &mut self,
+            list: &mut bt_render::gfx::display_list::DisplayList,
+        ) {
+            unreachable!(concat!(
+                "ParticleWorld::draw_emitters_first_pass is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn draw_weather(&mut self) {
+            unreachable!(concat!(
+                "ParticleWorld::draw_weather is not called by ",
+                $who
+            ))
+        }
         #[allow(unused_variables)]
         fn add_emitter(&mut self, capacity: i32) -> bt_render::particles::manager::EmitterId {
             unreachable!(concat!(

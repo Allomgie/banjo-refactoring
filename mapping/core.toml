@@ -3469,7 +3469,7 @@ summary = "Small helpers for drawing static cube props by asset id: draw a model
 confidence = "medium"
 evidence = "func_800BFAD0 sets func_800DF428(func_800D2F20()) (draw distance from func_800BDC5C of the cube grid), depth/alpha state, func_800D731C(asset) and draws with func_800DE448; func_800BFB58 uses sprite renderer 1EBB4F0.c (func_800E24F8 color 0xFF - x*0x10, func_800E2588 mode chosen by func_800AF5A8 format & 0xB00, func_800E2AA4 draw). func_800BFC34/func_800BFC94 = func_800D674C (asset get, 1EAF950.c); func_800BFC54/func_800BFC74 wrap func_800D6B0C/func_800D62E4 and are used in 1EC3810.c prop loops around _gsproplookup_entrypoint_0 (acquire before draw, release after)."
 merge_with = ["core2/1EC3810.c"]
-rust_notes = "The four wrappers func_800BFC34, func_800BFC54, func_800BFC74, func_800BFC94 are AssetCache::get, AssetCache::touch and AgedCache::end_use; compared in the runner (cache_aged.toml, cache_load.toml). func_800BFC54 and func_800BFC74 are declared void and without parameters and pass their argument on; func_800BFC54 returns the asset."
+rust_notes = "func_800BFAD0 is world::scene::prop_draw::draw_model_prop, func_800BFB58 draw_sprite_prop (oracle: scene_draw_props.toml). The asset wrappers func_800BFC34, func_800BFC94 are ModelWorld::cached_asset (another step's)."
 open_questions = "func_800BFAD0/func_800BFB58 have no decompiled caller (probably called from the gc/cubeDll overlay or via pointer); prop classification is inferred from the cube draw-distance and the sprite tint encoding."
 status = "in_progress"
 verification = "snapshot"
@@ -3500,9 +3500,9 @@ summary = "Sky manager: global D_80128770 holds up to two sky layer models (mode
 confidence = "high"
 evidence = "Wrappers _gcskyDll_entrypoint_0/1/2 (overlays/gc/skyDll.c). func_800BFD6C (called from world render func_800E9F20 in 1EC3810.c first) saves near/far via func_800E3CB8, sets func_800E3C8C(5.0, far), gets camera position func_800E3980 and draws each layer with func_800DE448 at the camera position (offset Y = height*scale), then flips double-buffered vertex set with _glid_entrypoint_5/6 like the map model. func_800BFF70 accumulates func_800D8FF8() (frame delta) into a timer; func_800BFFF4 defrags (called from 1E80A70.c). Mirrors the structure of 1E97EF0.c map layers (func_800BFCD0/func_800BFD00 equal func_800BF744/func_800BF774)."
 merge_with = ["overlays/gc/skyDll.c"]
-rust_notes = "Global singleton -> Sky struct with [Option<SkyLayer>;2]. Double-buffered vertices and defrag disappear. Shares a 'light/env slot table' pattern (func_800BFCD0/func_800BFD00 vs func_800BF744/func_800BF774) with map_model; factor into a shared helper."
+rust_notes = "world::scene::sky_layers: set_sky_part (func_800BFCD0, narrowed to parts 1..59), apply_sky_part_selectors (func_800BFD00), draw_sky (func_800BFD6C), free_sky, load_sky, advance_sky, Sky::layer_mesh_groups, sky_point, load_sky_textures; func_800BFFF4 dropped (D-20). Oracle: scene_draw_sky.toml."
 open_questions = "Exact role of func_800DF744 slot table (likely per-model env/light colors) and func_800DBEFC in func_800BFFB4."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 

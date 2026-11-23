@@ -1,0 +1,171 @@
+# Harness specification for bt_game_core::world::scene::prop_draw (plan
+# g1/scene_draw.md C12, C13; docs/VERIFICATION.md section 4).
+#
+# core2/1E993C0.c (decomp dd255b2): func_800BFAD0 (a model prop's draw) and
+# func_800BFB58 (a sprite prop's draw). The asset wrappers func_800BFC34 and
+# func_800BFC94 run for real (each one call of func_800D674C, the asset cache's
+# get, which is the stub: it hands out an object of the case or NULL), and so
+# does func_800D2F20 (the far distance, four cube edges: the cube size is the
+# state word D_8012844C, read by func_800BDC5C). func_800DE448's first two
+# arguments are the position and the rotation, which the caller's records
+# (objects of the case) hold. The model's scale arrives as the bits of an
+# `int` parameter (the original declares it so) and passes through to the
+# draw as a float: it is a float input here.
+#
+# A sprite's colour channels are `0xFF - 16 * darkening` as `int`s, of which the
+# callee takes the low byte: the stub logs the low byte (type u8). The
+# darkening is any int (the specials include 0, 15, 16 and the extremes), the
+# original wraps in 32 bits.
+
+module = "bt_game_core::world::scene::prop_draw"
+tu = "core2/1E993C0.c"
+verification = "snapshot"
+callees = "function"
+cases = 800
+
+[[state]]
+name = "cube_size"
+global = "D_8012844C"
+type = "i16"
+range = [0.0, 3000.0]
+special = [0, 1, 500, 1000, 8191]
+
+[[layout]]
+name = "Vec3Block"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "f32[3]", name = "xyz", range = [-30000.0, 30000.0], special = [0.0, 1.0, -1.0] },
+]
+
+[[layout]]
+name = "Asset"
+size = 0x10
+fields = []
+
+[[function]]
+original = "func_800BFAD0"
+rust = "draw_model_prop"
+allow = ["func_800BFC34", "func_800D2F20", "func_800BDC5C"]
+inputs = [
+  { name = "gfx", type = "ptr" },
+  { name = "position", type = "Vec3Block*" },
+  { name = "rotation", type = "Vec3Block*" },
+  { name = "scale", type = "f32", range = [0.0, 100.0], special = [0.0, 1.0, 0.5] },
+  { name = "model", type = "i32", range = [0.0, 65535.0], special = [0, 1, 0x1234, 65535] },
+]
+stubs = [
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = { type = "Asset*", nullable = true } },
+  { callee = "func_800DF428", args = ["f32"] },
+  { callee = "func_800DF470", args = ["i32"] },
+  { callee = "func_800DF830", args = ["i32"] },
+  { callee = "func_800DF3E0" },
+  { callee = "func_800D731C", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_800DF7E8", args = ["i32"] },
+  { callee = "func_800DE448", args = ["Vec3Block*", "Vec3Block*", "f32", "ptr", "ptr"], returns = "i32", value = "random_bool" },
+]
+notes = "The asset's animated-texture slot is the low byte of func_800D731C (random); the position and the rotation are the caller's records (logged as pointees)."
+
+[[function]]
+original = "func_800BFB58"
+rust = "draw_sprite_prop"
+allow = ["func_800BFC94", "func_800D2F20", "func_800BDC5C", "func_800EFA4C"]
+inputs = [
+  { name = "gfx", type = "ptr" },
+  { name = "position", type = "Vec3Block*" },
+  { name = "scale", type = "f32", range = [0.0, 100.0], special = [0.0, 1.0, 0.5] },
+  { name = "sprite", type = "i32", range = [0.0, 65535.0], special = [0, 1, 0x1234, 65535] },
+  { name = "dark_red", type = "i32", range = [-100.0, 100.0], special = [0, 1, 15, 16, 17, -1, 2147483647, -2147483648] },
+  { name = "dark_green", type = "i32", range = [-100.0, 100.0], special = [0, 1, 15, 16, 17, -1, 2147483647, -2147483648] },
+  { name = "dark_blue", type = "i32", range = [-100.0, 100.0], special = [0, 1, 15, 16, 17, -1, 2147483647, -2147483648] },
+  { name = "flip", type = "i32", range = [0.0, 1.0], special = [0, 1] },
+  { name = "frame", type = "u32", range = [0.0, 31.0], special = [0, 1, 31] },
+]
+stubs = [
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = { type = "Asset*", nullable = true } },
+  { callee = "func_800E249C", args = ["i32"] },
+  { callee = "func_800E24C0", args = ["i32"] },
+  { callee = "func_800E24F8", args = ["u8", "u8", "u8"] },
+  { callee = "func_800AF5A8", args = ["ptr"], returns = "i32", value = "random" },
+  { callee = "func_800E2588", args = ["i32"] },
+  { callee = "func_800E2AA4", args = ["ptr", "ptr", "i32", "i32", "Vec3Block*", "f32[3]"] },
+]
+notes = "The three entries after the first fix the sprite's format flags (none of 0xB00, bit 0x800, bit 0x400): the combine mode is 3 or 1."
+
+[[function]]
+original = "func_800BFB58"
+rust = "draw_sprite_prop (format flags 0)"
+allow = ["func_800BFC94", "func_800D2F20", "func_800BDC5C", "func_800EFA4C"]
+inputs = [
+  { name = "gfx", type = "ptr" },
+  { name = "position", type = "Vec3Block*" },
+  { name = "scale", type = "f32", range = [0.0, 100.0], special = [0.0, 1.0, 0.5] },
+  { name = "sprite", type = "i32", range = [0.0, 65535.0], special = [0, 1, 0x1234, 65535] },
+  { name = "dark_red", type = "i32", range = [-100.0, 100.0], special = [0, 1, 15, 16, 17, -1, 2147483647, -2147483648] },
+  { name = "dark_green", type = "i32", range = [-100.0, 100.0], special = [0, 1, 15, 16, 17, -1, 2147483647, -2147483648] },
+  { name = "dark_blue", type = "i32", range = [-100.0, 100.0], special = [0, 1, 15, 16, 17, -1, 2147483647, -2147483648] },
+  { name = "flip", type = "i32", range = [0.0, 1.0], special = [0, 1] },
+  { name = "frame", type = "u32", range = [0.0, 31.0], special = [0, 1, 31] },
+]
+stubs = [
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = { type = "Asset*", nullable = true } },
+  { callee = "func_800E249C", args = ["i32"] },
+  { callee = "func_800E24C0", args = ["i32"] },
+  { callee = "func_800E24F8", args = ["u8", "u8", "u8"] },
+  { callee = "func_800AF5A8", args = ["ptr"], returns = "i32", value = 0 },
+  { callee = "func_800E2588", args = ["i32"] },
+  { callee = "func_800E2AA4", args = ["ptr", "ptr", "i32", "i32", "Vec3Block*", "f32[3]"] },
+]
+notes = "The three entries after the first fix the sprite's format flags (none of 0xB00, bit 0x800, bit 0x400): the combine mode is 3 or 1."
+
+[[function]]
+original = "func_800BFB58"
+rust = "draw_sprite_prop (format flags 0x800)"
+allow = ["func_800BFC94", "func_800D2F20", "func_800BDC5C", "func_800EFA4C"]
+inputs = [
+  { name = "gfx", type = "ptr" },
+  { name = "position", type = "Vec3Block*" },
+  { name = "scale", type = "f32", range = [0.0, 100.0], special = [0.0, 1.0, 0.5] },
+  { name = "sprite", type = "i32", range = [0.0, 65535.0], special = [0, 1, 0x1234, 65535] },
+  { name = "dark_red", type = "i32", range = [-100.0, 100.0], special = [0, 1, 15, 16, 17, -1, 2147483647, -2147483648] },
+  { name = "dark_green", type = "i32", range = [-100.0, 100.0], special = [0, 1, 15, 16, 17, -1, 2147483647, -2147483648] },
+  { name = "dark_blue", type = "i32", range = [-100.0, 100.0], special = [0, 1, 15, 16, 17, -1, 2147483647, -2147483648] },
+  { name = "flip", type = "i32", range = [0.0, 1.0], special = [0, 1] },
+  { name = "frame", type = "u32", range = [0.0, 31.0], special = [0, 1, 31] },
+]
+stubs = [
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = { type = "Asset*", nullable = true } },
+  { callee = "func_800E249C", args = ["i32"] },
+  { callee = "func_800E24C0", args = ["i32"] },
+  { callee = "func_800E24F8", args = ["u8", "u8", "u8"] },
+  { callee = "func_800AF5A8", args = ["ptr"], returns = "i32", value = 0x800 },
+  { callee = "func_800E2588", args = ["i32"] },
+  { callee = "func_800E2AA4", args = ["ptr", "ptr", "i32", "i32", "Vec3Block*", "f32[3]"] },
+]
+notes = "The three entries after the first fix the sprite's format flags (none of 0xB00, bit 0x800, bit 0x400): the combine mode is 3 or 1."
+
+[[function]]
+original = "func_800BFB58"
+rust = "draw_sprite_prop (format flags 0x400)"
+allow = ["func_800BFC94", "func_800D2F20", "func_800BDC5C", "func_800EFA4C"]
+inputs = [
+  { name = "gfx", type = "ptr" },
+  { name = "position", type = "Vec3Block*" },
+  { name = "scale", type = "f32", range = [0.0, 100.0], special = [0.0, 1.0, 0.5] },
+  { name = "sprite", type = "i32", range = [0.0, 65535.0], special = [0, 1, 0x1234, 65535] },
+  { name = "dark_red", type = "i32", range = [-100.0, 100.0], special = [0, 1, 15, 16, 17, -1, 2147483647, -2147483648] },
+  { name = "dark_green", type = "i32", range = [-100.0, 100.0], special = [0, 1, 15, 16, 17, -1, 2147483647, -2147483648] },
+  { name = "dark_blue", type = "i32", range = [-100.0, 100.0], special = [0, 1, 15, 16, 17, -1, 2147483647, -2147483648] },
+  { name = "flip", type = "i32", range = [0.0, 1.0], special = [0, 1] },
+  { name = "frame", type = "u32", range = [0.0, 31.0], special = [0, 1, 31] },
+]
+stubs = [
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = { type = "Asset*", nullable = true } },
+  { callee = "func_800E249C", args = ["i32"] },
+  { callee = "func_800E24C0", args = ["i32"] },
+  { callee = "func_800E24F8", args = ["u8", "u8", "u8"] },
+  { callee = "func_800AF5A8", args = ["ptr"], returns = "i32", value = 0x400 },
+  { callee = "func_800E2588", args = ["i32"] },
+  { callee = "func_800E2AA4", args = ["ptr", "ptr", "i32", "i32", "Vec3Block*", "f32[3]"] },
+]
+notes = "The three entries after the first fix the sprite's format flags (none of 0xB00, bit 0x800, bit 0x400): the combine mode is 3 or 1."
+
