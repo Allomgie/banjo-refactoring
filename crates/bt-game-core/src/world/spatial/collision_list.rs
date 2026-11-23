@@ -13,8 +13,20 @@
 //! | `func_800AA7FC` | [`CollisionList::cells_in_int_box`] (F4) |
 //!
 //! and declares the list itself (T4: [`CollisionList`], [`CollisionCell`]),
-//! which the two cell queries need; the plan's rest ports `parse` (the
-//! asset's byte layout, checked against the ROM's models), F1, F7 and F8.
+//! which the two cell queries need. Step rest_spatial_collision_list ports
+//! the rest of the plan's file:
+//!
+//! | Original | Rust |
+//! |---|---|
+//! | `func_800AA2A0` | [`CollisionList::cell_of`] (F1) |
+//! | `func_800AAAE0` | [`LastHit::colours`] (F5) |
+//! | `func_800AAD28` | [`LastHit::vertices`] (F6) |
+//! | `func_800AAD80` | [`CollisionList::water_triangle_count`] (F7) |
+//! | `func_800AADE4` | [`CollisionList::triangle_count`] (F8) |
+//!
+//! and [`CollisionList::parse`] (the section's byte layout; it has no
+//! original function: the game keeps the section in memory and reads it
+//! through pointers).
 //!
 //! Step k1_world adds what the queries of `segment_query`, `sphere_query` and
 //! `floor_query` read: [`ModelGeometry`] (T6, the list with its vertex list),
@@ -41,7 +53,7 @@
 
 use super::{CollisionTriangle, SurfaceFlags, TriangleHit};
 use bt_assets::model::{N64Vertex, VertexList};
-use bt_core::math::float::truncate_to_i32;
+use bt_core::math::float::{truncate_to_i32, truncate_to_u32};
 use bt_core::math::vec3::{IntVec3, ShortVec3, Vec3, short_to_float};
 
 impl SurfaceFlags {
@@ -94,6 +106,28 @@ impl LastHit {
             }
         }
     }
+
+    /// F5 \[fixed, 4b; Q-4b1-5\]. The three vertex colours of the last hit,
+    /// each float converted to unsigned and cut to its low byte (the original
+    /// stores byte by byte, so the earlier bytes are in place when a later
+    /// float stops it; the one writer, [`remember`](Self::remember), stores
+    /// bytes, so 0 to 255).
+    ///
+    /// # Panics
+    ///
+    /// With the console's floating-point exception if a colour is not a number
+    /// or does not fit an `i32` (its range of 0 to 255 never does).
+    #[doc(alias = "func_800AAAE0")]
+    pub fn colours(&self) -> [[u8; 4]; 3] {
+        self.colours
+            .map(|vertex| vertex.map(|colour| truncate_to_u32(colour) as u8))
+    }
+
+    /// F6 \[fixed, 4b\]. The three vertices of the last hit.
+    #[doc(alias = "func_800AAD28")]
+    pub fn vertices(&self) -> [Vec3; 3] {
+        self.vertices
+    }
 }
 
 /// A cell of a collision list (4 bytes): a run of triangles.
@@ -138,6 +172,105 @@ pub struct ModelGeometry<'a> {
 pub const QUERY_CELL_CAPACITY: usize = 100;
 
 impl CollisionList {
+    /// T4. The collision list of a model's collision section (ROM content,
+    /// big-endian): the header, the cells (4 bytes each, from +0x18) and the
+    /// triangles (12 bytes each) behind them. The only place with the
+    /// list's offsets.
+    ///
+    /// # Panics
+    ///
+    /// If the section is shorter than its header's counts say (the original
+    /// reads the memory behind it; no model of the game is cut short).
+    pub fn parse(bytes: &[u8]) -> CollisionList {
+        let short = |at: usize| i16::from_be_bytes(field(bytes, at));
+        let word = |at: usize| u16::from_be_bytes(field(bytes, at));
+        let cell_count = usize::from(word(0x10));
+        let triangle_count = usize::from(word(0x14));
+        let triangles_at = 0x18 + 4 * cell_count;
+        CollisionList {
+            min: ShortVec3::new(short(0x00), short(0x02), short(0x04)),
+            max: ShortVec3::new(short(0x06), short(0x08), short(0x0A)),
+            strides: [word(0x0C), word(0x0E)],
+            cell_size: short(0x12),
+            cells: (0..cell_count)
+                .map(|i| CollisionCell {
+                    first: word(0x18 + 4 * i),
+                    count: word(0x1A + 4 * i),
+                })
+                .collect(),
+            triangles: (0..triangle_count)
+                .map(|i| {
+                    let at = triangles_at + 12 * i;
+                    CollisionTriangle {
+                        vertices: [word(at), word(at + 2), word(at + 4)],
+                        unknown_06: short(at + 6),
+                        flags: SurfaceFlags(u32::from_be_bytes(field(bytes, at + 8))),
+                    }
+                })
+                .collect(),
+        }
+    }
+
+    /// F1 \[fixed; O6 exception X1\]. The cell coordinates of a position,
+    /// clamped to the list's lowest and highest cell (not counted from the
+    /// lowest, as the box queries' indices are); all 0 for a list of one cell
+    /// (cell edge 0, which the original tests first, so the division is never
+    /// by 0). No caller in the game (decomp `dd255b2`).
+    ///
+    /// The original truncates, divides, clamps and stores axis by axis, so
+    /// the axes before one that stops it are stored in `cell` (exception X1:
+    /// the output stays a `&mut`).
+    ///
+    /// # Panics
+    ///
+    /// With the console's floating-point exception if a coordinate is not a
+    /// number or does not fit an `i32`; the axes before it have been stored.
+    #[doc(alias = "func_800AA2A0")]
+    pub fn cell_of(&self, cell: &mut IntVec3, position: &Vec3) {
+        if self.cell_size == 0 {
+            *cell = IntVec3::new(0, 0, 0);
+            return;
+        }
+        let size = i32::from(self.cell_size);
+        let lowest = shorts(&self.min);
+        let highest = shorts(&self.max);
+        let position = [position.x, position.y, position.z];
+        for axis in 0..3 {
+            let mut coordinate = cell_coordinate(position[axis], size);
+            if coordinate < i32::from(lowest[axis]) {
+                coordinate = i32::from(lowest[axis]);
+            }
+            if coordinate > i32::from(highest[axis]) {
+                coordinate = i32::from(highest[axis]);
+            }
+            match axis {
+                0 => cell.x = coordinate,
+                1 => cell.y = coordinate,
+                _ => cell.z = coordinate,
+            }
+        }
+    }
+
+    /// F7 \[fixed\]. The number of triangles with a water bit (either of
+    /// [`SurfaceFlags::WATER`]).
+    #[doc(alias = "func_800AAD80")]
+    pub fn water_triangle_count(&self) -> i32 {
+        let count = self
+            .triangles
+            .iter()
+            .filter(|triangle| triangle.flags.intersects(SurfaceFlags::WATER))
+            .count();
+        i32::try_from(count).expect("collision list: more triangles than the header can count")
+    }
+
+    /// F8 \[fixed\]. The number of triangles (the header's count). No caller
+    /// in the game (decomp `dd255b2`).
+    #[doc(alias = "func_800AADE4")]
+    pub fn triangle_count(&self) -> u16 {
+        u16::try_from(self.triangles.len())
+            .expect("collision list: more triangles than the header can count")
+    }
+
     /// F3 \[fixed; O6: the begin and end outputs become the list\]. The cells
     /// a box of floats covers: z outermost, x fastest; at most
     /// [`QUERY_CELL_CAPACITY`].
@@ -270,6 +403,14 @@ pub(super) fn axes(vector: &Vec3) -> [f32; 3] {
     [vector.x, vector.y, vector.z]
 }
 
+/// `N` bytes of a collision section at an offset.
+fn field<const N: usize>(bytes: &[u8], at: usize) -> [u8; N] {
+    bytes
+        .get(at..at + N)
+        .and_then(|b| b.try_into().ok())
+        .expect("collision list: the section is shorter than its header says")
+}
+
 /// A header's three halfwords as an array.
 fn shorts(v: &ShortVec3) -> [i16; 3] {
     [v.x, v.y, v.z]
@@ -355,6 +496,138 @@ mod tests {
             cell_size: 100,
             ..CollisionList::default()
         }
+    }
+
+    #[test]
+    fn a_section_is_parsed_big_endian_with_the_triangles_behind_the_cells() {
+        let mut bytes = vec![0u8; 0x18 + 2 * 4 + 2 * 12];
+        let put16 = |bytes: &mut Vec<u8>, at: usize, value: u16| {
+            bytes[at..at + 2].copy_from_slice(&value.to_be_bytes());
+        };
+        put16(&mut bytes, 0x00, 0xFFFF); // lowest x: -1
+        put16(&mut bytes, 0x0A, 3); // highest z
+        put16(&mut bytes, 0x0C, 5);
+        put16(&mut bytes, 0x0E, 7);
+        put16(&mut bytes, 0x10, 2); // two cells
+        put16(&mut bytes, 0x12, 100);
+        put16(&mut bytes, 0x14, 2); // two triangles
+        put16(&mut bytes, 0x18, 1); // cell 0: first
+        put16(&mut bytes, 0x1A, 4); // cell 0: count
+        put16(&mut bytes, 0x1E, 9); // cell 1: count
+        let triangles = 0x18 + 8;
+        put16(&mut bytes, triangles + 12 + 4, 6); // triangle 1: third vertex
+        put16(&mut bytes, triangles + 12 + 6, 0xFFFE); // triangle 1: unknown
+        bytes[triangles + 12 + 8..triangles + 12 + 12]
+            .copy_from_slice(&0x0002_0020u32.to_be_bytes());
+        let list = CollisionList::parse(&bytes);
+        assert_eq!(list.min, ShortVec3::new(-1, 0, 0));
+        assert_eq!(list.max, ShortVec3::new(0, 0, 3));
+        assert_eq!((list.strides, list.cell_size), ([5, 7], 100));
+        assert_eq!(
+            list.cells,
+            vec![
+                CollisionCell { first: 1, count: 4 },
+                CollisionCell { first: 0, count: 9 }
+            ]
+        );
+        assert_eq!(list.triangles.len(), 2);
+        assert_eq!(list.triangles[0], CollisionTriangle::default());
+        assert_eq!(list.triangles[1].vertices, [0, 0, 6]);
+        assert_eq!(list.triangles[1].unknown_06, -2);
+        assert_eq!(list.triangles[1].flags, SurfaceFlags::WATER);
+        assert_eq!(list.water_triangle_count(), 1);
+    }
+
+    #[test]
+    #[should_panic(expected = "the section is shorter than its header says")]
+    fn a_section_cut_short_panics() {
+        let mut bytes = vec![0u8; 0x18];
+        bytes[0x10..0x12].copy_from_slice(&1u16.to_be_bytes());
+        let _ = CollisionList::parse(&bytes);
+    }
+
+    #[test]
+    fn cell_of_clamps_each_axis_and_drops_below_zero_one_cell() {
+        let mut cell = IntVec3::new(7, 7, 7);
+        list().cell_of(
+            &mut cell,
+            &Vec3 {
+                x: 250.0,
+                y: -0.5,
+                z: 99.0,
+            },
+        );
+        // x: 2 (the highest), y: -1 clamped up to 0, z: 0.
+        assert_eq!(cell, IntVec3::new(2, 0, 0));
+        list().cell_of(
+            &mut cell,
+            &Vec3 {
+                x: -150.0,
+                y: 100.0,
+                z: 500.0,
+            },
+        );
+        // x: -1 - 1 = -2 clamped up to -1; y: 1; z: 5 clamped down to 1.
+        assert_eq!(cell, IntVec3::new(-1, 1, 1));
+    }
+
+    #[test]
+    fn cell_of_a_list_of_one_cell_is_all_zero_whatever_the_position() {
+        let mut cell = IntVec3::new(1, 2, 3);
+        let position = Vec3 {
+            x: f32::NAN,
+            y: 1e20,
+            z: -1e20,
+        };
+        CollisionList::default().cell_of(&mut cell, &position);
+        assert_eq!(cell, IntVec3::new(0, 0, 0));
+    }
+
+    #[test]
+    fn cell_of_stores_the_axes_before_one_that_stops() {
+        let mut cell = IntVec3::new(9, 9, 9);
+        let position = Vec3 {
+            x: 150.0,
+            y: 1e10,
+            z: 0.0,
+        };
+        let stopped = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            list().cell_of(&mut cell, &position);
+        }));
+        assert!(stopped.is_err());
+        assert_eq!(cell, IntVec3::new(1, 9, 9));
+    }
+
+    #[test]
+    fn the_last_hit_hands_out_its_colours_as_bytes_and_its_vertices() {
+        let mut last = LastHit {
+            colours: [[0.0, 1.0, 255.0, 128.0], [10.0, 20.0, 30.0, 40.0], [0.0; 4]],
+            ..LastHit::default()
+        };
+        last.vertices[1] = Vec3 {
+            x: 1.0,
+            y: 2.0,
+            z: 3.0,
+        };
+        assert_eq!(
+            last.colours(),
+            [[0, 1, 255, 128], [10, 20, 30, 40], [0, 0, 0, 0]]
+        );
+        assert_eq!(last.vertices(), last.vertices);
+    }
+
+    #[test]
+    fn the_counts_read_the_triangles() {
+        let list = CollisionList {
+            triangles: [0, 0x20, 0x2_0000, 0x1_0000, 0x2_0020, 0x1F00]
+                .map(|flags| test_support::triangle([0, 0, 0], flags))
+                .to_vec(),
+            ..CollisionList::default()
+        };
+        assert_eq!(list.water_triangle_count(), 3);
+        assert_eq!(list.triangle_count(), 6);
+        assert_eq!(CollisionList::default().water_triangle_count(), 0);
+        assert_eq!(CollisionList::default().triangle_count(), 0);
     }
 
     #[test]

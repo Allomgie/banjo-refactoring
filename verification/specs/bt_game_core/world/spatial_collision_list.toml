@@ -1,6 +1,11 @@
 # Harness specification for the part of bt_game_core::world::spatial that wave
 # 4b's step K0-world ports from g1/spatial_collision_list.md (rows C2, C3, C7;
-# docs/VERIFICATION.md §4).
+# docs/VERIFICATION.md §4). Step rest_spatial_collision_list adds func_800AA2A0
+# (C1: cell_of), func_800AAAE0 (C4: the last hit's colours as bytes) and
+# func_800AAD28 (C5: its vertices); the counts of the list (func_800AAD80,
+# func_800AADE4) are in spatial_collision_list_counts.toml, the wrappers for a
+# placed model (func_800AB868, func_800AC848, func_800AD1AC) in
+# spatial_collision_list_placed*.toml.
 #
 # core2/1E83B90.c (decomp dd255b2): the collision queries' level-0 functions,
 # which call no other function of the core. Compared here: func_800AA3B4 (the
@@ -313,3 +318,51 @@ inputs = [
   { name = "box_high", type = "f32[3]", range = [-1.0, 1.0] },
 ]
 notes = "The original is declared without a return type and returns nothing; the two boxes are compared as arrays. A radius is positive in the game; negative values and 0 show the order of the comparison and the signs of the corners."
+
+# ---- step rest_spatial_collision_list ----
+
+# C1 / F1. The cell coordinates of a position, clamped to the list's lowest and
+# highest cell; all 0 for a list of one cell. The output is the three cell
+# coordinates; the original stores them axis by axis.
+[[function]]
+original = "func_800AA2A0"
+rust = "CollisionList::cell_of"
+inputs = [
+  { name = "grid", type = "Grid*" },
+  { name = "cell", type = "i32[3]", range = "any" },
+  { name = "position", type = "f32[3]", range = [-1500.0, 1500.0], special = [0.0, -0.0, 0.5, -0.5, 1.0, -1.0, 99.5, -99.5, 100.0, -100.0, 199.0, 200.0, -200.0] },
+]
+notes = "The cell edge is 0 (one cell: all three coordinates 0, the position is not read) or positive; below 0 the quotient is one lower (the float is tested, so -0.5 is already below); the clamp is to the header's lowest and highest cell, not counted from the lowest."
+
+# C1 stopping: the second or third axis beyond the 32-bit integers (or not a
+# number) stops the original after it has stored the axes before; the first
+# axis stops it before any store. The cell edge is never 0 here for most cases.
+[[function]]
+original = "func_800AA2A0"
+rust = "CollisionList::cell_of"
+traps = "float_to_int"
+inputs = [
+  { name = "grid", type = "Grid*" },
+  { name = "cell", type = "i32[3]", range = "any" },
+  { name = "position", type = "f32[3]", range = [-4.0e9, 4.0e9], special = [0.0, 100.0, -100.0, 2147483520.0, -2147483648.0, 2147483648.0, -2147483904.0, 3.0e9] },
+]
+notes = "Stopping inputs (INTERFACE O9, plan section 9): a position whose x is in range and whose y is beyond the 32-bit range; the output keeps the axes stored before the stop."
+
+# C4 / F5. The last hit's colours as bytes (the low byte of the converted float).
+[[function]]
+original = "func_800AAAE0"
+rust = "LastHit::colours"
+inputs = [
+  { name = "colours", type = "u8[12]" },
+]
+notes = "The state word last_hit holds the colours as floats of 0 to 255 (the one writer, func_800AA3B4, stores bytes), drawn non-integral too so that the truncation shows; the output is the twelve bytes."
+
+# C5 / F6. The last hit's three vertices.
+[[function]]
+original = "func_800AAD28"
+rust = "LastHit::vertices"
+allow = ["func_800EE7F8"]
+inputs = [
+  { name = "out", type = "f32[9]" },
+]
+notes = "Copies the nine floats of the state word last_hit (three vectors) with the vector copy func_800EE7F8."

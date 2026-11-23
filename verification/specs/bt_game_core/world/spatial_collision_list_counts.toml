@@ -1,0 +1,101 @@
+# Harness specification for the counts of a collision list in
+# bt_game_core::world::spatial (plan g1/spatial_collision_list.md, rows C6;
+# docs/VERIFICATION.md section 4), step rest_spatial_collision_list.
+#
+# core2/1E83B90.c (decomp dd255b2): func_800AAD80 (water_triangle_count, F7:
+# the number of triangles with flag bit 17 or 5) and func_800AADE4
+# (triangle_count, F8: the header's count; no caller in the game). Neither
+# calls anything. The list is a struct input of the header words the functions
+# read (the cell count at +0x10, the triangle count at +0x14) and five
+# triangles behind the cells; the cell count is 0 or 3 (two layouts, because the
+# triangles follow the cells), the triangle count 0 to 5 (so the loop's bound
+# is the count, not the number of triangles the object holds). A triangle's
+# flags are any word, with the water bits alone, together and cleared among
+# the special values.
+
+module = "bt_game_core::world::spatial::collision_list"
+tu = "core2/1E83B90.c"
+verification = "pure"
+callees = "function"
+cases = 600
+
+# ---- layouts ----
+
+[[layout]]
+name = "ListNoCells"
+size = 0x54
+fields = [
+  { offset = 0x10, type = "u16", name = "cell_count", range = [0.0, 0.0] },
+  { offset = 0x14, type = "u16", name = "triangle_count", range = [0.0, 5.0], special = [0, 1, 5] },
+  { offset = 0x18, type = "u16[3]", name = "tri0_vertex", range = [0.0, 3.0] },
+  { offset = 0x20, type = "u32", name = "tri0_flags", range = "any", special = [0, 0x20020, 0x20000, 0x20, 0x10000, 0x1F00, 0x10020, 0x4_0000, 0xFFFFFFDF, 0xFFFDFFFF] },
+  { offset = 0x24, type = "u16[3]", name = "tri1_vertex", range = [0.0, 3.0] },
+  { offset = 0x2c, type = "u32", name = "tri1_flags", range = "any", special = [0, 0x20020, 0x20000, 0x20, 0x10000, 0x1F00, 0x10020, 0x4_0000, 0xFFFFFFDF, 0xFFFDFFFF] },
+  { offset = 0x30, type = "u16[3]", name = "tri2_vertex", range = [0.0, 3.0] },
+  { offset = 0x38, type = "u32", name = "tri2_flags", range = "any", special = [0, 0x20020, 0x20000, 0x20, 0x10000, 0x1F00, 0x10020, 0x4_0000, 0xFFFFFFDF, 0xFFFDFFFF] },
+  { offset = 0x3c, type = "u16[3]", name = "tri3_vertex", range = [0.0, 3.0] },
+  { offset = 0x44, type = "u32", name = "tri3_flags", range = "any", special = [0, 0x20020, 0x20000, 0x20, 0x10000, 0x1F00, 0x10020, 0x4_0000, 0xFFFFFFDF, 0xFFFDFFFF] },
+  { offset = 0x48, type = "u16[3]", name = "tri4_vertex", range = [0.0, 3.0] },
+  { offset = 0x50, type = "u32", name = "tri4_flags", range = "any", special = [0, 0x20020, 0x20000, 0x20, 0x10000, 0x1F00, 0x10020, 0x4_0000, 0xFFFFFFDF, 0xFFFDFFFF] },
+]
+
+[[layout]]
+name = "ListThreeCells"
+size = 0x60
+fields = [
+  { offset = 0x10, type = "u16", name = "cell_count", range = [3.0, 3.0] },
+  { offset = 0x14, type = "u16", name = "triangle_count", range = [0.0, 5.0], special = [0, 1, 5] },
+  { offset = 0x24, type = "u16[3]", name = "tri0_vertex", range = [0.0, 3.0] },
+  { offset = 0x2c, type = "u32", name = "tri0_flags", range = "any", special = [0, 0x20020, 0x20000, 0x20, 0x10000, 0x1F00, 0x10020, 0x4_0000, 0xFFFFFFDF, 0xFFFDFFFF] },
+  { offset = 0x30, type = "u16[3]", name = "tri1_vertex", range = [0.0, 3.0] },
+  { offset = 0x38, type = "u32", name = "tri1_flags", range = "any", special = [0, 0x20020, 0x20000, 0x20, 0x10000, 0x1F00, 0x10020, 0x4_0000, 0xFFFFFFDF, 0xFFFDFFFF] },
+  { offset = 0x3c, type = "u16[3]", name = "tri2_vertex", range = [0.0, 3.0] },
+  { offset = 0x44, type = "u32", name = "tri2_flags", range = "any", special = [0, 0x20020, 0x20000, 0x20, 0x10000, 0x1F00, 0x10020, 0x4_0000, 0xFFFFFFDF, 0xFFFDFFFF] },
+  { offset = 0x48, type = "u16[3]", name = "tri3_vertex", range = [0.0, 3.0] },
+  { offset = 0x50, type = "u32", name = "tri3_flags", range = "any", special = [0, 0x20020, 0x20000, 0x20, 0x10000, 0x1F00, 0x10020, 0x4_0000, 0xFFFFFFDF, 0xFFFDFFFF] },
+  { offset = 0x54, type = "u16[3]", name = "tri4_vertex", range = [0.0, 3.0] },
+  { offset = 0x5c, type = "u32", name = "tri4_flags", range = "any", special = [0, 0x20020, 0x20000, 0x20, 0x10000, 0x1F00, 0x10020, 0x4_0000, 0xFFFFFFDF, 0xFFFDFFFF] },
+]
+
+# ---- functions ----
+
+# F7.
+[[function]]
+original = "func_800AAD80"
+rust = "CollisionList::water_triangle_count"
+returns = "i32"
+inputs = [
+  { name = "list", type = "ListNoCells*" },
+]
+notes = "The count of triangles with a water bit; the list has no cells."
+
+# F7.
+[[function]]
+original = "func_800AAD80"
+rust = "CollisionList::water_triangle_count"
+returns = "i32"
+inputs = [
+  { name = "list", type = "ListThreeCells*" },
+]
+notes = "The count of triangles with a water bit; the list has three cells."
+
+# F8.
+[[function]]
+original = "func_800AADE4"
+rust = "CollisionList::triangle_count"
+returns = "u16"
+inputs = [
+  { name = "list", type = "ListNoCells*" },
+]
+notes = "The count of the header; the list has no cells."
+
+# F8.
+[[function]]
+original = "func_800AADE4"
+rust = "CollisionList::triangle_count"
+returns = "u16"
+inputs = [
+  { name = "list", type = "ListThreeCells*" },
+]
+notes = "The count of the header; the list has three cells."
+

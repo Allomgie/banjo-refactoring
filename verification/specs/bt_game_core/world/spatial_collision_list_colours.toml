@@ -1,0 +1,40 @@
+# Harness specification for func_800AAAE0 (LastHit::colours, F5) with colours
+# beyond the writer's range (plan g1/spatial_collision_list.md, row C4:
+# the low byte of each converted value), step rest_spatial_collision_list.
+#
+# The one writer of the last hit (func_800AA3B4) stores bytes, so the colours are
+# 0 to 255 in the game (the entry of spatial_collision_list.toml). The function
+# itself converts each float to unsigned and stores the low byte; this entry
+# draws floats of 0 to 1000 and the exact multiples of 256 around the wrap, to
+# show the wrap and the truncation. A float below 0 or from 2^31 on is not drawn
+# (the original's conversion of a negative float to unsigned is not specified
+# by the plan; the port stops at 2^31, as bt_core's conversion).
+
+module = "bt_game_core::world::spatial::collision_list"
+tu = "core2/1E83B90.c"
+verification = "snapshot"
+callees = "function"
+cases = 600
+
+[[layout]]
+name = "LastHitWide"
+size = 0x54
+fields = [
+  { offset = 0x00, type = "f32[9]", name = "vertices", range = [-1000.0, 1000.0], special = [0.0, 1.0] },
+  { offset = 0x24, type = "f32[12]", name = "colours", range = [0.0, 1000.0], special = [0.0, 255.0, 255.9, 256.0, 257.0, 511.0, 512.5, 1000.0, 0.9999] },
+]
+
+[[state]]
+name = "last_hit"
+global = "D_80127938"
+layout = "LastHitWide"
+
+# ---- functions ----
+
+[[function]]
+original = "func_800AAAE0"
+rust = "LastHit::colours"
+inputs = [
+  { name = "colours", type = "u8[12]" },
+]
+notes = "The low byte of the converted float: 256 stores 0, 257 stores 1; the fraction is cut."

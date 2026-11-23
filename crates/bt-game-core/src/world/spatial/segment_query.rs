@@ -5,8 +5,10 @@
 //! (`func_800AAFEC`, F9); step k1_world ports [`segment_hit`]
 //! (`func_800AB0BC`, F10) with the helpers H2 (`corners_in_bounds`), H3
 //! (`segment_crossing`) and H4 (`plane_weights`, which the sweep and the
-//! sphere query of `sphere_query` use too). The wrappers for a placed model
-//! (F11, H5) are the plan's rest.
+//! sphere query of `sphere_query` use too). Step rest_spatial_collision_list
+//! ports [`model_segment_hit`] (`func_800AB868`, F11) with the placed-model
+//! helpers of all three wrappers (H5: `enter_model_space`,
+//! `leave_model_space`) and the wrappers' bound [`ModelQueryWorld`].
 //!
 //! Original globals: the last hit (`D_80127938`, `D_8012795C`) is the
 //! caller's [`LastHit`]; the list of cells the query walks (`D_801277A0`) is
@@ -14,6 +16,15 @@
 //!
 //! Equivalence decisions:
 //!
+//! * The wrappers for a placed model work through the engine's matrix stack
+//!   (`D_8007B4F0`, which `EngineWorld::matrix_stack_mut` hands out): the
+//!   stack is reset to the identity and holds the model's inverse placement
+//!   while the query's ends are moved, then its placement while the hit is
+//!   moved back; the query itself runs on the model's own lists, which the
+//!   world lends by their handles (`ModelQueryWorld`), with the last hit
+//!   copied out of the state and stored back. A miss changes the stack and
+//!   nothing else. A scale of 0 stops the original in the inverse scale (a
+//!   division by 0); `enter_model_space` says so.
 //! * The query shortens the segment after each accepted hit (`to` becomes the
 //!   hit point, the box and the direction are made anew), so that later
 //!   triangles are tested against the shorter segment and the nearest
@@ -27,10 +38,12 @@
 //!   degenerate triangle are never compared; the console's compare of a
 //!   not-a-number weight would stop the game, the port's would not).
 
-use super::collision_list::{LastHit, ModelGeometry, axes, vertex_of};
-use super::{CollisionTriangle, SurfaceFlags, TriangleHit};
+use super::collision_list::{CollisionList, LastHit, ModelGeometry, axes, vertex_of};
+use super::{CollisionTriangle, PlacedModel, SpatialState, SurfaceFlags, TriangleHit};
+use crate::actors::framework::world::{EngineWorld, ModelSectionRef, VertexBufferRef};
 use bt_assets::model::VertexList;
-use bt_core::math::float::truncate_to_i32;
+use bt_core::math::float::{float_trap, truncate_to_i32};
+use bt_core::math::matrix_stack::MatrixStack;
 use bt_core::math::scalar::abs_f32;
 use bt_core::math::vec3::{IntVec3, Vec3, cross, dot, normalize, set, subtract};
 
@@ -147,6 +160,139 @@ pub fn segment_hit(
     }
     last_hit.remember(hit.as_ref(), geometry.vertices);
     hit
+}
+
+/// The bound of the three wrappers for a placed model (`model_segment_hit`,
+/// `model_sweep_hit`, `model_sphere_hit`): the state of `world::spatial`, the
+/// engine's matrix stack and the two lists a placed model names.
+///
+/// `collision_list` and `vertex_list` are data of the asset cache, not calls
+/// (plan `g1/manager.md`, which lists them as additions to `ModelWorld`; they
+/// are declared here, on the wrappers' own bound, so that no other trait
+/// changes: the world that implements `ModelWorld` implements these two over
+/// the same cache).
+pub trait ModelQueryWorld: SpatialState + EngineWorld {
+    /// The collision list behind a model's collision section, parsed (data).
+    fn collision_list(&self, section: ModelSectionRef) -> &CollisionList;
+    /// The vertex list behind a vertex buffer (data).
+    fn vertex_list(&self, vertices: VertexBufferRef) -> &VertexList;
+}
+
+/// F11 \[fixed, 4b\]. The segment query against a placed model: the segment
+/// is moved into the model's space; on a hit the end, the remembered vertices
+/// and the normal are moved back. A miss leaves `to` and the last hit as the
+/// query left them (the end is only changed on a hit).
+///
+/// # Panics
+///
+/// As [`segment_hit`]; where the matrix stack's rotations panic (a model
+/// rotation that is not a number or does not fit the angle conversion); and
+/// for a scale of exactly 0 (see `enter_model_space`): the stack has been
+/// changed by then, as the original's, and nothing else.
+#[doc(alias = "func_800AB868")]
+pub fn model_segment_hit<W: ModelQueryWorld>(
+    world: &mut W,
+    model: &PlacedModel<'_>,
+    from: &Vec3,
+    to: &mut Vec3,
+    normal: &mut Vec3,
+    skip: SurfaceFlags,
+) -> Option<TriangleHit> {
+    let (mut local_from, mut local_to) = (Vec3::default(), Vec3::default());
+    let stack = world.matrix_stack_mut();
+    enter_model_space(stack, model);
+    stack.transform_point(&mut local_from, from);
+    stack.transform_point(&mut local_to, to);
+    let mut last_hit = world.spatial().last_hit;
+    let geometry = ModelGeometry {
+        list: world.collision_list(model.collision),
+        vertices: world.vertex_list(model.vertices),
+    };
+    let hit = segment_hit(
+        &mut last_hit,
+        &geometry,
+        &local_from,
+        &mut local_to,
+        normal,
+        skip,
+    );
+    world.spatial_mut().last_hit = last_hit;
+    if hit.is_some() {
+        leave_model_space(world, model, &local_to, to, normal);
+    }
+    hit
+}
+
+/// H5 \[preferred\]. Puts a placed model's matrix on the stack as the
+/// inverse of its placement (position, rotation, scale), from the identity:
+/// the stack then moves world points into the model's space.
+///
+/// # Panics
+///
+/// With the console's floating-point exception for a scale of exactly 0: the
+/// original divides 1 by the scale (the inverse scale) and stops there, after
+/// it has reset the stack to the identity. (The plan says a scale of 0 gives
+/// an infinite radius and no stop; the first division stops the game before
+/// the radius is divided. `MatrixStack::apply_inverse_transform` itself
+/// yields an infinite scale there; the guard is here, in the wrappers' own
+/// file, and the finding is in the report.)
+pub(super) fn enter_model_space(stack: &mut MatrixStack, model: &PlacedModel<'_>) {
+    stack.reset_to_identity();
+    if model.scale == 0.0 {
+        float_trap(format_args!(
+            "division of 1 by a model scale of 0 (the inverse placement)"
+        ));
+    }
+    stack.apply_inverse_transform(
+        Some(model.position),
+        Some(model.rotation),
+        model.scale,
+        None,
+    );
+}
+
+/// H5 \[preferred\]. The end of the three wrappers after a hit: the stack
+/// takes the model's placement, `point` becomes `local_point` moved into the
+/// world, the remembered vertices are moved into the world, and `normal` is
+/// turned by the model's rotation alone (scale 1, no position).
+pub(super) fn leave_model_space<W: ModelQueryWorld>(
+    world: &mut W,
+    model: &PlacedModel<'_>,
+    local_point: &Vec3,
+    point: &mut Vec3,
+    normal: &mut Vec3,
+) {
+    let mut vertices = world.spatial().last_hit.vertices;
+    let stack = world.matrix_stack_mut();
+    leave_with(stack, model, local_point, point, &mut vertices, normal);
+    world.spatial_mut().last_hit.vertices = vertices;
+}
+
+/// [`leave_model_space`] over a stack and the remembered vertices.
+pub(super) fn leave_with(
+    stack: &mut MatrixStack,
+    model: &PlacedModel<'_>,
+    local_point: &Vec3,
+    point: &mut Vec3,
+    vertices: &mut [Vec3; 3],
+    normal: &mut Vec3,
+) {
+    stack.reset_to_identity();
+    stack.apply_transform(
+        Some(model.position),
+        Some(model.rotation),
+        model.scale,
+        None,
+    );
+    stack.transform_point(point, local_point);
+    for vertex in vertices.iter_mut() {
+        let local = *vertex;
+        stack.transform_point(vertex, &local);
+    }
+    stack.reset_to_identity();
+    stack.apply_transform(None, Some(model.rotation), 1.0, None);
+    let local = *normal;
+    stack.transform_point(normal, &local);
 }
 
 /// H2 \[preferred\]. The three corners of a triangle as floats, or `None`
@@ -301,6 +447,44 @@ mod tests {
     use super::*;
     use crate::world::spatial::collision_list::CollisionList;
     use crate::world::spatial::collision_list::test_support::{one_cell, triangle, v, vertex_list};
+
+    fn placed<'a>(position: &'a Vec3, rotation: &'a Vec3, scale: f32) -> PlacedModel<'a> {
+        PlacedModel {
+            collision: ModelSectionRef(0),
+            vertices: VertexBufferRef(0),
+            position,
+            rotation,
+            scale,
+        }
+    }
+
+    #[test]
+    fn a_placed_model_moves_points_into_its_space_and_back() {
+        let (position, rotation) = (v(100.0, 20.0, -5.0), Vec3::ZERO);
+        let model = placed(&position, &rotation, 2.0);
+        let mut stack = MatrixStack::new();
+        enter_model_space(&mut stack, &model);
+        let mut local = Vec3::ZERO;
+        stack.transform_point(&mut local, &v(104.0, 22.0, -1.0));
+        assert_eq!(local, v(2.0, 1.0, 2.0));
+        let (mut point, mut vertices, mut normal) =
+            (Vec3::ZERO, [v(1.0, 0.0, 0.0); 3], v(0.0, 1.0, 0.0));
+        vertices[2] = v(0.0, 0.0, 3.0);
+        leave_with(
+            &mut stack,
+            &model,
+            &local,
+            &mut point,
+            &mut vertices,
+            &mut normal,
+        );
+        assert_eq!(point, v(104.0, 22.0, -1.0));
+        // The vertices go through the placement (scale 2 and the position).
+        assert_eq!(vertices[0], v(102.0, 20.0, -5.0));
+        assert_eq!(vertices[2], v(100.0, 20.0, 1.0));
+        // The normal is turned by the rotation alone: no scale, no position.
+        assert_eq!(normal, v(0.0, 1.0, 0.0));
+    }
 
     /// A triangle in the plane y = 0 whose normal points up: the corners
     /// (0,0,0), (0,0,10) and (10,0,0).

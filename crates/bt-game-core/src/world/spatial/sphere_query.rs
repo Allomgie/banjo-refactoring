@@ -7,8 +7,10 @@
 //! F13), [`sphere_touches`] (`func_800AC100`, F14), [`sweep_hit`]
 //! (`func_800AC638`, F15) and [`sphere_hit`] (`func_800AC978`, F17) with
 //! the helpers H6 (`sphere_touches_rim`) and H7 (`sphere_touch_normal`).
-//! The sweep against a placed model (F16) and the sphere against one (F18)
-//! are the plan's rest.
+//! Step rest_spatial_collision_list ports the sweep against a placed model
+//! ([`model_sweep_hit`], `func_800AC848`, F16) and the sphere against one
+//! ([`model_sphere_hit`], `func_800AD1AC`, F18), which share the placed-model
+//! helpers of `segment_query`.
 //!
 //! `func_800AB980`, `func_800AB9D0`, `func_800ABB34` and `func_800ABC0C`
 //! maintain the chunk list `D_8012798C` that holds the sweep's candidates (the
@@ -42,8 +44,8 @@
 //!   without blocks: the list of candidates is the same.
 
 use super::collision_list::{LastHit, ModelGeometry, axes, vertex_of};
-use super::segment_query::plane_weights;
-use super::{SurfaceFlags, TriangleHit};
+use super::segment_query::{ModelQueryWorld, enter_model_space, leave_model_space, plane_weights};
+use super::{PlacedModel, SurfaceFlags, TriangleHit};
 use bt_assets::model::VertexList;
 use bt_core::math::scalar::abs_f32;
 use bt_core::math::vec3::{
@@ -428,6 +430,99 @@ pub fn sphere_hit(
         normalize_into(normal, &normal_sum);
     }
     last_hit.remember(hit.as_ref(), geometry.vertices);
+    hit
+}
+
+/// F16 \[fixed, 4b\]. The sweep against a placed model: the start and the
+/// end are moved into the model's space and the radius is divided by the
+/// model's scale; on a hit the end, the remembered vertices and the normal
+/// are moved back, as
+/// [`model_segment_hit`](super::segment_query::model_segment_hit) does.
+///
+/// # Panics
+///
+/// As [`sweep_hit`], where the matrix stack's rotations panic, and for a
+/// scale of exactly 0 (the inverse scale divides by it first, as
+/// `enter_model_space` says; the radius division is never reached).
+#[allow(clippy::too_many_arguments)] // the original's eleven arguments, less the two lists
+#[doc(alias = "func_800AC848")]
+pub fn model_sweep_hit<W: ModelQueryWorld>(
+    world: &mut W,
+    model: &PlacedModel<'_>,
+    from: &Vec3,
+    to: &mut Vec3,
+    radius: f32,
+    normal: &mut Vec3,
+    steps: i32,
+    skip: SurfaceFlags,
+) -> Option<TriangleHit> {
+    let (mut local_from, mut local_to) = (Vec3::default(), Vec3::default());
+    let stack = world.matrix_stack_mut();
+    enter_model_space(stack, model);
+    stack.transform_point(&mut local_from, from);
+    stack.transform_point(&mut local_to, to);
+    let mut last_hit = world.spatial().last_hit;
+    let geometry = ModelGeometry {
+        list: world.collision_list(model.collision),
+        vertices: world.vertex_list(model.vertices),
+    };
+    let hit = sweep_hit(
+        &mut last_hit,
+        &geometry,
+        &local_from,
+        &mut local_to,
+        radius / model.scale,
+        normal,
+        steps,
+        skip,
+    );
+    world.spatial_mut().last_hit = last_hit;
+    if hit.is_some() {
+        leave_model_space(world, model, &local_to, to, normal);
+    }
+    hit
+}
+
+/// F18 \[fixed, 4b\]. The sphere query against a placed model: the centre is
+/// moved into the model's space and the radius divided by the model's scale;
+/// on a hit the centre is written back (the local centre moved out through
+/// the model's placement, so it may differ from the argument by the rounding
+/// of the two transforms), with the remembered vertices and the normal.
+///
+/// # Panics
+///
+/// As [`sphere_hit`], where the matrix stack's rotations panic, and for a
+/// scale of exactly 0 (as [`model_sweep_hit`]).
+#[doc(alias = "func_800AD1AC")]
+pub fn model_sphere_hit<W: ModelQueryWorld>(
+    world: &mut W,
+    model: &PlacedModel<'_>,
+    centre: &mut Vec3,
+    radius: f32,
+    normal: &mut Vec3,
+    skip: SurfaceFlags,
+) -> Option<TriangleHit> {
+    let mut local_centre = Vec3::default();
+    let stack = world.matrix_stack_mut();
+    enter_model_space(stack, model);
+    stack.transform_point(&mut local_centre, centre);
+    let mut last_hit = world.spatial().last_hit;
+    let geometry = ModelGeometry {
+        list: world.collision_list(model.collision),
+        vertices: world.vertex_list(model.vertices),
+    };
+    let hit = sphere_hit(
+        &mut last_hit,
+        &geometry,
+        &local_centre,
+        radius / model.scale,
+        normal,
+        skip,
+    );
+    world.spatial_mut().last_hit = last_hit;
+    if hit.is_some() {
+        leave_model_space(world, model, &local_centre, centre, normal);
+    }
     hit
 }
 
