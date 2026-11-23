@@ -1,0 +1,284 @@
+# Harness specification for bt_game_core::world::spatial::zones, the plan's
+# rest `rest_spatial_zones_b` (g1/spatial_zones.md; docs/VERIFICATION.md §4):
+# the territories (list 0): the group and volume queries, the counts and the getters.
+# Generated layouts: a pool of 15 volume elements (elements 1 to 15 of the
+# pool object, 0x18 bytes each) and group arrays whose packed words, runs and
+# counts are consistent (the groups' runs are fixed per spec file, the
+# volumes' numbers drawn from the ranges given at each element).
+
+module = "bt_game_core::world::spatial::zones"
+tu = "core2/1EA5180.c"
+verification = "snapshot"
+callees = "function"
+cases = 1500
+
+
+[[layout]]
+name = "Territories"
+size = 0x70
+fields = [
+  { offset = 0x00, type = "u8", name = "g0_b0", range = [0.0, 0.0] },
+  { offset = 0x01, type = "u8", name = "g0_b1", range = [0.0, 0.0] },
+  { offset = 0x02, type = "u8", name = "g0_flags", range = [6.0, 7.0] },
+  { offset = 0x03, type = "u8", name = "g0_blockers", range = [2.0, 2.0] },
+  { offset = 0x04, type = "f32[3]", name = "g0_centre", range = [-30.0, 30.0], special = [0.0] },
+  { offset = 0x10, type = "f32", name = "g0_radius", range = [0.0, 6400.0], special = [0.0] },
+  { offset = 0x14, type = "i32", name = "g0_set", range = [0.0, 3.0], special = [0, 1, 2, 3] },
+  { offset = 0x18, type = "i16", name = "g0_start", range = [1.0, 1.0] },
+  { offset = 0x1A, type = "i16", name = "g0_count", range = [5.0, 5.0] },
+  { offset = 0x1C, type = "u8", name = "g1_b0", range = [0.0, 0.0] },
+  { offset = 0x1D, type = "u8", name = "g1_b1", range = [0.0, 0.0] },
+  { offset = 0x1E, type = "u8", name = "g1_flags", range = [4.0, 5.0] },
+  { offset = 0x1F, type = "u8", name = "g1_blockers", range = [1.0, 1.0] },
+  { offset = 0x20, type = "f32[3]", name = "g1_centre", range = [-30.0, 30.0], special = [0.0] },
+  { offset = 0x2C, type = "f32", name = "g1_radius", range = [0.0, 6400.0], special = [0.0] },
+  { offset = 0x30, type = "i32", name = "g1_set", range = [0.0, 3.0], special = [0, 1, 2, 3] },
+  { offset = 0x34, type = "i16", name = "g1_start", range = [6.0, 6.0] },
+  { offset = 0x36, type = "i16", name = "g1_count", range = [3.0, 3.0] },
+  { offset = 0x38, type = "u8", name = "g2_b0", range = [0.0, 0.0] },
+  { offset = 0x39, type = "u8", name = "g2_b1", range = [0.0, 0.0] },
+  { offset = 0x3A, type = "u8", name = "g2_flags", range = [6.0, 7.0] },
+  { offset = 0x3B, type = "u8", name = "g2_blockers", range = [0.0, 0.0] },
+  { offset = 0x3C, type = "f32[3]", name = "g2_centre", range = [-30.0, 30.0], special = [0.0] },
+  { offset = 0x48, type = "f32", name = "g2_radius", range = [0.0, 6400.0], special = [0.0] },
+  { offset = 0x4C, type = "i32", name = "g2_set", range = [0.0, 3.0], special = [0, 1, 2, 3] },
+  { offset = 0x50, type = "i16", name = "g2_start", range = [9.0, 9.0] },
+  { offset = 0x52, type = "i16", name = "g2_count", range = [3.0, 3.0] },
+  { offset = 0x54, type = "u8", name = "g3_b0", range = [0.0, 0.0] },
+  { offset = 0x55, type = "u8", name = "g3_b1", range = [0.0, 0.0] },
+  { offset = 0x56, type = "u8", name = "g3_flags", range = [0.0, 1.0] },
+  { offset = 0x57, type = "u8", name = "g3_blockers", range = [0.0, 0.0] },
+  { offset = 0x58, type = "f32[3]", name = "g3_centre", range = [-30.0, 30.0], special = [0.0] },
+  { offset = 0x64, type = "f32", name = "g3_radius", range = [0.0, 6400.0], special = [0.0] },
+  { offset = 0x68, type = "i32", name = "g3_set", range = [0.0, 3.0], special = [0, 1, 2, 3] },
+  { offset = 0x6C, type = "i16", name = "g3_start", range = [0.0, 0.0] },
+  { offset = 0x6E, type = "i16", name = "g3_count", range = [0.0, 0.0] },
+]
+
+[[layout]]
+name = "Regions"
+size = 0x70
+fields = [
+]
+
+[[layout]]
+name = "SoundAreas"
+size = 0x70
+fields = [
+]
+
+[[layout]]
+name = "ZoneBounds"
+size = 0xE0
+fields = [
+  { offset = 0x00, type = "i32", name = "territories_count", range = [4.0, 4.0] },
+  { offset = 0x04, type = "ptr", name = "territories", points_to = "Territories" },
+  { offset = 0x08, type = "i32", name = "regions_count", range = [0.0, 0.0] },
+  { offset = 0x0C, type = "ptr", name = "regions", points_to = "Regions" },
+  { offset = 0x10, type = "i32", name = "sound_areas_count", range = [0.0, 0.0] },
+  { offset = 0x14, type = "ptr", name = "sound_areas", points_to = "SoundAreas" },
+  { offset = 0x18, type = "u8[200]", name = "set_enabled", range = [0.0, 1.0], special = [0, 1] },
+]
+
+[[layout]]
+name = "VolumePool"
+size = 0x184
+fields = [
+  { offset = 0x00, type = "i16", name = "element_size", range = [24.0, 24.0] },
+  { offset = 0x02, type = "i16", name = "capacity", range = [16.0, 16.0] },
+  { offset = 0x04, type = "u32[3]", name = "head", range = "any" },
+  { offset = 0x1C, type = "f32[3]", name = "v1_centre", range = [-30.0, 30.0], special = [0.0] },
+  { offset = 0x28, type = "i16", name = "v1_whole_radius", range = [0.0, 40.0] },
+  { offset = 0x2A, type = "i16", name = "v1_half_height", range = [0.0, 40.0] },
+  { offset = 0x2C, type = "f32", name = "v1_radius", range = [0.0, 1600.0], special = [0.0] },
+  { offset = 0x30, type = "u32", name = "v1_flags", range = "any", special = [0, 65536, 131072, 262144, 393216, 524288, 655360, 786432, 917504] },
+  { offset = 0x34, type = "f32[3]", name = "v2_centre", range = [-30.0, 30.0], special = [0.0] },
+  { offset = 0x40, type = "i16", name = "v2_whole_radius", range = [0.0, 40.0] },
+  { offset = 0x42, type = "i16", name = "v2_half_height", range = [0.0, 40.0] },
+  { offset = 0x44, type = "f32", name = "v2_radius", range = [0.0, 1600.0], special = [0.0] },
+  { offset = 0x48, type = "u32", name = "v2_flags", range = "any", special = [0, 65536, 131072, 262144, 393216, 524288, 655360, 786432, 917504] },
+  { offset = 0x4C, type = "f32[3]", name = "v3_centre", range = [-30.0, 30.0], special = [0.0] },
+  { offset = 0x58, type = "i16", name = "v3_whole_radius", range = [0.0, 40.0] },
+  { offset = 0x5A, type = "i16", name = "v3_half_height", range = [0.0, 40.0] },
+  { offset = 0x5C, type = "f32", name = "v3_radius", range = [0.0, 1600.0], special = [0.0] },
+  { offset = 0x60, type = "u32", name = "v3_flags", range = "any", special = [0, 65536, 131072, 262144, 393216, 524288, 655360, 786432, 917504] },
+  { offset = 0x64, type = "f32[3]", name = "v4_centre", range = [-30.0, 30.0], special = [0.0] },
+  { offset = 0x70, type = "i16", name = "v4_whole_radius", range = [0.0, 40.0] },
+  { offset = 0x72, type = "i16", name = "v4_half_height", range = [0.0, 40.0] },
+  { offset = 0x74, type = "f32", name = "v4_radius", range = [0.0, 1600.0], special = [0.0] },
+  { offset = 0x78, type = "u32", name = "v4_flags", range = "any", special = [0, 65536, 131072, 262144, 393216, 524288, 655360, 786432, 917504] },
+  { offset = 0x7C, type = "f32[3]", name = "v5_centre", range = [-30.0, 30.0], special = [0.0] },
+  { offset = 0x88, type = "i16", name = "v5_whole_radius", range = [0.0, 40.0] },
+  { offset = 0x8A, type = "i16", name = "v5_half_height", range = [0.0, 40.0] },
+  { offset = 0x8C, type = "f32", name = "v5_radius", range = [0.0, 1600.0], special = [0.0] },
+  { offset = 0x90, type = "u32", name = "v5_flags", range = "any", special = [0, 65536, 131072, 262144, 393216, 524288, 655360, 786432, 917504] },
+  { offset = 0x94, type = "f32[3]", name = "v6_centre", range = [-30.0, 30.0], special = [0.0] },
+  { offset = 0xA0, type = "i16", name = "v6_whole_radius", range = [0.0, 40.0] },
+  { offset = 0xA2, type = "i16", name = "v6_half_height", range = [0.0, 40.0] },
+  { offset = 0xA4, type = "f32", name = "v6_radius", range = [0.0, 1600.0], special = [0.0] },
+  { offset = 0xA8, type = "u32", name = "v6_flags", range = "any", special = [0, 65536, 131072, 262144, 393216, 524288, 655360, 786432, 917504] },
+  { offset = 0xAC, type = "f32[3]", name = "v7_centre", range = [-30.0, 30.0], special = [0.0] },
+  { offset = 0xB8, type = "i16", name = "v7_whole_radius", range = [0.0, 40.0] },
+  { offset = 0xBA, type = "i16", name = "v7_half_height", range = [0.0, 40.0] },
+  { offset = 0xBC, type = "f32", name = "v7_radius", range = [0.0, 1600.0], special = [0.0] },
+  { offset = 0xC0, type = "u32", name = "v7_flags", range = "any", special = [0, 65536, 131072, 262144, 393216, 524288, 655360, 786432, 917504] },
+  { offset = 0xC4, type = "f32[3]", name = "v8_centre", range = [-30.0, 30.0], special = [0.0] },
+  { offset = 0xD0, type = "i16", name = "v8_whole_radius", range = [0.0, 40.0] },
+  { offset = 0xD2, type = "i16", name = "v8_half_height", range = [0.0, 40.0] },
+  { offset = 0xD4, type = "f32", name = "v8_radius", range = [0.0, 1600.0], special = [0.0] },
+  { offset = 0xD8, type = "u32", name = "v8_flags", range = "any", special = [0, 65536, 131072, 262144, 393216, 524288, 655360, 786432, 917504] },
+  { offset = 0xDC, type = "f32[3]", name = "v9_centre", range = [-30.0, 30.0], special = [0.0] },
+  { offset = 0xE8, type = "i16", name = "v9_whole_radius", range = [0.0, 40.0] },
+  { offset = 0xEA, type = "i16", name = "v9_half_height", range = [0.0, 40.0] },
+  { offset = 0xEC, type = "f32", name = "v9_radius", range = [0.0, 1600.0], special = [0.0] },
+  { offset = 0xF0, type = "u32", name = "v9_flags", range = "any", special = [0, 65536, 131072, 262144, 393216, 524288, 655360, 786432, 917504] },
+  { offset = 0xF4, type = "f32[3]", name = "v10_centre", range = [-30.0, 30.0], special = [0.0] },
+  { offset = 0x100, type = "i16", name = "v10_whole_radius", range = [0.0, 40.0] },
+  { offset = 0x102, type = "i16", name = "v10_half_height", range = [0.0, 40.0] },
+  { offset = 0x104, type = "f32", name = "v10_radius", range = [0.0, 1600.0], special = [0.0] },
+  { offset = 0x108, type = "u32", name = "v10_flags", range = "any", special = [0, 65536, 131072, 262144, 393216, 524288, 655360, 786432, 917504] },
+  { offset = 0x10C, type = "f32[3]", name = "v11_centre", range = [-30.0, 30.0], special = [0.0] },
+  { offset = 0x118, type = "i16", name = "v11_whole_radius", range = [0.0, 40.0] },
+  { offset = 0x11A, type = "i16", name = "v11_half_height", range = [0.0, 40.0] },
+  { offset = 0x11C, type = "f32", name = "v11_radius", range = [0.0, 1600.0], special = [0.0] },
+  { offset = 0x120, type = "u32", name = "v11_flags", range = "any", special = [0, 65536, 131072, 262144, 393216, 524288, 655360, 786432, 917504] },
+  { offset = 0x124, type = "f32[3]", name = "v12_centre", range = [-30.0, 30.0], special = [0.0] },
+  { offset = 0x130, type = "i16", name = "v12_whole_radius", range = [0.0, 40.0] },
+  { offset = 0x132, type = "i16", name = "v12_half_height", range = [0.0, 40.0] },
+  { offset = 0x134, type = "f32", name = "v12_radius", range = [0.0, 1600.0], special = [0.0] },
+  { offset = 0x138, type = "u32", name = "v12_flags", range = "any", special = [0, 65536, 131072, 262144, 393216, 524288, 655360, 786432, 917504] },
+  { offset = 0x13C, type = "f32[3]", name = "v13_centre", range = [-30.0, 30.0], special = [0.0] },
+  { offset = 0x148, type = "i16", name = "v13_whole_radius", range = [0.0, 40.0] },
+  { offset = 0x14A, type = "i16", name = "v13_half_height", range = [0.0, 40.0] },
+  { offset = 0x14C, type = "f32", name = "v13_radius", range = [0.0, 1600.0], special = [0.0] },
+  { offset = 0x150, type = "u32", name = "v13_flags", range = "any", special = [0, 65536, 131072, 262144, 393216, 524288, 655360, 786432, 917504] },
+  { offset = 0x154, type = "f32[3]", name = "v14_centre", range = [-30.0, 30.0], special = [0.0] },
+  { offset = 0x160, type = "i16", name = "v14_whole_radius", range = [0.0, 40.0] },
+  { offset = 0x162, type = "i16", name = "v14_half_height", range = [0.0, 40.0] },
+  { offset = 0x164, type = "f32", name = "v14_radius", range = [0.0, 1600.0], special = [0.0] },
+  { offset = 0x168, type = "u32", name = "v14_flags", range = "any", special = [0, 65536, 131072, 262144, 393216, 524288, 655360, 786432, 917504] },
+  { offset = 0x16C, type = "f32[3]", name = "v15_centre", range = [-30.0, 30.0], special = [0.0] },
+  { offset = 0x178, type = "i16", name = "v15_whole_radius", range = [0.0, 40.0] },
+  { offset = 0x17A, type = "i16", name = "v15_half_height", range = [0.0, 40.0] },
+  { offset = 0x17C, type = "f32", name = "v15_radius", range = [0.0, 1600.0], special = [0.0] },
+  { offset = 0x180, type = "u32", name = "v15_flags", range = "any", special = [0, 65536, 131072, 262144, 393216, 524288, 655360, 786432, 917504] },
+]
+
+[[layout]]
+name = "VolumePoolRef"
+size = 0x4
+fields = [
+  { offset = 0x00, type = "ptr", name = "pool", points_to = "VolumePool" },
+]
+
+[[state]]
+name = "zones"
+global = "D_8012AE80"
+layout = "ZoneBounds"
+
+[[state]]
+name = "volumes"
+global = "D_8012AF60"
+layout = "VolumePoolRef"
+
+[[function]]
+original = "func_800CBC3C"
+rust = "ZoneBounds::territory_group_at"
+returns = "i32"
+allow = ["func_800CB890", "func_800B42A0", "func_800B39D0", "func_800CB8F0", "func_800CB910", "func_800CB948", "func_800CB968", "func_800CB8BC", "func_800EFC7C"]
+inputs = [
+  { name = "pos", type = "f32[3]", range = [-35.0, 35.0], special = [0.0, 1.0] },
+]
+notes = "The first group with a volume that holds the point (strict on both height ends and the radius)."
+
+[[function]]
+original = "func_800CBD84"
+rust = "ZoneBounds::open_territory_group_at"
+returns = "i32"
+allow = ["func_800CB890", "func_800B42A0", "func_800B39D0", "func_800CB8F0", "func_800CB910", "func_800CB948", "func_800CB968", "func_800CB8BC", "func_800EFC7C", "func_800CBC3C", "func_800CC4D4"]
+inputs = [
+  { name = "pos", type = "f32[3]", range = [-35.0, 35.0], special = [0.0, 1.0] },
+]
+notes = "[D] K&R: the position passes through; -1 when a blocker of the group holds the point."
+
+[[function]]
+original = "func_800CC338"
+rust = "ZoneBounds::territory_volume_at"
+returns = "i32"
+allow = ["func_800CB890", "func_800B42A0", "func_800B39D0", "func_800CB8F0", "func_800CB910", "func_800CB948", "func_800CB968", "func_800CB8BC", "func_800EFC7C", "func_800CC4D4"]
+inputs = [
+  { name = "pos", type = "f32[3]", range = [-35.0, 35.0], special = [0.0, 1.0] },
+  { name = "group", type = "i32", range = [0.0, 2.0], special = [0, 1, 2] },
+  { name = "first_try", type = "i32", range = [0.0, 3.0], special = [0, 1, 2, 3] },
+]
+notes = "The blockers decide first; first_try is not range-tested (it may name a blocker or the next group's volume)."
+
+[[function]]
+original = "func_800CC4D4"
+rust = "ZoneBounds::blocker_at"
+returns = "i32"
+allow = ["func_800CB890", "func_800B42A0", "func_800B39D0", "func_800CB8F0", "func_800CB910", "func_800CB948", "func_800CB968", "func_800CB8BC", "func_800EFC7C"]
+inputs = [
+  { name = "pos", type = "f32[3]", range = [-35.0, 35.0], special = [0.0, 1.0] },
+  { name = "group", type = "i32", range = [0.0, 3.0], special = [0, 1, 2, 3] },
+]
+notes = "The index among the group's blockers; -1 for a group whose packed word names none (group 3 has no run)."
+
+[[function]]
+original = "func_800CC5E8"
+rust = "ZoneBounds::territory_group_count"
+returns = "i32"
+allow = ["func_800CB890", "func_800B42A0", "func_800B39D0", "func_800CB8F0", "func_800CB910", "func_800CB948", "func_800CB968", "func_800CB8BC", "func_800EFC7C"]
+inputs = [
+]
+
+[[function]]
+original = "func_800CC5F4"
+rust = "ZoneBounds::territory_volume_count"
+returns = "u32"
+allow = ["func_800CB890", "func_800B42A0", "func_800B39D0", "func_800CB8F0", "func_800CB910", "func_800CB948", "func_800CB968", "func_800CB8BC", "func_800EFC7C"]
+inputs = [
+  { name = "group", type = "i32", range = [0.0, 3.0], special = [0, 1, 2, 3] },
+]
+
+[[function]]
+original = "func_800CC61C"
+rust = "ZoneBounds::territory_blocker_count"
+returns = "u8"
+allow = ["func_800CB890", "func_800B42A0", "func_800B39D0", "func_800CB8F0", "func_800CB910", "func_800CB948", "func_800CB968", "func_800CB8BC", "func_800EFC7C"]
+inputs = [
+  { name = "group", type = "i32", range = [0.0, 3.0], special = [0, 1, 2, 3] },
+]
+
+[[function]]
+original = "func_800CC63C"
+rust = "ZoneBounds::territory_volume"
+returns = "ptr"
+allow = ["func_800CB890", "func_800B42A0", "func_800B39D0", "func_800CB8F0", "func_800CB910", "func_800CB948", "func_800CB968", "func_800CB8BC", "func_800EFC7C"]
+inputs = [
+  { name = "group", type = "i32", range = [0.0, 2.0], special = [0, 1, 2] },
+  { name = "volume", type = "i32", range = [0.0, 3.0], special = [0, 1, 2, 3] },
+]
+notes = "The original hands out the volume's address; the port a copy ([A]): the adapter checks the copy against the pool's bytes at that address."
+
+[[function]]
+original = "func_800CC684"
+rust = "ZoneBounds::territory_blocker"
+returns = "ptr"
+allow = ["func_800CB890", "func_800B42A0", "func_800B39D0", "func_800CB8F0", "func_800CB910", "func_800CB948", "func_800CB968", "func_800CB8BC", "func_800EFC7C", "func_800CB948"]
+inputs = [
+  { name = "group", type = "i32", range = [0.0, 2.0], special = [0, 1, 2] },
+  { name = "blocker", type = "i32", range = [0.0, 2.0], special = [0, 1, 2] },
+]
+notes = "As func_800CC63C, for the blockers."
+
+[[function]]
+original = "func_800CC6CC"
+rust = "ZoneBounds::territory_volume_has_walls"
+returns = "i32"
+allow = ["func_800CB890", "func_800B42A0", "func_800B39D0", "func_800CB8F0", "func_800CB910", "func_800CB948", "func_800CB968", "func_800CB8BC", "func_800EFC7C", "func_800CC63C"]
+inputs = [
+  { name = "group", type = "i32", range = [0.0, 2.0], special = [0, 1, 2] },
+  { name = "volume", type = "i32", range = [0.0, 3.0], special = [0, 1, 2, 3] },
+]
+notes = "[D] K&R without parameters: the group and the volume pass through to func_800CC63C; bit 16 of the flags."

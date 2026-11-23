@@ -23722,26 +23722,6 @@ confidence = "medium"
 summary = "T1 fixed, 4b T14. The three lists of `D_8012AE80`."
 
 [[type]]
-name = "ZoneVolume"
-module = "bt_game::world::spatial"
-kind = "struct"
-size = "unknown"
-origin = []
-source = "decomp"
-confidence = "medium"
-summary = "T2 fixed, 4b T15; the views: R-bit. A cylinder (0x18 bytes)."
-
-[[type]]
-name = "ZoneGroup"
-module = "bt_game::world::spatial"
-kind = "struct"
-size = "unknown"
-origin = []
-source = "decomp"
-confidence = "medium"
-summary = "T3 fixed, 4b T16; the views: R-bit. A group (0x1C bytes)."
-
-[[type]]
 name = "ZoneCursor"
 module = "bt_game::world::spatial"
 kind = "struct"
@@ -23833,17 +23813,6 @@ origin = []
 source = "decomp"
 confidence = "medium"
 summary = "T3 fixed. The table: rows by map, then the row every other map gets (its map is 0). Loaded at start-up by `bt_game`; a field of `Spatial` in the port."
-
-[[type]]
-name = "ZoneBounds"
-module = "bt_game::world::spatial::zones"
-kind = "struct"
-size = "unknown"
-origin = []
-globals = ["D_8012AE80", "D_8012AF60"]
-source = "decomp"
-confidence = "medium"
-summary = "T6 fixed, 4b. The zone bounds of a map (`D_8012AE80`, `D_8012AF60`)."
 
 [[type]]
 name = "Warps"
@@ -24575,3 +24544,193 @@ origin = []
 source = "decomp"
 confidence = "medium"
 summary = "One setter call of `bt_render::particles::emitter::Emitter`, the argument of `ParticleWorld::configure_emitter` (D-4b-5, step rest_effects): fade (`func_800BA594`), origin (`func_800BA75C`), velocity box (`func_800BA930`), velocity cone (`func_800BA994`), colour (`func_800BAB80`), flags (`func_800BA5A8`), lifetime range (`func_800BA8F8`), start and end size ranges (`func_800BA7C4`, `func_800BA7FC`), frame rate range (`func_800BA5BC`) and initial frame range (`func_800BA5B0`)."
+
+# rest_spatial_zones_b: the zone bounds' records of core2/1EA5180.c (g1/spatial_zones.md).
+# Complete copies of the K0-D entries ZoneVolume, ZoneGroup and ZoneBounds with the
+# origin, the views and the fields the ported queries use (they replace the older entries).
+
+[[type]]
+name = "ZoneVolume"
+module = "bt_game::world::spatial"
+kind = "struct"
+size = 0x18
+origin = ["src/core2/1EA5180.c:VolumeCB"]
+aliases = ["src/core2/1EA5180.c:EntryCBC3C"]
+aliases_note = "EntryCBC3C is the same 0x18 bytes without the flag word's bit-field (position, half height, radius); VolumeCB adds the three kind bits."
+source = "decomp"
+confidence = "medium"
+summary = "T2 fixed, 4b T15; the views: R-bit. A cylinder of a zone group (0x18 bytes, held in the volume pool): an upright cylinder with a centre, a half height and a squared radius, and a flag word whose bits mean different things in the three lists (territories: walls; regions: kind as a mask; sound areas: kind as a number, reverb). Bit 20 marks a blocker (the leaf's reading, Q-4dL7-59)."
+fields_note = "The flag word's bits 31..21 are the prop's value and bit 20 the blocker (the leaf zone_bounds, L7); the queries of core2/1EA5180.c read bits 19..17 and bit 16."
+
+[[type.field]]
+offset = 0x00
+name = "centre"
+c_name = "pos"
+c_type = "f32[3]"
+rust_type = "Vec3"
+meaning = "the cylinder's centre; the height tests compare the centre's height less and plus the half height"
+confidence = "high"
+evidence = "func_800CBC3C, func_800CC338, func_800CC4D4"
+
+[[type.field]]
+offset = 0x0C
+name = "whole_radius"
+c_name = "unk_C"
+c_type = "s16"
+rust_type = "i16"
+meaning = "the radius in whole units; only the random point of a territory group reads it (a margin of 5 less)"
+confidence = "medium"
+evidence = "func_800CD08C"
+
+[[type.field]]
+offset = 0x0E
+name = "half_height"
+c_name = "half_height"
+c_type = "s16"
+rust_type = "i16"
+meaning = "half the cylinder's height"
+confidence = "high"
+evidence = "func_800CBC3C, func_800CC4D4"
+
+[[type.field]]
+offset = 0x10
+name = "radius"
+c_name = "radius"
+c_type = "f32"
+rust_type = "f32"
+meaning = "the squared radius: compared with the squared horizontal distance (func_800EFC7C), strictly"
+confidence = "high"
+evidence = "every query of core2/1EA5180.c"
+
+[[type.field]]
+offset = 0x14
+bit_offset = 21
+bit_width = 11
+name = "value"
+meaning = "the prop's value (the leaf zone_bounds, L7); no query of this TU reads it"
+confidence = "low"
+evidence = "plans/4d/l7/zone_bounds.md, Q-4dL7-59"
+
+[[type.field]]
+offset = 0x14
+bit_offset = 20
+bit_width = 1
+name = "blocker"
+meaning = "the volume is a blocker of its group (the leaf's reading); the queries tell blockers by their place in the group's run"
+confidence = "low"
+evidence = "plans/4d/l7/zone_bounds.md, Q-4dL7-59"
+
+[[type.field]]
+offset = 0x14
+bit_offset = 17
+bit_width = 3
+name = "kind"
+c_name = "type_bits"
+c_type = "u32 : 3"
+rust_type = "u32"
+meaning = "the kind: a mask of the asked kinds for the regions (bit 0 of the asker's mask asks the centre's height, bit 1 of the kind has no height test), a number 0 to 3 for the sound areas (0 the radius alone, 1 both height ends, 2 the low end, 3 the high end; 4 to 7 never hold)"
+confidence = "high"
+evidence = "func_800CBDD4, func_800CC078, func_800CC6F4, func_800CCAB0; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x14
+bit_offset = 16
+bit_width = 1
+name = "has_walls"
+meaning = "territories: the wall probe is asked for (func_800CC6CC); sound areas: the reverb flag (func_800CBC00)"
+confidence = "high"
+evidence = "func_800CC6CC, func_800CBC00; compared against the original in the runner"
+
+[[type]]
+name = "ZoneGroup"
+module = "bt_game::world::spatial"
+kind = "struct"
+size = 0x1C
+origin = ["src/core2/1EA5180.c:GroupCB"]
+aliases = []
+source = "decomp"
+confidence = "medium"
+summary = "T3 fixed, 4b T16; the views: R-bit. A group of volumes (0x1C bytes) of one of the three lists of the zone bounds: a packed word with the volume count, a switch and the blocker count, a centre and a squared radius for the group's circle, a set (a region's) or a reverb kind (a sound area's), and the handle of the group's run in the volume pool (the volumes, then the blockers)."
+fields_note = "GroupCB declares the first word as two pad bytes, a flag byte (bit 0 is the switch) and a byte (the blocker count); the volume count is the word shifted right by 9."
+
+[[type.field]]
+offset = 0x00
+bit_offset = 9
+bit_width = 23
+name = "volume_count"
+meaning = "the number of volumes at the start of the group's run"
+confidence = "high"
+evidence = "func_800CB910, func_800CC5F4, func_800CD08C; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x00
+bit_offset = 8
+bit_width = 1
+name = "enabled"
+c_name = "flags"
+meaning = "the group's switch: a region group that is off is passed over (func_800CBB80 sets or clears it)"
+confidence = "high"
+evidence = "func_800CBB80, func_800CBDD4, func_800CCAB0"
+
+[[type.field]]
+offset = 0x00
+bit_offset = 0
+bit_width = 8
+name = "blocker_count"
+c_name = "unk_3"
+meaning = "the number of blockers after the volumes; a group with none is not asked for blockers"
+confidence = "high"
+evidence = "func_800CC4D4, func_800CC61C"
+
+[[type.field]]
+offset = 0x04
+name = "centre"
+c_name = "pos"
+c_type = "f32[3]"
+rust_type = "Vec3"
+meaning = "the group's circle's centre (regions and sound areas test the circle first)"
+confidence = "high"
+evidence = "func_800CBDD4, func_800CC078"
+
+[[type.field]]
+offset = 0x10
+name = "radius"
+c_name = "radius"
+c_type = "f32"
+rust_type = "f32"
+meaning = "the squared radius of the group's circle"
+confidence = "high"
+evidence = "func_800CBDD4, func_800CC078"
+
+[[type.field]]
+offset = 0x14
+name = "set"
+c_name = "set_idx"
+c_type = "s32"
+rust_type = "i32"
+meaning = "a region's set (an index into the sets' table, below 200); a sound area's reverb kind"
+confidence = "high"
+evidence = "func_800CBBC0, func_800CBBE0, func_800CBDD4"
+
+[[type.field]]
+offset = 0x18
+name = "volumes"
+c_name = "pad_18"
+c_type = "s32"
+rust_type = "RunHandle"
+meaning = "the group's run in the volume pool: start and length"
+confidence = "high"
+evidence = "func_800CB890, func_800B42A0; compared against the original in the runner"
+
+[[type]]
+name = "ZoneBounds"
+module = "bt_game::world::spatial::zones"
+kind = "struct"
+size = "unknown"
+origin = []
+globals = ["D_8012AE80", "D_8012AF60"]
+aliases = ["src/core2/1EA5180.c:StateCB"]
+aliases_note = "StateCB is the three (count, group array) pairs and the sets' table; the volume pool pointer D_8012AF60 is a global beside it."
+source = "decomp"
+confidence = "medium"
+summary = "T6 fixed, 4b. The zone bounds of a map (`D_8012AE80`, `D_8012AF60`): three lists of groups (territories, regions, sound areas), the sets' table of the regions and the volume pool."

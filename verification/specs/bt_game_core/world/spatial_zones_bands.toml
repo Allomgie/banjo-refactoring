@@ -1,0 +1,502 @@
+# Harness specification for bt_game_core::world::spatial::zones, the plan's
+# rest `rest_spatial_zones_b` (g1/spatial_zones.md; docs/VERIFICATION.md §4):
+# the thresholds of every volume test: fixed volumes at (20, 20, 20), the point (s, s, s) with s at the volume's height ends and a float step either side, and at a horizontal distance whose square is the stored radius (50) and a step either side.
+# Generated layouts: a pool of 15 volume elements (elements 1 to 15 of the
+# pool object, 0x18 bytes each) and group arrays whose packed words, runs and
+# counts are consistent (the groups' runs are fixed per spec file, the
+# volumes' numbers drawn from the ranges given at each element).
+
+module = "bt_game_core::world::spatial::zones"
+tu = "core2/1EA5180.c"
+verification = "snapshot"
+callees = "function"
+cases = 300
+
+
+[[layout]]
+name = "Territories"
+size = 0x8C
+fields = [
+  { offset = 0x00, type = "u8", name = "g0_b0", range = [0.0, 0.0] },
+  { offset = 0x01, type = "u8", name = "g0_b1", range = [0.0, 0.0] },
+  { offset = 0x02, type = "u8", name = "g0_flags", range = [3.0, 3.0] },
+  { offset = 0x03, type = "u8", name = "g0_blockers", range = [0.0, 0.0] },
+  { offset = 0x04, type = "f32", name = "g0_x", range = [20.0, 20.0] },
+  { offset = 0x08, type = "f32", name = "g0_y", range = [20.0, 20.0] },
+  { offset = 0x0C, type = "f32", name = "g0_z", range = [20.0, 20.0] },
+  { offset = 0x10, type = "f32", name = "g0_radius", range = [10000.0, 10000.0] },
+  { offset = 0x14, type = "i32", name = "g0_set", range = [0.0, 0.0] },
+  { offset = 0x18, type = "i16", name = "g0_start", range = [1.0, 1.0] },
+  { offset = 0x1A, type = "i16", name = "g0_count", range = [1.0, 1.0] },
+  { offset = 0x1C, type = "u8", name = "g1_b0", range = [0.0, 0.0] },
+  { offset = 0x1D, type = "u8", name = "g1_b1", range = [0.0, 0.0] },
+  { offset = 0x1E, type = "u8", name = "g1_flags", range = [3.0, 3.0] },
+  { offset = 0x1F, type = "u8", name = "g1_blockers", range = [0.0, 0.0] },
+  { offset = 0x20, type = "f32", name = "g1_x", range = [20.0, 20.0] },
+  { offset = 0x24, type = "f32", name = "g1_y", range = [20.0, 20.0] },
+  { offset = 0x28, type = "f32", name = "g1_z", range = [20.0, 20.0] },
+  { offset = 0x2C, type = "f32", name = "g1_radius", range = [10000.0, 10000.0] },
+  { offset = 0x30, type = "i32", name = "g1_set", range = [0.0, 0.0] },
+  { offset = 0x34, type = "i16", name = "g1_start", range = [2.0, 2.0] },
+  { offset = 0x36, type = "i16", name = "g1_count", range = [1.0, 1.0] },
+  { offset = 0x38, type = "u8", name = "g2_b0", range = [0.0, 0.0] },
+  { offset = 0x39, type = "u8", name = "g2_b1", range = [0.0, 0.0] },
+  { offset = 0x3A, type = "u8", name = "g2_flags", range = [3.0, 3.0] },
+  { offset = 0x3B, type = "u8", name = "g2_blockers", range = [2.0, 2.0] },
+  { offset = 0x3C, type = "f32", name = "g2_x", range = [20.0, 20.0] },
+  { offset = 0x40, type = "f32", name = "g2_y", range = [20.0, 20.0] },
+  { offset = 0x44, type = "f32", name = "g2_z", range = [20.0, 20.0] },
+  { offset = 0x48, type = "f32", name = "g2_radius", range = [10000.0, 10000.0] },
+  { offset = 0x4C, type = "i32", name = "g2_set", range = [0.0, 0.0] },
+  { offset = 0x50, type = "i16", name = "g2_start", range = [3.0, 3.0] },
+  { offset = 0x52, type = "i16", name = "g2_count", range = [3.0, 3.0] },
+  { offset = 0x54, type = "u8", name = "g3_b0", range = [0.0, 0.0] },
+  { offset = 0x55, type = "u8", name = "g3_b1", range = [0.0, 0.0] },
+  { offset = 0x56, type = "u8", name = "g3_flags", range = [5.0, 5.0] },
+  { offset = 0x57, type = "u8", name = "g3_blockers", range = [0.0, 0.0] },
+  { offset = 0x58, type = "f32", name = "g3_x", range = [20.0, 20.0] },
+  { offset = 0x5C, type = "f32", name = "g3_y", range = [20.0, 20.0] },
+  { offset = 0x60, type = "f32", name = "g3_z", range = [20.0, 20.0] },
+  { offset = 0x64, type = "f32", name = "g3_radius", range = [10000.0, 10000.0] },
+  { offset = 0x68, type = "i32", name = "g3_set", range = [0.0, 0.0] },
+  { offset = 0x6C, type = "i16", name = "g3_start", range = [6.0, 6.0] },
+  { offset = 0x6E, type = "i16", name = "g3_count", range = [2.0, 2.0] },
+  { offset = 0x70, type = "u8", name = "g4_b0", range = [0.0, 0.0] },
+  { offset = 0x71, type = "u8", name = "g4_b1", range = [0.0, 0.0] },
+  { offset = 0x72, type = "u8", name = "g4_flags", range = [3.0, 3.0] },
+  { offset = 0x73, type = "u8", name = "g4_blockers", range = [0.0, 0.0] },
+  { offset = 0x74, type = "f32", name = "g4_x", range = [20.0, 20.0] },
+  { offset = 0x78, type = "f32", name = "g4_y", range = [20.0, 20.0] },
+  { offset = 0x7C, type = "f32", name = "g4_z", range = [20.0, 20.0] },
+  { offset = 0x80, type = "f32", name = "g4_radius", range = [10000.0, 10000.0] },
+  { offset = 0x84, type = "i32", name = "g4_set", range = [0.0, 0.0] },
+  { offset = 0x88, type = "i16", name = "g4_start", range = [20.0, 20.0] },
+  { offset = 0x8A, type = "i16", name = "g4_count", range = [2.0, 2.0] },
+]
+
+[[layout]]
+name = "Regions"
+size = 0x8C
+fields = [
+  { offset = 0x00, type = "u8", name = "g0_b0", range = [0.0, 0.0] },
+  { offset = 0x01, type = "u8", name = "g0_b1", range = [0.0, 0.0] },
+  { offset = 0x02, type = "u8", name = "g0_flags", range = [3.0, 3.0] },
+  { offset = 0x03, type = "u8", name = "g0_blockers", range = [0.0, 0.0] },
+  { offset = 0x04, type = "f32", name = "g0_x", range = [20.0, 20.0] },
+  { offset = 0x08, type = "f32", name = "g0_y", range = [20.0, 20.0] },
+  { offset = 0x0C, type = "f32", name = "g0_z", range = [20.0, 20.0] },
+  { offset = 0x10, type = "f32", name = "g0_radius", range = [10000.0, 10000.0] },
+  { offset = 0x14, type = "i32", name = "g0_set", range = [0.0, 0.0] },
+  { offset = 0x18, type = "i16", name = "g0_start", range = [8.0, 8.0] },
+  { offset = 0x1A, type = "i16", name = "g0_count", range = [1.0, 1.0] },
+  { offset = 0x1C, type = "u8", name = "g1_b0", range = [0.0, 0.0] },
+  { offset = 0x1D, type = "u8", name = "g1_b1", range = [0.0, 0.0] },
+  { offset = 0x1E, type = "u8", name = "g1_flags", range = [3.0, 3.0] },
+  { offset = 0x1F, type = "u8", name = "g1_blockers", range = [0.0, 0.0] },
+  { offset = 0x20, type = "f32", name = "g1_x", range = [20.0, 20.0] },
+  { offset = 0x24, type = "f32", name = "g1_y", range = [20.0, 20.0] },
+  { offset = 0x28, type = "f32", name = "g1_z", range = [20.0, 20.0] },
+  { offset = 0x2C, type = "f32", name = "g1_radius", range = [10000.0, 10000.0] },
+  { offset = 0x30, type = "i32", name = "g1_set", range = [0.0, 0.0] },
+  { offset = 0x34, type = "i16", name = "g1_start", range = [9.0, 9.0] },
+  { offset = 0x36, type = "i16", name = "g1_count", range = [1.0, 1.0] },
+  { offset = 0x38, type = "u8", name = "g2_b0", range = [0.0, 0.0] },
+  { offset = 0x39, type = "u8", name = "g2_b1", range = [0.0, 0.0] },
+  { offset = 0x3A, type = "u8", name = "g2_flags", range = [3.0, 3.0] },
+  { offset = 0x3B, type = "u8", name = "g2_blockers", range = [0.0, 0.0] },
+  { offset = 0x3C, type = "f32", name = "g2_x", range = [20.0, 20.0] },
+  { offset = 0x40, type = "f32", name = "g2_y", range = [20.0, 20.0] },
+  { offset = 0x44, type = "f32", name = "g2_z", range = [20.0, 20.0] },
+  { offset = 0x48, type = "f32", name = "g2_radius", range = [10000.0, 10000.0] },
+  { offset = 0x4C, type = "i32", name = "g2_set", range = [0.0, 0.0] },
+  { offset = 0x50, type = "i16", name = "g2_start", range = [10.0, 10.0] },
+  { offset = 0x52, type = "i16", name = "g2_count", range = [1.0, 1.0] },
+  { offset = 0x54, type = "u8", name = "g3_b0", range = [0.0, 0.0] },
+  { offset = 0x55, type = "u8", name = "g3_b1", range = [0.0, 0.0] },
+  { offset = 0x56, type = "u8", name = "g3_flags", range = [3.0, 3.0] },
+  { offset = 0x57, type = "u8", name = "g3_blockers", range = [0.0, 0.0] },
+  { offset = 0x58, type = "f32", name = "g3_x", range = [20.0, 20.0] },
+  { offset = 0x5C, type = "f32", name = "g3_y", range = [20.0, 20.0] },
+  { offset = 0x60, type = "f32", name = "g3_z", range = [20.0, 20.0] },
+  { offset = 0x64, type = "f32", name = "g3_radius", range = [50.0, 50.0] },
+  { offset = 0x68, type = "i32", name = "g3_set", range = [0.0, 0.0] },
+  { offset = 0x6C, type = "i16", name = "g3_start", range = [11.0, 11.0] },
+  { offset = 0x6E, type = "i16", name = "g3_count", range = [1.0, 1.0] },
+  { offset = 0x70, type = "u8", name = "g4_b0", range = [0.0, 0.0] },
+  { offset = 0x71, type = "u8", name = "g4_b1", range = [0.0, 0.0] },
+  { offset = 0x72, type = "u8", name = "g4_flags", range = [3.0, 3.0] },
+  { offset = 0x73, type = "u8", name = "g4_blockers", range = [0.0, 0.0] },
+  { offset = 0x74, type = "f32", name = "g4_x", range = [20.0, 20.0] },
+  { offset = 0x78, type = "f32", name = "g4_y", range = [20.0, 20.0] },
+  { offset = 0x7C, type = "f32", name = "g4_z", range = [20.0, 20.0] },
+  { offset = 0x80, type = "f32", name = "g4_radius", range = [10000.0, 10000.0] },
+  { offset = 0x84, type = "i32", name = "g4_set", range = [0.0, 0.0] },
+  { offset = 0x88, type = "i16", name = "g4_start", range = [12.0, 12.0] },
+  { offset = 0x8A, type = "i16", name = "g4_count", range = [1.0, 1.0] },
+]
+
+[[layout]]
+name = "SoundAreas"
+size = 0xC4
+fields = [
+  { offset = 0x00, type = "u8", name = "g0_b0", range = [0.0, 0.0] },
+  { offset = 0x01, type = "u8", name = "g0_b1", range = [0.0, 0.0] },
+  { offset = 0x02, type = "u8", name = "g0_flags", range = [3.0, 3.0] },
+  { offset = 0x03, type = "u8", name = "g0_blockers", range = [0.0, 0.0] },
+  { offset = 0x04, type = "f32", name = "g0_x", range = [20.0, 20.0] },
+  { offset = 0x08, type = "f32", name = "g0_y", range = [20.0, 20.0] },
+  { offset = 0x0C, type = "f32", name = "g0_z", range = [20.0, 20.0] },
+  { offset = 0x10, type = "f32", name = "g0_radius", range = [10000.0, 10000.0] },
+  { offset = 0x14, type = "i32", name = "g0_set", range = [0.0, 0.0] },
+  { offset = 0x18, type = "i16", name = "g0_start", range = [13.0, 13.0] },
+  { offset = 0x1A, type = "i16", name = "g0_count", range = [1.0, 1.0] },
+  { offset = 0x1C, type = "u8", name = "g1_b0", range = [0.0, 0.0] },
+  { offset = 0x1D, type = "u8", name = "g1_b1", range = [0.0, 0.0] },
+  { offset = 0x1E, type = "u8", name = "g1_flags", range = [3.0, 3.0] },
+  { offset = 0x1F, type = "u8", name = "g1_blockers", range = [0.0, 0.0] },
+  { offset = 0x20, type = "f32", name = "g1_x", range = [20.0, 20.0] },
+  { offset = 0x24, type = "f32", name = "g1_y", range = [20.0, 20.0] },
+  { offset = 0x28, type = "f32", name = "g1_z", range = [20.0, 20.0] },
+  { offset = 0x2C, type = "f32", name = "g1_radius", range = [10000.0, 10000.0] },
+  { offset = 0x30, type = "i32", name = "g1_set", range = [0.0, 0.0] },
+  { offset = 0x34, type = "i16", name = "g1_start", range = [14.0, 14.0] },
+  { offset = 0x36, type = "i16", name = "g1_count", range = [1.0, 1.0] },
+  { offset = 0x38, type = "u8", name = "g2_b0", range = [0.0, 0.0] },
+  { offset = 0x39, type = "u8", name = "g2_b1", range = [0.0, 0.0] },
+  { offset = 0x3A, type = "u8", name = "g2_flags", range = [3.0, 3.0] },
+  { offset = 0x3B, type = "u8", name = "g2_blockers", range = [0.0, 0.0] },
+  { offset = 0x3C, type = "f32", name = "g2_x", range = [20.0, 20.0] },
+  { offset = 0x40, type = "f32", name = "g2_y", range = [20.0, 20.0] },
+  { offset = 0x44, type = "f32", name = "g2_z", range = [20.0, 20.0] },
+  { offset = 0x48, type = "f32", name = "g2_radius", range = [10000.0, 10000.0] },
+  { offset = 0x4C, type = "i32", name = "g2_set", range = [0.0, 0.0] },
+  { offset = 0x50, type = "i16", name = "g2_start", range = [15.0, 15.0] },
+  { offset = 0x52, type = "i16", name = "g2_count", range = [1.0, 1.0] },
+  { offset = 0x54, type = "u8", name = "g3_b0", range = [0.0, 0.0] },
+  { offset = 0x55, type = "u8", name = "g3_b1", range = [0.0, 0.0] },
+  { offset = 0x56, type = "u8", name = "g3_flags", range = [3.0, 3.0] },
+  { offset = 0x57, type = "u8", name = "g3_blockers", range = [0.0, 0.0] },
+  { offset = 0x58, type = "f32", name = "g3_x", range = [20.0, 20.0] },
+  { offset = 0x5C, type = "f32", name = "g3_y", range = [20.0, 20.0] },
+  { offset = 0x60, type = "f32", name = "g3_z", range = [20.0, 20.0] },
+  { offset = 0x64, type = "f32", name = "g3_radius", range = [10000.0, 10000.0] },
+  { offset = 0x68, type = "i32", name = "g3_set", range = [0.0, 0.0] },
+  { offset = 0x6C, type = "i16", name = "g3_start", range = [16.0, 16.0] },
+  { offset = 0x6E, type = "i16", name = "g3_count", range = [1.0, 1.0] },
+  { offset = 0x70, type = "u8", name = "g4_b0", range = [0.0, 0.0] },
+  { offset = 0x71, type = "u8", name = "g4_b1", range = [0.0, 0.0] },
+  { offset = 0x72, type = "u8", name = "g4_flags", range = [3.0, 3.0] },
+  { offset = 0x73, type = "u8", name = "g4_blockers", range = [0.0, 0.0] },
+  { offset = 0x74, type = "f32", name = "g4_x", range = [20.0, 20.0] },
+  { offset = 0x78, type = "f32", name = "g4_y", range = [20.0, 20.0] },
+  { offset = 0x7C, type = "f32", name = "g4_z", range = [20.0, 20.0] },
+  { offset = 0x80, type = "f32", name = "g4_radius", range = [50.0, 50.0] },
+  { offset = 0x84, type = "i32", name = "g4_set", range = [0.0, 0.0] },
+  { offset = 0x88, type = "i16", name = "g4_start", range = [17.0, 17.0] },
+  { offset = 0x8A, type = "i16", name = "g4_count", range = [1.0, 1.0] },
+  { offset = 0x8C, type = "u8", name = "g5_b0", range = [0.0, 0.0] },
+  { offset = 0x8D, type = "u8", name = "g5_b1", range = [0.0, 0.0] },
+  { offset = 0x8E, type = "u8", name = "g5_flags", range = [3.0, 3.0] },
+  { offset = 0x8F, type = "u8", name = "g5_blockers", range = [0.0, 0.0] },
+  { offset = 0x90, type = "f32", name = "g5_x", range = [20.0, 20.0] },
+  { offset = 0x94, type = "f32", name = "g5_y", range = [20.0, 20.0] },
+  { offset = 0x98, type = "f32", name = "g5_z", range = [20.0, 20.0] },
+  { offset = 0x9C, type = "f32", name = "g5_radius", range = [10000.0, 10000.0] },
+  { offset = 0xA0, type = "i32", name = "g5_set", range = [0.0, 0.0] },
+  { offset = 0xA4, type = "i16", name = "g5_start", range = [18.0, 18.0] },
+  { offset = 0xA6, type = "i16", name = "g5_count", range = [1.0, 1.0] },
+  { offset = 0xA8, type = "u8", name = "g6_b0", range = [0.0, 0.0] },
+  { offset = 0xA9, type = "u8", name = "g6_b1", range = [0.0, 0.0] },
+  { offset = 0xAA, type = "u8", name = "g6_flags", range = [3.0, 3.0] },
+  { offset = 0xAB, type = "u8", name = "g6_blockers", range = [0.0, 0.0] },
+  { offset = 0xAC, type = "f32", name = "g6_x", range = [20.0, 20.0] },
+  { offset = 0xB0, type = "f32", name = "g6_y", range = [20.0, 20.0] },
+  { offset = 0xB4, type = "f32", name = "g6_z", range = [20.0, 20.0] },
+  { offset = 0xB8, type = "f32", name = "g6_radius", range = [10000.0, 10000.0] },
+  { offset = 0xBC, type = "i32", name = "g6_set", range = [0.0, 0.0] },
+  { offset = 0xC0, type = "i16", name = "g6_start", range = [19.0, 19.0] },
+  { offset = 0xC2, type = "i16", name = "g6_count", range = [1.0, 1.0] },
+]
+
+[[layout]]
+name = "ZoneBounds"
+size = 0xE0
+fields = [
+  { offset = 0x00, type = "i32", name = "territories_count", range = [5.0, 5.0] },
+  { offset = 0x04, type = "ptr", name = "territories", points_to = "Territories" },
+  { offset = 0x08, type = "i32", name = "regions_count", range = [5.0, 5.0] },
+  { offset = 0x0C, type = "ptr", name = "regions", points_to = "Regions" },
+  { offset = 0x10, type = "i32", name = "sound_areas_count", range = [7.0, 7.0] },
+  { offset = 0x14, type = "ptr", name = "sound_areas", points_to = "SoundAreas" },
+  { offset = 0x18, type = "u8[200]", name = "set_enabled", range = [1.0, 1.0], special = [1] },
+]
+
+[[layout]]
+name = "VolumePool"
+size = 0x244
+fields = [
+  { offset = 0x00, type = "i16", name = "element_size", range = [24.0, 24.0] },
+  { offset = 0x02, type = "i16", name = "capacity", range = [24.0, 24.0] },
+  { offset = 0x04, type = "u32[3]", name = "head", range = "any" },
+  { offset = 0x1C, type = "f32", name = "v1_x", range = [20.0, 20.0] },
+  { offset = 0x20, type = "f32", name = "v1_y", range = [20.0, 20.0] },
+  { offset = 0x24, type = "f32", name = "v1_z", range = [20.0, 20.0] },
+  { offset = 0x28, type = "i16", name = "v1_whole_radius", range = [10.0, 10.0] },
+  { offset = 0x2A, type = "i16", name = "v1_half_height", range = [5.0, 5.0] },
+  { offset = 0x2C, type = "f32", name = "v1_radius", range = [10000.0, 10000.0] },
+  { offset = 0x30, type = "u32", name = "v1_flags", range = [0.0, 0.0] },
+  { offset = 0x34, type = "f32", name = "v2_x", range = [20.0, 20.0] },
+  { offset = 0x38, type = "f32", name = "v2_y", range = [20.0, 20.0] },
+  { offset = 0x3C, type = "f32", name = "v2_z", range = [20.0, 20.0] },
+  { offset = 0x40, type = "i16", name = "v2_whole_radius", range = [10.0, 10.0] },
+  { offset = 0x42, type = "i16", name = "v2_half_height", range = [100.0, 100.0] },
+  { offset = 0x44, type = "f32", name = "v2_radius", range = [50.0, 50.0] },
+  { offset = 0x48, type = "u32", name = "v2_flags", range = [0.0, 0.0] },
+  { offset = 0x4C, type = "f32", name = "v3_x", range = [1000.0, 1000.0] },
+  { offset = 0x50, type = "f32", name = "v3_y", range = [1000.0, 1000.0] },
+  { offset = 0x54, type = "f32", name = "v3_z", range = [1000.0, 1000.0] },
+  { offset = 0x58, type = "i16", name = "v3_whole_radius", range = [10.0, 10.0] },
+  { offset = 0x5A, type = "i16", name = "v3_half_height", range = [1.0, 1.0] },
+  { offset = 0x5C, type = "f32", name = "v3_radius", range = [1.0, 1.0] },
+  { offset = 0x60, type = "u32", name = "v3_flags", range = [0.0, 0.0] },
+  { offset = 0x64, type = "f32", name = "v4_x", range = [20.0, 20.0] },
+  { offset = 0x68, type = "f32", name = "v4_y", range = [20.0, 20.0] },
+  { offset = 0x6C, type = "f32", name = "v4_z", range = [20.0, 20.0] },
+  { offset = 0x70, type = "i16", name = "v4_whole_radius", range = [10.0, 10.0] },
+  { offset = 0x72, type = "i16", name = "v4_half_height", range = [5.0, 5.0] },
+  { offset = 0x74, type = "f32", name = "v4_radius", range = [10000.0, 10000.0] },
+  { offset = 0x78, type = "u32", name = "v4_flags", range = [0.0, 0.0] },
+  { offset = 0x7C, type = "f32", name = "v5_x", range = [20.0, 20.0] },
+  { offset = 0x80, type = "f32", name = "v5_y", range = [20.0, 20.0] },
+  { offset = 0x84, type = "f32", name = "v5_z", range = [20.0, 20.0] },
+  { offset = 0x88, type = "i16", name = "v5_whole_radius", range = [10.0, 10.0] },
+  { offset = 0x8A, type = "i16", name = "v5_half_height", range = [100.0, 100.0] },
+  { offset = 0x8C, type = "f32", name = "v5_radius", range = [50.0, 50.0] },
+  { offset = 0x90, type = "u32", name = "v5_flags", range = [0.0, 0.0] },
+  { offset = 0x94, type = "f32", name = "v6_x", range = [20.0, 20.0] },
+  { offset = 0x98, type = "f32", name = "v6_y", range = [20.0, 20.0] },
+  { offset = 0x9C, type = "f32", name = "v6_z", range = [20.0, 20.0] },
+  { offset = 0xA0, type = "i16", name = "v6_whole_radius", range = [10.0, 10.0] },
+  { offset = 0xA2, type = "i16", name = "v6_half_height", range = [5.0, 5.0] },
+  { offset = 0xA4, type = "f32", name = "v6_radius", range = [10000.0, 10000.0] },
+  { offset = 0xA8, type = "u32", name = "v6_flags", range = [0.0, 0.0] },
+  { offset = 0xAC, type = "f32", name = "v7_x", range = [20.0, 20.0] },
+  { offset = 0xB0, type = "f32", name = "v7_y", range = [20.0, 20.0] },
+  { offset = 0xB4, type = "f32", name = "v7_z", range = [20.0, 20.0] },
+  { offset = 0xB8, type = "i16", name = "v7_whole_radius", range = [10.0, 10.0] },
+  { offset = 0xBA, type = "i16", name = "v7_half_height", range = [100.0, 100.0] },
+  { offset = 0xBC, type = "f32", name = "v7_radius", range = [50.0, 50.0] },
+  { offset = 0xC0, type = "u32", name = "v7_flags", range = [0.0, 0.0] },
+  { offset = 0xC4, type = "f32", name = "v8_x", range = [20.0, 20.0] },
+  { offset = 0xC8, type = "f32", name = "v8_y", range = [20.0, 20.0] },
+  { offset = 0xCC, type = "f32", name = "v8_z", range = [20.0, 20.0] },
+  { offset = 0xD0, type = "i16", name = "v8_whole_radius", range = [10.0, 10.0] },
+  { offset = 0xD2, type = "i16", name = "v8_half_height", range = [5.0, 5.0] },
+  { offset = 0xD4, type = "f32", name = "v8_radius", range = [10000.0, 10000.0] },
+  { offset = 0xD8, type = "u32", name = "v8_flags", range = [131072.0, 131072.0] },
+  { offset = 0xDC, type = "f32", name = "v9_x", range = [20.0, 20.0] },
+  { offset = 0xE0, type = "f32", name = "v9_y", range = [20.0, 20.0] },
+  { offset = 0xE4, type = "f32", name = "v9_z", range = [20.0, 20.0] },
+  { offset = 0xE8, type = "i16", name = "v9_whole_radius", range = [10.0, 10.0] },
+  { offset = 0xEA, type = "i16", name = "v9_half_height", range = [5.0, 5.0] },
+  { offset = 0xEC, type = "f32", name = "v9_radius", range = [10000.0, 10000.0] },
+  { offset = 0xF0, type = "u32", name = "v9_flags", range = [262144.0, 262144.0] },
+  { offset = 0xF4, type = "f32", name = "v10_x", range = [20.0, 20.0] },
+  { offset = 0xF8, type = "f32", name = "v10_y", range = [20.0, 20.0] },
+  { offset = 0xFC, type = "f32", name = "v10_z", range = [20.0, 20.0] },
+  { offset = 0x100, type = "i16", name = "v10_whole_radius", range = [10.0, 10.0] },
+  { offset = 0x102, type = "i16", name = "v10_half_height", range = [100.0, 100.0] },
+  { offset = 0x104, type = "f32", name = "v10_radius", range = [50.0, 50.0] },
+  { offset = 0x108, type = "u32", name = "v10_flags", range = [131072.0, 131072.0] },
+  { offset = 0x10C, type = "f32", name = "v11_x", range = [20.0, 20.0] },
+  { offset = 0x110, type = "f32", name = "v11_y", range = [20.0, 20.0] },
+  { offset = 0x114, type = "f32", name = "v11_z", range = [20.0, 20.0] },
+  { offset = 0x118, type = "i16", name = "v11_whole_radius", range = [10.0, 10.0] },
+  { offset = 0x11A, type = "i16", name = "v11_half_height", range = [100.0, 100.0] },
+  { offset = 0x11C, type = "f32", name = "v11_radius", range = [10000.0, 10000.0] },
+  { offset = 0x120, type = "u32", name = "v11_flags", range = [131072.0, 131072.0] },
+  { offset = 0x124, type = "f32", name = "v12_x", range = [20.0, 20.0] },
+  { offset = 0x128, type = "f32", name = "v12_y", range = [20.0, 20.0] },
+  { offset = 0x12C, type = "f32", name = "v12_z", range = [20.0, 20.0] },
+  { offset = 0x130, type = "i16", name = "v12_whole_radius", range = [10.0, 10.0] },
+  { offset = 0x132, type = "i16", name = "v12_half_height", range = [5.0, 5.0] },
+  { offset = 0x134, type = "f32", name = "v12_radius", range = [10000.0, 10000.0] },
+  { offset = 0x138, type = "u32", name = "v12_flags", range = [524288.0, 524288.0] },
+  { offset = 0x13C, type = "f32", name = "v13_x", range = [20.0, 20.0] },
+  { offset = 0x140, type = "f32", name = "v13_y", range = [20.0, 20.0] },
+  { offset = 0x144, type = "f32", name = "v13_z", range = [20.0, 20.0] },
+  { offset = 0x148, type = "i16", name = "v13_whole_radius", range = [10.0, 10.0] },
+  { offset = 0x14A, type = "i16", name = "v13_half_height", range = [5.0, 5.0] },
+  { offset = 0x14C, type = "f32", name = "v13_radius", range = [50.0, 50.0] },
+  { offset = 0x150, type = "u32", name = "v13_flags", range = [0.0, 0.0] },
+  { offset = 0x154, type = "f32", name = "v14_x", range = [20.0, 20.0] },
+  { offset = 0x158, type = "f32", name = "v14_y", range = [20.0, 20.0] },
+  { offset = 0x15C, type = "f32", name = "v14_z", range = [20.0, 20.0] },
+  { offset = 0x160, type = "i16", name = "v14_whole_radius", range = [10.0, 10.0] },
+  { offset = 0x162, type = "i16", name = "v14_half_height", range = [5.0, 5.0] },
+  { offset = 0x164, type = "f32", name = "v14_radius", range = [10000.0, 10000.0] },
+  { offset = 0x168, type = "u32", name = "v14_flags", range = [131072.0, 131072.0] },
+  { offset = 0x16C, type = "f32", name = "v15_x", range = [20.0, 20.0] },
+  { offset = 0x170, type = "f32", name = "v15_y", range = [20.0, 20.0] },
+  { offset = 0x174, type = "f32", name = "v15_z", range = [20.0, 20.0] },
+  { offset = 0x178, type = "i16", name = "v15_whole_radius", range = [10.0, 10.0] },
+  { offset = 0x17A, type = "i16", name = "v15_half_height", range = [5.0, 5.0] },
+  { offset = 0x17C, type = "f32", name = "v15_radius", range = [10000.0, 10000.0] },
+  { offset = 0x180, type = "u32", name = "v15_flags", range = [262144.0, 262144.0] },
+  { offset = 0x184, type = "f32", name = "v16_x", range = [20.0, 20.0] },
+  { offset = 0x188, type = "f32", name = "v16_y", range = [20.0, 20.0] },
+  { offset = 0x18C, type = "f32", name = "v16_z", range = [20.0, 20.0] },
+  { offset = 0x190, type = "i16", name = "v16_whole_radius", range = [10.0, 10.0] },
+  { offset = 0x192, type = "i16", name = "v16_half_height", range = [5.0, 5.0] },
+  { offset = 0x194, type = "f32", name = "v16_radius", range = [10000.0, 10000.0] },
+  { offset = 0x198, type = "u32", name = "v16_flags", range = [393216.0, 393216.0] },
+  { offset = 0x19C, type = "f32", name = "v17_x", range = [20.0, 20.0] },
+  { offset = 0x1A0, type = "f32", name = "v17_y", range = [20.0, 20.0] },
+  { offset = 0x1A4, type = "f32", name = "v17_z", range = [20.0, 20.0] },
+  { offset = 0x1A8, type = "i16", name = "v17_whole_radius", range = [10.0, 10.0] },
+  { offset = 0x1AA, type = "i16", name = "v17_half_height", range = [100.0, 100.0] },
+  { offset = 0x1AC, type = "f32", name = "v17_radius", range = [10000.0, 10000.0] },
+  { offset = 0x1B0, type = "u32", name = "v17_flags", range = [131072.0, 131072.0] },
+  { offset = 0x1B4, type = "f32", name = "v18_x", range = [20.0, 20.0] },
+  { offset = 0x1B8, type = "f32", name = "v18_y", range = [20.0, 20.0] },
+  { offset = 0x1BC, type = "f32", name = "v18_z", range = [20.0, 20.0] },
+  { offset = 0x1C0, type = "i16", name = "v18_whole_radius", range = [10.0, 10.0] },
+  { offset = 0x1C2, type = "i16", name = "v18_half_height", range = [100.0, 100.0] },
+  { offset = 0x1C4, type = "f32", name = "v18_radius", range = [50.0, 50.0] },
+  { offset = 0x1C8, type = "u32", name = "v18_flags", range = [131072.0, 131072.0] },
+  { offset = 0x1CC, type = "f32", name = "v19_x", range = [20.0, 20.0] },
+  { offset = 0x1D0, type = "f32", name = "v19_y", range = [20.0, 20.0] },
+  { offset = 0x1D4, type = "f32", name = "v19_z", range = [20.0, 20.0] },
+  { offset = 0x1D8, type = "i16", name = "v19_whole_radius", range = [10.0, 10.0] },
+  { offset = 0x1DA, type = "i16", name = "v19_half_height", range = [100.0, 100.0] },
+  { offset = 0x1DC, type = "f32", name = "v19_radius", range = [10000.0, 10000.0] },
+  { offset = 0x1E0, type = "u32", name = "v19_flags", range = [524288.0, 524288.0] },
+  { offset = 0x1E4, type = "f32", name = "v20_x", range = [1000.0, 1000.0] },
+  { offset = 0x1E8, type = "f32", name = "v20_y", range = [1000.0, 1000.0] },
+  { offset = 0x1EC, type = "f32", name = "v20_z", range = [1000.0, 1000.0] },
+  { offset = 0x1F0, type = "i16", name = "v20_whole_radius", range = [10.0, 10.0] },
+  { offset = 0x1F2, type = "i16", name = "v20_half_height", range = [1.0, 1.0] },
+  { offset = 0x1F4, type = "f32", name = "v20_radius", range = [1.0, 1.0] },
+  { offset = 0x1F8, type = "u32", name = "v20_flags", range = [0.0, 0.0] },
+  { offset = 0x1FC, type = "f32", name = "v21_x", range = [20.0, 20.0] },
+  { offset = 0x200, type = "f32", name = "v21_y", range = [20.0, 20.0] },
+  { offset = 0x204, type = "f32", name = "v21_z", range = [20.0, 20.0] },
+  { offset = 0x208, type = "i16", name = "v21_whole_radius", range = [10.0, 10.0] },
+  { offset = 0x20A, type = "i16", name = "v21_half_height", range = [5.0, 5.0] },
+  { offset = 0x20C, type = "f32", name = "v21_radius", range = [10000.0, 10000.0] },
+  { offset = 0x210, type = "u32", name = "v21_flags", range = [0.0, 0.0] },
+  { offset = 0x214, type = "f32", name = "v22_x", range = [1000.0, 1000.0] },
+  { offset = 0x218, type = "f32", name = "v22_y", range = [1000.0, 1000.0] },
+  { offset = 0x21C, type = "f32", name = "v22_z", range = [1000.0, 1000.0] },
+  { offset = 0x220, type = "i16", name = "v22_whole_radius", range = [10.0, 10.0] },
+  { offset = 0x222, type = "i16", name = "v22_half_height", range = [1.0, 1.0] },
+  { offset = 0x224, type = "f32", name = "v22_radius", range = [1.0, 1.0] },
+  { offset = 0x228, type = "u32", name = "v22_flags", range = [0.0, 0.0] },
+  { offset = 0x22C, type = "f32", name = "v23_x", range = [1000.0, 1000.0] },
+  { offset = 0x230, type = "f32", name = "v23_y", range = [1000.0, 1000.0] },
+  { offset = 0x234, type = "f32", name = "v23_z", range = [1000.0, 1000.0] },
+  { offset = 0x238, type = "i16", name = "v23_whole_radius", range = [10.0, 10.0] },
+  { offset = 0x23A, type = "i16", name = "v23_half_height", range = [1.0, 1.0] },
+  { offset = 0x23C, type = "f32", name = "v23_radius", range = [1.0, 1.0] },
+  { offset = 0x240, type = "u32", name = "v23_flags", range = [0.0, 0.0] },
+]
+
+[[layout]]
+name = "VolumePoolRef"
+size = 0x4
+fields = [
+  { offset = 0x00, type = "ptr", name = "pool", points_to = "VolumePool" },
+]
+
+[[state]]
+name = "zones"
+global = "D_8012AE80"
+layout = "ZoneBounds"
+
+[[state]]
+name = "volumes"
+global = "D_8012AF60"
+layout = "VolumePoolRef"
+
+[[function]]
+original = "func_800CBC3C"
+rust = "ZoneBounds::territory_group_at"
+returns = "i32"
+allow = ["func_800CB890", "func_800B42A0", "func_800B39D0", "func_800CB8F0", "func_800CB910", "func_800CB948", "func_800CB968", "func_800CB8BC", "func_800EFC7C"]
+inputs = [
+  { name = "pos", type = "f32[3]", range = [10.0, 30.0], special = [14.999999, 15.0, 15.000001, 24.999998, 25.0, 25.000002, 20.0] },
+]
+
+[[function]]
+original = "func_800CBD84"
+rust = "ZoneBounds::open_territory_group_at"
+returns = "i32"
+allow = ["func_800CB890", "func_800B42A0", "func_800B39D0", "func_800CB8F0", "func_800CB910", "func_800CB948", "func_800CB968", "func_800CB8BC", "func_800EFC7C", "func_800CBC3C", "func_800CC4D4"]
+inputs = [
+  { name = "pos", type = "f32[3]", range = [10.0, 30.0], special = [14.999999, 15.0, 15.000001, 24.999998, 25.0, 25.000002, 20.0] },
+]
+
+[[function]]
+original = "func_800CC338"
+rust = "ZoneBounds::territory_volume_at"
+returns = "i32"
+allow = ["func_800CB890", "func_800B42A0", "func_800B39D0", "func_800CB8F0", "func_800CB910", "func_800CB948", "func_800CB968", "func_800CB8BC", "func_800EFC7C", "func_800CC4D4"]
+inputs = [
+  { name = "pos", type = "f32[3]", range = [10.0, 30.0], special = [14.999999, 15.0, 15.000001, 24.999998, 25.0, 25.000002, 20.0] },
+  { name = "group", type = "i32", range = [0.0, 4.0], special = [0, 1, 2, 3, 4] },
+  { name = "first_try", type = "i32", range = [0.0, 1.0], special = [0, 1] },
+]
+
+[[function]]
+original = "func_800CC4D4"
+rust = "ZoneBounds::blocker_at"
+returns = "i32"
+allow = ["func_800CB890", "func_800B42A0", "func_800B39D0", "func_800CB8F0", "func_800CB910", "func_800CB948", "func_800CB968", "func_800CB8BC", "func_800EFC7C"]
+inputs = [
+  { name = "pos", type = "f32[3]", range = [10.0, 30.0], special = [14.999999, 15.0, 15.000001, 24.999998, 25.0, 25.000002, 20.0] },
+  { name = "group", type = "i32", range = [0.0, 4.0], special = [0, 1, 2, 3, 4] },
+]
+
+[[function]]
+original = "func_800CBDD4"
+rust = "ZoneBounds::region_group_at"
+returns = "i32"
+allow = ["func_800CB890", "func_800B42A0", "func_800B39D0", "func_800CB8F0", "func_800CB910", "func_800CB948", "func_800CB968", "func_800CB8BC", "func_800EFC7C"]
+inputs = [
+  { name = "pos", type = "f32[3]", range = [10.0, 30.0], special = [14.999999, 15.0, 15.000001, 24.999998, 25.0, 25.000002, 20.0] },
+  { name = "height", type = "i32", range = [0.0, 300.0], special = [0, 10, 300] },
+  { name = "kinds", type = "i32", range = [0.0, 7.0], special = [1, 2, 3, 4, 6] },
+]
+
+[[function]]
+original = "func_800CCAB0"
+rust = "ZoneBounds::region_volume_at"
+returns = "i32"
+allow = ["func_800CB890", "func_800B42A0", "func_800B39D0", "func_800CB8F0", "func_800CB910", "func_800CB948", "func_800CB968", "func_800CB8BC", "func_800EFC7C"]
+inputs = [
+  { name = "pos", type = "f32[3]", range = [10.0, 30.0], special = [14.999999, 15.0, 15.000001, 24.999998, 25.0, 25.000002, 20.0] },
+  { name = "group", type = "i32", range = [0.0, 4.0], special = [0, 1, 2, 3, 4] },
+  { name = "first_try", type = "i32", range = [0.0, 1.0], special = [0, 1] },
+  { name = "height", type = "i32", range = [0.0, 300.0], special = [0, 10, 300] },
+  { name = "kinds", type = "i32", range = [0.0, 7.0], special = [1, 2, 3, 4, 6] },
+]
+
+[[function]]
+original = "func_800CC078"
+rust = "ZoneBounds::sound_area_group_at"
+returns = "i32"
+allow = ["func_800CB890", "func_800B42A0", "func_800B39D0", "func_800CB8F0", "func_800CB910", "func_800CB948", "func_800CB968", "func_800CB8BC", "func_800EFC7C"]
+inputs = [
+  { name = "pos", type = "f32[3]", range = [10.0, 30.0], special = [14.999999, 15.0, 15.000001, 24.999998, 25.0, 25.000002, 20.0] },
+]
+
+[[function]]
+original = "func_800CC6F4"
+rust = "ZoneBounds::sound_area_volume_at"
+returns = "i32"
+allow = ["func_800CB890", "func_800B42A0", "func_800B39D0", "func_800CB8F0", "func_800CB910", "func_800CB948", "func_800CB968", "func_800CB8BC", "func_800EFC7C"]
+inputs = [
+  { name = "pos", type = "f32[3]", range = [10.0, 30.0], special = [14.999999, 15.0, 15.000001, 24.999998, 25.0, 25.000002, 20.0] },
+  { name = "group", type = "i32", range = [0.0, 6.0], special = [0, 1, 2, 3, 4, 5, 6] },
+  { name = "first_try", type = "i32", range = [0.0, 1.0], special = [0, 1] },
+]
