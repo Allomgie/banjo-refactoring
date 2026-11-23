@@ -1141,6 +1141,14 @@ mod tests {
     }
 
     impl MusicWorld for World {
+        #[allow(unused_variables)]
+        fn fade_track(&mut self, track: i32, volume: i32, step: i32) {
+            unreachable!("MusicWorld::fade_track is not called by this test world")
+        }
+        #[allow(unused_variables)]
+        fn start_track_at(&mut self, track: i32, volume: i32) {
+            unreachable!("MusicWorld::start_track_at is not called by this test world")
+        }
         fn remove_duck(&mut self, request: u32) {
             self.log.push(format!("remove_duck {request}"));
         }
@@ -1415,6 +1423,35 @@ mod tests {
         }
         fn water_flags(&mut self, _: crate::actors::player::PlayerSlot) -> u32 {
             unreachable!("water_flags is not called by dialog")
+        }
+        fn park_member(&mut self, _: crate::actors::player::PlayerSlot) {
+            unreachable!("park_member is not called by dialog")
+        }
+        fn send_interrupt_with_word(
+            &mut self,
+            _: crate::actors::player::PlayerSlot,
+            _: u32,
+            _: i32,
+        ) -> i32 {
+            unreachable!("send_interrupt_with_word is not called by dialog")
+        }
+        fn follower_transformation(&mut self) -> i32 {
+            unreachable!("follower_transformation is not called by dialog")
+        }
+        fn controlled_member(&mut self) -> i32 {
+            unreachable!("controlled_member is not called by dialog")
+        }
+        fn set_main_player_control_lock(&mut self, _: i32) {
+            unreachable!("set_main_player_control_lock is not called by dialog")
+        }
+        fn unpark_member(&mut self, _: i32) {
+            unreachable!("unpark_member is not called by dialog")
+        }
+        fn parked_map(&mut self, _: i32) -> i16 {
+            unreachable!("parked_map is not called by dialog")
+        }
+        fn set_member_controlled(&mut self, _: i32, _: i32) {
+            unreachable!("set_member_controlled is not called by dialog")
         }
     }
 

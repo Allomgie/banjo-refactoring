@@ -658,6 +658,45 @@ mod tests {
     }
 
     impl PlayerWorld for World {
+        #[allow(unused_variables)]
+        fn controlled_member(&mut self) -> i32 {
+            unreachable!("PlayerWorld::controlled_member is not called by this test world")
+        }
+        #[allow(unused_variables)]
+        fn follower_transformation(&mut self) -> i32 {
+            unreachable!("PlayerWorld::follower_transformation is not called by this test world")
+        }
+        #[allow(unused_variables)]
+        fn park_member(&mut self, slot: crate::actors::player::PlayerSlot) {
+            unreachable!("PlayerWorld::park_member is not called by this test world")
+        }
+        #[allow(unused_variables)]
+        fn parked_map(&mut self, member: i32) -> i16 {
+            unreachable!("PlayerWorld::parked_map is not called by this test world")
+        }
+        #[allow(unused_variables)]
+        fn send_interrupt_with_word(
+            &mut self,
+            slot: crate::actors::player::PlayerSlot,
+            interrupt: u32,
+            word: i32,
+        ) -> i32 {
+            unreachable!("PlayerWorld::send_interrupt_with_word is not called by this test world")
+        }
+        #[allow(unused_variables)]
+        fn set_main_player_control_lock(&mut self, lock: i32) {
+            unreachable!(
+                "PlayerWorld::set_main_player_control_lock is not called by this test world"
+            )
+        }
+        #[allow(unused_variables)]
+        fn set_member_controlled(&mut self, member: i32, controlled: i32) {
+            unreachable!("PlayerWorld::set_member_controlled is not called by this test world")
+        }
+        #[allow(unused_variables)]
+        fn unpark_member(&mut self, member: i32) {
+            unreachable!("PlayerWorld::unpark_member is not called by this test world")
+        }
         unreached_player_volumes!("the unit-test world of population");
         unreached_player_effects!("the unit-test world of population");
         unreached_player_gates!("this unit-test world");
@@ -741,6 +780,22 @@ mod tests {
 
     /// Only the stop of a loop sound is reached (`finish_source`).
     impl SoundWorld for World {
+        #[allow(unused_variables)]
+        fn play_positional_sound(
+            &mut self,
+            sound: i32,
+            pitch: f32,
+            volume: i32,
+            position: &bt_core::math::vec3::Vec3,
+            near: f32,
+            far: f32,
+        ) {
+            unreachable!("SoundWorld::play_positional_sound is not called by this test world")
+        }
+        #[allow(unused_variables)]
+        fn play_sound_with_value(&mut self, sound: i32, value: f32, volume: i32) {
+            unreachable!("SoundWorld::play_sound_with_value is not called by this test world")
+        }
         fn run_sound_script(
             &mut self,
             _: Option<bt_audio::sfx::SourceId>,

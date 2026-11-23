@@ -188,6 +188,16 @@ pub trait FrameworkWorld {
     /// `props::reset_world_objects`; `g1/manager.md` F18, D-4b-5). Owner: 4a
     /// group 2.
     fn reset_world_objects(&mut self);
+
+    /// Whether a marker is still in use (`func_801069A4`;
+    /// `Actors::holds_marker` with the markers). Added by
+    /// `subsystems::cutscene` (D-4b-5; `g4/progress.md` names it).
+    fn marker_alive(&mut self, marker: MarkerId) -> bool;
+
+    /// Sends a message with an argument to the actor of a marker
+    /// (`func_8010114C`; `messages::send_to_marker`) and answers the reply.
+    /// Added by `subsystems::cutscene` (D-4b-5; `g4/progress.md` names it).
+    fn send_message(&mut self, marker: MarkerId, message: Message, argument: i32) -> i32;
 }
 
 /// The framework's state: the original's globals of the actor framework.
@@ -995,6 +1005,48 @@ pub trait PlayerWorld {
     /// (`func_8009AD2C`; 4c's `Interrupt::set_word`). `g4/dialog.md` F109,
     /// step `rest_dialog_b`, D-4b-5; owner: 4c group 3 (`interrupt`).
     fn set_dialog_value_b(&mut self, slot: PlayerSlot, value: i32);
+    // -- `subsystems::cutscene` (D-4b-5): the main player's control lock and
+    // the party's parked members, which the delayed actions and the players
+    // under cutscene control reach. The names are 4c's where its plans name
+    // the method (`g1/party_members.md`, `g1/api_main_player.md`,
+    // `g3/interrupt.md`).
+
+    /// Sets the control lock of the main player, the lock as the original's
+    /// `int` (`func_80090708`; 4c's `set_main_player_control_lock`).
+    fn set_main_player_control_lock(&mut self, lock: i32);
+
+    /// Removes the parked member of a transformation, if there is one
+    /// (`func_800F8E78`; 4c's `Party::unpark`).
+    fn unpark_member(&mut self, member: i32);
+
+    /// The transformation the party's follower has: 0xB while the party is
+    /// split up, else 1 (`func_800F89BC`; 4c's
+    /// `Party::follower_transformation`).
+    fn follower_transformation(&mut self) -> i32;
+
+    /// The map a parked member left from (`func_800F8A5C`; 4c's
+    /// `Party::parked_map`; the original reads through a null pointer
+    /// without the member).
+    fn parked_map(&mut self, member: i32) -> i16;
+
+    /// Stores the "controlled" byte of a parked member (`func_800F9070`;
+    /// 4c's `Party::set_controlled`; the trait takes the original's `int`,
+    /// the byte is its low byte).
+    fn set_member_controlled(&mut self, member: i32, controlled: i32);
+
+    /// The transformation of the first parked member that is controlled; 0
+    /// without one (`func_800F8AA4`; 4c's `Party::controlled_member`).
+    fn controlled_member(&mut self) -> i32;
+
+    /// Parks the player of a slot: updates its member's record or adds one
+    /// (`func_800F8EE4`; 4c's `park_member`).
+    fn park_member(&mut self, slot: PlayerSlot);
+
+    /// Sends a player the interrupt `interrupt` with its first word set
+    /// (`func_800F7C58`; `func_800F78C8` is this with the interrupt 0x17);
+    /// 4c's `send_interrupt_with_word`, which names the code `InterruptId`.
+    /// The result is the player's reply, which the cutscene does not read.
+    fn send_interrupt_with_word(&mut self, slot: PlayerSlot, interrupt: u32, word: i32) -> i32;
 }
 
 /// Up-calls into `collectibles`.
@@ -1104,6 +1156,27 @@ pub trait SoundWorld {
     /// A source's pitch (`func_800C395C`; 1 for none; as
     /// [`SoundWorld::allocate_source`]).
     fn source_pitch(&mut self, source: SourceId) -> f32;
+
+    /// Plays a sound at a pitch and volume, whatever the listener
+    /// (`func_800C3FF0`, `bt_audio::sfx`'s
+    /// `Sfx::play_with_pitch_and_volume_unaffected`; `sound`, `pitch`,
+    /// `volume` are its arguments, in its order). Added by
+    /// `subsystems::cutscene` (D-4b-5; `g4/progress.md` names it).
+    fn play_sound_with_value(&mut self, sound: i32, value: f32, volume: i32);
+
+    /// Plays a positional sound unless the listener is `far` or more away
+    /// (`func_800C4244`, `bt_audio::sfx`'s `Sfx::play_positional` with the
+    /// listener mode 0). Added by `subsystems::cutscene` (D-4b-5;
+    /// `g4/progress.md` names it).
+    fn play_positional_sound(
+        &mut self,
+        sound: i32,
+        pitch: f32,
+        volume: i32,
+        position: &Vec3,
+        near: f32,
+        far: f32,
+    );
 }
 
 /// Up-calls into `bt_render::particles` (R-lower, form 2; owner: group 1).
@@ -1416,6 +1489,36 @@ pub trait MusicWorld {
     /// `bt_audio::music`'s `Music::set_track_tempo`). `g2/timers.md` F26 (the
     /// tick loop's pitch), step `rest_timers`, D-4b-5.
     fn set_track_tempo(&mut self, track: i32, tempo: i32);
+    /// Starts a track with a volume of its own and takes the music slot of
+    /// the track, whether it is taken or not (`func_800FC63C`; the
+    /// `force` form of `bt_audio::music`'s `Music::start_track_at`).
+    /// Added by `subsystems::cutscene` (D-4b-5; `g4/progress.md` names it).
+    fn start_track_at(&mut self, track: i32, volume: i32);
+
+    /// Fades a track to a volume (`func_800FCAE0`; `bt_audio::music`'s
+    /// `Music::fade_track`; the arguments are the original's: the track,
+    /// the volume to fade to and the step). Added by `subsystems::cutscene`
+    /// (D-4b-5; `g4/progress.md` names it).
+    fn fade_track(&mut self, track: i32, volume: i32, step: i32);
+}
+
+/// Up-calls into the talk kit's dialog entry (`_subaddiedialog_entrypoint_11`,
+/// the overlay `su/dialog`; wave 5's actors and 4d own it). A new trait of
+/// `subsystems::cutscene` (D-4b-5): the delayed line of its queue says it.
+pub trait TalkWorld {
+    /// Says a line: starts the dialog `text` with `options`, spoken by the
+    /// marker the word names, at a position or at none, with a voice
+    /// (`_subaddiedialog_entrypoint_11`). The marker is the word as the
+    /// original's caller stored it. The result is the word of the dialog
+    /// start (`func_800C0534`); the cutscene's callback does not read it.
+    fn say(
+        &mut self,
+        marker: u32,
+        text: u32,
+        options: u32,
+        position: Option<&Vec3>,
+        voice: i32,
+    ) -> u32;
 }
 
 /// Up-calls into `bt_render::model` (all of it but `points`): the draw

@@ -704,6 +704,45 @@ mod tests {
     }
 
     impl PlayerWorld for Scene {
+        #[allow(unused_variables)]
+        fn controlled_member(&mut self) -> i32 {
+            unreachable!("PlayerWorld::controlled_member is not called by this test world")
+        }
+        #[allow(unused_variables)]
+        fn follower_transformation(&mut self) -> i32 {
+            unreachable!("PlayerWorld::follower_transformation is not called by this test world")
+        }
+        #[allow(unused_variables)]
+        fn park_member(&mut self, slot: crate::actors::player::PlayerSlot) {
+            unreachable!("PlayerWorld::park_member is not called by this test world")
+        }
+        #[allow(unused_variables)]
+        fn parked_map(&mut self, member: i32) -> i16 {
+            unreachable!("PlayerWorld::parked_map is not called by this test world")
+        }
+        #[allow(unused_variables)]
+        fn send_interrupt_with_word(
+            &mut self,
+            slot: crate::actors::player::PlayerSlot,
+            interrupt: u32,
+            word: i32,
+        ) -> i32 {
+            unreachable!("PlayerWorld::send_interrupt_with_word is not called by this test world")
+        }
+        #[allow(unused_variables)]
+        fn set_main_player_control_lock(&mut self, lock: i32) {
+            unreachable!(
+                "PlayerWorld::set_main_player_control_lock is not called by this test world"
+            )
+        }
+        #[allow(unused_variables)]
+        fn set_member_controlled(&mut self, member: i32, controlled: i32) {
+            unreachable!("PlayerWorld::set_member_controlled is not called by this test world")
+        }
+        #[allow(unused_variables)]
+        fn unpark_member(&mut self, member: i32) {
+            unreachable!("PlayerWorld::unpark_member is not called by this test world")
+        }
         unreached_player_health!("the unit-test world of kit util");
         unreached_player_volumes!("the unit-test world of util");
         unreached_player_effects!("the unit-test world of util");

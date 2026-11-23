@@ -1623,6 +1623,14 @@ mod tests {
 
     impl MusicWorld for LogWorld {
         #[allow(unused_variables)]
+        fn fade_track(&mut self, track: i32, volume: i32, step: i32) {
+            unreachable!("MusicWorld::fade_track is not called by this test world")
+        }
+        #[allow(unused_variables)]
+        fn start_track_at(&mut self, track: i32, volume: i32) {
+            unreachable!("MusicWorld::start_track_at is not called by this test world")
+        }
+        #[allow(unused_variables)]
         fn remove_duck(&mut self, request: u32) {
             unreachable!("MusicWorld::remove_duck is not called by this test world")
         }
@@ -1672,6 +1680,19 @@ mod tests {
     }
 
     impl FrameworkWorld for LogWorld {
+        #[allow(unused_variables)]
+        fn marker_alive(&mut self, marker: crate::actors::framework::markers::MarkerId) -> bool {
+            unreachable!("FrameworkWorld::marker_alive is not called by this test world")
+        }
+        #[allow(unused_variables)]
+        fn send_message(
+            &mut self,
+            marker: crate::actors::framework::markers::MarkerId,
+            message: crate::actors::framework::messages::Message,
+            argument: i32,
+        ) -> i32 {
+            unreachable!("FrameworkWorld::send_message is not called by this test world")
+        }
         fn target_points(&mut self, _: ActorIndex) -> Vec<Vec3> {
             unreachable!()
         }

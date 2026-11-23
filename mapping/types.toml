@@ -22316,26 +22316,6 @@ confidence = "medium"
 summary = "T25 fixed 4b S14. The state of `subsystems::cutscene`: the root has no global of its own; the leaf `director` (4d L2) adds `Cutscenes::director`."
 
 [[type]]
-name = "DelayedSound"
-module = "bt_game::subsystems::cutscene"
-kind = "struct"
-size = "unknown"
-origin = []
-source = "decomp"
-confidence = "medium"
-summary = "T27 preferred. The block of a delayed positional sound (`S_C9C70`, in the queue's block of `BLOCK_SIZE` bytes, encoded in the original's order)."
-
-[[type]]
-name = "DelayedLine"
-module = "bt_game::subsystems::cutscene"
-kind = "struct"
-size = "unknown"
-origin = []
-source = "decomp"
-confidence = "medium"
-summary = "T28b preferred. The block of a delayed line of the talk kit (`S_C9CD0`)."
-
-[[type]]
 name = "DialogId"
 module = "bt_game::subsystems::dialog"
 kind = "newtype"
@@ -24889,3 +24869,146 @@ origin = []
 source = "decomp"
 confidence = "medium"
 summary = "The start options of a dialog: the halfword at +0x15A of the conversation's block (4d L3 T4, fixed), with the bit constants of L3's compiled form (skip with B, answers input, queue, player talks, replace, no advance, menu input, no voice falloff, no camera, voice reverb). A start word above 16 bits is outside the domain (the port panics)."
+
+# bt_game::subsystems::cutscene (plan g4/cutscene.md, rest_cutscene): the two queue blocks K0-D declared
+# without a layout, now with their fields, and the control-word enum of func_800C9AB0.
+
+[[type]]
+name = "DelayedSound"
+module = "bt_game::subsystems::cutscene"
+kind = "struct"
+size = 0x20
+origin = ["src/core2/1EA1DA0.c:S_C9C70"]
+source = "decomp"
+confidence = "high"
+summary = "T27 preferred. The block of a delayed positional sound (`S_C9C70`): what func_800C9C70 builds in its frame and func_800C9EF8 copies into the timed queue's block of 0x50 bytes (the 0x30 bytes behind the record are whatever the stack held and nothing reads them; the port zeroes them). func_800C99F0 reads it back and hands it to the positional sound player. `encode` and `decode` keep the original's byte order."
+
+[[type.field]]
+offset = 0x00
+name = "sound"
+c_name = "unk0"
+c_type = "u32"
+rust_type = "DelayedSound::sound"
+meaning = "the sound id"
+confidence = "high"
+evidence = "core2/1EA1DA0.c func_800C9C70, func_800C99F0 (the first argument of func_800C4244)"
+
+[[type.field]]
+offset = 0x04
+name = "pitch"
+c_name = "unk4"
+c_type = "f32"
+rust_type = "DelayedSound::pitch"
+meaning = "the pitch (the original passes it to func_800C4244 as a word, the callee takes a float)"
+confidence = "high"
+evidence = "core2/1EA1DA0.c func_800C9C70, func_800C99F0; func_800C4244 in core2/1E9A960.c"
+
+[[type.field]]
+offset = 0x08
+name = "volume"
+c_name = "unk8"
+c_type = "u32"
+rust_type = "DelayedSound::volume"
+meaning = "the volume"
+confidence = "high"
+evidence = "core2/1EA1DA0.c func_800C9C70, func_800C99F0"
+
+[[type.field]]
+offset = 0x0C
+name = "position"
+c_name = "unkC"
+c_type = "f32[3]"
+rust_type = "DelayedSound::position"
+meaning = "where the sound plays (copied from the caller's vector by func_800EE7F8)"
+confidence = "high"
+evidence = "core2/1EA1DA0.c func_800C9C70, func_800C99F0 (func_800C99F0 passes a pointer to it)"
+
+[[type.field]]
+offset = 0x18
+name = "near"
+c_name = "unk18"
+c_type = "f32"
+rust_type = "DelayedSound::near"
+meaning = "the distance up to which the sound is at full volume"
+confidence = "medium"
+evidence = "core2/1EA1DA0.c func_800C9C70, func_800C99F0; the callers of func_800C4244"
+
+[[type.field]]
+offset = 0x1C
+name = "far"
+c_name = "unk1C"
+c_type = "f32"
+rust_type = "DelayedSound::far"
+meaning = "the distance beyond which the sound is not played"
+confidence = "medium"
+evidence = "core2/1EA1DA0.c func_800C9C70, func_800C99F0; the callers of func_800C4244"
+
+[[type]]
+name = "DelayedLine"
+module = "bt_game::subsystems::cutscene"
+kind = "struct"
+size = 0x1C
+origin = ["src/core2/1EA1DA0.c:S_C9CD0"]
+source = "decomp"
+confidence = "high"
+summary = "T28b preferred. The block of a delayed line of dialogue (`S_C9CD0`): what func_800C9CD0 builds in its frame and func_800C9EF8 copies into the timed queue's block of 0x50 bytes (the bytes behind the record are not read; the port zeroes them). func_800C9A38 reads it back and hands it to the talk kit's dialog entry (`_subaddiedialog_entrypoint_11`), with no position when the vector is the zero vector (the scheduler stores the zero vector for a NULL position)."
+
+[[type.field]]
+offset = 0x00
+name = "marker"
+c_name = "unk0"
+c_type = "u32"
+rust_type = "DelayedLine::marker"
+meaning = "the first word of the dialog entry (the speaker's marker, as the caller stored it)"
+confidence = "medium"
+evidence = "core2/1EA1DA0.c func_800C9CD0, func_800C9A38"
+
+[[type.field]]
+offset = 0x04
+name = "text"
+c_name = "unk4"
+c_type = "u32"
+rust_type = "DelayedLine::text"
+meaning = "the dialog's text id"
+confidence = "medium"
+evidence = "core2/1EA1DA0.c func_800C9CD0, func_800C9A38"
+
+[[type.field]]
+offset = 0x08
+name = "options"
+c_name = "unk8"
+c_type = "u32"
+rust_type = "DelayedLine::options"
+meaning = "the dialog's option flags"
+confidence = "medium"
+evidence = "core2/1EA1DA0.c func_800C9CD0, func_800C9A38"
+
+[[type.field]]
+offset = 0x0C
+name = "position"
+c_name = "unkC"
+c_type = "f32[3]"
+rust_type = "DelayedLine::position"
+meaning = "where the line is said; the zero vector stands for no position"
+confidence = "high"
+evidence = "core2/1EA1DA0.c func_800C9CD0 (copy or clear), func_800C9A38 (func_800EEEA8 tests it)"
+
+[[type.field]]
+offset = 0x18
+name = "voice"
+c_name = "unk18"
+c_type = "s16"
+rust_type = "DelayedLine::voice"
+meaning = "the voice halfword the dialog entry gets (sign-extended)"
+confidence = "medium"
+evidence = "core2/1EA1DA0.c func_800C9CD0, func_800C9A38"
+
+[[type]]
+name = "PlayerControl"
+module = "bt_game::subsystems::cutscene"
+kind = "enum"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T26 preferred. What a delayed player-control action (func_800C9AB0's switch) does for a queued word: 0, 1, 2, 3 set the main player's control lock to 0, 1, 3, 2 (the words 2 and 3 swap, `Lock` carries the lock's raw value) and 5 puts the main camera back to the player (`ResetCamera`); every other word does nothing (the switch has no default), which is `None` from `from_word`."

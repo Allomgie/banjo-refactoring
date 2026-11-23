@@ -1,0 +1,242 @@
+# Harness specification for bt_game_core::subsystems::cutscene (docs/VERIFICATION.md
+# §4), plan g4/cutscene.md: the players under cutscene control of core2/1EB2B30.c,
+# five functions of the first rest (`rest_cutscene`): func_800D9240, func_800D9290,
+# func_800D92EC, func_800D92F4 and func_800D9330. The delayed actions are in
+# cutscene.toml, func_800DB9B0 in cutscene_flag.toml.
+#
+# Callee boundary (R-7.4, R-reach): every call is a stub, the party's (4c) and the
+# player roster's functions and the leaf of the cutscene overlay (gl/cutDll).
+#
+# The slot count (func_800F5898) is asked again after every slot, as the loop of
+# the original does (its test is a call): the entries give the stub a count per call
+# (`value` for a constant, `values` for one that changes while the loop runs). Which
+# slots are in use is drawn per call (`random_bool`, `per_call`). The stubs of the
+# party's functions answer fixed or random words; the cases of func_800D9240 fix
+# the map the follower left from at 0x123, -2, 0x7FFF and -32768 (the original
+# passes the stub's word to the leaf; the port's i16 map goes to the leaf through
+# the adapter as a sign-extended halfword, which these four make visible).
+#
+# Verification kind: snapshot (R-6.5); no state word: the functions only call; confirmed.
+
+module = "bt_game_core::subsystems::cutscene"
+tu = "core2/1EB2B30.c"
+verification = "snapshot"
+callees = "function"
+cases = 300
+
+[[function]]
+original = "func_800D9240"
+rust = "return_to_parked_member"
+inputs = [
+  { name = "member", type = "i32", range = [0.0, 12.0], special = [0, 1, 0xA, 0xB, -1, 2147483647, -2147483648] },
+]
+stubs = [
+  { callee = "func_800F8E78", args = ["i32"] },
+  { callee = "func_800F89BC", args = [], returns = "i32", value = "random" },
+  { callee = "func_800F8A5C", args = ["i32"], returns = "i32", value = 291 },
+  { callee = "_glcutDll_entrypoint_10", args = ["i32"] },
+  { callee = "func_800F9070", args = ["i32", "i32"] },
+  { callee = "_glcutDll_entrypoint_12", args = ["i32"] },
+]
+notes = "The member the caller passes goes to the unpark (func_800F8E78, the argument register passes through the K&R call). Then: the follower's transformation (func_800F89BC), the map it left from (func_800F8A5C, asked with the follower), the leaf's set-return-map entry (_glcutDll_entrypoint_10, the map as a halfword sign-extended), the follower marked controlled (func_800F9070, 1) and the leaf's theme-hold entry (_glcutDll_entrypoint_12, 1). The map the stub answers is 291."
+
+[[function]]
+original = "func_800D9240"
+rust = "return_to_parked_member"
+inputs = [
+  { name = "member", type = "i32", range = [0.0, 12.0], special = [0, 1, 0xA, 0xB, -1, 2147483647, -2147483648] },
+]
+stubs = [
+  { callee = "func_800F8E78", args = ["i32"] },
+  { callee = "func_800F89BC", args = [], returns = "i32", value = "random" },
+  { callee = "func_800F8A5C", args = ["i32"], returns = "i32", value = -2 },
+  { callee = "_glcutDll_entrypoint_10", args = ["i32"] },
+  { callee = "func_800F9070", args = ["i32", "i32"] },
+  { callee = "_glcutDll_entrypoint_12", args = ["i32"] },
+]
+notes = "The member the caller passes goes to the unpark (func_800F8E78, the argument register passes through the K&R call). Then: the follower's transformation (func_800F89BC), the map it left from (func_800F8A5C, asked with the follower), the leaf's set-return-map entry (_glcutDll_entrypoint_10, the map as a halfword sign-extended), the follower marked controlled (func_800F9070, 1) and the leaf's theme-hold entry (_glcutDll_entrypoint_12, 1). The map the stub answers is -2."
+
+[[function]]
+original = "func_800D9240"
+rust = "return_to_parked_member"
+inputs = [
+  { name = "member", type = "i32", range = [0.0, 12.0], special = [0, 1, 0xA, 0xB, -1, 2147483647, -2147483648] },
+]
+stubs = [
+  { callee = "func_800F8E78", args = ["i32"] },
+  { callee = "func_800F89BC", args = [], returns = "i32", value = "random" },
+  { callee = "func_800F8A5C", args = ["i32"], returns = "i32", value = 32767 },
+  { callee = "_glcutDll_entrypoint_10", args = ["i32"] },
+  { callee = "func_800F9070", args = ["i32", "i32"] },
+  { callee = "_glcutDll_entrypoint_12", args = ["i32"] },
+]
+notes = "The member the caller passes goes to the unpark (func_800F8E78, the argument register passes through the K&R call). Then: the follower's transformation (func_800F89BC), the map it left from (func_800F8A5C, asked with the follower), the leaf's set-return-map entry (_glcutDll_entrypoint_10, the map as a halfword sign-extended), the follower marked controlled (func_800F9070, 1) and the leaf's theme-hold entry (_glcutDll_entrypoint_12, 1). The map the stub answers is 32767."
+
+[[function]]
+original = "func_800D9240"
+rust = "return_to_parked_member"
+inputs = [
+  { name = "member", type = "i32", range = [0.0, 12.0], special = [0, 1, 0xA, 0xB, -1, 2147483647, -2147483648] },
+]
+stubs = [
+  { callee = "func_800F8E78", args = ["i32"] },
+  { callee = "func_800F89BC", args = [], returns = "i32", value = "random" },
+  { callee = "func_800F8A5C", args = ["i32"], returns = "i32", value = -32768 },
+  { callee = "_glcutDll_entrypoint_10", args = ["i32"] },
+  { callee = "func_800F9070", args = ["i32", "i32"] },
+  { callee = "_glcutDll_entrypoint_12", args = ["i32"] },
+]
+notes = "The member the caller passes goes to the unpark (func_800F8E78, the argument register passes through the K&R call). Then: the follower's transformation (func_800F89BC), the map it left from (func_800F8A5C, asked with the follower), the leaf's set-return-map entry (_glcutDll_entrypoint_10, the map as a halfword sign-extended), the follower marked controlled (func_800F9070, 1) and the leaf's theme-hold entry (_glcutDll_entrypoint_12, 1). The map the stub answers is -32768."
+
+[[function]]
+original = "func_800D9290"
+rust = "park_all_players"
+stubs = [
+  { callee = "func_800F5898", args = [], returns = "i32", value = 0 },
+  { callee = "func_800F6BE4", args = ["i32"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "func_800F8EE4", args = ["i32"] },
+]
+notes = "Every slot below the count that is in use, in slot order, is parked (func_800F8EE4 with the slot); the count (func_800F5898) is asked again after every slot. No slot: the count is asked once and the loop does not run."
+
+[[function]]
+original = "func_800D9290"
+rust = "park_all_players"
+stubs = [
+  { callee = "func_800F5898", args = [], returns = "i32", value = 1 },
+  { callee = "func_800F6BE4", args = ["i32"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "func_800F8EE4", args = ["i32"] },
+]
+notes = "Every slot below the count that is in use, in slot order, is parked (func_800F8EE4 with the slot); the count (func_800F5898) is asked again after every slot. One slot."
+
+[[function]]
+original = "func_800D9290"
+rust = "park_all_players"
+stubs = [
+  { callee = "func_800F5898", args = [], returns = "i32", value = 4 },
+  { callee = "func_800F6BE4", args = ["i32"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "func_800F8EE4", args = ["i32"] },
+]
+notes = "Every slot below the count that is in use, in slot order, is parked (func_800F8EE4 with the slot); the count (func_800F5898) is asked again after every slot. Four slots, each in use or not at random."
+
+[[function]]
+original = "func_800D9290"
+rust = "park_all_players"
+stubs = [
+  { callee = "func_800F5898", args = [], returns = "i32", value = 8 },
+  { callee = "func_800F6BE4", args = ["i32"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "func_800F8EE4", args = ["i32"] },
+]
+notes = "Every slot below the count that is in use, in slot order, is parked (func_800F8EE4 with the slot); the count (func_800F5898) is asked again after every slot. Eight slots (the roster is eight): the in-use words repeat after the eighth call."
+
+[[function]]
+original = "func_800D9290"
+rust = "park_all_players"
+stubs = [
+  { callee = "func_800F5898", args = [], returns = "i32", value = -1 },
+  { callee = "func_800F6BE4", args = ["i32"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "func_800F8EE4", args = ["i32"] },
+]
+notes = "Every slot below the count that is in use, in slot order, is parked (func_800F8EE4 with the slot); the count (func_800F5898) is asked again after every slot. A negative count: the loop does not run."
+
+[[function]]
+original = "func_800D9290"
+rust = "park_all_players"
+stubs = [
+  { callee = "func_800F5898", args = [], returns = "i32", values = [3, 2, 4, 1, 4] },
+  { callee = "func_800F6BE4", args = ["i32"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "func_800F8EE4", args = ["i32"] },
+]
+notes = "Every slot below the count that is in use, in slot order, is parked (func_800F8EE4 with the slot); the count (func_800F5898) is asked again after every slot. A count that changes while the loop runs: it is asked once before the loop and once after every slot, so the loop stops at the first slot not below the count then."
+
+[[function]]
+original = "func_800D92EC"
+rust = "cutscene_hook"
+notes = "Empty (the director's hook): no call, no result."
+
+[[function]]
+original = "func_800D92F4"
+rust = "unpark_controlled_member"
+stubs = [
+  { callee = "func_800F8AA4", args = [], returns = "u8", value = "random" },
+  { callee = "func_800F8DA8", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F8E78", args = ["i32"] },
+]
+notes = "The controlled member (func_800F8AA4, a byte: 0 without one) is asked whether it is parked (func_800F8DA8); only then it is unparked (func_800F8E78) with the same word."
+
+[[function]]
+original = "func_800D9330"
+rust = "interrupt_all_players"
+inputs = [
+  { name = "state", type = "u32", range = [0.0, 40.0], special = [0, 1, 0x17, 0xFFFFFFFF, 0x80000000] },
+]
+stubs = [
+  { callee = "func_800F5898", args = [], returns = "i32", value = 0 },
+  { callee = "func_800F6BE4", args = ["i32"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "func_800F78C8", args = ["i32", "u32"] },
+]
+notes = "Every slot below the count that is in use, in slot order, gets the cutscene's interrupt with the state as its word (func_800F78C8 with the slot and the state); the count (func_800F5898) is asked again after every slot. No slot: the count is asked once and the loop does not run."
+
+[[function]]
+original = "func_800D9330"
+rust = "interrupt_all_players"
+inputs = [
+  { name = "state", type = "u32", range = [0.0, 40.0], special = [0, 1, 0x17, 0xFFFFFFFF, 0x80000000] },
+]
+stubs = [
+  { callee = "func_800F5898", args = [], returns = "i32", value = 1 },
+  { callee = "func_800F6BE4", args = ["i32"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "func_800F78C8", args = ["i32", "u32"] },
+]
+notes = "Every slot below the count that is in use, in slot order, gets the cutscene's interrupt with the state as its word (func_800F78C8 with the slot and the state); the count (func_800F5898) is asked again after every slot. One slot."
+
+[[function]]
+original = "func_800D9330"
+rust = "interrupt_all_players"
+inputs = [
+  { name = "state", type = "u32", range = [0.0, 40.0], special = [0, 1, 0x17, 0xFFFFFFFF, 0x80000000] },
+]
+stubs = [
+  { callee = "func_800F5898", args = [], returns = "i32", value = 4 },
+  { callee = "func_800F6BE4", args = ["i32"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "func_800F78C8", args = ["i32", "u32"] },
+]
+notes = "Every slot below the count that is in use, in slot order, gets the cutscene's interrupt with the state as its word (func_800F78C8 with the slot and the state); the count (func_800F5898) is asked again after every slot. Four slots, each in use or not at random."
+
+[[function]]
+original = "func_800D9330"
+rust = "interrupt_all_players"
+inputs = [
+  { name = "state", type = "u32", range = [0.0, 40.0], special = [0, 1, 0x17, 0xFFFFFFFF, 0x80000000] },
+]
+stubs = [
+  { callee = "func_800F5898", args = [], returns = "i32", value = 8 },
+  { callee = "func_800F6BE4", args = ["i32"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "func_800F78C8", args = ["i32", "u32"] },
+]
+notes = "Every slot below the count that is in use, in slot order, gets the cutscene's interrupt with the state as its word (func_800F78C8 with the slot and the state); the count (func_800F5898) is asked again after every slot. Eight slots (the roster is eight): the in-use words repeat after the eighth call."
+
+[[function]]
+original = "func_800D9330"
+rust = "interrupt_all_players"
+inputs = [
+  { name = "state", type = "u32", range = [0.0, 40.0], special = [0, 1, 0x17, 0xFFFFFFFF, 0x80000000] },
+]
+stubs = [
+  { callee = "func_800F5898", args = [], returns = "i32", value = -1 },
+  { callee = "func_800F6BE4", args = ["i32"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "func_800F78C8", args = ["i32", "u32"] },
+]
+notes = "Every slot below the count that is in use, in slot order, gets the cutscene's interrupt with the state as its word (func_800F78C8 with the slot and the state); the count (func_800F5898) is asked again after every slot. A negative count: the loop does not run."
+
+[[function]]
+original = "func_800D9330"
+rust = "interrupt_all_players"
+inputs = [
+  { name = "state", type = "u32", range = [0.0, 40.0], special = [0, 1, 0x17, 0xFFFFFFFF, 0x80000000] },
+]
+stubs = [
+  { callee = "func_800F5898", args = [], returns = "i32", values = [3, 2, 4, 1, 4] },
+  { callee = "func_800F6BE4", args = ["i32"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "func_800F78C8", args = ["i32", "u32"] },
+]
+notes = "Every slot below the count that is in use, in slot order, gets the cutscene's interrupt with the state as its word (func_800F78C8 with the slot and the state); the count (func_800F5898) is asked again after every slot. A count that changes while the loop runs: it is asked once before the loop and once after every slot, so the loop stops at the first slot not below the count then."

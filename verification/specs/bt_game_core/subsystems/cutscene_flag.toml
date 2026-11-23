@@ -1,0 +1,23 @@
+# Harness specification for bt_game_core::subsystems::cutscene (docs/VERIFICATION.md
+# §4), plan g4/cutscene.md: the query of core2/1EB45C0.c, func_800DB9B0, one function
+# of the first rest (`rest_cutscene`). The delayed actions are in cutscene.toml,
+# the players under cutscene control in cutscene_players.toml.
+#
+# The progress flag read is a call of the progress module's flag reader
+# (func_800DA298, another module: a stub, R-reach). Verification kind: snapshot
+# (R-6.5): no state word; confirmed.
+
+module = "bt_game_core::subsystems::cutscene"
+tu = "core2/1EB45C0.c"
+verification = "snapshot"
+callees = "function"
+cases = 100
+
+[[function]]
+original = "func_800DB9B0"
+rust = "in_cutscene"
+returns = "i32"
+stubs = [
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool" },
+]
+notes = "The flag FLAG2_641_CUTSCENE_STORAGE_ACTIVE (0x641) is read through the progress module and its word is the result (0 or 1)."

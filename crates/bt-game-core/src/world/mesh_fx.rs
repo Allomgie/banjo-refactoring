@@ -2010,6 +2010,22 @@ mod tests {
     }
 
     impl SoundWorld for Sounds {
+        #[allow(unused_variables)]
+        fn play_positional_sound(
+            &mut self,
+            sound: i32,
+            pitch: f32,
+            volume: i32,
+            position: &bt_core::math::vec3::Vec3,
+            near: f32,
+            far: f32,
+        ) {
+            unreachable!("SoundWorld::play_positional_sound is not called by this test world")
+        }
+        #[allow(unused_variables)]
+        fn play_sound_with_value(&mut self, sound: i32, value: f32, volume: i32) {
+            unreachable!("SoundWorld::play_sound_with_value is not called by this test world")
+        }
         fn run_sound_script(
             &mut self,
             _: Option<SourceId>,
