@@ -219,3 +219,175 @@ wrote every field back into the block, green; the last after the final edit). Bu
 runner: the 16 worlds that implement `ModelRenderWorld` needed two rounds of compiler errors (the
 K1-c2 world's `position.x` and the mesh-effects world's four methods). Mutation jobs: 2. Gate
 (`gate_full.sh 5 --no-stamp`): run after the last edit (see the final answer).
+
+## Step rest_scene_map_a (wave 4b): the plan's rest, part a
+
+The 19 functions of `g1/scene_map.md` that the brief names, all in `world/scene/map_layers.rs`
+(F7 to F20, F22 to F24, F32, F34 with the helpers it needs). Oracle test `world_scene_map`:
+green; the verification kind `snapshot` is confirmed (the functions read the block, call stubs,
+and write at most one field of it).
+
+| Original | Rust | Cases | Traps | Mismatches |
+|---|---|---|---|---|
+| `func_800BEA88` | `MapModel::layer_mesh_groups` | 1502 | 0 | 0 |
+| `func_800BEB28` | `MapModel::layer_model` | 1502 | 0 | 0 |
+| `func_800BEC28` | `MapModel::layer_zone_section` | 1502 | 0 | 0 |
+| `func_800BEB64` | `MapModel::layer_vertices` | 1502 | 0 | 0 |
+| `func_800BEB98` | `MapModel::layer_vertex_set_count` | 1502 | 0 | 0 |
+| `func_800BEC10` | `MapModel::points` | 1500 | 0 | 0 |
+| `func_800BEC1C` | `MapModel::zones` | 1500 | 0 | 0 |
+| `func_800BECCC` | `MapModel::floor_level` | 1500 | 0 | 0 |
+| `func_800BECE0` | `MapModel::opaque_bounds` | 1500 | 0 | 0 |
+| `func_800BED18` | `MapModel::play_bounds` | 1500 | 0 | 0 |
+| `func_800BEC4C` | `MapModel::grid_bounds` | 1500 + 1500 (the sums at the edge) (+ 200 stopping, apart) | 0 | 0 |
+| `func_800BF48C` | `MapModel::set_tint` | 2229 | 0 | 0 |
+| `func_800BF4A4` | `MapModel::set_layer_collision_enabled` | 1514 | 0 | 0 |
+| `func_800BEAF4` | `refresh_map_sections` | 1500 | 0 | 0 |
+| `func_800BF710` | `update_map_sections` | 1500 | 0 | 0 |
+| `func_800BF420` | `free_map_model` | 1500 | 0 | 0 |
+| `func_800BF8BC` | `load_map_model` | 1504 | 0 | 0 |
+| `func_800BEAAC` (two entries) | `section_value_at` | 1500 + 1500 | 0 | 0 |
+| `func_800BEBD4` (two entries) | `layer_light_section` | 602 + 602 | 0 | 0 |
+
+### How the specifications are built
+
+`scene_map.toml` (extended): the layout `MapBlock` got the fields the new functions read, per
+layer the collision list (+0x00 / +0x2C), the zone section (+0x20 / +0x4C) and the collision flag
+(+0x2A / +0x56), then the margins (`i8[3]` at +0x5E and +0x61: -128, -1, 0, 127) and the two
+boxes (`i32[3]` at +0x180, +0x18C, +0x198, +0x1A4, with 0, 1, -1, 99, 100, -100, -101, 16777217
+and the 32-bit extremes as specials, so that the sums of the margins wrap and the float
+conversion rounds). The getters take the layer (0 or 1, Q-4b1-6) and return the pointer word (a
+reference to an object of the case, or NULL) or a number; the leaves' wrappers log the block's
+address (and the map, 16 bits, `load_map_model`). `func_800BEC4C` runs `func_800BECE0`,
+`func_800EE830` and bt_core's `func_800E37E8` for real (`allow`); its divisor is 1 to 2000 with
+the cube sizes as specials.
+
+`func_800BEAAC` takes the point and the caller's float as objects of the case (`Point*`, `Level*`)
+so that the leaf's arguments are logged as references. The stub `_gcmapsects_entrypoint_6` writes
+the float whatever it answers, the real leaf only on an answer of 1: the first entry answers 1,
+and the adapter puts the float back after the stub (the stub stands for the leaf's own write), so
+that the port's write of the level is what the comparison sees; the second entry answers 0 with a
+float that holds the stub's own value (5.0), so that a port that wrote something on `None` shows.
+
+`scene_map_light.toml`: `func_800BEBD4` alone, because its block's model words are not `nullable`
+(the original reads the model's header at +0x38 through them; with NULL it reads address 0x38
+and the port panics, see Glitch candidates). Two entries: the stub `func_800B27A0` answers a
+random word, or 0.
+
+`scene_map_wrap.toml`: `func_800BEC4C` with the opaque box's corners at the edge of the 32-bit
+range (the low corner within 127 of -2^31, the high one within 127 of 2^31 - 1, divisor 1 or 2),
+so that the sums with the margins wrap in about a quarter of the cases. The first round of the
+mutation check showed why it is needed: with corners drawn over the whole range, the mutant that
+makes one of the six sums saturate survived (see Mutation check).
+
+`scene_map_stop.toml`: `func_800BEC4C` with the divisor 0 (plan X1, O9). The harness cannot
+compare the two ends of a stop (the original's is an exception, the port's a panic message), so
+the oracle test (`a_divisor_of_zero_stops_both_sides_with_the_corners_stored`) runs the 200 cases
+by hand and compares that both stop and that the block and the caller's two arrays agree. One
+word differs by construction and is left out of the comparison: the low corner's x, where the
+original has stored the quotient of its first division before the `break` (bt_core's
+`divide_bounds_down` documents it), while the port holds the corner. Nothing can observe it once
+the game has stopped.
+
+The adapter (`port_tests/src/world_scene_map.rs`) got two helper modules' worth of work in one
+submodule, `world_scene_map/traits.rs` (no registry entry: it exposes neither `SPEC` nor
+`candidate`; it holds `ModelWorld` and `GeometryWorld` for the adapter's world, because the plan's
+bounds `SceneState + ModelWorld` and `SceneState + GeometryWorld` need them and the macros of the
+other adapters give `section_water_level_at` and `model_section` no hand free).
+
+### Deviations from the plan
+
+| Plan id | What was done instead | Why | Evidence |
+|---|---|---|---|
+| F11 `layer_vertices` | The private helper `layer_vertices` of the draw (step k1_world_b) now calls the method `MapModel::layer_vertices`; the panic message is unchanged | The plan has the method (F11); the helper was its stand-in | the draw's entries stay green |
+| F13 `layer_light_section` | A layer without a model panics ("map layer: the light section of a layer without a model") | `ModelWorld::model_section` takes a model, the original's `func_800B27A0` reads the model's header through NULL; the plan's C8 does not say | the C of `func_800B27A0` (a read at model + 0x38); glitch candidate below |
+| H2 (the plan's flip helper) | The draw's own `flip_layer_vertices` (k1_world_b) is replaced by the sky's `flip_vertex_sets` (H5, `scene_draw`), as the coordinator's note and the plan's section 6 ask ("H2 is `scene_draw.md`'s shared helper") | One helper for the map layer and the sky layer; same behaviour (both ask `update_enabled` only with a second set, store `^ 1` whether or not there are mesh groups) | the three draw entries and the six mutants of the flip |
+
+Other items of the plan: F8 `section_value_at`, F17 `grid_bounds` (X1), F22, F32, F34 and the
+getters are as the plan declares them; F35 (`sections_enabled`) is not in this part, the private
+helper `sections_byte` serves.
+
+### C lookups
+
+| Function | Kind | What the C showed that the plan did not say |
+|---|---|---|
+| `func_800BEAAC` | [D] site (unverifiable by the plan) | the leaf `_gcmapsects_entrypoint_6` writes the float only on an answer of 1 (`gc/mapsects.c`), which the stub does not model: see "How the specifications are built"; the result is compared against the original (the oracle runs the original), so the [D] reading (the callee's result is returned as it is) is verified |
+| `func_800BEBD4` | [D] site | `func_800B27A0` is the model section at +0x38 (`Section::VertexNormals`), 0 for none; the original's `int` without a `return` returns that word: the oracle compares it (two entries) |
+| `func_800BEC4C`, `func_800BECE0` | plan unclear | the margins are signed bytes at +0x5E (low, three) and +0x61 (high, three), added as 32-bit sums to the divided corners; `func_800BECE0` ignores the third argument `func_800BEC4C` passes; the copies go through `func_800EE830` (a plain copy of three words) |
+
+### Findings
+
+- **[D]** `func_800BEA88`'s comment calls the word "collision data"; it is the layer's mesh groups
+  (+0x04; `integration/decomp_notes.md`).
+- **[E]** the leaves' wrappers (`func_800BEAF4`, `func_800BF710`, `func_800BF420`,
+  `func_800BF8BC`) pass the block's address to the leaf; the port's up-calls take none (the leaf
+  reads the block through `SceneState`), the adapter logs the address the original passes.
+- **[A]** the `Point`/`Level` objects of `func_800BEAAC` stand for the caller's vector and float;
+  that the port asks `section_water_level_at` about the point it was given is seen through the
+  logged point (the leaf's argument), not through the float.
+- **[A]** `layer_vertices` for a vertex-set byte beyond 1 is not compared (unit-tested).
+- `func_800BEC4C` for the divisor 0 and `i32::MIN / -1` stops in the original (`break`); the
+  specification keeps the divisor positive and the stopping divisor 0 is compared apart.
+
+### Glitch candidates and narrowed domains
+
+- `layer_vertices` (`func_800BEB64`): a vertex-set byte beyond 1: panic "map layer: the vertex
+  set index is beyond the record's two vertex sets" (the same panic as the draw's; row in
+  `integration/deviations.md`; unit test `a_vertex_set_index_beyond_the_two_sets_panics`).
+- `layer_light_section` (`func_800BEBD4`): a layer without a model: panic "map layer: the light
+  section of a layer without a model" (row in `integration/deviations.md`; unit test
+  `the_light_section_of_a_layer_without_a_model_panics`). The caller (the lighting's frame) asks
+  only for a layer that has point lights.
+- `load_map_model` (`func_800BF8BC`): the map is a `MapId` (16 bits); the specification's range is
+  0 to 65535 (the manager's type; the callers pass real map ids).
+- `grid_bounds` (`func_800BEC4C`): a divisor of 0 stops (the original's `break`); the callers pass
+  the cube size.
+- Layer arguments are 0 and 1 (Q-4b1-6), as everywhere in this plan.
+
+### Changes to code on main, declarations missing, deferred entries
+
+Changes to code on main: `world/scene/map_layers.rs` (extended: the draw's `flip_layer_vertices`
+replaced by the sky's `flip_vertex_sets`, and the draw's private `layer_vertices` delegates to
+`MapModel::layer_vertices`; nothing else of the earlier steps was changed). Declarations missing:
+none (no service method was added: `SceneWorld::refresh_sections`, `update_sections`,
+`free_map_model_data`, `load_map_textures`, `GeometryWorld::section_water_level_at` and
+`ModelWorld::model_section` are on main). Deferred entries closed: none (none named these
+functions).
+
+The sky's `set_sky_part` (`scene_draw`) is not touched: `PartSelectors::set` (F29) is not in this
+part.
+
+### Mutation check
+
+`scripts/mutants.toml` (generated by `scripts/gen_mutants.py`): 120 mutants over the 19 functions
+and, for the three entries of the draw, the flip that now goes through the sky's
+`flip_vertex_sets` (six mutants). Every comparison (the sections' byte tested for 0 in the five
+wrappers, the collision list and the second vertex set tested for presence), every constant (the
+margins' indices and signs, the three tint bytes' order, clamps and masks, the layers' indices),
+every write (the level, the tint, the collision flag), the call of each leaf (dropped, another
+leaf, another argument), the six margin sums (index, sign, saturating instead of wrapping,
+unsigned margin, skipped, the other corner's margin) and the section the light function asks for.
+
+First job (w9-0001, 120 mutants): 109 caught by the oracle, 0 `caught-unit`, 10 `build-error`
+("build over 600 s": the tool's build limit, reached while the slots waited for memory, 17.2 GB of
+the 20 GB in use; not compile errors, the mutants were applied), 1 survivor:
+
+- `grid-high-z-saturate` (`high.z` sum saturating instead of wrapping): **a gap in the spec**. The
+  sum differs only for a high corner within 127 of 2^31 - 1 and a positive margin; the corners of
+  `scene_map.toml` are drawn over the whole range, where that is rare. Closed with
+  `scene_map_wrap.toml` (corners at the edge). The other five saturating mutants had been caught
+  by luck of the draw, they are in the second job too.
+
+Second job: `--only` the ten `build-error` mutants, the survivor and the five other saturating
+mutants (16 mutants), on the final tree; its ticket and counts are in the final answer (the
+report is part of the hashed tree, so it cannot name its own last ticket). The expected verdict
+of `vertices-no-panic` is `caught-unit` (the panic beyond the two sets is outside the spec's
+0 and 1 and unit-tested): the tool's `caught-unit` lists it as "a gap in the spec"; it is the
+glitch candidate of the draw, not a gap.
+
+### Runs
+
+Oracle runs until green: 3 (the first with a missing `allow` of `func_800EE830` in the two copy
+functions; the second with the stopping divisor's test, which first compared the low corner's x
+too, see above; the third green). Mutation jobs: 2. Gate (`gate_full.sh 9 --no-stamp`): run
+after the last edit (see the final answer).

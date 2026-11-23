@@ -1,0 +1,63 @@
+# Harness specification for bt_game_core::world::scene::map_layers (plan
+# g1/scene_map.md; docs/VERIFICATION.md §4), step rest_scene_map_a: func_800BEBD4
+# (core2/1E97EF0.c, decomp dd255b2).
+#
+# The function hands a layer's model to func_800B27A0, which is bt_assets' model
+# section at the header offset +0x38 (the vertex normals): a stub (R-reach), whose
+# result the K&R `int` without a return leaves in the result register for the
+# caller. The model of a layer is never NULL here: the original would read the
+# model's header through NULL, the port panics (a glitch candidate, unit-tested,
+# not compared); the layer's point lights, the only layer the caller asks for,
+# imply a model. A file of its own for that reason: the block's model fields are
+# not `nullable`.
+
+module = "bt_game_core::world::scene::map_layers"
+tu = "core2/1E97EF0.c"
+verification = "snapshot"
+callees = "function"
+cases = 600
+
+[[layout]]
+name = "LightBlock"
+size = 0x1B4
+fields = [
+  { offset = 0xC, type = "ptr", name = "model0", points_to = "Handle" },
+  { offset = 0x38, type = "ptr", name = "model1", points_to = "Handle" },
+]
+
+[[layout]]
+name = "Handle"
+size = 0x10
+fields = []
+
+[[state]]
+name = "map"
+global = "D_801285B0"
+layout = "LightBlock"
+
+# The section is a word: 0 for none, else any (random per case, the same on
+# both sides). The first entry draws it, the second answers none, the third a
+# word with the top bit set.
+[[function]]
+original = "func_800BEBD4"
+rust = "layer_light_section"
+returns = "u32"
+inputs = [
+  { name = "layer", type = "i32", range = [0.0, 1.0], special = [0, 1] },
+]
+stubs = [
+  { callee = "func_800B27A0", args = ["ptr"], returns = "u32", value = "random" },
+]
+notes = "The result is the stub's word as it is: the section handle, or 0 for none."
+
+[[function]]
+original = "func_800BEBD4"
+rust = "layer_light_section (none)"
+returns = "u32"
+inputs = [
+  { name = "layer", type = "i32", range = [0.0, 1.0], special = [0, 1] },
+]
+stubs = [
+  { callee = "func_800B27A0", args = ["ptr"], returns = "u32", value = 0 },
+]
+notes = "The model has no such section: 0, the port's None."

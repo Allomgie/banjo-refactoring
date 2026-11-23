@@ -1,0 +1,44 @@
+# Harness specification for bt_game_core::world::scene::map_layers (plan
+# g1/scene_map.md; docs/VERIFICATION.md §4), step rest_scene_map_a: the 32-bit
+# sums of func_800BEC4C (core2/1E97EF0.c, decomp dd255b2).
+#
+# The margins (signed bytes) are added to the divided corners as 32-bit sums
+# that wrap. The main specification (scene_map.toml) draws the corners over the
+# whole range, where a sum reaches the edge only now and then; here the opaque
+# box's low corner lies within 127 of -2^31 and its high corner within 127 of
+# 2^31 - 1, and the divisor is 1 or 2, so that each axis' sum wraps in about a
+# quarter of the cases (the low corner's division itself wraps at -2^31: the
+# step down by one after the division, bt_core's divide_bounds_down). The
+# game's boxes are small, the extremes only show that the sums are the original's.
+
+module = "bt_game_core::world::scene::map_layers"
+tu = "core2/1E97EF0.c"
+verification = "snapshot"
+callees = "function"
+cases = 1500
+
+[[layout]]
+name = "WrapBlock"
+size = 0x1B4
+fields = [
+  { offset = 0x5E, type = "i8[3]", name = "low_margin", range = [-128.0, 127.0], special = [-128, -1, 0, 127] },
+  { offset = 0x61, type = "i8[3]", name = "high_margin", range = [-128.0, 127.0], special = [-128, -1, 0, 127] },
+  { offset = 0x180, type = "i32[3]", name = "opaque_low", range = [-2147483648.0, -2147483521.0], special = [-2147483648, -2147483647, -2147483521] },
+  { offset = 0x18C, type = "i32[3]", name = "opaque_high", range = [2147483520.0, 2147483647.0], special = [2147483520, 2147483646, 2147483647] },
+]
+
+[[state]]
+name = "map"
+global = "D_801285B0"
+layout = "WrapBlock"
+
+[[function]]
+original = "func_800BEC4C"
+rust = "MapModel::grid_bounds"
+allow = ["func_800BECE0", "func_800EE830", "func_800E37E8"]
+inputs = [
+  { name = "low", type = "i32[3]", range = "any" },
+  { name = "high", type = "i32[3]", range = "any" },
+  { name = "divisor", type = "i32", range = [1.0, 2.0], special = [1, 2] },
+]
+notes = "The corners at the edge of the 32-bit range, so that the sums with the margins wrap."

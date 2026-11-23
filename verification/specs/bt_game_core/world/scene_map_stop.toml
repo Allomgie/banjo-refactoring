@@ -1,0 +1,44 @@
+# Harness specification for bt_game_core::world::scene::map_layers (plan
+# g1/scene_map.md; docs/VERIFICATION.md §4), step rest_scene_map_a: the stopping
+# input of func_800BEC4C (core2/1E97EF0.c, decomp dd255b2), the divisor 0
+# (plan X1, O9).
+#
+# func_800BEC4C copies the opaque box's two corners into the caller's arrays and
+# then divides them (func_800E37E8): the division by 0 stops the game (break 7)
+# and the port panics. The harness cannot compare the two ends of a stop (the
+# original's is the exception, the port's the panic message): the oracle test
+# runs this file's function itself and compares that both stop and what the
+# arrays and the block hold when they do (tests/world_scene_map.rs), as
+# tests/spatial.rs does for bt_core's divide_bounds_down.
+
+module = "bt_game_core::world::scene::map_layers"
+tu = "core2/1E97EF0.c"
+verification = "snapshot"
+callees = "function"
+cases = 200
+
+[[layout]]
+name = "StopBlock"
+size = 0x1B4
+fields = [
+  { offset = 0x5E, type = "i8[3]", name = "low_margin", range = [-128.0, 127.0], special = [-128, -1, 0, 127] },
+  { offset = 0x61, type = "i8[3]", name = "high_margin", range = [-128.0, 127.0], special = [-128, -1, 0, 127] },
+  { offset = 0x180, type = "i32[3]", name = "opaque_low", range = "any", special = [0, 1, -1, 2147483647, -2147483648] },
+  { offset = 0x18C, type = "i32[3]", name = "opaque_high", range = "any", special = [0, 1, -1, 2147483647, -2147483648] },
+]
+
+[[state]]
+name = "map"
+global = "D_801285B0"
+layout = "StopBlock"
+
+[[function]]
+original = "func_800BEC4C"
+rust = "MapModel::grid_bounds"
+allow = ["func_800BECE0", "func_800EE830", "func_800E37E8"]
+inputs = [
+  { name = "low", type = "i32[3]", range = "any" },
+  { name = "high", type = "i32[3]", range = "any" },
+  { name = "divisor", type = "i32", range = [0.0, 0.0], special = [0] },
+]
+notes = "A divisor of 0: both sides stop, with the opaque box's corners in the caller's arrays or what the division left there."

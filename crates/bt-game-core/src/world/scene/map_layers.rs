@@ -8,17 +8,40 @@
 //!
 //! | Original | Rust |
 //! |---|---|
-//! | `func_800BE7F8` | [`draw_map_layer`] (F3, with the helpers H1 and H2) |
+//! | `func_800BE7F8` | [`draw_map_layer`] (F3, with the helper H1 and the sky's H5) |
 //! | `func_800BE9B0` | [`prepare_map_sections`] (F4) |
 //! | `func_800BE9E4` | [`draw_opaque_map`] (F5) |
 //! | `func_800BEA24` | [`draw_translucent_map`] (F6) |
 //! | `func_800BF3E4` | [`MapModel::has_translucent_pass`] (F21) |
 //! | `func_800BF774` | [`apply_part_selectors`] (F30) |
 //!
-//! The rest of the plan (F7 to F20, F22 to F29, F31 to F37) is ported by
-//! the plan's rest; `func_800BF744` (F29, `PartSelectors::set`) and the
-//! sections' byte accessor `func_800BF8B0`/`func_800BFAA4` (F35) are among
-//! them.
+//! and the plan's rest, part `rest_scene_map_a` (wave 4b):
+//!
+//! | Original | Rust |
+//! |---|---|
+//! | `func_800BEA88` | [`MapModel::layer_mesh_groups`] (F7) |
+//! | `func_800BEAAC` | [`section_value_at`] (F8) |
+//! | `func_800BEAF4` | [`refresh_map_sections`] (F9) |
+//! | `func_800BEB28` | [`MapModel::layer_model`] (F10) |
+//! | `func_800BEB64` | [`MapModel::layer_vertices`] (F11) |
+//! | `func_800BEB98` | [`MapModel::layer_vertex_set_count`] (F12) |
+//! | `func_800BEBD4` | [`layer_light_section`] (F13) |
+//! | `func_800BEC10` | [`MapModel::points`] (F14) |
+//! | `func_800BEC1C` | [`MapModel::zones`] (F15) |
+//! | `func_800BEC28` | [`MapModel::layer_zone_section`] (F16) |
+//! | `func_800BEC4C` | [`MapModel::grid_bounds`] (F17) |
+//! | `func_800BECCC` | [`MapModel::floor_level`] (F18) |
+//! | `func_800BECE0` | [`MapModel::opaque_bounds`] (F19) |
+//! | `func_800BED18` | [`MapModel::play_bounds`] (F20) |
+//! | `func_800BF420` | [`free_map_model`] (F22) |
+//! | `func_800BF48C` | [`MapModel::set_tint`] (F23) |
+//! | `func_800BF4A4` | [`MapModel::set_layer_collision_enabled`] (F24) |
+//! | `func_800BF710` | [`update_map_sections`] (F32) |
+//! | `func_800BF8BC` | [`load_map_model`] (F34) |
+//!
+//! The rest of the plan (F25 to F29, F31, F33, F35 to F37; `func_800BF8B0`
+//! and `func_800BFAA4` are F35, `MapModel::sections_enabled`) is ported by
+//! the plan's later parts.
 //!
 //! Original globals: `D_801285B0` is [`MapModel`]; its byte +0x77, which
 //! `func_800BE9B0` and `func_800BF3E4` test, is the number of the sections'
@@ -49,13 +72,43 @@
 //!   The selectors come as an argument, since the caller copies them out of
 //!   the state before the up-calls (the plan's F30).
 
+//! * `func_800BEAAC` hands the point and the caller's float to the sections'
+//!   leaf (`_gcmapsects_entrypoint_6`), which writes the float only when it
+//!   answers 1. The port asks [`GeometryWorld::section_water_level_at`]
+//!   (P2-113) and writes the float for a `Some` (the plan's \[O6\]).
+//! * `func_800BEBD4` hands the layer's model to `func_800B27A0`, which is
+//!   `bt_assets`' section at the model's offset +0x38
+//!   ([`Section::VertexNormals`]); the original's `int` without a `return`
+//!   leaves that result in the result register, which the caller uses. A
+//!   layer without a model has no section to ask for: the original would read
+//!   the model's header through a NULL pointer, the port panics (see
+//!   [`layer_light_section`]).
+//! * `func_800BEC4C` (K&R, one argument more than `func_800BECE0` takes) copies
+//!   the opaque layer's box into the caller's corners before it divides
+//!   (plan X1), adds the row's margins as 32-bit sums (they wrap) and so
+//!   stops for a divisor of 0 with the copies in place.
+//! * `func_800BECCC` converts the box's low y to a float with the machine's
+//!   rounding (a `cvt.s.w`), as `as f32` does.
+//! * `func_800BF420` and `func_800BF8BC` hand the block's address (and the
+//!   map) to the leaf `gcmapDll` (`_gcmapDll_entrypoint_4` and `_6`); the leaf
+//!   reads the block through [`SceneState`], so the up-calls take no block.
+//!   `func_800BEAF4` and `func_800BF710` do the same for the sections'
+//!   `_gcmapsects_entrypoint_8` and `_9`.
+//! * `func_800BF48C` and `func_800BF4A4` store the low byte of their
+//!   arguments (raw, plan O1); `func_800BF4A4` writes only a layer that has a
+//!   collision list and has no caller in the game.
+
+use super::sky_layers::flip_vertex_sets;
 use super::{MapLayer, SceneState, SceneWorld};
 use crate::actors::framework::world::{
-    AssetRef, MeshGroupsRef, ModelRenderWorld, ModelSectionRef, PointLightGridRef, TextureBlockRef,
-    VertexBufferRef, ZoneSetRef,
+    AssetRef, MeshGroupsRef, ModelRenderWorld, ModelSectionRef, ModelWorld, PointLightGridRef,
+    TextureBlockRef, VertexBufferRef, ZoneSetRef,
 };
-use crate::world::manager::ManagerWorld;
-use bt_core::math::vec3::IntVec3;
+use crate::world::manager::{ManagerWorld, MapId};
+use crate::world::spatial::GeometryWorld;
+use bt_assets::model::Section;
+use bt_core::math::spatial::divide_bounds_down;
+use bt_core::math::vec3::{IntVec3, Vec3};
 use bt_render::gfx::display_list::DisplayList;
 use bt_render::model::settings::{GeometryTable, ModelPointsHandle};
 
@@ -223,10 +276,147 @@ pub struct MapModel {
 impl MapModel {
     /// The sections' byte (`MapModel` +0x77): the number of the sections'
     /// records, kept in one byte (O1). The plan's F35 (`func_800BF8B0`,
-    /// `func_800BFAA4`) is this accessor; its step is the plan's rest, which
-    /// takes this helper over under its name.
+    /// `func_800BFAA4`) is this accessor; its step is a later part of the
+    /// plan, which takes this helper over under its name.
     fn sections_byte(&self) -> u8 {
         self.sections.records.len() as u8
+    }
+
+    /// A layer's record.
+    pub fn layer(&self, layer: MapLayer) -> &MapLayerRecord {
+        &self.layers[layer as usize]
+    }
+
+    /// A layer's record, to write.
+    pub fn layer_mut(&mut self, layer: MapLayer) -> &mut MapLayerRecord {
+        &mut self.layers[layer as usize]
+    }
+
+    /// F7 \[fixed\]. A layer's mesh groups. \[D\]: the decomp calls it the
+    /// collision data; the address is the block's +0x04.
+    #[doc(alias = "func_800BEA88")]
+    pub fn layer_mesh_groups(&self, layer: MapLayer) -> Option<MeshGroupsRef> {
+        self.layer(layer).mesh_groups
+    }
+
+    /// The model of a layer whose light section is asked for
+    /// ([`layer_light_section`]).
+    ///
+    /// # Panics
+    ///
+    /// For a layer without a model (see [`layer_light_section`]).
+    fn light_model(&self, layer: MapLayer) -> AssetRef {
+        self.layer_model(layer)
+            .expect("map layer: the light section of a layer without a model")
+    }
+
+    /// F10 \[fixed\]. A layer's model.
+    #[doc(alias = "func_800BEB28")]
+    pub fn layer_model(&self, layer: MapLayer) -> Option<AssetRef> {
+        self.layer(layer).model
+    }
+
+    /// F11 \[fixed\]. The vertex set a layer is drawn from now.
+    ///
+    /// # Panics
+    ///
+    /// If the layer's `vertex_set` is not 0 or 1. The original indexes the
+    /// record's words by the byte without a test (a 2 reads the layer's
+    /// vertex-effect section as a vertex block); the byte is 0 from the
+    /// set-up on and only `^ 1` changes it (plan T5), so no state of the game
+    /// reaches the panic.
+    #[doc(alias = "func_800BEB64")]
+    pub fn layer_vertices(&self, layer: MapLayer) -> Option<VertexBufferRef> {
+        let record = self.layer(layer);
+        *record
+            .vertex_sets
+            .get(usize::from(record.vertex_set))
+            .expect("map layer: the vertex set index is beyond the record's two vertex sets")
+    }
+
+    /// F12 \[fixed\]. 2 for a layer with a second vertex set, else 1.
+    #[doc(alias = "func_800BEB98")]
+    pub fn layer_vertex_set_count(&self, layer: MapLayer) -> i32 {
+        if self.layer(layer).vertex_sets[1].is_some() {
+            2
+        } else {
+            1
+        }
+    }
+
+    /// F14 \[fixed\]. The point buffer.
+    #[doc(alias = "func_800BEC10")]
+    pub fn points(&self) -> Option<ModelPointsHandle> {
+        self.points
+    }
+
+    /// F15 \[fixed\]. The zone set (`map_has_zones` is `is_some()`).
+    #[doc(alias = "func_800BEC1C")]
+    pub fn zones(&self) -> Option<ZoneSetRef> {
+        self.zones
+    }
+
+    /// F16 \[fixed\]. A layer's zone section.
+    #[doc(alias = "func_800BEC28")]
+    pub fn layer_zone_section(&self, layer: MapLayer) -> Option<ModelSectionRef> {
+        self.layer(layer).zone_section
+    }
+
+    /// F17 \[fixed; O6 exception X1\]. The opaque layer's box divided down by
+    /// `divisor` and widened by the row's margins (added as 32-bit sums, which
+    /// wrap). The corners are stored before the division, which stops for a
+    /// divisor of 0.
+    ///
+    /// # Panics
+    ///
+    /// For a `divisor` of 0 (the original stops the game), with `low` and
+    /// `high` holding the box's corners as the stop leaves them.
+    #[doc(alias = "func_800BEC4C")]
+    pub fn grid_bounds(&self, low: &mut IntVec3, high: &mut IntVec3, divisor: i32) {
+        (*low, *high) = self.opaque_bounds();
+        divide_bounds_down(low, high, divisor);
+        let (below, above) = (self.row.low_margin, self.row.high_margin);
+        low.x = low.x.wrapping_add(i32::from(below[0]));
+        low.y = low.y.wrapping_add(i32::from(below[1]));
+        low.z = low.z.wrapping_add(i32::from(below[2]));
+        high.x = high.x.wrapping_add(i32::from(above[0]));
+        high.y = high.y.wrapping_add(i32::from(above[1]));
+        high.z = high.z.wrapping_add(i32::from(above[2]));
+    }
+
+    /// F18 \[fixed\]. The y of the opaque box's low corner, as a float.
+    #[doc(alias = "func_800BECCC")]
+    pub fn floor_level(&self) -> f32 {
+        self.opaque_bounds.0.y as f32
+    }
+
+    /// F19 \[fixed\]. The opaque layer's box. K&R: `grid_bounds` passes a third
+    /// argument it does not take.
+    #[doc(alias = "func_800BECE0")]
+    pub fn opaque_bounds(&self) -> (IntVec3, IntVec3) {
+        self.opaque_bounds
+    }
+
+    /// F20 \[fixed, 4b\]. The box of both layers.
+    #[doc(alias = "func_800BED18")]
+    pub fn play_bounds(&self) -> (IntVec3, IntVec3) {
+        self.bounds
+    }
+
+    /// F23 \[fixed\]. Stores the low bytes \[raw\].
+    #[doc(alias = "func_800BF48C")]
+    pub fn set_tint(&mut self, red: i32, green: i32, blue: i32) {
+        self.tint = [red as u8, green as u8, blue as u8];
+    }
+
+    /// F24 \[fixed\]. Stores the low byte, only for a layer with a collision
+    /// list \[O1\]. No caller in the game (decomp `dd255b2`).
+    #[doc(alias = "func_800BF4A4")]
+    pub fn set_layer_collision_enabled(&mut self, layer: MapLayer, enabled: u32) {
+        let record = self.layer_mut(layer);
+        if record.collision.is_some() {
+            record.collision_enabled = enabled as u8;
+        }
     }
 
     /// F21 \[fixed\]. Whether the frame draws a translucent pass: a
@@ -259,21 +449,9 @@ const MAP_DRAW_DISTANCE: f32 = 29999.0;
 /// colour).
 const MAP_ENV_ALPHA: i32 = 255;
 
-/// The vertex buffer a layer is drawn from now: its `vertex_set`'s one of the
-/// two.
-///
-/// # Panics
-///
-/// If the layer's `vertex_set` is not 0 or 1. The original indexes the
-/// record's words by the byte without a test (a 2 reads the layer's vertex
-/// effect section as a vertex block); the byte is 0 from the set-up on and
-/// only `^ 1` changes it (plan T5), so no state of the game reaches the panic.
+/// The vertex buffer a layer is drawn from now ([`MapModel::layer_vertices`]).
 fn layer_vertices<W: SceneState>(world: &W, layer: MapLayer) -> Option<VertexBufferRef> {
-    let record = &world.scene().map.layers[layer as usize];
-    *record
-        .vertex_sets
-        .get(usize::from(record.vertex_set))
-        .expect("map layer: the vertex set index is beyond the record's two vertex sets")
+    world.scene().map.layer_vertices(layer)
 }
 
 /// H1 \[preferred\]. The draw settings of a layer, in the original's order, up
@@ -303,25 +481,10 @@ fn set_up_layer_draw<W: MapDraw>(world: &mut W, layer: MapLayer) {
     world.select_geometry_table(GeometryTable::Scaled);
 }
 
-/// H2 \[preferred\]. The flip of a layer's vertex sets: the mesh groups get
-/// the set just drawn as their other list, the layer's index changes, then the
-/// mesh groups get the new set as their list. The index changes whether the
-/// layer has mesh groups or not.
-fn flip_layer_vertices<W: MapDraw>(world: &mut W, layer: MapLayer) {
-    if let Some(groups) = world.scene().map.layers[layer as usize].mesh_groups {
-        let drawn = layer_vertices(world, layer);
-        world.set_mesh_group_other_vertices(groups, drawn);
-    }
-    world.scene_mut().map.layers[layer as usize].vertex_set ^= 1;
-    if let Some(groups) = world.scene().map.layers[layer as usize].mesh_groups {
-        let next = layer_vertices(world, layer);
-        world.set_mesh_group_vertices(groups, next);
-    }
-}
-
 /// F3 \[fixed\]. Draws a layer that has a model and is visible: the part
 /// selectors, the settings of H1, the draw, the vertex effects, and with a
-/// second vertex set and the world's update enabled the flip of the sets (H2).
+/// second vertex set and the world's update enabled the flip of the sets (the
+/// sky's H5, [`flip_vertex_sets`]).
 /// A layer without a model, or whose `visible` byte is 0, is not touched.
 ///
 /// # Panics
@@ -348,11 +511,14 @@ pub fn draw_map_layer<W: MapDraw>(world: &mut W, list: &mut DisplayList, layer: 
         world.apply_vertex_effects(&mut effects, section, vertices);
         world.scene_mut().map.layers[layer as usize].vertex_effects = Some(effects);
     }
-    if world.scene().map.layers[layer as usize].vertex_sets[1].is_some()
-        && world.update_enabled() != 0
-    {
-        flip_layer_vertices(world, layer);
-    }
+    let record = &world.scene().map.layers[layer as usize];
+    let (groups, sets, shown) = (
+        record.mesh_groups,
+        record.vertex_sets,
+        usize::from(record.vertex_set),
+    );
+    let next = flip_vertex_sets(world, groups, sets, shown);
+    world.scene_mut().map.layers[layer as usize].vertex_set = next as u8;
 }
 
 /// F5 \[fixed\]. The opaque layer, then with sections their opaque models.
@@ -373,6 +539,75 @@ pub fn draw_translucent_map<W: MapDraw>(world: &mut W, list: &mut DisplayList) {
     if world.scene().map.sections_byte() != 0 {
         world.draw_translucent_sections(list);
     }
+}
+
+/// F8 \[fixed, 4b\]. 0 on a map without sections (`value` untouched); else
+/// what [`GeometryWorld::section_water_level_at`] answers (P2-113): 1 and the
+/// level through `value` for `Some(level)`, 0 for `None` \[O6: the float is
+/// written only on that path, and the callers read their variable after
+/// either path\].
+#[doc(alias = "func_800BEAAC")]
+pub fn section_value_at<W: SceneState + GeometryWorld>(
+    world: &mut W,
+    point: &Vec3,
+    value: &mut f32,
+) -> i32 {
+    if world.scene().map.sections_byte() == 0 {
+        return 0;
+    }
+    match world.section_water_level_at(point) {
+        Some(level) => {
+            *value = level;
+            1
+        }
+        None => 0,
+    }
+}
+
+/// F9 \[fixed\]. With sections: the sections' refresh (one caller, the party).
+#[doc(alias = "func_800BEAF4")]
+pub fn refresh_map_sections<W: SceneState + SceneWorld>(world: &mut W) {
+    if world.scene().map.sections_byte() != 0 {
+        world.refresh_sections();
+    }
+}
+
+/// F13 \[fixed\]. The section of a layer's model that the point lights
+/// recolour (the model's vertex normals, `func_800B27A0`). \[D\]: the
+/// original's `int` has no `return`; the callee's result is used.
+///
+/// # Panics
+///
+/// For a layer without a model: the original reads the model's header through
+/// a NULL pointer. Its caller asks only for a layer that has point lights,
+/// which the set-up gives only to a layer with a model. Glitch candidate.
+#[doc(alias = "func_800BEBD4")]
+pub fn layer_light_section<W: SceneState + ModelWorld>(
+    world: &mut W,
+    layer: MapLayer,
+) -> Option<ModelSectionRef> {
+    let model = world.scene().map.light_model(layer);
+    world.model_section(model, Section::VertexNormals)
+}
+
+/// F22 \[fixed\]. Frees the map's models (the leaf's step).
+#[doc(alias = "func_800BF420")]
+pub fn free_map_model<W: SceneWorld>(world: &mut W) {
+    world.free_map_model_data();
+}
+
+/// F32 \[fixed\]. With sections: their frame.
+#[doc(alias = "func_800BF710")]
+pub fn update_map_sections<W: SceneState + SceneWorld>(world: &mut W) {
+    if world.scene().map.sections_byte() != 0 {
+        world.update_sections();
+    }
+}
+
+/// F34 \[fixed\]. Loads the map's models (the leaf's step with the map).
+#[doc(alias = "func_800BF8BC")]
+pub fn load_map_model<W: SceneWorld>(world: &mut W, map: MapId) {
+    world.load_map_textures(map);
 }
 
 #[cfg(test)]
@@ -429,6 +664,158 @@ mod tests {
         let mut world = StateOnly(Scene::default());
         world.0.map.layers[0].vertex_set = 2;
         let _ = layer_vertices(&world, MapLayer::Opaque);
+    }
+
+    #[test]
+    fn the_getters_read_the_layers_fields() {
+        let mut map = MapModel::default();
+        map.layers[0].mesh_groups = Some(MeshGroupsRef(1));
+        map.layers[1].mesh_groups = Some(MeshGroupsRef(2));
+        map.layers[0].model = Some(AssetRef(3));
+        map.layers[1].zone_section = Some(ModelSectionRef(4));
+        map.points = Some(ModelPointsHandle(5));
+        map.zones = Some(ZoneSetRef(6));
+        assert_eq!(
+            map.layer_mesh_groups(MapLayer::Opaque),
+            Some(MeshGroupsRef(1))
+        );
+        assert_eq!(
+            map.layer_mesh_groups(MapLayer::Translucent),
+            Some(MeshGroupsRef(2))
+        );
+        assert_eq!(map.layer_model(MapLayer::Opaque), Some(AssetRef(3)));
+        assert_eq!(map.layer_model(MapLayer::Translucent), None);
+        assert_eq!(map.layer_zone_section(MapLayer::Opaque), None);
+        assert_eq!(
+            map.layer_zone_section(MapLayer::Translucent),
+            Some(ModelSectionRef(4))
+        );
+        assert_eq!(map.points(), Some(ModelPointsHandle(5)));
+        assert_eq!(map.zones(), Some(ZoneSetRef(6)));
+    }
+
+    #[test]
+    fn a_layer_has_two_vertex_sets_with_a_second_one() {
+        let mut map = MapModel::default();
+        assert_eq!(map.layer_vertex_set_count(MapLayer::Opaque), 1);
+        map.layers[1].vertex_sets[1] = Some(VertexBufferRef(9));
+        assert_eq!(map.layer_vertex_set_count(MapLayer::Opaque), 1);
+        assert_eq!(map.layer_vertex_set_count(MapLayer::Translucent), 2);
+    }
+
+    #[test]
+    fn the_grid_bounds_are_the_divided_box_and_the_margins() {
+        let mut map = MapModel {
+            opaque_bounds: (IntVec3::new(-250, 0, 1000), IntVec3::new(999, 10, -1)),
+            ..MapModel::default()
+        };
+        map.row.low_margin = [-1, 0, 127];
+        map.row.high_margin = [1, -128, 2];
+        let (mut low, mut high) = (IntVec3::default(), IntVec3::default());
+        map.grid_bounds(&mut low, &mut high, 100);
+        // a negative component is divided down by one more (bt_core)
+        assert_eq!(low, IntVec3::new(-3 - 1, 0, 10 + 127));
+        assert_eq!(high, IntVec3::new(9 + 1, 0 - 128, -1 + 2));
+    }
+
+    #[test]
+    fn the_margins_are_added_as_wrapping_32_bit_sums() {
+        let mut map = MapModel {
+            opaque_bounds: (IntVec3::new(i32::MIN, 0, 0), IntVec3::new(i32::MAX, 0, 0)),
+            ..MapModel::default()
+        };
+        map.row.low_margin = [-1, 0, 0];
+        map.row.high_margin = [1, 0, 0];
+        let (mut low, mut high) = (IntVec3::default(), IntVec3::default());
+        map.grid_bounds(&mut low, &mut high, 1);
+        // i32::MIN / 1 - 1 wraps in the division, then the margin is added
+        assert_eq!(low.x, i32::MAX.wrapping_add(-1));
+        assert_eq!(high.x, i32::MIN);
+    }
+
+    #[test]
+    fn a_divisor_of_zero_stops_the_grid_bounds_with_the_corners_stored() {
+        let map = MapModel {
+            opaque_bounds: (IntVec3::new(1, 2, 3), IntVec3::new(4, 5, 6)),
+            ..MapModel::default()
+        };
+        let (mut low, mut high) = (IntVec3::default(), IntVec3::default());
+        let stopped = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            map.grid_bounds(&mut low, &mut high, 0)
+        }));
+        assert!(stopped.is_err());
+        assert_eq!(low, IntVec3::new(1, 2, 3));
+        assert_eq!(high, IntVec3::new(4, 5, 6));
+    }
+
+    #[test]
+    #[should_panic(expected = "map layer: the light section of a layer without a model")]
+    fn the_light_section_of_a_layer_without_a_model_panics() {
+        let mut map = MapModel::default();
+        map.layers[1].model = Some(AssetRef(1));
+        assert_eq!(map.light_model(MapLayer::Translucent), AssetRef(1));
+        map.light_model(MapLayer::Opaque);
+    }
+
+    #[test]
+    fn the_floor_level_is_the_low_corners_y_rounded_as_a_float() {
+        let mut map = MapModel::default();
+        map.opaque_bounds.0 = IntVec3::new(0, -1234, 0);
+        assert_eq!(map.floor_level(), -1234.0);
+        map.opaque_bounds.0.y = 16_777_217;
+        assert_eq!(map.floor_level(), 16_777_216.0);
+        map.opaque_bounds.0.y = i32::MIN;
+        assert_eq!(map.floor_level(), -2147483648.0);
+    }
+
+    #[test]
+    fn the_boxes_are_handed_out_as_they_are() {
+        let map = MapModel {
+            opaque_bounds: (IntVec3::new(1, 2, 3), IntVec3::new(4, 5, 6)),
+            bounds: (IntVec3::new(-1, -2, -3), IntVec3::new(-4, -5, -6)),
+            ..MapModel::default()
+        };
+        assert_eq!(
+            map.opaque_bounds(),
+            (IntVec3::new(1, 2, 3), IntVec3::new(4, 5, 6))
+        );
+        assert_eq!(
+            map.play_bounds(),
+            (IntVec3::new(-1, -2, -3), IntVec3::new(-4, -5, -6))
+        );
+    }
+
+    #[test]
+    fn the_tint_stores_the_low_bytes() {
+        let mut map = MapModel::default();
+        map.set_tint(0x1FF, -1, 0x100);
+        assert_eq!(map.tint, [0xFF, 0xFF, 0]);
+        map.set_tint(1, 2, 3);
+        assert_eq!(map.tint, [1, 2, 3]);
+    }
+
+    #[test]
+    fn the_collision_flag_is_stored_only_for_a_layer_with_a_collision_list() {
+        let mut map = MapModel::default();
+        map.set_layer_collision_enabled(MapLayer::Opaque, 0x1FF);
+        assert_eq!(map.layers[0].collision_enabled, 0);
+        map.layers[0].collision = Some(ModelSectionRef(1));
+        map.set_layer_collision_enabled(MapLayer::Opaque, 0x1FF);
+        assert_eq!(map.layers[0].collision_enabled, 0xFF);
+        map.set_layer_collision_enabled(MapLayer::Translucent, 1);
+        assert_eq!(map.layers[1].collision_enabled, 0);
+    }
+
+    #[test]
+    fn the_vertex_set_getter_follows_the_layers_byte() {
+        let mut map = MapModel::default();
+        map.layers[1].vertex_sets = [Some(VertexBufferRef(7)), None];
+        assert_eq!(
+            map.layer_vertices(MapLayer::Translucent),
+            Some(VertexBufferRef(7))
+        );
+        map.layers[1].vertex_set = 1;
+        assert_eq!(map.layer_vertices(MapLayer::Translucent), None);
     }
 
     #[test]
