@@ -1,0 +1,375 @@
+# Harness specification for bt_game_core::world::spatial::grid, the plan's rest
+# `rest_spatial_grid_a` (g1/spatial_grid.md; docs/VERIFICATION.md section 4):
+# the first part of core2/1E96E60.c (decomp dd255b2), a grid of 3 x 3 x 3 cubes (the lowest cube (-1, -2, 0)).
+#
+# D_80128410 is one block of 0x48 bytes (the cube array's pointer, the lowest
+# and highest cube coordinates, the two strides, the cube count, the
+# dimensions, the outside cube at +0x34 (D_80128444), the cube size at +0x3C
+# (D_8012844C), the inverse cube size at +0x40 (D_80128450) and the plain-node
+# array's pointer at +0x44 (D_80128454)); the cube array is an object of the
+# case (27 cubes of 8 bytes) that the pointers of the original point into: a
+# cube is its pointer for the original and its id for the port, the adapter
+# turns one into the other (the array's address plus 8 times the id; the
+# address of D_80128444 for the outside cube).
+#
+# This file: 3 x 3 x 3 cubes, the lowest cube (-1, -2, 0): the axes differ, so a swapped axis shows.
+
+module = "bt_game_core::world::spatial::grid"
+tu = "core2/1E96E60.c"
+# The functions read the grid's block and write a caller's array or return a
+# value or an address: snapshot (R-6.5), confirmed.
+verification = "snapshot"
+callees = "function"
+cases = 800
+
+# ---- layouts ----
+
+[[layout]]
+name = "Grid"
+size = 0x48
+fields = [
+  { offset = 0x00, type = "ptr", name = "cubes", points_to = "CubeArray" },
+  { offset = 0x04, type = "i32", name = "min_x", range = [-1.0, -1.0] },
+  { offset = 0x08, type = "i32", name = "min_y", range = [-2.0, -2.0] },
+  { offset = 0x0C, type = "i32", name = "min_z", range = [0.0, 0.0] },
+  { offset = 0x10, type = "i32", name = "max_x", range = [1.0, 1.0] },
+  { offset = 0x14, type = "i32", name = "max_y", range = [0.0, 0.0] },
+  { offset = 0x18, type = "i32", name = "max_z", range = [2.0, 2.0] },
+  { offset = 0x1C, type = "i32", name = "stride_y", range = [3.0, 3.0] },
+  { offset = 0x20, type = "i32", name = "stride_z", range = [9.0, 9.0] },
+  { offset = 0x24, type = "i32", name = "cube_count", range = [27.0, 27.0] },
+  { offset = 0x28, type = "i32", name = "dim_x", range = [3.0, 3.0] },
+  { offset = 0x2C, type = "i32", name = "dim_y", range = [3.0, 3.0] },
+  { offset = 0x30, type = "i32", name = "dim_z", range = [3.0, 3.0] },
+  { offset = 0x34, type = "i16[4]", name = "outside_ranges", range = "any" },
+  { offset = 0x3C, type = "i16", name = "cube_size", range = [500.0, 1000.0], special = [500, 1000] },
+  { offset = 0x3E, type = "u8", name = "outside_plain_nodes", range = "any" },
+  { offset = 0x40, type = "f32", name = "inverse_cube_size", range = [0.001, 0.002], special = [0.001, 0.002] },
+  { offset = 0x44, type = "ptr", name = "plain_nodes" },
+]
+
+# The cube array (0x1B cubes of 8 bytes); the functions only address it.
+[[layout]]
+name = "CubeArray"
+size = 0xD8
+fields = []
+
+# The cube coordinates of the shape: one cube beyond the grid on each side.
+[[layout]]
+name = "CubeCoordinates"
+size = 0xC
+fields = [
+  { offset = 0x00, type = "i32", name = "x", range = [-2.0, 2.0], special = [-2, -1, 0, 1, 2] },
+  { offset = 0x04, type = "i32", name = "y", range = [-3.0, 1.0], special = [-3, -2, -1, 0, 1] },
+  { offset = 0x08, type = "i32", name = "z", range = [-1.0, 3.0], special = [-1, 0, 1, 2, 3] },
+]
+
+# Every axis may be beyond the 32-bit range: the stop is on the first axis in most cases.
+[[layout]]
+name = "PointStop1"
+size = 0xC
+fields = [
+  { offset = 0x00, type = "f32", name = "x", range = [-4000000000000.0, 4000000000000.0], special = [0.0, 1000000000.0, 500000000000.0, 1000000000000.0, 2000000000000.0, -500000000000.0, -1000000000000.0, -2000000000000.0] },
+  { offset = 0x04, type = "f32", name = "y", range = [-4000000000000.0, 4000000000000.0], special = [0.0, 1000000000.0, 500000000000.0, 1000000000000.0, 2000000000000.0, -500000000000.0, -1000000000000.0, -2000000000000.0] },
+  { offset = 0x08, type = "f32", name = "z", range = [-4000000000000.0, 4000000000000.0], special = [0.0, 1000000000.0, 500000000000.0, 1000000000000.0, 2000000000000.0, -500000000000.0, -1000000000000.0, -2000000000000.0] },
+]
+
+# The first axis converts, the second may stop (the first is stored).
+[[layout]]
+name = "PointStop2"
+size = 0xC
+fields = [
+  { offset = 0x00, type = "f32", name = "x", range = [-1500.0, 1500.0], special = [0.0, 1000000000.0, 500000000000.0, 1000000000000.0, 2000000000000.0, -500000000000.0, -1000000000000.0, -2000000000000.0] },
+  { offset = 0x04, type = "f32", name = "y", range = [-4000000000000.0, 4000000000000.0], special = [0.0, 1000000000.0, 500000000000.0, 1000000000000.0, 2000000000000.0, -500000000000.0, -1000000000000.0, -2000000000000.0] },
+  { offset = 0x08, type = "f32", name = "z", range = [-4000000000000.0, 4000000000000.0], special = [0.0, 1000000000.0, 500000000000.0, 1000000000000.0, 2000000000000.0, -500000000000.0, -1000000000000.0, -2000000000000.0] },
+]
+
+# The first two axes convert, the third may stop.
+[[layout]]
+name = "PointStop3"
+size = 0xC
+fields = [
+  { offset = 0x00, type = "f32", name = "x", range = [-1500.0, 1500.0], special = [0.0, 1000000000.0, 500000000000.0, 1000000000000.0, 2000000000000.0, -500000000000.0, -1000000000000.0, -2000000000000.0] },
+  { offset = 0x04, type = "f32", name = "y", range = [-1500.0, 1500.0], special = [0.0, 1000000000.0, 500000000000.0, 1000000000000.0, 2000000000000.0, -500000000000.0, -1000000000000.0, -2000000000000.0] },
+  { offset = 0x08, type = "f32", name = "z", range = [-4000000000000.0, 4000000000000.0], special = [0.0, 1000000000.0, 500000000000.0, 1000000000000.0, 2000000000000.0, -500000000000.0, -1000000000000.0, -2000000000000.0] },
+]
+
+# Every axis converts.
+[[layout]]
+name = "PointNear"
+size = 0xC
+fields = [
+  { offset = 0x00, type = "f32", name = "x", range = [-1500.0, 1500.0], special = [0.0, 1000000000.0, 500000000000.0, 1000000000000.0, 2000000000000.0, -500000000000.0, -1000000000000.0, -2000000000000.0] },
+  { offset = 0x04, type = "f32", name = "y", range = [-1500.0, 1500.0], special = [0.0, 1000000000.0, 500000000000.0, 1000000000000.0, 2000000000000.0, -500000000000.0, -1000000000000.0, -2000000000000.0] },
+  { offset = 0x08, type = "f32", name = "z", range = [-1500.0, 1500.0], special = [0.0, 1000000000.0, 500000000000.0, 1000000000000.0, 2000000000000.0, -500000000000.0, -1000000000000.0, -2000000000000.0] },
+]
+
+# ---- state ----
+
+[[state]]
+name = "grid"
+global = "D_80128410"
+layout = "Grid"
+
+# ---- the functions ----
+
+# F4. The cube coordinates of a float position, clamped to the grid; the
+# axes are stored one by one into the caller's array.
+[[function]]
+original = "func_800BD64C"
+rust = "CubeGrid::clamped_coordinates"
+b10 = "the product of a coordinate, or of a corner (a coordinate less or plus the radius), with the inverse cube size is subnormal when the coordinate or the radius is just above the smallest normal float: the console flushes it to zero and converts 0, the port's truncate_to_i32 panics on the subnormal (B-10, docs/DEVIATIONS.md section 5). The callers pass world coordinates and the radius of a query."
+inputs = [
+  { name = "cube", type = "i32[3]", range = "any" },
+  { name = "pos", type = "f32[3]", range = [-2200.0, 2200.0], special = [0.0, -0.0, 0.5, -0.5, 1.0, -1.0, 499.0, 499.5, 500.0, 500.5, 999.0, 999.5, 1000.0, 1000.5, -499.0, -499.5, -500.0, -500.5, -999.5, -1000.0, 1499.5, 1500.0, 1999.5, 2000.0] },
+]
+notes = "Below zero the product is one less before the conversion; each axis is clamped to its own lowest and highest cube (the axes of the shape differ, so a swapped axis shows). The array holds random values before the call and is compared after it."
+
+# F4 stopping: the product of an axis beyond the 32-bit integers stops the
+# original; the axes before it are stored (X1, O9).
+[[function]]
+original = "func_800BD64C"
+rust = "CubeGrid::clamped_coordinates"
+traps = "float_to_int"
+inputs = [
+  { name = "cube", type = "i32[3]", range = "any" },
+  { name = "pos", type = "PointStop1*" },
+]
+notes = "Stop on the first axis (mostly): every axis may be beyond the 32-bit range."
+
+# F4 stopping: the product of an axis beyond the 32-bit integers stops the
+# original; the axes before it are stored (X1, O9).
+[[function]]
+original = "func_800BD64C"
+rust = "CubeGrid::clamped_coordinates"
+traps = "float_to_int"
+inputs = [
+  { name = "cube", type = "i32[3]", range = "any" },
+  { name = "pos", type = "PointStop2*" },
+]
+notes = "Stop on the second axis: x converts, y and z may be beyond the 32-bit range."
+
+# F4 stopping: the product of an axis beyond the 32-bit integers stops the
+# original; the axes before it are stored (X1, O9).
+[[function]]
+original = "func_800BD64C"
+rust = "CubeGrid::clamped_coordinates"
+traps = "float_to_int"
+inputs = [
+  { name = "cube", type = "i32[3]", range = "any" },
+  { name = "pos", type = "PointStop3*" },
+]
+notes = "Stop on the third axis: x and y convert, z may be beyond the 32-bit range."
+
+# F5. The cubes a box of two points and a margin covers (the plan's pair, as the
+# arrays the original writes: `cube_range` is `cube_range_into` on locals).
+[[function]]
+original = "func_800BD708"
+rust = "CubeGrid::cube_range"
+b10 = "the product of a coordinate, or of a corner (a coordinate less or plus the radius), with the inverse cube size is subnormal when the coordinate or the radius is just above the smallest normal float: the console flushes it to zero and converts 0, the port's truncate_to_i32 panics on the subnormal (B-10, docs/DEVIATIONS.md section 5). The callers pass world coordinates and the radius of a query."
+inputs = [
+  { name = "cube_min", type = "i32[3]", range = "any" },
+  { name = "cube_max", type = "i32[3]", range = "any" },
+  { name = "pos_a", type = "f32[3]", range = [-2200.0, 2200.0], special = [0.0, -0.0, 0.5, -0.5, 1.0, -1.0, 499.0, 499.5, 500.0, 500.5, 999.0, 999.5, 1000.0, 1000.5, -499.0, -499.5, -500.0, -500.5, -999.5, -1000.0, 1499.5, 1500.0, 1999.5, 2000.0] },
+  { name = "pos_b", type = "f32[3]", range = [-2200.0, 2200.0], special = [0.0, -0.0, 0.5, -0.5, 1.0, -1.0, 499.0, 499.5, 500.0, 500.5, 999.0, 999.5, 1000.0, 1000.5, -499.0, -499.5, -500.0, -500.5, -999.5, -1000.0, 1499.5, 1500.0, 1999.5, 2000.0] },
+  { name = "radius", type = "f32", range = [0.0, 700.0], special = [0.0, 1.0, 249.0, 250.0, 499.0, 500.0, 501.0, 1000.0, 5000.0] },
+]
+notes = "The points come in either order per axis (drawn independently); the low corner is clamped from below only, the high corner from above only. Margin 0 and large."
+
+# F5 stopping (PointStop1, PointStop1): a corner beyond the 32-bit range stops the
+# original; the corners before it are stored in the caller's arrays (X1,
+# Q-4b1-5), which `cube_range_into` reproduces.
+[[function]]
+original = "func_800BD708"
+rust = "CubeGrid::cube_range_into"
+traps = "float_to_int"
+b10 = "the product of a coordinate, or of a corner (a coordinate less or plus the radius), with the inverse cube size is subnormal when the coordinate or the radius is just above the smallest normal float: the console flushes it to zero and converts 0, the port's truncate_to_i32 panics on the subnormal (B-10, docs/DEVIATIONS.md section 5). The callers pass world coordinates and the radius of a query."
+inputs = [
+  { name = "cube_min", type = "i32[3]", range = "any" },
+  { name = "cube_max", type = "i32[3]", range = "any" },
+  { name = "pos_a", type = "PointStop1*" },
+  { name = "pos_b", type = "PointStop1*" },
+  { name = "radius", type = "f32", range = [0.0, 700.0], special = [0.0, 1.0, 500.0] },
+]
+notes = "Stopping inputs: each axis may stop at the low or at the high corner."
+
+# F5 stopping (PointStop2, PointStop2): a corner beyond the 32-bit range stops the
+# original; the corners before it are stored in the caller's arrays (X1,
+# Q-4b1-5), which `cube_range_into` reproduces.
+[[function]]
+original = "func_800BD708"
+rust = "CubeGrid::cube_range_into"
+traps = "float_to_int"
+b10 = "the product of a coordinate, or of a corner (a coordinate less or plus the radius), with the inverse cube size is subnormal when the coordinate or the radius is just above the smallest normal float: the console flushes it to zero and converts 0, the port's truncate_to_i32 panics on the subnormal (B-10, docs/DEVIATIONS.md section 5). The callers pass world coordinates and the radius of a query."
+inputs = [
+  { name = "cube_min", type = "i32[3]", range = "any" },
+  { name = "cube_max", type = "i32[3]", range = "any" },
+  { name = "pos_a", type = "PointStop2*" },
+  { name = "pos_b", type = "PointStop2*" },
+  { name = "radius", type = "f32", range = [0.0, 700.0], special = [0.0, 1.0, 500.0] },
+]
+notes = "Stopping inputs: each axis may stop at the low or at the high corner."
+
+# F5 stopping (PointStop3, PointStop3): a corner beyond the 32-bit range stops the
+# original; the corners before it are stored in the caller's arrays (X1,
+# Q-4b1-5), which `cube_range_into` reproduces.
+[[function]]
+original = "func_800BD708"
+rust = "CubeGrid::cube_range_into"
+traps = "float_to_int"
+b10 = "the product of a coordinate, or of a corner (a coordinate less or plus the radius), with the inverse cube size is subnormal when the coordinate or the radius is just above the smallest normal float: the console flushes it to zero and converts 0, the port's truncate_to_i32 panics on the subnormal (B-10, docs/DEVIATIONS.md section 5). The callers pass world coordinates and the radius of a query."
+inputs = [
+  { name = "cube_min", type = "i32[3]", range = "any" },
+  { name = "cube_max", type = "i32[3]", range = "any" },
+  { name = "pos_a", type = "PointStop3*" },
+  { name = "pos_b", type = "PointStop3*" },
+  { name = "radius", type = "f32", range = [0.0, 700.0], special = [0.0, 1.0, 500.0] },
+]
+notes = "Stopping inputs: each axis may stop at the low or at the high corner."
+
+# F5 stopping (PointNear, PointStop2): a corner beyond the 32-bit range stops the
+# original; the corners before it are stored in the caller's arrays (X1,
+# Q-4b1-5), which `cube_range_into` reproduces.
+[[function]]
+original = "func_800BD708"
+rust = "CubeGrid::cube_range_into"
+traps = "float_to_int"
+b10 = "the product of a coordinate, or of a corner (a coordinate less or plus the radius), with the inverse cube size is subnormal when the coordinate or the radius is just above the smallest normal float: the console flushes it to zero and converts 0, the port's truncate_to_i32 panics on the subnormal (B-10, docs/DEVIATIONS.md section 5). The callers pass world coordinates and the radius of a query."
+inputs = [
+  { name = "cube_min", type = "i32[3]", range = "any" },
+  { name = "cube_max", type = "i32[3]", range = "any" },
+  { name = "pos_a", type = "PointNear*" },
+  { name = "pos_b", type = "PointStop2*" },
+  { name = "radius", type = "f32", range = [0.0, 700.0], special = [0.0, 1.0, 500.0] },
+]
+notes = "Stopping inputs: each axis may stop at the low or at the high corner."
+
+# F5 stopping (PointNear, PointStop3): a corner beyond the 32-bit range stops the
+# original; the corners before it are stored in the caller's arrays (X1,
+# Q-4b1-5), which `cube_range_into` reproduces.
+[[function]]
+original = "func_800BD708"
+rust = "CubeGrid::cube_range_into"
+traps = "float_to_int"
+b10 = "the product of a coordinate, or of a corner (a coordinate less or plus the radius), with the inverse cube size is subnormal when the coordinate or the radius is just above the smallest normal float: the console flushes it to zero and converts 0, the port's truncate_to_i32 panics on the subnormal (B-10, docs/DEVIATIONS.md section 5). The callers pass world coordinates and the radius of a query."
+inputs = [
+  { name = "cube_min", type = "i32[3]", range = "any" },
+  { name = "cube_max", type = "i32[3]", range = "any" },
+  { name = "pos_a", type = "PointNear*" },
+  { name = "pos_b", type = "PointStop3*" },
+  { name = "radius", type = "f32", range = [0.0, 700.0], special = [0.0, 1.0, 500.0] },
+]
+notes = "Stopping inputs: each axis may stop at the low or at the high corner."
+
+# F5 stopping (PointStop2, PointNear): a corner beyond the 32-bit range stops the
+# original; the corners before it are stored in the caller's arrays (X1,
+# Q-4b1-5), which `cube_range_into` reproduces.
+[[function]]
+original = "func_800BD708"
+rust = "CubeGrid::cube_range_into"
+traps = "float_to_int"
+b10 = "the product of a coordinate, or of a corner (a coordinate less or plus the radius), with the inverse cube size is subnormal when the coordinate or the radius is just above the smallest normal float: the console flushes it to zero and converts 0, the port's truncate_to_i32 panics on the subnormal (B-10, docs/DEVIATIONS.md section 5). The callers pass world coordinates and the radius of a query."
+inputs = [
+  { name = "cube_min", type = "i32[3]", range = "any" },
+  { name = "cube_max", type = "i32[3]", range = "any" },
+  { name = "pos_a", type = "PointStop2*" },
+  { name = "pos_b", type = "PointNear*" },
+  { name = "radius", type = "f32", range = [0.0, 700.0], special = [0.0, 1.0, 500.0] },
+]
+notes = "Stopping inputs: each axis may stop at the low or at the high corner."
+
+# F5 stopping (PointStop3, PointNear): a corner beyond the 32-bit range stops the
+# original; the corners before it are stored in the caller's arrays (X1,
+# Q-4b1-5), which `cube_range_into` reproduces.
+[[function]]
+original = "func_800BD708"
+rust = "CubeGrid::cube_range_into"
+traps = "float_to_int"
+b10 = "the product of a coordinate, or of a corner (a coordinate less or plus the radius), with the inverse cube size is subnormal when the coordinate or the radius is just above the smallest normal float: the console flushes it to zero and converts 0, the port's truncate_to_i32 panics on the subnormal (B-10, docs/DEVIATIONS.md section 5). The callers pass world coordinates and the radius of a query."
+inputs = [
+  { name = "cube_min", type = "i32[3]", range = "any" },
+  { name = "cube_max", type = "i32[3]", range = "any" },
+  { name = "pos_a", type = "PointStop3*" },
+  { name = "pos_b", type = "PointNear*" },
+  { name = "radius", type = "f32", range = [0.0, 700.0], special = [0.0, 1.0, 500.0] },
+]
+notes = "Stopping inputs: each axis may stop at the low or at the high corner."
+
+# F8. The id of the cube a whole-unit position lies in; -1 outside the grid.
+[[function]]
+original = "func_800BD97C"
+rust = "CubeGrid::cube_id_at"
+returns = "i32"
+allow = ["func_800EFB58"]
+inputs = [
+  { name = "pos", type = "i32[3]", range = [-2200.0, 2200.0], special = [-2001, -2000, -1001, -1000, -999, -501, -500, -499, -250, -1, 0, 1, 249, 499, 500, 501, 999, 1000, 1001, 1499, 1500, 1999, 2000, 2001] },
+]
+notes = "Both sides of 0 and of each end of the grid; exactly on a cube's edge and one unit below. The subtraction func_800EFB58 runs for real."
+
+# F10. The cube of cube coordinates (the pointer of the original is the id of
+# the port); the outside cube beyond the grid.
+[[function]]
+original = "func_800BDAD4"
+rust = "CubeGrid::cube_at_coordinates"
+returns = "ptr"
+inputs = [
+  { name = "coords", type = "CubeCoordinates*" },
+]
+notes = "Each axis below, inside and above the grid's cubes."
+
+# F11. The cube of a whole-unit position. [D] K&R: declared without
+# parameters, the position passes through the register.
+[[function]]
+original = "func_800BDBC4"
+rust = "CubeGrid::cube_at"
+returns = "ptr"
+allow = ["func_800BD97C", "func_800BDB9C", "func_800EFB58"]
+inputs = [
+  { name = "pos", type = "i32[3]", range = [-2200.0, 2200.0], special = [-2001, -2000, -1001, -1000, -999, -501, -500, -499, -250, -1, 0, 1, 249, 499, 500, 501, 999, 1000, 1001, 1499, 1500, 1999, 2000, 2001] },
+]
+notes = "The callees (the id of the position, the cube of an id) run for real."
+
+# F12. The cube of a float position, each coordinate truncated.
+[[function]]
+original = "func_800BDBEC"
+rust = "CubeGrid::cube_at_point"
+returns = "ptr"
+allow = ["func_800BDBC4", "func_800BD97C", "func_800BDB9C", "func_800EFB58"]
+inputs = [
+  { name = "pos", type = "f32[3]", range = [-2200.0, 2200.0], special = [0.0, -0.0, 0.5, -0.5, 1.0, -1.0, 499.0, 499.5, 500.0, 500.5, 999.0, 999.5, 1000.0, 1000.5, -499.0, -499.5, -500.0, -500.5, -999.5, -1000.0, 1499.5, 1500.0, 1999.5, 2000.0] },
+]
+notes = "The three truncations come first (they can stop: the next entry)."
+
+[[function]]
+original = "func_800BDBEC"
+rust = "CubeGrid::cube_at_point"
+returns = "ptr"
+traps = "float_to_int"
+allow = ["func_800BDBC4", "func_800BD97C", "func_800BDB9C", "func_800EFB58"]
+inputs = [
+  { name = "pos", type = "PointStop1*" },
+]
+notes = "Stopping inputs: an axis beyond the 32-bit range stops the truncations."
+
+[[function]]
+original = "func_800BDBEC"
+rust = "CubeGrid::cube_at_point"
+returns = "ptr"
+traps = "float_to_int"
+allow = ["func_800BDBC4", "func_800BD97C", "func_800BDB9C", "func_800EFB58"]
+inputs = [
+  { name = "pos", type = "PointStop3*" },
+]
+notes = "Stopping inputs: the third axis stops after two truncations."
+
+# F6. The cube coordinates of a cube of the array: the pointer input is a
+# cube of the array (the test sets it).
+[[function]]
+original = "func_800BD860"
+rust = "CubeGrid::coordinates_of"
+allow = []
+inputs = [
+  { name = "cube", type = "ptr" },
+  { name = "coords", type = "i32[3]", range = "any" },
+]
+notes = "No caller in the game. The test points `cube` to a cube of the array (the first and the last in a quarter of the cases each); the outside cube is outside the port's domain (it panics: a narrowed domain)."

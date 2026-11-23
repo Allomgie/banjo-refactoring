@@ -1,0 +1,86 @@
+# Harness specification for bt_game_core::world::spatial::grid, the plan's rest
+# `rest_spatial_grid_a` (g1/spatial_grid.md; docs/VERIFICATION.md section 4):
+# the first part of core2/1E96E60.c (decomp dd255b2), the product of a position and the inverse cube size reaches 2^31.
+#
+# D_80128410 is one block of 0x48 bytes (the cube array's pointer, the lowest
+# and highest cube coordinates, the two strides, the cube count, the
+# dimensions, the outside cube at +0x34 (D_80128444), the cube size at +0x3C
+# (D_8012844C), the inverse cube size at +0x40 (D_80128450) and the plain-node
+# array's pointer at +0x44 (D_80128454)); the cube array is an object of the
+# case (27 cubes of 8 bytes) that the pointers of the original point into: a
+# cube is its pointer for the original and its id for the port, the adapter
+# turns one into the other (the array's address plus 8 times the id; the
+# address of D_80128444 for the outside cube).
+#
+# The inverse cube size is 1.0 or 0.5 here (a cube edge of 1 or 2 units, which no
+# map of the game has; the specification only shows that the stop of the
+# conversion is reproduced, with the three conversions before any result).
+
+module = "bt_game_core::world::spatial::grid"
+tu = "core2/1E96E60.c"
+verification = "snapshot"
+callees = "function"
+cases = 800
+
+# ---- layouts ----
+
+[[layout]]
+name = "Grid"
+size = 0x48
+fields = [
+  { offset = 0x00, type = "ptr", name = "cubes", points_to = "CubeArray" },
+  { offset = 0x04, type = "i32", name = "min_x", range = [-8.0, 0.0], special = [-1, 0, 1] },
+  { offset = 0x08, type = "i32", name = "min_y", range = [-8.0, 0.0], special = [-1, 0, 1] },
+  { offset = 0x0C, type = "i32", name = "min_z", range = [-8.0, 0.0], special = [-1, 0, 1] },
+  { offset = 0x10, type = "i32", name = "max_x", range = [0.0, 8.0], special = [-1, 0, 1] },
+  { offset = 0x14, type = "i32", name = "max_y", range = [0.0, 8.0], special = [-1, 0, 1] },
+  { offset = 0x18, type = "i32", name = "max_z", range = [0.0, 8.0], special = [-1, 0, 1] },
+  { offset = 0x1C, type = "i32", name = "stride_y", range = "any", special = [1, 2, 3, 9, -1, 2147483647, -2147483648, 65536, 1073741824] },
+  { offset = 0x20, type = "i32", name = "stride_z", range = "any", special = [1, 2, 3, 9, -1, 2147483647, -2147483648, 65536, 1073741824] },
+  { offset = 0x24, type = "i32", name = "cube_count", range = "any", special = [0, 27, 8] },
+  { offset = 0x28, type = "i32", name = "dim_x", range = "any" },
+  { offset = 0x2C, type = "i32", name = "dim_y", range = "any" },
+  { offset = 0x30, type = "i32", name = "dim_z", range = "any" },
+  { offset = 0x34, type = "i16[4]", name = "outside_ranges", range = "any" },
+  { offset = 0x3C, type = "i16", name = "cube_size", range = "any", special = [0, 1, -1, 500, 1000, 32767, -32768] },
+  { offset = 0x3E, type = "u8", name = "outside_plain_nodes", range = "any" },
+  { offset = 0x40, type = "f32", name = "inverse_cube_size", range = [0.5, 1.0], special = [0.5, 1.0] },
+  { offset = 0x44, type = "ptr", name = "plain_nodes" },
+]
+
+# The cube array (0x1B cubes of 8 bytes); the functions only address it.
+[[layout]]
+name = "CubeArray"
+size = 0xD8
+fields = []
+
+# ---- state ----
+
+[[state]]
+name = "grid"
+global = "D_80128410"
+layout = "Grid"
+
+# ---- the functions ----
+
+[[function]]
+original = "func_800BD97C"
+rust = "CubeGrid::cube_id_at"
+returns = "i32"
+traps = "float_to_int"
+allow = ["func_800EFB58"]
+inputs = [
+  { name = "pos", type = "i32[3]", range = "any", special = [0, 1, -1, 2147483647, -2147483648, 2147483520, 1073741823, 1073741824, -1073741824, 2147483584] },
+]
+notes = "Stopping inputs: a position near 2^31 times 1.0 reaches 2^31."
+
+[[function]]
+original = "func_800BD64C"
+rust = "CubeGrid::clamped_coordinates"
+traps = "float_to_int"
+b10 = "the product of a coordinate, or of a corner (a coordinate less or plus the radius), with the inverse cube size is subnormal when the coordinate or the radius is just above the smallest normal float: the console flushes it to zero and converts 0, the port's truncate_to_i32 panics on the subnormal (B-10, docs/DEVIATIONS.md section 5). The callers pass world coordinates and the radius of a query."
+inputs = [
+  { name = "cube", type = "i32[3]", range = "any" },
+  { name = "pos", type = "f32[3]", range = [-4.0e9, 4.0e9], special = [0.0, 2147483520.0, -2147483648.0, 2147483648.0, -2147483904.0, 3.0e9] },
+]
+notes = "Stopping inputs at the edge of the 32-bit range (the product with 0.5 or 1.0 is the position or its half)."

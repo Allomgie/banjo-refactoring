@@ -1754,6 +1754,14 @@ mod tests {
         fn reset_world_objects(&mut self) {
             unreachable!("FrameworkWorld::reset_world_objects is not called by this test world")
         }
+        fn fill_draw_lists_with_actors(
+            &mut self,
+            _list: &mut bt_render::gfx::display_list::DisplayList,
+        ) {
+            unreachable!(
+                "FrameworkWorld::fill_draw_lists_with_actors is not called by this test world"
+            )
+        }
     }
 
     impl VerifyWorld for LogWorld {

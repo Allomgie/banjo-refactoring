@@ -837,6 +837,12 @@ mod tests {
         fn reset_world_objects(&mut self) {
             unreachable!()
         }
+        fn fill_draw_lists_with_actors(
+            &mut self,
+            _: &mut bt_render::gfx::display_list::DisplayList,
+        ) {
+            unreachable!("fill_draw_lists_with_actors is not called by cutscene")
+        }
     }
 
     impl MarkerQuery for MarkerWorld {

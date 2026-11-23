@@ -1,0 +1,145 @@
+# Harness specification for bt_game_core::world::spatial::grid, the plan's rest
+# `rest_spatial_grid_a` (g1/spatial_grid.md; docs/VERIFICATION.md section 4):
+# the first part of core2/1E96E60.c (decomp dd255b2), the thin steps into the leaf cube_grid (`_gccubeDll_entrypoint_N`, overlay gc/cubeDll) and the draw pass.
+#
+# D_80128410 is one block of 0x48 bytes (the cube array's pointer, the lowest
+# and highest cube coordinates, the two strides, the cube count, the
+# dimensions, the outside cube at +0x34 (D_80128444), the cube size at +0x3C
+# (D_8012844C), the inverse cube size at +0x40 (D_80128450) and the plain-node
+# array's pointer at +0x44 (D_80128454)); the cube array is an object of the
+# case (27 cubes of 8 bytes) that the pointers of the original point into: a
+# cube is its pointer for the original and its id for the port, the adapter
+# turns one into the other (the array's address plus 8 times the id; the
+# address of D_80128444 for the outside cube).
+#
+# Every step is a stub of its entry point given the address of D_80128410,
+# which is the reference to the block's object; the port's up-calls have no
+# argument, so the test world logs it. The set-up reader of the two read
+# steps is the original's word (the port's `&mut Reader` carries nothing of it
+# in the comparison: the adapter logs the case's word). The draw pass
+# asks the map's option 0x200 (func_800EA068, a stub with a drawn answer) and
+# calls the framework's fill (func_8010A874) or the scene's walk
+# (func_800D3104, with the grid's address).
+
+module = "bt_game_core::world::spatial::grid"
+tu = "core2/1E96E60.c"
+# Each function calls the leaf or the other modules through stubs: snapshot
+# (R-6.5), confirmed.
+verification = "snapshot"
+callees = "function"
+cases = 100
+
+# ---- layouts ----
+
+[[layout]]
+name = "Grid"
+size = 0x48
+fields = [
+  { offset = 0x00, type = "ptr", name = "cubes", points_to = "CubeArray" },
+  { offset = 0x04, type = "i32", name = "min_x", range = [-8.0, 0.0], special = [-1, 0, 1] },
+  { offset = 0x08, type = "i32", name = "min_y", range = [-8.0, 0.0], special = [-1, 0, 1] },
+  { offset = 0x0C, type = "i32", name = "min_z", range = [-8.0, 0.0], special = [-1, 0, 1] },
+  { offset = 0x10, type = "i32", name = "max_x", range = [0.0, 8.0], special = [-1, 0, 1] },
+  { offset = 0x14, type = "i32", name = "max_y", range = [0.0, 8.0], special = [-1, 0, 1] },
+  { offset = 0x18, type = "i32", name = "max_z", range = [0.0, 8.0], special = [-1, 0, 1] },
+  { offset = 0x1C, type = "i32", name = "stride_y", range = "any", special = [1, 2, 3, 9, -1, 2147483647, -2147483648, 65536, 1073741824] },
+  { offset = 0x20, type = "i32", name = "stride_z", range = "any", special = [1, 2, 3, 9, -1, 2147483647, -2147483648, 65536, 1073741824] },
+  { offset = 0x24, type = "i32", name = "cube_count", range = "any", special = [0, 27, 8] },
+  { offset = 0x28, type = "i32", name = "dim_x", range = "any" },
+  { offset = 0x2C, type = "i32", name = "dim_y", range = "any" },
+  { offset = 0x30, type = "i32", name = "dim_z", range = "any" },
+  { offset = 0x34, type = "i16[4]", name = "outside_ranges", range = "any" },
+  { offset = 0x3C, type = "i16", name = "cube_size", range = "any", special = [0, 1, -1, 500, 1000, 32767, -32768] },
+  { offset = 0x3E, type = "u8", name = "outside_plain_nodes", range = "any" },
+  { offset = 0x40, type = "f32", name = "inverse_cube_size", range = [0.001, 0.002], special = [0.001, 0.002] },
+  { offset = 0x44, type = "ptr", name = "plain_nodes" },
+]
+
+# The cube array (0x1B cubes of 8 bytes); the functions only address it.
+[[layout]]
+name = "CubeArray"
+size = 0xD8
+fields = []
+
+# ---- state ----
+
+[[state]]
+name = "grid"
+global = "D_80128410"
+layout = "Grid"
+
+# ---- the functions ----
+
+[[function]]
+original = "func_800BD570"
+rust = "init_cube_grid"
+inputs = []
+stubs = [
+  { callee = "_gccubeDll_entrypoint_1", args = ["ptr"] },
+]
+notes = "The leaf builds the grid (entry point 1), given the address of the grid's block."
+
+[[function]]
+original = "func_800BD5DC"
+rust = "free_cube_grid"
+inputs = []
+stubs = [
+  { callee = "_gccubeDll_entrypoint_2", args = ["ptr"] },
+]
+notes = "The leaf frees the grid (entry point 2)."
+
+[[function]]
+original = "func_800BDCB8"
+rust = "spawn_placed_actors"
+inputs = []
+stubs = [
+  { callee = "_gccubeDll_entrypoint_0", args = ["ptr"] },
+]
+notes = "The leaf's entry point 0."
+
+[[function]]
+original = "func_800BDCDC"
+rust = "finish_cube_setup"
+inputs = []
+stubs = [
+  { callee = "_gccubeDll_entrypoint_5", args = ["ptr"] },
+]
+notes = "The leaf's entry point 5."
+
+[[function]]
+original = "func_800BDC68"
+rust = "read_cubes"
+inputs = [
+  { name = "setup", type = "i32", range = "any", special = [0, 1, -1, 2147483647, -2147483648] },
+]
+stubs = [
+  { callee = "_gccubeDll_entrypoint_3", args = ["ptr", "i32"] },
+]
+notes = "[D] The original ORs its argument with 0 (a no-op the match needs) and passes it on with the grid's address; the port's reader carries the word, which the adapter logs."
+
+[[function]]
+original = "func_800BDC90"
+rust = "read_cube_extras"
+inputs = [
+  { name = "setup", type = "i32", range = "any", special = [0, 1, -1, 2147483647, -2147483648] },
+]
+stubs = [
+  { callee = "_gccubeDll_entrypoint_4", args = ["ptr", "i32"] },
+]
+notes = "[D] As func_800BDC68; declared int, returns nothing a caller reads."
+
+# F16. The draw pass: the map's option 0x200 decides between the framework's
+# fill of the actors and the scene's walk over the visible cubes. [D]: int
+# without a result.
+[[function]]
+original = "func_800BD594"
+rust = "fill_draw_lists"
+inputs = [
+  { name = "gfx", type = "u32", range = "any", special = [0, 1, 4294967295] },
+]
+stubs = [
+  { callee = "func_800EA068", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_8010A874", args = ["u32"] },
+  { callee = "func_800D3104", args = ["u32", "ptr"] },
+]
+notes = "Both answers of the map's option, drawn per case. The argument is the draw list the callees fill; the port's callees reach the lists through the world, and the adapter logs the case's word."

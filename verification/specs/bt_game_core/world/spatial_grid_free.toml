@@ -1,0 +1,207 @@
+# Harness specification for bt_game_core::world::spatial::grid, the plan's rest
+# `rest_spatial_grid_a` (g1/spatial_grid.md; docs/VERIFICATION.md section 4):
+# the first part of core2/1E96E60.c (decomp dd255b2), the grid's shape is free here (the id, the clamp and the getters do not depend on its consistency).
+#
+# D_80128410 is one block of 0x48 bytes (the cube array's pointer, the lowest
+# and highest cube coordinates, the two strides, the cube count, the
+# dimensions, the outside cube at +0x34 (D_80128444), the cube size at +0x3C
+# (D_8012844C), the inverse cube size at +0x40 (D_80128450) and the plain-node
+# array's pointer at +0x44 (D_80128454)); the cube array is an object of the
+# case (27 cubes of 8 bytes) that the pointers of the original point into: a
+# cube is its pointer for the original and its id for the port, the adapter
+# turns one into the other (the array's address plus 8 times the id; the
+# address of D_80128444 for the outside cube).
+#
+# The shape of the grid is drawn field by field: the lowest cube coordinates
+# -8 to 0, the highest 0 to 8, the strides any word (so the 32-bit sums and
+# products of the id wrap), the cube count and the dimensions any word. The
+# pointer results (a cube of the array) are in the files of a consistent shape.
+
+module = "bt_game_core::world::spatial::grid"
+tu = "core2/1E96E60.c"
+verification = "snapshot"
+callees = "function"
+cases = 800
+
+# ---- layouts ----
+
+[[layout]]
+name = "Grid"
+size = 0x48
+fields = [
+  { offset = 0x00, type = "ptr", name = "cubes", points_to = "CubeArray" },
+  { offset = 0x04, type = "i32", name = "min_x", range = [-8.0, 0.0], special = [-1, 0, 1] },
+  { offset = 0x08, type = "i32", name = "min_y", range = [-8.0, 0.0], special = [-1, 0, 1] },
+  { offset = 0x0C, type = "i32", name = "min_z", range = [-8.0, 0.0], special = [-1, 0, 1] },
+  { offset = 0x10, type = "i32", name = "max_x", range = [0.0, 8.0], special = [-1, 0, 1] },
+  { offset = 0x14, type = "i32", name = "max_y", range = [0.0, 8.0], special = [-1, 0, 1] },
+  { offset = 0x18, type = "i32", name = "max_z", range = [0.0, 8.0], special = [-1, 0, 1] },
+  { offset = 0x1C, type = "i32", name = "stride_y", range = "any", special = [1, 2, 3, 9, -1, 2147483647, -2147483648, 65536, 1073741824] },
+  { offset = 0x20, type = "i32", name = "stride_z", range = "any", special = [1, 2, 3, 9, -1, 2147483647, -2147483648, 65536, 1073741824] },
+  { offset = 0x24, type = "i32", name = "cube_count", range = "any", special = [0, 27, 8] },
+  { offset = 0x28, type = "i32", name = "dim_x", range = "any" },
+  { offset = 0x2C, type = "i32", name = "dim_y", range = "any" },
+  { offset = 0x30, type = "i32", name = "dim_z", range = "any" },
+  { offset = 0x34, type = "i16[4]", name = "outside_ranges", range = "any" },
+  { offset = 0x3C, type = "i16", name = "cube_size", range = "any", special = [0, 1, -1, 500, 1000, 32767, -32768] },
+  { offset = 0x3E, type = "u8", name = "outside_plain_nodes", range = "any" },
+  { offset = 0x40, type = "f32", name = "inverse_cube_size", range = [0.001, 0.002], special = [0.001, 0.002] },
+  { offset = 0x44, type = "ptr", name = "plain_nodes" },
+]
+
+# The cube array (0x1B cubes of 8 bytes); the functions only address it.
+[[layout]]
+name = "CubeArray"
+size = 0xD8
+fields = []
+
+# Every axis may be beyond the 32-bit range: the stop is on the first axis in most cases.
+[[layout]]
+name = "PointStop1"
+size = 0xC
+fields = [
+  { offset = 0x00, type = "f32", name = "x", range = [-4000000000000.0, 4000000000000.0], special = [0.0, 1000000000.0, 500000000000.0, 1000000000000.0, 2000000000000.0, -500000000000.0, -1000000000000.0, -2000000000000.0] },
+  { offset = 0x04, type = "f32", name = "y", range = [-4000000000000.0, 4000000000000.0], special = [0.0, 1000000000.0, 500000000000.0, 1000000000000.0, 2000000000000.0, -500000000000.0, -1000000000000.0, -2000000000000.0] },
+  { offset = 0x08, type = "f32", name = "z", range = [-4000000000000.0, 4000000000000.0], special = [0.0, 1000000000.0, 500000000000.0, 1000000000000.0, 2000000000000.0, -500000000000.0, -1000000000000.0, -2000000000000.0] },
+]
+
+# The first axis converts, the second may stop (the first is stored).
+[[layout]]
+name = "PointStop2"
+size = 0xC
+fields = [
+  { offset = 0x00, type = "f32", name = "x", range = [-1500.0, 1500.0], special = [0.0, 1000000000.0, 500000000000.0, 1000000000000.0, 2000000000000.0, -500000000000.0, -1000000000000.0, -2000000000000.0] },
+  { offset = 0x04, type = "f32", name = "y", range = [-4000000000000.0, 4000000000000.0], special = [0.0, 1000000000.0, 500000000000.0, 1000000000000.0, 2000000000000.0, -500000000000.0, -1000000000000.0, -2000000000000.0] },
+  { offset = 0x08, type = "f32", name = "z", range = [-4000000000000.0, 4000000000000.0], special = [0.0, 1000000000.0, 500000000000.0, 1000000000000.0, 2000000000000.0, -500000000000.0, -1000000000000.0, -2000000000000.0] },
+]
+
+# The first two axes convert, the third may stop.
+[[layout]]
+name = "PointStop3"
+size = 0xC
+fields = [
+  { offset = 0x00, type = "f32", name = "x", range = [-1500.0, 1500.0], special = [0.0, 1000000000.0, 500000000000.0, 1000000000000.0, 2000000000000.0, -500000000000.0, -1000000000000.0, -2000000000000.0] },
+  { offset = 0x04, type = "f32", name = "y", range = [-1500.0, 1500.0], special = [0.0, 1000000000.0, 500000000000.0, 1000000000000.0, 2000000000000.0, -500000000000.0, -1000000000000.0, -2000000000000.0] },
+  { offset = 0x08, type = "f32", name = "z", range = [-4000000000000.0, 4000000000000.0], special = [0.0, 1000000000.0, 500000000000.0, 1000000000000.0, 2000000000000.0, -500000000000.0, -1000000000000.0, -2000000000000.0] },
+]
+
+# Every axis converts.
+[[layout]]
+name = "PointNear"
+size = 0xC
+fields = [
+  { offset = 0x00, type = "f32", name = "x", range = [-1500.0, 1500.0], special = [0.0, 1000000000.0, 500000000000.0, 1000000000000.0, 2000000000000.0, -500000000000.0, -1000000000000.0, -2000000000000.0] },
+  { offset = 0x04, type = "f32", name = "y", range = [-1500.0, 1500.0], special = [0.0, 1000000000.0, 500000000000.0, 1000000000000.0, 2000000000000.0, -500000000000.0, -1000000000000.0, -2000000000000.0] },
+  { offset = 0x08, type = "f32", name = "z", range = [-1500.0, 1500.0], special = [0.0, 1000000000.0, 500000000000.0, 1000000000000.0, 2000000000000.0, -500000000000.0, -1000000000000.0, -2000000000000.0] },
+]
+
+# ---- state ----
+
+[[state]]
+name = "grid"
+global = "D_80128410"
+layout = "Grid"
+
+# ---- the functions ----
+
+# F4, F5 on a free shape: the same entries as in the shape files, with any
+# strides and counts (which the clamp does not read).
+[[function]]
+original = "func_800BD64C"
+rust = "CubeGrid::clamped_coordinates"
+b10 = "the product of a coordinate, or of a corner (a coordinate less or plus the radius), with the inverse cube size is subnormal when the coordinate or the radius is just above the smallest normal float: the console flushes it to zero and converts 0, the port's truncate_to_i32 panics on the subnormal (B-10, docs/DEVIATIONS.md section 5). The callers pass world coordinates and the radius of a query."
+inputs = [
+  { name = "cube", type = "i32[3]", range = "any" },
+  { name = "pos", type = "f32[3]", range = [-2200.0, 2200.0], special = [0.0, -0.0, 0.5, -0.5, 1.0, -1.0, 499.0, 499.5, 500.0, 500.5, 999.0, 999.5, 1000.0, 1000.5, -499.0, -499.5, -500.0, -500.5, -999.5, -1000.0, 1499.5, 1500.0, 1999.5, 2000.0] },
+]
+notes = "The lowest and highest cubes are drawn per axis (-8 to 0 and 0 to 8)."
+
+[[function]]
+original = "func_800BD708"
+rust = "CubeGrid::cube_range"
+b10 = "the product of a coordinate, or of a corner (a coordinate less or plus the radius), with the inverse cube size is subnormal when the coordinate or the radius is just above the smallest normal float: the console flushes it to zero and converts 0, the port's truncate_to_i32 panics on the subnormal (B-10, docs/DEVIATIONS.md section 5). The callers pass world coordinates and the radius of a query."
+inputs = [
+  { name = "cube_min", type = "i32[3]", range = "any" },
+  { name = "cube_max", type = "i32[3]", range = "any" },
+  { name = "pos_a", type = "f32[3]", range = [-2200.0, 2200.0], special = [0.0, -0.0, 0.5, -0.5, 1.0, -1.0, 499.0, 499.5, 500.0, 500.5, 999.0, 999.5, 1000.0, 1000.5, -499.0, -499.5, -500.0, -500.5, -999.5, -1000.0, 1499.5, 1500.0, 1999.5, 2000.0] },
+  { name = "pos_b", type = "f32[3]", range = [-2200.0, 2200.0], special = [0.0, -0.0, 0.5, -0.5, 1.0, -1.0, 499.0, 499.5, 500.0, 500.5, 999.0, 999.5, 1000.0, 1000.5, -499.0, -499.5, -500.0, -500.5, -999.5, -1000.0, 1499.5, 1500.0, 1999.5, 2000.0] },
+  { name = "radius", type = "f32", range = [0.0, 700.0], special = [0.0, 1.0, 500.0, 5000.0] },
+]
+
+# F8 on a free shape: the id is a sum of products in 32 bits (the strides any
+# word wrap it); the inverse cube size 1.0 (cube size 1) lets the largest
+# positions reach 2^31 (the stop).
+[[function]]
+original = "func_800BD97C"
+rust = "CubeGrid::cube_id_at"
+returns = "i32"
+traps = "float_to_int"
+allow = ["func_800EFB58"]
+inputs = [
+  { name = "pos", type = "i32[3]", range = [-2200.0, 2200.0], special = [-2001, -2000, -1001, -1000, -999, -501, -500, -499, -250, -1, 0, 1, 249, 499, 500, 501, 999, 1000, 1001, 1499, 1500, 1999, 2000, 2001] },
+]
+notes = "Free strides (the sum wraps)."
+
+[[function]]
+original = "func_800BD97C"
+rust = "CubeGrid::cube_id_at"
+returns = "i32"
+traps = "float_to_int"
+allow = ["func_800EFB58"]
+inputs = [
+  { name = "pos", type = "i32[3]", range = "any", special = [0, 1, -1, 2147483647, -2147483648, 2147483520, 1073741823, 1073741824, -1073741824] },
+]
+notes = "Positions of any word: with the inverse cube size 0.001 to 0.002 no product reaches 2^31 (the stop is in spatial_grid_stop.toml), and the differences and sums of the id wrap."
+
+# F6 on a free shape: strides of any word but 0 (a division by 0 stops the
+# original at its check and the port at its own division).
+[[function]]
+original = "func_800BD860"
+rust = "CubeGrid::coordinates_of"
+inputs = [
+  { name = "cube", type = "ptr" },
+  { name = "coords", type = "i32[3]", range = "any" },
+]
+notes = "No caller in the game. The test points `cube` to a cube of the array; the strides are any word but 0 (the case generator never draws 0 for them: 0 is not among the specials, and a random word is 0 once in 2^32)."
+
+# C7: the cube of an id; every negative id is the outside cube.
+[[function]]
+original = "func_800BDB9C"
+rust = "CubeRef::from_id"
+returns = "ptr"
+inputs = [
+  { name = "id", type = "i32", range = [-3.0, 26.0], special = [-3, -2, -1, 0, 1, 25, 26] },
+]
+notes = "Ids -1, -2, 0, the last (26) and the others of the array."
+
+# C7: the id of a cube: -1 for the outside cube, else its index.
+[[function]]
+original = "func_800BD948"
+rust = "CubeRef::id"
+returns = "i32"
+inputs = [
+  { name = "cube", type = "ptr" },
+]
+notes = "The test points `cube` to a cube of the array, or to the outside cube (D_80128444)."
+
+# C7: the outside cube.
+[[function]]
+original = "func_800BDC44"
+rust = "CubeGrid::outside_cube"
+returns = "ptr"
+inputs = []
+notes = "The address of D_80128444, +0x34 of the grid's block."
+
+# C11: the cube count and the cube size (the halfword sign-extended).
+[[function]]
+original = "func_800BDC50"
+rust = "CubeGrid::cube_count"
+returns = "i32"
+inputs = []
+
+[[function]]
+original = "func_800BDC5C"
+rust = "CubeGrid::cube_size"
+returns = "i32"
+inputs = []
+notes = "The halfword sign-extended: negative sizes and 32767 are among the specials."

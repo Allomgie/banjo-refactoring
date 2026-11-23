@@ -198,6 +198,14 @@ pub trait FrameworkWorld {
     /// (`func_8010114C`; `messages::send_to_marker`) and answers the reply.
     /// Added by `subsystems::cutscene` (D-4b-5; `g4/progress.md` names it).
     fn send_message(&mut self, marker: MarkerId, message: Message, argument: i32) -> i32;
+
+    /// Fills the scene's draw lists with the props of the actors
+    /// (`func_8010A874`, `draw::collect_actors_for_draw`; `g1/spatial_grid.md`
+    /// F16 and `g1/manager.md` F22, D-4b-5). The port's function takes no
+    /// list (the original's argument is a parameter its callee never reads,
+    /// a \[D\] of the decompilation), so the concrete world drops the one
+    /// it is given. Owner: 4a group 3.
+    fn fill_draw_lists_with_actors(&mut self, list: &mut DisplayList);
 }
 
 /// The framework's state: the original's globals of the actor framework.
