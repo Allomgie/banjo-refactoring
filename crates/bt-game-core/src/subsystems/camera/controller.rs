@@ -17,6 +17,14 @@
 //! [`draw_camera_effect`] (`func_8010FAEC`). The rest of that plan's functions are
 //! ported by the rest of that plan.
 //!
+//! Step 4b-rest (unit `rest_camera_controller`) ported the near overrides
+//! ([`Camera::set_near_override`], [`Camera::set_near_once`]: `func_8010FD38`,
+//! `func_8010FD60`), the two queued requests ([`Camera::queue_place`],
+//! [`Camera::queue_turn`]: `func_8010FDA8`, `func_8010FDEC`), the planes' read
+//! ([`Camera::near_and_far`], `func_8010FF88`), the pod test ([`has_pod`],
+//! `func_80110024`) and the copy for the two-player duo ([`copy_camera`],
+//! `func_801100E4`); `func_8010FFA8` is the merged copy of [`Camera::mode`].
+//!
 //! Step K1b-b (unit `k1b_camera_b`) ported [`set_mode`], [`create_camera`],
 //! [`free_camera`], [`update_camera`], [`update_camera_now`] (`func_8010FD08` and
 //! `func_8010FD88`), [`start_camera`] and [`update_clip_planes`]
@@ -32,6 +40,14 @@
 //!   controller's first word (the view); the vectors pass through to the
 //!   view's functions, the port hands them over by name. The camera is found
 //!   in its slot again at each call (C1).
+//! - `func_80110024` asks the pod's leaf (`_ncpod_entrypoint_2`) for the pod of a
+//!   handle and answers what it answers, nothing for the handle 0. The leaf is
+//!   4d's L1 and the pod is `Camera::pod` here (P2-44), so [`has_pod`] answers
+//!   whether the camera has a pod; the oracle's stub for the leaf answers 1.
+//! - `func_801100E4` passes the destination's and the source's controller to the
+//!   view's copy and, when the destination has a dynamic camera, the source's
+//!   pose (`func_8010FFB0`) and the components. It does nothing when both
+//!   controllers are the same ([`copy_camera`] with equal `CameraRef`s).
 //! - **\[A\]** A camera reference whose slot holds no camera panics
 //!   ("camera without a controller"): the original would read through a NULL
 //!   controller; every caller holds the camera it passes.
@@ -45,8 +61,9 @@ use crate::actors::framework::world::{
 use crate::actors::player::PlayerSlot;
 use crate::subsystems::camera::clip_planes::{ClipPlanes, update_planes};
 use crate::subsystems::camera::dynamic::{
-    DynamicCamera, create_dynamic_camera, dynamic_of, free_dynamic_camera, place_behind,
-    reset_from_camera, reset_from_player, set_player_control_of, update_dynamic_camera,
+    DynamicCamera, copy_components, create_dynamic_camera, dynamic_of, free_dynamic_camera,
+    place_behind, reset_from_camera, reset_from_player, set_player_control_of,
+    update_dynamic_camera,
 };
 use crate::subsystems::camera::shakes::apply_shakes;
 use crate::subsystems::camera::underwater::{
@@ -59,7 +76,7 @@ use crate::subsystems::progress::{GameFlag, ProgressWorld};
 use crate::world::manager::{ManagerWorld, WorldState};
 use crate::world::scene::SceneWorld;
 use crate::world::spatial::{GeometryWorld, GridWorld};
-use bt_core::math::vec3::Vec3;
+use bt_core::math::vec3::{self, Vec3};
 use bt_render::effects::underwater::UnderwaterView;
 use bt_render::gfx::display_list::DisplayList;
 use bt_render::gfx::split_screen::ViewHandle;
@@ -163,6 +180,43 @@ impl Camera {
     #[doc(alias = "func_8010FFA8")]
     pub fn mode(&self) -> ControllerMode {
         self.mode
+    }
+
+    /// F12 \[fixed\]. The clip planes' lasting near override
+    /// ([`ClipPlanes::set_near_override`]).
+    #[doc(alias = "func_8010FD38")]
+    pub fn set_near_override(&mut self, near: f32) {
+        self.clip.set_near_override(near);
+    }
+
+    /// F13 \[fixed\]. The clip planes' near override for one frame
+    /// ([`ClipPlanes::set_near_once`]).
+    #[doc(alias = "func_8010FD60")]
+    pub fn set_near_once(&mut self, near: f32) {
+        self.clip.set_near_once(near);
+    }
+
+    /// F14 \[fixed\]. Queues a placement: the code [`RequestCode::Place`] and the
+    /// two vectors.
+    #[doc(alias = "func_8010FDA8")]
+    pub fn queue_place(&mut self, position: &Vec3, rotation: &Vec3) {
+        self.request.code = RequestCode::Place;
+        vec3::copy(&mut self.request.position, position);
+        vec3::copy(&mut self.request.rotation, rotation);
+    }
+
+    /// F15 \[fixed\]. Queues a turn: the code [`RequestCode::Turn`] and the yaw.
+    #[doc(alias = "func_8010FDEC")]
+    pub fn queue_turn(&mut self, yaw: f32) {
+        self.request.code = RequestCode::Turn;
+        self.request.yaw = yaw;
+    }
+
+    /// F18 \[fixed\]. The clip planes' near and far plane \[D: K&R, the two
+    /// out-pointers pass through; O6: returned\].
+    #[doc(alias = "func_8010FF88")]
+    pub fn near_and_far(&self) -> (f32, f32) {
+        self.clip.near_and_far()
     }
 
     /// F16 \[fixed\]. `runs` = `next` is `WorldState::PLAYING` \[D: the first
@@ -522,6 +576,56 @@ where
     world.set_view_clip_range(view, near, far);
 }
 
+/// F10 \[fixed; P2-44, Q-4dL1-20\]. Whether the camera has a pod. The original
+/// asks the pod's leaf (`_ncpod_entrypoint_2`) for the pod of the controller's
+/// handle (nothing for the handle 0), which is dropped here (D-20): the pod is
+/// [`Camera::pod`]. \[D: the second parameter is overwritten before it is
+/// read; not a parameter.\]
+///
+/// # Panics
+///
+/// "camera without a controller" when the slot holds no camera.
+#[doc(alias = "func_80110024")]
+pub fn has_pod<W: CameraState>(world: &W, camera: CameraRef) -> bool {
+    world.cameras().views.slots[usize::from(camera.0)]
+        .camera
+        .as_ref()
+        .expect("camera without a controller")
+        .pod
+        .is_some()
+}
+
+/// F9 \[fixed\]. Copies a camera into another (the 2-player duo): the view
+/// ([`ViewWorld::copy_view`]) and, when the target has a dynamic camera, the
+/// source's pose ([`camera_pose`]) and the components ([`copy_components`]).
+/// Nothing when both are the same camera. The plan's bounds name no
+/// [`CameraWorld`] and [`OcclusionWorld`]: [`copy_components`] needs them.
+///
+/// # Panics
+///
+/// "camera without a controller" when a slot holds no camera, and as
+/// [`copy_components`] (the source has no dynamic camera).
+#[doc(alias = "func_801100E4")]
+pub fn copy_camera<W>(world: &mut W, to: CameraRef, from: CameraRef)
+where
+    W: CameraState + CameraWorld + OcclusionWorld + ViewWorld,
+{
+    if to == from {
+        return;
+    }
+    let (to_view, from_view) = (view_of(world, to), view_of(world, from));
+    world.copy_view(to_view, from_view);
+    if controller_mut(world, to).dynamic.is_some() {
+        let (position, rotation) = camera_pose(world, from);
+        let dynamic = controller_mut(world, to)
+            .dynamic_mut()
+            .expect("the target's dynamic camera");
+        dynamic.set_position(&position);
+        dynamic.set_rotation(&rotation);
+        copy_components(world, to, from);
+    }
+}
+
 // =================================================================== camera: the view's pose
 
 /// The camera's view, found in its slot.
@@ -607,6 +711,7 @@ pub fn camera_pose<W: CameraState + ViewWorld>(world: &mut W, camera: CameraRef)
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::subsystems::camera::Cameras;
 
     #[test]
     fn the_controller_modes_have_the_plans_values() {
@@ -670,5 +775,69 @@ mod tests {
         assert!(camera.is_updating_now());
         camera.updating_now = 1;
         assert!(camera.is_updating_now());
+    }
+    #[test]
+    fn the_near_overrides_reach_the_clip_planes() {
+        let mut camera = camera();
+        camera.clip.override_once = true;
+        camera.set_near_override(12.5);
+        assert_eq!(camera.clip.near_override, 12.5);
+        assert!(!camera.clip.override_once);
+        camera.set_near_once(3.0);
+        assert_eq!(camera.clip.near_override, 3.0);
+        assert!(camera.clip.override_once);
+    }
+
+    #[test]
+    fn the_queues_store_the_code_and_their_payload_only() {
+        let mut camera = camera();
+        let position = Vec3::new(1.0, 2.0, 3.0);
+        let rotation = Vec3::new(4.0, 5.0, 6.0);
+        camera.request.yaw = 9.0;
+        camera.queue_place(&position, &rotation);
+        assert_eq!(camera.request.code, RequestCode::Place);
+        assert_eq!(camera.request.position, position);
+        assert_eq!(camera.request.rotation, rotation);
+        assert_eq!(camera.request.yaw, 9.0);
+        camera.queue_turn(-45.0);
+        assert_eq!(camera.request.code, RequestCode::Turn);
+        assert_eq!(camera.request.yaw, -45.0);
+        assert_eq!(camera.request.position, position);
+        assert_eq!(camera.request.rotation, rotation);
+    }
+
+    #[test]
+    fn the_planes_are_read_as_near_then_far() {
+        let mut camera = camera();
+        camera.clip.near = 5.0;
+        camera.clip.far = 7000.0;
+        assert_eq!(camera.near_and_far(), (5.0, 7000.0));
+    }
+
+    /// A world that holds only the cameras.
+    struct Holder(Cameras);
+
+    impl CameraState for Holder {
+        fn cameras(&self) -> &Cameras {
+            &self.0
+        }
+        fn cameras_mut(&mut self) -> &mut Cameras {
+            &mut self.0
+        }
+    }
+
+    #[test]
+    fn a_camera_has_a_pod_while_it_holds_one() {
+        let mut holder = Holder(Cameras::default());
+        holder.0.views.slots[2].camera = Some(Box::new(camera()));
+        assert!(!has_pod(&holder, CameraRef(2)));
+        holder.0.views.slots[2].camera.as_mut().unwrap().pod = Some(Box::new(Pod {}));
+        assert!(has_pod(&holder, CameraRef(2)));
+    }
+
+    #[test]
+    #[should_panic(expected = "camera without a controller")]
+    fn the_pod_test_of_a_slot_without_a_camera_panics() {
+        has_pod(&Holder(Cameras::default()), CameraRef(0));
     }
 }

@@ -6095,9 +6095,9 @@ summary = "Per-player camera controller object (0x40 bytes, heap-allocated per v
 confidence = "high"
 evidence = "1E82660 creates one controller per player/viewport (func_8010FB34(func_800CA334(), playerIndex)) and calls func_8010FE34/func_80110164 per frame for each of up to 8 players. The mode switch calls _ncfixposrot_entrypoint_0/1/6 and _ncpod_entrypoint_0/1/2/14 ('nc' = camera overlays, as in Banjo-Kazooie's ncDynamicCamera/ncStaticCamera naming) and func_80110424/func_80110B68 (dynamic camera in 1EE9AB0). The update writes position/rotation with func_800CA5B8/func_800CA668/func_800CA628/func_800CAF34 (view setters in 1EA3AA0). func_80110068 relocates the inner objects after defrag(). Accessors are used by 1E7D460, 1E7E9A0, 1E9A960, baanim.c, 1EE9AB0, 1EEBA50, 1EEC780, 1EED8E0 and 1EEE770."
 merge_with = ["core2/1EE9AB0.c"]
-rust_notes = "Ported (k0_camera_b): the Camera accessors (mode with its copy func_8010FFA8, set_runs, view, updating_now, dynamic, fixed, clip_planes_mut), set_camera_pose, camera_pose. func_80110068 (the camera's defragmentation) is dropped by the plan (D-20): nothing to port (k1b_camera_a, wave 4b)."
+rust_notes = "Ported (k0_camera_b): the Camera accessors (mode with its copy func_8010FFA8, set_runs, view, updating_now, dynamic, fixed, clip_planes_mut), set_camera_pose, camera_pose. func_80110068 (the camera's defragmentation) is dropped by the plan (D-20): nothing to port (k1b_camera_a, wave 4b). Ported (rest_camera_controller, wave 4b): Camera::set_near_override (func_8010FD38), Camera::set_near_once (func_8010FD60), Camera::queue_place (func_8010FDA8), Camera::queue_turn (func_8010FDEC), Camera::near_and_far (func_8010FF88), has_pod (func_80110024; the pod's leaf call _ncpod_entrypoint_2 is dropped, the pod is Camera::pod, P2-44) and copy_camera (func_801100E4; its bounds add CameraWorld + OcclusionWorld to the plan's, which copy_components needs); func_8010FFA8 is compared as the merged copy of Camera::mode."
 open_questions = "The meaning of game flag 0x6B5 (it enables the 1EEE770 helper, which may be a first-person/aim mode or a debug camera) and of the +0x18/+0x19 'force update' bytes."
-status = "in_progress"
+status = "ported"
 verification = "snapshot"
 
 [[tu.target]]
@@ -6231,9 +6231,9 @@ summary = "Camera clip-plane (near/far) computation owned by the camera object i
 confidence = "medium"
 evidence = "Callers only in 1EE92B0 (func_80114BD4 alloc at camera+0x10, func_8011490C + func_80114C9C in func_80110164 feeding func_800CA6C0 = set projection near/far, func_80114CB0/CC0 setters, func_80114CD4 defrag) and func_80114CF4 from 1EEC780. Constants 1000/32000, *0.0078125 (=1/128), min near 10/25; iterates players (func_800F5898) and marker actors (func_800BE444, func_80106790)."
 merge_with = ["core2/1EE92B0.c", "core2/1EE9AB0.c", "core2/1EEBA50.c", "core2/1EEBEA0.c", "core2/1EEC090.c", "core2/1EEC780.c", "core2/1EEE680.c", "core2/1EEEC40.c", "core2/1EEEF00.c", "core2/1EEF790.c"]
-rust_notes = "Ported (k0_camera_b): ClipPlanes::new, nearest_probe, near_and_far, store_triangle, probe_end, lower_to_sphere, target_radius_factor. func_80114C7C and func_80114CD4 dropped (D-20). func_80114444 ported as target_radius_factor(world, slot) (D-4b-3; plan gap: the plan's signature has no slot, the original passes its own argument to func_800F5410). Ported (k1b_camera_a, wave 4b): lower_to_players (func_8011447C)."
+rust_notes = "Ported (k0_camera_b): ClipPlanes::new, nearest_probe, near_and_far, store_triangle, probe_end, lower_to_sphere, target_radius_factor. func_80114C7C and func_80114CD4 dropped (D-20). func_80114444 ported as target_radius_factor(world, slot) (D-4b-3; plan gap: the plan's signature has no slot, the original passes its own argument to func_800F5410). Ported (k1b_camera_a, wave 4b): lower_to_players (func_8011447C). Ported (rest_camera_controller, wave 4b): ClipPlanes::set_near_override (func_80114CB0) and ClipPlanes::set_near_once (func_80114CC0)."
 open_questions = "Could be split so pure projection-range math sits in bt_render::camera; kept together because every step queries game state."
-status = "in_progress"
+status = "ported"
 verification = "snapshot"
 
 [[tu.target]]

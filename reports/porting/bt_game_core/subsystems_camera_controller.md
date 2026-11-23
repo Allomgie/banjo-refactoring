@@ -150,3 +150,64 @@ New specification `controller_camera.toml` (the adapter's `SPECS` has it), entri
 | F43 C6 (planes taken out) | a copy stored back | `ClipPlanes` is `Copy`; same unless the call panics |
 | bounds | `ProgressWorld`, `OcclusionWorld`, `GridWorld`+`ActorWorld`+`ModelWorld` where the callees need them | callees |
 `FixedView::default()` stands for L1's `FixedView::new`. Glitch candidates: none new. Oracle runs until green: 9.
+
+
+## Step 4b-rest (unit `rest_camera_controller`, worker w8): ten functions (nine entries beside the alias)
+
+Plan `g3/controller.md`. New specifications `controller_rest.toml` (five entries) and `controller_copy.toml` (one); two entries added to `controller_clip_planes.toml`; the adapter `subsystems_camera_controller` has the new arms (`SPECS` lists both files). Kind `snapshot` (confirmed: every function reads or writes the controller's, the clip planes' or the dynamic camera's block). No new `pub mod` line (the adapter existed), no fuzz-registry change.
+
+| Original | Rust | Cases | Traps | Mismatches / notes |
+|---|---|---|---|---|
+| `func_8010FD38` | `Camera::set_near_override` | 311 | 0 | none; `func_80114CB0` runs for real (allow), the clip block is written back whole |
+| `func_8010FD60` | `Camera::set_near_once` | 311 | 0 | none |
+| `func_8010FDA8` | `Camera::queue_place` | 300 | 0 | none; the old code byte is any byte (overwritten), `func_800EE7F8` runs for real |
+| `func_8010FDEC` | `Camera::queue_turn` | 311 | 0 | none |
+| `func_8010FF88` | `Camera::near_and_far` | 336 | 0 | none; K&R tail call: the caller's out-pointers reach `func_80114C9C` (the near and far inputs are `f32[1]` arrays) |
+| `func_8010FFA8` | `Camera::mode` (merged copy) | 300 | 0 | already compared on main as the second entry of `controller.toml`; nothing to add |
+| `func_80110024` | `has_pod` | 300 | 0 | none; see [A] below |
+| `func_801100E4` | `copy_camera` | 300 | 0 | none (one oracle run failed first: `func_801107F0`, called by `func_8011337C`, was missing from `allow`) |
+| `func_80114CB0` | `ClipPlanes::set_near_override` | 311 | 0 | none |
+| `func_80114CC0` | `ClipPlanes::set_near_once` | 311 | 0 | none |
+
+### Deviations from the plan
+
+| Plan id | Done instead | Why | Evidence |
+|---|---|---|---|
+| F9 `copy_camera<W: CameraState + ViewWorld>` | bounds `CameraState + CameraWorld + OcclusionWorld + ViewWorld` | the plan's bounds do not cover `dynamic::copy_components` (on main), which needs `CameraWorld` and `OcclusionWorld`; generic bounds only, not the behaviour | compiler: the call to `copy_components` |
+| F10 `has_pod` | as the plan; documented as answering "has a pod" | the leaf's answer is dropped (D-20, P2-44) | see [A] |
+
+### C lookups
+
+| Function | Kind | What the C showed |
+|---|---|---|
+| `func_80110024` | plan unclear | it returns what `_ncpod_entrypoint_2` returns for a non-zero handle (an overlay function without C), 0 for handle 0; the port's `bool` is "handle is not 0" |
+| `func_801100E4` | plan unclear | the order: view copy first; only when the destination has a dynamic camera: the source's pose, the destination's position, rotation, then the components; the source's dynamic camera is not read otherwise |
+| `func_8010FF88`, `func_8010FDA8`, `func_8010FDEC`, `func_8010FD38`, `func_8010FD60`, `func_80114CB0`, `func_80114CC0` | confirm (for the specification: the argument registers, the store widths) | no gap: the request code is a byte store, the planes' flag is cleared (0x28/0x29 queue) or set by the near override |
+| `func_8011337C` | survivor of the first oracle run | calls `func_801107F0` (the position getter) on the dynamic camera: `allow` |
+
+### Glitch candidates and narrowed domains
+
+None new. [A]: a `CameraRef` whose slot holds no camera panics ("camera without a controller") in `has_pod` and `copy_camera`; the source's missing dynamic camera panics as `copy_components` ("the camera of a slot has no dynamic camera"), where the original reads through NULL; the callers (the duo) pass two cameras with dynamic cameras.
+
+### Assumptions \[A\]
+
+- `has_pod`: the original returns the pod leaf's answer (`_ncpod_entrypoint_2`, not ported, the pod is 4d's L1). The oracle's stub answers 1 for a non-zero handle; the port answers `Camera::pod.is_some()` (P2-44). A caller that uses the answer as a pointer must read the pod through `Camera::pod`.
+- `copy_camera` with the same camera twice does nothing (the original's `dst != src` on the controllers): the oracle cannot make two arguments point to one object, so that guard is not compared; its mutants are marked equivalent in the mutation check.
+
+### Missing declarations / changes to code on main
+
+- No declaration missing; no service method added (the view's copy is `ViewWorld::copy_view`, already on main).
+- Runner (`port_tests`, test code only): `K1aWorld::copy_view` now logs the stub `func_800CA314` (it was unreachable); the dynamic adapter's block helpers (`read_block`, `put_part`, the component offsets, `pointee`, `COLLISION`) are `pub(crate)` so that the copy's arm reuses them.
+- Fragments: `mapping.toml` only (the two TU entries, status `ported`); no `deferred.toml`, `types.toml`, `deviations*.md`, `decomp_notes.md`, `lib_rs.txt` or `cargo_deps.txt` (no new type, no new module, no finding for them).
+
+### Deferred entries closed
+
+None.
+
+### Mutation check
+
+Job file `scripts/mutants.toml` of worker w8 (generated by `scripts/gen_mutants.py`). The ticket, the result path, the counts and the survivors are in the final answer (this report is part of the hashed tree and is written before the last submit).
+
+### Runs
+
+Oracle runs until green: 3 of the unit's own test (rest and clip planes green on the first run, copy on the second). Gate runs: see the final answer.

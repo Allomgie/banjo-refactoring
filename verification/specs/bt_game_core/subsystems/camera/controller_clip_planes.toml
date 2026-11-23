@@ -10,7 +10,8 @@
 # (func_80114CF4) and, since step K1a (unit k1a_camera), one probe of a frame
 # (func_80114184) and the lowering for the marker actors (func_8011458C) and,
 # since step K1b (unit k1b_camera_a), the lowering for the other players
-# (func_8011447C). The
+# (func_8011447C) and, since step 4b-rest (unit rest_camera_controller), the two
+# near overrides (func_80114CB0, func_80114CC0). The
 # other functions of the TU are ported by the rest of that plan; func_80114C7C (the free) and func_80114CD4 (the defragmentation) are
 # dropped (D-20: the block is inline in the camera). func_80114444 takes the
 # player's slot (D-4b-3; the plan's signature has none): see the findings report.
@@ -218,6 +219,26 @@ inputs = [
   { name = "state", type = "ClipBlock*" },
   { name = "near_out", type = "f32[1]", range = [-1.0, 1.0] },
   { name = "far_out", type = "f32[1]", range = [-1.0, 1.0] },
+]
+
+# The near plane's lasting override (step 4b-rest, unit rest_camera_controller):
+# the one-frame flag cleared, the value stored. func_80114CC0 is the same with
+# the flag set. The value is any float (the callers pass the near distances the
+# first-person state, the saucer and the paths ask for); 0 means no override.
+[[function]]
+original = "func_80114CB0"
+rust = "ClipPlanes::set_near_override"
+inputs = [
+  { name = "state", type = "ClipBlock*" },
+  { name = "value", type = "f32", range = [-50.0, 500.0], special = [0.0, -0.0, 1.0, 10.0, 25.0] },
+]
+
+[[function]]
+original = "func_80114CC0"
+rust = "ClipPlanes::set_near_once"
+inputs = [
+  { name = "state", type = "ClipBlock*" },
+  { name = "value", type = "f32", range = [-50.0, 500.0], special = [0.0, -0.0, 1.0, 10.0, 25.0] },
 ]
 
 # Stores the hit triangle (the vertices, the normal and the flags) unless the

@@ -21,6 +21,10 @@
 //! ([`lower_to_players`], `func_8011447C`). The rest of that plan's functions
 //! are ported by the rest of that plan.
 //!
+//! Step 4b-rest (unit `rest_camera_controller`) ported the two near overrides
+//! ([`ClipPlanes::set_near_override`], [`ClipPlanes::set_near_once`]:
+//! `func_80114CB0`, `func_80114CC0`).
+//!
 //! Step K1b-b (unit `k1b_camera_b`) ported [`near_from_surroundings`]
 //! (`func_80114774`) and [`update_planes`] (`func_8011490C`). The plan's C6 takes the
 //! clip planes out of the camera for the call; the port works on a copy (the planes
@@ -148,6 +152,22 @@ impl ClipPlanes {
     #[doc(alias = "func_80114C9C")]
     pub fn near_and_far(&self) -> (f32, f32) {
         (self.near, self.far)
+    }
+
+    /// F33 \[fixed\]. A lasting near override: the one-frame flag is cleared and
+    /// the near plane's override is `near` (0 is none).
+    #[doc(alias = "func_80114CB0")]
+    pub fn set_near_override(&mut self, near: f32) {
+        self.override_once = false;
+        self.near_override = near;
+    }
+
+    /// F34 \[fixed\]. A near override for one frame: the one-frame flag is set
+    /// and the near plane's override is `near`.
+    #[doc(alias = "func_80114CC0")]
+    pub fn set_near_once(&mut self, near: f32) {
+        self.override_once = true;
+        self.near_override = near;
     }
 
     /// F35 \[fixed\]. Stores a triangle the camera's collision hit (vertices,
@@ -681,6 +701,18 @@ mod tests {
             ..ClipPlanes::new()
         };
         assert_eq!(planes.near_and_far(), (2.0, 9.0));
+    }
+
+    #[test]
+    fn the_near_overrides_set_the_value_and_the_one_frame_flag() {
+        let mut planes = ClipPlanes::new();
+        planes.set_near_once(4.5);
+        assert_eq!((planes.near_override, planes.override_once), (4.5, true));
+        planes.set_near_override(8.0);
+        assert_eq!((planes.near_override, planes.override_once), (8.0, false));
+        assert_eq!(planes.near_and_far(), (0.0, 0.0));
+        planes.set_near_once(0.0);
+        assert_eq!((planes.near_override, planes.override_once), (0.0, true));
     }
 }
 
