@@ -17,9 +17,13 @@
 //! `func_800A5654`), the reset ([`NodeDatabase::reset`], `func_800A56A4`), the
 //! record of a kind ([`NodeDatabase::record`], `func_800A5790`), the stride of
 //! a kind ([`NodeStrides::stride`], `func_800A57EC`) and the selection of the
-//! current node ([`NodeDatabase::select`], `func_800A5800`). The rest of the
-//! database's functions (`func_800A586C` on) are ported by the next part of
-//! that plan.
+//! current node ([`NodeDatabase::select`], `func_800A5800`). Step
+//! `rest_camera_views_b` ported the rest: the current node's data and kind and
+//! the node itself ([`NodeDatabase::current_data`], [`NodeDatabase::current_kind`],
+//! [`NodeDatabase::current_node`]: `func_800A586C`, `func_800A587C`,
+//! `func_800A5898`), the change of a node's kind ([`set_node_kind`],
+//! `func_800A58A8`) and the node count ([`NodeDatabase::node_count`],
+//! `func_800A58F0`).
 //!
 //! Equivalence decisions:
 //! - **\[G\]** The original reads the kind byte at `node * 2 + 0x3C` of the
@@ -29,6 +33,12 @@
 //!   [`NodeDatabase::select`]. A kind beyond the stride table reads past it
 //!   ([`NodeStrides::stride`] panics, "camera node kind out of range", row
 //!   V4).
+//! - **\[G\]** `func_800A587C` reads the kind byte of the current node at
+//!   `current_node * 2` of the node table; the current node is -1 after a reset,
+//!   and the byte then read lies before the table (inside the slot count). The
+//!   port panics ("no current camera node", DEVIATIONS row V5, glitch
+//!   candidate: the callers ask while a node is selected). A current node beyond
+//!   the table panics as [`NodeDatabase::kind_of`] does (row V4).
 //! - **The node data of a kind** is an owned `Vec<u8>` (D-20): the original's
 //!   handle of the movable-handle table is non-zero while the kind has data,
 //!   and the reset frees the data through the table's free (`func_8001B754`,
@@ -142,6 +152,39 @@ impl NodeDatabase {
     #[doc(alias = "func_800A5904")]
     pub fn has_kind(&self, node: i32) -> bool {
         self.kind_of(node) != 0
+    }
+
+    /// F41 \[fixed\]. The current node's record, as stored (`None` after a
+    /// reset).
+    #[doc(alias = "func_800A586C")]
+    pub fn current_data(&self) -> Option<NodeDataRef> {
+        self.current_data
+    }
+
+    /// F42 \[fixed\]. The current node's kind.
+    ///
+    /// # Panics
+    ///
+    /// "no current camera node" while the current node is -1 (row V5); as
+    /// [`NodeDatabase::kind_of`] for a current node beyond the table (row V4).
+    #[doc(alias = "func_800A587C")]
+    pub fn current_kind(&self) -> u8 {
+        assert!(self.current_node != -1, "no current camera node");
+        self.kind_of(self.current_node)
+    }
+
+    /// F43 \[fixed\]. The current node as stored (-1 after a reset). No caller
+    /// in the game (decomp `dd255b2`).
+    #[doc(alias = "func_800A5898")]
+    pub fn current_node(&self) -> i32 {
+        self.current_node
+    }
+
+    /// F44 \[fixed\]. The number of nodes: the slot count plus one (wrapping).
+    /// No caller in the game (decomp `dd255b2`).
+    #[doc(alias = "func_800A58F0")]
+    pub fn node_count(&self) -> i32 {
+        self.slot_count.wrapping_add(1)
     }
 }
 
@@ -327,6 +370,39 @@ pub fn create_node_database_from<W: CameraWorld>(world: &mut W, slot_count: i32)
 #[doc(alias = "func_800A5630")]
 pub fn free_node_database<W: CameraWorld>(world: &mut W) {
     world.free_database();
+}
+
+/// The world's node database.
+///
+/// # Panics
+///
+/// "camera node database missing" without one (\[A\]).
+fn database_of<W: CameraState>(world: &W) -> &NodeDatabase {
+    world
+        .cameras()
+        .nodes
+        .as_deref()
+        .expect("camera node database missing")
+}
+
+/// F46 \[fixed\]. `CameraWorld::set_node_kind`: hands a node's new kind to the
+/// leaf ([`CameraWorld::insert_node`], `_cadbmgrDll_entrypoint_2`; the
+/// original passes the database's pointer first, the leaf's own state here)
+/// unless it equals the node's stored kind or is 0. Map data gives both (no
+/// narrowing, O5): the stored kind is a byte, so a kind beyond it never
+/// equals it.
+///
+/// # Panics
+///
+/// "camera node database missing" without a database (\[A\]: the original
+/// reads through the NULL global; the leaf's creation comes first), and as
+/// [`NodeDatabase::kind_of`] for a node beyond the table (row V4).
+#[doc(alias = "func_800A58A8")]
+pub fn set_node_kind<W: CameraState + CameraWorld>(world: &mut W, node: i32, kind: i32) {
+    let stored = database_of(world).kind_of(node);
+    if kind != i32::from(stored) && kind != 0 {
+        world.insert_node(kind, node);
+    }
 }
 
 #[cfg(test)]
@@ -552,5 +628,72 @@ mod tests {
             ..NodeDatabase::default()
         };
         database.kind_of(-1);
+    }
+
+    #[test]
+    fn the_current_node_and_its_data_are_read_as_stored() {
+        let database = database();
+        assert_eq!(database.current_node(), 4);
+        assert_eq!(
+            database.current_data(),
+            Some(NodeDataRef { kind: 1, index: 2 })
+        );
+        assert_eq!(database.current_kind(), 5);
+        let mut forgotten = database;
+        forgotten.forget_current_node();
+        assert_eq!(forgotten.current_node(), -1);
+        assert_eq!(forgotten.current_data(), None);
+    }
+
+    #[test]
+    #[should_panic(expected = "no current camera node")]
+    fn the_kind_of_no_current_node_panics() {
+        let mut database = database();
+        database.forget_current_node();
+        database.current_kind();
+    }
+
+    #[test]
+    #[should_panic(expected = "camera node out of range")]
+    fn the_kind_of_a_current_node_beyond_the_table_panics() {
+        let mut database = database();
+        database.current_node = 5;
+        database.current_kind();
+    }
+
+    #[test]
+    fn the_node_count_is_the_slot_count_plus_one() {
+        let mut database = database();
+        assert_eq!(database.node_count(), 3);
+        database.slot_count = i32::MAX;
+        assert_eq!(database.node_count(), i32::MIN);
+    }
+
+    /// A world that holds only the camera state.
+    #[derive(Default)]
+    struct Views {
+        cameras: crate::subsystems::camera::Cameras,
+    }
+
+    impl CameraState for Views {
+        fn cameras(&self) -> &crate::subsystems::camera::Cameras {
+            &self.cameras
+        }
+        fn cameras_mut(&mut self) -> &mut crate::subsystems::camera::Cameras {
+            &mut self.cameras
+        }
+    }
+
+    #[test]
+    fn the_worlds_database_is_the_one_its_state_holds() {
+        let mut views = Views::default();
+        views.cameras.nodes = Some(Box::new(database()));
+        assert_eq!(database_of(&views).current_node(), 4);
+    }
+
+    #[test]
+    #[should_panic(expected = "camera node database missing")]
+    fn a_world_without_a_database_panics() {
+        database_of(&Views::default());
     }
 }

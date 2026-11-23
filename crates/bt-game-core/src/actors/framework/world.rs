@@ -1502,6 +1502,26 @@ pub trait GfxWorld {
     /// without one (`func_800A8984`, `SplitScreen::view`). Step K0-D-b,
     /// `g3/views.md` F22 (`view_is_shown`).
     fn pane_view(&mut self, pane: i32) -> Option<ViewHandle>;
+
+    /// Puts a pane into use (`func_800A877C`, `SplitScreen::add_pane`; the
+    /// original's result, always 1, is read by no caller). Step
+    /// `rest_camera_views_b` (D-4b-5), `g3/views.md` F11, F15.
+    fn open_pane(&mut self, pane: i32);
+
+    /// Takes a pane out of use (`func_800A87FC`, `SplitScreen::remove_pane`;
+    /// the original's result is read by no caller). Step
+    /// `rest_camera_views_b` (D-4b-5), `g3/views.md` F14.
+    fn close_pane(&mut self, pane: i32);
+
+    /// Binds a view to a pane (`func_800A88C4`, `SplitScreen::bind_view`; the
+    /// view that was bound before is read by no caller). Step
+    /// `rest_camera_views_b` (D-4b-5), `g3/views.md` F16, F17.
+    fn bind_pane_view(&mut self, pane: i32, view: ViewHandle);
+
+    /// Unbinds the view of a pane (`func_800A8948`, `SplitScreen::unbind_view`;
+    /// the view that was bound is read by no caller). Step
+    /// `rest_camera_views_b` (D-4b-5), `g3/views.md` F18.
+    fn unbind_pane_view(&mut self, pane: i32);
 }
 
 /// Up-calls into `bt_render::occlusion` (R-lower, form 2; the owner is 4b's

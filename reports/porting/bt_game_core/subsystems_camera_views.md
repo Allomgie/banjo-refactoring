@@ -190,3 +190,84 @@ The ticket of the last job, its result path, the counts and the survivors are in
 ### Runs
 
 Oracle runs: 5 that ran the test (the first found four entries with mismatches, all adapter arms: the facade over `func_8010FD88` leaves the allowed code into `func_8010FD08`, and three arms read words of layouts that do not declare them; a build failed once on a helper I had overwritten; the third found the fixed camera's facade; the fourth was green; the fifth after the first mutation round changed the test world, green). Gate runs: 1 green before the mutation round, 1 after the last edit (see the final answer).
+
+
+## Step rest_camera_views_b (unit `rest_camera_views_b`, worker w3, wave 4b): the view slots' set-up, release and frame, and the node database's current node
+
+Plan `g3/views.md`; TUs `core2/1E82660.c` and `core2/1E7EE40.c`. The unit's 26 functions: 24 ported (`views.rs`, `nodes.rs`), `func_800A92A8` and `func_800A9318` compared as the broadcasts they are (the same Rust functions as the facades `func_800A5104` and `func_800A5124` of the earlier step, merged, PORTING_GUIDE 6.7), and `func_800A95C4` dropped (D-20: the defrag of the slots' cameras and views; nothing in the port can observe it; the plan's tally drops it as well, the comment in `nodes.rs` names it). Specifications (one file per state block or per stub set, kind `snapshot` for all, confirmed: every function reads or writes the slots' or the database's block): `views.toml` (extended), `views_panes.toml`, `views_release.toml`, `views_bind.toml`, `views_show.toml`, `views_frame.toml`, `views_draw.toml`, `views_clip.toml`, `views_lookup.toml`, `views_broadcast_slots.toml`, `views_nodes_current.toml`. The adapter `subsystems_camera_views` has them in its `SPECS`; its new arms are in the helper module `subsystems_camera_views_slots` (and `current_arm` in `subsystems_camera_views_nodes`).
+
+### Per function
+
+| Original | Rust | Cases | Traps | Mismatches / notes |
+|---|---|---|---|---|
+| `func_800A8D70` | `init_views` | 8 entries of 69 | 0 | none; the players' number is the stub's answer, one entry each for 1 to 4, 0, 5, -1 (no pane) and 0x10002 (the `s16` store keeps 2); the split-screen option is the stub's yes or no; the camera pointers are untouched |
+| `func_800A8E9C` | `update_cameras` | 200 | 0 | none; `func_8010FC38` runs for real in the modes 0, 1 and 6 (no leaf), each camera's pose stub draws its own vectors |
+| `func_800A8EF0` | `draw_camera_effects` | 300 | 0 | none; `func_8010FAEC` runs for real; one layout per slot so that the underwater state's camera word is the slot (the adapter finds the slot of a tint by it) |
+| `func_800A8F68` | `free_views` | 200 | 0 | none; the eight releases for real, then the panes counted down |
+| `func_800A8FDC` | `add_pane` | 60 | 0 | none; pane counts -3 to 6 and the halfword's extremes (the increment wraps) |
+| `func_800A9010`, `func_800A9670`, `func_800A96F0`, `func_800A9768`, `func_800A9460`, `func_800A946C`, `func_800A965C` | `ViewSlots::first_free_quadrant`, `free_quadrants`, `slot_in_quadrant`, `pane_of_quadrant`, `used`, `pane_count`, `panes_left` | 300 to 306 each | 0 | none; `func_800A9670` writes the caller's array (the entries after the count stay) |
+| `func_800A907C` | `bind_slot` | 420 | 0 | none; `func_800A9010` and `func_8010FB34` run for real (the camera's three heap blocks as in `controller_camera.toml`), the view and the split screen are stubs |
+| `func_800A91A8` | `show_slot_view` | 207 | 0 | none |
+| `func_800A91F4` | `release_slot` | 205 | 0 | none; `func_8010FBD4` runs for real; the served heap logs the frees (the clip planes' block, then the controller) apart from the stubs |
+| `func_800A92A8`, `func_800A9318` | `world_state_changed`, `start_cameras` | 340, 303 | 0 | none; the cases of the facades' specification (`views_broadcast.toml`), the broadcasts called directly |
+| `func_800A9378` | `update_clip_planes` | 200 | 0 | none; `func_80110164` runs for real with its callees (the stubs of `controller_clip_planes.toml`) |
+| `func_800A9478` | `player_of_pane` | 308 | 0 | none |
+| `func_800A9514` | `nearest_view_position` | 300 | 0 | none; `func_800EEB40` and `func_800EE7F8` run for real |
+| `func_800A95C4` | dropped | - | - | the defrag (D-20); no entry |
+| `func_800A586C`, `func_800A587C`, `func_800A5898`, `func_800A58F0` | `NodeDatabase::current_data`, `current_kind`, `current_node`, `node_count` | 300 each | 0 | none; the data word is the adapter's encoding of a record (0 to 65535) |
+| `func_800A58A8` | `set_node_kind` | 328 | 0 | none; the leaf is handed the database's pointer, the kind and the node |
+
+### Deviations from the plan
+
+| Plan id | What I did instead | Why | Evidence |
+|---|---|---|---|
+| F11, F15, F17, F18 (service) | `GfxWorld` got four required methods, `open_pane`, `close_pane`, `bind_pane_view`, `unbind_pane_view`, for `func_800A877C`, `func_800A87FC`, `func_800A88C4`, `func_800A8948` (the plan names the callees, not the methods); `SessionWorld::set_status_map(map)` for `_gcstatusDll_entrypoint_1` (the plan's Q-4b3-13) | D-4b-5: a missing service method; the names avoid the ambiguity with `CameraWorld::add_pane`, which a function bounded by both traits would have | the compiler: a call `world.add_pane(..)` in `bind_slot` is ambiguous with both bounds |
+| F16 | `bind_slot` takes the full bound of `create_camera` (`ManagerWorld`, `PlayerWorld`, `OcclusionWorld` as well as the plan's five) | the controller's `create_camera` is called directly and needs them | `controller.rs` |
+| F11 | `init_views` takes `ManagerWorld` for the map's record (`map_record`, `record_has` with `MapOptions::SPLIT_SCREEN`); the plan's bound has it | the original asks `_gcsectionDll_entrypoint_2` and `_3` (option 0x20) | `core2/1E82660.c` |
+| F16, F17, F18 | A slot with a quadrant but no view panics ("view slot without a view") where the original passes a NULL view on; `bind_slot` with a quadrant beyond the fourth panics ("view quadrant out of range") | the lower crate takes a view, not a NULL; the callers' domain is -1 and 0 to 3 (Q-4b3-6); both are \[A\], rows in the `deviations.md` fragment | unit tests |
+| F34 (D-4b-20 (2)) | `CameraWorld::create_node_database_from` returns nothing; every implementation changed (the port's stub macro in `actors/framework/test_stubs.rs`, and in the runner `framework_stubs.rs`, `subsystems_camera_dynamic_world.rs`, `subsystems_camera_k1b_world.rs`, `subsystems_cutscene_stubs.rs`, `world_manager/traits.rs`, `world_scene_draw/traits.rs`) | the coordinator's note: the one caller ignores the result | the earlier step's report, F34 |
+| F47/F44 | `NodeDatabase::node_count` is the slot count plus one (wrapping); the plan's text says "`last_node` plus one" | the field is `slot_count` (T3 +0x38) | `nodes.rs` |
+
+### Missing declarations added (D-4b-5)
+
+Five required methods, each with the doc naming the original callee: `GfxWorld::open_pane` (`func_800A877C`), `close_pane` (`func_800A87FC`), `bind_pane_view` (`func_800A88C4`), `unbind_pane_view` (`func_800A8948`), owner `bt_render::gfx` (`SplitScreen`); `SessionWorld::set_status_map` (`_gcstatusDll_entrypoint_1`), owner stage F's `bt_game::session`. The grep of main found none of them. Where: `actors/framework/world.rs`, `session.rs`; an explicit unreached body in the test worlds that spell the traits out (the port's `population.rs`, `dialog.rs`, `transit.rs` tests and `views.rs`, and in the runner `world_transit_world`, `world_manager/traits`, `actors_framework_*`, `subsystems_*` worlds that implement `SessionWorld`, `actors_framework_animation_world` and `subsystems_camera_support` for `GfxWorld`), and the real stubs in `subsystems_camera_k1a_world` (the camera adapters' world: `open_pane`, `close_pane`, `bind_pane_view`, `unbind_pane_view`, `create_view`, `free_view`, `map_record`, `record_has`, the new `SessionWorld` impl) and `subsystems_camera_k1b_world` (`insert_node`, taken out of its unreached macro).
+
+### Changes to code on main
+
+Besides the declarations above: `CameraWorld::create_node_database_from` returns `()` (note 13); the runner's helper functions `read_controller` (facades), `read_underwater` (controller adapter) and `write_block` (`subsystems_camera_k1b`) are `pub`; the test `subsystems_camera_views` installs the sine table and the arcsine index (`trig::install_tables`: the camera's creation reads them). No earlier port function changed. No fault found in the plan's core functions or in the earlier steps' ports.
+
+### C lookups
+
+None. Every function of the unit is small and the plan's contract rows gave the callees; the argument words of the stubs follow the earlier steps' specifications. (The C of `func_800A91A8`, `func_800A8D70` and `func_800A8E9C` was read for the argument words of the split screen's and the status's stubs before the specifications were written: kind plan unclear; it showed that `func_800A91A8` binds the view to the pane its *quadrant* names, as the plan says, and that `func_800A8D70` passes its first word to the status call, K&R.)
+
+### Glitch candidates and narrowed domains
+
+- Row V1 ("view slot out of range"): `show_slot_view`, `release_slot`, `bind_slot` (and the drivers through the lookup `ViewSlots::slot`); the oracle domain is 0 to 7 (-1 for the first two), unit tests check the messages.
+- "view quadrant out of range" (`bind_slot`, `release_slot`: a quadrant beyond the fourth counts in the bytes after the counts in the original), "view slot quadrant out of range" (a stored quadrant below -1), "view slot without a view" and "camera node database missing" are \[A\]: the callers' domains make them unreachable (Q-4b3-6); unit tests, rows in the `deviations.md` fragment.
+- Row V5 ("no current camera node", `current_kind` with the current node -1) and row V4 ("camera node out of range", `current_kind` and `set_node_kind` beyond the table): the oracle's current node and node are 0 to 7; unit tests.
+- Narrowed oracle domains: the cameras the slot functions run are in the modes 0, 1 and 6 with no dynamic camera, fixed view, pod or underwater state (`update_cameras`, `release_slot`, `free_views`, `update_clip_planes`; the camera's own functions are compared by the controller's entries \[A\]); `bind_slot`'s quadrant is -1 to 3 and the pane -1 to 5; the map of `init_views` is 0 to 65535 (the port's `MapId` is a halfword).
+
+### Findings
+
+- **\[Q\]** `func_800A907C`'s third argument is the pane (the original's "viewport"): -1 takes the quadrant's number, then it is held below the pane count; the `Option` of the port is the -1.
+- **\[E\]** `func_800A91F4` frees the camera through `controller::free_camera`, which also clears the slot's camera box; the original clears the pointer itself afterwards. Equivalent: nothing reads it between.
+- **\[E\]** `bind_slot` stores the pane after the camera is made and the view before it, as the original; `release_slot` reads the view before the camera's free (the free does not touch it).
+- **\[D\]** Four rows in the `decomp_notes.md` fragment (the status call without its argument; "viewport" for pane and the block seen through several symbols; `func_800A8F68` without a `return`; the database's pointer in `func_800A58A8`'s leaf call).
+- **\[G\]** Four rows in the `deviations.md` fragment; one B-10 row in `deviations_sec5.md`.
+- No caller in the game: `used`, `panes_left`, `free_quadrants`, `slot_in_quadrant`, `nearest_view_position`, `current_node`, `node_count` (their docs say so).
+
+### Deferred entries closed
+
+None.
+
+### Not compared
+
+Nothing is left out of the comparison except what the table and the findings name. `func_800A95C4` is dropped.
+
+### Mutation check
+
+Tool `mut.sh`, job file `scripts/mutants.toml` of worker w3 (generated by `scripts/gen_mutants.py`: 150 mutants over `views.rs` and `nodes.rs`: every call, argument, order, loop bound, comparison, constant, stored value and panic message of the unit's functions, targets: the oracle test `subsystems_camera_views` and the two unit-test groups). The ticket of the last job, its result path, the counts and the survivors with their reasons are in the final answer of the porter (this report is part of the hashed tree and is written before the last submit).
+
+### Runs
+
+Oracle runs until green: 15 runs of the test (the first of `bind_slot` found two adapter faults: a layout without fields whose random bytes were read as a pointer, and a camera pointer cleared for a slot the port had not touched; the next the missing sine table and arcsine index of the camera's creation); every other specification was green on its first run. Gate runs: see the final answer.

@@ -70,4 +70,10 @@ pub trait SessionWorld {
     /// added by `subsystems::dialog`, D-4b-5; `g4/progress.md` names it). The
     /// dialog's frame goes on only then.
     fn game_running(&mut self) -> bool;
+
+    /// Hands the map to the status of the running game
+    /// (`_gcstatusDll_entrypoint_1`, declared without a parameter: the map
+    /// passes through in `$a0`; `g3/views.md` Q-4b3-13, step
+    /// `rest_camera_views_b`, D-4b-5).
+    fn set_status_map(&mut self, map: crate::world::manager::MapId);
 }

@@ -1,0 +1,229 @@
+# Harness specification for bt_game_core::subsystems::camera::views, the underwater
+# draw of the view slots' cameras (plan g3/views.md F13, decomp dd255b2; step
+# rest_camera_views_b): func_800A8EF0 (draw_camera_effects) of core2/1E82660.c.
+#
+# For each of the eight slots in order, a slot that has a camera (a non-NULL pointer at
+# +0x58 + 4 * slot) and whose pane (+0x18 + 4 * slot) is the pane asked for gets the
+# underwater draw of its camera (func_8010FAEC, which runs for real: with an underwater
+# state at +0xC and the view of the camera's player's slot shown (func_800A9420, the pane's
+# view the stub func_800A8984) the tint is drawn: the stub func_80114FA4 gets the display
+# list's word, the state and the controller). The function is declared with the list's word
+# first and the pane second.
+#
+# State: the slots' block D_801276D0: the pane words (-1 to 4), the view words (plain words
+# 0 to 2, so that the stub's answer, 0 or 1, equals some of them) and the camera pointers
+# (about a quarter NULL). A controller holds its underwater state (about a quarter NULL) and
+# the player's slot (0 to 7: a slot beyond the block reads beside it in the original; the
+# port panics, "view slot out of range", row V1, a unit test of the port checks it). Each
+# slot has layouts of its own so that the state's camera word is the slot's number, as the
+# game keeps it: the adapter finds the slot of a tint by it.
+
+module = "bt_game_core::subsystems::camera::views"
+tu = "core2/1E82660.c"
+# The function reads the slots' cameras (R-6.5): snapshot, confirmed.
+verification = "snapshot"
+callees = "function"
+cases = 300
+
+[[layout]]
+name = "Underwater0"
+size = 0x14
+fields = [
+  { offset = 0x0, type = "i32", name = "camera", range = [0.0, 0.0] },
+  { offset = 0x4, type = "i32", name = "table_index", range = [0.0, 7.0] },
+  { offset = 0x8, type = "f32", name = "depth", range = [0.0, 5000.0] },
+  { offset = 0xC, type = "u8", name = "submerged", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0xD, type = "u8", name = "wobbled", range = [0.0, 1.0] },
+  { offset = 0xE, type = "u8", name = "enabled", range = [0.0, 1.0] },
+  { offset = 0x10, type = "f32", name = "phase", range = [0.0, 360.0] },
+]
+
+[[layout]]
+name = "DrawController0"
+size = 0x40
+fields = [
+  { offset = 0xC, type = "ptr", name = "underwater", points_to = "Underwater0", nullable = true },
+  { offset = 0x1C, type = "i32", name = "player", range = [0.0, 7.0], special = [0, 1, 7] },
+]
+
+[[layout]]
+name = "Underwater1"
+size = 0x14
+fields = [
+  { offset = 0x0, type = "i32", name = "camera", range = [1.0, 1.0] },
+  { offset = 0x4, type = "i32", name = "table_index", range = [0.0, 7.0] },
+  { offset = 0x8, type = "f32", name = "depth", range = [0.0, 5000.0] },
+  { offset = 0xC, type = "u8", name = "submerged", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0xD, type = "u8", name = "wobbled", range = [0.0, 1.0] },
+  { offset = 0xE, type = "u8", name = "enabled", range = [0.0, 1.0] },
+  { offset = 0x10, type = "f32", name = "phase", range = [0.0, 360.0] },
+]
+
+[[layout]]
+name = "DrawController1"
+size = 0x40
+fields = [
+  { offset = 0xC, type = "ptr", name = "underwater", points_to = "Underwater1", nullable = true },
+  { offset = 0x1C, type = "i32", name = "player", range = [0.0, 7.0], special = [0, 1, 7] },
+]
+
+[[layout]]
+name = "Underwater2"
+size = 0x14
+fields = [
+  { offset = 0x0, type = "i32", name = "camera", range = [2.0, 2.0] },
+  { offset = 0x4, type = "i32", name = "table_index", range = [0.0, 7.0] },
+  { offset = 0x8, type = "f32", name = "depth", range = [0.0, 5000.0] },
+  { offset = 0xC, type = "u8", name = "submerged", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0xD, type = "u8", name = "wobbled", range = [0.0, 1.0] },
+  { offset = 0xE, type = "u8", name = "enabled", range = [0.0, 1.0] },
+  { offset = 0x10, type = "f32", name = "phase", range = [0.0, 360.0] },
+]
+
+[[layout]]
+name = "DrawController2"
+size = 0x40
+fields = [
+  { offset = 0xC, type = "ptr", name = "underwater", points_to = "Underwater2", nullable = true },
+  { offset = 0x1C, type = "i32", name = "player", range = [0.0, 7.0], special = [0, 1, 7] },
+]
+
+[[layout]]
+name = "Underwater3"
+size = 0x14
+fields = [
+  { offset = 0x0, type = "i32", name = "camera", range = [3.0, 3.0] },
+  { offset = 0x4, type = "i32", name = "table_index", range = [0.0, 7.0] },
+  { offset = 0x8, type = "f32", name = "depth", range = [0.0, 5000.0] },
+  { offset = 0xC, type = "u8", name = "submerged", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0xD, type = "u8", name = "wobbled", range = [0.0, 1.0] },
+  { offset = 0xE, type = "u8", name = "enabled", range = [0.0, 1.0] },
+  { offset = 0x10, type = "f32", name = "phase", range = [0.0, 360.0] },
+]
+
+[[layout]]
+name = "DrawController3"
+size = 0x40
+fields = [
+  { offset = 0xC, type = "ptr", name = "underwater", points_to = "Underwater3", nullable = true },
+  { offset = 0x1C, type = "i32", name = "player", range = [0.0, 7.0], special = [0, 1, 7] },
+]
+
+[[layout]]
+name = "Underwater4"
+size = 0x14
+fields = [
+  { offset = 0x0, type = "i32", name = "camera", range = [4.0, 4.0] },
+  { offset = 0x4, type = "i32", name = "table_index", range = [0.0, 7.0] },
+  { offset = 0x8, type = "f32", name = "depth", range = [0.0, 5000.0] },
+  { offset = 0xC, type = "u8", name = "submerged", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0xD, type = "u8", name = "wobbled", range = [0.0, 1.0] },
+  { offset = 0xE, type = "u8", name = "enabled", range = [0.0, 1.0] },
+  { offset = 0x10, type = "f32", name = "phase", range = [0.0, 360.0] },
+]
+
+[[layout]]
+name = "DrawController4"
+size = 0x40
+fields = [
+  { offset = 0xC, type = "ptr", name = "underwater", points_to = "Underwater4", nullable = true },
+  { offset = 0x1C, type = "i32", name = "player", range = [0.0, 7.0], special = [0, 1, 7] },
+]
+
+[[layout]]
+name = "Underwater5"
+size = 0x14
+fields = [
+  { offset = 0x0, type = "i32", name = "camera", range = [5.0, 5.0] },
+  { offset = 0x4, type = "i32", name = "table_index", range = [0.0, 7.0] },
+  { offset = 0x8, type = "f32", name = "depth", range = [0.0, 5000.0] },
+  { offset = 0xC, type = "u8", name = "submerged", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0xD, type = "u8", name = "wobbled", range = [0.0, 1.0] },
+  { offset = 0xE, type = "u8", name = "enabled", range = [0.0, 1.0] },
+  { offset = 0x10, type = "f32", name = "phase", range = [0.0, 360.0] },
+]
+
+[[layout]]
+name = "DrawController5"
+size = 0x40
+fields = [
+  { offset = 0xC, type = "ptr", name = "underwater", points_to = "Underwater5", nullable = true },
+  { offset = 0x1C, type = "i32", name = "player", range = [0.0, 7.0], special = [0, 1, 7] },
+]
+
+[[layout]]
+name = "Underwater6"
+size = 0x14
+fields = [
+  { offset = 0x0, type = "i32", name = "camera", range = [6.0, 6.0] },
+  { offset = 0x4, type = "i32", name = "table_index", range = [0.0, 7.0] },
+  { offset = 0x8, type = "f32", name = "depth", range = [0.0, 5000.0] },
+  { offset = 0xC, type = "u8", name = "submerged", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0xD, type = "u8", name = "wobbled", range = [0.0, 1.0] },
+  { offset = 0xE, type = "u8", name = "enabled", range = [0.0, 1.0] },
+  { offset = 0x10, type = "f32", name = "phase", range = [0.0, 360.0] },
+]
+
+[[layout]]
+name = "DrawController6"
+size = 0x40
+fields = [
+  { offset = 0xC, type = "ptr", name = "underwater", points_to = "Underwater6", nullable = true },
+  { offset = 0x1C, type = "i32", name = "player", range = [0.0, 7.0], special = [0, 1, 7] },
+]
+
+[[layout]]
+name = "Underwater7"
+size = 0x14
+fields = [
+  { offset = 0x0, type = "i32", name = "camera", range = [7.0, 7.0] },
+  { offset = 0x4, type = "i32", name = "table_index", range = [0.0, 7.0] },
+  { offset = 0x8, type = "f32", name = "depth", range = [0.0, 5000.0] },
+  { offset = 0xC, type = "u8", name = "submerged", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0xD, type = "u8", name = "wobbled", range = [0.0, 1.0] },
+  { offset = 0xE, type = "u8", name = "enabled", range = [0.0, 1.0] },
+  { offset = 0x10, type = "f32", name = "phase", range = [0.0, 360.0] },
+]
+
+[[layout]]
+name = "DrawController7"
+size = 0x40
+fields = [
+  { offset = 0xC, type = "ptr", name = "underwater", points_to = "Underwater7", nullable = true },
+  { offset = 0x1C, type = "i32", name = "player", range = [0.0, 7.0], special = [0, 1, 7] },
+]
+
+[[layout]]
+name = "DrawSlots"
+size = 0x78
+fields = [
+  { offset = 0x18, type = "i32[8]", name = "pane", range = [-1.0, 4.0], special = [0, 1, -1] },
+  { offset = 0x38, type = "u32[8]", name = "view", range = [0.0, 2.0], special = [0, 1, 2] },
+  { offset = 0x58, type = "ptr", name = "camera0", points_to = "DrawController0", nullable = true },
+  { offset = 0x5C, type = "ptr", name = "camera1", points_to = "DrawController1", nullable = true },
+  { offset = 0x60, type = "ptr", name = "camera2", points_to = "DrawController2", nullable = true },
+  { offset = 0x64, type = "ptr", name = "camera3", points_to = "DrawController3", nullable = true },
+  { offset = 0x68, type = "ptr", name = "camera4", points_to = "DrawController4", nullable = true },
+  { offset = 0x6C, type = "ptr", name = "camera5", points_to = "DrawController5", nullable = true },
+  { offset = 0x70, type = "ptr", name = "camera6", points_to = "DrawController6", nullable = true },
+  { offset = 0x74, type = "ptr", name = "camera7", points_to = "DrawController7", nullable = true },
+]
+
+[[state]]
+name = "views"
+global = "D_801276D0"
+layout = "DrawSlots"
+
+[[function]]
+original = "func_800A8EF0"
+rust = "draw_camera_effects"
+inputs = [
+  { name = "list", type = "u32" },
+  { name = "pane", type = "i32", range = [-1.0, 4.0], special = [-1, 0, 1, 2, 3, 4, 2147483647, -2147483648] },
+]
+allow = ["func_8010FAEC", "func_800A9420", "func_800A93F8", "func_800A940C"]
+stubs = [
+  { callee = "func_800A8984", args = ["i32"], returns = "u32", value = "random_bool", per_call = 8 },
+  { callee = "func_80114FA4", args = ["u32", "ptr", "ptr"] },
+]
+notes = "The underwater draw of each slot's camera that is drawn in the pane, slots in order."

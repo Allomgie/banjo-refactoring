@@ -1,0 +1,126 @@
+# Harness specification for bt_game_core::subsystems::camera::views, the two
+# broadcasts to every camera as the view slots' TU defines them (plan g3/views.md
+# F19 and F20, decomp dd255b2; step rest_camera_views_b): func_800A92A8 and
+# func_800A9318 of core2/1E82660.c. They are the same Rust functions as the
+# facades func_800A5104 and func_800A5124 of core2/1E7E9A0.c, which
+# views_broadcast.toml compares (merged, PORTING_GUIDE 6.7); here the broadcasts
+# are called directly: the same cases, the state and the leaf's stubs of that
+# file. func_800A92A8 hands its second word (the world's state, a halfword) to
+# func_8010FE00 for every camera; func_800A9318 its first (the entrance) to
+# func_8010FE34. The cameras are the controllers the slots' block points to (the
+# camera pointers at +0x58, about a quarter NULL), in the modes 0, 1 and 6.
+
+module = "bt_game_core::subsystems::camera::views"
+tu = "core2/1E82660.c"
+# Every function writes the cameras' blocks (R-6.5): snapshot, confirmed.
+verification = "snapshot"
+callees = "function"
+cases = 300
+
+# The controller as the broadcasts and the start read it.
+[[layout]]
+name = "InactiveDynamic"
+size = 0x98
+fields = [
+  { offset = 0x70, type = "u8", name = "active", range = [0.0, 0.0] },
+]
+
+[[layout]]
+name = "StartController"
+size = 0x40
+fields = [
+  { offset = 0x0, type = "u32", name = "view" },
+  { offset = 0x4, type = "ptr", name = "dynamic", points_to = "InactiveDynamic" },
+  { offset = 0x8, type = "u32", name = "fixed", special = [0, 1, 4096] },
+  { offset = 0xC, type = "u32", name = "underwater", range = [0.0, 0.0] },
+  { offset = 0x14, type = "i16", name = "pod", special = [0, 1, 5, -1] },
+  { offset = 0x16, type = "i16", name = "mode", range = [0.0, 1.0], special = [0, 1, 6] },
+  { offset = 0x18, type = "u8", name = "runs", range = [0.0, 1.0] },
+  { offset = 0x19, type = "u8", name = "updating_now", range = [0.0, 1.0], special = [0, 1, 2] },
+  { offset = 0x1C, type = "i32", name = "player", range = [0.0, 7.0], special = [0, 7] },
+  { offset = 0x20, type = "u8", name = "request", range = [0.0, 41.0], special = [0, 40, 41] },
+]
+
+# D_801276D0: the camera pointers.
+[[layout]]
+name = "BroadcastSlots"
+size = 0x78
+fields = [
+  { offset = 0x58, type = "ptr", name = "camera0", points_to = "StartController", nullable = true },
+  { offset = 0x5C, type = "ptr", name = "camera1", points_to = "StartController", nullable = true },
+  { offset = 0x60, type = "ptr", name = "camera2", points_to = "StartController", nullable = true },
+  { offset = 0x64, type = "ptr", name = "camera3", points_to = "StartController", nullable = true },
+  { offset = 0x68, type = "ptr", name = "camera4", points_to = "StartController", nullable = true },
+  { offset = 0x6C, type = "ptr", name = "camera5", points_to = "StartController", nullable = true },
+  { offset = 0x70, type = "ptr", name = "camera6", points_to = "StartController", nullable = true },
+  { offset = 0x74, type = "ptr", name = "camera7", points_to = "StartController", nullable = true },
+]
+
+[[state]]
+name = "views"
+global = "D_801276D0"
+layout = "BroadcastSlots"
+
+# The start leaf's out values.
+[[layout]]
+name = "StartVector"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "f32[3]", name = "vector", range = [-3000.0, 3000.0] },
+]
+
+[[state]]
+name = "start_position"
+global = "D_80137320"
+layout = "StartVector"
+
+[[state]]
+name = "start_rotation"
+global = "D_80137330"
+layout = "StartVector"
+
+# The shake records the frame passes the view's pose through: all free here.
+[[layout]]
+name = "NoShake"
+size = 0x7C
+fields = [
+  { offset = 0x74, type = "u8", name = "state", range = [1.0, 1.0] },
+]
+
+[[state]]
+name = "shakes"
+global = "D_8012CF90"
+layout = "NoShake"
+count = 10
+
+# The world's state: K&R, the first word is not read (func_8010FE00), the second
+# is the state; runs = (state == 2) in every camera.
+[[function]]
+original = "func_800A92A8"
+rust = "world_state_changed"
+inputs = [
+  { name = "previous", type = "i32", range = "any", special = [0, 1, 2, 3, -1] },
+  { name = "next", type = "i16", range = "any", special = [0, 1, 2, 3, -2, -1, 32767, -32768] },
+]
+allow = ["func_8010FE00"]
+notes = "The broadcast of the world's state to every camera: each camera runs while the state is 2."
+
+# The start: K&R, the entrance reaches func_8010FE34 in $a0.
+[[function]]
+original = "func_800A9318"
+b10 = "The shakes' offsets and the pose's copies take B-10 values among the stubs' vectors to flushed results; unreachable (world coordinates; findings report, DEVIATIONS section 5)."
+rust = "start_cameras"
+inputs = [
+  { name = "entrance", type = "i32", range = [0.0, 40.0], special = [0, 1, -1] },
+]
+allow = ["func_8010FE34", "func_8010FD08", "func_8010FC38", "func_80110588", "func_800E1A58", "func_800EE7F8", "func_800F0E00", "func_800F10B4", "func_800EEAD4", "func_800EFA4C", "func_800EF8BC", "func_800EF934", "func_800EF04C", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800136D0", "func_800EFD24", "func_800EFB24", "func_800EEF94", "sqrtf"]
+traps = "float_to_int"
+stubs = [
+  { callee = "_ncstart_entrypoint_0", args = ["i32", { out = "f32[3]", range = [-3000.0, 3000.0] }, { out = "f32[3]", range = [-360.0, 360.0] }], returns = "i32", value = "random_bool" },
+  { callee = "func_800CA5B8", args = ["u32", "f32[3]"] },
+  { callee = "func_800CA668", args = ["u32", "f32[3]"] },
+  { callee = "func_800CAF34", args = ["u32"] },
+  { callee = "func_800CA8B4", args = ["u32", { out = "f32[3]", range = [-3000.0, 3000.0] }, { out = "f32[3]", range = [-360.0, 360.0] }] },
+  { callee = "func_800CA628", args = ["u32", "f32[3]", "f32[3]"] },
+]
+notes = "The start of every camera (see controller_camera.toml): a queued request or the entrance's start placement, slots in order."

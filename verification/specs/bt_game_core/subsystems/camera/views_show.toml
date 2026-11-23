@@ -1,0 +1,48 @@
+# Harness specification for bt_game_core::subsystems::camera::views, the display of
+# a slot's view (plan g3/views.md F17, decomp dd255b2; step rest_camera_views_b):
+# func_800A91A8 (show_slot_view) of core2/1E82660.c.
+#
+# For a slot that is not negative and has a quadrant (not -1), the function binds the
+# slot's view to the pane the slot's quadrant names (func_800A88C4, a stub: the
+# pane and the view's word), not to the slot's own pane. A negative slot or a slot
+# without a quadrant does nothing.
+#
+# State: the slots' block D_801276D0. A slot with a quadrant holds a view (the
+# invariant bind_slot keeps; the port panics where a slot breaks it, [A]): the views
+# are the words 1 to 3. The pane words are random: they are not read.
+#
+# Domain (R-7.3, Q-4b3-6). The slot is -1 to 7 (a slot beyond the eighth reads
+# beside the block in the original; the port panics, "view slot out of range", row V1,
+# glitch candidate, a unit test of the port checks it); the quadrants are -1 to 3.
+
+module = "bt_game_core::subsystems::camera::views"
+tu = "core2/1E82660.c"
+# The function reads the slots' block (R-6.5): snapshot, confirmed.
+verification = "snapshot"
+callees = "function"
+cases = 200
+
+[[layout]]
+name = "ShowSlots"
+size = 0x78
+fields = [
+  { offset = 0x8, type = "i16[8]", name = "quadrant", range = [-1.0, 3.0] },
+  { offset = 0x18, type = "i32[8]", name = "pane", range = [-1.0, 3.0], special = [0, 1, -1, 2147483647, -2147483648] },
+  { offset = 0x38, type = "u32[8]", name = "view", range = [1.0, 3.0], special = [1, 2, 3] },
+]
+
+[[state]]
+name = "views"
+global = "D_801276D0"
+layout = "ShowSlots"
+
+[[function]]
+original = "func_800A91A8"
+rust = "show_slot_view"
+inputs = [
+  { name = "slot", type = "i32", range = [-1.0, 7.0], special = [-2, -1, 0, 1, 6, 7, -2147483648] },
+]
+stubs = [
+  { callee = "func_800A88C4", args = ["i32", "u32"] },
+]
+notes = "Binds the slot's view to the pane its quadrant names."

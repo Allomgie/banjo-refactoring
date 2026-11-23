@@ -4692,7 +4692,7 @@ macro_rules! k0d_camera_world_stubs {
             ))
         }
         #[allow(unused_variables)]
-        fn create_node_database_from(&mut self, slot_count: i32) -> i32 {
+        fn create_node_database_from(&mut self, slot_count: i32) {
             unreachable!(concat!(
                 "CameraWorld::create_node_database_from is not called by ",
                 $who

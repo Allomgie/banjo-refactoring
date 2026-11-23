@@ -396,6 +396,10 @@ mod tests {
 
     impl SessionWorld for Sequence {
         #[allow(unused_variables)]
+        fn set_status_map(&mut self, map: crate::world::manager::MapId) {
+            unreachable!("SessionWorld::set_status_map is not called by this test world")
+        }
+        #[allow(unused_variables)]
         fn game_running(&mut self) -> bool {
             unreachable!("SessionWorld::game_running is not called by this test world")
         }

@@ -1,0 +1,191 @@
+# Harness specification for bt_game_core::subsystems::camera::views, the set-up of
+# the view slots and the panes (plan g3/views.md F11 and F15, decomp dd255b2; step
+# rest_camera_views_b): func_800A8D70 (init_views) and func_800A8FDC (add_pane) of
+# core2/1E82660.c.
+#
+# func_800A8D70 hands the map to the session's status (_gcstatusDll_entrypoint_1,
+# declared without a parameter: the first word passes through, K&R, category D),
+# looks the map's record up (_gcsectionDll_entrypoint_2) and asks it for the
+# split-screen option (_gcsectionDll_entrypoint_3, option 0x20); with the option the
+# pane count is the players' number (_gcstatusDll_entrypoint_11), else 1. The count
+# is stored as an s16, then every pane from 0 up to the stored count is opened
+# (func_800A877C), the slots' quadrants are set to -1, the quadrants' counts to 0,
+# the views and the panes to 0, and the used count to 0; the camera pointers are
+# not touched. The second word (the entrance) is not read.
+#
+# func_800A8FDC opens the pane the pane count names (func_800A877C, the count as an
+# i32) and returns the count before it counts up (an s16, wrapping).
+#
+# State: the slots' block D_801276D0 as these two functions read and write it. The
+# camera pointers are plain words here (untouched).
+#
+# Domains (R-7.3). The map is 0 to 65535 (the port's MapId is a halfword; the
+# callers pass the maps of the game). The players' number is the stub's answer
+# (func_800F5898-like: 1 to 4 in the game), run here with 0 to 5, -1 (no pane) and
+# 0x10002 (the s16 store keeps 2). The pane count of add_pane is -3 to 6 with the
+# extremes of the halfword (the increment wraps).
+#
+# Callees (R-7.4): the status and map-table entry points and the split screen are
+# stubs, logged with their words.
+
+module = "bt_game_core::subsystems::camera::views"
+tu = "core2/1E82660.c"
+# Both functions write the slots' block (R-6.5): snapshot, confirmed.
+verification = "snapshot"
+callees = "function"
+cases = 60
+
+[[layout]]
+name = "PaneSlots"
+size = 0x78
+fields = [
+  { offset = 0x0, type = "i16", name = "used", range = "any", special = [0, 1, -1, 8] },
+  { offset = 0x2, type = "i16", name = "pane_count", range = [-3.0, 6.0], special = [0, 1, -1, 4, 32767, -32768] },
+  { offset = 0x4, type = "u8[4]", name = "quadrant_use", range = [0.0, 2.0] },
+  { offset = 0x8, type = "i16[8]", name = "quadrant", range = [-1.0, 3.0] },
+  { offset = 0x18, type = "i32[8]", name = "pane", range = [-1.0, 3.0], special = [0, 1, -1, 2147483647, -2147483648] },
+  { offset = 0x38, type = "u32[8]", name = "view", range = [0.0, 3.0] },
+  { offset = 0x58, type = "u32[8]", name = "camera", range = "any" },
+]
+
+[[state]]
+name = "views"
+global = "D_801276D0"
+layout = "PaneSlots"
+
+[[function]]
+original = "func_800A8D70"
+rust = "init_views"
+inputs = [
+  { name = "map", type = "i32", range = [0.0, 65535.0], special = [0, 1, 65535] },
+  { name = "entrance", type = "i32", range = "any", special = [0, 1, -1] },
+]
+stubs = [
+  { callee = "_gcstatusDll_entrypoint_1", args = ["i32"] },
+  { callee = "_gcsectionDll_entrypoint_2", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "_gcsectionDll_entrypoint_3", args = ["i32", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "_gcstatusDll_entrypoint_11", returns = "i32", values = [1] },
+  { callee = "func_800A877C", args = ["i32"] },
+]
+notes = "The players' number is 1 (the status stub's answer); the pane count is that number with a split-screen map, else 1."
+
+[[function]]
+original = "func_800A8D70"
+rust = "init_views"
+inputs = [
+  { name = "map", type = "i32", range = [0.0, 65535.0], special = [0, 1, 65535] },
+  { name = "entrance", type = "i32", range = "any", special = [0, 1, -1] },
+]
+stubs = [
+  { callee = "_gcstatusDll_entrypoint_1", args = ["i32"] },
+  { callee = "_gcsectionDll_entrypoint_2", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "_gcsectionDll_entrypoint_3", args = ["i32", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "_gcstatusDll_entrypoint_11", returns = "i32", values = [2] },
+  { callee = "func_800A877C", args = ["i32"] },
+]
+notes = "The players' number is 2 (the status stub's answer); the pane count is that number with a split-screen map, else 1."
+
+[[function]]
+original = "func_800A8D70"
+rust = "init_views"
+inputs = [
+  { name = "map", type = "i32", range = [0.0, 65535.0], special = [0, 1, 65535] },
+  { name = "entrance", type = "i32", range = "any", special = [0, 1, -1] },
+]
+stubs = [
+  { callee = "_gcstatusDll_entrypoint_1", args = ["i32"] },
+  { callee = "_gcsectionDll_entrypoint_2", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "_gcsectionDll_entrypoint_3", args = ["i32", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "_gcstatusDll_entrypoint_11", returns = "i32", values = [3] },
+  { callee = "func_800A877C", args = ["i32"] },
+]
+notes = "The players' number is 3 (the status stub's answer); the pane count is that number with a split-screen map, else 1."
+
+[[function]]
+original = "func_800A8D70"
+rust = "init_views"
+inputs = [
+  { name = "map", type = "i32", range = [0.0, 65535.0], special = [0, 1, 65535] },
+  { name = "entrance", type = "i32", range = "any", special = [0, 1, -1] },
+]
+stubs = [
+  { callee = "_gcstatusDll_entrypoint_1", args = ["i32"] },
+  { callee = "_gcsectionDll_entrypoint_2", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "_gcsectionDll_entrypoint_3", args = ["i32", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "_gcstatusDll_entrypoint_11", returns = "i32", values = [4] },
+  { callee = "func_800A877C", args = ["i32"] },
+]
+notes = "The players' number is 4 (the status stub's answer); the pane count is that number with a split-screen map, else 1."
+
+[[function]]
+original = "func_800A8D70"
+rust = "init_views"
+inputs = [
+  { name = "map", type = "i32", range = [0.0, 65535.0], special = [0, 1, 65535] },
+  { name = "entrance", type = "i32", range = "any", special = [0, 1, -1] },
+]
+stubs = [
+  { callee = "_gcstatusDll_entrypoint_1", args = ["i32"] },
+  { callee = "_gcsectionDll_entrypoint_2", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "_gcsectionDll_entrypoint_3", args = ["i32", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "_gcstatusDll_entrypoint_11", returns = "i32", values = [0] },
+  { callee = "func_800A877C", args = ["i32"] },
+]
+notes = "The players' number is 0 (the status stub's answer); the pane count is that number with a split-screen map, else 1."
+
+[[function]]
+original = "func_800A8D70"
+rust = "init_views"
+inputs = [
+  { name = "map", type = "i32", range = [0.0, 65535.0], special = [0, 1, 65535] },
+  { name = "entrance", type = "i32", range = "any", special = [0, 1, -1] },
+]
+stubs = [
+  { callee = "_gcstatusDll_entrypoint_1", args = ["i32"] },
+  { callee = "_gcsectionDll_entrypoint_2", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "_gcsectionDll_entrypoint_3", args = ["i32", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "_gcstatusDll_entrypoint_11", returns = "i32", values = [5] },
+  { callee = "func_800A877C", args = ["i32"] },
+]
+notes = "The players' number is 5 (the status stub's answer); the pane count is that number with a split-screen map, else 1."
+
+[[function]]
+original = "func_800A8D70"
+rust = "init_views"
+inputs = [
+  { name = "map", type = "i32", range = [0.0, 65535.0], special = [0, 1, 65535] },
+  { name = "entrance", type = "i32", range = "any", special = [0, 1, -1] },
+]
+stubs = [
+  { callee = "_gcstatusDll_entrypoint_1", args = ["i32"] },
+  { callee = "_gcsectionDll_entrypoint_2", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "_gcsectionDll_entrypoint_3", args = ["i32", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "_gcstatusDll_entrypoint_11", returns = "i32", values = [-1] },
+  { callee = "func_800A877C", args = ["i32"] },
+]
+notes = "The players' number is -1 (the status stub's answer); the pane count is that number with a split-screen map, else 1."
+
+[[function]]
+original = "func_800A8D70"
+rust = "init_views"
+inputs = [
+  { name = "map", type = "i32", range = [0.0, 65535.0], special = [0, 1, 65535] },
+  { name = "entrance", type = "i32", range = "any", special = [0, 1, -1] },
+]
+stubs = [
+  { callee = "_gcstatusDll_entrypoint_1", args = ["i32"] },
+  { callee = "_gcsectionDll_entrypoint_2", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "_gcsectionDll_entrypoint_3", args = ["i32", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "_gcstatusDll_entrypoint_11", returns = "i32", values = [65538] },
+  { callee = "func_800A877C", args = ["i32"] },
+]
+notes = "The players' number is 65538 (the status stub's answer); the pane count is that number with a split-screen map, else 1."
+
+[[function]]
+original = "func_800A8FDC"
+rust = "add_pane"
+returns = "i32"
+stubs = [
+  { callee = "func_800A877C", args = ["i32"] },
+]
+notes = "Opens the pane the count names and returns the count before the increment."

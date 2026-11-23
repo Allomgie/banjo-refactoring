@@ -1,0 +1,75 @@
+# Harness specification for bt_game_core::subsystems::camera::views, the lookups over
+# the view slots (plan g3/views.md F23 and F24, decomp dd255b2; step
+# rest_camera_views_b): func_800A9478 (player_of_pane) and func_800A9514
+# (nearest_view_position) of core2/1E82660.c.
+#
+# func_800A9478 asks, for the slots 0 to 7 in order, whether the slot holds a player in
+# play (func_800F6438, a stub); for each that does and whose pane (+0x18 + 4 * slot) is
+# the pane asked for it returns the slot when its view is the one its pane shows
+# (func_800A9420, which runs for real with the pane's view the stub func_800A8984), else
+# remembers it and goes on; at the end it returns the last remembered slot, or -1.
+#
+# func_800A9514 copies, of the views the slots hold (+0x38 + 4 * slot, NULL for none), the
+# position of the one nearest to a point into the caller's vector: the position comes from
+# func_800CA7E4 (a stub writing a local vector), the squared distance from func_800EEB40
+# (runs for real), a strictly smaller one replaces the best (the start is the largest
+# float), and func_800EE7F8 (runs for real) copies the replacing position out. The caller's
+# vector is not touched when no slot has a view (the port returns an Option).
+#
+# State: the slots' block D_801276D0: the pane words (-1 to 4) and the view words (plain
+# words 0 to 3: the stubs answer 0 or 1; func_800A9514 only tests them for NULL).
+# Each stub draws new answers in each of its first eight calls.
+
+module = "bt_game_core::subsystems::camera::views"
+tu = "core2/1E82660.c"
+# The functions read the slots' block (R-6.5): snapshot, confirmed.
+verification = "snapshot"
+callees = "function"
+cases = 300
+
+[[layout]]
+name = "LookupSlots"
+size = 0x78
+fields = [
+  { offset = 0x18, type = "i32[8]", name = "pane", range = [-1.0, 4.0], special = [0, 1, -1] },
+  { offset = 0x38, type = "u32[8]", name = "view", range = [0.0, 3.0], special = [0, 1, 2, 3] },
+]
+
+[[state]]
+name = "views"
+global = "D_801276D0"
+layout = "LookupSlots"
+
+[[layout]]
+name = "Vec3F"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "f32[3]", name = "components", range = [-5000.0, 5000.0], special = [0.0, -0.0, 1.0, -1.0] },
+]
+
+[[function]]
+original = "func_800A9478"
+rust = "player_of_pane"
+returns = "i32"
+inputs = [
+  { name = "pane", type = "i32", range = [-1.0, 4.0], special = [-1, 0, 1, 2, 3, 4, 2147483647, -2147483648] },
+]
+allow = ["func_800A9420"]
+stubs = [
+  { callee = "func_800F6438", args = ["i32"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "func_800A8984", args = ["i32"], returns = "u32", value = "random_bool", per_call = 8 },
+]
+notes = "The first present player whose view is shown in the pane, else the last present player drawn in it, else -1."
+
+[[function]]
+original = "func_800A9514"
+rust = "nearest_view_position"
+inputs = [
+  { name = "out", type = "Vec3F*" },
+  { name = "point", type = "Vec3F*" },
+]
+allow = ["func_800EEB40", "func_800EE7F8"]
+stubs = [
+  { callee = "func_800CA7E4", args = ["u32", { out = "f32[3]", range = [-5000.0, 5000.0] }], per_call = 8 },
+]
+notes = "The position of the nearest view is copied into the caller's vector; nothing is copied when no slot has a view."

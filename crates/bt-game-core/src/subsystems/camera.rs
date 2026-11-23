@@ -194,7 +194,7 @@ pub trait CameraWorld {
     /// `func_800A55E0`, `func_800A5608`, `func_800A5630`, `func_800A56A4`,
     /// `func_800A58A8` (the world's lifecycle, the node leaves).
     fn create_node_database(&mut self);
-    fn create_node_database_from(&mut self, slot_count: i32) -> i32;
+    fn create_node_database_from(&mut self, slot_count: i32);
     /// `func_800A5654` (the manager's defrag pass).
     fn forget_current_node(&mut self);
     fn free_node_database(&mut self);

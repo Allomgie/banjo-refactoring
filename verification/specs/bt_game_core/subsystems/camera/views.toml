@@ -95,3 +95,60 @@ returns = "i32"
 inputs = [
   { name = "slot", type = "i32", range = [0.0, 7.0], special = [0, 1, 6, 7] },
 ]
+
+# ---- step rest_camera_views_b: the readers of the block ----
+#
+# The seven functions of core2/1E82660.c that only read D_801276D0: the first free
+# quadrant (func_800A9010), the quadrants that are free (func_800A9670, written into
+# the caller's array of four words, the count returned), the slot in a quadrant
+# (func_800A96F0), the pane of a quadrant (func_800A9768), and the three counts
+# (func_800A9460, func_800A946C, func_800A965C). The quadrant counts are bytes at
+# +0x04 to +0x07 (the symbols D_801276D4 to D_801276D7); the quadrants are the
+# halfwords at +0x08 (-1 for a slot without one) and the panes the words at +0x18.
+# The quadrant asked for is -1 to 4: -1 finds the first slot without a quadrant,
+# 4 none.
+
+[[function]]
+original = "func_800A9010"
+rust = "ViewSlots::first_free_quadrant"
+returns = "i32"
+
+[[function]]
+original = "func_800A9670"
+rust = "ViewSlots::free_quadrants"
+returns = "i32"
+inputs = [
+  { name = "out", type = "i32[4]" },
+]
+notes = "The free quadrants in ascending order into the caller's array, the count returned; the entries after the count are not written."
+
+[[function]]
+original = "func_800A96F0"
+rust = "ViewSlots::slot_in_quadrant"
+returns = "i32"
+inputs = [
+  { name = "quadrant", type = "i32", range = [-1.0, 4.0], special = [-1, 0, 1, 2, 3, 4] },
+]
+
+[[function]]
+original = "func_800A9768"
+rust = "ViewSlots::pane_of_quadrant"
+returns = "i32"
+inputs = [
+  { name = "quadrant", type = "i32", range = [-1.0, 4.0], special = [-1, 0, 1, 2, 3, 4] },
+]
+
+[[function]]
+original = "func_800A9460"
+rust = "ViewSlots::used"
+returns = "i16"
+
+[[function]]
+original = "func_800A946C"
+rust = "ViewSlots::pane_count"
+returns = "i32"
+
+[[function]]
+original = "func_800A965C"
+rust = "ViewSlots::panes_left"
+returns = "i32"

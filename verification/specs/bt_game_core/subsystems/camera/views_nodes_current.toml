@@ -1,0 +1,88 @@
+# Harness specification for bt_game_core::subsystems::camera::nodes, the current
+# node of the database and the change of a node's kind (plan g3/views.md F41 to
+# F44 and F46, decomp dd255b2; step rest_camera_views_b): func_800A586C
+# (current_data), func_800A587C (current_kind), func_800A5898 (current_node),
+# func_800A58F0 (node_count) and func_800A58A8 (set_node_kind) of
+# core2/1E7EE40.c.
+#
+# State: the pointer D_80119540, which refers to the database's block here (the
+# case's own object, 0x4C bytes: room for eight nodes). The block: the current
+# node (+0x30), its data word (+0x34), the slot count (+0x38) and the node table
+# (+0x3C: a kind and an index per node).
+#
+# func_800A58A8 hands the node's new kind to the node leaf
+# (_cadbmgrDll_entrypoint_2, a stub: the database's pointer, the kind and the
+# node) unless the kind equals the stored one (a byte) or is 0.
+#
+# Domains (R-7.3, Q-4b3-7). The current node is 0 to 7 (the table the case
+# holds): -1 reads the bytes before the table in the original and the port panics
+# ("no current camera node", DEVIATIONS row V5, glitch candidate), a node beyond
+# the table reads past the block and the port panics ("camera node out of range",
+# row V4); unit tests of the port check both messages. The node of the change is
+# 0 to 7 (row V4 likewise); the kind is any word of map data (no narrowing, O5):
+# the specials include the bytes the table can hold, 0, and words beyond a byte.
+# The data word is the adapter's encoding of a record (kind and index, 0 for
+# none), 0 to 65535. The slot count is any word (the count is that word plus
+# one, wrapping).
+
+module = "bt_game_core::subsystems::camera::nodes"
+tu = "core2/1E7EE40.c"
+# The functions read the database (R-6.5): snapshot, confirmed.
+verification = "snapshot"
+callees = "function"
+cases = 300
+
+[[layout]]
+name = "CurrentDatabase"
+size = 0x4C
+fields = [
+  { offset = 0x30, type = "i32", name = "current_node", range = [0.0, 7.0], special = [0, 1, 7] },
+  { offset = 0x34, type = "u32", name = "current_data", range = [0.0, 65535.0], special = [0, 1, 256, 65535] },
+  { offset = 0x38, type = "i32", name = "slot_count", range = "any", special = [0, 1, -1, 2147483647, -2147483648] },
+  { offset = 0x3C, type = "u8[16]", name = "nodes", special = [0, 1, 8, 255] },
+]
+
+# The cell D_80119540.
+[[layout]]
+name = "DatabaseCell"
+size = 4
+fields = [
+  { offset = 0x0, type = "ptr", name = "database", points_to = "CurrentDatabase" },
+]
+
+[[state]]
+name = "database"
+global = "D_80119540"
+layout = "DatabaseCell"
+
+[[function]]
+original = "func_800A586C"
+rust = "NodeDatabase::current_data"
+returns = "i32"
+
+[[function]]
+original = "func_800A587C"
+rust = "NodeDatabase::current_kind"
+returns = "u8"
+
+[[function]]
+original = "func_800A5898"
+rust = "NodeDatabase::current_node"
+returns = "i32"
+
+[[function]]
+original = "func_800A58F0"
+rust = "NodeDatabase::node_count"
+returns = "i32"
+
+[[function]]
+original = "func_800A58A8"
+rust = "set_node_kind"
+inputs = [
+  { name = "node", type = "i32", range = [0.0, 7.0], special = [0, 1, 6, 7] },
+  { name = "kind", type = "i32", range = [0.0, 10.0], special = [0, 1, 8, 255, 256, -1, 2147483647] },
+]
+stubs = [
+  { callee = "_cadbmgrDll_entrypoint_2", args = ["ptr", "i32", "i32"] },
+]
+notes = "The leaf is handed the database's pointer, the kind and the node, unless the kind is the stored one or 0."
