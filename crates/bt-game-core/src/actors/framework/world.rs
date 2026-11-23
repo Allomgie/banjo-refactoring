@@ -776,6 +776,13 @@ pub trait PlayerWorld {
     /// `g3/navigation.md` C34.
     fn camera_of(&mut self, slot: PlayerSlot) -> Option<CameraRef>;
 
+    /// The main player's camera (`func_8008FFE8`, the camera of the player
+    /// `func_800F54E4` names; 4c's `main_player_camera`, `plans/4c/INTERFACE.md`
+    /// row 1010; owner: 4c). `None` without a camera. Added by wave 4b's step
+    /// `rest_camera_views_a` (D-4b-5) for the main player's camera facades
+    /// (`subsystems::camera::facades`).
+    fn main_player_camera(&mut self) -> Option<CameraRef>;
+
     /// Whether eggs know their owners now (`_sueggmisc_entrypoint_0`). Step
     /// R-D, `g3/navigation.md` C35.
     fn eggs_have_owners(&mut self) -> bool;

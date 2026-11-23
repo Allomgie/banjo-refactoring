@@ -1,0 +1,148 @@
+# Harness specification for bt_game_core::subsystems::camera::facades, the
+# controller's facades (plan g3/views.md F25 to F28, decomp dd255b2; step
+# rest_camera_views_a): three functions of core2/1E7E9A0.c that act on the main
+# player's camera. Each asks func_8008FFE8 (the controller of the main player's
+# camera, a stub: PlayerWorld::main_player_camera) and hands it to a function of
+# the controller: func_800A50B0 sets its mode (func_8010F9C0), func_800A50DC
+# reads it (func_8010FAE4; declared void in the decomp, the callee's result stays
+# in $v0) and func_800A5144 runs a frame of it now (func_8010FD88).
+#
+# The stub hands out an object of the case, the controller: the controller's own
+# functions (func_8010F9C0, func_8010FAE4, func_8010FD88, their callees) run for
+# real (callees in the module, R-7.4) and are compared by their own entries
+# (controller_camera.toml); here what is compared is that the facade hands them
+# the controller func_8008FFE8 gave and the right argument. The leaves and the
+# player's functions the controller calls are stubs, as in those entries.
+#
+# Domains (R-7.3, Q-4b3-6). The mode is any halfword (the callers pass 1 and 2,
+# 4c); the controller's own mode draws 0, 1, 2, 6 and 8 and the wide values: 3
+# is left out because the fixed view's free is the first event of a change from
+# 3, which the adapter logs before the call (here the call's first event is
+# func_8008FFE8); a change from 3 is compared by controller_camera.toml. A main
+# player without a camera (func_8008FFE8 gives NULL) reads through NULL in the
+# original; the port panics ("main player without a camera", DEVIATIONS row V2,
+# glitch candidate; a unit test of the port checks it), so the stub hands out an
+# object in every case. The frame's entry keeps the dynamic camera's active byte
+# 0 (its frame returns at once and is compared by its own entry) and the
+# underwater state NULL, as the controller's.
+
+module = "bt_game_core::subsystems::camera::facades"
+tu = "core2/1E7E9A0.c"
+# Every function reads or writes the controller's block (R-6.5): snapshot,
+# confirmed.
+verification = "snapshot"
+callees = "function"
+cases = 300
+
+# The shake records func_8010FD88's frame passes the view's pose through: all
+# free here, they move nothing.
+[[layout]]
+name = "NoShake"
+size = 0x7C
+fields = [
+  { offset = 0x74, type = "u8", name = "state", range = [1.0, 1.0] },
+]
+
+[[state]]
+name = "shakes"
+global = "D_8012CF90"
+layout = "NoShake"
+count = 10
+
+# A pointee nothing reads: a view.
+[[layout]]
+name = "View"
+size = 4
+fields = []
+
+# The dynamic camera as the mode change reads it: the player.
+[[layout]]
+name = "ModeDynamic"
+size = 0x98
+fields = [
+  { offset = 0x68, type = "i32", name = "player", range = [0.0, 7.0], special = [0, 7] },
+]
+
+# The controller the mode functions read.
+[[layout]]
+name = "ModeController"
+size = 0x40
+fields = [
+  { offset = 0x0, type = "u32", name = "view" },
+  { offset = 0x4, type = "ptr", name = "dynamic", points_to = "ModeDynamic" },
+  { offset = 0x8, type = "u32", name = "fixed", special = [0, 1, 4096] },
+  { offset = 0x14, type = "i16", name = "pod", special = [0, 1, 5, -1] },
+  { offset = 0x16, type = "i16", name = "mode", range = [0.0, 2.0], special = [0, 1, 2, 6, 8, -1, 32767, -32768] },
+  { offset = 0x1C, type = "i32", name = "player", range = [0.0, 7.0], special = [0, 7] },
+]
+
+[[function]]
+original = "func_800A50B0"
+rust = "set_main_camera_mode"
+inputs = [
+  { name = "mode", type = "i16", range = [0.0, 8.0], special = [0, 1, 2, 3, 6, 8, -1, 32767, -32768] },
+]
+allow = ["func_8010F9C0", "func_80110B68"]
+stubs = [
+  { callee = "func_8008FFE8", returns = "ptr", object = { type = "ModeController*" } },
+  { callee = "_ncfixposrot_entrypoint_1", args = ["u32"] },
+  { callee = "_ncfixposrot_entrypoint_0", args = [], returns = "u32", value = "random" },
+  { callee = "_ncpod_entrypoint_1", args = ["i16"] },
+  { callee = "_ncpod_entrypoint_0", args = ["i32"], returns = "i16", value = "random" },
+  { callee = "func_800F6BE4", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F7B9C", args = ["i32", "u32"] },
+  { callee = "func_800F53D0", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "func_80093700", args = ["u32", "i32"] },
+]
+notes = "The main camera's controller from func_8008FFE8, then its mode set to the argument (nothing when it is the current mode; see controller_camera.toml)."
+
+# func_800A50DC is declared void; its callee's result (the mode, a halfword) is
+# what it leaves in $v0, and the port returns it.
+[[function]]
+original = "func_800A50DC"
+rust = "main_camera_mode"
+returns = "i32"
+allow = ["func_8010FAE4"]
+stubs = [
+  { callee = "func_8008FFE8", returns = "ptr", object = { type = "ModeController*" } },
+]
+notes = "The main camera's controller mode, from func_8010FAE4(func_8008FFE8())."
+
+# The controller a frame reads: the dynamic camera is inactive, the underwater
+# state is NULL.
+[[layout]]
+name = "InactiveDynamic"
+size = 0x98
+fields = [
+  { offset = 0x70, type = "u8", name = "active", range = [0.0, 0.0] },
+]
+
+[[layout]]
+name = "FrameController"
+size = 0x40
+fields = [
+  { offset = 0x0, type = "u32", name = "view" },
+  { offset = 0x4, type = "ptr", name = "dynamic", points_to = "InactiveDynamic" },
+  { offset = 0x8, type = "u32", name = "fixed", special = [0, 1, 4096] },
+  { offset = 0xC, type = "u32", name = "underwater", range = [0.0, 0.0] },
+  { offset = 0x14, type = "i16", name = "pod", special = [0, 1, 5, -1] },
+  { offset = 0x16, type = "i16", name = "mode", range = [0.0, 8.0], special = [0, 1, 2, 3, 6, 8, -1, 32767, -32768] },
+  { offset = 0x18, type = "u8", name = "runs", range = [0.0, 1.0] },
+  { offset = 0x19, type = "u8", name = "updating_now", range = [0.0, 1.0], special = [0, 1, 2] },
+  { offset = 0x1C, type = "i32", name = "player", range = [0.0, 7.0], special = [0, 7] },
+]
+
+[[function]]
+original = "func_800A5144"
+b10 = "The shakes' offsets and the pose's copies take B-10 values among the view pose stub's vectors to flushed results; unreachable (world coordinates; findings report, DEVIATIONS section 5)."
+rust = "update_main_camera_now"
+allow = ["func_8010FD88", "func_8010FD08", "func_8010FC38", "func_80110588", "func_800E1A58", "func_800EE7F8", "func_800F0E00", "func_800F10B4", "func_800EEAD4", "func_800EFA4C", "func_800EF8BC", "func_800EF934", "func_800EF04C", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800136D0", "func_800EFD24", "func_800EFB24", "func_800EEF94", "sqrtf"]
+traps = "float_to_int"
+stubs = [
+  { callee = "func_8008FFE8", returns = "ptr", object = { type = "FrameController*" } },
+  { callee = "_ncfixposrot_entrypoint_6", args = ["u32", "ptr"] },
+  { callee = "_ncpod_entrypoint_14", args = ["i16", "ptr"] },
+  { callee = "func_800CA8B4", args = ["u32", { out = "f32[3]", range = [-3000.0, 3000.0] }, { out = "f32[3]", range = [-360.0, 360.0] }] },
+  { callee = "func_800CA628", args = ["u32", "f32[3]", "f32[3]"] },
+]
+notes = "A frame of the main camera's controller with the update flag set around it (func_8010FD88; see controller_camera.toml)."

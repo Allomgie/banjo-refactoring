@@ -749,6 +749,7 @@ mod tests {
         unreached_player_gates!("this unit-test world");
         unreached_player_triggers!("this unit-test world");
         unreached_player_slope!("this unit-test world");
+        unreached_player_main_camera!("this unit-test world");
         #[allow(unused_variables)]
         fn slot_in_use(&mut self, slot: crate::actors::player::PlayerSlot) -> bool {
             unreachable!("PlayerWorld::slot_in_use is not called by this test world")

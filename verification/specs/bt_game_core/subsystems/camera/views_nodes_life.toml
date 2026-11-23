@@ -1,0 +1,48 @@
+# Harness specification for bt_game_core::subsystems::camera::nodes, the
+# database's creation and free (plan g3/views.md F34 and F35, decomp dd255b2; step
+# rest_camera_views_a): func_800A55E0, func_800A5608 and func_800A5630 of
+# core2/1E7EE40.c, each one call of the leaf node_db (the cadbmgr overlay, a stub:
+# CameraWorld::create_database and free_database) with the address of the global
+# D_80119540, which holds the database's pointer (the leaf allocates the block and
+# stores the pointer there).
+#
+# func_800A55E0 creates it with a literal slot count (0x7D), func_800A5608 with
+# the caller's (the node file's section, map data: any word, O5, not narrowed).
+# func_800A5608 is declared int and returns the leaf's word, which the leaf never
+# sets and its only caller (ca/dbio) ignores (APPLY_DECISIONS #20): the port
+# returns nothing, and the stub here returns nothing.
+#
+# No state: the stubs do not write the global.
+
+module = "bt_game_core::subsystems::camera::nodes"
+tu = "core2/1E7EE40.c"
+verification = "snapshot"
+callees = "function"
+cases = 100
+
+[[function]]
+original = "func_800A55E0"
+rust = "create_node_database"
+stubs = [
+  { callee = "_cadbmgrDll_entrypoint_0", args = ["ptr", "i32"] },
+]
+notes = "The leaf's creation with the default slot count, 0x7D."
+
+[[function]]
+original = "func_800A5608"
+rust = "create_node_database_from"
+inputs = [
+  { name = "slot_count", type = "i32", range = "any", special = [0, 1, 125, -1, 2147483647, -2147483648] },
+]
+stubs = [
+  { callee = "_cadbmgrDll_entrypoint_0", args = ["ptr", "i32"] },
+]
+notes = "The leaf's creation with the caller's slot count; the leaf's word is not returned by the port."
+
+[[function]]
+original = "func_800A5630"
+rust = "free_node_database"
+stubs = [
+  { callee = "_cadbmgrDll_entrypoint_1", args = ["ptr"] },
+]
+notes = "The leaf's free."

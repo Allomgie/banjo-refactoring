@@ -74,3 +74,119 @@ Specification: a file of its own, `views_shown.toml` (the views are plain words,
 - **C lookups:** the constants, masks and call orders of every function (plan gives only the shape); `func_80110D28` (plan unclear: the parameter type), `func_80116218` (plan unclear: sine and cosine), `func_8011458C` (the bit tests of the entry and the actor).
 - **Glitch candidates and narrowed domains:** none new (slot, node and ring indices outside their tables panic with the messages of the earlier steps, "view slot out of range", "camera node out of range"; `probe`: "clip planes ring position out of range", [A], not reachable).
 - **Deferred entries closed:** none. Oracle runs until green: see the table of the unit in `subsystems_camera_dynamic.md`.
+
+
+## Step rest_camera_views_a (unit `rest_camera_views_a`, worker w3, wave 4b): the main player's camera facades, two broadcasts and the node database's rest
+
+Plan `g3/views.md`; TUs `core2/1E7E9A0.c`, `core2/1E7EAB0.c`, `core2/1E7EC10.c`, `core2/1E7EDB0.c` and `core2/1E7EE40.c`. 26 functions, all ported: `facades.rs` (new content), `views.rs` (two functions) and `nodes.rs`. Specifications (one file per TU or per state block): `views_facades_a.toml`, `views_facades_b.toml`, `views_facades_submerged.toml`, `views_facades_fixed.toml`, `views_broadcast.toml`, `views_nodes_life.toml`, `views_nodes_path.toml`, `views_nodes_db.toml`; kind `snapshot` for all (confirmed: every function reads or writes the controller's, the slots' or the database's block). The adapter `subsystems_camera_views` has them in its `SPECS`; its arms are in two helper modules, `subsystems_camera_views_facades` and `subsystems_camera_views_nodes`.
+
+### Per function
+
+| Original | Rust | Cases | Traps | Mismatches / notes |
+|---|---|---|---|---|
+| `func_800A50B0` | `facades::set_main_camera_mode` | 309 | 0 | none; the controller's own `set_mode` runs for real (`allow`), so the case also compares the mode change (old modes 0, 1, 2, 6, 8 and the wide values; a change from 3 is left to `controller_camera.toml`: its first event, the fixed view's free, would come before `func_8008FFE8`'s log) |
+| `func_800A50DC` | `facades::main_camera_mode` | 300 | 0 | none; declared `void`, returns `$v0` (D) |
+| `func_800A5144` | `facades::update_main_camera_now` | 300 | 0 | none (`traps = "float_to_int"`; `b10` off with the controller's reason) |
+| `func_800A5104` | `views::world_state_changed` | 340 | 0 | none; runs the broadcast `func_800A92A8` and `func_8010FE00` for real over the slots' cameras (random pointers, a quarter NULL) |
+| `func_800A5124` | `views::start_cameras` | 303 | 0 | none; runs `func_800A9318` and the controller's start for real, cameras in the modes 0, 1 and 6 (see the specification) |
+| `func_800A51C0` | `facades::reset_main_camera` | 300 | 0 | none |
+| `func_800A51E8` | `facades::set_main_dynamic_mode` | 307 | 0 | none; the mode is any word |
+| `func_800A5214` | `facades::set_main_dynamic_active` | 304 | 0 | none; domain 0 to 255 (\[A\]) |
+| `func_800A5240` | `facades::set_main_dynamic_position` | 300 | 0 | none |
+| `func_800A526C` | `facades::set_main_dynamic_rotation` | 300 | 0 | none |
+| `func_800A5298` | `facades::deflect_main_camera` | 800 | 0 | none; the radius is the leaf's fifth word (on the stack) |
+| `func_800A52E0` | `facades::deflect_main_camera_briefly` | 350 | 0 | none |
+| `func_800A5490` | `facades::main_camera_submerged` | 300 | 0 | none; `func_8010FFD8` and `func_801150F0` run for real |
+| `func_800A54C0` | `facades::set_main_fixed_camera_place` | 300 | 0 | none; the fixed view's word zero and non-zero |
+| `func_800A54F8` | `facades::fix_main_camera` | 305 | 0 | none; the stub's camera is NULL in a quarter of the cases and the facade passes it on |
+| `func_800A5524` | `facades::release_main_camera` | 300 | 0 | none |
+| `func_800A5550` | `nodes::enter_camera_path` | 303 | 0 | none; reaches `_ncbaspline_entrypoint_5` (see the findings) |
+| `func_800A5598` | `nodes::leave_camera_path` | 303 | 0 | none; reaches `_ncbaspline_entrypoint_6` |
+| `func_800A55E0` | `nodes::create_node_database` | 100 | 0 | none; `_cadbmgrDll_entrypoint_0` with `D_80119540`'s address and 0x7D |
+| `func_800A5608` | `nodes::create_node_database_from` | 106 | 0 | none; any slot count |
+| `func_800A5630` | `nodes::free_node_database` | 100 | 0 | none |
+| `func_800A5654` | `NodeDatabase::forget_current_node` | 300 | 0 | none; the `defrag` stub hands out the block's new place (an object of the case), on which both sides work |
+| `func_800A56A4` | `NodeDatabase::reset` | 300 | 0 | none; the frees (`func_8001B754`, per non-zero handle, in kind order) are logged by the adapter |
+| `func_800A5790` | `NodeDatabase::record` | 312 | 0 | none; the adapter derives the address (the stub `func_8001B798` and the stride) |
+| `func_800A57EC` | `NodeStrides::stride` | 303 | 0 | none; the table is a state block, so its words vary |
+| `func_800A5800` | `NodeDatabase::select` | 304 | 0 | none; `func_800A5790` runs for real |
+
+All 26 functions have an entry. `func_800A5104` and `func_800A5124` are the facades of `func_800A92A8` and `func_800A9318`, which are the same Rust functions (merged, PORTING_GUIDE 6.7; both names are aliases of `world_state_changed` and `start_cameras`): the next part's rows for `func_800A92A8` and `func_800A9318` need only entries naming them (the specification `views_broadcast.toml` is the model; the facade's `allow` lists them).
+
+### Deviations from the plan
+
+| Plan id | What I did | Why | Evidence |
+|---|---|---|---|
+| F31 (`func_800A54C0`) | The fixed view is reached through a new required method `CameraWorld::fixed_view_look_at(camera, target)`, not `FixedView::look_at` on the camera's `fixed` field | `Camera::fixed` holds a provisional empty `FixedView {}` on main (4d's L1 owns it, no methods), and the oracle must see the leaf's call (`_ncfixposrot_entrypoint_2`); the two R-leaf neighbours (`apply_fixed_view`, `release_fixed_camera`) are world methods as well | `controller.rs`: `pub struct FixedView {}`; D-4b-5 |
+| F33 (`func_800A5550`, `func_800A5598`) | The bound `MarkerAccess` is `ActorWorld`: the marker's player is `world.framework().markers.get(marker).player()` | `MarkerAccess` is not on main; INTERFACE 5.1 (D-27) reaches stage F's markers through `ActorWorld`; `Marker::player` is on main | `actors/framework/markers.rs` |
+| F33 (names) | `enter_camera_path` is `func_800A5550` (entry point 5 of the spline camera, which L1 calls `leave_path`: `leave_spline_path`), `leave_camera_path` is `func_800A5598` (entry point 6, `enter_spline_path`), as the plan's names; the pair's names are the wrong way round (open: APPLY_DECISIONS #19) | the trigger table binds `func_800A5598` to the twenty path selectors 22 to 41 (`func_800D5424` makes the path number from the selector, which entry point 6 starts) and `func_800A5550` to selector 42 | see the C lookups; `world::triggers` names the two as the plan does |
+| F34 (`func_800A5608`) | `create_node_database_from` returns nothing (the plan: `-> i32`) | APPLY_DECISIONS #20 dropped the result if no caller reads it: the one caller (`cadbio_entrypoint_0`) ignores it, and the leaf does not set it | `ca/dbio.c`, `ca/dbmgrDll.c`; `CameraWorld::create_node_database_from` on main still returns `i32`: the coordinator changes it |
+| F25 and F27 | The bounds also hold `ViewWorld` and `OcclusionWorld` (and the frame's six more for F27) | the facades call `set_mode` and `update_camera_now` directly, and these are the bounds of the controller's functions on main | `controller.rs` |
+| F30 (`func_800A5214`) | `active as u8` (the plan: `i32`, the trait: `u8`) | L1 types the leaf's word as a byte (P2-105); the narrowing is \[A\]: the oracle domain is 0 to 255; no caller in the game | `CameraWorld::set_player_dynamic_active` |
+| F19, F20 | The two functions carry the aliases of their facades (`func_800A5104`, `func_800A5124`) and of the broadcasts (`func_800A92A8`, `func_800A9318`) | the facades only call the broadcasts; the plan merges them | PORTING_GUIDE 6.7 |
+| F36 (`reset`) | A table shorter than its slot count panics ("camera node table shorter than its slot count") | the original clears `slot_count + 1` entries inside the allocation's slack (`slot_count + 2` entries); a table without room is an invariant of the leaf's creation, \[A\] | `ca/dbmgrDll.c` allocates `num_slots * 2 + 0x40` bytes |
+
+### Missing declarations added (D-4b-5)
+
+Two required methods, with the doc naming the original callee and its owner:
+- `PlayerWorld::main_player_camera(&mut self) -> Option<CameraRef>` (`func_8008FFE8`, the camera of the player `func_800F54E4` names; 4c's name, `plans/4c/INTERFACE.md` row 1010; owner: 4c). Needed by every facade except the leaf ones that only ask the main player. The grep of main found no such method; the callee's port (4c) does not exist yet. `PlayerWorld::camera_of` and `main_player` exist, but the oracle sees `func_8008FFE8` as one stub call, so the composition would not compare.
+- `CameraWorld::fixed_view_look_at(&mut self, camera: CameraRef, target: &Vec3)` (`_ncfixposrot_entrypoint_2`, L1's `FixedView::look_at`; owner: 4d's L1). Needed by `set_main_fixed_camera_place`.
+
+Where: `actors/framework/world.rs` and `subsystems/camera.rs` (the traits), the macro `unreached_player_main_camera` (called by `unreached_player_world`) and the stub in `k0d_camera_world_stubs` of `actors/framework/test_stubs.rs` and of the runner's copy `port_tests/src/framework_stubs.rs`, an explicit unreached body in the test worlds that spell the traits out (`kit/util.rs`, `player_sense.rs` (two), `population.rs` and `subsystems/dialog.rs` tests of the port; the adapters of the runner whose worlds name `unreached_player_triggers!` got the new macro beside it, and `subsystems_cheats`, `subsystems_cutscene`, `subsystems_dialog`, `subsystems_effects_world`, `subsystems_timers_world` the macro before their `interrupt_58_at`; `subsystems_cutscene_stubs`, `subsystems_camera_dynamic_world`, `world_manager/traits`, `world_scene_draw/traits` the `CameraWorld` method) and the real stubs in `subsystems_camera_k1a_world` (`main_player` is now `func_800F54E4`, `main_player_camera` is `func_8008FFE8`) and `subsystems_camera_k1b_world` (the facades' leaf methods: the entry points of `pl/camera`, `nc/fixposrot`, `nc/ba/spline` and `ca/dbmgr`, taken out of the unreached macro of that file).
+
+### Changes to code on main
+
+None beyond the declarations above; no earlier port function changed. No fault found in the functions of the earlier steps.
+
+### C lookups
+
+The plan's contract rows give the callees, not the argument words, so I read the C of the five TUs before writing the stubs (kind: plan unclear, argument words and the K&R pass-throughs), and one more place per question:
+
+| Function or file | Kind | What the C showed that the plan did not say |
+|---|---|---|
+| `core2/1E7E9A0.c`, `1E7EAB0.c`, `1E7EC10.c`, `1E7EDB0.c` (all 16 functions) | plan unclear | the argument words of each callee: the volume's words (`func_800A5298`: the centre's pointer, then top, bottom and radius, the radius the leaf's fifth word, on the stack), the pointer to the caller's vector (`func_800A5240`, `func_800A526C`), `func_800A52E0`'s `player \| 0`, `func_800A5490`'s `\| 0` |
+| `func_800A5104`, `func_800A5124` | plan unclear | they are declared without parameters and pass `$a0`, `$a1` on to `func_800A92A8`, `func_800A9318` (K&R) |
+| `core2/1E7EE40.c` (`func_800A56A4`, `func_800A5654`, `func_800A5790`, `func_800A5800`) | plan unclear | the reset clears a kind's count only when its handle is not 0; the node loop is a do/while that clears the nodes 0 to `slot_count` (the count is tested first and may be negative); the defrag's answer replaces the database pointer before the two stores; the record's base is the kind's handle at `+0x1E + 2 * kind` |
+| `core2/1E7EE40.c` (`func_800A5550`, `func_800A5598`), `core2/1EAEB40.c` (`func_800D5318` and the two tables), `overlays/nc/ba/spline.c` (entry points 5, 6) | confirm (APPLY_DECISIONS #19) | the table of case 4 binds `func_800A5598` to the selectors 22 to 41 and `func_800A5550` to 42; entry point 6 starts the path `func_800D5424` names (`id - 0x16`), entry point 5 clears the spline's state: L1's reading holds, the plan's names do not |
+| `overlays/ca/dbio.c`, `ca/dbmgrDll.c` | confirm (Q-4b3-13's neighbour, APPLY_DECISIONS #20) | no caller reads `func_800A5608`'s result; the word is `num_slots` in the manager (decomp notes row) |
+| `core1/1E32FE0.c` (`func_8001B754`, `func_8001B798`) | plan unclear | both take only the handle (an `s16`); the free's second argument in `func_800A56A4` is ignored |
+
+### Glitch candidates and narrowed domains
+
+- `facades`: "main player without a camera" (row V2; every facade that reads through the controller, and `release_main_camera`): unit tests `a_main_player_without_a_camera_panics`; the oracle's stubs hand out a camera in every case (`fix_main_camera` passes a NULL on and is compared with both). Rows in the `deviations.md` fragment.
+- `nodes::enter_camera_path`, `leave_camera_path`: "view slot out of range" for a marker whose player is beyond the eight slots (row V1) and "path trigger for a player without a camera" (row V3): unit tests; the oracle's marker draws the players 0 to 7, each with a camera.
+- `NodeDatabase::select`: "camera node out of range" (row V4); `NodeStrides::stride`: "camera node kind out of range" (row V4); unit tests; the oracle draws nodes 0 to 7 and kinds 0 to 8.
+- `set_main_dynamic_active`: \[A\] the oracle's word is 0 to 255 (narrowed to `u8`; no caller in the game).
+- `enter_camera_path`, `leave_camera_path`: \[A\] the node is a word the port names by a halfword; the oracle's word is 0 to 65535.
+- `set_main_camera_mode`: the oracle's controller is never in mode 3 (see the table).
+- `start_cameras`: the oracle's cameras are in the modes 0, 1 and 6: the test world keeps one controller's leaf words, and the modes with a leaf (3, 8, and 2 with the dynamic camera) are compared by the controller's entries.
+
+### Findings
+
+- **\[Q\]** The pair `enter_camera_path` / `leave_camera_path` is the wrong way round (APPLY_DECISIONS #19): `func_800A5550` (the plan's `enter`) ends the spline's state and is bound to one selector, `func_800A5598` starts a path and is bound to twenty. `world::triggers` (`TouchTriggerHandler::LeaveCameraPath`/`EnterCameraPath`) and `CameraWorld::enter_camera_path`/`leave_camera_path` follow the plan; the leaf methods follow L1 (`leave_spline_path` is entry point 5). A rename of the pair is the coordinator's (the oracle cannot tell which is an "enter").
+- **\[D\]** Five rows in the `decomp_notes.md` fragment (`func_800A50DC` declared `void`; the facades without parameters; the volume words typed `s32`; the extra argument of `func_8001B754`; the slot count named an asset id).
+- **\[G\]** Three rows in the `deviations.md` fragment (V1, V2, V3, V4 uses); one B-10 row in `deviations_sec5.md`.
+- No caller in the game: `func_800A50DC`, `func_800A51E8` and `func_800A5214` (the plan's contract; their docs say so).
+- No fault found in the plan's core functions or in the earlier steps' ports.
+
+### Deferred entries closed
+
+None.
+
+### Not compared
+
+Nothing is left out of the comparison except what the table and the findings name (V-row panics, the oracle's narrow domains).
+
+### Mutation check
+
+Tool `mut.sh`, job file `scripts/mutants.toml` of worker w3 (generated by `scripts/gen_mutants.py`: 99 mutants over `facades.rs`, `views.rs` and `nodes.rs`: every call, argument, order, loop bound, comparison, constant and stored value of the 26 functions). First job `w3-0001` (the whole set): 69 caught by the oracle, 13 caught by a unit test, 5 survivors, 12 build errors that were the tool's 600 s build limit (the job's slots waited for memory), not source errors.
+
+- Four of the five survivors (`fix-camera-some`, `release-other-camera`, `path-marker`, `enter-path-node`) were gaps of the adapter's test world, not of the port: the world's leaf methods ignored the camera they were handed (`fix_camera`, `release_fixed_camera`, `fixed_view_look_at`, `leave_spline_path`, `enter_spline_path`), logged the case's node word and not the port's, and a `None` camera logged the same word as slot 0's. Closed: the methods now check the camera (`CASE_DYNAMIC_MODE` marks the one dynamic camera the leaf must be handed; the fixed camera's leaf must get slot 0), `enter_spline_path` logs the port's node, and the NULL case's sentinel differs from every controller's word. The fifth, `controller-message` (the panic message of the facades' `controller` helper), was a gap of the unit tests, now tested (`a_slot_without_a_camera_panics`).
+- Four mutants that only a unit test caught showed gaps of the adapter, closed the same way: `select` wrote the data word from the return value and not from the stored record, `forget_current_node`'s write-back left out the slot count, and the path triggers' slot was not checked.
+- The mutants still caught by unit tests only are the panic messages and the negative node and kind that the oracle's domain leaves out on purpose (rows V1 to V4 and one \[A\]): `main-camera-message`, `main-camera-default`, `path-no-camera-message`, `path-no-camera-default`, `reset-short-table-message`, `select-message`, `select-negative`, `stride-message`, `stride-negative`. The oracle cannot see them (the original reads past the block there), the unit tests check them.
+
+The ticket of the last job, its result path, the counts and the survivors are in the final answer of the porter (this report is part of the hashed tree and is written before the last submit).
+
+### Runs
+
+Oracle runs: 5 that ran the test (the first found four entries with mismatches, all adapter arms: the facade over `func_8010FD88` leaves the allowed code into `func_8010FD08`, and three arms read words of layouts that do not declare them; a build failed once on a helper I had overwritten; the third found the fixed camera's facade; the fourth was green; the fifth after the first mutation round changed the test world, green). Gate runs: 1 green before the mutation round, 1 after the last edit (see the final answer).

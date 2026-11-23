@@ -1,0 +1,49 @@
+# Harness specification for bt_game_core::subsystems::camera::facades, the
+# main camera's underwater test (plan g3/views.md F28, decomp dd255b2; step
+# rest_camera_views_a): func_800A5490 of core2/1E7EC10.c, which asks the
+# controller of the main player's camera (func_8008FFE8, a stub that hands out
+# an object of the case) whether it is under water (func_8010FFD8, which runs for
+# real with func_801150F0: the controller's underwater state's submerged byte, 0
+# without a state). The function is declared int; the callee's word is its result.
+#
+# The controller has the underwater state in about three of four cases (the
+# pointer at +0xC), its submerged byte 0 or 1. A main player without a camera
+# reads through NULL in the original; the port panics ("main player without a
+# camera", DEVIATIONS row V2, glitch candidate; a unit test of the port checks
+# it), so the stub hands out an object in every case.
+
+module = "bt_game_core::subsystems::camera::facades"
+tu = "core2/1E7EC10.c"
+verification = "snapshot"
+callees = "function"
+cases = 300
+
+[[layout]]
+name = "Underwater"
+size = 0x14
+fields = [
+  { offset = 0x0, type = "i32", name = "camera", range = [0.0, 7.0] },
+  { offset = 0x4, type = "i32", name = "table_index", range = [0.0, 7.0] },
+  { offset = 0x8, type = "f32", name = "depth", range = [0.0, 5000.0] },
+  { offset = 0xC, type = "u8", name = "submerged", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0xD, type = "u8", name = "wobbled", range = [0.0, 1.0] },
+  { offset = 0xE, type = "u8", name = "enabled", range = [0.0, 1.0] },
+  { offset = 0x10, type = "f32", name = "phase", range = [0.0, 360.0] },
+]
+
+[[layout]]
+name = "SwimmingCamera"
+size = 0x40
+fields = [
+  { offset = 0xC, type = "ptr", name = "underwater", points_to = "Underwater", nullable = true },
+]
+
+[[function]]
+original = "func_800A5490"
+rust = "main_camera_submerged"
+returns = "i32"
+allow = ["func_8010FFD8", "func_801150F0"]
+stubs = [
+  { callee = "func_8008FFE8", returns = "ptr", object = { type = "SwimmingCamera*" } },
+]
+notes = "Whether the main camera's controller is under water: its underwater state's submerged byte, 0 without a state."

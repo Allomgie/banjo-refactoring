@@ -1,0 +1,121 @@
+# Harness specification for bt_game_core::subsystems::camera::facades, the
+# facades of the player camera (plan g3/views.md F29 and F30, decomp dd255b2;
+# step rest_camera_views_a): seven functions of core2/1E7EAB0.c, each one call of
+# an entry point of the pl/camera overlay (the leaf, a stub: CameraWorld's R-leaf
+# methods) with the current player (func_800F54E4, a stub: the main player).
+#
+# The plan reads entry points 0, 2, 3, 4, 5, 6 and 7 as: the camera put behind
+# the player, the dynamic camera's mode, its active byte, its position, its
+# rotation, a push out of a cylinder and a push out of a sphere. The vectors are
+# the caller's (pointers, K&R); the stubs log the vector the pointer refers to,
+# at the pointer the original passes (the case's object).
+#
+# Domains (R-7.3, Q-4b3-6). The dynamic mode is any word (no caller in the game;
+# O5, not narrowed); the active word is 0 to 255 (no caller in the game; the
+# leaf's word is a byte, plan P2-105, and the port narrows to u8; an assumption,
+# \[A\], which the oracle cannot see beyond 255); the vectors and the floats are
+# world coordinates with the usual specials.
+
+module = "bt_game_core::subsystems::camera::facades"
+tu = "core2/1E7EAB0.c"
+verification = "snapshot"
+callees = "function"
+cases = 300
+
+# A vector.
+[[layout]]
+name = "Vec3F"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "f32[3]", name = "components", range = [-5000.0, 5000.0], special = [0.0, -0.0, 1.0, -1.0] },
+]
+
+[[function]]
+original = "func_800A51C0"
+rust = "reset_main_camera"
+stubs = [
+  { callee = "func_800F54E4", args = [], returns = "i32", value = "random" },
+  { callee = "_plcamera_entrypoint_0", args = ["i32"] },
+]
+notes = "The player camera's entry point 0 for the main player."
+
+[[function]]
+original = "func_800A51E8"
+rust = "set_main_dynamic_mode"
+inputs = [
+  { name = "mode", type = "i32", range = "any", special = [0, 1, 2, 5, 26, 27, -1] },
+]
+stubs = [
+  { callee = "func_800F54E4", args = [], returns = "i32", value = "random" },
+  { callee = "_plcamera_entrypoint_2", args = ["i32", "i32"] },
+]
+notes = "Entry point 2: the dynamic camera's mode, any word."
+
+[[function]]
+original = "func_800A5214"
+rust = "set_main_dynamic_active"
+inputs = [
+  { name = "active", type = "i32", range = [0.0, 255.0], special = [0, 1, 2, 255] },
+]
+stubs = [
+  { callee = "func_800F54E4", args = [], returns = "i32", value = "random" },
+  { callee = "_plcamera_entrypoint_3", args = ["i32", "i32"] },
+]
+notes = "Entry point 3: the dynamic camera's active byte (0 to 255)."
+
+[[function]]
+original = "func_800A5240"
+rust = "set_main_dynamic_position"
+inputs = [
+  { name = "position", type = "Vec3F*" },
+]
+stubs = [
+  { callee = "func_800F54E4", args = [], returns = "i32", value = "random" },
+  { callee = "_plcamera_entrypoint_4", args = ["i32", "f32[3]"] },
+]
+notes = "Entry point 4: the dynamic camera's position (the caller's vector)."
+
+[[function]]
+original = "func_800A526C"
+rust = "set_main_dynamic_rotation"
+inputs = [
+  { name = "rotation", type = "Vec3F*" },
+]
+stubs = [
+  { callee = "func_800F54E4", args = [], returns = "i32", value = "random" },
+  { callee = "_plcamera_entrypoint_5", args = ["i32", "f32[3]"] },
+]
+notes = "Entry point 5: the dynamic camera's rotation (the caller's vector)."
+
+# The cylinder: its centre (a pointer), the top and the bottom (floats; the
+# decomp declares them s32) and the radius (the fourth argument, a float). The
+# callee takes the player first, so the radius is its fifth word, on the stack.
+[[function]]
+original = "func_800A5298"
+rust = "deflect_main_camera"
+inputs = [
+  { name = "centre", type = "Vec3F*" },
+  { name = "top", type = "f32", range = [-5000.0, 5000.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "bottom", type = "f32", range = [-5000.0, 5000.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "radius", type = "f32", range = [0.0, 5000.0], special = [0.0, 1.0] },
+]
+stubs = [
+  { callee = "func_800F54E4", args = [], returns = "i32", value = "random" },
+  { callee = "_plcamera_entrypoint_6", args = ["i32", "f32[3]", "f32", "f32", "f32"] },
+]
+notes = "Entry point 6: the push out of a cylinder (centre, top, bottom, radius)."
+
+# The sphere: its centre, its height and its radius.
+[[function]]
+original = "func_800A52E0"
+rust = "deflect_main_camera_briefly"
+inputs = [
+  { name = "centre", type = "Vec3F*" },
+  { name = "height", type = "f32", range = [-5000.0, 5000.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "radius", type = "f32", range = [0.0, 5000.0], special = [0.0, 1.0] },
+]
+stubs = [
+  { callee = "func_800F54E4", args = [], returns = "i32", value = "random" },
+  { callee = "_plcamera_entrypoint_7", args = ["i32", "f32[3]", "f32", "f32"] },
+]
+notes = "Entry point 7: the push out of a sphere (centre, height, radius)."

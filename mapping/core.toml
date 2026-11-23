@@ -2476,11 +2476,10 @@ summary = "Thin wrappers that apply camera-instance calls to the current player'
 confidence = "medium"
 evidence = "func_8008FFE8 (1E691A0) = func_800F5EF8(func_800F54E4()) i.e. camera of the current player; callees func_8010F9C0/func_8010FAE4/func_8010FD88 live in 1EE92B0 (camera instance with mode switch to ncfixposrot etc.); func_800A516C calls func_800F18FC (1ECB0F0: dx/dz atan2 + pitch from distance) and is used by bs/rest, ch/clockworkmouse, ch/handcart, 1EAF950, 1EE9AB0."
 merge_with = ["core2/1E7EAB0.c", "core2/1E7EDB0.c", "core2/1E7EC10.c"]
-rust_notes = "Wrappers vanish into methods on a CameraHandle for the active player. func_800A516C is a pure function -> math::look_rotation(from, to). Ported in bt_core::math::spatial: func_800A516C is look_rotation (the pitch and yaw of the direction between two points with the pitch negated and wrapped, the roll 0), compared against the original in the runner (reports/porting/bt_core/math/spatial.md). The other functions of the TU wait for the camera module."
+rust_notes = "Ported (rest_camera_views_a, wave 4b): set_main_camera_mode (func_800A50B0), main_camera_mode (func_800A50DC) and update_main_camera_now (func_800A5144) in subsystems::camera::facades; world_state_changed (func_800A5104, one function with func_800A92A8) and start_cameras (func_800A5124, one function with func_800A9318) in subsystems::camera::views. func_800A516C is bt_core::math::spatial::look_rotation. Compared against the original in the runner (reports/porting/bt_game_core/subsystems_camera_views.md); the main camera's controller is the stub func_8008FFE8, PlayerWorld::main_player_camera."
 open_questions = "func_800136E4 is assumed to be angle normalisation (undecompiled)."
-status = "in_progress"
+status = "ported"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::subsystems::camera"
@@ -2503,11 +2502,10 @@ summary = "Seven one-line wrappers that call the pl/camera overlay (_plcamera_en
 confidence = "medium"
 evidence = "Only callee besides the overlay is func_800F54E4 (current player index, 1ECE0B0); func_800A51C0 is called from core2/1EA1DA0.c in a mode switch (case 5) next to func_80090708 camera-mode calls; overlays/pl/camera.c is fully GLOBAL_ASM so exact semantics are unknown."
 merge_with = ["core2/1E7E9A0.c", "core2/1E7EDB0.c"]
-rust_notes = "Pure forwarding; overlay entrypoints become direct calls into the camera module."
+rust_notes = "Ported (rest_camera_views_a, wave 4b): reset_main_camera, set_main_dynamic_mode, set_main_dynamic_active, set_main_dynamic_position, set_main_dynamic_rotation, deflect_main_camera and deflect_main_camera_briefly (func_800A51C0 to func_800A52E0) in subsystems::camera::facades: each calls one entry point of the pl/camera overlay through CameraWorld's R-leaf methods with the main player. Compared against the original in the runner (reports/porting/bt_game_core/subsystems_camera_views.md)."
 open_questions = "What 'plcamera' controls (player-attached special camera? cutscene camera bound to player?) cannot be confirmed because pl/camera is undecompiled."
-status = "planned"
+status = "ported"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::subsystems::camera"
@@ -2525,9 +2523,9 @@ summary = "func_800A5320 precomputes four view-frustum edge directions plus a ce
 confidence = "low"
 evidence = "func_800A5320 only writes bss vectors (D_801270A0..E0) with no decompiled readers; uses vector helpers func_800EFA4C (set), func_800EF8BC (rotate) from 1EC8070. func_800A5430 calls func_800EF4E4 (rotation by angles) and func_800EE780 (vector add). func_800A5490 = func_8010FFD8(func_8008FFE8()), called from 1E91790, 1E9A960, 1ED4E30."
 merge_with = ["core2/1E7E9A0.c"]
-rust_notes = "Global bss vectors -> fields of a camera/frustum struct computed on demand. Ported in bt_core::math::spatial: func_800A5430 is point_behind. It does not rotate about Z: it rotates (0, 0, -distance) about X by the first angle and then about Y by the second, and adds the base vector; the angle pair is f32 although declared s32, and the base and destination are vector pointers declared s32 and unsigned int (no caller in the decomp). Compared against the original in the runner (reports/porting/bt_core/math/spatial.md). func_800A5320 is ported as bt_render::camera::screen_edges (ScreenEdgeDirections::compute; the factor at D_801255C0 is ROM content and an argument), compared against the original in the runner without a mismatch (reports/porting/bt_render/camera.md), specification verification/specs/bt_render/camera/screen_edges.toml (kind snapshot for this function: it writes five globals)."
+rust_notes = "Ported (rest_camera_views_a, wave 4b): main_camera_submerged (func_800A5490) in subsystems::camera::facades, over Camera::is_submerged and PlayerWorld::main_player_camera; compared against the original in the runner with the snapshot kind (specification views_facades_submerged.toml). func_800A5320 is bt_render::camera::screen_edges, func_800A5430 bt_core::math::spatial::point_behind."
 open_questions = "Who reads D_801270A0..E0 (probably an undecompiled overlay or culling code); meaning of D_801255C0 and the 68 degree constant; func_800A5430 has no decompiled callers."
-status = "in_progress"
+status = "ported"
 verification = "command_list"
 verification_source = "auto"
 
@@ -2561,11 +2559,10 @@ summary = "Three wrappers that drive the ncfixposrot (fixed position+rotation) c
 confidence = "medium"
 evidence = "Calls _ncfixposrot_entrypoint_2/8/9 with func_8008FFE8() (current player's camera) or func_8011001C (camera instance field +8, which 1EE92B0 func_8010F9C0 frees as the ncfixposrot object when leaving mode 3)."
 merge_with = ["core2/1E7E9A0.c", "core2/1E7EAB0.c"]
-rust_notes = "Pure forwarding; becomes methods on the FixedPosRot camera variant (enum CameraKind)."
+rust_notes = "Ported (rest_camera_views_a, wave 4b): set_main_fixed_camera_place (func_800A54C0, through CameraWorld::fixed_view_look_at, declared by this step), fix_main_camera (func_800A54F8) and release_main_camera (func_800A5524) in subsystems::camera::facades. Compared against the original in the runner (reports/porting/bt_game_core/subsystems_camera_views.md)."
 open_questions = "No decompiled callers; callers are probably overlays (cutscenes)."
-status = "planned"
+status = "ported"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::subsystems::camera"
@@ -2583,8 +2580,8 @@ summary = "Global camera-database (camera volumes/nodes of the current map) owne
 confidence = "medium"
 evidence = "Calls _cadbmgrDll_entrypoint_0/1/2 with &D_80119540; func_800A56A4 frees asset slots via func_8001B754 (core1 asset slot heap_free) and resets the node table to (0,0xFF); func_800A5790 computes data = func_8001B798(asset) + index*D_8011951C[kind]; func_800A5800/5854/5904 are consumed by 1E7D460 (player camera controller, switch on kinds 1/2/3/4/7); func_800A5654 is called from the global tidy (1E80A70 func_800A7FD4) and calls defrag; func_800A5550/5598 call _ncbaspline_entrypoint_5/6 on a per-player camera instance."
 merge_with = ["core2/1E7D460.c"]
-rust_notes = "Ported (k0_camera_b): NodeDatabase::kind_of."
-open_questions = "The node-data parsing really belongs to an asset format (bt_assets::level) once the cadb* overlays are decompiled; asset id 0x7D passed by func_800A55E0 not identified."
+rust_notes = "Ported (k0_camera_b): NodeDatabase::kind_of; (k1a_camera): has_kind; (rest_camera_views_a, wave 4b): enter_camera_path and leave_camera_path (func_800A5550, func_800A5598: entry points 5 and 6 of the spline camera; the names follow the plan, L1 reads the entry points the other way round, see open_questions), create_node_database, create_node_database_from, free_node_database (func_800A55E0, func_800A5608, func_800A5630), NodeDatabase::forget_current_node, reset, record, select (func_800A5654, func_800A56A4, func_800A5790, func_800A5800) and NodeStrides::stride (func_800A57EC). The rest of the database's functions (func_800A586C on) are the next part's."
+open_questions = "The node-data parsing really belongs to an asset format (bt_assets::level) once the cadb* overlays are decompiled. func_800A55E0's literal 0x7D is read as the slot count (cadbmgrDll_entrypoint_0 allocates num_slots * 2 + 0x40 bytes with it; ca/dbio.c calls the same value the node-data asset id). func_800A5550 calls entry point 5 of the spline camera (which clears its state: L1's leave_path) and func_800A5598 entry point 6 (which starts the path the node names: L1's enter_path); the trigger table binds func_800A5598 to the twenty path selectors 22 to 41 and func_800A5550 to selector 42, so L1's reading holds and the plan's names (enter = func_800A5550) and the names in world::triggers (LeaveCameraPath = func_800A5598) are the wrong way round (APPLY_DECISIONS #19)."
 status = "in_progress"
 verification = "snapshot"
 

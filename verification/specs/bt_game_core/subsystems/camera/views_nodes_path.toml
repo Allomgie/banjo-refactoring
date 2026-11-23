@@ -1,0 +1,99 @@
+# Harness specification for bt_game_core::subsystems::camera::nodes, the two
+# path-camera triggers (plan g3/views.md F33, decomp dd255b2; step
+# rest_camera_views_a): func_800A5550 and func_800A5598 of core2/1E7EE40.c. Each
+# takes the trigger's node (a prop) and the player's marker, finds the player of
+# the marker (bits 15 to 5 of the halfword at +0x1A), the camera of that player's
+# view slot (func_800A93E4, runs for real with the views' block D_801276D0) and
+# its dynamic camera (func_80110014, runs for real: the controller's +0x4) and
+# hands the three to entry point 5 (func_800A5550) or 6 (func_800A5598) of the
+# spline camera (the nc/ba/spline overlay, a stub: CameraWorld's leaf methods).
+#
+# L1 reads entry point 5 as leave_path (it clears the spline's state) and 6 as
+# enter_path (it starts the path the node names); the trigger table binds
+# func_800A5598 to the twenty path selectors and func_800A5550 to one. The port
+# keeps the plan's names (enter_camera_path is func_800A5550); the oracle compares
+# the leaf's entry point, so it confirms that each function reaches the entry point
+# the plan names, not which of the two is an "enter".
+#
+# Domains (R-7.3, Q-4b3-6). The marker's halfword draws the player 0 to 7 (bits
+# 15 to 5; the low five bits are the marker's other flags): a player beyond the
+# views' block reads beside it in the original, the port panics (row V1); a player
+# without a camera reads through NULL, the port panics ("path trigger for a player
+# without a camera", row V3; both glitch candidates, unit tests of the port check
+# them), so every slot holds a camera here. The node is a word (the original's
+# pointer into the cube grid; the port names a node by a halfword, so the word is
+# 0 to 65535: an assumption, \[A\]).
+
+module = "bt_game_core::subsystems::camera::nodes"
+tu = "core2/1E7EE40.c"
+verification = "snapshot"
+callees = "function"
+cases = 300
+
+# A pointee nothing reads: the dynamic camera.
+[[layout]]
+name = "Block"
+size = 4
+fields = []
+
+# The controller as the trigger reads it: the dynamic camera's pointer.
+[[layout]]
+name = "PathController"
+size = 0x40
+fields = [
+  { offset = 0x4, type = "ptr", name = "dynamic", points_to = "Block", nullable = true },
+]
+
+# D_801276D0: the camera pointers.
+[[layout]]
+name = "PathSlots"
+size = 0x78
+fields = [
+  { offset = 0x58, type = "ptr", name = "camera0", points_to = "PathController" },
+  { offset = 0x5C, type = "ptr", name = "camera1", points_to = "PathController" },
+  { offset = 0x60, type = "ptr", name = "camera2", points_to = "PathController" },
+  { offset = 0x64, type = "ptr", name = "camera3", points_to = "PathController" },
+  { offset = 0x68, type = "ptr", name = "camera4", points_to = "PathController" },
+  { offset = 0x6C, type = "ptr", name = "camera5", points_to = "PathController" },
+  { offset = 0x70, type = "ptr", name = "camera6", points_to = "PathController" },
+  { offset = 0x74, type = "ptr", name = "camera7", points_to = "PathController" },
+]
+
+[[state]]
+name = "views"
+global = "D_801276D0"
+layout = "PathSlots"
+
+# The player's marker (0x30 bytes): only the halfword at +0x1A is read.
+[[layout]]
+name = "Marker"
+size = 0x30
+fields = [
+  { offset = 0x1A, type = "u16", name = "slot_bits", range = [0.0, 255.0], special = [0, 1, 31, 32, 224, 255] },
+]
+
+[[function]]
+original = "func_800A5550"
+rust = "enter_camera_path"
+inputs = [
+  { name = "node", type = "u32", range = [0.0, 65535.0], special = [0, 1, 65535] },
+  { name = "marker", type = "Marker*" },
+]
+allow = ["func_800A93E4", "func_80110014"]
+stubs = [
+  { callee = "_ncbaspline_entrypoint_5", args = ["ptr", "u32", "ptr"] },
+]
+notes = "Entry point 5 of the spline camera for the marker's player's dynamic camera."
+
+[[function]]
+original = "func_800A5598"
+rust = "leave_camera_path"
+inputs = [
+  { name = "node", type = "u32", range = [0.0, 65535.0], special = [0, 1, 65535] },
+  { name = "marker", type = "Marker*" },
+]
+allow = ["func_800A93E4", "func_80110014"]
+stubs = [
+  { callee = "_ncbaspline_entrypoint_6", args = ["ptr", "u32", "ptr"] },
+]
+notes = "Entry point 6 of the spline camera for the marker's player's dynamic camera."

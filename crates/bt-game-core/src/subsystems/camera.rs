@@ -284,6 +284,13 @@ pub trait CameraWorld {
     /// `FixedView::look_at`, which the root calls on its field.
     fn apply_fixed_view(&mut self, camera: CameraRef);
     fn release_fixed_camera(&mut self, camera: CameraRef);
+    /// `_ncfixposrot_entrypoint_2` (L1's `FixedView::look_at`): the camera's
+    /// fixed view looks at `target`; the camera has one (the facade tests
+    /// `Camera::fixed`). Added by wave 4b's step `rest_camera_views_a` (D-4b-5:
+    /// the fixed view on main is a provisional empty record, so the root
+    /// reaches this entry point through the world like the two above;
+    /// owner: 4d's L1).
+    fn fixed_view_look_at(&mut self, camera: CameraRef, target: &Vec3);
     /// `_ncbaspline_entrypoint_1`, `_5`, `_6`, `_8`: L1's `reset`,
     /// `leave_path` (no prop: the C's further words are unread), `enter_path`,
     /// `finished` (P2-105).

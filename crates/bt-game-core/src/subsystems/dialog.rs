@@ -1528,6 +1528,9 @@ mod tests {
         ) {
             unreachable!("interrupt_58_at is not called by dialog")
         }
+        fn main_player_camera(&mut self) -> Option<crate::subsystems::camera::CameraRef> {
+            unreachable!("main_player_camera is not called by dialog")
+        }
     }
 
     impl ProgressWorld for World {

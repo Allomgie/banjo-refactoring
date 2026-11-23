@@ -10,8 +10,12 @@
 //! camera, view and pane ([`ViewSlots::camera`], [`ViewSlots::view`],
 //! [`ViewSlots::pane`]: `func_800A93E4`, `func_800A93F8`, `func_800A940C`).
 //! Step K0-D-b (unit `k0d_b`) declared `GfxWorld::pane_view` and ported
-//! [`view_is_shown`] (`func_800A9420`). The rest of the unit (`func_800A8D70`
-//! and its neighbours) is ported by the rest of that plan.
+//! [`view_is_shown`] (`func_800A9420`). Step `rest_camera_views_a` ported the
+//! two broadcasts [`world_state_changed`] (`func_800A92A8`, `func_800A5104`) and
+//! [`start_cameras`] (`func_800A9318`, `func_800A5124`): each is one function
+//! with two names (PORTING_GUIDE 6.7), because the facade in `core2/1E7E9A0.c`
+//! only calls the broadcast of `core2/1E82660.c`. The rest of the unit
+//! (`func_800A8D70` and its neighbours) is ported by the rest of that plan.
 //!
 //! Equivalence decisions:
 //! - **\[G\]** The original indexes three arrays of eight entries by a slot
@@ -24,9 +28,14 @@
 //! - A camera is named by its slot ([`CameraRef`]), so `camera` answers the
 //!   slot's own number when the slot holds a camera.
 
-use crate::actors::framework::world::GfxWorld;
-use crate::subsystems::camera::controller::Camera;
-use crate::subsystems::camera::{CameraRef, CameraState, VIEW_SLOT_COUNT};
+use crate::actors::framework::world::{
+    EngineWorld, GfxWorld, OcclusionWorld, PlayerWorld, UnderwaterWorld,
+};
+use crate::subsystems::camera::controller::{Camera, start_camera};
+use crate::subsystems::camera::{CameraRef, CameraState, CameraWorld, VIEW_SLOT_COUNT, ViewWorld};
+use crate::world::manager::WorldState;
+use crate::world::scene::SceneWorld;
+use crate::world::spatial::GeometryWorld;
 use bt_render::gfx::split_screen::ViewHandle;
 
 // =================================================================== view slots
@@ -122,6 +131,53 @@ pub fn view_is_shown<W: CameraState + GfxWorld>(world: &mut W, slot: usize) -> b
     view == world.pane_view(pane)
 }
 
+/// F19 \[fixed\]. `CameraWorld::world_state_changed` (the world's lifecycle
+/// calls it when the world's state changes): every camera runs while the world
+/// plays ([`Camera::set_runs`]), slots in order. \[D: declared without
+/// parameters; the caller's two arguments pass through in `$a0`, `$a1`; the
+/// first is not read.\] `func_800A5104` (the facade in `core2/1E7E9A0.c`) is the
+/// same call \[merged, PORTING_GUIDE 6.7\].
+#[doc(alias = "func_800A92A8")]
+#[doc(alias = "func_800A5104")]
+pub fn world_state_changed<W: CameraState>(world: &mut W, _previous: WorldState, next: WorldState) {
+    for slot in &mut world.cameras_mut().views.slots {
+        if let Some(camera) = slot.camera.as_deref_mut() {
+            camera.set_runs(next);
+        }
+    }
+}
+
+/// F20 \[fixed\]. `CameraWorld::start_cameras` (the map's load): each camera
+/// applies its queued request or its start placement for the entrance
+/// ([`start_camera`]), slots in order \[D: the argument passes through\].
+/// `func_800A5124` (the facade in `core2/1E7E9A0.c`) is the same call \[merged,
+/// PORTING_GUIDE 6.7\].
+///
+/// # Panics
+///
+/// As [`start_camera`].
+#[doc(alias = "func_800A9318")]
+#[doc(alias = "func_800A5124")]
+pub fn start_cameras<W>(world: &mut W, entrance: i32)
+where
+    W: CameraState
+        + CameraWorld
+        + ViewWorld
+        + PlayerWorld
+        + OcclusionWorld
+        + EngineWorld
+        + SceneWorld
+        + GeometryWorld
+        + UnderwaterWorld,
+{
+    // The camera is looked up again after each start (C1: a start calls out).
+    for slot in 0..VIEW_SLOT_COUNT {
+        if world.cameras().views.slots[slot].camera.is_some() {
+            start_camera(world, CameraRef(slot as u8), entrance);
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -167,6 +223,51 @@ mod tests {
         fn pane_view(&mut self, pane: i32) -> Option<ViewHandle> {
             (pane == 2).then_some(ViewHandle(0x77))
         }
+    }
+
+    fn camera() -> Camera {
+        use crate::actors::player::PlayerSlot;
+        use crate::subsystems::camera::clip_planes::ClipPlanes;
+        use crate::subsystems::camera::controller::{CameraRequest, ControllerMode};
+        Camera {
+            view: ViewHandle(0),
+            dynamic: None,
+            fixed: None,
+            underwater: None,
+            clip: ClipPlanes::default(),
+            pod: None,
+            mode: ControllerMode::NONE,
+            runs: false,
+            updating_now: 0,
+            player: PlayerSlot(0),
+            request: CameraRequest::default(),
+        }
+    }
+
+    #[test]
+    fn the_cameras_of_all_slots_follow_the_worlds_state() {
+        let mut screen = Screen::default();
+        for slot in [0, 3, 7] {
+            screen.cameras.views.slots[slot].camera = Some(Box::new(camera()));
+        }
+        // The first state is not read.
+        world_state_changed(&mut screen, WorldState::LOADING, WorldState::PLAYING);
+        for (slot, held) in screen.cameras.views.slots.iter().enumerate() {
+            match &held.camera {
+                Some(camera) => assert!(camera.runs, "slot {slot}"),
+                None => assert!([1, 2, 4, 5, 6].contains(&slot)),
+            }
+        }
+        world_state_changed(&mut screen, WorldState::PLAYING, WorldState::HELD);
+        assert!(
+            screen
+                .cameras
+                .views
+                .slots
+                .iter()
+                .flat_map(|slot| slot.camera.as_deref())
+                .all(|camera| !camera.runs)
+        );
     }
 
     #[test]

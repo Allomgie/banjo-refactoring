@@ -1,0 +1,76 @@
+# Harness specification for bt_game_core::subsystems::camera::facades, the
+# facades of the fixed camera (plan g3/views.md F31 and F32, decomp dd255b2; step
+# rest_camera_views_a): three functions of core2/1E7EDB0.c, each one call of an
+# entry point of the nc/fixposrot overlay (the leaf, a stub: CameraWorld's R-leaf
+# methods) on the main player's camera (func_8008FFE8, a stub that hands out an
+# object of the case: the controller).
+#
+# func_800A54C0 looks the controller's fixed view up (func_8011001C, which runs
+# for real: the word at +0x8) and, when it has one, hands it and the caller's
+# vector to entry point 2; func_800A54F8 hands the controller (or NULL) and the
+# place to entry point 8; func_800A5524 hands the controller to entry point 9.
+#
+# Domains (R-7.3, Q-4b3-6). The fixed view's word is any word (0 in about one
+# case in four through the specials), the place any word (the callers pass 0 and
+# 1; not narrowed), the vector world coordinates with the usual specials.
+# func_800A54F8 hands NULL on when the main player has no camera, the stub's
+# object is NULL in about a quarter of its cases; the other two read through
+# NULL (the port panics, "main player without a camera", row V2, glitch
+# candidate, a unit test of the port checks it), so their stubs hand out an
+# object in every case.
+
+module = "bt_game_core::subsystems::camera::facades"
+tu = "core2/1E7EDB0.c"
+verification = "snapshot"
+callees = "function"
+cases = 300
+
+# A vector.
+[[layout]]
+name = "Vec3F"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "f32[3]", name = "components", range = [-5000.0, 5000.0], special = [0.0, -0.0, 1.0, -1.0] },
+]
+
+# The controller as the facades read it: the fixed view's word.
+[[layout]]
+name = "FixedHolder"
+size = 0x40
+fields = [
+  { offset = 0x8, type = "u32", name = "fixed", special = [0, 1, 4096] },
+]
+
+[[function]]
+original = "func_800A54C0"
+rust = "set_main_fixed_camera_place"
+inputs = [
+  { name = "point", type = "Vec3F*" },
+]
+allow = ["func_8011001C"]
+stubs = [
+  { callee = "func_8008FFE8", returns = "ptr", object = { type = "FixedHolder*" } },
+  { callee = "_ncfixposrot_entrypoint_2", args = ["u32", "f32[3]"] },
+]
+notes = "The fixed view looks at the point, when the main camera's controller has a fixed view."
+
+[[function]]
+original = "func_800A54F8"
+rust = "fix_main_camera"
+inputs = [
+  { name = "place", type = "i32", range = [0.0, 3.0], special = [0, 1, -1, 2147483647, -2147483648] },
+]
+stubs = [
+  { callee = "func_8008FFE8", returns = "ptr", object = { type = "FixedHolder*", nullable = true } },
+  { callee = "_ncfixposrot_entrypoint_8", args = ["ptr", "i32"] },
+]
+notes = "The fixed camera's entry point 8 with the main camera's controller (NULL if the main player has none) and the place."
+
+[[function]]
+original = "func_800A5524"
+rust = "release_main_camera"
+stubs = [
+  { callee = "func_8008FFE8", returns = "ptr", object = { type = "FixedHolder*" } },
+  { callee = "_ncfixposrot_entrypoint_9", args = ["ptr"] },
+]
+notes = "The fixed camera's entry point 9 with the main camera's controller."

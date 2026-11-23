@@ -1,0 +1,169 @@
+# Harness specification for bt_game_core::subsystems::camera::nodes, the node
+# database (plan g3/views.md F36 to F38, F45 and F47, decomp dd255b2; step
+# rest_camera_views_a): func_800A56A4 (reset), func_800A5654 (forget the current
+# node), func_800A5790 (a record), func_800A57EC (a kind's stride) and
+# func_800A5800 (select a node) of core2/1E7EE40.c.
+#
+# State: the pointer D_80119540, which refers to the database's block here (the
+# case's own object, 0x4C bytes: room for eight nodes), and the table of strides
+# D_8011951C (nine words, ROM content in the game: the size of a record per kind;
+# a state block here so that its words vary). The block: the eight record counts
+# (+0x00), the eight asset handles of the kinds' data (s16, +0x20, 0 for none; the
+# original's handle table frees them), the current node (+0x30), its data word
+# (+0x34), the slot count (+0x38) and the node table (+0x3C: a kind and an index
+# per node).
+#
+# What the original does here that the port does not: the frees of the kinds' data
+# (func_8001B754, one call per non-zero handle, in kind order; the port drops the
+# owned bytes, D-20), the kind data's base (func_8001B798, which turns a handle
+# into the address of its data) and the multiplication of a record's index by the
+# kind's stride, and the defrag of the database block (func_800A5654's `defrag`,
+# which moves the block and answers its new place: dropped, D-20). The adapter logs
+# these calls at their places and derives the addresses (O14; the stubs' words are
+# the bases), and for the defrag the stub hands out the block's new place, an
+# object of the case, on which both sides work. A reset of a database that does not
+# exist and the defrag of none do nothing in the original and are the caller's
+# `Option` in the port; the pointer is non-NULL here.
+#
+# Domains (R-7.3, Q-4b3-7). The slot count is -2 to 7 (the block has eight nodes;
+# the leaf's creation makes slot_count + 2 entries); the node is 0 to 7 (a node
+# beyond the table reads past the block in the original; the port panics, "camera
+# node out of range", row V4, glitch candidate, a unit test of the port checks
+# it); the kinds are 0 to 8 (the table has nine words; beyond it the stride reads
+# past the table, the port panics, "camera node kind out of range", row V4); the
+# index is a byte; the asset handles draw 0 (none), small values and the extremes.
+
+module = "bt_game_core::subsystems::camera::nodes"
+tu = "core2/1E7EE40.c"
+verification = "snapshot"
+callees = "function"
+cases = 300
+
+# The database's block.
+[[layout]]
+name = "NodeBlock"
+size = 0x4C
+fields = [
+  { offset = 0x0, type = "i32", name = "count0", range = [0.0, 40.0], special = [0, 1] },
+  { offset = 0x4, type = "i32", name = "count1", range = [0.0, 40.0], special = [0, 1] },
+  { offset = 0x8, type = "i32", name = "count2", range = [0.0, 40.0], special = [0, 1] },
+  { offset = 0xC, type = "i32", name = "count3", range = [0.0, 40.0], special = [0, 1] },
+  { offset = 0x10, type = "i32", name = "count4", range = [0.0, 40.0], special = [0, 1] },
+  { offset = 0x14, type = "i32", name = "count5", range = [0.0, 40.0], special = [0, 1] },
+  { offset = 0x18, type = "i32", name = "count6", range = [0.0, 40.0], special = [0, 1] },
+  { offset = 0x1C, type = "i32", name = "count7", range = [0.0, 40.0], special = [0, 1] },
+  { offset = 0x20, type = "i16", name = "handle0", range = [0.0, 3.0], special = [0, 1, -1, 32767, -32768] },
+  { offset = 0x22, type = "i16", name = "handle1", range = [0.0, 3.0], special = [0, 1, -1, 32767, -32768] },
+  { offset = 0x24, type = "i16", name = "handle2", range = [0.0, 3.0], special = [0, 1, -1, 32767, -32768] },
+  { offset = 0x26, type = "i16", name = "handle3", range = [0.0, 3.0], special = [0, 1, -1, 32767, -32768] },
+  { offset = 0x28, type = "i16", name = "handle4", range = [0.0, 3.0], special = [0, 1, -1, 32767, -32768] },
+  { offset = 0x2A, type = "i16", name = "handle5", range = [0.0, 3.0], special = [0, 1, -1, 32767, -32768] },
+  { offset = 0x2C, type = "i16", name = "handle6", range = [0.0, 3.0], special = [0, 1, -1, 32767, -32768] },
+  { offset = 0x2E, type = "i16", name = "handle7", range = [0.0, 3.0], special = [0, 1, -1, 32767, -32768] },
+  { offset = 0x30, type = "i32", name = "current_node", range = [-1.0, 7.0] },
+  { offset = 0x34, type = "u32", name = "current_data", range = [0.0, 65535.0], special = [0, 1] },
+  { offset = 0x38, type = "i32", name = "slot_count", range = [-2.0, 7.0], special = [-1, 0, 7] },
+  { offset = 0x3C, type = "u8", name = "kind0", range = [0.0, 8.0], special = [0, 1, 8] },
+  { offset = 0x3D, type = "u8", name = "index0", special = [0, 1, 254, 255] },
+  { offset = 0x3E, type = "u8", name = "kind1", range = [0.0, 8.0], special = [0, 1, 8] },
+  { offset = 0x3F, type = "u8", name = "index1", special = [0, 1, 254, 255] },
+  { offset = 0x40, type = "u8", name = "kind2", range = [0.0, 8.0], special = [0, 1, 8] },
+  { offset = 0x41, type = "u8", name = "index2", special = [0, 1, 254, 255] },
+  { offset = 0x42, type = "u8", name = "kind3", range = [0.0, 8.0], special = [0, 1, 8] },
+  { offset = 0x43, type = "u8", name = "index3", special = [0, 1, 254, 255] },
+  { offset = 0x44, type = "u8", name = "kind4", range = [0.0, 8.0], special = [0, 1, 8] },
+  { offset = 0x45, type = "u8", name = "index4", special = [0, 1, 254, 255] },
+  { offset = 0x46, type = "u8", name = "kind5", range = [0.0, 8.0], special = [0, 1, 8] },
+  { offset = 0x47, type = "u8", name = "index5", special = [0, 1, 254, 255] },
+  { offset = 0x48, type = "u8", name = "kind6", range = [0.0, 8.0], special = [0, 1, 8] },
+  { offset = 0x49, type = "u8", name = "index6", special = [0, 1, 254, 255] },
+  { offset = 0x4A, type = "u8", name = "kind7", range = [0.0, 8.0], special = [0, 1, 8] },
+  { offset = 0x4B, type = "u8", name = "index7", special = [0, 1, 254, 255] },
+]
+
+# The cell D_80119540.
+[[layout]]
+name = "DatabaseCell"
+size = 4
+fields = [
+  { offset = 0x0, type = "ptr", name = "database", points_to = "NodeBlock" },
+]
+
+[[state]]
+name = "database"
+global = "D_80119540"
+layout = "DatabaseCell"
+
+# The strides (D_8011951C).
+[[layout]]
+name = "StrideTable"
+size = 0x24
+fields = [
+  { offset = 0x0, type = "i32", name = "stride0", range = [0.0, 96.0], special = [0, 4, 24, 44, 48, 52] },
+  { offset = 0x4, type = "i32", name = "stride1", range = [0.0, 96.0], special = [0, 4, 24, 44, 48, 52] },
+  { offset = 0x8, type = "i32", name = "stride2", range = [0.0, 96.0], special = [0, 4, 24, 44, 48, 52] },
+  { offset = 0xC, type = "i32", name = "stride3", range = [0.0, 96.0], special = [0, 4, 24, 44, 48, 52] },
+  { offset = 0x10, type = "i32", name = "stride4", range = [0.0, 96.0], special = [0, 4, 24, 44, 48, 52] },
+  { offset = 0x14, type = "i32", name = "stride5", range = [0.0, 96.0], special = [0, 4, 24, 44, 48, 52] },
+  { offset = 0x18, type = "i32", name = "stride6", range = [0.0, 96.0], special = [0, 4, 24, 44, 48, 52] },
+  { offset = 0x1C, type = "i32", name = "stride7", range = [0.0, 96.0], special = [0, 4, 24, 44, 48, 52] },
+  { offset = 0x20, type = "i32", name = "stride8", range = [0.0, 96.0], special = [0, 4, 24, 44, 48, 52] },
+]
+
+[[state]]
+name = "strides"
+global = "D_8011951C"
+layout = "StrideTable"
+
+[[function]]
+original = "func_800A56A4"
+rust = "NodeDatabase::reset"
+stubs = [
+  { callee = "func_8001B754", args = ["i16"] },
+]
+notes = "Frees the kinds' data (one call per non-zero handle, kinds 1 to 8), clears their handles and counts, resets the nodes 0 to slot_count (kind 0, index 0xFF), the current node (-1) and its data (0)."
+
+# The defrag moves the block and answers its new place; the original stores it and
+# then clears the current node and its data there.
+[[function]]
+original = "func_800A5654"
+rust = "NodeDatabase::forget_current_node"
+stubs = [
+  { callee = "defrag", args = ["ptr"], returns = "ptr", object = { type = "NodeBlock*" } },
+]
+notes = "The defrag's new block becomes the database; its current node is -1 and its data 0."
+
+[[function]]
+original = "func_800A5790"
+rust = "NodeDatabase::record"
+returns = "i32"
+inputs = [
+  { name = "kind", type = "i32", range = [0.0, 8.0], special = [0, 1, 8] },
+  { name = "index", type = "i32", range = [0.0, 255.0], special = [0, 1, 254, 255] },
+]
+stubs = [
+  { callee = "func_8001B798", args = ["i16"], returns = "u32", value = "random" },
+]
+notes = "The record's address: the kind's data base (its handle at +0x1E + 2 * kind, through the stub) plus the index times the kind's stride."
+
+[[function]]
+original = "func_800A57EC"
+rust = "NodeStrides::stride"
+returns = "i32"
+inputs = [
+  { name = "kind", type = "i32", range = [0.0, 8.0], special = [0, 1, 8] },
+]
+notes = "A kind's stride, the table's word."
+
+[[function]]
+original = "func_800A5800"
+rust = "NodeDatabase::select"
+returns = "i32"
+inputs = [
+  { name = "node", type = "i32", range = [0.0, 7.0], special = [0, 1, 6, 7] },
+]
+allow = ["func_800A5790"]
+stubs = [
+  { callee = "func_8001B798", args = ["i16"], returns = "u32", value = "random" },
+]
+notes = "Makes the node current, stores and returns its record's address (func_800A5790 on the node's kind and index)."

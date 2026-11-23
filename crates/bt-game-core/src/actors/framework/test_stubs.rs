@@ -1694,8 +1694,23 @@ macro_rules! unreached_player_slope {
     };
 }
 
+/// The `PlayerWorld` method that wave 4b's step `rest_camera_views_a` added
+/// (D-4b-5: the main player's camera, which the camera's facades ask for).
+macro_rules! unreached_player_main_camera {
+    ($who:literal) => {
+        #[allow(unused_variables)]
+        fn main_player_camera(&mut self) -> Option<crate::subsystems::camera::CameraRef> {
+            unreachable!(concat!(
+                "PlayerWorld::main_player_camera is not called by ",
+                $who
+            ))
+        }
+    };
+}
+
 macro_rules! unreached_player_world {
     ($who:literal) => {
+        unreached_player_main_camera!($who);
         unreached_player_rest!($who);
         unreached_taxi_pack!($who);
         unreached_player_health!($who);
@@ -4917,6 +4932,17 @@ macro_rules! k0d_camera_world_stubs {
         fn release_fixed_camera(&mut self, camera: crate::subsystems::camera::CameraRef) {
             unreachable!(concat!(
                 "CameraWorld::release_fixed_camera is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn fixed_view_look_at(
+            &mut self,
+            camera: crate::subsystems::camera::CameraRef,
+            target: &bt_core::math::vec3::Vec3,
+        ) {
+            unreachable!(concat!(
+                "CameraWorld::fixed_view_look_at is not called by ",
                 $who
             ))
         }
