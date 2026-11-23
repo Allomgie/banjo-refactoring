@@ -1585,6 +1585,24 @@ macro_rules! unreached_player_volumes {
     };
 }
 
+/// The `PlayerWorld` method that wave 4b's step `rest_triggers` added (D-4b-5:
+/// the touch trigger that interrupts a player).
+macro_rules! unreached_player_triggers {
+    ($who:literal) => {
+        #[allow(unused_variables)]
+        fn interrupt_58_at(
+            &mut self,
+            position: &bt_core::math::vec3::ShortVec3,
+            marker: crate::actors::framework::markers::MarkerId,
+        ) {
+            unreachable!(concat!(
+                "PlayerWorld::interrupt_58_at is not called by ",
+                $who
+            ))
+        }
+    };
+}
+
 macro_rules! unreached_player_world {
     ($who:literal) => {
         unreached_player_rest!($who);
@@ -1593,6 +1611,7 @@ macro_rules! unreached_player_world {
         unreached_player_volumes!($who);
         unreached_player_effects!($who);
         unreached_player_gates!($who);
+        unreached_player_triggers!($who);
     };
 }
 
@@ -6364,6 +6383,13 @@ macro_rules! k0d_cheat_world_stubs {
         fn set_cheat_active(&mut self, cheat: crate::subsystems::cheats::Cheat, on: i32) {
             unreachable!(concat!(
                 "CheatWorld::set_cheat_active is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn code_chamber_hit(&mut self, hit: crate::actors::framework::markers::MarkerId) {
+            unreachable!(concat!(
+                "CheatWorld::code_chamber_hit is not called by ",
                 $who
             ))
         }

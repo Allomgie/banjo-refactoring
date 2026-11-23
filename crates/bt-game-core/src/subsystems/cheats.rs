@@ -68,6 +68,12 @@ pub trait CheatWorld {
     fn unlock_cheat(&mut self, cheat: Cheat);
     fn disable_cheat(&mut self, cheat: Cheat);
     fn set_cheat_active(&mut self, cheat: Cheat, on: i32);
+    /// An egg hit the code chamber's letter wall: the marker that hit
+    /// (`_chcoderoombits_entrypoint_1`, an enter handler of the trigger
+    /// tables; 4d's leaf `code_chamber`, whose `code_chamber_hit(world, hit)`
+    /// takes the marker; the original's first argument, the node, is unused
+    /// and dropped). `g1/triggers.md`, step `rest_triggers`, D-4b-5.
+    fn code_chamber_hit(&mut self, hit: crate::actors::framework::markers::MarkerId);
 }
 
 // ---------------------------------------------------------------------------

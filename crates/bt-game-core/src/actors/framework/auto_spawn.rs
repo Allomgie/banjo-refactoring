@@ -368,6 +368,13 @@ mod tests {
         fn jiggy_challenge_hook(&self) -> crate::actors::framework::deferred::DeferredHook<Self> {
             unreachable!("the quiz starts no jiggy challenge")
         }
+        fn pot_o_gold_lamp_touched(
+            &mut self,
+            _: crate::actors::framework::props::NodePropRef,
+            _: crate::actors::framework::markers::MarkerId,
+        ) {
+            unreachable!("the quiz touches no lamp")
+        }
     }
 
     #[test]

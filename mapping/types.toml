@@ -25027,3 +25027,26 @@ origin = []
 source = "decomp"
 confidence = "medium"
 summary = "H4. The range of grid-relative cube coordinates the culling of `func_800D3104` walks (low and high corner)."
+
+# Wave 4b, step rest_triggers (plan g1/triggers.md, world::triggers): the two
+# handler enums that stand for the tables D_8011B680 and D_8011B7C0 (R-hook).
+
+[[type]]
+name = "EnterTriggerHandler"
+module = "bt_game::world::triggers"
+kind = "enum"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T3 fixed, R-hook. What an enter trigger does (the table D_8011B680, 80 entries of functions): nothing, the code chamber, jade snake grove and temple warps, the empty warp, the code chamber's hit, the Pot o' Gold lamp, the prison's dialog. `of(selector)` is the table; `None` beyond its 80 entries."
+
+[[type]]
+name = "TouchTriggerHandler"
+module = "bt_game::world::triggers"
+kind = "enum"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T4 fixed, R-hook. What a touch trigger does in every frame (the table D_8011B7C0, 80 entries, the last two NULL): nothing, leaves or enters a camera path, interrupts the player. `of(selector)` is the table; `None` for the two NULL entries and beyond it."

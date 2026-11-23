@@ -1476,6 +1476,13 @@ mod tests {
         ) {
             unreachable!("store_player_camera_control is not called by dialog")
         }
+        fn interrupt_58_at(
+            &mut self,
+            _: &bt_core::math::vec3::ShortVec3,
+            _: crate::actors::framework::markers::MarkerId,
+        ) {
+            unreachable!("interrupt_58_at is not called by dialog")
+        }
     }
 
     impl ProgressWorld for World {

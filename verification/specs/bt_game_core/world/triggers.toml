@@ -1,0 +1,747 @@
+# Harness specification for bt_game_core::world::triggers (plan g1/triggers.md,
+# rows C1 to C10, functions F3 to F11; step rest_triggers; docs/VERIFICATION.md §4).
+#
+# core2/1EA78C0.c (the trigger walk, the diamond, the marker table, the map's set of
+# trigger kinds) and core2/1EAEB40.c (the dispatch and the camera-path numbers), decomp
+# dd255b2. Ten functions: func_800CDFD0 (touch_triggers), func_800CE1A8 (in_diamond),
+# func_800CE21C (trigger_kind_of), func_800CE2DC (init_kinds), func_800CE308
+# (collect_trigger_kinds), func_800D5318 (dispatch_trigger), func_800D5300 and
+# func_800D530C (the two "nothing" handlers), func_800D5424 and func_800D542C (the camera
+# path numbers).
+#
+# What runs for real: the TU's own functions named under `allow`; the bit-set helpers
+# (func_800DAB54 and its siblings), the marker's prop position (func_800EC370), the cube's
+# node range (func_800E9D68, func_800E9D90, with the run pool's two helpers), the frame
+# counter (func_8001211C) and the accessors of the overlay gspropctrl
+# (`overlays`, `gspropctrl:*`). The overlay is a further overlay of a core TU, so the
+# overlay sweep does not run this file (a file with `overlays` and no `overlay`).
+#
+# Stubs (R-reach): the cubes around a position (func_800BDD24: a NULL-ended list of
+# cubes of the case), the count of a cube's plain nodes (func_800BE5C4: a byte per cube,
+# an object per cube by first use), the handlers of the two tables (the leaves of the
+# warps, the cheats, the camera, the player and wave 5) and the map exit
+# (_gcsectionskip_entrypoint_1). Every stub logs its arguments, pointers as references.
+#
+# The marker table D_8011AA10 (ROM content) is a `state` here, not a `rom`: the
+# functions are generic over the table, and the ROM's seven rows are known to the
+# harness only as bytes of the build; a random table of small marker and trigger kinds
+# makes the marker kinds of the cases hit the rows (the plan's §9 had `rom`; the rows
+# are covered with their real values by the unit test of the port).
+#
+# Narrowed domains (the port stops there with a message, Q-4b1-6, Q-4b1-13): the node's
+# trigger byte is 0 to 31 (the set has one word of bits); the set's bit count is 0 to
+# 32; an enter or touch node's selector is 0 to 79 (enter) or 0 to 77 (touch), the
+# entries beyond hold no function. The cubes' node counts are 4 and the plain counts 0
+# to 4 (the cube grid keeps the plain nodes first).
+#
+# The map exit's map (the node's id plus 0xA0) is passed to a callee that keeps its
+# low halfword: the stub's argument is declared `u16`, so the log compares the 16 bits.
+
+module = "bt_game_core::world::triggers"
+tu = "core2/1EA78C0.c, core2/1EAEB40.c"
+overlays = ["gspropctrl"]
+verification = "snapshot"
+callees = "function"
+cases = 6000
+
+# A cube: the node range (start, count). Count 4 (not less than the plain count);
+# the start leaves the range inside the pool of 11 elements.
+[[layout]]
+name = "Cube"
+size = 0x8
+fields = [
+  { offset = 0x0, type = "i16", name = "node_start", range = [1.0, 6.0], special = [1, 6] },
+  { offset = 0x2, type = "i16", name = "node_count", range = [4.0, 4.0] },
+]
+
+# The grid's four cubes (D_80128410's array).
+[[layout]]
+name = "CubeArray"
+size = 0x20
+fields = [
+  { offset = 0x0, type = "i16", name = "node_start_0", range = [1.0, 6.0], special = [1, 6] },
+  { offset = 0x2, type = "i16", name = "node_count_0", range = [4.0, 4.0] },
+  { offset = 0x8, type = "i16", name = "node_start_1", range = [1.0, 6.0], special = [1, 6] },
+  { offset = 0xa, type = "i16", name = "node_count_1", range = [4.0, 4.0] },
+  { offset = 0x10, type = "i16", name = "node_start_2", range = [1.0, 6.0], special = [1, 6] },
+  { offset = 0x12, type = "i16", name = "node_count_2", range = [4.0, 4.0] },
+  { offset = 0x18, type = "i16", name = "node_start_3", range = [1.0, 6.0], special = [1, 6] },
+  { offset = 0x1a, type = "i16", name = "node_count_3", range = [4.0, 4.0] },
+]
+
+# The head of the cube grid (D_80128410): the array of cubes (+0x00) and the count (+0x24).
+[[layout]]
+name = "GridHead"
+size = 0x48
+fields = [
+  { offset = 0x0, type = "ptr", name = "cubes", points_to = "CubeArray" },
+  { offset = 0x24, type = "i32", name = "cube_count", range = [0.0, 4.0], special = [0, 1, 4] },
+  { offset = 0x44, type = "ptr", name = "plain", points_to = "PlainCounts" },
+]
+
+# The grid's counts of plain nodes (D_80128454's array), one byte per cube (0 to 4).
+[[layout]]
+name = "PlainCounts"
+size = 0x4
+fields = [
+  { offset = 0x0, type = "u8", name = "plain_0", range = [0.0, 4.0], special = [0, 1, 4] },
+  { offset = 0x1, type = "u8", name = "plain_1", range = [0.0, 4.0], special = [0, 1, 4] },
+  { offset = 0x2, type = "u8", name = "plain_2", range = [0.0, 4.0], special = [0, 1, 4] },
+  { offset = 0x3, type = "u8", name = "plain_3", range = [0.0, 4.0], special = [0, 1, 4] },
+]
+
+# The list func_800BDD24 hands out: up to three cubes, then NULL (the last word is 0).
+[[layout]]
+name = "CubeList"
+size = 0x10
+fields = [
+  { offset = 0x0, type = "ptr", name = "cube_0", points_to = "Cube", nullable = true },
+  { offset = 0x4, type = "ptr", name = "cube_1", points_to = "Cube", nullable = true },
+  { offset = 0x8, type = "ptr", name = "cube_2", points_to = "Cube", nullable = true },
+  { offset = 0xC, type = "u32", name = "end", range = [0.0, 0.0] },
+]
+
+# The pool of node props (D_80132DB0's object): 0x14-byte elements, 11 of them, the head
+# included; elements 1 to 10 are nodes.
+[[layout]]
+name = "NodePool"
+size = 224
+fields = [
+  { offset = 0x0, type = "i16", name = "element_size", range = [20.0, 20.0] },
+  { offset = 0x2, type = "i16", name = "capacity", range = [11.0, 11.0] },
+  { offset = 0x18, type = "i16", name = "n1_x", range = [-1.0, 1.0], special = [0, 1, -1, 1, -1] },
+  { offset = 0x1a, type = "i16", name = "n1_y", range = [-1.0, 1.0], special = [0, 1, -1, 1, -1] },
+  { offset = 0x1c, type = "i16", name = "n1_z", range = [-1.0, 1.0], special = [0, 1, -1, 1, -1] },
+  { offset = 0x1e, type = "u16", name = "n1_shape", range = [0.0, 1023.0], special = [0x0, 0x1, 0x2, 0x3, 0x7f, 0x86, 0x87, 0x88, 0x89, 0x8a, 0x8b, 0x106, 0x107, 0x108, 0x109, 0x10a, 0x10b, 0x186, 0x187, 0x188, 0x189, 0x18a, 0x18b] },
+  { offset = 0x20, type = "u16", name = "n1_id", range = [9.0, 42.0], special = [0, 1, 2, 3, 4, 5, 22, 23, 28, 29, 41, 42, 44, 77] },
+  { offset = 0x22, type = "u8", name = "n1_trigger", range = [0.0, 3.0], special = [0, 1, 2, 3, 7, 31] },
+  { offset = 0x23, type = "u8", name = "n1_reserved", range = [0.0, 255.0], special = [0, 1, 255] },
+  { offset = 0x24, type = "u32", name = "n1_parameter", range = [0.0, 6.0], special = [0, 1, 0xFFFFFFFF] },
+  { offset = 0x28, type = "u32", name = "n1_links", range = [0.0, 255.0], special = [0, 0x80, 0x7F, 0xFF] },
+  { offset = 0x2c, type = "i16", name = "n2_x", range = [-1.0, 1.0], special = [0, 1, -1, 1, -1] },
+  { offset = 0x2e, type = "i16", name = "n2_y", range = [-1.0, 1.0], special = [0, 1, -1, 1, -1] },
+  { offset = 0x30, type = "i16", name = "n2_z", range = [-1.0, 1.0], special = [0, 1, -1, 1, -1] },
+  { offset = 0x32, type = "u16", name = "n2_shape", range = [0.0, 1023.0], special = [0x0, 0x1, 0x2, 0x3, 0x7f, 0x86, 0x87, 0x88, 0x89, 0x8a, 0x8b, 0x106, 0x107, 0x108, 0x109, 0x10a, 0x10b, 0x186, 0x187, 0x188, 0x189, 0x18a, 0x18b] },
+  { offset = 0x34, type = "u16", name = "n2_id", range = [9.0, 42.0], special = [0, 1, 2, 3, 4, 5, 22, 23, 28, 29, 41, 42, 44, 77] },
+  { offset = 0x36, type = "u8", name = "n2_trigger", range = [0.0, 3.0], special = [0, 1, 2, 3, 7, 31] },
+  { offset = 0x37, type = "u8", name = "n2_reserved", range = [0.0, 255.0], special = [0, 1, 255] },
+  { offset = 0x38, type = "u32", name = "n2_parameter", range = [0.0, 6.0], special = [0, 1, 0xFFFFFFFF] },
+  { offset = 0x3c, type = "u32", name = "n2_links", range = [0.0, 255.0], special = [0, 0x80, 0x7F, 0xFF] },
+  { offset = 0x40, type = "i16", name = "n3_x", range = [-1.0, 1.0], special = [0, 1, -1, 1, -1] },
+  { offset = 0x42, type = "i16", name = "n3_y", range = [-1.0, 1.0], special = [0, 1, -1, 1, -1] },
+  { offset = 0x44, type = "i16", name = "n3_z", range = [-1.0, 1.0], special = [0, 1, -1, 1, -1] },
+  { offset = 0x46, type = "u16", name = "n3_shape", range = [0.0, 1023.0], special = [0x0, 0x1, 0x2, 0x3, 0x7f, 0x86, 0x87, 0x88, 0x89, 0x8a, 0x8b, 0x106, 0x107, 0x108, 0x109, 0x10a, 0x10b, 0x186, 0x187, 0x188, 0x189, 0x18a, 0x18b] },
+  { offset = 0x48, type = "u16", name = "n3_id", range = [9.0, 42.0], special = [0, 1, 2, 3, 4, 5, 22, 23, 28, 29, 41, 42, 44, 77] },
+  { offset = 0x4a, type = "u8", name = "n3_trigger", range = [0.0, 3.0], special = [0, 1, 2, 3, 7, 31] },
+  { offset = 0x4b, type = "u8", name = "n3_reserved", range = [0.0, 255.0], special = [0, 1, 255] },
+  { offset = 0x4c, type = "u32", name = "n3_parameter", range = [0.0, 6.0], special = [0, 1, 0xFFFFFFFF] },
+  { offset = 0x50, type = "u32", name = "n3_links", range = [0.0, 255.0], special = [0, 0x80, 0x7F, 0xFF] },
+  { offset = 0x54, type = "i16", name = "n4_x", range = [-1.0, 1.0], special = [0, 1, -1, 1, -1] },
+  { offset = 0x56, type = "i16", name = "n4_y", range = [-1.0, 1.0], special = [0, 1, -1, 1, -1] },
+  { offset = 0x58, type = "i16", name = "n4_z", range = [-1.0, 1.0], special = [0, 1, -1, 1, -1] },
+  { offset = 0x5a, type = "u16", name = "n4_shape", range = [0.0, 1023.0], special = [0x0, 0x1, 0x2, 0x3, 0x7f, 0x86, 0x87, 0x88, 0x89, 0x8a, 0x8b, 0x106, 0x107, 0x108, 0x109, 0x10a, 0x10b, 0x186, 0x187, 0x188, 0x189, 0x18a, 0x18b] },
+  { offset = 0x5c, type = "u16", name = "n4_id", range = [9.0, 42.0], special = [0, 1, 2, 3, 4, 5, 22, 23, 28, 29, 41, 42, 44, 77] },
+  { offset = 0x5e, type = "u8", name = "n4_trigger", range = [0.0, 3.0], special = [0, 1, 2, 3, 7, 31] },
+  { offset = 0x5f, type = "u8", name = "n4_reserved", range = [0.0, 255.0], special = [0, 1, 255] },
+  { offset = 0x60, type = "u32", name = "n4_parameter", range = [0.0, 6.0], special = [0, 1, 0xFFFFFFFF] },
+  { offset = 0x64, type = "u32", name = "n4_links", range = [0.0, 255.0], special = [0, 0x80, 0x7F, 0xFF] },
+  { offset = 0x68, type = "i16", name = "n5_x", range = [-1.0, 1.0], special = [0, 1, -1, 1, -1] },
+  { offset = 0x6a, type = "i16", name = "n5_y", range = [-1.0, 1.0], special = [0, 1, -1, 1, -1] },
+  { offset = 0x6c, type = "i16", name = "n5_z", range = [-1.0, 1.0], special = [0, 1, -1, 1, -1] },
+  { offset = 0x6e, type = "u16", name = "n5_shape", range = [0.0, 1023.0], special = [0x0, 0x1, 0x2, 0x3, 0x7f, 0x86, 0x87, 0x88, 0x89, 0x8a, 0x8b, 0x106, 0x107, 0x108, 0x109, 0x10a, 0x10b, 0x186, 0x187, 0x188, 0x189, 0x18a, 0x18b] },
+  { offset = 0x70, type = "u16", name = "n5_id", range = [9.0, 42.0], special = [0, 1, 2, 3, 4, 5, 22, 23, 28, 29, 41, 42, 44, 77] },
+  { offset = 0x72, type = "u8", name = "n5_trigger", range = [0.0, 3.0], special = [0, 1, 2, 3, 7, 31] },
+  { offset = 0x73, type = "u8", name = "n5_reserved", range = [0.0, 255.0], special = [0, 1, 255] },
+  { offset = 0x74, type = "u32", name = "n5_parameter", range = [0.0, 6.0], special = [0, 1, 0xFFFFFFFF] },
+  { offset = 0x78, type = "u32", name = "n5_links", range = [0.0, 255.0], special = [0, 0x80, 0x7F, 0xFF] },
+  { offset = 0x7c, type = "i16", name = "n6_x", range = [-1.0, 1.0], special = [0, 1, -1, 1, -1] },
+  { offset = 0x7e, type = "i16", name = "n6_y", range = [-1.0, 1.0], special = [0, 1, -1, 1, -1] },
+  { offset = 0x80, type = "i16", name = "n6_z", range = [-1.0, 1.0], special = [0, 1, -1, 1, -1] },
+  { offset = 0x82, type = "u16", name = "n6_shape", range = [0.0, 1023.0], special = [0x0, 0x1, 0x2, 0x3, 0x7f, 0x86, 0x87, 0x88, 0x89, 0x8a, 0x8b, 0x106, 0x107, 0x108, 0x109, 0x10a, 0x10b, 0x186, 0x187, 0x188, 0x189, 0x18a, 0x18b] },
+  { offset = 0x84, type = "u16", name = "n6_id", range = [9.0, 42.0], special = [0, 1, 2, 3, 4, 5, 22, 23, 28, 29, 41, 42, 44, 77] },
+  { offset = 0x86, type = "u8", name = "n6_trigger", range = [0.0, 3.0], special = [0, 1, 2, 3, 7, 31] },
+  { offset = 0x87, type = "u8", name = "n6_reserved", range = [0.0, 255.0], special = [0, 1, 255] },
+  { offset = 0x88, type = "u32", name = "n6_parameter", range = [0.0, 6.0], special = [0, 1, 0xFFFFFFFF] },
+  { offset = 0x8c, type = "u32", name = "n6_links", range = [0.0, 255.0], special = [0, 0x80, 0x7F, 0xFF] },
+  { offset = 0x90, type = "i16", name = "n7_x", range = [-1.0, 1.0], special = [0, 1, -1, 1, -1] },
+  { offset = 0x92, type = "i16", name = "n7_y", range = [-1.0, 1.0], special = [0, 1, -1, 1, -1] },
+  { offset = 0x94, type = "i16", name = "n7_z", range = [-1.0, 1.0], special = [0, 1, -1, 1, -1] },
+  { offset = 0x96, type = "u16", name = "n7_shape", range = [0.0, 1023.0], special = [0x0, 0x1, 0x2, 0x3, 0x7f, 0x86, 0x87, 0x88, 0x89, 0x8a, 0x8b, 0x106, 0x107, 0x108, 0x109, 0x10a, 0x10b, 0x186, 0x187, 0x188, 0x189, 0x18a, 0x18b] },
+  { offset = 0x98, type = "u16", name = "n7_id", range = [9.0, 42.0], special = [0, 1, 2, 3, 4, 5, 22, 23, 28, 29, 41, 42, 44, 77] },
+  { offset = 0x9a, type = "u8", name = "n7_trigger", range = [0.0, 3.0], special = [0, 1, 2, 3, 7, 31] },
+  { offset = 0x9b, type = "u8", name = "n7_reserved", range = [0.0, 255.0], special = [0, 1, 255] },
+  { offset = 0x9c, type = "u32", name = "n7_parameter", range = [0.0, 6.0], special = [0, 1, 0xFFFFFFFF] },
+  { offset = 0xa0, type = "u32", name = "n7_links", range = [0.0, 255.0], special = [0, 0x80, 0x7F, 0xFF] },
+  { offset = 0xa4, type = "i16", name = "n8_x", range = [-1.0, 1.0], special = [0, 1, -1, 1, -1] },
+  { offset = 0xa6, type = "i16", name = "n8_y", range = [-1.0, 1.0], special = [0, 1, -1, 1, -1] },
+  { offset = 0xa8, type = "i16", name = "n8_z", range = [-1.0, 1.0], special = [0, 1, -1, 1, -1] },
+  { offset = 0xaa, type = "u16", name = "n8_shape", range = [0.0, 1023.0], special = [0x0, 0x1, 0x2, 0x3, 0x7f, 0x86, 0x87, 0x88, 0x89, 0x8a, 0x8b, 0x106, 0x107, 0x108, 0x109, 0x10a, 0x10b, 0x186, 0x187, 0x188, 0x189, 0x18a, 0x18b] },
+  { offset = 0xac, type = "u16", name = "n8_id", range = [9.0, 42.0], special = [0, 1, 2, 3, 4, 5, 22, 23, 28, 29, 41, 42, 44, 77] },
+  { offset = 0xae, type = "u8", name = "n8_trigger", range = [0.0, 3.0], special = [0, 1, 2, 3, 7, 31] },
+  { offset = 0xaf, type = "u8", name = "n8_reserved", range = [0.0, 255.0], special = [0, 1, 255] },
+  { offset = 0xb0, type = "u32", name = "n8_parameter", range = [0.0, 6.0], special = [0, 1, 0xFFFFFFFF] },
+  { offset = 0xb4, type = "u32", name = "n8_links", range = [0.0, 255.0], special = [0, 0x80, 0x7F, 0xFF] },
+  { offset = 0xb8, type = "i16", name = "n9_x", range = [-1.0, 1.0], special = [0, 1, -1, 1, -1] },
+  { offset = 0xba, type = "i16", name = "n9_y", range = [-1.0, 1.0], special = [0, 1, -1, 1, -1] },
+  { offset = 0xbc, type = "i16", name = "n9_z", range = [-1.0, 1.0], special = [0, 1, -1, 1, -1] },
+  { offset = 0xbe, type = "u16", name = "n9_shape", range = [0.0, 1023.0], special = [0x0, 0x1, 0x2, 0x3, 0x7f, 0x86, 0x87, 0x88, 0x89, 0x8a, 0x8b, 0x106, 0x107, 0x108, 0x109, 0x10a, 0x10b, 0x186, 0x187, 0x188, 0x189, 0x18a, 0x18b] },
+  { offset = 0xc0, type = "u16", name = "n9_id", range = [9.0, 42.0], special = [0, 1, 2, 3, 4, 5, 22, 23, 28, 29, 41, 42, 44, 77] },
+  { offset = 0xc2, type = "u8", name = "n9_trigger", range = [0.0, 3.0], special = [0, 1, 2, 3, 7, 31] },
+  { offset = 0xc3, type = "u8", name = "n9_reserved", range = [0.0, 255.0], special = [0, 1, 255] },
+  { offset = 0xc4, type = "u32", name = "n9_parameter", range = [0.0, 6.0], special = [0, 1, 0xFFFFFFFF] },
+  { offset = 0xc8, type = "u32", name = "n9_links", range = [0.0, 255.0], special = [0, 0x80, 0x7F, 0xFF] },
+  { offset = 0xcc, type = "i16", name = "n10_x", range = [-1.0, 1.0], special = [0, 1, -1, 1, -1] },
+  { offset = 0xce, type = "i16", name = "n10_y", range = [-1.0, 1.0], special = [0, 1, -1, 1, -1] },
+  { offset = 0xd0, type = "i16", name = "n10_z", range = [-1.0, 1.0], special = [0, 1, -1, 1, -1] },
+  { offset = 0xd2, type = "u16", name = "n10_shape", range = [0.0, 1023.0], special = [0x0, 0x1, 0x2, 0x3, 0x7f, 0x86, 0x87, 0x88, 0x89, 0x8a, 0x8b, 0x106, 0x107, 0x108, 0x109, 0x10a, 0x10b, 0x186, 0x187, 0x188, 0x189, 0x18a, 0x18b] },
+  { offset = 0xd4, type = "u16", name = "n10_id", range = [9.0, 42.0], special = [0, 1, 2, 3, 4, 5, 22, 23, 28, 29, 41, 42, 44, 77] },
+  { offset = 0xd6, type = "u8", name = "n10_trigger", range = [0.0, 3.0], special = [0, 1, 2, 3, 7, 31] },
+  { offset = 0xd7, type = "u8", name = "n10_reserved", range = [0.0, 255.0], special = [0, 1, 255] },
+  { offset = 0xd8, type = "u32", name = "n10_parameter", range = [0.0, 6.0], special = [0, 1, 0xFFFFFFFF] },
+  { offset = 0xdc, type = "u32", name = "n10_links", range = [0.0, 255.0], special = [0, 0x80, 0x7F, 0xFF] },
+]
+
+[[layout]]
+name = "NodePoolRef"
+size = 0x4
+fields = [
+  { offset = 0x0, type = "ptr", name = "pool", points_to = "NodePool" },
+]
+
+# A marker: its prop (+0x00) and the packed word whose bits 31..22 are its kind (kinds 0 to 3).
+[[layout]]
+name = "Marker"
+size = 0x30
+fields = [
+  { offset = 0x0, type = "ptr", name = "prop", points_to = "MarkerProp" },
+  { offset = 0x24, type = "u32", name = "packed", range = [0.0, 16777215.0], special = [0, 0x400000, 0x800000, 0xC00000, 0xFFFFFF] },
+]
+
+# A marker's prop: its position (whole units).
+[[layout]]
+name = "MarkerProp"
+size = 0xC
+fields = [
+  { offset = 0x4, type = "i16", name = "x", range = [-5.0, 5.0], special = [0, 1, -1, 2, -2, 3, -3, 4, -4] },
+  { offset = 0x6, type = "i16", name = "y", range = [-5.0, 5.0], special = [0, 1, -1, 2, -2, 3, -3, 4, -4] },
+  { offset = 0x8, type = "i16", name = "z", range = [-5.0, 5.0], special = [0, 1, -1, 2, -2, 3, -3, 4, -4] },
+]
+
+# An enter trigger (kind 3); the stamp is 0 to 6, or the frame counter's wrap.
+[[layout]]
+name = "EnterNode"
+size = 0x14
+fields = [
+  { offset = 0x0, type = "i16", name = "x", range = [-32000.0, 32000.0], special = [0, 1, -1, 32000, -32000] },
+  { offset = 0x2, type = "i16", name = "y", range = [-32000.0, 32000.0], special = [0, 1, -1, 32000, -32000] },
+  { offset = 0x4, type = "i16", name = "z", range = [-32000.0, 32000.0], special = [0, 1, -1, 32000, -32000] },
+  { offset = 0x6, type = "u16", name = "shape", range = [6.0, 7.0] },
+  { offset = 0x8, type = "u16", name = "id", range = [0.0, 79.0], special = [0, 1, 2, 3, 4, 5, 8, 23, 28, 29, 30, 79] },
+  { offset = 0xa, type = "u8", name = "trigger", range = [0.0, 255.0], special = [0, 255] },
+  { offset = 0xb, type = "u8", name = "reserved", range = [0.0, 255.0], special = [0, 1, 255] },
+  { offset = 0xc, type = "u32", name = "parameter", range = [0.0, 6.0], special = [0, 1, 0xFFFFFFFF] },
+  { offset = 0x10, type = "u32", name = "links", range = [0.0, 255.0], special = [0, 0x80, 0x7F, 0xFF] },
+]
+
+# A touch trigger (kind 4); the selector 0 to 77 (78 and 79 hold no function).
+[[layout]]
+name = "TouchNode"
+size = 0x14
+fields = [
+  { offset = 0x0, type = "i16", name = "x", range = [-32000.0, 32000.0], special = [0, 1, -1, 32000, -32000] },
+  { offset = 0x2, type = "i16", name = "y", range = [-32000.0, 32000.0], special = [0, 1, -1, 32000, -32000] },
+  { offset = 0x4, type = "i16", name = "z", range = [-32000.0, 32000.0], special = [0, 1, -1, 32000, -32000] },
+  { offset = 0x6, type = "u16", name = "shape", range = [8.0, 9.0] },
+  { offset = 0x8, type = "u16", name = "id", range = [0.0, 77.0], special = [0, 21, 22, 41, 42, 43, 44, 77] },
+  { offset = 0xa, type = "u8", name = "trigger", range = [0.0, 255.0], special = [0, 255] },
+  { offset = 0xb, type = "u8", name = "reserved", range = [0.0, 255.0], special = [0, 1, 255] },
+  { offset = 0xc, type = "u32", name = "parameter", range = [0.0, 255.0], special = [0, 0xFFFFFFFF] },
+  { offset = 0x10, type = "u32", name = "links", range = [0.0, 255.0], special = [0, 0x80, 0x7F, 0xFF] },
+]
+
+# A map exit (kind 5); any id (the map is the id plus 0xA0, 16 bits), any parameter.
+[[layout]]
+name = "ExitNode"
+size = 0x14
+fields = [
+  { offset = 0x0, type = "i16", name = "x", range = [-32000.0, 32000.0], special = [0, 1, -1, 32000, -32000] },
+  { offset = 0x2, type = "i16", name = "y", range = [-32000.0, 32000.0], special = [0, 1, -1, 32000, -32000] },
+  { offset = 0x4, type = "i16", name = "z", range = [-32000.0, 32000.0], special = [0, 1, -1, 32000, -32000] },
+  { offset = 0x6, type = "u16", name = "shape", range = [10.0, 11.0] },
+  { offset = 0x8, type = "u16", name = "id", range = [0.0, 65535.0], special = [0, 1, 0xFF5F, 0xFF60, 0xFFFF] },
+  { offset = 0xa, type = "u8", name = "trigger", range = [0.0, 255.0], special = [0, 255] },
+  { offset = 0xb, type = "u8", name = "reserved", range = [0.0, 255.0], special = [0, 1, 255] },
+  { offset = 0xc, type = "u32", name = "parameter", range = [0.0, 4294967295.0], special = [0, 0x7FFFFF, 0x800000, 0xFFFFFFFF] },
+  { offset = 0x10, type = "u32", name = "links", range = [0.0, 255.0], special = [0, 0x80, 0x7F, 0xFF] },
+]
+
+# A node of another kind (0, 1, 2): nothing happens.
+[[layout]]
+name = "OtherNode"
+size = 0x14
+fields = [
+  { offset = 0x0, type = "i16", name = "x", range = [-32000.0, 32000.0], special = [0, 1, -1, 32000, -32000] },
+  { offset = 0x2, type = "i16", name = "y", range = [-32000.0, 32000.0], special = [0, 1, -1, 32000, -32000] },
+  { offset = 0x4, type = "i16", name = "z", range = [-32000.0, 32000.0], special = [0, 1, -1, 32000, -32000] },
+  { offset = 0x6, type = "u16", name = "shape", range = [0.0, 5.0] },
+  { offset = 0x8, type = "u16", name = "id", range = [0.0, 65535.0], special = [0, 79] },
+  { offset = 0xa, type = "u8", name = "trigger", range = [0.0, 255.0], special = [0, 255] },
+  { offset = 0xb, type = "u8", name = "reserved", range = [0.0, 255.0], special = [0, 1, 255] },
+  { offset = 0xc, type = "u32", name = "parameter", range = [0.0, 255.0], special = [0, 0xFFFFFFFF] },
+  { offset = 0x10, type = "u32", name = "links", range = [0.0, 255.0], special = [0, 0x80, 0x7F, 0xFF] },
+]
+
+# The actor's position for radius 0 (half diagonal 0): offsets on and beside the four sides.
+[[layout]]
+name = "DiamondPos0"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "i32", name = "x", range = [-3.0, 3.0], special = [-1, 0, 1] },
+  { offset = 0x4, type = "i32", name = "y", range = [0.0, 0.0] },
+  { offset = 0x8, type = "i32", name = "z", range = [-3.0, 3.0], special = [-1, 0, 1] },
+]
+
+# The actor's position for radius 1 (half diagonal 1): offsets on and beside the four sides.
+[[layout]]
+name = "DiamondPos1"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "i32", name = "x", range = [-6.0, 6.0], special = [-3, -2, -1, 0, 1, 2, 3] },
+  { offset = 0x4, type = "i32", name = "y", range = [0.0, 0.0] },
+  { offset = 0x8, type = "i32", name = "z", range = [-6.0, 6.0], special = [-3, -2, -1, 0, 1, 2, 3] },
+]
+
+# The actor's position for radius 2 (half diagonal 2): offsets on and beside the four sides.
+[[layout]]
+name = "DiamondPos2"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "i32", name = "x", range = [-9.0, 9.0], special = [-5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5] },
+  { offset = 0x4, type = "i32", name = "y", range = [0.0, 0.0] },
+  { offset = 0x8, type = "i32", name = "z", range = [-9.0, 9.0], special = [-5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5] },
+]
+
+# The actor's position for radius 100 (half diagonal 141): offsets on and beside the four sides.
+[[layout]]
+name = "DiamondPos100"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "i32", name = "x", range = [-426.0, 426.0], special = [-283, -282, -142, -141, -140, -100, -70, -1, 0, 1, 70, 100, 140, 141, 142, 282, 283] },
+  { offset = 0x4, type = "i32", name = "y", range = [0.0, 0.0] },
+  { offset = 0x8, type = "i32", name = "z", range = [-426.0, 426.0], special = [-283, -282, -142, -141, -140, -100, -70, -1, 0, 1, 70, 100, 140, 141, 142, 282, 283] },
+]
+
+# The actor's position for radius 511 (half diagonal 722): offsets on and beside the four sides.
+[[layout]]
+name = "DiamondPos511"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "i32", name = "x", range = [-2169.0, 2169.0], special = [-1445, -1444, -723, -722, -721, -511, -361, -1, 0, 1, 361, 511, 721, 722, 723, 1444, 1445] },
+  { offset = 0x4, type = "i32", name = "y", range = [0.0, 0.0] },
+  { offset = 0x8, type = "i32", name = "z", range = [-2169.0, 2169.0], special = [-1445, -1444, -723, -722, -721, -511, -361, -1, 0, 1, 361, 511, 721, 722, 723, 1444, 1445] },
+]
+
+# The node's position for the diamond: the origin.
+[[layout]]
+name = "DiamondCentre"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "i32", name = "x", range = [0.0, 0.0] },
+  { offset = 0x4, type = "i32", name = "y", range = [0.0, 0.0] },
+  { offset = 0x8, type = "i32", name = "z", range = [0.0, 0.0] },
+]
+
+# Any positions, for the radii the conversion cannot take.
+[[layout]]
+name = "AnyPos"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "i32", name = "x", special = [0, 1, -1, 2147483647, -2147483648] },
+  { offset = 0x4, type = "i32", name = "y", special = [0] },
+  { offset = 0x8, type = "i32", name = "z", special = [0, 1, -1, 2147483647, -2147483648] },
+]
+
+# ---- state ----
+
+[[state]]
+name = "row0_marker"
+global = "D_8011AA10+0"
+type = "u16"
+range = [0.0, 4.0]
+special = [0, 1, 2, 3, 4]
+
+[[state]]
+name = "row0_trigger"
+global = "D_8011AA10+2"
+type = "u16"
+range = [0.0, 3.0]
+special = [0, 1, 2, 3, 7]
+
+[[state]]
+name = "row1_marker"
+global = "D_8011AA10+4"
+type = "u16"
+range = [0.0, 4.0]
+special = [0, 1, 2, 3, 4]
+
+[[state]]
+name = "row1_trigger"
+global = "D_8011AA10+6"
+type = "u16"
+range = [0.0, 3.0]
+special = [0, 1, 2, 3, 7]
+
+[[state]]
+name = "row2_marker"
+global = "D_8011AA10+8"
+type = "u16"
+range = [0.0, 4.0]
+special = [0, 1, 2, 3, 4]
+
+[[state]]
+name = "row2_trigger"
+global = "D_8011AA10+10"
+type = "u16"
+range = [0.0, 3.0]
+special = [0, 1, 2, 3, 7]
+
+[[state]]
+name = "row3_marker"
+global = "D_8011AA10+12"
+type = "u16"
+range = [0.0, 4.0]
+special = [0, 1, 2, 3, 4]
+
+[[state]]
+name = "row3_trigger"
+global = "D_8011AA10+14"
+type = "u16"
+range = [0.0, 3.0]
+special = [0, 1, 2, 3, 7]
+
+[[state]]
+name = "row4_marker"
+global = "D_8011AA10+16"
+type = "u16"
+range = [0.0, 4.0]
+special = [0, 1, 2, 3, 4]
+
+[[state]]
+name = "row4_trigger"
+global = "D_8011AA10+18"
+type = "u16"
+range = [0.0, 3.0]
+special = [0, 1, 2, 3, 7]
+
+[[state]]
+name = "row5_marker"
+global = "D_8011AA10+20"
+type = "u16"
+range = [0.0, 4.0]
+special = [0, 1, 2, 3, 4]
+
+[[state]]
+name = "row5_trigger"
+global = "D_8011AA10+22"
+type = "u16"
+range = [0.0, 3.0]
+special = [0, 1, 2, 3, 7]
+
+[[state]]
+name = "row6_marker"
+global = "D_8011AA10+24"
+type = "u16"
+range = [0.0, 4.0]
+special = [0, 1, 2, 3, 4]
+
+[[state]]
+name = "row6_trigger"
+global = "D_8011AA10+26"
+type = "u16"
+range = [0.0, 3.0]
+special = [0, 1, 2, 3, 7]
+
+[[state]]
+name = "kinds_count"
+global = "D_8012B020"
+type = "i32"
+range = [0.0, 32.0]
+special = [0, 7, 32]
+
+[[state]]
+name = "kinds_bits"
+global = "D_8012B020+4"
+type = "u32"
+special = [0, 0x7F, 0xFFFFFFFF, 1, 0x80000000]
+
+[[state]]
+name = "frame"
+global = "D_800459C8"
+type = "i32"
+range = [0.0, 5.0]
+special = [0, 1, 2, 5]
+
+[[state]]
+name = "nodes"
+global = "D_80132DB0"
+layout = "NodePoolRef"
+
+[[state]]
+name = "grid"
+global = "D_80128410"
+layout = "GridHead"
+
+# ---- the diamond (F4) ----
+
+[[function]]
+original = "func_800CE1A8"
+rust = "in_diamond (radius 0)"
+returns = "i32"
+inputs = [
+  { name = "actor_pos", type = "DiamondPos0*" },
+  { name = "prop_pos", type = "DiamondCentre*" },
+  { name = "radius", type = "i32", range = [0.0, 0.0], special = [0] },
+]
+notes = "K&R. The position against the diamond of half diagonal 0: one diagonal's sum test inclusive, the other strict; the offsets sit on and beside the four sides."
+
+[[function]]
+original = "func_800CE1A8"
+rust = "in_diamond (radius 1)"
+returns = "i32"
+inputs = [
+  { name = "actor_pos", type = "DiamondPos1*" },
+  { name = "prop_pos", type = "DiamondCentre*" },
+  { name = "radius", type = "i32", range = [1.0, 1.0], special = [1] },
+]
+notes = "K&R. The position against the diamond of half diagonal 1: one diagonal's sum test inclusive, the other strict; the offsets sit on and beside the four sides."
+
+[[function]]
+original = "func_800CE1A8"
+rust = "in_diamond (radius 2)"
+returns = "i32"
+inputs = [
+  { name = "actor_pos", type = "DiamondPos2*" },
+  { name = "prop_pos", type = "DiamondCentre*" },
+  { name = "radius", type = "i32", range = [2.0, 2.0], special = [2] },
+]
+notes = "K&R. The position against the diamond of half diagonal 2: one diagonal's sum test inclusive, the other strict; the offsets sit on and beside the four sides."
+
+[[function]]
+original = "func_800CE1A8"
+rust = "in_diamond (radius 100)"
+returns = "i32"
+inputs = [
+  { name = "actor_pos", type = "DiamondPos100*" },
+  { name = "prop_pos", type = "DiamondCentre*" },
+  { name = "radius", type = "i32", range = [100.0, 100.0], special = [100] },
+]
+notes = "K&R. The position against the diamond of half diagonal 141: one diagonal's sum test inclusive, the other strict; the offsets sit on and beside the four sides."
+
+[[function]]
+original = "func_800CE1A8"
+rust = "in_diamond (radius 511)"
+returns = "i32"
+inputs = [
+  { name = "actor_pos", type = "DiamondPos511*" },
+  { name = "prop_pos", type = "DiamondCentre*" },
+  { name = "radius", type = "i32", range = [511.0, 511.0], special = [511] },
+]
+notes = "K&R. The position against the diamond of half diagonal 722: one diagonal's sum test inclusive, the other strict; the offsets sit on and beside the four sides."
+
+[[function]]
+original = "func_800CE1A8"
+rust = "in_diamond (any radius)"
+returns = "i32"
+traps = "float_to_int"
+inputs = [
+  { name = "actor_pos", type = "AnyPos*" },
+  { name = "prop_pos", type = "AnyPos*" },
+  { name = "radius", type = "i32", range = "any", special = [0, 1, -1, 1518500249, 1518500250, 1518500251, 2147483647, -2147483648, -1518500250] },
+]
+notes = "The radius times the square root of two is converted to an int: out of range the conversion stops (both sides); the sums wrap in 32 bits."
+
+# ---- the marker table (F5) ----
+
+[[function]]
+original = "func_800CE21C"
+rust = "Triggers::trigger_kind_of"
+returns = "i32"
+inputs = [
+  { name = "marker_kind", type = "i32", range = [0.0, 4.0], special = [0, 1, 2, 3, 4, -1, 65536, 65537, 2147483647] },
+]
+notes = "The first of the seven rows with the marker kind: its trigger kind, -1 (None in the port) without one. A kind above a halfword never matches."
+
+# ---- the map's set (F6, F7) ----
+
+[[function]]
+original = "func_800CE2DC"
+rust = "Triggers::init_kinds"
+allow = ["func_800DAA8C"]
+inputs = []
+notes = "Seven bits, the word of bits cleared."
+
+[[function]]
+original = "func_800CE308"
+rust = "collect_trigger_kinds"
+allow = ["func_800E9D68", "func_800E9D90", "func_800E9DD4", "func_800BE5C4", "func_800BE52C", "func_800DAB8C", "func_800DAAF8", "func_800B42A0", "func_800B39D0"]
+inputs = []
+notes = "The set is cleared, then every cube with plain nodes gives the trigger byte of each of its nodes that does not pass on (shape bit 0 clear). The cubes are the grid's array; func_800BE52C and func_800BE5C4 run for real (the counts are the grid's array of bytes)."
+
+# ---- the dispatch (F8 to F10) ----
+
+[[function]]
+original = "func_800D5318"
+rust = "dispatch_trigger (the enter kind)"
+allow = ["func_800D5300", "func_800D530C", "gspropctrl:*", "func_8001211C"]
+inputs = [
+  { name = "node", type = "EnterNode*" },
+  { name = "marker", type = "Marker*" },
+]
+stubs = [
+  { callee = "_gcgoto_entrypoint_9", args = ["ptr", "ptr"] },
+  { callee = "_gcgoto_entrypoint_10", args = ["ptr", "ptr"] },
+  { callee = "_gcgoto_entrypoint_11", args = ["ptr", "ptr"] },
+  { callee = "_gcgoto_entrypoint_7", args = ["ptr", "ptr"] },
+  { callee = "_chcoderoombits_entrypoint_1", args = ["ptr", "ptr"] },
+  { callee = "_chpotogoldgame_entrypoint_2", args = ["ptr", "ptr"] },
+  { callee = "_chprisonbits_entrypoint_5", args = ["ptr", "ptr"] },
+  { callee = "func_800A5598", args = ["ptr", "ptr"] },
+  { callee = "func_800A5550", args = ["ptr", "ptr"] },
+  { callee = "func_80090038", args = ["ptr", "ptr"] },
+  { callee = "_gcsectionskip_entrypoint_1", args = ["ptr", "i32", "i32", "i32", "ptr"], returns = "i32" },
+]
+notes = "K&R. the enter kind: the stamp plus one against the frame, the handler of the selector, the stamp set to the frame."
+
+[[function]]
+original = "func_800D5318"
+rust = "dispatch_trigger (the touch kind)"
+allow = ["func_800D5300", "func_800D530C", "gspropctrl:*", "func_8001211C"]
+inputs = [
+  { name = "node", type = "TouchNode*" },
+  { name = "marker", type = "Marker*" },
+]
+stubs = [
+  { callee = "_gcgoto_entrypoint_9", args = ["ptr", "ptr"] },
+  { callee = "_gcgoto_entrypoint_10", args = ["ptr", "ptr"] },
+  { callee = "_gcgoto_entrypoint_11", args = ["ptr", "ptr"] },
+  { callee = "_gcgoto_entrypoint_7", args = ["ptr", "ptr"] },
+  { callee = "_chcoderoombits_entrypoint_1", args = ["ptr", "ptr"] },
+  { callee = "_chpotogoldgame_entrypoint_2", args = ["ptr", "ptr"] },
+  { callee = "_chprisonbits_entrypoint_5", args = ["ptr", "ptr"] },
+  { callee = "func_800A5598", args = ["ptr", "ptr"] },
+  { callee = "func_800A5550", args = ["ptr", "ptr"] },
+  { callee = "func_80090038", args = ["ptr", "ptr"] },
+  { callee = "_gcsectionskip_entrypoint_1", args = ["ptr", "i32", "i32", "i32", "ptr"], returns = "i32" },
+]
+notes = "K&R. the touch kind: the handler of the selector."
+
+[[function]]
+original = "func_800D5318"
+rust = "dispatch_trigger (the map exit)"
+allow = ["func_800D5300", "func_800D530C", "gspropctrl:*", "func_8001211C"]
+inputs = [
+  { name = "node", type = "ExitNode*" },
+  { name = "marker", type = "Marker*" },
+]
+stubs = [
+  { callee = "_gcgoto_entrypoint_9", args = ["ptr", "ptr"] },
+  { callee = "_gcgoto_entrypoint_10", args = ["ptr", "ptr"] },
+  { callee = "_gcgoto_entrypoint_11", args = ["ptr", "ptr"] },
+  { callee = "_gcgoto_entrypoint_7", args = ["ptr", "ptr"] },
+  { callee = "_chcoderoombits_entrypoint_1", args = ["ptr", "ptr"] },
+  { callee = "_chpotogoldgame_entrypoint_2", args = ["ptr", "ptr"] },
+  { callee = "_chprisonbits_entrypoint_5", args = ["ptr", "ptr"] },
+  { callee = "func_800A5598", args = ["ptr", "ptr"] },
+  { callee = "func_800A5550", args = ["ptr", "ptr"] },
+  { callee = "func_80090038", args = ["ptr", "ptr"] },
+  { callee = "_gcsectionskip_entrypoint_1", args = ["ptr", "u16", "i32", "i32", "ptr"], returns = "i32" },
+]
+notes = "K&R. the map exit: the node's id plus 0xA0 (16 bits), the parameter's low 23 bits, the byte +0x0B, the marker."
+
+[[function]]
+original = "func_800D5318"
+rust = "dispatch_trigger (a node of another kind)"
+allow = ["func_800D5300", "func_800D530C", "gspropctrl:*", "func_8001211C"]
+inputs = [
+  { name = "node", type = "OtherNode*" },
+  { name = "marker", type = "Marker*" },
+]
+stubs = [
+  { callee = "_gcgoto_entrypoint_9", args = ["ptr", "ptr"] },
+  { callee = "_gcgoto_entrypoint_10", args = ["ptr", "ptr"] },
+  { callee = "_gcgoto_entrypoint_11", args = ["ptr", "ptr"] },
+  { callee = "_gcgoto_entrypoint_7", args = ["ptr", "ptr"] },
+  { callee = "_chcoderoombits_entrypoint_1", args = ["ptr", "ptr"] },
+  { callee = "_chpotogoldgame_entrypoint_2", args = ["ptr", "ptr"] },
+  { callee = "_chprisonbits_entrypoint_5", args = ["ptr", "ptr"] },
+  { callee = "func_800A5598", args = ["ptr", "ptr"] },
+  { callee = "func_800A5550", args = ["ptr", "ptr"] },
+  { callee = "func_80090038", args = ["ptr", "ptr"] },
+  { callee = "_gcsectionskip_entrypoint_1", args = ["ptr", "i32", "i32", "i32", "ptr"], returns = "i32" },
+]
+notes = "K&R. a node of another kind: nothing."
+
+[[function]]
+original = "func_800D5300"
+rust = "EnterTriggerHandler::Nothing"
+inputs = [
+  { name = "node", type = "i32", range = "any", special = [0, 1] },
+  { name = "marker", type = "i32", range = "any", special = [0, 1] },
+]
+notes = "The table's empty entry: no call, no state."
+
+[[function]]
+original = "func_800D530C"
+rust = "TouchTriggerHandler::Nothing"
+inputs = [
+  { name = "node", type = "i32", range = "any", special = [0, 1] },
+  { name = "marker", type = "i32", range = "any", special = [0, 1] },
+]
+notes = "The table's empty entry: no call, no state."
+
+# ---- the camera paths (F11) ----
+
+[[function]]
+original = "func_800D5424"
+rust = "camera_path_of_selector"
+returns = "i32"
+inputs = [
+  { name = "selector", type = "i32", range = "any", special = [0, 1, -1, 22, 154, -154, 2147483647, -2147483648] },
+]
+notes = "Implicit int; a 32-bit difference or sum (wrapping)."
+
+[[function]]
+original = "func_800D542C"
+rust = "camera_path_node_id"
+returns = "i32"
+inputs = [
+  { name = "path", type = "i32", range = "any", special = [0, 1, -1, 22, 154, -154, 2147483647, -2147483648] },
+]
+notes = "Implicit int; a 32-bit difference or sum (wrapping)."
+
+# ---- the walk (F3) ----
+
+[[function]]
+original = "func_800CDFD0"
+rust = "touch_triggers"
+allow = ["func_800D5318", "func_800D5300", "func_800D530C", "func_800CE21C", "func_800CE1A8", "func_800DAB54", "func_800EC370", "func_800E9D68", "func_800E9DD4", "func_800B42A0", "func_800B39D0", "func_8001211C", "gspropctrl:*"]
+inputs = [
+  { name = "marker", type = "Marker*" },
+]
+stubs = [
+  { callee = "func_800BDD24", args = ["i32[3]"], returns = "ptr", object = "CubeList*" },
+  { callee = "func_800BE5C4", args = ["ptr"], returns = "ptr", object = { type = "u8[1]", range = [0.0, 4.0], special = [0, 4] } },
+  { callee = "_gcgoto_entrypoint_9", args = ["ptr", "ptr"] },
+  { callee = "_gcgoto_entrypoint_10", args = ["ptr", "ptr"] },
+  { callee = "_gcgoto_entrypoint_11", args = ["ptr", "ptr"] },
+  { callee = "_gcgoto_entrypoint_7", args = ["ptr", "ptr"] },
+  { callee = "_chcoderoombits_entrypoint_1", args = ["ptr", "ptr"] },
+  { callee = "_chpotogoldgame_entrypoint_2", args = ["ptr", "ptr"] },
+  { callee = "_chprisonbits_entrypoint_5", args = ["ptr", "ptr"] },
+  { callee = "func_800A5598", args = ["ptr", "ptr"] },
+  { callee = "func_800A5550", args = ["ptr", "ptr"] },
+  { callee = "func_80090038", args = ["ptr", "ptr"] },
+  { callee = "_gcsectionskip_entrypoint_1", args = ["ptr", "u16", "i32", "i32", "ptr"], returns = "i32" },
+]
+notes = "The marker's kind to a trigger kind, the kind against the map's set, the cubes around the marker's prop position (the stub's list), each cube's plain nodes of the kind inside the height span and the square or diamond go to func_800D5318 (real). The handlers are stubs. The interrupt handler's pointer is the node's address."
+

@@ -655,6 +655,13 @@ mod tests {
         fn jiggy_challenge_hook(&self) -> crate::actors::framework::deferred::DeferredHook<Self> {
             unreachable!("no jiggy challenge starts")
         }
+        fn pot_o_gold_lamp_touched(
+            &mut self,
+            _: crate::actors::framework::props::NodePropRef,
+            _: crate::actors::framework::markers::MarkerId,
+        ) {
+            unreachable!("no trigger touches the lamp")
+        }
     }
 
     impl PlayerWorld for World {
@@ -700,6 +707,7 @@ mod tests {
         unreached_player_volumes!("the unit-test world of population");
         unreached_player_effects!("the unit-test world of population");
         unreached_player_gates!("this unit-test world");
+        unreached_player_triggers!("this unit-test world");
         #[allow(unused_variables)]
         fn slot_in_use(&mut self, slot: crate::actors::player::PlayerSlot) -> bool {
             unreachable!("PlayerWorld::slot_in_use is not called by this test world")

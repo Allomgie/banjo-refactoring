@@ -1111,6 +1111,13 @@ pub trait PlayerWorld {
     /// 4c's `send_interrupt_with_word`, which names the code `InterruptId`.
     /// The result is the player's reply, which the cutscene does not read.
     fn send_interrupt_with_word(&mut self, slot: PlayerSlot, interrupt: u32, word: i32) -> i32;
+
+    /// Sends the interrupt 0x58 with a position (in whole units, widened to
+    /// floats by the callee) to the player whose marker it is
+    /// (`func_80090038`; 4c's `interrupt_58_at`; owner: 4c group 1).
+    /// `g1/triggers.md` (the touch trigger `InterruptPlayer`), step
+    /// `rest_triggers`, D-4b-5.
+    fn interrupt_58_at(&mut self, position: &bt_core::math::vec3::ShortVec3, marker: MarkerId);
 }
 
 /// Up-calls into `collectibles`.
@@ -1156,6 +1163,12 @@ pub trait MinigameWorld: Sized {
     /// The deferred hook that starts the jiggy challenge
     /// (`_chjiggygamenew_entrypoint_1`, as a hook value: R-kinds).
     fn jiggy_challenge_hook(&self) -> super::deferred::DeferredHook<Self>;
+
+    /// The Pot o' Gold lamp was touched by a marker
+    /// (`_chpotogoldgame_entrypoint_2`, an enter handler of the trigger
+    /// tables; owner: wave 5's minigame). `g1/triggers.md` (the enter trigger
+    /// `PotOGoldLamp`), step `rest_triggers`, D-4b-5.
+    fn pot_o_gold_lamp_touched(&mut self, node: super::props::NodePropRef, marker: MarkerId);
 }
 
 /// Up-calls into `bt_audio::sfx` (R-lower, form 2; owner: group 1).
