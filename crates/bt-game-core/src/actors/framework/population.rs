@@ -637,6 +637,15 @@ mod tests {
         fn add_to_counter(&mut self, _: i32, _: i32) {
             unreachable!("the lifecycle counts no item")
         }
+        fn set_infinite(&mut self, _: i32, _: i32) {
+            unreachable!("the lifecycle sets no capacity")
+        }
+        fn set_capacity(&mut self, _: i32, _: i32, _: i32) {
+            unreachable!("the lifecycle sets no capacity")
+        }
+        fn base_capacity(&mut self, _: i32) -> i32 {
+            unreachable!("the lifecycle sets no capacity")
+        }
     }
 
     impl MinigameWorld for World {

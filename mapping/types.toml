@@ -24810,3 +24810,68 @@ origin = []
 source = "decomp"
 confidence = "medium"
 summary = "T8 [fixed, R-4]. The steps of the table D_80124714 and its five rows (D_80124690, D_801246CC, D_801246B8, D_801246D8, D_801246F4), by row: the motion row's forward, velocity and integrating steps, the separation steps, the route steps, the vertical steps and the wall steps. `MoveStep::decode` is the one place that knows the selectors; a selector that names no step panics (G8)."
+
+# Step rest_cheats of wave 4b: bt_game::subsystems::cheats. CheatRow and
+# CheatTables are K0-D-independent new entries (T40, T41 of g4/cheats.md).
+
+[[type]]
+name = "CheatRow"
+module = "bt_game::subsystems::cheats"
+kind = "struct"
+size = 8
+origin = ["src/core2/1EAD6C0.c:S8_D3F58"]
+globals = ["D_8011B5B8"]
+source = "decomp"
+confidence = "medium"
+summary = "T40 fixed (R-1.10). One row of the cheat table `D_8011B5B8`: four halfwords (the flag that unlocks the cheat, the one that disables it, the one that holds whether it is on, the text of its name). ROM content, loaded by `bt_game`'s loader. The original names the table through several symbols (D_8011B5BA, D_8011B5BC, D_8011B5BE: its columns; D_8011B5C0, D_8011B608: its rows 1 and 10)."
+
+[[type.field]]
+offset = 0x0
+name = "unlock"
+c_name = "unk_0"
+c_type = "u16"
+rust_type = "u16"
+meaning = "the progress flag that unlocks the cheat; 0: the row has none"
+confidence = "medium"
+evidence = "func_800D3DD0 tests it for zero and returns 0, func_800D3E6C tests it for zero and treats the row as unlocked; func_800D3EF4 sets it when non-zero"
+
+[[type.field]]
+offset = 0x2
+name = "disabled"
+c_name = "unk_2"
+c_type = "u16"
+rust_type = "u16"
+meaning = "the progress flag that disables the cheat"
+confidence = "medium"
+evidence = "func_800D3E14 reads it, func_800D3F2C sets it"
+
+[[type.field]]
+offset = 0x4
+name = "active"
+c_name = "unk_4"
+c_type = "u16"
+rust_type = "u16"
+meaning = "the progress flag that holds whether the cheat is on"
+confidence = "medium"
+evidence = "func_800D3E40 reads it, func_800D3F58 stores into it (as the previous row's +4 in the original)"
+
+[[type.field]]
+offset = 0x6
+name = "text"
+c_name = "unk_6"
+c_type = "u16"
+rust_type = "u16"
+meaning = "the text of the cheat's name in the menus"
+confidence = "medium"
+evidence = "func_800D3FC0 returns it"
+
+[[type]]
+name = "CheatTables"
+module = "bt_game::subsystems::cheats"
+kind = "struct"
+size = "unknown"
+origin = []
+globals = ["D_8011B5B8", "D_8011B620"]
+source = "decomp"
+confidence = "medium"
+summary = "T41 fixed (R-1.10). The unit's ROM tables: the cheat rows of `D_8011B5B8` and the seven pairs (item, ability that gates it) of `D_8011B620`, whose value 0x3C means no ability. Reached through `CheatTablesQuery`."

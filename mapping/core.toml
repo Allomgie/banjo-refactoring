@@ -4153,11 +4153,10 @@ summary = "Cheat-code table D_8011B5B8 of 4 x u16 per entry. Columns are an 'unl
 confidence = "medium"
 evidence = "func_800D3E40(idx) has many callers. Index 0xB is checked by every world entry door (ch/mayaentrydoor, ch/lava/entrydoor, ch/mine/entrygrille, ch/witchy/entrygates, ch/terryteeth) to open worlds without the cutscene, matching an 'open all worlds' cheat. Index 9 disables air drain (1EA78C0) and keeps health full (1E7AB30), matching infinite energy/air. Index 4 is checked when taking damage in 1E7AB30. Index 0xC is activated by ch/heggy when the blue egg hatches (homing eggs). func_800D3FD4 (called from gc/game) calls func_800D1960/func_800D192C in the inventory TU 1EAAD80 for items 0x40-0x44 and 0x46/0x47 with -2 (infinite) or capacity x2."
 merge_with = []
-rust_notes = "The table is ROM data (u16 flag ids) and becomes a const array of Cheat {unlock_flag, disable_flag, active_flag, value}. Effects are applied through the inventory API, so make that a method taking &mut Inventory. 0x3C is a sentinel 'no ability requirement'."
-open_questions = "Identity of each cheat index is inferred from call sites, not from strings. func_800D3F58 (sets flag for entry param-1 and gives 999 of something to the player for the last entry) is unexplained."
-status = "planned"
+rust_notes = "Wave 4b, step rest_cheats (module bt_game_core::subsystems::cheats): all 15 functions as free functions over ProgressWorld, CollectiblesWorld and PlayerWorld. The tables D_8011B5B8 (with its aliases D_8011B5BA, D_8011B5BC, D_8011B5BE, D_8011B5C0, D_8011B608: columns and rows of one table) and D_8011B620 are CheatTables (CheatRow: unlock, disabled, active, text), ROM content behind CheatTablesQuery. func_800D3E14 and func_800D3E40 have no return in the C: the flag's value is the result. func_800D3F58 indexes the table (the original reaches the row as the previous row's +4 and compares the row address with the 10th row) and gives the main player 999 health through PlayerWorld::change_health. The 0x3C of func_800D41D8 is None. Oracle: spec subsystems/cheats.toml (the ROM tables read by symbol, every callee outside the TU a logging stub)."
+open_questions = "Identity of each cheat index is inferred from call sites (Q-4b4-3). A cheat past the table (13 and up, negative) reads the words after the table in the original; the port panics (cheats: cheat {n} is past the cheat table)."
+status = "ported"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::subsystems::cheats"

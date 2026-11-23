@@ -976,6 +976,10 @@ pub trait PlayerWorld {
     /// 4c's `is_walking_as_drone`). `g2/timers.md` F7 and F25 (the gate
     /// `DRONE_WALK`), step `rest_timers`, D-4b-5; owner: 4c group 1.
     fn is_walking_as_drone(&mut self, slot: PlayerSlot) -> bool;
+    /// Changes the player's health by an amount, negative for damage
+    /// (`func_800F4924`; 4c's `change_health`). `g4/cheats.md` F168 (the
+    /// cheat `HONEYKING` gives 999), step `rest_cheats`, D-4b-5; owner: 4c.
+    fn change_health(&mut self, slot: PlayerSlot, delta: i32);
 }
 
 /// Up-calls into `collectibles`.
@@ -1000,6 +1004,17 @@ pub trait CollectiblesWorld {
     /// Adds to a counter (`func_800D175C`). Step R-D, `g3/talk_control.md`
     /// C19.
     fn add_to_counter(&mut self, counter: i32, amount: i32);
+
+    /// Switches an item's infinite flag (`func_800D192C`). `g4/cheats.md`
+    /// C4, step `rest_cheats`, D-4b-5; owner: `bt_game::collectibles`.
+    fn set_infinite(&mut self, item: i32, on: i32);
+
+    /// Sets an item's capacity (`-2`: unlimited) and whether it is on
+    /// (`func_800D1960`). Same step; same owner.
+    fn set_capacity(&mut self, item: i32, capacity: i32, on: i32);
+
+    /// An item's base capacity (`func_800D1ACC`). Same step; same owner.
+    fn base_capacity(&mut self, item: i32) -> i32;
 }
 
 /// Up-calls into `subsystems::minigame`.

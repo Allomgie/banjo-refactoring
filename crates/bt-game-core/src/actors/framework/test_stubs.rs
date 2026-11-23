@@ -1371,7 +1371,7 @@ macro_rules! unreached_taxi_pack {
 
 /// The health and party methods of `PlayerWorld` that `subsystems::ui` added
 /// (D-4b-5).
-macro_rules! unreached_player_health {
+macro_rules! unreached_player_health_but_change_health {
     ($who:literal) => {
         #[allow(unused_variables)]
         fn health(&mut self, transformation: i32) -> u8 {
@@ -1424,6 +1424,27 @@ macro_rules! unreached_player_health {
                 $who
             ))
         }
+    };
+}
+
+/// `PlayerWorld::change_health`, added by wave 4b's step `rest_cheats` (D-4b-5).
+macro_rules! unreached_player_change_health {
+    ($who:literal) => {
+        #[allow(unused_variables)]
+        fn change_health(&mut self, slot: crate::actors::player::PlayerSlot, delta: i32) {
+            unreachable!(concat!(
+                "PlayerWorld::change_health is not called by ",
+                $who
+            ))
+        }
+    };
+}
+
+/// The health and party methods of `PlayerWorld`, `change_health` included.
+macro_rules! unreached_player_health {
+    ($who:literal) => {
+        unreached_player_health_but_change_health!($who);
+        unreached_player_change_health!($who);
     };
 }
 

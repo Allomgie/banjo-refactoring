@@ -1,0 +1,539 @@
+# Harness specification for bt_game_core::subsystems::cheats (docs/VERIFICATION.md §4).
+#
+# core2/1EAD6C0.c (decomp dd255b2), plan g4/cheats.md: the cheat table, its queries and
+# commands, and the egg and feather capacities the cheats change. All 15 functions of the TU.
+#
+# The only data are two ROM tables, read by symbol and never written: the cheat table
+# D_8011B5B8 (13 rows of four halfwords: unlock flag, disabled flag, active flag, text) and
+# the gating pairs D_8011B620 (7 pairs of halfwords: item, ability; 0x3C: none). The plan's
+# O8: the original's other names for the table (D_8011B5BA, D_8011B5BC, D_8011B5BE, D_8011B5C0,
+# D_8011B608) are columns and rows of the same table, so the words below are read from the one
+# table. The port gets them as its CheatTables. The functions have no state of their own.
+#
+# Every callee outside the TU is a stub that logs (R-7.4, R-reach): the flag store
+# (func_800DA298, func_800DA544, func_800DA3B8), the ability test (func_800C6E38), the inventory
+# (func_800D192C, func_800D1960, func_800D1ACC) and the player (func_800F54E4, func_800F4924).
+# A stub that answers yes or no draws its answer anew for each of its first calls (I23), so the
+# eight combinations of the three cheats of func_800D3FD4 and the two flags of func_800D3E6C
+# occur. func_800D1ACC (the base capacity) draws any 32-bit value per call, so the doubling that
+# wraps in 32 bits occurs.
+#
+# Domains (R-7.3). A cheat is a row of the table: 0 to 12. The callers pass numbers from the
+# cheat menus and the code chamber's loops (1 to 12) and literals; a cheat past the table reads
+# the words after it in the original, which the port refuses (a panic; unit test, not
+# compared). `on` and `enable` are raw words (O1): 0, 1, 2 and -1 are the specials. An item is
+# the 0x40 to 0x47 of the table's callers, and any other for the gating lookup.
+
+module = "bt_game_core::subsystems::cheats"
+tu = "core2/1EAD6C0.c"
+# Pure functions of their arguments, the ROM tables and the stubs' answers (R-6.5): snapshot, confirmed.
+verification = "snapshot"
+callees = "tu"
+cases = 500
+
+[[rom]]
+name = "row0_unlock"
+global = "D_8011B5B8+0"
+type = "u16"
+
+[[rom]]
+name = "row0_disabled"
+global = "D_8011B5B8+2"
+type = "u16"
+
+[[rom]]
+name = "row0_active"
+global = "D_8011B5B8+4"
+type = "u16"
+
+[[rom]]
+name = "row0_text"
+global = "D_8011B5B8+6"
+type = "u16"
+
+[[rom]]
+name = "row1_unlock"
+global = "D_8011B5B8+8"
+type = "u16"
+
+[[rom]]
+name = "row1_disabled"
+global = "D_8011B5B8+10"
+type = "u16"
+
+[[rom]]
+name = "row1_active"
+global = "D_8011B5B8+12"
+type = "u16"
+
+[[rom]]
+name = "row1_text"
+global = "D_8011B5B8+14"
+type = "u16"
+
+[[rom]]
+name = "row2_unlock"
+global = "D_8011B5B8+16"
+type = "u16"
+
+[[rom]]
+name = "row2_disabled"
+global = "D_8011B5B8+18"
+type = "u16"
+
+[[rom]]
+name = "row2_active"
+global = "D_8011B5B8+20"
+type = "u16"
+
+[[rom]]
+name = "row2_text"
+global = "D_8011B5B8+22"
+type = "u16"
+
+[[rom]]
+name = "row3_unlock"
+global = "D_8011B5B8+24"
+type = "u16"
+
+[[rom]]
+name = "row3_disabled"
+global = "D_8011B5B8+26"
+type = "u16"
+
+[[rom]]
+name = "row3_active"
+global = "D_8011B5B8+28"
+type = "u16"
+
+[[rom]]
+name = "row3_text"
+global = "D_8011B5B8+30"
+type = "u16"
+
+[[rom]]
+name = "row4_unlock"
+global = "D_8011B5B8+32"
+type = "u16"
+
+[[rom]]
+name = "row4_disabled"
+global = "D_8011B5B8+34"
+type = "u16"
+
+[[rom]]
+name = "row4_active"
+global = "D_8011B5B8+36"
+type = "u16"
+
+[[rom]]
+name = "row4_text"
+global = "D_8011B5B8+38"
+type = "u16"
+
+[[rom]]
+name = "row5_unlock"
+global = "D_8011B5B8+40"
+type = "u16"
+
+[[rom]]
+name = "row5_disabled"
+global = "D_8011B5B8+42"
+type = "u16"
+
+[[rom]]
+name = "row5_active"
+global = "D_8011B5B8+44"
+type = "u16"
+
+[[rom]]
+name = "row5_text"
+global = "D_8011B5B8+46"
+type = "u16"
+
+[[rom]]
+name = "row6_unlock"
+global = "D_8011B5B8+48"
+type = "u16"
+
+[[rom]]
+name = "row6_disabled"
+global = "D_8011B5B8+50"
+type = "u16"
+
+[[rom]]
+name = "row6_active"
+global = "D_8011B5B8+52"
+type = "u16"
+
+[[rom]]
+name = "row6_text"
+global = "D_8011B5B8+54"
+type = "u16"
+
+[[rom]]
+name = "row7_unlock"
+global = "D_8011B5B8+56"
+type = "u16"
+
+[[rom]]
+name = "row7_disabled"
+global = "D_8011B5B8+58"
+type = "u16"
+
+[[rom]]
+name = "row7_active"
+global = "D_8011B5B8+60"
+type = "u16"
+
+[[rom]]
+name = "row7_text"
+global = "D_8011B5B8+62"
+type = "u16"
+
+[[rom]]
+name = "row8_unlock"
+global = "D_8011B5B8+64"
+type = "u16"
+
+[[rom]]
+name = "row8_disabled"
+global = "D_8011B5B8+66"
+type = "u16"
+
+[[rom]]
+name = "row8_active"
+global = "D_8011B5B8+68"
+type = "u16"
+
+[[rom]]
+name = "row8_text"
+global = "D_8011B5B8+70"
+type = "u16"
+
+[[rom]]
+name = "row9_unlock"
+global = "D_8011B5B8+72"
+type = "u16"
+
+[[rom]]
+name = "row9_disabled"
+global = "D_8011B5B8+74"
+type = "u16"
+
+[[rom]]
+name = "row9_active"
+global = "D_8011B5B8+76"
+type = "u16"
+
+[[rom]]
+name = "row9_text"
+global = "D_8011B5B8+78"
+type = "u16"
+
+[[rom]]
+name = "row10_unlock"
+global = "D_8011B5B8+80"
+type = "u16"
+
+[[rom]]
+name = "row10_disabled"
+global = "D_8011B5B8+82"
+type = "u16"
+
+[[rom]]
+name = "row10_active"
+global = "D_8011B5B8+84"
+type = "u16"
+
+[[rom]]
+name = "row10_text"
+global = "D_8011B5B8+86"
+type = "u16"
+
+[[rom]]
+name = "row11_unlock"
+global = "D_8011B5B8+88"
+type = "u16"
+
+[[rom]]
+name = "row11_disabled"
+global = "D_8011B5B8+90"
+type = "u16"
+
+[[rom]]
+name = "row11_active"
+global = "D_8011B5B8+92"
+type = "u16"
+
+[[rom]]
+name = "row11_text"
+global = "D_8011B5B8+94"
+type = "u16"
+
+[[rom]]
+name = "row12_unlock"
+global = "D_8011B5B8+96"
+type = "u16"
+
+[[rom]]
+name = "row12_disabled"
+global = "D_8011B5B8+98"
+type = "u16"
+
+[[rom]]
+name = "row12_active"
+global = "D_8011B5B8+100"
+type = "u16"
+
+[[rom]]
+name = "row12_text"
+global = "D_8011B5B8+102"
+type = "u16"
+
+[[rom]]
+name = "gate0_item"
+global = "D_8011B620+0"
+type = "i16"
+
+[[rom]]
+name = "gate0_ability"
+global = "D_8011B620+2"
+type = "i16"
+
+[[rom]]
+name = "gate1_item"
+global = "D_8011B620+4"
+type = "i16"
+
+[[rom]]
+name = "gate1_ability"
+global = "D_8011B620+6"
+type = "i16"
+
+[[rom]]
+name = "gate2_item"
+global = "D_8011B620+8"
+type = "i16"
+
+[[rom]]
+name = "gate2_ability"
+global = "D_8011B620+10"
+type = "i16"
+
+[[rom]]
+name = "gate3_item"
+global = "D_8011B620+12"
+type = "i16"
+
+[[rom]]
+name = "gate3_ability"
+global = "D_8011B620+14"
+type = "i16"
+
+[[rom]]
+name = "gate4_item"
+global = "D_8011B620+16"
+type = "i16"
+
+[[rom]]
+name = "gate4_ability"
+global = "D_8011B620+18"
+type = "i16"
+
+[[rom]]
+name = "gate5_item"
+global = "D_8011B620+20"
+type = "i16"
+
+[[rom]]
+name = "gate5_ability"
+global = "D_8011B620+22"
+type = "i16"
+
+[[rom]]
+name = "gate6_item"
+global = "D_8011B620+24"
+type = "i16"
+
+[[rom]]
+name = "gate6_ability"
+global = "D_8011B620+26"
+type = "i16"
+
+[[function]]
+original = "func_800D3DD0"
+rust = "cheat_unlocked"
+returns = "i32"
+inputs = [
+  { name = "cheat", type = "i32", range = [0.0, 12.0], special = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] },
+]
+stubs = [
+  { callee = "func_800DA298", args = ["u16"], returns = "i32", value = "random_bool" },
+]
+notes = "Rows without an unlock flag answer 0 without asking the flag store."
+
+[[function]]
+original = "func_800D3E14"
+rust = "cheat_disabled"
+returns = "i32"
+inputs = [
+  { name = "cheat", type = "i32", range = [0.0, 12.0], special = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] },
+]
+stubs = [
+  { callee = "func_800DA298", args = ["u16"], returns = "i32", value = "random_bool" },
+]
+notes = "K&R without a return: the flag store's answer is left in $v0 (the oracle compares it)."
+
+[[function]]
+original = "func_800D3E40"
+rust = "cheat_active"
+returns = "i32"
+inputs = [
+  { name = "cheat", type = "i32", range = [0.0, 12.0], special = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] },
+]
+stubs = [
+  { callee = "func_800DA298", args = ["u16"], returns = "i32", value = "random_bool" },
+]
+notes = "No return either."
+
+[[function]]
+original = "func_800D3E6C"
+rust = "cheat_enterable"
+returns = "i32"
+inputs = [
+  { name = "cheat", type = "i32", range = [0.0, 12.0], special = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] },
+]
+stubs = [
+  { callee = "func_800DA298", args = ["u16"], returns = "i32", value = "random_bool", per_call = 4 },
+]
+notes = "Calls func_800D3E14 with its own argument (the cheat passes through in $a0), then the unlock flag if the row has one."
+
+[[function]]
+original = "func_800D3EC8"
+rust = "cheat_not_disabled"
+returns = "i32"
+inputs = [
+  { name = "cheat", type = "i32", range = [0.0, 12.0], special = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] },
+]
+stubs = [
+  { callee = "func_800DA298", args = ["u16"], returns = "i32", value = "random_bool", per_call = 2 },
+]
+notes = "Declared without a parameter: the cheat passes through in $a0 to func_800D3E14."
+
+[[function]]
+original = "func_800D3EF4"
+rust = "unlock_cheat"
+inputs = [
+  { name = "cheat", type = "i32", range = [0.0, 12.0], special = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] },
+]
+stubs = [
+  { callee = "func_800DA544", args = ["u16"] },
+]
+
+[[function]]
+original = "func_800D3F2C"
+rust = "disable_cheat"
+inputs = [
+  { name = "cheat", type = "i32", range = [0.0, 12.0], special = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] },
+]
+stubs = [
+  { callee = "func_800DA544", args = ["u16"] },
+]
+
+[[function]]
+original = "func_800D3F58"
+rust = "set_cheat_active"
+inputs = [
+  { name = "index", type = "i32", range = [0.0, 12.0], special = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] },
+  { name = "on", type = "i32", range = "any", special = [0, 1, 2, -1] },
+]
+stubs = [
+  { callee = "func_800DA3B8", args = ["i32", "i32"] },
+  { callee = "func_800F54E4", returns = "i32", value = "random" },
+  { callee = "func_800F4924", args = ["i32", "i32"] },
+]
+notes = "The second argument of func_800DA3B8 is `on`, passed through in $a1 (checked in the assembly). The row's active flag is the previous row's +4 in the original; the health call is made for index 9 with `on` non-zero."
+
+[[function]]
+original = "func_800D3FC0"
+rust = "cheat_text"
+returns = "u16"
+inputs = [
+  { name = "cheat", type = "i32", range = [0.0, 12.0], special = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] },
+]
+
+[[function]]
+original = "func_800D3FD4"
+rust = "apply_cheat_capacities"
+inputs = [
+  { name = "enable", type = "i32", range = "any", special = [0, 1, 2, -1] },
+]
+stubs = [
+  { callee = "func_800DA298", args = ["u16"], returns = "i32", value = "random_bool", per_call = 3 },
+  { callee = "func_800C6E38", args = ["i32"], returns = "i32", value = "random_bool", per_call = 16 },
+  { callee = "func_800D192C", args = ["i32", "i32"] },
+  { callee = "func_800D1960", args = ["i32", "i32", "i32"] },
+  { callee = "func_800D1ACC", args = ["i32"], returns = "i32", value = "random", per_call = 16 },
+]
+notes = "The three cheat tests are the first three calls of func_800DA298, so each of the eight combinations occurs."
+
+[[function]]
+original = "func_800D41D8"
+rust = "gating_ability"
+returns = "i16"
+inputs = [
+  { name = "item", type = "i32", range = "any", special = [0x3C, 0x40, 0x41, 0x42, 0x43, 0x44, 0x45, 0x46, 0x47, 0, -1, 1] },
+]
+notes = "0x3C: no ability. Called without an argument by two callers (the item passes through in $a0)."
+
+[[function]]
+original = "func_800D4298"
+rust = "set_gated_infinite"
+inputs = [
+  { name = "item", type = "i32", range = "any", special = [0x3C, 0x40, 0x41, 0x42, 0x43, 0x44, 0x45, 0x46, 0x47, 0, -1, 1] },
+  { name = "value", type = "i32", range = "any", special = [0, 1, 2, -1] },
+]
+stubs = [
+  { callee = "func_800C6E38", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800D192C", args = ["i32", "i32"] },
+]
+
+[[function]]
+original = "func_800D42E8"
+rust = "set_gated_unlimited"
+inputs = [
+  { name = "item", type = "i32", range = "any", special = [0x3C, 0x40, 0x41, 0x42, 0x43, 0x44, 0x45, 0x46, 0x47, 0, -1, 1] },
+  { name = "value", type = "i32", range = "any", special = [0, 1, 2, -1] },
+]
+stubs = [
+  { callee = "func_800C6E38", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800D1960", args = ["i32", "i32", "i32"] },
+]
+
+[[function]]
+original = "func_800D433C"
+rust = "set_gated_base_capacity"
+inputs = [
+  { name = "item", type = "i32", range = "any", special = [0x3C, 0x40, 0x41, 0x42, 0x43, 0x44, 0x45, 0x46, 0x47, 0, -1, 1] },
+  { name = "value", type = "i32", range = "any", special = [0, 1, 2, -1] },
+]
+stubs = [
+  { callee = "func_800C6E38", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800D1ACC", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_800D1960", args = ["i32", "i32", "i32"] },
+]
+
+[[function]]
+original = "func_800D4398"
+rust = "set_gated_double_capacity"
+inputs = [
+  { name = "item", type = "i32", range = "any", special = [0x3C, 0x40, 0x41, 0x42, 0x43, 0x44, 0x45, 0x46, 0x47, 0, -1, 1] },
+  { name = "value", type = "i32", range = "any", special = [0, 1, 2, -1] },
+]
+stubs = [
+  { callee = "func_800C6E38", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800D1ACC", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_800D1960", args = ["i32", "i32", "i32"] },
+]
+notes = "The base capacity is doubled with a shift in 32 bits."

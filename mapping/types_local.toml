@@ -4,7 +4,7 @@
 
 decomp_commit = "3b88d228422c90f43051d76cdeb2c30d6eb7e2f3"
 definitions = 3515
-counts = { alias = 657, anonymous = 187, canonical = 354, cast_view = 19, kind_state = 7, layout = 3, local_data = 40, private = 2046, shared = 202 }
+counts = { alias = 657, anonymous = 187, canonical = 355, cast_view = 19, kind_state = 7, layout = 3, local_data = 40, private = 2047, shared = 200 }
 
 local = [
   { file = "include/bs.h", line = 6, name = "BsScriptType", kind = "enum", size = 0x4, class = "canonical", of = "StateScriptKind", module = "unknown", basis = "types.toml" },
@@ -854,7 +854,7 @@ local = [
   { file = "src/core2/1EAC810.c", line = 54, kind = "struct", size = 0x10, class = "anonymous", module = "bt_render::sprite", split_tu = true, basis = "no name; part of another definition or a variable" },
   { file = "src/core2/1EAD060.c", line = 8, name = "S8012B3F0", kind = "struct", size = 0xC, class = "private", module = "bt_game::session", basis = "no evidence that it views a shared type" },
   { file = "src/core2/1EAD060.c", line = 20, name = "G_D389C", kind = "struct", size = 0xC, class = "private", module = "bt_game::session", basis = "no evidence that it views a shared type" },
-  { file = "src/core2/1EAD6C0.c", line = 9, name = "S8_D3F58", kind = "struct", size = 0x8, class = "shared", group = "1EAD6C0.c:S8_D3F58", module = "bt_game::subsystems::cheats", basis = "same layout in 2 TUs" },
+  { file = "src/core2/1EAD6C0.c", line = 9, name = "S8_D3F58", kind = "struct", size = 0x8, class = "canonical", of = "CheatRow", module = "bt_game::subsystems::cheats", basis = "types.toml" },
   { file = "src/core2/1EAD6C0.c", line = 21, name = "P8011B620", kind = "struct", size = 0x4, class = "private", module = "bt_game::subsystems::cheats", basis = "no evidence that it views a shared type" },
   { file = "src/core2/1EADCF0.c", line = 5, name = "CollisionStateD4584", kind = "struct", size = 0x58, class = "canonical", of = "MoverState", module = "bt_game::subsystems::collision", basis = "types.toml" },
   { file = "src/core2/1EADCF0.c", line = 24, name = "CollisionRecordD4584", kind = "struct", size = 0x90, class = "canonical", of = "MoverPass", module = "bt_game::subsystems::collision", basis = "types.toml" },
@@ -2594,7 +2594,7 @@ local = [
   { file = "src/overlays/ch/seaweedbaddy.c", line = 45, name = "WeedB", kind = "struct", size = 0x7C, class = "shared", group = "hit.c:CoasterHitActor", module = "bt_game::actors::enemies::seaweed_baddy", basis = "same layout in 4 TUs" },
   { file = "src/overlays/ch/seaweedbaddy.c", line = 51, name = "WeedState", kind = "struct", size = 0x74, class = "alias", of = "Actor", module = "bt_game::actors::enemies::seaweed_baddy", basis = "shares a bitfield exactly with Actor" },
   { file = "src/overlays/ch/seaweedbaddy.c", line = 68, name = "SeaweedRouteState", kind = "struct", size = 0x18, class = "private", module = "bt_game::actors::enemies::seaweed_baddy", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/ch/secreteggs.c", line = 5, name = "unkEggData", kind = "struct", size = 0x8, class = "shared", group = "1EAD6C0.c:S8_D3F58", module = "bt_game::collectibles::stop_n_swop::eggs", basis = "same layout in 2 TUs" },
+  { file = "src/overlays/ch/secreteggs.c", line = 5, name = "unkEggData", kind = "struct", size = 0x8, class = "private", module = "bt_game::collectibles::stop_n_swop::eggs", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/ch/signpost.c", line = 6, name = "SignState", kind = "struct", size = 0x78, class = "alias", of = "Actor", module = "bt_game::interactables::signpost", basis = "types.toml" },
   { file = "src/overlays/ch/signpost.c", line = 17, name = "SignpostMessage1482", kind = "union", size = 0x4, class = "private", module = "bt_game::interactables::signpost", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/ch/silo.c", line = 8, name = "SiloS", kind = "struct", size = 0x78, class = "alias", of = "Actor", module = "bt_game::interactables::warp_silo", basis = "types.toml" },
