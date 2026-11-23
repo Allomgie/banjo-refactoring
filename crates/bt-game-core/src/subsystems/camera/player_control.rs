@@ -4,7 +4,7 @@
 //!
 //! The records `g3/player_control.md` T1 to T5. [`PlayerCameraControl`] is a
 //! block of 4c's `Player` that 4b owns (R-component, INTERFACE 3.3); the
-//! tables are ROM content held by [`Cameras`](super::Cameras).
+//! tables are ROM content held by [`Cameras`].
 //!
 //! Ported here (wave 4b, step K0-camera-b): the one function that only sets a
 //! byte of the control block, [`PlayerCameraControl::block_input`]
@@ -17,16 +17,84 @@
 //! [`set_zoom_from_distance`] (`func_800A4EFC`). The latter reads the tracker's
 //! `found_last_frame` field, which is what `func_80090E30` (not yet ported) returns.
 //!
+//! Step `rest_camera_player_control_a` (the plan's first rest part) ported the
+//! player's camera frame: [`update_player_camera`] (`func_800A4B08`) with the
+//! four mode updates ([`update_forced_mode`], [`update_state_mode`],
+//! [`update_follow_mode`], [`update_spline_mode`]), the camera volume
+//! ([`apply_camera_volume`], `func_800A4338`, with the helpers of its volume
+//! kinds), the zoom and C-button inputs ([`zoom_input`], [`c_button_input`],
+//! [`transformation_mode`]), the control block's setters ([`set_control_mode`],
+//! [`set_preset`], [`set_slope_suppressed`], [`set_dynamic_mode`],
+//! [`PlayerCameraControl::zoom`]), the resets ([`reset_player_camera`],
+//! [`reset_player_camera_keep_view`], [`restart_player_camera`],
+//! [`player_camera_hook`]) and [`player_view`]. The size function
+//! `func_800A3B70` is dropped (the block is a typed field, D-20). The region
+//! tracker's functions are in [`region_tracker`](super::region_tracker).
+//!
+//! Functions of the plan's second part that those need, ported here so that the
+//! first part is complete (the module calls its own functions directly, and
+//! the part cannot be written without them): [`camera_is_dynamic`]
+//! (`func_800A4D40`), [`zoom_preset_values`] with [`find_zoom_preset`] and
+//! [`select_zoom_presets`] (`func_800A59B8`, `func_800A5930`, `func_800A5A4C`) and
+//! the map settings' getters and [`current_map_settings`]
+//! ([`map_settings`](super::map_settings)). The second part's porter gives them
+//! their own entries and adds nothing else to them.
+//!
 //! Equivalence decisions:
 //! - The original reaches the block through the player's pointer at
 //!   Player+0x38 (`func_800A509C(player)`); the port's method is on the block,
 //!   which 4c copies out and back (INTERFACE 3.3, 4c row 1204).
+//! - **The player's queries** (`func_800F65D0`, `player_isStable`,
+//!   `func_800F3ED0`, `func_800F40EC`, `bs_getCurrentState`, `func_8009CA70`,
+//!   `func_8009CC68`, the step timer 7, the input's intents, `func_8009DB04`) are
+//!   `PlayerWorld` methods that this step declared (D-4b-5); each is called where
+//!   the original calls its function, in the original's order and number.
+//! - **Words from map data and nodes.** The camera volume's preset, pitch range
+//!   and flags are `int`s of the node database (O5): the port compares them as
+//!   `i32` with the stored byte or halfword and stores the low bytes, as the
+//!   original does ([`set_preset`] widens its arguments to the same private
+//!   function). The parameter volume's zoom is the one narrowed domain: a zoom
+//!   outside 0 to 255 panics with "camera volume: the zoom is outside 0 to 255"
+//!   (DEVIATIONS row PC4).
+//! - **The kind of the node -1** (the original reads a byte beside the node
+//!   table when no volume holds the player) is not read; nothing uses it.
+//! - **A local the leaf did not write.** `_cadbfunc_entrypoint_*` leave their
+//!   out-parameter alone when the node's kind has no such field; the original's
+//!   locals are then garbage (never written) or the last value written
+//!   (`value`, `unk_4`). The port keeps the last value written and panics with
+//!   "camera volume: the node has no ..." when there is none (rows PC6, glitch
+//!   candidate).
+//! - **No dynamic camera.** The original passes `func_800A4CA8`'s result to
+//!   functions that read through it without a test; the port panics with
+//!   "\<function\>: the player has no dynamic camera" (DEVIATIONS row PC1, glitch
+//!   candidate). A missing node database or view and an unselected table entry
+//!   panic likewise ("camera node database missing", "static camera volume: the
+//!   player has no view", "zoom preset list not selected",
+//!   "camera map settings not selected"; rows PC3, PC5, PC2).
+//! - **The blocks across `report_distance`.** [`apply_camera_volume`] calls
+//!   `dynamic::report_distance`, which takes the player's blocks from the world
+//!   (`PlayerWorld::player_camera_blocks`, D-4b-8) while this function holds its
+//!   own copies of them: the original has one block. The oracle cannot show it
+//!   (its stub for the record hands out another object); 4c's world must lend
+//!   the blocks of the update that runs (report, open question).
 
 use crate::actors::framework::world::PlayerWorld;
 use crate::actors::player::PlayerSlot;
-use crate::subsystems::camera::dynamic::{dynamic_of_mut, set_distances};
-use crate::subsystems::camera::region_tracker::RegionTracker;
-use crate::subsystems::camera::{CameraRef, CameraState};
+use crate::subsystems::camera::controller::ControllerMode;
+use crate::subsystems::camera::dynamic::{
+    DynamicMode, c_button_turn_if_allowed, dynamic_of_mut, report_distance, reset_from_camera,
+    set_distances, switch_mode,
+};
+use crate::subsystems::camera::map_settings::current_map_settings;
+use crate::subsystems::camera::region_tracker::{
+    RegionTracker, reset_region_tracker, update_region_tracker,
+};
+use crate::subsystems::camera::{
+    CameraRef, CameraState, CameraWorld, Cameras, NodeFlags, ViewWorld,
+};
+use crate::subsystems::collision::CollisionWorld;
+use crate::world::manager::ManagerWorld;
+use crate::world::spatial::SpatialWorld;
 use bt_core::math::scalar::abs_f32;
 use bt_render::gfx::split_screen::ViewHandle;
 
@@ -311,6 +379,984 @@ pub fn set_zoom_from_distance<W: CameraState + PlayerWorld>(
     );
 }
 
+// =================================================================== the player's mode of camera
+
+/// The player's step timer that paces the zoom input (`_batimer_get`,
+/// `_batimer_set` and `_batimer_decrement` of the timer 7).
+const ZOOM_TIMER: u8 = 7;
+
+/// How long the zoom input is paused after a reset (seconds, 0x3F000000).
+const RESET_PAUSE: f32 = 0.5;
+
+/// How long the zoom input is paused after it changed the zoom (seconds,
+/// 0x3ECCCCCD).
+const ZOOM_PAUSE: f32 = 0.4;
+
+/// The dynamic camera's modes the control modes ask for.
+const MODE_FOLLOW_CAMERA: DynamicMode = DynamicMode::PIVOT;
+const MODE_TORPEDO_CAMERA: DynamicMode = DynamicMode::KAZOOIE_TORPEDO;
+const MODE_SUB_CAMERA: DynamicMode = DynamicMode::SUB;
+const MODE_SWIM_CAMERA: DynamicMode = DynamicMode::SWIM;
+
+/// The sound of a zoom step towards the far zoom and towards the near zoom
+/// (`func_8009DB04`'s sound words), the pitch of the first of them (1.2, 0x3F99999A)
+/// and the volume every zoom step is played at.
+const ZOOM_OUT_SOUND: i32 = 0x488;
+const ZOOM_IN_SOUND: i32 = 0x487;
+const ZOOM_OUT_PITCH: f32 = 1.2;
+const ZOOM_SOUND_PITCH: f32 = 1.0;
+const ZOOM_SOUND_VOLUME: i32 = 0x2EE0;
+
+/// The camera of the player's slot, which the caller needs: the original reads
+/// through the camera's pointer without a test, so a player without a dynamic
+/// camera makes it read through NULL.
+///
+/// # Panics
+///
+/// "`user`: the player has no dynamic camera" (row PC1, glitch candidate).
+fn dynamic_camera_or_panic<W: CameraState>(
+    world: &mut W,
+    player: PlayerSlot,
+    user: &str,
+) -> CameraRef {
+    dynamic_camera_of(world, player)
+        .unwrap_or_else(|| panic!("{user}: the player has no dynamic camera"))
+}
+
+/// F5 \[fixed\]. The dynamic camera's mode of the player's camera, if it has a
+/// dynamic camera ([`switch_mode`]).
+///
+/// # Panics
+///
+/// As [`switch_mode`].
+#[doc(alias = "func_800A3B78")]
+pub fn set_dynamic_mode<W: CameraState + CameraWorld>(
+    world: &mut W,
+    player: PlayerSlot,
+    mode: DynamicMode,
+) {
+    if let Some(camera) = dynamic_camera_of(world, player) {
+        switch_mode(world, camera, mode);
+    }
+}
+
+impl PlayerCameraControl {
+    /// F25 \[fixed\]. The zoom (1 near, 2 middle, 3 far, 4 the torpedo's).
+    #[doc(alias = "func_800A3DAC")]
+    pub fn zoom(&self) -> u8 {
+        self.zoom
+    }
+}
+
+/// F8 \[fixed\]. A new preset, pitch range or far-zoom flag (nothing when all
+/// three are the same): the preset's values ([`zoom_preset_values`]), then the
+/// zoom is applied; the far zoom falls back to the middle one ([`set_zoom`]) when
+/// it has no values or is not offered.
+///
+/// # Panics
+///
+/// As [`zoom_preset_values`] and [`set_zoom`].
+#[doc(alias = "func_800A3DB8")]
+pub fn set_preset<W: CameraState + ManagerWorld + PlayerWorld>(
+    world: &mut W,
+    player: PlayerSlot,
+    control: &mut PlayerCameraControl,
+    preset: u8,
+    pitch_range: i16,
+    no_far_zoom: u8,
+    reset: bool,
+) {
+    set_preset_words(
+        world,
+        player,
+        control,
+        i32::from(preset),
+        i32::from(pitch_range),
+        i32::from(no_far_zoom),
+        reset,
+    );
+}
+
+/// [`set_preset`] with the words the original's callers pass: the camera volume's
+/// preset and pitch range come from map data and the node database (O5), and
+/// the original compares them as `int` with the stored byte and halfword and
+/// stores their low bytes, which this does.
+fn set_preset_words<W: CameraState + ManagerWorld + PlayerWorld>(
+    world: &mut W,
+    player: PlayerSlot,
+    control: &mut PlayerCameraControl,
+    preset: i32,
+    pitch_range: i32,
+    no_far_zoom: i32,
+    reset: bool,
+) {
+    if preset == i32::from(control.preset)
+        && pitch_range == i32::from(control.pitch_range)
+        && no_far_zoom == i32::from(control.no_far_zoom)
+    {
+        return;
+    }
+    control.preset = preset as u8;
+    control.presets = zoom_preset_values(world, i32::from(control.preset));
+    control.pitch_range = pitch_range as i16;
+    control.no_far_zoom = no_far_zoom as u8;
+    if control.zoom() == 3 && (control.presets[2][0] == 0 || control.no_far_zoom != 0) {
+        set_zoom(world, player, control, 2, reset);
+        return;
+    }
+    apply_zoom(world, player, control, reset);
+}
+
+/// F9 \[fixed\]. A new slope suppression, handed to the pitch of the player's
+/// dynamic camera.
+///
+/// # Panics
+///
+/// "set_slope_suppressed: the player has no dynamic camera" for a changed value
+/// and no dynamic camera (row PC1, glitch candidate).
+#[doc(alias = "func_800A3EC8")]
+pub fn set_slope_suppressed<W: CameraState + PlayerWorld>(
+    world: &mut W,
+    player: PlayerSlot,
+    control: &mut PlayerCameraControl,
+    value: u8,
+) {
+    if value != control.slope_suppressed {
+        control.slope_suppressed = value;
+        let camera = dynamic_camera_or_panic(world, player, "set_slope_suppressed");
+        dynamic_of_mut(world, camera).set_slope_suppressed(i32::from(control.slope_suppressed));
+    }
+}
+
+/// F10 \[fixed\]. A new mode (nothing when it is the current one): leaving 5
+/// makes the tracker follow whatever it finds; leaving the torpedo (7) restores
+/// the zoom saved before it; entering 2, 7, 8 or 6 sets the follow, the
+/// torpedo's, the sub's or the swim's dynamic mode (the torpedo also saves the
+/// zoom and takes the zoom 4). \[D: no return value.\]
+///
+/// # Panics
+///
+/// As [`set_zoom`] and [`switch_mode`].
+#[doc(alias = "func_800A3F14")]
+pub fn set_control_mode<W: CameraState + CameraWorld + PlayerWorld>(
+    world: &mut W,
+    player: PlayerSlot,
+    tracker: &mut RegionTracker,
+    control: &mut PlayerCameraControl,
+    mode: ControlMode,
+) {
+    let old = control.mode;
+    if mode == old {
+        return;
+    }
+    match old {
+        ControlMode::SPLINE => tracker.set_always_follow(1),
+        ControlMode::TORPEDO => {
+            let before = control.zoom_before_torpedo;
+            set_zoom(world, player, control, before, true);
+            control.zoom_before_torpedo = 0;
+        }
+        _ => {}
+    }
+    match mode {
+        ControlMode::FOLLOW => set_dynamic_mode(world, player, MODE_FOLLOW_CAMERA),
+        ControlMode::TORPEDO => {
+            set_dynamic_mode(world, player, MODE_TORPEDO_CAMERA);
+            control.zoom_before_torpedo = control.zoom();
+            set_zoom(world, player, control, 4, true);
+        }
+        ControlMode::SUB => set_dynamic_mode(world, player, MODE_SUB_CAMERA),
+        ControlMode::SWIM => set_dynamic_mode(world, player, MODE_SWIM_CAMERA),
+        _ => {}
+    }
+    control.mode = mode;
+}
+
+/// F11 \[fixed\]. `func_800A4030`: the reset that keeps the first-person mode (any
+/// other mode becomes the follow mode).
+///
+/// # Panics
+///
+/// As [`reset_player_camera`].
+#[doc(alias = "func_800A4030")]
+pub fn reset_player_camera_keep_view<W: CameraState + CameraWorld + ManagerWorld + PlayerWorld>(
+    world: &mut W,
+    player: PlayerSlot,
+    tracker: &mut RegionTracker,
+    control: &mut PlayerCameraControl,
+) {
+    let mode = if control.mode == ControlMode::FIRST_PERSON {
+        ControlMode::FIRST_PERSON
+    } else {
+        ControlMode::FOLLOW
+    };
+    reset_player_camera(world, player, tracker, control, mode);
+}
+
+/// F11 \[fixed\]. `CameraWorld::reset_player_camera` (4c's lifecycle): the level's
+/// zoom presets are selected, the tracker is reset, the control block is
+/// cleared (no forced mode, mode 0, nothing saved or requested, no turn back,
+/// both scales 1), the mode is set, then zoom 2, no preset (preset 0 is loaded),
+/// no slope value, and the zoom input is paused for half a second.
+///
+/// # Panics
+///
+/// As [`set_control_mode`], [`set_preset`] and [`set_slope_suppressed`].
+#[doc(alias = "func_800A4074")]
+pub fn reset_player_camera<W: CameraState + CameraWorld + ManagerWorld + PlayerWorld>(
+    world: &mut W,
+    player: PlayerSlot,
+    tracker: &mut RegionTracker,
+    control: &mut PlayerCameraControl,
+    mode: ControlMode,
+) {
+    select_zoom_presets(world);
+    reset_region_tracker(world, player, tracker);
+    control.forced_mode = 0;
+    control.mode = ControlMode::OFF;
+    control.saved_zoom = 0;
+    control.requested_zoom = 0;
+    control.auto_turn_back = 0;
+    control.scale_height = 1.0;
+    control.scale_flat = control.scale_height;
+    set_control_mode(world, player, tracker, control, mode);
+    control.zoom = 2;
+    control.preset = 0xFF;
+    set_preset(world, player, control, 0, 0, 0, true);
+    control.slope_suppressed = 0xFF;
+    set_slope_suppressed(world, player, control, 0);
+    world.set_step_timer(player, ZOOM_TIMER, RESET_PAUSE);
+    control.static_volume = -1;
+}
+
+/// F12 \[fixed\]. Empty \[D: the argument is not read\].
+#[doc(alias = "func_800A4160")]
+pub fn player_camera_hook(player: PlayerSlot) {
+    let _ = player;
+}
+
+/// F11 \[fixed\]. `func_800A4168`: the look view is forgotten (without being
+/// freed), then the follow-mode reset.
+///
+/// # Panics
+///
+/// As [`reset_player_camera`].
+#[doc(alias = "func_800A4168")]
+pub fn restart_player_camera<W: CameraState + CameraWorld + ManagerWorld + PlayerWorld>(
+    world: &mut W,
+    player: PlayerSlot,
+    tracker: &mut RegionTracker,
+    control: &mut PlayerCameraControl,
+) {
+    control.look_view = None;
+    reset_player_camera(world, player, tracker, control, ControlMode::FOLLOW);
+}
+
+/// F13 \[fixed\]. The zoom input: when the camera is dynamic, the player is
+/// controlled and under no control lock, does not have the movement class 4, the
+/// zoom timer has run out and the input asks to leave first person, then
+/// unless a zoom is requested or the input is blocked: the next zoom by the
+/// current one (a sound each; the far zoom only with preset values for it and
+/// when it is offered), and the timer is set to 0.4.
+///
+/// # Panics
+///
+/// As [`camera_is_dynamic`] and [`set_zoom`].
+#[doc(alias = "func_800A4190")]
+pub fn zoom_input<W: CameraState + PlayerWorld>(
+    world: &mut W,
+    player: PlayerSlot,
+    control: &mut PlayerCameraControl,
+) {
+    if !(camera_is_dynamic(world, player)
+        && world.is_controlled(player)
+        && world.control_lock_of(player) == 0
+        && world.movement_class(player) != 4
+        && world.step_timer(player, ZOOM_TIMER) == 0.0
+        && world.wants_to_exit_first_person(player))
+    {
+        return;
+    }
+    if control.requested_zoom != 0 || control.input_blocked != 0 {
+        return;
+    }
+    match control.zoom {
+        1 => {
+            world.play_sound(player, ZOOM_OUT_SOUND, ZOOM_SOUND_PITCH, ZOOM_SOUND_VOLUME);
+            set_zoom(world, player, control, 2, true);
+        }
+        2 => {
+            if control.presets[2][0] != 0 && control.no_far_zoom == 0 {
+                world.play_sound(player, ZOOM_OUT_SOUND, ZOOM_OUT_PITCH, ZOOM_SOUND_VOLUME);
+                set_zoom(world, player, control, 3, true);
+            } else {
+                world.play_sound(player, ZOOM_IN_SOUND, ZOOM_SOUND_PITCH, ZOOM_SOUND_VOLUME);
+                set_zoom(world, player, control, 1, true);
+            }
+        }
+        3 => {
+            world.play_sound(player, ZOOM_IN_SOUND, ZOOM_SOUND_PITCH, ZOOM_SOUND_VOLUME);
+            set_zoom(world, player, control, 1, true);
+        }
+        _ => {}
+    }
+    world.set_step_timer(player, ZOOM_TIMER, ZOOM_PAUSE);
+}
+
+/// The kinds of node a camera volume has (the node database's kind byte): the
+/// fixed position (1), the static view (2), the dolly (3), the parameters (4)
+/// and the spiral (7).
+const VOLUME_FIXED_POSITION: u8 = 1;
+const VOLUME_STATIC: u8 = 2;
+const VOLUME_DOLLY: u8 = 3;
+const VOLUME_PARAMETERS: u8 = 4;
+const VOLUME_SPIRAL: u8 = 7;
+
+/// The node flags a parameter volume's node tests: the zoom is saved (0x10), the
+/// pitch's slope is suppressed (0x40), the turn goes back (0x20), the collision's
+/// avoidance is off (0x80), and (for the dolly and the fixed position) the
+/// start is left to the node (4).
+const NODE_SAVES_ZOOM: NodeFlags = NodeFlags(0x10);
+const NODE_SUPPRESSES_SLOPE: NodeFlags = NodeFlags(0x40);
+const NODE_TURNS_BACK: NodeFlags = NodeFlags(0x20);
+const NODE_DISABLES_AVOIDANCE: NodeFlags = NodeFlags(0x80);
+const NODE_LEAVES_START: NodeFlags = NodeFlags(4);
+
+/// The player state traits that make a dolly or fixed-position volume wait for
+/// the node's flag (`func_8009CA70`'s mask).
+const STATE_WAITS_FOR_NODE: u32 = 0x4000;
+
+/// A value of the node database's current node that the original reads through
+/// an out-pointer into a local of its own: the leaf writes it or leaves the
+/// local as it was (`None`), and a local never written is garbage.
+fn node_word<T: Copy>(local: &mut Option<T>, answer: Option<T>, what: &str) -> T {
+    if answer.is_some() {
+        *local = answer;
+    }
+    local.unwrap_or_else(|| panic!("camera volume: the node has no {what}"))
+}
+
+/// The kind of a camera volume's node.
+///
+/// # Panics
+///
+/// "camera node database missing" without the database (row PC3), and as
+/// [`NodeDatabase::kind_of`].
+fn volume_kind<W: CameraState>(world: &W, volume: i32) -> u8 {
+    world
+        .cameras()
+        .nodes
+        .as_ref()
+        .expect("camera node database missing")
+        .kind_of(volume)
+}
+
+/// F14 \[fixed\]. The camera volume the player is in (the tracker's set, -1 for
+/// none): returns whether a volume's camera mode was started.
+///
+/// - No volume, a node without a kind, or a loaded parameter volume left: the
+///   map's settings (`apply_map_settings`); `false`.
+/// - Kind 4, the parameters: the node's zoom, preset, pitch range, flags, sway
+///   and roll are loaded (`apply_parameter_volume`); `false`.
+/// - Kind 3, the dolly, kind 1, the fixed position and kind 7, the spiral: the
+///   dynamic camera takes the mode, the leaf starts it, the control mode is the
+///   volume's (4); `true` (the spiral also runs the zoom input).
+/// - Kind 2, the static view: the player's view and the dynamic camera are put
+///   where the node says; `false`.
+///
+/// # Panics
+///
+/// As `volume_kind`; "camera volume: the node has no …" where the original
+/// reads a local that the leaf did not write; "static camera volume: the
+/// player has no view" (row PC5); the dynamic camera as `dynamic_camera_or_panic`;
+/// a zoom outside 0 to 255 of a parameter volume (row PC4, narrowed domain).
+#[doc(alias = "func_800A4338")]
+pub fn apply_camera_volume<
+    W: CameraState + CameraWorld + ManagerWorld + PlayerWorld + ViewWorld,
+>(
+    world: &mut W,
+    player: PlayerSlot,
+    tracker: &mut RegionTracker,
+    control: &mut PlayerCameraControl,
+) -> bool {
+    let volume = tracker.region_set();
+    let found_last_frame = tracker.found_last_frame() != 0;
+    // The original reads the kind of the node -1 as well (a byte beside the
+    // table) and ignores it.
+    let kind = if volume == -1 {
+        0
+    } else {
+        volume_kind(world, volume)
+    };
+    if volume == -1 || kind == 0 || (control.loaded_volume != 0 && kind != VOLUME_PARAMETERS) {
+        apply_map_settings(world, player, control, found_last_frame);
+        return false;
+    }
+    let state = world.current_state(player);
+    match kind {
+        VOLUME_PARAMETERS => {
+            apply_parameter_volume(world, player, control, volume);
+            false
+        }
+        VOLUME_DOLLY => start_volume_mode(
+            world,
+            player,
+            tracker,
+            control,
+            (volume, state),
+            DynamicMode::DOLLY,
+            W::start_dolly,
+        ),
+        VOLUME_FIXED_POSITION => start_volume_mode(
+            world,
+            player,
+            tracker,
+            control,
+            (volume, state),
+            DynamicMode::FIXED_POSITION,
+            W::start_fixed_position,
+        ),
+        VOLUME_STATIC => {
+            apply_static_volume(world, player, control, volume);
+            false
+        }
+        VOLUME_SPIRAL => {
+            set_dynamic_mode(world, player, DynamicMode::SPIRAL);
+            let camera = dynamic_camera_or_panic(world, player, "apply_camera_volume");
+            world.start_spiral(camera, volume);
+            set_control_mode(world, player, tracker, control, ControlMode::VOLUME);
+            zoom_input(world, player, control);
+            true
+        }
+        _ => false,
+    }
+}
+
+/// C12, the map's settings (no volume): the zoom the map asks for (5 means no far
+/// zoom), the preset 0 with the map's pitch range, the slope, the zoom (the
+/// requested one, else the one saved before a parameter volume, else the
+/// camera's own distance), then the turn back, the avoidance, the sway and the
+/// roll of the map; the parameter volume is no longer loaded.
+fn apply_map_settings<W: CameraState + CameraWorld + ManagerWorld + PlayerWorld>(
+    world: &mut W,
+    player: PlayerSlot,
+    control: &mut PlayerCameraControl,
+    found_last_frame: bool,
+) {
+    let settings = current_map_settings(world);
+    let mut no_far_zoom = 0;
+    control.requested_zoom = settings.zoom_of() as u8;
+    if control.requested_zoom == 5 {
+        no_far_zoom = 1;
+        control.requested_zoom = 0;
+    }
+    set_preset_words(
+        world,
+        player,
+        control,
+        0,
+        settings.pitch_range_of(),
+        no_far_zoom,
+        found_last_frame,
+    );
+    set_slope_suppressed(world, player, control, settings.slope() as u8);
+    if control.requested_zoom != 0 {
+        let requested = control.requested_zoom;
+        set_zoom(world, player, control, requested, found_last_frame);
+    } else if control.loaded_volume != 0 {
+        if control.saved_zoom != 0 {
+            let saved = control.saved_zoom;
+            set_zoom(world, player, control, saved, found_last_frame);
+        } else {
+            let camera = dynamic_camera_or_panic(world, player, "apply_camera_volume");
+            report_distance(world, camera);
+        }
+    }
+    control.auto_turn_back = settings.turn_back() as u8;
+    let camera = dynamic_camera_or_panic(world, player, "apply_camera_volume");
+    dynamic_of_mut(world, camera).set_avoidance_disabled(settings.avoidance());
+    let camera = dynamic_camera_or_panic(world, player, "apply_camera_volume");
+    dynamic_of_mut(world, camera).set_sway_amount(i32::from(settings.sway_amount()));
+    let camera = dynamic_camera_or_panic(world, player, "apply_camera_volume");
+    dynamic_of_mut(world, camera).set_roll_factor(settings.roll());
+    control.loaded_volume = 0;
+}
+
+/// C12, a parameter volume (kind 4): loads the node's zoom, preset, pitch range,
+/// slope, turn back, avoidance, sway and roll. The zoom the node leaves open
+/// becomes the zoom saved before an earlier parameter volume, or 1 when the
+/// torpedo's zoom is on; a node that asks for the saving remembers the zoom
+/// of the first volume loaded. The control block's loaded volume becomes the
+/// node's number plus one.
+fn apply_parameter_volume<W: CameraState + CameraWorld + ManagerWorld + PlayerWorld>(
+    world: &mut W,
+    player: PlayerSlot,
+    control: &mut PlayerCameraControl,
+    volume: i32,
+) {
+    let mut no_far_zoom = 0;
+    let mut flag_word = None;
+    let mut range_word = None;
+    world.select_node(volume);
+    let mut zoom_word = None;
+    let mut zoom = node_word(&mut zoom_word, world.node_zoom_level(), "zoom level");
+    let loaded = volume.wrapping_add(1);
+    if zoom == 0
+        && control.loaded_volume != 0
+        && loaded != i32::from(control.loaded_volume)
+        && control.saved_zoom != 0
+    {
+        zoom = i32::from(control.saved_zoom);
+    }
+    if zoom == 5 {
+        no_far_zoom = 1;
+        zoom = 0;
+    }
+    if zoom == 0 && control.zoom == 4 {
+        zoom = 1;
+    }
+    if control.loaded_volume == 0 {
+        let saves = node_word(
+            &mut flag_word,
+            world.node_has_flags(NODE_SAVES_ZOOM).map(i32::from),
+            "flags",
+        );
+        control.saved_zoom = if saves != 0 { control.zoom() } else { 0 };
+    }
+    if zoom != 0 {
+        let zoom = u8::try_from(zoom).expect("camera volume: the zoom is outside 0 to 255");
+        set_zoom(world, player, control, zoom, false);
+    }
+    control.requested_zoom = zoom as u8;
+    let pitch_range = node_word(&mut range_word, world.node_pitch_range(), "pitch range");
+    let preset = node_word(&mut None, world.node_number(), "number");
+    set_preset_words(
+        world,
+        player,
+        control,
+        preset,
+        pitch_range,
+        no_far_zoom,
+        false,
+    );
+    let suppress = node_word(
+        &mut flag_word,
+        world.node_has_flags(NODE_SUPPRESSES_SLOPE).map(i32::from),
+        "flags",
+    );
+    set_slope_suppressed(world, player, control, suppress as u8);
+    control.auto_turn_back = node_word(
+        &mut flag_word,
+        world.node_has_flags(NODE_TURNS_BACK).map(i32::from),
+        "flags",
+    ) as u8;
+    let avoidance = node_word(
+        &mut flag_word,
+        world.node_has_flags(NODE_DISABLES_AVOIDANCE).map(i32::from),
+        "flags",
+    );
+    let camera = dynamic_camera_or_panic(world, player, "apply_camera_volume");
+    dynamic_of_mut(world, camera).set_avoidance_disabled(avoidance);
+    let sway = node_word(&mut range_word, world.node_sway_amount(), "sway amount");
+    let camera = dynamic_camera_or_panic(world, player, "apply_camera_volume");
+    dynamic_of_mut(world, camera).set_sway_amount(sway);
+    let roll = node_word(&mut None, world.node_roll_factor(), "roll factor");
+    let camera = dynamic_camera_or_panic(world, player, "apply_camera_volume");
+    dynamic_of_mut(world, camera).set_roll_factor(roll);
+    control.loaded_volume = loaded as u8;
+}
+
+/// C12, a dolly or fixed-position volume: unless the player's state waits for
+/// the node (the state has the trait 0x4000) and the node does not leave the
+/// start to it, the dynamic camera takes the mode, the leaf's start is run on
+/// it, and the control mode is the volume's; `true`, else `false`.
+fn start_volume_mode<W: CameraState + CameraWorld + PlayerWorld>(
+    world: &mut W,
+    player: PlayerSlot,
+    tracker: &mut RegionTracker,
+    control: &mut PlayerCameraControl,
+    (volume, state): (i32, i32),
+    mode: DynamicMode,
+    start: fn(&mut W, CameraRef, i32),
+) -> bool {
+    if world.state_has(player, state, STATE_WAITS_FOR_NODE) {
+        world.select_node(volume);
+        if !world.node_has_flags(NODE_LEAVES_START).unwrap_or(false) {
+            return false;
+        }
+    }
+    set_dynamic_mode(world, player, mode);
+    let camera = dynamic_camera_or_panic(world, player, "apply_camera_volume");
+    start(world, camera, volume);
+    set_control_mode(world, player, tracker, control, ControlMode::VOLUME);
+    true
+}
+
+/// C12, a static volume (kind 2): when it is not the one last applied, the
+/// player's view takes the node's position and rotation, the dynamic camera is
+/// re-seated from it ([`reset_from_camera`]) and the volume is remembered.
+fn apply_static_volume<W: CameraState + CameraWorld + PlayerWorld + ViewWorld>(
+    world: &mut W,
+    player: PlayerSlot,
+    control: &mut PlayerCameraControl,
+    volume: i32,
+) {
+    if volume == i32::from(control.static_volume) {
+        return;
+    }
+    world.select_node(volume);
+    let position = world
+        .node_position()
+        .expect("camera volume: the node has no position");
+    let rotation = world
+        .node_rotation()
+        .expect("camera volume: the node has no rotation");
+    let view = player_view(world, player).expect("static camera volume: the player has no view");
+    world.set_view_pose(view, &position, &rotation);
+    let camera = dynamic_camera_or_panic(world, player, "apply_camera_volume");
+    reset_from_camera(world, camera);
+    control.static_volume = volume as i16;
+}
+
+/// F15 \[fixed\]. The C-button input: the turn back, each frame, when the control
+/// block asks for it, or the input's turn (back with R held, else left or right)
+/// through [`c_button_turn_if_allowed`] when the camera is dynamic, the player
+/// is controlled, under no control lock and the input is not blocked. Returns
+/// the turn's answer, 0 for none.
+///
+/// # Panics
+///
+/// As [`camera_is_dynamic`]; "c_button_input: the player has no dynamic camera"
+/// when a turn is asked for (row PC1).
+#[doc(alias = "func_800A4878")]
+pub fn c_button_input<W: CameraState + PlayerWorld + CollisionWorld>(
+    world: &mut W,
+    player: PlayerSlot,
+    control: &PlayerCameraControl,
+) -> i32 {
+    const TURN_LEFT: i32 = 0;
+    const TURN_RIGHT: i32 = 1;
+    const TURN_BACK: i32 = 2;
+    let turn = |world: &mut W, action: i32| {
+        let camera = dynamic_camera_or_panic(world, player, "c_button_input");
+        c_button_turn_if_allowed(world, camera, action)
+    };
+    if control.auto_turn_back != 0 {
+        return turn(world, TURN_BACK);
+    }
+    if !camera_is_dynamic(world, player)
+        || world.control_lock_of(player) != 0
+        || !world.is_controlled(player)
+        || control.input_blocked != 0
+    {
+        return 0;
+    }
+    if world.holds_r(player) {
+        return turn(world, TURN_BACK);
+    }
+    if world.wants_to_rotate_camera_left(player) {
+        return turn(world, TURN_LEFT);
+    }
+    if world.wants_to_rotate_camera_right(player) {
+        return turn(world, TURN_RIGHT);
+    }
+    0
+}
+
+/// The player transformations whose camera mode is the torpedo's (11) and the
+/// sub's (12).
+const TRANSFORMATION_TORPEDO: i32 = 11;
+const TRANSFORMATION_SUB: i32 = 12;
+
+/// The medium class (4c's `MediumClass`) in which the transformation modes run.
+const MEDIUM_UNDER_WATER: i32 = 2;
+
+/// F16 \[fixed\]. The transformation's mode (only under water: the medium class
+/// 2): the torpedo's (control mode 7; a saved zoom becomes 4), the sub's (8),
+/// else the swim (6); then the C-button and zoom inputs; `true`. `false` when
+/// the player is not under water.
+///
+/// # Panics
+///
+/// As [`set_control_mode`], [`c_button_input`] and [`zoom_input`].
+#[doc(alias = "func_800A4978")]
+pub fn transformation_mode<W: CameraState + CameraWorld + PlayerWorld + CollisionWorld>(
+    world: &mut W,
+    player: PlayerSlot,
+    tracker: &mut RegionTracker,
+    control: &mut PlayerCameraControl,
+) -> bool {
+    if world.medium_class(player) != MEDIUM_UNDER_WATER {
+        return false;
+    }
+    let mode = match world.player_transformation(player) {
+        TRANSFORMATION_TORPEDO => {
+            if control.saved_zoom != 0 {
+                control.saved_zoom = 4;
+            }
+            ControlMode::TORPEDO
+        }
+        TRANSFORMATION_SUB => ControlMode::SUB,
+        _ => ControlMode::SWIM,
+    };
+    set_control_mode(world, player, tracker, control, mode);
+    c_button_input(world, player, control);
+    zoom_input(world, player, control);
+    true
+}
+
+/// F17 \[fixed\]. The forced mode's frame: unless a camera volume took the
+/// camera, the zoom and C-button inputs.
+///
+/// # Panics
+///
+/// As [`apply_camera_volume`], [`zoom_input`] and [`c_button_input`].
+#[doc(alias = "func_800A4A14")]
+pub fn update_forced_mode<
+    W: CameraState + CameraWorld + ManagerWorld + PlayerWorld + ViewWorld + CollisionWorld,
+>(
+    world: &mut W,
+    player: PlayerSlot,
+    tracker: &mut RegionTracker,
+    control: &mut PlayerCameraControl,
+) {
+    if !apply_camera_volume(world, player, tracker, control) {
+        zoom_input(world, player, control);
+        c_button_input(world, player, control);
+    }
+}
+
+/// F17 \[fixed\]. The state mode's frame: the zoom and C-button inputs \[D: K&R,
+/// the player passes through to `zoom_input`\].
+///
+/// # Panics
+///
+/// As [`zoom_input`] and [`c_button_input`].
+#[doc(alias = "func_800A4A4C")]
+pub fn update_state_mode<W: CameraState + PlayerWorld + CollisionWorld>(
+    world: &mut W,
+    player: PlayerSlot,
+    control: &mut PlayerCameraControl,
+) {
+    zoom_input(world, player, control);
+    c_button_input(world, player, control);
+}
+
+/// F17 \[fixed\]. The follow mode's frame: unless a camera volume or the
+/// transformation's mode took the camera, the zoom and C-button inputs and the
+/// follow mode.
+///
+/// # Panics
+///
+/// As [`apply_camera_volume`], [`transformation_mode`], [`zoom_input`],
+/// [`c_button_input`] and [`set_control_mode`].
+#[doc(alias = "func_800A4A74")]
+pub fn update_follow_mode<
+    W: CameraState + CameraWorld + ManagerWorld + PlayerWorld + ViewWorld + CollisionWorld,
+>(
+    world: &mut W,
+    player: PlayerSlot,
+    tracker: &mut RegionTracker,
+    control: &mut PlayerCameraControl,
+) {
+    if !apply_camera_volume(world, player, tracker, control)
+        && !transformation_mode(world, player, tracker, control)
+    {
+        zoom_input(world, player, control);
+        c_button_input(world, player, control);
+        set_control_mode(world, player, tracker, control, ControlMode::FOLLOW);
+    }
+}
+
+/// F17 \[fixed\]. The spline mode's frame: when the spline leaf has finished, the
+/// follow mode.
+///
+/// # Panics
+///
+/// "update_spline_mode: the player has no dynamic camera" (row PC1); as
+/// [`set_control_mode`].
+#[doc(alias = "func_800A4AD0")]
+pub fn update_spline_mode<W: CameraState + CameraWorld + PlayerWorld>(
+    world: &mut W,
+    player: PlayerSlot,
+    tracker: &mut RegionTracker,
+    control: &mut PlayerCameraControl,
+) {
+    let camera = dynamic_camera_or_panic(world, player, "update_spline_mode");
+    if world.spline_finished(camera) {
+        set_control_mode(world, player, tracker, control, ControlMode::FOLLOW);
+    }
+}
+
+/// F18 \[fixed\]. `CameraWorld::update_player_camera` (4c's lifecycle), a frame:
+/// the zoom timer steps, the tracker updates when the player is controlled, the
+/// tracker's follow switch is off, then the control mode's update runs (4 the
+/// camera volume's, which keeps the volume's camera while it holds; 1 the
+/// forced, 3 the state's, 5 the spline's, 0 and 9 nothing, any other the forced
+/// type or the follow update) and the input is unblocked (not after a held
+/// volume).
+///
+/// # Panics
+///
+/// As the updates it runs.
+#[doc(alias = "func_800A4B08")]
+pub fn update_player_camera<
+    W: CameraState
+        + CameraWorld
+        + ManagerWorld
+        + PlayerWorld
+        + ViewWorld
+        + SpatialWorld
+        + CollisionWorld,
+>(
+    world: &mut W,
+    player: PlayerSlot,
+    tracker: &mut RegionTracker,
+    control: &mut PlayerCameraControl,
+) {
+    world.decrement_step_timer(player, ZOOM_TIMER);
+    if world.is_controlled(player) {
+        update_region_tracker(world, player, tracker);
+    }
+    tracker.set_always_follow(0);
+    match control.mode {
+        ControlMode::VOLUME => {
+            if apply_camera_volume(world, player, tracker, control) {
+                return;
+            }
+            if control.forced_mode != 0 {
+                set_control_mode(world, player, tracker, control, ControlMode::FORCED);
+                set_dynamic_mode(world, player, forced_dynamic_mode(control));
+            } else {
+                set_control_mode(world, player, tracker, control, ControlMode::FOLLOW);
+            }
+        }
+        ControlMode::FORCED => update_forced_mode(world, player, tracker, control),
+        ControlMode::STATE => update_state_mode(world, player, control),
+        ControlMode::SPLINE => update_spline_mode(world, player, tracker, control),
+        ControlMode::OFF | ControlMode::FIRST_PERSON => {}
+        _ => {
+            if control.forced_mode != 0 {
+                set_control_mode(world, player, tracker, control, ControlMode::FORCED);
+                set_dynamic_mode(world, player, forced_dynamic_mode(control));
+            } else {
+                update_follow_mode(world, player, tracker, control);
+            }
+        }
+    }
+    control.input_blocked = 0;
+}
+
+/// The dynamic mode the player's state forces (the control block's byte).
+fn forced_dynamic_mode(control: &PlayerCameraControl) -> DynamicMode {
+    DynamicMode(i32::from(control.forced_mode))
+}
+
+/// F19 \[fixed\]. The player's view (`func_800A93F8` of the player's slot),
+/// `None` when the slot has none.
+///
+/// # Panics
+///
+/// "view slot out of range" for a slot outside 0 to 7 (row V1, glitch candidate).
+#[doc(alias = "func_800A4C48")]
+pub fn player_view<W: CameraState>(world: &mut W, player: PlayerSlot) -> Option<ViewHandle> {
+    world.cameras().views.view(player.0 as usize)
+}
+
+/// F21 \[fixed\]. Whether the player's camera is in the dynamic mode \[D: declared
+/// without parameters, the player passes through to `player_camera`\]. Second
+/// part of the plan; ported by `rest_camera_player_control_a`, whose zoom and
+/// C-button inputs ask it.
+///
+/// # Panics
+///
+/// "camera_is_dynamic: the player has no camera" for a slot without a camera (row
+/// PC1, glitch candidate), and as [`player_camera`].
+#[doc(alias = "func_800A4D40")]
+pub fn camera_is_dynamic<W: CameraState>(world: &mut W, player: PlayerSlot) -> bool {
+    let camera = player_camera(world, player).expect("camera_is_dynamic: the player has no camera");
+    world.cameras().views.slots[usize::from(camera.0)]
+        .camera
+        .as_ref()
+        .expect("camera_is_dynamic: the player has no camera")
+        .mode()
+        == ControllerMode::DYNAMIC
+}
+
+// =================================================================== the zoom presets (1E7F220)
+
+/// The zoom presets of the selected list (`D_801270F0`): the level's list or the
+/// default one.
+///
+/// # Panics
+///
+/// "zoom preset list not selected" when the selection names no list (row PC2).
+fn selected_zoom_presets(cameras: &Cameras) -> &[ZoomPreset] {
+    match cameras.selection.zoom_list {
+        None => Some(&cameras.zoom_presets.default),
+        Some(index) => cameras
+            .zoom_presets
+            .by_level
+            .get(index)
+            .map(|(_, list)| list),
+    }
+    .expect("zoom preset list not selected")
+}
+
+/// F26 \[fixed\]. The index of the preset of the current map with the number, or of
+/// the list's terminator (the first entry without a map) \[O14: the entry's
+/// index\].
+///
+/// # Panics
+///
+/// "zoom preset list without a terminator" for a list that ends without one (the
+/// original reads on beside the list), and as `selected_zoom_presets`.
+#[doc(alias = "func_800A5930")]
+pub fn find_zoom_preset<W: CameraState + ManagerWorld>(world: &mut W, preset: i32) -> usize {
+    let map = i32::from(world.current_map().0);
+    let list = selected_zoom_presets(world.cameras());
+    list.iter()
+        .position(|entry| {
+            entry.map == 0 || (map == i32::from(entry.map) && preset == i32::from(entry.preset))
+        })
+        .expect("zoom preset list without a terminator")
+}
+
+/// F27 \[fixed\]. The preset's nine values widened to words, three zooms of
+/// three (near, far, height) \[O6: nine out-pointers, returned\]. A preset
+/// the list does not have gives the terminator's values.
+///
+/// # Panics
+///
+/// As [`find_zoom_preset`].
+#[doc(alias = "func_800A59B8")]
+pub fn zoom_preset_values<W: CameraState + ManagerWorld>(
+    world: &mut W,
+    preset: i32,
+) -> [[i32; 3]; 3] {
+    let index = find_zoom_preset(world, preset);
+    let values = selected_zoom_presets(world.cameras())[index].values;
+    let word = |i: usize| i32::from(values[i]);
+    [
+        [word(0), word(1), word(2)],
+        [word(3), word(4), word(5)],
+        [word(6), word(7), word(8)],
+    ]
+}
+
+/// F28 \[fixed\]. The level's list of presets: the last list the table gives the
+/// level, or the default list when it gives none.
+#[doc(alias = "func_800A5A4C")]
+pub fn select_zoom_presets<W: CameraState + ManagerWorld>(world: &mut W) {
+    let level = i32::from(world.current_level().0);
+    let cameras = world.cameras_mut();
+    cameras.selection.zoom_list = cameras
+        .zoom_presets
+        .by_level
+        .iter()
+        .rposition(|(table_level, _)| *table_level == level);
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -437,5 +1483,117 @@ mod tests {
             ..PlayerCameraControl::default()
         };
         assert_eq!(control, blocked);
+    }
+
+    /// A world with a controller in the slot of player 2 whose mode is `mode`.
+    fn world_with_controller(mode: i16) -> Cameras {
+        use crate::subsystems::camera::clip_planes::ClipPlanes;
+        use crate::subsystems::camera::controller::{Camera, CameraRequest, ControllerMode};
+        let mut world = Cameras::default();
+        world.cameras.views.slots[2].camera = Some(Box::new(Camera {
+            view: ViewHandle(0),
+            dynamic: None,
+            fixed: None,
+            underwater: None,
+            clip: ClipPlanes::default(),
+            pod: None,
+            mode: ControllerMode(mode),
+            runs: false,
+            updating_now: 0,
+            player: PlayerSlot(2),
+            request: CameraRequest::default(),
+        }));
+        world
+    }
+
+    #[test]
+    fn the_camera_is_dynamic_in_the_controller_mode_2() {
+        assert!(camera_is_dynamic(
+            &mut world_with_controller(2),
+            PlayerSlot(2)
+        ));
+        assert!(!camera_is_dynamic(
+            &mut world_with_controller(3),
+            PlayerSlot(2)
+        ));
+        assert!(!camera_is_dynamic(
+            &mut world_with_controller(0),
+            PlayerSlot(2)
+        ));
+    }
+
+    #[test]
+    #[should_panic(expected = "camera_is_dynamic: the player has no camera")]
+    fn a_player_without_a_camera_has_no_mode_to_test() {
+        camera_is_dynamic(&mut Cameras::default(), PlayerSlot(2));
+    }
+
+    #[test]
+    fn the_players_view_is_the_view_of_its_slot() {
+        let mut world = Cameras::default();
+        assert_eq!(player_view(&mut world, PlayerSlot(1)), None);
+        world.cameras.views.slots[1].view = Some(ViewHandle(7));
+        assert_eq!(player_view(&mut world, PlayerSlot(1)), Some(ViewHandle(7)));
+    }
+
+    #[test]
+    #[should_panic(expected = "view slot out of range")]
+    fn the_view_of_a_slot_beyond_the_eighth_panics() {
+        player_view(&mut Cameras::default(), PlayerSlot(8));
+    }
+
+    #[test]
+    fn the_zoom_is_the_blocks_zoom_byte() {
+        let control = PlayerCameraControl {
+            zoom: 3,
+            ..PlayerCameraControl::default()
+        };
+        assert_eq!(control.zoom(), 3);
+    }
+
+    #[test]
+    fn a_node_word_keeps_the_last_value_the_leaf_wrote() {
+        let mut local = None;
+        assert_eq!(node_word(&mut local, Some(5), "x"), 5);
+        assert_eq!(node_word(&mut local, None, "x"), 5);
+        assert_eq!(node_word(&mut local, Some(-1), "x"), -1);
+    }
+
+    #[test]
+    #[should_panic(expected = "camera volume: the node has no zoom level")]
+    fn a_node_word_never_written_panics() {
+        node_word::<i32>(&mut None, None, "zoom level");
+    }
+
+    #[test]
+    fn the_forced_dynamic_mode_is_the_blocks_byte() {
+        let control = PlayerCameraControl {
+            forced_mode: 26,
+            ..PlayerCameraControl::default()
+        };
+        assert_eq!(forced_dynamic_mode(&control), DynamicMode::KAZOOIE_TORPEDO);
+    }
+
+    #[test]
+    fn the_selected_zoom_list_is_the_levels_or_the_default() {
+        let entry = |map| ZoomPreset {
+            map,
+            ..ZoomPreset::default()
+        };
+        let mut cameras = crate::subsystems::camera::Cameras::default();
+        cameras.zoom_presets.default = vec![entry(0)];
+        cameras.zoom_presets.by_level =
+            vec![(3, vec![entry(5), entry(0)]), (4, vec![entry(6), entry(0)])];
+        assert_eq!(selected_zoom_presets(&cameras)[0].map, 0);
+        cameras.selection.zoom_list = Some(1);
+        assert_eq!(selected_zoom_presets(&cameras)[0].map, 6);
+    }
+
+    #[test]
+    #[should_panic(expected = "zoom preset list not selected")]
+    fn a_zoom_list_beyond_the_table_panics() {
+        let mut cameras = crate::subsystems::camera::Cameras::default();
+        cameras.selection.zoom_list = Some(0);
+        selected_zoom_presets(&cameras);
     }
 }

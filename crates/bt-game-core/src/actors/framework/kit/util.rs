@@ -845,6 +845,20 @@ mod tests {
             fn model_shown_in_own_view(&mut self, slot: PlayerSlot) -> i32;
             fn player_camera_blocks(&mut self, slot: PlayerSlot) -> (crate::subsystems::camera::region_tracker::RegionTracker, crate::subsystems::camera::player_control::PlayerCameraControl);
             fn store_player_camera_control(&mut self, slot: PlayerSlot, control: crate::subsystems::camera::player_control::PlayerCameraControl);
+            fn is_controlled(&mut self, slot: PlayerSlot) -> bool;
+            fn water_byte_1(&mut self, slot: PlayerSlot) -> u8;
+            fn movement_class(&mut self, slot: PlayerSlot) -> i32;
+            fn medium_class(&mut self, slot: PlayerSlot) -> i32;
+            fn current_state(&mut self, slot: PlayerSlot) -> i32;
+            fn state_has(&mut self, slot: PlayerSlot, state: i32, traits: u32) -> bool;
+            fn holds_r(&mut self, slot: PlayerSlot) -> bool;
+            fn wants_to_exit_first_person(&mut self, slot: PlayerSlot) -> bool;
+            fn wants_to_rotate_camera_left(&mut self, slot: PlayerSlot) -> bool;
+            fn wants_to_rotate_camera_right(&mut self, slot: PlayerSlot) -> bool;
+            fn play_sound(&mut self, slot: PlayerSlot, sound: i32, pitch: f32, volume: i32);
+            fn step_timer(&mut self, slot: PlayerSlot, timer: u8) -> f32;
+            fn set_step_timer(&mut self, slot: PlayerSlot, timer: u8, value: f32);
+            fn decrement_step_timer(&mut self, slot: PlayerSlot, timer: u8);
         }
     }
 

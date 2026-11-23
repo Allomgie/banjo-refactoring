@@ -1531,6 +1531,81 @@ mod tests {
         fn main_player_camera(&mut self) -> Option<crate::subsystems::camera::CameraRef> {
             unreachable!("main_player_camera is not called by dialog")
         }
+        #[allow(unused_variables)]
+        fn is_controlled(&mut self, slot: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!("PlayerWorld::is_controlled is not called by dialog")
+        }
+        #[allow(unused_variables)]
+        fn water_byte_1(&mut self, slot: crate::actors::player::PlayerSlot) -> u8 {
+            unreachable!("PlayerWorld::water_byte_1 is not called by dialog")
+        }
+        #[allow(unused_variables)]
+        fn movement_class(&mut self, slot: crate::actors::player::PlayerSlot) -> i32 {
+            unreachable!("PlayerWorld::movement_class is not called by dialog")
+        }
+        #[allow(unused_variables)]
+        fn medium_class(&mut self, slot: crate::actors::player::PlayerSlot) -> i32 {
+            unreachable!("PlayerWorld::medium_class is not called by dialog")
+        }
+        #[allow(unused_variables)]
+        fn current_state(&mut self, slot: crate::actors::player::PlayerSlot) -> i32 {
+            unreachable!("PlayerWorld::current_state is not called by dialog")
+        }
+        #[allow(unused_variables)]
+        fn state_has(
+            &mut self,
+            slot: crate::actors::player::PlayerSlot,
+            state: i32,
+            traits: u32,
+        ) -> bool {
+            unreachable!("PlayerWorld::state_has is not called by dialog")
+        }
+        #[allow(unused_variables)]
+        fn holds_r(&mut self, slot: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!("PlayerWorld::holds_r is not called by dialog")
+        }
+        #[allow(unused_variables)]
+        fn wants_to_exit_first_person(&mut self, slot: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!("PlayerWorld::wants_to_exit_first_person is not called by dialog")
+        }
+        #[allow(unused_variables)]
+        fn wants_to_rotate_camera_left(&mut self, slot: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!("PlayerWorld::wants_to_rotate_camera_left is not called by dialog")
+        }
+        #[allow(unused_variables)]
+        fn wants_to_rotate_camera_right(
+            &mut self,
+            slot: crate::actors::player::PlayerSlot,
+        ) -> bool {
+            unreachable!("PlayerWorld::wants_to_rotate_camera_right is not called by dialog")
+        }
+        #[allow(unused_variables)]
+        fn play_sound(
+            &mut self,
+            slot: crate::actors::player::PlayerSlot,
+            sound: i32,
+            pitch: f32,
+            volume: i32,
+        ) {
+            unreachable!("PlayerWorld::play_sound is not called by dialog")
+        }
+        #[allow(unused_variables)]
+        fn step_timer(&mut self, slot: crate::actors::player::PlayerSlot, timer: u8) -> f32 {
+            unreachable!("PlayerWorld::step_timer is not called by dialog")
+        }
+        #[allow(unused_variables)]
+        fn set_step_timer(
+            &mut self,
+            slot: crate::actors::player::PlayerSlot,
+            timer: u8,
+            value: f32,
+        ) {
+            unreachable!("PlayerWorld::set_step_timer is not called by dialog")
+        }
+        #[allow(unused_variables)]
+        fn decrement_step_timer(&mut self, slot: crate::actors::player::PlayerSlot, timer: u8) {
+            unreachable!("PlayerWorld::decrement_step_timer is not called by dialog")
+        }
     }
 
     impl ProgressWorld for World {

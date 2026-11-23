@@ -1598,11 +1598,10 @@ summary = "Player subsystem at PlayerState+0x2C (BaUnknown2C, size 0x1C): each f
 confidence = "medium"
 evidence = "Only caller is core2/1E7D460.c (player camera controller: CAMERA->requestMode/savedMode, func_80110D08 camera calls): func_80090E24 (zone id) feeds func_800A5854/func_800A5904 to choose camera type; func_80090C34 is called from func_800A4B08 each frame. Callees func_800CCDF4/func_800CBBC0/func_800CBB70 live in core2/1EA5180.c, which wraps _gcboundDll entrypoints and 0x1C-byte volume records (field 0x14 = returned id). Last position is refreshed only when stable/flag/state 0xB (func_8009C128 = player position). playerstate.h comments unk2C as 'something with camera'."
 merge_with = ["core2/1E7D460.c"]
-rust_notes = "Tiny struct owned by the player (Option<ZoneId> instead of -1 sentinels). func_80090C00 writes a global byte array D_8012AE98 in 1EA5180 (zone enable table) -> belongs to the zone/bounds resource, not the player. Two copies of func_80090C34 (#ifndef NONMATCHING raw-pointer version and a readable one); port the readable one, they are equivalent."
-open_questions = "Exact meaning of the 1EA5180 volume system (camera nodes vs generic 'gcbound' zones) is not proven; mode values 1/6 passed to func_800CCDF4 (6 when func_8008E37C, likely underwater/flying) are unclear."
-status = "planned"
+rust_notes = "Ported (rest_camera_player_control_a, wave 4b): reset_region_tracker, set_region_set_enabled, RegionTracker::set_always_follow, update_region_tracker and the two readers RegionTracker::region_set, found_last_frame (func_80090E24, func_80090E30: in no unit's list). The size function func_80090B90 is dropped (typed field, D-20). func_80090C00 takes the player as its first word and does not read it. Specification region_tracker.toml (module bt_game_core::subsystems::camera::region_tracker)."
+open_questions = "Q: apply_camera_volume (core2/1E7D460.c) holds copies of the player's blocks while dynamic::report_distance lends them again (D-4b-8); 4c's world must lend the blocks of the update that runs."
+status = "in_progress"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::subsystems::camera"
@@ -2455,8 +2454,8 @@ summary = "Player-side camera controller (PlayerState+0x38, 0x40-byte block). Tr
 confidence = "high"
 evidence = "Calls _ncbadolly_entrypoint_4, _ncbafixpos_entrypoint_4, _ncbaspiral_entrypoint_5, _ncbaspline_entrypoint_8, _cadbfunc_entrypoint_* (camera database node fields), bainput_should_rotate_camera_left/right, bainput_should_exit_first_person; uses camera-node lookups func_800A5800/5854/5904 (1E7EE40) and per-map presets func_800A59B8 (1E7F220) and func_800A5B6C..BCC (1E7F3A0); func_800A4CA8 resolves PlayerState->unk184 -> per-player camera slot (1E82660 func_800A93E4) -> camera instance (1EE92B0 func_80110014); func_800A3B70 returns 0x40 (block size). Callers: player state overlays bs/kaz/fly, glide, swim, ledge, firstp, die etc. use func_800A4DA4/4DFC/4E30 to request camera modes."
 merge_with = ["core2/1E7F220.c", "core2/1E7F3A0.c", "core2/1E7EE40.c"]
-rust_notes = "Ported (k0_camera_b): PlayerCameraControl::block_input. Ported (k1b_camera_a, wave 4b): dynamic_camera_of (func_800A4CA8) and apply_zoom (func_800A3BA8)."
-open_questions = "Meaning of camera modes 5 and 8 and of byte +0x3B (camera lock flag set by func_800A509C from 1EE9AB0) is not certain."
+rust_notes = "Ported (k0_camera_b): PlayerCameraControl::block_input. Ported (k1b_camera_a, wave 4b): dynamic_camera_of (func_800A4CA8) and apply_zoom (func_800A3BA8). Ported (rest_camera_player_control_a): set_dynamic_mode, PlayerCameraControl::zoom, set_preset, set_slope_suppressed, set_control_mode, reset_player_camera_keep_view, reset_player_camera, player_camera_hook, restart_player_camera, zoom_input, apply_camera_volume, c_button_input, transformation_mode, update_forced_mode, update_state_mode, update_follow_mode, update_spline_mode, update_player_camera, player_view and, from the second part, camera_is_dynamic. func_800A3B70 is dropped (typed field, D-20). Specification player_control_frame.toml."
+open_questions = "Q: the part's PlayerWorld methods (15, D-4b-5) carry the original's i32 words for 4c's MovementClass, MediumClass, state ids and transformations."
 status = "in_progress"
 verification = "snapshot"
 
@@ -2601,7 +2600,7 @@ summary = "Per-level/per-map camera zoom presets: func_800A5A4C selects the pres
 confidence = "high"
 evidence = "D_8012762C is the current level index (used as level in gc/level.c, ch/warppad.c); func_800EA05C returns the current MapId; only caller is 1E7D460 (func_800A3DB8 copies the nine values into the player camera block at +8..+0x28 and func_800A4074 calls func_800A5A4C on reset)."
 merge_with = ["core2/1E7F3A0.c", "core2/1E7D460.c"]
-rust_notes = "Static ROM data tables with 0-terminated linear search -> HashMap/match keyed by (level, map, preset). Tables are game data: read from the user's ROM (bt_rom::tables) or hand-written as gameplay constants."
+rust_notes = "Ported ahead of the second part by rest_camera_player_control_a (run for real under allow in the frame specification, no entry of their own yet): zoom_preset_values (func_800A59B8), find_zoom_preset (func_800A5930), select_zoom_presets (func_800A5A4C), in player_control.rs."
 open_questions = ""
 status = "planned"
 verification = "snapshot"
@@ -2623,7 +2622,7 @@ summary = "Per-level/per-map default camera settings: func_800A5AB0 selects the 
 confidence = "high"
 evidence = "Same level/map lookup pattern as 1E7F220 (D_8012762C + func_800EA05C); all getters (func_800A5B6C..func_800A5BCC) are called only from 1E7D460 func_800A4338, which feeds them into func_800A3DB8 (zoom presets), func_800A3EC8, func_800A3D78 (zoom level) and camera instance setters func_80110D28/D58/D80."
 merge_with = ["core2/1E7F220.c", "core2/1E7D460.c"]
-rust_notes = "Cached raw pointer into a static table -> Option<&'static CameraMapDefaults> or copied struct. Same ROM-data caveat as 1E7F220."
+rust_notes = "Ported ahead of the second part by rest_camera_player_control_a (run for real under allow, no entry of their own yet): the seven getters of the selected entry (func_800A5B6C to func_800A5BCC) on MapCameraSettings and current_map_settings, in map_settings.rs. func_800A5AB0 (select_map_camera_settings) is the second part's."
 open_questions = "Field names (+2,+3,+4 float,+8..+0xB) are inferred from usage only."
 status = "planned"
 verification = "snapshot"

@@ -951,6 +951,66 @@ pub trait PlayerWorld {
         control: crate::subsystems::camera::player_control::PlayerCameraControl,
     );
 
+    // -- Step rest_camera_player_control_a (D-4b-5): what the player's camera frame
+    // (`g3/player_control.md`) asks of the player. The names are 4c's where its
+    // plans name the method; every query takes the player's slot.
+
+    /// The original's `func_800F65D0` (4c's `PartyWorld::is_controlled`, group 1). Added by `rest_camera_player_control_a`
+    /// (D-4b-5) for `g3/player_control.md`.
+    fn is_controlled(&mut self, slot: PlayerSlot) -> bool;
+
+    /// The original's `func_8008E37C` (4c's `Player::water_byte_1`, group 2). Added by `rest_camera_player_control_a`
+    /// (D-4b-5) for `g3/player_control.md`.
+    fn water_byte_1(&mut self, slot: PlayerSlot) -> u8;
+
+    /// The original's `func_800F3ED0` (4c's `LifecycleWorld::movement_class`, group 3). Added by `rest_camera_player_control_a`
+    /// (D-4b-5) for `g3/player_control.md`.
+    fn movement_class(&mut self, slot: PlayerSlot) -> i32;
+
+    /// The original's `func_800F40EC` (4c's `LifecycleWorld::medium_class`, group 3). Added by `rest_camera_player_control_a`
+    /// (D-4b-5) for `g3/player_control.md`.
+    fn medium_class(&mut self, slot: PlayerSlot) -> i32;
+
+    /// The original's `bs_getCurrentState` (4c's `StateMachine::current`, group 3). Added by `rest_camera_player_control_a`
+    /// (D-4b-5) for `g3/player_control.md`.
+    fn current_state(&mut self, slot: PlayerSlot) -> i32;
+
+    /// The original's `func_8009CA70` (4c's `state_has`, group 3). Added by `rest_camera_player_control_a`
+    /// (D-4b-5) for `g3/player_control.md`.
+    fn state_has(&mut self, slot: PlayerSlot, state: i32, traits: u32) -> bool;
+
+    /// The original's `bainput_func_80097B4C` (4c's `PlayerInputWorld::holds_r`, group 2). Added by `rest_camera_player_control_a`
+    /// (D-4b-5) for `g3/player_control.md`.
+    fn holds_r(&mut self, slot: PlayerSlot) -> bool;
+
+    /// The original's `bainput_should_exit_first_person` (4c's `PlayerInputWorld::wants` with the intent "exit first person", group 2). Added by `rest_camera_player_control_a`
+    /// (D-4b-5) for `g3/player_control.md`.
+    fn wants_to_exit_first_person(&mut self, slot: PlayerSlot) -> bool;
+
+    /// The original's `bainput_should_rotate_camera_left` (4c's `PlayerInputWorld::wants` with the intent "rotate camera left", group 2). Added by `rest_camera_player_control_a`
+    /// (D-4b-5) for `g3/player_control.md`.
+    fn wants_to_rotate_camera_left(&mut self, slot: PlayerSlot) -> bool;
+
+    /// The original's `bainput_should_rotate_camera_right` (4c's `PlayerInputWorld::wants` with the intent "rotate camera right", group 2). Added by `rest_camera_player_control_a`
+    /// (D-4b-5) for `g3/player_control.md`.
+    fn wants_to_rotate_camera_right(&mut self, slot: PlayerSlot) -> bool;
+
+    /// The original's `func_8009DB04` (4c's `PlayerEffectsWorld::play_sound`, group 5). Added by `rest_camera_player_control_a`
+    /// (D-4b-5) for `g3/player_control.md`.
+    fn play_sound(&mut self, slot: PlayerSlot, sound: i32, pitch: f32, volume: i32);
+
+    /// The original's `_batimer_get` (4c's `StepTimers::get`, group 3). Added by `rest_camera_player_control_a`
+    /// (D-4b-5) for `g3/player_control.md`.
+    fn step_timer(&mut self, slot: PlayerSlot, timer: u8) -> f32;
+
+    /// The original's `_batimer_set` (4c's `StepTimers::set`, group 3). Added by `rest_camera_player_control_a`
+    /// (D-4b-5) for `g3/player_control.md`.
+    fn set_step_timer(&mut self, slot: PlayerSlot, timer: u8, value: f32);
+
+    /// The original's `_batimer_decrement` (4c's `ba/timer`, group 3). Added by `rest_camera_player_control_a`
+    /// (D-4b-5) for `g3/player_control.md`.
+    fn decrement_step_timer(&mut self, slot: PlayerSlot, timer: u8);
+
     /// The health of a transformation, 9 counting as 1 (`func_800D4E7C`;
     /// 4c's `HealthTable::current`). Added by `subsystems::ui` (D-4b-5):
     /// the transformation travels as the original's `int` (as
