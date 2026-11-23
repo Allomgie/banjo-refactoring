@@ -1467,6 +1467,15 @@ mod tests {
         fn water_flags(&mut self, _: crate::actors::player::PlayerSlot) -> u32 {
             unreachable!("water_flags is not called by dialog")
         }
+        fn is_stable(&mut self, _: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!("is_stable is not called by dialog")
+        }
+        fn floor_normal_of(
+            &mut self,
+            _: crate::actors::player::PlayerSlot,
+        ) -> bt_core::math::vec3::Vec3 {
+            unreachable!("floor_normal_of is not called by dialog")
+        }
         fn park_member(&mut self, _: crate::actors::player::PlayerSlot) {
             unreachable!("park_member is not called by dialog")
         }

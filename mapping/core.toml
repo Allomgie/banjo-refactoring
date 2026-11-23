@@ -6142,9 +6142,9 @@ summary = "Dynamic-camera 'look-at target' component (slot at camera+0x30, size 
 confidence = "high"
 evidence = "func_80112160 returns 0x34 (size getter, same pattern as other component units); all functions operate on *(param+0x30); func_80112398 called from the camera constructor func_80110424, func_801123D4 from the update func_80110588; func_80112524/func_80112550 (get target) called from many overlays/nc/ba/* (bee, climb, die, dive, fly, glide, jig, ledge, pan, pivot, spiral, string, suck, target), func_801124D0 (set target mode) from bs/ledge. Uses player position/height getters func_800F5A00/func_800F5BC4/func_800F5470 and distance blend func_800F10B4(700..1500 -> 100..200)."
 merge_with = ["core2/1EE92B0.c", "core2/1EE9AB0.c", "core2/1EEBEA0.c", "core2/1EEC090.c", "core2/1EEC780.c", "core2/1EED8E0.c", "core2/1EEE680.c", "core2/1EEEC40.c", "core2/1EEEF00.c", "core2/1EEF790.c"]
-rust_notes = "Target mode int -> enum TargetMode. func_80112160 size getter disappears (struct field). func_801121B8/func_80112550 are identical wrappers of func_80112168 (return value missing in decomp) -> one method returning (point, height). Ported (k1b_camera_a, wave 4b): target_shared (func_80112204), target_raised (func_80112250), target_held (func_80112354), update_target (func_801123D4; a target mode without a point panics, DEVIATIONS V7) and set_target_mode (func_801124D0); func_801121B8 and func_80112550 are compared as the aliases of target_sphere. The plan's functions take the dynamic camera, which a caller in the world cannot borrow beside the world: their bodies work on the player's slot (private helpers, the plan's functions are wrappers)."
+rust_notes = "Target mode int -> enum TargetMode. func_80112160 size getter disappears (struct field). func_801121B8/func_80112550 are identical wrappers of func_80112168 (return value missing in decomp) -> one method returning (point, height). Ported (k1b_camera_a, wave 4b): target_shared (func_80112204), target_raised (func_80112250), target_held (func_80112354), update_target (func_801123D4; a target mode without a point panics, DEVIATIONS V7) and set_target_mode (func_801124D0); func_801121B8 and func_80112550 are compared as the aliases of target_sphere. The plan's functions take the dynamic camera, which a caller in the world cannot borrow beside the world: their bodies work on the player's slot (private helpers, the plan's functions are wrappers). Ported (rest_camera_components, wave 4b): Target::mode (func_80112518) and Target::set_extra (func_80112570); with this step every function of the TU is ported or dropped (func_80112160, the component's size, is dropped by the plan)."
 open_questions = "Difference between target modes 1 and 5, and what func_800F5470 returns for mode 2."
-status = "in_progress"
+status = "ported"
 verification = "snapshot"
 
 [[tu.target]]
@@ -6163,9 +6163,9 @@ summary = "Dynamic-camera roll/bank component (slot at camera+0x4C, size 0x10): 
 confidence = "medium"
 evidence = "func_801125B0 returns 0x10 (component size getter); all state at *(param+0x4C); func_801125B8 called from constructor func_80110424, func_80112648 from update func_80110588, func_801125D8 (set factor) via func_80110D58 from player camera control 1E7D460; func_801125F4 checks func_8009D2E4==1 && func_8009BAF4==2 (baphysics state) on the player."
 merge_with = ["core2/1EE92B0.c", "core2/1EE9AB0.c", "core2/1EEBA50.c", "core2/1EEC090.c", "core2/1EEC780.c", "core2/1EED8E0.c", "core2/1EEE680.c", "core2/1EEEC40.c", "core2/1EEEF00.c", "core2/1EEF790.c"]
-rust_notes = "Tiny POD component; no special patterns. Ported (k0_camera_a): Roll::reset, set_factor. Ported (k0d_b, D-4b-4): player_rolls (func_801125F4, over the new PlayerWorld::player_roll_kinds: the turn mode is 1 and the physics mode is 2)."
+rust_notes = "Tiny POD component; no special patterns. Ported (k0_camera_a): Roll::reset, set_factor. Ported (k0d_b, D-4b-4): player_rolls (func_801125F4, over the new PlayerWorld::player_roll_kinds: the turn mode is 1 and the physics mode is 2). Ported (rest_camera_components, wave 4b): Roll::roll (func_801125E8) and Roll::factor (func_80112788, no caller in the game); with this step every function of the TU is ported or dropped (func_801125B0, the component's size, is dropped by the plan)."
 open_questions = "Which player states make func_801125F4 true (likely flying/swimming), i.e. when the camera banks."
-status = "in_progress"
+status = "ported"
 verification = "snapshot"
 
 [[tu.target]]
@@ -6184,7 +6184,7 @@ summary = "Dynamic-camera yaw-rotation component (slot at camera+0x60, size 0x24
 confidence = "high"
 evidence = "func_801127A0 returns 0x24 (component size getter); state at *(param+0x60); func_80112A84 called from update func_80110588; func_80112D90 called from func_80111154/func_801111D0 (C-button 45 deg rotations) and from collision auto-rotate func_80113978; func_80112E50 called from 1EEE680 C-button hold nudge (+-5 deg). The file header comment (written by the decompers) states it holds counterparts of BK nc/dynamicCamera.c."
 merge_with = ["core2/1EE92B0.c", "core2/1EE9AB0.c", "core2/1EEBA50.c", "core2/1EEBEA0.c", "core2/1EEC780.c", "core2/1EED8E0.c", "core2/1EEE680.c", "core2/1EEEC40.c", "core2/1EEEF00.c", "core2/1EEF790.c"]
-rust_notes = "Priority request (s16 mode/priority at +0xC/+0xE) -> small struct with Option<YawRequest>. Angle wrap helpers (func_800136E4, func_800F1DCC) -> math angle utilities. The approach helpers mutate through f32 pointers -> return values or &mut. Ported in bt_core::math::motion: func_801127C8 is approach_yaw_by_profile (its two further arguments are never read; the limits 1000, -560 and 75 are constants) and func_801128D4 is approach_angle (the mirrored remap gets the unsigned constant 0x41200000, the bits of 10.0, as its output minimum), compared against the original in the runner (reports/porting/bt_core/math/motion.md). func_801127A8 (a copy of the target's sphere) is compared as target_sphere (k1b_camera_a, wave 4b)."
+rust_notes = "Priority request (s16 mode/priority at +0xC/+0xE) -> small struct with Option<YawRequest>. Angle wrap helpers (func_800136E4, func_800F1DCC) -> math angle utilities. The approach helpers mutate through f32 pointers -> return values or &mut. Ported in bt_core::math::motion: func_801127C8 is approach_yaw_by_profile (its two further arguments are never read; the limits 1000, -560 and 75 are constants) and func_801128D4 is approach_angle (the mirrored remap gets the unsigned constant 0x41200000, the bits of 10.0, as its output minimum), compared against the original in the runner (reports/porting/bt_core/math/motion.md). func_801127A8 (a copy of the target's sphere) is compared as target_sphere (k1b_camera_a, wave 4b). Ported (rest_camera_components, wave 4b): Yaw::clamp (func_80112C3C). The plan's nine functions of the TU are ported (func_801127A0, the component's size, is dropped by the plan); the rest of the TU belongs to the collision."
 open_questions = ""
 status = "in_progress"
 verification = "snapshot"
@@ -6252,9 +6252,9 @@ summary = "Dynamic-camera C-button hold tracker (slot at camera+0x08, size 8): c
 confidence = "medium"
 evidence = "func_80114D90 returns 8 (component size getter); func_80114D98 is called from func_80110E00 (C-button rotate handler, cases 0/1 = -45/+45 deg), func_80114DD8 from update func_80110588; constants 0xC0A00000/0x40A00000 = -5.0f/+5.0f passed to func_80112E50 with priority 2."
 merge_with = ["core2/1EE92B0.c", "core2/1EE9AB0.c", "core2/1EEBA50.c", "core2/1EEBEA0.c", "core2/1EEC090.c", "core2/1EEC780.c", "core2/1EED8E0.c", "core2/1EEEC40.c", "core2/1EEEF00.c", "core2/1EEF790.c"]
-rust_notes = "Four s16 counters -> small struct; float constants passed as hex ints are a decomp artifact (plain f32 in Rust). Input semantics could alternatively live in bt_input::mapping but it is camera-specific."
+rust_notes = "Four s16 counters -> small struct; float constants passed as hex ints are a decomp artifact (plain f32 in Rust). Input semantics could alternatively live in bt_input::mapping but it is camera-specific. The size function func_80114D90 is dropped by the plan (rest_camera_components, wave 4b); with it every function of the TU is ported or dropped."
 open_questions = ""
-status = "in_progress"
+status = "ported"
 verification = "snapshot"
 
 [[tu.target]]
@@ -6299,9 +6299,9 @@ summary = "Dynamic-camera distance component (slot at camera+0x14, size 0x1C): s
 confidence = "high"
 evidence = "func_80115350 returns 0x1C (component size getter); state at *(param+0x14); func_8011539C called via func_80110CC0 with defaults (550, 620, 150) from func_80110C88 and with cadb preset values from player camera control 1E7D460 (also preset 4 = 250/300/50); func_80115564 reset from 1E7D460; func_801154A4 from update func_80110588; getters func_80115460/6C/78 wrapped in 1EE9AB0."
 merge_with = ["core2/1EE92B0.c", "core2/1EE9AB0.c", "core2/1EEBA50.c", "core2/1EEBEA0.c", "core2/1EEC090.c", "core2/1EEC780.c", "core2/1EED8E0.c", "core2/1EEE680.c", "core2/1EEEF00.c", "core2/1EEF790.c"]
-rust_notes = "Plain struct with min/max/current; trivial getters become fields. Ported (k1b_camera_a, wave 4b): update_distance (func_801154A4)."
+rust_notes = "Plain struct with min/max/current; trivial getters become fields. Ported (k1b_camera_a, wave 4b): update_distance (func_801154A4). Ported (rest_camera_components, wave 4b): Distance::clamp (func_80115358), Distance::current_range (func_80115444), Distance::is_too_far (func_80115580) and Distance::far_limit (func_801155E8); func_80115350 (the component's size) is dropped by the plan; with this step every function of the TU is ported or dropped."
 open_questions = ""
-status = "in_progress"
+status = "ported"
 verification = "snapshot"
 
 [[tu.target]]
@@ -6320,7 +6320,7 @@ summary = "Dynamic-camera pitch component (slot at camera+0x3C, size 0x38): pitc
 confidence = "high"
 evidence = "func_80115610 returns 0x38 (component size getter); state at *(param+0x3C); func_80115A9C called from update func_80110588; func_80115D08 via func_80110CC0 (distance presets) computes pitch range from atan2(height, distance); func_80115DEC called from func_80111198 (reset behind player); func_80115864 via func_80110D08 from player camera control 1E7D460; floor normal via func_800F5680 with 0.6 threshold; constants -80/80."
 merge_with = ["core2/1EE92B0.c", "core2/1EE9AB0.c", "core2/1EEBA50.c", "core2/1EEBEA0.c", "core2/1EEC090.c", "core2/1EEC780.c", "core2/1EED8E0.c", "core2/1EEE680.c", "core2/1EEEC40.c", "core2/1EEF790.c"]
-rust_notes = "Mirror of the yaw component structure (request with elapsed/duration); share a generic AngleRotator type between yaw and pitch. Duplicate helper collapses into one math function. Ported in bt_core::math::motion: func_801158EC is approach_angle, the same Rust function as func_801128D4 of core2/1EEC090.c (the two bodies compute the same; the specification compares each against it), compared against the original in the runner (reports/porting/bt_core/math/motion.md). func_801158CC (a copy of the target's sphere) is compared as target_sphere (k1b_camera_a, wave 4b)."
+rust_notes = "Mirror of the yaw component structure (request with elapsed/duration); share a generic AngleRotator type between yaw and pitch. Duplicate helper collapses into one math function. Ported in bt_core::math::motion: func_801158EC is approach_angle, the same Rust function as func_801128D4 of core2/1EEC090.c (the two bodies compute the same; the specification compares each against it), compared against the original in the runner (reports/porting/bt_core/math/motion.md). func_801158CC (a copy of the target's sphere) is compared as target_sphere (k1b_camera_a, wave 4b). Ported (rest_camera_components, wave 4b): limit_by_slope (func_80115618) and clamp_pitch (func_80115750), over the new PlayerWorld methods is_stable (func_800F6C5C) and floor_normal_of (func_800F5680, D-4b-5), and Pitch::set_band_mode (func_80115858), set_slope_offset (func_80115870), raise_min (func_80115C40, no caller in the game) and lower_max (func_80115CA4, no caller in the game); func_80115610 (the component's size) is dropped by the plan."
 open_questions = ""
 status = "in_progress"
 verification = "snapshot"
@@ -6346,7 +6346,7 @@ summary = "Dynamic-camera sway/lag-offset component (slot at camera+0x04, size 0
 confidence = "medium"
 evidence = "func_80115EA0 returns 0x5C (component size getter); state at *(param+4); func_80115FB0 from constructor func_80110424, func_80116024 (calls func_80116218) and func_8011607C from update func_80110588, func_80116050 via func_80110D28 from player camera control; func_801160DC called from yaw (1EEC090), pitch (1EEEF00) and overlays/bs/rest. func_80116218 uses player yaw func_800F5F50 and sin/cos (func_800137AC/func_800137C4)."
 merge_with = ["core2/1EE92B0.c", "core2/1EE9AB0.c", "core2/1EEBA50.c", "core2/1EEBEA0.c", "core2/1EEC090.c", "core2/1EEC780.c", "core2/1EED8E0.c", "core2/1EEE680.c", "core2/1EEEC40.c", "core2/1EEEF00.c"]
-rust_notes = "func_80116024 calls func_80116218 with missing arguments (K&R decomp): the camera and the rotation pass through in $a0 and $a1. Both are ported as one function, subsystems::camera::components::apply_sway (step K1a). Ported in bt_core::math::motion and bt_core::math::spatial: func_80115EA8 is motion::approach_value_by_profile and func_80116120 is motion::approach_point_by_profile, func_80115F98 is vec3::clear."
+rust_notes = "func_80116024 calls func_80116218 with missing arguments (K&R decomp): the camera and the rotation pass through in $a0 and $a1. Both are ported as one function, subsystems::camera::components::apply_sway (step K1a). Ported in bt_core::math::motion and bt_core::math::spatial: func_80115EA8 is motion::approach_value_by_profile and func_80116120 is motion::approach_point_by_profile, func_80115F98 is vec3::clear. Ported (rest_camera_components, wave 4b): set_sway_reference (func_80116088) and Sway::set_scale (func_801163A0); func_80115EA0 (the component's size) is dropped by the plan. The plan's nine functions of the TU are ported."
 open_questions = "Exact gameplay meaning of the sway (turn-lag offset vs. bobbing) and of the 0x20/0x44 'override' fields set by func_801160DC."
 status = "in_progress"
 verification = "snapshot"

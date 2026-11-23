@@ -165,3 +165,105 @@ The first runs showed only gaps of the specification: the `allow` lists lacked t
 - **Glitch candidates and narrowed domains:** none. **Deferred entries closed:** none.
 - **[A]** A start from a direction without a horizontal part stores 0 (the helpers' own rule); a zero `rate` or `speed` of a request is not drawn (the original divides by it: a float trap; no caller passes 0).
 - Oracle runs until green: 5.
+
+
+## Step rest_camera_components (unit `rest_camera_components`, worker w6, wave 4b): the plan's last 17 functions
+
+Plan `g3/components.md`. Of the 24 functions of the unit, 7 are the plan's dropped size functions (no Rust item,
+nothing to compare) and 17 are ported, so that every function of the plan is now ported, dropped or compared by an
+earlier step. The 17 are in `subsystems/camera/components.rs`, their entries at the end of
+`verification/specs/bt_game_core/subsystems/camera/components.toml` (section "step rest_camera_components"), their arms
+in the adapter `subsystems_camera_components` (the getters and stores in the closure that handles the component
+functions, `limit_by_slope`, `clamp_pitch` and `set_sway_reference` in the candidate, over the `K1aWorld`).
+
+### Per function
+
+| Original | Rust | Cases | Traps | Mismatches / notes |
+|---|---|---|---|---|
+| `func_80112518` | `Target::mode` | 300 | 0 | none |
+| `func_80112570` | `Target::set_extra` | 356 | 0 | none (the vector copy `func_800EE7F8` runs for real) |
+| `func_801125E8`, `func_80112788` | `Roll::roll`, `Roll::factor` | 300, 300 | 0 | none; `func_80112788` has no caller in the game |
+| `func_80112C3C` | `Yaw::clamp` | 305 + 311 + 311 | 0 | none; three entries: the kinds drawn (-1 to 6, every kind a special), the kind 3 and the kind 4 with the limit's angle fixed at 90 and the yaw at, one step either side of and a half or whole turn from it. B-10 values on: 2 of 311 differ (switch, first entry) |
+| `func_80115358` | `Distance::clamp` | 308 | 0 | none; the layout draws the frame's minimum and maximum independently (the minimum may lie above the maximum), with equal values among the specials |
+| `func_80115444` | `Distance::current_range` | 336 | 0 | none; two one-element arrays are the original's two out-pointers |
+| `func_80115580` | `Distance::is_too_far` | 307 + 300 | 0 | none; the second entry is the edge (maximum 2, limit 3, squared distance 9 at the camera x = 3 and one step either side: not too far at 9) |
+| `func_801155E8` | `Distance::far_limit` | 300 | 0 | none |
+| `func_80115858`, `func_80115870` | `Pitch::set_band_mode`, `Pitch::set_slope_offset` | 306, 311 | 0 | none; the offset's specials are 0, -0 and +-1 |
+| `func_80115C40`, `func_80115CA4` | `Pitch::raise_min`, `Pitch::lower_max` | 312 + 300, 312 + 300 | 0 | none; no caller in the game; the minimum and maximum have specials 0, -0, 10, -10 and the input one step either side of 10; a second entry each at the edge (the new bound equals the set one and the other bound lies beyond it, found by the first mutation round) |
+| `func_80115618` | `limit_by_slope` | 306 + 3 x 372 | 0 | none; four entries over the floor normal: (0, 1, 0), (0.6, 0.8, 0), the threshold 0.6 exactly (0.8, 0.6, 0: not stored) and one step above it; stable drawn or always. B-10 values on: 4 of 372 differ in the first entry (switch) |
+| `func_80115750` | `clamp_pitch` | 305 + 305 + 311 + 306 | 0 | none; the slope byte and the suppress byte drawn, then the slope's limit always asked on a tilted floor, then an unstable player with the stored limits only, then the edge of the maximum's test (the pitch equal to the maximum, a whole turn from it or a step either side; found by the first mutation round). B-10 values on: 5 of 311, 6 of 311 and 4 of 313 differ (switches) |
+| `func_80116088` | `set_sway_reference` | 301 | 0 | none; the player's position stub and the point share the special 0 (no horizontal part). B-10 values on: 8 of 307 differ (switch) |
+| `func_801163A0` | `Sway::set_scale` | 309 | 0 | none |
+
+The first run of the oracle showed no mismatch of the port that was not a B-10 case. What it showed were gaps of the
+specification: the camera's position getter `func_801107F0` calls the vector copy `func_800EE7F8`, which the entries
+of the too-far test and of the slope's limit had to allow. The remaining differences all hold a B-10 value
+(checked by the test of the B-10 values).
+
+### Dropped
+
+`func_80112160`, `func_801125B0`, `func_801127A0`, `func_80114D90`, `func_80115350`, `func_80115610` and
+`func_80115EA0` return the sizes 0x34, 0x10, 0x24, 0x8, 0x1C, 0x38 and 0x5C of the components (plan section 6): the
+size table is the adapter's layout. Nothing in the port reads it; there is no Rust item and no oracle entry (a
+function that returns a literal has nothing to compare).
+
+### Declarations found missing and added (D-4b-5)
+
+- `PlayerWorld::is_stable(slot) -> bool` (`func_800F6C5C`; 4c's `is_stable`) and
+  `PlayerWorld::floor_normal_of(slot) -> Vec3` (`func_800F5680`; 4c's `floor_normal_of`), needed by `limit_by_slope`
+  (F19). Both required methods in `actors/framework/world.rs`; one unreached stub each in the new macro
+  `unreached_player_slope!` of `actors/framework/test_stubs.rs` (and its copy in the runner's `framework_stubs.rs`),
+  which `unreached_player_world!` includes; one line `unreached_player_slope!(...)` in every unit-test world and
+  every adapter world that lists the gates' macro; explicit bodies in the six worlds that list the methods one by
+  one (`subsystems/dialog.rs`, and in the runner `subsystems_cheats`, `_cutscene`, `_dialog`, `_effects_world`,
+  `_timers_world`); the real bodies (stubs of the original's calls) in the runner's `K1aWorld`.
+  Grep of main for the two names and for the callees' ports before declaring: none.
+
+### Deviations from the plan
+
+None. The plan's signatures and names are kept (`Distance::is_too_far(&self, position, point)` takes the camera's
+position as a parameter, as the plan declares it). The code is in one file (`components.rs`), as K0's step decided.
+
+### C lookups
+
+| Function | Kind | What the C showed that the plan did not say |
+|---|---|---|
+| `func_80115618` | unverifiable (the arccosine's table, constants and the order of the calls) | the order: the player, `func_800F6C5C`, `func_800F5680`, then (only for a floor normal higher than 0.6) the player's position, the camera's position, `player - camera` normalised, the arccosine of its dot product with the normal, the signed difference 90 minus the angle, the sum with the pitch and the offset wrapped into -180 to 180; the minimum (set, or raised) and then, when a maximum is set, the maximum raised to the minimum |
+| `func_80115750` | plan unclear (conditions) | the slope's limit is asked when the byte at +0x10 is set and the byte at +0x1C is 0; the minimum is tested with `func_800F1DCC(pitch, min)` and the maximum with `func_800F1DCC(max, pitch)`, each after its flag |
+| `func_80115C40`, `func_80115CA4` | plan unclear (the contract row gives no condition) | a bound is replaced unless one is set that the new value does not pass (`!(min < minimum)`), the new value is held to the other bound when that one is set, the flag is set |
+| `func_80112C3C` | plan unclear | the kinds 1, 2 and 5 call `func_800F1738` with the two angles; 3 and 4 compare with the first angle (`< 0` and `> 0` of `func_800F1DCC(yaw, angle)`); any other kind returns the yaw |
+| `func_80115580` | plan unclear | the factor 1.5, the comparison of the squared limit with the squared distance (`func_800EEB40`), the position through `func_801107F0` |
+| `func_80116088` | plan unclear | the helper `func_800F1E6C` writes through `sway + 0x28` directly, the flag at +0x2C is set only when it answers 1 |
+| the getters and stores (`func_80112518`, `func_80112570`, `func_801125E8`, `func_80112788`, `func_801155E8`, `func_80115444`, `func_80115858`, `func_80115870`, `func_801163A0`) | plan unclear (the contract rows give no stores) | the offsets and the one conversion in `func_80115870` (the byte is 0 for an offset equal to 0, 1 otherwise) |
+
+### Findings
+
+- **[A]** `limit_by_slope` takes the floor normal `func_800F5680` writes to be a unit vector (a triangle's normal): the arccosine's argument stays inside the table's domain (up to about 1.0000076); beyond it `bt_core`'s `arccos_degrees` panics where the original reads past its index table. The entries fix the normal to unit vectors; a random normal would leave the domain.
+- **[A]** The pitch's flag bytes at +0x10 to +0x12 are 0 or 1 in the original (stores of comparisons or the literal 1), as the earlier steps assume; `set_slope_offset` stores exactly that.
+- **[D]** `func_80115580`, `func_80116088`, `func_80112570`: vector and pointer arguments declared `s32` (a pointer, or a twelve-byte buffer: the position goes into `s32 cam_pos` / `s32 unk_0`); `func_80115858` and `func_801163A0` have no return type; `func_80112788`, `func_80115C40` and `func_80115CA4` have no caller (DECOMP_NOTES fragment).
+- **[Q, B-10]** `Yaw::clamp`, `limit_by_slope`, `clamp_pitch`, `set_sway_reference`: with the B-10 values on 2 of 311, 4 of 372, 5 of 311, 6 of 311, 4 of 313 and 8 of 307 cases differ, every one with a B-10 value (`b10` switches with reasons in the specification; rows for DEVIATIONS section 5 in the fragment). Unreachable: angles in degrees and world coordinates.
+- No function without a caller among the compared ones except `func_80112788`, `func_80115C40`, `func_80115CA4` (ported, doc "No caller in the game").
+
+### Glitch candidates and narrowed domains
+
+None. (`limit_by_slope`'s arccosine panics beyond its table as `bt_core` documents; see [A] above. The angle wraps stop on a float trap as the original does, `traps = "float_to_int"`.)
+
+### Deferred entries closed
+
+None.
+
+### Changes to code on main and why
+
+- `actors/framework/world.rs`: the two `PlayerWorld` methods above (appended at the end of the trait).
+- `actors/framework/test_stubs.rs`: the macro `unreached_player_slope!`, included in `unreached_player_world!`; one line in each of the four unit-test worlds that list the gates' macro (`population.rs`, `kit/util.rs`, two in `player_sense.rs`); two explicit bodies in the unit-test world of `subsystems/dialog.rs`.
+- Runner: `framework_stubs.rs` (the macro's copy), one line in twelve adapter worlds, explicit bodies in five, real bodies in `subsystems_camera_k1a_world.rs`.
+
+### Mutation check and gate
+
+The ticket, the counts and the result path are in the final answer (this report is part of the hashed tree and is written before the last submit). Oracle runs until green: 4 of the unit's test (the first showed the B-10 case of `Yaw::clamp` and the missing `allow` of the vector copy in the position getter, the second the same `allow` in the slope's entries, the third the remaining B-10 switches, the fourth was green) and the B-10 test. The gate runs are in the final answer.
+
+### Decisions a reviewer should check
+
+- `Pitch::raise_min` and `lower_max` keep the original's `!(a < b)` as written (`#[allow(clippy::neg_cmp_op_on_partial_ord)]`); with NaN excluded (the console traps on a NaN comparison) it is `a >= b`.
+- `set_sway_reference` stores 0.0 into the reference yaw when the point lies straight above or below the player (the helper's own behaviour; compared).
+- The new `PlayerWorld` methods are in the trait of stage F's `world.rs`, appended at its end, by D-4b-5.

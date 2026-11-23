@@ -20,6 +20,13 @@
 # the plan merges the wrapper that clears the reference yaw with the function it
 # calls; the entry is the wrapper, func_80116218 runs for real inside it).
 #
+# Step rest_camera_components (unit w4b_rest_camera_components, worker w6) adds
+# the plan's last 17 functions at the end of the file (section "step
+# rest_camera_components"): the getters and stores of the target, roll, pitch and
+# sway, the yaw's and the distance's clamps, the too-far test and far limit, the
+# pitch's frame limits, the slope's limit (limit_by_slope, clamp_pitch) and the
+# sway's reference yaw. The seven size functions of the plan are dropped.
+#
 # The functions work on one component each, which the camera's header points to
 # (the dynamic camera, one pointer per component at +0x04 to +0x60). The layout
 # DynamicCamera has only the seven pointers these functions follow, each to an
@@ -1231,3 +1238,699 @@ stubs = [
   { callee = "func_800F5A00", args = ["i32", { out = "f32[3]", range = [-1500.0, 1500.0], special = [0.0] }] },
 ]
 notes = "A pitch request: the start unless one runs, the target, the time 0, the duration (the angle times 1.2 over the speed), the request on."
+
+# ---- step rest_camera_components (unit w4b_rest_camera_components, worker w6): the plan's remaining 17 functions ----
+#
+# The getters and stores of the components (func_80112518, func_80112570,
+# func_801125E8, func_80112788, func_80115444, func_801155E8, func_80115858,
+# func_80115870, func_801163A0), the clamps (func_80112C3C, func_80115358), the
+# pitch's frame limits (func_80115C40, func_80115CA4), the distance's too-far
+# test (func_80115580), the slope's limit of the pitch (func_80115618,
+# func_80115750) and the sway's reference yaw (func_80116088). The seven size
+# functions of the plan (func_80112160, func_801125B0, func_801127A0,
+# func_80114D90, func_80115350, func_80115610, func_80115EA0) are dropped (the
+# component's size is the adapter's layout; nothing to compare).
+#
+# The slope's limit asks the player (stable, floor normal, position): stubs, with
+# the floor normal a unit vector fixed per entry (the original's normal is a
+# triangle's unit normal; the arccosine's table stops beyond 1.0000076, so a
+# random normal would leave its domain). The vector library, the angle helpers
+# and the arccosine run for real.
+
+[[layout]]
+name = "SlopePitch"
+size = 0x38
+fields = [
+  { offset = 0x00, type = "f32", name = "min", range = [-90.0, 90.0], special = [0.0] },
+  { offset = 0x04, type = "f32", name = "max", range = [-90.0, 90.0], special = [0.0] },
+  { offset = 0x08, type = "f32", name = "slope_offset", range = [-90.0, 90.0], special = [0.0, 10.0] },
+  { offset = 0x0C, type = "i32", name = "band", range = [-1.0, 3.0], special = [0, 1, 2] },
+  { offset = 0x10, type = "u8", name = "slope_on", range = [0.0, 1.0] },
+  { offset = 0x11, type = "u8", name = "has_min", range = [0.0, 1.0] },
+  { offset = 0x12, type = "u8", name = "has_max", range = [0.0, 1.0] },
+  { offset = 0x14, type = "f32", name = "low", range = [-90.0, 90.0] },
+  { offset = 0x18, type = "f32", name = "high", range = [-90.0, 90.0] },
+  { offset = 0x1C, type = "u8", name = "slope_suppressed", special = [0, 1, 255] },
+  { offset = 0x1D, type = "u8", name = "turning", range = [0.0, 1.0] },
+  { offset = 0x20, type = "f32", name = "target", range = [-90.0, 90.0] },
+  { offset = 0x24, type = "f32", name = "current", range = [-90.0, 90.0] },
+  { offset = 0x28, type = "f32", name = "velocity", range = [-300.0, 300.0] },
+  { offset = 0x2C, type = "f32", name = "elapsed", range = [0.0, 10.0] },
+  { offset = 0x30, type = "f32", name = "duration", range = [0.0, 10.0] },
+]
+
+# The pitch of a case whose slope limit is always on and not suppressed, so that
+# the limit is asked on every call (clamp_pitch).
+[[layout]]
+name = "SlopedPitch"
+size = 0x38
+fields = [
+  { offset = 0x00, type = "f32", name = "min", range = [-90.0, 90.0], special = [0.0] },
+  { offset = 0x04, type = "f32", name = "max", range = [-90.0, 90.0], special = [0.0] },
+  { offset = 0x08, type = "f32", name = "slope_offset", range = [-90.0, 90.0], special = [0.0, 10.0] },
+  { offset = 0x0C, type = "i32", name = "band", range = [-1.0, 3.0], special = [0, 1, 2] },
+  { offset = 0x10, type = "u8", name = "slope_on", range = [1.0, 1.0] },
+  { offset = 0x11, type = "u8", name = "has_min", range = [0.0, 1.0] },
+  { offset = 0x12, type = "u8", name = "has_max", range = [0.0, 1.0] },
+  { offset = 0x14, type = "f32", name = "low", range = [-90.0, 90.0] },
+  { offset = 0x18, type = "f32", name = "high", range = [-90.0, 90.0] },
+  { offset = 0x1C, type = "u8", name = "slope_suppressed", range = [0.0, 0.0] },
+  { offset = 0x1D, type = "u8", name = "turning", range = [0.0, 1.0] },
+  { offset = 0x20, type = "f32", name = "target", range = [-90.0, 90.0] },
+  { offset = 0x24, type = "f32", name = "current", range = [-90.0, 90.0] },
+  { offset = 0x28, type = "f32", name = "velocity", range = [-300.0, 300.0] },
+  { offset = 0x2C, type = "f32", name = "elapsed", range = [0.0, 10.0] },
+  { offset = 0x30, type = "f32", name = "duration", range = [0.0, 10.0] },
+]
+
+# The camera of the slope's limit: the player (+0x68), the position (+0x74) and
+# the pitch (+0x3C).
+[[layout]]
+name = "SlopeCamera"
+size = 0x98
+fields = [
+  { offset = 0x3C, type = "ptr", name = "pitch", points_to = "SlopePitch" },
+  { offset = 0x68, type = "i32", name = "player", range = [-1.0, 7.0], special = [0, 1, 7] },
+  { offset = 0x74, type = "f32[3]", name = "position", range = [-2000.0, 2000.0], special = [0.0] },
+]
+
+[[layout]]
+name = "SlopedCamera"
+size = 0x98
+fields = [
+  { offset = 0x3C, type = "ptr", name = "pitch", points_to = "SlopedPitch" },
+  { offset = 0x68, type = "i32", name = "player", range = [-1.0, 7.0], special = [0, 1, 7] },
+  { offset = 0x74, type = "f32[3]", name = "position", range = [-2000.0, 2000.0], special = [0.0] },
+]
+
+# ---- the target (core2/1EEBA50.c) ----
+
+[[function]]
+original = "func_80112518"
+rust = "Target::mode"
+returns = "u32"
+inputs = [
+  { name = "camera", type = "DynamicCamera*" },
+]
+notes = "The target's mode word (+0x00), any value (the layout draws -2 to 8)."
+
+[[function]]
+original = "func_80112570"
+rust = "Target::set_extra"
+inputs = [
+  { name = "camera", type = "DynamicCamera*" },
+  { name = "vec", type = "f32[3]", range = [-3000.0, 3000.0], special = [0.0] },
+  { name = "value", type = "f32", range = [-3000.0, 3000.0], special = [0.0, 1.0] },
+]
+allow = ["func_800EE7F8"]
+notes = "The caller's vector is copied to +0x18 of the target (func_800EE7F8) and the value stored at +0x24; the rest of the target (the layout's random mode, focus, speeds and held point) stays."
+
+# ---- the roll (core2/1EEBEA0.c) ----
+
+[[function]]
+original = "func_801125E8"
+rust = "Roll::roll"
+returns = "f32"
+inputs = [
+  { name = "camera", type = "DynamicCamera*" },
+]
+notes = "The roll (+0x0C)."
+
+[[function]]
+original = "func_80112788"
+rust = "Roll::factor"
+returns = "f32"
+inputs = [
+  { name = "camera", type = "DynamicCamera*" },
+]
+notes = "The factor (+0x08). No caller in the game (D-21 does not apply: it is an ordinary getter, ported and compared)."
+
+# ---- the yaw (core2/1EEC090.c) ----
+
+# The yaw's limit with every kind the function tells apart (the layout draws the
+# kinds -1 to 6, the leaves store 1 to 5), the angles with the values the arc's
+# tests are sensitive to.
+[[layout]]
+name = "ClampedYaw"
+size = 0x24
+fields = [
+  { offset = 0x00, type = "f32", name = "limit_from", range = [-720.0, 720.0], special = [0.0, 90.0, -90.0, 180.0, 359.5] },
+  { offset = 0x04, type = "f32", name = "limit_to", range = [-720.0, 720.0], special = [0.0, 90.0, -90.0, 180.0, 359.5] },
+  { offset = 0x08, type = "i32", name = "limit", range = [-1.0, 6.0], special = [0, 1, 2, 3, 4, 5, 6, -1] },
+  { offset = 0x0C, type = "i16", name = "request", range = [-1.0, 3.0] },
+  { offset = 0x0E, type = "i16", name = "priority", range = [-1.0, 3.0] },
+  { offset = 0x10, type = "f32", name = "target_yaw", range = [-720.0, 720.0] },
+  { offset = 0x14, type = "f32", name = "yaw", range = [-720.0, 720.0] },
+  { offset = 0x18, type = "f32", name = "speed", range = [-100.0, 100.0] },
+  { offset = 0x1C, type = "f32", name = "elapsed", range = [0.0, 10.0] },
+  { offset = 0x20, type = "f32", name = "duration", range = [0.0, 10.0] },
+]
+
+[[layout]]
+name = "ClampedYawCamera"
+size = 0x98
+fields = [
+  { offset = 0x60, type = "ptr", name = "yaw", points_to = "ClampedYaw" },
+]
+
+# One side of the limit (the kinds 3 and 4): the limit's angle fixed at 90 and
+# the yaw at, just below and above it, and a half turn and a whole turn from it.
+[[layout]]
+name = "OneSidedYaw3"
+size = 0x24
+fields = [
+  { offset = 0x00, type = "f32", name = "limit_from", range = [90.0, 90.0] },
+  { offset = 0x04, type = "f32", name = "limit_to", range = [-720.0, 720.0] },
+  { offset = 0x08, type = "i32", name = "limit", range = [3.0, 3.0] },
+  { offset = 0x0C, type = "i16", name = "request", range = [-1.0, 3.0] },
+  { offset = 0x0E, type = "i16", name = "priority", range = [-1.0, 3.0] },
+  { offset = 0x10, type = "f32", name = "target_yaw", range = [-720.0, 720.0] },
+  { offset = 0x14, type = "f32", name = "yaw", range = [-720.0, 720.0] },
+  { offset = 0x18, type = "f32", name = "speed", range = [-100.0, 100.0] },
+  { offset = 0x1C, type = "f32", name = "elapsed", range = [0.0, 10.0] },
+  { offset = 0x20, type = "f32", name = "duration", range = [0.0, 10.0] },
+]
+
+[[layout]]
+name = "OneSidedYaw4"
+size = 0x24
+fields = [
+  { offset = 0x00, type = "f32", name = "limit_from", range = [90.0, 90.0] },
+  { offset = 0x04, type = "f32", name = "limit_to", range = [-720.0, 720.0] },
+  { offset = 0x08, type = "i32", name = "limit", range = [4.0, 4.0] },
+  { offset = 0x0C, type = "i16", name = "request", range = [-1.0, 3.0] },
+  { offset = 0x0E, type = "i16", name = "priority", range = [-1.0, 3.0] },
+  { offset = 0x10, type = "f32", name = "target_yaw", range = [-720.0, 720.0] },
+  { offset = 0x14, type = "f32", name = "yaw", range = [-720.0, 720.0] },
+  { offset = 0x18, type = "f32", name = "speed", range = [-100.0, 100.0] },
+  { offset = 0x1C, type = "f32", name = "elapsed", range = [0.0, 10.0] },
+  { offset = 0x20, type = "f32", name = "duration", range = [0.0, 10.0] },
+]
+
+[[layout]]
+name = "OneSidedCamera3"
+size = 0x98
+fields = [
+  { offset = 0x60, type = "ptr", name = "yaw", points_to = "OneSidedYaw3" },
+]
+
+[[layout]]
+name = "OneSidedCamera4"
+size = 0x98
+fields = [
+  { offset = 0x60, type = "ptr", name = "yaw", points_to = "OneSidedYaw4" },
+]
+
+[[function]]
+original = "func_80112C3C"
+b10 = "The yaw and the limit's angles take values just above the smallest normal float (the input and the layout's fields); the difference of two nearly equal ones is subnormal: the console flushes it to zero (a difference of 0, the yaw is kept or clamped by the sign tests) and the port's angle wrap converts the subnormal quotient and stops (a float trap, 2 of 311 cases with the values on; with them off none, and every differing case holds such a value). Unreachable through the callers: the yaw and the limit's angles are degrees from a player's heading or a literal of the leaves (findings report, DEVIATIONS section 5)."
+rust = "Yaw::clamp"
+returns = "f32"
+inputs = [
+  { name = "camera", type = "ClampedYawCamera*" },
+  { name = "yaw", type = "f32", range = [-720.0, 720.0], special = [0.0, 90.0, -90.0, 180.0, 359.5] },
+]
+allow = ["func_800F1738", "func_800F1DCC", "func_80013728", "mlAbsF", "sqrtf"]
+traps = "float_to_int"
+notes = "The limit's kind (+0x08): 1, 2 and 5 hold the yaw to the arc from +0x00 to +0x04 (func_800F1738 runs for real), 3 and 4 to one side of +0x00, any other kind leaves it."
+
+[[function]]
+original = "func_80112C3C"
+rust = "Yaw::clamp"
+returns = "f32"
+inputs = [
+  { name = "camera", type = "OneSidedCamera3*" },
+  { name = "yaw", type = "f32", range = [0.0, 360.0], special = [89.0, 90.0, 91.0, 270.0, -90.0, 450.0, 89.99999, 90.00001] },
+]
+allow = ["func_800F1738", "func_800F1DCC", "func_80013728", "mlAbsF", "sqrtf"]
+traps = "float_to_int"
+notes = "The kind 3 with the limit's angle 90: the yaw before it (a negative difference) becomes 90, at it or beyond it stays; a half turn away and a whole turn on are the wrap's cases."
+
+[[function]]
+original = "func_80112C3C"
+rust = "Yaw::clamp"
+returns = "f32"
+inputs = [
+  { name = "camera", type = "OneSidedCamera4*" },
+  { name = "yaw", type = "f32", range = [0.0, 360.0], special = [89.0, 90.0, 91.0, 270.0, -90.0, 450.0, 89.99999, 90.00001] },
+]
+allow = ["func_800F1738", "func_800F1DCC", "func_80013728", "mlAbsF", "sqrtf"]
+traps = "float_to_int"
+notes = "The kind 4 with the limit's angle 90: the yaw beyond it (a positive difference) becomes 90, at it or before it stays."
+
+# ---- the distance (core2/1EEEC40.c) ----
+
+[[layout]]
+name = "FrameRange"
+size = 0x1C
+fields = [
+  { offset = 0x00, type = "f32", name = "near", range = [0.0, 4000.0] },
+  { offset = 0x04, type = "f32", name = "far", range = [0.0, 4000.0] },
+  { offset = 0x08, type = "f32", name = "height", range = [-1000.0, 1000.0] },
+  { offset = 0x0C, type = "f32", name = "current_min", range = [0.0, 4000.0], special = [0.0, 100.0, 3000.0] },
+  { offset = 0x10, type = "f32", name = "current_max", range = [0.0, 4000.0], special = [0.0, 100.0, 3000.0] },
+  { offset = 0x14, type = "f32", name = "min", range = [0.0, 4000.0] },
+  { offset = 0x18, type = "f32", name = "max", range = [0.0, 4000.0] },
+]
+
+[[layout]]
+name = "RangedCamera"
+size = 0x98
+fields = [
+  { offset = 0x14, type = "ptr", name = "distance", points_to = "FrameRange" },
+]
+
+# The camera of the too-far test: the distance (+0x14) and the position (+0x74).
+[[layout]]
+name = "FarDistance"
+size = 0x1C
+fields = [
+  { offset = 0x0C, type = "f32", name = "current_min", range = [0.0, 3000.0] },
+  { offset = 0x10, type = "f32", name = "current_max", range = [0.0, 3000.0], special = [0.0, 2.0, 1000.0] },
+]
+
+[[layout]]
+name = "FarCamera"
+size = 0x98
+fields = [
+  { offset = 0x14, type = "ptr", name = "distance", points_to = "FarDistance" },
+  { offset = 0x74, type = "f32[3]", name = "position", range = [-3000.0, 3000.0], special = [0.0] },
+]
+
+# The edge of the test: the frame's maximum 2 (the limit 3, its square 9) and the
+# camera at (x, 0, 0) from a point at the origin: the squared distance is 9 at
+# x = 3 (not too far: the test is a strict less-than) and one step either side.
+[[layout]]
+name = "EdgeDistance"
+size = 0x1C
+fields = [
+  { offset = 0x10, type = "f32", name = "current_max", range = [2.0, 2.0] },
+]
+
+[[layout]]
+name = "EdgeCamera"
+size = 0x98
+fields = [
+  { offset = 0x14, type = "ptr", name = "distance", points_to = "EdgeDistance" },
+  { offset = 0x74, type = "f32", name = "x", range = [3.0, 3.0], special = [2.9999998, 3.0, 3.0000002, -3.0, -3.0000002, -2.9999998] },
+  { offset = 0x78, type = "f32", name = "y", range = [0.0, 0.0] },
+  { offset = 0x7C, type = "f32", name = "z", range = [0.0, 0.0] },
+]
+
+[[function]]
+original = "func_80115358"
+rust = "Distance::clamp"
+returns = "f32"
+inputs = [
+  { name = "camera", type = "RangedCamera*" },
+  { name = "distance", type = "f32", range = [0.0, 4000.0], special = [0.0, -0.0, 100.0, 3000.0, 4000.0] },
+]
+notes = "The distance raised to the frame's minimum (+0x0C), else lowered to the frame's maximum (+0x10); the layout draws the two independently, so the minimum may lie above the maximum (the minimum is tested first)."
+
+[[function]]
+original = "func_80115444"
+rust = "Distance::current_range"
+inputs = [
+  { name = "camera", type = "DynamicCamera*" },
+  { name = "min_out", type = "f32[1]", range = [-1000.0, 1000.0] },
+  { name = "max_out", type = "f32[1]", range = [-1000.0, 1000.0] },
+]
+notes = "The frame's minimum and maximum are written through the two pointers (the Rust method returns the pair; the adapter writes them into the arrays)."
+
+[[function]]
+original = "func_80115580"
+rust = "Distance::is_too_far"
+returns = "i32"
+inputs = [
+  { name = "camera", type = "FarCamera*" },
+  { name = "target", type = "f32[3]", range = [-3000.0, 3000.0], special = [0.0] },
+]
+allow = ["func_801107F0", "func_800EE7F8", "func_800EEB40"]
+notes = "Whether the squared distance from the camera's position to the point exceeds the square of 1.5 times the frame's maximum; the original returns the word 0 or 1."
+
+[[function]]
+original = "func_80115580"
+rust = "Distance::is_too_far"
+returns = "i32"
+inputs = [
+  { name = "camera", type = "EdgeCamera*" },
+  { name = "target", type = "f32[3]", range = [0.0, 0.0] },
+]
+allow = ["func_801107F0", "func_800EE7F8", "func_800EEB40"]
+notes = "The edge of the test: the frame's maximum 2 (the limit 3) and the squared distance 9 at the camera x = 3, one step either side: not too far at 9 exactly."
+
+[[function]]
+original = "func_801155E8"
+rust = "Distance::far_limit"
+returns = "f32"
+inputs = [
+  { name = "camera", type = "DynamicCamera*" },
+]
+notes = "1.5 times the frame's maximum (+0x10)."
+
+# ---- the pitch (core2/1EEEF00.c) ----
+
+[[layout]]
+name = "BoundedPitch"
+size = 0x38
+fields = [
+  { offset = 0x00, type = "f32", name = "min", range = [-90.0, 90.0], special = [0.0, 10.0, -10.0] },
+  { offset = 0x04, type = "f32", name = "max", range = [-90.0, 90.0], special = [0.0, 10.0, -10.0] },
+  { offset = 0x08, type = "f32", name = "slope_offset", range = [-90.0, 90.0] },
+  { offset = 0x0C, type = "i32", name = "band", range = [-1.0, 3.0] },
+  { offset = 0x10, type = "u8", name = "slope_on", range = [0.0, 1.0] },
+  { offset = 0x11, type = "u8", name = "has_min", range = [0.0, 1.0] },
+  { offset = 0x12, type = "u8", name = "has_max", range = [0.0, 1.0] },
+  { offset = 0x14, type = "f32", name = "low", range = [-90.0, 90.0] },
+  { offset = 0x18, type = "f32", name = "high", range = [-90.0, 90.0] },
+  { offset = 0x1C, type = "u8", name = "slope_suppressed", special = [0, 1, 255] },
+  { offset = 0x1D, type = "u8", name = "turning", range = [0.0, 1.0] },
+  { offset = 0x20, type = "f32", name = "target", range = [-90.0, 90.0] },
+  { offset = 0x24, type = "f32", name = "current", range = [-90.0, 90.0] },
+  { offset = 0x28, type = "f32", name = "velocity", range = [-300.0, 300.0] },
+  { offset = 0x2C, type = "f32", name = "elapsed", range = [0.0, 10.0] },
+  { offset = 0x30, type = "f32", name = "duration", range = [0.0, 10.0] },
+]
+
+[[layout]]
+name = "BoundedCamera"
+size = 0x98
+fields = [
+  { offset = 0x3C, type = "ptr", name = "pitch", points_to = "BoundedPitch" },
+]
+
+[[function]]
+original = "func_80115858"
+rust = "Pitch::set_band_mode"
+inputs = [
+  { name = "camera", type = "DynamicCamera*" },
+  { name = "mode", type = "i32", range = [-2.0, 4.0], special = [0, 1, 2, -1, 2147483647, -2147483648] },
+]
+notes = "Stores the band's mode word (+0x0C), any value."
+
+[[function]]
+original = "func_80115870"
+rust = "Pitch::set_slope_offset"
+inputs = [
+  { name = "camera", type = "DynamicCamera*" },
+  { name = "offset", type = "f32", range = [-90.0, 90.0], special = [0.0, -0.0, 1.0, -1.0, 10.0] },
+]
+notes = "The offset is stored at +0x08, and the byte at +0x10 is 0 for an offset of 0 (-0 included) and 1 for any other."
+
+[[function]]
+original = "func_80115C40"
+rust = "Pitch::raise_min"
+inputs = [
+  { name = "camera", type = "BoundedCamera*" },
+  { name = "min", type = "f32", range = [-90.0, 90.0], special = [0.0, -0.0, 10.0, -10.0, 9.999999, 10.000001] },
+]
+notes = "A minimum is set unless one is set already that the new one lies below; the new one is held to the maximum when one is set."
+
+[[function]]
+original = "func_80115CA4"
+rust = "Pitch::lower_max"
+inputs = [
+  { name = "camera", type = "BoundedCamera*" },
+  { name = "max", type = "f32", range = [-90.0, 90.0], special = [0.0, -0.0, 10.0, -10.0, 9.999999, 10.000001] },
+]
+notes = "A maximum is set unless one is set already that lies below the new one; the new one is held to the minimum when one is set."
+
+# The slope's limit. The stable answer is drawn; the floor normal is one unit
+# vector per entry (above 0.6 in height, at it and just above it), the player's
+# position a stub vector.
+[[function]]
+original = "func_80115618"
+b10 = "The pitch, the offset, the stubs' vectors and the camera's position take values just above the smallest normal float; the direction from the camera to the player (a difference of two such values), its length and the sum of the pitch, the slope difference and the offset are subnormal or cancel to subnormal where the values are nearly equal: the console flushes them to zero (a zero direction, no float trap) and the port's angle wrap converts the subnormal quotient and stops (a float trap). Unreachable through the callers: the pitch and the offset are degrees of a camera mode or a literal, the positions world coordinates (findings report, DEVIATIONS section 5)."
+rust = "limit_by_slope"
+inputs = [
+  { name = "camera", type = "SlopeCamera*" },
+  { name = "pitch", type = "f32", range = [-90.0, 90.0], special = [0.0, 45.0, -45.0] },
+  { name = "offset", type = "f32", range = [-90.0, 90.0], special = [0.0, 10.0] },
+]
+allow = ["func_80110840", "func_801107B0", "func_801107F0", "func_800EE7F8", "func_800EF3DC", "func_800EF2A0", "func_800EEAA4", "func_80013A7C", "func_80013ABC", "func_800F1DCC", "func_80013728", "func_800EEF94", "mlAbsF", "sqrtf"]
+traps = "float_to_int"
+stubs = [
+  { callee = "func_800F6C5C", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F5680", args = ["i32", { out = "f32[3]", value = [0.0, 1.0, 0.0] }] },
+  { callee = "func_800F5A00", args = ["i32", { out = "f32[3]", range = [-1500.0, 1500.0], special = [0.0] }] },
+]
+notes = "A stable player on a level floor (normal (0, 1, 0)): the direction from the camera to the player against the normal gives the slope's angle; the limit becomes the minimum (or raises it) and raises the maximum."
+
+[[function]]
+original = "func_80115618"
+rust = "limit_by_slope"
+inputs = [
+  { name = "camera", type = "SlopeCamera*" },
+  { name = "pitch", type = "f32", range = [-90.0, 90.0], special = [0.0, 45.0, -45.0] },
+  { name = "offset", type = "f32", range = [-90.0, 90.0], special = [0.0, 10.0] },
+]
+allow = ["func_80110840", "func_801107B0", "func_801107F0", "func_800EE7F8", "func_800EF3DC", "func_800EF2A0", "func_800EEAA4", "func_80013A7C", "func_80013ABC", "func_800F1DCC", "func_80013728", "func_800EEF94", "mlAbsF", "sqrtf"]
+traps = "float_to_int"
+stubs = [
+  { callee = "func_800F6C5C", args = ["i32"], returns = "i32", value = 1 },
+  { callee = "func_800F5680", args = ["i32", { out = "f32[3]", value = [0.6, 0.8, 0.0] }] },
+  { callee = "func_800F5A00", args = ["i32", { out = "f32[3]", range = [-1500.0, 1500.0], special = [0.0] }] },
+]
+notes = "A tilted floor (normal (0.6, 0.8, 0)), the player always stable."
+
+[[function]]
+original = "func_80115618"
+rust = "limit_by_slope"
+inputs = [
+  { name = "camera", type = "SlopeCamera*" },
+  { name = "pitch", type = "f32", range = [-90.0, 90.0], special = [0.0, 45.0, -45.0] },
+  { name = "offset", type = "f32", range = [-90.0, 90.0], special = [0.0, 10.0] },
+]
+allow = ["func_80110840", "func_801107B0", "func_801107F0", "func_800EE7F8", "func_800EF3DC", "func_800EF2A0", "func_800EEAA4", "func_80013A7C", "func_80013ABC", "func_800F1DCC", "func_80013728", "func_800EEF94", "mlAbsF", "sqrtf"]
+traps = "float_to_int"
+stubs = [
+  { callee = "func_800F6C5C", args = ["i32"], returns = "i32", value = 1 },
+  { callee = "func_800F5680", args = ["i32", { out = "f32[3]", value = [0.8, 0.6, 0.0] }] },
+  { callee = "func_800F5A00", args = ["i32", { out = "f32[3]", range = [-1500.0, 1500.0], special = [0.0] }] },
+]
+notes = "The floor normal's height at the threshold 0.6 exactly: the strict test fails, nothing is stored."
+
+[[function]]
+original = "func_80115618"
+rust = "limit_by_slope"
+inputs = [
+  { name = "camera", type = "SlopeCamera*" },
+  { name = "pitch", type = "f32", range = [-90.0, 90.0], special = [0.0, 45.0, -45.0] },
+  { name = "offset", type = "f32", range = [-90.0, 90.0], special = [0.0, 10.0] },
+]
+allow = ["func_80110840", "func_801107B0", "func_801107F0", "func_800EE7F8", "func_800EF3DC", "func_800EF2A0", "func_800EEAA4", "func_80013A7C", "func_80013ABC", "func_800F1DCC", "func_80013728", "func_800EEF94", "mlAbsF", "sqrtf"]
+traps = "float_to_int"
+stubs = [
+  { callee = "func_800F6C5C", args = ["i32"], returns = "i32", value = 1 },
+  { callee = "func_800F5680", args = ["i32", { out = "f32[3]", value = [0.8, 0.6000001, 0.0] }] },
+  { callee = "func_800F5A00", args = ["i32", { out = "f32[3]", range = [-1500.0, 1500.0], special = [0.0] }] },
+]
+notes = "The floor normal's height one step above 0.6: the limit is stored."
+
+[[function]]
+original = "func_80115750"
+b10 = "The pitch, the offset, the stubs' vectors and the camera's position take values just above the smallest normal float; the direction from the camera to the player (a difference of two such values), its length and the sum of the pitch, the slope difference and the offset are subnormal or cancel to subnormal where the values are nearly equal: the console flushes them to zero (a zero direction, no float trap) and the port's angle wrap converts the subnormal quotient and stops (a float trap). Unreachable through the callers: the pitch and the offset are degrees of a camera mode or a literal, the positions world coordinates (findings report, DEVIATIONS section 5)."
+rust = "clamp_pitch"
+returns = "f32"
+inputs = [
+  { name = "camera", type = "SlopeCamera*" },
+  { name = "pitch", type = "f32", range = [-90.0, 90.0], special = [0.0, 45.0, -45.0, 10.0, -10.0] },
+]
+allow = ["func_80115618", "func_80110840", "func_801107B0", "func_801107F0", "func_800EE7F8", "func_800EF3DC", "func_800EF2A0", "func_800EEAA4", "func_80013A7C", "func_80013ABC", "func_800F1DCC", "func_80013728", "func_800EEF94", "mlAbsF", "sqrtf"]
+traps = "float_to_int"
+stubs = [
+  { callee = "func_800F6C5C", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F5680", args = ["i32", { out = "f32[3]", value = [0.0, 1.0, 0.0] }] },
+  { callee = "func_800F5A00", args = ["i32", { out = "f32[3]", range = [-1500.0, 1500.0], special = [0.0] }] },
+]
+notes = "The slope's limit is asked when the slope byte (+0x10) is set and the suppress byte (+0x1C) is 0 (the layout draws both, the suppress byte 0, 1 and 255); then the pitch is held to the set minimum and maximum."
+
+[[function]]
+original = "func_80115750"
+b10 = "The pitch, the offset, the stubs' vectors and the camera's position take values just above the smallest normal float; the direction from the camera to the player (a difference of two such values), its length and the sum of the pitch, the slope difference and the offset are subnormal or cancel to subnormal where the values are nearly equal: the console flushes them to zero (a zero direction, no float trap) and the port's angle wrap converts the subnormal quotient and stops (a float trap). Unreachable through the callers: the pitch and the offset are degrees of a camera mode or a literal, the positions world coordinates (findings report, DEVIATIONS section 5)."
+rust = "clamp_pitch"
+returns = "f32"
+inputs = [
+  { name = "camera", type = "SlopedCamera*" },
+  { name = "pitch", type = "f32", range = [-90.0, 90.0], special = [0.0, 45.0, -45.0, 10.0, -10.0] },
+]
+allow = ["func_80115618", "func_80110840", "func_801107B0", "func_801107F0", "func_800EE7F8", "func_800EF3DC", "func_800EF2A0", "func_800EEAA4", "func_80013A7C", "func_80013ABC", "func_800F1DCC", "func_80013728", "func_800EEF94", "mlAbsF", "sqrtf"]
+traps = "float_to_int"
+stubs = [
+  { callee = "func_800F6C5C", args = ["i32"], returns = "i32", value = 1 },
+  { callee = "func_800F5680", args = ["i32", { out = "f32[3]", value = [0.6, 0.8, 0.0] }] },
+  { callee = "func_800F5A00", args = ["i32", { out = "f32[3]", range = [-1500.0, 1500.0], special = [0.0] }] },
+]
+notes = "The slope's limit asked on every call (slope byte 1, suppress byte 0), on a tilted floor, always stable."
+
+[[function]]
+original = "func_80115750"
+b10 = "The pitch, the offset, the stubs' vectors and the camera's position take values just above the smallest normal float; the direction from the camera to the player (a difference of two such values), its length and the sum of the pitch, the slope difference and the offset are subnormal or cancel to subnormal where the values are nearly equal: the console flushes them to zero (a zero direction, no float trap) and the port's angle wrap converts the subnormal quotient and stops (a float trap). Unreachable through the callers: the pitch and the offset are degrees of a camera mode or a literal, the positions world coordinates (findings report, DEVIATIONS section 5)."
+rust = "clamp_pitch"
+returns = "f32"
+inputs = [
+  { name = "camera", type = "BoundedCamera*" },
+  { name = "pitch", type = "f32", range = [-90.0, 90.0], special = [0.0, -0.0, 10.0, -10.0, 9.999999, 10.000001, 170.0, -170.0, 370.0, -350.0, 350.0] },
+]
+allow = ["func_80115618", "func_80110840", "func_801107B0", "func_801107F0", "func_800EE7F8", "func_800EF3DC", "func_800EF2A0", "func_800EEAA4", "func_80013A7C", "func_80013ABC", "func_800F1DCC", "func_80013728", "func_800EEF94", "mlAbsF", "sqrtf"]
+traps = "float_to_int"
+stubs = [
+  { callee = "func_800F6C5C", args = ["i32"], returns = "i32", value = 0 },
+  { callee = "func_800F5680", args = ["i32", { out = "f32[3]", value = [0.0, 1.0, 0.0] }] },
+  { callee = "func_800F5A00", args = ["i32", { out = "f32[3]", range = [-1500.0, 1500.0], special = [0.0] }] },
+]
+notes = "The stored limits only (an unstable player: the slope's limit does nothing), the minimum and maximum at the pitch's value and a step either side."
+
+# ---- the sway (core2/1EEF790.c) ----
+
+[[function]]
+original = "func_80116088"
+b10 = "The point and the player's position (a stub vector) take values just above the smallest normal float; their difference is subnormal where the two are nearly equal: the console flushes it to zero (a direction without a horizontal part: the yaw 0 and the reference stays unset) and the port keeps the subnormal and stores its yaw and the flag. Unreachable through the callers: the point is a position of a boss or an object and the player's a world coordinate (findings report, DEVIATIONS section 5)."
+rust = "set_sway_reference"
+inputs = [
+  { name = "camera", type = "PlayerCamera*" },
+  { name = "point", type = "f32[3]", range = [-1500.0, 1500.0], special = [0.0] },
+]
+allow = ["func_80110840", "func_801107B0", "func_800EE7F8", "func_800F1E6C", "func_800F1EA4", "func_800EFB24", "func_80013B70", "func_80013ABC", "func_80013AAC", "func_800F1DCC", "func_80013728", "mlAbsF", "sqrtf"]
+traps = "float_to_int"
+stubs = [
+  { callee = "func_800F5A00", args = ["i32", { out = "f32[3]", range = [-1500.0, 1500.0], special = [0.0] }] },
+]
+notes = "The yaw from the player's position (a stub) to the point is stored at +0x28 of the sway and the flag at +0x2C is set when the two differ in x or z; with equal x and z (the special 0) the helper writes 0 to +0x28 and the flag stays."
+
+[[function]]
+original = "func_801163A0"
+rust = "Sway::set_scale"
+inputs = [
+  { name = "camera", type = "DynamicCamera*" },
+  { name = "scale", type = "f32", range = [-10.0, 10.0], special = [0.0, 1.0, -0.0] },
+]
+notes = "Stores the scale (+0x58)."
+
+# The edge of the frame limits: a minimum equal to the new one with a maximum below
+# it (the maximum holds the new minimum down), and a maximum equal to the new one
+# with a minimum above it.
+[[layout]]
+name = "EqualMinPitch"
+size = 0x38
+fields = [
+  { offset = 0x00, type = "f32", name = "min", range = [10.0, 10.0] },
+  { offset = 0x04, type = "f32", name = "max", range = [-90.0, 5.0] },
+  { offset = 0x11, type = "u8", name = "has_min", range = [1.0, 1.0] },
+  { offset = 0x12, type = "u8", name = "has_max", range = [1.0, 1.0] },
+  { offset = 0x08, type = "f32", name = "slope_offset", range = [-90.0, 90.0] },
+  { offset = 0x0C, type = "i32", name = "band", range = [-1.0, 3.0] },
+  { offset = 0x10, type = "u8", name = "slope_on", range = [0.0, 1.0] },
+  { offset = 0x14, type = "f32", name = "low", range = [-90.0, 90.0] },
+  { offset = 0x18, type = "f32", name = "high", range = [-90.0, 90.0] },
+  { offset = 0x1C, type = "u8", name = "slope_suppressed", special = [0, 1, 255] },
+  { offset = 0x1D, type = "u8", name = "turning", range = [0.0, 1.0] },
+  { offset = 0x20, type = "f32", name = "target", range = [-90.0, 90.0] },
+  { offset = 0x24, type = "f32", name = "current", range = [-90.0, 90.0] },
+  { offset = 0x28, type = "f32", name = "velocity", range = [-300.0, 300.0] },
+  { offset = 0x2C, type = "f32", name = "elapsed", range = [0.0, 10.0] },
+  { offset = 0x30, type = "f32", name = "duration", range = [0.0, 10.0] },
+]
+
+[[layout]]
+name = "EqualMinCamera"
+size = 0x98
+fields = [
+  { offset = 0x3C, type = "ptr", name = "pitch", points_to = "EqualMinPitch" },
+]
+
+[[layout]]
+name = "EqualMaxPitch"
+size = 0x38
+fields = [
+  { offset = 0x00, type = "f32", name = "min", range = [15.0, 90.0] },
+  { offset = 0x04, type = "f32", name = "max", range = [10.0, 10.0] },
+  { offset = 0x11, type = "u8", name = "has_min", range = [1.0, 1.0] },
+  { offset = 0x12, type = "u8", name = "has_max", range = [1.0, 1.0] },
+  { offset = 0x08, type = "f32", name = "slope_offset", range = [-90.0, 90.0] },
+  { offset = 0x0C, type = "i32", name = "band", range = [-1.0, 3.0] },
+  { offset = 0x10, type = "u8", name = "slope_on", range = [0.0, 1.0] },
+  { offset = 0x14, type = "f32", name = "low", range = [-90.0, 90.0] },
+  { offset = 0x18, type = "f32", name = "high", range = [-90.0, 90.0] },
+  { offset = 0x1C, type = "u8", name = "slope_suppressed", special = [0, 1, 255] },
+  { offset = 0x1D, type = "u8", name = "turning", range = [0.0, 1.0] },
+  { offset = 0x20, type = "f32", name = "target", range = [-90.0, 90.0] },
+  { offset = 0x24, type = "f32", name = "current", range = [-90.0, 90.0] },
+  { offset = 0x28, type = "f32", name = "velocity", range = [-300.0, 300.0] },
+  { offset = 0x2C, type = "f32", name = "elapsed", range = [0.0, 10.0] },
+  { offset = 0x30, type = "f32", name = "duration", range = [0.0, 10.0] },
+]
+
+[[layout]]
+name = "EqualMaxCamera"
+size = 0x98
+fields = [
+  { offset = 0x3C, type = "ptr", name = "pitch", points_to = "EqualMaxPitch" },
+]
+
+[[function]]
+original = "func_80115C40"
+rust = "Pitch::raise_min"
+inputs = [
+  { name = "camera", type = "EqualMinCamera*" },
+  { name = "min", type = "f32", range = [10.0, 10.0] },
+]
+notes = "The new minimum equals the set one (10) and the maximum lies below it: the test is not a strict less-than, so the maximum holds the minimum down."
+
+[[function]]
+original = "func_80115CA4"
+rust = "Pitch::lower_max"
+inputs = [
+  { name = "camera", type = "EqualMaxCamera*" },
+  { name = "max", type = "f32", range = [10.0, 10.0] },
+]
+notes = "The new maximum equals the set one (10) and the minimum lies above it: the test is not a strict less-than, so the minimum holds the maximum up."
+
+# The edge of clamp_pitch's tests: only a maximum (10) is set, the slope's limit off, and
+# the pitch is the maximum itself or a whole turn from it (the signed difference
+# is 0 and the pitch is kept as it is).
+[[layout]]
+name = "EdgeMaxClampPitch"
+size = 0x38
+fields = [
+  { offset = 0x00, type = "f32", name = "min", range = [-90.0, 90.0] },
+  { offset = 0x04, type = "f32", name = "max", range = [10.0, 10.0] },
+  { offset = 0x08, type = "f32", name = "slope_offset", range = [-90.0, 90.0] },
+  { offset = 0x0C, type = "i32", name = "band", range = [-1.0, 3.0] },
+  { offset = 0x10, type = "u8", name = "slope_on", range = [0.0, 0.0] },
+  { offset = 0x11, type = "u8", name = "has_min", range = [0.0, 0.0] },
+  { offset = 0x12, type = "u8", name = "has_max", range = [1.0, 1.0] },
+  { offset = 0x14, type = "f32", name = "low", range = [-90.0, 90.0] },
+  { offset = 0x18, type = "f32", name = "high", range = [-90.0, 90.0] },
+  { offset = 0x1C, type = "u8", name = "slope_suppressed", special = [0, 1, 255] },
+  { offset = 0x1D, type = "u8", name = "turning", range = [0.0, 1.0] },
+  { offset = 0x20, type = "f32", name = "target", range = [-90.0, 90.0] },
+  { offset = 0x24, type = "f32", name = "current", range = [-90.0, 90.0] },
+  { offset = 0x28, type = "f32", name = "velocity", range = [-300.0, 300.0] },
+  { offset = 0x2C, type = "f32", name = "elapsed", range = [0.0, 10.0] },
+  { offset = 0x30, type = "f32", name = "duration", range = [0.0, 10.0] },
+]
+
+[[layout]]
+name = "EdgeMaxCamera"
+size = 0x98
+fields = [
+  { offset = 0x3C, type = "ptr", name = "pitch", points_to = "EdgeMaxClampPitch" },
+]
+
+[[function]]
+original = "func_80115750"
+rust = "clamp_pitch"
+returns = "f32"
+inputs = [
+  { name = "camera", type = "EdgeMaxCamera*" },
+  { name = "pitch", type = "f32", range = [10.0, 10.0], special = [10.0, 370.0, -350.0, 350.0, 10.00001, 9.99999] },
+]
+allow = ["func_80115618", "func_80110840", "func_801107B0", "func_801107F0", "func_800EE7F8", "func_800EF3DC", "func_800EF2A0", "func_800EEAA4", "func_80013A7C", "func_80013ABC", "func_800F1DCC", "func_80013728", "func_800EEF94", "mlAbsF", "sqrtf"]
+traps = "float_to_int"
+stubs = [
+  { callee = "func_800F6C5C", args = ["i32"], returns = "i32", value = 0 },
+  { callee = "func_800F5680", args = ["i32", { out = "f32[3]", value = [0.0, 1.0, 0.0] }] },
+  { callee = "func_800F5A00", args = ["i32", { out = "f32[3]", range = [-1500.0, 1500.0], special = [0.0] }] },
+]
+notes = "Only a maximum of 10 is set: a pitch equal to it, a whole turn from it or one step either side (the test is a strict less-than on the signed difference)."

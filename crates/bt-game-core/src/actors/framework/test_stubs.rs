@@ -1673,6 +1673,27 @@ macro_rules! unreached_player_triggers {
     };
 }
 
+/// The `PlayerWorld` methods that wave 4b's step `rest_camera_components`
+/// added (D-4b-5: the two queries of the pitch's slope limit).
+macro_rules! unreached_player_slope {
+    ($who:literal) => {
+        #[allow(unused_variables)]
+        fn is_stable(&mut self, slot: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!(concat!("PlayerWorld::is_stable is not called by ", $who))
+        }
+        #[allow(unused_variables)]
+        fn floor_normal_of(
+            &mut self,
+            slot: crate::actors::player::PlayerSlot,
+        ) -> bt_core::math::vec3::Vec3 {
+            unreachable!(concat!(
+                "PlayerWorld::floor_normal_of is not called by ",
+                $who
+            ))
+        }
+    };
+}
+
 macro_rules! unreached_player_world {
     ($who:literal) => {
         unreached_player_rest!($who);
@@ -1682,6 +1703,7 @@ macro_rules! unreached_player_world {
         unreached_player_effects!($who);
         unreached_player_gates!($who);
         unreached_player_triggers!($who);
+        unreached_player_slope!($who);
     };
 }
 

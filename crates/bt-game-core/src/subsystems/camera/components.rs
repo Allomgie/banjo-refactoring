@@ -8,7 +8,7 @@
 //! ones another plan of the module calls and that call no other core
 //! function): 20 of them are here, as methods of the component records. The
 //! rest of the plan's functions are ported by the later steps (K1a, K1b and the
-//! plan's rest). The plan puts each component in a file of its own
+//! plan's rest, `rest_camera_components`). The plan puts each component in a file of its own
 //! (`components/{target,roll,yaw,c_button,distance,pitch,sway}.rs`); the
 //! mapping's tree check allows one file. The collision (component 10) is
 //! [`collision`](super::collision), the spring (13) is in
@@ -63,6 +63,34 @@
 //! a direction that has no horizontal part (yaw) or no horizontal length (pitch)
 //! stores 0, as the original's angle helpers do.
 //!
+//! Step `rest_camera_components` (worker w6) ported the plan's last 17 functions
+//! and drops the seven size functions (see below): the target's mode and extra
+//! stores ([`Target::mode`], [`Target::set_extra`]: `func_80112518`,
+//! `func_80112570`), the roll's getters ([`Roll::roll`], [`Roll::factor`]:
+//! `func_801125E8`, `func_80112788`), the yaw's clamp ([`Yaw::clamp`],
+//! `func_80112C3C`), the distance's clamp, range, too-far test and far limit
+//! ([`Distance::clamp`], [`Distance::current_range`], [`Distance::is_too_far`],
+//! [`Distance::far_limit`]: `func_80115358`, `func_80115444`, `func_80115580`,
+//! `func_801155E8`), the pitch's slope limit and clamp ([`limit_by_slope`],
+//! [`clamp_pitch`]: `func_80115618`, `func_80115750`) with its stores
+//! ([`Pitch::set_band_mode`], [`Pitch::set_slope_offset`], [`Pitch::raise_min`],
+//! [`Pitch::lower_max`]: `func_80115858`, `func_80115870`, `func_80115C40`,
+//! `func_80115CA4`) and the sway's reference yaw and scale
+//! ([`set_sway_reference`], [`Sway::set_scale`]: `func_80116088`,
+//! `func_801163A0`). The slope limit asks the player two things main did not
+//! have, [`PlayerWorld::is_stable`] (`func_800F6C5C`) and
+//! [`PlayerWorld::floor_normal_of`] (`func_800F5680`), declared by this step
+//! (D-4b-5).
+//!
+//! # Dropped
+//!
+//! The seven functions that return a component's size (`func_80112160`,
+//! `func_801125B0`, `func_801127A0`, `func_80114D90`, `func_80115350`,
+//! `func_80115610`, `func_80115EA0`: 0x34, 0x10, 0x24, 0x8, 0x1C, 0x38 and 0x5C)
+//! have no Rust item: the plan drops them, the size of a component is the
+//! struct's own, and nothing reads the table the original built from them
+//! (`dynamic` T4, plan section 6).
+//!
 //! # Original globals and fields
 //!
 //! Every function works on one component of the dynamic camera, reached
@@ -102,6 +130,15 @@
 //! - **The sway's wrapper.** `func_80116024` (K&R: the rotation passes through)
 //!   calls `func_80116218` and clears the reference-yaw flag; [`apply_sway`] is
 //!   both, as the plan merges them.
+//! - **The far test and the limit.** `func_80115580` asks the camera's position
+//!   (`func_801107F0`) itself; [`Distance::is_too_far`] takes it as a parameter,
+//!   which keeps the method on the component. The squared distance of the
+//!   original's vector library is [`vec3::distance_squared`], its argument order is
+//!   irrelevant (the squares of a difference and its negative are equal).
+//! - **The sway's reference.** `func_80116088` stores the yaw helper's output
+//!   word at +0x28 whether or not the yaw exists, and sets the flag only when it
+//!   does; [`set_sway_reference`] stores 0.0 for a point straight above or below the
+//!   player, as the helper does.
 //! - **Subnormal results (B-10).** `Sway::set_amount` multiplies by 0.5 and
 //!   `Yaw::nudge` adds two floats; where a result is subnormal the console flushes
 //!   it to zero and the host keeps it (DEVIATIONS section 5).
@@ -113,13 +150,14 @@ use crate::subsystems::camera::dynamic::{
 use crate::subsystems::camera::{CameraRef, CameraState};
 use bt_core::math::angle::{
     pitch_and_yaw_of_vector, pitch_of_vector, signed_angle_difference, yaw_of_xz_vector,
+    yaw_towards_point,
 };
 use bt_core::math::motion::{
     approach_angle, approach_point_by_profile, approach_value_by_profile, approach_yaw_by_profile,
 };
-use bt_core::math::scalar::{abs_f32, remap_clamped};
+use bt_core::math::scalar::{abs_f32, clamp_angle_to_arc, remap_clamped};
 use bt_core::math::trig::{
-    atan2_degrees, normalize_degrees, normalize_degrees_signed, sin_cos_degrees,
+    arccos_degrees, atan2_degrees, normalize_degrees, normalize_degrees_signed, sin_cos_degrees,
 };
 use bt_core::math::vec2::Vec2;
 use bt_core::math::vec3::{self, Vec3};
@@ -173,6 +211,20 @@ impl Target {
     #[doc(alias = "func_80115484")]
     pub fn focus(&self) -> Vec3 {
         self.focus
+    }
+
+    /// F6 \[fixed\]. How the target is found: the mode, as stored.
+    #[doc(alias = "func_80112518")]
+    pub fn mode(&self) -> TargetMode {
+        self.mode
+    }
+
+    /// F6 \[fixed\]. The two stores of the leaves: `point` into the three
+    /// words at +0x18, and `value` at +0x24 (no reader in the core, Q-4b3-10).
+    #[doc(alias = "func_80112570")]
+    pub fn set_extra(&mut self, point: &Vec3, value: f32) {
+        vec3::copy(&mut self.unknown_18, point);
+        self.unknown_24 = value;
     }
 }
 
@@ -404,6 +456,19 @@ impl Roll {
     pub fn set_factor(&mut self, factor: f32) {
         self.factor = factor;
     }
+
+    /// F7 \[fixed\]. The roll the last frame computed.
+    #[doc(alias = "func_801125E8")]
+    pub fn roll(&self) -> f32 {
+        self.roll
+    }
+
+    /// F7 \[fixed\]. The factor ([`set_factor`](Self::set_factor)). No caller
+    /// in the game (decomp `dd255b2`).
+    #[doc(alias = "func_80112788")]
+    pub fn factor(&self) -> f32 {
+        self.factor
+    }
 }
 
 /// F8 \[fixed\]. Whether the player is in the one state of two kinds the roll
@@ -484,6 +549,25 @@ pub struct Yaw {
 }
 
 impl Yaw {
+    /// F13 \[fixed\]. The yaw clamped by the limit: the kinds 1, 2 and 5 hold it
+    /// to the arc from `limit_from` to `limit_to` ([`clamp_angle_to_arc`]), the
+    /// kind 3 raises it to `limit_from` when it lies before it (the signed
+    /// difference from `limit_from` is negative), the kind 4 lowers it to
+    /// `limit_from` when it lies beyond it; any other kind leaves it.
+    ///
+    /// # Panics
+    ///
+    /// As [`signed_angle_difference`].
+    #[doc(alias = "func_80112C3C")]
+    pub fn clamp(&self, yaw: f32) -> f32 {
+        match self.limit.0 {
+            1 | 2 | 5 => clamp_angle_to_arc(yaw, self.limit_from, self.limit_to),
+            3 if signed_angle_difference(yaw, self.limit_from) < 0.0 => self.limit_from,
+            4 if signed_angle_difference(yaw, self.limit_from) > 0.0 => self.limit_from,
+            _ => yaw,
+        }
+    }
+
     /// F13 \[fixed\]. Stores the limit: its kind and its two angles.
     #[doc(alias = "func_80112D08")]
     pub fn set_limit(&mut self, limit: YawLimit, from: f32, to: f32) {
@@ -718,7 +802,24 @@ pub struct Distance {
     pub max: f32,
 }
 
+/// The factor of the frame's maximum beyond which a point is too far, and the
+/// far limit the swim mode asks.
+const FAR_LIMIT_FACTOR: f32 = 1.5;
+
 impl Distance {
+    /// F16 \[fixed\]. `distance` held to the frame's range: raised to the
+    /// frame's minimum, else lowered to the frame's maximum.
+    #[doc(alias = "func_80115358")]
+    pub fn clamp(&self, distance: f32) -> f32 {
+        if distance < self.current_min {
+            self.current_min
+        } else if self.current_max < distance {
+            self.current_max
+        } else {
+            distance
+        }
+    }
+
     /// F17 \[fixed\]. Stores the three values and the range from them: the
     /// minimum is the root of the near distance squared plus the height squared,
     /// the maximum that of the far distance's.
@@ -762,6 +863,29 @@ impl Distance {
     pub fn reset_current(&mut self) {
         self.current_min = self.min;
         self.current_max = self.max;
+    }
+
+    /// F17 \[fixed\]. The frame's range: the minimum and the maximum \[O6: the
+    /// original writes both through its two pointers\].
+    #[doc(alias = "func_80115444")]
+    pub fn current_range(&self) -> (f32, f32) {
+        (self.current_min, self.current_max)
+    }
+
+    /// F17 \[fixed\]. Whether `point` lies beyond 1.5 times the frame's maximum
+    /// from `position` (the camera's position, which the original asks of the
+    /// camera): the squared distance against the square of that limit.
+    #[doc(alias = "func_80115580")]
+    pub fn is_too_far(&self, position: &Vec3, point: &Vec3) -> bool {
+        let distance_squared = vec3::distance_squared(position, point);
+        let limit = self.current_max * FAR_LIMIT_FACTOR;
+        limit * limit < distance_squared
+    }
+
+    /// F17 \[fixed\]. 1.5 times the frame's maximum.
+    #[doc(alias = "func_801155E8")]
+    pub fn far_limit(&self) -> f32 {
+        self.current_max * FAR_LIMIT_FACTOR
     }
 }
 
@@ -840,6 +964,55 @@ impl Pitch {
         self.has_max = true;
     }
 
+    /// F24 \[fixed\]. Stores the band's mode (the leaves' word as it is).
+    #[doc(alias = "func_80115858")]
+    pub fn set_band_mode(&mut self, band: PitchBand) {
+        self.band = band;
+    }
+
+    /// F24 \[fixed\]. Stores the slope's offset; the slope limit is on for
+    /// any offset but 0 (the stored flag is 0 or 1).
+    #[doc(alias = "func_80115870")]
+    pub fn set_slope_offset(&mut self, offset: f32) {
+        self.slope_on = offset != 0.0;
+        self.slope_offset = offset;
+    }
+
+    /// F24 \[fixed\]. Raises the frame's minimum to `min`: unless a minimum is
+    /// set that `min` is below, `min` (held to the maximum when one is set)
+    /// becomes the minimum, and a minimum is set. No caller in the game (decomp
+    /// `dd255b2`).
+    #[doc(alias = "func_80115C40")]
+    pub fn raise_min(&mut self, min: f32) {
+        // The original's `!(min < minimum)`; the console traps on a NaN
+        // compare, so it is `>=`.
+        if !self.has_min || min >= self.min {
+            let mut min = min;
+            if self.has_max && self.max < min {
+                min = self.max;
+            }
+            self.min = min;
+            self.has_min = true;
+        }
+    }
+
+    /// F24 \[fixed\]. Lowers the frame's maximum to `max`: unless a maximum is
+    /// set that is below `max`, `max` (held to the minimum when one is set)
+    /// becomes the maximum, and a maximum is set. No caller in the game (decomp
+    /// `dd255b2`).
+    #[doc(alias = "func_80115CA4")]
+    pub fn lower_max(&mut self, max: f32) {
+        // The original's `!(maximum < max)` (see `raise_min`).
+        if !self.has_max || self.max >= max {
+            let mut max = max;
+            if self.has_min && max < self.min {
+                max = self.min;
+            }
+            self.max = max;
+            self.has_max = true;
+        }
+    }
+
     /// Stores the caller's word as the byte (`func_80115864` through
     /// `func_80110D08`).
     #[doc(alias = "func_80115864")]
@@ -880,6 +1053,93 @@ impl Pitch {
         };
         self.set_band(normalize_degrees(low), normalize_degrees(high));
     }
+}
+
+/// The least height of the floor's normal for the slope to limit the pitch.
+const SLOPE_FLOOR_NORMAL_MIN: f32 = 0.6;
+
+/// The angle (degrees) the slope's angle is taken from.
+const SLOPE_REFERENCE_ANGLE: f32 = 90.0;
+
+/// F19 \[fixed\]. The slope's limit of the pitch: for a stable player on a
+/// floor whose normal is higher than 0.6, the direction from the camera to the
+/// player (normalised) gives, with the floor's normal, the slope's angle; the
+/// limit is `pitch` plus the difference from 90 degrees to that angle plus
+/// `offset`, wrapped into -180 to 180. It becomes the frame's minimum, or
+/// raises it when one is set, and, when a maximum is set, raises that to the
+/// minimum.
+///
+/// # Panics
+///
+/// As [`signed_angle_difference`] and [`arccos_degrees`].
+#[doc(alias = "func_80115618")]
+pub fn limit_by_slope<W: CameraState + PlayerWorld>(
+    world: &mut W,
+    camera: CameraRef,
+    pitch: f32,
+    offset: f32,
+) {
+    let player = dynamic_of(world, camera).player();
+    if !world.is_stable(player) {
+        return;
+    }
+    let normal = world.floor_normal_of(player);
+    if SLOPE_FLOOR_NORMAL_MIN < normal.y {
+        let mut towards_player = world.player_position_of(player);
+        let position = dynamic_of(world, camera).position();
+        vec3::subtract_assign(&mut towards_player, &position);
+        vec3::normalize(&mut towards_player);
+        let slope_angle = arccos_degrees(vec3::dot(&towards_player, &normal));
+        let slope_difference = signed_angle_difference(SLOPE_REFERENCE_ANGLE, slope_angle);
+        let limit = normalize_degrees_signed(pitch + slope_difference + offset);
+        let pitch = &mut dynamic_of_mut(world, camera).pitch;
+        if pitch.has_min {
+            if pitch.min < limit {
+                pitch.min = limit;
+            }
+        } else {
+            pitch.min = limit;
+            pitch.has_min = true;
+        }
+        if pitch.has_max {
+            let limit = pitch.min;
+            if pitch.max < limit {
+                pitch.max = limit;
+            }
+        }
+    }
+}
+
+/// F20 \[fixed\]. `pitch` held to the frame's limits: with the slope limit on
+/// and not suppressed, the slope's limit ([`limit_by_slope`], with the slope's
+/// offset) is set first; then a pitch before the minimum (when one is set) is
+/// the minimum, and one beyond the maximum (when one is set) is the maximum.
+///
+/// # Panics
+///
+/// As [`limit_by_slope`] and [`signed_angle_difference`].
+#[doc(alias = "func_80115750")]
+pub fn clamp_pitch<W: CameraState + PlayerWorld>(
+    world: &mut W,
+    camera: CameraRef,
+    pitch: f32,
+) -> f32 {
+    let component = &dynamic_of(world, camera).pitch;
+    if component.slope_on && component.slope_suppressed == 0 {
+        let offset = component.slope_offset;
+        limit_by_slope(world, camera, pitch, offset);
+    }
+    let component = &dynamic_of(world, camera).pitch;
+    let (min, max) = (component.min, component.max);
+    let (has_min, has_max) = (component.has_min, component.has_max);
+    let mut pitch = pitch;
+    if has_min && signed_angle_difference(pitch, min) < 0.0 {
+        pitch = min;
+    }
+    if has_max && signed_angle_difference(max, pitch) < 0.0 {
+        pitch = max;
+    }
+    pitch
 }
 
 /// The band of the pitch that reads its own stored limits.
@@ -1072,6 +1332,37 @@ impl Sway {
         self.unknown_10 = self.unknown_24;
         self.override_target = value;
         self.override_set = true;
+    }
+
+    /// F25 \[fixed\]. Stores the scale the sway's turn is multiplied by.
+    #[doc(alias = "func_801163A0")]
+    pub fn set_scale(&mut self, scale: f32) {
+        self.scale = scale;
+    }
+}
+
+/// F26 \[fixed\]. The sway's reference yaw: the yaw from the player's position
+/// to `point` ([`yaw_towards_point`]) is stored at +0x28 and, when the two
+/// differ in x or z, the flag at +0x2C is set (the reference holds for this
+/// frame); when they do not, the original's helper stores 0.0 and the flag is
+/// left as it was.
+///
+/// # Panics
+///
+/// As [`yaw_towards_point`].
+#[doc(alias = "func_80116088")]
+pub fn set_sway_reference<W: CameraState + PlayerWorld>(
+    world: &mut W,
+    camera: CameraRef,
+    point: &Vec3,
+) {
+    let player = dynamic_of(world, camera).player();
+    let position = world.player_position_of(player);
+    let yaw = yaw_towards_point(&position, point);
+    let sway = &mut dynamic_of_mut(world, camera).sway;
+    sway.reference_yaw = yaw.unwrap_or(0.0);
+    if yaw.is_some() {
+        sway.has_reference_yaw = true;
     }
 }
 
@@ -1366,5 +1657,194 @@ mod tests {
         assert_eq!((sway.unknown_20, sway.unknown_0c), (2.5, 2.5));
         assert_eq!((sway.unknown_24, sway.unknown_10), (1, 1));
         assert_eq!((sway.override_target, sway.override_set), (2.5, true));
+    }
+
+    #[test]
+    fn the_target_stores_the_extra_point_and_value() {
+        let mut target = Target {
+            mode: TargetMode::HELD,
+            focus: Vec3::new(1.0, 2.0, 3.0),
+            ..Target::default()
+        };
+        target.set_extra(&Vec3::new(4.0, 5.0, 6.0), 7.0);
+        assert_eq!(target.unknown_18, Vec3::new(4.0, 5.0, 6.0));
+        assert_eq!(target.unknown_24, 7.0);
+        assert_eq!(target.mode(), TargetMode::HELD);
+        assert_eq!(target.focus, Vec3::new(1.0, 2.0, 3.0));
+        assert_eq!(target.held, Vec3::default());
+    }
+
+    #[test]
+    fn the_roll_gives_its_roll_and_its_factor() {
+        let roll = Roll {
+            lean: 1.0,
+            speed: 2.0,
+            factor: 3.0,
+            roll: 4.0,
+        };
+        assert_eq!((roll.roll(), roll.factor()), (4.0, 3.0));
+    }
+
+    #[test]
+    fn the_yaw_clamp_follows_the_limit_kind() {
+        let limited = |limit: i32| Yaw {
+            limit: YawLimit(limit),
+            limit_from: 90.0,
+            limit_to: 100.0,
+            ..Yaw::default()
+        };
+        // The arc kinds hold the yaw to 90 to 100.
+        for kind in [1, 2, 5] {
+            assert_eq!(limited(kind).clamp(80.0), 90.0, "kind {kind}");
+            assert_eq!(limited(kind).clamp(95.0), 95.0, "kind {kind}");
+            assert_eq!(limited(kind).clamp(110.0), 100.0, "kind {kind}");
+        }
+        // Kind 3 raises a yaw before the angle to it, kind 4 lowers one beyond it.
+        assert_eq!(limited(3).clamp(80.0), 90.0);
+        assert_eq!(limited(3).clamp(90.0), 90.0);
+        assert_eq!(limited(3).clamp(120.0), 120.0);
+        assert_eq!(limited(4).clamp(80.0), 80.0);
+        assert_eq!(limited(4).clamp(90.0), 90.0);
+        assert_eq!(limited(4).clamp(120.0), 90.0);
+        // Any other kind leaves it.
+        for kind in [0, 6, -1, i32::MAX] {
+            assert_eq!(limited(kind).clamp(200.0), 200.0, "kind {kind}");
+        }
+    }
+
+    #[test]
+    fn the_distance_clamps_to_the_frames_range() {
+        let distance = Distance {
+            current_min: 10.0,
+            current_max: 20.0,
+            min: 1.0,
+            max: 2.0,
+            ..Distance::default()
+        };
+        assert_eq!(distance.clamp(5.0), 10.0);
+        assert_eq!(distance.clamp(10.0), 10.0);
+        assert_eq!(distance.clamp(15.0), 15.0);
+        assert_eq!(distance.clamp(20.0), 20.0);
+        assert_eq!(distance.clamp(25.0), 20.0);
+        assert_eq!(distance.current_range(), (10.0, 20.0));
+        // A minimum above the maximum: the minimum is tested first.
+        let crossed = Distance {
+            current_min: 20.0,
+            current_max: 10.0,
+            ..Distance::default()
+        };
+        assert_eq!(crossed.clamp(15.0), 20.0);
+        assert_eq!(crossed.clamp(25.0), 10.0);
+    }
+
+    #[test]
+    fn a_point_is_too_far_beyond_one_and_a_half_times_the_maximum() {
+        let distance = Distance {
+            current_max: 2.0,
+            ..Distance::default()
+        };
+        assert_eq!(distance.far_limit(), 3.0);
+        let camera = Vec3::default();
+        let at = |x: f32| Vec3::new(x, 0.0, 0.0);
+        assert!(!distance.is_too_far(&camera, &at(2.9999998)));
+        assert!(
+            !distance.is_too_far(&camera, &at(3.0)),
+            "the test is strict"
+        );
+        assert!(distance.is_too_far(&camera, &at(3.0000002)));
+        assert!(!distance.is_too_far(&camera, &at(-3.0)));
+        assert!(distance.is_too_far(&camera, &at(-3.0000002)));
+        // The camera's position, not the point's, is the first argument's.
+        assert!(distance.is_too_far(&at(10.0), &camera));
+    }
+
+    #[test]
+    fn the_pitch_stores_its_band_mode_and_slope_offset() {
+        let mut pitch = Pitch::default();
+        pitch.set_band_mode(PitchBand(2));
+        assert_eq!(pitch.band, PitchBand(2));
+        pitch.set_slope_offset(5.0);
+        assert!(pitch.slope_on);
+        assert_eq!(pitch.slope_offset, 5.0);
+        pitch.set_slope_offset(-0.0);
+        assert!(!pitch.slope_on);
+        assert_eq!(pitch.slope_offset.to_bits(), (-0.0f32).to_bits());
+        pitch.set_slope_offset(0.0);
+        assert!(!pitch.slope_on);
+    }
+
+    #[test]
+    fn the_pitch_minimum_is_raised_unless_a_higher_one_is_set() {
+        let mut pitch = Pitch::default();
+        pitch.raise_min(5.0);
+        assert!(pitch.has_min);
+        assert_eq!(pitch.min, 5.0);
+        // A minimum above the new one stays.
+        pitch.raise_min(3.0);
+        assert_eq!(pitch.min, 5.0);
+        // An equal or lower one is replaced, which is the same for equal.
+        pitch.raise_min(8.0);
+        assert_eq!(pitch.min, 8.0);
+        // A maximum that is set holds the minimum down.
+        let mut held = Pitch {
+            has_max: true,
+            max: 4.0,
+            ..Pitch::default()
+        };
+        held.raise_min(9.0);
+        assert_eq!((held.min, held.has_min), (4.0, true));
+        // An unset minimum is replaced whatever it holds.
+        let mut stale = Pitch {
+            min: 100.0,
+            ..Pitch::default()
+        };
+        stale.raise_min(1.0);
+        assert_eq!((stale.min, stale.has_min), (1.0, true));
+        // Equal to the set minimum: stored again, the same value.
+        let mut equal = Pitch {
+            has_min: true,
+            min: 2.0,
+            has_max: true,
+            max: 1.0,
+            ..Pitch::default()
+        };
+        equal.raise_min(2.0);
+        assert_eq!(
+            equal.min, 1.0,
+            "the maximum holds a minimum that is not above"
+        );
+    }
+
+    #[test]
+    fn the_pitch_maximum_is_lowered_unless_a_lower_one_is_set() {
+        let mut pitch = Pitch::default();
+        pitch.lower_max(5.0);
+        assert!(pitch.has_max);
+        assert_eq!(pitch.max, 5.0);
+        pitch.lower_max(8.0);
+        assert_eq!(pitch.max, 5.0);
+        pitch.lower_max(3.0);
+        assert_eq!(pitch.max, 3.0);
+        let mut held = Pitch {
+            has_min: true,
+            min: 4.0,
+            ..Pitch::default()
+        };
+        held.lower_max(1.0);
+        assert_eq!((held.max, held.has_max), (4.0, true));
+        let mut stale = Pitch {
+            max: -100.0,
+            ..Pitch::default()
+        };
+        stale.lower_max(1.0);
+        assert_eq!((stale.max, stale.has_max), (1.0, true));
+    }
+
+    #[test]
+    fn the_sway_scale_is_stored() {
+        let mut sway = Sway::default();
+        sway.set_scale(2.5);
+        assert_eq!(sway.scale, 2.5);
+        assert_eq!(sway.offset, 0.0);
     }
 }

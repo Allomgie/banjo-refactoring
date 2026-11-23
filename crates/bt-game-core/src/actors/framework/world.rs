@@ -1167,6 +1167,19 @@ pub trait PlayerWorld {
     /// hook (`func_800F682C`; 4c's `can_be_interrupted`). `g2/physics.md`
     /// F22, step `rest_physics`, D-4b-5; owner: 4c group 1.
     fn can_be_interrupted(&mut self, slot: PlayerSlot) -> bool;
+    // -- `subsystems::camera` (D-4b-5): the two player queries of the pitch's
+    // slope limit.
+
+    /// Whether the player is stable (`func_800F6C5C`; 4c's `is_stable`,
+    /// `INTERFACE` of 4c, row `func_800F6C5C`). `g3/components.md` F19
+    /// (`limit_by_slope`), step `rest_camera_components`, D-4b-5; owner: 4c.
+    fn is_stable(&mut self, slot: PlayerSlot) -> bool;
+
+    /// The normal of the floor under the player (`func_800F5680`, which
+    /// writes it through its second argument; 4c's `floor_normal_of`).
+    /// `g3/components.md` F19 (`limit_by_slope`), step
+    /// `rest_camera_components`, D-4b-5; owner: 4c.
+    fn floor_normal_of(&mut self, slot: PlayerSlot) -> Vec3;
 }
 
 /// Up-calls into `collectibles`.
