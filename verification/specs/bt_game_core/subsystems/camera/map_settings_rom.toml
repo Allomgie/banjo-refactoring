@@ -1,0 +1,180 @@
+# Harness specification for bt_game_core::subsystems::camera::map_settings
+# against the build's own tables,
+# (docs/VERIFICATION.md section 4).
+# 
+# Step rest_camera_player_control_b (wave 4b): func_800A5AB0 against the build's
+# own tables (D_8011A1B0, D_8011A1BC and the lists they point to, which the adapter
+# reads from the machine), as the reset functions' entries of
+# player_control_frame.toml do for the zoom tables. The level is drawn 14 to 27
+# (the table's levels are 15 to 26: 0xF to 0x1A) and the current map is a stub that
+# answers one map of the table per entry (a map of one level of the table, a map of
+# no level, 0, 0 or 1; a map id is a 16-bit number in the port), so that every level of the table finds its entry among the
+# cases: the entry's address is compared as the address in the build.
+# 
+# Verification kind: snapshot (R-6.5); confirmed.
+
+module = "bt_game_core::subsystems::camera::map_settings"
+tu = "core2/1E7F3A0.c"
+verification = "snapshot"
+callees = "function"
+cases = 300
+
+
+[[state]]
+name = "map_entry"
+global = "D_80127100"
+layout = "MapEntryCell"
+
+[[state]]
+name = "level"
+global = "D_8012762C"
+type = "u8"
+range = [14.0, 27.0]
+special = [14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27]
+
+[[layout]]
+name = "MapEntry"
+size = 0x0C
+fields = [
+  { offset = 0x0, type = "i16", name = "map", range = [0.0, 2.0] },
+  { offset = 0x2, type = "i8", name = "sway", range = [-10.0, 10.0], special = [0, 1, -1] },
+  { offset = 0x3, type = "i8", name = "pitch_range", range = [-90.0, 90.0], special = [0, 10, -10, 127, -128] },
+  { offset = 0x4, type = "f32", name = "roll_factor", range = [-2.0, 2.0], special = [0.0, 1.0] },
+  { offset = 0x8, type = "u8", name = "zoom", range = [0.0, 5.0], special = [0, 1, 2, 3, 4, 5] },
+  { offset = 0x9, type = "u8", name = "turn_back", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0xA, type = "u8", name = "slope", special = [0, 1, 255] },
+  { offset = 0xB, type = "u8", name = "avoidance", special = [0, 1, 255] },
+]
+
+[[layout]]
+name = "MapEntryCell"
+size = 4
+fields = [
+  { offset = 0x0, type = "ptr", name = "entry", points_to = "MapEntry" },
+]
+
+[[function]]
+original = "func_800A5AB0"
+rust = "select_map_camera_settings"
+allow = []
+stubs = [
+  { callee = "func_800EA05C", args = [], returns = "i32", value = 371 },
+]
+notes = "The last list the level has in the build's D_8011A1BC (the default list D_8011A1B0 when none), in it the first entry of the current map (func_800EA05C, here 0x173) or the terminator; its address goes into D_80127100."
+
+[[function]]
+original = "func_800A5AB0"
+rust = "select_map_camera_settings"
+allow = []
+stubs = [
+  { callee = "func_800EA05C", args = [], returns = "i32", value = 197 },
+]
+notes = "The last list the level has in the build's D_8011A1BC (the default list D_8011A1B0 when none), in it the first entry of the current map (func_800EA05C, here 0xc5) or the terminator; its address goes into D_80127100."
+
+[[function]]
+original = "func_800A5AB0"
+rust = "select_map_camera_settings"
+allow = []
+stubs = [
+  { callee = "func_800EA05C", args = [], returns = "i32", value = 208 },
+]
+notes = "The last list the level has in the build's D_8011A1BC (the default list D_8011A1B0 when none), in it the first entry of the current map (func_800EA05C, here 0xd0) or the terminator; its address goes into D_80127100."
+
+[[function]]
+original = "func_800A5AB0"
+rust = "select_map_camera_settings"
+allow = []
+stubs = [
+  { callee = "func_800EA05C", args = [], returns = "i32", value = 374 },
+]
+notes = "The last list the level has in the build's D_8011A1BC (the default list D_8011A1B0 when none), in it the first entry of the current map (func_800EA05C, here 0x176) or the terminator; its address goes into D_80127100."
+
+[[function]]
+original = "func_800A5AB0"
+rust = "select_map_camera_settings"
+allow = []
+stubs = [
+  { callee = "func_800EA05C", args = [], returns = "i32", value = 239 },
+]
+notes = "The last list the level has in the build's D_8011A1BC (the default list D_8011A1B0 when none), in it the first entry of the current map (func_800EA05C, here 0xef) or the terminator; its address goes into D_80127100."
+
+[[function]]
+original = "func_800A5AB0"
+rust = "select_map_camera_settings"
+allow = []
+stubs = [
+  { callee = "func_800EA05C", args = [], returns = "i32", value = 276 },
+]
+notes = "The last list the level has in the build's D_8011A1BC (the default list D_8011A1B0 when none), in it the first entry of the current map (func_800EA05C, here 0x114) or the terminator; its address goes into D_80127100."
+
+[[function]]
+original = "func_800A5AB0"
+rust = "select_map_camera_settings"
+allow = []
+stubs = [
+  { callee = "func_800EA05C", args = [], returns = "i32", value = 261 },
+]
+notes = "The last list the level has in the build's D_8011A1BC (the default list D_8011A1B0 when none), in it the first entry of the current map (func_800EA05C, here 0x105) or the terminator; its address goes into D_80127100."
+
+[[function]]
+original = "func_800A5AB0"
+rust = "select_map_camera_settings"
+allow = []
+stubs = [
+  { callee = "func_800EA05C", args = [], returns = "i32", value = 297 },
+]
+notes = "The last list the level has in the build's D_8011A1BC (the default list D_8011A1B0 when none), in it the first entry of the current map (func_800EA05C, here 0x129) or the terminator; its address goes into D_80127100."
+
+[[function]]
+original = "func_800A5AB0"
+rust = "select_map_camera_settings"
+allow = []
+stubs = [
+  { callee = "func_800EA05C", args = [], returns = "i32", value = 310 },
+]
+notes = "The last list the level has in the build's D_8011A1BC (the default list D_8011A1B0 when none), in it the first entry of the current map (func_800EA05C, here 0x136) or the terminator; its address goes into D_80127100."
+
+[[function]]
+original = "func_800A5AB0"
+rust = "select_map_camera_settings"
+allow = []
+stubs = [
+  { callee = "func_800EA05C", args = [], returns = "i32", value = 349 },
+]
+notes = "The last list the level has in the build's D_8011A1BC (the default list D_8011A1B0 when none), in it the first entry of the current map (func_800EA05C, here 0x15d) or the terminator; its address goes into D_80127100."
+
+[[function]]
+original = "func_800A5AB0"
+rust = "select_map_camera_settings"
+allow = []
+stubs = [
+  { callee = "func_800EA05C", args = [], returns = "i32", value = 323 },
+]
+notes = "The last list the level has in the build's D_8011A1BC (the default list D_8011A1B0 when none), in it the first entry of the current map (func_800EA05C, here 0x143) or the terminator; its address goes into D_80127100."
+
+[[function]]
+original = "func_800A5AB0"
+rust = "select_map_camera_settings"
+allow = []
+stubs = [
+  { callee = "func_800EA05C", args = [], returns = "i32", value = 416 },
+]
+notes = "The last list the level has in the build's D_8011A1BC (the default list D_8011A1B0 when none), in it the first entry of the current map (func_800EA05C, here 0x1a0) or the terminator; its address goes into D_80127100."
+
+[[function]]
+original = "func_800A5AB0"
+rust = "select_map_camera_settings"
+allow = []
+stubs = [
+  { callee = "func_800EA05C", args = [], returns = "i32", value = 0 },
+]
+notes = "The last list the level has in the build's D_8011A1BC (the default list D_8011A1B0 when none), in it the first entry of the current map (func_800EA05C, here 0x0) or the terminator; its address goes into D_80127100."
+
+[[function]]
+original = "func_800A5AB0"
+rust = "select_map_camera_settings"
+allow = []
+stubs = [
+  { callee = "func_800EA05C", args = [], returns = "i32", value = "random_bool" },
+]
+notes = "The last list the level has in the build's D_8011A1BC (the default list D_8011A1B0 when none), in it the first entry of the current map (func_800EA05C, here random_bool) or the terminator; its address goes into D_80127100."

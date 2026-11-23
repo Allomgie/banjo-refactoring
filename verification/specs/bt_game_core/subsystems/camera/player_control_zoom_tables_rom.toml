@@ -1,0 +1,64 @@
+# Harness specification for bt_game_core::subsystems::camera::player_control,
+# the zoom presets' selection against the build's own tables,
+# (docs/VERIFICATION.md section 4).
+# 
+# Step rest_camera_player_control_b (wave 4b): func_800A5A4C against the build's own
+# tables (D_80119BD8, D_80119BC0, which the adapter reads from the machine), as the
+# reset functions' entries of player_control_frame.toml do. The level is drawn 0 to
+# 40 with 0 to 27 among the specials (the table's levels are 15 to 26 and 17); the
+# cell D_801270F0 is compared as the address of the list the original stores.
+# 
+# Verification kind: snapshot (R-6.5); confirmed.
+
+module = "bt_game_core::subsystems::camera::player_control"
+tu = "core2/1E7F220.c"
+verification = "snapshot"
+callees = "function"
+cases = 300
+
+
+[[state]]
+name = "zoom_list"
+global = "D_801270F0"
+layout = "ZoomListCell"
+
+[[state]]
+name = "level"
+global = "D_8012762C"
+type = "u8"
+range = [0.0, 40.0]
+special = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27]
+
+[[layout]]
+name = "ZoomList"
+size = 0x6E
+fields = [
+  { offset = 0x00, type = "i16", name = "map0", range = [0.0, 2.0], special = [0, 1, 2] },
+  { offset = 0x02, type = "i16", name = "preset0", range = [0.0, 2.0], special = [0, 1, 2] },
+  { offset = 0x04, type = "i16[9]", name = "values0", range = [-50.0, 1500.0], special = [0, 1] },
+  { offset = 0x16, type = "i16", name = "map1", range = [0.0, 2.0], special = [0, 1, 2] },
+  { offset = 0x18, type = "i16", name = "preset1", range = [0.0, 2.0], special = [0, 1, 2] },
+  { offset = 0x1A, type = "i16[9]", name = "values1", range = [-50.0, 1500.0], special = [0, 1] },
+  { offset = 0x2C, type = "i16", name = "map2", range = [0.0, 2.0], special = [0, 1, 2] },
+  { offset = 0x2E, type = "i16", name = "preset2", range = [0.0, 2.0], special = [0, 1, 2] },
+  { offset = 0x30, type = "i16[9]", name = "values2", range = [-50.0, 1500.0], special = [0, 1] },
+  { offset = 0x42, type = "i16", name = "map3", range = [0.0, 2.0], special = [0, 1, 2] },
+  { offset = 0x44, type = "i16", name = "preset3", range = [0.0, 2.0], special = [0, 1, 2] },
+  { offset = 0x46, type = "i16[9]", name = "values3", range = [-50.0, 1500.0], special = [0, 1] },
+  { offset = 0x58, type = "i16", name = "map4", range = [0.0, 0.0] },
+  { offset = 0x5A, type = "i16", name = "preset4", range = [0.0, 2.0] },
+  { offset = 0x5C, type = "i16[9]", name = "values4", range = [-50.0, 1500.0], special = [0, 1] },
+]
+
+[[layout]]
+name = "ZoomListCell"
+size = 4
+fields = [
+  { offset = 0x0, type = "ptr", name = "list", points_to = "ZoomList" },
+]
+
+[[function]]
+original = "func_800A5A4C"
+rust = "select_zoom_presets"
+allow = []
+notes = "The list of the level in the build's D_80119BD8 (the last one the table gives the level), else the default list D_80119BC0, stored in D_801270F0; the adapter compares it as the address of the list."

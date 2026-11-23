@@ -414,6 +414,11 @@ pub trait ViewWorld {
     fn view_pose(&mut self, view: ViewHandle) -> (Vec3, Vec3);
     fn view_position_and_forward(&mut self, view: ViewHandle) -> (Vec3, Vec3);
     fn view_forward(&mut self, view: ViewHandle) -> Vec3;
+    /// NEW, step `rest_camera_player_control_b` (D-4b-5). `func_800CA9D8`
+    /// (owner: `bt_render::camera::view::View::rotation`): the view's rotation
+    /// (pitch, yaw, roll in degrees), which the original copies into the caller's
+    /// vector.
+    fn view_rotation(&mut self, view: ViewHandle) -> Vec3;
     /// NEW. `func_800CB0E8`: the ray along one of the view's edges.
     fn view_edge_ray(&mut self, view: ViewHandle, edge: i32) -> Vec3;
     /// NEW. `func_800CACEC`.

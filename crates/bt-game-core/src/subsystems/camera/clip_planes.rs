@@ -926,6 +926,7 @@ mod marker_tests {
         fn view_position(&mut self, view: ViewHandle) -> Vec3;
         fn view_pose(&mut self, view: ViewHandle) -> (Vec3, Vec3);
         fn view_forward(&mut self, view: ViewHandle) -> Vec3;
+        fn view_rotation(&mut self, view: ViewHandle) -> Vec3;
         fn view_edge_ray(&mut self, view: ViewHandle, edge: i32) -> Vec3;
         fn rebuild_view(&mut self, view: ViewHandle);
         fn copy_view(&mut self, to: ViewHandle, from: ViewHandle);

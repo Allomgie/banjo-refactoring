@@ -2454,9 +2454,9 @@ summary = "Player-side camera controller (PlayerState+0x38, 0x40-byte block). Tr
 confidence = "high"
 evidence = "Calls _ncbadolly_entrypoint_4, _ncbafixpos_entrypoint_4, _ncbaspiral_entrypoint_5, _ncbaspline_entrypoint_8, _cadbfunc_entrypoint_* (camera database node fields), bainput_should_rotate_camera_left/right, bainput_should_exit_first_person; uses camera-node lookups func_800A5800/5854/5904 (1E7EE40) and per-map presets func_800A59B8 (1E7F220) and func_800A5B6C..BCC (1E7F3A0); func_800A4CA8 resolves PlayerState->unk184 -> per-player camera slot (1E82660 func_800A93E4) -> camera instance (1EE92B0 func_80110014); func_800A3B70 returns 0x40 (block size). Callers: player state overlays bs/kaz/fly, glide, swim, ledge, firstp, die etc. use func_800A4DA4/4DFC/4E30 to request camera modes."
 merge_with = ["core2/1E7F220.c", "core2/1E7F3A0.c", "core2/1E7EE40.c"]
-rust_notes = "Ported (k0_camera_b): PlayerCameraControl::block_input. Ported (k1b_camera_a, wave 4b): dynamic_camera_of (func_800A4CA8) and apply_zoom (func_800A3BA8). Ported (rest_camera_player_control_a): set_dynamic_mode, PlayerCameraControl::zoom, set_preset, set_slope_suppressed, set_control_mode, reset_player_camera_keep_view, reset_player_camera, player_camera_hook, restart_player_camera, zoom_input, apply_camera_volume, c_button_input, transformation_mode, update_forced_mode, update_state_mode, update_follow_mode, update_spline_mode, update_player_camera, player_view and, from the second part, camera_is_dynamic. func_800A3B70 is dropped (typed field, D-20). Specification player_control_frame.toml."
-open_questions = "Q: the part's PlayerWorld methods (15, D-4b-5) carry the original's i32 words for 4c's MovementClass, MediumClass, state ids and transformations."
-status = "in_progress"
+rust_notes = "Ported (k0_camera_b): PlayerCameraControl::block_input. Ported (k1b_camera_a, wave 4b): dynamic_camera_of (func_800A4CA8) and apply_zoom (func_800A3BA8). Ported (rest_camera_player_control_a): set_dynamic_mode, PlayerCameraControl::zoom, set_preset, set_slope_suppressed, set_control_mode, reset_player_camera_keep_view, reset_player_camera, player_camera_hook, restart_player_camera, zoom_input, apply_camera_volume, c_button_input, transformation_mode, update_forced_mode, update_state_mode, update_follow_mode, update_spline_mode, update_player_camera, player_view and, from the second part, camera_is_dynamic. Ported (rest_camera_player_control_b): player_pane, player_view_position, player_view_vector, set_zoom_scales, force_camera, set_state_camera, clear_forced_camera, enter_spline_mode, enter_first_person, leave_first_person, open_look_view, close_look_view and PlayerCameraControl::look_view; camera_is_dynamic got a second entry. func_800A3B70 is dropped (typed field, D-20). Specifications player_control_frame.toml and player_control_rest_b.toml."
+open_questions = "Q: the part's PlayerWorld methods (15, D-4b-5) carry the original's i32 words for 4c's MovementClass, MediumClass, state ids and transformations. Q: force_camera takes the forced type as u8 (the plan's signature; the original stores the s32 as a byte and hands the whole word on): 4c's callers pass the dynamic modes 0 to 26."
+status = "verified"
 verification = "snapshot"
 
 [[tu.target]]
@@ -2600,11 +2600,10 @@ summary = "Per-level/per-map camera zoom presets: func_800A5A4C selects the pres
 confidence = "high"
 evidence = "D_8012762C is the current level index (used as level in gc/level.c, ch/warppad.c); func_800EA05C returns the current MapId; only caller is 1E7D460 (func_800A3DB8 copies the nine values into the player camera block at +8..+0x28 and func_800A4074 calls func_800A5A4C on reset)."
 merge_with = ["core2/1E7F3A0.c", "core2/1E7D460.c"]
-rust_notes = "Ported ahead of the second part by rest_camera_player_control_a (run for real under allow in the frame specification, no entry of their own yet): zoom_preset_values (func_800A59B8), find_zoom_preset (func_800A5930), select_zoom_presets (func_800A5A4C), in player_control.rs."
+rust_notes = "Ported ahead of the second part by rest_camera_player_control_a, reviewed against the C and given entries of their own by rest_camera_player_control_b (specification player_control_zoom_tables.toml): zoom_preset_values (func_800A59B8), find_zoom_preset (func_800A5930), select_zoom_presets (func_800A5A4C), in player_control.rs."
 open_questions = ""
-status = "planned"
+status = "verified"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::subsystems::camera"
@@ -2622,11 +2621,10 @@ summary = "Per-level/per-map default camera settings: func_800A5AB0 selects the 
 confidence = "high"
 evidence = "Same level/map lookup pattern as 1E7F220 (D_8012762C + func_800EA05C); all getters (func_800A5B6C..func_800A5BCC) are called only from 1E7D460 func_800A4338, which feeds them into func_800A3DB8 (zoom presets), func_800A3EC8, func_800A3D78 (zoom level) and camera instance setters func_80110D28/D58/D80."
 merge_with = ["core2/1E7F220.c", "core2/1E7D460.c"]
-rust_notes = "Ported ahead of the second part by rest_camera_player_control_a (run for real under allow, no entry of their own yet): the seven getters of the selected entry (func_800A5B6C to func_800A5BCC) on MapCameraSettings and current_map_settings, in map_settings.rs. func_800A5AB0 (select_map_camera_settings) is the second part's."
+rust_notes = "Ported ahead of the second part by rest_camera_player_control_a, reviewed against the C and given entries of their own by rest_camera_player_control_b (specification map_settings.toml): the seven getters of the selected entry (func_800A5B6C to func_800A5BCC) on MapCameraSettings and current_map_settings. Ported (rest_camera_player_control_b): select_map_camera_settings (func_800A5AB0), in map_settings.rs, also against the build's own tables (map_settings_rom.toml)."
 open_questions = "Field names (+2,+3,+4 float,+8..+0xB) are inferred from usage only."
-status = "planned"
+status = "verified"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::subsystems::camera"

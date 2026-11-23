@@ -9,16 +9,26 @@
 //! [`Cameras`](super::Cameras) (`D_80127100`, `D_8011A1B0`, `D_8011A1BC`).
 //!
 //! These functions belong to the plan's second part; step
-//! `rest_camera_player_control_a` ports them because its
+//! `rest_camera_player_control_a` ported them because its
 //! [`apply_camera_volume`](super::player_control::apply_camera_volume) reads
 //! every one of them (wave 4b: a function calls its own module's functions
 //! directly, and the first part cannot be written without them). The map's
-//! selection (`func_800A5AB0`, F29) is the second part's.
+//! selection [`select_map_camera_settings`] (`func_800A5AB0`, F29) is step
+//! `rest_camera_player_control_b`'s.
 //!
 //! Equivalence decisions:
 //! - The original's getters return the selected entry's fields as the signed or
 //!   unsigned bytes they are (`s8` for the sway and the pitch range, `u8` for
 //!   the flags), widened to `int`; the port returns them widened the same way.
+//! - **The selection.** [`select_map_camera_settings`] stores the index of the
+//!   level's list (the last list the table gives the level, none for the default
+//!   list) and the index of the current map's entry; the original's pointer into
+//!   the list is that pair. The original's loop over the entries ends at the
+//!   first entry of the map 0 (the terminator, which carries the defaults), so a
+//!   map the list does not name gets the terminator. A list without one is read
+//!   on beside the list in the original; the port panics "camera map settings
+//!   list without a terminator" (row PC2, glitch candidate). \[D: the map getter
+//!   `func_800EA05C` is called with the level, which it does not read.\]
 //! - **No entry selected.** The original reads through `D_80127100`, which is
 //!   NULL before the first selection. The port's selection is an index into the
 //!   tables; an index beyond them panics with "camera map settings not selected"
@@ -26,6 +36,7 @@
 
 use crate::subsystems::camera::CameraState;
 use crate::subsystems::camera::player_control::MapCameraSettings;
+use crate::world::manager::ManagerWorld;
 
 impl MapCameraSettings {
     /// F30 \[fixed\]. The sway's amount (`s8`).
@@ -71,6 +82,39 @@ impl MapCameraSettings {
     pub fn avoidance(&self) -> i32 {
         i32::from(self.avoidance_disabled)
     }
+}
+
+/// F29 \[fixed\]. `CameraWorld::select_map_camera_settings` (the world's
+/// lifecycle calls it when a map is entered): the current level's list of map
+/// settings (the last list the table gives the level, the default list when it
+/// gives none) and, in it, the entry of the current map or the list's terminator
+/// (the first entry without a map).
+///
+/// # Panics
+///
+/// "camera map settings list without a terminator" for a list that ends without
+/// one (row PC2).
+#[doc(alias = "func_800A5AB0")]
+pub fn select_map_camera_settings<W: CameraState + ManagerWorld>(world: &mut W) {
+    let level = i32::from(world.current_level().0);
+    let list = world
+        .cameras()
+        .map_settings
+        .by_level
+        .iter()
+        .rposition(|(table_level, _)| *table_level == level);
+    let map = i32::from(world.current_map().0);
+    let cameras = world.cameras_mut();
+    let entries = match list {
+        None => &cameras.map_settings.default,
+        Some(index) => &cameras.map_settings.by_level[index].1,
+    };
+    let entry = entries
+        .iter()
+        .position(|entry| entry.map == 0 || map == i32::from(entry.map))
+        .expect("camera map settings list without a terminator");
+    cameras.selection.map_list = list;
+    cameras.selection.map_entry = entry;
 }
 
 /// The settings of the map selected (`Cameras::selection`; the original's

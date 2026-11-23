@@ -31,6 +31,42 @@
 //! `func_800A3B70` is dropped (the block is a typed field, D-20). The region
 //! tracker's functions are in [`region_tracker`](super::region_tracker).
 //!
+//! Step `rest_camera_player_control_b` (the plan's second rest part) ported the
+//! rest of the player's side of the camera: the lookups [`player_pane`]
+//! (`func_800A4C68`), [`player_view_position`] (`func_800A4CE8`) and
+//! [`player_view_vector`] (`func_800A4D14`); the transformation's scales
+//! [`set_zoom_scales`] (`func_800A4D6C`); the state's cameras [`force_camera`],
+//! [`set_state_camera`], [`clear_forced_camera`], [`enter_spline_mode`],
+//! [`enter_first_person`] and [`leave_first_person`] (`func_800A4DA4` to
+//! `func_800A4EC8`); the look view [`open_look_view`], [`close_look_view`] and
+//! [`PlayerCameraControl::look_view`] (`func_800A5004`, `func_800A5044`,
+//! `func_800A5090`); and, in [`map_settings`](super::map_settings),
+//! [`select_map_camera_settings`](super::map_settings::select_map_camera_settings)
+//! (`func_800A5AB0`). The functions of that part that the first part had already
+//! ported ([`camera_is_dynamic`], [`zoom_preset_values`], [`find_zoom_preset`],
+//! [`select_zoom_presets`], the seven map getters and [`current_map_settings`])
+//! were reviewed against the C and got their own oracle entries there.
+//!
+//! Equivalence decisions of the second part:
+//! - **The view the lookups hand on.** `func_800A4CE8` and `func_800A4D14` pass the
+//!   player's view (`func_800A4C48`) to the view's reader without a test, so a
+//!   player without a view makes the original read through NULL. The port panics
+//!   with "player_view_position: the player has no view" and
+//!   "player_view_vector: the player has no view" (DEVIATIONS row PC7, glitch
+//!   candidate). The original's out-pointer is the returned vector (O6).
+//! - **The first-person pair.** `func_800A4E94` and `func_800A4EC8` pass
+//!   `func_800A4CA8`'s result to the dynamic camera's first-person functions
+//!   without a test; the port panics with "enter_first_person: the player has no
+//!   dynamic camera" and "leave_first_person: the player has no dynamic camera"
+//!   (row PC1, glitch candidate), after the control mode changed, as the
+//!   original's order is.
+//! - **The forced type.** `func_800A4DA4` stores its argument as a byte and hands
+//!   the whole word to the dynamic camera; the port's argument is the byte (the
+//!   plan's signature), which is all the game's types fit in (0 to 26).
+//! - **The look view** is `None` for the original's 0; the handle
+//!   `func_800CA334` returns is never 0 in the game (a view that is a
+//!   heap block).
+//!
 //! Functions of the plan's second part that those need, ported here so that the
 //! first part is complete (the module calls its own functions directly, and
 //! the part cannot be written without them): [`camera_is_dynamic`]
@@ -82,8 +118,9 @@ use crate::actors::framework::world::PlayerWorld;
 use crate::actors::player::PlayerSlot;
 use crate::subsystems::camera::controller::ControllerMode;
 use crate::subsystems::camera::dynamic::{
-    DynamicMode, c_button_turn_if_allowed, dynamic_of_mut, report_distance, reset_from_camera,
-    set_distances, switch_mode,
+    DynamicMode, c_button_turn_if_allowed, dynamic_of_mut,
+    enter_first_person as start_first_person, leave_first_person as end_first_person,
+    report_distance, reset_from_camera, set_distances, switch_mode,
 };
 use crate::subsystems::camera::map_settings::current_map_settings;
 use crate::subsystems::camera::region_tracker::{
@@ -96,6 +133,7 @@ use crate::subsystems::collision::CollisionWorld;
 use crate::world::manager::ManagerWorld;
 use crate::world::spatial::SpatialWorld;
 use bt_core::math::scalar::abs_f32;
+use bt_core::math::vec3::Vec3;
 use bt_render::gfx::split_screen::ViewHandle;
 
 // =================================================================== types
@@ -231,6 +269,13 @@ impl PlayerCameraControl {
     #[doc(alias = "func_800A509C")]
     pub fn block_input(&mut self) {
         self.input_blocked = 1;
+    }
+
+    /// F25 \[fixed\]. The look view the control block holds, `None` when none is
+    /// open (the original's word is 0).
+    #[doc(alias = "func_800A5090")]
+    pub fn look_view(&self) -> Option<ViewHandle> {
+        self.look_view
     }
 }
 
@@ -650,6 +695,178 @@ pub fn restart_player_camera<W: CameraState + CameraWorld + ManagerWorld + Playe
 ) {
     control.look_view = None;
     reset_player_camera(world, player, tracker, control, ControlMode::FOLLOW);
+}
+
+/// F22 \[fixed\]. The transformation's scales of the flat values and the height
+/// are stored, then the zoom is applied with the distance's range reset.
+///
+/// # Panics
+///
+/// As [`apply_zoom`].
+#[doc(alias = "func_800A4D6C")]
+pub fn set_zoom_scales<W: CameraState + PlayerWorld>(
+    world: &mut W,
+    player: PlayerSlot,
+    control: &mut PlayerCameraControl,
+    flat: f32,
+    height: f32,
+) {
+    control.scale_flat = flat;
+    control.scale_height = height;
+    apply_zoom(world, player, control, true);
+}
+
+/// F23 \[fixed\]. The camera type the player's state forces: the byte is stored,
+/// and unless a camera volume (4) or the spline (5) holds the camera, the
+/// control mode becomes 1 and the dynamic camera takes the type.
+///
+/// # Panics
+///
+/// As [`set_control_mode`] and [`set_dynamic_mode`].
+#[doc(alias = "func_800A4DA4")]
+pub fn force_camera<W: CameraState + CameraWorld + PlayerWorld>(
+    world: &mut W,
+    player: PlayerSlot,
+    tracker: &mut RegionTracker,
+    control: &mut PlayerCameraControl,
+    mode: u8,
+) {
+    control.forced_mode = mode;
+    if control.mode != ControlMode::VOLUME && control.mode != ControlMode::SPLINE {
+        set_control_mode(world, player, tracker, control, ControlMode::FORCED);
+        set_dynamic_mode(world, player, DynamicMode(i32::from(mode)));
+    }
+}
+
+/// F23 \[fixed\]. The camera type the player's state sets: the control mode
+/// becomes 3 and the dynamic camera takes the type.
+///
+/// # Panics
+///
+/// As [`set_control_mode`] and [`set_dynamic_mode`].
+#[doc(alias = "func_800A4DFC")]
+pub fn set_state_camera<W: CameraState + CameraWorld + PlayerWorld>(
+    world: &mut W,
+    player: PlayerSlot,
+    tracker: &mut RegionTracker,
+    control: &mut PlayerCameraControl,
+    mode: DynamicMode,
+) {
+    set_control_mode(world, player, tracker, control, ControlMode::STATE);
+    set_dynamic_mode(world, player, mode);
+}
+
+/// F23 \[fixed\]. The forced type is cleared; unless a camera volume (4) or the
+/// spline (5) holds the camera, the control mode becomes 2, the follow mode.
+///
+/// # Panics
+///
+/// As [`set_control_mode`].
+#[doc(alias = "func_800A4E30")]
+pub fn clear_forced_camera<W: CameraState + CameraWorld + PlayerWorld>(
+    world: &mut W,
+    player: PlayerSlot,
+    tracker: &mut RegionTracker,
+    control: &mut PlayerCameraControl,
+) {
+    control.forced_mode = 0;
+    if control.mode != ControlMode::VOLUME && control.mode != ControlMode::SPLINE {
+        set_control_mode(world, player, tracker, control, ControlMode::FOLLOW);
+    }
+}
+
+/// F23 \[fixed\]. The control mode becomes 5, the spline.
+///
+/// # Panics
+///
+/// As [`set_control_mode`].
+#[doc(alias = "func_800A4E74")]
+pub fn enter_spline_mode<W: CameraState + CameraWorld + PlayerWorld>(
+    world: &mut W,
+    player: PlayerSlot,
+    tracker: &mut RegionTracker,
+    control: &mut PlayerCameraControl,
+) {
+    set_control_mode(world, player, tracker, control, ControlMode::SPLINE);
+}
+
+/// F23 \[fixed\]. First person in: the control mode becomes 9, then the dynamic
+/// camera's first-person view starts ([`start_first_person`]).
+///
+/// # Panics
+///
+/// "enter_first_person: the player has no dynamic camera" (row PC1, glitch
+/// candidate), and as [`set_control_mode`] and [`start_first_person`].
+#[doc(alias = "func_800A4E94")]
+pub fn enter_first_person<W: CameraState + CameraWorld + PlayerWorld>(
+    world: &mut W,
+    player: PlayerSlot,
+    tracker: &mut RegionTracker,
+    control: &mut PlayerCameraControl,
+) {
+    set_control_mode(world, player, tracker, control, ControlMode::FIRST_PERSON);
+    let camera = dynamic_camera_or_panic(world, player, "enter_first_person");
+    start_first_person(world, camera);
+}
+
+/// F23 \[fixed\]. First person out: the control mode becomes 2, then the dynamic
+/// camera's first-person view ends ([`end_first_person`]).
+///
+/// # Panics
+///
+/// "leave_first_person: the player has no dynamic camera" (row PC1, glitch
+/// candidate), and as [`set_control_mode`] and [`end_first_person`].
+#[doc(alias = "func_800A4EC8")]
+pub fn leave_first_person<W: CameraState + CameraWorld + PlayerWorld>(
+    world: &mut W,
+    player: PlayerSlot,
+    tracker: &mut RegionTracker,
+    control: &mut PlayerCameraControl,
+) {
+    set_control_mode(world, player, tracker, control, ControlMode::FOLLOW);
+    let camera = dynamic_camera_or_panic(world, player, "leave_first_person");
+    end_first_person(world, camera);
+}
+
+/// F25 \[fixed\]. The look view opens once: a second view is created and kept
+/// in the control block, and first person starts ([`enter_first_person`]). Nothing
+/// when the view is already open.
+///
+/// # Panics
+///
+/// As [`enter_first_person`].
+#[doc(alias = "func_800A5004")]
+pub fn open_look_view<W: CameraState + CameraWorld + PlayerWorld + ViewWorld>(
+    world: &mut W,
+    player: PlayerSlot,
+    tracker: &mut RegionTracker,
+    control: &mut PlayerCameraControl,
+) {
+    if control.look_view.is_none() {
+        control.look_view = Some(world.create_view());
+        enter_first_person(world, player, tracker, control);
+    }
+}
+
+/// F25 \[fixed\]. The look view closes: first person ends
+/// ([`leave_first_person`]), the second view is freed and forgotten. Nothing when
+/// no view is open.
+///
+/// # Panics
+///
+/// As [`leave_first_person`].
+#[doc(alias = "func_800A5044")]
+pub fn close_look_view<W: CameraState + CameraWorld + PlayerWorld + ViewWorld>(
+    world: &mut W,
+    player: PlayerSlot,
+    tracker: &mut RegionTracker,
+    control: &mut PlayerCameraControl,
+) {
+    if let Some(view) = control.look_view {
+        leave_first_person(world, player, tracker, control);
+        world.free_view(view);
+        control.look_view = None;
+    }
 }
 
 /// F13 \[fixed\]. The zoom input: when the camera is dynamic, the player is
@@ -1263,6 +1480,44 @@ pub fn player_view<W: CameraState>(world: &mut W, player: PlayerSlot) -> Option<
     world.cameras().views.view(player.0 as usize)
 }
 
+/// F19 \[fixed\]. The pane of the player's view slot (`func_800A940C` of the
+/// player's slot) \[D: `func_800A4C68` has no return statement; the lookup's
+/// result stays in `$v0`\].
+///
+/// # Panics
+///
+/// "view slot out of range" for a slot outside 0 to 7 (row V1, glitch candidate).
+#[doc(alias = "func_800A4C68")]
+pub fn player_pane<W: CameraState>(world: &mut W, player: PlayerSlot) -> i32 {
+    world.cameras().views.pane(player.0 as usize)
+}
+
+/// F20 \[fixed\]. The position of the player's view (`func_800CA7E4`, the
+/// original's out-pointer returned, O6).
+///
+/// # Panics
+///
+/// "player_view_position: the player has no view" for a slot without a view
+/// (row PC7, glitch candidate), and as [`player_view`].
+#[doc(alias = "func_800A4CE8")]
+pub fn player_view_position<W: CameraState + ViewWorld>(world: &mut W, player: PlayerSlot) -> Vec3 {
+    let view = player_view(world, player).expect("player_view_position: the player has no view");
+    world.view_position(view)
+}
+
+/// F20 \[fixed\]. The rotation of the player's view (`func_800CA9D8`, the
+/// original's out-pointer returned, O6; no caller in the game).
+///
+/// # Panics
+///
+/// "player_view_vector: the player has no view" for a slot without a view (row
+/// PC7, glitch candidate), and as [`player_view`].
+#[doc(alias = "func_800A4D14")]
+pub fn player_view_vector<W: CameraState + ViewWorld>(world: &mut W, player: PlayerSlot) -> Vec3 {
+    let view = player_view(world, player).expect("player_view_vector: the player has no view");
+    world.view_rotation(view)
+}
+
 /// F21 \[fixed\]. Whether the player's camera is in the dynamic mode \[D: declared
 /// without parameters, the player passes through to `player_camera`\]. Second
 /// part of the plan; ported by `rest_camera_player_control_a`, whose zoom and
@@ -1540,6 +1795,121 @@ mod tests {
     #[should_panic(expected = "view slot out of range")]
     fn the_view_of_a_slot_beyond_the_eighth_panics() {
         player_view(&mut Cameras::default(), PlayerSlot(8));
+    }
+
+    /// Defines the methods of `ViewWorld` that the tests never reach.
+    macro_rules! never {
+        ($(fn $name:ident($($args:tt)*) $(-> $ret:ty)?;)*) => {
+            $(
+                #[allow(unused_variables)]
+                fn $name($($args)*) $(-> $ret)? {
+                    unreachable!(concat!(stringify!($name), " is not called by these tests"))
+                }
+            )*
+        };
+    }
+
+    /// A world that has the camera state and a view that answers its own handle
+    /// as the position and the rotation (x of the vector).
+    #[derive(Default)]
+    struct ViewsOnly(Cameras);
+
+    impl CameraState for ViewsOnly {
+        fn cameras(&self) -> &crate::subsystems::camera::Cameras {
+            &self.0.cameras
+        }
+        fn cameras_mut(&mut self) -> &mut crate::subsystems::camera::Cameras {
+            &mut self.0.cameras
+        }
+    }
+
+    impl ViewWorld for ViewsOnly {
+        fn view_position(&mut self, view: ViewHandle) -> Vec3 {
+            Vec3::new(view.0 as f32, 1.0, 2.0)
+        }
+        fn view_rotation(&mut self, view: ViewHandle) -> Vec3 {
+            Vec3::new(view.0 as f32, 3.0, 4.0)
+        }
+        never! {
+        fn camera_grid_position(&mut self) -> bt_core::math::vec3::ShortVec3;
+        fn camera_yaw(&mut self) -> f32;
+        fn camera_position(&mut self) -> Vec3;
+        fn camera_forward(&mut self) -> Vec3;
+        fn clip_range(&mut self) -> (f32, f32);
+        fn set_clip_range(&mut self, near: f32, far: f32);
+        fn view_scale(&mut self) -> f32;
+        fn box_is_visible(&mut self, low: &Vec3, high: &Vec3) -> bool;
+        fn load_perspective(&mut self, list: &mut bt_render::gfx::display_list::DisplayList);
+        fn set_camera_position(&mut self, x: f32, y: f32, z: f32);
+        fn set_camera_rotation(&mut self, pitch: f32, yaw: f32, roll: f32);
+        fn advance_camera(&mut self, distance: f32);
+        fn rebuild_camera(&mut self);
+        fn create_view(&mut self) -> ViewHandle;
+        fn free_view(&mut self, view: ViewHandle);
+        fn advance_view(&mut self, view: ViewHandle, amount: f32);
+        fn set_view_position(&mut self, view: ViewHandle, position: &Vec3);
+        fn set_view_rotation(&mut self, view: ViewHandle, rotation: &Vec3);
+        fn set_view_pose(&mut self, view: ViewHandle, position: &Vec3, rotation: &Vec3);
+        fn set_view_clip_range(&mut self, view: ViewHandle, near: f32, far: f32);
+        fn view_pose(&mut self, view: ViewHandle) -> (Vec3, Vec3);
+        fn view_position_and_forward(&mut self, view: ViewHandle) -> (Vec3, Vec3);
+        fn view_forward(&mut self, view: ViewHandle) -> Vec3;
+        fn view_edge_ray(&mut self, view: ViewHandle, edge: i32) -> Vec3;
+        fn view_sphere_visible(&mut self, view: ViewHandle, centre: &Vec3, radius: f32) -> bool;
+        fn rebuild_view(&mut self, view: ViewHandle);
+        fn copy_view(&mut self, to: ViewHandle, from: ViewHandle);
+        fn pane_zoom(&mut self, pane: i32) -> f32;
+        fn add_lens_shake(&mut self, pane: i32, first: f32, second: f32);
+        fn view_camera_to_world(&mut self, view: ViewHandle) -> bt_core::math::matrix::Mat4;
+        }
+    }
+
+    #[test]
+    fn the_players_pane_is_the_pane_of_its_slot() {
+        let mut world = Cameras::default();
+        world.cameras.views.slots[3].pane = 2;
+        assert_eq!(player_pane(&mut world, PlayerSlot(3)), 2);
+        assert_eq!(player_pane(&mut world, PlayerSlot(4)), 0);
+    }
+
+    #[test]
+    #[should_panic(expected = "view slot out of range")]
+    fn the_pane_of_a_slot_beyond_the_eighth_panics() {
+        player_pane(&mut Cameras::default(), PlayerSlot(8));
+    }
+
+    #[test]
+    fn the_views_vectors_are_the_view_readers_answers() {
+        let mut world = ViewsOnly::default();
+        world.0.cameras.views.slots[1].view = Some(ViewHandle(7));
+        assert_eq!(
+            player_view_position(&mut world, PlayerSlot(1)),
+            Vec3::new(7.0, 1.0, 2.0)
+        );
+        assert_eq!(
+            player_view_vector(&mut world, PlayerSlot(1)),
+            Vec3::new(7.0, 3.0, 4.0)
+        );
+    }
+
+    #[test]
+    #[should_panic(expected = "player_view_position: the player has no view")]
+    fn the_position_of_a_player_without_a_view_panics() {
+        player_view_position(&mut ViewsOnly::default(), PlayerSlot(1));
+    }
+
+    #[test]
+    #[should_panic(expected = "player_view_vector: the player has no view")]
+    fn the_vector_of_a_player_without_a_view_panics() {
+        player_view_vector(&mut ViewsOnly::default(), PlayerSlot(1));
+    }
+
+    #[test]
+    fn the_look_view_is_the_blocks_handle() {
+        let mut control = PlayerCameraControl::default();
+        assert_eq!(control.look_view(), None);
+        control.look_view = Some(ViewHandle(9));
+        assert_eq!(control.look_view(), Some(ViewHandle(9)));
     }
 
     #[test]

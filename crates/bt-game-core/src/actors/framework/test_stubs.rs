@@ -5446,6 +5446,13 @@ macro_rules! k0d_view_world_stubs {
             unreachable!(concat!("ViewWorld::view_forward is not called by ", $who))
         }
         #[allow(unused_variables)]
+        fn view_rotation(
+            &mut self,
+            view: bt_render::gfx::split_screen::ViewHandle,
+        ) -> bt_core::math::vec3::Vec3 {
+            unreachable!(concat!("ViewWorld::view_rotation is not called by ", $who))
+        }
+        #[allow(unused_variables)]
         fn view_edge_ray(
             &mut self,
             view: bt_render::gfx::split_screen::ViewHandle,
