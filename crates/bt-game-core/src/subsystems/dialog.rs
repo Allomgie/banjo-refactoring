@@ -809,6 +809,12 @@ mod tests {
         fn set_theme_volume(&mut self, _: f32) {
             unreachable!("set_theme_volume is not called by dialog")
         }
+        fn stop_track(&mut self, _: i32) {
+            unreachable!("stop_track is not called by dialog")
+        }
+        fn set_track_tempo(&mut self, _: i32, _: i32) {
+            unreachable!("set_track_tempo is not called by dialog")
+        }
     }
 
     impl DialogWorld for World {

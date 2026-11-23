@@ -1,0 +1,246 @@
+# Harness specification for bt_game_core::subsystems::timers (docs/VERIFICATION.md §4), plan
+# g2/timers.md, step `rest_timers`: the functions that read the config table D_8011AA30 run once
+# more over the build's own rows (ROM content, read by symbol: 27 halfwords), as `timers.toml`
+# runs them over rows the harness draws. The state and the stubs are those of `timers.toml`.
+
+module = "bt_game_core::subsystems::timers"
+tu = "core2/1EA78C0.c"
+verification = "snapshot"
+callees = "tu"
+cases = 600
+
+[[layout]]
+name = "Timer"
+size = 0x20
+fields = [
+  { offset = 0x0, type = "f32", name = "time", range = [-0.5, 8.0], special = [0.0, 1.0, 5.0, 0.016666668, 0.033333335, 0.050000004, 0.06666667, 0.5, 0.999, 1.0001, 4.9999, 5.0001, 0.0001, 0.001, 6.0] },
+  { offset = 0x4, type = "f32", name = "previous_time", range = [-0.5, 8.0], special = [0.0, 1.0, 5.0, 0.016666668, 0.033333335, 0.050000004, 0.06666667, 0.5, 0.999, 1.0001, 4.9999, 5.0001, 0.0001, 0.001, 6.0] },
+  { offset = 0x8, type = "i16", name = "previous_display", range = [-3.0, 12.0], special = [0, 1, 2, 4, 5, 9, 10, -1, 32767, -32768] },
+  { offset = 0xA, type = "i16", name = "display", range = [-3.0, 12.0], special = [0, 1, 2, 4, 5, 9, 10, -1, 32767, -32768] },
+  { offset = 0xC, type = "f32", name = "max_time", range = [0.0, 10.0], special = [0.0, 1.0, 5.0, 10.0, 0.0001] },
+  { offset = 0x10, type = "i16", name = "max_display", range = [0.0, 12.0], special = [0, 1, 2, 9, 10, 12, -1, 32767, -32768] },
+  { offset = 0x12, type = "i8", name = "enable_count", range = [1.0, 3.0], special = [0, 1, -1, 127, -128] },
+  { offset = 0x13, type = "u8", name = "paused", range = [0.0, 0.0], special = [0, 1, 2, 255] },
+  { offset = 0x14, type = "u8", name = "held", range = [0.0, 0.0], special = [0, 1, 2, 255] },
+  { offset = 0x15, type = "u8", name = "sounds_when_gated", range = [0.0, 0.0], special = [0, 1, 2, 255] },
+  { offset = 0x16, type = "u8", name = "sounds_active", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x18, type = "callback", name = "expiry", callee = "timer.expiry", nullable = true },
+  { offset = 0x1C, type = "i32", name = "expiry_argument", range = [-5.0, 5.0], special = [0, 1, -1, 2147483647, -2147483648] },
+]
+
+[[state]]
+name = "timers"
+global = "D_8012B030"
+layout = "Timer"
+count = 9
+
+[[state]]
+name = "alarm_sound"
+global = "D_8012B030+0x120"
+type = "u8"
+special = [0, 1, 2, 255]
+
+[[state]]
+name = "tick_sound_on"
+global = "D_8012B030+0x121"
+type = "u8"
+range = [0.0, 1.0]
+special = [0, 1]
+
+[[state]]
+name = "vi_frames"
+global = "D_8012C764"
+type = "i32"
+range = [0.0, 4.0]
+special = [0, 1, 2, 3, 4, 15]
+
+[[rom]]
+name = "hud_item_0"
+global = "D_8011AA30+0x0"
+type = "i16"
+
+[[rom]]
+name = "has_sounds_0"
+global = "D_8011AA30+0x2"
+type = "i16"
+
+[[rom]]
+name = "gates_0"
+global = "D_8011AA30+0x4"
+type = "u16"
+
+[[rom]]
+name = "hud_item_1"
+global = "D_8011AA30+0x6"
+type = "i16"
+
+[[rom]]
+name = "has_sounds_1"
+global = "D_8011AA30+0x8"
+type = "i16"
+
+[[rom]]
+name = "gates_1"
+global = "D_8011AA30+0xA"
+type = "u16"
+
+[[rom]]
+name = "hud_item_2"
+global = "D_8011AA30+0xC"
+type = "i16"
+
+[[rom]]
+name = "has_sounds_2"
+global = "D_8011AA30+0xE"
+type = "i16"
+
+[[rom]]
+name = "gates_2"
+global = "D_8011AA30+0x10"
+type = "u16"
+
+[[rom]]
+name = "hud_item_3"
+global = "D_8011AA30+0x12"
+type = "i16"
+
+[[rom]]
+name = "has_sounds_3"
+global = "D_8011AA30+0x14"
+type = "i16"
+
+[[rom]]
+name = "gates_3"
+global = "D_8011AA30+0x16"
+type = "u16"
+
+[[rom]]
+name = "hud_item_4"
+global = "D_8011AA30+0x18"
+type = "i16"
+
+[[rom]]
+name = "has_sounds_4"
+global = "D_8011AA30+0x1A"
+type = "i16"
+
+[[rom]]
+name = "gates_4"
+global = "D_8011AA30+0x1C"
+type = "u16"
+
+[[rom]]
+name = "hud_item_5"
+global = "D_8011AA30+0x1E"
+type = "i16"
+
+[[rom]]
+name = "has_sounds_5"
+global = "D_8011AA30+0x20"
+type = "i16"
+
+[[rom]]
+name = "gates_5"
+global = "D_8011AA30+0x22"
+type = "u16"
+
+[[rom]]
+name = "hud_item_6"
+global = "D_8011AA30+0x24"
+type = "i16"
+
+[[rom]]
+name = "has_sounds_6"
+global = "D_8011AA30+0x26"
+type = "i16"
+
+[[rom]]
+name = "gates_6"
+global = "D_8011AA30+0x28"
+type = "u16"
+
+[[rom]]
+name = "hud_item_7"
+global = "D_8011AA30+0x2A"
+type = "i16"
+
+[[rom]]
+name = "has_sounds_7"
+global = "D_8011AA30+0x2C"
+type = "i16"
+
+[[rom]]
+name = "gates_7"
+global = "D_8011AA30+0x2E"
+type = "u16"
+
+[[rom]]
+name = "hud_item_8"
+global = "D_8011AA30+0x30"
+type = "i16"
+
+[[rom]]
+name = "has_sounds_8"
+global = "D_8011AA30+0x32"
+type = "i16"
+
+[[rom]]
+name = "gates_8"
+global = "D_8011AA30+0x34"
+type = "u16"
+
+[[function]]
+original = "func_800CE59C"
+rust = "timer_allowed"
+returns = "i32"
+inputs = [
+  { name = "slot", type = "i32", range = [0.0, 8.0], special = [0, 1, 2, 3, 4, 5, 6, 7, 8] },
+  { name = "cond_4", type = "i32", range = [0.0, 1.0], special = [0, 1, 2, -1] },
+  { name = "cond_1", type = "i32", range = [0.0, 1.0], special = [0, 1, 2, -1] },
+  { name = "cond_2", type = "i32", range = [0.0, 1.0], special = [0, 1, 2, -1] },
+  { name = "cond_8", type = "i32", range = [0.0, 1.0], special = [0, 1, 2, -1] },
+]
+notes = "The build's gate rows against the four conditions."
+
+[[function]]
+original = "func_800CE628"
+rust = "update_timers"
+inputs = []
+allow = ["func_800D9004", "func_800F10B4"]
+stubs = [
+  { callee = "func_800EA09C", returns = "i32", value = 2 },
+  { callee = "func_800F54E4", returns = "i32", value = "random" },
+  { callee = "func_800DB9B0", returns = "i32", value = "random_bool" },
+  { callee = "func_800F6D24", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F8004", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F68B8", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800D2498", args = ["i32", "i32", "i32"] },
+  { callee = "timer.expiry", callback = true, args = ["i32", "i32"] },
+  { callee = "func_800FC6B0", args = ["i32"] },
+  { callee = "func_800FC74C", args = ["i32"] },
+  { callee = "func_800FCD14", args = ["i32", "i32"] },
+  { callee = "func_800C3BDC", args = ["i32"] },
+  { callee = "func_800C2FDC", args = ["i32"] },
+  { callee = "func_800C4350", args = ["i32", "u32", "u32"], returns = "i32", value = "random" },
+]
+traps = "float_to_int"
+notes = "The world plays, over the build's config rows."
+
+[[function]]
+original = "func_800CEBD8"
+rust = "show_timer"
+inputs = [
+  { name = "slot", type = "i32", range = [0.0, 8.0], special = [0, 1, 2, 3, 4, 5, 6, 7, 8] },
+  { name = "show", type = "i32", range = [0.0, 1.0], special = [0, 1, 2, -1] },
+]
+stubs = [
+  { callee = "func_800F54E4", returns = "i32", value = "random" },
+  { callee = "func_800DB9B0", returns = "i32", value = "random_bool" },
+  { callee = "func_800F6D24", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F8004", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F68B8", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800D2498", args = ["i32", "i32", "i32"] },
+  { callee = "func_800D284C", args = ["i32"], returns = "i32", value = "random_bool" },
+]
+notes = "The build's counter items and gate rows."
+

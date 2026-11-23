@@ -1482,6 +1482,28 @@ macro_rules! unreached_player_volumes {
     };
 }
 
+/// The `PlayerWorld` methods that wave 4b's step `rest_timers` added (D-4b-5:
+/// the three conditions the timers' gates test).
+macro_rules! unreached_player_gates {
+    ($who:literal) => {
+        #[allow(unused_variables)]
+        fn is_locked(&mut self, slot: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!(concat!("PlayerWorld::is_locked is not called by ", $who))
+        }
+        #[allow(unused_variables)]
+        fn input_frozen(&mut self, slot: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!(concat!("PlayerWorld::input_frozen is not called by ", $who))
+        }
+        #[allow(unused_variables)]
+        fn is_walking_as_drone(&mut self, slot: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!(concat!(
+                "PlayerWorld::is_walking_as_drone is not called by ",
+                $who
+            ))
+        }
+    };
+}
+
 macro_rules! unreached_player_world {
     ($who:literal) => {
         unreached_player_rest!($who);
@@ -1489,6 +1511,7 @@ macro_rules! unreached_player_world {
         unreached_player_health!($who);
         unreached_player_volumes!($who);
         unreached_player_effects!($who);
+        unreached_player_gates!($who);
     };
 }
 

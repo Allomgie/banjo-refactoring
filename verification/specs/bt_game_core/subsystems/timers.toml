@@ -1,0 +1,360 @@
+# Harness specification for bt_game_core::subsystems::timers (docs/VERIFICATION.md §4), plan
+# g2/timers.md, step `rest_timers` (wave 4b, worker w10): the countdown timers of
+# core2/1EA78C0.c (D_8012B030, nine slots of 0x20 bytes and the two sound bytes behind them).
+#
+# The state: the nine timers (a block, bit-compared), the two sound bytes (scalars at +0x120 and
+# +0x121), the frame time's retraces (D_8012C764: func_800D9004 runs for real, `allow`; the port
+# reads them through a FrameTime) and the config table D_8011AA30 (nine rows of three halfwords:
+# the counter's item, the sound flag, the gate bits). The table is initialised data (ROM content,
+# R-1.10), and the build's rows use few of its values (the sound flag is 0 in every row, the
+# LOCKED and INPUT_FROZEN gates come together), so here the harness draws the rows as state and
+# every combination of gates and sound flag runs; `timers_rom.toml` runs the build's own rows.
+#
+# The expiry hook is a callback (I19): `timer.expiry`, NULL in about a quarter of the cases. The
+# port stores an id and its argument (`TimerExpiryCall`, P3-21) and runs it through
+# `TimerWorld::run_timer_expiry`, which the adapter makes the callback's logged call; the
+# argument word of a slot without a hook is not read by any function of the TU, so the adapter
+# does not compare it (it writes back what the original leaves there: the word it was given,
+# 0 after `func_800CE524` and after an expiry). The hook's identity is the callback alone: the
+# nine ids of the plan are compared in `timers_hooks.toml`, where the hook is a `fn`.
+#
+# The slot is drawn from 0 to 8 (G16: a slot outside addresses past the table in the original, and
+# the port panics: unit test, DEVIATIONS glitch candidate). Slots are `TimerSlot`, an i32.
+#
+# Timers: most cases have a running timer (count 1 to 3, not paused, not held; the
+# specials switch each off, and the count's specials are 0, 1, -1, 127 and -128: G17). The
+# times are drawn from -0.5 to 8 with the boundaries of the plan's section 9 as specials (0, 1
+# and 5: the tick and alarm limits; the frame time's multiples of a sixtieth: the expiry's exact
+# zero; NaN and infinities: the display's conversion stops). B-10: the times are state and
+# inputs of `set_timer_time` and the crossing queries; a subnormal time is not reachable (the
+# game stores the time of a caller or the result of a subtraction from one), so the special values
+# are the harness's default ones.
+#
+# What the oracle cannot see [A]: the expiry argument of a slot without a hook (above), and the
+# padding bytes +0x11 and +0x17 of a slot (no function reads or writes them; they stay as the
+# case had them).
+
+module = "bt_game_core::subsystems::timers"
+tu = "core2/1EA78C0.c"
+verification = "snapshot"
+callees = "tu"
+cases = 1000
+
+[[layout]]
+name = "Timer"
+size = 0x20
+fields = [
+  { offset = 0x0, type = "f32", name = "time", range = [-0.5, 8.0], special = [0.0, 1.0, 5.0, 0.016666668, 0.033333335, 0.050000004, 0.06666667, 0.5, 0.999, 1.0001, 4.9999, 5.0001, 0.0001, 0.001, 6.0] },
+  { offset = 0x4, type = "f32", name = "previous_time", range = [-0.5, 8.0], special = [0.0, 1.0, 5.0, 0.016666668, 0.033333335, 0.050000004, 0.06666667, 0.5, 0.999, 1.0001, 4.9999, 5.0001, 0.0001, 0.001, 6.0] },
+  { offset = 0x8, type = "i16", name = "previous_display", range = [-3.0, 12.0], special = [0, 1, 2, 4, 5, 9, 10, -1, 32767, -32768] },
+  { offset = 0xA, type = "i16", name = "display", range = [-3.0, 12.0], special = [0, 1, 2, 4, 5, 9, 10, -1, 32767, -32768] },
+  { offset = 0xC, type = "f32", name = "max_time", range = [0.0, 10.0], special = [0.0, 1.0, 5.0, 10.0, 0.0001] },
+  { offset = 0x10, type = "i16", name = "max_display", range = [0.0, 12.0], special = [0, 1, 2, 9, 10, 12, -1, 32767, -32768] },
+  { offset = 0x12, type = "i8", name = "enable_count", range = [1.0, 3.0], special = [0, 1, -1, 127, -128] },
+  { offset = 0x13, type = "u8", name = "paused", range = [0.0, 0.0], special = [0, 1, 2, 255] },
+  { offset = 0x14, type = "u8", name = "held", range = [0.0, 0.0], special = [0, 1, 2, 255] },
+  { offset = 0x15, type = "u8", name = "sounds_when_gated", range = [0.0, 0.0], special = [0, 1, 2, 255] },
+  { offset = 0x16, type = "u8", name = "sounds_active", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x18, type = "callback", name = "expiry", callee = "timer.expiry", nullable = true },
+  { offset = 0x1C, type = "i32", name = "expiry_argument", range = [-5.0, 5.0], special = [0, 1, -1, 2147483647, -2147483648] },
+]
+
+[[state]]
+name = "timers"
+global = "D_8012B030"
+layout = "Timer"
+count = 9
+
+[[state]]
+name = "alarm_sound"
+global = "D_8012B030+0x120"
+type = "u8"
+special = [0, 1, 2, 255]
+
+[[state]]
+name = "tick_sound_on"
+global = "D_8012B030+0x121"
+type = "u8"
+range = [0.0, 1.0]
+special = [0, 1]
+
+[[state]]
+name = "vi_frames"
+global = "D_8012C764"
+type = "i32"
+range = [0.0, 4.0]
+special = [0, 1, 2, 3, 4, 15]
+
+[[layout]]
+name = "TimerConfigRow"
+size = 6
+fields = [
+  { offset = 0x0, type = "i16", name = "hud_item", range = [192.0, 282.0], special = [192, 204, 205, 206, 201, 244, 246, 260, 279, 282, 0, -1] },
+  { offset = 0x2, type = "i16", name = "has_sounds", range = [0.0, 1.0], special = [0, 1, 2, -1, 256] },
+  { offset = 0x4, type = "u16", name = "gates", range = [0.0, 15.0], special = [0, 1, 2, 4, 8, 15, 16, 65535] },
+]
+
+[[state]]
+name = "config"
+global = "D_8011AA30"
+layout = "TimerConfigRow"
+count = 9
+
+[[function]]
+original = "func_800CE3E0"
+rust = "timer"
+returns = "ptr"
+inputs = [
+  { name = "slot", type = "i32", range = [0.0, 8.0], special = [0, 1, 2, 3, 4, 5, 6, 7, 8] },
+]
+notes = "The address of the slot; the port returns the timer, the adapter turns its index into the reference."
+
+[[function]]
+original = "func_800CE524"
+rust = "clear_timers"
+inputs = []
+notes = "Every timer but its maxima and the config; the sound bytes stay."
+
+[[function]]
+original = "func_800CE59C"
+rust = "timer_allowed"
+returns = "i32"
+inputs = [
+  { name = "slot", type = "i32", range = [0.0, 8.0], special = [0, 1, 2, 3, 4, 5, 6, 7, 8] },
+  { name = "cond_4", type = "i32", range = [0.0, 1.0], special = [0, 1, 2, -1] },
+  { name = "cond_1", type = "i32", range = [0.0, 1.0], special = [0, 1, 2, -1] },
+  { name = "cond_2", type = "i32", range = [0.0, 1.0], special = [0, 1, 2, -1] },
+  { name = "cond_8", type = "i32", range = [0.0, 1.0], special = [0, 1, 2, -1] },
+]
+notes = "The four conditions are tested for non-zero; the gate bits are ROM words. The spec has 0, 1, 2 and -1 for each."
+
+[[function]]
+original = "func_800CE628"
+rust = "update_timers"
+inputs = []
+allow = ["func_800D9004", "func_800F10B4"]
+stubs = [
+  { callee = "func_800EA09C", returns = "i32", value = 2 },
+  { callee = "func_800F54E4", returns = "i32", value = "random" },
+  { callee = "func_800DB9B0", returns = "i32", value = "random_bool" },
+  { callee = "func_800F6D24", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F8004", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F68B8", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800D2498", args = ["i32", "i32", "i32"] },
+  { callee = "timer.expiry", callback = true, args = ["i32", "i32"] },
+  { callee = "func_800FC6B0", args = ["i32"] },
+  { callee = "func_800FC74C", args = ["i32"] },
+  { callee = "func_800FCD14", args = ["i32", "i32"] },
+  { callee = "func_800C3BDC", args = ["i32"] },
+  { callee = "func_800C2FDC", args = ["i32"] },
+  { callee = "func_800C4350", args = ["i32", "u32", "u32"], returns = "i32", value = "random" },
+]
+traps = "float_to_int"
+notes = "The world plays (func_800EA09C answers 2): each slot steps and shows, the hook is called with the slot and its argument, the sounds follow. The handle the alarm script answers is random (its low byte is stored)."
+
+[[function]]
+original = "func_800CE628"
+rust = "update_timers"
+inputs = []
+allow = ["func_800D9004", "func_800F10B4"]
+stubs = [
+  { callee = "func_800EA09C", returns = "i32", value = 2 },
+  { callee = "func_800F54E4", returns = "i32", value = "random" },
+  { callee = "func_800DB9B0", returns = "i32", value = "random_bool" },
+  { callee = "func_800F6D24", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F8004", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F68B8", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800D2498", args = ["i32", "i32", "i32"] },
+  { callee = "timer.expiry", callback = true, args = ["i32", "i32"] },
+  { callee = "func_800FC6B0", args = ["i32"] },
+  { callee = "func_800FC74C", args = ["i32"] },
+  { callee = "func_800FCD14", args = ["i32", "i32"] },
+  { callee = "func_800C3BDC", args = ["i32"] },
+  { callee = "func_800C2FDC", args = ["i32"] },
+  { callee = "func_800C4350", args = ["i32", "u32", "u32"], returns = "i32", value = "random_bool" },
+]
+traps = "float_to_int"
+notes = "As above with a handle of 0 or 1 (0 stores no alarm: the next update asks again)."
+
+[[function]]
+original = "func_800CE628"
+rust = "update_timers"
+inputs = []
+allow = ["func_800D9004", "func_800F10B4"]
+stubs = [
+  { callee = "func_800EA09C", returns = "i32", value = "random" },
+  { callee = "func_800F54E4", returns = "i32", value = "random" },
+  { callee = "func_800DB9B0", returns = "i32", value = "random_bool" },
+  { callee = "func_800F6D24", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F8004", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F68B8", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800D2498", args = ["i32", "i32", "i32"] },
+  { callee = "timer.expiry", callback = true, args = ["i32", "i32"] },
+  { callee = "func_800FC6B0", args = ["i32"] },
+  { callee = "func_800FC74C", args = ["i32"] },
+  { callee = "func_800FCD14", args = ["i32", "i32"] },
+  { callee = "func_800C3BDC", args = ["i32"] },
+  { callee = "func_800C2FDC", args = ["i32"] },
+  { callee = "func_800C4350", args = ["i32", "u32", "u32"], returns = "i32", value = "random" },
+]
+traps = "float_to_int"
+notes = "The world's state is random (drawn from the whole word: nearly never 2): only the state is asked, nothing changes."
+
+[[function]]
+original = "func_800CE7DC"
+rust = "stop_timer_sounds"
+inputs = []
+stubs = [
+  { callee = "func_800FC74C", args = ["i32"] },
+  { callee = "func_800C2FDC", args = ["i32"] },
+]
+notes = "Stops the alarm source and the tick track."
+
+[[function]]
+original = "func_800CE83C"
+rust = "set_timer_paused"
+inputs = [
+  { name = "slot", type = "i32", range = [0.0, 8.0], special = [0, 1, 2, 3, 4, 5, 6, 7, 8] },
+  { name = "paused", type = "i32", range = [0.0, 255.0], special = [0, 1, 2, 255] },
+]
+notes = "The byte is stored as it is; the port takes the low byte (the callers pass 0 or 1)."
+
+[[function]]
+original = "func_800CE864"
+rust = "hold_timer"
+inputs = [
+  { name = "slot", type = "i32", range = [0.0, 8.0], special = [0, 1, 2, 3, 4, 5, 6, 7, 8] },
+]
+notes = "[D] declared without parameters in the original: the slot stays in the first argument register."
+
+[[function]]
+original = "func_800CE88C"
+rust = "enable_timer"
+inputs = [
+  { name = "slot", type = "i32", range = [0.0, 8.0], special = [0, 1, 2, 3, 4, 5, 6, 7, 8] },
+  { name = "enable", type = "i32", range = [0.0, 1.0], special = [0, 1, 2, -1] },
+]
+notes = "G17: the count is an s8 that wraps at 128 enablings; the counts of the layout include 127 and -128."
+
+[[function]]
+original = "func_800CE8D8"
+rust = "start_timer"
+inputs = [
+  { name = "slot", type = "i32", range = [0.0, 8.0], special = [0, 1, 2, 3, 4, 5, 6, 7, 8] },
+  { name = "time", type = "f32", range = [-1.0, 10.0], special = [0.0, 1.0, 5.0, 10.0] },
+  { name = "display", type = "i32", range = [-3.0, 12.0], special = [0, 1, 9, 32767, -32768, -1] },
+]
+notes = "The display is the original's int stored as a halfword; the port takes the halfword, so the domain is that of i16."
+
+[[function]]
+original = "func_800CE980"
+rust = "set_timer_time"
+inputs = [
+  { name = "slot", type = "i32", range = [0.0, 8.0], special = [0, 1, 2, 3, 4, 5, 6, 7, 8] },
+  { name = "time", type = "f32", range = [-1.0, 12.0], special = [0.0, 1.0, 5.0, 10.0, 0.5] },
+  { name = "skip_hud", type = "i32", range = [0.0, 1.0], special = [0, 1, 2, -1] },
+]
+allow = ["func_800F10B4"]
+stubs = [
+  { callee = "func_800D2498", args = ["i32", "i32", "i32"] },
+]
+traps = "float_to_int"
+notes = "[D] declared without parameters in the original; the slot stays in its register. `int` without a `return`, no caller reads a result. The skip is tested for non-zero."
+
+[[function]]
+original = "func_800CE9E8"
+rust = "set_timer_display"
+inputs = [
+  { name = "slot", type = "i32", range = [0.0, 8.0], special = [0, 1, 2, 3, 4, 5, 6, 7, 8] },
+  { name = "display", type = "i32", range = [-3.0, 14.0], special = [0, 1, 9, 12, 32767, -32768, -1] },
+]
+allow = ["func_800F10B4"]
+stubs = [
+  { callee = "func_800D2498", args = ["i32", "i32", "i32"] },
+]
+traps = "float_to_int"
+notes = "Both displays, the maximum raised to it, then the time from the display; `int` without a `return`. The display is an i16 in the port."
+
+[[function]]
+original = "func_800CEA38"
+rust = "set_timer_sounds_when_gated"
+inputs = [
+  { name = "slot", type = "i32", range = [0.0, 8.0], special = [0, 1, 2, 3, 4, 5, 6, 7, 8] },
+  { name = "flag", type = "i32", range = [0.0, 255.0], special = [0, 1, 2, 255] },
+]
+notes = "The byte is stored as it is."
+
+[[function]]
+original = "func_800CEA60"
+rust = "timer_time"
+returns = "f32"
+inputs = [
+  { name = "slot", type = "i32", range = [0.0, 8.0], special = [0, 1, 2, 3, 4, 5, 6, 7, 8] },
+]
+notes = "[D] declared without parameters in the original."
+
+[[function]]
+original = "func_800CEA84"
+rust = "timer_display"
+returns = "i32"
+inputs = [
+  { name = "slot", type = "i32", range = [0.0, 8.0], special = [0, 1, 2, 3, 4, 5, 6, 7, 8] },
+]
+notes = "[D] declared without parameters; the halfword as an int."
+
+[[function]]
+original = "func_800CEAA8"
+rust = "timer_running"
+returns = "i32"
+inputs = [
+  { name = "slot", type = "i32", range = [0.0, 8.0], special = [0, 1, 2, 3, 4, 5, 6, 7, 8] },
+]
+notes = "[D] declared without parameters; the count is above 0."
+
+[[function]]
+original = "func_800CEAD0"
+rust = "timer_expired"
+returns = "i32"
+inputs = [
+  { name = "slot", type = "i32", range = [0.0, 8.0], special = [0, 1, 2, 3, 4, 5, 6, 7, 8] },
+]
+notes = "[D] declared without parameters; the time is exactly 0."
+
+[[function]]
+original = "func_800CEB54"
+rust = "timer_crossed_time"
+returns = "i32"
+inputs = [
+  { name = "slot", type = "i32", range = [0.0, 8.0], special = [0, 1, 2, 3, 4, 5, 6, 7, 8] },
+  { name = "threshold", type = "f32", range = [-1.0, 8.0], special = [0.0, 1.0, 5.0, 0.016666668, 0.5, 0.999, 1.0001, 4.9999, 5.0001, 2.0, 8.0, -1.0] },
+]
+notes = "[D] `int` without a `return`: the answer of func_800CEB08 stays in the result register and three callers test it."
+
+[[function]]
+original = "func_800CEB80"
+rust = "timer_crossed_display"
+returns = "i32"
+inputs = [
+  { name = "slot", type = "i32", range = [0.0, 8.0], special = [0, 1, 2, 3, 4, 5, 6, 7, 8] },
+  { name = "value", type = "i32", range = [-3.0, 12.0], special = [0, 1, 4, 5, -1, 32767, -32768] },
+]
+notes = "The value is the original's int, compared with the halfwords; the port takes a halfword (the callers pass small constants)."
+
+[[function]]
+original = "func_800CEBD8"
+rust = "show_timer"
+inputs = [
+  { name = "slot", type = "i32", range = [0.0, 8.0], special = [0, 1, 2, 3, 4, 5, 6, 7, 8] },
+  { name = "show", type = "i32", range = [0.0, 1.0], special = [0, 1, 2, -1] },
+]
+stubs = [
+  { callee = "func_800F54E4", returns = "i32", value = "random" },
+  { callee = "func_800DB9B0", returns = "i32", value = "random_bool" },
+  { callee = "func_800F6D24", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F8004", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F68B8", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800D2498", args = ["i32", "i32", "i32"] },
+  { callee = "func_800D284C", args = ["i32"], returns = "i32", value = "random_bool" },
+]
+notes = "The main player is asked first, also without `show`; the conditions only with it."
+

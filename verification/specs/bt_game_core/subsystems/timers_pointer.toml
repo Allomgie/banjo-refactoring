@@ -1,0 +1,154 @@
+# Harness specification for bt_game_core::subsystems::timers (docs/VERIFICATION.md §4), plan
+# g2/timers.md, step `rest_timers`: the functions of core2/1EA78C0.c that take the timer's
+# pointer (func_800CE3F4, func_800CE438, func_800CE49C, func_800CEB08, func_800CEC94). Every caller
+# passes the address of the slot (func_800CE3E0); the port takes the slot and reads the timer
+# from its state. The timer here is a struct input of its own, an object of the case: the adapter
+# puts it into the port's slot before the call and takes it back afterwards (as `show_entry` of
+# `ui_counters.toml` does), so the pointee is compared as bytes after the call.
+#
+# The state: the two sound bytes (func_800CEC94) and the config table D_8011AA30 (ROM content,
+# the counter's item of the slot for func_800CE3F4 and its callers).
+#
+# The expiry hook and its argument (+0x18, +0x1C) and the padding are not touched by these
+# functions: they are left to random bytes and compared as unchanged.
+
+module = "bt_game_core::subsystems::timers"
+tu = "core2/1EA78C0.c"
+verification = "snapshot"
+callees = "tu"
+cases = 1000
+
+[[layout]]
+name = "TimerPointee"
+size = 0x20
+fields = [
+  { offset = 0x0, type = "f32", name = "time", range = [-0.5, 8.0], special = [0.0, 1.0, 5.0, 0.016666668, 0.033333335, 0.050000004, 0.06666667, 0.5, 0.999, 1.0001, 4.9999, 5.0001, 0.0001, 0.001, 6.0] },
+  { offset = 0x4, type = "f32", name = "previous_time", range = [-0.5, 8.0], special = [0.0, 1.0, 5.0, 0.016666668, 0.033333335, 0.050000004, 0.06666667, 0.5, 0.999, 1.0001, 4.9999, 5.0001, 0.0001, 0.001, 6.0] },
+  { offset = 0x8, type = "i16", name = "previous_display", range = [-3.0, 12.0], special = [0, 1, 2, 4, 5, 9, 10, -1, 32767, -32768] },
+  { offset = 0xA, type = "i16", name = "display", range = [-3.0, 12.0], special = [0, 1, 2, 4, 5, 9, 10, -1, 32767, -32768] },
+  { offset = 0xC, type = "f32", name = "max_time", range = [0.0, 10.0], special = [0.0, 1.0, 5.0, 10.0, 0.0001] },
+  { offset = 0x10, type = "i16", name = "max_display", range = [0.0, 12.0], special = [0, 1, 2, 9, 10, 12, -1, 32767, -32768] },
+  { offset = 0x12, type = "i8", name = "enable_count", range = [1.0, 3.0], special = [0, 1, -1, 127, -128] },
+  { offset = 0x13, type = "u8", name = "paused", range = [0.0, 0.0], special = [0, 1, 2, 255] },
+  { offset = 0x14, type = "u8", name = "held", range = [0.0, 0.0], special = [0, 1, 2, 255] },
+  { offset = 0x15, type = "u8", name = "sounds_when_gated", range = [0.0, 0.0], special = [0, 1, 2, 255] },
+  { offset = 0x16, type = "u8", name = "sounds_active", range = [0.0, 1.0], special = [0, 1] },
+]
+
+[[state]]
+name = "alarm_sound"
+global = "D_8012B030+0x120"
+type = "u8"
+special = [0, 1, 2, 255]
+
+[[state]]
+name = "tick_sound_on"
+global = "D_8012B030+0x121"
+type = "u8"
+range = [0.0, 1.0]
+special = [0, 1]
+
+[[layout]]
+name = "TimerConfigRow"
+size = 6
+fields = [
+  { offset = 0x0, type = "i16", name = "hud_item", range = [192.0, 282.0], special = [192, 204, 205, 206, 201, 244, 246, 260, 279, 282, 0, -1] },
+  { offset = 0x2, type = "i16", name = "has_sounds", range = [0.0, 1.0], special = [0, 1, 2, -1, 256] },
+  { offset = 0x4, type = "u16", name = "gates", range = [0.0, 15.0], special = [0, 1, 2, 4, 8, 15, 16, 65535] },
+]
+
+[[state]]
+name = "config"
+global = "D_8011AA30"
+layout = "TimerConfigRow"
+count = 9
+
+[[function]]
+original = "func_800CE3F4"
+rust = "show_timer_value"
+inputs = [
+  { name = "timer", type = "TimerPointee*" },
+  { name = "slot", type = "i32", range = [0.0, 8.0], special = [0, 1, 2, 3, 4, 5, 6, 7, 8] },
+]
+stubs = [
+  { callee = "func_800D2498", args = ["i32", "i32", "i32"] },
+]
+notes = "The slot's counter item (ROM) and the timer's display."
+
+[[function]]
+original = "func_800CE438"
+rust = "time_from_display"
+inputs = [
+  { name = "timer", type = "TimerPointee*" },
+  { name = "slot", type = "i32", range = [0.0, 8.0], special = [0, 1, 2, 3, 4, 5, 6, 7, 8] },
+]
+allow = ["func_800F10B4"]
+stubs = [
+  { callee = "func_800D2498", args = ["i32", "i32", "i32"] },
+]
+traps = "float_to_int"
+notes = "[D] K&R. The time from the display (linear in the maxima), then the display on the counter."
+
+[[function]]
+original = "func_800CE49C"
+rust = "update_display"
+inputs = [
+  { name = "timer", type = "TimerPointee*" },
+  { name = "slot", type = "i32", range = [0.0, 8.0], special = [0, 1, 2, 3, 4, 5, 6, 7, 8] },
+  { name = "update_hud", type = "i32", range = [0.0, 1.0], special = [0, 1, 2, -1] },
+]
+allow = ["func_800F10B4"]
+stubs = [
+  { callee = "func_800D2498", args = ["i32", "i32", "i32"] },
+]
+traps = "float_to_int"
+notes = "The display from the time: 1 to the maximum plus 1, less 0.0001, truncated and stored as a halfword; shown if asked (non-zero)."
+
+[[function]]
+original = "func_800CEB08"
+rust = "crossed_time"
+returns = "i32"
+inputs = [
+  { name = "timer", type = "TimerPointee*" },
+  { name = "threshold", type = "f32", range = [-1.0, 8.0], special = [0.0, 1.0, 5.0, 0.016666668, 0.5, 0.999, 1.0001, 4.9999, 5.0001, 2.0, 8.0, -1.0] },
+]
+notes = "Enabled (the count is not 0, also negative), the previous time at least the threshold and the time below it."
+
+[[function]]
+original = "func_800CEC94"
+rust = "update_timer_sounds"
+inputs = [
+  { name = "timer", type = "TimerPointee*" },
+  { name = "slot", type = "i32", range = [0.0, 8.0], special = [0, 1, 2, 3, 4, 5, 6, 7, 8] },
+  { name = "allowed", type = "i32", range = [0.0, 1.0], special = [0, 1, 2, -1] },
+]
+stubs = [
+  { callee = "func_800FC6B0", args = ["i32"] },
+  { callee = "func_800FC74C", args = ["i32"] },
+  { callee = "func_800FCD14", args = ["i32", "i32"] },
+  { callee = "func_800C3BDC", args = ["i32"] },
+  { callee = "func_800C2FDC", args = ["i32"] },
+  { callee = "func_800C4350", args = ["i32", "u32", "u32"], returns = "i32", value = "random" },
+]
+traps = "float_to_int"
+notes = "[D] K&R. The tick between 1 and 5 seconds, the alarm between 0 and 1, both for a running timer that is allowed or sounds when gated. The alarm script's handle is random (its low byte is stored)."
+
+[[function]]
+original = "func_800CEC94"
+rust = "update_timer_sounds"
+inputs = [
+  { name = "timer", type = "TimerPointee*" },
+  { name = "slot", type = "i32", range = [0.0, 8.0], special = [0, 1, 2, 3, 4, 5, 6, 7, 8] },
+  { name = "allowed", type = "i32", range = [0.0, 1.0], special = [0, 1, 2, -1] },
+]
+stubs = [
+  { callee = "func_800FC6B0", args = ["i32"] },
+  { callee = "func_800FC74C", args = ["i32"] },
+  { callee = "func_800FCD14", args = ["i32", "i32"] },
+  { callee = "func_800C3BDC", args = ["i32"] },
+  { callee = "func_800C2FDC", args = ["i32"] },
+  { callee = "func_800C4350", args = ["i32", "u32", "u32"], returns = "i32", value = "random_bool" },
+]
+traps = "float_to_int"
+notes = "As above with a handle of 0 or 1 (a handle of 0 stores none)."
+

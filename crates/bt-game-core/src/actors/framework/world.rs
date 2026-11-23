@@ -961,6 +961,21 @@ pub trait PlayerWorld {
     /// The player's yaw (`yaw_get` of the player's own block; 4c's
     /// `player_own_yaw`). `g4/effects.md` F144, D-4b-5; owner: 4c group 4.
     fn player_own_yaw(&mut self, slot: PlayerSlot) -> f32;
+    /// Whether a control lock is on the player (`func_800F6D24`; 4c's
+    /// `is_locked`, `INTERFACE` row 995). `g2/timers.md` F7 and F25 (the
+    /// timers' gate `LOCKED`), step `rest_timers`, D-4b-5; owner: 4c group 1.
+    fn is_locked(&mut self, slot: PlayerSlot) -> bool;
+
+    /// Whether the player's input is frozen: all buttons locked and the
+    /// stick frozen (`func_800F8004`; 4c's `input_frozen`). `g2/timers.md` F7
+    /// and F25 (the gate `INPUT_FROZEN`), step `rest_timers`, D-4b-5; owner:
+    /// 4c group 1.
+    fn input_frozen(&mut self, slot: PlayerSlot) -> bool;
+
+    /// Whether the player is a drone that walks to a target (`func_800F68B8`;
+    /// 4c's `is_walking_as_drone`). `g2/timers.md` F7 and F25 (the gate
+    /// `DRONE_WALK`), step `rest_timers`, D-4b-5; owner: 4c group 1.
+    fn is_walking_as_drone(&mut self, slot: PlayerSlot) -> bool;
 }
 
 /// Up-calls into `collectibles`.
@@ -1361,6 +1376,16 @@ pub trait MusicWorld {
     /// (D-4b-5; `g4/progress.md` names it): the dialog gives back the request
     /// it took when it ends.
     fn remove_duck(&mut self, request: u32);
+
+    /// Stops a track if it plays (`func_800FC74C`; `bt_audio::music`'s
+    /// `Music::stop_track`). `g2/timers.md` F8 and F26 (the tick loop), step
+    /// `rest_timers`, D-4b-5; 4d's `t1/snowball.md` names it too.
+    fn stop_track(&mut self, track: i32);
+
+    /// Sets the tempo of the track's player (`func_800FCD14`;
+    /// `bt_audio::music`'s `Music::set_track_tempo`). `g2/timers.md` F26 (the
+    /// tick loop's pitch), step `rest_timers`, D-4b-5.
+    fn set_track_tempo(&mut self, track: i32, tempo: i32);
 }
 
 /// Up-calls into `bt_render::model` (all of it but `points`): the draw

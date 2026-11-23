@@ -1630,6 +1630,14 @@ mod tests {
             unreachable!("MusicWorld::stop_theme is not called by this test world")
         }
 
+        fn stop_track(&mut self, _: i32) {
+            unreachable!("MusicWorld::stop_track is not called by this test world")
+        }
+
+        fn set_track_tempo(&mut self, _: i32, _: i32) {
+            unreachable!("MusicWorld::set_track_tempo is not called by this test world")
+        }
+
         fn switch_level_theme(&mut self, _: i32) {
             unreachable!("MusicWorld::switch_level_theme is not called by this test world")
         }

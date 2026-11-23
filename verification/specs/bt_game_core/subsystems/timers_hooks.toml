@@ -1,0 +1,72 @@
+# Harness specification for bt_game_core::subsystems::timers (docs/VERIFICATION.md §4), plan
+# g2/timers.md, step `rest_timers`: the functions that store or hand out the expiry hook
+# (func_800CE928, func_800CE95C). Here the hook is a `fn` field (I21): one of nine functions of the
+# TU stands for the nine expiry functions of the plan's id table (TimerExpiry 1 to 9, in the order
+# of `one_of`); none of them is called here (func_800CE628 is in timers.toml, where the hook is a
+# callback). The hook of the port is the id, its argument the integer (P3-21).
+#
+# A slot without a hook keeps no argument in the port; func_800CE928 with a NULL hook still stores
+# its argument in the original (the second entry), which the adapter reproduces on the word the
+# port has no field for (the plan's section 9: the argument is not compared while the hook is
+# NULL).
+
+module = "bt_game_core::subsystems::timers"
+tu = "core2/1EA78C0.c"
+verification = "snapshot"
+callees = "tu"
+cases = 600
+
+[[layout]]
+name = "Timer"
+size = 0x20
+fields = [
+  { offset = 0x0, type = "f32", name = "time", range = [-0.5, 8.0], special = [0.0, 1.0, 5.0, 0.016666668, 0.033333335, 0.050000004, 0.06666667, 0.5, 0.999, 1.0001, 4.9999, 5.0001, 0.0001, 0.001, 6.0] },
+  { offset = 0x4, type = "f32", name = "previous_time", range = [-0.5, 8.0], special = [0.0, 1.0, 5.0, 0.016666668, 0.033333335, 0.050000004, 0.06666667, 0.5, 0.999, 1.0001, 4.9999, 5.0001, 0.0001, 0.001, 6.0] },
+  { offset = 0x8, type = "i16", name = "previous_display", range = [-3.0, 12.0], special = [0, 1, 2, 4, 5, 9, 10, -1, 32767, -32768] },
+  { offset = 0xA, type = "i16", name = "display", range = [-3.0, 12.0], special = [0, 1, 2, 4, 5, 9, 10, -1, 32767, -32768] },
+  { offset = 0xC, type = "f32", name = "max_time", range = [0.0, 10.0], special = [0.0, 1.0, 5.0, 10.0, 0.0001] },
+  { offset = 0x10, type = "i16", name = "max_display", range = [0.0, 12.0], special = [0, 1, 2, 9, 10, 12, -1, 32767, -32768] },
+  { offset = 0x12, type = "i8", name = "enable_count", range = [1.0, 3.0], special = [0, 1, -1, 127, -128] },
+  { offset = 0x13, type = "u8", name = "paused", range = [0.0, 0.0], special = [0, 1, 2, 255] },
+  { offset = 0x14, type = "u8", name = "held", range = [0.0, 0.0], special = [0, 1, 2, 255] },
+  { offset = 0x15, type = "u8", name = "sounds_when_gated", range = [0.0, 0.0], special = [0, 1, 2, 255] },
+  { offset = 0x16, type = "u8", name = "sounds_active", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x18, type = "fn", name = "expiry", one_of = ["func_800CF734", "func_800CE3E0", "func_800CE59C", "func_800CE7DC", "func_800CE83C", "func_800CE88C", "func_800CE8D8", "func_800CE928", "func_800CE95C"], nullable = true },
+  { offset = 0x1C, type = "i32", name = "expiry_argument", range = [-5.0, 5.0], special = [0, 1, -1, 2147483647, -2147483648] },
+]
+
+[[state]]
+name = "timers"
+global = "D_8012B030"
+layout = "Timer"
+count = 9
+
+[[function]]
+original = "func_800CE928"
+rust = "set_timer_expiry"
+inputs = [
+  { name = "slot", type = "i32", range = [0.0, 8.0], special = [0, 1, 2, 3, 4, 5, 6, 7, 8] },
+  { name = "callback", type = "fn", one_of = ["func_800CF734", "func_800CE3E0", "func_800CE59C", "func_800CE7DC", "func_800CE83C", "func_800CE88C", "func_800CE8D8", "func_800CE928", "func_800CE95C"] },
+  { name = "callback_arg", type = "i32", range = [-5.0, 5.0], special = [0, 1, -1, 2147483647, -2147483648] },
+]
+notes = "Stores the hook and its argument; `int` without a `return`."
+
+[[function]]
+original = "func_800CE928"
+rust = "set_timer_expiry"
+inputs = [
+  { name = "slot", type = "i32", range = [0.0, 8.0], special = [0, 1, 2, 3, 4, 5, 6, 7, 8] },
+  { name = "callback", type = "u32", range = [0.0, 0.0] },
+  { name = "callback_arg", type = "i32", range = [-5.0, 5.0], special = [0, 1, -1, 2147483647, -2147483648] },
+]
+notes = "A NULL hook (the callers clear a timer's hook this way): the original still stores the argument; the port stores None."
+
+[[function]]
+original = "func_800CE95C"
+rust = "timer_expiry"
+returns = "ptr"
+inputs = [
+  { name = "slot", type = "i32", range = [0.0, 8.0], special = [0, 1, 2, 3, 4, 5, 6, 7, 8] },
+]
+notes = "[D] declared without parameters. The hook word of the slot, a token of the file's functions or NULL."
+

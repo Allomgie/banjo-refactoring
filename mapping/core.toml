@@ -3956,11 +3956,10 @@ summary = "This TU mixes three concerns. (1) Actor-triggered prop volumes: map a
 confidence = "medium"
 evidence = "Triggers: func_800CDFD0 is called from 1EC4CC0 per actor. It iterates cube props (func_800BDD24, func_800E9D68) whose _gspropctrl_entrypoint_0 type matches and calls func_800D5318 (1EAEB40, a prop-control dispatcher). Timers: slots are 0x20 bytes via func_800CE3E0, the loop over 9 slots (func_800CE628) is called from the main update in 1EC3810, display goes via func_800D2498/func_800D284C (HUD, 1EABAC0), and the expiry callback is field_18(slot, field_1C). gc/level calls func_800CE524 (reset) and func_800CE7DC (stop sfx), and bs/statue uses slot 2. Air: overlays/ba/airr.c calls func_800CF2D4/func_800CF494 (push/pop water). func_800CF6D0 returns 10 if flag 0x1BF (the upgraded-air flag) is set, else 6. func_800CF580 checks player-state conditions. func_800CF190 calls func_8008FBE0/func_8008FBC0 (damage) and func_800F7B9C(player, D_8012B17C). func_800D3E40(9) (a cheat flag, see 1EAD6C0) disables drain."
 merge_with = ["core2/1EAEB40.c", "core2/1EAE6C0.c"]
-rust_notes = "Timer slots: [Timer; 9] with Option<Box<dyn FnOnce>> or an enum for the expiry callback (raw fn ptr + s32 arg today). The air 'stack' D_8012B160 is a fixed [s16;4] with 9 = empty sentinel, so use ArrayVec<WaterType,4>. The sfx handle bytes at D_8012B030[0x120/0x121] are global mutable state and belong in the timer resource. func_800CE21C linear table lookup becomes a match/HashMap."
+rust_notes = "Timer slots: [Timer; 9] with the expiry hook as an id (TimerExpiry, P3-21) and its argument; the two sound bytes behind the slots are Timers::alarm_sound and tick_sound_on; D_8011AA30 is ROM content (Timers::config, loaded by bt_game). Wave 4b ported the 26 functions of bt_game::subsystems::timers (step rest_timers: update_timers, the setters and readers, the display and the sounds); G16 (a slot outside 0 to 8 panics) and G17 (the enable count wraps at 128 enablings)."
 open_questions = "Which features own timer slots other than 1 (air) and 2 (bs/statue) is unknown. The D_8011AA30/D_8011AA34 tables are not decompiled data. The diamond test in func_800CE1A8 (D_801259B0 scale) suggests rotated-square triggers."
-status = "planned"
+status = "in_progress"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::world::triggers"

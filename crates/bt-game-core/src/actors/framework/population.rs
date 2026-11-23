@@ -651,6 +651,7 @@ mod tests {
     impl PlayerWorld for World {
         unreached_player_volumes!("the unit-test world of population");
         unreached_player_effects!("the unit-test world of population");
+        unreached_player_gates!("this unit-test world");
         #[allow(unused_variables)]
         fn slot_in_use(&mut self, slot: crate::actors::player::PlayerSlot) -> bool {
             unreachable!("PlayerWorld::slot_in_use is not called by this test world")

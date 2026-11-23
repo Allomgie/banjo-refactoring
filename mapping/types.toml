@@ -24734,3 +24734,14 @@ aliases_note = "StateCB is the three (count, group array) pairs and the sets' ta
 source = "decomp"
 confidence = "medium"
 summary = "T6 fixed, 4b. The zone bounds of a map (`D_8012AE80`, `D_8012AF60`): three lists of groups (territories, regions, sound areas), the sets' table of the regions and the volume pool."
+
+# subsystems::timers (plan g2/timers.md, step rest_timers): the one type this part adds to K0-D's.
+[[type]]
+name = "GateConditions"
+module = "bt_game::subsystems::timers"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T9 preferred. What the four gate bits of a timer's slot test, asked once per update: a cutscene runs, the main player is locked, its input is frozen, it is a drone that walks. The original passes them as four `int` arguments of `func_800CE59C`."
