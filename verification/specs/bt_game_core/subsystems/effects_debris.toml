@@ -1,0 +1,197 @@
+# Harness specification for the debris burst of bt_game_core::subsystems::effects
+# (docs/VERIFICATION.md §4; step `rest_effects` of `g4/effects.md`).
+#
+# func_800B4470 of core2/1E8DCD0.c: one shared emitter of three slots
+# configured for a burst of debris. The slot numbers D_80127F00[0..2] are
+# state words; the sprites D_8011A5B0 are ROM words the adapter reads. The
+# direction and the colour may be NULL (O4): one entry per combination, a
+# `ptr` input standing for NULL. The kind is 0 to 2 (the callers pass
+# literals); kind 3 and above panics and is a unit test only.
+#
+# Verification kind: snapshot (R-6.5): the functions write the random number
+# generator's seed and call the particle and player services, whose calls the
+# stubs log; confirmed.
+
+module = "bt_game_core::subsystems::effects"
+tu = "core2/1E8DCD0.c"
+verification = "snapshot"
+callees = "tu"
+cases = 500
+
+
+[[state]]
+name = "debris_slot_0"
+global = "D_80127F00+0"
+type = "u8"
+
+[[state]]
+name = "debris_slot_1"
+global = "D_80127F00+1"
+type = "u8"
+
+[[state]]
+name = "debris_slot_2"
+global = "D_80127F00+2"
+type = "u8"
+
+[[layout]]
+name = "Position"
+size = 12
+fields = [
+  { offset = 0, type = "f32[3]", name = "xyz", range = [-5000.0, 5000.0], special = [0.0, 100.0] },
+]
+
+[[layout]]
+name = "Colour"
+size = 4
+fields = [
+  { offset = 0, type = "u8[4]", name = "rgba", range = [0, 255], special = [0, 255] },
+]
+
+[[rom]]
+name = "DEBRIS_SPRITE_0"
+global = "D_8011A5B0+0"
+type = "u16"
+
+[[rom]]
+name = "DEBRIS_SPRITE_1"
+global = "D_8011A5B0+2"
+type = "u16"
+
+[[rom]]
+name = "DEBRIS_SPRITE_2"
+global = "D_8011A5B0+4"
+type = "u16"
+
+[[function]]
+original = "func_800B4470"
+rust = "spawn_debris"
+b10 = "the lift is a literal of every caller (0.0, or 50.0 in the column) and the lifetime a particle time in seconds: a quotient lift / lifetime just above the smallest normal float, which the console flushes to 0 and the port keeps (then the conversion traps), is unreachable (B-10, docs/DEVIATIONS.md section 5; see the findings report)"
+traps = "float_to_int"
+inputs = [
+  { name = "position", type = "Position*" },
+  { name = "direction", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0, -1.0, 0.5] },
+  { name = "color", type = "Colour*" },
+  { name = "without_flag_10", type = "i32", range = [-2, 2], special = [0, 1, -1] },
+  { name = "lifetime", type = "f32", range = [0.0, 20.0], special = [0.0, 1.0, 0.5, 2.0] },
+  { name = "lift", type = "f32", range = [-100.0, 100.0], special = [0.0, 1.0, 50.0, -1.0] },
+  { name = "size", type = "i32", range = [-3000, 3000], special = [0, 175, -175, 1, 2147483647, -2147483648] },
+  { name = "growth", type = "i32", range = [-3000, 3000], special = [0, 175, -175, 1, 2147483647, -2147483648] },
+  { name = "kind", type = "i32", range = [0, 2], special = [0, 1, 2] },
+]
+allow = ["func_800EFA20"]
+stubs = [
+  { callee = "func_800B56D0", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "func_800BA3FC", args = ["u32", "i32"] },
+  { callee = "func_800BA594", args = ["u32", "f32", "f32"] },
+  { callee = "func_800BA75C", args = ["u32", "f32[3]"] },
+  { callee = "func_800BA930", args = ["u32", "i16", "i16", "i16", "i16", "i16", "i16"] },
+  { callee = "func_800BAB80", args = ["u32", "u8[4]"] },
+  { callee = "func_800BA5A8", args = ["u32", "i32"] },
+  { callee = "func_800BA8F8", args = ["u32", "f32", "f32"] },
+  { callee = "func_800BA7C4", args = ["u32", "f32", "f32"] },
+  { callee = "func_800BA7FC", args = ["u32", "f32", "f32"] },
+  { callee = "func_800BA5BC", args = ["u32", "f32", "f32"] },
+  { callee = "func_800BA5B0", args = ["u32", "i32", "i32"] },
+  { callee = "func_800BA22C", args = ["u32", "i32"] },
+]
+
+[[function]]
+original = "func_800B4470"
+rust = "spawn_debris (no direction)"
+b10 = "the lift is a literal of every caller (0.0, or 50.0 in the column) and the lifetime a particle time in seconds: a quotient lift / lifetime just above the smallest normal float, which the console flushes to 0 and the port keeps (then the conversion traps), is unreachable (B-10, docs/DEVIATIONS.md section 5; see the findings report)"
+traps = "float_to_int"
+inputs = [
+  { name = "position", type = "Position*" },
+  { name = "direction", type = "ptr" },
+  { name = "color", type = "Colour*" },
+  { name = "without_flag_10", type = "i32", range = [-2, 2], special = [0, 1, -1] },
+  { name = "lifetime", type = "f32", range = [0.0, 20.0], special = [0.0, 1.0, 0.5, 2.0] },
+  { name = "lift", type = "f32", range = [-100.0, 100.0], special = [0.0, 1.0, 50.0, -1.0] },
+  { name = "size", type = "i32", range = [-3000, 3000], special = [0, 175, -175, 1, 2147483647, -2147483648] },
+  { name = "growth", type = "i32", range = [-3000, 3000], special = [0, 175, -175, 1, 2147483647, -2147483648] },
+  { name = "kind", type = "i32", range = [0, 2], special = [0, 1, 2] },
+]
+allow = ["func_800EFA20"]
+stubs = [
+  { callee = "func_800B56D0", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "func_800BA3FC", args = ["u32", "i32"] },
+  { callee = "func_800BA594", args = ["u32", "f32", "f32"] },
+  { callee = "func_800BA75C", args = ["u32", "f32[3]"] },
+  { callee = "func_800BA930", args = ["u32", "i16", "i16", "i16", "i16", "i16", "i16"] },
+  { callee = "func_800BAB80", args = ["u32", "u8[4]"] },
+  { callee = "func_800BA5A8", args = ["u32", "i32"] },
+  { callee = "func_800BA8F8", args = ["u32", "f32", "f32"] },
+  { callee = "func_800BA7C4", args = ["u32", "f32", "f32"] },
+  { callee = "func_800BA7FC", args = ["u32", "f32", "f32"] },
+  { callee = "func_800BA5BC", args = ["u32", "f32", "f32"] },
+  { callee = "func_800BA5B0", args = ["u32", "i32", "i32"] },
+  { callee = "func_800BA22C", args = ["u32", "i32"] },
+]
+
+[[function]]
+original = "func_800B4470"
+rust = "spawn_debris (no colour)"
+b10 = "the lift is a literal of every caller (0.0, or 50.0 in the column) and the lifetime a particle time in seconds: a quotient lift / lifetime just above the smallest normal float, which the console flushes to 0 and the port keeps (then the conversion traps), is unreachable (B-10, docs/DEVIATIONS.md section 5; see the findings report)"
+traps = "float_to_int"
+inputs = [
+  { name = "position", type = "Position*" },
+  { name = "direction", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0, -1.0, 0.5] },
+  { name = "color", type = "ptr" },
+  { name = "without_flag_10", type = "i32", range = [-2, 2], special = [0, 1, -1] },
+  { name = "lifetime", type = "f32", range = [0.0, 20.0], special = [0.0, 1.0, 0.5, 2.0] },
+  { name = "lift", type = "f32", range = [-100.0, 100.0], special = [0.0, 1.0, 50.0, -1.0] },
+  { name = "size", type = "i32", range = [-3000, 3000], special = [0, 175, -175, 1, 2147483647, -2147483648] },
+  { name = "growth", type = "i32", range = [-3000, 3000], special = [0, 175, -175, 1, 2147483647, -2147483648] },
+  { name = "kind", type = "i32", range = [0, 2], special = [0, 1, 2] },
+]
+allow = ["func_800EFA20"]
+stubs = [
+  { callee = "func_800B56D0", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "func_800BA3FC", args = ["u32", "i32"] },
+  { callee = "func_800BA594", args = ["u32", "f32", "f32"] },
+  { callee = "func_800BA75C", args = ["u32", "f32[3]"] },
+  { callee = "func_800BA930", args = ["u32", "i16", "i16", "i16", "i16", "i16", "i16"] },
+  { callee = "func_800BAB80", args = ["u32", "u8[4]"] },
+  { callee = "func_800BA5A8", args = ["u32", "i32"] },
+  { callee = "func_800BA8F8", args = ["u32", "f32", "f32"] },
+  { callee = "func_800BA7C4", args = ["u32", "f32", "f32"] },
+  { callee = "func_800BA7FC", args = ["u32", "f32", "f32"] },
+  { callee = "func_800BA5BC", args = ["u32", "f32", "f32"] },
+  { callee = "func_800BA5B0", args = ["u32", "i32", "i32"] },
+  { callee = "func_800BA22C", args = ["u32", "i32"] },
+]
+
+[[function]]
+original = "func_800B4470"
+rust = "spawn_debris (neither)"
+b10 = "the lift is a literal of every caller (0.0, or 50.0 in the column) and the lifetime a particle time in seconds: a quotient lift / lifetime just above the smallest normal float, which the console flushes to 0 and the port keeps (then the conversion traps), is unreachable (B-10, docs/DEVIATIONS.md section 5; see the findings report)"
+traps = "float_to_int"
+inputs = [
+  { name = "position", type = "Position*" },
+  { name = "direction", type = "ptr" },
+  { name = "color", type = "ptr" },
+  { name = "without_flag_10", type = "i32", range = [-2, 2], special = [0, 1, -1] },
+  { name = "lifetime", type = "f32", range = [0.0, 20.0], special = [0.0, 1.0, 0.5, 2.0] },
+  { name = "lift", type = "f32", range = [-100.0, 100.0], special = [0.0, 1.0, 50.0, -1.0] },
+  { name = "size", type = "i32", range = [-3000, 3000], special = [0, 175, -175, 1, 2147483647, -2147483648] },
+  { name = "growth", type = "i32", range = [-3000, 3000], special = [0, 175, -175, 1, 2147483647, -2147483648] },
+  { name = "kind", type = "i32", range = [0, 2], special = [0, 1, 2] },
+]
+allow = ["func_800EFA20"]
+stubs = [
+  { callee = "func_800B56D0", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "func_800BA3FC", args = ["u32", "i32"] },
+  { callee = "func_800BA594", args = ["u32", "f32", "f32"] },
+  { callee = "func_800BA75C", args = ["u32", "f32[3]"] },
+  { callee = "func_800BA930", args = ["u32", "i16", "i16", "i16", "i16", "i16", "i16"] },
+  { callee = "func_800BAB80", args = ["u32", "u8[4]"] },
+  { callee = "func_800BA5A8", args = ["u32", "i32"] },
+  { callee = "func_800BA8F8", args = ["u32", "f32", "f32"] },
+  { callee = "func_800BA7C4", args = ["u32", "f32", "f32"] },
+  { callee = "func_800BA7FC", args = ["u32", "f32", "f32"] },
+  { callee = "func_800BA5BC", args = ["u32", "f32", "f32"] },
+  { callee = "func_800BA5B0", args = ["u32", "i32", "i32"] },
+  { callee = "func_800BA22C", args = ["u32", "i32"] },
+]
+

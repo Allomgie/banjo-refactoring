@@ -887,6 +887,7 @@ mod tests {
     }
 
     impl crate::actors::framework::world::ParticleWorld for TestWorld {
+        k0d_particle_world_stubs!("the manager test world");
         fn slot_emitter(&mut self, _: u32) -> bt_render::particles::manager::EmitterId {
             unreachable!("the manager's unit tests emit no particles")
         }

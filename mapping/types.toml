@@ -24552,3 +24552,26 @@ origin = []
 source = "decomp"
 confidence = "medium"
 summary = "A kernel of bt_render::model::mesh_kernels with the state it reads (func_800EC9F0, func_800ED144, func_800ED424, func_800ED79C, func_800ECD60, func_800ECEEC, func_800ED064, func_800ED0D4, func_800ED7F8): what the controller's update (func_800EE108) has ModelRenderWorld::run_mesh_kernel run over every run of a mesh's vertices, in place of the original's call of _glid_entrypoint_0 with the kernel's function and the controller's block. The state is a view of the controller (ColorBlend, Translation, Offset, Rotation)."
+
+# Step rest_effects of wave 4b: bt_game::subsystems::effects (the ROM tables)
+# and the particle setter record of ParticleWorld::configure_emitter.
+
+[[type]]
+name = "EffectTables"
+module = "bt_game::subsystems::effects"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T36 fixed R-1.10. The initialised data of the effects' TU parts, read from the ROM by `bt_game`'s loader: the debris sprites (`D_8011A5B0`, one halfword per debris kind), the sparkle's script (`D_80119220`), the hit flash's and the sparks' scripts (`D_8012461C`, `D_8012464C`), the sparks' sprites (`D_801245A0`: the first halfword of each 16-byte row, one row per variant) and the debris column's colour (`D_80124688`, four bytes). Scripts are `ParticleScriptRef`s, places in the script table the world loads."
+
+[[type]]
+name = "EmitterSetting"
+module = "bt_game::actors::framework::world"
+kind = "enum"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "One setter call of `bt_render::particles::emitter::Emitter`, the argument of `ParticleWorld::configure_emitter` (D-4b-5, step rest_effects): fade (`func_800BA594`), origin (`func_800BA75C`), velocity box (`func_800BA930`), velocity cone (`func_800BA994`), colour (`func_800BAB80`), flags (`func_800BA5A8`), lifetime range (`func_800BA8F8`), start and end size ranges (`func_800BA7C4`, `func_800BA7FC`), frame rate range (`func_800BA5BC`) and initial frame range (`func_800BA5B0`)."

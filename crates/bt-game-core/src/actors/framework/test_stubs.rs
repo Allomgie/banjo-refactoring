@@ -1488,6 +1488,7 @@ macro_rules! unreached_player_world {
         unreached_taxi_pack!($who);
         unreached_player_health!($who);
         unreached_player_volumes!($who);
+        unreached_player_effects!($who);
     };
 }
 
@@ -6259,6 +6260,96 @@ macro_rules! k0d_map_has_lens_flare_unreached {
         fn map_has_lens_flare(&mut self) -> bool {
             unreachable!(concat!(
                 "SceneWorld::map_has_lens_flare is not called by ",
+                $who
+            ))
+        }
+    };
+}
+
+/// The `PlayerWorld` methods that wave 4b's step `rest_effects` added (D-4b-5).
+macro_rules! unreached_player_effects {
+    ($who:literal) => {
+        #[allow(unused_variables)]
+        fn water_height(&mut self, slot: crate::actors::player::PlayerSlot) -> f32 {
+            unreachable!(concat!("PlayerWorld::water_height is not called by ", $who))
+        }
+        #[allow(unused_variables)]
+        fn water_found(&mut self, slot: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!(concat!("PlayerWorld::water_found is not called by ", $who))
+        }
+        #[allow(unused_variables)]
+        fn water_flags(&mut self, slot: crate::actors::player::PlayerSlot) -> u32 {
+            unreachable!(concat!("PlayerWorld::water_flags is not called by ", $who))
+        }
+        #[allow(unused_variables)]
+        fn model_point(
+            &mut self,
+            slot: crate::actors::player::PlayerSlot,
+            point: i32,
+        ) -> bt_core::math::vec3::Vec3 {
+            unreachable!(concat!("PlayerWorld::model_point is not called by ", $who))
+        }
+        #[allow(unused_variables)]
+        fn player_own_yaw(&mut self, slot: crate::actors::player::PlayerSlot) -> f32 {
+            unreachable!(concat!(
+                "PlayerWorld::player_own_yaw is not called by ",
+                $who
+            ))
+        }
+    };
+}
+
+/// The `ParticleWorld` methods that wave 4b's step `rest_effects` added (D-4b-5).
+#[allow(unused_macros)]
+macro_rules! k0d_particle_world_stubs {
+    ($who:literal) => {
+        #[allow(unused_variables)]
+        fn add_emitter(&mut self, capacity: i32) -> bt_render::particles::manager::EmitterId {
+            unreachable!(concat!(
+                "ParticleWorld::add_emitter is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn debris_emitter(&mut self, kind: u8) -> bt_render::particles::manager::EmitterId {
+            unreachable!(concat!(
+                "ParticleWorld::debris_emitter is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn create_from_script(
+            &mut self,
+            position: &bt_core::math::vec3::Vec3,
+            point: Option<&bt_core::math::vec3::Vec3>,
+            scale: f32,
+            count: i32,
+            script: crate::actors::framework::world::ParticleScriptRef,
+        ) -> bt_render::particles::manager::EmitterId {
+            unreachable!(concat!(
+                "ParticleWorld::create_from_script is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn spawn_particles(
+            &mut self,
+            emitter: bt_render::particles::manager::EmitterId,
+            count: i32,
+        ) {
+            unreachable!(concat!(
+                "ParticleWorld::spawn_particles is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn configure_emitter(
+            &mut self,
+            emitter: bt_render::particles::manager::EmitterId,
+            setting: crate::actors::framework::world::EmitterSetting,
+        ) {
+            unreachable!(concat!(
+                "ParticleWorld::configure_emitter is not called by ",
                 $who
             ))
         }

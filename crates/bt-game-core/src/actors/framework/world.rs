@@ -938,6 +938,29 @@ pub trait PlayerWorld {
     /// (`func_800F57F0`; 4c's `first_hit_sphere`). `g2/collision_volumes.md`
     /// F24, step `rest_collision_volumes`, D-4b-5; owner: 4c group 4.
     fn first_hit_sphere(&mut self, slot: PlayerSlot) -> (Vec3, f32);
+
+    /// The height of the water surface at the player (`func_800964DC`; 4c's
+    /// `water_height`). `g4/effects.md` F141, F142, F144, step
+    /// `rest_effects`, D-4b-5; owner: 4c group 4.
+    fn water_height(&mut self, slot: PlayerSlot) -> f32;
+
+    /// Whether water was found at the player (`func_80096544`; 4c's
+    /// `water_found`). `g4/effects.md` F144, D-4b-5; owner: 4c group 4.
+    fn water_found(&mut self, slot: PlayerSlot) -> bool;
+
+    /// The water's flags at the player, as the word the original hands out
+    /// (`func_800966E0`; 4c's `PlayerCollision::water_flags`).
+    /// `g4/effects.md` F142, D-4b-5; owner: 4c group 4.
+    fn water_flags(&mut self, slot: PlayerSlot) -> u32;
+
+    /// A point of the player's model by its number (`func_80092C00` is point
+    /// 1, `func_80092C24` point 2 of `func_800921E0`; 4c's `model_point`).
+    /// `g4/effects.md` F144, D-4b-5; owner: 4c group 3.
+    fn model_point(&mut self, slot: PlayerSlot, point: i32) -> Vec3;
+
+    /// The player's yaw (`yaw_get` of the player's own block; 4c's
+    /// `player_own_yaw`). `g4/effects.md` F144, D-4b-5; owner: 4c group 4.
+    fn player_own_yaw(&mut self, slot: PlayerSlot) -> f32;
 }
 
 /// Up-calls into `collectibles`.
@@ -1067,6 +1090,62 @@ pub trait ParticleWorld {
     /// A frame of the emitters (`func_800B50F0`; `g1/manager.md` F11,
     /// D-4b-5).
     fn update_emitters(&mut self);
+    /// A new emitter with room for `capacity` particles (`func_800B53A4`,
+    /// `EmitterManager::add`). The original's second argument, which two
+    /// callers pass, is not read. `g4/effects.md` F148, F150, D-4b-5.
+    fn add_emitter(&mut self, capacity: i32) -> EmitterId;
+
+    /// The emitter of the debris slot of a kind, 0 to 2 (`func_800B56D0` of
+    /// `D_80127F00[kind]`, `SharedEmitterCache::emitter`). `g4/effects.md`
+    /// F145, D-4b-5.
+    fn debris_emitter(&mut self, kind: u8) -> EmitterId;
+
+    /// A particle script run at a point with a count (`func_800BBCB8`,
+    /// `create_from_script`). `g4/effects.md` F143, F146, D-4b-5.
+    fn create_from_script(
+        &mut self,
+        position: &Vec3,
+        point: Option<&Vec3>,
+        scale: f32,
+        count: i32,
+        script: ParticleScriptRef,
+    ) -> EmitterId;
+
+    /// Spawns particles of an emitter (`func_800BA22C`, `Emitter::spawn`).
+    /// `g4/effects.md` F144, F145, D-4b-5.
+    fn spawn_particles(&mut self, emitter: EmitterId, count: i32);
+
+    /// One setter of an emitter (the `Emitter` setters `func_800BA594` and
+    /// the others of [`EmitterSetting`]). `g4/effects.md` F144, F145, D-4b-5.
+    fn configure_emitter(&mut self, emitter: EmitterId, setting: EmitterSetting);
+}
+
+/// One setter call of `bt_render::particles::emitter::Emitter`, named after
+/// the setter it forwards to (`g4/effects.md`, D-4b-5).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum EmitterSetting {
+    /// `func_800BA594`, `set_fade`.
+    Fade(f32, f32),
+    /// `func_800BA75C`, `set_origin`.
+    Origin(Vec3),
+    /// `func_800BA930`, `set_velocity_box`.
+    VelocityBox([i16; 3], [i16; 3]),
+    /// `func_800BA994`, `set_velocity_cone`.
+    VelocityCone(bt_render::particles::emitter::VelocityCone),
+    /// `func_800BAB80`, `set_color`.
+    Color(bt_core::math::color::Rgba8),
+    /// `func_800BA5A8`, `set_flags`.
+    Flags(u32),
+    /// `func_800BA8F8`, `set_lifetime_range`.
+    LifetimeRange(f32, f32),
+    /// `func_800BA7C4`, `set_start_size_range`.
+    StartSizeRange(f32, f32),
+    /// `func_800BA7FC`, `set_end_size_range`.
+    EndSizeRange(f32, f32),
+    /// `func_800BA5BC`, `set_frame_rate_range`.
+    FrameRateRange(f32, f32),
+    /// `func_800BA5B0`, `set_initial_frame_range`.
+    InitialFrameRange(i32, i32),
 }
 
 /// Up-calls into `bt_render::gfx` (R-lower, form 2; owner: group 1).

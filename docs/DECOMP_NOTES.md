@@ -569,6 +569,10 @@ Bugs in the game itself (category G) are not listed here; they are in
 | `core2/1ED3900.c` | `func_800FA240` | Takes a `long show` that is stored as a byte and compared as a whole word by the `switch`; every caller passes 0 or 1 | rest_ui_b, 2026-11-22 |
 | `core2/1ED3900.c` | `func_800FA130` | Case 2 compares `pos_y` with `*(s16 *)((char *)&slot + 2)`, which is `target_y`, and then stores both coordinates; storing them without the test has the same result | rest_ui_b, 2026-11-22 |
 | `core2/1ED3900.c` | `func_800FA708`, `func_800FA6B8` | The parameter `unk_0` of `func_800FA708` is the variant: stored as a byte in the place but passed whole to `func_800FA6B8` as an `s32` (its `unk_0`), which gives it to `_scinfobar_entrypoint_3` | rest_ui_b, 2026-11-22 |
+| `core2/1EE27C0.c` | `func_80109538` | Calls `func_800B53A4(10, variant)` with two arguments; `func_800B53A4` takes one (the particle capacity), so the variant never reaches it. The same for `func_8010965C`, which passes only 10 | assembly of `oracle_build/us` (the stub's logged arguments), wave 4b `rest_effects` |
+| `core2/1EE27C0.c` | `D_801245A0`, `func_80109524` | The table is declared `u8[48]` and indexed `[index << 4]`, so the rows are 16 bytes, not 32 (`s16` units): three rows of which the first halfword is the sprite id of a spark variant | oracle (the sprite read for variants 0 to 2), wave 4b `rest_effects` |
+| `core2/1EE27C0.c` | `func_80109748` | Declares `func_800DC128` as returning `u8` (the header `core2/1EB5980.h` does), but the compiled caller keeps the whole word: a growth range above 255 gives growths above 255 (the specification draws ranges up to 1000) | oracle (the end size of the burst), wave 4b `rest_effects` |
+| `core2/1E78BF0.c` | `func_8009FC80`, `func_8009FD24` | `func_8009FC80` is declared `int` without a `return`; its callers read nothing. `func_80092C00` and `func_80092C24` (`func_8009FD24`'s model points) are `func_800921E0` with the bones 1 and 2 | assembly and C, wave 4b `rest_effects` |
 
 The trial translations were quick and not checked against the assembly; each
 entry should be confirmed before it is acted on.
