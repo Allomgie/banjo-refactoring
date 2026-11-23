@@ -16,8 +16,10 @@
 //! probe of a frame ([`probe`], `func_80114184`) and the lowering for the marker
 //! actors ([`lower_to_markers`], `func_8011458C`). [`target_radius_factor`]
 //! (`func_80114444`) takes the player's slot, which the plan's signature lacks
-//! (D-4b-3: the original passes its own argument on to `func_800F5410`). The
-//! rest of that plan's functions are ported by the rest of that plan.
+//! (D-4b-3: the original passes its own argument on to `func_800F5410`). Step
+//! K1b (unit `k1b_camera_a`) ported the lowering for the other players
+//! ([`lower_to_players`], `func_8011447C`). The rest of that plan's functions
+//! are ported by the rest of that plan.
 //!
 //! Equivalence decisions:
 //! - The original's block comes from the heap and `func_80114BD4` does not
@@ -29,7 +31,9 @@
 use crate::actors::framework::markers::bounds;
 use crate::actors::framework::world::{ActorWorld, ModelWorld, PlayerWorld};
 use crate::actors::player::PlayerSlot;
-use crate::subsystems::camera::ViewWorld;
+use crate::subsystems::camera::components::player_target_sphere;
+use crate::subsystems::camera::dynamic::dynamic_of;
+use crate::subsystems::camera::{CameraState, ViewWorld};
 use crate::subsystems::collision::CollisionWorld;
 use crate::world::spatial::{GridWorld, SurfaceFlags};
 use bt_core::math::vec3::{self, Vec3};
@@ -374,6 +378,45 @@ pub fn target_radius_factor<W: PlayerWorld>(world: &mut W, slot: PlayerSlot) -> 
     } else {
         0.8
     }
+}
+
+/// F40 \[fixed\]. Lowers `nearest` for every other player's target sphere: for
+/// each slot of the roster (the count is asked again at each step) that is in
+/// use (asked twice, as the original), present, drawn and shown in its own view,
+/// the sphere of its camera's dynamic camera with its radius times
+/// [`target_radius_factor`] ([`lower_to_sphere`], always asked); whether any
+/// lowered it.
+///
+/// # Panics
+///
+/// "the player has no camera" for a slot that passes the tests but whose camera
+/// is missing (the original reads through a NULL pointer), and as
+/// `dynamic_of`.
+#[doc(alias = "func_8011447C")]
+pub fn lower_to_players<W: CameraState + ViewWorld + PlayerWorld>(
+    world: &mut W,
+    view: ViewHandle,
+    nearest: &mut f32,
+) -> bool {
+    let mut found = false;
+    let mut index = 0;
+    while index < world.slot_count() {
+        let slot = PlayerSlot(index);
+        if world.slot_in_use(slot)
+            && world.slot_in_use(slot)
+            && world.is_present(slot)
+            && world.is_drawn(slot)
+            && world.model_shown_in_own_view(slot) != 0
+        {
+            let camera = world.camera_of(slot).expect("the player has no camera");
+            let player = dynamic_of(world, camera).player();
+            let (radius, centre) = player_target_sphere(world, player);
+            let radius = radius * target_radius_factor(world, slot);
+            found |= lower_to_sphere(world, view, &centre, radius, nearest);
+        }
+        index += 1;
+    }
+    found
 }
 
 #[cfg(test)]

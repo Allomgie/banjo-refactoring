@@ -83,3 +83,40 @@ Specification: a layout of its own (`ProbeCollision`, `ProbeHead`) in `collision
 - **C lookups:** the constants, masks and call orders of every function (plan gives only the shape); `func_80110D28` (plan unclear: the parameter type), `func_80116218` (plan unclear: sine and cosine), `func_8011458C` (the bit tests of the entry and the actor).
 - **Glitch candidates and narrowed domains:** none new (slot, node and ring indices outside their tables panic with the messages of the earlier steps, "view slot out of range", "camera node out of range"; `probe`: "clip planes ring position out of range", [A], not reachable).
 - **Deferred entries closed:** none. Oracle runs until green: see the table of the unit in `subsystems_camera_dynamic.md`.
+
+
+## Step K1b (unit `k1b_camera_a`, worker w3): `resolve_frame`, `escape_behind`, `update_probes`
+
+| Original | Rust | Cases | Traps | Mismatches / notes |
+|---|---|---|---|---|
+| `func_8011329C` | `resolve_frame` | 400 + 400 | 0 | none; two entries (the second with start and camera within 0.004 of the origin: the early return of `resolve_move`); B-10: 1 of 400 differs |
+| `func_801138F4` | `escape_behind` | 400 | 0 | none; the result of the sweep is compared (`returns = "i32"`: the decomp's `void` leaves it in `$v0`); B-10: 15 of 400 differ |
+| `func_80113D30` | `update_probes` | 400 + 400 | 0 | none; two entries (the visibility stub answers 0 or 1, then -1, 0, 1, -1 in turn); B-10: 2 of 400 differ |
+
+The first run showed gaps of the specification and the adapter, no mismatch of the port: `sqrtf` and `func_800EFA20` (the vector library's normalise) missing from `allow`; the visibility stub's fourth argument is the literal 0 (a `u32` in the log, not a pointer); `update_probes` needs the views' block (`func_800A940C` runs for real over `D_801276D0`) and the frame counter `D_800459C8` as state words.
+
+The oracle's `resolve_frame` start is the component's own position (an object of the case) and its end a local, as the original passes them; the first segment's vectors are locals and the second's are the arguments (the adapter's `margin_from_at` and `margin_to_at`).
+
+### Deviations from the plan
+
+None in the functions. `update_probes` leaves out the original's normalisation of the direction from the camera to the sphere (dead: never read) and keeps the original's call of the view's position (`func_800CA7E4`, a stub of the log). `update_probes` uses `EngineWorld` for the plan's `ClockWorld` (K0-D-b).
+
+### C lookups
+
+| Function | Kind | What the C showed |
+|---|---|---|
+| `func_8011329C` | plan unclear | the start of the move is the component's own first vector (the original passes `*(camera + 0x28)`), pushed out in place by `func_80113688`; the end is a local; the result is `!func_800EECE0(prev, pos)` |
+| `func_801138F4` | plan unclear | the mask 0x20020 (water), kind 0, the distance is the length of the difference |
+| `func_80113D30` | plan unclear | the four offsets (0, -r, 0), (r, 0, 0), (0, r, 0), (-r, 0, 0), `mlMtxSet` of the view's camera-to-world matrix and `func_80019224` of each; `func_800E8918` writes the hit position through the component's probe point always (C of `core2/1EC1AD0.c`); the frame counter is read only when the blocked frame is 0; the count is rebuilt after the loop; the direction `dir` is dead |
+
+### Findings
+
+- **[Q, B-10]** the three entries: DEVIATIONS section 5 row in the fragment; unreachable.
+- **[A]** The probe's visibility is stored as an `i8` (the original's byte) and compared with 0: the stub answers -1, 0 or 1 only, as the real function does.
+- No function without a caller among the ported ones.
+
+- **Deviations from the plan:** none in the functions (see above for the dead normalisation).
+- **C lookups:** the table above.
+- **Glitch candidates and narrowed domains:** none new.
+- **Deferred entries closed:** none.
+- **Oracle runs until green:** 4 (the first: `sqrtf`; the second: `func_800EFA20`; the third: the fourth argument of `func_800E8918`; then green). The mutation check of the unit (one job over the six files, then survivors only) is in the final answer (this report is part of the hashed tree and is written before the last submit); the gate runs are there too.

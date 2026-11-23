@@ -101,3 +101,47 @@ The original is K&R without a parameter: the caller's player passes through `$a0
 - **C lookups:** the constants, masks and call orders of every function (plan gives only the shape); `func_80110D28` (plan unclear: the parameter type), `func_80116218` (plan unclear: sine and cosine), `func_8011458C` (the bit tests of the entry and the actor).
 - **Glitch candidates and narrowed domains:** none new (slot, node and ring indices outside their tables panic with the messages of the earlier steps, "view slot out of range", "camera node out of range"; `probe`: "clip planes ring position out of range", [A], not reachable).
 - **Deferred entries closed:** none. Oracle runs until green: see the table of the unit in `subsystems_camera_dynamic.md`.
+
+
+## Step K1b (unit `k1b_camera_a`, worker w3): seven functions of levels 2 and 3 and four aliases
+
+| Original | Rust | Cases | Traps | Mismatches / notes |
+|---|---|---|---|---|
+| `func_801121B8`, `func_80112550`, `func_801127A8`, `func_801158CC` | `target_sphere` (the plan's merge: one function, four more entries) | 300 each | 0 | none; the radius stays in `$f0` for all four (`returns = "f32"`, [D] row in the fragment); B-10: 9, 10, 8, 9 of 300 differ (sum of the aim offset and the position) |
+| `func_80112204` | `target_shared` | 300 | 0 | none; B-10: 3 differ |
+| `func_80112250` | `target_raised` | 300 | 0 | none; B-10: 9 differ; stubs `func_800F51F0` (in-out local), `func_800F5AE0`; `func_800EF368` runs for real |
+| `func_80112354` | `target_held` | 300 | 0 | none; B-10: 3 differ |
+| `func_801123D4` | `update_target` | 300 | 0 | none; B-10: 5 differ; modes 1 to 6 only in the oracle (the original reads an unwritten local for any other mode: the port panics, tested apart) |
+| `func_801124D0` | `set_target_mode` | 311 | 0 | none; B-10: 2 of 311 differ |
+| `func_801154A4` | `update_distance` | 300 | 0 | none; no B-10 difference |
+| `func_80116024` | `apply_sway` | (K1a: 307) | 0 | already compared by step K1a as the wrapper of `func_80116218` (the plan merges them); not repeated |
+
+The first run of the oracle showed no mismatch of the port. What it showed were gaps of the specification and the adapter: the callees `sqrtf` and `func_800EF334` (the vector library's `set_length` calls it) were missing from `allow`; the adapter followed header pointers the layout of the function does not declare (a random word that decodes as an object index); the aliases and four of the new functions need `b10` switches (all differences hold a B-10 value, checked by the test of the B-10 values).
+
+### Deviations from the plan
+
+| Plan id | Done instead | Why | Evidence |
+|---|---|---|---|
+| F1, F2 (`target_sphere`, `target_shared`, `target_raised`, `target_held`: `world`, `&DynamicCamera`) | the signatures are kept; the bodies are private functions of the player's slot (`player_target_sphere`, `shared_point`, `raised_point`, `held_point`) and the plan's four functions are one-line wrappers; `update_target` and the later callers (`escape_behind`, `update_probes`, `lower_to_players`, `set_target_mode`) call the private ones | a caller that finds the camera in the world (`CameraRef`) cannot borrow the dynamic camera and `&mut world` at once | a rustc borrow error when `update_target` calls `target_raised(world, dynamic_of(world, camera))`; `player_target_sphere` is `pub(super)` |
+| F5 `set_target_mode<W: CameraState + PlayerWorld>` | as the plan | | |
+| F3 `update_target<W: CameraState + PlayerWorld + ClockWorld>` | `EngineWorld` for `ClockWorld` | K0-D-b: `EngineWorld` gives the frame time | `subsystems_camera_dynamic.md`, "Not declared" |
+
+### C lookups
+
+| Function | Kind | What the C showed |
+|---|---|---|
+| `func_80112250`, `func_80112204`, `func_80112354`, `func_801123D4`, `func_801124D0` | plan unclear (constants, call order) | the offset (0, 200, 0), the remaps (700 to 1500 to 100 to 200; the pitch -30 to -60 to 1 to 0), the call order of the player's stubs (aim offset, position, model transform, pitch), the held point's two words (+0x28 and +0x30), mode 6's store of the sphere into the held point before the mode, the missing cases of the switch |
+| `func_801154A4` | plan unclear | the comparison structure and the order of the target's focus and the camera's position in the difference |
+
+### Findings
+
+- **[G, latent]** `func_801123D4` (`update_target`): a target mode of 0 or 7 and beyond leaves the point unwritten: the port panics "target mode without a point" (V7, glitch candidate; row in the DEVIATIONS fragment, test `a_target_mode_without_a_point_panics`).
+- **[Q, B-10]** the entries above: rows for DEVIATIONS section 5 in the fragment; all unreachable (world coordinates).
+- **[D]** the aliases of `func_80112168` return the radius in `$f0` though declared `void` or without a `return`; `func_801123D4` has no `default` (DECOMP_NOTES fragment).
+- No function without a caller among the ported ones.
+
+- **Deviations from the plan:** the table above (the player-slot bodies behind the plan's four signatures).
+- **C lookups:** the table above.
+- **Glitch candidates and narrowed domains:** V7 (`update_target`, "target mode without a point"); no narrowing.
+- **Deferred entries closed:** none.
+- **Oracle runs until green:** 3 (the first showed the allow-list and the adapter's header-pointer gaps; the second the `sqrtf` and `func_800EF334` gaps of `target_raised` and `update_distance`; the third was green). The mutation check of the unit (one job over the six files, then survivors only) is in the final answer (this report is part of the hashed tree and is written before the last submit); the gate runs are there too.

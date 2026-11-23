@@ -44,6 +44,15 @@
 //! `func_80112550`, `func_801127A8` and `func_801158CC` (the callers' copies of
 //! `target_sphere`, listed in its aliases) are the later steps'.
 //!
+//! Step K1b (unit `k1b_camera_a`) ported seven functions of levels 2 and 3: the
+//! target's points of modes 2, 3 and 6 ([`target_shared`], [`target_raised`],
+//! [`target_held`]: `func_80112204`, `func_80112250`, `func_80112354`), the
+//! target's frame ([`update_target`], `func_801123D4`), the store of its mode
+//! ([`set_target_mode`], `func_801124D0`) and the distance's frame
+//! ([`update_distance`], `func_801154A4`). `func_801121B8`, `func_80112550`,
+//! `func_801127A8` and `func_801158CC` are compared there as the aliases of
+//! [`target_sphere`] they are, and `func_80116024` is [`apply_sway`] (K1a).
+//!
 //! # Original globals and fields
 //!
 //! Every function works on one component of the dynamic camera, reached
@@ -68,6 +77,18 @@
 //!   `sin_yaw`, but that function returns the cosine and `func_800137C4` the
 //!   sine: the sway's flat target is (minus the sine, the cosine) times the
 //!   offset (DECOMP_NOTES row).
+//! - **The target's points take the dynamic camera.** The plan's functions
+//!   ([`target_sphere`], [`target_shared`], [`target_raised`], [`target_held`])
+//!   take `&DynamicCamera`, which a caller that finds the camera in the world
+//!   cannot borrow beside `&mut World`: the bodies work on the player's slot (and
+//!   the camera's position or the held point for the two that read them), in
+//!   private functions that [`update_target`] and the other callers of the
+//!   camera's group use; the plan's functions are one-line wrappers
+//!   (deviation, plan g3/components.md section 5, F1 and F2).
+//! - **A target mode without a point.** The original's `func_801123D4` has no
+//!   case for the modes 0 and 7 and beyond, and goes on with a local it never
+//!   wrote; [`update_target`] panics ("target mode without a point",
+//!   DEVIATIONS row V7, glitch candidate).
 //! - **The sway's wrapper.** `func_80116024` (K&R: the rotation passes through)
 //!   calls `func_80116218` and clears the reference-yaw flag; [`apply_sway`] is
 //!   both, as the plan merges them.
@@ -76,9 +97,12 @@
 //!   it to zero and the host keeps it (DEVIATIONS section 5).
 use crate::actors::framework::world::{EngineWorld, PlayerWorld};
 use crate::actors::player::PlayerSlot;
-use crate::subsystems::camera::dynamic::{DynamicCamera, dynamic_of, dynamic_of_mut};
+use crate::subsystems::camera::dynamic::{
+    DynamicCamera, approach_flat_and_height, dynamic_of, dynamic_of_mut,
+};
 use crate::subsystems::camera::{CameraRef, CameraState};
 use bt_core::math::motion::{approach_point_by_profile, approach_value_by_profile};
+use bt_core::math::scalar::remap_clamped;
 use bt_core::math::trig::{
     atan2_degrees, normalize_degrees, normalize_degrees_signed, sin_cos_degrees,
 };
@@ -150,7 +174,16 @@ impl Target {
 #[doc(alias = "func_801127A8")]
 #[doc(alias = "func_801158CC")]
 pub fn target_sphere<W: PlayerWorld>(world: &mut W, dynamic: &DynamicCamera) -> (f32, Vec3) {
-    let player = dynamic.player();
+    player_target_sphere(world, dynamic.player())
+}
+
+/// [`target_sphere`] by the player's slot: for the callers that hold a camera in
+/// the world (`world` cannot be borrowed for the dynamic camera and mutably at
+/// once), which take the slot from [`DynamicCamera::player`] first.
+pub(super) fn player_target_sphere<W: PlayerWorld>(
+    world: &mut W,
+    player: PlayerSlot,
+) -> (f32, Vec3) {
     let (mut centre, radius) = world.aim_offset(player);
     let position = world.player_position_of(player);
     vec3::add_assign(&mut centre, &position);
@@ -161,6 +194,160 @@ pub fn target_sphere<W: PlayerWorld>(world: &mut W, dynamic: &DynamicCamera) -> 
 #[doc(alias = "func_801121D8")]
 pub fn target_at_position<W: PlayerWorld>(world: &mut W, dynamic: &DynamicCamera) -> Vec3 {
     world.player_position_of(dynamic.player())
+}
+
+/// F2 \[fixed\]. The target point of mode 2: the player's target sphere's
+/// centre with the horizontal position of the lower end of the player's climb
+/// target (the height stays the sphere's).
+#[doc(alias = "func_80112204")]
+pub fn target_shared<W: PlayerWorld>(world: &mut W, dynamic: &DynamicCamera) -> Vec3 {
+    shared_point(world, dynamic.player())
+}
+
+fn shared_point<W: PlayerWorld>(world: &mut W, player: PlayerSlot) -> Vec3 {
+    let (_, mut point) = player_target_sphere(world, player);
+    let bottom = world.climb_bottom_of(player);
+    point.x = bottom.x;
+    point.z = bottom.z;
+    point
+}
+
+/// How far above the player's own point the raised target lies, before the
+/// player's model turns it.
+const RAISED_OFFSET: f32 = 200.0;
+
+/// The distances (camera to sphere) over which the raised offset's length grows
+/// from [`RAISED_SCALE_NEAR`] to [`RAISED_SCALE_FAR`].
+const RAISED_DISTANCES: (f32, f32) = (700.0, 1500.0);
+const RAISED_SCALE_NEAR: f32 = 100.0;
+const RAISED_SCALE_FAR: f32 = 200.0;
+
+/// The player's pitches (degrees) over which a downward look takes the raised
+/// offset away, from the full length at -30 to nothing at -60.
+const RAISED_PITCHES: (f32, f32) = (-30.0, -60.0);
+
+/// F2 \[fixed\]. The target point of mode 3: the player's target sphere's centre
+/// plus an offset up (200 in the player's model space, turned into the world by
+/// the player) whose length is 100 for a camera nearer than 700 and 200 for one
+/// beyond 1500, and, when the player looks down (a signed pitch below 0), is
+/// scaled again by a factor that is 1 at -30 degrees and 0 at -60.
+///
+/// # Panics
+///
+/// As [`normalize_degrees_signed`], for a pitch the console cannot convert.
+#[doc(alias = "func_80112250")]
+pub fn target_raised<W: PlayerWorld>(world: &mut W, dynamic: &DynamicCamera) -> Vec3 {
+    raised_point(world, dynamic.player(), &dynamic.position())
+}
+
+fn raised_point<W: PlayerWorld>(world: &mut W, player: PlayerSlot, camera: &Vec3) -> Vec3 {
+    let (_, mut point) = player_target_sphere(world, player);
+    let distance = vec3::distance(camera, &point);
+    let mut offset = Vec3::default();
+    vec3::set(&mut offset, 0.0, RAISED_OFFSET, 0.0);
+    let offset_in_model = offset;
+    offset = world.model_to_world(player, &offset_in_model);
+    let mut scale = remap_clamped(
+        distance,
+        RAISED_DISTANCES.0,
+        RAISED_DISTANCES.1,
+        RAISED_SCALE_NEAR,
+        RAISED_SCALE_FAR,
+    );
+    let pitch = normalize_degrees_signed(world.pitch_of(player));
+    if pitch < 0.0 {
+        scale *= remap_clamped(pitch, RAISED_PITCHES.0, RAISED_PITCHES.1, 1.0, 0.0);
+    }
+    vec3::set_length(&mut offset, scale);
+    vec3::add_assign(&mut point, &offset);
+    point
+}
+
+/// F2 \[fixed\]. The target point of mode 6: the player's target sphere's centre
+/// with the horizontal position stored when the mode was set (`held`, +0x28 and
+/// +0x30 of the target).
+#[doc(alias = "func_80112354")]
+pub fn target_held<W: PlayerWorld>(world: &mut W, dynamic: &DynamicCamera) -> Vec3 {
+    held_point(world, dynamic.player(), &dynamic.target.held)
+}
+
+fn held_point<W: PlayerWorld>(world: &mut W, player: PlayerSlot, held: &Vec3) -> Vec3 {
+    let (_, mut point) = player_target_sphere(world, player);
+    point.x = held.x;
+    point.z = held.z;
+    point
+}
+
+/// F3 \[fixed\]. A frame of the target: the mode's point (the sphere's centre for
+/// modes 1 and 5, the player's position for 4, and [`target_raised`],
+/// [`target_shared`] and [`target_held`] for 3, 2 and 6), then, while the camera
+/// updates now, the focus is the point, else the focus approaches it: the flat
+/// approach by the spring's profile and the height's damped spring
+/// ([`approach_flat_and_height`], with the target's two speeds and the frame's
+/// time). A mode with no point (0 and anything beyond 6) leaves the original's
+/// local unwritten: panic "target mode without a point" (row V7, glitch
+/// candidate). The point functions take the dynamic camera; this function holds
+/// the world's borrow, so it calls their bodies with the player's slot and the
+/// two fields they read.
+///
+/// # Panics
+///
+/// "target mode without a point" as above; "camera without a controller" for an
+/// owner's slot without a camera; as [`normalize_degrees_signed`].
+#[doc(alias = "func_801123D4")]
+pub fn update_target<W: CameraState + PlayerWorld + EngineWorld>(world: &mut W, camera: CameraRef) {
+    let dynamic = dynamic_of(world, camera);
+    let (mode, player, position, held) = (
+        dynamic.target.mode,
+        dynamic.player(),
+        dynamic.position(),
+        dynamic.target.held,
+    );
+    let point = match mode {
+        TargetMode::PLAYER | TargetMode::PLAYER_ALSO => player_target_sphere(world, player).1,
+        TargetMode::POSITION => world.player_position_of(player),
+        TargetMode::RAISED => raised_point(world, player, &position),
+        TargetMode::SHARED => shared_point(world, player),
+        TargetMode::HELD => held_point(world, player, &held),
+        _ => panic!("target mode without a point"),
+    };
+    let owner = dynamic_of(world, camera).owner();
+    let updating_now = world.cameras().views.slots[usize::from(owner.0)]
+        .camera
+        .as_ref()
+        .expect("camera without a controller")
+        .updating_now();
+    if updating_now != 0 {
+        vec3::copy(&mut dynamic_of_mut(world, camera).target.focus, &point);
+        return;
+    }
+    let delta = world.frame_time().delta();
+    let dynamic = dynamic_of_mut(world, camera);
+    approach_flat_and_height(
+        &dynamic.spring,
+        &point,
+        &mut dynamic.target.focus,
+        &mut dynamic.target.speed,
+        &mut dynamic.target.height_velocity,
+        delta,
+    );
+}
+
+/// F5 \[fixed\]. Sets the target's mode; mode 6 first stores the player's target
+/// sphere's centre as the held point. \[O5: any `i32`; callers the leaves and
+/// the reset, Q-4b3-6.\]
+#[doc(alias = "func_801124D0")]
+pub fn set_target_mode<W: CameraState + PlayerWorld>(
+    world: &mut W,
+    camera: CameraRef,
+    mode: TargetMode,
+) {
+    if mode == TargetMode::HELD {
+        let player = dynamic_of(world, camera).player();
+        let (_, centre) = player_target_sphere(world, player);
+        dynamic_of_mut(world, camera).target.held = centre;
+    }
+    dynamic_of_mut(world, camera).target.mode = mode;
 }
 
 // =================================================================== roll (component 19, 0x10 bytes)
@@ -417,6 +604,32 @@ impl Distance {
         self.current_min = self.min;
         self.current_max = self.max;
     }
+}
+
+/// F18 \[fixed\]. A frame of the distance: the frame's minimum, when it is
+/// below the range's, grows towards it from the distance between the camera and
+/// the target's focus (to the range's minimum when the camera is further, to the
+/// distance itself when that is more than the frame's minimum, else it stays);
+/// when it has reached the range's it is the range's again; the frame's maximum
+/// is the range's. The focus is the target's ([`Target::focus`],
+/// `func_80115484`).
+#[doc(alias = "func_801154A4")]
+pub fn update_distance(dynamic: &mut DynamicCamera) {
+    if dynamic.distance.current_min < dynamic.distance.min {
+        let focus = dynamic.target.focus();
+        let position = dynamic.position();
+        let mut offset = Vec3::default();
+        vec3::subtract(&mut offset, &position, &focus);
+        let distance = vec3::length(&offset);
+        if dynamic.distance.min < distance {
+            dynamic.distance.current_min = dynamic.distance.min;
+        } else if dynamic.distance.current_min < distance {
+            dynamic.distance.current_min = distance;
+        }
+    } else {
+        dynamic.distance.current_min = dynamic.distance.min;
+    }
+    dynamic.distance.current_max = dynamic.distance.max;
 }
 
 // =================================================================== pitch (component 15, 0x38 bytes)

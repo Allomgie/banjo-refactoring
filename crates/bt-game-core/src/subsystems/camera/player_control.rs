@@ -9,8 +9,9 @@
 //! Ported here (wave 4b, step K0-camera-b): the one function that only sets a
 //! byte of the control block, [`PlayerCameraControl::block_input`]
 //! (`func_800A509C`). Step K1a (unit `k1a_camera`) ported [`player_camera`]
-//! (`func_800A4C88`). The rest of that plan's functions are ported by the rest of
-//! that plan.
+//! (`func_800A4C88`). Step K1b (unit `k1b_camera_a`) ported [`dynamic_camera_of`]
+//! (`func_800A4CA8`) and [`apply_zoom`] (`func_800A3BA8`). The rest of that
+//! plan's functions are ported by the rest of that plan.
 //!
 //! Equivalence decisions:
 //! - The original reaches the block through the player's pointer at
@@ -18,6 +19,7 @@
 //!   which 4c copies out and back (INTERFACE 3.3, 4c row 1204).
 
 use crate::actors::player::PlayerSlot;
+use crate::subsystems::camera::dynamic::{dynamic_of_mut, set_distances};
 use crate::subsystems::camera::{CameraRef, CameraState};
 use bt_render::gfx::split_screen::ViewHandle;
 
@@ -172,6 +174,77 @@ pub fn player_camera<W: CameraState>(world: &mut W, player: PlayerSlot) -> Optio
     world.cameras().views.camera(player.0 as usize)
 }
 
+/// F19 \[fixed\]. The player's camera if it has a dynamic camera (the dynamic
+/// camera of the player's view slot, `func_80110014` of [`player_camera`]'s
+/// result): `None` without a camera or without its dynamic camera, which the
+/// original answers with 0 (the callers test it).
+///
+/// # Panics
+///
+/// As [`player_camera`].
+#[doc(alias = "func_800A4CA8")]
+pub fn dynamic_camera_of<W: CameraState>(world: &mut W, player: PlayerSlot) -> Option<CameraRef> {
+    let camera = player_camera(world, player)?;
+    world.cameras().views.slots[usize::from(camera.0)]
+        .camera
+        .as_ref()?
+        .dynamic()
+        .map(|_| camera)
+}
+
+/// The near and far flat distances and the height of the torpedo's zoom (4),
+/// which have no preset (code literals).
+const TORPEDO_ZOOM: (f32, f32, f32) = (250.0, 300.0, 50.0);
+
+/// F6 \[fixed\]. Applies the zoom of the control block to the player's dynamic
+/// camera (nothing without one): for the zoom 1 to 3 the preset's near, far and
+/// height values (whole numbers) times the control's scales (the flat ones by the
+/// first, the height by the second), for the zoom 4 the torpedo's literals, with
+/// the pitch range in degrees ([`set_distances`]); any other zoom leaves the
+/// distances. With `reset` the distance's frame range becomes the range
+/// (`Distance::reset_current`).
+///
+/// # Panics
+///
+/// As [`player_camera`] and [`set_distances`].
+#[doc(alias = "func_800A3BA8")]
+pub fn apply_zoom<W: CameraState>(
+    world: &mut W,
+    player: PlayerSlot,
+    control: &PlayerCameraControl,
+    reset: bool,
+) {
+    let Some(camera) = dynamic_camera_of(world, player) else {
+        return;
+    };
+    let pitch_range = f32::from(control.pitch_range);
+    match control.zoom {
+        zoom @ 1..=3 => {
+            let preset = control.presets[usize::from(zoom) - 1];
+            set_distances(
+                world,
+                camera,
+                preset[0] as f32 * control.scale_flat,
+                preset[1] as f32 * control.scale_flat,
+                preset[2] as f32 * control.scale_height,
+                pitch_range,
+            );
+        }
+        4 => set_distances(
+            world,
+            camera,
+            TORPEDO_ZOOM.0,
+            TORPEDO_ZOOM.1,
+            TORPEDO_ZOOM.2,
+            pitch_range,
+        ),
+        _ => {}
+    }
+    if reset {
+        dynamic_of_mut(world, camera).distance.reset_current();
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -224,6 +297,68 @@ mod tests {
     #[should_panic(expected = "view slot out of range")]
     fn a_negative_slot_panics() {
         player_camera(&mut Cameras::default(), PlayerSlot(-1));
+    }
+
+    /// A world with a dynamic camera in the slot of player 2.
+    fn world_with_dynamic_camera() -> Cameras {
+        use crate::subsystems::camera::controller::{Camera, CameraRequest, ControllerMode};
+        use crate::subsystems::camera::{clip_planes::ClipPlanes, dynamic::DynamicCamera};
+        let mut world = Cameras::default();
+        world.cameras.views.slots[2].camera = Some(Box::new(Camera {
+            view: ViewHandle(0),
+            dynamic: Some(Box::new(DynamicCamera::for_tests(
+                CameraRef(2),
+                PlayerSlot(2),
+            ))),
+            fixed: None,
+            underwater: None,
+            clip: ClipPlanes::default(),
+            pod: None,
+            mode: ControllerMode::default(),
+            runs: false,
+            updating_now: 0,
+            player: PlayerSlot(2),
+            request: CameraRequest::default(),
+        }));
+        world
+    }
+
+    #[test]
+    fn the_dynamic_camera_of_a_player_needs_a_camera_with_a_dynamic_camera() {
+        let mut world = world_with_dynamic_camera();
+        assert_eq!(
+            dynamic_camera_of(&mut world, PlayerSlot(2)),
+            Some(CameraRef(2))
+        );
+        assert_eq!(dynamic_camera_of(&mut world, PlayerSlot(3)), None);
+        world.cameras.views.slots[2]
+            .camera
+            .as_mut()
+            .expect("the camera")
+            .dynamic = None;
+        assert_eq!(dynamic_camera_of(&mut world, PlayerSlot(2)), None);
+    }
+
+    #[test]
+    fn a_zoom_for_a_player_without_a_dynamic_camera_changes_nothing() {
+        // (The zoom's distances need the arcsine table of the ROM, which a unit
+        // test has not; the oracle test compares them.)
+        let mut world = world_with_dynamic_camera();
+        let control = PlayerCameraControl {
+            zoom: 1,
+            ..PlayerCameraControl::default()
+        };
+        apply_zoom(&mut world, PlayerSlot(5), &control, true);
+        let distance = world.cameras.views.slots[2]
+            .camera
+            .as_ref()
+            .and_then(|camera| camera.dynamic())
+            .expect("the dynamic camera")
+            .distance;
+        assert_eq!(
+            distance,
+            crate::subsystems::camera::components::Distance::default()
+        );
     }
 
     #[test]

@@ -11,14 +11,21 @@
 //! the frame's update and the offset of every camera
 //! (`func_800E1294` to `func_800E1A58`) are ported by the rest of that plan,
 //! except [`offset_along`] (`func_800E1294`, step K1a, unit `k1a_camera`), which
-//! picks one of the three offsets by the shake's axis.
+//! picks one of the three offsets by the shake's axis, and [`apply_shakes`]
+//! (`func_800E1A58`, step K1b, unit `k1b_camera_a`), which offsets a pose by
+//! every running shake.
 //!
 //! Equivalence decisions:
 //! - The original rotates its local vector in place (`dst` is `src`); the
 //!   port copies it first, as `bt_core::math::vec3::rotate_x` documents.
 //! - The rotation is the pose's pitch (`rotation.x`) about the X axis, then
 //!   its yaw (`rotation.y`) about the Y axis; the roll is not used.
+//! - [`apply_shakes`] takes the records (`D_8012CF90`) as an argument, the
+//!   plan's form (the frame's update, `func_800E1804`, is the rest of the plan's);
+//!   the fall-off's distance is measured from a copy of the position taken
+//!   before any shake moves it, as the original does.
 
+use bt_core::math::scalar::{max_f32, remap_clamped};
 use bt_core::math::vec3::{self, Vec3};
 
 /// The shake records (`D_8012CF90`, ten of 0x7C bytes).
@@ -176,6 +183,60 @@ pub fn offset_along(axis: ShakeAxis, position: &mut Vec3, rotation: &Vec3, amoun
     }
 }
 
+/// F13 \[fixed\]. Offsets a camera's pose by every running shake: a record that
+/// is free (state 1) is skipped; one with a source position is scaled by the
+/// fall-off with the distance from the pose's position (as it was when the
+/// function began) to the source: 1 within its near distance, 0 beyond its far
+/// one, the larger of that and its smallest factor, and skipped when the factor
+/// is 0. A started shake (state 2) moves the pose by its amplitude times the
+/// factor, a swinging or curve one (states 3 and 4) by the sign times the
+/// amplitude times the factor, along its axis ([`offset_along`]); any other state
+/// moves nothing. Called by `controller::update_camera`.
+///
+/// # Panics
+///
+/// As [`offset_up`].
+#[doc(alias = "func_800E1A58")]
+pub fn apply_shakes(shakes: &Shakes, position: &mut Vec3, rotation: &Vec3) {
+    let mut camera = Vec3::default();
+    vec3::copy(&mut camera, position);
+    for shake in &shakes.records {
+        let mut scale = 1.0;
+        if shake.state == ShakeState::Free {
+            continue;
+        }
+        if shake.has_position {
+            scale = max_f32(
+                remap_clamped(
+                    vec3::distance(&camera, &shake.position),
+                    shake.near,
+                    shake.far,
+                    1.0,
+                    0.0,
+                ),
+                shake.min_scale,
+            );
+            if scale == 0.0 {
+                continue;
+            }
+        }
+        match shake.state {
+            ShakeState::Started => {
+                offset_along(shake.axis, position, rotation, shake.amplitude * scale);
+            }
+            ShakeState::Swinging | ShakeState::Curve => {
+                offset_along(
+                    shake.axis,
+                    position,
+                    rotation,
+                    shake.sign * shake.amplitude * scale,
+                );
+            }
+            ShakeState::Cleared | ShakeState::Free => {}
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -225,5 +286,88 @@ mod tests {
         offset_sideways(&mut position, &rotation(0.0, 90.0), 1.0);
         assert!(position.x.abs() < 1.0e-6);
         assert!((position.z + 1.0).abs() < 1.0e-6);
+    }
+
+    fn running(state: ShakeState, axis: ShakeAxis, amplitude: f32) -> Shake {
+        Shake {
+            state,
+            axis,
+            amplitude,
+            sign: 1.0,
+            ..Shake::default()
+        }
+    }
+
+    fn shakes_of(records: &[Shake]) -> Shakes {
+        let mut shakes = Shakes::default();
+        for record in &mut shakes.records {
+            record.state = ShakeState::Free;
+        }
+        shakes.records[..records.len()].copy_from_slice(records);
+        shakes
+    }
+
+    #[test]
+    fn free_shakes_move_nothing_and_started_ones_use_the_unsigned_offset() {
+        let rotation = Vec3::ZERO;
+        let mut position = Vec3::new(1.0, 2.0, 3.0);
+        apply_shakes(&shakes_of(&[]), &mut position, &rotation);
+        assert_eq!(position, Vec3::new(1.0, 2.0, 3.0));
+        let mut started = running(ShakeState::Started, ShakeAxis::HEIGHT, 10.0);
+        started.sign = -1.0;
+        apply_shakes(&shakes_of(&[started]), &mut position, &rotation);
+        assert_eq!(position.y, 12.0, "a started shake ignores the sign");
+        let mut swinging = running(ShakeState::Swinging, ShakeAxis::HEIGHT, 10.0);
+        swinging.sign = -1.0;
+        apply_shakes(&shakes_of(&[swinging]), &mut position, &rotation);
+        assert_eq!(position.y, 2.0, "a swinging shake uses it");
+        let mut curve = running(ShakeState::Curve, ShakeAxis::HEIGHT, 4.0);
+        curve.sign = 0.5;
+        apply_shakes(&shakes_of(&[curve]), &mut position, &rotation);
+        assert_eq!(position.y, 4.0);
+        let cleared = running(ShakeState::Cleared, ShakeAxis::HEIGHT, 100.0);
+        apply_shakes(&shakes_of(&[cleared]), &mut position, &rotation);
+        assert_eq!(position.y, 4.0, "state 0 moves nothing");
+    }
+
+    #[test]
+    fn a_shake_with_a_source_falls_off_with_the_distance_from_the_start_position() {
+        let rotation = Vec3::ZERO;
+        let mut near = running(ShakeState::Started, ShakeAxis::HEIGHT, 8.0);
+        near.has_position = true;
+        near.position = Vec3::new(100.0, 0.0, 0.0);
+        near.near = 100.0;
+        near.far = 300.0;
+        near.min_scale = 0.0;
+        // The camera is at the origin, 100 from the source: the full offset.
+        let mut position = Vec3::ZERO;
+        apply_shakes(&shakes_of(&[near]), &mut position, &rotation);
+        assert_eq!(position.y, 8.0);
+        // Half way between the near and far distances: half the offset.
+        near.position = Vec3::new(200.0, 0.0, 0.0);
+        position = Vec3::ZERO;
+        apply_shakes(&shakes_of(&[near]), &mut position, &rotation);
+        assert_eq!(position.y, 4.0);
+        // Beyond the far distance the factor is 0 (the smallest factor 0): skipped.
+        near.position = Vec3::new(400.0, 0.0, 0.0);
+        position = Vec3::ZERO;
+        apply_shakes(&shakes_of(&[near]), &mut position, &rotation);
+        assert_eq!(position, Vec3::ZERO);
+        // The smallest factor keeps a share.
+        near.min_scale = 0.25;
+        apply_shakes(&shakes_of(&[near]), &mut position, &rotation);
+        assert_eq!(position.y, 2.0);
+        // The distance is measured from the position at the start, whatever an
+        // earlier shake moved: the second shake sees the camera at the origin.
+        let mut first = running(ShakeState::Started, ShakeAxis::HEIGHT, 1000.0);
+        first.has_position = false;
+        let mut second = running(ShakeState::Started, ShakeAxis::HEIGHT, 8.0);
+        second.has_position = true;
+        second.position = Vec3::new(0.0, 0.0, 0.0);
+        second.near = 10.0;
+        second.far = 20.0;
+        position = Vec3::ZERO;
+        apply_shakes(&shakes_of(&[first, second]), &mut position, &rotation);
+        assert_eq!(position.y, 1008.0);
     }
 }

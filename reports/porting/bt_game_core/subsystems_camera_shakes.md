@@ -54,3 +54,33 @@ Oracle runs until green: collision 3 (the first showed the B-10 case of `slide`)
 - **C lookups:** the constants, masks and call orders of every function (plan gives only the shape); `func_80110D28` (plan unclear: the parameter type), `func_80116218` (plan unclear: sine and cosine), `func_8011458C` (the bit tests of the entry and the actor).
 - **Glitch candidates and narrowed domains:** none new (slot, node and ring indices outside their tables panic with the messages of the earlier steps, "view slot out of range", "camera node out of range"; `probe`: "clip planes ring position out of range", [A], not reachable).
 - **Deferred entries closed:** none. Oracle runs until green: see the table of the unit in `subsystems_camera_dynamic.md`.
+
+
+## Step K1b (unit `k1b_camera_a`, worker w3): `apply_shakes`
+
+| Original | Rust | Cases | Traps | Mismatches / notes |
+|---|---|---|---|---|
+| `func_800E1A58` | `apply_shakes` | 515 | 0 | none; B-10: 181 of 599 differ (the three offsets' rotation and the fall-off's remap) |
+
+The ten records are the state block `D_8012CF90` (`ShakeRecord`, 0x7C bytes, every field with its range); the function writes only the position. The first run stopped on a spec error (a `cases` key in an entry), then the B-10 test showed the differences below. The test file got the B-10 test the other adapters have.
+
+### Deviations from the plan
+
+None.
+
+### C lookups
+
+| Function | Kind | What the C showed |
+|---|---|---|
+| `func_800E1A58` | plan unclear | the factor is 1 for a shake without a source, the larger of the remap and the smallest factor otherwise, skipped at 0; the distance is measured from a copy of the position taken before the loop; the sign multiplies only in the states 3 and 4 and the products are ordered (sign times amplitude) times the factor |
+
+### Findings
+
+- **[Q, B-10]** DEVIATIONS section 5 row in the fragment; unreachable.
+- No function without a caller.
+
+- **Deviations from the plan:** none.
+- **C lookups:** the table above.
+- **Glitch candidates and narrowed domains:** none.
+- **Deferred entries closed:** none.
+- **Oracle runs until green:** 2. The mutation check of the unit (one job over the six files, then survivors only) is in the final answer (this report is part of the hashed tree and is written before the last submit); the gate runs are there too.

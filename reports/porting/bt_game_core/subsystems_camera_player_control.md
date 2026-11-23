@@ -52,3 +52,37 @@ No return statement in the C (D): the callee's result stays in `$v0`. Slots outs
 - **C lookups:** the constants, masks and call orders of every function (plan gives only the shape); `func_80110D28` (plan unclear: the parameter type), `func_80116218` (plan unclear: sine and cosine), `func_8011458C` (the bit tests of the entry and the actor).
 - **Glitch candidates and narrowed domains:** none new (slot, node and ring indices outside their tables panic with the messages of the earlier steps, "view slot out of range", "camera node out of range"; `probe`: "clip planes ring position out of range", [A], not reachable).
 - **Deferred entries closed:** none. Oracle runs until green: see the table of the unit in `subsystems_camera_dynamic.md`.
+
+
+## Step K1b (unit `k1b_camera_a`, worker w3): `dynamic_camera_of`, `apply_zoom`
+
+| Original | Rust | Cases | Traps | Mismatches / notes |
+|---|---|---|---|---|
+| `func_800A4CA8` | `dynamic_camera_of` | 200 | 0 | none; the oracle returns the controller's dynamic pointer (+0x04) or 0, which the port's `Some`/`None` becomes through the same lookup (`func_800A4C88`, `func_800A93E4`, `func_80110014` run for real) |
+| `func_800A3BA8` | `apply_zoom` | 205 | 0 | none; the zoom is drawn 0 to 5 (1 to 4 among the specials) |
+
+The oracle test of this adapter installs the sine and arcsine tables (the pitch's band needs them): the first run of `apply_zoom` stopped there ("the arcsine index is not installed"), an omission of the test file, not a mismatch. The spec's layouts hold the dynamic camera's distance and pitch objects behind the controller's pointer.
+
+### Deviations from the plan
+
+| Plan id | Done instead | Why | Evidence |
+|---|---|---|---|
+| F6 `apply_zoom<W: CameraState + PlayerWorld>` | `CameraState` only | nothing in it asks the player (the slot is the argument) | the body |
+| F19 `dynamic_camera_of` | `None` also for a camera without a dynamic camera | the original returns the dynamic camera's pointer (`func_80110014`), 0 when it has none, and the callers test it | `func_800A4CA8`'s C |
+
+### C lookups
+
+| Function | Kind | What the C showed |
+|---|---|---|
+| `func_800A3BA8` | plan unclear | the presets are `s32` times `f32` scales (the flat scale for near and far, the height scale for the height), the pitch range an `s16` converted to a float, zoom 4's literals 250, 300, 50, the reset only inside the camera test |
+| `func_800A4CA8` | plan unclear | the result is the dynamic camera, not the camera |
+
+### Findings
+
+- No finding. No function without a caller.
+
+- **Deviations from the plan:** the table above.
+- **C lookups:** the table above.
+- **Glitch candidates and narrowed domains:** none new (a slot outside 0 to 7 panics as `player_camera`).
+- **Deferred entries closed:** none.
+- **Oracle runs until green:** 2 (the first showed the missing tables of the test). The mutation check of the unit (one job over the six files, then survivors only) is in the final answer (this report is part of the hashed tree and is written before the last submit); the gate runs are there too.

@@ -15,10 +15,21 @@
 //! unregisters the four probes. Step K1a (unit `k1a_camera`) ported the four
 //! functions of level 1: [`set_up_collision`] (`func_8011337C`),
 //! [`CameraCollision::remember_position`] (`func_8011347C`), [`escape_sweep`]
-//! (`func_80112E98`) and [`resolve_move`] (`func_80113688`). The rest of the
+//! (`func_80112E98`) and [`resolve_move`] (`func_80113688`). Step K1b (unit
+//! `k1b_camera_a`) ported [`resolve_frame`] (`func_8011329C`), [`escape_behind`]
+//! (`func_801138F4`) and [`update_probes`] (`func_80113D30`). The rest of the
 //! plan's functions are ported by the rest of that plan.
 //!
 //! Equivalence decisions:
+//! - [`resolve_frame`] moves a copy of the component's remembered position
+//!   (`start`) through [`resolve_move`] and stores it back: the original passes
+//!   the component's own first vector, which `resolve_move` pushes out in place.
+//!   Nothing else reads that vector in between.
+//! - [`update_probes`] does not normalise the direction from the camera to the
+//!   sphere's centre: the original computes it and never reads it. It still asks
+//!   the view for its position (a stub of the original's call log).
+//! - [`escape_behind`] returns the sweep's result: the decomp declares no result,
+//!   and the sweep's stays in the result register (plan, Q-4dL1-45).
 //! - All four wall tests use one mask, bits 23, 17 and 5
 //!   ([`SurfaceFlags::CAMERA_SKIPPED`] and [`SurfaceFlags::WATER`]), which
 //!   `CollisionWorld` takes as the flags to skip.
@@ -41,9 +52,10 @@
 //!   function was asked for: they are the same camera by construction (the owner
 //!   holds the dynamic camera).
 
-use crate::actors::framework::world::OcclusionWorld;
-use crate::subsystems::camera::dynamic::dynamic_of_mut;
-use crate::subsystems::camera::{CameraRef, CameraState};
+use crate::actors::framework::world::{EngineWorld, OcclusionWorld, PlayerWorld};
+use crate::subsystems::camera::components::player_target_sphere;
+use crate::subsystems::camera::dynamic::{dynamic_of, dynamic_of_mut};
+use crate::subsystems::camera::{CameraRef, CameraState, ViewWorld};
 use crate::subsystems::collision::CollisionWorld;
 use crate::world::spatial::{GeometryWorld, SurfaceFlags};
 use bt_core::math::scalar::max_f32;
@@ -398,6 +410,151 @@ pub fn resolve_move<W: CameraState + CollisionWorld + GeometryWorld>(
         slide(&old_start, &old_end, start, end, &normal);
         let _ =
             world.segment_hit_with_margin(start, end, &mut normal, WALLS_AND_WATER, MOVE_MARGIN);
+    }
+}
+
+/// F3 \[fixed\]. The move of a frame through the walls: nothing while the camera
+/// updates now (the owner's flag, `false`); else the dynamic camera's position
+/// is moved from the component's remembered start ([`resolve_move`], the start
+/// pushed out of the walls in place) and stored, and the result is whether the
+/// position changed (compared as floats, so a move of `-0.0` to `0.0` is none).
+///
+/// # Panics
+///
+/// "camera without a controller" for an owner's slot without a camera; as
+/// [`resolve_move`].
+#[doc(alias = "func_8011329C")]
+pub fn resolve_frame<W: CameraState + CollisionWorld + GeometryWorld>(
+    world: &mut W,
+    camera: CameraRef,
+) -> bool {
+    let dynamic = dynamic_of(world, camera);
+    let owner = dynamic.owner();
+    let (mut position, mut start) = (dynamic.position(), dynamic.collision.position);
+    let updating_now = world.cameras().views.slots[usize::from(owner.0)]
+        .camera
+        .as_ref()
+        .expect("camera without a controller")
+        .updating_now();
+    if updating_now != 0 {
+        return false;
+    }
+    let previous = position;
+    resolve_move(world, camera, &mut start, &mut position);
+    collision_mut(world, camera).position = start;
+    dynamic_of_mut(world, camera).set_position(&position);
+    !vec3::equal(&previous, &position)
+}
+
+/// The surfaces the escape behind the target skips: bits 17 and 5 (water).
+const ESCAPE_BEHIND_SKIPPED: SurfaceFlags = SurfaceFlags::WATER;
+
+/// F13 \[fixed\]. The escape behind: the straight escape sweep (kind 0, skipping
+/// water) from the player's target sphere's centre, along the direction from the
+/// camera to it and at the distance between them; whether it found a free line
+/// \[the decomp declares no result; the sweep's stays in `$v0`, and the modes read
+/// it (plan, P4-06: Q-4dL1-45)\].
+///
+/// # Panics
+///
+/// As [`escape_sweep`].
+#[doc(alias = "func_801138F4")]
+pub fn escape_behind<W: CameraState + CollisionWorld + PlayerWorld>(
+    world: &mut W,
+    camera: CameraRef,
+) -> bool {
+    let player = dynamic_of(world, camera).player();
+    let (_, target) = player_target_sphere(world, player);
+    let position = dynamic_of(world, camera).position();
+    let mut delta = Vec3::default();
+    vec3::subtract(&mut delta, &target, &position);
+    let mut direction = Vec3::default();
+    vec3::normalize_into(&mut direction, &delta);
+    let distance = vec3::length(&delta);
+    escape_sweep(
+        world,
+        camera,
+        &target,
+        &direction,
+        distance,
+        SweepKind(0),
+        ESCAPE_BEHIND_SKIPPED,
+    )
+}
+
+/// How many frames in a row a probe is hidden before it counts as blocked.
+const BLOCKED_STREAK: i32 = 4;
+
+/// F15 \[fixed\]. The probes of a frame. The four probes sit at the player's
+/// target sphere's radius from its centre, up, right, down and left of the view:
+/// the offsets (0, -r, 0), (r, 0, 0), (0, r, 0) and (-r, 0, 0) are carried into
+/// the world by the view's camera-to-world matrix (the matrix stack is reset to
+/// it) and added to the centre. Each probe is moved there and asked for its
+/// visibility on the player's pane (the visibility is stored as the original's
+/// byte, the hit position as the probe's point): hidden, it keeps the frame it
+/// became blocked (the frame counter when that was 0) and its streak grows; seen,
+/// both are cleared. Last, `blocked_count` is the number of streaks of four or
+/// more. The original also normalises the direction from the camera to the
+/// centre and never reads it; the port leaves it out.
+///
+/// # Panics
+///
+/// "view slot out of range" for a player slot outside 0 to 7 (row V1); "camera
+/// without a controller" for an owner's slot without a camera.
+#[doc(alias = "func_80113D30")]
+pub fn update_probes<W: CameraState + PlayerWorld + ViewWorld + OcclusionWorld + EngineWorld>(
+    world: &mut W,
+    camera: CameraRef,
+) {
+    let dynamic = dynamic_of(world, camera);
+    let (player, owner) = (dynamic.player(), dynamic.owner());
+    let view = world.cameras().views.slots[usize::from(owner.0)]
+        .camera
+        .as_ref()
+        .expect("camera without a controller")
+        .view();
+    let pane = world.cameras().views.pane(player.0 as usize);
+    let (radius, origin) = player_target_sphere(world, player);
+    // The original takes the camera's position here, for the direction it does not read.
+    let _ = world.view_position(view);
+    let camera_to_world = world.view_camera_to_world(view);
+    world.matrix_stack_mut().reset_to(&camera_to_world);
+    for index in 0..PROBE_COUNT {
+        let mut offset = match index {
+            0 => Vec3::new(0.0, -radius, 0.0),
+            1 => Vec3::new(radius, 0.0, 0.0),
+            2 => Vec3::new(0.0, radius, 0.0),
+            _ => Vec3::new(-radius, 0.0, 0.0),
+        };
+        let unturned = offset;
+        world
+            .matrix_stack_mut()
+            .transform_point(&mut offset, &unturned);
+        let mut position = Vec3::default();
+        vec3::add(&mut position, &offset, &origin);
+        let handle = collision_mut(world, camera).probe[index];
+        world.set_probe_position(handle, &position);
+        let result = world.probe_visibility(handle, pane);
+        let frame = world.frame_counter().frames();
+        let collision = collision_mut(world, camera);
+        collision.visibility[index] = result.visibility.raw() as i8;
+        collision.probe_point[index] = result.hit_position;
+        if collision.visibility[index] == 0 {
+            if collision.blocked_since[index] == 0 {
+                collision.blocked_since[index] = frame;
+            }
+            collision.streak[index] = collision.streak[index].wrapping_add(1);
+        } else {
+            collision.blocked_since[index] = 0;
+            collision.streak[index] = 0;
+        }
+    }
+    let collision = collision_mut(world, camera);
+    collision.blocked_count = 0;
+    for index in 0..PROBE_COUNT {
+        if collision.streak[index] >= BLOCKED_STREAK {
+            collision.blocked_count += 1;
+        }
     }
 }
 

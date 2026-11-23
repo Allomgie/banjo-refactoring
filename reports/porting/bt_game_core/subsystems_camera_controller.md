@@ -86,3 +86,37 @@ Oracle runs until green: collision 3 (the first showed the B-10 case of `slide`)
 - **C lookups:** the constants, masks and call orders of every function (plan gives only the shape); `func_80110D28` (plan unclear: the parameter type), `func_80116218` (plan unclear: sine and cosine), `func_8011458C` (the bit tests of the entry and the actor).
 - **Glitch candidates and narrowed domains:** none new (slot, node and ring indices outside their tables panic with the messages of the earlier steps, "view slot out of range", "camera node out of range"; `probe`: "clip planes ring position out of range", [A], not reachable).
 - **Deferred entries closed:** none. Oracle runs until green: see the table of the unit in `subsystems_camera_dynamic.md`.
+
+
+## Step K1b (unit `k1b_camera_a`, worker w3): `lower_to_players`; `func_80110068` dropped
+
+| Original | Rust | Cases | Traps | Mismatches / notes |
+|---|---|---|---|---|
+| `func_8011447C` | `lower_to_players` | 300 x 3 | 0 | none; three entries: a roster of three slots that all pass (B-10: 10 of 300 differ), drawn answers and a roster of 0 or 1 slots (no difference), and a roster of five slots each failing another test (B-10: 5 of 300) |
+| `func_80110068` | (the camera's defragmentation) | | | dropped by the plan (D-20): nothing to port, nothing to compare |
+
+The roster's slot test of the original is `func_800F6BE4`; the K1a world answered `PlayerWorld::slot_in_use` through `func_800F53E4` (the character's scale asks the record), so the world has a switch (`in_use_by_roster`) that picks the stub. `func_800F5EF8` answers a controller object per slot (an object per argument value); the adapter makes the slot's camera in the port's world from the controller's dynamic camera's player. The first run needed `func_80110014` in `allow` (the dynamic camera's accessor).
+
+### Deviations from the plan
+
+| Plan id | Done instead | Why | Evidence |
+|---|---|---|---|
+| F40 `lower_to_players<W: CameraState + ViewWorld + PlayerWorld>` | as the plan | | |
+
+### C lookups
+
+| Function | Kind | What the C showed |
+|---|---|---|
+| `func_8011447C` | plan unclear | the loop asks `func_800F5898` at each step; the in-use test is made twice (the duplicated call of the C); `func_800F6690`'s answer is any non-zero value; `func_801143A4` always runs; `func_800F6BE4` reads a global array (the roster) and does not call `func_800F53E4` |
+
+### Findings
+
+- **[G, latent]** `func_8011447C`: reads the dynamic camera of the camera `func_800F5EF8` answers without a test for NULL: the port panics "the player has no camera" (row in the DEVIATIONS fragment, glitch candidate, latent).
+- **[Q, B-10]** the sphere's sum (row in the fragment).
+- No function without a caller among the ported ones.
+
+- **Deviations from the plan:** none.
+- **C lookups:** the table above.
+- **Glitch candidates and narrowed domains:** "the player has no camera" (`lower_to_players`).
+- **Deferred entries closed:** none.
+- **Oracle runs until green:** 3 (the first: `func_80110014` missing from `allow`; the second: the B-10 switches; then green). The mutation check of the unit (one job over the six files, then survivors only) is in the final answer (this report is part of the hashed tree and is written before the last submit); the gate runs are there too.

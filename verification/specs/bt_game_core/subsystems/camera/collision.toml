@@ -596,3 +596,234 @@ stubs = [
 ]
 b10 = "As the other entries of func_80113688."
 notes = "The start at the origin, the end 0.0099 to 0.0145 along each axis, no push: the squared distance meets the threshold 0.0001 (and 0.0002) from both sides."
+
+# ---- step K1b (unit k1b_camera_a) ----
+#
+# Three functions of the plan g3/collision.md, levels 2 and 3: the move of a
+# frame through the walls (func_8011329C, resolve_frame), the escape behind the
+# target (func_801138F4, escape_behind) and the four probes of a frame
+# (func_80113D30, update_probes).
+#
+# func_8011329C asks the camera's owner whether it updates now (the byte at
+# +0x19 of the controller the pointer at +0x64 refers to: func_8010FFD0 and
+# func_80110898 run for real), moves the camera's position from the component's
+# remembered position through func_80113688 (this TU; the same stubs as its own
+# entry above: the sphere query func_800C6C94, the segment with a margin
+# func_800FAB50, the sweep func_800FB3C0 and the triangle's vertices
+# func_800AAD28) and stores it (func_80110770); the result is 1 when the position
+# changed. Its start is the component's own position (an object of the case, the
+# first vector of the block), its end a local.
+#
+# func_801138F4 is func_80112E98 (the escape sweep, kind 0, skipping water) from the
+# player's target sphere: the sphere (func_80112550 and its callees) is a local
+# of the original, the angle table the straight list. The decomp declares no
+# result; the sweep's stays in $v0 and the modes read it (plan, Q-4dL1-45).
+#
+# func_80113D30 puts the four probes around the player's target sphere (the sphere's
+# radius in the view's directions: the matrix stack is set to the view's
+# camera-to-world matrix (mlMtxSet of the pointer func_800CA7A4 answers) and the
+# four offsets go through it (func_80019224)), registers their positions
+# (func_800E8830) and asks their visibility on the player's pane (func_800E8918,
+# which answers -1, 0 or 1 and writes the hit position through the component's
+# probe points); the pane is the one D_801276D0 holds for the player's slot
+# (func_800A940C runs for real, the views block is a state word); the frame
+# counter is D_800459C8 (func_8001211C). The view of the owner is the first word of
+# the owner's block (func_8010FF80). The camera's position stub (func_800CA7E4)
+# answers a local: the original takes it for a direction it never reads.
+
+[[layout]]
+name = "FrameOwner"
+size = 0x40
+fields = [
+  { offset = 0x10, type = "ptr", name = "clip", points_to = "ClipBlock" },
+  { offset = 0x19, type = "u8", name = "updating_now", range = [0.0, 2.0], special = [0, 1, 2, 255] },
+]
+
+[[layout]]
+name = "FrameHead"
+size = 0x98
+fields = [
+  { offset = 0x28, type = "ptr", name = "collision", points_to = "Collision" },
+  { offset = 0x64, type = "ptr", name = "owner", points_to = "FrameOwner" },
+  { offset = 0x74, type = "f32[3]", name = "position", range = [-3000.0, 3000.0], special = [0.0] },
+]
+
+# Component 10 with its position within 0.004 of the origin, and the camera's
+# too: the start and the end of the move come within 0.01 of each other.
+[[layout]]
+name = "TinyCollision"
+size = 0x80
+fields = [
+  { offset = 0x0, type = "f32[3]", name = "position", range = [-0.004, 0.004], special = [0.0, -0.0] },
+  { offset = 0xC, type = "i16", name = "blocked_count", range = [-2.0, 8.0] },
+  { offset = 0xE, type = "i16", name = "blocked_frames", range = [-3.0, 12.0] },
+  { offset = 0x10, type = "i32", name = "search_step", range = [0.0, 4.0] },
+  { offset = 0x14, type = "u8", name = "disabled", special = [0, 1, 2, 255] },
+  { offset = 0x18, type = "i32[4]", name = "blocked_since" },
+  { offset = 0x34, type = "u8[4]", name = "probe" },
+  { offset = 0x38, type = "i8[4]", name = "visibility" },
+  { offset = 0x3C, type = "i32[4]", name = "streak" },
+  { offset = 0x7C, type = "i32", name = "turn_side", range = [-1.0, 1.0] },
+]
+
+[[layout]]
+name = "TinyFrameHead"
+size = 0x98
+fields = [
+  { offset = 0x28, type = "ptr", name = "collision", points_to = "TinyCollision" },
+  { offset = 0x64, type = "ptr", name = "owner", points_to = "FrameOwner" },
+  { offset = 0x74, type = "f32[3]", name = "position", range = [-0.004, 0.004], special = [0.0, -0.0] },
+]
+
+[[function]]
+original = "func_8011329C"
+rust = "resolve_frame"
+returns = "i32"
+inputs = [
+  { name = "camera", type = "FrameHead*" },
+]
+allow = ["func_8010FFD0", "func_80110898", "func_801107F0", "func_800EE7F8", "func_80113688", "func_80110770", "func_800EECE0", "func_80110060", "func_80114CF4", "func_801134F0", "func_801135D0", "func_800EEFD4", "func_800EF174", "func_800EEB40", "func_800EFB24", "func_800EEAA4"]
+stubs = [
+  { callee = "func_800C6C94", args = ["f32[3]", "f32", { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 0.05, -0.05, 0.1, -0.1, 0.099999994] }, "u32"], returns = "u32", value = "random_bool", per_call = 2 },
+  { callee = "func_800FAB50", args = ["f32[3]", { inout = "f32[3]", range = [-3000.0, 3000.0] }, { out = "f32[3]", range = [-1.0, 1.0] }, "u32", "f32"], returns = "ptr", object = { type = "Hit*", nullable = true } },
+  { callee = "func_800FB3C0", args = ["f32[3]", { inout = "f32[3]", range = [-3000.0, 3000.0] }, "f32", { out = "f32[3]", range = [-1.0, 1.0] }, "i32", "u32"], returns = "ptr", object = { type = "Hit*", nullable = true } },
+  { callee = "func_800AAD28", args = [{ out = "f32[9]", range = [-3000.0, 3000.0] }] },
+]
+notes = "Nothing happens while the owner updates now (the result is 0). Else the camera's position (+0x74) is moved from the component's position by the same move as func_80113688 (the start pushed out in place, a local end), stored back as the camera's position, and the result is whether it differs from what it was (float comparison)."
+
+[[function]]
+original = "func_8011329C"
+b10 = "The move's pushes, slide and sums (func_80113688's arithmetic) take values just above the smallest normal float (in the component's position, the camera's position or the stubs' vectors) to subnormal results, which the console flushes to zero and the host keeps (1 of 400 cases with the values on; with them off none, and every differing case holds such a value). Unreachable through the callers: the positions are world coordinates (findings report, DEVIATIONS section 5)."
+rust = "resolve_frame"
+returns = "i32"
+inputs = [
+  { name = "camera", type = "TinyFrameHead*" },
+]
+allow = ["func_8010FFD0", "func_80110898", "func_801107F0", "func_800EE7F8", "func_80113688", "func_80110770", "func_800EECE0", "func_80110060", "func_80114CF4", "func_801134F0", "func_801135D0", "func_800EEFD4", "func_800EF174", "func_800EEB40", "func_800EFB24", "func_800EEAA4"]
+stubs = [
+  { callee = "func_800C6C94", args = ["f32[3]", "f32", { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 0.05, -0.05, 0.1, -0.1, 0.099999994] }, "u32"], returns = "u32", value = "random_bool", per_call = 2 },
+  { callee = "func_800FAB50", args = ["f32[3]", { inout = "f32[3]", range = [-3000.0, 3000.0] }, { out = "f32[3]", range = [-1.0, 1.0] }, "u32", "f32"], returns = "ptr", object = { type = "Hit*", nullable = true } },
+  { callee = "func_800FB3C0", args = ["f32[3]", { inout = "f32[3]", range = [-3000.0, 3000.0] }, "f32", { out = "f32[3]", range = [-1.0, 1.0] }, "i32", "u32"], returns = "ptr", object = { type = "Hit*", nullable = true } },
+  { callee = "func_800AAD28", args = [{ out = "f32[9]", range = [-3000.0, 3000.0] }] },
+]
+notes = "The component's position and the camera's within 0.004 of the origin: the move returns after the push when they are closer than 0.01 (and then the position is the same, the result 0)."
+
+# The escape behind the target: the camera, its player (+0x68) and position, and
+# the spring whose vectors a found position clears.
+[[layout]]
+name = "BehindCamera"
+size = 0x98
+fields = [
+  { offset = 0x34, type = "ptr", name = "spring", points_to = "SweepSpring" },
+  { offset = 0x68, type = "i32", name = "player", range = [-1.0, 7.0], special = [-1, 0, 7, 1, 2147483647, -2147483648] },
+  { offset = 0x74, type = "f32[3]", name = "position", range = [-1500.0, 1500.0], special = [0.0] },
+]
+
+[[function]]
+original = "func_801138F4"
+b10 = "The sphere's sum, the direction's normalisation and length and the sweep's rotation and sums take values just above the smallest normal float (in the stubs' vectors or the camera's position) to subnormal results, which the console flushes to zero and the host keeps; the angle's conversion for the sine table stops the port and not the console (15 of 400 cases with the values on; with them off none, and every differing case holds such a value). Unreachable through the callers: the positions are world coordinates and the angles the ROM tables' (findings report, DEVIATIONS section 5)."
+rust = "escape_behind"
+returns = "i32"
+inputs = [
+  { name = "camera", type = "BehindCamera*" },
+]
+allow = ["func_80112550", "func_80112168", "func_80110840", "func_800EF04C", "func_801107F0", "func_800EE7F8", "func_800EFB24", "func_800EF410", "func_800EEF94", "func_80112E98", "func_800F0E00", "func_800EFA20", "func_800EF934", "func_800EE780", "func_800EEAD4", "func_80110770", "func_801113B8", "func_800EFD24", "func_800137AC", "func_80013818", "func_800137C4", "sqrtf"]
+stubs = [
+  { callee = "func_800F5BC4", args = ["i32", { out = "f32[3]", range = [-300.0, 300.0], special = [0.0] }], returns = "f32", value = "random" },
+  { callee = "func_800F5A00", args = ["i32", { out = "f32[3]", range = [-1500.0, 1500.0], special = [0.0] }] },
+  { callee = "func_800FAB50", args = ["f32[3]", { inout = "f32[3]", range = [-400.0, 400.0], special = [0.0] }, { out = "f32[3]", range = [-1.0, 1.0] }, "u32", "f32"], returns = "u32", value = "random_bool", per_call = 6 },
+  { callee = "func_800FB3C0", args = ["f32[3]", { inout = "f32[3]", range = [-400.0, 400.0], special = [0.0] }, "f32", { out = "f32[3]", range = [-1.0, 1.0] }, "i32", "u32"], returns = "u32", value = "random_bool", per_call = 6 },
+]
+traps = "float_to_int"
+notes = "The target sphere's centre (func_80112550, locals), the direction from the camera to it, normalised, and its length: the straight escape sweep (kind 0) skipping the water bits (0x20020), whose result stays in the result register. The three angle tables are the state words of this file."
+
+# The frame counter and the pane of each view slot.
+[[layout]]
+name = "PaneSlots"
+size = 0x78
+fields = [
+  { offset = 0x18, type = "i32[8]", name = "pane", range = [-1.0, 3.0], special = [0, 1, -1, 2147483647, -2147483648] },
+]
+
+[[state]]
+name = "views"
+global = "D_801276D0"
+layout = "PaneSlots"
+
+[[state]]
+name = "frame_counter"
+global = "D_800459C8"
+type = "i32"
+range = [0.0, 100000.0]
+special = [0, 1, -1, 2147483647]
+
+# The view of the owner: its first word.
+[[layout]]
+name = "ViewOwner"
+size = 0x40
+fields = [
+  { offset = 0x0, type = "u32", name = "view" },
+]
+
+# Component 10 as the probes see it: the handles are any byte, the frames the
+# probe became blocked at 0 or any count, the streaks around the threshold 4.
+[[layout]]
+name = "ProbeBlock"
+size = 0x80
+fields = [
+  { offset = 0x0, type = "f32[3]", name = "position", range = [-5000.0, 5000.0] },
+  { offset = 0xC, type = "i16", name = "blocked_count", range = [-2.0, 8.0] },
+  { offset = 0xE, type = "i16", name = "blocked_frames", range = [-3.0, 12.0] },
+  { offset = 0x10, type = "i32", name = "search_step", range = [0.0, 4.0] },
+  { offset = 0x14, type = "u8", name = "disabled", special = [0, 1, 2, 255] },
+  { offset = 0x18, type = "i32[4]", name = "blocked_since", range = [0.0, 2.0], special = [0, 1, 2147483647, -1] },
+  { offset = 0x34, type = "u8[4]", name = "probe", special = [0, 1, 255] },
+  { offset = 0x38, type = "i8[4]", name = "visibility", range = [-1.0, 1.0] },
+  { offset = 0x3C, type = "i32[4]", name = "streak", range = [0.0, 7.0], special = [0, 2, 3, 4, 5, 2147483647, -1] },
+  { offset = 0x4C, type = "f32[12]", name = "probe_point", range = [-1000.0, 1000.0] },
+  { offset = 0x7C, type = "i32", name = "turn_side", range = [-1.0, 1.0] },
+]
+
+[[layout]]
+name = "ProbeCamera"
+size = 0x98
+fields = [
+  { offset = 0x28, type = "ptr", name = "collision", points_to = "ProbeBlock" },
+  { offset = 0x64, type = "ptr", name = "owner", points_to = "ViewOwner" },
+  { offset = 0x68, type = "i32", name = "player", range = [0.0, 7.0], special = [0, 1, 7] },
+]
+
+[[function]]
+original = "func_80113D30"
+rust = "update_probes"
+inputs = [
+  { name = "camera", type = "ProbeCamera*" },
+]
+allow = ["func_80110840", "func_80110898", "func_8010FF80", "func_800A940C", "func_80112550", "func_80112168", "func_800EF04C", "func_800EFB24", "func_800EF410", "func_800EE7F8", "func_800EE780", "func_800EFA4C", "func_80019224", "mlMtxSet", "func_8001211C", "func_800EFA20", "sqrtf"]
+stubs = [
+  { callee = "func_800F5BC4", args = ["i32", { out = "f32[3]", range = [-300.0, 300.0], special = [0.0] }], returns = "f32", value = "random" },
+  { callee = "func_800F5A00", args = ["i32", { out = "f32[3]", range = [-1500.0, 1500.0], special = [0.0] }] },
+  { callee = "func_800CA7E4", args = ["u32", { out = "f32[3]", range = [-1500.0, 1500.0], special = [0.0] }] },
+  { callee = "func_800CA7A4", args = ["u32"], returns = "ptr", object = { type = "f32[16]", range = [-2.0, 2.0], special = [0.0, 1.0] } },
+  { callee = "func_800E8830", args = ["u8", "f32[3]"] },
+  { callee = "func_800E8918", args = ["u8", "i32", { out = "f32[3]", range = [-1000.0, 1000.0] }, "u32"], returns = "i16", value = "random_bool", per_call = 4 },
+]
+notes = "Each probe: the offset (0, -r, 0), (r, 0, 0), (0, r, 0), (-r, 0, 0) through the view's matrix, added to the sphere's centre; the visibility of the probe on the pane of the player's slot is stored as the byte at +0x38 (a stub: 0 or 1), the hit position at +0x4C; a hidden probe keeps (or takes the frame counter for) the frame it became blocked and its streak grows, a visible one is cleared; the count of streaks of 4 or more is stored at +0x0C."
+
+[[function]]
+original = "func_80113D30"
+b10 = "The products of the view's matrix with the offsets and their sums take values just above the smallest normal float (in the matrix, the sphere's radius or its centre) to subnormal results, which the console flushes to zero and the host keeps (2 of 400 cases with the values on; with them off none, and every differing case holds such a value). Unreachable through the callers: the matrix is a view's rotation and translation and the radius a player's (findings report, DEVIATIONS section 5)."
+rust = "update_probes"
+inputs = [
+  { name = "camera", type = "ProbeCamera*" },
+]
+allow = ["func_80110840", "func_80110898", "func_8010FF80", "func_800A940C", "func_80112550", "func_80112168", "func_800EF04C", "func_800EFB24", "func_800EF410", "func_800EE7F8", "func_800EE780", "func_800EFA4C", "func_80019224", "mlMtxSet", "func_8001211C", "func_800EFA20", "sqrtf"]
+stubs = [
+  { callee = "func_800F5BC4", args = ["i32", { out = "f32[3]", range = [-300.0, 300.0], special = [0.0] }], returns = "f32", value = "random" },
+  { callee = "func_800F5A00", args = ["i32", { out = "f32[3]", range = [-1500.0, 1500.0], special = [0.0] }] },
+  { callee = "func_800CA7E4", args = ["u32", { out = "f32[3]", range = [-1500.0, 1500.0], special = [0.0] }] },
+  { callee = "func_800CA7A4", args = ["u32"], returns = "ptr", object = { type = "f32[16]", range = [-2.0, 2.0], special = [0.0, 1.0] } },
+  { callee = "func_800E8830", args = ["u8", "f32[3]"] },
+  { callee = "func_800E8918", args = ["u8", "i32", { out = "f32[3]", range = [-1000.0, 1000.0] }, "u32"], returns = "i16", values = [-1, 0, 1, -1] },
+]
+notes = "The visibility the probes answer is -1, 0, 1, -1 in turn: the unknown (-1) is a seen probe, as 1."

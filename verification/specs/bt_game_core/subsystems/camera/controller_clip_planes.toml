@@ -8,7 +8,9 @@
 # target (func_80114444), the creation of the block (func_80114BD4),
 # the near and far planes (func_80114C9C) and the storing of a hit triangle
 # (func_80114CF4) and, since step K1a (unit k1a_camera), one probe of a frame
-# (func_80114184) and the lowering for the marker actors (func_8011458C). The
+# (func_80114184) and the lowering for the marker actors (func_8011458C) and,
+# since step K1b (unit k1b_camera_a), the lowering for the other players
+# (func_8011447C). The
 # other functions of the TU are ported by the rest of that plan; func_80114C7C (the free) and func_80114CD4 (the defragmentation) are
 # dropped (D-20: the block is inline in the camera). func_80114444 takes the
 # player's slot (D-4b-3; the plan's signature has none): see the findings report.
@@ -325,3 +327,106 @@ stubs = [
 ]
 b10 = "As the other entries of func_80114184."
 notes = "No record has flags and no triangle is stored: the near-wall flag follows the ring's hit alone (no hit or a surface with flags 0, 1, 0x20000 and so on)."
+
+# ---- step K1b (unit k1b_camera_a) ----
+#
+# The lowering of the nearest distance for the other players (func_8011447C): for
+# each slot of the roster (func_800F5898 is asked again at each step) that is in
+# use (func_800F6BE4, asked twice), present (func_800F6438), drawn (func_800F6640)
+# and shown in its own view (func_800F6690, any non-zero answer), the target
+# sphere of the dynamic camera of the slot's camera (func_800F5EF8: a pointer to a
+# controller, whose dynamic camera, at +0x04, holds the player at +0x68; the sphere
+# is func_80112550 and its callees, locals of the original's frame) with its radius
+# times the factor of func_80114444 (the slot's transformation, func_800F5410) goes
+# to func_801143A4, which always runs. The roster's slot tests are stubs; the
+# stubs' answers are drawn per call (a slot passes the five tests in one of 32
+# cases at random, so the first entry has them all answer yes, the second draws
+# them), and the roster has three slots in the first entry, none to one in the
+# second. The view's functions are the stubs of func_801143A4's entry.
+[[layout]]
+name = "LowerDynamic"
+size = 0x98
+fields = [
+  { offset = 0x68, type = "i32", name = "player", range = [0.0, 7.0], special = [0, 1, 7] },
+]
+
+[[layout]]
+name = "LowerController"
+size = 0x40
+fields = [
+  { offset = 0x4, type = "ptr", name = "dynamic", points_to = "LowerDynamic" },
+]
+
+[[function]]
+original = "func_8011447C"
+b10 = "The sphere's sum of the aim offset and the player's position (both written by stubs, B-10 values among them) is subnormal where the two are of opposite signs just above the smallest normal float: the console flushes it to zero and the host keeps it, so the centre handed to func_801143A4 differs by a subnormal amount (10 of 300 cases with the values on; with them off none, and every differing case holds such a value). Unreachable through the callers: the aim offset and the position are a player's coordinates (tens to thousands of units; findings report, DEVIATIONS section 5)."
+rust = "lower_to_players"
+returns = "i32"
+inputs = [
+  { name = "cam", type = "u32" },
+  { name = "min_dist", type = "f32[1]", range = [-100.0, 5000.0], special = [0.0, 25.0, 1000.0] },
+]
+allow = ["func_801143A4", "func_80114444", "func_80110014", "func_80112550", "func_80112168", "func_80110840", "func_800EF04C", "func_800EFB24", "func_800EEAA4"]
+stubs = [
+  { callee = "func_800F5898", returns = "i32", value = 3 },
+  { callee = "func_800F6BE4", args = ["i32"], returns = "i32", value = 1 },
+  { callee = "func_800F6438", args = ["i32"], returns = "i32", value = 1 },
+  { callee = "func_800F6640", args = ["i32"], returns = "i32", value = 1 },
+  { callee = "func_800F6690", args = ["i32"], returns = "i32", value = 1 },
+  { callee = "func_800F5EF8", args = ["i32"], returns = "ptr", object = { type = "LowerController*", per_arg = 0, count = 8 } },
+  { callee = "func_800F5BC4", args = ["i32", { out = "f32[3]", range = [-300.0, 300.0], special = [0.0] }], returns = "f32", value = "random", per_call = 4 },
+  { callee = "func_800F5A00", args = ["i32", { out = "f32[3]", range = [-1500.0, 1500.0], special = [0.0] }], per_call = 4 },
+  { callee = "func_800F5410", args = ["i32"], returns = "i32", values = [13, 5, 13] },
+  { callee = "func_800CA8F4", args = ["u32", { out = "f32[3]", range = [-1500.0, 1500.0] }, { out = "f32[3]", range = [-1.0, 1.0] }], per_call = 4 },
+  { callee = "func_800CACEC", args = ["u32", "f32[3]", "f32"], returns = "u32", value = "random_bool", per_call = 4 },
+]
+notes = "Every slot of a roster of three passes the five tests (the slot test is asked twice, the second answer is not short-circuited away); the radius factor is 1.1 for the transformation 0xD and 0.8 for the others; the sphere lowers the nearest distance when the view is nearer than it and sees it."
+
+[[function]]
+original = "func_8011447C"
+rust = "lower_to_players"
+returns = "i32"
+inputs = [
+  { name = "cam", type = "u32" },
+  { name = "min_dist", type = "f32[1]", range = [-100.0, 5000.0], special = [0.0, 25.0, 1000.0] },
+]
+allow = ["func_801143A4", "func_80114444", "func_80110014", "func_80112550", "func_80112168", "func_80110840", "func_800EF04C", "func_800EFB24", "func_800EEAA4"]
+stubs = [
+  { callee = "func_800F5898", returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "func_800F6BE4", args = ["i32"], returns = "i32", value = "random_bool", per_call = 16 },
+  { callee = "func_800F6438", args = ["i32"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "func_800F6640", args = ["i32"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "func_800F6690", args = ["i32"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "func_800F5EF8", args = ["i32"], returns = "ptr", object = { type = "LowerController*", per_arg = 0, count = 8 } },
+  { callee = "func_800F5BC4", args = ["i32", { out = "f32[3]", range = [-300.0, 300.0], special = [0.0] }], returns = "f32", value = "random", per_call = 4 },
+  { callee = "func_800F5A00", args = ["i32", { out = "f32[3]", range = [-1500.0, 1500.0], special = [0.0] }], per_call = 4 },
+  { callee = "func_800F5410", args = ["i32"], returns = "i32", value = "random", per_call = 4 },
+  { callee = "func_800CA8F4", args = ["u32", { out = "f32[3]", range = [-1500.0, 1500.0] }, { out = "f32[3]", range = [-1.0, 1.0] }], per_call = 4 },
+  { callee = "func_800CACEC", args = ["u32", "f32[3]", "f32"], returns = "u32", value = "random_bool", per_call = 4 },
+]
+notes = "A roster of none or one slot whose tests are drawn: the loop's end test, each test's order and the short-circuit of the slot's tests."
+
+[[function]]
+original = "func_8011447C"
+b10 = "The sphere's sum of the aim offset and the player's position (both written by stubs, B-10 values among them) is subnormal where the two are of opposite signs just above the smallest normal float: the console flushes it to zero and the host keeps it, so the centre handed to func_801143A4 differs by a subnormal amount (5 of 300 cases with the values on; with them off none, and every differing case holds such a value). Unreachable through the callers: the aim offset and the position are a player's coordinates (tens to thousands of units; findings report, DEVIATIONS section 5)."
+rust = "lower_to_players"
+returns = "i32"
+inputs = [
+  { name = "cam", type = "u32" },
+  { name = "min_dist", type = "f32[1]", range = [-100.0, 5000.0], special = [0.0, 25.0, 1000.0] },
+]
+allow = ["func_801143A4", "func_80114444", "func_80110014", "func_80112550", "func_80112168", "func_80110840", "func_800EF04C", "func_800EFB24", "func_800EEAA4"]
+stubs = [
+  { callee = "func_800F5898", returns = "i32", value = 5 },
+  { callee = "func_800F6BE4", args = ["i32"], returns = "i32", values = [1, 1, 1, 1, 0, 1, 1, 1, 1] },
+  { callee = "func_800F6438", args = ["i32"], returns = "i32", values = [1, 0, 1, 1] },
+  { callee = "func_800F6640", args = ["i32"], returns = "i32", values = [1, 0, 1] },
+  { callee = "func_800F6690", args = ["i32"], returns = "i32", values = [1, 0] },
+  { callee = "func_800F5EF8", args = ["i32"], returns = "ptr", object = { type = "LowerController*", per_arg = 0, count = 8 } },
+  { callee = "func_800F5BC4", args = ["i32", { out = "f32[3]", range = [-300.0, 300.0], special = [0.0] }], returns = "f32", value = "random", per_call = 4 },
+  { callee = "func_800F5A00", args = ["i32", { out = "f32[3]", range = [-1500.0, 1500.0], special = [0.0] }], per_call = 4 },
+  { callee = "func_800F5410", args = ["i32"], returns = "i32", values = [13, 5, 13] },
+  { callee = "func_800CA8F4", args = ["u32", { out = "f32[3]", range = [-1500.0, 1500.0] }, { out = "f32[3]", range = [-1.0, 1.0] }], per_call = 4 },
+  { callee = "func_800CACEC", args = ["u32", "f32[3]", "f32"], returns = "u32", value = 1 },
+]
+notes = "A roster of five slots: slot 0 passes the five tests, slot 1 is not present, slot 2 is not in use (the second of the two asks is not made), slot 3 is not drawn and slot 4 is not shown; the answers are given per call, and a slot that fails a test does not ask the later ones."

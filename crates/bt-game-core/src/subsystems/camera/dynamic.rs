@@ -43,6 +43,11 @@
 //! `func_80111F70` ([`approach_flat_and_height`]). `func_80110FCC` (the
 //! defragmentation, which the plan drops with D-20) is not ported.
 //!
+//! Step K1b (unit `k1b_camera_a`) ported five functions of levels 2 and 3:
+//! `func_80110CC0` and `func_80110C88` ([`set_distances`],
+//! [`set_default_distances`]), `func_80111348` ([`reset_spring`]) and
+//! `func_80111018` ([`copy_components`]).
+//!
 //! # Original globals and fields
 //!
 //! `D_801247A0`, the table of the modes' hooks, is ROM content and the hooks are
@@ -68,6 +73,12 @@
 //!   (the heap block of the original); the mode store and the cleared probe
 //!   handles before it are dead stores.
 //! - **The hook sees the old mode.** The mode is stored after both hooks (O7).
+//! - **The copy of the components.** The original copies the bytes behind the
+//!   header (`rare_memcpy` of `D_80137372` less 0x98 bytes); [`copy_components`]
+//!   assigns each of the 25 typed components (all of them `Copy`), which is the
+//!   same set of bytes (the header's pointers, owner, player, mode, flags and
+//!   pose are not in it). The target camera's probes are released first and the
+//!   collision is set up again after (new probe handles replace the copied ones).
 //! - **The first-person view's pose.** `func_80110C2C` hands the leaf the addresses
 //!   of the camera's position and rotation, which the leaf writes; the port takes
 //!   the pose the leaf returns and stores it in those fields.
@@ -80,7 +91,7 @@
 
 use crate::actors::framework::world::{OcclusionWorld, PlayerWorld};
 use crate::actors::player::PlayerSlot;
-use crate::subsystems::camera::collision::{CameraCollision, release_collision};
+use crate::subsystems::camera::collision::{CameraCollision, release_collision, set_up_collision};
 use crate::subsystems::camera::components::{
     CButtonTurn, Distance, Pitch, Roll, Sway, Target, Yaw,
 };
@@ -646,6 +657,150 @@ pub fn approach_flat_and_height(
     );
 }
 
+/// The near and far flat distances, the height and the pitch's range the
+/// camera starts with ([`set_default_distances`]).
+const DEFAULT_DISTANCES: (f32, f32, f32, f32) = (550.0, 620.0, 150.0, 10.0);
+
+/// F14 \[fixed\]. Sets the distance component's near and far flat distance and
+/// height ([`Distance::set`]) and the pitch component's band from them and a
+/// range in degrees ([`Pitch::set_band_from`]). The original's second
+/// parameter, the near distance, is passed to both.
+///
+/// # Panics
+///
+/// As [`Pitch::set_band_from`].
+#[doc(alias = "func_80110CC0")]
+pub fn set_distances<W: CameraState>(
+    world: &mut W,
+    camera: CameraRef,
+    near: f32,
+    far: f32,
+    height: f32,
+    pitch: f32,
+) {
+    let dynamic = dynamic_of_mut(world, camera);
+    dynamic.distance.set(near, far, height);
+    dynamic.pitch.set_band_from(far, height, pitch);
+}
+
+/// F14 \[fixed\]. The distances the camera starts with: 550, 620, 150 and a
+/// range of 10 degrees (code literals).
+///
+/// # Panics
+///
+/// As [`set_distances`].
+#[doc(alias = "func_80110C88")]
+pub fn set_default_distances<W: CameraState>(world: &mut W, camera: CameraRef) {
+    let (near, far, height, pitch) = DEFAULT_DISTANCES;
+    set_distances(world, camera, near, far, height, pitch);
+}
+
+/// The spring's four limits after a reset.
+const RESET_LIMITS: [f32; 4] = [10.0, 10.0, 120.0, 120.0];
+
+/// The stiffness and damping the spring has after a reset (before the
+/// character's scale).
+const RESET_STIFFNESS: f32 = 1.4;
+const RESET_DAMPING: f32 = 14.0;
+
+/// The profile the spring has after a reset (before the character's scale).
+const RESET_PROFILE: [f32; 3] = [2000.0, 4000.0, -4000.0];
+
+/// F23 \[fixed\]. The spring's reset: its four vectors cleared, its limits, its
+/// stiffness and damping (times the character's camera scale) and its profile
+/// (likewise).
+#[doc(alias = "func_80111348")]
+pub fn reset_spring<W: CameraState + PlayerWorld>(world: &mut W, camera: CameraRef) {
+    let spring = &mut dynamic_of_mut(world, camera).spring;
+    spring.clear_vectors();
+    spring.set_limits(RESET_LIMITS);
+    set_spring(world, camera, RESET_STIFFNESS, RESET_DAMPING);
+    set_profile(
+        world,
+        camera,
+        RESET_PROFILE[0],
+        RESET_PROFILE[1],
+        RESET_PROFILE[2],
+    );
+}
+
+impl DynamicCamera {
+    /// Copies the 25 components of `source`: every field after the header (the
+    /// bytes from +0x98 on; the header's pointers, owner, player, mode, flags,
+    /// pose and velocity stay).
+    fn copy_components_from(&mut self, source: &DynamicCamera) {
+        self.first_person_view = source.first_person_view;
+        self.sway = source.sway;
+        self.c_button = source.c_button;
+        self.climb = source.climb;
+        self.die = source.die;
+        self.distance = source.distance;
+        self.dive = source.dive;
+        self.dolly = source.dolly;
+        self.fixed_position = source.fixed_position;
+        self.fly = source.fly;
+        self.collision = source.collision;
+        self.jig = source.jig;
+        self.target = source.target;
+        self.spring = source.spring;
+        self.pan = source.pan;
+        self.pitch = source.pitch;
+        self.pivot = source.pivot;
+        self.spline = source.spline;
+        self.spiral = source.spiral;
+        self.roll = source.roll;
+        self.string = source.string;
+        self.swim = source.swim;
+        self.target_mode = source.target_mode;
+        self.waypoint = source.waypoint;
+        self.yaw = source.yaw;
+    }
+}
+
+/// F18 \[fixed\]. Copies the components of one camera's dynamic camera into
+/// another's (the 2-player duo): the target camera's collision probes are
+/// released first, the components are copied (the probe handles with them), the
+/// collision is set up again (four new probes, which replace the copied
+/// handles) and the first-person leaf is set up. \[D: `func_80113410` is called
+/// without its argument; the camera passes through in the register.\] Copying a
+/// camera onto itself changes nothing (the callers never do).
+///
+/// # Panics
+///
+/// "the camera of a slot has no dynamic camera" for a camera without one.
+#[doc(alias = "func_80111018")]
+pub fn copy_components<W: CameraState + CameraWorld + OcclusionWorld>(
+    world: &mut W,
+    to: CameraRef,
+    from: CameraRef,
+) {
+    release_collision(world, to);
+    if to != from {
+        let (to_index, from_index) = (usize::from(to.0), usize::from(from.0));
+        let slots = &mut world.cameras_mut().views.slots;
+        let (target, source) = if to_index < from_index {
+            let (low, high) = slots.split_at_mut(from_index);
+            (&mut low[to_index], &high[0])
+        } else {
+            let (low, high) = slots.split_at_mut(to_index);
+            (&mut high[0], &low[from_index])
+        };
+        let source = source
+            .camera
+            .as_deref()
+            .and_then(|camera| camera.dynamic.as_deref())
+            .expect("the camera of a slot has no dynamic camera");
+        target
+            .camera
+            .as_deref_mut()
+            .and_then(|camera| camera.dynamic.as_deref_mut())
+            .expect("the camera of a slot has no dynamic camera")
+            .copy_components_from(source);
+    }
+    set_up_collision(world, to);
+    world.set_up_first_person(to);
+}
+
 /// The interrupt that hands the player's control to the camera.
 const CAMERA_CONTROL_ON_INTERRUPT: u32 = 0x6C;
 
@@ -711,6 +866,50 @@ pub fn leave_first_person<W: CameraState + CameraWorld>(world: &mut W, camera: C
             vec3::copy(&mut dynamic.rotation, &rotation);
         }
         world.set_first_person_state(camera, FirstPersonState(3));
+    }
+}
+
+#[cfg(test)]
+impl DynamicCamera {
+    /// A dynamic camera of a player with every other field at its default, for
+    /// the unit tests of the camera's modules.
+    pub(super) fn for_tests(owner: CameraRef, player: PlayerSlot) -> Self {
+        DynamicCamera {
+            owner,
+            player,
+            mode: DynamicMode::NONE,
+            active: 0,
+            first_person: 0,
+            frozen: 0,
+            position: Vec3::ZERO,
+            rotation: Vec3::ZERO,
+            velocity: Vec3::ZERO,
+            first_person_view: FirstPersonView::default(),
+            sway: Sway::default(),
+            c_button: CButtonTurn::default(),
+            climb: ReservedWord::default(),
+            die: DeathCamera::default(),
+            distance: Distance::default(),
+            dive: DiveCamera::default(),
+            dolly: DollyCamera::default(),
+            fixed_position: FixedPositionCamera::default(),
+            fly: ReservedWord::default(),
+            collision: CameraCollision::default(),
+            jig: JigCamera::default(),
+            target: Target::default(),
+            spring: Spring::default(),
+            pan: PanCamera::default(),
+            pitch: Pitch::default(),
+            pivot: ReservedWord::default(),
+            spline: SplineCamera::default(),
+            spiral: SpiralCamera::default(),
+            roll: Roll::default(),
+            string: StringCamera::default(),
+            swim: ReservedWord::default(),
+            target_mode: TargetModeCamera::default(),
+            waypoint: WaypointList::default(),
+            yaw: Yaw::default(),
+        }
     }
 }
 
@@ -824,6 +1023,72 @@ mod tests {
         assert_eq!(camera.position(), point(1.0, 2.0, 3.0));
         assert_eq!(camera.rotation, point(4.0, 5.0, 6.0));
         assert_eq!(camera.velocity, Vec3::ZERO);
+    }
+
+    #[test]
+    fn the_copy_takes_the_components_of_the_source_and_keeps_the_header() {
+        let mut target = camera();
+        let mut source = camera();
+        source.owner = CameraRef(5);
+        source.player = PlayerSlot(6);
+        source.mode = DynamicMode(20);
+        source.position = point(1.0, 2.0, 3.0);
+        source.sway.scale = 9.0;
+        source.c_button.held = [3, 4];
+        source.distance.near = 11.0;
+        source.collision.streak = [1, 2, 3, 4];
+        source.collision.probe = [9, 8, 7, 6];
+        source.target.held = point(4.0, 5.0, 6.0);
+        source.spring.stiffness = 12.0;
+        source.pitch.high = 13.0;
+        source.roll.factor = 14.0;
+        source.yaw.duration = 15.0;
+        target.copy_components_from(&source);
+        assert_eq!(target.sway.scale, 9.0);
+        assert_eq!(target.c_button.held, [3, 4]);
+        assert_eq!(target.distance.near, 11.0);
+        assert_eq!(target.collision.streak, [1, 2, 3, 4]);
+        assert_eq!(target.collision.probe, [9, 8, 7, 6]);
+        assert_eq!(target.target.held, point(4.0, 5.0, 6.0));
+        assert_eq!(target.spring.stiffness, 12.0);
+        assert_eq!(target.pitch.high, 13.0);
+        assert_eq!(target.roll.factor, 14.0);
+        assert_eq!(target.yaw.duration, 15.0);
+        // The header is the target's own.
+        assert_eq!(target.owner, CameraRef(2));
+        assert_eq!(target.player, PlayerSlot(3));
+        assert_eq!(target.mode, DynamicMode(12));
+        assert_eq!(target.position, Vec3::ZERO);
+    }
+
+    #[test]
+    fn the_distances_frame_range_grows_from_the_camera_to_the_focus() {
+        use crate::subsystems::camera::components::update_distance;
+        let mut camera = camera();
+        camera.distance.min = 500.0;
+        camera.distance.max = 900.0;
+        camera.target.focus = point(0.0, 0.0, 0.0);
+        // Below the range's minimum, the camera nearer than it: the distance.
+        camera.distance.current_min = 100.0;
+        camera.position = point(0.0, 0.0, 300.0);
+        update_distance(&mut camera);
+        assert_eq!(camera.distance.current_min, 300.0);
+        assert_eq!(camera.distance.current_max, 900.0);
+        // The camera nearer than the frame's minimum: it stays.
+        camera.distance.current_min = 400.0;
+        camera.position = point(0.0, 0.0, 300.0);
+        update_distance(&mut camera);
+        assert_eq!(camera.distance.current_min, 400.0);
+        // The camera further than the range's minimum: the range's.
+        camera.distance.current_min = 100.0;
+        camera.position = point(0.0, 0.0, 700.0);
+        update_distance(&mut camera);
+        assert_eq!(camera.distance.current_min, 500.0);
+        // At or above the range's minimum already: the range's.
+        camera.distance.current_min = 600.0;
+        camera.position = point(0.0, 0.0, 100.0);
+        update_distance(&mut camera);
+        assert_eq!(camera.distance.current_min, 500.0);
     }
 
     #[test]
