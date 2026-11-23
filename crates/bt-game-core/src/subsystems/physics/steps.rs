@@ -52,12 +52,39 @@
 //! `spread_fire`, F35) are here too: both the cylinder and the sphere form
 //! use them.
 //!
-//! **Not ported (the plan's part c, `func_8010AAC0` and `func_8010ACE0`):** the
-//! sphere wall step needs the collision mover (`g2/collision_resolve.md`).
-//! [`MoveStep::decode`] names it ([`MoveStep::WallSphere`]); `run_step`
-//! panics for it with a message that says so, and part c replaces that arm.
-//! A move word that selects it (the wall row's selectors 2 and 3) cannot be
-//! run until then.
+//! # Part `rest_physics_steps_c`
+//!
+//! The last part ports the sphere wall step and its guarded form:
+//!
+//! | Original | Rust |
+//! |---|---|
+//! | `func_8010AAC0` | [`wall_sphere_step`] (F5; with the helper `step_mover`) |
+//! | `func_8010ACE0` | [`in_walled_volume`] (part a) and then [`wall_sphere_step`]: the `walled_only` arm of `MoveStep::WallSphere` in `run_step` |
+//!
+//! The sphere step moves the actor with the collision mover
+//! ([`resolve_move`], `g2/collision_resolve.md`) on a [`MoverState`] of its
+//! own ([`MoverAt::Local`]): no ground tracker and no hooks, only the lift,
+//! the radius and the actor's collision filter. `run_step`'s arm for it uses
+//! the move word (`steps`): the vertical row decides the radius factor
+//! ([`MoveSteps::follows_ground`]).
+//!
+//! Equivalence decisions of the part:
+//!
+//! * `func_8010AAC0` is a function of one body in the original that builds
+//!   the mover's state in its frame: the state's fields the function does not
+//!   write (the contact vertices, the byte at +0x57) are written by the mover
+//!   before anything reads them, so [`MoverState::default`] stands for them.
+//! * The mover moves the actor's position through a pointer; the port hands
+//!   it a copy of the position and stores the copy back (as the other wall
+//!   steps do). The move (`position` less `previous`) is taken before the
+//!   mover runs: the mover pushes `previous` out of the geometry in place.
+//! * `previous` is `&mut` where the plan's F5 has `&`: the mover writes it
+//!   (see [`wall_sphere_step`]).
+//! * The original reads the marker's centre `y` (+0x20) as a halfword and
+//!   converts it to a float for the lift's comparison; the port reads
+//!   `centre.y` the same way.
+//! * `func_8010ACE0` is the guard ([`in_walled_volume`]) in front of the
+//!   step; the table's selector 3 is that form, selector 2 the plain one.
 //!
 //! The table `D_80124714` and its five rows are [`MoveStep::decode`]: a
 //! `match` of the row and the selector, the one place that knows the
@@ -123,11 +150,13 @@ use crate::actors::framework::world::{
 };
 use crate::subsystems::cheats::{Cheat, CheatWorld};
 use crate::subsystems::collision::CollisionWorld;
+use crate::subsystems::collision::mover::{MoverAt, MoverState, ResolveEnv, resolve_move};
 use crate::subsystems::effects::EffectsWorld;
 use crate::world::spatial::SurfaceFlags;
 use bt_core::math::scalar::min_f32;
 use bt_core::math::vec3::{
-    Vec3, add_assign, add_assign_direction, add_assign_scaled, add_assign_xz_direction, scale_into,
+    Vec3, add_assign, add_assign_direction, add_assign_scaled, add_assign_xz_direction, dot,
+    normalize_into, scale_into, subtract,
 };
 
 /// T1 \[fixed: S7's third field\]. The results of the last wall and floor
@@ -297,7 +326,7 @@ pub enum MoveStep {
     // Row 5, walls.
     /// `func_8010A980`: [`wall_segment_step`].
     WallSegment,
-    /// `func_8010AAC0` and `func_8010ACE0` (part c).
+    /// `func_8010AAC0` and `func_8010ACE0`: [`wall_sphere_step`].
     WallSphere { walled_only: bool },
     /// `func_8010AD4C` and `func_8010AE30`: [`wall_ray_step`].
     WallRay { walled_only: bool },
@@ -373,16 +402,17 @@ impl MoveStep {
 }
 
 /// What the move steps need of the world (the plan's `StepsEnv`, F,
-/// preferred: one bound for the module; the plan's `ResolveEnv`, `StepCalls`,
-/// `FireCalls` and `RouteCalls` are the stand-ins of the plan's scratch crate
-/// and become the traits the functions call). The framework's state and the
+/// preferred: one bound for the module; the plan's `StepCalls`, `FireCalls`
+/// and `RouteCalls` are the stand-ins of the plan's scratch crate and become
+/// the traits the functions call). The framework's state and the
 /// markers' radius (`ModelWorld`), the frame's time and the random numbers
 /// (`EngineWorld`), the physics state and the turn's and the route's
 /// up-calls (`PhysicsWorld`, `AnimationWorld`), the providers' segment query
 /// (`CollisionWorld`, R-reach), the map's queries, the cubes and the
 /// territory volumes (`SpatialWorld`), the map's floor level (`SceneWorld`),
 /// the step speed's cheat (`CheatWorld`) and the fire that spreads
-/// (`EffectsWorld`). Part c adds the collision mover.
+/// (`EffectsWorld`) and the collision mover of the sphere wall step
+/// (`ResolveEnv`, part c).
 pub trait StepsEnv:
     ActorWorld
     + ModelWorld
@@ -395,6 +425,7 @@ pub trait StepsEnv:
     + SceneWorld
     + CheatWorld
     + EffectsWorld
+    + ResolveEnv
 {
 }
 
@@ -410,6 +441,7 @@ impl<W> StepsEnv for W where
         + SceneWorld
         + CheatWorld
         + EffectsWorld
+        + ResolveEnv
 {
 }
 
@@ -621,6 +653,112 @@ pub fn wall_sweep_step<W: StepsEnv>(
                 .is_some()
         },
     )
+}
+
+/// The factor of the sphere wall step's radius (times the actor's collision
+/// scale) for a move word whose vertical row follows the ground
+/// ([`MoveSteps::follows_ground`]).
+const SPHERE_RADIUS_ON_GROUND: f32 = 0.6;
+/// The same for every other move word.
+const SPHERE_RADIUS_OFF_GROUND: f32 = 0.5;
+/// How much higher than the radius the sphere's lift is at least (times 1.25).
+const SPHERE_LIFT_FACTOR: f32 = 1.25;
+/// A hit whose normal faces the move by less than 20 degrees does not count:
+/// the dot product of the normal and the move's direction must be at most
+/// this (minus the cosine of 20 degrees).
+const SPHERE_FACING_LIMIT: f32 = -0.9396926;
+
+/// The mover state of the sphere wall step: the radius (the marker's radius
+/// times 0.6 or 0.5 times the actor's collision scale, by whether the move
+/// word's vertical row follows the ground), the lift (the larger of 1.25
+/// radius and the marker centre's `y`) and the actor's collision filter as
+/// the surfaces to skip. No tracker and no hooks; everything else is zero (the
+/// contact vertices, which the original leaves unset, are written by the mover
+/// before anything reads them).
+///
+/// # Panics
+///
+/// If the actor has no marker, and as [`radius`].
+fn step_mover<W: StepsEnv>(world: &mut W, actor: ActorIndex, steps: MoveSteps) -> MoverState<W> {
+    let marker = world
+        .actors()
+        .get(actor)
+        .marker
+        .expect("the sphere wall step needs an actor with a marker");
+    let marker_radius = radius(world, marker);
+    let this = world.actors().get(actor);
+    let factor = if steps.follows_ground() {
+        SPHERE_RADIUS_ON_GROUND
+    } else {
+        SPHERE_RADIUS_OFF_GROUND
+    };
+    let radius = marker_radius * (factor * this.collision_scale());
+    let centre_y = f32::from(world.markers().get(marker).centre.y);
+    let raised = radius * SPHERE_LIFT_FACTOR;
+    MoverState {
+        lift: if raised < centre_y { centre_y } else { raised },
+        radius,
+        skip: SurfaceFlags(this.collision_filter),
+        ..MoverState::default()
+    }
+}
+
+/// F5 \[fixed\]. The wall step of the sphere form: the actor is moved from
+/// the run's start position to its position by the collision mover
+/// ([`resolve_move`]) as a sphere (`step_mover`: the radius and lift, the
+/// actor's collision filter), with the solid bit of the actor's own prop
+/// cleared meanwhile and put back as it was. The mover slides the position
+/// along what it hits and pushes `previous` out of the geometry. A hit (the
+/// mover counted a contact) puts the mover's contact normal into
+/// [`LastStep::wall_normal`]; then, unless the mover is stuck, a hit whose
+/// normal faces the move by less than 20 degrees (the dot product of the
+/// normal and the move's direction above minus the cosine of 20 degrees;
+/// equality keeps the hit) is dropped. Answers whether the hit counts. The
+/// answer is not the mover's contact count (a byte that wraps): any
+/// non-zero count is a hit.
+///
+/// `previous` is written (the plan's signature has a shared reference): the
+/// mover pushes the start out of the geometry and starts its passes from the
+/// pushed point, so the runner's copy holds the pushed position afterwards;
+/// nothing reads it after the wall row.
+///
+/// # Panics
+///
+/// If the actor has no marker or the marker no prop (the original reads
+/// through the NULL pointer), and as [`radius`] and [`resolve_move`].
+#[doc(alias = "func_8010AAC0")]
+pub fn wall_sphere_step<W: StepsEnv>(
+    world: &mut W,
+    actor: ActorIndex,
+    previous: &mut Vec3,
+    steps: MoveSteps,
+) -> StepOutcome {
+    with_own_prop_not_solid(world, actor, |world| {
+        let mut state = step_mover(world, actor, steps);
+        let mut position = world.actors().get(actor).position;
+        let mut movement = Vec3::ZERO;
+        subtract(&mut movement, &position, previous);
+        resolve_move(
+            world,
+            MoverAt::Local(&mut state),
+            previous,
+            &mut position,
+            &movement,
+        );
+        world.actors_mut().get_mut(actor).position = position;
+        let mut hit = state.contact_count != 0;
+        if hit {
+            world.physics_mut().last_step.wall_normal = state.contact_normal;
+            if state.stuck == 0 {
+                let mut direction = Vec3::ZERO;
+                normalize_into(&mut direction, &movement);
+                if dot(&state.contact_normal, &direction) > SPHERE_FACING_LIMIT {
+                    hit = false;
+                }
+            }
+        }
+        StepOutcome::of_hit(hit)
+    })
 }
 
 /// F14 \[fixed\]. Caps `y` at the limit 130 under the height
@@ -1033,22 +1171,21 @@ pub fn add_velocity_step<W: StepsEnv>(
 
 /// F33 \[preferred\]. One step of the table: `previous` is the run's start
 /// position (the wall tests raise and lower it, the route steps put the actor
-/// back to it), `steps` the move word (the sphere wall step of part c reads
-/// its vertical row, [`MoveSteps::follows_ground`]) and `results` what the
+/// back to it), `steps` the move word (the sphere wall step reads its
+/// vertical row, [`MoveSteps::follows_ground`]) and `results` what the
 /// earlier rows answered (the sliding route step takes the actor's bump from
 /// it).
 ///
 /// # Panics
 ///
-/// For the sphere wall step (`func_8010AAC0`, `func_8010ACE0`), which the
-/// plan's part c ports; and as the step.
+/// As the step.
 fn run_step<W: StepsEnv>(
     world: &mut W,
     actor: ActorIndex,
     motion: &mut Motion,
     step: MoveStep,
     previous: &mut Vec3,
-    _steps: MoveSteps,
+    steps: MoveSteps,
     results: MoveResult,
 ) -> StepOutcome {
     match step {
@@ -1072,8 +1209,11 @@ fn run_step<W: StepsEnv>(
         MoveStep::CapBelowGround => cap_below_ground_step(world, actor),
         MoveStep::VerticalVelocity => vertical_velocity_step(world, actor, motion),
         MoveStep::WallSegment => wall_segment_step(world, actor, previous),
-        MoveStep::WallSphere { .. } => {
-            panic!("physics: the sphere wall step is ported by the part rest_physics_steps_c")
+        MoveStep::WallSphere { walled_only } => {
+            if walled_only && !in_walled_volume(world, actor) {
+                return StepOutcome::Nothing;
+            }
+            wall_sphere_step(world, actor, previous, steps)
         }
         MoveStep::WallRay { walled_only } => {
             if walled_only && !in_walled_volume(world, actor) {
@@ -1099,8 +1239,8 @@ fn run_step<W: StepsEnv>(
 ///
 /// # Panics
 ///
-/// For a selector that names no step (G8; see [`MoveStep::decode`]), for the
-/// sphere wall step (part c), and as the steps.
+/// For a selector that names no step (G8; see [`MoveStep::decode`]), and as
+/// the steps.
 #[doc(alias = "func_8010B990")]
 pub fn move_actor<W: StepsEnv>(
     world: &mut W,
@@ -1358,6 +1498,12 @@ mod tests {
         // Another row's selector is not the vertical row's.
         assert!(!MoveSteps(0x1).follows_ground());
         assert!(!MoveSteps(0x10_0000).follows_ground());
+    }
+
+    #[test]
+    fn the_sphere_facing_limit_is_minus_the_cosine_of_20_degrees() {
+        let cosine = 20.0f32.to_radians().cos();
+        assert!((SPHERE_FACING_LIMIT + cosine).abs() < 1.0e-6);
     }
 
     #[test]

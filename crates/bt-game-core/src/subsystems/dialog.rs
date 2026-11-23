@@ -952,8 +952,13 @@ pub trait MarkerPlayer {
 /// When the dialog has no owner: the original reads the halfword at address
 /// 0x1A (glitch candidate; the hook is installed together with the player's
 /// own marker as the owner, which a player without a marker lacks).
+///
+/// The three hooks are never inlined: a dialog stores them as function
+/// pointers, and a tiny generic function inlined into a codegen unit may
+/// exist in several copies whose addresses differ.
 #[doc(alias = "_badialog_entrypoint_0")]
 #[doc(alias = "badialog_entrypoint_0")]
+#[inline(never)]
 pub fn player_dialog_closed<W: PlayerWorld + MarkerPlayer>(
     world: &mut W,
     owner: Option<MarkerId>,
@@ -974,11 +979,13 @@ pub fn player_dialog_closed<W: PlayerWorld + MarkerPlayer>(
 /// F110 \[fixed\]. `badialog_entrypoint_1`: the page hook; it does nothing.
 #[doc(alias = "_badialog_entrypoint_1")]
 #[doc(alias = "badialog_entrypoint_1")]
+#[inline(never)]
 pub fn player_dialog_page<W>(_world: &mut W, _owner: Option<MarkerId>, _first: i32, _second: i32) {}
 
 /// F110 \[fixed\]. `badialog_entrypoint_2`: the choice hook; it answers 0.
 #[doc(alias = "_badialog_entrypoint_2")]
 #[doc(alias = "badialog_entrypoint_2")]
+#[inline(never)]
 pub fn player_dialog_choice<W>(
     _world: &mut W,
     _owner: Option<MarkerId>,

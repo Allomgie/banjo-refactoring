@@ -1031,3 +1031,175 @@ inputs = [
 ]
 allow = ["func_800EFB24", "func_800F1EA4", "func_800F1DF4", "func_800F1DCC", "func_800EE7F8", "func_800EF1B8", "func_800EEF94", "func_800138BC", "sqrtf", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_80013B70", "func_80013ABC", "func_800136D0", "func_80013728", "func_800F20BC", "func_800F2094", "func_800F1FF0", "mlAbsF"]
 notes = "A point that moved into a circle is placed beside it and slides along it; no horizontal move: back to the start."
+
+# ---- layouts and state of part rest_physics_steps_c ----
+
+# A triangle a provider's test hands out (the pointer is the result): the vertex
+# indices, the halfword at +6 and the flags (the port's hit carries all of them).
+[[layout]]
+name = "Triangle"
+size = 12
+fields = [
+  { offset = 0x0, type = "u16[3]", name = "vertex", range = "any" },
+  { offset = 0x6, type = "i16", name = "unknown_06", range = "any" },
+  { offset = 0x8, type = "u32", name = "flags", range = "any", special = [0, 0x10000, 0x20000, 0x1F00, 0x20020, 0x11F00] },
+]
+
+# A model a provider's owner getter hands out.
+[[layout]]
+name = "Owner"
+size = 4
+fields = [
+  { offset = 0x0, type = "u32", name = "id", range = "any" },
+]
+
+# D_8012AA40 and D_8012AAC4: the registry of providers and the last hit's owner,
+# as in collision_resolve_mover.toml: one state block of 0x88 bytes, eight entries
+# of four function words (the segment test, the sweep test, the sphere test and the
+# owner getter), the end pointer (+0x80) and the last hit's owner (+0x84). The test
+# writes whole entries (the map's four words or the cube props' three and a 0) and
+# the end pointer. Only the entries that run the mover read it.
+[[layout]]
+name = "Providers"
+size = 0x88
+fields = [
+  { offset = 0x0, type = "fn", name = "entry0_line_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x4, type = "fn", name = "entry0_sweep_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x8, type = "fn", name = "entry0_vertical_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0xc, type = "fn", name = "entry0_get_owner", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x10, type = "fn", name = "entry1_line_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x14, type = "fn", name = "entry1_sweep_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x18, type = "fn", name = "entry1_vertical_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x1c, type = "fn", name = "entry1_get_owner", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x20, type = "fn", name = "entry2_line_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x24, type = "fn", name = "entry2_sweep_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x28, type = "fn", name = "entry2_vertical_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x2c, type = "fn", name = "entry2_get_owner", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x30, type = "fn", name = "entry3_line_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x34, type = "fn", name = "entry3_sweep_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x38, type = "fn", name = "entry3_vertical_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x3c, type = "fn", name = "entry3_get_owner", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x40, type = "fn", name = "entry4_line_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x44, type = "fn", name = "entry4_sweep_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x48, type = "fn", name = "entry4_vertical_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x4c, type = "fn", name = "entry4_get_owner", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x50, type = "fn", name = "entry5_line_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x54, type = "fn", name = "entry5_sweep_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x58, type = "fn", name = "entry5_vertical_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x5c, type = "fn", name = "entry5_get_owner", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x60, type = "fn", name = "entry6_line_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x64, type = "fn", name = "entry6_sweep_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x68, type = "fn", name = "entry6_vertical_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x6c, type = "fn", name = "entry6_get_owner", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x70, type = "fn", name = "entry7_line_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x74, type = "fn", name = "entry7_sweep_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x78, type = "fn", name = "entry7_vertical_test", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x7c, type = "fn", name = "entry7_get_owner", one_of = ["func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BEB4C", "func_800CD23C", "func_800CD3A8", "func_800CD544"] },
+  { offset = 0x80, type = "ptr", name = "end" },
+  { offset = 0x84, type = "ptr", name = "hit_owner", points_to = "Owner", nullable = true },
+]
+
+[[state]]
+name = "providers"
+global = "D_8012AA40"
+layout = "Providers"
+
+# ---- functions of part rest_physics_steps_c ----
+
+# F5. The sphere wall step: the marker's radius times 0.6 or 0.5 (by the move
+# word's vertical row) times the collision scale, the lift (the larger of 1.25
+# radius and the marker centre's y), the actor's filter; the collision mover
+# func_800D4584 runs for real over the registry of providers (its map and cube
+# prop tests are stubs); the contact normal into D_80136F30, then the 20 degree
+# facing test unless the mover is stuck. The mover pushes the start position out
+# in place, so `previous` is written back.
+[[function]]
+original = "func_8010AAC0"
+rust = "wall_sphere_step"
+b10 = "The collision mover func_800D4584 (the same code as in collision_resolve_mover.toml, with the same reason): a sum, difference or product of operands just above the smallest normal float is subnormal; the console flushes it to zero, the host keeps it (B-10, docs/DEVIATIONS.md section 5). The position sums, the slope correction and the wall slide of the mover are subnormal for a coordinate just above the smallest normal float. Unreachable through the callers: positions of actors and of the map's triangles are whole or fractional units, never that small."
+returns = "i32"
+inputs = [
+  { name = "actor", type = "ptr" },
+  { name = "previous", type = "Vec3*" },
+  { name = "move_word", type = "u32", range = "any" },
+  { name = "result_mask", type = "u32", range = "any" },
+]
+allow = ["func_8010A698", "func_8010A624", "func_8010A654", "func_800EC708", "func_800EC5C0", "func_80106790", "vector_at", "func_8010A40C", "func_800EE7F8", "func_800C6A7C", "func_800C6B78", "func_800C6C94", "func_800FAE44", "func_800FABF4", "func_800FAB50", "func_800FACA0", "func_800FAF78", "func_800FB434", "func_800D4400", "func_800D4534", "func_800D4564", "func_800D4D5C", "func_800EA600", "func_800EA614", "func_800F03AC", "func_800F0274", "func_800F0524", "func_800F0410", "func_800F0CB4", "func_800EF174", "func_800EE97C", "func_800EEFD4", "func_800EEF94", "func_800EFB24", "func_800EF368", "func_800EF04C", "func_800EF3DC", "func_800EFA4C", "func_800EE780", "func_800EF934", "func_800EF410", "func_800EEAA4", "func_800EEB40", "func_800EF2A0", "func_800EFA20", "func_800EEF24", "func_800EF334", "sqrtf", "mlAbsF", "func_800D4584"]
+stubs = [
+  { callee = "func_800BEF00", args = ["f32[3]", { inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800CD23C", args = ["f32[3]", { inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800BF0E0", args = ["f32[3]", { inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, "f32", { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "i32", "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800CD3A8", args = ["f32[3]", { inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, "f32", { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "i32", "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800BF228", args = [{ inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, "f32", { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800CD544", args = [{ inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, "f32", { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800BEB4C", returns = "ptr", object = { type = "Owner*", nullable = true } },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = 0 },
+  { callee = "func_800AAD28", args = [{ out = "f32[9]", range = [-40000.0, 40000.0], special = [0.0, 0.9, 32768.0] }] },
+  { callee = "func_800CC6CC", args = ["i32", "i32"], returns = "i32", value = "random_bool" },
+]
+
+# F6 and F5. The guard of the territory volume (the stub func_800CC6CC, in the
+# port `in_walled_volume`), then func_8010AAC0.
+[[function]]
+original = "func_8010ACE0"
+rust = "wall_sphere_walled"
+b10 = "The collision mover func_800D4584 (the same code as in collision_resolve_mover.toml, with the same reason): a sum, difference or product of operands just above the smallest normal float is subnormal; the console flushes it to zero, the host keeps it (B-10, docs/DEVIATIONS.md section 5). The position sums, the slope correction and the wall slide of the mover are subnormal for a coordinate just above the smallest normal float. Unreachable through the callers: positions of actors and of the map's triangles are whole or fractional units, never that small."
+returns = "i32"
+inputs = [
+  { name = "actor", type = "ptr" },
+  { name = "previous", type = "Vec3*" },
+  { name = "move_word", type = "u32", range = "any" },
+  { name = "result_mask", type = "u32", range = "any" },
+]
+allow = ["func_8010AAC0", "func_8010A698", "func_8010A624", "func_8010A654", "func_800EC708", "func_800EC5C0", "func_80106790", "vector_at", "func_8010A40C", "func_800EE7F8", "func_800C6A7C", "func_800C6B78", "func_800C6C94", "func_800FAE44", "func_800FABF4", "func_800FAB50", "func_800FACA0", "func_800FAF78", "func_800FB434", "func_800D4400", "func_800D4534", "func_800D4564", "func_800D4D5C", "func_800EA600", "func_800EA614", "func_800F03AC", "func_800F0274", "func_800F0524", "func_800F0410", "func_800F0CB4", "func_800EF174", "func_800EE97C", "func_800EEFD4", "func_800EEF94", "func_800EFB24", "func_800EF368", "func_800EF04C", "func_800EF3DC", "func_800EFA4C", "func_800EE780", "func_800EF934", "func_800EF410", "func_800EEAA4", "func_800EEB40", "func_800EF2A0", "func_800EFA20", "func_800EEF24", "func_800EF334", "sqrtf", "mlAbsF", "func_800D4584"]
+stubs = [
+  { callee = "func_800BEF00", args = ["f32[3]", { inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800CD23C", args = ["f32[3]", { inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800BF0E0", args = ["f32[3]", { inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, "f32", { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "i32", "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800CD3A8", args = ["f32[3]", { inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, "f32", { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "i32", "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800BF228", args = [{ inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, "f32", { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800CD544", args = [{ inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, "f32", { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800BEB4C", returns = "ptr", object = { type = "Owner*", nullable = true } },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = 0 },
+  { callee = "func_800AAD28", args = [{ out = "f32[9]", range = [-40000.0, 40000.0], special = [0.0, 0.9, 32768.0] }] },
+  { callee = "func_800CC6CC", args = ["i32", "i32"], returns = "i32", value = "random_bool" },
+]
+
+# F19 and F5. The move whose wall row (selector 2 or 3) is the sphere step: the
+# other rows as in `move_actor` (the vertical row without the floor snap, whose
+# stub func_800C6A7C is the providers' segment test that the mover runs for real).
+[[function]]
+original = "func_8010B990"
+rust = "move_actor_sphere"
+b10 = "The collision mover func_800D4584 (the same code as in collision_resolve_mover.toml, with the same reason): a sum, difference or product of operands just above the smallest normal float is subnormal; the console flushes it to zero, the host keeps it (B-10, docs/DEVIATIONS.md section 5). The position sums, the slope correction and the wall slide of the mover are subnormal for a coordinate just above the smallest normal float. Unreachable through the callers: positions of actors and of the map's triangles are whole or fractional units, never that small."
+returns = "i32"
+traps = "float_to_int"
+inputs = [
+  { name = "actor", type = "ptr" },
+  { name = "move_word", type = "u32", range = "any" },
+]
+allow = ["func_8010BCC8", "func_8010C2D8", "func_801043D8", "func_800B42A0", "func_800B39D0", "func_8010B040", "func_8010AFF8", "func_8010B088", "func_8010B0E0", "func_8010B13C", "func_8010B190", "func_8010B910", "func_8010B8A4", "func_8010B94C", "func_8010BDB0", "func_8010C100", "func_8010B800", "func_8010B1F4", "func_8010B69C", "func_8010B71C", "func_8010B410", "func_8010B514", "func_8010B330", "func_8010A980", "func_8010AD4C", "func_8010AE30", "func_8010AE9C", "func_8010AF8C", "func_80104580", "func_8010C4AC", "func_8010C460", "func_80103F38", "func_80103328", "func_80103964", "func_800D8FF8", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800EF214", "func_800EF1B8", "func_800EFA20", "func_800EF04C", "func_800EF174", "func_800EE7F8", "func_800F13F0", "func_801045AC", "func_800EE830", "func_800EE88C", "func_800EE940", "func_800EE97C", "func_800EEAA4", "func_800EEF94", "func_800EFA4C", "func_800EFA88", "func_800EFB24", "func_800F0E00", "func_800F36D4", "func_800F1B78", "func_800F1988", "freelist_at", "sqrtf", "func_800F2F20", "func_80013AAC", "func_80013ABC", "func_80013B70", "func_800136D0", "func_80013728", "func_800EFD24", "mlAbsF", "func_800F1DF4", "func_800F10B4", "func_800F1DCC", "func_800F1800", "func_80104410", "func_80104958", "func_8010486C", "func_801049B4", "func_80104D80", "func_80104E24", "func_80105390", "func_8010C3E8", "func_8010108C", "func_80081D34", "func_80100368", "func_800FFAB0", "func_80106790", "vector_at", "func_800E9E88", "func_800E9EB4", "func_80102F74", "func_80102FA0", "func_8010A698", "func_8010A624", "func_8010A654", "func_800EC708", "func_800EC5C0", "func_8010A40C", "func_800EF334", "func_8010BB5C", "func_800DC0C0", "func_800EF368", "func_800EEFD4", "func_8010AAC0", "func_8010ACE0", "func_800C6A7C", "func_800C6B78", "func_800C6C94", "func_800FAE44", "func_800FABF4", "func_800FAB50", "func_800FACA0", "func_800FAF78", "func_800FB434", "func_800D4400", "func_800D4534", "func_800D4564", "func_800D4D5C", "func_800EA600", "func_800EA614", "func_800F03AC", "func_800F0274", "func_800F0524", "func_800F0410", "func_800F0CB4", "func_800EF3DC", "func_800EE780", "func_800EF934", "func_800EF410", "func_800EEB40", "func_800EF2A0", "func_800EEF24", "func_800D4584"]
+stubs = [
+  { callee = "func_800D3E40", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800BECCC", returns = "f32", value = 0.0 },
+  { callee = "kind_a.info", callback = true, returns = "ptr", object = { type = "ActorInfoA*", name = "info_a" } },
+  { callee = "kind_b.info", callback = true, returns = "ptr", object = { type = "ActorInfoB*", name = "info_b" } },
+  { callee = "a.on_message", callback = true, args = ["ptr", "i32", "i32"], returns = "i32", value = "random" },
+  { callee = "b.on_message", callback = true, args = ["ptr", "i32", "i32"], returns = "i32", value = "random" },
+  { callee = "func_800AAAE0", args = [{ out = "u8[12]", special = [0, 255] }] },
+  { callee = "func_800BE3F8", args = ["f32[3]"], returns = "ptr" },
+  { callee = "_chflamer_entrypoint_1", args = ["ptr", "ptr"] },
+  { callee = "func_800CC338", args = ["f32[3]", "i32", "i32"], returns = "i32", value = "random" },
+  { callee = "func_800BED50", args = ["f32[3]"], returns = "f32", value = 0.0 },
+  { callee = "func_800BEF00", args = ["f32[3]", { inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800CD23C", args = ["f32[3]", { inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800BF0E0", args = ["f32[3]", { inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, "f32", { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "i32", "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800CD3A8", args = ["f32[3]", { inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, "f32", { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "i32", "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800BF228", args = [{ inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, "f32", { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800CD544", args = [{ inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, "f32", { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+  { callee = "func_800BEB4C", returns = "ptr", object = { type = "Owner*", nullable = true } },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = 0 },
+  { callee = "func_800AAD28", args = [{ out = "f32[9]", range = [-40000.0, 40000.0], special = [0.0, 0.9, 32768.0] }] },
+  { callee = "func_800CC6CC", args = ["i32", "i32"], returns = "i32", value = "random_bool" },
+]
+notes = "The move with the sphere wall step in the wall row (the run_step arm and the move word's pass-through)."

@@ -310,3 +310,100 @@ None.
 
 Oracle runs until green: about 14 (all faults of the adapter, the spec or the scene except the `add_assign_direction` order and the move of
 `y` in `vertical_velocity_step`).
+
+---
+
+## Findings: bt_game_core::subsystems::physics::steps (part `rest_physics_steps_c`, wave 4b; from core2/1EE4270.c)
+
+The last part of the rest of `g2/physics_steps.md`: 2 functions, the sphere wall step and its guarded form. With it all 40 functions of
+the plan are on main. `run_step` no longer panics: the `MoveStep::WallSphere` arm calls the step (guarded by `in_walled_volume` for
+selector 3) and uses its `steps` parameter (the move word), which part b kept as `_steps`.
+
+### Ported
+
+| Original | Rust | Plan |
+|---|---|---|
+| `func_8010AAC0` | `wall_sphere_step` (+ the private helper `step_mover`, the plan's F5 state) | F5 |
+| `func_8010ACE0` | `in_walled_volume` (part a) followed by `wall_sphere_step`: the `walled_only: true` arm of `MoveStep::WallSphere` in `run_step` | F6 + F5 |
+
+Changes to code of earlier parts (all in `steps.rs`): `StepsEnv` gains the supertrait `ResolveEnv` (the collision mover's bound, `ResolveEnv`
+of `subsystems::collision::mover`, a blanket trait over `CollisionEnv + MovementWorld + ProgressWorld`); `run_step`'s arm and its `steps`
+parameter (above); the module's and `run_step`'s docs. No shared file, no service trait and no stub macro touched; **no service method
+added (D-4b-5: none)** and none declared twice. No new `pub mod` line: the adapter and the helper module exist (`subsystems_physics_steps`,
+`subsystems_physics_steps_world`, both in `lib.rs` on main), so there is no `lib_rs.txt` fragment.
+
+What the step does (from the plan's C3 and the assembly of `func_8010AAC0`, see "C lookups"): the mover state is built from the marker's
+radius (`func_800EC708`) times (0.6 or 0.5, by the move word's vertical row) times the collision scale, the lift is the larger of 1.25 times
+that radius and the marker centre's `y` (a halfword, converted to float), the skipped surfaces are the actor's collision filter, no tracker, no
+hooks; the mover (`resolve_move` with `MoverAt::Local`) runs from the start position to the actor's position with the move
+(`position - previous`) taken before it; a non-zero contact count is a hit and its contact normal goes into `last_step.wall_normal`; unless the
+mover is stuck, a hit whose normal has a dot product with the move's direction above -cos 20 degrees (-0.9396926; equality keeps the hit) is dropped.
+
+### Per function
+
+| Function | Cases | Traps | Mismatches found |
+|---|---|---|---|
+| `func_8010AAC0` | 600; registry of 0 to 3 providers (map or cube props; 8 in an eighth); marker centre 3 small whole numbers; the move short, axis-aligned (with the sweep stubs' normal at -cos 20 degrees exactly, one ulp each way, in half of those) or as drawn; the move word random (every vertical selector) | – | one: the B-10 value (a position of 1.4694e-38), see Findings |
+| `func_8010ACE0` | as above, with the territory volume's wall test (`func_800CC6CC`) drawn | – | none |
+| `func_8010B990` as `move_actor_sphere` | 600; as `move_actor` with the wall row 2 or 3 and the vertical row without the floor snap; the registry as above | 75 | none |
+
+The oracle runs the collision mover `func_800D4584` for real on both sides (the plan calls it directly, R-reach through `ResolveEnv`; a free
+function of another module cannot be a stub of the port), over the registry of providers `D_8012AA40`; the map's and the cube props' tests
+(`func_800BEF00`, `func_800BF0E0`, `func_800BF228`, `func_800BEB4C`, `func_800CD23C`, `func_800CD3A8`, `func_800CD544`), the progress flag
+`func_800DA298` (always 0) and the vertices of the last hit `func_800AAD28` are stubs, as in `collision_resolve_mover.toml`. The adapter's
+world (`StepsWorld`) implements `CollisionState`, `CubePropsQueries`, `ProgressWorld` and `MovementWorld` (the last two unreached except the flag)
+and, as the mover's queries share the world with the steps' own, switches on `in_mover` (set by the mover's first up-call, the progress flag) between
+the steps' logging of a query and the mover's (the locals' tokens; the caller's `previous` by address). The entries that run the mover declare the floor
+probe's normal (`func_800BEF00`) as an out-parameter (the mover's passes leave their normals unset before the stub writes them, so the original's
+`inout` log would show stack garbage); the existing entries keep their `inout`. The state word `providers` (D_8012AA40) is declared for the whole file;
+only the three new entries read it (the others never touch it).
+
+First run of the oracle: green but for the one B-10 case. No other run needed: **2 oracle runs** until green (the first and the one with `b10`).
+
+### Deviations from the plan
+
+- **F5 `wall_sphere_step`: `previous: &mut Vec3`** (the plan has `&Vec3`), evidence: the compiler (`resolve_move` takes `previous: &mut Vec3`; part `rest_collision_resolve` records
+  the same deviation) and the oracle (the original's mover pushes the start position out in place: the entry's `previous` input differs after the call).
+  The runner's copy is read by nothing after the wall row (the last row).
+- **`StepsEnv` carries `ResolveEnv`** (part a/b's deviation about the plan's stand-in bounds continues): the plan lists `ResolveEnv` too. Evidence: compiles.
+- **F5's `step_mover`** returns the `MoverState` by value, as the plan; the private helper is `fn step_mover<W: StepsEnv>(world, actor, steps)`.
+
+### Glitch candidates and narrowed domains
+
+None added. The G8 panic of `MoveStep::decode` is unchanged: the selectors 2 and 3 of row 5, which part b mapped to `WallSphere` but could not run, now run.
+Narrowed (oracle only): the progress flag `0x664` (the mover off) is always 0 in the entries (the mover's own specification covers the flag); a stub hands out the same triangle in every call of a case, so the
+mover's contact count in the oracle is 0 or 5 (see the mutation notes).
+
+### C lookups
+
+`func_8010AAC0` (kind "unverifiable partly": the radius, lift and filter derivation and the facing test, which the plan C3 gives only by its callees): the C and the assembly
+(`B/oracle_build/us`, `objdump`) showed that the radius is `marker_radius * (factor * collision_scale)` with the constant first (`0.6`/`0.5` times the scale, then the product with the
+radius: the grouping the port copies), that the lift is compared against the marker's `+0x20` read as a signed halfword converted to float (the plan says "the marker centre's `y`"), that the
+state's fields +0x00, +0x0C, +0x10, +0x18, +0x1C, +0x50, +0x54, +0x55, +0x56 are zeroed and the others left unset, that the move is `position - previous` taken before the mover runs, that the
+wall normal is copied only on a hit, and that the facing test runs only if `stuck` (+0x54) is 0. `func_8010ACE0`: the guard is the same code as `func_8010AE30`/`func_8010AF8C` (part a).
+No other lookup.
+
+### Findings
+
+- **[B-10]** The mover (`func_800D4584`) flushes subnormal sums as the console does and the port does not: one of 600 cases of `func_8010AAC0` with the specials on (a query position of
+  1.4694e-38 against 1.4667e-38). The three entries carry `b10 = "..."` (the reason of `collision_resolve_mover.toml`, whose row stands for the same code) and a row in `deviations_sec5.md` (unreachable).
+- **[A]** The adapter's `in_mover` switch: a mover query is told from a step's by the progress flag call that opens every mover run; the original has no such state (it is the adapter's logging only).
+- **[A]** The mover's contact normal is the stub's normal unchanged for the sweeps the oracle draws; the facing boundary is therefore reachable (-cos 20 degrees exactly: `normal = (-0.9396926, 0, 0)` for a move along +x).
+- **[Q]** `func_8010AAC0` calls `func_8010A698` and `func_8010A654` (the own-prop flag helper) and `func_8010A40C` without the actor argument in the C; the register still holds it ([D], as the plan's [D] forms): the port passes the actor (the helper `with_own_prop_not_solid` of part a).
+- **[A]** The solid bit of the actor's own prop is cleared and restored around the step as in `wall_segment_step`; the stubs do not read it, so the oracle does not see a step that leaves it alone (the helper has its unit tests, part a).
+
+### Mutation check notes (part c)
+
+First job (ticket w7-0001, 61 mutants: the radius and lift constants and choices, the filter, `follows_ground` (each selector, the row), the move's direction and the mover's arguments, the
+hit test, the normal's store (its field, its condition), the `stuck` test, the normalisation, the facing test (comparison, operands, sign, the constant and its neighbours), the answer, the
+guard of selector 3, the move word's pass-through and the table's two selectors): 58 caught, 1 expected-equivalent, 2 survived, no build error, none not applied. Result:
+`/home/lukas/banjo-tooie_refactoring/workers/w7/mut/w7-0001/result.md`.
+
+- **c15 `raised < centre_y` as `<=`: equivalent** (both branches give the same value at equality; `expect = "equivalent"`).
+- **c33 `contact_count != 0` as `> 1` and c34 as `& 1 != 0`: survived, unreachable by the oracle (not a gap the spec can close).** The stubs hand out one triangle (or none) per case
+  (I17: an object stub's answer is the same in every call), so every pass of the mover hits or none does: the contact count is 0 or 5 in all 600 cases (measured with a temporary counter,
+  removed). Counts 1 to 4 need two different answers in one case. The original's test is `if (hit)` on the byte, which the port copies as `!= 0`.
+- No spec change followed the first job. The second job (the final result) re-runs c15, c33 and c34 on the final tree.
+
+The wrapper `with_own_prop_not_solid` around the step is not mutated (as for `wall_segment_step` in part a: the stubs do not read the bit; the helper's unit tests see it).
+Runs: oracle until green 2; gate runs: see the final answer.
