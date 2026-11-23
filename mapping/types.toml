@@ -24788,3 +24788,25 @@ origin = []
 source = "decomp"
 confidence = "medium"
 summary = "The handle of a player's ground tracker (the block the mover state's first word points to): the owning player's slot. 4c's (movement_ground.md T1); declared by collision_resolve (D-4b-5) for MoverState::ground_tracker."
+
+# Types of wave 4b, part rest_physics_steps_b (bt_game::subsystems::physics::steps).
+
+[[type]]
+name = "Heading"
+module = "bt_game::subsystems::physics::steps"
+kind = "enum"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T7 [preferred]. The heading of the forward steps: the yaw alone (in the XZ plane), the pitch and the yaw, or the negated pitch and the yaw. The six originals func_8010B040, func_8010AFF8, func_8010B088, func_8010B0E0, func_8010B13C and func_8010B190 are the three headings, each untimed or timed."
+
+[[type]]
+name = "MoveStep"
+module = "bt_game::subsystems::physics::steps"
+kind = "enum"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T8 [fixed, R-4]. The steps of the table D_80124714 and its five rows (D_80124690, D_801246CC, D_801246B8, D_801246D8, D_801246F4), by row: the motion row's forward, velocity and integrating steps, the separation steps, the route steps, the vertical steps and the wall steps. `MoveStep::decode` is the one place that knows the selectors; a selector that names no step panics (G8)."

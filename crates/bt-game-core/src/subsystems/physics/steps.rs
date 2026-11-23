@@ -6,7 +6,7 @@
 //! [`LastStep`] is the state of the last wall and floor tests
 //! ([`Physics::last_step`](super::Physics::last_step)); [`Motion`], [`MoveSteps`]
 //! and [`MoveResult`] are the arguments and the result of the move methods of
-//! [`PhysicsWorld`](super::PhysicsWorld).
+//! [`PhysicsWorld`].
 //!
 //! # Part `rest_physics_steps_a`
 //!
@@ -24,12 +24,45 @@
 //! | `func_8010AE9C` | [`wall_sweep_step`] (F8) |
 //! | `func_8010B69C` | [`cap_below_ground_step`] (F14) |
 //!
-//! **Not ported by this part (blocked, see the report):** `func_8010AAC0`
-//! (F5) needs the collision mover's `MoverState`, `MoverAt` and `resolve_move`
-//! (`g2/collision_resolve.md`, a later layer); `func_8010AFF8` to
-//! `func_8010B190` (F9), `func_8010B1F4` (F10), `func_8010B330` (F11) and
-//! `func_8010B410` (F12) call `func_8010C4AC`, `func_8010C460` and
-//! `func_8010C3E8` (F32, F31, F30), which the plan's later part ports.
+//! # Part `rest_physics_steps_b`
+//!
+//! The second part ports the steps of the motion, separation, route and
+//! vertical rows, the runner and the helpers they share (the separation
+//! functions of the plan's F22 to F28 are in [`separation`](super::separation)):
+//!
+//! | Original | Rust |
+//! |---|---|
+//! | `func_8010AFF8`, `func_8010B040`, `func_8010B088`, `func_8010B0E0`, `func_8010B13C`, `func_8010B190` | [`forward_step`] (F9; one body for the six forms: [`Heading`] and `timed`) |
+//! | `func_8010B1F4` | [`fall_step`] (F10) |
+//! | `func_8010B330` | [`snap_to_floor_step`] (F11) |
+//! | `func_8010B410` | [`lift_onto_floor_step`] (F12) |
+//! | `func_8010B514` | [`slow_fall_step`] (F13) |
+//! | `func_8010B71C` | [`vertical_velocity_step`] (F15) |
+//! | `func_8010B800` | [`follow_volumes_step`] (F16) |
+//! | `func_8010B8A4` | [`integrate_velocity_step`] (F17) |
+//! | `func_8010B910`, `func_8010B94C` | [`add_velocity_step`] (F18; `timed`) |
+//! | `func_8010B990` | [`move_actor`] (F19) with its table [`MoveStep::decode`] and the runner's step `run_step` (F33) |
+//! | `func_8010BA80`, `func_8010BAEC` | [`move_actor_or_stay`], [`move_actor_keep_if_all`] (F20, F21) |
+//! | `func_8010C3A8` | [`move_actor_scaled`] (F29) |
+//! | `func_8010C3E8` | [`delete_if_fallen`] (F30) |
+//! | `func_8010C460` | [`probe_height`] (F31) |
+//! | `func_8010C4AC` | [`step_speed`] (F32) |
+//!
+//! The helpers of the separation steps (`first_pushing_actor`, F34, and
+//! `spread_fire`, F35) are here too: both the cylinder and the sphere form
+//! use them.
+//!
+//! **Not ported (the plan's part c, `func_8010AAC0` and `func_8010ACE0`):** the
+//! sphere wall step needs the collision mover (`g2/collision_resolve.md`).
+//! [`MoveStep::decode`] names it ([`MoveStep::WallSphere`]); `run_step`
+//! panics for it with a message that says so, and part c replaces that arm.
+//! A move word that selects it (the wall row's selectors 2 and 3) cannot be
+//! run until then.
+//!
+//! The table `D_80124714` and its five rows are [`MoveStep::decode`]: a
+//! `match` of the row and the selector, the one place that knows the
+//! selectors (R-4). A selector that names no step panics (G8: the console
+//! calls address 0 or reads the next row's words).
 //!
 //! Original globals: `D_80136F20`, `D_80136F30` and `D_80136F40` are
 //! [`Physics::last_step`](super::Physics::last_step).
@@ -40,7 +73,7 @@
 //!   `func_8010AF8C` run a wall test only for an actor without a territory or
 //!   in a territory volume that asks for it; the guard is the one function
 //!   [`in_walled_volume`], and the table's walled arms call it before the
-//!   test (the plan's F33, a later part). The guards of the three originals
+//!   test (`run_step`, the plan's F33). The guards of the three originals
 //!   are the same code, so one body stands for all.
 //! * A step that writes the actor's position (`func_8010AD4C`,
 //!   `func_8010AE9C`) hands the position to the query as a copy and stores
@@ -57,14 +90,45 @@
 //!   and the actor (\[D\]: the callee takes the position alone, the second
 //!   word is left over in the argument register); the port passes the
 //!   position.
+//! * The local block (+0x18 to +0x37) of the actor is [`Motion`], which the
+//!   caller copies out of the kind's state and back (Q-5b1-2): the steps take
+//!   it as an argument. The original's hook for message 0x4D (the fallen test)
+//!   sees the block as it was before the move (Q-4b2-19).
+//! * The floor steps pass the last floor normal (`D_80136F40`) to the query as
+//!   a copy and store back what the query left, hit or not, as the wall steps
+//!   do with the wall normal. The vertical velocity step moves the actor's `y`
+//!   first and casts to the actor's own position, which the query may move to
+//!   the hit point (the port copies it out and in).
+//! * The original calls `func_8010C4AC` and `func_8010C460` without an
+//!   argument (\[D\]): the actor is still in the argument register, so the
+//!   port passes it ([`step_speed`] the local block).
+//! * The step table is initialised data in the build (function pointers);
+//!   [`MoveStep::decode`] names the steps by their selectors, a table of
+//!   functions of this module and of 4a's route.
 
 use super::PhysicsState;
-use crate::actors::framework::array::ActorIndex;
-use crate::actors::framework::markers::{clear_prop_flag, prop_flag, radius, replace_prop_flag};
-use crate::actors::framework::world::{ActorWorld, GeometryWorld, ModelWorld, ZoneWorld};
+use super::separation::{separate_cylinder_step, separate_sphere_step};
+use crate::actors::framework::array::{Actor, ActorIndex};
+use crate::actors::framework::floor::{invalidate_floor, store_floor_hit};
+use crate::actors::framework::kind::{KindFlag, kind_has};
+use crate::actors::framework::kit::find::markers_in_cube;
+use crate::actors::framework::kit::route::{follow_territory, follow_territory_sliding};
+use crate::actors::framework::markers::{
+    MarkerId, clear_prop_flag, prop_flag, radius, replace_prop_flag,
+};
+use crate::actors::framework::messages::{Message, send_message};
+use crate::actors::framework::metrics::sphere_centre;
+use crate::actors::framework::world::{
+    ActorWorld, AnimationWorld, EngineWorld, ModelWorld, PhysicsWorld, SceneWorld, SpatialWorld,
+};
+use crate::subsystems::cheats::{Cheat, CheatWorld};
 use crate::subsystems::collision::CollisionWorld;
+use crate::subsystems::effects::EffectsWorld;
 use crate::world::spatial::SurfaceFlags;
-use bt_core::math::vec3::Vec3;
+use bt_core::math::scalar::min_f32;
+use bt_core::math::vec3::{
+    Vec3, add_assign, add_assign_direction, add_assign_scaled, add_assign_xz_direction, scale_into,
+};
 
 /// T1 \[fixed: S7's third field\]. The results of the last wall and floor
 /// tests, for the kinds to read after a move.
@@ -112,7 +176,25 @@ pub struct MoveSteps(pub u32);
 impl MoveSteps {
     /// The rows, in the order they run.
     pub const ROWS: usize = 6;
+
+    /// The selector of a row (0: none): the four bits `4 * row + 3 .. 4 * row`
+    /// of the word.
+    pub fn selector(self, row: usize) -> u32 {
+        (self.0 >> (4 * row)) & 0xF
+    }
+
+    /// F5's radius choice: whether the vertical row (bits 15 to 12) names
+    /// [`MoveStep::Fall`], [`MoveStep::VerticalVelocity`],
+    /// [`MoveStep::SlowFall`] or [`MoveStep::SnapToFloor`] (the raw
+    /// selectors 1, 3, 5 and 6; a selector that names no step is not one of
+    /// them).
+    pub fn follows_ground(self) -> bool {
+        matches!(self.selector(VERTICAL_ROW), 1 | 3 | 5 | 6)
+    }
 }
+
+/// The row of the vertical steps (bits 15 to 12 of the move word).
+const VERTICAL_ROW: usize = 3;
 
 /// T5 \[fixed\]. The result bits of a move: a step's 1 shifted by its row.
 /// The motion row's steps never answer 1, row 4 has none.
@@ -129,6 +211,16 @@ impl MoveResult {
     pub const LANDED: MoveResult = MoveResult(0x8);
     /// Row 5: the wall step hit.
     pub const HIT_WALL: MoveResult = MoveResult(0x20);
+
+    /// Whether any of the bits is set.
+    pub fn any(self, bits: MoveResult) -> bool {
+        self.0 & bits.0 != 0
+    }
+
+    /// Whether all of the bits are set.
+    pub fn all(self, bits: MoveResult) -> bool {
+        self.0 & bits.0 == bits.0
+    }
 }
 
 /// T6 \[fixed\]. What a step answers: 0, 1, or -1 (the actor was deleted).
@@ -144,7 +236,7 @@ pub enum StepOutcome {
 
 impl StepOutcome {
     /// 1 for a hit, 0 for none: the answer of a test that cannot delete.
-    fn of_hit(hit: bool) -> StepOutcome {
+    pub(super) fn of_hit(hit: bool) -> StepOutcome {
         if hit {
             StepOutcome::Hit
         } else {
@@ -153,21 +245,171 @@ impl StepOutcome {
     }
 }
 
+/// T7 \[preferred\]. The heading of the forward steps.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Heading {
+    /// The yaw only (in the XZ plane).
+    Flat,
+    /// Pitch and yaw.
+    Pitched,
+    /// The negated pitch and the yaw.
+    PitchedInverted,
+}
+
+/// T8 \[fixed, R-4\]. The steps of the table, by row. `timed`: the length is
+/// scaled by the frame's delta time. `walled_only`: the test runs only in a
+/// territory volume with walls (or without a territory).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MoveStep {
+    // Row 0, motion.
+    /// `func_8010B040`, `func_8010AFF8`, `func_8010B088`, `func_8010B0E0`,
+    /// `func_8010B13C` and `func_8010B190`: [`forward_step`].
+    Forward { heading: Heading, timed: bool },
+    /// `func_8010B910` and `func_8010B94C`: [`add_velocity_step`].
+    AddVelocity { timed: bool },
+    /// `func_8010B8A4`: [`integrate_velocity_step`].
+    IntegrateVelocity,
+    // Row 1, separation.
+    /// `func_8010BDB0`: `separate_cylinder_step`.
+    SeparateCylinder,
+    /// `func_8010C100`: `separate_sphere_step`.
+    SeparateSphere,
+    // Row 2, route.
+    /// `func_8010B800`: [`follow_volumes_step`].
+    FollowVolumes,
+    /// `_subaddierouteDll_entrypoint_8`: `follow_territory`.
+    StayInTerritory,
+    /// `_subaddierouteDll_entrypoint_9`: `follow_territory_sliding`.
+    StayInTerritorySliding,
+    // Row 3, vertical.
+    /// `func_8010B1F4`: [`fall_step`].
+    Fall,
+    /// `func_8010B330`: [`snap_to_floor_step`].
+    SnapToFloor,
+    /// `func_8010B410`: [`lift_onto_floor_step`].
+    LiftOntoFloor,
+    /// `func_8010B514`: [`slow_fall_step`].
+    SlowFall,
+    /// `func_8010B69C`: [`cap_below_ground_step`].
+    CapBelowGround,
+    /// `func_8010B71C`: [`vertical_velocity_step`].
+    VerticalVelocity,
+    // Row 5, walls.
+    /// `func_8010A980`: [`wall_segment_step`].
+    WallSegment,
+    /// `func_8010AAC0` and `func_8010ACE0` (part c).
+    WallSphere { walled_only: bool },
+    /// `func_8010AD4C` and `func_8010AE30`: [`wall_ray_step`].
+    WallRay { walled_only: bool },
+    /// `func_8010AE9C` and `func_8010AF8C`: [`wall_sweep_step`].
+    WallSweep { walled_only: bool },
+}
+
+impl MoveStep {
+    /// T2. The step of a row's selector (1 to 15; 0 is none and not asked).
+    ///
+    /// # Panics
+    ///
+    /// For a selector that names no step (G8): any selector of row 4, the
+    /// route row's selector 2 (the table holds address 0) and any selector
+    /// past the end of a row. The console calls address 0 or reads the words
+    /// of the next row's table as functions.
+    #[doc(alias = "D_80124714")]
+    #[doc(alias = "D_80124690")]
+    #[doc(alias = "D_801246B8")]
+    #[doc(alias = "D_801246CC")]
+    #[doc(alias = "D_801246D8")]
+    #[doc(alias = "D_801246F4")]
+    pub fn decode(row: usize, selector: u32) -> MoveStep {
+        match (row, selector) {
+            (0, 1) => MoveStep::Forward {
+                heading: Heading::Flat,
+                timed: false,
+            },
+            (0, 2) => MoveStep::Forward {
+                heading: Heading::Pitched,
+                timed: false,
+            },
+            (0, 3) => MoveStep::AddVelocity { timed: false },
+            (0, 4) => MoveStep::IntegrateVelocity,
+            (0, 5) => MoveStep::Forward {
+                heading: Heading::Flat,
+                timed: true,
+            },
+            (0, 6) => MoveStep::Forward {
+                heading: Heading::Pitched,
+                timed: true,
+            },
+            (0, 7) => MoveStep::AddVelocity { timed: true },
+            (0, 8) => MoveStep::Forward {
+                heading: Heading::PitchedInverted,
+                timed: false,
+            },
+            (0, 9) => MoveStep::Forward {
+                heading: Heading::PitchedInverted,
+                timed: true,
+            },
+            (1, 1) => MoveStep::SeparateCylinder,
+            (1, 2) => MoveStep::SeparateSphere,
+            (2, 1) => MoveStep::FollowVolumes,
+            (2, 3) => MoveStep::StayInTerritory,
+            (2, 4) => MoveStep::StayInTerritorySliding,
+            (3, 1) => MoveStep::Fall,
+            (3, 2) => MoveStep::CapBelowGround,
+            (3, 3) => MoveStep::VerticalVelocity,
+            (3, 4) => MoveStep::LiftOntoFloor,
+            (3, 5) => MoveStep::SlowFall,
+            (3, 6) => MoveStep::SnapToFloor,
+            (5, 1) => MoveStep::WallSegment,
+            (5, 2) => MoveStep::WallSphere { walled_only: false },
+            (5, 3) => MoveStep::WallSphere { walled_only: true },
+            (5, 4) => MoveStep::WallRay { walled_only: false },
+            (5, 5) => MoveStep::WallRay { walled_only: true },
+            (5, 6) => MoveStep::WallSweep { walled_only: false },
+            (5, 7) => MoveStep::WallSweep { walled_only: true },
+            _ => panic!("physics: move step row {row} has no entry {selector}"),
+        }
+    }
+}
+
 /// What the move steps need of the world (the plan's `StepsEnv`, F,
 /// preferred: one bound for the module; the plan's `ResolveEnv`, `StepCalls`,
 /// `FireCalls` and `RouteCalls` are the stand-ins of the plan's scratch crate
-/// and become the traits the later parts' functions call). The framework's
-/// state and the markers' radius (`ModelWorld`), the physics state, the
-/// providers' segment query (`CollisionWorld`, R-reach), the map's ray, sweep
-/// and ground queries (`GeometryWorld`) and the territory volumes
-/// (`ZoneWorld`).
+/// and become the traits the functions call). The framework's state and the
+/// markers' radius (`ModelWorld`), the frame's time and the random numbers
+/// (`EngineWorld`), the physics state and the turn's and the route's
+/// up-calls (`PhysicsWorld`, `AnimationWorld`), the providers' segment query
+/// (`CollisionWorld`, R-reach), the map's queries, the cubes and the
+/// territory volumes (`SpatialWorld`), the map's floor level (`SceneWorld`),
+/// the step speed's cheat (`CheatWorld`) and the fire that spreads
+/// (`EffectsWorld`). Part c adds the collision mover.
 pub trait StepsEnv:
-    ActorWorld + ModelWorld + PhysicsState + CollisionWorld + GeometryWorld + ZoneWorld
+    ActorWorld
+    + ModelWorld
+    + EngineWorld
+    + AnimationWorld
+    + PhysicsState
+    + PhysicsWorld
+    + CollisionWorld
+    + SpatialWorld
+    + SceneWorld
+    + CheatWorld
+    + EffectsWorld
 {
 }
 
 impl<W> StepsEnv for W where
-    W: ActorWorld + ModelWorld + PhysicsState + CollisionWorld + GeometryWorld + ZoneWorld
+    W: ActorWorld
+        + ModelWorld
+        + EngineWorld
+        + AnimationWorld
+        + PhysicsState
+        + PhysicsWorld
+        + CollisionWorld
+        + SpatialWorld
+        + SceneWorld
+        + CheatWorld
+        + EffectsWorld
 {
 }
 
@@ -397,6 +639,643 @@ pub fn cap_below_ground_step<W: StepsEnv>(world: &mut W, actor: ActorIndex) -> S
     StepOutcome::of_hit(limit == capped)
 }
 
+/// F32's cheat (4b-4's `Cheat::SUPERBADDY`, cheat 8; Q-4b2-23): the step speed
+/// is 1.5 times as large while it is on.
+pub const STEP_SPEED_CHEAT: Cheat = Cheat::SUPERBADDY;
+
+/// F32 \[fixed\]. The speed of a forward step: [`Motion::speed`], 1.5 times
+/// while cheat 8 ([`STEP_SPEED_CHEAT`]) is on. The original takes no
+/// argument (\[D\]: the actor is still in the argument register).
+#[doc(alias = "func_8010C4AC")]
+pub fn step_speed<W: StepsEnv>(world: &mut W, motion: &Motion) -> f32 {
+    if world.cheat_active(STEP_SPEED_CHEAT) {
+        motion.speed * 1.5
+    } else {
+        motion.speed
+    }
+}
+
+/// F31 \[fixed\]. The height above the actor from which the floor rays start:
+/// 0.666 of the radius of the actor's sphere ([`sphere_centre`]), at least 60.
+/// The original is called with the actor in the argument register (\[D\]).
+///
+/// # Panics
+///
+/// As [`sphere_centre`].
+#[doc(alias = "func_8010C460")]
+pub fn probe_height<W: StepsEnv>(world: &mut W, actor: ActorIndex) -> f32 {
+    let height = sphere_centre(world, actor, None) * 0.666;
+    if height < 60.0 { 60.0 } else { height }
+}
+
+/// The message the kind is asked when its actor has fallen far below the
+/// map's floor: a reply above 0 keeps the actor (`func_8010C3E8`).
+const FELL_BELOW_MAP: Message = Message(0x4D);
+
+/// F30 \[fixed\]. The actor fell: below 1000 under the map's floor level
+/// ([`SceneWorld::map_floor_level`]) its height is set to that limit, and it
+/// is marked for deletion unless its kind answers message 0x4D with more than
+/// 0 (an actor that does not accept messages answers -1). Answers whether it
+/// was marked.
+///
+/// # Panics
+///
+/// If the actor accepts messages and its kind has no message hook (the
+/// original calls through the NULL pointer; after the store of the height).
+#[doc(alias = "func_8010C3E8")]
+pub fn delete_if_fallen<W: StepsEnv>(world: &mut W, actor: ActorIndex) -> bool {
+    let floor = world.map_floor_level();
+    let limit = floor - 1000.0;
+    if world.actors().get(actor).position.y < limit {
+        world.actors_mut().get_mut(actor).position.y = limit;
+        if send_message(world, actor, FELL_BELOW_MAP, 1) > 0 {
+            return false;
+        }
+        world.framework_mut().mark_for_deletion(actor);
+        return true;
+    }
+    false
+}
+
+/// F9 \[preferred\]. The forward step: the position advances by the step
+/// speed ([`step_speed`]; times the frame's delta time when `timed`) along the
+/// heading: the yaw alone, the pitch and the yaw, or the negated pitch and
+/// the yaw. The pitched forms store `y` before `x` and `z`.
+///
+/// # Panics
+///
+/// If the pitch (pitched forms) or the yaw is not finite or too large for the
+/// sine table's angle (the console stops there); the pitched forms have then
+/// stored `y`. As [`step_speed`].
+#[doc(alias = "func_8010B040")]
+#[doc(alias = "func_8010AFF8")]
+#[doc(alias = "func_8010B088")]
+#[doc(alias = "func_8010B0E0")]
+#[doc(alias = "func_8010B13C")]
+#[doc(alias = "func_8010B190")]
+pub fn forward_step<W: StepsEnv>(
+    world: &mut W,
+    actor: ActorIndex,
+    motion: &Motion,
+    heading: Heading,
+    timed: bool,
+) -> StepOutcome {
+    let speed = step_speed(world, motion);
+    let length = if timed {
+        world.frame_time().delta() * speed
+    } else {
+        speed
+    };
+    let this = world.actors_mut().get_mut(actor);
+    let (pitch, yaw) = (this.rotation.x, this.rotation.y);
+    match heading {
+        Heading::Flat => add_assign_xz_direction(&mut this.position, yaw, length),
+        Heading::Pitched => add_assign_direction(&mut this.position, pitch, yaw, length),
+        Heading::PitchedInverted => add_assign_direction(&mut this.position, -pitch, yaw, length),
+    }
+    StepOutcome::Nothing
+}
+
+/// The ray of the floor steps: from `probe` above the actor's position to the
+/// point `end_offset` from it in height, and the actor's collision filter.
+fn floor_ray<W: StepsEnv>(
+    world: &W,
+    actor: ActorIndex,
+    probe: f32,
+    end_offset: f32,
+) -> (Vec3, Vec3, SurfaceFlags) {
+    let this = world.actors().get(actor);
+    let mut start = this.position;
+    start.y += probe;
+    let mut end = this.position;
+    end.y += end_offset;
+    (start, end, SurfaceFlags(this.collision_filter))
+}
+
+/// Stores the floor a ray hit in the actor's floor record, if it has one (the
+/// original tests the record's id): [`store_floor_hit`] with the floor's
+/// normal as the query left it, the hit point and the triangle's flags.
+fn store_floor_if_recorded<W: StepsEnv>(
+    world: &mut W,
+    actor: ActorIndex,
+    normal: &Vec3,
+    hit: &Vec3,
+    flags: SurfaceFlags,
+) {
+    if world.actors().get(actor).floor.is_some() {
+        store_floor_hit(world, actor, normal, hit, flags.0);
+    }
+}
+
+/// F10 \[fixed\]. The fall step: a ray from the probe height ([`probe_height`])
+/// above the actor down to its position moved by the vertical speed times the
+/// delta time (at least 200 down; `Motion::vertical` is the speed per frame
+/// here, G10), against the map. A hit lands: the vertical speed is 0, the
+/// actor stands on the hit point, the floor is stored in its record; answers 1.
+/// Otherwise the gravity of 1200 per second is added to the vertical speed
+/// (times the delta time), `y` moves by the speed (without the delta time:
+/// G10) and the fallen test ([`delete_if_fallen`]) decides between 0 and -1.
+///
+/// # Panics
+///
+/// As [`probe_height`], [`delete_if_fallen`] and [`store_floor_hit`].
+#[doc(alias = "func_8010B1F4")]
+pub fn fall_step<W: StepsEnv>(
+    world: &mut W,
+    actor: ActorIndex,
+    motion: &mut Motion,
+) -> StepOutcome {
+    let probe = probe_height(world, actor);
+    let delta = world.frame_time().delta();
+    let (start, mut end, filter) = floor_ray(
+        world,
+        actor,
+        probe,
+        min_f32(motion.vertical * delta, -200.0),
+    );
+    let mut normal = last_floor_normal(world);
+    let hit = world.map_segment_hit(&start, &mut end, &mut normal, filter);
+    world.physics_mut().last_step.floor_normal = normal;
+    if let Some(hit) = hit {
+        motion.vertical = 0.0;
+        world.actors_mut().get_mut(actor).position = end;
+        store_floor_if_recorded(world, actor, &normal, &end, hit.triangle.flags);
+        return StepOutcome::Hit;
+    }
+    motion.vertical -= 1200.0 * delta;
+    world.actors_mut().get_mut(actor).position.y += motion.vertical;
+    if delete_if_fallen(world, actor) {
+        return StepOutcome::Deleted;
+    }
+    StepOutcome::Nothing
+}
+
+/// F11 \[fixed\]. The floor snap: a ray from the probe height above the actor
+/// to 100 below its position, against all the providers
+/// ([`CollisionWorld::segment_hit`]). A hit lands: the vertical speed is 0,
+/// the actor stands on the hit point, the floor is stored in its record;
+/// answers 1.
+///
+/// # Panics
+///
+/// As [`probe_height`] and [`store_floor_hit`].
+#[doc(alias = "func_8010B330")]
+pub fn snap_to_floor_step<W: StepsEnv>(
+    world: &mut W,
+    actor: ActorIndex,
+    motion: &mut Motion,
+) -> StepOutcome {
+    let probe = probe_height(world, actor);
+    let (start, mut end, filter) = floor_ray(world, actor, probe, -100.0);
+    let mut normal = last_floor_normal(world);
+    let hit = world.segment_hit(&start, &mut end, &mut normal, filter);
+    world.physics_mut().last_step.floor_normal = normal;
+    if let Some(hit) = hit {
+        motion.vertical = 0.0;
+        world.actors_mut().get_mut(actor).position = end;
+        store_floor_if_recorded(world, actor, &normal, &end, hit.triangle.flags);
+        return StepOutcome::Hit;
+    }
+    StepOutcome::Nothing
+}
+
+/// F12 \[fixed\]. The lift onto the floor: a ray from the probe height above
+/// the actor to 200 below its position, against the map. A hit is stored in
+/// the actor's floor record; if the actor is below the hit point, it is lifted
+/// to 1 above it and the step answers 1. Otherwise (no hit, or the actor above
+/// the floor) the fallen test ([`delete_if_fallen`]) decides between 0 and -1.
+///
+/// # Panics
+///
+/// As [`probe_height`], [`delete_if_fallen`] and [`store_floor_hit`].
+#[doc(alias = "func_8010B410")]
+pub fn lift_onto_floor_step<W: StepsEnv>(world: &mut W, actor: ActorIndex) -> StepOutcome {
+    let probe = probe_height(world, actor);
+    let (start, mut end, filter) = floor_ray(world, actor, probe, -200.0);
+    let mut normal = last_floor_normal(world);
+    let hit = world.map_segment_hit(&start, &mut end, &mut normal, filter);
+    world.physics_mut().last_step.floor_normal = normal;
+    if let Some(hit) = hit {
+        store_floor_if_recorded(world, actor, &normal, &end, hit.triangle.flags);
+        let this = world.actors_mut().get_mut(actor);
+        if this.position.y < end.y {
+            this.position.y = end.y + 1.0;
+            return StepOutcome::Hit;
+        }
+    }
+    if delete_if_fallen(world, actor) {
+        return StepOutcome::Deleted;
+    }
+    StepOutcome::Nothing
+}
+
+/// F13 \[fixed\]. The slow fall: as [`fall_step`] with the gravity of 300 per
+/// second applied before the ray, and the move by the new vertical speed
+/// before the fallen test, hit or not. A hit lands: if the actor ended below
+/// the hit point it stands on it with a rebound speed of -50, else the
+/// vertical speed is 0; the floor is stored in its record; answers 1.
+///
+/// # Panics
+///
+/// As [`fall_step`].
+#[doc(alias = "func_8010B514")]
+pub fn slow_fall_step<W: StepsEnv>(
+    world: &mut W,
+    actor: ActorIndex,
+    motion: &mut Motion,
+) -> StepOutcome {
+    let probe = probe_height(world, actor);
+    let delta = world.frame_time().delta();
+    let (start, mut end, filter) = floor_ray(
+        world,
+        actor,
+        probe,
+        min_f32(motion.vertical * delta, -200.0),
+    );
+    motion.vertical -= 300.0 * delta;
+    let mut normal = last_floor_normal(world);
+    let hit = world.map_segment_hit(&start, &mut end, &mut normal, filter);
+    world.physics_mut().last_step.floor_normal = normal;
+    world.actors_mut().get_mut(actor).position.y += motion.vertical;
+    if delete_if_fallen(world, actor) {
+        return StepOutcome::Deleted;
+    }
+    let Some(hit) = hit else {
+        return StepOutcome::Nothing;
+    };
+    motion.vertical = 0.0;
+    let this = world.actors_mut().get_mut(actor);
+    if this.position.y < end.y {
+        motion.vertical = -50.0;
+        this.position.y = end.y;
+    }
+    store_floor_if_recorded(world, actor, &normal, &end, hit.triangle.flags);
+    StepOutcome::Hit
+}
+
+/// F15 \[fixed\]. The vertical velocity: `y` moves by `Motion::velocity.y`
+/// times the delta time, and the map's segment from the probe height above
+/// the old position to the new one is cast (the new position takes the hit
+/// point). A hit stops the velocity and the gravity (both 0), stores the floor
+/// in the actor's record and answers 1; otherwise the gravity
+/// (`Motion::vertical`) times the delta time is taken off the velocity.
+///
+/// # Panics
+///
+/// As [`probe_height`] and [`store_floor_hit`].
+#[doc(alias = "func_8010B71C")]
+pub fn vertical_velocity_step<W: StepsEnv>(
+    world: &mut W,
+    actor: ActorIndex,
+    motion: &mut Motion,
+) -> StepOutcome {
+    let probe = probe_height(world, actor);
+    let delta = world.frame_time().delta();
+    let this = world.actors_mut().get_mut(actor);
+    let start = Vec3 {
+        x: this.position.x,
+        y: this.position.y + probe,
+        z: this.position.z,
+    };
+    let filter = SurfaceFlags(this.collision_filter);
+    // The actor's own position is the segment's end: it moves first and the
+    // query may move it to the hit.
+    this.position.y += motion.velocity.y * delta;
+    let mut end = this.position;
+    let mut normal = last_floor_normal(world);
+    let hit = world.map_segment_hit(&start, &mut end, &mut normal, filter);
+    world.physics_mut().last_step.floor_normal = normal;
+    world.actors_mut().get_mut(actor).position = end;
+    if let Some(hit) = hit {
+        motion.velocity.y = 0.0;
+        motion.vertical = 0.0;
+        store_floor_if_recorded(world, actor, &normal, &end, hit.triangle.flags);
+        return StepOutcome::Hit;
+    }
+    motion.velocity.y -= motion.vertical * delta;
+    StepOutcome::Nothing
+}
+
+/// F16 \[fixed\]. The route by volumes: an actor with a territory asks which
+/// volume of its group holds its position, trying its own volume first
+/// (`ZoneWorld::territory_volume_at`). None (-1): the actor is put back at
+/// the run's start position and the step answers 1; else the answer becomes
+/// the actor's volume and the step answers 0. An actor without a territory is
+/// left alone.
+#[doc(alias = "func_8010B800")]
+pub fn follow_volumes_step<W: StepsEnv>(
+    world: &mut W,
+    actor: ActorIndex,
+    previous: &Vec3,
+) -> StepOutcome {
+    let this = world.actors().get(actor);
+    let territory = this.territory;
+    if !territory.has_territory() {
+        return StepOutcome::Nothing;
+    }
+    let position = this.position;
+    let next = world.territory_volume_at(
+        &position,
+        territory.territory_group(),
+        territory.territory_volume(),
+    );
+    let this = world.actors_mut().get_mut(actor);
+    if next == -1 {
+        this.position = *previous;
+        return StepOutcome::Hit;
+    }
+    this.territory.set_territory_volume(next);
+    StepOutcome::Nothing
+}
+
+/// F17 \[fixed\]. The velocity step: `velocity.y` grows by the gravity
+/// (`Motion::vertical`) times the delta time, then the position by the
+/// velocity times the delta time. Answers 0.
+#[doc(alias = "func_8010B8A4")]
+pub fn integrate_velocity_step<W: StepsEnv>(
+    world: &mut W,
+    actor: ActorIndex,
+    motion: &mut Motion,
+) -> StepOutcome {
+    let delta = world.frame_time().delta();
+    motion.velocity.y += motion.vertical * delta;
+    let mut step = Vec3::ZERO;
+    scale_into(&mut step, &motion.velocity, delta);
+    add_assign(&mut world.actors_mut().get_mut(actor).position, &step);
+    StepOutcome::Nothing
+}
+
+/// F18 \[preferred\]. The position grows by `Motion::velocity` (times the
+/// delta time when `timed`). Answers 0.
+#[doc(alias = "func_8010B910")]
+#[doc(alias = "func_8010B94C")]
+pub fn add_velocity_step<W: StepsEnv>(
+    world: &mut W,
+    actor: ActorIndex,
+    motion: &Motion,
+    timed: bool,
+) -> StepOutcome {
+    if timed {
+        let delta = world.frame_time().delta();
+        add_assign_scaled(
+            &mut world.actors_mut().get_mut(actor).position,
+            &motion.velocity,
+            delta,
+        );
+    } else {
+        add_assign(
+            &mut world.actors_mut().get_mut(actor).position,
+            &motion.velocity,
+        );
+    }
+    StepOutcome::Nothing
+}
+
+/// F33 \[preferred\]. One step of the table: `previous` is the run's start
+/// position (the wall tests raise and lower it, the route steps put the actor
+/// back to it), `steps` the move word (the sphere wall step of part c reads
+/// its vertical row, [`MoveSteps::follows_ground`]) and `results` what the
+/// earlier rows answered (the sliding route step takes the actor's bump from
+/// it).
+///
+/// # Panics
+///
+/// For the sphere wall step (`func_8010AAC0`, `func_8010ACE0`), which the
+/// plan's part c ports; and as the step.
+fn run_step<W: StepsEnv>(
+    world: &mut W,
+    actor: ActorIndex,
+    motion: &mut Motion,
+    step: MoveStep,
+    previous: &mut Vec3,
+    _steps: MoveSteps,
+    results: MoveResult,
+) -> StepOutcome {
+    match step {
+        MoveStep::Forward { heading, timed } => forward_step(world, actor, motion, heading, timed),
+        MoveStep::AddVelocity { timed } => add_velocity_step(world, actor, motion, timed),
+        MoveStep::IntegrateVelocity => integrate_velocity_step(world, actor, motion),
+        MoveStep::SeparateCylinder => separate_cylinder_step(world, actor),
+        MoveStep::SeparateSphere => separate_sphere_step(world, actor),
+        MoveStep::FollowVolumes => follow_volumes_step(world, actor, previous),
+        MoveStep::StayInTerritory => StepOutcome::of_hit(follow_territory(world, actor, previous)),
+        MoveStep::StayInTerritorySliding => StepOutcome::of_hit(follow_territory_sliding(
+            world,
+            actor,
+            previous,
+            results.any(MoveResult::BUMPED_ACTOR),
+        )),
+        MoveStep::Fall => fall_step(world, actor, motion),
+        MoveStep::SnapToFloor => snap_to_floor_step(world, actor, motion),
+        MoveStep::LiftOntoFloor => lift_onto_floor_step(world, actor),
+        MoveStep::SlowFall => slow_fall_step(world, actor, motion),
+        MoveStep::CapBelowGround => cap_below_ground_step(world, actor),
+        MoveStep::VerticalVelocity => vertical_velocity_step(world, actor, motion),
+        MoveStep::WallSegment => wall_segment_step(world, actor, previous),
+        MoveStep::WallSphere { .. } => {
+            panic!("physics: the sphere wall step is ported by the part rest_physics_steps_c")
+        }
+        MoveStep::WallRay { walled_only } => {
+            if walled_only && !in_walled_volume(world, actor) {
+                return StepOutcome::Nothing;
+            }
+            wall_ray_step(world, actor, previous)
+        }
+        MoveStep::WallSweep { walled_only } => {
+            if walled_only && !in_walled_volume(world, actor) {
+                return StepOutcome::Nothing;
+            }
+            wall_sweep_step(world, actor, previous)
+        }
+    }
+}
+
+/// F19 \[fixed\]. Runs the steps the move word names, row by row in order
+/// (the motion, separation, route, vertical, an empty and the wall row): the
+/// actor's floor record is invalidated first and the actor's position is
+/// kept as the start position the route and wall steps use. A step that
+/// answers 1 sets the result bit of its row; one that deleted the actor ends
+/// the run with no result.
+///
+/// # Panics
+///
+/// For a selector that names no step (G8; see [`MoveStep::decode`]), for the
+/// sphere wall step (part c), and as the steps.
+#[doc(alias = "func_8010B990")]
+pub fn move_actor<W: StepsEnv>(
+    world: &mut W,
+    actor: ActorIndex,
+    motion: &mut Motion,
+    steps: MoveSteps,
+) -> MoveResult {
+    let mut results = MoveResult::NONE;
+    invalidate_floor(world.framework_mut(), actor);
+    let mut previous = world.actors().get(actor).position;
+    for row in 0..MoveSteps::ROWS {
+        let selector = steps.selector(row);
+        if selector == 0 {
+            continue;
+        }
+        let step = MoveStep::decode(row, selector);
+        match run_step(world, actor, motion, step, &mut previous, steps, results) {
+            StepOutcome::Deleted => return MoveResult::NONE,
+            StepOutcome::Nothing => {}
+            StepOutcome::Hit => results.0 |= 1 << row,
+        }
+    }
+    results
+}
+
+/// F20 \[fixed\]. [`move_actor`]; the actor's position is put back to where
+/// it was if the result has any of the bits of `undo_on`. Answers the result.
+///
+/// # Panics
+///
+/// As [`move_actor`].
+#[doc(alias = "func_8010BA80")]
+pub fn move_actor_or_stay<W: StepsEnv>(
+    world: &mut W,
+    actor: ActorIndex,
+    motion: &mut Motion,
+    steps: MoveSteps,
+    undo_on: MoveResult,
+) -> MoveResult {
+    let saved = world.actors().get(actor).position;
+    let result = move_actor(world, actor, motion, steps);
+    if result.any(undo_on) {
+        world.actors_mut().get_mut(actor).position = saved;
+    }
+    result
+}
+
+/// F21 \[fixed\]. [`move_actor`]; the actor's position is put back to where
+/// it was unless the result has all of the bits of `keep_on`. Answers the
+/// result.
+///
+/// # Panics
+///
+/// As [`move_actor`].
+#[doc(alias = "func_8010BAEC")]
+pub fn move_actor_keep_if_all<W: StepsEnv>(
+    world: &mut W,
+    actor: ActorIndex,
+    motion: &mut Motion,
+    steps: MoveSteps,
+    keep_on: MoveResult,
+) -> MoveResult {
+    let saved = world.actors().get(actor).position;
+    let result = move_actor(world, actor, motion, steps);
+    if !result.all(keep_on) {
+        world.actors_mut().get_mut(actor).position = saved;
+    }
+    result
+}
+
+/// F29 \[fixed\]. [`move_actor`] with the speed ([`Motion::speed`]) scaled by
+/// `speed_scale` for the move and put back after. Answers the result (the
+/// original is declared `void` and leaves it in the return register,
+/// \[D\]).
+///
+/// # Panics
+///
+/// As [`move_actor`]; the speed then stays scaled.
+#[doc(alias = "func_8010C3A8")]
+pub fn move_actor_scaled<W: StepsEnv>(
+    world: &mut W,
+    actor: ActorIndex,
+    motion: &mut Motion,
+    steps: MoveSteps,
+    speed_scale: f32,
+) -> MoveResult {
+    let saved = motion.speed;
+    motion.speed *= speed_scale;
+    let result = move_actor(world, actor, motion, steps);
+    motion.speed = saved;
+    result
+}
+
+/// F34 \[preferred\]. The scan the separation steps share: the cubes around
+/// the actor's position (asked once, before any move), their props that are a
+/// marker's, with a marker that belongs to an actor other than `actor`, in
+/// the cubes' and the props' order; the first of those actors that is solid to
+/// actors and for which `push` moves `actor` ends the scan: the fire spreads
+/// ([`spread_fire`]) and the answer is true. `push` gets the other actor and
+/// its marker.
+///
+/// # Panics
+///
+/// If the array of cube props does not exist, or a marker's prop has no marker.
+pub(super) fn first_pushing_actor<W: StepsEnv>(
+    world: &mut W,
+    actor: ActorIndex,
+    push: &mut dyn FnMut(&mut W, ActorIndex, MarkerId) -> bool,
+) -> bool {
+    let this = world.actors().get(actor);
+    let (position, own_marker) = (this.position, this.marker);
+    for cube in world.cubes_around(&position) {
+        for marker in markers_in_cube(world, cube) {
+            if Some(marker) == own_marker {
+                continue;
+            }
+            let other = world.actors().of_marker(world.markers(), marker);
+            if !solid_to_actors(world.actors().get(other)) {
+                continue;
+            }
+            if push(world, other, marker) {
+                spread_fire(world, actor, other, marker);
+                return true;
+            }
+        }
+    }
+    false
+}
+
+/// The kinds that can burn (`KindFlag::BURNS` of 4d's combat; the second word's
+/// bit 17).
+const BURNS: KindFlag = KindFlag(0x8002_0000);
+
+/// Bit 16 of the territory word (N6, the halfword at +0x70 read as the word's
+/// bit 16): the actor is one that others are pushed out of. No view of
+/// [`TerritoryFlags`](crate::actors::framework::flags::TerritoryFlags) names
+/// it yet.
+fn solid_to_actors(actor: &Actor) -> bool {
+    actor.territory.0 >> 16 & 1 != 0
+}
+
+/// Bit 24 of the behaviour word (N7, the byte at +0x74's bit 0): the actor
+/// burns. No view of
+/// [`BehaviourFlags`](crate::actors::framework::flags::BehaviourFlags) names
+/// it yet.
+fn burning(actor: &Actor) -> bool {
+    actor.behaviour.0 >> 24 & 1 != 0
+}
+
+/// F35 \[preferred\]. Fire spreads when an actor pushes another out of its
+/// way: a burning `other` sets a non-burning `actor` on fire (with `other`'s
+/// marker as the source) if its kind can burn; then, with the flags read
+/// again, a burning `actor` does the same to a non-burning `other` (the
+/// actor's marker is the source).
+fn spread_fire<W: StepsEnv>(
+    world: &mut W,
+    actor: ActorIndex,
+    other: ActorIndex,
+    other_marker: MarkerId,
+) {
+    if burning(world.actors().get(other))
+        && !burning(world.actors().get(actor))
+        && kind_has(world, actor, BURNS)
+    {
+        world.set_on_fire(actor, Some(other_marker));
+    }
+    if !burning(world.actors().get(other))
+        && burning(world.actors().get(actor))
+        && kind_has(world, other, BURNS)
+    {
+        let source = world.actors().get(actor).marker;
+        world.set_on_fire(other, source);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -450,6 +1329,136 @@ mod tests {
         assert_eq!(MoveResult::ROUTE_BLOCKED.0, 1 << 2);
         assert_eq!(MoveResult::LANDED.0, 1 << 3);
         assert_eq!(MoveResult::HIT_WALL.0, 1 << 5);
+    }
+
+    #[test]
+    fn the_selectors_are_the_nibbles_of_the_word() {
+        let steps = MoveSteps(0x00F7_E5C3);
+        let rows: Vec<u32> = (0..MoveSteps::ROWS)
+            .map(|row| steps.selector(row))
+            .collect();
+        assert_eq!(rows, [3, 0xC, 5, 0xE, 7, 0xF]);
+        // The bits above 23 are not a row.
+        assert_eq!(MoveSteps(0xFF00_0000).selector(5), 0);
+    }
+
+    #[test]
+    fn follows_ground_names_the_four_floor_steps_of_the_vertical_row() {
+        let follows = |selector: u32| MoveSteps(selector << 12).follows_ground();
+        let table: Vec<bool> = (0..16).map(follows).collect();
+        // None, Fall, CapBelowGround, VerticalVelocity, LiftOntoFloor,
+        // SlowFall, SnapToFloor, then selectors that name no step.
+        assert_eq!(
+            table,
+            [
+                false, true, false, true, false, true, true, false, false, false, false, false,
+                false, false, false, false
+            ]
+        );
+        // Another row's selector is not the vertical row's.
+        assert!(!MoveSteps(0x1).follows_ground());
+        assert!(!MoveSteps(0x10_0000).follows_ground());
+    }
+
+    #[test]
+    fn the_result_bits_are_asked_for_any_and_for_all() {
+        let result = MoveResult(0b101010);
+        assert!(result.any(MoveResult::BUMPED_ACTOR));
+        assert!(result.any(MoveResult(0b10)));
+        assert!(!result.any(MoveResult::ROUTE_BLOCKED));
+        assert!(!result.any(MoveResult::NONE));
+        assert!(result.all(MoveResult(0b1010)));
+        assert!(!result.all(MoveResult(0b1011)));
+        assert!(result.all(MoveResult::NONE));
+    }
+
+    #[test]
+    fn the_table_names_every_step_of_every_row() {
+        use Heading::{Flat, Pitched, PitchedInverted};
+        let forward = |heading, timed| MoveStep::Forward { heading, timed };
+        let row = |row: usize, count: u32| -> Vec<MoveStep> {
+            (1..=count).map(|n| MoveStep::decode(row, n)).collect()
+        };
+        assert_eq!(
+            row(0, 9),
+            [
+                forward(Flat, false),
+                forward(Pitched, false),
+                MoveStep::AddVelocity { timed: false },
+                MoveStep::IntegrateVelocity,
+                forward(Flat, true),
+                forward(Pitched, true),
+                MoveStep::AddVelocity { timed: true },
+                forward(PitchedInverted, false),
+                forward(PitchedInverted, true),
+            ]
+        );
+        assert_eq!(
+            row(1, 2),
+            [MoveStep::SeparateCylinder, MoveStep::SeparateSphere]
+        );
+        assert_eq!(MoveStep::decode(2, 1), MoveStep::FollowVolumes);
+        assert_eq!(MoveStep::decode(2, 3), MoveStep::StayInTerritory);
+        assert_eq!(MoveStep::decode(2, 4), MoveStep::StayInTerritorySliding);
+        assert_eq!(
+            row(3, 6),
+            [
+                MoveStep::Fall,
+                MoveStep::CapBelowGround,
+                MoveStep::VerticalVelocity,
+                MoveStep::LiftOntoFloor,
+                MoveStep::SlowFall,
+                MoveStep::SnapToFloor,
+            ]
+        );
+        let walled = |walled_only| walled_only;
+        assert_eq!(
+            row(5, 7),
+            [
+                MoveStep::WallSegment,
+                MoveStep::WallSphere {
+                    walled_only: walled(false)
+                },
+                MoveStep::WallSphere {
+                    walled_only: walled(true)
+                },
+                MoveStep::WallRay { walled_only: false },
+                MoveStep::WallRay { walled_only: true },
+                MoveStep::WallSweep { walled_only: false },
+                MoveStep::WallSweep { walled_only: true },
+            ]
+        );
+    }
+
+    /// The selectors of the rows that name no step (G8), by their message.
+    fn hole(row: usize, selector: u32) -> String {
+        let caught = std::panic::catch_unwind(|| MoveStep::decode(row, selector));
+        let payload = caught.expect_err("a hole panics");
+        payload
+            .downcast_ref::<String>()
+            .cloned()
+            .expect("the message is a formatted string")
+    }
+
+    #[test]
+    fn a_selector_that_names_no_step_panics_with_its_row_and_number() {
+        // Row 4 has no entry at all, the route row's second entry is the
+        // null pointer, and every row ends before selector 15.
+        for selector in 1..16 {
+            assert_eq!(
+                hole(4, selector),
+                format!("physics: move step row 4 has no entry {selector}")
+            );
+        }
+        assert_eq!(hole(2, 2), "physics: move step row 2 has no entry 2");
+        for (row, first_hole) in [(0, 10), (1, 3), (2, 5), (3, 7), (5, 8)] {
+            for selector in first_hole..16 {
+                assert_eq!(
+                    hole(row, selector),
+                    format!("physics: move step row {row} has no entry {selector}")
+                );
+            }
+        }
     }
 
     /// One actor with a marker and a prop: the framework alone.

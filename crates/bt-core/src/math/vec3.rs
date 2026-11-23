@@ -750,6 +750,9 @@ pub fn add_assign_direction(dst: &mut Vec3, pitch: f32, yaw: f32, length: f32) {
     let pitch_angle = sin_cos_degrees(pitch);
     let horizontal = pitch_angle.cos * length;
     dst.y += length * pitch_angle.sin;
+    // The store must happen before the yaw's table lookup, which can stop (the
+    // optimiser would otherwise move it behind the possible panic).
+    std::hint::black_box(&dst.y);
     let yaw_angle = sin_cos_degrees(yaw);
     dst.x += horizontal * yaw_angle.sin;
     dst.z += horizontal * yaw_angle.cos;
@@ -1180,6 +1183,18 @@ mod tests {
         let mut c = Vec3::ZERO;
         set_horizontal_direction(&mut c, 90.0, 140.0, 5.0);
         assert!(c.x.abs() < 1e-4 && c.y == 0.0 && c.z.abs() < 1e-4);
+    }
+
+    #[test]
+    fn a_yaw_the_table_stops_at_leaves_the_height_added() {
+        install_test_table();
+        let mut dst = Vec3::new(1.0, 2.0, 3.0);
+        let stopped = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            add_assign_direction(&mut dst, 90.0, 7.8e11, 4.0);
+        }));
+        assert!(stopped.is_err(), "the yaw stops the console");
+        assert_eq!((dst.x, dst.z), (1.0, 3.0));
+        assert!((dst.y - 6.0).abs() < 1e-3, "the height is added: {}", dst.y);
     }
 
     #[test]

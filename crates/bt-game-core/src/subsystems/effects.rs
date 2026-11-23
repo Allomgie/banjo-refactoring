@@ -155,6 +155,9 @@ pub trait EffectsWorld: Sized {
     // -- NEW: the root's call into its leaf (R-leaf; 4d §5.5 L5 `fx/ripple.c` 1)
     /// `_fxripple_entrypoint_1`: a ripple of a size at a position with the water's flags.
     fn spawn_ripple_with_flags(&mut self, size: i32, position: &Vec3, flags: u32);
+    // -- NEW (D-4b-5, `g2/physics_steps.md` F34/F35 `spread_fire`): 4d L5's method, under its name
+    /// `_chflamer_entrypoint_1` (owner: 4d L5 `fire`, `EffectsWorld::set_on_fire`): sets an actor on fire, unless it burns or cannot; `source` is the marker of the burning actor it caught the fire from. The separation steps call it for a burning actor they push or are pushed by.
+    fn set_on_fire(&mut self, victim: ActorIndex, source: Option<MarkerId>);
 }
 
 /// T36 \[fixed R-1.10\]. The TU parts' initialised data, read from the ROM by

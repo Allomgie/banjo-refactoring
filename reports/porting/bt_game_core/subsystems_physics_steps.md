@@ -174,3 +174,139 @@ None (no entry of `mapping/deferred.toml` names these functions).
 ### Runs
 
 Oracle runs until green: 6 (all faults of the test or the spec, none of the port), plus 2 after the mutation round (the helper, the zero cases). Gate runs: see the final answer.
+
+---
+
+## Findings: bt_game_core::subsystems::physics::steps and ::separation (part `rest_physics_steps_b`, wave 4b; from core2/1EE4270.c)
+
+The second part of the rest of `g2/physics_steps.md`: 29 functions. Per D-4b-10 the order was F30 to F32
+(`delete_if_fallen`, `probe_height`, `step_speed`) first, then the rest, F9 to F12 (the forward steps, the fall,
+snap and lift steps) last. Not ported (part c, as the brief says): `func_8010AAC0` (F5) and `func_8010ACE0`.
+
+### Ported
+
+| Original | Rust | Plan |
+|---|---|---|
+| `func_8010C4AC`, `func_8010C460`, `func_8010C3E8` | `step_speed`, `probe_height`, `delete_if_fallen` | F32, F31, F30 |
+| `func_8010AFF8`, `B040`, `B088`, `B0E0`, `B13C`, `B190` | `forward_step` (`Heading`, `timed`) | F9 |
+| `func_8010B1F4`, `B330`, `B410`, `B514`, `B71C` | `fall_step`, `snap_to_floor_step`, `lift_onto_floor_step`, `slow_fall_step`, `vertical_velocity_step` | F10 to F13, F15 |
+| `func_8010B800`, `B8A4`, `B910`, `B94C` | `follow_volumes_step`, `integrate_velocity_step`, `add_velocity_step` | F16 to F18 |
+| `func_8010B990`, `BA80`, `BAEC`, `C3A8` | `move_actor` (table `D_80124714` = `MoveStep::decode`, the step = `run_step`), `move_actor_or_stay`, `move_actor_keep_if_all`, `move_actor_scaled` | F19 to F21, F29, F33 |
+| `func_8010BB5C`, `BCC8`, `BDB0`, `C100`, `C2D8` | `push_point_out_of_cylinder`, `push_out_of_actor_cylinder`, `separate_cylinder_step`, `separate_sphere_step`, `push_out_of_actor_sphere` (+ `first_pushing_actor`, `spread_fire`) | F22 to F24, F27, F28, F34, F35 |
+| `func_8010BF4C`, `func_8010BFA4` | `turn_and_move`, `slide_out_of_circle` | F25, F26 |
+
+Types added: T7 `Heading`, T8 `MoveStep` (with `decode`), `MoveSteps::selector` and `follows_ground` (F5's radius choice, for part
+c), `MoveResult::any` and `all`; `StepsEnv` now also bounds `EngineWorld`, `AnimationWorld`, `PhysicsWorld`, `SpatialWorld`,
+`SceneWorld`, `CheatWorld` and `EffectsWorld` (the plan's stand-ins `ResolveEnv` and the rest are not on main; part c adds the
+mover's bound). `run_step` keeps the plan's `steps` parameter (unused until part c: `_steps`).
+
+**Service method added (D-4b-5):** `EffectsWorld::set_on_fire(victim: ActorIndex, source: Option<MarkerId>)`
+(`_chflamer_entrypoint_1`, owner 4d L5 `fire`, the name of 4d's INTERFACE F8), in `subsystems/effects.rs`. No stub macro: no test world
+implements `EffectsWorld` on main (no macro covers it); my adapter's world implements it with a stub of the original's call.
+**Change to code on main:** `bt_core::math::vec3::add_assign_direction` (see "Findings").
+
+### Per function
+
+| Function | Cases | Traps | Mismatches found |
+|---|---|---|---|
+| `func_8010C4AC` | 600; speed random, cheat random | – | none |
+| `func_8010C460` | 600; a measured sphere (vertex radius 1 to 65535, scale 0, 0.5, 1, 2, -1, random) | – | none |
+| `func_8010C3E8` | 600; the floor level against `y`: equal, one ulp off, far off both ways; the hook's reply -1, 0, 1, 2, random; the actor accepts messages in half | – | none after the fix of my scene (a pointer field of the vector the layout did not declare) |
+| `func_8010AFF8` .. `B190` | 600 each; rotation 0, 90, 180, -90, 359.99, whole, 1e12, NaN, random; speed, cheat | 94 to 204 per entry | the optimiser moved the `y` store of `add_assign_direction` behind the yaw's possible stop (see Findings) |
+| `func_8010B8A4`, `B910`, `B94C`, `B800` | 600 each; velocity and gravity random; the volume search answers -1 in a third, else 0 to 62 | – | none |
+| `func_8010B1F4`, `B514`, `B330`, `B410`, `B71C` | 600 each; the query hits in three quarters (an object with random flags at +8), writes `to` and the normal; the actor has a floor record (0 to 8) in two thirds, every record tinted; the floor level and the reply as above | – | the link of a pool slot overlaying the first two bytes of an actor's record (adapter, fixed); B71C: the query's `to` is the actor's own position (the port moved `y` after the copy; fixed to move first, as the original) |
+| `func_8010B990`, `BA80`, `BAEC`, `C3A8`, `BF4C` | 600 each; the move word names for each row one valid step or none (the sphere wall step and the route row's overlay steps excluded), the bits above 23 random; every stub of the steps | 56 to 124 | none after the empty cube range was made (0, 0) |
+| `func_8010BB5C` | 600; the point on the boundaries of the heights and the circle in a third (equal, one step off, on the axis, on the edge) | – | the B-10 values (see deviations) |
+| `func_8010BCC8`, `BDB0`, `C100`, `C2D8` | 600 each; one to three actors near each other, props of markers with and without an actor and props that are no marker's, one to three cubes with ranges of them | – | none |
+| `func_8010BFA4` | 600; the move in whole units, the obstacle near its end, no horizontal move in a sixth | – | none |
+
+First runs, all faults of the adapter, the spec or the scene except two: a pointer field of the actor vector the layout did not
+declare is not relocated (the actor's link); a cube range with a start of 0 and a count (the original's pool reads from
+address 0); the two overlay labels `func_800136E4` and `func_800138D0` (named by their holders in `allow`, I13).
+
+### Deviations from the plan
+
+- **F33 `run_step`**: the sphere wall step (`MoveStep::WallSphere`, selectors 2 and 3 of row 5) panics with "the sphere wall step ... is
+  ported by the part rest_physics_steps_c": F5 is part c's. Plan id F33, F5; evidence: the brief (D-4b-10). A move word that selects it
+  cannot run until then; the oracle's words do not select it.
+- **`StepsEnv`** (plan §5): the supertraits above instead of `ResolveEnv + StepCalls + FireCalls + RouteCalls` (not on main).
+- **F9** is `forward_step(world, actor, motion, heading, timed)` as planned; **F34** `first_pushing_actor` also tests the other
+  actor's solid bit (the plan's text puts it in F24 and F27, which share it).
+- **N6 and N7**: the views `solid_to_actors` (territory bit 16) and `burning` (behaviour bit 24) are private functions of `steps.rs`:
+  the flag words are 4a's `flags.rs`, which the brief forbids me to edit. `BURNS` (`KindFlag(0x8002_0000)`) is private for the same
+  reason (4d names it `KindFlag::BURNS`).
+- **C10 / C24 NaN**: as in part a, a NaN radius (`probe_height`) is outside the domain (the console stops at the compare).
+
+### Glitch candidates and narrowed domains
+
+- **G8** (`MoveStep::decode`): "physics: move step row R has no entry N"; DEVIATIONS row in `integration/deviations.md`; unit test per
+  hole (row 4: every selector; row 2's selector 2; every selector past the end of a row).
+- **Narrowed (oracle only):** vertex radius not 0 (a model that was measured; the unmeasured path is `measure_model`'s, compared in
+  `model_draw.toml`); the cube range (0, 0) for none (a start of 0 with a count reads address 0); every floor record tinted (an untinted
+  record is tinted through the fade overlay, compared in `rotation_flags_floor_probe.toml`); no route step (see Findings).
+
+### C lookups
+
+`func_8010B1F4`, `B330`, `B410`, `B514`, `B71C`, `B800`, `B8A4`, `B910`, `B94C`, `AFF8` .. `B190`, `B990`, `BA80`, `BAEC`, `BB5C`, `BCC8`,
+`BDB0`, `BF4C`, `BFA4`, `C100`, `C2D8`, `C3A8`, `C3E8`, `C460`, `C4AC` (kind "plan unclear" and the [D] sites the brief names: the
+contract rows give the callees but not the order of the stores, the operands, the arguments of the table's steps or the table's
+entries): the C showed the table's rows (the selector to function map, the null entry of the route row, row 4 absent), that the
+forward steps differ in the angle (yaw / pitch and yaw / negated pitch) and the product `speed * delta`, that `B514` moves the actor
+before the hit test and `B1F4` only on a miss, that `B71C` casts to the actor's own position and `B330` against all providers, that
+the pool's 12-byte element holds the marker at +0 and the flags at +8, and that the sphere push multiplies by the *other's*
+collision scale.
+
+### Findings
+
+- **[G]** G8, G9, G10: DEVIATIONS rows in the fragment.
+- **[Q]** `bt_core::math::vec3::add_assign_direction` did not keep its documented order in the optimised build: the store of `y` (before the
+  yaw's table lookup, which can stop) was moved behind the possible stop, so a yaw of 1e12 left `y` unchanged where the console has stored
+  it. The oracle showed it in the pitched forward steps (64 of 199 stopping cases per entry). Fixed with one `std::hint::black_box(&dst.y)`
+  after the store (the one change to code on main). `bt_core/math/vec3.toml` did not see it (its cases kept the length and the pitch at values
+  whose store lands either way, or the call was not inlined there).
+- **[Q]** The route steps of the table (`subaddierouteDll_entrypoint_8` and `_9`, 4a's overlay code) are not selected by the oracle's
+  move words: their cases read the route graph (directory, handle table, graph blocks), which only `navigation_route_entries_follow.toml`
+  builds. The arms of `run_step` for them (`follow_territory(world, actor, previous)` and `follow_territory_sliding(.., results.any(BUMPED_ACTOR))`)
+  are covered by nothing but reading (assumption \[A\]); a follow-up could add the graph to this spec.
+- **[A]** The kinds of the oracle's actors are one getter with one descriptor (`kind_a.info`); the flags that matter are the second word's bit 17
+  (`BURNS`) and the message hook's reply.
+- **[A]** `normal_place`: the adapter tells the wall normal and the floor normal of `D_80136F30` and `D_80136F40` apart by value (a query passes one of
+  the two); the test keeps the two different.
+- **[D]** the rows in `integration/decomp_notes.md` (callees called without the actor; `void` functions that leave a result).
+- **[E]** `forward_step` is one body for six originals; `add_velocity_step` for two; the table is a `match`.
+- **B-10:** `func_8010BB5C` switches the values off (`b10 = ...`); a row in `integration/deviations_sec5.md` (unreachable). The angle
+  functions (forward steps, turn, slide) compare with the values on and show no mismatch (`BF4C` has `b10` as `func_80102844` has).
+
+### Mutation check notes
+
+First job (ticket w7-0001, 173 mutants over every comparison, constant, order, argument and arm of the 29 functions): 163 caught,
+7 survived, 1 expected-equivalent, 2 caught by unit tests only, no build error, none not applied.
+
+- **Survivors closed by cases** (the second job re-runs them): the boundary `position.y < end.y` of `lift_onto_floor_step` and
+  `slow_fall_step` (the stub's far point is now at the actor's height, or where the slow fall leaves it, in a third of the cases); the
+  other actor's kind in `spread_fire` (the actors have two kinds now, `kind_a.info` and `kind_b.info`, whose flags differ); the model
+  radius 1 and a radius of 0x8000 or more (read unsigned) of `push_out_of_actor_cylinder`; the side boundary of `slide_out_of_circle`
+  (a move straight at the obstacle: the difference of the headings is exactly 0; it stays a survivor, see below); the boundary of `push_out_of_actor_sphere` (the other's
+  sphere touches the point's sphere exactly).
+- **`follow_volumes_step` "none test" `next < 0` for `next == -1`: equivalent** for the domain (the volume search answers -1 or 0 to 62; a
+  value below -1 is not a territory volume).
+- **`MoveSteps::follows_ground` without the snap's selector: only a unit test** (it is F5's radius choice, which part c uses; no step of this
+  part calls it).
+- **`MoveResult::all` as `any`: `caught-unit` in the first job**: the random masks of `func_8010BAEC` rarely were subsets of the result
+  bits. The masks are now a subset of the six result bits in three quarters of the cases (the second job re-runs it).
+
+Second job (w7-0002, the 10 mutants above): the two boundaries of the lift and the slow fall, the other's kind, the unsigned radius and
+the sphere boundary were caught; three needed more: the radius test of `push_out_of_actor_cylinder` (`model_radius == 1`; now a case with
+the other's radius 1 and the point on its axis), `MoveResult::all` as `any` (a mask of 0 is now drawn: "all of none" holds) and the side
+of `slide_out_of_circle`. **The side boundary `side >= 0.0` is equivalent:** the turn side only picks between `along` and `along + 180`,
+and the slide is `cos(h - a) * length` along `a`, the same displacement for both (no case differs, also with the heading exactly on the
+obstacle); it carries `expect = "equivalent"`. Third job (w7-0003): `m131`, `m152`, `m173` (see the final answer for its verdicts).
+
+### Deferred entries closed
+
+None.
+
+### Runs
+
+Oracle runs until green: about 14 (all faults of the adapter, the spec or the scene except the `add_assign_direction` order and the move of
+`y` in `vertical_velocity_step`).
