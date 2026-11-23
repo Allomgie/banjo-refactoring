@@ -1,0 +1,89 @@
+# Harness specification for bt_game_core::world::scene::map_layers (plan
+# g1/scene_map.md; docs/VERIFICATION.md §4), step rest_scene_map_b:
+# func_800BF7E0 (core2/1E97EF0.c, decomp dd255b2), a frame of the layers'
+# lighting.
+#
+# Per layer with point lights: the layer's vertices (func_800BEB64), its light
+# section (func_800BEBD4, which asks the stub func_800B27A0 for the model's
+# vertex normals) and its number of vertex sets (func_800BEB98) go to the point
+# lights' update (_rtlight_entrypoint_2); then, per layer with vertex effects,
+# the effects' frame (_vpmodule_entrypoint_2). The three getters of part a run
+# for real (`allow`).
+#
+# A file of its own: the light section of a layer without a model is a read
+# through NULL in the original (the port panics, see scene_map_light.toml), so
+# the block's model words are not `nullable` here, as there. The other pointer
+# fields (the point lights, the two vertex sets, the vertex-effect section and
+# the vertex effects) are NULL in about a quarter of the cases and otherwise
+# point to an object of their own. The vertex-set byte is 0 or 1 (plan T5: the
+# set-up stores 0 and the flip is `^ 1`); the port panics beyond (unit-tested).
+#
+# The vertex effects have no identity in the port (the record is empty): the
+# adapter logs, for each call, the next layer's effects word in layer order
+# (the layers with effects only), so that the order and the count of the calls
+# are compared; which layer's section goes with them is the call's second
+# argument.
+
+module = "bt_game_core::world::scene::map_layers"
+tu = "core2/1E97EF0.c"
+verification = "snapshot"
+callees = "function"
+cases = 1500
+
+[[layout]]
+name = "LightingBlock"
+size = 0x1B4
+fields = [
+  # layer 0 record (+0x00..+0x2B).
+  { offset = 0x8, type = "ptr", name = "point_lights0", points_to = "Handle", nullable = true },
+  { offset = 0xC, type = "ptr", name = "model0", points_to = "Handle" },
+  { offset = 0x10, type = "ptr", name = "first_vertices0", points_to = "Handle", nullable = true },
+  { offset = 0x14, type = "ptr", name = "second_vertices0", points_to = "Handle", nullable = true },
+  { offset = 0x18, type = "ptr", name = "vertex_effect_section0", points_to = "Handle", nullable = true },
+  { offset = 0x1C, type = "ptr", name = "vertex_effects0", points_to = "Handle", nullable = true },
+  { offset = 0x29, type = "u8", name = "vertex_set0", range = [0.0, 1.0], special = [0, 1] },
+  # layer 1 record (+0x2C..+0x57).
+  { offset = 0x34, type = "ptr", name = "point_lights1", points_to = "Handle", nullable = true },
+  { offset = 0x38, type = "ptr", name = "model1", points_to = "Handle" },
+  { offset = 0x3C, type = "ptr", name = "first_vertices1", points_to = "Handle", nullable = true },
+  { offset = 0x40, type = "ptr", name = "second_vertices1", points_to = "Handle", nullable = true },
+  { offset = 0x44, type = "ptr", name = "vertex_effect_section1", points_to = "Handle", nullable = true },
+  { offset = 0x48, type = "ptr", name = "vertex_effects1", points_to = "Handle", nullable = true },
+  { offset = 0x55, type = "u8", name = "vertex_set1", range = [0.0, 1.0], special = [0, 1] },
+]
+
+[[layout]]
+name = "Handle"
+size = 0x10
+fields = []
+
+[[state]]
+name = "map"
+global = "D_801285B0"
+layout = "LightingBlock"
+
+# The light section is a word: any (random per case, the same on both sides).
+[[function]]
+original = "func_800BF7E0"
+rust = "update_map_lighting"
+allow = ["func_800BEB64", "func_800BEBD4", "func_800BEB98"]
+inputs = []
+stubs = [
+  { callee = "func_800B27A0", args = ["ptr"], returns = "u32", value = "random" },
+  { callee = "_rtlight_entrypoint_2", args = ["ptr", "ptr", "u32", "i32"] },
+  { callee = "_vpmodule_entrypoint_2", args = ["ptr", "ptr"] },
+]
+notes = "The section the lights are given is the stub's word as it is; the vertex count is 1 or 2 by the layer's second vertex set. Both layers' lights come before either layer's effects."
+
+# The model has no such section: the light section is 0, the port's None.
+[[function]]
+original = "func_800BF7E0"
+rust = "update_map_lighting (no section)"
+allow = ["func_800BEB64", "func_800BEBD4", "func_800BEB98"]
+inputs = []
+stubs = [
+  { callee = "func_800B27A0", args = ["ptr"], returns = "u32", value = 0 },
+  { callee = "_rtlight_entrypoint_2", args = ["ptr", "ptr", "u32", "i32"] },
+  { callee = "_vpmodule_entrypoint_2", args = ["ptr", "ptr"] },
+]
+notes = "The light section is 0: the lights are given none."

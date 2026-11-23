@@ -1111,6 +1111,15 @@ mod tests {
         fn evict_assets(&mut self) {
             unreachable!("ModelWorld::evict_assets is not called by this test world")
         }
+
+        #[allow(unused_variables)]
+        fn vertex_effect_record_exists(
+            &mut self,
+            section: Option<crate::actors::framework::world::ModelSectionRef>,
+            id: i32,
+        ) -> bool {
+            unreachable!("ModelWorld::vertex_effect_record_exists is not called by this test world")
+        }
     }
 
     impl TriggerWorld for TestWorld {

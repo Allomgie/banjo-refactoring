@@ -29,8 +29,8 @@
 //!   `func_800BF744` and `func_800BF774` (the plan merges them into
 //!   `scene_map.md`'s F29 and F30). `func_800BFD00` is `map_layers`'
 //!   [`apply_part_selectors`] over the sky's selectors; `func_800BFCD0` is
-//!   written here over the sky's [`PartSelectors`] fields, since the map's
-//!   `PartSelectors::set` (F29) is not on main.
+//!   [`PartSelectors::set`] (F29) over the sky's selectors, behind its own
+//!   domain check.
 //! * The original's second parameter of `func_800BFD6C` is unused; its
 //!   first, the display list, goes to the perspective.
 //! * A layer's drawn vertex set is an index word that the original uses
@@ -101,7 +101,7 @@ impl Sky {
 const SKY_NEAR: f32 = 5.0;
 
 /// `func_800BFCD0`. Stores a part's value in the sky's selectors and raises
-/// the highest part set so far to the part.
+/// the highest part set so far to the part ([`PartSelectors::set`]).
 ///
 /// # Panics
 ///
@@ -115,11 +115,7 @@ pub fn set_sky_part<W: SceneState>(world: &mut W, part: i32, value: i32) {
         (1..=PartSelectors::CAPACITY as i32).contains(&part),
         "sky part selectors: the part is one of the 59 the block has room for"
     );
-    let selectors = &mut world.scene_mut().sky.part_selectors;
-    selectors.values[(part - 1) as usize] = value;
-    if part > selectors.highest {
-        selectors.highest = part;
-    }
+    world.scene_mut().sky.part_selectors.set(part, value);
 }
 
 /// `func_800BFD00`. Gives the draw settings every part's value of the sky's

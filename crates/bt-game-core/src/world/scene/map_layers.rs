@@ -39,9 +39,25 @@
 //! | `func_800BF710` | [`update_map_sections`] (F32) |
 //! | `func_800BF8BC` | [`load_map_model`] (F34) |
 //!
-//! The rest of the plan (F25 to F29, F31, F33, F35 to F37; `func_800BF8B0`
-//! and `func_800BFAA4` are F35, `MapModel::sections_enabled`) is ported by
-//! the plan's later parts.
+//! and the plan's rest, part `rest_scene_map_b` (wave 4b):
+//!
+//! | Original | Rust |
+//! |---|---|
+//! | `func_800BF4DC` | [`set_layer_visible`] (F25) |
+//! | `func_800BF544` | [`set_layer_mesh_effects_enabled_except`] (F26) |
+//! | `func_800BF68C` | [`finish_map_model_load`] (F27) |
+//! | `func_800BF6B8` | [`section_check`] (F28) |
+//! | `func_800BF704` | [`Scene::map_model`] (F31) |
+//! | `func_800BF744` | [`PartSelectors::set`] (F29) |
+//! | `func_800BF7E0` | [`update_map_lighting`] (F33) |
+//! | `func_800BF8B0`, `func_800BFAA4` | [`MapModel::sections_enabled`] (F35) |
+//! | `func_800BF8E4` | [`map_light_state`] (F36) |
+//! | `func_800BF99C` | [`set_layer_effect_enabled`] (F37) |
+//!
+//! Dropped (D-20, the heap becomes Rust ownership): `func_800BF58C`, the
+//! defragmentation of the block's pointers (the point buffer, the zone set,
+//! the mesh groups, the vertex effects, the point-light grids and the
+//! sections' records): the handles are not moved in the port.
 //!
 //! Original globals: `D_801285B0` is [`MapModel`]; its byte +0x77, which
 //! `func_800BE9B0` and `func_800BF3E4` test, is the number of the sections'
@@ -99,10 +115,10 @@
 //!   collision list and has no caller in the game.
 
 use super::sky_layers::flip_vertex_sets;
-use super::{MapLayer, SceneState, SceneWorld};
+use super::{MapLayer, Scene, SceneState, SceneWorld};
 use crate::actors::framework::world::{
-    AssetRef, MeshGroupsRef, ModelRenderWorld, ModelSectionRef, ModelWorld, PointLightGridRef,
-    TextureBlockRef, VertexBufferRef, ZoneSetRef,
+    AssetRef, LightingWorld, MeshGroupsRef, ModelRenderWorld, ModelSectionRef, ModelWorld,
+    PointLightGridRef, TextureBlockRef, VertexBufferRef, ZoneSetRef,
 };
 use crate::world::manager::{ManagerWorld, MapId};
 use crate::world::spatial::GeometryWorld;
@@ -207,6 +223,27 @@ impl Default for PartSelectors {
 impl PartSelectors {
     /// R-4.11: the original has room for 59 and does not test.
     pub const CAPACITY: usize = 59;
+
+    /// F29 \[fixed; O5 narrowed: Q-4b1-6\]. Stores a part's value and raises
+    /// `highest` to the part.
+    ///
+    /// # Panics
+    ///
+    /// For a part outside 1 to 59: the original writes the count itself for a
+    /// part of 0 and the words behind the block's selectors above 59 (a
+    /// narrowed domain: the game's callers set parts 1 and up).
+    #[doc(alias = "func_800BF744")]
+    #[doc(alias = "func_800BFCD0")]
+    pub fn set(&mut self, part: i32, value: i32) {
+        assert!(
+            (1..=PartSelectors::CAPACITY as i32).contains(&part),
+            "part selectors: the part is one of the 59 the block has room for"
+        );
+        self.values[(part - 1) as usize] = value;
+        if part > self.highest {
+            self.highest = part;
+        }
+    }
 }
 
 /// F30 \[fixed\]. Gives the draw settings every part's value, from part 1 to
@@ -274,11 +311,14 @@ pub struct MapModel {
 }
 
 impl MapModel {
-    /// The sections' byte (`MapModel` +0x77): the number of the sections'
-    /// records, kept in one byte (O1). The plan's F35 (`func_800BF8B0`,
-    /// `func_800BFAA4`) is this accessor; its step is a later part of the
-    /// plan, which takes this helper over under its name.
-    fn sections_byte(&self) -> u8 {
+    /// F35 \[fixed\]. The sections' byte (`MapModel` +0x77): the number of
+    /// the sections' records, kept in one byte (O1; Q-4dL7-26). The original
+    /// has two copies of the getter: `func_800BF8B0` reads the byte, and
+    /// `func_800BFAA4` asks `func_800BF704` for the block and reads it there.
+    /// `func_800BF8B0` has no caller in the game (decomp `dd255b2`).
+    #[doc(alias = "func_800BF8B0")]
+    #[doc(alias = "func_800BFAA4")]
+    pub fn sections_enabled(&self) -> u8 {
         self.sections.records.len() as u8
     }
 
@@ -423,14 +463,24 @@ impl MapModel {
     /// translucent model, and an opaque model or sections.
     #[doc(alias = "func_800BF3E4")]
     pub fn has_translucent_pass(&self) -> bool {
-        (self.row.opaque_model != 0 || self.sections_byte() != 0) && self.row.translucent_model != 0
+        (self.row.opaque_model != 0 || self.sections_enabled() != 0)
+            && self.row.translucent_model != 0
+    }
+}
+
+impl Scene {
+    /// F31 \[fixed\]. The map's block, as the leaves and `kit::section` reach
+    /// it. In the original a getter of the block's address (15 callers).
+    #[doc(alias = "func_800BF704")]
+    pub fn map_model(&self) -> &MapModel {
+        &self.map
     }
 }
 
 /// F4 \[fixed\]. With sections: the sections' step before the frame's draw.
 #[doc(alias = "func_800BE9B0")]
 pub fn prepare_map_sections<W: SceneState + SceneWorld>(world: &mut W) {
-    if world.scene().map.sections_byte() != 0 {
+    if world.scene().map.sections_enabled() != 0 {
         world.prepare_sections_for_draw();
     }
 }
@@ -526,7 +576,7 @@ pub fn draw_map_layer<W: MapDraw>(world: &mut W, list: &mut DisplayList, layer: 
 #[doc(alias = "func_800BE9E4")]
 pub fn draw_opaque_map<W: MapDraw>(world: &mut W, list: &mut DisplayList) {
     draw_map_layer(world, list, MapLayer::Opaque);
-    if world.scene().map.sections_byte() != 0 {
+    if world.scene().map.sections_enabled() != 0 {
         world.draw_opaque_sections(list);
     }
 }
@@ -536,7 +586,7 @@ pub fn draw_opaque_map<W: MapDraw>(world: &mut W, list: &mut DisplayList) {
 #[doc(alias = "func_800BEA24")]
 pub fn draw_translucent_map<W: MapDraw>(world: &mut W, list: &mut DisplayList) {
     draw_map_layer(world, list, MapLayer::Translucent);
-    if world.scene().map.sections_byte() != 0 {
+    if world.scene().map.sections_enabled() != 0 {
         world.draw_translucent_sections(list);
     }
 }
@@ -552,7 +602,7 @@ pub fn section_value_at<W: SceneState + GeometryWorld>(
     point: &Vec3,
     value: &mut f32,
 ) -> i32 {
-    if world.scene().map.sections_byte() == 0 {
+    if world.scene().map.sections_enabled() == 0 {
         return 0;
     }
     match world.section_water_level_at(point) {
@@ -567,7 +617,7 @@ pub fn section_value_at<W: SceneState + GeometryWorld>(
 /// F9 \[fixed\]. With sections: the sections' refresh (one caller, the party).
 #[doc(alias = "func_800BEAF4")]
 pub fn refresh_map_sections<W: SceneState + SceneWorld>(world: &mut W) {
-    if world.scene().map.sections_byte() != 0 {
+    if world.scene().map.sections_enabled() != 0 {
         world.refresh_sections();
     }
 }
@@ -599,7 +649,7 @@ pub fn free_map_model<W: SceneWorld>(world: &mut W) {
 /// F32 \[fixed\]. With sections: their frame.
 #[doc(alias = "func_800BF710")]
 pub fn update_map_sections<W: SceneState + SceneWorld>(world: &mut W) {
-    if world.scene().map.sections_byte() != 0 {
+    if world.scene().map.sections_enabled() != 0 {
         world.update_sections();
     }
 }
@@ -608,6 +658,139 @@ pub fn update_map_sections<W: SceneState + SceneWorld>(world: &mut W) {
 #[doc(alias = "func_800BF8BC")]
 pub fn load_map_model<W: SceneWorld>(world: &mut W, map: MapId) {
     world.load_map_textures(map);
+}
+
+/// F25 \[fixed\]. Makes a layer visible or not: when the value differs from
+/// the stored byte and the layer has mesh groups, switches their mesh
+/// effects (K&R: the value reaches the callee in its register); then stores
+/// the low byte.
+///
+/// The comparison is made on the whole `int` against the stored byte, so a
+/// value of 256 differs from a stored 0 (the effects are switched with 256)
+/// and stores 0.
+#[doc(alias = "func_800BF4DC")]
+pub fn set_layer_visible<W: SceneState + SceneWorld>(world: &mut W, layer: MapLayer, visible: i32) {
+    let record = world.scene().map.layer(layer);
+    if visible != i32::from(record.visible)
+        && let Some(groups) = record.mesh_groups
+    {
+        world.set_mesh_effects_enabled(groups, visible);
+    }
+    world.scene_mut().map.layer_mut(layer).visible = visible as u8;
+}
+
+/// F26 \[fixed\]. Switches a layer's mesh effects but for the kinds of a
+/// mask. No caller in the game (decomp `dd255b2`).
+#[doc(alias = "func_800BF544")]
+pub fn set_layer_mesh_effects_enabled_except<W: SceneState + SceneWorld>(
+    world: &mut W,
+    layer: MapLayer,
+    enabled: i32,
+    kinds: u32,
+) {
+    if let Some(groups) = world.scene().map.layer(layer).mesh_groups {
+        world.set_mesh_effects_enabled_except(groups, enabled, kinds);
+    }
+}
+
+/// F27 \[fixed\]. The leaf's set-up of both layers (lights, effects,
+/// textures), then the light state back to "not worked out" (-1).
+#[doc(alias = "func_800BF68C")]
+pub fn finish_map_model_load<W: SceneState + SceneWorld>(world: &mut W) {
+    world.set_up_map_layers();
+    world.scene_mut().map.light_state = -1;
+}
+
+/// F28 \[fixed\]. What the sections say to the world-bounds check: nothing
+/// for a map without sections, else whether they lost the player.
+#[doc(alias = "func_800BF6B8")]
+pub fn section_check<W: SceneState + SceneWorld>(world: &mut W) -> SectionCheck {
+    if world.scene().map.sections_enabled() == 0 {
+        return SectionCheck::NoSections;
+    }
+    if world.sections_lost_player() {
+        SectionCheck::Lost
+    } else {
+        SectionCheck::Covered
+    }
+}
+
+/// F33 \[fixed\]. A frame of the layers' lighting: each layer's point lights
+/// (the layer's vertices, its light section, its number of vertex sets), then
+/// each layer's vertex effects. Both layers' lights come before either
+/// layer's vertex effects.
+///
+/// # Panics
+///
+/// For a layer with point lights but no model (see [`layer_light_section`]),
+/// and for a layer whose `vertex_set` is not 0 or 1 (see
+/// [`MapModel::layer_vertices`]).
+#[doc(alias = "func_800BF7E0")]
+pub fn update_map_lighting<W: SceneState + SceneWorld + ModelWorld + LightingWorld>(world: &mut W) {
+    for layer in MapLayer::ALL {
+        if let Some(grid) = world.scene().map.layer(layer).point_lights {
+            let vertices = world.scene().map.layer_vertices(layer);
+            let section = layer_light_section(world, layer);
+            let frames = world.scene().map.layer_vertex_set_count(layer);
+            world.update_map_point_lights(grid, vertices, section, frames);
+        }
+    }
+    for layer in MapLayer::ALL {
+        let record = world.scene_mut().map.layer_mut(layer);
+        if let Some(mut effects) = record.vertex_effects.take() {
+            let section = record.vertex_effect_section;
+            world.update_vertex_effects(&mut effects, section);
+            world.scene_mut().map.layer_mut(layer).vertex_effects = Some(effects);
+        }
+    }
+}
+
+/// F36 \[fixed, 4b\]. 0, 1 or 2, worked out once per map and kept: 1 with
+/// point lights on a layer, 2 with vertex effects whose section has the
+/// record 0 (the later layer and the later test win). While the state is not
+/// -1 it is returned as it is, sign-extended.
+#[doc(alias = "func_800BF8E4")]
+pub fn map_light_state<W: SceneState + ModelWorld>(world: &mut W) -> i32 {
+    if world.scene().map.light_state == -1 {
+        let mut state = 0;
+        for layer in MapLayer::ALL {
+            let record = world.scene().map.layer(layer);
+            let (lights, effects, section) = (
+                record.point_lights.is_some(),
+                record.vertex_effects.is_some(),
+                record.vertex_effect_section,
+            );
+            if lights {
+                state = 1;
+            }
+            if effects && world.vertex_effect_record_exists(section, 0) {
+                state = 2;
+            }
+        }
+        world.scene_mut().map.light_state = state;
+    }
+    i32::from(world.scene().map.light_state)
+}
+
+/// F37 \[fixed\]. Switches one effect of a layer: its vertex effect with the
+/// id, then its mesh effect of the mesh id. No caller in the game (decomp
+/// `dd255b2`).
+#[doc(alias = "func_800BF99C")]
+pub fn set_layer_effect_enabled<W: SceneState + SceneWorld>(
+    world: &mut W,
+    layer: MapLayer,
+    id: i32,
+    enabled: i32,
+) {
+    let record = world.scene_mut().map.layer_mut(layer);
+    if let Some(mut effects) = record.vertex_effects.take() {
+        let section = record.vertex_effect_section;
+        world.set_vertex_effect_enabled(&mut effects, section, id, enabled);
+        world.scene_mut().map.layer_mut(layer).vertex_effects = Some(effects);
+    }
+    if let Some(groups) = world.scene().map.layer(layer).mesh_groups {
+        world.set_mesh_effect_enabled(groups, id, enabled);
+    }
 }
 
 #[cfg(test)]
@@ -624,6 +807,50 @@ mod tests {
         assert_eq!(SectionCheck::NoSections as i32, 0);
         assert_eq!(SectionCheck::Covered as i32, 1);
         assert_eq!(SectionCheck::Lost as i32, 2);
+    }
+
+    #[test]
+    fn a_part_is_stored_and_raises_the_highest_part() {
+        let mut selectors = PartSelectors::default();
+        selectors.set(2, 20);
+        assert_eq!((selectors.highest, selectors.values[1]), (2, 20));
+        selectors.set(1, 10);
+        assert_eq!((selectors.highest, selectors.values[0]), (2, 10));
+        selectors.set(2, -5);
+        assert_eq!((selectors.highest, selectors.values[1]), (2, -5));
+        selectors.set(59, i32::MIN);
+        assert_eq!((selectors.highest, selectors.values[58]), (59, i32::MIN));
+    }
+
+    #[test]
+    #[should_panic(expected = "part selectors: the part is one of the 59 the block has room for")]
+    fn part_zero_has_no_selector() {
+        PartSelectors::default().set(0, 1);
+    }
+
+    #[test]
+    #[should_panic(expected = "part selectors: the part is one of the 59 the block has room for")]
+    fn part_sixty_has_no_selector() {
+        PartSelectors::default().set(60, 1);
+    }
+
+    #[test]
+    fn a_map_starts_with_light_state_zero_and_the_scene_hands_out_its_block() {
+        let mut scene = Scene::default();
+        assert_eq!(scene.map.light_state, 0);
+        scene.map.row.map = 7;
+        assert!(std::ptr::eq(scene.map_model(), &scene.map));
+    }
+
+    #[test]
+    fn the_sections_byte_is_the_number_of_records() {
+        let mut map = MapModel::default();
+        assert_eq!(map.sections_enabled(), 0);
+        map.sections.records = vec![MapSection::default(); 3];
+        assert_eq!(map.sections_enabled(), 3);
+        // the original keeps the count in one byte
+        map.sections.records = vec![MapSection::default(); 257];
+        assert_eq!(map.sections_enabled(), 1);
     }
 
     /// A world that is only the scene's state.

@@ -808,6 +808,15 @@ mod marker_tests {
         fn evict_assets(&mut self) {
             unreachable!("evict_assets is not called by clip_planes")
         }
+
+        #[allow(unused_variables)]
+        fn vertex_effect_record_exists(
+            &mut self,
+            section: Option<crate::actors::framework::world::ModelSectionRef>,
+            id: i32,
+        ) -> bool {
+            unreachable!("ModelWorld::vertex_effect_record_exists is not called by this test world")
+        }
         fn hit_volumes(
             &self,
             _: crate::actors::framework::world::AssetRef,

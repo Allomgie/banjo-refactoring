@@ -538,6 +538,14 @@ pub trait ModelWorld {
     /// Empties the asset cache but for the resident assets (`func_800D6C64`;
     /// `g1/manager.md` F19, D-4b-5).
     fn evict_assets(&mut self);
+
+    /// Whether a vertex-effect section holds a record of an id
+    /// (`_dbvpl_entrypoint_0`, `bt_assets::model`'s vertex-effect section;
+    /// `g1/scene_map.md` C26, `g1/manager.md` §5, D-4b-5). The section is the
+    /// layer's own word as it is: the original is given NULL only in a state
+    /// the game does not make (a layer with vertex effects has the section
+    /// they were made from).
+    fn vertex_effect_record_exists(&mut self, section: Option<ModelSectionRef>, id: i32) -> bool;
 }
 
 /// A list of vertices a model is drawn or posed from: a buffer of an
@@ -1665,6 +1673,19 @@ pub trait LightingWorld {
     /// The end of the frame's lights (`func_800C8A08`; `g1/manager.md` F11,
     /// D-4b-5).
     fn end_light_frame(&mut self);
+
+    /// A frame of a layer's map point lights: rewrites the vertex colours of
+    /// the cells that changed (`_rtlight_entrypoint_2`,
+    /// `bt_render::lighting::map_point_lights`; `g1/scene_map.md` C24,
+    /// `g1/manager.md` §5, D-4b-5). `frames` is the layer's number of vertex
+    /// sets.
+    fn update_map_point_lights(
+        &mut self,
+        grid: PointLightGridRef,
+        vertices: Option<VertexBufferRef>,
+        section: Option<ModelSectionRef>,
+        frames: i32,
+    );
 }
 
 /// Up-calls into `bt_audio::music` (R-lower, form 2; the owner is 4b's group

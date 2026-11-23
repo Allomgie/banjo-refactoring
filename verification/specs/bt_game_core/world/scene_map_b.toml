@@ -1,0 +1,249 @@
+# Harness specification for bt_game_core::world::scene::map_layers (plan
+# g1/scene_map.md; docs/VERIFICATION.md §4), step rest_scene_map_b (the plan's
+# rest, part b): the layer switches, the leaves' set-up and check, the part
+# selectors' setter, the sections' byte and the light state (core2/1E97EF0.c,
+# decomp dd255b2): func_800BF4DC, BF544, BF99C, BF68C, BF6B8, BF704, BF744,
+# BF8B0, BFAA4, BF8E4. (func_800BF7E0 is in scene_map_lighting.toml, the tint's
+# functions in scene_map_tint.toml; func_800BF58C is dropped, D-20.)
+#
+# The block D_801285B0 is one state block of 0x1B4 bytes (plan T9) with the
+# fields these functions read: per layer the mesh groups (+0x04 / +0x30), the
+# point lights (+0x08 / +0x34), the vertex-effect section (+0x18 / +0x44), the
+# vertex effects (+0x1C / +0x48) and the visible byte (+0x2B / +0x57); the
+# sections' byte (+0x77), the light state (+0x84, a signed byte) and the part
+# selectors (+0x88 the highest part, then the 59 values). The pointer fields
+# are NULL in about a quarter of the cases and otherwise point to an object of
+# their own: the port's handles are those references. Every other byte is 0 in
+# the generated cases (none of these functions writes it, which the comparison
+# of the whole block shows).
+#
+# The callees are stubs (R-reach): the mesh groups' three switches
+# (_idworldmake_entrypoint_5, _6, _7), the vertex effects' switch
+# (_vpmodule_entrypoint_4), the leaves (_gcmapDll_entrypoint_1,
+# _gcmapsects_entrypoint_24) and the vertex-effect section's record test
+# (_dbvpl_entrypoint_0). func_800BFAA4 runs func_800BF704 for real (`allow`).
+#
+# The vertex effects have no identity in the port (the record is empty): the
+# adapter logs the layer's pointer word for them; that the port hands the
+# right layer's effects on is seen through the presence test (Some only for a
+# non-NULL word), the section it passes along and the write-back of the block.
+
+module = "bt_game_core::world::scene::map_layers"
+tu = "core2/1E97EF0.c"
+verification = "snapshot"
+callees = "function"
+cases = 1500
+
+[[layout]]
+name = "MapBlockB"
+size = 0x1B4
+fields = [
+  # layer 0 record (+0x00..+0x2B).
+  { offset = 0x4, type = "ptr", name = "mesh_groups0", points_to = "Handle", nullable = true },
+  { offset = 0x8, type = "ptr", name = "point_lights0", points_to = "Handle", nullable = true },
+  { offset = 0x18, type = "ptr", name = "vertex_effect_section0", points_to = "Handle", nullable = true },
+  { offset = 0x1C, type = "ptr", name = "vertex_effects0", points_to = "Handle", nullable = true },
+  { offset = 0x2B, type = "u8", name = "visible0", range = [0.0, 255.0], special = [0, 1, 2, 255] },
+  # layer 1 record (+0x2C..+0x57).
+  { offset = 0x30, type = "ptr", name = "mesh_groups1", points_to = "Handle", nullable = true },
+  { offset = 0x34, type = "ptr", name = "point_lights1", points_to = "Handle", nullable = true },
+  { offset = 0x44, type = "ptr", name = "vertex_effect_section1", points_to = "Handle", nullable = true },
+  { offset = 0x48, type = "ptr", name = "vertex_effects1", points_to = "Handle", nullable = true },
+  { offset = 0x57, type = "u8", name = "visible1", range = [0.0, 255.0], special = [0, 1, 2, 255] },
+  # +0x77: the sections' records, as a byte.
+  { offset = 0x77, type = "u8", name = "sections", range = [0.0, 255.0], special = [0, 1, 2, 255] },
+  # +0x84: 0, 1 or 2 once worked out, -1 before (a signed byte: any value is read back as it is).
+  { offset = 0x84, type = "i8", name = "light_state", range = [-128.0, 127.0], special = [-1, 0, 1, 2, -2, 127, -128] },
+  # +0x88: the highest part set so far, then the 59 values (+0x8C).
+  { offset = 0x88, type = "i32", name = "highest", range = [0.0, 59.0], special = [0, 1, 2, 58, 59] },
+  { offset = 0x8C, type = "i32[59]", name = "values", range = "any", special = [0, 1, -1, 2147483647, -2147483648] },
+]
+
+# What a handle of the map's block points to: an object of its own, which
+# the functions never read (they pass the pointers on).
+[[layout]]
+name = "Handle"
+size = 0x10
+fields = []
+
+[[state]]
+name = "map"
+global = "D_801285B0"
+layout = "MapBlockB"
+
+# ---- the layers' switches ----
+#
+# A layer is an input, 0 (opaque) or 1 (translucent), Q-4b1-6; the original
+# indexes the block by layer * 0x2C and the port by the enum.
+
+# F25. The value is compared as an int against the stored byte (256 differs
+# from a stored 0, and -1 from a stored 255); with a difference and mesh groups
+# the mesh effects are switched, and the K&R call leaves the value in the
+# callee's second register; the low byte is stored either way.
+[[function]]
+original = "func_800BF4DC"
+rust = "set_layer_visible"
+inputs = [
+  { name = "layer", type = "i32", range = [0.0, 1.0], special = [0, 1] },
+  { name = "visible", type = "i32", range = "any", special = [0, 1, 2, 255, 256, 257, -1, -255, -256, 2147483647, -2147483648] },
+]
+stubs = [
+  { callee = "_idworldmake_entrypoint_5", args = ["ptr", "i32"] },
+]
+notes = "Compares the whole int with the stored byte, stores the low byte: the specials 255, 256, 257, -1 against the stored 0, 1, 2, 255 tell the int comparison from a comparison of bytes. The stub is given the mesh groups and the value."
+
+# F26. The layer's mesh groups, if any: the switch but for the kinds of a mask.
+[[function]]
+original = "func_800BF544"
+rust = "set_layer_mesh_effects_enabled_except"
+inputs = [
+  { name = "layer", type = "i32", range = [0.0, 1.0], special = [0, 1] },
+  { name = "enabled", type = "i32", range = "any", special = [0, 1, -1, 256, 2147483647, -2147483648] },
+  { name = "kinds", type = "u32", range = "any", special = [0, 1, 2, 255, 0xFFFFFFFF, 0x80000000] },
+]
+stubs = [
+  { callee = "_idworldmake_entrypoint_6", args = ["ptr", "i32", "u32"] },
+]
+notes = "No caller in the game (decomp dd255b2)."
+
+# F37. The vertex effect of the id, then the mesh effect of the mesh id; each
+# only with its object. The vertex effects' answer is ignored by the original
+# (the stub answers 0 or 1 per case).
+[[function]]
+original = "func_800BF99C"
+rust = "set_layer_effect_enabled"
+inputs = [
+  { name = "layer", type = "i32", range = [0.0, 1.0], special = [0, 1] },
+  { name = "id", type = "i32", range = "any", special = [0, 1, -1, 255, 256, 2147483647, -2147483648] },
+  { name = "enabled", type = "i32", range = "any", special = [0, 1, -1, 256, 2147483647, -2147483648] },
+]
+stubs = [
+  { callee = "_vpmodule_entrypoint_4", args = ["ptr", "ptr", "i32", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "_idworldmake_entrypoint_7", args = ["ptr", "i32", "i32"] },
+]
+notes = "No caller in the game (decomp dd255b2). The effects' pointer word is the layer's (the port's record has no identity: [A], see the header)."
+
+# ---- the leaves' set-up and check ----
+
+# F27. The leaf's set-up of the layers (given the block's address), then the
+# light state to -1.
+[[function]]
+original = "func_800BF68C"
+rust = "finish_map_model_load"
+inputs = []
+stubs = [
+  { callee = "_gcmapDll_entrypoint_1", args = ["ptr"] },
+]
+notes = "The block's address is the stub's argument (the port's up-call has none: the leaf reads the block through SceneState); the adapter logs it. The light state byte (+0x84) is random on entry and -1 afterwards."
+
+# F28. 0 without sections, else 2 if the leaf says non-zero, 1 if it says 0.
+# The leaf's answer is any word, so that "positive" and "is 1" are told from
+# "not 0".
+[[function]]
+original = "func_800BF6B8"
+rust = "section_check"
+returns = "i32"
+inputs = []
+stubs = [
+  { callee = "_gcmapsects_entrypoint_24", args = ["ptr"], returns = "i32", value = "random" },
+]
+notes = "The leaf is asked only with sections (the byte +0x77 not 0). The answer is a random word."
+
+[[function]]
+original = "func_800BF6B8"
+rust = "section_check (answer 0)"
+returns = "i32"
+inputs = []
+stubs = [
+  { callee = "_gcmapsects_entrypoint_24", args = ["ptr"], returns = "i32", value = 0 },
+]
+notes = "The leaf answers 0: the sections hold the player (1) for a map with sections."
+
+[[function]]
+original = "func_800BF6B8"
+rust = "section_check (answer -1)"
+returns = "i32"
+inputs = []
+stubs = [
+  { callee = "_gcmapsects_entrypoint_24", args = ["ptr"], returns = "i32", value = -1 },
+]
+notes = "The leaf answers -1: the sections lost the player (2); the test is not 0, not positive."
+
+# ---- the block's address and the sections' byte ----
+
+# F31. The block's address.
+[[function]]
+original = "func_800BF704"
+rust = "Scene::map_model"
+returns = "ptr"
+inputs = []
+notes = "The address of D_801285B0: the state block itself (the adapter returns its reference). Nothing is written."
+
+# F35. The two copies of the sections' byte.
+[[function]]
+original = "func_800BF8B0"
+rust = "MapModel::sections_enabled"
+returns = "u8"
+inputs = []
+notes = "No caller in the game (decomp dd255b2): the byte +0x77, as it is."
+
+[[function]]
+original = "func_800BFAA4"
+rust = "MapModel::sections_enabled (via func_800BF704)"
+returns = "u8"
+allow = ["func_800BF704"]
+inputs = []
+notes = "The same byte, read through the block's address that func_800BF704 gives."
+
+# ---- the part selectors' setter ----
+
+# F29. Part n (1-based) is the word at +0x88 + 4n; the highest part is raised
+# to n. The part is 1 to 59 (Q-4b1-6: the original writes the count itself for
+# 0 and the words behind the selectors above 59; the port panics there, unit-
+# tested).
+[[function]]
+original = "func_800BF744"
+rust = "PartSelectors::set"
+inputs = [
+  { name = "part", type = "i32", range = [1.0, 59.0], special = [1, 2, 58, 59] },
+  { name = "value", type = "i32", range = "any", special = [0, 1, -1, 2147483647, -2147483648] },
+]
+notes = "The value goes to part n, the highest part rises to n when n is above it (the highest is 0 to 59 in the block, specials 0, 1, 2, 58, 59)."
+
+# ---- the light state ----
+
+# F36. -1: worked out (1 with point lights on a layer, 2 with vertex effects
+# whose section has the record 0: the later layer and the later test win),
+# stored; any other value: returned as it is, sign-extended. The stub of the
+# record test answers 0 or 1 per case (random_bool), or 0, or 1: the first
+# entry cannot tell layer 0's call from layer 1's (the same sequence on both
+# sides), the other two fix the answer.
+[[function]]
+original = "func_800BF8E4"
+rust = "map_light_state"
+returns = "i32"
+inputs = []
+stubs = [
+  { callee = "_dbvpl_entrypoint_0", args = ["ptr", "i32"], returns = "i32", value = "random_bool" },
+]
+notes = "The record test is asked only for a layer with vertex effects, with the id 0 and the layer's section."
+
+[[function]]
+original = "func_800BF8E4"
+rust = "map_light_state (no record)"
+returns = "i32"
+inputs = []
+stubs = [
+  { callee = "_dbvpl_entrypoint_0", args = ["ptr", "i32"], returns = "i32", value = 0 },
+]
+notes = "The record test answers 0: only the point lights count (1)."
+
+[[function]]
+original = "func_800BF8E4"
+rust = "map_light_state (record)"
+returns = "i32"
+inputs = []
+stubs = [
+  { callee = "_dbvpl_entrypoint_0", args = ["ptr", "i32"], returns = "i32", value = 1 },
+]
+notes = "The record test answers 1 for every layer with vertex effects (2, unless a later layer's point lights make it 1 again)."

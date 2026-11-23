@@ -391,3 +391,191 @@ Oracle runs until green: 3 (the first with a missing `allow` of `func_800EE830` 
 functions; the second with the stopping divisor's test, which first compared the low corner's x
 too, see above; the third green). Mutation jobs: 2. Gate (`gate_full.sh 9 --no-stamp`): run
 after the last edit (see the final answer).
+
+## Step rest_scene_map_b (wave 4b): the plan's rest, part b
+
+The 18 functions of `g1/scene_map.md` that the brief names (F25 to F29, F31, F33, F35 to F42; one
+of them, `func_800BF58C`, is dropped): the layer switches, the leaves' set-up and check, the part
+selectors' setter, the sections' byte, the lighting's frame, the light state, and the map tint's
+fade. With this part every function of the plan is on main. Oracle test `world_scene_map`:
+green; the verification kind `snapshot` is confirmed (the functions read the block, call stubs,
+and write at most a few fields of it).
+
+| Original | Rust | Cases | Traps | Mismatches |
+|---|---|---|---|---|
+| `func_800BF4DC` | `set_layer_visible` | 1522 | 0 | 0 |
+| `func_800BF544` | `set_layer_mesh_effects_enabled_except` | 1572 | 0 | 0 |
+| `func_800BF99C` | `set_layer_effect_enabled` | 1584 | 0 | 0 |
+| `func_800BF68C` | `finish_map_model_load` | 1500 | 0 | 0 |
+| `func_800BF6B8` (three entries: leaf answers any word, 0, -1) | `section_check` | 1500 x 3 | 0 | 0 |
+| `func_800BF704` | `Scene::map_model` | 1500 | 0 | 0 |
+| `func_800BF744` | `PartSelectors::set` | 1520 | 0 | 0 |
+| `func_800BF8B0` | `MapModel::sections_enabled` | 1500 | 0 | 0 |
+| `func_800BFAA4` (runs `func_800BF704`) | `MapModel::sections_enabled` | 1500 | 0 | 0 |
+| `func_800BF8E4` (three entries: record test random, 0, 1) | `map_light_state` | 1500 x 3 | 0 | 0 |
+| `func_800BF7E0` (two entries: light section random, none) | `update_map_lighting` | 1500 x 2 | 0 | 0 |
+| `func_800C5770` | `Scene::free_tint` | 1500 | 0 | 0 |
+| `func_800C5778` | `MapTintFade::reset` | 1500 | 0 | 0 |
+| `func_800C57C0` | `Scene::apply_tint` | 1500 | 0 | 0 |
+| `func_800C5968` | `Scene::set_tint` | 10248 | 0 | 0 |
+| `func_800C59F0` | `Scene::set_tint` (duration 0) | 2229 | 0 | 0 |
+| `func_800C57F0` | `update_map_tint` | 1500 | 0 | 0 |
+| `func_800BF58C` | dropped (D-20) | - | - | - |
+
+`func_800BF58C` is the defragmentation of the block's pointers (the point buffer, the zone set,
+the mesh groups, the vertex effects, the point-light grids and the sections' records); the port's
+handles are not moved. `func_800BFAA4` and `func_800BF8B0` are one port, `MapModel::sections_enabled`
+(the part a helper `sections_byte` became it); `func_800C59F0` and `func_800C5968` are one port,
+`Scene::set_tint` (the first with a duration of 0).
+
+### How the specifications are built
+
+Three new files, none of the earlier ones touched.
+
+`scene_map_b.toml`: a block `D_801285B0` (`MapBlockB`) with the fields these functions read: per
+layer the mesh groups, the point lights, the vertex-effect section, the vertex effects and the
+visible byte (specials 0, 1, 2, 255); the sections' byte; the light state (+0x84, a signed byte
+over its whole range, specials -1, 0, 1, 2, -2, 127, -128); the part selectors. Every pointer
+field is NULL in a quarter of the cases and otherwise a reference to an object of the case, which
+is what the port's handles are. The layer is an input, 0 or 1 (Q-4b1-6). `func_800BF4DC`'s value
+takes 0, 1, 2, 255, 256, 257, -1, -255, -256 and the 32-bit extremes against the stored 0, 1, 2,
+255: the comparison is on the `int`. `func_800BF6B8` has three entries (the leaf answers a random
+word, 0, -1); `func_800BF8E4` three (the record test answers `random_bool`, 0, 1: a single
+`random_bool` entry cannot tell layer 0's call from layer 1's, the two fixed entries can).
+`func_800BFAA4` runs `func_800BF704` for real (`allow`). `PartSelectors::set` takes part 1 to 59
+(specials 1, 2, 58, 59) and any value, against a highest part of 0 to 59 in the block.
+
+`scene_map_lighting.toml`: `func_800BF7E0` alone, because its layers' models are not `nullable`
+(the light section of a layer without a model is the glitch candidate of part a: the port
+panics). The three getters of part a run for real (`allow`); `func_800B27A0` answers a random
+word or 0; `_rtlight_entrypoint_2` and `_vpmodule_entrypoint_2` are stubs. The vertex-set byte is
+0 or 1.
+
+`scene_map_tint.toml`: two blocks, the fade `D_8012AA20` (`FadeBlock`, 0x12 bytes) and the map's
+block (only its tint, +0x85 to +0x87), and the scalar `D_8012C760` (the frame's time, 0 to 0.05
+with the usual specials). `func_800BF48C` (part a) runs for real behind `func_800C57C0`, and
+`func_800D8FF8`, `func_800F0E00` and `func_800F10B4` run for real behind `func_800C57F0`. The
+fade's time left (0 to 5) carries the frame's time and its two neighbours as specials (1/60 and
+one step either side, 0.01, 0.05), so that "the time left reaches 0 exactly" and "just above and
+just below" are cases; the fade's duration is 0 to 5 (0 included); the colours are bytes with 0,
+1, 254, 255; the active byte is 0 or 1 (O1: every writer stores 0 or 1). `func_800C5968`'s own
+input, the duration it is given, is any float from -5 to 5 with the specials 0, 0.01, 1, 5, -0.01
+and -1 (the range was 0 to 5 in the first mutation job, see below).
+
+The adapter (`port_tests/src/world_scene_map.rs`, the world `MapWorld`) got the up-calls of the
+new functions as stubs: `_idworldmake_entrypoint_5` (given the second argument too), `_6`, `_7`,
+`_vpmodule_entrypoint_2` and `_4`, `_gcmapDll_entrypoint_1`, `_gcmapsects_entrypoint_24`,
+`_dbvpl_entrypoint_0`, `_rtlight_entrypoint_2`; `traits.rs` got the world's `EngineWorld` (only the
+frame time is reached) and `LightingWorld`. The port's vertex effects are an empty record without
+an identity: `func_800BF99C` logs the layer's pointer word, `func_800BF7E0` takes the next layer's
+word in layer order (the layers that have effects only), so that the order and the count of the
+calls are compared and which layer's section goes with them is the call's second argument (\[A\],
+see Findings). The adapter writes every field of the block back after the call (as before), and
+the fade after the tint's functions. One entry of the specification is named by an original with a
+suffix (`... (answer 0)`); the adapter strips it. `func_800C59F0` has no duration input, the arm of
+`Scene::set_tint` takes 0 then.
+
+### Deviations from the plan
+
+| Plan id | What was done instead | Why | Evidence |
+|---|---|---|---|
+| C26, F36 (`manager.md`'s `ModelWorld::vertex_effect_record_exists(section: ModelSectionRef, id)`) | the section is `Option<ModelSectionRef>` | the original passes the layer's section word as it is, also NULL (a layer with effects but no section); a `ModelSectionRef` would need a panic for a state the original runs through, and the generated blocks have independent pointer fields | `func_800BF8E4` reads `words[6]` without a test; the oracle's blocks have effects with and without a section |
+| C32, §9 ("`duration` never 0 while `active` ... would divide by zero in the mix") | the specification admits a duration of 0 with a running fade | `remap_clamped` (`func_800F10B4`) returns the target for an input range of zero width (`in_max == in_min`); there is no division, so no stop and no panic | 1500 cases of `func_800C57F0` with the duration's special 0 and `active` 1, 0 mismatches |
+| F41 bound `W: SceneState + EngineWorldAdditions` | `W: SceneState + EngineWorld`; the frame's time is `EngineWorld::frame_time().delta()` | `EngineWorldAdditions` is the plan's stand-in; `frame_time` is on main | `actors/framework/world.rs` |
+| F35 | `MapModel::sections_enabled` replaces part a's private `sections_byte` | part a said its later part takes the helper over under its name | the call sites in `map_layers.rs` |
+| F29 | `PartSelectors::set` panics with "part selectors: the part is one of the 59 the block has room for" | the plan says "panics for a part outside 1 to 59"; the message is mine | unit tests |
+
+### D-4b-5: methods added
+
+Not on main and needed by C24 and C26 (grepped on main first, also for the callees' ports: the
+originals' ports in `bt_render::lighting::map_point_lights` are lower-crate functions without a
+service method):
+
+- `ModelWorld::vertex_effect_record_exists(&mut self, section: Option<ModelSectionRef>, id: i32) -> bool`
+  (`_dbvpl_entrypoint_0`; `g1/manager.md`'s declaration, with the `Option` above);
+- `LightingWorld::update_map_point_lights(&mut self, grid: PointLightGridRef, vertices:
+  Option<VertexBufferRef>, section: Option<ModelSectionRef>, frames: i32)`
+  (`_rtlight_entrypoint_2`; `g1/manager.md`'s declaration).
+
+Both are in `actors/framework/world.rs`, with a doc naming the callee and the plan. No macro of
+`test_stubs.rs` or of the runner covers either trait (their other methods are written out in each
+world), so the stubs are explicit bodies in each implementing world: 33 worlds of `ModelWorld`
+(4 in the main crate's unit tests, 29 in `port_tests`) and 3 of `LightingWorld` (the fade's, the
+manager's and the map's, all in `port_tests`), each `unreachable!` but the map's own world, which
+logs the stub (and, in the manager's and the fade's worlds, the call is not reached).
+
+### C lookups
+
+| Function | Kind | What the C showed that the plan did not say |
+|---|---|---|
+| `func_800BF4DC`, `func_800BF544`, `func_800BF99C`, `func_800BF68C`, `func_800BF6B8`, `func_800BF744`, `func_800BF7E0`, `func_800BF8E4`, `func_800C5778`, `func_800C57F0`, `func_800C5968` | confirm (read once, before writing: the callee argument types and the order of the up-calls for the stubs) | nothing the plan did not say. `func_800BF544`'s and `func_800BF99C`'s arguments are `s32` in the C where the port takes `u32` for the mask (`func_800BF544`): the bits are the same, the specification keeps the `u32` stub argument. The oracle, not the C, showed the plan wrong on C32's division (see Deviations) |
+
+### Findings
+
+- **[D]** `func_800BF4DC`: the K&R call hands its second argument to `_idworldmake_entrypoint_5` in the register (`integration/decomp_notes.md`); the oracle's stub logs both registers and matches.
+- **[D]** `func_800BF8B0`, `func_800BFAA4`, `func_800BF704`, `func_800BF8E4`, `func_800C59F0`, `func_800C5770` (`integration/decomp_notes.md`).
+- **[E]** the leaves' wrappers (`func_800BF68C`, `func_800BF6B8`) pass the block's address to the leaf; the port's up-calls take none, the adapter logs the address the original passes.
+- **[A]** the vertex effects have no identity in the port (the record is empty): that the port hands the right layer's effects on is seen through the presence test, the section passed with them, the order and count of the calls (`func_800BF7E0`), and the write-back (a lost record shows).
+- **[A]** `func_800BF704`: the oracle checks that the original returns the block's address and that the port's accessor is the scene's `map` field (the adapter asserts it); a port that returned another `MapModel` cannot be built from the accessor's type, so no mutant is made.
+- **[A]** `func_800BFAA4` and `func_800BF8B0` return the byte; the port keeps it as `records.len() as u8`, which wraps at 256 records (not reachable: the sections are a few dozen).
+- `func_800BF7E0` panics for a layer with point lights and no model, and for a vertex-set byte beyond 1 (the two glitch candidates of part a, rows already in `DEVIATIONS.md`).
+- Part a's note on `PartSelectors` is closed: `set_sky_part` (`func_800BFCD0`, `scene_draw`) now calls `PartSelectors::set` (F29) behind its own domain check, doc alias and panic message ("sky part selectors: the part is one of the 59 the block has room for"); its oracle entry in `scene_draw_sky.toml` stays green (in the whole-suite gate).
+
+### Glitch candidates and narrowed domains
+
+- `PartSelectors::set` (`func_800BF744`): a part outside 1 to 59 panics, "part selectors: the part is one of the 59 the block has room for" (row in `integration/deviations.md`; unit tests `part_zero_has_no_selector`, `part_sixty_has_no_selector`).
+- Layer arguments are 0 and 1 (Q-4b1-6), as everywhere in this plan.
+- No other new glitch candidate: the vertex-set byte and the missing-model panics are part a's (rows exist).
+
+### Changes to code on main, declarations missing, deferred entries
+
+Changes to code on main: `actors/framework/world.rs` (the two methods above); the unit-test worlds of the main crate that implement `ModelWorld` (`subsystems/camera/clip_planes.rs`, `actors/framework/{population,markers,manager}.rs`: an `unreachable!` body each); `world/scene/sky_layers.rs` (`set_sky_part` calls F29); the runner's adapters of 28 other units (`port_tests` only: the same `unreachable!` body in each of their `ModelWorld` worlds and in the two other `LightingWorld` worlds). Declarations missing: none. Deferred entries closed: none (no entry names these functions).
+
+### Mutation check
+
+`scripts/mutants.toml` (generated by `scripts/gen_mutants.py`): 141 mutants over the 17 ported
+originals and `set_sky_part`'s call: every comparison and boundary (the int against the byte in
+`func_800BF4DC`, `== -1` of the light state against `== 0`, `< 0` and always, the end of the fade
+`<=`, `!=`, early, the duration test `> 0`), every constant (the light state -1, 0 and 1, the
+states 1 and 2, the record id, the white of the reset byte by byte, the tint's byte clamps), every
+write (the visible byte, the light state, the highest part, the colour, the fade's times, the
+tint), every up-call (dropped, with `None`, with another layer's value, swapped arguments, in
+another order), the layers' loops (reversed, only one layer, one loop for lights and effects) and
+the fade's mix (start and target swapped, the range swapped, unclamped, rounded, a part left out).
+
+First job (w9-0001, 141 mutants): 123 caught by the oracle, 10 `build-error`, 5 `survived`, 3
+`caught-unit`, 0 `not-applied`. The ten `build-error` are all "build over 600 s": the tool's
+build limit, reached while the slots waited for memory (17.3 GB of the 20 GB in use, the layers'
+deletion behind); the mutants were applied and are not compile errors (`vis-byte-compare`,
+`vis-equal`, `vis-greater`, `vis-always`, `vis-byte-argument`, `vis-store-bool`, `vis-store-layer`,
+`exc-swap`, `chk-sections-inverted`, `chk-no-sections-result`). They ran again in the second job.
+
+What did not fall to the oracle in the first job:
+
+| Mutant | Verdict | Judgement |
+|---|---|---|
+| `set-duration-positive` (`duration > 0.0` for `!= 0.0` in `Scene::set_tint`) | survived | **a gap in the spec**: the duration's range was 0 to 5, so a negative duration (a fade the original starts, its time left clamped to 0 at the next frame) never came. Closed: the input of `func_800C5968` is -5 to 5 with -0.01 and -1 as specials (`scene_map_tint.toml`); the mutant is in the second job |
+| `vis-store-only-on-change` (the visible byte stored only when the int differs from it) | survived | equivalent: for an equal int the store writes the byte it holds |
+| `set-highest-ge` (`part >= highest` for `>`) | survived | equivalent: for an equal part the store writes the same value into the highest part |
+| `lit-swap-order` (the light section asked before the layer's vertices) | survived | equivalent: the vertices' getter has no stub call and no effect; the only visible calls are the light section's stub and the lights' update, whose order the other mutants test |
+| `upd-end-le` (`time_left <= 0.0` for `== 0.0`) | survived | equivalent: the time left is clamped to 0 or more just before (the fade's floats are finite in the specification) |
+| `set-assert-zero`, `set-assert-sixty` (the domain of `PartSelectors::set` widened to part 0 and 60) | caught-unit | not a gap: the narrowed domain (Q-4b1-6) is outside the oracle by design (the original writes the count itself or past the block); unit tests `part_zero_has_no_selector` and `part_sixty_has_no_selector` see it |
+| `sec-saturate` (`records.len().min(255)` for `as u8`) | caught-unit | unreachable: the specification's byte is 0 to 255 (a count of 256 or more records is not a state of the game); unit test `the_sections_byte_is_the_number_of_records` |
+
+Second job (w9-0002, the ten `build-error` mutants, the five survivors and the three
+`caught-unit` ones, 18 with `--only`): 11 caught (all ten former `build-error` and
+`set-duration-positive`, with 4379 mismatches after the spec fix), 4 `expected-equivalent` (the
+four equivalent survivors above, now with `expect = "equivalent"` and a reason), 3 `caught-unit`
+(judged above). Because this report was corrected after that job, a third job runs the same 18
+mutants on the final tree; its ticket and counts are in the final answer (the report is part of
+the hashed tree, so it cannot name its own last ticket).
+
+### Runs
+
+Oracle runs until green: 3 (the first with the adapter's arm for `func_800C59F0` taken by the
+`Scene::set_tint` arm and its missing fourth input, the other 21 new entries green at once; the
+second green; the third after the duration's range was widened, green). Port-repository gate and
+runner gate (fmt, clippy) after the code edits: green; one clippy round (`collapsible_if` in
+`set_layer_visible`, written as a let chain). Whole-suite gate (`gate_full.sh 9 --no-stamp`): one run
+before the mutation job (green, 366 s) and one after the last edit (see the final answer).
+Mutation jobs: 3.
