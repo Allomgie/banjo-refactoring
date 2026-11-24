@@ -83,6 +83,7 @@ use super::markers::MarkerId;
 use super::metrics::model_centre;
 use super::world::{ActorWorld, EngineWorld, ModelRenderWorld, ModelWorld, PlayerWorld};
 use crate::actors::framework::animation::posing::bone_overrides_of;
+use crate::actors::player::AnchorId;
 use crate::subsystems::dialog::DialogWorld;
 use bt_core::math::angle::{pitch_between_points, yaw_towards_point};
 use bt_core::math::float::{truncate_to_i32, truncate_to_u32};
@@ -755,7 +756,7 @@ where
         } else if world.framework().player_sense.present() != 0
             && expression_of(world, actor).look_pause() == 0
         {
-            let player = world.player_point(5);
+            let player = world.main_player_anchor(AnchorId(5));
             let position = world.actors().get(actor).position;
             let range = i32::from(expression_of(world, actor).range());
             if range == 0 || distance_squared(&position, &player) < (range * range) as f32 {

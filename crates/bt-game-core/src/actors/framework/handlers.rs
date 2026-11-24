@@ -49,6 +49,7 @@ use super::kind::{KindFlag, kind_has};
 use super::markers::{MarkerId, handlers};
 use super::messages::{Message, send_to_marker};
 use super::world::{ActorWorld, Framework, HandlerWorld, PlayerWorld};
+use crate::actors::player::party::PartyWorld;
 use crate::session::SessionWorld;
 
 /// What kind of hit reaches an actor: the result of the collision's entry 4,
@@ -142,7 +143,7 @@ pub fn marker_argument(marker: Option<MarkerId>) -> i32 {
 #[doc(alias = "func_800EB15C")]
 pub fn handlers_enabled<W>(world: &mut W, marker: MarkerId) -> bool
 where
-    W: ActorWorld + PlayerWorld + SessionWorld,
+    W: ActorWorld + PlayerWorld + PartyWorld + SessionWorld,
 {
     let this = world.markers().get(marker);
     if this.handlers_muted() {
@@ -180,7 +181,7 @@ pub fn dispatch_contact<W>(
     other: Option<MarkerId>,
     slot: ContactSlot,
 ) where
-    W: ActorWorld + HandlerWorld + PlayerWorld + SessionWorld,
+    W: ActorWorld + HandlerWorld + PlayerWorld + PartyWorld + SessionWorld,
 {
     if !handlers_enabled(world, marker) {
         return;
@@ -202,7 +203,7 @@ pub fn dispatch_contact<W>(
 #[doc(alias = "func_800EB2DC")]
 pub fn dispatch_hit<W>(world: &mut W, marker: MarkerId, attacker: Option<MarkerId>, hit: HitMatch)
 where
-    W: ActorWorld + HandlerWorld + PlayerWorld + SessionWorld,
+    W: ActorWorld + HandlerWorld + PlayerWorld + PartyWorld + SessionWorld,
 {
     if !handlers_enabled(world, marker) {
         return;

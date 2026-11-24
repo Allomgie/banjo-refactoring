@@ -568,8 +568,9 @@ allow = ["func_800D2748", "func_800D21D0"]
 inputs = [
   # The transformation: the callers pass a character id below 0x20; the
   # original keeps the low byte (byte 6) and gives the whole word to the style
-  # lookup, so values above a byte and below 0 are cases too.
-  { name = "transformation", type = "i32", range = [0.0, 32.0], special = [0, 1, 9, 0x11, 0x1F, 0xFF, 0x100, 0x111, -1] },
+  # lookup; the port takes a `TransformationId` (a byte), so the domain is the
+  # bytes (4c K0-D: values above a byte and below 0 are no cases any more).
+  { name = "transformation", type = "i32", range = [0.0, 32.0], special = [0, 1, 9, 0x11, 0x1F, 0xFF] },
 ]
 stubs = [
   { callee = "func_800D5210", args = ["i32"], returns = "u8", value = "random" },
@@ -588,7 +589,7 @@ stubs = [
   { callee = "func_800D3948", returns = "i32", value = "random_bool" },
   { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool" },
   { callee = "func_800D3E40", args = ["i32"], returns = "i32", value = "random_bool" },
-  { callee = "func_8008FD48", returns = "i32", value = "random" },
+  { callee = "func_8008FD48", returns = "i32", value = "random_bool" },
   { callee = "func_800D4EB8", args = ["i32"], returns = "u8", value = "random" },
   { callee = "func_800D4E7C", args = ["i32"], returns = "u8", value = "random" },
   { callee = "_scinfobar_entrypoint_23", args = ["u32"], returns = "i32", value = "random_bool", per_call = 4 },
@@ -609,10 +610,10 @@ rust = "reset_health_display"
 allow = ["func_800A1240", "func_800D2748", "func_800D21D0"]
 stubs = [
   { callee = "func_800D517C" },
-  { callee = "func_8009E958", returns = "i32", value = "random" },
+  { callee = "func_8009E958", returns = "i32", value = "random_bool" },
   { callee = "func_800D5210", args = ["i32"], returns = "u8", value = "random" },
 ]
-notes = "Bytes 1 and 0 cleared, the health table filled (the stub), the starting transformation (the stub, any int) into func_800A1240 (runs for real: bytes 9 and 6, two style calls)."
+notes = "Bytes 1 and 0 cleared, the health table filled (the stub), the starting transformation (the stub, 0 or 1: the port's `TransformationId` is a byte) into func_800A1240 (runs for real: bytes 9 and 6, two style calls)."
 
 [[function]]
 original = "func_800A13B0"
@@ -640,7 +641,7 @@ stubs = [
   { callee = "func_800D3948", returns = "i32", value = "random_bool" },
   { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool" },
   { callee = "func_800D3E40", args = ["i32"], returns = "i32", value = "random_bool" },
-  { callee = "func_8008FD48", returns = "i32", value = "random" },
+  { callee = "func_8008FD48", returns = "i32", value = "random_bool" },
   { callee = "func_800D4EB8", args = ["i32"], returns = "u8", value = "random" },
   { callee = "func_800D4E7C", args = ["i32"], returns = "u8", value = "random" },
   { callee = "_scinfobar_entrypoint_23", args = ["u32"], returns = "i32", value = "random_bool", per_call = 4 },

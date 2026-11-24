@@ -97,7 +97,12 @@ use crate::actors::framework::messages::Message;
 use crate::actors::framework::world::{
     EngineWorld, FrameworkWorld, MusicWorld, PlayerWorld, SoundWorld, TalkWorld,
 };
+use crate::actors::player::ControlLock;
+use crate::actors::player::InterruptId;
 use crate::actors::player::PlayerSlot;
+use crate::actors::player::TransformationId;
+use crate::actors::player::party::PartyWorld;
+use crate::actors::player::state_machine::StateMachineWorld;
 use crate::subsystems::camera::CameraWorld;
 use crate::subsystems::dialog::MarkerQuery;
 use crate::subsystems::progress::{GameFlag, ProgressWorld};
@@ -420,7 +425,9 @@ pub fn say_now<W: TalkWorld>(world: &mut W, block: &[u8; BLOCK_SIZE]) {
 #[doc(alias = "func_800C9AB0")]
 pub fn set_player_control_now<W: PlayerWorld + CameraWorld>(world: &mut W, control: u32) {
     match PlayerControl::from_word(control) {
-        Some(PlayerControl::Lock(lock)) => world.set_main_player_control_lock(lock),
+        Some(PlayerControl::Lock(lock)) => {
+            world.set_main_player_control_lock(ControlLock(lock as u8))
+        }
         Some(PlayerControl::ResetCamera) => world.reset_main_camera(),
         None => {}
     }
@@ -599,8 +606,11 @@ pub fn send_message_later<W: EngineWorld + FrameworkWorld + MarkerQuery>(
 /// the unpark (`func_800F8E78`) unchanged, which is what `member` is (\[D\]).
 /// No `return` is read.
 #[doc(alias = "func_800D9240")]
-pub fn return_to_parked_member<W: PlayerWorld + CutsceneWorld>(world: &mut W, member: i32) {
-    world.unpark_member(member);
+pub fn return_to_parked_member<W: PlayerWorld + PartyWorld + CutsceneWorld>(
+    world: &mut W,
+    member: i32,
+) {
+    world.unpark_member(TransformationId(member as u8));
     let follower = world.follower_transformation();
     let map = world.parked_map(follower);
     world.set_cutscene_return_map(MapId(map as u16));
@@ -612,7 +622,7 @@ pub fn return_to_parked_member<W: PlayerWorld + CutsceneWorld>(world: &mut W, me
 /// (`func_800D9290`). The slot count is asked again after every slot, as the
 /// original does.
 #[doc(alias = "func_800D9290")]
-pub fn park_all_players<W: PlayerWorld>(world: &mut W) {
+pub fn park_all_players<W: PlayerWorld + PartyWorld>(world: &mut W) {
     let mut slot = 0;
     while slot < world.slot_count() {
         if world.slot_in_use(PlayerSlot(slot)) {
@@ -627,11 +637,18 @@ pub fn park_all_players<W: PlayerWorld>(world: &mut W) {
 /// (`func_800D9330`, which calls `func_800F78C8`). The slot count is asked
 /// again after every slot.
 #[doc(alias = "func_800D9330")]
-pub fn interrupt_all_players<W: PlayerWorld>(world: &mut W, interrupt: u32) {
+pub fn interrupt_all_players<W: PlayerWorld + PartyWorld + StateMachineWorld>(
+    world: &mut W,
+    interrupt: u32,
+) {
     let mut slot = 0;
     while slot < world.slot_count() {
         if world.slot_in_use(PlayerSlot(slot)) {
-            world.send_interrupt_with_word(PlayerSlot(slot), CUTSCENE_INTERRUPT, interrupt as i32);
+            world.send_interrupt_with_word(
+                PlayerSlot(slot),
+                InterruptId(CUTSCENE_INTERRUPT as i32),
+                interrupt as i32,
+            );
         }
         slot += 1;
     }
@@ -643,9 +660,9 @@ pub fn cutscene_hook() {}
 
 /// Unparks the controlled member, if that one is parked (`func_800D92F4`).
 #[doc(alias = "func_800D92F4")]
-pub fn unpark_controlled_member<W: PlayerWorld>(world: &mut W) {
+pub fn unpark_controlled_member<W: PlayerWorld + PartyWorld>(world: &mut W) {
     let member = world.controlled_member();
-    if world.character_is_parked(member) {
+    if world.member_is_parked(member) {
         world.unpark_member(member);
     }
 }

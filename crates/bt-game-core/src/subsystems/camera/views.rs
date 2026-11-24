@@ -56,6 +56,11 @@ use crate::actors::framework::world::{
     ScreenEffectWorld, UnderwaterWorld,
 };
 use crate::actors::player::PlayerSlot;
+use crate::actors::player::appearance::AppearanceWorld;
+use crate::actors::player::lifecycle::LifecycleWorld;
+use crate::actors::player::movement::MovementWorld;
+use crate::actors::player::party::PartyWorld;
+use crate::actors::player::state_machine::StateMachineWorld;
 use crate::session::SessionWorld;
 use crate::subsystems::camera::controller::{
     Camera, create_camera, draw_camera_effect, free_camera, start_camera, update_camera,
@@ -305,10 +310,13 @@ where
         + CameraWorld
         + ViewWorld
         + PlayerWorld
+        + LifecycleWorld
+        + PartyWorld
         + OcclusionWorld
         + EngineWorld
         + SceneWorld
         + GeometryWorld
+        + MovementWorld
         + UnderwaterWorld,
 {
     // The camera is looked up again after each start (C1: a start calls out).
@@ -369,7 +377,16 @@ pub fn init_views<W: CameraState + ManagerWorld + SessionWorld + GfxWorld>(
 #[doc(alias = "func_800A8F68")]
 pub fn free_views<W>(world: &mut W)
 where
-    W: CameraState + CameraWorld + PlayerWorld + ViewWorld + OcclusionWorld + GfxWorld,
+    W: CameraState
+        + CameraWorld
+        + PlayerWorld
+        + StateMachineWorld
+        + LifecycleWorld
+        + AppearanceWorld
+        + PartyWorld
+        + ViewWorld
+        + OcclusionWorld
+        + GfxWorld,
 {
     for slot in 0..VIEW_SLOT_COUNT as i32 {
         release_slot(world, slot);
@@ -424,6 +441,10 @@ where
         + ManagerWorld
         + ProgressWorld
         + PlayerWorld
+        + StateMachineWorld
+        + LifecycleWorld
+        + AppearanceWorld
+        + PartyWorld
         + ViewWorld
         + OcclusionWorld
         + GfxWorld,
@@ -492,7 +513,16 @@ pub fn show_slot_view<W: CameraState + GfxWorld>(world: &mut W, slot: i32) {
 #[doc(alias = "func_800A91F4")]
 pub fn release_slot<W>(world: &mut W, slot: i32)
 where
-    W: CameraState + CameraWorld + PlayerWorld + ViewWorld + OcclusionWorld + GfxWorld,
+    W: CameraState
+        + CameraWorld
+        + PlayerWorld
+        + StateMachineWorld
+        + LifecycleWorld
+        + AppearanceWorld
+        + PartyWorld
+        + ViewWorld
+        + OcclusionWorld
+        + GfxWorld,
 {
     let Ok(index) = usize::try_from(slot) else {
         return;
@@ -524,6 +554,8 @@ where
         + CameraWorld
         + ViewWorld
         + PlayerWorld
+        + MovementWorld
+        + PartyWorld
         + OcclusionWorld
         + EngineWorld
         + SceneWorld
@@ -568,6 +600,7 @@ where
         + SceneWorld
         + CollisionWorld
         + PlayerWorld
+        + PartyWorld
         + GridWorld
         + ActorWorld
         + ModelWorld

@@ -85,7 +85,7 @@
 //! [`MusicWorld`]: crate::actors::framework::world::MusicWorld
 
 use crate::actors::framework::world::{
-    EngineWorld, MusicWorld, PlayerWorld, SoundScriptRef, SoundWorld,
+    EngineWorld, MusicWorld, PartyWorld, PlayerWorld, SoundScriptRef, SoundWorld,
 };
 use crate::actors::player::PlayerSlot;
 use crate::subsystems::cutscene::CutsceneWorld;
@@ -256,6 +256,7 @@ pub trait TimersEnv:
     + TimerWorld
     + ManagerWorld
     + PlayerWorld
+    + PartyWorld
     + CutsceneWorld
     + UiWorld
     + SoundWorld
@@ -269,6 +270,7 @@ impl<W> TimersEnv for W where
         + TimerWorld
         + ManagerWorld
         + PlayerWorld
+        + PartyWorld
         + CutsceneWorld
         + UiWorld
         + SoundWorld

@@ -115,7 +115,22 @@
 //!   the blocks of the update that runs (report, open question).
 
 use crate::actors::framework::world::PlayerWorld;
+use crate::actors::player::ControlLock;
+use crate::actors::player::MediumClass;
+use crate::actors::player::MovementClass;
 use crate::actors::player::PlayerSlot;
+use crate::actors::player::PlayerStateId;
+use crate::actors::player::StateTraits;
+use crate::actors::player::StepTimerId;
+use crate::actors::player::TransformationId;
+use crate::actors::player::appearance::AppearanceWorld;
+use crate::actors::player::effects::PlayerEffectsWorld;
+use crate::actors::player::input::Intent;
+use crate::actors::player::input::PlayerInputWorld;
+use crate::actors::player::lifecycle::LifecycleWorld;
+use crate::actors::player::movement::MovementWorld;
+use crate::actors::player::party::PartyWorld;
+use crate::actors::player::state_machine::StateMachineWorld;
 use crate::subsystems::camera::controller::ControllerMode;
 use crate::subsystems::camera::dynamic::{
     DynamicMode, c_button_turn_if_allowed, dynamic_of_mut,
@@ -428,7 +443,7 @@ pub fn set_zoom_from_distance<W: CameraState + PlayerWorld>(
 
 /// The player's step timer that paces the zoom input (`_batimer_get`,
 /// `_batimer_set` and `_batimer_decrement` of the timer 7).
-const ZOOM_TIMER: u8 = 7;
+const ZOOM_TIMER: StepTimerId = StepTimerId(7);
 
 /// How long the zoom input is paused after a reset (seconds, 0x3F000000).
 const RESET_PAUSE: f32 = 0.5;
@@ -624,7 +639,9 @@ pub fn set_control_mode<W: CameraState + CameraWorld + PlayerWorld>(
 ///
 /// As [`reset_player_camera`].
 #[doc(alias = "func_800A4030")]
-pub fn reset_player_camera_keep_view<W: CameraState + CameraWorld + ManagerWorld + PlayerWorld>(
+pub fn reset_player_camera_keep_view<
+    W: CameraState + CameraWorld + ManagerWorld + PlayerWorld + MovementWorld + StateMachineWorld,
+>(
     world: &mut W,
     player: PlayerSlot,
     tracker: &mut RegionTracker,
@@ -648,7 +665,9 @@ pub fn reset_player_camera_keep_view<W: CameraState + CameraWorld + ManagerWorld
 ///
 /// As [`set_control_mode`], [`set_preset`] and [`set_slope_suppressed`].
 #[doc(alias = "func_800A4074")]
-pub fn reset_player_camera<W: CameraState + CameraWorld + ManagerWorld + PlayerWorld>(
+pub fn reset_player_camera<
+    W: CameraState + CameraWorld + ManagerWorld + PlayerWorld + MovementWorld + StateMachineWorld,
+>(
     world: &mut W,
     player: PlayerSlot,
     tracker: &mut RegionTracker,
@@ -687,7 +706,9 @@ pub fn player_camera_hook(player: PlayerSlot) {
 ///
 /// As [`reset_player_camera`].
 #[doc(alias = "func_800A4168")]
-pub fn restart_player_camera<W: CameraState + CameraWorld + ManagerWorld + PlayerWorld>(
+pub fn restart_player_camera<
+    W: CameraState + CameraWorld + ManagerWorld + PlayerWorld + MovementWorld + StateMachineWorld,
+>(
     world: &mut W,
     player: PlayerSlot,
     tracker: &mut RegionTracker,
@@ -880,17 +901,25 @@ pub fn close_look_view<W: CameraState + CameraWorld + PlayerWorld + ViewWorld>(
 ///
 /// As [`camera_is_dynamic`] and [`set_zoom`].
 #[doc(alias = "func_800A4190")]
-pub fn zoom_input<W: CameraState + PlayerWorld>(
+pub fn zoom_input<
+    W: CameraState
+        + PlayerWorld
+        + PlayerInputWorld
+        + LifecycleWorld
+        + PartyWorld
+        + PlayerEffectsWorld
+        + StateMachineWorld,
+>(
     world: &mut W,
     player: PlayerSlot,
     control: &mut PlayerCameraControl,
 ) {
     if !(camera_is_dynamic(world, player)
         && world.is_controlled(player)
-        && world.control_lock_of(player) == 0
-        && world.movement_class(player) != 4
+        && world.control_lock_of(player) == ControlLock::NONE
+        && world.movement_class(player) != MovementClass(4)
         && world.step_timer(player, ZOOM_TIMER) == 0.0
-        && world.wants_to_exit_first_person(player))
+        && world.wants(player, Intent::ExitFirstPerson))
     {
         return;
     }
@@ -941,7 +970,7 @@ const NODE_LEAVES_START: NodeFlags = NodeFlags(4);
 
 /// The player state traits that make a dolly or fixed-position volume wait for
 /// the node's flag (`func_8009CA70`'s mask).
-const STATE_WAITS_FOR_NODE: u32 = 0x4000;
+const STATE_WAITS_FOR_NODE: StateTraits = StateTraits(0x4000);
 
 /// A value of the node database's current node that the original reads through
 /// an out-pointer into a local of its own: the leaf writes it or leaves the
@@ -989,7 +1018,16 @@ fn volume_kind<W: CameraState>(world: &W, volume: i32) -> u8 {
 /// a zoom outside 0 to 255 of a parameter volume (row PC4, narrowed domain).
 #[doc(alias = "func_800A4338")]
 pub fn apply_camera_volume<
-    W: CameraState + CameraWorld + ManagerWorld + PlayerWorld + ViewWorld,
+    W: CameraState
+        + CameraWorld
+        + ManagerWorld
+        + PlayerWorld
+        + PlayerInputWorld
+        + LifecycleWorld
+        + PartyWorld
+        + PlayerEffectsWorld
+        + StateMachineWorld
+        + ViewWorld,
 >(
     world: &mut W,
     player: PlayerSlot,
@@ -1187,12 +1225,12 @@ fn apply_parameter_volume<W: CameraState + CameraWorld + ManagerWorld + PlayerWo
 /// the node (the state has the trait 0x4000) and the node does not leave the
 /// start to it, the dynamic camera takes the mode, the leaf's start is run on
 /// it, and the control mode is the volume's; `true`, else `false`.
-fn start_volume_mode<W: CameraState + CameraWorld + PlayerWorld>(
+fn start_volume_mode<W: CameraState + CameraWorld + PlayerWorld + StateMachineWorld>(
     world: &mut W,
     player: PlayerSlot,
     tracker: &mut RegionTracker,
     control: &mut PlayerCameraControl,
-    (volume, state): (i32, i32),
+    (volume, state): (i32, PlayerStateId),
     mode: DynamicMode,
     start: fn(&mut W, CameraRef, i32),
 ) -> bool {
@@ -1212,7 +1250,9 @@ fn start_volume_mode<W: CameraState + CameraWorld + PlayerWorld>(
 /// C12, a static volume (kind 2): when it is not the one last applied, the
 /// player's view takes the node's position and rotation, the dynamic camera is
 /// re-seated from it ([`reset_from_camera`]) and the volume is remembered.
-fn apply_static_volume<W: CameraState + CameraWorld + PlayerWorld + ViewWorld>(
+fn apply_static_volume<
+    W: CameraState + CameraWorld + PlayerWorld + LifecycleWorld + PartyWorld + ViewWorld,
+>(
     world: &mut W,
     player: PlayerSlot,
     control: &mut PlayerCameraControl,
@@ -1246,7 +1286,9 @@ fn apply_static_volume<W: CameraState + CameraWorld + PlayerWorld + ViewWorld>(
 /// As [`camera_is_dynamic`]; "c_button_input: the player has no dynamic camera"
 /// when a turn is asked for (row PC1).
 #[doc(alias = "func_800A4878")]
-pub fn c_button_input<W: CameraState + PlayerWorld + CollisionWorld>(
+pub fn c_button_input<
+    W: CameraState + PlayerWorld + AppearanceWorld + PartyWorld + PlayerInputWorld + CollisionWorld,
+>(
     world: &mut W,
     player: PlayerSlot,
     control: &PlayerCameraControl,
@@ -1262,7 +1304,7 @@ pub fn c_button_input<W: CameraState + PlayerWorld + CollisionWorld>(
         return turn(world, TURN_BACK);
     }
     if !camera_is_dynamic(world, player)
-        || world.control_lock_of(player) != 0
+        || world.control_lock_of(player) != ControlLock::NONE
         || !world.is_controlled(player)
         || control.input_blocked != 0
     {
@@ -1271,10 +1313,10 @@ pub fn c_button_input<W: CameraState + PlayerWorld + CollisionWorld>(
     if world.holds_r(player) {
         return turn(world, TURN_BACK);
     }
-    if world.wants_to_rotate_camera_left(player) {
+    if world.wants(player, Intent::RotateCameraLeft) {
         return turn(world, TURN_LEFT);
     }
-    if world.wants_to_rotate_camera_right(player) {
+    if world.wants(player, Intent::RotateCameraRight) {
         return turn(world, TURN_RIGHT);
     }
     0
@@ -1282,11 +1324,11 @@ pub fn c_button_input<W: CameraState + PlayerWorld + CollisionWorld>(
 
 /// The player transformations whose camera mode is the torpedo's (11) and the
 /// sub's (12).
-const TRANSFORMATION_TORPEDO: i32 = 11;
-const TRANSFORMATION_SUB: i32 = 12;
+const TRANSFORMATION_TORPEDO: TransformationId = TransformationId(11);
+const TRANSFORMATION_SUB: TransformationId = TransformationId(12);
 
 /// The medium class (4c's `MediumClass`) in which the transformation modes run.
-const MEDIUM_UNDER_WATER: i32 = 2;
+const MEDIUM_UNDER_WATER: MediumClass = MediumClass(2);
 
 /// F16 \[fixed\]. The transformation's mode (only under water: the medium class
 /// 2): the torpedo's (control mode 7; a saved zoom becomes 4), the sub's (8),
@@ -1297,7 +1339,18 @@ const MEDIUM_UNDER_WATER: i32 = 2;
 ///
 /// As [`set_control_mode`], [`c_button_input`] and [`zoom_input`].
 #[doc(alias = "func_800A4978")]
-pub fn transformation_mode<W: CameraState + CameraWorld + PlayerWorld + CollisionWorld>(
+pub fn transformation_mode<
+    W: CameraState
+        + CameraWorld
+        + PlayerWorld
+        + AppearanceWorld
+        + PartyWorld
+        + PlayerEffectsWorld
+        + PlayerInputWorld
+        + StateMachineWorld
+        + LifecycleWorld
+        + CollisionWorld,
+>(
     world: &mut W,
     player: PlayerSlot,
     tracker: &mut RegionTracker,
@@ -1306,7 +1359,7 @@ pub fn transformation_mode<W: CameraState + CameraWorld + PlayerWorld + Collisio
     if world.medium_class(player) != MEDIUM_UNDER_WATER {
         return false;
     }
-    let mode = match world.player_transformation(player) {
+    let mode = match world.transformation_of(player) {
         TRANSFORMATION_TORPEDO => {
             if control.saved_zoom != 0 {
                 control.saved_zoom = 4;
@@ -1330,7 +1383,18 @@ pub fn transformation_mode<W: CameraState + CameraWorld + PlayerWorld + Collisio
 /// As [`apply_camera_volume`], [`zoom_input`] and [`c_button_input`].
 #[doc(alias = "func_800A4A14")]
 pub fn update_forced_mode<
-    W: CameraState + CameraWorld + ManagerWorld + PlayerWorld + ViewWorld + CollisionWorld,
+    W: CameraState
+        + CameraWorld
+        + ManagerWorld
+        + PlayerWorld
+        + AppearanceWorld
+        + LifecycleWorld
+        + PartyWorld
+        + PlayerEffectsWorld
+        + PlayerInputWorld
+        + StateMachineWorld
+        + ViewWorld
+        + CollisionWorld,
 >(
     world: &mut W,
     player: PlayerSlot,
@@ -1350,7 +1414,17 @@ pub fn update_forced_mode<
 ///
 /// As [`zoom_input`] and [`c_button_input`].
 #[doc(alias = "func_800A4A4C")]
-pub fn update_state_mode<W: CameraState + PlayerWorld + CollisionWorld>(
+pub fn update_state_mode<
+    W: CameraState
+        + PlayerWorld
+        + AppearanceWorld
+        + LifecycleWorld
+        + PartyWorld
+        + PlayerEffectsWorld
+        + PlayerInputWorld
+        + StateMachineWorld
+        + CollisionWorld,
+>(
     world: &mut W,
     player: PlayerSlot,
     control: &mut PlayerCameraControl,
@@ -1369,7 +1443,18 @@ pub fn update_state_mode<W: CameraState + PlayerWorld + CollisionWorld>(
 /// [`c_button_input`] and [`set_control_mode`].
 #[doc(alias = "func_800A4A74")]
 pub fn update_follow_mode<
-    W: CameraState + CameraWorld + ManagerWorld + PlayerWorld + ViewWorld + CollisionWorld,
+    W: CameraState
+        + CameraWorld
+        + ManagerWorld
+        + PlayerWorld
+        + AppearanceWorld
+        + LifecycleWorld
+        + PartyWorld
+        + PlayerEffectsWorld
+        + PlayerInputWorld
+        + StateMachineWorld
+        + ViewWorld
+        + CollisionWorld,
 >(
     world: &mut W,
     player: PlayerSlot,
@@ -1422,6 +1507,13 @@ pub fn update_player_camera<
         + CameraWorld
         + ManagerWorld
         + PlayerWorld
+        + AppearanceWorld
+        + PlayerEffectsWorld
+        + PlayerInputWorld
+        + LifecycleWorld
+        + MovementWorld
+        + PartyWorld
+        + StateMachineWorld
         + ViewWorld
         + SpatialWorld
         + CollisionWorld,

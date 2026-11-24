@@ -28,11 +28,11 @@ cases = 300
 original = "func_800D9240"
 rust = "return_to_parked_member"
 inputs = [
-  { name = "member", type = "i32", range = [0.0, 12.0], special = [0, 1, 0xA, 0xB, -1, 2147483647, -2147483648] },
+  { name = "member", type = "i32", range = [0.0, 12.0], special = [0, 1, 0xA, 0xB] },
 ]
 stubs = [
   { callee = "func_800F8E78", args = ["i32"] },
-  { callee = "func_800F89BC", args = [], returns = "i32", value = "random" },
+  { callee = "func_800F89BC", args = [], returns = "i32", value = "random_bool" },
   { callee = "func_800F8A5C", args = ["i32"], returns = "i32", value = 291 },
   { callee = "_glcutDll_entrypoint_10", args = ["i32"] },
   { callee = "func_800F9070", args = ["i32", "i32"] },
@@ -44,11 +44,11 @@ notes = "The member the caller passes goes to the unpark (func_800F8E78, the arg
 original = "func_800D9240"
 rust = "return_to_parked_member"
 inputs = [
-  { name = "member", type = "i32", range = [0.0, 12.0], special = [0, 1, 0xA, 0xB, -1, 2147483647, -2147483648] },
+  { name = "member", type = "i32", range = [0.0, 12.0], special = [0, 1, 0xA, 0xB] },
 ]
 stubs = [
   { callee = "func_800F8E78", args = ["i32"] },
-  { callee = "func_800F89BC", args = [], returns = "i32", value = "random" },
+  { callee = "func_800F89BC", args = [], returns = "i32", value = "random_bool" },
   { callee = "func_800F8A5C", args = ["i32"], returns = "i32", value = -2 },
   { callee = "_glcutDll_entrypoint_10", args = ["i32"] },
   { callee = "func_800F9070", args = ["i32", "i32"] },
@@ -60,11 +60,11 @@ notes = "The member the caller passes goes to the unpark (func_800F8E78, the arg
 original = "func_800D9240"
 rust = "return_to_parked_member"
 inputs = [
-  { name = "member", type = "i32", range = [0.0, 12.0], special = [0, 1, 0xA, 0xB, -1, 2147483647, -2147483648] },
+  { name = "member", type = "i32", range = [0.0, 12.0], special = [0, 1, 0xA, 0xB] },
 ]
 stubs = [
   { callee = "func_800F8E78", args = ["i32"] },
-  { callee = "func_800F89BC", args = [], returns = "i32", value = "random" },
+  { callee = "func_800F89BC", args = [], returns = "i32", value = "random_bool" },
   { callee = "func_800F8A5C", args = ["i32"], returns = "i32", value = 32767 },
   { callee = "_glcutDll_entrypoint_10", args = ["i32"] },
   { callee = "func_800F9070", args = ["i32", "i32"] },
@@ -76,11 +76,11 @@ notes = "The member the caller passes goes to the unpark (func_800F8E78, the arg
 original = "func_800D9240"
 rust = "return_to_parked_member"
 inputs = [
-  { name = "member", type = "i32", range = [0.0, 12.0], special = [0, 1, 0xA, 0xB, -1, 2147483647, -2147483648] },
+  { name = "member", type = "i32", range = [0.0, 12.0], special = [0, 1, 0xA, 0xB] },
 ]
 stubs = [
   { callee = "func_800F8E78", args = ["i32"] },
-  { callee = "func_800F89BC", args = [], returns = "i32", value = "random" },
+  { callee = "func_800F89BC", args = [], returns = "i32", value = "random_bool" },
   { callee = "func_800F8A5C", args = ["i32"], returns = "i32", value = -32768 },
   { callee = "_glcutDll_entrypoint_10", args = ["i32"] },
   { callee = "func_800F9070", args = ["i32", "i32"] },

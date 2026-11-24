@@ -25,18 +25,22 @@
 
 use crate::actors::framework::markers::MarkerId;
 use crate::actors::framework::world::{ActorWorld, CameraWorld, PlayerWorld, SpatialWorld};
+use crate::actors::player::ControlLock;
 use crate::actors::player::PlayerSlot;
+use crate::actors::player::abilities::AbilitiesWorld;
+use crate::actors::player::party::PartyWorld;
+use crate::actors::player::state_machine::StateMachineWorld;
 use bt_core::math::angle::yaw_between_points;
 use bt_core::math::float::float_trap;
 use bt_core::math::vec3::{Vec3, add_assign, set_xz_direction, short_to_float};
 
 /// The mode [`PlayerWorld::set_control_lock`] gets to take a player's control
 /// away (the original passes the literal 2).
-pub const CONTROL_LOCKED: i32 = 2;
+pub const CONTROL_LOCKED: ControlLock = ControlLock::LISTENING;
 
 /// The mode [`PlayerWorld::set_control_lock`] gets to give a player's control
 /// back (the original passes the literal 0).
-pub const CONTROL_FREE: i32 = 0;
+pub const CONTROL_FREE: ControlLock = ControlLock::NONE;
 
 /// The slots of the roster, in the original's loop order.
 fn slots() -> impl Iterator<Item = PlayerSlot> {
@@ -46,7 +50,7 @@ fn slots() -> impl Iterator<Item = PlayerSlot> {
 /// Locks the control of every player in play; for a `state` other than 0 it
 /// also forces that state on them.
 #[doc(alias = "subaddiemulti_entrypoint_0")]
-pub fn lock_players<W: PlayerWorld>(world: &mut W, state: i32) {
+pub fn lock_players<W: PlayerWorld + StateMachineWorld>(world: &mut W, state: i32) {
     for slot in slots() {
         if world.is_present(slot) {
             world.set_control_lock(slot, CONTROL_LOCKED);
@@ -58,12 +62,16 @@ pub fn lock_players<W: PlayerWorld>(world: &mut W, state: i32) {
 }
 
 /// As [`lock_players`], passing `argument` on to the lock
-/// ([`PlayerWorld::set_control_lock_with`]).
+/// ([`PlayerWorld::set_control_lock_at`]); `None` is the NULL pointer.
 #[doc(alias = "subaddiemulti_entrypoint_1")]
-pub fn lock_players_with<W: PlayerWorld>(world: &mut W, state: i32, argument: i32) {
+pub fn lock_players_with<W: PlayerWorld + StateMachineWorld>(
+    world: &mut W,
+    state: i32,
+    target: Option<&Vec3>,
+) {
     for slot in slots() {
         if world.is_present(slot) {
-            world.set_control_lock_with(slot, CONTROL_LOCKED, argument);
+            world.set_control_lock_at(slot, CONTROL_LOCKED, target);
             if state != 0 {
                 world.force_state(slot, state);
             }
@@ -129,8 +137,11 @@ pub fn fix_cameras<W: PlayerWorld + CameraWorld>(world: &mut W, place: i32) {
 /// while eggs have owners; else, for a marker of kind 0 (a player's marker),
 /// the slot in its actor index; else the main player.
 #[doc(alias = "subaddiemulti_entrypoint_5")]
-pub fn owner_of<W: ActorWorld + PlayerWorld>(world: &mut W, marker: MarkerId) -> PlayerSlot {
-    if world.eggs_have_owners() {
+pub fn owner_of<W: ActorWorld + PlayerWorld + AbilitiesWorld + PartyWorld>(
+    world: &mut W,
+    marker: MarkerId,
+) -> PlayerSlot {
+    if world.is_egg(marker) {
         return world.egg_owner(marker);
     }
     let held = world.markers().get(marker);
@@ -177,7 +188,7 @@ mod tests {
 
     #[test]
     fn the_modes_are_the_literals_of_the_original() {
-        assert_eq!((CONTROL_LOCKED, CONTROL_FREE), (2, 0));
+        assert_eq!((CONTROL_LOCKED.0, CONTROL_FREE.0), (2, 0));
     }
 
     #[test]

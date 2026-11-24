@@ -28,6 +28,7 @@
 
 use crate::actors::framework::world::{CollectiblesWorld, PlayerWorld};
 use crate::actors::player::AbilityId;
+use crate::actors::player::party::PartyWorld;
 use crate::subsystems::progress::{GameFlag, ProgressWorld};
 
 /// A cheat: the row of the cheat table (T29 of the 4b interface plan; O2:
@@ -207,7 +208,7 @@ pub fn disable_cheat<W: ProgressWorld + CheatTablesQuery>(world: &mut W, cheat: 
 /// also raises the main player's health by 999 (the original addresses the
 /// row as the previous row's second flag; the port indexes the table).
 #[doc(alias = "func_800D3F58")]
-pub fn set_cheat_active<W: ProgressWorld + PlayerWorld + CheatTablesQuery>(
+pub fn set_cheat_active<W: ProgressWorld + PlayerWorld + PartyWorld + CheatTablesQuery>(
     world: &mut W,
     cheat: Cheat,
     on: i32,

@@ -40,6 +40,8 @@
 use crate::actors::framework::markers::bounds;
 use crate::actors::framework::world::{ActorWorld, ModelWorld, PlayerWorld, ScreenEffectWorld};
 use crate::actors::player::PlayerSlot;
+use crate::actors::player::TransformationId;
+use crate::actors::player::party::PartyWorld;
 use crate::subsystems::camera::components::player_target_sphere;
 use crate::subsystems::camera::controller::view_of;
 use crate::subsystems::camera::dynamic::dynamic_of;
@@ -396,7 +398,7 @@ where
 
 /// The transformation of the Mumbo player (the value `func_800F5410` answers
 /// that makes the radius larger).
-const MUMBO_TRANSFORMATION: i32 = 0xD;
+const MUMBO_TRANSFORMATION: TransformationId = TransformationId(0xD);
 
 /// F39 \[fixed, D-4b-3\]. The radius factor of another player's target: 1.1
 /// for a player whose transformation is 0xD, 0.8 otherwise. \[D: the plan's
@@ -404,7 +406,7 @@ const MUMBO_TRANSFORMATION: i32 = 0xD;
 /// `func_800F5410`, so the slot decides.\]
 #[doc(alias = "func_80114444")]
 pub fn target_radius_factor<W: PlayerWorld>(world: &mut W, slot: PlayerSlot) -> f32 {
-    if world.player_transformation(slot) == MUMBO_TRANSFORMATION {
+    if world.transformation_of(slot) == MUMBO_TRANSFORMATION {
         1.1
     } else {
         0.8
@@ -424,7 +426,7 @@ pub fn target_radius_factor<W: PlayerWorld>(world: &mut W, slot: PlayerSlot) -> 
 /// is missing (the original reads through a NULL pointer), and as
 /// `dynamic_of`.
 #[doc(alias = "func_8011447C")]
-pub fn lower_to_players<W: CameraState + ViewWorld + PlayerWorld>(
+pub fn lower_to_players<W: CameraState + ViewWorld + PlayerWorld + PartyWorld>(
     world: &mut W,
     view: ViewHandle,
     nearest: &mut f32,
@@ -496,6 +498,7 @@ where
         + ViewWorld
         + CollisionWorld
         + PlayerWorld
+        + PartyWorld
         + GridWorld
         + ActorWorld
         + ModelWorld
@@ -584,6 +587,7 @@ where
         + SceneWorld
         + CollisionWorld
         + PlayerWorld
+        + PartyWorld
         + GridWorld
         + ActorWorld
         + ModelWorld

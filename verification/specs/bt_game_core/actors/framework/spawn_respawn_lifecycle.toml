@@ -699,7 +699,7 @@ stubs = [
   { callee = "func_8008FE68", args = [{ out = "f32[3]", range = [-1000.0, 1000.0] }] },
   { callee = "func_80090128", returns = "i32", value = "random" },
   { callee = "func_80090150", returns = "i32", value = "random" },
-  { callee = "func_8008FD48", returns = "i32", value = "random" },
+  { callee = "func_8008FD48", returns = "i32", value = "random_bool" },
   { callee = "func_8008FF6C", returns = "i32", value = "random" },
 ]
 

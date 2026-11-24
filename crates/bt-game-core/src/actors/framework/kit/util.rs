@@ -64,7 +64,9 @@ use crate::actors::framework::markers::{MarkerId, prop_flag, replace_prop_flag, 
 use crate::actors::framework::world::{
     ActorWorld, EngineWorld, PhysicsWorld, PlayerWorld, ProgressWorld, SpatialWorld, TriggerWorld,
 };
+use crate::actors::player::AttackKind;
 use crate::actors::player::PlayerSlot;
+use crate::actors::player::party::PartyWorld;
 use crate::subsystems::progress::GameFlag;
 use bt_core::math::rng::Rng;
 use bt_core::math::vec3::{Vec3, add_assign_xz_direction};
@@ -73,7 +75,7 @@ use bt_core::time::FrameCounter;
 /// The player attack that [`is_drilled_by`] and [`shake_if_drilled`] look
 /// for: the number `PlayerWorld::attack_on` answers while the player drills
 /// (the Bill Drill; the callers are the drill plates and boulders, Q-g3-30).
-pub const DRILL_ATTACK: i32 = 0xB;
+pub const DRILL_ATTACK: AttackKind = AttackKind(0xB);
 
 /// A rectangle in the ground plane, in whole units: four `s16` in the
 /// original, in this order.
@@ -273,7 +275,7 @@ pub fn is_drilled_by<W: ActorWorld + PlayerWorld>(
         .get(actor)
         .marker
         .expect("is_drilled_by: the actor has no marker (the original passes NULL on)");
-    if world.attack_on(slot, own) != DRILL_ATTACK {
+    if world.attack_on(slot, Some(own)) != DRILL_ATTACK {
         return false;
     }
     world.standing_on(slot) == Some(own)
@@ -289,7 +291,7 @@ pub fn is_drilled_by<W: ActorWorld + PlayerWorld>(
 #[doc(alias = "subaddieDll_entrypoint_6")]
 pub fn shake_if_drilled<W>(world: &mut W, actor: ActorIndex, amount: i32) -> bool
 where
-    W: ActorWorld + PlayerWorld + EngineWorld,
+    W: ActorWorld + PlayerWorld + PartyWorld + EngineWorld,
 {
     let slot = world.main_player();
     let own = world
@@ -297,7 +299,7 @@ where
         .get(actor)
         .marker
         .expect("shake_if_drilled: the actor has no marker (the original passes NULL on)");
-    if world.attack_on(slot, own) != DRILL_ATTACK {
+    if world.attack_on(slot, Some(own)) != DRILL_ATTACK {
         return true;
     }
     shake(world, actor, amount);
@@ -400,7 +402,6 @@ mod tests {
     use crate::actors::framework::kind::{ActorId, ActorInfo, KindRef};
     use crate::actors::framework::props::{CubePropRef, NodePropRef, PropRange};
     use crate::actors::framework::world::{CubeRef, Framework};
-    use crate::subsystems::camera::CameraRef;
     use crate::world::spatial::{SurfaceFlags, TriangleHit, ZoneVolume};
     use bt_core::collections::RunPool;
     use bt_core::math::vec3::IntVec3;
@@ -705,43 +706,10 @@ mod tests {
 
     impl PlayerWorld for Scene {
         #[allow(unused_variables)]
-        fn controlled_member(&mut self) -> i32 {
-            unreachable!("PlayerWorld::controlled_member is not called by this test world")
-        }
-        #[allow(unused_variables)]
-        fn follower_transformation(&mut self) -> i32 {
-            unreachable!("PlayerWorld::follower_transformation is not called by this test world")
-        }
-        #[allow(unused_variables)]
-        fn park_member(&mut self, slot: crate::actors::player::PlayerSlot) {
-            unreachable!("PlayerWorld::park_member is not called by this test world")
-        }
-        #[allow(unused_variables)]
-        fn parked_map(&mut self, member: i32) -> i16 {
-            unreachable!("PlayerWorld::parked_map is not called by this test world")
-        }
-        #[allow(unused_variables)]
-        fn send_interrupt_with_word(
-            &mut self,
-            slot: crate::actors::player::PlayerSlot,
-            interrupt: u32,
-            word: i32,
-        ) -> i32 {
-            unreachable!("PlayerWorld::send_interrupt_with_word is not called by this test world")
-        }
-        #[allow(unused_variables)]
-        fn set_main_player_control_lock(&mut self, lock: i32) {
+        fn set_main_player_control_lock(&mut self, lock: crate::actors::player::ControlLock) {
             unreachable!(
                 "PlayerWorld::set_main_player_control_lock is not called by this test world"
             )
-        }
-        #[allow(unused_variables)]
-        fn set_member_controlled(&mut self, member: i32, controlled: i32) {
-            unreachable!("PlayerWorld::set_member_controlled is not called by this test world")
-        }
-        #[allow(unused_variables)]
-        fn unpark_member(&mut self, member: i32) {
-            unreachable!("PlayerWorld::unpark_member is not called by this test world")
         }
         unreached_player_health!("the unit-test world of kit util");
         unreached_player_volumes!("the unit-test world of util");
@@ -751,9 +719,188 @@ mod tests {
         unreached_player_slope!("this unit-test world");
         unreached_player_main_camera!("this unit-test world");
         #[allow(unused_variables)]
+        fn transformation_of(
+            &mut self,
+            slot: crate::actors::player::PlayerSlot,
+        ) -> crate::actors::player::TransformationId {
+            unreachable!("PlayerWorld::player_transformation is not called by this test world")
+        }
+        fn attack_on(&mut self, slot: PlayerSlot, target: Option<MarkerId>) -> AttackKind {
+            let target = target.expect("the unit test passes the actor's marker");
+            self.log.push(format!("attack_on {} {}", slot.0, target.0));
+            AttackKind(self.attack)
+        }
+        fn standing_on(&mut self, slot: PlayerSlot) -> Option<MarkerId> {
+            self.log.push(format!("standing_on {}", slot.0));
+            self.standing
+        }
+        never_reached! {
+        fn player_position(&mut self) -> bt_core::math::vec3::Vec3;
+        fn player_position_of(&mut self, player: crate::actors::player::PlayerSlot) -> bt_core::math::vec3::Vec3;
+        fn main_player_present(&mut self) -> i32;
+        fn main_player_noticeable(&mut self) -> i32;
+        fn main_player_transformation(&mut self) -> crate::actors::player::TransformationId;
+        fn main_player_movement_class(&mut self) -> crate::actors::player::MovementClass;
+        fn main_player_anchor(&mut self, anchor: crate::actors::player::AnchorId) -> bt_core::math::vec3::Vec3;
+        fn is_present(&mut self, player: crate::actors::player::PlayerSlot) -> bool;
+        fn hit_sphere_count(&mut self, player: crate::actors::player::PlayerSlot) -> i32;
+        fn hit_sphere(&mut self, player: crate::actors::player::PlayerSlot, index: i32) -> (bt_core::math::vec3::Vec3, f32);
+        fn main_player_hit_sphere(&mut self) -> (bt_core::math::vec3::Vec3, f32);
+        fn anchor_position(&mut self, player: crate::actors::player::PlayerSlot, anchor: crate::actors::player::AnchorId) -> bt_core::math::vec3::Vec3;
+        fn has_transformation_in(&mut self, player: crate::actors::player::PlayerSlot, transformations: crate::actors::player::TransformationMask) -> bool;
+        fn add_aim_offset(&mut self, player: crate::actors::player::PlayerSlot, point: &mut bt_core::math::vec3::Vec3) -> f32;
+        fn can_interact(&mut self, player: crate::actors::player::PlayerSlot) -> bool;
+        fn can_talk(&mut self, player: crate::actors::player::PlayerSlot, transformations: crate::actors::player::TransformationMask, classes: u32) -> bool;
+        fn can_talk_on_button(&mut self, player: crate::actors::player::PlayerSlot, transformations: crate::actors::player::TransformationMask, classes: u32) -> bool;
+        fn yaw_of(&mut self, player: crate::actors::player::PlayerSlot) -> f32;
+        fn cancel_talk(&mut self, player: crate::actors::player::PlayerSlot) -> bool;
+        fn set_control_lock(&mut self, player: crate::actors::player::PlayerSlot, lock: crate::actors::player::ControlLock);
+        fn set_control_lock_at(&mut self, player: crate::actors::player::PlayerSlot, lock: crate::actors::player::ControlLock, target: Option<&bt_core::math::vec3::Vec3>);
+        fn place(&mut self, player: crate::actors::player::PlayerSlot, position: &bt_core::math::vec3::Vec3);
+        fn set_rotation(&mut self, player: crate::actors::player::PlayerSlot, rotation: &bt_core::math::vec3::Vec3);
+        fn move_to(&mut self, player: crate::actors::player::PlayerSlot, position: &bt_core::math::vec3::Vec3);
+        fn camera_of(&mut self, player: crate::actors::player::PlayerSlot) -> Option<crate::subsystems::camera::CameraRef>;
+        fn offers_item(&mut self, position: &bt_core::math::vec3::Vec3, radius: f32, item: i32, receiver: crate::actors::framework::markers::MarkerId) -> bool;
+        fn held_item(&mut self) -> i32;
+        fn held_item_marker(&mut self) -> Option<crate::actors::framework::markers::MarkerId>;
+        fn held_item_ready(&mut self) -> bool;
+        fn hand_over_to(&mut self, position: &bt_core::math::vec3::Vec3);
+        fn set_input_frozen(&mut self, frozen: bool);
+        fn aim_offset(&mut self, player: crate::actors::player::PlayerSlot) -> (bt_core::math::vec3::Vec3, f32);
+        fn pitch_of(&mut self, player: crate::actors::player::PlayerSlot) -> f32;
+        fn stick_angle_of(&mut self, player: crate::actors::player::PlayerSlot) -> f32;
+        fn stick_distance_of(&mut self, player: crate::actors::player::PlayerSlot) -> f32;
+        fn control_lock_of(&mut self, player: crate::actors::player::PlayerSlot) -> crate::actors::player::ControlLock;
+        fn ideal_yaw_of(&mut self, player: crate::actors::player::PlayerSlot) -> f32;
+        fn climb_bottom_of(&mut self, player: crate::actors::player::PlayerSlot) -> bt_core::math::vec3::Vec3;
+        fn model_to_world(&mut self, player: crate::actors::player::PlayerSlot, vector: &bt_core::math::vec3::Vec3) -> bt_core::math::vec3::Vec3;
+        fn player_facing_of(&mut self, slot: crate::actors::player::PlayerSlot) -> bt_core::math::vec3::Vec3;
+        fn is_drawn(&mut self, player: crate::actors::player::PlayerSlot) -> bool;
+        fn model_shown_in_own_view(&mut self, player: crate::actors::player::PlayerSlot) -> i32;
+        fn player_camera_blocks(&mut self, slot: crate::actors::player::PlayerSlot) -> (crate::subsystems::camera::region_tracker::RegionTracker, crate::subsystems::camera::player_control::PlayerCameraControl);
+        fn store_player_camera_control(&mut self, slot: crate::actors::player::PlayerSlot, control: crate::subsystems::camera::player_control::PlayerCameraControl);
+        fn water_byte_of(&mut self, player: crate::actors::player::PlayerSlot) -> u8;
+        }
+        k0d_player_world_stubs!("the unit-test world of kit util");
+    }
+
+    impl crate::actors::player::state_machine::StateTableWorld for Scene {
+        k0d_state_table_world_stubs!("the unit-test world of kit util");
+    }
+
+    impl crate::actors::player::party::PartyWorld for Scene {
+        #[allow(unused_variables)]
+        fn controlled_member(&mut self) -> crate::actors::player::TransformationId {
+            unreachable!("PlayerWorld::controlled_member is not called by this test world")
+        }
+        #[allow(unused_variables)]
+        fn follower_transformation(&mut self) -> crate::actors::player::TransformationId {
+            unreachable!("PlayerWorld::follower_transformation is not called by this test world")
+        }
+        #[allow(unused_variables)]
+        fn park_member(&mut self, slot: crate::actors::player::PlayerSlot) {
+            unreachable!("PlayerWorld::park_member is not called by this test world")
+        }
+        #[allow(unused_variables)]
+        fn parked_map(&mut self, member: crate::actors::player::TransformationId) -> i16 {
+            unreachable!("PlayerWorld::parked_map is not called by this test world")
+        }
+        #[allow(unused_variables)]
+        fn set_member_controlled(
+            &mut self,
+            member: crate::actors::player::TransformationId,
+            controlled: i32,
+        ) {
+            unreachable!("PlayerWorld::set_member_controlled is not called by this test world")
+        }
+        #[allow(unused_variables)]
+        fn unpark_member(&mut self, member: crate::actors::player::TransformationId) {
+            unreachable!("PlayerWorld::unpark_member is not called by this test world")
+        }
+        unreached_player_health__party_world!("the unit-test world of kit util");
+        unreached_player_volumes__party_world!("the unit-test world of util");
+        #[allow(unused_variables)]
         fn slot_in_use(&mut self, slot: crate::actors::player::PlayerSlot) -> bool {
             unreachable!("PlayerWorld::slot_in_use is not called by this test world")
         }
+        #[allow(unused_variables)]
+        fn party_mode(&mut self) -> crate::actors::player::PartyMode {
+            unreachable!("PlayerWorld::party_mode is not called by this test world")
+        }
+        #[allow(unused_variables)]
+        fn member_is_parked(&mut self, character: crate::actors::player::TransformationId) -> bool {
+            unreachable!("PlayerWorld::character_is_parked is not called by this test world")
+        }
+        fn main_player(&mut self) -> PlayerSlot {
+            self.log.push("main_player".to_string());
+            PlayerSlot(2)
+        }
+        never_reached! {
+        fn slot_count(&mut self) -> i32;
+        fn velocity_of(&mut self, player: crate::actors::player::PlayerSlot) -> bt_core::math::vec3::Vec3;
+        fn is_controlled(&mut self, player: crate::actors::player::PlayerSlot) -> bool;
+        }
+        k0d_party_world_stubs!("the unit-test world of kit util");
+        k0d_party_world_committed_stubs!("the unit-test world of kit util");
+    }
+
+    impl crate::actors::player::input::PlayerInputWorld for Scene {
+        never_reached! {
+        fn holds_r(&mut self, player: crate::actors::player::PlayerSlot) -> bool;
+        fn wants(&mut self, player: crate::actors::player::PlayerSlot, intent: crate::actors::player::input::Intent) -> bool;
+        }
+        k0d_player_input_world_stubs!("the unit-test world of kit util");
+    }
+
+    impl crate::actors::player::vitals::VitalsWorld for Scene {
+        unreached_player_health__vitals_world!("the unit-test world of kit util");
+        k0d_vitals_world_stubs!("the unit-test world of kit util");
+        k0d_vitals_world_committed_stubs!("the unit-test world of kit util");
+    }
+
+    impl crate::actors::player::lifecycle::LifecycleWorld for Scene {
+        unreached_player_health__lifecycle_world!("the unit-test world of kit util");
+        unreached_player_volumes__lifecycle_world!("the unit-test world of util");
+        never_reached! {
+        fn size_factor(&mut self, player: crate::actors::player::PlayerSlot) -> f32;
+        fn movement_class(&mut self, player: crate::actors::player::PlayerSlot) -> crate::actors::player::MovementClass;
+        fn medium_class(&mut self, player: crate::actors::player::PlayerSlot) -> crate::actors::player::MediumClass;
+        }
+        k0d_lifecycle_world_stubs!("the unit-test world of kit util");
+    }
+
+    impl crate::actors::player::state_machine::StateMachineWorld for Scene {
+        #[allow(unused_variables)]
+        fn send_interrupt_with_word(
+            &mut self,
+            slot: crate::actors::player::PlayerSlot,
+            interrupt: crate::actors::player::InterruptId,
+            word: i32,
+        ) -> crate::actors::player::InterruptReply {
+            unreachable!("PlayerWorld::send_interrupt_with_word is not called by this test world")
+        }
+        unreached_player_volumes__state_machine_world!("the unit-test world of util");
+        #[allow(unused_variables)]
+        fn send_interrupt(
+            &mut self,
+            slot: crate::actors::player::PlayerSlot,
+            interrupt: crate::actors::player::InterruptId,
+        ) -> crate::actors::player::InterruptReply {
+            unreachable!("PlayerWorld::interrupt_player is not called by this test world")
+        }
+        never_reached! {
+        fn force_state(&mut self, player: crate::actors::player::PlayerSlot, way: i32);
+        fn current_state(&mut self, player: crate::actors::player::PlayerSlot) -> crate::actors::player::PlayerStateId;
+        fn state_has(&mut self, player: crate::actors::player::PlayerSlot, state: crate::actors::player::PlayerStateId, traits: crate::actors::player::StateTraits) -> bool;
+        fn step_timer(&mut self, player: crate::actors::player::PlayerSlot, timer: crate::actors::player::StepTimerId) -> f32;
+        fn set_step_timer(&mut self, player: crate::actors::player::PlayerSlot, timer: crate::actors::player::StepTimerId, value: f32);
+        fn decrement_step_timer(&mut self, player: crate::actors::player::PlayerSlot, timer: crate::actors::player::StepTimerId);
+        }
+        k0d_state_machine_world_stubs!("the unit-test world of kit util");
+    }
+
+    impl crate::actors::player::movement::MovementWorld for Scene {
+        unreached_player_effects__movement_world!("the unit-test world of util");
         #[allow(unused_variables)]
         fn player_own_position(
             &mut self,
@@ -761,105 +908,48 @@ mod tests {
         ) -> bt_core::math::vec3::Vec3 {
             unreachable!("PlayerWorld::player_own_position is not called by this test world")
         }
-        #[allow(unused_variables)]
-        fn interrupt_player(&mut self, slot: crate::actors::player::PlayerSlot, interrupt: u32) {
-            unreachable!("PlayerWorld::interrupt_player is not called by this test world")
-        }
-        #[allow(unused_variables)]
-        fn party_mode(&mut self) -> u8 {
-            unreachable!("PlayerWorld::party_mode is not called by this test world")
-        }
-        #[allow(unused_variables)]
-        fn character_is_parked(&mut self, character: i32) -> bool {
-            unreachable!("PlayerWorld::character_is_parked is not called by this test world")
-        }
-        #[allow(unused_variables)]
-        fn player_transformation(&mut self, slot: crate::actors::player::PlayerSlot) -> i32 {
-            unreachable!("PlayerWorld::player_transformation is not called by this test world")
-        }
-        fn main_player(&mut self) -> PlayerSlot {
-            self.log.push("main_player".to_string());
-            PlayerSlot(2)
-        }
-        fn attack_on(&mut self, slot: PlayerSlot, target: MarkerId) -> i32 {
-            self.log.push(format!("attack_on {} {}", slot.0, target.0));
-            self.attack
-        }
-        fn standing_on(&mut self, slot: PlayerSlot) -> Option<MarkerId> {
-            self.log.push(format!("standing_on {}", slot.0));
-            self.standing
-        }
         never_reached! {
-            fn player_position(&mut self) -> Vec3;
-            fn player_position_of(&mut self, slot: PlayerSlot) -> Vec3;
-            fn main_player_present(&mut self) -> i32;
-            fn main_player_noticeable(&mut self) -> i32;
-            fn main_player_transformation(&mut self) -> i32;
-            fn main_player_movement_class(&mut self) -> i32;
-            fn player_point(&mut self, point: i32) -> Vec3;
-            fn slot_count(&mut self) -> i32;
-            fn is_present(&mut self, slot: PlayerSlot) -> bool;
-            fn hit_sphere_count(&mut self, slot: PlayerSlot) -> i32;
-            fn hit_sphere(&mut self, slot: PlayerSlot, index: i32) -> (Vec3, f32);
-            fn main_player_hit_sphere(&mut self) -> (Vec3, f32);
-            fn anchor_position(&mut self, slot: PlayerSlot, anchor: i32) -> Vec3;
-            fn has_transformation_in(&mut self, slot: PlayerSlot, transformations: u32) -> bool;
-            fn add_aim_offset(&mut self, slot: PlayerSlot, point: &mut Vec3) -> f32;
-            fn can_interact(&mut self, slot: PlayerSlot) -> bool;
-            fn can_talk(&mut self, slot: PlayerSlot, transformations: u32, classes: u32) -> bool;
-            fn can_talk_on_button(&mut self, slot: PlayerSlot, transformations: u32, classes: u32) -> i32;
-            fn yaw_of(&mut self, slot: PlayerSlot) -> f32;
-            fn cancel_talk(&mut self, slot: PlayerSlot);
-            fn set_control_lock(&mut self, slot: PlayerSlot, mode: i32);
-            fn set_control_lock_with(&mut self, slot: PlayerSlot, mode: i32, argument: i32);
-            fn force_state(&mut self, slot: PlayerSlot, state: i32);
-            fn place(&mut self, slot: PlayerSlot, position: &Vec3);
-            fn set_rotation(&mut self, slot: PlayerSlot, rotation: &Vec3);
-            fn move_to(&mut self, slot: PlayerSlot, position: &Vec3);
-            fn camera_of(&mut self, slot: PlayerSlot) -> Option<CameraRef>;
-            fn eggs_have_owners(&mut self) -> bool;
-            fn egg_owner(&mut self, egg: MarkerId) -> PlayerSlot;
-            fn offers_item(&mut self, position: &Vec3, radius: f32, item: i32, receiver: MarkerId) -> bool;
-            fn held_item(&mut self) -> i32;
-            fn held_item_marker(&mut self) -> Option<MarkerId>;
-            fn held_item_ready(&mut self) -> bool;
-            fn hand_over_to(&mut self, position: &Vec3);
-            fn set_input_frozen(&mut self, frozen: bool);
-            fn init_taxi_pack(&mut self);
-            fn free_taxi_pack(&mut self);
-            fn player_roll_kinds(&mut self, slot: PlayerSlot) -> (i32, i32);
-            fn set_appearance_camera_switch(&mut self, slot: PlayerSlot, on: bool);
-            fn appearance_heading(&mut self, slot: PlayerSlot) -> Option<f32>;
-            fn aim_offset(&mut self, slot: PlayerSlot) -> (Vec3, f32);
-            fn pitch_of(&mut self, slot: PlayerSlot) -> f32;
-            fn stick_angle_of(&mut self, slot: PlayerSlot) -> f32;
-            fn stick_distance_of(&mut self, slot: PlayerSlot) -> f32;
-            fn control_lock_of(&mut self, slot: PlayerSlot) -> i32;
-            fn player_velocity(&mut self, slot: PlayerSlot) -> Vec3;
-            fn ideal_yaw_of(&mut self, slot: PlayerSlot) -> f32;
-            fn size_factor(&mut self, slot: PlayerSlot) -> f32;
-            fn climb_bottom_of(&mut self, slot: PlayerSlot) -> Vec3;
-            fn model_to_world(&mut self, slot: PlayerSlot, vector: &Vec3) -> Vec3;
-            fn player_facing_of(&mut self, slot: PlayerSlot) -> Vec3;
-            fn is_drawn(&mut self, slot: PlayerSlot) -> bool;
-            fn model_shown_in_own_view(&mut self, slot: PlayerSlot) -> i32;
-            fn player_camera_blocks(&mut self, slot: PlayerSlot) -> (crate::subsystems::camera::region_tracker::RegionTracker, crate::subsystems::camera::player_control::PlayerCameraControl);
-            fn store_player_camera_control(&mut self, slot: PlayerSlot, control: crate::subsystems::camera::player_control::PlayerCameraControl);
-            fn is_controlled(&mut self, slot: PlayerSlot) -> bool;
-            fn water_byte_1(&mut self, slot: PlayerSlot) -> u8;
-            fn movement_class(&mut self, slot: PlayerSlot) -> i32;
-            fn medium_class(&mut self, slot: PlayerSlot) -> i32;
-            fn current_state(&mut self, slot: PlayerSlot) -> i32;
-            fn state_has(&mut self, slot: PlayerSlot, state: i32, traits: u32) -> bool;
-            fn holds_r(&mut self, slot: PlayerSlot) -> bool;
-            fn wants_to_exit_first_person(&mut self, slot: PlayerSlot) -> bool;
-            fn wants_to_rotate_camera_left(&mut self, slot: PlayerSlot) -> bool;
-            fn wants_to_rotate_camera_right(&mut self, slot: PlayerSlot) -> bool;
-            fn play_sound(&mut self, slot: PlayerSlot, sound: i32, pitch: f32, volume: i32);
-            fn step_timer(&mut self, slot: PlayerSlot, timer: u8) -> f32;
-            fn set_step_timer(&mut self, slot: PlayerSlot, timer: u8, value: f32);
-            fn decrement_step_timer(&mut self, slot: PlayerSlot, timer: u8);
+        fn turn_mode(&mut self, player: crate::actors::player::PlayerSlot) -> crate::actors::player::TurnMode;
+        fn physics_mode(&mut self, player: crate::actors::player::PlayerSlot) -> crate::actors::player::PlayerPhysicsMode;
         }
+        k0d_movement_world_stubs!("the unit-test world of kit util");
+        k0d_movement_world_committed_stubs!("the unit-test world of kit util");
+    }
+
+    impl crate::actors::player::collision::PlayerCollisionWorld for Scene {
+        unreached_player_volumes__player_collision_world!("the unit-test world of util");
+        unreached_player_effects__player_collision_world!("the unit-test world of util");
+        k0d_player_collision_world_stubs!("the unit-test world of kit util");
+    }
+
+    impl crate::actors::player::appearance::AppearanceWorld for Scene {
+        unreached_player_effects__appearance_world!("the unit-test world of util");
+        never_reached! {
+        fn set_appearance_camera_switch(&mut self, slot: crate::actors::player::PlayerSlot, on: bool);
+        fn appearance_heading(&mut self, slot: crate::actors::player::PlayerSlot) -> Option<f32>;
+        }
+        k0d_appearance_world_stubs!("the unit-test world of kit util");
+    }
+
+    impl crate::actors::player::effects::PlayerEffectsWorld for Scene {
+        never_reached! {
+        fn play_sound(&mut self, player: crate::actors::player::PlayerSlot, sound: i32, pitch: f32, volume: i32);
+        }
+        k0d_player_effects_world_stubs!("the unit-test world of kit util");
+    }
+
+    impl crate::actors::player::abilities::AbilitiesWorld for Scene {
+        never_reached! {
+        fn is_egg(&mut self, marker: crate::actors::framework::markers::MarkerId) -> bool;
+        fn egg_owner(&mut self, egg: crate::actors::framework::markers::MarkerId) -> crate::actors::player::PlayerSlot;
+        fn init_taxi_pack(&mut self);
+        fn free_taxi_pack(&mut self);
+        }
+        k0d_abilities_world_stubs!("the unit-test world of kit util");
+    }
+
+    impl crate::actors::player::states::PlayerStatesWorld for Scene {
+        k0d_player_states_world_stubs!("the unit-test world of kit util");
     }
 
     impl ProgressWorld for Scene {
@@ -1065,7 +1155,7 @@ mod tests {
     #[test]
     fn a_marker_that_is_not_a_players_is_never_drilled_by() {
         let mut scene = scene(2);
-        scene.attack = DRILL_ATTACK;
+        scene.attack = DRILL_ATTACK.0;
         scene
             .framework
             .markers
@@ -1085,7 +1175,7 @@ mod tests {
             .markers
             .get_mut(MarkerId(3))
             .set_actor_index(ActorIndex(3));
-        scene.attack = DRILL_ATTACK;
+        scene.attack = DRILL_ATTACK.0;
         scene.standing = Some(MarkerId(1));
         assert!(is_drilled_by(&mut scene, ActorIndex(1), MarkerId(3)));
         assert_eq!(scene.log, ["attack_on 3 1", "standing_on 3"]);
@@ -1095,7 +1185,7 @@ mod tests {
         scene.standing = None;
         assert!(!is_drilled_by(&mut scene, ActorIndex(1), MarkerId(3)));
         // Another attack: the stand is not asked.
-        scene.attack = DRILL_ATTACK + 1;
+        scene.attack = DRILL_ATTACK.0 + 1;
         scene.log.clear();
         assert!(!is_drilled_by(&mut scene, ActorIndex(1), MarkerId(3)));
         assert_eq!(scene.log, ["attack_on 3 1"]);

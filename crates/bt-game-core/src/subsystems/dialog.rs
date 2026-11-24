@@ -89,7 +89,11 @@
 use crate::actors::framework::markers::MarkerId;
 use crate::actors::framework::world::MusicWorld;
 use crate::actors::framework::world::PlayerWorld;
+use crate::actors::player::InterruptId;
 use crate::actors::player::PlayerSlot;
+use crate::actors::player::collision::PlayerCollisionWorld;
+use crate::actors::player::movement::MovementWorld;
+use crate::actors::player::state_machine::StateMachineWorld;
 use crate::session::SessionWorld;
 use crate::subsystems::progress::{GameFlag, ProgressWorld};
 use bt_core::math::vec3::Vec3;
@@ -959,7 +963,7 @@ pub trait MarkerPlayer {
 #[doc(alias = "_badialog_entrypoint_0")]
 #[doc(alias = "badialog_entrypoint_0")]
 #[inline(never)]
-pub fn player_dialog_closed<W: PlayerWorld + MarkerPlayer>(
+pub fn player_dialog_closed<W: PlayerWorld + StateMachineWorld + MarkerPlayer>(
     world: &mut W,
     owner: Option<MarkerId>,
     first: i32,
@@ -973,7 +977,7 @@ pub fn player_dialog_closed<W: PlayerWorld + MarkerPlayer>(
     let player = world.marker_player(owner);
     world.set_dialog_value_a(player, first);
     world.set_dialog_value_b(player, second);
-    world.interrupt_player(player, 0x81);
+    world.send_interrupt(player, InterruptId(0x81));
 }
 
 /// F110 \[fixed\]. `badialog_entrypoint_1`: the page hook; it does nothing.
@@ -1001,7 +1005,14 @@ pub fn player_dialog_choice<W>(
 /// dialog system's (the original has no `return`: its value is the call's).
 #[doc(alias = "_badialog_entrypoint_3")]
 #[doc(alias = "badialog_entrypoint_3")]
-pub fn start_player_dialog<W: PlayerWorld + DialogWorld + MarkerPlayer>(
+pub fn start_player_dialog<
+    W: PlayerWorld
+        + StateMachineWorld
+        + MovementWorld
+        + PlayerCollisionWorld
+        + DialogWorld
+        + MarkerPlayer,
+>(
     world: &mut W,
     player: PlayerSlot,
     dialog: DialogId,
@@ -1022,7 +1033,15 @@ pub fn start_player_dialog<W: PlayerWorld + DialogWorld + MarkerPlayer>(
 /// started, the flag is stored 1. The answer is the flag afterwards.
 #[doc(alias = "_badialog_entrypoint_4")]
 #[doc(alias = "badialog_entrypoint_4")]
-pub fn start_player_dialog_once<W: PlayerWorld + DialogWorld + MarkerPlayer + ProgressWorld>(
+pub fn start_player_dialog_once<
+    W: PlayerWorld
+        + StateMachineWorld
+        + MovementWorld
+        + PlayerCollisionWorld
+        + DialogWorld
+        + MarkerPlayer
+        + ProgressWorld,
+>(
     world: &mut W,
     player: PlayerSlot,
     dialog: DialogId,
@@ -1313,109 +1332,56 @@ mod tests {
 
     impl PlayerWorld for World {
         unreached! {
-            main_player() -> PlayerSlot;
-            player_position() -> Vec3;
-            player_position_of(slot: PlayerSlot) -> Vec3;
-            main_player_present() -> i32;
-            main_player_noticeable() -> i32;
-            main_player_transformation() -> i32;
-            main_player_movement_class() -> i32;
-            player_point(point: i32) -> Vec3;
-            slot_count() -> i32;
-            is_present(slot: PlayerSlot) -> bool;
-            hit_sphere_count(slot: PlayerSlot) -> i32;
-            hit_sphere(slot: PlayerSlot, index: i32) -> (Vec3, f32);
-            main_player_hit_sphere() -> (Vec3, f32);
-            anchor_position(slot: PlayerSlot, anchor: i32) -> Vec3;
-            has_transformation_in(slot: PlayerSlot, transformations: u32) -> bool;
-            add_aim_offset(slot: PlayerSlot, point: &mut Vec3) -> f32;
-            can_interact(slot: PlayerSlot) -> bool;
-            can_talk(slot: PlayerSlot, transformations: u32, classes: u32) -> bool;
-            can_talk_on_button(slot: PlayerSlot, transformations: u32, classes: u32) -> i32;
-            yaw_of(slot: PlayerSlot) -> f32;
-            cancel_talk(slot: PlayerSlot);
-            attack_on(slot: PlayerSlot, target: MarkerId) -> i32;
-            standing_on(slot: PlayerSlot) -> Option<MarkerId>;
-            set_control_lock(slot: PlayerSlot, mode: i32);
-            set_control_lock_with(slot: PlayerSlot, mode: i32, argument: i32);
-            force_state(slot: PlayerSlot, state: i32);
-            place(slot: PlayerSlot, position: &Vec3);
-            set_rotation(slot: PlayerSlot, rotation: &Vec3);
-            move_to(slot: PlayerSlot, position: &Vec3);
-            camera_of(slot: PlayerSlot) -> Option<crate::subsystems::camera::CameraRef>;
-            eggs_have_owners() -> bool;
-            egg_owner(egg: MarkerId) -> PlayerSlot;
-            offers_item(position: &Vec3, radius: f32, item: i32, receiver: MarkerId) -> bool;
-            held_item() -> i32;
-            held_item_marker() -> Option<MarkerId>;
-            held_item_ready() -> bool;
-            hand_over_to(position: &Vec3);
-            set_input_frozen(frozen: bool);
-            init_taxi_pack();
-            free_taxi_pack();
-            slot_in_use(slot: PlayerSlot) -> bool;
-            party_mode() -> u8;
-            character_is_parked(character: i32) -> bool;
-            player_transformation(slot: PlayerSlot) -> i32;
-            player_roll_kinds(slot: PlayerSlot) -> (i32, i32);
-            set_appearance_camera_switch(slot: PlayerSlot, on: bool);
-            appearance_heading(slot: PlayerSlot) -> Option<f32>;
-            aim_offset(slot: PlayerSlot) -> (Vec3, f32);
-            pitch_of(slot: PlayerSlot) -> f32;
-            stick_angle_of(slot: PlayerSlot) -> f32;
-            stick_distance_of(slot: PlayerSlot) -> f32;
-            control_lock_of(slot: PlayerSlot) -> i32;
-            player_velocity(slot: PlayerSlot) -> Vec3;
-            ideal_yaw_of(slot: PlayerSlot) -> f32;
-            size_factor(slot: PlayerSlot) -> f32;
-            climb_bottom_of(slot: PlayerSlot) -> Vec3;
-            model_to_world(slot: PlayerSlot, vector: &Vec3) -> Vec3;
-            player_facing_of(slot: PlayerSlot) -> Vec3;
-            is_drawn(slot: PlayerSlot) -> bool;
-            model_shown_in_own_view(slot: PlayerSlot) -> i32;
-            health(transformation: i32) -> u8;
-            max_health(transformation: i32) -> u8;
-            refill_health_on_change(from: i32, to: i32);
-            init_health();
-            health_display_style(transformation: i32) -> u8;
-            starting_transformation() -> i32;
-            party_swapped_on_entry() -> bool;
-            swap_running() -> bool;
-            show_air_meter(show: bool);
-            extent_box(slot: PlayerSlot) -> (Vec3, Vec3);
-            next_position(slot: PlayerSlot) -> Vec3;
-            extent(slot: PlayerSlot) -> crate::actors::player::PlayerExtent;
-            sphere_extent(slot: PlayerSlot) -> (f32, f32);
-            state_lacks_trait_200000(slot: PlayerSlot) -> bool;
-            first_hit_sphere(slot: PlayerSlot) -> (Vec3, f32);
-        }
-        fn player_marker(&mut self, slot: PlayerSlot) -> Option<MarkerId> {
-            self.log.push(format!("player_marker {}", slot.0));
-            self.player_marker
-        }
-        fn set_dialog_value_a(&mut self, slot: PlayerSlot, value: i32) {
-            self.log.push(format!("value_a {} {value}", slot.0));
-        }
-        fn set_dialog_value_b(&mut self, slot: PlayerSlot, value: i32) {
-            self.log.push(format!("value_b {} {value}", slot.0));
-        }
-        fn interrupt_player(&mut self, slot: PlayerSlot, interrupt: u32) {
-            self.log
-                .push(format!("interrupt {} {interrupt:#x}", slot.0));
-        }
-        fn player_own_position(&mut self, slot: PlayerSlot) -> Vec3 {
-            self.log.push(format!("position {}", slot.0));
-            Vec3::new(1.0, 2.0, 3.0)
+        player_position() -> bt_core::math::vec3::Vec3;
+        player_position_of(player: crate::actors::player::PlayerSlot) -> bt_core::math::vec3::Vec3;
+        main_player_present() -> i32;
+        main_player_noticeable() -> i32;
+        main_player_transformation() -> crate::actors::player::TransformationId;
+        main_player_movement_class() -> crate::actors::player::MovementClass;
+        main_player_anchor(anchor: crate::actors::player::AnchorId) -> bt_core::math::vec3::Vec3;
+        is_present(player: crate::actors::player::PlayerSlot) -> bool;
+        hit_sphere_count(player: crate::actors::player::PlayerSlot) -> i32;
+        hit_sphere(player: crate::actors::player::PlayerSlot, index: i32) -> (bt_core::math::vec3::Vec3, f32);
+        main_player_hit_sphere() -> (bt_core::math::vec3::Vec3, f32);
+        anchor_position(player: crate::actors::player::PlayerSlot, anchor: crate::actors::player::AnchorId) -> bt_core::math::vec3::Vec3;
+        has_transformation_in(player: crate::actors::player::PlayerSlot, transformations: crate::actors::player::TransformationMask) -> bool;
+        add_aim_offset(player: crate::actors::player::PlayerSlot, point: &mut bt_core::math::vec3::Vec3) -> f32;
+        can_interact(player: crate::actors::player::PlayerSlot) -> bool;
+        can_talk(player: crate::actors::player::PlayerSlot, transformations: crate::actors::player::TransformationMask, classes: u32) -> bool;
+        can_talk_on_button(player: crate::actors::player::PlayerSlot, transformations: crate::actors::player::TransformationMask, classes: u32) -> bool;
+        yaw_of(player: crate::actors::player::PlayerSlot) -> f32;
+        cancel_talk(player: crate::actors::player::PlayerSlot) -> bool;
+        attack_on(player: crate::actors::player::PlayerSlot, target: Option<crate::actors::framework::markers::MarkerId>) -> crate::actors::player::AttackKind;
+        standing_on(player: crate::actors::player::PlayerSlot) -> Option<crate::actors::framework::markers::MarkerId>;
+        set_control_lock(player: crate::actors::player::PlayerSlot, lock: crate::actors::player::ControlLock);
+        set_control_lock_at(player: crate::actors::player::PlayerSlot, lock: crate::actors::player::ControlLock, target: Option<&bt_core::math::vec3::Vec3>);
+        place(player: crate::actors::player::PlayerSlot, position: &bt_core::math::vec3::Vec3);
+        set_rotation(player: crate::actors::player::PlayerSlot, rotation: &bt_core::math::vec3::Vec3);
+        move_to(player: crate::actors::player::PlayerSlot, position: &bt_core::math::vec3::Vec3);
+        camera_of(player: crate::actors::player::PlayerSlot) -> Option<crate::subsystems::camera::CameraRef>;
+        offers_item(position: &bt_core::math::vec3::Vec3, radius: f32, item: i32, receiver: crate::actors::framework::markers::MarkerId) -> bool;
+        held_item() -> i32;
+        held_item_marker() -> Option<crate::actors::framework::markers::MarkerId>;
+        held_item_ready() -> bool;
+        hand_over_to(position: &bt_core::math::vec3::Vec3);
+        set_input_frozen(frozen: bool);
+        transformation_of(player: crate::actors::player::PlayerSlot) -> crate::actors::player::TransformationId;
+        aim_offset(player: crate::actors::player::PlayerSlot) -> (bt_core::math::vec3::Vec3, f32);
+        pitch_of(player: crate::actors::player::PlayerSlot) -> f32;
+        stick_angle_of(player: crate::actors::player::PlayerSlot) -> f32;
+        stick_distance_of(player: crate::actors::player::PlayerSlot) -> f32;
+        control_lock_of(player: crate::actors::player::PlayerSlot) -> crate::actors::player::ControlLock;
+        ideal_yaw_of(player: crate::actors::player::PlayerSlot) -> f32;
+        climb_bottom_of(player: crate::actors::player::PlayerSlot) -> bt_core::math::vec3::Vec3;
+        model_to_world(player: crate::actors::player::PlayerSlot, vector: &bt_core::math::vec3::Vec3) -> bt_core::math::vec3::Vec3;
+        player_facing_of(slot: crate::actors::player::PlayerSlot) -> bt_core::math::vec3::Vec3;
+        is_drawn(player: crate::actors::player::PlayerSlot) -> bool;
+        model_shown_in_own_view(player: crate::actors::player::PlayerSlot) -> i32;
+        state_lacks_trait_200000(player: crate::actors::player::PlayerSlot) -> bool;
+        first_hit_sphere(player: crate::actors::player::PlayerSlot) -> (bt_core::math::vec3::Vec3, f32);
         }
         fn input_frozen(&mut self, _: crate::actors::player::PlayerSlot) -> bool {
             unreachable!("input_frozen is not called by dialog")
-        }
-        fn model_point(
-            &mut self,
-            _: crate::actors::player::PlayerSlot,
-            _: i32,
-        ) -> bt_core::math::vec3::Vec3 {
-            unreachable!("model_point is not called by dialog")
         }
         fn is_locked(&mut self, _: crate::actors::player::PlayerSlot) -> bool {
             unreachable!("is_locked is not called by dialog")
@@ -1459,20 +1425,8 @@ mod tests {
         fn is_not_drone(&mut self, _: crate::actors::player::PlayerSlot) -> bool {
             unreachable!("is_not_drone is not called by dialog")
         }
-        fn player_own_yaw(&mut self, _: crate::actors::player::PlayerSlot) -> f32 {
-            unreachable!("player_own_yaw is not called by dialog")
-        }
-        fn water_found(&mut self, _: crate::actors::player::PlayerSlot) -> bool {
-            unreachable!("water_found is not called by dialog")
-        }
         fn change_health(&mut self, _: crate::actors::player::PlayerSlot, _: i32) {
             unreachable!("change_health is not called by dialog")
-        }
-        fn water_height(&mut self, _: crate::actors::player::PlayerSlot) -> f32 {
-            unreachable!("water_height is not called by dialog")
-        }
-        fn water_flags(&mut self, _: crate::actors::player::PlayerSlot) -> u32 {
-            unreachable!("water_flags is not called by dialog")
         }
         fn is_stable(&mut self, _: crate::actors::player::PlayerSlot) -> bool {
             unreachable!("is_stable is not called by dialog")
@@ -1483,34 +1437,8 @@ mod tests {
         ) -> bt_core::math::vec3::Vec3 {
             unreachable!("floor_normal_of is not called by dialog")
         }
-        fn park_member(&mut self, _: crate::actors::player::PlayerSlot) {
-            unreachable!("park_member is not called by dialog")
-        }
-        fn send_interrupt_with_word(
-            &mut self,
-            _: crate::actors::player::PlayerSlot,
-            _: u32,
-            _: i32,
-        ) -> i32 {
-            unreachable!("send_interrupt_with_word is not called by dialog")
-        }
-        fn follower_transformation(&mut self) -> i32 {
-            unreachable!("follower_transformation is not called by dialog")
-        }
-        fn controlled_member(&mut self) -> i32 {
-            unreachable!("controlled_member is not called by dialog")
-        }
-        fn set_main_player_control_lock(&mut self, _: i32) {
+        fn set_main_player_control_lock(&mut self, _: crate::actors::player::ControlLock) {
             unreachable!("set_main_player_control_lock is not called by dialog")
-        }
-        fn unpark_member(&mut self, _: i32) {
-            unreachable!("unpark_member is not called by dialog")
-        }
-        fn parked_map(&mut self, _: i32) -> i16 {
-            unreachable!("parked_map is not called by dialog")
-        }
-        fn set_member_controlled(&mut self, _: i32, _: i32) {
-            unreachable!("set_member_controlled is not called by dialog")
         }
         fn player_camera_blocks(
             &mut self,
@@ -1539,53 +1467,2685 @@ mod tests {
             unreachable!("main_player_camera is not called by dialog")
         }
         #[allow(unused_variables)]
+        fn water_byte_of(&mut self, slot: crate::actors::player::PlayerSlot) -> u8 {
+            unreachable!("PlayerWorld::water_byte_1 is not called by dialog")
+        }
+        #[allow(unused_variables)]
+        fn is_noticeable(&mut self, player: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!(concat!(
+                "PlayerWorld::is_noticeable is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn take_talk_button(&mut self, player: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!(concat!(
+                "PlayerWorld::take_talk_button is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn advance_by_velocity(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            velocity: &bt_core::math::vec3::Vec3,
+        ) {
+            unreachable!(concat!(
+                "PlayerWorld::advance_by_velocity is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn state_lacks_trait_20000(&mut self, player: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!(concat!(
+                "PlayerWorld::state_lacks_trait_20000 is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn can_use_current(&mut self, player: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!(concat!(
+                "PlayerWorld::can_use_current is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn push_out_of_box(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            min: &bt_core::math::vec3::Vec3,
+            max: &bt_core::math::vec3::Vec3,
+        ) {
+            unreachable!(concat!(
+                "PlayerWorld::push_out_of_box is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn push_out_of_centred_box(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            centre: &bt_core::math::vec3::Vec3,
+            half_x: f32,
+            half_y: f32,
+            half_z: f32,
+        ) {
+            unreachable!(concat!(
+                "PlayerWorld::push_out_of_centred_box is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn push_out_of_turned_box(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            position: &bt_core::math::vec3::Vec3,
+            rotation: &bt_core::math::vec3::Vec3,
+            min: &bt_core::math::vec3::Vec3,
+            max: &bt_core::math::vec3::Vec3,
+        ) {
+            unreachable!(concat!(
+                "PlayerWorld::push_out_of_turned_box is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn first_person_view(&mut self, player: crate::actors::player::PlayerSlot) -> i32 {
+            unreachable!(concat!(
+                "PlayerWorld::first_person_view is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn transformation_mask_of(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+        ) -> crate::actors::player::TransformationMask {
+            unreachable!(concat!(
+                "PlayerWorld::transformation_mask_of is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn state_timer_of(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            timer: crate::actors::player::PlayerStateTimerId,
+        ) -> f32 {
+            unreachable!(concat!(
+                "PlayerWorld::state_timer_of is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn held_kind(&mut self, player: crate::actors::player::PlayerSlot) -> u32 {
+            unreachable!(concat!(
+                "PlayerWorld::held_kind is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn floor_contact(&mut self, player: crate::actors::player::PlayerSlot) -> i32 {
+            unreachable!(concat!(
+                "PlayerWorld::floor_contact is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn whole_position_of(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            out: &mut [i32; 3],
+        ) {
+            unreachable!(concat!(
+                "PlayerWorld::whole_position_of is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn extent_bounds_of(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+        ) -> (f32, f32, f32) {
+            unreachable!(concat!(
+                "PlayerWorld::extent_bounds_of is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn snowball_size_of(&mut self, player: crate::actors::player::PlayerSlot) -> f32 {
+            unreachable!(concat!(
+                "PlayerWorld::snowball_size_of is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn ideal_rotation_of(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+        ) -> bt_core::math::vec3::Vec3 {
+            unreachable!(concat!(
+                "PlayerWorld::ideal_rotation_of is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn surface_height_of(&mut self, player: crate::actors::player::PlayerSlot) -> f32 {
+            unreachable!(concat!(
+                "PlayerWorld::surface_height_of is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn lock_jump_button(&mut self, player: crate::actors::player::PlayerSlot) {
+            unreachable!(concat!(
+                "PlayerWorld::lock_jump_button is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn in_state_traits_400000(&mut self, player: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!(concat!(
+                "PlayerWorld::in_state_traits_400000 is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn stands_still(&mut self, player: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!(concat!(
+                "PlayerWorld::stands_still is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn in_class_a(&mut self, player: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!(concat!(
+                "PlayerWorld::in_class_a is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn is_coughing(&mut self, player: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!(concat!(
+                "PlayerWorld::is_coughing is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn in_state_6f(&mut self, player: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!(concat!(
+                "PlayerWorld::in_state_6f is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn in_first_person_family(&mut self, player: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!(concat!(
+                "PlayerWorld::in_first_person_family is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn in_state_traits_200(&mut self, player: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!(concat!(
+                "PlayerWorld::in_state_traits_200 is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn has_flag_17(&mut self, player: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!(concat!(
+                "PlayerWorld::has_flag_17 is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn high_above_water(&mut self, player: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!(concat!(
+                "PlayerWorld::high_above_water is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn stable_on_water_floor(&mut self, player: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!(concat!(
+                "PlayerWorld::stable_on_water_floor is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn swimming_at_surface(&mut self, player: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!(concat!(
+                "PlayerWorld::swimming_at_surface is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn in_climb_state(&mut self, player: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!(concat!(
+                "PlayerWorld::in_climb_state is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn looks_in_first_person(&mut self, player: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!(concat!(
+                "PlayerWorld::looks_in_first_person is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn strong_snowball(&mut self, player: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!(concat!(
+                "PlayerWorld::strong_snowball is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn has_hook(&mut self, player: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!(concat!(
+                "PlayerWorld::has_hook is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn in_class_2(&mut self, player: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!(concat!(
+                "PlayerWorld::in_class_2 is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn is_busy(&mut self, player: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!(concat!(
+                "PlayerWorld::is_busy is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn locked_and_shrugging(&mut self, player: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!(concat!(
+                "PlayerWorld::locked_and_shrugging is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn in_class_12(&mut self, player: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!(concat!(
+                "PlayerWorld::in_class_12 is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn clockwork_fits_at(&mut self, position: &bt_core::math::vec3::Vec3) -> bool {
+            unreachable!(concat!(
+                "PlayerWorld::clockwork_fits_at is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn in_state_traits_100000(&mut self, player: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!(concat!(
+                "PlayerWorld::in_state_traits_100000 is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn in_class_13(&mut self, player: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!(concat!(
+                "PlayerWorld::in_class_13 is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn drone_mode_is_9(&mut self, player: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!(concat!(
+                "PlayerWorld::drone_mode_is_9 is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn resting_for_sub_game(&mut self, player: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!(concat!(
+                "PlayerWorld::resting_for_sub_game is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn in_class_8(&mut self, player: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!(concat!(
+                "PlayerWorld::in_class_8 is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn shoes_worn(&mut self, player: crate::actors::player::PlayerSlot) -> i32 {
+            unreachable!(concat!(
+                "PlayerWorld::shoes_worn is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn in_class_e(&mut self, player: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!(concat!(
+                "PlayerWorld::in_class_e is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn not_fully_invulnerable(&mut self, player: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!(concat!(
+                "PlayerWorld::not_fully_invulnerable is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn has_egg_kind_7(&mut self, player: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!(concat!(
+                "PlayerWorld::has_egg_kind_7 is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn drone_mode_is_e(&mut self, player: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!(concat!(
+                "PlayerWorld::drone_mode_is_e is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn offers_item_at_height(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            position: &bt_core::math::vec3::Vec3,
+            radius: f32,
+            tolerance: f32,
+            item: i32,
+            receiver: crate::actors::framework::markers::MarkerId,
+        ) -> bool {
+            unreachable!(concat!(
+                "PlayerWorld::offers_item_at_height is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn on_floor_or_flag_26(&mut self, player: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!(concat!(
+                "PlayerWorld::on_floor_or_flag_26 is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn clear_model_word_84(&mut self, player: crate::actors::player::PlayerSlot) {
+            unreachable!(concat!(
+                "PlayerWorld::clear_model_word_84 is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn learn_ability(&mut self, ability: crate::actors::player::AbilityId) {
+            unreachable!(concat!(
+                "PlayerWorld::learn_ability is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn become_transformation(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            transformation: crate::actors::player::TransformationId,
+        ) {
+            unreachable!(concat!(
+                "PlayerWorld::become_transformation is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn enter_spline_camera(&mut self, player: crate::actors::player::PlayerSlot, enter: i32) {
+            unreachable!(concat!(
+                "PlayerWorld::enter_spline_camera is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn set_egg_block(&mut self, player: crate::actors::player::PlayerSlot, allowed: i32) {
+            unreachable!(concat!(
+                "PlayerWorld::set_egg_block is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn set_ideal_rotation(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            rotation: &bt_core::math::vec3::Vec3,
+        ) {
+            unreachable!(concat!(
+                "PlayerWorld::set_ideal_rotation is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn main_player_change_health(&mut self, delta: i32) {
+            unreachable!(concat!(
+                "PlayerWorld::main_player_change_health is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn main_player_lose_health(&mut self) {
+            unreachable!(concat!(
+                "PlayerWorld::main_player_lose_health is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn main_player_gain_health(&mut self) {
+            unreachable!(concat!(
+                "PlayerWorld::main_player_gain_health is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn show_health_display(&mut self, show: i32) {
+            unreachable!(concat!(
+                "PlayerWorld::show_health_display is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn main_player_health(&mut self) -> i32 {
+            unreachable!(concat!(
+                "PlayerWorld::main_player_health is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn main_player_max_health(&mut self) -> i32 {
+            unreachable!(concat!(
+                "PlayerWorld::main_player_max_health is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn set_main_player_health(&mut self, value: i32) {
+            unreachable!(concat!(
+                "PlayerWorld::set_main_player_health is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn main_player_locked(&mut self) -> bool {
+            unreachable!(concat!(
+                "PlayerWorld::main_player_locked is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn drone_walk_sequence(
+            &mut self,
+            target: &bt_core::math::vec3::Vec3,
+            pace: crate::actors::player::state_machine::WalkPace,
+            hook: Option<crate::actors::player::state_machine::drone::ArrivalHook<Self>>,
+            argument: i32,
+        ) {
+            unreachable!(concat!(
+                "PlayerWorld::drone_walk_sequence is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn main_player_throw_default(&mut self, point: &bt_core::math::vec3::Vec3) -> bool {
+            unreachable!(concat!(
+                "PlayerWorld::main_player_throw_default is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn state_has_interrupt_hook(&mut self, player: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!(concat!(
+                "PlayerWorld::state_has_interrupt_hook is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn set_input_frozen_of(&mut self, player: crate::actors::player::PlayerSlot, frozen: bool) {
+            unreachable!(concat!(
+                "PlayerWorld::set_input_frozen_of is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn set_drone_byte_04(&mut self, player: crate::actors::player::PlayerSlot, value: u8) {
+            unreachable!(concat!(
+                "PlayerWorld::set_drone_byte_04 is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn set_drone_byte_05(&mut self, player: crate::actors::player::PlayerSlot, value: u8) {
+            unreachable!(concat!(
+                "PlayerWorld::set_drone_byte_05 is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn set_drone_on_arrival(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            hook: Option<crate::actors::player::state_machine::drone::ArrivalHook<Self>>,
+            argument: i32,
+        ) {
+            unreachable!(concat!(
+                "PlayerWorld::set_drone_on_arrival is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn animation_of(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+        ) -> crate::actors::player::appearance::animation::AnimControllerRef {
+            unreachable!(concat!(
+                "PlayerWorld::animation_of is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn model_scale_of(&mut self, player: crate::actors::player::PlayerSlot) -> f32 {
+            unreachable!(concat!(
+                "PlayerWorld::model_scale_of is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn bounds_points_of(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+        ) -> (bt_core::math::vec3::Vec3, bt_core::math::vec3::Vec3) {
+            unreachable!(concat!(
+                "PlayerWorld::bounds_points_of is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn common_vector_of(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+        ) -> bt_core::math::vec3::Vec3 {
+            unreachable!(concat!(
+                "PlayerWorld::common_vector_of is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn common_byte_3c_of(&mut self, player: crate::actors::player::PlayerSlot) -> u8 {
+            unreachable!(concat!(
+                "PlayerWorld::common_byte_3c_of is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn in_first_person_class_of(&mut self, player: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!(concat!(
+                "PlayerWorld::in_first_person_class_of is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn item_word(&mut self, player: crate::actors::player::PlayerSlot, item: i32) -> i32 {
+            unreachable!(concat!(
+                "PlayerWorld::item_word is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn show_item(&mut self, player: crate::actors::player::PlayerSlot, item: i32) {
+            unreachable!(concat!(
+                "PlayerWorld::show_item is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn item_count(&mut self, player: crate::actors::player::PlayerSlot, item: i32) -> i32 {
+            unreachable!(concat!(
+                "PlayerWorld::item_count is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn offer_climb(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            bottom: &bt_core::math::vec3::Vec3,
+            top: &bt_core::math::vec3::Vec3,
+            radius: f32,
+            first: i32,
+            second: i32,
+        ) {
+            unreachable!(concat!(
+                "PlayerWorld::offer_climb is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn offer_climb_at(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            bottom: &bt_core::math::vec3::Vec3,
+            top: &bt_core::math::vec3::Vec3,
+            radius: f32,
+            first: i32,
+            second: i32,
+        ) {
+            unreachable!(concat!(
+                "PlayerWorld::offer_climb_at is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn set_model_banjo_alone(&mut self, player: crate::actors::player::PlayerSlot, value: u8) {
+            unreachable!(concat!(
+                "PlayerWorld::set_model_banjo_alone is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn set_model_shown_in_own_view(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            value: u8,
+        ) {
+            unreachable!(concat!(
+                "PlayerWorld::set_model_shown_in_own_view is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn set_fixed_angles_of(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            value: &bt_core::math::vec3::Vec3,
+        ) {
+            unreachable!(concat!(
+                "PlayerWorld::set_fixed_angles_of is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn set_carry_offsets(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            height: f32,
+            second: f32,
+        ) {
+            unreachable!(concat!(
+                "PlayerWorld::set_carry_offsets is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn move_to_prop(&mut self, player: crate::actors::player::PlayerSlot) {
+            unreachable!(concat!(
+                "PlayerWorld::move_to_prop is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn main_player_reset_drone_walk(&mut self) {
+            unreachable!(concat!(
+                "PlayerWorld::main_player_reset_drone_walk is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn main_player_set_drone_byte_04(&mut self, value: u8) {
+            unreachable!(concat!(
+                "PlayerWorld::main_player_set_drone_byte_04 is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn main_player_set_drone_on_arrival(
+            &mut self,
+            hook: Option<crate::actors::player::state_machine::drone::ArrivalHook<Self>>,
+            argument: i32,
+        ) {
+            unreachable!(concat!(
+                "PlayerWorld::main_player_set_drone_on_arrival is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn main_player_set_drone_byte_05(&mut self, value: u8) {
+            unreachable!(concat!(
+                "PlayerWorld::main_player_set_drone_byte_05 is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn main_player_retarget_walk(&mut self, target: &bt_core::math::vec3::Vec3) {
+            unreachable!(concat!(
+                "PlayerWorld::main_player_retarget_walk is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn main_player_walk_to(
+            &mut self,
+            target: &bt_core::math::vec3::Vec3,
+            pace: crate::actors::player::state_machine::WalkPace,
+        ) {
+            unreachable!(concat!(
+                "PlayerWorld::main_player_walk_to is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn main_player_can_talk(
+            &mut self,
+            transformations: crate::actors::player::TransformationMask,
+            classes: u32,
+        ) -> bool {
+            unreachable!(concat!(
+                "PlayerWorld::main_player_can_talk is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn main_player_can_talk_on_button(
+            &mut self,
+            transformations: crate::actors::player::TransformationMask,
+            classes: u32,
+        ) -> bool {
+            unreachable!(concat!(
+                "PlayerWorld::main_player_can_talk_on_button is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn main_player_push_out_of_box(
+            &mut self,
+            min: &bt_core::math::vec3::Vec3,
+            max: &bt_core::math::vec3::Vec3,
+        ) {
+            unreachable!(concat!(
+                "PlayerWorld::main_player_push_out_of_box is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn main_player_push_out_of_centred_box(
+            &mut self,
+            centre: &bt_core::math::vec3::Vec3,
+            half_x: f32,
+            half_y: f32,
+            half_z: f32,
+        ) {
+            unreachable!(concat!(
+                "PlayerWorld::main_player_push_out_of_centred_box is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn main_player_push_out_of_cylinder(
+            &mut self,
+            centre: &bt_core::math::vec3::Vec3,
+            top: f32,
+            bottom: f32,
+            radius: f32,
+        ) {
+            unreachable!(concat!(
+                "PlayerWorld::main_player_push_out_of_cylinder is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn main_player_rest_and_lock(&mut self, lock: crate::actors::player::ControlLock) {
+            unreachable!(concat!(
+                "PlayerWorld::main_player_rest_and_lock is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn main_player_attack_on(
+            &mut self,
+            target: Option<crate::actors::framework::markers::MarkerId>,
+        ) -> crate::actors::player::AttackKind {
+            unreachable!(concat!(
+                "PlayerWorld::main_player_attack_on is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn main_player_touch_attack(&mut self) -> crate::actors::player::AttackKind {
+            unreachable!(concat!(
+                "PlayerWorld::main_player_touch_attack is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn main_player_animation(
+            &mut self,
+        ) -> crate::actors::player::appearance::animation::AnimControllerRef {
+            unreachable!(concat!(
+                "PlayerWorld::main_player_animation is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn main_player_transformation_mask(&mut self) -> crate::actors::player::TransformationMask {
+            unreachable!(concat!(
+                "PlayerWorld::main_player_transformation_mask is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn main_player_floor_flags(&mut self) -> u32 {
+            unreachable!(concat!(
+                "PlayerWorld::main_player_floor_flags is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn main_player_pitch(&mut self) -> f32 {
+            unreachable!(concat!(
+                "PlayerWorld::main_player_pitch is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn main_player_control_lock(&mut self) -> crate::actors::player::ControlLock {
+            unreachable!(concat!(
+                "PlayerWorld::main_player_control_lock is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn main_player_rotation(&mut self) -> bt_core::math::vec3::Vec3 {
+            unreachable!(concat!(
+                "PlayerWorld::main_player_rotation is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn main_player_medium_class(&mut self) -> crate::actors::player::MediumClass {
+            unreachable!(concat!(
+                "PlayerWorld::main_player_medium_class is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn main_player_velocity(&mut self) -> bt_core::math::vec3::Vec3 {
+            unreachable!(concat!(
+                "PlayerWorld::main_player_velocity is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn main_player_yaw(&mut self) -> f32 {
+            unreachable!(concat!(
+                "PlayerWorld::main_player_yaw is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn main_player_take_talk_button(&mut self) -> bool {
+            unreachable!(concat!(
+                "PlayerWorld::main_player_take_talk_button is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn main_player_use_held_item(&mut self, item: i32) {
+            unreachable!(concat!(
+                "PlayerWorld::main_player_use_held_item is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn main_player_has_transformation_in(
+            &mut self,
+            transformations: crate::actors::player::TransformationMask,
+        ) -> bool {
+            unreachable!(concat!(
+                "PlayerWorld::main_player_has_transformation_in is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn main_player_faces_away_from(
+            &mut self,
+            target: &bt_core::math::vec3::Vec3,
+            tolerance: f32,
+        ) -> bool {
+            unreachable!(concat!(
+                "PlayerWorld::main_player_faces_away_from is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn main_player_stable(&mut self) -> bool {
+            unreachable!(concat!(
+                "PlayerWorld::main_player_stable is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn main_player_busy(&mut self) -> bool {
+            unreachable!(concat!(
+                "PlayerWorld::main_player_busy is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn main_player_learn_ability(&mut self, ability: crate::actors::player::AbilityId) {
+            unreachable!(concat!(
+                "PlayerWorld::main_player_learn_ability is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn main_player_hit(
+            &mut self,
+            kind: i32,
+            from: crate::actors::player::state_machine::HitSource<'_>,
+        ) -> bool {
+            unreachable!(concat!(
+                "PlayerWorld::main_player_hit is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn main_player_send_interrupt(
+            &mut self,
+            interrupt: crate::actors::player::InterruptId,
+        ) -> crate::actors::player::InterruptReply {
+            unreachable!(concat!(
+                "PlayerWorld::main_player_send_interrupt is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn main_player_send_interrupt_from(
+            &mut self,
+            interrupt: crate::actors::player::InterruptId,
+            marker: Option<crate::actors::framework::markers::MarkerId>,
+        ) -> crate::actors::player::InterruptReply {
+            unreachable!(concat!(
+                "PlayerWorld::main_player_send_interrupt_from is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn main_player_send_interrupt_with_word(
+            &mut self,
+            interrupt: crate::actors::player::InterruptId,
+            word: i32,
+        ) -> crate::actors::player::InterruptReply {
+            unreachable!(concat!(
+                "PlayerWorld::main_player_send_interrupt_with_word is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn main_player_send_interrupt_at(
+            &mut self,
+            interrupt: crate::actors::player::InterruptId,
+            position: &bt_core::math::vec3::Vec3,
+        ) -> crate::actors::player::InterruptReply {
+            unreachable!(concat!(
+                "PlayerWorld::main_player_send_interrupt_at is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn main_player_set_held(&mut self, held: i32) {
+            unreachable!(concat!(
+                "PlayerWorld::main_player_set_held is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn main_player_place(&mut self, position: &bt_core::math::vec3::Vec3) {
+            unreachable!(concat!(
+                "PlayerWorld::main_player_place is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn main_player_set_rotation(&mut self, rotation: &bt_core::math::vec3::Vec3) {
+            unreachable!(concat!(
+                "PlayerWorld::main_player_set_rotation is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn main_player_set_control_lock_at(
+            &mut self,
+            lock: crate::actors::player::ControlLock,
+            target: Option<&bt_core::math::vec3::Vec3>,
+        ) {
+            unreachable!(concat!(
+                "PlayerWorld::main_player_set_control_lock_at is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn main_player_next_position(&mut self) -> bt_core::math::vec3::Vec3 {
+            unreachable!(concat!(
+                "PlayerWorld::main_player_next_position is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn main_player_move_to(&mut self, position: &bt_core::math::vec3::Vec3) {
+            unreachable!(concat!(
+                "PlayerWorld::main_player_move_to is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn main_player_transform(
+            &mut self,
+            transformation: crate::actors::player::TransformationId,
+        ) -> bool {
+            unreachable!(concat!(
+                "PlayerWorld::main_player_transform is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn main_player_set_lock_target(&mut self, target: Option<&bt_core::math::vec3::Vec3>) {
+            unreachable!(concat!(
+                "PlayerWorld::main_player_set_lock_target is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn main_player_set_model_banjo_alone(&mut self, value: u8) {
+            unreachable!(concat!(
+                "PlayerWorld::main_player_set_model_banjo_alone is not called by ",
+                "the adapter of World"
+            ))
+        }
+    }
+
+    impl crate::actors::player::state_machine::StateTableWorld for World {
+        #[allow(unused_variables)]
+        fn state_hook(
+            &mut self,
+            state: crate::actors::player::PlayerStateId,
+            script: crate::actors::player::StateScript,
+        ) -> Option<crate::actors::player::StateHook<Self>> {
+            unreachable!(concat!(
+                "StateTableWorld::state_hook is not called by ",
+                "the adapter of World"
+            ))
+        }
+    }
+
+    impl crate::actors::player::party::PartyWorld for World {
+        unreached! {
+        main_player() -> crate::actors::player::PlayerSlot;
+        slot_count() -> i32;
+        slot_in_use(player: crate::actors::player::PlayerSlot) -> bool;
+        party_mode() -> crate::actors::player::PartyMode;
+        member_is_parked(who: crate::actors::player::TransformationId) -> bool;
+        velocity_of(player: crate::actors::player::PlayerSlot) -> bt_core::math::vec3::Vec3;
+        party_swapped_on_entry() -> bool;
+        swap_running() -> bool;
+        next_position_of(player: crate::actors::player::PlayerSlot) -> bt_core::math::vec3::Vec3;
+        }
+        fn park_member(&mut self, _: crate::actors::player::PlayerSlot) {
+            unreachable!("park_member is not called by dialog")
+        }
+        fn follower_transformation(&mut self) -> crate::actors::player::TransformationId {
+            unreachable!("follower_transformation is not called by dialog")
+        }
+        fn controlled_member(&mut self) -> crate::actors::player::TransformationId {
+            unreachable!("controlled_member is not called by dialog")
+        }
+        fn unpark_member(&mut self, _: crate::actors::player::TransformationId) {
+            unreachable!("unpark_member is not called by dialog")
+        }
+        fn parked_map(&mut self, _: crate::actors::player::TransformationId) -> i16 {
+            unreachable!("parked_map is not called by dialog")
+        }
+        fn set_member_controlled(&mut self, _: crate::actors::player::TransformationId, _: i32) {
+            unreachable!("set_member_controlled is not called by dialog")
+        }
+        #[allow(unused_variables)]
         fn is_controlled(&mut self, slot: crate::actors::player::PlayerSlot) -> bool {
             unreachable!("PlayerWorld::is_controlled is not called by dialog")
         }
         #[allow(unused_variables)]
-        fn water_byte_1(&mut self, slot: crate::actors::player::PlayerSlot) -> u8 {
-            unreachable!("PlayerWorld::water_byte_1 is not called by dialog")
+        fn unpark_player(&mut self, player: crate::actors::player::PlayerSlot) {
+            unreachable!(concat!(
+                "PartyWorld::unpark_player is not called by ",
+                "the adapter of World"
+            ))
         }
         #[allow(unused_variables)]
-        fn movement_class(&mut self, slot: crate::actors::player::PlayerSlot) -> i32 {
+        fn party_byte_f9(&mut self) -> i32 {
+            unreachable!(concat!(
+                "PartyWorld::party_byte_f9 is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn init_players(&mut self, count: i32) {
+            unreachable!(concat!(
+                "PartyWorld::init_players is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn remove_all_players(&mut self) {
+            unreachable!(concat!(
+                "PartyWorld::remove_all_players is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn spawn_player(&mut self, controller: i32) -> crate::actors::player::PlayerSlot {
+            unreachable!(concat!(
+                "PartyWorld::spawn_player is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn spawn_partner(
+            &mut self,
+            of: crate::actors::player::PlayerSlot,
+        ) -> crate::actors::player::PlayerSlot {
+            unreachable!(concat!(
+                "PartyWorld::spawn_partner is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn remove_player(&mut self, player: crate::actors::player::PlayerSlot) {
+            unreachable!(concat!(
+                "PartyWorld::remove_player is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn set_main_player(&mut self, player: crate::actors::player::PlayerSlot) {
+            unreachable!(concat!(
+                "PartyWorld::set_main_player is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn duo_partner(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+        ) -> crate::actors::player::PlayerSlot {
+            unreachable!(concat!(
+                "PartyWorld::duo_partner is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn set_duo_state(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            state: crate::actors::player::DuoState,
+        ) {
+            unreachable!(concat!(
+                "PartyWorld::set_duo_state is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn split_off(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            how: crate::actors::player::party::duo::SplitOff,
+            at: &bt_core::math::vec3::Vec3,
+            yaw: f32,
+        ) {
+            unreachable!(concat!(
+                "PartyWorld::split_off is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn rejoin_after_mumbo(&mut self, player: crate::actors::player::PlayerSlot) {
+            unreachable!(concat!(
+                "PartyWorld::rejoin_after_mumbo is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn member_died(&mut self) -> i32 {
+            unreachable!(concat!(
+                "PartyWorld::member_died is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn set_entered_where_left(&mut self, value: i32) {
+            unreachable!(concat!(
+                "PartyWorld::set_entered_where_left is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn nearest_player(
+            &mut self,
+            point: &bt_core::math::vec3::Vec3,
+        ) -> (crate::actors::player::PlayerSlot, bt_core::math::vec3::Vec3) {
+            unreachable!(concat!(
+                "PartyWorld::nearest_player is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn player_standing_on(
+            &mut self,
+            marker: crate::actors::framework::markers::MarkerId,
+        ) -> crate::actors::player::PlayerSlot {
+            unreachable!(concat!(
+                "PartyWorld::player_standing_on is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn player_count(&mut self) -> i32 {
+            unreachable!(concat!(
+                "PartyWorld::player_count is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn recall_clockwork_kazooie(&mut self) {
+            unreachable!(concat!(
+                "PartyWorld::recall_clockwork_kazooie is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn prepare_player_models(&mut self) {
+            unreachable!(concat!(
+                "PartyWorld::prepare_player_models is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn finish_player_models(&mut self) {
+            unreachable!(concat!(
+                "PartyWorld::finish_player_models is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn interrupt_all_players(&mut self) {
+            unreachable!(concat!(
+                "PartyWorld::interrupt_all_players is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn init_party(&mut self) {
+            unreachable!(concat!(
+                "PartyWorld::init_party is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn free_party(&mut self) {
+            unreachable!(concat!(
+                "PartyWorld::free_party is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn party_section_started(&mut self) {
+            unreachable!(concat!(
+                "PartyWorld::party_section_started is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn leave_at(
+            &mut self,
+            who: crate::actors::player::TransformationId,
+            point: &bt_core::math::vec3::Vec3,
+        ) {
+            unreachable!(concat!(
+                "PartyWorld::leave_at is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn end_clockwork_kazooie(&mut self) {
+            unreachable!(concat!(
+                "PartyWorld::end_clockwork_kazooie is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn return_from_clockwork_kazooie(&mut self) {
+            unreachable!(concat!(
+                "PartyWorld::return_from_clockwork_kazooie is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn hand_back_from_clockwork_kazooie(&mut self) {
+            unreachable!(concat!(
+                "PartyWorld::hand_back_from_clockwork_kazooie is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn leave_clockwork_kazooie_cutscene(&mut self) {
+            unreachable!(concat!(
+                "PartyWorld::leave_clockwork_kazooie_cutscene is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn request_rejoin(&mut self) {
+            unreachable!(concat!(
+                "PartyWorld::request_rejoin is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn hand_back(&mut self, from: crate::actors::player::PlayerSlot, to: i32) {
+            unreachable!(concat!(
+                "PartyWorld::hand_back is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn start_swap(&mut self) {
+            unreachable!(concat!(
+                "PartyWorld::start_swap is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn request_regroup(&mut self) {
+            unreachable!(concat!(
+                "PartyWorld::request_regroup is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn detach_player(&mut self, player: crate::actors::player::PlayerSlot) {
+            unreachable!(concat!(
+                "PartyWorld::detach_player is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn reset_drone_walk(&mut self, player: crate::actors::player::PlayerSlot) {
+            unreachable!(concat!(
+                "PartyWorld::reset_drone_walk is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn push_control_mask(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            mask: crate::actors::player::ControlMask,
+        ) {
+            unreachable!(concat!(
+                "PartyWorld::push_control_mask is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn pop_control_mask(&mut self, player: crate::actors::player::PlayerSlot) {
+            unreachable!(concat!(
+                "PartyWorld::pop_control_mask is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn floor_flags_of(&mut self, player: crate::actors::player::PlayerSlot) -> u32 {
+            unreachable!(concat!(
+                "PartyWorld::floor_flags_of is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn floor_height_of(&mut self, player: crate::actors::player::PlayerSlot) -> f32 {
+            unreachable!(concat!(
+                "PartyWorld::floor_height_of is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn rotation_of(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+        ) -> bt_core::math::vec3::Vec3 {
+            unreachable!(concat!(
+                "PartyWorld::rotation_of is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn height_of(&mut self, player: crate::actors::player::PlayerSlot) -> f32 {
+            unreachable!(concat!(
+                "PartyWorld::height_of is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn set_state_timer(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            timer: crate::actors::player::PlayerStateTimerId,
+            time: f32,
+        ) {
+            unreachable!(concat!(
+                "PartyWorld::set_state_timer is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn set_vertical_velocity(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            velocity: f32,
+        ) {
+            unreachable!(concat!(
+                "PartyWorld::set_vertical_velocity is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn set_physics_scale(&mut self, player: crate::actors::player::PlayerSlot, scale: f32) {
+            unreachable!(concat!(
+                "PartyWorld::set_physics_scale is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn set_lock_target(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            target: Option<&bt_core::math::vec3::Vec3>,
+        ) {
+            unreachable!(concat!(
+                "PartyWorld::set_lock_target is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn restore_member_camera(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            who: crate::actors::player::TransformationId,
+        ) {
+            unreachable!(concat!(
+                "PartyWorld::restore_member_camera is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn set_previous_main(&mut self, main: i32, transformation: i32) {
+            unreachable!(concat!(
+                "PartyWorld::set_previous_main is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn let_duo_rejoin(&mut self, player: crate::actors::player::PlayerSlot) {
+            unreachable!(concat!(
+                "PartyWorld::let_duo_rejoin is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn slot_of_transformation(
+            &mut self,
+            transformation: crate::actors::player::TransformationId,
+        ) -> crate::actors::player::PlayerSlot {
+            unreachable!(concat!(
+                "PartyWorld::slot_of_transformation is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn is_split_up(&mut self) -> bool {
+            unreachable!(concat!(
+                "PartyWorld::is_split_up is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn place_parked_pair(&mut self) {
+            unreachable!(concat!(
+                "PartyWorld::place_parked_pair is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn parked_entrance(&mut self, who: crate::actors::player::TransformationId) -> u8 {
+            unreachable!(concat!(
+                "PartyWorld::parked_entrance is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn left_at(
+            &mut self,
+            who: crate::actors::player::TransformationId,
+        ) -> (bt_core::math::vec3::Vec3, i32) {
+            unreachable!(concat!(
+                "PartyWorld::left_at is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn set_party_byte_fd(&mut self, value: i32) {
+            unreachable!(concat!(
+                "PartyWorld::set_party_byte_fd is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn update_players(&mut self) {
+            unreachable!(concat!(
+                "PartyWorld::update_players is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn draw_players(&mut self, list: &mut bt_render::gfx::display_list::DisplayList) {
+            unreachable!(concat!(
+                "PartyWorld::draw_players is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn draw_players_last(&mut self, list: &mut bt_render::gfx::display_list::DisplayList) {
+            unreachable!(concat!(
+                "PartyWorld::draw_players_last is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn draw_player_overlays(&mut self) {
+            unreachable!(concat!(
+                "PartyWorld::draw_player_overlays is not called by ",
+                "the adapter of World"
+            ))
+        }
+    }
+
+    impl crate::actors::player::input::PlayerInputWorld for World {
+        #[allow(unused_variables)]
+        fn holds_r(&mut self, slot: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!("PlayerWorld::holds_r is not called by dialog")
+        }
+        #[allow(unused_variables)]
+        fn wants(
+            &mut self,
+            slot: crate::actors::player::PlayerSlot,
+            _intent: crate::actors::player::input::Intent,
+        ) -> bool {
+            unreachable!("PlayerWorld::wants_to_exit_first_person is not called by dialog")
+        }
+        #[allow(unused_variables)]
+        fn button_held(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            button: bt_input::mapping::ControllerButton,
+        ) -> bool {
+            unreachable!(concat!(
+                "PlayerInputWorld::button_held is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn button_pressed(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            button: bt_input::mapping::ControllerButton,
+        ) -> bool {
+            unreachable!(concat!(
+                "PlayerInputWorld::button_pressed is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn controller_of(&mut self, player: crate::actors::player::PlayerSlot) -> i32 {
+            unreachable!(concat!(
+                "PlayerInputWorld::controller_of is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn set_controller(&mut self, player: crate::actors::player::PlayerSlot, controller: i32) {
+            unreachable!(concat!(
+                "PlayerInputWorld::set_controller is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn stick_angle_in_view(&mut self, player: crate::actors::player::PlayerSlot) -> f32 {
+            unreachable!(concat!(
+                "PlayerInputWorld::stick_angle_in_view is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn tapped_r(&mut self, player: crate::actors::player::PlayerSlot, frames: i32) -> bool {
+            unreachable!(concat!(
+                "PlayerInputWorld::tapped_r is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn move_ready(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            which: crate::actors::player::input::MoveCheck,
+        ) -> bool {
+            unreachable!(concat!(
+                "PlayerInputWorld::move_ready is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn can_rejoin(&mut self, player: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!(concat!(
+                "PlayerInputWorld::can_rejoin is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn may_move(&mut self, player: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!(concat!(
+                "PlayerInputWorld::may_move is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn faces_away_from(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            target: &bt_core::math::vec3::Vec3,
+            tolerance: f32,
+        ) -> bool {
+            unreachable!(concat!(
+                "PlayerInputWorld::faces_away_from is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn aims_at(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            target: &bt_core::math::vec3::Vec3,
+            tolerance: f32,
+        ) -> bool {
+            unreachable!(concat!(
+                "PlayerInputWorld::aims_at is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn rumble(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            request: crate::actors::player::input::RumbleRequest,
+        ) {
+            unreachable!(concat!(
+                "PlayerInputWorld::rumble is not called by ",
+                "the adapter of World"
+            ))
+        }
+    }
+
+    impl crate::actors::player::vitals::VitalsWorld for World {
+        unreached! {
+        health_of(transformation: crate::actors::player::TransformationId) -> u8;
+        max_health_of(transformation: crate::actors::player::TransformationId) -> u8;
+        refill_health_on_change(from: crate::actors::player::TransformationId, to: crate::actors::player::TransformationId);
+        init_health();
+        health_hud_icon(transformation: crate::actors::player::TransformationId) -> u8;
+        show_air_meter(show: bool);
+        }
+        #[allow(unused_variables)]
+        fn health(&mut self, player: crate::actors::player::PlayerSlot) -> i32 {
+            unreachable!(concat!(
+                "VitalsWorld::health is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn max_health(&mut self, player: crate::actors::player::PlayerSlot) -> i32 {
+            unreachable!(concat!(
+                "VitalsWorld::max_health is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn set_health(&mut self, player: crate::actors::player::PlayerSlot, value: i32) {
+            unreachable!(concat!(
+                "VitalsWorld::set_health is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn pause_air(&mut self, paused: i32) {
+            unreachable!(concat!(
+                "VitalsWorld::pause_air is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn reset_fall_height(&mut self, player: crate::actors::player::PlayerSlot) {
+            unreachable!(concat!(
+                "VitalsWorld::reset_fall_height is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn enter_water(&mut self, water: i32) {
+            unreachable!(concat!(
+                "VitalsWorld::enter_water is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn leave_water(&mut self) {
+            unreachable!(concat!(
+                "VitalsWorld::leave_water is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn init_air(&mut self) {
+            unreachable!(concat!(
+                "VitalsWorld::init_air is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn save_air(&mut self) {
+            unreachable!(concat!(
+                "VitalsWorld::save_air is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn forget_air(&mut self) {
+            unreachable!(concat!(
+                "VitalsWorld::forget_air is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn learn_air_upgrade(&mut self) {
+            unreachable!(concat!(
+                "VitalsWorld::learn_air_upgrade is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn set_damage_blocked(&mut self, blocked: i32) {
+            unreachable!(concat!(
+                "VitalsWorld::set_damage_blocked is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn init_deathmatch_health(&mut self, player: crate::actors::player::PlayerSlot, max: i32) {
+            unreachable!(concat!(
+                "VitalsWorld::init_deathmatch_health is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn set_shared_health(&mut self, shared: i32) {
+            unreachable!(concat!(
+                "VitalsWorld::set_shared_health is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn shared_health(&mut self) -> i32 {
+            unreachable!(concat!(
+                "VitalsWorld::shared_health is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn update_air(&mut self) {
+            unreachable!(concat!(
+                "VitalsWorld::update_air is not called by ",
+                "the adapter of World"
+            ))
+        }
+    }
+
+    impl crate::actors::player::lifecycle::LifecycleWorld for World {
+        unreached! {
+        size_factor(player: crate::actors::player::PlayerSlot) -> f32;
+        starting_transformation() -> crate::actors::player::TransformationId;
+        extent_box(player: crate::actors::player::PlayerSlot) -> (bt_core::math::vec3::Vec3, bt_core::math::vec3::Vec3);
+        extent(player: crate::actors::player::PlayerSlot) -> crate::actors::player::PlayerExtent;
+        sphere_extent(player: crate::actors::player::PlayerSlot) -> (f32, f32);
+        }
+        #[allow(unused_variables)]
+        fn movement_class(
+            &mut self,
+            slot: crate::actors::player::PlayerSlot,
+        ) -> crate::actors::player::MovementClass {
             unreachable!("PlayerWorld::movement_class is not called by dialog")
         }
         #[allow(unused_variables)]
-        fn medium_class(&mut self, slot: crate::actors::player::PlayerSlot) -> i32 {
+        fn medium_class(
+            &mut self,
+            slot: crate::actors::player::PlayerSlot,
+        ) -> crate::actors::player::MediumClass {
             unreachable!("PlayerWorld::medium_class is not called by dialog")
         }
         #[allow(unused_variables)]
-        fn current_state(&mut self, slot: crate::actors::player::PlayerSlot) -> i32 {
+        fn run_step(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            step: crate::actors::player::lifecycle::LifecycleStep,
+        ) {
+            unreachable!(concat!(
+                "LifecycleWorld::run_step is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn new_player(&mut self, slot: crate::actors::player::PlayerSlot) {
+            unreachable!(concat!(
+                "LifecycleWorld::new_player is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn free_player(&mut self, player: crate::actors::player::PlayerSlot) {
+            unreachable!(concat!(
+                "LifecycleWorld::free_player is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn update_player(&mut self, player: crate::actors::player::PlayerSlot) {
+            unreachable!(concat!(
+                "LifecycleWorld::update_player is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn draw_player(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            list: &mut bt_render::gfx::display_list::DisplayList,
+        ) {
+            unreachable!(concat!(
+                "LifecycleWorld::draw_player is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn draw_overlays(&mut self, player: crate::actors::player::PlayerSlot) {
+            unreachable!(concat!(
+                "LifecycleWorld::draw_overlays is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn set_active(&mut self, player: crate::actors::player::PlayerSlot, active: i32) {
+            unreachable!(concat!(
+                "LifecycleWorld::set_active is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn enter_map(&mut self, player: crate::actors::player::PlayerSlot) {
+            unreachable!(concat!(
+                "LifecycleWorld::enter_map is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn set_transformation(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            transformation: crate::actors::player::TransformationId,
+        ) {
+            unreachable!(concat!(
+                "LifecycleWorld::set_transformation is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn hurt_sound(&mut self, player: crate::actors::player::PlayerSlot, sound: i32) -> bool {
+            unreachable!(concat!(
+                "LifecycleWorld::hurt_sound is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn is_dragon_kazooie(&mut self) -> bool {
+            unreachable!(concat!(
+                "LifecycleWorld::is_dragon_kazooie is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn defer_call(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            hook: fn(&mut Self, i32),
+            argument: i32,
+        ) where
+            Self: Sized,
+        {
+            unreachable!(concat!(
+                "LifecycleWorld::defer_call is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn reset_handover_for_game(&mut self) {
+            unreachable!(concat!(
+                "LifecycleWorld::reset_handover_for_game is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn reset_handover_for_session(&mut self) {
+            unreachable!(concat!(
+                "LifecycleWorld::reset_handover_for_session is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn clear_shoe_times(&mut self) {
+            unreachable!(concat!(
+                "LifecycleWorld::clear_shoe_times is not called by ",
+                "the adapter of World"
+            ))
+        }
+    }
+
+    impl crate::actors::player::state_machine::StateMachineWorld for World {
+        unreached! {
+        force_state(player: crate::actors::player::PlayerSlot, way: i32);
+        }
+        fn set_dialog_value_a(&mut self, slot: PlayerSlot, value: i32) {
+            self.log.push(format!("value_a {} {value}", slot.0));
+        }
+        fn set_dialog_value_b(&mut self, slot: PlayerSlot, value: i32) {
+            self.log.push(format!("value_b {} {value}", slot.0));
+        }
+        fn send_interrupt(
+            &mut self,
+            slot: PlayerSlot,
+            interrupt: crate::actors::player::InterruptId,
+        ) -> crate::actors::player::InterruptReply {
+            let interrupt = interrupt.0 as u32;
+            self.log
+                .push(format!("interrupt {} {interrupt:#x}", slot.0));
+            crate::actors::player::InterruptReply::ACCEPTED
+        }
+        fn send_interrupt_with_word(
+            &mut self,
+            _: crate::actors::player::PlayerSlot,
+            _: crate::actors::player::InterruptId,
+            _: i32,
+        ) -> crate::actors::player::InterruptReply {
+            unreachable!("send_interrupt_with_word is not called by dialog")
+        }
+        #[allow(unused_variables)]
+        fn current_state(
+            &mut self,
+            slot: crate::actors::player::PlayerSlot,
+        ) -> crate::actors::player::PlayerStateId {
             unreachable!("PlayerWorld::current_state is not called by dialog")
         }
         #[allow(unused_variables)]
         fn state_has(
             &mut self,
             slot: crate::actors::player::PlayerSlot,
-            state: i32,
-            traits: u32,
+            state: crate::actors::player::PlayerStateId,
+            traits: crate::actors::player::StateTraits,
         ) -> bool {
             unreachable!("PlayerWorld::state_has is not called by dialog")
         }
         #[allow(unused_variables)]
-        fn holds_r(&mut self, slot: crate::actors::player::PlayerSlot) -> bool {
-            unreachable!("PlayerWorld::holds_r is not called by dialog")
-        }
-        #[allow(unused_variables)]
-        fn wants_to_exit_first_person(&mut self, slot: crate::actors::player::PlayerSlot) -> bool {
-            unreachable!("PlayerWorld::wants_to_exit_first_person is not called by dialog")
-        }
-        #[allow(unused_variables)]
-        fn wants_to_rotate_camera_left(&mut self, slot: crate::actors::player::PlayerSlot) -> bool {
-            unreachable!("PlayerWorld::wants_to_rotate_camera_left is not called by dialog")
-        }
-        #[allow(unused_variables)]
-        fn wants_to_rotate_camera_right(
+        fn step_timer(
             &mut self,
             slot: crate::actors::player::PlayerSlot,
-        ) -> bool {
-            unreachable!("PlayerWorld::wants_to_rotate_camera_right is not called by dialog")
+            timer: crate::actors::player::StepTimerId,
+        ) -> f32 {
+            unreachable!("PlayerWorld::step_timer is not called by dialog")
         }
+        #[allow(unused_variables)]
+        fn set_step_timer(
+            &mut self,
+            slot: crate::actors::player::PlayerSlot,
+            timer: crate::actors::player::StepTimerId,
+            value: f32,
+        ) {
+            unreachable!("PlayerWorld::set_step_timer is not called by dialog")
+        }
+        #[allow(unused_variables)]
+        fn decrement_step_timer(
+            &mut self,
+            slot: crate::actors::player::PlayerSlot,
+            timer: crate::actors::player::StepTimerId,
+        ) {
+            unreachable!("PlayerWorld::decrement_step_timer is not called by dialog")
+        }
+        #[allow(unused_variables)]
+        fn set_state(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            state: crate::actors::player::PlayerStateId,
+        ) {
+            unreachable!(concat!(
+                "StateMachineWorld::set_state is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn send_interrupt_with_value(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            interrupt: crate::actors::player::InterruptId,
+            value: f32,
+        ) -> crate::actors::player::InterruptReply {
+            unreachable!(concat!(
+                "StateMachineWorld::send_interrupt_with_value is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn send_interrupt_at(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            interrupt: crate::actors::player::InterruptId,
+            position: &bt_core::math::vec3::Vec3,
+        ) -> crate::actors::player::InterruptReply {
+            unreachable!(concat!(
+                "StateMachineWorld::send_interrupt_at is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn send_interrupt_from(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            interrupt: crate::actors::player::InterruptId,
+            marker: Option<crate::actors::framework::markers::MarkerId>,
+        ) -> crate::actors::player::InterruptReply {
+            unreachable!(concat!(
+                "StateMachineWorld::send_interrupt_from is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn queue_interrupt(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            interrupt: crate::actors::player::InterruptId,
+        ) {
+            unreachable!(concat!(
+                "StateMachineWorld::queue_interrupt is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn answer_interrupt(&mut self, player: crate::actors::player::PlayerSlot) {
+            unreachable!(concat!(
+                "StateMachineWorld::answer_interrupt is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn answer_interrupt_carrying(&mut self, player: crate::actors::player::PlayerSlot) {
+            unreachable!(concat!(
+                "StateMachineWorld::answer_interrupt_carrying is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn answer_interrupt_later(&mut self, player: crate::actors::player::PlayerSlot) {
+            unreachable!(concat!(
+                "StateMachineWorld::answer_interrupt_later is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn rest_and_lock(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            lock: crate::actors::player::ControlLock,
+        ) {
+            unreachable!(concat!(
+                "StateMachineWorld::rest_and_lock is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn give_item(&mut self, player: crate::actors::player::PlayerSlot, item: i32, amount: i32) {
+            unreachable!(concat!(
+                "StateMachineWorld::give_item is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn hit(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            kind: i32,
+            from: crate::actors::player::state_machine::HitSource<'_>,
+        ) -> bool {
+            unreachable!(concat!(
+                "StateMachineWorld::hit is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn push(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            kind: i32,
+            from: crate::actors::player::state_machine::HitSource<'_>,
+        ) -> bool {
+            unreachable!(concat!(
+                "StateMachineWorld::push is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn throw_from(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            point: &bt_core::math::vec3::Vec3,
+            speed: f32,
+            fall: f32,
+            strong: bool,
+        ) -> bool {
+            unreachable!(concat!(
+                "StateMachineWorld::throw_from is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn shoot(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            shooter: i32,
+            kind: i32,
+            damage: i32,
+            from: &bt_core::math::vec3::Vec3,
+        ) -> bool {
+            unreachable!(concat!(
+                "StateMachineWorld::shoot is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn interrupt_48(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            marker: Option<crate::actors::framework::markers::MarkerId>,
+            word: i32,
+        ) -> bool {
+            unreachable!(concat!(
+                "StateMachineWorld::interrupt_48 is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn transform(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            transformation: crate::actors::player::TransformationId,
+        ) -> bool {
+            unreachable!(concat!(
+                "StateMachineWorld::transform is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn held_item_ready_of(&mut self, player: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!(concat!(
+                "StateMachineWorld::held_item_ready_of is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn fall_state(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+        ) -> crate::actors::player::PlayerStateId {
+            unreachable!(concat!(
+                "StateMachineWorld::fall_state is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn jump_state(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+        ) -> crate::actors::player::PlayerStateId {
+            unreachable!(concat!(
+                "StateMachineWorld::jump_state is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn attack_state(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            state: crate::actors::player::PlayerStateId,
+            in_air: bool,
+        ) -> crate::actors::player::PlayerStateId {
+            unreachable!(concat!(
+                "StateMachineWorld::attack_state is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn state_from_buttons(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            state: crate::actors::player::PlayerStateId,
+        ) -> crate::actors::player::PlayerStateId {
+            unreachable!(concat!(
+                "StateMachineWorld::state_from_buttons is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn state_from_flags(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            state: crate::actors::player::PlayerStateId,
+        ) -> crate::actors::player::PlayerStateId {
+            unreachable!(concat!(
+                "StateMachineWorld::state_from_flags is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn set_modes(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            animation: crate::actors::player::PlayerAnimUpdateMode,
+            yaw: crate::actors::player::YawUpdateMode,
+            turn: crate::actors::player::TurnMode,
+            physics: crate::actors::player::PlayerPhysicsMode,
+        ) {
+            unreachable!(concat!(
+                "StateMachineWorld::set_modes is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn signal_death(&mut self, player: crate::actors::player::PlayerSlot) {
+            unreachable!(concat!(
+                "StateMachineWorld::signal_death is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn walk_to(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            target: &bt_core::math::vec3::Vec3,
+            pace: crate::actors::player::state_machine::WalkPace,
+        ) {
+            unreachable!(concat!(
+                "StateMachineWorld::walk_to is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn retarget_walk(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            target: &bt_core::math::vec3::Vec3,
+        ) {
+            unreachable!(concat!(
+                "StateMachineWorld::retarget_walk is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn drone_state(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            request: crate::actors::player::state_machine::DroneRequest<'_>,
+        ) -> crate::actors::player::PlayerStateId {
+            unreachable!(concat!(
+                "StateMachineWorld::drone_state is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn death_state(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+        ) -> crate::actors::player::PlayerStateId {
+            unreachable!(concat!(
+                "StateMachineWorld::death_state is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn hurt_state(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+        ) -> crate::actors::player::PlayerStateId {
+            unreachable!(concat!(
+                "StateMachineWorld::hurt_state is not called by ",
+                "the adapter of World"
+            ))
+        }
+    }
+
+    impl crate::actors::player::movement::MovementWorld for World {
+        unreached! {
+        turn_mode(player: crate::actors::player::PlayerSlot) -> crate::actors::player::TurnMode;
+        }
+        fn player_own_position(&mut self, slot: PlayerSlot) -> Vec3 {
+            self.log.push(format!("position {}", slot.0));
+            Vec3::new(1.0, 2.0, 3.0)
+        }
+        fn player_own_yaw(&mut self, _: crate::actors::player::PlayerSlot) -> f32 {
+            unreachable!("player_own_yaw is not called by dialog")
+        }
+        #[allow(unused_variables)]
+        fn physics_mode(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+        ) -> crate::actors::player::PlayerPhysicsMode {
+            unreachable!(concat!(
+                "MovementWorld::physics_mode is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn path_tangent(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+        ) -> bt_core::math::vec3::Vec3 {
+            unreachable!(concat!(
+                "MovementWorld::path_tangent is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn leave_path(&mut self, player: crate::actors::player::PlayerSlot) {
+            unreachable!(concat!(
+                "MovementWorld::leave_path is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn enter_path_at(&mut self, player: crate::actors::player::PlayerSlot, progress: f32) {
+            unreachable!(concat!(
+                "MovementWorld::enter_path_at is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn set_physics_mode(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            mode: crate::actors::player::PlayerPhysicsMode,
+        ) {
+            unreachable!(concat!(
+                "MovementWorld::set_physics_mode is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn update_ground_tracker(
+            &mut self,
+            tracker: crate::actors::player::movement::GroundTrackerRef,
+        ) {
+            unreachable!(concat!(
+                "MovementWorld::update_ground_tracker is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn tracker_floor_height(
+            &mut self,
+            tracker: crate::actors::player::movement::GroundTrackerRef,
+        ) -> f32 {
+            unreachable!(concat!(
+                "MovementWorld::tracker_floor_height is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn tracker_floor_normal(
+            &mut self,
+            tracker: crate::actors::player::movement::GroundTrackerRef,
+        ) -> bt_core::math::vec3::Vec3 {
+            unreachable!(concat!(
+                "MovementWorld::tracker_floor_normal is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn tracker_step_height(
+            &mut self,
+            tracker: crate::actors::player::movement::GroundTrackerRef,
+        ) -> f32 {
+            unreachable!(concat!(
+                "MovementWorld::tracker_step_height is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn set_tracker_position(
+            &mut self,
+            tracker: crate::actors::player::movement::GroundTrackerRef,
+            position: &bt_core::math::vec3::Vec3,
+        ) {
+            unreachable!(concat!(
+                "MovementWorld::set_tracker_position is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn set_tracker_skip(
+            &mut self,
+            tracker: crate::actors::player::movement::GroundTrackerRef,
+            skip: crate::world::spatial::SurfaceFlags,
+        ) {
+            unreachable!(concat!(
+                "MovementWorld::set_tracker_skip is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn mover_state(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+        ) -> crate::subsystems::collision::mover::MoverState<Self> {
+            unreachable!(concat!(
+                "MovementWorld::mover_state is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn set_mover_state(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            state: crate::subsystems::collision::mover::MoverState<Self>,
+        ) {
+            unreachable!(concat!(
+                "MovementWorld::set_mover_state is not called by ",
+                "the adapter of World"
+            ))
+        }
+    }
+
+    impl crate::actors::player::collision::PlayerCollisionWorld for World {
+        fn player_marker(&mut self, slot: PlayerSlot) -> Option<MarkerId> {
+            self.log.push(format!("player_marker {}", slot.0));
+            self.player_marker
+        }
+        fn water_found(&mut self, _: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!("water_found is not called by dialog")
+        }
+        fn water_height(&mut self, _: crate::actors::player::PlayerSlot) -> f32 {
+            unreachable!("water_height is not called by dialog")
+        }
+        fn water_flags(&mut self, _: crate::actors::player::PlayerSlot) -> u32 {
+            unreachable!("water_flags is not called by dialog")
+        }
+        #[allow(unused_variables)]
+        fn marker_collidable(&mut self, player: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!(concat!(
+                "PlayerCollisionWorld::marker_collidable is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn water_triangle_of(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+        ) -> crate::world::spatial::CollisionTriangle {
+            unreachable!(concat!(
+                "PlayerCollisionWorld::water_triangle_of is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn surface_kind(&mut self, player: crate::actors::player::PlayerSlot) -> i32 {
+            unreachable!(concat!(
+                "PlayerCollisionWorld::surface_kind is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn hit_sphere_position(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            sphere: usize,
+        ) -> bt_core::math::vec3::Vec3 {
+            unreachable!(concat!(
+                "PlayerCollisionWorld::hit_sphere_position is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn can_grab_ledge(&mut self, player: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!(concat!(
+                "PlayerCollisionWorld::can_grab_ledge is not called by ",
+                "the adapter of World"
+            ))
+        }
+    }
+
+    impl crate::actors::player::appearance::AppearanceWorld for World {
+        unreached! {
+        set_appearance_camera_switch(slot: crate::actors::player::PlayerSlot, on: bool);
+        appearance_heading(slot: crate::actors::player::PlayerSlot) -> Option<f32>;
+        }
+        fn model_point(
+            &mut self,
+            _: crate::actors::player::PlayerSlot,
+            _: i32,
+        ) -> bt_core::math::vec3::Vec3 {
+            unreachable!("model_point is not called by dialog")
+        }
+        #[allow(unused_variables)]
+        fn model_mid_point(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+        ) -> bt_core::math::vec3::Vec3 {
+            unreachable!(concat!(
+                "AppearanceWorld::model_mid_point is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn bone_position(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            bone: i32,
+        ) -> bt_core::math::vec3::Vec3 {
+            unreachable!(concat!(
+                "AppearanceWorld::bone_position is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn model_alpha(&mut self, player: crate::actors::player::PlayerSlot) -> i32 {
+            unreachable!(concat!(
+                "AppearanceWorld::model_alpha is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn reload_model(&mut self, player: crate::actors::player::PlayerSlot) {
+            unreachable!(concat!(
+                "AppearanceWorld::reload_model is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn draw_model(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            list: &mut bt_render::gfx::display_list::DisplayList,
+        ) {
+            unreachable!(concat!(
+                "AppearanceWorld::draw_model is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn set_expression(&mut self, player: crate::actors::player::PlayerSlot, expression: i32) {
+            unreachable!(concat!(
+                "AppearanceWorld::set_expression is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn set_backpack_pose(&mut self, player: crate::actors::player::PlayerSlot, mode: u32) {
+            unreachable!(concat!(
+                "AppearanceWorld::set_backpack_pose is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn make_invisible(&mut self, player: crate::actors::player::PlayerSlot, time: f32) {
+            unreachable!(concat!(
+                "AppearanceWorld::make_invisible is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn squash(&mut self, player: crate::actors::player::PlayerSlot, kind: i32) {
+            unreachable!(concat!(
+                "AppearanceWorld::squash is not called by ",
+                "the adapter of World"
+            ))
+        }
+    }
+
+    impl crate::actors::player::effects::PlayerEffectsWorld for World {
         #[allow(unused_variables)]
         fn play_sound(
             &mut self,
@@ -1597,21 +4157,262 @@ mod tests {
             unreachable!("PlayerWorld::play_sound is not called by dialog")
         }
         #[allow(unused_variables)]
-        fn step_timer(&mut self, slot: crate::actors::player::PlayerSlot, timer: u8) -> f32 {
-            unreachable!("PlayerWorld::step_timer is not called by dialog")
-        }
-        #[allow(unused_variables)]
-        fn set_step_timer(
+        fn play_sound_plain(
             &mut self,
-            slot: crate::actors::player::PlayerSlot,
-            timer: u8,
-            value: f32,
+            player: crate::actors::player::PlayerSlot,
+            sound: i32,
+            pitch: f32,
         ) {
-            unreachable!("PlayerWorld::set_step_timer is not called by dialog")
+            unreachable!(concat!(
+                "PlayerEffectsWorld::play_sound_plain is not called by ",
+                "the adapter of World"
+            ))
         }
         #[allow(unused_variables)]
-        fn decrement_step_timer(&mut self, slot: crate::actors::player::PlayerSlot, timer: u8) {
-            unreachable!("PlayerWorld::decrement_step_timer is not called by dialog")
+        fn play_voice(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            sound: i32,
+            pitch: f32,
+        ) {
+            unreachable!(concat!(
+                "PlayerEffectsWorld::play_voice is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn play_step_sound(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            second_list: bool,
+        ) {
+            unreachable!(concat!(
+                "PlayerEffectsWorld::play_step_sound is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn start_source(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            source: Option<bt_audio::sfx::SourceId>,
+            script: crate::actors::framework::world::SoundScriptRef,
+        ) -> bt_audio::sfx::SourceId {
+            unreachable!(concat!(
+                "PlayerEffectsWorld::start_source is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn refresh_footsteps(&mut self, player: crate::actors::player::PlayerSlot) {
+            unreachable!(concat!(
+                "PlayerEffectsWorld::refresh_footsteps is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn alarm_beep(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            previous: f32,
+            time: f32,
+        ) {
+            unreachable!(concat!(
+                "PlayerEffectsWorld::alarm_beep is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn set_cough(&mut self, player: crate::actors::player::PlayerSlot, state: i32) {
+            unreachable!(concat!(
+                "PlayerEffectsWorld::set_cough is not called by ",
+                "the adapter of World"
+            ))
+        }
+    }
+
+    impl crate::actors::player::abilities::AbilitiesWorld for World {
+        unreached! {
+        is_egg(marker: crate::actors::framework::markers::MarkerId) -> bool;
+        egg_owner(egg: crate::actors::framework::markers::MarkerId) -> crate::actors::player::PlayerSlot;
+        init_taxi_pack();
+        free_taxi_pack();
+        }
+        #[allow(unused_variables)]
+        fn touch_attack(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+        ) -> crate::actors::player::AttackKind {
+            unreachable!(concat!(
+                "AbilitiesWorld::touch_attack is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn walk_to_actor(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            point: &bt_core::math::vec3::Vec3,
+            actor: crate::actors::framework::markers::MarkerId,
+        ) {
+            unreachable!(concat!(
+                "AbilitiesWorld::walk_to_actor is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn hand_item(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            item: i32,
+            receiver: crate::actors::framework::markers::MarkerId,
+        ) -> bool {
+            unreachable!(concat!(
+                "AbilitiesWorld::hand_item is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn hold_item(&mut self, player: crate::actors::player::PlayerSlot, item: i32) {
+            unreachable!(concat!(
+                "AbilitiesWorld::hold_item is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn use_held_item(&mut self, player: crate::actors::player::PlayerSlot, item: i32) {
+            unreachable!(concat!(
+                "AbilitiesWorld::use_held_item is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn release_held(&mut self, player: crate::actors::player::PlayerSlot) {
+            unreachable!(concat!(
+                "AbilitiesWorld::release_held is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn select_egg(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            wanted: crate::actors::player::EggKind,
+        ) {
+            unreachable!(concat!(
+                "AbilitiesWorld::select_egg is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn set_unlimited_eggs(&mut self, player: crate::actors::player::PlayerSlot, time: f32) {
+            unreachable!(concat!(
+                "AbilitiesWorld::set_unlimited_eggs is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn set_shoes(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            mode: crate::actors::player::ShoesMode,
+        ) {
+            unreachable!(concat!(
+                "AbilitiesWorld::set_shoes is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn set_first_person(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            mode: crate::actors::player::FirstPersonMode,
+        ) {
+            unreachable!(concat!(
+                "AbilitiesWorld::set_first_person is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn allow_first_person(&mut self, player: crate::actors::player::PlayerSlot, allowed: i32) {
+            unreachable!(concat!(
+                "AbilitiesWorld::allow_first_person is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn shot_ray(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+        ) -> (bt_core::math::vec3::Vec3, bt_core::math::vec3::Vec3) {
+            unreachable!(concat!(
+                "AbilitiesWorld::shot_ray is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn change_ammo(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            egg: crate::actors::player::EggKind,
+            delta: i32,
+        ) -> i16 {
+            unreachable!(concat!(
+                "AbilitiesWorld::change_ammo is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn spend_item(
+            &mut self,
+            state: &mut i32,
+            failure: i32,
+            success: i32,
+            item: i32,
+            amount: i32,
+        ) {
+            unreachable!(concat!(
+                "AbilitiesWorld::spend_item is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn egg_impact(
+            &mut self,
+            egg: crate::actors::framework::markers::MarkerId,
+        ) -> (
+            bt_core::math::vec3::Vec3,
+            crate::actors::player::EggKind,
+            i16,
+        ) {
+            unreachable!(concat!(
+                "AbilitiesWorld::egg_impact is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn egg_hit_kind(&mut self, egg: crate::actors::player::EggKind) -> u8 {
+            unreachable!(concat!(
+                "AbilitiesWorld::egg_hit_kind is not called by ",
+                "the adapter of World"
+            ))
+        }
+    }
+
+    impl crate::actors::player::states::PlayerStatesWorld for World {
+        #[allow(unused_variables)]
+        fn jump_is_airborne(&mut self, player: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!(concat!(
+                "PlayerStatesWorld::jump_is_airborne is not called by ",
+                "the adapter of World"
+            ))
+        }
+        #[allow(unused_variables)]
+        fn snowball_scale(&mut self, player: crate::actors::player::PlayerSlot) -> f32 {
+            unreachable!(concat!(
+                "PlayerStatesWorld::snowball_scale is not called by ",
+                "the adapter of World"
+            ))
         }
     }
 

@@ -54,6 +54,11 @@
 //!   (4d's L1 owns its state).
 
 use crate::actors::framework::world::{EngineWorld, OcclusionWorld, PlayerWorld, UnderwaterWorld};
+use crate::actors::player::appearance::AppearanceWorld;
+use crate::actors::player::lifecycle::LifecycleWorld;
+use crate::actors::player::movement::MovementWorld;
+use crate::actors::player::party::PartyWorld;
+use crate::actors::player::state_machine::StateMachineWorld;
 use crate::subsystems::camera::controller::{Camera, ControllerMode, set_mode, update_camera_now};
 use crate::subsystems::camera::dynamic::DynamicMode;
 use crate::subsystems::camera::{CameraRef, CameraState, CameraWorld, ViewWorld};
@@ -107,7 +112,15 @@ fn controller<W: CameraState>(world: &W, camera: CameraRef) -> &Camera {
 #[doc(alias = "func_800A50B0")]
 pub fn set_main_camera_mode<W>(world: &mut W, mode: ControllerMode)
 where
-    W: CameraState + CameraWorld + PlayerWorld + ViewWorld + OcclusionWorld,
+    W: CameraState
+        + CameraWorld
+        + PlayerWorld
+        + StateMachineWorld
+        + LifecycleWorld
+        + AppearanceWorld
+        + PartyWorld
+        + ViewWorld
+        + OcclusionWorld,
 {
     let camera = main_camera(world);
     set_mode(world, camera, mode);
@@ -140,6 +153,8 @@ where
         + CameraWorld
         + ViewWorld
         + PlayerWorld
+        + MovementWorld
+        + PartyWorld
         + OcclusionWorld
         + EngineWorld
         + SceneWorld
@@ -168,7 +183,7 @@ pub fn main_camera_submerged<W: CameraState + PlayerWorld>(world: &mut W) -> boo
 /// camera's entry point 0 for the main player (L1's
 /// [`CameraWorld::reset_player_camera_from_view`]).
 #[doc(alias = "func_800A51C0")]
-pub fn reset_main_camera<W: CameraWorld + PlayerWorld>(world: &mut W) {
+pub fn reset_main_camera<W: CameraWorld + PlayerWorld + PartyWorld>(world: &mut W) {
     let player = world.main_player();
     world.reset_player_camera_from_view(player);
 }
@@ -177,7 +192,7 @@ pub fn reset_main_camera<W: CameraWorld + PlayerWorld>(world: &mut W) {
 /// dynamic camera's mode ([`CameraWorld::set_player_dynamic_mode`]). No caller
 /// in the game (decomp `dd255b2`).
 #[doc(alias = "func_800A51E8")]
-pub fn set_main_dynamic_mode<W: CameraWorld + PlayerWorld>(world: &mut W, mode: i32) {
+pub fn set_main_dynamic_mode<W: CameraWorld + PlayerWorld + PartyWorld>(world: &mut W, mode: i32) {
     let player = world.main_player();
     world.set_player_dynamic_mode(player, DynamicMode(mode));
 }
@@ -187,7 +202,10 @@ pub fn set_main_dynamic_mode<W: CameraWorld + PlayerWorld>(world: &mut W, mode: 
 /// \[A\] the leaf's word is a byte, plan P2-105, so the value narrows to `u8`).
 /// No caller in the game (decomp `dd255b2`).
 #[doc(alias = "func_800A5214")]
-pub fn set_main_dynamic_active<W: CameraWorld + PlayerWorld>(world: &mut W, active: i32) {
+pub fn set_main_dynamic_active<W: CameraWorld + PlayerWorld + PartyWorld>(
+    world: &mut W,
+    active: i32,
+) {
     let player = world.main_player();
     world.set_player_dynamic_active(player, active as u8);
 }
@@ -195,7 +213,10 @@ pub fn set_main_dynamic_active<W: CameraWorld + PlayerWorld>(world: &mut W, acti
 /// F30 \[fixed\]. The player camera's entry point 4 for the main player: the
 /// dynamic camera's position ([`CameraWorld::set_player_dynamic_position`]).
 #[doc(alias = "func_800A5240")]
-pub fn set_main_dynamic_position<W: CameraWorld + PlayerWorld>(world: &mut W, position: &Vec3) {
+pub fn set_main_dynamic_position<W: CameraWorld + PlayerWorld + PartyWorld>(
+    world: &mut W,
+    position: &Vec3,
+) {
     let player = world.main_player();
     world.set_player_dynamic_position(player, position);
 }
@@ -203,7 +224,10 @@ pub fn set_main_dynamic_position<W: CameraWorld + PlayerWorld>(world: &mut W, po
 /// F30 \[fixed\]. The player camera's entry point 5 for the main player: the
 /// dynamic camera's rotation ([`CameraWorld::set_player_dynamic_rotation`]).
 #[doc(alias = "func_800A526C")]
-pub fn set_main_dynamic_rotation<W: CameraWorld + PlayerWorld>(world: &mut W, rotation: &Vec3) {
+pub fn set_main_dynamic_rotation<W: CameraWorld + PlayerWorld + PartyWorld>(
+    world: &mut W,
+    rotation: &Vec3,
+) {
     let player = world.main_player();
     world.set_player_dynamic_rotation(player, rotation);
 }
@@ -213,7 +237,7 @@ pub fn set_main_dynamic_rotation<W: CameraWorld + PlayerWorld>(world: &mut W, ro
 /// of `radius`; L9's volume, P2-47;
 /// [`CameraWorld::deflect_player_camera`]).
 #[doc(alias = "func_800A5298")]
-pub fn deflect_main_camera<W: CameraWorld + PlayerWorld>(
+pub fn deflect_main_camera<W: CameraWorld + PlayerWorld + PartyWorld>(
     world: &mut W,
     centre: &Vec3,
     top: f32,
@@ -228,7 +252,7 @@ pub fn deflect_main_camera<W: CameraWorld + PlayerWorld>(
 /// camera is pushed out of a sphere (`centre`, `height`, `radius`; L9's
 /// volume, P2-47; [`CameraWorld::deflect_player_camera_from_sphere`]).
 #[doc(alias = "func_800A52E0")]
-pub fn deflect_main_camera_briefly<W: CameraWorld + PlayerWorld>(
+pub fn deflect_main_camera_briefly<W: CameraWorld + PlayerWorld + PartyWorld>(
     world: &mut W,
     centre: &Vec3,
     height: f32,

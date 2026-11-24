@@ -513,7 +513,7 @@ traps = "float_to_int"
 allow = ["func_800A1240", "func_800A1294", "func_800A1624", "func_800D2820", "func_800D2398", "func_800D21D0", "func_800D21F0", "func_800D2748", "func_800D2498", "func_800D24E8", "func_800D284C", "func_800D22E0", "func_800D225C", "func_800D22C8", "func_800FA708", "func_800FA9B4", "func_800FA818", "func_800FA240", "func_800FA130", "func_800FA6B8", "func_800FA8E8"]
 stubs = [
   { callee = "func_800D5034", args = ["i32", "i32"] },
-  { callee = "func_8008FD48", returns = "i32", value = "random" },
+  { callee = "func_8008FD48", returns = "i32", value = "random_bool" },
   { callee = "func_80090128", returns = "i32", value = "random_bool" },
   { callee = "func_800D5210", args = ["i32"], returns = "u8", value = "random" },
   { callee = "func_800C95D4", returns = "i32", value = "random_bool" },

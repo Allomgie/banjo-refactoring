@@ -39,9 +39,14 @@
 //! Bugs of the original: none reproduced here.
 
 use crate::actors::framework::world::PlayerWorld;
+use crate::actors::player::InterruptId;
+use crate::actors::player::PartyMode;
+use crate::actors::player::PlayerPhysicsMode;
 use crate::actors::player::PlayerSlot;
+use crate::actors::player::TransformationId;
 use crate::actors::player::movement::MovementWorld;
 use crate::actors::player::party::PartyWorld;
+use crate::actors::player::state_machine::StateMachineWorld;
 use crate::session::SessionWorld;
 use crate::world::manager::ManagerWorld;
 use crate::world::scene::SceneWorld;
@@ -115,20 +120,20 @@ impl WorldBoundsCheck {
 }
 
 /// The transformation id of Kazooie, which the check treats apart.
-pub const KAZOOIE: i32 = 0xB;
+pub const KAZOOIE: TransformationId = TransformationId(0xB);
 /// The transformation id of the clockwork Kazooie, which the check treats
 /// apart.
-pub const CLOCKWORK_KAZOOIE: i32 = 0x11;
+pub const CLOCKWORK_KAZOOIE: TransformationId = TransformationId(0x11);
 /// The party mode in which Kazooie leaving the world gets its own interrupt.
-pub const PARTY_MODE_SPLIT_FALL: u8 = 3;
+pub const PARTY_MODE_SPLIT_FALL: PartyMode = PartyMode(3);
 /// The interrupt a clockwork Kazooie gets when it leaves the world.
-pub const INTERRUPT_CLOCKWORK_OUT: u32 = 0x1F;
+pub const INTERRUPT_CLOCKWORK_OUT: InterruptId = InterruptId(0x1F);
 /// The interrupt Kazooie gets when it leaves the world in the party mode
 /// [`PARTY_MODE_SPLIT_FALL`].
-pub const INTERRUPT_KAZOOIE_OUT: u32 = 0x88;
+pub const INTERRUPT_KAZOOIE_OUT: InterruptId = InterruptId(0x88);
 /// The physics mode a player outside the world is put in on every later
 /// frame.
-pub const FALLING_OUT: i32 = 7;
+pub const FALLING_OUT: PlayerPhysicsMode = PlayerPhysicsMode(7);
 
 /// F16 \[fixed\]. Sets the block up for the current map: the map's play
 /// bounds as floats (the high corner first in the block), widened by the
@@ -156,12 +161,25 @@ pub fn init_world_bounds<W: ManagerWorld + SceneWorld + SpatialState>(
 
 /// What the check reaches.
 pub trait BoundsCheckWorld:
-    SceneWorld + PartyWorld + MovementWorld + SessionWorld + PlayerWorld + TransitWorld
+    SceneWorld
+    + PartyWorld
+    + MovementWorld
+    + StateMachineWorld
+    + SessionWorld
+    + PlayerWorld
+    + TransitWorld
 {
 }
 
-impl<W: SceneWorld + PartyWorld + MovementWorld + SessionWorld + PlayerWorld + TransitWorld>
-    BoundsCheckWorld for W
+impl<
+    W: SceneWorld
+        + PartyWorld
+        + MovementWorld
+        + StateMachineWorld
+        + SessionWorld
+        + PlayerWorld
+        + TransitWorld,
+> BoundsCheckWorld for W
 {
 }
 
@@ -206,13 +224,13 @@ fn leave_world<W: BoundsCheckWorld>(world: &mut W, player: PlayerSlot) {
         world.return_to_replay_menu();
         return;
     }
-    match world.player_transformation(player) {
+    match world.transformation_of(player) {
         CLOCKWORK_KAZOOIE => {
-            world.interrupt_player(player, INTERRUPT_CLOCKWORK_OUT);
+            world.send_interrupt(player, INTERRUPT_CLOCKWORK_OUT);
             return;
         }
         KAZOOIE if world.party_mode() == PARTY_MODE_SPLIT_FALL => {
-            world.interrupt_player(player, INTERRUPT_KAZOOIE_OUT);
+            world.send_interrupt(player, INTERRUPT_KAZOOIE_OUT);
             return;
         }
         _ => {}

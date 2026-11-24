@@ -143,7 +143,12 @@
 //!   `Yaw::nudge` adds two floats; where a result is subnormal the console flushes
 //!   it to zero and the host keeps it (DEVIATIONS section 5).
 use crate::actors::framework::world::{EngineWorld, PlayerWorld};
+use crate::actors::player::ControlLock;
+use crate::actors::player::PlayerPhysicsMode;
 use crate::actors::player::PlayerSlot;
+use crate::actors::player::TurnMode;
+use crate::actors::player::movement::MovementWorld;
+use crate::actors::player::party::PartyWorld;
 use crate::subsystems::camera::dynamic::{
     DynamicCamera, approach_flat_and_height, dynamic_of, dynamic_of_mut,
 };
@@ -476,9 +481,10 @@ impl Roll {
 /// that order, whatever the first answers. \[D: declared without parameters;
 /// the caller's player passes through to the record's lookup.\]
 #[doc(alias = "func_801125F4")]
-pub fn player_rolls<W: PlayerWorld>(world: &mut W, player: PlayerSlot) -> bool {
-    let (turn_mode, physics_mode) = world.player_roll_kinds(player);
-    turn_mode == 1 && physics_mode == 2
+pub fn player_rolls<W: PlayerWorld + MovementWorld>(world: &mut W, player: PlayerSlot) -> bool {
+    let turn_mode = world.turn_mode(player);
+    let physics_mode = world.physics_mode(player);
+    turn_mode == TurnMode(1) && physics_mode == PlayerPhysicsMode(2)
 }
 
 /// The folding limit of the roll's lean, in degrees.
@@ -498,7 +504,10 @@ const STANDING_SPEED: f32 = 0.01;
 ///
 /// As [`normalize_degrees_signed`], for a stick angle the console cannot convert.
 #[doc(alias = "func_80112648")]
-pub fn update_roll<W: CameraState + PlayerWorld>(world: &mut W, camera: CameraRef) {
+pub fn update_roll<W: CameraState + PlayerWorld + MovementWorld + PartyWorld>(
+    world: &mut W,
+    camera: CameraRef,
+) {
     let player = dynamic_of(world, camera).player();
     let stick_angle = world.stick_angle_of(player);
     let lean = normalize_degrees_signed(stick_angle + 90.0);
@@ -510,9 +519,9 @@ pub fn update_roll<W: CameraState + PlayerWorld>(world: &mut W, camera: CameraRe
     }
     let speed = world.stick_distance_of(player);
     dynamic_of_mut(world, camera).roll.speed = speed;
-    let velocity = world.player_velocity(player);
+    let velocity = world.velocity_of(player);
     if vec3::length_xz(&velocity) < STANDING_SPEED
-        || world.control_lock_of(player) != 0
+        || world.control_lock_of(player) != ControlLock::NONE
         || !player_rolls(world, player)
     {
         dynamic_of_mut(world, camera).roll.speed = 0.0;

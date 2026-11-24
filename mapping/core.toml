@@ -1955,8 +1955,13 @@ verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::actors::player::state_machine"
-functions = "all"
-what = "player interrupt payload, deferred-interrupt queue and default interrupt->state dispatcher"
+functions = ["func_800995B0", "func_80099A34", "func_80099A40", "func_80099A4C", "func_80099A58", "func_80099A64", "func_80099A70", "func_80099A7C", "func_8009ACF4", "func_8009AD04", "func_8009AD14", "func_8009AD20", "func_8009AD2C", "func_8009AD38", "func_8009AD44", "func_8009AC6C", "func_8009989C", "func_80099970"]
+what = "player interrupt payload and deferred-interrupt queue (4c g3 interrupt.md F1 to F12)"
+
+[[tu.target]]
+module = "bt_game::actors::player::state_machine::answers"
+functions = ["func_80099B94", "func_8009AB78", "func_80099AA8", "func_800995B8", "func_800996E0", "func_80099730", "func_800997BC", "func_80099840", "func_80099B54"]
+what = "default interrupt->state answers (4c g3 answers.md F1 to F9; families in answers/*.rs)"
 
 [[tu]]
 path = "core2/baphysics.c"

@@ -80,6 +80,8 @@ use crate::actors::framework::world::{
     ActorWorld, AnimationWorld, CutsceneWorld, EngineWorld, Framework, PlayerWorld, ProgressWorld,
 };
 use crate::actors::player::PlayerSlot;
+use crate::actors::player::TransformationMask;
+use crate::actors::player::party::PartyWorld;
 use crate::subsystems::dialog::{DialogHooks, DialogId, DialogWorld};
 use crate::subsystems::progress::GameFlag;
 use bt_core::math::angle::{signed_angle_difference, yaw_between_points};
@@ -99,7 +101,7 @@ const TALK_PAD: usize = 0;
 const BUTTON_JUST_PRESSED: i32 = 1;
 
 /// The transformations mask of "any form".
-const ANY_TRANSFORMATION: u32 = u32::MAX;
+const ANY_TRANSFORMATION: TransformationMask = TransformationMask(u32::MAX);
 
 /// The word a talk test passes to the player (`PlayerWorld::can_talk`):
 /// which classes of talk the player must allow. Its low three bits also
@@ -277,7 +279,11 @@ pub fn player_in_talk_range(
 ///
 /// As [`yaw_between_points`] and [`signed_angle_difference`].
 #[doc(alias = "func_8080110C_subaddiedialog")]
-pub fn player_faces<W: ActorWorld + PlayerWorld>(world: &mut W, point: &Vec3, angle: i32) -> bool {
+pub fn player_faces<W: ActorWorld + PlayerWorld + PartyWorld>(
+    world: &mut W,
+    point: &Vec3,
+    angle: i32,
+) -> bool {
     let player_position = world.framework().player_sense.position();
     let towards_point = yaw_between_points(&player_position, point);
     let slot = world.main_player();
@@ -303,33 +309,36 @@ pub fn faces_player(framework: &Framework, point: &Vec3, yaw: i32, angle: i32) -
 /// returns 0, which its callers return in turn (here: they return their
 /// own false).
 #[doc(alias = "func_8080141C_subaddiedialog")]
-pub fn cancel_talk<W: PlayerWorld>(world: &mut W) {
+pub fn cancel_talk<W: PlayerWorld + PartyWorld>(world: &mut W) {
     let slot = world.main_player();
     world.cancel_talk(slot);
 }
 
 /// Whether the main player can be talked to: asks the player's own test
 /// (any form, the given classes).
-fn player_can_talk<W: PlayerWorld>(world: &mut W, classes: TalkClasses) -> bool {
+fn player_can_talk<W: PlayerWorld + PartyWorld>(world: &mut W, classes: TalkClasses) -> bool {
     let slot = world.main_player();
     world.can_talk(slot, ANY_TRANSFORMATION, classes.0)
 }
 
 /// Whether the talk button is down for the first frame, and the player's
 /// word for a talk on the button: the word as it is, 0 for no.
-fn talk_on_button<W: PlayerWorld + EngineWorld>(world: &mut W, classes: TalkClasses) -> i32 {
+fn talk_on_button<W: PlayerWorld + PartyWorld + EngineWorld>(
+    world: &mut W,
+    classes: TalkClasses,
+) -> i32 {
     if world.input().hold_frames(TALK_PAD, Button::B) != BUTTON_JUST_PRESSED {
         return 0;
     }
     let slot = world.main_player();
-    world.can_talk_on_button(slot, ANY_TRANSFORMATION, classes.0)
+    i32::from(world.can_talk_on_button(slot, ANY_TRANSFORMATION, classes.0))
 }
 
 /// Fires once when the player can talk to the actor; re-arms (the latch is
 /// rewritten with the range test's answer) after the player has left the
 /// range. The latch is the actor's [`BehaviourFlags::talk_latched`](crate::actors::framework::flags::BehaviourFlags::talk_latched).
 #[doc(alias = "subaddiedialog_entrypoint_0")]
-pub fn talk_once_per_visit<W: ActorWorld + PlayerWorld>(
+pub fn talk_once_per_visit<W: ActorWorld + PlayerWorld + PartyWorld>(
     world: &mut W,
     actor: ActorIndex,
     range: i32,
@@ -359,7 +368,7 @@ pub fn talk_once_per_visit<W: ActorWorld + PlayerWorld>(
 
 /// In range and the player able to talk.
 #[doc(alias = "subaddiedialog_entrypoint_1")]
-pub fn can_talk<W: ActorWorld + PlayerWorld>(
+pub fn can_talk<W: ActorWorld + PlayerWorld + PartyWorld>(
     world: &mut W,
     point: &Vec3,
     range: i32,
@@ -372,7 +381,7 @@ pub fn can_talk<W: ActorWorld + PlayerWorld>(
 /// In range, the player able to talk and facing the actor; a player who does
 /// not face it has their talk press taken away ([`cancel_talk`]).
 #[doc(alias = "subaddiedialog_entrypoint_2")]
-pub fn can_talk_facing<W: ActorWorld + PlayerWorld>(
+pub fn can_talk_facing<W: ActorWorld + PlayerWorld + PartyWorld>(
     world: &mut W,
     point: &Vec3,
     range: i32,
@@ -392,7 +401,7 @@ pub fn can_talk_facing<W: ActorWorld + PlayerWorld>(
 /// As [`can_talk_facing`], and the actor (with the yaw `yaw`) must face the
 /// player too.
 #[doc(alias = "subaddiedialog_entrypoint_3")]
-pub fn can_talk_face_to_face<W: ActorWorld + PlayerWorld>(
+pub fn can_talk_face_to_face<W: ActorWorld + PlayerWorld + PartyWorld>(
     world: &mut W,
     point: &Vec3,
     yaw: i32,
@@ -416,7 +425,7 @@ pub fn can_talk_face_to_face<W: ActorWorld + PlayerWorld>(
 #[doc(alias = "subaddiedialog_entrypoint_4")]
 pub fn talk_button<W>(world: &mut W, point: Option<&Vec3>, range: i32, classes: TalkClasses) -> i32
 where
-    W: ActorWorld + PlayerWorld + EngineWorld,
+    W: ActorWorld + PlayerWorld + PartyWorld + EngineWorld,
 {
     if let Some(point) = point
         && !player_in_talk_range(world.framework(), point, range, classes)
@@ -436,7 +445,7 @@ pub fn talk_button_facing<W>(
     classes: TalkClasses,
 ) -> i32
 where
-    W: ActorWorld + PlayerWorld + EngineWorld,
+    W: ActorWorld + PlayerWorld + PartyWorld + EngineWorld,
 {
     if !player_in_talk_range(world.framework(), point, range, classes) {
         return 0;
@@ -459,7 +468,7 @@ pub fn talk_button_face_to_face<W>(
     classes: TalkClasses,
 ) -> i32
 where
-    W: ActorWorld + PlayerWorld + EngineWorld,
+    W: ActorWorld + PlayerWorld + PartyWorld + EngineWorld,
 {
     if !player_in_talk_range(world.framework(), point, range, classes) {
         return 0;
@@ -483,7 +492,7 @@ pub fn talk_button_in_range<W>(
     options: ApproachOptions,
 ) -> i32
 where
-    W: ActorWorld + PlayerWorld + EngineWorld,
+    W: ActorWorld + PlayerWorld + PartyWorld + EngineWorld,
 {
     if !player_in_talk_range(
         world.framework(),
@@ -502,7 +511,7 @@ where
 #[doc(alias = "subaddiedialog_entrypoint_16")]
 pub fn dialog_may_start<W>(world: &mut W) -> bool
 where
-    W: PlayerWorld + CutsceneWorld + DialogWorld,
+    W: PlayerWorld + PartyWorld + CutsceneWorld + DialogWorld,
 {
     if world.in_cutscene() {
         return false;
@@ -521,12 +530,18 @@ where
 
 /// Everything an approach dialog reaches.
 pub trait ApproachWorld:
-    ActorWorld + PlayerWorld + EngineWorld + DialogWorld + ProgressWorld + AnimationWorld
+    ActorWorld + PlayerWorld + PartyWorld + EngineWorld + DialogWorld + ProgressWorld + AnimationWorld
 {
 }
 
 impl<W> ApproachWorld for W where
-    W: ActorWorld + PlayerWorld + EngineWorld + DialogWorld + ProgressWorld + AnimationWorld
+    W: ActorWorld
+        + PlayerWorld
+        + PartyWorld
+        + EngineWorld
+        + DialogWorld
+        + ProgressWorld
+        + AnimationWorld
 {
 }
 
@@ -660,11 +675,13 @@ fn other_form_case<W: ApproachWorld>(
     dialog: &ApproachDialog,
 ) -> Attempt {
     let rules = &dialog.rules;
-    if dialog.transformations == ANY_TRANSFORMATION || dialog.other_form_dialog == 0 {
+    if TransformationMask(dialog.transformations) == ANY_TRANSFORMATION
+        || dialog.other_form_dialog == 0
+    {
         return Attempt::NotThisCase;
     }
     let player = world.main_player();
-    if world.has_transformation_in(player, dialog.transformations) {
+    if world.has_transformation_in(player, TransformationMask(dialog.transformations)) {
         return Attempt::NotThisCase;
     }
     let held = i32::from(rules.other_form_flag);
@@ -722,7 +739,7 @@ fn first_case<W: ApproachWorld>(
         return Attempt::NotThisCase;
     }
     let player = world.main_player();
-    if !world.has_transformation_in(player, dialog.transformations) {
+    if !world.has_transformation_in(player, TransformationMask(dialog.transformations)) {
         return Attempt::Done(None);
     }
     if !in_talk_position(world, actor, point, rules) {
@@ -764,7 +781,7 @@ fn repeat_case<W: ApproachWorld>(
         return None;
     }
     let player = world.main_player();
-    if !world.has_transformation_in(player, dialog.transformations) {
+    if !world.has_transformation_in(player, TransformationMask(dialog.transformations)) {
         cancel_talk(world);
         return None;
     }
@@ -811,19 +828,19 @@ pub fn approach_by_form<W: ApproachWorld>(
     for row in texts {
         let dialog = i32::from(row.dialog);
         if first == 0
-            && world.has_transformation_in(player, row.transformations)
+            && world.has_transformation_in(player, TransformationMask(row.transformations))
             && row.role == DialogRole::FIRST
         {
             first = dialog;
         }
         if repeat == 0
-            && world.has_transformation_in(player, row.transformations)
+            && world.has_transformation_in(player, TransformationMask(row.transformations))
             && row.role == DialogRole::REPEAT
         {
             repeat = dialog;
         }
         if other_form == 0
-            && world.has_transformation_in(player, row.transformations)
+            && world.has_transformation_in(player, TransformationMask(row.transformations))
             && row.role == DialogRole::OTHER_FORM
         {
             other_form = dialog;
@@ -963,7 +980,7 @@ fn other_form_text_case<W: ApproachWorld>(
 /// `dialog` ([`DialogRole::NONE`] for none). The player is asked per row,
 /// and the row's dialog is resolved only for a row of the player's form.
 #[doc(alias = "subaddiedialog_entrypoint_9")]
-pub fn role_of_dialog<W: ActorWorld + PlayerWorld>(
+pub fn role_of_dialog<W: ActorWorld + PlayerWorld + PartyWorld>(
     world: &mut W,
     actor: ActorIndex,
     dialog: i32,
@@ -971,7 +988,7 @@ pub fn role_of_dialog<W: ActorWorld + PlayerWorld>(
 ) -> DialogRole {
     let player = world.main_player();
     for row in texts {
-        if world.has_transformation_in(player, row.transformations)
+        if world.has_transformation_in(player, TransformationMask(row.transformations))
             && resolve_dialog(world, actor, i32::from(row.dialog), row.role) == dialog
         {
             return row.role;

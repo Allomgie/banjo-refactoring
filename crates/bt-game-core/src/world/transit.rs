@@ -63,6 +63,7 @@ use crate::actors::framework::markers::MarkerId;
 use crate::actors::framework::props::NodePropRef;
 use crate::actors::framework::world::{MusicWorld, PlayerWorld, ScreenEffectWorld};
 use crate::actors::player::PlayerSlot;
+use crate::actors::player::TransformationId;
 use crate::actors::player::party::PartyWorld;
 use crate::session::SessionWorld;
 use crate::world::manager::{ManagerWorld, MapId, WarpKind};
@@ -165,6 +166,8 @@ pub trait TransitWorld {
     fn replace_return_point(&mut self, old: ReturnPoint, new: ReturnPoint) -> bool;
     /// `func_800A05DC` (4c's `return_to_map`; Q-4c3-3 (a)).
     fn return_to_map(&mut self, player: PlayerSlot);
+    /// `_surestart_entrypoint_0` (4c's `func_800F8730` restarts the player as the transformation; INTERFACE §5.2.2).
+    fn restart_as(&mut self, transformation: TransformationId);
     /// `func_800A791C`, `func_800A7990`.
     fn request_warp_with_reset(&mut self, map: MapId, entrance: i32, transition: i32);
     fn request_warp(&mut self, map: MapId, entrance: i32, transition: i32);
@@ -320,9 +323,9 @@ impl<W> ReturnWorld for W where
 }
 
 /// The member of the party whose place the way back goes to: Banjo's number.
-const BANJO: i32 = 0xA;
+const BANJO: TransformationId = TransformationId(0xA);
 /// Kazooie's number.
-const KAZOOIE: i32 = 0xB;
+const KAZOOIE: TransformationId = TransformationId(0xB);
 
 /// F11 \[fixed\]. Sends the player back: in a special sequence only its end
 /// is asked for; else, while the pair is split up, the parked member's
@@ -370,7 +373,7 @@ pub fn return_to_map<W: ReturnWorld>(world: &mut W, _player: PlayerSlot) {
 /// signed, the current map unsigned).
 fn parked_return_point<W: ReturnWorld>(world: &mut W) -> ReturnPoint {
     world.place_parked_pair();
-    let member = if world.character_is_parked(BANJO) {
+    let member = if world.member_is_parked(BANJO) {
         BANJO
     } else {
         KAZOOIE

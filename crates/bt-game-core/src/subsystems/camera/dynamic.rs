@@ -151,7 +151,13 @@
 //!   section 5.
 
 use crate::actors::framework::world::{EngineWorld, OcclusionWorld, PlayerWorld};
+use crate::actors::player::InterruptId;
 use crate::actors::player::PlayerSlot;
+use crate::actors::player::appearance::AppearanceWorld;
+use crate::actors::player::lifecycle::LifecycleWorld;
+use crate::actors::player::movement::MovementWorld;
+use crate::actors::player::party::PartyWorld;
+use crate::actors::player::state_machine::StateMachineWorld;
 use crate::subsystems::camera::collision::{
     CameraCollision, escape_behind, path_is_free, place_directly, release_collision, resolve_frame,
     set_up_collision, update_probes,
@@ -666,7 +672,10 @@ pub fn free_dynamic_camera<W: CameraState + CameraWorld + OcclusionWorld>(
 
 /// The stiffness and damping of a camera of the size of the player's character:
 /// the scale of the player's record, 1 for a slot that has none.
-fn character_scale<W: PlayerWorld>(world: &mut W, player: PlayerSlot) -> f32 {
+fn character_scale<W: PlayerWorld + LifecycleWorld + PartyWorld>(
+    world: &mut W,
+    player: PlayerSlot,
+) -> f32 {
     if world.slot_in_use(player) {
         world.size_factor(player)
     } else {
@@ -677,7 +686,7 @@ fn character_scale<W: PlayerWorld>(world: &mut W, player: PlayerSlot) -> f32 {
 /// F24 \[fixed\]. Sets the spring's stiffness and damping, each times the
 /// character's camera scale (1 without a character).
 #[doc(alias = "func_80111B8C")]
-pub fn set_spring<W: CameraState + PlayerWorld>(
+pub fn set_spring<W: CameraState + PlayerWorld + LifecycleWorld + PartyWorld>(
     world: &mut W,
     camera: CameraRef,
     stiffness: f32,
@@ -694,7 +703,7 @@ pub fn set_spring<W: CameraState + PlayerWorld>(
 /// and the deceleration), each times the character's camera scale (1 without a
 /// character).
 #[doc(alias = "func_801120CC")]
-pub fn set_profile<W: CameraState + PlayerWorld>(
+pub fn set_profile<W: CameraState + PlayerWorld + LifecycleWorld + PartyWorld>(
     world: &mut W,
     camera: CameraRef,
     first: f32,
@@ -789,7 +798,10 @@ const RESET_PROFILE: [f32; 3] = [2000.0, 4000.0, -4000.0];
 /// stiffness and damping (times the character's camera scale) and its profile
 /// (likewise).
 #[doc(alias = "func_80111348")]
-pub fn reset_spring<W: CameraState + PlayerWorld>(world: &mut W, camera: CameraRef) {
+pub fn reset_spring<W: CameraState + PlayerWorld + LifecycleWorld + PartyWorld>(
+    world: &mut W,
+    camera: CameraRef,
+) {
     let spring = &mut dynamic_of_mut(world, camera).spring;
     spring.clear_vectors();
     spring.set_limits(RESET_LIMITS);
@@ -897,14 +909,20 @@ pub fn player_position<W: PlayerWorld>(world: &mut W, dynamic: &DynamicCamera) -
 /// when the player's slot is in use, the interrupt 0x6C (on) or 0x6B (off) and
 /// then the appearance's camera switch, 1 or 0.
 #[doc(alias = "func_80110B68")]
-pub fn set_player_control<W: PlayerWorld>(world: &mut W, dynamic: &DynamicCamera, enable: bool) {
+pub fn set_player_control<W: PlayerWorld + StateMachineWorld + AppearanceWorld + PartyWorld>(
+    world: &mut W,
+    dynamic: &DynamicCamera,
+    enable: bool,
+) {
     set_player_control_of(world, dynamic.player, enable);
 }
 
 /// [`set_player_control`] by the player's slot, for the callers that hold the
 /// camera in the world (which cannot borrow the dynamic camera beside `&mut
 /// world`).
-pub(super) fn set_player_control_of<W: PlayerWorld>(
+pub(super) fn set_player_control_of<
+    W: PlayerWorld + StateMachineWorld + AppearanceWorld + PartyWorld,
+>(
     world: &mut W,
     player: PlayerSlot,
     enable: bool,
@@ -915,7 +933,7 @@ pub(super) fn set_player_control_of<W: PlayerWorld>(
         } else {
             CAMERA_CONTROL_OFF_INTERRUPT
         };
-        world.interrupt_player(player, interrupt);
+        world.send_interrupt(player, InterruptId(interrupt as i32));
         world.set_appearance_camera_switch(player, enable);
     }
 }
@@ -923,13 +941,16 @@ pub(super) fn set_player_control_of<W: PlayerWorld>(
 /// F21 \[fixed\]. The yaw behind the player: the heading the player's
 /// appearance forces minus 180 when it forces one, else the player's yaw.
 #[doc(alias = "func_801112B0")]
-pub fn player_back_yaw<W: PlayerWorld>(world: &mut W, dynamic: &DynamicCamera) -> f32 {
+pub fn player_back_yaw<W: PlayerWorld + AppearanceWorld>(
+    world: &mut W,
+    dynamic: &DynamicCamera,
+) -> f32 {
     back_yaw_of(world, dynamic.player)
 }
 
 /// [`player_back_yaw`] by the player's slot, for the callers that hold the camera
 /// in the world (which cannot borrow the dynamic camera beside `&mut world`).
-fn back_yaw_of<W: PlayerWorld>(world: &mut W, player: PlayerSlot) -> f32 {
+fn back_yaw_of<W: PlayerWorld + AppearanceWorld>(world: &mut W, player: PlayerSlot) -> f32 {
     match world.appearance_heading(player) {
         Some(heading) => heading - 180.0,
         None => world.yaw_of(player),
@@ -1024,7 +1045,13 @@ impl DynamicCamera {
 #[doc(alias = "func_80110424")]
 pub fn create_dynamic_camera<W>(world: &mut W, camera: CameraRef, player: PlayerSlot)
 where
-    W: CameraState + CameraWorld + PlayerWorld + ViewWorld + OcclusionWorld,
+    W: CameraState
+        + CameraWorld
+        + PlayerWorld
+        + LifecycleWorld
+        + PartyWorld
+        + ViewWorld
+        + OcclusionWorld,
 {
     world.cameras_mut().views.slots[usize::from(camera.0)]
         .camera
@@ -1069,7 +1096,14 @@ where
 #[doc(alias = "func_80110588")]
 pub fn update_dynamic_camera<W>(world: &mut W, camera: CameraRef)
 where
-    W: CameraState + CameraWorld + ViewWorld + PlayerWorld + OcclusionWorld + EngineWorld,
+    W: CameraState
+        + CameraWorld
+        + ViewWorld
+        + PlayerWorld
+        + MovementWorld
+        + PartyWorld
+        + OcclusionWorld
+        + EngineWorld,
 {
     if dynamic_of(world, camera).active == 0 {
         return;
@@ -1117,7 +1151,7 @@ where
 #[doc(alias = "func_801108A0")]
 pub fn reset_from_camera<W>(world: &mut W, camera: CameraRef)
 where
-    W: CameraState + CameraWorld + PlayerWorld + ViewWorld,
+    W: CameraState + CameraWorld + PlayerWorld + LifecycleWorld + PartyWorld + ViewWorld,
 {
     let owner = dynamic_of(world, camera).owner();
     let (position, rotation) = camera_pose(world, owner);
@@ -1159,7 +1193,7 @@ const PLACE_BEHIND_MODES: [DynamicMode; 4] = [
 #[doc(alias = "func_80110970")]
 pub fn place_behind<W>(world: &mut W, camera: CameraRef, yaw: f32)
 where
-    W: CameraState + CameraWorld + PlayerWorld + ViewWorld,
+    W: CameraState + CameraWorld + PlayerWorld + LifecycleWorld + PartyWorld + ViewWorld,
 {
     let dynamic = dynamic_of(world, camera);
     if !PLACE_BEHIND_MODES.contains(&dynamic.mode) {
@@ -1187,7 +1221,7 @@ where
 #[doc(alias = "func_80110928")]
 pub fn reset_from_player<W>(world: &mut W, camera: CameraRef)
 where
-    W: CameraState + CameraWorld + PlayerWorld + ViewWorld,
+    W: CameraState + CameraWorld + PlayerWorld + LifecycleWorld + PartyWorld + ViewWorld,
 {
     let player = dynamic_of(world, camera).player();
     let facing = world.player_facing_of(player);
@@ -1337,7 +1371,7 @@ const C_BUTTON_TURN_ANGLE: f32 = 45.0;
 /// "dynamic camera mode out of range" for action 2 when the mode has no table row
 /// (V6), and as [`turn_by`].
 #[doc(alias = "func_80110E00")]
-pub fn c_button_turn<W: CameraState + PlayerWorld + CollisionWorld>(
+pub fn c_button_turn<W: CameraState + PlayerWorld + AppearanceWorld + CollisionWorld>(
     world: &mut W,
     camera: CameraRef,
     action: i32,
@@ -1375,7 +1409,7 @@ pub fn c_button_turn<W: CameraState + PlayerWorld + CollisionWorld>(
 /// "dynamic camera mode out of range" for a mode without a table row (V6), and as
 /// [`c_button_turn`].
 #[doc(alias = "func_80110EFC")]
-pub fn c_button_turn_if_allowed<W: CameraState + PlayerWorld + CollisionWorld>(
+pub fn c_button_turn_if_allowed<W: CameraState + PlayerWorld + AppearanceWorld + CollisionWorld>(
     world: &mut W,
     camera: CameraRef,
     action: i32,
@@ -1562,7 +1596,7 @@ pub fn player_facing<W: PlayerWorld>(world: &mut W, dynamic: &DynamicCamera) -> 
 /// order and stopping at the first that fails \[O6: the original writes the distance
 /// through a pointer only on success and returns 1, else 0\].
 #[doc(alias = "func_80110A9C")]
-pub fn distance_to_player<W: PlayerWorld>(
+pub fn distance_to_player<W: PlayerWorld + PartyWorld>(
     world: &mut W,
     dynamic: &DynamicCamera,
     point: &Vec3,

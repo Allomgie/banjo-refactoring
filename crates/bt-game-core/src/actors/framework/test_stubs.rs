@@ -1005,22 +1005,47 @@ macro_rules! unreached_spatial_extras_zone {
     };
 }
 
+/// The part of `unreached_player_rest` that moved to `PartyWorld` (4c K0-D: the split of `PlayerWorld`, INTERFACE §5.2.3).
+#[allow(unused_macros)]
+macro_rules! unreached_player_rest__party_world {
+    ($who:literal) => {
+        #[allow(unused_variables)]
+        fn slot_count(&mut self) -> i32 {
+            unreachable!(concat!("PartyWorld::slot_count is not called by ", $who))
+        }
+        #[allow(unused_variables)]
+        fn velocity_of(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+        ) -> bt_core::math::vec3::Vec3 {
+            unreachable!(concat!("PartyWorld::velocity_of is not called by ", $who))
+        }
+        #[allow(unused_variables)]
+        fn is_controlled(&mut self, player: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!(concat!("PartyWorld::is_controlled is not called by ", $who))
+        }
+    };
+}
+
+#[allow(unused_macros)]
 macro_rules! unreached_player_rest {
     ($who:literal) => {
         #[allow(unused_variables)]
-        fn player_point(&mut self, point: i32) -> bt_core::math::vec3::Vec3 {
-            unreachable!(concat!("PlayerWorld::player_point is not called by ", $who))
+        fn main_player_anchor(
+            &mut self,
+            anchor: crate::actors::player::AnchorId,
+        ) -> bt_core::math::vec3::Vec3 {
+            unreachable!(concat!(
+                "PlayerWorld::main_player_anchor is not called by ",
+                $who
+            ))
         }
         #[allow(unused_variables)]
-        fn slot_count(&mut self) -> i32 {
-            unreachable!(concat!("PlayerWorld::slot_count is not called by ", $who))
-        }
-        #[allow(unused_variables)]
-        fn is_present(&mut self, slot: crate::actors::player::PlayerSlot) -> bool {
+        fn is_present(&mut self, player: crate::actors::player::PlayerSlot) -> bool {
             unreachable!(concat!("PlayerWorld::is_present is not called by ", $who))
         }
         #[allow(unused_variables)]
-        fn hit_sphere_count(&mut self, slot: crate::actors::player::PlayerSlot) -> i32 {
+        fn hit_sphere_count(&mut self, player: crate::actors::player::PlayerSlot) -> i32 {
             unreachable!(concat!(
                 "PlayerWorld::hit_sphere_count is not called by ",
                 $who
@@ -1029,7 +1054,7 @@ macro_rules! unreached_player_rest {
         #[allow(unused_variables)]
         fn hit_sphere(
             &mut self,
-            slot: crate::actors::player::PlayerSlot,
+            player: crate::actors::player::PlayerSlot,
             index: i32,
         ) -> (bt_core::math::vec3::Vec3, f32) {
             unreachable!(concat!("PlayerWorld::hit_sphere is not called by ", $who))
@@ -1044,8 +1069,8 @@ macro_rules! unreached_player_rest {
         #[allow(unused_variables)]
         fn anchor_position(
             &mut self,
-            slot: crate::actors::player::PlayerSlot,
-            anchor: i32,
+            player: crate::actors::player::PlayerSlot,
+            anchor: crate::actors::player::AnchorId,
         ) -> bt_core::math::vec3::Vec3 {
             unreachable!(concat!(
                 "PlayerWorld::anchor_position is not called by ",
@@ -1055,8 +1080,8 @@ macro_rules! unreached_player_rest {
         #[allow(unused_variables)]
         fn has_transformation_in(
             &mut self,
-            slot: crate::actors::player::PlayerSlot,
-            transformations: u32,
+            player: crate::actors::player::PlayerSlot,
+            transformations: crate::actors::player::TransformationMask,
         ) -> bool {
             unreachable!(concat!(
                 "PlayerWorld::has_transformation_in is not called by ",
@@ -1066,7 +1091,7 @@ macro_rules! unreached_player_rest {
         #[allow(unused_variables)]
         fn add_aim_offset(
             &mut self,
-            slot: crate::actors::player::PlayerSlot,
+            player: crate::actors::player::PlayerSlot,
             point: &mut bt_core::math::vec3::Vec3,
         ) -> f32 {
             unreachable!(concat!(
@@ -1075,14 +1100,14 @@ macro_rules! unreached_player_rest {
             ))
         }
         #[allow(unused_variables)]
-        fn can_interact(&mut self, slot: crate::actors::player::PlayerSlot) -> bool {
+        fn can_interact(&mut self, player: crate::actors::player::PlayerSlot) -> bool {
             unreachable!(concat!("PlayerWorld::can_interact is not called by ", $who))
         }
         #[allow(unused_variables)]
         fn can_talk(
             &mut self,
-            slot: crate::actors::player::PlayerSlot,
-            transformations: u32,
+            player: crate::actors::player::PlayerSlot,
+            transformations: crate::actors::player::TransformationMask,
             classes: u32,
         ) -> bool {
             unreachable!(concat!("PlayerWorld::can_talk is not called by ", $who))
@@ -1090,65 +1115,65 @@ macro_rules! unreached_player_rest {
         #[allow(unused_variables)]
         fn can_talk_on_button(
             &mut self,
-            slot: crate::actors::player::PlayerSlot,
-            transformations: u32,
+            player: crate::actors::player::PlayerSlot,
+            transformations: crate::actors::player::TransformationMask,
             classes: u32,
-        ) -> i32 {
+        ) -> bool {
             unreachable!(concat!(
                 "PlayerWorld::can_talk_on_button is not called by ",
                 $who
             ))
         }
         #[allow(unused_variables)]
-        fn yaw_of(&mut self, slot: crate::actors::player::PlayerSlot) -> f32 {
+        fn yaw_of(&mut self, player: crate::actors::player::PlayerSlot) -> f32 {
             unreachable!(concat!("PlayerWorld::yaw_of is not called by ", $who))
         }
         #[allow(unused_variables)]
-        fn cancel_talk(&mut self, slot: crate::actors::player::PlayerSlot) {
+        fn cancel_talk(&mut self, player: crate::actors::player::PlayerSlot) -> bool {
             unreachable!(concat!("PlayerWorld::cancel_talk is not called by ", $who))
         }
         #[allow(unused_variables)]
         fn attack_on(
             &mut self,
-            slot: crate::actors::player::PlayerSlot,
-            target: crate::actors::framework::markers::MarkerId,
-        ) -> i32 {
+            player: crate::actors::player::PlayerSlot,
+            target: Option<crate::actors::framework::markers::MarkerId>,
+        ) -> crate::actors::player::AttackKind {
             unreachable!(concat!("PlayerWorld::attack_on is not called by ", $who))
         }
         #[allow(unused_variables)]
         fn standing_on(
             &mut self,
-            slot: crate::actors::player::PlayerSlot,
+            player: crate::actors::player::PlayerSlot,
         ) -> Option<crate::actors::framework::markers::MarkerId> {
             unreachable!(concat!("PlayerWorld::standing_on is not called by ", $who))
         }
         #[allow(unused_variables)]
-        fn set_control_lock(&mut self, slot: crate::actors::player::PlayerSlot, mode: i32) {
+        fn set_control_lock(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            lock: crate::actors::player::ControlLock,
+        ) {
             unreachable!(concat!(
                 "PlayerWorld::set_control_lock is not called by ",
                 $who
             ))
         }
         #[allow(unused_variables)]
-        fn set_control_lock_with(
+        fn set_control_lock_at(
             &mut self,
-            slot: crate::actors::player::PlayerSlot,
-            mode: i32,
-            argument: i32,
+            player: crate::actors::player::PlayerSlot,
+            lock: crate::actors::player::ControlLock,
+            target: Option<&bt_core::math::vec3::Vec3>,
         ) {
             unreachable!(concat!(
-                "PlayerWorld::set_control_lock_with is not called by ",
+                "PlayerWorld::set_control_lock_at is not called by ",
                 $who
             ))
         }
         #[allow(unused_variables)]
-        fn force_state(&mut self, slot: crate::actors::player::PlayerSlot, state: i32) {
-            unreachable!(concat!("PlayerWorld::force_state is not called by ", $who))
-        }
-        #[allow(unused_variables)]
         fn place(
             &mut self,
-            slot: crate::actors::player::PlayerSlot,
+            player: crate::actors::player::PlayerSlot,
             position: &bt_core::math::vec3::Vec3,
         ) {
             unreachable!(concat!("PlayerWorld::place is not called by ", $who))
@@ -1156,7 +1181,7 @@ macro_rules! unreached_player_rest {
         #[allow(unused_variables)]
         fn set_rotation(
             &mut self,
-            slot: crate::actors::player::PlayerSlot,
+            player: crate::actors::player::PlayerSlot,
             rotation: &bt_core::math::vec3::Vec3,
         ) {
             unreachable!(concat!("PlayerWorld::set_rotation is not called by ", $who))
@@ -1164,7 +1189,7 @@ macro_rules! unreached_player_rest {
         #[allow(unused_variables)]
         fn move_to(
             &mut self,
-            slot: crate::actors::player::PlayerSlot,
+            player: crate::actors::player::PlayerSlot,
             position: &bt_core::math::vec3::Vec3,
         ) {
             unreachable!(concat!("PlayerWorld::move_to is not called by ", $who))
@@ -1172,23 +1197,9 @@ macro_rules! unreached_player_rest {
         #[allow(unused_variables)]
         fn camera_of(
             &mut self,
-            slot: crate::actors::player::PlayerSlot,
+            player: crate::actors::player::PlayerSlot,
         ) -> Option<crate::subsystems::camera::CameraRef> {
             unreachable!(concat!("PlayerWorld::camera_of is not called by ", $who))
-        }
-        #[allow(unused_variables)]
-        fn eggs_have_owners(&mut self) -> bool {
-            unreachable!(concat!(
-                "PlayerWorld::eggs_have_owners is not called by ",
-                $who
-            ))
-        }
-        #[allow(unused_variables)]
-        fn egg_owner(
-            &mut self,
-            egg: crate::actors::framework::markers::MarkerId,
-        ) -> crate::actors::player::PlayerSlot {
-            unreachable!(concat!("PlayerWorld::egg_owner is not called by ", $who))
         }
         #[allow(unused_variables)]
         fn offers_item(
@@ -1230,84 +1241,48 @@ macro_rules! unreached_player_rest {
             ))
         }
         #[allow(unused_variables)]
-        fn player_roll_kinds(&mut self, slot: crate::actors::player::PlayerSlot) -> (i32, i32) {
-            unreachable!(concat!(
-                "PlayerWorld::player_roll_kinds is not called by ",
-                $who
-            ))
-        }
-        #[allow(unused_variables)]
-        fn set_appearance_camera_switch(
-            &mut self,
-            slot: crate::actors::player::PlayerSlot,
-            on: bool,
-        ) {
-            unreachable!(concat!(
-                "PlayerWorld::set_appearance_camera_switch is not called by ",
-                $who
-            ))
-        }
-        #[allow(unused_variables)]
-        fn appearance_heading(&mut self, slot: crate::actors::player::PlayerSlot) -> Option<f32> {
-            unreachable!(concat!(
-                "PlayerWorld::appearance_heading is not called by ",
-                $who
-            ))
-        }
-        #[allow(unused_variables)]
         fn aim_offset(
             &mut self,
-            slot: crate::actors::player::PlayerSlot,
+            player: crate::actors::player::PlayerSlot,
         ) -> (bt_core::math::vec3::Vec3, f32) {
             unreachable!(concat!("PlayerWorld::aim_offset is not called by ", $who))
         }
         #[allow(unused_variables)]
-        fn pitch_of(&mut self, slot: crate::actors::player::PlayerSlot) -> f32 {
+        fn pitch_of(&mut self, player: crate::actors::player::PlayerSlot) -> f32 {
             unreachable!(concat!("PlayerWorld::pitch_of is not called by ", $who))
         }
         #[allow(unused_variables)]
-        fn stick_angle_of(&mut self, slot: crate::actors::player::PlayerSlot) -> f32 {
+        fn stick_angle_of(&mut self, player: crate::actors::player::PlayerSlot) -> f32 {
             unreachable!(concat!(
                 "PlayerWorld::stick_angle_of is not called by ",
                 $who
             ))
         }
         #[allow(unused_variables)]
-        fn stick_distance_of(&mut self, slot: crate::actors::player::PlayerSlot) -> f32 {
+        fn stick_distance_of(&mut self, player: crate::actors::player::PlayerSlot) -> f32 {
             unreachable!(concat!(
                 "PlayerWorld::stick_distance_of is not called by ",
                 $who
             ))
         }
         #[allow(unused_variables)]
-        fn control_lock_of(&mut self, slot: crate::actors::player::PlayerSlot) -> i32 {
+        fn control_lock_of(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+        ) -> crate::actors::player::ControlLock {
             unreachable!(concat!(
                 "PlayerWorld::control_lock_of is not called by ",
                 $who
             ))
         }
         #[allow(unused_variables)]
-        fn player_velocity(
-            &mut self,
-            slot: crate::actors::player::PlayerSlot,
-        ) -> bt_core::math::vec3::Vec3 {
-            unreachable!(concat!(
-                "PlayerWorld::player_velocity is not called by ",
-                $who
-            ))
-        }
-        #[allow(unused_variables)]
-        fn ideal_yaw_of(&mut self, slot: crate::actors::player::PlayerSlot) -> f32 {
+        fn ideal_yaw_of(&mut self, player: crate::actors::player::PlayerSlot) -> f32 {
             unreachable!(concat!("PlayerWorld::ideal_yaw_of is not called by ", $who))
-        }
-        #[allow(unused_variables)]
-        fn size_factor(&mut self, slot: crate::actors::player::PlayerSlot) -> f32 {
-            unreachable!(concat!("PlayerWorld::size_factor is not called by ", $who))
         }
         #[allow(unused_variables)]
         fn climb_bottom_of(
             &mut self,
-            slot: crate::actors::player::PlayerSlot,
+            player: crate::actors::player::PlayerSlot,
         ) -> bt_core::math::vec3::Vec3 {
             unreachable!(concat!(
                 "PlayerWorld::climb_bottom_of is not called by ",
@@ -1317,7 +1292,7 @@ macro_rules! unreached_player_rest {
         #[allow(unused_variables)]
         fn model_to_world(
             &mut self,
-            slot: crate::actors::player::PlayerSlot,
+            player: crate::actors::player::PlayerSlot,
             vector: &bt_core::math::vec3::Vec3,
         ) -> bt_core::math::vec3::Vec3 {
             unreachable!(concat!(
@@ -1336,11 +1311,11 @@ macro_rules! unreached_player_rest {
             ))
         }
         #[allow(unused_variables)]
-        fn is_drawn(&mut self, slot: crate::actors::player::PlayerSlot) -> bool {
+        fn is_drawn(&mut self, player: crate::actors::player::PlayerSlot) -> bool {
             unreachable!(concat!("PlayerWorld::is_drawn is not called by ", $who))
         }
         #[allow(unused_variables)]
-        fn model_shown_in_own_view(&mut self, slot: crate::actors::player::PlayerSlot) -> i32 {
+        fn model_shown_in_own_view(&mut self, player: crate::actors::player::PlayerSlot) -> i32 {
             unreachable!(concat!(
                 "PlayerWorld::model_shown_in_own_view is not called by ",
                 $who
@@ -1371,179 +1346,335 @@ macro_rules! unreached_player_rest {
             ))
         }
         #[allow(unused_variables)]
-        fn is_controlled(&mut self, slot: crate::actors::player::PlayerSlot) -> bool {
+        fn water_byte_of(&mut self, player: crate::actors::player::PlayerSlot) -> u8 {
             unreachable!(concat!(
-                "PlayerWorld::is_controlled is not called by ",
+                "PlayerWorld::water_byte_of is not called by ",
+                $who
+            ))
+        }
+    };
+}
+
+/// The part of `unreached_player_rest` that moved to `PlayerInputWorld` (4c K0-D: the split of `PlayerWorld`, INTERFACE §5.2.3).
+#[allow(unused_macros)]
+macro_rules! unreached_player_rest__player_input_world {
+    ($who:literal) => {
+        #[allow(unused_variables)]
+        fn holds_r(&mut self, player: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!(concat!("PlayerInputWorld::holds_r is not called by ", $who))
+        }
+        #[allow(unused_variables)]
+        fn wants(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            intent: crate::actors::player::input::Intent,
+        ) -> bool {
+            unreachable!(concat!("PlayerInputWorld::wants is not called by ", $who))
+        }
+    };
+}
+
+/// The part of `unreached_player_rest` that moved to `LifecycleWorld` (4c K0-D: the split of `PlayerWorld`, INTERFACE §5.2.3).
+#[allow(unused_macros)]
+macro_rules! unreached_player_rest__lifecycle_world {
+    ($who:literal) => {
+        #[allow(unused_variables)]
+        fn size_factor(&mut self, player: crate::actors::player::PlayerSlot) -> f32 {
+            unreachable!(concat!(
+                "LifecycleWorld::size_factor is not called by ",
                 $who
             ))
         }
         #[allow(unused_variables)]
-        fn water_byte_1(&mut self, slot: crate::actors::player::PlayerSlot) -> u8 {
-            unreachable!(concat!("PlayerWorld::water_byte_1 is not called by ", $who))
-        }
-        #[allow(unused_variables)]
-        fn movement_class(&mut self, slot: crate::actors::player::PlayerSlot) -> i32 {
+        fn movement_class(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+        ) -> crate::actors::player::MovementClass {
             unreachable!(concat!(
-                "PlayerWorld::movement_class is not called by ",
+                "LifecycleWorld::movement_class is not called by ",
                 $who
             ))
         }
         #[allow(unused_variables)]
-        fn medium_class(&mut self, slot: crate::actors::player::PlayerSlot) -> i32 {
-            unreachable!(concat!("PlayerWorld::medium_class is not called by ", $who))
+        fn medium_class(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+        ) -> crate::actors::player::MediumClass {
+            unreachable!(concat!(
+                "LifecycleWorld::medium_class is not called by ",
+                $who
+            ))
+        }
+    };
+}
+
+/// The part of `unreached_player_rest` that moved to `StateMachineWorld` (4c K0-D: the split of `PlayerWorld`, INTERFACE §5.2.3).
+#[allow(unused_macros)]
+macro_rules! unreached_player_rest__state_machine_world {
+    ($who:literal) => {
+        #[allow(unused_variables)]
+        fn force_state(&mut self, player: crate::actors::player::PlayerSlot, way: i32) {
+            unreachable!(concat!(
+                "StateMachineWorld::force_state is not called by ",
+                $who
+            ))
         }
         #[allow(unused_variables)]
-        fn current_state(&mut self, slot: crate::actors::player::PlayerSlot) -> i32 {
+        fn current_state(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+        ) -> crate::actors::player::PlayerStateId {
             unreachable!(concat!(
-                "PlayerWorld::current_state is not called by ",
+                "StateMachineWorld::current_state is not called by ",
                 $who
             ))
         }
         #[allow(unused_variables)]
         fn state_has(
             &mut self,
-            slot: crate::actors::player::PlayerSlot,
-            state: i32,
-            traits: u32,
-        ) -> bool {
-            unreachable!(concat!("PlayerWorld::state_has is not called by ", $who))
-        }
-        #[allow(unused_variables)]
-        fn holds_r(&mut self, slot: crate::actors::player::PlayerSlot) -> bool {
-            unreachable!(concat!("PlayerWorld::holds_r is not called by ", $who))
-        }
-        #[allow(unused_variables)]
-        fn wants_to_exit_first_person(&mut self, slot: crate::actors::player::PlayerSlot) -> bool {
-            unreachable!(concat!(
-                "PlayerWorld::wants_to_exit_first_person is not called by ",
-                $who
-            ))
-        }
-        #[allow(unused_variables)]
-        fn wants_to_rotate_camera_left(&mut self, slot: crate::actors::player::PlayerSlot) -> bool {
-            unreachable!(concat!(
-                "PlayerWorld::wants_to_rotate_camera_left is not called by ",
-                $who
-            ))
-        }
-        #[allow(unused_variables)]
-        fn wants_to_rotate_camera_right(
-            &mut self,
-            slot: crate::actors::player::PlayerSlot,
+            player: crate::actors::player::PlayerSlot,
+            state: crate::actors::player::PlayerStateId,
+            traits: crate::actors::player::StateTraits,
         ) -> bool {
             unreachable!(concat!(
-                "PlayerWorld::wants_to_rotate_camera_right is not called by ",
+                "StateMachineWorld::state_has is not called by ",
                 $who
             ))
         }
         #[allow(unused_variables)]
-        fn play_sound(
+        fn step_timer(
             &mut self,
-            slot: crate::actors::player::PlayerSlot,
-            sound: i32,
-            pitch: f32,
-            volume: i32,
-        ) {
-            unreachable!(concat!("PlayerWorld::play_sound is not called by ", $who))
-        }
-        #[allow(unused_variables)]
-        fn step_timer(&mut self, slot: crate::actors::player::PlayerSlot, timer: u8) -> f32 {
-            unreachable!(concat!("PlayerWorld::step_timer is not called by ", $who))
+            player: crate::actors::player::PlayerSlot,
+            timer: crate::actors::player::StepTimerId,
+        ) -> f32 {
+            unreachable!(concat!(
+                "StateMachineWorld::step_timer is not called by ",
+                $who
+            ))
         }
         #[allow(unused_variables)]
         fn set_step_timer(
             &mut self,
-            slot: crate::actors::player::PlayerSlot,
-            timer: u8,
+            player: crate::actors::player::PlayerSlot,
+            timer: crate::actors::player::StepTimerId,
             value: f32,
         ) {
             unreachable!(concat!(
-                "PlayerWorld::set_step_timer is not called by ",
+                "StateMachineWorld::set_step_timer is not called by ",
                 $who
             ))
         }
         #[allow(unused_variables)]
-        fn decrement_step_timer(&mut self, slot: crate::actors::player::PlayerSlot, timer: u8) {
+        fn decrement_step_timer(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            timer: crate::actors::player::StepTimerId,
+        ) {
             unreachable!(concat!(
-                "PlayerWorld::decrement_step_timer is not called by ",
+                "StateMachineWorld::decrement_step_timer is not called by ",
                 $who
             ))
         }
     };
 }
 
+/// The part of `unreached_player_rest` that moved to `MovementWorld` (4c K0-D: the split of `PlayerWorld`, INTERFACE §5.2.3).
+#[allow(unused_macros)]
+macro_rules! unreached_player_rest__movement_world {
+    ($who:literal) => {
+        #[allow(unused_variables)]
+        fn turn_mode(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+        ) -> crate::actors::player::TurnMode {
+            unreachable!(concat!("MovementWorld::turn_mode is not called by ", $who))
+        }
+        #[allow(unused_variables)]
+        fn physics_mode(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+        ) -> crate::actors::player::PlayerPhysicsMode {
+            unreachable!(concat!(
+                "MovementWorld::physics_mode is not called by ",
+                $who
+            ))
+        }
+    };
+}
+
+/// The part of `unreached_player_rest` that moved to `AppearanceWorld` (4c K0-D: the split of `PlayerWorld`, INTERFACE §5.2.3).
+#[allow(unused_macros)]
+macro_rules! unreached_player_rest__appearance_world {
+    ($who:literal) => {
+        #[allow(unused_variables)]
+        fn set_appearance_camera_switch(
+            &mut self,
+            slot: crate::actors::player::PlayerSlot,
+            on: bool,
+        ) {
+            unreachable!(concat!(
+                "AppearanceWorld::set_appearance_camera_switch is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn appearance_heading(&mut self, slot: crate::actors::player::PlayerSlot) -> Option<f32> {
+            unreachable!(concat!(
+                "AppearanceWorld::appearance_heading is not called by ",
+                $who
+            ))
+        }
+    };
+}
+
+/// The part of `unreached_player_rest` that moved to `PlayerEffectsWorld` (4c K0-D: the split of `PlayerWorld`, INTERFACE §5.2.3).
+#[allow(unused_macros)]
+macro_rules! unreached_player_rest__player_effects_world {
+    ($who:literal) => {
+        #[allow(unused_variables)]
+        fn play_sound(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            sound: i32,
+            pitch: f32,
+            volume: i32,
+        ) {
+            unreachable!(concat!(
+                "PlayerEffectsWorld::play_sound is not called by ",
+                $who
+            ))
+        }
+    };
+}
+
+/// The part of `unreached_player_rest` that moved to `AbilitiesWorld` (4c K0-D: the split of `PlayerWorld`, INTERFACE §5.2.3).
+#[allow(unused_macros)]
+macro_rules! unreached_player_rest__abilities_world {
+    ($who:literal) => {
+        #[allow(unused_variables)]
+        fn is_egg(&mut self, marker: crate::actors::framework::markers::MarkerId) -> bool {
+            unreachable!(concat!("AbilitiesWorld::is_egg is not called by ", $who))
+        }
+        #[allow(unused_variables)]
+        fn egg_owner(
+            &mut self,
+            egg: crate::actors::framework::markers::MarkerId,
+        ) -> crate::actors::player::PlayerSlot {
+            unreachable!(concat!("AbilitiesWorld::egg_owner is not called by ", $who))
+        }
+    };
+}
+
 /// The taxi pack methods of `PlayerWorld` (the map's start and end).
+#[allow(unused_macros)]
 macro_rules! unreached_taxi_pack {
+    ($who:literal) => {};
+}
+
+/// The part of `unreached_taxi_pack` that moved to `AbilitiesWorld` (4c K0-D: the split of `PlayerWorld`, INTERFACE §5.2.3).
+#[allow(unused_macros)]
+macro_rules! unreached_taxi_pack__abilities_world {
     ($who:literal) => {
         #[allow(unused_variables)]
         fn init_taxi_pack(&mut self) {
             unreachable!(concat!(
-                "PlayerWorld::init_taxi_pack is not called by ",
+                "AbilitiesWorld::init_taxi_pack is not called by ",
                 $who
             ))
         }
         #[allow(unused_variables)]
         fn free_taxi_pack(&mut self) {
             unreachable!(concat!(
-                "PlayerWorld::free_taxi_pack is not called by ",
+                "AbilitiesWorld::free_taxi_pack is not called by ",
                 $who
             ))
         }
     };
 }
 
-/// The health and party methods of `PlayerWorld` that `subsystems::ui` added
-/// (D-4b-5).
-macro_rules! unreached_player_health_but_change_health {
+/// The part of `unreached_player_health_but_change_health` that moved to `PartyWorld` (4c K0-D: the split of `PlayerWorld`, INTERFACE §5.2.3).
+#[allow(unused_macros)]
+macro_rules! unreached_player_health_but_change_health__party_world {
     ($who:literal) => {
-        #[allow(unused_variables)]
-        fn health(&mut self, transformation: i32) -> u8 {
-            unreachable!(concat!("PlayerWorld::health is not called by ", $who))
-        }
-        #[allow(unused_variables)]
-        fn max_health(&mut self, transformation: i32) -> u8 {
-            unreachable!(concat!("PlayerWorld::max_health is not called by ", $who))
-        }
-        #[allow(unused_variables)]
-        fn refill_health_on_change(&mut self, from: i32, to: i32) {
-            unreachable!(concat!(
-                "PlayerWorld::refill_health_on_change is not called by ",
-                $who
-            ))
-        }
-        #[allow(unused_variables)]
-        fn init_health(&mut self) {
-            unreachable!(concat!("PlayerWorld::init_health is not called by ", $who))
-        }
-        #[allow(unused_variables)]
-        fn health_display_style(&mut self, transformation: i32) -> u8 {
-            unreachable!(concat!(
-                "PlayerWorld::health_display_style is not called by ",
-                $who
-            ))
-        }
-        #[allow(unused_variables)]
-        fn starting_transformation(&mut self) -> i32 {
-            unreachable!(concat!(
-                "PlayerWorld::starting_transformation is not called by ",
-                $who
-            ))
-        }
         #[allow(unused_variables)]
         fn party_swapped_on_entry(&mut self) -> bool {
             unreachable!(concat!(
-                "PlayerWorld::party_swapped_on_entry is not called by ",
+                "PartyWorld::party_swapped_on_entry is not called by ",
                 $who
             ))
         }
         #[allow(unused_variables)]
         fn swap_running(&mut self) -> bool {
-            unreachable!(concat!("PlayerWorld::swap_running is not called by ", $who))
+            unreachable!(concat!("PartyWorld::swap_running is not called by ", $who))
+        }
+    };
+}
+
+/// The health and party methods of `PlayerWorld` that `subsystems::ui` added
+/// (D-4b-5).
+#[allow(unused_macros)]
+macro_rules! unreached_player_health_but_change_health {
+    ($who:literal) => {};
+}
+
+/// The part of `unreached_player_health_but_change_health` that moved to `VitalsWorld` (4c K0-D: the split of `PlayerWorld`, INTERFACE §5.2.3).
+#[allow(unused_macros)]
+macro_rules! unreached_player_health_but_change_health__vitals_world {
+    ($who:literal) => {
+        #[allow(unused_variables)]
+        fn health_of(&mut self, transformation: crate::actors::player::TransformationId) -> u8 {
+            unreachable!(concat!("VitalsWorld::health_of is not called by ", $who))
+        }
+        #[allow(unused_variables)]
+        fn max_health_of(&mut self, transformation: crate::actors::player::TransformationId) -> u8 {
+            unreachable!(concat!(
+                "VitalsWorld::max_health_of is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn refill_health_on_change(
+            &mut self,
+            from: crate::actors::player::TransformationId,
+            to: crate::actors::player::TransformationId,
+        ) {
+            unreachable!(concat!(
+                "VitalsWorld::refill_health_on_change is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn init_health(&mut self) {
+            unreachable!(concat!("VitalsWorld::init_health is not called by ", $who))
+        }
+        #[allow(unused_variables)]
+        fn health_hud_icon(
+            &mut self,
+            transformation: crate::actors::player::TransformationId,
+        ) -> u8 {
+            unreachable!(concat!(
+                "VitalsWorld::health_hud_icon is not called by ",
+                $who
+            ))
         }
         #[allow(unused_variables)]
         fn show_air_meter(&mut self, show: bool) {
             unreachable!(concat!(
-                "PlayerWorld::show_air_meter is not called by ",
+                "VitalsWorld::show_air_meter is not called by ",
+                $who
+            ))
+        }
+    };
+}
+
+/// The part of `unreached_player_health_but_change_health` that moved to `LifecycleWorld` (4c K0-D: the split of `PlayerWorld`, INTERFACE §5.2.3).
+#[allow(unused_macros)]
+macro_rules! unreached_player_health_but_change_health__lifecycle_world {
+    ($who:literal) => {
+        #[allow(unused_variables)]
+        fn starting_transformation(&mut self) -> crate::actors::player::TransformationId {
+            unreachable!(concat!(
+                "LifecycleWorld::starting_transformation is not called by ",
                 $who
             ))
         }
@@ -1551,10 +1682,11 @@ macro_rules! unreached_player_health_but_change_health {
 }
 
 /// `PlayerWorld::change_health`, added by wave 4b's step `rest_cheats` (D-4b-5).
+#[allow(unused_macros)]
 macro_rules! unreached_player_change_health {
     ($who:literal) => {
         #[allow(unused_variables)]
-        fn change_health(&mut self, slot: crate::actors::player::PlayerSlot, delta: i32) {
+        fn change_health(&mut self, player: crate::actors::player::PlayerSlot, delta: i32) {
             unreachable!(concat!(
                 "PlayerWorld::change_health is not called by ",
                 $who
@@ -1563,38 +1695,94 @@ macro_rules! unreached_player_change_health {
     };
 }
 
+/// The part of `unreached_player_health` that moved to `PartyWorld` (4c K0-D: the split of `PlayerWorld`, INTERFACE §5.2.3).
+#[allow(unused_macros)]
+macro_rules! unreached_player_health__party_world {
+    ($who:literal) => {
+        unreached_player_health_but_change_health__party_world!($who);
+    };
+}
+
 /// The health and party methods of `PlayerWorld`, `change_health` included.
+#[allow(unused_macros)]
 macro_rules! unreached_player_health {
     ($who:literal) => {
         unreached_player_health_but_change_health!($who);
         unreached_player_change_health!($who);
     };
 }
+
+/// The part of `unreached_player_health` that moved to `VitalsWorld` (4c K0-D: the split of `PlayerWorld`, INTERFACE §5.2.3).
+#[allow(unused_macros)]
+macro_rules! unreached_player_health__vitals_world {
+    ($who:literal) => {
+        unreached_player_health_but_change_health__vitals_world!($who);
+    };
+}
+
+/// The part of `unreached_player_health` that moved to `LifecycleWorld` (4c K0-D: the split of `PlayerWorld`, INTERFACE §5.2.3).
+#[allow(unused_macros)]
+macro_rules! unreached_player_health__lifecycle_world {
+    ($who:literal) => {
+        unreached_player_health_but_change_health__lifecycle_world!($who);
+    };
+}
 /// The `PlayerWorld` methods that wave 4b's step `rest_dialog_b` added
 /// (D-4b-5: the player's dialog hooks).
+#[allow(unused_macros)]
 macro_rules! unreached_player_dialog {
+    ($who:literal) => {};
+}
+
+/// The part of `unreached_player_dialog` that moved to `StateMachineWorld` (4c K0-D: the split of `PlayerWorld`, INTERFACE §5.2.3).
+#[allow(unused_macros)]
+macro_rules! unreached_player_dialog__state_machine_world {
     ($who:literal) => {
-        #[allow(unused_variables)]
-        fn player_marker(
-            &mut self,
-            slot: crate::actors::player::PlayerSlot,
-        ) -> Option<crate::actors::framework::markers::MarkerId> {
-            unreachable!(concat!(
-                "PlayerWorld::player_marker is not called by ",
-                $who
-            ))
-        }
         #[allow(unused_variables)]
         fn set_dialog_value_a(&mut self, slot: crate::actors::player::PlayerSlot, value: i32) {
             unreachable!(concat!(
-                "PlayerWorld::set_dialog_value_a is not called by ",
+                "StateMachineWorld::set_dialog_value_a is not called by ",
                 $who
             ))
         }
         #[allow(unused_variables)]
         fn set_dialog_value_b(&mut self, slot: crate::actors::player::PlayerSlot, value: i32) {
             unreachable!(concat!(
-                "PlayerWorld::set_dialog_value_b is not called by ",
+                "StateMachineWorld::set_dialog_value_b is not called by ",
+                $who
+            ))
+        }
+    };
+}
+
+/// The part of `unreached_player_dialog` that moved to `PlayerCollisionWorld` (4c K0-D: the split of `PlayerWorld`, INTERFACE §5.2.3).
+#[allow(unused_macros)]
+macro_rules! unreached_player_dialog__player_collision_world {
+    ($who:literal) => {
+        #[allow(unused_variables)]
+        fn player_marker(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+        ) -> Option<crate::actors::framework::markers::MarkerId> {
+            unreachable!(concat!(
+                "PlayerCollisionWorld::player_marker is not called by ",
+                $who
+            ))
+        }
+    };
+}
+
+/// The part of `unreached_player_volumes_but_dialog` that moved to `PartyWorld` (4c K0-D: the split of `PlayerWorld`, INTERFACE §5.2.3).
+#[allow(unused_macros)]
+macro_rules! unreached_player_volumes_but_dialog__party_world {
+    ($who:literal) => {
+        #[allow(unused_variables)]
+        fn next_position_of(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+        ) -> bt_core::math::vec3::Vec3 {
+            unreachable!(concat!(
+                "PartyWorld::next_position_of is not called by ",
                 $who
             ))
         }
@@ -1603,41 +1791,11 @@ macro_rules! unreached_player_dialog {
 
 /// The `PlayerWorld` methods that wave 4b's step `rest_collision_volumes` added
 /// (D-4b-5: the push-outs and the line of sight).
+#[allow(unused_macros)]
 macro_rules! unreached_player_volumes_but_dialog {
     ($who:literal) => {
         #[allow(unused_variables)]
-        fn extent_box(
-            &mut self,
-            slot: crate::actors::player::PlayerSlot,
-        ) -> (bt_core::math::vec3::Vec3, bt_core::math::vec3::Vec3) {
-            unreachable!(concat!("PlayerWorld::extent_box is not called by ", $who))
-        }
-        #[allow(unused_variables)]
-        fn next_position(
-            &mut self,
-            slot: crate::actors::player::PlayerSlot,
-        ) -> bt_core::math::vec3::Vec3 {
-            unreachable!(concat!(
-                "PlayerWorld::next_position is not called by ",
-                $who
-            ))
-        }
-        #[allow(unused_variables)]
-        fn extent(
-            &mut self,
-            slot: crate::actors::player::PlayerSlot,
-        ) -> crate::actors::player::PlayerExtent {
-            unreachable!(concat!("PlayerWorld::extent is not called by ", $who))
-        }
-        #[allow(unused_variables)]
-        fn sphere_extent(&mut self, slot: crate::actors::player::PlayerSlot) -> (f32, f32) {
-            unreachable!(concat!(
-                "PlayerWorld::sphere_extent is not called by ",
-                $who
-            ))
-        }
-        #[allow(unused_variables)]
-        fn state_lacks_trait_200000(&mut self, slot: crate::actors::player::PlayerSlot) -> bool {
+        fn state_lacks_trait_200000(&mut self, player: crate::actors::player::PlayerSlot) -> bool {
             unreachable!(concat!(
                 "PlayerWorld::state_lacks_trait_200000 is not called by ",
                 $who
@@ -1646,10 +1804,41 @@ macro_rules! unreached_player_volumes_but_dialog {
         #[allow(unused_variables)]
         fn first_hit_sphere(
             &mut self,
-            slot: crate::actors::player::PlayerSlot,
+            player: crate::actors::player::PlayerSlot,
         ) -> (bt_core::math::vec3::Vec3, f32) {
             unreachable!(concat!(
                 "PlayerWorld::first_hit_sphere is not called by ",
+                $who
+            ))
+        }
+    };
+}
+
+/// The part of `unreached_player_volumes_but_dialog` that moved to `LifecycleWorld` (4c K0-D: the split of `PlayerWorld`, INTERFACE §5.2.3).
+#[allow(unused_macros)]
+macro_rules! unreached_player_volumes_but_dialog__lifecycle_world {
+    ($who:literal) => {
+        #[allow(unused_variables)]
+        fn extent_box(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+        ) -> (bt_core::math::vec3::Vec3, bt_core::math::vec3::Vec3) {
+            unreachable!(concat!(
+                "LifecycleWorld::extent_box is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn extent(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+        ) -> crate::actors::player::PlayerExtent {
+            unreachable!(concat!("LifecycleWorld::extent is not called by ", $who))
+        }
+        #[allow(unused_variables)]
+        fn sphere_extent(&mut self, player: crate::actors::player::PlayerSlot) -> (f32, f32) {
+            unreachable!(concat!(
+                "LifecycleWorld::sphere_extent is not called by ",
                 $who
             ))
         }
@@ -1660,12 +1849,13 @@ macro_rules! unreached_player_volumes_but_dialog {
 /// the pushes of the players out of an actor and the interrupt test of the
 /// sphere push); part of the gates' group, so that every world that has one
 /// has the other.
+#[allow(unused_macros)]
 macro_rules! unreached_player_push_outs {
     ($who:literal) => {
         #[allow(unused_variables)]
         fn push_out_of_cylinder(
             &mut self,
-            slot: crate::actors::player::PlayerSlot,
+            player: crate::actors::player::PlayerSlot,
             centre: &bt_core::math::vec3::Vec3,
             top: f32,
             bottom: f32,
@@ -1679,7 +1869,7 @@ macro_rules! unreached_player_push_outs {
         #[allow(unused_variables)]
         fn push_out_of_sphere(
             &mut self,
-            slot: crate::actors::player::PlayerSlot,
+            player: crate::actors::player::PlayerSlot,
             centre: &bt_core::math::vec3::Vec3,
             height: f32,
             radius: f32,
@@ -1702,7 +1892,7 @@ macro_rules! unreached_player_push_outs {
             ))
         }
         #[allow(unused_variables)]
-        fn can_be_interrupted(&mut self, slot: crate::actors::player::PlayerSlot) -> bool {
+        fn can_be_interrupted(&mut self, player: crate::actors::player::PlayerSlot) -> bool {
             unreachable!(concat!(
                 "PlayerWorld::can_be_interrupted is not called by ",
                 $who
@@ -1713,18 +1903,20 @@ macro_rules! unreached_player_push_outs {
 
 /// The `PlayerWorld` methods that wave 4b's step `rest_timers` added (D-4b-5:
 /// the three conditions the timers' gates test).
+#[allow(unused_macros)]
 macro_rules! unreached_player_gates {
     ($who:literal) => {
+        unreached_player_push_outs!($who);
         #[allow(unused_variables)]
-        fn is_locked(&mut self, slot: crate::actors::player::PlayerSlot) -> bool {
+        fn is_locked(&mut self, player: crate::actors::player::PlayerSlot) -> bool {
             unreachable!(concat!("PlayerWorld::is_locked is not called by ", $who))
         }
         #[allow(unused_variables)]
-        fn input_frozen(&mut self, slot: crate::actors::player::PlayerSlot) -> bool {
+        fn input_frozen(&mut self, player: crate::actors::player::PlayerSlot) -> bool {
             unreachable!(concat!("PlayerWorld::input_frozen is not called by ", $who))
         }
         #[allow(unused_variables)]
-        fn is_walking_as_drone(&mut self, slot: crate::actors::player::PlayerSlot) -> bool {
+        fn is_walking_as_drone(&mut self, player: crate::actors::player::PlayerSlot) -> bool {
             unreachable!(concat!(
                 "PlayerWorld::is_walking_as_drone is not called by ",
                 $who
@@ -1733,7 +1925,7 @@ macro_rules! unreached_player_gates {
         #[allow(unused_variables)]
         fn collision_point(
             &mut self,
-            slot: crate::actors::player::PlayerSlot,
+            player: crate::actors::player::PlayerSlot,
         ) -> (bt_core::math::vec3::Vec3, f32) {
             unreachable!(concat!(
                 "PlayerWorld::collision_point is not called by ",
@@ -1741,12 +1933,20 @@ macro_rules! unreached_player_gates {
             ))
         }
         #[allow(unused_variables)]
-        fn is_not_drone(&mut self, slot: crate::actors::player::PlayerSlot) -> bool {
+        fn is_not_drone(&mut self, player: crate::actors::player::PlayerSlot) -> bool {
             unreachable!(concat!("PlayerWorld::is_not_drone is not called by ", $who))
         }
-        unreached_player_push_outs!($who);
     };
 }
+/// The part of `unreached_player_volumes` that moved to `PartyWorld` (4c K0-D: the split of `PlayerWorld`, INTERFACE §5.2.3).
+#[allow(unused_macros)]
+macro_rules! unreached_player_volumes__party_world {
+    ($who:literal) => {
+        unreached_player_volumes_but_dialog__party_world!($who);
+    };
+}
+
+#[allow(unused_macros)]
 macro_rules! unreached_player_volumes {
     ($who:literal) => {
         unreached_player_volumes_but_dialog!($who);
@@ -1754,8 +1954,33 @@ macro_rules! unreached_player_volumes {
     };
 }
 
+/// The part of `unreached_player_volumes` that moved to `LifecycleWorld` (4c K0-D: the split of `PlayerWorld`, INTERFACE §5.2.3).
+#[allow(unused_macros)]
+macro_rules! unreached_player_volumes__lifecycle_world {
+    ($who:literal) => {
+        unreached_player_volumes_but_dialog__lifecycle_world!($who);
+    };
+}
+
+/// The part of `unreached_player_volumes` that moved to `StateMachineWorld` (4c K0-D: the split of `PlayerWorld`, INTERFACE §5.2.3).
+#[allow(unused_macros)]
+macro_rules! unreached_player_volumes__state_machine_world {
+    ($who:literal) => {
+        unreached_player_dialog__state_machine_world!($who);
+    };
+}
+
+/// The part of `unreached_player_volumes` that moved to `PlayerCollisionWorld` (4c K0-D: the split of `PlayerWorld`, INTERFACE §5.2.3).
+#[allow(unused_macros)]
+macro_rules! unreached_player_volumes__player_collision_world {
+    ($who:literal) => {
+        unreached_player_dialog__player_collision_world!($who);
+    };
+}
+
 /// The `PlayerWorld` method that wave 4b's step `rest_triggers` added (D-4b-5:
 /// the touch trigger that interrupts a player).
+#[allow(unused_macros)]
 macro_rules! unreached_player_triggers {
     ($who:literal) => {
         #[allow(unused_variables)]
@@ -1774,16 +1999,17 @@ macro_rules! unreached_player_triggers {
 
 /// The `PlayerWorld` methods that wave 4b's step `rest_camera_components`
 /// added (D-4b-5: the two queries of the pitch's slope limit).
+#[allow(unused_macros)]
 macro_rules! unreached_player_slope {
     ($who:literal) => {
         #[allow(unused_variables)]
-        fn is_stable(&mut self, slot: crate::actors::player::PlayerSlot) -> bool {
+        fn is_stable(&mut self, player: crate::actors::player::PlayerSlot) -> bool {
             unreachable!(concat!("PlayerWorld::is_stable is not called by ", $who))
         }
         #[allow(unused_variables)]
         fn floor_normal_of(
             &mut self,
-            slot: crate::actors::player::PlayerSlot,
+            player: crate::actors::player::PlayerSlot,
         ) -> bt_core::math::vec3::Vec3 {
             unreachable!(concat!(
                 "PlayerWorld::floor_normal_of is not called by ",
@@ -1795,6 +2021,7 @@ macro_rules! unreached_player_slope {
 
 /// The `PlayerWorld` method that wave 4b's step `rest_camera_views_a` added
 /// (D-4b-5: the main player's camera, which the camera's facades ask for).
+#[allow(unused_macros)]
 macro_rules! unreached_player_main_camera {
     ($who:literal) => {
         #[allow(unused_variables)]
@@ -1807,6 +2034,17 @@ macro_rules! unreached_player_main_camera {
     };
 }
 
+/// The part of `unreached_player_world` that moved to `PartyWorld` (4c K0-D: the split of `PlayerWorld`, INTERFACE §5.2.3).
+#[allow(unused_macros)]
+macro_rules! unreached_player_world__party_world {
+    ($who:literal) => {
+        unreached_player_rest__party_world!($who);
+        unreached_player_health__party_world!($who);
+        unreached_player_volumes__party_world!($who);
+    };
+}
+
+#[allow(unused_macros)]
 macro_rules! unreached_player_world {
     ($who:literal) => {
         unreached_player_main_camera!($who);
@@ -1818,6 +2056,85 @@ macro_rules! unreached_player_world {
         unreached_player_gates!($who);
         unreached_player_triggers!($who);
         unreached_player_slope!($who);
+    };
+}
+
+/// The part of `unreached_player_world` that moved to `PlayerInputWorld` (4c K0-D: the split of `PlayerWorld`, INTERFACE §5.2.3).
+#[allow(unused_macros)]
+macro_rules! unreached_player_world__player_input_world {
+    ($who:literal) => {
+        unreached_player_rest__player_input_world!($who);
+    };
+}
+
+/// The part of `unreached_player_world` that moved to `VitalsWorld` (4c K0-D: the split of `PlayerWorld`, INTERFACE §5.2.3).
+#[allow(unused_macros)]
+macro_rules! unreached_player_world__vitals_world {
+    ($who:literal) => {
+        unreached_player_health__vitals_world!($who);
+    };
+}
+
+/// The part of `unreached_player_world` that moved to `LifecycleWorld` (4c K0-D: the split of `PlayerWorld`, INTERFACE §5.2.3).
+#[allow(unused_macros)]
+macro_rules! unreached_player_world__lifecycle_world {
+    ($who:literal) => {
+        unreached_player_rest__lifecycle_world!($who);
+        unreached_player_health__lifecycle_world!($who);
+        unreached_player_volumes__lifecycle_world!($who);
+    };
+}
+
+/// The part of `unreached_player_world` that moved to `StateMachineWorld` (4c K0-D: the split of `PlayerWorld`, INTERFACE §5.2.3).
+#[allow(unused_macros)]
+macro_rules! unreached_player_world__state_machine_world {
+    ($who:literal) => {
+        unreached_player_rest__state_machine_world!($who);
+        unreached_player_volumes__state_machine_world!($who);
+    };
+}
+
+/// The part of `unreached_player_world` that moved to `MovementWorld` (4c K0-D: the split of `PlayerWorld`, INTERFACE §5.2.3).
+#[allow(unused_macros)]
+macro_rules! unreached_player_world__movement_world {
+    ($who:literal) => {
+        unreached_player_rest__movement_world!($who);
+        unreached_player_effects__movement_world!($who);
+    };
+}
+
+/// The part of `unreached_player_world` that moved to `PlayerCollisionWorld` (4c K0-D: the split of `PlayerWorld`, INTERFACE §5.2.3).
+#[allow(unused_macros)]
+macro_rules! unreached_player_world__player_collision_world {
+    ($who:literal) => {
+        unreached_player_volumes__player_collision_world!($who);
+        unreached_player_effects__player_collision_world!($who);
+    };
+}
+
+/// The part of `unreached_player_world` that moved to `AppearanceWorld` (4c K0-D: the split of `PlayerWorld`, INTERFACE §5.2.3).
+#[allow(unused_macros)]
+macro_rules! unreached_player_world__appearance_world {
+    ($who:literal) => {
+        unreached_player_rest__appearance_world!($who);
+        unreached_player_effects__appearance_world!($who);
+    };
+}
+
+/// The part of `unreached_player_world` that moved to `PlayerEffectsWorld` (4c K0-D: the split of `PlayerWorld`, INTERFACE §5.2.3).
+#[allow(unused_macros)]
+macro_rules! unreached_player_world__player_effects_world {
+    ($who:literal) => {
+        unreached_player_rest__player_effects_world!($who);
+    };
+}
+
+/// The part of `unreached_player_world` that moved to `AbilitiesWorld` (4c K0-D: the split of `PlayerWorld`, INTERFACE §5.2.3).
+#[allow(unused_macros)]
+macro_rules! unreached_player_world__abilities_world {
+    ($who:literal) => {
+        unreached_player_rest__abilities_world!($who);
+        unreached_taxi_pack__abilities_world!($who);
     };
 }
 
@@ -6663,32 +6980,2688 @@ macro_rules! k0d_map_has_lens_flare_unreached {
 }
 
 /// The `PlayerWorld` methods that wave 4b's step `rest_effects` added (D-4b-5).
+#[allow(unused_macros)]
 macro_rules! unreached_player_effects {
+    ($who:literal) => {};
+}
+
+/// The part of `unreached_player_effects` that moved to `MovementWorld` (4c K0-D: the split of `PlayerWorld`, INTERFACE §5.2.3).
+#[allow(unused_macros)]
+macro_rules! unreached_player_effects__movement_world {
     ($who:literal) => {
         #[allow(unused_variables)]
-        fn water_height(&mut self, slot: crate::actors::player::PlayerSlot) -> f32 {
-            unreachable!(concat!("PlayerWorld::water_height is not called by ", $who))
+        fn player_own_yaw(&mut self, player: crate::actors::player::PlayerSlot) -> f32 {
+            unreachable!(concat!(
+                "MovementWorld::player_own_yaw is not called by ",
+                $who
+            ))
+        }
+    };
+}
+
+/// The part of `unreached_player_effects` that moved to `PlayerCollisionWorld` (4c K0-D: the split of `PlayerWorld`, INTERFACE §5.2.3).
+#[allow(unused_macros)]
+macro_rules! unreached_player_effects__player_collision_world {
+    ($who:literal) => {
+        #[allow(unused_variables)]
+        fn water_height(&mut self, player: crate::actors::player::PlayerSlot) -> f32 {
+            unreachable!(concat!(
+                "PlayerCollisionWorld::water_height is not called by ",
+                $who
+            ))
         }
         #[allow(unused_variables)]
-        fn water_found(&mut self, slot: crate::actors::player::PlayerSlot) -> bool {
-            unreachable!(concat!("PlayerWorld::water_found is not called by ", $who))
+        fn water_found(&mut self, player: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!(concat!(
+                "PlayerCollisionWorld::water_found is not called by ",
+                $who
+            ))
         }
         #[allow(unused_variables)]
         fn water_flags(&mut self, slot: crate::actors::player::PlayerSlot) -> u32 {
-            unreachable!(concat!("PlayerWorld::water_flags is not called by ", $who))
+            unreachable!(concat!(
+                "PlayerCollisionWorld::water_flags is not called by ",
+                $who
+            ))
         }
+    };
+}
+
+/// The part of `unreached_player_effects` that moved to `AppearanceWorld` (4c K0-D: the split of `PlayerWorld`, INTERFACE §5.2.3).
+#[allow(unused_macros)]
+macro_rules! unreached_player_effects__appearance_world {
+    ($who:literal) => {
         #[allow(unused_variables)]
         fn model_point(
             &mut self,
-            slot: crate::actors::player::PlayerSlot,
+            player: crate::actors::player::PlayerSlot,
             point: i32,
         ) -> bt_core::math::vec3::Vec3 {
-            unreachable!(concat!("PlayerWorld::model_point is not called by ", $who))
+            unreachable!(concat!(
+                "AppearanceWorld::model_point is not called by ",
+                $who
+            ))
+        }
+    };
+}
+
+/// The `StateTableWorld` methods that no earlier macro of the player's stubs covers (4c K0-D: new methods of the split traits).
+#[allow(unused_macros)]
+macro_rules! k0d_state_table_world_stubs {
+    ($who:literal) => {
+        #[allow(unused_variables)]
+        fn state_hook(
+            &mut self,
+            state: crate::actors::player::PlayerStateId,
+            script: crate::actors::player::StateScript,
+        ) -> Option<crate::actors::player::StateHook<Self>> {
+            unreachable!(concat!(
+                "StateTableWorld::state_hook is not called by ",
+                $who
+            ))
+        }
+    };
+}
+
+/// The `PartyWorld` methods that no earlier macro of the player's stubs covers (4c K0-D: new methods of the split traits).
+#[allow(unused_macros)]
+macro_rules! k0d_party_world_stubs {
+    ($who:literal) => {
+        #[allow(unused_variables)]
+        fn unpark_player(&mut self, player: crate::actors::player::PlayerSlot) {
+            unreachable!(concat!("PartyWorld::unpark_player is not called by ", $who))
         }
         #[allow(unused_variables)]
-        fn player_own_yaw(&mut self, slot: crate::actors::player::PlayerSlot) -> f32 {
+        fn party_byte_f9(&mut self) -> i32 {
+            unreachable!(concat!("PartyWorld::party_byte_f9 is not called by ", $who))
+        }
+        #[allow(unused_variables)]
+        fn init_players(&mut self, count: i32) {
+            unreachable!(concat!("PartyWorld::init_players is not called by ", $who))
+        }
+        #[allow(unused_variables)]
+        fn remove_all_players(&mut self) {
             unreachable!(concat!(
-                "PlayerWorld::player_own_yaw is not called by ",
+                "PartyWorld::remove_all_players is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn spawn_player(&mut self, controller: i32) -> crate::actors::player::PlayerSlot {
+            unreachable!(concat!("PartyWorld::spawn_player is not called by ", $who))
+        }
+        #[allow(unused_variables)]
+        fn spawn_partner(
+            &mut self,
+            of: crate::actors::player::PlayerSlot,
+        ) -> crate::actors::player::PlayerSlot {
+            unreachable!(concat!("PartyWorld::spawn_partner is not called by ", $who))
+        }
+        #[allow(unused_variables)]
+        fn remove_player(&mut self, player: crate::actors::player::PlayerSlot) {
+            unreachable!(concat!("PartyWorld::remove_player is not called by ", $who))
+        }
+        #[allow(unused_variables)]
+        fn set_main_player(&mut self, player: crate::actors::player::PlayerSlot) {
+            unreachable!(concat!(
+                "PartyWorld::set_main_player is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn duo_partner(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+        ) -> crate::actors::player::PlayerSlot {
+            unreachable!(concat!("PartyWorld::duo_partner is not called by ", $who))
+        }
+        #[allow(unused_variables)]
+        fn set_duo_state(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            state: crate::actors::player::DuoState,
+        ) {
+            unreachable!(concat!("PartyWorld::set_duo_state is not called by ", $who))
+        }
+        #[allow(unused_variables)]
+        fn split_off(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            how: crate::actors::player::party::duo::SplitOff,
+            at: &bt_core::math::vec3::Vec3,
+            yaw: f32,
+        ) {
+            unreachable!(concat!("PartyWorld::split_off is not called by ", $who))
+        }
+        #[allow(unused_variables)]
+        fn rejoin_after_mumbo(&mut self, player: crate::actors::player::PlayerSlot) {
+            unreachable!(concat!(
+                "PartyWorld::rejoin_after_mumbo is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn member_died(&mut self) -> i32 {
+            unreachable!(concat!("PartyWorld::member_died is not called by ", $who))
+        }
+        #[allow(unused_variables)]
+        fn set_entered_where_left(&mut self, value: i32) {
+            unreachable!(concat!(
+                "PartyWorld::set_entered_where_left is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn nearest_player(
+            &mut self,
+            point: &bt_core::math::vec3::Vec3,
+        ) -> (crate::actors::player::PlayerSlot, bt_core::math::vec3::Vec3) {
+            unreachable!(concat!(
+                "PartyWorld::nearest_player is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn player_standing_on(
+            &mut self,
+            marker: crate::actors::framework::markers::MarkerId,
+        ) -> crate::actors::player::PlayerSlot {
+            unreachable!(concat!(
+                "PartyWorld::player_standing_on is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn player_count(&mut self) -> i32 {
+            unreachable!(concat!("PartyWorld::player_count is not called by ", $who))
+        }
+        #[allow(unused_variables)]
+        fn recall_clockwork_kazooie(&mut self) {
+            unreachable!(concat!(
+                "PartyWorld::recall_clockwork_kazooie is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn prepare_player_models(&mut self) {
+            unreachable!(concat!(
+                "PartyWorld::prepare_player_models is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn finish_player_models(&mut self) {
+            unreachable!(concat!(
+                "PartyWorld::finish_player_models is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn interrupt_all_players(&mut self) {
+            unreachable!(concat!(
+                "PartyWorld::interrupt_all_players is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn init_party(&mut self) {
+            unreachable!(concat!("PartyWorld::init_party is not called by ", $who))
+        }
+        #[allow(unused_variables)]
+        fn free_party(&mut self) {
+            unreachable!(concat!("PartyWorld::free_party is not called by ", $who))
+        }
+        #[allow(unused_variables)]
+        fn party_section_started(&mut self) {
+            unreachable!(concat!(
+                "PartyWorld::party_section_started is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn leave_at(
+            &mut self,
+            who: crate::actors::player::TransformationId,
+            point: &bt_core::math::vec3::Vec3,
+        ) {
+            unreachable!(concat!("PartyWorld::leave_at is not called by ", $who))
+        }
+        #[allow(unused_variables)]
+        fn end_clockwork_kazooie(&mut self) {
+            unreachable!(concat!(
+                "PartyWorld::end_clockwork_kazooie is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn return_from_clockwork_kazooie(&mut self) {
+            unreachable!(concat!(
+                "PartyWorld::return_from_clockwork_kazooie is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn hand_back_from_clockwork_kazooie(&mut self) {
+            unreachable!(concat!(
+                "PartyWorld::hand_back_from_clockwork_kazooie is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn leave_clockwork_kazooie_cutscene(&mut self) {
+            unreachable!(concat!(
+                "PartyWorld::leave_clockwork_kazooie_cutscene is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn request_rejoin(&mut self) {
+            unreachable!(concat!(
+                "PartyWorld::request_rejoin is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn hand_back(&mut self, from: crate::actors::player::PlayerSlot, to: i32) {
+            unreachable!(concat!("PartyWorld::hand_back is not called by ", $who))
+        }
+        #[allow(unused_variables)]
+        fn start_swap(&mut self) {
+            unreachable!(concat!("PartyWorld::start_swap is not called by ", $who))
+        }
+        #[allow(unused_variables)]
+        fn request_regroup(&mut self) {
+            unreachable!(concat!(
+                "PartyWorld::request_regroup is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn detach_player(&mut self, player: crate::actors::player::PlayerSlot) {
+            unreachable!(concat!("PartyWorld::detach_player is not called by ", $who))
+        }
+        #[allow(unused_variables)]
+        fn reset_drone_walk(&mut self, player: crate::actors::player::PlayerSlot) {
+            unreachable!(concat!(
+                "PartyWorld::reset_drone_walk is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn push_control_mask(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            mask: crate::actors::player::ControlMask,
+        ) {
+            unreachable!(concat!(
+                "PartyWorld::push_control_mask is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn pop_control_mask(&mut self, player: crate::actors::player::PlayerSlot) {
+            unreachable!(concat!(
+                "PartyWorld::pop_control_mask is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn floor_flags_of(&mut self, player: crate::actors::player::PlayerSlot) -> u32 {
+            unreachable!(concat!(
+                "PartyWorld::floor_flags_of is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn floor_height_of(&mut self, player: crate::actors::player::PlayerSlot) -> f32 {
+            unreachable!(concat!(
+                "PartyWorld::floor_height_of is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn rotation_of(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+        ) -> bt_core::math::vec3::Vec3 {
+            unreachable!(concat!("PartyWorld::rotation_of is not called by ", $who))
+        }
+        #[allow(unused_variables)]
+        fn height_of(&mut self, player: crate::actors::player::PlayerSlot) -> f32 {
+            unreachable!(concat!("PartyWorld::height_of is not called by ", $who))
+        }
+        #[allow(unused_variables)]
+        fn set_state_timer(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            timer: crate::actors::player::PlayerStateTimerId,
+            time: f32,
+        ) {
+            unreachable!(concat!(
+                "PartyWorld::set_state_timer is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn set_vertical_velocity(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            velocity: f32,
+        ) {
+            unreachable!(concat!(
+                "PartyWorld::set_vertical_velocity is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn set_physics_scale(&mut self, player: crate::actors::player::PlayerSlot, scale: f32) {
+            unreachable!(concat!(
+                "PartyWorld::set_physics_scale is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn set_lock_target(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            target: Option<&bt_core::math::vec3::Vec3>,
+        ) {
+            unreachable!(concat!(
+                "PartyWorld::set_lock_target is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn restore_member_camera(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            who: crate::actors::player::TransformationId,
+        ) {
+            unreachable!(concat!(
+                "PartyWorld::restore_member_camera is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn set_previous_main(&mut self, main: i32, transformation: i32) {
+            unreachable!(concat!(
+                "PartyWorld::set_previous_main is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn let_duo_rejoin(&mut self, player: crate::actors::player::PlayerSlot) {
+            unreachable!(concat!(
+                "PartyWorld::let_duo_rejoin is not called by ",
+                $who
+            ))
+        }
+    };
+}
+
+/// The methods of `PartyWorld` that 4b declared (committed before K0-D); an impl of the trait that already exists has them.
+#[allow(unused_macros)]
+macro_rules! k0d_party_world_committed_stubs {
+    ($who:literal) => {
+        #[allow(unused_variables)]
+        fn slot_of_transformation(
+            &mut self,
+            transformation: crate::actors::player::TransformationId,
+        ) -> crate::actors::player::PlayerSlot {
+            unreachable!(concat!(
+                "PartyWorld::slot_of_transformation is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn is_split_up(&mut self) -> bool {
+            unreachable!(concat!("PartyWorld::is_split_up is not called by ", $who))
+        }
+        #[allow(unused_variables)]
+        fn place_parked_pair(&mut self) {
+            unreachable!(concat!(
+                "PartyWorld::place_parked_pair is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn parked_entrance(&mut self, who: crate::actors::player::TransformationId) -> u8 {
+            unreachable!(concat!(
+                "PartyWorld::parked_entrance is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn left_at(
+            &mut self,
+            who: crate::actors::player::TransformationId,
+        ) -> (bt_core::math::vec3::Vec3, i32) {
+            unreachable!(concat!("PartyWorld::left_at is not called by ", $who))
+        }
+        #[allow(unused_variables)]
+        fn set_party_byte_fd(&mut self, value: i32) {
+            unreachable!(concat!(
+                "PartyWorld::set_party_byte_fd is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn update_players(&mut self) {
+            unreachable!(concat!(
+                "PartyWorld::update_players is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn draw_players(&mut self, list: &mut bt_render::gfx::display_list::DisplayList) {
+            unreachable!(concat!("PartyWorld::draw_players is not called by ", $who))
+        }
+        #[allow(unused_variables)]
+        fn draw_players_last(&mut self, list: &mut bt_render::gfx::display_list::DisplayList) {
+            unreachable!(concat!(
+                "PartyWorld::draw_players_last is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn draw_player_overlays(&mut self) {
+            unreachable!(concat!(
+                "PartyWorld::draw_player_overlays is not called by ",
+                $who
+            ))
+        }
+    };
+}
+
+/// The `PlayerWorld` methods that no earlier macro of the player's stubs covers (4c K0-D: new methods of the split traits).
+#[allow(unused_macros)]
+macro_rules! k0d_player_world_stubs {
+    ($who:literal) => {
+        #[allow(unused_variables)]
+        fn is_noticeable(&mut self, player: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!(concat!(
+                "PlayerWorld::is_noticeable is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn take_talk_button(&mut self, player: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!(concat!(
+                "PlayerWorld::take_talk_button is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn advance_by_velocity(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            velocity: &bt_core::math::vec3::Vec3,
+        ) {
+            unreachable!(concat!(
+                "PlayerWorld::advance_by_velocity is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn state_lacks_trait_20000(&mut self, player: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!(concat!(
+                "PlayerWorld::state_lacks_trait_20000 is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn can_use_current(&mut self, player: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!(concat!(
+                "PlayerWorld::can_use_current is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn push_out_of_box(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            min: &bt_core::math::vec3::Vec3,
+            max: &bt_core::math::vec3::Vec3,
+        ) {
+            unreachable!(concat!(
+                "PlayerWorld::push_out_of_box is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn push_out_of_centred_box(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            centre: &bt_core::math::vec3::Vec3,
+            half_x: f32,
+            half_y: f32,
+            half_z: f32,
+        ) {
+            unreachable!(concat!(
+                "PlayerWorld::push_out_of_centred_box is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn push_out_of_turned_box(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            position: &bt_core::math::vec3::Vec3,
+            rotation: &bt_core::math::vec3::Vec3,
+            min: &bt_core::math::vec3::Vec3,
+            max: &bt_core::math::vec3::Vec3,
+        ) {
+            unreachable!(concat!(
+                "PlayerWorld::push_out_of_turned_box is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn first_person_view(&mut self, player: crate::actors::player::PlayerSlot) -> i32 {
+            unreachable!(concat!(
+                "PlayerWorld::first_person_view is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn transformation_mask_of(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+        ) -> crate::actors::player::TransformationMask {
+            unreachable!(concat!(
+                "PlayerWorld::transformation_mask_of is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn state_timer_of(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            timer: crate::actors::player::PlayerStateTimerId,
+        ) -> f32 {
+            unreachable!(concat!(
+                "PlayerWorld::state_timer_of is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn held_kind(&mut self, player: crate::actors::player::PlayerSlot) -> u32 {
+            unreachable!(concat!("PlayerWorld::held_kind is not called by ", $who))
+        }
+        #[allow(unused_variables)]
+        fn floor_contact(&mut self, player: crate::actors::player::PlayerSlot) -> i32 {
+            unreachable!(concat!(
+                "PlayerWorld::floor_contact is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn whole_position_of(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            out: &mut [i32; 3],
+        ) {
+            unreachable!(concat!(
+                "PlayerWorld::whole_position_of is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn extent_bounds_of(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+        ) -> (f32, f32, f32) {
+            unreachable!(concat!(
+                "PlayerWorld::extent_bounds_of is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn snowball_size_of(&mut self, player: crate::actors::player::PlayerSlot) -> f32 {
+            unreachable!(concat!(
+                "PlayerWorld::snowball_size_of is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn ideal_rotation_of(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+        ) -> bt_core::math::vec3::Vec3 {
+            unreachable!(concat!(
+                "PlayerWorld::ideal_rotation_of is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn surface_height_of(&mut self, player: crate::actors::player::PlayerSlot) -> f32 {
+            unreachable!(concat!(
+                "PlayerWorld::surface_height_of is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn lock_jump_button(&mut self, player: crate::actors::player::PlayerSlot) {
+            unreachable!(concat!(
+                "PlayerWorld::lock_jump_button is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn in_state_traits_400000(&mut self, player: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!(concat!(
+                "PlayerWorld::in_state_traits_400000 is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn stands_still(&mut self, player: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!(concat!("PlayerWorld::stands_still is not called by ", $who))
+        }
+        #[allow(unused_variables)]
+        fn in_class_a(&mut self, player: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!(concat!("PlayerWorld::in_class_a is not called by ", $who))
+        }
+        #[allow(unused_variables)]
+        fn is_coughing(&mut self, player: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!(concat!("PlayerWorld::is_coughing is not called by ", $who))
+        }
+        #[allow(unused_variables)]
+        fn in_state_6f(&mut self, player: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!(concat!("PlayerWorld::in_state_6f is not called by ", $who))
+        }
+        #[allow(unused_variables)]
+        fn in_first_person_family(&mut self, player: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!(concat!(
+                "PlayerWorld::in_first_person_family is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn in_state_traits_200(&mut self, player: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!(concat!(
+                "PlayerWorld::in_state_traits_200 is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn has_flag_17(&mut self, player: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!(concat!("PlayerWorld::has_flag_17 is not called by ", $who))
+        }
+        #[allow(unused_variables)]
+        fn high_above_water(&mut self, player: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!(concat!(
+                "PlayerWorld::high_above_water is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn stable_on_water_floor(&mut self, player: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!(concat!(
+                "PlayerWorld::stable_on_water_floor is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn swimming_at_surface(&mut self, player: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!(concat!(
+                "PlayerWorld::swimming_at_surface is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn in_climb_state(&mut self, player: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!(concat!(
+                "PlayerWorld::in_climb_state is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn looks_in_first_person(&mut self, player: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!(concat!(
+                "PlayerWorld::looks_in_first_person is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn strong_snowball(&mut self, player: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!(concat!(
+                "PlayerWorld::strong_snowball is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn has_hook(&mut self, player: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!(concat!("PlayerWorld::has_hook is not called by ", $who))
+        }
+        #[allow(unused_variables)]
+        fn in_class_2(&mut self, player: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!(concat!("PlayerWorld::in_class_2 is not called by ", $who))
+        }
+        #[allow(unused_variables)]
+        fn is_busy(&mut self, player: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!(concat!("PlayerWorld::is_busy is not called by ", $who))
+        }
+        #[allow(unused_variables)]
+        fn locked_and_shrugging(&mut self, player: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!(concat!(
+                "PlayerWorld::locked_and_shrugging is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn in_class_12(&mut self, player: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!(concat!("PlayerWorld::in_class_12 is not called by ", $who))
+        }
+        #[allow(unused_variables)]
+        fn clockwork_fits_at(&mut self, position: &bt_core::math::vec3::Vec3) -> bool {
+            unreachable!(concat!(
+                "PlayerWorld::clockwork_fits_at is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn in_state_traits_100000(&mut self, player: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!(concat!(
+                "PlayerWorld::in_state_traits_100000 is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn in_class_13(&mut self, player: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!(concat!("PlayerWorld::in_class_13 is not called by ", $who))
+        }
+        #[allow(unused_variables)]
+        fn drone_mode_is_9(&mut self, player: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!(concat!(
+                "PlayerWorld::drone_mode_is_9 is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn resting_for_sub_game(&mut self, player: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!(concat!(
+                "PlayerWorld::resting_for_sub_game is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn in_class_8(&mut self, player: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!(concat!("PlayerWorld::in_class_8 is not called by ", $who))
+        }
+        #[allow(unused_variables)]
+        fn shoes_worn(&mut self, player: crate::actors::player::PlayerSlot) -> i32 {
+            unreachable!(concat!("PlayerWorld::shoes_worn is not called by ", $who))
+        }
+        #[allow(unused_variables)]
+        fn in_class_e(&mut self, player: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!(concat!("PlayerWorld::in_class_e is not called by ", $who))
+        }
+        #[allow(unused_variables)]
+        fn not_fully_invulnerable(&mut self, player: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!(concat!(
+                "PlayerWorld::not_fully_invulnerable is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn has_egg_kind_7(&mut self, player: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!(concat!(
+                "PlayerWorld::has_egg_kind_7 is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn drone_mode_is_e(&mut self, player: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!(concat!(
+                "PlayerWorld::drone_mode_is_e is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn offers_item_at_height(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            position: &bt_core::math::vec3::Vec3,
+            radius: f32,
+            tolerance: f32,
+            item: i32,
+            receiver: crate::actors::framework::markers::MarkerId,
+        ) -> bool {
+            unreachable!(concat!(
+                "PlayerWorld::offers_item_at_height is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn on_floor_or_flag_26(&mut self, player: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!(concat!(
+                "PlayerWorld::on_floor_or_flag_26 is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn clear_model_word_84(&mut self, player: crate::actors::player::PlayerSlot) {
+            unreachable!(concat!(
+                "PlayerWorld::clear_model_word_84 is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn learn_ability(&mut self, ability: crate::actors::player::AbilityId) {
+            unreachable!(concat!(
+                "PlayerWorld::learn_ability is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn become_transformation(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            transformation: crate::actors::player::TransformationId,
+        ) {
+            unreachable!(concat!(
+                "PlayerWorld::become_transformation is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn enter_spline_camera(&mut self, player: crate::actors::player::PlayerSlot, enter: i32) {
+            unreachable!(concat!(
+                "PlayerWorld::enter_spline_camera is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn set_egg_block(&mut self, player: crate::actors::player::PlayerSlot, allowed: i32) {
+            unreachable!(concat!(
+                "PlayerWorld::set_egg_block is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn set_ideal_rotation(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            rotation: &bt_core::math::vec3::Vec3,
+        ) {
+            unreachable!(concat!(
+                "PlayerWorld::set_ideal_rotation is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn main_player_change_health(&mut self, delta: i32) {
+            unreachable!(concat!(
+                "PlayerWorld::main_player_change_health is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn main_player_lose_health(&mut self) {
+            unreachable!(concat!(
+                "PlayerWorld::main_player_lose_health is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn main_player_gain_health(&mut self) {
+            unreachable!(concat!(
+                "PlayerWorld::main_player_gain_health is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn show_health_display(&mut self, show: i32) {
+            unreachable!(concat!(
+                "PlayerWorld::show_health_display is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn main_player_health(&mut self) -> i32 {
+            unreachable!(concat!(
+                "PlayerWorld::main_player_health is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn main_player_max_health(&mut self) -> i32 {
+            unreachable!(concat!(
+                "PlayerWorld::main_player_max_health is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn set_main_player_health(&mut self, value: i32) {
+            unreachable!(concat!(
+                "PlayerWorld::set_main_player_health is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn main_player_locked(&mut self) -> bool {
+            unreachable!(concat!(
+                "PlayerWorld::main_player_locked is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn drone_walk_sequence(
+            &mut self,
+            target: &bt_core::math::vec3::Vec3,
+            pace: crate::actors::player::state_machine::WalkPace,
+            hook: Option<crate::actors::player::state_machine::drone::ArrivalHook<Self>>,
+            argument: i32,
+        ) {
+            unreachable!(concat!(
+                "PlayerWorld::drone_walk_sequence is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn main_player_throw_default(&mut self, point: &bt_core::math::vec3::Vec3) -> bool {
+            unreachable!(concat!(
+                "PlayerWorld::main_player_throw_default is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn state_has_interrupt_hook(&mut self, player: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!(concat!(
+                "PlayerWorld::state_has_interrupt_hook is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn set_input_frozen_of(&mut self, player: crate::actors::player::PlayerSlot, frozen: bool) {
+            unreachable!(concat!(
+                "PlayerWorld::set_input_frozen_of is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn set_drone_byte_04(&mut self, player: crate::actors::player::PlayerSlot, value: u8) {
+            unreachable!(concat!(
+                "PlayerWorld::set_drone_byte_04 is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn set_drone_byte_05(&mut self, player: crate::actors::player::PlayerSlot, value: u8) {
+            unreachable!(concat!(
+                "PlayerWorld::set_drone_byte_05 is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn set_drone_on_arrival(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            hook: Option<crate::actors::player::state_machine::drone::ArrivalHook<Self>>,
+            argument: i32,
+        ) {
+            unreachable!(concat!(
+                "PlayerWorld::set_drone_on_arrival is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn animation_of(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+        ) -> crate::actors::player::appearance::animation::AnimControllerRef {
+            unreachable!(concat!("PlayerWorld::animation_of is not called by ", $who))
+        }
+        #[allow(unused_variables)]
+        fn model_scale_of(&mut self, player: crate::actors::player::PlayerSlot) -> f32 {
+            unreachable!(concat!(
+                "PlayerWorld::model_scale_of is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn bounds_points_of(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+        ) -> (bt_core::math::vec3::Vec3, bt_core::math::vec3::Vec3) {
+            unreachable!(concat!(
+                "PlayerWorld::bounds_points_of is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn common_vector_of(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+        ) -> bt_core::math::vec3::Vec3 {
+            unreachable!(concat!(
+                "PlayerWorld::common_vector_of is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn common_byte_3c_of(&mut self, player: crate::actors::player::PlayerSlot) -> u8 {
+            unreachable!(concat!(
+                "PlayerWorld::common_byte_3c_of is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn in_first_person_class_of(&mut self, player: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!(concat!(
+                "PlayerWorld::in_first_person_class_of is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn item_word(&mut self, player: crate::actors::player::PlayerSlot, item: i32) -> i32 {
+            unreachable!(concat!("PlayerWorld::item_word is not called by ", $who))
+        }
+        #[allow(unused_variables)]
+        fn show_item(&mut self, player: crate::actors::player::PlayerSlot, item: i32) {
+            unreachable!(concat!("PlayerWorld::show_item is not called by ", $who))
+        }
+        #[allow(unused_variables)]
+        fn item_count(&mut self, player: crate::actors::player::PlayerSlot, item: i32) -> i32 {
+            unreachable!(concat!("PlayerWorld::item_count is not called by ", $who))
+        }
+        #[allow(unused_variables)]
+        fn offer_climb(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            bottom: &bt_core::math::vec3::Vec3,
+            top: &bt_core::math::vec3::Vec3,
+            radius: f32,
+            first: i32,
+            second: i32,
+        ) {
+            unreachable!(concat!("PlayerWorld::offer_climb is not called by ", $who))
+        }
+        #[allow(unused_variables)]
+        fn offer_climb_at(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            bottom: &bt_core::math::vec3::Vec3,
+            top: &bt_core::math::vec3::Vec3,
+            radius: f32,
+            first: i32,
+            second: i32,
+        ) {
+            unreachable!(concat!(
+                "PlayerWorld::offer_climb_at is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn set_model_banjo_alone(&mut self, player: crate::actors::player::PlayerSlot, value: u8) {
+            unreachable!(concat!(
+                "PlayerWorld::set_model_banjo_alone is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn set_model_shown_in_own_view(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            value: u8,
+        ) {
+            unreachable!(concat!(
+                "PlayerWorld::set_model_shown_in_own_view is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn set_fixed_angles_of(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            value: &bt_core::math::vec3::Vec3,
+        ) {
+            unreachable!(concat!(
+                "PlayerWorld::set_fixed_angles_of is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn set_carry_offsets(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            height: f32,
+            second: f32,
+        ) {
+            unreachable!(concat!(
+                "PlayerWorld::set_carry_offsets is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn move_to_prop(&mut self, player: crate::actors::player::PlayerSlot) {
+            unreachable!(concat!("PlayerWorld::move_to_prop is not called by ", $who))
+        }
+        #[allow(unused_variables)]
+        fn main_player_reset_drone_walk(&mut self) {
+            unreachable!(concat!(
+                "PlayerWorld::main_player_reset_drone_walk is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn main_player_set_drone_byte_04(&mut self, value: u8) {
+            unreachable!(concat!(
+                "PlayerWorld::main_player_set_drone_byte_04 is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn main_player_set_drone_on_arrival(
+            &mut self,
+            hook: Option<crate::actors::player::state_machine::drone::ArrivalHook<Self>>,
+            argument: i32,
+        ) {
+            unreachable!(concat!(
+                "PlayerWorld::main_player_set_drone_on_arrival is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn main_player_set_drone_byte_05(&mut self, value: u8) {
+            unreachable!(concat!(
+                "PlayerWorld::main_player_set_drone_byte_05 is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn main_player_retarget_walk(&mut self, target: &bt_core::math::vec3::Vec3) {
+            unreachable!(concat!(
+                "PlayerWorld::main_player_retarget_walk is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn main_player_walk_to(
+            &mut self,
+            target: &bt_core::math::vec3::Vec3,
+            pace: crate::actors::player::state_machine::WalkPace,
+        ) {
+            unreachable!(concat!(
+                "PlayerWorld::main_player_walk_to is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn main_player_can_talk(
+            &mut self,
+            transformations: crate::actors::player::TransformationMask,
+            classes: u32,
+        ) -> bool {
+            unreachable!(concat!(
+                "PlayerWorld::main_player_can_talk is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn main_player_can_talk_on_button(
+            &mut self,
+            transformations: crate::actors::player::TransformationMask,
+            classes: u32,
+        ) -> bool {
+            unreachable!(concat!(
+                "PlayerWorld::main_player_can_talk_on_button is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn main_player_push_out_of_box(
+            &mut self,
+            min: &bt_core::math::vec3::Vec3,
+            max: &bt_core::math::vec3::Vec3,
+        ) {
+            unreachable!(concat!(
+                "PlayerWorld::main_player_push_out_of_box is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn main_player_push_out_of_centred_box(
+            &mut self,
+            centre: &bt_core::math::vec3::Vec3,
+            half_x: f32,
+            half_y: f32,
+            half_z: f32,
+        ) {
+            unreachable!(concat!(
+                "PlayerWorld::main_player_push_out_of_centred_box is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn main_player_push_out_of_cylinder(
+            &mut self,
+            centre: &bt_core::math::vec3::Vec3,
+            top: f32,
+            bottom: f32,
+            radius: f32,
+        ) {
+            unreachable!(concat!(
+                "PlayerWorld::main_player_push_out_of_cylinder is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn main_player_rest_and_lock(&mut self, lock: crate::actors::player::ControlLock) {
+            unreachable!(concat!(
+                "PlayerWorld::main_player_rest_and_lock is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn main_player_attack_on(
+            &mut self,
+            target: Option<crate::actors::framework::markers::MarkerId>,
+        ) -> crate::actors::player::AttackKind {
+            unreachable!(concat!(
+                "PlayerWorld::main_player_attack_on is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn main_player_touch_attack(&mut self) -> crate::actors::player::AttackKind {
+            unreachable!(concat!(
+                "PlayerWorld::main_player_touch_attack is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn main_player_animation(
+            &mut self,
+        ) -> crate::actors::player::appearance::animation::AnimControllerRef {
+            unreachable!(concat!(
+                "PlayerWorld::main_player_animation is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn main_player_transformation_mask(&mut self) -> crate::actors::player::TransformationMask {
+            unreachable!(concat!(
+                "PlayerWorld::main_player_transformation_mask is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn main_player_floor_flags(&mut self) -> u32 {
+            unreachable!(concat!(
+                "PlayerWorld::main_player_floor_flags is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn main_player_pitch(&mut self) -> f32 {
+            unreachable!(concat!(
+                "PlayerWorld::main_player_pitch is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn main_player_control_lock(&mut self) -> crate::actors::player::ControlLock {
+            unreachable!(concat!(
+                "PlayerWorld::main_player_control_lock is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn main_player_rotation(&mut self) -> bt_core::math::vec3::Vec3 {
+            unreachable!(concat!(
+                "PlayerWorld::main_player_rotation is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn main_player_medium_class(&mut self) -> crate::actors::player::MediumClass {
+            unreachable!(concat!(
+                "PlayerWorld::main_player_medium_class is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn main_player_velocity(&mut self) -> bt_core::math::vec3::Vec3 {
+            unreachable!(concat!(
+                "PlayerWorld::main_player_velocity is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn main_player_yaw(&mut self) -> f32 {
+            unreachable!(concat!(
+                "PlayerWorld::main_player_yaw is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn main_player_take_talk_button(&mut self) -> bool {
+            unreachable!(concat!(
+                "PlayerWorld::main_player_take_talk_button is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn main_player_use_held_item(&mut self, item: i32) {
+            unreachable!(concat!(
+                "PlayerWorld::main_player_use_held_item is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn main_player_has_transformation_in(
+            &mut self,
+            transformations: crate::actors::player::TransformationMask,
+        ) -> bool {
+            unreachable!(concat!(
+                "PlayerWorld::main_player_has_transformation_in is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn main_player_faces_away_from(
+            &mut self,
+            target: &bt_core::math::vec3::Vec3,
+            tolerance: f32,
+        ) -> bool {
+            unreachable!(concat!(
+                "PlayerWorld::main_player_faces_away_from is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn main_player_stable(&mut self) -> bool {
+            unreachable!(concat!(
+                "PlayerWorld::main_player_stable is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn main_player_busy(&mut self) -> bool {
+            unreachable!(concat!(
+                "PlayerWorld::main_player_busy is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn main_player_learn_ability(&mut self, ability: crate::actors::player::AbilityId) {
+            unreachable!(concat!(
+                "PlayerWorld::main_player_learn_ability is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn main_player_hit(
+            &mut self,
+            kind: i32,
+            from: crate::actors::player::state_machine::HitSource<'_>,
+        ) -> bool {
+            unreachable!(concat!(
+                "PlayerWorld::main_player_hit is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn main_player_send_interrupt(
+            &mut self,
+            interrupt: crate::actors::player::InterruptId,
+        ) -> crate::actors::player::InterruptReply {
+            unreachable!(concat!(
+                "PlayerWorld::main_player_send_interrupt is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn main_player_send_interrupt_from(
+            &mut self,
+            interrupt: crate::actors::player::InterruptId,
+            marker: Option<crate::actors::framework::markers::MarkerId>,
+        ) -> crate::actors::player::InterruptReply {
+            unreachable!(concat!(
+                "PlayerWorld::main_player_send_interrupt_from is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn main_player_send_interrupt_with_word(
+            &mut self,
+            interrupt: crate::actors::player::InterruptId,
+            word: i32,
+        ) -> crate::actors::player::InterruptReply {
+            unreachable!(concat!(
+                "PlayerWorld::main_player_send_interrupt_with_word is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn main_player_send_interrupt_at(
+            &mut self,
+            interrupt: crate::actors::player::InterruptId,
+            position: &bt_core::math::vec3::Vec3,
+        ) -> crate::actors::player::InterruptReply {
+            unreachable!(concat!(
+                "PlayerWorld::main_player_send_interrupt_at is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn main_player_set_held(&mut self, held: i32) {
+            unreachable!(concat!(
+                "PlayerWorld::main_player_set_held is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn main_player_place(&mut self, position: &bt_core::math::vec3::Vec3) {
+            unreachable!(concat!(
+                "PlayerWorld::main_player_place is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn main_player_set_rotation(&mut self, rotation: &bt_core::math::vec3::Vec3) {
+            unreachable!(concat!(
+                "PlayerWorld::main_player_set_rotation is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn main_player_set_control_lock_at(
+            &mut self,
+            lock: crate::actors::player::ControlLock,
+            target: Option<&bt_core::math::vec3::Vec3>,
+        ) {
+            unreachable!(concat!(
+                "PlayerWorld::main_player_set_control_lock_at is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn main_player_next_position(&mut self) -> bt_core::math::vec3::Vec3 {
+            unreachable!(concat!(
+                "PlayerWorld::main_player_next_position is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn main_player_move_to(&mut self, position: &bt_core::math::vec3::Vec3) {
+            unreachable!(concat!(
+                "PlayerWorld::main_player_move_to is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn main_player_transform(
+            &mut self,
+            transformation: crate::actors::player::TransformationId,
+        ) -> bool {
+            unreachable!(concat!(
+                "PlayerWorld::main_player_transform is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn main_player_set_lock_target(&mut self, target: Option<&bt_core::math::vec3::Vec3>) {
+            unreachable!(concat!(
+                "PlayerWorld::main_player_set_lock_target is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn main_player_set_model_banjo_alone(&mut self, value: u8) {
+            unreachable!(concat!(
+                "PlayerWorld::main_player_set_model_banjo_alone is not called by ",
+                $who
+            ))
+        }
+    };
+}
+
+/// The `PlayerInputWorld` methods that no earlier macro of the player's stubs covers (4c K0-D: new methods of the split traits).
+#[allow(unused_macros)]
+macro_rules! k0d_player_input_world_stubs {
+    ($who:literal) => {
+        #[allow(unused_variables)]
+        fn button_held(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            button: bt_input::mapping::ControllerButton,
+        ) -> bool {
+            unreachable!(concat!(
+                "PlayerInputWorld::button_held is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn button_pressed(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            button: bt_input::mapping::ControllerButton,
+        ) -> bool {
+            unreachable!(concat!(
+                "PlayerInputWorld::button_pressed is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn controller_of(&mut self, player: crate::actors::player::PlayerSlot) -> i32 {
+            unreachable!(concat!(
+                "PlayerInputWorld::controller_of is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn set_controller(&mut self, player: crate::actors::player::PlayerSlot, controller: i32) {
+            unreachable!(concat!(
+                "PlayerInputWorld::set_controller is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn stick_angle_in_view(&mut self, player: crate::actors::player::PlayerSlot) -> f32 {
+            unreachable!(concat!(
+                "PlayerInputWorld::stick_angle_in_view is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn tapped_r(&mut self, player: crate::actors::player::PlayerSlot, frames: i32) -> bool {
+            unreachable!(concat!(
+                "PlayerInputWorld::tapped_r is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn move_ready(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            which: crate::actors::player::input::MoveCheck,
+        ) -> bool {
+            unreachable!(concat!(
+                "PlayerInputWorld::move_ready is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn can_rejoin(&mut self, player: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!(concat!(
+                "PlayerInputWorld::can_rejoin is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn may_move(&mut self, player: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!(concat!(
+                "PlayerInputWorld::may_move is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn faces_away_from(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            target: &bt_core::math::vec3::Vec3,
+            tolerance: f32,
+        ) -> bool {
+            unreachable!(concat!(
+                "PlayerInputWorld::faces_away_from is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn aims_at(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            target: &bt_core::math::vec3::Vec3,
+            tolerance: f32,
+        ) -> bool {
+            unreachable!(concat!("PlayerInputWorld::aims_at is not called by ", $who))
+        }
+        #[allow(unused_variables)]
+        fn rumble(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            request: crate::actors::player::input::RumbleRequest,
+        ) {
+            unreachable!(concat!("PlayerInputWorld::rumble is not called by ", $who))
+        }
+    };
+}
+
+/// The `VitalsWorld` methods that no earlier macro of the player's stubs covers (4c K0-D: new methods of the split traits).
+#[allow(unused_macros)]
+macro_rules! k0d_vitals_world_stubs {
+    ($who:literal) => {
+        #[allow(unused_variables)]
+        fn health(&mut self, player: crate::actors::player::PlayerSlot) -> i32 {
+            unreachable!(concat!("VitalsWorld::health is not called by ", $who))
+        }
+        #[allow(unused_variables)]
+        fn max_health(&mut self, player: crate::actors::player::PlayerSlot) -> i32 {
+            unreachable!(concat!("VitalsWorld::max_health is not called by ", $who))
+        }
+        #[allow(unused_variables)]
+        fn set_health(&mut self, player: crate::actors::player::PlayerSlot, value: i32) {
+            unreachable!(concat!("VitalsWorld::set_health is not called by ", $who))
+        }
+        #[allow(unused_variables)]
+        fn pause_air(&mut self, paused: i32) {
+            unreachable!(concat!("VitalsWorld::pause_air is not called by ", $who))
+        }
+        #[allow(unused_variables)]
+        fn reset_fall_height(&mut self, player: crate::actors::player::PlayerSlot) {
+            unreachable!(concat!(
+                "VitalsWorld::reset_fall_height is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn enter_water(&mut self, water: i32) {
+            unreachable!(concat!("VitalsWorld::enter_water is not called by ", $who))
+        }
+        #[allow(unused_variables)]
+        fn leave_water(&mut self) {
+            unreachable!(concat!("VitalsWorld::leave_water is not called by ", $who))
+        }
+        #[allow(unused_variables)]
+        fn init_air(&mut self) {
+            unreachable!(concat!("VitalsWorld::init_air is not called by ", $who))
+        }
+        #[allow(unused_variables)]
+        fn save_air(&mut self) {
+            unreachable!(concat!("VitalsWorld::save_air is not called by ", $who))
+        }
+        #[allow(unused_variables)]
+        fn forget_air(&mut self) {
+            unreachable!(concat!("VitalsWorld::forget_air is not called by ", $who))
+        }
+        #[allow(unused_variables)]
+        fn learn_air_upgrade(&mut self) {
+            unreachable!(concat!(
+                "VitalsWorld::learn_air_upgrade is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn set_damage_blocked(&mut self, blocked: i32) {
+            unreachable!(concat!(
+                "VitalsWorld::set_damage_blocked is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn init_deathmatch_health(&mut self, player: crate::actors::player::PlayerSlot, max: i32) {
+            unreachable!(concat!(
+                "VitalsWorld::init_deathmatch_health is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn set_shared_health(&mut self, shared: i32) {
+            unreachable!(concat!(
+                "VitalsWorld::set_shared_health is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn shared_health(&mut self) -> i32 {
+            unreachable!(concat!(
+                "VitalsWorld::shared_health is not called by ",
+                $who
+            ))
+        }
+    };
+}
+
+/// The methods of `VitalsWorld` that 4b declared (committed before K0-D); an impl of the trait that already exists has them.
+#[allow(unused_macros)]
+macro_rules! k0d_vitals_world_committed_stubs {
+    ($who:literal) => {
+        #[allow(unused_variables)]
+        fn update_air(&mut self) {
+            unreachable!(concat!("VitalsWorld::update_air is not called by ", $who))
+        }
+    };
+}
+
+/// The `LifecycleWorld` methods that no earlier macro of the player's stubs covers (4c K0-D: new methods of the split traits).
+#[allow(unused_macros)]
+macro_rules! k0d_lifecycle_world_stubs {
+    ($who:literal) => {
+        #[allow(unused_variables)]
+        fn run_step(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            step: crate::actors::player::lifecycle::LifecycleStep,
+        ) {
+            unreachable!(concat!("LifecycleWorld::run_step is not called by ", $who))
+        }
+        #[allow(unused_variables)]
+        fn new_player(&mut self, slot: crate::actors::player::PlayerSlot) {
+            unreachable!(concat!(
+                "LifecycleWorld::new_player is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn free_player(&mut self, player: crate::actors::player::PlayerSlot) {
+            unreachable!(concat!(
+                "LifecycleWorld::free_player is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn update_player(&mut self, player: crate::actors::player::PlayerSlot) {
+            unreachable!(concat!(
+                "LifecycleWorld::update_player is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn draw_player(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            list: &mut bt_render::gfx::display_list::DisplayList,
+        ) {
+            unreachable!(concat!(
+                "LifecycleWorld::draw_player is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn draw_overlays(&mut self, player: crate::actors::player::PlayerSlot) {
+            unreachable!(concat!(
+                "LifecycleWorld::draw_overlays is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn set_active(&mut self, player: crate::actors::player::PlayerSlot, active: i32) {
+            unreachable!(concat!(
+                "LifecycleWorld::set_active is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn enter_map(&mut self, player: crate::actors::player::PlayerSlot) {
+            unreachable!(concat!("LifecycleWorld::enter_map is not called by ", $who))
+        }
+        #[allow(unused_variables)]
+        fn set_transformation(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            transformation: crate::actors::player::TransformationId,
+        ) {
+            unreachable!(concat!(
+                "LifecycleWorld::set_transformation is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn hurt_sound(&mut self, player: crate::actors::player::PlayerSlot, sound: i32) -> bool {
+            unreachable!(concat!(
+                "LifecycleWorld::hurt_sound is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn is_dragon_kazooie(&mut self) -> bool {
+            unreachable!(concat!(
+                "LifecycleWorld::is_dragon_kazooie is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn defer_call(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            hook: fn(&mut Self, i32),
+            argument: i32,
+        ) where
+            Self: Sized,
+        {
+            unreachable!(concat!(
+                "LifecycleWorld::defer_call is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn reset_handover_for_game(&mut self) {
+            unreachable!(concat!(
+                "LifecycleWorld::reset_handover_for_game is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn reset_handover_for_session(&mut self) {
+            unreachable!(concat!(
+                "LifecycleWorld::reset_handover_for_session is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn clear_shoe_times(&mut self) {
+            unreachable!(concat!(
+                "LifecycleWorld::clear_shoe_times is not called by ",
+                $who
+            ))
+        }
+    };
+}
+
+/// The `StateMachineWorld` methods that no earlier macro of the player's stubs covers (4c K0-D: new methods of the split traits).
+#[allow(unused_macros)]
+macro_rules! k0d_state_machine_world_stubs {
+    ($who:literal) => {
+        #[allow(unused_variables)]
+        fn set_state(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            state: crate::actors::player::PlayerStateId,
+        ) {
+            unreachable!(concat!(
+                "StateMachineWorld::set_state is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn send_interrupt_with_value(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            interrupt: crate::actors::player::InterruptId,
+            value: f32,
+        ) -> crate::actors::player::InterruptReply {
+            unreachable!(concat!(
+                "StateMachineWorld::send_interrupt_with_value is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn send_interrupt_at(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            interrupt: crate::actors::player::InterruptId,
+            position: &bt_core::math::vec3::Vec3,
+        ) -> crate::actors::player::InterruptReply {
+            unreachable!(concat!(
+                "StateMachineWorld::send_interrupt_at is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn send_interrupt_from(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            interrupt: crate::actors::player::InterruptId,
+            marker: Option<crate::actors::framework::markers::MarkerId>,
+        ) -> crate::actors::player::InterruptReply {
+            unreachable!(concat!(
+                "StateMachineWorld::send_interrupt_from is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn queue_interrupt(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            interrupt: crate::actors::player::InterruptId,
+        ) {
+            unreachable!(concat!(
+                "StateMachineWorld::queue_interrupt is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn answer_interrupt(&mut self, player: crate::actors::player::PlayerSlot) {
+            unreachable!(concat!(
+                "StateMachineWorld::answer_interrupt is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn answer_interrupt_carrying(&mut self, player: crate::actors::player::PlayerSlot) {
+            unreachable!(concat!(
+                "StateMachineWorld::answer_interrupt_carrying is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn answer_interrupt_later(&mut self, player: crate::actors::player::PlayerSlot) {
+            unreachable!(concat!(
+                "StateMachineWorld::answer_interrupt_later is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn rest_and_lock(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            lock: crate::actors::player::ControlLock,
+        ) {
+            unreachable!(concat!(
+                "StateMachineWorld::rest_and_lock is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn give_item(&mut self, player: crate::actors::player::PlayerSlot, item: i32, amount: i32) {
+            unreachable!(concat!(
+                "StateMachineWorld::give_item is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn hit(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            kind: i32,
+            from: crate::actors::player::state_machine::HitSource<'_>,
+        ) -> bool {
+            unreachable!(concat!("StateMachineWorld::hit is not called by ", $who))
+        }
+        #[allow(unused_variables)]
+        fn push(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            kind: i32,
+            from: crate::actors::player::state_machine::HitSource<'_>,
+        ) -> bool {
+            unreachable!(concat!("StateMachineWorld::push is not called by ", $who))
+        }
+        #[allow(unused_variables)]
+        fn throw_from(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            point: &bt_core::math::vec3::Vec3,
+            speed: f32,
+            fall: f32,
+            strong: bool,
+        ) -> bool {
+            unreachable!(concat!(
+                "StateMachineWorld::throw_from is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn shoot(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            shooter: i32,
+            kind: i32,
+            damage: i32,
+            from: &bt_core::math::vec3::Vec3,
+        ) -> bool {
+            unreachable!(concat!("StateMachineWorld::shoot is not called by ", $who))
+        }
+        #[allow(unused_variables)]
+        fn interrupt_48(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            marker: Option<crate::actors::framework::markers::MarkerId>,
+            word: i32,
+        ) -> bool {
+            unreachable!(concat!(
+                "StateMachineWorld::interrupt_48 is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn transform(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            transformation: crate::actors::player::TransformationId,
+        ) -> bool {
+            unreachable!(concat!(
+                "StateMachineWorld::transform is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn held_item_ready_of(&mut self, player: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!(concat!(
+                "StateMachineWorld::held_item_ready_of is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn fall_state(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+        ) -> crate::actors::player::PlayerStateId {
+            unreachable!(concat!(
+                "StateMachineWorld::fall_state is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn jump_state(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+        ) -> crate::actors::player::PlayerStateId {
+            unreachable!(concat!(
+                "StateMachineWorld::jump_state is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn attack_state(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            state: crate::actors::player::PlayerStateId,
+            in_air: bool,
+        ) -> crate::actors::player::PlayerStateId {
+            unreachable!(concat!(
+                "StateMachineWorld::attack_state is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn state_from_buttons(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            state: crate::actors::player::PlayerStateId,
+        ) -> crate::actors::player::PlayerStateId {
+            unreachable!(concat!(
+                "StateMachineWorld::state_from_buttons is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn state_from_flags(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            state: crate::actors::player::PlayerStateId,
+        ) -> crate::actors::player::PlayerStateId {
+            unreachable!(concat!(
+                "StateMachineWorld::state_from_flags is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn set_modes(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            animation: crate::actors::player::PlayerAnimUpdateMode,
+            yaw: crate::actors::player::YawUpdateMode,
+            turn: crate::actors::player::TurnMode,
+            physics: crate::actors::player::PlayerPhysicsMode,
+        ) {
+            unreachable!(concat!(
+                "StateMachineWorld::set_modes is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn signal_death(&mut self, player: crate::actors::player::PlayerSlot) {
+            unreachable!(concat!(
+                "StateMachineWorld::signal_death is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn walk_to(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            target: &bt_core::math::vec3::Vec3,
+            pace: crate::actors::player::state_machine::WalkPace,
+        ) {
+            unreachable!(concat!(
+                "StateMachineWorld::walk_to is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn retarget_walk(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            target: &bt_core::math::vec3::Vec3,
+        ) {
+            unreachable!(concat!(
+                "StateMachineWorld::retarget_walk is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn drone_state(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            request: crate::actors::player::state_machine::DroneRequest<'_>,
+        ) -> crate::actors::player::PlayerStateId {
+            unreachable!(concat!(
+                "StateMachineWorld::drone_state is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn death_state(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+        ) -> crate::actors::player::PlayerStateId {
+            unreachable!(concat!(
+                "StateMachineWorld::death_state is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn hurt_state(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+        ) -> crate::actors::player::PlayerStateId {
+            unreachable!(concat!(
+                "StateMachineWorld::hurt_state is not called by ",
+                $who
+            ))
+        }
+    };
+}
+
+/// The `MovementWorld` methods that no earlier macro of the player's stubs covers (4c K0-D: new methods of the split traits).
+#[allow(unused_macros)]
+macro_rules! k0d_movement_world_stubs {
+    ($who:literal) => {
+        #[allow(unused_variables)]
+        fn path_tangent(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+        ) -> bt_core::math::vec3::Vec3 {
+            unreachable!(concat!(
+                "MovementWorld::path_tangent is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn leave_path(&mut self, player: crate::actors::player::PlayerSlot) {
+            unreachable!(concat!("MovementWorld::leave_path is not called by ", $who))
+        }
+        #[allow(unused_variables)]
+        fn enter_path_at(&mut self, player: crate::actors::player::PlayerSlot, progress: f32) {
+            unreachable!(concat!(
+                "MovementWorld::enter_path_at is not called by ",
+                $who
+            ))
+        }
+    };
+}
+
+/// The methods of `MovementWorld` that 4b declared (committed before K0-D); an impl of the trait that already exists has them.
+#[allow(unused_macros)]
+macro_rules! k0d_movement_world_committed_stubs {
+    ($who:literal) => {
+        #[allow(unused_variables)]
+        fn set_physics_mode(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            mode: crate::actors::player::PlayerPhysicsMode,
+        ) {
+            unreachable!(concat!(
+                "MovementWorld::set_physics_mode is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn update_ground_tracker(
+            &mut self,
+            tracker: crate::actors::player::movement::GroundTrackerRef,
+        ) {
+            unreachable!(concat!(
+                "MovementWorld::update_ground_tracker is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn tracker_floor_height(
+            &mut self,
+            tracker: crate::actors::player::movement::GroundTrackerRef,
+        ) -> f32 {
+            unreachable!(concat!(
+                "MovementWorld::tracker_floor_height is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn tracker_floor_normal(
+            &mut self,
+            tracker: crate::actors::player::movement::GroundTrackerRef,
+        ) -> bt_core::math::vec3::Vec3 {
+            unreachable!(concat!(
+                "MovementWorld::tracker_floor_normal is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn tracker_step_height(
+            &mut self,
+            tracker: crate::actors::player::movement::GroundTrackerRef,
+        ) -> f32 {
+            unreachable!(concat!(
+                "MovementWorld::tracker_step_height is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn set_tracker_position(
+            &mut self,
+            tracker: crate::actors::player::movement::GroundTrackerRef,
+            position: &bt_core::math::vec3::Vec3,
+        ) {
+            unreachable!(concat!(
+                "MovementWorld::set_tracker_position is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn set_tracker_skip(
+            &mut self,
+            tracker: crate::actors::player::movement::GroundTrackerRef,
+            skip: crate::world::spatial::SurfaceFlags,
+        ) {
+            unreachable!(concat!(
+                "MovementWorld::set_tracker_skip is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn mover_state(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+        ) -> crate::subsystems::collision::mover::MoverState<Self> {
+            unreachable!(concat!(
+                "MovementWorld::mover_state is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn set_mover_state(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            state: crate::subsystems::collision::mover::MoverState<Self>,
+        ) {
+            unreachable!(concat!(
+                "MovementWorld::set_mover_state is not called by ",
+                $who
+            ))
+        }
+    };
+}
+
+/// The `PlayerCollisionWorld` methods that no earlier macro of the player's stubs covers (4c K0-D: new methods of the split traits).
+#[allow(unused_macros)]
+macro_rules! k0d_player_collision_world_stubs {
+    ($who:literal) => {
+        #[allow(unused_variables)]
+        fn marker_collidable(&mut self, player: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!(concat!(
+                "PlayerCollisionWorld::marker_collidable is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn water_triangle_of(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+        ) -> crate::world::spatial::CollisionTriangle {
+            unreachable!(concat!(
+                "PlayerCollisionWorld::water_triangle_of is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn surface_kind(&mut self, player: crate::actors::player::PlayerSlot) -> i32 {
+            unreachable!(concat!(
+                "PlayerCollisionWorld::surface_kind is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn hit_sphere_position(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            sphere: usize,
+        ) -> bt_core::math::vec3::Vec3 {
+            unreachable!(concat!(
+                "PlayerCollisionWorld::hit_sphere_position is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn can_grab_ledge(&mut self, player: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!(concat!(
+                "PlayerCollisionWorld::can_grab_ledge is not called by ",
+                $who
+            ))
+        }
+    };
+}
+
+/// The `AppearanceWorld` methods that no earlier macro of the player's stubs covers (4c K0-D: new methods of the split traits).
+#[allow(unused_macros)]
+macro_rules! k0d_appearance_world_stubs {
+    ($who:literal) => {
+        #[allow(unused_variables)]
+        fn model_mid_point(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+        ) -> bt_core::math::vec3::Vec3 {
+            unreachable!(concat!(
+                "AppearanceWorld::model_mid_point is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn bone_position(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            bone: i32,
+        ) -> bt_core::math::vec3::Vec3 {
+            unreachable!(concat!(
+                "AppearanceWorld::bone_position is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn model_alpha(&mut self, player: crate::actors::player::PlayerSlot) -> i32 {
+            unreachable!(concat!(
+                "AppearanceWorld::model_alpha is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn reload_model(&mut self, player: crate::actors::player::PlayerSlot) {
+            unreachable!(concat!(
+                "AppearanceWorld::reload_model is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn draw_model(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            list: &mut bt_render::gfx::display_list::DisplayList,
+        ) {
+            unreachable!(concat!(
+                "AppearanceWorld::draw_model is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn set_expression(&mut self, player: crate::actors::player::PlayerSlot, expression: i32) {
+            unreachable!(concat!(
+                "AppearanceWorld::set_expression is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn set_backpack_pose(&mut self, player: crate::actors::player::PlayerSlot, mode: u32) {
+            unreachable!(concat!(
+                "AppearanceWorld::set_backpack_pose is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn make_invisible(&mut self, player: crate::actors::player::PlayerSlot, time: f32) {
+            unreachable!(concat!(
+                "AppearanceWorld::make_invisible is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn squash(&mut self, player: crate::actors::player::PlayerSlot, kind: i32) {
+            unreachable!(concat!("AppearanceWorld::squash is not called by ", $who))
+        }
+    };
+}
+
+/// The `PlayerEffectsWorld` methods that no earlier macro of the player's stubs covers (4c K0-D: new methods of the split traits).
+#[allow(unused_macros)]
+macro_rules! k0d_player_effects_world_stubs {
+    ($who:literal) => {
+        #[allow(unused_variables)]
+        fn play_sound_plain(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            sound: i32,
+            pitch: f32,
+        ) {
+            unreachable!(concat!(
+                "PlayerEffectsWorld::play_sound_plain is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn play_voice(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            sound: i32,
+            pitch: f32,
+        ) {
+            unreachable!(concat!(
+                "PlayerEffectsWorld::play_voice is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn play_step_sound(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            second_list: bool,
+        ) {
+            unreachable!(concat!(
+                "PlayerEffectsWorld::play_step_sound is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn start_source(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            source: Option<bt_audio::sfx::SourceId>,
+            script: crate::actors::framework::world::SoundScriptRef,
+        ) -> bt_audio::sfx::SourceId {
+            unreachable!(concat!(
+                "PlayerEffectsWorld::start_source is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn refresh_footsteps(&mut self, player: crate::actors::player::PlayerSlot) {
+            unreachable!(concat!(
+                "PlayerEffectsWorld::refresh_footsteps is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn alarm_beep(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            previous: f32,
+            time: f32,
+        ) {
+            unreachable!(concat!(
+                "PlayerEffectsWorld::alarm_beep is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn set_cough(&mut self, player: crate::actors::player::PlayerSlot, state: i32) {
+            unreachable!(concat!(
+                "PlayerEffectsWorld::set_cough is not called by ",
+                $who
+            ))
+        }
+    };
+}
+
+/// The `AbilitiesWorld` methods that no earlier macro of the player's stubs covers (4c K0-D: new methods of the split traits).
+#[allow(unused_macros)]
+macro_rules! k0d_abilities_world_stubs {
+    ($who:literal) => {
+        #[allow(unused_variables)]
+        fn touch_attack(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+        ) -> crate::actors::player::AttackKind {
+            unreachable!(concat!(
+                "AbilitiesWorld::touch_attack is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn walk_to_actor(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            point: &bt_core::math::vec3::Vec3,
+            actor: crate::actors::framework::markers::MarkerId,
+        ) {
+            unreachable!(concat!(
+                "AbilitiesWorld::walk_to_actor is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn hand_item(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            item: i32,
+            receiver: crate::actors::framework::markers::MarkerId,
+        ) -> bool {
+            unreachable!(concat!("AbilitiesWorld::hand_item is not called by ", $who))
+        }
+        #[allow(unused_variables)]
+        fn hold_item(&mut self, player: crate::actors::player::PlayerSlot, item: i32) {
+            unreachable!(concat!("AbilitiesWorld::hold_item is not called by ", $who))
+        }
+        #[allow(unused_variables)]
+        fn use_held_item(&mut self, player: crate::actors::player::PlayerSlot, item: i32) {
+            unreachable!(concat!(
+                "AbilitiesWorld::use_held_item is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn release_held(&mut self, player: crate::actors::player::PlayerSlot) {
+            unreachable!(concat!(
+                "AbilitiesWorld::release_held is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn select_egg(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            wanted: crate::actors::player::EggKind,
+        ) {
+            unreachable!(concat!(
+                "AbilitiesWorld::select_egg is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn set_unlimited_eggs(&mut self, player: crate::actors::player::PlayerSlot, time: f32) {
+            unreachable!(concat!(
+                "AbilitiesWorld::set_unlimited_eggs is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn set_shoes(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            mode: crate::actors::player::ShoesMode,
+        ) {
+            unreachable!(concat!("AbilitiesWorld::set_shoes is not called by ", $who))
+        }
+        #[allow(unused_variables)]
+        fn set_first_person(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            mode: crate::actors::player::FirstPersonMode,
+        ) {
+            unreachable!(concat!(
+                "AbilitiesWorld::set_first_person is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn allow_first_person(&mut self, player: crate::actors::player::PlayerSlot, allowed: i32) {
+            unreachable!(concat!(
+                "AbilitiesWorld::allow_first_person is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn shot_ray(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+        ) -> (bt_core::math::vec3::Vec3, bt_core::math::vec3::Vec3) {
+            unreachable!(concat!("AbilitiesWorld::shot_ray is not called by ", $who))
+        }
+        #[allow(unused_variables)]
+        fn change_ammo(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            egg: crate::actors::player::EggKind,
+            delta: i32,
+        ) -> i16 {
+            unreachable!(concat!(
+                "AbilitiesWorld::change_ammo is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn spend_item(
+            &mut self,
+            state: &mut i32,
+            failure: i32,
+            success: i32,
+            item: i32,
+            amount: i32,
+        ) {
+            unreachable!(concat!(
+                "AbilitiesWorld::spend_item is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn egg_impact(
+            &mut self,
+            egg: crate::actors::framework::markers::MarkerId,
+        ) -> (
+            bt_core::math::vec3::Vec3,
+            crate::actors::player::EggKind,
+            i16,
+        ) {
+            unreachable!(concat!(
+                "AbilitiesWorld::egg_impact is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn egg_hit_kind(&mut self, egg: crate::actors::player::EggKind) -> u8 {
+            unreachable!(concat!(
+                "AbilitiesWorld::egg_hit_kind is not called by ",
+                $who
+            ))
+        }
+    };
+}
+
+/// The `PlayerStatesWorld` methods that no earlier macro of the player's stubs covers (4c K0-D: new methods of the split traits).
+#[allow(unused_macros)]
+macro_rules! k0d_player_states_world_stubs {
+    ($who:literal) => {
+        #[allow(unused_variables)]
+        fn jump_is_airborne(&mut self, player: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!(concat!(
+                "PlayerStatesWorld::jump_is_airborne is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn snowball_scale(&mut self, player: crate::actors::player::PlayerSlot) -> f32 {
+            unreachable!(concat!(
+                "PlayerStatesWorld::snowball_scale is not called by ",
                 $who
             ))
         }

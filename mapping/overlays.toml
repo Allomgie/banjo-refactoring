@@ -500,7 +500,7 @@ verification = "snapshot"
 verification_source = "auto"
 
 [[tu.target]]
-module = "bt_game::actors::player::abilities::eggs::fire"
+module = "bt_game::actors::player::abilities::eggs::firing"
 functions = "all"
 what = "egg shot cadence and aim ray"
 
@@ -1180,8 +1180,13 @@ verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::actors::player::state_machine::state_memory"
-functions = "all"
-what = "scratch memory slot for states"
+functions = ["bastatemem_entrypoint_0", "bastatemem_entrypoint_1", "bastatemem_entrypoint_2", "bastatemem_entrypoint_3"]
+what = "scratch memory slot for states (4c: `Player::hold_state_memory`/`release_state_memory`)"
+
+[[tu.target]]
+module = "bt_game::actors::player::states::memory"
+functions = []
+what = "the per-state memories that replace the slot's heap blocks (4d §4.3, declared by 4c K0-D; no function of its own)"
 
 [[tu]]
 path = "overlays/ba/sub.c"
@@ -7584,7 +7589,7 @@ verification = "snapshot"
 verification_source = "auto"
 
 [[tu.target]]
-module = "bt_game::actors::player::abilities::eggs::fire"
+module = "bt_game::actors::player::abilities::eggs::plain"
 functions = "all"
 what = "Fire egg projectile"
 
@@ -7607,7 +7612,7 @@ verification = "snapshot"
 verification_source = "auto"
 
 [[tu.target]]
-module = "bt_game::actors::player::abilities::eggs::golden"
+module = "bt_game::actors::player::abilities::eggs::plain"
 functions = "all"
 what = "Golden egg projectile (cheat egg)"
 
@@ -7630,7 +7635,7 @@ verification = "snapshot"
 verification_source = "auto"
 
 [[tu.target]]
-module = "bt_game::actors::player::abilities::eggs::grenade"
+module = "bt_game::actors::player::abilities::eggs::plain"
 functions = "all"
 what = "Grenade egg projectile"
 
@@ -7653,7 +7658,7 @@ verification = "snapshot"
 verification_source = "auto"
 
 [[tu.target]]
-module = "bt_game::actors::player::abilities::eggs::ice"
+module = "bt_game::actors::player::abilities::eggs::plain"
 functions = "all"
 what = "Ice egg projectile"
 
@@ -7676,7 +7681,7 @@ verification = "snapshot"
 verification_source = "auto"
 
 [[tu.target]]
-module = "bt_game::actors::player::abilities::eggs::normal"
+module = "bt_game::actors::player::abilities::eggs::plain"
 functions = "all"
 what = "Blue (normal) egg projectile"
 

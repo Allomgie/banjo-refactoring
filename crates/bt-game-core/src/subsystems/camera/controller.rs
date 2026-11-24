@@ -59,6 +59,11 @@ use crate::actors::framework::world::{
     UnderwaterWorld,
 };
 use crate::actors::player::PlayerSlot;
+use crate::actors::player::appearance::AppearanceWorld;
+use crate::actors::player::lifecycle::LifecycleWorld;
+use crate::actors::player::movement::MovementWorld;
+use crate::actors::player::party::PartyWorld;
+use crate::actors::player::state_machine::StateMachineWorld;
 use crate::subsystems::camera::clip_planes::{ClipPlanes, update_planes};
 use crate::subsystems::camera::dynamic::{
     DynamicCamera, copy_components, create_dynamic_camera, dynamic_of, free_dynamic_camera,
@@ -293,7 +298,15 @@ impl Camera {
 #[doc(alias = "func_8010F9C0")]
 pub fn set_mode<W>(world: &mut W, camera: CameraRef, mode: ControllerMode)
 where
-    W: CameraState + CameraWorld + PlayerWorld + ViewWorld + OcclusionWorld,
+    W: CameraState
+        + CameraWorld
+        + PlayerWorld
+        + StateMachineWorld
+        + LifecycleWorld
+        + AppearanceWorld
+        + PartyWorld
+        + ViewWorld
+        + OcclusionWorld,
 {
     let controller = controller_mut(world, camera);
     let old = controller.mode;
@@ -357,6 +370,10 @@ where
         + ManagerWorld
         + ProgressWorld
         + PlayerWorld
+        + StateMachineWorld
+        + LifecycleWorld
+        + AppearanceWorld
+        + PartyWorld
         + ViewWorld
         + OcclusionWorld,
 {
@@ -392,7 +409,15 @@ where
 #[doc(alias = "func_8010FBD4")]
 pub fn free_camera<W>(world: &mut W, camera: CameraRef)
 where
-    W: CameraState + CameraWorld + PlayerWorld + ViewWorld + OcclusionWorld,
+    W: CameraState
+        + CameraWorld
+        + PlayerWorld
+        + StateMachineWorld
+        + LifecycleWorld
+        + AppearanceWorld
+        + PartyWorld
+        + ViewWorld
+        + OcclusionWorld,
 {
     set_mode(world, camera, ControllerMode::NONE);
     if controller_mut(world, camera).dynamic.is_some() {
@@ -421,6 +446,8 @@ where
         + CameraWorld
         + ViewWorld
         + PlayerWorld
+        + MovementWorld
+        + PartyWorld
         + OcclusionWorld
         + EngineWorld
         + SceneWorld
@@ -464,6 +491,8 @@ where
         + CameraWorld
         + ViewWorld
         + PlayerWorld
+        + MovementWorld
+        + PartyWorld
         + OcclusionWorld
         + EngineWorld
         + SceneWorld
@@ -501,6 +530,9 @@ where
         + CameraWorld
         + ViewWorld
         + PlayerWorld
+        + MovementWorld
+        + LifecycleWorld
+        + PartyWorld
         + OcclusionWorld
         + EngineWorld
         + SceneWorld
@@ -565,6 +597,7 @@ where
         + SceneWorld
         + CollisionWorld
         + PlayerWorld
+        + PartyWorld
         + GridWorld
         + ActorWorld
         + ModelWorld

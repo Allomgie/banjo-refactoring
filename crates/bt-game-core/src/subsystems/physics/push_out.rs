@@ -38,17 +38,19 @@ use crate::actors::framework::array::{Actor, ActorIndex};
 use crate::actors::framework::flags::LifecycleFlags;
 use crate::actors::framework::metrics::sphere_centre;
 use crate::actors::framework::world::ActorWorld;
+use crate::actors::player::PartyMode;
 use crate::actors::player::PlayerSlot;
+use crate::actors::player::TransformationId;
 use bt_core::math::vec3::Vec3;
 
 /// How much smaller than the caller's radius the players' push cylinder is.
 const CYLINDER_MARGIN: f32 = 30.0;
 
 /// The party mode with a second player (Banjo and Kazooie apart).
-const PARTY_MODE_SPLIT: u8 = 3;
+const PARTY_MODE_SPLIT: PartyMode = PartyMode(3);
 
 /// The transformation of the partner whose player is pushed first (0xA).
-const PARTNER_TRANSFORMATION: i32 = 0xA;
+const PARTNER_TRANSFORMATION: TransformationId = TransformationId(0xA);
 
 /// The hit source of a player that decides whether the actor lets an
 /// interruptible player pass (source 1).

@@ -687,75 +687,19 @@ mod tests {
 
     impl PlayerWorld for TestWorld {
         #[allow(unused_variables)]
-        fn controlled_member(&mut self) -> i32 {
-            unreachable!("PlayerWorld::controlled_member is not called by this test world")
-        }
-        #[allow(unused_variables)]
-        fn follower_transformation(&mut self) -> i32 {
-            unreachable!("PlayerWorld::follower_transformation is not called by this test world")
-        }
-        #[allow(unused_variables)]
-        fn park_member(&mut self, slot: crate::actors::player::PlayerSlot) {
-            unreachable!("PlayerWorld::park_member is not called by this test world")
-        }
-        #[allow(unused_variables)]
-        fn parked_map(&mut self, member: i32) -> i16 {
-            unreachable!("PlayerWorld::parked_map is not called by this test world")
-        }
-        #[allow(unused_variables)]
-        fn send_interrupt_with_word(
-            &mut self,
-            slot: crate::actors::player::PlayerSlot,
-            interrupt: u32,
-            word: i32,
-        ) -> i32 {
-            unreachable!("PlayerWorld::send_interrupt_with_word is not called by this test world")
-        }
-        #[allow(unused_variables)]
-        fn set_main_player_control_lock(&mut self, lock: i32) {
+        fn set_main_player_control_lock(&mut self, lock: crate::actors::player::ControlLock) {
             unreachable!(
                 "PlayerWorld::set_main_player_control_lock is not called by this test world"
             )
         }
         #[allow(unused_variables)]
-        fn set_member_controlled(&mut self, member: i32, controlled: i32) {
-            unreachable!("PlayerWorld::set_member_controlled is not called by this test world")
-        }
-        #[allow(unused_variables)]
-        fn unpark_member(&mut self, member: i32) {
-            unreachable!("PlayerWorld::unpark_member is not called by this test world")
-        }
-        #[allow(unused_variables)]
-        fn slot_in_use(&mut self, slot: crate::actors::player::PlayerSlot) -> bool {
-            unreachable!("PlayerWorld::slot_in_use is not called by this test world")
-        }
-        #[allow(unused_variables)]
-        fn player_own_position(
+        fn transformation_of(
             &mut self,
             slot: crate::actors::player::PlayerSlot,
-        ) -> bt_core::math::vec3::Vec3 {
-            unreachable!("PlayerWorld::player_own_position is not called by this test world")
-        }
-        #[allow(unused_variables)]
-        fn interrupt_player(&mut self, slot: crate::actors::player::PlayerSlot, interrupt: u32) {
-            unreachable!("PlayerWorld::interrupt_player is not called by this test world")
-        }
-        #[allow(unused_variables)]
-        fn party_mode(&mut self) -> u8 {
-            unreachable!("PlayerWorld::party_mode is not called by this test world")
-        }
-        #[allow(unused_variables)]
-        fn character_is_parked(&mut self, character: i32) -> bool {
-            unreachable!("PlayerWorld::character_is_parked is not called by this test world")
-        }
-        #[allow(unused_variables)]
-        fn player_transformation(&mut self, slot: crate::actors::player::PlayerSlot) -> i32 {
+        ) -> crate::actors::player::TransformationId {
             unreachable!("PlayerWorld::player_transformation is not called by this test world")
         }
         unreached_player_world!("the manager test world");
-        fn main_player(&mut self) -> PlayerSlot {
-            unreachable!("the manager asks no slot")
-        }
         fn player_position(&mut self) -> Vec3 {
             self.log.push("player_position".to_string());
             Vec3::default()
@@ -769,12 +713,141 @@ mod tests {
         fn main_player_noticeable(&mut self) -> i32 {
             1
         }
-        fn main_player_transformation(&mut self) -> i32 {
-            1
+        fn main_player_transformation(&mut self) -> crate::actors::player::TransformationId {
+            crate::actors::player::TransformationId(1)
         }
-        fn main_player_movement_class(&mut self) -> i32 {
-            1
+        fn main_player_movement_class(&mut self) -> crate::actors::player::MovementClass {
+            crate::actors::player::MovementClass(1)
         }
+        k0d_player_world_stubs!("the manager test world");
+    }
+
+    impl crate::actors::player::state_machine::StateTableWorld for TestWorld {
+        k0d_state_table_world_stubs!("the manager test world");
+    }
+
+    impl crate::actors::player::party::PartyWorld for TestWorld {
+        #[allow(unused_variables)]
+        fn controlled_member(&mut self) -> crate::actors::player::TransformationId {
+            unreachable!("PlayerWorld::controlled_member is not called by this test world")
+        }
+        #[allow(unused_variables)]
+        fn follower_transformation(&mut self) -> crate::actors::player::TransformationId {
+            unreachable!("PlayerWorld::follower_transformation is not called by this test world")
+        }
+        #[allow(unused_variables)]
+        fn park_member(&mut self, slot: crate::actors::player::PlayerSlot) {
+            unreachable!("PlayerWorld::park_member is not called by this test world")
+        }
+        #[allow(unused_variables)]
+        fn parked_map(&mut self, member: crate::actors::player::TransformationId) -> i16 {
+            unreachable!("PlayerWorld::parked_map is not called by this test world")
+        }
+        #[allow(unused_variables)]
+        fn set_member_controlled(
+            &mut self,
+            member: crate::actors::player::TransformationId,
+            controlled: i32,
+        ) {
+            unreachable!("PlayerWorld::set_member_controlled is not called by this test world")
+        }
+        #[allow(unused_variables)]
+        fn unpark_member(&mut self, member: crate::actors::player::TransformationId) {
+            unreachable!("PlayerWorld::unpark_member is not called by this test world")
+        }
+        #[allow(unused_variables)]
+        fn slot_in_use(&mut self, slot: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!("PlayerWorld::slot_in_use is not called by this test world")
+        }
+        #[allow(unused_variables)]
+        fn party_mode(&mut self) -> crate::actors::player::PartyMode {
+            unreachable!("PlayerWorld::party_mode is not called by this test world")
+        }
+        #[allow(unused_variables)]
+        fn member_is_parked(&mut self, character: crate::actors::player::TransformationId) -> bool {
+            unreachable!("PlayerWorld::character_is_parked is not called by this test world")
+        }
+        unreached_player_world__party_world!("the manager test world");
+        fn main_player(&mut self) -> PlayerSlot {
+            unreachable!("the manager asks no slot")
+        }
+        k0d_party_world_stubs!("the manager test world");
+        k0d_party_world_committed_stubs!("the manager test world");
+    }
+
+    impl crate::actors::player::input::PlayerInputWorld for TestWorld {
+        unreached_player_world__player_input_world!("the manager test world");
+        k0d_player_input_world_stubs!("the manager test world");
+    }
+
+    impl crate::actors::player::vitals::VitalsWorld for TestWorld {
+        unreached_player_world__vitals_world!("the manager test world");
+        k0d_vitals_world_stubs!("the manager test world");
+        k0d_vitals_world_committed_stubs!("the manager test world");
+    }
+
+    impl crate::actors::player::lifecycle::LifecycleWorld for TestWorld {
+        unreached_player_world__lifecycle_world!("the manager test world");
+        k0d_lifecycle_world_stubs!("the manager test world");
+    }
+
+    impl crate::actors::player::state_machine::StateMachineWorld for TestWorld {
+        #[allow(unused_variables)]
+        fn send_interrupt_with_word(
+            &mut self,
+            slot: crate::actors::player::PlayerSlot,
+            interrupt: crate::actors::player::InterruptId,
+            word: i32,
+        ) -> crate::actors::player::InterruptReply {
+            unreachable!("PlayerWorld::send_interrupt_with_word is not called by this test world")
+        }
+        #[allow(unused_variables)]
+        fn send_interrupt(
+            &mut self,
+            slot: crate::actors::player::PlayerSlot,
+            interrupt: crate::actors::player::InterruptId,
+        ) -> crate::actors::player::InterruptReply {
+            unreachable!("PlayerWorld::interrupt_player is not called by this test world")
+        }
+        unreached_player_world__state_machine_world!("the manager test world");
+        k0d_state_machine_world_stubs!("the manager test world");
+    }
+
+    impl crate::actors::player::movement::MovementWorld for TestWorld {
+        #[allow(unused_variables)]
+        fn player_own_position(
+            &mut self,
+            slot: crate::actors::player::PlayerSlot,
+        ) -> bt_core::math::vec3::Vec3 {
+            unreachable!("PlayerWorld::player_own_position is not called by this test world")
+        }
+        unreached_player_world__movement_world!("the manager test world");
+        k0d_movement_world_stubs!("the manager test world");
+        k0d_movement_world_committed_stubs!("the manager test world");
+    }
+
+    impl crate::actors::player::collision::PlayerCollisionWorld for TestWorld {
+        unreached_player_world__player_collision_world!("the manager test world");
+        k0d_player_collision_world_stubs!("the manager test world");
+    }
+
+    impl crate::actors::player::appearance::AppearanceWorld for TestWorld {
+        unreached_player_world__appearance_world!("the manager test world");
+        k0d_appearance_world_stubs!("the manager test world");
+    }
+
+    impl crate::actors::player::effects::PlayerEffectsWorld for TestWorld {
+        unreached_player_world__player_effects_world!("the manager test world");
+        k0d_player_effects_world_stubs!("the manager test world");
+    }
+
+    impl crate::actors::player::abilities::AbilitiesWorld for TestWorld {
+        unreached_player_world__abilities_world!("the manager test world");
+        k0d_abilities_world_stubs!("the manager test world");
+    }
+
+    impl crate::actors::player::states::PlayerStatesWorld for TestWorld {
+        k0d_player_states_world_stubs!("the manager test world");
     }
 
     impl CutsceneWorld for TestWorld {

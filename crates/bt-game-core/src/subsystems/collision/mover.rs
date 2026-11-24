@@ -750,7 +750,7 @@ fn refresh_in<W: ResolveEnv>(world: &mut W, cell: &mut StateCell<'_, W>, positio
     let tracker = tracker_of(&cell.state, "refresh_tracker");
     world.set_tracker_position(tracker, position);
     world.set_tracker_skip(tracker, cell.state.skip);
-    world.update_tracker(tracker);
+    world.update_ground_tracker(tracker);
     clear_marker_hit_hook(world);
     cell.reload(world);
 }

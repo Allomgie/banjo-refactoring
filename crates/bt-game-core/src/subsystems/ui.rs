@@ -107,6 +107,10 @@ use crate::actors::framework::world::{
     EngineWorld, FrameworkWorld, ModelWorld, PlayerWorld, ScreenEffectWorld,
 };
 use crate::actors::player::PlayerSlot;
+use crate::actors::player::TransformationId;
+use crate::actors::player::lifecycle::LifecycleWorld;
+use crate::actors::player::party::PartyWorld;
+use crate::actors::player::vitals::VitalsWorld;
 use crate::session::SessionWorld;
 use crate::subsystems::cheats::{Cheat, CheatWorld};
 use crate::subsystems::cutscene::CutsceneWorld;
@@ -540,8 +544,11 @@ const PAUSED_GAME_MODE: i16 = 4;
 /// `transformation` and the transformation's low byte, and gives both health
 /// counters the style. The transformation is the original's `int`.
 #[doc(alias = "func_800A1240")]
-pub fn set_health_transformation<W: UiState + PlayerWorld>(world: &mut W, transformation: i32) {
-    let style = world.health_display_style(transformation);
+pub fn set_health_transformation<W: UiState + PlayerWorld + VitalsWorld>(
+    world: &mut W,
+    transformation: i32,
+) {
+    let style = world.health_hud_icon(TransformationId(transformation as u8));
     let hud = world.hud_mut();
     hud.health.style = style;
     hud.health.transformation = transformation as u8;
@@ -557,7 +564,7 @@ pub fn set_health_transformation<W: UiState + PlayerWorld>(world: &mut W, transf
 #[doc(alias = "func_800A1294")]
 pub fn show_health_display<W>(world: &mut W, at_once: bool)
 where
-    W: UiState + UiWorld + PlayerWorld + SessionWorld + ProgressWorld + CheatWorld,
+    W: UiState + UiWorld + PlayerWorld + VitalsWorld + SessionWorld + ProgressWorld + CheatWorld,
 {
     if world.hud().health.refresh_pending != 0
         || world.in_multiplayer()
@@ -568,11 +575,11 @@ where
         return;
     }
     let character = world.main_player_transformation();
-    let max = world.max_health(character);
+    let max = world.max_health_of(character);
     if max == 0 {
         return;
     }
-    let health = world.health(character);
+    let health = world.health_of(character);
     if at_once {
         show_counter(world, HudItem::HEALTH, u32::from(health), u32::from(max));
     } else {
@@ -583,13 +590,15 @@ where
 /// F43 \[fixed\]. `func_800A1364`: clears bytes 1 and 0, fills the health
 /// table, then sets the starting transformation (F41).
 #[doc(alias = "func_800A1364")]
-pub fn reset_health_display<W: UiState + PlayerWorld>(world: &mut W) {
+pub fn reset_health_display<W: UiState + PlayerWorld + LifecycleWorld + VitalsWorld>(
+    world: &mut W,
+) {
     let health = &mut world.hud_mut().health;
     health.show_after_transition = 0;
     health.level_entered = 0;
     world.init_health();
     let transformation = world.starting_transformation();
-    set_health_transformation(world, transformation);
+    set_health_transformation(world, i32::from(transformation.0));
 }
 
 /// F45 \[fixed\]. `func_800A13B0`: bytes 1 to 5 for a new `map`. Both lookups
@@ -597,7 +606,10 @@ pub fn reset_health_display<W: UiState + PlayerWorld>(world: &mut W) {
 /// argument of its own: the register still holds it, \[D\] confirmed from the
 /// machine code). Byte 2 and byte 5 are the record's test of the option 0x1000.
 #[doc(alias = "func_800A13B0")]
-pub fn prepare_health_display<W: UiState + PlayerWorld + ManagerWorld>(world: &mut W, map: MapId) {
+pub fn prepare_health_display<W: UiState + PlayerWorld + PartyWorld + ManagerWorld>(
+    world: &mut W,
+    map: MapId,
+) {
     let record = world.map_record(map);
     let hides = world.record_has(record, HIDES_HEALTH_DISPLAY);
     let health = &mut world.hud_mut().health;
@@ -628,6 +640,7 @@ where
     W: UiState
         + UiWorld
         + PlayerWorld
+        + VitalsWorld
         + ProgressWorld
         + ScreenEffectWorld
         + TimerWorld
@@ -637,7 +650,7 @@ where
     let mut show = false;
     if world.hud().health.refill_pending != 0 {
         let character = world.main_player_transformation();
-        world.refill_health_on_change(0, character);
+        world.refill_health_on_change(TransformationId(0), character);
         world.hud_mut().health.refill_pending = 0;
     }
     if world.hud().health.level_entered != 0 {
@@ -648,7 +661,7 @@ where
     }
     if world.hud().health.refresh_pending != 0 {
         let character = world.main_player_transformation();
-        set_health_transformation(world, character);
+        set_health_transformation(world, i32::from(character.0));
         world.hud_mut().health.refresh_pending = 0;
     }
     if world.hud().health.show_after_transition != 0 {
@@ -658,7 +671,7 @@ where
         }
     } else {
         let character = world.main_player_transformation();
-        let health = world.health(character);
+        let health = world.health_of(character);
         if health != 0 && health < 3 {
             show = true;
         }
@@ -698,7 +711,7 @@ where
 #[doc(alias = "func_800A1624")]
 pub fn set_health_display<W>(world: &mut W, show: i32)
 where
-    W: UiState + UiWorld + PlayerWorld + SessionWorld + ProgressWorld + CheatWorld,
+    W: UiState + UiWorld + PlayerWorld + VitalsWorld + SessionWorld + ProgressWorld + CheatWorld,
 {
     if show != 0 {
         show_health_display(world, false);
@@ -851,6 +864,7 @@ where
         + DialogWorld
         + SessionWorld
         + PlayerWorld
+        + PartyWorld
         + CutsceneWorld
         + ProgressWorld
         + InputWorld,
@@ -872,7 +886,7 @@ where
     if !can_pause {
         return false;
     }
-    let count = world.player_count();
+    let count = SessionWorld::player_count(world);
     let flags_allow =
         world.progress_flag(PAUSE_BY_ANY_PAD) && !world.progress_flag(PAUSE_BY_ANY_PAD_WITHDRAWN);
     for pad in 0..count {

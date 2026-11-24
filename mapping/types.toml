@@ -25178,3 +25178,17 @@ globals = ["D_80117EC0"]
 source = "decomp"
 confidence = "medium"
 summary = "T3 fixed. The table `D_80117EC0`: rows by map, then the row every other map gets (its map is 0). Loaded at start-up by `bt_game`; a field of `Spatial` in the port."
+
+# 4c K0-D (w2): the shared declarations of `bt_game::actors::player` (INTERFACE §4, §6, §7).
+#
+# No entry is added: every C type the declarations stand for is in the catalogue already
+# (`PlayerFlagId`, `PlayerStateTimerId`, `StateScriptKind`, ...). Where the Rust type is declared
+# in a module other than the catalogue's, the module is the plan's (INTERFACE §4: the ids of
+# T1 to T28 live in `actors/player.rs`; §7 puts only the constants' `impl` blocks of
+# `PlayerFlagId` into `player::lifecycle` and of `InterruptId` into `player::state_machine`):
+#
+#   PlayerFlagId        declared in bt_game::actors::player        (catalogue: ...::lifecycle)
+#   PlayerStateTimerId  declared in bt_game::actors::player        (catalogue: ...::state_machine)
+#   StateScript         declared in bt_game::actors::player        (catalogue name: StateScriptKind)
+#
+# The coordinator decides whether the catalogue follows the declaration or the other way round.

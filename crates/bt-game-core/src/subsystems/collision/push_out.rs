@@ -17,7 +17,7 @@
 //!
 //! Equivalence decisions:
 //!
-//! - The player's position the push works on is [`PlayerWorld::next_position`]
+//! - The player's position the push works on is [`PartyWorld::next_position_of`]
 //!   (the position plus the pending displacement), and the push moves the
 //!   *next* position (the original's `func_800F4648`).
 //! - The turned box's test runs in the box's own frame: the matrix stack is
@@ -33,6 +33,8 @@
 
 use crate::actors::framework::world::{EngineWorld, PlayerWorld};
 use crate::actors::player::PlayerSlot;
+use crate::actors::player::lifecycle::LifecycleWorld;
+use crate::actors::player::party::PartyWorld;
 use bt_core::math::scalar::{clamp_symmetric, is_magnitude_greater, min_f32};
 use bt_core::math::vec3::{Vec3, add_assign, set, set_length};
 
@@ -94,10 +96,10 @@ pub fn push_player_out_of_turned_box<W>(
     speed: f32,
 ) -> bool
 where
-    W: PlayerWorld + EngineWorld,
+    W: PlayerWorld + PartyWorld + LifecycleWorld + EngineWorld,
 {
     let (mut player_min, mut player_max) = world.extent_box(player);
-    let player_position = world.next_position(player);
+    let player_position = world.next_position_of(player);
     let stack = world.matrix_stack_mut();
     stack.reset_to_identity();
     stack.apply_inverse_transform(Some(position), Some(rotation), 1.0, None);
@@ -129,10 +131,10 @@ pub fn push_player_out_of_box<W>(
     speed: f32,
 ) -> bool
 where
-    W: PlayerWorld + EngineWorld,
+    W: PlayerWorld + PartyWorld + LifecycleWorld + EngineWorld,
 {
     let (mut player_min, mut player_max) = world.extent_box(player);
-    let mut player_position = world.next_position(player);
+    let mut player_position = world.next_position_of(player);
     add_assign(&mut player_min, &player_position);
     add_assign(&mut player_max, &player_position);
     let step = world.frame_time().delta() * speed;
@@ -163,10 +165,10 @@ pub fn push_player_out_of_cylinder<W>(
     speed: f32,
 ) -> bool
 where
-    W: PlayerWorld + EngineWorld,
+    W: PlayerWorld + PartyWorld + LifecycleWorld + EngineWorld,
 {
     let extent = world.extent(player);
-    let mut player_position = world.next_position(player);
+    let mut player_position = world.next_position_of(player);
     let half_height = extent.height * 0.5;
     if (player_position.y + extent.centre_y) + half_height < centre.y + bottom {
         return false;
@@ -213,11 +215,11 @@ pub fn push_player_out_of_sphere<W>(
     speed: f32,
 ) -> bool
 where
-    W: PlayerWorld + EngineWorld,
+    W: PlayerWorld + PartyWorld + LifecycleWorld + EngineWorld,
 {
     let sphere = Vec3::new(centre.x, centre.y + lift, centre.z);
     let (player_radius, player_lift) = world.sphere_extent(player);
-    let mut player_position = world.next_position(player);
+    let mut player_position = world.next_position_of(player);
     let mut offset = Vec3::new(
         player_position.x - sphere.x,
         player_position.y + player_lift - sphere.y,

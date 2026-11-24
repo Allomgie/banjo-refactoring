@@ -51,6 +51,9 @@ use crate::actors::framework::world::{
     EmitterSetting, EngineWorld, FrameworkWorld, ParticleScriptRef, ParticleWorld, PlayerWorld,
 };
 use crate::actors::player::PlayerSlot;
+use crate::actors::player::appearance::AppearanceWorld;
+use crate::actors::player::collision::PlayerCollisionWorld;
+use crate::actors::player::movement::MovementWorld;
 use bt_core::math::color::Rgba8;
 use bt_core::math::float::truncate_to_i32;
 use bt_core::math::vec3;
@@ -225,7 +228,7 @@ const OTHER_POINT: i32 = 1;
 /// F141 \[fixed\]. `func_8009FBB0`: air bubbles at `position` at the player's
 /// water height, scale 1.0; the emitter.
 #[doc(alias = "func_8009FBB0")]
-pub fn spawn_player_air_bubbles<W: PlayerWorld + LeafEffects>(
+pub fn spawn_player_air_bubbles<W: PlayerWorld + PlayerCollisionWorld + LeafEffects>(
     world: &mut W,
     player: PlayerSlot,
     position: &Vec3,
@@ -238,7 +241,7 @@ pub fn spawn_player_air_bubbles<W: PlayerWorld + LeafEffects>(
 /// F142 \[fixed\]. `func_8009FC34`: a ripple at the player's position at its
 /// water height, with its water flags.
 #[doc(alias = "func_8009FC34")]
-pub fn spawn_player_ripple<W: PlayerWorld + EffectsWorld>(
+pub fn spawn_player_ripple<W: PlayerWorld + MovementWorld + PlayerCollisionWorld + EffectsWorld>(
     world: &mut W,
     player: PlayerSlot,
     size: i32,
@@ -253,7 +256,9 @@ pub fn spawn_player_ripple<W: PlayerWorld + EffectsWorld>(
 /// random offset around the player (three draws: x, y, z), scale 1.0 (the
 /// original passes it as its bits), no second point.
 #[doc(alias = "func_8009FC80")]
-pub fn spawn_player_sparkle<W: PlayerWorld + EngineWorld + ParticleWorld + EffectTablesQuery>(
+pub fn spawn_player_sparkle<
+    W: PlayerWorld + MovementWorld + EngineWorld + ParticleWorld + EffectTablesQuery,
+>(
     world: &mut W,
     player: PlayerSlot,
 ) {
@@ -269,7 +274,14 @@ pub fn spawn_player_sparkle<W: PlayerWorld + EngineWorld + ParticleWorld + Effec
 /// or other model point (`from_feet`, O1: tested against 0) at the water
 /// height, then two velocity cones around the yaw, each followed by a spawn.
 #[doc(alias = "func_8009FD24")]
-pub fn spawn_player_splash<W: PlayerWorld + LeafEffects + ParticleWorld>(
+pub fn spawn_player_splash<
+    W: PlayerWorld
+        + AppearanceWorld
+        + MovementWorld
+        + PlayerCollisionWorld
+        + LeafEffects
+        + ParticleWorld,
+>(
     world: &mut W,
     player: PlayerSlot,
     from_feet: i32,

@@ -28,7 +28,12 @@
 //!   glitch candidate).
 
 use crate::actors::framework::world::PlayerWorld;
+use crate::actors::player::MovementClass;
 use crate::actors::player::PlayerSlot;
+use crate::actors::player::PlayerStateId;
+use crate::actors::player::lifecycle::LifecycleWorld;
+use crate::actors::player::movement::MovementWorld;
+use crate::actors::player::state_machine::StateMachineWorld;
 use crate::subsystems::camera::CameraState;
 use crate::subsystems::camera::dynamic::dynamic_of;
 use crate::subsystems::camera::player_control::dynamic_camera_of;
@@ -66,14 +71,14 @@ const KINDS_UNDER_WATER: i32 = 6;
 
 /// The player's movement class (4c's `MovementClass`, `func_800F3ED0`) for which
 /// the tracker follows the player's position.
-const FOLLOWED_MOVEMENT_CLASS: i32 = 5;
+const FOLLOWED_MOVEMENT_CLASS: MovementClass = MovementClass(5);
 
 /// The movement class for which the tracker finds nothing.
-const UNTRACKED_MOVEMENT_CLASS: i32 = 0xA;
+const UNTRACKED_MOVEMENT_CLASS: MovementClass = MovementClass(0xA);
 
 /// The player state (`bs_getCurrentState`) for which the tracker follows the
 /// player's position.
-const FOLLOWED_STATE: i32 = 0xB;
+const FOLLOWED_STATE: PlayerStateId = PlayerStateId(0xB);
 
 impl RegionTracker {
     /// F4 \[fixed\]. Whether the camera follows whatever the tracker finds
@@ -103,7 +108,7 @@ impl RegionTracker {
 /// F1 \[fixed\]. Clears the tracker (no region group or volume, set -1, not
 /// following, nothing found) and takes the player's own position.
 #[doc(alias = "func_80090B98")]
-pub fn reset_region_tracker<W: PlayerWorld>(
+pub fn reset_region_tracker<W: PlayerWorld + MovementWorld>(
     world: &mut W,
     player: PlayerSlot,
     tracker: &mut RegionTracker,
@@ -130,7 +135,7 @@ pub fn set_region_set_enabled<W: SpatialWorld>(world: &mut W, set: i32, enabled:
 /// to follow whatever is found, the player is stable, the water byte is set
 /// (`underwater`), the movement class is 5 or the state is 0xB. The tests run in
 /// the original's order and stop at the first that holds.
-fn position_follows_player<W: PlayerWorld>(
+fn position_follows_player<W: PlayerWorld + LifecycleWorld + StateMachineWorld>(
     world: &mut W,
     player: PlayerSlot,
     tracker: &RegionTracker,
@@ -157,14 +162,16 @@ fn position_follows_player<W: PlayerWorld>(
 /// is needed and the player has none (row PC1, glitch candidate: the original
 /// reads through NULL).
 #[doc(alias = "func_80090C34")]
-pub fn update_region_tracker<W: CameraState + SpatialWorld + PlayerWorld>(
+pub fn update_region_tracker<
+    W: CameraState + SpatialWorld + PlayerWorld + StateMachineWorld + LifecycleWorld + MovementWorld,
+>(
     world: &mut W,
     player: PlayerSlot,
     tracker: &mut RegionTracker,
 ) {
     tracker.found_last_frame = tracker.found;
     tracker.found = 0;
-    let underwater = world.water_byte_1(player) != 0;
+    let underwater = world.water_byte_of(player) != 0;
     if position_follows_player(world, player, tracker, underwater) {
         tracker.position = world.player_own_position(player);
     }
@@ -172,7 +179,7 @@ pub fn update_region_tracker<W: CameraState + SpatialWorld + PlayerWorld>(
         tracker.set = -1;
         return;
     }
-    let kinds = if world.water_byte_1(player) != 0 {
+    let kinds = if world.water_byte_of(player) != 0 {
         KINDS_UNDER_WATER
     } else {
         KINDS_ON_LAND
