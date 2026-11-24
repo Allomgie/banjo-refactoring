@@ -1,0 +1,83 @@
+# Harness specification for bt_game_core::actors::player::appearance::model
+# (docs/VERIFICATION.md §4; wave 4c step K0-G, plan g5/model.md C15): the model and tint of a
+# transformation in multiplayer (func_80800000_bapreload, overlays/ba/preload.c). The player is
+# the record the original is handed (the slot at +0x184); the four tables (D_808002F0 to
+# D_80800320 of the overlay: for the forms 1, 11, 6 and 12; four rows of a model and a tint, one
+# per player) are state words, drawn at random: they are ROM content and the port's own are the
+# adapter's reading of these words (R-1.10). The map's option test (func_800EA068) is a stub with
+# a drawn answer; func_800A940C (the pane of a slot) runs for real with the panes of the views
+# (D_801276D0, as in face_parts.toml). The two outputs are halfwords the function writes through
+# its pointers.
+#
+# The slot is 0 to 3 and the pane 0 to 3 (the four rows): a pane beside the table is a glitch
+# candidate (the port panics, DEVIATIONS row). The form is the int the function switches on: the
+# forms 1 to 17 and values around them.
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+module = "bt_game_core::actors::player::appearance::model"
+tu = "overlays/ba/preload.c"
+overlay = "bapreload"
+verification = "snapshot"
+callees = "function"
+cases = 600
+
+[[state]]
+name = "views"
+global = "D_801276D0"
+layout = "PaneViews"
+
+[[state]]
+name = "table_1"
+global = "D_808002F0_bapreload"
+layout = "FormTable"
+
+[[state]]
+name = "table_11"
+global = "D_80800300_bapreload"
+layout = "FormTable"
+
+[[state]]
+name = "table_6"
+global = "D_80800310_bapreload"
+layout = "FormTable"
+
+[[state]]
+name = "table_12"
+global = "D_80800320_bapreload"
+layout = "FormTable"
+
+[[layout]]
+name = "PaneViews"
+size = 0x38
+fields = [
+  { offset = 0x18, type = "i32[8]", name = "pane", range = [0.0, 3.0], special = [0, 1, 2, 3] },
+]
+
+[[layout]]
+name = "FormTable"
+size = 16
+fields = [
+  { offset = 0x0, type = "i16[8]", name = "rows" },
+]
+
+[[layout]]
+name = "PlayerState"
+size = 0x188
+fields = [
+  { offset = 0x184, type = "i32", name = "slot", range = [0.0, 3.0], special = [0, 1, 2, 3] },
+]
+
+[[function]]
+original = "func_80800000_bapreload"
+rust = "multiplayer_form_model"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "form", type = "i32", range = [0, 20], special = [0, 1, 6, 11, 12, 17, 2, 16, 18, -1, 0x101, 0x7FFFFFFF] },
+  { name = "model_out", type = "i16[1]" },
+  { name = "tint_out", type = "i16[1]" },
+]
+allow = ["func_800A940C"]
+stubs = [
+  { callee = "func_800EA068", args = ["i32"], returns = "i32", value = "random_bool" },
+]
+notes = "The model and tint of a form: the form's table row of the player's pane (the slot outside a split-screen map), 0x60E for the form 17, 0x607 for any other."

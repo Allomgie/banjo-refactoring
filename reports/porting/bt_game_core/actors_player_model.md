@@ -63,3 +63,7 @@ None: the plan names no entry of `mapping/deferred.toml` for these functions.
 - Runner: `cargo fmt`, `cargo clippy --release --all-targets -- -D warnings` (one lint, `unnecessary_lazy_evaluations` in the shoes adapter, fixed), `cargo test --release -p port_tests --test <adapter> -- --nocapture`: pass, 0 mismatches in every row above.
 - The whole suite (`gate_full.sh 2 --no-stamp`) and the mutation job run once for all 12 plans of this step (K0-c); their results are in the final answer to the coordinator (mutation round 1: ticket w2-0001, 90 mutants, 90 caught by the oracle, `mut/w2-0001/result.md`).
 - No rustc ICE occurred.
+
+## Wave 4c step K0-G
+
+Ported: `model_bone_overrides` (`func_80092AD8`), `secondary_model_asset` (`func_80093738`: the second model's ASSET, not the overrides as plan F9 says), `reset_model_marks` (`func_80093528`; new trait `ModelPointsWorld::clear_model_points`, D-4b-5) and `multiplayer_form_model` (`func_80800000_bapreload`; tables Banjo-Kazooie, Kazooie, Bee, Submarine = forms 1, 11, 6, 12). 400, 400, 400 and 600 cases, 0 traps, 0 mismatches (`model_world.toml`, `model_preload.toml`). Glitch candidates: a model without a point buffer, a pane beside the four rows. Finding: `BoneMatricesId` is declared twice (`model` and `framework::components`). Details: `actors_player_k0g_4c.md`.

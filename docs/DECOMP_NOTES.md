@@ -660,6 +660,10 @@ Bugs in the game itself (category G) are not listed here; they are in
 | `overlays/ba/duo.c` | `baduo_entrypoint_8` | Declared with one parameter, but passes the second argument register on to `func_800EE7F8` as the source of the copy: the caller's point | decomp, 2026-11-24 |
 | `core2/1ED2190.c` | `func_800F9400`, `func_800F9444` | Declared `int` and have no return statement: the value in `$v0` is whatever `func_800C964C` left. No caller reads it; the port returns nothing | wave 4c step K0-E, C lookup |
 | `core2/1ECD170.c` | `func_800F44DC` | K&R definition `(param_0, param_1)` whose lookup call `func_800A4C88` has no return statement, as the same TU's matching declaration shows; the lookup's answer is taken from `$v0` | wave 4c step K0-E, C lookup |
+| `core2/1E6B900.c` | `func_80093738` | Takes the second model's ASSET (`secondary.model_id`), not the overrides: plan F9 and the deferred reason name the positional items wrongly | assembly, 2026-11-24 |
+| `core2/1E6B900.c` | `func_80092AD8`, `func_80093738` | Have no return statement of their own: the callee's result stays in `v0` (the port returns it) | assembly, 2026-11-24 |
+| `overlays/ba/hold.c` | `func_800136E4` | Is a label inside `func_800136D0`: the specification names the holder in `allow` (I13) | oracle, 2026-11-24 |
+| `overlays/ba/hold.c` | `func_808000E0_bahold` | Is not in the deferred list (only `func_80800088_bahold` is) but calls it as its tail: the port merges the two in `place_carried` (plan F22) | assembly, 2026-11-24 |
 
 The trial translations were quick and not checked against the assembly; each
 entry should be confirmed before it is acted on.

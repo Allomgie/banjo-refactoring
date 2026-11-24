@@ -5,14 +5,27 @@
 //! level-0 setters of the two blocks: [`EyeBlink::close_to_idle`] (`func_80095124`),
 //! [`EyeBlink::open`] (`func_8009518C`), [`Appearance::set_expression_after`] (`func_800A0D14`),
 //! [`Appearance::set_banjo_alone`] (`func_800A0D68`) and [`Appearance::set_feet`]
-//! (`func_800A0DB8`). `func_800A0714` (the part selectors) needs the player's blocks and the
-//! model world and is deferred (`mapping/deferred.toml`).
+//! (`func_800A0DB8`). Step K0-G ports [`apply_part_selectors`] (`func_800A0714`): the part
+//! selectors of the model draw, from the player's appearance block.
 //!
 //! Equivalence decisions:
 //! - The channel of an eyelid setter is an `int` in the original and indexes the four channels
 //!   without a test; a channel beyond the four writes beside the block. The callers pass
 //!   literals (glitch candidate): the port panics with a message of its own.
 //! - `func_8009518C` is declared `int` in the original and returns nothing a caller reads.
+//! - `func_800A0714` reads the appearance block's bytes +0x0D to +0x17 and its two eyelid floats
+//!   (+0x00, +0x04) and sets the parts of the model it is given; the eyelids pick a part by
+//!   `lerp(eyelid, 1, n)` truncated to an `int`. The two models of the multiplayer panes read a
+//!   byte of a ROM table by the pane of the player's view slot ([`PaneParts`]); a pane beyond the
+//!   table reads beside it and panics (glitch candidate).
+
+use crate::actors::framework::world::ModelRenderWorld;
+use crate::actors::player::PlayerSlot;
+use crate::actors::player::PlayersState;
+use crate::subsystems::camera::CameraState;
+use crate::subsystems::camera::player_control::player_pane;
+use bt_core::math::float::truncate_to_i32;
+use bt_core::math::scalar::lerp;
 
 /// T1. The blink sequence (`BaUnknown20`, 0xC bytes).
 #[derive(Clone, Copy, Debug, PartialEq, Default)]
@@ -96,6 +109,14 @@ pub struct BlinkTables {
     pub sequences: [Vec<BlinkEntry>; 3],
 }
 
+/// T9. The parts the two models of the multiplayer panes choose by the pane (ROM content, loaded at
+/// run time into `Players::appearance`): `first` is `D_80119250`, `second` is `D_80119254`.
+#[derive(Clone, Debug, Default)]
+pub struct PaneParts {
+    pub first: Vec<u8>,
+    pub second: Vec<u8>,
+}
+
 /// T3. One entry of a blink sequence (ROM content, 0xC bytes; R-1.10).
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct BlinkEntry {
@@ -171,6 +192,108 @@ impl Appearance {
     #[doc(alias = "func_800A0DB8")]
     pub fn set_feet(&mut self, value: i32) {
         self.feet = value as u8;
+    }
+}
+
+/// Sets the part selector of two parts to one value.
+fn set_pair<W: ModelRenderWorld>(world: &mut W, parts: [i32; 2], value: i32) {
+    world.set_part_selector(parts[0], value);
+    world.set_part_selector(parts[1], value);
+}
+
+/// The part a closed-to-open eyelid picks: the eyelid mapped from 1 up to `top`, truncated.
+fn eyelid_part(eyelid: f32, top: f32) -> i32 {
+    truncate_to_i32(lerp(eyelid, 1.0, top))
+}
+
+/// The byte of a pane table, or a panic for a pane beside the table.
+fn pane_part(table: &[u8], pane: i32, name: &str) -> i32 {
+    let part = usize::try_from(pane).ok().and_then(|pane| table.get(pane));
+    i32::from(*part.unwrap_or_else(|| {
+        panic!("apply_part_selectors: the pane {pane} is beside the {name} table")
+    }))
+}
+
+/// Clears the part selectors and sets them for a model from the player's appearance block: the
+/// face, hands, feet, pack and legs the states chose and the eyelids' parts; each model has its
+/// own parts. A model without parts leaves the selectors cleared.
+///
+/// # Panics
+///
+/// "apply_part_selectors: the pane … is beside the table …" for a pane the ROM tables of the
+/// models 0x988 and 0x98D do not cover (glitch candidate: the original reads beside the table);
+/// "view slot out of range" for a player outside the eight view slots.
+#[doc(alias = "func_800A0714")]
+pub fn apply_part_selectors<W: PlayersState + ModelRenderWorld + CameraState>(
+    world: &mut W,
+    player: PlayerSlot,
+    model_id: i32,
+) {
+    let look = world.player(player).appearance;
+    world.clear_part_selectors();
+    match model_id {
+        0x607 | 0x608 | 0x61F | 0x992 => {
+            if look.banjo_alone == 0 {
+                set_pair(world, [9, 15], i32::from(look.expression));
+                set_pair(world, [10, 16], i32::from(look.leg_pose));
+                set_pair(world, [11, 17], i32::from(look.beak_pose));
+                let feet = i32::from(look.feet);
+                set_pair(world, [34, 38], feet);
+                set_pair(world, [35, 39], feet);
+                let legs = i32::from(look.long_legs) + 1;
+                set_pair(world, [42, 46], legs);
+                set_pair(world, [43, 47], legs);
+            }
+            let pack = i32::from(look.pack_shown);
+            for part in [3, 4, 7, 18] {
+                world.set_part_selector(part, pack);
+            }
+            set_pair(world, [53, 57], eyelid_part(look.eyelids[0], 8.0));
+            set_pair(world, [52, 56], eyelid_part(look.eyelids[1], 8.0));
+        }
+        0x61C | 0x83A | 0x993 => {
+            world.set_part_selector(3, if look.torpedo_pose != 0 { 2 } else { 1 });
+            let feet = i32::from(look.feet);
+            set_pair(world, [6, 7], feet);
+            let legs = i32::from(look.long_legs) + 1;
+            set_pair(world, [4, 5], legs);
+            world.set_part_selector(0x33, eyelid_part(look.eyelids[0], 5.0));
+            world.set_part_selector(0x32, eyelid_part(look.eyelids[1], 5.0));
+        }
+        0x665 => {
+            world.set_part_selector(4, i32::from(look.idle_hands));
+            world.set_part_selector(5, i32::from(look.casting_hands));
+            world.set_part_selector(1, eyelid_part(look.eyelids[1], 4.0));
+        }
+        0x60D => {
+            world.set_part_selector(1, eyelid_part(look.eyelids[0], 4.0));
+            world.set_part_selector(2, eyelid_part(look.eyelids[1], 4.0));
+        }
+        0x609 => {
+            world.set_part_selector(0x33, eyelid_part(look.eyelids[0], 4.0));
+            world.set_part_selector(0x32, eyelid_part(look.eyelids[1], 4.0));
+        }
+        0x60B | 0x60C | 0x623 | 0x624 | 0x626 | 0x998 => {
+            world.set_part_selector(0x33, eyelid_part(look.eyelids[0], 5.0));
+            world.set_part_selector(0x32, eyelid_part(look.eyelids[1], 5.0));
+        }
+        0x988 => {
+            let pane = player_pane(world, player);
+            let part = pane_part(&world.players().appearance.pane_parts.first, pane, "first");
+            set_pair(world, [5, 4], part);
+            world.set_part_selector(3, i32::from(look.first_person_part));
+        }
+        0x98D => {
+            let pane = player_pane(world, player);
+            let part = pane_part(
+                &world.players().appearance.pane_parts.second,
+                pane,
+                "second",
+            );
+            world.set_part_selector(4, part);
+        }
+        0x984 | 0x986 => world.set_part_selector(1, i32::from(look.first_person_part)),
+        _ => {}
     }
 }
 

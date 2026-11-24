@@ -3,8 +3,9 @@
 //! Declared by wave 4c's step K0-D; the plan `4c/g5/model.md` fills it in. Step K0-c ports the
 //! level-0 readers and setters that work on the block alone (the player's word at +0x50 points
 //! to it). The functions that reach the asset cache, the point buffer, the model render world or
-//! the transformation (`func_80092AD8`, `func_80093738`, `func_80093528`,
-//! `func_80800000_bapreload`) are deferred (`mapping/deferred.toml`): they need a whole player.
+//! the transformation need a whole player: step K0-G ports them ([`model_bone_overrides`]
+//! `func_80092AD8`, [`secondary_model_asset`] `func_80093738`, [`reset_model_marks`]
+//! `func_80093528`, [`multiplayer_form_model`] `func_80800000_bapreload`).
 //!
 //! Equivalence decisions:
 //! - The readers return the field's own type: `drawn` is a `bool` (the block keeps 0 and 1, plan
@@ -14,7 +15,12 @@
 //! - `func_800932CC` compares its `int` argument with the stored byte before it narrows the
 //!   argument to a byte; the port keeps that order.
 
+use crate::actors::framework::components::BoneMatricesId as FrameworkBoneMatricesId;
 use crate::actors::framework::markers::MarkerId;
+use crate::actors::framework::world::{AssetRef, BoneOverridesRef, ModelRenderWorld, ModelWorld};
+use crate::actors::player::{PlayerSlot, PlayersState, TransformationId};
+use crate::subsystems::camera::{CameraState, player_control::player_pane};
+use crate::world::manager::{ManagerWorld, MapOptions};
 use bt_core::math::matrix::Mat4;
 use bt_core::math::trig::normalize_degrees;
 use bt_core::math::vec3::Vec3;
@@ -301,6 +307,104 @@ impl PlayerModel {
         self.secondary.skin_matrices = None;
         self.skin_matrices = None;
     }
+}
+
+/// The point buffers of the player's models, cleared in place (`func_800DBEB0`).
+///
+/// D-4b-5 (step K0-G): [`EngineWorld`](crate::actors::framework::world::EngineWorld) gives a
+/// point buffer to read, to add and to take back, none to change in place; the frame's reset
+/// clears the buffer without giving up its handle. Required with the world of step 4d.
+pub trait ModelPointsWorld {
+    /// Sets every point of the buffer to the origin (`ModelPoints::clear`).
+    fn clear_model_points(&mut self, points: ModelPointsHandle);
+}
+
+/// The list of bone overrides of the player's model, `None` when the model has none
+/// (`func_80092AD8`: the bone matrices' block of the model's handle, then its list).
+#[doc(alias = "func_80092AD8")]
+pub fn model_bone_overrides<W: PlayersState + ModelRenderWorld>(
+    world: &mut W,
+    player: PlayerSlot,
+) -> Option<BoneOverridesRef> {
+    let matrices = world
+        .player(player)
+        .model
+        .bone_matrices
+        .map(|id| FrameworkBoneMatricesId(id.0));
+    world.bone_overrides(matrices)
+}
+
+/// The asset of the second model (`func_80093738`; the id is kept as an asset id, 0 to 0xFFFF).
+///
+/// \[D\] The original has no `return`: the asset cache's result stays in the result register
+/// and the callers read it there; the port returns it.
+#[doc(alias = "func_80093738")]
+pub fn secondary_model_asset<W: PlayersState + ModelWorld>(
+    world: &mut W,
+    player: PlayerSlot,
+) -> Option<AssetRef> {
+    let id = world.player(player).model.secondary.model_id;
+    world.cached_asset(id as u16)
+}
+
+/// Starts a frame: the model is not drawn, its points are cleared and not filled, the second
+/// model's zone is not looked up and neither model is posed (`func_80093528`).
+///
+/// # Panics
+///
+/// "reset_model_marks: the model has no point buffer" for a model without one (the original
+/// clears through the NULL pointer; row of the DEVIATIONS file).
+#[doc(alias = "func_80093528")]
+pub fn reset_model_marks<W: PlayersState + ModelPointsWorld>(world: &mut W, player: PlayerSlot) {
+    world.player_mut(player).model.drawn = false;
+    let points = world
+        .player(player)
+        .model
+        .points
+        .expect("reset_model_marks: the model has no point buffer");
+    world.clear_model_points(points);
+    let model = &mut world.player_mut(player).model;
+    model.points_filled = false;
+    model.secondary.zone_looked_up = false;
+    model.secondary.posed = false;
+    model.posed = false;
+}
+
+/// The model and the tint of a transformation in multiplayer: the pair the form's table gives
+/// the player's pane (the player's slot outside a split-screen map), for the transformations the
+/// table covers; the plain model 0x607 for any other, the Clockwork Kazooie's 0x60E for its form
+/// (`func_80800000_bapreload`). The tables of [`ModelTables::multiplayer_models`] are in the order
+/// Banjo-Kazooie, Kazooie, Bee, Submarine (the original's addresses `D_808002F0` to
+/// `D_80800320`).
+///
+/// # Panics
+///
+/// "multiplayer_form_model: the pane {pane} is beside the table" for a pane the table does not
+/// have (glitch candidate: the original reads beside the table; the rows are four).
+#[doc(alias = "func_80800000_bapreload")]
+pub fn multiplayer_form_model<W: PlayersState + ManagerWorld + CameraState>(
+    world: &mut W,
+    player: PlayerSlot,
+    form: i32,
+) -> (i16, i16) {
+    let table = match u8::try_from(form).map(TransformationId) {
+        Ok(TransformationId::BANJO_KAZOOIE) => 0,
+        Ok(TransformationId::KAZOOIE) => 1,
+        Ok(TransformationId::BEE) => 2,
+        Ok(TransformationId::SUBMARINE) => 3,
+        Ok(TransformationId::CLOCKWORK_KAZOOIE) => return (0x60E, 0),
+        _ => return (0x607, 0),
+    };
+    let row = if world.map_has(MapOptions::SPLIT_SCREEN) {
+        player_pane(world, player)
+    } else {
+        player.0
+    };
+    let pair = usize::try_from(row)
+        .ok()
+        .and_then(|row| world.players().appearance.models.multiplayer_models[table].get(row))
+        .unwrap_or_else(|| panic!("multiplayer_form_model: the pane {row} is beside the table"));
+    (pair.model, pair.tint)
 }
 
 #[cfg(test)]

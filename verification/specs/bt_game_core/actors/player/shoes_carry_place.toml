@@ -1,0 +1,65 @@
+# Harness specification for bt_game_core::actors::player::abilities::carry
+# (docs/VERIFICATION.md §4; wave 4c step K0-G, plan g6/shoes.md C20, F22): the placement of the
+# carried actor (func_808000E0_bahold of overlays/ba/hold.c, which calls its tail
+# func_80800088_bahold for real: the port's `place_carried` is the two merged). The block (0x10
+# bytes) is the object behind the player's word at +0x9C: the height (+0x0), the yaw offset (+0x4)
+# and the held word (+0x8; the marker's number, 1 to 199: the port's MarkerId, whose table has 200 markers (I18: the actor of a marker beyond is a stub the port has no entry for), see
+# shoes_carry.toml).
+#
+# The three callees outside the unit are stubs: the main player's rotation (func_8008FF40, an out
+# vector: it is the main player's, not the carrier's), the middle of the carrier's model points
+# (func_80092D44, an out vector) and the actor of the marker (func_80106790; one actor object with
+# the position, the yaw and the lifecycle word, whose bit 23 decides whether the actor moves). The
+# wrap of an angle to 0 to 360 (func_800136E4) runs for real.
+#
+# Held 0 (nothing carried: the original looks the marker 0 up) is a glitch candidate outside the
+# domain (the port panics, DEVIATIONS row).
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+module = "bt_game_core::actors::player::abilities::carry"
+tu = "overlays/ba/hold.c"
+overlay = "bahold"
+verification = "snapshot"
+callees = "function"
+cases = 500
+
+[[layout]]
+name = "PlayerState"
+size = 0x19C
+fields = [
+  { offset = 0x9C, type = "ptr", name = "carry", points_to = "CarryBlock" },
+]
+
+[[layout]]
+name = "CarryBlock"
+size = 0x10
+fields = [
+  { offset = 0x0, type = "f32", name = "height", range = [-100.0, 100.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x4, type = "f32", name = "yaw_offset", range = [-720.0, 720.0], special = [0.0, -0.0, 90.0, 180.0, 360.0, -360.0] },
+  { offset = 0x8, type = "u32", name = "held", range = [1, 199], special = [1, 2, 199] },
+]
+
+[[layout]]
+name = "CarriedActor"
+size = 0x70
+fields = [
+  { offset = 0x04, type = "f32[3]", name = "position", range = [-10000.0, 10000.0], special = [0.0, -0.0] },
+  { offset = 0x48, type = "f32", name = "yaw", range = [0.0, 360.0], special = [0.0, 360.0] },
+  { offset = 0x64, type = "u32", name = "lifecycle", special = [0, 0x800000, 0xFFFFFFFF, 0x7FFFFFFF, 0xFF7FFFFF] },
+]
+
+[[function]]
+original = "func_808000E0_bahold"
+rust = "place_carried"
+b10 = "a sum of angles just above the smallest normal float: the wrap of the angle (func_800136E4) multiplies by 1/360, the product is subnormal; the console flushes it to zero, the host keeps it. The angles are the main player's rotation and the carry's yaw offset, none that decays towards 1e-38 (unreachable, findings report)."
+traps = "float_to_int"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+allow = ["func_80800088_bahold", "func_800136D0"]
+stubs = [
+  { callee = "func_8008FF40", args = [{ out = "f32[3]", range = [-720.0, 720.0], special = [0.0, 359.0, 360.0, -90.0] }] },
+  { callee = "func_80092D44", args = ["ptr", { out = "f32[3]", range = [-10000.0, 10000.0], special = [0.0, -0.0] }] },
+  { callee = "func_80106790", args = ["i32"], returns = "ptr", object = "CarriedActor*" },
+]
+notes = "The carried actor goes to the middle of the model points a height higher and turns to the main player's yaw plus the offset, if its hand-over bit (23) is set; else it stays."

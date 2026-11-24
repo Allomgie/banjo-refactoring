@@ -50,3 +50,7 @@ None: the plan names no entry of `mapping/deferred.toml` for these functions.
 - Runner: `cargo fmt`, `cargo clippy --release --all-targets -- -D warnings` (one lint, `unnecessary_lazy_evaluations` in the shoes adapter, fixed), `cargo test --release -p port_tests --test <adapter> -- --nocapture`: pass, 0 mismatches in every row above.
 - The whole suite (`gate_full.sh 2 --no-stamp`) and the mutation job run once for all 12 plans of this step (K0-c); their results are in the final answer to the coordinator (mutation round 1: ticket w2-0001, 90 mutants, 90 caught by the oracle, `mut/w2-0001/result.md`).
 - No rustc ICE occurred.
+
+## Wave 4c step K0-G
+
+`func_80800088_bahold` is merged with its caller `func_808000E0_bahold` into `carry::place_carried` (F22); 500 cases, 0 mismatches (`shoes_carry_place.toml`; `allow` names `func_800136D0`, the holder of the label `func_800136E4`, I13). The carried word is narrowed to the marker table's 1 to 199 (I18); marker 0 is a glitch candidate (the port panics "place_carried: the player carries nothing"). The main player's rotation and the actor of the marker are plain port functions: the adapter asks their stubs itself in the original's order (see `actors_player_k0g_4c.md`). Details: `actors_player_k0g_4c.md`.

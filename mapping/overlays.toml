@@ -234,7 +234,7 @@ merge_with = ["overlays/ba/packctrl.c"]
 rust_notes = "State 0-7 -> enum BackpackModel; asset/vertex handles become owned resources with Drop instead of manual free in set_state."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "in_progress"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -658,7 +658,7 @@ merge_with = []
 rust_notes = "Held actor as an actor handle (Option<ActorId>) instead of a raw pointer; the bitfield write into the actor struct becomes a method on the actor."
 asm_only = []
 open_questions = "May be merged into the abilities leaf that receives the hold part of core2/1E68670.c."
-status = "planned"
+status = "in_progress"
 verification = "snapshot"
 
 [[tu.target]]
@@ -917,7 +917,7 @@ merge_with = ["core2/1E6B900.c"]
 rust_notes = "Const tables + a match; part of the model selection of the player model component."
 asm_only = []
 open_questions = "The name 'preload' suggests it was also used to preload assets; only the selection logic is in this TU."
-status = "planned"
+status = "in_progress"
 verification = "snapshot"
 verification_source = "auto"
 

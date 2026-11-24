@@ -26,6 +26,8 @@ pub struct AppearanceData {
     pub models: model::ModelTables,
     /// The blink sequences (`face`).
     pub blinks: face::BlinkTables,
+    /// `D_80119250`, `D_80119254` (`face`): the parts of the models 0x988 and 0x98D by pane.
+    pub pane_parts: face::PaneParts,
     /// `D_80117E90`, `D_80117E9C` (`bone_overrides`).
     pub bone_defaults: bone_overrides::BoneOverrideDefaults,
     /// The spring-back's sounds (`squash`).

@@ -49,3 +49,7 @@ None: the plan names no entry of `mapping/deferred.toml` for these functions.
 - Runner: `cargo fmt`, `cargo clippy --release --all-targets -- -D warnings` (one lint, `unnecessary_lazy_evaluations` in the shoes adapter, fixed), `cargo test --release -p port_tests --test <adapter> -- --nocapture`: pass, 0 mismatches in every row above.
 - The whole suite (`gate_full.sh 2 --no-stamp`) and the mutation job run once for all 12 plans of this step (K0-c); their results are in the final answer to the coordinator (mutation round 1: ticket w2-0001, 90 mutants, 90 caught by the oracle, `mut/w2-0001/result.md`).
 - No rustc ICE occurred.
+
+## Wave 4c step K0-G
+
+`func_800A0714` is ported as `face::apply_part_selectors` (625 cases, 0 traps, 0 mismatches, `face_parts.toml`; `allow` names `func_800F1214`). The tables `D_80119250` and `D_80119254` are `AppearanceData::pane_parts` (`PaneParts`, a declaration added by this step). Glitch candidate: a pane beyond the four (the port panics, "apply_part_selectors: the pane N is beside the table"); pane domain 0 to 3. Details: `actors_player_k0g_4c.md`.

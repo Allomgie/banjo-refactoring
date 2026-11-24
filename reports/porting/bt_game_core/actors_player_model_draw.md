@@ -47,3 +47,7 @@ None: the plan names no entry of `mapping/deferred.toml` for these functions.
 - Runner: `cargo fmt`, `cargo clippy --release --all-targets -- -D warnings` (one lint, `unnecessary_lazy_evaluations` in the shoes adapter, fixed), `cargo test --release -p port_tests --test <adapter> -- --nocapture`: pass, 0 mismatches in every row above.
 - The whole suite (`gate_full.sh 2 --no-stamp`) and the mutation job run once for all 12 plans of this step (K0-c); their results are in the final answer to the coordinator (mutation round 1: ticket w2-0001, 90 mutants, 90 caught by the oracle, `mut/w2-0001/result.md`).
 - No rustc ICE occurred.
+
+## Wave 4c step K0-G
+
+Ported: `update_model_transform` (`func_80092018`, 400 cases, B-10 and `float_to_int` traps declared in `model_draw_world.toml`) and `detail_model_asset` (`func_80093F7C`, 402 cases), 0 mismatches. The transform runs on the matrix stack with core1's helpers for real (`install_tables`). Asset ids 0 to 3 (I18); `keep_in_use` 0 or 1. Details: `actors_player_k0g_4c.md`.

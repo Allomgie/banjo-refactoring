@@ -1710,7 +1710,7 @@ evidence = "Model part: getSize 0x118; draw func_80092444 is gated by mask bit 0
 merge_with = ["core2/1E79FD0.c", "core2/1E71B00.c"]
 rust_notes = "Split into two Rust files (player::model, player::eggs). Model: s16/u8 asset handles allocated from the asset cache (func_800ADFE0/func_800AE020) -> owned handles with Drop; draw callbacks passed as fn pointers to the renderer (func_800DF47C(func_80092234, p)) -> closures/trait. Many tiny getters/setters become struct fields. The heap-free check (func_8001BDAC) to pick a high-detail model is an N64 memory trick that can be dropped (always allow). Egg list tables D_80117E30/E3C are static data -> const arrays."
 open_questions = "Role of the secondary model slot at +0x90 (first-person hands vs. split-up Kazooie) and of the companion actor 0x215 (shadow/marker?) is not confirmed. Egg ids per list index not mapped."
-status = "planned"
+status = "in_progress"
 verification = "snapshot"
 
 [[tu.target]]

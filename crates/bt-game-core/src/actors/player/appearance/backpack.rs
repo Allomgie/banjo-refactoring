@@ -1,11 +1,30 @@
 //! The backpack and its pose (`Backpack`, `BackpackPose`).
 //!
 //! Declared by wave 4c's step K0-D as an empty file; the plan `4c/g5/backpack.md` fills it in
-//! its own step (nothing is ported here yet).
+//! its own step. Wave 4c's step K0-G ports the four functions that K0-c deferred for want of a
+//! constructible player: [`free_controller`] (`__babackpack_free`), [`create_controller`]
+//! (`func_8080003C_babackpack`), [`backpack_asset`] (`babackpack_entrypoint_1`) and
+//! [`vertex_block`] (`func_8080021C_babackpack`).
+//!
+//! Equivalence decisions:
+//! - The controller of state 7 is the backpack's own field (`controller`, `None` for NULL); the
+//!   pose cache is taken out of the world while the controller claims or gives back its slots
+//!   (the world is the controller's evaluator too), as the animation pool does.
+//! - `__babackpack_free` frees whatever the pointer holds; with no controller the original
+//!   reads through NULL: the port panics (glitch candidate).
+//! - `func_8080003C_babackpack` reads the player's own animation timer
+//!   (`baanim_getTimer`, the timer of the player's animation controller); a player without one
+//!   panics (the original reads through NULL).
 
+use crate::actors::framework::world::{
+    AssetRef, EngineWorld, ModelRenderWorld, ModelWorld, VertexBufferRef,
+};
+use crate::actors::player::PlayerSlot;
+use crate::actors::player::PlayersState;
 use bt_core::math::vec3::Vec3;
 use bt_render::animation::AnimationEvaluator;
 use bt_render::animation::controller::AnimationController;
+use bt_render::animation::controller::PlaybackType;
 use bt_render::model::settings::ModelPointsHandle;
 use bt_render::model::vertex_instances::InstanceId;
 
@@ -85,4 +104,86 @@ impl BackpackState {
     pub const SNOOZE: Self = Self(6);
     /// 7: Kazooie's form model with its own animation (the Breegull bash).
     pub const BREEGULL: Self = Self(7);
+}
+
+/// The animation the backpack's controller plays in state 7 (the Breegull bash's pack).
+const CONTROLLER_ANIMATION: i16 = 0x21;
+/// How long the backpack's animation lasts: far longer than it plays (the playback is "once").
+const CONTROLLER_DURATION: f32 = 1000.0;
+
+/// Frees the backpack's controller (state 7's) and clears the field.
+///
+/// # Panics
+///
+/// "free_controller: the backpack has no controller" where the original reads through NULL
+/// (glitch candidate).
+#[doc(alias = "__babackpack_free")]
+pub fn free_controller<W: PlayersState + EngineWorld>(world: &mut W, player: PlayerSlot) {
+    let controller = world
+        .player_mut(player)
+        .backpack
+        .controller
+        .take()
+        .expect("free_controller: the backpack has no controller");
+    let mut cache = std::mem::take(world.pose_cache_mut());
+    controller.free(&mut cache, world);
+    *world.pose_cache_mut() = cache;
+}
+
+/// Makes the backpack's controller: a new one that plays the animation 0x21 once, without a smooth
+/// transition, from the player's animation timer, for 1000 seconds, started and evaluated once.
+///
+/// # Panics
+///
+/// "create_controller: the player has no animation controller" where the original reads the
+/// player's timer through NULL (glitch candidate).
+#[doc(alias = "func_8080003C_babackpack")]
+pub fn create_controller<W: PlayersState + EngineWorld>(world: &mut W, player: PlayerSlot) {
+    let timer = world
+        .player(player)
+        .animation
+        .controller
+        .as_ref()
+        .expect("create_controller: the player has no animation controller")
+        .animation_timer();
+    let settings = *world.animation_settings();
+    let mut cache = std::mem::take(world.pose_cache_mut());
+    let mut controller =
+        bt_render::animation::controller::AnimationController::new(&mut cache, &settings);
+    controller.set_smooth_transition(false);
+    controller.set_animation_index(CONTROLLER_ANIMATION);
+    controller.set_animation_timer(timer);
+    controller.set_playback_type(PlaybackType::Once);
+    controller.set_duration(CONTROLLER_DURATION);
+    controller.start();
+    controller.evaluate(&mut cache, world);
+    *world.pose_cache_mut() = cache;
+    world.player_mut(player).backpack.controller = Some(controller);
+}
+
+/// The backpack model's asset, loaded on a miss; `None` while the model id is 0 and when the cache
+/// cannot give it.
+#[doc(alias = "babackpack_entrypoint_1")]
+pub fn backpack_asset<W: PlayersState + ModelWorld>(
+    world: &mut W,
+    player: PlayerSlot,
+) -> Option<AssetRef> {
+    let id = world.player(player).backpack.model_id;
+    if id == 0 {
+        return None;
+    }
+    // The original passes the word to a function of a 16-bit id.
+    world.cached_asset(id as u16)
+}
+
+/// The vertex buffer of the backpack's instance for the current flip; `None` without an instance.
+#[doc(alias = "func_8080021C_babackpack")]
+pub fn vertex_block<W: PlayersState + ModelRenderWorld>(
+    world: &mut W,
+    player: PlayerSlot,
+) -> Option<VertexBufferRef> {
+    let backpack = &world.player(player).backpack;
+    let (instance, flip) = (backpack.instance, u32::from(backpack.buffer_flip));
+    instance?;
+    world.instance_buffer(instance, flip)
 }

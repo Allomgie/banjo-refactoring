@@ -1,9 +1,15 @@
 //! The carried item (`Carry`).
 //!
 //! Declared by wave 4c's step K0-D; the plan `4c/g6/shoes.md` fills it in. Step K0-c ports
-//! [`Carry::held`] (`bahold_entrypoint_5`).
+//! [`Carry::held`] (`bahold_entrypoint_5`); step K0-G ports [`place_carried`]
+//! (`func_808000E0_bahold` with its tail `func_80800088_bahold`, merged: plan F22).
 
 use crate::actors::framework::markers::MarkerId;
+use crate::actors::framework::world::ActorWorld;
+use crate::actors::player::api::main_player::main_player_rotation;
+use crate::actors::player::appearance::AppearanceWorld;
+use crate::actors::player::{PlayerSlot, PlayersState};
+use bt_core::math::trig::normalize_degrees;
 
 /// U2 T2. +0x9C (0x10 bytes).
 #[derive(Default)]
@@ -20,6 +26,39 @@ impl Carry {
     #[doc(alias = "bahold_entrypoint_5")]
     pub fn held(&self) -> Option<MarkerId> {
         self.held
+    }
+}
+
+/// Puts what the player carries over the player's model: at the middle of the model's points, a
+/// height higher, turned by the main player's yaw plus the carry's yaw offset (the original takes
+/// the main player's rotation, not the carrier's); the carried actor moves only while its
+/// hand-over bit (lifecycle bit 23) is set (`func_808000E0_bahold`; its tail `func_80800088_bahold`
+/// is the move).
+///
+/// # Panics
+///
+/// "place_carried: the player carries nothing" for a carry with no marker (the original looks the
+/// marker 0 up: glitch candidate, DEVIATIONS row), and as [`normalize_degrees`] for a yaw beyond
+/// about 7.7e11 degrees.
+#[doc(alias = "func_808000E0_bahold")]
+#[doc(alias = "func_80800088_bahold")]
+pub fn place_carried<W: PlayersState + ActorWorld + AppearanceWorld>(
+    world: &mut W,
+    player: PlayerSlot,
+) {
+    let mut rotation = main_player_rotation(world);
+    let mut position = world.model_mid_point(player);
+    let carry = &world.player(player).carry;
+    let (height, yaw_offset, held) = (carry.height, carry.yaw_offset, carry.held);
+    rotation.y = normalize_degrees(rotation.y + yaw_offset);
+    position.y += height;
+    let held = held.expect("place_carried: the player carries nothing");
+    let framework = world.framework_mut();
+    let index = framework.actors.of_marker(&framework.markers, held);
+    let actor = framework.actors.get_mut(index);
+    if actor.lifecycle.hand_over_pending() {
+        actor.position = position;
+        actor.rotation.y = rotation.y;
     }
 }
 
