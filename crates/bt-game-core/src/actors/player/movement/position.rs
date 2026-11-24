@@ -8,7 +8,7 @@
 use bt_core::math::vec3::Vec3;
 
 /// T5. +0xE4.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Default)]
 pub struct Position {
     pub current: Vec3,
     pub previous: Vec3,

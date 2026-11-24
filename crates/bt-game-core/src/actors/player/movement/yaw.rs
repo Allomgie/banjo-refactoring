@@ -10,7 +10,7 @@ use bt_core::math::trig::normalize_degrees;
 
 // ---- movement_pose
 /// T1. +0xF8 (`BaYaw`).
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Yaw {
     pub angle: f32,
     pub ideal: f32,

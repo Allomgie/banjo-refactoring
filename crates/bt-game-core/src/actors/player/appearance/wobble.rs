@@ -4,7 +4,7 @@
 //! its own step (nothing is ported here yet).
 
 /// T6. The wobble (`BaWobble`, 0x20 bytes).
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Default)]
 pub struct Wobble {
     pub min_scale: f32,     // +0x00
     pub max_scale: f32,     // +0x04
@@ -19,7 +19,7 @@ pub struct Wobble {
 }
 
 /// T7. Whether the wobble runs (+0x0C) \[O2: 0, 1, 2 are written; only 2 runs\].
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub struct WobbleMode(pub u8);
 impl WobbleMode {
     pub const CLEARED: Self = Self(0);
@@ -28,7 +28,7 @@ impl WobbleMode {
 }
 
 /// T8. The ramp (+0x1C) \[O2: 1, 2, 3 are written; the update reacts to 2 and 3\].
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub struct WobbleRamp(pub u8);
 impl WobbleRamp {
     pub const NONE: Self = Self(1);

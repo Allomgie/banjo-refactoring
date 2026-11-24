@@ -1,0 +1,84 @@
+# Harness specification for bt_game_core::actors::player::party (the party's functions that call
+# the world) (docs/VERIFICATION.md §4; wave 4c step K0-E, plan g1/party_members.md F9, F15, F20):
+# func_800F8D80 (restore_camera), 911C (set_party_mode), 9400 (reveal_screen) and 9444
+# (cover_screen) of core2/1ED2190.c.
+#
+# The callees are stubs, and the port's world services call them: func_800F8D80 queues the
+# placement of a player's camera at two vectors of a parked member (_plcamera_entrypoint_12 with
+# the player and the pointers to the member's +4 and +0x10), func_800F911C pauses the air's timer
+# (func_800CF840: 0 when it leaves the swapping mode 3, 1 when it enters it) around the store of
+# the party's mode byte D_801354F8, func_800F9400 and func_800F9444 start the screen transition
+# of a listed entry (func_800C964C: 0xC and 0xD for the transformation 0xA or 1, 0xE and 0xF for
+# any other). The stubs' logs are compared.
+#
+# func_800F9400 and func_800F9444 are K&R definitions (`int`, no return statement): the port
+# returns nothing. Their argument is a transformation id (a byte, drawn over its whole domain);
+# the party's mode is a byte too.
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+
+module = "bt_game_core::actors::player::party"
+tu = "core2/1ED2190.c"
+verification = "snapshot"
+callees = "function"
+cases = 300
+
+# A parked member (0x3C bytes): the two camera vectors of the record that the restore passes on.
+[[layout]]
+name = "Member"
+size = 0x3C
+fields = [
+  { offset = 0x04, type = "f32[3]", name = "camera_position", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x10, type = "f32[3]", name = "camera_rotation", range = [-360.0, 360.0], special = [0.0, -0.0, 90.0] },
+]
+
+[[state]]
+name = "party_mode"
+global = "D_801354F8"
+type = "u8"
+special = [0, 1, 2, 3, 4, 0xFF]
+
+[[function]]
+original = "func_800F8D80"
+rust = "restore_camera"
+inputs = [
+  { name = "player", type = "i32", range = [0.0, 7.0], special = [0, 1, 7] },
+  { name = "member", type = "Member*" },
+]
+stubs = [
+  { callee = "_plcamera_entrypoint_12", args = ["i32", "f32[3]", "f32[3]"] },
+]
+notes = "Queues the player's camera at the member's two vectors; the port takes the member by its index in the party's vector."
+
+[[function]]
+original = "func_800F911C"
+rust = "set_party_mode"
+inputs = [
+  { name = "mode", type = "u8", special = [0, 1, 2, 3, 4, 0xFF] },
+]
+stubs = [
+  { callee = "func_800CF840", args = ["i32"] },
+]
+notes = "Stores the mode byte; pauses the air's timer when leaving the swapping mode (3) and resumes it when entering."
+
+[[function]]
+original = "func_800F9400"
+rust = "reveal_screen"
+inputs = [
+  { name = "who", type = "u8", special = [0, 1, 9, 10, 11, 12, 255] },
+]
+stubs = [
+  { callee = "func_800C964C", args = ["i32"] },
+]
+notes = "Starts the transition that reveals the screen: 0xC for Banjo (0xA) or Banjo-Kazooie (1), else 0xE."
+
+[[function]]
+original = "func_800F9444"
+rust = "cover_screen"
+inputs = [
+  { name = "who", type = "u8", special = [0, 1, 9, 10, 11, 12, 255] },
+]
+stubs = [
+  { callee = "func_800C964C", args = ["i32"] },
+]
+notes = "Starts the transition that covers the screen: 0xD for Banjo (0xA) or Banjo-Kazooie (1), else 0xF."

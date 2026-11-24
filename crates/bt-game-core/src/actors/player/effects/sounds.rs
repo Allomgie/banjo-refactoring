@@ -16,7 +16,7 @@ use crate::actors::player::lifecycle::LifecycleWorld;
 use bt_audio::sfx::SourceId;
 
 /// T1. The sounds (0x20 bytes).
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Default)]
 pub struct PlayerSounds {
     /// +0x00: the source of the step sounds and the step cycle.
     pub step_source: SourceId,
@@ -43,7 +43,7 @@ pub struct PlayerSounds {
 }
 
 /// T2. The tables of the file (`D_80119200`, `D_80119208`, `D_80119210`: ROM content).
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Default)]
 pub struct SoundTables {
     /// The step cycle's four sounds.
     pub step_cycle: Vec<i16>,

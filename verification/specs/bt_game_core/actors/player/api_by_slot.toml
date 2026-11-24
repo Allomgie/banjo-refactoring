@@ -1,0 +1,58 @@
+# Harness specification for bt_game_core::actors::player::api::queries (by-slot items)
+# (docs/VERIFICATION.md §4; wave 4c step K0-E, plan g1/api_by_slot.md F7): func_800F5950
+# (extent_bounds_of) of core2/1ECE0B0.c.
+#
+# The original reads the player's pointer from D_80135490 without a test and asks func_800A3148
+# (the player's cylinder: radius, middle, span: three float out-parameters; 4c's lifecycle,
+# `LifecycleWorld::extent`, a stub here) for its extent. It stores the upper end (middle plus
+# half the span), the lower end (middle minus half the span) and the radius through its three
+# pointers. The slot is one of the eight (the callers loop over them); the pointer is drawn NULL
+# in some cases, which the stub only logs. The roster block is the pointer words of D_80135490
+# (party_roster.toml draws the same words with the globals after them).
+module = "bt_game_core::actors::player::api::queries"
+tu = "core2/1ECE0B0.c"
+verification = "snapshot"
+callees = "function"
+cases = 500
+
+[[layout]]
+name = "PlayerState"
+size = 0x19C
+fields = [
+  { offset = 0x17C, type = "i32", name = "active", special = [0, 1, 2, -1] },
+]
+
+[[layout]]
+name = "Roster"
+size = 0x20
+fields = [
+  { offset = 0x00, type = "ptr", name = "slot0", points_to = "PlayerState", nullable = true },
+  { offset = 0x04, type = "ptr", name = "slot1", points_to = "PlayerState", nullable = true },
+  { offset = 0x08, type = "ptr", name = "slot2", points_to = "PlayerState", nullable = true },
+  { offset = 0x0C, type = "ptr", name = "slot3", points_to = "PlayerState", nullable = true },
+  { offset = 0x10, type = "ptr", name = "slot4", points_to = "PlayerState", nullable = true },
+  { offset = 0x14, type = "ptr", name = "slot5", points_to = "PlayerState", nullable = true },
+  { offset = 0x18, type = "ptr", name = "slot6", points_to = "PlayerState", nullable = true },
+  { offset = 0x1C, type = "ptr", name = "slot7", points_to = "PlayerState", nullable = true },
+]
+
+[[state]]
+name = "roster"
+global = "D_80135490"
+layout = "Roster"
+count = 1
+
+[[function]]
+original = "func_800F5950"
+rust = "extent_bounds_of"
+b10 = "the stub's span just above the smallest normal float, halved, is subnormal; the console flushes it to zero, the host keeps it, so the sum with the middle differs (B-10, docs/DEVIATIONS.md section 5); the cylinder's numbers are the game's collision sizes (radius, height of a few hundred units), never that close to the smallest normal float"
+inputs = [
+  { name = "slot", type = "i32", range = [0.0, 7.0], special = [0, 1, 6, 7] },
+  { name = "top", type = "f32[1]", range = [-1000.0, 1000.0] },
+  { name = "bottom", type = "f32[1]", range = [-1000.0, 1000.0] },
+  { name = "radius", type = "f32[1]", range = [-1000.0, 1000.0] },
+]
+stubs = [
+  { callee = "func_800A3148", args = ["ptr", { out = "f32", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] }, { out = "f32", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0, 100.0] }, { out = "f32", range = [-1000.0, 1000.0], special = [0.0, -0.0, 2.0, 100.0] }] },
+]
+notes = "Stores the cylinder's upper end (middle + span * 0.5), lower end (middle - span * 0.5) and radius through the three pointers."

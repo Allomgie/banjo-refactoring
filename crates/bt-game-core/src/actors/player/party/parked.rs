@@ -1,14 +1,18 @@
 //! The parked members of the party and the places they were left at.
 //!
 //! Declared by wave 4c's step K0-D as an empty file; the plan `4c/g1/party_members.md` fills it in
-//! its own step (nothing is ported here yet).
+//! its own step. Wave 4c's step K0-E ports [`restore_camera`] (`func_800F8D80`), which K0-a
+//! deferred for want of a constructible roster.
 
+use crate::actors::player::PlayerSlot;
+use crate::actors::player::PlayersState;
 use crate::actors::player::TransformationId;
+use crate::subsystems::camera::CameraWorld;
 use bt_core::math::vec3::Vec3;
 
 /// T10 (party_members). A member of the party that is not played now (0x3C bytes of
 /// `D_801354F0`'s vector). Replaces 4c's T31 with the bytes +0x02 to +0x20 named (L1).
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Default)]
 pub struct ParkedMember {
     pub transformation: TransformationId, // +0x00
     /// +0x01 [O1: `func_800F9070` stores its argument as it comes].
@@ -36,9 +40,37 @@ pub struct ParkedMember {
 
 /// T11. How a parked member rests (+0x02) [O2: `func_800F9214` writes 1 or 2; the respawn
 /// switch has no default].
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub struct RestForm(pub u8);
 impl RestForm {
     pub const PLAIN: Self = Self(1);
     pub const RESTING: Self = Self(2);
+}
+
+/// Gives a player's camera the two vectors a parked member kept (`_plcamera_entrypoint_14` filled
+/// them): queues a placement of the camera at the first, with the second as its rotation. The
+/// member is an index of the party's parked members.
+///
+/// `pub` although the plan keeps it private: its caller, `restore_member_camera`
+/// (`func_800F8D50`), is a later step's.
+///
+/// # Panics
+///
+/// "restore_camera: no parked member at that index" where the original reads through a NULL
+/// record (the party holds no members, or fewer than the index asks for; glitch candidate).
+#[doc(alias = "func_800F8D80")]
+pub fn restore_camera<W: PlayersState + CameraWorld>(
+    world: &mut W,
+    player: PlayerSlot,
+    member: usize,
+) {
+    let [position, rotation] = world
+        .players()
+        .party
+        .members
+        .as_deref()
+        .and_then(|members| members.get(member))
+        .map(|member| member.camera)
+        .expect("restore_camera: no parked member at that index");
+    world.queue_camera_placement(player, &position, &rotation);
 }

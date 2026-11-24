@@ -88,7 +88,7 @@ use crate::gfx::display_list::DisplayList;
 
 /// The pointer of the original that names an emitter: it stays the same for
 /// the emitter's life and is never reused.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
 pub struct EmitterId(pub u32);
 
 /// An emitter in the list, with its id.

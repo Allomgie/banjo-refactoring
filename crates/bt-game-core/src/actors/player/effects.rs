@@ -19,7 +19,7 @@ use crate::actors::player::PlayerSlot;
 use bt_audio::sfx::SourceId;
 
 /// S2. Group 5's second field of `Players`: the effects' ROM tables.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Default)]
 pub struct EffectsData {
     pub sounds: sounds::SoundTables,
     pub shake: impact_shake::ShakeTables,

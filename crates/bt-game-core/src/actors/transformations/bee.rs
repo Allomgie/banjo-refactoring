@@ -25,7 +25,7 @@ pub struct BeeForm {
 }
 
 /// T3. +0x34, `BaBuzz` (0x18 bytes, `ba/buzz.c`): the bee's wing sound. Owner: group T2; no other user.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Default)]
 pub struct BeeBuzz {
     /// +0x00: the sound source (`bt_audio::sfx`'s id; 0 is none, as the lower crate has it).
     pub source: SourceId,

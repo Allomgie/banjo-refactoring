@@ -14,6 +14,17 @@ pub struct Footsteps<W> {
     pub volume: f32,
 }
 
+impl<W> Default for Footsteps<W> {
+    /// The block as the original's allocation leaves it (zeroed; step K0-E).
+    fn default() -> Self {
+        Self {
+            effect: Default::default(),
+            kind: Default::default(),
+            volume: Default::default(),
+        }
+    }
+}
+
 /// 4d L5's T1 `StepSounds<W>` (the record of `fx/step`, 0x28 bytes, boxed;
 /// stand-in: L5 declares it). The block holds it (P2-94).
 pub struct StepSounds<W> {

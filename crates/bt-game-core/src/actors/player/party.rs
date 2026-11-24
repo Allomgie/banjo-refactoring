@@ -164,7 +164,7 @@ pub trait PartyWorld {
 }
 
 /// T12. The party (`D_801354F0` to `D_80135522`).
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Default)]
 pub struct Party {
     /// `D_801354F0`: the parked members; `None` before `init` and after `free` [O4: one test, in `place_parked_pair`].
     pub members: Option<Vec<ParkedMember>>,
@@ -202,8 +202,9 @@ pub enum PartyByte {
 
 /// T14. The swap's state (`D_80135520`) [O2: an enum; only `func_800F9488` and `func_800F9A44`
 /// store it, with literals of this TU].
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum SwapState {
+    #[default]
     Reset = 0,
     Idle = 1,
     CoverHere = 2,

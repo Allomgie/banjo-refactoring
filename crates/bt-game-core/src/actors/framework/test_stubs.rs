@@ -5079,6 +5079,28 @@ macro_rules! k0d_camera_world_stubs {
             unreachable!(concat!("CameraWorld::has_pod is not called by ", $who))
         }
         #[allow(unused_variables)]
+        fn player_camera(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+        ) -> Option<crate::subsystems::camera::CameraRef> {
+            unreachable!(concat!(
+                "CameraWorld::player_camera is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
+        fn queue_camera_placement(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            position: &bt_core::math::vec3::Vec3,
+            rotation: &bt_core::math::vec3::Vec3,
+        ) {
+            unreachable!(concat!(
+                "CameraWorld::queue_camera_placement is not called by ",
+                $who
+            ))
+        }
+        #[allow(unused_variables)]
         fn queue_camera_place(
             &mut self,
             camera: crate::subsystems::camera::CameraRef,

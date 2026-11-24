@@ -17,6 +17,7 @@ use bt_core::math::scalar::remap_clamped;
 use bt_core::math::vec3::Vec3;
 
 /// U3 T1. +0x90 (0x1C bytes).
+#[derive(Default)]
 pub struct FirstPerson {
     pub options: FirstPersonOptions,
     pub fixed_angles: Vec3,
@@ -30,12 +31,13 @@ pub struct FirstPerson {
     pub field_of_view: f32,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub struct FirstPersonOptions(pub u32);
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[repr(u8)]
 pub enum FirstPersonView {
+    #[default]
     None = 0,
     Look = 1,
     EggAim = 2,

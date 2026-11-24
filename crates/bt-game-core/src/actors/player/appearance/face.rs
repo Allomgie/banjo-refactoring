@@ -15,7 +15,7 @@
 //! - `func_8009518C` is declared `int` in the original and returns nothing a caller reads.
 
 /// T1. The blink sequence (`BaUnknown20`, 0xC bytes).
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Default)]
 pub struct FaceSequence {
     /// +0x00: the running sequence [O2: only `start_sequence` writes it, with the three ids].
     pub sequence: BlinkSequence,
@@ -28,7 +28,7 @@ pub struct FaceSequence {
 }
 
 /// T5. The eyelids (0x20 bytes): four channels.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Default)]
 pub struct EyeBlink {
     pub channels: [EyelidChannel; 4],
 }
@@ -40,7 +40,7 @@ impl EyeBlink {
 /// T8. The appearance parameters (0x18 bytes). Bytes +0x0D to +0x17 are
 /// part selectors the states set; each setter stores its argument's low
 /// byte \[O1\].
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Default)]
 pub struct Appearance {
     /// +0x00, +0x04: the eyelids of channels 0 and 1, 0 open to 1 closed.
     pub eyelids: [f32; 2],
@@ -62,7 +62,7 @@ pub struct Appearance {
 }
 
 /// T2. A blink sequence of the ROM (`D_80117D80`, `D_80117CFC`, `D_80117CC0`) \[O2: 0 to 2\].
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub struct BlinkSequence(pub i32);
 impl BlinkSequence {
     pub const ONCE: Self = Self(0);
@@ -71,7 +71,7 @@ impl BlinkSequence {
 }
 
 /// T6. One eyelid channel (8 bytes; +0x05 to +0x07 padding \[O10\]).
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Default)]
 pub struct EyelidChannel {
     pub duration: f32,      // +0x00
     pub state: EyelidState, // +0x04 [O2]
@@ -79,7 +79,7 @@ pub struct EyelidChannel {
 
 /// T7. What an eyelid does [O2: the update's switch has no default; the
 /// table's channel entries start state 1 only].
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub struct EyelidState(pub u8);
 impl EyelidState {
     pub const IDLE: Self = Self(0);

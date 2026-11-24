@@ -17,6 +17,7 @@
 use crate::actors::player::EggKind;
 
 /// U1 T2. +0x64 (4 bytes).
+#[derive(Default)]
 pub struct EggSelection {
     pub mode: EggMode,
     pub index: u8,
@@ -25,24 +26,26 @@ pub struct EggSelection {
 }
 
 /// U1 T4. ROM content (`D_80117E30`, `D_80117E3C`).
+#[derive(Default)]
 pub struct EggLists {
     pub per_mode: Vec<Vec<EggKind>>,
     pub shots: Vec<EggShotRow>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 #[repr(u8)]
 pub enum EggHudPhase {
+    #[default]
     Closed = 0,
     Opening = 1,
     Open = 2,
 }
 
 /// U1 T3.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub struct EggMode(pub u8);
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub struct EggOptions(pub u8);
 impl EggOptions {
     pub const NO_CYCLE: Self = Self(0x1);

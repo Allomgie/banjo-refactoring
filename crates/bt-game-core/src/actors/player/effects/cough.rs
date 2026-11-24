@@ -6,7 +6,7 @@
 //! are not part of this step.
 
 /// T4. The cough (`BaCough`, 8 bytes).
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Default)]
 pub struct Cough {
     pub state: CoughState, // +0x00 [O2]
     /// +0x04: the time to the next cough.
@@ -14,7 +14,7 @@ pub struct Cough {
 }
 
 /// T5. The cough's state \[O2: the setter stores the argument's low byte; 0 to 2 are passed\].
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub struct CoughState(pub u8);
 impl CoughState {
     pub const RESET: Self = Self(0);

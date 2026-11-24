@@ -31,3 +31,7 @@ None. The functions wait for the constructor.
 ## Gate and oracle runs
 
 No adapter, no specification, no test for this plan: nothing to run. The step's gate covers the other plans (final answer).
+
+## Wave 4c step K0-E
+
+The four queries are ported in `actors/player/api/main_player.rs` over `PlayersState`; `main_player_rotation` reads the three angle blocks itself because `Player::rotation` (`func_800F3E84`) is not on main (deviation 1 of the step's report). Oracle specification `api_main_player.toml` (1612 cases, 0 mismatches). See `actors_player_k0e_4c.md`.

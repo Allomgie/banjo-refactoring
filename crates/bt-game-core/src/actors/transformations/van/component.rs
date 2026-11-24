@@ -6,7 +6,7 @@
 use bt_audio::sfx::SourceId;
 
 /// T8. +0x144, `BaVan` (0x18 bytes, `ba/van.c`): the van's wheels and engine. Owner: group T1; no other user.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Default)]
 pub struct VanForm {
     pub steer: f32,        // +0x00
     pub target_steer: f32, // +0x04

@@ -12,7 +12,7 @@
 use bt_core::math::vec3::Vec3;
 
 /// T1. The invisibility (0x7C bytes).
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Default)]
 pub struct Invisibility {
     /// +0x00, +0x0C: the position and the yaw at the last update of the activity.
     pub last_position: Vec3,
@@ -27,7 +27,7 @@ pub struct Invisibility {
 }
 
 /// T2. One part's fade (0x30 bytes).
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Default)]
 pub struct InvisiblePart {
     pub state: FadeState, // +0x00 [O2]
     /// +0x04: the time before the fade out starts.
@@ -48,7 +48,7 @@ pub struct InvisiblePart {
 }
 
 /// T3. A part's state \[O2: 0 to 4 are written, all literals\].
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub struct FadeState(pub u8);
 impl FadeState {
     pub const VISIBLE: Self = Self(0);

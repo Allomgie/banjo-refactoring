@@ -6,6 +6,7 @@
 use bt_audio::sfx::SourceId;
 
 /// U2 T3. +0xB0 (0x20 bytes).
+#[derive(Default)]
 pub struct TalonTorpedo {
     pub tail_bend: f32,
     pub tail_bend_target: f32,

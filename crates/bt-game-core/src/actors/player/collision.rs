@@ -38,8 +38,35 @@ pub struct PlayerCollision<W> {
     pub contact_is_copy: bool,
 }
 
+impl<W> Default for PlayerCollision<W> {
+    /// The block as the original's allocation leaves it (zeroed; step K0-E).
+    fn default() -> Self {
+        Self {
+            mover: Default::default(),
+            tracker: Default::default(),
+            motion: Default::default(),
+            target_lift: Default::default(),
+            target_radius: Default::default(),
+            contact_copy: Default::default(),
+            position: Default::default(),
+            previous_position: Default::default(),
+            displacement: Default::default(),
+            mode: Default::default(),
+            below_water: Default::default(),
+            clamped: Default::default(),
+            keep_position: Default::default(),
+            hit_count: Default::default(),
+            active: Default::default(),
+            // The zeroed word is no medium (the closed enum starts at 1, O2); the lifecycle's
+            // init (`func_80095AD0`, C1) sets the medium 1 before anything reads it.
+            medium: Medium::Air,
+            contact_is_copy: Default::default(),
+        }
+    }
+}
+
 /// \[O2 newtype\].
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub struct CollisionMode(pub i32);
 impl CollisionMode {
     pub const SWEEP: Self = Self(1);

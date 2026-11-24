@@ -7,7 +7,7 @@
 use bt_core::math::trig::normalize_degrees;
 
 /// T2. +0xF4 (`BaRoll`).
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Roll {
     pub angle: f32,
     pub ideal: f32,

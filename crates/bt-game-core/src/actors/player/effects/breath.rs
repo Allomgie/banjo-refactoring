@@ -4,7 +4,7 @@
 //! its own step (nothing is ported here yet).
 
 /// T1. The breath bubbles (0x18 bytes).
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Default)]
 pub struct BreathBubbles {
     /// +0x00: the bubble sound's cooldown (counted down by `FrameTime::step_timer`).
     pub sound_cooldown: f32,
@@ -25,7 +25,7 @@ pub struct BreathBubbles {
 }
 
 /// T2. How the bubbles come (+0x0E) \[O2: the setter stores the argument's low byte\].
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub struct BubbleMode(pub u8);
 impl BubbleMode {
     /// 1: random bursts from either mouth (the init's).

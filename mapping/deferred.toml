@@ -102,66 +102,6 @@ wave = 4
 reason = "The drawing of a frame is a sequence of calls into the game that append to the frame's list. Stubs in their place would compare an empty frame (porting guide §6.9: a callee that writes into the list cannot be a stub), so both functions wait until those callees are ported. What they need of this module is ported and verified: the buffers and their swap, the frame set-up (Screen::begin_frame, end_frame), the binding of a pane and the release marks. The two osWritebackDCache calls of func_800A73F4 (the matrices and vertices of the frame) have no counterpart in the port; the if on func_8001BD50 with func_800A7FD4 (do_tidy) in func_800A7840 is defragmentation and is dropped."
 
 [[deferred]]
-module = "bt_game::actors::player::party"
-tu = "core2/1ECE0B0.c"
-functions = ["func_800F53D0", "func_800F54E4", "func_800F5898", "func_800F65D0", "func_800F6B34", "func_800F6BE4", "func_800F80D8", "func_800F82C0", "func_800F86C4"]
-waits_for = []
-waits_for_step = ["a way to build a whole `Player<W>` and `Players<W>` in a test and an oracle adapter: `Player<W>` has 94 fields and no constructor (65 of its block types lack `Default`), `FormData` has no `Default`, `Players<W>` has none (a K0-D follow-up: `Default` for the blocks or a `Player::blank(slot)` / `Players::blank()`, and a runner test world that holds a `Players`)"]
-where = "src/actors/player.rs: `Player<W>`, `Players<W>`; the K0-D declarations"
-wave = 4
-reason = "The port is the roster accessors `Players::{get, in_use, main, slot_count, removing_all, set_main, mark_leaving, is_controlled_in, set_previous}` (plan g1/party_roster F7, F8, F11, F15); it needs a whole player (or the roster) that a test can hold, and none can be built."
-
-[[deferred]]
-module = "bt_game::actors::player::api"
-tu = "core2/1ECE0B0.c"
-functions = ["func_800F5950"]
-waits_for = []
-waits_for_step = ["a way to build a whole `Player<W>` and `Players<W>` in a test and an oracle adapter: `Player<W>` has 94 fields and no constructor (65 of its block types lack `Default`), `FormData` has no `Default`, `Players<W>` has none (a K0-D follow-up: `Default` for the blocks or a `Player::blank(slot)` / `Players::blank()`, and a runner test world that holds a `Players`)"]
-where = "src/actors/player.rs: `Player<W>`, `Players<W>`; the K0-D declarations"
-wave = 4
-reason = "The port is `extent_bounds_of` (plan g1/api_by_slot F5): reads the extent through the player in the slot; it needs a whole player (or the roster) that a test can hold, and none can be built."
-
-[[deferred]]
-module = "bt_game::actors::player::api::main_player"
-tu = "core2/1E691A0.c"
-functions = ["func_8008FD48", "func_8008FE68", "func_8008FF40", "func_80090010"]
-waits_for = []
-waits_for_step = ["a way to build a whole `Player<W>` and `Players<W>` in a test and an oracle adapter: `Player<W>` has 94 fields and no constructor (65 of its block types lack `Default`), `FormData` has no `Default`, `Players<W>` has none (a K0-D follow-up: `Default` for the blocks or a `Player::blank(slot)` / `Players::blank()`, and a runner test world that holds a `Players`)"]
-where = "src/actors/player.rs: `Player<W>`, `Players<W>`; the K0-D declarations"
-wave = 4
-reason = "The port is `main_player_transformation`, `player_position`, `main_player_rotation`, `main_player_yaw` (plan g1/api_main_player): each reads the main player's player through the by-slot item; it needs a whole player (or the roster) that a test can hold, and none can be built."
-
-[[deferred]]
-module = "bt_game::actors::player::party"
-tu = "core2/1ED2190.c"
-functions = ["func_800F8D80", "func_800F911C", "func_800F9400", "func_800F9444"]
-waits_for = []
-waits_for_step = ["a way to build a whole `Player<W>` and `Players<W>` in a test and an oracle adapter: `Player<W>` has 94 fields and no constructor (65 of its block types lack `Default`), `FormData` has no `Default`, `Players<W>` has none (a K0-D follow-up: `Default` for the blocks or a `Player::blank(slot)` / `Players::blank()`, and a runner test world that holds a `Players`)"]
-where = "src/actors/player.rs: `Player<W>`, `Players<W>`; the K0-D declarations"
-wave = 4
-reason = "The port is `restore_camera`, `set_party_mode`, `reveal_screen`, `cover_screen` (plan g1/party_members F9, F15, F20): world functions that read and write `Players`; it needs a whole player (or the roster) that a test can hold, and none can be built."
-
-[[deferred]]
-module = "bt_game::actors::player::lifecycle"
-tu = "core2/1ECD170.c"
-functions = ["func_800F44DC"]
-waits_for = []
-waits_for_step = ["a way to build a whole `Player<W>` and `Players<W>` in a test and an oracle adapter: `Player<W>` has 94 fields and no constructor (65 of its block types lack `Default`), `FormData` has no `Default`, `Players<W>` has none (a K0-D follow-up: `Default` for the blocks or a `Player::blank(slot)` / `Players::blank()`, and a runner test world that holds a `Players`)"]
-where = "src/actors/player.rs: `Player<W>`, `Players<W>`; the K0-D declarations"
-wave = 4
-reason = "The port is `Player::set_active` (plan g2/lifecycle); it needs a whole player (or the roster) that a test can hold, and none can be built."
-
-[[deferred]]
-module = "bt_game::actors::player::lifecycle"
-tu = "core2/1ECD170.c"
-functions = ["func_800F4244"]
-waits_for = []
-waits_for_step = ["a way to build a whole `Player<W>` and `Players<W>` in a test and an oracle adapter: `Player<W>` has 94 fields and no constructor (65 of its block types lack `Default`), `FormData` has no `Default`, `Players<W>` has none (a K0-D follow-up: `Default` for the blocks or a `Player::blank(slot)` / `Players::blank()`, and a runner test world that holds a `Players`)"]
-where = "src/actors/player.rs: `Player<W>`, `Players<W>`; the K0-D declarations"
-wave = 4
-reason = "The port is `Player::active` (plan g2/queries); it needs a whole player (or the roster) that a test can hold, and none can be built."
-
-[[deferred]]
 module = "bt_game::actors::player::appearance::backpack"
 tu = "overlays/ba/ckpack.c"
 functions = ["__babackpack_free", "babackpack_entrypoint_1", "func_8080003C_babackpack", "func_8080021C_babackpack"]

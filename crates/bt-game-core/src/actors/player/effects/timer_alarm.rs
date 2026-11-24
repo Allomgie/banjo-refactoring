@@ -6,7 +6,7 @@
 use bt_audio::sfx::SourceId;
 
 /// T3. The alarm (`BaAlarm`, 2 bytes).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub struct TimerAlarm {
     /// +0x00: the beeps' source [O4: tested `!= 0` by the free].
     pub source: Option<SourceId>,

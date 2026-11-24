@@ -6,6 +6,7 @@
 use crate::actors::player::EggKind;
 
 /// U3 T4. +0x6C (0x14 bytes).
+#[derive(Default)]
 pub struct EggFire {
     pub cooldown: f32,
     pub burst_count: i32,
@@ -17,7 +18,7 @@ pub struct EggFire {
     pub sound_timer_running: bool,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub struct EggFireState(pub i32);
 
 impl EggFire {

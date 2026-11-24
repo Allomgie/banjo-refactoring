@@ -31,3 +31,7 @@ None. The functions wait for the constructor.
 ## Gate and oracle runs
 
 No adapter, no specification, no test for this plan: nothing to run. The step's gate covers the other plans (final answer).
+
+## Wave 4c step K0-E
+
+`Player::active` (`func_800F4244`) is ported in `lifecycle/queries.rs`; oracle specification `lifecycle_player.toml` (300 cases, 0 mismatches). See `actors_player_k0e_4c.md`.

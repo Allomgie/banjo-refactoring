@@ -16,7 +16,10 @@ use crate::actors::player::MediumClass;
 use crate::actors::player::MovementClass;
 use crate::actors::player::PlayerExtent;
 use crate::actors::player::PlayerSlot;
+use crate::actors::player::PlayersState;
 use crate::actors::player::TransformationId;
+use crate::subsystems::camera::CameraWorld;
+use crate::subsystems::camera::controller::ControllerMode;
 use bt_core::math::vec3::Vec3;
 use bt_render::gfx::display_list::DisplayList;
 
@@ -31,6 +34,38 @@ pub struct Lifecycle<W> {
     pub deferred: Option<DeferredCall<W>>,
     /// +0x08: set by the init, cleared by the free \[O1: both store a literal\].
     pub alive: bool,
+}
+
+impl<W> Default for Lifecycle<W> {
+    /// The block as the original's allocation leaves it (zeroed; step K0-E).
+    fn default() -> Self {
+        Self {
+            deferred: Default::default(),
+            alive: Default::default(),
+        }
+    }
+}
+
+/// Puts a player in play or out of it: stores the word `active` as it comes \[O1\] and shows
+/// (not 0) or hides (0) the player's camera view, by the camera's mode 2 (dynamic) or 1 (none).
+///
+/// # Panics
+///
+/// "set_active: the player's view slot holds no camera" where the original asks the lookup of
+/// `func_800A4C88`, which has no return statement, for a camera that is not there (glitch
+/// candidate; `new_player` calls it right after the view is bound).
+#[doc(alias = "func_800F44DC")]
+pub fn set_active<W: PlayersState + CameraWorld>(world: &mut W, player: PlayerSlot, active: i32) {
+    world.player_mut(player).active = active;
+    let camera = world
+        .player_camera(player)
+        .expect("set_active: the player's view slot holds no camera");
+    let mode = if active != 0 {
+        ControllerMode::DYNAMIC
+    } else {
+        ControllerMode::NONE
+    };
+    world.set_camera_mode(camera, mode);
 }
 
 /// T36. One call of the lifecycle's init, free and update lists (`<Block><Phase>`, in the

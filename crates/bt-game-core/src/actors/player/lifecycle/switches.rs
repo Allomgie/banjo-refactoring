@@ -13,7 +13,7 @@
 use crate::actors::player::OptionalComponent;
 
 /// The component switches' block (+0xC4, 0xF bytes) \[O1\].
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub struct ComponentSwitches {
     pub bytes: [u8; OptionalComponent::SLOTS],
 }

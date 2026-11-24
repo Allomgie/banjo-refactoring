@@ -24,7 +24,7 @@ use crate::actors::player::QueuedInterrupt;
 use bt_core::math::vec3::Vec3;
 
 /// interrupt T1. +0xC0, 0xF0 bytes.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Default)]
 pub struct Interrupt {
     pub args: InterruptArgs, // +0x00
     /// +0x24: no function of the group reads or writes it (interrupt §3).

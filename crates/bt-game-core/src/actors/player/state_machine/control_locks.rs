@@ -18,7 +18,7 @@ use crate::actors::player::ControlLock;
 use bt_core::math::vec3::Vec3;
 
 /// control T3. +0xF0, 0x84 bytes.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Default)]
 pub struct ControlLocks {
     pub requests: [ControlLockRequest; ControlLocks::ROOM], // +0x00
     pub count: u8,                                          // +0x80
@@ -29,7 +29,7 @@ impl ControlLocks {
 }
 
 /// control T3. One request of the control locks (0x10 bytes).
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Default)]
 pub struct ControlLockRequest {
     pub kind: ControlLock, // +0x00
     pub has_target: bool,  // +0x01 [O1]

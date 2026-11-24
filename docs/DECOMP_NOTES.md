@@ -658,6 +658,8 @@ Bugs in the game itself (category G) are not listed here; they are in
 | `core2/1E965B0.c` | the static helper at 0x800BCCC0 (`__get_button_data_ptr`) | Has no ELF symbol: the address lies inside the sized symbol of `func_800BCC90` and past its end, so a specification of a function of another TU (`bakey_held`) cannot `allow` it; `callees = "tu"` covers it only for functions of `1E965B0.c` itself | ELF disassembly, 2026-11-24 |
 | `core2/1E66990.c` | `func_8008D370` | Is `learned(8) && pair_together` (calls `func_800A3304` too); the plan's contract row lists it under `learned` alone. The oracle found it (49 `LeftAllowedCode` mismatches) | oracle, 2026-11-23 |
 | `overlays/ba/duo.c` | `baduo_entrypoint_8` | Declared with one parameter, but passes the second argument register on to `func_800EE7F8` as the source of the copy: the caller's point | decomp, 2026-11-24 |
+| `core2/1ED2190.c` | `func_800F9400`, `func_800F9444` | Declared `int` and have no return statement: the value in `$v0` is whatever `func_800C964C` left. No caller reads it; the port returns nothing | wave 4c step K0-E, C lookup |
+| `core2/1ECD170.c` | `func_800F44DC` | K&R definition `(param_0, param_1)` whose lookup call `func_800A4C88` has no return statement, as the same TU's matching declaration shows; the lookup's answer is taken from `$v0` | wave 4c step K0-E, C lookup |
 
 The trial translations were quick and not checked against the assembly; each
 entry should be confirmed before it is acted on.

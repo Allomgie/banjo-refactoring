@@ -32,6 +32,21 @@ impl<W> Shoes<W> {
     }
 }
 
+impl<W> Default for Shoes<W> {
+    /// The block as the original's allocation leaves it (zeroed; step K0-E).
+    fn default() -> Self {
+        Self {
+            time: Default::default(),
+            mode: Default::default(),
+            alarm_muted: Default::default(),
+            on_change: Default::default(),
+            on_update: Default::default(),
+            clamber_kind: Default::default(),
+            grip: Default::default(),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

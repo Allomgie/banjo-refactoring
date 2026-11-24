@@ -43,6 +43,7 @@ pub struct TaxiFlight {
 }
 
 /// U1 T1. +0x18 (1 byte). Read by `attack_on` only.
+#[derive(Default)]
 pub struct AttackState {
     pub active: u8,
 }

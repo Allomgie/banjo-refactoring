@@ -212,6 +212,14 @@ pub trait CameraWorld {
     fn camera_pose(&mut self, camera: CameraRef) -> (Vec3, Vec3);
     fn set_camera_pose(&mut self, camera: CameraRef, position: &Vec3, rotation: &Vec3);
     fn has_pod(&mut self, camera: CameraRef) -> bool;
+    /// `func_800A4C88` (`player_camera`). The camera of a player's view slot; `None` when the slot
+    /// has none \[D: the original has no return statement\]. New in 4c's step K0-E (D-4b-5):
+    /// `set_active` asks it; the owner is 4b's `player_camera`.
+    fn player_camera(&mut self, player: PlayerSlot) -> Option<CameraRef>;
+    /// `_plcamera_entrypoint_12`. Queues a placement of a player's camera: position and rotation
+    /// (4d's `queue_camera_placement`, L1's form P2-105). New in 4c's step K0-E (D-4b-5):
+    /// `restore_camera` calls it; the owner is 4b's `pl/camera` facade.
+    fn queue_camera_placement(&mut self, player: PlayerSlot, position: &Vec3, rotation: &Vec3);
     fn queue_camera_place(&mut self, camera: CameraRef, position: &Vec3, rotation: &Vec3);
     fn queue_camera_turn(&mut self, camera: CameraRef, yaw: f32);
     fn set_camera_mode(&mut self, camera: CameraRef, mode: ControllerMode);

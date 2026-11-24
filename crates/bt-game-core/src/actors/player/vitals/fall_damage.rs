@@ -6,7 +6,7 @@
 use bt_core::math::vec3::Vec3;
 
 /// The fall damage's block (+0x7C, 0x18 bytes).
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Default)]
 pub struct FallDamage {
     /// +0x00: where the fall started.
     pub start: Vec3,

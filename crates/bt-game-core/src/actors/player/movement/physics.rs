@@ -37,6 +37,31 @@ pub struct Physics<W> {
     pub hover: HoverMove,
 }
 
+impl<W> Default for Physics<W> {
+    /// The block as the original's allocation leaves it (zeroed; step K0-E).
+    fn default() -> Self {
+        Self {
+            mode: Default::default(),
+            position: Default::default(),
+            velocity: Default::default(),
+            target_velocity: Default::default(),
+            step: Default::default(),
+            gravity: Default::default(),
+            terminal_velocity: Default::default(),
+            target_speed: Default::default(),
+            target_yaw: Default::default(),
+            approach_rate: Default::default(),
+            bob_base: Default::default(),
+            bob_time: Default::default(),
+            scale: Default::default(),
+            goto: Default::default(),
+            thrust: Default::default(),
+            spline: Default::default(),
+            hover: Default::default(),
+        }
+    }
+}
+
 /// T2.
 pub struct GotoMove<W> {
     pub phase: GotoPhase,
@@ -51,6 +76,24 @@ pub struct GotoMove<W> {
     pub easing: Option<GotoEasing<W>>,
 }
 
+impl<W> Default for GotoMove<W> {
+    /// The block as the original's allocation leaves it (zeroed; step K0-E).
+    fn default() -> Self {
+        Self {
+            phase: Default::default(),
+            timed: Default::default(),
+            gravity: Default::default(),
+            origin: Default::default(),
+            destination: Default::default(),
+            duration: Default::default(),
+            time: Default::default(),
+            speed: Default::default(),
+            on_step: Default::default(),
+            easing: Default::default(),
+        }
+    }
+}
+
 /// T5.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct HoverMove {
@@ -59,7 +102,7 @@ pub struct HoverMove {
 }
 
 /// T4.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Default)]
 pub struct SplineMove {
     pub phase: SplinePhase,
     pub at_end: bool,
@@ -80,9 +123,10 @@ pub struct ThrustMove {
 
 pub type GotoEasing<W> = fn(&mut W, PlayerSlot, f32) -> f32;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 #[repr(u8)]
 pub enum GotoPhase {
+    #[default]
     Idle = 0,
     StartTimed = 2,
     Timed = 3,
@@ -94,9 +138,10 @@ pub enum GotoPhase {
 /// The goto hooks (R-hook).
 pub type GotoStepHook<W> = fn(&mut W, PlayerSlot, &mut Vec3, f32);
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 #[repr(u8)]
 pub enum SplinePhase {
+    #[default]
     Off = 0,
     Reset = 1,
     Find = 2,

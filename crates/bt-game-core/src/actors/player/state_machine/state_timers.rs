@@ -16,13 +16,13 @@
 use crate::actors::player::PlayerStateTimerId;
 
 /// timers T1. +0x3C, 0x78 bytes.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Default)]
 pub struct StateTimers {
     pub timers: [StateTimer; PlayerStateTimerId::COUNT],
 }
 
 /// timers T1. One state timer (0xC bytes).
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Default)]
 pub struct StateTimer {
     pub now: f32,                 // +0x00
     pub previous: f32,            // +0x04

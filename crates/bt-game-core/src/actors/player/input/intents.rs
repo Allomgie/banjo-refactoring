@@ -4,7 +4,7 @@
 //! its own step (nothing is ported here yet).
 
 /// The intents' block (`BaInput`, +0xA4, 0xC bytes).
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Default)]
 pub struct ActionInput {
     /// +0x00: the intents that are switched on, one bit per `PlayerIntentId` \[O3\].
     pub enabled: u32,

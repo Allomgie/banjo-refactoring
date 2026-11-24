@@ -52,7 +52,7 @@ use crate::actors::player::YawUpdateMode;
 use bt_core::math::vec3::Vec3;
 
 /// machine T1. +0x120, 0x14 bytes.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub struct StateMachine {
     pub previous: PlayerStateId, // +0x00
     pub current: PlayerStateId,  // +0x04

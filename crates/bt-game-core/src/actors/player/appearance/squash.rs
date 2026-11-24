@@ -4,7 +4,7 @@
 //! its own step (nothing is ported here yet).
 
 /// T3. The squash (0xC bytes).
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Default)]
 pub struct Squash {
     /// +0x00: the spring-back's step whose sound was started (the time in steps).
     pub step: u8,
@@ -17,7 +17,7 @@ pub struct Squash {
 }
 
 /// T4. The squash's state \[O2: the setter's switch has three cases and stores any value\].
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub struct SquashState(pub u8);
 impl SquashState {
     pub const IDLE: Self = Self(1);

@@ -4,6 +4,7 @@
 //! its own step (nothing is ported here yet).
 
 /// U3 T3. +0x68 (0x1C bytes).
+#[derive(Default)]
 pub struct EggCursor {
     pub x: f32,
     pub y: f32,
@@ -16,9 +17,10 @@ pub struct EggCursor {
     pub scale: f32,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 #[repr(u8)]
 pub enum EggCursorMode {
+    #[default]
     Off = 0,
     Idle = 1,
     Aiming = 2,

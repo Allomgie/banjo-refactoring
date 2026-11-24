@@ -15,7 +15,7 @@
 use bt_core::math::vec3::Vec3;
 
 /// T1. The bone overrides (0x30 bytes).
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Default)]
 pub struct BoneOverrides {
     /// +0x00: the x rotations of the four bones of the backpack's straps.
     pub angles: [f32; 4],

@@ -4,7 +4,7 @@
 //! its own step (nothing is ported here yet).
 
 /// T3. The dust (0xC bytes).
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Default)]
 pub struct Dust {
     pub mode: DustMode, // +0x00 [O2]
     /// +0x04: the side of the next puff: 0 and 1 for `puff_alternating`, 0 to 2 for `puff_cycle` (one counter).
@@ -16,7 +16,7 @@ pub struct Dust {
 }
 
 /// T4. The dust's mode \[O2: the setter stores any value; the switch knows 1 to 3\].
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub struct DustMode(pub i32);
 impl DustMode {
     /// 1: no dust; the component off.

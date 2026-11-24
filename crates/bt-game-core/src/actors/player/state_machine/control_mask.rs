@@ -13,7 +13,7 @@
 use crate::actors::player::ControlMask;
 
 /// control T1. +0x48, 4 bytes.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub struct ControlMaskStack {
     pub masks: [ControlMask; ControlMaskStack::ROOM], // +0x00
     pub count: u8,                                    // +0x03

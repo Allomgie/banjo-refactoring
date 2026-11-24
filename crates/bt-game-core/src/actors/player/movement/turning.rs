@@ -6,7 +6,7 @@
 use crate::actors::player::TurnMode;
 
 /// T4. +0xFC.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Default)]
 pub struct TurnControl {
     pub mode: TurnMode,
     pub threshold: f32,

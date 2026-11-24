@@ -41,6 +41,28 @@ pub struct Drone<W> {
     pub captor: Option<MarkerId>, // +0x48
 }
 
+impl<W> Default for Drone<W> {
+    /// The block as the original's allocation leaves it (zeroed; step K0-E).
+    fn default() -> Self {
+        Self {
+            mode: Default::default(),
+            requested: Default::default(),
+            pass_through: Default::default(),
+            rest_on_arrival: Default::default(),
+            duration: Default::default(),
+            speed: Default::default(),
+            target: Default::default(),
+            on_arrival: Default::default(),
+            on_arrival_argument: Default::default(),
+            look_point: Default::default(),
+            drag_kind: Default::default(),
+            destination: Default::default(),
+            unknown_40: Default::default(),
+            captor: Default::default(),
+        }
+    }
+}
+
 /// The drone's arrival hook (4c `Drone::on_arrival`, Q-4c3-9).
 pub type ArrivalHook<W> = fn(&mut W, i32, PlayerSlot);
 

@@ -4,4 +4,5 @@
 //! its own step (nothing is ported here yet).
 
 /// U3 T2. +0x60: nothing reads it (O10).
+#[derive(Default)]
 pub struct EggAim;

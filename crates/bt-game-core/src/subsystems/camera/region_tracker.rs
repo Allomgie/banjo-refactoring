@@ -43,7 +43,7 @@ use bt_core::math::vec3::Vec3;
 /// The tracker of the region a player is in (R-component, INTERFACE 3.3;
 /// Player +0x2C, 0x1C bytes, `core2/1E6A480.c`). 4c's `Player` holds the
 /// block; the 4b function takes it beside the world and the player's slot.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Default)]
 pub struct RegionTracker {
     /// +0x00, +0x04: the group and volume the player was last found in.
     pub cursor: ZoneCursor,

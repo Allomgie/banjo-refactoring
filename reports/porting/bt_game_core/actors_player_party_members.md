@@ -72,3 +72,7 @@ Not closed. The four world functions and the `parked` oracle wait for a `Players
 - `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test` (1279 crate unit tests), `python3 -B tools/lint_port.py` (0 findings), `python3 -B tools/check_mapping.py tree` and `coverage` (0 problems), `python3 -B tools/spec_skeleton.py --check` (0 markers), `cargo doc --no-deps -p bt_game_core` with `RUSTDOCFLAGS=-D warnings`: all pass.
 - Runner: `cargo fmt`, `cargo clippy --release --all-targets -- -D warnings`, `cargo test --release -p port_tests --test actors_player_party_members -- --nocapture`: pass, 0 mismatches in every row above (500 cases per row at least).
 - The whole suite (`gate_full.sh 2 --no-stamp`) and the mutation job run once for all 19 plans of this step; their results are in the final answer to the coordinator.
+
+## Wave 4c step K0-E
+
+`restore_camera`, `set_party_mode`, `reveal_screen` and `cover_screen` are ported (`party/parked.rs`, `party/swap.rs`) as world functions over `CameraWorld`, `VitalsWorld` and `ScreenEffectWorld`; oracle specification `party_world.toml` (4 functions, 0 mismatches). `Party::parked` (`func_800F88A0`) has its oracle entry `party_parked.toml` with populated vectors (2000 cases, 0 mismatches). D-4b-5: `CameraWorld::player_camera` and `queue_camera_placement` declared. See `actors_player_k0e_4c.md`.

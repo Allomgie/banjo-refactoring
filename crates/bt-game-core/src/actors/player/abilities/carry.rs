@@ -6,6 +6,7 @@
 use crate::actors::framework::markers::MarkerId;
 
 /// U2 T2. +0x9C (0x10 bytes).
+#[derive(Default)]
 pub struct Carry {
     pub height: f32,
     pub yaw_offset: f32,

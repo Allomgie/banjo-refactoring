@@ -12,6 +12,7 @@
 //!   message of its own (K5, a stop).
 
 /// The stick's block (`BaStick`, +0x128, 0x68 bytes).
+#[derive(Default)]
 pub struct Stick {
     /// +0x00: the zones pushed by `push_zones` (room for two; the third place is `zones`
     /// itself, a fourth panics: input.md §2, Q-4c2-9).

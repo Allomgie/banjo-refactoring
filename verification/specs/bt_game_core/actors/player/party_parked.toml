@@ -1,0 +1,59 @@
+# Harness specification for bt_game_core::actors::player::party (the search of the parked members)
+# (docs/VERIFICATION.md §4; wave 4c step K0-E, plan g1/party_members.md F9): func_800F88A0
+# (Party::parked) of core2/1ED2190.c.
+#
+# The original walks the party's vector D_801354F0 (core2/vector.c, replaced by a Vec in the
+# port): from vector_begin to vector_end in steps of 0x3C bytes, answering the element whose first
+# byte is the argument. The standard generator can only make a NULL vector (a pointer field
+# without a target is NULL), which the original does not survive (vector_begin reads through it)
+# and the port models as `members: None`: not a state the game reaches while a function asks, so
+# the oracle test drives this specification with cases of its own (tests/actors_player_party_parked.rs):
+# it decodes a case as usual and then replaces the word by a vector in a block of the layout
+# "ParkedVector" (a 16-byte header and room for eight 0x3C-byte elements). The layout is only
+# described here; its contents are built by the test. vector_begin and vector_end run for real.
+#
+# The argument is a transformation id (a byte, drawn over its whole domain).
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+
+module = "bt_game_core::actors::player::party"
+tu = "core2/1ED2190.c"
+verification = "snapshot"
+callees = "function"
+cases = 300
+
+# D_801354F0: the pointer to the party's vector. NULL here; populated by the test.
+[[layout]]
+name = "MembersGlobal"
+size = 0x4
+fields = [
+  { offset = 0x0, type = "ptr", name = "vector" },
+]
+
+# The vector (core2/vector.c): element size, begin, end, end of the room, then the elements,
+# here room for eight.
+[[layout]]
+name = "ParkedVector"
+size = 0x1F0
+fields = [
+  { offset = 0x0, type = "u32", name = "element_size", range = [60.0, 60.0] },
+  { offset = 0x4, type = "ptr", name = "begin" },
+  { offset = 0x8, type = "ptr", name = "end" },
+  { offset = 0xC, type = "ptr", name = "mem_end" },
+]
+
+[[state]]
+name = "members"
+global = "D_801354F0"
+layout = "MembersGlobal"
+count = 1
+
+[[function]]
+original = "func_800F88A0"
+rust = "Party::parked"
+returns = "ptr"
+inputs = [
+  { name = "who", type = "i32", range = [0.0, 255.0], special = [0, 1, 9, 10, 11, 12, 255] },
+]
+allow = ["vector_begin", "vector_end"]
+notes = "The element of the vector (a pointer into it) whose first byte is the argument; NULL for none."

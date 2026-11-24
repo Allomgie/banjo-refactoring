@@ -31,3 +31,7 @@ None. The functions wait for the constructor.
 ## Gate and oracle runs
 
 No adapter, no specification, no test for this plan: nothing to run. The step's gate covers the other plans (final answer).
+
+## Wave 4c step K0-E
+
+The nine accessors of `Players<W>` are ported in `actors/player/party/roster.rs` (K0-E), with unit tests and the oracle specification `party_roster.toml` (9 functions, 0 mismatches). The roster's globals are one block of 0x54 bytes from `D_80135490`; `D_801354E0` and `D_801354E2` have no symbols, so the block is drawn whole. Glitch candidates: `get` (slot outside -1 to 7) and `mark_leaving` (outside 0 to 7) panic where the original reads or writes beside the arrays. See `actors_player_k0e_4c.md`.

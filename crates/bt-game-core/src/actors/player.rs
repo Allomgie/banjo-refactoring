@@ -129,7 +129,7 @@ use bt_render::lighting::player::PlayerLightQuery;
 /// -1 before a player is controlled, and most callers pass the result on
 /// without a test; [`PlayerSlot::NONE`] and [`PlayerSlot::is_none`] are the
 /// one test.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct PlayerSlot(pub i32);
 
 impl PlayerSlot {
@@ -159,7 +159,7 @@ impl PlayerSlot {
 }
 
 /// T2. What a player is at the moment (the byte +0x29 of the common block) \[O2\].
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
 pub struct TransformationId(pub u8);
 impl TransformationId {
     /// The common block's init stores 0 before the handed-over transformation (common.md).
@@ -198,7 +198,7 @@ impl TransformationMask {
 
 /// T4. A state of the state machine (`BanjoStateId`; 0 is "no state") [O2;
 /// O4: `bs_setState` ignores 0, the one test].
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
 pub struct PlayerStateId(pub i32);
 impl PlayerStateId {
     pub const JUMP: Self = Self(0x05);
@@ -309,7 +309,7 @@ pub struct StateRow {
 }
 
 /// T9. An interrupt's code (`func_8009E7C8`'s second argument) \[O2\].
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
 pub struct InterruptId(pub i32);
 impl InterruptId {
     pub const PAIR_PAD_LEFT: Self = Self(0x04);
@@ -321,7 +321,7 @@ impl InterruptId {
 
 /// T9. What the state answered (the halfword +0x0E of the state block) [O2:
 /// `func_8009E830` stores what it gets; the senders compare with 2].
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Default)]
 pub struct InterruptReply(pub i16);
 impl InterruptReply {
     /// The value `func_8009E7C8` stores before the handler runs.
@@ -333,7 +333,7 @@ impl InterruptReply {
 /// +0xC0; a queued interrupt is a copy of them) [O3: one storage, read by
 /// the handler of whatever interrupt arrives; O10: all bytes travel into
 /// the queue].
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Default)]
 pub struct InterruptArgs {
     pub values: [f32; 2],         // +0x00, +0x04
     pub position: Vec3,           // +0x08
@@ -343,7 +343,7 @@ pub struct InterruptArgs {
 
 /// T10. One entry of the deferred queue (0x28 bytes): the arguments and the
 /// code (+0x24; 0 is a free entry).
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Default)]
 pub struct QueuedInterrupt {
     pub args: InterruptArgs,
     pub id: InterruptId,
@@ -410,19 +410,19 @@ impl PlayerIntentId {
 
 /// T15. The physics' integrator (`BaPhysicsType`, the word +0x00 of the
 /// physics block) [O2: `baphysics_set_type` stores any value].
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
 pub struct PlayerPhysicsMode(pub i32);
 
 /// T15. How the yaw follows its ideal (`YawType`) \[O2\].
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
 pub struct YawUpdateMode(pub i32);
 
 /// T15. How the stick turns the player (the word +0x00 of the block +0xFC) \[O2\].
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
 pub struct TurnMode(pub i32);
 
 /// T15. How the animation's time advances (`BaAnimUpdateType`) \[O2\].
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
 pub struct PlayerAnimUpdateMode(pub i32);
 impl PlayerAnimUpdateMode {
     /// T3. `BaAnimUpdateType`'s values (the update's switch has no default).
@@ -506,7 +506,7 @@ impl AttackKind {
 
 /// T19. A kind of control lock (the first byte of a lock request, 1 to 4;
 /// 0 is none) \[O2\].
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
 pub struct ControlLock(pub u8);
 impl ControlLock {
     pub const NONE: Self = Self(0);
@@ -517,7 +517,7 @@ impl ControlLock {
 }
 
 /// T20. The bits of the control mask (the block +0x48) \[O3; R-bit, §7\].
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Default)]
 pub struct ControlMask(pub u8);
 impl ControlMask {
     /// The reset: all seven bits.
@@ -545,7 +545,7 @@ impl ControlMask {
 
 /// T21. A request to the drone state (the bytes +0x00 and +0x01 of the drone
 /// block) \[O2\].
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
 pub struct DroneMode(pub u8);
 impl DroneMode {
     pub const COUNT: usize = 16;
@@ -567,7 +567,7 @@ impl DroneMode {
 }
 
 /// T22. The shoes' mode: 1 none, 2 available, 3 to 5 worn (one per kind) \[O2\].
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
 pub struct ShoesMode(pub u8);
 impl ShoesMode {
     pub const UNSET: Self = Self(0);
@@ -579,12 +579,12 @@ impl ShoesMode {
 }
 
 /// T23. The first-person control's mode: 1 off, 2 available, 3 active \[O2\].
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
 pub struct FirstPersonMode(pub u8);
 
 /// T24. The party's mode (`D_801354F8`; 2 is split up) [O2: the byte is
 /// handed out as it is].
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
 pub struct PartyMode(pub u8);
 impl PartyMode {
     /// 1: together (the default `init` sets).
@@ -628,7 +628,7 @@ impl OptionalComponent {
 }
 
 /// T27. The kind of an egg (`gc/egg`'s index; `func_80094510`) \[O2\].
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
 pub struct EggKind(pub u8);
 impl EggKind {
     /// (P) from the kinds' uses (U4 §8, U5).
@@ -840,6 +840,160 @@ pub struct Players<W: AnimationEvaluator> {
     pub effects: EffectsData,
 }
 
+impl<W: AnimationEvaluator> Default for Player<W> {
+    /// A player as the original's allocation leaves it, before any block's
+    /// init function runs: every block zeroed (K0-E).
+    fn default() -> Self {
+        Self {
+            alarm: Default::default(),
+            animation: Default::default(),
+            attach: Default::default(),
+            marker: Default::default(),
+            egg_fuse: Default::default(),
+            backpack: Default::default(),
+            attack: Default::default(),
+            bee: Default::default(),
+            face_sequence: Default::default(),
+            boost: Default::default(),
+            knockback: Default::default(),
+            region_tracker: Default::default(),
+            breath_bubbles: Default::default(),
+            buzz: Default::default(),
+            camera: Default::default(),
+            state_timers: Default::default(),
+            buttons: Default::default(),
+            cough: Default::default(),
+            control_mask: Default::default(),
+            death_trigger: Default::default(),
+            model: Default::default(),
+            drone: Default::default(),
+            duo: Default::default(),
+            dust: Default::default(),
+            egg_aim: Default::default(),
+            egg_selection: Default::default(),
+            egg_cursor: Default::default(),
+            egg_fire: Default::default(),
+            egg_spawn: Default::default(),
+            traction_override: Default::default(),
+            eye_blink: Default::default(),
+            fall_damage: Default::default(),
+            flags: Default::default(),
+            flame_beam: Default::default(),
+            flamethrower: Default::default(),
+            flight: Default::default(),
+            first_person: Default::default(),
+            collision: Default::default(),
+            ledge_grab: Default::default(),
+            carry: Default::default(),
+            common: Default::default(),
+            action_input: Default::default(),
+            invisibility: Default::default(),
+            bone_overrides: Default::default(),
+            talon_torpedo: Default::default(),
+            light_query: Default::default(),
+            lifecycle: Default::default(),
+            world_bounds: Default::default(),
+            interrupt: Default::default(),
+            switches: Default::default(),
+            physics: Default::default(),
+            mumbo: Default::default(),
+            invulnerability: Default::default(),
+            backpack_pose: Default::default(),
+            pitch: Default::default(),
+            climb_target: Default::default(),
+            position: Default::default(),
+            pulse: Default::default(),
+            hit_reaction: Default::default(),
+            control_locks: Default::default(),
+            roll: Default::default(),
+            yaw: Default::default(),
+            turn_control: Default::default(),
+            spawn: Default::default(),
+            sounds: Default::default(),
+            floor_tint: Default::default(),
+            shoes: Default::default(),
+            snowball: Default::default(),
+            hit_spheres: Default::default(),
+            spin_out: Default::default(),
+            squash: Default::default(),
+            state: Default::default(),
+            footsteps: Default::default(),
+            stick: Default::default(),
+            state_helpers: Default::default(),
+            submarine: Default::default(),
+            swim: Default::default(),
+            appearance: Default::default(),
+            step_timers: Default::default(),
+            root_motion: Default::default(),
+            van: Default::default(),
+            wand_glow: Default::default(),
+            washer: Default::default(),
+            water: Default::default(),
+            wobble: Default::default(),
+            deathmatch: Default::default(),
+            scratch: Default::default(),
+            plunge_speed: Default::default(),
+            active: Default::default(),
+            in_transition: Default::default(),
+            slot: Default::default(),
+            state_memory: Default::default(),
+            drone_memory: Default::default(),
+            unknown_190: Default::default(),
+        }
+    }
+}
+
+impl<W: AnimationEvaluator> Player<W> {
+    /// A new player for `slot`, in the state `func_800F43A8` finds after the
+    /// allocation and before the lifecycle's init steps: every block zeroed,
+    /// not in play, only the slot word set.
+    #[doc(alias = "func_800F43A8")]
+    pub fn new(slot: PlayerSlot) -> Self {
+        Self {
+            slot,
+            ..Self::default()
+        }
+    }
+}
+
+impl<W: AnimationEvaluator> Default for Players<W> {
+    /// The roster's globals as the program starts: all in the zeroed bss, no
+    /// player in any slot (K0-E). The ROM tables are empty until the game
+    /// loads them.
+    fn default() -> Self {
+        Self {
+            slots: Default::default(),
+            leaving: Default::default(),
+            drawn_last: Default::default(),
+            drawn_last_count: Default::default(),
+            updating: Default::default(),
+            removing_all: Default::default(),
+            main: Default::default(),
+            previous_main: Default::default(),
+            previous_transformation: Default::default(),
+            party: Default::default(),
+            handover: Default::default(),
+            health: Default::default(),
+            air: Default::default(),
+            form_data: Default::default(),
+            egg_lists: Default::default(),
+            egg_types: Default::default(),
+            taxi_pack: Default::default(),
+            slot_health: Default::default(),
+            state_table: Default::default(),
+            appearance: Default::default(),
+            effects: Default::default(),
+        }
+    }
+}
+
+impl<W: AnimationEvaluator> Players<W> {
+    /// An empty roster (see [`Players::default`]).
+    pub fn new() -> Self {
+        Self::default()
+    }
+}
+
 /// F1. The state trait of `actors::player` (all eleven modules). The bound
 /// `AnimationEvaluator` comes with the animation controller's world hook
 /// (P1-13; `Player<W>` and `Players<W>` carry it too).
@@ -902,6 +1056,76 @@ impl InterruptReply {
     /// compare with 2).
     pub fn is_accepted(self) -> bool {
         self == Self::ACCEPTED
+    }
+}
+
+/// A world for the unit tests of the player's modules: a roster and nothing else.
+#[cfg(test)]
+pub(crate) mod test_world {
+    use super::{Players, PlayersState};
+    use crate::actors::framework::kind::{ActorId, ActorInfo, KindRef};
+    use crate::actors::framework::world::{ActorWorld, Framework};
+    use bt_render::animation::{AnimationEvaluator, PoseBuffers, PoseHandle};
+
+    /// The world of a unit test: it holds the roster and the actor framework's state; its
+    /// animation services and its kinds are never called.
+    #[derive(Default)]
+    pub(crate) struct TestWorld {
+        pub(crate) players: Players<TestWorld>,
+        pub(crate) framework: Framework,
+    }
+
+    impl ActorWorld for TestWorld {
+        fn framework(&self) -> &Framework {
+            &self.framework
+        }
+        fn framework_mut(&mut self) -> &mut Framework {
+            &mut self.framework
+        }
+        fn kind_info(&mut self, _: KindRef) -> &ActorInfo<Self> {
+            unreachable!("the test world has no kinds")
+        }
+        fn kind_of(&mut self, _: ActorId) -> Option<KindRef> {
+            unreachable!("the test world has no kinds")
+        }
+    }
+
+    impl PoseBuffers for TestWorld {
+        type Buffer = ();
+        fn allocate_pose(&mut self) -> PoseHandle {
+            unreachable!()
+        }
+        fn release_pose(&mut self, _: PoseHandle) {
+            unreachable!()
+        }
+        fn pose_buffer(&mut self, _: PoseHandle) -> Self::Buffer {
+            unreachable!()
+        }
+        fn reset_pose_to_identity(&mut self, _: Self::Buffer) {
+            unreachable!()
+        }
+        fn blend_poses(&mut self, _: Self::Buffer, _: Self::Buffer, _: Self::Buffer, _: f32) {
+            unreachable!()
+        }
+    }
+
+    impl AnimationEvaluator for TestWorld {
+        type Asset = ();
+        fn animation_asset(&mut self, _: i16) -> Self::Asset {
+            unreachable!()
+        }
+        fn evaluate_animation(&mut self, _: Self::Asset, _: f32, _: bool, _: Self::Buffer) {
+            unreachable!()
+        }
+    }
+
+    impl PlayersState for TestWorld {
+        fn players(&self) -> &Players<Self> {
+            &self.players
+        }
+        fn players_mut(&mut self) -> &mut Players<Self> {
+            &mut self.players
+        }
     }
 }
 
@@ -1092,5 +1316,78 @@ mod tests {
         assert!(!InterruptReply::IGNORED.is_accepted());
         assert!(!InterruptReply(0).is_accepted());
         assert!(!InterruptReply(3).is_accepted());
+    }
+}
+
+#[cfg(test)]
+mod constructor_tests {
+    use super::test_world::TestWorld;
+    use super::*;
+
+    #[test]
+    fn a_new_player_is_zeroed_but_for_its_slot() {
+        let player = Player::<TestWorld>::new(PlayerSlot(5));
+        assert_eq!(player.slot, PlayerSlot(5));
+        assert_eq!(player.active, 0);
+        assert_eq!(player.in_transition, 0);
+        assert_eq!(player.plunge_speed, 0.0);
+        assert!(player.deathmatch.is_none());
+        assert!(player.state_memory.is_none());
+        assert!(player.drone_memory.is_none());
+        assert_eq!(player.unknown_190, [0; 0xC]);
+        assert_eq!(player.common.transformation, TransformationId::NONE);
+        assert!(player.flags.bytes.iter().all(|&byte| byte == 0));
+        assert!(player.lifecycle.deferred.is_none());
+    }
+
+    #[test]
+    fn the_collision_block_starts_in_the_air_for_want_of_a_zero_medium() {
+        let player = Player::<TestWorld>::new(PlayerSlot(0));
+        assert_eq!(
+            player.collision.medium,
+            crate::actors::player::collision::Medium::Air
+        );
+    }
+
+    #[test]
+    fn two_players_of_a_slot_are_equal_in_every_block_but_the_header() {
+        let a = Player::<TestWorld>::new(PlayerSlot(1));
+        let b = Player::<TestWorld>::new(PlayerSlot(1));
+        assert_eq!(a.slot, b.slot);
+        assert_eq!(a.position, b.position);
+        assert_eq!(a.state, b.state);
+        assert_eq!(a.scratch, b.scratch);
+    }
+
+    #[test]
+    fn a_new_roster_is_empty_and_zeroed() {
+        let players = Players::<TestWorld>::new();
+        assert!(players.slots.iter().all(Option::is_none));
+        assert_eq!(players.leaving, [false; 8]);
+        assert_eq!(players.drawn_last, [PlayerSlot(0); 8]);
+        assert_eq!(
+            (
+                players.drawn_last_count,
+                players.updating,
+                players.removing_all
+            ),
+            (0, 0, 0)
+        );
+        assert_eq!(players.main, PlayerSlot(0));
+        assert_eq!(
+            (players.previous_main, players.previous_transformation),
+            (0, 0)
+        );
+        assert!(players.party.members.is_none());
+        assert!(players.state_table.is_empty());
+        assert!(players.form_data.step_sound_sets.is_empty());
+        assert!(
+            players
+                .form_data
+                .knocked_states
+                .iter()
+                .all(|&state| state == 0)
+        );
+        assert_eq!(players.slot_health, [SlotHealth::default(); 8]);
     }
 }

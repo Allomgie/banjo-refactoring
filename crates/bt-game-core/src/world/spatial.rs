@@ -204,7 +204,7 @@ pub struct ZoneGroup {
 }
 
 /// T4 \[fixed, 4b T17\]. The group and volume a caller was last found in, -1 for none.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub struct ZoneCursor {
     pub group: i32,
     pub volume: i32,

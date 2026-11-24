@@ -10,7 +10,7 @@ use crate::world::spatial::{GeometryWorld, SurfaceFlags};
 use bt_core::math::vec3::{self, Vec3};
 
 /// T2. The ledge grab (+0x98).
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Default)]
 pub struct LedgeGrab {
     pub direction: Vec3,
     pub edge: Vec3,
@@ -20,9 +20,10 @@ pub struct LedgeGrab {
     pub use_hang_point: bool,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 #[repr(u8)]
 pub enum LedgeProbe {
+    #[default]
     Unset = 0,
     Found = 1,
     NoLeftWall = 2,

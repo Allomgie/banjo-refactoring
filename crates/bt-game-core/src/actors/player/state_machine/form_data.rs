@@ -34,15 +34,53 @@ pub struct FormData {
     pub jump: [JumpProfile; FormProfile::COUNT], // `D_80802648`
 }
 
+impl Default for FormData {
+    /// Every table zeroed or empty: the original's tables are ROM content, which the game loads
+    /// at run time (K0-E: the constructor's state before that).
+    fn default() -> Self {
+        /// A zeroed table of the original's profile count (arrays beyond 32 entries have no
+        /// `Default` of their own).
+        fn table<T: Default, const N: usize>() -> [T; N] {
+            std::array::from_fn(|_| T::default())
+        }
+        Self {
+            drone_mode_takes_hits: table(),
+            step_sound_sets: Default::default(),
+            step_sounds: table(),
+            step_sounds_alternate: table(),
+            knocked_states: table(),
+            resting_states: table(),
+            falling_states: table(),
+            jumping_states: table(),
+            hurt_states: table(),
+            walks_on_ground: table(),
+            turns_in_rest: table(),
+            fall_die: table(),
+            fired: table(),
+            walk: table(),
+            transform: table(),
+            transform_end: table(),
+            look: table(),
+            bubbled: table(),
+            bitten: table(),
+            rest_locked: table(),
+            rest_listening: table(),
+            rest_waiting: table(),
+            slide: table(),
+            jump: table(),
+        }
+    }
+}
+
 /// form_data T6. A row of `D_80802498` (0xC bytes).
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Default)]
 pub struct AnimationPair {
     pub animations: [i16; 2], // +0x00, +0x02
     pub durations: [f32; 2],  // +0x04, +0x08
 }
 
 /// form_data T5. A row of `D_80801718` (0x10 bytes).
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Default)]
 pub struct FallDieProfile {
     pub state: i16,       // +0x00
     pub animation: i16,   // +0x02
@@ -95,21 +133,21 @@ impl FormProfile {
 }
 
 /// form_data T4. A row of `D_80801568` (6 bytes).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub struct HurtStates {
     pub hurt: i16,       // +0x00
     pub death: [i16; 2], // +0x02, +0x04
 }
 
 /// form_data T6. A row of `D_80802648` (0xC bytes; nothing reads the halfword +0x02).
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Default)]
 pub struct JumpProfile {
     pub animation: i16,   // +0x00
     pub values: [f32; 2], // +0x04, +0x08: the jump mode's (4d names them)
 }
 
 /// form_data T2. A row of the ten tables of a state, an animation and its duration (8 bytes).
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Default)]
 pub struct StateAnimation {
     pub state: i16,     // +0x00
     pub animation: i16, // +0x02
@@ -125,7 +163,7 @@ pub struct StepSound {
 }
 
 /// form_data T7. A row of `D_808010C8` and `D_80801298` (0xC bytes) \[O14: the set by its index\].
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Default)]
 pub struct StepSoundList {
     pub set: usize, // +0x00: the pointer, as an index into `FormData::step_sound_sets`
     pub count: i32, // +0x04: as stored

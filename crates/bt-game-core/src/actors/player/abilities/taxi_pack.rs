@@ -6,10 +6,12 @@
 use bt_core::math::vec3::Vec3;
 
 /// T1. The taxi pack (`D_8012AB70`).
+#[derive(Default)]
 pub struct TaxiPack {
     pub slots: [TaxiSlot; 16],
 }
 
+#[derive(Default)]
 pub struct TaxiSlot {
     pub state: TaxiState,
     pub events: TaxiEvents,

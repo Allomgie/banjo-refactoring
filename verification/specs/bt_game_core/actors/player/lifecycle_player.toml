@@ -1,0 +1,46 @@
+# Harness specification for bt_game_core::actors::player::lifecycle
+# (docs/VERIFICATION.md §4; wave 4c step K0-E, plan g2/lifecycle.md C9 and g2/queries.md):
+# the two functions of core2/1ECD170.c that read and write the word "active" of the player block
+# (+ 0x17C): func_800F44DC (set_active) and func_800F4244 (Player::active).
+#
+# func_800F44DC is a K&R definition: it stores its second argument, asks func_800A4C88 for the
+# player's camera (a stub answering a camera word; the port's world asks `player_camera`) and
+# sets the camera's mode with func_8010F9C0 (a stub; the port's `set_camera_mode`): 2 (dynamic)
+# for a non-zero value, 1 (none) for 0. The stub's log (callee, arguments, order) is compared.
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+
+module = "bt_game_core::actors::player::lifecycle"
+tu = "core2/1ECD170.c"
+verification = "snapshot"
+callees = "function"
+cases = 300
+
+[[layout]]
+name = "PlayerState"
+size = 0x19C
+fields = [
+  { offset = 0x17C, type = "i32", name = "active", special = [0, 1, 2, -1, 2147483647, -2147483648] },
+]
+
+[[function]]
+original = "func_800F44DC"
+rust = "set_active"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "active", type = "i32", range = "any", special = [0, 1, 2, -1, 2147483647, -2147483648] },
+]
+stubs = [
+  { callee = "func_800A4C88", args = ["ptr"], returns = "u32", value = 2148000000 },
+  { callee = "func_8010F9C0", args = ["u32", "i32"] },
+]
+notes = "Stores the word; mode 2 for a non-zero value, 1 for 0, on the player's camera."
+
+[[function]]
+original = "func_800F4244"
+rust = "Player::active"
+returns = "i32"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+notes = "The word, as stored."

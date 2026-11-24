@@ -1555,7 +1555,7 @@ evidence = "Every function body is func_800F____(func_800F54E4(), args...); func
 merge_with = ["core2/1ECE0B0.c"]
 rust_notes = "Disappears as a module: becomes `world.players.active()` returning &mut Player, with methods. Several wrappers lack return statements (matching artefacts) - real return values must be taken from the callee."
 open_questions = "Semantics of most forwarded func_800F4xxx..F8xxx functions are defined in core2/1ECE0B0 and are not resolved here."
-status = "planned"
+status = "in_progress"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -5201,7 +5201,7 @@ evidence = "core2/1ECE0B0.c (player manager with D_80135490[] of PlayerState*) c
 merge_with = ["core2/1ECE0B0.c"]
 rust_notes = "The 86-slot pointer table with runtime-computed sizes (function-pointer table D_801235D0) is a hand-rolled struct-of-subsystems. In Rust it becomes a PlayerState struct with typed fields (or Box<dyn Subsystem> per slot), so heap_realloc layout and defrag pointer rebasing (func_800F46D8) vanish. The movement-mode and airborne classifications return magic ints, which should become enums. The transformation-specific height offsets in func_800F3BD0 are data that would suit a table keyed by a Transformation enum."
 open_questions = "The meanings of the return codes of func_800F3ED0 (0..0x10) and of the anchor kinds 0..9 in func_800F3BD0 are not named yet. func_800F3930's param_2 is not passed by func_800F3A78 (decomp K&R artefact)."
-status = "planned"
+status = "in_progress"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -5223,7 +5223,7 @@ evidence = "Every function indexes the same global table D_80135490[0..8) of Pla
 merge_with = ["core2/1ED2190.c", "core2/1ECD170.c"]
 rust_notes = "Global static table of 8 raw pointers -> a PlayerRoster struct owning Vec<Option<Box<Player>>> (or slotmap) passed by &mut; the ~200 one-line wrappers collapse into methods on Player reached via roster.get(index), so most of them vanish. Callback iteration (func_800F47C0 taking a fn pointer) -> iterator/closure. func_800F86D8 (pointer fix-up after heap defrag) disappears. Interrupt helpers: replace the side-channel 'argument block then call' with a typed enum PlayerInterrupt { ... } carrying its arguments, returning an enum result. Many wrappers are declared int but have no return (UB in C) -- don't port that behaviour blindly."
 open_questions = "Exact meaning of D_801354DA (set only while despawning in func_800F732C), of _badata_entrypoint_35 (default state for the player's transformation?), and of the draw-sort in func_800F50D0 (_bainvisible_entrypoint_9). Interrupt ids are not named yet; they should be cross-referenced with the bs overlays' interrupt handlers."
-status = "planned"
+status = "in_progress"
 verification = "snapshot"
 verification_source = "auto"
 

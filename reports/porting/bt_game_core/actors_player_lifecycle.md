@@ -72,3 +72,7 @@ Not closed. `func_800F44DC` waits for a `Player` constructor (a K0-D follow-up);
 - `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test` (1279 crate unit tests), `python3 -B tools/lint_port.py` (0 findings), `python3 -B tools/check_mapping.py tree` and `coverage` (0 problems), `python3 -B tools/spec_skeleton.py --check` (0 markers), `cargo doc --no-deps -p bt_game_core` with `RUSTDOCFLAGS=-D warnings`: all pass.
 - Runner: `cargo fmt`, `cargo clippy --release --all-targets -- -D warnings`, `cargo test --release -p port_tests --test actors_player_lifecycle -- --nocapture`: pass, 0 mismatches in every row above (500 cases per row at least).
 - The whole suite (`gate_full.sh 2 --no-stamp`) and the mutation job run once for all 19 plans of this step; their results are in the final answer to the coordinator.
+
+## Wave 4c step K0-E
+
+`set_active` (`func_800F44DC`) is ported as a free function over `PlayersState + CameraWorld` in `lifecycle.rs`; oracle specification `lifecycle_player.toml` (306 cases, 0 mismatches). `Player::new` and the `Default`s of the blocks are the constructor of the step. See `actors_player_k0e_4c.md`.

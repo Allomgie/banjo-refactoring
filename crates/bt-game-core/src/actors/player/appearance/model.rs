@@ -24,7 +24,7 @@ use bt_render::model::vertex_instances::InstanceId;
 use std::num::NonZeroU16;
 
 /// T1. The model block (0x118 bytes). Offsets in the comments.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Default)]
 pub struct PlayerModel {
     pub bone_matrices: Option<BoneMatricesId>, // +0x00 (s16) [O4]
     pub points: Option<ModelPointsHandle>,     // +0x04 [O4]
@@ -87,7 +87,7 @@ pub struct PlayerModel {
 pub struct BoneMatricesId(pub NonZeroU16);
 
 /// T4. The detail model of model 0x607 (+0x10C to +0x117).
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Default)]
 pub struct DetailModel {
     /// +0x10C: the detail model's asset id; 0 none \[O4\].
     pub model: i32,
@@ -98,7 +98,7 @@ pub struct DetailModel {
 }
 
 /// T5. How the drawn yaw follows the player's (+0x15) \[O2: the setter stores any value\].
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub struct ModelFacing(pub u8);
 impl ModelFacing {
     pub const FORWARD: Self = Self(1);
@@ -107,7 +107,7 @@ impl ModelFacing {
 }
 
 /// T3. The second model (+0x90 to +0xC3; `LocalSub` and the two vectors).
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Default)]
 pub struct SecondaryModel {
     pub bone_matrices: Option<BoneMatricesId>, // +0x90
     pub skin_matrices: Option<MatrixSlot>,     // +0x94
@@ -128,7 +128,7 @@ pub struct SecondaryModel {
 }
 
 /// T2. The shadow's part of the block (+0x78 to +0x87; `LocalAction`).
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Default)]
 pub struct ShadowLink {
     pub scale: f32,          // +0x78
     pub scale_changed: bool, // +0x7C [O1]
@@ -139,7 +139,7 @@ pub struct ShadowLink {
 }
 
 /// T6. Which models the draw draws (+0xA2) \[O2\].
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub struct DrawMode(pub u8);
 impl DrawMode {
     pub const SINGLE: Self = Self(0);

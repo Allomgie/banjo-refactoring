@@ -17,6 +17,7 @@
 use bt_input::mapping::{BUTTON_COUNT, ButtonHistory, ControllerButton};
 
 /// The buttons' block (`BaKey`, +0x40, 0x24 bytes).
+#[derive(Default)]
 pub struct Buttons {
     /// +0x00: the controller's history (`bt_input::mapping`, owned: D-20).
     pub history: ButtonHistory,

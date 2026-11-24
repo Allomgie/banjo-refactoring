@@ -32,7 +32,7 @@ use bt_core::math::float::truncate_to_u32;
 use bt_core::math::vec3::Vec3;
 
 /// The common block (+0xA0, 0x58 bytes; +0x51 to +0x53 and +0x56, +0x57 are padding \[O10\]).
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Default)]
 pub struct CommonState {
     /// +0x00: where the last hit came from.
     pub hit_origin: Vec3,

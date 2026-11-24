@@ -8,7 +8,7 @@ use bt_audio::sfx::SourceId;
 
 /// T7. +0x130 (0x6C bytes, `ba/sub.c`): the submarine. Owner: group T3; no other user.
 /// The fields are T3's §4 (P2-124).
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Default)]
 pub struct SubmarineForm {
     pub boost_speed: f32,        // +0x00
     pub boost_left: f32,         // +0x04

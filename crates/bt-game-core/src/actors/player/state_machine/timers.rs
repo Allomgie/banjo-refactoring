@@ -15,7 +15,7 @@ use crate::actors::player::StepTimerId;
 use bt_core::math::scalar::max_f32;
 
 /// timers T2. +0x13C, 0x78 bytes: two arrays, as the original keeps them.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Default)]
 pub struct StepTimers {
     pub now: [f32; StepTimers::COUNT],      // +0x00
     pub previous: [f32; StepTimers::COUNT], // +0x3C

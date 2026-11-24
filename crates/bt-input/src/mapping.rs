@@ -219,7 +219,7 @@ pub enum HistoryMode {
 ///
 /// See the module documentation for the original's object and the meaning of
 /// the fields.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Default)]
 #[doc(alias = "unkfunc_800BCE84")]
 pub struct ButtonHistory {
     /// Frames since creation, plus 100.

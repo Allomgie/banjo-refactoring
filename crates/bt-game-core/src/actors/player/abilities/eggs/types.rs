@@ -18,6 +18,7 @@
 use crate::actors::player::EggKind;
 
 /// T4. The egg table (`gc/egg`).
+#[derive(Default)]
 pub struct EggTypes {
     pub rows: Vec<EggTypeRow>,
 }

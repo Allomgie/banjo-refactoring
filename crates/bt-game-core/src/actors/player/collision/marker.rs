@@ -101,6 +101,36 @@ mod tests {
         assert_eq!(markers.get(MarkerId(7)).packed.0, 0);
     }
 
+    /// A world with a player in slot 2 that owns the marker 5 (step K0-E: the wrappers
+    /// `func_8008E944` and `func_8008E95C` are reachable now that a player can be built).
+    fn world_with_marker(marker: Option<MarkerId>) -> crate::actors::player::test_world::TestWorld {
+        use crate::actors::player::{Player, PlayerSlot};
+        let mut world = crate::actors::player::test_world::TestWorld::default();
+        let mut player = Player::new(PlayerSlot(2));
+        player.marker.marker = marker;
+        world.players.slots[2] = Some(Box::new(player));
+        world
+    }
+
+    #[test]
+    fn the_world_switches_disable_and_enable_the_players_marker() {
+        let mut world = world_with_marker(Some(MarkerId(5)));
+        enable_marker_collision(&mut world, PlayerSlot(2));
+        assert!(world.markers().get(MarkerId(5)).packed.collidable());
+        assert!(!world.markers().get(MarkerId(4)).packed.collidable());
+        disable_marker_collision(&mut world, PlayerSlot(2));
+        assert!(!world.markers().get(MarkerId(5)).packed.collidable());
+        enable_marker_collision(&mut world, PlayerSlot(2));
+        enable_marker_collision(&mut world, PlayerSlot(2));
+        assert_eq!(world.markers().get(MarkerId(5)).packed.0, 0x200);
+    }
+
+    #[test]
+    #[should_panic(expected = "the player has no marker to switch the collision of")]
+    fn the_world_switch_of_a_player_without_a_marker_panics() {
+        disable_marker_collision(&mut world_with_marker(None), PlayerSlot(2));
+    }
+
     #[test]
     #[should_panic(expected = "the player has no marker to switch the collision of")]
     fn a_player_without_a_marker_reads_through_null() {

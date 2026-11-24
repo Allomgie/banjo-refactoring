@@ -15,7 +15,7 @@ use crate::world::spatial::SurfaceFlags;
 use bt_core::math::vec3::Vec3;
 
 /// T1. The ground tracker (`GroundState`, 0xA0 bytes).
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Default)]
 pub struct GroundTracker {
     pub floor_owner: Option<AssetRef>,
     pub floor_triangle: CollisionTriangle,
@@ -46,9 +46,10 @@ pub struct GroundTracker {
 }
 
 /// T1 \[O2\].
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 #[repr(u8)]
 pub enum GroundTrackerMode {
+    #[default]
     Unset = 0,
     Searching = 1,
     Airborne = 2,

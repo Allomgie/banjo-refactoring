@@ -1,0 +1,134 @@
+# Harness specification for bt_game_core::actors::player::party (the roster's accessors)
+# (docs/VERIFICATION.md §4; wave 4c step K0-E, plan g1/party_roster.md F7, F8, F11, F15): the
+# nine functions of core2/1ECE0B0.c that read or write the roster's words: func_800F53D0
+# (Players::get), 54E4 (main), 5898 (slot_count), 65D0 (is_controlled_in), 6B34
+# (removing_all), 6BE4 (in_use), 80D8 (set_main), 82C0 (mark_leaving), 86C4 (set_previous).
+#
+# The roster is the block from D_80135490 to D_801354E4, drawn whole: the eight pointers of
+# D_80135490 (a player is an object of the case or NULL), the "leaving" flags (D_801354B0, + 0x20;
+# the original only ever sets a byte to 1 and the update clears it: drawn 0 or 1), the "removing
+# all" byte D_801354DA (+ 0x4A), the main player's word D_801354DC (+ 0x4C), and the previous main
+# player and its transformation, the two halfwords at + 0x50 and + 0x52 (D_801354E0, D_801354E2,
+# which have no symbols of their own: func_800F86C4 reaches them through D_80135490). The level is
+# the byte D_8012762C that 65D0 reads. The words between (the drawn-last list and the flags the
+# update keeps) are drawn too and no function here touches them.
+# The slot -1 of `get` reads the word before D_80135490, which is 0 in every case (the unnamed
+# bss padding; plan P1-21): the adapter answers NULL. A slot beyond -1 to 7 reads beside the
+# array: the port panics, so `get` and `mark_leaving` draw the slots the callers pass (the
+# main player's slot, -1 included, and the slots of a loop over the eight).
+module = "bt_game_core::actors::player::party"
+tu = "core2/1ECE0B0.c"
+verification = "snapshot"
+callees = "function"
+cases = 500
+
+[[layout]]
+name = "PlayerState"
+size = 0x19C
+fields = [
+  { offset = 0x17C, type = "i32", name = "active", special = [0, 1, 2, -1] },
+]
+
+[[layout]]
+name = "Roster"
+size = 0x54
+fields = [
+  { offset = 0x00, type = "ptr", name = "slot0", points_to = "PlayerState", nullable = true },
+  { offset = 0x04, type = "ptr", name = "slot1", points_to = "PlayerState", nullable = true },
+  { offset = 0x08, type = "ptr", name = "slot2", points_to = "PlayerState", nullable = true },
+  { offset = 0x0C, type = "ptr", name = "slot3", points_to = "PlayerState", nullable = true },
+  { offset = 0x10, type = "ptr", name = "slot4", points_to = "PlayerState", nullable = true },
+  { offset = 0x14, type = "ptr", name = "slot5", points_to = "PlayerState", nullable = true },
+  { offset = 0x18, type = "ptr", name = "slot6", points_to = "PlayerState", nullable = true },
+  { offset = 0x1C, type = "ptr", name = "slot7", points_to = "PlayerState", nullable = true },
+  { offset = 0x20, type = "u8[8]", name = "leaving", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x4A, type = "u8", name = "removing_all", special = [0, 1, 0xFF] },
+  { offset = 0x4C, type = "i32", name = "main", range = [-1.0, 8.0], special = [-1, 0, 1, 7, 8] },
+  { offset = 0x50, type = "i16", name = "previous_main", special = [0, 1, -1, 32767, -32768] },
+  { offset = 0x52, type = "i16", name = "previous_transformation", special = [0, 1, -1, 32767, -32768] },
+]
+
+[[state]]
+name = "roster"
+global = "D_80135490"
+layout = "Roster"
+count = 1
+
+[[state]]
+name = "level"
+global = "D_8012762C"
+type = "u8"
+special = [0, 1, 0x1A, 0x1B, 0x1C, 0xFF]
+
+[[function]]
+original = "func_800F53D0"
+rust = "Players::get"
+returns = "ptr"
+inputs = [
+  { name = "slot", type = "i32", range = [-1.0, 7.0], special = [-1, 0, 1, 7] },
+]
+notes = "The player of the slot: the word of the roster, NULL for an empty slot and for -1."
+
+[[function]]
+original = "func_800F54E4"
+rust = "Players::main"
+returns = "u32"
+inputs = []
+notes = "The main player's slot, as stored."
+
+[[function]]
+original = "func_800F5898"
+rust = "Players::slot_count"
+returns = "i32"
+inputs = []
+notes = "8."
+
+[[function]]
+original = "func_800F65D0"
+rust = "Players::is_controlled_in"
+returns = "i32"
+inputs = [
+  { name = "slot", type = "i32", range = [-1.0, 8.0], special = [-1, 0, 1, 7, 8, 0x7FFFFFFF, -2147483648] },
+]
+notes = "1 in the level 0x1B; else whether the slot is the main player's. The level is the byte D_8012762C."
+
+[[function]]
+original = "func_800F6B34"
+rust = "Players::removing_all"
+returns = "u8"
+inputs = []
+notes = "The byte, as stored."
+
+[[function]]
+original = "func_800F6BE4"
+rust = "Players::in_use"
+returns = "i32"
+inputs = [
+  { name = "slot", type = "i32", range = "any", special = [-1, 0, 1, 7, 8, 0x7FFFFFFF, -2147483648] },
+]
+notes = "1 for a slot of 0 to 7 that holds a player; no read beside the array."
+
+[[function]]
+original = "func_800F80D8"
+rust = "Players::set_main"
+inputs = [
+  { name = "slot", type = "u32", range = "any", special = [0, 1, 7, 8, 0xFFFFFFFF, 0x80000000] },
+]
+notes = "Stores the slot as it comes."
+
+[[function]]
+original = "func_800F82C0"
+rust = "Players::mark_leaving"
+inputs = [
+  { name = "slot", type = "i32", range = [0.0, 7.0], special = [0, 1, 6, 7] },
+]
+notes = "Sets the slot's leaving byte to 1."
+
+[[function]]
+original = "func_800F86C4"
+rust = "Players::set_previous"
+inputs = [
+  { name = "main", type = "i32", range = "any", special = [0, 1, -1, 65541, 0x8000, 0x7FFFFFFF, -2147483648] },
+  { name = "transformation", type = "i32", range = "any", special = [0, 1, -1, 65541, 0x8000, 0x7FFFFFFF, -2147483648] },
+]
+notes = "Stores the low halfwords of the two words at D_80135490 + 0x50 and + 0x52."

@@ -26,7 +26,7 @@ pub struct HealthEntry {
 
 /// The health of every transformation (`D_8011B640`, 21 entries of 3 bytes: the icons are ROM
 /// content, the healths game state) and the shared-health switch (`D_8012B420`).
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Default)]
 pub struct HealthTable {
     /// Indexed by the transformation id; the init writes entries 0 to 0x13.
     pub entries: [HealthEntry; HealthTable::ENTRIES],

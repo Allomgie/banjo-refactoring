@@ -7,6 +7,7 @@ use crate::actors::player::EggKind;
 use bt_core::math::vec3::Vec3;
 
 /// U3 T5. +0x70 (0x28 bytes).
+#[derive(Default)]
 pub struct EggSpawn {
     pub origin: Vec3,
     pub position: Vec3,

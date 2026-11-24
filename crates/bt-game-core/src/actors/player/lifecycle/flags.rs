@@ -19,6 +19,15 @@ pub struct PlayerFlags {
     pub bytes: [u8; PlayerFlagId::COUNT],
 }
 
+impl Default for PlayerFlags {
+    /// Every flag byte 0 (the allocation's zero; arrays beyond 32 entries have no `Default`).
+    fn default() -> Self {
+        Self {
+            bytes: [0; PlayerFlagId::COUNT],
+        }
+    }
+}
+
 impl PlayerFlags {
     /// The flag's byte as it is stored.
     ///

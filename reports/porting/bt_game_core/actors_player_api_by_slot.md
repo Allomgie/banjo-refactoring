@@ -31,3 +31,7 @@ None. The functions wait for the constructor.
 ## Gate and oracle runs
 
 No adapter, no specification, no test for this plan: nothing to run. The step's gate covers the other plans (final answer).
+
+## Wave 4c step K0-E
+
+`extent_bounds_of` (`func_800F5950`) is ported in `actors/player/api/queries.rs` over `LifecycleWorld::extent`, oracle specification `api_by_slot.toml` (500 cases, 0 mismatches, `b10` off: DEVIATIONS §5 row). See `actors_player_k0e_4c.md`.

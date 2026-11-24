@@ -17,12 +17,39 @@ pub struct HitSphere<W> {
     pub orbit_angle: f32,
 }
 
+impl<W> Default for HitSphere<W> {
+    /// The block as the original's allocation leaves it (zeroed; step K0-E).
+    fn default() -> Self {
+        Self {
+            radius: Default::default(),
+            bone: Default::default(),
+            anchor: Default::default(),
+            offset: Default::default(),
+            height: Default::default(),
+            orbit_radius: Default::default(),
+            orbit_pitch: Default::default(),
+            orbit_angle: Default::default(),
+        }
+    }
+}
+
 // The block +0xCC (`LedgeMove`) has no field and no declaration (P2-70, O10).
 /// +0x114 (4c's declaration, kept until `collision_contact`).
 pub struct HitSpheres<W> {
     pub spheres: [HitSphere<W>; 3],
     pub saved: [HitSphere<W>; 3],
     pub has_saved: bool,
+}
+
+impl<W> Default for HitSpheres<W> {
+    /// The block as the original's allocation leaves it (zeroed; step K0-E).
+    fn default() -> Self {
+        Self {
+            spheres: Default::default(),
+            saved: Default::default(),
+            has_saved: Default::default(),
+        }
+    }
 }
 
 /// R-hook: a hit sphere's anchor.

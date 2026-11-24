@@ -28,8 +28,24 @@ pub struct Backpack<W: AnimationEvaluator> {
     pub controller: Option<AnimationController<W>>,
 }
 
+impl<W: AnimationEvaluator> Default for Backpack<W> {
+    /// The block as the original's allocation leaves it (zeroed; step K0-E).
+    fn default() -> Self {
+        Self {
+            model_id: Default::default(),
+            points: Default::default(),
+            instance: Default::default(),
+            buffer_flip: Default::default(),
+            has_variant: Default::default(),
+            state: Default::default(),
+            scale: Default::default(),
+            controller: Default::default(),
+        }
+    }
+}
+
 /// T3. The backpack's pose (`packctrl`, 0x20 bytes).
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Default)]
 pub struct BackpackPose {
     /// +0x00 to +0x0C: the x rotations of the four strap bones (`BoneOverrides::set_angles`).
     pub angles: [f32; 4],
@@ -39,7 +55,7 @@ pub struct BackpackPose {
 }
 
 /// T4. How the backpack hangs (+0x1C) \[O2: the low byte of the argument; the switch knows 0 to 5\].
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub struct BackpackPoseMode(pub u8);
 impl BackpackPoseMode {
     pub const OFF: Self = Self(0);
@@ -54,7 +70,7 @@ impl BackpackPoseMode {
 }
 
 /// T2. What hangs on the back (+0x0C) \[O2: the setter stores any value; the switch knows 0 to 7\].
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub struct BackpackState(pub i32);
 impl BackpackState {
     /// 0: nothing; the model does not draw the backpack.

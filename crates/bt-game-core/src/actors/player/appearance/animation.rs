@@ -42,6 +42,29 @@ pub struct PlayerAnimation<W: AnimationEvaluator> {
     pub secondary: Option<AnimationController<W>>,
 }
 
+impl<W: AnimationEvaluator> Default for PlayerAnimation<W> {
+    /// The block as the original's allocation leaves it (zeroed; step K0-E).
+    fn default() -> Self {
+        Self {
+            controller: Default::default(),
+            pose_hook: Default::default(),
+            mode: Default::default(),
+            pins_root_bone: Default::default(),
+            root_bone: Default::default(),
+            root_offset: Default::default(),
+            duration_min: Default::default(),
+            duration_max: Default::default(),
+            speed_min: Default::default(),
+            speed_max: Default::default(),
+            relative_duration_min: Default::default(),
+            relative_duration_max: Default::default(),
+            duration_scale: Default::default(),
+            scales_duration: Default::default(),
+            secondary: Default::default(),
+        }
+    }
+}
+
 /// T2. The hook a state hangs onto the pose (`BaAnim.unk4`): the pose and
 /// the player's slot (the original passes the slot as an `int`).
 pub type PoseHook<W> = fn(&mut W, <W as PoseBuffers>::Buffer, PlayerSlot);
