@@ -1,0 +1,113 @@
+# Harness specification for bt_game_core::actors::player::input::buttons
+# (docs/VERIFICATION.md §4; wave 4c step K0-a, plan g2/input.md): the lock setter, the controller's
+# index, the clockwork byte and the two queries of the button layer (core2/bakey.c).
+#
+# The history is the heap object of bt_input::mapping (layout copied from its specification; the
+# queries run its functions for real). The locks are the closed set 0 to 2 (the door panics for any
+# other value; no caller passes one); a button index is 0 to 13.
+module = "bt_game_core::actors::player::input::buttons"
+tu = "core2/bakey.c"
+verification = "snapshot"
+callees = "function"
+cases = 500
+[[layout]]
+name = "ButtonHistory"
+size = 0x10C
+fields = [
+  { offset = 0x0, type = "u32", name = "counter", range = [0.0, 8.0], special = [0, 1, 2, 100, 2147483647, 2147483648, 2147483649, 4294967295] },
+  { offset = 0x4, type = "u8", name = "ring_len", range = [2.0, 4.0], special = [2, 2, 3, 4] },
+  { offset = 0x5, type = "u8", name = "mode", range = [0.0, 2.0], special = [2, 1, 0] },
+  { offset = 0x6, type = "u8", name = "controller_index", range = [0.0, 3.0], special = [0, 3] },
+  { offset = 0x8, type = "u8[14]", name = "newest", range = [0.0, 1.0] },
+  { offset = 0x16, type = "u8[14]", name = "countdown", range = [0.0, 3.0], special = [0, 0, 1] },
+  { offset = 0x24, type = "u32[56]", name = "ring", range = [0.0, 13.0], special = [0, 1] },
+  { offset = 0x104, type = "f32[2]", name = "stick", range = [-1.0, 1.0], special = [0.0, 1.0, -1.0] },
+]
+
+[[layout]]
+name = "PlayerState"
+size = 0x19C
+fields = [
+  { offset = 0x40, type = "ptr", name = "key", points_to = "BaKey" },
+]
+
+[[layout]]
+# The buttons' block. The mask at +0x04 is derived from the locks in the port: the adapter keeps
+# it in step as the original's every store does (input_mask.toml answers `bakey_getBitfield`).
+# The locks are the closed set 0 to 2.
+name = "BaKey"
+size = 0x28
+fields = [
+  { offset = 0x0, type = "ptr", name = "history", points_to = "ButtonHistory" },
+  { offset = 0x4, type = "u32", name = "mask", range = [0.0, 16383.0], special = [0, 0x3FFF] },
+  { offset = 0x9, type = "u8", name = "clockwork_hold", special = [0, 1, 0xFF] },
+  { offset = 0xA, type = "u8[14]", name = "locks", range = [0.0, 2.0], special = [0, 1, 2] },
+  { offset = 0x18, type = "u8[14]", name = "previous_locks", range = [0.0, 2.0], special = [0, 1, 2] },
+]
+
+
+[[function]]
+original = "bakey_setState"
+rust = "Buttons::set_lock"
+returns = "i32"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "button", type = "i32", range = [0.0, 13.0], special = [0, 13] },
+  { name = "lock", type = "i32", range = [0.0, 2.0], special = [0, 1, 2] },
+]
+notes = "Every pair (old, new) of 0 to 2; a one-frame lock does not replace a lock. Returns the lock of the last update."
+
+[[function]]
+original = "bakey_func_80091964"
+rust = "Buttons::clockwork_hold"
+returns = "i32"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+notes = "The byte, handed out unsigned."
+
+[[function]]
+original = "bakey_getControllerIndex"
+rust = "Buttons::controller"
+returns = "i32"
+allow = ["func_800BCCF4"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+notes = "The history's pad byte."
+
+[[function]]
+original = "bakey_setControllerIndex"
+rust = "Buttons::set_controller"
+allow = ["func_800BD268", "func_800BD28C"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "controller", type = "i32", range = [0.0, 255.0], special = [0, 3, 255] },
+]
+notes = "The history reads that pad from now on, in live mode."
+
+[[function]]
+original = "bakey_held"
+rust = "Buttons::held"
+stubs = [
+  { callee = "func_800BCE84", args = ["ptr", "i32"], returns = "i32", value = "random_bool" },
+]
+returns = "i32"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "button", type = "i32", range = [0.0, 13.0], special = [0, 13, 1, 8] },
+]
+notes = "0 while the button's last lock holds; else the history's answer (func_800BCE84, stubbed: bt_input's own specification covers it). The adapter hands the port a history that answers the stub's value."
+
+[[function]]
+original = "bakey_pressed"
+rust = "Buttons::pressed"
+stubs = [
+  { callee = "func_800BD030", args = ["ptr", "i32"], returns = "i32", value = "random_bool" },
+]
+returns = "i32"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "button", type = "i32", range = [0.0, 13.0], special = [0, 13, 1, 8] },
+]
+notes = "0 while the button's last lock holds; else the history's answer (func_800BD030, stubbed). The adapter hands the port a history that answers the stub's value."

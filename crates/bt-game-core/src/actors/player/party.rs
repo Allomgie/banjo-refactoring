@@ -1,7 +1,19 @@
 //! The roster of playable characters, splitting up and swapping.
 //!
-//! Nothing is ported here yet. The TUs this module receives are listed under
-//! `bt_game::actors::player::party` in `docs/TU_MAP.md` and `docs/TU_MAP_OVERLAYS.md`.
+//! Wave 4c's step K0-a ports the party block's accessors (plan `4c/g1/party_members.md` F5, F13,
+//! F14, F22 of `core2/1ED2190.c`): [`Party::mode`], [`Party::byte`], [`Party::set_byte`],
+//! [`Party::talk_allowed`], [`Party::swap_running`], [`Party::swap_at_end`], [`Party::left_at`],
+//! [`Party::left_yaw`], [`Party::set_left_yaw`] and [`Party::set_left_at`] (the store of
+//! `func_800F9098`; its world function `leave_at` reads the current map and is a later step's).
+//!
+//! Equivalence decisions:
+//! - The three bytes' setters store the low byte of their `int` (O1): the callers' door is the
+//!   `u8` argument, the oracle's adapter takes the low byte.
+//! - `func_800F89E4` returns an undefined local for a transformation other than Banjo and
+//!   Kazooie (category D; no caller passes one but `ba/setup.c`, which ignores the answer): the
+//!   port answers with the place of the member the return-to-map rule picks (Banjo's if he is
+//!   parked, else Kazooie's), so that it stays total.
+//! - `func_800F9098` stores the map in every case and the point for Banjo and Kazooie only.
 
 pub mod draw;
 pub mod duo;
@@ -212,4 +224,227 @@ pub enum SwapState {
     RejoinHere = 17,
     RegroupRequested = 18,
     RejoinRequested = 19,
+}
+
+impl Party {
+    /// The party's mode, the byte as it is.
+    #[doc(alias = "func_800F8B88")]
+    pub fn mode(&self) -> PartyMode {
+        self.mode
+    }
+
+    /// One of the party's three bytes.
+    #[doc(alias = "func_800F8B64")]
+    #[doc(alias = "func_800F8B70")]
+    #[doc(alias = "func_800F8B7C")]
+    pub fn byte(&self, which: PartyByte) -> u8 {
+        match which {
+            PartyByte::MemberDied => self.member_died,
+            PartyByte::DeathHandled => self.death_handled,
+            PartyByte::EnteredWhereLeft => self.entered_where_left,
+        }
+    }
+
+    /// Stores one of the party's three bytes.
+    #[doc(alias = "func_800F90F8")]
+    #[doc(alias = "func_800F9104")]
+    #[doc(alias = "func_800F9110")]
+    pub fn set_byte(&mut self, which: PartyByte, value: u8) {
+        match which {
+            PartyByte::MemberDied => self.member_died = value,
+            PartyByte::DeathHandled => self.death_handled = value,
+            PartyByte::EnteredWhereLeft => self.entered_where_left = value,
+        }
+    }
+
+    /// Whether the section's flags were not reset yet.
+    #[doc(alias = "func_800F9184")]
+    pub fn talk_allowed(&self) -> bool {
+        !self.flags_reset
+    }
+
+    /// Whether a swap runs (its state is not `Idle`).
+    #[doc(alias = "func_800F99E8")]
+    pub fn swap_running(&self) -> bool {
+        self.swap != SwapState::Idle
+    }
+
+    /// Whether the swap is at `TravelRegroup`.
+    #[doc(alias = "func_800F99FC")]
+    pub fn swap_at_end(&self) -> bool {
+        self.swap == SwapState::TravelRegroup
+    }
+
+    /// Where Banjo or Kazooie was left, and the map. Another transformation: see the module doc.
+    #[doc(alias = "func_800F89E4")]
+    pub fn left_at(&self, who: TransformationId) -> (Vec3, i32) {
+        let point = match who {
+            TransformationId::BANJO => self.banjo_left_at,
+            TransformationId::KAZOOIE => self.kazooie_left_at,
+            _ if self.parked(TransformationId::BANJO).is_some() => self.banjo_left_at,
+            _ => self.kazooie_left_at,
+        };
+        (point, self.left_map)
+    }
+
+    /// The yaw kept with the places.
+    #[doc(alias = "func_800F8A50")]
+    pub fn left_yaw(&self) -> f32 {
+        self.left_yaw
+    }
+
+    #[doc(alias = "func_800F90EC")]
+    pub fn set_left_yaw(&mut self, yaw: f32) {
+        self.left_yaw = yaw;
+    }
+
+    /// Keeps where Banjo or Kazooie is left (another transformation: only the map), and the map.
+    #[doc(alias = "func_800F9098")]
+    pub fn set_left_at(&mut self, who: TransformationId, point: &Vec3, map: i32) {
+        match who {
+            TransformationId::BANJO => self.banjo_left_at = *point,
+            TransformationId::KAZOOIE => self.kazooie_left_at = *point,
+            _ => {}
+        }
+        self.left_map = map;
+    }
+
+    /// The parked member of a transformation, if there is one.
+    #[doc(alias = "func_800F88A0")]
+    #[doc(alias = "func_800F8DA8")]
+    pub fn parked(&self, who: TransformationId) -> Option<&ParkedMember> {
+        self.members
+            .as_ref()?
+            .iter()
+            .find(|member| member.transformation == who)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn party() -> Party {
+        Party {
+            members: None,
+            mode: PartyMode::TOGETHER,
+            member_died: 0,
+            flags_reset: false,
+            death_handled: 0,
+            entered_where_left: 0,
+            banjo_left_at: Vec3 {
+                x: 1.0,
+                y: 2.0,
+                z: 3.0,
+            },
+            kazooie_left_at: Vec3 {
+                x: -1.0,
+                y: -2.0,
+                z: -3.0,
+            },
+            left_yaw: 0.0,
+            left_map: 7,
+            swap: SwapState::Idle,
+            hand_back_from: 0,
+            hand_back_to: 0,
+        }
+    }
+
+    fn member(transformation: TransformationId) -> ParkedMember {
+        ParkedMember {
+            transformation,
+            controlled: 0,
+            rest: crate::actors::player::party::parked::RestForm::PLAIN,
+            padding_03: 0,
+            camera: [Vec3::default(); 2],
+            pushes_others: 0,
+            pushable: 0,
+            padding_1e: [0; 2],
+            parked_mark: 0,
+            entrance: 0,
+            map: 0,
+            position: Vec3::default(),
+            rotation: Vec3::default(),
+        }
+    }
+
+    #[test]
+    fn each_byte_is_its_own() {
+        let mut party = party();
+        party.set_byte(PartyByte::MemberDied, 1);
+        party.set_byte(PartyByte::EnteredWhereLeft, 3);
+        assert_eq!(party.byte(PartyByte::MemberDied), 1);
+        assert_eq!(party.byte(PartyByte::DeathHandled), 0);
+        assert_eq!(party.byte(PartyByte::EnteredWhereLeft), 3);
+    }
+
+    #[test]
+    fn the_swap_runs_unless_idle_and_ends_at_the_regroup_travel() {
+        let mut party = party();
+        assert!(!party.swap_running() && !party.swap_at_end());
+        party.swap = SwapState::Reset;
+        assert!(party.swap_running());
+        party.swap = SwapState::TravelRegroup;
+        assert!(party.swap_running() && party.swap_at_end());
+        party.flags_reset = true;
+        assert!(!party.talk_allowed());
+    }
+
+    #[test]
+    fn left_at_answers_the_place_of_banjo_or_kazooie_and_the_map() {
+        let party = party();
+        assert_eq!(
+            party.left_at(TransformationId::BANJO),
+            (party.banjo_left_at, 7)
+        );
+        assert_eq!(
+            party.left_at(TransformationId::KAZOOIE),
+            (party.kazooie_left_at, 7)
+        );
+        // Another id: Kazooie's place unless Banjo is parked.
+        assert_eq!(
+            party.left_at(TransformationId::MUMBO).0,
+            party.kazooie_left_at
+        );
+        let mut parked = party;
+        parked.members = Some(vec![member(TransformationId::BANJO)]);
+        assert_eq!(
+            parked.left_at(TransformationId::MUMBO).0,
+            parked.banjo_left_at
+        );
+    }
+
+    #[test]
+    fn set_left_at_keeps_the_point_of_the_pair_and_always_the_map() {
+        let mut party = party();
+        let point = Vec3 {
+            x: 9.0,
+            y: 8.0,
+            z: 7.0,
+        };
+        party.set_left_at(TransformationId::KAZOOIE, &point, 11);
+        assert_eq!((party.kazooie_left_at, party.left_map), (point, 11));
+        party.set_left_at(TransformationId::MUMBO, &Vec3::default(), 12);
+        assert_eq!(
+            (party.kazooie_left_at, party.banjo_left_at.x, party.left_map),
+            (point, 1.0, 12)
+        );
+    }
+
+    #[test]
+    fn parked_finds_the_member_of_a_transformation() {
+        let mut party = party();
+        assert!(party.parked(TransformationId::BANJO).is_none());
+        party.members = Some(vec![
+            member(TransformationId::KAZOOIE),
+            member(TransformationId::BANJO),
+        ]);
+        assert_eq!(
+            party
+                .parked(TransformationId::BANJO)
+                .map(|m| m.transformation),
+            Some(TransformationId::BANJO)
+        );
+        assert!(party.parked(TransformationId::MUMBO).is_none());
+    }
 }

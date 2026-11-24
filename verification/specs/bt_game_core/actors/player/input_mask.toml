@@ -1,0 +1,35 @@
+# Harness specification for bt_game_core::actors::player::input::buttons (the mask)
+# (docs/VERIFICATION.md §4; wave 4c step K0-a, plan g2/input.md B6): `bakey_getBitfield`.
+#
+# The original keeps a mask of the locked buttons at +0x04 beside the locks; the port derives it
+# (input.md §3). The adapter builds the locks from the mask's bits, which holds while the mask is
+# the locks' (every id is below 14): the mask is drawn over the fourteen bits, with the full mask
+# and the full mask but one bit among the special values.
+module = "bt_game_core::actors::player::input::buttons"
+tu = "core2/bakey.c"
+verification = "snapshot"
+callees = "function"
+cases = 500
+
+[[layout]]
+name = "PlayerState"
+size = 0x19C
+fields = [
+  { offset = 0x40, type = "ptr", name = "key", points_to = "BaKey" },
+]
+
+[[layout]]
+name = "BaKey"
+size = 0x28
+fields = [
+  { offset = 0x4, type = "u32", name = "mask", range = [0.0, 16383.0], special = [0, 0x3FFF, 0x3FFE, 0x2000, 0x1FFF, 1] },
+]
+
+[[function]]
+original = "bakey_getBitfield"
+rust = "Buttons::all_locked"
+returns = "i32"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+notes = "All fourteen buttons locked."

@@ -1,0 +1,62 @@
+# Harness specification for bt_game_core::actors::player::state_machine::control_locks
+# (docs/VERIFICATION.md §4; wave 4c step K0-a, plan g3/control.md): push
+# of the control locks (core2/1E76500.c).
+#
+# The player's word at +0xF0 points to the block: eight requests of 0x10 bytes (kind, has_target,
+# two bytes of padding nothing writes, the target) and the count and the announced kind at +0x80
+# and +0x81. A popped request keeps its bytes, so every request is a field group of the layout
+# (the array of structs is expanded per element). The count is 0 to 7: at 8 the original writes beside the block (the port panics, R-4.11, Q-4c3-12).
+module = "bt_game_core::actors::player::state_machine::control_locks"
+tu = "core2/1E76500.c"
+verification = "snapshot"
+callees = "function"
+cases = 500
+
+[[layout]]
+name = "PlayerState"
+size = 0x19C
+fields = [
+  { offset = 0xF0, type = "ptr", name = "control_locks", points_to = "ControlLocksBlock" },
+]
+
+[[layout]]
+name = "ControlLocksBlock"
+size = 0x84
+fields = [
+  { offset = 0x0, type = "u8", name = "kind0", range = [0.0, 5.0], special = [0, 1, 2, 3, 4, 5] },
+  { offset = 0x1, type = "u8", name = "has_target0", range = [0.0, 1.0] },
+  { offset = 0x4, type = "f32[3]", name = "target0", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x10, type = "u8", name = "kind1", range = [0.0, 5.0], special = [0, 1, 2, 3, 4, 5] },
+  { offset = 0x11, type = "u8", name = "has_target1", range = [0.0, 1.0] },
+  { offset = 0x14, type = "f32[3]", name = "target1", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x20, type = "u8", name = "kind2", range = [0.0, 5.0], special = [0, 1, 2, 3, 4, 5] },
+  { offset = 0x21, type = "u8", name = "has_target2", range = [0.0, 1.0] },
+  { offset = 0x24, type = "f32[3]", name = "target2", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x30, type = "u8", name = "kind3", range = [0.0, 5.0], special = [0, 1, 2, 3, 4, 5] },
+  { offset = 0x31, type = "u8", name = "has_target3", range = [0.0, 1.0] },
+  { offset = 0x34, type = "f32[3]", name = "target3", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x40, type = "u8", name = "kind4", range = [0.0, 5.0], special = [0, 1, 2, 3, 4, 5] },
+  { offset = 0x41, type = "u8", name = "has_target4", range = [0.0, 1.0] },
+  { offset = 0x44, type = "f32[3]", name = "target4", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x50, type = "u8", name = "kind5", range = [0.0, 5.0], special = [0, 1, 2, 3, 4, 5] },
+  { offset = 0x51, type = "u8", name = "has_target5", range = [0.0, 1.0] },
+  { offset = 0x54, type = "f32[3]", name = "target5", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x60, type = "u8", name = "kind6", range = [0.0, 5.0], special = [0, 1, 2, 3, 4, 5] },
+  { offset = 0x61, type = "u8", name = "has_target6", range = [0.0, 1.0] },
+  { offset = 0x64, type = "f32[3]", name = "target6", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x70, type = "u8", name = "kind7", range = [0.0, 5.0], special = [0, 1, 2, 3, 4, 5] },
+  { offset = 0x71, type = "u8", name = "has_target7", range = [0.0, 1.0] },
+  { offset = 0x74, type = "f32[3]", name = "target7", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x80, type = "u8", name = "count", range = [0.0, 7.0], special = [0, 1, 6, 7] },
+  { offset = 0x81, type = "u8", name = "announced", range = [0.0, 5.0], special = [0, 1, 4] },
+]
+
+[[function]]
+original = "func_8009CCFC"
+rust = "ControlLocks::push"
+allow = ["func_800EFD24"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "kind", type = "u8", special = [0, 1, 2, 3, 4, 5, 255] },
+]
+notes = "A request of the kind without a target at the count; count + 1. The kind is the byte, drawn whole (the original takes a word and stores its low byte)."

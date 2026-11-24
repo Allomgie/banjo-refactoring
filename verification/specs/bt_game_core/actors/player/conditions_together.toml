@@ -1,0 +1,85 @@
+# Harness specification for bt_game_core::actors::player::input::conditions
+# (docs/VERIFICATION.md §4; wave 4c step K0-a, plan g2/conditions.md): the moves that need an
+# ability learned and the pair together (core2/1E66990.c): barge (func_8008D0A0), buster
+# (func_8008D14C), flap flip (func_8008D370), talon trot (func_8008D8E4) and wonderwing
+# (func_8008D964).
+#
+# Each original passes its own ability to the ability test (func_800C6E38), a service of the
+# progress world, and then asks `pair_together` (func_800A3304: the party's mode, func_800F8B88, is
+# 1), only if the ability is learned. func_800A3304 runs for real; the party's mode is the stub.
+# The player is not read. The mode is 0 or 1, so that the pair is together half of the time; conditions.toml draws the whole byte.
+module = "bt_game_core::actors::player::input::conditions"
+tu = "core2/1E66990.c"
+verification = "snapshot"
+callees = "function"
+cases = 500
+
+[[function]]
+original = "func_8008D0A0"
+rust = "learned_and_together"
+returns = "i32"
+allow = ["func_800A3304"]
+inputs = [
+  { name = "player", type = "ptr", range = [0.0, 0.0] },
+]
+stubs = [
+  { callee = "func_800C6E38", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F8B88", args = [], returns = "u8", value = "random_bool" },
+]
+notes = "1 if the ability (literal 0x00) is learned and the party is together."
+
+[[function]]
+original = "func_8008D14C"
+rust = "learned_and_together"
+returns = "i32"
+allow = ["func_800A3304"]
+inputs = [
+  { name = "player", type = "ptr", range = [0.0, 0.0] },
+]
+stubs = [
+  { callee = "func_800C6E38", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F8B88", args = [], returns = "u8", value = "random_bool" },
+]
+notes = "1 if the ability (literal 0x02) is learned and the party is together."
+
+[[function]]
+original = "func_8008D370"
+rust = "learned_and_together"
+returns = "i32"
+allow = ["func_800A3304"]
+inputs = [
+  { name = "player", type = "ptr", range = [0.0, 0.0] },
+]
+stubs = [
+  { callee = "func_800C6E38", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F8B88", args = [], returns = "u8", value = "random_bool" },
+]
+notes = "1 if the ability (literal 0x08) is learned and the party is together."
+
+[[function]]
+original = "func_8008D8E4"
+rust = "learned_and_together"
+returns = "i32"
+allow = ["func_800A3304"]
+inputs = [
+  { name = "player", type = "ptr", range = [0.0, 0.0] },
+]
+stubs = [
+  { callee = "func_800C6E38", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F8B88", args = [], returns = "u8", value = "random_bool" },
+]
+notes = "1 if the ability (literal 0x10) is learned and the party is together."
+
+[[function]]
+original = "func_8008D964"
+rust = "learned_and_together"
+returns = "i32"
+allow = ["func_800A3304"]
+inputs = [
+  { name = "player", type = "ptr", range = [0.0, 0.0] },
+]
+stubs = [
+  { callee = "func_800C6E38", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F8B88", args = [], returns = "u8", value = "random_bool" },
+]
+notes = "1 if the ability (literal 0x12) is learned and the party is together."

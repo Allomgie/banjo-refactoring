@@ -1,0 +1,171 @@
+# Harness specification for bt_game_core::actors::player::state_machine::interrupt
+# (docs/VERIFICATION.md §4; wave 4c step K0-a, plan g3/interrupt.md): the getters and setters of
+# the interrupt's arguments and the queue of the interrupts a state could not take
+# (core2/1E72EA0.c).
+#
+# The player's word at +0xC0 points to the block (0xF0 bytes): the arguments (two floats, the
+# position, the marker, three words, an unknown word) and five entries of 0x28 bytes (the same
+# arguments and the code at +0x24; 0 is a free entry). The array of entries is expanded per
+# element. The marker is a pointer in the original and a `MarkerId` (a pool index) in the port:
+# the domain narrows to the words 0 (none) to 256, which the adapter maps to none and the ids
+# 0 to 255 (the word is the id plus one); the original only tests it against 0 and copies it.
+# The queued codes are 0 to 3, so that the code queued already, the full queue and the free
+# entries all occur.
+module = "bt_game_core::actors::player::state_machine::interrupt"
+tu = "core2/1E72EA0.c"
+verification = "snapshot"
+callees = "function"
+cases = 500
+
+[[layout]]
+name = "PlayerState"
+size = 0x19C
+fields = [
+  { offset = 0xC0, type = "ptr", name = "interrupt", points_to = "InterruptBlock" },
+]
+
+[[layout]]
+name = "InterruptBlock"
+size = 0xF0
+fields = [
+  { offset = 0x0, type = "f32", name = "value0", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x4, type = "f32", name = "value1", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x8, type = "f32[3]", name = "position", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x14, type = "u32", name = "marker", range = [0.0, 256.0], special = [0, 1, 256] },
+  { offset = 0x18, type = "i32", name = "word0", special = [0, 1, -1] },
+  { offset = 0x1c, type = "i32", name = "word1", special = [0, 1, -1] },
+  { offset = 0x20, type = "i32", name = "word2", special = [0, 1, -1] },
+  { offset = 0x24, type = "u32", name = "unknown_24" },
+  { offset = 0x28, type = "f32", name = "queue0_value0", range = [-1000.0, 1000.0] },
+  { offset = 0x2c, type = "f32", name = "queue0_value1", range = [-1000.0, 1000.0] },
+  { offset = 0x30, type = "f32[3]", name = "queue0_position", range = [-1000.0, 1000.0] },
+  { offset = 0x3c, type = "u32", name = "queue0_marker", range = [0.0, 256.0], special = [0, 1, 256] },
+  { offset = 0x40, type = "i32", name = "queue0_word0", special = [0, 1, -1] },
+  { offset = 0x44, type = "i32", name = "queue0_word1", special = [0, 1, -1] },
+  { offset = 0x48, type = "i32", name = "queue0_word2", special = [0, 1, -1] },
+  { offset = 0x4c, type = "i32", name = "queue0_id", range = [0.0, 3.0], special = [0, 1, 2, 3] },
+  { offset = 0x50, type = "f32", name = "queue1_value0", range = [-1000.0, 1000.0] },
+  { offset = 0x54, type = "f32", name = "queue1_value1", range = [-1000.0, 1000.0] },
+  { offset = 0x58, type = "f32[3]", name = "queue1_position", range = [-1000.0, 1000.0] },
+  { offset = 0x64, type = "u32", name = "queue1_marker", range = [0.0, 256.0], special = [0, 1, 256] },
+  { offset = 0x68, type = "i32", name = "queue1_word0", special = [0, 1, -1] },
+  { offset = 0x6c, type = "i32", name = "queue1_word1", special = [0, 1, -1] },
+  { offset = 0x70, type = "i32", name = "queue1_word2", special = [0, 1, -1] },
+  { offset = 0x74, type = "i32", name = "queue1_id", range = [0.0, 3.0], special = [0, 1, 2, 3] },
+  { offset = 0x78, type = "f32", name = "queue2_value0", range = [-1000.0, 1000.0] },
+  { offset = 0x7c, type = "f32", name = "queue2_value1", range = [-1000.0, 1000.0] },
+  { offset = 0x80, type = "f32[3]", name = "queue2_position", range = [-1000.0, 1000.0] },
+  { offset = 0x8c, type = "u32", name = "queue2_marker", range = [0.0, 256.0], special = [0, 1, 256] },
+  { offset = 0x90, type = "i32", name = "queue2_word0", special = [0, 1, -1] },
+  { offset = 0x94, type = "i32", name = "queue2_word1", special = [0, 1, -1] },
+  { offset = 0x98, type = "i32", name = "queue2_word2", special = [0, 1, -1] },
+  { offset = 0x9c, type = "i32", name = "queue2_id", range = [0.0, 3.0], special = [0, 1, 2, 3] },
+  { offset = 0xa0, type = "f32", name = "queue3_value0", range = [-1000.0, 1000.0] },
+  { offset = 0xa4, type = "f32", name = "queue3_value1", range = [-1000.0, 1000.0] },
+  { offset = 0xa8, type = "f32[3]", name = "queue3_position", range = [-1000.0, 1000.0] },
+  { offset = 0xb4, type = "u32", name = "queue3_marker", range = [0.0, 256.0], special = [0, 1, 256] },
+  { offset = 0xb8, type = "i32", name = "queue3_word0", special = [0, 1, -1] },
+  { offset = 0xbc, type = "i32", name = "queue3_word1", special = [0, 1, -1] },
+  { offset = 0xc0, type = "i32", name = "queue3_word2", special = [0, 1, -1] },
+  { offset = 0xc4, type = "i32", name = "queue3_id", range = [0.0, 3.0], special = [0, 1, 2, 3] },
+  { offset = 0xc8, type = "f32", name = "queue4_value0", range = [-1000.0, 1000.0] },
+  { offset = 0xcc, type = "f32", name = "queue4_value1", range = [-1000.0, 1000.0] },
+  { offset = 0xd0, type = "f32[3]", name = "queue4_position", range = [-1000.0, 1000.0] },
+  { offset = 0xdc, type = "u32", name = "queue4_marker", range = [0.0, 256.0], special = [0, 1, 256] },
+  { offset = 0xe0, type = "i32", name = "queue4_word0", special = [0, 1, -1] },
+  { offset = 0xe4, type = "i32", name = "queue4_word1", special = [0, 1, -1] },
+  { offset = 0xe8, type = "i32", name = "queue4_word2", special = [0, 1, -1] },
+  { offset = 0xec, type = "i32", name = "queue4_id", range = [0.0, 3.0], special = [0, 1, 2, 3] },
+]
+
+[[function]]
+original = "func_8009989C"
+rust = "Interrupt::queue"
+allow = ["func_800EE7F8"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "interrupt", type = "i32", range = [0.0, 3.0], special = [0, 1, 2, 3] },
+]
+notes = "Nothing if an entry holds the code already (all five are looked at, a free entry holds 0); else the first free entry takes the code and a copy of word 0, the floats, the marker and the position (func_800EE7F8 runs for real); the entry's words 1 and 2 keep their bytes."
+
+[[function]]
+original = "func_80099A34"
+rust = "Interrupt::value"
+returns = "f32"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+notes = "The first float (the port's index 0)."
+
+[[function]]
+original = "func_80099A40"
+rust = "Interrupt::value"
+returns = "f32"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+notes = "The second float (the port's index 1)."
+
+[[function]]
+original = "func_80099A4C"
+rust = "Interrupt::marker"
+returns = "i32"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+notes = "The marker word, 0 for none."
+
+[[function]]
+original = "func_80099A58"
+rust = "Interrupt::word"
+returns = "i32"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+notes = "Word 0 (the port's index 0)."
+
+[[function]]
+original = "func_80099A64"
+rust = "Interrupt::word"
+returns = "i32"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+notes = "Word 1."
+
+[[function]]
+original = "func_80099A70"
+rust = "Interrupt::word"
+returns = "i32"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+notes = "Word 2."
+
+[[function]]
+original = "func_80099A7C"
+rust = "Interrupt::position"
+allow = ["func_800EE7F8"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "out", type = "f32[3]" },
+]
+notes = "The position into the caller's vector (func_800EE7F8, the copy, runs for real)."
+
+[[function]]
+original = "func_8009AD14"
+rust = "Interrupt::set_marker"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "marker", type = "u32", range = [0.0, 256.0], special = [0, 1, 256] },
+]
+notes = "The marker word (K&R: the caller passes the word in its register); the domain is the words the adapter maps, 0 to 256."
+
+[[function]]
+original = "func_8009AD20"
+rust = "Interrupt::set_word"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "value", type = "i32", special = [0, 1, -1] },
+]
+notes = "Word 0 (K&R). The port's item is `set_word(index, value)`, merged with func_8009AD2C and func_8009AD38 (words 1 and 2), which are not in this step's list."

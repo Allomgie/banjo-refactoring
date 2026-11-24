@@ -1,7 +1,8 @@
-//! The per-transformation tables (`FormData`) and the form profiles.
+//! The per-transformation tables (`FormData`, `ba/data`, `overlays/ba/data.c`) and the form
+//! profiles.
 //!
-//! Declared by wave 4c's step K0-D as an empty file; the plan `4c/g3/form_data.md` fills it in
-//! its own step (nothing is ported here yet).
+//! This step (4c K0-a) ports [`death_track`] (`badata_entrypoint_16`), the music track of a
+//! player's death: a literal of the code. The look-ups of the tables belong to later steps.
 
 use crate::actors::player::DroneMode;
 
@@ -129,4 +130,20 @@ pub struct StepSoundList {
     pub set: usize, // +0x00: the pointer, as an index into `FormData::step_sound_sets`
     pub count: i32, // +0x04: as stored
     pub pitch_offset: f32, // +0x08
+}
+
+/// The music track played when a player dies (a literal of the code).
+#[doc(alias = "badata_entrypoint_16")]
+pub const fn death_track() -> i32 {
+    11
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_death_track_is_the_literal_of_the_code() {
+        assert_eq!(death_track(), 11);
+    }
 }

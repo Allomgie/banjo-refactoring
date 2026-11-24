@@ -1,0 +1,43 @@
+# Harness specification for bt_game_core::actors::player::vitals::health
+# (docs/VERIFICATION.md §4; wave 4c step K0-a, plan g2/vitals.md): the lookup of a
+# transformation's health entry and the shared-health switch (core2/1EAE6C0.c). The invulnerability
+# is in vitals_invulnerability.toml.
+#
+# The switch is the global D_8012B420 (a word: only 0 and not 0 matter, the setter stores it as it
+# comes, so it is drawn whole). The lookup takes the transformation id, the whole domain of its
+# byte: the original answers any word and the port the byte's index.
+module = "bt_game_core::actors::player::vitals::health"
+tu = "core2/1EAE6C0.c"
+verification = "snapshot"
+callees = "function"
+cases = 500
+
+[[state]]
+name = "shared"
+global = "D_8012B420"
+type = "i32"
+special = [0, 1, -1, 0x7FFFFFFF]
+
+[[function]]
+original = "func_800D4DD0"
+rust = "HealthTable::entry_of"
+returns = "i32"
+inputs = [
+  { name = "transformation", type = "u8", special = [0, 1, 4, 9, 0xA, 0xB, 0x13, 0x14, 0xFF] },
+]
+notes = "While the health is shared: Banjo (0xA) reads entry 1, 4 and Kazooie (0xB) entry 0; any other id its own. The id is the byte, drawn whole."
+
+[[function]]
+original = "func_800D5234"
+rust = "HealthTable::set_shared"
+inputs = [
+  { name = "shared", type = "i32", special = [0, 1, -1, 0x7FFFFFFF] },
+]
+notes = "Stores the word as it comes."
+
+[[function]]
+original = "func_800D5240"
+rust = "HealthTable::shared"
+returns = "i32"
+inputs = []
+notes = "The switch's word."

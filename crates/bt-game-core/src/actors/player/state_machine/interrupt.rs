@@ -1,10 +1,27 @@
-//! The interrupt's arguments and its deferred queue (`Interrupt`).
+//! The interrupt's arguments and its deferred queue (`Interrupt`, `core2/1E72EA0.c`).
 //!
-//! Declared by wave 4c's step K0-D as an empty file; the plan `4c/g3/interrupt.md` fills it in
-//! its own step (nothing is ported here yet).
+//! The block at +0xC0 of a player: the arguments a sender fills in for the running state's hook
+//! and the queue of five interrupts a state could not take. This step (4c K0-a) ports the getters
+//! [`Interrupt::value`] (`func_80099A34`, `func_80099A40`), [`Interrupt::marker`]
+//! (`func_80099A4C`), [`Interrupt::word`] (`func_80099A58`, `func_80099A64`, `func_80099A70`) and
+//! [`Interrupt::position`] (`func_80099A7C`), the setters [`Interrupt::set_marker`]
+//! (`func_8009AD14`) and [`Interrupt::set_word`] (`func_8009AD20`, and the two words that follow
+//! it, `func_8009AD2C` and `func_8009AD38`, merged into the one item), and
+//! [`Interrupt::queue`] (`func_8009989C`). The setters of the floats and the position, the reset
+//! and the replay belong to later steps.
+//!
+//! Equivalence decisions:
+//!
+//! * A float or word index beyond the block's two floats or three words panics (Q-4c3-6): the
+//!   original's getters are one function per field and the merged items take the index.
+//! * The queue is a fixed array: a freed entry keeps its arguments, and a queued interrupt leaves
+//!   the entry's second and third words as they were (O3, O10).
 
+use crate::actors::framework::markers::MarkerId;
 use crate::actors::player::InterruptArgs;
+use crate::actors::player::InterruptId;
 use crate::actors::player::QueuedInterrupt;
+use bt_core::math::vec3::Vec3;
 
 /// interrupt T1. +0xC0, 0xF0 bytes.
 #[derive(Clone, Debug, PartialEq)]
@@ -16,4 +33,180 @@ pub struct Interrupt {
 }
 impl Interrupt {
     pub const QUEUE_ROOM: usize = 5;
+}
+
+impl Interrupt {
+    /// The float of the arguments at `index` (0 or 1).
+    ///
+    /// # Panics
+    ///
+    /// If `index` is beyond the two floats.
+    #[doc(alias = "func_80099A34")]
+    #[doc(alias = "func_80099A40")]
+    pub fn value(&self, index: usize) -> f32 {
+        *self
+            .args
+            .values
+            .get(index)
+            .unwrap_or_else(|| panic!("interrupt value {index} is beyond the two of the block"))
+    }
+
+    /// The marker of the arguments.
+    #[doc(alias = "func_80099A4C")]
+    pub fn marker(&self) -> Option<MarkerId> {
+        self.args.marker
+    }
+
+    /// The word of the arguments at `index` (0 to 2).
+    ///
+    /// # Panics
+    ///
+    /// If `index` is beyond the three words.
+    #[doc(alias = "func_80099A58")]
+    #[doc(alias = "func_80099A64")]
+    #[doc(alias = "func_80099A70")]
+    pub fn word(&self, index: usize) -> i32 {
+        *self
+            .args
+            .words
+            .get(index)
+            .unwrap_or_else(|| panic!("interrupt word {index} is beyond the three of the block"))
+    }
+
+    /// The position of the arguments.
+    #[doc(alias = "func_80099A7C")]
+    pub fn position(&self) -> Vec3 {
+        self.args.position
+    }
+
+    /// Sets the marker of the arguments.
+    #[doc(alias = "func_8009AD14")]
+    pub fn set_marker(&mut self, marker: Option<MarkerId>) {
+        self.args.marker = marker;
+    }
+
+    /// Sets the word of the arguments at `index` (0 to 2).
+    ///
+    /// # Panics
+    ///
+    /// If `index` is beyond the three words.
+    #[doc(alias = "func_8009AD20")]
+    #[doc(alias = "func_8009AD2C")]
+    #[doc(alias = "func_8009AD38")]
+    pub fn set_word(&mut self, index: usize, value: i32) {
+        *self
+            .args
+            .words
+            .get_mut(index)
+            .unwrap_or_else(|| panic!("interrupt word {index} is beyond the three of the block")) =
+            value;
+    }
+
+    /// Queues `interrupt` with a copy of the arguments for a later frame: into the first free
+    /// entry, unless an entry holds the code already (a free entry holds 0) or all are taken.
+    /// The entry's second and third words keep their bytes.
+    #[doc(alias = "func_8009989C")]
+    pub fn queue(&mut self, interrupt: InterruptId) {
+        if self.queue.iter().any(|entry| entry.id == interrupt) {
+            return;
+        }
+        let args = self.args;
+        if let Some(entry) = self.queue.iter_mut().find(|entry| entry.id.0 == 0) {
+            entry.id = interrupt;
+            entry.args.words[0] = args.words[0];
+            entry.args.values = args.values;
+            entry.args.marker = args.marker;
+            entry.args.position = args.position;
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn args(seed: f32) -> InterruptArgs {
+        InterruptArgs {
+            values: [seed, seed + 1.0],
+            position: Vec3::new(seed + 2.0, seed + 3.0, seed + 4.0),
+            marker: Some(MarkerId(7)),
+            words: [10, 11, 12],
+        }
+    }
+
+    fn interrupt() -> Interrupt {
+        let free = QueuedInterrupt {
+            args: InterruptArgs {
+                words: [-1, -2, -3],
+                ..args(100.0)
+            },
+            id: InterruptId(0),
+        };
+        Interrupt {
+            args: args(1.0),
+            unknown_24: 0,
+            queue: [free; Interrupt::QUEUE_ROOM],
+        }
+    }
+
+    #[test]
+    fn the_getters_and_setters_address_one_field_each() {
+        let mut interrupt = interrupt();
+        assert_eq!((interrupt.value(0), interrupt.value(1)), (1.0, 2.0));
+        assert_eq!(interrupt.position(), Vec3::new(3.0, 4.0, 5.0));
+        assert_eq!(interrupt.marker(), Some(MarkerId(7)));
+        interrupt.set_marker(None);
+        interrupt.set_word(2, -5);
+        assert_eq!(interrupt.marker(), None);
+        assert_eq!([0, 1, 2].map(|index| interrupt.word(index)), [10, 11, -5]);
+    }
+
+    #[test]
+    #[should_panic(expected = "interrupt word 3 is beyond the three of the block")]
+    fn a_word_beyond_the_third_panics() {
+        interrupt().word(3);
+    }
+
+    #[test]
+    #[should_panic(expected = "interrupt value 2 is beyond the two of the block")]
+    fn a_value_beyond_the_second_panics() {
+        interrupt().value(2);
+    }
+
+    #[test]
+    fn queue_takes_the_first_free_entry_and_keeps_its_other_words() {
+        let mut interrupt = interrupt();
+        interrupt.queue(InterruptId(5));
+        assert_eq!(interrupt.queue[0].id, InterruptId(5));
+        assert_eq!(interrupt.queue[0].args.values, [1.0, 2.0]);
+        assert_eq!(interrupt.queue[0].args.words, [10, -2, -3]);
+        interrupt.args.words[0] = 99;
+        interrupt.queue(InterruptId(6));
+        // the second entry copied word 0 only: words 1 and 2 are the entry's own
+        assert_eq!(interrupt.queue[1].args.words, [99, -2, -3]);
+        assert_eq!(interrupt.queue[1].id, InterruptId(6));
+    }
+
+    #[test]
+    fn queue_ignores_a_code_queued_already_and_a_full_queue() {
+        let mut interrupt = interrupt();
+        interrupt.queue(InterruptId(5));
+        interrupt.args.values[0] = 50.0;
+        interrupt.queue(InterruptId(5));
+        assert_eq!(interrupt.queue[1].id, InterruptId(0));
+        for code in 6..10 {
+            interrupt.queue(InterruptId(code));
+        }
+        let full = interrupt.clone();
+        interrupt.queue(InterruptId(99));
+        assert_eq!(interrupt, full);
+    }
+
+    #[test]
+    fn queue_of_the_code_zero_finds_a_free_entry_holding_it() {
+        let mut interrupt = interrupt();
+        let before = interrupt.clone();
+        interrupt.queue(InterruptId(0));
+        assert_eq!(interrupt, before);
+    }
 }

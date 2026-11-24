@@ -1,0 +1,123 @@
+# Harness specification for bt_game_core::actors::player::state_machine::drone
+# (docs/VERIFICATION.md §4; wave 4c step K0-a, plan g3/drone.md): the readers and setters (the mode property, the mode, the walk reset, the pass-through, the hook with a hook, the look point)
+# of the drone block (ba/drone, overlays/ba/drone.c).
+#
+# The player's word at +0x54 points to the block (0x4C bytes). Only the fields the functions of this
+# step read or write are in the layout: the mode, the request, the pass-through and rest bytes, the
+# walk's duration, speed and target, the arrival hook and its argument, the look point. The
+# hook is a `fn` word of two symbols (the port keeps a fn pointer: the adapter maps the words to
+# two functions of its own) or NULL. The padding and the fields of the later steps (drag kind,
+# destination, the bubbled mode's bytes, the captor) are untouched by these functions.
+module = "bt_game_core::actors::player::state_machine::drone"
+tu = "overlays/ba/drone.c"
+overlay = "badrone"
+verification = "snapshot"
+callees = "function"
+cases = 500
+
+[[layout]]
+name = "PlayerState"
+size = 0x19C
+fields = [
+  { offset = 0x54, type = "ptr", name = "drone", points_to = "DroneBlock" },
+]
+
+[[layout]]
+name = "DroneBlock"
+size = 0x4C
+fields = [
+  { offset = 0x0, type = "u8", name = "mode", range = [0.0, 15.0], special = [0, 1, 2, 0xB, 0xF] },
+  { offset = 0x1, type = "u8", name = "requested", range = [0.0, 15.0] },
+  { offset = 0x4, type = "u8", name = "pass_through", special = [0, 1, 2, 0xFF] },
+  { offset = 0x5, type = "u8", name = "rest_on_arrival", special = [0, 1, 2, 0xFF] },
+  { offset = 0x8, type = "f32", name = "duration", range = [-100.0, 100.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0xC, type = "f32", name = "speed", range = [-100.0, 100.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x10, type = "f32[3]", name = "target", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x1C, type = "fn", name = "on_arrival", nullable = true, one_of = ["func_800F4A00", "func_800F49A8"] },
+  { offset = 0x20, type = "i32", name = "on_arrival_argument", special = [0, 1, -1] },
+  { offset = 0x24, type = "f32[3]", name = "look_point", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] },
+]
+
+[[layout]]
+name = "ModeTable"
+size = 16
+fields = [
+  { offset = 0x0, type = "u8", name = "takes_hits0" },
+  { offset = 0x1, type = "u8", name = "takes_hits1" },
+  { offset = 0x2, type = "u8", name = "takes_hits2" },
+  { offset = 0x3, type = "u8", name = "takes_hits3" },
+  { offset = 0x4, type = "u8", name = "takes_hits4" },
+  { offset = 0x5, type = "u8", name = "takes_hits5" },
+  { offset = 0x6, type = "u8", name = "takes_hits6" },
+  { offset = 0x7, type = "u8", name = "takes_hits7" },
+  { offset = 0x8, type = "u8", name = "takes_hits8" },
+  { offset = 0x9, type = "u8", name = "takes_hits9" },
+  { offset = 0xa, type = "u8", name = "takes_hits10" },
+  { offset = 0xb, type = "u8", name = "takes_hits11" },
+  { offset = 0xc, type = "u8", name = "takes_hits12" },
+  { offset = 0xd, type = "u8", name = "takes_hits13" },
+  { offset = 0xe, type = "u8", name = "takes_hits14" },
+  { offset = 0xf, type = "u8", name = "takes_hits15" },
+]
+
+[[state]]
+name = "mode_table"
+global = "D_80800630_badrone"
+layout = "ModeTable"
+count = 1
+
+[[function]]
+original = "badrone_entrypoint_1"
+rust = "Drone::mode_property"
+returns = "u8"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+notes = "The mode table's byte for the running mode, as it is. The mode is 0 to 15: beyond, the original reads beside the table and the port panics (Q-4c3-6)."
+
+[[function]]
+original = "badrone_entrypoint_3"
+rust = "Drone::mode"
+returns = "u8"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+notes = "The running mode."
+
+[[function]]
+original = "badrone_entrypoint_5"
+rust = "Drone::reset_walk"
+allow = ["func_800EFD24"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+notes = "pass_through 0, rest_on_arrival 1, duration 1, target zero (func_800EFD24 runs for real), speed 1, no hook; the hook's argument keeps its bytes."
+
+[[function]]
+original = "badrone_entrypoint_10"
+rust = "Drone::set_pass_through"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "value", type = "u8", special = [0, 1, 2, 0xFF] },
+]
+notes = "The low byte of the argument; the port takes the byte, drawn whole (the original takes a word)."
+
+[[function]]
+original = "badrone_entrypoint_11"
+rust = "Drone::set_on_arrival"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "hook", type = "fn", one_of = ["func_800F4A00", "func_800F49A8"] },
+  { name = "argument", type = "i32", special = [0, 1, -1] },
+]
+notes = "The hook and its argument, as they come. The NULL hook is in drone_null.toml."
+
+[[function]]
+original = "badrone_entrypoint_33"
+rust = "Drone::set_look_point"
+allow = ["func_800EE7F8"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "point", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] },
+]
+notes = "The point is copied to +0x24 (func_800EE7F8 runs for real). The original takes it in the register of the second argument ([D])."

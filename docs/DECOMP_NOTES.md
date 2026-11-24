@@ -655,6 +655,9 @@ Bugs in the game itself (category G) are not listed here; they are in
 | `core2/1E7D460.c` | `func_800A4CE8`, `func_800A4D14` | The second parameter is declared `s32` (`unk_1`) and is the out-pointer of a vector that `func_800CA7E4` and `func_800CA9D8` write; the port returns the vector (O6) | port of `rest_camera_player_control_b`, 2026-11 |
 | `core2/1E7D460.c` | `func_800A4DA4` | The camera type is an `s32` argument that is stored as a byte (`*(u8 *)`) and handed on whole to `func_800A3B78`; the declared `unused` result and the copy of `player` are only there for the match; the port takes the type as a byte, which holds every dynamic mode (0 to 26) | port of `rest_camera_player_control_b`, 2026-11 |
 | `core2/1E7F3A0.c` | `func_800A5AB0` | Calls `func_800EA05C(level)` with an argument that the callee does not read (the zoom presets' `func_800A5930` calls it without one); the port asks the current map without an argument, the oracle's stub takes none | port of `rest_camera_player_control_b`, 2026-11 |
+| `core2/1E965B0.c` | the static helper at 0x800BCCC0 (`__get_button_data_ptr`) | Has no ELF symbol: the address lies inside the sized symbol of `func_800BCC90` and past its end, so a specification of a function of another TU (`bakey_held`) cannot `allow` it; `callees = "tu"` covers it only for functions of `1E965B0.c` itself | ELF disassembly, 2026-11-24 |
+| `core2/1E66990.c` | `func_8008D370` | Is `learned(8) && pair_together` (calls `func_800A3304` too); the plan's contract row lists it under `learned` alone. The oracle found it (49 `LeftAllowedCode` mismatches) | oracle, 2026-11-23 |
+| `overlays/ba/duo.c` | `baduo_entrypoint_8` | Declared with one parameter, but passes the second argument register on to `func_800EE7F8` as the source of the copy: the caller's point | decomp, 2026-11-24 |
 
 The trial translations were quick and not checked against the assembly; each
 entry should be confirmed before it is acted on.

@@ -1,0 +1,95 @@
+# Harness specification for bt_game_core::actors::player::state_machine (docs/VERIFICATION.md §4;
+# wave 4c step K0-a, plan g3/machine.md): the readers of the state block and of the state
+# table: bs_getCurrentState, func_8009E6EC, func_8009E830 (core2/1E77A20.c) and func_8009CA70,
+# func_8009CBDC (core2/1E76360.c). The getters func_8009CAAC, func_8009CAF8, func_8009CB44
+# are `StateTableWorld::state_hook` (4d's match): no body, no entry.
+#
+# The player's word at +0x120 points to the state block (five words and a halfword pair); the
+# table is the global D_80117F30, 401 rows of 12 bytes (id, class, traits, the getter), ROM
+# content that the case fills with random rows.
+module = "bt_game_core::actors::player::state_machine"
+tu = "core2/1E77A20.c"
+verification = "snapshot"
+callees = "function"
+cases = 500
+
+[[layout]]
+name = "PlayerState"
+size = 0x19C
+fields = [
+  { offset = 0x120, type = "ptr", name = "state", points_to = "StateBlock" },
+]
+
+[[layout]]
+name = "StateBlock"
+size = 0x14
+fields = [
+  { offset = 0x0, type = "i32", name = "previous", special = [0, 1, 0x5A, -1] },
+  { offset = 0x4, type = "i32", name = "current", special = [0, 1, 0x5A, -1] },
+  { offset = 0x8, type = "i32", name = "next", special = [0, 1, 0x5A, -1] },
+  { offset = 0xC, type = "i16", name = "interrupt", special = [0, 1, -1, 0x7FFF, -32768] },
+  { offset = 0xE, type = "i16", name = "reply", special = [0, 1, 2, -1] },
+]
+
+[[layout]]
+name = "StateRow"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "i16", name = "id" },
+  { offset = 0x2, type = "i16", name = "class", special = [0, 1, 2, 8, 0x13, -1, 0x7FFF, -32768] },
+  { offset = 0x4, type = "u32", name = "traits", special = [0, 1, 0x8, 0x80000000, 0xFFFFFFFF] },
+]
+
+[[state]]
+name = "state_table"
+global = "D_80117F30"
+layout = "StateRow"
+count = 401
+
+[[function]]
+original = "bs_getCurrentState"
+rust = "StateMachine::current"
+returns = "i32"
+inputs = [
+  { name = "self", type = "PlayerState*" },
+]
+notes = "The current state."
+
+[[function]]
+original = "func_8009E6EC"
+rust = "StateMachine::interrupt"
+returns = "i16"
+inputs = [
+  { name = "self", type = "PlayerState*" },
+]
+notes = "The halfword of the interrupt being delivered, sign-extended by the port's `i32`."
+
+[[function]]
+original = "func_8009E830"
+rust = "StateMachine::set_reply"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "result", type = "i32", range = [1.0, 2.0], special = [1, 2] },
+]
+notes = "Stores the reply. The port takes `InterruptReply` (O5): the callers pass 1 or 2, the domain of the specification."
+
+[[function]]
+original = "func_8009CA70"
+rust = "state_has"
+returns = "i32"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "index", type = "i32", range = [0.0, 400.0], special = [0, 1, 400] },
+  { name = "mask", type = "u32", special = [0, 1, 0x8, 0x80000000, 0xFFFFFFFF] },
+]
+notes = "Any bit of the mask in the row's traits. The port panics beyond the table: the domain ends at the last row."
+
+[[function]]
+original = "func_8009CBDC"
+rust = "state_class"
+returns = "i16"
+inputs = [
+  { name = "unk_0", type = "i32" },
+  { name = "index", type = "i32", range = [0.0, 400.0], special = [0, 1, 400] },
+]
+notes = "The row's class halfword."

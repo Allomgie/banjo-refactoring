@@ -1,0 +1,103 @@
+# Harness specification for bt_game_core::actors::player::input::stick
+# (docs/VERIFICATION.md §4; wave 4c step K0-a, plan g2/input.md K3, K5, K7): the accessors of the
+# stick's block (core2/bastick.c). The player's word at +0x128 points to the block.
+#
+# The zone bounds are the five floats at +0x40 (the zones' `upper`: +0x38 position, +0x3C zone,
+# +0x40 the bounds). `setZoneMax` is drawn over the five zones (an index past 4 is the port's stop).
+module = "bt_game_core::actors::player::input::stick"
+tu = "core2/bastick.c"
+verification = "snapshot"
+callees = "function"
+cases = 500
+
+[[layout]]
+name = "PlayerState"
+size = 0x19C
+fields = [
+  { offset = 0x128, type = "ptr", name = "stick", points_to = "BaStick" },
+]
+
+[[layout]]
+name = "BaStick"
+size = 0x68
+fields = [
+  { offset = 0x40, type = "f32[5]", name = "upper", range = [-10.0, 10.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x54, type = "f32[2]", name = "value", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { offset = 0x5C, type = "f32", name = "angle", range = [-360.0, 360.0], special = [0.0, -0.0, 180.0] },
+  { offset = 0x60, type = "f32", name = "distance", range = [0.0, 1.5], special = [0.0, 1.0] },
+  { offset = 0x64, type = "u8", name = "frozen", special = [0, 1, 0xFF] },
+  { offset = 0x65, type = "u8", name = "clockwork_hold", special = [0, 1, 0xFF] },
+]
+
+[[function]]
+original = "bastick_getAngle"
+rust = "Stick::angle"
+returns = "f32"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+notes = "The angle."
+
+[[function]]
+original = "bastick_distance"
+rust = "Stick::distance"
+returns = "f32"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+notes = "The distance."
+
+[[function]]
+original = "bastick_getX"
+rust = "Stick::x"
+returns = "f32"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+notes = "The x value."
+
+[[function]]
+original = "bastick_getY"
+rust = "Stick::y"
+returns = "f32"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+notes = "The y value."
+
+[[function]]
+original = "bastick_func_8009F1A4"
+rust = "Stick::is_frozen"
+returns = "i32"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+notes = "1 for any nonzero byte."
+
+[[function]]
+original = "bastick_func_8009EEF8"
+rust = "Stick::clockwork_hold"
+returns = "i32"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+notes = "The byte, handed out unsigned."
+
+[[function]]
+original = "bastick_func_8009F18C"
+rust = "Stick::set_frozen"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "frozen", type = "i32", special = [0, 1, 0x100, -1] },
+]
+notes = "Stores the low byte."
+
+[[function]]
+original = "bastick_setZoneMax"
+rust = "Stick::set_zone_max"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "zone", type = "i32", range = [0.0, 4.0], special = [0, 4] },
+  { name = "value", type = "f32", range = [-10.0, 10.0], special = [0.0, -0.0, 1.0] },
+]
+notes = "The upper end of a zone 0 to 4 (a zone past the five panics in the port; no caller passes one)."

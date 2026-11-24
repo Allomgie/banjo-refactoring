@@ -1,0 +1,18 @@
+# Harness specification for bt_game_core::actors::player::state_machine::form_data
+# (docs/VERIFICATION.md §4; wave 4c step K0-a, plan g3/form_data.md): the death track of a player
+# (badata_entrypoint_16, overlays/ba/data.c), the one function of this step.
+#
+# The function takes nothing and answers a literal: the music track of a death.
+module = "bt_game_core::actors::player::state_machine::form_data"
+tu = "overlays/ba/data.c"
+overlay = "badata"
+verification = "snapshot"
+callees = "function"
+cases = 50
+
+[[function]]
+original = "badata_entrypoint_16"
+rust = "death_track"
+returns = "i32"
+inputs = []
+notes = "A literal of the code, 11 (a music track)."

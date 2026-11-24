@@ -1,0 +1,26 @@
+# Harness specification for bt_game_core::actors::player::state_machine::helpers
+# (docs/VERIFICATION.md §4; wave 4c step K0-a, plan g3/helpers.md): the knockback's flight time
+# (func_8009F3BC, core2/1E78BF0.c), the one function of this step.
+#
+# The original takes the player first and does not read it: the port has no player. The
+# loop steps the height up by the velocity and the velocity by the acceleration, a sixtieth of a
+# second at a time, while the body rises or is above the target. It ends only for a negative
+# acceleration, so the domain is accelerations below 0 (the step budget bounds the heights).
+module = "bt_game_core::actors::player::state_machine::helpers"
+tu = "core2/1E78BF0.c"
+verification = "snapshot"
+callees = "function"
+cases = 500
+
+[[function]]
+original = "func_8009F3BC"
+rust = "fall_time"
+returns = "f32"
+inputs = [
+  { name = "player", type = "ptr", range = [0.0, 0.0] },
+  { name = "height", type = "f32", range = [-100.0, 300.0], special = [0.0, -0.0, 1.0] },
+  { name = "target_height", type = "f32", range = [-100.0, 300.0], special = [0.0, -0.0, 1.0] },
+  { name = "velocity", type = "f32", range = [-50.0, 50.0], special = [0.0, -0.0, 1.0] },
+  { name = "acceleration", type = "f32", range = [-100.0, -1.0], special = [-1.0, -9.8] },
+]
+notes = "The time in steps of a sixtieth. Accelerations below 0 only (the loop ends); the player is not read."

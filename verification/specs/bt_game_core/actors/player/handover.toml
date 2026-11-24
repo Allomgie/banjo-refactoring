@@ -1,0 +1,245 @@
+# Harness specification for bt_game_core::actors::player::lifecycle::handover
+# (docs/VERIFICATION.md §4; wave 4c step K0-a, plan g2/handover.md): the accessors of the hand-over
+# record (core2/1E78170.c): twelve getters and nine setters of the record's globals.
+#
+# Every global of the record is a state word of its own type, drawn whole (the byte words over the
+# byte's whole domain, so that the typed ids narrow nothing; the times over a range with the special
+# values). A byte setter stores the low byte of its word argument, the ride's setter the low half;
+# the ride's getter sign-extends the half word.
+module = "bt_game_core::actors::player::lifecycle::handover"
+tu = "core2/1E78170.c"
+verification = "snapshot"
+callees = "function"
+cases = 500
+
+[[state]]
+name = "boots_time"
+global = "D_80127040"
+type = "f32"
+range = [-1000.0, 1000.0]
+special = [0.0, -0.0, 1.0]
+
+[[state]]
+name = "trainers_time"
+global = "D_80127044"
+type = "f32"
+range = [-1000.0, 1000.0]
+special = [0.0, -0.0, 1.0]
+
+[[state]]
+name = "egg_time"
+global = "D_80127048"
+type = "f32"
+range = [-1000.0, 1000.0]
+special = [0.0, -0.0, 1.0]
+
+[[state]]
+name = "transformation"
+global = "D_8012704C"
+type = "u8"
+special = [0, 1, 0x7F, 0x80, 0xFF]
+
+[[state]]
+name = "torpedo_time"
+global = "D_80127070"
+type = "f32"
+range = [-1000.0, 1000.0]
+special = [0.0, -0.0, 1.0]
+
+[[state]]
+name = "arrival"
+global = "D_80127074"
+type = "u8"
+special = [0, 1, 0x7F, 0x80, 0xFF]
+
+[[state]]
+name = "first_person_mark"
+global = "D_80127075"
+type = "u8"
+special = [0, 1, 0x7F, 0x80, 0xFF]
+
+[[state]]
+name = "shoes_mode"
+global = "D_80127076"
+type = "u8"
+special = [0, 1, 0x7F, 0x80, 0xFF]
+
+[[state]]
+name = "mumbo_casting"
+global = "D_80127077"
+type = "u8"
+special = [0, 1, 0x7F, 0x80, 0xFF]
+
+[[state]]
+name = "egg"
+global = "D_80127078"
+type = "u8"
+special = [0, 1, 0x7F, 0x80, 0xFF]
+
+[[state]]
+name = "ride_actor"
+global = "D_8012707C"
+type = "i16"
+special = [0, 1, -1, 0x7FFF, -32768]
+
+[[state]]
+name = "backpack_occupied"
+global = "D_80127080"
+type = "i32"
+special = [0, 1, -1, 0x7FFFFFFF]
+
+[[function]]
+original = "func_8009E958"
+rust = "PlayerHandover::transformation"
+returns = "i32"
+inputs = []
+notes = "The transformation byte, handed out unsigned."
+
+[[function]]
+original = "func_8009E964"
+rust = "PlayerHandover::egg"
+returns = "u8"
+inputs = []
+notes = "The egg kind's byte."
+
+[[function]]
+original = "func_8009E970"
+rust = "PlayerHandover::egg_time"
+returns = "f32"
+inputs = []
+notes = "The unlimited eggs' time."
+
+[[function]]
+original = "func_8009E97C"
+rust = "PlayerHandover::boots_time"
+returns = "f32"
+inputs = []
+notes = "The wading boots' time."
+
+[[function]]
+original = "func_8009E988"
+rust = "PlayerHandover::trainers_time"
+returns = "f32"
+inputs = []
+notes = "The turbo trainers' time."
+
+[[function]]
+original = "func_8009E994"
+rust = "PlayerHandover::first_person_mark"
+returns = "u8"
+inputs = []
+notes = "The mark's byte."
+
+[[function]]
+original = "func_8009EA20"
+rust = "PlayerHandover::mumbo_casting"
+returns = "u8"
+inputs = []
+notes = "The byte."
+
+[[function]]
+original = "func_8009EA4C"
+rust = "PlayerHandover::arrival"
+returns = "i32"
+inputs = []
+notes = "The arrival's byte, handed out unsigned."
+
+[[function]]
+original = "func_8009EA58"
+rust = "PlayerHandover::backpack_occupied"
+returns = "i32"
+inputs = []
+notes = "The word."
+
+[[function]]
+original = "func_8009EA64"
+rust = "PlayerHandover::ride_actor"
+returns = "i32"
+inputs = []
+notes = "The half word, sign-extended."
+
+[[function]]
+original = "func_8009EA70"
+rust = "PlayerHandover::shoes_mode"
+returns = "i32"
+inputs = []
+notes = "The mode's byte, handed out unsigned."
+
+[[function]]
+original = "func_8009EA88"
+rust = "PlayerHandover::torpedo_time"
+returns = "f32"
+inputs = []
+notes = "The talon torpedo's time."
+
+[[function]]
+original = "func_8009E9D8"
+rust = "PlayerHandover::set_transformation"
+inputs = [
+  { name = "transformation", type = "u8", special = [0, 1, 0xFF] },
+]
+notes = "Stores the byte (the id's whole domain)."
+
+[[function]]
+original = "func_8009E9E4"
+rust = "PlayerHandover::set_egg"
+inputs = [
+  { name = "egg", type = "u32", special = [0, 1, 0xFF, 0x100, 0x1FF, 0xFFFFFFFF] },
+]
+notes = "Stores the low byte (0x100 stores 0)."
+
+[[function]]
+original = "func_8009E9F0"
+rust = "PlayerHandover::set_egg_time"
+inputs = [
+  { name = "time", type = "f32", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] },
+]
+notes = "Stores the time."
+
+[[function]]
+original = "func_8009EA08"
+rust = "PlayerHandover::set_torpedo_time"
+inputs = [
+  { name = "time", type = "f32", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] },
+]
+notes = "Stores the time."
+
+[[function]]
+original = "func_8009EAD0"
+rust = "PlayerHandover::set_arrival"
+inputs = [
+  { name = "arrival", type = "u8", special = [0, 1, 7, 0xFF] },
+]
+notes = "Stores the byte (the newtype's whole domain)."
+
+[[function]]
+original = "func_8009EADC"
+rust = "PlayerHandover::set_backpack_occupied"
+inputs = [
+  { name = "occupied", type = "i32", special = [0, 1, 0xFF, 0x100, -1, 0x7FFFFFFF] },
+]
+notes = "Stores the word; the original has no return."
+
+[[function]]
+original = "func_8009EAE8"
+rust = "PlayerHandover::set_ride_actor"
+inputs = [
+  { name = "actor", type = "u32", special = [0, 1, 0xFF, 0x100, 0x1FF, 0xFFFFFFFF] },
+]
+notes = "Stores the low half (0x8000, 0x18000, 0xFFFF)."
+
+[[function]]
+original = "func_8009EB0C"
+rust = "PlayerHandover::set_trainers_time"
+inputs = [
+  { name = "time", type = "f32", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] },
+]
+notes = "Stores the time."
+
+[[function]]
+original = "func_8009EB18"
+rust = "PlayerHandover::set_first_person_mark"
+inputs = [
+  { name = "mark", type = "i32", special = [0, 1, 0xFF, 0x100, -1, 0x7FFFFFFF] },
+]
+notes = "Stores the low byte (0x100 stores 0, -1 stores 0xFF)."

@@ -1,8 +1,23 @@
-//! Player states, interrupts, state timers and control masks (ARCHITECTURE
-//! §4.2).
+//! Player states, interrupts, state timers and control masks (ARCHITECTURE §4.2).
 //!
-//! Nothing is ported here yet. The TUs this module receives are listed under
-//! `bt_game::actors::player::state_machine` in `docs/TU_MAP.md` and `docs/TU_MAP_OVERLAYS.md`.
+//! The state machine's block ([`StateMachine`], +0x120 of a player) and the state table
+//! (`D_80117F30`, ROM content: [`Players::state_table`](crate::actors::player::Players), 12 bytes a
+//! row). Wave 4c step K0-a ports the readers: [`StateMachine::current`] (`bs_getCurrentState`),
+//! [`StateMachine::interrupt`] (`func_8009E6EC`), [`StateMachine::set_reply`] (`func_8009E830`),
+//! [`state_has`] (`func_8009CA70`) and [`state_class`] (`func_8009CBDC`). The getters of the table
+//! (`func_8009CAAC`, `func_8009CAF8`, `func_8009CB44`, `func_8009CB90`) are
+//! [`StateTableWorld::state_hook`]: 4d's `match` over the state holds them, so 4c has no body for
+//! them (Q-4c3-10). `bs_setState`, the interrupt's sender and the drivers are later steps.
+//!
+//! Equivalence decisions:
+//!
+//! * A state beyond the table panics (Q-4c3-6): the original reads beside the table.
+//! * `func_8009E6EC` returns the halfword sign-extended: [`InterruptId`] holds the `i32`.
+//! * `func_8009E830` keeps the low 16 bits of its argument; the port takes the typed
+//!   [`InterruptReply`] (O5: its 44 callers pass a literal 1 or 2).
+//!
+//! The module files below are listed under `bt_game::actors::player::state_machine` in
+//! `docs/TU_MAP.md` and `docs/TU_MAP_OVERLAYS.md`.
 
 pub mod answers;
 pub mod control_locks;
@@ -25,7 +40,9 @@ use crate::actors::player::PlayerAnimUpdateMode;
 use crate::actors::player::PlayerPhysicsMode;
 use crate::actors::player::PlayerSlot;
 use crate::actors::player::PlayerStateId;
+use crate::actors::player::StateClass;
 use crate::actors::player::StateHook;
+use crate::actors::player::StateRow;
 use crate::actors::player::StateScript;
 use crate::actors::player::StateTraits;
 use crate::actors::player::StepTimerId;
@@ -45,6 +62,55 @@ pub struct StateMachine {
     pub reply: InterruptReply, // +0x0E
     /// +0x10: no function of the game reads or writes it (machine §3).
     pub unknown_10: u32,
+}
+
+impl StateMachine {
+    /// The state the player is in (`bs_getCurrentState`).
+    #[doc(alias = "bs_getCurrentState")]
+    pub fn current(&self) -> PlayerStateId {
+        self.current
+    }
+
+    /// The code of the interrupt being delivered (`func_8009E6EC`: the stored halfword,
+    /// sign-extended).
+    #[doc(alias = "func_8009E6EC")]
+    pub fn interrupt(&self) -> InterruptId {
+        InterruptId(i32::from(self.interrupt))
+    }
+
+    /// Stores what the state answered to the interrupt being delivered (`func_8009E830`; its 44
+    /// callers pass a literal 1 or 2).
+    #[doc(alias = "func_8009E830")]
+    pub fn set_reply(&mut self, reply: InterruptReply) {
+        self.reply = reply;
+    }
+}
+
+/// The row of the state table for `state`; panics for a state beyond the table, where the
+/// original reads beside it (Q-4c3-6).
+fn state_row(table: &[StateRow], state: PlayerStateId) -> &StateRow {
+    usize::try_from(state.0)
+        .ok()
+        .and_then(|index| table.get(index))
+        .unwrap_or_else(|| {
+            panic!(
+                "state {} is beyond the state table of {} rows",
+                state.0,
+                table.len()
+            )
+        })
+}
+
+/// Whether any bit of `traits` is set in the state's row (`func_8009CA70`).
+#[doc(alias = "func_8009CA70")]
+pub fn state_has(table: &[StateRow], state: PlayerStateId, traits: StateTraits) -> bool {
+    state_row(table, state).traits.has(traits)
+}
+
+/// The class of a state (`func_8009CBDC`: the row's halfword).
+#[doc(alias = "func_8009CBDC")]
+pub fn state_class(table: &[StateRow], state: PlayerStateId) -> StateClass {
+    state_row(table, state).class
 }
 
 /// T30. The words and floats a state keeps for itself (+0x15C to +0x177 of
@@ -234,4 +300,71 @@ pub enum WalkPace {
     Speed(f32),
     Duration(f32),
     SpeedAsDuration(f32),
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn table() -> Vec<StateRow> {
+        vec![
+            StateRow {
+                id: 0,
+                class: StateClass(0),
+                traits: StateTraits(0),
+            },
+            StateRow {
+                id: 1,
+                class: StateClass(-2),
+                traits: StateTraits(0b1010),
+            },
+        ]
+    }
+
+    #[test]
+    fn a_state_has_a_trait_when_any_bit_of_the_mask_is_set() {
+        let table = table();
+        let state = PlayerStateId(1);
+        assert!(state_has(&table, state, StateTraits(0b0010)));
+        assert!(state_has(&table, state, StateTraits(0b0110)));
+        assert!(!state_has(&table, state, StateTraits(0b0101)));
+        assert!(!state_has(&table, PlayerStateId(0), StateTraits(u32::MAX)));
+    }
+
+    #[test]
+    fn the_class_is_the_rows_halfword_signed() {
+        assert_eq!(state_class(&table(), PlayerStateId(1)), StateClass(-2));
+    }
+
+    #[test]
+    #[should_panic(expected = "state 2 is beyond the state table of 2 rows")]
+    fn a_state_beyond_the_table_panics() {
+        state_class(&table(), PlayerStateId(2));
+    }
+
+    #[test]
+    #[should_panic(expected = "state -1 is beyond the state table of 2 rows")]
+    fn a_negative_state_panics() {
+        state_has(&table(), PlayerStateId(-1), StateTraits(1));
+    }
+
+    #[test]
+    fn the_block_reads_and_stores_its_words() {
+        let mut machine = StateMachine {
+            previous: PlayerStateId(1),
+            current: PlayerStateId(2),
+            next: PlayerStateId(3),
+            interrupt: -5,
+            reply: InterruptReply::IGNORED,
+            unknown_10: 0,
+        };
+        assert_eq!(machine.current(), PlayerStateId(2));
+        assert_eq!(
+            machine.interrupt(),
+            InterruptId(-5),
+            "the halfword is sign-extended"
+        );
+        machine.set_reply(InterruptReply::ACCEPTED);
+        assert_eq!(machine.reply, InterruptReply::ACCEPTED);
+    }
 }

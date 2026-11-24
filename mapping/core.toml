@@ -1488,11 +1488,10 @@ summary = "Player move-precondition predicates (BK's ability/condition helpers):
 confidence = "high"
 evidence = "func_800C6E38 is 'Has Ability' (flag FLAG_0ED_ABILITY_BK_BEAK_BARGE + id) in core2/1EA0690.c; many functions are func_800C6E38(n) && func_800A3304(player). Called heavily from core2/bainput.c (func_8008D0A0..D8E4), core2/1E78BF0, 1E72EA0, 1ECE0B0 and dozens of overlays/bs/* states (player_isStable, player_inWater, func_8008DF8C, func_8008E260). Uses _bashoes_entrypoint_1, _baduo_entrypoint_*, _bapackctrl_entrypoint_1, map check func_800EA05C()==0x117."
 merge_with = []
-rust_notes = "Pure query functions over player state + global flags; port as methods on Player taking &World. Several functions have missing returns (UB in C, matching artefacts) - check asm for real return values (e.g. func_8008DAC8, func_8008DDEC, func_8008E0C8, func_8008DD04 fallthrough)."
+rust_notes = "Pure query functions over player state + global flags; port as methods on Player taking &World. Several functions have missing returns (UB in C, matching artefacts) - check asm for real return values (e.g. func_8008DAC8, func_8008DDEC, func_8008E0C8, func_8008DD04 fallthrough). Wave 4c step K0-a (worker w2, plan g2/conditions) ports five ability-and-pair conditions merged into input::conditions::learned_and_together (conditions.toml, conditions_together.toml); 0 mismatches in the oracle."
 open_questions = "Ability ids for each predicate are numeric only; a mapping to move names (from gameflags.h) is needed for readable Rust names."
-status = "planned"
+status = "in_progress"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::actors::player::input"
@@ -1641,11 +1640,10 @@ summary = "Per-player list of 10 countdown timers (now/prev pairs plus a 'pause 
 confidence = "high"
 evidence = "Named functions; struct BaStateTimerList in overlays/ba/statetimer.h; init/free/update called from the player lifecycle in core2/1E72180.c; used by many bs states (overlays/bs/kaz/stilt.c) and player code (1E700B0 timer 7 = ledge re-grab cooldown, 1E72180 timers 2/3 read for shoe/persistent state). Delta from func_800D8FF8; pause condition func_800F424C."
 merge_with = ["overlays/ba/timer.c"]
-rust_notes = "[Countdown; 10] indexed by an enum. Generic countdown logic can be a bt_core::time Countdown type. IMPORTANT: the matching (#ifndef NONMATCHING) bastatetimerlist_init sets unk8 = (i==2 || i==3) (timers 2 and 3 freeze while the player is not controllable), but the NONMATCHING 'readable' version sets 0 for all; port the matching behaviour. isAt(t) = crossed threshold this frame (now < t <= prev)."
+rust_notes = "[Countdown; 10] indexed by an enum. Generic countdown logic can be a bt_core::time Countdown type. IMPORTANT: the matching (#ifndef NONMATCHING) bastatetimerlist_init sets unk8 = (i==2 || i==3) (timers 2 and 3 freeze while the player is not controllable), but the NONMATCHING 'readable' version sets 0 for all; port the matching behaviour. isAt(t) = crossed threshold this frame (now < t <= prev). Wave 4c step K0-a (worker w2, plan g3/timers) ports the state timers (timers.toml); 0 mismatches in the oracle."
 open_questions = "Names of the 10 timer ids are mostly unknown."
-status = "planned"
+status = "in_progress"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::actors::player::state_machine"
@@ -1663,11 +1661,10 @@ summary = "Per-player button layer at PlayerState+0x40 on top of the controller 
 confidence = "high"
 evidence = "Named functions (bakey_*), BaKey struct in overlays/ba/key.h (state[14], prev_state[14], u32 lock bitfield unk4). All raw reads delegate to func_800BCxxx in core2/1E965B0.c (controller abstraction, created by func_800BD0DC(2)). bakey_update consults func_80091E80(self,0x40) (input-enable bit of the control mask stack in 1E6B700). Called by ~35 overlays/bs/* states, bainput.c, bastick.c, 1ECE0B0.c."
 merge_with = ["core2/bainput.c", "core2/bastick.c"]
-rust_notes = "Game-agnostic part (pressed/held/counts) belongs in bt_input; this layer only adds per-player lock semantics and should hold a handle/index to a bt_input controller instead of a heap pointer (free/defrag functions disappear). bakey_getBitfield returns true when all 14 buttons are locked (mask 0x3FFF). Several bakey_func_* names still unknown."
+rust_notes = "Game-agnostic part (pressed/held/counts) belongs in bt_input; this layer only adds per-player lock semantics and should hold a handle/index to a bt_input controller instead of a heap pointer (free/defrag functions disappear). bakey_getBitfield returns true when all 14 buttons are locked (mask 0x3FFF). Several bakey_func_* names still unknown. Wave 4c step K0-a (worker w2, plan g2/input) ports the lock, query and controller accessors into input::buttons (input.toml, input_mask.toml; held and pressed with the history's functions stubbed); 0 mismatches in the oracle."
 open_questions = "Meaning of unk9 (set by overlays/ba/bykaz.c, forces locking) and of the bakey_func_8009191C/80091940 controller calls (likely set hold/repeat thresholds) is unclear."
-status = "planned"
+status = "in_progress"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::actors::player::input"
@@ -1685,11 +1682,10 @@ summary = "Two tiny player subsystems: (1) PlayerState+0x48: a byte stack of cap
 confidence = "medium"
 evidence = "Mask bits as used in 1E72180.c: func_80091E80(p,0x20) wraps the whole update, 0x2 wraps roll/physics, 0x10 baanim_update, 0x1 gates draw (func_80098BA8 -> func_80092444); 1E6F080 collision checks bit 4; bakey/bainput check 0x40. Push/pop used by overlays/bs/silowait.c, firstp.c, babykaz.c and 1ECE0B0. Death part: func_80091EF0 called from overlays/ba/sudie.c (death); func_80091FE4 = !func_800DB9B0 (commented 'Is in a cutscene', FLAG2_641_CUTSCENE_STORAGE_ACTIVE); func_80101238 iterates actors sending message 0x96; func_800A05DC (1E78BF0) handles respawn/game over."
 merge_with = []
-rust_notes = "Mask stack -> Vec<PlayerCaps> with bitflags; no overflow check in the original (unbounded byte index into a 4-byte struct!) -> use a bounded Vec and assert. Death state -> enum {Idle, Armed, WaitCutscene, Fire}. func_80091EC8 is mis-decompiled (writes via s32* arithmetic); semantics: reset then set state 1."
+rust_notes = "Mask stack -> Vec<PlayerCaps> with bitflags; no overflow check in the original (unbounded byte index into a 4-byte struct!) -> use a bounded Vec and assert. Death state -> enum {Idle, Armed, WaitCutscene, Fire}. func_80091EC8 is mis-decompiled (writes via s32* arithmetic); semantics: reset then set state 1. Wave 4c step K0-a (worker w2, plan g3/control) ports func_80091E80 into state_machine::control_mask (control_mask.toml); 0 mismatches in the oracle."
 open_questions = "Exact meaning of states 1/2 of the 0x4C byte and of the global D_801354FC set by func_800F9104(1). Whether bit 0x8 of the mask is used anywhere."
-status = "planned"
+status = "in_progress"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::actors::player::state_machine"
@@ -1805,11 +1801,10 @@ summary = "Per-player boolean flag array (0x42 bytes) at PlayerState+0x80 with s
 confidence = "high"
 evidence = "Named functions; BaFlag/BaFlagId in overlays/ba/flag.h (HAS_FLAPPED, ON_FLIGHT_PAD, TOUCHING_TURBO_TRAINERS, ...); used by ~30 bs state overlays and player core TUs (1E66990, 1E72EA0, 1E78BF0, 1E6F080 clears flags 1/2 every frame)."
 merge_with = []
-rust_notes = "Replace byte array with a bitflags/bitset (bt_core::collections) keyed by an enum; clearAll starts at id 1 (id 0 unused)."
+rust_notes = "Replace byte array with a bitflags/bitset (bt_core::collections) keyed by an enum; clearAll starts at id 1 (id 0 unused). Wave 4c step K0-a (worker w2, plan g2/lifecycle) ports the four flag functions into lifecycle::flags (lifecycle.toml); 0 mismatches in the oracle."
 open_questions = ""
-status = "planned"
+status = "in_progress"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::actors::player::lifecycle"
@@ -1947,11 +1942,10 @@ summary = "Receiving side of the player interrupt (message) system. PlayerState+
 confidence = "high"
 evidence = "Setters func_8009ACF4..func_8009AD44 are called exclusively from core2/1ECE0B0.c wrappers (func_800F7664, func_800F76B0, func_800F7750...) that fill the payload and then call func_8009E7C8(player, code) (interrupt send in 1E77A20) and test the result ==2. func_80099B94 switches on func_8009E6EC (current interrupt code, state->unkC), ends with func_8009E830(result)+bs_setState; called from bs overlays (bs/kaz/*, bs/mum.c, bs/drone/bubbled.c, bs/snowball.c, bs/trexsmall.c). func_80099970 (dequeue + func_8009E7C8) is called each frame from player update core2/1E72180.c; func_8009AC6C is the reset called from player init there. Uses health API func_800A1718/func_800A17A8 (1E7AB30) for damage interrupts."
 merge_with = ["core2/1E77A20.c", "core2/1E76360.c"]
-rust_notes = "Interrupt codes are magic numbers -> define an `Interrupt` enum with payload variants instead of the untyped C0 blob filled by separate setters. The 5-entry deferred queue -> small fixed ArrayVec/VecDeque. The dispatcher is a giant switch with fallthrough-into-case tricks (case 106 inside case 81, case 49 inside 31, case 51 inside 33) that must be untangled carefully. Many calls go to ba/bs overlay entrypoints (_badrone_, _baduo_, _badata_, _bafpctrl_...) -> direct calls into statically linked player submodules."
+rust_notes = "Interrupt codes are magic numbers -> define an `Interrupt` enum with payload variants instead of the untyped C0 blob filled by separate setters. The 5-entry deferred queue -> small fixed ArrayVec/VecDeque. The dispatcher is a giant switch with fallthrough-into-case tricks (case 106 inside case 81, case 49 inside 31, case 51 inside 33) that must be untangled carefully. Many calls go to ba/bs overlay entrypoints (_badrone_, _baduo_, _badata_, _bafpctrl_...) -> direct calls into statically linked player submodules. Wave 4c step K0-a (worker w2, plan g3/interrupt) ports the interrupt's record accessors into state_machine::interrupt (interrupt.toml); 0 mismatches in the oracle."
 open_questions = "Exact meaning of func_800995B8 modes 0-3 (sets a position via func_800A34AC, possibly knockback/respawn reference point) and of most interrupt codes; overlays/ba/data.c is only partly decompiled."
-status = "planned"
+status = "in_progress"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::actors::player::state_machine"
@@ -1974,11 +1968,10 @@ summary = "Player physics (PlayerState+0xC8): position/velocity/target-velocity,
 confidence = "high"
 evidence = "Named functions baphysics_set_gravity/terminal_velocity/target_yaw etc. are used by almost every bs overlay (bflip, bflap, kaz/fly, kaz/glide, mum/swim...). func_8009B590 (per-frame update, called from 1E72180 when func_80091E80(p,2)) switches on the physics type and writes the result back via func_8009C0F8 (player position, 1E75920). func_8009AD78(p, i) is checked in core2/1E72180.c to gate _baduo_entrypoint_13 (i=2), _batranslate_ (6), _badust_ (3), _bacough_ (9), _baeggcursor_ (8), _bainvisible_ (0xC), _bamum_ (5), _bafpctrl_ (7), _basquash_ (0xA), _bashoes_ (0xD), _bahold_ (0xE); overlays/ba/cough.c and translate.c set their own flag via func_8009ADF0."
 merge_with = ["core2/1E75920.c", "core2/1E72180.c"]
-rust_notes = "Physics type is an int switch plus overlay enter/exit hooks -> `enum PhysicsMode` with per-variant state, or a trait for the overlay-provided movers (goto/ledge/thrust/spline/hover). Reads dt via func_800D8FF8 (global frame time). The +0xC4 flag array -> a bitflags/[bool; 15] owned by the player update module, not physics. Size getters (func_8009AD70, func_8009AE00 returning sizeof) only exist for the C allocator layout and disappear."
+rust_notes = "Physics type is an int switch plus overlay enter/exit hooks -> `enum PhysicsMode` with per-variant state, or a trait for the overlay-provided movers (goto/ledge/thrust/spline/hover). Reads dt via func_800D8FF8 (global frame time). The +0xC4 flag array -> a bitflags/[bool; 15] owned by the player update module, not physics. Size getters (func_8009AD70, func_8009AE00 returning sizeof) only exist for the C allocator layout and disappear. Wave 4c step K0-a (worker w2, plan g2/lifecycle) ports func_8009AD78, func_8009ADF0 (component switches) into lifecycle::switches (lifecycle_switches.toml); 0 mismatches in the oracle."
 open_questions = "Physics types 8/9/10/11/16/17 lack names (11 is a sinusoidal bob, 10 follows something supplied by func_80098590/func_8009861C, 16/17 are first-person)."
-status = "planned"
+status = "in_progress"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::actors::player::lifecycle"
@@ -2001,11 +1994,10 @@ summary = "One-byte per-player damage-vulnerability mode at PlayerState+0xD4: 1 
 confidence = "medium"
 evidence = "func_8009BD88 (0.6 s) is called from hurt/knockback states (bs/splat.c, bs/crashout.c, bs/mum/splat.c, bs/kaz/glide.c, ba/bounce.c); bs/bbuster.c sets 0.9 s. func_8009BD44()==3 suppresses damage: in core2/1E67DA0.c hit handling, in 1E72EA0 damage interrupts (cases 31,33,71,78,32), and in 1ECE0B0 func_800F70EC and a hittable check near line 1153 of that file. Uses bastatetimer slot 4; func_8009BDE4 is called every frame from 1E72180."
 merge_with = ["core2/bastatetimer.c"]
-rust_notes = "Tiny state machine (enum Vulnerability { Off, Normal, Invulnerable }) driven by a timer; fold into the player health/damage module."
+rust_notes = "Tiny state machine (enum Vulnerability { Off, Normal, Invulnerable }) driven by a timer; fold into the player health/damage module. Wave 4c step K0-a (worker w2, plan g2/vitals) ports the invulnerability byte into vitals::invulnerability (vitals_invulnerability.toml); 0 mismatches in the oracle."
 open_questions = "Meaning of value 0 (set at reset before 1) and whether value 2 is ever used."
-status = "planned"
+status = "in_progress"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::actors::player::vitals"
@@ -2155,11 +2147,10 @@ summary = "Per-player stack (max 8 entries of 16 bytes at PlayerState+0xF0, coun
 confidence = "medium"
 evidence = "Push/pop/target are only reached via 1ECD170 func_800F457C/func_800F45B0 which 1ECE0B0 exposes per player index (func_800F82D4, func_800F8300; func_800F521C also forces the idle state from badata_entrypoint_35 before pushing). func_8009CF04 runs every frame from 1E72180 and calls func_8009CDE0 -> func_8009E7C8 with codes 0x1E/0x1C/0x1D/0x25. overlays/bs/rest.c checks func_8009CC68()==4 and turns toward func_8009CC18's target. Pop at zero calls func_8009BDAC(…, 1.2f) (i-frames, 1E75620)."
 merge_with = ["core2/1E72EA0.c"]
-rust_notes = "Fixed 8-entry array + count -> ArrayVec<LockRequest, 8>; types 1-4 -> enum. func_8009CCA4 passes the float 1.2 as a raw int bit pattern (0x3F99999A) - a decomp artifact."
+rust_notes = "Fixed 8-entry array + count -> ArrayVec<LockRequest, 8>; types 1-4 -> enum. func_8009CCA4 passes the float 1.2 as a raw int bit pattern (0x3F99999A) - a decomp artifact. Wave 4c step K0-a (worker w2, plan g3/control) ports the control-lock stack accessors (control_locks*.toml); 0 mismatches in the oracle."
 open_questions = "What gameplay situations push which type (only type 4 = 'rest facing a point' is visible in bs/rest.c); the state-selector tables in overlays/ba/data.c for interrupts 0x1C-0x1E/0x25 are only partly decompiled."
-status = "planned"
+status = "in_progress"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::actors::player::state_machine"
@@ -2221,11 +2212,10 @@ summary = "Two units. (1) PlayerState+0x114: three player collision spheres, eac
 confidence = "high"
 evidence = "core2/1E67DA0.c loops i<3 over func_8009E138 (radius) and func_8009E154 (world pos) and feeds arrays to func_800CDBA8 (actor collision); defaults radius 32/28/0 on bones 1/2/3; bs/mum.c, bs/ledge.c, bs/bbarge.c, bs/ban/packwhack.c restore/override spheres (packwhack installs _babackpack_entrypoint_5 as anchor callback). bs_setState is the named transition; func_8009E7C8 sets state->unkC (interrupt code) and unkE=1 then calls the current state's handler(3); used by 1ECE0B0, 1E76500, ba/dialog.c."
 merge_with = ["core2/1E76360.c", "core2/1E72EA0.c"]
-rust_notes = "Collision spheres: [Sphere; 3] with Option<fn> anchor callback -> enum Anchor { Bone(u16), Custom(Box<dyn Fn>) }; the save/restore memcpy of 0x78 bytes -> Clone. State machine: replace function-pointer lookups and the 'interrupt result' s16 (1/2) with a trait method returning an enum. Collision-sphere half could also live next to bt_game::subsystems::collision if actor collision is centralized."
+rust_notes = "Collision spheres: [Sphere; 3] with Option<fn> anchor callback -> enum Anchor { Bone(u16), Custom(Box<dyn Fn>) }; the save/restore memcpy of 0x78 bytes -> Clone. State machine: replace function-pointer lookups and the 'interrupt result' s16 (1/2) with a trait method returning an enum. Collision-sphere half could also live next to bt_game::subsystems::collision if actor collision is centralized. Wave 4c step K0-a (worker w2, plan g3/machine) ports the state readers into state_machine (machine.toml); func_8009CAAC, CAF8, CB44, CB90 merged into StateTableWorld::state_hook (no body); 0 mismatches in the oracle."
 open_questions = "Fields 0x1C/0x20/0x24 of a sphere (orbit radius/angle/height?) are inferred only from func_800EF4E4 usage."
-status = "planned"
+status = "in_progress"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::actors::player::collision"
@@ -2248,7 +2238,7 @@ summary = "Global (not per-player) persistent player/session state in bss 0x8012
 confidence = "medium"
 evidence = "func_8009E8D4/func_8009E8B4 are called from overlays/gc/game.c init/teardown, func_8009E9A8/func_8009E9A0 from overlays/gc/level.c. func_8009EA2C/func_8009EAAC wrap func_800DA298/func_800DA3B8(0x3EC = FLAG_3EC_ABILITY_DRAGON_KAZOOIE). func_8009EA64 (set from marker data in 1E72EA0 func_80099B54) selects the ride state in overlays/ba/data.c (0x38A handcart, 0x305, 0x171, 0x2A2) and is checked by ch/handcart.c and ch/clockworkmouse.c. overlays/su/restart.c pushes (mapId, entranceId) of the transformation home via func_8009EB24 and pops with func_8009EBD0; 1E78BF0 func_800A05DC and 1E72EA0 interrupts 149/150 use the same stack."
 merge_with = ["core2/1E78BF0.c"]
-rust_notes = "Pure global mutable bss -> a `PlayerSession` struct owned by the game state, passed explicitly. The return stack (s16 pairs, count byte, explicit shift loops) -> ArrayVec<(MapId, EntranceId), 4>. Ported (step rest_transit of wave 4b): the return points are bt_game_core::world::transit::Transit (a shift register of four ReturnPoint and a wrapping count byte, not an ArrayVec: the count and the entries are independent in the original and both are compared); func_8009EB24 to func_8009EC88 compared in the runner without a mismatch (verification/specs/bt_game_core/world/transit.toml and transit_replace.toml; reports/porting/bt_game_core/world_transit.md; kind snapshot confirmed). The player's session variables of this TU are 4c's."
+rust_notes = "Pure global mutable bss -> a `PlayerSession` struct owned by the game state, passed explicitly. The return stack (s16 pairs, count byte, explicit shift loops) -> ArrayVec<(MapId, EntranceId), 4>. Ported (step rest_transit of wave 4b): the return points are bt_game_core::world::transit::Transit (a shift register of four ReturnPoint and a wrapping count byte, not an ArrayVec: the count and the entries are independent in the original and both are compared); func_8009EB24 to func_8009EC88 compared in the runner without a mismatch (verification/specs/bt_game_core/world/transit.toml and transit_replace.toml; reports/porting/bt_game_core/world_transit.md; kind snapshot confirmed). The player's session variables of this TU are 4c's. Wave 4c step K0-a (worker w2, plan g2/handover) ports the 21 accessors of the hand-over record into lifecycle::handover (handover.toml); the return stack (func_8009EB24 and on) is rest_transit's; 0 mismatches in the oracle."
 open_questions = "Meaning of most anonymous floats/bytes (D_80127040/44/48, D_80127068-70, D_80127074-7B); several have no decompiled caller."
 status = "in_progress"
 verification = "snapshot"
@@ -2274,11 +2264,10 @@ summary = "Player analog-stick view: reads the stick from bakey, zeroes it when 
 confidence = "high"
 evidence = "Named bastick_* API; bastick_update called from 1E72180 right after bakey_update; bakey_getStick provides raw values; bastick_getAngleRelativeToBanjo uses func_800A4C48 (player camera) with func_800CAF00; zone thresholds set by bs/kaz/*, bs/mum/*, bs/bflip."
 merge_with = ["core2/bakey.c", "core2/bainput.c"]
-rust_notes = "stored_zones array with unk66 index -> Vec/ArrayVec stack. Raw stick polling belongs in bt_input::controller; the zone logic is gameplay-specific and stays with the player."
+rust_notes = "stored_zones array with unk66 index -> Vec/ArrayVec stack. Raw stick polling belongs in bt_input::controller; the zone logic is gameplay-specific and stays with the player. Wave 4c step K0-a (worker w2, plan g2/input) ports the stick accessors into input::stick (input_stick.toml); 0 mismatches in the oracle."
 open_questions = "Meaning of lock flags unk64/unk65/unk67 (unk65 set by ba/bykaz.c, unk64 via 1ECE0B0)."
-status = "planned"
+status = "in_progress"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::actors::player::input"
@@ -2296,7 +2285,7 @@ summary = "Grab-bag of player-state helpers: jump/attack/first-person state sele
 confidence = "medium"
 evidence = "func_8009FFD8 calls func_8008CA4C (anim update type), yaw_setUpdateType, func_8009D2D8 (turn mode) and baphysics_set_type and is called from ~35 bs overlays. func_800A01F8 uses bakey_pressed(8/9), bainput_should_beak_barge, bainput_should_enter_first_person. Push-out functions read player position via func_800F4200, write via func_800F4648 and are only called from 1ECE0B0 (public player API for actors); func_8009F440 transforms through an mlMtx (func_8001980C/func_80019750). Effect functions call _fxairbub_, _fxripple_, _fxsplash_ entrypoints. func_800A05DC pushes/reads the return-point stack (func_8009EB24/func_8009EC08) and calls func_800A794C (map change in 1E80A70). func_800A0180 from death states calls func_800FC240/func_800FC660 in 1ED4E30 (music/jingle control)."
 merge_with = ["core2/1E78170.c"]
-rust_notes = "Uses the global matrix stack (func_80019CD4 etc.) for box transforms -> pass explicit Mat4. Fixed-step simulation in func_8009F3BC assumes 60 Hz (0.0166667). Return-state ids are magic numbers -> StateId enum. Wave 4b, step rest_collision_volumes (worker w2, plan g2/collision_volumes.md F11 to F15) ports func_8009F440, func_8009F678, func_8009F860 and func_8009FA20 into bt_game_core::subsystems::collision::push_out (specification verification/specs/bt_game_core/subsystems/collision_volumes_push_out.toml, 600 cases per entry, 0 mismatches; the player's queries are PlayerWorld methods: extent_box, next_position, extent, sphere_extent, move_to). Wave 4b, step rest_effects (plan g4/effects.md F141 to F144) ports func_8009FBB0, func_8009FC34, func_8009FC80 and func_8009FD24 as spawn_player_air_bubbles, spawn_player_ripple, spawn_player_sparkle and spawn_player_splash in bt_game_core::subsystems::effects (specification verification/specs/bt_game_core/subsystems/effects.toml, 500 cases per entry, 0 mismatches; the player's queries are the PlayerWorld methods water_height, water_found, water_flags, model_point and player_own_yaw, the leaf effects LeafEffects)."
+rust_notes = "Uses the global matrix stack (func_80019CD4 etc.) for box transforms -> pass explicit Mat4. Fixed-step simulation in func_8009F3BC assumes 60 Hz (0.0166667). Return-state ids are magic numbers -> StateId enum. Wave 4b, step rest_collision_volumes (worker w2, plan g2/collision_volumes.md F11 to F15) ports func_8009F440, func_8009F678, func_8009F860 and func_8009FA20 into bt_game_core::subsystems::collision::push_out (specification verification/specs/bt_game_core/subsystems/collision_volumes_push_out.toml, 600 cases per entry, 0 mismatches; the player's queries are PlayerWorld methods: extent_box, next_position, extent, sphere_extent, move_to). Wave 4b, step rest_effects (plan g4/effects.md F141 to F144) ports func_8009FBB0, func_8009FC34, func_8009FC80 and func_8009FD24 as spawn_player_air_bubbles, spawn_player_ripple, spawn_player_sparkle and spawn_player_splash in bt_game_core::subsystems::effects (specification verification/specs/bt_game_core/subsystems/effects.toml, 500 cases per entry, 0 mismatches; the player's queries are the PlayerWorld methods water_height, water_found, water_flags, model_point and player_own_yaw, the leaf effects LeafEffects). Wave 4c step K0-a (worker w2, plan g3/helpers) ports func_8009F3BC (fall_time) into state_machine::helpers (helpers.toml); 0 mismatches in the oracle."
 open_questions = "Exact semantics of func_800A04F4/func_800A055C (talon-trot / attack selection by transformation?) and of the jingle ids passed to func_800FC660. func_800A05DC without a return point warps to uninitialised halfwords (Q-4b1-13): the port panics (DEVIATIONS section 1); whether the game can reach it is open."
 status = "in_progress"
 verification = "snapshot"
@@ -2432,11 +2421,10 @@ summary = "Two consecutive per-player 'ba' subsystems. (1) Footsteps (PlayerStat
 confidence = "high"
 evidence = "Header declares TransformationId func_800A3274(PlayerState*); func_800A3410 writes +0x29 and toggles func_800947EC/func_800A0D68 when id==TRANSFORM_A_BANJO; func_800A3970 switches on transformation 10/11/13/17 to sfx ids 0x1212-0x1217 via func_800C05B8; func_800A26B0 returns 0xC and func_800A3040 returns 0x58 (struct sizes, matching max offsets used at +0x124 and +0xA0); footstep code calls _fxstep_entrypoint_0..13, _fxsplash_entrypoint_2, _bashake_entrypoint_0, _bashoes_entrypoint_1, _basnowball_*, _bsvan_*, _bswasher_*; lifecycle callers in core2/1E72180.c (player init/free/update/defrag hub: func_800A2D94 init, func_800A2D70 free, func_800A3820 init, func_800A3A80 update, func_800A300C defrag); func_800A3274 is called by ~25 TUs and overlays (bs/*, ba/*)."
 merge_with = ["core2/1E72180.c"]
-rust_notes = "Each block is a heap-allocated sub-struct hung off PlayerState via raw pointer offset (+0xA0, +0x124) with a size() function for the allocator -> plain struct fields on Player (footsteps: Footsteps, common: PlayerCommon). Footstep callbacks are passed as function pointers to the fxstep overlay -> closure or trait impl. Per-transformation tables indexed by u8 transformation id -> match on TransformationId enum / const arrays. Many accessors are permuter-shaped one-liners (func_800A33F8, func_800A391C) that collapse to field access."
+rust_notes = "Each block is a heap-allocated sub-struct hung off PlayerState via raw pointer offset (+0xA0, +0x124) with a size() function for the allocator -> plain struct fields on Player (footsteps: Footsteps, common: PlayerCommon). Footstep callbacks are passed as function pointers to the fxstep overlay -> closure or trait impl. Per-transformation tables indexed by u8 transformation id -> match on TransformationId enum / const arrays. Many accessors are permuter-shaped one-liners (func_800A33F8, func_800A391C) that collapse to field access. Wave 4c step K0-a (worker w2, plan g2/common) ports 17 accessors of the common block into lifecycle::common (spec common.toml); 0 mismatches in the oracle."
 open_questions = "Exact meaning of several +0xA0 fields (+0x2A, +0x2B, +0x3C/+0x3E/+0x3F, +0x44, +0x50/0x54/0x55) is unknown; func_800A3048's 1.2f / table scale is probably a camera or physics size factor depending on func_800D3E40(7). Ground type numbering of func_8008FD48 not confirmed by a header."
-status = "planned"
+status = "in_progress"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::actors::player::effects"
@@ -4190,11 +4178,10 @@ summary = "Health (honeycomb energy) per playable character. There are 20 entrie
 confidence = "medium"
 evidence = "Main caller is 1E7AB30, which shows HUD item 0xCF with func_800D4E7C/func_800D4EB8 values and calls func_800D4E18 on damage, gated by cheat func_800D3E40(9). It has 20 entries with base values 5/5/…/3/6/5/3/2/5/4/0/4/... per character. _gcextra_entrypoint_0 supplies the extra amount (empty honeycomb upgrades in gc/extra). The flag setter func_800D5234 is called from overlays/bs/kaz/torpedo.c and 1ED2190 when control returns to the player. Indices 10/11 split health between two characters, matching Banjo/Kazooie split-up."
 merge_with = ["core2/1EA78C0.c"]
-rust_notes = "Index 9 -> 1 aliasing and the D_8012B420 remap should become a single fn health_slot(character) -> SlotId. The table is mutable .data and needs a runtime copy. Small state that ports directly to a PlayerVitals struct (together with the air meter from 1EA78C0)."
+rust_notes = "Index 9 -> 1 aliasing and the D_8012B420 remap should become a single fn health_slot(character) -> SlotId. The table is mutable .data and needs a runtime copy. Small state that ports directly to a PlayerVitals struct (together with the air meter from 1EA78C0). Wave 4c step K0-a (worker w2, plan g2/vitals) ports the health table's lookup and switch into vitals::health (vitals.toml); 0 mismatches in the oracle."
 open_questions = "The exact meaning of D_8012B420 (set to 0 when leaving the torpedo state; read in 1ECE0B0 to suppress a state change) is uncertain. Character index -> transformation mapping is not verified against transformations.h."
-status = "planned"
+status = "in_progress"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::actors::player::vitals"
@@ -5271,11 +5258,10 @@ summary = "Party / character-swap system. Keeps a vector of 0x3C-byte 'parked ch
 confidence = "high"
 evidence = "Header comment: this TU is the second object of the old 1ECE0B0 range, with state D_801354F0..D_80135521. Record ids compared with 0xA/0xB = TRANSFORM_A_BANJO/TRANSFORM_B_KAZOOIE and 0x11 = TRANSFORM_11_CLOCKWORK (include/transformations.h). func_800F8914 fills a record from func_800F5A00 (position), func_800F5B38 (rotation), _plcamera_entrypoint_14 (camera), func_800EA05C (current MapId). func_800C964C/func_800C9510/func_800C95D4 in 1EA1DA0 are wrappers around _gctransitionDll entrypoints (screen transition start/is-done). Lifetime: func_800F8E08/func_800F8DD8 called from overlays/gc/game.c; func_800F8B88 (party mode) read widely (ba/airr, ba/bykaz, ba/data, 1E66990...)."
 merge_with = ["core2/1ECE0B0.c"]
-rust_notes = "Rare 'vector' of raw 0x3C-byte records -> Vec<ParkedCharacter> with a typed struct (TransformationId, controlled: bool, MapId, pos/rot [f32;3], camera snapshot); lookup by id -> iter().find. vector_defrag disappears. Mode byte and D_80135520 -> enums (PartyMode, SwapState) owned by the Party struct alongside the roster. Switch-on-state functions (func_800F9488/func_800F9C6C) map cleanly to a match on an enum. Several 'int' functions with no return value."
+rust_notes = "Rare 'vector' of raw 0x3C-byte records -> Vec<ParkedCharacter> with a typed struct (TransformationId, controlled: bool, MapId, pos/rot [f32;3], camera snapshot); lookup by id -> iter().find. vector_defrag disappears. Mode byte and D_80135520 -> enums (PartyMode, SwapState) owned by the Party struct alongside the roster. Switch-on-state functions (func_800F9488/func_800F9C6C) map cleanly to a match on an enum. Several 'int' functions with no return value. Wave 4c step K0-a (worker w2, plan g1/party_members) ports 14 accessors of the party block into party (party_members.toml); parked, restore_camera, set_party_mode, reveal_screen, cover_screen are open; 0 mismatches in the oracle."
 open_questions = "Meaning of party mode 3 (func_800F911C toggles func_800CF840 = something in 1EA78C0 when entering/leaving mode 3) and of the record bytes +0x1C/+0x1D/+0x20; names of swap states 1..19 (which correspond to split pad, regroup, clockwork return, Mumbo/Humba swaps) need the plcamera/plsu overlays to confirm."
-status = "planned"
+status = "in_progress"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::actors::player::party"

@@ -1,0 +1,66 @@
+# Port report: `actors::player` — plan `g3/machine` (wave 4c step K0-a)
+
+Worker w2. Status: **ported (5 of 5; 4 getters merged without a body)**. Functions of this step: 5.
+
+## Functions: cases, traps, mismatches, fix
+
+| Original | Rust item | Cases | Traps (expected panics) | Mismatches | Fix |
+|---|---|---|---|---|---|
+| `bs_getCurrentState` | `StateMachine::current` | 500 | – | 0 | – |
+| `func_8009E6EC` | `StateMachine::interrupt` | 500 | – | 0 | – |
+| `func_8009E830` | `StateMachine::set_reply` | 502 | – | 0 | – |
+| `func_8009CA70` | `state_has` | 515 | – | 0 | – |
+| `func_8009CBDC` | `state_class` | 500 | – | 0 | – |
+
+Traps are the stop points of the plan (panics of the port where the original reads beside a block); every trap case is compared with the original's outcome. Undefined results: none. Specifications: `verification/specs/bt_game_core/actors/player/machine.toml`.
+
+## Deviations from the plan
+
+`func_8009CAAC`, `func_8009CAF8`, `func_8009CB44` (and `func_8009CB90`) are merged into `StateTableWorld::state_hook` (4d's `match` over the state holds them): no body, no oracle entry (Q-4c3-10). `func_8009CBDC` takes no player; the adapter handles it before it reads the player block.
+
+### Module docs (provenance and equivalence decisions)
+
+From `state_machine.rs`:
+
+> Player states, interrupts, state timers and control masks (ARCHITECTURE §4.2).
+>
+> The state machine's block ([`StateMachine`], +0x120 of a player) and the state table
+> (`D_80117F30`, ROM content: [`Players::state_table`](crate::actors::player::Players), 12 bytes a
+> row). Wave 4c step K0-a ports the readers: [`StateMachine::current`] (`bs_getCurrentState`),
+> [`StateMachine::interrupt`] (`func_8009E6EC`), [`StateMachine::set_reply`] (`func_8009E830`),
+> [`state_has`] (`func_8009CA70`) and [`state_class`] (`func_8009CBDC`). The getters of the table
+> (`func_8009CAAC`, `func_8009CAF8`, `func_8009CB44`, `func_8009CB90`) are
+> [`StateTableWorld::state_hook`]: 4d's `match` over the state holds them, so 4c has no body for
+> them (Q-4c3-10). `bs_setState`, the interrupt's sender and the drivers are later steps.
+>
+> Equivalence decisions:
+>
+> * A state beyond the table panics (Q-4c3-6): the original reads beside the table.
+> * `func_8009E6EC` returns the halfword sign-extended: [`InterruptId`] holds the `i32`.
+> * `func_8009E830` keeps the low 16 bits of its argument; the port takes the typed
+> [`InterruptReply`] (O5: its 44 callers pass a literal 1 or 2).
+>
+> The module files below are listed under `bt_game::actors::player::state_machine` in
+> `docs/TU_MAP.md` and `docs/TU_MAP_OVERLAYS.md`.
+
+## C lookups
+
+`core2/1E77A20.c`.
+
+## Glitch candidates and narrowed domains
+
+A state beyond the table panics (Q-4c3-6): the original reads beside the table.
+
+## Declarations added or missing
+
+None missing.
+
+## Deferred entries closed
+
+None: the plan names no entry of `mapping/deferred.toml` for these functions.
+
+## Gate and oracle runs
+
+- `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test` (1279 crate unit tests), `python3 -B tools/lint_port.py` (0 findings), `python3 -B tools/check_mapping.py tree` and `coverage` (0 problems), `python3 -B tools/spec_skeleton.py --check` (0 markers), `cargo doc --no-deps -p bt_game_core` with `RUSTDOCFLAGS=-D warnings`: all pass.
+- Runner: `cargo fmt`, `cargo clippy --release --all-targets -- -D warnings`, `cargo test --release -p port_tests --test actors_player_machine -- --nocapture`: pass, 0 mismatches in every row above (500 cases per row at least).
+- The whole suite (`gate_full.sh 2 --no-stamp`) and the mutation job run once for all 19 plans of this step; their results are in the final answer to the coordinator.
