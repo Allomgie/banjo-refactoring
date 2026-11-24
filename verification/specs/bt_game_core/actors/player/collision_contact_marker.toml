@@ -1,0 +1,123 @@
+# Harness specification for bt_game_core::actors::player::collision::marker
+# (docs/VERIFICATION.md §4).
+#
+# Wave 4c, step K0-b: the getters, the setter and the two collision switches of
+# the player's marker block of core2/1E67DA0.c (plan 4c/g4/collision_contact.md,
+# F7, F8). The block (PlayerMarker, 0x1C bytes) is the object behind the word at
+# +0x0C of the player. The marker it names is an object of the case (the port's
+# MarkerId is the pool index: the adapter maps the object's index to it and
+# back). hit_sphere is -1 (none) or a sphere 0 to 2.
+#
+# func_8008E944 and func_8008E95C clear and set the collidable bit (bit 9 of
+# the marker's flags, the low halfword of the word at +0x28) of the marker
+# the block names: the specification gives them a block whose marker is not
+# NULL (the original reads through NULL otherwise, the port panics). The
+# port's function of the same name takes the world and the slot; no test
+# world can hold a player yet (no constructor of a Player exists and
+# its 86 blocks are other plans' declarations), so the adapter calls the
+# block's own method `PlayerMarker::set_collidable` that the two functions
+# call with the pool of the world; the two world functions are one line each
+# \[A\].
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+
+module = "bt_game_core::actors::player::collision::marker"
+tu = "core2/1E67DA0.c"
+verification = "snapshot"
+callees = "tu"
+cases = 300
+
+[[layout]]
+name = "Player"
+size = 0x19C
+fields = [
+  { offset = 0x0C, type = "ptr", name = "marker_block", points_to = "PlayerMarker" },
+]
+
+# The same with a marker that is never NULL (the two switches read through it).
+[[layout]]
+name = "PlayerLive"
+size = 0x19C
+fields = [
+  { offset = 0x0C, type = "ptr", name = "marker_block", points_to = "PlayerMarkerLive" },
+]
+
+[[layout]]
+name = "PlayerMarker"
+size = 0x1C
+fields = [
+  { offset = 0x00, type = "ptr", name = "marker", points_to = "Marker", nullable = true },
+  { offset = 0x04, type = "i32", name = "carried_item", special = [0, 1, -1, 0x7FFFFFFF, -2147483648] },
+  { offset = 0x0C, type = "i32[3]", name = "sphere_radii", special = [0, 1, -1] },
+  { offset = 0x18, type = "i32", name = "hit_sphere", range = [-1.0, 2.0], special = [-1, 0, 1, 2] },
+]
+
+[[layout]]
+name = "PlayerMarkerLive"
+size = 0x1C
+fields = [
+  { offset = 0x00, type = "ptr", name = "marker", points_to = "Marker" },
+  { offset = 0x04, type = "i32", name = "carried_item", special = [0, 1, -1] },
+  { offset = 0x0C, type = "i32[3]", name = "sphere_radii", special = [0, 1, -1] },
+  { offset = 0x18, type = "i32", name = "hit_sphere", range = [-1.0, 2.0], special = [-1, 0, 1, 2] },
+]
+
+# A marker of the pool: only the flags are read (the high word at +0x24, the
+# low word at +0x28 with the collidable bit 9; the other bytes are random).
+[[layout]]
+name = "Marker"
+size = 0x30
+fields = [
+  { offset = 0x24, type = "u32", name = "packed_high", special = [0, 0xFFFFFFFF] },
+  { offset = 0x28, type = "u32", name = "packed_low", special = [0, 0xFFFFFFFF, 0x200, 0xFFFFFDFF, 0x400, 0x1FE] },
+]
+
+[[function]]
+original = "func_8008E92C"
+rust = "PlayerMarker::hit_sphere"
+returns = "i32"
+inputs = [
+  { name = "player", type = "Player*" },
+]
+notes = "-1 is none."
+
+[[function]]
+original = "func_8008E938"
+rust = "PlayerMarker::marker"
+returns = "ptr"
+inputs = [
+  { name = "player", type = "Player*" },
+]
+
+[[function]]
+original = "func_8008E9A0"
+rust = "PlayerMarker::set_carried_item"
+inputs = [
+  { name = "player", type = "Player*" },
+  { name = "item", type = "i32", special = [0, 1, -1, 0x7FFFFFFF, -2147483648] },
+]
+
+[[function]]
+original = "func_8008E9AC"
+rust = "PlayerMarker::carried_item"
+returns = "i32"
+inputs = [
+  { name = "player", type = "Player*" },
+]
+
+[[function]]
+original = "func_8008E944"
+rust = "PlayerMarker::set_collidable"
+inputs = [
+  { name = "player", type = "PlayerLive*" },
+]
+notes = "Clears bit 9 of the marker flags (the adapter calls the block method the function of the world calls)."
+
+[[function]]
+original = "func_8008E95C"
+rust = "PlayerMarker::set_collidable"
+inputs = [
+  { name = "player", type = "PlayerLive*" },
+]
+notes = "Sets bit 9 of the marker flags."
+

@@ -1,0 +1,38 @@
+# Harness specification for bt_game_core::actors::player::collision::hit_spline
+# (docs/VERIFICATION.md §4).
+#
+# Wave 4c, step K0-b: the two entry points of the hit spline (collision mode 10)
+# that do nothing, bahitspline_entrypoint_1 and _2 of overlays/ba/hitspline.c
+# (plan 4c/g4/collision_contact.md, F12). The player is an object of random
+# bytes; nothing is read or written.
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+
+module = "bt_game_core::actors::player::collision::hit_spline"
+tu = "overlays/ba/hitspline.c"
+overlay = "bahitspline"
+verification = "snapshot"
+callees = "tu"
+cases = 50
+
+[[layout]]
+name = "Player"
+size = 0x19C
+fields = []
+
+[[function]]
+original = "bahitspline_entrypoint_1"
+rust = "enter_hit_spline"
+inputs = [
+  { name = "player", type = "Player*" },
+]
+notes = "Does nothing."
+
+[[function]]
+original = "bahitspline_entrypoint_2"
+rust = "update_hit_spline"
+inputs = [
+  { name = "player", type = "Player*" },
+]
+notes = "Does nothing."
+

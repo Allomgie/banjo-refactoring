@@ -1,0 +1,120 @@
+# Harness specification for bt_game_core::actors::player::movement::position
+# (docs/VERIFICATION.md §4).
+#
+# Wave 4c, step K0-b: the setters, the getters and the history shift of the
+# position block of core2/1E75920.c (plan 4c/g4/movement_pose.md, F20 to F22).
+# The block (0x30 bytes: the position, the one before, the one before that,
+# the pending displacement) is the object behind the word at +0xE4 of the
+# player; every field is decoded and written back, so the whole image is
+# compared. The vector copies func_800EE7F8 run for real (allow).
+#
+# func_8009C0BC, func_8009C0F8 and func_8009C1F8 are K&R definitions that omit
+# the vector they copy: the caller's second argument is a pointer to three
+# floats ("place" in the plan's words), which the specification gives them as
+# an input.
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+
+module = "bt_game_core::actors::player::movement::position"
+tu = "core2/1E75920.c"
+verification = "snapshot"
+callees = "tu"
+cases = 300
+
+[[layout]]
+name = "Player"
+size = 0x19C
+fields = [
+  { offset = 0xE4, type = "ptr", name = "position", points_to = "PositionBlock" },
+]
+
+[[layout]]
+name = "PositionBlock"
+size = 0x30
+fields = [
+  { offset = 0x00, type = "f32[3]", name = "current", range = [-10000.0, 10000.0], special = [0.0] },
+  { offset = 0x0C, type = "f32[3]", name = "previous", range = [-10000.0, 10000.0], special = [0.0] },
+  { offset = 0x18, type = "f32[3]", name = "before_previous", range = [-10000.0, 10000.0], special = [0.0] },
+  { offset = 0x24, type = "f32[3]", name = "pending", range = [-10000.0, 10000.0], special = [0.0] },
+]
+
+[[function]]
+original = "func_8009C0BC"
+rust = "Position::place"
+inputs = [
+  { name = "player", type = "Player*" },
+  { name = "position", type = "f32[3]", range = [-10000.0, 10000.0], special = [0.0, -0.0] },
+]
+allow = ["func_800EE7F8"]
+notes = "Two copies: the argument into the position and into the one before it."
+
+[[function]]
+original = "func_8009C0F8"
+rust = "Position::set"
+inputs = [
+  { name = "player", type = "Player*" },
+  { name = "position", type = "f32[3]", range = [-10000.0, 10000.0], special = [0.0, -0.0] },
+]
+allow = ["func_800EE7F8"]
+
+[[function]]
+original = "func_8009C1F8"
+rust = "Position::set_pending"
+inputs = [
+  { name = "player", type = "Player*" },
+  { name = "displacement", type = "f32[3]", range = [-10000.0, 10000.0], special = [0.0, -0.0] },
+]
+allow = ["func_800EE7F8"]
+
+[[function]]
+original = "func_8009C128"
+rust = "Position::get"
+inputs = [
+  { name = "player", type = "Player*" },
+  { name = "out", type = "f32[3]", range = [-10000.0, 10000.0] },
+]
+allow = ["func_800EE7F8"]
+
+[[function]]
+original = "func_8009C150"
+rust = "Position::y"
+returns = "f32"
+inputs = [
+  { name = "player", type = "Player*" },
+]
+
+[[function]]
+original = "func_8009C15C"
+rust = "Position::previous"
+inputs = [
+  { name = "player", type = "Player*" },
+  { name = "out", type = "f32[3]", range = [-10000.0, 10000.0] },
+]
+allow = ["func_800EE7F8"]
+
+[[function]]
+original = "func_8009C188"
+rust = "Position::before_previous"
+inputs = [
+  { name = "player", type = "Player*" },
+  { name = "out", type = "f32[3]", range = [-10000.0, 10000.0] },
+]
+allow = ["func_800EE7F8"]
+
+[[function]]
+original = "func_8009C1CC"
+rust = "Position::pending"
+inputs = [
+  { name = "player", type = "Player*" },
+  { name = "out", type = "f32[3]", range = [-10000.0, 10000.0] },
+]
+allow = ["func_800EE7F8"]
+
+[[function]]
+original = "func_8009C21C"
+rust = "Position::shift_history"
+inputs = [
+  { name = "player", type = "Player*" },
+]
+allow = ["func_800EE7F8"]
+notes = "The previous position goes to the one before it, then the position to the previous one."

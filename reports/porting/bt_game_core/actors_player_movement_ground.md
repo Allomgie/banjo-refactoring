@@ -1,0 +1,87 @@
+## Findings: bt_game_core::actors::player (wave 4c, step K0-b: movement_ground)
+
+Step K0-b ported 27 of the 29 level-0 functions of `4c/g4/movement_ground.md` and dropped two: the tracker's mode setter, getters and setters (`1E9F060.c`, 15),
+the water state's reset and four getters (`1E79FD0.c`, 5) and the climb target's six getters (`1E71B00.c`). `func_800C5BA4` and `func_800C5BC4` (the free and the
+defragmentation of the heap block) are dropped by the plan (F2: the tracker is a value of the collision block, D-20) and have no entry. Files: `movement/ground_tracker.rs`,
+`water.rs`, `climb_target.rs`. Specifications: `movement_ground_{tracker,water,climb_target}.toml`; adapter `port_tests/src/actors_player_movement_ground.rs`; test
+`port_tests/tests/actors_player_movement_ground.rs`. The tracker functions take the tracker itself (the object of the case); every field is decoded and written back.
+
+### Per function
+
+| Original | Rust item | Cases | Traps | Mismatches | Notes |
+|---|---|---|---|---|---|
+| `func_800C5A10` | `GroundTracker::set_mode` | 305 | 0 | 0 | mode 0 to 4 (closed enum) |
+| `func_800C670C` | `GroundTracker::water_found` | 300 | 0 | 0 |  |
+| `func_800C6744` | `GroundTracker::floor_flags` | 300 | 0 | 0 |  |
+| `func_800C674C` | `GroundTracker::floor_reserved` | 300 | 0 | 0 |  |
+| `func_800C675C` | `GroundTracker::floor_normal` | 308 | 0 | 0 |  |
+| `func_800C6784` | `GroundTracker::floor_height` | 300 | 0 | 0 |  |
+| `func_800C67C8` | `GroundTracker::floor_owner` | 300 | 0 | 0 | the owner word (an AssetRef) round-trips as a pointer |
+| `func_800C67D8` | `GroundTracker::water_height` | 300 | 0 | 0 |  |
+| `func_800C67E0` | `GroundTracker::water_flags` | 300 | 0 | 0 |  |
+| `func_800C67E8` | `GroundTracker::water_triangle` | 300 | 0 | 0 | returns a copy; the adapter returns the record's reference if the copy equals the record |
+| `func_800C67F8` | `GroundTracker::floor_colours` | 300 | 0 | 0 |  |
+| `func_800C6840` | `GroundTracker::floor_vertices` | 307 | 0 | 0 |  |
+| `func_800C68A0` | `GroundTracker::set_probe_top` | 311 | 0 | 0 |  |
+| `func_800C68D4` | `GroundTracker::set_wading_floor` | 306 | 0 | 0 |  |
+| `func_800C68DC` | `GroundTracker::search_again` | 300 | 0 | 0 |  |
+| `func_800C68E8` | `GroundTracker::set_fixed_water` | 318 | 0 | 0 | enable is 0 or 1 (narrowed) |
+| `func_800A0E58` | `WaterState::float_depth` | 300 | 0 | 0 |  |
+| `func_800A0FCC` | `WaterState::contact` | 300 | 0 | 0 |  |
+| `func_800A0FD8` | `WaterState::below` | 300 | 0 | 0 |  |
+| `func_800A0FE4` | `WaterState::dived` | 300 | 0 | 0 |  |
+| `func_800A0FF0` | `WaterState::reset` | 300 | 0 | 0 |  |
+| `func_80098590` | `ClimbTarget::bottom` | 308 | 0 | 0 |  |
+| `func_800985B8` | `ClimbTarget::bottom_y` | 300 | 0 | 0 |  |
+| `func_80098610` | `ClimbTarget::facing` | 300 | 0 | 0 |  |
+| `func_8009861C` | `ClimbTarget::kind` | 300 | 0 | 0 |  |
+| `func_80098628` | `ClimbTarget::radius` | 300 | 0 | 0 |  |
+| `func_8009864C` | `ClimbTarget::top_y` | 300 | 0 | 0 |  |
+| `func_800C5BA4` | – | – | – | – | dropped by the plan (F2): the free of the heap block |
+| `func_800C5BC4` | – | – | – | – | dropped by the plan (F2): the defragmentation |
+
+### Mismatches found and fixes
+
+None.
+
+### Deviations from the plan
+
+None. `NO_WATER_HEIGHT` (-19000.0) is declared in `ground_tracker.rs` where the plan puts it.
+
+### C lookups
+
+- All 27 bodies were read (plan unclear on the order of the two lists F10/F11 against the originals, and on the K&R definitions): `func_800C670C` tests the water height against -19000 and returns the found byte (+0x8F); `func_800C6784` raises the floor to 15 below the water when the wading byte is not 0; `func_800C674C` returns an `s16` (sign-extended); `func_800C67E8` returns the address `ground + 0x10`; `func_800C68E8` stores the low byte of its flag word, so the specification draws 0 and 1 (the one caller passes those).
+- `func_800A0FF0` (reset): the C stores contact 1, below 0, dived 0 and the depths 50, 70 and -1.0 (the saved float depth is not written).
+
+### Glitch candidates and narrowed domains
+
+No glitch. Narrowed: `func_800C68E8`'s `enable` is 0 or 1 (its one caller); `func_800C5A10`'s mode 0 to 4 (the port's closed enum; every caller passes a literal 1 to 4 or the next mode); the found flags, `keep_water` and `fixed_water` bytes 0 and 1 (the code writes literals or copies a flag).
+
+### Declarations added
+
+`pub const NO_WATER_HEIGHT` in `ground_tracker.rs`.
+
+### Mutation check
+
+The mutants are the plan's functions changed one at a time (a getter that returns the neighbouring field, a setter
+that writes the wrong field, a dropped normalisation, a swapped pair, each comparison and boundary, each literal one step
+off). They are written by `scripts/gen_mutants.py` into `scripts/mutants.toml` of worker w3 (one job for the whole step, 158
+mutants over the six tests). Round 1 (w3-0002): 149 caught, 9 survived. Closed in the specification and the adapter:
+`just_landed` (the two ground bytes are now drawn from 0 to 3, so both are 0 together), `floor_below` (the adapter now
+writes the normal the port returns, not only what the cast wrote) and the three tie mutants of `test_wall_edge` (a second
+entry of `func_800967C8` with fixed geometry where the ray meets the edge's end exactly and the first record's distance ties).
+Judged equivalent (carried as `expect = "equivalent"`): `floor_height` with `<=` (at equality the limit equals the floor height),
+`test_wall_edge` with the height in `to_hit` (the edge direction has y = 0), and the two wrappers `disable_marker_collision` /
+`enable_marker_collision` with the constant swapped (a `Player<W>` cannot be built in a test; the block method they call is
+tested through both originals): unreachable. The counts of the last round are in the answer of step K0-b and in the
+`result.md` of the last job.
+
+### Gate and oracle runs
+
+- The oracle test of this plan was run 2 times until green (first run: one spec entry without an `allow` or a B-10
+  switch, see "Mismatches found"; second run green), then once more in every later edit of the port. Unit tests of the
+  crate (`cargo test -p bt_game_core --lib actors::player`) green.
+- `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` (crate and runner), `cargo doc --no-deps -p bt_game_core`
+  with warnings as errors, `lint_port.py`, `check_mapping.py tree` and `coverage`, `spec_skeleton.py --check` are green.
+- The whole runner suite (`gate_full.sh 3 --no-stamp`) and the mutation check are reported in the answer of step K0-b
+  (the result of the last job is in its `result.md`; the report is part of the hashed tree, so the ticket is not named here).

@@ -1,0 +1,102 @@
+# Harness specification for bt_game_core::actors::player::movement::yaw
+# (docs/VERIFICATION.md §4).
+#
+# Wave 4c, step K0-b: the yaw block's accessors and setters of core2/yaw.c
+# (plan 4c/g4/movement_pose.md, F6 and F8). The block (BaYaw, 0x1C bytes) is
+# the object behind the word at +0xF8 of the player; every field is decoded
+# and written back one to one, so the whole image is compared. The setters
+# that normalise (yaw_set, yaw_setIdeal) run func_800136E4 for real (allow).
+#
+# Verification kind: snapshot (R-6.5): every function reads or writes the
+# block through the player; confirmed.
+
+module = "bt_game_core::actors::player::movement::yaw"
+tu = "core2/yaw.c"
+verification = "snapshot"
+callees = "tu"
+cases = 300
+
+# The player: only the word of the yaw block is read.
+[[layout]]
+name = "Player"
+size = 0x19C
+fields = [
+  { offset = 0xF8, type = "ptr", name = "yaw", points_to = "Yaw" },
+]
+
+# BaYaw. The mode takes every raw value (the update ignores the ones it does
+# not know; the setter stores any), the angles any float in the game's range.
+[[layout]]
+name = "Yaw"
+size = 0x1C
+fields = [
+  { offset = 0x00, type = "f32", name = "angle", range = [-1000.0, 1000.0], special = [0.0, 360.0, -360.0, 359.99] },
+  { offset = 0x04, type = "f32", name = "ideal", range = [-1000.0, 1000.0], special = [0.0, 360.0, -360.0, 180.0] },
+  { offset = 0x08, type = "f32", name = "last_speed", range = [-1000.0, 1000.0] },
+  { offset = 0x0C, type = "i32", name = "mode", special = [0, 1, 2, 3, 4, -1] },
+  { offset = 0x10, type = "f32", name = "unbounded_speed", range = [-1000.0, 1000.0] },
+  { offset = 0x14, type = "f32", name = "bounded_limit", range = [-1000.0, 1000.0] },
+  { offset = 0x18, type = "f32", name = "bounded_rate", range = [-100.0, 100.0] },
+]
+
+[[function]]
+original = "yaw_get"
+rust = "Yaw::get"
+returns = "f32"
+inputs = [
+  { name = "player", type = "Player*" },
+]
+
+[[function]]
+original = "yaw_getIdeal"
+rust = "Yaw::ideal"
+returns = "f32"
+inputs = [
+  { name = "player", type = "Player*" },
+]
+
+[[function]]
+original = "yaw_set"
+rust = "Yaw::set"
+inputs = [
+  { name = "player", type = "Player*" },
+  { name = "angle", type = "f32", range = [-1000.0, 1000.0], special = [0.0, 360.0, -360.0, 180.0, 359.99, -0.0] },
+]
+allow = ["func_800136D0"]
+b10 = "The same effect as in bt_core::math::trig::normalize_degrees (func_800136E4, which the function calls): with an angle just above the smallest normal float (about 1.2e-38) the product with 1/360 inside the wrap is subnormal, which the console flushes to zero and goes on with (the angle is stored as it came), where the port's truncate_to_i32 panics and the field keeps its old value. Every differing case holds such a value. Unreachable through the callers: the angle is a heading in degrees computed by the trig helpers or a literal, never a number that small (findings report, DEVIATIONS section 5)."
+notes = "The angle is normalised into degrees by func_800136E4 (bt_core::math::trig::normalize_degrees); the runner's allow takes the holder func_800136D0, which has the label."
+
+[[function]]
+original = "yaw_setIdeal"
+rust = "Yaw::set_ideal"
+inputs = [
+  { name = "player", type = "Player*" },
+  { name = "angle", type = "f32", range = [-1000.0, 1000.0], special = [0.0, 360.0, -360.0, 180.0, 359.99, -0.0] },
+]
+allow = ["func_800136D0"]
+b10 = "The same effect as in bt_core::math::trig::normalize_degrees (func_800136E4, which the function calls): with an angle just above the smallest normal float (about 1.2e-38) the product with 1/360 inside the wrap is subnormal, which the console flushes to zero and goes on with (the angle is stored as it came), where the port's truncate_to_i32 panics and the field keeps its old value. Every differing case holds such a value. Unreachable through the callers: the angle is a heading in degrees computed by the trig helpers or a literal, never a number that small (findings report, DEVIATIONS section 5)."
+
+[[function]]
+original = "yaw_applyIdeal"
+rust = "Yaw::apply_ideal"
+inputs = [
+  { name = "player", type = "Player*" },
+]
+
+[[function]]
+original = "yaw_setUpdateType"
+rust = "Yaw::set_update_mode"
+inputs = [
+  { name = "player", type = "Player*" },
+  { name = "mode", type = "i32", special = [0, 1, 2, 3, 4, -1, 0x7FFFFFFF, -2147483648] },
+]
+notes = "Any value is stored (O2 newtype); the update's match ignores the ones it does not know."
+
+[[function]]
+original = "yaw_setVelocityBounded"
+rust = "Yaw::set_bounded_speed"
+inputs = [
+  { name = "player", type = "Player*" },
+  { name = "limit", type = "f32", range = [-1000.0, 1000.0], special = [0.0, 7.5, 700.0] },
+  { name = "rate", type = "f32", range = [-100.0, 100.0], special = [0.0, 7.5, 1.0] },
+]

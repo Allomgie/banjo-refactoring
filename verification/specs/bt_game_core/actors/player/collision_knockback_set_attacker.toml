@@ -1,0 +1,57 @@
+# Harness specification for bt_game_core::actors::player::collision::knockback
+# (docs/VERIFICATION.md §4).
+#
+# Wave 4c, step K0-b: babounce_entrypoint_7 of overlays/ba/bounce.c, the setter of
+# the attacker (plan 4c/g4/collision_knockback.md, F3). The block (Knockback, 0x20
+# bytes) is the object behind the word at +0x28 of the player; its attacker is the
+# word at +0x10, a marker (an object of the case: the port's MarkerId is the pool
+# index, the adapter maps the object's index to it and back) or NULL. Two entries:
+# the marker, and NULL (a scalar 0).
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+
+module = "bt_game_core::actors::player::collision::knockback"
+tu = "overlays/ba/bounce.c"
+overlay = "babounce"
+verification = "snapshot"
+callees = "tu"
+cases = 300
+
+[[layout]]
+name = "Player"
+size = 0x19C
+fields = [
+  { offset = 0x28, type = "ptr", name = "knockback", points_to = "Knockback" },
+]
+
+[[layout]]
+name = "Marker"
+size = 0x30
+fields = []
+
+# The block: every field random, the attacker a marker or NULL.
+[[layout]]
+name = "Knockback"
+size = 0x20
+fields = [
+  { offset = 0x10, type = "ptr", name = "attacker", points_to = "Marker", nullable = true },
+]
+
+[[function]]
+original = "babounce_entrypoint_7"
+rust = "Knockback::set_attacker"
+inputs = [
+  { name = "player", type = "Player*" },
+  { name = "attacker", type = "Marker*" },
+]
+notes = "Stores the marker."
+
+[[function]]
+original = "babounce_entrypoint_7"
+rust = "Knockback::set_attacker"
+inputs = [
+  { name = "player", type = "Player*" },
+  { name = "attacker", type = "u32", range = [0.0, 0.0], special = [0] },
+]
+notes = "NULL: no attacker."
+

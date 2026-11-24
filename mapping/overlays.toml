@@ -165,7 +165,7 @@ merge_with = ["overlays/ba/react.c", "overlays/ba/spin.c"]
 rust_notes = "Mode byte (1 done / 2 knock-back / 3 arc) -> enum KnockbackMode with data; saved gravity/terminal velocity -> a guard struct restored in exit(). The anim helpers (entrypoints 5/6/9) belong next to it."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "in_progress"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -639,7 +639,7 @@ merge_with = ["core2/1E6F080.c"]
 rust_notes = "One arm of the CollisionMode match in the player collision module; entrypoints 1/2 are empty enter/exit hooks."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "in_progress"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -763,7 +763,7 @@ merge_with = []
 rust_notes = "One variant of `enum PhysicsMode`; the easing (+0x80) and per-step (+0x7C) callbacks become closures."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "in_progress"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -786,7 +786,7 @@ merge_with = []
 rust_notes = "Variant of PhysicsMode."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "in_progress"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -809,7 +809,7 @@ merge_with = []
 rust_notes = "Trivial PhysicsMode variant; could be folded into movement."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "in_progress"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -832,7 +832,7 @@ merge_with = []
 rust_notes = "Variant of PhysicsMode holding a path handle and t; the end flags become methods."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "in_progress"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -855,7 +855,7 @@ merge_with = []
 rust_notes = "Variant of PhysicsMode."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "in_progress"
 verification = "snapshot"
 verification_source = "auto"
 

@@ -1,0 +1,75 @@
+# Harness specification for bt_game_core::actors::player::movement::pitch
+# (docs/VERIFICATION.md §4).
+#
+# Wave 4c, step K0-b: the accessors of the pitch block of core2/1E75710.c
+# (plan 4c/g4/movement_pose.md, F14 and F13's func_8009BFE4). The block (0x10
+# bytes) is the object behind the word at +0xDC of the player; every field is
+# decoded and written back, so the whole image is compared. func_8009BF5C
+# normalises through func_800136E4, which runs for real (allow).
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+
+module = "bt_game_core::actors::player::movement::pitch"
+tu = "core2/1E75710.c"
+verification = "snapshot"
+callees = "tu"
+cases = 300
+
+[[layout]]
+name = "Player"
+size = 0x19C
+fields = [
+  { offset = 0xDC, type = "ptr", name = "pitch", points_to = "Pitch" },
+]
+
+[[layout]]
+name = "Pitch"
+size = 0x10
+fields = [
+  { offset = 0x00, type = "f32", name = "angle", range = [-1000.0, 1000.0], special = [0.0, 360.0, -360.0] },
+  { offset = 0x04, type = "f32", name = "ideal", range = [-1000.0, 1000.0], special = [0.0, 360.0, -360.0] },
+  { offset = 0x08, type = "f32", name = "limit", range = [-1000.0, 1000.0] },
+  { offset = 0x0C, type = "f32", name = "rate", range = [-100.0, 100.0] },
+]
+
+[[function]]
+original = "func_8009BFCC"
+rust = "Pitch::get"
+returns = "f32"
+inputs = [
+  { name = "player", type = "Player*" },
+]
+
+[[function]]
+original = "func_8009BFD8"
+rust = "Pitch::ideal"
+returns = "f32"
+inputs = [
+  { name = "player", type = "Player*" },
+]
+
+[[function]]
+original = "func_8009BF5C"
+rust = "Pitch::set_ideal"
+inputs = [
+  { name = "player", type = "Player*" },
+  { name = "angle", type = "f32", range = [-1000.0, 1000.0], special = [0.0, 360.0, -360.0, 180.0, 359.99, -0.0] },
+]
+allow = ["func_800136D0"]
+b10 = "The same effect as in bt_core::math::trig::normalize_degrees (func_800136E4, which the function calls): with an angle just above the smallest normal float (about 1.2e-38) the product with 1/360 inside the wrap is subnormal, which the console flushes to zero and goes on with (the angle is stored as it came), where the port's truncate_to_i32 panics and the field keeps its old value. Every differing case holds such a value. Unreachable through the callers: the angle is a heading in degrees computed by the trig helpers or a literal, never a number that small (findings report, DEVIATIONS section 5)."
+
+[[function]]
+original = "func_8009BFBC"
+rust = "Pitch::apply_ideal"
+inputs = [
+  { name = "player", type = "Player*" },
+]
+
+[[function]]
+original = "func_8009BFE4"
+rust = "Pitch::set_rate"
+inputs = [
+  { name = "player", type = "Player*" },
+  { name = "limit", type = "f32", range = [-1000.0, 1000.0], special = [0.0, 500.0, 700.0] },
+  { name = "rate", type = "f32", range = [-100.0, 100.0], special = [0.0, 0.8, 7.5] },
+]

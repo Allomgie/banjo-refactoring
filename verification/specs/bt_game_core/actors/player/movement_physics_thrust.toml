@@ -1,0 +1,84 @@
+# Harness specification for bt_game_core::actors::player::movement::modes::thrust
+# (docs/VERIFICATION.md §4).
+#
+# Wave 4c, step K0-b: the two level-0 entry points of the thrust mode (bamovethrust_entrypoint_0, _1).
+# (plan 4c/g4/movement_physics.md). The physics block (0xC4 bytes at +0xC8 of
+# the player) is decoded field by field into the port's Physics and written
+# back whole, so every byte is compared (the layout is the one of
+# movement_physics.toml).
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+
+module = "bt_game_core::actors::player::movement::modes::thrust"
+tu = "overlays/ba/move/thrust.c"
+overlay = "bamovethrust"
+verification = "snapshot"
+callees = "tu"
+cases = 300
+
+[[layout]]
+name = "Player"
+size = 0x19C
+fields = [
+  { offset = 0xC8, type = "ptr", name = "physics", points_to = "Physics" },
+]
+
+# The physics block (0xC4 bytes). The goto phase takes the six values the
+# setters store (the others are not a phase: the port's enum has no value for
+# them), the spline phase 0 to 4, the flags 0 and 1; the two hook words at
+# +0x7C and +0x80 are left random and untouched.
+[[layout]]
+name = "Physics"
+size = 0xC4
+fields = [
+  { offset = 0x00, type = "i32", name = "mode", special = [0, 1, 2, 7, 12, 13, 15, 18, 19, 20, -1] },
+  { offset = 0x04, type = "f32[3]", name = "position", range = [-5000.0, 5000.0], special = [0.0] },
+  { offset = 0x10, type = "f32[3]", name = "velocity", range = [-1000.0, 1000.0], special = [0.0] },
+  { offset = 0x1C, type = "f32[3]", name = "target_velocity", range = [-1000.0, 1000.0], special = [0.0] },
+  { offset = 0x28, type = "f32[3]", name = "step", range = [-1000.0, 1000.0], special = [0.0] },
+  { offset = 0x34, type = "f32", name = "gravity", range = [-1000.0, 1000.0], special = [0.0] },
+  { offset = 0x38, type = "f32", name = "terminal_velocity", range = [-1000.0, 1000.0], special = [0.0] },
+  { offset = 0x3C, type = "f32", name = "target_speed", range = [-1000.0, 1000.0], special = [0.0] },
+  { offset = 0x40, type = "f32", name = "target_yaw", range = [0.0, 360.0], special = [0.0, 359.99] },
+  { offset = 0x44, type = "f32", name = "approach_rate", range = [0.0, 100.0] },
+  { offset = 0x48, type = "f32", name = "bob_base", range = [-1000.0, 1000.0] },
+  { offset = 0x4C, type = "f32", name = "bob_time", range = [0.0, 100.0] },
+  { offset = 0x50, type = "f32", name = "scale", range = [-10.0, 10.0], special = [0.0, 1.0] },
+  { offset = 0x54, type = "u8", name = "goto_phase", range = [0.0, 0.0], special = [0, 2, 3, 4, 5, 6] },
+  { offset = 0x55, type = "u8", name = "goto_timed", range = [0.0, 255.0], special = [0, 1, 2] },
+  { offset = 0x56, type = "u8", name = "goto_gravity", range = [0.0, 255.0], special = [0, 1, 2] },
+  { offset = 0x58, type = "f32[3]", name = "goto_origin", range = [-5000.0, 5000.0], special = [0.0] },
+  { offset = 0x64, type = "f32[3]", name = "goto_destination", range = [-5000.0, 5000.0], special = [0.0] },
+  { offset = 0x70, type = "f32", name = "goto_duration", range = [0.0, 100.0] },
+  { offset = 0x74, type = "f32", name = "goto_time", range = [0.0, 100.0] },
+  { offset = 0x78, type = "f32", name = "goto_speed", range = [0.0, 1000.0] },
+  { offset = 0x84, type = "f32", name = "thrust_drag", range = [0.0, 10.0], special = [0.0, 1.0] },
+  { offset = 0x88, type = "f32", name = "thrust_spare", range = [0.0, 10.0], special = [0.0, 1.0] },
+  { offset = 0x8C, type = "f32", name = "thrust_speed", range = [0.0, 1000.0], special = [0.0, 1.0] },
+  { offset = 0x90, type = "u8", name = "spline_phase", range = [0.0, 4.0], special = [0, 1, 2, 3, 4] },
+  { offset = 0x91, type = "u8", name = "spline_at_end", range = [0.0, 1.0] },
+  { offset = 0x92, type = "u8", name = "spline_side_flag", range = [0.0, 1.0] },
+  { offset = 0x94, type = "i16", name = "spline_path", special = [0, 1, -1, 32767, -32768] },
+  { offset = 0x98, type = "f32", name = "spline_progress", range = [0.0, 1.0], special = [0.0, 1.0] },
+  { offset = 0x9C, type = "f32[3]", name = "spline_approach_from", range = [-5000.0, 5000.0], special = [0.0] },
+  { offset = 0xA8, type = "f32", name = "spline_step", range = [-100.0, 100.0] },
+  { offset = 0xAC, type = "f32[3]", name = "hover_anchor", range = [-5000.0, 5000.0], special = [0.0] },
+  { offset = 0xB8, type = "f32[3]", name = "hover_anchor_velocity", range = [-1000.0, 1000.0], special = [0.0] },
+]
+
+[[function]]
+original = "bamovethrust_entrypoint_0"
+rust = "leave_thrust"
+inputs = [
+  { name = "player", type = "Player*" },
+]
+notes = "Does nothing."
+
+[[function]]
+original = "bamovethrust_entrypoint_1"
+rust = "ThrustMove::enter"
+inputs = [
+  { name = "player", type = "Player*" },
+]
+notes = "The drag, the spare factor and the speed become 1."
+

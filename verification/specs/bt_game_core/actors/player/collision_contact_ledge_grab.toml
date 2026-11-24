@@ -1,0 +1,179 @@
+# Harness specification for bt_game_core::actors::player::collision::ledge_grab
+# (docs/VERIFICATION.md §4).
+#
+# Wave 4c, step K0-b: the entry into the ledge grab and three functions of the
+# ledge probe of core2/1E700B0.c (plan 4c/g4/collision_contact.md, F13, F14,
+# F16): func_8009788C (the grab is aligned and uses the hang point),
+# func_800967C8 (one wall edge against the ray, kept in the module's scratch list
+# D_80126E30), func_8009700C (the floor below a point: a segment cast, its normal)
+# and func_800970A4 (whether a segment from a point is blocked).
+#
+# D_80126E30 is a count and ten candidate edges of 0x34 bytes (the distance, the
+# edge's two points, the wall's normal, the hit point); the first record's
+# distance doubles as the nearest so far. The state block holds the count 0 to 9
+# (a tenth record would be the last; an eleventh writes beside the list, where the
+# port panics with "ledge hit list full": a glitch candidate, covered by a unit
+# test of the port, as no random case ties ten edges). The vector helpers of
+# core2/1EC8070.c and sqrtf run for real (allow). The path test of the map
+# (func_800BEE40) and the segment cast (func_800C6A7C) are stubs with a drawn
+# answer; the casts' outputs are the stubs' out-parameters.
+#
+# func_8009700C declares its first parameter `s32 player`, which it never reads.
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+
+module = "bt_game_core::actors::player::collision::ledge_grab"
+tu = "core2/1E700B0.c"
+verification = "snapshot"
+callees = "tu"
+cases = 1500
+
+[[layout]]
+name = "Player"
+size = 0x19C
+fields = [
+  { offset = 0x98, type = "ptr", name = "ledge", points_to = "LedgeGrab" },
+]
+
+# The ledge grab (0x28 bytes). The flags are bytes the code writes as 0 or 1, the
+# state a probe result 0 to 5.
+[[layout]]
+name = "LedgeGrab"
+size = 0x28
+fields = [
+  { offset = 0x00, type = "f32[3]", name = "direction", range = [-1000.0, 1000.0], special = [0.0] },
+  { offset = 0x0C, type = "f32[3]", name = "edge", range = [-1000.0, 1000.0], special = [0.0] },
+  { offset = 0x18, type = "f32[3]", name = "hang_point", range = [-1000.0, 1000.0], special = [0.0] },
+  { offset = 0x24, type = "u8", name = "aligned", range = [0.0, 1.0] },
+  { offset = 0x25, type = "u8", name = "state", range = [0.0, 5.0], special = [0, 1, 2, 3, 4, 5] },
+  { offset = 0x26, type = "u8", name = "use_hang_point", range = [0.0, 1.0] },
+]
+
+[[layout]]
+name = "Vec"
+size = 0xC
+fields = [
+  { offset = 0x00, type = "f32[3]", name = "v", range = [-1000.0, 1000.0], special = [0.0, 1.0, -1.0] },
+]
+
+[[layout]]
+name = "LedgeHits"
+size = 0x20C
+fields = [
+  { offset = 0x00, type = "u32", name = "count", range = [0.0, 9.0], special = [0, 1, 9] },
+  { offset = 0x04, type = "f32", name = "first_distance", range = [0.0, 6000.0], special = [100000.0, 0.0, 1.0] },
+  { offset = 0x08, type = "f32[129]", name = "rest", range = [-1000.0, 1000.0], special = [0.0] },
+]
+
+# Fixed geometry for the tie case of func_800967C8: the wall edge from (0, 0, 0) to
+# (10, 0, 0), the ray from (10, 0, 1) along (0, 0, -1). The ray meets the edge's end
+# exactly (the distance along equals the edge's length) at distance 1, which the
+# first record's special distance 1.0 ties.
+[[layout]]
+name = "TieStart"
+size = 0xC
+fields = [
+  { offset = 0x00, type = "f32", name = "x", range = [0.0, 0.0] },
+  { offset = 0x04, type = "f32", name = "y", range = [0.0, 0.0] },
+  { offset = 0x08, type = "f32", name = "z", range = [0.0, 0.0] },
+]
+
+[[layout]]
+name = "TieEnd"
+size = 0xC
+fields = [
+  { offset = 0x00, type = "f32", name = "x", range = [10.0, 10.0] },
+  { offset = 0x04, type = "f32", name = "y", range = [0.0, 0.0] },
+  { offset = 0x08, type = "f32", name = "z", range = [0.0, 0.0] },
+]
+
+[[layout]]
+name = "TieOrigin"
+size = 0xC
+fields = [
+  { offset = 0x00, type = "f32", name = "x", range = [10.0, 10.0] },
+  { offset = 0x04, type = "f32", name = "y", range = [0.0, 0.0] },
+  { offset = 0x08, type = "f32", name = "z", range = [1.0, 1.0] },
+]
+
+[[layout]]
+name = "TieDirection"
+size = 0xC
+fields = [
+  { offset = 0x00, type = "f32", name = "x", range = [0.0, 0.0] },
+  { offset = 0x04, type = "f32", name = "y", range = [0.0, 0.0] },
+  { offset = 0x08, type = "f32", name = "z", range = [-1.0, -1.0] },
+]
+
+[[state]]
+name = "hits"
+global = "D_80126E30"
+layout = "LedgeHits"
+
+[[function]]
+original = "func_8009788C"
+rust = "LedgeGrab::enter"
+inputs = [
+  { name = "player", type = "Player*" },
+]
+
+[[function]]
+original = "func_800967C8"
+rust = "test_wall_edge"
+inputs = [
+  { name = "edge_start", type = "Vec*" },
+  { name = "edge_end", type = "Vec*" },
+  { name = "ray_origin", type = "Vec*" },
+  { name = "ray_direction", type = "Vec*" },
+]
+allow = ["func_800EFB24", "func_800EFA4C", "func_800EF2A0", "func_800EE97C", "func_800EEAA4", "func_800EEF94", "func_800EEAD4", "func_800EE7F8", "sqrtf"]
+stubs = [
+  { callee = "func_800BEE40", args = ["ptr", "ptr", "f32[3]", "f32"], returns = "i32", value = "random_bool" },
+]
+notes = "Keeps the nearest edges whose wall faces the ray, within the edge's length and where the map's path test agrees; an equal distance is appended (the second entry draws it)."
+
+[[function]]
+original = "func_800967C8"
+rust = "test_wall_edge"
+inputs = [
+  { name = "edge_start", type = "TieStart*" },
+  { name = "edge_end", type = "TieEnd*" },
+  { name = "ray_origin", type = "TieOrigin*" },
+  { name = "ray_direction", type = "TieDirection*" },
+]
+allow = ["func_800EFB24", "func_800EFA4C", "func_800EF2A0", "func_800EE97C", "func_800EEAA4", "func_800EEF94", "func_800EEAD4", "func_800EE7F8", "sqrtf"]
+stubs = [
+  { callee = "func_800BEE40", args = ["ptr", "ptr", "f32[3]", "f32"], returns = "i32", value = "random_bool" },
+]
+notes = "The tie cases random floats never draw: the ray meets the edge's end exactly, and the first record's distance (special 1.0) equals the new one."
+
+[[function]]
+original = "func_8009700C"
+rust = "floor_below"
+returns = "i32"
+inputs = [
+  { name = "player", type = "u32", range = [0.0, 0.0], special = [0] },
+  { name = "out_hit", type = "Vec*" },
+  { name = "point", type = "Vec*" },
+  { name = "top_offset", type = "f32", range = [-200.0, 200.0], special = [0.0, -0.0, 50.0, -50.0] },
+  { name = "bottom_offset", type = "f32", range = [-200.0, 200.0], special = [0.0, -0.0, 50.0, -50.0] },
+]
+allow = ["func_800EFA4C"]
+stubs = [
+  { callee = "func_800C6A7C", args = ["f32[3]", { inout = "f32[3]", range = [-5000.0, 5000.0] }, { out = "f32[3]", range = [-1.0, 1.0] }, "u32"], returns = "u32", value = "random_bool" },
+]
+notes = "The segment from a height above the point to one below; the hit's normal goes to the caller's buffer."
+
+[[function]]
+original = "func_800970A4"
+rust = "side_blocked"
+returns = "i32"
+inputs = [
+  { name = "origin", type = "Vec*" },
+  { name = "direction", type = "Vec*" },
+  { name = "range", type = "f32", range = [-100.0, 100.0], special = [0.0, -0.0, 30.0, 1.0] },
+]
+allow = ["func_800EE7B4"]
+stubs = [
+  { callee = "func_800C6A7C", args = ["f32[3]", { inout = "f32[3]", range = [-5000.0, 5000.0] }, { out = "f32[3]", range = [-1.0, 1.0] }, "u32"], returns = "u32", value = "random_bool" },
+]

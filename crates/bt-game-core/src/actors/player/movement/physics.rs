@@ -1,11 +1,20 @@
 //! The physics block (`Physics`) and the integrators' dispatch.
 //!
-//! Declared by wave 4c's step K0-D as an empty file; the plan `4c/g4/movement_physics.md` fills it in
-//! its own step (nothing is ported here yet).
+//! Declared by wave 4c's step K0-D; the plan `4c/g4/movement_physics.md` fills it in step by step.
+//! Step K0-b (core, level 0) ported the block's accessors and setters (`baphysics_get_target_horizontal_velocity`,
+//! `baphysics_get_vertical_velocity`, `baphysics_set_gravity`, `baphysics_set_horizontal_velocity`,
+//! `baphysics_set_target_horizontal_velocity`, `baphysics_set_target_yaw`, `baphysics_set_terminal_velocity`,
+//! `baphysics_set_vertical_velocity`, `func_8009B94C`, `func_8009BA9C`, `func_8009BADC`, `func_8009BAE8`,
+//! `func_8009BAF4`, `func_8009BB18`, `func_8009BB24`, `func_8009BB5C`, `func_8009BC08`, `func_8009BD18`);
+//! the integrators and the mode change are the plan's rest.
+//!
+//! The original's `func_8009B94C`, `func_8009BA9C` copy "the second argument" (a pointer to a vector,
+//! which the K&R definitions omit) or clear the vector when it is NULL: `Option<&Vec3>`.
 
 use crate::actors::player::PlayerPhysicsMode;
 use crate::actors::player::PlayerSlot;
-use bt_core::math::vec3::Vec3;
+use bt_core::math::trig::normalize_degrees;
+use bt_core::math::vec3::{self, Vec3};
 
 /// T1. The physics block (+0xC8, 0xC4 bytes).
 pub struct Physics<W> {
@@ -93,4 +102,127 @@ pub enum SplinePhase {
     Find = 2,
     Approach = 3,
     Follow = 4,
+}
+
+impl<W> Physics<W> {
+    /// The integrator in use (`func_8009BAF4`).
+    #[doc(alias = "func_8009BAF4")]
+    pub fn mode(&self) -> PlayerPhysicsMode {
+        self.mode
+    }
+
+    /// The speed the walk aims at (`baphysics_get_target_horizontal_velocity`).
+    #[doc(alias = "baphysics_get_target_horizontal_velocity")]
+    pub fn target_speed(&self) -> f32 {
+        self.target_speed
+    }
+
+    /// Sets the speed the walk aims at (`baphysics_set_target_horizontal_velocity`).
+    #[doc(alias = "baphysics_set_target_horizontal_velocity")]
+    pub fn set_target_speed(&mut self, speed: f32) {
+        self.target_speed = speed;
+    }
+
+    /// The yaw the walk aims at, in degrees (`func_8009BB18`).
+    #[doc(alias = "func_8009BB18")]
+    pub fn target_yaw(&self) -> f32 {
+        self.target_yaw
+    }
+
+    /// Sets the yaw the walk aims at, normalised into degrees (`baphysics_set_target_yaw`).
+    #[doc(alias = "baphysics_set_target_yaw")]
+    pub fn set_target_yaw(&mut self, yaw: f32) {
+        self.target_yaw = normalize_degrees(yaw);
+    }
+
+    /// The vertical velocity (`baphysics_get_vertical_velocity`).
+    #[doc(alias = "baphysics_get_vertical_velocity")]
+    pub fn vertical_velocity(&self) -> f32 {
+        self.velocity.y
+    }
+
+    /// Sets the vertical velocity (`baphysics_set_vertical_velocity`).
+    #[doc(alias = "baphysics_set_vertical_velocity")]
+    pub fn set_vertical_velocity(&mut self, velocity: f32) {
+        self.velocity.y = velocity;
+    }
+
+    /// The velocity (`func_8009BB24`).
+    #[doc(alias = "func_8009BB24")]
+    pub fn velocity(&self) -> Vec3 {
+        self.velocity
+    }
+
+    /// Sets the velocity to a vector, or clears it when there is none (`func_8009BA9C`).
+    #[doc(alias = "func_8009BA9C")]
+    pub fn set_velocity(&mut self, velocity: Option<&Vec3>) {
+        match velocity {
+            Some(velocity) => vec3::copy(&mut self.velocity, velocity),
+            None => vec3::clear(&mut self.velocity),
+        }
+    }
+
+    /// Sets the velocity the walk aims at to a vector, or clears it when there is none
+    /// (`func_8009B94C`).
+    #[doc(alias = "func_8009B94C")]
+    pub fn set_target_velocity(&mut self, velocity: Option<&Vec3>) {
+        match velocity {
+            Some(velocity) => vec3::copy(&mut self.target_velocity, velocity),
+            None => vec3::clear(&mut self.target_velocity),
+        }
+    }
+
+    /// Points the horizontal velocity along a yaw with a speed, and clears its height
+    /// (`baphysics_set_horizontal_velocity`).
+    ///
+    /// # Panics
+    ///
+    /// As [`vec3::set_xz_direction`]: where the sine of the yaw stops the console (the number of turns
+    /// does not fit an `i32`). The velocity is left as it was then.
+    #[doc(alias = "baphysics_set_horizontal_velocity")]
+    pub fn set_horizontal_velocity(&mut self, yaw: f32, speed: f32) {
+        vec3::set_xz_direction(&mut self.velocity, yaw, speed);
+    }
+
+    /// The horizontal speed: the length of the velocity in the XZ plane (`func_8009BB5C`).
+    #[doc(alias = "func_8009BB5C")]
+    pub fn horizontal_speed(&self) -> f32 {
+        vec3::length_xz(&self.velocity)
+    }
+
+    /// The gravity (`func_8009BADC`).
+    #[doc(alias = "func_8009BADC")]
+    pub fn gravity(&self) -> f32 {
+        self.gravity
+    }
+
+    /// Sets the gravity (`baphysics_set_gravity`).
+    #[doc(alias = "baphysics_set_gravity")]
+    pub fn set_gravity(&mut self, gravity: f32) {
+        self.gravity = gravity;
+    }
+
+    /// The terminal velocity (`func_8009BAE8`).
+    #[doc(alias = "func_8009BAE8")]
+    pub fn terminal_velocity(&self) -> f32 {
+        self.terminal_velocity
+    }
+
+    /// Sets the terminal velocity (`baphysics_set_terminal_velocity`).
+    #[doc(alias = "baphysics_set_terminal_velocity")]
+    pub fn set_terminal_velocity(&mut self, terminal_velocity: f32) {
+        self.terminal_velocity = terminal_velocity;
+    }
+
+    /// The position the integrators work on (`func_8009BC08`).
+    #[doc(alias = "func_8009BC08")]
+    pub fn work_position(&self) -> Vec3 {
+        self.position
+    }
+
+    /// Sets the scale of the step (`func_8009BD18`).
+    #[doc(alias = "func_8009BD18")]
+    pub fn set_scale(&mut self, scale: f32) {
+        self.scale = scale;
+    }
 }

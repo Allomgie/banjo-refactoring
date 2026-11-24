@@ -1,0 +1,38 @@
+# Harness specification for bt_game_core::actors::player::movement::turning
+# (docs/VERIFICATION.md §4).
+#
+# Wave 4c, step K0-b: the turn mode setter func_8009D2D8 of core2/1E76880.c
+# (plan 4c/g4/movement_pose.md, F16). The block (8 bytes: the mode, the
+# threshold) is the object behind the word at +0xFC of the player. The mode is
+# any word (O2 newtype). func_8009D2D8 is a K&R definition with an `s32` mode.
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+
+module = "bt_game_core::actors::player::movement::turning"
+tu = "core2/1E76880.c"
+verification = "snapshot"
+callees = "tu"
+cases = 300
+
+[[layout]]
+name = "Player"
+size = 0x19C
+fields = [
+  { offset = 0xFC, type = "ptr", name = "turn", points_to = "TurnBlock" },
+]
+
+[[layout]]
+name = "TurnBlock"
+size = 0x8
+fields = [
+  { offset = 0x00, type = "i32", name = "mode", special = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, -1] },
+  { offset = 0x04, type = "f32", name = "threshold", range = [-1000.0, 1000.0], special = [0.0] },
+]
+
+[[function]]
+original = "func_8009D2D8"
+rust = "TurnControl::set_mode"
+inputs = [
+  { name = "player", type = "Player*" },
+  { name = "mode", type = "i32", special = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, -1, 0x7FFFFFFF, -2147483648] },
+]
