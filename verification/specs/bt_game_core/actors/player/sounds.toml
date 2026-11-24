@@ -1,0 +1,51 @@
+# Harness specification for bt_game_core::actors::player::effects::sounds
+# (docs/VERIFICATION.md §4; wave 4c step K0-c, plan g5/sounds.md C9 and C13): the two level-0
+# functions of core2/1E76CC0.c: the split of a sound id's flags and the voice's placement switch.
+#
+# func_8009DAAC takes two pointers and changes both: the sound id loses its flags (above the low
+# twelve bits) and the pitch is lowered by 0.2 when the flags are exactly 0x4000 and Kazooie is a
+# Dragon (func_8009EA2C, stubbed: a game flag; asked only then). The port returns the pair; the
+# adapter writes it back. func_8009E0AC stores the low byte of its argument in the sound block
+# (the object behind the player's word at +0x104, 0x20 bytes).
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+module = "bt_game_core::actors::player::effects::sounds"
+tu = "core2/1E76CC0.c"
+verification = "snapshot"
+callees = "function"
+cases = 500
+
+[[layout]]
+name = "PlayerState"
+size = 0x19C
+fields = [
+  { offset = 0x104, type = "ptr", name = "sounds", points_to = "SoundsBlock" },
+]
+
+[[layout]]
+name = "SoundsBlock"
+size = 0x20
+fields = [
+  { offset = 0x1C, type = "u8", name = "positional", special = [0, 1, 0xFF] },
+]
+
+[[function]]
+original = "func_8009DAAC"
+rust = "split_sound_flags"
+stubs = [
+  { callee = "func_8009EA2C", args = [], returns = "i32", value = "random_bool" },
+]
+inputs = [
+  { name = "sound_id", type = "i32[1]", range = [-100000, 100000], special = [0, 0xFFF, 0x1000, 0x3FFF, 0x4000, 0x4001, 0x4FFF, 0x5000, 0x8000, 0xC000, 0xC001, -1, -4096, 0x7FFFFFFF, -2147483648] },
+  { name = "pitch", type = "f32[1]", range = [-10.0, 10.0], special = [0.0, -0.0, 0.2, 0.9, 1.0, 1.5] },
+]
+notes = "The id comes back with its flags stripped, the pitch lowered by 0.2 for the flags 0x4000 alone on a Dragon Kazooie."
+
+[[function]]
+original = "func_8009E0AC"
+rust = "PlayerSounds::set_positional"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "positional", type = "u32", special = [0, 1, 2, 0xFF, 0x100, 0x101, 0xFFFFFFFF, 0x80000000] },
+]
+notes = "The low byte of the argument into the block's byte at +0x1C."

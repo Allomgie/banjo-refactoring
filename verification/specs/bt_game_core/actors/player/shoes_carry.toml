@@ -1,0 +1,36 @@
+# Harness specification for bt_game_core::actors::player::abilities::carry
+# (docs/VERIFICATION.md §4; wave 4c step K0-c, plan g6/shoes.md C22): the carried marker
+# (bahold_entrypoint_5 of overlays/ba/hold.c). The block (0x10 bytes) is the object behind the
+# player's word at +0x9C. The original's word is a pointer; the port keeps the marker's number
+# (the whole domain of its MarkerId, 0 meaning none), so the word is drawn 0 to 255.
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+module = "bt_game_core::actors::player::abilities::carry"
+tu = "overlays/ba/hold.c"
+overlay = "bahold"
+verification = "snapshot"
+callees = "function"
+cases = 200
+
+[[layout]]
+name = "PlayerState"
+size = 0x19C
+fields = [
+  { offset = 0x9C, type = "ptr", name = "carry", points_to = "CarryBlock" },
+]
+
+[[layout]]
+name = "CarryBlock"
+size = 0x10
+fields = [
+  { offset = 0x8, type = "u32", name = "held", range = [0, 255], special = [0, 1, 255] },
+]
+
+[[function]]
+original = "bahold_entrypoint_5"
+rust = "Carry::held"
+returns = "i32"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+notes = "The held word (the marker's number, 0 for none)."

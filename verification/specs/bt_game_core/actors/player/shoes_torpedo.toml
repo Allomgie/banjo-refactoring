@@ -1,0 +1,35 @@
+# Harness specification for bt_game_core::actors::player::abilities::talon_torpedo
+# (docs/VERIFICATION.md §4; wave 4c step K0-c, plan g6/shoes.md C23): the torpedo's restart
+# (bakaztorpedo_entrypoint_3 of overlays/ba/kaztorpedo.c). The block (0x20 bytes) is the object
+# behind the player's word at +0xB0; the time (+0x10) is set to 20 whatever it was.
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+module = "bt_game_core::actors::player::abilities::talon_torpedo"
+tu = "overlays/ba/kaztorpedo.c"
+overlay = "bakaztorpedo"
+verification = "snapshot"
+callees = "function"
+cases = 100
+
+[[layout]]
+name = "PlayerState"
+size = 0x19C
+fields = [
+  { offset = 0xB0, type = "ptr", name = "torpedo", points_to = "TorpedoBlock" },
+]
+
+[[layout]]
+name = "TorpedoBlock"
+size = 0x20
+fields = [
+  { offset = 0xC, type = "u8", name = "mode", special = [0, 1, 2, 3, 4, 0xFF] },
+  { offset = 0x10, type = "f32", name = "time_left", range = [-100.0, 100.0], special = [0.0, -0.0, 20.0, 0.1] },
+]
+
+[[function]]
+original = "bakaztorpedo_entrypoint_3"
+rust = "TalonTorpedo::restart"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+notes = "The time left becomes 20."

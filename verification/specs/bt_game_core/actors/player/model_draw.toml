@@ -1,0 +1,42 @@
+# Harness specification for bt_game_core::actors::player::appearance::model_draw
+# (docs/VERIFICATION.md §4; wave 4c step K0-c, plan g5/model_draw.md C11): the detail model of a
+# row of the detail table (func_80093F30, core2/1E6B900.c). The table (D_80117DD0, two rows of
+# 0x10 bytes: the distance, the memory, the model, the dragon's model) is ROM content; the
+# state block draws its words, and the original's index picks a row. The port takes the row (the
+# adapter hands it the row of the index). Kazooie being a Dragon (func_8009EA2C, a game flag) is
+# a stub. The index is the two rows (the caller's loop ends at 1; plan Q-4c5-10).
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+module = "bt_game_core::actors::player::appearance::model_draw"
+tu = "core2/1E6B900.c"
+verification = "snapshot"
+callees = "function"
+cases = 300
+
+[[layout]]
+name = "DetailRow"
+size = 0x10
+fields = [
+  { offset = 0x0, type = "f32", name = "distance", range = [0.0, 1000.0], special = [0.0, 800.0] },
+  { offset = 0x4, type = "i32", name = "memory", special = [0, 0x10000, 0x7FFFFFFF] },
+  { offset = 0x8, type = "i32", name = "model", special = [0, 0x38, 0x70, -1, 0x7FFFFFFF] },
+  { offset = 0xC, type = "i32", name = "dragon_model", special = [0, 0x39, 0x71, -1, -2147483648] },
+]
+
+[[state]]
+name = "detail_rows"
+global = "D_80117DD0"
+layout = "DetailRow"
+count = 2
+
+[[function]]
+original = "func_80093F30"
+rust = "detail_model_of"
+returns = "i32"
+stubs = [
+  { callee = "func_8009EA2C", args = [], returns = "i32", value = "random_bool" },
+]
+inputs = [
+  { name = "index", type = "i32", range = [0, 1], special = [0, 1] },
+]
+notes = "The row's dragon model when Kazooie is a Dragon (the flag is asked once), else its model."

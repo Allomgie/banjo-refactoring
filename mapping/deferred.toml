@@ -160,3 +160,93 @@ waits_for_step = ["a way to build a whole `Player<W>` and `Players<W>` in a test
 where = "src/actors/player.rs: `Player<W>`, `Players<W>`; the K0-D declarations"
 wave = 4
 reason = "The port is `Player::active` (plan g2/queries); it needs a whole player (or the roster) that a test can hold, and none can be built."
+
+[[deferred]]
+module = "bt_game::actors::player::appearance::backpack"
+tu = "overlays/ba/ckpack.c"
+functions = ["__babackpack_free", "babackpack_entrypoint_1", "func_8080003C_babackpack", "func_8080021C_babackpack"]
+waits_for = []
+waits_for_step = ["a way to build a whole `Player<W>` and `Players<W>` in a test and an oracle adapter: `Player<W>` has 94 fields and no constructor (65 of its block types lack `Default`), `FormData` has no `Default`, `Players<W>` has none (a K0-D follow-up: `Default` for the blocks or a `Player::blank(slot)` / `Players::blank()`, and a runner test world that holds a `Players`)"]
+where = "src/actors/player.rs: `Player<W>`, `Players<W>`; the K0-D declarations"
+wave = 4
+reason = "The ports are `free_controller`, `create_controller`, `backpack_asset`, `vertex_block` (plan g5/backpack F1 to F4): each takes the world and the player and works on the player's backpack block (the controller, the asset and vertex handles), which a test can only reach through a whole player."
+
+[[deferred]]
+module = "bt_game::actors::player::appearance"
+tu = "core2/1E79FD0.c"
+functions = ["func_800A0714"]
+waits_for = []
+waits_for_step = ["a way to build a whole `Player<W>` and `Players<W>` in a test and an oracle adapter: `Player<W>` has 94 fields and no constructor (65 of its block types lack `Default`), `FormData` has no `Default`, `Players<W>` has none (a K0-D follow-up: `Default` for the blocks or a `Player::blank(slot)` / `Players::blank()`, and a runner test world that holds a `Players`)"]
+where = "src/actors/player.rs: `Player<W>`, `Players<W>`; the K0-D declarations"
+wave = 4
+reason = "The port is `apply_part_selectors(world, player, model_id)` (plan g5/face): it sets the player's face parts from the model id through the player's face and model blocks, a whole player."
+
+[[deferred]]
+module = "bt_game::actors::player::appearance"
+tu = "core2/1E6B900.c"
+functions = ["func_80092018", "func_80092AD8", "func_80093528", "func_80093738", "func_80093F7C"]
+waits_for = []
+waits_for_step = ["a way to build a whole `Player<W>` and `Players<W>` in a test and an oracle adapter: `Player<W>` has 94 fields and no constructor (65 of its block types lack `Default`), `FormData` has no `Default`, `Players<W>` has none (a K0-D follow-up: `Default` for the blocks or a `Player::blank(slot)` / `Players::blank()`, and a runner test world that holds a `Players`)"]
+where = "src/actors/player.rs: `Player<W>`, `Players<W>`; the K0-D declarations"
+wave = 4
+reason = "The ports are `update_model_transform`, `model_bone_overrides`, `reset_model_marks`, `secondary_bone_overrides`, `detail_model_asset` (plans g5/model F-rows and g5/model_draw): world functions that read and write several blocks of one player (the model, the pose, the model points), a whole player."
+
+[[deferred]]
+module = "bt_game::actors::player::appearance"
+tu = "overlays/ba/preload.c"
+functions = ["func_80800000_bapreload"]
+waits_for = []
+waits_for_step = ["a way to build a whole `Player<W>` and `Players<W>` in a test and an oracle adapter: `Player<W>` has 94 fields and no constructor (65 of its block types lack `Default`), `FormData` has no `Default`, `Players<W>` has none (a K0-D follow-up: `Default` for the blocks or a `Player::blank(slot)` / `Players::blank()`, and a runner test world that holds a `Players`)"]
+where = "src/actors/player.rs: `Player<W>`, `Players<W>`; the K0-D declarations"
+wave = 4
+reason = "The port is `multiplayer_form_model` (plan g5/model): it chooses a form's model from the ROM tables by the player's slot and form, which needs a player's slot and blocks."
+
+[[deferred]]
+module = "bt_game::actors::player::abilities::carry"
+tu = "overlays/ba/hold.c"
+functions = ["func_80800088_bahold"]
+waits_for = []
+waits_for_step = ["a way to build a whole `Player<W>` and `Players<W>` in a test and an oracle adapter: `Player<W>` has 94 fields and no constructor (65 of its block types lack `Default`), `FormData` has no `Default`, `Players<W>` has none (a K0-D follow-up: `Default` for the blocks or a `Player::blank(slot)` / `Players::blank()`, and a runner test world that holds a `Players`)"]
+where = "src/actors/player.rs: `Player<W>`, `Players<W>`; the K0-D declarations"
+wave = 4
+reason = "The port is merged into `place_carried(world, player)` (plan g6/shoes F22): it places the carried actor from the main player's rotation and model mid point, which needs the whole player."
+
+[[deferred]]
+module = "bt_game::actors::player::abilities::eggs::clockwork"
+tu = "overlays/ch/egg/clockwork.c"
+functions = ["func_808007DC_cheggclockwork"]
+waits_for = []
+waits_for_step = ["the egg actors' typed data and the world bound the plans name and K0-D did not declare: `EggState` (plan g6/eggs T1, the egg actor's block 0 of 0x4C bytes), `Homing`, `KindStates` and the bound `EggActorBounds` (plan g6/eggs §4); the per-actor local data is raw bytes so far, and no test can build an actor to hold an `EggState` (an oracle adapter for the actors of the framework with a typed block 0)"]
+where = "plan g6/egg_kinds F20 `start_history`; plan g6/eggs T1, §4"
+wave = 4
+reason = "The port is `start_history` (plan g6/egg_kinds F20): it allocates the clockwork egg's position history in the actor's local data (`Box<[Vec3; 3]>` of the plan) and fills it with the launch point; the actor's typed local data does not exist."
+
+[[deferred]]
+module = "bt_game::actors::player::abilities::eggs::types"
+tu = "overlays/gc/egg.c"
+functions = ["gcegg_entrypoint_6", "gcegg_entrypoint_7"]
+waits_for = []
+waits_for_step = ["the service bound of the two functions: `egg_available` asks `ProgressWorld::ability_learned` and `egg_hit_kind` asks `SessionWorld::in_multiplayer` (plan g6/eggs F37, F38 name the bound `W` without declaring it), and an oracle test world for both (the recipe of the lifecycle world needs the two methods and the egg table as ROM content in the world)"]
+where = "plan g6/eggs F37, F38, C41, C42; `AbilitiesWorld::egg_hit_kind` (src/actors/player/abilities.rs)"
+wave = 4
+reason = "The ports are `egg_available(world, kind)` and `egg_hit_kind(world, kind)`: each reads the egg table of the world and asks one world service; the lookups of the table itself (`gcegg_entrypoint_0` to `_5`) are ported."
+
+[[deferred]]
+module = "bt_game::actors::player::abilities::eggs::common"
+tu = "overlays/su/egg.c"
+functions = ["suegg_entrypoint_1", "suegg_entrypoint_12", "suegg_entrypoint_14", "suegg_entrypoint_15", "suegg_entrypoint_18", "suegg_entrypoint_20", "suegg_entrypoint_21", "suegg_entrypoint_22", "suegg_entrypoint_23", "func_8080000C_suegg", "func_80800064_suegg"]
+waits_for = []
+waits_for_step = ["the egg actors' typed data and the world bound the plans name and K0-D did not declare: `EggState` (plan g6/eggs T1, the egg actor's block 0 of 0x4C bytes), `Homing`, `KindStates` and the bound `EggActorBounds` (plan g6/eggs §4); the per-actor local data is raw bytes so far, and no test can build an actor to hold an `EggState` (an oracle adapter for the actors of the framework with a typed block 0)"]
+where = "plan g6/eggs F-rows 1 to 19 (`su/egg`), T1, §4"
+wave = 4
+reason = "The ports (plan g6/eggs F1 to F19, rows C2 to C23) work on an egg actor's `EggState` through the actor's local data (the sprite clock, the speed, the previous position, the light, the collect-point and expiry tests); none of them can be built or tested without that typed data and the actor."
+
+[[deferred]]
+module = "bt_game::actors::player::abilities::eggs::motion"
+tu = "overlays/su/eggmove.c"
+functions = ["sueggmove_entrypoint_0", "sueggmove_entrypoint_3", "sueggmove_entrypoint_5", "sueggmove_entrypoint_6", "sueggmove_entrypoint_7", "sueggmove_entrypoint_8", "sueggmove_entrypoint_10", "func_80800000_sueggmove", "func_80800108_sueggmove"]
+waits_for = []
+waits_for_step = ["the egg actors' typed data and the world bound the plans name and K0-D did not declare: `EggState` (plan g6/eggs T1, the egg actor's block 0 of 0x4C bytes), `Homing`, `KindStates` and the bound `EggActorBounds` (plan g6/eggs §4); the per-actor local data is raw bytes so far, and no test can build an actor to hold an `EggState` (an oracle adapter for the actors of the framework with a typed block 0)"]
+where = "plan g6/eggs F24 to F33 (`su/eggmove`), T1, §4"
+wave = 4
+reason = "The ports (plan g6/eggs F24 to F33, rows C29 to C37) are the egg's motion: the bounce count, the fall, the velocity, the clipped launch and the step; the functions read and write `EggState` or take an actor, which does not exist as typed data."

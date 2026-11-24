@@ -1,0 +1,92 @@
+# Harness specification for bt_game_core::actors::player::abilities::eggs::types
+# (docs/VERIFICATION.md §4; wave 4c step K0-c, plan g6/eggs.md C39, C40): the six lookups of the
+# egg table (gcegg_entrypoint_0 to _5 of overlays/gc/egg.c). The table is ROM content: eight
+# records of 14 bytes at D_80800200 (the overlay's data, defined in C as two arrays that follow
+# each other); the state block draws it and the adapter builds the port's EggTypes from the
+# bytes. The ids of the two searches are drawn from a small range so that rows match, with the
+# halfword's ends and values outside it as special values. The kind of the field reads is drawn
+# 0 to 7 (the table's rows; a kind beyond it reads beside the table, the port panics: unit tests).
+#
+# Verification kind: pure (R-6.5) with the table as state; confirmed.
+module = "bt_game_core::actors::player::abilities::eggs::types"
+tu = "overlays/gc/egg.c"
+overlay = "gcegg"
+verification = "snapshot"
+callees = "function"
+cases = 400
+
+[[layout]]
+name = "EggRow"
+size = 14
+fields = [
+  { offset = 0x0, type = "i16", name = "marker_id", range = [-2, 9], special = [0, 1, -1, 32767, -32768] },
+  { offset = 0x2, type = "i16", name = "selection_sound" },
+  { offset = 0x4, type = "i16", name = "actor_id", range = [-2, 9], special = [0, 1, -1, 32767, -32768] },
+  { offset = 0x6, type = "i16", name = "jingle" },
+  { offset = 0x8, type = "u8", name = "kind", special = [0, 1, 2, 3, 4, 5, 6, 0xFF] },
+  { offset = 0x9, type = "u8", name = "item", special = [0, 0x40, 0xFF] },
+  { offset = 0xA, type = "u8", name = "ability", special = [0, 0x3C, 0xFF] },
+  { offset = 0xB, type = "u8", name = "hit_kind", special = [0, 1, 0xFF] },
+  { offset = 0xC, type = "u8", name = "sparkle_colour", special = [0, 0xFF] },
+  { offset = 0xD, type = "u8", name = "spare" },
+]
+
+[[state]]
+name = "rows"
+global = "D_80800200_gcegg"
+layout = "EggRow"
+count = 8
+
+[[function]]
+original = "gcegg_entrypoint_0"
+rust = "EggTypes::kind_of_marker_id"
+returns = "i32"
+inputs = [
+  { name = "id", type = "i32", range = [-3, 10], special = [0, 1, -1, 32767, -32768, 32768, 0x10001, -32769, 0x7FFFFFFF, -2147483648] },
+]
+notes = "The kind of the first row with the marker id, else 0."
+
+[[function]]
+original = "gcegg_entrypoint_1"
+rust = "EggTypes::kind_of_actor_id"
+returns = "i32"
+inputs = [
+  { name = "id", type = "i32", range = [-3, 10], special = [0, 1, -1, 32767, -32768, 32768, 0x10001, -32769, 0x7FFFFFFF, -2147483648] },
+]
+notes = "The kind of the first row with the actor id, else 0."
+
+[[function]]
+original = "gcegg_entrypoint_2"
+rust = "EggTypes::selection_sound"
+returns = "i32"
+inputs = [
+  { name = "egg", type = "i32", range = [0, 7], special = [0, 7] },
+]
+notes = "The row's selection sound."
+
+[[function]]
+original = "gcegg_entrypoint_3"
+rust = "EggTypes::jingle"
+returns = "i32"
+inputs = [
+  { name = "egg", type = "i32", range = [0, 7], special = [0, 7] },
+]
+notes = "The row's jingle."
+
+[[function]]
+original = "gcegg_entrypoint_4"
+rust = "EggTypes::sparkle_colour"
+returns = "i32"
+inputs = [
+  { name = "egg", type = "i32", range = [0, 7], special = [0, 7] },
+]
+notes = "The row's sparkle colour byte."
+
+[[function]]
+original = "gcegg_entrypoint_5"
+rust = "EggTypes::item"
+returns = "i32"
+inputs = [
+  { name = "egg", type = "i32", range = [0, 7], special = [0, 7] },
+]
+notes = "The row's item byte."

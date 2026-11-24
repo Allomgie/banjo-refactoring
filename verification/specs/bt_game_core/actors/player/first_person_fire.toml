@@ -1,0 +1,35 @@
+# Harness specification for bt_game_core::actors::player::abilities::eggs::firing
+# (docs/VERIFICATION.md §4; wave 4c step K0-c, plan g6/first_person.md C29): whether a shot is
+# under way (baeggfire_entrypoint_8 of overlays/ba/egg/fire.c). The block (0x14 bytes) is the
+# object behind the player's word at +0x6C; its state word (+0x8) is drawn around the bound 2.
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+module = "bt_game_core::actors::player::abilities::eggs::firing"
+tu = "overlays/ba/egg/fire.c"
+overlay = "baeggfire"
+verification = "snapshot"
+callees = "function"
+cases = 200
+
+[[layout]]
+name = "PlayerState"
+size = 0x19C
+fields = [
+  { offset = 0x6C, type = "ptr", name = "egg_fire", points_to = "EggFireBlock" },
+]
+
+[[layout]]
+name = "EggFireBlock"
+size = 0x14
+fields = [
+  { offset = 0x8, type = "i32", name = "state", range = [-3, 6], special = [0, 1, 2, 3, -1, 0x7FFFFFFF, -2147483648] },
+]
+
+[[function]]
+original = "baeggfire_entrypoint_8"
+rust = "EggFire::shot_pending"
+returns = "i32"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+notes = "1 when the state is 2 or more."

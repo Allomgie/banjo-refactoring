@@ -1,0 +1,49 @@
+# Port report: `actors::player` — plan `g5/model_draw` (wave 4c step K0-c)
+
+Worker w2. Status: **ported (1 of 3)**. Functions of this step: 3.
+
+## Functions: cases, traps, mismatches, fix
+
+| Original | Rust item | Cases | Traps (expected panics) | Mismatches | Fix |
+|---|---|---|---|---|---|
+| `func_80093F30` | `detail_model_of` | 302 | – | 0 | – |
+
+Traps are the stop points of the plan (panics of the port where the original reads beside a block); every trap case is compared with the original's outcome. Undefined results: none.
+
+### Deferred
+
+| Original | Planned Rust item | Waits for |
+|---|---|---|
+| `func_80092018` | `update_model_transform` | a whole `Player<W>` (K0-E) |
+| `func_80093F7C` | `detail_model_asset` | a whole `Player<W>` (K0-E) |
+
+Each row has an entry in `integration/deferred.toml` (`waits_for_step`).
+
+## Deviations from the plan
+
+- `detail_model_of<W: LifecycleWorld>(world, row: &DetailModelRow) -> i32` takes the row; the group crate's earlier declaration took the row as an `i32` index and the plan is silent on the type. The bound is `LifecycleWorld` (it holds `is_dragon_kazooie`).
+- The ROM rows (`D_80117DD0`, two rows) are a state block of the specification.
+- The runner has the helper module `actors_player_k0c_support` (the world with the dragon answer; not an adapter, no fuzz-registry entry).
+
+## C lookups
+
+None needed.
+
+## Glitch candidates and narrowed domains
+
+None found.
+
+## Declarations added or missing
+
+None missing. The runner's `framework_stubs.rs` gained the macro `k0d_lifecycle_world_stubs_but_is_dragon_kazooie`; the old `k0d_lifecycle_world_stubs` calls it and adds the dragon method as before (same behaviour for existing users).
+
+## Deferred entries closed
+
+None: the plan names no entry of `mapping/deferred.toml` for these functions.
+
+## Gate and oracle runs
+
+- `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test` (unit tests of the touched modules green), `python3 -B tools/lint_port.py` (0 findings), `python3 -B tools/check_mapping.py tree` and `coverage` (0 problems), `python3 -B tools/spec_skeleton.py --check` on every specification of this step (0 TODO markers), `cargo doc --no-deps -p bt_game_core` with `RUSTDOCFLAGS=-D warnings` (clean).
+- Runner: `cargo fmt`, `cargo clippy --release --all-targets -- -D warnings` (one lint, `unnecessary_lazy_evaluations` in the shoes adapter, fixed), `cargo test --release -p port_tests --test <adapter> -- --nocapture`: pass, 0 mismatches in every row above.
+- The whole suite (`gate_full.sh 2 --no-stamp`) and the mutation job run once for all 12 plans of this step (K0-c); their results are in the final answer to the coordinator (mutation round 1: ticket w2-0001, 90 mutants, 90 caught by the oracle, `mut/w2-0001/result.md`).
+- No rustc ICE occurred.

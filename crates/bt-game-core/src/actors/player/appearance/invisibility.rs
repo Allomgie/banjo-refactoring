@@ -1,7 +1,13 @@
-//! The invisibility (`Invisibility`).
+//! The invisibility (`Invisibility`, `overlays/ba/invisible.c`).
 //!
-//! Declared by wave 4c's step K0-D as an empty file; the plan `4c/g5/invisibility.md` fills it in
-//! its own step (nothing is ported here yet).
+//! Declared by wave 4c's step K0-D; the plan `4c/g5/invisibility.md` fills it in. Step K0-c ports
+//! the alpha reader `bainvisible_entrypoint_2` (level 0) as a method of the block. The state
+//! changes, the limits and the per-frame update need the world and are not part of this step.
+//!
+//! Equivalence decisions:
+//! - The original indexes the block's two 0x30-byte parts with an `int` and no test; a part
+//!   beyond the two reads beside the block. Its callers pass 0 or 1 (glitch candidate): the
+//!   port panics with a message of its own.
 
 use bt_core::math::vec3::Vec3;
 
@@ -50,4 +56,76 @@ impl FadeState {
     pub const STARTING: Self = Self(2);
     pub const INVISIBLE: Self = Self(3);
     pub const FORCED: Self = Self(4);
+}
+
+impl Invisibility {
+    /// The current alpha of a part, 0 to 1 (`bainvisible_entrypoint_2`,
+    /// `_bainvisible_entrypoint_2`).
+    ///
+    /// # Panics
+    ///
+    /// For a part other than 0 and 1, where the original reads beside the block (glitch
+    /// candidate; its callers pass 0 or 1).
+    #[doc(alias = "bainvisible_entrypoint_2")]
+    #[doc(alias = "_bainvisible_entrypoint_2")]
+    pub fn alpha(&self, part: i32) -> f32 {
+        let part = usize::try_from(part)
+            .ok()
+            .and_then(|part| self.parts.get(part))
+            .unwrap_or_else(|| {
+                panic!("Invisibility::alpha: the part {part} is not one of the two parts (0 or 1)")
+            });
+        part.alpha
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn part(alpha: f32) -> InvisiblePart {
+        InvisiblePart {
+            state: FadeState::VISIBLE,
+            delay: 0.0,
+            target_alpha: 0.0,
+            alpha,
+            min_alpha: 0.0,
+            max_alpha: 0.0,
+            limit_time: 0.0,
+            limited: false,
+            forced_alpha: 0.0,
+            forced_from: 0.0,
+            forced_timer: 0.0,
+            forced_duration: 0.0,
+        }
+    }
+
+    fn block() -> Invisibility {
+        Invisibility {
+            last_position: Vec3::ZERO,
+            last_yaw: 0.0,
+            activity: 0.0,
+            full_speed: 0.0,
+            full_turn_rate: 0.0,
+            parts: [part(0.25), part(0.75)],
+        }
+    }
+
+    #[test]
+    fn alpha_reads_the_part() {
+        assert_eq!(block().alpha(0), 0.25);
+        assert_eq!(block().alpha(1), 0.75);
+    }
+
+    #[test]
+    #[should_panic(expected = "the part 2 is not one of the two parts")]
+    fn a_third_part_panics() {
+        block().alpha(2);
+    }
+
+    #[test]
+    #[should_panic(expected = "the part -1 is not one of the two parts")]
+    fn a_negative_part_panics() {
+        block().alpha(-1);
+    }
 }

@@ -259,7 +259,6 @@ asm_only = []
 open_questions = "Which hazard sends the cough interrupt (toxic gas areas in Grunty Industries / Terrydactyland are likely) is not checked here."
 status = "planned"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::actors::player::effects::cough"
@@ -303,8 +302,7 @@ rust_notes = "Optional component `Option<DeathmatchAmmo>` with `[i16; 8]` ammo a
 asm_only = []
 open_questions = "Should it move to subsystems::minigame::fps together with ch/fpsgame.c and su/multiscore.c? Depends on how those are mapped."
 status = "planned"
-verification = "snapshot"
-verification_source = "auto"
+verification = "pure"
 
 [[tu.target]]
 module = "bt_game::actors::player::abilities::deathmatch_ammo"
@@ -494,7 +492,6 @@ asm_only = []
 open_questions = ""
 status = "planned"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::actors::player::abilities::eggs::firing"
@@ -618,7 +615,6 @@ asm_only = []
 open_questions = "Ability ids 0x16/0x1B/0x1F/0x2B are not named (0x2B looks like the zoom ability)."
 status = "planned"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::actors::player::abilities::first_person"
@@ -664,7 +660,6 @@ asm_only = []
 open_questions = "May be merged into the abilities leaf that receives the hold part of core2/1E68670.c."
 status = "planned"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::actors::player::abilities::carry"
@@ -687,7 +682,6 @@ asm_only = []
 open_questions = "Which game feature grants invisibility in single player (interrupt source) is not confirmed; entrypoint_9 (sort players by distance) looks misplaced in this TU."
 status = "planned"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::actors::player::appearance::invisibility"
@@ -711,7 +705,6 @@ open_questions = "What the time limit means for gameplay (forced exit when it ru
 asm_review_note = "bakaztorpedo_entrypoint_8 shows +0x10 is a countdown timer with a HUD display, not a speed; summary corrected."
 status = "planned"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::actors::player::abilities::talon_torpedo"
@@ -1041,7 +1034,6 @@ asm_only = []
 open_questions = ""
 status = "planned"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::actors::player::abilities::shoes"
@@ -17229,7 +17221,6 @@ asm_only = []
 open_questions = "Field meaning of the 14-byte records is inferred from callers (bytes 8/9/A/B, shorts 0/2/4/6); verify with the data section."
 status = "planned"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::actors::player::abilities::eggs::types"

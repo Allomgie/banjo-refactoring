@@ -1,7 +1,18 @@
-//! The egg selection and the egg lists.
+//! The egg selection and the egg lists (`core2/1E6B900.c`).
 //!
-//! Declared by wave 4c's step K0-D as an empty file; the plan `4c/g6/abilities.md` fills it in
-//! its own step (nothing is ported here yet).
+//! Declared by wave 4c's step K0-D; the plan `4c/g6/abilities.md` fills it in. Step K0-c ports
+//! the six level-0 functions on the selection block and the lists: [`EggSelection::has`]
+//! (`func_80094348`), [`EggSelection::set_option`] (`func_800947EC`), [`EggLists::burst`]
+//! (`func_800944E0`), [`EggLists::rapid`] (`func_800944F8`), [`EggSelection::selected`]
+//! (`func_80094510`) and [`EggSelection::kind_at`] (`func_80094C64`).
+//!
+//! Equivalence decisions:
+//! - The original's option mask is an `int` and the options a byte; the port's mask is the byte
+//!   (`EggOptions`): the bits above the low byte do not reach the byte in the original either.
+//! - The lists are ROM content the caller owns (`Players::egg_lists`); the original reads them
+//!   through pointers and a byte index with no test. A mode beyond the lists, an index beyond a
+//!   list and a kind beyond the shot table read beside the table there (glitch candidates; the
+//!   callers keep to the tables): the port panics, each with a message of its own.
 
 use crate::actors::player::EggKind;
 
@@ -44,4 +55,181 @@ impl EggOptions {
 pub struct EggShotRow {
     pub burst: u8,
     pub rapid: u8,
+}
+
+impl EggSelection {
+    /// Whether any bit of `option` is set in the options (`func_80094348`).
+    #[doc(alias = "func_80094348")]
+    pub fn has(&self, option: EggOptions) -> bool {
+        self.options.0 & option.0 != 0
+    }
+
+    /// Sets or clears the bits of `option` in the options (`func_800947EC`).
+    #[doc(alias = "func_800947EC")]
+    pub fn set_option(&mut self, option: EggOptions, on: bool) {
+        if on {
+            self.options.0 |= option.0;
+        } else {
+            self.options.0 &= !option.0;
+        }
+    }
+
+    /// The list of the selection's mode.
+    ///
+    /// # Panics
+    ///
+    /// For a mode beyond the lists (the original reads a pointer beside the table of lists).
+    fn list<'a>(&self, lists: &'a EggLists) -> &'a [EggKind] {
+        lists
+            .per_mode
+            .get(usize::from(self.mode.0))
+            .unwrap_or_else(|| panic!("egg list: the mode {} has no list", self.mode.0))
+    }
+
+    /// The egg kind the selection points at: the entry of the mode's list at the selection's
+    /// index (`func_80094510`).
+    ///
+    /// # Panics
+    ///
+    /// For a mode beyond the lists, and for an index beyond the end of the mode's list (the
+    /// original reads beside the list; glitch candidate).
+    #[doc(alias = "func_80094510")]
+    pub fn selected(&self, lists: &EggLists) -> EggKind {
+        self.kind_at(lists, self.index)
+    }
+
+    /// The egg kind at `index` of the mode's list (`func_80094C64`).
+    ///
+    /// # Panics
+    ///
+    /// As [`EggSelection::selected`].
+    #[doc(alias = "func_80094C64")]
+    pub fn kind_at(&self, lists: &EggLists, index: u8) -> EggKind {
+        let list = self.list(lists);
+        *list.get(usize::from(index)).unwrap_or_else(|| {
+            panic!(
+                "egg list: the index {index} lies beyond the list of the mode {}",
+                self.mode.0
+            )
+        })
+    }
+}
+
+impl EggLists {
+    /// The row of the shot table of a kind.
+    ///
+    /// # Panics
+    ///
+    /// For a kind beyond the table (the original reads beside it; glitch candidate).
+    fn shot_row(&self, kind: EggKind) -> &EggShotRow {
+        self.shots
+            .get(usize::from(kind.0))
+            .unwrap_or_else(|| panic!("egg shot table: kind out of range"))
+    }
+
+    /// The first byte of the kind's shot row, the burst (`func_800944E0`).
+    ///
+    /// # Panics
+    ///
+    /// For a kind beyond the shot table.
+    #[doc(alias = "func_800944E0")]
+    pub fn burst(&self, kind: EggKind) -> u8 {
+        self.shot_row(kind).burst
+    }
+
+    /// The second byte of the kind's shot row, the rapid fire (`func_800944F8`).
+    ///
+    /// # Panics
+    ///
+    /// For a kind beyond the shot table.
+    #[doc(alias = "func_800944F8")]
+    pub fn rapid(&self, kind: EggKind) -> u8 {
+        self.shot_row(kind).rapid
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn selection(mode: u8, index: u8, options: u8) -> EggSelection {
+        EggSelection {
+            mode: EggMode(mode),
+            index,
+            options: EggOptions(options),
+            hud_phase: EggHudPhase::Closed,
+        }
+    }
+
+    fn lists() -> EggLists {
+        EggLists {
+            per_mode: vec![
+                vec![
+                    EggKind(1),
+                    EggKind(2),
+                    EggKind(4),
+                    EggKind(3),
+                    EggKind(5),
+                    EggKind(0),
+                ],
+                vec![EggKind(1), EggKind(0)],
+                vec![EggKind(7), EggKind(0)],
+            ],
+            shots: vec![
+                EggShotRow { burst: 0, rapid: 0 },
+                EggShotRow { burst: 3, rapid: 1 },
+            ],
+        }
+    }
+
+    #[test]
+    fn options_are_tested_and_changed_by_mask() {
+        let mut block = selection(0, 0, 0x05);
+        assert!(block.has(EggOptions::NO_CYCLE));
+        assert!(!block.has(EggOptions::NO_COUNT_POPUP));
+        assert!(block.has(EggOptions(0x06)));
+        block.set_option(EggOptions::NO_COUNT_POPUP, true);
+        assert_eq!(block.options, EggOptions(0x07));
+        block.set_option(EggOptions(0x03), false);
+        assert_eq!(block.options, EggOptions(0x04));
+    }
+
+    #[test]
+    fn the_selection_reads_the_list_of_its_mode() {
+        let lists = lists();
+        assert_eq!(selection(0, 2, 0).selected(&lists), EggKind(4));
+        assert_eq!(selection(2, 0, 0).selected(&lists), EggKind(7));
+        assert_eq!(selection(0, 0, 0).kind_at(&lists, 4), EggKind(5));
+        assert_eq!(selection(1, 0, 0).kind_at(&lists, 1), EggKind(0));
+    }
+
+    #[test]
+    #[should_panic(expected = "egg list: the mode 3 has no list")]
+    fn a_mode_beyond_the_lists_panics() {
+        selection(3, 0, 0).selected(&lists());
+    }
+
+    #[test]
+    #[should_panic(expected = "egg list: the index 2 lies beyond the list of the mode 1")]
+    fn an_index_beyond_the_list_panics() {
+        selection(1, 0, 0).kind_at(&lists(), 2);
+    }
+
+    #[test]
+    fn the_shot_table_gives_both_bytes() {
+        let lists = lists();
+        assert_eq!((lists.burst(EggKind(1)), lists.rapid(EggKind(1))), (3, 1));
+    }
+
+    #[test]
+    #[should_panic(expected = "egg shot table: kind out of range")]
+    fn a_kind_beyond_the_shot_table_panics_in_burst() {
+        lists().burst(EggKind(2));
+    }
+
+    #[test]
+    #[should_panic(expected = "egg shot table: kind out of range")]
+    fn a_kind_beyond_the_shot_table_panics_in_rapid() {
+        lists().rapid(EggKind(2));
+    }
 }

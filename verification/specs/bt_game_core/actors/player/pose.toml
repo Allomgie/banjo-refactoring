@@ -1,0 +1,75 @@
+# Harness specification for bt_game_core::actors::player::appearance::bone_overrides
+# (docs/VERIFICATION.md §4; wave 4c step K0-c, plan g5/pose.md F3): the four setters of the bone
+# overrides (core2/1E71B00.c). The block (0x30 bytes) is the object behind the player's word at
+# +0xAC. The two vector setters of the original read their vector from the register of the second
+# argument, the port takes it explicitly: the vector is the second input (func_800EE7F8, the copy,
+# runs for real). Every field the functions write is in the layout, so the whole image is compared.
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+module = "bt_game_core::actors::player::appearance::bone_overrides"
+tu = "core2/1E71B00.c"
+verification = "snapshot"
+callees = "function"
+cases = 400
+
+[[layout]]
+name = "PlayerState"
+size = 0x19C
+fields = [
+  { offset = 0xAC, type = "ptr", name = "bone_overrides", points_to = "BoneOverridesBlock" },
+]
+
+[[layout]]
+name = "BoneOverridesBlock"
+size = 0x30
+fields = [
+  { offset = 0x00, type = "f32[4]", name = "angles", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x10, type = "f32[3]", name = "scale", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x1C, type = "f32[3]", name = "translation", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x28, type = "u8", name = "angles_on", special = [0, 1, 0xFF] },
+  { offset = 0x29, type = "u8", name = "scale_on", special = [0, 1, 0xFF] },
+  { offset = 0x2A, type = "u8", name = "translation_on", special = [0, 1, 0xFF] },
+  { offset = 0x2C, type = "f32", name = "neck_stretch", range = [-10.0, 10.0], special = [0.0, 1.0] },
+]
+
+[[function]]
+original = "func_80098480"
+rust = "BoneOverrides::set_switches"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "angles_on", type = "i32", range = [-1000, 1000], special = [0, 1, 0xFF, 0x100, 0x1FF, -1, 0x7FFFFFFF, -2147483648] },
+  { name = "translation_on", type = "i32", range = [-1000, 1000], special = [0, 1, 0xFF, 0x100, 0x1FF, -1, 0x7FFFFFFF, -2147483648] },
+]
+notes = "Both switches take the low byte of their argument; the scale's switch is not touched."
+
+[[function]]
+original = "func_80098494"
+rust = "BoneOverrides::set_angles"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "angle_0", type = "f32", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] },
+  { name = "angle_1", type = "f32", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] },
+  { name = "angle_2", type = "f32", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] },
+  { name = "angle_3", type = "f32", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] },
+]
+notes = "The four strap angles, stored whole."
+
+[[function]]
+original = "func_800984CC"
+rust = "BoneOverrides::set_translation"
+allow = ["func_800EE7F8"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "translation", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] },
+]
+notes = "The vector of the second argument into the translation (func_800EE7F8, the copy, runs for real)."
+
+[[function]]
+original = "func_800984F0"
+rust = "BoneOverrides::set_scale"
+allow = ["func_800EE7F8"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "scale", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] },
+]
+notes = "The scale's switch to 1 and the vector of the second argument into the scale."

@@ -1,0 +1,21 @@
+# Harness specification for bt_game_core::actors::player::abilities::deathmatch_ammo
+# (docs/VERIFICATION.md §4; wave 4c step K0-c, plan g6/abilities.md C44): the egg kind of an item
+# in a deathmatch (badeathmatch_entrypoint_4 of overlays/ba/deathmatch.c). A pure function of
+# its argument; the items 0x40 to 0x45 give the kinds 1 to 6, every other int none.
+#
+# Verification kind: pure (R-6.5); confirmed.
+module = "bt_game_core::actors::player::abilities::deathmatch_ammo"
+tu = "overlays/ba/deathmatch.c"
+overlay = "badeathmatch"
+verification = "pure"
+callees = "function"
+cases = 200
+
+[[function]]
+original = "badeathmatch_entrypoint_4"
+rust = "DeathmatchAmmo::egg_of_item"
+returns = "i32"
+inputs = [
+  { name = "item_id", type = "i32", range = [0x30, 0x50], special = [0x3F, 0x40, 0x41, 0x42, 0x43, 0x44, 0x45, 0x46, 0, -1, 0x7FFFFFFF, -2147483648, -2147483584] },
+]
+notes = "The kind of the item: 1 to 6 for 0x40 to 0x45, else 0."

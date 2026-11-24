@@ -1,7 +1,18 @@
-//! The face: the blink sequences, the eyes and the appearance block.
+//! The face: the blink sequences, the eyes and the appearance block (`core2/1E6E870.c`,
+//! `core2/1E79FD0.c`).
 //!
-//! Declared by wave 4c's step K0-D as an empty file; the plan `4c/g5/face.md` fills it in
-//! its own step (nothing is ported here yet).
+//! Declared by wave 4c's step K0-D; the plan `4c/g5/face.md` fills it in. Step K0-c ports the
+//! level-0 setters of the two blocks: [`EyeBlink::close_to_idle`] (`func_80095124`),
+//! [`EyeBlink::open`] (`func_8009518C`), [`Appearance::set_expression_after`] (`func_800A0D14`),
+//! [`Appearance::set_banjo_alone`] (`func_800A0D68`) and [`Appearance::set_feet`]
+//! (`func_800A0DB8`). `func_800A0714` (the part selectors) needs the player's blocks and the
+//! model world and is deferred (`mapping/deferred.toml`).
+//!
+//! Equivalence decisions:
+//! - The channel of an eyelid setter is an `int` in the original and indexes the four channels
+//!   without a test; a channel beyond the four writes beside the block. The callers pass
+//!   literals (glitch candidate): the port panics with a message of its own.
+//! - `func_8009518C` is declared `int` in the original and returns nothing a caller reads.
 
 /// T1. The blink sequence (`BaUnknown20`, 0xC bytes).
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -94,4 +105,149 @@ pub struct BlinkEntry {
     pub channel: u8,
     /// The time the eyelid takes to close.
     pub close_time: f32,
+}
+
+impl EyeBlink {
+    /// The channel `channel` of the four, or a panic for a channel beyond them (the original
+    /// writes beside the block; glitch candidate, the callers pass literals).
+    fn channel_mut(&mut self, channel: i32, setter: &str) -> &mut EyelidChannel {
+        usize::try_from(channel)
+            .ok()
+            .and_then(|channel| self.channels.get_mut(channel))
+            .unwrap_or_else(|| {
+                panic!("EyeBlink::{setter}: the channel {channel} is not one of the four channels (0 to 3)")
+            })
+    }
+
+    /// Starts a channel closing and then going back to idle, in `duration` seconds
+    /// (`func_80095124`: the state 5, the duration).
+    ///
+    /// # Panics
+    ///
+    /// For a channel outside 0 to 3 (the original writes beside the block).
+    #[doc(alias = "func_80095124")]
+    pub fn close_to_idle(&mut self, channel: i32, duration: f32) {
+        let channel = self.channel_mut(channel, "close_to_idle");
+        channel.state = EyelidState::CLOSING_TO_IDLE;
+        channel.duration = duration;
+    }
+
+    /// Starts a channel opening at once, in `duration` seconds (`func_8009518C`: the state 4,
+    /// the duration).
+    ///
+    /// # Panics
+    ///
+    /// For a channel outside 0 to 3 (the original writes beside the block).
+    #[doc(alias = "func_8009518C")]
+    pub fn open(&mut self, channel: i32, duration: f32) {
+        let channel = self.channel_mut(channel, "open");
+        channel.state = EyelidState::OPENING_NOW;
+        channel.duration = duration;
+    }
+}
+
+impl Appearance {
+    /// Sets the expression, after `delay` seconds (`func_800A0D14`; at once for a delay of 0).
+    ///
+    /// The delay and the pending expression are stored first; the expression itself changes
+    /// only for a delay equal to 0 (also -0), else the countdown of the update applies the
+    /// pending one. The expression keeps the low byte of its argument.
+    #[doc(alias = "func_800A0D14")]
+    pub fn set_expression_after(&mut self, expression: i32, delay: f32) {
+        self.expression_delay = delay;
+        self.pending_expression = expression as u8;
+        if delay == 0.0 {
+            self.expression = expression as u8;
+        }
+    }
+
+    /// Sets whether Banjo is alone (`func_800A0D68`; the low byte of the argument).
+    #[doc(alias = "func_800A0D68")]
+    pub fn set_banjo_alone(&mut self, value: i32) {
+        self.banjo_alone = value as u8;
+    }
+
+    /// Sets the shoes' feet (`func_800A0DB8`; the low byte of the argument).
+    #[doc(alias = "func_800A0DB8")]
+    pub fn set_feet(&mut self, value: i32) {
+        self.feet = value as u8;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn eyes() -> EyeBlink {
+        EyeBlink {
+            channels: [EyelidChannel {
+                duration: 0.0,
+                state: EyelidState::IDLE,
+            }; 4],
+        }
+    }
+
+    fn appearance() -> Appearance {
+        Appearance {
+            eyelids: [0.0; 2],
+            expression_delay: 9.0,
+            pending_expression: 9,
+            beak_pose: 1,
+            leg_pose: 2,
+            feet: 3,
+            expression: 4,
+            long_legs: 5,
+            pack_shown: 6,
+            idle_hands: 7,
+            casting_hands: 8,
+            torpedo_pose: 9,
+            first_person_part: 10,
+            banjo_alone: 11,
+        }
+    }
+
+    #[test]
+    fn eyelid_setters_write_state_and_duration_of_their_channel() {
+        let mut blink = eyes();
+        blink.close_to_idle(2, 0.09);
+        blink.open(3, 0.034);
+        assert_eq!(blink.channels[2].state, EyelidState::CLOSING_TO_IDLE);
+        assert_eq!(blink.channels[2].duration, 0.09);
+        assert_eq!(blink.channels[3].state, EyelidState::OPENING_NOW);
+        assert_eq!(blink.channels[3].duration, 0.034);
+        assert_eq!(blink.channels[0], eyes().channels[0]);
+        assert_eq!(blink.channels[1], eyes().channels[1]);
+    }
+
+    #[test]
+    #[should_panic(expected = "EyeBlink::close_to_idle: the channel 4 is not one of the four")]
+    fn a_fifth_channel_panics_in_close_to_idle() {
+        eyes().close_to_idle(4, 1.0);
+    }
+
+    #[test]
+    #[should_panic(expected = "EyeBlink::open: the channel -1 is not one of the four")]
+    fn a_negative_channel_panics_in_open() {
+        eyes().open(-1, 1.0);
+    }
+
+    #[test]
+    fn the_expression_changes_at_once_only_without_a_delay() {
+        let mut block = appearance();
+        block.set_expression_after(0x105, 0.2);
+        assert_eq!((block.pending_expression, block.expression), (5, 4));
+        assert_eq!(block.expression_delay, 0.2);
+        block.set_expression_after(0x106, -0.0);
+        assert_eq!((block.pending_expression, block.expression), (6, 6));
+        assert_eq!(block.expression_delay.to_bits(), (-0.0f32).to_bits());
+    }
+
+    #[test]
+    fn the_byte_setters_keep_the_low_byte() {
+        let mut block = appearance();
+        block.set_banjo_alone(0x1FF);
+        block.set_feet(-2);
+        assert_eq!((block.banjo_alone, block.feet), (0xFF, 0xFE));
+        assert_eq!(block.beak_pose, 1);
+    }
 }

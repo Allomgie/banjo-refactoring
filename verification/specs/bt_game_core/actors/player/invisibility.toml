@@ -1,0 +1,40 @@
+# Harness specification for bt_game_core::actors::player::appearance::invisibility
+# (docs/VERIFICATION.md §4; wave 4c step K0-c, plan g5/invisibility.md C4): the alpha reader
+# bainvisible_entrypoint_2 (overlays/ba/invisible.c). The block (0x7C bytes) is the object behind
+# the player's word at +0xA8; the two parts (0x30 bytes each) start at +0x1C, the alpha is the
+# float at +0xC of a part. The part is an int in the original with no test; the port panics beyond
+# the two (glitch candidate, DEVIATIONS), so the specification draws the part 0 and 1 only
+# (the callers pass those, plan Q-4c5-10); the panics are unit tests.
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+module = "bt_game_core::actors::player::appearance::invisibility"
+tu = "overlays/ba/invisible.c"
+overlay = "bainvisible"
+verification = "snapshot"
+callees = "tu"
+cases = 200
+
+[[layout]]
+name = "PlayerState"
+size = 0x19C
+fields = [
+  { offset = 0xA8, type = "ptr", name = "invisibility", points_to = "InvisibilityBlock" },
+]
+
+[[layout]]
+name = "InvisibilityBlock"
+size = 0x7C
+fields = [
+  { offset = 0x28, type = "f32", name = "alpha_first", range = [0.0, 1.0], special = [0.0, -0.0, 1.0, 0.5] },
+  { offset = 0x58, type = "f32", name = "alpha_second", range = [0.0, 1.0], special = [0.0, -0.0, 1.0, 0.5] },
+]
+
+[[function]]
+original = "bainvisible_entrypoint_2"
+rust = "Invisibility::alpha"
+returns = "f32"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "part", type = "i32", range = [0, 1], special = [0, 1] },
+]
+notes = "The part's alpha; the parts 0 and 1 only (beyond them the original reads beside the block)."

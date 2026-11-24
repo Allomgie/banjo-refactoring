@@ -1712,7 +1712,6 @@ rust_notes = "Split into two Rust files (player::model, player::eggs). Model: s1
 open_questions = "Role of the secondary model slot at +0x90 (first-person hands vs. split-up Kazooie) and of the companion actor 0x215 (shadow/marker?) is not confirmed. Egg ids per list index not mapped."
 status = "planned"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::actors::player::appearance"
@@ -1761,7 +1760,6 @@ rust_notes = "Small fixed array of tween channels -> [EyeChannel; 4] with an enu
 open_questions = "Whether channels are truly eyelids (vs. other facial blend) is inferred from the part selectors; channels 2 and 3 are unused."
 status = "planned"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::actors::player::appearance"
@@ -1892,7 +1890,6 @@ rust_notes = "Bone override part belongs next to the player model (closure/hook 
 open_questions = "Which states set the bone overrides (aiming? backpack?) is not visible; meaning of climb flags 0x2D/0x2F and type 2's extra float (0x30) unknown."
 status = "in_progress"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::actors::player::appearance"
@@ -2194,7 +2191,6 @@ rust_notes = "Raw u8 sfx handles -> owned handle type with Drop. Implicit-argume
 open_questions = "Exact semantics of the flag bits above 0xFFF in sound ids (only 0x4000 is handled here)."
 status = "planned"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::actors::player::effects"
@@ -2325,7 +2321,6 @@ rust_notes = "Asset-id switch -> per-model data table/enum. func_800A0FD8 uses a
 open_questions = "Meaning of individual part slots (9/15, 10/16, 34-47, 50-57) - likely eyes/beak/feathers but not provable from this code alone."
 status = "in_progress"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::actors::player::appearance"
