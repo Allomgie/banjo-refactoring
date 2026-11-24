@@ -25192,3 +25192,240 @@ summary = "T3 fixed. The table `D_80117EC0`: rows by map, then the row every oth
 #   StateScript         declared in bt_game::actors::player        (catalogue name: StateScriptKind)
 #
 # The coordinator decides whether the catalogue follows the declaration or the other way round.
+
+# Wave 4c step K0-F (worker w2): the egg types of plan g6/eggs.md §4 (T1 and what it holds),
+# declared in bt_game_core::actors::player::abilities::eggs::common. The existing agent-pass
+# entries EggLifecycleFlags, EggPendingFlags and EggInstanceState (same module) are partial views of
+# the egg's data block 0, which EggState is now: the coordinator may fold them in as aliases.
+
+[[type]]
+name = "EggState"
+module = "bt_game::actors::player::abilities::eggs::common"
+kind = "struct"
+size = 0x4C
+origin = ["src/overlays/su/egg.c:EggSoundPosition61"]
+aliases = ["src/overlays/su/egg.c:EggTimeState", "src/overlays/su/egg.c:EggHomingState", "src/overlays/su/egg.c:EggEventFlags", "src/overlays/su/egg.c:EggLightState", "src/overlays/ch/egg/clockwork.c:ClockworkData", "src/overlays/ch/egg/clockwork.c:ClockworkEggLaunchState", "src/overlays/ch/egg/clockwork.c:ClockworkEggEventState"]
+aliases_note = "The egg's data block 0 (the block func_80100094 hands out for the egg actor), seen by the TUs of the shared egg code and of the clockwork egg through their own partial structs; each reads some of the fields below by offset. The block has 0x4C bytes (EggSoundPosition61 covers the most). +0x10 is written every step with -9000.0 and read nowhere (O10): not kept."
+source = "porter"
+confidence = "high"
+summary = "The state every egg shares: the sprite's clock, the contact and bounce counters of the motion, the homing, the age, the surface word of the last hit, the homing mode, the flag bits, the owner's slot, the point light and the position the light was put at last. The clockwork egg keeps a history of three points in it (the original: a handle at +0x2C to a block of three points)."
+
+[[type.field]]
+offset = 0x00
+name = "sprite"
+c_name = "EggSpriteClock"
+c_type = "EggSpriteClock"
+rust_type = "EggSprite"
+meaning = "the sprite's clock: speed, time, frame count"
+confidence = "high"
+evidence = "func_8080000C_suegg, func_80800064_suegg, suegg_entrypoint_1"
+
+[[type.field]]
+offset = 0x0C
+name = "contact"
+c_name = "state[12]"
+c_type = "u8"
+rust_type = "bool"
+meaning = "the egg touched something this step; only the literals 0 and 1 are stored (O1)"
+confidence = "high"
+evidence = "func_8080012C_sueggmove, func_80800108_sueggmove, sueggmove_entrypoint_3"
+
+[[type.field]]
+offset = 0x0D
+name = "bounce_timer"
+c_name = "state[13]"
+c_type = "u8"
+rust_type = "u8"
+meaning = "the frames before the next bounce may set the contact: 8 at a bounce, counted down by sueggmove_entrypoint_9"
+confidence = "high"
+evidence = "func_80800108_sueggmove"
+
+[[type.field]]
+offset = 0x0E
+name = "bounces"
+c_name = "state[14]"
+c_type = "u8"
+rust_type = "u8"
+meaning = "0: the egg sticks to the surface it hits; else it bounces"
+confidence = "medium"
+evidence = "sueggmove_entrypoint_5, func_8080012C_sueggmove"
+
+[[type.field]]
+offset = 0x0F
+name = "moving"
+c_name = "state[15]"
+c_type = "u8"
+rust_type = "u8"
+meaning = "stored by sueggmove_entrypoint_8, tested for 1"
+confidence = "medium"
+evidence = "sueggmove_entrypoint_8, sueggmove_entrypoint_4"
+
+[[type.field]]
+offset = 0x14
+name = "homing"
+c_name = "homing"
+c_type = "u8[0x1C]"
+rust_type = "Homing"
+meaning = "the missile homing's block (4d T22); +0x24 of the block is unused"
+confidence = "medium"
+evidence = "EggHomingState, suegg_entrypoint_11 and _16"
+
+[[type.field]]
+offset = 0x28
+name = "trail_timer"
+c_name = "state[0x28]"
+c_type = "f32"
+rust_type = "f32"
+meaning = "the trail's timer of the egg kinds"
+confidence = "medium"
+evidence = "suegg_entrypoint_11, ClockworkEmitState1408"
+
+[[type.field]]
+offset = 0x2C
+name = "clockwork_history"
+c_name = "history_handle"
+c_type = "s16"
+rust_type = "Option<Box<[Vec3; 3]>>"
+meaning = "the clockwork egg's history: a handle to a block of three points; the port owns the block"
+confidence = "high"
+evidence = "func_808007DC_cheggclockwork"
+
+[[type.field]]
+offset = 0x30
+name = "age"
+c_name = "timer"
+c_type = "f32"
+rust_type = "f32"
+meaning = "seconds since the launch; counted up by the update"
+confidence = "high"
+evidence = "suegg_entrypoint_12, _14, _16"
+
+[[type.field]]
+offset = 0x34
+name = "surface"
+c_name = "state[0x34]"
+c_type = "s32"
+rust_type = "i32"
+meaning = "the surface word of the last hit"
+confidence = "high"
+evidence = "func_8080012C_sueggmove, sueggmove_entrypoint_2"
+
+[[type.field]]
+offset = 0x38
+name = "homing_mode"
+c_name = "mode"
+c_type = "u8"
+rust_type = "HomingMode"
+meaning = "1 off, 2 starting, 3 on; every writer stores a literal (O2)"
+confidence = "high"
+evidence = "suegg_entrypoint_11, _16"
+
+[[type.field]]
+offset = 0x39
+name = "flags"
+c_name = "state[0x39]"
+c_type = "u8"
+rust_type = "EggFlags"
+meaning = "the egg's flag bits (finished 0x80, quiet 0x40, drop light 0x20, velocity trail 0x10, controllable 0x08)"
+confidence = "high"
+evidence = "CodexEggFlags, EggEventFlags, suegg_entrypoint_2, _4, _17"
+
+[[type.field]]
+offset = 0x3A
+name = "owner"
+c_name = "owner"
+c_type = "s16"
+rust_type = "PlayerSlot"
+meaning = "the slot of the player that laid or fired the egg"
+confidence = "high"
+evidence = "suegg_entrypoint_6, _7, _11, _14"
+
+[[type.field]]
+offset = 0x3C
+name = "light"
+c_name = "light"
+c_type = "void *"
+rust_type = "Option<LightId>"
+meaning = "the egg's point light, or NULL"
+confidence = "high"
+evidence = "suegg_entrypoint_2, _21, _22"
+
+[[type.field]]
+offset = 0x40
+name = "light_last_position"
+c_name = "last_pos"
+c_type = "f32[3]"
+rust_type = "Vec3"
+meaning = "where the light was put last"
+confidence = "high"
+evidence = "suegg_entrypoint_21, _22"
+
+[[type]]
+name = "EggSprite"
+module = "bt_game::actors::player::abilities::eggs::common"
+kind = "struct"
+size = 0xC
+origin = ["src/overlays/su/egg.c:EggSpriteClock"]
+aliases = []
+source = "porter"
+confidence = "high"
+summary = "The clock of an egg's sprite: how fast it runs, where it is in frames, and the sprite's frame count; the frame shown is the clock modulo the count."
+
+[[type.field]]
+offset = 0x0
+name = "speed"
+c_name = "speed"
+c_type = "f32"
+meaning = "how fast the clock runs"
+confidence = "high"
+evidence = "func_80800064_suegg"
+
+[[type.field]]
+offset = 0x4
+name = "time"
+c_name = "time"
+c_type = "f32"
+meaning = "the clock, in frames"
+confidence = "high"
+evidence = "func_80800064_suegg"
+
+[[type.field]]
+offset = 0x8
+name = "frames"
+c_name = "frame_count"
+c_type = "s32"
+meaning = "the sprite's frame count; 0 divides by zero in the original"
+confidence = "high"
+evidence = "func_8080000C_suegg, func_80800064_suegg"
+
+[[type]]
+name = "Homing"
+module = "bt_game::subsystems::combat::homing"
+kind = "struct"
+size = 0x10
+origin = ["src/overlays/su/missilehome.c:MissileS"]
+aliases = []
+aliases_note = "Plan g6/eggs T1 embeds 4d's T22 at +0x14 of the egg's block. Until the module of 4d exists, step K0-F declares the type in eggs::common (a stand-in with the fields of the group plan's `up.rs`)."
+source = "porter"
+confidence = "medium"
+summary = "A projectile's homing: which searcher and target player, the tracked kind, the turn rate and mode, and the link to the tracked marker."
+
+[[type]]
+name = "HomingMode"
+module = "bt_game::actors::player::abilities::eggs::common"
+kind = "enum"
+size = 0x1
+origin = []
+source = "porter"
+confidence = "high"
+summary = "What the egg's homing does: Off (1), Starting (2, set at the spawn when the homing cheat is on), On (3, set by the first update). Every writer stores a literal; 0 (a block before the spawn wrote it) is not drawable."
+
+[[type]]
+name = "EggFlags"
+module = "bt_game::actors::player::abilities::eggs::common"
+kind = "flags"
+size = 0x1
+origin = []
+source = "porter"
+confidence = "high"
+summary = "The egg's flag byte at +0x39: finished 0x80 (hit or done), quiet 0x40 (removed without the burst), drop light 0x20 (the light is freed, not handed to the fader), velocity trail 0x10 (the normal egg's trail follows the velocity), controllable 0x08 (the clockwork egg is steered)."

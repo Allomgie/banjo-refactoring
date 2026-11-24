@@ -6,6 +6,8 @@
 # bytes. The ids of the two searches are drawn from a small range so that rows match, with the
 # halfword's ends and values outside it as special values. The kind of the field reads is drawn
 # 0 to 7 (the table's rows; a kind beyond it reads beside the table, the port panics: unit tests).
+# Wave 4c step K0-F adds gcegg_entrypoint_6 and _7 (the availability and the hit kind): the
+# ability test (func_800C6E38) and the multiplayer test (func_800D3948) are stubs with drawn answers.
 #
 # Verification kind: pure (R-6.5) with the table as state; confirmed.
 module = "bt_game_core::actors::player::abilities::eggs::types"
@@ -90,3 +92,27 @@ inputs = [
   { name = "egg", type = "i32", range = [0, 7], special = [0, 7] },
 ]
 notes = "The row's item byte."
+
+[[function]]
+original = "gcegg_entrypoint_6"
+rust = "egg_available"
+returns = "i32"
+stubs = [
+  { callee = "func_800C6E38", args = ["i32"], returns = "i32", value = "random_bool" },
+]
+inputs = [
+  { name = "egg", type = "i32", range = [0, 7], special = [0, 7] },
+]
+notes = "True for the ability 0x3C (the row's ability byte), else the stub's answer for the ability; the ability is asked only when it is not 0x3C."
+
+[[function]]
+original = "gcegg_entrypoint_7"
+rust = "egg_hit_kind"
+returns = "i32"
+stubs = [
+  { callee = "func_800D3948", returns = "i32", value = "random_bool" },
+]
+inputs = [
+  { name = "egg", type = "i32", range = [0, 7], special = [0, 7] },
+]
+notes = "1 outside multiplayer, else the row's hit-kind byte."

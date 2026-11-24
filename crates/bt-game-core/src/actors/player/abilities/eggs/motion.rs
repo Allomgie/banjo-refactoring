@@ -1,4 +1,165 @@
-//! The eggs' motion: the step, the bounce, the launch clip.
+//! The eggs' motion: the step, the bounce, the launch clip (`overlays/su/eggmove.c`).
 //!
-//! Declared by wave 4c's step K0-D as an empty file; the plan `4c/g6/eggs.md` fills it in
-//! its own step (nothing is ported here yet).
+//! Declared by wave 4c's step K0-D; the plan `4c/g6/eggs.md` fills it in. Step K0-F ports the
+//! level-0 functions: [`record_hit_marker`] (`sueggmove_entrypoint_0`), [`contact`] (`_3`),
+//! [`set_bounces`] (`_5`), [`set_fall`] (`_6`), [`set_velocity`] (`_7`), [`set_moving`] (`_8`),
+//! [`clip_launch`] (`_10`) and [`next_position`] (`func_80800000_sueggmove`); the bounce's start
+//! (`func_80800108_sueggmove`) is [`EggState::start_bounce`](super::common::EggState).
+//!
+//! Equivalence decisions:
+//! - `_7` is a K&R call: its source is the caller's second argument (`[D]`); the port takes the
+//!   velocity as a parameter.
+//! - `_10` discards the hit of the cast; the end point moves to the hit, as in the original.
+//! - The original's functions that return a point through a hidden pointer return it by value.
+
+use super::common::EggActorBounds;
+use crate::actors::framework::array::ActorIndex;
+use crate::actors::framework::markers::MarkerId;
+use crate::subsystems::collision::CollisionWorld;
+use crate::world::spatial::SurfaceFlags;
+use bt_core::math::vec3::{Vec3, add, scale_into};
+
+/// Remembers the marker `hit` as the partner of the actor of the marker `egg`
+/// (`sueggmove_entrypoint_0`).
+#[doc(alias = "sueggmove_entrypoint_0")]
+pub fn record_hit_marker<W: EggActorBounds>(world: &mut W, hit: Option<MarkerId>, egg: MarkerId) {
+    let actor = world.actors().of_marker(world.markers(), egg);
+    world.actors_mut().get_mut(actor).partner = hit;
+}
+
+/// Whether the egg touched something and the bounce timer has not run out
+/// (`sueggmove_entrypoint_3`).
+#[must_use]
+#[doc(alias = "sueggmove_entrypoint_3")]
+pub fn contact<W: EggActorBounds>(world: &mut W, actor: ActorIndex) -> bool {
+    world.egg_state(actor).contact
+}
+
+/// Sets how often the egg has bounced (`sueggmove_entrypoint_5`).
+#[doc(alias = "sueggmove_entrypoint_5")]
+pub fn set_bounces<W: EggActorBounds>(world: &mut W, actor: ActorIndex, bounces: u8) {
+    world.egg_state_mut(actor).bounces = bounces;
+}
+
+/// Sets the egg's gravity and its terminal fall speed (`sueggmove_entrypoint_6`).
+#[doc(alias = "sueggmove_entrypoint_6")]
+pub fn set_fall<W: EggActorBounds>(world: &mut W, actor: ActorIndex, gravity: f32, terminal: f32) {
+    world.motion_mut(actor).vertical = gravity;
+    world.actors_mut().get_mut(actor).target_yaw = terminal;
+}
+
+/// Sets the egg's velocity (`sueggmove_entrypoint_7`).
+#[doc(alias = "sueggmove_entrypoint_7")]
+pub fn set_velocity<W: EggActorBounds>(world: &mut W, actor: ActorIndex, velocity: &Vec3) {
+    world.motion_mut(actor).velocity = *velocity;
+}
+
+/// Sets whether the egg moves by itself (`sueggmove_entrypoint_8`).
+#[doc(alias = "sueggmove_entrypoint_8")]
+pub fn set_moving<W: EggActorBounds>(world: &mut W, actor: ActorIndex, moving: u8) {
+    world.egg_state_mut(actor).moving = moving;
+}
+
+/// The surfaces a launch passes through.
+const LAUNCH_SKIP: SurfaceFlags = SurfaceFlags(0x0242_00A0);
+/// How far from a wall a launch stops.
+const LAUNCH_MARGIN: f32 = 15.0;
+
+/// Clips a launch from `from` to `to` against the world: the end stops at the wall, 15 short
+/// (`sueggmove_entrypoint_10`).
+#[must_use]
+#[doc(alias = "sueggmove_entrypoint_10")]
+pub fn clip_launch<W: CollisionWorld>(world: &mut W, from: &Vec3, to: Vec3) -> Vec3 {
+    let mut end = to;
+    let mut normal = Vec3::ZERO;
+    let _ = world.segment_hit_with_margin(from, &mut end, &mut normal, LAUNCH_SKIP, LAUNCH_MARGIN);
+    end
+}
+
+/// Where the egg goes this frame from `position`: gravity pulls the vertical speed down to the
+/// terminal fall speed, and the step is the velocity times the frame time
+/// (`func_80800000_sueggmove`).
+///
+/// Changes the egg's vertical velocity; the position is the caller's to set.
+#[must_use]
+#[doc(alias = "func_80800000_sueggmove")]
+pub fn next_position<W: EggActorBounds>(world: &mut W, actor: ActorIndex, position: &Vec3) -> Vec3 {
+    let delta = world.frame_time().delta();
+    let terminal = world.actors().get(actor).target_yaw;
+    let motion = world.motion_mut(actor);
+    motion.velocity.y += motion.vertical * delta;
+    if motion.velocity.y < terminal * delta {
+        motion.velocity.y = terminal * delta;
+    }
+    let velocity = motion.velocity;
+    let mut step = Vec3::ZERO;
+    scale_into(&mut step, &velocity, delta);
+    let mut next = Vec3::ZERO;
+    add(&mut next, position, &step);
+    next
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::common::tests::world_with_one_actor;
+    use super::*;
+
+    const EGG: ActorIndex = ActorIndex(0);
+
+    #[test]
+    fn the_fall_is_stored_in_the_motion_and_the_header() {
+        let mut world = world_with_one_actor();
+        set_fall(&mut world, EGG, -2200.0, -100000.0);
+        assert_eq!(world.motion.vertical, -2200.0);
+        assert_eq!(world.framework.actors.get(EGG).target_yaw, -100000.0);
+    }
+
+    #[test]
+    fn the_small_setters_store_their_argument() {
+        let mut world = world_with_one_actor();
+        set_bounces(&mut world, EGG, 1);
+        set_moving(&mut world, EGG, 2);
+        set_velocity(&mut world, EGG, &Vec3::new(1.0, 2.0, 3.0));
+        assert_eq!(world.egg.bounces, 1);
+        assert_eq!(world.egg.moving, 2);
+        assert_eq!(world.motion.velocity, Vec3::new(1.0, 2.0, 3.0));
+        assert!(!contact(&mut world, EGG));
+        world.egg.contact = true;
+        assert!(contact(&mut world, EGG));
+    }
+
+    #[test]
+    fn the_hit_marker_is_the_partner_of_the_egg_s_actor() {
+        let mut world = world_with_one_actor();
+        let egg = world.framework.markers.get_mut(MarkerId(3));
+        egg.actor_slot = 0;
+        record_hit_marker(&mut world, Some(MarkerId(7)), MarkerId(3));
+        assert_eq!(world.framework.actors.get(EGG).partner, Some(MarkerId(7)));
+        record_hit_marker(&mut world, None, MarkerId(3));
+        assert_eq!(world.framework.actors.get(EGG).partner, None);
+    }
+
+    #[test]
+    fn gravity_pulls_the_egg_down_to_the_terminal_speed() {
+        let mut world = world_with_one_actor();
+        world.time = bt_core::time::FrameTime::from_parts(0.5, 0);
+        world.motion.vertical = -100.0;
+        world.motion.velocity = Vec3::new(10.0, 0.0, -4.0);
+        world.framework.actors.get_mut(EGG).target_yaw = -60.0;
+        let next = next_position(&mut world, EGG, &Vec3::new(1.0, 1.0, 1.0));
+        // The vertical speed is -50 after gravity, above the bound of -30 (terminal speed times
+        // the frame time): -30.
+        assert_eq!(world.motion.velocity.y, -30.0);
+        assert_eq!(next, Vec3::new(6.0, -14.0, -1.0));
+    }
+
+    #[test]
+    fn the_terminal_speed_does_not_slow_a_rising_egg() {
+        let mut world = world_with_one_actor();
+        world.time = bt_core::time::FrameTime::from_parts(0.5, 0);
+        world.motion.velocity.y = 200.0;
+        world.framework.actors.get_mut(EGG).target_yaw = -60.0;
+        let _ = next_position(&mut world, EGG, &Vec3::ZERO);
+        assert_eq!(world.motion.velocity.y, 200.0);
+    }
+}

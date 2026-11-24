@@ -40,3 +40,7 @@ None: the plan names no entry of `mapping/deferred.toml` for these functions.
 - Runner: `cargo fmt`, `cargo clippy --release --all-targets -- -D warnings` (one lint, `unnecessary_lazy_evaluations` in the shoes adapter, fixed), `cargo test --release -p port_tests --test <adapter> -- --nocapture`: pass, 0 mismatches in every row above.
 - The whole suite (`gate_full.sh 2 --no-stamp`) and the mutation job run once for all 12 plans of this step (K0-c); their results are in the final answer to the coordinator (mutation round 1: ticket w2-0001, 90 mutants, 90 caught by the oracle, `mut/w2-0001/result.md`).
 - No rustc ICE occurred.
+
+## Step K0-F: `gcegg_entrypoint_6` and `_7`
+
+Ported as `egg_available` and `egg_hit_kind` (`abilities/eggs/types.rs`), oracle entries in `egg_types.toml` (402–410 cases, 0 mismatches). Details in `actors_player_k0f_4c.md`.

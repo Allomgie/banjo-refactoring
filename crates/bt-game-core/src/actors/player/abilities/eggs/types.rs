@@ -5,8 +5,9 @@
 //! [`EggTypes::kind_of_actor_id`] (`gcegg_entrypoint_1`), [`EggTypes::selection_sound`]
 //! (`gcegg_entrypoint_2`), [`EggTypes::jingle`] (`gcegg_entrypoint_3`),
 //! [`EggTypes::sparkle_colour`] (`gcegg_entrypoint_4`) and [`EggTypes::item`]
-//! (`gcegg_entrypoint_5`). The two functions that ask the world (`gcegg_entrypoint_6` and `_7`)
-//! are not here.
+//! (`gcegg_entrypoint_5`), and the two functions that ask the world, [`egg_available`]
+//! (`gcegg_entrypoint_6`) and [`egg_hit_kind`] (`gcegg_entrypoint_7`); the table is the roster's
+//! ([`Players::egg_types`](crate::actors::player::Players::egg_types)).
 //!
 //! Equivalence decisions:
 //! - The original searches the 14-byte records unrolled by four; the port searches them in
@@ -15,7 +16,9 @@
 //! - The field reads index the table with the kind and no test. A kind beyond the table reads
 //!   beside it there (a glitch candidate; the callers keep to the table): the port panics.
 
-use crate::actors::player::EggKind;
+use crate::actors::player::{AbilityId, EggKind, PlayersState};
+use crate::session::SessionWorld;
+use crate::subsystems::progress::ProgressWorld;
 
 /// T4. The egg table (`gc/egg`).
 #[derive(Default)]
@@ -94,6 +97,36 @@ impl EggTypes {
     #[doc(alias = "gcegg_entrypoint_5")]
     pub fn item(&self, kind: EggKind) -> u8 {
         self.row(kind).item
+    }
+}
+
+/// The ability a row names when the egg needs none: the egg is always available.
+const ALWAYS_AVAILABLE: u8 = 0x3C;
+
+/// Whether the player has the egg: its row's ability is the "always" value, or the ability is
+/// learned (`gcegg_entrypoint_6`). The ability is asked only for the other rows.
+///
+/// # Panics
+/// As [`EggTypes::row`].
+#[must_use]
+#[doc(alias = "gcegg_entrypoint_6")]
+pub fn egg_available<W: PlayersState + ProgressWorld>(world: &mut W, kind: EggKind) -> bool {
+    let ability = world.players().egg_types.row(kind).ability;
+    ability == ALWAYS_AVAILABLE || world.ability_learned(AbilityId(i32::from(ability)))
+}
+
+/// What the egg of a kind does to what it hits: 1 outside a multiplayer game, else the row's
+/// hit kind (`gcegg_entrypoint_7`). The row is read only in a multiplayer game.
+///
+/// # Panics
+/// As [`EggTypes::row`], in a multiplayer game.
+#[must_use]
+#[doc(alias = "gcegg_entrypoint_7")]
+pub fn egg_hit_kind<W: PlayersState + SessionWorld>(world: &mut W, kind: EggKind) -> u8 {
+    if world.in_multiplayer() {
+        world.players().egg_types.row(kind).hit_kind
+    } else {
+        1
     }
 }
 

@@ -1,0 +1,48 @@
+# Harness specification for bt_game_core::actors::player::abilities::eggs::clockwork
+# (docs/VERIFICATION.md §4; wave 4c step K0-F, plan g6/egg_kinds.md C15): the start of the
+# clockwork egg's position history (overlays/ch/egg/clockwork.c). The original allocates a block
+# of three points through a handle (func_8001B668, func_8001B798: stubs, the block is an object)
+# and stores the handle (a halfword at +0x2C of the data block) and the point three times; the
+# port owns the block in the egg's state, the adapter writes the handle and the points back.
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+module = "bt_game_core::actors::player::abilities::eggs::clockwork"
+tu = "overlays/ch/egg/clockwork.c"
+overlay = "cheggclockwork"
+verification = "snapshot"
+callees = "function"
+cases = 200
+
+[[layout]]
+name = "Actor"
+size = 0x78
+fields = []
+
+[[layout]]
+name = "ClockworkBlock"
+size = 0x4C
+fields = [
+  { offset = 0x2C, type = "i16", name = "history_handle" },
+]
+
+[[layout]]
+name = "History"
+size = 0x24
+fields = [
+  { offset = 0x0, type = "f32[9]", name = "points", range = [-1000.0, 1000.0], special = [0.0] },
+]
+
+[[function]]
+original = "func_808007DC_cheggclockwork"
+rust = "start_history"
+allow = ["func_800EE7F8"]
+stubs = [
+  { callee = "func_80100094", args = ["ptr", "i32"], returns = "ptr", object = { type = "ClockworkBlock*", name = "block" } },
+  { callee = "func_8001B668", args = ["i32", "i32"], returns = "i16", value = "random" },
+  { callee = "func_8001B798", args = ["i32"], returns = "ptr", object = { type = "History*", name = "history" } },
+]
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "pos", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+]
+notes = "The handle of a new block of 0x24 bytes is stored, its three points are the position."
