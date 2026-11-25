@@ -1,0 +1,299 @@
+# Plan 5a-4 U1: `interactables::battery` (from `ch/factory/battery.c`, decomp `dd255b2`)
+
+> **Progress note (group planner 5a-4; updated at clean points).**
+> - **The cut (fixed):** U1 `battery.md` (battery, 22 with Q-5a1-8),
+>   U2 `fire_torch.md` (34), U3 `bubble_elevator.md` (bubble elevator,
+>   cannon, onion platform: 27), U4 `cable_car.md` (cable car, dumbwaiter:
+>   35), U5 `beanstalk_patch.md` (beanstalk patch, coin box, link-pipe fan,
+>   UFO generators: 33). 150 + 1 = 151 functions.
+> - **Read in full:** all eleven TUs of the group (`beanstalkseed.c`,
+>   `bubbleelevator.c` with its header, `cablecar.c`, `dumbwaiterlift.c`,
+>   `factory/battery.c`, `fair/coinbox.c`, `fantasy/cannon.c`,
+>   `fantasy/onion.c`, `fire/gen.c`, `lagoon/ufoint.c`, `linkpipefan.c`);
+>   5-0 `INTERFACE.md`; 5a-1 `door.md`, `lobby_door.md` (the battery
+>   door's demand); 5a-2 `switch.rs`; 4a `INTERFACE.md` §4.1 to §4.6; 4c-6
+>   `taxi_pack.md` §2, §5; 4d L6 `registry.md` (G3, T9); the callees' rows
+>   (`workers/p5/g5a4/out/callees.txt`, 311 callees).
+> - **Done:** U1 (this plan, `src/battery.rs`), U2 (`fire_torch.md`,
+>   `src/fire_torch.rs`; assembly of the glow getters read), U3
+>   (`bubble_elevator.md`, `src/bubble_elevator.rs`, `src/cannon.rs`,
+>   `src/onion_platform.rs`; the cannon's K&R helpers read in the
+>   assembly), U4 (`cable_car.md`, `src/cable_car.rs`,
+>   `src/dumbwaiter_lift.rs`; U3 corrected for Q-5a4-10), U5
+>   (`beanstalk_patch.md` and four files), `cargo check` (no errors), the
+>   group report (the last section of this file). Open questions
+>   Q-5a4-1 to Q-5a4-15.
+> - **State: done.** 151 functions in five plans.
+
+## 1. Summary
+
+The Grunty Industries battery: a carriable kind (0x28C) that wanders its
+territory on a route, shocks the player who touches it, can be stunned
+with an egg, driven by the player (`kit::joy`), picked up into the taxi
+pack (4c-6, a passenger with its own slot 3 to 6 by placement) and
+dropped at its floor's socket, where it sets the floor's flag that opens
+5a-1's battery door. 22 functions: the TU's battery part (21) and the
+battery's descriptor getter `chfactorybattery_entrypoint_1`, which the
+mapping gave to 5a-1 by mistake (Q-5a1-8, answered: it moves here). The
+door's three functions and `chfactorybattery_entrypoint_2` stay 5a-1's;
+of the shared variables only `floor_flag` (F8) crosses: 5a-1 calls it.
+
+## 2. Contract (ids C…)
+
+No float wrap. Random draws: F15 (`random_int_in(1, 4)`), F14 (one
+`next_float_in`), F18 states 8 and 10 (F15's draw) — the number and order
+of draws are behaviour.
+
+| Id | Original | Reads / writes | Calls, in order | Stop points | Raw values | Argument domain |
+|---|---|---|---|---|---|---|
+| C1 | `chfactorybattery_entrypoint_0` | – | – | none | – | – |
+| C2 | `func_8080000C` | w position | `nearest_prop_point(0x28C, position, actor)`; copy | none | – | Q-5a4-1: the point when nothing is found |
+| C3 | `func_80800050` (0x44) | w ids bits 8..0, scale, rotation y, lifecycle bit 24 | `taxi_slot_state(slot)`; by state: 1 → scale 0.45, C20(6), bit 24; 3 → scale, `taxi_start_drop(actor, 4)`; 4 → F11, rotation y, scale, `taxi_start_flight(actor, point, 3)`; 6 and others → nothing; then a placed actor (placement 0) stores the slot | none | the slot's low nine bits stored | slot from 4c-6's event (3 to 6); state 4 off the four maps: F11 `None` (panic, §9) |
+| C4 | `func_8080019C` | – | queue `taxi_spawn_passenger_later` with the slot, the point's three words, the yaw's bits, the extra | none | the point and yaw as words (O8) | as 4c-6 hands them |
+| C5 | `func_808001F8` (0x95) | w scale, collision scale, lifecycle bits 24, 28..27; state | presentation bit 5 decides (Q-5a4-4); F12, F10, `taxi_claim(actor, slot, BATTERY, 3)`, F7, `mark_for_deletion`; F13; C20(own state); off states 3, 4, 5, 13: no territory → C2, `route_at_position`; `reset_route` | none | – | the bit's two arms; slot 0 and not; flags set and not |
+| C6 | `func_808003C0` | w socket | F7, F9, F11, `distance` | none | the point written only on the floor arm | inside 1000 and not |
+| C7–C9 | `func_80800444`, `_480`, `_4E8` | – | `current_map` (F9 calls it up to four times, in order), `progress_flag` | none | 0 for another map (F8) | the four maps and others |
+| C10 | `func_80800558` [D] | – | F12 (the caller's actor passes through), `progress_flag(0x1B1 + slot)` | none | the flag test is the result (asm: `v0` passes) | slot 0 to 6 |
+| C11 | `func_80800580` [K&R] | out point | `current_map`; `set` with the map's literal point | none | – | others: point unwritten, yaw 0 → `None` |
+| C12 | `func_80800678` | r ids word | – | none | placement 0x51, 0x5C, 0x63, 0x65 → 3 to 6; placement 0 → bits 8..0; else 0 | every placement |
+| C13 | `func_808006E4` | w light (`target_pitch` bits) | `scaled_model_radius` twice; `new_light`; then flags 3, radii, unlit | none | the handle in the float's bits (Q-5-4 (a)) | a full list: `None` stored |
+| C14 | `func_80800760` | r light, state, spark part | `bone_position(4)`; light set: by state colour, place, lit; F14's random lerp | none | – | no bone or no light: nothing |
+| C15–C17 | `_8C8`, `_948`, `_9C8` | spark part; sounds; push-out | `random_int_in(1, 4)`; `play_one_shot_at(…, 0.5)`, `update_loop_sound`; `push_out_of_cylinder(main, position, height, 0, radius/4)` | none | – | each state |
+| C18 | `func_80800AB8` | state, timer, local `Motion`, blocks 0 and 1, yaw targets, bit 20, spark part, variant (route node) | by state (§7); then C17, C16, C15, C14, `taxi_store_position(slot)` | none | the variant field holds the route node (`unk74_7`, N22) | each state; `case 10` runs into 8 |
+| C19 | `func_80801040` | state | §7's message table | **0x29:** the float→int of collision scale × 120, before the store to the marker's `centre.y` (O9) | the low 16 bits stored | collision scale from 4a g3 (finite) |
+| C20 | `func_8080130C` | spark part, timer, `Motion::speed`, blocks 0 and 1, bit 20 | by state: 1, 9 timer 6; 6 speed 800, blocks made (R-zero), `start_route`, `stop_stun_fx`; 7, 10 `hit` (5) from the position, timer 1; 8 bit 20 off, part 0, timer 0, `stop_stun_fx`; 5 F8, set the floor flag and `0x1B1 + slot`, then 13: `set_collidable(false)`; `play_animation` | none | – | 1 to 13 |
+| C21 | `func_808014C0` [D: no result] | block 0 | `stop_stun_fx` when present | none | – | – |
+| C22 | `chfactorybattery_entrypoint_1` | – | – | none | – | – |
+
+## 3. State
+
+- Local block (+0x18, 0x20 bytes): `Motion` (R-motion; word 3 is the
+  speed the route and the drive set).
+- Data block 0: `StunFx` (4a g1 T9, 8 bytes); data block 1: `RouteState`
+  (`kit::route`, 12 bytes). The descriptor's sizes are 0: C20 makes both
+  (R-zero, `or_default`), in that order.
+- Actor fields (L1): `target_pitch` (the light, a word), `target_yaw`
+  (the route's aim, f32), `timer`, `scale`, `rotation`, variant (the route
+  node), ids bits 8..0 (`kind_value`), lifecycle bits 20 (`kind_latch`),
+  24 and 28..27 (written only, §8), presentation bits 23..20
+  (`kind_index`) and bit 5 (read, Q-5a4-4), territory group and volume,
+  the marker's `centre.y` (stage F, C4).
+- ROM: `BatteryData` (T1). No global of its own.
+
+## 4. Types (ids T…)
+
+- **T1** `BatteryData` [fixed K6]: two light colours, the stun and spark
+  sound descriptors (`SoundDesc`, O14), the speed curve.
+- **T2, T3** the data blocks are the kits' types (aliases, fixed).
+- **T4** `states` [fixed O2: constants of `AnimationIndex`; the number
+  feeds `play_animation`].
+- **T5** `messages::TAXI_EVENT` (0x44) [fixed]; the others are 5-0's
+  names (`TOUCHED`, `SHOT`, `PRE_DRAW`, `RESOURCES_ACQUIRED`, `ACTIVATED`,
+  `FELL_OUT`) and messages 1 and 2 (Q-5a4-5).
+- `PassengerRef::BATTERY` [preferred]: the registry's number (Q-5-7).
+
+## 5. Functions (ids F…)
+
+Declarations: `workers/p5/g5a4/src/battery.rs`.
+
+| Id | Original | Rust item | Kind | C | fixed/preferred |
+|---|---|---|---|---|---|
+| F1 | `chfactorybattery_entrypoint_0` | `passenger_handlers<W>() -> PassengerHandlers<W>` | pub fn | C1 | fixed |
+| F2 | `func_8080000C` | `snap_to_placement` (the unused result dropped, O6 exception) | fn | C2 | preferred |
+| F3 | `func_80800050` | `on_taxi_event(world, actor, slot)` | fn | C3 | fixed |
+| F4 | `func_8080019C` | `place_passenger` (handler `place`) | pub fn | C4 | fixed |
+| F5 | `func_808001F8` | `activate -> bool` | fn | C5 | fixed |
+| F6 | `func_808003C0` | `pick_passenger(world, slot, target, socket: &mut Vec3) -> i32` | pub fn | C6 | preferred (Q-5a4-3) |
+| F7 | `func_80800444` | `floor_done` | fn | C7 | fixed |
+| F8 | `func_80800480` | `floor_flag<W: ManagerWorld>(world) -> GameFlag` (5a-1's signature) | pub fn | C8 | fixed by 5a-1 (Q-5a4-2) |
+| F9 | `func_808004E8` | `on_battery_floor` | fn | C9 | fixed |
+| F10 | `func_80800558` | `slot_delivered -> bool` | fn | C10 | fixed |
+| F11 | `func_80800580` | `socket(world) -> Option<(Vec3, f32)>` [O6] | fn | C11 | fixed |
+| F12 | `func_80800678` | `taxi_slot(world, actor) -> i32` | fn | C12 | fixed |
+| F13–F17 | `_6E4`, `_760`, `_8C8`, `_948`, `_9C8` | `make_light`, `update_light`, `update_spark_part`, `update_sounds`, `push_player_out` | fn | C13–C17 | fixed |
+| F18 | `func_80800AB8` | `update` | hook | C18 | fixed |
+| F19 | `func_80801040` | `on_message` | hook | C19 | fixed |
+| F20 | `func_8080130C` | `enter_state(world, actor, AnimationIndex)` | fn | C20 | fixed |
+| F21 | `func_808014C0` | `on_remove` | hook | C21 | fixed |
+| F22 | `chfactorybattery_entrypoint_1` | `battery_entry`, `battery_info` | kind | C22 | fixed |
+
+22 planned, none merged, split, deferred or dropped. O6 exceptions: F2
+drops a result no caller reads; F11 returns the out-point. O7: F18 calls
+F17, F16, F15, F14 in the C's order (kept).
+
+## 6. The cut
+
+One file `battery.rs` (about 450 lines of Rust): the kind's own
+functions and the two handlers of the taxi pack. The door part is 5a-1's
+file; the shared function F8 is `pub`.
+
+## 7. Idioms
+
+- **The update (C18), by state:** 1 and 9 run the stun effect on block 0
+  and count the timer (→ 6, → 8); 3 `taxi_fly` → 5; 4 `taxi_drop` then
+  `taxi_restore` → 6; 6 wanders: the speed from the curve at the
+  animation's time, on a due route either the yaw towards the player
+  clamped to ±90 around the territory volume's centre (inside the
+  territory) or a new node, then the aim, the variant := the route node,
+  the steer and the scaled move; 7 timer → 6; 10 timer → 8, then **runs
+  into 8**: the drive (bit 20 the burst, `joy_held`, the stick's speed,
+  the hop at the animation's second half as `Motion::speed` and a move);
+  5 and 13 send `TOUCHED` to itself when the player stands in the
+  cylinder.
+- **The message table (C19):** `TOUCHED` by state (1, 4, 9: `taxi_can_pick_up`
+  → 2; 6, 7 → 7; 8, 10 with a spark part → 10; 5, 13 hit the player), every
+  arm answers 1; `SHOT` (1, 6 → 1; 8, 9, 10 → 9); 1 (1, 6, 7 → 8); 2
+  `set_respawn_state(1)`; `PRE_DRAW` standard pre-draw, then model part 3
+  := the spark part; `TAXI_EVENT` → F3; `RESOURCES_ACQUIRED` the marker's
+  `centre.y`; `ACTIVATED` → F5; `FELL_OUT` → C2 and, off states 3, 4, 5,
+  13, the route's reset; others 0.
+- K5: F18 reads the state, calls with the world, writes back in short
+  borrows; `Motion` is copied out around the moves (R-motion).
+- C3's last test reads the placement after the switch (any arm), as the
+  C.
+
+## 8. Names (ids N…)
+
+- **N1** private views (R-view) over the neutral accessors (Q-5a1-5):
+  `bursting` (lifecycle bit 20), `spark_part` (presentation bits 23..20),
+  `stored_slot` (ids bits 8..0), `light` (`target_pitch`'s word).
+- **N2** lifecycle bits 24 and 28..27: the battery only stores them (C3,
+  C5); bit 24 through 4a's R-bit setter (the constructor's bit), 28..27
+  through `kit::joy`'s owner (group 3; `JoyWorld::clear_joy_control`, demand).
+- **N3** flags `0x1B0` to `0x1B3` (`floor_flag`) and `0x1B1 + slot`
+  [fixed: `GameFlag` constants beside the type; the sum stays a sum].
+
+## 9. For the specification and the adapter
+
+- Spec: the passenger cycle (wander, shock, stun, pick-up, fly, drop,
+  socket), the four floors' flags, the two handlers.
+- Adapter: `Motion` of the local block; blocks 0 and 1 by type;
+  `target_pitch` as the light's word; `PassengerRef` ↔ the getter's
+  address.
+- **Panic (Q-5a1-15 precedent, DEVIATIONS row):** C3's state 4 off the
+  four maps copies an unwritten stack point: `"battery: delivered off a
+  battery floor"`.
+- Leak kept: no hook frees the light (C21 stops only the stun); the list
+  is cleared with the map (as the original).
+
+## 10. Considered and rejected
+
+- `taxi_slot` as `Option<i32>`: the slot 0 reaches 4c-6's calls as a
+  number in states 3 and 4 only when the slot exists; kept raw (O4: one
+  test, `!= 0`, in C5).
+- Merging F7 and F8: F8 is 5a-1's entry point.
+
+## 11. Open questions (ids Q-5a4-…)
+
+- **Q-5a4-1 (demand on 4d `world::spatial::prop_search`).**
+  `_gccubesearch_entrypoint_12` writes the point only when it finds a
+  prop? The battery copies it either way. Options: (a) `Option<Vec3>` and
+  a panic on `None` (DEVIATIONS); (b) the original's point unchanged.
+  Recommend (a) unless 4d shows the point is always written.
+- **Q-5a4-2 (against 5a-1 `lobby_door.md`).** `floor_flag` is 0 off the
+  four maps (O4: an absence); 5a-1 fixed `-> GameFlag`. Recommend
+  `Option<GameFlag>`; planned as 5a-1's signature until answered.
+- **Q-5a4-3 (against 4c-6 `taxi_pack.md` T2).** `PassengerHandlers::pick`
+  takes its second point as `&Vec3`; the battery writes it (the socket).
+  Recommend `&mut Vec3`.
+- **Q-5a4-4 (against 4a §4.2).** C5 decides on presentation bit 5, which
+  4a gives stage F as "overlay residency, not ported". Recommend: stage F
+  keeps the bit's value (a kind reads it) and names a view; the battery
+  uses it.
+- **Q-5a4-5 (5-0 §8).** Messages 1 and 2 to the battery (drive starts;
+  respawn record 1): 5-0's existing names (`WOKEN`, `LEFT_BEHIND`) are
+  another sender's. Recommend one name per number in stage F's list,
+  chosen by 5-0.
+
+## 12. Checks
+
+- [x] Every function of the part: 22 (21 + Q-5a1-8).
+- [x] Shared TU: the door part left to 5a-1; F8 public.
+- [x] No quoted C, no data values (the colours, curve and sounds are T1).
+- [x] Placeholder bytes named (L1): §3.
+- [x] Compiled: `cargo check` of the scratch crate (see the group report).
+- [ ] Not checked: `taxi_spawn_passenger_later`'s word order against 4c-6
+  F20 (the deferred args).
+
+## Group report
+
+Group 5a-4 (machines, lifts and vehicles), planner of 2026-11-21. Done:
+151 functions (150 of the brief + 1 by Q-5a1-8) in five plans. Scratch
+crate `workers/p5/g5a4`: `cargo check` without errors (all bodies
+`todo!()`; stand-ins in `src/ext.rs`, copies of 5a-2's in `local.rs`,
+`services.rs`, `demand.rs`, `switch.rs`).
+
+### Per unit
+
+| Unit | Plan | Planned | Merged | Split | Deferred | Dropped |
+|---|---|---|---|---|---|---|
+| U1 | `5a-4/battery.md` | 22 | 0 | 0 | 0 | 0 |
+| U2 | `5a-4/fire_torch.md` | 34 | 18 getters into 3 builders (each kept as an aliased fn), 2 into 1 | 0 | 0 | 0 |
+| U3 | `5a-4/bubble_elevator.md` (bubble elevator, cannon, onion platform) | 27 | 0 | 0 | 0 | 0 |
+| U4 | `5a-4/cable_car.md` (cable car with its switch, dumbwaiter lift) | 35 | 0 | 0 | 0 | 0 |
+| U5 | `5a-4/beanstalk_patch.md` (beanstalk patch, coin box, link-pipe fan, UFO generators) | 33 | 0 | 0 | 0 | 0 |
+
+- **U1.** O6: F2 drops a result no caller reads; F11 returns the
+  out-point. O7: F18 calls F17 to F14 in the C's order. Questions
+  Q-5a4-1 to Q-5a4-5. Compiled. Not checked: the deferred spawn's word
+  order against 4c-6 F20.
+- **U2.** O6: none. O7: C3's helpers in the C's order. Questions Q-5a4-6
+  to Q-5a4-8. Compiled. Not checked: 4b-4 F193's colour form.
+- **U3.** O6: F9, F16 return nothing (the C's missing results). O7: the
+  C's order. Question Q-5a4-9 (the cannon camera's 0/0). Compiled. Not
+  checked: the bubble's prop point when the prop is missing.
+- **U4.** O6: car F12, F16 and lift F3, F15 return nothing where the C
+  declares a result it never sets; the lift's floor lookups return
+  `Option<usize>` for −1. O7: the C's order. Questions Q-5a4-10 to
+  Q-5a4-12. Compiled. Not checked: whether the lift stands on a map that
+  is no floor (the panics' reach).
+- **U5.** O6: the box's first update returns nothing; the van's target
+  `(i32, Vec3)` as P2-169. O7: the C's order. Questions Q-5a4-13 to
+  Q-5a4-15. Compiled. Not checked: a fan placed in state 1; whether flag
+  0 is ever set; `new_light` failing in the UFO.
+- **All units:** the contract tables fold the brief's "Wraps" column into
+  "Raw values" (each wrap and truncation is named there) and give
+  "Adapter" and "Not observable" in §9 and §12.
+
+### Open questions (one line each)
+
+- Q-5a4-1 (4d `prop_search`): does `_gccubesearch_entrypoint_12` write the point when nothing is found?
+- Q-5a4-2 (against 5a-1): `floor_flag` should be `Option<GameFlag>`; planned as 5a-1's `GameFlag`.
+- Q-5a4-3 (against 4c-6 T2): `PassengerHandlers::pick` needs `&mut Vec3`.
+- Q-5a4-4 (against 4a §4.2): the battery reads presentation bit 5 ("overlay residency").
+- Q-5a4-5 (5-0 §8): names for messages 1 and 2 to the battery.
+- Q-5a4-6 (coordinator, DEVIATIONS): are glow kinds 0x2A7/2A8/2A9/2AC placed (an uninitialised stack read)?
+- Q-5a4-7 (against 5-0 D1): a neutral accessor for lifecycle bit 19 (torch, cannon, onion, cable car).
+- Q-5a4-8 (4b): what `func_800C9128` returns without a map light.
+- Q-5a4-9 (coordinator, DEVIATIONS candidate): the cannon camera's 0/0 when the aim equals the position; keep IEEE.
+- Q-5a4-10 (against 4a / 5-0 `kit::util`, and 5a-5): `subaddieDll_entrypoint_4` clears or restores the activity radius; one name for all.
+- Q-5a4-11 (against Q-5a2-8, stage F): accessors for marker +0x28 bit 12 and +0x18 bits 20..17.
+- Q-5a4-12 (DEMAND on 4c): names for `func_800F8444`, `_6B40`, `_6C88`, `_6720`, `_66F0`, `_7F50`, `func_8008FB10`, `func_800904F4`, `func_800FC63C`.
+- Q-5a4-13 (DEMAND on 4a group 3, 4d L5): `subaddiedialog_entrypoint_7`, `subaddieitem` 0/2/3, `chskeletonexplode` 3/4/5/7.
+- Q-5a4-14 (against 4d L6 G3, P2-07): three new `MeshVisitor` variants; `visit_mesh` on a map layer's groups.
+- Q-5a4-15 (DEMAND on 5d-3): make the controller's `func_8080078C` and `func_808004D8` public and name them.
+
+### For the group
+
+- **Shared types (stand-ins in `src/ext.rs`):** `KitActivityWorld`
+  (U3, U4, U5; Q-5a4-10); `PacingWorld` (4d L1; U3, U4); `LightingWorld`,
+  `LightRef` (U1, U2, U5); `MeshVisitor`, `ModelRenderWorld::visit_mesh`
+  (U2, U5; Q-5a4-14); `OcclusionWorld` (U3); `RouteWorld`,
+  `TaxiWorld`, `PassengerHandlers` (U1); `CoinBoxWorld` (4d T1's trait,
+  P2-169; U5); `OptionMenuFull` (4d L4 F6's full form; U4); `SubGameWorld`
+  (5c-6's free functions; U4); `UfoInteriorWorld` (5d-3; U5).
+- **`Content::interactables` fields (K6):** `battery`, `beanstalk_patch`,
+  `fire_torch`, `bubble_elevator`, `cable_car`, `dumbwaiter_lift`,
+  `coin_box`, `link_pipe_fan`, `ufo_power_generator`.
+- **Message names used** (earlier plans' where they exist): `TOUCHED`,
+  `HIT`, `SHOT`, `PRE_DRAW`, `ACTIVATED`, `AFTER_LOOP`, `PLAYER_ON`,
+  `DIALOG_ENDED`, `DIALOG_CAMERA`; provisional here (Q-5a1-10): 7
+  `APPEAR`, 11 `POD_SHOT_DONE`, 0x20 `OPTION_EVENT`, 0x44 `TAXI_EVENT`,
+  0x4B `GROW`, 0x4C `STALK_SHOWN`, 0xF `EXPLODER_READY`.
+- **Questions against interface plans:** Q-5a4-2 (5a-1), Q-5a4-3 (4c-6),
+  Q-5a4-4 (4a), Q-5a4-5 and Q-5a4-7 (5-0), Q-5a4-10 (4a/5-0, 5a-5),
+  Q-5a4-11 (5a-2 / stage F), Q-5a4-14 (4d L6); demands: Q-5a4-1 (4d),
+  Q-5a4-8 (4b), Q-5a4-12 (4c), Q-5a4-13 (4a, 4d L5), Q-5a4-15 (5d-3).
+- **Correction inside the group:** U3 first named `subaddieDll_entrypoint_4`
+  "hold the player"; read in the decomp during U4, it sets the activity
+  radius; U3's plan and files were corrected (Q-5a4-10).
