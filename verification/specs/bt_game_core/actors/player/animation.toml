@@ -1,8 +1,9 @@
 # Harness specification for bt_game_core::actors::player::appearance::animation
 # (docs/VERIFICATION.md §4; wave 4c, the rest of plan g5/animation.md): core2/baanim.c, the player's
-# animation block. 33 of the 37 originals; baanim_get_size and baanim_defrag are dropped (D-20);
-# baanim_init and __baanim_applyBottlesBonus wait for the bone overrides' apply function
-# (func_80098218, plan g5/pose.md), see integration/deferred.toml.
+# animation block. 35 of the 37 originals; baanim_get_size and baanim_defrag are dropped (D-20).
+# baanim_init and __baanim_applyBottlesBonus (the post-process of the pose) came with the bone
+# overrides' apply function (func_80098218, plan g5/pose.md); they are specified at the end of this
+# file, over the layouts PlayerStateInit and PlayerStateBonus.
 #
 # The player is the record the original is handed: the animation block (+0x04) with the primary
 # controller (+0x00), the hook (+0x04, a word compared as it is: the oracle cannot take a function
@@ -937,3 +938,170 @@ stubs = [
   { callee = "func_800DF41C", args = ["ptr"] },
 ]
 notes = "Evaluates the second controller and hands its pose to func_800DF41C; a player without a second controller is outside the domain (the original reads through NULL)."
+
+# ---- baanim_init and __baanim_applyBottlesBonus (wave 4c, with plan g5/pose.md) ----
+#
+# The init gets a player whose block may hold a controller and a second one (each NULL or one) and
+# makes a fresh controller (the original leaks the old handles; the port leaves their objects
+# alone): no hook, the normal mode, the ranges the port's setters fix, the callback __baanim_
+# applyBottlesBonus (the word the original stores is that function's address; the adapter maps it)
+# with the player's slot (the word +0x184) as argument. The block's other words are random, so that
+# the root offset, which the init leaves, is compared.
+#
+# The post-process gets the pose (a header over 109 bones of 40 bytes) and the slot, which names
+# the player in the roster (D_80135490, slot 0 here). The cheat word is D_80126CD0, the timer the
+# word +0x8 of D_80127630, the camera is stubbed: func_800A4C88 answers a word, func_8010FFD8 a
+# drawn submerged flag. The hook is a callback of the case. Domain [O5]: the root bone is a bone of
+# the pose (0 to 108; the original reads and writes beside the pose elsewhere).
+
+[[state]]
+name = "roster"
+global = "D_80135490"
+layout = "RosterSlot0"
+
+[[state]]
+name = "cheats"
+global = "D_80126CD0"
+type = "i32"
+special = [0, 1, 2, 4, 8, 0x10, 0x20, 0x40, 0x7F, 0x80, 0xFF, -1]
+
+[[state]]
+name = "game_timer"
+global = "D_80127630"
+layout = "GameTimerBlock"
+
+[[layout]]
+name = "RosterSlot0"
+size = 0x20
+fields = [
+  { offset = 0x00, type = "ptr", name = "slot0", points_to = "PlayerStateBonus" },
+]
+
+[[layout]]
+name = "GameTimerBlock"
+size = 0x20
+fields = [
+  { offset = 0x08, type = "f32", name = "timer", range = [0.0, 100.0], special = [0.0, 0.5, 1.0, 1.5, 2.0, 0.25, 1.0000001, 99.99] },
+]
+
+[[layout]]
+name = "PlayerStateInit"
+size = 0x19C
+fields = [
+  { offset = 0x04, type = "ptr", name = "anim", points_to = "AnimBlockInit" },
+  { offset = 0xC8, type = "ptr", name = "physics", points_to = "Physics" },
+  { offset = 0x184, type = "i32", name = "slot", range = [0.0, 7.0], special = [0, 1, 7] },
+]
+
+[[layout]]
+name = "AnimBlockInit"
+size = 0x40
+fields = [
+  { offset = 0x00, type = "ptr", name = "anctrl", points_to = "Controller", nullable = true },
+  { offset = 0x04, type = "u32", name = "hook", range = [0.0, 0.0], special = [0, 0x80123450] },
+  { offset = 0x08, type = "i32", name = "mode", range = [-1.0, 6.0], special = [0, 1, 2, 3, 4, 5, -1] },
+  { offset = 0x0C, type = "u8", name = "pins_root_bone" },
+  { offset = 0x0E, type = "i16", name = "root_bone" },
+  { offset = 0x10, type = "f32[3]", name = "root_offset", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+  { offset = 0x1C, type = "f32", name = "duration_min", range = [0.0, 50.0], special = [0.01, 0.0] },
+  { offset = 0x20, type = "f32", name = "duration_max", range = [0.0, 200.0], special = [100.0, 0.0] },
+  { offset = 0x24, type = "f32", name = "speed_min", range = [-10.0, 500.0], special = [0.0, 100.0] },
+  { offset = 0x28, type = "f32", name = "speed_max", range = [-10.0, 1500.0], special = [1000.0, 100.0, 0.0] },
+  { offset = 0x2C, type = "f32", name = "relative_duration_min", range = [0.0, 20.0], special = [0.1, 0.0] },
+  { offset = 0x30, type = "f32", name = "relative_duration_max", range = [0.0, 20.0], special = [10.0, 0.0] },
+  { offset = 0x34, type = "f32", name = "duration_scale", range = [0.0, 5.0], special = [1.0, 0.0] },
+  { offset = 0x38, type = "u8", name = "scales_duration", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x3C, type = "ptr", name = "secondary", points_to = "Controller", nullable = true },
+]
+
+[[layout]]
+name = "PlayerStateBonus"
+size = 0x19C
+fields = [
+  { offset = 0x04, type = "ptr", name = "anim", points_to = "AnimBlockBonus" },
+  { offset = 0x50, type = "ptr", name = "model", points_to = "ModelBlock" },
+  { offset = 0xAC, type = "ptr", name = "bone_overrides", points_to = "BoneOverridesBlock" },
+  { offset = 0xC8, type = "ptr", name = "physics", points_to = "Physics" },
+]
+
+[[layout]]
+name = "AnimBlockBonus"
+size = 0x40
+fields = [
+  { offset = 0x04, type = "callback", name = "hook", callee = "pose.hook", nullable = true },
+  { offset = 0x0C, type = "u8", name = "pins_root_bone", special = [0, 1, 0xFF] },
+  { offset = 0x0E, type = "i16", name = "root_bone", range = [0.0, 108.0], special = [0, 1, 6, 0x12, 0x6C, 108] },
+  { offset = 0x10, type = "f32[3]", name = "root_offset", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+]
+
+[[layout]]
+name = "ModelBlock"
+size = 0x70
+fields = [
+  { offset = 0x0C, type = "i16", name = "model_id", range = [1536.0, 1600.0], special = [0x607, 0x608, 0x61C, 0x623, 0x61F, 0x60C, 0x83A, 0] },
+]
+
+[[layout]]
+name = "BoneOverridesBlock"
+size = 0x30
+fields = [
+  { offset = 0x00, type = "f32[4]", name = "angles", range = [-720.0, 720.0], special = [0.0, -0.0, 90.0] },
+  { offset = 0x10, type = "f32[3]", name = "scale", range = [-4.0, 4.0], special = [1.0, 1.0000001, 0.99999994, 0.0] },
+  { offset = 0x1C, type = "f32[3]", name = "translation", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x28, type = "u8", name = "angles_on", special = [0, 1, 0xFF] },
+  { offset = 0x29, type = "u8", name = "scale_on", special = [0, 1, 0xFF] },
+  { offset = 0x2A, type = "u8", name = "translation_on", special = [0, 1, 0xFF] },
+  { offset = 0x2C, type = "f32", name = "neck_stretch", range = [-100.0, 100.0], special = [0.0, 1.0, 1.0000001, 0.99999994, -0.0] },
+]
+
+[[layout]]
+name = "PoseHeader109"
+size = 8
+fields = [
+  { offset = 0x0, type = "ptr", name = "bones", points_to = "PoseBones109" },
+  { offset = 0x4, type = "i32", name = "count", range = [109.0, 109.0] },
+]
+
+[[layout]]
+name = "PoseBones109"
+size = 4360
+fields = [
+  { offset = 0x0, type = "f32[1090]", name = "bones", range = [-100.0, 100.0], special = [0.0, -0.0, 1.0, -1.0, 0.5] },
+]
+
+[[function]]
+original = "baanim_init"
+rust = "init_animation"
+inputs = [
+  { name = "player", type = "PlayerStateInit*" },
+]
+allow = ["func_800D8FF8", "func_800E6A00", "func_8008C0C8", "func_8008C1C0", "func_8008C0D0", "func_8008C1E4", "func_8008C1F0", "func_8008C0AC", "func_8008C270", "func_8008C1B8", "func_8008C0C0", "func_8008C1CC", "func_8008C1D4", "func_8008C1DC", "func_8008C124", "func_8008C038", "func_8008C0D8", "func_8008C0B8", "func_8008C27C", "func_8008BD1C", "func_8008BD3C", "func_8008BD74", "func_8008BD94", "func_8008BEB4", "func_8008BCEC", "func_8008BCB4", "func_8008BC94", "func_8008BC6C", "func_8008BC2C", "func_8008BC4C", "func_8008BBF0", "func_8008B8E0", "func_8008B90C", "func_8008B954", "func_8008B9C4", "func_8008BAC0", "func_8008BBC0", "baanim_getTimer", "anctrl_getAnimTimer", "anctrl_getIndex", "anctrl_getPlaybackType", "anctrl_isAt", "anctrl_isStopped", "anctrl_reset", "anctrl_setDuration", "anctrl_setIndex", "anctrl_setPlaybackType", "anctrl_setSmoothTransition", "anctrl_setStart", "anctrl_setSubrange", "anctrl_start", "func_8008A990", "func_8008AA0C", "func_8008AAC0", "func_8008AB84", "func_8008AC4C", "func_8008AD80", "func_8008ADBC", "func_8008ADE4", "func_8008AEDC", "func_8008AEE4", "func_8008AF04", "func_8008AFCC", "func_8008B10C", "func_8008B188", "func_8008B1C8", "func_8008B238", "func_8008B28C", "func_8008B29C", "func_8008B2AC", "func_8008B2D4", "func_8008B2DC", "func_8008B2E8", "func_8008B304", "func_8008B4A8", "func_8008B4C4", "func_8008B4D4", "func_8008B4F4", "func_8008B518", "func_8008B5E8", "func_8009BB24", "func_800EE7F8", "baphysics_get_vertical_velocity", "func_800F1198", "func_800F0D50", "mlAbsF", "sqrtf", "func_8001395C", "func_800F0F9C", "func_800F13C4", "func_8008CFF0", "__baanim_update_scaleToHorizontalVelocity", "__baanim_update_scaleToVerticalVelocity", "func_8008CA4C", "baanim_setDurationRange", "func_8008C9F0", "func_8008C9E4", "func_8008C984"]
+stubs = [
+  { callee = "func_800DFCC0", args = ["i32"] },
+  { callee = "func_800DFCE8", args = ["i32"], returns = "ptr", object = { type = "u8[16]", per_arg = 0, count = 6 } },
+  { callee = "func_800DFD10", returns = "i32", value = 3 },
+  { callee = "func_800DFAD0", args = ["ptr"] },
+  { callee = "func_800DFD64", args = ["ptr", "ptr", "ptr", "f32"] },
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = { type = "u8[16]", per_arg = 0, count = 34 } },
+  { callee = "func_800E0170", args = ["ptr", "f32", "u32", "ptr"] },
+  { callee = "_glintrosyncDll_entrypoint_5", returns = "f32", value = 0.0125 },
+  { callee = "func_800DF41C", args = ["ptr"] },
+]
+notes = "A fresh controller (heap_alloc), evaluated once, with the post-process and the player's slot; no second controller, no hook, the normal mode and the fixed ranges; the root offset stays."
+
+[[function]]
+original = "__baanim_applyBottlesBonus"
+rust = "bottles_bonus_pose"
+traps = "float_to_int"
+b10 = "As func_800DFFDC in runtime_pose.toml: a strap angle just above the smallest normal float halves to a subnormal, which the console flushes and the port's sine rejects. Latent: the strap angles are the backpack's spring angles, 13 to 80 degrees."
+inputs = [
+  { name = "pose", type = "PoseHeader109*" },
+  { name = "slot", type = "i32", range = [0.0, 0.0], special = [0] },
+]
+allow = ["func_800F53D0", "func_80098218", "func_80092B80", "func_800EFD24", "func_800EFA4C", "func_800EE7F8", "func_800DFFDC", "func_800DFFA0", "func_800DFF64", "func_800DFC20", "func_800DFF2C", "func_800D93A0", "func_800137AC", "func_80013818", "func_800D9600", "func_800A8258", "__baanim_oscillateScale", "func_8001395C", "func_800F0F9C", "func_800F13C4"]
+stubs = [
+  { callee = "func_800A4C88", args = ["ptr"], returns = "u32", value = 2148000000 },
+  { callee = "func_8010FFD8", args = ["u32"], returns = "i32", value = "random_bool" },
+  { callee = "pose.hook", callback = true, args = ["ptr", "i32"] },
+]
+notes = "The bone overrides, the root bone saved and (if pinned) put at the origin, the cheat word's scalings, the root bone's scale while the camera is submerged, the hook last."

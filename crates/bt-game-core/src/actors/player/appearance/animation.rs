@@ -4,10 +4,13 @@
 //! originals of the TU, 33 of them in this step. Not ported:
 //! - `baanim_get_size` and `baanim_defrag`: the heap becomes Rust ownership (D-20; category A
 //!   assumption of the report).
-//! - `baanim_init` and `__baanim_applyBottlesBonus`: the post-process calls the bone overrides'
-//!   apply function (`func_80098218`, `core2/1E71B00.c`, plan `g5/pose.md`), which is not on main
-//!   yet; the init registers the post-process. Both wait in `mapping/deferred.toml`. They will need
-//!   `PoseAccess::bone_pose_mut` (Q-4c5-5) and `game_timer` (Q-4c5-8).
+//!
+//! `baanim_init` ([`init_animation`]) and `__baanim_applyBottlesBonus` ([`bottles_bonus_pose`]) were
+//! deferred until the bone overrides' apply function (`func_80098218`, plan `g5/pose.md`) was on
+//! main; they use `PoseAccess::bone_pose_mut` (Q-4c5-5) and [`GameTimer`] (Q-4c5-8). The init does
+//! not write the block's `root_offset` (the original does not; the post-process saves it each
+//! frame), and it leaves the state word of the original out: the update mode is set once, by
+//! `func_8008CA4C`, right after.
 //!
 //! Where the original's globals went: the cheat word `D_80126CD0` is `AppearanceData::bottles_bonus`
 //! (read by the post-process only).
@@ -27,6 +30,8 @@ use crate::actors::framework::world::{EngineWorld, ModelRenderWorld};
 use crate::actors::player::PlayerAnimUpdateMode;
 use crate::actors::player::PlayerSlot;
 use crate::actors::player::PlayersState;
+use crate::actors::player::appearance::bone_overrides::{PoseAccess, apply_bone_overrides};
+use crate::subsystems::camera::CameraWorld;
 use bt_assets::anim::AnimationSettings;
 use bt_core::math::scalar::{abs_f32, clamp_f32, fraction_of_period, remap};
 use bt_core::math::trig::sin_degrees;
@@ -656,6 +661,128 @@ pub fn evaluate_secondary<W: AnimationBounds + ModelRenderWorld>(world: &mut W, 
             world.set_bone_matrix_variant(pose);
         },
     );
+}
+
+/// Q-4c5-8. The game timer the cheat bones' oscillation runs on (`func_800A8258`), as seconds.
+pub trait GameTimer {
+    #[doc(alias = "func_800A8258")]
+    fn game_timer(&mut self) -> f32;
+}
+
+/// What the post-process of the player's pose needs.
+pub trait BottlesBonusBounds: AnimationBounds + PoseAccess + GameTimer + CameraWorld {}
+impl<W: AnimationBounds + PoseAccess + GameTimer + CameraWorld> BottlesBonusBounds for W {}
+
+/// `D_80117C70`: where the long body's bone 1 is put (ROM content, never written).
+const LONG_BODY_OFFSET: Vec3 = Vec3::new(0.0, 5.0, 0.0);
+
+/// The bits of the cheat word `D_80126CD0` (`AppearanceData::bottles_bonus`).
+mod bonus {
+    pub const BIG_HANDS: i32 = 0x1;
+    pub const BIG_FEET: i32 = 0x2;
+    pub const BIG_HEAD: i32 = 0x4;
+    pub const SMALL_HEAD: i32 = 0x8;
+    pub const LONG_BODY: i32 = 0x10;
+    pub const BIG_KAZOOIE_HEAD: i32 = 0x20;
+    pub const BIG_WINGS: i32 = 0x40;
+}
+
+/// The post-process of every player's pose (`__baanim_applyBottlesBonus`; the pose callback
+/// argument is the player's slot): writes the bone overrides, saves the root bone's translation
+/// into the block's `root_offset`, pins the root bone at the origin if the block says so, applies
+/// the cheat word's bone scalings, scales the root bone while the player's camera is submerged,
+/// and runs the state's hook last.
+///
+/// # Panics
+///
+/// Where the player's slot is empty or the root bone is not a bone of the pose (the original
+/// reads and writes beside the pose; the root bone is a state's choice, 0 to 108 for the player's
+/// models).
+#[doc(alias = "__baanim_applyBottlesBonus")]
+pub fn bottles_bonus_pose<W: BottlesBonusBounds>(world: &mut W, pose: W::Buffer, slot: i32) {
+    let slot = PlayerSlot(slot);
+    apply_bone_overrides(world, slot, pose);
+    let block = &world.player(slot).animation;
+    let root_bone = usize::try_from(block.root_bone)
+        .expect("player animation: the root bone is not a bone of the pose");
+    let pins_root_bone = block.pins_root_bone != 0;
+    let root_offset = world.bone_pose_mut(pose).translation(root_bone);
+    world.player_mut(slot).animation.root_offset = root_offset;
+    if pins_root_bone {
+        world
+            .bone_pose_mut(pose)
+            .set_translation(root_bone, &Vec3::ZERO);
+    }
+    let time = world.game_timer();
+    let cheats = world.players().appearance.bottles_bonus;
+    let scale_bones = |world: &mut W, bones: &[usize], min: f32, size: f32| {
+        let scale = oscillating_scale(time, min, size);
+        for &bone in bones {
+            world.bone_pose_mut(pose).set_scale(bone, &scale);
+        }
+    };
+    if cheats & bonus::BIG_HANDS != 0 {
+        scale_bones(world, &[0x6, 0x14], 2.0, 1.0);
+    }
+    if cheats & bonus::BIG_FEET != 0 {
+        scale_bones(world, &[0x10, 0x1E], 2.0, 1.0);
+    }
+    if cheats & bonus::BIG_HEAD != 0 {
+        scale_bones(world, &[0x12], 2.0, 1.0);
+    }
+    if cheats & bonus::SMALL_HEAD != 0 {
+        scale_bones(world, &[0x12], 0.2, 0.5);
+    }
+    if cheats & bonus::LONG_BODY != 0 {
+        world
+            .bone_pose_mut(pose)
+            .set_translation(1, &LONG_BODY_OFFSET);
+    }
+    if cheats & bonus::BIG_KAZOOIE_HEAD != 0 {
+        scale_bones(world, &[0x6C], 2.0, 1.0);
+    }
+    if cheats & bonus::BIG_WINGS != 0 {
+        scale_bones(world, &[0x64, 0x67], 2.0, 1.0);
+    }
+    if world.player_camera_submerged(slot) {
+        scale_bones(world, &[root_bone], 0.9, 0.2);
+    }
+    if let Some(hook) = world.player(slot).animation.pose_hook {
+        hook(world, pose, slot);
+    }
+}
+
+/// Starts a player's animation block (`baanim_init`): a fresh controller without the smooth
+/// transition, evaluated once, with [`bottles_bonus_pose`] as the pose callback and the player's
+/// slot as its argument; no second controller and no hook; the normal update mode, the duration
+/// range 0.01 to 100, the speed range 0 to 1000 over the durations 0.1 to 10 (scaling off, the
+/// factor 1), the root bone 3, not pinned. The root offset is left as it was.
+///
+/// The original overwrites the block's handles without freeing: a controller that was there
+/// stays in the pool, as does the second one.
+#[doc(alias = "baanim_init")]
+pub fn init_animation<W: BottlesBonusBounds>(world: &mut W, slot: PlayerSlot) {
+    let settings = *world.animation_settings();
+    let mut cache = std::mem::take(world.pose_cache_mut());
+    let mut controller = AnimationController::new(&mut cache, &settings);
+    controller.set_smooth_transition(false);
+    let outcome = catch_unwind(AssertUnwindSafe(|| controller.evaluate(&mut cache, world)));
+    *world.pose_cache_mut() = cache;
+    controller.set_pose_callback(Some(bottles_bonus_pose::<W>));
+    let player = world.player_mut(slot);
+    controller.set_pose_callback_argument(player.slot.0);
+    let block = &mut player.animation;
+    block.secondary = None;
+    block.controller = Some(controller);
+    block.pose_hook = None;
+    block.set_update_mode(PlayerAnimUpdateMode::NORMAL);
+    block.set_duration_range(0.01, 100.0);
+    block.set_speed_range(0.0, 1000.0, 0.1, 10.0);
+    block.set_pins_root_bone(0);
+    block.set_root_bone(3);
+    block.scales_duration = false;
+    block.duration_scale = 1.0;
+    outcome.unwrap_or_else(|panic| resume_unwind(panic));
 }
 
 #[cfg(test)]

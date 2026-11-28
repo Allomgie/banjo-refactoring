@@ -1466,8 +1466,8 @@ summary = "Player animation subsystem (BaAnim, BK's baanim): owns the player's A
 confidence = "high"
 evidence = "Named baanim_* functions operating on PlayerState->anim; BAANIM_BIGHEAD/SMALLHEAD/LONGBODY/BIGKAZOOIEHEAD/BIGWINGS/WISHYWASHY flags and D_80117C7C bottles-bonus table; scales bones by index via func_800DFF64/func_800DFFA0 (1EB93C0 pose ops); uses anctrl_* API exclusively for playback; velocity from func_8009BB24/baphysics_get_vertical_velocity."
 merge_with = ["core2/anctrl.c"]
-rust_notes = "Ported in wave 4c (rest of g5/animation): 33 of the 37 functions in appearance/animation.rs; baanim_get_size and baanim_defrag are dropped (D-20); baanim_init and __baanim_applyBottlesBonus wait for the bone overrides' apply function (func_80098218, g5/pose). The player's controllers live in the block as Options and are taken out for a call that needs the world (with_player_controller); the cheat word D_80126CD0 is AppearanceData::bottles_bonus."
-open_questions = "Where D_80126CD0 (bottles-bonus mask) is set; mapping of D_80117C7C entries to cheat codes."
+rust_notes = "Ported in wave 4c (rest of g5/animation, then the pose unit's follow-up): 35 of the 37 functions in appearance/animation.rs; baanim_get_size and baanim_defrag are dropped (D-20). The post-process __baanim_applyBottlesBonus is bottles_bonus_pose (bounds: BottlesBonusBounds = AnimationBounds + PoseAccess + GameTimer + CameraWorld) and baanim_init is init_animation (the root offset stays unwritten; the old controllers' handles are overwritten as the original leaks them). The player's controllers live in the block as Options and are taken out for a call that needs the world (with_player_controller); the cheat word D_80126CD0 is AppearanceData::bottles_bonus; D_80117C70 (the long body's bone offset) is a constant; D_80117C7C (the bottles-bonus table) has no reader and is not ported."
+open_questions = "Where D_80126CD0 (bottles-bonus mask) is set (nothing in the decomp writes it; the port starts it at 0)."
 status = "in_progress"
 verification = "snapshot"
 
@@ -1885,7 +1885,7 @@ summary = "Two player subsystems: (1) PlayerState+0xAC (size 0x30): bone pose ov
 confidence = "medium"
 evidence = "Bone part: func_80098218 is called only from core2/baanim.c and uses func_800DFFDC/DFFA0/DFF64/DFC20 (set bone rotation/scale/get) on model ids from func_80092B80 (player model id) 0x607/0x608. Climb part: matches BK climb.c layout (climbSet with equality test on position, getters for bottom/top/radius); func_800987CC decrements cooldown and, if a climb was offered and func_800C6E38(5) (ability 5 = climb in BK numbering) is set, calls func_8009E7C8(p,0xC) (state interrupt); 1E6F080 mode 5 clamps the player between func_800985B8 (bottom y) and func_8009864C (top y) and faces the pole; setters func_80098730/80098778 called from 1ECE0B0, getters from baphysics."
 merge_with = ["core2/1E6B900.c", "core2/1E6F080.c"]
-rust_notes = "Bone override part belongs next to the player model (closure/hook passed to the animation evaluator). Climb part is a plain struct; type byte 0x2E (0/1/2) -> enum. _gccubesearch/_gspropctrl calls go to the world/prop system (overlay) -> trait calls."
+rust_notes = "Bone-override part ported (wave 4c, g5/pose): appearance/bone_overrides.rs: BoneOverrides::reset (func_80098408), set_neck_stretch (func_80098520), apply_bone_overrides (func_80098218, over the narrow trait PoseAccess::bone_pose_mut); func_80098210 (the block's size) is dropped (D-20); the four other setters were ported earlier (K0-c). The climb part is ported elsewhere."
 open_questions = "Which states set the bone overrides (aiming? backpack?) is not visible; meaning of climb flags 0x2D/0x2F and type 2's extra float (0x30) unknown."
 status = "in_progress"
 verification = "snapshot"

@@ -1,0 +1,165 @@
+# Harness specification for bt_game_core::actors::player::appearance::bone_overrides
+# (docs/VERIFICATION.md §4; wave 4c, the rest of plan g5/pose.md): the three functions of
+# core2/1E71B00.c that were not ported before: func_80098218 (the overrides written into a pose),
+# func_80098408 (the init) and func_80098520 (the neck factor's setter). func_80098210 (the block's
+# size) is dropped (D-20); the four other setters (func_80098480, func_80098494, func_800984CC,
+# func_800984F0) were ported by step K0-c.
+#
+# The player is the record the original is handed: the model block (+0x50, whose model id is the
+# halfword at +0x0C) and the bone overrides (+0xAC). The pose is a header { bones, count } and the
+# bones' object (109 bones of 40 bytes; PoseBones109 lists the bones the function reads or writes:
+# the four strap bones' rotations, the backpack's bone 0x3C scale and translation and the head's
+# bone 0x6C). The bone-pose library (core2/1EB93C0.c) and the vector helpers run for real (allow);
+# the port's pose is the adapter's BonePose over the bones' object, stored back after the call
+# (also after a float trap, which keeps the strap bones written before it).
+#
+# The init's two vectors (D_80117E90 the translation, D_80117E9C the scale) are ROM content: state
+# blocks here, which the adapter hands the port as its defaults.
+#
+# Thresholds: the scale's "is one" tests are exact compares: the scale block draws one in all three
+# axes (an array takes one special value), the float just above and below one, and the neck factor
+# one and the floats next to it.
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+module = "bt_game_core::actors::player::appearance::bone_overrides"
+tu = "core2/1E71B00.c"
+verification = "snapshot"
+callees = "function"
+cases = 1500
+
+[[state]]
+name = "default_translation"
+global = "D_80117E90"
+layout = "Vector3"
+
+[[state]]
+name = "default_scale"
+global = "D_80117E9C"
+layout = "Vector3"
+
+[[layout]]
+name = "Vector3"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "f32[3]", name = "value", range = [-100.0, 100.0], special = [0.0, 1.0, -1.0] },
+]
+
+[[layout]]
+name = "PlayerState"
+size = 0x19C
+fields = [
+  { offset = 0x50, type = "ptr", name = "model", points_to = "ModelBlock" },
+  { offset = 0xAC, type = "ptr", name = "bone_overrides", points_to = "BoneOverridesBlock" },
+]
+
+[[layout]]
+name = "ModelBlock"
+size = 0x70
+fields = [
+  { offset = 0x0C, type = "i16", name = "model_id", range = [1536.0, 1600.0], special = [0x607, 0x608, 0x61C, 0x623, 0x61F, 0x60C, 0x83A, 0] },
+]
+
+[[layout]]
+name = "BoneOverridesBlock"
+size = 0x30
+fields = [
+  { offset = 0x00, type = "f32[4]", name = "angles", range = [-720.0, 720.0], special = [0.0, -0.0, 90.0, 1546188095488.0, 1546188226560.0, 1546188357632.0] },
+  { offset = 0x10, type = "f32[3]", name = "scale", range = [-4.0, 4.0], special = [1.0, 1.0000001, 0.99999994, 0.0] },
+  { offset = 0x1C, type = "f32[3]", name = "translation", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x28, type = "u8", name = "angles_on", special = [0, 1, 0xFF] },
+  { offset = 0x29, type = "u8", name = "scale_on", special = [0, 1, 0xFF] },
+  { offset = 0x2A, type = "u8", name = "translation_on", special = [0, 1, 0xFF] },
+  { offset = 0x2C, type = "f32", name = "neck_stretch", range = [-100.0, 100.0], special = [0.0, 1.0, 1.0000001, 0.99999994, -0.0] },
+]
+
+[[layout]]
+name = "PoseHeader109"
+size = 8
+fields = [
+  { offset = 0x0, type = "ptr", name = "bones", points_to = "PoseBones109" },
+  { offset = 0x4, type = "i32", name = "count", range = [109.0, 109.0] },
+]
+
+[[layout]]
+name = "PoseBones109"
+size = 4360
+fields = [
+  { offset = 0x6E0, type = "f32[4]", name = "rotation_strap_0", range = [-1.0, 1.0], special = [0.0, 1.0, -1.0, 0.5, -0.5] },
+  { offset = 0x708, type = "f32[4]", name = "rotation_strap_1", range = [-1.0, 1.0], special = [0.0, 1.0, -1.0, 0.5, -0.5] },
+  { offset = 0x730, type = "f32[4]", name = "rotation_strap_2", range = [-1.0, 1.0], special = [0.0, 1.0, -1.0, 0.5, -0.5] },
+  { offset = 0x988, type = "f32[4]", name = "rotation_strap_3", range = [-1.0, 1.0], special = [0.0, 1.0, -1.0, 0.5, -0.5] },
+  { offset = 0x970, type = "f32[3]", name = "backpack_scale", range = [-4.0, 4.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x97C, type = "f32[3]", name = "backpack_translation", range = [-1000.0, 1000.0], special = [0.0] },
+  { offset = 0x10E0, type = "f32[4]", name = "head_rotation", range = [-1.0, 1.0], special = [0.0, 1.0] },
+  { offset = 0x10F0, type = "f32[3]", name = "head_scale", range = [-4.0, 4.0], special = [1.0] },
+  { offset = 0x10FC, type = "f32[3]", name = "head_translation", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] },
+]
+
+[[function]]
+original = "func_80098218"
+rust = "apply_bone_overrides"
+traps = "float_to_int"
+b10 = "As func_800DFFDC in runtime_pose.toml: a strap angle just above the smallest normal float halves to a subnormal, which the console flushes and the port's sine rejects. Latent: the strap angles are the backpack's spring angles, 13 to 80 degrees."
+allow = ["func_80092B80", "func_800EFD24", "func_800EFA4C", "func_800EE7F8", "func_800DFFDC", "func_800DFFA0", "func_800DFF64", "func_800DFC20", "func_800DFF2C", "func_800D93A0", "func_800137AC", "func_80013818", "func_800D9600"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "pose", type = "PoseHeader109*" },
+]
+notes = "Only the models 0x607 and 0x608 write: the strap angles (if on), the backpack's translation and scale (if on; the scale's switch turns itself off for a scale of exactly one), the head's translation times the neck factor (if not one). The strap angles' trap boundaries are special values."
+
+[[layout]]
+name = "PlayerStateScaleCase"
+size = 0x19C
+fields = [
+  { offset = 0x50, type = "ptr", name = "model", points_to = "ModelBlockBanjo" },
+  { offset = 0xAC, type = "ptr", name = "bone_overrides", points_to = "BoneOverridesScaleCase" },
+]
+
+[[layout]]
+name = "ModelBlockBanjo"
+size = 0x70
+fields = [
+  { offset = 0x0C, type = "i16", name = "model_id", range = [1543.0, 1544.0], special = [0x607, 0x608] },
+]
+
+[[layout]]
+name = "BoneOverridesScaleCase"
+size = 0x30
+fields = [
+  { offset = 0x00, type = "f32[4]", name = "angles", range = [0.0, 0.0] },
+  { offset = 0x10, type = "f32[3]", name = "scale", range = [2.0, 2.0], special = [1.0, 1.0, 1.0000001, 0.99999994, 0.0, -1.0] },
+  { offset = 0x1C, type = "f32[3]", name = "translation", range = [0.0, 0.0] },
+  { offset = 0x28, type = "u8", name = "angles_on", range = [0.0, 0.0] },
+  { offset = 0x29, type = "u8", name = "scale_on", range = [1.0, 1.0], special = [1] },
+  { offset = 0x2A, type = "u8", name = "translation_on", range = [0.0, 0.0] },
+  { offset = 0x2C, type = "f32", name = "neck_stretch", range = [1.0, 1.0], special = [1.0] },
+]
+
+[[function]]
+original = "func_80098218"
+rust = "apply_bone_overrides"
+traps = "float_to_int"
+allow = ["func_80092B80", "func_800EFD24", "func_800EFA4C", "func_800EE7F8", "func_800DFFDC", "func_800DFFA0", "func_800DFF64", "func_800DFC20", "func_800DFF2C", "func_800D93A0", "func_800137AC", "func_80013818", "func_800D9600"]
+inputs = [
+  { name = "player", type = "PlayerStateScaleCase*" },
+  { name = "pose", type = "PoseHeader109*" },
+]
+notes = "The scale's switch alone: the models 0x607 and 0x608, only the scale on, the neck factor one. The scale draws one in all three axes (an array takes one special value), so the 'scale is exactly one' test and the switch's turning off are met every time; the other scales next to one and zero are the equal-but-not-one cases."
+
+[[function]]
+original = "func_80098408"
+rust = "BoneOverrides::reset"
+allow = ["func_80098480", "func_80098494", "func_800984CC", "func_800984F0", "func_80098520", "func_800EE7F8"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+notes = "Both switches off, the angles zero, the scale and the translation of the ROM vectors (the scale's switch on), the neck factor one."
+
+[[function]]
+original = "func_80098520"
+rust = "BoneOverrides::set_neck_stretch"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "factor", type = "f32", range = [-100.0, 100.0], special = [0.0, -0.0, 1.0] },
+]
+notes = "Stores the factor at +0x2C of the block."
