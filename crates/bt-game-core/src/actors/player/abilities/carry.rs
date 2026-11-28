@@ -8,8 +8,9 @@ use crate::actors::framework::markers::MarkerId;
 use crate::actors::framework::world::ActorWorld;
 use crate::actors::player::api::main_player::main_player_rotation;
 use crate::actors::player::appearance::AppearanceWorld;
-use crate::actors::player::{PlayerSlot, PlayersState};
+use crate::actors::player::{OptionalComponent, Player, PlayerSlot, PlayersState};
 use bt_core::math::trig::normalize_degrees;
+use bt_render::animation::AnimationEvaluator;
 
 /// U2 T2. +0x9C (0x10 bytes).
 #[derive(Default)]
@@ -26,6 +27,17 @@ impl Carry {
     #[doc(alias = "bahold_entrypoint_5")]
     pub fn held(&self) -> Option<MarkerId> {
         self.held
+    }
+}
+
+impl<W: AnimationEvaluator> Player<W> {
+    /// Sets what the player carries (none for 0) and switches the carry's component on
+    /// exactly while something is carried (`func_80800008_bahold`).
+    #[doc(alias = "func_80800008_bahold")]
+    pub fn set_carried(&mut self, held: Option<MarkerId>) {
+        self.carry.held = held;
+        self.switches
+            .set(OptionalComponent::Carry, u32::from(held.is_some()));
     }
 }
 

@@ -3,16 +3,24 @@
 //! Declared by wave 4c's step K0-D as an empty file; the plan `4c/g1/party_members.md` fills it in
 //! its own step. Wave 4c's step K0-E ports three of its world functions, which K0-a deferred for
 //! want of a constructible roster: [`set_party_mode`] (`func_800F911C`), [`reveal_screen`]
-//! (`func_800F9400`) and [`cover_screen`] (`func_800F9444`).
+//! (`func_800F9400`) and [`cover_screen`] (`func_800F9444`). Wave 4c's step K1a ports the two
+//! readers of the main player that return their out-parameters, [`main_and_other`]
+//! (`func_800F9354`) and [`main_and_transformation`] (`func_800F93C4`).
 //!
 //! Equivalence decisions:
 //! - `func_800F9400` and `func_800F9444` are declared `int` and return nothing (category D; no
 //!   caller reads the word): they return `()`.
-//! - The two screen functions are `pub` here although the plan keeps them private: their caller,
-//!   the swap's state entry (`func_800F9488`), is a later step's.
+//! - The two screen functions and the two readers of the main player are `pub` here although the
+//!   plan keeps them private: their callers (the swap's state entry `func_800F9488` and the
+//!   swap's other functions) are later steps'.
+//! - The out-parameters of `func_800F9354` and `func_800F93C4` are returned (O6). Where the main
+//!   player is neither Banjo (0xA) nor Kazooie (0xB), `func_800F9354` leaves its third
+//!   out-parameter as the caller had it (a local never written, category D): the port returns
+//!   `None` there and the callers decide (plan C19).
 
 use crate::actors::framework::world::ScreenEffectWorld;
 use crate::actors::player::PartyMode;
+use crate::actors::player::PlayerSlot;
 use crate::actors::player::PlayersState;
 use crate::actors::player::TransformationId;
 use crate::actors::player::vitals::VitalsWorld;
@@ -66,4 +74,31 @@ pub fn cover_screen<W: ScreenEffectWorld>(world: &mut W, who: TransformationId) 
         COVER_OTHER
     };
     world.start_listed_transition(entry);
+}
+
+/// The main player's slot and transformation, and the other member of the pair: Kazooie (0xB)
+/// for Banjo (0xA) and the reverse; `None` for any other transformation, where the original
+/// leaves its out-parameter unwritten.
+#[doc(alias = "func_800F9354")]
+pub fn main_and_other<W: PlayersState>(
+    world: &W,
+) -> (PlayerSlot, TransformationId, Option<TransformationId>) {
+    let (main, id) = main_and_transformation(world);
+    let other = match id {
+        TransformationId::BANJO => Some(TransformationId::KAZOOIE),
+        TransformationId::KAZOOIE => Some(TransformationId::BANJO),
+        _ => None,
+    };
+    (main, id, other)
+}
+
+/// The main player's slot and its transformation.
+///
+/// # Panics
+///
+/// If the main player's slot holds no player ([`PlayersState::player`]).
+#[doc(alias = "func_800F93C4")]
+pub fn main_and_transformation<W: PlayersState>(world: &W) -> (PlayerSlot, TransformationId) {
+    let main = world.players().main();
+    (main, world.player(main).common.transformation())
 }

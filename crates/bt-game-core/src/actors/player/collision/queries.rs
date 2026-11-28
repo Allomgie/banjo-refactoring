@@ -91,4 +91,53 @@ impl<W> PlayerCollision<W> {
     pub fn standing_on(&self) -> Option<MarkerId> {
         self.mover.standing_on
     }
+
+    /// The floor's height (`func_80096364`; the tracker's, which raises a wading floor).
+    #[doc(alias = "func_80096364")]
+    pub fn floor_height(&self) -> f32 {
+        self.tracker.floor_height()
+    }
+
+    /// The floor's normal (`func_800963C0`).
+    #[doc(alias = "func_800963C0")]
+    pub fn floor_normal(&self) -> Vec3 {
+        self.tracker.floor_normal()
+    }
+
+    /// The water surface's height (`func_800964DC`).
+    #[doc(alias = "func_800964DC")]
+    pub fn water_height(&self) -> f32 {
+        self.tracker.water_height()
+    }
+
+    /// Whether water was found at the player (`func_80096544`; the original is declared `void` and
+    /// hands out the tracker's answer, the register of its callee).
+    #[doc(alias = "func_80096544")]
+    pub fn water_found(&self) -> bool {
+        self.tracker.water_found()
+    }
+
+    /// Whether the floor's material bits (mask 0x1F00) equal `material` (`func_80096568`).
+    #[doc(alias = "func_80096568")]
+    pub fn floor_material_is(&self, material: u32) -> bool {
+        self.tracker.floor_flags().0 & SurfaceFlags::ALL_MATERIALS.0 == material
+    }
+
+    /// The floor's flags masked by `mask` (`func_8009659C`).
+    #[doc(alias = "func_8009659C")]
+    pub fn floor_has(&self, mask: u32) -> u32 {
+        self.tracker.floor_flags().0 & mask
+    }
+
+    /// The floor's surface flags (`func_80096628`).
+    #[doc(alias = "func_80096628")]
+    pub fn floor_flags(&self) -> SurfaceFlags {
+        self.tracker.floor_flags()
+    }
+
+    /// The water's surface flags (`func_800966BC`).
+    #[doc(alias = "func_800966BC")]
+    pub fn water_flags(&self) -> SurfaceFlags {
+        self.tracker.water_flags()
+    }
 }

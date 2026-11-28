@@ -1,0 +1,54 @@
+# Harness specification for bt_game_core::actors::player::state_machine::control_locks (the pop)
+# (docs/VERIFICATION.md §4; wave 4c step K1a, plan g3/control.md C14): func_8009CCA4
+# (Player::pop_control_lock, core2/1E76500.c). The count of the block at +0xF0 (0 to 8: with 0
+# nothing happens) and the announced kind; when the last lock goes, func_8009BDAC (the maker
+# of the invulnerability, with its two callees) runs for real over the state timers (+0x3C) and
+# the invulnerability byte (+0xD4).
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+module = "bt_game_core::actors::player::state_machine::control_locks"
+tu = "core2/1E76500.c"
+verification = "snapshot"
+callees = "tu"
+cases = 400
+
+[[layout]]
+name = "PlayerState"
+size = 0x19C
+fields = [
+  { offset = 0x3C, type = "ptr", name = "state_timer", points_to = "StateTimerList" },
+  { offset = 0xD4, type = "ptr", name = "invulnerability", points_to = "InvulnerabilityBlock" },
+  { offset = 0xF0, type = "ptr", name = "control_locks", points_to = "ControlLocksBlock" },
+]
+
+[[layout]]
+name = "StateTimerList"
+size = 0x78
+fields = [
+  { offset = 0x30, type = "f32", name = "now4", range = [0.0, 10.0], special = [0.0, -0.0, 0.5, 1.0] },
+  { offset = 0x34, type = "f32", name = "previous4", range = [0.0, 10.0], special = [0.0, 1.0] },
+]
+
+[[layout]]
+name = "InvulnerabilityBlock"
+size = 1
+fields = [
+  { offset = 0x0, type = "u8", name = "state", special = [0, 1, 3, 0xFF] },
+]
+
+[[layout]]
+name = "ControlLocksBlock"
+size = 0x84
+fields = [
+  { offset = 0x80, type = "u8", name = "count", range = [0.0, 8.0], special = [0, 1, 2, 8] },
+  { offset = 0x81, type = "u8", name = "announced", range = [0.0, 5.0], special = [0, 1, 4] },
+]
+
+[[function]]
+original = "func_8009CCA4"
+rust = "Player::pop_control_lock"
+allow = ["func_8009BDAC", "bastatetimer_set", "func_8009BD38"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+notes = "Nothing for an empty stack; else the count falls by one and, at 0, the player is invulnerable for 1.2 seconds and the announced kind is none."

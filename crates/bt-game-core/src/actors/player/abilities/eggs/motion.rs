@@ -60,6 +60,22 @@ pub fn set_moving<W: EggActorBounds>(world: &mut W, actor: ActorIndex, moving: u
     world.egg_state_mut(actor).moving = moving;
 }
 
+/// Sets the egg's motion to rest: no gravity, no terminal speed, no anchor, no contact, no
+/// bounces and no bounce timer; the egg moves by itself (`sueggmove_entrypoint_4`).
+#[doc(alias = "sueggmove_entrypoint_4")]
+pub fn init_motion<W: EggActorBounds>(world: &mut W, actor: ActorIndex) {
+    world.actors_mut().get_mut(actor).target_yaw = 0.0;
+    let motion = world.motion_mut(actor);
+    motion.vertical = 0.0;
+    motion.anchor = Vec3::ZERO;
+    let egg = world.egg_state_mut(actor);
+    egg.contact = false;
+    egg.bounces = 0;
+    egg.moving = 0;
+    egg.bounce_timer = 0;
+    set_moving(world, actor, 1);
+}
+
 /// The surfaces a launch passes through.
 const LAUNCH_SKIP: SurfaceFlags = SurfaceFlags(0x0242_00A0);
 /// How far from a wall a launch stops.

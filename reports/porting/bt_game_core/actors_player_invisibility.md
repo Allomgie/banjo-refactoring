@@ -36,3 +36,27 @@ None: the plan names no entry of `mapping/deferred.toml` for these functions.
 - Runner: `cargo fmt`, `cargo clippy --release --all-targets -- -D warnings` (one lint, `unnecessary_lazy_evaluations` in the shoes adapter, fixed), `cargo test --release -p port_tests --test <adapter> -- --nocapture`: pass, 0 mismatches in every row above.
 - The whole suite (`gate_full.sh 2 --no-stamp`) and the mutation job run once for all 12 plans of this step (K0-c); their results are in the final answer to the coordinator (mutation round 1: ticket w2-0001, 90 mutants, 90 caught by the oracle, `mut/w2-0001/result.md`).
 - No rustc ICE occurred.
+
+## Wave 4c step K1a
+
+One function: `sort_by_distance` (`bainvisible_entrypoint_9`, `appearance/invisibility.rs`): a stable insertion sort of the slots by the XZ distance to a point, farthest first. Specification (new): `invisibility_sort.toml`; adapter `actors_player_invisibility.rs` extended (`sort`).
+
+| Original | Rust item | Cases | Traps | Mismatches |
+|---|---|---|---|---|
+| `bainvisible_entrypoint_9` | `sort_by_distance` | 655 | 0 | 0 |
+
+### Deviations from the plan
+
+None. The signature is the plan's (`&W`, `&mut [PlayerSlot]`, `&Vec3`); `func_8009BC08` is `Physics::work_position`, `func_800EFC7C` is `distance_squared_xz`.
+
+### C lookups
+
+The body.
+
+### Glitch candidates and narrowed domains
+
+A list of more than eight slots writes beside the original's eight distances: the port panics ("sort_by_distance: more than eight players"); the specification draws a count of 0 to 8. Fixture positions are drawn from few values so that equal distances occur.
+
+### Declarations added or missing
+
+None.

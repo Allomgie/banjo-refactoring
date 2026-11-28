@@ -41,3 +41,29 @@ None: the plan names no entry of `mapping/deferred.toml` for these functions.
 - Runner: `cargo fmt`, `cargo clippy --release --all-targets -- -D warnings` (one lint, `unnecessary_lazy_evaluations` in the shoes adapter, fixed), `cargo test --release -p port_tests --test <adapter> -- --nocapture`: pass, 0 mismatches in every row above.
 - The whole suite (`gate_full.sh 2 --no-stamp`) and the mutation job run once for all 12 plans of this step (K0-c); their results are in the final answer to the coordinator (mutation round 1: ticket w2-0001, 90 mutants, 90 caught by the oracle, `mut/w2-0001/result.md`).
 - No rustc ICE occurred.
+
+## Wave 4c step K1a
+
+Two functions: `Player::set_cough` (`bacough_entrypoint_4`, `effects/cough.rs`) and `impact_shake` (`bashake_entrypoint_0`, `effects/impact_shake.rs`). Specifications: `sounds_cough.toml` extended (the component switch block at +0xC4 and the wait at +0x04), `sounds_shake.toml` new; adapter `actors_player_sounds.rs` extended (`ShakeWorld`, `shake`; the macros `k1a_camera_world_shake` and `k1a_input_world_shake` of `scripts/worlds.txt`).
+
+| Original | Rust item | Cases | Traps | Mismatches |
+|---|---|---|---|---|
+| `bacough_entrypoint_4` | `Player::set_cough` | 108 | 0 | 0 |
+| `bashake_entrypoint_0` | `impact_shake` | 430 | 0 | 0 |
+
+### Deviations from the plan
+
+- `impact_shake` is bounded by `PlayersState + CameraWorld + PlayerInputWorld` (the camera's `start_shake_at` and the one rumble door); the plan's `ModelBounds`-style bound name is not declared.
+- The sibling `bashake_entrypoint_1` (`impact_shake_quiet`) is not in K1a and is not ported here.
+
+### C lookups
+
+The two bodies.
+
+### Glitch candidates and narrowed domains
+
+`impact_shake` panics ("impact_shake: the strength ... is beside the table", "... the duration ...") for a strength beyond 4 or a duration beyond 5 (the original reads beside the ROM tables; the callers pass literals); the specification draws the rows only. `set_cough` stores the state's low byte; the specification draws 0 to 3, 0x101, 0x102, -1 and 0xFF.
+
+### Declarations added or missing
+
+None.

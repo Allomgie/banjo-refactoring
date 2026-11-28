@@ -52,6 +52,29 @@ impl HealthTable {
         }
     }
 
+    /// Sets a transformation's current health, kept between 0 and its highest (`func_800D4FB8`;
+    /// the first person's id 9 counts as 1, the shared switch maps the id as
+    /// [`HealthTable::entry_of`]).
+    ///
+    /// # Panics
+    ///
+    /// For an id whose entry is beyond the table (the original writes beside it; the callers pass
+    /// the ids 0 to 0x13).
+    #[doc(alias = "func_800D4FB8")]
+    pub fn set_current(&mut self, transformation: TransformationId, value: i32) {
+        let transformation = if transformation == TransformationId::FIRST_PERSON {
+            TransformationId::BANJO_KAZOOIE
+        } else {
+            transformation
+        };
+        let index = self.entry_of(transformation);
+        let entry = self
+            .entries
+            .get_mut(index)
+            .unwrap_or_else(|| panic!("set_current: the health table has no entry {index}"));
+        entry.current = value.clamp(0, i32::from(entry.max)) as u8;
+    }
+
     /// Sets the shared-health switch, as it comes.
     #[doc(alias = "func_800D5234")]
     pub fn set_shared(&mut self, shared: i32) {

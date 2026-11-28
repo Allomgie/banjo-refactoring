@@ -73,6 +73,12 @@ impl Stick {
         self.clockwork_hold
     }
 
+    /// Sets the five zones' upper ends to the standard bounds (`bastick_resetZones`).
+    #[doc(alias = "bastick_resetZones")]
+    pub fn reset_zones(&mut self) {
+        self.zones.upper = [0.12, 0.2, 0.5, 0.75, 1.0];
+    }
+
     /// Sets the upper end of a zone (0 to 4); panics past the five.
     #[doc(alias = "bastick_setZoneMax")]
     pub fn set_zone_max(&mut self, zone: i32, value: f32) {

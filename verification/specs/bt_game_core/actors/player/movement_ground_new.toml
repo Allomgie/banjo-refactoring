@@ -1,0 +1,34 @@
+# Harness specification for GroundTracker::new
+# (docs/VERIFICATION.md §4).
+#
+# Wave 4c, step K1a: func_800C5A38 of core2/1E9F060.c (plan 4c/g4/movement_ground.md,
+# F1): the tracker as the collision block's init makes it. The original allocates the
+# tracker (0xA0 bytes, the heap is served, I11) and sets every field but the byte
+# +0x92 (keep water), the halfword +0x96..0x97 and +0x98 (the fixed water height)
+# and +0x9D..0x9F, which stay as the allocation holds them (zero in the served heap,
+# as in the port's model of an allocation, K0-E). The allocation is dropped in the
+# port (the tracker is owned): the adapter writes the port's value into a block it
+# allocates, and the harness compares the allocated blocks. The mode setter
+# func_800C5A10 (the same TU) runs for real, the vector helpers (func_800EFD24 zero,
+# func_800EFA4C set) too.
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+
+module = "bt_game_core::actors::player::movement::ground_tracker"
+tu = "core2/1E9F060.c"
+verification = "snapshot"
+callees = "tu"
+cases = 20
+
+[heap]
+alloc = "heap_alloc"
+realloc = "heap_realloc"
+free = "heap_free"
+
+[[function]]
+original = "func_800C5A38"
+rust = "GroundTracker::new"
+returns = "ptr"
+inputs = []
+allow = ["func_800EFD24", "func_800EFA4C"]
+notes = "Nothing found: no floor, no water, the up-facing normal, the probe from 100 above, every material for the water, the mode searching."

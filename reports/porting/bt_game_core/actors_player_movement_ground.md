@@ -85,3 +85,28 @@ tested through both originals): unreachable. The counts of the last round are in
   with warnings as errors, `lint_port.py`, `check_mapping.py tree` and `coverage`, `spec_skeleton.py --check` are green.
 - The whole runner suite (`gate_full.sh 3 --no-stamp`) and the mutation check are reported in the answer of step K0-b
   (the result of the last job is in its `result.md`; the report is part of the hashed tree, so the ticket is not named here).
+
+## Wave 4c step K1a
+
+Two functions of the ground tracker (`core2/1E9F060.c`) in `movement/ground_tracker.rs`: `GroundTracker::new` (`func_800C5A38`, the allocation dropped, plan F1) and `GroundTracker::restart` (`func_800C5B84`, the mode set to searching; plan F3). New constant `NO_FLOOR_HEIGHT` (-18000). Specifications: the new `movement_ground_new.toml` (the heap is served; the adapter writes the port's value into a block it allocates and the harness compares the blocks) and an entry in `movement_ground_tracker.toml`; adapter `actors_player_movement_ground.rs` (extended: `new_tracker`, the arm `func_800C5B84`).
+
+| Original | Rust item | Cases | Traps | Mismatches |
+|---|---|---|---|---|
+| `func_800C5A38` | `GroundTracker::new` | 20 | 0 | 0 |
+| `func_800C5B84` | `GroundTracker::restart` | 300 | 0 | 0 |
+
+### Deviations from the plan
+
+None. The bytes the original leaves to the allocation (keep-water flag, fixed water height, padding) are zero in the served heap and in the port's value.
+
+### C lookups
+
+`func_800C5A38`, for the fields it sets and the ones it leaves.
+
+### Glitch candidates and narrowed domains
+
+None.
+
+### Declarations added or missing
+
+None.

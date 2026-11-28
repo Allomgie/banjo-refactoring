@@ -10,10 +10,11 @@
 //! ROM content the caller owns (`ModelTables::detail_models`), and a row reference cannot lie
 //! beside the table, where the original's index could.
 
-use crate::actors::framework::world::{AssetRef, EngineWorld, ModelWorld};
+use crate::actors::framework::world::{AssetRef, EngineWorld, ModelRenderWorld, ModelWorld};
 use crate::actors::player::appearance::model::DetailModelRow;
 use crate::actors::player::lifecycle::LifecycleWorld;
 use crate::actors::player::{PlayerSlot, PlayersState};
+use bt_assets::model::Section;
 use bt_core::math::vec3::{self, Vec3};
 
 /// The detail model of a row of the detail table: the dragon's model for a Dragon Kazooie, the
@@ -62,6 +63,53 @@ pub fn update_model_transform<W: PlayersState + EngineWorld>(world: &mut W, play
     let mut transform = world.player(player).model.transform;
     world.matrix_stack_mut().get(&mut transform);
     world.player_mut(player).model.transform = transform;
+}
+
+/// Sets the detail model: the old one is released (its hold, its cache entry and the vertex
+/// instance), the new one gets its asset, a hold and a vertex instance (`func_800941C8`; 0 for
+/// none). The check timer restarts and no detail is pending.
+///
+/// # Panics
+///
+/// "set_detail_model: the detail model is not in the cache" where the original asks the section of
+/// an asset the cache did not give (it passes NULL on; glitch candidate).
+#[doc(alias = "func_800941C8")]
+pub fn set_detail_model<W: PlayersState + ModelWorld + ModelRenderWorld>(
+    world: &mut W,
+    player: PlayerSlot,
+    model: i32,
+) {
+    let old = world.player(player).model.detail.model;
+    if old != 0 {
+        world.hold_asset(old as u16, false);
+        world.free_asset(old as u16);
+    }
+    if let Some(instance) = world.player_mut(player).model.instance.take() {
+        world.release_vertex_instance(instance);
+    }
+    let detail = &mut world.player_mut(player).model.detail;
+    detail.model = model;
+    detail.pending = 0;
+    if model == 0 {
+        return;
+    }
+    detail.timer = 0.0;
+    let asset = detail_model_asset(world, player, false);
+    world.hold_asset(model as u16, true);
+    let has_variant = match asset {
+        Some(asset) => world.model_section(asset, Section::AtOffset28).is_some(),
+        None => panic!("set_detail_model: the detail model is not in the cache"),
+    };
+    let with_variant = world.player(player).light_query.active_flag() != 0;
+    let instance = world.create_vertex_instance(
+        asset,
+        model as u16,
+        i32::from(has_variant),
+        with_variant,
+        0,
+        None,
+    );
+    world.player_mut(player).model.instance = instance;
 }
 
 /// The asset of the detail model, with its use ended at once unless the caller keeps it in use

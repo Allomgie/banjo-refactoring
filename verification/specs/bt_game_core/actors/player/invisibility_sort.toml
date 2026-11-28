@@ -1,0 +1,55 @@
+# Harness specification for bt_game_core::actors::player::appearance::invisibility
+# (docs/VERIFICATION.md §4; wave 4c step K1a, plan g5/invisibility.md C8): the sort of players by
+# their XZ distance to a point, farthest first (bainvisible_entrypoint_9, overlays/ba/invisible.c).
+# The players are the pointers of a roster-shaped block of eight words (all drawn: the count
+# says how many are sorted); a player's position is the vector at +4 of the block behind its word
+# +0xC8. The positions are drawn from few values so that equal distances occur (the sort is stable).
+# A count beyond 8 writes beside the original's distances and is outside the domain (the port
+# panics: DEVIATIONS).
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+module = "bt_game_core::actors::player::appearance::invisibility"
+tu = "overlays/ba/invisible.c"
+overlay = "bainvisible"
+verification = "snapshot"
+callees = "function"
+cases = 600
+
+[[layout]]
+name = "PlayerState"
+size = 0xCC
+fields = [
+  { offset = 0xC8, type = "ptr", name = "physics", points_to = "PhysicsBlock" },
+]
+
+[[layout]]
+name = "PhysicsBlock"
+size = 0x10
+fields = [
+  { offset = 0x04, type = "f32[3]", name = "position", range = [-100.0, 100.0], special = [0.0, -0.0, 1.0, -1.0, 5.0] },
+]
+
+[[layout]]
+name = "Players"
+size = 0x20
+fields = [
+  { offset = 0x00, type = "ptr", name = "slot0", points_to = "PlayerState" },
+  { offset = 0x04, type = "ptr", name = "slot1", points_to = "PlayerState" },
+  { offset = 0x08, type = "ptr", name = "slot2", points_to = "PlayerState" },
+  { offset = 0x0C, type = "ptr", name = "slot3", points_to = "PlayerState" },
+  { offset = 0x10, type = "ptr", name = "slot4", points_to = "PlayerState" },
+  { offset = 0x14, type = "ptr", name = "slot5", points_to = "PlayerState" },
+  { offset = 0x18, type = "ptr", name = "slot6", points_to = "PlayerState" },
+  { offset = 0x1C, type = "ptr", name = "slot7", points_to = "PlayerState" },
+]
+
+[[function]]
+original = "bainvisible_entrypoint_9"
+rust = "sort_by_distance"
+inputs = [
+  { name = "players", type = "Players*" },
+  { name = "count", type = "i32", range = [0, 8], special = [0, 1, 2, 7, 8] },
+  { name = "point", type = "f32[3]", range = [-100.0, 100.0], special = [0.0, -0.0, 1.0, -1.0, 5.0] },
+]
+allow = ["func_8009BC08", "func_800EE7F8", "func_800EFC7C"]
+notes = "The players' order after the sort, farthest first; the points' positions are unchanged."

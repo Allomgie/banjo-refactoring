@@ -86,3 +86,29 @@ None: the plan names no entry of `mapping/deferred.toml` for these functions.
 - `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test` (1279 crate unit tests), `python3 -B tools/lint_port.py` (0 findings), `python3 -B tools/check_mapping.py tree` and `coverage` (0 problems), `python3 -B tools/spec_skeleton.py --check` (0 markers), `cargo doc --no-deps -p bt_game_core` with `RUSTDOCFLAGS=-D warnings`: all pass.
 - Runner: `cargo fmt`, `cargo clippy --release --all-targets -- -D warnings`, `cargo test --release -p port_tests --test actors_player_input -- --nocapture`: pass, 0 mismatches in every row above (500 cases per row at least).
 - The whole suite (`gate_full.sh 2 --no-stamp`) and the mutation job run once for all 19 plans of this step; their results are in the final answer to the coordinator.
+
+## Wave 4c step K1a
+
+Two functions: `bakey_func_80091C14` (`core2/bakey.c`, `Buttons::lock_all` in `input/buttons.rs`) and `bastick_resetZones` (`core2/bastick.c`, `Stick::reset_zones` in `input/stick.rs`). Specifications: entries added to `input.toml` and `input_stick.toml` (the K0 callees `bakey_setState` and `bastick_setZoneMax` run for real); adapter `actors_player_input.rs` (extended; for `lock_all` the adapter keeps the original's mask of locked buttons in step, store by store).
+
+| Original | Rust item | Cases | Traps | Mismatches |
+|---|---|---|---|---|
+| `bakey_func_80091C14` | `Buttons::lock_all` | 503 | 0 | 0 |
+| `bastick_resetZones` | `Stick::reset_zones` | 500 | 0 | 0 |
+
+### Deviations from the plan
+
+- K5: `reset_zones` stores the five bounds as an array (the plan's `set_zone_max` calls, merged: the indices are literals 0 to 4, the panic of an index past 4 cannot occur).
+- B5: `lock_all(lock: i32)` calls `set_lock` for the 14 buttons in ascending order (the lock outside 0 to 2 panics at the first call, as in `set_lock`).
+
+### C lookups
+
+None beyond the two bodies.
+
+### Glitch candidates and narrowed domains
+
+None new: the lock is drawn 0 to 2 (the domain of the closed `ButtonLock`, as `set_lock`'s).
+
+### Declarations added or missing
+
+None.

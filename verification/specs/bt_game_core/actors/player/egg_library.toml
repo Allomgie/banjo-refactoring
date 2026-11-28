@@ -14,7 +14,7 @@
 # Verification kind: snapshot (R-6.5); confirmed.
 module = "bt_game_core::actors::player::abilities::eggs::common"
 tu = "overlays/su/egg.c"
-overlay = "suegg"
+overlays = ["suegg", "sueggmove", "gcegg"]
 verification = "snapshot"
 callees = "function"
 cases = 300
@@ -44,6 +44,26 @@ fields = [
   { offset = 0x4, type = "f32[3]", name = "position", range = [-100.0, 100.0], special = [0.0, -0.0] },
   { offset = 0x18, type = "f32[3]", name = "anchor", range = [-100.0, 100.0], special = [0.0, -0.0] },
   { offset = 0x28, type = "f32[3]", name = "velocity", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+  { offset = 0x38, type = "f32", name = "scale", range = [0.0, 4.0], special = [0.0, 1.0] },
+  { offset = 0x64, type = "u32", name = "lifecycle", special = [0, 0x20000, 0xFFFFFFFF, 0xFFFDFFFF] },
+  { offset = 0x6C, type = "u32", name = "ids", range = [0, 0x1400], special = [0, 0x200, 0x1200, 0x1FFFFF] },
+  { offset = 0x70, type = "u32", name = "territory", special = [0, 1, 0xFFFFFFFF, 0xFFFFFFFE] },
+]
+
+[[layout]]
+name = "EggRow"
+size = 14
+fields = [
+  { offset = 0x0, type = "i16", name = "marker_id" },
+  { offset = 0x2, type = "i16", name = "selection_sound" },
+  { offset = 0x4, type = "i16", name = "actor_id", range = [0, 9], special = [0, 1, 9] },
+  { offset = 0x6, type = "i16", name = "jingle" },
+  { offset = 0x8, type = "u8", name = "kind", special = [0, 1, 2, 3, 4, 5, 6, 0xFF] },
+  { offset = 0x9, type = "u8", name = "item" },
+  { offset = 0xA, type = "u8", name = "ability" },
+  { offset = 0xB, type = "u8", name = "hit_kind" },
+  { offset = 0xC, type = "u8", name = "sparkle_colour" },
+  { offset = 0xD, type = "u8", name = "spare" },
 ]
 
 [[layout]]
@@ -64,7 +84,7 @@ fields = [
   { offset = 0x0D, type = "u8", name = "bounce_timer", special = [0, 1, 8, 255] },
   { offset = 0x0E, type = "u8", name = "bounces", special = [0, 1, 255] },
   { offset = 0x0F, type = "u8", name = "moving", special = [0, 1, 255] },
-  { offset = 0x30, type = "f32", name = "age", range = [0.0, 5.0], special = [0.0, 0.6, 0.59999996, 2.0, 4.0] },
+  { offset = 0x30, type = "f32", name = "age", range = [0.0, 5.0], special = [0.0, 0.6, 0.59999996, 2.0, 4.0, 2.8, 3.5] },
   { offset = 0x34, type = "i32", name = "surface" },
   { offset = 0x38, type = "u8", name = "homing_mode", range = [1, 3] },
   { offset = 0x39, type = "u8", name = "flags", special = [0, 0x80, 0x40, 0x20, 0xFF] },
@@ -92,6 +112,13 @@ global = "D_8012C760"
 type = "f32"
 range = [0.0166, 0.25]
 special = [0.016666668, 0.033333335, 0.25, 1.5]
+
+# The egg table of the overlay gcegg (suegg_entrypoint_4 looks the kind up by the actor's id).
+[[state]]
+name = "rows"
+global = "D_80800200_gcegg"
+layout = "EggRow"
+count = 8
 
 [[function]]
 original = "suegg_entrypoint_1"
@@ -131,6 +158,22 @@ inputs = [
 notes = "The clock advances by the frame time (the global) times the speed; the frame goes into the top five bits of the prop's halfword (the frame count is above 0: a zero count divides by zero, a unit test)."
 
 [[function]]
+original = "suegg_entrypoint_4"
+rust = "remove"
+allow = ["gcegg_entrypoint_1"]
+stubs = [
+  { callee = "func_80100094", args = ["ptr", "i32"], returns = "ptr", object = { type = "EggBlock*", name = "egg" } },
+  { callee = "func_8010D930", args = ["i32", "i32", "f32[3]"] },
+  { callee = "_fxegg_entrypoint_0", args = ["i32", "f32[3]", "f32"] },
+  { callee = "func_800FFAB0", args = ["ptr"] },
+]
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "explode", type = "i32", range = [0, 1], special = [0, 1] },
+]
+notes = "Nothing while the actor is being deleted; else, unless the egg is quiet, the finished bit is cleared, the sound plays and with explode the burst of the kind of the actor's id starts; then the actor is marked for deletion."
+
+[[function]]
 original = "suegg_entrypoint_12"
 rust = "near_collect_point"
 returns = "i32"
@@ -143,6 +186,34 @@ inputs = [
   { name = "actor", type = "Actor*" },
 ]
 notes = "False in multiplayer and for an egg younger than 0.6 seconds; else the egg is above the sense position, less than 100 above, and within 70 horizontally."
+
+[[function]]
+original = "suegg_entrypoint_13"
+rust = "settled"
+returns = "i32"
+allow = ["sueggmove_entrypoint_3"]
+stubs = [
+  { callee = "func_80100094", args = ["ptr", "i32"], returns = "ptr", object = { type = "EggBlock*", name = "egg" } },
+]
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+notes = "Older than 2.8 seconds, and in contact or older than 3.5 (the age is drawn from 0 to 5, 2.8 and 3.5 special)."
+
+[[function]]
+original = "suegg_entrypoint_2"
+rust = "release_light"
+allow = ["suegg_entrypoint_15"]
+stubs = [
+  { callee = "func_80100094", args = ["ptr", "i32"], returns = "ptr", object = { type = "EggBlock*", name = "egg" } },
+  { callee = "func_800C8B84", args = ["i32"] },
+  { callee = "func_800C8CB8", args = ["i32", "f32[3]"] },
+  { callee = "_chlightfader_entrypoint_1", args = ["i32", "f32", "i32"], returns = "i32", value = "random" },
+]
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+notes = "Without a light only the end of the removal runs; with one, the drop-light bit frees it, else it is placed at the egg and faded."
 
 [[function]]
 original = "suegg_entrypoint_14"

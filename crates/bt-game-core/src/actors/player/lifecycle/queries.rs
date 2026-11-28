@@ -5,6 +5,7 @@
 //! deferred for want of a constructible player; the rest of the queries are later steps'.
 
 use crate::actors::player::Player;
+use bt_core::math::vec3::{self, Vec3};
 use bt_render::animation::AnimationEvaluator;
 
 impl<W: AnimationEvaluator> Player<W> {
@@ -12,6 +13,29 @@ impl<W: AnimationEvaluator> Player<W> {
     #[doc(alias = "func_800F4244")]
     pub fn active(&self) -> i32 {
         self.active
+    }
+
+    /// Where the player is (`func_800F3BB0`; the original is K&R and passes both its arguments
+    /// on to the position's getter, which copies the point into the second).
+    #[doc(alias = "func_800F3BB0")]
+    pub fn position(&self) -> Vec3 {
+        self.position.get()
+    }
+
+    /// The player's pitch, yaw and roll, in degrees (`func_800F3E84`).
+    #[doc(alias = "func_800F3E84")]
+    pub fn rotation(&self) -> Vec3 {
+        Vec3::new(self.pitch.get(), self.yaw.get(), self.roll.get())
+    }
+
+    /// Where the player will be once the pending displacement is applied (`func_800F4200`: the
+    /// position and the displacement summed; the original declares an `int` and returns nothing,
+    /// no caller reads it).
+    #[doc(alias = "func_800F4200")]
+    pub fn next_position(&self) -> Vec3 {
+        let mut next = Vec3::ZERO;
+        vec3::add(&mut next, &self.position.get(), &self.position.pending());
+        next
     }
 }
 

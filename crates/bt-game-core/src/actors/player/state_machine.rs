@@ -40,6 +40,7 @@ use crate::actors::player::PlayerAnimUpdateMode;
 use crate::actors::player::PlayerPhysicsMode;
 use crate::actors::player::PlayerSlot;
 use crate::actors::player::PlayerStateId;
+use crate::actors::player::PlayersState;
 use crate::actors::player::StateClass;
 use crate::actors::player::StateHook;
 use crate::actors::player::StateRow;
@@ -84,6 +85,34 @@ impl StateMachine {
     pub fn set_reply(&mut self, reply: InterruptReply) {
         self.reply = reply;
     }
+
+    /// Whether the current state's row has any bit of `traits` (`func_8009E674`; the original
+    /// is declared `int` without a `return` and hands the callee's answer through).
+    #[doc(alias = "func_8009E674")]
+    pub fn current_has(&self, table: &[StateRow], traits: StateTraits) -> bool {
+        state_has(table, self.current, traits)
+    }
+
+    /// As [`StateMachine::current_has`] for the state the player is changing to
+    /// (`func_8009E69C`).
+    #[doc(alias = "func_8009E69C")]
+    pub fn next_has(&self, table: &[StateRow], traits: StateTraits) -> bool {
+        state_has(table, self.next, traits)
+    }
+
+    /// As [`StateMachine::current_has`] for the state the player was in (`func_8009E6C4`).
+    #[doc(alias = "func_8009E6C4")]
+    pub fn previous_has(&self, table: &[StateRow], traits: StateTraits) -> bool {
+        state_has(table, self.previous, traits)
+    }
+
+    /// Whether the current state's class is `class` (`func_8009E71C`; the original compares the
+    /// row's halfword with an `int`, so a class outside the halfword never matches: the port's
+    /// class is the halfword).
+    #[doc(alias = "func_8009E71C")]
+    pub fn current_is(&self, table: &[StateRow], class: StateClass) -> bool {
+        state_class(table, self.current) == class
+    }
 }
 
 /// The row of the state table for `state`; panics for a state beyond the table, where the
@@ -111,6 +140,63 @@ pub fn state_has(table: &[StateRow], state: PlayerStateId, traits: StateTraits) 
 #[doc(alias = "func_8009CBDC")]
 pub fn state_class(table: &[StateRow], state: PlayerStateId) -> StateClass {
     state_row(table, state).class
+}
+
+/// Calls the hook of the player's current state for a script (the call of `bs_setState` and
+/// `func_8009E7C8`): the original asks the table's getter, and if it hands out a hook asks it
+/// again and calls what the second answer gives. Two up-calls, as the stub log of the
+/// oracle holds both.
+fn call_hook<W: PlayersState + StateTableWorld>(
+    world: &mut W,
+    player: PlayerSlot,
+    script: StateScript,
+) {
+    let state = world.player(player).state.current;
+    if world.state_hook(state, script).is_some() {
+        let hook = world
+            .state_hook(state, script)
+            .expect("the getter of a state hands out the same hook twice");
+        hook(world, player);
+    }
+}
+
+/// Changes the player's state (`bs_setState`): nothing for [`PlayerStateId::NONE`]; else the
+/// exit hook of the current state, the change (the previous state, the current one, no next),
+/// the enter hook of the new state. A hook may change the state again: the stores after the exit
+/// hook read the block again (the inner call has cleared `next`, which then becomes the current
+/// state).
+#[doc(alias = "bs_setState")]
+pub fn set_state<W: PlayersState + StateTableWorld>(
+    world: &mut W,
+    player: PlayerSlot,
+    state: PlayerStateId,
+) {
+    if state.is_none() {
+        return;
+    }
+    world.player_mut(player).state.next = state;
+    call_hook(world, player, StateScript::Exit);
+    let machine = &mut world.player_mut(player).state;
+    machine.previous = machine.current;
+    machine.current = machine.next;
+    machine.next = PlayerStateId::NONE;
+    call_hook(world, player, StateScript::Enter);
+}
+
+/// Delivers an interrupt to the player's state (`func_8009E7C8`): the code (its low 16 bits) and
+/// the reply 1 are stored, the current state's interrupt hook runs if there is one, and the
+/// reply the block holds then is the answer.
+#[doc(alias = "func_8009E7C8")]
+pub fn send_interrupt<W: PlayersState + StateTableWorld>(
+    world: &mut W,
+    player: PlayerSlot,
+    interrupt: InterruptId,
+) -> InterruptReply {
+    let machine = &mut world.player_mut(player).state;
+    machine.interrupt = interrupt.0 as i16;
+    machine.reply = InterruptReply::IGNORED;
+    call_hook(world, player, StateScript::Interrupt);
+    world.player(player).state.reply
 }
 
 /// T30. The words and floats a state keeps for itself (+0x15C to +0x177 of
@@ -366,5 +452,102 @@ mod tests {
         );
         machine.set_reply(InterruptReply::ACCEPTED);
         assert_eq!(machine.reply, InterruptReply::ACCEPTED);
+    }
+
+    // The hooks of the world below log into the roster's `previous_main` (a digit each).
+    mod hooks {
+        use super::*;
+        use crate::actors::player::Player;
+        use crate::actors::player::test_world::TestWorld;
+
+        fn log(world: &mut TestWorld, digit: i16) {
+            let players = world.players_mut();
+            players.previous_main = players.previous_main * 10 + digit;
+        }
+
+        fn exit_ten(world: &mut TestWorld, player: PlayerSlot) {
+            if world.players().previous_main == 0 {
+                log(world, 1);
+                set_state(world, player, PlayerStateId(30));
+            } else {
+                log(world, 4);
+            }
+        }
+
+        fn enter_thirty(world: &mut TestWorld, _: PlayerSlot) {
+            log(world, 3);
+        }
+
+        fn interrupt_ten(world: &mut TestWorld, player: PlayerSlot) {
+            let machine = &mut world.player_mut(player).state;
+            machine.reply = InterruptReply(machine.interrupt);
+        }
+
+        impl StateTableWorld for TestWorld {
+            fn state_hook(
+                &mut self,
+                state: PlayerStateId,
+                script: StateScript,
+            ) -> Option<StateHook<Self>> {
+                match (state.0, script) {
+                    (10, StateScript::Exit) => Some(exit_ten),
+                    (30, StateScript::Enter) => Some(enter_thirty),
+                    (10, StateScript::Interrupt) => Some(interrupt_ten),
+                    _ => None,
+                }
+            }
+        }
+
+        fn world_in(current: i32) -> TestWorld {
+            let mut world = TestWorld::default();
+            let mut player = Player::new(PlayerSlot(0));
+            player.state.current = PlayerStateId(current);
+            world.players.slots[0] = Some(Box::new(player));
+            world
+        }
+
+        #[test]
+        fn state_zero_changes_nothing() {
+            let mut world = world_in(10);
+            set_state(&mut world, PlayerSlot(0), PlayerStateId::NONE);
+            assert_eq!(world.player(PlayerSlot(0)).state.current, PlayerStateId(10));
+            assert_eq!(world.players().previous_main, 0);
+        }
+
+        #[test]
+        fn a_change_moves_the_states_and_runs_the_enter_hook() {
+            let mut world = world_in(20);
+            set_state(&mut world, PlayerSlot(0), PlayerStateId(30));
+            let machine = world.player(PlayerSlot(0)).state;
+            assert_eq!(machine.previous, PlayerStateId(20));
+            assert_eq!(machine.current, PlayerStateId(30));
+            assert_eq!(machine.next, PlayerStateId::NONE);
+            assert_eq!(world.players().previous_main, 3);
+        }
+
+        #[test]
+        fn the_stores_after_the_exit_hook_read_the_block_again() {
+            // The exit hook of 10 changes the state to 30 itself; the outer call then goes on
+            // with what the block holds: previous is 30 and current is the cleared next.
+            let mut world = world_in(10);
+            set_state(&mut world, PlayerSlot(0), PlayerStateId(20));
+            let machine = world.player(PlayerSlot(0)).state;
+            assert_eq!(machine.previous, PlayerStateId(30));
+            assert_eq!(machine.current, PlayerStateId::NONE);
+            assert_eq!(machine.next, PlayerStateId::NONE);
+            assert_eq!(world.players().previous_main, 143);
+        }
+
+        #[test]
+        fn an_interrupt_stores_its_low_halfword_and_returns_the_reply_after_the_hook() {
+            let mut world = world_in(10);
+            let reply = send_interrupt(&mut world, PlayerSlot(0), InterruptId(0x12345));
+            let machine = world.player(PlayerSlot(0)).state;
+            assert_eq!(machine.interrupt, 0x2345);
+            assert_eq!(reply, InterruptReply(0x2345));
+            let mut world = world_in(11);
+            let reply = send_interrupt(&mut world, PlayerSlot(0), InterruptId(8));
+            assert_eq!(reply, InterruptReply::IGNORED);
+        }
     }
 }

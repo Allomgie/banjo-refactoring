@@ -1,0 +1,70 @@
+# Harness specification for bt_game_core::actors::player::lifecycle::queries (docs/VERIFICATION.md
+# §4; wave 4c step K1a, plan g2/queries.md C5, C7, C10): func_800F3BB0 (Player::position),
+# func_800F3E84 (Player::rotation) and func_800F4200 (Player::next_position) of core2/1ECD170.c.
+#
+# Each original writes a vector of the caller's (the out pointer, an array of three floats):
+# func_800F3BB0 is K&R and hands both of its arguments to the position's getter (func_8009C128), so
+# the point goes where the caller says; func_800F3E84 stores pitch, yaw, roll (func_8009BFCC,
+# yaw_get, baroll_get); func_800F4200 stores the position plus the pending displacement
+# (func_8009C128, func_8009C1CC, func_800EE780). func_800F4200 declares an int and returns nothing;
+# no caller reads the word. The getters run for real.
+module = "bt_game_core::actors::player::lifecycle::queries"
+tu = "core2/1ECD170.c"
+verification = "snapshot"
+callees = "function"
+cases = 500
+
+[[layout]]
+name = "PlayerState"
+size = 0x19C
+fields = [
+  { offset = 0xDC, type = "ptr", name = "pitch", points_to = "AngleBlock" },
+  { offset = 0xE4, type = "ptr", name = "position", points_to = "PositionBlock" },
+  { offset = 0xF4, type = "ptr", name = "roll", points_to = "AngleBlock" },
+  { offset = 0xF8, type = "ptr", name = "yaw", points_to = "AngleBlock" },
+]
+
+[[layout]]
+name = "AngleBlock"
+size = 0x1C
+fields = [
+  { offset = 0x00, type = "f32", name = "angle", range = [-1000.0, 1000.0], special = [0.0, -0.0, 360.0, -360.0] },
+]
+
+[[layout]]
+name = "PositionBlock"
+size = 0x30
+fields = [
+  { offset = 0x00, type = "f32[3]", name = "current", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x24, type = "f32[3]", name = "pending", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] },
+]
+
+[[function]]
+original = "func_800F3BB0"
+rust = "Player::position"
+allow = ["func_8009C128", "func_800EE7F8"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "out", type = "f32[3]" },
+]
+notes = "The position into the caller's vector."
+
+[[function]]
+original = "func_800F3E84"
+rust = "Player::rotation"
+allow = ["func_8009BFCC", "yaw_get", "baroll_get"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "out", type = "f32[3]" },
+]
+notes = "Pitch, yaw and roll into the caller's vector."
+
+[[function]]
+original = "func_800F4200"
+rust = "Player::next_position"
+allow = ["func_8009C128", "func_800EE7F8", "func_8009C1CC", "func_800EE780"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "out", type = "f32[3]" },
+]
+notes = "The position plus the pending displacement into the caller's vector."

@@ -1,0 +1,59 @@
+# Harness specification for the physics' defaults
+# (docs/VERIFICATION.md §4).
+#
+# Wave 4c, step K1a: baphysics_reset_gravity and baphysics_reset_terminal_velocity of core2/baphysics.c
+# (plan 4c/g4/movement_physics.md, F5): the gravity and the terminal velocity of the player's physics
+# block (+0xC8; +0x34, +0x38) become the defaults, two floats of the data segment (D_80117EF0,
+# D_80117EF4: ROM content of the port, MovementData, held by the world). The setters of the TU run for
+# real.
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+
+module = "bt_game_core::actors::player::movement::physics"
+tu = "core2/baphysics.c"
+verification = "snapshot"
+callees = "tu"
+cases = 300
+
+[[state]]
+name = "default_gravity"
+global = "D_80117EF0"
+type = "f32"
+range = [-1000.0, 1000.0]
+special = [0.0, -0.0, -14.0]
+
+[[state]]
+name = "default_terminal_velocity"
+global = "D_80117EF4"
+type = "f32"
+range = [-3000.0, 3000.0]
+special = [0.0, -0.0, -1200.0]
+
+[[layout]]
+name = "Player"
+size = 0x19C
+fields = [
+  { offset = 0xC8, type = "ptr", name = "physics", points_to = "Physics" },
+]
+
+[[layout]]
+name = "Physics"
+size = 0xC4
+fields = [
+  { offset = 0x34, type = "f32", name = "gravity", range = [-1000.0, 1000.0], special = [0.0] },
+  { offset = 0x38, type = "f32", name = "terminal_velocity", range = [-1000.0, 1000.0], special = [0.0] },
+]
+
+[[function]]
+original = "baphysics_reset_gravity"
+rust = "reset_gravity"
+inputs = [
+  { name = "player", type = "Player*" },
+]
+
+[[function]]
+original = "baphysics_reset_terminal_velocity"
+rust = "reset_terminal_velocity"
+inputs = [
+  { name = "player", type = "Player*" },
+]

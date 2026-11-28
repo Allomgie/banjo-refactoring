@@ -47,3 +47,33 @@ None: the plan names no entry of `mapping/deferred.toml` for these functions.
 ## Wave 4c step K0-G
 
 The four deferred functions are ported in `appearance/backpack.rs`: `free_controller` (`__babackpack_free`), `create_controller` (`func_8080003C_babackpack`), `backpack_asset` (`babackpack_entrypoint_1`) and `vertex_block` (`func_8080021C_babackpack`), each 400 cases, 0 traps, 0 mismatches (`backpack.toml`, `backpack_create.toml` with a pool of at least 3 free entries: a grown pool's old block keeps the entries of the moment of growth). They are `pub` (no callers yet; a deviation from the plan's private). Glitch candidates: a backpack without a controller, a player without an animation controller (the port panics). Asset ids narrowed to 0 to 3 (I18). Details: `actors_player_k0g_4c.md`.
+
+## Wave 4c step K1a
+
+Three of the four functions are ported: `Players::pack_passenger` (`bapackctrl_entrypoint_1`), `Player::set_backpack_pose` (`bapackctrl_entrypoint_5`) and `attach_model` (`func_8080011C_babackpack`), all in `appearance/backpack.rs`. Specifications (new): `backpack_pose.toml`, `backpack_attach.toml`; adapter `actors_player_backpack.rs` extended (`SPEC_POSE`, `pose_call`, `SPEC_ATTACH`, `attach`). `babackpack_entrypoint_3` (`draw_backpack`) is NOT ported (see below).
+
+| Original | Rust item | Cases | Traps | Mismatches |
+|---|---|---|---|---|
+| `bapackctrl_entrypoint_1` | `Players::pack_passenger` | 400 | 0 | 0 |
+| `bapackctrl_entrypoint_5` | `Player::set_backpack_pose` | 410 | 0 | 0 |
+| `func_8080011C_babackpack` | `attach_model` | 530 | 0 | 0 |
+| `babackpack_entrypoint_3` | (left: `draw_backpack`) | - | - | - |
+
+### Deviations from the plan
+
+- `babackpack_entrypoint_3` (`draw_backpack`) is left for a follow-up porter: it needs an oracle world with the render pipeline (point buffer, vertex block, packed vertices, the controller's evaluation, the part selectors, `draw_model`) as stubs.
+- `attach_model` is `pub` (the plan keeps it private) so that the oracle can call it; the original is called from `babackpack_entrypoint_5`'s sibling (the switch on the pack mode) in K1b.
+- `set_backpack_pose` takes the original's whole word: the switch uses the word, the stored mode is its low byte.
+
+### C lookups
+
+The bodies of the three ported functions; `babackpack_entrypoint_3` read for planning only.
+
+### Glitch candidates and narrowed domains
+
+- `attach_model` panics ("attach_model: the backpack's model is not in the cache") for a model id of 0 or an asset the cache does not give (the original reads the section of a NULL asset); the specification draws the argument 1 to 3 (the cache stub's ids, I18).
+- The light query's flag is narrowed to 0 and 1 (the original hands the byte to the instance call, the port a bool), the has-variant byte too.
+
+### Declarations added or missing
+
+None.

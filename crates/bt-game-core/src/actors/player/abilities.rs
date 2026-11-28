@@ -14,11 +14,15 @@ pub mod shoes;
 pub mod talon_torpedo;
 pub mod taxi_pack;
 
+use crate::actors::framework::array::ActorIndex;
 use crate::actors::framework::markers::MarkerId;
+use crate::actors::framework::world::ActorWorld;
 use crate::actors::player::AttackKind;
 use crate::actors::player::EggKind;
 use crate::actors::player::FirstPersonMode;
 use crate::actors::player::PlayerSlot;
+use crate::actors::player::PlayerStateId;
+use crate::actors::player::PlayersState;
 use crate::actors::player::ShoesMode;
 use bt_core::math::vec3::Vec3;
 
@@ -88,4 +92,33 @@ pub trait AbilitiesWorld {
     /// `_subaddietaxi_entrypoint_4`, `_subaddietaxi_entrypoint_3`. The taxi pack at a map's start (its passengers of this map are put back) and end (nothing).
     fn init_taxi_pack(&mut self);
     fn free_taxi_pack(&mut self);
+}
+
+/// The beak buster's state (`BBUSTER`, 0xF; not among the state constants yet).
+const BEAK_BUSTER_STATE: PlayerStateId = PlayerStateId(0xF);
+
+/// The filter of the player's area hits (`func_8008EE1C`; 4b's [`AreaFilter`]): the beak buster
+/// (state 0xF) lets an actor through when its behaviour bit 19 is clear, the beak barge (0x13) when
+/// the lowest bit of the halfword at +0x74 (bit 16 of the behaviour word: the halfword is the
+/// word's high half) is clear, any other state lets all through. The caller's word is the player's
+/// slot.
+///
+/// [`AreaFilter`]: crate::subsystems::collision::area::AreaFilter
+///
+/// # Panics
+///
+/// For a slot that holds no player (the original reads through a NULL pointer).
+#[doc(alias = "func_8008EE1C")]
+pub fn area_hit_filter<W: PlayersState + ActorWorld>(
+    world: &mut W,
+    actor: ActorIndex,
+    player: i32,
+) -> i32 {
+    let state = world.player(PlayerSlot(player)).state.current();
+    let behaviour = world.actors().get(actor).behaviour.0;
+    match state {
+        BEAK_BUSTER_STATE => i32::from(behaviour & 1 << 19 == 0),
+        PlayerStateId::BEAK_BARGE => i32::from(behaviour & 1 << 16 == 0),
+        _ => 1,
+    }
 }

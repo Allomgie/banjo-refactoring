@@ -35,3 +35,30 @@ No adapter, no specification, no test for this plan: nothing to run. The step's 
 ## Wave 4c step K0-E
 
 `Player::active` (`func_800F4244`) is ported in `lifecycle/queries.rs`; oracle specification `lifecycle_player.toml` (300 cases, 0 mismatches). See `actors_player_k0e_4c.md`.
+
+## Wave 4c step K1a
+
+Three functions of `core2/1ECD170.c` in `lifecycle/queries.rs`: `Player::position` (`func_800F3BB0`), `Player::rotation` (`func_800F3E84`) and `Player::next_position` (`func_800F4200`). Specification: the new `lifecycle_queries.toml` (the getters run for real); adapter `actors_player_lifecycle_player.rs` (extended: `queries_call`; the result goes into the caller's vector, the original's out pointer).
+
+| Original | Rust item | Cases | Traps | Mismatches |
+|---|---|---|---|---|
+| `func_800F3BB0` | `Player::position` | 500 | 0 | 0 |
+| `func_800F3E84` | `Player::rotation` | 500 | 0 | 0 |
+| `func_800F4200` | `Player::next_position` | 500 | 0 | 0 |
+
+### Deviations from the plan
+
+- F5: `Player::position` carries the alias `func_800F3BB0` only (`func_8009C128` is `Position::get`, `func_800F5A00` is not in this unit).
+- F10: `func_800F4200` is category D (an `int` without `return`, no caller reads it); the port returns the vector and the specification compares the out vector only.
+
+### C lookups
+
+None beyond the three bodies.
+
+### Glitch candidates and narrowed domains
+
+None.
+
+### Declarations added or missing
+
+None.

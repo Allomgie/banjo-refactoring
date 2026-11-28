@@ -14,6 +14,15 @@
 #
 # The argument is a transformation id (a byte, drawn over its whole domain).
 #
+# Wave 4c step K1a adds the accessors that call the search with the same register (K&R: they
+# declare no parameter, the id is the caller's): func_800F8A5C (parked_map), func_800F8DA8
+# (member_is_parked), func_800F8E78 (unpark) and func_800F9070 (set_controlled). The vector's
+# erase moves the elements after the removed one down and shortens the vector (the tail's old
+# bytes stay); the port's Vec keeps the order. func_800F8A5C and func_800F9070 read and write
+# through NULL where no element has the id (a halfword at +0x22 of address 0, a byte at address
+# 1): the port panics there, so the test draws an id some element holds for these two (a
+# glitch candidate that no caller reaches, plan C6, C13).
+#
 # Verification kind: snapshot (R-6.5); confirmed.
 
 module = "bt_game_core::actors::player::party"
@@ -57,3 +66,42 @@ inputs = [
 ]
 allow = ["vector_begin", "vector_end"]
 notes = "The element of the vector (a pointer into it) whose first byte is the argument; NULL for none."
+
+[[function]]
+original = "func_800F8A5C"
+rust = "Party::parked_map"
+returns = "i16"
+inputs = [
+  { name = "who", type = "i32", range = [0.0, 255.0], special = [0, 1, 9, 10, 11, 12, 255] },
+]
+allow = ["func_800F88A0", "vector_begin", "vector_end"]
+notes = "The halfword at +0x22 of the first element whose first byte is the argument (the map)."
+
+[[function]]
+original = "func_800F8DA8"
+rust = "Party::member_is_parked"
+returns = "i32"
+inputs = [
+  { name = "who", type = "i32", range = [0.0, 255.0], special = [0, 1, 9, 10, 11, 12, 255] },
+]
+allow = ["func_800F88A0", "vector_begin", "vector_end"]
+notes = "1 if an element has the argument as its first byte, else 0."
+
+[[function]]
+original = "func_800F8E78"
+rust = "Party::unpark"
+inputs = [
+  { name = "who", type = "i32", range = [0.0, 255.0], special = [0, 1, 9, 10, 11, 12, 255] },
+]
+allow = ["func_800F88A0", "vector_begin", "vector_end", "vector_erase", "vector_index_of", "aligned4_memcpy"]
+notes = "Removes the first element whose first byte is the argument: the elements after it move down, the vector's end moves back by one element."
+
+[[function]]
+original = "func_800F9070"
+rust = "Party::set_controlled"
+inputs = [
+  { name = "who", type = "i32", range = [0.0, 255.0], special = [0, 1, 9, 10, 11, 12, 255] },
+  { name = "controlled", type = "i32", special = [0, 1, 2, 0x100, -1, 0x7FFFFFFF] },
+]
+allow = ["func_800F88A0", "vector_begin", "vector_end"]
+notes = "Stores the low byte of the argument at +1 of the first element whose first byte is the id."

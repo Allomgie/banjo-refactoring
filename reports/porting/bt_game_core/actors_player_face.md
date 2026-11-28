@@ -53,3 +53,30 @@ None: the plan names no entry of `mapping/deferred.toml` for these functions.
 ## Wave 4c step K0-G
 
 `func_800A0714` is ported as `face::apply_part_selectors` (625 cases, 0 traps, 0 mismatches, `face_parts.toml`; `allow` names `func_800F1214`). The tables `D_80119250` and `D_80119254` are `AppearanceData::pane_parts` (`PaneParts`, a declaration added by this step). Glitch candidate: a pane beyond the four (the port panics, "apply_part_selectors: the pane N is beside the table"); pane domain 0 to 3. Details: `actors_player_k0g_4c.md`.
+
+## Wave 4c step K1a
+
+Four functions of `appearance/face.rs`: `EyeBlink::close_eyes`, `EyeBlink::open_eyes`, `Appearance::set_expression` and `apply_appearance`. Specifications: entries added to `face.toml`, `face_appearance.toml` and `face_parts.toml` (its `PlayerState` layout gained the model block at +0x50 and a new `ModelBlock`); adapter `actors_player_face.rs` extended.
+
+| Original | Rust item | Cases | Traps | Mismatches |
+|---|---|---|---|---|
+| `func_8009514C` | `EyeBlink::close_eyes` | 400 | 0 | 0 |
+| `func_800951B4` | `EyeBlink::open_eyes` | 400 | 0 | 0 |
+| `func_800A0CF4` | `Appearance::set_expression` | 406 | 0 | 0 |
+| `func_800A06E8` | `apply_appearance` | 600 | 0 | 0 |
+
+### Deviations from the plan
+
+None. The callees (`func_80095124`, `func_8009518C`, `func_800A0D14`, `func_800A0714`, `func_80092B80`) run for real in the oracle.
+
+### C lookups
+
+The four bodies.
+
+### Glitch candidates and narrowed domains
+
+`apply_appearance` panics as `apply_part_selectors` (pane beside the table); the specification draws only the models the function knows plus a few others.
+
+### Declarations added or missing
+
+None.

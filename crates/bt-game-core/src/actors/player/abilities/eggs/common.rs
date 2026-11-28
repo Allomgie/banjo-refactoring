@@ -27,8 +27,8 @@
 
 use crate::actors::framework::array::ActorIndex;
 use crate::actors::framework::markers::MarkerId;
-use crate::actors::framework::world::{ActorWorld, EngineWorld};
-use crate::actors::player::PlayerSlot;
+use crate::actors::framework::world::{ActorWorld, EngineWorld, MusicWorld};
+use crate::actors::player::{EggKind, PlayerSlot, PlayersState};
 use crate::session::SessionWorld;
 use crate::subsystems::physics::steps::Motion;
 use crate::subsystems::progress::{GameFlag, ProgressWorld};
@@ -166,6 +166,8 @@ pub type LightColour = [u32; 3];
 pub enum EggSound {
     /// The sound of a bounce (`D_80800E64_suegg`).
     Bounce,
+    /// The sound of the egg's removal (`D_80800E54_suegg`).
+    Removal,
 }
 
 /// The world's typed view of an egg actor's local data; how the world stores it is open (4a's
@@ -311,6 +313,15 @@ pub fn expired<W: EggActorBounds>(world: &mut W, actor: ActorIndex) -> bool {
     world.egg_state(actor).age > limit + limit || !world.progress_flag(EGG_LIFETIME_FLAG)
 }
 
+/// Whether the egg has settled: older than 2.8 seconds and either in contact or older than 3.5
+/// (`suegg_entrypoint_13`).
+#[must_use]
+#[doc(alias = "suegg_entrypoint_13")]
+pub fn settled<W: EggActorBounds>(world: &mut W, actor: ActorIndex) -> bool {
+    let age = world.egg_state(actor).age;
+    age > 2.8 && (super::motion::contact(world, actor) || age > 3.5)
+}
+
 /// The end of an egg's removal; the original's function is empty (`suegg_entrypoint_15`).
 #[doc(alias = "suegg_entrypoint_15")]
 pub fn on_remove_end<W: EggActorBounds>(_world: &mut W, _actor: ActorIndex) {}
@@ -369,6 +380,98 @@ pub fn follow_light<W: EggActorBounds>(world: &mut W, actor: ActorIndex) {
         world.place_light(light, &position);
         world.egg_state_mut(actor).light_last_position = position;
     }
+}
+
+/// What an egg's removal asks of the light system (a trait of its own: the light services above
+/// are implemented by more worlds than need the removal).
+pub trait EggLightExit {
+    /// `func_800C8B84`: frees a light at once.
+    fn free_light(&mut self, light: LightId);
+    /// `_chlightfader_entrypoint_1`: fades a light out to `strength` over `frames` frames; the
+    /// fader's own light handle is not kept.
+    fn fade_light(&mut self, light: LightId, strength: f32, frames: i32);
+}
+
+/// The fade of a released light: its strength and its frames.
+const LIGHT_FADE: (f32, i32) = (1.0, 2);
+
+/// Lets go of the egg's light: freed at once if the egg says so, else left where the egg is and
+/// faded out; then the end of the removal (`suegg_entrypoint_2`).
+#[doc(alias = "suegg_entrypoint_2")]
+pub fn release_light<W: EggActorBounds + EggLightExit>(world: &mut W, actor: ActorIndex) {
+    let state = world.egg_state(actor);
+    let (light, flags) = (state.light, state.flags);
+    if let Some(light) = light {
+        if flags.0 & EggFlags::DROP_LIGHT.0 != 0 {
+            world.free_light(light);
+        } else {
+            let position = world.actors().get(actor).position;
+            world.place_light(light, &position);
+            world.fade_light(light, LIGHT_FADE.0, LIGHT_FADE.1);
+        }
+        world.egg_state_mut(actor).light = None;
+    }
+    on_remove_end(world, actor);
+}
+
+/// What an egg's removal asks of the effects (`_fxegg_entrypoint_0`).
+pub trait EggBurstWorld {
+    /// Starts the burst of an egg kind at a point, at the actor's scale.
+    fn spawn_egg_burst(&mut self, kind: EggKind, at: &Vec3, scale: f32);
+}
+
+/// What the egg's sparkle asks of the effects (`_fxsparkle_entrypoint_1`).
+pub trait EggSparkleWorld {
+    /// Starts the sparkle of a colour at a point.
+    fn spawn_egg_sparkle(&mut self, at: &Vec3, colour: i32);
+}
+
+/// The sparkle of the kind's colour at a point, and the kind's jingle
+/// (`sueggmisc_entrypoint_2`).
+///
+/// # Panics
+/// As [`EggTypes::row`](super::types::EggTypes::row).
+#[doc(alias = "sueggmisc_entrypoint_2")]
+pub fn egg_sparkle<W: PlayersState + EggSparkleWorld + MusicWorld>(
+    world: &mut W,
+    at: &Vec3,
+    kind: EggKind,
+) {
+    let colour = world.players().egg_types.sparkle_colour(kind);
+    world.spawn_egg_sparkle(at, i32::from(colour));
+    let jingle = world.players().egg_types.jingle(kind);
+    world.start_track(i32::from(jingle));
+}
+
+/// The pool of the removal sound.
+const REMOVAL_SOUND_POOL: i32 = 0;
+
+/// Removes the egg: unless it is being deleted already, and unless it is quiet, its finished bit
+/// is cleared, the removal sound plays and, with `explode`, the burst of its kind starts; then
+/// the actor is marked for deletion (`suegg_entrypoint_4`; `suegg_entrypoint_3` is this with
+/// `explode`).
+#[doc(alias = "suegg_entrypoint_4")]
+pub fn remove<W: EggActorBounds + EggBurstWorld + PlayersState>(
+    world: &mut W,
+    actor: ActorIndex,
+    explode: bool,
+) {
+    if world.actors().get(actor).lifecycle.pending_delete() {
+        return;
+    }
+    let flags = world.egg_state(actor).flags;
+    if flags.0 & EggFlags::QUIET.0 == 0 {
+        world.egg_state_mut(actor).flags = EggFlags(flags.0 & !EggFlags::FINISHED.0);
+        let this = world.actors().get(actor);
+        let (position, scale) = (this.position, this.scale);
+        let (positional, id) = (this.territory.sounds_are_positional(), this.ids.actor_id());
+        world.play_pooled_sound(REMOVAL_SOUND_POOL, positional, &position, EggSound::Removal);
+        if explode {
+            let kind = world.players().egg_types.kind_of_actor_id(i32::from(id.0));
+            world.spawn_egg_burst(kind, &position, scale);
+        }
+    }
+    world.framework_mut().mark_for_deletion(actor);
 }
 
 /// The pool of the bounce sound.

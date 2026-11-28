@@ -69,3 +69,29 @@ None: the plan names no entry of `mapping/deferred.toml` for these functions.
 - `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test` (1279 crate unit tests), `python3 -B tools/lint_port.py` (0 findings), `python3 -B tools/check_mapping.py tree` and `coverage` (0 problems), `python3 -B tools/spec_skeleton.py --check` (0 markers), `cargo doc --no-deps -p bt_game_core` with `RUSTDOCFLAGS=-D warnings`: all pass.
 - Runner: `cargo fmt`, `cargo clippy --release --all-targets -- -D warnings`, `cargo test --release -p port_tests --test actors_player_vitals -- --nocapture`: pass, 0 mismatches in every row above (500 cases per row at least).
 - The whole suite (`gate_full.sh 2 --no-stamp`) and the mutation job run once for all 19 plans of this step; their results are in the final answer to the coordinator.
+
+## Wave 4c step K1a
+
+Two functions: `func_800D4FB8` (`core2/1EAE6C0.c`, `HealthTable::set_current` in `vitals/health.rs`) and `func_8009BDAC` (`core2/1E75620.c`, `Player::make_invulnerable` in `vitals/invulnerability.rs`). Specifications: the new `vitals_k1a.toml` (the health table `D_8011B640`, 21 entries of 3 bytes, and the shared switch; `func_800D4DD0` runs for real) and `vitals_make.toml` (`bastatetimer_set` and `func_8009BD38` run for real); adapter `actors_player_vitals.rs` (extended: `set_current`, `make`).
+
+| Original | Rust item | Cases | Traps | Mismatches |
+|---|---|---|---|---|
+| `func_800D4FB8` | `HealthTable::set_current` | 556 | 0 | 0 |
+| `func_8009BDAC` | `Player::make_invulnerable` | 510 | 0 | 0 |
+
+### Deviations from the plan
+
+- F5: `set_current(&mut self, transformation: TransformationId, value: i32)`; the id 9 counts as 1, then the shared switch maps it (`entry_of`); the value is clamped with `i32::clamp(0, max)`.
+- F25: only `make_invulnerable` is in this unit (`func_8009BD88`, the briefly variant, is another porter's); its argument is the float (the callers that pass bits, `1E76500`, are their planners' category D).
+
+### C lookups
+
+None beyond the two bodies.
+
+### Glitch candidates and narrowed domains
+
+`set_current` panics for an id whose entry is beyond the table of 21 (the original writes beside it): the specification draws the ids 0 to 0x13, as the callers pass.
+
+### Declarations added or missing
+
+None.

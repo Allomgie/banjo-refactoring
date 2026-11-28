@@ -83,6 +83,14 @@ inputs = [
 notes = "The port's mode is a closed enum of 0 to 4 (every caller passes a literal 1 to 4 or the next mode); the specification draws those."
 
 [[function]]
+original = "func_800C5B84"
+rust = "GroundTracker::restart"
+inputs = [
+  { name = "ground", type = "Tracker*" },
+]
+notes = "Wave 4c step K1a: the mode is set to searching (func_800C5A10 runs for real: the callees of the TU)."
+
+[[function]]
 original = "func_800C670C"
 rust = "GroundTracker::water_found"
 returns = "i32"

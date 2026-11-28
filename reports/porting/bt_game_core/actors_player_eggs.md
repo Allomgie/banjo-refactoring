@@ -57,3 +57,40 @@ None: the plan names no entry of `mapping/deferred.toml` for these functions.
 ## Step K0-F: deferred functions closed
 
 The 22 deferred functions (and `gcegg_entrypoint_6`/`_7` of egg_kinds) are ported in step K0-F: `EggState`, `KindStates`, `EggActorBounds` declared; see `actors_player_k0f_4c.md`. Oracle-green, 0 mismatches.
+
+## Wave 4c step K1a
+
+Five of the six functions of the plan are ported; `func_8080012C_sueggmove` (the egg's step, C31) is left for a follow-up porter (see below). Ported: `settled` (`suegg_entrypoint_13`), `release_light` (`suegg_entrypoint_2`), `remove` (`suegg_entrypoint_4`) in `eggs/common.rs`; `init_motion` (`sueggmove_entrypoint_4`) in `eggs/motion.rs`; `egg_sparkle` (`sueggmisc_entrypoint_2`) in `eggs/common.rs`. New declarations: the traits `EggLightExit` (`free_light`, `fade_light`), `EggBurstWorld` (`spawn_egg_burst`) and `EggSparkleWorld` (`spawn_egg_sparkle`), the variant `EggSound::Removal`. Specifications: `egg_library.toml` (overlays `suegg`, `sueggmove`, `gcegg`; the egg table as state 2; the actor layout gains scale, lifecycle, ids, territory), `egg_motion.toml` (the actor's anchor at +0x18), `egg_sparkle.toml` (new); adapter `actors_player_egg_overlays.rs` and `actors_player_egg_support.rs` extended (`EggWorld` implements the three new traits and `MusicWorld`; new macro `k1a_music_world_sparkle`).
+
+| Original | Rust item | Cases | Traps | Mismatches |
+|---|---|---|---|---|
+| `suegg_entrypoint_13` | `settled` | 300 | 0 | 0 |
+| `suegg_entrypoint_2` | `release_light` | 300 | 0 | 0 |
+| `suegg_entrypoint_4` | `remove` | 302 | 0 | 0 |
+| `sueggmove_entrypoint_4` | `init_motion` | 300 | 0 | 0 |
+| `sueggmisc_entrypoint_2` | `egg_sparkle` | 303 | 0 | 0 |
+| `func_8080012C_sueggmove` | (not ported) | - | - | - |
+
+### Deviations from the plan
+
+- The light release, the removal burst and the sparkle are methods of new traits (`EggLightExit`, `EggBurstWorld`, `EggSparkleWorld`), not new required methods of `EggServices`: it has other implementors and the plan's `release_light`/`remove` need services the other functions do not (mapping: types.toml fragment).
+- `release_light` calls the light fader for its effect only; the original stores the fader's handle in the egg block and clears it at once (a dead store): the port keeps no handle.
+- `remove` marks the actor for deletion inside the "not already pending" branch, as the C does (the plan's table reads as if it were outside it). The sound's script (`D_80800E54_suegg`) is the variant `EggSound::Removal`; the oracle does not compare it (it is the fourth argument the specification does not log).
+- `egg_sparkle` takes the kind and reads the table of `Players::egg_types`; it is bounded `PlayersState + EggSparkleWorld + MusicWorld`.
+- Stub-call counts: the original asks `func_80100094` again inside the nested `contact` and `set_moving`; the adapter makes the same extra request so the two call logs agree. The mark for deletion (`func_800FFAB0`) is stubbed and logged by the adapter after the port ran, because the port marks the framework's array.
+
+### C lookups
+
+`suegg_entrypoint_2`, `_4`, `_13`, `sueggmove_entrypoint_4`, `sueggmisc_entrypoint_2` and `func_8080012C_sueggmove` (read for the plan; the step is not ported).
+
+### Glitch candidates and narrowed domains
+
+The kind of `egg_sparkle` is drawn 0 to 7 (a kind beyond the table reads beside it; the port panics as `EggTypes::row`). The egg table's actor ids are drawn 0 to 9 and the actor's id word 0 to 0x1400 (plus specials) so that rows match. The age of `settled` has 2.8 and 3.5 as special values.
+
+### Left for a follow-up porter
+
+`func_8080012C_sueggmove` (`step`): it needs `CollisionState` and `CollisionWorld` in the egg world (the marker-hit hook, `segment_hit_with_margin` with a stubbed triangle whose surface word is read at +8), the hook's function pointer as a stub argument, and the logging of `func_800EA600`/`func_800EA614`; the adapter's `EggWorld` has no collision state yet.
+
+### Declarations added or missing
+
+`EggLightExit`, `EggBurstWorld`, `EggSparkleWorld`, `EggSound::Removal`, none.

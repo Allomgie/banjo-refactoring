@@ -1,0 +1,216 @@
+# Harness specification for bt_game_core::actors::player::input::conditions (the predicates that
+# read the player's blocks only) (docs/VERIFICATION.md §4; wave 4c step K1a, plan g2/conditions.md
+# C14, C23, C25, C29, C33, C35, C36, C42, C43): func_8008D630 (may_be_squashed), func_8008DDEC
+# (within), func_8008DE74 (in_trait_4000_state), func_8008DEA4 (at_height_of), player_isStable
+# (is_stable), func_8008E124 (is_locked), func_8008E148 (slip_requested), player_inWater
+# (in_water) and func_8008E39C (wears_shoes) of core2/1E66990.c.
+#
+# Each original reads blocks of the player: the flag bytes (+0x80), the state block (+0x120) and
+# the state table (the global D_80117F30, ROM content: random rows), the position (+0xE4), the
+# physics block's velocity (+0xC8), the control locks (+0xF0), the state timers (+0x3C), the common
+# block's slip (+0xA0), the water state (+0x150) and the shoes (+0x10C). The getters they call
+# (baflag_isFalse, bs_getCurrentState, func_8009C128, func_8009CA70 ...) run for real. The K&R
+# originals hand the player through: player_isStable, player_inWater and func_8008DDEC.
+# func_8008DDEC and player_inWater return the callee's answer (the port's bool and byte).
+module = "bt_game_core::actors::player::input::conditions::blocks"
+tu = "core2/1E66990.c"
+verification = "snapshot"
+callees = "function"
+overlays = ["bashoes"]
+cases = 500
+
+[[layout]]
+name = "PlayerState"
+size = 0x19C
+fields = [
+  { offset = 0x3C, type = "ptr", name = "state_timer", points_to = "StateTimerList" },
+  { offset = 0x80, type = "ptr", name = "flags", points_to = "FlagBlock" },
+  { offset = 0xA0, type = "ptr", name = "common", points_to = "CommonBlock" },
+  { offset = 0xC8, type = "ptr", name = "physics", points_to = "PhysicsBlock" },
+  { offset = 0xE4, type = "ptr", name = "position", points_to = "PositionBlock" },
+  { offset = 0xF0, type = "ptr", name = "control_locks", points_to = "ControlLocksBlock" },
+  { offset = 0x10C, type = "ptr", name = "shoes", points_to = "ShoesBlock" },
+  { offset = 0x120, type = "ptr", name = "state", points_to = "StateBlock" },
+  { offset = 0x150, type = "ptr", name = "water", points_to = "WaterState" },
+]
+
+[[layout]]
+name = "StateTimerList"
+size = 0x78
+fields = [
+  { offset = 0x3C, type = "f32", name = "now5", range = [0.0, 10.0], special = [0.0, -0.0, 0.5, 1.1754944e-38] },
+]
+
+[[layout]]
+name = "FlagBlock"
+size = 0x42
+fields = [
+  { offset = 0x0, type = "u8[66]", name = "bytes", special = [0, 1, 2, 0xFF] },
+]
+
+[[layout]]
+name = "CommonBlock"
+size = 0x58
+fields = [
+  { offset = 0x38, type = "f32", name = "slip", range = [-2.0, 2.0], special = [0.0, -0.0, 0.98, 1.0] },
+]
+
+[[layout]]
+name = "PhysicsBlock"
+size = 0xC4
+fields = [
+  { offset = 0x10, type = "f32[3]", name = "velocity", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0, -1.0] },
+]
+
+[[layout]]
+name = "PositionBlock"
+size = 0x30
+fields = [
+  { offset = 0x00, type = "f32[3]", name = "current", range = [-100.0, 100.0], special = [0.0, -0.0, 1.0, 2.0, 5.0] },
+]
+
+[[layout]]
+name = "ControlLocksBlock"
+size = 0x84
+fields = [
+  { offset = 0x0, type = "u8", name = "kind0", range = [0.0, 5.0], special = [0, 1, 2, 3, 4, 5] },
+  { offset = 0x10, type = "u8", name = "kind1", range = [0.0, 5.0], special = [0, 1, 2, 3, 4, 5] },
+  { offset = 0x20, type = "u8", name = "kind2", range = [0.0, 5.0], special = [0, 1, 2, 3, 4, 5] },
+  { offset = 0x30, type = "u8", name = "kind3", range = [0.0, 5.0], special = [0, 1, 2, 3, 4, 5] },
+  { offset = 0x40, type = "u8", name = "kind4", range = [0.0, 5.0], special = [0, 1, 2, 3, 4, 5] },
+  { offset = 0x50, type = "u8", name = "kind5", range = [0.0, 5.0], special = [0, 1, 2, 3, 4, 5] },
+  { offset = 0x60, type = "u8", name = "kind6", range = [0.0, 5.0], special = [0, 1, 2, 3, 4, 5] },
+  { offset = 0x70, type = "u8", name = "kind7", range = [0.0, 5.0], special = [0, 1, 2, 3, 4, 5] },
+  { offset = 0x80, type = "u8", name = "count", range = [0.0, 8.0], special = [0, 1, 7, 8] },
+]
+
+[[layout]]
+name = "ShoesBlock"
+size = 0x18
+fields = [
+  { offset = 0x4, type = "u8", name = "mode", special = [0, 1, 2, 3, 4, 5, 0xFF] },
+]
+
+[[layout]]
+name = "StateBlock"
+size = 0x14
+fields = [
+  { offset = 0x4, type = "i32", name = "current", range = [0.0, 400.0], special = [0, 1, 0x56, 400] },
+]
+
+[[layout]]
+name = "WaterState"
+size = 0x14
+fields = [
+  { offset = 0x00, type = "u8", name = "below", range = [0.0, 255.0], special = [0, 1, 2] },
+  { offset = 0x02, type = "u8", name = "contact", range = [0.0, 255.0], special = [0, 1, 2] },
+]
+
+[[layout]]
+name = "StateRow"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "i16", name = "id" },
+  { offset = 0x2, type = "i16", name = "class", special = [0, 1, 2, 8, 0x13, -1] },
+  { offset = 0x4, type = "u32", name = "traits", special = [0, 1, 0x8, 0x4000, 0x80000000, 0xFFFFFFFF] },
+]
+
+[[state]]
+name = "state_table"
+global = "D_80117F30"
+layout = "StateRow"
+count = 401
+
+[[function]]
+original = "func_8008D630"
+rust = "Player::may_be_squashed"
+allow = ["baflag_isTrue", "bs_getCurrentState"]
+returns = "i32"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+notes = "Flags 0x14 and 0x19 clear and the state not 0x56 (the state's special value)."
+
+[[function]]
+original = "func_8008DDEC"
+rust = "Player::within"
+allow = ["func_8009C128", "func_800EE7F8", "func_800F0064", "func_800EFC7C"]
+returns = "i32"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "point", type = "f32[3]", range = [-100.0, 100.0], special = [0.0, -0.0, 1.0, 2.0, 5.0] },
+  { name = "radius", type = "f32", range = [-10.0, 100.0], special = [0.0, 1.0, 2.0, 5.0] },
+]
+notes = "func_800F0064 on the point, the radius and the position, its answer handed through (the original has no return)."
+
+[[function]]
+original = "func_8008DE74"
+rust = "Player::in_trait_4000_state"
+allow = ["bs_getCurrentState", "func_8009CA70"]
+returns = "i32"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+notes = "The state's traits hold 0x4000 (the K&R call passes the player through; the callee's answer is handed through)."
+
+[[function]]
+original = "func_8008DEA4"
+rust = "Player::at_height_of"
+allow = ["func_8009C128", "func_800EE7F8"]
+returns = "i32"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "point", type = "f32[3]", range = [-100.0, 100.0], special = [0.0, -0.0, 1.0, 2.0, 5.0] },
+  { name = "tolerance", type = "f32", range = [-10.0, 100.0], special = [0.0, 1.0, 2.0, 5.0] },
+]
+notes = "The player's height within the tolerance of the point's, both edges."
+
+[[function]]
+original = "player_isStable"
+rust = "Player::is_stable"
+allow = ["func_800A0FCC", "baphysics_get_vertical_velocity"]
+returns = "i32"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+notes = "The contact byte set and the vertical velocity below 0."
+
+[[function]]
+original = "func_8008E124"
+rust = "Player::is_locked"
+allow = ["func_8009CC68"]
+returns = "i32"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+notes = "The top control lock's kind is not 0."
+
+[[function]]
+original = "func_8008E148"
+rust = "Player::slip_requested"
+allow = ["bastatetimer_isActive", "func_800A3378"]
+returns = "i32"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+notes = "State timer 5 runs, or the slip is 1.0."
+
+[[function]]
+original = "player_inWater"
+rust = "Player::in_water"
+allow = ["func_800A0FD8"]
+returns = "i32"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+notes = "The water state's first byte as it is (the K&R call passes the player through)."
+
+[[function]]
+original = "func_8008E39C"
+rust = "Player::wears_shoes"
+allow = ["bashoes:bashoes_entrypoint_1"]
+returns = "i32"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+notes = "The shoes' mode is none of 0, 1, 2."

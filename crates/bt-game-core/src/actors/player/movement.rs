@@ -41,6 +41,23 @@ use bt_core::math::vec3::Vec3;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct GroundTrackerRef(pub PlayerSlot);
 
+/// T3 (part). ROM content of the movement (R-1.10), read at boot and held by the world: the
+/// physics' defaults (`D_80117EF0`, `D_80117EF4`). The other values of `movement_ground.md` T3
+/// join it with the functions that read them.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct MovementData {
+    /// `D_80117EF0`.
+    pub default_gravity: f32,
+    /// `D_80117EF4`.
+    pub default_terminal_velocity: f32,
+}
+
+/// A state accessor of the movement's ROM content (`movement_ground.md` T3).
+pub trait MovementDataAccess {
+    /// The movement's ROM content.
+    fn movement_data(&self) -> &MovementData;
+}
+
 /// F9. `player::movement`.
 pub trait MovementWorld: Sized {
     /// `func_8009C128` (for a caller outside the player). Where the player is.

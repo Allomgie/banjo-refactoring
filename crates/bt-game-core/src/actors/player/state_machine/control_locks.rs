@@ -14,8 +14,29 @@
 //!   stack, reaches beside the block; the port panics (R-4.11, Q-4c3-12).
 //! * The target is set for `None` too: `has_target` is true and the point is zero.
 
-use crate::actors::player::ControlLock;
+use crate::actors::player::{ControlLock, Player};
 use bt_core::math::vec3::Vec3;
+use bt_render::animation::AnimationEvaluator;
+
+/// How long the player is invulnerable once the last control lock is let go, in seconds.
+const RELEASE_INVULNERABILITY: f32 = 1.2;
+
+impl<W: AnimationEvaluator> Player<W> {
+    /// Lets go of the top control lock; letting go of the last one makes the player invulnerable
+    /// for a moment and forgets the announced lock. Nothing happens for an empty stack
+    /// (`func_8009CCA4`).
+    #[doc(alias = "func_8009CCA4")]
+    pub fn pop_control_lock(&mut self) {
+        if self.control_locks.count == 0 {
+            return;
+        }
+        self.control_locks.count -= 1;
+        if self.control_locks.count == 0 {
+            self.make_invulnerable(RELEASE_INVULNERABILITY);
+            self.control_locks.announced = ControlLock::NONE;
+        }
+    }
+}
 
 /// control T3. +0xF0, 0x84 bytes.
 #[derive(Clone, Copy, Debug, PartialEq, Default)]

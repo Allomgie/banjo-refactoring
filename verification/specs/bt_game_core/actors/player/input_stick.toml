@@ -101,3 +101,12 @@ inputs = [
   { name = "value", type = "f32", range = [-10.0, 10.0], special = [0.0, -0.0, 1.0] },
 ]
 notes = "The upper end of a zone 0 to 4 (a zone past the five panics in the port; no caller passes one)."
+
+[[function]]
+original = "bastick_resetZones"
+rust = "Stick::reset_zones"
+allow = ["bastick_setZoneMax"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+notes = "The five zones' upper ends to 0.12, 0.2, 0.5, 0.75 and 1.0 (wave 4c step K1a, plan g2/input.md K5; bastick_setZoneMax runs for real)."

@@ -26,10 +26,12 @@
 //! * [`CommonState::slip`] keeps the multiplication by the converted 1.5 (`1.5 as u32` is 1) that
 //!   the original does (R-4.5a).
 
+use crate::actors::player::abilities::egg_selection::EggOptions;
 use crate::actors::player::party::PartyWorld;
-use crate::actors::player::{PartyMode, TransformationId};
+use crate::actors::player::{PartyMode, Player, TransformationId};
 use bt_core::math::float::truncate_to_u32;
 use bt_core::math::vec3::Vec3;
+use bt_render::animation::AnimationEvaluator;
 
 /// The common block (+0xA0, 0x58 bytes; +0x51 to +0x53 and +0x56, +0x57 are padding \[O10\]).
 #[derive(Clone, Copy, Debug, PartialEq, Default)]
@@ -92,6 +94,27 @@ pub enum Footing {
 #[doc(alias = "func_800A3304")]
 pub fn pair_together<W: PartyWorld>(world: &mut W) -> bool {
     world.party_mode() == PartyMode::TOGETHER
+}
+
+impl<W: AnimationEvaluator> Player<W> {
+    /// Makes the player a transformation (`func_800A3410`; the byte takes the low byte of the id
+    /// \[O1\]). Leaving Banjo (0xA) clears the egg selection's "no cycle" option and the
+    /// appearance's "Banjo alone" switch; entering Banjo sets both; Banjo to Banjo clears and
+    /// sets again (the same end state).
+    #[doc(alias = "func_800A3410")]
+    pub fn set_transformation(&mut self, id: i32) {
+        let banjo = |player: &mut Self, on: bool| {
+            player.egg_selection.set_option(EggOptions::NO_CYCLE, on);
+            player.appearance.set_banjo_alone(i32::from(on));
+        };
+        if self.common.transformation() == TransformationId::BANJO {
+            banjo(self, false);
+        }
+        self.common.transformation = TransformationId(id as u8);
+        if self.common.transformation() == TransformationId::BANJO {
+            banjo(self, true);
+        }
+    }
 }
 
 impl CommonState {

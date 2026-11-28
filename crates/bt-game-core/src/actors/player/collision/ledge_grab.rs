@@ -5,9 +5,12 @@
 //! the probe that call no other core function (`func_800967C8`, `func_8009700C`, `func_800970A4`); the
 //! rest is the plan's rest.
 
+use crate::actors::player::{Player, PlayerSlot, PlayerStateTimerId, PlayersState};
 use crate::subsystems::collision::CollisionWorld;
 use crate::world::spatial::{GeometryWorld, SurfaceFlags};
+use bt_core::math::scalar::{abs_f32, remap_clamped};
 use bt_core::math::vec3::{self, Vec3};
+use bt_render::animation::AnimationEvaluator;
 
 /// T2. The ledge grab (+0x98).
 #[derive(Clone, Copy, Debug, PartialEq, Default)]
@@ -180,6 +183,119 @@ pub fn side_blocked<W: CollisionWorld>(
     world
         .segment_hit(origin, &mut end, &mut normal, PROBE_SKIP)
         .is_some()
+}
+
+/// The state timer that keeps the player from grabbing again right after letting go.
+const LEDGE_COOLDOWN: PlayerStateTimerId = PlayerStateTimerId(7);
+
+impl<W: AnimationEvaluator> Player<W> {
+    /// Leaves the collision mode 7: the grab is aligned, and the cooldown of 0.2 seconds starts
+    /// (`func_80097858`; the original is called without an argument, the player is still in the
+    /// first argument register).
+    #[doc(alias = "func_80097858")]
+    pub fn leave_ledge_grab(&mut self) {
+        self.ledge_grab.aligned = true;
+        self.state_timers.set(LEDGE_COOLDOWN, 0.2);
+    }
+}
+
+/// Finds the nearest near-vertical wall edge that the segment from `from` to `to` crosses and returns
+/// the point on it and the wall's normal (`func_80096ACC`; `func_80096DD4` only copies its two inputs
+/// and is merged into it). The point's height runs along the edge's longer horizontal axis.
+///
+/// # Panics
+///
+/// With "ledge hit list full" as [`test_wall_edge`] does.
+#[doc(alias = "func_80096ACC")]
+#[doc(alias = "func_80096DD4")]
+pub fn nearest_wall_edge<W: GeometryWorld>(
+    world: &mut W,
+    from: &Vec3,
+    to: &Vec3,
+) -> Option<(Vec3, Vec3)> {
+    let mut direction = Vec3::ZERO;
+    vec3::subtract(&mut direction, to, from);
+    let lowest = |a: f32, b: f32| if a < b { a } else { b };
+    let highest = |a: f32, b: f32| if a > b { a } else { b };
+    let box_min = Vec3::new(
+        lowest(from.x, to.x),
+        lowest(from.y, to.y),
+        lowest(from.z, to.z),
+    );
+    let mut box_max = Vec3::new(
+        highest(from.x, to.x),
+        highest(from.y, to.y),
+        highest(from.z, to.z),
+    );
+    box_max.y += 100.0;
+    let mut triangles = Vec::new();
+    if world.gather_map_floor_triangles(&box_min, &box_max, &mut triangles, 15, 0.98) == 0 {
+        return None;
+    }
+    let mut hits = LedgeHits::default();
+    hits.hits[0].distance = NO_LEDGE_DISTANCE;
+    for triangle in &triangles {
+        let mut corners = [Vec3::ZERO; 3];
+        for (corner, short) in corners.iter_mut().zip(triangle.0.iter()) {
+            vec3::short_to_float(corner, short);
+        }
+        test_wall_edge(world, &mut hits, &corners[0], &corners[1], from, &direction);
+        test_wall_edge(world, &mut hits, &corners[1], &corners[2], from, &direction);
+        test_wall_edge(world, &mut hits, &corners[2], &corners[0], from, &direction);
+    }
+    let nearest = hits.hits[0];
+    if nearest.distance == NO_LEDGE_DISTANCE {
+        return None;
+    }
+    let mut point = nearest.point;
+    let (start, end) = (nearest.start, nearest.end);
+    point.y = if abs_f32(start.z - end.z) < abs_f32(start.x - end.x) {
+        remap_clamped(point.x, start.x, end.x, start.y, end.y)
+    } else {
+        remap_clamped(point.z, start.z, end.z, start.y, end.y)
+    };
+    Some((point, nearest.normal))
+}
+
+/// The distance the search starts from: no edge found yet.
+const NO_LEDGE_DISTANCE: f32 = 1e5;
+
+/// Whether the side probes next to the ledge point are free (`func_80097104`; the original returns
+/// 0 when blocked): two segments, at the point and 50 below it, reach to the side the player moves
+/// towards.
+#[doc(alias = "func_80097104")]
+pub fn headroom_clear<W: PlayersState + CollisionWorld>(
+    world: &mut W,
+    player: PlayerSlot,
+    point: &Vec3,
+    radius: f32,
+) -> bool {
+    let state = world.player(player);
+    let direction = state.ledge_grab.direction;
+    let mut heading = state.physics.velocity();
+    let mut inset = Vec3::ZERO;
+    vec3::scale_into(&mut inset, &direction, radius);
+    let mut top = Vec3::ZERO;
+    vec3::subtract(&mut top, point, &inset);
+    let mut side = Vec3::ZERO;
+    vec3::cross(&mut side, &direction, &Vec3::new(0.0, 1.0, 0.0));
+    heading.y = 0.0;
+    vec3::normalize(&mut heading);
+    let side_dot = vec3::dot(&side, &heading);
+    let bottom = Vec3::new(top.x, top.y - 50.0, top.z);
+    if side_dot > 0.0 {
+        let range = radius + 4.0;
+        if side_blocked(world, &top, &side, range) || side_blocked(world, &bottom, &side, range) {
+            return false;
+        }
+    }
+    if side_dot < 0.0 {
+        let range = -(radius + 4.0);
+        if side_blocked(world, &top, &side, range) || side_blocked(world, &bottom, &side, range) {
+            return false;
+        }
+    }
+    true
 }
 
 #[cfg(test)]

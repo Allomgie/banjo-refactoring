@@ -1,0 +1,50 @@
+# Harness specification for bt_game_core::actors::player::lifecycle::common (the transformation's
+# setter) (docs/VERIFICATION.md §4; wave 4c step K1a, plan g2/common.md C9, F9): func_800A3410
+# (core2/1E7BFA0.c). It stores the low byte of the id in the common block; leaving Banjo (0xA) it
+# clears the egg selection's option 1 and the appearance's switch, entering Banjo it sets both
+# (func_800947EC and func_800A0D68 run for real).
+module = "bt_game_core::actors::player::lifecycle::common"
+tu = "core2/1E7BFA0.c"
+verification = "snapshot"
+callees = "function"
+cases = 500
+
+[[layout]]
+name = "PlayerState"
+size = 0x19C
+fields = [
+  { offset = 0x64, type = "ptr", name = "eggs", points_to = "EggBlock" },
+  { offset = 0xA0, type = "ptr", name = "common", points_to = "CommonBlock" },
+  { offset = 0x138, type = "ptr", name = "appearance", points_to = "AppearanceBlock" },
+]
+
+[[layout]]
+name = "EggBlock"
+size = 0x4
+fields = [
+  { offset = 0x2, type = "u8", name = "options", special = [0, 1, 2, 4, 0xFF] },
+]
+
+[[layout]]
+name = "CommonBlock"
+size = 0x58
+fields = [
+  { offset = 0x29, type = "u8", name = "transformation", special = [0, 1, 0xA, 0x13, 0xFF] },
+]
+
+[[layout]]
+name = "AppearanceBlock"
+size = 0x18
+fields = [
+  { offset = 0x17, type = "u8", name = "banjo_alone", special = [0, 1, 0xFF] },
+]
+
+[[function]]
+original = "func_800A3410"
+rust = "Player::set_transformation"
+allow = ["func_800947EC", "func_800A0D68"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "id", type = "i32", special = [0, 1, 0xA, 0x10A, 0xFF, -246, -1, 0x7FFFFFFF, -2147483648] },
+]
+notes = "The id's low byte; the Banjo switches around the store. Cases: 0xA to 0xA, 0xA to another, another to 0xA (the transformation byte special values and the id's)."

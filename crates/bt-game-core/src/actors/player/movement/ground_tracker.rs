@@ -57,7 +57,34 @@ pub enum GroundTrackerMode {
     Swimming = 4,
 }
 
+/// The floor height of a tracker that has found no floor.
+pub const NO_FLOOR_HEIGHT: f32 = -18000.0;
+
 impl GroundTracker {
+    /// A tracker as the collision block's init makes it: nothing found (no floor, no water, the
+    /// up-facing normal), the probe from 100 above, the water filter on every material, the mode
+    /// searching (`func_800C5A38`; the allocation is dropped, the tracker is owned).
+    #[doc(alias = "func_800C5A38")]
+    pub fn new() -> Self {
+        let mut tracker = Self {
+            floor_colours: [[255; 4]; 3],
+            floor_normal: Vec3::new(0.0, 1.0, 0.0),
+            floor_height: NO_FLOOR_HEIGHT,
+            water_height: NO_WATER_HEIGHT,
+            probe_top: 100.0,
+            water_skip: SurfaceFlags::ALL_MATERIALS,
+            ..Self::default()
+        };
+        tracker.set_mode(GroundTrackerMode::Searching);
+        tracker
+    }
+
+    /// Restarts the search: the mode is searching again (`func_800C5B84`).
+    #[doc(alias = "func_800C5B84")]
+    pub fn restart(&mut self) {
+        self.set_mode(GroundTrackerMode::Searching);
+    }
+
     /// Switches the mode: searching starts the search timer at 5, swimming keeps the water for one
     /// miss; then the mode is stored (`func_800C5A10`; every caller passes a literal 1 to 4 or the next
     /// mode).

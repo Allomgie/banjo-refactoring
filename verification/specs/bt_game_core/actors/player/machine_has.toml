@@ -1,0 +1,89 @@
+# Harness specification for bt_game_core::actors::player::state_machine (the trait and class tests
+# of the block's states) (docs/VERIFICATION.md §4; wave 4c step K1a, plan g3/machine.md C4, C5):
+# func_8009E674 (current_has), func_8009E69C (next_has), func_8009E6C4 (previous_has) and
+# func_8009E71C (current_is) of core2/1E77A20.c.
+#
+# Each original reads the state block's word (previous +0, current +4, next +8), asks the table
+# D_80117F30 (func_8009CA70 for the traits, func_8009CBDC for the class: both run for real) and
+# hands the answer through. The state words are drawn 0 to 400 (the table's rows: a state beyond
+# it reads beside the table, where the port panics, Q-4c3-6).
+module = "bt_game_core::actors::player::state_machine::has"
+tu = "core2/1E77A20.c"
+verification = "snapshot"
+callees = "function"
+cases = 500
+
+[[layout]]
+name = "PlayerState"
+size = 0x19C
+fields = [
+  { offset = 0x120, type = "ptr", name = "state", points_to = "StateBlock" },
+]
+
+[[layout]]
+name = "StateBlock"
+size = 0x14
+fields = [
+  { offset = 0x0, type = "i32", name = "previous", range = [0.0, 400.0], special = [0, 1, 0x5A, 400] },
+  { offset = 0x4, type = "i32", name = "current", range = [0.0, 400.0], special = [0, 1, 0x5A, 400] },
+  { offset = 0x8, type = "i32", name = "next", range = [0.0, 400.0], special = [0, 1, 0x5A, 400] },
+]
+
+[[layout]]
+name = "StateRow"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "i16", name = "id" },
+  { offset = 0x2, type = "i16", name = "class", range = [0.0, 20.0], special = [0, 1, 2, 5, 8, 0x13, -1, 0x7FFF, -32768] },
+  { offset = 0x4, type = "u32", name = "traits", special = [0, 1, 0x8, 0x80000000, 0xFFFFFFFF] },
+]
+
+[[state]]
+name = "state_table"
+global = "D_80117F30"
+layout = "StateRow"
+count = 401
+
+[[function]]
+original = "func_8009E674"
+rust = "StateMachine::current_has"
+returns = "i32"
+allow = ["func_8009CA70"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "traits", type = "u32", special = [0, 1, 0x8, 0x80000000, 0xFFFFFFFF] },
+]
+notes = "Any bit of the mask in the current state's row (the original hands the callee's answer through; it declares no return)."
+
+[[function]]
+original = "func_8009E69C"
+rust = "StateMachine::next_has"
+returns = "i32"
+allow = ["func_8009CA70"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "traits", type = "u32", special = [0, 1, 0x8, 0x80000000, 0xFFFFFFFF] },
+]
+notes = "Any bit of the mask in the next state's row (the original hands the callee's answer through; it declares no return)."
+
+[[function]]
+original = "func_8009E6C4"
+rust = "StateMachine::previous_has"
+returns = "i32"
+allow = ["func_8009CA70"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "traits", type = "u32", special = [0, 1, 0x8, 0x80000000, 0xFFFFFFFF] },
+]
+notes = "Any bit of the mask in the previous state's row (the original hands the callee's answer through; it declares no return)."
+
+[[function]]
+original = "func_8009E71C"
+rust = "StateMachine::current_is"
+returns = "i32"
+allow = ["func_8009CBDC"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "class", type = "i16", special = [0, 1, 2, 5, 8, 0x13, -1, 0x7FFF, -32768] },
+]
+notes = "The current state's class equals the argument. The class is the halfword of the port's StateClass: the argument is drawn over the halfword (a word outside it never matches in the original and cannot be passed)."

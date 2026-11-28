@@ -74,3 +74,33 @@ tested through both originals): unreachable. The counts of the last round are in
   with warnings as errors, `lint_port.py`, `check_mapping.py tree` and `coverage`, `spec_skeleton.py --check` are green.
 - The whole runner suite (`gate_full.sh 3 --no-stamp`) and the mutation check are reported in the answer of step K0-b
   (the result of the last job is in its `result.md`; the report is part of the hashed tree, so the ticket is not named here).
+
+## Wave 4c step K1a
+
+Five functions: `Player::hit_sphere_radii` (`hit_spheres.rs`), `push_out_of_spline` (`hit_spline.rs`), and in `ledge_grab.rs` `nearest_wall_edge`, `headroom_clear` and `Player::leave_ledge_grab`. Specifications (new): `collision_contact_hit_sphere_radii.toml`, `collision_contact_hit_spline_push.toml`, `collision_contact_ledge_nearest.toml`, `collision_contact_ledge_k1a.toml`; adapter: the new `actors_player_collision_contact_k1a.rs` (hooked into `actors_player_collision_contact.rs`).
+
+| Original | Rust item | Cases | Traps | Mismatches |
+|---|---|---|---|---|
+| `func_8008E4B8` | `Player::hit_sphere_radii` | 400 | 47 | 0 |
+| `bahitspline_entrypoint_0` | `push_out_of_spline` | 600 | 0 | 0 (1 B-10) |
+| `func_80096ACC` (with `func_80096DD4`) | `nearest_wall_edge` | 1564 | 0 | 0 |
+| `func_80097104` | `headroom_clear` | 602 | 0 | 0 (7 B-10) |
+| `func_80097858` | `Player::leave_ledge_grab` | 600 | 0 | 0 |
+
+### Deviations from the plan
+
+- `func_80097104`: the decomp types its first argument as a struct whose word at +0x98 is the ledge grab; the first vector read through it is the ledge's direction (confirmed by the oracle). The port reads `ledge_grab.direction` and `physics.velocity()` of the player in the slot.
+- `func_80096ACC`: the scratch triangle buffer `D_80126D20` is the floor query's output (stub `func_800BED70` moves a cursor local); the specification draws the cursor over 0 to 8 triangles (a cursor that is not a multiple of 18 counts the partial triangle, as the original's loop does). The port gets the triangles through `GeometryWorld::gather_map_floor_triangles`. The list `D_80126E30` is a local of the port and not a state of the specification.
+- `hit_sphere_radii` returns the three numbers; the original returns the list's address (the adapter maps it).
+
+### C lookups
+
+`func_80096ACC`, `func_80097104`, `func_80097858`, `func_8008E4B8` and the decomp's `State97104` (the player's first word at +0x98).
+
+### Glitch candidates and narrowed domains
+
+`hit_sphere_radii` panics (float trap) for a radius outside the integer range, as the original stops (the specification draws 3e9; `traps = "float_to_int"`). The eleventh tied wall edge writes beside the original's scratch list: the port panics (`ledge_grab` unit tests; no random case ties ten edges). B-10: the sums near zero in `push_out_of_spline` and `headroom_clear` (`b10` keys; the callers pass world coordinates).
+
+### Declarations added or missing
+
+None.

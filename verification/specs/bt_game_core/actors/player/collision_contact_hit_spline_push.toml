@@ -1,0 +1,65 @@
+# Harness specification for bt_game_core::actors::player::collision::hit_spline
+# (docs/VERIFICATION.md §4).
+#
+# Wave 4c, step K1a: bahitspline_entrypoint_0 of overlays/ba/hitspline.c (plan
+# 4c/g4/collision_contact.md, F12): leaving the collision mode 10, the player's
+# centre sphere is swept against the geometry and, on a hit, the player moves
+# out along the normal. The player's size (func_80095870), the skip mask
+# (func_8009588C), the position (func_8009C128, _C0F8, _C21C) and the vector
+# helpers run for real (allow); the sphere query (func_800C6C94) and the
+# segment query with margin (func_800FAB50) are stubs with a drawn answer and
+# out-parameters.
+#
+# The collision block is at +0x94 (the lift at +0x04, the radius at +0x08, the
+# skip mask at +0x14), the position block at +0xE4 (the current position, the
+# one before, the one before that, the pending displacement).
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+
+module = "bt_game_core::actors::player::collision::hit_spline"
+tu = "overlays/ba/hitspline.c"
+overlay = "bahitspline"
+verification = "snapshot"
+callees = "tu"
+cases = 600
+
+[[layout]]
+name = "Player"
+size = 0x19C
+fields = [
+  { offset = 0x94, type = "ptr", name = "collision", points_to = "Collision" },
+  { offset = 0xE4, type = "ptr", name = "position", points_to = "PositionBlock" },
+]
+
+[[layout]]
+name = "Collision"
+size = 0xAC
+fields = [
+  { offset = 0x04, type = "f32", name = "lift", range = [0.0, 100.0], special = [0.0, 30.0] },
+  { offset = 0x08, type = "f32", name = "radius", range = [0.0, 100.0], special = [0.0, 20.0] },
+  { offset = 0x14, type = "u32", name = "skip", special = [0, 0xFFFFFFFF, 0x420025] },
+]
+
+[[layout]]
+name = "PositionBlock"
+size = 0x30
+fields = [
+  { offset = 0x00, type = "f32[3]", name = "current", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x0C, type = "f32[3]", name = "previous", range = [-1000.0, 1000.0], special = [0.0] },
+  { offset = 0x18, type = "f32[3]", name = "before_previous", range = [-1000.0, 1000.0], special = [0.0] },
+  { offset = 0x24, type = "f32[3]", name = "pending", range = [-1000.0, 1000.0], special = [0.0] },
+]
+
+[[function]]
+original = "bahitspline_entrypoint_0"
+rust = "push_out_of_spline"
+inputs = [
+  { name = "player", type = "Player*" },
+]
+b10 = "the sum of the stub's hit point and the scaled normal can cancel to a subnormal, which the console flushes to zero and the host keeps (B-10, docs/DEVIATIONS.md section 5); the callers pass world coordinates."
+allow = ["func_80095870", "func_8009588C", "func_8009C128", "func_8009C0F8", "func_8009C21C", "func_800EFA4C", "func_800EE7F8", "func_800EFA20", "func_800EE780", "func_800EFB24", "func_800EF04C"]
+stubs = [
+  { callee = "func_800C6C94", args = [{ inout = "f32[3]", range = [-1000.0, 1000.0] }, "f32", { out = "f32[3]", range = [-1.0, 1.0] }, "u32"], returns = "u32", value = "random_bool" },
+  { callee = "func_800FAB50", args = ["f32[3]", { inout = "f32[3]", range = [-1000.0, 1000.0] }, { out = "f32[3]", range = [-1.0, 1.0] }, "u32", "f32"], returns = "i32", value = "random_bool" },
+]
+notes = "No hit: nothing changes. A hit and a second hit: the position moves by the sweep's change and the history shifts."

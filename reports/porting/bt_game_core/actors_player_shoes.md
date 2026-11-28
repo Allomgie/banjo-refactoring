@@ -54,3 +54,28 @@ None: the plan names no entry of `mapping/deferred.toml` for these functions.
 ## Wave 4c step K0-G
 
 `func_80800088_bahold` is merged with its caller `func_808000E0_bahold` into `carry::place_carried` (F22); 500 cases, 0 mismatches (`shoes_carry_place.toml`; `allow` names `func_800136D0`, the holder of the label `func_800136E4`, I13). The carried word is narrowed to the marker table's 1 to 199 (I18); marker 0 is a glitch candidate (the port panics "place_carried: the player carries nothing"). The main player's rotation and the actor of the marker are plain port functions: the adapter asks their stubs itself in the original's order (see `actors_player_k0g_4c.md`). Details: `actors_player_k0g_4c.md`.
+
+## Wave 4c step K1a
+
+Two functions: `Player::set_carried` (`func_80800008_bahold`, `abilities/carry.rs`) and `place_carried` (`func_808000E0_bahold`, ported and verified in step K0-G; the specification `shoes_carry_place.toml` still passes: 500 cases). Specification: `shoes_carry.toml` extended (the switch block at +0xC4); adapter `actors_player_shoes.rs` extended (`set_carried`).
+
+| Original | Rust item | Cases | Traps | Mismatches |
+|---|---|---|---|---|
+| `func_80800008_bahold` | `Player::set_carried` | 203 | 0 | 0 |
+| `func_808000E0_bahold` | `place_carried` (K0-G) | 500 | 0 | 0 |
+
+### Deviations from the plan
+
+None. The held word is a marker number: `held` is drawn 0 to 255, the whole domain of `MarkerId`.
+
+### C lookups
+
+`func_80800008_bahold` and its callers' use.
+
+### Glitch candidates and narrowed domains
+
+None beyond the held domain above.
+
+### Declarations added or missing
+
+None.

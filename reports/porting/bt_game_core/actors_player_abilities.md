@@ -44,3 +44,31 @@ None: the plan names no entry of `mapping/deferred.toml` for these functions.
 - Runner: `cargo fmt`, `cargo clippy --release --all-targets -- -D warnings` (one lint, `unnecessary_lazy_evaluations` in the shoes adapter, fixed), `cargo test --release -p port_tests --test <adapter> -- --nocapture`: pass, 0 mismatches in every row above.
 - The whole suite (`gate_full.sh 2 --no-stamp`) and the mutation job run once for all 12 plans of this step (K0-c); their results are in the final answer to the coordinator (mutation round 1: ticket w2-0001, 90 mutants, 90 caught by the oracle, `mut/w2-0001/result.md`).
 - No rustc ICE occurred.
+
+## Wave 4c step K1a
+
+Three functions: `area_hit_filter` (`func_8008EE1C`, `abilities.rs`), `show_current_egg_count` (`func_80094AB4`) and `spend_egg` (`func_80094C0C`, `abilities/egg_selection.rs`). New declaration: the trait `EggItemsWorld` (`show_item`, `use_item`: the item counters' show and use, `func_800D1824` and `func_800D1804`). Specifications (new): `abilities_eggs.toml` (with the overlay `gcegg`'s table as a state block), `abilities_hit_filter.toml`; adapter `actors_player_abilities.rs` extended (`EggItems`, `egg_items`, `hit_filter`; new macro `k1a_progress_world_eggs`).
+
+| Original | Rust item | Cases | Traps | Mismatches |
+|---|---|---|---|---|
+| `func_8008EE1C` | `area_hit_filter` | 503 | 0 | 0 |
+| `func_80094AB4` | `show_current_egg_count` | 500 | 0 | 0 |
+| `func_80094C0C` | `spend_egg` | 505 | 0 | 0 |
+
+### Deviations from the plan
+
+- The item counters' show and use are the methods of a new trait `EggItemsWorld`, not of `CollectiblesWorld`: a new required method of `CollectiblesWorld` would break its 38 implementors (ports and test worlds); step 4d's world implements the new trait too (mapping: types.toml fragment).
+- `area_hit_filter` reads the beak barge's test as bit 16 of the behaviour word: the original tests the low bit of the *halfword* at +0x74, which on the console (big endian) is the word's high half (the plan says "bit 0 of the halfword"; the oracle confirms bit 16). The beak buster's state 0xF is a private constant (`BEAK_BUSTER_STATE`) as `PlayerStateId` has no constant for it.
+- `show_current_egg_count` and `spend_egg` are bounded `PlayersState + ProgressWorld + EggItemsWorld` and `PlayersState + LifecycleWorld + EggItemsWorld`.
+
+### C lookups
+
+The three bodies.
+
+### Glitch candidates and narrowed domains
+
+The lists' kinds are drawn 0 to 7 (the table's rows; a kind beyond them reads beside the table, the port panics); the player slot of the filter is 0 to 7.
+
+### Declarations added or missing
+
+`EggItemsWorld` (types.toml fragment).

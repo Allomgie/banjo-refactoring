@@ -18,12 +18,16 @@
 use crate::actors::framework::components::BoneMatricesId as FrameworkBoneMatricesId;
 use crate::actors::framework::markers::MarkerId;
 use crate::actors::framework::world::{AssetRef, BoneOverridesRef, ModelRenderWorld, ModelWorld};
-use crate::actors::player::{PlayerSlot, PlayersState, TransformationId};
+use crate::actors::player::appearance::model_draw::detail_model_asset;
+use crate::actors::player::lifecycle::LifecycleWorld;
+use crate::actors::player::{Player, PlayerSlot, PlayersState, TransformationId};
+use crate::session::SessionWorld;
 use crate::subsystems::camera::{CameraState, player_control::player_pane};
-use crate::world::manager::{ManagerWorld, MapOptions};
+use crate::world::manager::{LevelId, ManagerWorld, MapOptions};
 use bt_core::math::matrix::Mat4;
 use bt_core::math::trig::normalize_degrees;
 use bt_core::math::vec3::Vec3;
+use bt_render::animation::AnimationEvaluator;
 use bt_render::camera::current::MatrixSlot;
 use bt_render::model::settings::ModelPointsHandle;
 use bt_render::model::vertex_instances::InstanceId;
@@ -332,6 +336,88 @@ pub fn model_bone_overrides<W: PlayersState + ModelRenderWorld>(
         .bone_matrices
         .map(|id| FrameworkBoneMatricesId(id.0));
     world.bone_overrides(matrices)
+}
+
+/// The asset of the player's model, loaded on a miss; its use ends at once unless the caller keeps
+/// it in use (`func_80092B04`; the detail model's asset for the model 0x607). The original's
+/// flag is an `int` and only 0 ends the use.
+#[doc(alias = "func_80092B04")]
+pub fn model_asset<W: PlayersState + ModelWorld>(
+    world: &mut W,
+    player: PlayerSlot,
+    keep_in_use: bool,
+) -> Option<AssetRef> {
+    let id = world.player(player).model.model_id;
+    if id == 0x607 {
+        return detail_model_asset(world, player, keep_in_use);
+    }
+    let asset = world.cached_asset(id as u16);
+    if !keep_in_use {
+        world.end_asset_use(id as u16);
+    }
+    asset
+}
+
+impl<W: AnimationEvaluator> Player<W> {
+    /// Chooses how the drawn yaw follows the player's (`func_800931AC`): a change to or from the
+    /// backward facing turns the player by 180 degrees at once. The facing keeps its low byte.
+    #[doc(alias = "func_800931AC")]
+    pub fn set_model_facing(&mut self, facing: i32) {
+        let current = self.model.facing;
+        if facing != i32::from(current.0)
+            && (facing == i32::from(ModelFacing::BACKWARD.0) || current == ModelFacing::BACKWARD)
+        {
+            self.yaw
+                .set_ideal(normalize_degrees(self.yaw.get() + 180.0));
+            self.yaw.apply_ideal();
+        }
+        self.model.facing = ModelFacing(facing as u8);
+    }
+}
+
+/// The model and the tint of a transformation (`bapreload_entrypoint_0`): in multiplayer those of
+/// [`multiplayer_form_model`]; else the Kazooie's 0x83A for a dragon and 0x61C otherwise
+/// (the form 11), or the form's row of the table, whose empty model is 0 in the level 13 and 0x607
+/// elsewhere; the tint is 0.
+///
+/// # Panics
+///
+/// "form_model: the form {form} is beside the table" for a form the table has no row for (glitch
+/// candidate: the original reads beside the table; the callers pass the 20 forms).
+#[doc(alias = "bapreload_entrypoint_0")]
+#[doc(alias = "_bapreload_entrypoint_0")]
+pub fn form_model<W: PlayersState + ManagerWorld + CameraState + SessionWorld + LifecycleWorld>(
+    world: &mut W,
+    player: PlayerSlot,
+    form: i32,
+) -> (i16, i16) {
+    if world.in_multiplayer() {
+        return multiplayer_form_model(world, player, form);
+    }
+    if form == i32::from(TransformationId::KAZOOIE.0) {
+        let model = if world.is_dragon_kazooie() {
+            0x83A
+        } else {
+            0x61C
+        };
+        return (model, 0);
+    }
+    let row = usize::try_from(form)
+        .ok()
+        .and_then(|form| world.players().appearance.models.form_models.get(form))
+        .unwrap_or_else(|| panic!("form_model: the form {form} is beside the table"));
+    let model = row.model;
+    if model != 0 {
+        return (model, 0);
+    }
+    (
+        if world.current_level() == LevelId(13) {
+            0
+        } else {
+            0x607
+        },
+        0,
+    )
 }
 
 /// The asset of the second model (`func_80093738`; the id is kept as an asset id, 0 to 0xFFFF).

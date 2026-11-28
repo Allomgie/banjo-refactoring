@@ -14,7 +14,10 @@
 //!   list and a kind beyond the shot table read beside the table there (glitch candidates; the
 //!   callers keep to the tables): the port panics, each with a message of its own.
 
-use crate::actors::player::EggKind;
+use crate::actors::player::abilities::eggs::types::egg_available;
+use crate::actors::player::lifecycle::LifecycleWorld;
+use crate::actors::player::{EggKind, PlayerSlot, PlayersState};
+use crate::subsystems::progress::ProgressWorld;
 
 /// U1 T2. +0x64 (4 bytes).
 #[derive(Default)]
@@ -148,6 +151,58 @@ impl EggLists {
     #[doc(alias = "func_800944F8")]
     pub fn rapid(&self, kind: EggKind) -> u8 {
         self.shot_row(kind).rapid
+    }
+}
+
+/// The item counters the egg selection shows and spends (`collectibles`).
+pub trait EggItemsWorld {
+    /// Shows an item's counter (`func_800D1824`).
+    fn show_item(&mut self, item: i32);
+    /// Spends one of an item (`func_800D1804`).
+    fn use_item(&mut self, item: i32);
+}
+
+/// Shows the counter of the selected egg kind: nothing when the options say no count pop-up, the
+/// selected kind is none or the player does not have it (`func_80094AB4`).
+///
+/// # Panics
+///
+/// As [`EggSelection::selected`] and [`crate::actors::player::abilities::eggs::types::EggTypes::row`].
+#[doc(alias = "func_80094AB4")]
+pub fn show_current_egg_count<W: PlayersState + ProgressWorld + EggItemsWorld>(
+    world: &mut W,
+    player: PlayerSlot,
+) {
+    let selection = &world.player(player).egg_selection;
+    if selection.has(EggOptions::NO_COUNT_POPUP) {
+        return;
+    }
+    let egg = selection.kind_at(&world.players().egg_lists, selection.index);
+    if egg == EggKind::NONE || !egg_available(world, egg) {
+        return;
+    }
+    let item = world.players().egg_types.item(egg);
+    world.show_item(i32::from(item));
+}
+
+/// Spends one of an egg kind's item unless the eggs are free; the fire egg is not spent while
+/// Kazooie is a dragon (`func_80094C0C`; the original is declared `int` without a `return`).
+///
+/// # Panics
+///
+/// As [`crate::actors::player::abilities::eggs::types::EggTypes::row`].
+#[doc(alias = "func_80094C0C")]
+pub fn spend_egg<W: PlayersState + LifecycleWorld + EggItemsWorld>(
+    world: &mut W,
+    player: PlayerSlot,
+    egg: EggKind,
+) {
+    if world.player(player).egg_selection.has(EggOptions::FREE) {
+        return;
+    }
+    if egg != EggKind::FIRE || !world.is_dragon_kazooie() {
+        let item = world.players().egg_types.item(egg);
+        world.use_item(i32::from(item));
     }
 }
 

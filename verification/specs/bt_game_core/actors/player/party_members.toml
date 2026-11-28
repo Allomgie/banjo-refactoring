@@ -147,3 +147,11 @@ inputs = [
   { name = "point", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] },
 ]
 notes = "Banjo (0xA) or Kazooie (0xB): the point is kept; every id: the current map is kept. The original reads the point from the second argument register (K&R); the port takes it explicitly."
+
+[[function]]
+original = "func_800F929C"
+rust = "Party::follower_transformation"
+returns = "i32"
+allow = ["func_800F8B88"]
+inputs = []
+notes = "Wave 4c step K1a. 0xB (Kazooie) while the party's mode is 2 (split up), else 1."

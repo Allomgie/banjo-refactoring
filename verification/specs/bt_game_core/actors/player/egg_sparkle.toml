@@ -1,0 +1,58 @@
+# Harness specification for bt_game_core::actors::player::abilities::eggs::common
+# (docs/VERIFICATION.md §4; wave 4c step K1a, plan g6/eggs.md C27): sueggmisc_entrypoint_2 of
+# overlays/su/eggmisc.c, which starts the sparkle of the kind's colour and the kind's jingle. The
+# two table reads (gcegg_entrypoint_3 and _4 of the overlay gcegg) run for real over the egg
+# table (the overlay's D_80800200_gcegg, eight records of 14 bytes, as in egg_types.toml); the
+# kind is drawn 0 to 7 (a kind beyond the table reads beside it, the port panics: unit tests).
+# The sparkle (_fxsparkle_entrypoint_1) and the track start (func_800FC660) are stubs.
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+module = "bt_game_core::actors::player::abilities::eggs::common::sparkle"
+tu = "overlays/su/eggmisc.c"
+overlays = ["sueggmisc", "gcegg"]
+verification = "snapshot"
+callees = "function"
+cases = 300
+
+[[layout]]
+name = "Point"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "f32[3]", name = "coordinates", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+]
+
+[[layout]]
+name = "EggRow"
+size = 14
+fields = [
+  { offset = 0x0, type = "i16", name = "marker_id" },
+  { offset = 0x2, type = "i16", name = "selection_sound" },
+  { offset = 0x4, type = "i16", name = "actor_id" },
+  { offset = 0x6, type = "i16", name = "jingle", special = [0, 1, -1, 32767, -32768] },
+  { offset = 0x8, type = "u8", name = "kind" },
+  { offset = 0x9, type = "u8", name = "item" },
+  { offset = 0xA, type = "u8", name = "ability" },
+  { offset = 0xB, type = "u8", name = "hit_kind" },
+  { offset = 0xC, type = "u8", name = "sparkle_colour", special = [0, 0xFF] },
+  { offset = 0xD, type = "u8", name = "spare" },
+]
+
+[[state]]
+name = "rows"
+global = "D_80800200_gcegg"
+layout = "EggRow"
+count = 8
+
+[[function]]
+original = "sueggmisc_entrypoint_2"
+rust = "egg_sparkle"
+allow = ["gcegg_entrypoint_3", "gcegg_entrypoint_4"]
+stubs = [
+  { callee = "_fxsparkle_entrypoint_1", args = ["f32[3]", "i32"] },
+  { callee = "func_800FC660", args = ["i32"] },
+]
+inputs = [
+  { name = "at", type = "Point*" },
+  { name = "kind", type = "i32", range = [0, 7], special = [0, 1, 7] },
+]
+notes = "The sparkle of the kind's colour at the point, then the kind's jingle."

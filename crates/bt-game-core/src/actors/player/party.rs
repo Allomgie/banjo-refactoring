@@ -312,7 +312,6 @@ impl Party {
 
     /// The parked member of a transformation, if there is one.
     #[doc(alias = "func_800F88A0")]
-    #[doc(alias = "func_800F8DA8")]
     pub fn parked(&self, who: TransformationId) -> Option<&ParkedMember> {
         self.members
             .as_ref()?

@@ -35,3 +35,34 @@ No adapter, no specification, no test for this plan: nothing to run. The step's 
 ## Wave 4c step K0-E
 
 The nine accessors of `Players<W>` are ported in `actors/player/party/roster.rs` (K0-E), with unit tests and the oracle specification `party_roster.toml` (9 functions, 0 mismatches). The roster's globals are one block of 0x54 bytes from `D_80135490`; `D_801354E0` and `D_801354E2` have no symbols, so the block is drawn whole. Glitch candidates: `get` (slot outside -1 to 7) and `mark_leaving` (outside 0 to 7) panic where the original reads or writes beside the arrays. See `actors_player_k0e_4c.md`.
+
+## Wave 4c step K1a
+
+Four functions: `func_800F6140` (`spawn_player`), `func_800F759C` (`remove_player`) and `func_800F8128` (`set_main_player`) of `core2/1ECE0B0.c` in `party/roster.rs`, and `plsu_entrypoint_1` (`Players::slot_of`, overlay `plsu`). Specifications: the new `party_roster_world.toml` (the three world functions; `func_800F6140` has two entries, the view's answer random 0 or 1 and -1) and `party_roster_plsu.toml`; adapter `actors_player_party_roster.rs` (extended: a test world `RosterCase` whose camera, lifecycle and actor-message services are the specification's stubs) and the generated stub macros `actors_player_k1a_worlds.rs` (helper module, no registry entry; `scripts/gen_worlds.py` of the worker makes it: the unreachable methods of a service trait but the ones an adapter implements).
+
+| Original | Rust item | Cases | Traps | Mismatches |
+|---|---|---|---|---|
+| `func_800F6140` (two entries) | `spawn_player` | 505 + 505 | 0 | 0 |
+| `func_800F759C` | `remove_player` | 504 | 0 | 0 |
+| `func_800F8128` | `set_main_player` | 504 | 0 | 0 |
+| `plsu_entrypoint_1` | `Players::slot_of` | 506 | 0 | 0 |
+
+Mismatches found while writing the adapter: the history's pad setter (`bakey_setControllerIndex`) runs `func_800BD268` too, which the specification had to allow (first run: the original left the allowed code in 452 cases).
+
+### Deviations from the plan
+
+- F9: `func_800F6140`'s two siblings `func_800F61E4` and `func_800F6204` are not in this unit; the item carries only `func_800F6140`'s alias, the step that ports the others adds theirs.
+- F9: `spawn_player` takes `PlayersState + CameraWorld + LifecycleWorld` (the plan's bounds without the roster's own); the quadrant the view binds is `Option<usize>` of `controller` (`-1` is `None`, the camera plan's form of the original's -1).
+- `Players::get_mut` (no alias, below the roster's accessors) is the mutable twin of `Players::get`.
+
+### C lookups
+
+None beyond the three bodies (the plan names the calls, not their arguments: `func_800A907C(index, controller, -1)`, then `func_800A9768(mapped)`, `func_800A93F8(index)`, `func_800A93E4(index)` with their results dropped, `func_800F43A8(index)`, the leaving byte, `bakey_setControllerIndex(player, mapped)`).
+
+### Glitch candidates and narrowed domains
+
+`spawn_player` with a full roster: a G row (`integration/deviations.md`). `remove_player` and `set_main_player` panic through `PlayerSlot::index` only for a slot outside 0 to 7 (set_main_player takes any slot; `show_slot_view` ignores a negative one); the specification draws -1 to 7 for the latter and 0 to 7 for the former. `plsu_entrypoint_1`'s argument is a byte in the port (`TransformationId`): the specification draws 0 to 255 (the original compares an `int`).
+
+### Declarations added or missing
+
+None.

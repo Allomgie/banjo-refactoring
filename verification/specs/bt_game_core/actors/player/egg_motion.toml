@@ -34,6 +34,7 @@ name = "Actor"
 size = 0x78
 fields = [
   { offset = 0x4, type = "f32[3]", name = "position", range = [-100.0, 100.0], special = [0.0, -0.0] },
+  { offset = 0x18, type = "f32[3]", name = "anchor", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
   { offset = 0x28, type = "f32[3]", name = "velocity", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
   { offset = 0x34, type = "f32", name = "gravity", range = [-3000.0, 3000.0], special = [0.0, -2200.0] },
   { offset = 0x3C, type = "ptr", name = "partner" },
@@ -110,6 +111,18 @@ inputs = [
   { name = "actor", type = "Actor*" },
 ]
 notes = "The contact byte."
+
+[[function]]
+original = "sueggmove_entrypoint_4"
+rust = "init_motion"
+allow = ["func_800EFD24", "sueggmove_entrypoint_8"]
+stubs = [
+  { callee = "func_80100094", args = ["ptr", "i32"], returns = "ptr", object = { type = "EggBlock*", name = "egg" } },
+]
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+notes = "Terminal speed, gravity and anchor are cleared, then contact, bounces, moving and the bounce timer, and the motion is set going."
 
 [[function]]
 original = "sueggmove_entrypoint_5"

@@ -103,3 +103,13 @@ inputs = [
   { name = "time", type = "f32", range = [0.0, 10.0], special = [0.0, -0.0, 1.0, 1.1754944e-38] },
 ]
 notes = "Now and previous both take the time."
+
+[[function]]
+original = "bastatetimer_clear"
+rust = "StateTimers::clear"
+allow = ["bastatetimer_set"]
+inputs = [
+  { name = "self", type = "PlayerState*" },
+  { name = "id", type = "i32", range = [0.0, 9.0], special = [0, 9] },
+]
+notes = "Now and previous both take 0 (bastatetimer_set runs for real; wave 4c step K1a, plan g3/timers.md C4)."

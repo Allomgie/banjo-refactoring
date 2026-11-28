@@ -1,0 +1,72 @@
+# Harness specification for nearest_wall_edge
+# (docs/VERIFICATION.md §4).
+#
+# Wave 4c, step K1a: func_80096ACC of core2/1E700B0.c (plan
+# 4c/g4/collision_contact.md, F13): the nearest wall edge a segment crosses,
+# with the point on it (its height along the edge's longer horizontal axis) and
+# the wall's normal. The triangles come from the map's floor query
+# (func_800BED70, a stub): it hands them out in the scratch buffer D_80126D20
+# (state, eight triangles of nine halfwords) and moves the cursor, a local that
+# starts at the buffer's address, to the end of what it found: the stub's
+# out-parameter draws the cursor's new value over 0 to 8 triangles (a
+# multiple of the triangle's 18 bytes or not: the loop runs to the first
+# address at or past it). The edge test func_800967C8 (the same TU) runs for
+# real, with its vector helpers; the map's path test (func_800BEE40) is a stub
+# with a drawn answer. The module's list D_80126E30 is the original's scratch
+# (a local in the port) and not a state of the case. func_80096DD4 only copies
+# its two inputs and calls this function: not an entry of its own (plan F13).
+#
+# The glitch candidate of the eleventh tied edge is covered by the unit test
+# of the port (ledge_grab::tests); no random case ties ten edges.
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+
+module = "bt_game_core::actors::player::collision::ledge_grab"
+tu = "core2/1E700B0.c"
+verification = "snapshot"
+callees = "tu"
+cases = 1500
+
+[[layout]]
+name = "Point"
+size = 0xC
+fields = [
+  { offset = 0x00, type = "f32[3]", name = "p", range = [-40.0, 40.0], special = [0.0, 1.0, -1.0] },
+]
+
+[[layout]]
+name = "Triangles"
+size = 0x90
+fields = [
+  { offset = 0x00, type = "i16[9]", name = "triangle0", range = [-30.0, 30.0], special = [0, 1, -1] },
+  { offset = 0x12, type = "i16[9]", name = "triangle1", range = [-30.0, 30.0], special = [0, 1, -1] },
+  { offset = 0x24, type = "i16[9]", name = "triangle2", range = [-30.0, 30.0], special = [0, 1, -1] },
+  { offset = 0x36, type = "i16[9]", name = "triangle3", range = [-30.0, 30.0], special = [0, 1, -1] },
+  { offset = 0x48, type = "i16[9]", name = "triangle4", range = [-30.0, 30.0], special = [0, 1, -1] },
+  { offset = 0x5A, type = "i16[9]", name = "triangle5", range = [-30.0, 30.0], special = [0, 1, -1] },
+  { offset = 0x6C, type = "i16[9]", name = "triangle6", range = [-30.0, 30.0], special = [0, 1, -1] },
+  { offset = 0x7E, type = "i16[9]", name = "triangle7", range = [-30.0, 30.0], special = [0, 1, -1] },
+]
+
+[[state]]
+name = "triangles"
+global = "D_80126D20"
+layout = "Triangles"
+
+[[function]]
+original = "func_80096ACC"
+rust = "nearest_wall_edge"
+returns = "i32"
+inputs = [
+  { name = "start", type = "Point*" },
+  { name = "end", type = "Point*" },
+  { name = "out_position", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+  { name = "out_normal", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+]
+allow = ["func_800967C8", "func_800EFB24", "func_800EFA4C", "func_800EF2A0", "func_800EE97C", "func_800EEAA4", "func_800EEF94", "func_800EEAD4", "func_800EE7F8", "func_800EE88C", "func_800F10B4", "mlAbsF", "sqrtf"]
+stubs = [
+  { callee = "func_800BED70", args = ["f32[3]", "f32[3]", { inout = "u32[1]", range = [2148691232.0, 2148691376.0], special = [2148691232, 2148691250, 2148691376] }, "i32", "f32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800BEE40", args = ["ptr", "ptr", "f32[3]", "f32"], returns = "i32", value = "random_bool" },
+]
+budget = 2_000_000
+notes = "None found (the floor query's word 0, or no triangle, or no edge in range): 0. Else the nearest edge's point and normal."

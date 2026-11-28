@@ -12,15 +12,23 @@ pub mod queries;
 pub mod spawn;
 pub mod switches;
 
+use crate::actors::framework::world::GfxWorld;
+use crate::actors::player::ControlLock;
 use crate::actors::player::MediumClass;
 use crate::actors::player::MovementClass;
+use crate::actors::player::OptionalComponent;
+use crate::actors::player::Player;
 use crate::actors::player::PlayerExtent;
 use crate::actors::player::PlayerSlot;
 use crate::actors::player::PlayersState;
 use crate::actors::player::TransformationId;
+use crate::subsystems::camera::CameraState;
 use crate::subsystems::camera::CameraWorld;
 use crate::subsystems::camera::controller::ControllerMode;
+use crate::subsystems::camera::views::view_is_shown;
+use bt_core::math::vec3;
 use bt_core::math::vec3::Vec3;
+use bt_render::animation::AnimationEvaluator;
 use bt_render::gfx::display_list::DisplayList;
 
 /// The call the update makes once after every block, with its argument.
@@ -272,4 +280,122 @@ pub trait LifecycleWorld {
     /// (`func_8009E958`; 4c's `PlayerHandover::transformation`). Added by
     /// `subsystems::ui` (D-4b-5).
     fn starting_transformation(&mut self) -> TransformationId;
+}
+
+/// What the player's overlays ask of other groups: the egg cursor's draw (group 6) and the first
+/// person's overlay (4d). The concrete world forwards each to its owner's item once that is
+/// ported.
+pub trait OverlayWorld {
+    /// `_baeggcursor_entrypoint_1`. Draws the player's egg cursor.
+    fn draw_egg_cursor(&mut self, player: PlayerSlot);
+    /// `_bsfirstp_entrypoint_37`. Draws the first person's overlay of the player.
+    fn draw_first_person_overlay(&mut self, player: PlayerSlot);
+}
+
+/// Draws the player's overlays in its own pane (`func_80098BE0`): if the view of the slot the
+/// player holds is the one its pane shows, the egg cursor if its switch is on and then the first
+/// person's overlay if its switch is on (each switch is read as the call before it left it).
+///
+/// # Panics
+///
+/// "view slot out of range" for a slot outside 0 to 7 (see [`view_is_shown`]).
+#[doc(alias = "func_80098BE0")]
+pub fn draw_overlays<W: PlayersState + CameraState + GfxWorld + OverlayWorld>(
+    world: &mut W,
+    player: PlayerSlot,
+) {
+    let slot = world.player(player).slot;
+    if !view_is_shown(world, slot.0 as usize) {
+        return;
+    }
+    if world
+        .player(player)
+        .switches
+        .get(OptionalComponent::EggCursor)
+        != 0
+    {
+        world.draw_egg_cursor(player);
+    }
+    if world
+        .player(player)
+        .switches
+        .get(OptionalComponent::FirstPersonDraw)
+        != 0
+    {
+        world.draw_first_person_overlay(player);
+    }
+}
+
+/// Puts the player at a position and brings what depends on it up to date (`func_800F452C`;
+/// the original takes the position in the register of its second argument, the callers are K&R
+/// \[D\]): the position and the one before it, the collision, the water, the camera's reset and
+/// update, and the slip's reset.
+#[doc(alias = "func_800F452C")]
+pub fn place<W: PlayersState + LifecycleWorld + CameraWorld>(
+    world: &mut W,
+    player: PlayerSlot,
+    position: &Vec3,
+) {
+    world.player_mut(player).position.place(position);
+    world.run_step(player, LifecycleStep::CollisionUpdate);
+    world.run_step(player, LifecycleStep::WaterUpdate);
+    camera_call(world, player, CameraWorld::reset_player_camera);
+    camera_call(world, player, CameraWorld::update_player_camera);
+    world.player_mut(player).common.reset_slip();
+}
+
+/// Calls a camera function on the player's own blocks (the region tracker and the control): the
+/// player lends them for the call.
+fn camera_call<W: PlayersState + CameraWorld>(
+    world: &mut W,
+    player: PlayerSlot,
+    call: fn(
+        &mut W,
+        PlayerSlot,
+        &mut crate::subsystems::camera::region_tracker::RegionTracker,
+        &mut crate::subsystems::camera::player_control::PlayerCameraControl,
+    ),
+) {
+    let (mut tracker, mut control) = {
+        let player = world.player_mut(player);
+        (
+            std::mem::take(&mut player.region_tracker),
+            std::mem::take(&mut player.camera),
+        )
+    };
+    call(world, player, &mut tracker, &mut control);
+    let player = world.player_mut(player);
+    player.region_tracker = tracker;
+    player.camera = control;
+}
+
+impl<W: AnimationEvaluator> Player<W> {
+    /// Pushes a control lock and gives it its target (`func_800F45B0`): the point is copied; the
+    /// original's pointer is read as the caller's, never NULL here.
+    #[doc(alias = "func_800F45B0")]
+    pub fn set_control_lock_at(&mut self, lock: ControlLock, target: &Vec3) {
+        self.control_locks.push(lock);
+        self.control_locks.set_target(Some(target));
+    }
+
+    /// Turns the player to the rotation (pitch, yaw, roll) at once (`func_800F45E0`): the three
+    /// ideals are set, then the three are applied.
+    #[doc(alias = "func_800F45E0")]
+    pub fn set_rotation(&mut self, rotation: &Vec3) {
+        self.pitch.set_ideal(rotation.x);
+        self.yaw.set_ideal(rotation.y);
+        self.roll.set_ideal(rotation.z);
+        self.pitch.apply_ideal();
+        self.yaw.apply_ideal();
+        self.roll.apply_ideal();
+    }
+
+    /// Sets the pending displacement that takes the player to the target (`func_800F4648`): the
+    /// target less the position.
+    #[doc(alias = "func_800F4648")]
+    pub fn move_to(&mut self, target: &Vec3) {
+        let mut displacement = Vec3::ZERO;
+        vec3::subtract(&mut displacement, target, &self.position.get());
+        self.position.set_pending(&displacement);
+    }
 }

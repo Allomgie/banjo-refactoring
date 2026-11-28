@@ -2,9 +2,12 @@
 //! profiles.
 //!
 //! This step (4c K0-a) ports [`death_track`] (`badata_entrypoint_16`), the music track of a
-//! player's death: a literal of the code. The look-ups of the tables belong to later steps.
+//! player's death: a literal of the code. Step K1a adds [`riding_state`]. The look-ups of the
+//! tables belong to later steps.
 
 use crate::actors::player::DroneMode;
+use crate::actors::player::PlayerStateId;
+use crate::actors::player::PlayersState;
 
 /// form_data T10. The tables of `ba/data` and the drone's mode table: ROM content.
 pub struct FormData {
@@ -168,6 +171,19 @@ pub struct StepSoundList {
     pub set: usize, // +0x00: the pointer, as an index into `FormData::step_sound_sets`
     pub count: i32, // +0x04: as stored
     pub pitch_offset: f32, // +0x08
+}
+
+/// The state a player arrives in, by the actor it rides (`badata_entrypoint_33`; the original
+/// takes the player and does not read it): the actors 0x305, 0x171, 0x2A2 and 0x38A give the
+/// third ride, the Chuffy ride, the fourth ride and the ride; any other actor the ride too.
+#[doc(alias = "badata_entrypoint_33")]
+pub fn riding_state<W: PlayersState>(world: &W) -> PlayerStateId {
+    match world.players().handover.ride_actor() {
+        0x305 => PlayerStateId::RIDE_THIRD,
+        0x171 => PlayerStateId::RIDE_CHUFFY,
+        0x2A2 => PlayerStateId::RIDE_FOURTH,
+        _ => PlayerStateId::RIDE,
+    }
 }
 
 /// The music track played when a player dies (a literal of the code).

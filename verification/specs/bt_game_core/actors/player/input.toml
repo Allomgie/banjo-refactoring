@@ -111,3 +111,13 @@ inputs = [
   { name = "button", type = "i32", range = [0.0, 13.0], special = [0, 13, 1, 8] },
 ]
 notes = "0 while the button's last lock holds; else the history's answer (func_800BD030, stubbed). The adapter hands the port a history that answers the stub's value."
+
+[[function]]
+original = "bakey_func_80091C14"
+rust = "Buttons::lock_all"
+allow = ["bakey_setState"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "lock", type = "i32", range = [0.0, 2.0], special = [0, 1, 2] },
+]
+notes = "bakey_setState (it runs for real) for the 14 buttons in ascending order (wave 4c step K1a, plan g2/input.md B5)."

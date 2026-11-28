@@ -2,11 +2,27 @@
 //!
 //! Declared by wave 4c's step K0-D as an empty file; the plan `4c/g1/party_members.md` fills it in
 //! its own step. Wave 4c's step K0-E ports [`restore_camera`] (`func_800F8D80`), which K0-a
-//! deferred for want of a constructible roster.
+//! deferred for want of a constructible roster. Wave 4c's step K1a ports the members' accessors
+//! that call the search `Party::parked` (`func_800F88A0`): [`Party::member_is_parked`]
+//! (`func_800F8DA8`), [`Party::parked_map`] (`func_800F8A5C`), [`Party::unpark`]
+//! (`func_800F8E78`), [`Party::set_controlled`] (`func_800F9070`) and
+//! [`Party::follower_transformation`] (`func_800F929C`).
+//!
+//! Equivalence decisions (plan C6, C11, C13):
+//! - Every original takes the transformation id in the register its caller left (K&R: no
+//!   parameter is declared, `func_800F88A0` receives the register as it is); here it is a
+//!   parameter.
+//! - `func_800F8A5C` and `func_800F9070` go on through NULL where the party holds no member of
+//!   the id (the first reads a halfword at +0x22 of address 0, the second stores a byte at address
+//!   1): the port panics there with a message of its own (glitch candidates, DEVIATIONS).
+//! - The parked members' vector is a `Vec`; its erase keeps the order (`Vec::remove`), as the
+//!   original's erase moves the tail down.
 
+use crate::actors::player::PartyMode;
 use crate::actors::player::PlayerSlot;
 use crate::actors::player::PlayersState;
 use crate::actors::player::TransformationId;
+use crate::actors::player::party::Party;
 use crate::subsystems::camera::CameraWorld;
 use bt_core::math::vec3::Vec3;
 
@@ -45,6 +61,76 @@ pub struct RestForm(pub u8);
 impl RestForm {
     pub const PLAIN: Self = Self(1);
     pub const RESTING: Self = Self(2);
+}
+
+/// The party's mode while Banjo and Kazooie are split up.
+const SPLIT_UP: PartyMode = PartyMode(2);
+
+impl Party {
+    /// Whether a member of the transformation is parked.
+    #[doc(alias = "func_800F8DA8")]
+    pub fn member_is_parked(&self, who: TransformationId) -> bool {
+        self.parked(who).is_some()
+    }
+
+    /// The map the parked member of the transformation was parked in.
+    ///
+    /// # Panics
+    ///
+    /// "parked_map: no parked member of that transformation" where the original reads through
+    /// NULL (glitch candidate).
+    #[doc(alias = "func_800F8A5C")]
+    pub fn parked_map(&self, who: TransformationId) -> i16 {
+        self.parked(who)
+            .expect("parked_map: no parked member of that transformation")
+            .map
+    }
+
+    /// Removes the first parked member of the transformation; the others keep their order.
+    /// Nothing for a transformation that is not parked.
+    #[doc(alias = "func_800F8E78")]
+    pub fn unpark(&mut self, who: TransformationId) {
+        let Some(members) = self.members.as_mut() else {
+            return;
+        };
+        if let Some(at) = members
+            .iter()
+            .position(|member| member.transformation == who)
+        {
+            members.remove(at);
+        }
+    }
+
+    /// Stores the parked member's "controlled" byte, the argument as it comes (its low byte).
+    ///
+    /// # Panics
+    ///
+    /// "set_controlled: no parked member of that transformation" where the original stores
+    /// through NULL (glitch candidate).
+    #[doc(alias = "func_800F9070")]
+    pub fn set_controlled(&mut self, who: TransformationId, controlled: u8) {
+        let member = self
+            .members
+            .as_mut()
+            .and_then(|members| {
+                members
+                    .iter_mut()
+                    .find(|member| member.transformation == who)
+            })
+            .expect("set_controlled: no parked member of that transformation");
+        member.controlled = controlled;
+    }
+
+    /// The transformation the follower has: Kazooie (0xB) while the party is split up (the mode
+    /// is 2), else Banjo-Kazooie (1) \[D\].
+    #[doc(alias = "func_800F929C")]
+    pub fn follower_transformation(&self) -> TransformationId {
+        if self.mode() == SPLIT_UP {
+            TransformationId::KAZOOIE
+        } else {
+            TransformationId::BANJO_KAZOOIE
+        }
+    }
 }
 
 /// Gives a player's camera the two vectors a parked member kept (`_plcamera_entrypoint_14` filled

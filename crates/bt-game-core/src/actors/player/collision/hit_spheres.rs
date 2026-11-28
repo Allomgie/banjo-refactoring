@@ -3,8 +3,10 @@
 //! Declared by wave 4c's step K0-D; the plan `4c/g4/collision_contact.md` fills it in step by step.
 //! Step K0-b (core, level 0) ported the radius getter (`func_8009E138`); the rest is the plan's rest.
 
-use crate::actors::player::PlayerSlot;
+use crate::actors::player::{Player, PlayerSlot};
+use bt_core::math::float::truncate_to_i32;
 use bt_core::math::vec3::Vec3;
+use bt_render::animation::AnimationEvaluator;
 
 pub struct HitSphere<W> {
     pub radius: f32,
@@ -68,6 +70,23 @@ impl<W> HitSpheres<W> {
             .get(sphere)
             .unwrap_or_else(|| panic!("hit sphere {sphere} is beside the three spheres"))
             .radius
+    }
+}
+
+impl<W: AnimationEvaluator> Player<W> {
+    /// Stores the three spheres' radii, each truncated to a whole number, in the marker block and
+    /// returns them (`func_8008E4B8`; the original returns the address of the stored list).
+    ///
+    /// # Panics
+    ///
+    /// When a radius is not finite or outside the `i32` range (the console stops at the
+    /// conversion).
+    #[doc(alias = "func_8008E4B8")]
+    pub fn hit_sphere_radii(&mut self) -> [i32; 3] {
+        for sphere in 0..3 {
+            self.marker.sphere_radii[sphere] = truncate_to_i32(self.hit_spheres.radius(sphere));
+        }
+        self.marker.sphere_radii
     }
 }
 

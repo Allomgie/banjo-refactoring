@@ -67,3 +67,35 @@ tested through both originals): unreachable. The counts of the last round are in
   with warnings as errors, `lint_port.py`, `check_mapping.py tree` and `coverage`, `spec_skeleton.py --check` are green.
 - The whole runner suite (`gate_full.sh 3 --no-stamp`) and the mutation check are reported in the answer of step K0-b
   (the result of the last job is in its `result.md`; the report is part of the hashed tree, so the ticket is not named here).
+
+## Wave 4c step K1a
+
+Eight forwards of the collision block to the ground tracker of `core2/1E6F080.c`, in `collision/queries.rs`: `PlayerCollision::{floor_height, floor_normal, water_height, water_found, floor_material_is, floor_has, floor_flags, water_flags}`. They take `&self` and call the tracker's getter on the inline `tracker`. Specification: the new `collision_tracker.toml` (the block's first word is the tracker; the tracker's getters of `core2/1E9F060.c` run for real); adapter `actors_player_collision.rs` (extended: `tracker_forwards`, second spec).
+
+| Original | Rust item | Cases | Traps | Mismatches |
+|---|---|---|---|---|
+| `func_80096364` | `PlayerCollision::floor_height` | 400 | 0 | 0 |
+| `func_800963C0` | `PlayerCollision::floor_normal` | 408 | 0 | 0 |
+| `func_800964DC` | `PlayerCollision::water_height` | 400 | 0 | 0 |
+| `func_80096544` | `PlayerCollision::water_found` | 400 | 0 | 0 |
+| `func_80096568` | `PlayerCollision::floor_material_is` | 405 | 0 | 0 |
+| `func_8009659C` | `PlayerCollision::floor_has` | 405 | 0 | 0 |
+| `func_80096628` | `PlayerCollision::floor_flags` | 400 | 0 | 0 |
+| `func_800966BC` | `PlayerCollision::water_flags` | 400 | 0 | 0 |
+
+### Deviations from the plan
+
+- `floor_flags` and `water_flags` return `SurfaceFlags` (the tracker's type), not the plain word of the interface list; `floor_has` returns the masked word (`u32`), `floor_material_is` compares the masked flags (0x1F00) with the raw argument word.
+- `func_80096544` is declared `void` and hands out its callee's register; the port returns the bool.
+
+### C lookups
+
+The eight bodies, for the argument of `func_80096568` (compared raw, not shifted).
+
+### Glitch candidates and narrowed domains
+
+None. The specification draws the flags and the arguments over values the masked comparison can match (0x100, 0x800, 0x1F00) next to random words.
+
+### Declarations added or missing
+
+None.

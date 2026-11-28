@@ -70,6 +70,14 @@ impl Buttons {
         self.previous_locks[slot] as i32
     }
 
+    /// Sets the lock of every button, in the order of the buttons (`bakey_func_80091C14`).
+    #[doc(alias = "bakey_func_80091C14")]
+    pub fn lock_all(&mut self, lock: i32) {
+        for button in ControllerButton::ALL {
+            self.set_lock(button, lock);
+        }
+    }
+
     /// Whether all fourteen buttons are locked.
     #[doc(alias = "bakey_getBitfield")]
     pub fn all_locked(&self) -> bool {

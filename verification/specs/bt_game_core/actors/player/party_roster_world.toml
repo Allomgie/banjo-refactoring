@@ -1,0 +1,133 @@
+# Harness specification for bt_game_core::actors::player::party::roster (the functions that call
+# the world) (docs/VERIFICATION.md §4; wave 4c step K1a, plan g1/party_roster.md F9, F12):
+# func_800F6140 (spawn_player), func_800F759C (remove_player) and func_800F8128 (set_main_player)
+# of core2/1ECE0B0.c.
+#
+# The roster is the block from D_80135490 on (as in party_roster.toml, with the byte "the update
+# runs" D_801354D9 at +0x49). The callees are stubs: the view's quadrant binding
+# (func_800A907C: slot, quadrant, pane), the pane of a quadrant (func_800A9768), the slot's view
+# and camera (func_800A93F8, func_800A93E4: handed out and dropped), the new player
+# (func_800F43A8: a pointer to a player object whose buttons' history bakey_setControllerIndex,
+# which runs for real, sets), the actors' message (func_80101238), the player's free
+# (func_800F3880), the view's release and show (func_800A91F4, func_800A91A8).
+# func_800F6140 returns the first free slot, 0 when the roster is full (category G); the
+# quadrant the view binds is -1 or 0 or 1 (stub values; the view hands out a quadrant 0 to 3 or
+# -1), the controller -1 to 3.
+module = "bt_game_core::actors::player::party::roster"
+tu = "core2/1ECE0B0.c"
+verification = "snapshot"
+callees = "function"
+cases = 500
+
+[[layout]]
+name = "ButtonHistory"
+size = 0x10C
+fields = [
+  { offset = 0x0, type = "u32", name = "counter", range = [0.0, 8.0], special = [0, 1, 2, 100, 2147483647, 2147483648, 2147483649, 4294967295] },
+  { offset = 0x4, type = "u8", name = "ring_len", range = [2.0, 4.0], special = [2, 2, 3, 4] },
+  { offset = 0x5, type = "u8", name = "mode", range = [0.0, 2.0], special = [2, 1, 0] },
+  { offset = 0x6, type = "u8", name = "controller_index", range = [0.0, 3.0], special = [0, 3] },
+  { offset = 0x8, type = "u8[14]", name = "newest", range = [0.0, 1.0] },
+  { offset = 0x16, type = "u8[14]", name = "countdown", range = [0.0, 3.0], special = [0, 0, 1] },
+  { offset = 0x24, type = "u32[56]", name = "ring", range = [0.0, 13.0], special = [0, 1] },
+  { offset = 0x104, type = "f32[2]", name = "stick", range = [-1.0, 1.0], special = [0.0, 1.0, -1.0] },
+]
+
+[[layout]]
+name = "BaKey"
+size = 0x28
+fields = [
+  { offset = 0x0, type = "ptr", name = "history", points_to = "ButtonHistory" },
+]
+
+[[layout]]
+name = "PlayerState"
+size = 0x19C
+fields = [
+  { offset = 0x40, type = "ptr", name = "key", points_to = "BaKey" },
+  { offset = 0x17C, type = "i32", name = "active", special = [0, 1, 2, -1] },
+]
+
+[[layout]]
+name = "Roster"
+size = 0x54
+fields = [
+  { offset = 0x00, type = "ptr", name = "slot0", points_to = "PlayerState", nullable = true },
+  { offset = 0x04, type = "ptr", name = "slot1", points_to = "PlayerState", nullable = true },
+  { offset = 0x08, type = "ptr", name = "slot2", points_to = "PlayerState", nullable = true },
+  { offset = 0x0C, type = "ptr", name = "slot3", points_to = "PlayerState", nullable = true },
+  { offset = 0x10, type = "ptr", name = "slot4", points_to = "PlayerState", nullable = true },
+  { offset = 0x14, type = "ptr", name = "slot5", points_to = "PlayerState", nullable = true },
+  { offset = 0x18, type = "ptr", name = "slot6", points_to = "PlayerState", nullable = true },
+  { offset = 0x1C, type = "ptr", name = "slot7", points_to = "PlayerState", nullable = true },
+  { offset = 0x20, type = "u8[8]", name = "leaving", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x49, type = "u8", name = "updating", special = [0, 1, 0xFF] },
+  { offset = 0x4A, type = "u8", name = "removing_all", special = [0, 1, 0xFF] },
+  { offset = 0x4C, type = "i32", name = "main", range = [-1.0, 8.0], special = [-1, 0, 1, 7, 8] },
+]
+
+[[state]]
+name = "roster"
+global = "D_80135490"
+layout = "Roster"
+count = 1
+
+[[function]]
+original = "func_800F6140"
+rust = "spawn_player"
+returns = "i32"
+allow = ["bakey_setControllerIndex", "func_800BCCF4", "func_800BD268", "func_800BD28C"]
+inputs = [
+  { name = "controller", type = "i32", range = [-1.0, 3.0], special = [-1, 0, 1, 2, 3] },
+]
+stubs = [
+  { callee = "func_800A907C", args = ["i32", "i32", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800A9768", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_800A93F8", args = ["i32"], returns = "i32" },
+  { callee = "func_800A93E4", args = ["i32"], returns = "i32" },
+  { callee = "func_800F43A8", args = ["i32"], returns = "ptr", object = "PlayerState*" },
+]
+notes = "The first free slot gets a new player; its view binds the quadrant the stub answers (0 or 1) and the buttons take it as their pad. A full roster returns 0 and does nothing else."
+
+[[function]]
+original = "func_800F6140"
+rust = "spawn_player"
+returns = "i32"
+allow = ["bakey_setControllerIndex", "func_800BCCF4", "func_800BD268", "func_800BD28C"]
+inputs = [
+  { name = "controller", type = "i32", range = [-1.0, 3.0], special = [-1, 0, 1, 2, 3] },
+]
+stubs = [
+  { callee = "func_800A907C", args = ["i32", "i32", "i32"], returns = "i32", value = -1 },
+  { callee = "func_800A9768", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_800A93F8", args = ["i32"], returns = "i32" },
+  { callee = "func_800A93E4", args = ["i32"], returns = "i32" },
+  { callee = "func_800F43A8", args = ["i32"], returns = "ptr", object = "PlayerState*" },
+]
+notes = "As above with no quadrant free (the view answers -1)."
+
+[[function]]
+original = "func_800F759C"
+rust = "remove_player"
+allow = ["func_800F82C0"]
+inputs = [
+  { name = "slot", type = "i32", range = [0.0, 7.0], special = [0, 1, 6, 7] },
+]
+stubs = [
+  { callee = "func_80101238", args = ["i32", "i32"], returns = "i32" },
+  { callee = "func_800F3880", args = ["ptr"] },
+  { callee = "func_800A91F4", args = ["i32"] },
+]
+notes = "While the update runs the slot only leaves at its end (the flag); else the actors are told (message 0xB5), the player is freed, its view released and the slot emptied."
+
+[[function]]
+original = "func_800F8128"
+rust = "set_main_player"
+allow = ["func_800F80D8"]
+inputs = [
+  { name = "slot", type = "i32", range = [-1.0, 7.0], special = [-1, 0, 1, 7] },
+]
+stubs = [
+  { callee = "func_800A91A8", args = ["i32"] },
+]
+notes = "The slot becomes the main player and its view is shown."

@@ -12,7 +12,8 @@
 //! which the K&R definitions omit) or clear the vector when it is NULL: `Option<&Vec3>`.
 
 use crate::actors::player::PlayerPhysicsMode;
-use crate::actors::player::PlayerSlot;
+use crate::actors::player::movement::MovementDataAccess;
+use crate::actors::player::{PlayerSlot, PlayersState};
 use bt_core::math::trig::normalize_degrees;
 use bt_core::math::vec3::{self, Vec3};
 
@@ -253,6 +254,17 @@ impl<W> Physics<W> {
         self.terminal_velocity
     }
 
+    /// Sets the goto mode's phase; idle and arrived also stop the walk and clear the velocity
+    /// (`func_80800000_bamovegoto`).
+    #[doc(alias = "func_80800000_bamovegoto")]
+    pub fn set_goto_phase(&mut self, phase: GotoPhase) {
+        if matches!(phase, GotoPhase::Idle | GotoPhase::Arrived) {
+            self.set_target_speed(0.0);
+            self.set_velocity(None);
+        }
+        self.goto.phase = phase;
+    }
+
     /// Sets the terminal velocity (`baphysics_set_terminal_velocity`).
     #[doc(alias = "baphysics_set_terminal_velocity")]
     pub fn set_terminal_velocity(&mut self, terminal_velocity: f32) {
@@ -270,4 +282,26 @@ impl<W> Physics<W> {
     pub fn set_scale(&mut self, scale: f32) {
         self.scale = scale;
     }
+}
+
+/// Sets the player's gravity to the default of the movement's ROM content
+/// (`baphysics_reset_gravity`).
+#[doc(alias = "baphysics_reset_gravity")]
+pub fn reset_gravity<W: PlayersState + MovementDataAccess>(world: &mut W, player: PlayerSlot) {
+    let gravity = world.movement_data().default_gravity;
+    world.player_mut(player).physics.set_gravity(gravity);
+}
+
+/// Sets the player's terminal velocity to the default of the movement's ROM content
+/// (`baphysics_reset_terminal_velocity`).
+#[doc(alias = "baphysics_reset_terminal_velocity")]
+pub fn reset_terminal_velocity<W: PlayersState + MovementDataAccess>(
+    world: &mut W,
+    player: PlayerSlot,
+) {
+    let terminal_velocity = world.movement_data().default_terminal_velocity;
+    world
+        .player_mut(player)
+        .physics
+        .set_terminal_velocity(terminal_velocity);
 }

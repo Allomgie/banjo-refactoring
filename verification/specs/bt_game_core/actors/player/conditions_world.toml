@@ -1,0 +1,140 @@
+# Harness specification for bt_game_core::actors::player::input::conditions (the move checks that
+# ask the progress world and the party) (docs/VERIFICATION.md §4; wave 4c step K1a, plan
+# g2/conditions.md C5.. : C7, C8, C11, C17): func_8008D280 (can_use_eggs), func_8008D304
+# (can_air_flap), func_8008D568 (can_pack_whack), func_8008D5C4 (can_rat_a_tat_rap) and
+# func_8008D850 (can_talon_torpedo) of core2/1E66990.c.
+#
+# The ability test (func_800C6E38), the game flag (func_800DA298), the party's mode (func_800F8B88)
+# and the map (func_800EA05C) are the services' stubs; the player's flag bytes (+0x80), common
+# block (the transformation byte), first-person view (+0x90, bafpctrl_entrypoint_5) and position
+# (+0xE4) run for real. func_8008D850 has two entries: the map 0x117 and a drawn map.
+module = "bt_game_core::actors::player::input::conditions::world"
+tu = "core2/1E66990.c"
+overlays = ["bafpctrl"]
+verification = "snapshot"
+callees = "function"
+cases = 500
+
+[[layout]]
+name = "PlayerState"
+size = 0x19C
+fields = [
+  { offset = 0x80, type = "ptr", name = "flags", points_to = "FlagBlock" },
+  { offset = 0x90, type = "ptr", name = "first_person", points_to = "FirstPersonBlock" },
+  { offset = 0xA0, type = "ptr", name = "common", points_to = "CommonBlock" },
+  { offset = 0xE4, type = "ptr", name = "position", points_to = "PositionBlock" },
+]
+
+[[layout]]
+name = "FlagBlock"
+size = 0x42
+fields = [
+  { offset = 0x0, type = "u8[66]", name = "bytes", special = [0, 1, 2, 0xFF] },
+]
+
+[[layout]]
+name = "FirstPersonBlock"
+size = 0x1C
+fields = [
+  { offset = 0x14, type = "u8", name = "view", range = [0, 2], special = [0, 1, 2] },
+]
+
+[[layout]]
+name = "CommonBlock"
+size = 0x58
+fields = [
+  { offset = 0x29, type = "u8", name = "transformation", special = [0, 1, 0xA, 0x13, 0xFF] },
+]
+
+[[layout]]
+name = "PositionBlock"
+size = 0x30
+fields = [
+  { offset = 0x00, type = "f32[3]", name = "current", range = [-7000.0, -5000.0], special = [0.0, -0.0, -6130.0] },
+]
+
+[[function]]
+original = "func_8008D280"
+rust = "can_use_eggs"
+returns = "i32"
+allow = ["func_800A3274", "func_800A3304"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+stubs = [
+  { callee = "func_800C6E38", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F8B88", args = [], returns = "u8", value = "random_bool" },
+]
+notes = "Ability 6 learned, the game flag 0x6B6 clear, and not (transformation 1 or 0xA with the pair apart)."
+
+[[function]]
+original = "func_8008D304"
+rust = "can_air_flap"
+returns = "i32"
+allow = ["baflag_isFalse", "func_800A3304"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+stubs = [
+  { callee = "func_800C6E38", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F8B88", args = [], returns = "u8", value = "random_bool" },
+]
+notes = "Flags 0x12 and 5 clear, ability 7 learned, the pair together."
+
+[[function]]
+original = "func_8008D568"
+rust = "can_pack_whack"
+returns = "i32"
+allow = ["baflag_isFalse"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+stubs = [
+  { callee = "func_800C6E38", args = ["i32"], returns = "i32", value = "random_bool" },
+]
+notes = "Ability 0x29 learned and flags 5 and 0x12 clear."
+
+[[function]]
+original = "func_8008D5C4"
+rust = "can_rat_a_tat_rap"
+returns = "i32"
+allow = ["baflag_isFalse", "func_800A3304"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+stubs = [
+  { callee = "func_800C6E38", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F8B88", args = [], returns = "u8", value = "random_bool" },
+]
+notes = "Flags 5 and 0x12 clear, ability 0xB learned, the pair together."
+
+[[function]]
+original = "func_8008D850"
+rust = "can_talon_torpedo"
+returns = "i32"
+allow = ["func_800A3304", "bafpctrl:bafpctrl_entrypoint_5", "func_8009C128", "func_800EE7F8"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+stubs = [
+  { callee = "func_800C6E38", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F8B88", args = [], returns = "u8", value = "random_bool" },
+  { callee = "func_800EA05C", args = [], returns = "u16", value = 279 },
+]
+notes = "Ability 0x1E, the pair together, the first person not aiming eggs; on map 0x117 not beyond z -6130."
+
+[[function]]
+original = "func_8008D850"
+rust = "can_talon_torpedo"
+returns = "i32"
+allow = ["func_800A3304", "bafpctrl:bafpctrl_entrypoint_5", "func_8009C128", "func_800EE7F8"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+stubs = [
+  { callee = "func_800C6E38", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F8B88", args = [], returns = "u8", value = "random_bool" },
+  { callee = "func_800EA05C", args = [], returns = "u16", value = "random" },
+]
+notes = "As above on a drawn map (the map 0x117 itself is the first entry's)."

@@ -85,3 +85,30 @@ None: the plan names no entry of `mapping/deferred.toml` for these functions.
 - `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test` (1279 crate unit tests), `python3 -B tools/lint_port.py` (0 findings), `python3 -B tools/check_mapping.py tree` and `coverage` (0 problems), `python3 -B tools/spec_skeleton.py --check` (0 markers), `cargo doc --no-deps -p bt_game_core` with `RUSTDOCFLAGS=-D warnings`: all pass.
 - Runner: `cargo fmt`, `cargo clippy --release --all-targets -- -D warnings`, `cargo test --release -p port_tests --test actors_player_common -- --nocapture`: pass, 0 mismatches in every row above (500 cases per row at least).
 - The whole suite (`gate_full.sh 2 --no-stamp`) and the mutation job run once for all 19 plans of this step; their results are in the final answer to the coordinator.
+
+## Wave 4c step K1a
+
+One function: `func_800A3410` (`core2/1E7BFA0.c`), `Player::set_transformation(&mut self, id: i32)` in `lifecycle/common.rs` (level 2). Specification: the new `common_set.toml` (the player's egg selection, common and appearance blocks; `func_800947EC` and `func_800A0D68` run for real); adapter `actors_player_common.rs` (extended: `set_transformation`).
+
+| Original | Rust item | Cases | Traps | Mismatches |
+|---|---|---|---|---|
+| `func_800A3410` | `Player::set_transformation` | 509 | 0 | 0 |
+
+Mismatch found while writing the specification: the two callees were not allowed (first run: 70 mismatches, the original left the allowed code).
+
+### Deviations from the plan
+
+- F9: the item is a method of `Player<W>` (the original takes the player and nothing else), not a world function; `LifecycleWorld::set_transformation(slot, id)` is implemented by the world as `players.player_mut(slot).set_transformation(id)`. The id is an `i32` (the original's `int`; the stored byte is its low byte, \[O1\]).
+- The plan's "backpack" call `func_800947EC(player, 1, x)` is `EggSelection::set_option(EggOptions::NO_CYCLE, x)`, the "model's switch" `func_800A0D68(player, x)` is `Appearance::set_banjo_alone`.
+
+### C lookups
+
+None.
+
+### Glitch candidates and narrowed domains
+
+None; the id is drawn over the whole `int`, the stored byte over the special values 0, 1, 0xA, 0x13, 0xFF (0xA to 0xA, 0xA to another, another to 0xA all occur).
+
+### Declarations added or missing
+
+None.

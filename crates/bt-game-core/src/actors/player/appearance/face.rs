@@ -167,7 +167,30 @@ impl EyeBlink {
     }
 }
 
+impl EyeBlink {
+    /// Closes both eyes, then back to idle, in 0.09 s (`func_8009514C`: channels 0 and 1).
+    #[doc(alias = "func_8009514C")]
+    pub fn close_eyes(&mut self) {
+        self.close_to_idle(0, 0.09);
+        self.close_to_idle(1, 0.09);
+    }
+
+    /// Opens both eyes at once, in 0.034 s (`func_800951B4`: channels 0 and 1).
+    #[doc(alias = "func_800951B4")]
+    pub fn open_eyes(&mut self) {
+        self.open(0, 0.034);
+        self.open(1, 0.034);
+    }
+}
+
 impl Appearance {
+    /// Sets the expression at once (`func_800A0CF4`: [`Appearance::set_expression_after`] with a
+    /// delay of 0).
+    #[doc(alias = "func_800A0CF4")]
+    pub fn set_expression(&mut self, expression: i32) {
+        self.set_expression_after(expression, 0.0);
+    }
+
     /// Sets the expression, after `delay` seconds (`func_800A0D14`; at once for a delay of 0).
     ///
     /// The delay and the pending expression are stored first; the expression itself changes
@@ -212,6 +235,21 @@ fn pane_part(table: &[u8], pane: i32, name: &str) -> i32 {
     i32::from(*part.unwrap_or_else(|| {
         panic!("apply_part_selectors: the pane {pane} is beside the {name} table")
     }))
+}
+
+/// Applies the appearance to the player's own model (`func_800A06E8`:
+/// [`apply_part_selectors`] with the model block's asset id).
+///
+/// # Panics
+///
+/// As [`apply_part_selectors`].
+#[doc(alias = "func_800A06E8")]
+pub fn apply_appearance<W: PlayersState + ModelRenderWorld + CameraState>(
+    world: &mut W,
+    player: PlayerSlot,
+) {
+    let model_id = i32::from(world.player(player).model.model_id());
+    apply_part_selectors(world, player, model_id);
 }
 
 /// Clears the part selectors and sets them for a model from the player's appearance block: the

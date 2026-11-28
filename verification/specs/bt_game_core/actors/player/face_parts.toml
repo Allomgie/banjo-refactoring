@@ -47,8 +47,16 @@ fields = [
 name = "PlayerState"
 size = 0x188
 fields = [
+  { offset = 0x50, type = "ptr", name = "model", points_to = "ModelBlock" },
   { offset = 0x138, type = "ptr", name = "appearance", points_to = "AppearanceBlock" },
   { offset = 0x184, type = "i32", name = "slot", range = [0.0, 7.0], special = [0, 1, 7] },
+]
+
+[[layout]]
+name = "ModelBlock"
+size = 0x10
+fields = [
+  { offset = 0x0C, type = "i16", name = "model_id", special = [0x607, 0x608, 0x61F, 0x992, 0x61C, 0x83A, 0x993, 0x665, 0x60D, 0x609, 0x60B, 0x60C, 0x623, 0x624, 0x626, 0x998, 0x988, 0x98D, 0x984, 0x986, 0, 1, -1, 0x606, 0x999] },
 ]
 
 [[layout]]
@@ -83,3 +91,16 @@ stubs = [
   { callee = "func_800DF744", args = ["i32", "i32"] },
 ]
 notes = "Every model id the function knows plus ids beside them. The selector calls (part, value) in order are the observable result."
+
+[[function]]
+original = "func_800A06E8"
+rust = "apply_appearance"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+allow = ["func_800A0714", "func_80092B80", "func_800A940C", "func_800A4C68", "func_800F1214"]
+stubs = [
+  { callee = "func_800DF3E0", args = [] },
+  { callee = "func_800DF744", args = ["i32", "i32"] },
+]
+notes = "The part selectors of the player's own model (K1a)."

@@ -54,3 +54,21 @@ inputs = [
   { name = "duration", type = "f32", range = [-1.0, 10.0], special = [0.0, -0.0, 0.034, 1.0] },
 ]
 notes = "The channel's state to 4 (opening at once) and its duration. The original's int result is not read."
+
+[[function]]
+original = "func_8009514C"
+rust = "EyeBlink::close_eyes"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+allow = ["func_80095124"]
+notes = "Channels 0 and 1 to state 5 with the duration 0.09 (K1a)."
+
+[[function]]
+original = "func_800951B4"
+rust = "EyeBlink::open_eyes"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+allow = ["func_8009518C"]
+notes = "Channels 0 and 1 to state 4 with the duration 0.034 (K1a)."

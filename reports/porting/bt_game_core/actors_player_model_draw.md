@@ -51,3 +51,27 @@ None: the plan names no entry of `mapping/deferred.toml` for these functions.
 ## Wave 4c step K0-G
 
 Ported: `update_model_transform` (`func_80092018`, 400 cases, B-10 and `float_to_int` traps declared in `model_draw_world.toml`) and `detail_model_asset` (`func_80093F7C`, 402 cases), 0 mismatches. The transform runs on the matrix stack with core1's helpers for real (`install_tables`). Asset ids 0 to 3 (I18); `keep_in_use` 0 or 1. Details: `actors_player_k0g_4c.md`.
+
+## Wave 4c step K1a
+
+One function: `set_detail_model` (`func_800941C8`, `appearance/model_draw.rs`). Specification (new): `model_draw_detail.toml`; adapter `actors_player_model_draw.rs` extended (`detail_set`). The shared K0-G world (`actors_player_k0g_world.rs`) now answers `add_model_points`, `free_asset`, `hold_asset`, `model_section` (the section at +0x28 only), `create_vertex_instance` and `release_vertex_instance` with stub calls (the attachment of the backpack uses them as well).
+
+| Original | Rust item | Cases | Traps | Mismatches |
+|---|---|---|---|---|
+| `func_800941C8` | `set_detail_model` | 504 | 0 | 0 |
+
+### Deviations from the plan
+
+None. The original's light-query flag (`func_800A25D0`, a byte) goes to the instance call as it is; the port passes `bool`; the specification draws the flag 0 and 1.
+
+### C lookups
+
+The body.
+
+### Glitch candidates and narrowed domains
+
+An asset the cache does not give (the original passes NULL to the section test): the port panics ("set_detail_model: the detail model is not in the cache"); the specification's cache stub always gives one (ids 0 to 3: I18). The light flag is narrowed to 0 and 1.
+
+### Declarations added or missing
+
+None.

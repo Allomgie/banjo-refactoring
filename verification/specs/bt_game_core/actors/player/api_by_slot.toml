@@ -1,6 +1,9 @@
 # Harness specification for bt_game_core::actors::player::api::queries (by-slot items)
 # (docs/VERIFICATION.md §4; wave 4c step K0-E, plan g1/api_by_slot.md F7): func_800F5950
-# (extent_bounds_of) of core2/1ECE0B0.c.
+# (extent_bounds_of) of core2/1ECE0B0.c. Wave 4c step K1a adds F12's func_800F6438 (is_present)
+# and func_800F7364 (clear_model_word_84), the two that test the slot's pointer (the roster here
+# has NULL slots); the by-slot items that read blocks of a player in use are in
+# api_by_slot_blocks.toml.
 #
 # The original reads the player's pointer from D_80135490 without a test and asks func_800A3148
 # (the player's cylinder: radius, middle, span: three float out-parameters; 4c's lifecycle,
@@ -19,7 +22,15 @@ cases = 500
 name = "PlayerState"
 size = 0x19C
 fields = [
+  { offset = 0x50, type = "ptr", name = "model", points_to = "ModelBlock" },
   { offset = 0x17C, type = "i32", name = "active", special = [0, 1, 2, -1] },
+]
+
+[[layout]]
+name = "ModelBlock"
+size = 0x118
+fields = [
+  { offset = 0x84, type = "u32", name = "shadow_marker", special = [0, 1] },
 ]
 
 [[layout]]
@@ -56,3 +67,22 @@ stubs = [
   { callee = "func_800A3148", args = ["ptr", { out = "f32", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] }, { out = "f32", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0, 100.0] }, { out = "f32", range = [-1000.0, 1000.0], special = [0.0, -0.0, 2.0, 100.0] }] },
 ]
 notes = "Stores the cylinder's upper end (middle + span * 0.5), lower end (middle - span * 0.5) and radius through the three pointers."
+
+[[function]]
+original = "func_800F6438"
+rust = "is_present"
+returns = "i32"
+allow = ["func_800F4244"]
+inputs = [
+  { name = "slot", type = "i32", range = [0.0, 7.0], special = [0, 1, 6, 7] },
+]
+notes = "0 for an empty slot, else the player's active word as it is (any int)."
+
+[[function]]
+original = "func_800F7364"
+rust = "clear_model_word_84"
+allow = ["func_80092AA4"]
+inputs = [
+  { name = "slot", type = "i32", range = [0.0, 7.0], special = [0, 1, 6, 7] },
+]
+notes = "Nothing for an empty slot, else the model block's shadow marker word to 0."

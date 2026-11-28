@@ -1,0 +1,29 @@
+# Harness specification for bt_game_core::actors::player::state_machine::form_data (the riding
+# state) (docs/VERIFICATION.md §4; wave 4c step K1a, plan g3/form_data.md C16):
+# badata_entrypoint_33 of overlays/ba/data.c.
+#
+# The function does not read the player: it asks the hand-over's ride word (func_8009EA64, which
+# runs for real; D_8012707C, a halfword) and answers the state of a switch over four actor ids
+# (0x305, 0x171, 0x2A2, 0x38A; the last and the default give the same state).
+module = "bt_game_core::actors::player::state_machine::form_data::riding"
+tu = "overlays/ba/data.c"
+overlay = "badata"
+verification = "snapshot"
+callees = "function"
+cases = 500
+
+[[state]]
+name = "ride_actor"
+global = "D_8012707C"
+type = "i16"
+special = [0, 1, -1, 0x305, 0x171, 0x2A2, 0x38A, 0x7FFF, -32768]
+
+[[function]]
+original = "badata_entrypoint_33"
+rust = "riding_state"
+returns = "i32"
+allow = ["func_8009EA64"]
+inputs = [
+  { name = "player", type = "ptr", range = [0.0, 0.0] },
+]
+notes = "0x12A, 0x7C, 0x12B or 0xB7 by the ride word."

@@ -69,3 +69,46 @@ None: the plan names no entry of `mapping/deferred.toml` for these functions.
 - `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test` (1279 crate unit tests), `python3 -B tools/lint_port.py` (0 findings), `python3 -B tools/check_mapping.py tree` and `coverage` (0 problems), `python3 -B tools/spec_skeleton.py --check` (0 markers), `cargo doc --no-deps -p bt_game_core` with `RUSTDOCFLAGS=-D warnings`: all pass.
 - Runner: `cargo fmt`, `cargo clippy --release --all-targets -- -D warnings`, `cargo test --release -p port_tests --test actors_player_conditions -- --nocapture`: pass, 0 mismatches in every row above (500 cases per row at least).
 - The whole suite (`gate_full.sh 2 --no-stamp`) and the mutation job run once for all 19 plans of this step; their results are in the final answer to the coordinator.
+
+## Wave 4c step K1a
+
+Fourteen functions of `core2/1E66990.c` in `input/conditions.rs`: five free functions over the world (`can_use_eggs` `func_8008D280`, `can_air_flap` `func_8008D304`, `can_pack_whack` `func_8008D568`, `can_rat_a_tat_rap` `func_8008D5C4`, `can_talon_torpedo` `func_8008D850`) and nine `Player<W>` methods. Specifications: the new `conditions_world.toml` (the five world functions; the service answers are stubs: ability `func_800C6E38`, game flag `func_800DA298`, party mode `func_800F8B88`, map `func_800EA05C`; `func_8008D850` has two entries, the map 0x117 and a drawn one) and `conditions_blocks.toml` (the methods; the player's blocks and the state table are drawn). Adapter `actors_player_conditions.rs` (extended: `world_call`, `blocks`; `ConditionsWorld` now holds a one-player roster and implements `ManagerWorld`; `actors_player_machine::read_table` made pub).
+
+| Original | Rust item | Cases | Traps | Mismatches |
+|---|---|---|---|---|
+| `func_8008D280` | `can_use_eggs` | 500 | 0 | 0 |
+| `func_8008D304` | `can_air_flap` | 500 | 0 | 0 |
+| `func_8008D568` | `can_pack_whack` | 500 | 0 | 0 |
+| `func_8008D5C4` | `can_rat_a_tat_rap` | 500 | 0 | 0 |
+| `func_8008D850` (two entries) | `can_talon_torpedo` | 500 + 500 | 0 | 0 |
+| `func_8008D630` | `Player::may_be_squashed` | 500 | 0 | 0 |
+| `func_8008DDEC` | `Player::within` | 610 | 0 | 0 |
+| `func_8008DE74` | `Player::in_trait_4000_state` | 500 | 0 | 0 |
+| `func_8008DEA4` | `Player::at_height_of` | 610 | 0 | 0 |
+| `player_isStable` | `Player::is_stable` | 500 | 0 | 0 |
+| `func_8008E124` | `Player::is_locked` | 500 | 0 | 0 |
+| `func_8008E148` | `Player::slip_requested` | 500 | 0 | 0 |
+| `player_inWater` | `Player::in_water` | 500 | 0 | 0 |
+| `func_8008E39C` | `Player::wears_shoes` | 500 | 0 | 0 |
+
+Mismatches found while writing the specifications: `func_8008DDEC` left allowed code at `func_800EFC7C` (the circle test's helper), which the specification had to allow (610 mismatches on the first run).
+
+### Deviations from the plan
+
+- The free functions take the player's slot and `W: PlayersState + ...` (a `&Player` would borrow the world they ask): `can_use_eggs`, `can_air_flap`, `can_rat_a_tat_rap` need `ProgressWorld + PartyWorld`, `can_pack_whack` `ProgressWorld`, `can_talon_torpedo` `ProgressWorld + PartyWorld + ManagerWorld`. The plan's `ConditionBounds` bundle (T1, preferred) is not added: the bounds are short.
+- C7: the flag 0x6B6 is `GameFlag::HEALTH_DISPLAY_SUPPRESSED` (the constant the progress module names).
+- C25, C23 (`DE74`), C42: the originals return the callee's word without a `return` (D); the ports return the bool or byte, the adapter maps them to the word (O1).
+- `Player::is_stable` reads `water.contact` (the contact byte the plan calls 4c-4's `contact`), `Player::in_water` reads `water.below`.
+- The torpedo's refusal line (map 0x117, z below -6130) is two private constants.
+
+### C lookups
+
+The 14 bodies in `core2/1E66990.c` (the plan names the calls; read for the order of the tests and the arguments: `func_8008D280` tests the ability, the flag, then the transformation 1 or 0xA with the pair apart; `func_8008DDEC` passes the point and radius to `func_800F0064` in that order).
+
+### Glitch candidates and narrowed domains
+
+`Player::in_trait_4000_state` panics beyond the state table (the original reads beside it): the specification draws the state 0 to 400. `Player::is_locked` panics for a lock count beyond the room (the original reads past the block): the count is drawn 0 to 8 (8 is the room; the block's 8th request is read). The first-person view byte is drawn 0 to 2 (the port's enum has no further value).
+
+### Declarations added or missing
+
+None.

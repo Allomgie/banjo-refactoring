@@ -21,10 +21,13 @@ use crate::actors::framework::world::{
 };
 use crate::actors::player::PlayerSlot;
 use crate::actors::player::PlayersState;
+use crate::actors::player::{Player, Players};
+use bt_assets::model::Section;
 use bt_core::math::vec3::Vec3;
 use bt_render::animation::AnimationEvaluator;
 use bt_render::animation::controller::AnimationController;
 use bt_render::animation::controller::PlaybackType;
+use bt_render::model::points::ModelPoints;
 use bt_render::model::settings::ModelPointsHandle;
 use bt_render::model::vertex_instances::InstanceId;
 
@@ -186,4 +189,99 @@ pub fn vertex_block<W: PlayersState + ModelRenderWorld>(
     let (instance, flip) = (backpack.instance, u32::from(backpack.buffer_flip));
     instance?;
     world.instance_buffer(instance, flip)
+}
+
+impl<W: AnimationEvaluator> Players<W> {
+    /// What rides in the backpack: the handover's word (`_bapackctrl_entrypoint_1`; the original has
+    /// no `return` and hands out the register of the handover's getter, as its callers use it).
+    #[doc(alias = "_bapackctrl_entrypoint_1")]
+    #[doc(alias = "bapackctrl_entrypoint_1")]
+    pub fn pack_passenger(&self) -> i32 {
+        self.handover.backpack_occupied()
+    }
+}
+
+impl<W: AnimationEvaluator> Player<W> {
+    /// Chooses how the backpack hangs (`_bapackctrl_entrypoint_5`): the mode's low byte is stored;
+    /// modes 0 to 5 set the switches, the spring angles and the offset; any other mode changes
+    /// nothing else; then the angles and the offset go to the bone overrides.
+    #[doc(alias = "bapackctrl_entrypoint_5")]
+    pub fn set_backpack_pose(&mut self, mode: u32) {
+        let pose = &mut self.backpack_pose;
+        let overrides = &mut self.bone_overrides;
+        pose.mode = BackpackPoseMode(mode as u8);
+        let swing = [80.0, 13.0, 50.0, 40.0];
+        match mode {
+            0 | 1 => overrides.set_switches(0, 0),
+            2 => {
+                overrides.set_switches(1, 0);
+                pose.angles = swing;
+            }
+            3 => {
+                overrides.set_switches(1, 1);
+                pose.angles = swing;
+                pose.offset = Vec3::new(0.0, -0.2, -0.4);
+            }
+            4 => {
+                overrides.set_switches(1, 1);
+                pose.angles = [50.0, 13.0, 50.0, 40.0];
+                pose.offset = Vec3::new(0.0, -0.2, -0.4);
+            }
+            5 => {
+                overrides.set_switches(1, 1);
+                pose.angles = [0.0; 4];
+                pose.offset = Vec3::ZERO;
+            }
+            _ => {}
+        }
+        overrides.set_angles(pose.angles);
+        overrides.set_translation(&pose.offset);
+    }
+}
+
+/// Attaches a backpack model to the player: the scale is stored and the model draws the backpack;
+/// what is missing is made: the point buffer, the model id and the vertex instance (one copy more
+/// for a model that has a variant section; the player's light query tells the variant's use;
+/// `func_8080011C_babackpack`).
+///
+/// # Panics
+///
+/// "attach_model: the backpack's model is not in the cache" where the original reads the variant
+/// section of a missing asset through NULL (glitch candidate: a model id of 0 or an asset the cache
+/// cannot give).
+#[doc(alias = "func_8080011C_babackpack")]
+pub fn attach_model<W: PlayersState + EngineWorld + ModelWorld + ModelRenderWorld>(
+    world: &mut W,
+    player: PlayerSlot,
+    model_id: i32,
+    scale: f32,
+) {
+    world.player_mut(player).backpack.scale = scale;
+    world.player_mut(player).model.set_draws_backpack(1);
+    if world.player(player).backpack.points.is_none() {
+        let points = world.add_model_points(ModelPoints::new());
+        world.player_mut(player).backpack.points = Some(points);
+    }
+    if world.player(player).backpack.model_id == 0 {
+        world.player_mut(player).backpack.model_id = model_id;
+    }
+    if world.player(player).backpack.instance.is_none() {
+        let asset = backpack_asset(world, player)
+            .expect("attach_model: the backpack's model is not in the cache");
+        let has_variant = world.model_section(asset, Section::AtOffset28).is_some();
+        let id = world.player(player).backpack.model_id as u16;
+        let with_variant = world.player(player).light_query.active_flag() != 0;
+        let instance = world.create_vertex_instance(
+            Some(asset),
+            id,
+            i32::from(has_variant) + 1,
+            with_variant,
+            0,
+            None,
+        );
+        let backpack = &mut world.player_mut(player).backpack;
+        backpack.has_variant = has_variant;
+        backpack.instance = instance;
+        backpack.buffer_flip = 0;
+    }
 }

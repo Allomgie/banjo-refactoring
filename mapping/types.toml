@@ -25429,3 +25429,16 @@ origin = []
 source = "porter"
 confidence = "high"
 summary = "The egg's flag byte at +0x39: finished 0x80 (hit or done), quiet 0x40 (removed without the burst), drop light 0x20 (the light is freed, not handed to the fader), velocity trail 0x10 (the normal egg's trail follows the velocity), controllable 0x08 (the clockwork egg is steered)."
+
+# Wave 4c step K1a (w2): the movement's ROM defaults (the traits MovementDataAccess, OverlayWorld,
+# EggItemsWorld, EggLightExit, EggBurstWorld and EggSparkleWorld are interfaces, not types).
+
+[[type]]
+name = "MovementData"
+module = "bt_game::actors::player::movement"
+kind = "struct"
+size = 0x8
+origin = []
+source = "porter"
+confidence = "high"
+summary = "The movement's ROM content held by the world: the physics' default gravity (D_80117EF0) and default terminal velocity (D_80117EF4); the other values of movement_ground.md T3 join it with the functions that read them."

@@ -46,11 +46,30 @@ name = "table_12"
 global = "D_80800320_bapreload"
 layout = "FormTable"
 
+[[state]]
+name = "level"
+global = "D_8012762C"
+type = "u8"
+range = [0, 20]
+special = [13, 0, 12, 14]
+
+[[state]]
+name = "form_rows"
+global = "D_808002A0_bapreload"
+layout = "FormRows"
+
 [[layout]]
 name = "PaneViews"
 size = 0x38
 fields = [
   { offset = 0x18, type = "i32[8]", name = "pane", range = [0.0, 3.0], special = [0, 1, 2, 3] },
+]
+
+[[layout]]
+name = "FormRows"
+size = 80
+fields = [
+  { offset = 0x0, type = "i16[40]", name = "rows", special = [0, 0x607, 0x853, -1] },
 ]
 
 [[layout]]
@@ -81,3 +100,20 @@ stubs = [
   { callee = "func_800EA068", args = ["i32"], returns = "i32", value = "random_bool" },
 ]
 notes = "The model and tint of a form: the form's table row of the player's pane (the slot outside a split-screen map), 0x60E for the form 17, 0x607 for any other."
+
+[[function]]
+original = "bapreload_entrypoint_0"
+rust = "form_model"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "form", type = "i32", range = [0, 19], special = [0, 1, 6, 11, 12, 17, 2, 16, 18, 19] },
+  { name = "model_out", type = "i16[1]" },
+  { name = "variant_out", type = "i16[1]" },
+]
+allow = ["func_80800000_bapreload", "func_800A940C"]
+stubs = [
+  { callee = "func_800D3948", args = [], returns = "i32", value = "random_bool" },
+  { callee = "func_8009EA2C", args = [], returns = "i32", value = "random_bool" },
+  { callee = "func_800EA068", args = ["i32"], returns = "i32", value = "random_bool" },
+]
+notes = "K1a. The model and the tint of a form: the multiplayer tables in multiplayer; else 0x83A or 0x61C for the form 11, or the form's row (a row of 0 gives 0 in the level 13, 0x607 elsewhere). The forms are the 20 rows of the table (0 to 19): a form beside the table is a glitch candidate (the port panics)."

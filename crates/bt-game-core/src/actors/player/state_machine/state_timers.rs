@@ -74,6 +74,12 @@ impl StateTimers {
         timer.now = time;
         timer.previous = time;
     }
+
+    /// Stops a timer: `set` with 0 (`bastatetimer_clear`).
+    #[doc(alias = "bastatetimer_clear")]
+    pub fn clear(&mut self, id: PlayerStateTimerId) {
+        self.set(id, 0.0);
+    }
 }
 
 #[cfg(test)]

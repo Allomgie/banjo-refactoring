@@ -76,3 +76,38 @@ Not closed. The four world functions and the `parked` oracle wait for a `Players
 ## Wave 4c step K0-E
 
 `restore_camera`, `set_party_mode`, `reveal_screen` and `cover_screen` are ported (`party/parked.rs`, `party/swap.rs`) as world functions over `CameraWorld`, `VitalsWorld` and `ScreenEffectWorld`; oracle specification `party_world.toml` (4 functions, 0 mismatches). `Party::parked` (`func_800F88A0`) has its oracle entry `party_parked.toml` with populated vectors (2000 cases, 0 mismatches). D-4b-5: `CameraWorld::player_camera` and `queue_camera_placement` declared. See `actors_player_k0e_4c.md`.
+
+## Wave 4c step K1a
+
+Seven functions of `core2/1ED2190.c`: `func_800F8A5C`, `8DA8`, `8E78`, `9070` and `929C` as methods of `Party` in `party/parked.rs`, `func_800F9354` and `93C4` as free functions of `party/swap.rs`. Specifications: `party_parked.toml` (the four accessors of the vector, extended; the custom test `tests/actors_player_party_parked.rs` builds the vector as before), `party_members.toml` (`func_800F929C`) and the new `party_members_main.toml` (the main player's readers; a roster of eight players in use and the main slot). Adapters `actors_player_party_parked.rs` (the whole 0x3C-byte element is read into a `ParkedMember` and written back for `8E78` and `9070`), `actors_player_party_members.rs` (extended).
+
+| Original | Rust item | Cases | Traps | Mismatches |
+|---|---|---|---|---|
+| `func_800F8A5C` | `Party::parked_map` | 2000 | 0 | 0 |
+| `func_800F8DA8` | `Party::member_is_parked` | 2000 | 0 | 0 |
+| `func_800F8E78` | `Party::unpark` | 2000 | 0 | 0 |
+| `func_800F9070` | `Party::set_controlled` | 2000 | 0 | 0 |
+| `func_800F929C` | `Party::follower_transformation` | 500 | 0 | 0 |
+| `func_800F9354` | `swap::main_and_other` | 502 | 0 | 0 |
+| `func_800F93C4` | `swap::main_and_transformation` | 501 | 0 | 0 |
+
+Mismatches found: one specification error: `func_800F5410` (the transformation of a slot) calls `func_800A3274`, which the specification of the main player's readers had not allowed (first run: 100 % mismatches); fixed in `allow`.
+
+### Deviations from the plan
+
+- `func_800F8DA8`'s alias moved from `Party::parked` (K0-E) to the new `Party::member_is_parked` (plan F1 lists both items; `parked` keeps `func_800F88A0`).
+- `func_800F929C` is `Party::follower_transformation` with only its own alias: `func_800F89BC`, the duplicate the plan merges into it, is a level-0 function that no K0 step ported (it is not in this unit); the step that ports it adds its alias to the item.
+- `main_and_other` and `main_and_transformation` are `pub`, not private (plan F19): the adapter is a separate crate (as K0-E did for the screen functions).
+- The plan names `Party::unpark(who)` as taking the vector's search through `Party::parked`; the port searches the `Vec` once (`position`, then `remove`).
+
+### C lookups
+
+`func_800F8A5C`, `func_800F9070` (plan unclear on the register argument): the C declares no parameter and calls `func_800F88A0()` with the caller's `a0`; the port takes the id as a parameter, the specification passes it in `a0`.
+
+### Glitch candidates and narrowed domains
+
+`parked_map` ("parked_map: no parked member of that transformation") and `set_controlled` ("set_controlled: no parked member of that transformation"): the original reads and stores through NULL. DEVIATIONS rows in `integration/deviations.md`. The oracle test draws an id some element holds for these two (the cases with no member are the panic cases, not walked).
+
+### Declarations added or missing
+
+None added (`PartyMode` split-up is a private constant of `party/parked.rs`).

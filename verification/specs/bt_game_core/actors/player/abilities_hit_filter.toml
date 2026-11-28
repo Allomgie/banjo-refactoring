@@ -1,0 +1,67 @@
+# Harness specification for bt_game_core::actors::player::abilities
+# (docs/VERIFICATION.md §4; wave 4c step K1a, plan g6/abilities.md C4): the filter of the player's
+# area hits, func_8008EE1C of core2/1E68670.c. The player is the one of the roster D_80135490 that
+# the second argument names (func_800F53D0 and bs_getCurrentState run for real: the state block
+# behind the player's word at +0x120, its current state); the actor is a record whose flag word
+# is at +0x74 (drawn whole). The original takes the slot as an unsigned word; the roster has eight
+# slots, all drawn present, and the slot is drawn 0 to 7 (a slot beside the roster reads a wild
+# pointer: the port panics, unit tests).
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+module = "bt_game_core::actors::player::abilities"
+tu = "core2/1E68670.c"
+verification = "snapshot"
+callees = "function"
+cases = 500
+
+[[layout]]
+name = "Actor"
+size = 0x80
+fields = [
+  { offset = 0x74, type = "u32", name = "behaviour", special = [0, 0x80000, 0x10000, 0x90000, 0xFFFFFFFF, 1, 0x7FFFF, 0xFFF7FFFF, 0xFFFEFFFF] },
+]
+
+[[layout]]
+name = "StateBlock"
+size = 0x14
+fields = [
+  { offset = 0x4, type = "i32", name = "current", range = [0.0, 30.0], special = [0, 1, 0xF, 0x13, 0x12, 0x10, 400] },
+]
+
+[[layout]]
+name = "PlayerState"
+size = 0x19C
+fields = [
+  { offset = 0x120, type = "ptr", name = "state", points_to = "StateBlock" },
+]
+
+[[layout]]
+name = "Roster"
+size = 0x20
+fields = [
+  { offset = 0x00, type = "ptr", name = "slot0", points_to = "PlayerState" },
+  { offset = 0x04, type = "ptr", name = "slot1", points_to = "PlayerState" },
+  { offset = 0x08, type = "ptr", name = "slot2", points_to = "PlayerState" },
+  { offset = 0x0C, type = "ptr", name = "slot3", points_to = "PlayerState" },
+  { offset = 0x10, type = "ptr", name = "slot4", points_to = "PlayerState" },
+  { offset = 0x14, type = "ptr", name = "slot5", points_to = "PlayerState" },
+  { offset = 0x18, type = "ptr", name = "slot6", points_to = "PlayerState" },
+  { offset = 0x1C, type = "ptr", name = "slot7", points_to = "PlayerState" },
+]
+
+[[state]]
+name = "roster"
+global = "D_80135490"
+layout = "Roster"
+count = 1
+
+[[function]]
+original = "func_8008EE1C"
+rust = "area_hit_filter"
+returns = "i32"
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "player", type = "i32", range = [0, 7], special = [0, 1, 7] },
+]
+allow = ["func_800F53D0", "bs_getCurrentState"]
+notes = "The beak buster (state 0xF): behaviour bit 19 clear; the beak barge (0x13): the halfword at +0x74 has bit 0 clear; else 1."

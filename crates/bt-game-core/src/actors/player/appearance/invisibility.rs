@@ -9,7 +9,8 @@
 //!   beyond the two reads beside the block. Its callers pass 0 or 1 (glitch candidate): the
 //!   port panics with a message of its own.
 
-use bt_core::math::vec3::Vec3;
+use crate::actors::player::{PlayerSlot, PlayersState};
+use bt_core::math::vec3::{Vec3, distance_squared_xz};
 
 /// T1. The invisibility (0x7C bytes).
 #[derive(Clone, Copy, Debug, PartialEq, Default)]
@@ -76,6 +77,38 @@ impl Invisibility {
                 panic!("Invisibility::alpha: the part {part} is not one of the two parts (0 or 1)")
             });
         part.alpha
+    }
+}
+
+/// The most players the sort holds: the original keeps their distances in an array of eight.
+const SORT_CAPACITY: usize = 8;
+
+/// Sorts the players by their distance in the XZ plane to a point, farthest first
+/// (`bainvisible_entrypoint_9`): a stable insertion sort of the slots, in place.
+///
+/// # Panics
+///
+/// "sort_by_distance: more than eight players" for a longer list (the original writes beside its
+/// eight distances; glitch candidate, the count is the roster's drawn-last count).
+#[doc(alias = "bainvisible_entrypoint_9")]
+#[doc(alias = "_bainvisible_entrypoint_9")]
+pub fn sort_by_distance<W: PlayersState>(world: &W, slots: &mut [PlayerSlot], from: &Vec3) {
+    assert!(
+        slots.len() <= SORT_CAPACITY,
+        "sort_by_distance: more than eight players"
+    );
+    let mut distances = [0.0_f32; SORT_CAPACITY];
+    for i in 0..slots.len() {
+        let current = slots[i];
+        let distance = distance_squared_xz(&world.player(current).physics.work_position(), from);
+        let mut j = i;
+        while j > 0 && distances[j - 1] < distance {
+            slots[j] = slots[j - 1];
+            distances[j] = distances[j - 1];
+            j -= 1;
+        }
+        slots[j] = current;
+        distances[j] = distance;
     }
 }
 

@@ -90,3 +90,31 @@ tested through both originals): unreachable. The counts of the last round are in
   with warnings as errors, `lint_port.py`, `check_mapping.py tree` and `coverage`, `spec_skeleton.py --check` are green.
 - The whole runner suite (`gate_full.sh 3 --no-stamp`) and the mutation check are reported in the answer of step K0-b
   (the result of the last job is in its `result.md`; the report is part of the hashed tree, so the ticket is not named here).
+
+## Wave 4c step K1a
+
+Four functions of the physics and its modes: `reset_gravity` and `reset_terminal_velocity` (`baphysics_reset_gravity`, `baphysics_reset_terminal_velocity`, `movement/physics.rs`), `Physics::set_goto_phase` (`func_80800000_bamovegoto`, `physics.rs`) and `Player::set_spline_phase` (`func_808000F4_bamovespline`, `modes/spline.rs`). New declarations: `MovementData` (the two defaults `D_80117EF0`, `D_80117EF4`) and the state accessor `MovementDataAccess` in `movement.rs`. Specifications (new): `movement_physics_reset.toml`, `movement_physics_goto_phase.toml`, `movement_physics_spline_phase.toml`; adapter `actors_player_movement_physics.rs` (extended: `reset`, `DefaultsWorld`, two arms).
+
+| Original | Rust item | Cases | Traps | Mismatches |
+|---|---|---|---|---|
+| `baphysics_reset_gravity` | `reset_gravity` | 300 | 0 | 0 |
+| `baphysics_reset_terminal_velocity` | `reset_terminal_velocity` | 300 | 0 | 0 |
+| `func_80800000_bamovegoto` | `Physics::set_goto_phase` | 403 | 0 | 0 |
+| `func_808000F4_bamovespline` | `Player::set_spline_phase` | 405 | 0 | 0 |
+
+### Deviations from the plan
+
+- The plan reaches the ROM defaults through `MovementWorld::movement_data`. A new required method would break every other implementor of `MovementWorld`, so the accessor is its own trait `MovementDataAccess`; `MovementData` holds only the two physics defaults for now (the other values of `movement_ground.md` T3 join with the functions that read them). The plan's R-up methods `MovementWorld::reset_gravity` and `reset_terminal_velocity` are not added: the free functions are bounded by `PlayersState + MovementDataAccess`, which 4d's world can satisfy.
+- `set_goto_phase` and `set_spline_phase` take the typed phases; the specification draws the phases the callers pass (goto 0 and 2 to 6, spline 0 to 4).
+
+### C lookups
+
+The four bodies.
+
+### Glitch candidates and narrowed domains
+
+The goto phase 1 and any value beyond 6 are not phases of the port's enum (narrowed out of the specification's domain).
+
+### Declarations added or missing
+
+`MovementData` (partial) and `MovementDataAccess` (types.toml fragment).
