@@ -1466,11 +1466,10 @@ summary = "Player animation subsystem (BaAnim, BK's baanim): owns the player's A
 confidence = "high"
 evidence = "Named baanim_* functions operating on PlayerState->anim; BAANIM_BIGHEAD/SMALLHEAD/LONGBODY/BIGKAZOOIEHEAD/BIGWINGS/WISHYWASHY flags and D_80117C7C bottles-bonus table; scales bones by index via func_800DFF64/func_800DFFA0 (1EB93C0 pose ops); uses anctrl_* API exclusively for playback; velocity from func_8009BB24/baphysics_get_vertical_velocity."
 merge_with = ["core2/anctrl.c"]
-rust_notes = "Function pointer self->anim->unk4 (per-state extra bone callback) -> Option<Box<dyn Fn>> or enum. Static D_80126CD0 cheat mask is never written in this TU (set elsewhere, probably cheat menu) -> part of progress/cheat state. NONMATCHING duplicate implementation exists only for matching."
+rust_notes = "Ported in wave 4c (rest of g5/animation): 33 of the 37 functions in appearance/animation.rs; baanim_get_size and baanim_defrag are dropped (D-20); baanim_init and __baanim_applyBottlesBonus wait for the bone overrides' apply function (func_80098218, g5/pose). The player's controllers live in the block as Options and are taken out for a call that needs the world (with_player_controller); the cheat word D_80126CD0 is AppearanceData::bottles_bonus."
 open_questions = "Where D_80126CD0 (bottles-bonus mask) is set; mapping of D_80117C7C entries to cheat codes."
-status = "planned"
+status = "in_progress"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::actors::player::appearance"

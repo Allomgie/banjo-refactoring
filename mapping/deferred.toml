@@ -120,3 +120,13 @@ waits_for_step = ["the model-draw plumbing for the backpack: the player's model 
 where = "src/actors/player/appearance/backpack.rs"
 wave = 4
 reason = "The port is `draw_backpack` (plan g5/backpack). K1a (2026-11-28) left it for the model-draw rest of L5, which brings the plumbing it needs."
+
+[[deferred]]
+module = "bt_game::actors::player::appearance::animation"
+tu = "core2/baanim.c"
+functions = ["baanim_init", "__baanim_applyBottlesBonus"]
+waits_for = ["func_80098218"]
+waits_for_step = ["g5/pose (core2/1E71B00.c), wave 4c layer L3: PoseAccess::bone_pose_mut (Q-4c5-5) and SessionWorld::game_timer (Q-4c5-8) are declared with this follow-up"]
+where = "core2/1E71B00.c func_80098218 (appearance::bone_overrides): applies the bone overrides to a pose; the post-process __baanim_applyBottlesBonus calls it first, and baanim_init registers that post-process on the player's controller"
+wave = 4
+reason = "The post-process needs the bone overrides' apply function of the pose unit, which is not on main yet; the init registers the post-process, so both wait. The other 33 ported functions do not need them."
