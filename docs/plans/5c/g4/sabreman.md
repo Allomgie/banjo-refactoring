@@ -1,0 +1,155 @@
+# Plan: `actors::npc::sabreman::{self, rescued, companion}` (from `ch/sabreman.c`, decomp `dd255b2`)
+
+Group conventions: `chuffy.md` §0 (5c-4). 27 functions, 1,023 lines.
+
+## 1. Summary
+
+Sabreman, the frozen explorer of Hailfire Peaks (kind 0x346, descriptor
+`chsabreman_entrypoint_1`): thawed by Mumbo's life-force spell (5a-2),
+hit three times by the player, then carried in the taxi pack (4c g6,
+slot 11) to his camp, where he gives jiggy 0x3F. His progress is the
+two-bit counter at flag 0x1CA (0 frozen, 1 thawed, 2 woken, 3 home).
+Two more kinds: **rescued** (0x347, `entrypoint_2`), Sabreman at his
+camp after the story (deletes itself unless the counter is 3), and the
+**companion** (0x1FE, `entrypoint_3`), the figure Sabreman spawns beside
+him and wakes. `entrypoint_0` is Sabreman's passenger-handler table.
+
+## 2. Contract (ids C)
+
+Sabreman's data block 0 (0x824 bytes, `SabremanBlock`, T1): the palette
+(4a g1 `ActorPalette`, +0x000), the companion's link (+0x810, 4a g3), the
+landing heading (`i16` +0x818), the landing point as shorts (+0x81A, 4a
+g1 `ShortVec3`), the shot phase (`i16` +0x820). `target_pitch` (+0x50)
+holds an `i32` hit count (T26). "Counter" is `progress_counter(0x1CA, 2)`;
+"slot" is 11. Shot helpers: §0.5 (F-S1..F-S5).
+
+| Id | Original | Reads / writes | Calls, in order | Raw values | Domain | Adapter | Not observable |
+|---|---|---|---|---|---|---|---|
+| C1 | `chsabreman_entrypoint_0` | – | – | the passenger handlers: pick C7, place C6 (4c g6) | – | the table's words | – |
+| C2 | `_1`, `_2`, `_3` | – | – | the descriptors (`sabreman_info`, `rescued_info`, `companion_info`); Sabreman has no first update (C3 runs from `ACTIVATED` and `TAXI_EVENT`) | – | the registry's rows | – |
+| C3 | `80800030` (set up by the counter) → `bool` | block, scale, state, collidable, behaviour bit 20 | `set_scale(0.45)`; `reset_lighting_options(0x10002000, None)`; `clear_link(companion)` [`_subaddielink_entrypoint_0`]. Ending cutscene → `load_palette(0x7F1)`, `play_animation(25)`, y := C8, true. Counter 0 → `set_draw_mode(2)`, palette 0x7F0, `defer_message(0)`, C12(1), not collidable, behaviour bit 20 := 0. 1 → palette 0x7F0; `TaxiPack::state(slot)` = `STORED` → `defer_message(0)`; C12(5), collidable, y := C8. 2 → palette 0x7F1, C12(10), collidable, y := C8. 3 → `delete_actor`, false. True | – | counters 0..3; cutscene | – | – |
+| C4 | `80800218` (update) | state, block, timer, latch, hits, local word 3, behaviour bit 20 | masks a := 2, b := 8. 2: `step_timer(timer)` → C12(3), `send_to_actor_id(COMPANION, WAKE 0x0A, 0)`, `set_draw_mode(1)`, behaviour bit 20 := 1. 3: stopped → 4. 4: stopped → F-S2(3, 1), collidable, `say(0x1271, 0xE, position, 0xAA)`, C12(6), counter := 1. 5: b := 0; rules' animation byte := 6; `approach_by_form(position, rules, texts A, 5)`. 7: stopped → `set_kit_paused(false)` [`_subaddieDll_entrypoint_4`]; hits ≥ 3: `set_control_lock(main, 0)`; not `is_noticeable(main)` → `fade_palette_to(0x7F1, 3)`, C12(8), F-S3(1, 0x30); else C12(5); hits < 3 → C12(5). 8: the palette's fade word (+4) is 0 → C12(9), latch := 0. 9: `has_passed(0.23)` → `send_to_actor_id(COMPANION, SPELL_FED 0x48, 3)`, latch := 1; stopped → text 0x12D9 when the main player has a transformation in 0x400, else 0x1273; C12(11), counter := 2, F-S2(2, 1), `say(text, 0xE, position, 0xAA)`. 10: C11; byte := 0xB; `approach_by_form(…, texts B, 4)`. 11, 16, 17: C11. 13: a := 0. 14: a := 0, C11; `fly(actor, slot)` → C12(17), `say(0x1275, …)`, counter := 3. 15: `drop(actor, slot)` and `restore(actor, slot)` → `start_fade_in(actor, slot)`, C12(18), collidable; a := `landed(actor)`. 18: `fade_in(actor, slot)` → C12(12). 19: target := the landing point; `target_yaw := yaw_towards`; `turn_yaw(0.1, 4, 150)`; `facing_target(8)` → C12(20), local word 3 := 50. 20: as 19 with `move_forward(0x1005)` [`func_8010B990`]; distance² < 2500 → C12(21). 21: `target_yaw` := heading; turn; facing → C12(22). 22: stopped → 23. 23: no dialog open (`func_800C0638`), `step_timer_or_expire(timer)`, `player_within(position, 400)`, timer ≤ 0 → `say(0x1293 + random_int(0, 3), 0, position, 0xAA)`, `play_animation(24)`, timer := random(8, 12). Last: `store_position(actor, slot)`; `update_palette`; C13; a | b ≠ 0 and bone 1's point → `keep_out_of_sphere(point, 0, 90, a | b)` | the hit count as `i32` in a float field (T26); 14's says 0x1275 with options 0xE | states 1..24, other; hits 2, 3 | `random_int`, `random_float` in 23 | – |
+| C5 | `808008C8` (message hook) | state, hits, partner, block | `TOUCHED`: counter 2 and `can_pick_up(actor, slot)` → C12(13). `SHOT`: counter 1, state 5 → `start_track(0xE)`, C12(7), `set_kit_paused(true)`, hits + 1, = 3 → `set_control_lock_at(main, 2, position)`. `AFTER_LOOP` 0 → `spawn_at_actor(COMPANION)` [G1], link := its marker, its scale := Sabreman's, its partner := Sabreman's marker; 1 → partner := `life_force::spawn(position, 0x64, 4, 0x12)` (5a-2), F-S3(0x1B, 0x30). `DIALOG_ENDED`: state 6 → F-S1, C12(5), `set_kit_paused(false)`; 11 → F-S1, C12(10); 24 → C12(23); then dialog 0x1275 → `func_800C01A8(0x64, 0)`, F-S3(8, 0x2030), `spawn_collectible(jiggy 0x3F, 1, 0, 1, 0)`. `SHOT_END`: 8 → F-S1, C12(19), reply 4; else 3. `TAXI_EVENT` → C9. `MUMBO_SPELL` → `defer_message(1)`, `set_kit_paused(true)`, C12(2), timer 14. `SPELL_DONE` → partner none. `DIALOG_CAMERA` → `set_shot_scaled(framing, scale)`. `PRE_DRAW` → C10. `DIALOG_SHOT` → F-S5 with the halves (the high half unsigned). `ACTIVATED`: hits := 0; ending cutscene or `claim(actor, slot, SABREMAN_PASSENGER, events 3)` → C3; else presentation bit 5 → `delete_actor`. `RESOURCES_ACQUIRED` → `reload_palette`. Reply 1; others 0 | the halves as 5c-5 | each message; shot 8 and not | – | – |
+| C6 | `80800F04` (passenger: place) | – | counter ≠ 3 → `defer(spawn_passenger, [slot, the point's three words, a, b])` | K&R words | – | 4c g6's call shape | – |
+| C7 | `80800F74` (passenger: pick) | – | map 0x127: node prop 0x154 near the point (`_gccubesearch_entrypoint_15`) → out := its short point; `territory_group_at(out)` = `territory_group_at(point)` → 2. `say_step(0x1276, 1, …)` [`func_800C05B8`]; 1 | – | map, node, group each way | – | – |
+| C8 | `8080112C` (floor below) → `f32` | – | `map_segment_hit(position + y 100, position − y 400, mask: the actor's floor mask word)`; the second point's y (the hit's, or −400 below when none) | – | hit and not | – | – |
+| C9 | `80801010` (taxi event) | block, state | C3 true → by `TaxiPack::state(argument)`: `STORED` nothing; `DROPPED` → `start_drop(actor, argument, 15)`; `DELIVERED` → anchor := node 0x154's short point [none: G2]; node 0x347 near → the landing point := its short point, heading := its word +0xC's bits 31..23 [none: G3]; not collidable; `start_flight(actor, argument, anchor, 14)`; `FLYING` → C12(16), not collidable | – | states 1, 3, 4, 6, other | – | – |
+| C10 | `80800D30` (pre-draw) | partner, latch | partner set → saved := `tint_as`; the spell's colour (`life_force::colour_of(partner)`, `_chlifeforcespell_entrypoint_2`); `set_tint(colour)`; `standard_pre_draw`; `set_tint(saved)`; else `standard_pre_draw`. Parts by `animation_id`: 0x2FB: early := `timer` < 0.602; parts 5 := 1, 3 := 0, 6 := early and latch, 4 := `timer_within(0.602, 0.819)`; 0x2FA: w := `timer_within(0.33, 0.93)`: 5 := !w, 3 := w, 6, 4 := 0; else 5 := 1, 3, 6, 4 := 0. `apply_palette(argument)` | the colours named "pos" in the decomp are colours | each animation | – | – |
+| C11 | `808011AC` (turn to the viewer) | target yaw | `target_yaw := yaw_towards(player_or_camera_position)`; `turn_yaw(0.1, 4, 150)` | the C returns the callee's result; no caller reads it | – | – | – |
+| C12 | `808011F8` (set state) | state | `play_animation(actor, state)` [K&R: the call has no arguments; the registers hold the caller's two: D] | – | – | – | – |
+| C13 | `80801218` (sounds and dust by animation) | sound source | 0x2F7: timed row M with times (0.24, 0.28), timed row N at 0.2. 0x2F9: `has_passed(0.02)` → bone 5's point (`drawn_point`) → to := it + xz(yaw, −50) + y 30, `run_particle_script(point, to, 1, dust)`; one-shot O; timed row P with its times. 0x2FA: rows Q (0), M (0.75); `timer` < 0.7, `func_8001210C(1)`, bone 4's point → `emit_particles(point, None, 1, 1, frost)`. 0x2FB: rows R (0.6), S (0.8). 0x2FC: rows T (0.025), U (0.12), V with times. 0x2FD: row M with (0.1, 0.6). 0x2FE: row S (0.8). 0x2FF: source none → `play_source(None, position, W)`; source set: `has_passed(0)` → X; `has_passed(0.65)` → Y | the times rows end with −1 (the kit's form) | each animation | – | – |
+| C14 | `8080158C` (rescued: first update) | – | `set_scale(0.45)`; counter ≠ 3 → `delete_actor` | – | – | – | – |
+| C15 | `808015D4` (rescued: update) | – | bone 1's point exists → `keep_out_of_sphere(position, 0, 100, 10)` (the position, not the point); C13 | – | – | – | – |
+| C16 | `80801620` (rescued: draw) | – | parts 5 := 1, 3, 6, 4 := 0; `standard_draw` | [D] an `int` without `return` | – | – | – |
+| C17 | `8080167C`, `808016E4`, `80801724`, `808017D8` | phase (`i16` +0x820) | F-S5, F-S1, F-S2 (owner 14, Sabreman's framing, the position), F-S3 (no speaker) | the phase as a half-word; F-S5's null test of the block | phases 0..2, 3 | – | the null test (the block always exists) |
+| C18 | `80801864` (companion: first update) | latch | counter > 0 → `play_animation(3)`, `set_active(false)`; counter ≥ 2 → latch := 1 (byte +0x65 bit 4); `set_target_class(2)` | – | counters 0..3 | – | – |
+| C19 | `808018DC` (companion: update) | state | 2 and stopped → `play_animation(3)`, `set_active(false)` (3 falls into nothing) | – | – | – | – |
+| C20 | `8080193C` (companion: draw) | latch | parts 3 := !latch, 4 := 1, 5 := 1; `standard_draw` | – | – | – | – |
+| C21 | `808019A4` (companion: message hook) | latch | `WAKE` (0x0A) → `play_animation(2)`; `SPELL_FED` (0x48) → latch := 1; reply 1; others 0 | – | – | – | – |
+| C22 | `80800CDC` (Sabreman's draw) | link | `draw_with_hook(list, standard pre-draw hook)` true → the companion through the link present → `draw_with_kind(companion, list)` | – | linked and not | – | – |
+
+G rows: **G1** C5 companion not spawned: "sabreman: no companion";
+**G2**, **G3** C9 without the node props 0x154 / 0x347 near (the C reads
+through null): "sabreman: no drop anchor", "sabreman: no landing node".
+
+Exceptions: none to O6/O7. O9: no stop points.
+
+## 3. State (ids T)
+
+- **T2 `SabremanRules`** (`Content::npc.sabreman_rules`): the approach
+  rules record (`ApproachRules`) whose animation byte C4 writes before
+  each use (6 or 0xB); the loader sets its initial value from the ROM
+  (5c-5's T1 form). Its symbol `D_80801E08`, the written byte
+  `D_80801E16`.
+- **T3 `SabremanData`** (ROM): texts A (`D_80801BF8`) and B
+  (`D_80801C20`) as `[FormDialog]`, the framing, the sound rows M to Y
+  with their times, the two particle scripts.
+
+## 4. Types (ids T)
+
+```rust
+/// T1. Data block 0 (0x824 bytes).
+pub struct SabremanBlock {
+    pub palette: ActorPalette,      // +0x000 (0x800 bytes; +4 is the fade word C4 reads)
+    pub unread_800: [u32; 4],
+    pub companion: ActorLink,       // +0x810
+    pub heading: i16,               // +0x818
+    pub landing_point: ShortVec3,   // +0x81A
+    pub shot: i16,                  // +0x820 (F-S's phase as a half-word)
+    pub unread_822: u16,
+}
+pub mod states { /* FROZEN 1, THAWING 2, WAKING 3, STANDING 4, WAITING 5,
+    TALKING 6, HIT 7, FADING 8, WOKEN 9, WAITING_TO_GO 10, TALKING_TO_GO 11,
+    HOME 12, PICKED 13, CARRIED 14, DROPPED 15, FLYING 16, DELIVERED 17,
+    FADING_IN 18, TURNING 19, WALKING 20, FACING 21, SITTING 22, CAMP 23,
+    REMARK 24, ENDING 25 */ }
+pub mod companion_states { /* ASLEEP 1, WAKING 2, AWAKE 3 */ }
+```
+
+## 5. Functions (ids F)
+
+| Id | Original(s) | Rust item | Kind | Row | |
+|---|---|---|---|---|---|
+| F1 | `chsabreman_entrypoint_0` | `sabreman_passenger_handlers<W>() -> PassengerHandlers<W>` | ported | C1 | fixed |
+| F2 | `_1`, `_2`, `_3` | `sabreman_info`, `rescued::rescued_info`, `companion::companion_info` (with the entries) | ported | C2 | fixed |
+| F3 | `80800030` | `set_up(world, actor) -> bool` | ported | C3 | fixed |
+| F4 | `80800218` | `update` | ported | C4 | fixed |
+| F5 | `808008C8` | `on_message` | ported | C5 | fixed |
+| F6 | `80800CDC` | `draw` | ported | C22 | fixed |
+| F7 | `80800D30` | `pre_draw(world, actor, argument)` | ported | C10 | fixed |
+| F8 | `80800F04` | `place_passenger` | ported | C6 | fixed |
+| F9 | `80800F74` | `pick_passenger_point` | ported | C7 | fixed |
+| F10 | `80801010` | `taxi_event(world, actor, slot: i32)` | ported | C9 | fixed |
+| F11 | `8080112C` | `floor_below(world, actor) -> f32` | ported | C8 | preferred |
+| F12 | `808011AC` | `turn_to_viewer` | ported | C11 | preferred |
+| F13 | `808011F8` | `set_state` | ported [D] | C12 | fixed |
+| F14 | `80801218` | `play_animation_sounds` | ported | C13 | fixed |
+| F15 | `8080158C`, `808015D4`, `80801620` | `rescued::{first_update, update, draw}` | ported | C14–C16 | fixed |
+| F16 | `8080167C` | `answer_dialog_shot` → F-S5 | merged (§0.5) | C17 | fixed |
+| F17 | `808016E4` | `end_shot` → F-S1 | merged | C17 | fixed |
+| F18 | `80801724` | `frame_for_dialog` → F-S2 | merged | C17 | fixed |
+| F19 | `808017D8` | `start_node_shot` → F-S3 | merged | C17 | fixed |
+| F20 | `80801864`, `808018DC`, `8080193C`, `808019A4` | `companion::{first_update, update, draw, on_message}` | ported | C18–C21 | fixed |
+
+27 originals: 23 ported, 4 merged into 5c-5's `dialog_shot` through
+thin wrappers that carry the aliases; none split, deferred or dropped.
+Bundle `SabremanWorld`: ActorWorld, ContentWorld, ProgressWorld,
+CutsceneWorld, PlayerWorld, ManagerWorld, SpatialWorld, TalkWorld,
+ApproachWorld, DialogShotWorld, CollectiblesWorld, SoundWorld,
+RenderWorld, FrameworkWorld, EngineWorld, TaxiWorld, SpellWorld,
+PaletteWorld, LinkWorld.
+
+## 6. The cut
+
+`sabreman.rs` with inline `rescued` and `companion` modules.
+
+## 7. Idioms
+
+- C4's masks a and b as two locals, OR-ed at the end (the deflection's
+  mask is their OR, 0 skips it).
+- C17: `let phase = ShotPhase(block.shot as i32); … block.shot = new.0 as i16`.
+
+## 8. Names (ids N)
+
+N1 actors `COMPANION` (0x1FE), `RESCUED` (0x347); `SABREMAN_SLOT` (11),
+`SABREMAN_PASSENGER` (3, the events). N2 flags `SABREMAN_PROGRESS`
+(0x1CA, 2 bits). N3 palettes `FROZEN_PALETTE` (0x7F0), `THAWED_PALETTE`
+(0x7F1). N4 texts 0x1271, 0x1273, 0x12D9, 0x1275, 0x1276, 0x1293..0x1295.
+N5 jiggy 0x3F. N6 pod owner `SABREMAN_SHOT` (14). N7 messages
+`companion::messages::{WAKE (0x0A), SPELL_FED (0x48)}` (provisional).
+
+## 9. For the specification and the adapter
+
+- C4: the random draws of state 23.
+- C17: entries per original; the phase's half-word read and write.
+- G1 to G3: their inputs (no spawn; no node props near).
+
+## 10. Considered and rejected
+
+- A first-update hook for Sabreman: the descriptor has none (C3 runs on
+  `ACTIVATED` and `TAXI_EVENT`); kept as the C.
+
+## 11. Open questions
+
+None of its own; the group's Q-5c4-1 (taxi state) and Q-5c4-3 (behaviour
+bit 20, presentation bit 5) apply.

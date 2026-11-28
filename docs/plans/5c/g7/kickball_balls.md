@@ -1,0 +1,158 @@
+# Plan: `kickball::{ball, mayan::ball, colosseum::ball}` (from `ch/stoneballcontrol.c`, `ch/collballcontrol.c`: the balls; decomp `dd255b2`)
+
+Group 5c-7, unit 3 of 4. The group's conventions, flag views, messages,
+the twins' comparison and the demand are §0 of `kickball.md`.
+
+## 1. Summary
+
+The three ball kinds of each game (scoring, penalty, bursting; the
+Colosseum's scoring and penalty balls also come big, lifecycle bit 19):
+a ball rises out of the floor, lies loose until the nearest free slot
+picks it up, is carried by a player (attached, the attach events kick or
+drop it) or a kicker, rolls when kicked, bumps other balls, players and
+kickers, and scores, bursts or fades at a goal or a wall. 51 originals:
+24 rows are the 12 functions of the shared `kickball::ball` (§0.2), the
+Mayan blast's row is `controller::blast` (`kickball_controllers.md`
+C-F12), 20 are each game's own (10 + 10), 6 descriptors. The draw of all
+six kinds is `kickball::draw_ball` (`kickball.md` F2).
+
+## 2. Contract table
+
+Shared (`kickball::ball`, R-param over `&KickballGame`):
+
+| C | Original | Reads / writes | Calls | Stop points | Raw values | Wraps | Argument domain | Adapter | Not observable |
+|---|---|---|---|---|---|---|---|---|---|
+| C1 | `80801944` / `80801764` (state change) | r state, holder, kind; w phase, step | leaving `CARRIED`: a player holder → `detach(slot, marker)`, F13; `ROLLING` → `CARRIED` of a bursting ball: phase 20, step 2, `start_fade_out_and_delete`, B-F4, the new state `SINKING`; `start_animation(new)`; `OUT` → B-F4, fade, `spawn_dust_cloud`, B-F5 by kind (scoring 1, penalty 2) | none | – | – | states 0 to 6 | – | – |
+| C2 | `80801B00` / `80801920` | w holder `NO_HOLDER`, charge, cooldown, speed 0 | – | none | – | – | – | – | – |
+| C3 | `80802418` / `808020F4` (sinking) | r/w y, alpha, scale | y −5; alpha := `(alpha as f32 × 0.7)` as `u32` then `u8`; scale × 0.95 | the float-to-`u32` (`truncate_to_u32`) | the alpha byte | – | – | – | – |
+| C4 | `808024F8` / `808021D4` (burst) | r kind, partner | bursting only: B-F7 at the ball, B-F9, `play_one_shot(burst record)`, fade, B-F1(`SINKING`), `controller::blast(controller, position)` | the speed's compare only | – | – | – | – | – |
+| C5 | `80802588` / `80802264` | – | `emitter_from_script(position, 1, record)`, `set_emitter_asset(variant 1 ? first : second)`, `release_emitter(10)`, `play_one_shot(record)` | none | – | – | variants 1, 2 | – | – |
+| C6 | `80802614` / `808022F0` [D: K&R] | – | `create_from_script(at, 1, 2, record)` | none | – | – | – | – | – |
+| C7 | `80802648` / `80802324` | – | `create_from_script` twice (10, 5) | none | – | – | – | – | – |
+| C8 | `80802C30` / `80802764` (contacts) | r the markers around | `markers_around(position, false)` in order: the game's ball markers (not itself) → the game's bump-ball; marker kind 0 (a player) → bump-player(slot from the marker's player bits); the game's kicker marker → bump-kicker | none | the marker's kind field | – | – | the bumps as `fn` arguments (I1) | – |
+| C9 | `80802F14` / `80802A50` (release) | r/w holder, cooldown | holder set: player → `detach`; F13; holder `NO_HOLDER`; cooldown the code's "never" (1e7) | none | – | – | – | – | – |
+| C10 | `entrypoint_1` (both; attach hook) | r the ball by marker | event 3 → B-F1(`LOOSE`); event 1 → charge := frame time × value, the game's kick | none | – | – | events 1, 3; others nothing | the hook's four arguments (I17) | – |
+| C11 | `80803148` / `80802CE0` (pick-up) | r controller state, cooldown, slots, positions; w holder, cooldown, speed | in `PLAYING` or `FREE_PLAY`, cooldown 0 or `LOOSE`: per slot below the count but the holder, not holding: a player that `is_stable` and a Stony within the reach → its distance; a kicker → its distance; the least (ROM start distances); release the old holder; holder, cooldown 1.5; player → `attach(slot, marker, the game's hook)`; kicker → its kick request off; F12 with the kind; B-F1(`CARRIED`); speed 0 | none | – | – | – | – | – |
+| C12 | `8080367C` / `80803208` (on-remove) | – | B-F1(`GONE`) | none | – | – | – | – | – |
+
+Mayan (`kickball::mayan::ball`) and Colosseum (`kickball::colosseum::ball`):
+
+| C | Original | Reads / writes | Calls | Stop points | Raw values | Wraps | Argument domain | Adapter | Not observable |
+|---|---|---|---|---|---|---|---|---|---|
+| C13 | `80800DB4` (Mayan; mapping target `mayan::ball`) | → `controller::blast` | – | – | – | – | – | – | – |
+| C14 | `80801B44` / `80801964` (first update) | w behaviour bit 17, scale, rotation x/z, block 0; Colosseum: big → phase 20, step 8; alpha 0 | `set_collidable(true)`, `random_in(0, 45)` twice, B-F2; y below the floor (Mayan: the temple's own depth) | none | – | – | – | – | – |
+| C15 | `80801BE0` / `80801A20` (update) | everything of the ball | Mayan first: not a Stony → `push_main_player_out_of_sphere(position, 0, 25)`; by state: `RISING` up by 5 to the floor (the Mayan's temple floor), alpha +15 below 240 then `LOOSE` and 255; `LOOSE` B-F11, B-F8, the goal test; `CARRIED` follow the holder (a player: position, yaw, the offset, the speed from `velocity_of`; a kicker: its position, yaw), dust when moved far and `random_unit` below 0.1, the cooldown step, B-F11, a kicker with its kick request → the game's kick, its timer 0, request off; the goal test; `ROLLING` B-F8, the step along the yaw, the speed's decay, a bursting ball slow → phase, step; stopped → B-F1(`LOOSE`), B-F4; B-F11, dust, the goal test; `SINKING` B-F3; `OUT` speed −15, fade; then the roll's tilt from the speed (`sin_deg`, `cos_deg`); a bursting (Colosseum: and big) ball's phase; sparkles when drawn and `random_unit` below 0.1; the contact cooldown | the alpha's float-to-`u32` (twice, `truncate_to_u32`) | the alpha byte | – | – | – | – |
+| C16 | `808023AC` / `808020B0` [Colosseum D: the goal side's actor passed in the register] | w y | the goal side; y the floor (Mayan: the temple's); a side → the game's at-goal | none | – | – | – | the [D] call passes the ball explicitly (PORTING_GUIDE §6.5) | – |
+| C17 | `808026A0` / `8080237C` [Colosseum D: K&R, reads the actor as a float array] | r position | Mayan temple: four edges, the six ROM points within 100 → side 1, else none; both: ±675 per axis → 2, 0, 3, 1, else none | none | – | – | – | – | – |
+| C18 | `8080282C` / `808023FC` (at goal) | r/w position, speed, state | per side: inside the mouth (±183): not `SINKING` and past 720 → the game's score; past 801 → at 846, speed 0; outside: at 720, speed 0, B-F1(`OUT`); Mayan temple: outside the box → speed 0, `OUT` | none | – | – | sides 0 to 3 | – | – |
+| C19 | `80802D9C` / `808028D0` (bump ball) | r/w both positions, contact cooldown | F15 at 60; when apart and cooldown ≤ 0: Mayan `play_packed_at(sound, position, range)`, Colosseum `play_one_shot(record)`; cooldown 0.75 | none | the packed sound | – | – | – | – |
+| C20 | `80802E30` / `80802964` (bump player) | r state, the player's holding | not `CARRIED` and the slot holds a ball → F15(player's position, ball, 60; Colosseum the code's 63) | none | – | – | slot 0 to 3 | – | – |
+| C21 | `80802EA0` / `808029D8` (bump kicker) | as C20 with the kicker's slot (`kicker::slot_of`) and position | | none | – | – | – | – | – |
+| C22 | `80802FBC` / `80802AF8` (score) | r kind, the ROM team of the goal | B-F9; F11(team, event by kind; Colosseum big: 5 or 4); state `SINKING` (raw); fade | none | – | – | goal 0 to 3 [O5: the ROM row] | – | – |
+| C23 | `80803538` / `808030D0` (kick) | r holder; w yaw, speed, holder, cooldown, state | a player: its yaw, speed `remap_clamped(charge, 0, 1, 450, 900)`, `detach`, F13; a kicker: its yaw, speed from its timer (8 to 16), its timer 0, F13; state `ROLLING` (raw); `NO_HOLDER`; cooldown 0; the sound (Mayan packed, Colosseum record) | none | – | – | – | – | – |
+| C24 to C29 | `entrypoint_2`, `_3`, `_4` (both) | – | descriptors (K2): update C15, alternative `follow_path`, draw `draw_ball`, on-remove C12's hook, first update C14, spawn hook | – | – | – | – | registry rows | – |
+
+## 3. State
+
+A ball's data block 0 is `BallState` (T-B1: pick-up cooldown, kick
+charge, the model point, phase and step, contact cooldown, holder);
+the local block is `Motion` (its speed); `target_pitch` holds the
+squared carry speed, `target_yaw` the roll's yaw. No `Content` state.
+
+## 4. Types
+
+`ball::states` (T-B2 [fixed, Q-5-9]: `GONE` 0, `LOOSE` 1, `CARRIED` 2,
+`ROLLING` 3, `SINKING` 4, `RISING` 5, `OUT` 6); `BallState` (T-B1
+[fixed, R-block]); `NO_HOLDER` (the holder byte's none); the Colosseum's
+`big()` view of bit 19 (Q-5c7-4).
+
+## 5. Functions
+
+| F | Original | Rust | Status | C | Decision |
+|---|---|---|---|---|---|
+| B-F1 | `func_80801944_chstoneballcontrol`, `func_80801764_chcollballcontrol` | `ball::set_state` | merged (R-param) | C1 | preferred (Q-5c7-1) |
+| B-F2 | `func_80801B00_…`, `func_80801920_…` | `ball::reset` | merged | C2 | fixed |
+| B-F3 | `func_80802418_…`, `func_808020F4_…` | `ball::sink_step` | merged | C3 | fixed |
+| B-F4 | `func_808024F8_…`, `func_808021D4_…` | `ball::burst` | merged (R-param) | C4 | preferred |
+| B-F5 | `func_80802588_…`, `func_80802264_…` | `ball::out_emitter` | merged | C5 | fixed |
+| B-F6 | `func_80802614_…`, `func_808022F0_…` | `ball::sparkle` | merged | C6 | fixed |
+| B-F7 | `func_80802648_…`, `func_80802324_…` | `ball::burst_sparkles` | merged | C7 | fixed |
+| B-F8 | `func_80802C30_…`, `func_80802764_…` | `ball::collide` | merged (R-param) | C8 | preferred |
+| B-F9 | `func_80802F14_…`, `func_80802A50_…` | `ball::release` | merged | C9 | fixed |
+| B-F10 | `chstoneballcontrol_entrypoint_1`, `chcollballcontrol_entrypoint_1` | `ball::on_attach_event` (+ per-game hooks) | merged | C10 | fixed |
+| B-F11 | `func_80803148_…`, `func_80802CE0_…` | `ball::pick_up` | merged (R-param) | C11 | preferred |
+| B-F12 | `func_8080367C_…`, `func_80803208_…` | `ball::on_remove` (+ per-game hooks) | merged | C12 | fixed |
+| – | `func_80800DB4_chstoneballcontrol` | `controller::blast` | merged (`kickball_controllers.md` C-F12) | C13 | fixed |
+| MB-F1, CB-F1 | `func_80801B44_…`, `func_80801964_…` | `{mayan,colosseum}::ball::first_update` | ported | C14 | fixed |
+| MB-F2, CB-F2 | `func_80801BE0_…`, `func_80801A20_…` | `…::update` | ported | C15 | fixed |
+| MB-F3, CB-F3 | `func_808023AC_…`, `func_808020B0_…` | `…::check_goal` | ported | C16 | fixed |
+| MB-F4, CB-F4 | `func_808026A0_…`, `func_8080237C_…` | `…::goal_side -> Option<Goal>` | ported | C17 | fixed |
+| MB-F5, CB-F5 | `func_8080282C_…`, `func_808023FC_…` | `…::at_goal` | ported | C18 | fixed |
+| MB-F6, CB-F6 | `func_80802D9C_…`, `func_808028D0_…` | `…::bump_ball` | ported | C19 | fixed |
+| MB-F7, CB-F7 | `func_80802E30_…`, `func_80802964_…` | `…::bump_player` | ported | C20 | fixed |
+| MB-F8, CB-F8 | `func_80802EA0_…`, `func_808029D8_…` | `…::bump_kicker` | ported | C21 | fixed |
+| MB-F9, CB-F9 | `func_80802FBC_…`, `func_80802AF8_…` | `…::score` | ported | C22 | fixed |
+| MB-F10, CB-F10 | `func_80803538_…`, `func_808030D0_…` | `…::kick` | ported | C23 | fixed |
+| MB-F14 to MB-F16, CB-F14 to CB-F16 | `entrypoint_2`, `_3`, `_4` of each TU | `scoring_info`, `bursting_info`, `penalty_info` (+ entries) | ported | C24 to C29 | fixed |
+
+(`…` is the TU's suffix: `_chstoneballcontrol` for the first name,
+`_chcollballcontrol` for the second.) Rows: Mayan 26, Colosseum 25.
+Bundle: `ControllerWorld` (the balls reach the controller's block
+through their partner).
+
+## 6. Cut
+
+`kickball/ball.rs` (B-F1 to B-F12, `states`, `BallState`; about 130
+lines), `kickball/mayan/ball.rs` and `kickball/colosseum/ball.rs` (the
+ten own functions, three descriptors, the thin hooks; about 170 each).
+
+## 7. Idioms
+
+- I1 [preferred, Q-5c7-1]: `collide` takes the game's three bumps,
+  `on_attach_event` the game's kick, `pick_up` the game's attach hook as
+  `fn` arguments; the thin per-game hooks pass them.
+- I2 [fixed]: the controller is `actor_of(partner)` (looked up again after
+  any call that can change the world, D-27).
+- I3 [fixed]: the alpha's conversions are the oracle's stop points
+  (`truncate_to_u32`, then `as u8`).
+- I4 [fixed]: the Colosseum's [D] goal test is called with the ball
+  (PORTING_GUIDE §6.5; the register the C leaves is the ball).
+
+## 8. Names
+
+`ball`, `holder`, `pick_up`, `release`, `kick`, `collide`, `bump_*`,
+`check_goal`, `goal_side`, `at_goal`, `score`, `burst`, `sink_step`,
+the states as in §4; "big" for the Colosseum's bit-19 balls.
+
+## 9. Spec / adapter
+
+- The update by state, each with a ball and its controller (blocks set);
+  the carry with a player stub and with a kicker actor.
+- Stubs: attach and detach, the particles, sounds, `markers_around`
+  (fed in the original's order), `random_unit`.
+- DEVIATIONS rows: none beyond the shared ROM-row panics.
+
+## 10. Rejected
+
+- One ball update over both games (they differ: the main player's push,
+  the temple, the big balls; 5-0 §10).
+- A typed enum of the ball's states with `match` that panics on the
+  others (Q-5-9: the do-nothing arm).
+
+## 11. Open questions
+
+- **Q-5c7-9 (as read; for the porter).** (1) The Mayan count (M-F8)
+  zeroes counts 0 to 2 but increments count 3 from the ROM start row
+  (`GameTables::count_start`): kept. (2) The Colosseum's goal test
+  `8080237C` is called without an argument and reads the ball's position
+  as a float array from the register (C16, C17): ported with the ball
+  passed. Neither needs a decision unless the author wants the first as
+  a DEVIATIONS row.
+
+## 12. Checks
+
+- [x] 51 rows (26 + 25); aliases on the shared and own functions
+      (`cargo check`: `src/kickball/ball.rs`, `mayan/ball.rs`,
+      `colosseum/ball.rs`).
+- [x] Stop points: C3, C15 (the alpha's conversions).
+- [x] [D] marks: C6, C16, C17.

@@ -1,0 +1,207 @@
+# Plan: `subsystems::minigame::zubbas_nest` with `zubbas_nest::zubba` (from `ch/waspnestgame.c`, decomp `dd255b2`)
+
+Group 5c-9; the group's shared sections are §0 of `balloon_burst.md`.
+
+## 1. Summary
+
+The Zubbas' nest: the **controller** (actor 0x1E3) explains the game
+(with a demonstration the first time), runs a 60-second round in which
+zubbas come in waves from above or out of the three nests and are shot
+for one to three points each, gives a Cheato page at 40 and a jiggy at
+50, keeps the buzz of the two zubbas nearest to the camera, and ends
+with the result; the **zubba** (actor 0x1E4) hovers or flies at its
+target, bounces off the walls, falls and lands when shot, and leaves when
+the game is over. 31 functions.
+
+## 2. Contract (ids C)
+
+The controller's local block (`NestLocal`, T2) holds the reward point
+(prop 0x201), the score and the zubbas alive (both written by the
+zubbas through the controller's actor). Data block 0 (`NestState`, T3):
+the two nearest zubbas and their distances (−1 none), the buzz handles,
+the sub game, the nests. Timer slot 0 is the round's; `timer` the wait
+for the reward. The zubba's local block (`ZubbaLocal`, T4): its target,
+the hover's phases, and +0x28 as velocity or hover axis (O3);
+`kind_value` its type (the points: 1 to 3, 0 the demonstration's);
+`partner` the controller; `target_yaw` the yaw it turns to;
+`kind_behaviour_bit` the side of the last bounce. `is_collected` and
+`spawned_state` (`D0A9C`, `D0B68`) by 5a-5's names; this TU reads them
+as "given" and "collected" (a reward is pending while given and not
+collected), which supports Q-5a5-1 as 5c-5 found. No row has a stop
+point, a wrap or a random draw unless it says so.
+
+| Id | Original | Reads / writes | Calls, in order | Raw values | Domain | Adapter | Not observable |
+|---|---|---|---|---|---|---|---|
+| C1 | `chwaspnestgame_entrypoint_0`, `_1` | – | – | the descriptors: controller (update C5, empty update, empty draw, on-remove C4, first C3, spawn hook, message C6); zubba (the animation table of T1, update C27, empty update, `draw_with_message_setup`, on-remove C26, handlers getter, first C25, spawn hook, message C28) | – | the registry's rows | – |
+| C2 | `80800018` (state change; 83 lines) | local, block, `timer` | **2**: clear flag 0; `sub_game_close`; set flag 0x6E6; `unlock_replay_entry(0x73)`; `set_music(12)`; `set_main_player_control_lock(0)`; alive := 0, score := 0; `start_timer(0, 60.0, 60)`; `show_timer(0, true)`; `reset_counter(0xF5, 0)`. **3**: record := `submit_record(HIGHER_IS_BETTER, 0x87, score)`; lock 2; `frame_players(5, 1, 0)`; `send_to_actor_id(ZUBBA, GAME_OVER, 0)`; (dialog, track) := helper `result_dialog(record)`: replay → by the record 0x144E (better, 0x16), 0x144F (equal, 0x17), 0x1450 (0x17); page not given and score ≥ 40 → 0x140A (0x16); jiggy not given and ≥ 50 → 0x140C (0x16); else rewards missing → score 0: 0x1410, 1: 0x144C, more: 0x140E (0x17); record beaten → 0x140D (0x16); else score ≠ 0 → 0x140F, 0 → 0x1410 (0x17); `set_music(0)`; `start_track(track)`; `say(marker, dialog, 6, None, 0x99)`. **5**: lock 0; `sub_game_close`; `timer` := 0.5. Then `start_animation(state)` (every state) | `is_collected` read up to four times in the C's order (page, jiggy, jiggy, page) | states 1..5; scores 0, 1, 39, 40, 49, 50; each reward combination; record results | – | – |
+| C3 | `808002EC` (first update) | local, block | `props_of_id(0x201)`: the first one's position → reward point; both nearest cleared (`clear`), distances −1; per nest i: `props_of_id_and_selector(0x1C0, 0x33 + i)`: the first one's position; `sub_game_start(game, NONE)`; `sub_game_hide_timer(0)` | none found: the C copies an uninitialised buffer [port: panic, outside the domain] | – | – | – |
+| C4 | `80800400` (on remove) | block | both buzz handles := 0 (not released); `sub_game_hide_timer(0)`; game open → `sub_game_close`; `set_music(0xC)` | – | – | – | – |
+| C5 | `8080047C` (update) | block, local, state, `timer` | per nearest i: distance > 0 → handle 0 → handle := `run_script(0, nearest[i], buzz sound)`; `wander_pitch(handle, state 2 ? (1.0, 1.1) : (0.8, 0.9), 0.05)`; `run_script(handle, nearest[i], none)`; distance := −1. **2**: `set_counter_value(0xF5, score, 0)`; alive < 10 and **random** `chance(0.1)` → n := 1, **random** roll < 0.1667 → 3, < 0.5 → 2; `defer_message(actor, n)`; `timer_expired(0)` → C2(3). **5**: a reward given and not collected (jiggy, then page) → nothing; else `step_timer_or_expire(timer)` → lock 2, `frame_players`, `say(0xCEB, 0x46)`, `start_animation(3)` | the chance's literal is the C's (a float just below 0.1); the roll only after the chance | states 1, 2, 5, others; alive 9, 10 | – | – |
+| C6 | `80800724` (message hook) | block, local, `timer` | `ACTIVATED`: a reward pending → `timer` := 0.5, state 5; else lock 2; replay → `frame_players`, `say(0x144D, 6)`; flag 0x6E6 → `frame_players`, `say(0x144B − missing rewards, 6)`; else `run_shot(game, 8, 0x20, None)`, `say(0x1407 − missing rewards, 6)`, set flag 0, `defer_message(actor, 0)`; then C2(1). `AFTER_LOOP`: argument > 0 → C10(argument); < 0 → C11(−argument); 0 → C8. `DIALOG_ENDED` → C14(high, low). `DIALOG_CHOICE` → C13, its result. `DIALOG_STEP`: step := low half; `send_to_actor_id(ZUBBA, GAME_OVER, 0)`; `run_shot(game, demonstration_shot(step), 0x20, None)`; `defer_message(actor, −step)`. `SHOT_END` → C12, its reply. `DIALOG_SHOT` → `show_intro(low, high unsigned)`, its result. `PLAYER_DIED`: not replay → 0; else `send_to_actor_id(ZUBBA, GAME_OVER, 0)`, `say(0xCEB, 0x46)`, `start_animation(3)`. Handled 1, others 0 | missing rewards = (page not given) + (jiggy not given), subtracted from the text id; the step indexes the type table from word 3 (T1) | each message; rewards 0, 1, 2 missing; steps 1..3 (others read beside the table: outside the domain) | – | – |
+| C7 | `80800AF8` (spawn a zubba) | the new zubba | `spawn_at_point(ZUBBA, position, 0)`; partner := the controller's marker; target := `target`; `kind_value` := type; `set_model(zubba, model(type), 0)`; returns the zubba | **stop point**: the spawn's conversion (O9); the C passes the controller by reference (re-read, [D] as balloon burst's C12); no new actor: the C writes through null [port: panic] | types 0..3 | – | – |
+| C8 | `80800B80` (the demonstration's zubba) | partner, the zubba's behaviour bit 20 | `player_position`, `set_xz_direction(main player's yaw (`func_80090010`), 300)`, y := 100, `add_assign`: a point the C computes and does not use (pure reads; kept, §6.7 allows leaving it out); C7(the controller's position, the same as target, type 0); partner := the zubba; the zubba's behaviour bit 20 := false (Q-5c9-3) | – | – | – | the unused point |
+| C9 | `80800C00` (random vector) | – | **random** x, y, z each `next_float_in(−100, 100)` in that order; `set_length(length)` | `set_length` of a zero vector (bt-core's) | – | – | – |
+| C10 | `80800C7C` (spawn from above) | local | centre := C9(500) + 1950 up; direction := C9(100); the segment centre ± direction × 100 (`add_scaled`); `segment_cylinder_intersection(start, end, (0, −600, 0), 4000, 5100)` → hit: point −= direction, target += direction; C7(point, target, type); alive += 1 | six draws in order; the two outputs are separate arrays (PORTING_GUIDE's split by use) | hit or not | – | – |
+| C11 | `80800D7C` (spawn at a nest) | block | point := nests[nest − 1]; C7(point, point, nest) | nest outside 1..3 reads beside the table [outside the domain] | nests 1..3 | – | – |
+| C12 | `80800DE4` (shot end) | local | shot 0: jiggy not given and score ≥ 50 → `frame_players`, `say(0x140B, 4)`, reply 4; else C2(5), reply 4. Shot 4: C2(5), reply 4. Others: reply 3 | K&R; the actor typed as bytes | shots 0, 4, others; score 49, 50 | – | – |
+| C13 | `80800EB8` (dialog number) | local | 0x1405, 0x1449 → answer ≠ 0 ? 50 : 40; 0x1406, 0x144A → 50; 0x1409 → 60; 0x140E, 0x144C → score; 0x140F, 0x1450: answer 0 → score; all others (and those with answer ≠ 0) → `record(0x87)` | the record's `i16` widened | – | – | – |
+| C14 | `80800F98` (dialog ended; 108 lines) | block, local | helper `follow_dialog` → (next, options), the calls of the arms in the C's order: 0x1405..0x1407 → `frame_players`, (0x1408, 0x46). 0x1408: answer 1 → (0x1409, 4), `run_shot(game, 0xC, 0x20, None)`; else (0xCEC, 4), `send_to_actor_id(ZUBBA, GAME_OVER, 0)`. 0x1409: `send_to_actor_id(…)`, `frame_players`, then as 0x1449. 0x1449, 0x144A, 0x144B, 0x144D → (0xCEC, 4). 0xCEC → C2(2). 0xCEB: replay → answer 1 restart, else leave; else lock 0, C2(4), `go_to(answer 1 ? (0x139, 1) : (0x136, 0x13))`. 0x140A → `spawn_collectible(PAGE, reward point, 1, None)`, `run_shot(game, 0, 0x20, None)`. 0x140B, 0x140C → `spawn_collectible(JIGGY, None, 1, None)`, `run_shot(game, 4, 0x20, None)`. The result dialogs (0x140D..0x1410, 0x144C, 0x144E..0x1450) → (0xCEB, 0x46). Then next ≠ 0 → `say(marker, next, options, None, 0x99)` | the fall-through of 0x1409 into 0x1449's arm (the C's) | each dialog; answers 1 and others; replay | – | – |
+| C15 | `80801260` (report a kill) | the controller's local | score += points; alive −= 1 | declared `int` without a return [D]; K&R (a marker word) | – | – | – |
+| C16 | `8080129C` (report a zubba gone) | the controller's local | alive −= 1 | – | – | – | – |
+| C17 | `808012C8` | – | nothing | – | – | – | – |
+| C18 | `808012D0` (face the player) | `target_yaw` | `player_or_camera_position`; `target_yaw` := `yaw_towards(zubba, point)`; `turn_yaw(0.1, 4, 180)`; C17 | – | – | – | – |
+| C19 | `80801324` (rescale) | – | length ≠ 0 → `scale_assign(vector, new / length)` | the vector as a word in the C | 0 and not | – | – |
+| C20 | `80801364` (zubba state change) | local, rotation | state 2 and the new ≠ 5 → `release_shared(10)`; by the new: 2 → `acquire_shared(10)`; 1 → axis := (player z − z, 0, player x − x) (`player_position`), `normalize`, phases := 0, axis y := 1, target := position; 5 → `set_collidable(false)`; 3 → `play_script_at(position, hit sound)`, `set_collidable(false)`; 4 → `play_script_at(position, land sound)`, pitch := 0; 6 → velocity cleared; 7 → `start_fade_out_and_delete`; then `play_animation(state)` | axis y is set after the normalisation (the C's order: a unit vector in x-z with y 1) | each pair of states | – | – |
+| C21 | `808014BC` (integrate) | position, velocity | per axis: position += v × dt + a × dt × dt; then v += a × dt | the C's sums in order (x, y, z; positions then velocities) | – | – | – |
+| C22 | `80801590` (approach; returns arrived) | velocity, position, bounce bit | to := target − position; d := `length`; C19(to, d, d < 2r ? 8 × max : 2 × max); old := position; C21(to); speed := `length(velocity)` > max → C19(velocity, speed, max); new := position; bounce bit set → new := position; else new := old, old := position; `map_segment_hit(old, new, hit, 0x20020)` → bit := not bit; angles := yaw and tilt of the hit's normal (`func_800F1988`, bt-core `yaw_and_tilt_of_vector`), roll 0; emitter := `run_script(None, new, None, 1.0, bounce puff)`; `set_initial_rotation(angles as i16)`; `spawn(emitter, 1)`; `play_script_at(position, bounce sound)`. Returns d < r / 2 | the angles truncated to `i32` then to `i16` (wrap); the segment's direction depends on the bit | hit or not; bit set or not; d around 2r and r/2 | – | – |
+| C23 | `808017DC` (fall) | position, velocity | acceleration (0, −g, 0); old := position; C21; test → `map_segment_hit(old, position, hit, 0x20020)` as bool; else false | – | – | – | – |
+| C24 | `80801880` (hover) | local, position | phase horizontal += speed × dt; phase vertical += speed × dt; x := centre x + axis x × amp × `cos_degrees(horizontal)`; z := centre z + axis z × amp × `cos_degrees(horizontal)`; y := centre y + axis y × amp × `sin_degrees(vertical)` | the C addresses the actor as an array of floats (the fields of T4 by offset) | – | – | – |
+| C25 | `80801954` (zubba's first update) | – | `distance_squared(target, position)` > 1 → C20(2), else C20(1); flag 0 → `set_collidable(false)` | – | – | – | – |
+| C26 | `808019D4` (zubba's on remove) | state | state 2 or 5 → `release_shared(10)` | – | – | – | – |
+| C27 | `80801A10` (zubba's update) | state | **1**: C31, C18, C24(50, 240, 190). **2**: C31, C30, C22(100, 500) arrived → not flag 0: C16(partner), `mark_marker_for_deletion(marker)`, return; flag 0: C20(1). **5**: C31, C30, C22(200, 2000) arrived → `mark_marker_for_deletion`. **3**: C17, C23(1000, true) → C20(4). **4**: `is_stopped` → C20(7). **6**: C31, C23(500, true) → C20(7) | – | each state | – | – |
+| C28 | `80801B9C` (zubba's message hook) | – | `TOUCHED` → `play_script_at(position, touch sound)`, 1. `SHOT` → player := `owner_of(egg marker)`; `show_score(type, player, position, 1)`; C15(partner, type); C20(3); 1. `GAME_OVER`: state 2 → C20(5); 1 → C20(6); 1. `PRE_DRAW`: state 2 or 5 → `apply_shared(actor, 10, argument)`, else `standard_pre_draw`; 1. Others 0 | – | each message and state | – | – |
+| C30 | `80801CE4` (face the velocity) | rotation | `pitch_and_yaw_of_vector(velocity)` → pitch := −pitch, yaw := yaw | `int` without a return [D] | – | – | – |
+| C31 | `80801D28` (report as nearest) | the controller's block | d := `distance(position, camera position)` (`func_800E3980`); i := the first slot with distance < 0 or d < distance; i < 2 → shift slot 0 to 1 when i is 0; slot i := (position, d) | – | the slots' four orders | – | – |
+
+Exceptions to O6/O7: none. O9: C7 (C8, C10, C11 through it). The id
+C29 is not used.
+
+## 3. State (ids T)
+
+- **T1 `ZubbasNestData`** (`Content::minigames.zubbas_nest`, ROM): the
+  type table (eight halfwords: the models by type and, from word 3, the
+  demonstration's shots by step; one table, the C reads both through two
+  symbols), the zubba's animation table, five sound records (buzz, hit,
+  land, bounce, touch) and the bounce's particles. No variables.
+
+## 4. Types (ids T)
+
+```rust
+/// T2. The controller's local block.
+pub struct NestLocal { pub reward_point: Vec3, pub score: i32, pub unread_28: [u32; 3], pub alive: i32 }
+/// T3. The controller's data block 0.
+pub struct NestState {
+    pub nearest: [Vec3; 2], pub distances: [f32; 2], // NO_DISTANCE = −1
+    pub buzz: [u8; 2], pub unread_22: [u8; 2],
+    pub sub_game: SubGame,                           // +0x24
+    pub nests: [Vec3; 3],                            // +0x3C
+}
+/// T4. The zubba's local block; `motion` (+0x28) is the velocity or the hover axis (O3).
+pub struct ZubbaLocal { pub target: Vec3, pub phase_vertical: f32, pub motion: Vec3, pub phase_horizontal: f32 }
+impl ZubbaLocal { pub fn velocity(&mut self) -> &mut Vec3; pub fn hover_axis(&mut self) -> &mut Vec3; }
+// states: INTRO 1, PLAYING 2, RESULT 3, LEAVING 4, AWAITING_REWARD 5;
+// zubba::states: HOVERING 1, ATTACKING 2, FALLING 3, LANDED 4, LEAVING 5, DROPPING 6, FADING 7
+pub mod messages { pub const GAME_OVER: Message = Message(0x45); } // provisional, Q-5c9-2
+```
+
+## 5. Functions (ids F)
+
+| Id | Original | Rust item | Kind | Row | |
+|---|---|---|---|---|---|
+| F1 | `chwaspnestgame_entrypoint_0` | `nest_info` (with `nest_entry`) | ported | C1 | fixed |
+| F2 | `80800018` | `change_state(world, actor, state: AnimationIndex)`; helper `result_dialog(world, actor, record: RecordResult) -> (TextId, i32)` | ported, helper (83 lines) | C2 | fixed / preferred |
+| F3 | `808002EC` | `first_update` | ported | C3 | fixed |
+| F4 | `80800400` | `on_remove` | ported | C4 | fixed |
+| F5 | `8080047C` | `update` | ported | C5 | fixed |
+| F6 | `80800724` | `on_message` | ported | C6 | fixed |
+| F7 | `80800AF8` | `spawn_zubba(world, controller, position, target, zubba_type) -> ActorIndex` | ported | C7 | preferred |
+| F8 | `80800B80` | `spawn_demonstration_zubba` | ported | C8 | preferred |
+| F9 | `80800C00` | `random_vector(world, length) -> Vec3` | ported, O6 | C9 | preferred |
+| F10 | `80800C7C` | `spawn_from_above(world, actor, zubba_type)` | ported | C10 | preferred |
+| F11 | `80800D7C` | `spawn_at_nest(world, actor, nest)` | ported | C11 | preferred |
+| F12 | `80800DE4` | `shot_end(world, actor, shot) -> i32` | ported | C12 | fixed |
+| F13 | `80800EB8` | `dialog_number -> i32` | ported | C13 | fixed |
+| F14 | `80800F98` | `dialog_ended`; helper `follow_dialog(world, actor, dialog, answer) -> (i32, i32)` | ported, helper (108 lines) | C14 | fixed / preferred |
+| F15 | `80801260` | `report_kill(world, controller: Option<MarkerId>, points)` | ported | C15 | preferred |
+| F16 | `8080129C` | `report_gone(world, controller)` | ported | C16 | preferred |
+| F17 | `chwaspnestgame_entrypoint_1` | `zubba::zubba_info` | ported | C1 | fixed |
+| F18 | `808012C8` | `zubba::idle_step` (empty) | ported | C17 | preferred |
+| F19 | `808012D0` | `zubba::face_player` | ported | C18 | preferred |
+| F20 | `80801324` | `zubba::rescale(vector, length, new_length)` | ported | C19 | preferred |
+| F21 | `80801364` | `zubba::change_state` | ported | C20 | fixed |
+| F22 | `808014BC` | `zubba::integrate(world, actor, acceleration)` | ported | C21 | preferred |
+| F23 | `80801590` | `zubba::approach(world, actor, radius, max_speed) -> bool` | ported | C22 | preferred |
+| F24 | `808017DC` | `zubba::fall(world, actor, gravity, test_hit: bool) -> bool` | ported | C23 | preferred |
+| F25 | `80801880` | `zubba::hover(world, actor, amplitude, speed_horizontal, speed_vertical)` | ported | C24 | preferred |
+| F26 | `80801954` | `zubba::first_update` | ported | C25 | fixed |
+| F27 | `808019D4` | `zubba::on_remove` | ported | C26 | fixed |
+| F28 | `80801A10` | `zubba::update` | ported | C27 | fixed |
+| F29 | `80801B9C` | `zubba::on_message` | ported | C28 | fixed |
+| F30 | `80801CE4` | `zubba::face_velocity` | ported | C30 | preferred |
+| F31 | `80801D28` | `zubba::report_nearest` | ported | C31 | preferred |
+
+31 originals, 31 entry points. Bundle `ZubbasNestWorld` over
+`ActorWorld`, `LocalsWorld`, `ContentWorld`, `ProgressWorld`,
+`PlayerWorld`, `TalkWorld`, `TimerWorld`, `SessionWorld`,
+`CollectiblesWorld` (and 5a-5's spawn), `SoundWorld`, `RenderWorld`,
+`FrameworkWorld`, `SpatialWorld`, `MinigameWorld`, the UI.
+
+## 6. The cut
+
+`zubbas_nest.rs` (F1 to F16), `zubbas_nest/zubba.rs` (F17 to F31): the
+mapping's two targets. F2 gets the result dialog's choice as a helper
+(it holds the four reward tests); F14 gets the arms' calls and the next
+dialog as a helper, the `say` stays in the entry (one call after the
+`match`, as the C).
+
+## 7. Idioms
+
+- C2: `match state` for the arms, `start_animation(state)` after it for
+  every state.
+- C6: the text ids "minus the missing rewards" as `TextId(base −
+  missing)` with `missing` a sum of two `u16::from(bool)`.
+- C14: the fall-through of 0x1409 as an arm that does its two calls and
+  then the 0x1449 group's assignment (no shared label).
+- C22: the swap of `old` and `new` by the bounce bit as one `let (from,
+  to) = if bit { (old, position) } else { (position, old) }` (the C's
+  values: with the bit `new` is the position; else the segment runs from
+  the position back to the old point).
+
+## 8. Names (ids N)
+
+N1 `ZUBBA` (0x1E4), `REWARD_PROP` (0x201), `NEST_PROP` (0x1C0,
+selectors 0x33 to 0x35), `JIGGY` (`CollectibleRef(0x4B, 1)`), `PAGE`
+(`CollectibleRef(0x18, 4)`), `RECORD` (0x87), `PAGE_SCORE` (40),
+`JIGGY_SCORE` (50), `MOST_ALIVE` (10), `ROUND_SECONDS` (60). N2 flags
+`PLAYED_ONCE` (0x6E6), demonstration (0). N3 the exits (0x139, 1) and
+(0x136, 0x13), replay entry 0x73, the counter 0xF5. N4 texts by C2, C6,
+C14 (intro 0x1405..0x1407, replay intros 0x1449..0x144B, rules 0x1408,
+demonstration 0x1409, the results 0x140A..0x1410, 0x144C..0x1450,
+`READY` 0xCEC, `PLAY_AGAIN` 0xCEB). N5 `SHARED_ANIMATION` (10).
+
+## 9. For the specification and the adapter
+
+- The zubba's local block as a `[[state]]` with the +0x28 view chosen
+  by the state (O3).
+- C5: the chance and the wave roll (two draws, the second only after
+  the first passes); C9, C10: six draws per wave from above.
+- C7: positions outside the `i32` range (O9).
+- C22: the angles' wrap to `i16`.
+- C3, C11: no prop, nests outside 1..3: outside the domain.
+
+## 10. Considered and rejected
+
+- Dropping C8's unused point (§6.7): it is two reads of the player and
+  pure vector work; kept for the stub log's order of calls (the player
+  reads are stubs in the tests).
+- `Option<f32>` for the distances: the C tests the sign and writes −1;
+  the update and the zubba test them differently (`> 0`, `< 0`), so
+  `NO_DISTANCE` keeps both tests as the C.
+- Merging C15 and C16: different originals, both with callers.
+
+## 11. Open questions
+
+- Behaviour bit 20 (C8): Q-5c9-3.
+- Message 0x45 (`GAME_OVER`, the nest to its zubbas): Q-5c9-2.
+- 5a-5's Q-5a5-1: this TU's reading supports it (no new question).
+
+## 12. Checks
+
+- [x] every function has a row and an F id (31)
+- [x] stop points: C7 (O9)
+- [x] random draws named in order (C5, C9, C10)
+- [x] raw values named (the text ids by subtraction, the type table's
+      second symbol, the K&R calls, the missing return, the `i16` wrap)
+- [x] no values of initialised data, no quoted C
+- [x] declarations in the scratch crate (`src/zubbas_nest.rs`,
+      `src/zubbas_nest/zubba.rs`); `cargo check` passed
