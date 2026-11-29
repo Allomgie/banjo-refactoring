@@ -40,6 +40,20 @@ type = "u8"
 special = [0, 1, 0x7F, 0x80, 0xFF]
 
 [[state]]
+name = "statue_value"
+global = "D_80127068"
+type = "f32"
+range = [-1000.0, 1000.0]
+special = [0.0, -0.0, 1.0]
+
+[[state]]
+name = "clockwork_value"
+global = "D_8012706C"
+type = "f32"
+range = [-1000.0, 1000.0]
+special = [0.0, -0.0, 1.0]
+
+[[state]]
 name = "torpedo_time"
 global = "D_80127070"
 type = "f32"
@@ -243,3 +257,118 @@ inputs = [
   { name = "mark", type = "i32", special = [0, 1, 0xFF, 0x100, -1, 0x7FFFFFFF] },
 ]
 notes = "Stores the low byte (0x100 stores 0, -1 stores 0xFF)."
+
+[[function]]
+original = "func_8009E9FC"
+rust = "PlayerHandover::set_boots_time"
+inputs = [
+  { name = "time", type = "f32", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] },
+]
+notes = "Stores the time."
+
+[[function]]
+original = "func_8009EA14"
+rust = "PlayerHandover::clockwork_value"
+returns = "f32"
+inputs = []
+notes = "The clockwork Kazooie's value."
+
+[[function]]
+original = "func_8009EA94"
+rust = "PlayerHandover::set_clockwork_value"
+inputs = [
+  { name = "value", type = "f32", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] },
+]
+notes = "Stores the value."
+
+[[function]]
+original = "func_8009EA7C"
+rust = "PlayerHandover::statue_value"
+returns = "f32"
+inputs = []
+notes = "The statue state's value."
+
+[[function]]
+original = "func_8009EB00"
+rust = "PlayerHandover::set_statue_value"
+inputs = [
+  { name = "value", type = "f32", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] },
+]
+notes = "Stores the value."
+
+[[function]]
+original = "func_8009EAA0"
+rust = "PlayerHandover::set_mumbo_casting"
+inputs = [
+  { name = "casting", type = "i32", special = [0, 1, 0xFF, 0x100, -1, 0x7FFFFFFF] },
+]
+notes = "Stores the low byte (0x100 stores 0, -1 stores 0xFF)."
+
+[[function]]
+original = "func_8009EAF4"
+rust = "PlayerHandover::set_shoes_mode"
+inputs = [
+  { name = "mode", type = "u32", special = [0, 1, 0xFF, 0x100, 0x1FF, 0xFFFFFFFF] },
+]
+notes = "Stores the low byte (0x100 stores 0)."
+
+[[function]]
+original = "func_8009E880"
+rust = "PlayerHandover::reset_for_free"
+inputs = []
+notes = "Arrival 1, mark 0, transformation 1, boots', trainers' and egg times 0.0."
+
+[[function]]
+original = "func_8009E9A8"
+rust = "PlayerHandover::clear_shoe_times"
+allow = ["func_8009E9FC", "func_8009EB0C"]
+inputs = []
+notes = "Both shoe times 0.0, through the two setters (run for real)."
+
+[[function]]
+original = "func_8009E9A0"
+rust = "level_entered"
+inputs = []
+notes = "Empty (jr ra): the record is left as it is."
+
+[[function]]
+original = "func_8009E8B4"
+rust = "reset_for_session"
+inputs = []
+stubs = [
+  { callee = "func_800C6E58", args = [] },
+]
+notes = "One call: the abilities' hook."
+
+[[function]]
+original = "func_8009E8D4"
+rust = "reset_for_game"
+allow = ["func_8009EAE8"]
+inputs = []
+stubs = [
+  { callee = "func_800C6E60", args = [] },
+  { callee = "func_800D3B60", args = [], returns = "u8", value = "random" },
+  { callee = "func_800DA524", args = ["u32"] },
+]
+notes = "The abilities' reset, the session's starting transformation, every field, the flag 0x3EC cleared, then the ride's setter with 0 (the flag's call sits between the stores and the ride)."
+
+[[function]]
+original = "func_8009EA2C"
+rust = "is_dragon_kazooie"
+returns = "i32"
+inputs = []
+stubs = [
+  { callee = "func_800DA298", args = ["u32"], returns = "i32", value = "random_bool" },
+]
+notes = "The flag 0x3EC."
+
+[[function]]
+original = "func_8009EAAC"
+rust = "set_dragon_kazooie"
+inputs = [
+  { name = "value", type = "i32", special = [0, 1, -1, 0x7FFFFFFF] },
+]
+stubs = [
+  { callee = "func_800DA3B8", args = ["u32", "i32"] },
+]
+notes = "Stores the raw value in the flag 0x3EC; the original has no return (the plan's D)."

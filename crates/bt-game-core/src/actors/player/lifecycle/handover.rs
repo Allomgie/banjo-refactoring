@@ -1,8 +1,12 @@
 //! What a player hands over to the next map.
 //!
 //! Provenance: `core2/1E78170.c` (the hand-over record `D_80127040` to `D_80127083`), plan
-//! `4c/g2/handover.md` F1. This step (4c K0-a) ports the record's 21 accessors of the plan's 28
-//! (the rest are the other steps' or are the reset/free functions, which need world traits).
+//! `4c/g2/handover.md` F1 to F7: all 35 functions. Step K0-a ported the record's 21 accessors; the
+//! rest (this step) adds the other 7 accessors, the reset of a freed player
+//! ([`PlayerHandover::reset_for_free`]), the resets of a new session and a new game
+//! ([`reset_for_session`], [`reset_for_game`]), the shoes' reset
+//! ([`PlayerHandover::clear_shoe_times`]), the level's empty entry ([`level_entered`]) and the
+//! game flag of the dragon Kazooie ([`is_dragon_kazooie`], [`set_dragon_kazooie`]).
 //!
 //! Equivalence decisions:
 //! - The record is one field per global; the byte setters store the low byte of the `int`/`u32`
@@ -10,10 +14,30 @@
 //!   getter of the ride sign-extends the `s16` (C1).
 //! - Typed ids narrow the oracle domain (`TransformationId`, `Arrival` are bytes): the spec draws
 //!   the byte's whole domain.
-//! - `func_8009EADC` is declared `int` without a `return` (the plan's D): the port returns
-//!   nothing; no caller reads the value.
+//! - `func_8009EADC` and `func_8009EAAC` are declared `int` without a `return` (the plan's D): the
+//!   port returns nothing; no caller reads the value.
+//! - The resets that call other subsystems go through the world: the ability resets and the
+//!   game flag through [`ProgressWorld`], the session's starting transformation and the starting
+//!   abilities through the narrow [`HandoverWorld`] (the original's `func_800D3B60` and
+//!   `func_800C6E60`, which no service trait carried yet).
+//! - `func_8009E9A0` is an empty function the level's entry still calls; it is kept (C5).
+//! - The padding bytes `D_80127079` to `D_8012707B` have no reader and no writer: no field (O10).
 
-use crate::actors::player::TransformationId;
+use crate::actors::player::{PlayersState, TransformationId};
+use crate::subsystems::progress::{GameFlag, ProgressWorld};
+
+/// The game flag of the dragon Kazooie (`FLAG_3EC_ABILITY_DRAGON_KAZOOIE`).
+const DRAGON_KAZOOIE: GameFlag = GameFlag(0x3EC);
+
+/// What the resets of the hand-over ask of other subsystems and no other service trait carries.
+pub trait HandoverWorld {
+    /// `func_800C6E60` (4b-4's `Progress::grant_starting_abilities`). Learns and marks used the
+    /// abilities a new game starts with.
+    fn grant_starting_abilities(&mut self);
+    /// `func_800D3B60` (`core2/1EAD060.c`). The transformation the session starts a game as: the
+    /// byte `D_8012B3F3`.
+    fn session_start_transformation(&mut self) -> TransformationId;
+}
 
 /// T34. The player's hand-over (`D_80127040` to `D_80127083`; game state, all zero at boot).
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -108,6 +132,11 @@ impl PlayerHandover {
         self.boots_time
     }
 
+    #[doc(alias = "func_8009E9FC")]
+    pub fn set_boots_time(&mut self, time: f32) {
+        self.boots_time = time;
+    }
+
     /// The turbo trainers' time left.
     #[doc(alias = "func_8009E988")]
     pub fn trainers_time(&self) -> f32 {
@@ -142,10 +171,38 @@ impl PlayerHandover {
         self.torpedo_time = time;
     }
 
+    /// The clockwork Kazooie's value.
+    #[doc(alias = "func_8009EA14")]
+    pub fn clockwork_value(&self) -> f32 {
+        self.clockwork_value
+    }
+
+    #[doc(alias = "func_8009EA94")]
+    pub fn set_clockwork_value(&mut self, value: f32) {
+        self.clockwork_value = value;
+    }
+
+    /// The statue state's value.
+    #[doc(alias = "func_8009EA7C")]
+    pub fn statue_value(&self) -> f32 {
+        self.statue_value
+    }
+
+    #[doc(alias = "func_8009EB00")]
+    pub fn set_statue_value(&mut self, value: f32) {
+        self.statue_value = value;
+    }
+
     /// Whether Mumbo's spell runs, as the byte stored.
     #[doc(alias = "func_8009EA20")]
     pub fn mumbo_casting(&self) -> u8 {
         self.mumbo_casting
+    }
+
+    /// Stores the low byte of the casting flag.
+    #[doc(alias = "func_8009EAA0")]
+    pub fn set_mumbo_casting(&mut self, casting: i32) {
+        self.mumbo_casting = casting as u8;
     }
 
     /// How the player arrives in the next map.
@@ -187,6 +244,83 @@ impl PlayerHandover {
     pub fn shoes_mode(&self) -> u8 {
         self.shoes_mode
     }
+
+    /// Stores the low byte of the shoes' mode.
+    #[doc(alias = "func_8009EAF4")]
+    pub fn set_shoes_mode(&mut self, mode: u32) {
+        self.shoes_mode = mode as u8;
+    }
+
+    /// The free of a player: it arrives plain, as the first transformation, with no first person
+    /// mark and no time left on the boots, the trainers and the eggs.
+    #[doc(alias = "func_8009E880")]
+    pub fn reset_for_free(&mut self) {
+        self.arrival = Arrival::PLAIN;
+        self.first_person_mark = 0;
+        self.transformation = 1;
+        self.boots_time = 0.0;
+        self.trainers_time = 0.0;
+        self.egg_time = 0.0;
+    }
+
+    /// Ends the time left on the boots and the trainers.
+    #[doc(alias = "func_8009E9A8")]
+    pub fn clear_shoe_times(&mut self) {
+        self.set_boots_time(0.0);
+        self.set_trainers_time(0.0);
+    }
+
+    /// The stores of a new game, in the original's order: the transformation the session starts
+    /// as, then every other field but the ride (the caller sets it last).
+    fn begin_new_game(&mut self, transformation: TransformationId) {
+        self.set_transformation(transformation);
+        self.boots_time = 0.0;
+        self.trainers_time = 0.0;
+        self.egg_time = 0.0;
+        self.backpack_occupied = 0;
+        self.arrival = Arrival::NONE;
+        self.first_person_mark = 0;
+        self.shoes_mode = 0;
+        self.mumbo_casting = 0;
+        self.egg = 1;
+        self.statue_value = 0.0;
+        self.clockwork_value = 0.0;
+        self.torpedo_time = 0.0;
+    }
+}
+
+/// A new session: the abilities' reset hook (empty in the game, kept as the entry).
+#[doc(alias = "func_8009E8B4")]
+pub fn reset_for_session<W: ProgressWorld>(world: &mut W) {
+    world.abilities_hook();
+}
+
+/// A new game: the starting abilities, then the whole record (the session's transformation, the
+/// times, the counters, the egg kind 1), the dragon Kazooie off, and last the ride through its
+/// setter. The flag's call sits between the stores and the ride (O7).
+#[doc(alias = "func_8009E8D4")]
+pub fn reset_for_game<W: PlayersState + ProgressWorld + HandoverWorld>(world: &mut W) {
+    world.grant_starting_abilities();
+    let transformation = world.session_start_transformation();
+    world.players_mut().handover.begin_new_game(transformation);
+    world.clear_progress_flag(DRAGON_KAZOOIE);
+    world.players_mut().handover.set_ride_actor(0);
+}
+
+/// The level's entry. The original does nothing and the level still calls it.
+#[doc(alias = "func_8009E9A0")]
+pub fn level_entered<W>(_world: &mut W) {}
+
+/// Whether Kazooie is a dragon (a game flag).
+#[doc(alias = "func_8009EA2C")]
+pub fn is_dragon_kazooie<W: ProgressWorld>(world: &mut W) -> bool {
+    world.progress_flag(DRAGON_KAZOOIE)
+}
+
+/// Stores the raw value of the dragon Kazooie's flag.
+#[doc(alias = "func_8009EAAC")]
+pub fn set_dragon_kazooie<W: ProgressWorld>(world: &mut W, value: i32) {
+    world.store_progress_flag(DRAGON_KAZOOIE, value);
 }
 
 #[cfg(test)]
@@ -239,5 +373,79 @@ mod tests {
             (0.0, 0, 0)
         );
         assert_eq!(record.backpack_occupied(), -3);
+    }
+
+    #[test]
+    fn the_free_resets_arrival_transformation_and_times() {
+        let mut record = PlayerHandover {
+            boots_time: 3.0,
+            trainers_time: 4.0,
+            egg_time: 5.0,
+            transformation: 9,
+            arrival: Arrival::TURNED,
+            first_person_mark: 1,
+            torpedo_time: 6.0,
+            ..PlayerHandover::default()
+        };
+        record.reset_for_free();
+        assert_eq!(record.arrival(), Arrival::PLAIN);
+        assert_eq!(record.transformation(), TransformationId(1));
+        assert_eq!((record.first_person_mark(), record.boots_time()), (0, 0.0));
+        assert_eq!((record.trainers_time(), record.egg_time()), (0.0, 0.0));
+        assert_eq!(record.torpedo_time(), 6.0);
+    }
+
+    #[test]
+    fn the_shoes_reset_keeps_the_rest() {
+        let mut record = PlayerHandover {
+            boots_time: 1.0,
+            trainers_time: 2.0,
+            egg_time: 3.0,
+            ..PlayerHandover::default()
+        };
+        record.clear_shoe_times();
+        assert_eq!((record.boots_time, record.trainers_time), (0.0, 0.0));
+        assert_eq!(record.egg_time, 3.0);
+    }
+
+    #[test]
+    fn a_new_game_starts_with_egg_kind_one_and_the_given_transformation() {
+        let mut record = PlayerHandover {
+            backpack_occupied: -1,
+            shoes_mode: 3,
+            mumbo_casting: 1,
+            statue_value: 2.0,
+            clockwork_value: 3.0,
+            torpedo_time: 4.0,
+            ride_actor: 5,
+            ..PlayerHandover::default()
+        };
+        record.begin_new_game(TransformationId(7));
+        let expected = PlayerHandover {
+            transformation: 7,
+            egg: 1,
+            ride_actor: 5,
+            ..PlayerHandover::default()
+        };
+        assert_eq!(record, expected);
+    }
+
+    #[test]
+    fn the_new_setters_store_their_own_fields() {
+        let mut record = PlayerHandover::default();
+        record.set_boots_time(1.5);
+        record.set_clockwork_value(2.5);
+        record.set_statue_value(3.5);
+        record.set_mumbo_casting(0x1FF);
+        record.set_shoes_mode(0x100);
+        assert_eq!(
+            (
+                record.boots_time(),
+                record.clockwork_value(),
+                record.statue_value()
+            ),
+            (1.5, 2.5, 3.5)
+        );
+        assert_eq!((record.mumbo_casting(), record.shoes_mode()), (0xFF, 0));
     }
 }
