@@ -682,6 +682,8 @@ Bugs in the game itself (category G) are not listed here; they are in
 | `overlays/ba/invisible.c` | `_bainvisible_entrypoint_6` | Calls `func_808001BC_bainvisible` (update_activity) without an argument; it works only because `$a0` still holds the player pointer at that point; the port passes the values it computes from it | oracle, 2026-11-29 |
 | `overlays/ba/invisible.c` | `func_808007CC_bainvisible`, `_bainvisible_entrypoint_8` | Declared to return a value but have no `return` (the result is garbage in `$v0`); no caller reads it, the port returns nothing | oracle, 2026-11-29 |
 | `core2/bastatetimer.c` | `bastatetimerlist_update` | The local `controllable` holds `!func_800F424C(self)`, which is "the actors may not notice the player" (`func_800F424C` answers whether they may); the name says the opposite of the value. A timer with the hold flag stands still while `controllable` is set, that is while the player is not noticeable | oracle, 2026-11-29 |
+| `core2/1E7F6A0.c` | `func_800A5DB0`, `func_800A6B24` | The callers pass no list argument: `a1` is not set before the calls in the assembly, so the callees take only the shadow actor. The port's services take the list, per the plan | oracle, 2026-11 |
+| `overlays/ch/1pfreeze.c` | local struct `FreezeState` | Named like the state numbers' enum of the kind but holds a different thing (the player slot, tint and timers), so the port names the data `FreezeData` and the numbers `FreezeState` | porter, wave 4c |
 
 The trial translations were quick and not checked against the assembly; each
 entry should be confirmed before it is acted on.

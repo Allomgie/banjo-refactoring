@@ -4181,12 +4181,11 @@ summary = "Ice-block actor (id 0x2C5) spawned around a player by the first-perso
 confidence = "medium"
 evidence = "ch1pfreeze_entrypoint_1 is called only from overlays/bs/firstp.c (bsfirstp_entrypoint_12); it spawns actor 0x2C5 at the player's position (func_800F5A00/F5F24 player api) and stores the player index. Draw compares func_800F5ECC(player) with the current viewport (func_800A89F8): other viewports draw 3 scaled passes, own viewport calls func_800B99CC (screen tint colour 0x80,0xC0,0xFF). Message 4 triggers the shatter; _sufreezy_entrypoint_4 shared with ch/freezy and ch/newfreezy."
 merge_with = []
-rust_notes = "Small state enum (FadeIn, Hold, Shatter); per-viewport draw branch needs the split-screen viewport id passed into draw. The fade alpha (0..128) and timers are plain fields."
+rust_notes = "Ported in bt_game_core::actors::player::effects::freeze: FreezeData (T3), FreezeState (T4), freeze_info with its hooks, freeze_player (ch1pfreeze_entrypoint_1) and the narrow traits EffectActorWorld, FreezeServices and PlayerPlacement. The tint is three integers. Verified by the oracle (verification/specs/bt_game_core/actors/player/effect_actors_freeze.toml)."
 asm_only = []
 open_questions = "Whether players can be frozen outside multiplayer first-person (ice eggs in single player hit enemies only, as far as known); if yes, world becomes global. Exact effect of func_800F7B9C(player, 0xF) in the update (probably keeps the player locked while frozen)."
-status = "planned"
+status = "ported"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::actors::player::effects::freeze"
@@ -15661,12 +15660,11 @@ summary = "Feather-use effect: when the player spends a red or gold feather (fly
 confidence = "high"
 evidence = "Callers: overlays/bs/bfly.c, overlays/bs/bwhirl.c, overlays/bs/kaz/fly.c -> _chusefeather_entrypoint_1(player, kind) with kind 0 = 0x26A (red), else 0x26B (gold), via _chbaddiesetup_entrypoint_2. Skipped when func_800D3948() (game mode 3 = multiplayer). Update: drifts forward (func_800EF1B8), falls to -100, sparkle particles 0x9E4/0x9E2 (func_800BA3FC), fade out with _subaddiefade_entrypoint_1 over 0.3 s, lifetime 1.2 s. Feathers: FLAG_02C/02D_FTT_ITEM_FEATHER_RED/GOLD."
 merge_with = []
-rust_notes = "Pure cosmetic: can be a particle/effect spawn on the PlayerState trait's flight states (e.g. Effects::feather_used(kind)). Two ActorInfos -> one FeatherFx actor with a kind enum."
+rust_notes = "Ported in bt_game_core::actors::player::effects::feather_use: the two descriptors (red 0x26A, gold 0x26B), the falling feather's update, spawn_feather and use_feather (which queues the spawn as a deferred call). The descriptor's draw hook (_subaddiedraw25d_entrypoint_2) is the descriptor data of the build. Verified by the oracle (verification/specs/bt_game_core/actors/player/effect_actors_feather.toml)."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::actors::player::effects::feather_use"

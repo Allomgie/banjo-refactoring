@@ -25728,3 +25728,99 @@ origin = []
 source = "porter"
 confidence = "high"
 summary = "T4. The bit set of the invisibility's two parts (1 the first, 2 the second) that make_visible, make_invisible and set_alpha_limits take."
+
+# Wave 4c rest, g5/effect_actors: the shadow's, the freeze's and the feather's typed views.
+
+[[type]]
+name = "ShadowFields"
+module = "bt_game::actors::player::effects::shadow"
+kind = "struct"
+size = "unknown"
+origin = []
+aliases = ["src/core2/1E7F6A0.c:LocalActor", "src/core2/1E7F6A0.c:S800A6FF0", "src/core2/1E7F6A0.c:S_A70D0"]
+source = "porter"
+confidence = "high"
+summary = "The fields of a shadow actor (kind 0x32, actor id 0x215) that the shadow's functions read and write: position (+0x04), floor height (+0x24), scale (+0x58), the blob flag (+0x64 bit 20), the enable switch (+0x65 bit 0), the owner-drawn and blocked bits (+0x74 bits 30 and 29) and the owner slot (the nine high bits of the halfword at +0x76). Verified by the oracle against the original's accesses."
+
+[[type]]
+name = "ShadowTables"
+module = "bt_game::actors::player::effects::shadow"
+kind = "struct"
+size = "unknown"
+origin = []
+globals = ["src/core2/1E7F6A0.c:D_8011A2E0"]
+source = "porter"
+confidence = "high"
+summary = "The shadow's ROM content held by the world: the maps whose shadow is a blob only (D_8011A2E0, eight halfwords)."
+
+[[type]]
+name = "FreezeData"
+module = "bt_game::actors::player::effects::freeze"
+kind = "struct"
+size = 0x20
+origin = ["src/overlays/ch/1pfreeze.c:FreezeData"]
+source = "decomp"
+confidence = "high"
+summary = "The freeze actor's data block 0: the frozen player's slot, the screen tint (three integers, then alpha), the state's timer and duration and the ice's fade (0 to 1)."
+
+[[type.field]]
+offset = 0x00
+name = "player"
+meaning = "the frozen player's slot"
+confidence = "high"
+evidence = "oracle"
+
+[[type.field]]
+offset = 0x04
+name = "tint"
+meaning = "the screen tint's colour, three integers (the plan's three floats are wrong: tint_active_scissor takes integers)"
+confidence = "high"
+evidence = "oracle"
+
+[[type.field]]
+offset = 0x10
+name = "alpha"
+meaning = "the screen tint's alpha"
+confidence = "high"
+evidence = "oracle"
+
+[[type.field]]
+offset = 0x14
+name = "timer"
+meaning = "the time left in the state"
+confidence = "high"
+evidence = "oracle"
+
+[[type.field]]
+offset = 0x18
+name = "duration"
+meaning = "the state's length; 0 makes the fade 0/0 = NaN, as in the original"
+confidence = "high"
+evidence = "oracle"
+
+[[type.field]]
+offset = 0x1C
+name = "fade"
+meaning = "how much of the ice is there, 0 to 1"
+confidence = "high"
+evidence = "oracle"
+
+[[type]]
+name = "FreezeState"
+module = "bt_game::actors::player::effects::freeze"
+kind = "newtype"
+size = 0x4
+origin = []
+source = "porter"
+confidence = "high"
+summary = "The freeze actor's state number (2 growing, 3 holding, 4 shattering): the kind's state, bits 10 to 15 of the actor word at +0x70."
+
+[[type]]
+name = "FeatherMotion"
+module = "bt_game::actors::player::effects::feather_use"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "porter"
+confidence = "high"
+summary = "A used feather's motion: the fall speed and the drift speed (words 1 and 3 of the actor's local block) and the life left (+0x58)."

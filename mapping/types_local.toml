@@ -4,7 +4,7 @@
 
 decomp_commit = "3b88d228422c90f43051d76cdeb2c30d6eb7e2f3"
 definitions = 3515
-counts = { alias = 665, anonymous = 187, canonical = 364, cast_view = 19, kind_state = 7, layout = 3, local_data = 38, private = 2033, shared = 199 }
+counts = { alias = 665, anonymous = 187, canonical = 365, cast_view = 19, kind_state = 7, layout = 3, local_data = 38, private = 2032, shared = 199 }
 
 local = [
   { file = "include/bs.h", line = 6, name = "BsScriptType", kind = "enum", size = 0x4, class = "canonical", of = "StateScriptKind", module = "unknown", basis = "types.toml" },
@@ -571,9 +571,9 @@ local = [
   { file = "src/core2/1E7F6A0.c", line = 30, name = "A6250Command", kind = "struct", size = 0x8, class = "private", module = "bt_game::actors::player::effects", split_tu = true, basis = "no evidence that it views a shared type" },
   { file = "src/core2/1E7F6A0.c", line = 78, name = "Struct800A69F0", kind = "struct", size = 0x7F, class = "alias", of = "Actor", module = "bt_game::actors::player::effects", split_tu = true, basis = "types.toml" },
   { file = "src/core2/1E7F6A0.c", line = 84, name = "ActorA6B24", kind = "struct", size = 0x78, class = "private", module = "bt_game::actors::player::effects", split_tu = true, basis = "no evidence that it views a shared type" },
-  { file = "src/core2/1E7F6A0.c", line = 101, name = "LocalActor", kind = "struct", size = 0x78, class = "alias", of = "Actor", module = "bt_game::actors::player::effects", split_tu = true, basis = "types.toml" },
-  { file = "src/core2/1E7F6A0.c", line = 108, name = "S800A6FF0", kind = "struct", size = 0x7A, class = "alias", of = "Actor", module = "bt_game::actors::player::effects", split_tu = true, basis = "types.toml" },
-  { file = "src/core2/1E7F6A0.c", line = 128, name = "S_A70D0", kind = "struct", size = 0x78, class = "alias", of = "Actor", module = "bt_game::actors::player::effects", split_tu = true, basis = "types.toml" },
+  { file = "src/core2/1E7F6A0.c", line = 101, name = "LocalActor", kind = "struct", size = 0x78, class = "alias", of = "ShadowFields", module = "bt_game::actors::player::effects", split_tu = true, basis = "types.toml" },
+  { file = "src/core2/1E7F6A0.c", line = 108, name = "S800A6FF0", kind = "struct", size = 0x7A, class = "alias", of = "ShadowFields", module = "bt_game::actors::player::effects", split_tu = true, basis = "types.toml" },
+  { file = "src/core2/1E7F6A0.c", line = 128, name = "S_A70D0", kind = "struct", size = 0x78, class = "alias", of = "ShadowFields", module = "bt_game::actors::player::effects", split_tu = true, basis = "types.toml" },
   { file = "src/core2/1E7F6A0.c", line = 224, kind = "union", size = 0x40, class = "anonymous", module = "bt_game::actors::player::effects", split_tu = true, basis = "no name; part of another definition or a variable" },
   { file = "src/core2/1E80A70.c", line = 15, name = "LocalState", kind = "struct", size = 0x1D, class = "private", module = "bt_render::gfx", split_tu = true, basis = "no evidence that it views a shared type" },
   { file = "src/core2/1E80A70.c", line = 29, name = "G_A7A6C", kind = "struct", size = 0x19, class = "private", module = "bt_render::gfx", split_tu = true, basis = "no evidence that it views a shared type" },
@@ -1531,7 +1531,7 @@ local = [
   { file = "src/overlays/ca/dbmgrDll.c", line = 5, name = "CameraDatabase", kind = "struct", size = 0x40, class = "private", module = "bt_game::subsystems::camera::node_db", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/ca/dbmgrDll.c", line = 23, name = "CameraDbManager", kind = "struct", size = 0x38, class = "private", module = "bt_game::subsystems::camera::node_db", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/ch/1pfreeze.c", line = 6, name = "FreezeState", kind = "struct", size = 0x74, class = "alias", of = "Actor", module = "bt_game::actors::player::effects::freeze", basis = "types.toml" },
-  { file = "src/overlays/ch/1pfreeze.c", line = 21, name = "FreezeData", kind = "struct", size = 0x20, class = "private", module = "bt_game::actors::player::effects::freeze", basis = "no evidence that it views a shared type" },
+  { file = "src/overlays/ch/1pfreeze.c", line = 21, name = "FreezeData", kind = "struct", size = 0x20, class = "canonical", of = "FreezeData", module = "bt_game::actors::player::effects::freeze", basis = "types.toml" },
   { file = "src/overlays/ch/1pfreeze.c", line = 29, name = "ChFreezeState", kind = "struct", size = 0x20, class = "private", module = "bt_game::actors::player::effects::freeze", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/ch/2dbaddy.c", line = 7, name = "BaddyHitFlags1766", kind = "struct", size = 0x68, class = "alias", of = "Actor", module = "bt_game::actors::enemies::baddy_2d", basis = "types.toml" },
   { file = "src/overlays/ch/2dbaddy.c", line = 13, name = "BaddyMessage29", kind = "struct", size = 0x4, class = "private", module = "bt_game::actors::enemies::baddy_2d", basis = "no evidence that it views a shared type" },

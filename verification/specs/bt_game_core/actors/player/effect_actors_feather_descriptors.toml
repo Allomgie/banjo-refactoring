@@ -1,0 +1,29 @@
+# Harness specification for the descriptors of overlays/ch/usefeather.c (docs/VERIFICATION.md §4).
+#
+# The descriptor entrypoints return the address of the overlay's data. The runner's overlay sweep
+# (i20) runs every function of a file that names its overlay once at the link address and once
+# relocated and compares the observations as they are; an address that moves with the overlay
+# differs by design. So these functions have a file of their own that loads the overlay in
+# `overlays` (relocated, I20) and the candidate names the address from the relocated overlay's start.
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+module = "bt_game_core::actors::player::effects::feather_use"
+tu = "overlays/ch/usefeather.c"
+overlays = ["chusefeather"]
+verification = "snapshot"
+callees = "tu"
+cases = 20
+
+[[function]]
+original = "chusefeather_entrypoint_2"
+rust = "red_feather_info"
+returns = "ptr"
+inputs = []
+notes = "The red feather's descriptor address."
+
+[[function]]
+original = "chusefeather_entrypoint_3"
+rust = "gold_feather_info"
+returns = "ptr"
+inputs = []
+notes = "The gold feather's descriptor address."

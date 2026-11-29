@@ -1,0 +1,22 @@
+# Harness specification for the descriptors of overlays/ch/1pfreeze.c (docs/VERIFICATION.md §4).
+#
+# The descriptor entrypoints return the address of the overlay's data. The runner's overlay sweep
+# (i20) runs every function of a file that names its overlay once at the link address and once
+# relocated and compares the observations as they are; an address that moves with the overlay
+# differs by design. So these functions have a file of their own that loads the overlay in
+# `overlays` (relocated, I20) and the candidate names the address from the relocated overlay's start.
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+module = "bt_game_core::actors::player::effects::freeze"
+tu = "overlays/ch/1pfreeze.c"
+overlays = ["ch1pfreeze"]
+verification = "snapshot"
+callees = "tu"
+cases = 20
+
+[[function]]
+original = "ch1pfreeze_entrypoint_0"
+rust = "freeze_info"
+returns = "ptr"
+inputs = []
+notes = "The descriptor's address (the adapter checks the port's hooks)."

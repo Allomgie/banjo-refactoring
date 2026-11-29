@@ -1,0 +1,97 @@
+# Harness specification for bt_game_core::actors::player::effects::feather_use
+# (docs/VERIFICATION.md §4; wave 4c, plan g5/effect_actors.md C9 and C10): the feather's use
+# (overlays/ch/usefeather.c, actors 0x26A and 0x26B). The feather is the Feather object (position
+# +0x4, the fall speed +0x1C and the drift +0x24 of its local words, scale +0x38, yaw +0x48, the
+# life +0x58, the ids +0x6C). The generator (func_800DC0C0, its seed D_8012C7F0), the frame time
+# (func_800D8FF8, D_8012C760), the remap and the drift are run for real (`allow`); the emitter's
+# calls, the fade (wave 5), the spawn and the deferred push (4a group 2: the push itself is
+# verified in spawn_respawn.toml, here the call it makes) are stubs.
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+module = "bt_game_core::actors::player::effects::feather_use"
+tu = "overlays/ch/usefeather.c"
+overlay = "chusefeather"
+verification = "snapshot"
+callees = "function"
+cases = 250
+
+[[layout]]
+name = "Marker"
+size = 0x30
+fields = []
+
+[[layout]]
+name = "Feather"
+size = 0x80
+fields = [
+  { offset = 0x0, type = "ptr", name = "marker", points_to = "Marker" },
+  { offset = 0x4, type = "f32", name = "x", range = [-100.0, 100.0], special = [0.0, -0.0] },
+  { offset = 0x8, type = "f32", name = "y", range = [-100.0, 100.0], special = [-16000.0, -15999.5, -15990.0, 0.0] },
+  { offset = 0xC, type = "f32", name = "z", range = [-100.0, 100.0], special = [0.0, -0.0] },
+  { offset = 0x1C, type = "f32", name = "fall_speed", range = [-120.0, 60.0], special = [-100.0, -96.5, -99.9, -96.0] },
+  { offset = 0x24, type = "f32", name = "drift_speed", range = [-30.0, 40.0], special = [0.0, 22.0] },
+  { offset = 0x38, type = "f32", name = "scale", range = [0.0, 4.0], special = [0.45] },
+  { offset = 0x44, type = "f32[3]", name = "rotation", range = [-180.0, 180.0], special = [0.0, 90.0] },
+  { offset = 0x58, type = "f32", name = "life", range = [0.0, 1.4], special = [0.0, 0.5, 0.50000006, 0.3, 0.016666668, 0.0172, 0.033333335, 0.0345, 0.2333333, 1.2] },
+  { offset = 0x6C, type = "u32", name = "ids", special = [0x4D400, 0x4D600, 0, 0xFFFFFFFF, 0x4D5FF, 0x4D7FF] },
+]
+
+# The frame's time step in seconds (func_800D8FF8 reads it).
+[[state]]
+name = "frame_delta"
+global = "D_8012C760"
+type = "f32"
+range = [0.0166, 0.25]
+special = [0.016666668, 0.033333335, 0.25, 0.2333333]
+
+# The random generator's seed (func_800DC0C0).
+[[state]]
+name = "seed"
+global = "D_8012C7F0"
+type = "u32"
+special = [0, 1, 0xFFFFFFFF, 0x80000000, 0x8975B720, 0x25D60FE5]
+
+[[function]]
+original = "func_80800000_chusefeather"
+rust = "update"
+allow = ["func_800EF1B8", "func_800DC0C0", "func_800D8FF8", "func_800F10B4", "func_80102FDC", "func_800137F4", "func_800137AC", "func_80013788", "func_800137C4", "func_80013818", "func_800138BC", "func_800136D0", "sqrtf"]
+stubs = [
+  { callee = "func_800BABB8", args = ["i32", "f32[3]", "ptr", "f32", "ptr"], returns = "i32", value = "random" },
+  { callee = "func_800BA3FC", args = ["i32", "i32"] },
+  { callee = "func_800BA75C", args = ["i32", "f32[3]"] },
+  { callee = "func_800BABA0", args = ["i32", "f32"] },
+  { callee = "_subaddiefade_entrypoint_1", args = ["ptr", "i32"] },
+  { callee = "func_800FFAB0", args = ["ptr"] },
+]
+inputs = [
+  { name = "actor", type = "Feather*" },
+]
+notes = "The feather drifts along its yaw, falls (the speed grows down to -100) while above the floor of the world, sparkles while its life is above 0.5 (three draws of the generator, one emitter), loses life and fades by it; below 0 or at alpha 0 it is removed."
+
+[[function]]
+original = "chusefeather_entrypoint_0"
+rust = "spawn_feather"
+allow = ["func_800EF1B8", "func_800DC0C0", "func_800D8FF8", "func_800F10B4", "func_80102FDC", "func_800137F4", "func_800137AC", "func_80013788", "func_800137C4", "func_80013818", "func_800138BC", "func_800136D0", "sqrtf"]
+stubs = [
+  { callee = "func_800F5A00", args = ["u32", { out = "f32[3]", range = [-100.0, 100.0], special = [0.0] }] },
+  { callee = "func_800F5F24", args = ["u32"], returns = "f32", value = "random" },
+  { callee = "func_80108474", args = ["u32", "f32[3]", "i32"], returns = "ptr", object = { type = "Feather*", name = "feather" } },
+]
+inputs = [
+  { name = "player", type = "i32", range = [0, 7], special = [0, 1, 7] },
+  { name = "actor_id", type = "i32", range = [0, 1000], special = [618, 619] },
+]
+notes = "The feather is spawned beside the player (30 or -30 degrees by one draw above 0.5), small, with the fall, the drift and the life started."
+
+[[function]]
+original = "chusefeather_entrypoint_1"
+rust = "use_feather"
+stubs = [
+  { callee = "func_800D3948", args = [], returns = "i32", value = "random_bool" },
+  { callee = "_chbaddiesetup_entrypoint_2", args = ["ptr", "i32", "i32"] },
+]
+inputs = [
+  { name = "player", type = "i32", range = [0, 7], special = [0, 1, 7] },
+  { name = "kind", type = "i32", range = [0, 2], special = [0, 1, 2, -1] },
+]
+notes = "Outside multiplayer the spawn of the red (kind 0) or the gold feather is queued with the words player and actor id."

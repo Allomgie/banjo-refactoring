@@ -1,0 +1,192 @@
+# Harness specification for bt_game_core::actors::player::effects::freeze
+# (docs/VERIFICATION.md §4; wave 4c, plan g5/effect_actors.md C7 and C8): the freeze actor
+# (overlays/ch/1pfreeze.c, actor 0x2C5). The actor is the Ice object (marker +0x0, position +0x4,
+# scale +0x38, rotation +0x44, the state in bits 10 to 15 of the word +0x70, the activity word
+# +0x7C); its data block 0 is the object func_80100094 hands out (the FreezeBlock, 0x20 bytes).
+# The frame time (func_800D8FF8), the countdown, the lerp, the tint's set and the activity bit are
+# run for real (`allow`); the framework, the player's queries by slot, the renderer's tint, the
+# model draw and the shatter (4d) are stubs, and the draws are verified by their call log
+# (Q-4c5-18 (a)). The duration of 0 is outside the domain (no writer stores it; a unit test shows
+# the NaN path, category A).
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+module = "bt_game_core::actors::player::effects::freeze"
+tu = "overlays/ch/1pfreeze.c"
+overlay = "ch1pfreeze"
+verification = "snapshot"
+callees = "function"
+cases = 200
+
+[[layout]]
+name = "Marker"
+size = 0x30
+fields = []
+
+[[layout]]
+name = "Ice"
+size = 0x80
+fields = [
+  { offset = 0x0, type = "ptr", name = "marker", points_to = "Marker" },
+  { offset = 0x4, type = "f32[3]", name = "position", range = [-100.0, 100.0], special = [0.0, -0.0] },
+  { offset = 0x38, type = "f32", name = "scale", range = [0.0, 4.0], special = [0.0, 1.0] },
+  { offset = 0x44, type = "f32[3]", name = "rotation", range = [-180.0, 180.0], special = [0.0, 90.0] },
+  { offset = 0x70, type = "u32", name = "territory", range = [2048, 5119], special = [0, 1024, 5120, 0xFFFFFFFF, 2048, 3072, 4096] },
+  { offset = 0x7C, type = "u32", name = "activity", special = [0, 0x4000, 0xFFFFFFFF, 0xFFFFBFFF] },
+]
+
+[[layout]]
+name = "FreezeBlock"
+size = 0x20
+fields = [
+  { offset = 0x00, type = "u32", name = "player", range = [0, 7], special = [0, 1, 7] },
+  { offset = 0x04, type = "i32[3]", name = "tint", range = [0, 255] },
+  { offset = 0x10, type = "i32", name = "alpha", range = [0, 128], special = [0, 128] },
+  { offset = 0x14, type = "f32", name = "timer", range = [0.0, 0.3], special = [0.0, -0.0, 0.25, 0.016666668, 0.033333335, 0.2333333] },
+  { offset = 0x18, type = "f32", name = "duration", range = [0.1, 0.3], special = [0.25] },
+  { offset = 0x1C, type = "f32", name = "fade", range = [0.0, 1.0], special = [0.0, 1.0] },
+]
+
+# The frame's time step in seconds (func_800D8FF8 reads it).
+[[state]]
+name = "frame_delta"
+global = "D_8012C760"
+type = "f32"
+range = [0.0166, 0.25]
+special = [0.016666668, 0.033333335, 0.25, 0.2333333]
+
+[[function]]
+original = "func_8080000C_ch1pfreeze"
+rust = "first_update"
+inputs = [
+  { name = "unk_0", type = "u32" },
+]
+notes = "Nothing."
+
+[[function]]
+original = "func_80800014_ch1pfreeze"
+rust = "on_remove"
+stubs = [
+  { callee = "func_80100094", args = ["ptr", "i32"], returns = "ptr", object = { type = "FreezeBlock*", name = "data" } },
+  { callee = "func_800F7B9C", args = ["u32", "i32"], returns = "i32", value = "random" },
+]
+inputs = [
+  { name = "actor", type = "Ice*" },
+]
+notes = "Before the shatter (a state below 4) the frozen player gets the interrupt 0xF."
+
+[[function]]
+original = "func_80800054_ch1pfreeze"
+rust = "update"
+allow = ["func_800D8FF8", "func_800F1574", "func_800F1214", "func_800EFA88", "func_80103110", "func_808002D0_ch1pfreeze"]
+stubs = [
+  { callee = "func_80100094", args = ["ptr", "i32"], returns = "ptr", object = { type = "FreezeBlock*", name = "data" } },
+  { callee = "func_80101FDC", args = ["ptr", "i32"] },
+  { callee = "func_800FFAB0", args = ["ptr"] },
+]
+inputs = [
+  { name = "actor", type = "Ice*" },
+]
+notes = "Growing: the timer counts down, then the holding state is entered; the fade follows the timer. Shattering: the timer counts down, then the actor is removed; the fade is the timer's share. The alpha is the lerp of the fade (the timer is drawn around the frame time so that both ends of the countdown occur)."
+
+[[function]]
+original = "func_8080014C_ch1pfreeze"
+rust = "draw"
+allow = ["func_800D8FF8", "func_800F1574", "func_800F1214", "func_800EFA88", "func_80103110", "func_808002D0_ch1pfreeze"]
+stubs = [
+  { callee = "func_80100094", args = ["ptr", "i32"], returns = "ptr", object = { type = "FreezeBlock*", name = "data" } },
+  { callee = "func_800A89F8", args = [], returns = "i32", value = 1 },
+  { callee = "func_800F5ECC", args = ["u32"], returns = "i32", value = 1 },
+  { callee = "func_800F5794", args = ["u32", { out = "f32[3]", range = [-100.0, 100.0], special = [0.0] }, "i32"], returns = "f32", value = "random" },
+  { callee = "func_80101870", args = ["ptr", "u32"] },
+  { callee = "func_800B99CC", args = ["u32", "i32", "i32[3]"] },
+]
+inputs = [
+  { name = "actor", type = "Ice*" },
+  { name = "gfx", type = "u32" },
+]
+notes = "In the other panes three passes with the player's hit spheres (not while shattering); in the own pane the tint. Case: the player's own pane."
+
+[[function]]
+original = "func_8080014C_ch1pfreeze"
+rust = "draw"
+allow = ["func_800D8FF8", "func_800F1574", "func_800F1214", "func_800EFA88", "func_80103110", "func_808002D0_ch1pfreeze"]
+stubs = [
+  { callee = "func_80100094", args = ["ptr", "i32"], returns = "ptr", object = { type = "FreezeBlock*", name = "data" } },
+  { callee = "func_800A89F8", args = [], returns = "i32", value = 1 },
+  { callee = "func_800F5ECC", args = ["u32"], returns = "i32", value = 2 },
+  { callee = "func_800F5794", args = ["u32", { out = "f32[3]", range = [-100.0, 100.0], special = [0.0] }, "i32"], returns = "f32", value = "random" },
+  { callee = "func_80101870", args = ["ptr", "u32"] },
+  { callee = "func_800B99CC", args = ["u32", "i32", "i32[3]"] },
+]
+inputs = [
+  { name = "actor", type = "Ice*" },
+  { name = "gfx", type = "u32" },
+]
+notes = "In the other panes three passes with the player's hit spheres (not while shattering); in the own pane the tint. Case: another pane."
+
+[[function]]
+original = "func_8080014C_ch1pfreeze"
+rust = "draw"
+allow = ["func_800D8FF8", "func_800F1574", "func_800F1214", "func_800EFA88", "func_80103110", "func_808002D0_ch1pfreeze"]
+stubs = [
+  { callee = "func_80100094", args = ["ptr", "i32"], returns = "ptr", object = { type = "FreezeBlock*", name = "data" } },
+  { callee = "func_800A89F8", args = [], returns = "i32", value = 3 },
+  { callee = "func_800F5ECC", args = ["u32"], returns = "i32", value = 0 },
+  { callee = "func_800F5794", args = ["u32", { out = "f32[3]", range = [-100.0, 100.0], special = [0.0] }, "i32"], returns = "f32", value = "random" },
+  { callee = "func_80101870", args = ["ptr", "u32"] },
+  { callee = "func_800B99CC", args = ["u32", "i32", "i32[3]"] },
+]
+inputs = [
+  { name = "actor", type = "Ice*" },
+  { name = "gfx", type = "u32" },
+]
+notes = "In the other panes three passes with the player's hit spheres (not while shattering); in the own pane the tint. Case: another pane, the other way."
+
+[[function]]
+original = "func_80800294_ch1pfreeze"
+rust = "on_message"
+returns = "i32"
+allow = ["func_800D8FF8", "func_800F1574", "func_800F1214", "func_800EFA88", "func_80103110", "func_808002D0_ch1pfreeze"]
+stubs = [
+  { callee = "func_80100094", args = ["ptr", "i32"], returns = "ptr", object = { type = "FreezeBlock*", name = "data" } },
+  { callee = "_sufreezy_entrypoint_4", args = ["ptr", "i32"] },
+  { callee = "func_80101FDC", args = ["ptr", "i32"] },
+]
+inputs = [
+  { name = "actor", type = "Ice*" },
+  { name = "message", type = "i32", range = [0, 8], special = [4, 0, 3, 5, -1] },
+  { name = "argument", type = "i32" },
+]
+notes = "Message 4 shatters the ice and replies 1; any other replies 0."
+
+[[function]]
+original = "func_808002D0_ch1pfreeze"
+rust = "enter_state"
+allow = ["func_800D8FF8", "func_800F1574", "func_800F1214", "func_800EFA88", "func_80103110", "func_808002D0_ch1pfreeze"]
+stubs = [
+  { callee = "func_80100094", args = ["ptr", "i32"], returns = "ptr", object = { type = "FreezeBlock*", name = "data" } },
+  { callee = "_sufreezy_entrypoint_4", args = ["ptr", "i32"] },
+  { callee = "func_80101FDC", args = ["ptr", "i32"] },
+]
+inputs = [
+  { name = "actor", type = "Ice*" },
+  { name = "state", type = "i32", range = [1, 5], special = [2, 3, 4, 0, 6, -1] },
+]
+notes = "The state's set-up (growing: tint, alpha, timers, fade; holding: switched off; shattering: the shatter and the timers, switched on), then the kind's table starts the state."
+
+[[function]]
+original = "ch1pfreeze_entrypoint_1"
+rust = "freeze_player"
+returns = "ptr"
+allow = ["func_800D8FF8", "func_800F1574", "func_800F1214", "func_800EFA88", "func_80103110", "func_808002D0_ch1pfreeze"]
+stubs = [
+  { callee = "func_800F5A00", args = ["u32", { out = "f32[3]", range = [-100.0, 100.0], special = [0.0] }] },
+  { callee = "func_80108474", args = ["u32", "f32[3]", "i32"], returns = "ptr", object = { type = "Ice*", name = "ice" } },
+  { callee = "func_80100094", args = ["ptr", "i32"], returns = "ptr", object = { type = "FreezeBlock*", name = "data" } },
+  { callee = "func_800F5F24", args = ["u32"], returns = "f32", value = "random" },
+  { callee = "func_80101FDC", args = ["ptr", "i32"] },
+]
+inputs = [
+  { name = "player", type = "u32", range = [0, 7], special = [0, 1, 7] },
+]
+notes = "The ice is spawned at the player, the player is stored, the yaw is the player's, the growing state is entered; the actor's marker is returned."

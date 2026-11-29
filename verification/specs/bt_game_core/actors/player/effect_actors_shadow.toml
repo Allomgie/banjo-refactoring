@@ -1,0 +1,543 @@
+# Harness specification for bt_game_core::actors::player::effects::shadow
+# (docs/VERIFICATION.md §4; wave 4c, plan g5/effect_actors.md C1 to C6): the player's shadow
+# (core2/1E7F6A0.c, nine functions). A shadow actor is the Actor object; the fields the port keeps
+# as ShadowFields are the words of the record (position +0x4, floor +0x24, scale +0x58, the
+# lifecycle word +0x64 with `blob` in bit 20 and `enabled` in bit 16, the behaviour word +0x74
+# with `blocked` in bit 29, `owner_drawn` in bit 30 and the owner in bits 7 to 15 of its low half).
+# The owner's queries by slot, the map, the session and the camera are stubs (group 1, 4b);
+# the blob and projected shadows (deferred bt_render items) are stubs: the call log is the
+# verification of the draw (Q-4c5-18 (a)); the setters' lookup by marker (func_80106790) is a stub
+# that hands out the actor. The map list D_8011A2E0 (S2) is a state block the case fills.
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+module = "bt_game_core::actors::player::effects::shadow"
+tu = "core2/1E7F6A0.c"
+verification = "snapshot"
+callees = "function"
+cases = 150
+
+[[layout]]
+name = "Shadow"
+size = 0x80
+fields = [
+  { offset = 0x4, type = "f32[3]", name = "position", range = [-100.0, 100.0], special = [0.0, -0.0] },
+  { offset = 0x24, type = "f32", name = "floor_height", range = [-100.0, 100.0], special = [0.0, -0.0] },
+  { offset = 0x58, type = "f32", name = "scale", range = [0.0, 4.0], special = [0.0, 1.0] },
+  { offset = 0x64, type = "u32", name = "lifecycle", special = [0, 0x100000, 0x10000, 0x110000, 0xFFFFFFFF, 0xFFEEFFFF] },
+  { offset = 0x74, type = "u32", name = "behaviour", special = [0, 0x20000000, 0x40000000, 0x60000000, 0xFFFFFFFF, 0x9F80, 0x7F] },
+]
+
+[[layout]]
+name = "MapList"
+size = 16
+fields = [
+  { offset = 0x0, type = "i16[7]", name = "entries", range = [0, 7], special = [-1, 3, 5] },
+  { offset = 0xE, type = "i16", name = "end", range = [-1, -1] },
+]
+
+# D_8011A2E0: the maps without a projected shadow, ended by -1 (the last entry is always -1).
+[[state]]
+name = "blob_maps"
+global = "D_8011A2E0"
+layout = "MapList"
+
+[[function]]
+original = "func_800A6DAC"
+rust = "draw_shadow"
+stubs = [
+  { callee = "func_800F6438", args = ["u32"], returns = "i32", value = 1 },
+  { callee = "func_800F6640", args = ["u32"], returns = "i32", value = 1 },
+  { callee = "func_800F6E80", args = ["u32"], returns = "i32", value = 1 },
+  { callee = "func_800F55FC", args = ["u32"], returns = "u32", value = 2147483647 },
+  { callee = "func_800F65D0", args = ["u32"], returns = "i32", value = 1 },
+  { callee = "func_800F8B88", args = [], returns = "u8", value = 1 },
+  { callee = "func_800F5410", args = ["u32"], returns = "u8", value = 10 },
+  { callee = "_plsu_entrypoint_1", args = ["i32"], returns = "i32", value = -1 },
+  { callee = "func_800F5A00", args = ["u32", { out = "f32[3]", range = [-100.0, 100.0], special = [0.0] }] },
+  { callee = "func_800F5628", args = ["u32"], returns = "f32", value = "random" },
+  { callee = "func_800A5DB0", args = ["ptr"] },
+  { callee = "func_800A6B24", args = ["ptr"] },
+]
+inputs = [
+  { name = "shadow", type = "Shadow*" },
+  { name = "list", type = "u32" },
+]
+notes = "Draws when the owner is present, shown, has its byte, the floor lacks the top flag and (the owner is the main player, or the owner's model was drawn and the party is smaller than two or a pair of Kazooie and a second player); then the owner's position and floor are taken and the blob or the projected shadows are drawn (the blob bit decides). Case: the owner is the main player."
+
+[[function]]
+original = "func_800A6DAC"
+rust = "draw_shadow"
+stubs = [
+  { callee = "func_800F6438", args = ["u32"], returns = "i32", value = 1 },
+  { callee = "func_800F6640", args = ["u32"], returns = "i32", value = 1 },
+  { callee = "func_800F6E80", args = ["u32"], returns = "i32", value = 1 },
+  { callee = "func_800F55FC", args = ["u32"], returns = "u32", value = 2147483647 },
+  { callee = "func_800F65D0", args = ["u32"], returns = "i32", value = 0 },
+  { callee = "func_800F8B88", args = [], returns = "u8", value = 1 },
+  { callee = "func_800F5410", args = ["u32"], returns = "u8", value = 10 },
+  { callee = "_plsu_entrypoint_1", args = ["i32"], returns = "i32", value = -1 },
+  { callee = "func_800F5A00", args = ["u32", { out = "f32[3]", range = [-100.0, 100.0], special = [0.0] }] },
+  { callee = "func_800F5628", args = ["u32"], returns = "f32", value = "random" },
+  { callee = "func_800A5DB0", args = ["ptr"] },
+  { callee = "func_800A6B24", args = ["ptr"] },
+]
+inputs = [
+  { name = "shadow", type = "Shadow*" },
+  { name = "list", type = "u32" },
+]
+notes = "Draws when the owner is present, shown, has its byte, the floor lacks the top flag and (the owner is the main player, or the owner's model was drawn and the party is smaller than two or a pair of Kazooie and a second player); then the owner's position and floor are taken and the blob or the projected shadows are drawn (the blob bit decides). Case: not the main player, the shadow is drawn by its owner in a party of one."
+
+[[function]]
+original = "func_800A6DAC"
+rust = "draw_shadow"
+stubs = [
+  { callee = "func_800F6438", args = ["u32"], returns = "i32", value = 1 },
+  { callee = "func_800F6640", args = ["u32"], returns = "i32", value = 1 },
+  { callee = "func_800F6E80", args = ["u32"], returns = "i32", value = 1 },
+  { callee = "func_800F55FC", args = ["u32"], returns = "u32", value = 2147483647 },
+  { callee = "func_800F65D0", args = ["u32"], returns = "i32", value = 0 },
+  { callee = "func_800F8B88", args = [], returns = "u8", value = 2 },
+  { callee = "func_800F5410", args = ["u32"], returns = "u8", value = 11 },
+  { callee = "_plsu_entrypoint_1", args = ["i32"], returns = "i32", value = 3 },
+  { callee = "func_800F5A00", args = ["u32", { out = "f32[3]", range = [-100.0, 100.0], special = [0.0] }] },
+  { callee = "func_800F5628", args = ["u32"], returns = "f32", value = "random" },
+  { callee = "func_800A5DB0", args = ["ptr"] },
+  { callee = "func_800A6B24", args = ["ptr"] },
+]
+inputs = [
+  { name = "shadow", type = "Shadow*" },
+  { name = "list", type = "u32" },
+]
+notes = "Draws when the owner is present, shown, has its byte, the floor lacks the top flag and (the owner is the main player, or the owner's model was drawn and the party is smaller than two or a pair of Kazooie and a second player); then the owner's position and floor are taken and the blob or the projected shadows are drawn (the blob bit decides). Case: a pair with the Kazooie player."
+
+[[function]]
+original = "func_800A6DAC"
+rust = "draw_shadow"
+stubs = [
+  { callee = "func_800F6438", args = ["u32"], returns = "i32", value = 1 },
+  { callee = "func_800F6640", args = ["u32"], returns = "i32", value = 1 },
+  { callee = "func_800F6E80", args = ["u32"], returns = "i32", value = 1 },
+  { callee = "func_800F55FC", args = ["u32"], returns = "u32", value = 2147483647 },
+  { callee = "func_800F65D0", args = ["u32"], returns = "i32", value = 0 },
+  { callee = "func_800F8B88", args = [], returns = "u8", value = 2 },
+  { callee = "func_800F5410", args = ["u32"], returns = "u8", value = 11 },
+  { callee = "_plsu_entrypoint_1", args = ["i32"], returns = "i32", value = -1 },
+  { callee = "func_800F5A00", args = ["u32", { out = "f32[3]", range = [-100.0, 100.0], special = [0.0] }] },
+  { callee = "func_800F5628", args = ["u32"], returns = "f32", value = "random" },
+  { callee = "func_800A5DB0", args = ["ptr"] },
+  { callee = "func_800A6B24", args = ["ptr"] },
+]
+inputs = [
+  { name = "shadow", type = "Shadow*" },
+  { name = "list", type = "u32" },
+]
+notes = "Draws when the owner is present, shown, has its byte, the floor lacks the top flag and (the owner is the main player, or the owner's model was drawn and the party is smaller than two or a pair of Kazooie and a second player); then the owner's position and floor are taken and the blob or the projected shadows are drawn (the blob bit decides). Case: a pair, Kazooie, the partner slot is -1."
+
+[[function]]
+original = "func_800A6DAC"
+rust = "draw_shadow"
+stubs = [
+  { callee = "func_800F6438", args = ["u32"], returns = "i32", value = 1 },
+  { callee = "func_800F6640", args = ["u32"], returns = "i32", value = 1 },
+  { callee = "func_800F6E80", args = ["u32"], returns = "i32", value = 1 },
+  { callee = "func_800F55FC", args = ["u32"], returns = "u32", value = 2147483647 },
+  { callee = "func_800F65D0", args = ["u32"], returns = "i32", value = 0 },
+  { callee = "func_800F8B88", args = [], returns = "u8", value = 2 },
+  { callee = "func_800F5410", args = ["u32"], returns = "u8", value = 10 },
+  { callee = "_plsu_entrypoint_1", args = ["i32"], returns = "i32", value = 3 },
+  { callee = "func_800F5A00", args = ["u32", { out = "f32[3]", range = [-100.0, 100.0], special = [0.0] }] },
+  { callee = "func_800F5628", args = ["u32"], returns = "f32", value = "random" },
+  { callee = "func_800A5DB0", args = ["ptr"] },
+  { callee = "func_800A6B24", args = ["ptr"] },
+]
+inputs = [
+  { name = "shadow", type = "Shadow*" },
+  { name = "list", type = "u32" },
+]
+notes = "Draws when the owner is present, shown, has its byte, the floor lacks the top flag and (the owner is the main player, or the owner's model was drawn and the party is smaller than two or a pair of Kazooie and a second player); then the owner's position and floor are taken and the blob or the projected shadows are drawn (the blob bit decides). Case: a pair, another transformation."
+
+[[function]]
+original = "func_800A6DAC"
+rust = "draw_shadow"
+stubs = [
+  { callee = "func_800F6438", args = ["u32"], returns = "i32", value = 1 },
+  { callee = "func_800F6640", args = ["u32"], returns = "i32", value = 1 },
+  { callee = "func_800F6E80", args = ["u32"], returns = "i32", value = 1 },
+  { callee = "func_800F55FC", args = ["u32"], returns = "u32", value = 2147483647 },
+  { callee = "func_800F65D0", args = ["u32"], returns = "i32", value = 0 },
+  { callee = "func_800F8B88", args = [], returns = "u8", value = 3 },
+  { callee = "func_800F5410", args = ["u32"], returns = "u8", value = 11 },
+  { callee = "_plsu_entrypoint_1", args = ["i32"], returns = "i32", value = 3 },
+  { callee = "func_800F5A00", args = ["u32", { out = "f32[3]", range = [-100.0, 100.0], special = [0.0] }] },
+  { callee = "func_800F5628", args = ["u32"], returns = "f32", value = "random" },
+  { callee = "func_800A5DB0", args = ["ptr"] },
+  { callee = "func_800A6B24", args = ["ptr"] },
+]
+inputs = [
+  { name = "shadow", type = "Shadow*" },
+  { name = "list", type = "u32" },
+]
+notes = "Draws when the owner is present, shown, has its byte, the floor lacks the top flag and (the owner is the main player, or the owner's model was drawn and the party is smaller than two or a pair of Kazooie and a second player); then the owner's position and floor are taken and the blob or the projected shadows are drawn (the blob bit decides). Case: a party of three."
+
+[[function]]
+original = "func_800A6DAC"
+rust = "draw_shadow"
+stubs = [
+  { callee = "func_800F6438", args = ["u32"], returns = "i32", value = 0 },
+  { callee = "func_800F6640", args = ["u32"], returns = "i32", value = 1 },
+  { callee = "func_800F6E80", args = ["u32"], returns = "i32", value = 1 },
+  { callee = "func_800F55FC", args = ["u32"], returns = "u32", value = 2147483647 },
+  { callee = "func_800F65D0", args = ["u32"], returns = "i32", value = 1 },
+  { callee = "func_800F8B88", args = [], returns = "u8", value = 1 },
+  { callee = "func_800F5410", args = ["u32"], returns = "u8", value = 10 },
+  { callee = "_plsu_entrypoint_1", args = ["i32"], returns = "i32", value = -1 },
+  { callee = "func_800F5A00", args = ["u32", { out = "f32[3]", range = [-100.0, 100.0], special = [0.0] }] },
+  { callee = "func_800F5628", args = ["u32"], returns = "f32", value = "random" },
+  { callee = "func_800A5DB0", args = ["ptr"] },
+  { callee = "func_800A6B24", args = ["ptr"] },
+]
+inputs = [
+  { name = "shadow", type = "Shadow*" },
+  { name = "list", type = "u32" },
+]
+notes = "Draws when the owner is present, shown, has its byte, the floor lacks the top flag and (the owner is the main player, or the owner's model was drawn and the party is smaller than two or a pair of Kazooie and a second player); then the owner's position and floor are taken and the blob or the projected shadows are drawn (the blob bit decides). Case: the owner is absent."
+
+[[function]]
+original = "func_800A6DAC"
+rust = "draw_shadow"
+stubs = [
+  { callee = "func_800F6438", args = ["u32"], returns = "i32", value = 1 },
+  { callee = "func_800F6640", args = ["u32"], returns = "i32", value = 0 },
+  { callee = "func_800F6E80", args = ["u32"], returns = "i32", value = 1 },
+  { callee = "func_800F55FC", args = ["u32"], returns = "u32", value = 2147483647 },
+  { callee = "func_800F65D0", args = ["u32"], returns = "i32", value = 1 },
+  { callee = "func_800F8B88", args = [], returns = "u8", value = 1 },
+  { callee = "func_800F5410", args = ["u32"], returns = "u8", value = 10 },
+  { callee = "_plsu_entrypoint_1", args = ["i32"], returns = "i32", value = -1 },
+  { callee = "func_800F5A00", args = ["u32", { out = "f32[3]", range = [-100.0, 100.0], special = [0.0] }] },
+  { callee = "func_800F5628", args = ["u32"], returns = "f32", value = "random" },
+  { callee = "func_800A5DB0", args = ["ptr"] },
+  { callee = "func_800A6B24", args = ["ptr"] },
+]
+inputs = [
+  { name = "shadow", type = "Shadow*" },
+  { name = "list", type = "u32" },
+]
+notes = "Draws when the owner is present, shown, has its byte, the floor lacks the top flag and (the owner is the main player, or the owner's model was drawn and the party is smaller than two or a pair of Kazooie and a second player); then the owner's position and floor are taken and the blob or the projected shadows are drawn (the blob bit decides). Case: the owner is not drawn."
+
+[[function]]
+original = "func_800A6DAC"
+rust = "draw_shadow"
+stubs = [
+  { callee = "func_800F6438", args = ["u32"], returns = "i32", value = 1 },
+  { callee = "func_800F6640", args = ["u32"], returns = "i32", value = 1 },
+  { callee = "func_800F6E80", args = ["u32"], returns = "i32", value = 0 },
+  { callee = "func_800F55FC", args = ["u32"], returns = "u32", value = 2147483647 },
+  { callee = "func_800F65D0", args = ["u32"], returns = "i32", value = 1 },
+  { callee = "func_800F8B88", args = [], returns = "u8", value = 1 },
+  { callee = "func_800F5410", args = ["u32"], returns = "u8", value = 10 },
+  { callee = "_plsu_entrypoint_1", args = ["i32"], returns = "i32", value = -1 },
+  { callee = "func_800F5A00", args = ["u32", { out = "f32[3]", range = [-100.0, 100.0], special = [0.0] }] },
+  { callee = "func_800F5628", args = ["u32"], returns = "f32", value = "random" },
+  { callee = "func_800A5DB0", args = ["ptr"] },
+  { callee = "func_800A6B24", args = ["ptr"] },
+]
+inputs = [
+  { name = "shadow", type = "Shadow*" },
+  { name = "list", type = "u32" },
+]
+notes = "Draws when the owner is present, shown, has its byte, the floor lacks the top flag and (the owner is the main player, or the owner's model was drawn and the party is smaller than two or a pair of Kazooie and a second player); then the owner's position and floor are taken and the blob or the projected shadows are drawn (the blob bit decides). Case: the owner has no byte."
+
+[[function]]
+original = "func_800A6DAC"
+rust = "draw_shadow"
+stubs = [
+  { callee = "func_800F6438", args = ["u32"], returns = "i32", value = 1 },
+  { callee = "func_800F6640", args = ["u32"], returns = "i32", value = 1 },
+  { callee = "func_800F6E80", args = ["u32"], returns = "i32", value = 1 },
+  { callee = "func_800F55FC", args = ["u32"], returns = "u32", value = 2147483648 },
+  { callee = "func_800F65D0", args = ["u32"], returns = "i32", value = 1 },
+  { callee = "func_800F8B88", args = [], returns = "u8", value = 1 },
+  { callee = "func_800F5410", args = ["u32"], returns = "u8", value = 10 },
+  { callee = "_plsu_entrypoint_1", args = ["i32"], returns = "i32", value = -1 },
+  { callee = "func_800F5A00", args = ["u32", { out = "f32[3]", range = [-100.0, 100.0], special = [0.0] }] },
+  { callee = "func_800F5628", args = ["u32"], returns = "f32", value = "random" },
+  { callee = "func_800A5DB0", args = ["ptr"] },
+  { callee = "func_800A6B24", args = ["ptr"] },
+]
+inputs = [
+  { name = "shadow", type = "Shadow*" },
+  { name = "list", type = "u32" },
+]
+notes = "Draws when the owner is present, shown, has its byte, the floor lacks the top flag and (the owner is the main player, or the owner's model was drawn and the party is smaller than two or a pair of Kazooie and a second player); then the owner's position and floor are taken and the blob or the projected shadows are drawn (the blob bit decides). Case: the floor has the top flag."
+
+[[function]]
+original = "func_800A6DAC"
+rust = "draw_shadow"
+stubs = [
+  { callee = "func_800F6438", args = ["u32"], returns = "i32", value = 1 },
+  { callee = "func_800F6640", args = ["u32"], returns = "i32", value = 1 },
+  { callee = "func_800F6E80", args = ["u32"], returns = "i32", value = 1 },
+  { callee = "func_800F55FC", args = ["u32"], returns = "u32", value = 4294967295 },
+  { callee = "func_800F65D0", args = ["u32"], returns = "i32", value = 1 },
+  { callee = "func_800F8B88", args = [], returns = "u8", value = 1 },
+  { callee = "func_800F5410", args = ["u32"], returns = "u8", value = 10 },
+  { callee = "_plsu_entrypoint_1", args = ["i32"], returns = "i32", value = -1 },
+  { callee = "func_800F5A00", args = ["u32", { out = "f32[3]", range = [-100.0, 100.0], special = [0.0] }] },
+  { callee = "func_800F5628", args = ["u32"], returns = "f32", value = "random" },
+  { callee = "func_800A5DB0", args = ["ptr"] },
+  { callee = "func_800A6B24", args = ["ptr"] },
+]
+inputs = [
+  { name = "shadow", type = "Shadow*" },
+  { name = "list", type = "u32" },
+]
+notes = "Draws when the owner is present, shown, has its byte, the floor lacks the top flag and (the owner is the main player, or the owner's model was drawn and the party is smaller than two or a pair of Kazooie and a second player); then the owner's position and floor are taken and the blob or the projected shadows are drawn (the blob bit decides). Case: the floor has all flags."
+
+[[function]]
+original = "func_800A6EF4"
+rust = "init_shadow"
+stubs = [
+  { callee = "func_800EA05C", args = [], returns = "u16", value = 3 },
+  { callee = "func_8010A800", args = ["ptr", "i32"] },
+  { callee = "func_800A9C98", args = [], returns = "i32", value = 0 },
+  { callee = "func_800A9CD0", args = [], returns = "u8", value = 1 },
+  { callee = "func_800BCC84", args = [], returns = "i32", value = 0 },
+  { callee = "func_800D3948", args = [], returns = "i32", value = 0 },
+  { callee = "func_800A946C", args = [], returns = "i32", value = 1 },
+]
+inputs = [
+  { name = "shadow", type = "Shadow*" },
+]
+notes = "Layer 5, scale one, blocked from the map list or the special sequence (not 2), the mirror, multiplayer or two panes or more. Case: map 3 (blocked if the list holds it)."
+
+[[function]]
+original = "func_800A6EF4"
+rust = "init_shadow"
+stubs = [
+  { callee = "func_800EA05C", args = [], returns = "u16", value = 6 },
+  { callee = "func_8010A800", args = ["ptr", "i32"] },
+  { callee = "func_800A9C98", args = [], returns = "i32", value = 0 },
+  { callee = "func_800A9CD0", args = [], returns = "u8", value = 1 },
+  { callee = "func_800BCC84", args = [], returns = "i32", value = 0 },
+  { callee = "func_800D3948", args = [], returns = "i32", value = 0 },
+  { callee = "func_800A946C", args = [], returns = "i32", value = 1 },
+]
+inputs = [
+  { name = "shadow", type = "Shadow*" },
+]
+notes = "Layer 5, scale one, blocked from the map list or the special sequence (not 2), the mirror, multiplayer or two panes or more. Case: map 6."
+
+[[function]]
+original = "func_800A6EF4"
+rust = "init_shadow"
+stubs = [
+  { callee = "func_800EA05C", args = [], returns = "u16", value = 0 },
+  { callee = "func_8010A800", args = ["ptr", "i32"] },
+  { callee = "func_800A9C98", args = [], returns = "i32", value = 0 },
+  { callee = "func_800A9CD0", args = [], returns = "u8", value = 1 },
+  { callee = "func_800BCC84", args = [], returns = "i32", value = 0 },
+  { callee = "func_800D3948", args = [], returns = "i32", value = 0 },
+  { callee = "func_800A946C", args = [], returns = "i32", value = 1 },
+]
+inputs = [
+  { name = "shadow", type = "Shadow*" },
+]
+notes = "Layer 5, scale one, blocked from the map list or the special sequence (not 2), the mirror, multiplayer or two panes or more. Case: map 0."
+
+[[function]]
+original = "func_800A6EF4"
+rust = "init_shadow"
+stubs = [
+  { callee = "func_800EA05C", args = [], returns = "u16", value = 3 },
+  { callee = "func_8010A800", args = ["ptr", "i32"] },
+  { callee = "func_800A9C98", args = [], returns = "i32", value = 1 },
+  { callee = "func_800A9CD0", args = [], returns = "u8", value = 1 },
+  { callee = "func_800BCC84", args = [], returns = "i32", value = 0 },
+  { callee = "func_800D3948", args = [], returns = "i32", value = 0 },
+  { callee = "func_800A946C", args = [], returns = "i32", value = 1 },
+]
+inputs = [
+  { name = "shadow", type = "Shadow*" },
+]
+notes = "Layer 5, scale one, blocked from the map list or the special sequence (not 2), the mirror, multiplayer or two panes or more. Case: a special sequence that is not the demo's."
+
+[[function]]
+original = "func_800A6EF4"
+rust = "init_shadow"
+stubs = [
+  { callee = "func_800EA05C", args = [], returns = "u16", value = 3 },
+  { callee = "func_8010A800", args = ["ptr", "i32"] },
+  { callee = "func_800A9C98", args = [], returns = "i32", value = 1 },
+  { callee = "func_800A9CD0", args = [], returns = "u8", value = 2 },
+  { callee = "func_800BCC84", args = [], returns = "i32", value = 0 },
+  { callee = "func_800D3948", args = [], returns = "i32", value = 0 },
+  { callee = "func_800A946C", args = [], returns = "i32", value = 1 },
+]
+inputs = [
+  { name = "shadow", type = "Shadow*" },
+]
+notes = "Layer 5, scale one, blocked from the map list or the special sequence (not 2), the mirror, multiplayer or two panes or more. Case: the demo's special sequence (2)."
+
+[[function]]
+original = "func_800A6EF4"
+rust = "init_shadow"
+stubs = [
+  { callee = "func_800EA05C", args = [], returns = "u16", value = 3 },
+  { callee = "func_8010A800", args = ["ptr", "i32"] },
+  { callee = "func_800A9C98", args = [], returns = "i32", value = 0 },
+  { callee = "func_800A9CD0", args = [], returns = "u8", value = 1 },
+  { callee = "func_800BCC84", args = [], returns = "i32", value = 1 },
+  { callee = "func_800D3948", args = [], returns = "i32", value = 0 },
+  { callee = "func_800A946C", args = [], returns = "i32", value = 1 },
+]
+inputs = [
+  { name = "shadow", type = "Shadow*" },
+]
+notes = "Layer 5, scale one, blocked from the map list or the special sequence (not 2), the mirror, multiplayer or two panes or more. Case: the mirror."
+
+[[function]]
+original = "func_800A6EF4"
+rust = "init_shadow"
+stubs = [
+  { callee = "func_800EA05C", args = [], returns = "u16", value = 3 },
+  { callee = "func_8010A800", args = ["ptr", "i32"] },
+  { callee = "func_800A9C98", args = [], returns = "i32", value = 0 },
+  { callee = "func_800A9CD0", args = [], returns = "u8", value = 1 },
+  { callee = "func_800BCC84", args = [], returns = "i32", value = 0 },
+  { callee = "func_800D3948", args = [], returns = "i32", value = 1 },
+  { callee = "func_800A946C", args = [], returns = "i32", value = 1 },
+]
+inputs = [
+  { name = "shadow", type = "Shadow*" },
+]
+notes = "Layer 5, scale one, blocked from the map list or the special sequence (not 2), the mirror, multiplayer or two panes or more. Case: multiplayer."
+
+[[function]]
+original = "func_800A6EF4"
+rust = "init_shadow"
+stubs = [
+  { callee = "func_800EA05C", args = [], returns = "u16", value = 3 },
+  { callee = "func_8010A800", args = ["ptr", "i32"] },
+  { callee = "func_800A9C98", args = [], returns = "i32", value = 0 },
+  { callee = "func_800A9CD0", args = [], returns = "u8", value = 1 },
+  { callee = "func_800BCC84", args = [], returns = "i32", value = 0 },
+  { callee = "func_800D3948", args = [], returns = "i32", value = 0 },
+  { callee = "func_800A946C", args = [], returns = "i32", value = 1 },
+]
+inputs = [
+  { name = "shadow", type = "Shadow*" },
+]
+notes = "Layer 5, scale one, blocked from the map list or the special sequence (not 2), the mirror, multiplayer or two panes or more. Case: one pane."
+
+[[function]]
+original = "func_800A6EF4"
+rust = "init_shadow"
+stubs = [
+  { callee = "func_800EA05C", args = [], returns = "u16", value = 3 },
+  { callee = "func_8010A800", args = ["ptr", "i32"] },
+  { callee = "func_800A9C98", args = [], returns = "i32", value = 0 },
+  { callee = "func_800A9CD0", args = [], returns = "u8", value = 1 },
+  { callee = "func_800BCC84", args = [], returns = "i32", value = 0 },
+  { callee = "func_800D3948", args = [], returns = "i32", value = 0 },
+  { callee = "func_800A946C", args = [], returns = "i32", value = 2 },
+]
+inputs = [
+  { name = "shadow", type = "Shadow*" },
+]
+notes = "Layer 5, scale one, blocked from the map list or the special sequence (not 2), the mirror, multiplayer or two panes or more. Case: two panes."
+
+[[function]]
+original = "func_800A6EF4"
+rust = "init_shadow"
+stubs = [
+  { callee = "func_800EA05C", args = [], returns = "u16", value = 3 },
+  { callee = "func_8010A800", args = ["ptr", "i32"] },
+  { callee = "func_800A9C98", args = [], returns = "i32", value = 0 },
+  { callee = "func_800A9CD0", args = [], returns = "u8", value = 1 },
+  { callee = "func_800BCC84", args = [], returns = "i32", value = 0 },
+  { callee = "func_800D3948", args = [], returns = "i32", value = 0 },
+  { callee = "func_800A946C", args = [], returns = "i32", value = 3 },
+]
+inputs = [
+  { name = "shadow", type = "Shadow*" },
+]
+notes = "Layer 5, scale one, blocked from the map list or the special sequence (not 2), the mirror, multiplayer or two panes or more. Case: three panes."
+
+[[function]]
+original = "func_800A6FF0"
+rust = "update_shadow"
+stubs = [
+  { callee = "func_800F5A00", args = ["u32", { out = "f32[3]", range = [-100.0, 100.0], special = [0.0] }] },
+  { callee = "func_800F5628", args = ["u32"], returns = "f32", value = "random" },
+  { callee = "func_800F8874", args = ["u32"], returns = "i32", value = "random_bool" },
+]
+inputs = [
+  { name = "shadow", type = "Shadow*" },
+]
+notes = "The owner's position and floor; the blob bit follows the blocked bit and the owner-drawn bit the owner's model."
+
+[[function]]
+original = "func_800A7088"
+rust = "remove_shadow"
+stubs = [
+  { callee = "func_800F7364", args = ["u32"] },
+]
+inputs = [
+  { name = "shadow", type = "Shadow*" },
+]
+notes = "The owner forgets its shadow."
+
+[[function]]
+original = "func_800A70B0"
+rust = "despawn_shadow"
+stubs = [
+  { callee = "func_800FFA88", args = ["u32"] },
+]
+inputs = [
+  { name = "marker", type = "u32", range = [0, 199], special = [0, 1, 199] },
+]
+notes = "The marker's actor is marked for deletion (the marker reaches the call in a0)."
+
+[[function]]
+original = "func_800A70D0"
+rust = "set_shadow_owner"
+stubs = [
+  { callee = "func_80106790", args = ["i32"], returns = "ptr", object = { type = "Shadow*", name = "shadow" } },
+]
+inputs = [
+  { name = "handle", type = "i32", range = [0, 199], special = [0, 1, 199] },
+  { name = "owner", type = "i32", range = [0, 600], special = [0, 1, 511, 512, -1] },
+]
+notes = "The owner is stored in the nine bits of the halfword at +0x76."
+
+[[function]]
+original = "func_800A7108"
+rust = "set_shadow_scale"
+stubs = [
+  { callee = "func_80106790", args = ["i32"], returns = "ptr", object = { type = "Shadow*", name = "shadow" } },
+]
+inputs = [
+  { name = "handle", type = "i32", range = [0, 199], special = [0, 1, 199] },
+  { name = "scale", type = "f32", range = [0.0, 4.0], special = [0.0, 1.0, -0.0] },
+]
+notes = "The scale is stored at +0x58."
+
+[[function]]
+original = "func_800A7130"
+rust = "set_shadow_enabled"
+stubs = [
+  { callee = "func_80106790", args = ["i32"], returns = "ptr", object = { type = "Shadow*", name = "shadow" } },
+]
+inputs = [
+  { name = "handle", type = "i32", range = [0, 199], special = [0, 1, 199] },
+  { name = "enable", type = "i32", range = [0, 3], special = [0, 1, 2, 3, -1] },
+]
+notes = "The switch is the argument's low bit."
+
+[[function]]
+original = "func_800A7168"
+rust = "shadow_info"
+returns = "ptr"
+inputs = []
+notes = "The descriptor's address (the adapter checks the port's hooks)."
