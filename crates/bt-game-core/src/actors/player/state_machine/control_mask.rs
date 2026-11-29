@@ -1,12 +1,17 @@
 //! The control mask stack (`ControlMaskStack`, `core2/1E6B700.c`).
 //!
 //! The block at +0x48 of a player: three masks and their count. The lifecycle and others test the
-//! top mask per part of the update. This step (4c K0-a) ports the test [`ControlMaskStack::allows`]
-//! (`func_80091E80`); the reset, push and pop belong to later steps.
+//! top mask per part of the update. Step 4c K0-a ported the test [`ControlMaskStack::allows`]
+//! (`func_80091E80`); wave 4c's rest adds [`ControlMaskStack::reset`] (`func_80091E20`),
+//! [`ControlMaskStack::push`] (`func_80091E48`) and [`ControlMaskStack::pop`] (`func_80091E6C`).
 //!
 //! Equivalence decisions:
 //!
 //! * With an empty stack the original reads the byte before the block; the port panics (R-4.11).
+//! * A push at three masks writes beside the block in the original (the count's own byte); the
+//!   port panics (R-4.11, Q-4c3-12). A pop of an empty stack wraps the count to 255, as the
+//!   original's byte does (the next test would panic here).
+//! * A popped mask keeps its byte; the reset leaves the other two masks as they were.
 //! * The original takes a word and a mask beyond the byte never matches; the port takes a
 //!   [`ControlMask`] (O5), whose bits are those of the byte.
 
@@ -23,6 +28,35 @@ impl ControlMaskStack {
 }
 
 impl ControlMaskStack {
+    /// Starts the stack with one mask of all seven bits: the count is 0, then [`Self::push`].
+    #[doc(alias = "func_80091E20")]
+    pub fn reset(&mut self) {
+        self.count = 0;
+        self.push(ControlMask::ALL);
+    }
+
+    /// Pushes a mask (the low byte of the original's word).
+    ///
+    /// # Panics
+    ///
+    /// If the stack holds three masks already, where the original writes beside the block.
+    #[doc(alias = "func_80091E48")]
+    pub fn push(&mut self, mask: ControlMask) {
+        let count = self.count;
+        let room = self
+            .masks
+            .get_mut(usize::from(count))
+            .unwrap_or_else(|| panic!("control mask {count} is beyond the three of the block"));
+        *room = mask;
+        self.count = count + 1;
+    }
+
+    /// Drops the top mask; the count wraps at 0 as the original's byte does.
+    #[doc(alias = "func_80091E6C")]
+    pub fn pop(&mut self) {
+        self.count = self.count.wrapping_sub(1);
+    }
+
     /// True if every bit of `mask` is in the top mask.
     ///
     /// # Panics
@@ -56,6 +90,35 @@ mod tests {
         assert!(stack.allows(ControlMask(0x06)));
         assert!(!stack.allows(ControlMask::DRAWN));
         assert!(!stack.allows(ControlMask(0x03)));
+    }
+
+    #[test]
+    fn reset_pushes_all_seven_bits_and_keeps_the_other_masks() {
+        let mut stack = stack([0x11, 0x22, 0x33], 3);
+        stack.reset();
+        assert_eq!(
+            (stack.masks, stack.count),
+            ([ControlMask::ALL, ControlMask(0x22), ControlMask(0x33)], 1)
+        );
+    }
+
+    #[test]
+    fn push_and_pop_move_the_count_and_a_popped_mask_keeps_its_byte() {
+        let mut stack = stack([0, 0, 0], 0);
+        stack.push(ControlMask(0x05));
+        stack.push(ControlMask(0x06));
+        assert_eq!((stack.count, stack.masks[1]), (2, ControlMask(0x06)));
+        stack.pop();
+        assert_eq!((stack.count, stack.masks[1]), (1, ControlMask(0x06)));
+        stack.pop();
+        stack.pop();
+        assert_eq!(stack.count, 255, "the count wraps at 0");
+    }
+
+    #[test]
+    #[should_panic(expected = "control mask 3 is beyond the three of the block")]
+    fn push_panics_at_three_masks() {
+        stack([0; 3], 3).push(ControlMask::DRAWN);
     }
 
     #[test]

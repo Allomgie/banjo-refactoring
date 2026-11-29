@@ -3,8 +3,10 @@
 //! The block at +0xF0 of a player: a stack of up to eight requests from the world, each a kind and
 //! an optional target. This step (4c K0-a) ports [`ControlLocks::top`] (`func_8009CC68`),
 //! [`ControlLocks::target`] (`func_8009CC18`), [`ControlLocks::push`] (`func_8009CCFC`) and
-//! [`ControlLocks::set_target`] (`func_8009CD70`); the reset, the pop, the announcement and the
-//! update belong to later steps.
+//! [`ControlLocks::set_target`] (`func_8009CD70`); wave 4c's rest adds [`ControlLocks::reset`]
+//! (`func_8009CC90`), [`ControlLocks::announce_again`] (`func_8009CEE8`), the announcement of a
+//! lock to the state (`func_8009CDE0`, [`announce_control_lock`]) and the frame's update
+//! ([`update_control_locks`], `func_8009CF04`, with the private `ControlLocks::in_force`).
 //!
 //! Equivalence decisions:
 //!
@@ -12,11 +14,64 @@
 //!   requests are a fixed array.
 //! * The original tests no room: a push at eight, or a read of the top request of an empty
 //!   stack, reaches beside the block; the port panics (R-4.11, Q-4c3-12).
+//! * The update tells the running state the kind in force once: the top request's, or
+//!   [`ControlLock::LOCKED`] if any request in use has that kind. The state's answer decides
+//!   whether the kind counts as announced; a kind without an interrupt (0 and 5 or more) counts as
+//!   accepted without a call. The announcement stores the kind after the state's hook ran, through
+//!   a fresh look at the player (the hook may push or pop a lock).
 //! * The target is set for `None` too: `has_target` is true and the point is zero.
 
-use crate::actors::player::{ControlLock, Player};
+use crate::actors::player::state_machine::{StateTableWorld, send_interrupt};
+use crate::actors::player::{
+    ControlLock, InterruptId, InterruptReply, Player, PlayerSlot, PlayersState,
+};
 use bt_core::math::vec3::Vec3;
 use bt_render::animation::AnimationEvaluator;
+
+/// The interrupts that tell a state about a control lock (the codes of `func_8009CDE0`).
+const LOCKED_INTERRUPT: InterruptId = InterruptId(0x1E);
+const LISTENING_INTERRUPT: InterruptId = InterruptId(0x1C);
+const WAITING_INTERRUPT: InterruptId = InterruptId(0x1D);
+const FACING_INTERRUPT: InterruptId = InterruptId(0x25);
+
+/// What the control locks' announcement asks of the world: the state table's hooks, through which
+/// the interrupt reaches the running state.
+pub trait SendBounds: PlayersState + StateTableWorld {}
+impl<W: PlayersState + StateTableWorld> SendBounds for W {}
+
+/// Tells the player's state about a lock (`func_8009CDE0`): the kinds 1 to 4 send their
+/// interrupt and count as announced if the state accepts it; any other kind counts as accepted
+/// without a call. An announced kind is stored as the one the state was last told.
+#[doc(alias = "func_8009CDE0")]
+pub fn announce_control_lock<W: SendBounds>(world: &mut W, player: PlayerSlot, lock: ControlLock) {
+    let interrupt = match lock {
+        ControlLock::LOCKED => Some(LOCKED_INTERRUPT),
+        ControlLock::LISTENING => Some(LISTENING_INTERRUPT),
+        ControlLock::WAITING => Some(WAITING_INTERRUPT),
+        ControlLock::FACING => Some(FACING_INTERRUPT),
+        _ => None,
+    };
+    let accepted = interrupt.is_none_or(|interrupt| {
+        send_interrupt(world, player, interrupt) == InterruptReply::ACCEPTED
+    });
+    if accepted {
+        world.player_mut(player).control_locks.announced = lock;
+    }
+}
+
+/// The frame's update of the control locks (`func_8009CF04`): with requests, the kind in force
+/// is told to the state once (again after [`ControlLocks::announce_again`]).
+#[doc(alias = "func_8009CF04")]
+pub fn update_control_locks<W: SendBounds>(world: &mut W, player: PlayerSlot) {
+    let locks = &world.player(player).control_locks;
+    if locks.count == 0 {
+        return;
+    }
+    let in_force = locks.in_force();
+    if in_force != locks.announced {
+        announce_control_lock(world, player, in_force);
+    }
+}
 
 /// How long the player is invulnerable once the last control lock is let go, in seconds.
 const RELEASE_INVULNERABILITY: f32 = 1.2;
@@ -58,6 +113,43 @@ pub struct ControlLockRequest {
 }
 
 impl ControlLocks {
+    /// Forgets every request: the count and the announced kind are 0; the requests keep their
+    /// bytes.
+    #[doc(alias = "func_8009CC90")]
+    pub fn reset(&mut self) {
+        self.announced = ControlLock::NONE;
+        self.count = 0;
+    }
+
+    /// Makes the next update tell the state the kind in force once more: the announced kind is
+    /// forgotten if there are requests.
+    #[doc(alias = "func_8009CEE8")]
+    pub fn announce_again(&mut self) {
+        if self.count != 0 {
+            self.announced = ControlLock::NONE;
+        }
+    }
+
+    /// The kind in force: [`ControlLock::LOCKED`] if any request in use has it, else the top
+    /// request's kind.
+    ///
+    /// # Panics
+    ///
+    /// If the stack is empty or its count is beyond the room.
+    fn in_force(&self) -> ControlLock {
+        let in_use = self
+            .requests
+            .get(..usize::from(self.count))
+            .unwrap_or_else(|| panic!("control lock count {} is beyond the eight", self.count));
+        if in_use
+            .iter()
+            .any(|request| request.kind == ControlLock::LOCKED)
+        {
+            return ControlLock::LOCKED;
+        }
+        self.top_request().kind
+    }
+
     /// The kind of the top request, or [`ControlLock::NONE`] for an empty stack.
     ///
     /// # Panics
@@ -145,6 +237,43 @@ mod tests {
             count,
             announced: ControlLock::NONE,
         }
+    }
+
+    #[test]
+    fn reset_forgets_the_requests_but_keeps_their_bytes() {
+        let mut locks = locks(3);
+        locks.announced = ControlLock::WAITING;
+        locks.reset();
+        assert_eq!((locks.count, locks.announced), (0, ControlLock::NONE));
+        assert_eq!(locks.requests[2].kind, ControlLock::LISTENING);
+    }
+
+    #[test]
+    fn announce_again_forgets_the_announced_kind_only_with_requests() {
+        let mut locks = locks(0);
+        locks.announced = ControlLock::WAITING;
+        locks.announce_again();
+        assert_eq!(locks.announced, ControlLock::WAITING);
+        locks.count = 1;
+        locks.announce_again();
+        assert_eq!(locks.announced, ControlLock::NONE);
+    }
+
+    #[test]
+    fn a_locked_request_under_two_others_is_in_force() {
+        let mut locks = locks(3);
+        locks.requests[0].kind = ControlLock::LOCKED;
+        assert_eq!(locks.in_force(), ControlLock::LOCKED);
+        locks.requests[0].kind = ControlLock::FACING;
+        assert_eq!(locks.in_force(), ControlLock::LISTENING, "the top request");
+        locks.requests[3].kind = ControlLock::LOCKED;
+        assert_eq!(locks.in_force(), ControlLock::LISTENING, "not in use");
+    }
+
+    #[test]
+    #[should_panic(expected = "control lock count 9 is beyond the eight")]
+    fn the_kind_in_force_panics_beyond_the_room() {
+        locks(9).in_force();
     }
 
     #[test]

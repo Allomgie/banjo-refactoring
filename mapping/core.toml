@@ -1680,9 +1680,9 @@ summary = "Two tiny player subsystems: (1) PlayerState+0x48: a byte stack of cap
 confidence = "medium"
 evidence = "Mask bits as used in 1E72180.c: func_80091E80(p,0x20) wraps the whole update, 0x2 wraps roll/physics, 0x10 baanim_update, 0x1 gates draw (func_80098BA8 -> func_80092444); 1E6F080 collision checks bit 4; bakey/bainput check 0x40. Push/pop used by overlays/bs/silowait.c, firstp.c, babykaz.c and 1ECE0B0. Death part: func_80091EF0 called from overlays/ba/sudie.c (death); func_80091FE4 = !func_800DB9B0 (commented 'Is in a cutscene', FLAG2_641_CUTSCENE_STORAGE_ACTIVE); func_80101238 iterates actors sending message 0x96; func_800A05DC (1E78BF0) handles respawn/game over."
 merge_with = []
-rust_notes = "Mask stack -> Vec<PlayerCaps> with bitflags; no overflow check in the original (unbounded byte index into a 4-byte struct!) -> use a bounded Vec and assert. Death state -> enum {Idle, Armed, WaitCutscene, Fire}. func_80091EC8 is mis-decompiled (writes via s32* arithmetic); semantics: reset then set state 1. Wave 4c step K0-a (worker w2, plan g3/control) ports func_80091E80 into state_machine::control_mask (control_mask.toml); 0 mismatches in the oracle."
+rust_notes = "Ported (wave 4c K0-a and rest g3/control): ControlMaskStack (reset, push, pop, allows) in state_machine/control_mask.rs; the death trigger (release, reset, signal_death, update, set_death_trigger, no_cutscene) in state_machine/death_trigger.rs over the narrow trait DeathWorld (the cutscene question, the broadcast of message 0x96 with the slot, the return to the map) and the roster's own party byte. The two size functions and the empty free are dropped (D-20)."
 open_questions = "Exact meaning of states 1/2 of the 0x4C byte and of the global D_801354FC set by func_800F9104(1). Whether bit 0x8 of the mask is used anywhere."
-status = "in_progress"
+status = "ported"
 verification = "snapshot"
 
 [[tu.target]]
@@ -2142,9 +2142,9 @@ summary = "Per-player stack (max 8 entries of 16 bytes at PlayerState+0xF0, coun
 confidence = "medium"
 evidence = "Push/pop/target are only reached via 1ECD170 func_800F457C/func_800F45B0 which 1ECE0B0 exposes per player index (func_800F82D4, func_800F8300; func_800F521C also forces the idle state from badata_entrypoint_35 before pushing). func_8009CF04 runs every frame from 1E72180 and calls func_8009CDE0 -> func_8009E7C8 with codes 0x1E/0x1C/0x1D/0x25. overlays/bs/rest.c checks func_8009CC68()==4 and turns toward func_8009CC18's target. Pop at zero calls func_8009BDAC(…, 1.2f) (i-frames, 1E75620)."
 merge_with = ["core2/1E72EA0.c"]
-rust_notes = "Fixed 8-entry array + count -> ArrayVec<LockRequest, 8>; types 1-4 -> enum. func_8009CCA4 passes the float 1.2 as a raw int bit pattern (0x3F99999A) - a decomp artifact. Wave 4c step K0-a (worker w2, plan g3/control) ports the control-lock stack accessors (control_locks*.toml); 0 mismatches in the oracle."
+rust_notes = "Ported (wave 4c K0-a, K1a and rest g3/control): ControlLocks in state_machine/control_locks.rs: top, target, push, set_target, reset, announce_again, the announcement of a lock to the state (announce_control_lock, over send_interrupt) and the frame's update (update_control_locks); pop_control_lock is a Player method. The size function is dropped (D-20)."
 open_questions = "What gameplay situations push which type (only type 4 = 'rest facing a point' is visible in bs/rest.c); the state-selector tables in overlays/ba/data.c for interrupts 0x1C-0x1E/0x25 are only partly decompiled."
-status = "in_progress"
+status = "ported"
 verification = "snapshot"
 
 [[tu.target]]

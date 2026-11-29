@@ -522,6 +522,8 @@ The starting list comes from the assembly review
 | `core2/1E7F6A0.c` `func_800A70B0` | Takes no argument by its prototype but is called with the marker; it works because `$a0` still holds it | harmless | reproduced (the port takes the marker) |
 | `ch/1pfreeze` `func_80800054_ch1pfreeze` | A state duration of 0 makes the ice's fade `0/0`, which is NaN, and the NaN goes on into the alpha conversion | unknown (the durations are 0.25 s constants) | reproduced (category A: the spec keeps duration 0 out of the inputs) |
 | `core2/1E7F6A0.c` `func_800A70D0` | The owner slot is stored with a mask of nine bits (`owner & 0x1FF`), so a slot above 511 aliases a lower one | latent (slots are 0 to 3) | reproduced |
+| `core2/1E6B700.c` `func_80091E48` (`ControlMaskStack::push`) | Stores the mask at `masks[count]` and raises the count with no test of the room; with three masks it writes the count's own byte, beside the three masks | latent: the pushes are paired with pops in every caller read (Q-4c3-12) | deviation (the port panics with "control mask 3 is beyond the three of the block"); glitch candidate; unit test |
+| `core2/1E76500.c` `func_8009CCFC` (`ControlLocks::push`) | Stores the request at `count` with no test of the room; with eight requests it writes beside the block | latent: the pushes are paired with pops in every caller read (Q-4c3-12) | deviation (the port panics with "control lock 8 is beyond the eight of the block"); glitch candidate; unit test |
 
 ## 2. Cut content
 
