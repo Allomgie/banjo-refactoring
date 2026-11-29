@@ -892,32 +892,49 @@ where
 /// points, the points asked for per volume and the cursor, and answers how
 /// many points it wrote (-1 for none, the actor is not drawn). The cursor
 /// starts as the record's and is stored back into the record before the first
-/// particle call (X2; the record keeps its low 16 bits). With points the
-/// actor's sphere gives the centre, the move group's emitter plays the set-up
-/// script, and for each point the particle script runs from the point (moved
-/// `BURST_SPREAD` units away from the centre) towards the point's mirror
-/// image through its old place. Returns whether the count is not negative.
+/// particle call (X2; the record keeps its low 16 bits). See [`emit_burst_with`]
+/// for the rest.
 ///
 /// # Panics
 ///
-/// If the actor has no record, a count beyond [`BURST_POINTS`] (the original
-/// reads beside its buffer) and as [`sphere_centre`].
+/// If the actor has no record, and as [`emit_burst_with`].
 #[doc(alias = "func_801078DC")]
 pub fn emit_burst_from<W, F>(world: &mut W, actor: ActorIndex, points_of: F) -> bool
 where
     W: ActorWorld + ModelWorld + ParticleWorld,
     F: FnOnce(&mut W, ActorIndex, &mut [Vec3], i32, &mut i32) -> i32,
 {
-    let mut cursor = i32::from(record_of(world.framework_mut(), actor).burst_cursor);
+    emit_burst_with(world, actor, |world, actor, points, per_volume| {
+        let mut cursor = i32::from(record_of(world.framework_mut(), actor).burst_cursor);
+        let count = points_of(world, actor, points, per_volume, &mut cursor);
+        record_of(world.framework_mut(), actor).burst_cursor = cursor as i16;
+        count
+    })
+}
+
+/// The burst with the cursor kept by the caller (the original's second
+/// argument `func_801078DC(actor, cursor)`: the respawn records pass their
+/// own, the taxi pack's passengers the flight block's). `fill` writes the
+/// points (at most [`BURST_POINTS`], `BURST_POINTS_PER_VOLUME` per volume), moves
+/// the cursor and answers how many it wrote (-1 for none, the actor is not
+/// drawn). With points the actor's sphere gives the centre, the move group's
+/// emitter plays the set-up script, and for each point the particle script
+/// runs from the point (moved `BURST_SPREAD` units away from the centre)
+/// towards the point's mirror image through its old place. Returns whether
+/// the count is not negative.
+///
+/// # Panics
+///
+/// If the count lies beyond [`BURST_POINTS`] (the original reads beside its
+/// buffer) and as [`sphere_centre`].
+#[doc(alias = "func_801078DC")]
+pub fn emit_burst_with<W, F>(world: &mut W, actor: ActorIndex, fill: F) -> bool
+where
+    W: ActorWorld + ModelWorld + ParticleWorld,
+    F: FnOnce(&mut W, ActorIndex, &mut [Vec3], i32) -> i32,
+{
     let mut points = [Vec3::default(); BURST_POINTS];
-    let count = points_of(
-        world,
-        actor,
-        &mut points,
-        BURST_POINTS_PER_VOLUME,
-        &mut cursor,
-    );
-    record_of(world.framework_mut(), actor).burst_cursor = cursor as i16;
+    let count = fill(world, actor, &mut points, BURST_POINTS_PER_VOLUME);
     if count > 0 {
         let written = count as usize;
         assert!(

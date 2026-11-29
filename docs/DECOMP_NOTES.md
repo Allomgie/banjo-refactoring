@@ -664,6 +664,14 @@ Bugs in the game itself (category G) are not listed here; they are in
 | `core2/1E6B900.c` | `func_80092AD8`, `func_80093738` | Have no return statement of their own: the callee's result stays in `v0` (the port returns it) | assembly, 2026-11-24 |
 | `overlays/ba/hold.c` | `func_800136E4` | Is a label inside `func_800136D0`: the specification names the holder in `allow` (I13) | oracle, 2026-11-24 |
 | `overlays/ba/hold.c` | `func_808000E0_bahold` | Is not in the deferred list (only `func_80800088_bahold` is) but calls it as its tail: the port merges the two in `place_carried` (plan F22) | assembly, 2026-11-24 |
+| `core2/1EA4CD0.c` | `func_800CB598`, `func_800CB5D4` | Are declared `int` and end without `return`: the result is whatever `$v0` holds after the handler; no caller reads it, the port returns nothing | assembly, 2026-11-28 |
+| `core2/1EA4CD0.c` | `func_800CB698` | Is a K&R function with a `volatile char` parameter and no `return`; one passenger calls it without its argument (its own registers), see that passenger's plan | assembly, 2026-11-28 |
+| `overlays/su/baddie/taxi.c` | `subaddietaxi_entrypoint_2` | Calls `func_800905C4` as if it returned `void` (the declaration), but the machine code tests `$v0`: the interrupt's answer decides the result | assembly, 2026-11-28 |
+| `overlays/su/baddie/taxi.c` | `subaddietaxi_entrypoint_10` | Is declared `int` and ends without `return`; the port returns nothing | assembly, 2026-11-28 |
+| `overlays/su/baddie/taxi.c` | `subaddietaxi_entrypoint_13` | Reads the result of `func_800CB764`, which has none, into a local that nothing uses; the port does not keep it | assembly, 2026-11-28 |
+| `overlays/su/baddie/taxi.c` | `subaddietaxi_entrypoint_0`, `_10`, `_12`, `_14`, `_15` | Take a second argument that the function never reads (`_0` reads the third argument, the target, and the fourth, the animation; `_10` the third, the animation): the callers' register values are dead | assembly, 2026-11-28 |
+| `overlays/su/baddie/taxi.c` | `subaddietaxi_entrypoint_8`, `_16` | Take floats after a non-float argument: the O32 convention passes them in the integer registers (and the arguments past the fourth on the stack); the port takes them as `f32` and the six words of `_16` as bits | assembly, 2026-11-28 |
+| `overlays/su/baddie/taxi.c` | `func_80800CF0_subaddietaxi` | Loads the table's halfword sign-extended (`lh`): the first passenger's entry 0xFFFF is -1 when `_16` hands it to `func_80108474`; the port keeps the id as a `u16` and the adapter sign-extends it for the oracle | oracle, 2026-11-28 |
 
 The trial translations were quick and not checked against the assembly; each
 entry should be confirmed before it is acted on.

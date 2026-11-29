@@ -3849,11 +3849,10 @@ summary = "Taxi Pack passenger registry: 16 slots (D_8012AB70, 0x30 bytes each) 
 confidence = "medium"
 evidence = "The only decompiled caller is overlays/gc/game.c (func_800CB618 reset at game init, func_800CB610 no-op at shutdown). D_8012AB74 holds per-slot fn-ptr getters (offset 4) that return tables of handlers. Track 0xE is played with func_800FC63C(0xE, 0x7FFF) in the 1ED4E30 music manager; the same track id is used by the first-use-of-ability path in 1EA0690. func_800CB70C copies the current pose into the committed pose. Overlay analysis: overlays/su/baddie/taxi.c is the client of this registry and overlays/bs/taxi.c the player state that uses it."
 merge_with = ["overlays/bs/taxi.c", "overlays/su/baddie/taxi.c"]
-rust_notes = "Make it a fixed array of 16 Option<Slot> with a trait SlotHandler instead of the fn-ptr-returning getter. Global mutable state can move into the game context."
-open_questions = "Reclassified after the overlay analysis; the per-slot fields still need names."
+rust_notes = "Ported in wave 4c rest (g6/taxi_pack): abilities/taxi_pack.rs. The 16 slots of D_8012AB70 are TaxiPack { slots: [TaxiSlot; 16] } in the player roster (T1: state, events, the passenger as a PassengerRef, the current and the committed TaxiPose); the level-1 functions are methods of TaxiPack (state, events, committed, current, claim, reset, set_state, store_committed, commit, store_current), the calls through a passenger's handler table are the free functions place_passenger, drop_off, drop_off_carried and pick_passenger over the narrow trait PassengersWorld (the id of the handler table, wave 5 maps it; the slot's byte +0 is not kept: O10). The getter's word is the PassengerRef; the pick-up's jingle goes through MusicWorld::start_track_at."
+open_questions = ""
 status = "planned"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::actors::player::abilities::taxi_pack"

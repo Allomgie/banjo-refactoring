@@ -25442,3 +25442,266 @@ origin = []
 source = "porter"
 confidence = "high"
 summary = "The movement's ROM content held by the world: the physics' default gravity (D_80117EF0) and default terminal velocity (D_80117EF4); the other values of movement_ground.md T3 join it with the functions that read them."
+
+# Wave 4c rest (w2, g6/taxi_pack): the taxi pack's types (PassengersWorld, TaxiServices and PoseCallback
+# are interfaces, not types).
+
+[[type]]
+name = "TaxiPack"
+module = "bt_game::actors::player::abilities::taxi_pack"
+kind = "struct"
+size = 0x300
+origin = []
+source = "porter"
+confidence = "high"
+summary = "T1. The taxi pack (D_8012AB70): 16 slots of 0x30 bytes in the player roster. Slot 0 is never put back at a map's start."
+
+[[type]]
+name = "TaxiSlot"
+module = "bt_game::actors::player::abilities::taxi_pack"
+kind = "struct"
+size = 0x30
+origin = []
+source = "porter"
+confidence = "high"
+summary = "One slot of the pack: +0x00 the slot's number (written by the reset only, not kept: O10), +0x01 state, +0x02 events (s16), +0x04 the passenger's getter (a PassengerRef), +0x08 the current pose, +0x1C the committed pose."
+
+[[type.field]]
+offset = 0x01
+name = "state"
+c_name = "state"
+c_type = "u8"
+rust_type = "TaxiState"
+meaning = "The slot's state."
+confidence = "high"
+evidence = "Ported in wave 4c rest (g6/taxi_pack); the oracle runs the functions that read and write it."
+
+[[type.field]]
+offset = 0x02
+name = "events"
+c_name = "events"
+c_type = "s16"
+rust_type = "TaxiEvents"
+meaning = "The event bits."
+confidence = "high"
+evidence = "Ported in wave 4c rest (g6/taxi_pack); the oracle runs the functions that read and write it."
+
+[[type.field]]
+offset = 0x04
+name = "passenger"
+c_name = "passenger"
+c_type = "u32 (getter)"
+rust_type = "Option<PassengerRef>"
+meaning = "The passenger's handler table, by id (the original holds its getter's address)."
+confidence = "high"
+evidence = "Ported in wave 4c rest (g6/taxi_pack); the oracle runs the functions that read and write it."
+
+[[type.field]]
+offset = 0x08
+name = "current"
+c_name = "current"
+c_type = "TaxiPose"
+rust_type = "TaxiPose"
+meaning = "Where the passenger is now."
+confidence = "high"
+evidence = "Ported in wave 4c rest (g6/taxi_pack); the oracle runs the functions that read and write it."
+
+[[type.field]]
+offset = 0x1C
+name = "committed"
+c_name = "committed"
+c_type = "TaxiPose"
+rust_type = "TaxiPose"
+meaning = "Where it is put back after a map change."
+confidence = "high"
+evidence = "Ported in wave 4c rest (g6/taxi_pack); the oracle runs the functions that read and write it."
+
+[[type]]
+name = "TaxiPose"
+module = "bt_game::actors::player::abilities::taxi_pack"
+kind = "struct"
+size = 0x14
+origin = []
+source = "porter"
+confidence = "high"
+summary = "Where a passenger is: +0x00 position, +0x0C yaw, +0x10 the map (s16), +0x12 the nine-bit field of the passenger's behaviour word (s16). The committed pose is the one it is put back at after a map change."
+
+[[type.field]]
+offset = 0x00
+name = "position"
+c_name = "position"
+c_type = "Vec3f"
+rust_type = "Vec3"
+meaning = "Where."
+confidence = "high"
+evidence = "Ported in wave 4c rest (g6/taxi_pack); the oracle runs the functions that read and write it."
+
+[[type.field]]
+offset = 0x0C
+name = "yaw"
+c_name = "yaw"
+c_type = "f32"
+rust_type = "f32"
+meaning = "The yaw."
+confidence = "high"
+evidence = "Ported in wave 4c rest (g6/taxi_pack); the oracle runs the functions that read and write it."
+
+[[type.field]]
+offset = 0x10
+name = "map"
+c_name = "map"
+c_type = "s16"
+rust_type = "i16"
+meaning = "The map."
+confidence = "high"
+evidence = "Ported in wave 4c rest (g6/taxi_pack); the oracle runs the functions that read and write it."
+
+[[type.field]]
+offset = 0x12
+name = "extra"
+c_name = "extra"
+c_type = "s16"
+rust_type = "i16"
+meaning = "The nine-bit field of the passenger's behaviour word."
+confidence = "high"
+evidence = "Ported in wave 4c rest (g6/taxi_pack); the oracle runs the functions that read and write it."
+
+[[type]]
+name = "TaxiState"
+module = "bt_game::actors::player::abilities::taxi_pack"
+kind = "newtype"
+size = 0x1
+origin = []
+source = "porter"
+confidence = "high"
+summary = "A slot's state byte: FREE 0, STORED 1, CARRIED 2, DROPPED 3 (let out anywhere), DELIVERED 4 (dropped where asked), LANDING 5, FLYING 6; the passengers store their own values too (O2), which are kept as they are."
+
+[[type]]
+name = "TaxiEvents"
+module = "bt_game::actors::player::abilities::taxi_pack"
+kind = "flags"
+size = 0x2
+origin = []
+source = "porter"
+confidence = "high"
+summary = "A slot's event bits (an s16): SPARKLE 1 (a sparkle at each frame), POP 2 (particles and a sound where it arrives), SHAKE 4 (a camera shake where it arrives)."
+
+[[type]]
+name = "PassengerRef"
+module = "bt_game::actors::player::abilities::taxi_pack"
+kind = "newtype"
+size = 0x2
+origin = []
+source = "porter"
+confidence = "high"
+summary = "T2's key. The id of a passenger's handler table, in place of the original's getter address in the slot (R-4.3, Q-5a1-9 (b)); bt_game maps it to the content's table."
+
+[[type]]
+name = "PassengerHandlers"
+module = "bt_game::actors::player::abilities::taxi_pack"
+kind = "struct"
+size = 0x8
+origin = []
+source = "porter"
+confidence = "high"
+summary = "T2. What a passenger's handler table holds, generic over the world: word 0 the pick-up (slot and two points, answers 2 for a passenger with a jingle), word 1 the place handler (slot, point, yaw, the slot's extra field)."
+
+[[type.field]]
+offset = 0x0
+name = "pick"
+c_name = "pick"
+c_type = "fn pointer"
+rust_type = "fn(&mut W, i32, &Vec3, &Vec3) -> i32"
+meaning = "The pick-up handler."
+confidence = "high"
+evidence = "Ported in wave 4c rest (g6/taxi_pack); the oracle runs the functions that read and write it."
+
+[[type.field]]
+offset = 0x4
+name = "place"
+c_name = "place"
+c_type = "fn pointer"
+rust_type = "fn(&mut W, i32, &Vec3, f32, i16)"
+meaning = "The place handler."
+confidence = "high"
+evidence = "Ported in wave 4c rest (g6/taxi_pack); the oracle runs the functions that read and write it."
+
+[[type]]
+name = "PassengerIds"
+module = "bt_game::actors::player::abilities::taxi_pack"
+kind = "struct"
+size = 0x2c
+origin = []
+source = "porter"
+confidence = "high"
+summary = "T4. D_80800DB4_subaddietaxi: the actor ids of the 22 passengers, ROM content the world holds."
+
+[[type]]
+name = "TaxiContent"
+module = "bt_game::actors::player::abilities::taxi_pack"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "porter"
+confidence = "high"
+summary = "What the world hands the passengers' library of its overlay: the table of the passengers' actor ids, the three sound records (D_80800D50 the pop, D_80800D5C the restore, D_80800D68 the drop's fade) and the particle script of the pop (D_80800D74)."
+
+[[type]]
+name = "TaxiFlight"
+module = "bt_game::actors::player::abilities"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "porter"
+confidence = "high"
+summary = "T3. The flight block (D_80136BC0, in BodyState): +0x00 where the flight started, +0x0C where it goes, +0x18 the passenger's scale before it, +0x1C the timer, +0x20 the next volume of the fade-in burst (an s16 that func_801078DC reads and writes)."
+
+[[type.field]]
+offset = 0x00
+name = "start"
+c_name = "start"
+c_type = "Vec3f"
+rust_type = "Vec3"
+meaning = "Where the flight started."
+confidence = "high"
+evidence = "Ported in wave 4c rest (g6/taxi_pack); the oracle runs the functions that read and write it."
+
+[[type.field]]
+offset = 0x0C
+name = "target"
+c_name = "target"
+c_type = "Vec3f"
+rust_type = "Vec3"
+meaning = "Where it goes."
+confidence = "high"
+evidence = "Ported in wave 4c rest (g6/taxi_pack); the oracle runs the functions that read and write it."
+
+[[type.field]]
+offset = 0x18
+name = "saved_scale"
+c_name = "saved_scale"
+c_type = "f32"
+rust_type = "f32"
+meaning = "The passenger's scale before the flight."
+confidence = "high"
+evidence = "Ported in wave 4c rest (g6/taxi_pack); the oracle runs the functions that read and write it."
+
+[[type.field]]
+offset = 0x1C
+name = "timer"
+c_name = "timer"
+c_type = "f32"
+rust_type = "f32"
+meaning = "The flight's timer."
+confidence = "high"
+evidence = "Ported in wave 4c rest (g6/taxi_pack); the oracle runs the functions that read and write it."
+
+[[type.field]]
+offset = 0x20
+name = "burst_cursor"
+c_name = "burst_cursor"
+c_type = "s16"
+rust_type = "i16"
+meaning = "The next volume of the fade-in burst."
+confidence = "high"
+evidence = "Ported in wave 4c rest (g6/taxi_pack); the oracle runs the functions that read and write it."

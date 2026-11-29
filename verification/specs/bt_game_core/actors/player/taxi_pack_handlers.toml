@@ -1,0 +1,175 @@
+# Harness specification for bt_game_core::actors::player::abilities::taxi_pack
+# (docs/VERIFICATION.md §4; wave 4c, the rest of plan g6/taxi_pack.md): the calls of
+# core2/1EA4CD0.c through the passengers' handler tables. The word at +4 of a slot is the
+# passenger's getter, a function pointer (I19, "slot.getter"): it hands out the table, whose
+# two words are the callbacks "slot.pick" (+0x00) and "slot.place" (+0x04). The port keeps the
+# getter as a PassengerRef (the adapter maps the callback's address to the id 0xFFFF).
+#
+# func_800CB534 puts a passenger at a point: the getter, then the place handler with the slot, the
+# point, the yaw (the float's bits in an integer register: the C passes it as a word) and the slot's
+# field. func_800CB598 and func_800CB5D4 set the state 4 and 3 first. func_800CB7C4 picks a passenger
+# up through its handler and starts the track 0xE for the answer 2 (func_800FC63C is a stub).
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+module = "bt_game_core::actors::player::abilities::taxi_pack"
+tu = "core2/1EA4CD0.c"
+verification = "snapshot"
+callees = "function"
+cases = 600
+
+[[layout]]
+name = "TaxiSlot"
+size = 0x30
+fields = [
+  { offset = 0x00, type = "u8", name = "number", range = [0.0, 15.0] },
+  { offset = 0x01, type = "u8", name = "state", range = [0.0, 6.0], special = [0, 1, 2, 3, 4, 5, 6, 7, 255] },
+  { offset = 0x02, type = "i16", name = "events", range = [0.0, 7.0], special = [0, 1, 2, 4, 7, -1, 32767, -32768] },
+  { offset = 0x04, type = "callback", name = "passenger", callee = "slot.getter" },
+  { offset = 0x08, type = "f32[3]", name = "current_position", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x14, type = "f32", name = "current_yaw", range = [0.0, 360.0], special = [0.0, -0.0, 90.0, 360.0] },
+  { offset = 0x18, type = "i16", name = "current_map", range = [0.0, 600.0], special = [0, 1, -1, 32767, -32768] },
+  { offset = 0x1A, type = "i16", name = "current_extra", range = [0.0, 511.0], special = [0, 1, 511, -1, 32767, -32768] },
+  { offset = 0x1C, type = "f32[3]", name = "committed_position", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x28, type = "f32", name = "committed_yaw", range = [0.0, 360.0], special = [0.0, -0.0, 90.0, 360.0] },
+  { offset = 0x2C, type = "i16", name = "committed_map", range = [0.0, 600.0], special = [0, 1, -1, 32767, -32768] },
+  { offset = 0x2E, type = "i16", name = "committed_extra", range = [0.0, 511.0], special = [0, 1, 511, -1, 32767, -32768] },
+]
+
+[[layout]]
+name = "Point"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "f32[3]", name = "coordinates", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+]
+
+[[layout]]
+name = "Handlers"
+size = 8
+fields = [
+  { offset = 0x0, type = "callback", name = "pick", callee = "slot.pick" },
+  { offset = 0x4, type = "callback", name = "place", callee = "slot.place" },
+]
+
+[[state]]
+name = "pack"
+global = "D_8012AB70"
+layout = "TaxiSlot"
+count = 16
+
+[[function]]
+original = "func_800CB534"
+rust = "place_passenger"
+inputs = [
+  { name = "index", type = "i32", range = [0.0, 15.0], special = [0, 1, 15] },
+  { name = "at", type = "Point*" },
+  { name = "yaw", type = "f32", range = [0.0, 360.0], special = [0.0, -0.0, 360.0] },
+]
+stubs = [
+  { callee = "slot.getter", callback = true, returns = "ptr", object = { type = "Handlers*", name = "handlers" } },
+  { callee = "slot.place", callback = true, args = ["i32", "f32[3]", "i32", "i32"] },
+  { callee = "slot.pick", callback = true, args = ["i32", "f32[3]", "f32[3]"], returns = "i32", values = [0, 1, 2, 3, -1] },
+  { callee = "func_800FC63C", args = ["i32", "i32"] },
+]
+notes = "The getter, then the place handler with the slot's number, the point, the yaw's bits and the slot's field."
+
+[[function]]
+original = "func_800CB598"
+rust = "drop_off"
+inputs = [
+  { name = "index", type = "i32", range = [0.0, 15.0], special = [0, 1, 15] },
+  { name = "at", type = "Point*" },
+  { name = "yaw", type = "f32", range = [0.0, 360.0], special = [0.0, -0.0, 360.0] },
+]
+allow = ["func_800CB698", "func_800CB534"]
+stubs = [
+  { callee = "slot.getter", callback = true, returns = "ptr", object = { type = "Handlers*", name = "handlers" } },
+  { callee = "slot.place", callback = true, args = ["i32", "f32[3]", "i32", "i32"] },
+  { callee = "slot.pick", callback = true, args = ["i32", "f32[3]", "f32[3]"], returns = "i32", values = [0, 1, 2, 3, -1] },
+  { callee = "func_800FC63C", args = ["i32", "i32"] },
+]
+notes = "State 4, then as func_800CB534."
+
+[[function]]
+original = "func_800CB5D4"
+rust = "drop_off_carried"
+inputs = [
+  { name = "index", type = "i32", range = [0.0, 15.0], special = [0, 1, 15] },
+  { name = "at", type = "Point*" },
+  { name = "yaw", type = "f32", range = [0.0, 360.0], special = [0.0, -0.0, 360.0] },
+]
+allow = ["func_800CB698", "func_800CB534"]
+stubs = [
+  { callee = "slot.getter", callback = true, returns = "ptr", object = { type = "Handlers*", name = "handlers" } },
+  { callee = "slot.place", callback = true, args = ["i32", "f32[3]", "i32", "i32"] },
+  { callee = "slot.pick", callback = true, args = ["i32", "f32[3]", "f32[3]"], returns = "i32", values = [0, 1, 2, 3, -1] },
+  { callee = "func_800FC63C", args = ["i32", "i32"] },
+]
+notes = "State 3, then as func_800CB534."
+
+[[function]]
+original = "func_800CB7C4"
+rust = "pick_passenger"
+returns = "i32"
+inputs = [
+  { name = "index", type = "i32", range = [0.0, 15.0], special = [0, 1, 15] },
+  { name = "a", type = "Point*" },
+  { name = "b", type = "Point*" },
+]
+stubs = [
+  { callee = "slot.getter", callback = true, returns = "ptr", object = { type = "Handlers*", name = "handlers" } },
+  { callee = "slot.place", callback = true, args = ["i32", "f32[3]", "i32", "i32"] },
+  { callee = "slot.pick", callback = true, args = ["i32", "f32[3]", "f32[3]"], returns = "i32", values = [0, 1, 2, 3, -1] },
+  { callee = "func_800FC63C", args = ["i32", "i32"] },
+]
+notes = "The getter, then the pick handler; the answer 2 starts the track 0xE at the volume 0x7FFF."
+
+[[function]]
+original = "func_800CB7C4"
+rust = "pick_passenger"
+returns = "i32"
+inputs = [
+  { name = "index", type = "i32", range = [0.0, 15.0], special = [0, 1, 15] },
+  { name = "a", type = "Point*" },
+  { name = "b", type = "Point*" },
+]
+stubs = [
+  { callee = "slot.getter", callback = true, returns = "ptr", object = { type = "Handlers*", name = "handlers" } },
+  { callee = "slot.place", callback = true, args = ["i32", "f32[3]", "i32", "i32"] },
+  { callee = "slot.pick", callback = true, args = ["i32", "f32[3]", "f32[3]"], returns = "i32", values = [2] },
+  { callee = "func_800FC63C", args = ["i32", "i32"] },
+]
+notes = "The pick handler's answer fixed to 2: a stub's values are per call, so the answers 2 (the jingle), 3 (not) and -1 are entries of their own."
+
+[[function]]
+original = "func_800CB7C4"
+rust = "pick_passenger"
+returns = "i32"
+inputs = [
+  { name = "index", type = "i32", range = [0.0, 15.0], special = [0, 1, 15] },
+  { name = "a", type = "Point*" },
+  { name = "b", type = "Point*" },
+]
+stubs = [
+  { callee = "slot.getter", callback = true, returns = "ptr", object = { type = "Handlers*", name = "handlers" } },
+  { callee = "slot.place", callback = true, args = ["i32", "f32[3]", "i32", "i32"] },
+  { callee = "slot.pick", callback = true, args = ["i32", "f32[3]", "f32[3]"], returns = "i32", values = [3] },
+  { callee = "func_800FC63C", args = ["i32", "i32"] },
+]
+notes = "The pick handler's answer fixed to 3: a stub's values are per call, so the answers 2 (the jingle), 3 (not) and -1 are entries of their own."
+
+[[function]]
+original = "func_800CB7C4"
+rust = "pick_passenger"
+returns = "i32"
+inputs = [
+  { name = "index", type = "i32", range = [0.0, 15.0], special = [0, 1, 15] },
+  { name = "a", type = "Point*" },
+  { name = "b", type = "Point*" },
+]
+stubs = [
+  { callee = "slot.getter", callback = true, returns = "ptr", object = { type = "Handlers*", name = "handlers" } },
+  { callee = "slot.place", callback = true, args = ["i32", "f32[3]", "i32", "i32"] },
+  { callee = "slot.pick", callback = true, args = ["i32", "f32[3]", "f32[3]"], returns = "i32", values = [-1] },
+  { callee = "func_800FC63C", args = ["i32", "i32"] },
+]
+notes = "The pick handler's answer fixed to -1: a stub's values are per call, so the answers 2 (the jingle), 3 (not) and -1 are entries of their own."

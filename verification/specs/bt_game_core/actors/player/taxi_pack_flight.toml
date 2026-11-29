@@ -1,0 +1,247 @@
+# Harness specification for bt_game_core::actors::player::abilities::taxi_pack
+# (docs/VERIFICATION.md §4; wave 4c, the rest of plan g6/taxi_pack.md): the flight part of
+# overlays/su/baddie/taxi.c (overlay subaddietaxi): subaddietaxi_entrypoint_0 (start of a flight into
+# the pack), _1 (a frame of it), _6 (the pose callback of the pack), _7 (a passenger enters the pack
+# by marker), _8 (a frame of its flight) and _9 (its position stored in its slot).
+#
+# The passenger is an `Actor*` input (the position, scale, motion block and alpha the functions use);
+# the flight block D_80136BC0 and the slot table D_8012AB70 are state blocks. func_8010410C (the
+# flight block's address) and the vector and float helpers run for real; the frame's timer step
+# (func_800D9078) is a stub with an out-parameter that draws the timer's new value (the stepped timer
+# reaches 0 in special cases), so the port's `step_timer` is answered from it. The other callees (the
+# sparkle, the shake, the floor, the animation, the sound and the particles) are stubs.
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+module = "bt_game_core::actors::player::abilities::taxi_pack"
+tu = "overlays/su/baddie/taxi.c"
+overlays = ["subaddietaxi", "subaddiefade"]
+verification = "snapshot"
+callees = "function"
+cases = 600
+
+[[layout]]
+name = "Marker"
+size = 0x30
+fields = [
+  { offset = 0x0, type = "u8", name = "unused", range = [0.0, 0.0] },
+]
+
+[[layout]]
+name = "Point"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "f32[3]", name = "coordinates", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+]
+
+# The passenger an actor of the library is: the position, the floor mask, the motion block (+0x18
+# to +0x37: the anchor, whose x is the drop's time and y the saved scale, the speed, the velocity
+# and the vertical speed), the scale, the rotation's y, the lifecycle and behaviour words, the
+# presentation word and the alpha. The other bytes stay as the harness leaves them.
+[[layout]]
+name = "Actor"
+size = 0x9c
+fields = [
+  { offset = 0x0, type = "ptr", name = "marker", points_to = "Marker" },
+  { offset = 0x4, type = "f32[3]", name = "position", range = [-2000.0, 2000.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x10, type = "ptr", name = "kind" },
+  { offset = 0x14, type = "u32", name = "floor_mask", special = [0, 0x420021, 0xFFFFFFFF] },
+  { offset = 0x18, type = "f32[3]", name = "anchor", range = [0.0, 8.5], special = [0.0, 1.0, 7.7, 8.0] },
+  { offset = 0x24, type = "f32", name = "speed", range = [-10.0, 10.0], special = [0.0] },
+  { offset = 0x28, type = "f32[3]", name = "velocity", range = [-3000.0, 3000.0], special = [0.0, -0.0] },
+  { offset = 0x34, type = "f32", name = "vertical", range = [-7000.0, 100.0], special = [0.0, -0.0, -6800.0] },
+  { offset = 0x38, type = "f32", name = "scale", range = [0.0, 3.0], special = [0.0, 1.0, 0.05] },
+  { offset = 0x3c, type = "ptr", name = "partner" },
+  { offset = 0x40, type = "ptr", name = "link" },
+  { offset = 0x44, type = "f32[3]", name = "rotation", range = [0.0, 360.0], special = [0.0, 90.0, 180.0, 360.0] },
+  { offset = 0x64, type = "u32", name = "lifecycle", special = [0, 0x20000, 0xFFFFFFFF, 0xFFFDFFFF] },
+  { offset = 0x74, type = "u32", name = "behaviour", special = [0, 0xFFFFFFFF, 0xFF80, 0x7F] },
+  { offset = 0x78, type = "u32", name = "presentation", special = [0, 0xFFFFFFFF, 65536, 131072, 196608, 0xFFFCFFFF] },
+  { offset = 0x82, type = "i16", name = "local_data_0", range = [0.0, 0.0] },
+  { offset = 0x84, type = "i16", name = "local_data_1", range = [0.0, 0.0] },
+  { offset = 0x86, type = "i16", name = "local_data_2", range = [0.0, 0.0] },
+  { offset = 0x98, type = "u8", name = "tint_r", special = [0, 255] },
+  { offset = 0x99, type = "u8", name = "tint_g", special = [0, 255] },
+  { offset = 0x9a, type = "u8", name = "tint_b", special = [0, 255] },
+  { offset = 0x9b, type = "u8", name = "alpha", special = [0, 1, 0x77, 0x78, 0x79, 0xFE, 0xFF] },
+]
+
+[[layout]]
+name = "ActorBare"
+size = 0x9c
+fields = [
+  { offset = 0x0, type = "ptr", name = "marker" },
+  { offset = 0x4, type = "f32[3]", name = "position", range = [-2000.0, 2000.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x10, type = "ptr", name = "kind" },
+  { offset = 0x14, type = "u32", name = "floor_mask", special = [0, 0x420021, 0xFFFFFFFF] },
+  { offset = 0x18, type = "f32[3]", name = "anchor", range = [0.0, 8.5], special = [0.0, 1.0, 7.7, 8.0] },
+  { offset = 0x24, type = "f32", name = "speed", range = [-10.0, 10.0], special = [0.0] },
+  { offset = 0x28, type = "f32[3]", name = "velocity", range = [-3000.0, 3000.0], special = [0.0, -0.0] },
+  { offset = 0x34, type = "f32", name = "vertical", range = [-7000.0, 100.0], special = [0.0, -0.0, -6800.0] },
+  { offset = 0x38, type = "f32", name = "scale", range = [0.0, 3.0], special = [0.0, 1.0, 0.05] },
+  { offset = 0x3c, type = "ptr", name = "partner" },
+  { offset = 0x40, type = "ptr", name = "link" },
+  { offset = 0x44, type = "f32[3]", name = "rotation", range = [0.0, 360.0], special = [0.0, 90.0, 180.0, 360.0] },
+  { offset = 0x64, type = "u32", name = "lifecycle", special = [0, 0x20000, 0xFFFFFFFF, 0xFFFDFFFF] },
+  { offset = 0x74, type = "u32", name = "behaviour", special = [0, 0xFFFFFFFF, 0xFF80, 0x7F] },
+  { offset = 0x78, type = "u32", name = "presentation", special = [0, 0xFFFFFFFF, 65536, 131072, 196608, 0xFFFCFFFF] },
+  { offset = 0x82, type = "i16", name = "local_data_0", range = [0.0, 0.0] },
+  { offset = 0x84, type = "i16", name = "local_data_1", range = [0.0, 0.0] },
+  { offset = 0x86, type = "i16", name = "local_data_2", range = [0.0, 0.0] },
+  { offset = 0x98, type = "u8", name = "tint_r", special = [0, 255] },
+  { offset = 0x99, type = "u8", name = "tint_g", special = [0, 255] },
+  { offset = 0x9a, type = "u8", name = "tint_b", special = [0, 255] },
+  { offset = 0x9b, type = "u8", name = "alpha", special = [0, 1, 0x77, 0x78, 0x79, 0xFE, 0xFF] },
+]
+
+# D_80136BC0, the flight block.
+[[layout]]
+name = "Flight"
+size = 0x28
+fields = [
+  { offset = 0x00, type = "f32[3]", name = "start", range = [-2000.0, 2000.0], special = [0.0, -0.0] },
+  { offset = 0x0C, type = "f32[3]", name = "target", range = [-2000.0, 2000.0], special = [0.0, -0.0] },
+  { offset = 0x18, type = "f32", name = "saved_scale", range = [0.0, 3.0], special = [0.0, 1.0] },
+  { offset = 0x1C, type = "f32", name = "timer", range = [0.0, 0.5], special = [0.0, 0.5, 0.25] },
+  { offset = 0x20, type = "i16", name = "cursor", range = [0.0, 100.0], special = [0, -1, 32767, -32768] },
+]
+
+# D_8012AB70, the slot table: the passenger's word is a plain word here.
+[[layout]]
+name = "TaxiSlotRaw"
+size = 0x30
+fields = [
+  { offset = 0x00, type = "u8", name = "number", range = [0.0, 15.0] },
+  { offset = 0x01, type = "u8", name = "state", range = [0.0, 6.0], special = [0, 1, 2, 3, 4, 5, 6, 7, 255] },
+  { offset = 0x02, type = "i16", name = "events", range = [0.0, 7.0], special = [0, 1, 2, 4, 7, -1, 32767, -32768] },
+  { offset = 0x04, type = "u32", name = "passenger", range = [0.0, 65535.0], special = [0, 1, 0xFFFF] },
+  { offset = 0x08, type = "f32[3]", name = "current_position", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x14, type = "f32", name = "current_yaw", range = [0.0, 360.0], special = [0.0, -0.0, 90.0, 360.0] },
+  { offset = 0x18, type = "i16", name = "current_map", range = [4.0, 6.0], special = [5, 4, 6, 0, -1, 32767, -32768] },
+  { offset = 0x1A, type = "i16", name = "current_extra", range = [0.0, 511.0], special = [0, 1, 511, -1, 32767, -32768] },
+  { offset = 0x1C, type = "f32[3]", name = "committed_position", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x28, type = "f32", name = "committed_yaw", range = [0.0, 360.0], special = [0.0, -0.0, 90.0, 360.0] },
+  { offset = 0x2C, type = "i16", name = "committed_map", range = [4.0, 6.0], special = [5, 4, 6, 0, -1, 32767, -32768] },
+  { offset = 0x2E, type = "i16", name = "committed_extra", range = [0.0, 511.0], special = [0, 1, 511, -1, 32767, -32768] },
+]
+
+[[state]]
+name = "pack"
+global = "D_8012AB70"
+layout = "TaxiSlotRaw"
+count = 16
+
+[[state]]
+name = "flight"
+global = "D_80136BC0"
+layout = "Flight"
+
+# The pose of the pack's callback: bone 0x12 of 109.
+[[layout]]
+name = "PoseHeaderPack"
+size = 8
+fields = [
+  { offset = 0x0, type = "ptr", name = "bones", points_to = "PoseBonesPack" },
+  { offset = 0x4, type = "i32", name = "count", range = [109.0, 109.0] },
+]
+
+[[layout]]
+name = "PoseBonesPack"
+size = 4360
+fields = [
+  { offset = 0x2D0, type = "f32[4]", name = "rotation", range = [-1.0, 1.0], special = [0.0, 1.0] },
+  { offset = 0x2E0, type = "f32[3]", name = "scale", range = [-4.0, 4.0], special = [0.0, 1.0] },
+  { offset = 0x2EC, type = "f32[3]", name = "translation", range = [-1000.0, 1000.0], special = [0.0] },
+]
+
+[[function]]
+original = "subaddietaxi_entrypoint_0"
+rust = "start_flight"
+allow = ["func_8010410C", "func_800EE7F8", "func_800EFD24", "func_800EFE50", "func_800F10B4", "func_800F1214", "func_8001395C", "func_800F1DF4", "func_800F1DCC", "mlAbsF", "func_80013B70", "func_800137F4", "sqrtf", "func_800137AC", "func_80013818", "func_800D93A0", "func_800D9600", "func_80013AAC", "func_80013ABC", "func_800136D0", "func_80013728", "func_80013788", "func_800138BC"]
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "unused", type = "i32", range = [0.0, 0.0] },
+  { name = "target", type = "Point*" },
+  { name = "animation", type = "i32", range = [-2.0, 5.0], special = [-1, 0, 1] },
+]
+stubs = [
+  { callee = "func_80102424", args = ["ptr", "i32"] },
+]
+notes = "An animation (not negative) plays first; the flight block gets the position, the target and the scale, the scale becomes small and the timer half a second. The second argument is not read."
+
+[[function]]
+original = "subaddietaxi_entrypoint_1"
+rust = "fly"
+returns = "i32"
+b10 = "The timer's step answers a float just above the smallest normal one: the arc's scale and position are then subnormal products, which the console flushes to 0 and the port keeps. Latent: the timer counts down from half a second by the frame's time and ends at exactly 0."
+allow = ["func_8010410C", "func_800CB518", "func_800CB698", "func_8001395C", "func_800F10B4", "func_800F1214", "func_800EFE50", "func_800EFD24", "func_80800C00_subaddietaxi", "func_800EE7F8", "func_800F1DF4", "func_800F1DCC", "mlAbsF", "func_80013B70", "func_800137F4", "sqrtf", "func_800137AC", "func_80013818", "func_800D93A0", "func_800D9600", "func_80013AAC", "func_80013ABC", "func_800136D0", "func_80013728", "func_80013788", "func_800138BC"]
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "slot", type = "i32", range = [0.0, 15.0], special = [0, 1, 15] },
+]
+stubs = [
+  { callee = "func_800D9078", args = [{ out = "f32", range = [0.0, 0.5], special = [0.0, 0.5, 0.25, 0.001] }], returns = "i32", value = "random_bool" },
+  { callee = "_fxsparkle_entrypoint_1", args = ["f32[3]", "i32"] },
+  { callee = "func_80104580", args = ["ptr"] },
+  { callee = "func_800E1610", args = ["i32", "f32", "f32", "f32[3]"] },
+  { callee = "func_800BBCB8", args = ["f32[3]", "f32[3]", "f32", "i32", "u32"] },
+  { callee = "_subaddieaudioquick_entrypoint_2", args = ["ptr", "f32[3]", "u32"] },
+]
+notes = "The slot's state becomes 6; the flight block's timer 0 ends the flight at once; else the sparkle (events bit 1), the timer's step, the scale and the arc, and the floor; the timer reaching 0 ends it (the shake for bit 4, the pop for bit 2)."
+
+[[function]]
+original = "subaddietaxi_entrypoint_6"
+rust = "pack_scale_pose"
+allow = ["func_800DFF64", "func_800EFA4C", "func_800DFF2C", "func_800DFC20", "func_800D93A0", "func_800137AC", "func_80013818", "func_800D9600", "func_800DFFA0", "func_800DFFDC", "func_800EE7F8", "func_800EFD24", "func_80092B80", "func_800EFE50", "func_800F10B4", "func_800F1214", "func_8001395C", "func_800F1DF4", "func_800F1DCC", "mlAbsF", "func_80013B70", "func_800137F4", "sqrtf", "func_80013AAC", "func_80013ABC", "func_800136D0", "func_80013728", "func_80013788", "func_800138BC"]
+inputs = [
+  { name = "pose", type = "PoseHeaderPack*" },
+  { name = "scale", type = "f32", range = [0.0, 3.0], special = [0.0, 1.0, 0.5, -1.0] },
+]
+notes = "Bone 0x12 gets the scale (s, s, s) of the argument's float."
+
+[[function]]
+original = "subaddietaxi_entrypoint_7"
+rust = "enter_pack"
+allow = ["func_8010410C", "func_800EE7F8", "subaddiefade:subaddiefade_entrypoint_1", "func_800EFD24", "func_800EFE50", "func_800F10B4", "func_800F1214", "func_8001395C", "func_800F1DF4", "func_800F1DCC", "mlAbsF", "func_80013B70", "func_800137F4", "sqrtf", "func_800137AC", "func_80013818", "func_800D93A0", "func_800D9600", "func_80013AAC", "func_80013ABC", "func_800136D0", "func_80013728", "func_80013788", "func_800138BC"]
+inputs = [
+  { name = "marker", type = "Marker*" },
+]
+stubs = [
+  { callee = "func_80106790", args = ["ptr"], returns = "ptr", object = { type = "Actor*", name = "actor" } },
+  { callee = "func_80104248", args = ["ptr"], returns = "ptr", object = { type = "u8[16]", name = "controller" } },
+  { callee = "func_8008AEE4", args = ["ptr", "u32"] },
+  { callee = "func_8008AF04", args = ["ptr", "u32"] },
+]
+notes = "The flight block gets the passenger's position and scale, its controller the pack's callback (the address of the library's entry 6) and the argument 1.0, and the passenger is opaque."
+
+[[function]]
+original = "subaddietaxi_entrypoint_8"
+rust = "fly_into_pack"
+traps = "float_to_int"
+allow = ["func_8010410C", "func_800CB518", "func_800EFE50", "func_800F10B4", "func_800EE7F8", "func_800EFD24", "func_800F1214", "func_8001395C", "func_800F1DF4", "func_800F1DCC", "mlAbsF", "func_80013B70", "func_800137F4", "sqrtf", "func_800137AC", "func_80013818", "func_800D93A0", "func_800D9600", "func_80013AAC", "func_80013ABC", "func_800136D0", "func_80013728", "func_80013788", "func_800138BC"]
+inputs = [
+  { name = "marker", type = "Marker*" },
+  { name = "target", type = "Point*" },
+  { name = "t", type = "f32", range = [0.0, 1.0], special = [0.0, 1.0, 0.5] },
+  { name = "progress", type = "f32", range = [-0.5, 1.0], special = [0.0, -0.25, 0.45, 0.4500001, 0.44999996, 1.0, 0.99999994] },
+  { name = "slot", type = "i32", range = [0.0, 15.0], special = [0, 1, 15] },
+]
+stubs = [
+  { callee = "func_80106790", args = ["ptr"], returns = "ptr", object = { type = "Actor*", name = "actor" } },
+  { callee = "func_80104248", args = ["ptr"], returns = "ptr", object = { type = "u8[16]", name = "controller" } },
+  { callee = "func_8008AF04", args = ["ptr", "u32"] },
+  { callee = "_fxsparkle_entrypoint_1", args = ["f32[3]", "i32"] },
+]
+notes = "The sparkle (events bit 1), the position between the flight's start and the target, the scale from the progress and the callback's argument (the reciprocal above 0.45, else the remapped one). Progress 0: the division by zero is a floating-point exception on the console (the port panics: N-6)."
+
+[[function]]
+original = "subaddietaxi_entrypoint_9"
+rust = "store_position"
+allow = ["func_800CB6B4", "func_800EE7F8", "func_800EFD24", "func_800EFE50", "func_800F10B4", "func_800F1214", "func_8001395C", "func_800F1DF4", "func_800F1DCC", "mlAbsF", "func_80013B70", "func_800137F4", "sqrtf", "func_800137AC", "func_80013818", "func_800D93A0", "func_800D9600", "func_80013AAC", "func_80013ABC", "func_800136D0", "func_80013728", "func_80013788", "func_800138BC"]
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "slot", type = "i32", range = [0.0, 15.0], special = [0, 1, 15] },
+]
+stubs = [
+  { callee = "func_800EA05C", returns = "i32", value = 5 },
+]
+notes = "Unless the actor is marked for deletion (lifecycle bit 17): position, yaw (the rotation's y word) and the current map into the slot's committed pose."

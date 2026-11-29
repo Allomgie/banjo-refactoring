@@ -20986,12 +20986,11 @@ summary = "Taxi Pack passenger logic: passengers (Groggy, the sick Styracosaurus
 confidence = "medium"
 evidence = "Registry calls func_800CB3E0 (slot state), CB3FC/CB45C (stored map+position), CB4D0 (claim slot), CB518 (event bits), CB534, CB698 (set state), CB6B4, CB70C (commit), CB764 (core2/1EA4CD0); func_800EA05C current map; player API func_8008FCC8()==0x13 and func_800905C4 (1E691A0), facing func_80090010 (90-degree window); anctrl callbacks func_8008AEE4/8008AF04; fxsparkle 0xB; shake func_800E1610; sounds via subaddieaudioquick. Callers: overlays/bs/taxi.c (7/8, the Taxi Pack state), core2/1E7F4D0.c (3/4 at map start: re-place stored passengers), ch/boggy/fatboy, ch/dino/familysick, ch/factory/battery, ch/floaty, ch/sabreman, ch/terryegg."
 merge_with = ["core2/1EA4CD0.c"]
-rust_notes = "PassengerRegistry (16 slots) + trait Passenger for the passenger actors; slot state bytes become enum PassengerState (1..6 seen); the stored map/pose survive map changes as data in the registry. The arc flight (func_800EFE50 lerp + sin(pi*t)*200 height) must stay frame-exact. bs/taxi.c (player state) uses this module."
+rust_notes = "Ported in wave 4c rest (g6/taxi_pack): abilities/taxi_pack.rs. The 17 eight-byte jump stubs are not ported (D-20). The passengers' library is free functions over the narrow trait TaxiServices (one method per callee, named by the original in its doc; the world of bt_game forwards each) and PassengersWorld (the handler tables and the overlay's ROM records as TaxiContent); the drop's time and saved scale live in the passenger's Motion, which the caller hands in. start_flight, fly, enter_pack, fly_into_pack and store_position run the flight into the pack; start_drop, drop and landed the drop; can_pick_up, restore, claim, init_taxi_pack and free_taxi_pack the pick-up and the map's start; spawn_passenger is the deferred hook; pop and player_faces are public so that the adapter can call them alone."
 asm_only = []
-open_questions = "This TU answers the open question of core2/1EA4CD0 (low-confidence core TU): its 16-slot registry with 'current' and 'committed' pose is the Taxi Pack passenger registry, and music track 0xE is the hand-over jingle. core.toml should move 1EA4CD0 from actors::framework to this module. Slot-state numbers 1..6 are not named."
+open_questions = ""
 status = "planned"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::actors::player::abilities::taxi_pack"
