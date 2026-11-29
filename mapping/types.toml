@@ -25716,3 +25716,15 @@ origin = []
 source = "porter"
 confidence = "medium"
 summary = "The four words of the prop kinds the climb target's search asks for (D_80117EB0, ROM content): a kind, then the list's end and padding."
+
+# g5/invisibility (wave 4c rest)
+
+[[type]]
+name = "PartMask"
+module = "bt_game::actors::player::appearance::invisibility"
+kind = "struct"
+size = 0x4
+origin = []
+source = "porter"
+confidence = "high"
+summary = "T4. The bit set of the invisibility's two parts (1 the first, 2 the second) that make_visible, make_invisible and set_alpha_limits take."

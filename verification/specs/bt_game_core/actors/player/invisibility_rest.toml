@@ -1,0 +1,405 @@
+# Harness specification for bt_game_core::actors::player::appearance::invisibility
+# (docs/VERIFICATION.md §4; wave 4c, the rest of plan g5/invisibility.md): the eleven functions of
+# overlays/ba/invisible.c that were not ported before: func_80800000_bainvisible (a part's state),
+# func_808001BC_bainvisible (the activity), func_808003AC_bainvisible (the ease),
+# bainvisible_entrypoint_1, _3 to _8 and func_808007CC_bainvisible. bainvisible_entrypoint_0 (the
+# block's size) is dropped (D-20); _2 and _9 were ported by step K0-c / K1a (invisibility.toml,
+# invisibility_sort.toml).
+#
+# The player is the record the original is handed: the state timers (+0x3C; timer 9 at +0x6C), the
+# invisibility block (+0xA8, 0x7C bytes: the last position, yaw, the activity, the full speed and
+# turn rate and the two parts of 0x30 bytes at +0x1C and +0x4C), the component switches (+0xC4; the
+# invisibility's is the byte at +12), the physics block (+0xC8; the position at +4) and the yaw
+# block (+0xF8; the angle at +0). The frame time (D_8012C760) is a state word, drawn positive: the
+# activity divides by it, and a time of 0 is outside the domain (the console traps at 0 times
+# infinity, the port yields NaN: category A, a unit test). The component switch, the state timers,
+# the vector and angle helpers run for real (allow); the sounds are stubs (func_8009DBF0).
+#
+# The part functions take the part's address (func_80800000_bainvisible, func_808007CC_bainvisible):
+# a `ptr` input that the test sets to the first or the second part of the block.
+#
+# Thresholds: the speed and the turn rate at their full values (the draw's specials: 0, a small and
+# the full value), the delay at the frame time, the limit time at the frame time, the forced timer
+# at its duration, the ease's rest at 0.01, the target at its limits.
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+module = "bt_game_core::actors::player::appearance::invisibility"
+tu = "overlays/ba/invisible.c"
+overlay = "bainvisible"
+verification = "snapshot"
+callees = "function"
+cases = 800
+
+[[state]]
+name = "frame_delta"
+global = "D_8012C760"
+type = "f32"
+range = [0.001, 0.05]
+special = [0.001, 0.016666668, 0.033333335, 0.05]
+
+[[layout]]
+name = "PlayerState"
+size = 0x19C
+fields = [
+  { offset = 0x3C, type = "ptr", name = "timers", points_to = "StateTimers" },
+  { offset = 0xA8, type = "ptr", name = "invisibility", points_to = "InvisibilityBlock" },
+  { offset = 0xC4, type = "ptr", name = "switches", points_to = "Switches" },
+  { offset = 0xC8, type = "ptr", name = "physics", points_to = "PhysicsBlock" },
+  { offset = 0xF8, type = "ptr", name = "yaw", points_to = "YawBlock" },
+]
+
+[[layout]]
+name = "StateTimers"
+size = 0x78
+fields = [
+  { offset = 0x6C, type = "f32", name = "now", range = [0.0, 5.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x70, type = "f32", name = "previous", range = [0.0, 5.0], special = [0.0, 1.0] },
+]
+
+[[layout]]
+name = "Switches"
+size = 0xF
+fields = [
+  { offset = 0x0C, type = "u8", name = "invisibility", special = [0, 1, 0xFF] },
+]
+
+[[layout]]
+name = "PhysicsBlock"
+size = 0x10
+fields = [
+  { offset = 0x04, type = "f32[3]", name = "position", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0, 100.0] },
+]
+
+[[layout]]
+name = "YawBlock"
+size = 0x1C
+fields = [
+  { offset = 0x00, type = "f32", name = "angle", range = [-360.0, 360.0], special = [0.0, -0.0, 180.0, -180.0, 90.0, 360.0] },
+]
+
+[[layout]]
+name = "InvisibilityBlock"
+size = 0x7C
+fields = [
+  { offset = 0x00, type = "f32[3]", name = "last_position", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x0C, type = "f32", name = "last_yaw", range = [-360.0, 360.0], special = [0.0, -0.0, 180.0, -180.0, 90.0] },
+  { offset = 0x10, type = "f32", name = "activity", range = [0.0, 1.0], special = [0.0, 1.0] },
+  { offset = 0x14, type = "f32", name = "full_speed", range = [100.0, 1000.0], special = [750.0, 500.0] },
+  { offset = 0x18, type = "f32", name = "full_turn_rate", range = [10.0, 300.0], special = [135.0, 90.0] },
+  { offset = 0x1c, type = "u8", name = "first_state", range = [0.0, 4.0], special = [0, 1, 2, 3, 4, 5, 0xFF] },
+  { offset = 0x20, type = "f32", name = "first_delay", range = [-0.1, 1.0], special = [0.0, -0.0, 0.016666668, 0.033333335, 0.05, 0.67] },
+  { offset = 0x24, type = "f32", name = "first_target", range = [-0.5, 1.5], special = [0.0, 1.0, 0.5] },
+  { offset = 0x28, type = "f32", name = "first_alpha", range = [-0.5, 1.5], special = [0.0, 1.0, 0.5] },
+  { offset = 0x2c, type = "f32", name = "first_min", range = [-0.5, 1.0], special = [0.0, 0.5, 0.25] },
+  { offset = 0x30, type = "f32", name = "first_max", range = [0.0, 1.5], special = [1.0, 0.5, 0.75] },
+  { offset = 0x34, type = "f32", name = "first_limit_time", range = [-0.1, 2.0], special = [0.0, -0.0, 0.016666668, 0.033333335, 0.05] },
+  { offset = 0x38, type = "u8", name = "first_limited", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x3c, type = "f32", name = "first_forced_alpha", range = [0.0, 1.0], special = [0.0, 1.0, 0.5] },
+  { offset = 0x40, type = "f32", name = "first_forced_from", range = [0.0, 1.0], special = [0.0, 1.0, 0.5] },
+  { offset = 0x44, type = "f32", name = "first_forced_timer", range = [0.0, 2.0], special = [0.0, 0.016666668, 0.033333335, 0.05, 1.0] },
+  { offset = 0x48, type = "f32", name = "first_forced_duration", range = [0.0, 2.0], special = [0.0, 0.016666668, 0.033333335, 0.05, 1.0] },
+  { offset = 0x4c, type = "u8", name = "second_state", range = [0.0, 4.0], special = [0, 1, 2, 3, 4, 5, 0xFF] },
+  { offset = 0x50, type = "f32", name = "second_delay", range = [-0.1, 1.0], special = [0.0, -0.0, 0.016666668, 0.033333335, 0.05, 0.67] },
+  { offset = 0x54, type = "f32", name = "second_target", range = [-0.5, 1.5], special = [0.0, 1.0, 0.5] },
+  { offset = 0x58, type = "f32", name = "second_alpha", range = [-0.5, 1.5], special = [0.0, 1.0, 0.5] },
+  { offset = 0x5c, type = "f32", name = "second_min", range = [-0.5, 1.0], special = [0.0, 0.5, 0.25] },
+  { offset = 0x60, type = "f32", name = "second_max", range = [0.0, 1.5], special = [1.0, 0.5, 0.75] },
+  { offset = 0x64, type = "f32", name = "second_limit_time", range = [-0.1, 2.0], special = [0.0, -0.0, 0.016666668, 0.033333335, 0.05] },
+  { offset = 0x68, type = "u8", name = "second_limited", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x6c, type = "f32", name = "second_forced_alpha", range = [0.0, 1.0], special = [0.0, 1.0, 0.5] },
+  { offset = 0x70, type = "f32", name = "second_forced_from", range = [0.0, 1.0], special = [0.0, 1.0, 0.5] },
+  { offset = 0x74, type = "f32", name = "second_forced_timer", range = [0.0, 2.0], special = [0.0, 0.016666668, 0.033333335, 0.05, 1.0] },
+  { offset = 0x78, type = "f32", name = "second_forced_duration", range = [0.0, 2.0], special = [0.0, 0.016666668, 0.033333335, 0.05, 1.0] },
+]
+
+[[layout]]
+name = "Part"
+size = 0x30
+fields = [
+  { offset = 0x08, type = "f32", name = "target", range = [-0.5, 1.5], special = [0.0, 1.0, 0.5] },
+  { offset = 0x0C, type = "f32", name = "alpha", range = [-0.5, 1.5], special = [0.0, 1.0, 0.5] },
+]
+
+[[function]]
+original = "func_80800000_bainvisible"
+rust = "set_part_state"
+allow = ["func_8009AD78", "func_8009ADF0", "func_800D8FF8", "func_800EE7F8", "func_800EFB8C", "func_80013728", "mlAbsF", "func_800F214C", "func_8009BC08", "yaw_get", "bastatetimer_isDone", "bastatetimer_set", "bastatetimer_clear", "func_80800000_bainvisible", "func_808001BC_bainvisible", "func_808003AC_bainvisible", "bainvisible_entrypoint_1", "_bainvisible_entrypoint_1", "func_808007CC_bainvisible", "sqrtf"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "part", type = "ptr" },
+  { name = "new_state", type = "i32", range = [0.0, 4.0], special = [0, 1, 2, 3, 4, 5, 255] },
+]
+stubs = [
+  { callee = "func_8009DBF0", args = ["ptr", "i32", "f32"] },
+]
+notes = "The state is stored first; VISIBLE, STARTING, INVISIBLE, FORCED and FADING_IN by their arms; the part is the first or the second of the block (the test sets it)."
+
+[[function]]
+original = "func_808001BC_bainvisible"
+rust = "update_activity"
+allow = ["func_8009AD78", "func_8009ADF0", "func_800D8FF8", "func_800EE7F8", "func_800EFB8C", "func_80013728", "mlAbsF", "func_800F214C", "func_8009BC08", "yaw_get", "bastatetimer_isDone", "bastatetimer_set", "bastatetimer_clear", "func_80800000_bainvisible", "func_808001BC_bainvisible", "func_808003AC_bainvisible", "bainvisible_entrypoint_1", "_bainvisible_entrypoint_1", "func_808007CC_bainvisible", "sqrtf"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+stubs = [
+  { callee = "func_8009DBF0", args = ["ptr", "i32", "f32"] },
+]
+notes = "The activity from the speed and the turn since the last call; the invisible parts' targets; the limited parts' targets clamped."
+
+[[layout]]
+name = "PlayerStateNear"
+size = 0x19C
+fields = [
+  { offset = 0x3C, type = "ptr", name = "timers", points_to = "StateTimers" },
+  { offset = 0xA8, type = "ptr", name = "invisibility", points_to = "InvisibilityBlockNear" },
+  { offset = 0xC4, type = "ptr", name = "switches", points_to = "Switches" },
+  { offset = 0xC8, type = "ptr", name = "physics", points_to = "PhysicsBlockNear" },
+  { offset = 0xF8, type = "ptr", name = "yaw", points_to = "YawBlockNear" },
+]
+
+[[layout]]
+name = "PhysicsBlockNear"
+size = 0x10
+fields = [
+  { offset = 0x04, type = "f32[3]", name = "position", range = [-3.0, 3.0], special = [0.0, -0.0, 1.0] },
+]
+
+[[layout]]
+name = "YawBlockNear"
+size = 0x1C
+fields = [
+  { offset = 0x00, type = "f32", name = "angle", range = [-210.0, -150.0], special = [0.0, -0.0, 180.0, -180.0] },
+]
+
+[[layout]]
+name = "InvisibilityBlockNear"
+size = 0x7C
+fields = [
+  { offset = 0x00, type = "f32[3]", name = "last_position", range = [-3.0, 3.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x0C, type = "f32", name = "last_yaw", range = [150.0, 210.0], special = [0.0, -0.0, 180.0, -180.0, 90.0] },
+  { offset = 0x10, type = "f32", name = "activity", range = [0.0, 1.0], special = [0.0, 1.0] },
+  { offset = 0x14, type = "f32", name = "full_speed", range = [100.0, 1000.0], special = [750.0, 500.0] },
+  { offset = 0x18, type = "f32", name = "full_turn_rate", range = [10.0, 300.0], special = [135.0, 90.0] },
+  { offset = 0x1c, type = "u8", name = "first_state", range = [3.0, 3.0], special = [3] },
+  { offset = 0x20, type = "f32", name = "first_delay", range = [-0.1, 1.0], special = [0.0, -0.0, 0.016666668, 0.033333335, 0.05, 0.67] },
+  { offset = 0x24, type = "f32", name = "first_target", range = [-0.5, 1.5], special = [0.0, 1.0, 0.5] },
+  { offset = 0x28, type = "f32", name = "first_alpha", range = [-0.5, 1.5], special = [0.0, 1.0, 0.5] },
+  { offset = 0x2c, type = "f32", name = "first_min", range = [-0.5, 1.0], special = [0.0, 0.5, 0.25] },
+  { offset = 0x30, type = "f32", name = "first_max", range = [0.0, 1.5], special = [1.0, 0.5, 0.75] },
+  { offset = 0x34, type = "f32", name = "first_limit_time", range = [-0.1, 2.0], special = [0.0, -0.0, 0.016666668, 0.033333335, 0.05] },
+  { offset = 0x38, type = "u8", name = "first_limited", range = [0.0, 0.0], special = [0, 1] },
+  { offset = 0x3c, type = "f32", name = "first_forced_alpha", range = [0.0, 1.0], special = [0.0, 1.0, 0.5] },
+  { offset = 0x40, type = "f32", name = "first_forced_from", range = [0.0, 1.0], special = [0.0, 1.0, 0.5] },
+  { offset = 0x44, type = "f32", name = "first_forced_timer", range = [0.0, 2.0], special = [0.0, 0.016666668, 0.033333335, 0.05, 1.0] },
+  { offset = 0x48, type = "f32", name = "first_forced_duration", range = [0.0, 2.0], special = [0.0, 0.016666668, 0.033333335, 0.05, 1.0] },
+  { offset = 0x4c, type = "u8", name = "second_state", range = [3.0, 3.0], special = [3] },
+  { offset = 0x50, type = "f32", name = "second_delay", range = [-0.1, 1.0], special = [0.0, -0.0, 0.016666668, 0.033333335, 0.05, 0.67] },
+  { offset = 0x54, type = "f32", name = "second_target", range = [-0.5, 1.5], special = [0.0, 1.0, 0.5] },
+  { offset = 0x58, type = "f32", name = "second_alpha", range = [-0.5, 1.5], special = [0.0, 1.0, 0.5] },
+  { offset = 0x5c, type = "f32", name = "second_min", range = [-0.5, 1.0], special = [0.0, 0.5, 0.25] },
+  { offset = 0x60, type = "f32", name = "second_max", range = [0.0, 1.5], special = [1.0, 0.5, 0.75] },
+  { offset = 0x64, type = "f32", name = "second_limit_time", range = [-0.1, 2.0], special = [0.0, -0.0, 0.016666668, 0.033333335, 0.05] },
+  { offset = 0x68, type = "u8", name = "second_limited", range = [0.0, 0.0], special = [0, 1] },
+  { offset = 0x6c, type = "f32", name = "second_forced_alpha", range = [0.0, 1.0], special = [0.0, 1.0, 0.5] },
+  { offset = 0x70, type = "f32", name = "second_forced_from", range = [0.0, 1.0], special = [0.0, 1.0, 0.5] },
+  { offset = 0x74, type = "f32", name = "second_forced_timer", range = [0.0, 2.0], special = [0.0, 0.016666668, 0.033333335, 0.05, 1.0] },
+  { offset = 0x78, type = "f32", name = "second_forced_duration", range = [0.0, 2.0], special = [0.0, 0.016666668, 0.033333335, 0.05, 1.0] },
+]
+
+[[function]]
+original = "func_808001BC_bainvisible"
+rust = "update_activity"
+allow = ["func_8009AD78", "func_8009ADF0", "func_800D8FF8", "func_800EE7F8", "func_800EFB8C", "func_80013728", "mlAbsF", "func_800F214C", "func_8009BC08", "yaw_get", "bastatetimer_isDone", "bastatetimer_set", "bastatetimer_clear", "func_80800000_bainvisible", "func_808001BC_bainvisible", "func_808003AC_bainvisible", "bainvisible_entrypoint_1", "_bainvisible_entrypoint_1", "func_808007CC_bainvisible", "sqrtf"]
+inputs = [
+  { name = "player", type = "PlayerStateNear*" },
+]
+stubs = [
+  { callee = "func_8009DBF0", args = ["ptr", "i32", "f32"] },
+]
+notes = "The activity of a player who barely moves or turns (the fractions under 1; the turn wraps)."
+
+[[layout]]
+name = "PlayerStateLim"
+size = 0x19C
+fields = [
+  { offset = 0x3C, type = "ptr", name = "timers", points_to = "StateTimers" },
+  { offset = 0xA8, type = "ptr", name = "invisibility", points_to = "InvisibilityBlockLim" },
+  { offset = 0xC4, type = "ptr", name = "switches", points_to = "Switches" },
+  { offset = 0xC8, type = "ptr", name = "physics", points_to = "PhysicsBlockLim" },
+  { offset = 0xF8, type = "ptr", name = "yaw", points_to = "YawBlockLim" },
+]
+
+[[layout]]
+name = "PhysicsBlockLim"
+size = 0x10
+fields = [
+  { offset = 0x04, type = "f32[3]", name = "position", range = [-3.0, 3.0], special = [0.0, -0.0, 1.0] },
+]
+
+[[layout]]
+name = "YawBlockLim"
+size = 0x1C
+fields = [
+  { offset = 0x00, type = "f32", name = "angle", range = [-210.0, -150.0], special = [0.0, -0.0, 180.0, -180.0] },
+]
+
+[[layout]]
+name = "InvisibilityBlockLim"
+size = 0x7C
+fields = [
+  { offset = 0x00, type = "f32[3]", name = "last_position", range = [-3.0, 3.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x0C, type = "f32", name = "last_yaw", range = [150.0, 210.0], special = [0.0, -0.0, 180.0, -180.0, 90.0] },
+  { offset = 0x10, type = "f32", name = "activity", range = [0.0, 1.0], special = [0.0, 1.0] },
+  { offset = 0x14, type = "f32", name = "full_speed", range = [100.0, 1000.0], special = [750.0, 500.0] },
+  { offset = 0x18, type = "f32", name = "full_turn_rate", range = [10.0, 300.0], special = [135.0, 90.0] },
+  { offset = 0x1c, type = "u8", name = "first_state", range = [3.0, 3.0], special = [3] },
+  { offset = 0x20, type = "f32", name = "first_delay", range = [-0.1, 1.0], special = [0.0, -0.0, 0.016666668, 0.033333335, 0.05, 0.67] },
+  { offset = 0x24, type = "f32", name = "first_target", range = [-0.5, 1.5], special = [0.0, 1.0, 0.5] },
+  { offset = 0x28, type = "f32", name = "first_alpha", range = [-0.5, 1.5], special = [0.0, 1.0, 0.5] },
+  { offset = 0x2c, type = "f32", name = "first_min", range = [-0.5, 1.0], special = [0.0, 0.5, 0.25] },
+  { offset = 0x30, type = "f32", name = "first_max", range = [0.0, 1.5], special = [1.0, 0.5, 0.75] },
+  { offset = 0x34, type = "f32", name = "first_limit_time", range = [0.0, 0.05], special = [0.016666668, 0.033333335, 0.05] },
+  { offset = 0x38, type = "u8", name = "first_limited", range = [1.0, 1.0], special = [0, 1] },
+  { offset = 0x3c, type = "f32", name = "first_forced_alpha", range = [0.0, 1.0], special = [0.0, 1.0, 0.5] },
+  { offset = 0x40, type = "f32", name = "first_forced_from", range = [0.0, 1.0], special = [0.0, 1.0, 0.5] },
+  { offset = 0x44, type = "f32", name = "first_forced_timer", range = [0.0, 2.0], special = [0.0, 0.016666668, 0.033333335, 0.05, 1.0] },
+  { offset = 0x48, type = "f32", name = "first_forced_duration", range = [0.0, 2.0], special = [0.0, 0.016666668, 0.033333335, 0.05, 1.0] },
+  { offset = 0x4c, type = "u8", name = "second_state", range = [3.0, 3.0], special = [3] },
+  { offset = 0x50, type = "f32", name = "second_delay", range = [-0.1, 1.0], special = [0.0, -0.0, 0.016666668, 0.033333335, 0.05, 0.67] },
+  { offset = 0x54, type = "f32", name = "second_target", range = [-0.5, 1.5], special = [0.0, 1.0, 0.5] },
+  { offset = 0x58, type = "f32", name = "second_alpha", range = [-0.5, 1.5], special = [0.0, 1.0, 0.5] },
+  { offset = 0x5c, type = "f32", name = "second_min", range = [-0.5, 1.0], special = [0.0, 0.5, 0.25] },
+  { offset = 0x60, type = "f32", name = "second_max", range = [0.0, 1.5], special = [1.0, 0.5, 0.75] },
+  { offset = 0x64, type = "f32", name = "second_limit_time", range = [0.0, 0.05], special = [0.016666668, 0.033333335, 0.05] },
+  { offset = 0x68, type = "u8", name = "second_limited", range = [1.0, 1.0], special = [0, 1] },
+  { offset = 0x6c, type = "f32", name = "second_forced_alpha", range = [0.0, 1.0], special = [0.0, 1.0, 0.5] },
+  { offset = 0x70, type = "f32", name = "second_forced_from", range = [0.0, 1.0], special = [0.0, 1.0, 0.5] },
+  { offset = 0x74, type = "f32", name = "second_forced_timer", range = [0.0, 2.0], special = [0.0, 0.016666668, 0.033333335, 0.05, 1.0] },
+  { offset = 0x78, type = "f32", name = "second_forced_duration", range = [0.0, 2.0], special = [0.0, 0.016666668, 0.033333335, 0.05, 1.0] },
+]
+
+[[function]]
+original = "bainvisible_entrypoint_6"
+rust = "update_invisibility"
+allow = ["func_8009AD78", "func_8009ADF0", "func_800D8FF8", "func_800EE7F8", "func_800EFB8C", "func_80013728", "mlAbsF", "func_800F214C", "func_8009BC08", "yaw_get", "bastatetimer_isDone", "bastatetimer_set", "bastatetimer_clear", "func_80800000_bainvisible", "func_808001BC_bainvisible", "func_808003AC_bainvisible", "bainvisible_entrypoint_1", "_bainvisible_entrypoint_1", "func_808007CC_bainvisible", "sqrtf"]
+inputs = [
+  { name = "player", type = "PlayerStateLim*" },
+]
+stubs = [
+  { callee = "func_8009DBF0", args = ["ptr", "i32", "f32"] },
+]
+notes = "Invisible limited parts whose limit time is the frame time's value (the end of the limit at 0)."
+
+[[function]]
+original = "func_808003AC_bainvisible"
+rust = "InvisiblePart::ease"
+returns = "i32"
+allow = ["func_8009AD78", "func_8009ADF0", "func_800D8FF8", "func_800EE7F8", "func_800EFB8C", "func_80013728", "mlAbsF", "func_800F214C", "func_8009BC08", "yaw_get", "bastatetimer_isDone", "bastatetimer_set", "bastatetimer_clear", "func_80800000_bainvisible", "func_808001BC_bainvisible", "func_808003AC_bainvisible", "bainvisible_entrypoint_1", "_bainvisible_entrypoint_1", "func_808007CC_bainvisible", "sqrtf"]
+inputs = [
+  { name = "part", type = "Part*" },
+]
+notes = "The alpha a quarter of the way to the target; true when the rest is under 0.01."
+
+[[function]]
+original = "bainvisible_entrypoint_1"
+rust = "Invisibility::set_full_activity"
+allow = ["func_8009AD78", "func_8009ADF0", "func_800D8FF8", "func_800EE7F8", "func_800EFB8C", "func_80013728", "mlAbsF", "func_800F214C", "func_8009BC08", "yaw_get", "bastatetimer_isDone", "bastatetimer_set", "bastatetimer_clear", "func_80800000_bainvisible", "func_808001BC_bainvisible", "func_808003AC_bainvisible", "bainvisible_entrypoint_1", "_bainvisible_entrypoint_1", "func_808007CC_bainvisible", "sqrtf"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "speed", type = "f32", range = [0.0, 2000.0], special = [750.0, 0.0] },
+  { name = "turn_rate", type = "f32", range = [0.0, 500.0], special = [135.0, 0.0] },
+]
+notes = "Stores the full speed and the full turn rate."
+
+[[function]]
+original = "bainvisible_entrypoint_3"
+rust = "fade_in"
+allow = ["func_8009AD78", "func_8009ADF0", "func_800D8FF8", "func_800EE7F8", "func_800EFB8C", "func_80013728", "mlAbsF", "func_800F214C", "func_8009BC08", "yaw_get", "bastatetimer_isDone", "bastatetimer_set", "bastatetimer_clear", "func_80800000_bainvisible", "func_808001BC_bainvisible", "func_808003AC_bainvisible", "bainvisible_entrypoint_1", "_bainvisible_entrypoint_1", "func_808007CC_bainvisible", "sqrtf"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+stubs = [
+  { callee = "func_8009DBF0", args = ["ptr", "i32", "f32"] },
+]
+notes = "Both parts FADING_IN, the state timer 9 cleared."
+
+[[function]]
+original = "bainvisible_entrypoint_4"
+rust = "make_visible"
+allow = ["func_8009AD78", "func_8009ADF0", "func_800D8FF8", "func_800EE7F8", "func_800EFB8C", "func_80013728", "mlAbsF", "func_800F214C", "func_8009BC08", "yaw_get", "bastatetimer_isDone", "bastatetimer_set", "bastatetimer_clear", "func_80800000_bainvisible", "func_808001BC_bainvisible", "func_808003AC_bainvisible", "bainvisible_entrypoint_1", "_bainvisible_entrypoint_1", "func_808007CC_bainvisible", "sqrtf"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+stubs = [
+  { callee = "func_8009DBF0", args = ["ptr", "i32", "f32"] },
+]
+notes = "Both parts VISIBLE (the switch off when both are), the state timer 9 cleared."
+
+[[function]]
+original = "bainvisible_entrypoint_5"
+rust = "make_invisible"
+allow = ["func_8009AD78", "func_8009ADF0", "func_800D8FF8", "func_800EE7F8", "func_800EFB8C", "func_80013728", "mlAbsF", "func_800F214C", "func_8009BC08", "yaw_get", "bastatetimer_isDone", "bastatetimer_set", "bastatetimer_clear", "func_80800000_bainvisible", "func_808001BC_bainvisible", "func_808003AC_bainvisible", "bainvisible_entrypoint_1", "_bainvisible_entrypoint_1", "func_808007CC_bainvisible", "sqrtf"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "time", type = "f32", range = [0.0, 20.0], special = [0.0, 1.0] },
+]
+stubs = [
+  { callee = "func_8009DBF0", args = ["ptr", "i32", "f32"] },
+]
+notes = "Both parts STARTING (the first one starts the activity), the state timer 9 set to the time."
+
+[[function]]
+original = "bainvisible_entrypoint_6"
+rust = "update_invisibility"
+allow = ["func_8009AD78", "func_8009ADF0", "func_800D8FF8", "func_800EE7F8", "func_800EFB8C", "func_80013728", "mlAbsF", "func_800F214C", "func_8009BC08", "yaw_get", "bastatetimer_isDone", "bastatetimer_set", "bastatetimer_clear", "func_80800000_bainvisible", "func_808001BC_bainvisible", "func_808003AC_bainvisible", "bainvisible_entrypoint_1", "_bainvisible_entrypoint_1", "func_808007CC_bainvisible", "sqrtf"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+stubs = [
+  { callee = "func_8009DBF0", args = ["ptr", "i32", "f32"] },
+]
+notes = "The activity while the first part is invisible; each part by state."
+
+[[function]]
+original = "bainvisible_entrypoint_7"
+rust = "Invisibility::set_alpha_limits"
+allow = ["func_8009AD78", "func_8009ADF0", "func_800D8FF8", "func_800EE7F8", "func_800EFB8C", "func_80013728", "mlAbsF", "func_800F214C", "func_8009BC08", "yaw_get", "bastatetimer_isDone", "bastatetimer_set", "bastatetimer_clear", "func_80800000_bainvisible", "func_808001BC_bainvisible", "func_808003AC_bainvisible", "bainvisible_entrypoint_1", "_bainvisible_entrypoint_1", "func_808007CC_bainvisible", "sqrtf"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "mask", type = "i32", range = [0.0, 3.0], special = [0, 1, 2, 3, 4, 255, -1] },
+  { name = "min_alpha", type = "f32", range = [0.0, 1.0], special = [0.0, 0.25] },
+  { name = "max_alpha", type = "f32", range = [0.0, 1.0], special = [1.0, 0.75] },
+  { name = "time", type = "f32", range = [-1.0, 5.0], special = [0.0, -0.0, 1.0, -1.0] },
+]
+notes = "The limits of the parts in the mask; they hold when the time is not 0."
+
+[[function]]
+original = "func_808007CC_bainvisible"
+rust = "force_part_alpha"
+allow = ["func_8009AD78", "func_8009ADF0", "func_800D8FF8", "func_800EE7F8", "func_800EFB8C", "func_80013728", "mlAbsF", "func_800F214C", "func_8009BC08", "yaw_get", "bastatetimer_isDone", "bastatetimer_set", "bastatetimer_clear", "func_80800000_bainvisible", "func_808001BC_bainvisible", "func_808003AC_bainvisible", "bainvisible_entrypoint_1", "_bainvisible_entrypoint_1", "func_808007CC_bainvisible", "sqrtf"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "part", type = "ptr" },
+  { name = "alpha", type = "f32", range = [0.0, 1.0], special = [0.0, 1.0] },
+  { name = "duration", type = "f32", range = [0.0, 3.0], special = [0.0, 1.0] },
+]
+stubs = [
+  { callee = "func_8009DBF0", args = ["ptr", "i32", "f32"] },
+]
+notes = "The part FORCED, the forced alpha and duration; the part is the first or the second of the block (the test sets it)."
+
+[[function]]
+original = "bainvisible_entrypoint_8"
+rust = "force_alpha"
+allow = ["func_8009AD78", "func_8009ADF0", "func_800D8FF8", "func_800EE7F8", "func_800EFB8C", "func_80013728", "mlAbsF", "func_800F214C", "func_8009BC08", "yaw_get", "bastatetimer_isDone", "bastatetimer_set", "bastatetimer_clear", "func_80800000_bainvisible", "func_808001BC_bainvisible", "func_808003AC_bainvisible", "bainvisible_entrypoint_1", "_bainvisible_entrypoint_1", "func_808007CC_bainvisible", "sqrtf"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "mask", type = "i32", range = [0.0, 3.0], special = [0, 1, 2, 3, 4, 255, -1] },
+  { name = "alpha", type = "f32", range = [0.0, 1.0], special = [0.0, 1.0] },
+  { name = "duration", type = "f32", range = [0.0, 3.0], special = [0.0, 1.0] },
+]
+stubs = [
+  { callee = "func_8009DBF0", args = ["ptr", "i32", "f32"] },
+]
+notes = "The parts in the mask forced to an alpha over a duration."
+

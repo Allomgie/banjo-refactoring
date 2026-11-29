@@ -677,11 +677,11 @@ summary = "Player invisibility/cloak effect (PlayerState+0xA8): two fade channel
 confidence = "medium"
 evidence = "bastatetimer 9, func_8009DBF0 sfx 0x65E/0x65D, func_8009BC08 velocity, yaw_get; alpha read by core2/1E6B900 (entrypoint_2), started by core2/1E72EA0 (entrypoint_5 = interrupt with duration), updated by core2/1E72180 when +0xC4 flag 0xC is set; also used by bs/firstp.c and ch/fpsgame.c (multiplayer shooter)."
 merge_with = []
-rust_notes = "Two-element array of fade channels -> [FadeChannel; 2]; the player sort (entrypoint_9) is a generic sort_by_key and belongs to the roster API rather than here."
+rust_notes = "Ported in wave 4c rest (g5/invisibility): the part state machine (set_part_state, fade_in/make_visible/make_invisible, update_invisibility, update_activity, ease, set_alpha_limits, force_part_alpha, force_alpha) as functions over InvisibilityBounds (PlayersState + EngineWorld + PlayerEffectsWorld) next to the two earlier functions (alpha, sort_by_distance). entrypoint_0 (8 bytes) is not ported (D-20). The part is chosen by index (PartMask T4)."
 asm_only = []
 open_questions = "Which game feature grants invisibility in single player (interrupt source) is not confirmed; entrypoint_9 (sort players by distance) looks misplaced in this TU."
-status = "planned"
-verification = "snapshot"
+status = "ported"
+verification = "oracle"
 
 [[tu.target]]
 module = "bt_game::actors::player::appearance::invisibility"
