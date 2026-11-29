@@ -245,6 +245,11 @@ impl MarkerPacked {
         self.0 & 1 << 9 != 0
     }
 
+    /// Sets bit 10: the marker's actor sets off the triggers (`touches_triggers`).
+    pub fn set_touches_triggers(&mut self, touches: bool) {
+        self.0 = (self.0 & !(1 << 10)) | u64::from(touches) << 10;
+    }
+
     /// Sets bit 9.
     pub fn set_collidable(&mut self, collidable: bool) {
         self.0 = (self.0 & !(1 << 9)) | u64::from(collidable) << 9;

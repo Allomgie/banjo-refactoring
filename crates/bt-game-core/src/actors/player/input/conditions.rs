@@ -7,8 +7,10 @@
 //! progress world, the party or the player's flags ([`can_use_eggs`], [`can_air_flap`],
 //! [`can_pack_whack`], [`can_rat_a_tat_rap`], [`can_talon_torpedo`]) and the `Player` predicates
 //! on the blocks (`func_8008D630`, `func_8008DDEC`, `func_8008DE74`, `func_8008DEA4`,
-//! `player_isStable`, `func_8008E124`, `func_8008E148`, `player_inWater`, `func_8008E39C`). The
-//! other conditions belong to later steps.
+//! `player_isStable`, `func_8008E124`, `func_8008E148`, `player_inWater`, `func_8008E39C`). Step
+//! K1b adds the checks that read the floor, the water, the camera or the state table
+//! ([`can_dive`], [`can_enter_first_person`], `Player::{is_falling_far, in_first_person_class,
+//! ignores_hits, about_to_land, on_hazard_floor}`). The other conditions belong to later steps.
 //!
 //! Equivalence decisions:
 //!
@@ -23,11 +25,13 @@
 
 use crate::actors::player::lifecycle::common::pair_together;
 use crate::actors::player::party::PartyWorld;
+use crate::actors::player::state_machine::form_data::FormData;
 use crate::actors::player::state_machine::state_has;
 use crate::actors::player::{
     AbilityId, Player, PlayerFlagId, PlayerSlot, PlayerStateId, PlayerStateTimerId, PlayersState,
-    ShoesMode, StateRow, StateTraits, TransformationId,
+    ShoesMode, StateClass, StateRow, StateTraits, TransformationId,
 };
+use crate::subsystems::camera::{CameraWorld, FirstPersonState};
 use crate::subsystems::progress::{GameFlag, ProgressWorld};
 use crate::world::manager::{ManagerWorld, MapId};
 use bt_core::math::geometry::is_point_in_circle_xz;
@@ -133,6 +137,53 @@ pub fn can_talon_torpedo<W: PlayersState + ProgressWorld + PartyWorld + ManagerW
     !(world.current_map() == TORPEDO_REFUSED_MAP && z < TORPEDO_REFUSED_BELOW_Z)
 }
 
+/// The camera's answer the first-person entry asks beside [`CameraWorld`]: declared by step K1b
+/// (narrow; the owner is `subsystems::camera::player_control`, whose free function reads the
+/// camera state the world holds).
+pub trait FirstPersonEntryWorld {
+    /// Whether the player's camera is in the dynamic mode (`func_800A4D40`,
+    /// `subsystems::camera::player_control::camera_is_dynamic`; it panics for a player without a
+    /// camera).
+    fn camera_is_dynamic(&mut self, player: PlayerSlot) -> bool;
+}
+
+/// Whether the player may dive (`func_8008D214`): the ability 0xF is learned and the water's
+/// surface is more than 100 above the floor. The ability is asked first; the heights only then.
+#[doc(alias = "func_8008D214")]
+pub fn can_dive<W: PlayersState + ProgressWorld>(world: &mut W, player: PlayerSlot) -> bool {
+    if !world.ability_learned(AbilityId(0xF)) {
+        return false;
+    }
+    let player = world.player(player);
+    100.0 < player.collision.water_height() - player.collision.floor_height()
+}
+
+/// Whether the player may enter the first-person view (`func_8008D9A4`): the first-person state
+/// of the player's dynamic camera is not 3, the camera is dynamic, and the player is stable or in
+/// the water.
+///
+/// # Panics
+///
+/// "can_enter_first_person: the player has no dynamic camera" for a player without one (the
+/// original hands the null camera on; glitch candidate), and as `camera_is_dynamic`.
+#[doc(alias = "func_8008D9A4")]
+pub fn can_enter_first_person<W: PlayersState + CameraWorld + FirstPersonEntryWorld>(
+    world: &mut W,
+    player: PlayerSlot,
+) -> bool {
+    let camera = world
+        .dynamic_camera_of(player)
+        .expect("can_enter_first_person: the player has no dynamic camera");
+    if world.first_person_state(camera) == FirstPersonState(3) {
+        return false;
+    }
+    if !world.camera_is_dynamic(player) {
+        return false;
+    }
+    let player = world.player(player);
+    player.is_stable() || player.in_water() != 0
+}
+
 impl<W: AnimationEvaluator> Player<W> {
     /// Whether the player may be squashed (`func_8008D630`): the flags 0x14 and 0x19 are clear
     /// and the state is not the rebound.
@@ -168,6 +219,55 @@ impl<W: AnimationEvaluator> Player<W> {
     #[doc(alias = "player_isStable")]
     pub fn is_stable(&self) -> bool {
         self.water.contact() != 0 && self.physics.vertical_velocity() < 0.0
+    }
+
+    /// Whether the player is high above a floor it does not stand on (`func_8008DD04`): more than
+    /// 60 above the floor and not stable. The original is declared `void` without a `return` on
+    /// the other path and hands out the register as it is, 0.
+    #[doc(alias = "func_8008DD04")]
+    pub fn is_falling_far(&self) -> bool {
+        self.position.get().y - self.collision.floor_height() > 60.0 && !self.is_stable()
+    }
+
+    /// Whether the state is of the first-person class (`func_8008DD70`; the original is declared
+    /// `void` and hands the callee's answer through).
+    #[doc(alias = "func_8008DD70")]
+    pub fn in_first_person_class(&self, table: &[StateRow]) -> bool {
+        self.state.current_is(table, StateClass::FIRST_PERSON)
+    }
+
+    /// Whether hits pass the player by (`func_8008DD90`): the state has the trait 0x10, or the
+    /// trait 8 (the drone) and the drone's mode takes no hits.
+    #[doc(alias = "func_8008DD90")]
+    pub fn ignores_hits(&self, table: &[StateRow], data: &FormData) -> bool {
+        if self.state.current_has(table, StateTraits::NO_MELT) {
+            return true;
+        }
+        self.state.current_has(table, StateTraits::DRONE) && self.drone.mode_property(data) == 0
+    }
+
+    /// Whether the player is about to land (`func_8008DF8C`): stable, or (unless the floor's normal
+    /// leans steeply, y in [0, 0.35)) falling and less than `max_height` above the floor.
+    #[doc(alias = "func_8008DF8C")]
+    pub fn about_to_land(&self, max_height: i32) -> bool {
+        if self.is_stable() {
+            return true;
+        }
+        let normal_y = self.collision.floor_normal().y;
+        if (0.0..0.35).contains(&normal_y) {
+            return false;
+        }
+        self.physics.vertical_velocity() < 0.0
+            && self.position.get().y - self.collision.floor_height() < max_height as f32
+    }
+
+    /// Whether the player stands on a floor that hurts it (`func_8008E1C4`): the floor has the bit
+    /// 0x10 and the flag 3 is clear, or the bit 0x40 and the flag 4 is clear (both are computed).
+    #[doc(alias = "func_8008E1C4")]
+    pub fn on_hazard_floor(&self) -> bool {
+        let first = self.collision.floor_has(0x10) != 0 && self.flags.is_clear(PlayerFlagId(3));
+        let second = self.collision.floor_has(0x40) != 0 && self.flags.is_clear(PlayerFlagId(4));
+        first || second
     }
 
     /// Whether a control lock is on the stack (`func_8008E124`).

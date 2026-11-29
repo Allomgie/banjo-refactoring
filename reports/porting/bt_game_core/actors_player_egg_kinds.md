@@ -44,3 +44,40 @@ None: the plan names no entry of `mapping/deferred.toml` for these functions.
 ## Step K0-F: `gcegg_entrypoint_6` and `_7`
 
 Ported as `egg_available` and `egg_hit_kind` (`abilities/eggs/types.rs`), oracle entries in `egg_types.toml` (402–410 cases, 0 mismatches). Details in `actors_player_k0f_4c.md`.
+
+## Wave 4c step K1b
+
+Plan `g6/egg_kinds`: 12 launches (`plain::launch` for the normal, fire, ice, golden and grenade egg, `clockwork::launch`, `proximity::launch`).
+
+### Functions: cases, traps, mismatches
+
+| Original | Rust item | Cases | Traps | Undefined | Mismatches |
+|---|---|---|---|---|---|
+| `cheggclockwork_entrypoint_1` | `launch` | 412 | 0 | 0 | 0 |
+| `cheggfire_entrypoint_1` | `launch` | 403 | 0 | 0 | 0 |
+| `cheggfire_entrypoint_2` | `launch` | 403 | 0 | 0 | 0 |
+| `chegggolden_entrypoint_1` | `launch` | 403 | 0 | 0 | 0 |
+| `chegggolden_entrypoint_2` | `launch` | 403 | 0 | 0 | 0 |
+| `chegggrenade_entrypoint_2` | `launch` | 403 | 0 | 0 | 0 |
+| `chegggrenade_entrypoint_3` | `launch` | 403 | 0 | 0 | 0 |
+| `cheggice_entrypoint_1` | `launch` | 403 | 0 | 0 | 0 |
+| `cheggice_entrypoint_2` | `launch` | 403 | 0 | 0 | 0 |
+| `cheggnormal_entrypoint_1` | `launch` | 403 | 0 | 0 | 0 |
+| `cheggnormal_entrypoint_2` | `launch` | 403 | 0 | 0 | 0 |
+| `cheggproximity_entrypoint_1` | `launch` | 403 | 0 | 0 | 0 |
+
+### Deviations from the plan
+
+The clip result is not written back to the caller's buffer by the port's launch. The plan's direction of `func_8010A570`/`A590` was wrong. `LaunchWay` is declared in `spawn.rs` early (the plan assigns it to another plan).
+
+### C lookups
+
+None.
+
+### Glitch candidates and narrowed domains
+
+None.
+
+### Declarations added or missing
+
+`PlainEgg`, `LaunchWay`, `EggLaunchBounds` (`common.rs`).

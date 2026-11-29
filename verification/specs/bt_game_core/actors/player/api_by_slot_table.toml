@@ -1,0 +1,72 @@
+# Harness specification for bt_game_core::actors::player::api (the by-slot items that read the
+# state table) (docs/VERIFICATION.md §4; wave 4c step K1b, plan g1/api_by_slot.md F17):
+# func_800F6720 (in_first_person_family) of core2/1ECE0B0.c.
+#
+# The original looks the player up in D_80135490 by the slot and ORs two tests of its current
+# state: the class 9 (func_8009E71C, through func_8009CBDC) and the trait 0x4000 (func_8008DE74,
+# through func_8009CA70 and bs_getCurrentState), both read from the state table D_80117F30 (ROM
+# content: random rows). The state block's current state is drawn over the table.
+module = "bt_game_core::actors::player::api"
+tu = "core2/1ECE0B0.c"
+verification = "snapshot"
+callees = "function"
+cases = 500
+
+[[layout]]
+name = "PlayerState"
+size = 0x19C
+fields = [
+  { offset = 0x120, type = "ptr", name = "state", points_to = "StateBlock" },
+]
+
+[[layout]]
+name = "StateBlock"
+size = 0x14
+fields = [
+  { offset = 0x4, type = "i32", name = "current", range = [0.0, 400.0], special = [0, 1, 0x5A, 400] },
+]
+
+[[layout]]
+name = "StateRow"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "i16", name = "id" },
+  { offset = 0x2, type = "i16", name = "class", range = [0.0, 20.0], special = [0, 1, 2, 5, 8, 9, 0x13, -1, 0x7FFF, -32768] },
+  { offset = 0x4, type = "u32", name = "traits", special = [0, 1, 0x4000, 0x8, 0x80000000, 0xFFFFFFFF] },
+]
+
+[[layout]]
+name = "Roster"
+size = 0x20
+fields = [
+  { offset = 0x00, type = "ptr", name = "slot0", points_to = "PlayerState" },
+  { offset = 0x04, type = "ptr", name = "slot1", points_to = "PlayerState" },
+  { offset = 0x08, type = "ptr", name = "slot2", points_to = "PlayerState" },
+  { offset = 0x0C, type = "ptr", name = "slot3", points_to = "PlayerState" },
+  { offset = 0x10, type = "ptr", name = "slot4", points_to = "PlayerState" },
+  { offset = 0x14, type = "ptr", name = "slot5", points_to = "PlayerState" },
+  { offset = 0x18, type = "ptr", name = "slot6", points_to = "PlayerState" },
+  { offset = 0x1C, type = "ptr", name = "slot7", points_to = "PlayerState" },
+]
+
+[[state]]
+name = "roster"
+global = "D_80135490"
+layout = "Roster"
+count = 1
+
+[[state]]
+name = "state_table"
+global = "D_80117F30"
+layout = "StateRow"
+count = 401
+
+[[function]]
+original = "func_800F6720"
+rust = "in_first_person_family"
+returns = "i32"
+allow = ["func_8009E71C", "func_8009CBDC", "func_8008DE74", "func_8009CA70", "bs_getCurrentState"]
+inputs = [
+  { name = "slot", type = "i32", range = [0.0, 7.0], special = [0, 1, 6, 7] },
+]
+notes = "The current state's class is 9, or its row has the trait 0x4000 (the bee in the air)."

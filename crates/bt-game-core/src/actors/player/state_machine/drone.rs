@@ -4,8 +4,9 @@
 //! runs, the mode that waits, and what a walk needs. This step (4c K0-a) ports the accessors and
 //! setters of the block: [`Drone::mode_property`] (`badrone_entrypoint_1`), [`Drone::mode`]
 //! (`_3`), [`Drone::reset_walk`] (`_5`), [`Drone::set_pass_through`] (`_10`),
-//! [`Drone::set_on_arrival`] (`_11`) and [`Drone::set_look_point`] (`_33`). The requests and the
-//! other accessors belong to later steps.
+//! [`Drone::set_on_arrival`] (`_11`) and [`Drone::set_look_point`] (`_33`). Step K1b adds the
+//! requests other than a walk: [`request_drone`] (`func_80800348_badrone` and
+//! `badrone_entrypoint_17` to `_29`).
 //!
 //! Equivalence decisions:
 //!
@@ -15,12 +16,18 @@
 //!   its argument.
 //! * A `None` hook keeps the argument's bytes (Q-4c3-9 (a)).
 //! * The look point is taken by reference where the original takes it in a register (\[D\]).
+//! * The thirteen requests are one function over [`DroneRequest`] (a variant per original). Each
+//!   original is declared `void` and leaves the look-up's state in the result register (\[D\]);
+//!   every caller uses it as the state, so [`request_drone`] returns it. A request that takes a
+//!   point or a captor passes it on in the original's register (`$a1`, `$a2`): the variant holds it.
 
 use crate::actors::framework::markers::MarkerId;
-use crate::actors::player::DroneMode;
-use crate::actors::player::PlayerSlot;
-use crate::actors::player::state_machine::form_data::FormData;
-use bt_core::math::vec3::Vec3;
+use crate::actors::player::state_machine::StateTableWorld;
+use crate::actors::player::state_machine::form_data::{
+    AnimationTable, FormBounds, FormData, fall_die_state, state_animation,
+};
+use crate::actors::player::{DroneMode, PlayerFlagId, PlayerSlot, PlayerStateId};
+use bt_core::math::vec3::{self, Vec3};
 
 /// drone T1. +0x54, 0x4C bytes.
 pub struct Drone<W> {
@@ -120,6 +127,122 @@ impl<W> Drone<W> {
     #[doc(alias = "badrone_entrypoint_33")]
     pub fn set_look_point(&mut self, point: &Vec3) {
         self.look_point = *point;
+    }
+}
+
+/// What the drone requests of the world's players: the look-ups of the form tables and the state
+/// table (`FormBounds` and `StateTableWorld`, drone T4).
+pub trait DroneBounds: FormBounds + StateTableWorld {}
+impl<W: FormBounds + StateTableWorld> DroneBounds for W {}
+
+/// drone T3. A request other than a walk. A parameter, not storage: the block keeps its fields
+/// and the modes read them later \[O3\].
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum DroneRequest<'a> {
+    /// `badrone_entrypoint_24`.
+    Look,
+    /// `_26`.
+    SuckedUnder,
+    /// `_28`; clears the flag 0x19 first.
+    Transform,
+    /// `_27`.
+    Vanish,
+    /// `_17`.
+    Bitten,
+    /// `_20`: the destination and the kind of the drag (the low byte).
+    Dragged { to: &'a Vec3, kind: u8 },
+    /// `_25`.
+    Slide,
+    /// `_23`: the point to jump to.
+    JumpTo(&'a Vec3),
+    /// `_22`: the point the player is fired to.
+    FiredTo(&'a Vec3),
+    /// `_18`: who bubbled the player.
+    Bubbled { by: Option<MarkerId> },
+    /// `_19`.
+    BubbledAgain,
+    /// `_29`.
+    WaitForClockwork,
+    /// `_21`.
+    FallToDeath,
+}
+
+/// The table whose state a request hands out.
+#[derive(Clone, Copy)]
+enum StateSource {
+    Walk,
+    Bitten,
+    FallDie,
+}
+
+/// Asks the drone for a mode and hands out the drone state of the player's transformation, which
+/// the caller passes to `set_state`: the state of the walk table, except the bitten requests (the
+/// bitten table) and the fall to death (the fall-die row). The mode and what it needs are stored
+/// first, the wanted mode in `requested`.
+#[doc(alias = "func_80800348_badrone")]
+#[doc(alias = "badrone_entrypoint_17")]
+#[doc(alias = "badrone_entrypoint_18")]
+#[doc(alias = "badrone_entrypoint_19")]
+#[doc(alias = "badrone_entrypoint_20")]
+#[doc(alias = "badrone_entrypoint_21")]
+#[doc(alias = "badrone_entrypoint_22")]
+#[doc(alias = "badrone_entrypoint_23")]
+#[doc(alias = "badrone_entrypoint_24")]
+#[doc(alias = "badrone_entrypoint_25")]
+#[doc(alias = "badrone_entrypoint_26")]
+#[doc(alias = "badrone_entrypoint_27")]
+#[doc(alias = "badrone_entrypoint_28")]
+#[doc(alias = "badrone_entrypoint_29")]
+pub fn request_drone<W: DroneBounds>(
+    world: &mut W,
+    player: PlayerSlot,
+    request: DroneRequest<'_>,
+) -> PlayerStateId {
+    let (mode, source) = match request {
+        DroneRequest::Look => (DroneMode::LOOK, StateSource::Walk),
+        DroneRequest::SuckedUnder => (DroneMode::SUCKED_UNDER, StateSource::Bitten),
+        DroneRequest::Transform => {
+            // The flag 0x19 (the transformation's mark), whose clearing the request owns.
+            world
+                .player_mut(player)
+                .flags
+                .clear(PlayerFlagId::SQUASH_IMMUNE);
+            (DroneMode::TRANSFORM, StateSource::Walk)
+        }
+        DroneRequest::Vanish => (DroneMode::VANISH, StateSource::Walk),
+        DroneRequest::Bitten => (DroneMode::BITTEN, StateSource::Bitten),
+        DroneRequest::Dragged { to, kind } => {
+            let drone = &mut world.player_mut(player).drone;
+            drone.drag_kind = kind;
+            vec3::copy(&mut drone.destination, to);
+            (DroneMode::DRAGGED, StateSource::Walk)
+        }
+        DroneRequest::Slide => (DroneMode::SLIDE, StateSource::Walk),
+        DroneRequest::JumpTo(to) => {
+            vec3::copy(&mut world.player_mut(player).drone.destination, to);
+            (DroneMode::JUMP, StateSource::Walk)
+        }
+        DroneRequest::FiredTo(to) => {
+            vec3::copy(&mut world.player_mut(player).drone.destination, to);
+            (DroneMode::FIRED, StateSource::Walk)
+        }
+        DroneRequest::Bubbled { by } => {
+            world.player_mut(player).drone.captor = by;
+            (DroneMode::BUBBLED, StateSource::Walk)
+        }
+        DroneRequest::BubbledAgain => (DroneMode::BUBBLED_AGAIN, StateSource::Walk),
+        DroneRequest::WaitForClockwork => (DroneMode::WAIT_FOR_CLOCKWORK, StateSource::Walk),
+        DroneRequest::FallToDeath => (DroneMode::FALL_TO_DEATH, StateSource::FallDie),
+    };
+    world.player_mut(player).drone.requested = mode;
+    match source {
+        StateSource::Walk => PlayerStateId(i32::from(
+            state_animation(world, player, AnimationTable::Walk).state,
+        )),
+        StateSource::Bitten => PlayerStateId(i32::from(
+            state_animation(world, player, AnimationTable::Bitten).state,
+        )),
+        StateSource::FallDie => fall_die_state(world, player),
     }
 }
 

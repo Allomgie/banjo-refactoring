@@ -13,7 +13,11 @@
 
 use super::{Medium, PlayerCollision};
 use crate::actors::framework::markers::MarkerId;
+use crate::actors::player::{PlayerSlot, PlayersState};
+use crate::subsystems::collision::CollisionState;
+use crate::subsystems::collision::queries::{SurfaceKind, surface_kind as kind_of};
 use crate::world::spatial::SurfaceFlags;
+use bt_core::math::trig::arccos_degrees;
 use bt_core::math::vec3::Vec3;
 
 impl<W> PlayerCollision<W> {
@@ -104,6 +108,14 @@ impl<W> PlayerCollision<W> {
         self.tracker.floor_normal()
     }
 
+    /// The angle between the floor's normal and straight up, in degrees (`func_800963E4`: the
+    /// arccosine of the normal's y; the original is declared `int` and leaves the float in its
+    /// result register \[D\]).
+    #[doc(alias = "func_800963E4")]
+    pub fn floor_slope(&self) -> f32 {
+        arccos_degrees(self.floor_normal().y)
+    }
+
     /// The water surface's height (`func_800964DC`).
     #[doc(alias = "func_800964DC")]
     pub fn water_height(&self) -> f32 {
@@ -140,4 +152,14 @@ impl<W> PlayerCollision<W> {
     pub fn water_flags(&self) -> SurfaceFlags {
         self.tracker.water_flags()
     }
+}
+
+/// The kind of surface under the player: the kind the flags of the floor give (`func_80096694`,
+/// which is declared `void` and leaves the kind of `func_800C84B0` in its result register \[D\]).
+#[doc(alias = "func_80096694")]
+pub fn surface_kind<W: PlayersState + CollisionState>(
+    world: &W,
+    player: PlayerSlot,
+) -> SurfaceKind {
+    kind_of(world, world.player(player).collision.floor_flags())
 }

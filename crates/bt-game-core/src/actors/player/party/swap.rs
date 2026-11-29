@@ -7,6 +7,24 @@
 //! readers of the main player that return their out-parameters, [`main_and_other`]
 //! (`func_800F9354`) and [`main_and_transformation`] (`func_800F93C4`).
 //!
+//! Wave 4c's step K1b ports [`main_pair`] (`func_800F92CC`), [`enter_swap_state`]
+//! (`func_800F9488`), [`start_swap`] (`func_800F9A6C`), [`poll_swap`] (`func_800F9C6C`) and
+//! [`update_party`] (`func_800F9198`).
+//!
+//! Equivalence decisions of step K1b:
+//! - `func_800F9488` is one function with a `switch` on the old state for the exit actions and
+//!   one on the new state for the entry actions, as the plan's cut (§6) says: the old state's
+//!   exit actions, the store, then one handler per family. The two states that give control back
+//!   share `give_control`.
+//! - The states 2, 3, 5 and 16 to 17 read the main player's pair; a main player that is neither
+//!   Banjo nor Kazooie leaves the other's id unwritten in the original (a local never written,
+//!   category D): the port panics with "the main player is neither Banjo nor Kazooie" (glitch
+//!   candidate, plan C19). States 4 and 6 do not use the other's id, and do not stop.
+//! - The hand-back slots (`D_80135521`, `D_80135522`) are read as bytes, zero-extended (`lbu`).
+//! - The world functions that spawn and remove players, make a player the main one, change a
+//!   transformation, force a state or send an interrupt are the world's services (`PartyWorld`,
+//!   `PlayerWorld`, `StateMachineWorld`).
+//!
 //! Equivalence decisions:
 //! - `func_800F9400` and `func_800F9444` are declared `int` and return nothing (category D; no
 //!   caller reads the word): they return `()`.
@@ -19,11 +37,26 @@
 //!   `None` there and the callers decide (plan C19).
 
 use crate::actors::framework::world::ScreenEffectWorld;
+use crate::actors::player::ControlLock;
+use crate::actors::player::InterruptId;
 use crate::actors::player::PartyMode;
 use crate::actors::player::PlayerSlot;
 use crate::actors::player::PlayersState;
 use crate::actors::player::TransformationId;
+use crate::actors::player::api::PlayerWorld;
+use crate::actors::player::party::PartyByte;
+use crate::actors::player::party::PartyWorld;
+use crate::actors::player::party::SwapState;
+use crate::actors::player::party::parked::{
+    MemberCameraWorld, park_member, place_beside, unpark_player,
+};
+use crate::actors::player::state_machine::StateMachineWorld;
 use crate::actors::player::vitals::VitalsWorld;
+use crate::subsystems::cutscene::CutsceneWorld;
+use crate::subsystems::ui::UiWorld;
+use crate::world::manager::ManagerWorld;
+use crate::world::transit::TransitWorld;
+use bt_core::math::vec3;
 
 /// The transition-list entry of the swap's "reveal" for Banjo and Banjo-Kazooie.
 const REVEAL_BANJO: i32 = 0xC;
@@ -101,4 +134,417 @@ pub fn main_and_other<W: PlayersState>(
 pub fn main_and_transformation<W: PlayersState>(world: &W) -> (PlayerSlot, TransformationId) {
     let main = world.players().main();
     (main, world.player(main).common.transformation())
+}
+
+/// The main player's slot and transformation, the other member of the pair's transformation, and
+/// the slot that member plays in (`func_800F92CC`; the out-parameters are returned).
+///
+/// # Panics
+///
+/// "main_pair: the main player is neither Banjo nor Kazooie" where the original leaves the other's
+/// id as the caller had it and asks the roster for the slot of that stale value (glitch
+/// candidate, plan C19).
+#[doc(alias = "func_800F92CC")]
+pub fn main_pair<W: PlayersState>(
+    world: &W,
+) -> (PlayerSlot, TransformationId, TransformationId, PlayerSlot) {
+    let (main, id, other) = main_and_other(world);
+    let other = other.expect("main_pair: the main player is neither Banjo nor Kazooie");
+    (main, id, other, world.players().slot_of(other))
+}
+
+/// The state's interrupt that puts a player at a point (`func_800F7CF4`'s 0x50).
+const PUT_AT_POINT: InterruptId = InterruptId(0x50);
+/// The interrupt that tells a player it is back with the other (`func_800F7B9C`'s 0x60).
+const BACK_TOGETHER: InterruptId = InterruptId(0x60);
+/// The distance squared under which Kazooie is left where she is (220 squared).
+const NEAR: f32 = 48400.0;
+
+/// Gives control to a player: it is the main player, its parked member goes, and it pushes and is
+/// pushed again.
+fn give_control<W: PlayersState + PartyWorld>(world: &mut W, player: PlayerSlot) {
+    world.set_main_player(player);
+    unpark_player(world, player);
+    world.player_mut(player).common.set_push_switches(1, 1);
+}
+
+/// The exit actions of the old state: the screens that were uncovered hand control back when the
+/// swap is over.
+fn leave_swap_state<W: PlayersState>(world: &mut W, old: SwapState) {
+    match old {
+        SwapState::RevealHere => {
+            let (character, ..) = main_pair(world);
+            let player = world.player_mut(character);
+            player.set_control_lock(ControlLock::NONE);
+            player.common.set_push_switches(1, 1);
+        }
+        SwapState::RevealAway => {
+            let (character, ..) = main_and_other(world);
+            unpark_player(world, character);
+            let player = world.player_mut(character);
+            player.common.set_push_switches(1, 1);
+            player.set_control_lock(ControlLock::NONE);
+        }
+        SwapState::RevealFollower => {
+            let (character, _) = main_and_transformation(world);
+            unpark_player(world, character);
+            let player = world.player_mut(character);
+            player.common.set_push_switches(1, 1);
+            player.set_control_lock(ControlLock::NONE);
+        }
+        SwapState::RevealRegroup => {
+            world.players_mut().party.unpark(TransformationId::BANJO);
+        }
+        _ => {}
+    }
+}
+
+/// Enters the swap state `state` (`func_800F9488`): the old state's exit actions run first, when
+/// the new state is idle; then the state is stored and its entry actions run. Reset (0), idle
+/// (1), the end of the clockwork Kazooie (12) and the two requests (18, 19) have none.
+///
+/// # Panics
+///
+/// As [`main_pair`] for the states that need the other member of the pair.
+#[doc(alias = "func_800F9488")]
+pub fn enter_swap_state<
+    W: PlayersState
+        + ManagerWorld
+        + MemberCameraWorld
+        + PartyWorld
+        + PlayerWorld
+        + StateMachineWorld
+        + ScreenEffectWorld
+        + TransitWorld
+        + CutsceneWorld
+        + VitalsWorld
+        + UiWorld,
+>(
+    world: &mut W,
+    state: SwapState,
+) {
+    let old = world.players().party.swap;
+    if state == SwapState::Idle {
+        leave_swap_state(world, old);
+    }
+    world.players_mut().party.swap = state;
+    match state {
+        SwapState::CoverHere | SwapState::RevealHere => enter_swap_here(world, state),
+        SwapState::CoverAway | SwapState::TravelAway | SwapState::RevealAway => {
+            enter_swap_away(world, state);
+        }
+        SwapState::CoverToFollower | SwapState::TravelToFollower | SwapState::RevealFollower => {
+            enter_swap_to_follower(world, state)
+        }
+        SwapState::ClockworkBack | SwapState::HandBack => enter_swap_back(world, state),
+        SwapState::CoverRegroup
+        | SwapState::TravelRegroup
+        | SwapState::RevealRegroup
+        | SwapState::RegroupHere
+        | SwapState::RejoinHere => enter_swap_regroup(world, state),
+        SwapState::Reset
+        | SwapState::Idle
+        | SwapState::ClockworkEnds
+        | SwapState::RegroupRequested
+        | SwapState::RejoinRequested => {}
+    }
+}
+
+/// The party's map the parked member was left in, asked of the member of the transformation.
+fn warp_to_parked<W: PlayersState + TransitWorld>(world: &mut W, who: TransformationId) {
+    let map = world.players().party.parked_map(who);
+    world.request_warp(crate::world::manager::MapId(map as u16), 0, 0);
+}
+
+/// Swapping in this map: the cover (2) and the reveal (3).
+fn enter_swap_here<
+    W: PlayersState + ManagerWorld + MemberCameraWorld + PartyWorld + ScreenEffectWorld,
+>(
+    world: &mut W,
+    state: SwapState,
+) {
+    let (character, id, other_id, other) = main_pair(world);
+    if state == SwapState::CoverHere {
+        let player = world.player_mut(character);
+        player.set_control_lock(ControlLock::LISTENING);
+        player.common.set_push_switches(0, 1);
+        cover_screen(world, id);
+    } else {
+        world.set_main_player(other);
+        park_member(world, character);
+        unpark_player(world, other);
+        reveal_screen(world, other_id);
+    }
+}
+
+/// Swapping into another map: the cover (4), the travel (5) and the reveal (6).
+fn enter_swap_away<
+    W: PlayersState + ManagerWorld + MemberCameraWorld + ScreenEffectWorld + TransitWorld,
+>(
+    world: &mut W,
+    state: SwapState,
+) {
+    let (character, id, other_id) = main_and_other(world);
+    match state {
+        SwapState::CoverAway => {
+            world
+                .player_mut(character)
+                .set_control_lock(ControlLock::LISTENING);
+            cover_screen(world, id);
+        }
+        SwapState::TravelAway => {
+            let other_id =
+                other_id.expect("enter_swap_state: the main player is neither Banjo nor Kazooie");
+            world.players_mut().party.set_controlled(other_id, 1);
+            world.player_mut(character).common.set_push_switches(0, 1);
+            park_member(world, character);
+            world.players_mut().party.set_controlled(id, 0);
+            warp_to_parked(world, other_id);
+        }
+        _ => {
+            world
+                .player_mut(character)
+                .set_control_lock(ControlLock::LISTENING);
+            reveal_screen(world, id);
+        }
+    }
+}
+
+/// Swapping to the follower: the cover (7), the travel (8) and the reveal (9).
+fn enter_swap_to_follower<W: PlayersState + ScreenEffectWorld + TransitWorld + CutsceneWorld>(
+    world: &mut W,
+    state: SwapState,
+) {
+    match state {
+        SwapState::CoverToFollower => {
+            let follower = world.players().party.follower_transformation();
+            cover_screen(world, follower);
+        }
+        SwapState::TravelToFollower => {
+            let follower = world.players().party.follower_transformation();
+            world.players_mut().party.set_controlled(follower, 1);
+            if !world.in_cutscene() {
+                warp_to_parked(world, follower);
+            }
+        }
+        _ => {
+            let (character, id) = main_and_transformation(world);
+            world
+                .player_mut(character)
+                .set_control_lock(ControlLock::LISTENING);
+            reveal_screen(world, id);
+        }
+    }
+}
+
+/// The clockwork Kazooie hands back: the main player (10) or the slot the hand-back says (11)
+/// plays, the other one goes.
+fn enter_swap_back<W: PlayersState + PartyWorld>(world: &mut W, state: SwapState) {
+    let (played, leaving) = if state == SwapState::ClockworkBack {
+        let (character, _) = main_and_transformation(world);
+        (
+            character,
+            world.players().slot_of(TransformationId::CLOCKWORK_KAZOOIE),
+        )
+    } else {
+        let (to, from) = {
+            let party = &world.players().party;
+            (party.hand_back_to, party.hand_back_from)
+        };
+        (
+            PlayerSlot(i32::from(to as u8)),
+            PlayerSlot(i32::from(from as u8)),
+        )
+    };
+    world.set_main_player(played);
+    world.remove_player(leaving);
+    world.player_mut(played).common.set_push_switches(1, 1);
+}
+
+/// Banjo and Kazooie together again: the cover (13), the travel (14), the reveal (15) and the
+/// two ways of ending it in this map (16, 17).
+fn enter_swap_regroup<
+    W: PlayersState
+        + PartyWorld
+        + PlayerWorld
+        + StateMachineWorld
+        + ScreenEffectWorld
+        + TransitWorld
+        + VitalsWorld
+        + UiWorld,
+>(
+    world: &mut W,
+    state: SwapState,
+) {
+    match state {
+        SwapState::CoverRegroup => {
+            let (character, _) = main_and_transformation(world);
+            world
+                .player_mut(character)
+                .set_control_lock(ControlLock::LISTENING);
+            cover_screen(world, TransformationId::KAZOOIE);
+        }
+        SwapState::TravelRegroup => {
+            world
+                .players_mut()
+                .party
+                .set_controlled(TransformationId::BANJO, 1);
+            warp_to_parked(world, TransformationId::BANJO);
+        }
+        SwapState::RevealRegroup => {
+            let (character, _) = main_and_transformation(world);
+            let other = world.spawn_partner(character);
+            world.become_transformation(other, TransformationId::KAZOOIE);
+            world.force_state(other, 1);
+            let beside = place_beside(world, character);
+            world.send_interrupt_at(other, PUT_AT_POINT, &beside);
+            reveal_screen(world, TransformationId::BANJO);
+        }
+        SwapState::RegroupHere => {
+            let kazooie = world.players().slot_of(TransformationId::KAZOOIE);
+            let banjo = world.players().slot_of(TransformationId::BANJO);
+            let kazooie_at = world.player(kazooie).position();
+            let banjo_at = world.player(banjo).position();
+            let spawn = if vec3::distance_squared(&kazooie_at, &banjo_at) < NEAR {
+                kazooie_at
+            } else {
+                place_beside(world, banjo)
+            };
+            world.send_interrupt_at(kazooie, PUT_AT_POINT, &spawn);
+            give_control(world, banjo);
+        }
+        _ => {
+            let kazooie = world.players().slot_of(TransformationId::KAZOOIE);
+            let banjo = world.players().slot_of(TransformationId::BANJO);
+            world.remove_player(kazooie);
+            world.set_shared_health(0);
+            world.hold_health_display(false);
+            world.set_main_player(banjo);
+            unpark_player(world, banjo);
+            world.send_interrupt(banjo, BACK_TOGETHER);
+            world.player_mut(banjo).common.set_push_switches(1, 1);
+        }
+    }
+}
+
+/// Starts the swap: in this map when both are in the roster, else in the other (`func_800F9A6C`).
+#[doc(alias = "func_800F9A6C")]
+pub fn start_swap<
+    W: PlayersState
+        + ManagerWorld
+        + MemberCameraWorld
+        + PartyWorld
+        + PlayerWorld
+        + StateMachineWorld
+        + ScreenEffectWorld
+        + TransitWorld
+        + CutsceneWorld
+        + VitalsWorld
+        + UiWorld,
+>(
+    world: &mut W,
+) {
+    let state = if world.players().both_apart() {
+        SwapState::CoverHere
+    } else {
+        SwapState::CoverAway
+    };
+    enter_swap_state(world, state);
+}
+
+/// A frame of the swap (`func_800F9C6C`): the state that waits for a screen goes on when the
+/// screen is covered or uncovered; the travel states go on at once; the regroup requests go on
+/// when the parked Banjo is in this map. Reset and idle do nothing.
+#[doc(alias = "func_800F9C6C")]
+pub fn poll_swap<
+    W: PlayersState
+        + ManagerWorld
+        + MemberCameraWorld
+        + PartyWorld
+        + PlayerWorld
+        + StateMachineWorld
+        + ScreenEffectWorld
+        + TransitWorld
+        + CutsceneWorld
+        + VitalsWorld
+        + UiWorld,
+>(
+    world: &mut W,
+) {
+    let current = world.players().party.swap;
+    let next = match current {
+        SwapState::CoverHere if !world.transition_covers_screen() => SwapState::RevealHere,
+        SwapState::CoverAway if !world.transition_covers_screen() => SwapState::TravelAway,
+        SwapState::CoverToFollower if !world.transition_covers_screen() => {
+            SwapState::TravelToFollower
+        }
+        SwapState::CoverRegroup if !world.transition_covers_screen() => SwapState::TravelRegroup,
+        SwapState::RevealHere
+        | SwapState::RevealAway
+        | SwapState::RevealFollower
+        | SwapState::RevealRegroup
+            if world.transition_finished() =>
+        {
+            SwapState::Idle
+        }
+        SwapState::TravelAway => SwapState::RevealAway,
+        SwapState::TravelToFollower => SwapState::RevealFollower,
+        SwapState::TravelRegroup => SwapState::RevealRegroup,
+        SwapState::ClockworkBack
+        | SwapState::HandBack
+        | SwapState::RegroupHere
+        | SwapState::RejoinHere => SwapState::Idle,
+        SwapState::ClockworkEnds => {
+            let follower = world.players().party.follower_transformation();
+            if world.players().slot_of(follower) == PlayerSlot::NONE {
+                SwapState::CoverToFollower
+            } else {
+                SwapState::ClockworkBack
+            }
+        }
+        SwapState::RegroupRequested | SwapState::RejoinRequested => {
+            let parked = i32::from(world.players().party.parked_map(TransformationId::BANJO));
+            if parked != i32::from(world.current_map().0) {
+                if world.players().party.swap == SwapState::RegroupRequested {
+                    SwapState::CoverRegroup
+                } else {
+                    return;
+                }
+            } else if world.players().party.swap == SwapState::RegroupRequested {
+                SwapState::RegroupHere
+            } else {
+                SwapState::RejoinHere
+            }
+        }
+        _ => return,
+    };
+    enter_swap_state(world, next);
+}
+
+/// One frame of the party (`func_800F9198`): the first frame clears the three bytes and marks the
+/// flags reset; then the swap goes on.
+#[doc(alias = "func_800F9198")]
+pub fn update_party<
+    W: PlayersState
+        + ManagerWorld
+        + MemberCameraWorld
+        + PartyWorld
+        + PlayerWorld
+        + StateMachineWorld
+        + ScreenEffectWorld
+        + TransitWorld
+        + CutsceneWorld
+        + VitalsWorld
+        + UiWorld,
+>(
+    world: &mut W,
+) {
+    let party = &mut world.players_mut().party;
+    if !party.flags_reset {
+        party.set_byte(PartyByte::MemberDied, 0);
+        party.set_byte(PartyByte::DeathHandled, 0);
+        party.set_byte(PartyByte::EnteredWhereLeft, 0);
+        party.flags_reset = true;
+    }
+    poll_swap(world);
 }

@@ -118,3 +118,34 @@ The goto phase 1 and any value beyond 6 are not phases of the port's enum (narro
 ### Declarations added or missing
 
 `MovementData` (partial) and `MovementDataAccess` (types.toml fragment).
+
+## Wave 4c step K1b
+
+Plan `g4/movement_physics`: 6 functions (`set_physics_mode`, `leave_goto`, `enter_spline`, `leave_path`, `enter_path_at`, `reset_fall_limits`).
+
+### Functions: cases, traps, mismatches
+
+| Original | Rust item | Cases | Traps | Undefined | Mismatches |
+|---|---|---|---|---|---|
+| `baphysics_set_type` | `set_physics_mode` | 1510 | 0 | 0 | 0 |
+| `bamovegoto_entrypoint_5` | `Physics::leave_goto` | 400 | 0 | 0 | 0 |
+| `bamovespline_entrypoint_6` | `Player::enter_spline` | 400 | 0 | 0 | 0 |
+| `bamovespline_entrypoint_8` | `Player::leave_path` | 400 | 0 | 0 | 0 |
+| `bamovespline_entrypoint_9` | `Player::enter_path_at` | 409 | 0 | 0 | 0 |
+| `func_8009BC34` | `reset_fall_limits` | 300 | 0 | 0 | 0 |
+
+### Deviations from the plan
+
+`set_physics_mode` is bounded only by `PlayersState` (no `PhysicsBounds`).
+
+### C lookups
+
+None.
+
+### Glitch candidates and narrowed domains
+
+None.
+
+### Declarations added or missing
+
+`PlayerPhysicsMode::{BOB, GOTO, LEDGE, THRUST, SPLINE, HOVER}`.

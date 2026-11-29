@@ -67,3 +67,35 @@ The two bodies.
 ### Declarations added or missing
 
 None.
+
+## Wave 4c step K1b
+
+Plan `g5/sounds`: 7 functions (`uses_state_listener`, `play_sound`, `play_sound_at_normal_volume`, `play_sound_random_pitch`, `play_on_source`, ...).
+
+### Functions: cases, traps, mismatches
+
+| Original | Rust item | Cases | Traps | Undefined | Mismatches |
+|---|---|---|---|---|---|
+| `func_8009D3D8` | `uses_state_listener` | 500 | 0 | 0 | 0 |
+| `func_8009DB04` | `play_sound` | 780 | 0 | 0 | 0 |
+| `func_8009DBF0` | `play_sound_plain` | 556 | 0 | 0 | 0 |
+| `func_8009DCCC` | `play_on_source` | 1620 | 0 | 0 | 0 |
+| `func_8009DBB0` | `play_sound_random_pitch` | 980 | 0 | 0 | 0 |
+| `func_8009DF94` | `play_effect_with_volume` | 780 | 0 | 0 | 0 |
+| `func_8009DC98` | `play_sound_random_pitch_plain` | 596 | 0 | 0 | 0 |
+
+### Deviations from the plan
+
+`play_on_source` and `uses_state_listener` are `pub`; the sound services the original reaches are in `SoundsBounds`/`SoundWorldAdditions`.
+
+### C lookups
+
+None.
+
+### Glitch candidates and narrowed domains
+
+None.
+
+### Declarations added or missing
+
+`SoundWorldAdditions`, `SoundsBounds`.

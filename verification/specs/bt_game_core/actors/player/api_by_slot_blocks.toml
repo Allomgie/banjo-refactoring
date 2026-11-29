@@ -2,7 +2,7 @@
 # write a player's blocks) (docs/VERIFICATION.md §4; wave 4c step K1a, plan g1/api_by_slot.md
 # F6, F11, F12, F16, F17, F21): func_800F543C (transformation_mask_of), 5FA8 (take_talk_button),
 # 6604 (is_coughing), 6640 (is_drawn), 690C (has_flag_17), 6C1C (state_has_interrupt_hook),
-# 8004 (input_frozen) and 8088 (input_fully_locked) of core2/1ECE0B0.c. func_800F6438 and
+# 64A4 (has_transformation_in), 8004 (input_frozen) and 8088 (input_fully_locked) of core2/1ECE0B0.c. func_800F6438 and
 # func_800F7364, which test the slot's pointer, are in api_by_slot.toml (nullable roster).
 #
 # Each original looks the player up in D_80135490 by the slot (the callers pass a slot in use:
@@ -197,3 +197,14 @@ inputs = [
   { name = "slot", type = "i32", range = [0.0, 7.0], special = [0, 1, 6, 7] },
 ]
 notes = "1 if all buttons are locked and the stick is frozen."
+
+[[function]]
+original = "func_800F64A4"
+rust = "has_transformation_in"
+returns = "i32"
+allow = ["func_800F543C", "func_800A3274"]
+inputs = [
+  { name = "slot", type = "i32", range = [0.0, 7.0], special = [0, 1, 6, 7] },
+  { name = "transformations", type = "u32", special = [0, 1, 0x80000000, 0xFFFFFFFF, 0x7FFFFFFF] },
+]
+notes = "The transformation's mask bit ANDed with the argument, as 0 or 1 (id 0 gives bit 31, as func_800F543C)."

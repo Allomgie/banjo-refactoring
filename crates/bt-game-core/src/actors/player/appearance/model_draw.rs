@@ -14,6 +14,7 @@ use crate::actors::framework::world::{AssetRef, EngineWorld, ModelRenderWorld, M
 use crate::actors::player::appearance::model::DetailModelRow;
 use crate::actors::player::lifecycle::LifecycleWorld;
 use crate::actors::player::{PlayerSlot, PlayersState};
+use crate::world::manager::ManagerWorld;
 use bt_assets::model::Section;
 use bt_core::math::vec3::{self, Vec3};
 
@@ -126,4 +127,50 @@ pub fn detail_model_asset<W: PlayersState + ModelWorld>(
         world.end_asset_use(id);
     }
     asset
+}
+
+/// The model id whose player gets a detail model.
+const DETAIL_MODEL_ID: u32 = 0x607;
+
+/// Chooses the detail model for a player's model: the model 0x607 gets the detail model of the row
+/// the current map's entry of the detail maps names (the table's closing row, key -1, when the map
+/// has none; the dragon's model for a Dragon Kazooie); any other model gets none
+/// (`func_80093FD4`).
+///
+/// # Panics
+///
+/// "choose_detail_model: the detail maps have no closing row" and "choose_detail_model: the detail
+/// row {row} is beside the table" where the original reads beside its tables (glitch candidates).
+#[doc(alias = "func_80093FD4")]
+pub fn choose_detail_model<
+    W: PlayersState + ModelWorld + ModelRenderWorld + ManagerWorld + LifecycleWorld,
+>(
+    world: &mut W,
+    player: PlayerSlot,
+    model_id: u32,
+) {
+    if model_id != DETAIL_MODEL_ID {
+        set_detail_model(world, player, 0);
+        return;
+    }
+    let map = i32::from(world.current_map().0);
+    let tables = &world.players().appearance.models;
+    let entry = tables
+        .detail_maps
+        .iter()
+        .take_while(|entry| entry.map != -1)
+        .find(|entry| i32::from(entry.map) == map)
+        .or_else(|| tables.detail_maps.iter().find(|entry| entry.map == -1))
+        .expect("choose_detail_model: the detail maps have no closing row");
+    let row = *tables
+        .detail_models
+        .get(usize::try_from(entry.row).unwrap_or(usize::MAX))
+        .unwrap_or_else(|| {
+            panic!(
+                "choose_detail_model: the detail row {} is beside the table",
+                entry.row
+            )
+        });
+    let model = detail_model_of(world, &row);
+    set_detail_model(world, player, model);
 }

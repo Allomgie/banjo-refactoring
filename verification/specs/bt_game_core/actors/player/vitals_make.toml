@@ -1,7 +1,8 @@
 # Harness specification for bt_game_core::actors::player::vitals::invulnerability (the maker)
 # (docs/VERIFICATION.md §4; wave 4c step K1a, plan g2/vitals.md N3): func_8009BDAC
 # (Player::make_invulnerable, core2/1E75620.c): state timer 4 takes the time (bastatetimer_set), then
-# the invulnerability byte (func_8009BD38) takes 3. Both run for real.
+# the invulnerability byte (func_8009BD38) takes 3. Both run for real. Step K1b adds func_8009BD88
+# (Player::make_invulnerable_briefly, plan g2/vitals.md N3): the same with 0.6.
 module = "bt_game_core::actors::player::vitals::make"
 tu = "core2/1E75620.c"
 verification = "snapshot"
@@ -40,3 +41,12 @@ inputs = [
   { name = "time", type = "f32", range = [-10.0, 10.0], special = [0.0, -0.0, 0.6, 1.0] },
 ]
 notes = "Timer 4 (now and previous) takes the time, the byte takes 3."
+
+[[function]]
+original = "func_8009BD88"
+rust = "Player::make_invulnerable_briefly"
+allow = ["func_8009BDAC", "bastatetimer_set", "func_8009BD38"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+notes = "As func_8009BDAC with the time 0.6."

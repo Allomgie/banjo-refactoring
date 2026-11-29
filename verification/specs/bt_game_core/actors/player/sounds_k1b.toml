@@ -1,0 +1,206 @@
+# Harness specification for bt_game_core::actors::player::effects::sounds (docs/VERIFICATION.md §4;
+# wave 4c step K1b, plan g5/sounds.md C1, C7, C8, C12): the plays of a sound at the player and on one of
+# its sources of core2/1E76CC0.c: func_8009D3D8 (uses_state_listener), func_8009DB04 (play_sound),
+# func_8009DBF0 (play_sound_plain), func_8009DBB0 (play_sound_random_pitch), func_8009DC98
+# (play_sound_random_pitch_plain), func_8009DCCC (play_on_source) and func_8009DF94
+# (play_effect_with_volume).
+#
+# The sound player's calls (bt_audio::sfx: the positional plays func_800C4208 and func_800C4244, and the
+# source's setup) are stubs, the player's position (+0xE4), its state with the state table, its sound
+# block (+0x104: the sources, the positional byte) and the flag split (func_8009DAAC; Kazooie a dragon,
+# func_8009EA2C, is a stub) run for real, as the primary random generator (D_8012C7F0) for the drawn pitch.
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+module = "bt_game_core::actors::player::effects::sounds"
+tu = "core2/1E76CC0.c"
+verification = "snapshot"
+callees = "function"
+cases = 500
+
+[[layout]]
+name = "PlayerState"
+size = 0x19C
+fields = [
+  { offset = 0xE4, type = "ptr", name = "position", points_to = "PositionBlock" },
+  { offset = 0x104, type = "ptr", name = "sounds", points_to = "SoundsBlock" },
+  { offset = 0x120, type = "ptr", name = "state", points_to = "StateBlock" },
+]
+
+[[layout]]
+name = "PositionBlock"
+size = 0x30
+fields = [
+  { offset = 0x00, type = "f32[3]", name = "current", range = [-10000.0, 10000.0], special = [0.0, -0.0] },
+]
+
+[[layout]]
+name = "StateBlock"
+size = 0x14
+fields = [
+  { offset = 0x4, type = "i32", name = "current", range = [0.0, 400.0], special = [0, 1, 0x5A, 400] },
+]
+
+[[layout]]
+name = "SoundsBlock"
+size = 0x20
+fields = [
+  { offset = 0x2, type = "u8", name = "voice_source", range = [0, 255], special = [0, 1, 2, 0xFF] },
+  { offset = 0x3, type = "u8", name = "effect_source", range = [0, 255], special = [0, 1, 2, 0xFF] },
+  { offset = 0x1C, type = "u8", name = "positional", special = [0, 1, 2, 0xFF] },
+]
+
+[[layout]]
+name = "StateRow"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "i16", name = "id" },
+  { offset = 0x2, type = "i16", name = "class", special = [0, 1, 8, 9, -1] },
+  { offset = 0x4, type = "u32", name = "traits", special = [0, 1, 2, 3, 0x40, 0x42, 0x80000000, 0xFFFFFFFF] },
+]
+
+[[state]]
+name = "state_table"
+global = "D_80117F30"
+layout = "StateRow"
+count = 401
+
+[[state]]
+name = "seed"
+global = "D_8012C7F0"
+type = "u32"
+special = [0, 1, 0x7FFFFFFF, 0xFFFFFFFF]
+
+[[function]]
+original = "func_8009D3D8"
+rust = "uses_state_listener"
+returns = "i32"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+allow = ["func_8009DAAC", "func_8009C128", "func_800EE7F8", "func_8009D3D8", "func_8009E674", "func_8009CA70", "func_800A3274", "bs_getCurrentState"]
+
+notes = "The player's state has the trait 2."
+
+[[function]]
+original = "func_8009DB04"
+rust = "play_sound"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "sound", type = "i32", range = "any", special = [0x411, 0x4411, 0x4000, 0x1234, 0, 0xFFF, 0x8411, -1] },
+  { name = "pitch", type = "f32", range = [0.0, 2.0], special = [0.0, -0.0, 1.0, 0.2] },
+  { name = "volume", type = "i32", range = "any", special = [0, 0x55F0, 0xFFFF, 0x10000, -1] },
+]
+allow = ["func_8009DAAC", "func_8009C128", "func_800EE7F8", "func_8009D3D8", "func_8009E674", "func_8009CA70", "func_800A3274", "bs_getCurrentState"]
+stubs = [
+  { callee = "func_8009EA2C", args = [], returns = "i32", value = "random_bool" },
+  { callee = "func_800C4208", args = ["i32", "f32", "i32", "f32[3]", "f32", "f32"] },
+  { callee = "func_800C4244", args = ["i32", "f32", "i32", "f32[3]", "f32", "f32"] },
+]
+notes = "The flags split off, the sound at the player, the listener by the state."
+
+[[function]]
+original = "func_8009DBF0"
+rust = "play_sound_plain"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "sound", type = "i32", range = "any", special = [0x411, 0x4411, 0x4000, 0x1234, 0, 0xFFF, 0x8411, -1] },
+  { name = "pitch", type = "f32", range = [0.0, 2.0], special = [0.0, -0.0, 1.0, 0.2] },
+]
+allow = ["func_8009DAAC", "func_8009C128", "func_800EE7F8", "func_8009D3D8", "func_8009E674", "func_8009CA70", "func_800A3274", "bs_getCurrentState"]
+stubs = [
+  { callee = "func_8009EA2C", args = [], returns = "i32", value = "random_bool" },
+  { callee = "func_800C4208", args = ["i32", "f32", "i32", "f32[3]", "f32", "f32"] },
+  { callee = "func_800C4244", args = ["i32", "f32", "i32", "f32[3]", "f32", "f32"] },
+]
+notes = "As func_8009DB04 at the volume 0x55F0."
+
+[[function]]
+original = "func_8009DBB0"
+rust = "play_sound_random_pitch"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "sound", type = "i32", range = "any", special = [0x411, 0x4411, 0x4000, 0x1234, 0, 0xFFF, 0x8411, -1] },
+  { name = "pitch_min", type = "f32", range = [0.5, 1.5], special = [0.0, -0.0, 1.0, 0.8] },
+  { name = "pitch_max", type = "f32", range = [0.5, 1.5], special = [1.0, 1.2, 1.5] },
+  { name = "volume", type = "i32", range = "any", special = [0, 0x55F0, 0xFFFF, 0x10000, -1] },
+]
+allow = ["func_8009DAAC", "func_8009C128", "func_800EE7F8", "func_8009D3D8", "func_8009E674", "func_8009CA70", "func_800A3274", "bs_getCurrentState", "func_800DC178", "func_800DC0C0", "func_8009DB04"]
+stubs = [
+  { callee = "func_8009EA2C", args = [], returns = "i32", value = "random_bool" },
+  { callee = "func_800C4208", args = ["i32", "f32", "i32", "f32[3]", "f32", "f32"] },
+  { callee = "func_800C4244", args = ["i32", "f32", "i32", "f32[3]", "f32", "f32"] },
+]
+b10 = "The drawn pitch is a product of the generator's fraction and (hi - lo): diverges for bounds just above the smallest normal float, as func_800DC178 (rng.toml); the callers pass pitches near 1."
+notes = "The pitch drawn between the two, then func_8009DB04."
+
+[[function]]
+original = "func_8009DC98"
+rust = "play_sound_random_pitch_plain"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "sound", type = "i32", range = "any", special = [0x411, 0x4411, 0x4000, 0x1234, 0, 0xFFF, 0x8411, -1] },
+  { name = "pitch_min", type = "f32", range = [0.5, 1.5], special = [0.0, -0.0, 1.0, 0.8] },
+  { name = "pitch_max", type = "f32", range = [0.5, 1.5], special = [1.0, 1.2, 1.5] },
+]
+allow = ["func_8009DAAC", "func_8009C128", "func_800EE7F8", "func_8009D3D8", "func_8009E674", "func_8009CA70", "func_800A3274", "bs_getCurrentState", "func_800DC178", "func_800DC0C0", "func_8009DBB0", "func_8009DB04"]
+stubs = [
+  { callee = "func_8009EA2C", args = [], returns = "i32", value = "random_bool" },
+  { callee = "func_800C4208", args = ["i32", "f32", "i32", "f32[3]", "f32", "f32"] },
+  { callee = "func_800C4244", args = ["i32", "f32", "i32", "f32[3]", "f32", "f32"] },
+]
+b10 = "The drawn pitch is a product of the generator's fraction and (hi - lo): diverges for bounds just above the smallest normal float, as func_800DC178 (rng.toml); the callers pass pitches near 1."
+notes = "As func_8009DBB0 at the volume 0x55F0."
+
+[[function]]
+original = "func_8009DCCC"
+rust = "play_on_source"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "source", type = "u8", range = [0, 255], special = [0, 1, 2, 0xFF] },
+  { name = "sound", type = "i32", range = "any", special = [0x411, 0x4411, 0x4000, 0x1234, 0, 0xFFF, 0x8411, -1] },
+  { name = "pitch", type = "f32", range = [0.0, 2.0], special = [0.0, -0.0, 1.0, 0.2] },
+  { name = "volume", type = "i32", range = "any", special = [0, 0x55F0, 0xFFFF, 0x10000, -1] },
+]
+allow = ["func_8009DAAC", "func_8009C128", "func_800EE7F8", "func_8009D3D8", "func_8009E674", "func_8009CA70", "func_800A3274", "bs_getCurrentState"]
+stubs = [
+  { callee = "func_8009EA2C", args = [], returns = "i32", value = "random_bool" },
+  { callee = "func_800C2E40", args = ["i32"] },
+  { callee = "func_800C431C", args = ["i32", "i32"] },
+  { callee = "func_800C3418", args = ["i32", "i32"] },
+  { callee = "func_800C35E8", args = ["i32", "f32[3]"] },
+  { callee = "func_800C368C", args = ["i32", "i32"] },
+  { callee = "func_800C33DC", args = ["i32", "i32"] },
+  { callee = "func_800C330C", args = ["i32", "i32"] },
+  { callee = "func_800C301C", args = ["i32", "i32"] },
+  { callee = "func_800C31DC", args = ["i32", "f32"] },
+  { callee = "func_800C3058", args = ["i32", "i32"] },
+  { callee = "func_800C3BDC", args = ["i32"] },
+]
+notes = "The source set up again and played."
+
+[[function]]
+original = "func_8009DF94"
+rust = "play_effect_with_volume"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "sound", type = "i32", range = "any", special = [0x411, 0x4411, 0x4000, 0x1234, 0, 0xFFF, 0x8411, -1] },
+  { name = "pitch", type = "f32", range = [0.0, 2.0], special = [0.0, -0.0, 1.0, 0.2] },
+  { name = "volume", type = "i32", range = "any", special = [0, 0x55F0, 0xFFFF, 0x10000, -1] },
+]
+allow = ["func_8009DAAC", "func_8009C128", "func_800EE7F8", "func_8009D3D8", "func_8009E674", "func_8009CA70", "func_800A3274", "bs_getCurrentState", "func_8009DCCC"]
+stubs = [
+  { callee = "func_8009EA2C", args = [], returns = "i32", value = "random_bool" },
+  { callee = "func_800C2E40", args = ["i32"] },
+  { callee = "func_800C431C", args = ["i32", "i32"] },
+  { callee = "func_800C3418", args = ["i32", "i32"] },
+  { callee = "func_800C35E8", args = ["i32", "f32[3]"] },
+  { callee = "func_800C368C", args = ["i32", "i32"] },
+  { callee = "func_800C33DC", args = ["i32", "i32"] },
+  { callee = "func_800C330C", args = ["i32", "i32"] },
+  { callee = "func_800C301C", args = ["i32", "i32"] },
+  { callee = "func_800C31DC", args = ["i32", "f32"] },
+  { callee = "func_800C3058", args = ["i32", "i32"] },
+  { callee = "func_800C3BDC", args = ["i32"] },
+]
+notes = "A sound on the effect source."
+

@@ -66,3 +66,33 @@ None beyond the three bodies (the plan names the calls, not their arguments: `fu
 ### Declarations added or missing
 
 None.
+
+## Wave 4c step K1b
+
+Plan `g1/party_roster`: 3 functions (`spawn_partner`, alias `func_800F6204` on `spawn_player`, `Players::both_apart`).
+
+### Functions: cases, traps, mismatches
+
+| Original | Rust item | Cases | Traps | Undefined | Mismatches |
+|---|---|---|---|---|---|
+| `func_800F6204` | `spawn_player` | 505 | 0 | 0 | 0 |
+| `func_800F6204` | `spawn_player` | 505 | 0 | 0 | 0 |
+| `func_800F6224` | `spawn_partner` | 501 | 0 | 0 | 0 |
+| `func_800F6224` | `spawn_partner` | 501 | 0 | 0 | 0 |
+| `plsu_entrypoint_2` | `Players::both_apart` | 500 | 0 | 0 | 0 |
+
+### Deviations from the plan
+
+None.
+
+### C lookups
+
+None.
+
+### Glitch candidates and narrowed domains
+
+None.
+
+### Declarations added or missing
+
+None.

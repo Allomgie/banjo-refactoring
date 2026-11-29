@@ -79,3 +79,30 @@ None beyond the held domain above.
 ### Declarations added or missing
 
 None.
+
+## Wave 4c step K1b
+
+Plan `g6/shoes`: 2 functions (`release_held`, `hold`).
+
+### Functions: cases, traps, mismatches
+
+| Original | Rust item | Cases | Traps | Undefined | Mismatches |
+|---|---|---|---|---|---|
+| `bahold_entrypoint_4` | `release_held` | 500 | 0 | 0 | 0 |
+| `bahold_entrypoint_6` | `hold` | 503 | 0 | 0 | 0 |
+
+### Deviations from the plan
+
+`hold` takes the marker explicitly (the original reads it from a register).
+
+### C lookups
+
+None.
+
+### Glitch candidates and narrowed domains
+
+None.
+
+### Declarations added or missing
+
+`release_held`, `hold` in `abilities/carry.rs`.

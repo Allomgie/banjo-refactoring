@@ -1,0 +1,138 @@
+# Harness specification for bt_game_core::actors::player::party (the return of the parked
+# members) (docs/VERIFICATION.md §4; wave 4c step K1b, plan g1/party_members.md): func_800F8B94
+# (respawn_parked_members) of core2/1ED2190.c.
+#
+# The vector of members (D_801354F0) is populated by tests/actors_player_party_k1b.rs; the maps of
+# its elements are drawn from 7 and 8 and func_800EA05C (the current map) answers 7, so that about
+# half of the members come back. Every member that comes back asks for a new player
+# (func_800F6204; the stub answers a slot: one entry per slot 2 and 6, a slot the roster holds a
+# player in), which is given its transformation (func_800F7E64), its place (func_800F8294: the
+# member's, or the place Banjo or Kazooie was left at (D_80135500, D_80135510 in the party block
+# D_801354F8) if a member died), its rotation (func_800F832C), is made the main player
+# (func_800F80D8, in the roster D_80135490's word D_801354DC) if it was played, lets the duo rejoin
+# (func_800F8358, unless the party is together; the second argument is the constant 1), rests
+# (func_800F608C with 2) and gets its camera back (func_800F8D80 runs for real, the camera is
+# _plcamera_entrypoint_12's stub). The push bytes (func_800F8268) are set for real into the common
+# block of the new player (+0x54, +0x55).
+module = "bt_game_core::actors::player::party::k1b_respawn"
+tu = "core2/1ED2190.c"
+verification = "snapshot"
+callees = "function"
+cases = 400
+
+[[layout]]
+name = "PlayerState"
+size = 0x19C
+fields = [
+  { offset = 0xA0, type = "ptr", name = "common", points_to = "CommonBlock" },
+]
+
+[[layout]]
+name = "CommonBlock"
+size = 0x58
+fields = [
+  { offset = 0x29, type = "u8", name = "transformation", range = [0.0, 255.0], special = [0, 1, 9, 10, 11, 12, 255] },
+  { offset = 0x54, type = "u8", name = "pushable", range = "any", special = [0, 1, 0xFF] },
+  { offset = 0x55, type = "u8", name = "pushes_others", range = "any", special = [0, 1, 0xFF] },
+]
+
+[[layout]]
+name = "Roster"
+size = 0x54
+fields = [
+  { offset = 0x00, type = "ptr", name = "slot0", points_to = "PlayerState" },
+  { offset = 0x04, type = "ptr", name = "slot1", points_to = "PlayerState" },
+  { offset = 0x08, type = "ptr", name = "slot2", points_to = "PlayerState" },
+  { offset = 0x0C, type = "ptr", name = "slot3", points_to = "PlayerState" },
+  { offset = 0x10, type = "ptr", name = "slot4", points_to = "PlayerState" },
+  { offset = 0x14, type = "ptr", name = "slot5", points_to = "PlayerState" },
+  { offset = 0x18, type = "ptr", name = "slot6", points_to = "PlayerState" },
+  { offset = 0x1C, type = "ptr", name = "slot7", points_to = "PlayerState" },
+  { offset = 0x4C, type = "i32", name = "main", range = [0.0, 7.0], special = [0, 1, 7] },
+]
+
+[[layout]]
+name = "MembersGlobal"
+size = 0x4
+fields = [
+  { offset = 0x0, type = "ptr", name = "vector" },
+]
+
+[[layout]]
+name = "ParkedVector"
+size = 0x1F0
+fields = [
+  { offset = 0x0, type = "u32", name = "element_size", range = [60.0, 60.0] },
+  { offset = 0x4, type = "ptr", name = "begin" },
+  { offset = 0x8, type = "ptr", name = "end" },
+  { offset = 0xC, type = "ptr", name = "mem_end" },
+]
+
+[[layout]]
+name = "PartyBlock"
+size = 0x2B
+fields = [
+  { offset = 0x00, type = "u8", name = "mode", special = [0, 1, 2, 3, 0xFF] },
+  { offset = 0x01, type = "u8", name = "member_died", special = [0, 1, 0xFF] },
+  { offset = 0x02, type = "u8", name = "flags_reset", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x04, type = "u8", name = "death_handled", special = [0, 1, 0xFF] },
+  { offset = 0x05, type = "u8", name = "entered_where_left", special = [0, 1, 0xFF] },
+  { offset = 0x08, type = "f32[3]", name = "banjo_left_at", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x14, type = "f32", name = "left_yaw", range = [-360.0, 360.0], special = [0.0, -0.0, 90.0] },
+  { offset = 0x18, type = "f32[3]", name = "kazooie_left_at", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x24, type = "i32", name = "left_map", special = [0, 1, -1, 0x7FFFFFFF] },
+  { offset = 0x28, type = "u8", name = "swap", range = [0.0, 19.0], special = [0, 1, 14, 19] },
+]
+
+[[state]]
+name = "members"
+global = "D_801354F0"
+layout = "MembersGlobal"
+count = 1
+
+[[state]]
+name = "roster"
+global = "D_80135490"
+layout = "Roster"
+count = 1
+
+[[state]]
+name = "party"
+global = "D_801354F8"
+layout = "PartyBlock"
+count = 1
+
+[[function]]
+original = "func_800F8B94"
+rust = "respawn_parked_members"
+allow = ["func_800F8D80", "func_800F80D8", "func_800F8268", "func_800A38F0", "vector_begin", "vector_end"]
+stubs = [
+  { callee = "func_800EA05C", args = [], returns = "i32", value = 7 },
+  { callee = "func_800F6204", args = ["i32"], returns = "i32", value = 2 },
+  { callee = "func_800F7E64", args = ["i32", "i32"] },
+  { callee = "func_800F8294", args = ["i32", "f32[3]"] },
+  { callee = "func_800F832C", args = ["i32", "f32[3]"] },
+  { callee = "func_800F8358", args = ["i32", "i32"] },
+  { callee = "func_800F608C", args = ["i32", "i32"] },
+  { callee = "_plcamera_entrypoint_12", args = ["i32", "f32[3]", "f32[3]"] },
+]
+inputs = []
+notes = "Every member parked in the current map comes back as a new player (the new player's slot is 2)."
+
+[[function]]
+original = "func_800F8B94"
+rust = "respawn_parked_members"
+allow = ["func_800F8D80", "func_800F80D8", "func_800F8268", "func_800A38F0", "vector_begin", "vector_end"]
+stubs = [
+  { callee = "func_800EA05C", args = [], returns = "i32", value = 7 },
+  { callee = "func_800F6204", args = ["i32"], returns = "i32", value = 6 },
+  { callee = "func_800F7E64", args = ["i32", "i32"] },
+  { callee = "func_800F8294", args = ["i32", "f32[3]"] },
+  { callee = "func_800F832C", args = ["i32", "f32[3]"] },
+  { callee = "func_800F8358", args = ["i32", "i32"] },
+  { callee = "func_800F608C", args = ["i32", "i32"] },
+  { callee = "_plcamera_entrypoint_12", args = ["i32", "f32[3]", "f32[3]"] },
+]
+inputs = []
+notes = "Every member parked in the current map comes back as a new player (the new player's slot is 6)."
+

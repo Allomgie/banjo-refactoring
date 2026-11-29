@@ -5,7 +5,7 @@
 //! roster. Wave 4c's step K1a adds the by-slot items that test a player's blocks:
 //! [`transformation_mask_of`] (`func_800F543C`), [`is_present`] (`func_800F6438`), [`is_drawn`]
 //! (`func_800F6640`) and [`clear_model_word_84`] (`func_800F7364`); the other queries are later
-//! steps'.
+//! steps'. Wave 4c's step K1b adds [`has_transformation_in`] (`func_800F64A4`).
 //!
 //! Equivalence decisions (R-facade, plan C7, C10): the original looks the player up in
 //! `D_80135490` by its slot; here the item takes the roster's world and the slot. The two
@@ -28,6 +28,17 @@ pub fn transformation_mask_of<W: PlayersState>(
     player: PlayerSlot,
 ) -> TransformationMask {
     world.player(player).common.transformation().mask()
+}
+
+/// Whether the player's transformation is one of the mask's: the mask of
+/// [`transformation_mask_of`] ANDed with `transformations` is not zero.
+#[doc(alias = "func_800F64A4")]
+pub fn has_transformation_in<W: PlayersState>(
+    world: &W,
+    player: PlayerSlot,
+    transformations: TransformationMask,
+) -> bool {
+    transformation_mask_of(world, player).0 & transformations.0 != 0
 }
 
 /// The word that says whether the slot holds a player in play: the player's `active` word as it is,

@@ -51,3 +51,32 @@ None: the plan names no entry of `mapping/deferred.toml` for these functions.
 - `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test` (1279 crate unit tests), `python3 -B tools/lint_port.py` (0 findings), `python3 -B tools/check_mapping.py tree` and `coverage` (0 problems), `python3 -B tools/spec_skeleton.py --check` (0 markers), `cargo doc --no-deps -p bt_game_core` with `RUSTDOCFLAGS=-D warnings`: all pass.
 - Runner: `cargo fmt`, `cargo clippy --release --all-targets -- -D warnings`, `cargo test --release -p port_tests --test actors_player_helpers -- --nocapture`: pass, 0 mismatches in every row above (500 cases per row at least).
 - The whole suite (`gate_full.sh 2 --no-stamp`) and the mutation job run once for all 19 plans of this step; their results are in the final answer to the coordinator.
+
+## Wave 4c step K1b
+
+Plan `g3/helpers`: 1 function (`fall_state`).
+
+### Functions: cases, traps, mismatches
+
+| Original | Rust item | Cases | Traps | Undefined | Mismatches |
+|---|---|---|---|---|---|
+| `func_8009F354` | `fall_state` | 300 | 0 | 0 | 0 |
+| `func_8009F354` | `fall_state` | 300 | 0 | 0 | 0 |
+| `func_8009F354` | `fall_state` | 300 | 0 | 0 | 0 |
+| `func_8009F354` | `fall_state` | 300 | 0 | 0 | 0 |
+
+### Deviations from the plan
+
+None.
+
+### C lookups
+
+None.
+
+### Glitch candidates and narrowed domains
+
+None.
+
+### Declarations added or missing
+
+`PlayerFlagId::FALL_HANDLED` (0x0F).

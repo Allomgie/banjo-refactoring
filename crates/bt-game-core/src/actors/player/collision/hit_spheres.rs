@@ -88,6 +88,18 @@ impl<W: AnimationEvaluator> Player<W> {
         }
         self.marker.sphere_radii
     }
+
+    /// The count of hit spheres and their stored radii (`func_8008E9B8`: the original stores the
+    /// address of the list through its argument and returns 3; `func_800F3B3C` and the api's
+    /// `hit_sphere_count` use both).
+    ///
+    /// # Panics
+    ///
+    /// As [`Player::hit_sphere_radii`].
+    #[doc(alias = "func_8008E9B8")]
+    pub fn hit_sphere_list(&mut self) -> (i32, [i32; 3]) {
+        (3, self.hit_sphere_radii())
+    }
 }
 
 #[cfg(test)]

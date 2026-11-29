@@ -69,3 +69,87 @@ None; the ride word is drawn whole (a halfword) with the four ids among the spec
 ### Declarations added or missing
 
 None.
+
+## Wave 4c step K1b
+
+Plan `g3/form_data`: the profile-dependent accessors of the form data.
+
+### Functions: cases, traps, mismatches
+
+| Original | Rust item | Cases | Traps | Undefined | Mismatches |
+|---|---|---|---|---|---|
+| `func_80800000_badata` | `form_profile` | 200 | 0 | 0 | 0 |
+| `func_80800000_badata` | `form_profile` | 200 | 0 | 0 | 0 |
+| `func_80800000_badata` | `form_profile` | 200 | 0 | 0 | 0 |
+| `func_80800000_badata` | `form_profile` | 200 | 0 | 0 | 0 |
+| `func_80800388_badata` | `arrival_form_profile` | 200 | 0 | 0 | 0 |
+| `badata_entrypoint_20` | `death_state` | 200 | 0 | 0 | 0 |
+| `badata_entrypoint_20` | `death_state` | 200 | 0 | 0 | 0 |
+| `badata_entrypoint_20` | `death_state` | 200 | 0 | 0 | 0 |
+| `badata_entrypoint_20` | `death_state` | 200 | 0 | 0 | 0 |
+| `badata_entrypoint_21` | `state_animation` | 200 | 0 | 0 | 0 |
+| `badata_entrypoint_21` | `state_animation` | 200 | 0 | 0 | 0 |
+| `badata_entrypoint_21` | `state_animation` | 200 | 0 | 0 | 0 |
+| `badata_entrypoint_21` | `state_animation` | 200 | 0 | 0 | 0 |
+| `badata_entrypoint_22` | `fall_die_state` | 200 | 0 | 0 | 0 |
+| `badata_entrypoint_22` | `fall_die_state` | 200 | 0 | 0 | 0 |
+| `badata_entrypoint_22` | `fall_die_state` | 200 | 0 | 0 | 0 |
+| `badata_entrypoint_22` | `fall_die_state` | 200 | 0 | 0 | 0 |
+| `badata_entrypoint_23` | `state_animation` | 200 | 0 | 0 | 0 |
+| `badata_entrypoint_23` | `state_animation` | 200 | 0 | 0 | 0 |
+| `badata_entrypoint_23` | `state_animation` | 200 | 0 | 0 | 0 |
+| `badata_entrypoint_23` | `state_animation` | 200 | 0 | 0 | 0 |
+| `badata_entrypoint_24` | `falling_state` | 200 | 0 | 0 | 0 |
+| `badata_entrypoint_24` | `falling_state` | 200 | 0 | 0 | 0 |
+| `badata_entrypoint_24` | `falling_state` | 200 | 0 | 0 | 0 |
+| `badata_entrypoint_24` | `falling_state` | 200 | 0 | 0 | 0 |
+| `badata_entrypoint_26` | `hurt_state` | 200 | 0 | 0 | 0 |
+| `badata_entrypoint_26` | `hurt_state` | 200 | 0 | 0 | 0 |
+| `badata_entrypoint_26` | `hurt_state` | 200 | 0 | 0 | 0 |
+| `badata_entrypoint_26` | `hurt_state` | 200 | 0 | 0 | 0 |
+| `badata_entrypoint_27` | `knocked_state` | 200 | 0 | 0 | 0 |
+| `badata_entrypoint_27` | `knocked_state` | 200 | 0 | 0 | 0 |
+| `badata_entrypoint_27` | `knocked_state` | 200 | 0 | 0 | 0 |
+| `badata_entrypoint_27` | `knocked_state` | 200 | 0 | 0 | 0 |
+| `badata_entrypoint_28` | `speed_animation` | 200 | 0 | 0 | 0 |
+| `badata_entrypoint_28` | `speed_animation` | 200 | 0 | 0 | 0 |
+| `badata_entrypoint_28` | `speed_animation` | 200 | 0 | 0 | 0 |
+| `badata_entrypoint_28` | `speed_animation` | 200 | 0 | 0 | 0 |
+| `badata_entrypoint_29` | `state_animation` | 200 | 0 | 0 | 0 |
+| `badata_entrypoint_29` | `state_animation` | 200 | 0 | 0 | 0 |
+| `badata_entrypoint_29` | `state_animation` | 200 | 0 | 0 | 0 |
+| `badata_entrypoint_29` | `state_animation` | 200 | 0 | 0 | 0 |
+| `badata_entrypoint_31` | `state_animation` | 200 | 0 | 0 | 0 |
+| `badata_entrypoint_31` | `state_animation` | 200 | 0 | 0 | 0 |
+| `badata_entrypoint_31` | `state_animation` | 200 | 0 | 0 | 0 |
+| `badata_entrypoint_31` | `state_animation` | 200 | 0 | 0 | 0 |
+| `badata_entrypoint_32` | `state_animation` | 200 | 0 | 0 | 0 |
+| `badata_entrypoint_32` | `state_animation` | 200 | 0 | 0 | 0 |
+| `badata_entrypoint_32` | `state_animation` | 200 | 0 | 0 | 0 |
+| `badata_entrypoint_32` | `state_animation` | 200 | 0 | 0 | 0 |
+| `badata_entrypoint_34` | `resting_state` | 200 | 0 | 0 | 0 |
+| `badata_entrypoint_34` | `resting_state` | 200 | 0 | 0 | 0 |
+| `badata_entrypoint_34` | `resting_state` | 200 | 0 | 0 | 0 |
+| `badata_entrypoint_34` | `resting_state` | 200 | 0 | 0 | 0 |
+| `badata_entrypoint_35` | `arrival_resting_state` | 200 | 0 | 0 | 0 |
+| `badata_entrypoint_3` | `state_animation` | 200 | 0 | 0 | 0 |
+| `badata_entrypoint_3` | `state_animation` | 200 | 0 | 0 | 0 |
+| `badata_entrypoint_3` | `state_animation` | 200 | 0 | 0 | 0 |
+| `badata_entrypoint_3` | `state_animation` | 200 | 0 | 0 | 0 |
+| `func_808006AC_badata` | (runs as the allowed callee of the rows above, no direct case) | - | - | - | - |
+
+### Deviations from the plan
+
+`func_808006AC_badata` has no direct case: its table is a pointer parameter; it runs as the allowed callee of `_3`, `_21` and the others. `badata_entrypoint_20` advances the seed `D_8012C7F0` (written back through the call state); `_28` returns a function pointer as `I32`; `D_80801688` is ROM data, not a state word.
+
+### C lookups
+
+None.
+
+### Glitch candidates and narrowed domains
+
+None.
+
+### Declarations added or missing
+
+`FormBounds` (`form_data.rs`).

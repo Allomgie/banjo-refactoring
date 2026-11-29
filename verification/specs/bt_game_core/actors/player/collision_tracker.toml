@@ -124,3 +124,13 @@ inputs = [
   { name = "player", type = "Player*" },
 ]
 allow = ["func_800C67E0"]
+
+[[function]]
+original = "func_800963E4"
+rust = "PlayerCollision::floor_slope"
+returns = "f32"
+inputs = [
+  { name = "player", type = "Player*" },
+]
+allow = ["func_800963C0", "func_800C675C", "func_800EE7F8", "func_80013A7C", "func_80013ABC"]
+notes = "Step K1b: the arccosine (degrees) of the floor normal's y; declared int, the float stays in the result register [D]."

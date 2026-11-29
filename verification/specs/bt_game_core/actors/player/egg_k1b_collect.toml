@@ -1,0 +1,157 @@
+# Harness specification for bt_game_core::actors::player::abilities::eggs (the egg library's
+# functions of step K1b, plan g6/eggs.md): overlays/su/egg.c, eggmove.c and eggmisc.c.
+#
+# An egg actor is the Actor object (header words: marker +0x0, position +0x4, anchor +0x18,
+# velocity +0x28, gravity +0x34, rotation +0x44, terminal fall speed +0x54, the flag words +0x64,
+# +0x6C, +0x70, +0x74 and the handle of its data block +0x82); the data block 0 is the egg block
+# the handle table D_8007BF10 holds for the handle (func_80100094 and func_8001B798 run for real).
+# The marker is the object behind +0x0 (the centre's y at +0x20, the packed words +0x24, +0x28).
+# The frame's time (func_800D8FF8) is read from its global as the original does; the port's
+# services (collision's asker and sweeps, the players, the cheat, the homing missile) are stubs.
+#
+# The collected egg: every row is the actor id 1 and the egg of the actor is the first row (kind
+# drawn in the table).
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+module = "bt_game_core::actors::player::abilities::eggs::k1b"
+tu = "overlays/su/egg.c"
+overlays = ["suegg", "sueggmove", "sueggmisc", "gcegg"]
+verification = "snapshot"
+callees = "function"
+cases = 400
+
+[[layout]]
+name = "Triangle"
+size = 0xC
+fields = [
+  { offset = 0x8, type = "u32", name = "surface" },
+]
+
+[[layout]]
+name = "Prop"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "u32", name = "word0" },
+  { offset = 0x4, type = "u32", name = "word1" },
+  { offset = 0x8, type = "u16", name = "word2" },
+  { offset = 0xA, type = "u16", name = "flags", special = [0, 0xFFFF, 0xF800, 0x07FF] },
+]
+
+[[layout]]
+name = "Point"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "f32[3]", name = "at", range = [-100.0, 100.0], special = [0.0, -0.0] },
+]
+
+[[layout]]
+name = "Marker"
+size = 0x30
+fields = [
+  { offset = 0x0, type = "ptr", name = "prop", points_to = "Prop" },
+  { offset = 0x20, type = "i16", name = "centre_y", special = [0, 1, -1, 0x7FFF] },
+  { offset = 0x24, type = "u32", name = "kind_word", special = [0, 0xFFFFFFFF, 0x9C000000] },
+  { offset = 0x28, type = "u32", name = "flags", special = [0, 0x200, 0x400, 0x600, 0xFFFFFFFF, 0xFFFFF9FF] },
+]
+
+[[layout]]
+name = "Actor"
+size = 0x90
+fields = [
+  { offset = 0x0, type = "ptr", name = "marker", points_to = "Marker" },
+  { offset = 0x4, type = "f32[3]", name = "position", range = [-100.0, 100.0], special = [0.0, -0.0] },
+  { offset = 0x18, type = "f32[3]", name = "anchor", range = [-100.0, 100.0], special = [0.0, -0.0] },
+  { offset = 0x28, type = "f32[3]", name = "velocity", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+  { offset = 0x34, type = "f32", name = "gravity", range = [-3000.0, 3000.0], special = [0.0, -2200.0] },
+  { offset = 0x38, type = "f32", name = "scale", range = [0.0, 4.0], special = [0.0, 1.0] },
+  { offset = 0x44, type = "f32[3]", name = "rotation", range = [-720.0, 720.0], special = [0.0, -0.0, 90.0] },
+  { offset = 0x54, type = "f32", name = "terminal", range = [-5000.0, 0.0], special = [0.0, -100000.0, -0.0] },
+  { offset = 0x64, type = "u32", name = "lifecycle", special = [0, 0x20000, 0xFFFFFFFF, 0xFFFDFFFF] },
+  { offset = 0x6C, type = "u32", name = "ids", range = [0x200, 0x3FF] },
+  { offset = 0x70, type = "u32", name = "territory", special = [0, 1, 0xFFFFFFFF, 0xFFFFFFFE] },
+  { offset = 0x74, type = "u32", name = "behaviour", special = [0, 0x100000, 0xFFFFFFFF] },
+  { offset = 0x82, type = "i16", name = "handle", range = [1, 1] },
+]
+
+[[layout]]
+name = "EggRow"
+size = 14
+fields = [
+  { offset = 0x0, type = "i16", name = "marker_id" },
+  { offset = 0x2, type = "i16", name = "selection_sound" },
+  { offset = 0x4, type = "i16", name = "actor_id", range = [1, 1] },
+  { offset = 0x6, type = "i16", name = "jingle" },
+  { offset = 0x8, type = "u8", name = "kind", range = [0, 7] },
+  { offset = 0x9, type = "u8", name = "item" },
+  { offset = 0xA, type = "u8", name = "ability" },
+  { offset = 0xB, type = "u8", name = "hit_kind" },
+  { offset = 0xC, type = "u8", name = "sparkle_colour" },
+  { offset = 0xD, type = "u8", name = "spare" },
+]
+
+[[layout]]
+name = "EggBlock"
+size = 0x4C
+fields = [
+  { offset = 0x00, type = "f32", name = "speed", range = [-100.0, 100.0], special = [0.0, 1.0, -0.0] },
+  { offset = 0x04, type = "f32", name = "time", range = [-50.0, 50.0], special = [0.0, -0.0, 31.0, 32.0] },
+  { offset = 0x08, type = "i32", name = "frames", range = [1, 40], special = [1, 2, 31, 32, 33] },
+  { offset = 0x0C, type = "u8", name = "contact", range = [0, 1] },
+  { offset = 0x0D, type = "u8", name = "bounce_timer", special = [0, 1, 8, 255] },
+  { offset = 0x0E, type = "u8", name = "bounces", special = [0, 1, 255] },
+  { offset = 0x0F, type = "u8", name = "moving", special = [0, 1, 255] },
+  { offset = 0x28, type = "f32", name = "trail_timer", range = [0.0, 5.0], special = [0.0, 1.0] },
+  { offset = 0x30, type = "f32", name = "age", range = [0.0, 5.0], special = [0.0, 0.6, 2.0, 4.0] },
+  { offset = 0x34, type = "i32", name = "surface" },
+  { offset = 0x38, type = "u8", name = "homing_mode", range = [1, 3] },
+  { offset = 0x39, type = "u8", name = "flags", special = [0, 0x80, 0x40, 0x20, 0xFF] },
+  { offset = 0x3A, type = "i16", name = "owner", range = [0, 7], special = [0, 1, 7] },
+  { offset = 0x3C, type = "u32", name = "light", special = [0, 1, 0xFFFFFFFF] },
+  { offset = 0x40, type = "f32[3]", name = "last_position", range = [-100.0, 100.0], special = [0.0, -0.0] },
+]
+
+# An entry of the resident handle table (func_8001B798 gives the block of a handle).
+[[layout]]
+name = "HandleEntry"
+size = 0x8
+fields = [
+  { offset = 0x0, type = "ptr", name = "block", points_to = "EggBlock" },
+  { offset = 0x4, type = "u32", name = "kind", range = [0.0, 0.0] },
+]
+
+[[state]]
+name = "handles"
+global = "D_8007BF10"
+layout = "HandleEntry"
+count = 2
+
+# The frame's time step in seconds (func_800D8FF8 reads it).
+[[state]]
+name = "frame_delta"
+global = "D_8012C760"
+type = "f32"
+range = [0.0166, 0.25]
+special = [0.016666668, 0.033333335, 0.25, 1.5]
+
+# The egg table of the overlay gcegg.
+[[state]]
+name = "rows"
+global = "D_80800200_gcegg"
+layout = "EggRow"
+count = 8
+
+[[function]]
+original = "sueggmisc_entrypoint_1"
+rust = "collect"
+allow = ["gcegg_entrypoint_1", "gcegg_entrypoint_3", "gcegg_entrypoint_4", "gcegg_entrypoint_5", "sueggmisc_entrypoint_2"]
+stubs = [
+  { callee = "_fxsparkle_entrypoint_1", args = ["f32[3]", "i32"] },
+  { callee = "func_800FC660", args = ["i32"] },
+  { callee = "func_800F54E4", returns = "i32", value = "random" },
+  { callee = "func_800F7664", args = ["i32", "i32", "i32"] },
+  { callee = "func_800FFAB0", args = ["ptr"] },
+]
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+notes = "The kind's sparkle and jingle, one of its item for the main player, and the actor goes."

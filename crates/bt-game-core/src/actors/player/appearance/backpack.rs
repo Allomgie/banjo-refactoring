@@ -21,7 +21,12 @@ use crate::actors::framework::world::{
 };
 use crate::actors::player::PlayerSlot;
 use crate::actors::player::PlayersState;
+use crate::actors::player::appearance::model::form_model;
+use crate::actors::player::lifecycle::LifecycleWorld;
 use crate::actors::player::{Player, Players};
+use crate::session::SessionWorld;
+use crate::subsystems::camera::CameraState;
+use crate::world::manager::ManagerWorld;
 use bt_assets::model::Section;
 use bt_core::math::vec3::Vec3;
 use bt_render::animation::AnimationEvaluator;
@@ -284,4 +289,117 @@ pub fn attach_model<W: PlayersState + EngineWorld + ModelWorld + ModelRenderWorl
         backpack.instance = instance;
         backpack.buffer_flip = 0;
     }
+}
+
+/// The form whose model the state 7 shows (Kazooie: `_bapreload_entrypoint_0`'s argument 0xB).
+const BREEGULL_FORM: i32 = 0xB;
+
+/// Gives the backpack's point buffer back and releases its instance, clearing the model id (the
+/// "no model" of a pack that is let go).
+fn release_model<W: PlayersState + EngineWorld + ModelRenderWorld>(
+    world: &mut W,
+    player: PlayerSlot,
+) {
+    if let Some(instance) = world.player_mut(player).backpack.instance.take() {
+        world.release_vertex_instance(instance);
+    }
+    world.player_mut(player).backpack.model_id = 0;
+}
+
+/// Changes what hangs on the player's back (`babackpack_set_state`): the form model's controller of
+/// the old state 7 is freed; between two pack states the instance is released and the model id
+/// cleared; then by the new state: 0 the model stops drawing the pack; 1 (unless it is already 1)
+/// the same, the points and the instance given back; 2 to 6 attach the pack's model and scale; 7 the
+/// form model with its own controller. A state beyond 7 is stored and nothing else \[O2\].
+///
+/// # Panics
+///
+/// As [`free_controller`], [`create_controller`] and [`attach_model`].
+#[doc(alias = "babackpack_set_state")]
+pub fn set_backpack_state<
+    W: PlayersState
+        + EngineWorld
+        + ModelWorld
+        + ModelRenderWorld
+        + ManagerWorld
+        + CameraState
+        + SessionWorld
+        + LifecycleWorld,
+>(
+    world: &mut W,
+    player: PlayerSlot,
+    state: BackpackState,
+) {
+    let old = world.player(player).backpack.state;
+    if old == BackpackState::BREEGULL {
+        free_controller(world, player);
+    }
+    let is_pack = |s: BackpackState| s != BackpackState::OFF && s != BackpackState::EMPTY;
+    if is_pack(old) && is_pack(state) {
+        release_model(world, player);
+    }
+    match state {
+        BackpackState::OFF => world.player_mut(player).model.set_draws_backpack(0),
+        BackpackState::EMPTY => {
+            if old != BackpackState::EMPTY {
+                world.player_mut(player).model.set_draws_backpack(0);
+                if let Some(points) = world.player_mut(player).backpack.points.take() {
+                    world.remove_model_points(points);
+                }
+                release_model(world, player);
+            }
+        }
+        BackpackState::OPEN => attach_model(world, player, 0x621, 1.0),
+        BackpackState::TAXI => attach_model(world, player, 0x625, 0.1),
+        BackpackState::SACK => attach_model(world, player, 0x60A, 0.1),
+        BackpackState::SHACK => attach_model(world, player, 0x61B, 0.1),
+        BackpackState::SNOOZE => attach_model(world, player, 0x831, 0.1),
+        BackpackState::BREEGULL => {
+            let (model, _tint) = form_model(world, player, BREEGULL_FORM);
+            create_controller(world, player);
+            attach_model(world, player, i32::from(model), 1.0);
+        }
+        _ => {}
+    }
+    world.player_mut(player).backpack.state = state;
+}
+
+/// Frees the backpack (`babackpack_entrypoint_8`): the state 0.
+#[doc(alias = "babackpack_entrypoint_8")]
+pub fn free_backpack<
+    W: PlayersState
+        + EngineWorld
+        + ModelWorld
+        + ModelRenderWorld
+        + ManagerWorld
+        + CameraState
+        + SessionWorld
+        + LifecycleWorld,
+>(
+    world: &mut W,
+    player: PlayerSlot,
+) {
+    set_backpack_state(world, player, BackpackState::OFF);
+}
+
+/// Starts the backpack (`babackpack_entrypoint_9`): the fields cleared, the scale 1, then the state 1.
+#[doc(alias = "babackpack_entrypoint_9")]
+pub fn init_backpack<
+    W: PlayersState
+        + EngineWorld
+        + ModelWorld
+        + ModelRenderWorld
+        + ManagerWorld
+        + CameraState
+        + SessionWorld
+        + LifecycleWorld,
+>(
+    world: &mut W,
+    player: PlayerSlot,
+) {
+    world.player_mut(player).backpack = Backpack {
+        scale: 1.0,
+        ..Backpack::default()
+    };
+    set_backpack_state(world, player, BackpackState::EMPTY);
 }

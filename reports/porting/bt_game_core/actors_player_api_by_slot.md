@@ -73,3 +73,30 @@ None new. `func_800F5FA8`, `6604`, `6640`, `690C`, `6C1C`, `543C`, `8004`, `8088
 ### Declarations added or missing
 
 `Players::get_mut`. Nothing missing.
+
+## Wave 4c step K1b
+
+Plan `g1/api_by_slot`: 2 functions (`has_transformation_in`, `in_first_person_family`).
+
+### Functions: cases, traps, mismatches
+
+| Original | Rust item | Cases | Traps | Undefined | Mismatches |
+|---|---|---|---|---|---|
+| `func_800F64A4` | `has_transformation_in` | 520 | 0 | 0 | 0 |
+| `func_800F6720` | `in_first_person_family` | 504 | 0 | 0 | 0 |
+
+### Deviations from the plan
+
+None.
+
+### C lookups
+
+None beyond the plan.
+
+### Glitch candidates and narrowed domains
+
+None.
+
+### Declarations added or missing
+
+None.

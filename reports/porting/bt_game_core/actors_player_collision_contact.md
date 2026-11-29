@@ -104,3 +104,33 @@ Five functions: `Player::hit_sphere_radii` (`hit_spheres.rs`), `push_out_of_spli
 ### Declarations added or missing
 
 None.
+
+## Wave 4c step K1b
+
+Plan `g4/collision_contact`: 5 functions (`hit_sphere_list`, `probe_sides`, `probe_ledge`, `update_ledge_grab`, `nearest`).
+
+### Functions: cases, traps, mismatches
+
+| Original | Rust item | Cases | Traps | Undefined | Mismatches |
+|---|---|---|---|---|---|
+| `func_8008E9B8` | `Player::hit_sphere_list` | 400 | 55 | 0 | 0 |
+| `func_80096DD4` | `nearest_wall_edge` | 1264 | 0 | 0 | 0 |
+| `func_80096E30` | `probe_sides` | 1248 | 0 | 0 | 0 |
+| `func_800972BC` | `probe_ledge` | 1200 | 0 | 0 | 0 |
+| `func_800978A4` | `update_ledge_grab` | 1200 | 0 | 0 | 0 |
+
+### Deviations from the plan
+
+The ledge record: +0x0C is the edge point, +0x18 the hang point (computed). The `b10` key is needed for `probe_sides` and the others.
+
+### C lookups
+
+None.
+
+### Glitch candidates and narrowed domains
+
+None.
+
+### Declarations added or missing
+
+`EdgeProbe`, `LedgeBounds`.

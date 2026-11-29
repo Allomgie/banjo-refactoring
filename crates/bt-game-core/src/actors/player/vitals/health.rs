@@ -75,6 +75,75 @@ impl HealthTable {
         entry.current = value.clamp(0, i32::from(entry.max)) as u8;
     }
 
+    /// Sets the health a transformation starts with when the player changes into it from
+    /// `from` (`func_800D5034`; the original is K&R and numbers the source first). The entries of
+    /// the rules are read by the raw ids (no shared-health mapping, only the first person's 9
+    /// counts as 1); the writes go through [`HealthTable::set_current`], which maps. By the
+    /// target:
+    ///
+    /// * Banjo-Kazooie (1): the highest health from 0, 2, 6, 7, 8, 12, 15, 16, 18 and 19; the
+    ///   sum of Banjo's and Kazooie's from 0xA and 0xB; else the health stays.
+    /// * 2 (the snowball): 1.
+    /// * 6, 7, 8 and 12 to 0x13: the highest health.
+    /// * Banjo (0xA) and Kazooie (0xB): from 0 both get their highest health (the other is set
+    ///   first); else half of the source's health, rounded down, with the odd one to Banjo, at
+    ///   least 1.
+    /// * Any other: the health stays (it is set again, clamped).
+    ///
+    /// # Panics
+    ///
+    /// For a source or a target whose entry is beyond the table (the original reads beside it).
+    #[doc(alias = "func_800D5034")]
+    pub fn refill_on_change(&mut self, from: TransformationId, to: TransformationId) {
+        let to = if to == TransformationId::FIRST_PERSON {
+            TransformationId::BANJO_KAZOOIE
+        } else {
+            to
+        };
+        let entry = |table: &Self, id: TransformationId| {
+            *table.entries.get(usize::from(id.0)).unwrap_or_else(|| {
+                panic!("refill_on_change: the health table has no entry {}", id.0)
+            })
+        };
+        let HealthEntry { current, max, .. } = entry(self, to);
+        let mut health = i32::from(current);
+        let max = i32::from(max);
+        match to.0 {
+            1 => match from.0 {
+                0 | 2 | 6 | 7 | 8 | 12 | 15 | 16 | 18 | 19 => health = max,
+                10 | 11 => {
+                    health = i32::from(entry(self, TransformationId::BANJO).current)
+                        + i32::from(entry(self, TransformationId::KAZOOIE).current);
+                }
+                _ => {}
+            },
+            2 => health = 1,
+            6..=8 | 12..=19 => health = max,
+            10 | 11 => {
+                if from.0 == 0 {
+                    health = max;
+                    let other = if to == TransformationId::BANJO {
+                        TransformationId::KAZOOIE
+                    } else {
+                        TransformationId::BANJO
+                    };
+                    self.set_current(other, max);
+                } else {
+                    let source = i32::from(entry(self, from).current);
+                    health = source / 2;
+                    if to == TransformationId::BANJO {
+                        health += source % 2;
+                    }
+                    if health == 0 {
+                        health = 1;
+                    }
+                }
+            }
+            _ => {}
+        }
+        self.set_current(to, health);
+    }
+
     /// Sets the shared-health switch, as it comes.
     #[doc(alias = "func_800D5234")]
     pub fn set_shared(&mut self, shared: i32) {

@@ -14,3 +14,13 @@ pub struct EggSpawn {
     pub velocity: Vec3,
     pub kind: EggKind,
 }
+
+/// The two ways an egg leaves the player: laid on the ground in front of it, or fired in the line
+/// of its aim (the launch functions of the egg kinds).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LaunchWay {
+    /// The egg is laid: it bounces once and then rests.
+    Laid,
+    /// The egg is fired: it flies straight until it hits something.
+    Fired,
+}

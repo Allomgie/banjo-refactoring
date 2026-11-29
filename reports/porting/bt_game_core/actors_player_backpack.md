@@ -77,3 +77,31 @@ The bodies of the three ported functions; `babackpack_entrypoint_3` read for pla
 ### Declarations added or missing
 
 None.
+
+## Wave 4c step K1b
+
+Plan `g5/backpack`: 3 functions (`set_backpack_state`, `free_backpack`, `init_backpack`).
+
+### Functions: cases, traps, mismatches
+
+| Original | Rust item | Cases | Traps | Undefined | Mismatches |
+|---|---|---|---|---|---|
+| `babackpack_set_state` | `set_backpack_state` | 1210 | 0 | 0 | 0 |
+| `babackpack_entrypoint_8` | `free_backpack` | 1200 | 0 | 0 | 0 |
+| `babackpack_entrypoint_9` | `init_backpack` | 1200 | 0 | 0 | 0 |
+
+### Deviations from the plan
+
+None.
+
+### C lookups
+
+None.
+
+### Glitch candidates and narrowed domains
+
+A NULL backpack controller is a glitch candidate (the original reads through it).
+
+### Declarations added or missing
+
+None.

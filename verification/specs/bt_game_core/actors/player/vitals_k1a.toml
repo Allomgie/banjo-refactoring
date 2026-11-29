@@ -8,7 +8,10 @@
 # a byte in the entry of D_8011B640 (21 entries of 3 bytes: the current at +1, the highest at +2).
 # The character is drawn 0 to 0x13, the ids the callers pass (a larger id writes beside the table:
 # the port panics). func_8009BDAC sets state timer 4 (bastatetimer_set runs for real), then the
-# invulnerability byte (func_8009BD38).
+# invulnerability byte (func_8009BD38). Wave 4c step K1b adds func_800D5034 (HealthTable::
+# refill_on_change, plan g2/vitals.md H6; K&R: the source first, then the target): the rules read the
+# entries by the raw ids and write through func_800D4FB8; the ids are drawn 0 to 0x14 (the table's
+# entries; a larger id reads beside it: the port panics).
 module = "bt_game_core::actors::player::vitals::k1a"
 tu = "core2/1EAE6C0.c"
 verification = "snapshot"
@@ -44,3 +47,13 @@ inputs = [
   { name = "value", type = "i32", range = [-300.0, 300.0], special = [-1, 0, 1, 2, 3, 254, 255, 256] },
 ]
 notes = "Stores the value clamped to 0 and the entry's highest."
+
+[[function]]
+original = "func_800D5034"
+rust = "HealthTable::refill_on_change"
+allow = ["func_800D4FB8", "func_800D4DD0"]
+inputs = [
+  { name = "from", type = "i32", range = [0.0, 20.0], special = [0, 1, 2, 6, 9, 0xA, 0xB, 0xC, 0x13, 0x14] },
+  { name = "to", type = "i32", range = [0.0, 20.0], special = [0, 1, 2, 6, 9, 0xA, 0xB, 0xC, 0x13, 0x14] },
+]
+notes = "The health the target starts with, by the rules of the target (the source's health for Banjo and Kazooie)."

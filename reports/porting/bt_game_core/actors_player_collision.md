@@ -99,3 +99,30 @@ None. The specification draws the flags and the arguments over values the masked
 ### Declarations added or missing
 
 None.
+
+## Wave 4c step K1b
+
+Plan `g4/collision`: 2 functions (`floor_slope`, `surface_kind`).
+
+### Functions: cases, traps, mismatches
+
+| Original | Rust item | Cases | Traps | Undefined | Mismatches |
+|---|---|---|---|---|---|
+| `func_800963E4` | `PlayerCollision::floor_slope` | 400 | 0 | 0 | 0 |
+| `func_80096694` | `surface_kind` | 600 | 0 | 0 | 0 |
+
+### Deviations from the plan
+
+`arccos` needs `func_80013A7C` and `func_80013ABC` in `allow`.
+
+### C lookups
+
+None.
+
+### Glitch candidates and narrowed domains
+
+None.
+
+### Declarations added or missing
+
+None.

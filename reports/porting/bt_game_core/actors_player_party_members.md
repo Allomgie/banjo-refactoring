@@ -111,3 +111,40 @@ Mismatches found: one specification error: `func_800F5410` (the transformation o
 ### Declarations added or missing
 
 None added (`PartyMode` split-up is a private constant of `party/parked.rs`).
+
+## Wave 4c step K1b
+
+Plan `g1/party_members`: 11 functions (`record_member`, `park_member`, `unpark_player`, `place_beside`, `rest_form_of`, `respawn_parked_members`, `main_pair`, `enter_swap_state`, `start_swap`, `poll_swap`, `update_party`).
+
+### Functions: cases, traps, mismatches
+
+| Original | Rust item | Cases | Traps | Undefined | Mismatches |
+|---|---|---|---|---|---|
+| `func_800F8EBC` | `unpark_player` | 2000 | 0 | 0 | 0 |
+| `func_800F9240` | `place_beside` | 524 | 0 | 0 | 0 |
+| `func_800F92CC` | `main_pair` | 501 | 0 | 0 | 0 |
+| `func_800F8B94` | `respawn_parked_members` | 2000 | 0 | 0 | 0 |
+| `func_800F8B94` | `respawn_parked_members` | 2000 | 0 | 0 | 0 |
+| `func_800F9214` | `rest_form_of` | 504 | 0 | 0 | 0 |
+| `func_800F8914` | `record_member` | 2000 | 0 | 0 | 0 |
+| `func_800F8EE4` | `park_member` | 2000 | 0 | 0 | 0 |
+| `func_800F9488` | `enter_swap_state` | 2000 | 0 | 0 | 0 |
+| `func_800F9A6C` | `start_swap` | 2000 | 0 | 0 | 0 |
+| `func_800F9C6C` | `poll_swap` | 2000 | 0 | 0 | 0 |
+| `func_800F9198` | `update_party` | 2000 | 0 | 0 | 0 |
+
+### Deviations from the plan
+
+`NEAR` = 48400.0 (the squared distance). The hand-back bytes are read `lbu` (the assembly zero-extends). The swap services (`PartyWorld`, `PlayerWorld`, `StateMachineWorld`, `ScreenEffectWorld`, `TransitWorld`, `CutsceneWorld`, `VitalsWorld`, `UiWorld`) are the existing traits; `set_control_lock`, `set_push_switches`, `park` and `unpark` are direct calls.
+
+### C lookups
+
+`8914`, `8B94`, `8EE4`, `9198`, `9214`, `9240`, `92CC`, `9488`, `9A6C`, `9C6C` read in full; the assembly of `9488` for the `lbu`.
+
+### Glitch candidates and narrowed domains
+
+Panics: `record_member`/`park_member: the party holds no vector of members`, `restore_camera`, `main_pair: the main player is neither Banjo nor Kazooie`. The swap spec keeps the vector at the ids 0xA, 0xB, 1 (otherwise `set_controlled`/`parked_map` read through NULL), the roster at Banjo, Kazooie in slots 0 and 1, and the main in 0..3. The vector is compared only up to the original's end pointer (`erase` leaves a stale tail); a pushed element's padding is unspecified.
+
+### Declarations added or missing
+
+`MemberCameraWorld::player_camera_pose` (`_plcamera_entrypoint_14`, in `parked.rs`); `member_at` and `store_member` are `pub`.

@@ -13,6 +13,12 @@
 
 use crate::actors::player::PlayerPhysicsMode;
 use crate::actors::player::movement::MovementDataAccess;
+use crate::actors::player::movement::modes::{
+    hover::leave_hover,
+    ledge::{enter_ledge, leave_ledge},
+    spline::leave_spline,
+    thrust::leave_thrust,
+};
 use crate::actors::player::{PlayerSlot, PlayersState};
 use bt_core::math::trig::normalize_degrees;
 use bt_core::math::vec3::{self, Vec3};
@@ -265,6 +271,12 @@ impl<W> Physics<W> {
         self.goto.phase = phase;
     }
 
+    /// Leaves the goto mode: the walk is idle again (`bamovegoto_entrypoint_5`).
+    #[doc(alias = "bamovegoto_entrypoint_5")]
+    pub fn leave_goto(&mut self) {
+        self.set_goto_phase(GotoPhase::Idle);
+    }
+
     /// Sets the terminal velocity (`baphysics_set_terminal_velocity`).
     #[doc(alias = "baphysics_set_terminal_velocity")]
     pub fn set_terminal_velocity(&mut self, terminal_velocity: f32) {
@@ -281,6 +293,58 @@ impl<W> Physics<W> {
     #[doc(alias = "func_8009BD18")]
     pub fn set_scale(&mut self, scale: f32) {
         self.scale = scale;
+    }
+}
+
+impl PlayerPhysicsMode {
+    /// The bobbing integrator (`func_8009B450`): the mode change stores its centre and time.
+    pub const BOB: Self = Self(11);
+    /// The goto integrator.
+    pub const GOTO: Self = Self(12);
+    /// The ledge integrator.
+    pub const LEDGE: Self = Self(13);
+    /// The thrust integrator.
+    pub const THRUST: Self = Self(15);
+    /// The spline integrator.
+    pub const SPLINE: Self = Self(18);
+    /// The hover integrator.
+    pub const HOVER: Self = Self(19);
+}
+
+/// Changes the integrator: nothing when it is the same; else the old mode's leave function, the
+/// store, the new mode's enter function (`baphysics_set_type`). Modes without a function are
+/// stored as they come \[O2\].
+#[doc(alias = "baphysics_set_type")]
+pub fn set_physics_mode<W: PlayersState>(
+    world: &mut W,
+    player: PlayerSlot,
+    mode: PlayerPhysicsMode,
+) {
+    let player = world.player_mut(player);
+    let old = player.physics.mode;
+    if old == mode {
+        return;
+    }
+    match old {
+        PlayerPhysicsMode::LEDGE => leave_ledge(),
+        PlayerPhysicsMode::THRUST => leave_thrust(),
+        PlayerPhysicsMode::GOTO => player.physics.leave_goto(),
+        PlayerPhysicsMode::SPLINE => leave_spline(),
+        PlayerPhysicsMode::HOVER => leave_hover(),
+        _ => {}
+    }
+    player.physics.mode = mode;
+    match mode {
+        PlayerPhysicsMode::GOTO => player.physics.goto.enter(),
+        PlayerPhysicsMode::LEDGE => enter_ledge(),
+        PlayerPhysicsMode::BOB => {
+            player.physics.bob_base = player.physics.position.y;
+            player.physics.bob_time = 0.0;
+        }
+        PlayerPhysicsMode::THRUST => player.physics.thrust.enter(),
+        PlayerPhysicsMode::SPLINE => player.enter_spline(),
+        PlayerPhysicsMode::HOVER => player.physics.enter_hover(),
+        _ => {}
     }
 }
 
@@ -304,4 +368,11 @@ pub fn reset_terminal_velocity<W: PlayersState + MovementDataAccess>(
         .player_mut(player)
         .physics
         .set_terminal_velocity(terminal_velocity);
+}
+
+/// Sets gravity and terminal velocity to their defaults (`func_8009BC34`).
+#[doc(alias = "func_8009BC34")]
+pub fn reset_fall_limits<W: PlayersState + MovementDataAccess>(world: &mut W, player: PlayerSlot) {
+    reset_gravity(world, player);
+    reset_terminal_velocity(world, player);
 }

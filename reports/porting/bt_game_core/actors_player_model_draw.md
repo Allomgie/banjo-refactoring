@@ -75,3 +75,37 @@ An asset the cache does not give (the original passes NULL to the section test):
 ### Declarations added or missing
 
 None.
+
+## Wave 4c step K1b
+
+Plan `g5/model_draw`: 1 function (`choose_detail_model`).
+
+### Functions: cases, traps, mismatches
+
+| Original | Rust item | Cases | Traps | Undefined | Mismatches |
+|---|---|---|---|---|---|
+| `func_80093FD4` | `choose_detail_model` | 506 | 0 | 0 | 0 |
+| `func_80093FD4` | `choose_detail_model` | 506 | 0 | 0 | 0 |
+| `func_80093FD4` | `choose_detail_model` | 506 | 0 | 0 | 0 |
+| `func_80093FD4` | `choose_detail_model` | 506 | 0 | 0 | 0 |
+| `func_80093FD4` | `choose_detail_model` | 506 | 0 | 0 | 0 |
+
+### Deviations from the plan
+
+None.
+
+### C lookups
+
+None.
+
+### Glitch candidates and narrowed domains
+
+`choose_detail_model` panics where the original reads a missing model.
+
+### Declarations added or missing
+
+None.
+
+### After the review (coordinator's addendum)
+
+`model_draw_detail.toml` draws the map field with the special -1, so a -1 row can sit in the middle of the table; this catches the mutant of the table's sentinel (func_80093FD4-1, 2 mismatches under it).

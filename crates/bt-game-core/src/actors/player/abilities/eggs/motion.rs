@@ -15,9 +15,14 @@
 use super::common::EggActorBounds;
 use crate::actors::framework::array::ActorIndex;
 use crate::actors::framework::markers::MarkerId;
-use crate::subsystems::collision::CollisionWorld;
+use crate::subsystems::collision::{
+    CollisionState, CollisionWorld, clear_marker_hit_hook, set_marker_hit_hook,
+};
 use crate::world::spatial::SurfaceFlags;
-use bt_core::math::vec3::{Vec3, add, scale_into};
+use bt_core::math::angle::yaw_and_tilt_of_vector;
+use bt_core::math::scalar::max_f32;
+use bt_core::math::trig::normalize_degrees;
+use bt_core::math::vec3::{Vec3, add, reflect, scale_into, subtract};
 
 /// Remembers the marker `hit` as the partner of the actor of the marker `egg`
 /// (`sueggmove_entrypoint_0`).
@@ -113,6 +118,79 @@ pub fn next_position<W: EggActorBounds>(world: &mut W, actor: ActorIndex, positi
     let mut next = Vec3::ZERO;
     add(&mut next, position, &step);
     next
+}
+
+/// The vertical speed a bounce gives an egg at least.
+const BOUNCE_LIFT: f32 = 250.0;
+
+/// Moves the egg one step: it falls by the frame's gravity and is stopped by the first surface on
+/// the way. An egg that has not bounced yet comes to rest and lies flat on the surface; one that
+/// has bounced is reflected, thrown up by at least `BOUNCE_LIFT` and in contact for the bounce's
+/// time. The surface it hit is kept (`func_8080012C_sueggmove`).
+///
+/// # Panics
+/// With "eggs: the actor has no marker" for an actor without a marker.
+#[doc(alias = "func_8080012C_sueggmove")]
+pub fn step<W: EggActorBounds + CollisionState + CollisionWorld>(world: &mut W, actor: ActorIndex) {
+    world.egg_state_mut(actor).contact = false;
+    let position = world.actors().get(actor).position;
+    let mut next = next_position(world, actor, &position);
+    let egg = world
+        .actors()
+        .get(actor)
+        .marker
+        .expect("eggs: the actor has no marker");
+    set_marker_hit_hook(
+        world,
+        Some(|world: &mut W, hit, egg| record_hit_marker(world, hit, MarkerId(egg as u8))),
+        i32::from(egg.0),
+    );
+    let mut normal = Vec3::ZERO;
+    let hit = world.segment_hit_with_margin(
+        &position,
+        &mut next,
+        &mut normal,
+        LAUNCH_SKIP,
+        LAUNCH_MARGIN,
+    );
+    clear_marker_hit_hook(world);
+    if let Some(hit) = hit {
+        if world.egg_state(actor).bounces == 0 {
+            world.motion_mut(actor).velocity = Vec3::ZERO;
+            // A normal that stands straight up has no yaw: both angles are then 0.
+            let angles = yaw_and_tilt_of_vector(&normal).unwrap_or_default();
+            let rotation = &mut world.actors_mut().get_mut(actor).rotation;
+            rotation.x = normalize_degrees(angles.tilt - 90.0);
+            rotation.y = angles.yaw;
+        } else {
+            let velocity = &mut world.motion_mut(actor).velocity;
+            let incident = *velocity;
+            reflect(velocity, &incident, &normal);
+            velocity.y = max_f32(velocity.y, BOUNCE_LIFT);
+            world.egg_state_mut(actor).start_bounce();
+        }
+        world.egg_state_mut(actor).surface = hit.triangle.flags.0 as i32;
+    }
+    world.actors_mut().get_mut(actor).position = next;
+}
+
+/// The egg's motion for the frame: the bounce timer runs down, a moving egg takes its step, and
+/// the last move is the distance the position changed (`sueggmove_entrypoint_9`).
+#[doc(alias = "sueggmove_entrypoint_9")]
+pub fn update_motion<W: EggActorBounds + CollisionState + CollisionWorld>(
+    world: &mut W,
+    actor: ActorIndex,
+) {
+    let state = world.egg_state_mut(actor);
+    state.bounce_timer = state.bounce_timer.saturating_sub(1);
+    let before = world.actors().get(actor).position;
+    if world.egg_state(actor).moving == 1 {
+        step(world, actor);
+    }
+    let after = world.actors().get(actor).position;
+    let mut moved = Vec3::ZERO;
+    subtract(&mut moved, &after, &before);
+    world.motion_mut(actor).anchor = moved;
 }
 
 #[cfg(test)]

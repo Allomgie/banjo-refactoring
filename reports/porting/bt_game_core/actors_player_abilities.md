@@ -72,3 +72,30 @@ The lists' kinds are drawn 0 to 7 (the table's rows; a kind beyond them reads be
 ### Declarations added or missing
 
 `EggItemsWorld` (types.toml fragment).
+
+## Wave 4c step K1b
+
+Plan `g6/abilities`: 2 functions (`area_hit`, `can_fire_egg`).
+
+### Functions: cases, traps, mismatches
+
+| Original | Rust item | Cases | Traps | Undefined | Mismatches |
+|---|---|---|---|---|---|
+| `func_8008EEC4` | `area_hit` | 528 | 0 | 0 | 0 |
+| `func_80094B14` | `can_fire_egg` | 500 | 0 | 0 | 0 |
+
+### Deviations from the plan
+
+None.
+
+### C lookups
+
+None.
+
+### Glitch candidates and narrowed domains
+
+`area_hit` panics `area_hit: the player of slot N has no marker`.
+
+### Declarations added or missing
+
+`AreaHitWorld` (uses `CollisionWorld::{set,clear}_querier`).

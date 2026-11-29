@@ -79,3 +79,31 @@ inputs = [
 ]
 allow = ["func_8009C128", "func_800EE7F8"]
 notes = "Phase 1 clears the flags and the step, phase 3 stores the position; the phase is stored."
+
+[[function]]
+original = "bamovespline_entrypoint_6"
+rust = "Player::enter_spline"
+inputs = [
+  { name = "player", type = "Player*" },
+]
+allow = ["func_8009C128", "func_800EE7F8", "func_808000F4_bamovespline"]
+notes = "Enters the mode: the phase is cleared, then reset."
+
+[[function]]
+original = "bamovespline_entrypoint_8"
+rust = "Player::leave_path"
+inputs = [
+  { name = "player", type = "Player*" },
+]
+allow = ["func_8009C128", "func_800EE7F8", "func_808000F4_bamovespline"]
+notes = "Phase 2: the nearest parameter is looked for again."
+
+[[function]]
+original = "bamovespline_entrypoint_9"
+rust = "Player::enter_path_at"
+inputs = [
+  { name = "player", type = "Player*" },
+  { name = "progress", type = "f32", range = [-1.0, 2.0], special = [0.0, -0.0, 1.0] },
+]
+allow = ["func_8009C128", "func_800EE7F8", "func_808000F4_bamovespline"]
+notes = "Stores the progress, phase 4."

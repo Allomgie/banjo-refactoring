@@ -57,3 +57,11 @@ rust = "reset_terminal_velocity"
 inputs = [
   { name = "player", type = "Player*" },
 ]
+
+[[function]]
+original = "func_8009BC34"
+rust = "reset_fall_limits"
+inputs = [
+  { name = "player", type = "Player*" },
+]
+notes = "Gravity and terminal velocity both become the defaults."

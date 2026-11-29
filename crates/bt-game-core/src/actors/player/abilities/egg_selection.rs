@@ -16,7 +16,7 @@
 
 use crate::actors::player::abilities::eggs::types::egg_available;
 use crate::actors::player::lifecycle::LifecycleWorld;
-use crate::actors::player::{EggKind, PlayerSlot, PlayersState};
+use crate::actors::player::{EggKind, PlayerFlagId, PlayerSlot, PlayersState, TransformationId};
 use crate::subsystems::progress::ProgressWorld;
 
 /// U1 T2. +0x64 (4 bytes).
@@ -160,7 +160,14 @@ pub trait EggItemsWorld {
     fn show_item(&mut self, item: i32);
     /// Spends one of an item (`func_800D1804`).
     fn use_item(&mut self, item: i32);
+    /// Whether the player has none of an item (`func_800D1C38`; step K1b).
+    fn item_is_empty(&mut self, item: i32) -> bool;
+    /// Plays a sound of the interface (`func_800FC660`; step K1b).
+    fn play_interface_sound(&mut self, sound: i32);
 }
+
+/// The interface sound of a refused egg.
+const REFUSED_SOUND: i32 = 0xF;
 
 /// Shows the counter of the selected egg kind: nothing when the options say no count pop-up, the
 /// selected kind is none or the player does not have it (`func_80094AB4`).
@@ -204,6 +211,36 @@ pub fn spend_egg<W: PlayersState + LifecycleWorld + EggItemsWorld>(
         let item = world.players().egg_types.item(egg);
         world.use_item(i32::from(item));
     }
+}
+
+/// Whether an egg may be fired: not while the flag 0x34 is set, and (unless the eggs are free)
+/// not with none of the selected kind, which shows its counter and sounds the refusal; the
+/// clockwork egg only while no clockwork Kazooie is in a slot (`func_80094B14`).
+///
+/// # Panics
+///
+/// As [`EggSelection::selected`] and [`crate::actors::player::abilities::eggs::types::EggTypes::row`].
+#[doc(alias = "func_80094B14")]
+pub fn can_fire_egg<W: PlayersState + EggItemsWorld>(world: &mut W, player: PlayerSlot) -> bool {
+    let selected = world
+        .player(player)
+        .egg_selection
+        .selected(&world.players().egg_lists);
+    let item = i32::from(world.players().egg_types.item(selected));
+    let block = world.player(player);
+    let free = block.egg_selection.has(EggOptions::FREE);
+    if block.flags.get(PlayerFlagId::CLOCKWORK_LAUNCH) != 0 || (!free && world.item_is_empty(item))
+    {
+        world.show_item(item);
+        world.play_interface_sound(REFUSED_SOUND);
+        return false;
+    }
+    let selected = world
+        .player(player)
+        .egg_selection
+        .selected(&world.players().egg_lists);
+    !(selected == EggKind::CLOCKWORK
+        && world.players().slot_of(TransformationId::CLOCKWORK_KAZOOIE) != PlayerSlot::NONE)
 }
 
 #[cfg(test)]

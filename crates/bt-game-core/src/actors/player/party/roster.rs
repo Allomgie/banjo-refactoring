@@ -9,7 +9,9 @@
 //! and [`Players::is_controlled_in`] (`func_800F65D0`). Wave 4c's step K1a adds
 //! [`spawn_player`] (`func_800F6140`), [`remove_player`] (`func_800F759C`),
 //! [`set_main_player`] (`func_800F8128`) and [`Players::slot_of`] (`plsu_entrypoint_1`). The
-//! roster's other functions (the update, the draw) are later steps'.
+//! roster's other functions (the update, the draw) are later steps'. Wave 4c's step K1b adds
+//! [`spawn_partner`] (`func_800F6224`) and the alias `func_800F6204` of [`spawn_player`], [`Players::both_apart`] (`plsu_entrypoint_2`) (the K&R
+//! form, whose callers pass the controller in the register the original does not name).
 //!
 //! Equivalence decisions:
 //! - `func_800F53D0` reads `D_80135490[slot]` without a test. The slot -1 reads the word before
@@ -40,8 +42,10 @@ use crate::actors::player::Players;
 use crate::actors::player::PlayersState;
 use crate::actors::player::TransformationId;
 use crate::actors::player::lifecycle::LifecycleWorld;
+use crate::actors::player::lifecycle::place;
 use crate::subsystems::camera::CameraWorld;
 use crate::world::manager::LevelId;
+use crate::world::manager::WorldState;
 use bt_render::animation::AnimationEvaluator;
 
 /// The level in which every player counts as controlled (`func_800F65D0`).
@@ -147,6 +151,15 @@ impl<W: AnimationEvaluator> Players<W> {
             })
             .unwrap_or(PlayerSlot::NONE)
     }
+
+    /// Whether the party is split up in the roster: a player of Banjo and a player of Kazooie both
+    /// exist.
+    #[doc(alias = "plsu_entrypoint_2")]
+    #[doc(alias = "_plsu_entrypoint_2")]
+    pub fn both_apart(&self) -> bool {
+        self.slot_of(TransformationId::BANJO) != PlayerSlot::NONE
+            && self.slot_of(TransformationId::KAZOOIE) != PlayerSlot::NONE
+    }
 }
 
 /// The message that tells the actors a player's slot is being removed (`func_800F759C`).
@@ -156,6 +169,7 @@ const PLAYER_REMOVED: Message = Message(0xB5);
 /// the player's view binds to (-1: the first free one). With the roster full nothing happens and
 /// slot 0 is returned (category G).
 #[doc(alias = "func_800F6140")]
+#[doc(alias = "func_800F6204")]
 pub fn spawn_player<W: PlayersState + CameraWorld + LifecycleWorld>(
     world: &mut W,
     controller: i32,
@@ -175,6 +189,39 @@ pub fn spawn_player<W: PlayersState + CameraWorld + LifecycleWorld>(
     let players = world.players_mut();
     players.leaving[index] = false;
     world.player_mut(slot).buttons.set_controller(mapped);
+    slot
+}
+
+/// Puts a copy of a player in the first free slot and returns the slot: the new player binds the
+/// view's quadrant of the original's controller, stands where the original stands and turns the
+/// way the original is about to turn; the cameras are told the world plays. With the roster full
+/// nothing happens and slot 0 is returned (category G, as [`spawn_player`]).
+///
+/// # Panics
+///
+/// For a slot `of` that holds no player (the original reads through NULL).
+#[doc(alias = "func_800F6224")]
+pub fn spawn_partner<W: PlayersState + CameraWorld + LifecycleWorld>(
+    world: &mut W,
+    of: PlayerSlot,
+) -> PlayerSlot {
+    let Some(index) = world.players().slots.iter().position(Option::is_none) else {
+        return PlayerSlot(0);
+    };
+    let slot = PlayerSlot(index as i32);
+    let controller = world.player(of).buttons.controller();
+    let bound = world
+        .bind_slot(index, usize::try_from(controller).ok(), None)
+        .map_or(-1, |quadrant| quadrant as i32);
+    world.new_player(slot);
+    world.player_mut(slot).buttons.set_controller(bound);
+    let position = world.player(of).position();
+    place(world, slot, &position);
+    let ideal = world.player(of).yaw.ideal();
+    let yaw = &mut world.player_mut(slot).yaw;
+    yaw.set_ideal(ideal);
+    yaw.apply_ideal();
+    world.world_state_changed(WorldState::PLAYING, WorldState::PLAYING);
     slot
 }
 

@@ -94,3 +94,38 @@ The kind of `egg_sparkle` is drawn 0 to 7 (a kind beyond the table reads beside 
 ### Declarations added or missing
 
 `EggLightExit`, `EggBurstWorld`, `EggSparkleWorld`, `EggSound::Removal`, none.
+
+## Wave 4c step K1b
+
+Plan `g6/eggs`: 10 functions (`update_motion` with `step`, `remove_if_player_out`, `finish`, `first_update`, `player_in_path`, `hit_test`, `hit_test_as`, `spawn_egg`, `update`, `collect`).
+
+### Functions: cases, traps, mismatches
+
+| Original | Rust item | Cases | Traps | Undefined | Mismatches |
+|---|---|---|---|---|---|
+| `sueggmove_entrypoint_9` | `update_motion` | 400 | 0 | 0 | 0 |
+| `func_80800DC0_suegg` | `remove_if_player_out` | 403 | 0 | 0 | 0 |
+| `suegg_entrypoint_3` | `finish` | 400 | 0 | 0 | 0 |
+| `suegg_entrypoint_5` | `first_update` | 400 | 0 | 0 | 0 |
+| `func_80800390_suegg` | `player_in_path` | 400 | 0 | 0 | 0 |
+| `suegg_entrypoint_8` | `hit_test` | 400 | 0 | 0 | 0 |
+| `suegg_entrypoint_9` | `hit_test_as` | 402 | 0 | 0 | 0 |
+| `suegg_entrypoint_11` | `spawn_egg` | 409 | 0 | 0 | 0 |
+| `suegg_entrypoint_16` | `update` | 400 | 0 | 0 | 0 |
+| `sueggmisc_entrypoint_1` | `collect` | 400 | 0 | 0 | 0 |
+
+### Deviations from the plan
+
+The `state+0x10` write of -9000 is not modelled in the port (the adapter replicates it). `step` is the closed K1a deferral, covered through `update_motion`. `player_in_path` asks `slot_count` on every loop turn (faithful). `spawn_egg` goes through the new `EggSpawnWorld::spawn_egg_actor` (`func_80108474`; the real world: `spawn_at_point(world, id, at, 0)`) and the trait method `has_flag_17`. `func_800F1988` zeroes its outputs.
+
+### C lookups
+
+None.
+
+### Glitch candidates and narrowed domains
+
+`spawn_egg` panics `eggs: no actor for the egg`. `collect` runs on a separate spec with fixed row ids (`actor_id` 1) and the marker prop layout.
+
+### Declarations added or missing
+
+`EggHomingWorld`, `EggPathWorld`, `EggSweepWorld`, `EggSpawnWorld`, `EggHitBounds`, `MarkerPacked::set_touches_triggers`.

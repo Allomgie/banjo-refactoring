@@ -370,6 +370,17 @@ fn camera_call<W: PlayersState + CameraWorld>(
 }
 
 impl<W: AnimationEvaluator> Player<W> {
+    /// Lets go of the top control lock for no lock, else pushes `lock` (`func_800F457C`; the
+    /// original's `0` is [`ControlLock::NONE`]).
+    #[doc(alias = "func_800F457C")]
+    pub fn set_control_lock(&mut self, lock: ControlLock) {
+        if lock == ControlLock::NONE {
+            self.pop_control_lock();
+        } else {
+            self.control_locks.push(lock);
+        }
+    }
+
     /// Pushes a control lock and gives it its target (`func_800F45B0`): the point is copied; the
     /// original's pointer is read as the caller's, never NULL here.
     #[doc(alias = "func_800F45B0")]

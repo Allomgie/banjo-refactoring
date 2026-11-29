@@ -74,6 +74,29 @@ pub fn place_carried<W: PlayersState + ActorWorld + AppearanceWorld>(
     }
 }
 
+/// Lets go of what the player carries (`bahold_entrypoint_4`).
+#[doc(alias = "bahold_entrypoint_4")]
+pub fn release_held<W: PlayersState>(world: &mut W, player: PlayerSlot) {
+    world.player_mut(player).set_carried(None);
+}
+
+/// Takes an actor in the player's hands: it is put where it is carried at once, and kept there
+/// for the frame's update (`bahold_entrypoint_6`; the original takes the marker in the register
+/// of its second argument, which its prototype does not declare).
+///
+/// # Panics
+/// As [`place_carried`] for a marker without an actor.
+#[doc(alias = "bahold_entrypoint_6")]
+pub fn hold<W: PlayersState + ActorWorld + AppearanceWorld>(
+    world: &mut W,
+    player: PlayerSlot,
+    held: MarkerId,
+) {
+    world.player_mut(player).set_carried(Some(held));
+    place_carried(world, player);
+    world.player_mut(player).carry.kept = true;
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

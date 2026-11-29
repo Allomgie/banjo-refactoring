@@ -8,6 +8,7 @@
 use crate::actors::player::{Player, PlayerSlot, PlayerStateTimerId, PlayersState};
 use crate::subsystems::collision::CollisionWorld;
 use crate::world::spatial::{GeometryWorld, SurfaceFlags};
+use bt_core::math::geometry::lerp;
 use bt_core::math::scalar::{abs_f32, remap_clamped};
 use bt_core::math::vec3::{self, Vec3};
 use bt_render::animation::AnimationEvaluator;
@@ -34,6 +35,25 @@ pub enum LedgeProbe {
     FloorBelow = 4,
     WallBelow = 5,
 }
+
+/// What the two side probes of a ledge found (`func_80096E30`'s answer 0 to 4).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum EdgeProbe {
+    /// No wall edge on the left (answer 0).
+    LeftMissed,
+    /// No wall edge on the right (answer 1).
+    RightMissed,
+    /// Both edges found with equal normals (answer 2): the point between them.
+    Straight(Vec3),
+    /// Both edges found with different normals (answer 3): the point between them.
+    Bent(Vec3),
+    /// The two walls' normals are further apart than 90 degrees, a dot of at most 0.1 (answer 4).
+    Apart,
+}
+
+/// The bound of the ledge probes: the roster, the collision and the map's geometry.
+pub trait LedgeBounds: PlayersState + CollisionWorld + GeometryWorld {}
+impl<W: PlayersState + CollisionWorld + GeometryWorld> LedgeBounds for W {}
 
 /// The surfaces the ledge probes skip when they cast a segment (the original's literal 0x420025).
 const PROBE_SKIP: SurfaceFlags = SurfaceFlags(0x42_0025);
@@ -185,6 +205,67 @@ pub fn side_blocked<W: CollisionWorld>(
         .is_some()
 }
 
+/// How far from the probe's origin along the wall the two side probes start.
+const PROBE_SIDE: f32 = 30.0;
+
+/// Looks for the wall's edge on either side of `origin` (`func_80096E30`, with `func_80096DD4`
+/// merged into [`nearest_wall_edge`]): two segments, `reach` ahead of the origin shifted `back`
+/// along `direction`, turned `skew` degrees away from each other, each 30 to its side. Two edges
+/// with normals within 90 degrees of each other turn `direction` to point between the walls.
+///
+/// # Panics
+///
+/// With "ledge hit list full" as [`nearest_wall_edge`] does.
+#[doc(alias = "func_80096E30")]
+pub fn probe_sides<W: GeometryWorld>(
+    world: &mut W,
+    direction: &mut Vec3,
+    origin: &Vec3,
+    reach: f32,
+    back: f32,
+    skew: f32,
+) -> EdgeProbe {
+    let mut shifted = Vec3::ZERO;
+    vec3::scale_into(&mut shifted, direction, back);
+    let mut centre = Vec3::ZERO;
+    vec3::add(&mut centre, origin, &shifted);
+    let mut ahead = Vec3::ZERO;
+    vec3::scale_into(&mut ahead, direction, reach);
+    let (mut left_turn, mut right_turn) = (Vec3::ZERO, Vec3::ZERO);
+    vec3::rotate_y(&mut left_turn, &ahead, -skew);
+    vec3::rotate_y(&mut right_turn, &ahead, skew);
+    let mut left_side = Vec3::new(ahead.z, ahead.y, -ahead.x);
+    let mut right_side = Vec3::new(-ahead.z, ahead.y, ahead.x);
+    vec3::set_length(&mut left_side, PROBE_SIDE);
+    vec3::set_length(&mut right_side, PROBE_SIDE);
+    let (mut left_start, mut right_start) = (Vec3::ZERO, Vec3::ZERO);
+    vec3::add(&mut left_start, &centre, &left_side);
+    vec3::add(&mut right_start, &centre, &right_side);
+    let (mut left_end, mut right_end) = (Vec3::ZERO, Vec3::ZERO);
+    vec3::add(&mut left_end, &left_start, &left_turn);
+    vec3::add(&mut right_end, &right_start, &right_turn);
+    let Some((left_point, left_normal)) = nearest_wall_edge(world, &left_start, &left_end) else {
+        return EdgeProbe::LeftMissed;
+    };
+    let Some((right_point, right_normal)) = nearest_wall_edge(world, &right_start, &right_end)
+    else {
+        return EdgeProbe::RightMissed;
+    };
+    if vec3::dot(&left_normal, &right_normal) <= 0.1 {
+        return EdgeProbe::Apart;
+    }
+    let mut middle = Vec3::ZERO;
+    lerp(&mut middle, &left_point, &right_point, 0.5);
+    vec3::add(direction, &left_normal, &right_normal);
+    vec3::scale_assign(direction, -0.5);
+    vec3::normalize(direction);
+    if vec3::equal(&left_normal, &right_normal) {
+        EdgeProbe::Straight(middle)
+    } else {
+        EdgeProbe::Bent(middle)
+    }
+}
+
 /// The state timer that keeps the player from grabbing again right after letting go.
 const LEDGE_COOLDOWN: PlayerStateTimerId = PlayerStateTimerId(7);
 
@@ -296,6 +377,100 @@ pub fn headroom_clear<W: PlayersState + CollisionWorld>(
         }
     }
     true
+}
+
+/// Probes for a ledge to grab from `from` and stores what it found in the player's ledge grab
+/// (`func_800972BC`): the state of the probe, the edge point and, when the probe gets as far, the
+/// hang point (where the player hangs: the edge, pulled back from the wall and down). Answers whether the ledge can be grabbed.
+///
+/// The side probes turn away from each other by 15 degrees while the grab is aligned, else by 0.
+/// A straight wall aligns the grab, a bent one does not; no wall on a side, or walls apart, end it
+/// at once. The edge point is checked for room at the sides, then for floor below it.
+#[doc(alias = "func_800972BC")]
+pub fn probe_ledge<W: LedgeBounds>(world: &mut W, player: PlayerSlot, from: &Vec3) -> bool {
+    let (lift, radius) = world.player(player).collision.size();
+    let origin = Vec3::new(from.x, from.y + (lift - radius), from.z);
+    let ledge = &mut world.player_mut(player).ledge_grab;
+    let skew = if ledge.aligned { 15.0 } else { 0.0 };
+    let mut direction = ledge.direction;
+    let probe = probe_sides(
+        world,
+        &mut direction,
+        &origin,
+        radius + PROBE_SIDE,
+        -radius * 0.5,
+        skew,
+    );
+    let ledge = &mut world.player_mut(player).ledge_grab;
+    ledge.direction = direction;
+    let point = match probe {
+        EdgeProbe::LeftMissed => {
+            ledge.state = LedgeProbe::NoLeftWall;
+            return false;
+        }
+        EdgeProbe::RightMissed | EdgeProbe::Apart => {
+            ledge.state = LedgeProbe::NoRightWall;
+            return false;
+        }
+        EdgeProbe::Straight(point) => {
+            ledge.aligned = true;
+            point
+        }
+        EdgeProbe::Bent(point) => {
+            ledge.aligned = false;
+            point
+        }
+    };
+    ledge.edge = point;
+    if !headroom_clear(world, player, &point, radius) {
+        return false;
+    }
+    let mut inset = Vec3::ZERO;
+    vec3::scale_into(
+        &mut inset,
+        &world.player(player).ledge_grab.direction,
+        radius - 18.0,
+    );
+    let mut hang = Vec3::ZERO;
+    vec3::subtract(&mut hang, &point, &inset);
+    hang.y = point.y - lift - 43.0;
+    let ledge_state = match floor_below(world, &hang, radius * 0.75 + lift, -50.0) {
+        Some(normal) if normal.y > 0.0 => LedgeProbe::FloorBelow,
+        Some(_) => LedgeProbe::WallBelow,
+        None => {
+            let ledge = &mut world.player_mut(player).ledge_grab;
+            ledge.hang_point = hang;
+            ledge.state = LedgeProbe::Found;
+            return true;
+        }
+    };
+    world.player_mut(player).ledge_grab.state = ledge_state;
+    false
+}
+
+/// One step of the collision mode 7, the ledge grab (`func_800978A4`): probes from the hang point
+/// once after entering, else from the player's position. On success the player is put at the hang
+/// point with a vertical speed of 1; else it goes back to the position before and keeps the
+/// direction it had.
+#[doc(alias = "func_800978A4")]
+pub fn update_ledge_grab<W: LedgeBounds>(world: &mut W, player: PlayerSlot) {
+    let previous = world.player(player).position.previous();
+    let ledge = &mut world.player_mut(player).ledge_grab;
+    let start = if ledge.use_hang_point {
+        ledge.use_hang_point = false;
+        ledge.hang_point
+    } else {
+        world.player(player).position.get()
+    };
+    let saved_direction = world.player(player).ledge_grab.direction;
+    let target = if probe_ledge(world, player, &start) {
+        world.player_mut(player).physics.set_vertical_velocity(1.0);
+        world.player(player).ledge_grab.hang_point
+    } else {
+        world.player_mut(player).ledge_grab.direction = saved_direction;
+        previous
+    };
+    world.player_mut(player).position.set(&target);
 }
 
 #[cfg(test)]

@@ -361,6 +361,8 @@ impl PlayerFlagId {
     pub const SLIPPERY_FLOOR_SAFE: Self = Self(0x04);
     pub const HAS_PECKED: Self = Self(0x05);
     pub const TOUCHING_WADING_BOOTS: Self = Self(0x0E);
+    /// The flag the answers' fall check sets once (`func_8009F354`).
+    pub const FALL_HANDLED: Self = Self(0x0F);
     pub const TOUCHING_TURBO_TRAINERS: Self = Self(0x10);
     pub const HAS_FLAPPED: Self = Self(0x12);
     pub const LOSE_BOGGY_RACE: Self = Self(0x14);

@@ -28,6 +28,29 @@ impl<W: AnimationEvaluator> Player<W> {
     }
 }
 
+impl<W: AnimationEvaluator> Player<W> {
+    /// Enters the mode: the phase is cleared, then reset (`bamovespline_entrypoint_6`).
+    #[doc(alias = "bamovespline_entrypoint_6")]
+    pub fn enter_spline(&mut self) {
+        self.physics.spline.phase = SplinePhase::Off;
+        self.set_spline_phase(SplinePhase::Reset);
+    }
+
+    /// Leaves the path: the movement looks for the nearest parameter again
+    /// (`bamovespline_entrypoint_8`).
+    #[doc(alias = "bamovespline_entrypoint_8")]
+    pub fn leave_path(&mut self) {
+        self.set_spline_phase(SplinePhase::Find);
+    }
+
+    /// Follows the path from a progress (`bamovespline_entrypoint_9`).
+    #[doc(alias = "bamovespline_entrypoint_9")]
+    pub fn enter_path_at(&mut self, progress: f32) {
+        self.physics.spline.progress = progress;
+        self.set_spline_phase(SplinePhase::Follow);
+    }
+}
+
 /// Leaves the mode: the original does nothing (`bamovespline_entrypoint_5`; kept as the entry point,
 /// the mode change calls it).
 #[doc(alias = "bamovespline_entrypoint_5")]

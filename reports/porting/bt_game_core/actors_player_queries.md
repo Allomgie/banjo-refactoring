@@ -62,3 +62,34 @@ None.
 ### Declarations added or missing
 
 None.
+
+## Wave 4c step K1b
+
+Plan `g2/queries`: 2 functions (`movement_class`, `medium_class`).
+
+### Functions: cases, traps, mismatches
+
+| Original | Rust item | Cases | Traps | Undefined | Mismatches |
+|---|---|---|---|---|---|
+| `func_800F3ED0` | `movement_class` | 1500 | 0 | 0 | 0 |
+| `func_800F40EC` | `medium_class` | 1500 | 0 | 0 | 0 |
+
+### Deviations from the plan
+
+The class is read once per branch (a pure getter) where the original reads it up to five times. Private constants `WEARS_SHOES` 0x80, `AIRBORNE` 0x40000, `MOVE_TIMER` 3, `FROM_LIST_{2,3,8}`.
+
+### C lookups
+
+Both read in full.
+
+### Glitch candidates and narrowed domains
+
+None.
+
+### Declarations added or missing
+
+Services used: `PlayerWorld::attack_on(player, None)`, `PlayerStatesWorld::jump_is_airborne`.
+
+### After the review (coordinator's addendum)
+
+A new specification `lifecycle_classes_depth.toml` (`medium_class` only, the submarine in the water at depths 45 to 80 with the specials 49.999, 50, 50.001 and 75.5; 1,000 cases, 0 mismatches; `SPEC_DEPTH` of the lifecycle_player adapter) catches the mutant of the depth bound (func_800F40EC-2, 46 mismatches under it). The mutant of the egg's first `set_collidable(true)` (suegg_entrypoint_9-2) is not observable in the oracle: the flag is cleared again in the same function and the sweep between is a stub that logs only pointers.

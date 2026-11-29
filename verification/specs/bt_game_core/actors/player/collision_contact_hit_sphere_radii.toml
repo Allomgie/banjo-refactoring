@@ -28,6 +28,13 @@ fields = [
 ]
 
 [[layout]]
+name = "OutList"
+size = 4
+fields = [
+  { offset = 0x0, type = "ptr", name = "list" },
+]
+
+[[layout]]
 name = "MarkerBlock"
 size = 0x1C
 fields = [
@@ -52,3 +59,15 @@ inputs = [
 ]
 allow = ["func_8009E138"]
 traps = "float_to_int"
+
+[[function]]
+original = "func_8008E9B8"
+rust = "Player::hit_sphere_list"
+returns = "i32"
+inputs = [
+  { name = "player", type = "Player*" },
+  { name = "out", type = "OutList*" },
+]
+allow = ["func_8008E4B8", "func_8009E138"]
+traps = "float_to_int"
+notes = "Step K1b: stores the address of the radii list through its argument and answers the count 3."

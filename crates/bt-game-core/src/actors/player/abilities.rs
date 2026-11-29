@@ -24,6 +24,8 @@ use crate::actors::player::PlayerSlot;
 use crate::actors::player::PlayerStateId;
 use crate::actors::player::PlayersState;
 use crate::actors::player::ShoesMode;
+use crate::subsystems::collision::area::AreaFilter;
+use crate::subsystems::collision::{Asker, CollisionQuerier, CollisionWorld};
 use bt_core::math::vec3::Vec3;
 
 /// The scratch block of the taxi pack's flight (`D_80136BC0`, 0x28 bytes;
@@ -121,4 +123,44 @@ pub fn area_hit_filter<W: PlayersState + ActorWorld>(
         PlayerStateId::BEAK_BARGE => i32::from(behaviour & 1 << 16 == 0),
         _ => 1,
     }
+}
+
+/// The area hit as the collision's own query makes it (`func_80109C4C`, 4b's
+/// `hit_markers_in_radius_as`), for the player's hit on everything within a radius.
+pub trait AreaHitWorld: Sized {
+    /// Strikes every marker within `radius` of `point` as `kind` by the attacker's marker, through
+    /// the shot's contact slot; `filter` (with `filter_word`) decides which actors are spared.
+    fn strike_area(
+        &mut self,
+        point: &Vec3,
+        radius: f32,
+        filter: AreaFilter<Self>,
+        filter_word: i32,
+        attacker: MarkerId,
+        kind: u16,
+    );
+}
+
+/// The player's hit on everything within a radius (`func_8008EEC4`): the collision is asked in the
+/// player's name, every marker within `radius` of `point` is struck as `kind` by the player's own
+/// marker, [`area_hit_filter`] decides which actors the hit spares, and the collision is no longer
+/// asked in the player's name. The radius is a float throughout (Q-4c6-7).
+///
+/// # Panics
+///
+/// For a slot that holds no player, and for a player without a marker (the original hands the
+/// marker word on as it is).
+#[doc(alias = "func_8008EEC4")]
+pub fn area_hit<W>(world: &mut W, player: PlayerSlot, point: &Vec3, radius: f32, kind: u16)
+where
+    W: PlayersState + ActorWorld + CollisionWorld + AreaHitWorld,
+{
+    let marker = world
+        .player(player)
+        .marker
+        .marker()
+        .unwrap_or_else(|| panic!("area_hit: the player of slot {} has no marker", player.0));
+    world.set_querier(CollisionQuerier::PLAYER, Asker::Player(player));
+    world.strike_area(point, radius, area_hit_filter::<W>, player.0, marker, kind);
+    world.clear_querier();
 }

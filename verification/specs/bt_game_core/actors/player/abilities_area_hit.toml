@@ -1,0 +1,56 @@
+# Harness specification for bt_game_core::actors::player::abilities (the player's area hit)
+# (docs/VERIFICATION.md §4; wave 4c step K1b, plan g6/abilities.md C6): func_8008EEC4 of
+# core2/1E68670.c.
+#
+# The original sets the collision's asker (func_800CB840: mode 1, the player's slot, the word at
+# +0x184), strikes every marker within the radius as the kind (func_80109C4C, 4b's
+# hit_markers_in_radius_as, with the filter func_8008EE1C, the slot, the player's marker
+# (func_8008E938: the word behind the player's pointer at +0xC) and the kind) and clears the asker
+# (func_800CB870). The three calls are stubs; the marker word runs for real. K&R: the radius
+# travels as a word (Q-4c6-7), here its float bits.
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+module = "bt_game_core::actors::player::abilities::area_hit"
+tu = "core2/1E68670.c"
+verification = "snapshot"
+callees = "function"
+cases = 500
+
+[[layout]]
+name = "Point"
+size = 12
+fields = [
+  { offset = 0x0, type = "f32[3]", name = "xyz", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] },
+]
+
+[[layout]]
+name = "MarkerBlock"
+size = 4
+fields = [
+  { offset = 0x0, type = "i32", name = "marker", range = [0.0, 255.0], special = [0, 1, 255] },
+]
+
+[[layout]]
+name = "PlayerState"
+size = 0x19C
+fields = [
+  { offset = 0xC, type = "ptr", name = "marker", points_to = "MarkerBlock" },
+  { offset = 0x184, type = "i32", name = "slot", range = [0.0, 7.0], special = [0, 1, 7] },
+]
+
+[[function]]
+original = "func_8008EEC4"
+rust = "area_hit"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "point", type = "Point*" },
+  { name = "radius", type = "f32", range = [0.0, 400.0], special = [0.0, -0.0, 1.0, 50.0] },
+  { name = "kind", type = "i32", range = [0.0, 1023.0], special = [0, 1, 0x270, 1023] },
+]
+allow = ["func_8008E938"]
+stubs = [
+  { callee = "func_800CB840", args = ["i32", "i32"] },
+  { callee = "func_80109C4C", args = ["f32[3]", "f32", "i32", "u32", "i32", "i32", "i32"] },
+  { callee = "func_800CB870", args = [] },
+]
+notes = "The collision's asker is the player (mode 1, its slot); every marker within the radius is struck as the kind through the shot slot (2) by the player's marker, with the filter of the player's area hits; then the asker is cleared."

@@ -1,6 +1,7 @@
 # Harness specification for bt_game_core::actors::player::party::roster (the search by
 # transformation) (docs/VERIFICATION.md §4; wave 4c step K1a, plan g1/party_roster.md F21):
-# plsu_entrypoint_1 (Players::slot_of) of overlays/pl/su.c.
+# plsu_entrypoint_1 (Players::slot_of) and, wave 4c step K1b, plsu_entrypoint_2 (Players::both_apart)
+# of overlays/pl/su.c.
 #
 # The original walks the slots 0 to func_800F5898() (8): a slot counts if func_800F6BE4 says it
 # holds a player and func_800F5410 (the byte +0x29 of the player's common block) equals the
@@ -56,3 +57,11 @@ inputs = [
   { name = "transformation", type = "i32", range = [0.0, 255.0], special = [0, 1, 0xA, 0xB, 0x11, 0xFF] },
 ]
 notes = "The first slot whose player has the transformation, -1 for none."
+
+[[function]]
+original = "plsu_entrypoint_2"
+rust = "Players::both_apart"
+returns = "i32"
+allow = ["plsu_entrypoint_1", "func_800F5898", "func_800F6BE4", "func_800F5410", "func_800A3274"]
+inputs = []
+notes = "A player of Banjo (0xA) and a player of Kazooie (0xB) both exist (split up): 1, else 0."

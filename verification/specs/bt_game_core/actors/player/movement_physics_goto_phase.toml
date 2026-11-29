@@ -72,3 +72,12 @@ inputs = [
 ]
 allow = ["baphysics_set_target_horizontal_velocity", "func_8009BA9C", "func_800EFD24", "func_800EE7F8"]
 notes = "Idle and arrived stop the walk and clear the velocity; the phase is stored."
+
+[[function]]
+original = "bamovegoto_entrypoint_5"
+rust = "Physics::leave_goto"
+inputs = [
+  { name = "player", type = "Player*" },
+]
+allow = ["baphysics_set_target_horizontal_velocity", "func_8009BA9C", "func_800EFD24", "func_800EE7F8"]
+notes = "Leaves the goto mode: the phase idle (the walk stops, the velocity is cleared)."

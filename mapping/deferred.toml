@@ -102,16 +102,6 @@ wave = 4
 reason = "The drawing of a frame is a sequence of calls into the game that append to the frame's list. Stubs in their place would compare an empty frame (porting guide §6.9: a callee that writes into the list cannot be a stub), so both functions wait until those callees are ported. What they need of this module is ported and verified: the buffers and their swap, the frame set-up (Screen::begin_frame, end_frame), the binding of a pane and the release marks. The two osWritebackDCache calls of func_800A73F4 (the matrices and vertices of the frame) have no counterpart in the port; the if on func_8001BD50 with func_800A7FD4 (do_tidy) in func_800A7840 is defragmentation and is dropped."
 
 [[deferred]]
-module = "bt_game::actors::player::abilities::eggs::motion"
-tu = "overlays/su/eggmove.c"
-functions = ["func_8080012C_sueggmove"]
-waits_for = []
-waits_for_step = ["the egg world's collision: `CollisionState` and `CollisionWorld` in the egg bounds, a stub triangle whose surface word is read at +8, and the hook function pointer logged as a stub argument of func_800EA600 and func_800EA614"]
-where = "src/actors/player/abilities/eggs/motion.rs"
-wave = 4
-reason = "The port is the egg's `step` (plan g6/eggs, the motion rows). K1a (2026-11-28) ported the other 100 of its 102 functions; this one needs the egg world's collision, which neither K0-F nor K1a declared."
-
-[[deferred]]
 module = "bt_game::actors::player::appearance::backpack"
 tu = "overlays/ba/ckpack.c"
 functions = ["babackpack_entrypoint_3"]

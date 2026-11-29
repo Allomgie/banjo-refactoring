@@ -95,3 +95,30 @@ None beyond the two bodies.
 ### Declarations added or missing
 
 None.
+
+## Wave 4c step K1b
+
+Plan `g2/vitals`: 2 functions (`HealthTable::refill_on_change`, `Player::make_invulnerable_briefly`).
+
+### Functions: cases, traps, mismatches
+
+| Original | Rust item | Cases | Traps | Undefined | Mismatches |
+|---|---|---|---|---|---|
+| `func_800D5034` | `HealthTable::refill_on_change` | 600 | 0 | 0 | 0 |
+| `func_8009BD88` | `Player::make_invulnerable_briefly` | 500 | 0 | 0 | 0 |
+
+### Deviations from the plan
+
+`refill_on_change` reads the raw ids and writes through `set_current`.
+
+### C lookups
+
+Both read in full.
+
+### Glitch candidates and narrowed domains
+
+`refill_on_change` panics `refill_on_change: the health table has no entry N` for ids above 0x14.
+
+### Declarations added or missing
+
+Private constant `BRIEF_INVULNERABILITY` 0.6.

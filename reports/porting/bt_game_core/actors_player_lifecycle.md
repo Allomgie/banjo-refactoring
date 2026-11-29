@@ -108,3 +108,29 @@ Mismatches found while writing the specifications: the copy and normalising help
 ### Declarations added or missing
 
 `lifecycle::OverlayWorld` (trait, two methods).
+
+## Wave 4c step K1b
+
+Plan `g2/lifecycle`: 1 function (`Player::set_control_lock`).
+
+### Functions: cases, traps, mismatches
+
+| Original | Rust item | Cases | Traps | Undefined | Mismatches |
+|---|---|---|---|---|---|
+| `func_800F457C` | `Player::set_control_lock` | 506 | 0 | 0 | 0 |
+
+### Deviations from the plan
+
+None.
+
+### C lookups
+
+None.
+
+### Glitch candidates and narrowed domains
+
+None.
+
+### Declarations added or missing
+
+None.

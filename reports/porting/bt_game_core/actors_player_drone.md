@@ -63,3 +63,96 @@ None: the plan names no entry of `mapping/deferred.toml` for these functions.
 - `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test` (1279 crate unit tests), `python3 -B tools/lint_port.py` (0 findings), `python3 -B tools/check_mapping.py tree` and `coverage` (0 problems), `python3 -B tools/spec_skeleton.py --check` (0 markers), `cargo doc --no-deps -p bt_game_core` with `RUSTDOCFLAGS=-D warnings`: all pass.
 - Runner: `cargo fmt`, `cargo clippy --release --all-targets -- -D warnings`, `cargo test --release -p port_tests --test actors_player_drone -- --nocapture`: pass, 0 mismatches in every row above (500 cases per row at least).
 - The whole suite (`gate_full.sh 2 --no-stamp`) and the mutation job run once for all 19 plans of this step; their results are in the final answer to the coordinator.
+
+## Wave 4c step K1b
+
+Plan `g3/drone`: `request_drone` with `DroneRequest` (the 13 entry points and `func_80800348_badrone` are one Rust function).
+
+### Functions: cases, traps, mismatches
+
+| Original | Rust item | Cases | Traps | Undefined | Mismatches |
+|---|---|---|---|---|---|
+| `badrone_entrypoint_17` | `request_drone` | 100 | 0 | 0 | 0 |
+| `badrone_entrypoint_17` | `request_drone` | 100 | 0 | 0 | 0 |
+| `badrone_entrypoint_17` | `request_drone` | 100 | 0 | 0 | 0 |
+| `badrone_entrypoint_17` | `request_drone` | 100 | 0 | 0 | 0 |
+| `badrone_entrypoint_18` | `request_drone` | 103 | 0 | 0 | 0 |
+| `badrone_entrypoint_18` | `request_drone` | 103 | 0 | 0 | 0 |
+| `badrone_entrypoint_18` | `request_drone` | 103 | 0 | 0 | 0 |
+| `badrone_entrypoint_18` | `request_drone` | 103 | 0 | 0 | 0 |
+| `badrone_entrypoint_19` | `request_drone` | 100 | 0 | 0 | 0 |
+| `badrone_entrypoint_19` | `request_drone` | 100 | 0 | 0 | 0 |
+| `badrone_entrypoint_19` | `request_drone` | 100 | 0 | 0 | 0 |
+| `badrone_entrypoint_19` | `request_drone` | 100 | 0 | 0 | 0 |
+| `badrone_entrypoint_20` | `request_drone` | 132 | 0 | 0 | 0 |
+| `badrone_entrypoint_20` | `request_drone` | 132 | 0 | 0 | 0 |
+| `badrone_entrypoint_20` | `request_drone` | 132 | 0 | 0 | 0 |
+| `badrone_entrypoint_20` | `request_drone` | 132 | 0 | 0 | 0 |
+| `badrone_entrypoint_21` | `request_drone` | 100 | 0 | 0 | 0 |
+| `badrone_entrypoint_21` | `request_drone` | 100 | 0 | 0 | 0 |
+| `badrone_entrypoint_21` | `request_drone` | 100 | 0 | 0 | 0 |
+| `badrone_entrypoint_21` | `request_drone` | 100 | 0 | 0 | 0 |
+| `badrone_entrypoint_22` | `request_drone` | 108 | 0 | 0 | 0 |
+| `badrone_entrypoint_22` | `request_drone` | 108 | 0 | 0 | 0 |
+| `badrone_entrypoint_22` | `request_drone` | 108 | 0 | 0 | 0 |
+| `badrone_entrypoint_22` | `request_drone` | 108 | 0 | 0 | 0 |
+| `badrone_entrypoint_24` | `request_drone` | 100 | 0 | 0 | 0 |
+| `badrone_entrypoint_24` | `request_drone` | 100 | 0 | 0 | 0 |
+| `badrone_entrypoint_24` | `request_drone` | 100 | 0 | 0 | 0 |
+| `badrone_entrypoint_24` | `request_drone` | 100 | 0 | 0 | 0 |
+| `badrone_entrypoint_25` | `request_drone` | 100 | 0 | 0 | 0 |
+| `badrone_entrypoint_25` | `request_drone` | 100 | 0 | 0 | 0 |
+| `badrone_entrypoint_25` | `request_drone` | 100 | 0 | 0 | 0 |
+| `badrone_entrypoint_25` | `request_drone` | 100 | 0 | 0 | 0 |
+| `badrone_entrypoint_26` | `request_drone` | 100 | 0 | 0 | 0 |
+| `badrone_entrypoint_26` | `request_drone` | 100 | 0 | 0 | 0 |
+| `badrone_entrypoint_26` | `request_drone` | 100 | 0 | 0 | 0 |
+| `badrone_entrypoint_26` | `request_drone` | 100 | 0 | 0 | 0 |
+| `badrone_entrypoint_27` | `request_drone` | 100 | 0 | 0 | 0 |
+| `badrone_entrypoint_27` | `request_drone` | 100 | 0 | 0 | 0 |
+| `badrone_entrypoint_27` | `request_drone` | 100 | 0 | 0 | 0 |
+| `badrone_entrypoint_27` | `request_drone` | 100 | 0 | 0 | 0 |
+| `badrone_entrypoint_28` | `request_drone` | 100 | 0 | 0 | 0 |
+| `badrone_entrypoint_28` | `request_drone` | 100 | 0 | 0 | 0 |
+| `badrone_entrypoint_28` | `request_drone` | 100 | 0 | 0 | 0 |
+| `badrone_entrypoint_28` | `request_drone` | 100 | 0 | 0 | 0 |
+| `func_80800348_badrone` | `request_drone` | 101 | 0 | 0 | 0 |
+| `func_80800348_badrone` | `request_drone` | 101 | 0 | 0 | 0 |
+| `func_80800348_badrone` | `request_drone` | 101 | 0 | 0 | 0 |
+| `func_80800348_badrone` | `request_drone` | 101 | 0 | 0 | 0 |
+| `func_80800348_badrone` | `request_drone` | 101 | 0 | 0 | 0 |
+| `func_80800348_badrone` | `request_drone` | 101 | 0 | 0 | 0 |
+| `func_80800348_badrone` | `request_drone` | 101 | 0 | 0 | 0 |
+| `func_80800348_badrone` | `request_drone` | 101 | 0 | 0 | 0 |
+| `func_80800348_badrone` | `request_drone` | 101 | 0 | 0 | 0 |
+| `func_80800348_badrone` | `request_drone` | 101 | 0 | 0 | 0 |
+| `func_80800348_badrone` | `request_drone` | 101 | 0 | 0 | 0 |
+| `func_80800348_badrone` | `request_drone` | 101 | 0 | 0 | 0 |
+| `func_80800348_badrone` | `request_drone` | 101 | 0 | 0 | 0 |
+| `func_80800348_badrone` | `request_drone` | 101 | 0 | 0 | 0 |
+| `func_80800348_badrone` | `request_drone` | 101 | 0 | 0 | 0 |
+| `func_80800348_badrone` | `request_drone` | 101 | 0 | 0 | 0 |
+| `func_80800348_badrone` | `request_drone` | 101 | 0 | 0 | 0 |
+| `func_80800348_badrone` | `request_drone` | 101 | 0 | 0 | 0 |
+| `func_80800348_badrone` | `request_drone` | 101 | 0 | 0 | 0 |
+| `func_80800348_badrone` | `request_drone` | 101 | 0 | 0 | 0 |
+
+### Deviations from the plan
+
+`_23` and `_29` are not in the plan but are variants of `request_drone`: covered too. The captor is a `MarkerId(u8)` where the original keeps a word: drawn 0..255, written back only for `_18`.
+
+### C lookups
+
+None.
+
+### Glitch candidates and narrowed domains
+
+None.
+
+### Declarations added or missing
+
+`DroneBounds`, `DroneRequest`.
+
+### After the review (coordinator's addendum)
+
+`drone_k1b.toml` loads its overlays by `overlays = ["badrone", "badata"]` instead of a primary `overlay`: its 15 entries do not return when the runner's i20 sweep relocates the overlay without the player's state, which pulled the sweep under its threshold (87.6 %). The drone oracle stays at 0 mismatches.

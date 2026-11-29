@@ -25,16 +25,27 @@
 //! - The plan's private functions (`start_sprite`, `advance_sprite`) are public here: the oracle
 //!   adapter lives in another crate.
 
+use super::motion::{init_motion, update_motion};
 use crate::actors::framework::array::ActorIndex;
+use crate::actors::framework::kind::ActorId;
 use crate::actors::framework::markers::MarkerId;
+use crate::actors::framework::markers::set_collidable;
 use crate::actors::framework::world::{ActorWorld, EngineWorld, MusicWorld};
-use crate::actors::player::{EggKind, PlayerSlot, PlayersState};
+use crate::actors::player::api::PlayerWorld;
+use crate::actors::player::party::PartyWorld;
+use crate::actors::player::state_machine::StateMachineWorld;
+use crate::actors::player::{EggKind, InterruptId, PlayerSlot, PlayersState};
 use crate::session::SessionWorld;
+use crate::subsystems::cheats::{Cheat, CheatWorld};
+use crate::subsystems::collision::{Asker, CollisionState, CollisionWorld};
+use crate::subsystems::combat::CombatWorld;
 use crate::subsystems::physics::steps::Motion;
 use crate::subsystems::progress::{GameFlag, ProgressWorld};
+use crate::world::manager::{ManagerWorld, MapOptions};
 use bt_core::math::float::truncate_to_i32;
+use bt_core::math::geometry::segment_cylinder_intersection_shared_output;
 use bt_core::math::scalar::fmod;
-use bt_core::math::vec3::{Vec3, subtract};
+use bt_core::math::vec3::{Vec3, distance_squared, subtract};
 use bt_render::lighting::light_list::LightId;
 
 /// T1. Data block 0 of every egg kind (0x4C bytes). The kinds of U5 use the same type (their own
@@ -482,6 +493,362 @@ const BOUNCE_SOUND_POOL: i32 = 8;
 pub fn bounce_sound<W: EggActorBounds>(world: &mut W, actor: ActorIndex) {
     let position = world.actors().get(actor).position;
     world.play_pooled_sound(BOUNCE_SOUND_POOL, false, &position, EggSound::Bounce);
+}
+
+/// What an egg's launch asks of the homing missile code (4d's `sumissilehome`): the egg's
+/// [`Homing`] block is [`EggState::homing`]; the world's code reads and writes it.
+pub trait EggHomingWorld {
+    /// Makes the egg's block a homing missile's (`_sumissilehome_entrypoint_0`).
+    fn start_homing(&mut self, egg: ActorIndex);
+    /// Names the player whose targets the missile looks for (`_sumissilehome_entrypoint_3`).
+    fn set_homing_searcher(&mut self, egg: ActorIndex, owner: PlayerSlot);
+    /// Sets the kind of actor the missile tracks, -1 for any (`_sumissilehome_entrypoint_1`).
+    fn track_homing_actors(&mut self, egg: ActorIndex, kind: i32);
+    /// Sets how far the missile may turn (`_sumissilehome_entrypoint_2`).
+    fn limit_homing_turn(&mut self, egg: ActorIndex, limit: f32);
+    /// Starts the homing run at the two speeds (`_sumissilehome_entrypoint_5`).
+    fn start_homing_run(&mut self, egg: ActorIndex, speed: f32, turn_speed: f32);
+    /// Steers the missile for the frame (`_sumissilehome_entrypoint_6`).
+    fn steer_homing(&mut self, egg: ActorIndex);
+}
+
+/// What the egg's path test asks of the player code: the volume of a player's body.
+pub trait EggPathWorld {
+    /// The radius and the height of the player's body (`func_800F551C`; its middle output is
+    /// not used).
+    fn player_volume(&mut self, player: PlayerSlot) -> (f32, f32);
+    /// The radius and the height of the player's body in the first-person aim
+    /// (`_bsfirstp_entrypoint_7`).
+    fn first_person_volume(&mut self, player: PlayerSlot) -> (f32, f32);
+}
+
+/// What the egg's spawn asks of the actor framework: a new actor of an id at a point
+/// (`func_80108474`, the spawn with no argument and no yaw).
+pub trait EggSpawnWorld {
+    /// Spawns an actor of the id where the point is; `None` when the actor table is full.
+    fn spawn_egg_actor(&mut self, id: ActorId, at: &Vec3) -> Option<ActorIndex>;
+}
+
+/// What the egg's hit test asks of the collision: the first marker on a sweep
+/// (`func_800CD820`).
+pub trait EggSweepWorld {
+    /// The first marker a sphere of the radius meets on its way from one point to another, as
+    /// the asker's marker.
+    fn first_marker_on_sweep(
+        &mut self,
+        asker: MarkerId,
+        from: &Vec3,
+        to: &Vec3,
+        radius: f32,
+    ) -> Option<MarkerId>;
+}
+
+/// What an egg kind's launch needs of the world: the clip against the map and the spawn.
+pub trait EggLaunchBounds:
+    EggActorBounds
+    + PlayersState
+    + PlayerWorld
+    + CheatWorld
+    + EggHomingWorld
+    + EggSpawnWorld
+    + CollisionWorld
+{
+}
+
+impl<W> EggLaunchBounds for W where
+    W: EggActorBounds
+        + PlayersState
+        + PlayerWorld
+        + CheatWorld
+        + EggHomingWorld
+        + EggSpawnWorld
+        + CollisionWorld
+{
+}
+
+/// What the egg library's hit test and spawn need of the world.
+pub trait EggHitBounds:
+    EggActorBounds
+    + PlayersState
+    + PlayerWorld
+    + PartyWorld
+    + StateMachineWorld
+    + CollisionWorld
+    + CombatWorld
+    + ManagerWorld
+    + EggPathWorld
+    + EggSweepWorld
+{
+}
+
+impl<W> EggHitBounds for W where
+    W: EggActorBounds
+        + PlayersState
+        + PlayerWorld
+        + PartyWorld
+        + StateMachineWorld
+        + CollisionWorld
+        + CombatWorld
+        + ManagerWorld
+        + EggPathWorld
+        + EggSweepWorld
+{
+}
+
+/// The map option that makes the players' bodies hit by eggs (`func_800EA068(0x4000)`).
+const EGGS_HIT_PLAYERS: MapOptions = MapOptions::PLAYERS_HIT_PLAYERS;
+/// The map option of the first-person aim (`func_800EA068(8)`).
+const FIRST_PERSON_MAP: MapOptions = MapOptions(0x8);
+/// The interrupt a player gets from an egg that hits it.
+const EGG_HIT_INTERRUPT: InterruptId = InterruptId(0x47);
+/// The mode in which the collision is asked in an egg's name.
+const EGG_QUERIER_MODE: i16 = 3;
+/// How far from its path an egg meets a prop.
+const EGG_REACH: f32 = 38.0;
+/// The cheat that makes the eggs home in (`func_800D3E40(0xC)`).
+const HOMING_CHEAT: Cheat = Cheat(0xC);
+/// The game flag that turns the homing of the eggs off again (`func_800DA298(0xA31)`).
+const HOMING_OFF_FLAG: GameFlag = GameFlag(0xA31);
+/// How far a homing egg may turn (the bits `0x45BB8000` the original passes).
+const HOMING_TURN_LIMIT: f32 = 6000.0;
+/// The speeds a homing egg's run starts at.
+const HOMING_RUN: (f32, f32) = (4500.0, 1400.0);
+
+/// The player whose body the egg's path this frame crosses, the nearest to where the egg was; a
+/// player that is not in play and the egg's owner are skipped. Only on maps where the players
+/// hit each other (`func_80800390_suegg`).
+#[must_use]
+#[doc(alias = "func_80800390_suegg")]
+pub fn player_in_path<W: EggHitBounds>(world: &mut W, actor: ActorIndex) -> Option<PlayerSlot> {
+    if !world.map_has(EGGS_HIT_PLAYERS) {
+        return None;
+    }
+    let from = previous_position(world, actor);
+    let to = world.actors().get(actor).position;
+    let owner = world.egg_state(actor).owner;
+    let first_person = world.map_has(FIRST_PERSON_MAP);
+    let mut found: Option<(PlayerSlot, f32)> = None;
+    // The original asks for the number of slots at every turn of the loop.
+    let mut index = 0;
+    while index < world.slot_count() {
+        let slot = PlayerSlot(index);
+        index += 1;
+        if !world.is_present(slot) || slot == owner {
+            continue;
+        }
+        let at = world.player_position_of(slot);
+        let distance = distance_squared(&at, &from);
+        if found.is_some_and(|(_, nearest)| distance >= nearest) {
+            continue;
+        }
+        let (radius, height) = if first_person {
+            world.first_person_volume(slot)
+        } else {
+            world.player_volume(slot)
+        };
+        let mut hit_point = Vec3::ZERO;
+        if segment_cylinder_intersection_shared_output(
+            &from,
+            &to,
+            &at,
+            radius,
+            height,
+            &mut hit_point,
+        ) {
+            found = Some((slot, distance));
+        }
+    }
+    found.map(|(slot, _)| slot)
+}
+
+/// [`hit_test_as`] with the deflection (`suegg_entrypoint_8`).
+#[doc(alias = "suegg_entrypoint_8")]
+pub fn hit_test<W: EggHitBounds>(world: &mut W, actor: ActorIndex) -> bool {
+    hit_test_as(world, actor, true)
+}
+
+/// Tests what the egg hit on its way this frame, a prop or a player, whichever is nearer to where
+/// the egg was (the prop when they are as near). A prop is deflected (`deflect`) or finishes the
+/// egg; a player gets the interrupt and finishes the egg. Returns whether the egg is finished,
+/// also when it was before (`suegg_entrypoint_9`).
+///
+/// # Panics
+/// With "eggs: the actor has no marker" for an actor without a marker.
+#[doc(alias = "suegg_entrypoint_9")]
+pub fn hit_test_as<W: EggHitBounds>(world: &mut W, actor: ActorIndex, deflect: bool) -> bool {
+    let mut player = player_in_path(world, actor);
+    let marker = marker_of(world, actor);
+    world.set_querier(EGG_QUERIER_MODE, Asker::Actor(actor));
+    world.markers_mut().get_mut(marker).centre.y = 0;
+    let previous = previous_position(world, actor);
+    set_collidable(world, actor, true);
+    let position = world.actors().get(actor).position;
+    let mut prop = world.first_marker_on_sweep(marker, &previous, &position, EGG_REACH);
+    if let (Some(prop_marker), Some(slot)) = (prop, player) {
+        let prop_actor = world.actors().of_marker(world.markers(), prop_marker);
+        let prop_distance = distance_squared(&previous, &world.actors().get(prop_actor).position);
+        let player_at = world.player_position_of(slot);
+        if distance_squared(&previous, &player_at) < prop_distance {
+            prop = None;
+        } else {
+            player = None;
+        }
+    }
+    if let Some(prop_marker) = prop {
+        if deflect {
+            let _ = world.resolve_hit(Some(marker), prop_marker);
+        } else {
+            finish_flag(world, actor);
+        }
+    }
+    if let Some(slot) = player {
+        let _ = world.send_interrupt_from(slot, EGG_HIT_INTERRUPT, Some(marker));
+        finish_flag(world, actor);
+    }
+    world.clear_querier();
+    set_collidable(world, actor, false);
+    world.egg_state(actor).flags.0 & EggFlags::FINISHED.0 != 0
+}
+
+/// Sets the egg's finished bit.
+fn finish_flag<W: EggActorBounds>(world: &mut W, actor: ActorIndex) {
+    let state = world.egg_state_mut(actor);
+    state.flags = EggFlags(state.flags.0 | EggFlags::FINISHED.0);
+}
+
+/// Spawns an egg of the kind of actor `id` at a point for a player: its sprite starts, its age,
+/// timer and surface are cleared, its motion rests, and with the homing cheat on (and its flag
+/// still clear) it is a homing missile of the player's; its marker is not collidable, and the egg
+/// of a player in the first-person class (or with the flag 0x17) is not drawn by the near-camera
+/// layer (the behaviour bit 20) (`suegg_entrypoint_11`).
+///
+/// # Panics
+/// With "eggs: no actor for the egg" when the actor table is full (the original reads through
+/// NULL).
+#[doc(alias = "suegg_entrypoint_11")]
+pub fn spawn_egg<W>(world: &mut W, id: ActorId, at: &Vec3, owner: PlayerSlot) -> ActorIndex
+where
+    W: EggActorBounds + PlayersState + PlayerWorld + CheatWorld + EggHomingWorld + EggSpawnWorld,
+{
+    let actor = world
+        .spawn_egg_actor(id, at)
+        .expect("eggs: no actor for the egg");
+    start_sprite(world, actor);
+    let state = world.egg_state_mut(actor);
+    state.owner = owner;
+    state.surface = 0;
+    state.homing_mode = HomingMode::Off;
+    state.trail_timer = 0.0;
+    state.age = 0.0;
+    if world.cheat_active(HOMING_CHEAT) && !world.progress_flag(HOMING_OFF_FLAG) {
+        world.start_homing(actor);
+        world.set_homing_searcher(actor, owner);
+        world.track_homing_actors(actor, -1);
+        world.limit_homing_turn(actor, HOMING_TURN_LIMIT);
+        world.egg_state_mut(actor).homing_mode = HomingMode::Starting;
+    }
+    init_motion(world, actor);
+    set_collidable(world, actor, false);
+    if world.in_first_person_class_of(owner) || world.has_flag_17(owner) {
+        world.actors_mut().get_mut(actor).behaviour.0 &= !EGG_BEHAVIOUR_BIT;
+    }
+    actor
+}
+
+/// The behaviour bit (20) that is cleared for an egg of a player in the first-person class.
+const EGG_BEHAVIOUR_BIT: u32 = 1 << 20;
+
+/// The egg's frame: the homing run starts and steers it, the motion steps, the sprite and the
+/// light follow, and the age grows by the frame's time (`suegg_entrypoint_16`).
+#[doc(alias = "suegg_entrypoint_16")]
+pub fn update<W>(world: &mut W, actor: ActorIndex)
+where
+    W: EggActorBounds + CollisionState + CollisionWorld + EggHomingWorld,
+{
+    match world.egg_state(actor).homing_mode {
+        HomingMode::Off => {}
+        mode => {
+            if mode == HomingMode::Starting {
+                world.egg_state_mut(actor).homing_mode = HomingMode::On;
+                world.start_homing_run(actor, HOMING_RUN.0, HOMING_RUN.1);
+            }
+            world.steer_homing(actor);
+        }
+    }
+    update_motion(world, actor);
+    advance_sprite(world, actor);
+    follow_light(world, actor);
+    let delta = world.frame_time().delta();
+    world.egg_state_mut(actor).age += delta;
+}
+
+/// Removes the egg for a player that is busy, silently: the quiet bit is set and the egg is
+/// removed with its burst. Not in multiplayer. Returns whether it did (`func_80800DC0_suegg`).
+#[doc(alias = "func_80800DC0_suegg")]
+pub fn remove_if_player_out<W: EggActorBounds + EggBurstWorld + PlayersState + PlayerWorld>(
+    world: &mut W,
+    actor: ActorIndex,
+    player: PlayerSlot,
+) -> bool {
+    if world.in_multiplayer() || !world.is_busy(player) {
+        return false;
+    }
+    let state = world.egg_state_mut(actor);
+    state.flags = EggFlags(state.flags.0 | EggFlags::QUIET.0);
+    finish(world, actor);
+    true
+}
+
+/// Removes the egg with its burst (`suegg_entrypoint_3`).
+#[doc(alias = "suegg_entrypoint_3")]
+pub fn finish<W: EggActorBounds + EggBurstWorld + PlayersState>(world: &mut W, actor: ActorIndex) {
+    remove(world, actor, true);
+}
+
+/// The first update of the fire egg and the like: the egg of a player that is busy is removed;
+/// else its marker sets off triggers (`suegg_entrypoint_5`).
+///
+/// # Panics
+/// With "eggs: the actor has no marker" for an actor without a marker.
+#[doc(alias = "suegg_entrypoint_5")]
+pub fn first_update<W: EggActorBounds + EggBurstWorld + PlayersState + PlayerWorld>(
+    world: &mut W,
+    actor: ActorIndex,
+) {
+    let owner = world.egg_state(actor).owner;
+    if !remove_if_player_out(world, actor, owner) {
+        let marker = marker_of(world, actor);
+        world
+            .markers_mut()
+            .get_mut(marker)
+            .packed
+            .set_touches_triggers(true);
+    }
+}
+
+/// Gives the egg back to the main player when it is picked up: the kind's sparkle and jingle, one
+/// of the kind's item for the main player, and the actor goes (`sueggmisc_entrypoint_1`).
+///
+/// # Panics
+/// As [`EggTypes::row`](super::types::EggTypes::row).
+#[doc(alias = "sueggmisc_entrypoint_1")]
+pub fn collect<W>(world: &mut W, actor: ActorIndex)
+where
+    W: EggActorBounds
+        + PlayersState
+        + EggSparkleWorld
+        + MusicWorld
+        + PartyWorld
+        + StateMachineWorld,
+{
+    let this = world.actors().get(actor);
+    let (id, position) = (this.ids.actor_id(), this.position);
+    let kind = world.players().egg_types.kind_of_actor_id(i32::from(id.0));
+    egg_sparkle(world, &position, kind);
+    let player = world.main_player();
+    let item = world.players().egg_types.item(kind);
+    world.give_item(player, i32::from(item), 1);
+    world.framework_mut().mark_for_deletion(actor);
 }
 
 #[cfg(test)]

@@ -688,6 +688,10 @@ Bugs in the game itself (category G) are not listed here; they are in
 | `core2/1E6B700.c` | `func_80091EF0` | Declared `int` but has no `return`; no caller reads it, the port returns nothing | oracle, 2026-11-30 |
 | `core2/1E6B700.c` | `func_80091EC8` | Stores the byte 0 and then `func_80091F74(player, 1)` stores 1: the first store is dead (the decompilation's temporary exists only for the match) | oracle, 2026-11-30 |
 | `core2/1E76500.c` | `func_8009CDE0` | Declared to return a value but has no `return`; the callers do not read it, the port returns nothing | oracle, 2026-11-30 |
+| `core2/1E66990.c` | `func_8008DD70` | Declared `void`, but the callee's `v0` reaches the caller as the result; the C reads as if there were none. | porting, 2026-11-29 |
+| `core2/1E66990.c` | `func_8008DD04` | No `return` on the false path: the register still holds 0. | porting, 2026-11-29 |
+| `core2/1E66990.c` | `func_8008D9A4` | Calls `func_800A4CA8()` without an argument although the callee takes the player; works because `$a0` still holds it. | porting, 2026-11-29 |
+| `overlays/ba/hold.c` | `bahold_entrypoint_6` | Reads the held marker from a register the caller leaves set; the C shows no parameter. | porting, 2026-11-29 |
 
 The trial translations were quick and not checked against the assembly; each
 entry should be confirmed before it is acted on.

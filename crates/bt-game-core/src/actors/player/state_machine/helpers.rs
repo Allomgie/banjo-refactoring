@@ -1,14 +1,19 @@
 //! The helpers of the states (`StateHelpers`): decisions, modes, turning, music.
 //!
-//! This step (4c K0-a) ports [`fall_time`] (`func_8009F3BC`), the knockback's flight time; the
-//! other helpers belong to later steps.
+//! This step (4c K0-a) ports [`fall_time`] (`func_8009F3BC`), the knockback's flight time; step
+//! K1b adds [`fall_state`] (`func_8009F354`). The other helpers belong to later steps.
 //!
 //! Equivalence decisions:
 //!
+//! * [`fall_state`] sets the flag before it asks the look-up, and answers `NONE` when the
+//!   falling state is the one the player is in (the answers' callers keep the state then).
 //! * [`fall_time`] steps with the original's sixtieth of a second and the three updates in its
 //!   order (R-4.5a): no closed formula, so every rounding of the `f32` steps is the original's.
 //! * It does not end for an acceleration that never brings the height down (not negative); the
 //!   original does not either.
+
+use crate::actors::player::state_machine::form_data::{FormBounds, falling_state};
+use crate::actors::player::{PlayerFlagId, PlayerSlot, PlayerStateId};
 
 /// helpers T1. +0x12C, 4 bytes.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -33,6 +38,30 @@ pub fn fall_time(height: f32, target_height: f32, velocity: f32, acceleration: f
         velocity += acceleration * STEP;
     }
     time
+}
+
+/// The state a falling player is put into, once: nothing if the flag `FALL_HANDLED` is set; else the
+/// flag is set and the falling state of the player's transformation is handed out, unless the
+/// player is in it already (`NONE`).
+#[doc(alias = "func_8009F354")]
+pub fn fall_state<W: FormBounds>(world: &mut W, player: PlayerSlot) -> PlayerStateId {
+    if !world
+        .player(player)
+        .flags
+        .is_clear(PlayerFlagId::FALL_HANDLED)
+    {
+        return PlayerStateId::NONE;
+    }
+    world
+        .player_mut(player)
+        .flags
+        .set(PlayerFlagId::FALL_HANDLED);
+    let falling = falling_state(world, player);
+    if falling == world.player(player).state.current {
+        PlayerStateId::NONE
+    } else {
+        falling
+    }
 }
 
 #[cfg(test)]

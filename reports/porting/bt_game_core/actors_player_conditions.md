@@ -112,3 +112,36 @@ The 14 bodies in `core2/1E66990.c` (the plan names the calls; read for the order
 ### Declarations added or missing
 
 None.
+
+## Wave 4c step K1b
+
+Plan `g2/conditions`: 7 functions (`can_dive`, `can_enter_first_person`, `is_falling_far`, `in_first_person_class`, `ignores_hits`, `about_to_land`, `on_hazard_floor`).
+
+### Functions: cases, traps, mismatches
+
+| Original | Rust item | Cases | Traps | Undefined | Mismatches |
+|---|---|---|---|---|---|
+| `func_8008D214` | `can_dive` | 500 | 0 | 0 | 0 |
+| `func_8008D9A4` | `can_enter_first_person` | 500 | 0 | 0 | 0 |
+| `func_8008D9A4` | `can_enter_first_person` | 500 | 0 | 0 | 0 |
+| `func_8008DD04` | `Player::is_falling_far` | 500 | 0 | 0 | 0 |
+| `func_8008DD70` | `Player::in_first_person_class` | 500 | 0 | 0 | 0 |
+| `func_8008DD90` | `Player::ignores_hits` | 500 | 0 | 0 | 0 |
+| `func_8008DF8C` | `Player::about_to_land` | 507 | 0 | 0 | 0 |
+| `func_8008E1C4` | `Player::on_hazard_floor` | 500 | 0 | 0 | 0 |
+
+### Deviations from the plan
+
+The plan's `first_person_camera_mode`/`first_person_allowed` are `CameraWorld::first_person_state` plus the new `FirstPersonEntryWorld::camera_is_dynamic`. `func_800A4CA8()` is called without an argument in the original; the port hands the slot and the stub takes `args = []`. `func_8008DD04` has no return on its false path (0) and `func_8008DD70` is `void` (the callee's `v0`): both are category D, replicated.
+
+### C lookups
+
+`func_8008D214`, `D9A4`, `DD04`, `DD90`, `DF8C`, `E1C4` read in full (the first-person entry passes the player pointer to `func_800A4D40`, `isStable`).
+
+### Glitch candidates and narrowed domains
+
+`can_enter_first_person` panics `can_enter_first_person: the player has no dynamic camera` when `dynamic_camera_of` is `None` (the original hands a null on). `func_8008DD90`: the drone mode is drawn 0..15 (the port panics beyond its table).
+
+### Declarations added or missing
+
+New narrow trait `FirstPersonEntryWorld::camera_is_dynamic` (`func_800A4D40`, owner `subsystems::camera::player_control`).
