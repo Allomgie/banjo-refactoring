@@ -25434,19 +25434,6 @@ summary = "The egg's flag byte at +0x39: finished 0x80 (hit or done), quiet 0x40
 # EggItemsWorld, EggLightExit, EggBurstWorld and EggSparkleWorld are interfaces, not types).
 
 [[type]]
-name = "MovementData"
-module = "bt_game::actors::player::movement"
-kind = "struct"
-size = 0x8
-origin = []
-source = "porter"
-confidence = "high"
-summary = "The movement's ROM content held by the world: the physics' default gravity (D_80117EF0) and default terminal velocity (D_80117EF4); the other values of movement_ground.md T3 join it with the functions that read them."
-
-# Wave 4c rest (w2, g6/taxi_pack): the taxi pack's types (PassengersWorld, TaxiServices and PoseCallback
-# are interfaces, not types).
-
-[[type]]
 name = "TaxiPack"
 module = "bt_game::actors::player::abilities::taxi_pack"
 kind = "struct"
@@ -25705,3 +25692,27 @@ rust_type = "i16"
 meaning = "The next volume of the fade-in burst."
 confidence = "high"
 evidence = "Ported in wave 4c rest (g6/taxi_pack); the oracle runs the functions that read and write it."
+
+# Wave 4c rest (w3, g4/movement_ground): the movement's ROM content grows by three entries (the up-facing
+# normal of "no floor" D_8011A890, the prop kinds of the climb search D_80117EB0, the splash's lowest pitch
+# D_80125490); ClimbPropList is the four words of the prop kinds.
+
+[[type]]
+name = "MovementData"
+module = "bt_game::actors::player::movement"
+kind = "struct"
+size = 0x28
+origin = []
+source = "porter"
+confidence = "high"
+summary = "The movement's ROM content held by the world: the physics' default gravity (D_80117EF0) and default terminal velocity (D_80117EF4), the up-facing normal of no floor (D_8011A890), the prop kinds the climb target's search looks for (D_80117EB0) and the splash sound's lowest pitch (D_80125490)."
+
+[[type]]
+name = "ClimbPropList"
+module = "bt_game::actors::player::movement"
+kind = "struct"
+size = 0x10
+origin = []
+source = "porter"
+confidence = "medium"
+summary = "The four words of the prop kinds the climb target's search asks for (D_80117EB0, ROM content): a kind, then the list's end and padding."

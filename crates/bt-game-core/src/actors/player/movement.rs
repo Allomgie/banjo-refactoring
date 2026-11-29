@@ -41,11 +41,18 @@ use bt_core::math::vec3::Vec3;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct GroundTrackerRef(pub PlayerSlot);
 
-/// T3 (part). ROM content of the movement (R-1.10), read at boot and held by the world: the
-/// physics' defaults (`D_80117EF0`, `D_80117EF4`). The other values of `movement_ground.md` T3
-/// join it with the functions that read them.
+/// T3. ROM content of the movement (R-1.10), read at boot and held by the world: the physics'
+/// defaults (`D_80117EF0`, `D_80117EF4`), and (the ground plan's rest) the up-facing normal of a
+/// tracker without a floor, the prop kinds a climb can step onto and the splash's pitch.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct MovementData {
+    /// `D_8011A890`: the normal the tracker stores when it finds no floor.
+    pub no_floor_normal: Vec3,
+    /// `D_80117EB0`: the prop kinds the climb search looks for.
+    pub climb_props: climb_target::ClimbPropList,
+    /// `D_80125490`: the low end of the pitch of the entry splash's sound (the high end is the
+    /// code's 0.75).
+    pub splash_pitch: f32,
     /// `D_80117EF0`.
     pub default_gravity: f32,
     /// `D_80117EF4`.
