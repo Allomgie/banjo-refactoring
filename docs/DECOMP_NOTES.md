@@ -701,6 +701,9 @@ Bugs in the game itself (category G) are not listed here; they are in
 | `core2/1E72180.c` | `func_8009AD88` | An empty function that the free's list still calls once (the 34th step): kept as the step `SwitchesFree` so the stub log of the oracle holds it | oracle, 2026-11-29 |
 | `core2/1ECD170.c` | `func_800F4524` | Written as `flag = (s32 *)(player + 0x17C); flag++; *flag = value;`: it stores the word at +0x180 (`in_transition`) | oracle, 2026-11-29 |
 | `core2/1ECD170.c` | `func_800F3880` | Calls `func_80098E64()` with no argument (K&R, the player stays in `$a0`) and then `heap_free(block)`: the port drops the roster's box | oracle, 2026-11-29 |
+| `overlays/ba/duo.c` | `baduo_entrypoint_2` | Declared in K&R style with a return value but returns nothing for a transformation other than Banjo or Kazooie (v0 stays as it was); the port returns "no partner" | wave 4c rest (w5), 2026-11-29 |
+| `overlays/ba/duo.c` | `baduo_entrypoint_12` | Calls `func_8008E39C()` without an argument; it works only because the register still holds the player at that point, so the original source almost certainly passed the player | wave 4c rest (w5), 2026-11-29 |
+| `overlays/ba/duo.c` | `baduo_entrypoint_16` | Calls `func_800F9098(10, point)` with a meeting point the callee reads from a1 only; the declaration in the header has no second parameter | wave 4c rest (w5), 2026-11-29 |
 
 The trial translations were quick and not checked against the assembly; each
 entry should be confirmed before it is acted on.

@@ -387,10 +387,10 @@ summary = "Banjo/Kazooie 'duo' (split-up and partner) controller (PlayerState+0x
 confidence = "high"
 evidence = "Uses the party/roster API of core2/1ECE0B0 and 1ED2190 (func_800F6224 partner index, func_800F8128/8EE4/911C/9098/90EC), func_801100E4 camera handover (1EE92B0), func_800A3410 set transformation, bs_setState(0x69/0x6A/0x139/0x136/0xE5/0xF9/0x153/0xBA), _bababykaz/_bakaztorpedo/_bsfirstp/_bsstatue entrypoints, _sudialog_entrypoint_0, _surestart_entrypoint_0. Callers: core2/1E66990, 1E72180, 1E72EA0, 1ECE0B0, bs/splitup.c, bs/wim.c, bs/kaz/*.c."
 merge_with = []
-rust_notes = "Mode -> enum DuoMode; each 'spawn partner as X' helper becomes a method on Party taking a Transformation. Keep the exact order of roster calls; they decide camera and control ownership. Wave 4c step K0-a (worker w2, plan g1/duo) ports the pair block's accessors baduo_entrypoint_3/4/8/9/10/11 into party::duo (duo.toml); 0 mismatches in the oracle."
+rust_notes = "Mode -> enum DuoMode; each 'spawn partner as X' helper becomes a method on Party taking a Transformation. Keep the exact order of roster calls; they decide camera and control ownership. Wave 4c step K0-a (worker w2, plan g1/duo) ports the pair block's accessors baduo_entrypoint_3/4/8/9/10/11 into party::duo (duo.toml); 0 mismatches in the oracle. Wave 4c rest (worker w5): the other 18 functions (15 entry points and 3 helpers; _0 is dropped) in party::duo, verified in duo_k1b.toml with a bespoke test (the player is also the roster's entry of its slot), 1500 cases per function, 0 mismatches; the world leaves not covered by a service trait are the narrow trait DuoWorld."
 asm_only = []
 open_questions = ""
-status = "in_progress"
+status = "ported"
 verification = "snapshot"
 
 [[tu.target]]
