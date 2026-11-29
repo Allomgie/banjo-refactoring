@@ -1,0 +1,55 @@
+# Harness specification for bt_game_core::actors::player::api::main_player, level 3 (docs/VERIFICATION.md
+# §4; wave 4c step "rest of g1/api_main_player", plan g1/api_main_player.md): the wrappers of
+# core2/1E691A0.c whose by-slot item is a block's method on the main player: the main player's
+# slot is the roster's (func_800F54E4 runs for real, D_80135490 with the main slot at +0x4C), the
+# player behind it is one of the eight, and the by-slot original and the block's getter run for
+# real (allow). Each function reads the block it names; the others are drawn and never read.
+module = "bt_game_core::actors::player::api::main_player"
+tu = "core2/1E691A0.c"
+verification = "snapshot"
+callees = "function"
+cases = 500
+overlays = ["bahold"]
+
+[[layout]]
+name = "PlayerState"
+size = 0x19C
+fields = [
+  { offset = 0x9C, type = "ptr", name = "carry", points_to = "CarryBlock" },
+]
+
+[[layout]]
+name = "CarryBlock"
+size = 0x10
+fields = [
+  { offset = 0x8, type = "u32", name = "held", range = [0, 255], special = [0, 1, 255] },
+]
+
+[[layout]]
+name = "Roster"
+size = 0x54
+fields = [
+  { offset = 0x00, type = "ptr", name = "slot0", points_to = "PlayerState" },
+  { offset = 0x04, type = "ptr", name = "slot1", points_to = "PlayerState" },
+  { offset = 0x08, type = "ptr", name = "slot2", points_to = "PlayerState" },
+  { offset = 0x0C, type = "ptr", name = "slot3", points_to = "PlayerState" },
+  { offset = 0x10, type = "ptr", name = "slot4", points_to = "PlayerState" },
+  { offset = 0x14, type = "ptr", name = "slot5", points_to = "PlayerState" },
+  { offset = 0x18, type = "ptr", name = "slot6", points_to = "PlayerState" },
+  { offset = 0x1C, type = "ptr", name = "slot7", points_to = "PlayerState" },
+  { offset = 0x4C, type = "i32", name = "main", range = [0.0, 7.0], special = [0, 1, 7] },
+]
+
+[[state]]
+name = "roster"
+global = "D_80135490"
+layout = "Roster"
+count = 1
+
+[[function]]
+original = "func_8008FDEC"
+rust = "held_item_marker"
+returns = "i32"
+allow = ["func_800F54E4", "func_800F56D8", "bahold:bahold_entrypoint_5"]
+inputs = []
+notes = "The marker the main player carries (the word, 0 for none)."

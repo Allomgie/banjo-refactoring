@@ -1552,11 +1552,10 @@ summary = "Facade of ~80 one-line wrappers that forward to the player-manager AP
 confidence = "high"
 evidence = "Every function body is func_800F____(func_800F54E4(), args...); func_800F54E4 in core2/1ECE0B0.c returns D_801354DC (active player index) and its neighbour func_800F54F0 indexes the PlayerState* array D_80135490. Callers are actors and systems: overlays/ch/clockworkmouse, handcart, heggy, pickups, warppad, glowbo, su/mole, gl/cutDll, gc/newpause, core2/1EE5DF0 etc. func_8008FD48 returns TransformationId; func_80090178 takes AllowedTransformation."
 merge_with = ["core2/1ECE0B0.c"]
-rust_notes = "Disappears as a module: becomes `world.players.active()` returning &mut Player, with methods. Several wrappers lack return statements (matching artefacts) - real return values must be taken from the callee."
-open_questions = "Semantics of most forwarded func_800F4xxx..F8xxx functions are defined in core2/1ECE0B0 and are not resolved here."
+rust_notes = "All 89 functions are ported in actors/player/api/main_player.rs (K0-E: 4 queries; wave 4c rest: 84). Level 3 (19: the by-slot item is a block's method on the main player: the roster's main slot, PlayersState) and level 4 (65: the by-slot item is a method of a service trait, the main player's slot is PartyWorld::main_player = func_800F54E4). Three by-slot items that have no trait method yet (4c-3's drone reset, the walk step, the lifecycle's held word) and three of the api_by_slot rest (func_800F5704, func_800F7200, func_800F739C) are the narrow trait BySlotWorld (D-4b-5). func_800903F8 is not in the unit's rest list but in the TU: ported as main_player_throw_from."
+open_questions = "The owners of BySlotWorld's six methods: 4c-3 (reset_drone_walk_of, walk_step_of), 4c-2 lifecycle (set_held_of), rest of g1/api_by_slot layer L8 (held_item_of, offers_item_of, learn_ability_of)."
 status = "in_progress"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::actors::player::api"

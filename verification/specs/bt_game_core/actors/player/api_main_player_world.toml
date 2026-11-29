@@ -1,0 +1,839 @@
+# Harness specification for bt_game_core::actors::player::api::main_player, level 4 (docs/VERIFICATION.md §4;
+# wave 4c step "rest of g1/api_main_player", plan g1/api_main_player.md): the wrappers of core2/1E691A0.c
+# whose by-slot item is a method of a service trait (or of the narrow BySlotWorld), each its main player's
+# slot (func_800F54E4, a stub) and one call of the by-slot original in core2/1ECE0B0.c (a stub).
+#
+# The original passes the main player's slot, which may be any word (the stub draws it per case; the
+# by-slot originals are stubs here, so no roster is read), and the wrapper's own arguments on to the
+# by-slot function. The log of the stubs (callee, arguments, order) is what is compared, with the
+# returned word. Floats travel as their words (K&R); a pointer to three floats is a pointee.
+module = "bt_game_core::actors::player::api::main_player"
+tu = "core2/1E691A0.c"
+verification = "snapshot"
+callees = "function"
+cases = 500
+
+# A vector passed by pointer: the pointee is an object of the case, whose reference the original logs.
+[[layout]]
+name = "Vec3Block"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "f32[3]", name = "v", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0, -1.0] },
+]
+
+
+[[function]]
+original = "func_8008F8B0"
+rust = "main_player_reset_drone_walk"
+inputs = []
+stubs = [
+  { callee = "func_800F54E4", returns = "i32", value = "random", per_call = 4 },
+  { callee = "func_800F497C", args = ["i32"] },
+]
+notes = "Ends the main player's drone walk."
+
+[[function]]
+original = "func_8008F8D8"
+rust = "main_player_set_drone_byte_04"
+inputs = [
+  { name = "value", type = "u8", range = "any", special = [0, 1, 0x7F, 0xFF] },
+]
+stubs = [
+  { callee = "func_800F54E4", returns = "i32", value = "random", per_call = 4 },
+  { callee = "func_800F49A8", args = ["i32", "i32"] },
+]
+notes = "The main player's slot, then the by-slot original func_800F49A8."
+
+[[function]]
+original = "func_8008F904"
+rust = "main_player_set_drone_on_arrival"
+inputs = [
+  { name = "hook", type = "u32", range = [0.0, 1.0] },
+  { name = "argument", type = "i32", range = "any", special = [0, 1, -1, 7] },
+]
+stubs = [
+  { callee = "func_800F54E4", returns = "i32", value = "random", per_call = 4 },
+  { callee = "func_800F49D4", args = ["i32", "u32", "i32"] },
+]
+notes = "The hook word is 0 or 1: a function pointer of the original is a nonzero word, which the port keeps as a presence."
+
+[[function]]
+original = "func_8008F938"
+rust = "main_player_set_drone_byte_05"
+inputs = [
+  { name = "value", type = "u8", range = "any", special = [0, 1, 0x7F, 0xFF] },
+]
+stubs = [
+  { callee = "func_800F54E4", returns = "i32", value = "random", per_call = 4 },
+  { callee = "func_800F4A00", args = ["i32", "i32"] },
+]
+notes = "The main player's slot, then the by-slot original func_800F4A00."
+
+[[function]]
+original = "func_8008F964"
+rust = "main_player_retarget_walk"
+inputs = [
+  { name = "target", type = "Vec3Block*" },
+]
+stubs = [
+  { callee = "func_800F54E4", returns = "i32", value = "random", per_call = 4 },
+  { callee = "func_800F4A2C", args = ["i32", "f32[3]"] },
+]
+notes = "The main player's slot, then the by-slot original func_800F4A2C."
+
+[[function]]
+original = "func_8008F990"
+rust = "main_player_walk_to"
+inputs = [
+  { name = "target", type = "Vec3Block*" },
+  { name = "pace", type = "f32", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0, -1.0] },
+]
+stubs = [
+  { callee = "func_800F54E4", returns = "i32", value = "random", per_call = 4 },
+  { callee = "func_800F4A58", args = ["i32", "f32[3]", "i32"] },
+]
+notes = "The main player's slot, then the by-slot original func_800F4A58."
+
+[[function]]
+original = "func_8008F9C4"
+rust = "main_player_walk_to"
+inputs = [
+  { name = "target", type = "Vec3Block*" },
+  { name = "pace", type = "f32", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0, -1.0] },
+]
+stubs = [
+  { callee = "func_800F54E4", returns = "i32", value = "random", per_call = 4 },
+  { callee = "func_800F4A8C", args = ["i32", "f32[3]", "i32"] },
+]
+notes = "The main player's slot, then the by-slot original func_800F4A8C."
+
+[[function]]
+original = "func_8008F9F8"
+rust = "main_player_walk_to"
+inputs = [
+  { name = "target", type = "Vec3Block*" },
+  { name = "pace", type = "f32", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0, -1.0] },
+]
+stubs = [
+  { callee = "func_800F54E4", returns = "i32", value = "random", per_call = 4 },
+  { callee = "func_800F4AC0", args = ["i32", "f32[3]", "i32"] },
+]
+notes = "The main player's slot, then the by-slot original func_800F4AC0."
+
+[[function]]
+original = "func_8008FA2C"
+rust = "main_player_can_talk"
+returns = "i32"
+inputs = [
+  { name = "transformations", type = "u32", range = "any", special = [0, 1, 0xFFFFFFFF, 0x12000] },
+  { name = "classes", type = "u32", range = "any", special = [0, 1, 0xFFFFFFFF, 0x12000] },
+]
+stubs = [
+  { callee = "func_800F54E4", returns = "i32", value = "random", per_call = 4 },
+  { callee = "func_800F4B8C", args = ["i32", "u32", "u32"], returns = "i32", value = "random_bool", per_call = 4 },
+]
+notes = "The main player's slot, then the by-slot original func_800F4B8C."
+
+[[function]]
+original = "func_8008FA60"
+rust = "main_player_can_talk_on_button"
+returns = "i32"
+inputs = [
+  { name = "transformations", type = "u32", range = "any", special = [0, 1, 0xFFFFFFFF, 0x12000] },
+  { name = "classes", type = "u32", range = "any", special = [0, 1, 0xFFFFFFFF, 0x12000] },
+]
+stubs = [
+  { callee = "func_800F54E4", returns = "i32", value = "random", per_call = 4 },
+  { callee = "func_800F4BB8", args = ["i32", "u32", "u32"], returns = "i32", value = "random_bool", per_call = 4 },
+]
+notes = "The main player's slot, then the by-slot original func_800F4BB8."
+
+[[function]]
+original = "func_8008FA94"
+rust = "main_player_push_out_of_box"
+inputs = [
+  { name = "min", type = "Vec3Block*" },
+  { name = "max", type = "Vec3Block*" },
+]
+stubs = [
+  { callee = "func_800F54E4", returns = "i32", value = "random", per_call = 4 },
+  { callee = "func_800F4D18", args = ["i32", "f32[3]", "f32[3]"] },
+]
+notes = "The main player's slot, then the by-slot original func_800F4D18."
+
+[[function]]
+original = "func_8008FAC8"
+rust = "main_player_push_out_of_centred_box"
+inputs = [
+  { name = "centre", type = "Vec3Block*" },
+  { name = "half_x", type = "f32", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "half_y", type = "f32", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "half_z", type = "f32", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0, -1.0] },
+]
+stubs = [
+  { callee = "func_800F54E4", returns = "i32", value = "random", per_call = 4 },
+  { callee = "func_800F4D74", args = ["i32", "f32[3]", "i32", "i32", "i32"] },
+]
+notes = "The main player's slot, then the by-slot original func_800F4D74."
+
+[[function]]
+original = "func_8008FB10"
+rust = "main_player_push_out_of_cylinder"
+inputs = [
+  { name = "centre", type = "Vec3Block*" },
+  { name = "top", type = "f32", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "bottom", type = "f32", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "radius", type = "f32", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0, -1.0] },
+]
+stubs = [
+  { callee = "func_800F54E4", returns = "i32", value = "random", per_call = 4 },
+  { callee = "func_800F4EC8", args = ["i32", "f32[3]", "i32", "i32", "i32"] },
+]
+notes = "The main player's slot, then the by-slot original func_800F4EC8."
+
+[[function]]
+original = "func_8008FB94"
+rust = "main_player_change_health"
+inputs = [
+  { name = "delta", type = "i32", range = "any", special = [0, 1, -1, 7] },
+]
+stubs = [
+  { callee = "func_800F54E4", returns = "i32", value = "random", per_call = 4 },
+  { callee = "func_800F4924", args = ["i32", "i32"] },
+]
+notes = "The main player's slot, then the by-slot original func_800F4924."
+
+[[function]]
+original = "func_8008FBC0"
+rust = "main_player_lose_health"
+allow = ["func_8008FB94"]
+inputs = []
+stubs = [
+  { callee = "func_800F54E4", returns = "i32", value = "random", per_call = 4 },
+  { callee = "func_800F4924", args = ["i32", "i32"] },
+]
+notes = "The main player's slot, then the by-slot original func_800F4924."
+
+[[function]]
+original = "func_8008FC50"
+rust = "main_player_gain_health"
+allow = ["func_8008FB94"]
+inputs = []
+stubs = [
+  { callee = "func_800F54E4", returns = "i32", value = "random", per_call = 4 },
+  { callee = "func_800F4924", args = ["i32", "i32"] },
+]
+notes = "The main player's slot, then the by-slot original func_800F4924."
+
+[[function]]
+original = "func_8008FBE0"
+rust = "show_health_display"
+inputs = [
+  { name = "show", type = "i32", range = "any", special = [0, 1, -1, 7] },
+]
+stubs = [
+  { callee = "func_800A1624", args = ["i32"] },
+]
+notes = "The main player's slot, then the by-slot original func_800A1624."
+
+[[function]]
+original = "func_8008FC00"
+rust = "main_player_health"
+returns = "i32"
+inputs = []
+stubs = [
+  { callee = "func_800F54E4", returns = "i32", value = "random", per_call = 4 },
+  { callee = "func_800F5578", args = ["i32"], returns = "i32", value = "random", per_call = 4 },
+]
+notes = "The main player's slot, then the by-slot original func_800F5578."
+
+[[function]]
+original = "func_8008FC28"
+rust = "main_player_max_health"
+returns = "i32"
+inputs = []
+stubs = [
+  { callee = "func_800F54E4", returns = "i32", value = "random", per_call = 4 },
+  { callee = "func_800F55A4", args = ["i32"], returns = "i32", value = "random", per_call = 4 },
+]
+notes = "The main player's slot, then the by-slot original func_800F55A4."
+
+[[function]]
+original = "func_8008FC70"
+rust = "set_main_player_health"
+inputs = [
+  { name = "value", type = "i32", range = "any", special = [0, 1, -1, 7] },
+]
+stubs = [
+  { callee = "func_800F54E4", returns = "i32", value = "random", per_call = 4 },
+  { callee = "func_800F81A8", args = ["i32", "i32"] },
+]
+notes = "The main player's slot, then the by-slot original func_800F81A8."
+
+[[function]]
+original = "func_8008FC9C"
+rust = "main_player_rest_and_lock"
+inputs = [
+  { name = "lock", type = "u8", range = "any", special = [0, 1, 0x7F, 0xFF] },
+]
+stubs = [
+  { callee = "func_800F54E4", returns = "i32", value = "random", per_call = 4 },
+  { callee = "func_800F521C", args = ["i32", "i32"] },
+]
+notes = "The main player's slot, then the by-slot original func_800F521C."
+
+[[function]]
+original = "func_8008FCC8"
+rust = "main_player_attack_on"
+returns = "i32"
+inputs = [
+  { name = "target", type = "i32", range = [0.0, 255.0], special = [0, 1, 255] },
+]
+stubs = [
+  { callee = "func_800F54E4", returns = "i32", value = "random", per_call = 4 },
+  { callee = "func_800F52B8", args = ["i32", "i32"], returns = "i32", value = "random", per_call = 4 },
+]
+notes = "The main player's slot, then the by-slot original func_800F52B8."
+
+[[function]]
+original = "func_8008FCF4"
+rust = "main_player_touch_attack"
+returns = "i32"
+inputs = []
+stubs = [
+  { callee = "func_800F54E4", returns = "i32", value = "random", per_call = 4 },
+  { callee = "func_800F52E4", args = ["i32"], returns = "i32", value = "random", per_call = 4 },
+]
+notes = "The main player's slot, then the by-slot original func_800F52E4."
+
+[[function]]
+original = "func_8008FD20"
+rust = "main_player_animation"
+returns = "i32"
+inputs = []
+stubs = [
+  { callee = "func_800F54E4", returns = "i32", value = "random", per_call = 4 },
+  { callee = "func_800F5378", args = ["i32"], returns = "i32", value = "random_bool", per_call = 4 },
+]
+notes = "The main player's slot, then the by-slot original func_800F5378."
+
+[[function]]
+original = "func_8008FE14"
+rust = "held_item"
+returns = "i32"
+inputs = []
+stubs = [
+  { callee = "func_800F54E4", returns = "i32", value = "random", per_call = 4 },
+  { callee = "func_800F5704", args = ["i32"], returns = "i32", value = "random", per_call = 4 },
+]
+notes = "The main player's slot, then the by-slot original func_800F5704."
+
+[[function]]
+original = "func_8008FEC8"
+rust = "main_player_walk_step"
+inputs = []
+stubs = [
+  { callee = "func_800F54E4", returns = "i32", value = "random", per_call = 4 },
+  { callee = "func_800F58A0", args = ["i32"] },
+]
+notes = "The main player's slot, then the by-slot original func_800F58A0."
+
+[[function]]
+original = "func_8008FF6C"
+rust = "main_player_movement_class"
+returns = "i32"
+inputs = []
+stubs = [
+  { callee = "func_800F54E4", returns = "i32", value = "random", per_call = 4 },
+  { callee = "func_800F5C94", args = ["i32"], returns = "i32", value = "random", per_call = 4 },
+]
+notes = "The main player's slot, then the by-slot original func_800F5C94."
+
+[[function]]
+original = "func_8008FF94"
+rust = "main_player_medium_class"
+returns = "i32"
+inputs = []
+stubs = [
+  { callee = "func_800F54E4", returns = "i32", value = "random", per_call = 4 },
+  { callee = "func_800F5D18", args = ["i32"], returns = "i32", value = "random", per_call = 4 },
+]
+notes = "The main player's slot, then the by-slot original func_800F5D18."
+
+[[function]]
+original = "func_8008FFE8"
+rust = "main_player_camera"
+returns = "i32"
+inputs = []
+stubs = [
+  { callee = "func_800F54E4", returns = "i32", value = "random", per_call = 4 },
+  { callee = "func_800F5EF8", args = ["i32"], returns = "i32", value = "random_bool", per_call = 4 },
+]
+notes = "The main player's slot, then the by-slot original func_800F5EF8."
+
+[[function]]
+original = "func_800900A8"
+rust = "main_player_lock_jump_button"
+inputs = []
+stubs = [
+  { callee = "func_800F54E4", returns = "i32", value = "random", per_call = 4 },
+  { callee = "func_800F6018", args = ["i32"] },
+]
+notes = "The main player's slot, then the by-slot original func_800F6018."
+
+[[function]]
+original = "func_800900D0"
+rust = "main_player_use_held_item"
+inputs = [
+  { name = "item", type = "i32", range = "any", special = [0, 1, -1, 7] },
+]
+stubs = [
+  { callee = "func_800F54E4", returns = "i32", value = "random", per_call = 4 },
+  { callee = "func_800F63B4", args = ["i32", "i32"] },
+]
+notes = "The main player's slot, then the by-slot original func_800F63B4."
+
+[[function]]
+original = "func_800900FC"
+rust = "main_player_item_word"
+returns = "i32"
+inputs = [
+  { name = "item", type = "i32", range = "any", special = [0, 1, -1, 7] },
+]
+stubs = [
+  { callee = "func_800F54E4", returns = "i32", value = "random", per_call = 4 },
+  { callee = "func_800F640C", args = ["i32", "i32"], returns = "i32", value = "random", per_call = 4 },
+]
+notes = "The main player's slot, then the by-slot original func_800F640C."
+
+[[function]]
+original = "func_80090150"
+rust = "main_player_noticeable"
+returns = "i32"
+inputs = []
+stubs = [
+  { callee = "func_800F54E4", returns = "i32", value = "random", per_call = 4 },
+  { callee = "func_800F6478", args = ["i32"], returns = "i32", value = "random_bool", per_call = 4 },
+]
+notes = "The main player's slot, then the by-slot original func_800F6478."
+
+[[function]]
+original = "func_800901CC"
+rust = "main_player_faces_away_from"
+returns = "i32"
+inputs = [
+  { name = "target", type = "Vec3Block*" },
+  { name = "tolerance", type = "f32", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0, -1.0] },
+]
+stubs = [
+  { callee = "func_800F54E4", returns = "i32", value = "random", per_call = 4 },
+  { callee = "func_800F66BC", args = ["i32", "f32[3]", "i32"], returns = "i32", value = "random_bool", per_call = 4 },
+]
+notes = "The main player's slot, then the by-slot original func_800F66BC."
+
+[[function]]
+original = "func_80090200"
+rust = "player_count"
+returns = "i32"
+inputs = []
+stubs = [
+  { callee = "func_800F5310", args = [], returns = "i32", value = "random", per_call = 4 },
+]
+notes = "The main player's slot, then the by-slot original func_800F5310."
+
+[[function]]
+original = "func_80090270"
+rust = "main_player_busy"
+returns = "i32"
+inputs = []
+stubs = [
+  { callee = "func_800F54E4", returns = "i32", value = "random", per_call = 4 },
+  { callee = "func_800F6CC8", args = ["i32"], returns = "i32", value = "random_bool", per_call = 4 },
+]
+notes = "The main player's slot, then the by-slot original func_800F6CC8."
+
+[[function]]
+original = "func_800902E4"
+rust = "offers_item"
+returns = "i32"
+inputs = [
+  { name = "position", type = "Vec3Block*" },
+  { name = "radius", type = "f32", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "item", type = "i32", range = "any", special = [0, 1, -1, 7] },
+  { name = "receiver", type = "i32", range = [0.0, 255.0], special = [0, 1, 255] },
+]
+stubs = [
+  { callee = "func_800F54E4", returns = "i32", value = "random", per_call = 4 },
+  { callee = "func_800F7200", args = ["i32", "f32[3]", "i32", "i32", "i32"], returns = "i32", value = "random_bool", per_call = 4 },
+]
+notes = "The main player's slot, then the by-slot original func_800F7200."
+
+[[function]]
+original = "func_8009032C"
+rust = "main_player_learn_ability"
+inputs = [
+  { name = "ability", type = "i32", range = "any", special = [0, 1, -1, 7] },
+]
+stubs = [
+  { callee = "func_800F54E4", returns = "i32", value = "random", per_call = 4 },
+  { callee = "func_800F739C", args = ["i32", "i32"] },
+]
+notes = "The main player's slot, then the by-slot original func_800F739C."
+
+[[function]]
+original = "func_80090358"
+rust = "main_player_drone_walk_sequence"
+allow = ["func_8008F8B0", "func_8008F904", "func_8008F9C4"]
+inputs = [
+  { name = "target", type = "Vec3Block*" },
+  { name = "duration", type = "f32", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "hook", type = "u32", range = [0.0, 1.0] },
+  { name = "argument", type = "i32", range = "any", special = [0, 1, -1, 7] },
+]
+stubs = [
+  { callee = "func_800F54E4", returns = "i32", value = "random", per_call = 4 },
+  { callee = "func_800F497C", args = ["i32"] },
+  { callee = "func_800F49D4", args = ["i32", "u32", "i32"] },
+  { callee = "func_800F4A8C", args = ["i32", "f32[3]", "i32"] },
+]
+notes = "The main player's slot, then the by-slot original func_800F497C."
+
+[[function]]
+original = "func_8009039C"
+rust = "main_player_push"
+returns = "i32"
+inputs = [
+  { name = "kind", type = "i32", range = "any", special = [0, 1, -1, 7] },
+  { name = "point", type = "Vec3Block*" },
+]
+stubs = [
+  { callee = "func_800F54E4", returns = "i32", value = "random", per_call = 4 },
+  { callee = "func_800F7700", args = ["i32", "i32", "f32[3]"], returns = "i32", value = "random_bool", per_call = 4 },
+]
+notes = "The main player's slot, then the by-slot original func_800F7700."
+
+[[function]]
+original = "func_800903D0"
+rust = "main_player_throw_default"
+returns = "i32"
+allow = ["func_800903F8"]
+inputs = [
+  { name = "point", type = "Vec3Block*" },
+]
+stubs = [
+  { callee = "func_800F54E4", returns = "i32", value = "random", per_call = 4 },
+  { callee = "func_800F7844", args = ["i32", "f32[3]", "i32", "i32"], returns = "i32", value = "random_bool", per_call = 4 },
+]
+notes = "The main player's slot, then the by-slot original func_800F7844."
+
+[[function]]
+original = "func_800903F8"
+rust = "main_player_throw_from"
+returns = "i32"
+inputs = [
+  { name = "point", type = "Vec3Block*" },
+  { name = "speed", type = "f32", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "fall", type = "f32", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0, -1.0] },
+]
+stubs = [
+  { callee = "func_800F54E4", returns = "i32", value = "random", per_call = 4 },
+  { callee = "func_800F7844", args = ["i32", "f32[3]", "i32", "i32"], returns = "i32", value = "random_bool", per_call = 4 },
+]
+notes = "The main player's slot, then the by-slot original func_800F7844."
+
+[[function]]
+original = "func_80090434"
+rust = "main_player_hit"
+returns = "i32"
+inputs = [
+  { name = "kind", type = "i32", range = "any", special = [0, 1, -1, 7] },
+]
+stubs = [
+  { callee = "func_800F54E4", returns = "i32", value = "random", per_call = 4 },
+  { callee = "func_800F796C", args = ["i32", "i32"], returns = "i32", value = "random_bool", per_call = 4 },
+]
+notes = "The main player's slot, then the by-slot original func_800F796C."
+
+[[function]]
+original = "func_80090460"
+rust = "main_player_hit"
+returns = "i32"
+inputs = [
+  { name = "kind", type = "i32", range = "any", special = [0, 1, -1, 7] },
+  { name = "marker", type = "i32", range = [0.0, 255.0], special = [0, 1, 255] },
+]
+stubs = [
+  { callee = "func_800F54E4", returns = "i32", value = "random", per_call = 4 },
+  { callee = "func_800F79DC", args = ["i32", "i32", "i32"], returns = "i32", value = "random_bool", per_call = 4 },
+]
+notes = "The main player's slot, then the by-slot original func_800F79DC."
+
+[[function]]
+original = "func_80090494"
+rust = "main_player_hit"
+returns = "i32"
+inputs = [
+  { name = "kind", type = "i32", range = "any", special = [0, 1, -1, 7] },
+  { name = "point", type = "Vec3Block*" },
+]
+stubs = [
+  { callee = "func_800F54E4", returns = "i32", value = "random", per_call = 4 },
+  { callee = "func_800F7A2C", args = ["i32", "i32", "f32[3]"], returns = "i32", value = "random_bool", per_call = 4 },
+]
+notes = "The main player's slot, then the by-slot original func_800F7A2C."
+
+[[function]]
+original = "func_800904C8"
+rust = "main_player_send_interrupt"
+returns = "i32"
+inputs = [
+  { name = "interrupt", type = "i32", range = "any", special = [0, 1, -1, 7] },
+]
+stubs = [
+  { callee = "func_800F54E4", returns = "i32", value = "random", per_call = 4 },
+  { callee = "func_800F7B9C", args = ["i32", "i32"], returns = "i32", value = "random_bool", per_call = 4 },
+]
+notes = "The main player's slot, then the by-slot original func_800F7B9C."
+
+[[function]]
+original = "func_800904F4"
+rust = "main_player_send_interrupt_from"
+returns = "i32"
+inputs = [
+  { name = "interrupt", type = "i32", range = "any", special = [0, 1, -1, 7] },
+  { name = "marker", type = "i32", range = [0.0, 255.0], special = [0, 1, 255] },
+]
+stubs = [
+  { callee = "func_800F54E4", returns = "i32", value = "random", per_call = 4 },
+  { callee = "func_800F7BC8", args = ["i32", "i32", "i32"], returns = "i32", value = "random_bool", per_call = 4 },
+]
+notes = "The main player's slot, then the by-slot original func_800F7BC8."
+
+[[function]]
+original = "func_80090528"
+rust = "main_player_send_interrupt_with_value"
+returns = "i32"
+inputs = [
+  { name = "interrupt", type = "i32", range = "any", special = [0, 1, -1, 7] },
+  { name = "value", type = "f32", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0, -1.0] },
+]
+stubs = [
+  { callee = "func_800F54E4", returns = "i32", value = "random", per_call = 4 },
+  { callee = "func_800F7C0C", args = ["i32", "i32", "i32"], returns = "i32", value = "random_bool", per_call = 4 },
+]
+notes = "The main player's slot, then the by-slot original func_800F7C0C."
+
+[[function]]
+original = "func_8009055C"
+rust = "main_player_send_interrupt_with_word"
+returns = "i32"
+inputs = [
+  { name = "interrupt", type = "i32", range = "any", special = [0, 1, -1, 7] },
+  { name = "word", type = "i32", range = "any", special = [0, 1, -1, 7] },
+]
+stubs = [
+  { callee = "func_800F54E4", returns = "i32", value = "random", per_call = 4 },
+  { callee = "func_800F7C58", args = ["i32", "i32", "i32"], returns = "i32", value = "random_bool", per_call = 4 },
+]
+notes = "The main player's slot, then the by-slot original func_800F7C58."
+
+[[function]]
+original = "func_80090590"
+rust = "main_player_send_interrupt_at"
+returns = "i32"
+inputs = [
+  { name = "interrupt", type = "i32", range = "any", special = [0, 1, -1, 7] },
+  { name = "position", type = "Vec3Block*" },
+]
+stubs = [
+  { callee = "func_800F54E4", returns = "i32", value = "random", per_call = 4 },
+  { callee = "func_800F7CF4", args = ["i32", "i32", "f32[3]"], returns = "i32", value = "random_bool", per_call = 4 },
+]
+notes = "The main player's slot, then the by-slot original func_800F7CF4."
+
+[[function]]
+original = "func_800905C4"
+rust = "main_player_interrupt_48"
+returns = "i32"
+inputs = [
+  { name = "marker", type = "i32", range = [0.0, 255.0], special = [0, 1, 255] },
+  { name = "word", type = "i32", range = "any", special = [0, 1, -1, 7] },
+]
+stubs = [
+  { callee = "func_800F54E4", returns = "i32", value = "random", per_call = 4 },
+  { callee = "func_800F7DE8", args = ["i32", "i32", "i32"], returns = "i32", value = "random_bool", per_call = 4 },
+]
+notes = "The main player's slot, then the by-slot original func_800F7DE8."
+
+[[function]]
+original = "func_800905F8"
+rust = "main_player_become_transformation"
+inputs = [
+  { name = "transformation", type = "u8", range = "any", special = [0, 1, 0x7F, 0xFF] },
+]
+stubs = [
+  { callee = "func_800F54E4", returns = "i32", value = "random", per_call = 4 },
+  { callee = "func_800F7E64", args = ["i32", "i32"] },
+]
+notes = "The main player's slot, then the by-slot original func_800F7E64."
+
+[[function]]
+original = "func_80090658"
+rust = "set_input_frozen"
+inputs = [
+  { name = "frozen", type = "i32", range = [0.0, 1.0] },
+]
+stubs = [
+  { callee = "func_800F54E4", returns = "i32", value = "random", per_call = 4 },
+  { callee = "func_800F7F98", args = ["i32", "i32"] },
+]
+notes = "The main player's slot, then the by-slot original func_800F7F98."
+
+[[function]]
+original = "func_80090684"
+rust = "main_player_set_held"
+inputs = [
+  { name = "held", type = "i32", range = "any", special = [0, 1, -1, 7] },
+]
+stubs = [
+  { callee = "func_800F54E4", returns = "i32", value = "random", per_call = 4 },
+  { callee = "func_800F8200", args = ["i32", "i32"] },
+]
+notes = "The main player's slot, then the by-slot original func_800F8200."
+
+[[function]]
+original = "func_800906B0"
+rust = "main_player_place"
+inputs = [
+  { name = "position", type = "Vec3Block*" },
+]
+stubs = [
+  { callee = "func_800F54E4", returns = "i32", value = "random", per_call = 4 },
+  { callee = "func_800F8294", args = ["i32", "f32[3]"] },
+]
+notes = "The main player's slot, then the by-slot original func_800F8294."
+
+[[function]]
+original = "func_800906DC"
+rust = "main_player_set_rotation"
+inputs = [
+  { name = "rotation", type = "Vec3Block*" },
+]
+stubs = [
+  { callee = "func_800F54E4", returns = "i32", value = "random", per_call = 4 },
+  { callee = "func_800F832C", args = ["i32", "f32[3]"] },
+]
+notes = "The main player's slot, then the by-slot original func_800F832C."
+
+[[function]]
+original = "func_80090708"
+rust = "set_main_player_control_lock"
+inputs = [
+  { name = "lock", type = "u8", range = "any", special = [0, 1, 0x7F, 0xFF] },
+]
+stubs = [
+  { callee = "func_800F54E4", returns = "i32", value = "random", per_call = 4 },
+  { callee = "func_800F82D4", args = ["i32", "i32"] },
+]
+notes = "The main player's slot, then the by-slot original func_800F82D4."
+
+[[function]]
+original = "func_80090734"
+rust = "main_player_set_control_lock_at"
+inputs = [
+  { name = "lock", type = "u8", range = "any", special = [0, 1, 0x7F, 0xFF] },
+  { name = "target", type = "Vec3Block*" },
+]
+stubs = [
+  { callee = "func_800F54E4", returns = "i32", value = "random", per_call = 4 },
+  { callee = "func_800F8300", args = ["i32", "i32", "f32[3]"] },
+]
+notes = "The main player's slot, then the by-slot original func_800F8300."
+
+[[function]]
+original = "func_800907C0"
+rust = "main_player_move_to"
+inputs = [
+  { name = "position", type = "Vec3Block*" },
+]
+stubs = [
+  { callee = "func_800F54E4", returns = "i32", value = "random", per_call = 4 },
+  { callee = "func_800F8418", args = ["i32", "f32[3]"] },
+]
+notes = "The main player's slot, then the by-slot original func_800F8418."
+
+[[function]]
+original = "func_800907EC"
+rust = "main_player_transform"
+returns = "i32"
+inputs = [
+  { name = "transformation", type = "u8", range = "any", special = [0, 1, 0x7F, 0xFF] },
+]
+stubs = [
+  { callee = "func_800F54E4", returns = "i32", value = "random", per_call = 4 },
+  { callee = "func_800F8730", args = ["i32", "i32"], returns = "i32", value = "random_bool", per_call = 4 },
+]
+notes = "The main player's slot, then the by-slot original func_800F8730."
+
+[[function]]
+original = "func_80090818"
+rust = "main_player_held_item_ready"
+returns = "i32"
+inputs = []
+stubs = [
+  { callee = "func_800F54E4", returns = "i32", value = "random", per_call = 4 },
+  { callee = "func_800F87A4", args = ["i32"], returns = "i32", value = "random_bool", per_call = 4 },
+]
+notes = "The main player's slot, then the by-slot original func_800F87A4."
+
+[[function]]
+original = "func_8009086C"
+rust = "main_player_set_model_banjo_alone"
+inputs = [
+  { name = "value", type = "u8", range = "any", special = [0, 1, 0x7F, 0xFF] },
+]
+stubs = [
+  { callee = "func_800F54E4", returns = "i32", value = "random", per_call = 4 },
+  { callee = "func_800F8150", args = ["i32", "i32"] },
+]
+notes = "The main player's slot, then the by-slot original func_800F8150."
+
+[[function]]
+original = "func_8008FB58"
+rust = "push_main_player_out_of_sphere"
+inputs = [
+  { name = "centre", type = "Vec3Block*" },
+  { name = "height", type = "f32", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "radius", type = "f32", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0, -1.0] },
+]
+stubs = [
+  { callee = "func_800F54E4", returns = "i32", value = "random", per_call = 4 },
+  { callee = "func_800F4F34", args = ["i32", "f32[3]", "i32", "i32"] },
+]
+notes = "The main player's slot, then the by-slot original func_800F4F34."
+
+[[function]]
+original = "func_8008FE3C"
+rust = "main_player_hit_sphere"
+returns = "f32"
+inputs = [
+  { name = "out", type = "Vec3Block*" },
+]
+stubs = [
+  { callee = "func_800F54E4", returns = "i32", value = "random", per_call = 4 },
+  { callee = "func_800F57F0", args = ["i32", { out = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] }], returns = "f32", value = "random", per_call = 4 },
+]
+notes = "The first hit sphere: the position through the caller's pointer, the radius as the result (the float register)."
+
+[[function]]
+original = "func_8008FE94"
+rust = "main_player_anchor"
+inputs = [
+  { name = "anchor", type = "i32", range = "any", special = [0, 1, -1, 7] },
+  { name = "out", type = "Vec3Block*" },
+]
+stubs = [
+  { callee = "func_800F54E4", returns = "i32", value = "random", per_call = 4 },
+  { callee = "func_800F5A2C", args = ["i32", "i32", { out = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] }] },
+]
+notes = "One of the anchors: the position through the caller's pointer."

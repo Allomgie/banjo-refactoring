@@ -1,0 +1,323 @@
+# Harness specification for bt_game_core::actors::player::api::main_player, level 3 (docs/VERIFICATION.md
+# §4; wave 4c step "rest of g1/api_main_player", plan g1/api_main_player.md): the wrappers of
+# core2/1E691A0.c whose by-slot item is a block's method on the main player: the main player's
+# slot is the roster's (func_800F54E4 runs for real, D_80135490 with the main slot at +0x4C), the
+# player behind it is one of the eight, and the by-slot original and the block's getter run for
+# real (allow). Each function reads the block it names; the others are drawn and never read.
+module = "bt_game_core::actors::player::api::main_player"
+tu = "core2/1E691A0.c"
+verification = "snapshot"
+callees = "function"
+cases = 500
+
+[[layout]]
+name = "PlayerState"
+size = 0x19C
+fields = [
+  { offset = 0x3C, type = "ptr", name = "timers", points_to = "StateTimerList" },
+  { offset = 0x40, type = "ptr", name = "key", points_to = "BaKey" },
+  { offset = 0x94, type = "ptr", name = "collision", points_to = "Collision" },
+  { offset = 0xA0, type = "ptr", name = "common", points_to = "CommonBlock" },
+  { offset = 0xC8, type = "ptr", name = "physics", points_to = "Physics" },
+  { offset = 0xD4, type = "ptr", name = "invulnerability", points_to = "InvulnerabilityBlock" },
+  { offset = 0xDC, type = "ptr", name = "pitch", points_to = "AngleBlock" },
+  { offset = 0xE4, type = "ptr", name = "position", points_to = "PositionBlock" },
+  { offset = 0xF0, type = "ptr", name = "control_locks", points_to = "ControlLocksBlock" },
+  { offset = 0x120, type = "ptr", name = "state", points_to = "StateBlock" },
+  { offset = 0x150, type = "ptr", name = "water", points_to = "WaterState" },
+]
+
+[[layout]]
+name = "BaKey"
+size = 0x28
+fields = [
+  { offset = 0x4, type = "u32", name = "mask", range = [0.0, 16383.0], special = [0, 0x3FFF, 0x3FFE, 0x2000, 1] },
+  { offset = 0x9, type = "u8", name = "clockwork_hold", special = [0, 1, 0xFF] },
+  { offset = 0xA, type = "u8[14]", name = "locks", range = [0.0, 2.0], special = [0, 1, 2] },
+  { offset = 0x18, type = "u8[14]", name = "previous_locks", range = [0.0, 2.0], special = [0, 1, 2] },
+]
+
+[[layout]]
+name = "Collision"
+size = 0xAC
+fields = [
+  { offset = 0x00, type = "ptr", name = "tracker", points_to = "Tracker" },
+]
+
+[[layout]]
+name = "Tracker"
+size = 0xA0
+fields = [
+  { offset = 0x7C, type = "u32", name = "floor_flags", special = [0, 0x100, 0x800, 0x1F00, 0x1F01, 0x20000, 0x10000, 0xFFFFFFFF] },
+]
+
+[[layout]]
+name = "CommonBlock"
+size = 0x58
+fields = [
+  { offset = 0x18, type = "f32[3]", name = "throw_target", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { offset = 0x29, type = "u8", name = "transformation", special = [0, 1, 2, 0x11, 0x13, 0x20, 0x21, 0xFF] },
+]
+
+[[layout]]
+name = "Physics"
+size = 0xC4
+fields = [
+  { offset = 0x10, type = "f32[3]", name = "velocity", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0, -1.0] },
+]
+
+[[layout]]
+name = "InvulnerabilityBlock"
+size = 1
+fields = [
+  { offset = 0x0, type = "u8", name = "state", special = [0, 1, 3, 0xFF] },
+]
+
+[[layout]]
+name = "AngleBlock"
+size = 0x1C
+fields = [
+  { offset = 0x00, type = "f32", name = "angle", range = [-720.0, 720.0], special = [0.0, -0.0, 359.99, 360.0] },
+]
+
+[[layout]]
+name = "PositionBlock"
+size = 0x30
+fields = [
+  { offset = 0x00, type = "f32[3]", name = "current", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { offset = 0x24, type = "f32[3]", name = "pending", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0, -1.0] },
+]
+
+[[layout]]
+name = "StateBlock"
+size = 0x14
+fields = [
+  { offset = 0x4, type = "i32", name = "current", special = [0, 1, 0x5A, -1] },
+]
+
+[[layout]]
+name = "WaterState"
+size = 0x14
+fields = [
+  { offset = 0x00, type = "u8", name = "below", range = [0.0, 255.0], special = [0, 1, 2] },
+  { offset = 0x02, type = "u8", name = "contact", range = [0.0, 255.0], special = [0, 1, 2] },
+]
+
+[[layout]]
+name = "StateTimerList"
+size = 0x78
+fields = [
+  { offset = 0x0, type = "f32", name = "now0", range = [0.0, 10.0], special = [0.0, -0.0, 0.5, 1.0, 1.1754944e-38] },
+  { offset = 0x4, type = "f32", name = "previous0", range = [0.0, 10.0], special = [0.0, 1.0] },
+  { offset = 0x8, type = "u8", name = "hold0", range = [0.0, 1.0] },
+  { offset = 0xC, type = "f32", name = "now1", range = [0.0, 10.0], special = [0.0, -0.0, 0.5, 1.0, 1.1754944e-38] },
+  { offset = 0x10, type = "f32", name = "previous1", range = [0.0, 10.0], special = [0.0, 1.0] },
+  { offset = 0x14, type = "u8", name = "hold1", range = [0.0, 1.0] },
+  { offset = 0x18, type = "f32", name = "now2", range = [0.0, 10.0], special = [0.0, -0.0, 0.5, 1.0, 1.1754944e-38] },
+  { offset = 0x1C, type = "f32", name = "previous2", range = [0.0, 10.0], special = [0.0, 1.0] },
+  { offset = 0x20, type = "u8", name = "hold2", range = [0.0, 1.0] },
+  { offset = 0x24, type = "f32", name = "now3", range = [0.0, 10.0], special = [0.0, -0.0, 0.5, 1.0, 1.1754944e-38] },
+  { offset = 0x28, type = "f32", name = "previous3", range = [0.0, 10.0], special = [0.0, 1.0] },
+  { offset = 0x2C, type = "u8", name = "hold3", range = [0.0, 1.0] },
+  { offset = 0x30, type = "f32", name = "now4", range = [0.0, 10.0], special = [0.0, -0.0, 0.5, 1.0, 1.1754944e-38] },
+  { offset = 0x34, type = "f32", name = "previous4", range = [0.0, 10.0], special = [0.0, 1.0] },
+  { offset = 0x38, type = "u8", name = "hold4", range = [0.0, 1.0] },
+  { offset = 0x3C, type = "f32", name = "now5", range = [0.0, 10.0], special = [0.0, -0.0, 0.5, 1.0, 1.1754944e-38] },
+  { offset = 0x40, type = "f32", name = "previous5", range = [0.0, 10.0], special = [0.0, 1.0] },
+  { offset = 0x44, type = "u8", name = "hold5", range = [0.0, 1.0] },
+  { offset = 0x48, type = "f32", name = "now6", range = [0.0, 10.0], special = [0.0, -0.0, 0.5, 1.0, 1.1754944e-38] },
+  { offset = 0x4C, type = "f32", name = "previous6", range = [0.0, 10.0], special = [0.0, 1.0] },
+  { offset = 0x50, type = "u8", name = "hold6", range = [0.0, 1.0] },
+  { offset = 0x54, type = "f32", name = "now7", range = [0.0, 10.0], special = [0.0, -0.0, 0.5, 1.0, 1.1754944e-38] },
+  { offset = 0x58, type = "f32", name = "previous7", range = [0.0, 10.0], special = [0.0, 1.0] },
+  { offset = 0x5C, type = "u8", name = "hold7", range = [0.0, 1.0] },
+  { offset = 0x60, type = "f32", name = "now8", range = [0.0, 10.0], special = [0.0, -0.0, 0.5, 1.0, 1.1754944e-38] },
+  { offset = 0x64, type = "f32", name = "previous8", range = [0.0, 10.0], special = [0.0, 1.0] },
+  { offset = 0x68, type = "u8", name = "hold8", range = [0.0, 1.0] },
+  { offset = 0x6C, type = "f32", name = "now9", range = [0.0, 10.0], special = [0.0, -0.0, 0.5, 1.0, 1.1754944e-38] },
+  { offset = 0x70, type = "f32", name = "previous9", range = [0.0, 10.0], special = [0.0, 1.0] },
+  { offset = 0x74, type = "u8", name = "hold9", range = [0.0, 1.0] },
+]
+
+[[layout]]
+name = "ControlLocksBlock"
+size = 0x84
+fields = [
+  { offset = 0x0, type = "u8", name = "kind0", range = [0.0, 5.0], special = [0, 1, 2, 3, 4, 5] },
+  { offset = 0x1, type = "u8", name = "has_target0", range = [0.0, 1.0] },
+  { offset = 0x4, type = "f32[3]", name = "target0", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x10, type = "u8", name = "kind1", range = [0.0, 5.0], special = [0, 1, 2, 3, 4, 5] },
+  { offset = 0x11, type = "u8", name = "has_target1", range = [0.0, 1.0] },
+  { offset = 0x14, type = "f32[3]", name = "target1", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x20, type = "u8", name = "kind2", range = [0.0, 5.0], special = [0, 1, 2, 3, 4, 5] },
+  { offset = 0x21, type = "u8", name = "has_target2", range = [0.0, 1.0] },
+  { offset = 0x24, type = "f32[3]", name = "target2", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x30, type = "u8", name = "kind3", range = [0.0, 5.0], special = [0, 1, 2, 3, 4, 5] },
+  { offset = 0x31, type = "u8", name = "has_target3", range = [0.0, 1.0] },
+  { offset = 0x34, type = "f32[3]", name = "target3", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x40, type = "u8", name = "kind4", range = [0.0, 5.0], special = [0, 1, 2, 3, 4, 5] },
+  { offset = 0x41, type = "u8", name = "has_target4", range = [0.0, 1.0] },
+  { offset = 0x44, type = "f32[3]", name = "target4", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x50, type = "u8", name = "kind5", range = [0.0, 5.0], special = [0, 1, 2, 3, 4, 5] },
+  { offset = 0x51, type = "u8", name = "has_target5", range = [0.0, 1.0] },
+  { offset = 0x54, type = "f32[3]", name = "target5", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x60, type = "u8", name = "kind6", range = [0.0, 5.0], special = [0, 1, 2, 3, 4, 5] },
+  { offset = 0x61, type = "u8", name = "has_target6", range = [0.0, 1.0] },
+  { offset = 0x64, type = "f32[3]", name = "target6", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x70, type = "u8", name = "kind7", range = [0.0, 5.0], special = [0, 1, 2, 3, 4, 5] },
+  { offset = 0x71, type = "u8", name = "has_target7", range = [0.0, 1.0] },
+  { offset = 0x74, type = "f32[3]", name = "target7", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x80, type = "u8", name = "count", range = [0.0, 8.0], special = [0, 1, 7, 8] },
+  { offset = 0x81, type = "u8", name = "announced", range = [0.0, 5.0], special = [0, 1, 4] },
+]
+
+[[layout]]
+name = "Roster"
+size = 0x54
+fields = [
+  { offset = 0x00, type = "ptr", name = "slot0", points_to = "PlayerState" },
+  { offset = 0x04, type = "ptr", name = "slot1", points_to = "PlayerState" },
+  { offset = 0x08, type = "ptr", name = "slot2", points_to = "PlayerState" },
+  { offset = 0x0C, type = "ptr", name = "slot3", points_to = "PlayerState" },
+  { offset = 0x10, type = "ptr", name = "slot4", points_to = "PlayerState" },
+  { offset = 0x14, type = "ptr", name = "slot5", points_to = "PlayerState" },
+  { offset = 0x18, type = "ptr", name = "slot6", points_to = "PlayerState" },
+  { offset = 0x1C, type = "ptr", name = "slot7", points_to = "PlayerState" },
+  { offset = 0x4C, type = "i32", name = "main", range = [0.0, 7.0], special = [0, 1, 7] },
+]
+
+[[state]]
+name = "roster"
+global = "D_80135490"
+layout = "Roster"
+count = 1
+
+[[function]]
+original = "func_8008FD70"
+rust = "main_player_transformation_mask"
+returns = "i32"
+allow = ["func_800F54E4", "func_800F543C", "func_800A3274"]
+inputs = []
+notes = "The mask bit of the main player's transformation."
+
+[[function]]
+original = "func_8008FDC4"
+rust = "main_player_floor_flags"
+returns = "u32"
+allow = ["func_800F54E4", "func_800F55FC", "func_80096628", "func_800C6744"]
+inputs = []
+notes = "The surface flags of the floor under the main player."
+
+[[function]]
+original = "func_8008FEF0"
+rust = "main_player_pitch"
+returns = "f32"
+allow = ["func_800F54E4", "func_800F5AE0", "func_8009BFCC"]
+inputs = []
+notes = "The main player's pitch."
+
+[[function]]
+original = "func_8008FF18"
+rust = "main_player_control_lock"
+returns = "i32"
+allow = ["func_800F54E4", "func_800F5B0C", "func_8009CC68"]
+inputs = []
+notes = "The kind of the top control lock of the main player."
+
+[[function]]
+original = "func_8008FFBC"
+rust = "main_player_velocity"
+allow = ["func_800F54E4", "func_800F5D70", "func_8009BB24", "func_800EE7F8"]
+inputs = [
+  { name = "out", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0, -1.0] },
+]
+notes = "The main player's velocity, written to the caller's three floats."
+
+[[function]]
+original = "func_80090080"
+rust = "main_player_take_talk_button"
+returns = "i32"
+allow = ["func_800F54E4", "func_800F5FA8", "bakey_setState"]
+inputs = []
+notes = "Locks the main player's button 9 for a frame; 1."
+
+[[function]]
+original = "func_80090178"
+rust = "main_player_has_transformation_in"
+returns = "i32"
+allow = ["func_800F54E4", "func_800F64A4", "func_800F543C", "func_800A3274"]
+inputs = [
+  { name = "transformations", type = "u32", range = "any", special = [0, 1, 0xFFFFFFFF, 0x12000, 0x80000000] },
+]
+notes = "Whether the main player's transformation bit is in the mask."
+
+[[function]]
+original = "func_800901A4"
+rust = "main_player_false_query"
+returns = "i32"
+allow = ["func_800F54E4", "func_800F6634"]
+inputs = []
+notes = "0 whatever the player."
+
+[[function]]
+original = "func_80090220"
+rust = "main_player_has_interrupt_hook"
+returns = "i32"
+allow = ["func_800F54E4", "func_800F6C1C", "bs_getCurrentState"]
+inputs = []
+stubs = [
+  { callee = "func_8009CB44", args = ["ptr", "i32"], returns = "i32", value = "random_bool" },
+]
+notes = "1 if the state table hands out an interrupt hook for the main player's state."
+
+[[function]]
+original = "func_80090248"
+rust = "main_player_stable"
+returns = "i32"
+allow = ["func_800F54E4", "func_800F6C5C", "player_isStable", "func_800A0FCC", "baphysics_get_vertical_velocity"]
+inputs = []
+notes = "Whether the main player stands firm and does not move up."
+
+[[function]]
+original = "func_80090298"
+rust = "main_player_locked"
+returns = "i32"
+allow = ["func_800F54E4", "func_8008FF18", "func_800F5B0C", "func_8009CC68"]
+inputs = []
+notes = "Whether the main player's control lock is not none."
+
+[[function]]
+original = "func_800902BC"
+rust = "main_player_not_fully_invulnerable"
+returns = "i32"
+allow = ["func_800F54E4", "func_800F70EC", "func_8009BD44"]
+inputs = []
+notes = "Whether the invulnerability byte is not 3."
+
+[[function]]
+original = "func_80090624"
+rust = "main_player_set_state_timer"
+allow = ["func_800F54E4", "func_800F7ECC", "bastatetimer_set"]
+inputs = [
+  { name = "timer", type = "i32", range = [0.0, 9.0], special = [0, 9] },
+  { name = "time", type = "f32", range = [0.0, 10.0], special = [0.0, -0.0, 1.0, 1.1754944e-38] },
+]
+notes = "Starts the main player's state timer: now and previous take the time."
+
+[[function]]
+original = "func_80090794"
+rust = "main_player_next_position"
+allow = ["func_800F54E4", "func_800F5D9C", "func_800F4200", "func_8009C128", "func_800EE7F8", "func_8009C1CC", "func_800EE780"]
+inputs = [
+  { name = "out", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0, -1.0] },
+]
+notes = "The main player's position plus the pending displacement, written to the caller's three floats."
+
+[[function]]
+original = "func_80090768"
+rust = "hand_over_to"
+allow = ["func_800F54E4", "func_800F83B8", "func_800A3514", "func_800EE7F8"]
+inputs = [
+  { name = "point", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0, -1.0] },
+]
+notes = "Stores the point as the main player's throw target."
