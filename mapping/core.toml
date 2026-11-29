@@ -1638,9 +1638,9 @@ summary = "Per-player list of 10 countdown timers (now/prev pairs plus a 'pause 
 confidence = "high"
 evidence = "Named functions; struct BaStateTimerList in overlays/ba/statetimer.h; init/free/update called from the player lifecycle in core2/1E72180.c; used by many bs states (overlays/bs/kaz/stilt.c) and player code (1E700B0 timer 7 = ledge re-grab cooldown, 1E72180 timers 2/3 read for shoe/persistent state). Delta from func_800D8FF8; pause condition func_800F424C."
 merge_with = ["overlays/ba/timer.c"]
-rust_notes = "[Countdown; 10] indexed by an enum. Generic countdown logic can be a bt_core::time Countdown type. IMPORTANT: the matching (#ifndef NONMATCHING) bastatetimerlist_init sets unk8 = (i==2 || i==3) (timers 2 and 3 freeze while the player is not controllable), but the NONMATCHING 'readable' version sets 0 for all; port the matching behaviour. isAt(t) = crossed threshold this frame (now < t <= prev). Wave 4c step K0-a (worker w2, plan g3/timers) ports the state timers (timers.toml); 0 mismatches in the oracle."
+rust_notes = "Ported (wave 4c K0-a, K1a and rest g3/timers): StateTimers in state_machine/state_timers.rs: get, previous, is_active, is_done, is_at, set, clear, reset (bastatetimerlist_init, the hold flag for the timers 2 and 3), count_down and update_state_timers (bastatetimerlist_update; asks the narrow trait Noticeability, then the frame's delta). The size function and the empty free are dropped (D-20)."
 open_questions = "Names of the 10 timer ids are mostly unknown."
-status = "in_progress"
+status = "ported"
 verification = "snapshot"
 
 [[tu.target]]

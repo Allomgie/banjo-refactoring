@@ -1257,10 +1257,10 @@ summary = "Per-player overlay timer list 'batimer' (PlayerState->timer: 15 float
 confidence = "high"
 evidence = "Named functions batimer_get_size/set/get/decrement/isAt_*; header overlays/ba/timer.h; callers reach it only through _batimer_* trampolines (unresolved in every fact sheet: ba/sudie, bs/babykaz, bs/bbarge, bs/bbilldrill, bs/bflap, bs/bfly, bs/bkflamethrower ...). core.toml mentions slot 7 (camera zoom, 1E7D460), 0xD (unlimited eggs, 1E6B900), 0xE (regen, 1E7AB30). Uses func_800D8FF8 (frame delta, 1EB2840) and func_800F0E00 (max, 1ECA640). Same pattern as core2/bastatetimer.c, which core.toml already merges with this TU."
 merge_with = ["core2/bastatetimer.c"]
-rust_notes = "Both timer lists (bastatetimer 10 slots, batimer 15 slots) become one generic TimerList<N> with a Countdown type in bt_core::time and a named slot enum per list. Keep prev/now pairs so isAt edge semantics (prev >= t > now) stay identical. Decrement returns 'just reached zero'. Wave 4c step K0-a (worker w2, plan g3/timers) ports batimer_* into state_machine::timers (timers_step.toml); 0 mismatches in the oracle."
+rust_notes = "Ported (wave 4c K0-a and rest g3/timers): StepTimers in state_machine/timers.rs: get, set, count_up (batimer_incrementBy and batimer_increment: the caller passes the delta), count_down, fell_through, rose_through, is_below, is_above, is_running, is_zero. The size function is dropped (D-20). The two lists stay two types (ten against fifteen timers, a hold flag, counting by themselves against being stepped)."
 asm_only = []
 open_questions = "Is the 15-slot batimer really distinct from bastatetimer's 10 slots, or the same block seen through two headers? Slot names beyond 0/7/9/0xD/0xE unknown."
-status = "in_progress"
+status = "ported"
 verification = "snapshot"
 
 [[tu.target]]

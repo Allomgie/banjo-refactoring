@@ -681,6 +681,7 @@ Bugs in the game itself (category G) are not listed here; they are in
 | `core2/1E9F060.c` | `func_800C5E14` | The next mode tests `water < position.y` first (airborne) and then the depth `water - floor_height` (below -20 airborne, above 100 swimming); the plan's wording "water minus position" is the first test only | oracle of wave 4c "rest of g4/movement_ground", 2026-11-29 |
 | `overlays/ba/invisible.c` | `_bainvisible_entrypoint_6` | Calls `func_808001BC_bainvisible` (update_activity) without an argument; it works only because `$a0` still holds the player pointer at that point; the port passes the values it computes from it | oracle, 2026-11-29 |
 | `overlays/ba/invisible.c` | `func_808007CC_bainvisible`, `_bainvisible_entrypoint_8` | Declared to return a value but have no `return` (the result is garbage in `$v0`); no caller reads it, the port returns nothing | oracle, 2026-11-29 |
+| `core2/bastatetimer.c` | `bastatetimerlist_update` | The local `controllable` holds `!func_800F424C(self)`, which is "the actors may not notice the player" (`func_800F424C` answers whether they may); the name says the opposite of the value. A timer with the hold flag stands still while `controllable` is set, that is while the player is not noticeable | oracle, 2026-11-29 |
 
 The trial translations were quick and not checked against the assembly; each
 entry should be confirmed before it is acted on.
