@@ -72,6 +72,27 @@ impl StateMachine {
         self.current
     }
 
+    /// The state the player is changing to (`bs_getNextState`; none when no change is under way).
+    #[doc(alias = "bs_getNextState")]
+    pub fn next(&self) -> PlayerStateId {
+        self.next
+    }
+
+    /// The state the player was in (`bs_getPreviousState`).
+    #[doc(alias = "bs_getPreviousState")]
+    pub fn previous(&self) -> PlayerStateId {
+        self.previous
+    }
+
+    /// Clears the three state ids (`func_8009E7AC`, the lifecycle's init step): the interrupt, the
+    /// reply and the word at +0x10 keep what they hold.
+    #[doc(alias = "func_8009E7AC")]
+    pub fn reset(&mut self) {
+        self.previous = PlayerStateId::NONE;
+        self.current = PlayerStateId::NONE;
+        self.next = PlayerStateId::NONE;
+    }
+
     /// The code of the interrupt being delivered (`func_8009E6EC`: the stored halfword,
     /// sign-extended).
     #[doc(alias = "func_8009E6EC")]
@@ -112,6 +133,19 @@ impl StateMachine {
     #[doc(alias = "func_8009E71C")]
     pub fn current_is(&self, table: &[StateRow], class: StateClass) -> bool {
         state_class(table, self.current) == class
+    }
+
+    /// As [`StateMachine::current_is`] for the state the player is changing to
+    /// (`func_8009E74C`).
+    #[doc(alias = "func_8009E74C")]
+    pub fn next_is(&self, table: &[StateRow], class: StateClass) -> bool {
+        state_class(table, self.next) == class
+    }
+
+    /// As [`StateMachine::current_is`] for the state the player was in (`func_8009E77C`).
+    #[doc(alias = "func_8009E77C")]
+    pub fn previous_is(&self, table: &[StateRow], class: StateClass) -> bool {
+        state_class(table, self.previous) == class
     }
 }
 
@@ -199,6 +233,16 @@ pub fn send_interrupt<W: PlayersState + StateTableWorld>(
     world.player(player).state.reply
 }
 
+/// Runs the update hook of the player's current state (`func_8009E83C`, the lifecycle's update):
+/// the getter is asked once, and the hook it hands out, if there is one, is called.
+#[doc(alias = "func_8009E83C")]
+pub fn update_state<W: PlayersState + StateTableWorld>(world: &mut W, player: PlayerSlot) {
+    let state = world.player(player).state.current;
+    if let Some(hook) = world.state_hook(state, StateScript::Update) {
+        hook(world, player);
+    }
+}
+
 /// T30. The words and floats a state keeps for itself (+0x15C to +0x177 of
 /// the player) [O3: every state reads and writes the same bytes and a
 /// change of state leaves them].
@@ -206,6 +250,31 @@ pub fn send_interrupt<W: PlayersState + StateTableWorld>(
 pub struct StateScratch {
     pub words: [u32; 4],
     pub floats: [f32; 3],
+}
+
+impl StateScratch {
+    /// The byte `index` bytes from +0x15C, 0 to 15 (the four words), in the original's byte order:
+    /// big-endian, byte 0 is the high byte of `words[0]` (P1-02; 4d's families name their bytes
+    /// through it).
+    ///
+    /// # Panics
+    ///
+    /// If `index` is beyond the four words.
+    pub fn byte(&self, index: usize) -> u8 {
+        let word = self.words[index / 4];
+        word.to_be_bytes()[index % 4]
+    }
+
+    /// Stores the byte `index` (as [`StateScratch::byte`]).
+    ///
+    /// # Panics
+    ///
+    /// If `index` is beyond the four words.
+    pub fn set_byte(&mut self, index: usize, value: u8) {
+        let mut bytes = self.words[index / 4].to_be_bytes();
+        bytes[index % 4] = value;
+        self.words[index / 4] = u32::from_be_bytes(bytes);
+    }
 }
 
 /// F2. The hooks of the states (`player::states` and the transformations,
@@ -454,6 +523,69 @@ mod tests {
         assert_eq!(machine.reply, InterruptReply::ACCEPTED);
     }
 
+    #[test]
+    fn next_and_previous_read_their_ids() {
+        let machine = StateMachine {
+            previous: PlayerStateId(1),
+            next: PlayerStateId(3),
+            ..StateMachine::default()
+        };
+        assert_eq!(machine.next(), PlayerStateId(3));
+        assert_eq!(machine.previous(), PlayerStateId(1));
+        let table = table();
+        assert!(machine.previous_is(&table, StateClass(-2)));
+        assert!(!machine.previous_is(&table, StateClass(0)));
+        let machine = StateMachine {
+            next: PlayerStateId(1),
+            ..StateMachine::default()
+        };
+        assert!(machine.next_is(&table, StateClass(-2)));
+        assert!(!machine.next_is(&table, StateClass(0)));
+    }
+
+    #[test]
+    fn reset_clears_the_three_ids_and_nothing_else() {
+        let mut machine = StateMachine {
+            previous: PlayerStateId(1),
+            current: PlayerStateId(2),
+            next: PlayerStateId(3),
+            interrupt: 5,
+            reply: InterruptReply::ACCEPTED,
+            unknown_10: 9,
+        };
+        machine.reset();
+        assert_eq!(
+            machine,
+            StateMachine {
+                interrupt: 5,
+                reply: InterruptReply::ACCEPTED,
+                unknown_10: 9,
+                ..StateMachine::default()
+            }
+        );
+    }
+
+    #[test]
+    fn the_scratch_bytes_are_big_endian() {
+        let mut scratch = StateScratch {
+            words: [0x0102_0304, 0, 0, 0xAABB_CCDD],
+            floats: [0.0; 3],
+        };
+        assert_eq!(scratch.byte(0), 0x01);
+        assert_eq!(scratch.byte(3), 0x04);
+        assert_eq!(scratch.byte(12), 0xAA);
+        scratch.set_byte(5, 0x7F);
+        assert_eq!(scratch.words, [0x0102_0304, 0x007F_0000, 0, 0xAABB_CCDD]);
+        scratch.set_byte(15, 0);
+        assert_eq!(scratch.words[3], 0xAABB_CC00);
+    }
+
+    #[test]
+    #[should_panic]
+    fn a_scratch_byte_beyond_the_words_panics() {
+        StateScratch::default().byte(16);
+    }
+
     // The hooks of the world below log into the roster's `previous_main` (a digit each).
     mod hooks {
         use super::*;
@@ -478,6 +610,10 @@ mod tests {
             log(world, 3);
         }
 
+        fn update_ten(world: &mut TestWorld, _: PlayerSlot) {
+            log(world, 7);
+        }
+
         fn interrupt_ten(world: &mut TestWorld, player: PlayerSlot) {
             let machine = &mut world.player_mut(player).state;
             machine.reply = InterruptReply(machine.interrupt);
@@ -493,6 +629,7 @@ mod tests {
                     (10, StateScript::Exit) => Some(exit_ten),
                     (30, StateScript::Enter) => Some(enter_thirty),
                     (10, StateScript::Interrupt) => Some(interrupt_ten),
+                    (10, StateScript::Update) => Some(update_ten),
                     _ => None,
                 }
             }
@@ -536,6 +673,16 @@ mod tests {
             assert_eq!(machine.current, PlayerStateId::NONE);
             assert_eq!(machine.next, PlayerStateId::NONE);
             assert_eq!(world.players().previous_main, 143);
+        }
+
+        #[test]
+        fn the_update_runs_the_current_states_hook_once() {
+            let mut world = world_in(10);
+            update_state(&mut world, PlayerSlot(0));
+            assert_eq!(world.players().previous_main, 7);
+            let mut world = world_in(11);
+            update_state(&mut world, PlayerSlot(0));
+            assert_eq!(world.players().previous_main, 0, "no hook, no call");
         }
 
         #[test]

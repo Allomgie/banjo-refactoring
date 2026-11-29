@@ -1,0 +1,56 @@
+# Harness specification for bt_game_core::actors::player::state_machine (the state's update)
+# (docs/VERIFICATION.md §4; wave 4c rest, plan g3/machine.md C3): func_8009E83C of
+# core2/1E77A20.c. The table's getter for the update script (func_8009CB90, called with the player
+# and the current state) is a stub that hands out the address of a callback stub (the state's
+# hook, logged with the player) or NULL; the getter is asked once and the hook it gives is called
+# (the original of bs_setState asks twice; this one does not). Each of the two answers is an
+# entry of its own (a stub's value is not drawn between NULL and an address). The hook does not go
+# on in code of the original (the callback has no argument to continue with).
+module = "bt_game_core::actors::player::state_machine::update"
+tu = "core2/1E77A20.c"
+verification = "snapshot"
+callees = "function"
+cases = 200
+
+[[layout]]
+name = "PlayerState"
+size = 0x19C
+fields = [
+  { offset = 0x120, type = "ptr", name = "state", points_to = "StateBlock" },
+]
+
+[[layout]]
+name = "StateBlock"
+size = 0x14
+fields = [
+  { offset = 0x0, type = "i32", name = "previous", special = [0, 1, 0x5A, -1] },
+  { offset = 0x4, type = "i32", name = "current", special = [0, 1, 0x5A, 0x12A, -1] },
+  { offset = 0x8, type = "i32", name = "next", special = [0, 1, 0x5A, -1] },
+  { offset = 0xC, type = "i16", name = "interrupt", special = [0, 1, -1, 0x7FFF, -32768] },
+  { offset = 0xE, type = "i16", name = "reply", special = [0, 1, 2, -1] },
+  { offset = 0x10, type = "u32", name = "unknown_10", special = [0, 0xFFFFFFFF] },
+]
+
+[[function]]
+original = "func_8009E83C"
+rust = "update_state"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+stubs = [
+  { callee = "func_8009CB90", args = ["ptr", "i32"], returns = "u32", value = 0 },
+  { callee = "hook_update", args = ["ptr"], callback = true },
+]
+notes = "The update hook absent: the getter is asked once, nothing is called."
+
+[[function]]
+original = "func_8009E83C"
+rust = "update_state"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+stubs = [
+  { callee = "func_8009CB90", args = ["ptr", "i32"], returns = "u32", value = 2164258816 },
+  { callee = "hook_update", args = ["ptr"], callback = true },
+]
+notes = "The update hook present: the getter is asked once and the hook it gives is called with the player."

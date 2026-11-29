@@ -96,3 +96,47 @@ The state words of the tests are drawn 0 to 400 (the table's rows: a state beyon
 ### Declarations added or missing
 
 None.
+
+## Wave 4c rest
+
+Worker w3. Status: **6 of 6 functions ported and oracle-green**, plus the plan's new F24. All in `actors/player/state_machine.rs` (the plan's §6 cut); nothing else of the module is touched.
+
+| Original | Rust item | Specification | Cases | Traps | Mismatches |
+|---|---|---|---|---|---|
+| `bs_getNextState` | `StateMachine::next` | `machine.toml` | 500 | 0 | 0 |
+| `bs_getPreviousState` | `StateMachine::previous` | `machine.toml` | 500 | 0 | 0 |
+| `func_8009E74C` | `StateMachine::next_is` | `machine_has.toml` | 509 | 0 | 0 |
+| `func_8009E77C` | `StateMachine::previous_is` | `machine_has.toml` | 509 | 0 | 0 |
+| `func_8009E7AC` | `StateMachine::reset` | `machine_reset.toml` (new; core2/1E72180.c) | 200 | 0 | 0 |
+| `func_8009E83C` | `update_state` | `machine_update.toml` (new; two entries: hook absent / present) | 200 + 200 | 0 | 0 |
+| (new, F24) | `StateScratch::byte`, `set_byte` | unit tests only (no original) | - | - | - |
+
+`update_state` asks the getter (`StateTableWorld::state_hook` with `StateScript::Update`) once and calls the hook it hands out; unlike `set_state` and `send_interrupt` it does not use `call_hook` (asked twice). The oracle's stub log holds the one ask. `reset` clears the previous, current and next ids; the interrupt, the reply and the word at +0x10 keep their bytes (all three are drawn in the specification, so a store over them shows). `StateScratch::byte` and `set_byte` take the index in bytes from +0x15C and are big-endian (byte 0 is the high byte of `words[0]`); an index of 16 or more panics (slice index).
+
+### Deviations from the plan
+
+None. `set_state`, `send_interrupt`, `StateTableWorld` and the other items on main keep their names and signatures.
+
+### C lookups
+
+None. The assembly of `func_8009E7AC` and `func_8009E83C` (the plan's rows give the contract) was read to confirm that `reset` stores zero through the player's word at +0x120 at offsets 0, 4 and 8, and that `update_state` asks `func_8009CB90` once with the current state and calls its answer with the player.
+
+### Glitch candidates and narrowed domains
+
+None new. A state beyond the table panics as before (Q-4c3-6).
+
+### Declarations added or missing
+
+None added except F24's two methods (plan T30). None missing. No service method was needed.
+
+### Deferred entries closed
+
+None: no deferred entry names these functions.
+
+### Gate and oracle runs
+
+`cargo fmt`, `cargo clippy --all-targets -- -D warnings` (port) and the runner's `cargo clippy --release --all-targets -p port_tests -- -D warnings` are clean; `cargo doc -D warnings` is clean; 48 unit tests of the state machine pass; the oracle test `actors_player_machine` is green on its first run (0 mismatches in every row of the module). Gate and mutation results are in the final answer to the coordinator.
+
+### Helpers
+
+No new `port_tests` module: the adapter `actors_player_machine` is extended (`SPEC_RESET`, `SPEC_UPDATE`).

@@ -93,3 +93,21 @@ inputs = [
   { name = "index", type = "i32", range = [0.0, 400.0], special = [0, 1, 400] },
 ]
 notes = "The row's class halfword."
+
+[[function]]
+original = "bs_getNextState"
+rust = "StateMachine::next"
+returns = "i32"
+inputs = [
+  { name = "self", type = "PlayerState*" },
+]
+notes = "The state the player is changing to (wave 4c rest)."
+
+[[function]]
+original = "bs_getPreviousState"
+rust = "StateMachine::previous"
+returns = "i32"
+inputs = [
+  { name = "self", type = "PlayerState*" },
+]
+notes = "The state the player was in (wave 4c rest)."

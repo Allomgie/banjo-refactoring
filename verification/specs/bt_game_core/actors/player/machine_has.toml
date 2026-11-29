@@ -1,7 +1,8 @@
 # Harness specification for bt_game_core::actors::player::state_machine (the trait and class tests
 # of the block's states) (docs/VERIFICATION.md §4; wave 4c step K1a, plan g3/machine.md C4, C5):
 # func_8009E674 (current_has), func_8009E69C (next_has), func_8009E6C4 (previous_has) and
-# func_8009E71C (current_is) of core2/1E77A20.c.
+# func_8009E71C (current_is) of core2/1E77A20.c; the wave 4c rest adds func_8009E74C (next_is) and
+# func_8009E77C (previous_is).
 #
 # Each original reads the state block's word (previous +0, current +4, next +8), asks the table
 # D_80117F30 (func_8009CA70 for the traits, func_8009CBDC for the class: both run for real) and
@@ -87,3 +88,25 @@ inputs = [
   { name = "class", type = "i16", special = [0, 1, 2, 5, 8, 0x13, -1, 0x7FFF, -32768] },
 ]
 notes = "The current state's class equals the argument. The class is the halfword of the port's StateClass: the argument is drawn over the halfword (a word outside it never matches in the original and cannot be passed)."
+
+[[function]]
+original = "func_8009E74C"
+rust = "StateMachine::next_is"
+returns = "i32"
+allow = ["func_8009CBDC"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "class", type = "i16", special = [0, 1, 2, 5, 8, 0x13, -1, 0x7FFF, -32768] },
+]
+notes = "The next state's class equals the argument (as func_8009E71C, for the next state)."
+
+[[function]]
+original = "func_8009E77C"
+rust = "StateMachine::previous_is"
+returns = "i32"
+allow = ["func_8009CBDC"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "class", type = "i16", special = [0, 1, 2, 5, 8, 0x13, -1, 0x7FFF, -32768] },
+]
+notes = "The previous state's class equals the argument (as func_8009E71C, for the previous state)."
