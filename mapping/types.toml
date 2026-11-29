@@ -25824,3 +25824,45 @@ origin = []
 source = "porter"
 confidence = "high"
 summary = "A used feather's motion: the fall speed and the drift speed (words 1 and 3 of the actor's local block) and the life left (+0x58)."
+
+# Wave 4c rest of g5/breath_and_dust (w3): the blocks of core2/1E6A730.c and overlays/ba/dust.c.
+
+[[type]]
+name = "BreathBubbles"
+module = "bt_game::actors::player::effects::breath"
+kind = "struct"
+size = 0x18
+origin = []
+source = "porter"
+confidence = "high"
+summary = "The breath bubbles of a player (PlayerState+0x30): the sound's cooldown, the waits to the next burst and bubble, the bubbles left, which mouth, the mode, the sound switch and the two remainders of the trail's particle counts."
+
+[[type]]
+name = "BubbleMode"
+module = "bt_game::actors::player::effects::breath"
+kind = "newtype"
+size = 0x1
+origin = []
+source = "porter"
+confidence = "high"
+summary = "How the bubbles come (BreathBubbles+0x0E): 1 random bursts from either mouth, 2 every burst from Kazooie's, 3 one bubble at every wait, 4 none (leaving it clears the timers); the setter stores the low byte."
+
+[[type]]
+name = "Dust"
+module = "bt_game::actors::player::effects::dust"
+kind = "struct"
+size = 0xA
+origin = []
+source = "porter"
+confidence = "high"
+summary = "The dust of a player (PlayerState+0x5C): the mode, the phase of the cycling and alternating puffs, the skid's side and the trail's side."
+
+[[type]]
+name = "DustMode"
+module = "bt_game::actors::player::effects::dust"
+kind = "newtype"
+size = 0x4
+origin = []
+source = "porter"
+confidence = "high"
+summary = "What the dust does (Dust+0x00): 1 off, 2 the trail's puffs at the step timer, 3 idle."

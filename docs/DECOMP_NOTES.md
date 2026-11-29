@@ -704,6 +704,9 @@ Bugs in the game itself (category G) are not listed here; they are in
 | `overlays/ba/duo.c` | `baduo_entrypoint_2` | Declared in K&R style with a return value but returns nothing for a transformation other than Banjo or Kazooie (v0 stays as it was); the port returns "no partner" | wave 4c rest (w5), 2026-11-29 |
 | `overlays/ba/duo.c` | `baduo_entrypoint_12` | Calls `func_8008E39C()` without an argument; it works only because the register still holds the player at that point, so the original source almost certainly passed the player | wave 4c rest (w5), 2026-11-29 |
 | `overlays/ba/duo.c` | `baduo_entrypoint_16` | Calls `func_800F9098(10, point)` with a meeting point the callee reads from a1 only; the declaration in the header has no second parameter | wave 4c rest (w5), 2026-11-29 |
+| `overlays/ba/dust.c` | `badust_entrypoint_13` | Calls `func_80800010_badust()` without an argument. It works only because `$a0` still holds the player at that point; passing the player would produce the same code, so the original source almost certainly passed it | porting, 2026-11-29 |
+| `core2/1E6A730.c` | `func_80090E48` | Reads the uninitialised local `emitter` in the condition of the first argument of `func_800BABB8` (`(*emitter == 0.0f) * 0`). The assembly has no load there and passes 0; the comment "needed for the match" says the source has no such read | porting, 2026-11-29 |
+| `core2/1E6A730.c` | `func_800910BC`, `func_80091104` | Written through casts of `PlayerState+0x30` as `s32 *`, `u8 *` and `char *` in one function (offsets 0xE, 0xC, 0x10, 0x14 of one block); the block is the 0x18-byte struct `BreathBubbles` (`+0x00` cooldown, `+0x04` burst wait, `+0x08` bubble wait, `+0x0C` count, `+0x0D` mouth, `+0x0E` mode, `+0x0F` sound, `+0x10`, `+0x14` remainders) | porting, 2026-11-29 |
 
 The trial translations were quick and not checked against the assembly; each
 entry should be confirmed before it is acted on.

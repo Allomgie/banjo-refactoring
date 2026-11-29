@@ -409,10 +409,10 @@ summary = "Player dust/smoke puff effects (PlayerState+0x5C): spawns fx dl-smoke
 confidence = "high"
 evidence = "_fxdlsmoke_entrypoint_0 to get an emitter, emitter setters of core2/1E93440 (func_800BA930/BA450/BA7C4/BA7FC/BA8F8/BA5BC/BA22C), RNG, yaw_get. Called from core2/1E72180 and ~25 bs overlays (walk, turn, crouch, die, splat, fly, bbuster, bbilldrill, drone/slide, ...)."
 merge_with = []
-rust_notes = "Thin wrappers over the particle API; the mode/side counters are a small struct."
+rust_notes = "Thin wrappers over the particle API; the mode/side counters are a small struct. Ported in `bt_game::actors::player::effects::dust` (wave 4c rest of g5/breath_and_dust; badust_entrypoint_0 is dropped, D-20), the smoke emitter and the acceleration range behind the narrow trait `PuffEmitterWorld`."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 

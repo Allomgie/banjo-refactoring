@@ -1616,9 +1616,9 @@ summary = "Player subsystem at PlayerState+0x30 (size 0x18): underwater breath-b
 confidence = "high"
 evidence = "func_8009FBB0 (1E78BF0) forwards to _fxairbub_entrypoint_1 with the water surface height; particle setup via func_800BA930/BA6B0/BA7C4/BA7FC/BA8F8/BA22C (1E93440 particle emitter API). func_80091110 runs only when func_800F40EC(player)==2 (submerged; same test used in 1ECD170 for underwater) and is gated in 1E72180 update by game flag FLAG2_6B5. Bone helpers func_80092E5C/func_80092DE4 (bone 5/8 of the player model, 1E6B900). Random intervals via func_800DC178/func_800DC0C0 (random range). Callers: 1E72180 (init/free/update), overlays/bs/kaz/torpedo.c (func_80091290, func_800910BC), overlays/bs/wim.c (mode setter func_800910BC)."
 merge_with = []
-rust_notes = "Pure gameplay-side effect spawning; owns no rendering. Mode byte unkE: 2 = Kazooie mouth only, 3 = single bubble, 4 = disabled -> enum. func_80090E48 reads an uninitialised local ((local_1[0]==0)*0), result is always 0 -> pass 0. Uses frame delta (func_800D8FF8) and RNG; port with injected RNG for determinism."
+rust_notes = "Pure gameplay-side effect spawning; owns no rendering. Mode byte unkE: 2 = Kazooie mouth only, 3 = single bubble, 4 = disabled -> enum. func_80090E48 reads an uninitialised local ((local_1[0]==0)*0), result is always 0 -> pass 0. Uses frame delta (func_800D8FF8) and RNG; port with injected RNG for determinism. Ported in `bt_game::actors::player::effects::breath` (wave 4c rest of g5/breath_and_dust; func_80090E40 is dropped, D-20)."
 open_questions = "Exact purpose of game flag 0x6B5 gating the update (possibly 'bubbles enabled' / not in cutscene) is unknown."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
