@@ -2,7 +2,8 @@
 //!
 //! The block at +0xC4 of a player: one byte per optional component, which the player updates
 //! only while it is on. This step (4c K0-a) ports [`ComponentSwitches::get`] (`func_8009AD78`)
-//! and [`ComponentSwitches::set`] (`func_8009ADF0`); the clearing belongs to a later step.
+//! and [`ComponentSwitches::set`] (`func_8009ADF0`); the rest of the wave 4c adds
+//! [`ComponentSwitches::clear`] (`func_8009AD90`).
 //!
 //! Equivalence decisions:
 //!
@@ -23,6 +24,12 @@ impl ComponentSwitches {
     #[doc(alias = "func_8009AD78")]
     pub fn get(&self, component: OptionalComponent) -> u8 {
         self.bytes[component as usize]
+    }
+
+    /// Switches every component off: the 15 bytes are zeroed.
+    #[doc(alias = "func_8009AD90")]
+    pub fn clear(&mut self) {
+        self.bytes = [0; OptionalComponent::SLOTS];
     }
 
     /// Stores the low byte of `on` as the component's switch.
@@ -46,5 +53,7 @@ mod tests {
         assert_eq!(switches.get(OptionalComponent::Carry), 0);
         switches.set(OptionalComponent::Duo, 1);
         assert_eq!(switches.bytes[2], 1);
+        switches.clear();
+        assert_eq!(switches.bytes, [0; OptionalComponent::SLOTS]);
     }
 }

@@ -64,3 +64,12 @@ inputs = [
   { name = "flag", type = "i32", range = [0.0, 65.0], special = [0, 1, 0x17, 0x40, 0x41] },
 ]
 notes = "Stores 0."
+
+[[function]]
+original = "baflag_clearAll"
+rust = "PlayerFlags::clear_all"
+allow = ["baflag_clear"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+notes = "Clears the flags 1 to 0x41 (through baflag_clear); the byte 0 is kept."

@@ -3,7 +3,8 @@
 //! The block at +0x80 of a player: one byte per flag, which the setters store as 1 and 0. This
 //! step (4c K0-a) ports [`PlayerFlags::get`] (`baflag_isTrue`), [`PlayerFlags::is_clear`]
 //! (`baflag_isFalse`), [`PlayerFlags::set`] (`baflag_set`) and [`PlayerFlags::clear`]
-//! (`baflag_clear`); the clearing of all flags belongs to a later step.
+//! (`baflag_clear`); the rest of the wave 4c adds [`PlayerFlags::clear_all`]
+//! (`baflag_clearAll`).
 //!
 //! Equivalence decisions:
 //!
@@ -72,6 +73,12 @@ impl PlayerFlags {
         *self.byte_mut(flag) = 0;
     }
 
+    /// Clears every flag but the first: the flags 1 to 0x41 (byte 0 is kept).
+    #[doc(alias = "baflag_clearAll")]
+    pub fn clear_all(&mut self) {
+        self.bytes[1..].fill(0);
+    }
+
     fn byte_mut(&mut self, flag: PlayerFlagId) -> &mut u8 {
         self.bytes
             .get_mut(usize::from(flag.0))
@@ -121,6 +128,15 @@ mod tests {
         let mut flags = flags();
         flags.set(PlayerFlagId(0x41));
         assert_eq!(flags.get(PlayerFlagId(0x41)), 1);
+    }
+
+    #[test]
+    fn clear_all_keeps_byte_zero() {
+        let mut flags = flags();
+        flags.bytes = [7; PlayerFlagId::COUNT];
+        flags.clear_all();
+        assert_eq!(flags.bytes[0], 7);
+        assert!(flags.bytes[1..].iter().all(|&byte| byte == 0));
     }
 
     #[test]

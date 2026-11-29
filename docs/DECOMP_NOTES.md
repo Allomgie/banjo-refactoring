@@ -692,6 +692,15 @@ Bugs in the game itself (category G) are not listed here; they are in
 | `core2/1E66990.c` | `func_8008DD04` | No `return` on the false path: the register still holds 0. | porting, 2026-11-29 |
 | `core2/1E66990.c` | `func_8008D9A4` | Calls `func_800A4CA8()` without an argument although the callee takes the player; works because `$a0` still holds it. | porting, 2026-11-29 |
 | `overlays/ba/hold.c` | `bahold_entrypoint_6` | Reads the held marker from a register the caller leaves set; the C shows no parameter. | porting, 2026-11-29 |
+| `core2/1E72180.c` | `func_8009919C` | Declared `int` but has no `return`; no caller reads it, the port returns nothing | oracle, 2026-11-29 |
+| `core2/1E72180.c` | `func_80098BA8` | Declared `int` but has no `return`; the two callers read nothing, the port returns nothing | oracle, 2026-11-29 |
+| `core2/1E72180.c` | `func_80098C48` | Calls `func_8009AD90()` and the other first steps with no argument (K&R): the player is still in `$a0`, so the step gets the player; the port's step takes the player | oracle, 2026-11-29 |
+| `core2/1E72180.c` | `func_800991B0` | The end of the update reads the hook, calls it with its argument and only then stores 0 (re-reading the lifecycle pointer): a hook that defers another call loses it. The plan's contract C3 says read, clear, call; the machine code (`jalr`, then `sw zero`) says call, clear, and the port does that | oracle, 2026-11-29 |
+| `core2/1E72180.c` | `func_80098E64` | `func_800F8EBC(player->unk184)` runs after `func_800A3410(player, 0xD)`: it unparks the member of the player's *new* transformation (Mumbo), not of the golden goliath the plan names | oracle, 2026-11-29 |
+| `core2/1E72180.c` | `func_80098BA8` | Tests the control mask's bit 1 (`func_80091E80(player, 1)`), not a component switch as the plan's C5 text says | oracle, 2026-11-29 |
+| `core2/1E72180.c` | `func_8009AD88` | An empty function that the free's list still calls once (the 34th step): kept as the step `SwitchesFree` so the stub log of the oracle holds it | oracle, 2026-11-29 |
+| `core2/1ECD170.c` | `func_800F4524` | Written as `flag = (s32 *)(player + 0x17C); flag++; *flag = value;`: it stores the word at +0x180 (`in_transition`) | oracle, 2026-11-29 |
+| `core2/1ECD170.c` | `func_800F3880` | Calls `func_80098E64()` with no argument (K&R, the player stays in `$a0`) and then `heap_free(block)`: the port drops the roster's box | oracle, 2026-11-29 |
 
 The trial translations were quick and not checked against the assembly; each
 entry should be confirmed before it is acted on.
