@@ -1,0 +1,907 @@
+# Harness specification for bt_game_core::actors::player::appearance::model_draw
+# (docs/VERIFICATION.md §4; wave 4c rest of g5/model_draw, plan g5/model_draw.md C6 to C10): the
+# colour state of a draw (func_800923A8), the pose of one of the two models (func_8009375C), the
+# draw of one of them (func_80093864), the split draw by pane (func_80093AB8), the first person's
+# arms (func_80093E18) and the draw of the player's model (func_80092444; the backpack's draw,
+# _babackpack_entrypoint_3, runs for real in the overlay babackpack). core2/1E6B900.c.
+#
+# The player is the record the original is handed (the layouts below): the animation block with its
+# controllers (the animation's functions and the controller functions of core2/anctrl.c run for
+# real as in animation.toml; the pose pool D_80126CC0, the frame time and the default mode flag are
+# its state words and the heap is served), the camera block's look view (+0x3C, func_800A5090), the
+# model block (the object behind +0x50), the invisibility block, the component switches, the yaw,
+# roll and pitch blocks and the position block. The display list is an object of the case whose
+# word at +4 is the frame's matrix cursor (func_8009375C reads it, the matrices' copy into the
+# pool, func_800AE598, takes its address). The views (D_801276D0: the pane count at +2, the
+# panes of the view slots at +0x18) are real state; the pane drawn now (func_800A89F8) is a stub.
+# Stubs: the render settings (func_800DF...), the instance and vertex buffer lookups, the
+# matrix lists (func_800AE080, func_800AE598, func_800AE1E8), the asset cache (ids 0 to 33: the
+# shared stub object count), the skeleton (func_800B27E0), the zone set and lookups, the sphere
+# test (func_800E3E8C), the shadow's setters, the light (func_800A2540), the detail model's
+# stream and heap (as model_draw_update.toml), the view binding (func_800A88C4), the perspective
+# (func_800E44FC) and the first person's poses (4d, _bsfirstp_entrypoint_*).
+#
+# Glitch candidates outside the domain (the port panics, DEVIATIONS rows): the draw mode and the
+# view mode of the pane's draw beyond the cases the original sets its local for (draw_split's
+# domain is 1 to 3 and 0 to 1), a model without bone matrices (id 0) where it is posed, a model
+# not in the cache, without a skeleton or (for draw_model) without a vertex instance, and the
+# detail row before the table (the first row starts at 0).
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+module = "bt_game_core::actors::player::appearance::model_draw"
+tu = "core2/1E6B900.c"
+overlays = ["bainvisible", "babackpack"]
+verification = "snapshot"
+callees = "function"
+cases = 400
+
+[heap]
+alloc = "heap_alloc"
+realloc = "heap_realloc"
+free = "heap_free"
+
+[[state]]
+name = "views"
+global = "D_801276D0"
+layout = "PaneViews"
+
+[[state]]
+name = "pool"
+global = "D_80126CC0"
+layout = "PoolHeader"
+
+[[state]]
+name = "frame_delta"
+global = "D_8012C760"
+type = "f32"
+range = [0.0166, 0.05]
+special = [0.016666668, 0.033333335, 0.050000004]
+
+[[state]]
+name = "default_mode_flag"
+global = "D_801275E0"
+type = "u8"
+special = [0, 1, 0x80, 0xFF]
+
+[[state]]
+name = "first_parts"
+global = "D_80119250"
+layout = "PaneTable"
+
+[[state]]
+name = "second_parts"
+global = "D_80119254"
+layout = "PaneTable"
+
+[[state]]
+name = "detail_rows"
+global = "D_80117DD0"
+layout = "DetailRows"
+
+[[state]]
+name = "detail_maps"
+global = "D_80117DF0"
+layout = "DetailMap"
+count = 3
+
+[[state]]
+name = "detail_end_map"
+global = "D_80117DF0+12"
+type = "i16"
+range = [-1.0, -1.0]
+special = [-1]
+
+[[state]]
+name = "detail_end_row"
+global = "D_80117DF0+14"
+type = "i16"
+range = [0.0, 1.0]
+special = [0, 1]
+
+[[layout]]
+name = "PaneViews"
+size = 0x38
+fields = [
+  { offset = 0x02, type = "i16", name = "pane_count", range = [1, 4], special = [1, 2, 3, 4] },
+  { offset = 0x18, type = "i32[8]", name = "pane", range = [0, 3], special = [0, 1, 2, 3, -1] },
+]
+
+[[layout]]
+name = "CameraBlock"
+size = 0x40
+fields = [
+  { offset = 0x3C, type = "u32", name = "look_view", special = [0, 0x80300000, 0x80301000] },
+]
+
+[[layout]]
+name = "BackpackBlock"
+size = 0x18
+fields = [
+  { offset = 0x00, type = "i32", name = "model_id", range = [0, 3], special = [0, 1, 3] },
+  { offset = 0x04, type = "u32", name = "points", special = [0, 0x80123450] },
+  { offset = 0x08, type = "u8", name = "instance", range = [1, 4], special = [1, 2, 0xFF] },
+  { offset = 0x09, type = "u8", name = "buffer_flip", special = [0, 1] },
+  { offset = 0x0A, type = "u8", name = "has_variant", range = [0, 1], special = [0, 1] },
+  { offset = 0x0C, type = "i32", name = "state", range = [0, 7], special = [0, 1, 2, 3, 4, 5, 6, 7] },
+  { offset = 0x10, type = "f32", name = "scale", range = [-10.0, 10.0], special = [0.0, 1.0] },
+  { offset = 0x14, type = "ptr", name = "anctrl", points_to = "Controller" },
+]
+
+[[layout]]
+name = "LightBlock"
+size = 8
+fields = [
+  { offset = 0x02, type = "u8", name = "active", range = [0, 1], special = [0, 1] },
+]
+
+[[layout]]
+name = "PaneTable"
+size = 4
+fields = [
+  { offset = 0x0, type = "u8[4]", name = "part", special = [0, 1, 2, 0xFF] },
+]
+
+[[layout]]
+name = "AppearanceBlock"
+size = 0x18
+fields = [
+  { offset = 0x00, type = "f32", name = "eyelid0", range = [0.0, 1.0], special = [0.0, -0.0, 1.0, 0.5, 0.999] },
+  { offset = 0x04, type = "f32", name = "eyelid1", range = [0.0, 1.0], special = [0.0, -0.0, 1.0, 0.5, 0.999] },
+  { offset = 0x0D, type = "u8", name = "beak_pose", special = [0, 1, 0xFF] },
+  { offset = 0x0E, type = "u8", name = "leg_pose", special = [0, 1, 0xFF] },
+  { offset = 0x0F, type = "u8", name = "feet", special = [0, 1, 0xFF] },
+  { offset = 0x10, type = "u8", name = "expression", special = [0, 1, 0xFF] },
+  { offset = 0x11, type = "u8", name = "long_legs", special = [0, 1, 0xFF] },
+  { offset = 0x12, type = "u8", name = "pack_shown", special = [0, 1, 0xFF] },
+  { offset = 0x13, type = "u8", name = "idle_hands", special = [0, 1, 0xFF] },
+  { offset = 0x14, type = "u8", name = "casting_hands", special = [0, 1, 0xFF] },
+  { offset = 0x15, type = "u8", name = "torpedo_pose", special = [0, 1, 0xFF] },
+  { offset = 0x16, type = "u8", name = "first_person_part", special = [0, 1, 0xFF] },
+  { offset = 0x17, type = "u8", name = "banjo_alone", special = [0, 1, 0xFF] },
+]
+
+[[layout]]
+name = "DrawList"
+size = 0x10
+fields = [
+  { offset = 0x04, type = "u32", name = "matrix_cursor", special = [0x80200000, 0x80210040, 0x80000000] },
+]
+
+[[layout]]
+name = "InvisibilityBlock"
+size = 0x7C
+fields = [
+  { offset = 0x28, type = "f32", name = "alpha_first", range = [0.0, 1.0], special = [0.0, -0.0, 1.0, 0.5, 1.5, -0.5, -1.0] },
+  { offset = 0x58, type = "f32", name = "alpha_second", range = [0.0, 1.0], special = [0.0, -0.0, 1.0, 0.5, 1.5, -0.5, -1.0] },
+]
+
+[[layout]]
+name = "Switches"
+size = 0x10
+fields = [
+  { offset = 0xC, type = "u8", name = "invisibility", special = [0, 1, 2, 255] },
+]
+
+[[layout]]
+name = "AngleBlock"
+size = 0x1C
+fields = [
+  { offset = 0x0, type = "f32", name = "angle", range = [-720.0, 720.0], special = [0.0, -0.0, 90.0, 180.0, 359.99, 360.0] },
+]
+
+[[layout]]
+name = "PositionBlock"
+size = 0x30
+fields = [
+  { offset = 0x0, type = "f32[3]", name = "current", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+]
+
+[[layout]]
+name = "DetailRows"
+size = 0x20
+fields = [
+  { offset = 0x00, type = "f32", name = "distance0", range = [0.0, 0.0], special = [0.0] },
+  { offset = 0x04, type = "i32", name = "memory0", special = [0, 0x10000, 0x7FFFFFFF] },
+  { offset = 0x08, type = "i32", name = "model0", range = [0, 3], special = [0, 1, 2, 3] },
+  { offset = 0x0C, type = "i32", name = "dragon_model0", range = [0, 3], special = [0, 1, 2, 3] },
+  { offset = 0x10, type = "f32", name = "distance1", range = [0.0, 1000.0], special = [0.0, 800.0] },
+  { offset = 0x14, type = "i32", name = "memory1", special = [0, 0x10000, 0x7FFFFFFF] },
+  { offset = 0x18, type = "i32", name = "model1", range = [0, 3], special = [0, 1, 2, 3] },
+  { offset = 0x1C, type = "i32", name = "dragon_model1", range = [0, 3], special = [0, 1, 2, 3] },
+]
+
+[[layout]]
+name = "DetailMap"
+size = 4
+fields = [
+  { offset = 0x0, type = "i16", name = "map", range = [0.0, 3.0], special = [0, 1, 2, 3, -1] },
+  { offset = 0x2, type = "i16", name = "row", range = [0.0, 1.0], special = [0, 1] },
+]
+
+[[layout]]
+name = "Physics"
+size = 0xC4
+fields = [
+  { offset = 0x10, type = "f32[3]", name = "velocity", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+]
+
+[[layout]]
+name = "AnimBlock"
+size = 0x40
+fields = [
+  { offset = 0x00, type = "ptr", name = "anctrl", points_to = "Controller" },
+  { offset = 0x04, type = "u32", name = "hook", range = [0.0, 0.0], special = [0, 0x80123450] },
+  { offset = 0x08, type = "i32", name = "mode", range = [-1.0, 6.0], special = [0, 1, 2, 3, 4, 5, -1] },
+  { offset = 0x0C, type = "u8", name = "pins_root_bone" },
+  { offset = 0x0E, type = "i16", name = "root_bone" },
+  { offset = 0x10, type = "f32[3]", name = "root_offset", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+  { offset = 0x1C, type = "f32", name = "duration_min", range = [0.0, 50.0], special = [0.01, 0.0] },
+  { offset = 0x20, type = "f32", name = "duration_max", range = [0.0, 200.0], special = [100.0, 0.0] },
+  { offset = 0x24, type = "f32", name = "speed_min", range = [-10.0, 500.0], special = [0.0, 100.0] },
+  { offset = 0x28, type = "f32", name = "speed_max", range = [-10.0, 1500.0], special = [1000.0, 100.0, 0.0] },
+  { offset = 0x2C, type = "f32", name = "relative_duration_min", range = [0.0, 20.0], special = [0.1, 0.0] },
+  { offset = 0x30, type = "f32", name = "relative_duration_max", range = [0.0, 20.0], special = [10.0, 0.0] },
+  { offset = 0x34, type = "f32", name = "duration_scale", range = [0.0, 5.0], special = [1.0, 0.0] },
+  { offset = 0x38, type = "u8", name = "scales_duration", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x3C, type = "ptr", name = "secondary", points_to = "Controller" },
+]
+
+[[layout]]
+name = "Controller"
+size = 0x3c
+fields = [
+  { offset = 0x00, type = "f32", name = "timer", range = [0.0, 1.0], special = [0.0, 0.999999, 0.5] },
+  { offset = 0x04, type = "f32", name = "subrange_start", range = [0.0, 0.9], special = [0.0, 0.25, 0.5, 0.75] },
+  { offset = 0x08, type = "f32", name = "subrange_end", range = [0.05, 1.0], special = [1.0, 0.5, 0.75] },
+  { offset = 0x0c, type = "f32", name = "duration", range = [0.1, 8.0], special = [1.0, 2.5, 0.25] },
+  { offset = 0x10, type = "f32", name = "transition_duration", range = [0.05, 2.0], special = [0.2, 0.05] },
+  { offset = 0x14, type = "f32", name = "start_position", range = [0.0, 1.0], special = [0.0, 0.999999] },
+  { offset = 0x18, type = "i16", name = "animation_index", range = [-3.0, 3000.0], special = [0, 1, -1] },
+  { offset = 0x1a, type = "u8", name = "playback_type", range = [0.0, 4.0], special = [0, 1, 2, 3, 4] },
+  { offset = 0x1b, type = "u8", name = "flags" },
+  { offset = 0x1c, type = "u32", name = "callback", range = [0.0, 0.0] },
+  { offset = 0x20, type = "i32", name = "callback_argument" },
+  { offset = 0x24, type = "u8", name = "current_slot", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x26, type = "i16", name = "slot0", range = [1.0, 4.0] },
+  { offset = 0x28, type = "i16", name = "slot1", range = [1.0, 4.0] },
+  { offset = 0x2a, type = "i16", name = "slot2", range = [1.0, 4.0] },
+  { offset = 0x2c, type = "f32", name = "animation_timer", range = [0.0, 1.0], special = [0.0, 0.999999, 0.5] },
+  { offset = 0x30, type = "f32", name = "blend", range = [0.0, 1.0], special = [0.0, 1.0, 0.5, 0.99999994] },
+  { offset = 0x34, type = "i16", name = "animation_id", range = [0.0, 3.0], special = [0, 1] },
+  { offset = 0x36, type = "u8", name = "transition_finished", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x37, type = "u8", name = "command", range = [0.0, 2.0], special = [0, 1, 2] },
+  { offset = 0x38, type = "u8", name = "mode", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x39, type = "u8", name = "first_frame", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x3a, type = "u8", name = "use_span", range = [0.0, 1.0], special = [0, 1] },
+]
+
+[[layout]]
+name = "PoolHeader"
+size = 8
+fields = [
+  { offset = 0x0, type = "ptr", name = "start", points_to = "PoolEntries" },
+  { offset = 0x4, type = "ptr", name = "end", points_to = "PoolTail" },
+]
+
+[[layout]]
+name = "PoolEntries"
+size = 24
+fields = [
+  { offset = 0x0, type = "i16", name = "e0.handle", range = [0.0, 5.0], special = [0, 3, 5] },
+  { offset = 0x2, type = "i16", name = "e0.time_to_live", range = [-2.0, 62.0], special = [0, 1, 2, -1, 58, 59, 60, 61, -32768] },
+  { offset = 0x4, type = "i16", name = "e0.used", range = [0.0, 0.0], special = [0] },
+  { offset = 0x6, type = "i16", name = "e1.handle", range = [0.0, 5.0], special = [0, 3, 5] },
+  { offset = 0x8, type = "i16", name = "e1.time_to_live", range = [-2.0, 62.0], special = [0, 1, 2, -1, 58, 59, 60, 61, -32768] },
+  { offset = 0xa, type = "i16", name = "e1.used", range = [0.0, 0.0], special = [0] },
+  { offset = 0xc, type = "i16", name = "e2.handle", range = [0.0, 5.0], special = [0, 3, 5] },
+  { offset = 0xe, type = "i16", name = "e2.time_to_live", range = [-2.0, 62.0], special = [0, 1, 2, -1, 58, 59, 60, 61, -32768] },
+  { offset = 0x10, type = "i16", name = "e2.used", range = [0.0, 0.0], special = [0] },
+  { offset = 0x12, type = "i16", name = "e3.handle", range = [0.0, 5.0], special = [0, 3, 5] },
+  { offset = 0x14, type = "i16", name = "e3.time_to_live", range = [-2.0, 62.0], special = [0, 1, 2, -1, 58, 59, 60, 61, -32768] },
+  { offset = 0x16, type = "i16", name = "e3.used", range = [0.0, 1.0], special = [0, 1] },
+]
+
+[[layout]]
+name = "PoolTail"
+size = 8
+
+[[layout]]
+name = "ModelBlock"
+size = 0x118
+fields = [
+  { offset = 0x00, type = "i16", name = "bone_matrices", range = [1, 32767], special = [1, 2, 5, 32767] },
+  { offset = 0x04, type = "u32", name = "points", special = [0, 1, 0x80123450] },
+  { offset = 0x08, type = "u32", name = "skin_matrices", special = [0, 0x1000, 0x80200000] },
+  { offset = 0x0C, type = "i16", name = "model_id", range = [0, 3], special = [0, 1, 2, 3, 0x607] },
+  { offset = 0x10, type = "u8", name = "posed", range = [0, 1], special = [0, 1] },
+  { offset = 0x11, type = "u8", name = "draws_backpack", range = [0, 1], special = [0, 1, 2] },
+  { offset = 0x12, type = "u8", name = "instance", range = [0, 4], special = [0, 1, 2, 0xFF] },
+  { offset = 0x13, type = "u8", name = "buffer_flip", range = [0, 1], special = [0, 1] },
+  { offset = 0x14, type = "u8", name = "alpha", range = [0, 255], special = [0, 1, 128, 254, 255] },
+  { offset = 0x15, type = "u8", name = "facing", special = [0, 1, 2, 3, 4, 255] },
+  { offset = 0x16, type = "u8", name = "points_filled", range = [0, 1], special = [0, 1] },
+  { offset = 0x17, type = "u8", name = "shown", range = [0, 1], special = [0, 1, 2] },
+  { offset = 0x18, type = "u8", name = "shown_in_own_view", range = [0, 1], special = [0, 1, 2] },
+  { offset = 0x19, type = "u8", name = "view_mode", range = [0, 1], special = [0, 1] },
+  { offset = 0x1A, type = "u8", name = "drawn", range = [0, 1], special = [0, 1] },
+  { offset = 0x1C, type = "f32", name = "scale", range = [0.0, 4.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x20, type = "f32", name = "pitch", range = [-360.0, 360.0], special = [0.0, -0.0] },
+  { offset = 0x24, type = "f32", name = "roll", range = [-360.0, 360.0], special = [0.0, -0.0] },
+  { offset = 0x28, type = "f32", name = "drawn_yaw", range = [-720.0, 720.0], special = [0.0, -0.0, 360.0] },
+  { offset = 0x2C, type = "f32[3]", name = "pivot", range = [-500.0, 500.0], special = [0.0, -0.0] },
+  { offset = 0x44, type = "f32[3]", name = "offset", range = [-500.0, 500.0], special = [0.0, -0.0] },
+  { offset = 0x64, type = "f32[3]", name = "centre", range = [-500.0, 500.0], special = [0.0, -0.0] },
+  { offset = 0x74, type = "f32", name = "draw_radius", range = [0.0, 500.0], special = [0.0, 1.0] },
+  { offset = 0x78, type = "f32", name = "shadow_scale", range = [0.0, 4.0], special = [0.0, 1.0] },
+  { offset = 0x7C, type = "u8", name = "shadow_scale_changed", range = [0, 1], special = [0, 1] },
+  { offset = 0x80, type = "u8", name = "shadow_enabled", range = [0, 1], special = [0, 1] },
+  { offset = 0x81, type = "u8", name = "shadow_enabled_changed", range = [0, 1], special = [0, 1] },
+  { offset = 0x84, type = "u32", name = "shadow_marker", range = [0, 255], special = [0, 1, 255] },
+  { offset = 0x88, type = "u8", name = "tint_enabled", special = [0, 1, 2, 255] },
+  { offset = 0x89, type = "u8[4]", name = "tint", special = [0, 1, 128, 255] },
+  { offset = 0x90, type = "i16", name = "secondary_bone_matrices", range = [1, 32767], special = [1, 2, 5, 32767] },
+  { offset = 0x94, type = "u32", name = "secondary_skin_matrices", special = [0, 0x1000, 0x80200000] },
+  { offset = 0x98, type = "f32", name = "secondary_scale", range = [0.0, 4.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x9C, type = "i16", name = "secondary_model_id", range = [0, 3], special = [0, 1, 2, 3] },
+  { offset = 0xA0, type = "u8", name = "secondary_instance", range = [0, 4], special = [0, 1, 2, 0xFF] },
+  { offset = 0xA1, type = "u8", name = "secondary_posed", range = [0, 1], special = [0, 1] },
+  { offset = 0xA2, type = "u8", name = "secondary_draw_mode", range = [0, 3], special = [0, 1, 2, 3] },
+  { offset = 0xA3, type = "u8", name = "secondary_shown", range = [0, 1], special = [0, 1, 2] },
+  { offset = 0xA4, type = "u8", name = "secondary_zone", range = [0, 3], special = [0, 1] },
+  { offset = 0xA5, type = "u8", name = "secondary_zone_looked_up", range = [0, 1], special = [0, 1] },
+  { offset = 0xA6, type = "i16[3]", name = "secondary_zone_data", range = [-3, 3], special = [0] },
+  { offset = 0xAC, type = "f32[3]", name = "secondary_position", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+  { offset = 0xB8, type = "f32[3]", name = "secondary_rotation", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+  { offset = 0xC4, type = "u8", name = "yaw_override_on", range = [0, 1], special = [0, 1, 2] },
+  { offset = 0xC8, type = "f32", name = "yaw_override", range = [-720.0, 720.0], special = [0.0, -0.0] },
+  { offset = 0x10C, type = "i32", name = "detail_model", range = [0, 3], special = [0, 1, 3] },
+  { offset = 0x110, type = "i32", name = "pending", special = [0, 1, 5, -1] },
+  { offset = 0x114, type = "f32", name = "timer", range = [0.0, 5.0], special = [0.0, 0.01, 0.02, 1.0] },
+]
+
+[[layout]]
+name = "ModelBlockSplit"
+size = 0x118
+fields = [
+  { offset = 0x00, type = "i16", name = "bone_matrices", range = [1, 32767], special = [1, 2, 5, 32767] },
+  { offset = 0x04, type = "u32", name = "points", special = [0, 1, 0x80123450] },
+  { offset = 0x08, type = "u32", name = "skin_matrices", special = [0, 0x1000, 0x80200000] },
+  { offset = 0x0C, type = "i16", name = "model_id", range = [0, 3], special = [0, 1, 2, 3, 0x607] },
+  { offset = 0x10, type = "u8", name = "posed", range = [0, 1], special = [0, 1] },
+  { offset = 0x11, type = "u8", name = "draws_backpack", range = [0, 1], special = [0, 1, 2] },
+  { offset = 0x12, type = "u8", name = "instance", range = [0, 4], special = [0, 1, 2, 0xFF] },
+  { offset = 0x13, type = "u8", name = "buffer_flip", range = [0, 1], special = [0, 1] },
+  { offset = 0x14, type = "u8", name = "alpha", range = [0, 255], special = [0, 1, 128, 254, 255] },
+  { offset = 0x15, type = "u8", name = "facing", special = [0, 1, 2, 3, 4, 255] },
+  { offset = 0x16, type = "u8", name = "points_filled", range = [0, 1], special = [0, 1] },
+  { offset = 0x17, type = "u8", name = "shown", range = [0, 1], special = [0, 1, 2] },
+  { offset = 0x18, type = "u8", name = "shown_in_own_view", range = [0, 1], special = [0, 1, 2] },
+  { offset = 0x19, type = "u8", name = "view_mode", range = [0, 1], special = [0, 1] },
+  { offset = 0x1A, type = "u8", name = "drawn", range = [0, 1], special = [0, 1] },
+  { offset = 0x1C, type = "f32", name = "scale", range = [0.0, 4.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x20, type = "f32", name = "pitch", range = [-360.0, 360.0], special = [0.0, -0.0] },
+  { offset = 0x24, type = "f32", name = "roll", range = [-360.0, 360.0], special = [0.0, -0.0] },
+  { offset = 0x28, type = "f32", name = "drawn_yaw", range = [-720.0, 720.0], special = [0.0, -0.0, 360.0] },
+  { offset = 0x2C, type = "f32[3]", name = "pivot", range = [-500.0, 500.0], special = [0.0, -0.0] },
+  { offset = 0x44, type = "f32[3]", name = "offset", range = [-500.0, 500.0], special = [0.0, -0.0] },
+  { offset = 0x64, type = "f32[3]", name = "centre", range = [-500.0, 500.0], special = [0.0, -0.0] },
+  { offset = 0x74, type = "f32", name = "draw_radius", range = [0.0, 500.0], special = [0.0, 1.0] },
+  { offset = 0x78, type = "f32", name = "shadow_scale", range = [0.0, 4.0], special = [0.0, 1.0] },
+  { offset = 0x7C, type = "u8", name = "shadow_scale_changed", range = [0, 1], special = [0, 1] },
+  { offset = 0x80, type = "u8", name = "shadow_enabled", range = [0, 1], special = [0, 1] },
+  { offset = 0x81, type = "u8", name = "shadow_enabled_changed", range = [0, 1], special = [0, 1] },
+  { offset = 0x84, type = "u32", name = "shadow_marker", range = [0, 255], special = [0, 1, 255] },
+  { offset = 0x88, type = "u8", name = "tint_enabled", special = [0, 1, 2, 255] },
+  { offset = 0x89, type = "u8[4]", name = "tint", special = [0, 1, 128, 255] },
+  { offset = 0x90, type = "i16", name = "secondary_bone_matrices", range = [1, 32767], special = [1, 2, 5, 32767] },
+  { offset = 0x94, type = "u32", name = "secondary_skin_matrices", special = [0, 0x1000, 0x80200000] },
+  { offset = 0x98, type = "f32", name = "secondary_scale", range = [0.0, 4.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x9C, type = "i16", name = "secondary_model_id", range = [0, 3], special = [0, 1, 2, 3] },
+  { offset = 0xA0, type = "u8", name = "secondary_instance", range = [0, 4], special = [0, 1, 2, 0xFF] },
+  { offset = 0xA1, type = "u8", name = "secondary_posed", range = [0, 1], special = [0, 1] },
+  { offset = 0xA2, type = "u8", name = "secondary_draw_mode", range = [1, 3], special = [1, 2, 3] },
+  { offset = 0xA3, type = "u8", name = "secondary_shown", range = [0, 1], special = [0, 1, 2] },
+  { offset = 0xA4, type = "u8", name = "secondary_zone", range = [0, 3], special = [0, 1] },
+  { offset = 0xA5, type = "u8", name = "secondary_zone_looked_up", range = [0, 1], special = [0, 1] },
+  { offset = 0xA6, type = "i16[3]", name = "secondary_zone_data", range = [-3, 3], special = [0] },
+  { offset = 0xAC, type = "f32[3]", name = "secondary_position", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+  { offset = 0xB8, type = "f32[3]", name = "secondary_rotation", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+  { offset = 0xC4, type = "u8", name = "yaw_override_on", range = [0, 1], special = [0, 1, 2] },
+  { offset = 0xC8, type = "f32", name = "yaw_override", range = [-720.0, 720.0], special = [0.0, -0.0] },
+  { offset = 0x10C, type = "i32", name = "detail_model", range = [0, 3], special = [0, 1, 3] },
+  { offset = 0x110, type = "i32", name = "pending", special = [0, 1, 5, -1] },
+  { offset = 0x114, type = "f32", name = "timer", range = [0.0, 5.0], special = [0.0, 0.01, 0.02, 1.0] },
+]
+
+[[layout]]
+name = "ModelBlockDraw"
+size = 0x118
+fields = [
+  { offset = 0x00, type = "i16", name = "bone_matrices", range = [1, 32767], special = [1, 2, 5, 32767] },
+  { offset = 0x04, type = "u32", name = "points", special = [0, 1, 0x80123450] },
+  { offset = 0x08, type = "u32", name = "skin_matrices", special = [0, 0x1000, 0x80200000] },
+  { offset = 0x0C, type = "i16", name = "model_id", range = [0, 3], special = [0, 1, 2, 3, 0x607] },
+  { offset = 0x10, type = "u8", name = "posed", range = [0, 1], special = [0, 1] },
+  { offset = 0x11, type = "u8", name = "draws_backpack", range = [0, 1], special = [0, 1, 2] },
+  { offset = 0x12, type = "u8", name = "instance", range = [1, 4], special = [1, 1, 2, 0xFF] },
+  { offset = 0x13, type = "u8", name = "buffer_flip", range = [0, 1], special = [0, 1] },
+  { offset = 0x14, type = "u8", name = "alpha", range = [0, 255], special = [0, 1, 128, 254, 255] },
+  { offset = 0x15, type = "u8", name = "facing", special = [0, 1, 2, 3, 4, 255] },
+  { offset = 0x16, type = "u8", name = "points_filled", range = [0, 1], special = [0, 1] },
+  { offset = 0x17, type = "u8", name = "shown", range = [0, 1], special = [0, 1, 2] },
+  { offset = 0x18, type = "u8", name = "shown_in_own_view", range = [0, 1], special = [0, 1, 2] },
+  { offset = 0x19, type = "u8", name = "view_mode", range = [0, 1], special = [0, 1] },
+  { offset = 0x1A, type = "u8", name = "drawn", range = [0, 1], special = [0, 1] },
+  { offset = 0x1C, type = "f32", name = "scale", range = [0.0, 4.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x20, type = "f32", name = "pitch", range = [-360.0, 360.0], special = [0.0, -0.0] },
+  { offset = 0x24, type = "f32", name = "roll", range = [-360.0, 360.0], special = [0.0, -0.0] },
+  { offset = 0x28, type = "f32", name = "drawn_yaw", range = [-720.0, 720.0], special = [0.0, -0.0, 360.0] },
+  { offset = 0x2C, type = "f32[3]", name = "pivot", range = [-500.0, 500.0], special = [0.0, -0.0] },
+  { offset = 0x44, type = "f32[3]", name = "offset", range = [-500.0, 500.0], special = [0.0, -0.0] },
+  { offset = 0x64, type = "f32[3]", name = "centre", range = [-500.0, 500.0], special = [0.0, -0.0] },
+  { offset = 0x74, type = "f32", name = "draw_radius", range = [0.0, 500.0], special = [0.0, 1.0] },
+  { offset = 0x78, type = "f32", name = "shadow_scale", range = [0.0, 4.0], special = [0.0, 1.0] },
+  { offset = 0x7C, type = "u8", name = "shadow_scale_changed", range = [0, 1], special = [0, 1] },
+  { offset = 0x80, type = "u8", name = "shadow_enabled", range = [0, 1], special = [0, 1] },
+  { offset = 0x81, type = "u8", name = "shadow_enabled_changed", range = [0, 1], special = [0, 1] },
+  { offset = 0x84, type = "u32", name = "shadow_marker", range = [0, 255], special = [0, 1, 255] },
+  { offset = 0x88, type = "u8", name = "tint_enabled", special = [0, 1, 2, 255] },
+  { offset = 0x89, type = "u8[4]", name = "tint", special = [0, 1, 128, 255] },
+  { offset = 0x90, type = "i16", name = "secondary_bone_matrices", range = [1, 32767], special = [1, 2, 5, 32767] },
+  { offset = 0x94, type = "u32", name = "secondary_skin_matrices", special = [0, 0x1000, 0x80200000] },
+  { offset = 0x98, type = "f32", name = "secondary_scale", range = [0.0, 4.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x9C, type = "i16", name = "secondary_model_id", range = [0, 3], special = [0, 1, 2, 3] },
+  { offset = 0xA0, type = "u8", name = "secondary_instance", range = [1, 4], special = [1, 1, 2, 0xFF] },
+  { offset = 0xA1, type = "u8", name = "secondary_posed", range = [0, 1], special = [0, 1] },
+  { offset = 0xA2, type = "u8", name = "secondary_draw_mode", range = [0, 3], special = [0, 1, 2, 3] },
+  { offset = 0xA3, type = "u8", name = "secondary_shown", range = [0, 1], special = [0, 1, 2] },
+  { offset = 0xA4, type = "u8", name = "secondary_zone", range = [0, 3], special = [0, 1] },
+  { offset = 0xA5, type = "u8", name = "secondary_zone_looked_up", range = [0, 1], special = [0, 1] },
+  { offset = 0xA6, type = "i16[3]", name = "secondary_zone_data", range = [-3, 3], special = [0] },
+  { offset = 0xAC, type = "f32[3]", name = "secondary_position", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+  { offset = 0xB8, type = "f32[3]", name = "secondary_rotation", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+  { offset = 0xC4, type = "u8", name = "yaw_override_on", range = [0, 1], special = [0, 1, 2] },
+  { offset = 0xC8, type = "f32", name = "yaw_override", range = [-720.0, 720.0], special = [0.0, -0.0] },
+  { offset = 0x10C, type = "i32", name = "detail_model", range = [0, 3], special = [0, 1, 3] },
+  { offset = 0x110, type = "i32", name = "pending", special = [0, 1, 5, -1] },
+  { offset = 0x114, type = "f32", name = "timer", range = [0.0, 5.0], special = [0.0, 0.01, 0.02, 1.0] },
+]
+
+[[layout]]
+name = "PlayerState"
+size = 0x19C
+fields = [
+  { offset = 0x04, type = "ptr", name = "anim", points_to = "AnimBlock" },
+  { offset = 0x14, type = "ptr", name = "backpack", points_to = "BackpackBlock" },
+  { offset = 0x38, type = "ptr", name = "camera", points_to = "CameraBlock" },
+  { offset = 0x50, type = "ptr", name = "model", points_to = "ModelBlock" },
+  { offset = 0xA8, type = "ptr", name = "invisibility", points_to = "InvisibilityBlock" },
+  { offset = 0xB4, type = "ptr", name = "light", points_to = "LightBlock" },
+  { offset = 0xC4, type = "ptr", name = "switches", points_to = "Switches" },
+  { offset = 0x138, type = "ptr", name = "appearance", points_to = "AppearanceBlock" },
+  { offset = 0xC8, type = "ptr", name = "physics", points_to = "Physics" },
+  { offset = 0xDC, type = "ptr", name = "pitch", points_to = "AngleBlock" },
+  { offset = 0xE4, type = "ptr", name = "position", points_to = "PositionBlock" },
+  { offset = 0xF4, type = "ptr", name = "roll", points_to = "AngleBlock" },
+  { offset = 0xF8, type = "ptr", name = "yaw", points_to = "AngleBlock" },
+  { offset = 0x184, type = "i32", name = "slot", range = [0, 3], special = [0, 1, 2, 3] },
+]
+
+[[layout]]
+name = "PlayerStateSplit"
+size = 0x19C
+fields = [
+  { offset = 0x04, type = "ptr", name = "anim", points_to = "AnimBlock" },
+  { offset = 0x14, type = "ptr", name = "backpack", points_to = "BackpackBlock" },
+  { offset = 0x38, type = "ptr", name = "camera", points_to = "CameraBlock" },
+  { offset = 0x50, type = "ptr", name = "model", points_to = "ModelBlockSplit" },
+  { offset = 0xA8, type = "ptr", name = "invisibility", points_to = "InvisibilityBlock" },
+  { offset = 0xB4, type = "ptr", name = "light", points_to = "LightBlock" },
+  { offset = 0xC4, type = "ptr", name = "switches", points_to = "Switches" },
+  { offset = 0x138, type = "ptr", name = "appearance", points_to = "AppearanceBlock" },
+  { offset = 0xC8, type = "ptr", name = "physics", points_to = "Physics" },
+  { offset = 0xDC, type = "ptr", name = "pitch", points_to = "AngleBlock" },
+  { offset = 0xE4, type = "ptr", name = "position", points_to = "PositionBlock" },
+  { offset = 0xF4, type = "ptr", name = "roll", points_to = "AngleBlock" },
+  { offset = 0xF8, type = "ptr", name = "yaw", points_to = "AngleBlock" },
+  { offset = 0x184, type = "i32", name = "slot", range = [0, 3], special = [0, 1, 2, 3] },
+]
+
+[[layout]]
+name = "PlayerStateDraw"
+size = 0x19C
+fields = [
+  { offset = 0x04, type = "ptr", name = "anim", points_to = "AnimBlock" },
+  { offset = 0x14, type = "ptr", name = "backpack", points_to = "BackpackBlock" },
+  { offset = 0x38, type = "ptr", name = "camera", points_to = "CameraBlock" },
+  { offset = 0x50, type = "ptr", name = "model", points_to = "ModelBlockDraw" },
+  { offset = 0xA8, type = "ptr", name = "invisibility", points_to = "InvisibilityBlock" },
+  { offset = 0xB4, type = "ptr", name = "light", points_to = "LightBlock" },
+  { offset = 0xC4, type = "ptr", name = "switches", points_to = "Switches" },
+  { offset = 0x138, type = "ptr", name = "appearance", points_to = "AppearanceBlock" },
+  { offset = 0xC8, type = "ptr", name = "physics", points_to = "Physics" },
+  { offset = 0xDC, type = "ptr", name = "pitch", points_to = "AngleBlock" },
+  { offset = 0xE4, type = "ptr", name = "position", points_to = "PositionBlock" },
+  { offset = 0xF4, type = "ptr", name = "roll", points_to = "AngleBlock" },
+  { offset = 0xF8, type = "ptr", name = "yaw", points_to = "AngleBlock" },
+  { offset = 0x184, type = "i32", name = "slot", range = [0, 3], special = [0, 1, 2, 3] },
+]
+
+[[function]]
+original = "func_800923A8"
+rust = "set_draw_colour"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "with_points", type = "i32", range = [0, 1], special = [0, 1] },
+]
+allow = ["func_8080021C_babackpack", "func_800A946C", "func_800A940C", "func_800A4C68", "func_800F1214", "func_8009AD78", "func_80093DF4", "_bainvisible_entrypoint_2", "bainvisible_entrypoint_2", "func_8009216C", "func_800920F0", "func_800EE7F8", "func_800EF04C", "func_800EFA4C", "func_8009C128", "yaw_get", "func_800136D0", "baroll_get", "func_8009BFCC", "func_80092258"]
+stubs = [
+  { callee = "func_800A89F8", args = [], returns = "i32", value = "random_bool" },
+  { callee = "func_800A2540", args = ["ptr", "i32"] },
+  { callee = "func_800DF464", args = ["f32"] },
+  { callee = "func_800DF738", args = ["u32"] },
+  { callee = "func_800DF830", args = ["i32"] },
+  { callee = "func_800DF5D8", args = ["i32", "i32", "i32", "i32"] },
+  { callee = "func_800E3E8C", args = ["f32[3]", "f32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800DF4CC", args = ["f32[3]"] },
+  { callee = "func_800DF574", args = ["i32"] },
+  { callee = "func_800DE448", args = ["f32[3]", "f32[3]", "f32", "f32[3]", "ptr"], returns = "i32", value = "random_bool" },
+  { callee = "func_800A7108", args = ["u32", "f32"] },
+  { callee = "func_800A7130", args = ["u32", "i32"] },
+  { callee = "func_800DF47C", args = ["u32", "ptr"] },
+  { callee = "func_80100AC4", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_800DF720", args = ["i32"] },
+  { callee = "func_80100A74", args = ["i32", "i32"], returns = "i32", value = "random" },
+  { callee = "func_800DF818", args = ["i32"] },
+  { callee = "func_800DF714", args = ["u32"] },
+  { callee = "func_800AE080", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_800DF72C", args = ["i32"] },
+  { callee = "func_800DF440", args = ["i32"] },
+  { callee = "func_800DF3E0", args = [] },
+  { callee = "func_800DF744", args = ["i32", "i32"] },
+  { callee = "func_800AE1E8", args = ["i32", "ptr", "ptr"] },
+  { callee = "func_800B27E0", args = ["ptr"], returns = "ptr", object = { type = "u8[16]" } },
+  { callee = "func_800AE598", args = ["i32", "ptr"] },
+  { callee = "func_800BEC1C", args = [], returns = "i32", value = "random_bool" },
+  { callee = "func_800BEC28", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "_dbzone_entrypoint_4", args = ["i32", "f32[3]", { out = "i16[3]", range = [-3, 3], special = [0] }], returns = "i32", value = "random_bool" },
+  { callee = "_glzone_entrypoint_6", args = ["i32", "i16[3]", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800E44FC", args = ["ptr"] },
+  { callee = "func_800A88C4", args = ["i32", "u32"], returns = "i32", value = "random" },
+  { callee = "_bsfirstp_entrypoint_1", args = ["ptr", "i32"] },
+  { callee = "_bsfirstp_entrypoint_0", args = ["ptr", { out = "f32[3]", range = [-1000.0, 1000.0], special = [0.0] }, { out = "f32[3]", range = [-1000.0, 1000.0], special = [0.0] }] },
+]
+notes = "The colour state: the player's light with the alpha, the distance factor 2, the point buffer (with the flag, unless filled), the render mode 1 and the tint."
+
+[[function]]
+original = "func_8009375C"
+rust = "pose_slot"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "list", type = "DrawList*" },
+  { name = "slot", type = "i32", range = [0, 1], special = [0, 1] },
+]
+allow = ["__baanim_update_scaleToHorizontalVelocity", "__baanim_update_scaleToVerticalVelocity", "_bainvisible_entrypoint_2", "anctrl_getAnimTimer", "anctrl_getIndex", "anctrl_getPlaybackType", "anctrl_isAt", "anctrl_isStopped", "anctrl_reset", "anctrl_setDuration", "anctrl_setIndex", "anctrl_setPlaybackType", "anctrl_setSmoothTransition", "anctrl_setStart", "anctrl_setSubrange", "anctrl_start", "baanim_getAnimCtrlPtr", "baanim_getTimer", "bainvisible_entrypoint_2", "baphysics_get_vertical_velocity", "baroll_get", "func_800136D0", "func_8001395C", "func_8008A990", "func_8008AA0C", "func_8008AAC0", "func_8008AB84", "func_8008AC4C", "func_8008AD80", "func_8008ADBC", "func_8008ADE4", "func_8008AEDC", "func_8008AEE4", "func_8008AF04", "func_8008AFCC", "func_8008B10C", "func_8008B188", "func_8008B1C8", "func_8008B238", "func_8008B28C", "func_8008B29C", "func_8008B2AC", "func_8008B2D4", "func_8008B2DC", "func_8008B2E8", "func_8008B304", "func_8008B4A8", "func_8008B4C4", "func_8008B4D4", "func_8008B4F4", "func_8008B518", "func_8008B5E8", "func_8008B8E0", "func_8008B90C", "func_8008B954", "func_8008B9C4", "func_8008BAC0", "func_8008BBC0", "func_8008BBF0", "func_8008BC2C", "func_8008BC4C", "func_8008BC6C", "func_8008BC94", "func_8008BCB4", "func_8008BCEC", "func_8008BD1C", "func_8008BD3C", "func_8008BD74", "func_8008BD94", "func_8008BEB4", "func_8008C038", "func_8008C0AC", "func_8008C0B8", "func_8008C0C0", "func_8008C0C8", "func_8008C0D0", "func_8008C0D8", "func_8008C124", "func_8008C1B8", "func_8008C1C0", "func_8008C1CC", "func_8008C1D4", "func_8008C1DC", "func_8008C1E4", "func_8008C1F0", "func_8008C200", "func_8008C238", "func_8008C270", "func_8008C27C", "func_8008CA74", "func_8008CA98", "func_8008CFF0", "func_8008D04C", "func_8008D058", "func_800920F0", "func_8009216C", "func_80092224", "func_80092234", "func_80092258", "func_800923A8", "func_80092444", "func_80092B04", "func_80092B80", "func_80093738", "func_8009375C", "func_80093864", "func_80093AB8", "func_80093DF4", "func_80093E18", "func_80093F7C", "func_8009AD78", "func_8009BB24", "func_8009BFCC", "func_8009C128", "func_800A06E8", "func_800A0714", "func_800A25D0", "func_800A4C68", "func_800A5090", "func_800A940C", "func_800A946C", "func_800D8FF8", "func_800E6A00", "func_800EE7F8", "func_800EF04C", "func_800EFA4C", "func_800F0D50", "func_800F0F9C", "func_800F1198", "func_800F1214", "func_800F13C4", "func_8080021C_babackpack", "mlAbsF", "sqrtf", "yaw_get", "func_800D90A4", "func_800D8FF8", "func_800F1574", "func_800EEAD4", "sqrtf", "func_80093F30", "func_800942D0", "func_800941C8", "func_80094070"]
+stubs = [
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = { type = "u8[16]", per_arg = 0, count = 34 } },
+  { callee = "func_800D62E4", args = ["i32"] },
+  { callee = "func_800DFCC0", args = ["i32"] },
+  { callee = "func_800DFCE8", args = ["i32"], returns = "ptr", object = { type = "u8[16]", per_arg = 0, count = 6 } },
+  { callee = "func_800DFD10", args = [], returns = "i32", value = 3 },
+  { callee = "func_800DFAD0", args = ["ptr"] },
+  { callee = "func_800DFD64", args = ["ptr", "ptr", "ptr", "f32"] },
+  { callee = "func_800E0170", args = ["ptr", "f32", "u32", "ptr"] },
+  { callee = "_glintrosyncDll_entrypoint_5", args = [], returns = "f32", value = 0.0125 },
+  { callee = "func_800DF41C", args = ["ptr"] },
+  { callee = "func_800A89F8", args = [], returns = "i32", value = "random_bool" },
+  { callee = "func_800A2540", args = ["ptr", "i32"] },
+  { callee = "func_800DF464", args = ["f32"] },
+  { callee = "func_800DF738", args = ["u32"] },
+  { callee = "func_800DF830", args = ["i32"] },
+  { callee = "func_800DF5D8", args = ["i32", "i32", "i32", "i32"] },
+  { callee = "func_800E3E8C", args = ["f32[3]", "f32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800DF4CC", args = ["f32[3]"] },
+  { callee = "func_800DF574", args = ["i32"] },
+  { callee = "func_800DE448", args = ["f32[3]", "f32[3]", "f32", "f32[3]", "ptr"], returns = "i32", value = "random_bool" },
+  { callee = "func_800A7108", args = ["u32", "f32"] },
+  { callee = "func_800A7130", args = ["u32", "i32"] },
+  { callee = "func_800DF47C", args = ["u32", "ptr"] },
+  { callee = "func_80100AC4", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_800DF720", args = ["i32"] },
+  { callee = "func_80100A74", args = ["i32", "i32"], returns = "i32", value = "random" },
+  { callee = "func_800DF818", args = ["i32"] },
+  { callee = "func_800DF714", args = ["u32"] },
+  { callee = "func_800AE080", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_800DF72C", args = ["i32"] },
+  { callee = "func_800DF440", args = ["i32"] },
+  { callee = "func_800DF3E0", args = [] },
+  { callee = "func_800DF744", args = ["i32", "i32"] },
+  { callee = "func_800AE1E8", args = ["i32", "ptr", "ptr"] },
+  { callee = "func_800B27E0", args = ["ptr"], returns = "ptr", object = { type = "u8[16]" } },
+  { callee = "func_800AE598", args = ["i32", "ptr"] },
+  { callee = "func_800BEC1C", args = [], returns = "i32", value = "random_bool" },
+  { callee = "func_800BEC28", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "_dbzone_entrypoint_4", args = ["i32", "f32[3]", { out = "i16[3]", range = [-3, 3], special = [0] }], returns = "i32", value = "random_bool" },
+  { callee = "_glzone_entrypoint_6", args = ["i32", "i16[3]", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800E44FC", args = ["ptr"] },
+  { callee = "func_800A88C4", args = ["i32", "u32"], returns = "i32", value = "random" },
+  { callee = "_bsfirstp_entrypoint_1", args = ["ptr", "i32"] },
+  { callee = "_bsfirstp_entrypoint_0", args = ["ptr", { out = "f32[3]", range = [-1000.0, 1000.0], special = [0.0] }, { out = "f32[3]", range = [-1000.0, 1000.0], special = [0.0] }] },
+  { callee = "func_800E3980", args = [{ out = "f32[3]", range = [-1000.0, 1000.0], special = [0.0] }] },
+  { callee = "func_800E488C", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800E4BB8", args = ["i32"] },
+  { callee = "func_8001BDAC", args = [{ out = "i32", range = [0, 262144], special = [139264, 139265, 204800, 204801, 0, 2147483647] }, "i32"] },
+  { callee = "func_8009EA2C", args = [], returns = "i32", value = "random_bool" },
+  { callee = "func_800D70F8", args = ["i32", "i32"] },
+  { callee = "func_800D6CEC", args = ["i32"] },
+  { callee = "func_80100E18", args = ["i32"] },
+  { callee = "func_800B26F0", args = ["ptr"], returns = "ptr", object = { type = "u8[16]", nullable = true } },
+  { callee = "func_80100D24", args = ["ptr", "i32", "i32", "i32", "i32", "i32[3]"], returns = "i32", value = "random" },
+]
+notes = "The model is posed: the skin matrices at the cursor + 0x40, the bone matrices built from the controller and copied into the pool."
+
+[[function]]
+original = "func_80093864"
+rust = "draw_slot"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "list", type = "DrawList*" },
+  { name = "slot", type = "i32", range = [0, 1], special = [0, 1] },
+]
+allow = ["__baanim_update_scaleToHorizontalVelocity", "__baanim_update_scaleToVerticalVelocity", "_bainvisible_entrypoint_2", "anctrl_getAnimTimer", "anctrl_getIndex", "anctrl_getPlaybackType", "anctrl_isAt", "anctrl_isStopped", "anctrl_reset", "anctrl_setDuration", "anctrl_setIndex", "anctrl_setPlaybackType", "anctrl_setSmoothTransition", "anctrl_setStart", "anctrl_setSubrange", "anctrl_start", "baanim_getAnimCtrlPtr", "baanim_getTimer", "bainvisible_entrypoint_2", "baphysics_get_vertical_velocity", "baroll_get", "func_800136D0", "func_8001395C", "func_8008A990", "func_8008AA0C", "func_8008AAC0", "func_8008AB84", "func_8008AC4C", "func_8008AD80", "func_8008ADBC", "func_8008ADE4", "func_8008AEDC", "func_8008AEE4", "func_8008AF04", "func_8008AFCC", "func_8008B10C", "func_8008B188", "func_8008B1C8", "func_8008B238", "func_8008B28C", "func_8008B29C", "func_8008B2AC", "func_8008B2D4", "func_8008B2DC", "func_8008B2E8", "func_8008B304", "func_8008B4A8", "func_8008B4C4", "func_8008B4D4", "func_8008B4F4", "func_8008B518", "func_8008B5E8", "func_8008B8E0", "func_8008B90C", "func_8008B954", "func_8008B9C4", "func_8008BAC0", "func_8008BBC0", "func_8008BBF0", "func_8008BC2C", "func_8008BC4C", "func_8008BC6C", "func_8008BC94", "func_8008BCB4", "func_8008BCEC", "func_8008BD1C", "func_8008BD3C", "func_8008BD74", "func_8008BD94", "func_8008BEB4", "func_8008C038", "func_8008C0AC", "func_8008C0B8", "func_8008C0C0", "func_8008C0C8", "func_8008C0D0", "func_8008C0D8", "func_8008C124", "func_8008C1B8", "func_8008C1C0", "func_8008C1CC", "func_8008C1D4", "func_8008C1DC", "func_8008C1E4", "func_8008C1F0", "func_8008C200", "func_8008C238", "func_8008C270", "func_8008C27C", "func_8008CA74", "func_8008CA98", "func_8008CFF0", "func_8008D04C", "func_8008D058", "func_800920F0", "func_8009216C", "func_80092224", "func_80092234", "func_80092258", "func_800923A8", "func_80092444", "func_80092B04", "func_80092B80", "func_80093738", "func_8009375C", "func_80093864", "func_80093AB8", "func_80093DF4", "func_80093E18", "func_80093F7C", "func_8009AD78", "func_8009BB24", "func_8009BFCC", "func_8009C128", "func_800A06E8", "func_800A0714", "func_800A25D0", "func_800A4C68", "func_800A5090", "func_800A940C", "func_800A946C", "func_800D8FF8", "func_800E6A00", "func_800EE7F8", "func_800EF04C", "func_800EFA4C", "func_800F0D50", "func_800F0F9C", "func_800F1198", "func_800F1214", "func_800F13C4", "func_8080021C_babackpack", "mlAbsF", "sqrtf", "yaw_get", "func_800D90A4", "func_800D8FF8", "func_800F1574", "func_800EEAD4", "sqrtf", "func_80093F30", "func_800942D0", "func_800941C8", "func_80094070"]
+stubs = [
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = { type = "u8[16]", per_arg = 0, count = 34 } },
+  { callee = "func_800D62E4", args = ["i32"] },
+  { callee = "func_800DFCC0", args = ["i32"] },
+  { callee = "func_800DFCE8", args = ["i32"], returns = "ptr", object = { type = "u8[16]", per_arg = 0, count = 6 } },
+  { callee = "func_800DFD10", args = [], returns = "i32", value = 3 },
+  { callee = "func_800DFAD0", args = ["ptr"] },
+  { callee = "func_800DFD64", args = ["ptr", "ptr", "ptr", "f32"] },
+  { callee = "func_800E0170", args = ["ptr", "f32", "u32", "ptr"] },
+  { callee = "_glintrosyncDll_entrypoint_5", args = [], returns = "f32", value = 0.0125 },
+  { callee = "func_800DF41C", args = ["ptr"] },
+  { callee = "func_800A89F8", args = [], returns = "i32", value = "random_bool" },
+  { callee = "func_800A2540", args = ["ptr", "i32"] },
+  { callee = "func_800DF464", args = ["f32"] },
+  { callee = "func_800DF738", args = ["u32"] },
+  { callee = "func_800DF830", args = ["i32"] },
+  { callee = "func_800DF5D8", args = ["i32", "i32", "i32", "i32"] },
+  { callee = "func_800E3E8C", args = ["f32[3]", "f32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800DF4CC", args = ["f32[3]"] },
+  { callee = "func_800DF574", args = ["i32"] },
+  { callee = "func_800DE448", args = ["f32[3]", "f32[3]", "f32", "f32[3]", "ptr"], returns = "i32", value = "random_bool" },
+  { callee = "func_800A7108", args = ["u32", "f32"] },
+  { callee = "func_800A7130", args = ["u32", "i32"] },
+  { callee = "func_800DF47C", args = ["u32", "ptr"] },
+  { callee = "func_80100AC4", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_800DF720", args = ["i32"] },
+  { callee = "func_80100A74", args = ["i32", "i32"], returns = "i32", value = "random" },
+  { callee = "func_800DF818", args = ["i32"] },
+  { callee = "func_800DF714", args = ["u32"] },
+  { callee = "func_800AE080", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_800DF72C", args = ["i32"] },
+  { callee = "func_800DF440", args = ["i32"] },
+  { callee = "func_800DF3E0", args = [] },
+  { callee = "func_800DF744", args = ["i32", "i32"] },
+  { callee = "func_800AE1E8", args = ["i32", "ptr", "ptr"] },
+  { callee = "func_800B27E0", args = ["ptr"], returns = "ptr", object = { type = "u8[16]" } },
+  { callee = "func_800AE598", args = ["i32", "ptr"] },
+  { callee = "func_800BEC1C", args = [], returns = "i32", value = "random_bool" },
+  { callee = "func_800BEC28", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "_dbzone_entrypoint_4", args = ["i32", "f32[3]", { out = "i16[3]", range = [-3, 3], special = [0] }], returns = "i32", value = "random_bool" },
+  { callee = "_glzone_entrypoint_6", args = ["i32", "i16[3]", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800E44FC", args = ["ptr"] },
+  { callee = "func_800A88C4", args = ["i32", "u32"], returns = "i32", value = "random" },
+  { callee = "_bsfirstp_entrypoint_1", args = ["ptr", "i32"] },
+  { callee = "_bsfirstp_entrypoint_0", args = ["ptr", { out = "f32[3]", range = [-1000.0, 1000.0], special = [0.0] }, { out = "f32[3]", range = [-1000.0, 1000.0], special = [0.0] }] },
+  { callee = "func_800E3980", args = [{ out = "f32[3]", range = [-1000.0, 1000.0], special = [0.0] }] },
+  { callee = "func_800E488C", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800E4BB8", args = ["i32"] },
+  { callee = "func_8001BDAC", args = [{ out = "i32", range = [0, 262144], special = [139264, 139265, 204800, 204801, 0, 2147483647] }, "i32"] },
+  { callee = "func_8009EA2C", args = [], returns = "i32", value = "random_bool" },
+  { callee = "func_800D70F8", args = ["i32", "i32"] },
+  { callee = "func_800D6CEC", args = ["i32"] },
+  { callee = "func_80100E18", args = ["i32"] },
+  { callee = "func_800B26F0", args = ["ptr"], returns = "ptr", object = { type = "u8[16]", nullable = true } },
+  { callee = "func_80100D24", args = ["ptr", "i32", "i32", "i32", "i32", "i32[3]"], returns = "i32", value = "random" },
+]
+notes = "The settings of one of the two models and its draw with the offset."
+
+[[function]]
+original = "func_80093AB8"
+rust = "draw_split"
+inputs = [
+  { name = "player", type = "PlayerStateSplit*" },
+  { name = "list", type = "DrawList*" },
+]
+allow = ["__baanim_update_scaleToHorizontalVelocity", "__baanim_update_scaleToVerticalVelocity", "_bainvisible_entrypoint_2", "anctrl_getAnimTimer", "anctrl_getIndex", "anctrl_getPlaybackType", "anctrl_isAt", "anctrl_isStopped", "anctrl_reset", "anctrl_setDuration", "anctrl_setIndex", "anctrl_setPlaybackType", "anctrl_setSmoothTransition", "anctrl_setStart", "anctrl_setSubrange", "anctrl_start", "baanim_getAnimCtrlPtr", "baanim_getTimer", "bainvisible_entrypoint_2", "baphysics_get_vertical_velocity", "baroll_get", "func_800136D0", "func_8001395C", "func_8008A990", "func_8008AA0C", "func_8008AAC0", "func_8008AB84", "func_8008AC4C", "func_8008AD80", "func_8008ADBC", "func_8008ADE4", "func_8008AEDC", "func_8008AEE4", "func_8008AF04", "func_8008AFCC", "func_8008B10C", "func_8008B188", "func_8008B1C8", "func_8008B238", "func_8008B28C", "func_8008B29C", "func_8008B2AC", "func_8008B2D4", "func_8008B2DC", "func_8008B2E8", "func_8008B304", "func_8008B4A8", "func_8008B4C4", "func_8008B4D4", "func_8008B4F4", "func_8008B518", "func_8008B5E8", "func_8008B8E0", "func_8008B90C", "func_8008B954", "func_8008B9C4", "func_8008BAC0", "func_8008BBC0", "func_8008BBF0", "func_8008BC2C", "func_8008BC4C", "func_8008BC6C", "func_8008BC94", "func_8008BCB4", "func_8008BCEC", "func_8008BD1C", "func_8008BD3C", "func_8008BD74", "func_8008BD94", "func_8008BEB4", "func_8008C038", "func_8008C0AC", "func_8008C0B8", "func_8008C0C0", "func_8008C0C8", "func_8008C0D0", "func_8008C0D8", "func_8008C124", "func_8008C1B8", "func_8008C1C0", "func_8008C1CC", "func_8008C1D4", "func_8008C1DC", "func_8008C1E4", "func_8008C1F0", "func_8008C200", "func_8008C238", "func_8008C270", "func_8008C27C", "func_8008CA74", "func_8008CA98", "func_8008CFF0", "func_8008D04C", "func_8008D058", "func_800920F0", "func_8009216C", "func_80092224", "func_80092234", "func_80092258", "func_800923A8", "func_80092444", "func_80092B04", "func_80092B80", "func_80093738", "func_8009375C", "func_80093864", "func_80093AB8", "func_80093DF4", "func_80093E18", "func_80093F7C", "func_8009AD78", "func_8009BB24", "func_8009BFCC", "func_8009C128", "func_800A06E8", "func_800A0714", "func_800A25D0", "func_800A4C68", "func_800A5090", "func_800A940C", "func_800A946C", "func_800D8FF8", "func_800E6A00", "func_800EE7F8", "func_800EF04C", "func_800EFA4C", "func_800F0D50", "func_800F0F9C", "func_800F1198", "func_800F1214", "func_800F13C4", "func_8080021C_babackpack", "mlAbsF", "sqrtf", "yaw_get", "func_800D90A4", "func_800D8FF8", "func_800F1574", "func_800EEAD4", "sqrtf", "func_80093F30", "func_800942D0", "func_800941C8", "func_80094070"]
+stubs = [
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = { type = "u8[16]", per_arg = 0, count = 34 } },
+  { callee = "func_800D62E4", args = ["i32"] },
+  { callee = "func_800DFCC0", args = ["i32"] },
+  { callee = "func_800DFCE8", args = ["i32"], returns = "ptr", object = { type = "u8[16]", per_arg = 0, count = 6 } },
+  { callee = "func_800DFD10", args = [], returns = "i32", value = 3 },
+  { callee = "func_800DFAD0", args = ["ptr"] },
+  { callee = "func_800DFD64", args = ["ptr", "ptr", "ptr", "f32"] },
+  { callee = "func_800E0170", args = ["ptr", "f32", "u32", "ptr"] },
+  { callee = "_glintrosyncDll_entrypoint_5", args = [], returns = "f32", value = 0.0125 },
+  { callee = "func_800DF41C", args = ["ptr"] },
+  { callee = "func_800A89F8", args = [], returns = "i32", value = "random_bool" },
+  { callee = "func_800A2540", args = ["ptr", "i32"] },
+  { callee = "func_800DF464", args = ["f32"] },
+  { callee = "func_800DF738", args = ["u32"] },
+  { callee = "func_800DF830", args = ["i32"] },
+  { callee = "func_800DF5D8", args = ["i32", "i32", "i32", "i32"] },
+  { callee = "func_800E3E8C", args = ["f32[3]", "f32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800DF4CC", args = ["f32[3]"] },
+  { callee = "func_800DF574", args = ["i32"] },
+  { callee = "func_800DE448", args = ["f32[3]", "f32[3]", "f32", "f32[3]", "ptr"], returns = "i32", value = "random_bool" },
+  { callee = "func_800A7108", args = ["u32", "f32"] },
+  { callee = "func_800A7130", args = ["u32", "i32"] },
+  { callee = "func_800DF47C", args = ["u32", "ptr"] },
+  { callee = "func_80100AC4", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_800DF720", args = ["i32"] },
+  { callee = "func_80100A74", args = ["i32", "i32"], returns = "i32", value = "random" },
+  { callee = "func_800DF818", args = ["i32"] },
+  { callee = "func_800DF714", args = ["u32"] },
+  { callee = "func_800AE080", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_800DF72C", args = ["i32"] },
+  { callee = "func_800DF440", args = ["i32"] },
+  { callee = "func_800DF3E0", args = [] },
+  { callee = "func_800DF744", args = ["i32", "i32"] },
+  { callee = "func_800AE1E8", args = ["i32", "ptr", "ptr"] },
+  { callee = "func_800B27E0", args = ["ptr"], returns = "ptr", object = { type = "u8[16]" } },
+  { callee = "func_800AE598", args = ["i32", "ptr"] },
+  { callee = "func_800BEC1C", args = [], returns = "i32", value = "random_bool" },
+  { callee = "func_800BEC28", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "_dbzone_entrypoint_4", args = ["i32", "f32[3]", { out = "i16[3]", range = [-3, 3], special = [0] }], returns = "i32", value = "random_bool" },
+  { callee = "_glzone_entrypoint_6", args = ["i32", "i16[3]", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800E44FC", args = ["ptr"] },
+  { callee = "func_800A88C4", args = ["i32", "u32"], returns = "i32", value = "random" },
+  { callee = "_bsfirstp_entrypoint_1", args = ["ptr", "i32"] },
+  { callee = "_bsfirstp_entrypoint_0", args = ["ptr", { out = "f32[3]", range = [-1000.0, 1000.0], special = [0.0] }, { out = "f32[3]", range = [-1000.0, 1000.0], special = [0.0] }] },
+  { callee = "func_800E3980", args = [{ out = "f32[3]", range = [-1000.0, 1000.0], special = [0.0] }] },
+  { callee = "func_800E488C", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800E4BB8", args = ["i32"] },
+  { callee = "func_8001BDAC", args = [{ out = "i32", range = [0, 262144], special = [139264, 139265, 204800, 204801, 0, 2147483647] }, "i32"] },
+  { callee = "func_8009EA2C", args = [], returns = "i32", value = "random_bool" },
+  { callee = "func_800D70F8", args = ["i32", "i32"] },
+  { callee = "func_800D6CEC", args = ["i32"] },
+  { callee = "func_80100E18", args = ["i32"] },
+  { callee = "func_800B26F0", args = ["ptr"], returns = "ptr", object = { type = "u8[16]", nullable = true } },
+  { callee = "func_80100D24", args = ["ptr", "i32", "i32", "i32", "i32", "i32[3]"], returns = "i32", value = "random" },
+]
+notes = "The split draw by pane and zone, for the second model's draw modes 1 to 3."
+
+[[function]]
+original = "func_80093E18"
+rust = "draw_first_person_arms"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "list", type = "DrawList*" },
+]
+allow = ["__baanim_update_scaleToHorizontalVelocity", "__baanim_update_scaleToVerticalVelocity", "_bainvisible_entrypoint_2", "anctrl_getAnimTimer", "anctrl_getIndex", "anctrl_getPlaybackType", "anctrl_isAt", "anctrl_isStopped", "anctrl_reset", "anctrl_setDuration", "anctrl_setIndex", "anctrl_setPlaybackType", "anctrl_setSmoothTransition", "anctrl_setStart", "anctrl_setSubrange", "anctrl_start", "baanim_getAnimCtrlPtr", "baanim_getTimer", "bainvisible_entrypoint_2", "baphysics_get_vertical_velocity", "baroll_get", "func_800136D0", "func_8001395C", "func_8008A990", "func_8008AA0C", "func_8008AAC0", "func_8008AB84", "func_8008AC4C", "func_8008AD80", "func_8008ADBC", "func_8008ADE4", "func_8008AEDC", "func_8008AEE4", "func_8008AF04", "func_8008AFCC", "func_8008B10C", "func_8008B188", "func_8008B1C8", "func_8008B238", "func_8008B28C", "func_8008B29C", "func_8008B2AC", "func_8008B2D4", "func_8008B2DC", "func_8008B2E8", "func_8008B304", "func_8008B4A8", "func_8008B4C4", "func_8008B4D4", "func_8008B4F4", "func_8008B518", "func_8008B5E8", "func_8008B8E0", "func_8008B90C", "func_8008B954", "func_8008B9C4", "func_8008BAC0", "func_8008BBC0", "func_8008BBF0", "func_8008BC2C", "func_8008BC4C", "func_8008BC6C", "func_8008BC94", "func_8008BCB4", "func_8008BCEC", "func_8008BD1C", "func_8008BD3C", "func_8008BD74", "func_8008BD94", "func_8008BEB4", "func_8008C038", "func_8008C0AC", "func_8008C0B8", "func_8008C0C0", "func_8008C0C8", "func_8008C0D0", "func_8008C0D8", "func_8008C124", "func_8008C1B8", "func_8008C1C0", "func_8008C1CC", "func_8008C1D4", "func_8008C1DC", "func_8008C1E4", "func_8008C1F0", "func_8008C200", "func_8008C238", "func_8008C270", "func_8008C27C", "func_8008CA74", "func_8008CA98", "func_8008CFF0", "func_8008D04C", "func_8008D058", "func_800920F0", "func_8009216C", "func_80092224", "func_80092234", "func_80092258", "func_800923A8", "func_80092444", "func_80092B04", "func_80092B80", "func_80093738", "func_8009375C", "func_80093864", "func_80093AB8", "func_80093DF4", "func_80093E18", "func_80093F7C", "func_8009AD78", "func_8009BB24", "func_8009BFCC", "func_8009C128", "func_800A06E8", "func_800A0714", "func_800A25D0", "func_800A4C68", "func_800A5090", "func_800A940C", "func_800A946C", "func_800D8FF8", "func_800E6A00", "func_800EE7F8", "func_800EF04C", "func_800EFA4C", "func_800F0D50", "func_800F0F9C", "func_800F1198", "func_800F1214", "func_800F13C4", "func_8080021C_babackpack", "mlAbsF", "sqrtf", "yaw_get", "func_800D90A4", "func_800D8FF8", "func_800F1574", "func_800EEAD4", "sqrtf", "func_80093F30", "func_800942D0", "func_800941C8", "func_80094070"]
+stubs = [
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = { type = "u8[16]", per_arg = 0, count = 34 } },
+  { callee = "func_800D62E4", args = ["i32"] },
+  { callee = "func_800DFCC0", args = ["i32"] },
+  { callee = "func_800DFCE8", args = ["i32"], returns = "ptr", object = { type = "u8[16]", per_arg = 0, count = 6 } },
+  { callee = "func_800DFD10", args = [], returns = "i32", value = 3 },
+  { callee = "func_800DFAD0", args = ["ptr"] },
+  { callee = "func_800DFD64", args = ["ptr", "ptr", "ptr", "f32"] },
+  { callee = "func_800E0170", args = ["ptr", "f32", "u32", "ptr"] },
+  { callee = "_glintrosyncDll_entrypoint_5", args = [], returns = "f32", value = 0.0125 },
+  { callee = "func_800DF41C", args = ["ptr"] },
+  { callee = "func_800A89F8", args = [], returns = "i32", value = "random_bool" },
+  { callee = "func_800A2540", args = ["ptr", "i32"] },
+  { callee = "func_800DF464", args = ["f32"] },
+  { callee = "func_800DF738", args = ["u32"] },
+  { callee = "func_800DF830", args = ["i32"] },
+  { callee = "func_800DF5D8", args = ["i32", "i32", "i32", "i32"] },
+  { callee = "func_800E3E8C", args = ["f32[3]", "f32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800DF4CC", args = ["f32[3]"] },
+  { callee = "func_800DF574", args = ["i32"] },
+  { callee = "func_800DE448", args = ["f32[3]", "f32[3]", "f32", "f32[3]", "ptr"], returns = "i32", value = "random_bool" },
+  { callee = "func_800A7108", args = ["u32", "f32"] },
+  { callee = "func_800A7130", args = ["u32", "i32"] },
+  { callee = "func_800DF47C", args = ["u32", "ptr"] },
+  { callee = "func_80100AC4", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_800DF720", args = ["i32"] },
+  { callee = "func_80100A74", args = ["i32", "i32"], returns = "i32", value = "random" },
+  { callee = "func_800DF818", args = ["i32"] },
+  { callee = "func_800DF714", args = ["u32"] },
+  { callee = "func_800AE080", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_800DF72C", args = ["i32"] },
+  { callee = "func_800DF440", args = ["i32"] },
+  { callee = "func_800DF3E0", args = [] },
+  { callee = "func_800DF744", args = ["i32", "i32"] },
+  { callee = "func_800AE1E8", args = ["i32", "ptr", "ptr"] },
+  { callee = "func_800B27E0", args = ["ptr"], returns = "ptr", object = { type = "u8[16]" } },
+  { callee = "func_800AE598", args = ["i32", "ptr"] },
+  { callee = "func_800BEC1C", args = [], returns = "i32", value = "random_bool" },
+  { callee = "func_800BEC28", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "_dbzone_entrypoint_4", args = ["i32", "f32[3]", { out = "i16[3]", range = [-3, 3], special = [0] }], returns = "i32", value = "random_bool" },
+  { callee = "_glzone_entrypoint_6", args = ["i32", "i16[3]", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800E44FC", args = ["ptr"] },
+  { callee = "func_800A88C4", args = ["i32", "u32"], returns = "i32", value = "random" },
+  { callee = "_bsfirstp_entrypoint_1", args = ["ptr", "i32"] },
+  { callee = "_bsfirstp_entrypoint_0", args = ["ptr", { out = "f32[3]", range = [-1000.0, 1000.0], special = [0.0] }, { out = "f32[3]", range = [-1000.0, 1000.0], special = [0.0] }] },
+  { callee = "func_800E3980", args = [{ out = "f32[3]", range = [-1000.0, 1000.0], special = [0.0] }] },
+  { callee = "func_800E488C", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800E4BB8", args = ["i32"] },
+  { callee = "func_8001BDAC", args = [{ out = "i32", range = [0, 262144], special = [139264, 139265, 204800, 204801, 0, 2147483647] }, "i32"] },
+  { callee = "func_8009EA2C", args = [], returns = "i32", value = "random_bool" },
+  { callee = "func_800D70F8", args = ["i32", "i32"] },
+  { callee = "func_800D6CEC", args = ["i32"] },
+  { callee = "func_80100E18", args = ["i32"] },
+  { callee = "func_800B26F0", args = ["ptr"], returns = "ptr", object = { type = "u8[16]", nullable = true } },
+  { callee = "func_80100D24", args = ["ptr", "i32", "i32", "i32", "i32", "i32[3]"], returns = "i32", value = "random" },
+]
+notes = "The first person's arms in the player's own view: the look view bound, the arms posed once, drawn, the pane's view put back."
+
+[[function]]
+original = "func_80092444"
+rust = "draw_model"
+inputs = [
+  { name = "player", type = "PlayerStateDraw*" },
+  { name = "list", type = "DrawList*" },
+]
+allow = ["__baanim_update_scaleToHorizontalVelocity", "__baanim_update_scaleToVerticalVelocity", "_bainvisible_entrypoint_2", "anctrl_getAnimTimer", "anctrl_getIndex", "anctrl_getPlaybackType", "anctrl_isAt", "anctrl_isStopped", "anctrl_reset", "anctrl_setDuration", "anctrl_setIndex", "anctrl_setPlaybackType", "anctrl_setSmoothTransition", "anctrl_setStart", "anctrl_setSubrange", "anctrl_start", "baanim_getAnimCtrlPtr", "baanim_getTimer", "bainvisible_entrypoint_2", "baphysics_get_vertical_velocity", "baroll_get", "func_800136D0", "func_8001395C", "func_8008A990", "func_8008AA0C", "func_8008AAC0", "func_8008AB84", "func_8008AC4C", "func_8008AD80", "func_8008ADBC", "func_8008ADE4", "func_8008AEDC", "func_8008AEE4", "func_8008AF04", "func_8008AFCC", "func_8008B10C", "func_8008B188", "func_8008B1C8", "func_8008B238", "func_8008B28C", "func_8008B29C", "func_8008B2AC", "func_8008B2D4", "func_8008B2DC", "func_8008B2E8", "func_8008B304", "func_8008B4A8", "func_8008B4C4", "func_8008B4D4", "func_8008B4F4", "func_8008B518", "func_8008B5E8", "func_8008B8E0", "func_8008B90C", "func_8008B954", "func_8008B9C4", "func_8008BAC0", "func_8008BBC0", "func_8008BBF0", "func_8008BC2C", "func_8008BC4C", "func_8008BC6C", "func_8008BC94", "func_8008BCB4", "func_8008BCEC", "func_8008BD1C", "func_8008BD3C", "func_8008BD74", "func_8008BD94", "func_8008BEB4", "func_8008C038", "func_8008C0AC", "func_8008C0B8", "func_8008C0C0", "func_8008C0C8", "func_8008C0D0", "func_8008C0D8", "func_8008C124", "func_8008C1B8", "func_8008C1C0", "func_8008C1CC", "func_8008C1D4", "func_8008C1DC", "func_8008C1E4", "func_8008C1F0", "func_8008C200", "func_8008C238", "func_8008C270", "func_8008C27C", "func_8008CA74", "func_8008CA98", "func_8008CFF0", "func_8008D04C", "func_8008D058", "func_800920F0", "func_8009216C", "func_80092224", "func_80092234", "func_80092258", "func_800923A8", "func_80092444", "func_80092B04", "func_80092B80", "func_80093738", "func_8009375C", "func_80093864", "func_80093AB8", "func_80093DF4", "func_80093E18", "func_80093F7C", "func_8009AD78", "func_8009BB24", "func_8009BFCC", "func_8009C128", "func_800A06E8", "func_800A0714", "func_800A25D0", "func_800A4C68", "func_800A5090", "func_800A940C", "func_800A946C", "func_800D8FF8", "func_800E6A00", "func_800EE7F8", "func_800EF04C", "func_800EFA4C", "func_800F0D50", "func_800F0F9C", "func_800F1198", "func_800F1214", "func_800F13C4", "func_8080021C_babackpack", "mlAbsF", "sqrtf", "yaw_get", "func_800D90A4", "func_800D8FF8", "func_800F1574", "func_800EEAD4", "sqrtf", "func_80093F30", "func_800942D0", "func_800941C8", "func_80094070", "_babackpack_entrypoint_3", "babackpack_entrypoint_3", "babackpack_entrypoint_1"]
+stubs = [
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = { type = "u8[16]", per_arg = 0, count = 34 } },
+  { callee = "func_800D62E4", args = ["i32"] },
+  { callee = "func_800DFCC0", args = ["i32"] },
+  { callee = "func_800DFCE8", args = ["i32"], returns = "ptr", object = { type = "u8[16]", per_arg = 0, count = 6 } },
+  { callee = "func_800DFD10", args = [], returns = "i32", value = 3 },
+  { callee = "func_800DFAD0", args = ["ptr"] },
+  { callee = "func_800DFD64", args = ["ptr", "ptr", "ptr", "f32"] },
+  { callee = "func_800E0170", args = ["ptr", "f32", "u32", "ptr"] },
+  { callee = "_glintrosyncDll_entrypoint_5", args = [], returns = "f32", value = 0.0125 },
+  { callee = "func_800DF41C", args = ["ptr"] },
+  { callee = "func_800A89F8", args = [], returns = "i32", value = "random_bool" },
+  { callee = "func_800A2540", args = ["ptr", "i32"] },
+  { callee = "func_800DF464", args = ["f32"] },
+  { callee = "func_800DF738", args = ["u32"] },
+  { callee = "func_800DF830", args = ["i32"] },
+  { callee = "func_800DF5D8", args = ["i32", "i32", "i32", "i32"] },
+  { callee = "func_800E3E8C", args = ["f32[3]", "f32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800DF4CC", args = ["f32[3]"] },
+  { callee = "func_800DF574", args = ["i32"] },
+  { callee = "func_800DE448", args = ["f32[3]", "f32[3]", "f32", "f32[3]", "ptr"], returns = "i32", value = "random_bool" },
+  { callee = "func_800A7108", args = ["u32", "f32"] },
+  { callee = "func_800A7130", args = ["u32", "i32"] },
+  { callee = "func_800DF47C", args = ["u32", "ptr"] },
+  { callee = "func_80100AC4", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_800DF720", args = ["i32"] },
+  { callee = "func_80100A74", args = ["i32", "i32"], returns = "i32", value = "random" },
+  { callee = "func_800DF818", args = ["i32"] },
+  { callee = "func_800DF714", args = ["u32"] },
+  { callee = "func_800AE080", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_800DF72C", args = ["i32"] },
+  { callee = "func_800DF440", args = ["i32"] },
+  { callee = "func_800DF3E0", args = [] },
+  { callee = "func_800DF744", args = ["i32", "i32"] },
+  { callee = "func_800AE1E8", args = ["i32", "ptr", "ptr"] },
+  { callee = "func_800B27E0", args = ["ptr"], returns = "ptr", object = { type = "u8[16]" } },
+  { callee = "func_800AE598", args = ["i32", "ptr"] },
+  { callee = "func_800BEC1C", args = [], returns = "i32", value = "random_bool" },
+  { callee = "func_800BEC28", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "_dbzone_entrypoint_4", args = ["i32", "f32[3]", { out = "i16[3]", range = [-3, 3], special = [0] }], returns = "i32", value = "random_bool" },
+  { callee = "_glzone_entrypoint_6", args = ["i32", "i16[3]", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800E44FC", args = ["ptr"] },
+  { callee = "func_800A88C4", args = ["i32", "u32"], returns = "i32", value = "random" },
+  { callee = "_bsfirstp_entrypoint_1", args = ["ptr", "i32"] },
+  { callee = "_bsfirstp_entrypoint_0", args = ["ptr", { out = "f32[3]", range = [-1000.0, 1000.0], special = [0.0] }, { out = "f32[3]", range = [-1000.0, 1000.0], special = [0.0] }] },
+  { callee = "func_800E3980", args = [{ out = "f32[3]", range = [-1000.0, 1000.0], special = [0.0] }] },
+  { callee = "func_800E488C", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800E4BB8", args = ["i32"] },
+  { callee = "func_8001BDAC", args = [{ out = "i32", range = [0, 262144], special = [139264, 139265, 204800, 204801, 0, 2147483647] }, "i32"] },
+  { callee = "func_8009EA2C", args = [], returns = "i32", value = "random_bool" },
+  { callee = "func_800D70F8", args = ["i32", "i32"] },
+  { callee = "func_800D6CEC", args = ["i32"] },
+  { callee = "func_80100E18", args = ["i32"] },
+  { callee = "func_800B26F0", args = ["ptr"], returns = "ptr", object = { type = "u8[16]", nullable = true } },
+  { callee = "func_80100D24", args = ["ptr", "i32", "i32", "i32", "i32", "i32[3]"], returns = "i32", value = "random" },
+]
+notes = "The draw of the player's model (and the backpack's)."
+

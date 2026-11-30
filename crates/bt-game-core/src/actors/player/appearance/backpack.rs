@@ -21,7 +21,10 @@ use crate::actors::framework::world::{
 };
 use crate::actors::player::PlayerSlot;
 use crate::actors::player::PlayersState;
+use crate::actors::player::appearance::animation::{AnimationBounds, current_pose};
+use crate::actors::player::appearance::face::apply_part_selectors;
 use crate::actors::player::appearance::model::form_model;
+use crate::actors::player::appearance::model_draw::ModelDrawServices;
 use crate::actors::player::lifecycle::LifecycleWorld;
 use crate::actors::player::{Player, Players};
 use crate::session::SessionWorld;
@@ -32,6 +35,7 @@ use bt_core::math::vec3::Vec3;
 use bt_render::animation::AnimationEvaluator;
 use bt_render::animation::controller::AnimationController;
 use bt_render::animation::controller::PlaybackType;
+use bt_render::gfx::display_list::DisplayList;
 use bt_render::model::points::ModelPoints;
 use bt_render::model::settings::ModelPointsHandle;
 use bt_render::model::vertex_instances::InstanceId;
@@ -194,6 +198,74 @@ pub fn vertex_block<W: PlayersState + ModelRenderWorld>(
     let (instance, flip) = (backpack.instance, u32::from(backpack.buffer_flip));
     instance?;
     world.instance_buffer(instance, flip)
+}
+
+/// Draws the backpack model at the player's model: its points, vertex block and packed vertices
+/// are set; in state 7 its own controller follows the player's animation timer, is evaluated and
+/// gives the pose (and the part selectors of the form model), in every other state the player's
+/// pose is the one; the model is drawn at the position, rotation and pivot the player's draw
+/// passes, at the backpack's scale; a model with a vertex variant flips its buffer afterwards
+/// (`babackpack_entrypoint_3`). The original's fourth argument (the player's scale) is not read.
+///
+/// # Panics
+///
+/// "draw_backpack: the backpack has no vertex instance" (the original reads the packed
+/// vertices of instance 0) and "draw_backpack: the backpack has no controller in state 7"
+/// where the original reads through NULL (glitch candidates), and as
+/// [`current_pose`] and
+/// [`apply_part_selectors`].
+#[doc(alias = "babackpack_entrypoint_3")]
+#[doc(alias = "_babackpack_entrypoint_3")]
+pub fn draw_backpack<W>(
+    world: &mut W,
+    player: PlayerSlot,
+    list: &mut DisplayList,
+    position: &Vec3,
+    rotation: &Vec3,
+    pivot: Option<&Vec3>,
+) where
+    W: AnimationBounds + ModelWorld + ModelRenderWorld + CameraState + ModelDrawServices,
+{
+    let backpack = &world.player(player).backpack;
+    let (points, instance, state, model_id) = (
+        backpack.points,
+        backpack.instance,
+        backpack.state,
+        backpack.model_id,
+    );
+    world.set_point_buffer(points);
+    let block = vertex_block(world, player);
+    world.set_vertex_block(block);
+    world.set_packed_vertices_of(
+        instance.expect("draw_backpack: the backpack has no vertex instance"),
+    );
+    if state == BackpackState::BREEGULL {
+        let timer = world.player(player).animation.timer();
+        let mut controller = world
+            .player_mut(player)
+            .backpack
+            .controller
+            .take()
+            .expect("draw_backpack: the backpack has no controller in state 7");
+        let mut cache = std::mem::take(world.pose_cache_mut());
+        controller.set_animation_timer(timer);
+        controller.evaluate(&mut cache, world);
+        let pose = controller.current_pose(&mut cache, world);
+        *world.pose_cache_mut() = cache;
+        world.player_mut(player).backpack.controller = Some(controller);
+        world.set_bone_matrix_variant(pose);
+        apply_part_selectors(world, player, model_id);
+    } else {
+        let pose = current_pose(world, player);
+        world.set_bone_matrix_variant(pose);
+    }
+    let scale = world.player(player).backpack.scale;
+    let asset = backpack_asset(world, player);
+    world.draw_model_with_pivot(list, position, rotation, scale, pivot, asset);
+    let backpack = &mut world.player_mut(player).backpack;
+    if backpack.has_variant {
+        backpack.buffer_flip ^= 1;
+    }
 }
 
 impl<W: AnimationEvaluator> Players<W> {

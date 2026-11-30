@@ -711,6 +711,8 @@ Bugs in the game itself (category G) are not listed here; they are in
 | `overlays/ba/move/goto.c` | `bamovegoto_entrypoint_3` | Declared void but returns the distance between the two points in `$f0`; `bamovegoto_entrypoint_7` and `_8` are declared int and return nothing; the port returns the distance and nothing | wave 4c rest (w5), 2026-11-30 |
 | `overlays/ba/move/goto.c` | `bamovegoto_entrypoint_11` | The declaration's parameter names are swapped against use: the second argument is the easing hook (stored at +0x80), the third the step hook (stored at +0x7C) | wave 4c rest (w5), 2026-11-30 |
 | `overlays/ba/move/goto.c` | `bamovegoto_entrypoint_14` and the spline mover | The decomp's names `target` (+0x58) and `start` (+0x64) are the origin and the destination (swapped); the port names them by use | wave 4c rest (w5), 2026-11-30 |
+| `core2/1E6B900.c` | `func_80093864` | Looks the second model's bone-matrix handle up (`func_800AE080`) before it tests the asset; the lookup has no effect on the test but is part of the call sequence. | porting, 2026-11-30 |
+| `overlays/ba/ckpack.c` | `babackpack_entrypoint_3` | The fourth argument (the player's scale) is not read; the backpack draws at its own scale. | porting, 2026-11-30 |
 
 The trial translations were quick and not checked against the assembly; each
 entry should be confirmed before it is acted on.

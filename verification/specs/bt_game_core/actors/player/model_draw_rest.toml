@@ -1,0 +1,155 @@
+# Harness specification for bt_game_core::actors::player::appearance::model_draw
+# (docs/VERIFICATION.md §4; wave 4c rest of g5/model_draw, plan g5/model_draw.md C1 to C5): the
+# drawn yaw, the placement, the pre-draw hooks and the alpha (core2/1E6B900.c). The block
+# (0x118 bytes) is the object behind the player's word at +0x50; the yaw, roll and pitch blocks
+# (angle at +0), the position block, the invisibility block (the two parts' alphas) and the
+# component switches are the player's, read for real (allow). The pane drawn now
+# (func_800A89F8) is a stub; the pane of a player's view slot is func_800A4C68 of the views
+# (D_801276D0, only the pane words are read) as in face_parts.toml.
+#
+# Glitch candidates outside the domain (the port panics, DEVIATIONS rows): none in this file;
+# the alpha's conversion stops from 2^31 (a unit test).
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+module = "bt_game_core::actors::player::appearance::model_draw"
+tu = "core2/1E6B900.c"
+overlays = ["bainvisible"]
+verification = "snapshot"
+callees = "function"
+cases = 500
+
+[[state]]
+name = "views"
+global = "D_801276D0"
+layout = "PaneViews"
+
+[[layout]]
+name = "PaneViews"
+size = 0x38
+fields = [
+  { offset = 0x18, type = "i32[8]", name = "pane", range = [0.0, 3.0], special = [0, 1, 2, 3, -1] },
+]
+
+[[layout]]
+name = "PlayerState"
+size = 0x19C
+fields = [
+  { offset = 0x50, type = "ptr", name = "model", points_to = "ModelBlock" },
+  { offset = 0xA8, type = "ptr", name = "invisibility", points_to = "InvisibilityBlock" },
+  { offset = 0xC4, type = "ptr", name = "switches", points_to = "Switches" },
+  { offset = 0xDC, type = "ptr", name = "pitch", points_to = "AngleBlock" },
+  { offset = 0xE4, type = "ptr", name = "position", points_to = "PositionBlock" },
+  { offset = 0xF4, type = "ptr", name = "roll", points_to = "AngleBlock" },
+  { offset = 0xF8, type = "ptr", name = "yaw", points_to = "AngleBlock" },
+  { offset = 0x184, type = "i32", name = "slot", range = [0.0, 7.0], special = [0, 1, 7] },
+]
+
+[[layout]]
+name = "ModelBlock"
+size = 0x118
+fields = [
+  { offset = 0x14, type = "u8", name = "alpha", range = [0, 255], special = [0, 1, 128, 254, 255] },
+  { offset = 0x15, type = "u8", name = "facing", special = [0, 1, 2, 3, 4, 255] },
+  { offset = 0x16, type = "u8", name = "points_filled", range = [0, 1], special = [0, 1] },
+  { offset = 0x1A, type = "u8", name = "drawn", range = [0, 1], special = [0, 1] },
+  { offset = 0x1C, type = "f32", name = "scale", range = [0.0, 4.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x20, type = "f32", name = "pitch", range = [-360.0, 360.0], special = [0.0, -0.0] },
+  { offset = 0x24, type = "f32", name = "roll", range = [-360.0, 360.0], special = [0.0, -0.0] },
+  { offset = 0x28, type = "f32", name = "drawn_yaw", range = [-720.0, 720.0], special = [0.0, -0.0, 360.0] },
+  { offset = 0x2C, type = "f32[3]", name = "pivot", range = [-500.0, 500.0], special = [0.0, -0.0] },
+  { offset = 0x44, type = "f32[3]", name = "offset", range = [-500.0, 500.0], special = [0.0, -0.0] },
+  { offset = 0x88, type = "u8", name = "tint_enabled", special = [0, 1, 2, 255] },
+  { offset = 0x89, type = "u8[4]", name = "tint", special = [0, 1, 128, 255] },
+  { offset = 0xA2, type = "u8", name = "second_draw_mode", range = [0, 3], special = [0, 1, 2, 3] },
+]
+
+[[layout]]
+name = "InvisibilityBlock"
+size = 0x7C
+fields = [
+  { offset = 0x28, type = "f32", name = "alpha_first", range = [0.0, 1.0], special = [0.0, -0.0, 1.0, 0.5, 1.5, -0.5, -1.0] },
+  { offset = 0x58, type = "f32", name = "alpha_second", range = [0.0, 1.0], special = [0.0, -0.0, 1.0, 0.5, 1.5, -0.5, -1.0] },
+]
+
+[[layout]]
+name = "Switches"
+size = 0x10
+fields = [
+  { offset = 0xC, type = "u8", name = "invisibility", special = [0, 1, 2, 255] },
+]
+
+[[layout]]
+name = "AngleBlock"
+size = 0x1C
+fields = [
+  { offset = 0x0, type = "f32", name = "angle", range = [-720.0, 720.0], special = [0.0, -0.0, 90.0, 180.0, 359.99, 360.0] },
+]
+
+[[layout]]
+name = "PositionBlock"
+size = 0x30
+fields = [
+  { offset = 0x0, type = "f32[3]", name = "current", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+]
+
+[[function]]
+original = "func_800920F0"
+rust = "Player::update_drawn_yaw"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+allow = ["yaw_get", "func_800136D0"]
+notes = "The drawn yaw by the facing: backward turns it by 180, fixed leaves it, the others copy the yaw."
+
+[[function]]
+original = "func_8009216C"
+rust = "Player::model_placement"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "position", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+  { name = "rotation", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+]
+allow = ["func_800920F0", "yaw_get", "func_800136D0", "baroll_get", "func_8009BFCC", "func_800EFA4C", "func_8009C128", "func_800EE7F8"]
+notes = "The drawn yaw, roll and pitch into the block; the position and the rotation out."
+
+[[function]]
+original = "func_80093ECC"
+rust = "Player::model_draw_frame"
+returns = "f32"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "position", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+  { name = "rotation", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+  { name = "pivot", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+]
+allow = ["func_8009216C", "func_800920F0", "yaw_get", "func_800136D0", "baroll_get", "func_8009BFCC", "func_800EFA4C", "func_8009C128", "func_800EE7F8", "func_800EF04C"]
+notes = "No caller in the game (decomp dd255b2). The placement and the pivot, each moved by the offset, and the scale."
+
+[[function]]
+original = "func_80092224"
+rust = "mark_drawn"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+notes = "The second model's pre-draw hook: drawn."
+
+[[function]]
+original = "func_80092234"
+rust = "mark_drawn_with_points"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+notes = "The player's pre-draw hook: drawn and points filled."
+
+[[function]]
+original = "func_80092258"
+rust = "model_alpha"
+returns = "i32"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+allow = ["func_8009AD78", "func_80093DF4", "func_800A4C68", "func_800A940C", "func_800F1214", "_bainvisible_entrypoint_2", "bainvisible_entrypoint_2"]
+stubs = [
+  { callee = "func_800A89F8", returns = "i32", value = "random_bool" },
+]
+notes = "The alpha 0 to 255; the invisibility's factor (1.5, -0.5 and -1.0 are the plan's specials; a product of 2^31 or more stops and is a unit test)."
