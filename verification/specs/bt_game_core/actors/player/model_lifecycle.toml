@@ -1,0 +1,388 @@
+# Harness specification for bt_game_core::actors::player::appearance::model
+# (docs/VERIFICATION.md §4; wave 4c "rest" of g5/model, plan C5, C6, F10 to F14): the change of the
+# model of the player (func_80092EC8) and the lifecycle of the model block (func_80092778 reload,
+# func_80092898 init, func_80092A1C free, func_80093448 update, func_800927C4 the shadow's deferred
+# spawn), core2/1E6B900.c. The block (0x118 bytes) is the object behind the player's word at +0x50.
+# The model's detail (func_80093FD4 and its callees), the model's asset (func_80092B04) and the
+# light query (func_800A25D0) run for real; the asset cache (func_800D674C, ids 0 to 3: I18), the
+# hold, free and use of an asset, the section tests, the bone matrices, the vertex instance and the
+# vertices of the model are stubs. The centre and the radius of the vertices are written to the
+# block's own fields (+0x50, +0x5C) through the pointers the original passes; the radius of the
+# draw (func_800B2354) runs for real on the vertices' object.
+#
+# Glitch candidates outside the domain (the port panics, DEVIATIONS rows): a model that is not in
+# the cache and no bone matrices where the original reads through NULL or works on the handle 0;
+# the domain gives the ids 0 to 3 (the cache's) and a non-zero handle.
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+module = "bt_game_core::actors::player::appearance::model"
+tu = "core2/1E6B900.c"
+overlays = ["bapreload", "babackpack"]
+verification = "snapshot"
+callees = "function"
+cases = 400
+
+[[state]]
+name = "level"
+global = "D_8012762C"
+type = "u8"
+range = [13, 13]
+special = [13]
+
+[[state]]
+name = "form_rows"
+global = "D_808002A0_bapreload"
+layout = "FormRows"
+
+[[state]]
+name = "stack"
+global = "D_8007B4F0"
+layout = "Matrix4F"
+count = 31
+
+[[state]]
+name = "top"
+global = "s_mtx_stack"
+type = "u32"
+range = [2147988784.0, 2147988784.0]
+special = [2147988784, 2147988848, 2147988912, 2147988976, 2147989040, 2147989104, 2147989168, 2147989232, 2147989296, 2147989360, 2147989424, 2147989488, 2147989552, 2147989616, 2147989680, 2147989744, 2147989808, 2147989872, 2147989936, 2147990000, 2147990064, 2147990128, 2147990192, 2147990256, 2147990320, 2147990384, 2147990448, 2147990512]
+
+[[state]]
+name = "roster"
+global = "D_80135490"
+layout = "Roster"
+count = 1
+
+[[layout]]
+name = "Matrix4F"
+size = 0x40
+fields = [
+  { offset = 0, type = "f32[16]", name = "elements", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0, -1.0] },
+]
+
+# The form's rows (a model and an animation halfword per form): the models of the cache's ids and
+# no row of 0 in a level other than 13 (the level state is 13).
+[[layout]]
+name = "FormRows"
+size = 80
+fields = [
+  { offset = 0x0, type = "i16[40]", name = "rows", range = [0, 3], special = [0, 1, 2, 3] },
+]
+
+[[layout]]
+name = "CommonBlock"
+size = 0x40
+fields = [
+  { offset = 0x29, type = "u8", name = "transformation", range = [0, 10], special = [1, 2, 6, 10, 12, 17, 19] },
+]
+
+[[layout]]
+name = "MarkerWord"
+size = 16
+fields = [
+  { offset = 0x0, type = "u32", name = "marker", range = [1, 255], special = [1, 255] },
+]
+
+[[layout]]
+name = "PositionBlock"
+size = 0x30
+fields = [
+  { offset = 0x00, type = "f32[3]", name = "current", range = [-10000.0, 10000.0], special = [0.0, -0.0] },
+]
+
+[[layout]]
+name = "PointsBlock"
+size = 4
+
+[[layout]]
+name = "PackBlock"
+size = 0x18
+fields = [
+  { offset = 0x00, type = "i32", name = "model_id", range = [0.0, 3.0], special = [0, 1, 3] },
+  { offset = 0x04, type = "ptr", name = "points", points_to = "PointsBlock", nullable = true },
+  { offset = 0x08, type = "u8", name = "instance", special = [0, 1, 2, 0xFF] },
+  { offset = 0x09, type = "u8", name = "buffer_flip", special = [0, 1] },
+  { offset = 0x0A, type = "u8", name = "has_variant", range = [0, 1], special = [0, 1] },
+  { offset = 0x0C, type = "i32", name = "state", range = [0.0, 6.0], special = [0, 1, 2, 3, 4, 5, 6] },
+  { offset = 0x10, type = "f32", name = "scale", range = [-10.0, 10.0], special = [0.0, 1.0] },
+]
+
+# The whole model block of the lifecycle's functions.
+[[layout]]
+name = "LifeBlock"
+size = 0x118
+fields = [
+  { offset = 0x00, type = "i16", name = "bone_matrices", special = [1, 5, -1, 0x7FFF, -32768] },
+  { offset = 0x04, type = "ptr", name = "points", points_to = "PointsBlock" },
+  { offset = 0x0C, type = "i16", name = "model_id", range = [0, 3], special = [0, 1, 2, 3] },
+  { offset = 0x0E, type = "i16", name = "tint_asset", range = [0, 3], special = [0, 1, 2, 3] },
+  { offset = 0x10, type = "u8", name = "posed", range = [0, 1], special = [0, 1, 0xFF] },
+  { offset = 0x11, type = "u8", name = "draws_backpack", special = [0, 1, 0xFF] },
+  { offset = 0x12, type = "u8", name = "instance", special = [0, 1, 2, 0xFF] },
+  { offset = 0x13, type = "u8", name = "buffer_flip", special = [0, 1, 0xFF] },
+  { offset = 0x14, type = "u8", name = "alpha", special = [0, 1, 0xFF] },
+  { offset = 0x15, type = "u8", name = "facing", special = [0, 1, 2, 3, 0xFF] },
+  { offset = 0x16, type = "u8", name = "points_filled", special = [0, 1, 0xFF] },
+  { offset = 0x17, type = "u8", name = "shown", special = [0, 1, 0xFF] },
+  { offset = 0x18, type = "u8", name = "shown_in_own_view", special = [0, 1, 0xFF] },
+  { offset = 0x19, type = "u8", name = "view_mode", special = [0, 1, 2, 0xFF] },
+  { offset = 0x1C, type = "f32", name = "scale", range = [-100.0, 100.0], special = [0.0, 1.0] },
+  { offset = 0x20, type = "f32", name = "pitch", range = [-100.0, 100.0], special = [0.0, 1.0] },
+  { offset = 0x24, type = "f32", name = "roll", range = [-100.0, 100.0], special = [0.0, 1.0] },
+  { offset = 0x28, type = "f32", name = "drawn_yaw", range = [-100.0, 100.0], special = [0.0, 1.0] },
+  { offset = 0x2C, type = "f32[3]", name = "pivot", range = [-100.0, 100.0], special = [0.0, 1.0] },
+  { offset = 0x38, type = "f32[3]", name = "pivot_target", range = [-100.0, 100.0], special = [0.0, 1.0] },
+  { offset = 0x44, type = "f32[3]", name = "offset", range = [-100.0, 100.0], special = [0.0, 1.0] },
+  { offset = 0x50, type = "f32[3]", name = "local_centre", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x5C, type = "f32", name = "base_radius", range = [0.0, 1000.0], special = [0.0, 1.0] },
+  { offset = 0x60, type = "f32", name = "base_draw_radius", range = [0.0, 1000.0], special = [0.0, 1.0] },
+  { offset = 0x64, type = "f32[3]", name = "centre", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x70, type = "f32", name = "radius", range = [0.0, 1000.0], special = [0.0, 1.0] },
+  { offset = 0x74, type = "f32", name = "draw_radius", range = [0.0, 1000.0], special = [0.0, 1.0] },
+  { offset = 0x78, type = "f32", name = "shadow_scale", range = [-100.0, 100.0], special = [0.0, 1.0] },
+  { offset = 0x7C, type = "u8", name = "shadow_scale_changed", special = [0, 1, 0xFF] },
+  { offset = 0x80, type = "u8", name = "shadow_enabled", special = [0, 1, 0xFF] },
+  { offset = 0x81, type = "u8", name = "shadow_enabled_changed", special = [0, 1, 0xFF] },
+  { offset = 0x84, type = "u32", name = "shadow_marker", range = [0, 255], special = [0, 1, 2, 255] },
+  { offset = 0x88, type = "u8", name = "tint_enabled", special = [0, 1, 0xFF] },
+  { offset = 0x90, type = "i16", name = "secondary_matrices", special = [1, 5, -1, 0x7FFF, -32768] },
+  { offset = 0x98, type = "f32", name = "secondary_scale", range = [-100.0, 100.0], special = [0.0, 1.0] },
+  { offset = 0x9C, type = "i16", name = "secondary_model", range = [0, 3], special = [0, 1, 2, 3] },
+  { offset = 0x9E, type = "i16", name = "secondary_tint", range = [0, 3], special = [0, 1, 2, 3] },
+  { offset = 0xA0, type = "u8", name = "secondary_instance", special = [0, 1, 2, 0xFF] },
+  { offset = 0xA2, type = "u8", name = "draw_mode", special = [0, 1, 2, 3, 0xFF] },
+  { offset = 0xA3, type = "u8", name = "secondary_shown", special = [0, 1, 0xFF] },
+  { offset = 0xC4, type = "u8", name = "yaw_override_on", special = [0, 1, 2, 0xFF] },
+  { offset = 0xC8, type = "f32", name = "yaw_override", range = [-100.0, 100.0], special = [0.0, 360.0] },
+  { offset = 0xCC, type = "f32[16]", name = "transform", range = [-100.0, 100.0], special = [0.0, 1.0] },
+  { offset = 0x10C, type = "i32", name = "detail_model", range = [0, 3], special = [0, 1, 3] },
+  { offset = 0x110, type = "i32", name = "pending", special = [0, 1, 5, -1] },
+  { offset = 0x114, type = "f32", name = "timer", range = [0.0, 5.0], special = [0.0, 1.0] },
+]
+
+[[layout]]
+name = "LifePlayer"
+size = 0x19C
+fields = [
+  { offset = 0x14, type = "ptr", name = "backpack", points_to = "PackBlock" },
+  { offset = 0x50, type = "ptr", name = "model", points_to = "LifeBlock" },
+  { offset = 0xA0, type = "ptr", name = "common", points_to = "CommonBlock" },
+  { offset = 0xB4, type = "ptr", name = "light", points_to = "LightBlock" },
+  { offset = 0xE4, type = "ptr", name = "position", points_to = "PositionBlock" },
+  { offset = 0x184, type = "i32", name = "slot", range = [0, 3], special = [0, 1, 2, 3] },
+]
+
+[[layout]]
+name = "ReloadPlayer"
+size = 0x19C
+fields = [
+  { offset = 0x50, type = "ptr", name = "model", points_to = "SetBlock" },
+  { offset = 0xA0, type = "ptr", name = "common", points_to = "CommonBlock" },
+  { offset = 0xB4, type = "ptr", name = "light", points_to = "LightBlock" },
+  { offset = 0x184, type = "i32", name = "slot", range = [0, 3], special = [0, 1, 2, 3] },
+]
+
+[[layout]]
+name = "Roster"
+size = 0x20
+fields = [
+  { offset = 0x00, type = "ptr", name = "slot0", points_to = "SpawnPlayer", nullable = true },
+  { offset = 0x04, type = "ptr", name = "slot1", points_to = "SpawnPlayer", nullable = true },
+  { offset = 0x08, type = "ptr", name = "slot2", points_to = "SpawnPlayer", nullable = true },
+  { offset = 0x0C, type = "ptr", name = "slot3", points_to = "SpawnPlayer", nullable = true },
+  { offset = 0x10, type = "ptr", name = "slot4", points_to = "SpawnPlayer", nullable = true },
+  { offset = 0x14, type = "ptr", name = "slot5", points_to = "SpawnPlayer", nullable = true },
+  { offset = 0x18, type = "ptr", name = "slot6", points_to = "SpawnPlayer", nullable = true },
+  { offset = 0x1C, type = "ptr", name = "slot7", points_to = "SpawnPlayer", nullable = true },
+]
+
+[[layout]]
+name = "SpawnPlayer"
+size = 0x19C
+fields = [
+  { offset = 0x50, type = "ptr", name = "model", points_to = "SpawnBlock" },
+  { offset = 0x184, type = "i32", name = "slot", range = [0, 7], special = [0, 1, 7] },
+]
+
+[[layout]]
+name = "SpawnBlock"
+size = 0x118
+fields = [
+  { offset = 0x78, type = "f32", name = "shadow_scale", range = [-100.0, 100.0], special = [0.0, 1.0] },
+  { offset = 0x84, type = "u32", name = "shadow_marker", range = [0, 255], special = [0, 1, 255] },
+]
+
+[[layout]]
+name = "LightBlock"
+size = 8
+fields = [
+  { offset = 0x02, type = "u8", name = "active", range = [0, 1], special = [0, 1] },
+]
+
+[[layout]]
+name = "SetPlayer"
+size = 0x19C
+fields = [
+  { offset = 0x50, type = "ptr", name = "model", points_to = "SetBlock" },
+  { offset = 0xB4, type = "ptr", name = "light", points_to = "LightBlock" },
+]
+
+[[layout]]
+name = "SetBlock"
+size = 0x118
+fields = [
+  { offset = 0x00, type = "i16", name = "bone_matrices", special = [1, 5, -1, 0x7FFF, -32768] },
+  { offset = 0x0C, type = "i16", name = "model_id", range = [0, 3], special = [0, 1, 2, 3] },
+  { offset = 0x0E, type = "i16", name = "tint_asset", range = [0, 3], special = [0, 1, 2, 3] },
+  { offset = 0x12, type = "u8", name = "instance", special = [0, 1, 2, 0xFF] },
+  { offset = 0x50, type = "f32[3]", name = "local_centre", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x5C, type = "f32", name = "base_radius", range = [0.0, 1000.0], special = [0.0, 1.0] },
+  { offset = 0x60, type = "f32", name = "base_draw_radius", range = [0.0, 1000.0], special = [0.0, 1.0] },
+  { offset = 0x64, type = "f32[3]", name = "centre", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x70, type = "f32", name = "radius", range = [0.0, 1000.0], special = [0.0, 1.0] },
+  { offset = 0x74, type = "f32", name = "draw_radius", range = [0.0, 1000.0], special = [0.0, 1.0] },
+  { offset = 0x10C, type = "i32", name = "detail_model", range = [0, 3], special = [0, 1, 3] },
+  { offset = 0x110, type = "i32", name = "pending", special = [0, 1, 5, -1] },
+  { offset = 0x114, type = "f32", name = "timer", range = [0.0, 5.0], special = [0.0, 1.0] },
+]
+
+[[function]]
+original = "func_80092EC8"
+rust = "set_model"
+allow = ["func_80093FD4", "func_800941C8", "func_80093F7C", "func_80093F30", "func_80092B04", "func_800A25D0", "func_800B2354", "func_800EE7F8"]
+inputs = [
+  { name = "player", type = "SetPlayer*" },
+  { name = "model_id", type = "i32", range = [0, 3], special = [0, 1, 2, 3] },
+]
+stubs = [
+  { callee = "func_800D70F8", args = ["i32", "i32"] },
+  { callee = "func_800D6CEC", args = ["i32"] },
+  { callee = "func_80100E18", args = ["i32"] },
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = { type = "u8[16]", per_arg = 0, count = 4 } },
+  { callee = "func_800D62E4", args = ["i32"] },
+  { callee = "func_800B26F0", args = ["ptr"], returns = "ptr", object = { type = "u8[16]", nullable = true } },
+  { callee = "func_80100D24", args = ["ptr", "i32", "i32", "i32", "i32", "i32[3]"], returns = "i32", value = "random_bool" },
+  { callee = "func_800B27E0", args = ["ptr"], returns = "ptr", object = { type = "u8[16]" } },
+  { callee = "func_800ADD80", args = ["i32", "ptr"] },
+  { callee = "func_800B2840", args = ["ptr"], returns = "ptr", object = { type = "u8[48]" } },
+  { callee = "func_800B237C", args = ["ptr", { out = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] }, { out = "f32", range = [0.0, 1000.0], special = [0.0, 1.0] }] },
+]
+notes = "Nothing for the model it has; the old model's hold, cache entry and tint are let go, its instance released, the detail model chosen; for a new model its asset is held, the bone matrices follow its skeleton, the instance is made if there is none and the centre and radii are taken from its vertices (the centre's x and z are 0)."
+
+[[function]]
+original = "func_80092778"
+rust = "reload_model"
+allow = ["func_800A3274", "bapreload:*", "func_800A940C", "func_8009312C", "func_80093070", "func_80092EC8", "func_80093FD4", "func_800941C8", "func_80093F7C", "func_80093F30", "func_80092B04", "func_800A25D0", "func_800B2354", "func_800EE7F8"]
+inputs = [
+  { name = "player", type = "ReloadPlayer*" },
+]
+stubs = [
+  { callee = "func_800D70F8", args = ["i32", "i32"] },
+  { callee = "func_800D6CEC", args = ["i32"] },
+  { callee = "func_80100E18", args = ["i32"] },
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = { type = "u8[16]", per_arg = 0, count = 4 } },
+  { callee = "func_800D62E4", args = ["i32"] },
+  { callee = "func_800B26F0", args = ["ptr"], returns = "ptr", object = { type = "u8[16]", nullable = true } },
+  { callee = "func_80100D24", args = ["ptr", "i32", "i32", "i32", "i32", "i32[3]"], returns = "i32", value = "random_bool" },
+  { callee = "func_800B27E0", args = ["ptr"], returns = "ptr", object = { type = "u8[16]" } },
+  { callee = "func_800ADD80", args = ["i32", "ptr"] },
+  { callee = "func_800B2840", args = ["ptr"], returns = "ptr", object = { type = "u8[48]" } },
+  { callee = "func_800B237C", args = ["ptr", { out = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] }, { out = "f32", range = [0.0, 1000.0], special = [0.0, 1.0] }] },
+  { callee = "func_80100A74", args = ["i32", "i32"], returns = "ptr", object = { type = "u8[16]" } },
+  { callee = "func_800B25D8", args = ["ptr", "ptr", "ptr"] },
+  { callee = "func_800D3948", args = [], returns = "i32", value = 0 },
+  { callee = "func_8009EA2C", args = [], returns = "i32", value = "random_bool" },
+  { callee = "func_800EA068", args = ["i32"], returns = "i32", value = "random_bool" },
+]
+notes = "The player's form: its model and tint, set (the cache's ids 0 to 3; the level is 13, no multiplayer, a form that is not the 11 or the 17: the form's own models are in model_preload.toml)."
+
+[[function]]
+original = "func_80092898"
+rust = "init_model"
+allow = ["babackpack_entrypoint_9", "babackpack_set_state", "func_8009272C", "func_800936E8", "func_80093700", "func_800EFD24", "func_80093370", "func_8009337C", "func_80093230", "func_800EF334", "func_800931AC", "func_80092778", "func_800A3274", "func_80092864", "bapreload:*", "func_800A940C", "func_8009312C", "func_80093070", "func_80092EC8", "func_80093FD4", "func_800941C8", "func_80093F7C", "func_80093F30", "func_80092B04", "func_800A25D0", "func_800B2354", "func_800EE7F8"]
+inputs = [
+  { name = "player", type = "LifePlayer*" },
+]
+stubs = [
+  { callee = "func_800D70F8", args = ["i32", "i32"] },
+  { callee = "func_800D6CEC", args = ["i32"] },
+  { callee = "func_80100E18", args = ["i32"] },
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = { type = "u8[16]", per_arg = 0, count = 4 } },
+  { callee = "func_800D62E4", args = ["i32"] },
+  { callee = "func_800B26F0", args = ["ptr"], returns = "ptr", object = { type = "u8[16]", nullable = true } },
+  { callee = "func_80100D24", args = ["ptr", "i32", "i32", "i32", "i32", "i32[3]"], returns = "i32", value = "random_bool" },
+  { callee = "func_800B27E0", args = ["ptr"], returns = "ptr", object = { type = "u8[16]" } },
+  { callee = "func_800ADD80", args = ["i32", "ptr"] },
+  { callee = "func_800B2840", args = ["ptr"], returns = "ptr", object = { type = "u8[48]" } },
+  { callee = "func_800B237C", args = ["ptr", { out = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] }, { out = "f32", range = [0.0, 1000.0], special = [0.0, 1.0] }] },
+  { callee = "func_80100A74", args = ["i32", "i32"], returns = "ptr", object = { type = "u8[16]" } },
+  { callee = "func_800B25D8", args = ["ptr", "ptr", "ptr"] },
+  { callee = "func_800AE020", args = [], returns = "i32", values = [5, 300, 0x7FFF, 0x8000, 0xFFFF] },
+  { callee = "func_800AE080", args = ["i32"], returns = "ptr", object = { type = "u8[16]" } },
+  { callee = "func_800E09B8", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_800AE6FC", args = ["ptr", "i32"] },
+  { callee = "func_800DBFF8", args = [], returns = "ptr", object = { type = "u8[16]" } },
+  { callee = "func_800D3948", args = [], returns = "i32", value = 0 },
+  { callee = "func_8009EA2C", args = [], returns = "i32", value = "random_bool" },
+  { callee = "func_800EA068", args = ["i32"], returns = "i32", value = "random_bool" },
+]
+notes = "The model started: the backpack's fields cleared with its state 1, the fields at their starts, the bone matrices (the handle the make gives, never 0) with a list of 10 overrides, a point buffer, the shown, own-view, scale and facing, the model and tint of the form, and the shadow's scale 1."
+
+[[function]]
+original = "func_80092A1C"
+rust = "free_model"
+allow = ["babackpack_entrypoint_8", "babackpack_set_state", "func_8009272C", "func_80092EC8", "func_8009359C", "func_80093738", "func_80092EC8", "func_80093FD4", "func_800941C8", "func_80093F7C", "func_80093F30", "func_80092B04", "func_800A25D0", "func_800B2354", "func_800EE7F8"]
+inputs = [
+  { name = "player", type = "LifePlayer*" },
+]
+stubs = [
+  { callee = "func_800D70F8", args = ["i32", "i32"] },
+  { callee = "func_800D6CEC", args = ["i32"] },
+  { callee = "func_80100E18", args = ["i32"] },
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = { type = "u8[16]", per_arg = 0, count = 4 } },
+  { callee = "func_800D62E4", args = ["i32"] },
+  { callee = "func_800B26F0", args = ["ptr"], returns = "ptr", object = { type = "u8[16]", nullable = true } },
+  { callee = "func_80100D24", args = ["ptr", "i32", "i32", "i32", "i32", "i32[3]"], returns = "i32", value = "random_bool" },
+  { callee = "func_800B27E0", args = ["ptr"], returns = "ptr", object = { type = "u8[16]" } },
+  { callee = "func_800ADD80", args = ["i32", "ptr"] },
+  { callee = "func_800B2840", args = ["ptr"], returns = "ptr", object = { type = "u8[48]" } },
+  { callee = "func_800B237C", args = ["ptr", { out = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] }, { out = "f32", range = [0.0, 1000.0], special = [0.0, 1.0] }] },
+  { callee = "func_80100A74", args = ["i32", "i32"], returns = "ptr", object = { type = "u8[16]" } },
+  { callee = "func_800B25D8", args = ["ptr", "ptr", "ptr"] },
+  { callee = "func_800ADFE0", args = ["i32"] },
+  { callee = "func_800DBFD8", args = ["ptr"] },
+  { callee = "func_800A70B0", args = ["u32"] },
+]
+notes = "The model ended: no model, no second model, the bone matrices and the point buffer given back, the shadow's marker ended (the marker word is 0 to 255), the backpack's state 0."
+
+[[function]]
+original = "func_80093448"
+rust = "update_model"
+b10 = "a product of an operand just above the smallest normal float with a factor below 1 is subnormal; the console flushes it to zero, the host keeps it (B-10, docs/DEVIATIONS.md section 5), also in the transform with a rotation (the angle times 1/360 inside the sine). The model's scale, offsets and angles are literals or the game's states; none decays towards 1e-38 (unreachable, findings report)."
+traps = "float_to_int"
+allow = ["func_8009C128", "func_80093388", "func_80092018", "func_800920C8", "func_80093504", "func_800F23D0", "func_800EE7F8", "mlAbsF", "func_800EFA4C", "func_800EE780", "func_80019CD4", "func_80019750", "mlMtxRotPitch", "mlMtxGet", "mlMtxTranslate", "mlMtxScale_xyz", "mlMtxRotYaw", "mlMtxRotRoll", "func_800137F4", "func_80013788", "func_80013818", "func_800EF334"]
+inputs = [
+  { name = "player", type = "LifePlayer*" },
+]
+stubs = [
+  { callee = "_chbaddiesetup_entrypoint_5", args = ["ptr", "u32", "u32", "u32", "u32", "i32"] },
+]
+notes = "The frame of the model: a player without a shadow gets a deferred spawn of its shadow (the actor 0x215, the position, the slot), then the pivot steps, the transform is made and the centre follows."
+
+[[function]]
+original = "func_800927C4"
+rust = "spawn_shadow"
+allow = ["func_800F6BE4", "func_800F53D0", "func_800EFA4C"]
+inputs = [
+  { name = "actor", type = "u32", special = [0x215, 0, 1] },
+  { name = "x", type = "f32", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] },
+  { name = "y", type = "f32", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] },
+  { name = "z", type = "f32", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] },
+  { name = "slot", type = "i32", range = [-2, 9], special = [0, 1, 7, 8, -1, 0x7FFFFFFF, -2147483648] },
+]
+stubs = [
+  { callee = "func_80108474", args = ["u32", "f32[3]", "i32"], returns = "ptr", object = { type = "MarkerWord*" } },
+  { callee = "func_800A70D0", args = ["u32", "i32"] },
+  { callee = "func_800A7108", args = ["u32", "f32"] },
+]
+notes = "The shadow of the player of a slot (nothing for a slot without a player): the shadow's actor at the position, its marker kept in the model block, owned by the player and at the scale the model keeps."

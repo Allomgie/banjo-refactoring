@@ -713,6 +713,8 @@ Bugs in the game itself (category G) are not listed here; they are in
 | `overlays/ba/move/goto.c` | `bamovegoto_entrypoint_14` and the spline mover | The decomp's names `target` (+0x58) and `start` (+0x64) are the origin and the destination (swapped); the port names them by use | wave 4c rest (w5), 2026-11-30 |
 | `core2/1E6B900.c` | `func_80093864` | Looks the second model's bone-matrix handle up (`func_800AE080`) before it tests the asset; the lookup has no effect on the test but is part of the call sequence. | porting, 2026-11-30 |
 | `overlays/ba/ckpack.c` | `babackpack_entrypoint_3` | The fourth argument (the player's scale) is not read; the backpack draws at its own scale. | porting, 2026-11-30 |
+| `core2/1E6B900.c` | `func_80092898`, `func_800927C4`, `func_80093448` | `func_80092898` ends with `func_80092864(player, 1.0)`, which sets the shadow's scale changed; the shadow marker word at +0x84 holds a marker byte (0 to 255) and `func_80093448` queues the shadow's spawn (`func_800927C4`) through `_chbaddiesetup_entrypoint_5` with five words (actor 0x215, x, y, z, slot) | assembly, wave 4c rest of g5/model |
+| `core2/1E75B90.c` | `func_8009C2A0` | Returns the world position of a body part through the table `D_80117F00` (the out vector is the caller's `a2`); the ten wrappers of `func_800921E0` call it with the parts 1, 2, 7, 6, 3, 4, 8, 9, 10, 5 | assembly, wave 4c rest of g5/model |
 
 The trial translations were quick and not checked against the assembly; each
 entry should be confirmed before it is acted on.

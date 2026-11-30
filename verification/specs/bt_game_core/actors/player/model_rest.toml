@@ -1,0 +1,320 @@
+# Harness specification for bt_game_core::actors::player::appearance::model
+# (docs/VERIFICATION.md §4; wave 4c "rest" of g5/model, plan C1 to C3, C9, C12): the readers and
+# setters of the model block (core2/1E6B900.c) that work on the block alone and were left over
+# by step K0-c (model.toml). The block (0x118 bytes) is the object behind the player's word at
+# +0x50; only the fields these functions read or write are in the layout. A reader returns the
+# byte or float as it is (the byte's whole domain); a setter stores the low byte of its argument
+# (the arguments' whole 32-bit domain through the specials). The shadow's scale and enabled byte
+# are written with their "changed" marks. func_80093230 scales the centre in place
+# (func_800EF334, runs for real); func_80093504 transforms the point by the model's matrix into
+# the caller's vector (func_800F23D0, runs for real; the port returns it) and func_800920C8
+# is that transform of the local centre into the centre. func_80093388 steps the pivot's height
+# toward the target (0.01 and 5.0 are the thresholds, rodata D_80124D40): its own layout has
+# small ranges so that the thresholds are met.
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+module = "bt_game_core::actors::player::appearance::model"
+tu = "core2/1E6B900.c"
+verification = "snapshot"
+callees = "function"
+cases = 500
+
+[[layout]]
+name = "PlayerState"
+size = 0x19C
+fields = [
+  { offset = 0x50, type = "ptr", name = "model", points_to = "ModelBlock" },
+]
+
+[[layout]]
+name = "PivotPlayer"
+size = 0x19C
+fields = [
+  { offset = 0x50, type = "ptr", name = "model", points_to = "PivotBlock" },
+]
+
+[[layout]]
+name = "PivotBlock"
+size = 0x118
+fields = [
+  { offset = 0x2C, type = "f32[3]", name = "pivot", range = [-8.0, 8.0], special = [0.0, -0.0, 0.005, 0.01, 0.0099, 0.0101, 1.0, 5.0, 4.9999, 5.0001, -5.0, 6.0, 100.0] },
+  { offset = 0x38, type = "f32[3]", name = "pivot_target", range = [-8.0, 8.0], special = [0.0, -0.0, 0.005, 0.01, 0.0099, 0.0101, 1.0, 5.0, 4.9999, 5.0001, -5.0, 6.0, 100.0] },
+]
+
+[[layout]]
+name = "ModelBlock"
+size = 0x118
+fields = [
+  { offset = 0x11, type = "u8", name = "draws_backpack", special = [0, 1, 0xFF] },
+  { offset = 0x14, type = "u8", name = "alpha", special = [0, 1, 0xFF] },
+  { offset = 0x15, type = "u8", name = "facing", special = [0, 1, 2, 3, 0xFF] },
+  { offset = 0x17, type = "u8", name = "shown", special = [0, 1, 0xFF] },
+  { offset = 0x18, type = "u8", name = "shown_in_own_view", special = [0, 1, 0xFF] },
+  { offset = 0x19, type = "u8", name = "view_mode", special = [0, 1, 2, 0xFF] },
+  { offset = 0x1C, type = "f32", name = "scale", range = [-100.0, 100.0], special = [0.0, -0.0, 1.0, 0.5, 2.0] },
+  { offset = 0x2C, type = "f32[3]", name = "pivot", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x38, type = "f32[3]", name = "pivot_target", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x44, type = "f32[3]", name = "offset", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x50, type = "f32[3]", name = "local_centre", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x5C, type = "f32", name = "base_radius", range = [0.0, 1000.0], special = [0.0, 1.0] },
+  { offset = 0x60, type = "f32", name = "base_draw_radius", range = [0.0, 1000.0], special = [0.0, 1.0] },
+  { offset = 0x64, type = "f32[3]", name = "centre", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x70, type = "f32", name = "radius", range = [0.0, 1000.0], special = [0.0, 1.0] },
+  { offset = 0x74, type = "f32", name = "draw_radius", range = [0.0, 1000.0], special = [0.0, 1.0] },
+  { offset = 0x78, type = "f32", name = "shadow_scale", range = [-100.0, 100.0], special = [0.0, 1.0] },
+  { offset = 0x7C, type = "u8", name = "shadow_scale_changed", special = [0, 1, 0xFF] },
+  { offset = 0x80, type = "u8", name = "shadow_enabled", special = [0, 1, 0xFF] },
+  { offset = 0x81, type = "u8", name = "shadow_enabled_changed", special = [0, 1, 0xFF] },
+  { offset = 0x88, type = "u8", name = "tint_enabled", special = [0, 1, 0xFF] },
+  { offset = 0x89, type = "u8[4]", name = "tint" },
+  { offset = 0x98, type = "f32", name = "secondary_scale", range = [-100.0, 100.0], special = [0.0, 1.0] },
+  { offset = 0xA2, type = "u8", name = "draw_mode", special = [0, 1, 2, 3, 0xFF] },
+  { offset = 0xA3, type = "u8", name = "secondary_shown", special = [0, 1, 0xFF] },
+  { offset = 0xC8, type = "f32", name = "yaw_override", range = [-1000.0, 1000.0], special = [0.0, -0.0, 360.0] },
+  { offset = 0xCC, type = "f32[16]", name = "transform", range = [-100.0, 100.0], special = [0.0, -0.0, 1.0] },
+]
+
+[[function]]
+original = "func_8009239C"
+rust = "PlayerModel::view_mode"
+returns = "i32"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+notes = "The view mode byte."
+
+[[function]]
+original = "func_80092738"
+rust = "PlayerModel::draws_backpack"
+returns = "i32"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+notes = "The backpack byte."
+
+[[function]]
+original = "func_80092BD0"
+rust = "PlayerModel::yaw_override"
+returns = "f32"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+notes = "The override yaw."
+
+[[function]]
+original = "func_80092BDC"
+rust = "PlayerModel::scale"
+returns = "f32"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+notes = "The scale."
+
+[[function]]
+original = "func_80092BF4"
+rust = "PlayerModel::pivot_height"
+returns = "f32"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+notes = "The pivot's height."
+
+[[function]]
+original = "func_80092E50"
+rust = "PlayerModel::facing"
+returns = "i32"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+notes = "The facing byte."
+
+[[function]]
+original = "func_80092EB0"
+rust = "PlayerModel::shown_in_own_view"
+returns = "i32"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+notes = "The own-view byte."
+
+[[function]]
+original = "func_800936F4"
+rust = "PlayerModel::secondary_shown"
+returns = "i32"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+notes = "The second model's shown byte."
+
+[[function]]
+original = "func_80092744"
+rust = "PlayerModel::set_tint_enabled"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "enabled", type = "i32", special = [0, 1, 0xFF, 0x100, 0x1FF, -1, 0x7FFFFFFF, -2147483648] },
+]
+notes = "Low byte."
+
+[[function]]
+original = "func_80092750"
+rust = "PlayerModel::set_tint"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "red", type = "i32", special = [0, 1, 0xFF, 0x100, 0x1FF, -1, 0x7FFFFFFF, -2147483648] },
+  { name = "green", type = "i32", special = [0, 1, 0xFF, 0x100, 0x1FF, -1, 0x7FFFFFFF, -2147483648] },
+  { name = "blue", type = "i32", special = [0, 1, 0xFF, 0x100, 0x1FF, -1, 0x7FFFFFFF, -2147483648] },
+  { name = "alpha", type = "i32", special = [0, 1, 0xFF, 0x100, 0x1FF, -1, 0x7FFFFFFF, -2147483648] },
+]
+notes = "Low byte of each; the fourth argument is on the stack."
+
+[[function]]
+original = "func_80092864"
+rust = "PlayerModel::set_shadow_scale"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "scale", type = "f32", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0, 0.5] },
+]
+notes = "The scale and the changed mark."
+
+[[function]]
+original = "func_80092880"
+rust = "PlayerModel::set_shadow_enabled"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "enabled", type = "i32", special = [0, 1, 0xFF, 0x100, 0x1FF, -1, 0x7FFFFFFF, -2147483648] },
+]
+notes = "The low byte and the changed mark."
+
+[[function]]
+original = "func_80092EBC"
+rust = "PlayerModel::set_alpha"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "alpha", type = "i32", special = [0, 1, 0xFF, 0x100, 0x1FF, -1, 0x7FFFFFFF, -2147483648] },
+]
+notes = "Low byte."
+
+[[function]]
+original = "func_80093300"
+rust = "PlayerModel::set_pivot_height"
+allow = ["func_8009332C"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "height", type = "f32", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0, 0.5] },
+]
+notes = "The pivot's and the target's height."
+
+[[function]]
+original = "func_8009332C"
+rust = "PlayerModel::set_pivot_target_height"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "height", type = "f32", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0, 0.5] },
+]
+notes = "The target's height."
+
+[[function]]
+original = "func_80093360"
+rust = "PlayerModel::set_offset_height"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "height", type = "f32", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0, 0.5] },
+]
+notes = "The offset's height."
+
+[[function]]
+original = "func_80093370"
+rust = "PlayerModel::set_shown"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "shown", type = "i32", special = [0, 1, 0xFF, 0x100, 0x1FF, -1, 0x7FFFFFFF, -2147483648] },
+]
+notes = "Low byte."
+
+[[function]]
+original = "func_800936CC"
+rust = "PlayerModel::set_draw_mode"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "mode", type = "i32", special = [0, 1, 0xFF, 0x100, 0x1FF, -1, 0x7FFFFFFF, -2147483648] },
+]
+notes = "Low byte."
+
+[[function]]
+original = "func_800936D8"
+rust = "PlayerModel::set_secondary_scale"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "scale", type = "f32", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0, 0.5] },
+]
+notes = "The second model's scale."
+
+[[function]]
+original = "func_800936E8"
+rust = "PlayerModel::set_secondary_shown"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "shown", type = "i32", special = [0, 1, 0xFF, 0x100, 0x1FF, -1, 0x7FFFFFFF, -2147483648] },
+]
+notes = "Low byte."
+
+[[function]]
+original = "func_80093700"
+rust = "PlayerModel::set_view_mode"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "mode", type = "i32", special = [0, 1, 0xFF, 0x100, 0x1FF, -1, 0x7FFFFFFF, -2147483648] },
+]
+notes = "Low byte."
+
+[[function]]
+original = "func_80093230"
+rust = "PlayerModel::set_scale"
+allow = ["func_800EF334"]
+b10 = "a product of the scale with the base radii or the centre just above the smallest normal float is subnormal; the console flushes it to zero, the host keeps it (B-10, docs/DEVIATIONS.md section 5, as in vec3.toml scale_assign). The callers pass the model's scales of the game (1 and the pose's scales) and centres of the model's size; no value decays towards 1e-38 (latent, findings report)."
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "scale", type = "f32", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0, 0.5, 2.0] },
+]
+notes = "The scale, both radii, the centre scaled in place (a second call scales it again)."
+
+[[function]]
+original = "func_8009333C"
+rust = "PlayerModel::set_offset"
+allow = ["func_800EE7F8"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "offset", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] },
+]
+notes = "Copies the vector the caller passes by pointer. No caller in the game."
+
+[[function]]
+original = "func_80093388"
+rust = "PlayerModel::step_pivot"
+allow = ["mlAbsF"]
+inputs = [
+  { name = "player", type = "PivotPlayer*" },
+]
+notes = "One step of the pivot's height toward the target: onto it under 0.01, else by the distance up to 5 and by 1 beyond."
+
+[[function]]
+original = "func_80093504"
+rust = "PlayerModel::to_world"
+allow = ["func_800F23D0", "func_800EE7F8"]
+b10 = "a product of the model's matrix with the point just above the smallest normal float is subnormal; the console flushes it to zero, the host keeps it (B-10, docs/DEVIATIONS.md section 5, as in matrix.toml). The callers pass the model's own points and a transform of the draw; no value decays towards 1e-38 (latent, findings report)."
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "result", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0] },
+  { name = "point", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] },
+]
+notes = "The point times the model transform into the first vector."
+
+[[function]]
+original = "func_800920C8"
+rust = "PlayerModel::update_centre"
+allow = ["func_800F23D0", "func_80093504", "func_800EE7F8"]
+b10 = "a product of the model's matrix with the point just above the smallest normal float is subnormal; the console flushes it to zero, the host keeps it (B-10, docs/DEVIATIONS.md section 5, as in matrix.toml). The callers pass the model's own points and a transform of the draw; no value decays towards 1e-38 (latent, findings report)."
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+notes = "The centre from the local centre."

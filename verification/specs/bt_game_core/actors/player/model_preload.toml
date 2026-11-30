@@ -117,3 +117,16 @@ stubs = [
   { callee = "func_800EA068", args = ["i32"], returns = "i32", value = "random_bool" },
 ]
 notes = "K1a. The model and the tint of a form: the multiplayer tables in multiplayer; else 0x83A or 0x61C for the form 11, or the form's row (a row of 0 gives 0 in the level 13, 0x607 elsewhere). The forms are the 20 rows of the table (0 to 19): a form beside the table is a glitch candidate (the port panics)."
+
+[[function]]
+original = "bapreload_entrypoint_1"
+rust = "form_animation"
+inputs = [
+  { name = "form", type = "i32", range = [0, 19], special = [0, 1, 0xA, 0xB, 2, 19, 11, 12] },
+  { name = "dragon_out", type = "i32[1]" },
+]
+returns = "i32"
+stubs = [
+  { callee = "func_8009EA2C", args = [], returns = "i32", value = "random_bool" },
+]
+notes = "Wave 4c rest. The animation of a form (the second halfword of the form's row, D_808002A2) and, in the out word, whether it is the dragon's: 1 for the forms 1 and 0xA when the player is the dragon Kazooie (the question is asked for those forms and for 0xB only); the form 0xB has the animation 0x62E then. The forms are the 20 rows of the table: a form beside the table is a glitch candidate (the port panics)."

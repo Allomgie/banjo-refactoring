@@ -1,0 +1,219 @@
+# Harness specification for bt_game_core::actors::player::appearance::model
+# (docs/VERIFICATION.md §4; wave 4c "rest" of g5/model, plan C4, F4 and F5): the points of the
+# player's model. The point buffer is the object behind the model block's word at +0x04 (23
+# points of three floats from +4, as func_800DBEFC reads them: they run for real). The part table
+# (D_80117F00: a row of a part halfword and a point halfword per part, rows 0 to 10) is ROM
+# content and a state block of random halfwords: the port's own table is the adapter's reading of
+# it (R-1.10). A point that is the origin is replaced by the player's position (the position
+# block behind the player's word at +0xE4; func_8009C128 runs for real); func_80092CDC has no such
+# fall-back and returns whether the point is not the origin. The ten wrappers (func_80092C00 to
+# func_80092E5C) call func_800921E0 with a part of their own (1, 2, 7, 6, 3, 4, 8, 9, 10, 5) and
+# are merged with it in the port; func_8009C2A0 is the table's look-up alone (the port's
+# part_point); func_80092D44 is the middle of the parts 4 and 3 (vector add and scale for real).
+#
+# The parts are 0 to 10 (the callers pass 1 to 10) and the points 0 to 22: a part beside the
+# table and a point beside the buffer are glitch candidates (the port panics, DEVIATIONS row), as
+# is a model without a point buffer (the original reads through NULL).
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+module = "bt_game_core::actors::player::appearance::model"
+tu = "core2/1E6B900.c"
+verification = "snapshot"
+callees = "function"
+cases = 400
+
+[[state]]
+name = "part_table"
+global = "D_80117F00"
+layout = "PartTable"
+
+[[layout]]
+name = "PartTable"
+size = 44
+fields = [
+  { offset = 0x0, type = "i16[22]", name = "rows", range = [0, 22], special = [0, 1, 22, 21] },
+]
+
+[[layout]]
+name = "PlayerState"
+size = 0x19C
+fields = [
+  { offset = 0x50, type = "ptr", name = "model", points_to = "ModelBlock" },
+  { offset = 0xE4, type = "ptr", name = "position", points_to = "PositionBlock" },
+]
+
+[[layout]]
+name = "ModelBlock"
+size = 0x118
+fields = [
+  { offset = 0x04, type = "ptr", name = "points", points_to = "PointBuffer" },
+]
+
+[[layout]]
+name = "PositionBlock"
+size = 0x30
+fields = [
+  { offset = 0x00, type = "f32[3]", name = "current", range = [-10000.0, 10000.0], special = [0.0, -0.0] },
+]
+
+[[layout]]
+name = "PointBuffer"
+size = 280
+fields = [
+  { offset = 0x4, type = "f32[69]", name = "points", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0, -1.0] },
+]
+
+[[function]]
+original = "func_800921E0"
+rust = "model_point"
+allow = ["func_8009C2A0", "func_800DBEFC", "func_800EE7F8", "func_800EEEA8", "func_8009C128"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "part", type = "i32", range = [0, 10], special = [0, 1, 5, 10] },
+  { name = "out", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0] },
+]
+notes = "The point of the part in the buffer, or the player's position where it is the origin."
+
+[[function]]
+original = "func_80092C00"
+rust = "model_point"
+allow = ["func_8009C2A0", "func_800DBEFC", "func_800EE7F8", "func_800EEEA8", "func_8009C128", "func_800921E0"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "out", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0] },
+]
+notes = "The wrapper of func_800921E0 for the part 1."
+
+[[function]]
+original = "func_80092C24"
+rust = "model_point"
+allow = ["func_8009C2A0", "func_800DBEFC", "func_800EE7F8", "func_800EEEA8", "func_8009C128", "func_800921E0"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "out", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0] },
+]
+notes = "The wrapper of func_800921E0 for the part 2."
+
+[[function]]
+original = "func_80092C48"
+rust = "model_point"
+allow = ["func_8009C2A0", "func_800DBEFC", "func_800EE7F8", "func_800EEEA8", "func_8009C128", "func_800921E0"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "out", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0] },
+]
+notes = "The wrapper of func_800921E0 for the part 7."
+
+[[function]]
+original = "func_80092C6C"
+rust = "model_point"
+allow = ["func_8009C2A0", "func_800DBEFC", "func_800EE7F8", "func_800EEEA8", "func_8009C128", "func_800921E0"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "out", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0] },
+]
+notes = "The wrapper of func_800921E0 for the part 6."
+
+[[function]]
+original = "func_80092D9C"
+rust = "model_point"
+allow = ["func_8009C2A0", "func_800DBEFC", "func_800EE7F8", "func_800EEEA8", "func_8009C128", "func_800921E0"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "out", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0] },
+]
+notes = "The wrapper of func_800921E0 for the part 3."
+
+[[function]]
+original = "func_80092DC0"
+rust = "model_point"
+allow = ["func_8009C2A0", "func_800DBEFC", "func_800EE7F8", "func_800EEEA8", "func_8009C128", "func_800921E0"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "out", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0] },
+]
+notes = "The wrapper of func_800921E0 for the part 4."
+
+[[function]]
+original = "func_80092DE4"
+rust = "model_point"
+allow = ["func_8009C2A0", "func_800DBEFC", "func_800EE7F8", "func_800EEEA8", "func_8009C128", "func_800921E0"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "out", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0] },
+]
+notes = "The wrapper of func_800921E0 for the part 8."
+
+[[function]]
+original = "func_80092E08"
+rust = "model_point"
+allow = ["func_8009C2A0", "func_800DBEFC", "func_800EE7F8", "func_800EEEA8", "func_8009C128", "func_800921E0"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "out", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0] },
+]
+notes = "The wrapper of func_800921E0 for the part 9."
+
+[[function]]
+original = "func_80092E2C"
+rust = "model_point"
+allow = ["func_8009C2A0", "func_800DBEFC", "func_800EE7F8", "func_800EEEA8", "func_8009C128", "func_800921E0"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "out", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0] },
+]
+notes = "The wrapper of func_800921E0 for the part 10."
+
+[[function]]
+original = "func_80092E5C"
+rust = "model_point"
+allow = ["func_8009C2A0", "func_800DBEFC", "func_800EE7F8", "func_800EEEA8", "func_8009C128", "func_800921E0"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "out", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0] },
+]
+notes = "The wrapper of func_800921E0 for the part 5."
+
+[[function]]
+original = "func_8009C2A0"
+rust = "part_point"
+allow = ["func_800DBEFC", "func_800EE7F8"]
+inputs = [
+  { name = "points", type = "PointBuffer*" },
+  { name = "part", type = "i32", range = [0, 10], special = [0, 1, 5, 10] },
+  { name = "out", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0] },
+]
+notes = "The table's look-up: the buffer's point of the part, no fall-back."
+
+[[function]]
+original = "func_80092C90"
+rust = "model_point_by_number"
+allow = ["func_8009C2A0", "func_800DBEFC", "func_800EE7F8", "func_800EEEA8", "func_8009C128"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "out", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0] },
+  { name = "point", type = "i32", range = [0, 22], special = [0, 1, 21, 22] },
+]
+notes = "The buffer's point of the number, or the player's position where it is the origin."
+
+[[function]]
+original = "func_80092CDC"
+rust = "bone_position"
+returns = "i32"
+allow = ["func_800DBEFC", "func_800EE7F8", "func_800EEF24"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "out", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0] },
+  { name = "point", type = "i32", range = [0, 22], special = [0, 1, 21, 22] },
+]
+notes = "The buffer's point of the number (no fall-back) and whether it is not the origin."
+
+[[function]]
+original = "func_80092D44"
+rust = "model_mid_point"
+allow = ["func_8009C2A0", "func_800DBEFC", "func_800EE7F8", "func_800EEEA8", "func_8009C128", "func_800921E0", "func_800EE780", "func_800EF334"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "out", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0] },
+]
+notes = "The middle of the parts 4 and 3."
