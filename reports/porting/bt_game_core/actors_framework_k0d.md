@@ -190,7 +190,7 @@ added with a body, plus hand-picked mutants of the changes in `markers.rs`,
 tests; the unit targets are the `bt_game_core` tests of the module.
 
 Last job: ticket `w2-0004`, result
-`/home/lukas/banjo-tooie_refactoring/workers/w2/mut/w2-0004/result.md`. 250
+`workers/w2/mut/w2-0004/result.md`. 250
 mutants:
 
 | Verdict | Mutants |

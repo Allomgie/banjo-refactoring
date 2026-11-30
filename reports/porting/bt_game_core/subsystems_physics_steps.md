@@ -397,7 +397,7 @@ No other lookup.
 First job (ticket w7-0001, 61 mutants: the radius and lift constants and choices, the filter, `follows_ground` (each selector, the row), the move's direction and the mover's arguments, the
 hit test, the normal's store (its field, its condition), the `stuck` test, the normalisation, the facing test (comparison, operands, sign, the constant and its neighbours), the answer, the
 guard of selector 3, the move word's pass-through and the table's two selectors): 58 caught, 1 expected-equivalent, 2 survived, no build error, none not applied. Result:
-`/home/lukas/banjo-tooie_refactoring/workers/w7/mut/w7-0001/result.md`.
+`workers/w7/mut/w7-0001/result.md`.
 
 - **c15 `raised < centre_y` as `<=`: equivalent** (both branches give the same value at equality; `expect = "equivalent"`).
 - **c33 `contact_count != 0` as `> 1` and c34 as `& 1 != 0`: survived, unreachable by the oracle (not a gap the spec can close).** The stubs hand out one triangle (or none) per case
