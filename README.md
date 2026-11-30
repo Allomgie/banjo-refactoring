@@ -1,16 +1,38 @@
 # Banjo-Tooie: Rust refactoring
 
-A planned port of Banjo-Tooie from its C decompilation to Rust: not a
-line-by-line transliteration, but a restructuring into a clean, idiomatic
-architecture that still behaves exactly like the original.
+A port of Banjo-Tooie from its C decompilation to Rust: not a line-by-line
+transliteration, but a restructuring into a clean, idiomatic architecture
+that still behaves exactly like the original.
 
-**Status: planning complete (phase 0), refactoring about to start.** The
-Cargo workspace with all crates exists, and the first module, the random
-number generator (`bt_core::math::rng`), is ported and verified against the
-original. The decompilation this project is based on,
+## Status: work in progress
+
+**The port is not finished, and the game does not run yet.** It is written
+wave by wave, from the bottom up ([R-8.1](docs/RULES.md#8-way-of-working)):
+
+- **Waves 1 to 3, done:** the foundations: `bt_core`, `bt_rom`, `bt_input`,
+  `bt_assets`, `bt_audio` and `bt_render`.
+- **Wave 4, in progress:** the game core (`bt_game_core`).
+  - Done: the actor framework (4a), and the world and subsystem core (4b).
+  - Being ported now: the player's core (4c).
+  - Next: the leaves of the core (4d).
+- **Wave 5:** the game's content. It is partly planned
+  ([`docs/plans/`](docs/plans/README.md)).
+- **Last:** wave 6, the session, and the platform layer `bt_platform`.
+
+Every function is tested against the original in the MIPS runner as it is
+ported. A review phase follows at the end. In it, the whole port is
+reviewed, polished and fuzzed against the original
+([D-22](docs/ARCHITECTURE.md#decision-log)) until it meets the project's
+quality standards. Until then, code, plans and documents can change at any
+time.
+
+This is a personal project. Issues and pull requests are not accepted at
+this point.
+
+The decompilation this project is based on,
 [`Allomgie/banjo-tooie`](https://github.com/Allomgie/banjo-tooie), is complete:
-every function of `boot`, `core1`, `core2` and the overlays is matching C. All
-of its TUs are mapped onto the planned Rust architecture, pinned to the final
+every function of `boot`, `core1`, `core2` and the overlays is matching C.
+All of its TUs are mapped onto the Rust architecture, pinned to the final
 decomp commit.
 
 ## Like the decompilation, this needs your ROM
