@@ -1,0 +1,113 @@
+# Harness specification for bt_game_core::actors::player::movement::traction
+# (docs/VERIFICATION.md §4).
+#
+# Wave 4c rest, g4/movement_physics: the traction of core2/1E6E760.c (plan 4c/g4/movement_physics.md, F10, F11):
+# the medium the player's collision is in (func_800964D0 runs for real), the traction (the override's
+# factor when its switch is on, else the table's default for the medium; D_8011B960 is ROM content, a
+# state block), the test for a medium and the override's setter and reset. The medium is 1 to 4: the
+# port's enum has no other value (a glitch candidate of the original's table index).
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+
+module = "bt_game_core::actors::player::movement::traction"
+tu = "core2/1E6E760.c"
+verification = "snapshot"
+callees = "tu"
+cases = 300
+
+# The table of property defaults (D_8011B960: 11 entries of 8 bytes): ROM content; the readers use the
+# float at +4. The mediums 1 to 4 and the spline's entry 2 index it.
+[[state]]
+name = "property_defaults"
+global = "D_8011B960"
+layout = "PropertyEntry"
+count = 11
+
+[[layout]]
+name = "PropertyEntry"
+size = 8
+fields = [
+  { offset = 0x01, type = "u8", name = "flags", special = [0, 1, 255] },
+  { offset = 0x04, type = "f32", name = "value", range = [0.0, 2.0], special = [0.0, 1.0, 0.5] },
+]
+
+[[layout]]
+name = "Player"
+size = 0x19C
+fields = [
+  { offset = 0x74, type = "ptr", name = "traction", points_to = "TractionBlock" },
+  { offset = 0x94, type = "ptr", name = "collision", points_to = "Collision" },
+]
+
+[[layout]]
+name = "TractionBlock"
+size = 0x1C
+fields = [
+  { offset = 0x00, type = "u8[5]", name = "enabled", range = [0.0, 255.0], special = [0, 1, 255] },
+  { offset = 0x08, type = "f32[5]", name = "factors", range = [-5.0, 5.0], special = [0.0, 1.0, 0.5] },
+]
+
+[[layout]]
+name = "Collision"
+size = 0xAC
+fields = [
+  { offset = 0x00, type = "ptr", name = "tracker", points_to = "Tracker" },
+  { offset = 0x56, type = "u8", name = "on_ground", range = [0.0, 3.0], special = [0, 1, 2, 255] },
+  { offset = 0xA8, type = "i32", name = "medium", range = [1.0, 4.0], special = [1, 2, 3, 4] },
+]
+
+[[layout]]
+name = "Tracker"
+size = 0xA0
+fields = [
+  { offset = 0x64, type = "f32[3]", name = "floor_normal", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { offset = 0x7C, type = "u32", name = "floor_flags", special = [0, 0x10, 0x40, 0x50, 0x20000, 0xFFFFFFFF] },
+]
+
+[[function]]
+original = "func_80094E78"
+rust = "Player::traction_medium"
+returns = "i32"
+inputs = [
+  { name = "player", type = "Player*" },
+]
+allow = ["func_800964D0"]
+notes = "Declared without a result: the original passes the player on to the collision's getter and returns its result."
+
+[[function]]
+original = "func_80094E98"
+rust = "traction"
+returns = "f32"
+inputs = [
+  { name = "player", type = "Player*" },
+]
+allow = ["func_800964D0", "func_800D8840"]
+
+[[function]]
+original = "func_80094EEC"
+rust = "Player::in_medium"
+returns = "i32"
+inputs = [
+  { name = "player", type = "Player*" },
+  { name = "medium", type = "i32", range = [1.0, 4.0], special = [1, 2, 3, 4] },
+]
+allow = ["func_800964D0"]
+
+[[function]]
+original = "func_80094F14"
+rust = "TractionOverride::set"
+inputs = [
+  { name = "player", type = "Player*" },
+  { name = "medium", type = "i32", range = [1.0, 4.0], special = [1, 2, 3, 4] },
+  { name = "enabled", type = "i32", range = [0.0, 255.0], special = [0, 1, 2, 255, 256, -1] },
+  { name = "factor", type = "f32", range = [-5.0, 5.0], special = [0.0, -0.0, 1.0] },
+]
+
+[[function]]
+original = "func_80094F38"
+rust = "TractionOverride::reset"
+inputs = [
+  { name = "player", type = "Player*" },
+]
+notes = "The five switches are cleared; the factors stay."
+

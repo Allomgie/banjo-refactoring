@@ -1,0 +1,223 @@
+# Harness specification for bt_game_core::actors::player::movement::physics
+# (docs/VERIFICATION.md §4).
+#
+# Wave 4c rest, g4/movement_physics: the functions of core2/baphysics.c that work on the physics
+# block alone (plan 4c/g4/movement_physics.md, F1 to F8): the integrators of the modes 1, 8, 9, 11 and
+# 17 (they read the frame's delta from the state word the original's func_800D8FF8 reads), the
+# setters and the readers of the block, and the reset (the defaults are the state words of
+# the case). The block (0xC4 bytes at +0xC8 of the player) is decoded field by field into the
+# port's Physics and written back whole, so every byte is compared. func_8009B98C copies the
+# caller's second argument (the K&R definition omits it).
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+
+module = "bt_game_core::actors::player::movement::physics"
+tu = "core2/baphysics.c"
+verification = "snapshot"
+callees = "tu"
+cases = 300
+
+# The frame's time step in seconds (func_800D8FF8 reads it).
+[[state]]
+name = "frame_delta"
+global = "D_8012C760"
+type = "f32"
+range = [0.0166, 0.25]
+special = [0.016666668, 0.033333335, 0.25, 1.5, 0.0]
+
+[[state]]
+name = "default_gravity"
+global = "D_80117EF0"
+type = "f32"
+range = [-1000.0, 1000.0]
+special = [0.0, -0.0, -14.0]
+
+[[state]]
+name = "default_terminal_velocity"
+global = "D_80117EF4"
+type = "f32"
+range = [-3000.0, 3000.0]
+special = [0.0, -0.0, -1200.0]
+
+[[layout]]
+name = "Player"
+size = 0x19C
+fields = [
+  { offset = 0xC8, type = "ptr", name = "physics", points_to = "Physics" },
+]
+
+# The physics block (0xC4 bytes). The goto phase takes the six values the
+# setters store (the others are not a phase: the port's enum has no value for
+# them), the spline phase 0 to 4, the flags 0 and 1; the two hook words at
+# +0x7C and +0x80 are left random and untouched.
+[[layout]]
+name = "Physics"
+size = 0xC4
+fields = [
+  { offset = 0x00, type = "i32", name = "mode", special = [0, 1, 2, 7, 12, 13, 15, 18, 19, 20, -1] },
+  { offset = 0x04, type = "f32[3]", name = "position", range = [-5000.0, 5000.0], special = [0.0] },
+  { offset = 0x10, type = "f32[3]", name = "velocity", range = [-1000.0, 1000.0], special = [0.0, 0.00005, -0.00005] },
+  { offset = 0x1C, type = "f32[3]", name = "target_velocity", range = [-1000.0, 1000.0], special = [0.0] },
+  { offset = 0x28, type = "f32[3]", name = "step", range = [-1000.0, 1000.0], special = [0.0] },
+  { offset = 0x34, type = "f32", name = "gravity", range = [-1000.0, 1000.0], special = [0.0] },
+  { offset = 0x38, type = "f32", name = "terminal_velocity", range = [-1000.0, 1000.0], special = [0.0] },
+  { offset = 0x3C, type = "f32", name = "target_speed", range = [-1000.0, 1000.0], special = [0.0] },
+  { offset = 0x40, type = "f32", name = "target_yaw", range = [0.0, 360.0], special = [0.0, 359.99] },
+  { offset = 0x44, type = "f32", name = "approach_rate", range = [0.0, 100.0] },
+  { offset = 0x48, type = "f32", name = "bob_base", range = [-1000.0, 1000.0] },
+  { offset = 0x4C, type = "f32", name = "bob_time", range = [0.0, 100.0] },
+  { offset = 0x50, type = "f32", name = "scale", range = [-10.0, 10.0], special = [0.0, 1.0] },
+  { offset = 0x54, type = "u8", name = "goto_phase", range = [0.0, 0.0], special = [0, 2, 3, 4, 5, 6] },
+  { offset = 0x55, type = "u8", name = "goto_timed", range = [0.0, 255.0], special = [0, 1, 2] },
+  { offset = 0x56, type = "u8", name = "goto_gravity", range = [0.0, 255.0], special = [0, 1, 2] },
+  { offset = 0x58, type = "f32[3]", name = "goto_origin", range = [-5000.0, 5000.0], special = [0.0] },
+  { offset = 0x64, type = "f32[3]", name = "goto_destination", range = [-5000.0, 5000.0], special = [0.0] },
+  { offset = 0x70, type = "f32", name = "goto_duration", range = [0.0, 100.0] },
+  { offset = 0x74, type = "f32", name = "goto_time", range = [0.0, 100.0] },
+  { offset = 0x78, type = "f32", name = "goto_speed", range = [0.0, 1000.0], special = [0.0, 1.0] },
+  { offset = 0x84, type = "f32", name = "thrust_drag", range = [0.0, 10.0], special = [0.0, 1.0] },
+  { offset = 0x88, type = "f32", name = "thrust_spare", range = [0.0, 10.0], special = [0.0, 1.0] },
+  { offset = 0x8C, type = "f32", name = "thrust_speed", range = [0.0, 1000.0], special = [0.0, 1.0] },
+  { offset = 0x90, type = "u8", name = "spline_phase", range = [0.0, 4.0], special = [0, 1, 2, 3, 4] },
+  { offset = 0x91, type = "u8", name = "spline_at_end", range = [0.0, 1.0] },
+  { offset = 0x92, type = "u8", name = "spline_side_flag", range = [0.0, 1.0] },
+  { offset = 0x94, type = "i16", name = "spline_path", special = [0, 1, -1, 32767, -32768] },
+  { offset = 0x98, type = "f32", name = "spline_progress", range = [0.0, 1.0], special = [0.0, 1.0] },
+  { offset = 0x9C, type = "f32[3]", name = "spline_approach_from", range = [-5000.0, 5000.0], special = [0.0] },
+  { offset = 0xA8, type = "f32", name = "spline_step", range = [-100.0, 100.0], special = [0.0, 0.5] },
+  { offset = 0xAC, type = "f32[3]", name = "hover_anchor", range = [-5000.0, 5000.0], special = [0.0] },
+  { offset = 0xB8, type = "f32[3]", name = "hover_anchor_velocity", range = [-1000.0, 1000.0], special = [0.0] },
+]
+
+[[function]]
+original = "func_8009B98C"
+rust = "Physics::set_work_position"
+inputs = [
+  { name = "player", type = "Player*" },
+  { name = "point", type = "f32[3]", range = [-5000.0, 5000.0], special = [0.0, -0.0] },
+]
+allow = ["func_800EE7F8"]
+notes = "The K&R definition omits the vector it copies: the second argument of the caller."
+
+[[function]]
+original = "func_8009BC5C"
+rust = "Physics::set_approach_rate"
+inputs = [
+  { name = "player", type = "Player*" },
+  { name = "rate", type = "f32", range = [-100.0, 100.0], special = [0.0, -0.0, 2.0] },
+]
+
+[[function]]
+original = "func_8009B7C0"
+rust = "Physics::stop_horizontal"
+inputs = [
+  { name = "player", type = "Player*" },
+]
+notes = "Clears the target speed, then the horizontal velocity; the original zeroes the velocity's z and copies it to x."
+
+[[function]]
+original = "func_8009B9F0"
+rust = "Physics::start_at_speed"
+inputs = [
+  { name = "player", type = "Player*" },
+  { name = "speed", type = "f32", range = [-100.0, 100.0], special = [0.0, -0.0, 1.0, -1.0, 0.5] },
+]
+allow = ["func_800EEB9C", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818"]
+traps = "float_to_int"
+b10 = "The same effect as in bt_core::math::vec3::set_xz_direction (func_800EEB9C, which the function calls): the product of the yaw with 1/360, or a product of a sine with a speed near 1e-38, is subnormal for an input just above the smallest normal float; the console flushes it to zero and the port's truncation panics on it, or a later product differs (B-10, docs/DEVIATIONS.md section 5). Unreachable through the callers: they pass headings and speeds, none near 1e-38."
+
+[[function]]
+original = "func_8009BB0C"
+rust = "Physics::target_velocity_y"
+returns = "f32"
+inputs = [
+  { name = "player", type = "Player*" },
+]
+
+[[function]]
+original = "func_8009BB94"
+rust = "Physics::speed"
+returns = "f32"
+inputs = [
+  { name = "player", type = "Player*" },
+]
+allow = ["func_800EEF94", "sqrtf"]
+notes = "Declared f32 without a return statement: the length helper's result stays in the register."
+
+[[function]]
+original = "func_8009BBB8"
+rust = "Physics::speed_ratio"
+returns = "f32"
+inputs = [
+  { name = "player", type = "Player*" },
+]
+allow = ["sqrtf"]
+
+[[function]]
+original = "func_8009BCD4"
+rust = "Physics::slower_than"
+returns = "i32"
+inputs = [
+  { name = "player", type = "Player*" },
+  { name = "limit", type = "f32", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] },
+]
+
+[[function]]
+original = "func_8009B4D0"
+rust = "Physics::step"
+inputs = [
+  { name = "player", type = "Player*" },
+  { name = "out", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+]
+allow = ["func_800EE7F8"]
+
+[[function]]
+original = "func_8009B08C"
+rust = "Physics::approach_step"
+inputs = [
+  { name = "player", type = "Player*" },
+]
+allow = ["func_800D8FF8", "func_800EFB24", "func_800EF334", "func_800EE7F8", "func_800EF04C", "func_800EFA20"]
+
+[[function]]
+original = "func_8009B170"
+rust = "Physics::fall_step"
+inputs = [
+  { name = "player", type = "Player*" },
+]
+allow = ["func_800D8FF8", "func_800EFA20", "func_800EF04C"]
+
+[[function]]
+original = "func_8009B1FC"
+rust = "Physics::fall_step_vertical"
+inputs = [
+  { name = "player", type = "Player*" },
+]
+allow = ["func_800D8FF8"]
+notes = "Writes only the height of the step and of the position."
+
+[[function]]
+original = "func_8009B3B8"
+rust = "Physics::integrate_step"
+inputs = [
+  { name = "player", type = "Player*" },
+]
+allow = ["func_800D8FF8", "func_800EE7F8", "func_800EF334", "func_800EF04C"]
+
+[[function]]
+original = "func_8009B450"
+rust = "Physics::bob_step"
+inputs = [
+  { name = "player", type = "Player*" },
+]
+allow = ["func_800D8FF8", "func_800F0F9C", "func_800F13C4", "func_8001395C"]
+
+[[function]]
+original = "func_8009B4FC"
+rust = "reset_physics"
+inputs = [
+  { name = "player", type = "Player*" },
+]
+allow = ["func_800EFA4C", "func_800EFD24"]
+notes = "The mode, the scale, the velocity, the vectors and the approach rate; the gravity and the terminal velocity become the defaults (state words)."
+
