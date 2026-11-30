@@ -1,13 +1,17 @@
 # Banjo-Tooie: Rust refactoring
 
-A port of Banjo-Tooie from its C decompilation to Rust: not a line-by-line
-transliteration, but a restructuring into a clean, idiomatic architecture
-that still behaves exactly like the original.
+An experimental refactoring of Banjo-Tooie's C decompilation into Rust: not
+a line-by-line transliteration, but a restructuring into a clean, idiomatic
+architecture that still behaves exactly like the original. Its aim is to
+document the original code in a readable form, verified function by
+function against the original.
 
 ## Status: work in progress
 
-**The port is not finished, and the game does not run yet.** It is written
-wave by wave, from the bottom up ([R-8.1](docs/RULES.md#8-way-of-working)):
+**This is an experiment, and it is not finished.** It is not meant as a
+playable port, and it may never become one. The refactoring is written
+wave by wave, from the bottom up
+([R-8.1](docs/RULES.md#8-way-of-working)):
 
 - **Waves 1 to 3, done:** the foundations: `bt_core`, `bt_rom`, `bt_input`,
   `bt_assets`, `bt_audio` and `bt_render`.
