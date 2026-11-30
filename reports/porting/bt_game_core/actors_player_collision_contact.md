@@ -134,3 +134,67 @@ None.
 ### Declarations added or missing
 
 `EdgeProbe`, `LedgeBounds`.
+
+## Wave 4c rest of g4/collision_contact
+
+Plan `g4/collision_contact` (worker w2, layer L5): the rest of 20 functions (3968 bytes) of `core2/1E67DA0.c`, `core2/1E77A20.c` and `core2/1E700B0.c`: the player's marker with its per-frame contact test and hit handler (`marker.rs`), the hit spheres' setters and world position (`hit_spheres.rs`), and the ledge's getters, room test and grab test (`ledge_grab.rs`).
+
+### Functions: cases, traps, mismatches
+
+| Original | Rust item | Entries | Cases | Traps | Undefined | Mismatches |
+|---|---|---|---|---|---|---|
+| `func_8008E530` | `offer_contact` | 1 | 350 | 0 | 0 | 0 |
+| `func_8008E618` | `create_player_marker` | 1 | 300 | 0 | 0 | 0 |
+| `func_8008E6BC` | `free_player_marker` | 1 | 300 | 0 | 0 | 0 |
+| `func_8008E6F0` | `update_player_marker` | 13 | 4550 | 0 | 0 | 0 |
+| `func_8008E974` | `marker_collidable` | 1 | 300 | 0 | 0 | 0 |
+| `func_8008E9E4` | `player_hit` | 135 | 8100 | 0 | 0 | 0 |
+| `func_8008ED70` | `player_marker_handlers` | 1 | 300 | 0 | 0 | 0 |
+| `func_800974FC` | `LedgeGrab::yaw` | 1 | 1500 | 0 | 0 | 0 |
+| `func_80097524` | `LedgeGrab::state` | 1 | 1500 | 0 | 0 | 0 |
+| `func_80097530` | `ledge_room_clear` | 1 | 1500 | 0 | 0 | 0 |
+| `func_800976DC` | `can_grab_ledge` | 1 | 1500 | 0 | 0 | 0 |
+| `func_8009E154` | `hit_sphere_position` | 1 | 1524 | 0 | 0 | 0 |
+| `func_8009E390` | `HitSpheres::reset` | 1 | 400 | 0 | 0 | 0 |
+| `func_8009E474` | `HitSpheres::restore` | 1 | 400 | 0 | 0 | 0 |
+| `func_8009E4AC` | `HitSpheres::save` | 1 | 400 | 0 | 0 | 0 |
+| `func_8009E4E0` | `HitSpheres::set_anchor` | 1 | 412 | 0 | 0 | 0 |
+| `func_8009E4FC` | `HitSpheres::set_orbit` | 1 | 1936 | 0 | 0 | 0 |
+| `func_8009E53C` | `HitSpheres::set_height` | 1 | 424 | 0 | 0 | 0 |
+| `func_8009E55C` | `HitSpheres::set_radius` | 1 | 427 | 0 | 0 | 0 |
+| `func_8009E5A4` | `HitSpheres::set_bone` | 1 | 427 | 0 | 0 | 0 |
+
+`update_player_marker` has 13 entries: the main player's form (the first-person form, the clockwork Kazooie, Kazooie in the swapping party and in another party mode, another form) times 0, 1 or 2 hits, because a stub returns one value in a case. `player_hit` has 135 entries: the table's response kind (0, 1, 3, 5, 6, 7, 8, 11, 12) times the damage (0, 1, 3) times five pairs of the hit's damage and the health counter, with the hitter's reply cycling through 0, 3 and 7. No entry has a B-10 row: the sums and rotations of the sphere position, the update and the grab test showed no case with a subnormal value that differs (the B-10 values are on for every entry of the rest).
+
+### Mismatches found and fixes
+
+- The actor's presentation flags (the bit that says the actor bounces) are at +0x78, not +0x74: `func_8008E530` reads them through a local struct that puts 0x10 bytes between the lifecycle word (+0x64) and the flags; the first adapter read +0x74.
+- `func_8008E9E4` asks the hit table for the health counter twice (once to compare it with -1, once to index with it), and the oracle counts the calls: the port asks twice, like the original.
+- The oracle's callees of the ledge and the sphere position that run for real needed their own allow entries (the vector and angle library, `func_800F1EA4`, `func_80013ABC`, `func_800F0274`, `func_800EEFD4`, `func_800EEB40`, the contact getters).
+
+### Deviations from the plan
+
+- The plan's wide trait `ContactBounds` is two narrow traits: `ContactWorld` (the marker grid, the sphere queries, the combat's hit table, the party, the state machine and the rumble: one method for each original function called) and `BoneWorld` (`func_80092CDC`, the one service of `hit_sphere_position`; a supertrait of `ContactWorld`). The concrete `World` is out of scope here, so neither has a blanket impl.
+- C3 (`func_8008E6F0`): a non-zero `func_8008DAA8` runs the test directly; a zero one decides by the main player's form (9 runs it; 0x11 unless the main player is locked; 0xB only in party mode 3 and unless locked). The plan's text ("not the controlled one") has it the wrong way round.
+- C5 (`func_8008E9E4`): both reactions use `_bamotor_entrypoint_1` with three floats, so both rumbles are `RumbleRequest::Fading`, and `_glhittableDll_entrypoint_9` is asked at most twice (once for the flag, once for the response test), not three times.
+- `func_8008E618` stores the address of `func_8008ED70` as the marker's handlers word (`HandlersRef::PLAYER`); the table `D_80117CAC` has only the hit hook, which `player_marker_handlers` returns.
+
+### C lookups
+
+The C of every function was read in full: `core2/1E67DA0.c` (the marker, its update, the hit handler), `core2/1E77A20.c` (the sphere setters and position), `core2/1E700B0.c` (the ledge getters, room test, grab test). The oracle build's code of `func_800F53D0`, `func_8009BD44`, `baflag_*`, `func_80091E80`, `func_8009AD14` and `func_8009C128` was read for the blocks they touch (the roster `D_80135490`, the flags at +0x80, the invulnerability byte at +0xD4, the control mask at +0x48, the interrupt block at +0xC0 with the marker at +0x14, the position at +0xE4).
+
+### Glitch candidates and narrowed domains
+
+Panics, each with a row in DEVIATIONS §1 and a unit test: the player has no marker (`free_player_marker`, `update_player_marker`, `offer_contact`, `marker_collidable`); `player_hit` without an attacker marker; the collision names a hit without a marker; a health counter of the hit beside 0 to 2 (no unit test beyond the response's: the counter 3); a hit sphere beside the three (the setters and the position).
+
+### Declarations added or missing
+
+Added: the traits `ContactWorld` and `BoneWorld`, `PlayerMarker::is_collidable`, the constants of `marker.rs` (the map options, the flags, the message, the interrupt, the damage constants), `LedgeGrab::yaw` and `LedgeGrab::state`. Nothing missing.
+
+### Mutation check
+
+Round 1 (ticket w2-0001, 186 mutants over the 20 functions): 168 caught by the oracle, 2 caught by a unit test only, 3 build errors (the build of `m012` to `m014` took over 600 s while the slots waited for memory: not real build errors, they run again), 13 survivors. The 2 unit-only mutants are the anchor path of `hit_sphere_position` (the runner does not cover the callback's out-parameter, I19; the unit test `an_anchor_gives_the_position_instead_of_the_bone`) and the panic message of a fourth sphere. Of the 13 survivors, 12 are gaps that were closed: the ledge normal's limits 0.028 and 0.98 (the specification draws them as special values now), the response kinds 1, 5, 6, 7 and 11 and the health counter 2 and the reply 7 of the hit handler (the entries draw them now), the hit sphere kept during an offered contact (a unit test reads it from the world's service), the panic message of a hit without a marker (a unit test). One is equivalent: `m171` masks the slot with 0xFF instead of 0xFFFF, and a slot is 0 to 7. Round 2 (the survivors, the build errors and the unit-only mutants with `--only`): see the result of the ticket named in the final message; its last line reads "source hash of the result = source hash of the final tree: yes".
+
+### Gate and oracle runs
+
+`gate_full.sh 2 --no-stamp` after the last edit: see the final message. The oracle test `actors_player_collision_contact` runs every entry of the module (the earlier steps' and the rest's): 0 mismatches.

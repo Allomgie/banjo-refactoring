@@ -2,13 +2,15 @@
 //!
 //! Declared by wave 4c's step K0-D; the plan `4c/g4/collision_contact.md` fills it in step by step.
 //! Step K0-b (core, level 0) ported the entry into mode 7 (`func_8009788C`) and the three functions of
-//! the probe that call no other core function (`func_800967C8`, `func_8009700C`, `func_800970A4`); the
-//! rest is the plan's rest.
+//! the probe that call no other core function (`func_800967C8`, `func_8009700C`, `func_800970A4`).
+//! Wave 4c's rest ports the ledge's two getters (`func_800974FC`, `func_80097524`), the room above
+//! the edge (`func_80097530`) and the test whether the player can grab a ledge (`func_800976DC`).
 
 use crate::actors::player::{Player, PlayerSlot, PlayerStateTimerId, PlayersState};
 use crate::subsystems::collision::CollisionWorld;
 use crate::world::spatial::{GeometryWorld, SurfaceFlags};
-use bt_core::math::geometry::lerp;
+use bt_core::math::angle::yaw_of_xz_vector;
+use bt_core::math::geometry::{closest_point_on_triangle_edges, lerp};
 use bt_core::math::scalar::{abs_f32, remap_clamped};
 use bt_core::math::vec3::{self, Vec3};
 use bt_render::animation::AnimationEvaluator;
@@ -96,6 +98,19 @@ impl LedgeHits {
 }
 
 impl LedgeGrab {
+    /// The yaw of the direction towards the wall; 0 for a direction without a horizontal part
+    /// (`func_800974FC`).
+    #[doc(alias = "func_800974FC")]
+    pub fn yaw(&self) -> f32 {
+        yaw_of_xz_vector(&self.direction).unwrap_or(0.0)
+    }
+
+    /// The state the last probe left (`func_80097524`; the original hands out the byte).
+    #[doc(alias = "func_80097524")]
+    pub fn state(&self) -> LedgeProbe {
+        self.state
+    }
+
     /// Enters the collision mode 7: the grab is aligned, and the update starts from the hang point
     /// (`func_8009788C`).
     #[doc(alias = "func_8009788C")]
@@ -473,6 +488,85 @@ pub fn update_ledge_grab<W: LedgeBounds>(world: &mut W, player: PlayerSlot) {
     world.player_mut(player).position.set(&target);
 }
 
+/// How far in front of the edge the room above it is tested.
+const ROOM_REACH: f32 = 25.0;
+
+/// Whether there is room above the ledge for the player (`func_80097530`): a segment from 6 above
+/// the point in front of the edge up to the player's height and a bit more, and two spheres at
+/// the top and at three quarters of the radius below it, all of them free.
+#[doc(alias = "func_80097530")]
+pub fn ledge_room_clear<W: PlayersState + CollisionWorld>(
+    world: &mut W,
+    player: PlayerSlot,
+) -> bool {
+    let state = world.player(player);
+    let (height, radius) = state.collision.size();
+    let mut target = Vec3::ZERO;
+    vec3::scale_into(&mut target, &state.ledge_grab.direction, ROOM_REACH);
+    vec3::add_assign(&mut target, &state.ledge_grab.edge);
+    let start = Vec3::new(target.x, target.y + 6.0, target.z);
+    let mut end = Vec3::new(target.x, target.y + height + radius + 5.0, target.z);
+    let mut normal = Vec3::ZERO;
+    if world
+        .segment_hit(&start, &mut end, &mut normal, PROBE_SKIP)
+        .is_some()
+    {
+        return false;
+    }
+    let mut upper = Vec3::new(target.x, target.y + height, target.z);
+    if world
+        .sphere_hit(&mut upper, radius + 5.0, &mut normal, PROBE_SKIP)
+        .is_some()
+    {
+        return false;
+    }
+    let mut lower = Vec3::new(target.x, target.y + height - radius * 0.75, target.z);
+    world
+        .sphere_hit(&mut lower, radius + 5.0, &mut normal, PROBE_SKIP)
+        .is_none()
+}
+
+/// The contact normal heights between which a surface is no wall to grab: flatter than a wall, steeper
+/// than a floor.
+const NO_GRAB_NORMAL_Y: (f32, f32) = (0.028, 0.98);
+
+/// Whether the player can grab a ledge now (`func_800976DC`): the cooldown timer is over, the sweep
+/// has touched something and the touched surface is a wall or a floor; the direction to the wall is
+/// the one from the player's top to the nearest point of the contact triangle's edges; the probe
+/// then finds a ledge from the position and again from the hang point it stored.
+#[doc(alias = "func_800976DC")]
+pub fn can_grab_ledge<W: LedgeBounds>(world: &mut W, player: PlayerSlot) -> bool {
+    let state = world.player(player);
+    if state.state_timers.is_active(LEDGE_COOLDOWN) || state.collision.contact() == 0 {
+        return false;
+    }
+    let normal = state.collision.contact_normal();
+    if NO_GRAB_NORMAL_Y.0 < normal.y && NO_GRAB_NORMAL_Y.1 > normal.y {
+        return false;
+    }
+    let mut top = state.position.get();
+    let (height, _) = state.collision.size();
+    top.y += height;
+    let vertices = state.collision.contact_vertices();
+    let mut nearest = Vec3::ZERO;
+    closest_point_on_triangle_edges(&mut nearest, &vertices, &top);
+    let ledge = &mut world.player_mut(player).ledge_grab;
+    vec3::subtract(&mut ledge.direction, &nearest, &top);
+    ledge.direction.y = 0.0;
+    vec3::normalize(&mut ledge.direction);
+    if ledge.direction.x == 0.0 && ledge.direction.z == 0.0 {
+        return false;
+    }
+    ledge.aligned = true;
+    let from = world.player(player).position.get();
+    if !probe_ledge(world, player, &from) {
+        return false;
+    }
+    // The probe overwrites the hang point it starts from at its end: it gets a copy (O8).
+    let hang_point = world.player(player).ledge_grab.hang_point;
+    probe_ledge(world, player, &hang_point)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -516,5 +610,19 @@ mod tests {
         ledge.enter();
         assert!(ledge.aligned && ledge.use_hang_point);
         assert_eq!(ledge.state, LedgeProbe::NoLeftWall);
+    }
+
+    #[test]
+    fn a_zero_direction_has_yaw_zero_and_the_state_is_the_probe() {
+        let ledge = LedgeGrab {
+            direction: Vec3::ZERO,
+            edge: Vec3::ZERO,
+            hang_point: Vec3::ZERO,
+            aligned: false,
+            state: LedgeProbe::WallBelow,
+            use_hang_point: false,
+        };
+        assert_eq!(ledge.yaw(), 0.0);
+        assert_eq!(ledge.state(), LedgeProbe::WallBelow);
     }
 }
