@@ -25866,3 +25866,153 @@ origin = []
 source = "porter"
 confidence = "high"
 summary = "What the dust does (Dust+0x00): 1 off, 2 the trail's puffs at the step timer, 3 idle."
+
+# Wave 4c rest of g6/egg_kinds (w2): the data blocks of the proximity egg and of the explosion and the closed sets of their words.
+
+[[type]]
+name = "ProximityZones"
+module = "bt_game::actors::player::abilities::eggs::proximity"
+kind = "struct"
+size = 0xAC
+origin = []
+source = "porter"
+confidence = "high"
+summary = "Data block 1 of the proximity egg (the handle at actor +0x84): what the egg knows of the players. Per player slot (eight) the height of the player over the egg, the squared flat distance, the zone and the zone of the frame before, and the rumble timer; then the nearest player in a zone, whether the zones are paused (a message 0x45 or 0x78) and whether the pick-up dialog is up. The zone update writes the zones, the rumble reads them, the armed egg reads the best player; with no best player the armed egg reads the word before the zones (glitch G-1)."
+
+[[type.field]]
+offset = 0x00
+name = "dy"
+meaning = "eight floats: the height of each player over the egg (written by the zone update for players that are present and not busy)"
+confidence = "high"
+evidence = "func_80800874_cheggproximity"
+
+[[type.field]]
+offset = 0x20
+name = "distance"
+meaning = "eight floats: the squared flat distance of each player (the zone update)"
+confidence = "high"
+evidence = "func_80800874_cheggproximity, compared with 160000, 90000 and 3600"
+
+[[type.field]]
+offset = 0x40
+name = "zone"
+meaning = "eight words: the zone of each player, -1 out, 0 far, 1 near, 2 close"
+confidence = "high"
+evidence = "func_80800874_cheggproximity, func_80800BF4_cheggproximity, func_808006A4_cheggproximity"
+
+[[type.field]]
+offset = 0x60
+name = "previous"
+meaning = "eight words: the zone of the frame before (a player that enters a zone rumbles at once)"
+confidence = "high"
+evidence = "func_80800874_cheggproximity, func_80800AFC_cheggproximity"
+
+[[type.field]]
+offset = 0x80
+name = "rumble"
+meaning = "eight floats: each player's rumble timer, set to 1.0 at every rumble"
+confidence = "high"
+evidence = "func_80800AFC_cheggproximity"
+
+[[type.field]]
+offset = 0xA0
+name = "best"
+meaning = "the nearest player in a zone, -1 for none; assigned after the loop even when the zones are paused"
+confidence = "high"
+evidence = "func_80800874_cheggproximity, func_80800BF4_cheggproximity, func_808006A4_cheggproximity"
+
+[[type.field]]
+offset = 0xA4
+name = "paused"
+meaning = "nonzero after a message 0x45 or 0x78: the zones are not updated"
+confidence = "high"
+evidence = "func_808000A8_cheggproximity sets it; the counting states, the zone update and the rumble read it"
+
+[[type.field]]
+offset = 0xA8
+name = "dialog"
+meaning = "nonzero while the pick-up dialog is up (entering the landed state sets it, the thrown state clears it); the finish and the pick-up close it with the message 0x74"
+confidence = "high"
+evidence = "func_80800718_cheggproximity, func_80800330_cheggproximity, func_80800BF4_cheggproximity"
+
+[[type]]
+name = "Zone"
+module = "bt_game::actors::player::abilities::eggs::proximity"
+kind = "enum"
+size = 0x4
+origin = []
+source = "porter"
+confidence = "high"
+summary = "How close a player is to a proximity egg (ProximityZones zone and previous): Out of reach (-1), Far (0), Near (1: the armed egg goes off when the best player is here), Close (2: the player picks the egg up). The heights narrow a zone down in steps (close needs -dy < 175 and dy < 100, near 300, far 400)."
+
+[[type]]
+name = "ProximityState"
+module = "bt_game::actors::player::abilities::eggs::proximity"
+kind = "newtype"
+size = 0x4
+origin = []
+source = "porter"
+confidence = "high"
+summary = "The proximity egg's state, the six bits of the territory word at actor +0x70 (bits 10 to 15): 1 thrown, 2 falling, 3 landed (waits for the pick-up), 4 arming, 5 fading, 6 armed."
+
+[[type]]
+name = "ExplosionState"
+module = "bt_game::actors::player::abilities::eggs::explosion"
+kind = "struct"
+size = 0x14
+origin = []
+source = "porter"
+confidence = "high"
+summary = "Data block 0 of the explosion actor (0x14 bytes): who laid the egg, the egg kind, the spare flag of the blast, the time since the blast, the largest radius and the blast's light."
+
+[[type.field]]
+offset = 0x00
+name = "owner"
+meaning = "the player slot that laid the egg"
+confidence = "high"
+evidence = "cheggsplode_entrypoint_1 stores it; the blast reads it to spare the owner"
+
+[[type.field]]
+offset = 0x04
+name = "kind"
+meaning = "the egg kind (an s16): 4 to 6 are the explosions the spawn sets up"
+confidence = "high"
+evidence = "cheggsplode_entrypoint_1, func_80800548_cheggsplode"
+
+[[type.field]]
+offset = 0x06
+name = "spare"
+meaning = "nonzero: the blast spares the players"
+confidence = "high"
+evidence = "func_80800778_cheggsplode, cheggsplode_entrypoint_1 clears it"
+
+[[type.field]]
+offset = 0x08
+name = "time"
+meaning = "seconds since the blast started"
+confidence = "high"
+evidence = "func_8080035C_cheggsplode"
+
+[[type.field]]
+offset = 0x0C
+name = "max_radius"
+meaning = "the radius the blast grows to"
+confidence = "high"
+evidence = "func_80800548_cheggsplode, func_8080035C_cheggsplode"
+
+[[type.field]]
+offset = 0x10
+name = "light"
+meaning = "the blast's light (0: none)"
+confidence = "high"
+evidence = "func_8080041C_cheggsplode, func_8080035C_cheggsplode"
+
+[[type]]
+name = "ClockworkEnd"
+module = "bt_game::actors::player::abilities::eggs::clockwork"
+kind = "newtype"
+size = 0x4
+origin = []
+source = "porter"
+confidence = "medium"
+summary = "How the clockwork egg's flight ends (the argument of func_808002DC_cheggclockwork): 1 handed over to the owner, 2 exploded, 3 removed; other values do nothing."

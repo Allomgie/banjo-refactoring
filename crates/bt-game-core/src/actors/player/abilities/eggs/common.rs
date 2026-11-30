@@ -179,6 +179,8 @@ pub enum EggSound {
     Bounce,
     /// The sound of the egg's removal (`D_80800E54_suegg`).
     Removal,
+    /// The sound of the proximity egg arming (`D_80800D28_cheggproximity`).
+    Arming,
 }
 
 /// The world's typed view of an egg actor's local data; how the world stores it is open (4a's
