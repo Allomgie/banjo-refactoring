@@ -129,3 +129,46 @@ None.
 ### Declarations added or missing
 
 `EggHomingWorld`, `EggPathWorld`, `EggSweepWorld`, `EggSpawnWorld`, `EggHitBounds`, `MarkerPacked::set_touches_triggers`.
+
+## Wave 4c rest of g6/eggs
+
+The rest of the plan `g6/eggs`: 10 functions (840 bytes) of `overlays/su/egg.c`, `eggmisc.c` and `eggmove.c`; everything else of the plan, and all of `overlays/gc/egg.c`, was on main already. After this unit every function of the four TUs is on main or dropped (alias grep). The functions are in `eggs::common` and `eggs::motion`; the specification is `egg_rest.toml` (the `overlays` form, the table address depends on the load address), the adapter `actors_player_egg_rest`.
+
+### Functions: cases, traps, mismatches, fix
+
+| Original | Rust item | Cases | Traps | Undefined | Mismatches | Fix |
+|---|---|---|---|---|---|---|
+| `suegg_entrypoint_0` | `hit_handlers` | 300 | 0 | 0 | 0 | the table's address is the build's symbol, not a constant |
+| `suegg_entrypoint_6` | `egg_impact` | 300 | 0 | 0 | 0 | – |
+| `suegg_entrypoint_7` | `egg_owner` | 300 | 0 | 0 | 0 | – |
+| `suegg_entrypoint_10` | `on_marker_hit` | 302 | 0 | 0 | 0 | – |
+| `suegg_entrypoint_17` | `on_message` | 321 | 0 | 0 | 0 | allow list (`func_8010A610`), the marker's prop in the layout |
+| `suegg_entrypoint_19` | `last_move` | 300 | 0 | 0 | 0 | – |
+| `sueggmisc_entrypoint_0` | `is_egg` | 300 | 0 | 0 | 0 | – |
+| `sueggmisc_entrypoint_3` | `disable_homing_eggs` | 300 | 0 | 0 | 0 | – |
+| `sueggmove_entrypoint_1` | `egg_hit_marker` | 300 | 0 | 0 | 0 | the result is a pointer value |
+| `sueggmove_entrypoint_2` | `egg_surface` | 300 | 0 | 0 | 0 | – |
+
+### Deviations from the plan
+
+- The plan's "added to `AbilitiesWorld`" methods (`egg_owner`, `egg_impact`, `is_egg`) are not added: the interface already declares them (`actors/player/abilities.rs`), and the world's implementation forwards to the library functions `egg_owner`, `egg_impact` and `is_egg`. No method was added to a widely implemented trait.
+- `hit_handlers<W>() -> MarkerHandlers<W>` sets the hit hook only (`on_marker_hit`), as the original table's fourth word; the other four hooks are `None`. The original hands out the table's address; the adapter checks the table's shape and answers the build's address of `D_80800E40_suegg`.
+- `on_marker_hit` needs the hit table's health counter and damage: a new narrow trait `EggHitTable` (`_glhittableDll_entrypoint_6` and `_9`), not `ContactWorld`, which is wide. The later implementation for the real world forwards to the combat module, like `ContactWorld::hit_health_counter` and `hit_damage`.
+- `on_message` takes the message's player as a `PlayerSlot` and answers a `bool`; the descriptors' `MessageHook` has an `i32` argument and an `i32` result, so the descriptor entry is a one-line wrapper where the kinds' descriptors are built.
+- `egg_impact` reads the kind from the marker's ten kind bits through `EggTypes::kind_of_marker_id`, the owner as the halfword it is (a value outside `i16` is unreachable and panics with the message "an egg's owner is a halfword").
+
+### C lookups
+
+The `[D]` rows of the plan were checked in the assembly of the original (`mips-linux-gnu-objdump` of the oracle build): `suegg_entrypoint_6`, `_7`, `_10`, `_17`, `_19`, `sueggmisc_entrypoint_0` and `_3`, `sueggmove_entrypoint_1` and `_2` (9 functions) and the handler table's getter `suegg_entrypoint_0`. Findings: `_6` and `_7` take the marker in the register without a new argument (`func_80106790` gets the caller's `a0`); `_10` tests the health counter and then the damage and sets the finished bit (the original has no `return`); `_17` answers 1 for five messages and 0 for the others; `_19` copies the vector at +0x18 of the actor (the last move); `sueggmisc_entrypoint_3` ends without a result; the two `sueggmove` getters read +0x3C of the actor and +0x34 of the egg block.
+
+### Glitch candidates and narrowed domains
+
+None. The marker's kind word and the table's marker ids have special values at the egg kinds, so that the cases reach the table search, the always-egg kinds and the descriptor comparison; the hit table's two answers are drawn as bits.
+
+### Declarations added or missing
+
+`EggHitTable` (eggs::common). `EggWorld` of the adapters implements it through the stubs of the hit table, and its `set_progress_flag` now logs `func_800DA544` (the support module of the egg adapters).
+
+### Gate and oracle runs
+
+Oracle runs: 3 (the first two with the allow list, the layout and the address fixes above). The gate runs (`gate_full.sh 5 --no-stamp`) are counted in the final report to the coordinator.

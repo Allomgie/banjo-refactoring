@@ -27,9 +27,11 @@
 
 use super::motion::{init_motion, update_motion};
 use crate::actors::framework::array::ActorIndex;
-use crate::actors::framework::kind::ActorId;
+use crate::actors::framework::handlers::{HitMatch, MarkerHandlers};
+use crate::actors::framework::kind::{ActorId, actor_info};
 use crate::actors::framework::markers::MarkerId;
 use crate::actors::framework::markers::set_collidable;
+use crate::actors::framework::messages::Message;
 use crate::actors::framework::world::{ActorWorld, EngineWorld, MusicWorld};
 use crate::actors::player::api::PlayerWorld;
 use crate::actors::player::party::PartyWorld;
@@ -853,6 +855,151 @@ where
     world.framework_mut().mark_for_deletion(actor);
 }
 
+/// The egg's last move: the vector the last step carried it by (`suegg_entrypoint_19`).
+#[must_use]
+#[doc(alias = "suegg_entrypoint_19")]
+pub fn last_move<W: EggActorBounds>(world: &mut W, actor: ActorIndex) -> Vec3 {
+    world.motion(actor).anchor
+}
+
+/// What an egg's hit asks of the hit table (`_glhittableDll_entrypoint_6` and `_9`).
+pub trait EggHitTable {
+    /// `_glhittableDll_entrypoint_6`: which of the hitter's health counters decides (0: none).
+    fn hit_health_counter(&mut self, hit: HitMatch) -> i32;
+    /// `_glhittableDll_entrypoint_9`: the damage of the hit.
+    fn hit_damage(&mut self, hit: HitMatch) -> i32;
+}
+
+/// The collision handlers of the egg kinds' markers: only the hit hook is set, [`on_marker_hit`]
+/// (`suegg_entrypoint_0`; the original hands out the address of its table).
+#[must_use]
+#[doc(alias = "suegg_entrypoint_0")]
+pub fn hit_handlers<W: EggActorBounds + EggHitTable>() -> MarkerHandlers<W> {
+    MarkerHandlers {
+        hit: Some(on_marker_hit::<W>),
+        ..MarkerHandlers::default()
+    }
+}
+
+/// The hit hook of an egg's marker: a hit that has a counter and damages finishes the egg
+/// (`suegg_entrypoint_10`).
+#[doc(alias = "suegg_entrypoint_10")]
+pub fn on_marker_hit<W: EggActorBounds + EggHitTable>(
+    world: &mut W,
+    marker: MarkerId,
+    _attacker: Option<MarkerId>,
+    hit: HitMatch,
+) {
+    if world.hit_health_counter(hit) == 0 || world.hit_damage(hit) == 0 {
+        return;
+    }
+    let actor = world.actors().of_marker(world.markers(), marker);
+    finish_flag(world, actor);
+}
+
+/// An egg's messages: 5 finishes it, 0x2C removes it quietly, 0x92 and 0x98 set its removal's
+/// bits (the light is dropped; no burst), 0x9F removes it when the message's player is out of
+/// play; each of these answers `true`, any other message `false` (`suegg_entrypoint_17`).
+#[doc(alias = "suegg_entrypoint_17")]
+pub fn on_message<W>(world: &mut W, actor: ActorIndex, message: Message, player: PlayerSlot) -> bool
+where
+    W: EggActorBounds + EggBurstWorld + PlayersState + PlayerWorld,
+{
+    match message.0 {
+        0x5 => {
+            finish_flag(world, actor);
+            let _ = set_collidable(world, actor, false);
+        }
+        0x2C => {
+            let state = world.egg_state_mut(actor);
+            state.flags = EggFlags(state.flags.0 | EggFlags::QUIET.0);
+            let _ = set_collidable(world, actor, false);
+            world.framework_mut().mark_for_deletion(actor);
+        }
+        0x92 => {
+            let state = world.egg_state_mut(actor);
+            state.flags = EggFlags(state.flags.0 | EggFlags::DROP_LIGHT.0);
+        }
+        0x98 => {
+            let state = world.egg_state_mut(actor);
+            state.flags = EggFlags(state.flags.0 | EggFlags::QUIET.0);
+        }
+        0x9F => {
+            let _ = remove_if_player_out(world, actor, player);
+        }
+        _ => return false,
+    }
+    true
+}
+
+/// An egg's position before its last step, its kind and its owner, from its marker
+/// (`suegg_entrypoint_6`). The kind is the one of the egg table row of the marker's kind.
+#[must_use]
+#[doc(alias = "suegg_entrypoint_6")]
+pub fn egg_impact<W: EggActorBounds + PlayersState>(
+    world: &mut W,
+    egg: MarkerId,
+) -> (Vec3, EggKind, i16) {
+    let actor = world.actors().of_marker(world.markers(), egg);
+    let before = previous_position(world, actor);
+    let id = world.markers().get(egg).packed.kind();
+    let kind = world
+        .players()
+        .egg_types
+        .kind_of_marker_id(i32::try_from(id).expect("a marker kind has ten bits"));
+    let owner =
+        i16::try_from(world.egg_state(actor).owner.0).expect("an egg's owner is a halfword");
+    (before, kind, owner)
+}
+
+/// The player an egg, given by its marker, belongs to (`suegg_entrypoint_7`).
+#[must_use]
+#[doc(alias = "suegg_entrypoint_7")]
+pub fn egg_owner<W: EggActorBounds>(world: &mut W, egg: MarkerId) -> PlayerSlot {
+    let actor = world.actors().of_marker(world.markers(), egg);
+    world.egg_state(actor).owner
+}
+
+/// The one marker kind below 0x16E that is an egg's.
+const EGG_MARKER_KIND: u32 = 0x16D;
+/// The marker kinds whose actor's descriptor decides.
+const OWN_KIND_RANGE: (u32, u32) = (0x26F, 0x270);
+/// The marker kinds that are an egg's whatever the actor.
+const EGG_KIND_RANGE: (u32, u32) = (0x26C, 0x26E);
+
+/// Whether a marker is an egg's: it belongs to an actor and its kind is 0x16D or from 0x26C to
+/// 0x26E, or (0x26F and 0x270) it is the first kind its actor's descriptor names
+/// (`sueggmisc_entrypoint_0`).
+///
+/// # Panics
+/// With "the actor has a kind" for a marker of those two kinds whose actor has none.
+#[must_use]
+#[doc(alias = "sueggmisc_entrypoint_0")]
+pub fn is_egg<W: ActorWorld>(world: &mut W, marker: MarkerId) -> bool {
+    let this = world.markers().get(marker);
+    if this.flags & 1 == 0 {
+        return false;
+    }
+    let kind = this.packed.kind();
+    if kind <= EGG_MARKER_KIND {
+        return kind == EGG_MARKER_KIND;
+    }
+    if (EGG_KIND_RANGE.0..=EGG_KIND_RANGE.1).contains(&kind) {
+        return true;
+    }
+    if !(OWN_KIND_RANGE.0..=OWN_KIND_RANGE.1).contains(&kind) {
+        return false;
+    }
+    let actor = world.actors().of_marker(world.markers(), marker);
+    i64::from(kind) == i64::from(actor_info(world, actor).marker_kind)
+}
+
+/// Turns the homing eggs off for good: sets the game flag the homing checks (`sueggmisc_entrypoint_3`).
+#[doc(alias = "sueggmisc_entrypoint_3")]
+pub fn disable_homing_eggs<W: ProgressWorld>(world: &mut W) {
+    world.set_progress_flag(HOMING_OFF_FLAG);
+}
+
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
@@ -868,6 +1015,8 @@ pub(crate) mod tests {
         pub(crate) egg: EggState,
         pub(crate) motion: Motion,
         pub(crate) time: bt_core::time::FrameTime,
+        /// What the hit table answers a hit: the health counter and the damage.
+        pub(crate) hit_answers: (i32, i32),
     }
 
     macro_rules! never_ref {
@@ -1012,6 +1161,15 @@ pub(crate) mod tests {
         }
     }
 
+    impl EggHitTable for World {
+        fn hit_health_counter(&mut self, _: HitMatch) -> i32 {
+            self.hit_answers.0
+        }
+        fn hit_damage(&mut self, _: HitMatch) -> i32 {
+            self.hit_answers.1
+        }
+    }
+
     pub(crate) fn world_with_one_actor() -> World {
         let mut world = World::default();
         world.framework.actors = crate::actors::framework::array::Actors::from_actors(vec![
@@ -1117,5 +1275,80 @@ pub(crate) mod tests {
         ];
         let union = all.iter().fold(0, |bits, flag| bits | flag.0);
         assert_eq!(union.count_ones() as usize, all.len());
+    }
+
+    /// A marker of the kind `kind` that belongs to the one actor, `owned` or not.
+    fn egg_marker(world: &mut World, kind: u32, owned: bool) -> MarkerId {
+        let marker = world.framework.markers.get_mut(MarkerId(3));
+        marker.actor_slot = 0;
+        marker.flags = u16::from(owned);
+        marker.packed.set_kind(kind);
+        MarkerId(3)
+    }
+
+    #[test]
+    fn the_last_move_is_the_local_block_s_anchor() {
+        let mut world = world_with_one_actor();
+        world.motion.anchor = Vec3::new(1.0, -2.0, 3.0);
+        assert_eq!(
+            last_move(&mut world, ActorIndex(0)),
+            Vec3::new(1.0, -2.0, 3.0)
+        );
+    }
+
+    #[test]
+    fn the_owner_comes_from_the_egg_of_the_marker() {
+        let mut world = world_with_one_actor();
+        let marker = egg_marker(&mut world, 7, true);
+        world.egg.owner = PlayerSlot(2);
+        assert_eq!(egg_owner(&mut world, marker), PlayerSlot(2));
+    }
+
+    #[test]
+    fn only_the_marker_kinds_of_eggs_are_eggs() {
+        let mut world = world_with_one_actor();
+        for (kind, expected) in [
+            (0x16C, false),
+            (0x16D, true),
+            (0x16E, false),
+            (0x26B, false),
+            (0x26C, true),
+            (0x26E, true),
+            (0x271, false),
+            (0, false),
+        ] {
+            let marker = egg_marker(&mut world, kind, true);
+            assert_eq!(is_egg(&mut world, marker), expected, "kind {kind:#x}");
+        }
+    }
+
+    #[test]
+    fn a_marker_without_an_actor_is_no_egg() {
+        let mut world = world_with_one_actor();
+        let marker = egg_marker(&mut world, 0x16D, false);
+        assert!(!is_egg(&mut world, marker));
+    }
+
+    #[test]
+    fn a_hit_with_a_counter_and_damage_finishes_the_egg() {
+        for (answers, finished) in [((1, 1), true), ((0, 1), false), ((1, 0), false)] {
+            let mut world = world_with_one_actor();
+            let marker = egg_marker(&mut world, 0, true);
+            world.hit_answers = answers;
+            on_marker_hit(&mut world, marker, None, HitMatch(0));
+            assert_eq!(
+                world.egg.flags == EggFlags::FINISHED,
+                finished,
+                "{answers:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_handler_table_has_only_the_hit_hook() {
+        let table = hit_handlers::<World>();
+        assert!(table.hit.is_some());
+        assert!(table.contact.iter().all(Option::is_none));
+        assert!(table.accepts_hit.is_none());
     }
 }

@@ -32,6 +32,24 @@ pub fn record_hit_marker<W: EggActorBounds>(world: &mut W, hit: Option<MarkerId>
     world.actors_mut().get_mut(actor).partner = hit;
 }
 
+/// The marker the egg last hit, as the egg of the marker `egg` remembers it
+/// (`sueggmove_entrypoint_1`).
+#[must_use]
+#[doc(alias = "sueggmove_entrypoint_1")]
+pub fn egg_hit_marker<W: EggActorBounds>(world: &mut W, egg: MarkerId) -> Option<MarkerId> {
+    let actor = world.actors().of_marker(world.markers(), egg);
+    world.actors().get(actor).partner
+}
+
+/// The surface word of the egg's last hit, for the egg of the marker `egg`
+/// (`sueggmove_entrypoint_2`).
+#[must_use]
+#[doc(alias = "sueggmove_entrypoint_2")]
+pub fn egg_surface<W: EggActorBounds>(world: &mut W, egg: MarkerId) -> i32 {
+    let actor = world.actors().of_marker(world.markers(), egg);
+    world.egg_state(actor).surface
+}
+
 /// Whether the egg touched something and the bounce timer has not run out
 /// (`sueggmove_entrypoint_3`).
 #[must_use]
@@ -255,5 +273,15 @@ mod tests {
         world.framework.actors.get_mut(EGG).target_yaw = -60.0;
         let _ = next_position(&mut world, EGG, &Vec3::ZERO);
         assert_eq!(world.motion.velocity.y, 200.0);
+    }
+
+    #[test]
+    fn the_hit_marker_and_the_surface_come_from_the_egg_of_the_marker() {
+        let mut world = world_with_one_actor();
+        world.framework.markers.get_mut(MarkerId(3)).actor_slot = 0;
+        world.framework.actors.get_mut(EGG).partner = Some(MarkerId(9));
+        world.egg.surface = 0x1234;
+        assert_eq!(egg_hit_marker(&mut world, MarkerId(3)), Some(MarkerId(9)));
+        assert_eq!(egg_surface(&mut world, MarkerId(3)), 0x1234);
     }
 }
