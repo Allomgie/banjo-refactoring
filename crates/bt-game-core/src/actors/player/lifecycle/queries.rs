@@ -3,14 +3,42 @@
 //! Declared by wave 4c's step K0-D as an empty file; the plan `4c/g2/queries.md` fills it in
 //! its own step. Wave 4c's step K0-E adds [`Player::active`] (`func_800F4244`), which K0-a
 //! deferred for want of a constructible player; the rest of the queries are later steps'.
+//!
+//! Wave 4c's rest of `g2/queries` ports the seven originals that were still missing:
+//! [`can_talk`] (`func_800F3930`, with `func_800F38A8`'s test of the classes, private),
+//! [`can_talk_on_button`] (`func_800F3A78`), [`hit_sphere`] (`func_800F3B3C` and `func_800F3B90`,
+//! the second asks sphere 0), [`anchor_position`] (`func_800F3BD0`) and [`is_noticeable`]
+//! (`func_800F424C`).
+//!
+//! Equivalence decisions:
+//!
+//! * The classes of a talk travel as the original's word (`u32`, the interface's door); their bits
+//!   are named here (the plan's `TalkClasses` is the framework kit's type already, with another
+//!   purpose).
+//! * `func_800F3A78` is K&R in its third argument and hands it through to `func_800F3930`: the
+//!   classes of [`can_talk_on_button`] are those of [`can_talk`].
+//! * `func_800F3B90` is declared `void` and leaves `func_800F3B3C`'s radius in the result register:
+//!   it is [`hit_sphere`] of sphere 0, vector and radius.
+//! * `func_800F9184` is asked once by [`can_talk`] and refuses on a non-zero answer: it is
+//!   [`Party::talk_allowed`](crate::actors::player::party::Party::talk_allowed), whose name is the
+//!   opposite of the way the original uses it.
 
 use crate::actors::player::api::PlayerWorld;
-use crate::actors::player::state_machine::state_class;
+use crate::actors::player::api::actions::take_talk_button;
+use crate::actors::player::api::queries::has_transformation_in;
+use crate::actors::player::api::state::{in_first_person_family, is_busy};
+use crate::actors::player::appearance::AppearanceWorld;
+use crate::actors::player::collision::PlayerCollisionWorld;
+use crate::actors::player::input::conditions::is_controlled;
+use crate::actors::player::state_machine::{state_class, state_has};
 use crate::actors::player::states::PlayerStatesWorld;
 use crate::actors::player::{
-    MediumClass, MovementClass, Player, PlayerFlagId, PlayerSlot, PlayerStateId,
-    PlayerStateTimerId, PlayersState, ShoesMode, StateClass, StateTraits, TransformationId,
+    AnchorId, AttackKind, MediumClass, MovementClass, Player, PlayerFlagId, PlayerSlot,
+    PlayerStateId, PlayerStateTimerId, PlayersState, ShoesMode, StateClass, StateTraits,
+    TransformationId, TransformationMask,
 };
+use crate::session::SessionWorld;
+use crate::world::manager::ManagerWorld;
 use bt_core::math::vec3::{self, Vec3};
 use bt_render::animation::AnimationEvaluator;
 
@@ -20,6 +48,28 @@ const WEARS_SHOES: StateTraits = StateTraits(0x80);
 const AIRBORNE: StateTraits = StateTraits(0x40000);
 /// The state timer that runs while a mode's move is held (`movement_class`).
 const MOVE_TIMER: PlayerStateTimerId = PlayerStateTimerId(3);
+/// The state trait that refuses a talk started with the button.
+const REFUSES_BUTTON_TALK: StateTraits = StateTraits(0x8000);
+/// The state trait of the states the actors do not notice the player in (besides
+/// `StateTraits::HIDDEN_FROM_ACTORS`).
+const UNNOTICED: StateTraits = StateTraits(0x2000);
+/// The classes of a talk that ask for the flight (`func_800F38A8`, bit 0).
+const TALK_IN_FLIGHT: u32 = 1;
+/// The classes of a talk that ask for the air (bit 1).
+const TALK_IN_AIR: u32 = 2;
+/// The classes of a talk that ask for under water (bit 2).
+const TALK_UNDER_WATER: u32 = 4;
+/// The anchor that is the middle between the model's hands.
+const ANCHOR_HANDS_MIDDLE: i32 = 1;
+/// The model points the anchors 2, 3, 4, 6, 7 and 9 are (the numbers of `AppearanceWorld::model_point`).
+const ANCHOR_2_POINT: i32 = 5;
+const ANCHOR_3_POINT: i32 = 1;
+const ANCHOR_4_POINT: i32 = 2;
+const ANCHOR_6_POINT: i32 = 7;
+const ANCHOR_7_POINT: i32 = 4;
+const ANCHOR_9_POINT: i32 = 3;
+/// The anchor of the position before the previous one.
+const ANCHOR_BEFORE_PREVIOUS: i32 = 8;
 /// The movement classes the state lists name without a meaning of their own (N1).
 const FROM_LIST_2: MovementClass = MovementClass(2);
 const FROM_LIST_3: MovementClass = MovementClass(3);
@@ -131,6 +181,229 @@ pub fn medium_class<W: PlayersState + PlayerStatesWorld>(
         return MediumClass::UNDERWATER;
     }
     MediumClass::GROUND
+}
+
+/// Whether one of the classes of a talk holds (`func_800F38A8`): under water (bit 2) and the medium
+/// class 2, the air (bit 1) and the medium class 1, the flight (bit 0) and the movement class 0xA;
+/// each asked only when its bit is set, in this order, and the first match decides.
+///
+/// # Panics
+///
+/// For a state beyond the state table.
+#[doc(alias = "func_800F38A8")]
+fn in_talk_class<W: PlayersState + PlayerWorld + PlayerStatesWorld>(
+    world: &mut W,
+    player: PlayerSlot,
+    classes: u32,
+) -> bool {
+    (classes & TALK_UNDER_WATER != 0 && medium_class(world, player) == MediumClass::UNDERWATER)
+        || (classes & TALK_IN_AIR != 0 && medium_class(world, player) == MediumClass::AIR)
+        || (classes & TALK_IN_FLIGHT != 0 && movement_class(world, player) == MovementClass::FLYING)
+}
+
+/// Whether the player can be talked to (`func_800F3930`): the classes are tested first, always;
+/// then the first refusal of these decides: the party's `func_800F9184` answers yes, the player
+/// may not interact, the player or its party is busy, its attack is the one of state 0x124, it is
+/// not stable and no class matches, it is the golden goliath or the clockwork Kazooie, it is not
+/// one of `transformations`, the flag 0x3F is set, its state has the trait 0x20, or a special
+/// sequence runs.
+///
+/// # Panics
+///
+/// For a state beyond the state table.
+#[doc(alias = "func_800F3930")]
+pub fn can_talk<W: PlayersState + PlayerWorld + PlayerStatesWorld + SessionWorld>(
+    world: &mut W,
+    player: PlayerSlot,
+    transformations: TransformationMask,
+    classes: u32,
+) -> bool {
+    let class_match = in_talk_class(world, player, classes);
+    if world.players().party.talk_allowed() {
+        return false;
+    }
+    if !world.can_interact(player) {
+        return false;
+    }
+    if is_busy(world, player) {
+        return false;
+    }
+    if world.attack_on(player, None) == AttackKind::STATE_124 {
+        return false;
+    }
+    if !world.player(player).is_stable() && !class_match {
+        return false;
+    }
+    if has_transformation_in(world, player, TransformationMask::GOLIATH_OR_CLOCKWORK) {
+        return false;
+    }
+    if !has_transformation_in(world, player, transformations) {
+        return false;
+    }
+    let block = world.player(player);
+    if block.flags.get(PlayerFlagId::NO_TALK) != 0 {
+        return false;
+    }
+    let table = &world.players().state_table;
+    if state_has(table, block.state.current(), StateTraits::CLOCKWORK_KAZOOIE) {
+        return false;
+    }
+    !world.in_special_sequence()
+}
+
+/// Whether a talk started with the button can start (`func_800F3A78`): [`can_talk`] with the same
+/// classes, the state without the trait 0x8000, then, with the stick off the centre, a matching
+/// class, then the button is taken for a frame, and no special sequence runs.
+///
+/// # Panics
+///
+/// For a state beyond the state table.
+#[doc(alias = "func_800F3A78")]
+pub fn can_talk_on_button<W: PlayersState + PlayerWorld + PlayerStatesWorld + SessionWorld>(
+    world: &mut W,
+    player: PlayerSlot,
+    transformations: TransformationMask,
+    classes: u32,
+) -> bool {
+    if !can_talk(world, player, transformations, classes) {
+        return false;
+    }
+    let block = world.player(player);
+    if block
+        .state
+        .current_has(&world.players().state_table, REFUSES_BUTTON_TALK)
+    {
+        return false;
+    }
+    let class_match = in_talk_class(world, player, classes);
+    if world.player(player).stick.distance() != 0.0 && !class_match {
+        return false;
+    }
+    if !take_talk_button(world, player) {
+        return false;
+    }
+    !world.in_special_sequence()
+}
+
+/// Where one of the player's hit spheres is and how large it is (`func_800F3B3C`; `func_800F3B90`
+/// asks sphere 0): the sphere's point, then the radii of the three spheres are stored whole
+/// (`func_8008E9B8`), and the radius of the sphere is the stored whole number as a float.
+///
+/// # Panics
+///
+/// "hit_sphere: the sphere {index} is beside the three spheres" for an index outside 0 to 2 (the
+/// original reads beside the list; the callers pass 0 to 2: glitch candidate); also where
+/// `Player::hit_sphere_radii` does.
+#[doc(alias = "func_800F3B3C")]
+#[doc(alias = "func_800F3B90")]
+pub fn hit_sphere<W: PlayersState + PlayerCollisionWorld>(
+    world: &mut W,
+    player: PlayerSlot,
+    index: i32,
+) -> (Vec3, f32) {
+    let sphere = usize::try_from(index)
+        .ok()
+        .filter(|sphere| *sphere < 3)
+        .unwrap_or_else(|| panic!("hit_sphere: the sphere {index} is beside the three spheres"));
+    let point = world.hit_sphere_position(player, sphere);
+    let (_, radii) = world.player_mut(player).hit_sphere_list();
+    (point, radii[sphere] as f32)
+}
+
+/// How far above the position the player's head is (the anchor 5 of `func_800F3BD0`, by the
+/// transformation: the lower value for Banjo-Kazooie under water or in the first person's family
+/// of states).
+fn head_height<W: PlayersState + PlayerStatesWorld>(world: &mut W, player: PlayerSlot) -> f32 {
+    match world.player(player).common.transformation() {
+        TransformationId::SNOWBALL | TransformationId::BEE => 85.0,
+        TransformationId::DETONATOR => 90.0,
+        TransformationId::WASHING_MACHINE
+        | TransformationId::VAN
+        | TransformationId::TREX_SMALL => 130.0,
+        TransformationId::GOLDEN_GOLIATH => 575.0,
+        TransformationId::SUBMARINE => 45.0,
+        TransformationId::CLOCKWORK_KAZOOIE => 40.0,
+        TransformationId::TREX_LARGE => 400.0,
+        TransformationId::KAZOOIE => 55.0,
+        TransformationId::BANJO_KAZOOIE => {
+            let low = medium_class(world, player) == MediumClass::UNDERWATER
+                || in_first_person_family(world, player);
+            if low { 70.0 } else { 100.0 }
+        }
+        _ => 100.0,
+    }
+}
+
+/// One of the points of the player (`func_800F3BD0`): by the anchor, a point of the model (1: the
+/// middle of the hands, 2, 3, 4, 6, 7 and 9 each a point of the model), the position before the
+/// previous one (8), the position raised by the head's height (5), else the position (0 and
+/// every other id).
+///
+/// # Panics
+///
+/// As the model's points do; for a state beyond the state table (the anchor 5).
+#[doc(alias = "func_800F3BD0")]
+pub fn anchor_position<W: PlayersState + PlayerStatesWorld + AppearanceWorld>(
+    world: &mut W,
+    player: PlayerSlot,
+    anchor: AnchorId,
+) -> Vec3 {
+    match anchor.0 {
+        ANCHOR_HANDS_MIDDLE => world.model_mid_point(player),
+        2 => world.model_point(player, ANCHOR_2_POINT),
+        3 => world.model_point(player, ANCHOR_3_POINT),
+        4 => world.model_point(player, ANCHOR_4_POINT),
+        6 => world.model_point(player, ANCHOR_6_POINT),
+        7 => world.model_point(player, ANCHOR_7_POINT),
+        9 => world.model_point(player, ANCHOR_9_POINT),
+        ANCHOR_BEFORE_PREVIOUS => world.player(player).position.before_previous(),
+        5 => {
+            let mut head = world.player(player).position.get();
+            head.y += head_height(world, player);
+            head
+        }
+        _ => world.player(player).position(),
+    }
+}
+
+/// Whether the actors may notice the player (`func_800F424C`): the player is in play, its state
+/// has neither the trait 4 nor 0x2000, it is not locked, its marker is collidable and its input is
+/// not frozen; and a player that is not controlled is not noticed while the main player (if there
+/// is one) is the clockwork Kazooie and locked.
+///
+/// # Panics
+///
+/// For a state beyond the state table; as the marker's collidable test does.
+#[doc(alias = "func_800F424C")]
+pub fn is_noticeable<W: PlayersState + PlayerWorld + PlayerCollisionWorld + ManagerWorld>(
+    world: &mut W,
+    player: PlayerSlot,
+) -> bool {
+    let block = world.player(player);
+    let table = &world.players().state_table;
+    let refused = block.active() == 0
+        || block
+            .state
+            .current_has(table, StateTraits::HIDDEN_FROM_ACTORS)
+        || block.state.current_has(table, UNNOTICED)
+        || block.is_locked();
+    if refused || !world.marker_collidable(player) {
+        return false;
+    }
+    if world.input_frozen(player) {
+        return false;
+    }
+    if !is_controlled(world, player) {
+        let main = world.players().main();
+        if !main.is_none() {
+            let clockwork = world.transformation_of(main) == TransformationId::CLOCKWORK_KAZOOIE;
+            let locked = world.is_locked(main);
+            if clockwork && locked {
+                return false;
+            }
+        }
+    }
+    true
 }
 
 impl<W: AnimationEvaluator> Player<W> {
