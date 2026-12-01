@@ -1573,9 +1573,9 @@ summary = "Small player sub-module (BaUnknown20) that plays timed keyframe seque
 confidence = "medium"
 evidence = "func_800908A0 returns sizeof(BaUnknown20) (player sub-struct at PlayerState+0x20); func_80090A4C decrements +4 by func_800D8FF8() (frame delta) and advances index +8 through table entries, calling func_800950FC(player, slot, value) (core2/1E6E870: writes value into player+0x78 slot array with mode 1); func_800908F0 sets func_8009ADF0(self, 4, 0/1) (player byte flag 4). Callers: core2/1E72180 (player init/update) and many 'still/idle' player states (overlays/bs/kaz/still, mum/still, taxi, van, tnt, washer, sub, snowball...) calling func_80090A2C (back to auto) or func_800909CC (sequence 1)."
 merge_with = []
-rust_notes = "Static sequence tables -> const arrays of a Keyframe struct; slot index 4 as terminator -> Option/enum. Tiny global state lives in PlayerState sub-struct."
+rust_notes = "Static sequence tables -> const arrays of a Keyframe struct; slot index 4 as terminator -> Option/enum. Tiny global state lives in PlayerState sub-struct. Wave 4c rest of g5/face (worker w3) ported the blink sequence (set_sequence_mode, init_face_sequence, start_sequence with the three wrappers and the table selector, stop_sequence, update_face_sequence in appearance/face.rs; specs face_sequence.toml, face_sequence_seq1.toml, face_sequence_seq2.toml); func_800908A0 (the block's size) is dropped (D-20); 0 mismatches in the oracle."
 open_questions = "Confirm that the modifier slots written by func_800950FC (player+0x78) drive eye textures (BK baeyes) rather than another model morph; table contents not inspected (data not in C)."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -1754,9 +1754,9 @@ summary = "Player subsystem at PlayerState+0x78 (size 0x20): 4-channel eyelid/bl
 confidence = "medium"
 evidence = "Channels 0/1 read/write via func_800A0C2C/0C38 and func_800A0D74/0D84 = floats 0 and 4 of PlayerState+0x138 (1E79FD0); 1E79FD0 func_800A0714 maps value0/value1 through func_800F1214(v,1,8) to model part selectors 52/53/56/57 for models 0x607/0x608 (eye frames). func_8009514C (duration 0.09, state 5) and func_800951B4 (0.034, state 4) called from ow/die/snooze/timeout/tnt/still states in overlays/bs; func_800950FC called from anim-event code 1E6A190. Update func_800951F4 is in the 1E72180 player update loop."
 merge_with = ["core2/1E79FD0.c"]
-rust_notes = "Small fixed array of tween channels -> [EyeChannel; 4] with an enum state; channels 2/3 are no-ops in this game. Frame-delta driven."
+rust_notes = "Small fixed array of tween channels -> [EyeChannel; 4] with an enum state; channels 2/3 are no-ops in this game. Frame-delta driven. Wave 4c rest of g5/face (worker w3) ported the eyelid getter and setter, the init, EyeBlink::close and the update (Appearance::eyelid, set_eyelid, init_eyelids, EyeBlink::close, update_eyelids in appearance/face.rs; spec face_eyelids.toml); func_80094F80 (the block's size) is dropped (D-20); 0 mismatches in the oracle."
 open_questions = "Whether channels are truly eyelids (vs. other facial blend) is inferred from the part selectors; channels 2 and 3 are unused."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 
 [[tu.target]]
@@ -2314,9 +2314,9 @@ summary = "Two per-player blocks. PlayerState+0x138: model appearance parameters
 confidence = "medium"
 evidence = "func_800A0714 is called from player model code 1E6B900 and ba/ckpack.c with the model asset id (func_80092B80) and switches on asset ids 0x607/0x608/0x61F/0x992 (Banjo-Kazooie), 0x61C/0x83A/0x993, 0x665, 0x988 etc., calling func_800DF744(part, variant). func_800A0CF4 (expression with optional 0.2 s timed revert, decremented in func_800A0DDC) is set from many bs overlays. func_800A10A0 compares player Y (func_8009C150) to water level func_800964DC and, on entry with vertical velocity < -40, calls func_800A0E64 (sound 0x409, _fxsplash_, _fxripple_, _fxairbub_). bs/kaz/paddle.c uses func_800A1040/func_800A106C."
 merge_with = ["core2/1E6B900.c"]
-rust_notes = "Asset-id switch -> per-model data table/enum. func_800A0FD8 uses an obfuscated pointer computation (param_0 - (-0x150)) that is just a field access. Appearance half could live next to the player model renderer; water half next to floor/water queries in core2/1E6F080.c. The water half is ported in bt_game_core::actors::player::movement::water: wave 4c K0-b the reset and the four getters (func_800A0FF0, A0E58, A0FCC, A0FD8, A0FE4), wave 4c rest of g4/movement_ground pop_depths (func_800A1040), push_depths (func_800A106C), update_water (func_800A10A0) and splash (func_800A0E64; effects through the narrow trait WaterEffectsWorld for the ripple and the flat splash, owner 4d L5); func_800A0E50 (the block's size) is dropped (D-20). Oracle: movement_ground_water_rest.toml (+ _class5, _class10 for the two classes that clear the dive flag), 0 mismatches; func_800A0E64 and func_800A10A0 are GLOBAL_ASM, the contract is read from the assembly."
+rust_notes = "Asset-id switch -> per-model data table/enum. func_800A0FD8 uses an obfuscated pointer computation (param_0 - (-0x150)) that is just a field access. Appearance half could live next to the player model renderer; water half next to floor/water queries in core2/1E6F080.c. The water half is ported in bt_game_core::actors::player::movement::water: wave 4c K0-b the reset and the four getters (func_800A0FF0, A0E58, A0FCC, A0FD8, A0FE4), wave 4c rest of g4/movement_ground pop_depths (func_800A1040), push_depths (func_800A106C), update_water (func_800A10A0) and splash (func_800A0E64; effects through the narrow trait WaterEffectsWorld for the ripple and the flat splash, owner 4d L5); func_800A0E50 (the block's size) is dropped (D-20). Oracle: movement_ground_water_rest.toml (+ _class5, _class10 for the two classes that clear the dive flag), 0 mismatches; func_800A0E64 and func_800A10A0 are GLOBAL_ASM, the contract is read from the assembly. Wave 4c rest of g5/face (worker w3) ported the appearance block's getters, byte setters, reset and update (Appearance::expression, eyelid_of, set_eyelid_of, set_expression_soon, reset, count_down and the eight byte setters, update_appearance in appearance/face.rs; spec face_appearance_rest.toml); func_800A06E0 (the block's size) is dropped (D-20); with the water half this completes the TU; 0 mismatches in the oracle."
 open_questions = "Meaning of individual part slots (9/15, 10/16, 34-47, 50-57) - likely eyes/beak/feathers but not provable from this code alone."
-status = "in_progress"
+status = "ported"
 verification = "snapshot"
 
 [[tu.target]]

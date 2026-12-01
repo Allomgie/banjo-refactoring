@@ -8,7 +8,19 @@
 //! (`func_800A0DB8`). Step K0-G ports [`apply_part_selectors`] (`func_800A0714`): the part
 //! selectors of the model draw, from the player's appearance block.
 //!
+//! Wave 4c's rest ports the remaining 30 functions of the three translation units: the blink
+//! sequence of `core2/1E6A190.c` ([`set_sequence_mode`], [`init_face_sequence`],
+//! [`start_sequence`], [`stop_sequence`], [`update_face_sequence`]), the eyelids of
+//! `core2/1E6E870.c` ([`init_eyelids`], [`update_eyelids`], [`EyeBlink::close`],
+//! [`Appearance::eyelid`], [`Appearance::set_eyelid`]) and the appearance getters and setters of
+//! `core2/1E79FD0.c` ([`update_appearance`], [`Appearance::reset`] and the byte setters). The three
+//! size functions (`func_800908A0`, `func_80094F80`, `func_800A06E0`) are dropped (D-20).
+//!
 //! Equivalence decisions:
+//! - A blink sequence outside the three, or a sequence whose entries run out, is a glitch
+//!   candidate: the original reads through the NULL the selector hands out; the port panics. The
+//!   callers pass literals.
+//! - The setters of the appearance block store the low byte of their argument.
 //! - The channel of an eyelid setter is an `int` in the original and indexes the four channels
 //!   without a test; a channel beyond the four writes beside the block. The callers pass
 //!   literals (glitch candidate): the port panics with a message of its own.
@@ -19,13 +31,14 @@
 //!   byte of a ROM table by the pane of the player's view slot ([`PaneParts`]); a pane beyond the
 //!   table reads beside it and panics (glitch candidate).
 
-use crate::actors::framework::world::ModelRenderWorld;
+use crate::actors::framework::world::{EngineWorld, ModelRenderWorld};
+use crate::actors::player::OptionalComponent;
 use crate::actors::player::PlayerSlot;
 use crate::actors::player::PlayersState;
 use crate::subsystems::camera::CameraState;
 use crate::subsystems::camera::player_control::player_pane;
 use bt_core::math::float::truncate_to_i32;
-use bt_core::math::scalar::lerp;
+use bt_core::math::scalar::{abs_f32, lerp};
 
 /// T1. The blink sequence (`BaUnknown20`, 0xC bytes).
 #[derive(Clone, Copy, Debug, PartialEq, Default)]
@@ -168,6 +181,20 @@ impl EyeBlink {
 }
 
 impl EyeBlink {
+    /// Starts a channel closing in `duration` seconds (`func_800950FC`: the state 1, the duration).
+    ///
+    /// # Panics
+    ///
+    /// For a channel outside 0 to 3 (the original writes beside the block).
+    #[doc(alias = "func_800950FC")]
+    pub fn close(&mut self, channel: i32, duration: f32) {
+        let channel = self.channel_mut(channel, "close");
+        channel.state = EyelidState::CLOSING;
+        channel.duration = duration;
+    }
+}
+
+impl EyeBlink {
     /// Closes both eyes, then back to idle, in 0.09 s (`func_8009514C`: channels 0 and 1).
     #[doc(alias = "func_8009514C")]
     pub fn close_eyes(&mut self) {
@@ -184,6 +211,135 @@ impl EyeBlink {
 }
 
 impl Appearance {
+    /// The eyelid value of channel 0 or 1 (`func_800A0C2C`, `func_800A0C38`).
+    ///
+    /// # Panics
+    ///
+    /// For `which` beyond 1.
+    #[doc(alias = "func_800A0C2C")]
+    #[doc(alias = "func_800A0C38")]
+    pub fn eyelid_of(&self, which: usize) -> f32 {
+        self.eyelids[which]
+    }
+
+    /// Stores the eyelid value of channel 0 or 1 (`func_800A0D74`, `func_800A0D84`).
+    ///
+    /// # Panics
+    ///
+    /// For `which` beyond 1.
+    #[doc(alias = "func_800A0D74")]
+    #[doc(alias = "func_800A0D84")]
+    pub fn set_eyelid_of(&mut self, which: usize, value: f32) {
+        self.eyelids[which] = value;
+    }
+
+    /// The eyelid value of a channel (`func_80094F88`): only the channels 0 and 1 are wired up,
+    /// any other channel reads 0.
+    #[doc(alias = "func_80094F88")]
+    pub fn eyelid(&self, channel: i32) -> f32 {
+        match channel {
+            0 | 1 => self.eyelid_of(channel as usize),
+            _ => 0.0,
+        }
+    }
+
+    /// Stores the eyelid value of a channel (`func_80095004`): the channels 0 and 1 only, any other
+    /// channel stores nothing.
+    #[doc(alias = "func_80095004")]
+    pub fn set_eyelid(&mut self, channel: i32, value: f32) {
+        if matches!(channel, 0 | 1) {
+            self.set_eyelid_of(channel as usize, value);
+        }
+    }
+
+    /// The expression (`func_800A0C20`).
+    #[doc(alias = "func_800A0C20")]
+    pub fn expression(&self) -> i32 {
+        i32::from(self.expression)
+    }
+
+    /// Sets the expression in 0.2 s (`func_800A0D44`: [`Appearance::set_expression_after`]).
+    #[doc(alias = "func_800A0D44")]
+    pub fn set_expression_soon(&mut self, expression: i32) {
+        self.set_expression_after(expression, 0.2);
+    }
+
+    /// Resets the block (`func_800A0C44`): the expression to 0 at once, the poses to 0, the eyelids
+    /// open, the feet and the pack shown to 1, the long legs and the torpedo pose to 0. The
+    /// hands, the first-person part and the lone-Banjo byte stay.
+    #[doc(alias = "func_800A0C44")]
+    pub fn reset(&mut self) {
+        self.set_expression(0);
+        self.set_leg_pose(0);
+        self.set_beak_pose(0);
+        self.set_eyelid_of(0, 0.0);
+        self.set_eyelid_of(1, 0.0);
+        self.set_feet(1);
+        self.set_long_legs(0);
+        self.set_pack_shown(1);
+        self.set_torpedo_pose(0);
+    }
+
+    /// Counts the expression's delay down by `delta` and applies the pending expression when it
+    /// has run out (the body of `func_800A0DDC` after the delta is read).
+    pub fn count_down(&mut self, delta: f32) {
+        if self.expression_delay != 0.0 {
+            self.expression_delay -= delta;
+            if self.expression_delay <= 0.0 {
+                self.expression = self.pending_expression;
+            }
+        }
+    }
+
+    /// Sets the pack shown (`func_800A0CD0`; the low byte of the argument).
+    #[doc(alias = "func_800A0CD0")]
+    pub fn set_pack_shown(&mut self, value: i32) {
+        self.pack_shown = value as u8;
+    }
+
+    /// Sets the beak pose (`func_800A0CDC`; the low byte).
+    #[doc(alias = "func_800A0CDC")]
+    pub fn set_beak_pose(&mut self, value: i32) {
+        self.beak_pose = value as u8;
+    }
+
+    /// Sets the leg pose (`func_800A0CE8`; the low byte).
+    #[doc(alias = "func_800A0CE8")]
+    pub fn set_leg_pose(&mut self, value: i32) {
+        self.leg_pose = value as u8;
+    }
+
+    /// Sets the first-person part (`func_800A0D94`; the low byte).
+    #[doc(alias = "func_800A0D94")]
+    pub fn set_first_person_part(&mut self, value: i32) {
+        self.first_person_part = value as u8;
+    }
+
+    /// Sets the casting hands (`func_800A0DA0`; the low byte; the original returns nothing a
+    /// caller reads).
+    #[doc(alias = "func_800A0DA0")]
+    pub fn set_casting_hands(&mut self, value: i32) {
+        self.casting_hands = value as u8;
+    }
+
+    /// Sets the idle hands (`func_800A0DAC`; the low byte).
+    #[doc(alias = "func_800A0DAC")]
+    pub fn set_idle_hands(&mut self, value: i32) {
+        self.idle_hands = value as u8;
+    }
+
+    /// Sets the torpedo pose (`func_800A0DC4`; the low byte).
+    #[doc(alias = "func_800A0DC4")]
+    pub fn set_torpedo_pose(&mut self, value: i32) {
+        self.torpedo_pose = value as u8;
+    }
+
+    /// Sets the long legs (`func_800A0DD0`; the low byte).
+    #[doc(alias = "func_800A0DD0")]
+    pub fn set_long_legs(&mut self, value: i32) {
+        self.long_legs = value as u8;
+    }
+
     /// Sets the expression at once (`func_800A0CF4`: [`Appearance::set_expression_after`] with a
     /// delay of 0).
     #[doc(alias = "func_800A0CF4")]
@@ -215,6 +371,184 @@ impl Appearance {
     #[doc(alias = "func_800A0DB8")]
     pub fn set_feet(&mut self, value: i32) {
         self.feet = value as u8;
+    }
+}
+
+/// Sets the mode of the blink sequence (`func_800908F0`): the mode is stored as given; the
+/// component switch of the face sequence (4) is off in mode 1, on in any other.
+#[doc(alias = "func_800908F0")]
+pub fn set_sequence_mode<W: PlayersState>(world: &mut W, player: PlayerSlot, mode: i32) {
+    let block = world.player_mut(player);
+    block.face_sequence.mode = mode as u8;
+    block
+        .switches
+        .set(OptionalComponent::FaceSequence, u32::from(mode != 1));
+}
+
+/// Clears the blink sequence and stops it (`func_80090938`).
+#[doc(alias = "func_80090938")]
+pub fn init_face_sequence<W: PlayersState>(world: &mut W, player: PlayerSlot) {
+    world.player_mut(player).face_sequence = FaceSequence::default();
+    set_sequence_mode(world, player, 1);
+}
+
+/// The entries of a sequence of the ROM table (`func_800908A8`).
+///
+/// # Panics
+///
+/// For a sequence outside 0 to 2 (the original hands out NULL and reads through it).
+fn sequence_entries<W: PlayersState>(world: &W, sequence: BlinkSequence) -> &[BlinkEntry] {
+    usize::try_from(sequence.0)
+        .ok()
+        .and_then(|index| world.players().appearance.blinks.sequences.get(index))
+        .unwrap_or_else(|| {
+            panic!(
+                "blink sequence {} is not one of the three (0 to 2)",
+                sequence.0
+            )
+        })
+}
+
+/// Starts a blink sequence (`func_8009097C`, with the table lookup `func_800908A8` and the three
+/// wrappers `func_800909CC` [`BlinkSequence::IDLE`], `func_800909EC` [`BlinkSequence::ONCE`] and
+/// `func_80090A0C` [`BlinkSequence::DOUBLE`]): from its first entry, running (mode 2).
+///
+/// # Panics
+///
+/// For a sequence outside 0 to 2.
+#[doc(alias = "func_8009097C")]
+#[doc(alias = "func_800908A8")]
+#[doc(alias = "func_800909CC")]
+#[doc(alias = "func_800909EC")]
+#[doc(alias = "func_80090A0C")]
+pub fn start_sequence<W: PlayersState>(world: &mut W, player: PlayerSlot, sequence: BlinkSequence) {
+    let first_wait = sequence_entries(world, sequence)[0].wait;
+    let block = &mut world.player_mut(player).face_sequence;
+    block.sequence = sequence;
+    block.entry = 0;
+    block.timer = first_wait;
+    set_sequence_mode(world, player, 2);
+}
+
+/// Stops the blink sequence (`func_80090A2C`).
+#[doc(alias = "func_80090A2C")]
+pub fn stop_sequence<W: PlayersState>(world: &mut W, player: PlayerSlot) {
+    set_sequence_mode(world, player, 1);
+}
+
+/// Steps the blink sequence by the frame time (`func_80090A4C`): the timer of the entry runs down;
+/// when it is spent the entry's eyelid channel closes, and the next entry starts with the
+/// overshoot carried in. An end entry (channel 4) stops the sequence when its wait is 0, else the
+/// sequence starts over. Nothing happens for a frame time of 0 or less.
+///
+/// # Panics
+///
+/// For a sequence outside 0 to 2 or an entry beyond the sequence's end.
+#[doc(alias = "func_80090A4C")]
+pub fn update_face_sequence<W: PlayersState + EngineWorld>(world: &mut W, player: PlayerSlot) {
+    let mut time_left = world.frame_time().delta();
+    // Written as the original's tests: a NaN delta does nothing, and a NaN overshoot ends the loop.
+    if time_left.partial_cmp(&0.0) != Some(std::cmp::Ordering::Greater) {
+        return;
+    }
+    loop {
+        let block = &mut world.player_mut(player).face_sequence;
+        block.timer -= time_left;
+        let timer = block.timer;
+        if timer > 0.0 {
+            return;
+        }
+        time_left = abs_f32(timer);
+        let (sequence, index) = {
+            let block = &world.player(player).face_sequence;
+            (block.sequence, usize::from(block.entry))
+        };
+        let entries = sequence_entries(world, sequence);
+        let (first, current, next) = (entries[0], entries[index], entries[index + 1]);
+        world
+            .player_mut(player)
+            .eye_blink
+            .close(i32::from(current.channel), current.close_time);
+        let start = if next.channel == 4 {
+            if next.wait == 0.0 {
+                set_sequence_mode(world, player, 1);
+                return;
+            }
+            world.player_mut(player).face_sequence.entry = 0;
+            first
+        } else {
+            world.player_mut(player).face_sequence.entry += 1;
+            next
+        };
+        world.player_mut(player).face_sequence.timer = start.wait;
+        if time_left.partial_cmp(&0.0) != Some(std::cmp::Ordering::Greater) {
+            return;
+        }
+    }
+}
+
+/// Opens all four eyelid channels to idle and stores 0 for both eyelid values (`func_80095068`:
+/// each channel gets the duration 1 and the state 0).
+#[doc(alias = "func_80095068")]
+pub fn init_eyelids<W: PlayersState>(world: &mut W, player: PlayerSlot) {
+    let block = world.player_mut(player);
+    for channel in 0..4 {
+        block.eye_blink.channels[channel as usize] = EyelidChannel {
+            duration: 1.0,
+            state: EyelidState::IDLE,
+        };
+        block.appearance.set_eyelid(channel, 0.0);
+    }
+}
+
+/// Steps the four eyelid channels by the frame time (`func_800951F4`): closing channels raise the
+/// eyelid value by the frame time over the duration, opening channels lower it; a state beyond
+/// the five does nothing.
+#[doc(alias = "func_800951F4")]
+pub fn update_eyelids<W: PlayersState + EngineWorld>(world: &mut W, player: PlayerSlot) {
+    let delta = world.frame_time().delta();
+    let block = world.player_mut(player);
+    for channel in 0..4 {
+        let mut value = block.appearance.eyelid(channel);
+        let entry = &mut block.eye_blink.channels[channel as usize];
+        match entry.state {
+            EyelidState::CLOSING => {
+                value += delta / entry.duration;
+                if value > 1.0 {
+                    value = 1.0;
+                    entry.state = EyelidState::CLOSED;
+                }
+                block.appearance.set_eyelid(channel, value);
+            }
+            EyelidState::CLOSED => entry.state = EyelidState::OPENING,
+            EyelidState::OPENING | EyelidState::OPENING_NOW => {
+                value -= delta / entry.duration;
+                if value < 0.0 {
+                    value = 0.0;
+                    entry.state = EyelidState::IDLE;
+                }
+                block.appearance.set_eyelid(channel, value);
+            }
+            EyelidState::CLOSING_TO_IDLE => {
+                value += delta / entry.duration;
+                if value > 1.0 {
+                    value = 1.0;
+                    entry.state = EyelidState::IDLE;
+                }
+                block.appearance.set_eyelid(channel, value);
+            }
+            _ => {}
+        }
+    }
+}
+
+/// Counts the expression's delay down by the frame time (`func_800A0DDC`); the frame time is read
+/// only while a delay runs.
+#[doc(alias = "func_800A0DDC")]
+pub fn update_appearance<W: PlayersState + EngineWorld>(world: &mut W, player: PlayerSlot) {
+    if world.player(player).appearance.expression_delay != 0.0 {
+        let delta = world.frame_time().delta();
+        world.player_mut(player).appearance.count_down(delta);
     }
 }
 
@@ -410,5 +744,45 @@ mod tests {
         block.set_feet(-2);
         assert_eq!((block.banjo_alone, block.feet), (0xFF, 0xFE));
         assert_eq!(block.beak_pose, 1);
+    }
+
+    #[test]
+    fn close_starts_state_one_and_the_eyelid_getters_read_two_channels() {
+        let mut blink = eyes();
+        blink.close(1, 0.25);
+        assert_eq!(blink.channels[1].state, EyelidState::CLOSING);
+        assert_eq!(blink.channels[1].duration, 0.25);
+        let mut block = appearance();
+        block.set_eyelid(1, 0.5);
+        block.set_eyelid(2, 0.75);
+        assert_eq!(block.eyelid(1), 0.5);
+        assert_eq!(block.eyelid(2), 0.0);
+        assert_eq!(block.eyelids, [0.0, 0.5]);
+        assert_eq!(block.eyelid_of(1), 0.5);
+    }
+
+    #[test]
+    fn the_countdown_applies_the_pending_expression_when_the_delay_is_spent() {
+        let mut block = appearance();
+        block.count_down(4.0);
+        assert_eq!((block.expression, block.expression_delay), (4, 5.0));
+        block.count_down(5.0);
+        assert_eq!((block.expression, block.expression_delay), (9, 0.0));
+        block.expression = 1;
+        block.count_down(1.0);
+        assert_eq!(block.expression, 1);
+    }
+
+    #[test]
+    fn reset_and_the_byte_setters_keep_the_low_byte() {
+        let mut block = appearance();
+        block.reset();
+        assert_eq!(block.expression(), 0);
+        assert_eq!((block.feet, block.pack_shown, block.long_legs), (1, 1, 0));
+        assert_eq!((block.idle_hands, block.banjo_alone), (7, 11));
+        block.set_pack_shown(0x1FF);
+        assert_eq!(block.pack_shown, 0xFF);
+        block.set_expression_soon(0x105);
+        assert_eq!((block.pending_expression, block.expression_delay), (5, 0.2));
     }
 }
