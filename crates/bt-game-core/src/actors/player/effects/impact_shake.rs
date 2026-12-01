@@ -1,7 +1,8 @@
 //! The impact shake.
 //!
 //! Declared by wave 4c's step K0-D as an empty file; the plan `4c/g5/sounds.md` fills it in.
-//! Step K1a ports [`impact_shake`] (`bashake_entrypoint_0`).
+//! Step K1a ports [`impact_shake`] (`bashake_entrypoint_0`); wave 4c's rest of `g5/sounds` ports
+//! the quiet variant [`impact_shake_quiet`] (`bashake_entrypoint_1`).
 //!
 //! Equivalence decisions:
 //! - The original indexes the two ROM tables with `int`s and no test; a strength beyond the five
@@ -43,6 +44,41 @@ pub fn impact_shake<W: PlayersState + CameraWorld + PlayerInputWorld>(
     strength: i32,
     duration: i32,
 ) {
+    let (row, times) = shake_rows(world, strength, duration);
+    let position = world.player(player).position.get();
+    world.start_shake_at(ShakeAxis::UP, row[0], times[0], &position);
+    world.rumble(
+        player,
+        RumbleRequest::Fading {
+            start: row[1],
+            end: row[2],
+            duration: times[1],
+        },
+    );
+}
+
+/// [`impact_shake`] without the rumble (`bashake_entrypoint_1`, `_bashake_entrypoint_1`): only
+/// the camera shake of the strength's amplitude and the duration's decay, at the player's
+/// position.
+///
+/// # Panics
+///
+/// As [`impact_shake`].
+#[doc(alias = "bashake_entrypoint_1")]
+#[doc(alias = "_bashake_entrypoint_1")]
+pub fn impact_shake_quiet<W: PlayersState + CameraWorld>(
+    world: &mut W,
+    player: PlayerSlot,
+    strength: i32,
+    duration: i32,
+) {
+    let (row, times) = shake_rows(world, strength, duration);
+    let position = world.player(player).position.get();
+    world.start_shake_at(ShakeAxis::UP, row[0], times[0], &position);
+}
+
+/// The strength's row and the duration's row of the tables; panics beside them.
+fn shake_rows<W: PlayersState>(world: &W, strength: i32, duration: i32) -> ([f32; 3], [f32; 2]) {
     let tables = &world.players().effects.shake;
     let row = usize::try_from(strength)
         .ok()
@@ -54,14 +90,5 @@ pub fn impact_shake<W: PlayersState + CameraWorld + PlayerInputWorld>(
         .and_then(|row| tables.durations.get(row))
         .copied()
         .unwrap_or_else(|| panic!("impact_shake: the duration {duration} is beside the table"));
-    let position = world.player(player).position.get();
-    world.start_shake_at(ShakeAxis::UP, row[0], times[0], &position);
-    world.rumble(
-        player,
-        RumbleRequest::Fading {
-            start: row[1],
-            end: row[2],
-            duration: times[1],
-        },
-    );
+    (row, times)
 }

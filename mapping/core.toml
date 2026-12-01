@@ -2185,9 +2185,9 @@ summary = "Player-owned sound handling at PlayerState+0x104: three persistent sf
 confidence = "high"
 evidence = "func_800C2E04 allocates sfx sources and func_800C2FDC frees them (func_8009D4D8 init / func_8009D5E0 free); func_800C301C (sound id), func_800C31DC (pitch), func_800C35E8 (position), func_800C3BDC (play). func_8009DAAC strips flag 0x4000 from the sound id and lowers pitch by 0.2 when func_8009EA2C (FLAG_3EC_ABILITY_DRAGON_KAZOOIE) is set. Sound tables D_80119200/D_80119208 cycled by counters; _badata_entrypoint_17/19 choose per-transformation sounds."
 merge_with = []
-rust_notes = "Raw u8 sfx handles -> owned handle type with Drop. Implicit-argument tricks (func_8009D940 passes &param_1) and the 0x4000 flag packed into the sound id should become explicit parameters. Generic sfx engine calls belong to bt_audio::sfx; only the player-specific wrapper lives here. Wave 4c step K1b (worker w5) ported sounds (func_8009D3D8, func_8009DB04, func_8009DBB0, func_8009DBF0, func_8009DC98, func_8009DCCC, func_8009DF94; spec sounds_k1b.toml); 0 mismatches in the oracle."
+rust_notes = "Raw u8 sfx handles -> owned handle type with Drop. Implicit-argument tricks (func_8009D940 passes &param_1) and the 0x4000 flag packed into the sound id should become explicit parameters. Generic sfx engine calls belong to bt_audio::sfx; only the player-specific wrapper lives here. Wave 4c step K1b (worker w5) ported sounds (func_8009D3D8, func_8009DB04, func_8009DBB0, func_8009DBF0, func_8009DC98, func_8009DCCC, func_8009DF94; spec sounds_k1b.toml); 0 mismatches in the oracle. Wave 4c rest of g5/sounds ported the other 27 (spec sounds_rest.toml): the sources stay SourceId bytes, the sources' own services are the narrow trait SoundSourceServices and the transformation's step lists (ba/data, group 3) the narrow trait StepSoundWorld; func_8009D940 is the private play_on_step_source."
 open_questions = "Exact semantics of the flag bits above 0xFFF in sound ids (only 0x4000 is handled here)."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 
 [[tu.target]]

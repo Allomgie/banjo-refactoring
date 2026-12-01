@@ -70,10 +70,10 @@ summary = "Player 'alarm' subsystem (PlayerState+0x00): owns one positional sfx 
 confidence = "high"
 evidence = "get_size/new/free pattern of a player sub-block; sfx source API of core2/1E9A960 (func_800C2E04 alloc, 0x301C set sfx, 0x35E8 position, 0x3BDC play); func_800F10B4 maps remaining time 0..5 s to beep interval. Callers of entrypoint_3(prev,cur timer): ba/shoes.c, bs/blongleg.c, bs/kaz/stilt.c."
 merge_with = []
-rust_notes = "Becomes a small struct with an owned sfx handle (Drop frees it) and `tick(prev, cur)`. The beep schedule loop is pure and easy to unit-test."
+rust_notes = "Becomes a small struct with an owned sfx handle (Drop frees it) and `tick(prev, cur)`. The beep schedule loop is pure and easy to unit-test. Wave 4c rest of g5/sounds: new_alarm, free_alarm, alarm_beep (the beeps) with the private set_policy; the block's source is an Option (the free tests it != 0); baalarm_get_size is dropped."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -254,10 +254,10 @@ summary = "Player cough effect (PlayerState+0x44): when enabled by an interrupt 
 confidence = "high"
 evidence = "func_800DC0C0/func_800DC178/func_800DC298 (RNG 1EB5980), func_8009DB04 (player sfx 1E76CC0), func_800A3274 transformation switch, func_8009ADF0(self, 9, on) (+0xC4 enable flags in baphysics). Started via core2/1E72EA0 (entrypoint_4), ticked by core2/1E72180 when flag 9 is set."
 merge_with = []
-rust_notes = "Mode -> enum; the per-form sound table becomes a match on Transformation."
+rust_notes = "Mode -> enum; the per-form sound table becomes a match on Transformation. Wave 4c rest of g5/sounds: Player::free_cough, Player::init_cough and update_cough (the wait counts down by the frame's time; the transformation's cough and the next wait are drawn); bacough_entrypoint_0 is dropped."
 asm_only = []
 open_questions = "Which hazard sends the cough interrupt (toxic gas areas in Grunty Industries / Terrydactyland are likely) is not checked here."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 
 [[tu.target]]
@@ -1006,10 +1006,10 @@ summary = "Impact shake presets: starts a camera shake at the player's position 
 confidence = "high"
 evidence = "func_800E1610 (camera shake pool, core2/1EBAA10), _bamotor_entrypoint_1, preset tables D_80800100/D_8080013C. Callers: core2/1E7BFA0, ba/sudie.c, bs/splat.c, bs/tnt.c, bs/bbuster.c, bs/bbilldrill.c, bs/breegullbash.c, bs/drone/bitten.c."
 merge_with = []
-rust_notes = "Two const tables and two thin functions."
+rust_notes = "Two const tables and two thin functions. Wave 4c rest of g5/sounds: impact_shake_quiet (bashake_entrypoint_1, the shake without the rumble); both entries share the table rows."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
