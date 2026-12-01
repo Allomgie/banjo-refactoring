@@ -6,6 +6,14 @@
 //! (`func_8080003C_babackpack`), [`backpack_asset`] (`babackpack_entrypoint_1`) and
 //! [`vertex_block`] (`func_8080021C_babackpack`).
 //!
+//! Wave 4c's rest of this unit ports the other nine functions of the two overlays:
+//! [`prepare_backpack_pose`] (`babackpack_entrypoint_2`), [`backpack_point`] and
+//! [`backpack_anchor`] (`_5`, `_6`), [`Backpack::state`] and [`Backpack::scale`], and of
+//! `packctrl` the free ([`Player::free_backpack_pose`]), the init ([`BackpackPose::reset`] and
+//! [`init_backpack_pose`]), the passenger's setter ([`set_pack_passenger`]) and the scale of the
+//! pack's bone ([`Player::refresh_pack_scale`]). The pose of the controller of state 7 is shared
+//! with the draw.
+//!
 //! Equivalence decisions:
 //! - The controller of state 7 is the backpack's own field (`controller`, `None` for NULL); the
 //!   pose cache is taken out of the world while the controller claims or gives back its slots
@@ -200,6 +208,110 @@ pub fn vertex_block<W: PlayersState + ModelRenderWorld>(
     world.instance_buffer(instance, flip)
 }
 
+/// State 7's pose: the backpack's controller follows the player's animation timer, is evaluated
+/// and gives the pose, and the part selectors of the form model are set.
+///
+/// # Panics
+///
+/// "{who}: the backpack has no controller in state 7" where the original reads through NULL
+/// (glitch candidate), and as [`apply_part_selectors`].
+fn follow_controller<W: AnimationBounds + ModelRenderWorld + CameraState>(
+    world: &mut W,
+    player: PlayerSlot,
+    who: &str,
+) {
+    let timer = world.player(player).animation.timer();
+    let mut controller = world
+        .player_mut(player)
+        .backpack
+        .controller
+        .take()
+        .unwrap_or_else(|| panic!("{who}: the backpack has no controller in state 7"));
+    let mut cache = std::mem::take(world.pose_cache_mut());
+    controller.set_animation_timer(timer);
+    controller.evaluate(&mut cache, world);
+    let pose = controller.current_pose(&mut cache, world);
+    *world.pose_cache_mut() = cache;
+    world.player_mut(player).backpack.controller = Some(controller);
+    world.set_bone_matrix_variant(pose);
+    let model_id = world.player(player).backpack.model_id;
+    apply_part_selectors(world, player, model_id);
+}
+
+/// Sets the pose the backpack's model draws with (`babackpack_entrypoint_2`): in state 7 its own
+/// controller's (`follow_controller`); else with a vertex variant the vertex block of the
+/// instance; else the player's pose.
+///
+/// # Panics
+///
+/// "prepare_backpack_pose: the backpack has no controller in state 7" (glitch candidate), and as
+/// [`current_pose`] and [`apply_part_selectors`].
+#[doc(alias = "babackpack_entrypoint_2")]
+#[doc(alias = "_babackpack_entrypoint_2")]
+pub fn prepare_backpack_pose<W: AnimationBounds + ModelRenderWorld + CameraState>(
+    world: &mut W,
+    player: PlayerSlot,
+) {
+    let backpack = &world.player(player).backpack;
+    if backpack.state == BackpackState::BREEGULL {
+        follow_controller(world, player, "prepare_backpack_pose");
+    } else if backpack.has_variant {
+        let block = vertex_block(world, player);
+        world.set_vertex_block(block);
+    } else {
+        let pose = current_pose(world, player);
+        world.set_bone_matrix_variant(pose);
+    }
+}
+
+/// Where a point of the backpack's model is (`babackpack_entrypoint_5`; the original writes it
+/// to its out-parameter). The point number has the 16 bits of the original's cast.
+///
+/// # Panics
+///
+/// "backpack_point: the backpack has no point buffer" where the original reads through NULL
+/// (glitch candidate), and as [`ModelPoints::get`].
+#[doc(alias = "babackpack_entrypoint_5")]
+#[doc(alias = "_babackpack_entrypoint_5")]
+pub fn backpack_point<W: PlayersState + EngineWorld>(
+    world: &mut W,
+    player: PlayerSlot,
+    point: i16,
+) -> Vec3 {
+    let points = world
+        .player(player)
+        .backpack
+        .points
+        .expect("backpack_point: the backpack has no point buffer");
+    world.model_points(points).get(i32::from(point))
+}
+
+/// The backpack's anchor, its point 4 (`babackpack_entrypoint_6`; the original does not read its
+/// third argument).
+///
+/// # Panics
+///
+/// As [`backpack_point`].
+#[doc(alias = "babackpack_entrypoint_6")]
+#[doc(alias = "_babackpack_entrypoint_6")]
+pub fn backpack_anchor<W: PlayersState + EngineWorld>(world: &mut W, player: PlayerSlot) -> Vec3 {
+    backpack_point(world, player, 4)
+}
+
+impl<W: AnimationEvaluator> Backpack<W> {
+    /// What hangs on the back (`babackpack_get_state`).
+    #[doc(alias = "babackpack_get_state")]
+    pub fn state(&self) -> BackpackState {
+        self.state
+    }
+
+    /// The model's scale (`babackpack_get_scale`).
+    #[doc(alias = "babackpack_get_scale")]
+    pub fn scale(&self) -> f32 {
+        self.scale
+    }
+}
+
 /// Draws the backpack model at the player's model: its points, vertex block and packed vertices
 /// are set; in state 7 its own controller follows the player's animation timer, is evaluated and
 /// gives the pose (and the part selectors of the form model), in every other state the player's
@@ -227,12 +339,7 @@ pub fn draw_backpack<W>(
     W: AnimationBounds + ModelWorld + ModelRenderWorld + CameraState + ModelDrawServices,
 {
     let backpack = &world.player(player).backpack;
-    let (points, instance, state, model_id) = (
-        backpack.points,
-        backpack.instance,
-        backpack.state,
-        backpack.model_id,
-    );
+    let (points, instance, state) = (backpack.points, backpack.instance, backpack.state);
     world.set_point_buffer(points);
     let block = vertex_block(world, player);
     world.set_vertex_block(block);
@@ -240,21 +347,7 @@ pub fn draw_backpack<W>(
         instance.expect("draw_backpack: the backpack has no vertex instance"),
     );
     if state == BackpackState::BREEGULL {
-        let timer = world.player(player).animation.timer();
-        let mut controller = world
-            .player_mut(player)
-            .backpack
-            .controller
-            .take()
-            .expect("draw_backpack: the backpack has no controller in state 7");
-        let mut cache = std::mem::take(world.pose_cache_mut());
-        controller.set_animation_timer(timer);
-        controller.evaluate(&mut cache, world);
-        let pose = controller.current_pose(&mut cache, world);
-        *world.pose_cache_mut() = cache;
-        world.player_mut(player).backpack.controller = Some(controller);
-        world.set_bone_matrix_variant(pose);
-        apply_part_selectors(world, player, model_id);
+        follow_controller(world, player, "draw_backpack");
     } else {
         let pose = current_pose(world, player);
         world.set_bone_matrix_variant(pose);
@@ -278,7 +371,63 @@ impl<W: AnimationEvaluator> Players<W> {
     }
 }
 
+/// Sets what rides in the backpack (`_bapackctrl_entrypoint_4`; `func_8009EADC` and the pack's
+/// scale): the handover's word, then the scale of the pack's bone follows it. The original returns
+/// nothing a caller reads.
+#[doc(alias = "_bapackctrl_entrypoint_4")]
+#[doc(alias = "bapackctrl_entrypoint_4")]
+pub fn set_pack_passenger<W: PlayersState>(world: &mut W, player: PlayerSlot, passenger: i32) {
+    world
+        .players_mut()
+        .handover
+        .set_backpack_occupied(passenger);
+    world.player_mut(player).refresh_pack_scale(passenger);
+}
+
+/// Starts the backpack's pose (`_bapackctrl_entrypoint_3`): the block's [`BackpackPose::reset`],
+/// the pack's scale from the handover's word, then the mode 1 (the original stores the mode 0
+/// before; the one store of the final mode says the same).
+#[doc(alias = "_bapackctrl_entrypoint_3")]
+#[doc(alias = "bapackctrl_entrypoint_3")]
+pub fn init_backpack_pose<W: PlayersState>(world: &mut W, player: PlayerSlot) {
+    let passenger = world.players().pack_passenger();
+    let player = world.player_mut(player);
+    player.backpack_pose.reset();
+    player.refresh_pack_scale(passenger);
+    player.set_backpack_pose(1);
+}
+
+impl BackpackPose {
+    /// The block's part of the start (`_bapackctrl_entrypoint_3`): the first three angles take the
+    /// value of the fourth (the original copies +0x0C to +0x00, +0x04 and +0x08) and the offset is
+    /// cleared; the mode the original sets to 0 here is stored by the pose that follows (mode 1).
+    pub fn reset(&mut self) {
+        self.angles = [self.angles[3]; 4];
+        self.offset = Vec3::ZERO;
+    }
+}
+
 impl<W: AnimationEvaluator> Player<W> {
+    /// Frees the backpack's pose (`_bapackctrl_entrypoint_2`): the mode 0.
+    #[doc(alias = "_bapackctrl_entrypoint_2")]
+    #[doc(alias = "bapackctrl_entrypoint_2")]
+    pub fn free_backpack_pose(&mut self) {
+        self.set_backpack_pose(0);
+    }
+
+    /// Sets the scale of the pack's bone: larger while something rides in the pack
+    /// (`func_80800008_bapackctrl`; the original reads the passenger word itself, which the
+    /// callers hold).
+    #[doc(alias = "func_80800008_bapackctrl")]
+    pub fn refresh_pack_scale(&mut self, passenger: i32) {
+        let scale = if passenger != 0 {
+            Vec3::new(1.7, 1.7, 2.6)
+        } else {
+            Vec3::new(1.0, 1.0, 1.0)
+        };
+        self.bone_overrides.set_scale(&scale);
+    }
+
     /// Chooses how the backpack hangs (`_bapackctrl_entrypoint_5`): the mode's low byte is stored;
     /// modes 0 to 5 set the switches, the spring angles and the offset; any other mode changes
     /// nothing else; then the angles and the offset go to the bone overrides.

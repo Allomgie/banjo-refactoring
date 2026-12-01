@@ -105,3 +105,55 @@ A NULL backpack controller is a glitch candidate (the original reads through it)
 ### Declarations added or missing
 
 None.
+
+## Wave 4c rest
+
+Plan `g5/backpack`, rest of `overlays/ba/ckpack.c` and `overlays/ba/packctrl.c` (worker w3): 9 functions (22 originals in the plan: 20 ported, 2 dropped, F21: `babackpack_get_size` and `bapackctrl_entrypoint_0`, sizes, D-20). With these, every function of both TUs is on main or dropped, so both are `ported`. The main-side `_babackpack_*` and `_bapackctrl_*` symbols are 8-byte jump stubs; the functions are the overlay symbols (the aliases carry both forms).
+
+### Functions: cases, traps, mismatches
+
+Generic test `actors_player_backpack_rest` (specs `backpack_rest_points.toml`, `backpack_rest_ctrl.toml`, `backpack_rest_prepare.toml`), 0 traps, 0 undefined in every entry.
+
+| Original | Rust item | Cases | Traps | Undefined | Mismatches |
+|---|---|---|---|---|---|
+| `babackpack_entrypoint_2` | `prepare_backpack_pose` (C5) | 600 | 0 | 0 | 0 |
+| `babackpack_entrypoint_5` | `backpack_point` (C7) | 442 | 0 | 0 | 0 |
+| `babackpack_entrypoint_6` | `backpack_anchor` (C7) | 421 | 0 | 0 | 0 |
+| `babackpack_get_state` | `Backpack::state` (C8) | 400 | 0 | 0 | 0 |
+| `babackpack_get_scale` | `Backpack::scale` (C8) | 400 | 0 | 0 | 0 |
+| `bapackctrl_entrypoint_2` | `Player::free_backpack_pose` (C11) | 400 | 0 | 0 | 0 |
+| `bapackctrl_entrypoint_3` | `BackpackPose::reset` and `init_backpack_pose` (C11) | 400 | 0 | 0 | 0 |
+| `bapackctrl_entrypoint_4` | `set_pack_passenger` (C13) | 406 | 0 | 0 | 0 |
+| `func_80800008_bapackctrl` | `Player::refresh_pack_scale` (C12) | 400 | 0 | 0 | 0 |
+
+### Deviations from the plan
+
+- `Player::refresh_pack_scale` is `pub` (the plan says private): the oracle adapter calls it. It takes the passenger word as the argument, since the word is the roster's (`Players::handover`), not the player's; the callers (`init_backpack_pose`, `set_pack_passenger`) hold it.
+- `bapackctrl_entrypoint_3` stores the mode 0 and then calls the pose with the mode 1, which stores the mode 1: the port stores the final mode once (`BackpackPose::reset` sets the angles' head and clears the offset; `set_backpack_pose(1)` stores the mode).
+- `BackpackPose::reset` copies the fourth angle to the first three, as the original does (+0x0C to +0x00, +0x04, +0x08); it does not zero them.
+- The pose of state 7 (the controller follows the player's timer, is evaluated, gives the pose, then the part selectors) is shared between `prepare_backpack_pose` and `draw_backpack` as the private `follow_controller`; the panic message keeps the caller's name (`draw_backpack: ...` unchanged).
+- `backpack_point` takes the point number as `i16`, as the plan has it (the original's cast to 16 bits is the caller's `as i16`); the oracle covers the words `0x10000 + k`.
+
+### C lookups
+
+`ckpack.c`: `babackpack_entrypoint_2`, `_5`, `_6`, `babackpack_get_state`, `babackpack_get_scale`. `packctrl.c`: `bapackctrl_entrypoint_2`, `_3`, `_4`, `func_80800008_bapackctrl` (the `_3` copy `+0x0C` to `+0x08`, `+0x04`, `+0x00`; the `_4` call order: the setter, then the scale).
+
+### Glitch candidates and narrowed domains
+
+Unique panics: `prepare_backpack_pose: the backpack has no controller in state 7`, `backpack_point: the backpack has no point buffer` (also `backpack_anchor`), and `ModelPoints::get` for a number beside the buffer. DEVIATIONS rows are in the fragment. Narrowed domains: the point numbers are 0 to 22 (and the 16-bit wraps), the prepare spec has the controllers (as `backpack_draw.toml`).
+
+### Declarations added or missing
+
+None added, none missing; no deferred entries. The oracle's world for the pose is the draw adapter's (`MdWorld`), extended by the entry `babackpack_entrypoint_2`.
+
+### Helpers
+
+None: the new port_tests module `actors_player_backpack_rest` exposes `SPEC`, `SPECS` and `candidate`; `tests/actors_player_backpack_rest.rs` is the generic test. `actors_player_model_draw` and `actors_player_model_draw_rest` have one more entry name each.
+
+### Gate and oracle runs
+
+Oracle jobs: 4 (`w3-o0001` the first run: points entries needed `func_800EE7F8` in their allow lists; `w3-o0002` full, 0 mismatches; `w3-o0003` `actors_player_model_draw` after the shared pose function and the adapter edits: 0 mismatches; `w3-o0004` full again after `BackpackPose::reset` stopped storing the mode, 0 mismatches). Mutation check: 19 mutants (`scripts/mutants.toml`); gate counts and mutation results are in the final report to the coordinator.
+
+### Stub wiring
+
+`prepare_backpack_pose`: the stubs of `backpack_draw.toml` (`func_800DF41C`, `func_800DF818`, `func_800A2540`, ...); the points: `func_800DBEFC` and `func_800EE7F8` run for real; the control: `func_8009EA58`, `func_8009EADC` and the bone overrides' setters run for real.

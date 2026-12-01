@@ -1,0 +1,90 @@
+# Harness specification for the backpack's control, rest (docs/VERIFICATION.md §4; wave 4c rest
+# of g5/backpack, plan g5/backpack.md C11, C12, C13): the free, the init, the passenger's setter and
+# the scale of overlays/ba/packctrl.c. The pose block (+0xD8) is the angles (+0x00), the offset
+# (+0x10) and the mode byte (+0x1C); the bone overrides (+0xAC) are as in backpack_pose.toml. The
+# passenger is the handover's word D_80127080, which func_8009EA58 and func_8009EADC (the getter
+# and the setter) read and write for real, as the bone overrides' setters (core2/1E71B00.c) and the
+# vector helpers do. The init copies the fourth angle to the first three (+0x0C to +0x00, +0x04 and
+# +0x08), clears the offset, sets the scale by the passenger and calls the pose with the mode 1.
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+
+module = "bt_game_core::actors::player::appearance::backpack"
+tu = "overlays/ba/packctrl.c"
+overlay = "bapackctrl"
+verification = "snapshot"
+callees = "tu"
+cases = 400
+
+[[state]]
+name = "passenger"
+global = "D_80127080"
+type = "i32"
+special = [0, 1, -1, 0x7FFFFFFF]
+
+[[layout]]
+name = "Player"
+size = 0x19C
+fields = [
+  { offset = 0xAC, type = "ptr", name = "bone_overrides", points_to = "BoneOverridesBlock" },
+  { offset = 0xD8, type = "ptr", name = "pose", points_to = "PoseBlock" },
+]
+
+[[layout]]
+name = "PoseBlock"
+size = 0x20
+fields = [
+  { offset = 0x00, type = "f32[4]", name = "angles", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x10, type = "f32[3]", name = "offset", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x1C, type = "u8", name = "mode", special = [0, 1, 2, 3, 4, 5, 0xFF] },
+]
+
+[[layout]]
+name = "BoneOverridesBlock"
+size = 0x30
+fields = [
+  { offset = 0x00, type = "f32[4]", name = "angles", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x10, type = "f32[3]", name = "scale", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x1C, type = "f32[3]", name = "translation", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x28, type = "u8", name = "angles_on", special = [0, 1, 0xFF] },
+  { offset = 0x29, type = "u8", name = "scale_on", special = [0, 1, 0xFF] },
+  { offset = 0x2A, type = "u8", name = "translation_on", special = [0, 1, 0xFF] },
+  { offset = 0x2C, type = "f32", name = "neck_stretch", range = [-100.0, 100.0], special = [0.0, 1.0] },
+]
+
+[[function]]
+original = "bapackctrl_entrypoint_2"
+rust = "Player::free_backpack_pose"
+inputs = [
+  { name = "player", type = "Player*" },
+]
+allow = ["func_80098480", "func_80098494", "func_800984CC", "func_800EFA4C", "func_800EFD24", "func_800EE7F8"]
+notes = "The free: the mode 0 (the switches off, the angles and the offset to the bone overrides)."
+
+[[function]]
+original = "bapackctrl_entrypoint_3"
+rust = "init_backpack_pose"
+inputs = [
+  { name = "player", type = "Player*" },
+]
+allow = ["func_8009EA58", "func_80098480", "func_80098494", "func_800984CC", "func_800984F0", "func_800EFA4C", "func_800EFD24", "func_800EE7F8"]
+notes = "The init: the angles, the offset, the scale by the passenger, the mode 1."
+
+[[function]]
+original = "bapackctrl_entrypoint_4"
+rust = "set_pack_passenger"
+inputs = [
+  { name = "player", type = "Player*" },
+  { name = "passenger", type = "i32", special = [0, 1, -1, 2, 0x7FFFFFFF, -2147483648] },
+]
+allow = ["func_8009EA58", "func_8009EADC", "func_800984F0", "func_800EFA4C", "func_800EE7F8"]
+notes = "The handover's word is stored; the scale of the pack's bone follows it."
+
+[[function]]
+original = "func_80800008_bapackctrl"
+rust = "Player::refresh_pack_scale"
+inputs = [
+  { name = "player", type = "Player*" },
+]
+allow = ["func_8009EA58", "func_800984F0", "func_800EFA4C", "func_800EE7F8"]
+notes = "The scale of the pack's bone: larger while the passenger word is not 0."

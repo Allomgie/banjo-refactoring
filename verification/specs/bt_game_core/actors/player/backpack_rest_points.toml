@@ -1,0 +1,81 @@
+# Harness specification for the backpack's readers and points (docs/VERIFICATION.md §4; wave 4c
+# rest of g5/backpack, plan g5/backpack.md C7, C8): babackpack_get_state, babackpack_get_scale,
+# babackpack_entrypoint_5 and _6 of overlays/ba/ckpack.c. The backpack is the block the player's
+# word at +0x14 points to: the point buffer behind its word +0x04 (23 points of three floats from
+# +4, as func_800DBEFC reads them: it runs for real), the state at +0x0C and the scale at +0x10.
+# _5 copies the point of the number (the halfword of its third argument) to the vector of its
+# second, _6 the point 4 (its third argument is not read). The numbers are 0 to 22, and the words
+# 0x10000 + k that the halfword cuts to k; a number beside the buffer and a backpack without a
+# buffer are glitch candidates (the port panics, DEVIATIONS rows).
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+
+module = "bt_game_core::actors::player::appearance::backpack"
+tu = "overlays/ba/ckpack.c"
+overlay = "babackpack"
+verification = "snapshot"
+callees = "function"
+cases = 400
+
+[[layout]]
+name = "PlayerState"
+size = 0x19C
+fields = [
+  { offset = 0x14, type = "ptr", name = "backpack", points_to = "BackpackBlock" },
+]
+
+[[layout]]
+name = "BackpackBlock"
+size = 0x18
+fields = [
+  { offset = 0x04, type = "ptr", name = "points", points_to = "PointBuffer" },
+  { offset = 0x0C, type = "i32", name = "state", range = [0, 7], special = [0, 1, 7, -1, 0x7FFFFFFF, -2147483648] },
+  { offset = 0x10, type = "f32", name = "scale", range = [-10.0, 10.0], special = [0.0, -0.0, 1.0, 0.1] },
+]
+
+[[layout]]
+name = "PointBuffer"
+size = 280
+fields = [
+  { offset = 0x4, type = "f32[69]", name = "points", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0, -1.0] },
+]
+
+[[function]]
+original = "babackpack_get_state"
+rust = "Backpack::state"
+returns = "i32"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+notes = "The state word."
+
+[[function]]
+original = "babackpack_get_scale"
+rust = "Backpack::scale"
+returns = "f32"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+notes = "The scale word."
+
+[[function]]
+original = "babackpack_entrypoint_5"
+rust = "backpack_point"
+allow = ["func_800DBEFC", "func_800EE7F8"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "out", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0] },
+  { name = "point", type = "i32", range = [0, 22], special = [0, 4, 22, 65536, 65540, 131094] },
+]
+notes = "The point of the number (its low halfword) in the backpack's buffer."
+
+[[function]]
+original = "babackpack_entrypoint_6"
+rust = "backpack_anchor"
+allow = ["func_800DBEFC", "func_800EE7F8"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "out", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0] },
+  { name = "unused", type = "i32", range = [0, 22], special = [0, 4, 22] },
+]
+notes = "The point 4; the third argument is not read."

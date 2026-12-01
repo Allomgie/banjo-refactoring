@@ -231,10 +231,10 @@ summary = "Player backpack model ('babackpack', PlayerState+0x14): attaches a se
 confidence = "high"
 evidence = "anctrl_* and func_8008AD80 (new AnimCtrl), model renderer 1EB5E70 (func_800DE448 draw, func_800DF41C/720/738/818 render settings), 1EB57A0 model point buffer, 1ED9D70 vertex instances, func_800D674C asset cache, _bapreload_entrypoint_0. Callers: core2/1E6B900 (player model draw), core2/1E7F6A0 (shadow), bs/ban/packwhack.c, bs/breegullbash.c, bs/taxi.c."
 merge_with = ["overlays/ba/packctrl.c"]
-rust_notes = "State 0-7 -> enum BackpackModel; asset/vertex handles become owned resources with Drop instead of manual free in set_state. Wave 4c step K1b (worker w5) ported backpack (babackpack_entrypoint_8, babackpack_entrypoint_9, babackpack_set_state; spec backpack_state.toml); 0 mismatches in the oracle. Wave 4c rest of g5/model_draw (worker w3) ported the draw (babackpack_entrypoint_3 as draw_backpack; spec backpack_draw.toml); 0 mismatches in the oracle."
+rust_notes = "State 0-7 -> enum BackpackModel; asset/vertex handles become owned resources with Drop instead of manual free in set_state. Wave 4c step K1b (worker w5) ported backpack (babackpack_entrypoint_8, babackpack_entrypoint_9, babackpack_set_state; spec backpack_state.toml); 0 mismatches in the oracle. Wave 4c rest of g5/model_draw (worker w3) ported the draw (babackpack_entrypoint_3 as draw_backpack; spec backpack_draw.toml); 0 mismatches in the oracle. Wave 4c rest of g5/backpack (worker w3) ported the other nine functions (babackpack_entrypoint_2 as prepare_backpack_pose, _5 and _6 as backpack_point and backpack_anchor, babackpack_get_state and babackpack_get_scale as Backpack::state and scale, and of packctrl bapackctrl_entrypoint_2, _3, _4 and func_80800008_bapackctrl as Player::free_backpack_pose, BackpackPose::reset with init_backpack_pose, set_pack_passenger and Player::refresh_pack_scale; specs backpack_rest_prepare.toml, backpack_rest_points.toml, backpack_rest_ctrl.toml); babackpack_get_size and bapackctrl_entrypoint_0 are dropped (sizes, D-20); 0 mismatches in the oracle."
 asm_only = []
 open_questions = ""
-status = "in_progress"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -890,10 +890,10 @@ summary = "Backpack pose control (PlayerState+0xD8): sets the backpack bone over
 confidence = "high"
 evidence = "func_80098480/8494/84CC/84F0 (bone overrides in core2/1E71B00), func_8009EA58/EADC (player globals: taxi-pack occupied). Callers: core2/1E66990, 1E72180, 1ECE0B0, ba/duo.c, bs/taxi.c, bs/walk.c, swim.c, ban/swim.c, climb.c, ledge.c, splitup.c, crouch.c."
 merge_with = ["overlays/ba/ckpack.c"]
-rust_notes = "Mode 0-5 -> enum with const spring parameters."
+rust_notes = "Mode 0-5 -> enum with const spring parameters. Wave 4c rest of g5/backpack (worker w3) ported bapackctrl_entrypoint_2, _3, _4 and func_80800008_bapackctrl (spec backpack_rest_ctrl.toml; bapackctrl_entrypoint_1 and _5 were ported by K1a, bapackctrl_entrypoint_0 is dropped); 0 mismatches in the oracle."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
