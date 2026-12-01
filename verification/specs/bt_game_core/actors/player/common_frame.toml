@@ -1,0 +1,226 @@
+# Harness specification for bt_game_core::actors::player::lifecycle::common (the frame and the
+# initialisation) (docs/VERIFICATION.md §4; wave 4c rest, plan g2/common.md C10 to C13, C15):
+# func_800A3A80 (the common block's part of a frame, with func_800A3644's slip and func_800A355C's
+# fall height), func_800A3820 (the initialisation), core2/1E7BFA0.c.
+#
+# The player's blocks the functions touch: the state timers (+0x3C; the slip's timers 5 and 6),
+# the flags (+0x80; bytes 5 and 0x12), the collision (+0x94; the tracker's floor normal and flags,
+# the contact and stable bytes and the contact copy's flags), the common block (+0xA0), the
+# physics (+0xC8; the vertical velocity and the step's scale), the position (+0xE4), the state
+# (+0x120) and the water (+0x150). The state table (D_80117F30, 401 rows) and the frame's delta
+# (D_8012C760) are `[[state]]` words; the movement class (func_800F3ED0) and the attack test
+# (func_8008EF3C) are stubs, pinned per entry (the stub's `values` is the answer of the one call).
+# The hand-over's transformation (D_8012704C) is a state word for the initialisation.
+module = "bt_game_core::actors::player::lifecycle::common"
+tu = "core2/1E7BFA0.c"
+verification = "snapshot"
+callees = "function"
+cases = 500
+
+[[layout]]
+name = "PlayerState"
+size = 0x19C
+fields = [
+  { offset = 0x3C, type = "ptr", name = "timers", points_to = "TimerBlock" },
+  { offset = 0x64, type = "ptr", name = "eggs", points_to = "EggBlock" },
+  { offset = 0x80, type = "ptr", name = "flags", points_to = "FlagBlock" },
+  { offset = 0x94, type = "ptr", name = "collision", points_to = "Collision" },
+  { offset = 0xA0, type = "ptr", name = "common", points_to = "CommonBlock" },
+  { offset = 0xC8, type = "ptr", name = "physics", points_to = "Physics" },
+  { offset = 0xE4, type = "ptr", name = "position", points_to = "PositionBlock" },
+  { offset = 0x120, type = "ptr", name = "state", points_to = "StateBlock" },
+  { offset = 0x138, type = "ptr", name = "appearance", points_to = "AppearanceBlock" },
+  { offset = 0x150, type = "ptr", name = "water", points_to = "WaterState" },
+]
+
+[[layout]]
+name = "TimerBlock"
+size = 0x78
+fields = [
+  { offset = 0x3C, type = "f32", name = "ice_now", range = [0.0, 3.0], special = [0.0, 0.18] },
+  { offset = 0x40, type = "f32", name = "ice_previous", range = [0.0, 3.0], special = [0.0, 0.18] },
+  { offset = 0x44, type = "u8", name = "ice_hold", range = [0.0, 1.0] },
+  { offset = 0x48, type = "f32", name = "sand_now", range = [0.0, 3.0], special = [0.0, 0.18] },
+  { offset = 0x4C, type = "f32", name = "sand_previous", range = [0.0, 3.0], special = [0.0, 0.18] },
+  { offset = 0x50, type = "u8", name = "sand_hold", range = [0.0, 1.0] },
+]
+
+[[layout]]
+name = "EggBlock"
+size = 0x4
+fields = [
+  { offset = 0x2, type = "u8", name = "options", special = [0, 1, 2, 4, 0xFF] },
+]
+
+[[layout]]
+name = "FlagBlock"
+size = 0x42
+fields = [
+  { offset = 0x5, type = "u8", name = "flag_5", special = [0, 1, 2, 0xFF] },
+  { offset = 0x12, type = "u8", name = "flag_12", special = [0, 1, 2, 0xFF] },
+]
+
+[[layout]]
+name = "Collision"
+size = 0xAC
+fields = [
+  { offset = 0x0, type = "ptr", name = "tracker", points_to = "Tracker" },
+  { offset = 0x55, type = "u8", name = "contact_count", range = [0, 1], special = [0, 1, 2] },
+  { offset = 0x56, type = "u8", name = "on_ground", range = [0, 1], special = [0, 1, 2] },
+  { offset = 0x74, type = "u32", name = "contact_flags", special = [0, 0x10, 0x40, 0x50, 0x600, 0x640, 0x80000000, 0xFFFFFFFF] },
+]
+
+[[layout]]
+name = "Tracker"
+size = 0x98
+fields = [
+  { offset = 0x64, type = "f32[3]", name = "floor_normal", range = [-1.0, 1.0], special = [0.0, 1.0, -1.0, 0.5, 0.9396926, 0.81915206] },
+  { offset = 0x74, type = "f32", name = "water_height", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x7C, type = "u32", name = "floor_flags", special = [0, 0x10, 0x40, 0x50, 0x600, 0x610, 0x640, 0x80000000, 0xFFFFFFFF] },
+]
+
+[[layout]]
+name = "CommonBlock"
+size = 0x58
+fields = [
+  { offset = 0x0, type = "f32[3]", name = "hit_origin", range = [-1000.0, 1000.0], special = [0.0, 1.0] },
+  { offset = 0xC, type = "f32[3]", name = "talk_target", range = [-1000.0, 1000.0], special = [0.0, 1.0] },
+  { offset = 0x29, type = "u8", name = "transformation", special = [0, 1, 0xA, 0x11, 0xFF] },
+  { offset = 0x2C, type = "f32[3]", name = "last_stable_position", range = [-1000.0, 1000.0], special = [0.0, 1.0] },
+  { offset = 0x38, type = "f32", name = "slip", range = [0.0, 1.0], special = [0.0, 0.98, 1.0, 0.99999994] },
+  { offset = 0x3C, type = "u8", name = "casts_shadow", special = [0, 1, 0xFF] },
+  { offset = 0x3D, type = "u8", name = "slip_hold", range = [0, 1], special = [0, 1, 2, 0xFF] },
+  { offset = 0x3E, type = "u8", name = "rejoined", special = [0, 1, 0xFF] },
+  { offset = 0x40, type = "f32", name = "hurt_sound_cooldown", range = [0.0, 10.0], special = [0.0, 0.01, 0.5, 10.0] },
+  { offset = 0x48, type = "f32", name = "fall_start_height", range = [-1000.0, 1000.0], special = [0.0, 1.0] },
+  { offset = 0x4C, type = "f32", name = "last_height", range = [-1000.0, 1000.0], special = [0.0, 1.0] },
+  { offset = 0x50, type = "u8", name = "footing", range = [0, 2] },
+  { offset = 0x54, type = "u8", name = "pushable", special = [0, 1, 0xFF] },
+  { offset = 0x55, type = "u8", name = "pushes_others", special = [0, 1, 0xFF] },
+]
+
+[[layout]]
+name = "Physics"
+size = 0xC4
+fields = [
+  { offset = 0x10, type = "f32[3]", name = "velocity", range = [-1000.0, 1000.0], special = [0.0, -0.0, -1.0, 1.0] },
+  { offset = 0x50, type = "f32", name = "scale", range = [-10.0, 10.0], special = [0.0, 1.0, 0.75] },
+]
+
+[[layout]]
+name = "PositionBlock"
+size = 0x30
+fields = [
+  { offset = 0x00, type = "f32[3]", name = "current", range = [-1000.0, 1000.0], special = [0.0, 1.0] },
+]
+
+[[layout]]
+name = "StateBlock"
+size = 0x14
+fields = [
+  { offset = 0x0, type = "i32", name = "previous", range = [0.0, 400.0], special = [0, 1, 400] },
+  { offset = 0x4, type = "i32", name = "current", range = [0.0, 400.0], special = [0, 1, 0x5A, 400] },
+  { offset = 0x8, type = "i32", name = "next", range = [0.0, 400.0], special = [0, 1, 400] },
+]
+
+[[layout]]
+name = "StateRow"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "i16", name = "id" },
+  { offset = 0x2, type = "i16", name = "class", range = [0.0, 20.0], special = [0, 1, 2, 5, 8, 0x13] },
+  { offset = 0x4, type = "u32", name = "traits", special = [0, 1, 0x80, 0x8, 0x80000000, 0xFFFFFFFF] },
+]
+
+[[layout]]
+name = "WaterState"
+size = 0x14
+fields = [
+  { offset = 0x00, type = "u8", name = "below", range = [0, 1], special = [0, 1, 2, 0xFF] },
+  { offset = 0x02, type = "u8", name = "contact", range = [0, 1], special = [0, 1, 2, 0xFF] },
+]
+
+[[layout]]
+name = "AppearanceBlock"
+size = 0x18
+fields = [
+  { offset = 0x17, type = "u8", name = "banjo_alone", special = [0, 1, 0xFF] },
+]
+
+[[state]]
+name = "state_table"
+global = "D_80117F30"
+layout = "StateRow"
+count = 401
+
+[[state]]
+name = "frame_delta"
+global = "D_8012C760"
+type = "f32"
+range = [0.0166, 0.25]
+special = [0.016666668, 0.033333335, 0.05, 0.25]
+
+[[state]]
+name = "handover_transformation"
+global = "D_8012704C"
+type = "u8"
+special = [0, 1, 0xA, 0x11, 0xFF]
+
+[[function]]
+original = "func_800A3A80"
+rust = "update_common"
+allow = ["baflag_clear", "baflag_isTrue", "baphysics_get_vertical_velocity", "bastatetimer_set", "func_80013620", "func_80013678", "func_800136D0", "func_80013728", "func_80013788", "func_80013798", "func_800137AC", "func_800137C4", "func_800137D4", "func_800137F4", "func_80013818", "func_800138BC", "func_8001395C", "func_800139F8", "func_80013A5C", "func_80013A7C", "func_80013AA0", "func_80013AAC", "func_80013ABC", "func_80013B70", "func_800947EC", "func_800963C0", "func_800963E4", "func_80096434", "func_8009650C", "func_80096518", "func_80096568", "func_80096628", "func_8009ADF0", "func_8009BD18", "func_8009C128", "func_8009C150", "func_8009CA70", "func_8009CBDC", "func_8009E6C4", "func_8009E71C", "func_8009E958", "func_800A0D68", "func_800A0DB8", "func_800A0FCC", "func_800A0FD8", "func_800A3274", "func_800A3410", "func_800A3550", "func_800A355C", "func_800A3644", "func_800A380C", "func_800A392C", "func_800C6744", "func_800C675C", "func_800D8F50", "func_800D8F84", "func_800D8FA0", "func_800D8FEC", "func_800D8FF8", "func_800D9004", "func_800D902C", "func_800D9058", "func_800D9078", "func_800D90A4", "func_800D90F8", "func_800D9154", "func_800D91B8", "func_800D91EC", "func_800EE7F8", "func_800EE814", "func_800EE830", "func_800EE84C", "func_800EE88C", "func_800EE8CC", "func_800EE8E8", "func_800EE904", "func_800EE940", "func_800EE97C", "func_800EE9EC", "func_800EEAA4", "func_800EEAD4", "func_800EEB40", "func_800EEB9C", "func_800EEBF0", "func_800EEC30", "func_800EEC70", "func_800EECE0", "func_800EED58", "func_800EEDA0", "func_800EEDE8", "func_800EEEA8", "func_800EEF24", "func_800EEF94", "func_800EEFD4", "func_800EEFFC", "func_800EF030", "func_800EF04C", "func_800EF080", "func_800EF0B4", "func_800EF11C", "func_800EF174", "func_800EF1B8", "func_800EF214", "func_800EF2A0", "func_800EF334", "func_800EF368", "func_800EF3DC", "func_800EF410", "func_800EF49C", "func_800EF4E4", "func_800EF5A0", "func_800EF6A8", "func_800EF7B0", "func_800EF8BC", "func_800EF934", "func_800EF9A8", "func_800EFA20", "func_800EFA4C", "func_800EFA6C", "func_800EFA88", "func_800EFA98", "func_800EFB24", "func_800EFB58", "func_800EFB8C", "func_800EFBFC", "func_800EFC7C", "func_800EFCD8", "func_800EFD24", "func_800EFD3C", "func_800EFD4C", "func_800EFD60", "func_800EFDE8", "func_800EFE50", "func_800EFED0", "func_800EFFB4", "func_800F0008", "func_800F0064", "func_800F00A4", "func_800F0130", "func_800F018C", "func_800F0274", "func_800F03AC", "func_800F0410", "func_800F0524", "func_800F059C", "func_800F05F8", "func_800F0734", "func_800F0AA4", "func_800F0BD0", "func_800F0C68", "func_800F0CB4", "func_800F0D50", "func_800F0D90", "func_800F0DC0", "func_800F0E00", "func_800F0E28", "func_800F0E44", "func_800F0E7C", "func_800F0EF0", "func_800F0F9C", "func_800F0FC4", "func_800F101C", "func_800F1074", "func_800F10B4", "func_800F1198", "func_800F11E4", "func_800F1214", "func_800F122C", "func_800F1274", "func_800F12D4", "func_800F130C", "func_800F1344", "func_800F13C4", "func_800F13F0", "func_800F1418", "func_800F1434", "func_800F1480", "func_800F14AC", "func_800F14D4", "func_800F14FC", "func_800F1574", "func_800F15C4", "func_800F15F8", "func_800F1660", "func_800F16AC", "func_800F1738", "func_800F1800", "func_800F1828", "func_800F1884", "func_800F18FC", "func_800F1988", "func_800F1A88", "func_800F1AFC", "func_800F1B78", "func_800F1C98", "func_800F1CF0", "func_800F1DCC", "func_800F1DF4", "func_800F1E28", "func_800F1E6C", "func_800F1EA4", "func_800F1F0C", "func_800F1F38", "func_800F1FF0", "func_800F2094", "func_800F20BC", "func_800F2108", "func_800F212C", "func_800F214C", "func_800F2168", "func_800F219C", "func_800F21C4", "mlAbsF", "player_inWater", "player_isStable", "sqrtf"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+stubs = [
+  { callee = "func_800F3ED0", args = ["ptr"], returns = "i32", values = [10] },
+  { callee = "func_8008EF3C", args = ["ptr", "i32"], returns = "i32", values = [3] },
+]
+notes = "The movement class flying and the attack 3: supported only when stable or in water."
+
+[[function]]
+original = "func_800A3A80"
+rust = "update_common"
+allow = ["baflag_clear", "baflag_isTrue", "baphysics_get_vertical_velocity", "bastatetimer_set", "func_80013620", "func_80013678", "func_800136D0", "func_80013728", "func_80013788", "func_80013798", "func_800137AC", "func_800137C4", "func_800137D4", "func_800137F4", "func_80013818", "func_800138BC", "func_8001395C", "func_800139F8", "func_80013A5C", "func_80013A7C", "func_80013AA0", "func_80013AAC", "func_80013ABC", "func_80013B70", "func_800947EC", "func_800963C0", "func_800963E4", "func_80096434", "func_8009650C", "func_80096518", "func_80096568", "func_80096628", "func_8009ADF0", "func_8009BD18", "func_8009C128", "func_8009C150", "func_8009CA70", "func_8009CBDC", "func_8009E6C4", "func_8009E71C", "func_8009E958", "func_800A0D68", "func_800A0DB8", "func_800A0FCC", "func_800A0FD8", "func_800A3274", "func_800A3410", "func_800A3550", "func_800A355C", "func_800A3644", "func_800A380C", "func_800A392C", "func_800C6744", "func_800C675C", "func_800D8F50", "func_800D8F84", "func_800D8FA0", "func_800D8FEC", "func_800D8FF8", "func_800D9004", "func_800D902C", "func_800D9058", "func_800D9078", "func_800D90A4", "func_800D90F8", "func_800D9154", "func_800D91B8", "func_800D91EC", "func_800EE7F8", "func_800EE814", "func_800EE830", "func_800EE84C", "func_800EE88C", "func_800EE8CC", "func_800EE8E8", "func_800EE904", "func_800EE940", "func_800EE97C", "func_800EE9EC", "func_800EEAA4", "func_800EEAD4", "func_800EEB40", "func_800EEB9C", "func_800EEBF0", "func_800EEC30", "func_800EEC70", "func_800EECE0", "func_800EED58", "func_800EEDA0", "func_800EEDE8", "func_800EEEA8", "func_800EEF24", "func_800EEF94", "func_800EEFD4", "func_800EEFFC", "func_800EF030", "func_800EF04C", "func_800EF080", "func_800EF0B4", "func_800EF11C", "func_800EF174", "func_800EF1B8", "func_800EF214", "func_800EF2A0", "func_800EF334", "func_800EF368", "func_800EF3DC", "func_800EF410", "func_800EF49C", "func_800EF4E4", "func_800EF5A0", "func_800EF6A8", "func_800EF7B0", "func_800EF8BC", "func_800EF934", "func_800EF9A8", "func_800EFA20", "func_800EFA4C", "func_800EFA6C", "func_800EFA88", "func_800EFA98", "func_800EFB24", "func_800EFB58", "func_800EFB8C", "func_800EFBFC", "func_800EFC7C", "func_800EFCD8", "func_800EFD24", "func_800EFD3C", "func_800EFD4C", "func_800EFD60", "func_800EFDE8", "func_800EFE50", "func_800EFED0", "func_800EFFB4", "func_800F0008", "func_800F0064", "func_800F00A4", "func_800F0130", "func_800F018C", "func_800F0274", "func_800F03AC", "func_800F0410", "func_800F0524", "func_800F059C", "func_800F05F8", "func_800F0734", "func_800F0AA4", "func_800F0BD0", "func_800F0C68", "func_800F0CB4", "func_800F0D50", "func_800F0D90", "func_800F0DC0", "func_800F0E00", "func_800F0E28", "func_800F0E44", "func_800F0E7C", "func_800F0EF0", "func_800F0F9C", "func_800F0FC4", "func_800F101C", "func_800F1074", "func_800F10B4", "func_800F1198", "func_800F11E4", "func_800F1214", "func_800F122C", "func_800F1274", "func_800F12D4", "func_800F130C", "func_800F1344", "func_800F13C4", "func_800F13F0", "func_800F1418", "func_800F1434", "func_800F1480", "func_800F14AC", "func_800F14D4", "func_800F14FC", "func_800F1574", "func_800F15C4", "func_800F15F8", "func_800F1660", "func_800F16AC", "func_800F1738", "func_800F1800", "func_800F1828", "func_800F1884", "func_800F18FC", "func_800F1988", "func_800F1A88", "func_800F1AFC", "func_800F1B78", "func_800F1C98", "func_800F1CF0", "func_800F1DCC", "func_800F1DF4", "func_800F1E28", "func_800F1E6C", "func_800F1EA4", "func_800F1F0C", "func_800F1F38", "func_800F1FF0", "func_800F2094", "func_800F20BC", "func_800F2108", "func_800F212C", "func_800F214C", "func_800F2168", "func_800F219C", "func_800F21C4", "mlAbsF", "player_inWater", "player_isStable", "sqrtf"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+stubs = [
+  { callee = "func_800F3ED0", args = ["ptr"], returns = "i32", values = [10] },
+  { callee = "func_8008EF3C", args = ["ptr", "i32"], returns = "i32", values = [0] },
+]
+notes = "The movement class flying and another attack: supported."
+
+[[function]]
+original = "func_800A3A80"
+rust = "update_common"
+allow = ["baflag_clear", "baflag_isTrue", "baphysics_get_vertical_velocity", "bastatetimer_set", "func_80013620", "func_80013678", "func_800136D0", "func_80013728", "func_80013788", "func_80013798", "func_800137AC", "func_800137C4", "func_800137D4", "func_800137F4", "func_80013818", "func_800138BC", "func_8001395C", "func_800139F8", "func_80013A5C", "func_80013A7C", "func_80013AA0", "func_80013AAC", "func_80013ABC", "func_80013B70", "func_800947EC", "func_800963C0", "func_800963E4", "func_80096434", "func_8009650C", "func_80096518", "func_80096568", "func_80096628", "func_8009ADF0", "func_8009BD18", "func_8009C128", "func_8009C150", "func_8009CA70", "func_8009CBDC", "func_8009E6C4", "func_8009E71C", "func_8009E958", "func_800A0D68", "func_800A0DB8", "func_800A0FCC", "func_800A0FD8", "func_800A3274", "func_800A3410", "func_800A3550", "func_800A355C", "func_800A3644", "func_800A380C", "func_800A392C", "func_800C6744", "func_800C675C", "func_800D8F50", "func_800D8F84", "func_800D8FA0", "func_800D8FEC", "func_800D8FF8", "func_800D9004", "func_800D902C", "func_800D9058", "func_800D9078", "func_800D90A4", "func_800D90F8", "func_800D9154", "func_800D91B8", "func_800D91EC", "func_800EE7F8", "func_800EE814", "func_800EE830", "func_800EE84C", "func_800EE88C", "func_800EE8CC", "func_800EE8E8", "func_800EE904", "func_800EE940", "func_800EE97C", "func_800EE9EC", "func_800EEAA4", "func_800EEAD4", "func_800EEB40", "func_800EEB9C", "func_800EEBF0", "func_800EEC30", "func_800EEC70", "func_800EECE0", "func_800EED58", "func_800EEDA0", "func_800EEDE8", "func_800EEEA8", "func_800EEF24", "func_800EEF94", "func_800EEFD4", "func_800EEFFC", "func_800EF030", "func_800EF04C", "func_800EF080", "func_800EF0B4", "func_800EF11C", "func_800EF174", "func_800EF1B8", "func_800EF214", "func_800EF2A0", "func_800EF334", "func_800EF368", "func_800EF3DC", "func_800EF410", "func_800EF49C", "func_800EF4E4", "func_800EF5A0", "func_800EF6A8", "func_800EF7B0", "func_800EF8BC", "func_800EF934", "func_800EF9A8", "func_800EFA20", "func_800EFA4C", "func_800EFA6C", "func_800EFA88", "func_800EFA98", "func_800EFB24", "func_800EFB58", "func_800EFB8C", "func_800EFBFC", "func_800EFC7C", "func_800EFCD8", "func_800EFD24", "func_800EFD3C", "func_800EFD4C", "func_800EFD60", "func_800EFDE8", "func_800EFE50", "func_800EFED0", "func_800EFFB4", "func_800F0008", "func_800F0064", "func_800F00A4", "func_800F0130", "func_800F018C", "func_800F0274", "func_800F03AC", "func_800F0410", "func_800F0524", "func_800F059C", "func_800F05F8", "func_800F0734", "func_800F0AA4", "func_800F0BD0", "func_800F0C68", "func_800F0CB4", "func_800F0D50", "func_800F0D90", "func_800F0DC0", "func_800F0E00", "func_800F0E28", "func_800F0E44", "func_800F0E7C", "func_800F0EF0", "func_800F0F9C", "func_800F0FC4", "func_800F101C", "func_800F1074", "func_800F10B4", "func_800F1198", "func_800F11E4", "func_800F1214", "func_800F122C", "func_800F1274", "func_800F12D4", "func_800F130C", "func_800F1344", "func_800F13C4", "func_800F13F0", "func_800F1418", "func_800F1434", "func_800F1480", "func_800F14AC", "func_800F14D4", "func_800F14FC", "func_800F1574", "func_800F15C4", "func_800F15F8", "func_800F1660", "func_800F16AC", "func_800F1738", "func_800F1800", "func_800F1828", "func_800F1884", "func_800F18FC", "func_800F1988", "func_800F1A88", "func_800F1AFC", "func_800F1B78", "func_800F1C98", "func_800F1CF0", "func_800F1DCC", "func_800F1DF4", "func_800F1E28", "func_800F1E6C", "func_800F1EA4", "func_800F1F0C", "func_800F1F38", "func_800F1FF0", "func_800F2094", "func_800F20BC", "func_800F2108", "func_800F212C", "func_800F214C", "func_800F2168", "func_800F219C", "func_800F21C4", "mlAbsF", "player_inWater", "player_isStable", "sqrtf"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+stubs = [
+  { callee = "func_800F3ED0", args = ["ptr"], returns = "i32", values = [5] },
+]
+notes = "The movement class climbing: supported."
+
+[[function]]
+original = "func_800A3A80"
+rust = "update_common"
+allow = ["baflag_clear", "baflag_isTrue", "baphysics_get_vertical_velocity", "bastatetimer_set", "func_80013620", "func_80013678", "func_800136D0", "func_80013728", "func_80013788", "func_80013798", "func_800137AC", "func_800137C4", "func_800137D4", "func_800137F4", "func_80013818", "func_800138BC", "func_8001395C", "func_800139F8", "func_80013A5C", "func_80013A7C", "func_80013AA0", "func_80013AAC", "func_80013ABC", "func_80013B70", "func_800947EC", "func_800963C0", "func_800963E4", "func_80096434", "func_8009650C", "func_80096518", "func_80096568", "func_80096628", "func_8009ADF0", "func_8009BD18", "func_8009C128", "func_8009C150", "func_8009CA70", "func_8009CBDC", "func_8009E6C4", "func_8009E71C", "func_8009E958", "func_800A0D68", "func_800A0DB8", "func_800A0FCC", "func_800A0FD8", "func_800A3274", "func_800A3410", "func_800A3550", "func_800A355C", "func_800A3644", "func_800A380C", "func_800A392C", "func_800C6744", "func_800C675C", "func_800D8F50", "func_800D8F84", "func_800D8FA0", "func_800D8FEC", "func_800D8FF8", "func_800D9004", "func_800D902C", "func_800D9058", "func_800D9078", "func_800D90A4", "func_800D90F8", "func_800D9154", "func_800D91B8", "func_800D91EC", "func_800EE7F8", "func_800EE814", "func_800EE830", "func_800EE84C", "func_800EE88C", "func_800EE8CC", "func_800EE8E8", "func_800EE904", "func_800EE940", "func_800EE97C", "func_800EE9EC", "func_800EEAA4", "func_800EEAD4", "func_800EEB40", "func_800EEB9C", "func_800EEBF0", "func_800EEC30", "func_800EEC70", "func_800EECE0", "func_800EED58", "func_800EEDA0", "func_800EEDE8", "func_800EEEA8", "func_800EEF24", "func_800EEF94", "func_800EEFD4", "func_800EEFFC", "func_800EF030", "func_800EF04C", "func_800EF080", "func_800EF0B4", "func_800EF11C", "func_800EF174", "func_800EF1B8", "func_800EF214", "func_800EF2A0", "func_800EF334", "func_800EF368", "func_800EF3DC", "func_800EF410", "func_800EF49C", "func_800EF4E4", "func_800EF5A0", "func_800EF6A8", "func_800EF7B0", "func_800EF8BC", "func_800EF934", "func_800EF9A8", "func_800EFA20", "func_800EFA4C", "func_800EFA6C", "func_800EFA88", "func_800EFA98", "func_800EFB24", "func_800EFB58", "func_800EFB8C", "func_800EFBFC", "func_800EFC7C", "func_800EFCD8", "func_800EFD24", "func_800EFD3C", "func_800EFD4C", "func_800EFD60", "func_800EFDE8", "func_800EFE50", "func_800EFED0", "func_800EFFB4", "func_800F0008", "func_800F0064", "func_800F00A4", "func_800F0130", "func_800F018C", "func_800F0274", "func_800F03AC", "func_800F0410", "func_800F0524", "func_800F059C", "func_800F05F8", "func_800F0734", "func_800F0AA4", "func_800F0BD0", "func_800F0C68", "func_800F0CB4", "func_800F0D50", "func_800F0D90", "func_800F0DC0", "func_800F0E00", "func_800F0E28", "func_800F0E44", "func_800F0E7C", "func_800F0EF0", "func_800F0F9C", "func_800F0FC4", "func_800F101C", "func_800F1074", "func_800F10B4", "func_800F1198", "func_800F11E4", "func_800F1214", "func_800F122C", "func_800F1274", "func_800F12D4", "func_800F130C", "func_800F1344", "func_800F13C4", "func_800F13F0", "func_800F1418", "func_800F1434", "func_800F1480", "func_800F14AC", "func_800F14D4", "func_800F14FC", "func_800F1574", "func_800F15C4", "func_800F15F8", "func_800F1660", "func_800F16AC", "func_800F1738", "func_800F1800", "func_800F1828", "func_800F1884", "func_800F18FC", "func_800F1988", "func_800F1A88", "func_800F1AFC", "func_800F1B78", "func_800F1C98", "func_800F1CF0", "func_800F1DCC", "func_800F1DF4", "func_800F1E28", "func_800F1E6C", "func_800F1EA4", "func_800F1F0C", "func_800F1F38", "func_800F1FF0", "func_800F2094", "func_800F20BC", "func_800F2108", "func_800F212C", "func_800F214C", "func_800F2168", "func_800F219C", "func_800F21C4", "mlAbsF", "player_inWater", "player_isStable", "sqrtf"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+stubs = [
+  { callee = "func_800F3ED0", args = ["ptr"], returns = "i32", values = [0] },
+]
+notes = "Any other class."
+
+[[function]]
+original = "func_800A3820"
+rust = "init_common"
+allow = ["baflag_clear", "baflag_isTrue", "baphysics_get_vertical_velocity", "bastatetimer_set", "func_80013620", "func_80013678", "func_800136D0", "func_80013728", "func_80013788", "func_80013798", "func_800137AC", "func_800137C4", "func_800137D4", "func_800137F4", "func_80013818", "func_800138BC", "func_8001395C", "func_800139F8", "func_80013A5C", "func_80013A7C", "func_80013AA0", "func_80013AAC", "func_80013ABC", "func_80013B70", "func_800947EC", "func_800963C0", "func_800963E4", "func_80096434", "func_8009650C", "func_80096518", "func_80096568", "func_80096628", "func_8009ADF0", "func_8009BD18", "func_8009C128", "func_8009C150", "func_8009CA70", "func_8009CBDC", "func_8009E6C4", "func_8009E71C", "func_8009E958", "func_800A0D68", "func_800A0DB8", "func_800A0FCC", "func_800A0FD8", "func_800A3274", "func_800A3410", "func_800A3550", "func_800A355C", "func_800A3644", "func_800A380C", "func_800A392C", "func_800C6744", "func_800C675C", "func_800D8F50", "func_800D8F84", "func_800D8FA0", "func_800D8FEC", "func_800D8FF8", "func_800D9004", "func_800D902C", "func_800D9058", "func_800D9078", "func_800D90A4", "func_800D90F8", "func_800D9154", "func_800D91B8", "func_800D91EC", "func_800EE7F8", "func_800EE814", "func_800EE830", "func_800EE84C", "func_800EE88C", "func_800EE8CC", "func_800EE8E8", "func_800EE904", "func_800EE940", "func_800EE97C", "func_800EE9EC", "func_800EEAA4", "func_800EEAD4", "func_800EEB40", "func_800EEB9C", "func_800EEBF0", "func_800EEC30", "func_800EEC70", "func_800EECE0", "func_800EED58", "func_800EEDA0", "func_800EEDE8", "func_800EEEA8", "func_800EEF24", "func_800EEF94", "func_800EEFD4", "func_800EEFFC", "func_800EF030", "func_800EF04C", "func_800EF080", "func_800EF0B4", "func_800EF11C", "func_800EF174", "func_800EF1B8", "func_800EF214", "func_800EF2A0", "func_800EF334", "func_800EF368", "func_800EF3DC", "func_800EF410", "func_800EF49C", "func_800EF4E4", "func_800EF5A0", "func_800EF6A8", "func_800EF7B0", "func_800EF8BC", "func_800EF934", "func_800EF9A8", "func_800EFA20", "func_800EFA4C", "func_800EFA6C", "func_800EFA88", "func_800EFA98", "func_800EFB24", "func_800EFB58", "func_800EFB8C", "func_800EFBFC", "func_800EFC7C", "func_800EFCD8", "func_800EFD24", "func_800EFD3C", "func_800EFD4C", "func_800EFD60", "func_800EFDE8", "func_800EFE50", "func_800EFED0", "func_800EFFB4", "func_800F0008", "func_800F0064", "func_800F00A4", "func_800F0130", "func_800F018C", "func_800F0274", "func_800F03AC", "func_800F0410", "func_800F0524", "func_800F059C", "func_800F05F8", "func_800F0734", "func_800F0AA4", "func_800F0BD0", "func_800F0C68", "func_800F0CB4", "func_800F0D50", "func_800F0D90", "func_800F0DC0", "func_800F0E00", "func_800F0E28", "func_800F0E44", "func_800F0E7C", "func_800F0EF0", "func_800F0F9C", "func_800F0FC4", "func_800F101C", "func_800F1074", "func_800F10B4", "func_800F1198", "func_800F11E4", "func_800F1214", "func_800F122C", "func_800F1274", "func_800F12D4", "func_800F130C", "func_800F1344", "func_800F13C4", "func_800F13F0", "func_800F1418", "func_800F1434", "func_800F1480", "func_800F14AC", "func_800F14D4", "func_800F14FC", "func_800F1574", "func_800F15C4", "func_800F15F8", "func_800F1660", "func_800F16AC", "func_800F1738", "func_800F1800", "func_800F1828", "func_800F1884", "func_800F18FC", "func_800F1988", "func_800F1A88", "func_800F1AFC", "func_800F1B78", "func_800F1C98", "func_800F1CF0", "func_800F1DCC", "func_800F1DF4", "func_800F1E28", "func_800F1E6C", "func_800F1EA4", "func_800F1F0C", "func_800F1F38", "func_800F1FF0", "func_800F2094", "func_800F20BC", "func_800F2108", "func_800F212C", "func_800F214C", "func_800F2168", "func_800F219C", "func_800F21C4", "mlAbsF", "player_inWater", "player_isStable", "sqrtf"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+notes = "Every field set in the original's order; the transformation is the hand-over's (func_800A3410 runs for real)."

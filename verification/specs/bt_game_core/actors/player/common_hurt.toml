@@ -1,0 +1,83 @@
+# Harness specification for bt_game_core::actors::player::lifecycle::common (the hurt sound)
+# (docs/VERIFICATION.md §4; wave 4c rest, plan g2/common.md C14): func_800A3970, with
+# func_800A392C (the player's position as a local vector into the sound's start), core2/1E7BFA0.c.
+#
+# The cooldown (+0x40 of the common block) is drawn 0 and positive; the interrupt (func_8009E7C8)
+# and the sound's start (func_800C05B8, which answers 0 and not 0) are stubs. The transformation
+# byte is drawn over the ones the sound depends on (0xA, 0xB, 0xD, 0x11) and others; the sound
+# argument over 0 (the transformation's own sound) and others. The position is the player's
+# position block (+0xE4), copied by func_8009C128 for real.
+module = "bt_game_core::actors::player::lifecycle::common"
+tu = "core2/1E7BFA0.c"
+verification = "snapshot"
+callees = "function"
+cases = 600
+
+[[layout]]
+name = "PlayerState"
+size = 0x19C
+fields = [
+  { offset = 0xA0, type = "ptr", name = "common", points_to = "CommonBlock" },
+  { offset = 0xE4, type = "ptr", name = "position", points_to = "PositionBlock" },
+]
+
+[[layout]]
+name = "PlayerStateTable"
+size = 0x19C
+fields = [
+  { offset = 0xA0, type = "ptr", name = "common", points_to = "CommonTable" },
+  { offset = 0xE4, type = "ptr", name = "position", points_to = "PositionBlock" },
+]
+
+[[layout]]
+name = "CommonTable"
+size = 0x58
+fields = [
+  { offset = 0x29, type = "u8", name = "transformation", range = [10, 17], special = [10, 11, 12, 13, 14, 17] },
+  { offset = 0x40, type = "f32", name = "hurt_sound_cooldown", range = [0.0, 0.0] },
+]
+
+[[layout]]
+name = "CommonBlock"
+size = 0x58
+fields = [
+  { offset = 0x29, type = "u8", name = "transformation", special = [0, 1, 0xA, 0xB, 0xC, 0xD, 0x11, 0xFF] },
+  { offset = 0x40, type = "f32", name = "hurt_sound_cooldown", range = [0.0, 10.0], special = [0.0, 0.0, 0.01, 10.0] },
+]
+
+[[layout]]
+name = "PositionBlock"
+size = 0x30
+fields = [
+  { offset = 0x00, type = "f32[3]", name = "current", range = [-1000.0, 1000.0], special = [0.0, 1.0] },
+]
+
+[[function]]
+original = "func_800A3970"
+rust = "hurt_sound"
+allow = ["func_800A392C", "func_800A3274", "func_8009C128", "func_800EE7F8"]
+returns = "i32"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "sound", type = "i32", special = [0, 0, 1, 0x1212, 0x1217, -1] },
+]
+stubs = [
+  { callee = "func_8009E7C8", args = ["ptr", "i32"] },
+  { callee = "func_800C05B8", args = ["i32", "i32", "f32[3]", "i32", "i32", "i32", "i32"], returns = "i32", value = "random_bool" },
+]
+notes = "The cooldown running: 0; else it starts with 10, the transformation 0x11 sends the interrupt 0x1F, the sound is the argument or the transformation's own; true when the start answers non-zero."
+
+[[function]]
+original = "func_800A3970"
+rust = "hurt_sound"
+allow = ["func_800A392C", "func_800A3274", "func_8009C128", "func_800EE7F8"]
+returns = "i32"
+inputs = [
+  { name = "player", type = "PlayerStateTable*" },
+  { name = "sound", type = "i32", range = [0, 0] },
+]
+stubs = [
+  { callee = "func_8009E7C8", args = ["ptr", "i32"] },
+  { callee = "func_800C05B8", args = ["i32", "i32", "f32[3]", "i32", "i32", "i32", "i32"], returns = "i32", value = "random_bool" },
+]
+notes = "Focus: the cooldown 0 and no sound argument, so that the transformation's own sound is played (10, 11, 13, 17 and the others), with the interrupt of 0x11."
