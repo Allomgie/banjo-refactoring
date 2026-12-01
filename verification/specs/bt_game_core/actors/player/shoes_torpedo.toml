@@ -1,6 +1,7 @@
 # Harness specification for bt_game_core::actors::player::abilities::talon_torpedo
 # (docs/VERIFICATION.md §4; wave 4c step K0-c, plan g6/shoes.md C23): the torpedo's restart
-# (bakaztorpedo_entrypoint_3 of overlays/ba/kaztorpedo.c). The block (0x20 bytes) is the object
+# (bakaztorpedo_entrypoint_3 of overlays/ba/kaztorpedo.c) and, wave 4c rest, the block's small
+# accessors _1 (time left), _5 (bend targets), _6 (mode) and _7 (spin rate). The block (0x20 bytes) is the object
 # behind the player's word at +0xB0; the time (+0x10) is set to 20 whatever it was.
 #
 # Verification kind: snapshot (R-6.5); confirmed.
@@ -22,8 +23,11 @@ fields = [
 name = "TorpedoBlock"
 size = 0x20
 fields = [
+  { offset = 0x4, type = "f32", name = "tail_bend_target", range = [-100.0, 100.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x8, type = "f32", name = "body_bend", range = [-100.0, 100.0], special = [0.0, -0.0, 1.0] },
   { offset = 0xC, type = "u8", name = "mode", special = [0, 1, 2, 3, 4, 0xFF] },
   { offset = 0x10, type = "f32", name = "time_left", range = [-100.0, 100.0], special = [0.0, -0.0, 20.0, 0.1] },
+  { offset = 0x18, type = "f32", name = "spin_rate", range = [-1000.0, 1000.0], special = [0.0, -0.0, 360.0] },
 ]
 
 [[function]]
@@ -33,3 +37,40 @@ inputs = [
   { name = "player", type = "PlayerState*" },
 ]
 notes = "The time left becomes 20."
+
+[[function]]
+original = "bakaztorpedo_entrypoint_1"
+rust = "TalonTorpedo::time_left"
+returns = "f32"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+notes = "The time left as it is."
+
+[[function]]
+original = "bakaztorpedo_entrypoint_5"
+rust = "TalonTorpedo::set_bend_targets"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "tail", type = "f32", range = [-100.0, 100.0], special = [0.0, -0.0, 1.0] },
+  { name = "body", type = "f32", range = [-100.0, 100.0], special = [0.0, -0.0, 1.0] },
+]
+notes = "The tail's target and the body's bend."
+
+[[function]]
+original = "bakaztorpedo_entrypoint_6"
+rust = "TalonTorpedo::set_mode"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "mode", type = "i32", range = [0, 255], special = [0, 1, 2, 3, 4, 255] },
+]
+notes = "The mode byte."
+
+[[function]]
+original = "bakaztorpedo_entrypoint_7"
+rust = "TalonTorpedo::set_spin_rate"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "spin_rate", type = "f32", range = [-1000.0, 1000.0], special = [0.0, -0.0, 360.0] },
+]
+notes = "The spin rate."

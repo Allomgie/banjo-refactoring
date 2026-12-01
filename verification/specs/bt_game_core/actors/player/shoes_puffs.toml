@@ -1,0 +1,107 @@
+# Harness specification for bt_game_core::actors::player::abilities::shoes
+# (docs/VERIFICATION.md §4; wave 4c rest of g6/shoes, plan g6/shoes.md C12): the shoes' particle
+# puffs of overlays/ba/shoes.c: bashoes_entrypoint_16 and _17 (the spring puffs), _18 and _19 (the
+# feet's puffs), _20 (the turbo trainers' dust).
+#
+# Each puff hands the address of one of the overlay's own particle records (D_80800AD0, D_80800B4C,
+# D_80800B90, D_80800BD4 of bashoes) to the particle script's start: the file lists the overlay in
+# `overlays` (an address that moves with the overlay). The emitter, the script run, the burst, the
+# model's two points and the main player's yaw are stubs (the port's PuffWorld, one method each);
+# the player's position, its horizontal speed, the remap and the vector from an angle run for real.
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+module = "bt_game_core::actors::player::abilities::shoes"
+tu = "overlays/ba/shoes.c"
+overlays = ["bashoes"]
+verification = "snapshot"
+callees = "function"
+cases = 400
+
+[[layout]]
+name = "PlayerState"
+size = 0x19C
+fields = [
+  { offset = 0xC8, type = "ptr", name = "physics", points_to = "Physics" },
+  { offset = 0xE4, type = "ptr", name = "position", points_to = "PositionBlock" },
+]
+
+[[layout]]
+name = "Physics"
+size = 0xC4
+fields = [
+  { offset = 0x10, type = "f32[3]", name = "velocity", range = [-1500.0, 1500.0], special = [0.0, 0.5, -0.5, 1000.0, 1.0] },
+]
+
+[[layout]]
+name = "PositionBlock"
+size = 0x30
+fields = [
+  { offset = 0x00, type = "f32[3]", name = "current", range = [-10000.0, 10000.0], special = [0.0, -0.0] },
+]
+
+[[function]]
+original = "bashoes_entrypoint_16"
+rust = "spring_puff_small"
+allow = ["func_8009C128", "func_800EE7F8", "func_800136D0", "func_800137F4", "func_80013818", "func_80013B70", "func_800D8FF8", "func_800D9078", "func_800EE97C", "func_800EEAA4", "func_800EEB40", "func_800EEF94", "func_800EEFD4", "func_800EF04C", "func_800EF2A0", "func_800EF934", "func_800EFA20", "func_800EFA4C", "func_800EFB24", "func_800EFB8C", "func_800EFCD8", "func_800EFD24", "func_800EFE50", "func_800F10B4", "func_800F13F0", "func_800F1574", "func_800F15F8", "func_800F1C98", "func_800F1DCC", "func_800F1E6C", "func_800F1EA4", "mlAbsF", "sqrtf", "func_80013620", "func_80013678", "func_80013728", "func_80013788", "func_80013798", "func_800137AC", "func_800137C4", "func_800137D4", "func_800138BC", "func_8001395C", "func_800139F8", "func_80013A5C", "func_80013A7C", "func_80013AA0", "func_80013AAC", "func_80013ABC", "func_800D8F50", "func_800D8F84", "func_800D8FA0", "func_800D8FEC", "func_800D9004", "func_800D902C", "func_800D9058", "func_800D90A4", "func_800D90F8", "func_800D9154", "func_800D91B8", "func_800D91EC", "func_800EE814", "func_800EE830", "func_800EE84C", "func_800EE88C", "func_800EE8CC", "func_800EE8E8", "func_800EE904", "func_800EE940", "func_800EE9EC", "func_800EEAD4", "func_800EEB9C", "func_800EEBF0", "func_800EEC30", "func_800EEC70", "func_800EECE0", "func_800EED58", "func_800EEDA0", "func_800EEDE8", "func_800EEEA8", "func_800EEF24", "func_800EEFFC", "func_800EF030", "func_800EF080", "func_800EF0B4", "func_800EF11C", "func_800EF174", "func_800EF1B8", "func_800EF214", "func_800EF334", "func_800EF368", "func_800EF3DC", "func_800EF410", "func_800EF49C", "func_800EF4E4", "func_800EF5A0", "func_800EF6A8", "func_800EF7B0", "func_800EF8BC", "func_800EF9A8", "func_800EFA6C", "func_800EFA88", "func_800EFA98", "func_800EFB58", "func_800EFBFC", "func_800EFC7C", "func_800EFD3C", "func_800EFD4C", "func_800EFD60", "func_800EFDE8", "func_800EFED0", "func_800EFFB4", "func_800F0008", "func_800F0064", "func_800F00A4", "func_800F0130", "func_800F018C", "func_800F0274", "func_800F03AC", "func_800F0410", "func_800F0524", "func_800F059C", "func_800F05F8", "func_800F0734", "func_800F0AA4", "func_800F0BD0", "func_800F0C68", "func_800F0CB4", "func_800F0D50", "func_800F0D90", "func_800F0DC0", "func_800F0E00", "func_800F0E28", "func_800F0E44", "func_800F0E7C", "func_800F0EF0", "func_800F0F9C", "func_800F0FC4", "func_800F101C", "func_800F1074", "func_800F1198", "func_800F11E4", "func_800F1214", "func_800F122C", "func_800F1274", "func_800F12D4", "func_800F130C", "func_800F1344", "func_800F13C4", "func_800F1418", "func_800F1434", "func_800F1480", "func_800F14AC", "func_800F14D4", "func_800F14FC", "func_800F15C4", "func_800F1660", "func_800F16AC", "func_800F1738", "func_800F1800", "func_800F1828", "func_800F1884", "func_800F18FC", "func_800F1988", "func_800F1A88", "func_800F1AFC", "func_800F1B78", "func_800F1CF0", "func_800F1DF4", "func_800F1E28", "func_800F1F0C", "func_800F1F38", "func_800F1FF0", "func_800F2094", "func_800F20BC", "func_800F2108", "func_800F212C", "func_800F214C", "func_800F2168", "func_800F219C", "func_800F21C4"]
+stubs = [
+  { callee = "func_800B53A4", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_800BABB8", args = ["i32", "f32[3]", "f32[3]", "f32", "ptr"], returns = "i32", value = 0 },
+]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+notes = "A new emitter of 6 and the small record run at the player's position."
+
+[[function]]
+original = "bashoes_entrypoint_17"
+rust = "spring_puff_large"
+allow = ["func_8009C128", "func_800EE7F8", "func_800136D0", "func_800137F4", "func_80013818", "func_80013B70", "func_800D8FF8", "func_800D9078", "func_800EE97C", "func_800EEAA4", "func_800EEB40", "func_800EEF94", "func_800EEFD4", "func_800EF04C", "func_800EF2A0", "func_800EF934", "func_800EFA20", "func_800EFA4C", "func_800EFB24", "func_800EFB8C", "func_800EFCD8", "func_800EFD24", "func_800EFE50", "func_800F10B4", "func_800F13F0", "func_800F1574", "func_800F15F8", "func_800F1C98", "func_800F1DCC", "func_800F1E6C", "func_800F1EA4", "mlAbsF", "sqrtf", "func_80013620", "func_80013678", "func_80013728", "func_80013788", "func_80013798", "func_800137AC", "func_800137C4", "func_800137D4", "func_800138BC", "func_8001395C", "func_800139F8", "func_80013A5C", "func_80013A7C", "func_80013AA0", "func_80013AAC", "func_80013ABC", "func_800D8F50", "func_800D8F84", "func_800D8FA0", "func_800D8FEC", "func_800D9004", "func_800D902C", "func_800D9058", "func_800D90A4", "func_800D90F8", "func_800D9154", "func_800D91B8", "func_800D91EC", "func_800EE814", "func_800EE830", "func_800EE84C", "func_800EE88C", "func_800EE8CC", "func_800EE8E8", "func_800EE904", "func_800EE940", "func_800EE9EC", "func_800EEAD4", "func_800EEB9C", "func_800EEBF0", "func_800EEC30", "func_800EEC70", "func_800EECE0", "func_800EED58", "func_800EEDA0", "func_800EEDE8", "func_800EEEA8", "func_800EEF24", "func_800EEFFC", "func_800EF030", "func_800EF080", "func_800EF0B4", "func_800EF11C", "func_800EF174", "func_800EF1B8", "func_800EF214", "func_800EF334", "func_800EF368", "func_800EF3DC", "func_800EF410", "func_800EF49C", "func_800EF4E4", "func_800EF5A0", "func_800EF6A8", "func_800EF7B0", "func_800EF8BC", "func_800EF9A8", "func_800EFA6C", "func_800EFA88", "func_800EFA98", "func_800EFB58", "func_800EFBFC", "func_800EFC7C", "func_800EFD3C", "func_800EFD4C", "func_800EFD60", "func_800EFDE8", "func_800EFED0", "func_800EFFB4", "func_800F0008", "func_800F0064", "func_800F00A4", "func_800F0130", "func_800F018C", "func_800F0274", "func_800F03AC", "func_800F0410", "func_800F0524", "func_800F059C", "func_800F05F8", "func_800F0734", "func_800F0AA4", "func_800F0BD0", "func_800F0C68", "func_800F0CB4", "func_800F0D50", "func_800F0D90", "func_800F0DC0", "func_800F0E00", "func_800F0E28", "func_800F0E44", "func_800F0E7C", "func_800F0EF0", "func_800F0F9C", "func_800F0FC4", "func_800F101C", "func_800F1074", "func_800F1198", "func_800F11E4", "func_800F1214", "func_800F122C", "func_800F1274", "func_800F12D4", "func_800F130C", "func_800F1344", "func_800F13C4", "func_800F1418", "func_800F1434", "func_800F1480", "func_800F14AC", "func_800F14D4", "func_800F14FC", "func_800F15C4", "func_800F1660", "func_800F16AC", "func_800F1738", "func_800F1800", "func_800F1828", "func_800F1884", "func_800F18FC", "func_800F1988", "func_800F1A88", "func_800F1AFC", "func_800F1B78", "func_800F1CF0", "func_800F1DF4", "func_800F1E28", "func_800F1F0C", "func_800F1F38", "func_800F1FF0", "func_800F2094", "func_800F20BC", "func_800F2108", "func_800F212C", "func_800F214C", "func_800F2168", "func_800F219C", "func_800F21C4"]
+stubs = [
+  { callee = "func_800B53A4", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_800BABB8", args = ["i32", "f32[3]", "f32[3]", "f32", "ptr"], returns = "i32", value = 0 },
+]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+notes = "A new emitter of 30 and the large record run at the player's position."
+
+[[function]]
+original = "bashoes_entrypoint_18"
+rust = "left_foot_puff"
+allow = ["func_800EE7F8", "func_800136D0", "func_800137F4", "func_80013818", "func_80013B70", "func_800D8FF8", "func_800D9078", "func_800EE97C", "func_800EEAA4", "func_800EEB40", "func_800EEF94", "func_800EEFD4", "func_800EF04C", "func_800EF2A0", "func_800EF934", "func_800EFA20", "func_800EFA4C", "func_800EFB24", "func_800EFB8C", "func_800EFCD8", "func_800EFD24", "func_800EFE50", "func_800F10B4", "func_800F13F0", "func_800F1574", "func_800F15F8", "func_800F1C98", "func_800F1DCC", "func_800F1E6C", "func_800F1EA4", "mlAbsF", "sqrtf", "func_80013620", "func_80013678", "func_80013728", "func_80013788", "func_80013798", "func_800137AC", "func_800137C4", "func_800137D4", "func_800138BC", "func_8001395C", "func_800139F8", "func_80013A5C", "func_80013A7C", "func_80013AA0", "func_80013AAC", "func_80013ABC", "func_800D8F50", "func_800D8F84", "func_800D8FA0", "func_800D8FEC", "func_800D9004", "func_800D902C", "func_800D9058", "func_800D90A4", "func_800D90F8", "func_800D9154", "func_800D91B8", "func_800D91EC", "func_800EE814", "func_800EE830", "func_800EE84C", "func_800EE88C", "func_800EE8CC", "func_800EE8E8", "func_800EE904", "func_800EE940", "func_800EE9EC", "func_800EEAD4", "func_800EEB9C", "func_800EEBF0", "func_800EEC30", "func_800EEC70", "func_800EECE0", "func_800EED58", "func_800EEDA0", "func_800EEDE8", "func_800EEEA8", "func_800EEF24", "func_800EEFFC", "func_800EF030", "func_800EF080", "func_800EF0B4", "func_800EF11C", "func_800EF174", "func_800EF1B8", "func_800EF214", "func_800EF334", "func_800EF368", "func_800EF3DC", "func_800EF410", "func_800EF49C", "func_800EF4E4", "func_800EF5A0", "func_800EF6A8", "func_800EF7B0", "func_800EF8BC", "func_800EF9A8", "func_800EFA6C", "func_800EFA88", "func_800EFA98", "func_800EFB58", "func_800EFBFC", "func_800EFC7C", "func_800EFD3C", "func_800EFD4C", "func_800EFD60", "func_800EFDE8", "func_800EFED0", "func_800EFFB4", "func_800F0008", "func_800F0064", "func_800F00A4", "func_800F0130", "func_800F018C", "func_800F0274", "func_800F03AC", "func_800F0410", "func_800F0524", "func_800F059C", "func_800F05F8", "func_800F0734", "func_800F0AA4", "func_800F0BD0", "func_800F0C68", "func_800F0CB4", "func_800F0D50", "func_800F0D90", "func_800F0DC0", "func_800F0E00", "func_800F0E28", "func_800F0E44", "func_800F0E7C", "func_800F0EF0", "func_800F0F9C", "func_800F0FC4", "func_800F101C", "func_800F1074", "func_800F1198", "func_800F11E4", "func_800F1214", "func_800F122C", "func_800F1274", "func_800F12D4", "func_800F130C", "func_800F1344", "func_800F13C4", "func_800F1418", "func_800F1434", "func_800F1480", "func_800F14AC", "func_800F14D4", "func_800F14FC", "func_800F15C4", "func_800F1660", "func_800F16AC", "func_800F1738", "func_800F1800", "func_800F1828", "func_800F1884", "func_800F18FC", "func_800F1988", "func_800F1A88", "func_800F1AFC", "func_800F1B78", "func_800F1CF0", "func_800F1DF4", "func_800F1E28", "func_800F1F0C", "func_800F1F38", "func_800F1FF0", "func_800F2094", "func_800F20BC", "func_800F2108", "func_800F212C", "func_800F214C", "func_800F2168", "func_800F219C", "func_800F21C4"]
+stubs = [
+  { callee = "func_800B53A4", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_80092E08", args = ["ptr", { out = "f32[3]", range = [-10000.0, 10000.0], special = [0.0, -0.0] }] },
+  { callee = "func_800BABB8", args = ["i32", "f32[3]", "f32[3]", "f32", "ptr"], returns = "i32", value = 0 },
+]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+notes = "A new emitter of 10, the left foot's point lowered by 30, the foot record run there."
+
+[[function]]
+original = "bashoes_entrypoint_19"
+rust = "right_foot_puff"
+allow = ["func_800EE7F8", "func_800136D0", "func_800137F4", "func_80013818", "func_80013B70", "func_800D8FF8", "func_800D9078", "func_800EE97C", "func_800EEAA4", "func_800EEB40", "func_800EEF94", "func_800EEFD4", "func_800EF04C", "func_800EF2A0", "func_800EF934", "func_800EFA20", "func_800EFA4C", "func_800EFB24", "func_800EFB8C", "func_800EFCD8", "func_800EFD24", "func_800EFE50", "func_800F10B4", "func_800F13F0", "func_800F1574", "func_800F15F8", "func_800F1C98", "func_800F1DCC", "func_800F1E6C", "func_800F1EA4", "mlAbsF", "sqrtf", "func_80013620", "func_80013678", "func_80013728", "func_80013788", "func_80013798", "func_800137AC", "func_800137C4", "func_800137D4", "func_800138BC", "func_8001395C", "func_800139F8", "func_80013A5C", "func_80013A7C", "func_80013AA0", "func_80013AAC", "func_80013ABC", "func_800D8F50", "func_800D8F84", "func_800D8FA0", "func_800D8FEC", "func_800D9004", "func_800D902C", "func_800D9058", "func_800D90A4", "func_800D90F8", "func_800D9154", "func_800D91B8", "func_800D91EC", "func_800EE814", "func_800EE830", "func_800EE84C", "func_800EE88C", "func_800EE8CC", "func_800EE8E8", "func_800EE904", "func_800EE940", "func_800EE9EC", "func_800EEAD4", "func_800EEB9C", "func_800EEBF0", "func_800EEC30", "func_800EEC70", "func_800EECE0", "func_800EED58", "func_800EEDA0", "func_800EEDE8", "func_800EEEA8", "func_800EEF24", "func_800EEFFC", "func_800EF030", "func_800EF080", "func_800EF0B4", "func_800EF11C", "func_800EF174", "func_800EF1B8", "func_800EF214", "func_800EF334", "func_800EF368", "func_800EF3DC", "func_800EF410", "func_800EF49C", "func_800EF4E4", "func_800EF5A0", "func_800EF6A8", "func_800EF7B0", "func_800EF8BC", "func_800EF9A8", "func_800EFA6C", "func_800EFA88", "func_800EFA98", "func_800EFB58", "func_800EFBFC", "func_800EFC7C", "func_800EFD3C", "func_800EFD4C", "func_800EFD60", "func_800EFDE8", "func_800EFED0", "func_800EFFB4", "func_800F0008", "func_800F0064", "func_800F00A4", "func_800F0130", "func_800F018C", "func_800F0274", "func_800F03AC", "func_800F0410", "func_800F0524", "func_800F059C", "func_800F05F8", "func_800F0734", "func_800F0AA4", "func_800F0BD0", "func_800F0C68", "func_800F0CB4", "func_800F0D50", "func_800F0D90", "func_800F0DC0", "func_800F0E00", "func_800F0E28", "func_800F0E44", "func_800F0E7C", "func_800F0EF0", "func_800F0F9C", "func_800F0FC4", "func_800F101C", "func_800F1074", "func_800F1198", "func_800F11E4", "func_800F1214", "func_800F122C", "func_800F1274", "func_800F12D4", "func_800F130C", "func_800F1344", "func_800F13C4", "func_800F1418", "func_800F1434", "func_800F1480", "func_800F14AC", "func_800F14D4", "func_800F14FC", "func_800F15C4", "func_800F1660", "func_800F16AC", "func_800F1738", "func_800F1800", "func_800F1828", "func_800F1884", "func_800F18FC", "func_800F1988", "func_800F1A88", "func_800F1AFC", "func_800F1B78", "func_800F1CF0", "func_800F1DF4", "func_800F1E28", "func_800F1F0C", "func_800F1F38", "func_800F1FF0", "func_800F2094", "func_800F20BC", "func_800F2108", "func_800F212C", "func_800F214C", "func_800F2168", "func_800F219C", "func_800F21C4"]
+stubs = [
+  { callee = "func_800B53A4", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_80092E2C", args = ["ptr", { out = "f32[3]", range = [-10000.0, 10000.0], special = [0.0, -0.0] }] },
+  { callee = "func_800BABB8", args = ["i32", "f32[3]", "f32[3]", "f32", "ptr"], returns = "i32", value = 0 },
+]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+notes = "A new emitter of 10, the right foot's point lowered by 30, the foot record run there."
+
+[[function]]
+original = "bashoes_entrypoint_20"
+rust = "turbo_dust"
+allow = ["func_8009C128", "func_8009BB5C", "func_800F10B4", "func_800EFCD8", "sqrtf", "func_800EE7F8", "func_800136D0", "func_800137F4", "func_80013818", "func_80013B70", "func_800D8FF8", "func_800D9078", "func_800EE97C", "func_800EEAA4", "func_800EEB40", "func_800EEF94", "func_800EEFD4", "func_800EF04C", "func_800EF2A0", "func_800EF934", "func_800EFA20", "func_800EFA4C", "func_800EFB24", "func_800EFB8C", "func_800EFD24", "func_800EFE50", "func_800F13F0", "func_800F1574", "func_800F15F8", "func_800F1C98", "func_800F1DCC", "func_800F1E6C", "func_800F1EA4", "mlAbsF", "func_80013620", "func_80013678", "func_80013728", "func_80013788", "func_80013798", "func_800137AC", "func_800137C4", "func_800137D4", "func_800138BC", "func_8001395C", "func_800139F8", "func_80013A5C", "func_80013A7C", "func_80013AA0", "func_80013AAC", "func_80013ABC", "func_800D8F50", "func_800D8F84", "func_800D8FA0", "func_800D8FEC", "func_800D9004", "func_800D902C", "func_800D9058", "func_800D90A4", "func_800D90F8", "func_800D9154", "func_800D91B8", "func_800D91EC", "func_800EE814", "func_800EE830", "func_800EE84C", "func_800EE88C", "func_800EE8CC", "func_800EE8E8", "func_800EE904", "func_800EE940", "func_800EE9EC", "func_800EEAD4", "func_800EEB9C", "func_800EEBF0", "func_800EEC30", "func_800EEC70", "func_800EECE0", "func_800EED58", "func_800EEDA0", "func_800EEDE8", "func_800EEEA8", "func_800EEF24", "func_800EEFFC", "func_800EF030", "func_800EF080", "func_800EF0B4", "func_800EF11C", "func_800EF174", "func_800EF1B8", "func_800EF214", "func_800EF334", "func_800EF368", "func_800EF3DC", "func_800EF410", "func_800EF49C", "func_800EF4E4", "func_800EF5A0", "func_800EF6A8", "func_800EF7B0", "func_800EF8BC", "func_800EF9A8", "func_800EFA6C", "func_800EFA88", "func_800EFA98", "func_800EFB58", "func_800EFBFC", "func_800EFC7C", "func_800EFD3C", "func_800EFD4C", "func_800EFD60", "func_800EFDE8", "func_800EFED0", "func_800EFFB4", "func_800F0008", "func_800F0064", "func_800F00A4", "func_800F0130", "func_800F018C", "func_800F0274", "func_800F03AC", "func_800F0410", "func_800F0524", "func_800F059C", "func_800F05F8", "func_800F0734", "func_800F0AA4", "func_800F0BD0", "func_800F0C68", "func_800F0CB4", "func_800F0D50", "func_800F0D90", "func_800F0DC0", "func_800F0E00", "func_800F0E28", "func_800F0E44", "func_800F0E7C", "func_800F0EF0", "func_800F0F9C", "func_800F0FC4", "func_800F101C", "func_800F1074", "func_800F1198", "func_800F11E4", "func_800F1214", "func_800F122C", "func_800F1274", "func_800F12D4", "func_800F130C", "func_800F1344", "func_800F13C4", "func_800F1418", "func_800F1434", "func_800F1480", "func_800F14AC", "func_800F14D4", "func_800F14FC", "func_800F15C4", "func_800F1660", "func_800F16AC", "func_800F1738", "func_800F1800", "func_800F1828", "func_800F1884", "func_800F18FC", "func_800F1988", "func_800F1A88", "func_800F1AFC", "func_800F1B78", "func_800F1CF0", "func_800F1DF4", "func_800F1E28", "func_800F1F0C", "func_800F1F38", "func_800F1FF0", "func_800F2094", "func_800F20BC", "func_800F2108", "func_800F212C", "func_800F214C", "func_800F2168", "func_800F219C", "func_800F21C4"]
+stubs = [
+  { callee = "func_80090010", args = [], returns = "f32", value = "random" },
+  { callee = "func_800BBCB8", args = ["f32[3]", "i32", "f32", "i32", "ptr"] },
+]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+notes = "The dust at the player pushed along the main player's yaw by 10 to 50 (from the speed) and raised by 6."

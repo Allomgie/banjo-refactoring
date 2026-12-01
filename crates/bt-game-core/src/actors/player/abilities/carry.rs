@@ -28,6 +28,14 @@ impl Carry {
     pub fn held(&self) -> Option<MarkerId> {
         self.held
     }
+
+    /// Sets the carried item's offsets: the height it is lifted by and the yaw it is turned by
+    /// (`bahold_entrypoint_7`; the original calls the second parameter `unk_4`).
+    #[doc(alias = "bahold_entrypoint_7")]
+    pub fn set_offsets(&mut self, height: f32, yaw_offset: f32) {
+        self.height = height;
+        self.yaw_offset = yaw_offset;
+    }
 }
 
 impl<W: AnimationEvaluator> Player<W> {
@@ -72,6 +80,41 @@ pub fn place_carried<W: PlayersState + ActorWorld + AppearanceWorld>(
         actor.position = position;
         actor.rotation.y = rotation.y;
     }
+}
+
+/// The lifecycle's init (`bahold_entrypoint_1`): nothing is carried, the item is not kept and the
+/// offsets are 0.
+#[doc(alias = "bahold_entrypoint_1")]
+pub fn init_carry<W: PlayersState>(world: &mut W, player: PlayerSlot) {
+    let player = world.player_mut(player);
+    player.set_carried(None);
+    player.carry.kept = false;
+    player.carry.set_offsets(0.0, 0.0);
+}
+
+/// The lifecycle's free (`bahold_entrypoint_2`): the original's body is empty, the step is kept.
+#[doc(alias = "bahold_entrypoint_2")]
+pub fn free_carry<W: PlayersState>(_world: &mut W, _player: PlayerSlot) {}
+
+/// The lifecycle's update (`bahold_entrypoint_3`): a carried item that was not kept since the
+/// last update is let go of; a kept one is put where it is carried and the keeping ends.
+///
+/// # Panics
+/// As [`place_carried`] for a marker without an actor.
+#[doc(alias = "bahold_entrypoint_3")]
+pub fn update_carry<W: PlayersState + ActorWorld + AppearanceWorld>(
+    world: &mut W,
+    player: PlayerSlot,
+) {
+    if world.player(player).carry.held.is_none() {
+        return;
+    }
+    if !world.player(player).carry.kept {
+        world.player_mut(player).set_carried(None);
+        return;
+    }
+    place_carried(world, player);
+    world.player_mut(player).carry.kept = false;
 }
 
 /// Lets go of what the player carries (`bahold_entrypoint_4`).

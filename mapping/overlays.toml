@@ -532,10 +532,10 @@ summary = "Flame-thrower beam (PlayerState+0x84): origin/direction/length of the
 confidence = "high"
 evidence = "Particle manager/emitters (1E8DFA0 func_800B53A4/5450/5534, 1E93440), point lights in core2/1EA1DA0 (func_800C8A98/8B84/8CB8/8E54/8E84/8F64/8FE0), sfx 1E9A960, func_8008EEC4 area attack (1E68670), func_800BF8E4 (map model, light budget). Only caller ba/flamethrower.c."
 merge_with = ["overlays/ba/flamethrower.c"]
-rust_notes = "Owned emitter/light/sfx handles with Drop; the 7- and 2x2-point sampling along the line is pure geometry."
+rust_notes = "Owned emitter/light/sfx handles with Drop; the 7- and 2x2-point sampling along the line is pure geometry. Wave 4c rest of g6/shoes (worker w2): the beam's setters, burst, sprite, set-up, free and frame (baflameline_entrypoint_1 to _7, func_80800184_baflameline) over the narrow trait FlameWorld; spec shoes_flame.toml; 0 mismatches in the oracle."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -555,10 +555,10 @@ summary = "Flame-thrower controller (PlayerState+0x88): state machine off / star
 confidence = "high"
 evidence = "Only calls _baflameline_entrypoint_1..7 and func_800F15F8 (approach). Callers bs/bkflamethrower.c and bs/kaz/flamethrower.c."
 merge_with = ["overlays/ba/flameline.c"]
-rust_notes = "Callback for origin/direction (+0x0) -> closure or trait method of the calling state; states -> enum."
+rust_notes = "Callback for origin/direction (+0x0) -> closure or trait method of the calling state; states -> enum. Wave 4c rest of g6/shoes (worker w2): the flamethrower's mode machine and its five entry points (baflamethrower_entrypoint_1 to _5, func_80800008_baflamethrower, func_80800088_baflamethrower); the ray callback is the enum FlameRaySource, asked of FlameWorld::flame_ray; spec shoes_flame.toml; 0 mismatches in the oracle."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -655,10 +655,10 @@ summary = "Carried-object component ('bahold', PlayerState+0x9C): holds the acto
 confidence = "high"
 evidence = "func_80106790 (actor array lookup 1EDFED0) writes the actor's position/yaw; func_80092D44 bone position (1E6B900), func_8009ADF0(self, 0xE, on). Callers: core2/1E68670 (pick-up/spawn held actor), 1E72180, 1E72EA0, 1ECE0B0, bs/carry.c, bs/throw.c."
 merge_with = []
-rust_notes = "Held actor as an actor handle (Option<ActorId>) instead of a raw pointer; the bitfield write into the actor struct becomes a method on the actor. Wave 4c step K1b (worker w5) ported shoes (bahold_entrypoint_4, bahold_entrypoint_6; spec shoes_carry_hold.toml); 0 mismatches in the oracle."
+rust_notes = "Held actor as an actor handle (Option<ActorId>) instead of a raw pointer; the bitfield write into the actor struct becomes a method on the actor. Wave 4c step K1b (worker w5) ported shoes (bahold_entrypoint_4, bahold_entrypoint_6; spec shoes_carry_hold.toml); 0 mismatches in the oracle. Wave 4c rest of g6/shoes (worker w2): init_carry, free_carry, update_carry and Carry::set_offsets (bahold_entrypoint_1, _2, _3, _7); spec shoes_carry_life.toml; 0 mismatches in the oracle."
 asm_only = []
 open_questions = "May be merged into the abilities leaf that receives the hold part of core2/1E68670.c."
-status = "in_progress"
+status = "ported"
 verification = "snapshot"
 
 [[tu.target]]
@@ -699,11 +699,11 @@ summary = "Talon Torpedo state data (PlayerState+0xB0): remaining torpedo time (
 confidence = "high"
 evidence = "func_8009EA08/func_8009EA88 (player globals 1E78170, saved speed), func_8009D454 sfx (1E76CC0), func_800C2FDC sfx free. Callers bs/kaz/torpedo.c (entrypoints 1-8) and ba/duo.c (entrypoint_3 when Kazooie is spawned as torpedo)."
 merge_with = []
-rust_notes = "Plain struct owned by the torpedo state."
+rust_notes = "Plain struct owned by the torpedo state. Wave 4c rest of g6/shoes (worker w2): the accessors, leave_talon_torpedo, enter_talon_torpedo and update_talon_torpedo (bakaztorpedo_entrypoint_1, _2, _4 to _8) over the narrow trait TorpedoWorld; specs shoes_torpedo.toml and shoes_torpedo_life.toml; 0 mismatches in the oracle."
 asm_only = []
 open_questions = "What the time limit means for gameplay (forced exit when it runs out is handled in bs/kaz/torpedo.c, not checked). Meaning of music/jingle 0x19 at time-out."
 asm_review_note = "bakaztorpedo_entrypoint_8 shows +0x10 is a countdown timer with a HUD display, not a speed; summary corrected."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 
 [[tu.target]]
@@ -1029,10 +1029,10 @@ summary = "Special shoes (PlayerState+0x10C): turbo trainers, springy step shoes
 confidence = "high"
 evidence = "baflag 0x10/0x37/0x38, bastatetimer 3, _baalarm_new/_free/_entrypoint_3, func_800A0DB8 (feet model, 1E79FD0), func_800C77DC zone music / func_800FC660 special track, func_8009DE38 sfx 0x3EB/0x459D, particles 1E93440. Callers: core2/1E66990, 1E72180, 1E72EA0, 1E7BFA0, 1ECD170, 1ECE0B0, ba/duo.c, ba/setup.c, ba/shoessuck.c, bs/btrot.c, bs/kaz.c, bs/kaz/*.c."
 merge_with = ["overlays/ba/shoessuck.c"]
-rust_notes = "Mode -> enum Shoes { None, Available, Turbo, Springy, ClawClamber }; the mode-change callback (+0x8) becomes an observer."
+rust_notes = "Mode -> enum Shoes { None, Available, Turbo, Springy, ClawClamber }; the mode-change callback (+0x8) becomes an observer. Wave 4c rest of g6/shoes (worker w2): the accessors, set_shoes with its three private steps, the lifecycle (init, free, the two state hooks), the update, the puffs and the dust (bashoes_entrypoint_2 to _20 and func_80800020 to func_80800180); the world's services are the narrow traits ShoesWorld, ZoneMusic, PuffWorld; specs shoes.toml, shoes_worn.toml, shoes_puffs.toml; 0 mismatches in the oracle."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 
 [[tu.target]]
@@ -1051,10 +1051,10 @@ summary = "Claw clamber boots wall attach: probes 8 directions for steep walls, 
 confidence = "high"
 evidence = "func_800C6A7C ray tests (collision dispatch 1EA0210), _gccubesearch_entrypoint_1/5, _gspropctrl_entrypoint_11, _glsplinefind_entrypoint_3, func_800C7A68/82CC spline API, _bamovespline_entrypoint_0/4/7/8/9, _bashoes_entrypoint_9/10/11. Callers bs/btrot.c and bs/kaz/shoessuckspline.c."
 merge_with = ["overlays/ba/shoes.c"]
-rust_notes = "Keep the 8-direction probe table as const data; orientation maths is pure."
+rust_notes = "Keep the 8-direction probe table as const data; orientation maths is pure. Wave 4c rest of g6/shoes (worker w2): wall_normal, clamber_exit_point, enter_wall_walk, leave_wall_walk, update_wall_walk and attach_to_clamber (bashoessuck_entrypoint_0 to _5) over the narrow trait ClamberWorld; the probe table and the marker ids are ROM content behind it (the specification draws the probe table as case data); spec shoes_suck.toml; 0 mismatches in the oracle."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
