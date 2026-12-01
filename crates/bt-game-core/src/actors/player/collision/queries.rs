@@ -5,20 +5,25 @@
 //! `func_8009588C`, `func_80096394`, `func_8009640C`, `func_80096434`, `func_80096440`,
 //! `func_8009646C`, `func_800964D0`, `func_8009650C`, `func_80096518`, `func_80096524`,
 //! `func_800965D4`); the others (the forwards to the tracker, the rest of the block's own) are the
-//! plan's rest.
+//! plan's rest, which wave 4c's rest of `g4/collision` ports (the keep-position byte, the mode,
+//! the three flags, the tracker's setters and the vertices, colours, owner and water triangle,
+//! the two heights above the floor).
 //!
 //! The original's getters take the player and read the block through the word at +0x94; here the
 //! block is the receiver. The mover state's fields (the first 0x58 bytes of the block) are 4b's
 //! `MoverState`; its names for them are used.
 
-use super::{Medium, PlayerCollision};
+use super::{CollisionMode, Medium, PlayerCollision};
 use crate::actors::framework::markers::MarkerId;
-use crate::actors::player::{PlayerSlot, PlayersState};
+use crate::actors::framework::world::AssetRef;
+use crate::actors::player::{Player, PlayerSlot, PlayersState};
 use crate::subsystems::collision::CollisionState;
 use crate::subsystems::collision::queries::{SurfaceKind, surface_kind as kind_of};
-use crate::world::spatial::SurfaceFlags;
+use crate::world::spatial::{CollisionTriangle, SurfaceFlags};
+use bt_core::math::scalar::max_f32;
 use bt_core::math::trig::arccos_degrees;
 use bt_core::math::vec3::Vec3;
+use bt_render::animation::AnimationEvaluator;
 
 impl<W> PlayerCollision<W> {
     /// The size the sweep uses, as `(lift, radius)` (`func_80095870`: the original hands out the two
@@ -151,6 +156,100 @@ impl<W> PlayerCollision<W> {
     #[doc(alias = "func_800966BC")]
     pub fn water_flags(&self) -> SurfaceFlags {
         self.tracker.water_flags()
+    }
+
+    /// The byte that makes the update put the player back (`func_80095898`).
+    #[doc(alias = "func_80095898")]
+    pub fn keep_position(&self) -> u8 {
+        self.keep_position
+    }
+
+    /// The collision mode (`func_80096388`).
+    #[doc(alias = "func_80096388")]
+    pub fn mode(&self) -> CollisionMode {
+        self.mode
+    }
+
+    /// Whether the player was held at the water's surface this frame (`func_80096500`).
+    #[doc(alias = "func_80096500")]
+    pub fn clamped(&self) -> bool {
+        self.clamped
+    }
+
+    /// Whether the sweep hit something three frames running (`func_80096530`).
+    #[doc(alias = "func_80096530")]
+    pub fn hit_three_times(&self) -> bool {
+        self.hit_count == 3
+    }
+
+    /// Whether the update ran this frame (`func_800965C8`).
+    #[doc(alias = "func_800965C8")]
+    pub fn active(&self) -> bool {
+        self.active
+    }
+
+    /// Sets the floor the tracker treats as wading (`func_800962B0`).
+    #[doc(alias = "func_800962B0")]
+    pub fn set_wading_floor(&mut self, value: u8) {
+        self.tracker.set_wading_floor(value);
+    }
+
+    /// Restarts the tracker (`func_80096704`).
+    #[doc(alias = "func_80096704")]
+    pub fn restart_tracker(&mut self) {
+        self.tracker.restart();
+    }
+
+    /// Makes the tracker search again (`func_8009679C`).
+    #[doc(alias = "func_8009679C")]
+    pub fn search_again(&mut self) {
+        self.tracker.search_again();
+    }
+
+    /// The colours of the floor triangle's three vertices (`func_800965E0`).
+    #[doc(alias = "func_800965E0")]
+    pub fn floor_colours(&self) -> [[u8; 4]; 3] {
+        self.tracker.floor_colours()
+    }
+
+    /// The three vertices of the floor triangle (`func_80096604`).
+    #[doc(alias = "func_80096604")]
+    pub fn floor_vertices(&self) -> [Vec3; 3] {
+        self.tracker.floor_vertices()
+    }
+
+    /// The floor triangle's reserved half word (`func_8009664C`).
+    #[doc(alias = "func_8009664C")]
+    pub fn floor_reserved(&self) -> u16 {
+        self.tracker.floor_reserved()
+    }
+
+    /// What owns the floor triangle (`func_80096670`).
+    #[doc(alias = "func_80096670")]
+    pub fn floor_owner(&self) -> Option<AssetRef> {
+        self.tracker.floor_owner()
+    }
+
+    /// The water triangle under the player (`func_800966E0`).
+    #[doc(alias = "func_800966E0")]
+    pub fn water_triangle(&self) -> CollisionTriangle {
+        self.tracker.water_triangle()
+    }
+}
+
+impl<W: AnimationEvaluator> Player<W> {
+    /// How high the player is above the floor (`func_800962D4`).
+    #[doc(alias = "func_800962D4")]
+    pub fn height_above_floor(&self) -> f32 {
+        self.position.y() - self.collision.tracker.floor_height()
+    }
+
+    /// How high the player is above the higher of the floor and the water's surface
+    /// (`func_8009630C`).
+    #[doc(alias = "func_8009630C")]
+    pub fn height_above_floor_or_water(&self) -> f32 {
+        let floor = self.collision.tracker.floor_height();
+        self.position.y() - max_f32(floor, self.collision.tracker.water_height())
     }
 }
 

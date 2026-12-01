@@ -1818,11 +1818,10 @@ summary = "Player collision component at PlayerState+0x94 (size 0xAC): owns a fl
 confidence = "high"
 evidence = "LocalCollision struct at +0x94 (floor ptr, radius/height 80/35 target and current, hit flags, triangle copy, position/previous/delta, mode9C). Sweep via func_800D4584 and floor object API func_800C5A38/C670C/C6784/C67D8/C68E8 (1E9F060); gated by mask bit 4 (func_80091E80) and func_8008E454. Modes dispatch to func_800978A4 (ledge, 1E700B0), func_80095798 (climb clamp using 1E71B00 getters), _bahitspline. Medium written by func_80096254 (1 air, 2 ground, 3 water, 4 surface type 0x18) and read by 1E6E760. Very wide caller set: baphysics, 1ECD170, 1ECE0B0, 1E7B250, many bs overlays (fly, glide, torpedo, ledge, swim)."
 merge_with = ["core2/1E700B0.c"]
-rust_notes = "Function-pointer fields at +0xC/+0x10 (func_80095A6C/func_80095A64 callbacks) -> trait/closure. Mode -> enum CollisionMode with match. Floor object is heap-allocated and defragged (func_80096728/func_800C5BC4) -> owned struct, defrag disappears. File was split from 1E700B0 only for byte-matching (.rodata boundary); in Rust the split is by concern (collision vs ledge). Wave 4c step K1b (worker w5) ported collision (func_800963E4, func_80096694; spec collision_k1b_kind.toml, collision_tracker.toml); 0 mismatches in the oracle."
+rust_notes = "Function-pointer fields at +0xC/+0x10 (func_80095A6C/func_80095A64 callbacks) -> trait/closure. Mode -> enum CollisionMode with match. Floor object is heap-allocated and defragged (func_80096728/func_800C5BC4) -> owned struct, defrag disappears. File was split from 1E700B0 only for byte-matching (.rodata boundary); in Rust the split is by concern (collision vs ledge). Wave 4c step K1b (worker w5) ported collision (func_800963E4, func_80096694; spec collision_k1b_kind.toml, collision_tracker.toml); 0 mismatches in the oracle. Wave 4c rest of g4/collision (worker w5) ported the other 34 functions (collision.rs, collision/queries.rs; specs collision_rest_*.toml): the update's services are the narrow trait CollisionBounds; func_80095790, func_80095C10 and func_80096728 are dropped (D-20); 0 mismatches in the oracle."
 open_questions = "Mode numbers 1/3/4/8/9 are not named; func_800D4584 internals (in 1EADCF0?) belong to world::spatial and were not inspected."
-status = "in_progress"
+status = "ported"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::actors::player::collision"
