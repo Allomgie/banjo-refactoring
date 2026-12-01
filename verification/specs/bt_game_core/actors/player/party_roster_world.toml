@@ -131,3 +131,34 @@ stubs = [
   { callee = "func_800A91A8", args = ["i32"] },
 ]
 notes = "The slot becomes the main player and its view is shown."
+
+# --- func_800F61E4
+[[function]]
+original = "func_800F61E4"
+rust = "spawn_player"
+returns = "i32"
+allow = ["func_800F6140", "bakey_setControllerIndex", "func_800BCCF4", "func_800BD268", "func_800BD28C"]
+inputs = []
+stubs = [
+  { callee = "func_800A907C", args = ["i32", "i32", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800A9768", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_800A93F8", args = ["i32"], returns = "i32" },
+  { callee = "func_800A93E4", args = ["i32"], returns = "i32" },
+  { callee = "func_800F43A8", args = ["i32"], returns = "ptr", object = "PlayerState*" },
+]
+notes = "func_800F6140 for the controller -1 (the stub answers 0 or 1)."
+
+[[function]]
+original = "func_800F61E4"
+rust = "spawn_player"
+returns = "i32"
+allow = ["func_800F6140", "bakey_setControllerIndex", "func_800BCCF4", "func_800BD268", "func_800BD28C"]
+inputs = []
+stubs = [
+  { callee = "func_800A907C", args = ["i32", "i32", "i32"], returns = "i32", value = -1 },
+  { callee = "func_800A9768", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_800A93F8", args = ["i32"], returns = "i32" },
+  { callee = "func_800A93E4", args = ["i32"], returns = "i32" },
+  { callee = "func_800F43A8", args = ["i32"], returns = "ptr", object = "PlayerState*" },
+]
+notes = "func_800F6140 for the controller -1 (no quadrant free (the view answers -1))."

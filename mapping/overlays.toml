@@ -20232,10 +20232,10 @@ summary = "Player roster queries over the 8 player slots: nearest live player to
 confidence = "high"
 evidence = "Loops 0..func_800F5898() (=8) with func_800F6BE4 (slot alive), func_800F5410 (character id), func_800F55D0 (player->unk94->unk50 marker), func_800F6C5C (player_isStable), func_800F5A00 (position), func_800EEB40 (distance squared). entrypoint_2 tests plsu_entrypoint_1(0xA) and (0xB). Callers: core2/1ECE0B0, 1ED2190, 1E72EA0, 1E6B900, 1E7F6A0, 1E66990, 1E9A960, 1EE5DF0, ba/duo, ba/bykaz, bs/kaz/torpedo, bs/drone/waitbabykaz, ch/swit, ch/swappy, ch/pawnbroker, and many 'which player stands on me' ch users of entrypoint_3 (crashmat, dingpot, floaty, jellycastle, terryegg, tiptup, ...)."
 merge_with = ["core2/1ECE0B0.c"]
-rust_notes = "Iterator helpers on the Party/roster: players.nearest_to(pos), players.find_by_character(CharacterId), players.split_up_active(), players.find_by_marker(MarkerId). The magic ids 0xA/0xB become CharacterId::Banjo/Kazooie. plsu_entrypoint_0 returns an uninitialised local if no player is alive (decomp artefact) -> Option<usize>. Wave 4c step K1b (worker w5) ported party_roster (plsu_entrypoint_2; spec party_roster_plsu.toml); 0 mismatches in the oracle."
+rust_notes = "Iterator helpers on the Party/roster: players.nearest_to(pos), players.find_by_character(CharacterId), players.split_up_active(), players.find_by_marker(MarkerId). The magic ids 0xA/0xB become CharacterId::Banjo/Kazooie. plsu_entrypoint_0 returns an uninitialised local if no player is alive (decomp artefact) -> Option<usize>. Wave 4c step K1b (worker w5) ported party_roster (plsu_entrypoint_2; spec party_roster_plsu.toml); 0 mismatches in the oracle. Wave 4c rest of g1/party_roster (worker w3) ported plsu_entrypoint_0 (Players::nearest_to) and plsu_entrypoint_3 (Players::slot_standing_on), spec party_roster_plsu_rest.toml; 0 mismatches in the oracle."
 asm_only = []
 open_questions = "What func_800F55D0 returns (player->unk94->unk50) is read as 'controlled marker/actor'; the ch callers of entrypoint_3 suggest 'player standing on / carried by this marker', which should be confirmed."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 

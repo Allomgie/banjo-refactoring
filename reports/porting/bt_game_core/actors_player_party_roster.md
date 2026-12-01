@@ -96,3 +96,62 @@ None.
 ### Declarations added or missing
 
 None.
+
+## Wave 4c rest
+
+Plan `g1/party_roster` (worker w3, on main 544c91f): the rest, 18 functions (2444 bytes) in layer L7: 16 of `core2/1ECE0B0.c` (`func_800F47C0`, `func_800F482C`, `func_800F4FC4`, `func_800F5008`, `func_800F50D0`, `func_800F5184`, `func_800F51A8`, `func_800F51CC`, `func_800F5310`, `func_800F61E4`, `func_800F6308`, `func_800F732C`, `func_800F73C4`, `func_800F84FC`, `func_800F8830`, `func_800F8850`) and `plsu_entrypoint_0` and `plsu_entrypoint_3` of `overlays/pl/su.c` (the main-side stubs `_plsu_entrypoint_0` and `_3` carry the alias only). `func_800F86D8` is dropped (D-20).
+
+Rust: `party::roster` (`for_each_active`, `remove_all_players`, `recall_clockwork_kazooie`, `spawn_player_in`, `init_players`, `update_players`, `interrupt_all_players`, `Players::count`, `Players::nearest_to`, `Players::slot_standing_on`, the alias `func_800F61E4` on `spawn_player`) and the new `party::draw` (`draw_players`, `draw_players_last`, `prepare_player_models`, `finish_player_models`, `draw_player_overlays`, the narrow trait `RosterDrawWorld`).
+
+### Functions: cases, traps, mismatches
+
+| Original | Rust item | Cases | Traps | Undefined | Mismatches |
+|---|---|---|---|---|---|
+| `plsu_entrypoint_0` | `Players::nearest_to` | 500 | 0 | 0 | 0 |
+| `plsu_entrypoint_3` | `Players::slot_standing_on` | 503 | 0 | 0 | 0 |
+| `func_800F5310` | `Players::count` | 500 | 0 | 0 | 0 |
+| `func_800F47C0` | `for_each_active` | 504 | 0 | 0 | 0 |
+| `func_800F5184` | `prepare_player_models` | 500 | 0 | 0 | 0 |
+| `func_800F51A8` | `finish_player_models` | 500 | 0 | 0 | 0 |
+| `func_800F51CC` | `draw_player_overlays` | 500 | 0 | 0 | 0 |
+| `func_800F8850` (with `func_800F8830`) | `interrupt_all_players` | 500 | 0 | 0 | 0 |
+| `func_800F732C` (with `func_800F482C`) | `remove_all_players` | 500 | 0 | 0 | 0 |
+| `func_800F5008` (4 entries) | `draw_players` | 504 each | 0 | 0 | 0 |
+| `func_800F50D0` (2 entries) | `draw_players_last` | 504 each | 0 | 0 | 0 |
+| `func_800F4FC4` | `recall_clockwork_kazooie` | 500 | 0 | 0 | 0 |
+| `func_800F6308` (2 entries) | `spawn_player_in` | 520 each | 0 | 0 | 0 |
+| `func_800F61E4` (2 entries, `party_roster_world.toml`) | `spawn_player` | 500 each | 0 | 0 | 0 |
+| `func_800F73C4` (2 entries) | `init_players` | 2004 each | 0 | 0 | 0 |
+| `func_800F73C4` (`party_roster_init_split.toml`, focus: split-up party) | `init_players` | 2003 | 0 | 0 | 0 |
+| `func_800F84FC` | `update_players` | 2000 | 0 | 0 | 0 |
+
+### Deviations from the plan
+
+- `func_800F73C4` (`init_players`): the plan has it clear the drawn-last count. The assembly (looked up after the oracle's first mismatch at +0x48) stores zero to the bytes +0x49 ("the update runs") and +0x4A ("every player is being removed") and to the eight slots and leaving flags, and leaves +0x48. The port does the same (`reset_roster`; unit test `the_start_of_a_map_empties_the_roster_but_not_the_drawn_last_list`).
+- The parked members' vector of `func_800F8B94` is a real empty vector in the specification (`MembersGlobal` and `ParkedVector`, begin and end NULL, `vector_begin` and `vector_end` allowed), so the original's two vector calls need no stubs; the port's members are `Some(vec![])`.
+- `func_800F47C0` takes a function: the specification draws one of four visitors (`fn` input); the adapter maps the token to the port's own visit, which logs the visitor's stub. `func_800F8830` is a stub there, a real function in `func_800F8850`'s entry.
+- The model steps of `func_800F5184`, `func_800F51A8` and the draw pass's sort and pane are calls of group 5 and the split screen: the narrow trait `RosterDrawWorld` (four methods: `drawn_pane`, `sort_by_distance`, `reset_model_marks`, `clear_skin_matrices`) instead of a method on a widely implemented trait. The recall reuses `DuoWorld::send_to_actor_id`.
+- `init_players` and `update_players` have large bounds (the union of the traits of `update_party`, `respawn_parked_members` and `spawn_player`): the roster's own functions call those directly, the other modules' work goes through the traits.
+
+### C lookups
+
+None of C. Assembly: `func_800F73C4` once (the stores of its first part, see above), after the oracle's first run; the 16 functions of `core2/1ECE0B0.c` were read from C and assembly when the plan was made.
+
+### Glitch candidates and narrowed domains
+
+- `plsu_entrypoint_0` returns an unset local when no player is nearer than the largest float: the port panics (glitch candidate, row in `integration/deviations.md`); the specification keeps slot 0 filled.
+- `func_800F50D0`: no pane, a pane without a view or a count above eight panic (glitch candidate, row); the specification draws pane 0 and 3.
+- `func_800F6308`: a slot outside 0 to 7 panics through `PlayerSlot::index` (row); a held player is replaced.
+- Narrowed: the span out-parameter of `func_800A3148` in the update's specification is drawn from 1 to 100 (not 0 to 100): half of the smallest normal float is a subnormal result in the port that the console's FPU does not keep (`func_800F5950`'s `height * 0.5`; first oracle run: 0 vs 5.9e-39 as the top of the cylinder). Not reachable with a real extent.
+
+### Declarations added or missing
+
+Added: `RosterDrawWorld` (`party::draw`). Missing: none. The concrete `World` implements it by calling the model's owner (group 5) and the split screen.
+
+### Helpers
+
+New `port_tests` modules without `pub const SPEC: `: `actors_player_party_roster_rest` (adapter helper of the seven new specifications, exposes `SPEC_*` and `candidate`) and `actors_player_party_roster_worlds` (generated unreachable stubs of the service traits, by `scripts/gen_worlds.py`, no code of its own). Both have a `pub mod` line in `integration/lib_rs.txt`.
+
+### Gate and oracle runs
+
+Oracle runs: 4 (run 1: 7 entries with mismatches, from the adapter's struct inputs, the fn visitor, the init's blocks, the subnormal domain; run 2: only `func_800F73C4` (the reset above); run 3: 42 entry lines, 0 mismatches; run 4, after the first mutation round showed that the choice of the main player was rarely reached: the focus specification `party_roster_init_split.toml` was added, 43 entry lines, 0 mismatches). Mutation: 70 mutants; round 1: 63 caught, 1 caught by unit tests, 6 survivors; four are equivalent under the oracle (the removal byte and the update byte are read only by stubbed callees, the parked members' vector is empty, the sort is a stub) and carry `expect = "equivalent"`; two (the choice of the main player) were fixed by the focus specification. Gate: green before the mutation round (533 of 533); the final run is reported in the final answer.
