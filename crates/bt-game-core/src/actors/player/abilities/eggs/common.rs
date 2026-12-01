@@ -41,6 +41,7 @@ use crate::session::SessionWorld;
 use crate::subsystems::cheats::{Cheat, CheatWorld};
 use crate::subsystems::collision::{Asker, CollisionState, CollisionWorld};
 use crate::subsystems::combat::CombatWorld;
+use crate::subsystems::combat::homing::Homing;
 use crate::subsystems::physics::steps::Motion;
 use crate::subsystems::progress::{GameFlag, ProgressWorld};
 use crate::world::manager::{ManagerWorld, MapOptions};
@@ -114,19 +115,6 @@ pub struct EggSprite {
     pub time: f32,
     /// +0x08: the sprite's frame count.
     pub frames: i32,
-}
-
-/// 4d T22. A projectile's homing (0x10 bytes), embedded in [`EggState`] at +0x14.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct Homing {
-    pub searcher: u8,
-    pub target_player: u8,
-    pub tracked_kind: i16,
-    pub turn_rate: f32,
-    pub track_actor: u8,
-    pub track_player: u8,
-    pub turn_mode: u8,
-    pub link: Option<MarkerId>,
 }
 
 /// +0x38 \[O2: every writer stores a literal\]. The value 0 (a block before the spawn wrote it)

@@ -86,6 +86,13 @@
 //!
 //! The records of 4d L3's leaves are provisional.
 
+pub mod camera;
+pub mod exec;
+pub mod first_time;
+pub mod state;
+pub mod zoombox;
+pub mod zoombox_data;
+
 use crate::actors::framework::markers::MarkerId;
 use crate::actors::framework::world::MusicWorld;
 use crate::actors::framework::world::PlayerWorld;
@@ -141,10 +148,8 @@ impl<W> Default for DialogHooks<W> {
     }
 }
 
-/// A zoombox of the conversation. **Provisional declaration of wave 4b's step K0-D** (owner: 4d L3 (`dialog::exec`, `dialog::zoombox`, `dialog::camera`);
-/// it completes it).
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct Zoombox {}
+/// A zoombox of the conversation (T17; its record is declared in `dialog::zoombox::record`, its owner L3's file).
+pub use zoombox::record::Zoombox;
 
 /// The conversation's script interpreter state (L3 T9). **Provisional declaration of wave 4b's step K0-D** (owner: 4d L3 (`dialog::exec`, `dialog::zoombox`, `dialog::camera`);
 /// it completes it).
@@ -488,6 +493,47 @@ pub trait DialogWorld: Sized {
     /// compares the call]. Stores the height of one of the conversation's
     /// boxes; `func_800C0308` slides each box that is there.
     fn set_conversation_zoombox_y(&mut self, which: ConversationBox, y: i16);
+
+    // -- Wave 4d's step 4d-0 (INTERFACE 5.2.1): the methods 4d adds, each required; the owner's plan names the rest (R-up).
+    /// `_sudialog_entrypoint_0`. Shows a first-time text once: nothing if its flag is set; the flag is set when the text starts \[D\].
+    fn show_first_time_text(
+        &mut self,
+        flag: crate::subsystems::progress::GameFlag,
+        argument: i32,
+    ) -> bool;
+    /// `_gcdialogcamera_entrypoint_8`. Places the dialog camera's shot 1 from the main player.
+    fn place_dialog_camera_at_player(&mut self);
+    /// `_gczoombox_entrypoint_5`. A new zoombox in its closed state: its height, portrait, voice mode, side and listener (L3's typed form; P2-107).
+    fn new_zoombox(
+        &mut self,
+        y: i32,
+        portrait: crate::subsystems::dialog::Portrait,
+        voice_mode: crate::subsystems::dialog::zoombox::VoiceMode,
+        right_side: bool,
+        listener: Option<crate::subsystems::dialog::zoombox::ZoomboxListener>,
+    ) -> Box<crate::subsystems::dialog::Zoombox>;
+    /// `_gczoombox_entrypoint_0`. Frees a zoombox and what it holds; nothing for none.
+    fn free_zoombox(&mut self, zoombox: Option<Box<crate::subsystems::dialog::Zoombox>>);
+    /// `_gczoombox_entrypoint_4`. A frame of a zoombox.
+    fn update_zoombox(&mut self, zoombox: &mut crate::subsystems::dialog::Zoombox);
+    /// `_gczoombox_entrypoint_2`. Draws a zoombox.
+    fn draw_zoombox(
+        &mut self,
+        zoombox: &mut crate::subsystems::dialog::Zoombox,
+        gfx: &mut bt_render::gfx::display_list::DisplayList,
+    );
+    /// `_gczoombox_entrypoint_37`. Changes the portrait; `false` if it is the same or the box cannot change now.
+    fn set_zoombox_portrait(
+        &mut self,
+        zoombox: &mut crate::subsystems::dialog::Zoombox,
+        portrait: i16,
+    ) -> bool;
+    /// `_gczoomboxdata_entrypoint_0`. Plays a voice sound of a portrait, drawn at random, or its jingle.
+    fn play_portrait_voice(&mut self, portrait: i32);
+    /// `_gczoomboxdata_entrypoint_5`. A portrait's asset; 0 for none.
+    fn portrait_asset(&mut self, portrait: i32) -> u16;
+    /// `_gczoomboxdata_entrypoint_6`. Whether a portrait has a picture of its own.
+    fn has_portrait(&mut self, portrait: i32) -> bool;
 }
 
 // ====================================================================== additions of `rest_dialog_a`
@@ -1321,6 +1367,67 @@ mod tests {
             clear_dialog_choice();
             set_result_line_guard(value: u32);
             reset_dialog_line();
+        }
+        #[allow(unused_variables)]
+        fn show_first_time_text(
+            &mut self,
+            flag: crate::subsystems::progress::GameFlag,
+            argument: i32,
+        ) -> bool {
+            unreachable!("DialogWorld::show_first_time_text is not called by the test world")
+        }
+        #[allow(unused_variables)]
+        fn place_dialog_camera_at_player(&mut self) {
+            unreachable!(
+                "DialogWorld::place_dialog_camera_at_player is not called by the test world"
+            )
+        }
+        #[allow(unused_variables)]
+        fn new_zoombox(
+            &mut self,
+            y: i32,
+            portrait: crate::subsystems::dialog::Portrait,
+            voice_mode: crate::subsystems::dialog::zoombox::VoiceMode,
+            right_side: bool,
+            listener: Option<crate::subsystems::dialog::zoombox::ZoomboxListener>,
+        ) -> Box<crate::subsystems::dialog::Zoombox> {
+            unreachable!("DialogWorld::new_zoombox is not called by the test world")
+        }
+        #[allow(unused_variables)]
+        fn free_zoombox(&mut self, zoombox: Option<Box<crate::subsystems::dialog::Zoombox>>) {
+            unreachable!("DialogWorld::free_zoombox is not called by the test world")
+        }
+        #[allow(unused_variables)]
+        fn update_zoombox(&mut self, zoombox: &mut crate::subsystems::dialog::Zoombox) {
+            unreachable!("DialogWorld::update_zoombox is not called by the test world")
+        }
+        #[allow(unused_variables)]
+        fn draw_zoombox(
+            &mut self,
+            zoombox: &mut crate::subsystems::dialog::Zoombox,
+            gfx: &mut bt_render::gfx::display_list::DisplayList,
+        ) {
+            unreachable!("DialogWorld::draw_zoombox is not called by the test world")
+        }
+        #[allow(unused_variables)]
+        fn set_zoombox_portrait(
+            &mut self,
+            zoombox: &mut crate::subsystems::dialog::Zoombox,
+            portrait: i16,
+        ) -> bool {
+            unreachable!("DialogWorld::set_zoombox_portrait is not called by the test world")
+        }
+        #[allow(unused_variables)]
+        fn play_portrait_voice(&mut self, portrait: i32) {
+            unreachable!("DialogWorld::play_portrait_voice is not called by the test world")
+        }
+        #[allow(unused_variables)]
+        fn portrait_asset(&mut self, portrait: i32) -> u16 {
+            unreachable!("DialogWorld::portrait_asset is not called by the test world")
+        }
+        #[allow(unused_variables)]
+        fn has_portrait(&mut self, portrait: i32) -> bool {
+            unreachable!("DialogWorld::has_portrait is not called by the test world")
         }
     }
 
@@ -4401,18 +4508,260 @@ mod tests {
 
     impl crate::actors::player::states::PlayerStatesWorld for World {
         #[allow(unused_variables)]
-        fn jump_is_airborne(&mut self, player: crate::actors::player::PlayerSlot) -> bool {
-            unreachable!(concat!(
-                "PlayerStatesWorld::jump_is_airborne is not called by ",
-                "the adapter of World"
-            ))
+        fn drone_enter(&mut self, player: crate::actors::player::PlayerSlot) {
+            unreachable!("PlayerStatesWorld::drone_enter is not called by the test world")
         }
         #[allow(unused_variables)]
-        fn snowball_scale(&mut self, player: crate::actors::player::PlayerSlot) -> f32 {
-            unreachable!(concat!(
-                "PlayerStatesWorld::snowball_scale is not called by ",
-                "the adapter of World"
-            ))
+        fn drone_update(&mut self, player: crate::actors::player::PlayerSlot) {
+            unreachable!("PlayerStatesWorld::drone_update is not called by the test world")
+        }
+        #[allow(unused_variables)]
+        fn drone_exit(&mut self, player: crate::actors::player::PlayerSlot) {
+            unreachable!("PlayerStatesWorld::drone_exit is not called by the test world")
+        }
+        #[allow(unused_variables)]
+        fn drone_interrupt(&mut self, player: crate::actors::player::PlayerSlot) {
+            unreachable!("PlayerStatesWorld::drone_interrupt is not called by the test world")
+        }
+        #[allow(unused_variables)]
+        fn clamp_look_pitch(&mut self, pitch: f32) -> f32 {
+            unreachable!("PlayerStatesWorld::clamp_look_pitch is not called by the test world")
+        }
+        #[allow(unused_variables)]
+        fn state_after_rest(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+        ) -> crate::actors::player::PlayerStateId {
+            unreachable!("PlayerStatesWorld::state_after_rest is not called by the test world")
+        }
+        #[allow(unused_variables)]
+        fn leave_rest(&mut self, player: crate::actors::player::PlayerSlot) {
+            unreachable!("PlayerStatesWorld::leave_rest is not called by the test world")
+        }
+        #[allow(unused_variables)]
+        fn enter_rest(&mut self, player: crate::actors::player::PlayerSlot) {
+            unreachable!("PlayerStatesWorld::enter_rest is not called by the test world")
+        }
+        #[allow(unused_variables)]
+        fn enter_rest_pose(&mut self, player: crate::actors::player::PlayerSlot) {
+            unreachable!("PlayerStatesWorld::enter_rest_pose is not called by the test world")
+        }
+        #[allow(unused_variables)]
+        fn update_rest(&mut self, player: crate::actors::player::PlayerSlot) -> bool {
+            unreachable!("PlayerStatesWorld::update_rest is not called by the test world")
+        }
+        #[allow(unused_variables)]
+        fn trigger_death(&mut self, player: crate::actors::player::PlayerSlot) {
+            unreachable!("PlayerStatesWorld::trigger_death is not called by the test world")
+        }
+        #[allow(unused_variables)]
+        fn announce_death(&mut self, player: crate::actors::player::PlayerSlot) {
+            unreachable!("PlayerStatesWorld::announce_death is not called by the test world")
+        }
+        #[allow(unused_variables)]
+        fn start_death(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            speed: f32,
+            vertical_velocity: f32,
+            gravity: f32,
+        ) {
+            unreachable!("PlayerStatesWorld::start_death is not called by the test world")
+        }
+        #[allow(unused_variables)]
+        fn start_death_with_camera(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            speed: f32,
+            vertical_velocity: f32,
+            gravity: f32,
+            camera_height: f32,
+        ) {
+            unreachable!(
+                "PlayerStatesWorld::start_death_with_camera is not called by the test world"
+            )
+        }
+        #[allow(unused_variables)]
+        fn update_death(&mut self, player: crate::actors::player::PlayerSlot) {
+            unreachable!("PlayerStatesWorld::update_death is not called by the test world")
+        }
+        #[allow(unused_variables)]
+        fn leave_death(&mut self, player: crate::actors::player::PlayerSlot) {
+            unreachable!("PlayerStatesWorld::leave_death is not called by the test world")
+        }
+        #[allow(unused_variables)]
+        fn start_death_in_place(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            camera_height: f32,
+        ) {
+            unreachable!("PlayerStatesWorld::start_death_in_place is not called by the test world")
+        }
+        #[allow(unused_variables)]
+        fn update_death_in_place(&mut self, player: crate::actors::player::PlayerSlot) {
+            unreachable!("PlayerStatesWorld::update_death_in_place is not called by the test world")
+        }
+        #[allow(unused_variables)]
+        fn leave_death_in_place(&mut self, player: crate::actors::player::PlayerSlot) {
+            unreachable!("PlayerStatesWorld::leave_death_in_place is not called by the test world")
+        }
+        #[allow(unused_variables)]
+        fn answer_death_interrupt(&mut self, player: crate::actors::player::PlayerSlot) {
+            unreachable!(
+                "PlayerStatesWorld::answer_death_interrupt is not called by the test world"
+            )
+        }
+        #[allow(unused_variables)]
+        fn set_death_terminal_velocity(&mut self, player: crate::actors::player::PlayerSlot) {
+            unreachable!(
+                "PlayerStatesWorld::set_death_terminal_velocity is not called by the test world"
+            )
+        }
+        #[allow(unused_variables)]
+        fn land_hard(&mut self, player: crate::actors::player::PlayerSlot) {
+            unreachable!("PlayerStatesWorld::land_hard is not called by the test world")
+        }
+        #[allow(unused_variables)]
+        fn crouch_next_state(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            next: crate::actors::player::PlayerStateId,
+        ) -> crate::actors::player::PlayerStateId {
+            unreachable!("PlayerStatesWorld::crouch_next_state is not called by the test world")
+        }
+        #[allow(unused_variables)]
+        fn stand_next_state(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            next: crate::actors::player::PlayerStateId,
+        ) -> crate::actors::player::PlayerStateId {
+            unreachable!("PlayerStatesWorld::stand_next_state is not called by the test world")
+        }
+        #[allow(unused_variables)]
+        fn apply_walk_speed(&mut self, player: crate::actors::player::PlayerSlot) {
+            unreachable!("PlayerStatesWorld::apply_walk_speed is not called by the test world")
+        }
+        #[allow(unused_variables)]
+        fn walk_max_speed(&mut self, player: crate::actors::player::PlayerSlot) -> f32 {
+            unreachable!("PlayerStatesWorld::walk_max_speed is not called by the test world")
+        }
+        #[allow(unused_variables)]
+        fn jump_scratch_word(&mut self, player: crate::actors::player::PlayerSlot) -> i32 {
+            unreachable!("PlayerStatesWorld::jump_scratch_word is not called by the test world")
+        }
+        #[allow(unused_variables)]
+        fn enter_kazooie_state(&mut self, player: crate::actors::player::PlayerSlot) {
+            unreachable!("PlayerStatesWorld::enter_kazooie_state is not called by the test world")
+        }
+        #[allow(unused_variables)]
+        fn leave_kazooie_state(&mut self, player: crate::actors::player::PlayerSlot) {
+            unreachable!("PlayerStatesWorld::leave_kazooie_state is not called by the test world")
+        }
+        #[allow(unused_variables)]
+        fn apply_kazooie_walk_speed(&mut self, player: crate::actors::player::PlayerSlot) {
+            unreachable!(
+                "PlayerStatesWorld::apply_kazooie_walk_speed is not called by the test world"
+            )
+        }
+        #[allow(unused_variables)]
+        fn kazooie_jump_state(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+        ) -> crate::actors::player::PlayerStateId {
+            unreachable!("PlayerStatesWorld::kazooie_jump_state is not called by the test world")
+        }
+        #[allow(unused_variables)]
+        fn kazooie_stand_next_state(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            next: crate::actors::player::PlayerStateId,
+        ) -> crate::actors::player::PlayerStateId {
+            unreachable!(
+                "PlayerStatesWorld::kazooie_stand_next_state is not called by the test world"
+            )
+        }
+        #[allow(unused_variables)]
+        fn answer_first_person_interrupt(&mut self, player: crate::actors::player::PlayerSlot) {
+            unreachable!(
+                "PlayerStatesWorld::answer_first_person_interrupt is not called by the test world"
+            )
+        }
+        #[allow(unused_variables)]
+        fn link_clockwork(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            other: crate::actors::player::PlayerSlot,
+        ) {
+            unreachable!("PlayerStatesWorld::link_clockwork is not called by the test world")
+        }
+        #[allow(unused_variables)]
+        fn first_person_profile_values(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+        ) -> (f32, f32, f32) {
+            unreachable!(
+                "PlayerStatesWorld::first_person_profile_values is not called by the test world"
+            )
+        }
+        #[allow(unused_variables)]
+        fn first_person_aim_values(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+        ) -> (f32, f32) {
+            unreachable!(
+                "PlayerStatesWorld::first_person_aim_values is not called by the test world"
+            )
+        }
+        #[allow(unused_variables)]
+        fn apply_first_person_camera(&mut self, player: crate::actors::player::PlayerSlot) {
+            unreachable!(
+                "PlayerStatesWorld::apply_first_person_camera is not called by the test world"
+            )
+        }
+        #[allow(unused_variables)]
+        fn touch_other_players(&mut self, player: crate::actors::player::PlayerSlot) {
+            unreachable!("PlayerStatesWorld::touch_other_players is not called by the test world")
+        }
+        #[allow(unused_variables)]
+        fn update_first_person_movement(&mut self, player: crate::actors::player::PlayerSlot) {
+            unreachable!(
+                "PlayerStatesWorld::update_first_person_movement is not called by the test world"
+            )
+        }
+        #[allow(unused_variables)]
+        fn pace_first_person_animation(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            speed: f32,
+        ) {
+            unreachable!(
+                "PlayerStatesWorld::pace_first_person_animation is not called by the test world"
+            )
+        }
+        #[allow(unused_variables)]
+        fn first_person_view_model_placement(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+        ) -> (bt_core::math::vec3::Vec3, bt_core::math::vec3::Vec3) {
+            unreachable!(
+                "PlayerStatesWorld::first_person_view_model_placement is not called by the test world"
+            )
+        }
+        #[allow(unused_variables)]
+        fn evaluate_first_person_animation(
+            &mut self,
+            player: crate::actors::player::PlayerSlot,
+            which: i32,
+        ) {
+            unreachable!(
+                "PlayerStatesWorld::evaluate_first_person_animation is not called by the test world"
+            )
+        }
+        #[allow(unused_variables)]
+        fn draw_first_person_overlay(&mut self, player: crate::actors::player::PlayerSlot) {
+            unreachable!(
+                "PlayerStatesWorld::draw_first_person_overlay is not called by the test world"
+            )
         }
     }
 

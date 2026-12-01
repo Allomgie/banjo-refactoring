@@ -48,15 +48,22 @@ pub mod clip_planes;
 pub mod collision;
 pub mod components;
 pub mod controller;
+pub mod deflect;
 pub mod dynamic;
 pub mod facades;
 pub mod map_settings;
+pub mod modes;
+pub mod node_db;
 pub mod nodes;
+pub mod player_camera;
 pub mod player_control;
+pub mod pod;
 pub mod region_tracker;
 pub mod shakes;
+pub mod start;
 pub mod underwater;
 pub mod views;
+pub mod wibble;
 
 /// A camera, as the actors' kit and the player ask for it: the view slot
 /// that holds the camera's controller, which is the player's slot (O14: the
@@ -373,6 +380,119 @@ pub trait CameraWorld {
     fn find_camera_start(&mut self, entrance: i32) -> bool;
     /// `_cadbio_entrypoint_0` (4d F3, kept for the import).
     fn load_camera_nodes(&mut self, file: &mut Reader);
+
+    // -- Wave 4d's step 4d-0 (INTERFACE 5.2.1): the methods 4d adds, each required; the owner's plan names the rest (R-up).
+    /// `_ncbadie_entrypoint_3`. Stores the height the death camera derives its pitch from.
+    fn set_death_camera_height(
+        &mut self,
+        camera: Option<crate::subsystems::camera::CameraRef>,
+        height: f32,
+    );
+    /// `_ncbadive_entrypoint_4`. Stores the dive camera's direction, normalised (L1's `dive::set_direction`; P2-105).
+    fn set_dive_camera_direction(
+        &mut self,
+        camera: Option<crate::subsystems::camera::CameraRef>,
+        direction: &bt_core::math::vec3::Vec3,
+    );
+    /// `_ncbafly_entrypoint_4`. Empty in this build; the callers pass three floats (L1's `fly::hook_4`; P2-105) \[D\].
+    fn fly_camera_hook_4(
+        &mut self,
+        camera: Option<crate::subsystems::camera::CameraRef>,
+        first: f32,
+        second: f32,
+        third: f32,
+    );
+    /// `_ncbafly_entrypoint_5`. Empty in this build; the callers pass a flag (L1's `fly::hook_5`; P2-105).
+    fn fly_camera_hook_5(
+        &mut self,
+        camera: Option<crate::subsystems::camera::CameraRef>,
+        flag: i32,
+    );
+    /// `_ncba1p_entrypoint_2`. Puts the first-person camera into state 2 and evaluates it once.
+    fn begin_first_person_view(&mut self, camera: Option<crate::subsystems::camera::CameraRef>);
+    /// `_ncba1p_entrypoint_4`. Stores the first-person camera's smoothing (the low byte; the callers pass 0 and 1) (L1's `set_smooth`, N1; P2-105).
+    fn set_first_person_smooth(
+        &mut self,
+        camera: Option<crate::subsystems::camera::CameraRef>,
+        smooth: u8,
+    );
+    /// `_ncba1p_entrypoint_8`. The head's three angles (L1's `head_angles`, N2; P2-105).
+    fn first_person_angles(
+        &mut self,
+        camera: Option<crate::subsystems::camera::CameraRef>,
+    ) -> bt_core::math::vec3::Vec3;
+    /// `_ncba1p_entrypoint_11`. The first-person camera's timer (L1's `timer`, N1; P2-105).
+    fn first_person_timer(&mut self, camera: Option<crate::subsystems::camera::CameraRef>) -> f32;
+    /// `_ncba1p_entrypoint_12`. Stores the timer (L1's `set_timer`, N1; P2-105).
+    fn set_first_person_timer(
+        &mut self,
+        camera: Option<crate::subsystems::camera::CameraRef>,
+        timer: f32,
+    );
+    /// `_plcamera_entrypoint_11`. Turns a player's camera towards a point, with a probe of the map between them.
+    fn look_from_player_at(
+        &mut self,
+        player: crate::actors::player::PlayerSlot,
+        position: &bt_core::math::vec3::Vec3,
+    );
+    /// `_plcamera_entrypoint_13`. Queues a turn of a player's camera to a yaw (the caller passes a float; L1's form; P2-105).
+    fn queue_player_camera_turn(&mut self, player: crate::actors::player::PlayerSlot, yaw: f32);
+    /// `_plcamera_entrypoint_14`. The pose of a player's camera: position and rotation (no words are set; L1's form; P2-105) \[O6: returned\].
+    fn player_camera_pose(
+        &mut self,
+        player: crate::actors::player::PlayerSlot,
+    ) -> (bt_core::math::vec3::Vec3, bt_core::math::vec3::Vec3);
+    /// `_capod_entrypoint_13`. Enters the pod with a node camera for the main player; `false` without a main player or when the pod is taken (L1's name and form, P3-17).
+    fn main_enter_pod_with_node_camera(
+        &mut self,
+        track: Option<crate::actors::framework::markers::MarkerId>,
+        target: Option<crate::actors::framework::markers::MarkerId>,
+        node: i32,
+        flags: crate::subsystems::camera::pod::PodFlags,
+    ) -> bool;
+    /// `_capod_entrypoint_21`. Starts a fixed camera for the main player (P: a node, a target, a word and the pod's flags, as `_13` had before P3-17).
+    fn start_fixed_camera(&mut self, place: i32, target: i32, argument: i32, flags: u32) -> bool;
+    /// `_capod_entrypoint_14`. Releases the pod and gives the camera back to the player; `keep_view` keeps the view (L1's name, N7; P3-17) \[D\].
+    fn main_release_pod(&mut self, keep_view: bool) -> i32;
+    /// `_capod_entrypoint_17`. Whether the running node camera has passed a mark (L1's name, N7; P2-104) \[D\].
+    fn main_node_camera_passed(&mut self, mark: f32) -> bool;
+    /// `_capod_entrypoint_2`. Puts the main player's camera into the pod mode; `false` if it is in it already (P: `target`, `kind`).
+    fn enter_pod(&mut self, target: i32, kind: i32, flags: u32) -> bool;
+    /// `_capod_entrypoint_3`. Leaves the pod mode; `keep` skips the return move \[D\].
+    fn leave_pod(&mut self, keep: bool) -> i32;
+    /// `_capod_entrypoint_4`. The pod's owner; -1 without a pod (L1's name, N7; P2-104).
+    fn main_pod_owner(&mut self) -> i32;
+    /// `_capod_entrypoint_5`. Stores the pod's flags.
+    fn set_pod_flags(&mut self, flags: u32);
+    /// `_capod_entrypoint_8`. Replaces the pod's sub-camera by one of a kind (dialog, node, fixed) (L1's name, N7; P2-104).
+    fn main_set_pod_camera_kind(&mut self, kind: crate::subsystems::camera::pod::PodCameraKind);
+    /// `_capod_entrypoint_0`. Sends a message to the pod's target actor; -1 without one (the reply is L1's `PodReply`; a conversation passes its marker as the marker variant: P2-108).
+    fn message_pod_target(
+        &mut self,
+        message: crate::actors::framework::messages::Message,
+        argument: i32,
+        reply: crate::subsystems::camera::pod::PodReply,
+    ) -> i32;
+    /// `_capod_entrypoint_7`. Stores the dialog camera's shot and its mode (L1's name, N7; P2-104).
+    fn main_set_dialog_shot(&mut self, shot: i32, variant: i32);
+    /// `_capod_entrypoint_9`. Stores a dialog participant's box (L1's name, N7; P2-104).
+    fn main_set_dialog_participant_box(&mut self, participant: i32, bounds: &[f32; 4]);
+    /// `_capod_entrypoint_10`. Stores a dialog participant's position (L1's name, N7; P2-104).
+    fn main_set_dialog_participant_position(
+        &mut self,
+        participant: i32,
+        position: &bt_core::math::vec3::Vec3,
+    );
+    /// `_capod_entrypoint_11`. Stores a dialog participant's rotation (L1's name, N7; P2-104).
+    fn main_set_dialog_participant_rotation(
+        &mut self,
+        participant: i32,
+        rotation: &bt_core::math::vec3::Vec3,
+    );
+    /// `_ncpoddialog_entrypoint_11`. Whether a dialog shot and mode match a query (0: shot 0 or 7; 1: mode 1 and shot 0 or 1).
+    fn dialog_shot_matches(&mut self, shot: i32, mode: i32, query: i32) -> bool;
+    /// `_ncpoddialog_entrypoint_10`. `dialog_shot_matches` for a packed word (shot low, mode high) and query 1 \[D: declared without a result\].
+    fn dialog_shot_is_close_up(&mut self, packed: u32) -> bool;
 }
 
 /// Up-calls into `bt_render::camera`'s views (4b's F30, R-lower form 2,

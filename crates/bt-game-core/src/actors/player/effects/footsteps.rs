@@ -65,21 +65,7 @@ impl<W> Default for Footsteps<W> {
     }
 }
 
-/// 4d L5's T1 `StepSounds<W>` (the record of `fx/step`, 0x28 bytes, boxed;
-/// stand-in: L5 declares it). The block holds it (P2-94).
-pub struct StepSounds<W> {
-    pub on_step: Option<StepHook<W>>,
-    pub on_step_argument: i32,
-    pub on_splash: Option<StepHook<W>>,
-    pub on_splash_argument: i32,
-}
-
-/// The record's hook (4d L5's T2): the record, the surface, the hook's argument (the slot).
-pub type StepHook<W> = fn(&mut W, &mut StepSounds<W>, StepSurface, i32);
-
-/// 4d L5's T3 (stand-in): the surface a step lands on \[O2\].
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct StepSurface(pub i32);
+pub use crate::subsystems::effects::footsteps::{StepHook, StepSounds, StepSurface};
 
 /// New (the plan's `StepEffectWorld`, narrowed to the entries the ported functions call; 4d names
 /// the rest): the step record's entries of `fx/step`, called with the player's record.

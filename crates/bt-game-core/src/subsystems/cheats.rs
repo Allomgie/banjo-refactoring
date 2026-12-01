@@ -26,6 +26,9 @@
 //! doubling of a base capacity wraps in 32 bits. `D3F58`'s health call is
 //! `PlayerWorld::change_health` (4c's name for `func_800F4924`).
 
+pub mod code_chamber;
+pub mod menu;
+
 use crate::actors::framework::world::{CollectiblesWorld, PlayerWorld};
 use crate::actors::player::AbilityId;
 use crate::actors::player::party::PartyWorld;

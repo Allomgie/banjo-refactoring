@@ -27,10 +27,13 @@ use crate::world::spatial::TriangleHit;
 use bt_core::collections::FreeListPool;
 use bt_core::math::vec3::Vec3;
 
+pub mod bounce;
 pub mod carry;
+pub mod deflect;
 pub mod push_out;
 pub mod separation;
 pub mod steps;
+pub mod water_current;
 
 /// A point held on a triangle of a moving mesh (T23, 0x1C bytes,
 /// `core2/1EB2130.c`): the weights of the point on two edges, the point and
@@ -203,4 +206,19 @@ pub trait PhysicsWorld {
         steps: MoveSteps,
         speed_scale: f32,
     ) -> MoveResult;
+
+    // -- Wave 4d's step 4d-0 (INTERFACE 5.2.1): the methods 4d adds, each required; the owner's plan names the rest (R-up).
+    /// `_chbounce_entrypoint_0`. Resets the bounce's three spawn values.
+    fn init_bounce(&mut self);
+    /// `_chbounce_entrypoint_1`. Empty: the bounce's free.
+    fn free_bounce(&mut self);
+    /// `_sudeflect_entrypoint_1`. Pushes what a mask selects (players, actors, props) out of a cylinder; the mask of what was hit.
+    fn keep_out_of_cylinder(
+        &mut self,
+        centre: &bt_core::math::vec3::Vec3,
+        y_max: f32,
+        y_min: f32,
+        radius: f32,
+        mask: u32,
+    ) -> u32;
 }

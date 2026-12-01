@@ -45,6 +45,26 @@
 //!   slots" (glitch candidate, DEVIATIONS row): the original reads beside the
 //!   slot cache and the sprite table.
 
+pub mod ambient_sounder;
+pub mod appear_fx;
+pub mod egg_effects;
+pub mod electric_sparks;
+pub mod exploder;
+pub mod fire;
+pub mod floor_bubbles;
+pub mod floor_smoke;
+pub mod footsteps;
+pub mod generic_presets;
+pub mod lights;
+pub mod mumbo_magic;
+pub mod rain_ripples;
+pub mod smoke_puff;
+pub mod sparkle;
+pub mod water;
+pub mod water_drips;
+pub mod waterfall;
+pub mod weather;
+
 use crate::actors::framework::array::ActorIndex;
 use crate::actors::framework::markers::MarkerId;
 use crate::actors::framework::world::{
@@ -161,6 +181,234 @@ pub trait EffectsWorld: Sized {
     // -- NEW (D-4b-5, `g2/physics_steps.md` F34/F35 `spread_fire`): 4d L5's method, under its name
     /// `_chflamer_entrypoint_1` (owner: 4d L5 `fire`, `EffectsWorld::set_on_fire`): sets an actor on fire, unless it burns or cannot; `source` is the marker of the burning actor it caught the fire from. The separation steps call it for a burning actor they push or are pushed by.
     fn set_on_fire(&mut self, victim: ActorIndex, source: Option<MarkerId>);
+
+    // -- Wave 4d's step 4d-0 (INTERFACE 5.2.1): the methods 4d adds, each required; the owner's plan names the rest (R-up).
+    /// `_chlightfader_entrypoint_1`. Fades a light out through a helper actor, or frees it at once during a screen transition; always 0.
+    fn fade_out_light(
+        &mut self,
+        light: bt_render::lighting::light_list::LightId,
+        duration: f32,
+        flags: i32,
+    ) -> i32;
+    /// `_chjujubagfx_entrypoint_2`. Queues the spawn of the spell bag's effect.
+    fn spawn_spell_bag_effect(&mut self);
+    /// `_fxdlsmoke_entrypoint_0`. One puff of smoke at a position; the emitter.
+    fn spawn_smoke_puff(
+        &mut self,
+        position: &bt_core::math::vec3::Vec3,
+    ) -> bt_render::particles::manager::EmitterId;
+    /// `_fxsparkle_entrypoint_1`. Sparkles of a kind at a position.
+    fn spawn_sparkle(&mut self, position: &bt_core::math::vec3::Vec3, kind: i32);
+    /// `_fxtwinkle_entrypoint_1`. One twinkle with a sprite at a position.
+    fn spawn_twinkle(&mut self, position: &bt_core::math::vec3::Vec3, sprite: i32);
+    /// `_fxairbub_entrypoint_1`. Air bubbles in a box around a position; a bubble that pops leaves a ripple; the emitter (P3-12) (P: `count`).
+    fn spawn_air_bubbles(
+        &mut self,
+        position: &bt_core::math::vec3::Vec3,
+        half_size: f32,
+        count: f32,
+        scale: f32,
+    ) -> bt_render::particles::manager::EmitterId;
+    /// `_fxripple_entrypoint_0`. One ripple of a size at a position.
+    fn spawn_ripple(&mut self, size: i32, position: &bt_core::math::vec3::Vec3);
+    /// `_fxsplash_entrypoint_2`. A splash in a box around a position; it leaves a ripple; the emitter (P3-12).
+    fn spawn_splash(
+        &mut self,
+        position: &bt_core::math::vec3::Vec3,
+        size: f32,
+    ) -> bt_render::particles::manager::EmitterId;
+    /// `_fxsplash25d_entrypoint_0`. A flat splash at a position (the second argument is never read and is dropped: P2-110) \[D\] (P).
+    fn spawn_flat_splash(&mut self, position: &bt_core::math::vec3::Vec3);
+    /// `_fxegg_entrypoint_0`. The burst of an egg of a kind (P: `value`).
+    fn spawn_egg_burst(&mut self, kind: i32, position: &bt_core::math::vec3::Vec3, value: f32);
+    /// `_fxegg_entrypoint_1`. The egg effect of emitter 0xC; the emitter (P: the name of each of the eight).
+    fn spawn_egg_effect_1(
+        &mut self,
+        position: &bt_core::math::vec3::Vec3,
+        value: f32,
+    ) -> bt_render::particles::manager::EmitterId;
+    /// `_fxegg_entrypoint_2`. The egg effect of emitter 0xB.
+    fn spawn_egg_effect_2(
+        &mut self,
+        position: &bt_core::math::vec3::Vec3,
+        value: f32,
+    ) -> bt_render::particles::manager::EmitterId;
+    /// `_fxegg_entrypoint_3`. The egg effect of emitter 0x13 (the fire egg's).
+    fn spawn_egg_effect_3(
+        &mut self,
+        position: &bt_core::math::vec3::Vec3,
+        value: f32,
+    ) -> bt_render::particles::manager::EmitterId;
+    /// `_fxegg_entrypoint_4`. The egg effect of emitter 0x21 (the clockwork egg's).
+    fn spawn_egg_effect_4(
+        &mut self,
+        position: &bt_core::math::vec3::Vec3,
+        value: f32,
+    ) -> bt_render::particles::manager::EmitterId;
+    /// `_fxegg_entrypoint_5`. A smoke puff that takes on part of a velocity (the grenade and proximity eggs').
+    fn spawn_egg_effect_5(
+        &mut self,
+        position: &bt_core::math::vec3::Vec3,
+        velocity: Option<&bt_core::math::vec3::Vec3>,
+        value: f32,
+    ) -> bt_render::particles::manager::EmitterId;
+    /// `_fxegg_entrypoint_6`. The egg effect of emitter 0x17 with a velocity (the golden egg's).
+    fn spawn_egg_effect_6(
+        &mut self,
+        position: &bt_core::math::vec3::Vec3,
+        value: f32,
+        velocity: &bt_core::math::vec3::Vec3,
+    ) -> bt_render::particles::manager::EmitterId;
+    /// `_fxegg_entrypoint_7`. The effect of emitter 0xB with a velocity.
+    fn spawn_egg_effect_7(
+        &mut self,
+        position: &bt_core::math::vec3::Vec3,
+        velocity: &bt_core::math::vec3::Vec3,
+        value: f32,
+    );
+    /// `_fxegg_entrypoint_8`. The effect of emitter 0xC with a velocity.
+    fn spawn_egg_effect_8(
+        &mut self,
+        position: &bt_core::math::vec3::Vec3,
+        velocity: &bt_core::math::vec3::Vec3,
+        value: f32,
+    );
+    /// `_fxstep_entrypoint_1`. New footstep sounds: two sound sources, the switch on.
+    fn new_step_sounds(&mut self) -> Box<crate::subsystems::effects::footsteps::StepSounds<Self>>;
+    /// `_fxstep_entrypoint_0`. Releases the two sources and the record.
+    fn free_step_sounds(
+        &mut self,
+        sounds: Box<crate::subsystems::effects::footsteps::StepSounds<Self>>,
+    );
+    /// `_fxstep_entrypoint_8`. Plays a step with a pitch offset and a volume scale, if the switch is on (P: against `play_step_variant`).
+    fn play_step(
+        &mut self,
+        sounds: &mut crate::subsystems::effects::footsteps::StepSounds<Self>,
+        pitch_offset: f32,
+        volume_scale: f32,
+    );
+    /// `_fxstep_entrypoint_9`. Plays no sound: runs the step hook only (P2-110).
+    fn play_plain_step(
+        &mut self,
+        sounds: &mut crate::subsystems::effects::footsteps::StepSounds<Self>,
+    );
+    /// `_fxstep_entrypoint_11`. Plays a step from table A (a sound per foot) and runs the first hook (P2-110) (P).
+    fn play_step_variant(
+        &mut self,
+        sounds: &mut crate::subsystems::effects::footsteps::StepSounds<Self>,
+        pitch_offset: f32,
+        volume_scale: f32,
+    );
+    /// `_fxstep_entrypoint_12`. The counterpart of `play_plain_step` for the other hook (added: P2-110).
+    fn play_plain_step_variant(
+        &mut self,
+        sounds: &mut crate::subsystems::effects::footsteps::StepSounds<Self>,
+    );
+    /// `_fxstep_entrypoint_10`. Plays a step on a given surface (P: against `play_step_on_if_enabled`).
+    fn play_step_on(
+        &mut self,
+        sounds: &mut crate::subsystems::effects::footsteps::StepSounds<Self>,
+        surface: i32,
+    );
+    /// `_fxstep_entrypoint_13`. Plays a step on a given surface from table A if the switch is on (P2-110).
+    fn play_step_on_if_enabled(
+        &mut self,
+        sounds: &mut crate::subsystems::effects::footsteps::StepSounds<Self>,
+        surface: i32,
+    );
+    /// `_fxstep_entrypoint_15`. The sound, volume and pitch of a step on a surface (`bt_audio`'s `FootstepSound`); `None` for a surface the table lacks \[O6: returned\] (P2-110).
+    fn step_sound_for(
+        &mut self,
+        surface: i32,
+        variant: bool,
+    ) -> Option<bt_audio::sfx::footsteps::FootstepSound>;
+    /// `_sumumbofx_entrypoint_0`. Makes a magic effect of `count` sparkles in an extra data block of an actor.
+    fn create_magic_effect(
+        &mut self,
+        actor: crate::actors::framework::array::ActorIndex,
+        block: u32,
+        count: i32,
+        sprite: i16,
+    );
+    /// `_sumumbofx_entrypoint_1`. Stops the effect's music and light and frees the block.
+    fn free_magic_effect(&mut self, actor: crate::actors::framework::array::ActorIndex, block: u32);
+    /// `_sumumbofx_entrypoint_2`. Resets the effect and draws every sparkle at random.
+    fn reset_magic_effect(
+        &mut self,
+        effect: &mut crate::subsystems::effects::mumbo_magic::effect::MagicEffect,
+    );
+    /// `_sumumbofx_entrypoint_5`. Fades the sparkles in one after the other; `true` when all are in.
+    fn fade_in_magic_effect(
+        &mut self,
+        effect: &mut crate::subsystems::effects::mumbo_magic::effect::MagicEffect,
+        spawn_time: f32,
+    ) -> bool;
+    /// `_sumumbofx_entrypoint_6`. Moves the sparkles `first..last` as a column rising around a centre; an optional offset and an optional rotation (Euler angles) of each point (the C tests both for NULL; P2-110).
+    #[allow(clippy::too_many_arguments)] // the interface plan's signature (§5.2.1); the owner packs the arguments in its unit
+    fn update_magic_column(
+        &mut self,
+        effect: &mut crate::subsystems::effects::mumbo_magic::effect::MagicEffect,
+        max_height: f32,
+        radius: f32,
+        first: i32,
+        last: i32,
+        centre: &bt_core::math::vec3::Vec3,
+        offset: Option<&bt_core::math::vec3::Vec3>,
+        rotation: Option<&bt_core::math::vec3::Vec3>,
+    );
+    /// `_sumumbofx_entrypoint_7`. Moves the sparkles `first..last` on a sphere around a centre; the same optional offset and rotation (P2-110).
+    #[allow(clippy::too_many_arguments)] // the interface plan's signature (§5.2.1); the owner packs the arguments in its unit
+    fn update_magic_sphere(
+        &mut self,
+        effect: &mut crate::subsystems::effects::mumbo_magic::effect::MagicEffect,
+        radius: f32,
+        first: i32,
+        last: i32,
+        centre: &bt_core::math::vec3::Vec3,
+        offset: Option<&bt_core::math::vec3::Vec3>,
+        rotation: Option<&bt_core::math::vec3::Vec3>,
+    );
+    /// `_sumumbofx_entrypoint_8`. Draws the sparkles.
+    fn draw_magic_effect(
+        &mut self,
+        effect: &mut crate::subsystems::effects::mumbo_magic::effect::MagicEffect,
+        gfx: &mut bt_render::gfx::display_list::DisplayList,
+    );
+    /// `_sumumbofx_entrypoint_9`. Applies the screen tint, by the effect's mode and the camera's distance, into the caller's display list (`bt_render`'s `tint_active_scissor` writes it; P2-111).
+    fn apply_magic_tint(
+        &mut self,
+        effect: &mut crate::subsystems::effects::mumbo_magic::effect::MagicEffect,
+        gfx: &mut bt_render::gfx::display_list::DisplayList,
+    );
+    /// `_sumumbofx_entrypoint_14`. A frame of the effect: intensity, music volume, time, light.
+    fn update_magic_effect(
+        &mut self,
+        effect: &mut crate::subsystems::effects::mumbo_magic::effect::MagicEffect,
+    );
+    /// `_sumumbofx_entrypoint_17`. Starts the effect's mode 0 for a duration (P: the four modes' names).
+    fn begin_magic_mode_0(
+        &mut self,
+        effect: &mut crate::subsystems::effects::mumbo_magic::effect::MagicEffect,
+        duration: f32,
+    );
+    /// `_sumumbofx_entrypoint_15`. Starts mode 1.
+    fn begin_magic_mode_1(
+        &mut self,
+        effect: &mut crate::subsystems::effects::mumbo_magic::effect::MagicEffect,
+        duration: f32,
+    );
+    /// `_sumumbofx_entrypoint_16`. Starts mode 2.
+    fn begin_magic_mode_2(
+        &mut self,
+        effect: &mut crate::subsystems::effects::mumbo_magic::effect::MagicEffect,
+        duration: f32,
+    );
+    /// `_sumumbofx_entrypoint_18`. Starts mode 3.
+    fn begin_magic_mode_3(
+        &mut self,
+        effect: &mut crate::subsystems::effects::mumbo_magic::effect::MagicEffect,
+        duration: f32,
+    );
 }
 
 /// T36 \[fixed R-1.10\]. The TU parts' initialised data, read from the ROM by

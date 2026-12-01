@@ -5,5 +5,6 @@
 //! `bt_game::actors` in `docs/TU_MAP.md` and `docs/TU_MAP_OVERLAYS.md`.
 
 pub mod framework;
+pub mod hazards;
 pub mod player;
 pub mod transformations;

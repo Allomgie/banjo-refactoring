@@ -76,6 +76,8 @@
 //!   or "triggers: a touch trigger's selector names no handler". The plain
 //!   `Nothing` entries are real functions and do nothing.
 
+pub mod player_control_zone;
+
 use crate::actors::framework::markers::{MarkerId, prop_position};
 use crate::actors::framework::props::PropRange;
 use crate::actors::framework::props::{NodeKind, NodeProp, NodePropRef};

@@ -896,6 +896,52 @@ mod marker_tests {
         fn finish_cubes(&mut self);
         fn collect_zones_in_cubes(&mut self);
         }
+        #[allow(unused_variables)]
+        fn first_prop_with_id_near(
+            &mut self,
+            id: i32,
+            position: &bt_core::math::vec3::Vec3,
+        ) -> Option<crate::actors::framework::props::node::NodePropRef> {
+            unreachable!("GridWorld::first_prop_with_id_near is not called by the test world")
+        }
+        #[allow(unused_variables)]
+        fn first_prop_with_id_near_actor(
+            &mut self,
+            id: i32,
+            actor: Option<crate::actors::framework::array::ActorIndex>,
+        ) -> Option<crate::actors::framework::props::node::NodePropRef> {
+            unreachable!("GridWorld::first_prop_with_id_near_actor is not called by the test world")
+        }
+        #[allow(unused_variables)]
+        fn prop_position_by_id(&mut self, id: i32) -> Option<bt_core::math::vec3::IntVec3> {
+            unreachable!("GridWorld::prop_position_by_id is not called by the test world")
+        }
+        #[allow(unused_variables)]
+        fn nearest_prop_with_ids(
+            &mut self,
+            ids: &[i32],
+            position: &bt_core::math::vec3::Vec3,
+        ) -> Option<crate::actors::framework::props::node::NodePropRef> {
+            unreachable!("GridWorld::nearest_prop_with_ids is not called by the test world")
+        }
+        #[allow(unused_variables)]
+        fn nearest_prop_with_ids_nearby(
+            &mut self,
+            ids: &[i32],
+            position: &bt_core::math::vec3::Vec3,
+        ) -> Option<crate::actors::framework::props::node::NodePropRef> {
+            unreachable!("GridWorld::nearest_prop_with_ids_nearby is not called by the test world")
+        }
+        #[allow(unused_variables)]
+        fn all_node_props(
+            &mut self,
+        ) -> Vec<(crate::actors::framework::props::node::NodePropRef, i32)> {
+            unreachable!("GridWorld::all_node_props is not called by the test world")
+        }
+        #[allow(unused_variables)]
+        fn highest_prop_value(&mut self) -> u32 {
+            unreachable!("GridWorld::highest_prop_value is not called by the test world")
+        }
     }
 
     impl ViewWorld for MarkerWorld {

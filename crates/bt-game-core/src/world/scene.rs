@@ -39,9 +39,14 @@ use sky_layers::draw_sky;
 
 pub mod culling;
 pub mod draw_lists;
+pub mod lens_flare;
 pub mod map_layers;
+pub mod map_model;
+pub mod map_sections;
 pub mod map_tint;
 pub mod prop_draw;
+pub mod props;
+pub mod sky;
 pub mod sky_layers;
 
 /// T1 \[fixed, 4b T18; the constants preferred\]. One of the seven lists a

@@ -52,15 +52,10 @@ use super::world::{ActorWorld, Framework, HandlerWorld, PlayerWorld};
 use crate::actors::player::party::PartyWorld;
 use crate::session::SessionWorld;
 
-/// What kind of hit reaches an actor: the result of the collision's entry 4,
-/// which indexes the hit table of `subsystems::combat`. The value passes
-/// through (O2). Renamed from the planners' `HitKind` (P1-14).
-///
-/// **Provisional declaration of wave 4a's step K0-D** (T10 of the interface
-/// plan): the owner of the type is 4d's combat (`HitMatch`, with its named
-/// values); 4a's hooks and `apply_hit` take it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub struct HitMatch(pub i32);
+/// What kind of hit reaches an actor (T24, declared in `subsystems::combat::hit_table`, its owner's
+/// module; re-exported here for the 4a hooks and `apply_hit` that take it). Renamed from the planners'
+/// `HitKind` (P1-14).
+pub use crate::subsystems::combat::hit_table::HitMatch;
 
 /// Which of a table's three contact hooks a contact goes to (O2: the
 /// dispatch does nothing for other values, and the value comes from data).

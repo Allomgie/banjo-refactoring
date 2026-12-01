@@ -65,7 +65,12 @@ use crate::world::mesh_fx::MeshFxWorld;
 use crate::world::scene::SceneWorld;
 
 pub mod environment_markers;
+pub mod level;
+pub mod lifecycle;
 pub mod map_change;
+pub mod map_load;
+pub mod map_state_store;
+pub mod map_table;
 
 /// T1 \[fixed, 4b\]. A map (`map_e`). \[O2\]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -335,6 +340,10 @@ pub trait ManagerWorld {
     /// table knows the map.
     fn map_known(&mut self, map: MapId) -> bool;
     fn release_map(&mut self, save_settings: bool);
+
+    // -- Wave 4d's step 4d-0 (INTERFACE 5.2.1): the methods 4d adds, each required; the owner's plan names the rest (R-up).
+    /// `_gclevel_entrypoint_3`. Whether a level is open; `true` for a level without a rule.
+    fn level_is_open(&mut self, level: crate::world::manager::LevelId) -> bool;
 }
 
 // ---------------------------------------------------------------- the world's block (F3-F16)

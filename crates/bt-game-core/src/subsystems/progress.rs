@@ -121,6 +121,14 @@
 //!   time of a level outside the fourteen" (the original reads beside the
 //!   array; DEVIATIONS, glitch candidate; P2-50).
 
+pub mod fixups;
+pub mod global_settings;
+pub mod save_checksum;
+pub mod save_data;
+pub mod save_slots;
+pub mod save_store;
+pub mod world_unlocks;
+
 use crate::actors::framework::messages::Message;
 use crate::actors::framework::world::{EngineWorld, FrameworkWorld, MusicWorld, PlayerWorld};
 use crate::actors::player::AbilityId;

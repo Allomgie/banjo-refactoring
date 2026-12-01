@@ -173,7 +173,7 @@ pub fn medium_class<W: PlayersState + PlayerStatesWorld>(
         return MediumClass::AIR;
     }
     if state == PlayerStateId::JUMP {
-        return if world.jump_is_airborne(player) {
+        return if world.jump_scratch_word(player) != 0 {
             MediumClass::AIR
         } else {
             MediumClass::GROUND

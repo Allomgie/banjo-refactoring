@@ -4,3 +4,6 @@
 //! its own step (nothing is ported here yet).
 
 pub mod component;
+pub mod sonar_ping;
+pub mod states;
+pub mod torpedo;

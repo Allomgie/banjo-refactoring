@@ -70,6 +70,11 @@ use crate::world::manager::{ManagerWorld, MapId, WarpKind};
 
 use self::warp_request::request_return_warp;
 
+pub mod chuffy;
+pub mod entrances;
+pub mod goto;
+pub mod map_exits;
+pub mod restart;
 pub mod warp_request;
 
 /// T1 \[fixed\]. A place to go back to (4 bytes: two halfwords).
@@ -193,6 +198,20 @@ pub trait TransitWorld {
     fn warp_to_jade_snake_grove(&mut self, node: NodePropRef, marker: MarkerId);
     fn warp_from_temple(&mut self, node: NodePropRef, marker: MarkerId);
     fn empty_warp_trigger(&mut self, node: NodePropRef, marker: MarkerId);
+
+    // -- Wave 4d's step 4d-0 (INTERFACE 5.2.1): the methods 4d adds, each required; the owner's plan names the rest (R-up).
+    /// `_gcgoto_entrypoint_1`. Asks for a warp to a map's exit, unless the warp lock is set; sets the lock.
+    fn warp_to(&mut self, map: crate::world::manager::MapId, exit: i32);
+    /// `_gcgoto_entrypoint_14`. Stores the warp lock (as it comes).
+    fn set_warp_lock(&mut self, lock: i32);
+    /// `_gcgoto_entrypoint_13`. Clears the warp lock (the word beside it, which nothing reads, is dropped: P4-13).
+    fn clear_warp_lock(&mut self);
+    /// `_gcgoto_entrypoint_12`. Empty: transit's part of the world's init.
+    fn init_warps(&mut self);
+    /// `_gemarkersDll_entrypoint_1`. The entrance marker's id of an entrance number; 0 outside the range (another range in the special sequence).
+    fn entrance_marker(&mut self, entrance: i32) -> i32;
+    /// `_chchuffycont_entrypoint_3`. The level of the map Chuffy stands in \[D: declared without a result\].
+    fn chuffy_level(&mut self) -> crate::world::manager::LevelId;
 }
 
 impl Transit {

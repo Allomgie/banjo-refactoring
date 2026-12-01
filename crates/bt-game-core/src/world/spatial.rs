@@ -37,13 +37,18 @@ use world_bounds::{WorldBoundsCheck, WorldBoundsMargins};
 use zones::ZoneBounds;
 
 pub mod collision_list;
+pub mod cube_grid;
 pub mod floor_query;
 pub mod grid;
 pub mod map_query;
+pub mod map_sections;
 pub mod nearest_prop;
+pub mod prop_search;
 pub mod segment_query;
 pub mod sphere_query;
+pub mod water;
 pub mod world_bounds;
+pub mod zone_bounds;
 pub mod zones;
 
 /// A cube of the grid by its id (T8; O4: one "outside"): the index in the
@@ -427,6 +432,38 @@ pub trait GridWorld: Sized {
     fn spawn_actors_in_cubes(&mut self);
     fn finish_cubes(&mut self);
     fn collect_zones_in_cubes(&mut self);
+
+    // -- Wave 4d's step 4d-0 (INTERFACE 5.2.1): the methods 4d adds, each required; the owner's plan names the rest (R-up).
+    /// `_gccubesearch_entrypoint_1`. The first node prop with an id, in the cubes around a position first, then anywhere.
+    fn first_prop_with_id_near(
+        &mut self,
+        id: i32,
+        position: &bt_core::math::vec3::Vec3,
+    ) -> Option<crate::actors::framework::props::node::NodePropRef>;
+    /// `_gccubesearch_entrypoint_0`. As `first_prop_with_id_near` with an actor's position, or anywhere for no actor \[D\].
+    fn first_prop_with_id_near_actor(
+        &mut self,
+        id: i32,
+        actor: Option<crate::actors::framework::array::ActorIndex>,
+    ) -> Option<crate::actors::framework::props::node::NodePropRef>;
+    /// `_gccubesearch_entrypoint_2`. The position of the first node prop with an id.
+    fn prop_position_by_id(&mut self, id: i32) -> Option<bt_core::math::vec3::IntVec3>;
+    /// `_gccubesearch_entrypoint_5`. The node prop with one of the ids (a list ending at -1) that is nearest to a position, over all cubes (at most 40 are compared) (P2-112).
+    fn nearest_prop_with_ids(
+        &mut self,
+        ids: &[i32],
+        position: &bt_core::math::vec3::Vec3,
+    ) -> Option<crate::actors::framework::props::node::NodePropRef>;
+    /// `_gccubesearch_entrypoint_6`. The same over the cubes around the position only (P2-112).
+    fn nearest_prop_with_ids_nearby(
+        &mut self,
+        ids: &[i32],
+        position: &bt_core::math::vec3::Vec3,
+    ) -> Option<crate::actors::framework::props::node::NodePropRef>;
+    /// `_gccubesearch_entrypoint_18`. Every node prop of the map with its value, in the cubes' order (the original is a find-next over a cursor the caller keeps).
+    fn all_node_props(&mut self) -> Vec<(crate::actors::framework::props::node::NodePropRef, i32)>;
+    /// `_gccubeDll_entrypoint_7`. The highest value (the top 11 bits of the word +0x10) of any prop of the map.
+    fn highest_prop_value(&mut self) -> u32;
 }
 
 /// Up-calls into `world::spatial`'s geometry: the map's and a model's

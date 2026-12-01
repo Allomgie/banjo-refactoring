@@ -5,6 +5,7 @@
 
 pub mod manager;
 pub mod mesh_fx;
+pub mod props;
 pub mod scene;
 pub mod spatial;
 pub mod transit;

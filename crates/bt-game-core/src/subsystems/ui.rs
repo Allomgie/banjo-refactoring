@@ -103,6 +103,13 @@
 //! - \[E\] The pause menu is the original's word (`D_80128AF0`, tested against
 //!   0) as an `Option<Box<PauseMenu>>`; the leaf's `new` never fails (plan C5).
 
+pub mod infobar;
+pub mod intro_text;
+pub mod option_menu;
+pub mod pause_menu;
+pub mod screen_adjust;
+pub mod screen_draw;
+
 use crate::actors::framework::world::{
     EngineWorld, FrameworkWorld, ModelWorld, PlayerWorld, ScreenEffectWorld,
 };
@@ -495,6 +502,78 @@ pub trait UiWorld {
     fn infobar_is_shown(&mut self, infobar: &Infobar) -> bool;
     /// `_scinfobar_entrypoint_23` (4d L4 `Infobar::is_opening`).
     fn infobar_is_opening(&mut self, infobar: &Infobar) -> bool;
+
+    // -- Wave 4d's step 4d-0 (INTERFACE 5.2.1): the methods 4d adds, each required; the owner's plan names the rest (R-up).
+    /// `_gcnewoption_entrypoint_4`. Makes an option menu in an extra data block of an actor (P: `argument`, `strings`).
+    fn create_option_menu(
+        &mut self,
+        owner: crate::actors::framework::array::ActorIndex,
+        block: i16,
+        argument: i32,
+        hook: Option<crate::subsystems::ui::option_menu::OptionMenuHook<Self>>,
+        strings: i32,
+    );
+    /// `_gcnewoption_entrypoint_6`. Frees an actor's option menu and its block.
+    fn destroy_option_menu(
+        &mut self,
+        owner: crate::actors::framework::array::ActorIndex,
+        block: i16,
+    );
+    /// `_gcnewoption_entrypoint_0`. A frame of an option menu.
+    fn update_option_menu(&mut self, menu: &mut crate::subsystems::ui::option_menu::OptionMenu);
+    /// `_gcnewoption_entrypoint_1`. Draws an option menu.
+    fn draw_option_menu(
+        &mut self,
+        menu: &mut crate::subsystems::ui::option_menu::OptionMenu,
+        gfx: &mut bt_render::gfx::display_list::DisplayList,
+    );
+    /// `_gcnewoption_entrypoint_32`. Stores the title's portrait and hands it to the title's zoombox (L4's name; P2-109).
+    fn set_title_portrait(
+        &mut self,
+        menu: &mut crate::subsystems::ui::option_menu::OptionMenu,
+        portrait: i16,
+    );
+    /// `_gcnewoption_entrypoint_35`. Sends the message 0x20 to an actor with the option's index and the event packed into its argument as two halfwords (P2-139).
+    fn message_option_owner(
+        &mut self,
+        actor: crate::actors::framework::array::ActorIndex,
+        reply: i32,
+        index: i32,
+        event: crate::subsystems::ui::option_menu::OptionEvent,
+    );
+    /// `_chintrotext_entrypoint_1`. Spawns an intro text, deferred; nothing in the special sequence (L4's parameters; P2-109).
+    fn show_intro_text(
+        &mut self,
+        strings: u16,
+        index: i16,
+        timing: u8,
+        placement: crate::subsystems::ui::intro_text::IntroPlacement,
+    );
+    /// `_fxdialog_entrypoint_0`. Resets the placement of the dialog's pictures.
+    fn reset_dialog_picture_placement(&mut self);
+    /// `_fxdialog_entrypoint_1`. Stores the origin of the dialog's pictures.
+    fn set_dialog_picture_origin(&mut self, x: i32, y: i32);
+    /// `_fxdialog_entrypoint_2`. Stores the scale of the dialog's pictures; ignores a scale of 0 or less.
+    fn set_dialog_picture_scale(&mut self, scale: f32);
+    /// `_fxdialog_entrypoint_3`. Draws a dialog's model into the caller's display list (`gfx` first; L4's names, P3-15).
+    fn draw_dialog_model(
+        &mut self,
+        gfx: &mut bt_render::gfx::display_list::DisplayList,
+        width: f32,
+        turns: i32,
+        alpha: i32,
+    );
+    /// `_fxdialog_entrypoint_4`. Draws a dialog's sprite at an offset, mirrored on demand (`gfx` first; L4's names, P3-15).
+    fn draw_dialog_sprite(
+        &mut self,
+        gfx: &mut bt_render::gfx::display_list::DisplayList,
+        sprite: i32,
+        frame: i32,
+        dx: f32,
+        dy: f32,
+        alpha: i32,
+        flip: bool,
+    );
 }
 
 // =============================================================== F: the platform's frame images
@@ -2018,6 +2097,103 @@ mod tests {
             fn run_pause_menu(&mut self) -> bool;
             fn draw_pause_menu(&mut self, gfx: &mut DisplayList);
             fn draw_infobar(&mut self, gfx: &mut DisplayList, infobar: &mut Infobar, x: i16, y: i16);
+        }
+        #[allow(unused_variables)]
+        fn create_option_menu(
+            &mut self,
+            owner: crate::actors::framework::array::ActorIndex,
+            block: i16,
+            argument: i32,
+            hook: Option<crate::subsystems::ui::option_menu::OptionMenuHook<Self>>,
+            strings: i32,
+        ) {
+            unreachable!("UiWorld::create_option_menu is not called by the test world")
+        }
+        #[allow(unused_variables)]
+        fn destroy_option_menu(
+            &mut self,
+            owner: crate::actors::framework::array::ActorIndex,
+            block: i16,
+        ) {
+            unreachable!("UiWorld::destroy_option_menu is not called by the test world")
+        }
+        #[allow(unused_variables)]
+        fn update_option_menu(
+            &mut self,
+            menu: &mut crate::subsystems::ui::option_menu::OptionMenu,
+        ) {
+            unreachable!("UiWorld::update_option_menu is not called by the test world")
+        }
+        #[allow(unused_variables)]
+        fn draw_option_menu(
+            &mut self,
+            menu: &mut crate::subsystems::ui::option_menu::OptionMenu,
+            gfx: &mut bt_render::gfx::display_list::DisplayList,
+        ) {
+            unreachable!("UiWorld::draw_option_menu is not called by the test world")
+        }
+        #[allow(unused_variables)]
+        fn set_title_portrait(
+            &mut self,
+            menu: &mut crate::subsystems::ui::option_menu::OptionMenu,
+            portrait: i16,
+        ) {
+            unreachable!("UiWorld::set_title_portrait is not called by the test world")
+        }
+        #[allow(unused_variables)]
+        fn message_option_owner(
+            &mut self,
+            actor: crate::actors::framework::array::ActorIndex,
+            reply: i32,
+            index: i32,
+            event: crate::subsystems::ui::option_menu::OptionEvent,
+        ) {
+            unreachable!("UiWorld::message_option_owner is not called by the test world")
+        }
+        #[allow(unused_variables)]
+        fn show_intro_text(
+            &mut self,
+            strings: u16,
+            index: i16,
+            timing: u8,
+            placement: crate::subsystems::ui::intro_text::IntroPlacement,
+        ) {
+            unreachable!("UiWorld::show_intro_text is not called by the test world")
+        }
+        #[allow(unused_variables)]
+        fn reset_dialog_picture_placement(&mut self) {
+            unreachable!("UiWorld::reset_dialog_picture_placement is not called by the test world")
+        }
+        #[allow(unused_variables)]
+        fn set_dialog_picture_origin(&mut self, x: i32, y: i32) {
+            unreachable!("UiWorld::set_dialog_picture_origin is not called by the test world")
+        }
+        #[allow(unused_variables)]
+        fn set_dialog_picture_scale(&mut self, scale: f32) {
+            unreachable!("UiWorld::set_dialog_picture_scale is not called by the test world")
+        }
+        #[allow(unused_variables)]
+        fn draw_dialog_model(
+            &mut self,
+            gfx: &mut bt_render::gfx::display_list::DisplayList,
+            width: f32,
+            turns: i32,
+            alpha: i32,
+        ) {
+            unreachable!("UiWorld::draw_dialog_model is not called by the test world")
+        }
+        #[allow(unused_variables)]
+        fn draw_dialog_sprite(
+            &mut self,
+            gfx: &mut bt_render::gfx::display_list::DisplayList,
+            sprite: i32,
+            frame: i32,
+            dx: f32,
+            dy: f32,
+            alpha: i32,
+            flip: bool,
+        ) {
+            unreachable!("UiWorld::draw_dialog_sprite is not called by the test world")
         }
     }
 

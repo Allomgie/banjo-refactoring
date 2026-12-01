@@ -3,6 +3,8 @@
 //! Declared by wave 4c's step K0-D as an empty file; the plan `4d/INTERFACE.md` fills it in
 //! its own step (nothing is ported here yet).
 
+pub mod spells;
+pub mod states;
 pub mod wand_glow;
 
 /// T4. +0xD0 (8 bytes, `ba/mum.c`): Mumbo's wand sparkles. Owner: group T2; no other user.

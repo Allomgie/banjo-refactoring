@@ -93,6 +93,21 @@
 //!   entry's memory held in the original (a fresh heap block) and zero here; each
 //!   is written by the setter of the mode that reads it before anything reads it.
 
+pub mod bounce;
+pub mod flame;
+pub mod flash;
+pub mod furnace_fire;
+pub mod glow;
+pub mod gold_hoard;
+pub mod light;
+pub mod registry;
+pub mod scroll;
+pub mod twinkle;
+pub mod vp;
+pub mod water;
+pub mod wave;
+pub mod wibble;
+
 use crate::actors::framework::array::ActorIndex;
 use crate::actors::framework::components::MeshFxId;
 use crate::actors::framework::markers::MarkerId;
@@ -486,6 +501,110 @@ pub trait MeshFxWorld: Sized {
     /// A frame of the map's mesh effects (`_idworld_entrypoint_5`;
     /// `g1/manager.md` F11, D-4b-5).
     fn update_map_mesh_effects(&mut self);
+
+    // -- Wave 4d's step 4d-0 (INTERFACE 5.2.1): the methods 4d adds, each required; the owner's plan names the rest (R-up).
+    /// `_idworldmake_entrypoint_4`. Empty: the registry's init.
+    fn init_map_mesh_effects(&mut self);
+    /// `_idworldmake_entrypoint_3`. Frees every entry of the registry.
+    fn free_map_mesh_effects(&mut self);
+    /// `_idworldmake_entrypoint_0`. Makes an entry for each mesh id of a model that names an effect, for a host (P2-103, P3-10).
+    fn create_mesh_effects(
+        &mut self,
+        owner: crate::actors::framework::world::MeshGroupsRef,
+        host: crate::world::mesh_fx::MeshEffectHost,
+    );
+    /// `_idworldmake_entrypoint_2`. Removes the entries of an owner.
+    fn remove_mesh_effects(&mut self, owner: crate::actors::framework::world::MeshGroupsRef);
+    /// `_idworldmake_entrypoint_5`. Stores the switch of every entry of an owner (as it comes).
+    fn set_mesh_effects_enabled(
+        &mut self,
+        owner: crate::actors::framework::world::MeshGroupsRef,
+        enabled: i32,
+    );
+    /// `_idworldmake_entrypoint_6`. As `set_mesh_effects_enabled`, but for the kinds in a mask.
+    fn set_mesh_effects_enabled_except(
+        &mut self,
+        owner: crate::actors::framework::world::MeshGroupsRef,
+        enabled: i32,
+        kinds: crate::world::mesh_fx::registry::MapMeshEffectKinds,
+    );
+    /// `_idworldmake_entrypoint_7`. Stores the switch of one mesh id of an owner.
+    fn set_mesh_effect_enabled(
+        &mut self,
+        owner: crate::actors::framework::world::MeshGroupsRef,
+        mesh: i32,
+        enabled: i32,
+    );
+    /// `_vpmodule_entrypoint_0`. The vertex effects of one map section; `None` for a section without any; the vertex set and a tint go to the model's copy (P2-103).
+    fn new_vertex_effects(
+        &mut self,
+        section: Option<crate::actors::framework::world::ModelSectionRef>,
+        vertices: Option<crate::actors::framework::world::VertexBufferRef>,
+        tint: [i32; 3],
+    ) -> Option<Box<crate::world::scene::map_layers::VertexEffects>>;
+    /// `_vpmodule_entrypoint_1`. Frees a section's vertex effects.
+    fn free_vertex_effects(
+        &mut self,
+        effects: Box<crate::world::scene::map_layers::VertexEffects>,
+        section: Option<crate::actors::framework::world::ModelSectionRef>,
+    );
+    /// `_vpmodule_entrypoint_2`. Each enabled entry's update (P2-103).
+    fn update_vertex_effects(
+        &mut self,
+        effects: &mut crate::world::scene::map_layers::VertexEffects,
+        section: Option<crate::actors::framework::world::ModelSectionRef>,
+    );
+    /// `_vpmodule_entrypoint_3`. The draw step: applies the effects to every changed, visible vertex group of the vertex set (P2-103).
+    fn apply_vertex_effects(
+        &mut self,
+        effects: &mut crate::world::scene::map_layers::VertexEffects,
+        section: Option<crate::actors::framework::world::ModelSectionRef>,
+        vertices: Option<crate::actors::framework::world::VertexBufferRef>,
+    );
+    /// `_vpmodule_entrypoint_4`. Switches the effect with an id on or off; `false` if the section has none with it.
+    fn set_vertex_effect_enabled(
+        &mut self,
+        effects: &mut crate::world::scene::map_layers::VertexEffects,
+        section: Option<crate::actors::framework::world::ModelSectionRef>,
+        id: i32,
+        enabled: i32,
+    ) -> bool;
+    /// `_idworldmake_entrypoint_1`. One entry for a mesh id as a given range id.
+    fn create_mesh_effect_as(
+        &mut self,
+        owner: crate::actors::framework::world::MeshGroupsRef,
+        range_id: i32,
+        mesh: i32,
+        host: crate::world::mesh_fx::MeshEffectHost,
+    );
+    /// `_idworld_entrypoint_0` with `_idglowa_entrypoint_1`. The glow effect of a mesh id; `None` without one.
+    fn find_map_glow_alpha(
+        &mut self,
+        mesh: i32,
+    ) -> Option<crate::world::mesh_fx::registry::MapEffectIndex>;
+    fn glow_alpha_level(&mut self, effect: crate::world::mesh_fx::registry::MapEffectIndex) -> f32;
+    /// `_idworld_entrypoint_3`. The controller effect of a mesh id, driven through the root's controller functions.
+    fn find_map_controller(
+        &mut self,
+        mesh: i32,
+    ) -> Option<crate::world::mesh_fx::registry::MapEffectIndex>;
+    fn map_controller_mut(
+        &mut self,
+        effect: crate::world::mesh_fx::registry::MapEffectIndex,
+    ) -> &mut crate::world::mesh_fx::ControllerEffect;
+    /// `_idworld_entrypoint_4` with `_idwibble_entrypoint_5`. The wibble of an owner's mesh id, and its height offset.
+    fn find_map_wibble(
+        &mut self,
+        owner: crate::actors::framework::world::MeshGroupsRef,
+        mesh: i32,
+    ) -> Option<crate::world::mesh_fx::registry::MapEffectIndex>;
+    fn set_wibble_height_offset(
+        &mut self,
+        effect: crate::world::mesh_fx::registry::MapEffectIndex,
+        offset: i16,
+    );
+    /// `_idwater_entrypoint_1`. A water effect's height (`bt_render::particles`, §5.5).
+    fn water_height(&mut self, effect: crate::world::mesh_fx::registry::MapEffectIndex) -> i16;
 }
 
 // =============================================================== the actor's fields

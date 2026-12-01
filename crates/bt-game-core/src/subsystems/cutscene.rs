@@ -92,6 +92,14 @@
 //!   `func_800C9D88` have no caller in the game (decomp `dd255b2`). They are
 //!   ported and verified like the others; their doc comments say so.
 
+pub mod anim_seq;
+pub mod anim_sequence;
+pub mod credits;
+pub mod director;
+pub mod intro;
+pub mod intro_sync;
+pub mod sequence_tables;
+
 use crate::actors::framework::markers::MarkerId;
 use crate::actors::framework::messages::Message;
 use crate::actors::framework::world::{
@@ -198,6 +206,41 @@ pub trait CutsceneWorld {
     /// Waits until real time has caught up with the script
     /// (`_glintrosyncDll_entrypoint_1`; `g1/manager.md` F20, D-4b-5).
     fn wait_for_intro_sync(&mut self);
+
+    // -- Wave 4d's step 4d-0 (INTERFACE 5.2.1): the methods 4d adds, each required; the owner's plan names the rest (R-up).
+    /// `_glcutDll_entrypoint_6`. Starts a cutscene: resets the director, stores the map and the id, and asks for the change of map.
+    fn start_cutscene(&mut self, cutscene_map: crate::world::manager::MapId, cutscene: i32);
+    /// `_glcutDll_entrypoint_24`. Starts a cutscene and keeps the music's settings; `None` keeps the return map or the id (the C's -1, O4; P2-106).
+    fn start_cutscene_keeping_music(
+        &mut self,
+        cutscene_map: crate::world::manager::MapId,
+        return_map: Option<crate::world::manager::MapId>,
+        cutscene: Option<i32>,
+    );
+    /// `_glcutDll_entrypoint_0`. Resets the director: the return map is the current map, the music's settings their defaults.
+    fn reset_cutscene_director(&mut self);
+    /// `_glcutDll_entrypoint_7`. Stores the cutscene's map.
+    fn set_cutscene_map(&mut self, map: crate::world::manager::MapId);
+    /// `_glcutDll_entrypoint_22`. Stores the cutscene's id.
+    fn set_cutscene_id(&mut self, cutscene: i32);
+    /// `_glcutDll_entrypoint_16`. Asks for the change into the cutscene's map (the director's step 2).
+    fn request_cutscene_map(&mut self);
+    /// `_glcutDll_entrypoint_17`. Ends the cutscene: in place if the current map is the return map, else by a change of map.
+    fn end_cutscene(&mut self);
+    /// `_glcutDll_entrypoint_4`. The director's step 6, unless it is idle: the cutscene's clean-up (L2's name; P2-106).
+    fn clean_up_cutscene(&mut self);
+    /// `_glcutDll_entrypoint_5`. The director's step 3, unless it is idle: the cutscene's play begins (L2's name; P2-106).
+    fn begin_cutscene_play(&mut self);
+    /// `_glintrosyncDll_entrypoint_5`. The frame time scaled by the intro's speed.
+    fn scaled_frame_time(&mut self) -> f32;
+    /// `_glintrosyncDll_entrypoint_6`. Looks the intro's speed up for a map (1.0 outside the intro's level).
+    fn set_intro_speed_for(&mut self, map: crate::world::manager::MapId);
+    /// `_glintrosyncDll_entrypoint_1`. Waits until real time has caught up with the script's time of the current step.
+    fn wait_for_intro_step(&mut self);
+    /// `_seqdat_entrypoint_0`. The animation of a cutscene script's index; 0 when `suppress` is set (O1; P2-106).
+    fn sequence_animation(&mut self, index: i32, suppress: bool) -> i32;
+    /// `_seqdefine_entrypoint_0`. The game flag of a sequence number.
+    fn sequence_flag(&mut self, sequence: i32) -> i32;
 }
 
 /// The interrupt `func_800F78C8` sends: the cutscene's own (the first word

@@ -22,8 +22,14 @@ use crate::world::spatial::SurfaceFlags;
 use bt_core::collections::FreeListPool;
 use bt_core::math::vec3::{IntVec3, Vec3};
 
+pub mod find;
 pub mod follower;
+pub mod loader;
+pub mod node_events;
 pub mod registry;
+pub mod script;
+pub mod spline_follower;
+pub mod timed_spline;
 
 /// A path of the map's path set (T25; O4: -1 is none): the index of the path.
 /// The original tests the index twice, `== -1` and `>= 0`; the callers found
@@ -155,4 +161,25 @@ pub trait PathWorld {
         point: &Vec3,
         skip: SurfaceFlags,
     ) -> f32;
+
+    // -- Wave 4d's step 4d-0 (INTERFACE 5.2.1): the methods 4d adds, each required; the owner's plan names the rest (R-up).
+    /// `_glsplinefind_entrypoint_3`. The path with a node exactly at a position (4b's `PathId`; P2-114).
+    fn find_path_at_point(
+        &mut self,
+        position: &bt_core::math::vec3::Vec3,
+    ) -> crate::subsystems::paths::PathId;
+    /// `_susplinet_entrypoint_16`. Moves a timed spline's time on; at a branch key it jumps by the game flag 0x644.
+    fn advance_timed_spline(
+        &mut self,
+        spline: &mut crate::subsystems::paths::timed_spline::TimedSpline,
+        time: f32,
+        new_time: f32,
+    );
+    /// `_susplinet_entrypoint_19`. A new timed spline (`TimedSpline::new`), and the game flag 0x644 cleared: the original's one call (P2-114 (b); `reset_timed_spline_branch` is dropped).
+    fn new_timed_spline(
+        &mut self,
+        count: i32,
+        vector_channels: i32,
+        scalar_channels: i32,
+    ) -> crate::subsystems::paths::timed_spline::TimedSpline;
 }
