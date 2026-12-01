@@ -715,6 +715,11 @@ Bugs in the game itself (category G) are not listed here; they are in
 | `overlays/ba/ckpack.c` | `babackpack_entrypoint_3` | The fourth argument (the player's scale) is not read; the backpack draws at its own scale. | porting, 2026-11-30 |
 | `core2/1E6B900.c` | `func_80092898`, `func_800927C4`, `func_80093448` | `func_80092898` ends with `func_80092864(player, 1.0)`, which sets the shadow's scale changed; the shadow marker word at +0x84 holds a marker byte (0 to 255) and `func_80093448` queues the shadow's spawn (`func_800927C4`) through `_chbaddiesetup_entrypoint_5` with five words (actor 0x215, x, y, z, slot) | assembly, wave 4c rest of g5/model |
 | `core2/1E75B90.c` | `func_8009C2A0` | Returns the world position of a body part through the table `D_80117F00` (the out vector is the caller's `a2`); the ten wrappers of `func_800921E0` call it with the parts 1, 2, 7, 6, 3, 4, 8, 9, 10, 5 | assembly, wave 4c rest of g5/model |
+| `overlays/ba/fly.c` | `bafly_entrypoint_14`, `bafly_entrypoint_15` | Declared int; `_14` returns the next state, `_15` returns nothing (the port returns nothing) | wave 4c rest (w5), 2026-11-30 |
+| `overlays/ba/fly.c` | `bafly_entrypoint_18`, `bafly_entrypoint_19` | The gravity reset of `_18` and the first-person call of `_19` are made without the player argument the declaration lists; the port passes what the original passes | wave 4c rest (w5), 2026-11-30 |
+| `overlays/ba/swim.c` | `func_808003B8_baswim` | Declared f32 with no `return`: it returns the result register of the last remap; the port returns that value | wave 4c rest (w5), 2026-11-30 |
+| `overlays/ba/swim.c` | `baswim_entrypoint_8` | Declared int and returns nothing; the port returns nothing | wave 4c rest (w5), 2026-11-30 |
+| `overlays/ba/fly.c` | `bafly_entrypoint_17` | Writes 1 to its fourth argument only when the player landed; it never writes 0 | wave 4c rest (w5), 2026-11-30 |
 
 The trial translations were quick and not checked against the assembly; each
 entry should be confirmed before it is acted on.

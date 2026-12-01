@@ -1,0 +1,274 @@
+# Harness specification for bt_game_core::actors::player::movement::swim
+# (docs/VERIFICATION.md §4; wave 4c rest, g4/movement_flight).
+#
+# Swimming (overlays/ba/swim.c, F9, F10, F12): the depth tests, the paddle buttons, the speed block
+# and the push of each frame.
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+
+module = "bt_game_core::actors::player::movement::swim"
+tu = "overlays/ba/swim.c"
+overlay = "baswim"
+verification = "snapshot"
+callees = "tu"
+cases = 800
+
+
+[[state]]
+name = "frame_delta"
+global = "D_8012C760"
+type = "f32"
+range = [0.0166, 0.25]
+special = [0.016666668, 0.033333335, 0.25, 1.5, 0.0, 0.1]
+
+[[layout]]
+name = "PlayerState"
+size = 412
+fields = [
+  { offset = 0x40, type = "ptr", name = "buttons", points_to = "BaKey" },
+  { offset = 0x94, type = "ptr", name = "collision", points_to = "Collision" },
+  { offset = 0xc8, type = "ptr", name = "physics", points_to = "Physics" },
+  { offset = 0xdc, type = "ptr", name = "pitch", points_to = "Pitch" },
+  { offset = 0xe4, type = "ptr", name = "position", points_to = "PositionBlock" },
+  { offset = 0xf8, type = "ptr", name = "yaw", points_to = "Yaw" },
+  { offset = 0x128, type = "ptr", name = "stick", points_to = "BaStick" },
+  { offset = 0x134, type = "ptr", name = "swim", points_to = "SwimBlock" },
+]
+
+[[layout]]
+name = "BaKey"
+size = 40
+fields = [
+  { offset = 0x0, type = "ptr", name = "history", points_to = "ButtonHistory" },
+  { offset = 0x18, type = "u8[14]", name = "previous_locks", range = [0.0, 2.0], special = [0, 0, 1, 2] },
+]
+
+[[layout]]
+name = "Collision"
+size = 172
+fields = [
+  { offset = 0x0, type = "ptr", name = "tracker", points_to = "Tracker" },
+  { offset = 0x55, type = "u8", name = "contact_count", range = [0.0, 255.0], special = [0, 1, 2, 255] },
+  { offset = 0x90, type = "f32[3]", name = "displacement", range = [-1000.0, 1000.0], special = [0.0, -0.0, -1.0, -0.5, 1.0] },
+]
+
+[[layout]]
+name = "Physics"
+size = 0xC4
+fields = [
+  { offset = 0x00, type = "i32", name = "mode", special = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, -1] },
+  { offset = 0x04, type = "f32[3]", name = "position", range = [-5000.0, 5000.0], special = [0.0] },
+  { offset = 0x10, type = "f32[3]", name = "velocity", range = [-1000.0, 1000.0], special = [0.0, 0.00005, -0.00005] },
+  { offset = 0x1C, type = "f32[3]", name = "target_velocity", range = [-1000.0, 1000.0], special = [0.0] },
+  { offset = 0x28, type = "f32[3]", name = "step", range = [-1000.0, 1000.0], special = [0.0] },
+  { offset = 0x34, type = "f32", name = "gravity", range = [-1000.0, 1000.0], special = [0.0] },
+  { offset = 0x38, type = "f32", name = "terminal_velocity", range = [-1000.0, 1000.0], special = [0.0] },
+  { offset = 0x3C, type = "f32", name = "target_speed", range = [-1000.0, 1000.0], special = [0.0] },
+  { offset = 0x40, type = "f32", name = "target_yaw", range = [0.0, 360.0], special = [0.0, 359.99] },
+  { offset = 0x44, type = "f32", name = "approach_rate", range = [0.0, 100.0] },
+  { offset = 0x48, type = "f32", name = "bob_base", range = [-1000.0, 1000.0] },
+  { offset = 0x4C, type = "f32", name = "bob_time", range = [0.0, 100.0] },
+  { offset = 0x50, type = "f32", name = "scale", range = [-10.0, 10.0], special = [0.0, 1.0] },
+  { offset = 0x54, type = "u8", name = "goto_phase", range = [0.0, 0.0], special = [0, 2, 3, 4, 5, 6] },
+  { offset = 0x55, type = "u8", name = "goto_timed", range = [0.0, 255.0], special = [0, 1, 2] },
+  { offset = 0x56, type = "u8", name = "goto_gravity", range = [0.0, 255.0], special = [0, 1, 2] },
+  { offset = 0x58, type = "f32[3]", name = "goto_origin", range = [-5000.0, 5000.0], special = [0.0] },
+  { offset = 0x64, type = "f32[3]", name = "goto_destination", range = [-5000.0, 5000.0], special = [0.0] },
+  { offset = 0x70, type = "f32", name = "goto_duration", range = [0.0, 100.0] },
+  { offset = 0x74, type = "f32", name = "goto_time", range = [0.0, 100.0] },
+  { offset = 0x78, type = "f32", name = "goto_speed", range = [0.0, 1000.0], special = [0.0, 1.0] },
+  { offset = 0x84, type = "f32", name = "thrust_drag", range = [0.0, 10.0], special = [0.0, 1.0] },
+  { offset = 0x88, type = "f32", name = "thrust_spare", range = [0.0, 10.0], special = [0.0, 1.0] },
+  { offset = 0x8C, type = "f32", name = "thrust_speed", range = [0.0, 1000.0], special = [0.0, 1.0] },
+  { offset = 0x90, type = "u8", name = "spline_phase", range = [0.0, 4.0], special = [0, 1, 2, 3, 4] },
+  { offset = 0x91, type = "u8", name = "spline_at_end", range = [0.0, 1.0] },
+  { offset = 0x92, type = "u8", name = "spline_side_flag", range = [0.0, 1.0] },
+  { offset = 0x94, type = "i16", name = "spline_path", special = [0, 1, -1, 32767, -32768] },
+  { offset = 0x98, type = "f32", name = "spline_progress", range = [0.0, 1.0], special = [0.0, 1.0] },
+  { offset = 0x9C, type = "f32[3]", name = "spline_approach_from", range = [-5000.0, 5000.0], special = [0.0] },
+  { offset = 0xA8, type = "f32", name = "spline_step", range = [-100.0, 100.0], special = [0.0, 0.5] },
+  { offset = 0xAC, type = "f32[3]", name = "hover_anchor", range = [-5000.0, 5000.0], special = [0.0] },
+  { offset = 0xB8, type = "f32[3]", name = "hover_anchor_velocity", range = [-1000.0, 1000.0], special = [0.0] },
+]
+
+[[layout]]
+name = "Pitch"
+size = 16
+fields = [
+  { offset = 0x0, type = "f32", name = "angle", range = [-1000.0, 1000.0], special = [0.0, 360.0, -360.0, 10.0, 20.0, 30.0, 40.0, 50.0, 60.0, 340.0] },
+  { offset = 0x4, type = "f32", name = "ideal", range = [-1000.0, 1000.0], special = [0.0, 360.0, -360.0] },
+  { offset = 0x8, type = "f32", name = "limit", range = [-1000.0, 1000.0] },
+  { offset = 0xc, type = "f32", name = "rate", range = [-100.0, 100.0] },
+]
+
+[[layout]]
+name = "PositionBlock"
+size = 48
+fields = [
+  { offset = 0x0, type = "f32[3]", name = "current", range = [-5000.0, 5000.0], special = [0.0, 100.0, 130.0, -100.0] },
+  { offset = 0xc, type = "f32[3]", name = "previous", range = [-5000.0, 5000.0], special = [0.0] },
+  { offset = 0x18, type = "f32[3]", name = "before_previous", range = [-5000.0, 5000.0], special = [0.0] },
+  { offset = 0x24, type = "f32[3]", name = "pending", range = [-5000.0, 5000.0], special = [0.0] },
+]
+
+[[layout]]
+name = "Yaw"
+size = 28
+fields = [
+  { offset = 0x0, type = "f32", name = "angle", range = [-1000.0, 1000.0], special = [0.0, 360.0, -360.0, 359.99, 180.0] },
+  { offset = 0x4, type = "f32", name = "ideal", range = [-1000.0, 1000.0], special = [0.0, 360.0, -360.0, 180.0] },
+  { offset = 0x8, type = "f32", name = "last_speed", range = [-1000.0, 1000.0] },
+  { offset = 0xc, type = "i32", name = "mode", special = [0, 1, 2, 3, 4, -1] },
+  { offset = 0x10, type = "f32", name = "unbounded_speed", range = [-1000.0, 1000.0] },
+  { offset = 0x14, type = "f32", name = "bounded_limit", range = [-1000.0, 1000.0] },
+  { offset = 0x18, type = "f32", name = "bounded_rate", range = [-100.0, 100.0] },
+]
+
+[[layout]]
+name = "BaStick"
+size = 104
+fields = [
+  { offset = 0x40, type = "f32[5]", name = "upper", range = [-10.0, 10.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x54, type = "f32[2]", name = "value", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0, 0.5] },
+  { offset = 0x5c, type = "f32", name = "angle", range = [-360.0, 360.0], special = [0.0, -0.0, 180.0] },
+  { offset = 0x60, type = "f32", name = "distance", range = [0.0, 1.5], special = [0.0, 1.0] },
+]
+
+[[layout]]
+name = "SwimBlock"
+size = 8
+fields = [
+  { offset = 0x0, type = "f32", name = "speed", range = [0.0, 500.0], special = [0.0, 50.0, 200.0, 1.0] },
+  { offset = 0x4, type = "f32", name = "decay", range = [0.0, 500.0], special = [0.0, 1.0, 10.0] },
+]
+
+[[layout]]
+name = "Vec3Buf"
+size = 12
+fields = [
+  { offset = 0x0, type = "f32[3]", name = "vector", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] },
+]
+
+[[layout]]
+name = "ButtonHistory"
+size = 268
+fields = [
+]
+
+[[layout]]
+name = "Tracker"
+size = 160
+fields = [
+  { offset = 0x70, type = "f32", name = "floor_height", range = [-5000.0, 5000.0], special = [0.0, 40.0, 60.0, 100.0] },
+  { offset = 0x74, type = "f32", name = "water_height", range = [-5000.0, 5000.0], special = [0.0, 100.0, 130.0, 230.0, -100.0, -19000.0] },
+  { offset = 0x7c, type = "u32", name = "floor_flags", special = [0, 1048576, 4293918719, 4294967295, 131072] },
+  { offset = 0x8f, type = "u8", name = "water_found", range = [0.0, 1.0] },
+  { offset = 0x95, type = "u8", name = "wading_floor", range = [0.0, 255.0], special = [0, 1, 2] },
+]
+
+[[function]]
+original = "baswim_entrypoint_1"
+rust = "Player::near_surface"
+returns = "i32"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+allow = ["func_800964DC", "func_800C67D8", "func_8009C150", "func_80013ABC", "func_80013B70", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_80013728", "func_80013AAC", "sqrtf", "func_800EFD24", "func_800EFA4C", "func_800EE7F8", "func_800EF04C", "func_800EF3DC", "func_800EF334", "func_800EF934", "func_800EF4E4", "func_800F0E00", "func_800F1DCC", "func_800F10B4", "mlAbsF", "func_800136D0", "func_800EFB24", "func_800F1574", "func_800EE780", "func_800F1EA4", "func_800EEB9C", "func_800EEB40", "func_800EEFD4", "func_800F0274", "func_800F0410", "func_800EE97C", "func_800EEAD4", "func_800EE88C", "func_800EE7B4", "func_800EECE0", "func_800EF2A0", "func_800EEAA4", "func_800EFE50", "func_800EF368", "func_800EEF94", "func_800EFA20", "func_80013798", "func_800137D4"]
+notes = "The water's height less than 100 above the player; exactly 100."
+
+[[function]]
+original = "baswim_entrypoint_2"
+rust = "Player::swimming_high"
+returns = "i32"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+allow = ["func_80096544", "func_800C670C", "func_800964DC", "func_800C67D8", "func_8009C150", "func_80013ABC", "func_80013B70", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_80013728", "func_80013AAC", "sqrtf", "func_800EFD24", "func_800EFA4C", "func_800EE7F8", "func_800EF04C", "func_800EF3DC", "func_800EF334", "func_800EF934", "func_800EF4E4", "func_800F0E00", "func_800F1DCC", "func_800F10B4", "mlAbsF", "func_800136D0", "func_800EFB24", "func_800F1574", "func_800EE780", "func_800F1EA4", "func_800EEB9C", "func_800EEB40", "func_800EEFD4", "func_800F0274", "func_800F0410", "func_800EE97C", "func_800EEAD4", "func_800EE88C", "func_800EE7B4", "func_800EECE0", "func_800EF2A0", "func_800EEAA4", "func_800EFE50", "func_800EF368", "func_800EEF94", "func_800EFA20", "func_80013798", "func_800137D4"]
+notes = "In water and above 130 below the surface; exactly 130."
+
+[[function]]
+original = "baswim_entrypoint_3"
+rust = "paddle"
+returns = "i32"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+allow = ["bakey_held", "func_80013ABC", "func_80013B70", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_80013728", "func_80013AAC", "sqrtf", "func_800EFD24", "func_800EFA4C", "func_800EE7F8", "func_800EF04C", "func_800EF3DC", "func_800EF334", "func_800EF934", "func_800EF4E4", "func_800F0E00", "func_800F1DCC", "func_800F10B4", "mlAbsF", "func_800136D0", "func_800EFB24", "func_800F1574", "func_800EE780", "func_800F1EA4", "func_800EEB9C", "func_800EEB40", "func_800EEFD4", "func_800F0274", "func_800F0410", "func_800EE97C", "func_800EEAD4", "func_800EE88C", "func_800EE7B4", "func_800EECE0", "func_800EF2A0", "func_800EEAA4", "func_800EFE50", "func_800EF368", "func_800EEF94", "func_800EFA20", "func_80013798", "func_800137D4"]
+stubs = [
+  { callee = "func_800BCE84", args = ["ptr", "i32"], returns = "i32", value = "random_bool", per_call = 2 },
+  { callee = "func_800C6E38", args = ["i32"], returns = "i32", value = "random_bool" },
+]
+notes = "Buttons B (9) and A (8) and the ability 0x30: the four strokes."
+
+[[function]]
+original = "baswim_entrypoint_4"
+rust = "Player::leave_swim"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+allow = ["bastick_resetZones", "bastick_setZoneMax", "func_80013ABC", "func_80013B70", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_80013728", "func_80013AAC", "sqrtf", "func_800EFD24", "func_800EFA4C", "func_800EE7F8", "func_800EF04C", "func_800EF3DC", "func_800EF334", "func_800EF934", "func_800EF4E4", "func_800F0E00", "func_800F1DCC", "func_800F10B4", "mlAbsF", "func_800136D0", "func_800EFB24", "func_800F1574", "func_800EE780", "func_800F1EA4", "func_800EEB9C", "func_800EEB40", "func_800EEFD4", "func_800F0274", "func_800F0410", "func_800EE97C", "func_800EEAD4", "func_800EE88C", "func_800EE7B4", "func_800EECE0", "func_800EF2A0", "func_800EEAA4", "func_800EFE50", "func_800EF368", "func_800EEF94", "func_800EFA20", "func_80013798", "func_800137D4"]
+notes = "The stick's zones are reset."
+
+[[function]]
+original = "baswim_entrypoint_5"
+rust = "Player::enter_swim"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+allow = ["bastick_setZoneMax", "baswim_entrypoint_8", "baswim_entrypoint_9", "func_80013ABC", "func_80013B70", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_80013728", "func_80013AAC", "sqrtf", "func_800EFD24", "func_800EFA4C", "func_800EE7F8", "func_800EF04C", "func_800EF3DC", "func_800EF334", "func_800EF934", "func_800EF4E4", "func_800F0E00", "func_800F1DCC", "func_800F10B4", "mlAbsF", "func_800136D0", "func_800EFB24", "func_800F1574", "func_800EE780", "func_800F1EA4", "func_800EEB9C", "func_800EEB40", "func_800EEFD4", "func_800F0274", "func_800F0410", "func_800EE97C", "func_800EEAD4", "func_800EE88C", "func_800EE7B4", "func_800EECE0", "func_800EF2A0", "func_800EEAA4", "func_800EFE50", "func_800EF368", "func_800EEF94", "func_800EFA20", "func_80013798", "func_800137D4"]
+notes = "The zones are narrowed; the speed and the decay are 0."
+
+[[function]]
+original = "baswim_entrypoint_8"
+rust = "Swim::set_decay"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "decay", type = "f32", range = [-100.0, 100.0], special = [0.0, 1.0] },
+]
+notes = "Stores the decay."
+
+[[function]]
+original = "baswim_entrypoint_9"
+rust = "Swim::set_speed"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "speed", type = "f32", range = [-500.0, 500.0], special = [0.0, 50.0, 200.0] },
+]
+notes = "Stores the speed."
+
+[[function]]
+original = "baswim_entrypoint_10"
+rust = "Swim::raise_speed"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "speed", type = "f32", range = [-500.0, 500.0], special = [0.0, 50.0, 200.0] },
+]
+notes = "Raises the speed only."
+
+[[function]]
+original = "baswim_entrypoint_14"
+rust = "Swim::speed"
+returns = "f32"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+notes = "The speed."
+
+[[function]]
+original = "baswim_entrypoint_13"
+rust = "Player::swim_push"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+allow = ["func_8009B94C", "func_8009BA9C", "func_8009BFCC", "func_800D8FF8", "func_800EF4E4", "func_800F0E00", "yaw_get", "func_80013ABC", "func_80013B70", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_80013728", "func_80013AAC", "sqrtf", "func_800EFD24", "func_800EFA4C", "func_800EE7F8", "func_800EF04C", "func_800EF3DC", "func_800EF334", "func_800EF934", "func_800F1DCC", "func_800F10B4", "mlAbsF", "func_800136D0", "func_800EFB24", "func_800F1574", "func_800EE780", "func_800F1EA4", "func_800EEB9C", "func_800EEB40", "func_800EEFD4", "func_800F0274", "func_800F0410", "func_800EE97C", "func_800EEAD4", "func_800EE88C", "func_800EE7B4", "func_800EECE0", "func_800EF2A0", "func_800EEAA4", "func_800EFE50", "func_800EF368", "func_800EEF94", "func_800EFA20", "func_80013798", "func_800137D4"]
+notes = "The push along pitch and yaw; the speed decays by delta, not below 0."
+
+[[function]]
+original = "func_808003B8_baswim"
+rust = "Physics::swim_speed_factor"
+returns = "f32"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+allow = ["func_8009BB24", "func_800EEF94", "func_800F10B4", "func_80013ABC", "func_80013B70", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_80013728", "func_80013AAC", "sqrtf", "func_800EFD24", "func_800EFA4C", "func_800EE7F8", "func_800EF04C", "func_800EF3DC", "func_800EF334", "func_800EF934", "func_800EF4E4", "func_800F0E00", "func_800F1DCC", "mlAbsF", "func_800136D0", "func_800EFB24", "func_800F1574", "func_800EE780", "func_800F1EA4", "func_800EEB9C", "func_800EEB40", "func_800EEFD4", "func_800F0274", "func_800F0410", "func_800EE97C", "func_800EEAD4", "func_800EE88C", "func_800EE7B4", "func_800EECE0", "func_800EF2A0", "func_800EEAA4", "func_800EFE50", "func_800EF368", "func_800EFA20", "func_80013798", "func_800137D4"]
+notes = "The velocity's length from 50 to 200 mapped to 0 to 1."

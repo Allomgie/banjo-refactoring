@@ -139,10 +139,10 @@ summary = "Flight boost queue (PlayerState+0x24): up to 5 running boost countdow
 confidence = "high"
 evidence = "Five f32 slots ticked with func_800D9078 (1EB2840 countdown). Callers: bs/bfly.c, bs/kaz/fly.c, bs/beefly.c (entrypoints 1-5 each)."
 merge_with = ["overlays/ba/fly.c"]
-rust_notes = "`[f32; 5]` + `pending: Option<f32>`; size getter disappears."
+rust_notes = "`[f32; 5]` + `pending: Option<f32>`; size getter disappears. Ported in `bt_game::actors::player::movement::flight_boost` (wave 4c rest of g4/movement_flight; baboost_entrypoint_0 is dropped, D-20)."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -578,11 +578,11 @@ summary = "Shared flight helpers (PlayerState+0x8C) for Banjo-Kazooie flight, Ka
 confidence = "high"
 evidence = "Map checks func_800EA05C() == MAP_E4_WW_BALLOON_BURST / MAP_17B_MP_BALLOONS; _suinv_entrypoint_0(..., 0x46) inventory (red feathers); baphysics setters, yaw/baroll/pitch, func_800E1610 camera shake, _bamotor_entrypoint_1, _ncbafly_entrypoint_4 (fly camera mode), _bafpctrl_entrypoint_*; looping sfx handle at +9. Callers bs/bfly.c, bs/kaz/fly.c, bs/beefly.c, bs/kaz/glide.c."
 merge_with = ["overlays/ba/boost.c"]
-rust_notes = "Many free functions taking PlayerState become methods of a FlightController shared by the flying states (trait default methods also fit)."
+rust_notes = "Many free functions taking PlayerState become methods of a FlightController shared by the flying states (trait default methods also fit). Ported in `bt_game::actors::player::movement::flight` (wave 4c rest of g4/movement_flight; bafly_entrypoint_0 is dropped, D-20), with the world behind the narrow trait `FlightWorld`."
 asm_only = []
 open_questions = "None from the asm. Meaning of flag +8 (set by entrypoint_7: flapping/boost?) and of the state offset +0 (entrypoint_6) is only known from the sound use."
 asm_review_note = "bafly_entrypoint_11 is the flight wind/wing loop sound pitch update (sfx 0x4A3), not velocity integration; module unchanged."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -1234,10 +1234,10 @@ summary = "Underwater swim control block (PlayerState+0x134, 8 bytes: forward sp
 confidence = "high"
 evidence = "Users: overlays/bs/ban/swim.c and overlays/bs/wim.c (swim states), overlays/nc/ba/swim.c reads the speed (entrypoint_14). entrypoint_3: bakey_held(8)/(9) and func_800C6E38(0x30) -> ability flag 0xED+0x30 = 0x11D FLAG_11D_ABILITY_FAST_SWIMMING. entrypoint_7: func_800C6E38(0x1F) -> 0x10C SUB_AQUA_EGG_AIM, _bafpctrl_entrypoint_9/16/11/17 (first-person control), func_800A3274()==0xA (TRANSFORM_A_BANJO). entrypoint_11 uses bastick_getX -> baroll_setIdeal (+-45) and yaw_setIdeal (+-4.3 deg/frame scaled); entrypoint_12 maps stick Y to pitch 275..360 / 0..85; entrypoint_13 integrates velocity with func_800EF4E4(pitch, yaw, speed) and decays speed by func_800D8FF8."
 merge_with = []
-rust_notes = "Optional sub-block -> Option<SwimControl> on Player (allocated per form). Pure helper functions over Player; the paddle mode return value 0..3 -> enum PaddleMode { None, A, B, Both }."
+rust_notes = "Optional sub-block -> Option<SwimControl> on Player (allocated per form). Pure helper functions over Player; the paddle mode return value 0..3 -> enum PaddleMode { None, A, B, Both }. Ported in `bt_game::actors::player::movement::swim` (wave 4c rest of g4/movement_flight; baswim_entrypoint_0 is dropped, D-20), with the world behind the narrow trait `SwimWorld`; the paddle's stroke is `SwimStroke`."
 asm_only = []
 open_questions = "func_808003B8_baswim drops the return value of func_800F10B4 in the C (K&R-style missing return, see ARCHITECTURE 4.10); baswim_entrypoint_12 uses it as f32 - read the real return from asm."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -1279,10 +1279,10 @@ summary = "Root-motion subsystem 'batranslate': when enabled (mode 2) it takes t
 confidence = "high"
 evidence = "Size getter + init/update entrypoints called from core2/1E72180.c (player lifecycle; core.toml: func_8009AD78 slot 6 gates _batranslate_); entrypoint_3 (enable/disable) called from overlays/bs/ledge.c and overlays/bs/kaz/torpedo.c. func_80800008 reads _dbskeleton_entrypoint_1(func_800B27E0(model)) (model header 1E8BFE0 -> skeleton) and rotates by yaw_get; func_8009ADF0(self, 6, on) sets the subsystem enable flag (baphysics.c), func_8008C9E4/func_8008C958 in baanim.c lock/read the root translation."
 merge_with = []
-rust_notes = "Option<RootMotion> on Player; the 1-frame delay counter (unk0) and mode (unk4) become an enum. Needs the animation module to expose root-bone translation per frame (bt_render::animation)."
+rust_notes = "Option<RootMotion> on Player; the 1-frame delay counter (unk0) and mode (unk4) become an enum. Needs the animation module to expose root-bone translation per frame (bt_render::animation). Ported in `bt_game::actors::player::movement::root_motion` (wave 4c rest of g4/movement_flight; batranslate_entrypoint_0 and _1 are dropped, D-20), with the skeleton's scale behind the narrow trait `RootMotionWorld`."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
