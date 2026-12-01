@@ -156,6 +156,7 @@ impl ControlLocks {
     ///
     /// If the count is beyond the room.
     #[doc(alias = "func_8009CC68")]
+    #[doc(alias = "func_800F5B0C")]
     pub fn top(&self) -> ControlLock {
         match self.count {
             0 => ControlLock::NONE,
@@ -201,6 +202,7 @@ impl ControlLocks {
     ///
     /// If the stack is empty.
     #[doc(alias = "func_8009CD70")]
+    #[doc(alias = "func_800F8804")]
     pub fn set_target(&mut self, target: Option<&Vec3>) {
         let top = self.top_request_mut();
         top.has_target = true;

@@ -114,6 +114,7 @@ impl WorldBoundsCheck {
     /// F19 \[fixed; O6: returned\]. The low and the high corner. \[D\]: `int`
     /// without a result.
     #[doc(alias = "func_80098B5C")]
+    #[doc(alias = "func_800F586C")]
     pub fn corners(&self) -> (Vec3, Vec3) {
         (self.low, self.high)
     }

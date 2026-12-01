@@ -88,6 +88,7 @@ impl<W: EngineWorld + HasRumble> RumbleChannels for W {
 /// As [`PlayersState::player`], and as the rumble for a channel beyond the four pads.
 #[doc(alias = "bamotor_entrypoint_0")]
 #[doc(alias = "bamotor_entrypoint_1")]
+#[doc(alias = "func_800F7620")]
 #[doc(alias = "bamotor_entrypoint_2")]
 #[doc(alias = "bamotor_entrypoint_3")]
 pub fn rumble<W: PlayersState + RumbleChannels>(

@@ -127,6 +127,7 @@ impl Buttons {
 
     /// The pad the history reads.
     #[doc(alias = "bakey_getControllerIndex")]
+    #[doc(alias = "func_800F54F0")]
     pub fn controller(&self) -> i32 {
         i32::from(self.history.controller_index())
     }

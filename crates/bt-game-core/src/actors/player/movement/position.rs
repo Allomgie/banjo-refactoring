@@ -48,6 +48,7 @@ impl Position {
 
     /// The height of the position.
     #[doc(alias = "func_8009C150")]
+    #[doc(alias = "func_800F5F7C")]
     pub fn y(&self) -> f32 {
         self.current.y
     }

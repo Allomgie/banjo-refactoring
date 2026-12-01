@@ -87,6 +87,7 @@ const FROM_LIST_8: MovementClass = MovementClass(8);
 ///
 /// For a state beyond the state table (as the getter does).
 #[doc(alias = "func_800F3ED0")]
+#[doc(alias = "func_800F5C94")]
 pub fn movement_class<W: PlayersState + PlayerWorld>(
     world: &mut W,
     player: PlayerSlot,
@@ -152,6 +153,7 @@ pub fn movement_class<W: PlayersState + PlayerWorld>(
 ///
 /// For a state beyond the state table (as the getter does).
 #[doc(alias = "func_800F40EC")]
+#[doc(alias = "func_800F5D18")]
 pub fn medium_class<W: PlayersState + PlayerStatesWorld>(
     world: &mut W,
     player: PlayerSlot,
@@ -212,6 +214,7 @@ fn in_talk_class<W: PlayersState + PlayerWorld + PlayerStatesWorld>(
 ///
 /// For a state beyond the state table.
 #[doc(alias = "func_800F3930")]
+#[doc(alias = "func_800F4B8C")]
 pub fn can_talk<W: PlayersState + PlayerWorld + PlayerStatesWorld + SessionWorld>(
     world: &mut W,
     player: PlayerSlot,
@@ -259,6 +262,7 @@ pub fn can_talk<W: PlayersState + PlayerWorld + PlayerStatesWorld + SessionWorld
 ///
 /// For a state beyond the state table.
 #[doc(alias = "func_800F3A78")]
+#[doc(alias = "func_800F4BB8")]
 pub fn can_talk_on_button<W: PlayersState + PlayerWorld + PlayerStatesWorld + SessionWorld>(
     world: &mut W,
     player: PlayerSlot,
@@ -295,7 +299,9 @@ pub fn can_talk_on_button<W: PlayersState + PlayerWorld + PlayerStatesWorld + Se
 /// original reads beside the list; the callers pass 0 to 2: glitch candidate); also where
 /// `Player::hit_sphere_radii` does.
 #[doc(alias = "func_800F3B3C")]
+#[doc(alias = "func_800F5794")]
 #[doc(alias = "func_800F3B90")]
+#[doc(alias = "func_800F57F0")]
 pub fn hit_sphere<W: PlayersState + PlayerCollisionWorld>(
     world: &mut W,
     player: PlayerSlot,
@@ -343,6 +349,7 @@ fn head_height<W: PlayersState + PlayerStatesWorld>(world: &mut W, player: Playe
 ///
 /// As the model's points do; for a state beyond the state table (the anchor 5).
 #[doc(alias = "func_800F3BD0")]
+#[doc(alias = "func_800F5A2C")]
 pub fn anchor_position<W: PlayersState + PlayerStatesWorld + AppearanceWorld>(
     world: &mut W,
     player: PlayerSlot,
@@ -375,6 +382,7 @@ pub fn anchor_position<W: PlayersState + PlayerStatesWorld + AppearanceWorld>(
 ///
 /// For a state beyond the state table; as the marker's collidable test does.
 #[doc(alias = "func_800F424C")]
+#[doc(alias = "func_800F6478")]
 pub fn is_noticeable<W: PlayersState + PlayerWorld + PlayerCollisionWorld + ManagerWorld>(
     world: &mut W,
     player: PlayerSlot,
@@ -416,12 +424,14 @@ impl<W: AnimationEvaluator> Player<W> {
     /// Where the player is (`func_800F3BB0`; the original is K&R and passes both its arguments
     /// on to the position's getter, which copies the point into the second).
     #[doc(alias = "func_800F3BB0")]
+    #[doc(alias = "func_800F5A00")]
     pub fn position(&self) -> Vec3 {
         self.position.get()
     }
 
     /// The player's pitch, yaw and roll, in degrees (`func_800F3E84`).
     #[doc(alias = "func_800F3E84")]
+    #[doc(alias = "func_800F5B38")]
     pub fn rotation(&self) -> Vec3 {
         Vec3::new(self.pitch.get(), self.yaw.get(), self.roll.get())
     }
@@ -430,6 +440,7 @@ impl<W: AnimationEvaluator> Player<W> {
     /// position and the displacement summed; the original declares an `int` and returns nothing,
     /// no caller reads it).
     #[doc(alias = "func_800F4200")]
+    #[doc(alias = "func_800F5D9C")]
     pub fn next_position(&self) -> Vec3 {
         let mut next = Vec3::ZERO;
         vec3::add(&mut next, &self.position.get(), &self.position.pending());

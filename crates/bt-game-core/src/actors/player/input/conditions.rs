@@ -247,6 +247,7 @@ impl<W: AnimationEvaluator> Player<W> {
     /// Whether the player stands firm and does not move up (`player_isStable`): the contact byte
     /// is set and the vertical velocity is negative.
     #[doc(alias = "player_isStable")]
+    #[doc(alias = "func_800F6C5C")]
     pub fn is_stable(&self) -> bool {
         self.water.contact() != 0 && self.physics.vertical_velocity() < 0.0
     }
@@ -262,6 +263,7 @@ impl<W: AnimationEvaluator> Player<W> {
     /// Whether the state is of the first-person class (`func_8008DD70`; the original is declared
     /// `void` and hands the callee's answer through).
     #[doc(alias = "func_8008DD70")]
+    #[doc(alias = "func_800F693C")]
     pub fn in_first_person_class(&self, table: &[StateRow]) -> bool {
         self.state.current_is(table, StateClass::FIRST_PERSON)
     }
@@ -302,6 +304,7 @@ impl<W: AnimationEvaluator> Player<W> {
 
     /// Whether a control lock is on the stack (`func_8008E124`).
     #[doc(alias = "func_8008E124")]
+    #[doc(alias = "func_800F6D24")]
     pub fn is_locked(&self) -> bool {
         self.control_locks.top() != crate::actors::player::ControlLock::NONE
     }
@@ -549,6 +552,7 @@ pub fn in_cutscene<W: ProgressWorld>(world: &mut W) -> bool {
 ///
 /// If a yaw's angle does not fit an `i32` (the console stops at the conversion).
 #[doc(alias = "func_8008DAE8")]
+#[doc(alias = "func_800F66BC")]
 pub fn faces_away_from<W: PlayersState>(
     world: &W,
     player: PlayerSlot,
@@ -688,6 +692,7 @@ impl<W: AnimationEvaluator> Player<W> {
     /// The water state's second byte as it is (`func_8008E37C`; the original is declared `void`
     /// and hands the byte through).
     #[doc(alias = "func_8008E37C")]
+    #[doc(alias = "func_800F71D4")]
     pub fn water_byte_1(&self) -> u8 {
         self.water.dived()
     }

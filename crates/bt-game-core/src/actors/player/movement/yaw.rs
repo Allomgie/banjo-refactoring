@@ -48,12 +48,14 @@ pub struct Yaw {
 impl Yaw {
     /// The facing, in degrees.
     #[doc(alias = "yaw_get")]
+    #[doc(alias = "func_800F5F24")]
     pub fn get(&self) -> f32 {
         self.angle
     }
 
     /// The facing the yaw follows.
     #[doc(alias = "yaw_getIdeal")]
+    #[doc(alias = "func_800F5F50")]
     pub fn ideal(&self) -> f32 {
         self.ideal
     }

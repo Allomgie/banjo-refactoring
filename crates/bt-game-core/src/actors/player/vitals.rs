@@ -66,6 +66,7 @@ pub fn set_damage_blocked<W: PlayersState>(world: &mut W, blocked: i32) {
 
 /// The player's health: its slot's in a deathmatch, else its transformation's (`func_800A1718`).
 #[doc(alias = "func_800A1718")]
+#[doc(alias = "func_800F5578")]
 pub fn health<W: PlayersState>(world: &W, player: PlayerSlot) -> i32 {
     let player = world.player(player);
     if player.deathmatch.is_some() {
@@ -83,6 +84,7 @@ pub fn health<W: PlayersState>(world: &W, player: PlayerSlot) -> i32 {
 /// The player's highest health, as [`fn@health`] (`func_800A1760`; the original passes the player as
 /// an extra argument).
 #[doc(alias = "func_800A1760")]
+#[doc(alias = "func_800F55A4")]
 pub fn max_health<W: PlayersState>(world: &W, player: PlayerSlot) -> i32 {
     let player = world.player(player);
     if player.deathmatch.is_some() {
@@ -97,6 +99,7 @@ pub fn max_health<W: PlayersState>(world: &W, player: PlayerSlot) -> i32 {
 /// nothing; the cheat 9 turns `delta` into the highest health; the display is told; the cheat 4
 /// starts the regeneration's timer.
 #[doc(alias = "func_800A17A8")]
+#[doc(alias = "func_800F4924")]
 pub fn change_health<W: PlayersState + MusicWorld + CheatWorld + HealthDisplayWorld>(
     world: &mut W,
     player: PlayerSlot,
@@ -140,6 +143,7 @@ pub fn change_health<W: PlayersState + MusicWorld + CheatWorld + HealthDisplayWo
 /// transformation's, and the display is told. The original passes the slot only to the slot's
 /// function (the value stays in the register); the port passes the value.
 #[doc(alias = "func_800A1870")]
+#[doc(alias = "func_800F81A8")]
 pub fn set_health<W: PlayersState + HealthDisplayWorld>(
     world: &mut W,
     player: PlayerSlot,

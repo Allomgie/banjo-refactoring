@@ -46,6 +46,7 @@ impl PlayerMarker {
 
     /// The framework's marker that stands for the player (`func_8008E938`).
     #[doc(alias = "func_8008E938")]
+    #[doc(alias = "func_800F53A4")]
     pub fn marker(&self) -> Option<MarkerId> {
         self.marker
     }

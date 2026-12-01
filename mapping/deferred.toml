@@ -100,3 +100,12 @@ waits_for_step = ["the game's draw functions take the frame's buffers (bt_game, 
 where = "func_800A73F4 draws a frame: it calls func_800A8BD4 (bt_render::gfx::split_screen::Screen::step_to_next_pane, ported) once per player pane and, with the three cursors D_80127658, the scene (func_800E9F20, core2/1EC3810.c), the special sequence (func_800A9AA4, core2/1E831D0.c), two passes of func_800EB51C (core2/1EC3810.c), the pause menu (func_800C0984, core2/1E99980.c), func_800C0130 (core2/1E99980.c) and func_800FA508 (core2/1ED3200.c), all of which write into the frame's list, and the transitions (func_800C9358 and func_800C940C of core2/1EA1DA0.c, ported: bt_render::effects::transition_objects::TransitionPool::draw_pane_transitions and draw_main_transition); the queue of strings is drawn with func_800B7448 (core2/1E8F430.c, bt_render::sprite::print_queue::PrintState::draw_queue, ported). func_800A7840 is its one caller: it swaps the frame's buffers (FrameArenas::swap), calls it, hands the list to the scheduler (bt_platform) and clears the viewport pool's release marks (ViewportPool::clear_released_slots)"
 wave = 4
 reason = "The drawing of a frame is a sequence of calls into the game that append to the frame's list. Stubs in their place would compare an empty frame (porting guide §6.9: a callee that writes into the list cannot be a stub), so both functions wait until those callees are ported. What they need of this module is ported and verified: the buffers and their swap, the frame set-up (Screen::begin_frame, end_frame), the binding of a pane and the release marks. The two osWritebackDCache calls of func_800A73F4 (the matrices and vertices of the frame) have no counterpart in the port; the if on func_8001BD50 with func_800A7FD4 (do_tidy) in func_800A7840 is defragmentation and is dropped."
+
+[[deferred]]
+module = "bt_game_core::actors::player::api::state"
+tu = "core2/1ECE0B0.c"
+functions = ["func_800F58A0"]
+waits_for = ["_bswalk_entrypoint_0"]
+where = "bt_game::actors::player::states (wave 4d, the walk state's overlay entry); the plan docs/plans/4c/g1/api_by_slot.md section 5.1 merges the wrapper into it, so the alias goes on that item"
+wave = 4
+reason = "A pure by-slot wrapper (R-facade): its callee _bswalk_entrypoint_0 is an entry of the walk state's overlay (4d) and has no Rust item on main yet, so the wrapper's #[doc(alias)] has no item to sit on. Add the alias func_800F58A0 to that item when 4d ports it."

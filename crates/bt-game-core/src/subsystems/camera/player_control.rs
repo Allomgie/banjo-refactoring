@@ -305,6 +305,7 @@ impl PlayerCameraControl {
 /// "view slot out of range" for a slot outside 0 to 7 (row V1, glitch
 /// candidate).
 #[doc(alias = "func_800A4C88")]
+#[doc(alias = "func_800F5EF8")]
 pub fn player_camera<W: CameraState>(world: &mut W, player: PlayerSlot) -> Option<CameraRef> {
     world.cameras().views.camera(player.0 as usize)
 }
@@ -745,6 +746,7 @@ pub fn set_zoom_scales<W: CameraState + PlayerWorld>(
 ///
 /// As [`set_control_mode`] and [`set_dynamic_mode`].
 #[doc(alias = "func_800A4DA4")]
+#[doc(alias = "func_800F4AF4")]
 pub fn force_camera<W: CameraState + CameraWorld + PlayerWorld>(
     world: &mut W,
     player: PlayerSlot,
@@ -784,6 +786,7 @@ pub fn set_state_camera<W: CameraState + CameraWorld + PlayerWorld>(
 ///
 /// As [`set_control_mode`].
 #[doc(alias = "func_800A4E30")]
+#[doc(alias = "func_800F4B20")]
 pub fn clear_forced_camera<W: CameraState + CameraWorld + PlayerWorld>(
     world: &mut W,
     player: PlayerSlot,
@@ -1580,6 +1583,7 @@ pub fn player_view<W: CameraState>(world: &mut W, player: PlayerSlot) -> Option<
 ///
 /// "view slot out of range" for a slot outside 0 to 7 (row V1, glitch candidate).
 #[doc(alias = "func_800A4C68")]
+#[doc(alias = "func_800F5ECC")]
 pub fn player_pane<W: CameraState>(world: &mut W, player: PlayerSlot) -> i32 {
     world.cameras().views.pane(player.0 as usize)
 }

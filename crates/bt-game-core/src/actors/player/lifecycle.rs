@@ -355,6 +355,7 @@ pub fn draw_overlays<W: PlayersState + CameraState + GfxWorld + OverlayWorld>(
 /// \[D\]): the position and the one before it, the collision, the water, the camera's reset and
 /// update, and the slip's reset.
 #[doc(alias = "func_800F452C")]
+#[doc(alias = "func_800F8294")]
 pub fn place<W: PlayersState + LifecycleWorld + CameraWorld>(
     world: &mut W,
     player: PlayerSlot,
@@ -897,6 +898,7 @@ impl<W: AnimationEvaluator> Player<W> {
     /// Stores the word the roster's update tests (`func_800F4524`; the argument as it comes
     /// \[O1\]).
     #[doc(alias = "func_800F4524")]
+    #[doc(alias = "func_800F8200")]
     pub fn set_in_transition(&mut self, value: i32) {
         self.in_transition = value;
     }
@@ -904,6 +906,7 @@ impl<W: AnimationEvaluator> Player<W> {
     /// Lets go of the top control lock for no lock, else pushes `lock` (`func_800F457C`; the
     /// original's `0` is [`ControlLock::NONE`]).
     #[doc(alias = "func_800F457C")]
+    #[doc(alias = "func_800F82D4")]
     pub fn set_control_lock(&mut self, lock: ControlLock) {
         if lock == ControlLock::NONE {
             self.pop_control_lock();
@@ -915,6 +918,7 @@ impl<W: AnimationEvaluator> Player<W> {
     /// Pushes a control lock and gives it its target (`func_800F45B0`): the point is copied; the
     /// original's pointer is read as the caller's, never NULL here.
     #[doc(alias = "func_800F45B0")]
+    #[doc(alias = "func_800F8300")]
     pub fn set_control_lock_at(&mut self, lock: ControlLock, target: &Vec3) {
         self.control_locks.push(lock);
         self.control_locks.set_target(Some(target));
@@ -923,6 +927,7 @@ impl<W: AnimationEvaluator> Player<W> {
     /// Turns the player to the rotation (pitch, yaw, roll) at once (`func_800F45E0`): the three
     /// ideals are set, then the three are applied.
     #[doc(alias = "func_800F45E0")]
+    #[doc(alias = "func_800F832C")]
     pub fn set_rotation(&mut self, rotation: &Vec3) {
         self.pitch.set_ideal(rotation.x);
         self.yaw.set_ideal(rotation.y);
@@ -935,6 +940,7 @@ impl<W: AnimationEvaluator> Player<W> {
     /// Sets the pending displacement that takes the player to the target (`func_800F4648`): the
     /// target less the position.
     #[doc(alias = "func_800F4648")]
+    #[doc(alias = "func_800F8418")]
     pub fn move_to(&mut self, target: &Vec3) {
         let mut displacement = Vec3::ZERO;
         vec3::subtract(&mut displacement, target, &self.position.get());

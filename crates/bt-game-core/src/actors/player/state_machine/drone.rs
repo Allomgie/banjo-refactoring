@@ -112,6 +112,7 @@ impl<W> Drone<W> {
     /// Resets what a walk needs: no pass-through, rest on arrival, a duration and a speed of 1, the
     /// target at the origin and no hook (the hook's argument keeps its bytes).
     #[doc(alias = "badrone_entrypoint_5")]
+    #[doc(alias = "func_800F497C")]
     pub fn reset_walk(&mut self) {
         self.pass_through = 0;
         self.rest_on_arrival = 1;
@@ -123,12 +124,14 @@ impl<W> Drone<W> {
 
     /// Sets the pass-through flag.
     #[doc(alias = "badrone_entrypoint_10")]
+    #[doc(alias = "func_800F49A8")]
     pub fn set_pass_through(&mut self, value: u8) {
         self.pass_through = value;
     }
 
     /// Sets the hook called on arrival and its argument.
     #[doc(alias = "badrone_entrypoint_11")]
+    #[doc(alias = "func_800F49D4")]
     pub fn set_on_arrival(&mut self, hook: Option<ArrivalHook<W>>, argument: i32) {
         self.on_arrival = hook;
         self.on_arrival_argument = argument;
@@ -174,6 +177,7 @@ impl<W> Drone<W> {
 
     /// Sets the rest-on-arrival flag (the original stores the low byte of its argument).
     #[doc(alias = "badrone_entrypoint_12")]
+    #[doc(alias = "func_800F4A00")]
     pub fn set_rest_on_arrival(&mut self, value: u8) {
         self.rest_on_arrival = value;
     }
@@ -208,6 +212,7 @@ impl<W: AnimationEvaluator> Player<W> {
     /// Moves the target of a walk: stored always; the walk's integrator learns it only if the
     /// drone walks and the integrator is the walk to a point (`badrone_entrypoint_13`).
     #[doc(alias = "badrone_entrypoint_13")]
+    #[doc(alias = "func_800F4A2C")]
     pub fn retarget_walk(&mut self, target: &Vec3) {
         self.drone.target = *target;
         if self.drone.mode == DroneMode::WALK && self.physics.mode() == PlayerPhysicsMode::GOTO {
@@ -242,8 +247,11 @@ impl<W: AnimationEvaluator> Player<W> {
 /// to the walk's state. The pace by speed as a duration is the distance in the XZ plane over the speed (`func_800EEFFC`);
 /// a speed of 0 with the player on the target is 0 / 0 and gives NaN (outside the domain).
 #[doc(alias = "badrone_entrypoint_14")]
+#[doc(alias = "func_800F4A58")]
 #[doc(alias = "badrone_entrypoint_15")]
+#[doc(alias = "func_800F4A8C")]
 #[doc(alias = "badrone_entrypoint_16")]
+#[doc(alias = "func_800F4AC0")]
 pub fn walk_to<W: DroneBounds + PlayerPositionWorld>(
     world: &mut W,
     player: PlayerSlot,

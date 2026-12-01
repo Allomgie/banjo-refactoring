@@ -325,6 +325,7 @@ impl FirstPerson {
     /// declared with an `int` result and no `return`; its copy's source is the caller's second
     /// argument.
     #[doc(alias = "bafpctrl_entrypoint_12")]
+    #[doc(alias = "func_800F81D4")]
     pub fn set_fixed_angles(&mut self, angles: &Vec3) {
         self.fixed_angles = *angles;
     }

@@ -303,6 +303,7 @@ fn flag_set<W: PlayersState>(world: &W, player: PlayerSlot, flag: u8) -> bool {
 /// The original's `switch` on the state falls through from the states 5 and 0x3D into the test of
 /// 0x2F and from that into the state 0x124's (DEVIATIONS G-1); the port keeps the order.
 #[doc(alias = "func_8008EF3C")]
+#[doc(alias = "func_800F52B8")]
 pub fn attack_on<W: PlayersState + AbilityActionsWorld>(
     world: &mut W,
     player: PlayerSlot,
@@ -464,6 +465,7 @@ fn falling_attack<W: PlayersState + AbilityActionsWorld>(
 /// (`func_8008F4F0`). The original calls [`attack_on`] without arguments: the player stays in the
 /// register and the target is whatever the caller's second register held, taken as none (Q-4c6-4).
 #[doc(alias = "func_8008F4F0")]
+#[doc(alias = "func_800F52E4")]
 pub fn touch_attack<W: PlayersState + AbilityActionsWorld>(
     world: &mut W,
     player: PlayerSlot,
@@ -543,6 +545,7 @@ pub fn hold_item<W: AbilityActionsWorld>(world: &mut W, player: PlayerSlot, item
 /// Lets go of the carried actor when it is the item, and uses one of the item (`func_8008F7B4`;
 /// the original calls `_bahold_entrypoint_5` without arguments: the player stays in the register).
 #[doc(alias = "func_8008F7B4")]
+#[doc(alias = "func_800F63B4")]
 pub fn use_held_item<W: AbilityActionsWorld>(world: &mut W, player: PlayerSlot, item: i32) {
     if let Some(held) = world.held_marker(player)
         && world.actor_item(held) == item
@@ -561,6 +564,7 @@ pub fn use_held_item<W: AbilityActionsWorld>(world: &mut W, player: PlayerSlot, 
 /// "abilities: no prop for move_to_prop" when there is none (the original reads through NULL; N-1,
 /// glitch candidate).
 #[doc(alias = "func_8008F748")]
+#[doc(alias = "func_800F838C")]
 pub fn move_to_prop<W: AbilityActionsWorld>(
     world: &mut W,
     player: PlayerSlot,
@@ -576,6 +580,7 @@ pub fn move_to_prop<W: AbilityActionsWorld>(
 /// A word of the item's counter (`func_8008F788`; the original is declared `s32` without a
 /// `return` and hands the callee's word on).
 #[doc(alias = "func_8008F788")]
+#[doc(alias = "func_800F6388")]
 pub fn item_word<W: AbilityActionsWorld>(world: &mut W, _player: PlayerSlot, item: i32) -> i32 {
     let counter = world.counter_of_item(item);
     world.counter_word(counter)
@@ -583,6 +588,7 @@ pub fn item_word<W: AbilityActionsWorld>(world: &mut W, _player: PlayerSlot, ite
 
 /// How many of an item the player has (`func_8008F828`; as [`item_word`]).
 #[doc(alias = "func_8008F828")]
+#[doc(alias = "func_800F640C")]
 pub fn item_count<W: AbilityActionsWorld>(world: &mut W, _player: PlayerSlot, item: i32) -> i32 {
     let counter = world.counter_of_item(item);
     world.counter_count(counter)
@@ -590,6 +596,7 @@ pub fn item_count<W: AbilityActionsWorld>(world: &mut W, _player: PlayerSlot, it
 
 /// Shows the item's counter (`func_8008F854`).
 #[doc(alias = "func_8008F854")]
+#[doc(alias = "func_800F63E0")]
 pub fn show_item<W: AbilityActionsWorld>(world: &mut W, _player: PlayerSlot, item: i32) {
     let counter = world.counter_of_item(item);
     world.show_counter_of(counter);

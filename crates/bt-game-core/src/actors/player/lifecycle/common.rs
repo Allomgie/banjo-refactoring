@@ -200,6 +200,7 @@ pub fn size_factor<W: CommonWorld>(
 /// # Panics
 /// As `row_index`.
 #[doc(alias = "func_800A3148")]
+#[doc(alias = "func_800F551C")]
 pub fn extent<W: CommonWorld>(
     world: &mut W,
     player: PlayerSlot,
@@ -484,6 +485,7 @@ impl<W: AnimationEvaluator> Player<W> {
 impl CommonState {
     /// What the player is at the moment.
     #[doc(alias = "func_800A3274")]
+    #[doc(alias = "func_800F5410")]
     pub fn transformation(&self) -> TransformationId {
         self.transformation
     }
@@ -502,18 +504,21 @@ impl CommonState {
 
     /// Whether others may push the player.
     #[doc(alias = "func_800A3354")]
+    #[doc(alias = "func_800F58F8")]
     pub fn pushable(&self) -> u8 {
         self.pushable
     }
 
     /// Whether the player pushes others.
     #[doc(alias = "func_800A3360")]
+    #[doc(alias = "func_800F5924")]
     pub fn pushes_others(&self) -> u8 {
         self.pushes_others
     }
 
     /// Whether the player casts its shadow.
     #[doc(alias = "func_800A336C")]
+    #[doc(alias = "func_800F6E80")]
     pub fn casts_shadow(&self) -> u8 {
         self.casts_shadow
     }
@@ -545,6 +550,7 @@ impl CommonState {
 
     /// Sets where a throw aims.
     #[doc(alias = "func_800A3514")]
+    #[doc(alias = "func_800F83B8")]
     pub fn set_throw_target(&mut self, target: &Vec3) {
         self.throw_target = *target;
     }
@@ -569,6 +575,7 @@ impl CommonState {
 
     /// Sets whether others may push the player and whether it pushes others.
     #[doc(alias = "func_800A38F0")]
+    #[doc(alias = "func_800F8268")]
     pub fn set_push_switches(&mut self, pushable: u8, pushes_others: u8) {
         self.pushable = pushable;
         self.pushes_others = pushes_others;
@@ -624,6 +631,7 @@ impl CommonState {
 
     /// Where a throw aims (the original copies it into the caller's buffer).
     #[doc(alias = "func_800A33CC")]
+    #[doc(alias = "func_800F5D44")]
     pub fn throw_target(&self) -> Vec3 {
         self.throw_target
     }

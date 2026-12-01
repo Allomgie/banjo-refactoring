@@ -38,6 +38,7 @@ pub struct Pitch {
 impl Pitch {
     /// The pitch, in degrees.
     #[doc(alias = "func_8009BFCC")]
+    #[doc(alias = "func_800F5AE0")]
     pub fn get(&self) -> f32 {
         self.angle
     }

@@ -224,3 +224,125 @@ Job file `scripts/mutants.toml` (73 mutants over `api/state.rs`, `api/actions.rs
 - **w3-0001**: 70 caught, 3 survived (m36 `can_use_current` state 0x157→0x158, m45 `resting_for_sub_game` floor flag 0x8000→0x8001, m46 its range end `(-1.0..0.0)`→`..=0.0`). Gaps in the draws: the later branches were rarely reached. Closed by the spec `api_by_slot_rest_focus.toml` (the two functions with narrowed layouts: no displacement, vertical velocities around −1 and 0, floor flags 0x8000/0x8001, the states 0xED/0x157/0x156/0x158); oracle run w3-o0006: 0 mismatches. Note of the tool: the trimmed port_tests lib did not build (`RestWorld: PartyWorld` is not satisfied in the trimmed set: the adapter's `party_world_of!` lives in the main-player adapter), the job fell back to the whole lib.
 - **w3-0002** (`--only m36,m45,m46`): m36 and m45 caught. **m46 survives and is equivalent**: `player_isStable` is true only while the vertical velocity is below 0, so the branch that tests the velocity against the range is reached only with a velocity below 0 and the upper bound of the range cannot matter. Last line of the result: `source hash of the result = source hash of the final tree: yes`.
 
+
+## Wave 4c follow-up: aliases of the by-slot wrappers
+
+Worker w3 (session W4_P03), main 45fd1a7. The plan's section 5.1 (`docs/plans/4c/g1/api_by_slot.md`) lists the pure wrappers of `core2/1ECE0B0.c` that R-facade merges into their callees; the callees' owners did not add the wrappers' aliases. This unit adds one `#[doc(alias = "func_800F....")]` line per wrapper to the callee's item, next to its other aliases, and nothing else (no code, signature or doc text). No oracle run and no mutation round: the change is doc attributes only.
+
+Counts: 99 wrappers in §5.1 (the ids F854 and F828 in the table are callee names, not wrappers); 98 aliased (99 alias lines: `func_800F5378` is on both `controller` and `controller_mut`, which both carry `baanim_getAnimCtrlPtr`); 1 not aliased. None carried its alias before. How the item was found: the wrapper's C body is one call; the item is the one on main that carries that callee's alias (certain by the alias). Where §5.1 names another item than the one that carries the callee's alias, the alias follows the callee: `func_800F8150` is on `PlayerModel::set_shown` (`func_80093370`, the model byte +0x17; §5.1 said `set_banjo_alone`), `func_800F8200` on `set_in_transition` (`func_800F4524`; §5.1 said `Player::set_held`), `func_800F5654` on `floor_owner` (`func_80096670`; §5.1 grouped it with `water_flags`), `func_800F8268` on `set_push_switches`, `func_800F49A8` and `func_800F4A00` on `set_pass_through` and `set_rest_on_arrival`, `func_800F4A58`, `func_800F4A8C` and `func_800F4AC0` on the three aliases of `walk_to`.
+
+### Not aliased
+
+- `func_800F58A0` (`_bswalk_entrypoint_0`, §5.1 row "4a, 4b, 4d"): the callee is an entry of the walk state's overlay (wave 4d) and has no item on main. Deferred entry in `integration/deferred.toml` (waits for `_bswalk_entrypoint_0`, wave 4). Because of it `core2/1ECE0B0.c` keeps its status (the fragment sets only `rust_notes`).
+
+### Aliases added
+
+| Wrapper | Callee (original) | Item on main | File |
+|---|---|---|---|
+| `func_800F4924` | `func_800A17A8` | `change_health` | `actors/player/vitals.rs` |
+| `func_800F4950` | `_baattach_entrypoint_2` | `PlayerAttach::attach` | `actors/player/lifecycle/attach.rs` |
+| `func_800F4F98` | `_baattach_entrypoint_5` | `PlayerAttach::detach` | `actors/player/lifecycle/attach.rs` |
+| `func_800F4B8C` | `func_800F3930` | `can_talk` | `actors/player/lifecycle/queries.rs` |
+| `func_800F4BB8` | `func_800F3A78` | `can_talk_on_button` | `actors/player/lifecycle/queries.rs` |
+| `func_800F5410` | `func_800A3274` | `CommonState::transformation` | `actors/player/lifecycle/common.rs` |
+| `func_800F54F0` | `bakey_getControllerIndex` | `Buttons::controller` | `actors/player/input/buttons.rs` |
+| `func_800F551C` | `func_800A3148` | `extent` | `actors/player/lifecycle/common.rs` |
+| `func_800F5578` | `func_800A1718` | `health` | `actors/player/vitals.rs` |
+| `func_800F55A4` | `func_800A1760` | `max_health` | `actors/player/vitals.rs` |
+| `func_800F58F8` | `func_800A3354` | `CommonState::pushable` | `actors/player/lifecycle/common.rs` |
+| `func_800F5924` | `func_800A3360` | `CommonState::pushes_others` | `actors/player/lifecycle/common.rs` |
+| `func_800F5A00` | `func_800F3BB0` | `Player::active` | `actors/player/lifecycle/queries.rs` |
+| `func_800F5A2C` | `func_800F3BD0` | `anchor_position` | `actors/player/lifecycle/queries.rs` |
+| `func_800F5B38` | `func_800F3E84` | `Player::position` | `actors/player/lifecycle/queries.rs` |
+| `func_800F5C94` | `func_800F3ED0` | `movement_class` | `actors/player/lifecycle/queries.rs` |
+| `func_800F5D18` | `func_800F40EC` | `medium_class` | `actors/player/lifecycle/queries.rs` |
+| `func_800F5D44` | `func_800A33CC` | `CommonState::talk_target` | `actors/player/lifecycle/common.rs` |
+| `func_800F5D9C` | `func_800F4200` | `Player::rotation` | `actors/player/lifecycle/queries.rs` |
+| `func_800F5CC0` | `bastick_getAngle` | `Stick::angle` | `actors/player/input/stick.rs` |
+| `func_800F5CEC` | `bastick_distance` | `Stick::distance` | `actors/player/input/stick.rs` |
+| `func_800F6478` | `func_800F424C` | `is_noticeable` | `actors/player/lifecycle/queries.rs` |
+| `func_800F66BC` | `func_8008DAE8` | `faces_away_from` | `actors/player/input/conditions.rs` |
+| `func_800F6C5C` | `player_isStable` | `Player::is_stable` | `actors/player/input/conditions.rs` |
+| `func_800F6D24` | `func_8008E124` | `Player::is_locked` | `actors/player/input/conditions.rs` |
+| `func_800F6E80` | `func_800A336C` | `CommonState::casts_shadow` | `actors/player/lifecycle/common.rs` |
+| `func_800F7620` | `_bamotor_entrypoint_1` | `rumble` | `actors/player/input/rumble.rs` |
+| `func_800F71D4` | `func_8008E37C` | `Player::water_byte_1` | `actors/player/input/conditions.rs` |
+| `func_800F81A8` | `func_800A1870` | `set_health` | `actors/player/vitals.rs` |
+| `func_800F8200` | `func_800F4524` | `Player::set_in_transition` | `actors/player/lifecycle.rs` |
+| `func_800F8268` | `func_800A38F0` | `CommonState::reset_slip` | `actors/player/lifecycle/common.rs` |
+| `func_800F8294` | `func_800F452C` | `place` | `actors/player/lifecycle.rs` |
+| `func_800F82D4` | `func_800F457C` | `Player::set_control_lock` | `actors/player/lifecycle.rs` |
+| `func_800F8300` | `func_800F45B0` | `Player::set_control_lock_at` | `actors/player/lifecycle.rs` |
+| `func_800F832C` | `func_800F45E0` | `Player::set_rotation` | `actors/player/lifecycle.rs` |
+| `func_800F83B8` | `func_800A3514` | `CommonState::set_hit_kind` | `actors/player/lifecycle/common.rs` |
+| `func_800F8418` | `func_800F4648` | `Player::move_to` | `actors/player/lifecycle.rs` |
+| `func_800F497C` | `_badrone_entrypoint_5` | `Drone::reset_walk` | `actors/player/state_machine/drone.rs` |
+| `func_800F49A8` | `_badrone_entrypoint_10` | `Drone::set_pass_through` | `actors/player/state_machine/drone.rs` |
+| `func_800F4A00` | `_badrone_entrypoint_12` | `Drone::set_rest_on_arrival` | `actors/player/state_machine/drone.rs` |
+| `func_800F49D4` | `_badrone_entrypoint_11` | `Drone::set_on_arrival` | `actors/player/state_machine/drone.rs` |
+| `func_800F4A2C` | `_badrone_entrypoint_13` | `Player::retarget_walk` | `actors/player/state_machine/drone.rs` |
+| `func_800F4A58` | `_badrone_entrypoint_14` | `walk_to` | `actors/player/state_machine/drone.rs` |
+| `func_800F4A8C` | `_badrone_entrypoint_15` | `walk_to` | `actors/player/state_machine/drone.rs` |
+| `func_800F4AC0` | `_badrone_entrypoint_16` | `walk_to` | `actors/player/state_machine/drone.rs` |
+| `func_800F5B0C` | `func_8009CC68` | `ControlLocks::top` | `actors/player/state_machine/control_locks.rs` |
+| `func_800F5F50` | `yaw_getIdeal` | `Yaw::ideal` | `actors/player/movement/yaw.rs` |
+| `func_800F693C` | `func_8008DD70` | `Player::in_first_person_class` | `actors/player/input/conditions.rs` |
+| `func_800F7ECC` | `bastatetimer_set` | `StateTimers::set` | `actors/player/state_machine/state_timers.rs` |
+| `func_800F8804` | `func_8009CD70` | `ControlLocks::set_target` | `actors/player/state_machine/control_locks.rs` |
+| `func_800F4CC0` | `func_80091E6C` | `ControlMaskStack::pop` | `actors/player/state_machine/control_mask.rs` |
+| `func_800F4CEC` | `func_80091E48` | `ControlMaskStack::push` | `actors/player/state_machine/control_mask.rs` |
+| `func_800F53A4` | `func_8008E938` | `PlayerMarker::marker` | `actors/player/collision/marker.rs` |
+| `func_800F5470` | `func_80098590` | `ClimbTarget::bottom` | `actors/player/movement/climb_target.rs` |
+| `func_800F55D0` | `func_800965D4` | `PlayerCollision::standing_on` | `actors/player/collision/queries.rs` |
+| `func_800F55FC` | `func_80096628` | `PlayerCollision::floor_has` | `actors/player/collision/queries.rs` |
+| `func_800F5628` | `func_80096364` | `PlayerCollision::floor_height` | `actors/player/collision/queries.rs` |
+| `func_800F5654` | `func_80096670` | `PlayerCollision::floor_reserved` | `actors/player/collision/queries.rs` |
+| `func_800F5E24` | `func_800966BC` | `PlayerCollision::floor_flags` | `actors/player/collision/queries.rs` |
+| `func_800F5680` | `func_800963C0` | `PlayerCollision::floor_normal` | `actors/player/collision/queries.rs` |
+| `func_800F56AC` | `func_80096694` | `Player::height_above_floor_or_water` | `actors/player/collision/queries.rs` |
+| `func_800F5794` | `func_800F3B3C` | `hit_sphere` | `actors/player/lifecycle/queries.rs` |
+| `func_800F57F0` | `func_800F3B90` | `hit_sphere` | `actors/player/lifecycle/queries.rs` |
+| `func_800F58CC` | `func_80096394` | `PlayerCollision::displacement` | `actors/player/collision/queries.rs` |
+| `func_800F5AE0` | `func_8009BFCC` | `Pitch::get` | `actors/player/movement/pitch.rs` |
+| `func_800F5D70` | `func_8009BB24` | `Physics::velocity` | `actors/player/movement/physics.rs` |
+| `func_800F5E50` | `func_800966E0` | `PlayerCollision::floor_owner` | `actors/player/collision/queries.rs` |
+| `func_800F5F24` | `yaw_get` | `Yaw::get` | `actors/player/movement/yaw.rs` |
+| `func_800F5F7C` | `func_8009C150` | `Position::y` | `actors/player/movement/position.rs` |
+| `func_800F7F00` | `func_80098778` | `ClimbTarget::offer_with` | `actors/player/movement/climb_target.rs` |
+| `func_800F7F50` | `func_80098730` | `ClimbTarget::offer` | `actors/player/movement/climb_target.rs` |
+| `func_800F83E4` | `baphysics_set_vertical_velocity` | `Physics::set_vertical_velocity` | `actors/player/movement/physics.rs` |
+| `func_800F849C` | `func_8009BD18` | `Physics::set_scale` | `actors/player/movement/physics.rs` |
+| `func_800F84D0` | `func_8009659C` | `PlayerCollision::floor_has` | `actors/player/collision/queries.rs` |
+| `func_800F51F0` | `func_80093504` | `PlayerModel::to_world` | `actors/player/appearance/model.rs` |
+| `func_800F554C` | `func_80092BDC` | `PlayerModel::scale` | `actors/player/appearance/model.rs` |
+| `func_800F56D8` | `_bahold_entrypoint_5` | `Carry::held` | `actors/player/abilities/carry.rs` |
+| `func_800F59D4` | `_bapackctrl_entrypoint_1` | `Players::pack_passenger` | `actors/player/appearance/backpack.rs` |
+| `func_800F5BC4` | `func_80092B8C` | `PlayerModel::aim_offset` | `actors/player/appearance/model.rs` |
+| `func_800F6690` | `func_80092EB0` | `PlayerModel::shown_in_own_view` | `actors/player/appearance/model.rs` |
+| `func_800F8150` | `func_80093370` | `PlayerModel::set_offset_height` | `actors/player/appearance/model.rs` |
+| `func_800F817C` | `func_8009337C` | `PlayerModel::set_shown_in_own_view` | `actors/player/appearance/model.rs` |
+| `func_800F822C` | `_bahold_entrypoint_7` | `Carry::set_offsets` | `actors/player/abilities/carry.rs` |
+| `func_800F8874` | `func_8009224C` | `PlayerModel::drawn` | `actors/player/appearance/model.rs` |
+| `func_800F52B8` | `func_8008EF3C` | `attack_on` | `actors/player/abilities.rs` |
+| `func_800F52E4` | `func_8008F4F0` | `touch_attack` | `actors/player/abilities.rs` |
+| `func_800F6388` | `func_8008F788` | `item_word` | `actors/player/abilities.rs` |
+| `func_800F63E0` | `func_8008F854` | `item_count` | `actors/player/abilities.rs` |
+| `func_800F640C` | `func_8008F828` | `item_count` | `actors/player/abilities.rs` |
+| `func_800F63B4` | `func_8008F7B4` | `use_held_item` | `actors/player/abilities.rs` |
+| `func_800F81D4` | `_bafpctrl_entrypoint_12` | `FirstPerson::set_fixed_angles` | `actors/player/abilities/first_person.rs` |
+| `func_800F838C` | `func_8008F748` | `move_to_prop` | `actors/player/abilities.rs` |
+| `func_800F5378` | `baanim_getAnimCtrlPtr` | `PlayerAnimation::controller` | `actors/player/appearance/animation.rs` |
+| `func_800F5378` | `baanim_getAnimCtrlPtr` | `PlayerAnimation::controller_mut` | `actors/player/appearance/animation.rs` |
+| `func_800F586C` | `func_80098B5C` | `WorldBoundsCheck::corners` | `world/spatial/world_bounds.rs` |
+| `func_800F4AF4` | `func_800A4DA4` | `force_camera` | `subsystems/camera/player_control.rs` |
+| `func_800F4B20` | `func_800A4E30` | `clear_forced_camera` | `subsystems/camera/player_control.rs` |
+| `func_800F5ECC` | `func_800A4C68` | `player_pane` | `subsystems/camera/player_control.rs` |
+| `func_800F5EF8` | `func_800A4C88` | `player_camera` | `subsystems/camera/player_control.rs` |
+
+### Fragments
+
+`integration/mapping.toml` (`core2/1ECE0B0.c`: `rust_notes` extended, no status), `integration/deferred.toml` (one entry). No `lib_rs.txt`, no `types.toml`, no `deviations.md`.
+
+### Gate
+
+`gate_full.sh 3 --no-stamp` after the last edit: see the final report to the coordinator.

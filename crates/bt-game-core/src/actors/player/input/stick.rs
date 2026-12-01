@@ -58,12 +58,14 @@ impl Stick {
 
     /// The stick's angle after the locks.
     #[doc(alias = "bastick_getAngle")]
+    #[doc(alias = "func_800F5CC0")]
     pub fn angle(&self) -> f32 {
         self.angle
     }
 
     /// The stick's distance from the centre, 0 to 1.
     #[doc(alias = "bastick_distance")]
+    #[doc(alias = "func_800F5CEC")]
     pub fn distance(&self) -> f32 {
         self.distance
     }

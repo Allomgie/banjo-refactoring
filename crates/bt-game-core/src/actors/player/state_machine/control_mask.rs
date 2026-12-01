@@ -41,6 +41,7 @@ impl ControlMaskStack {
     ///
     /// If the stack holds three masks already, where the original writes beside the block.
     #[doc(alias = "func_80091E48")]
+    #[doc(alias = "func_800F4CEC")]
     pub fn push(&mut self, mask: ControlMask) {
         let count = self.count;
         let room = self
@@ -53,6 +54,7 @@ impl ControlMaskStack {
 
     /// Drops the top mask; the count wraps at 0 as the original's byte does.
     #[doc(alias = "func_80091E6C")]
+    #[doc(alias = "func_800F4CC0")]
     pub fn pop(&mut self) {
         self.count = self.count.wrapping_sub(1);
     }

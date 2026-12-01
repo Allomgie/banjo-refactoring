@@ -189,6 +189,7 @@ impl<W: AnimationEvaluator> PlayerAnimation<W> {
     ///
     /// Without a controller (before the init), where the original reads through NULL.
     #[doc(alias = "baanim_getAnimCtrlPtr")]
+    #[doc(alias = "func_800F5378")]
     pub fn controller(&self) -> &AnimationController<W> {
         self.controller
             .as_ref()
@@ -201,6 +202,7 @@ impl<W: AnimationEvaluator> PlayerAnimation<W> {
     ///
     /// As [`PlayerAnimation::controller`].
     #[doc(alias = "baanim_getAnimCtrlPtr")]
+    #[doc(alias = "func_800F5378")]
     pub fn controller_mut(&mut self) -> &mut AnimationController<W> {
         self.controller
             .as_mut()

@@ -208,12 +208,14 @@ impl<W> Physics<W> {
 
     /// Sets the vertical velocity (`baphysics_set_vertical_velocity`).
     #[doc(alias = "baphysics_set_vertical_velocity")]
+    #[doc(alias = "func_800F83E4")]
     pub fn set_vertical_velocity(&mut self, velocity: f32) {
         self.velocity.y = velocity;
     }
 
     /// The velocity (`func_8009BB24`).
     #[doc(alias = "func_8009BB24")]
+    #[doc(alias = "func_800F5D70")]
     pub fn velocity(&self) -> Vec3 {
         self.velocity
     }
@@ -304,6 +306,7 @@ impl<W> Physics<W> {
 
     /// Sets the scale of the step (`func_8009BD18`).
     #[doc(alias = "func_8009BD18")]
+    #[doc(alias = "func_800F849C")]
     pub fn set_scale(&mut self, scale: f32) {
         self.scale = scale;
     }

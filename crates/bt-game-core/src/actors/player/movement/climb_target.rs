@@ -105,6 +105,7 @@ impl ClimbTarget {
 
     /// Offers a pole (`func_80098730`): the kind is stored whether the offer was taken or not.
     #[doc(alias = "func_80098730")]
+    #[doc(alias = "func_800F7F50")]
     pub fn offer(&mut self, bottom: &Vec3, top: &Vec3, radius: f32, top_exit: i32, surface: i32) {
         self.offer_inner(bottom, top, radius, top_exit, surface);
         self.kind = ClimbKind::POLE;
@@ -113,6 +114,7 @@ impl ClimbTarget {
     /// Offers a wall (`func_80098778`): the kind and the facing are stored whether the offer was
     /// taken or not.
     #[doc(alias = "func_80098778")]
+    #[doc(alias = "func_800F7F00")]
     pub fn offer_with(
         &mut self,
         bottom: &Vec3,
@@ -150,6 +152,7 @@ impl ClimbTarget {
 
     /// The bottom of the target (`func_80098590`).
     #[doc(alias = "func_80098590")]
+    #[doc(alias = "func_800F5470")]
     pub fn bottom(&self) -> Vec3 {
         self.bottom
     }

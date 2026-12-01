@@ -216,6 +216,7 @@ pub struct PartPoint {
 impl PlayerModel {
     /// Whether the model was drawn in this frame (`func_8009224C`).
     #[doc(alias = "func_8009224C")]
+    #[doc(alias = "func_800F8874")]
     pub fn drawn(&self) -> bool {
         self.drawn
     }
@@ -229,6 +230,7 @@ impl PlayerModel {
     /// The centre of the model's bounds and its radius (`func_80092B8C`): the vector goes to the
     /// caller's vector in the original (plan O6: returned).
     #[doc(alias = "func_80092B8C")]
+    #[doc(alias = "func_800F5BC4")]
     pub fn aim_offset(&self) -> (Vec3, f32) {
         (self.centre, self.radius)
     }
@@ -311,6 +313,7 @@ impl PlayerModel {
     /// Sets whether the model is drawn in the player's own pane (`func_8009337C`; the low byte
     /// of the argument).
     #[doc(alias = "func_8009337C")]
+    #[doc(alias = "func_800F817C")]
     pub fn set_shown_in_own_view(&mut self, shown: i32) {
         self.shown_in_own_view = shown as u8;
     }
@@ -344,6 +347,7 @@ impl PlayerModel {
 
     /// The model's scale (`func_80092BDC`).
     #[doc(alias = "func_80092BDC")]
+    #[doc(alias = "func_800F554C")]
     pub fn scale(&self) -> f32 {
         self.scale
     }
@@ -364,6 +368,7 @@ impl PlayerModel {
 
     /// Whether the model is drawn in the player's own pane (`func_80092EB0`): the byte as it is.
     #[doc(alias = "func_80092EB0")]
+    #[doc(alias = "func_800F6690")]
     pub fn shown_in_own_view(&self) -> u8 {
         self.shown_in_own_view
     }
@@ -378,6 +383,7 @@ impl PlayerModel {
     /// (`func_80093504`; the original takes the result and the point as implicit arguments of
     /// the call it hands on, the port takes the point and returns the result).
     #[doc(alias = "func_80093504")]
+    #[doc(alias = "func_800F51F0")]
     pub fn to_world(&self, point: &Vec3) -> Vec3 {
         let mut world_point = Vec3::ZERO;
         transform_point_row_vector(&mut world_point, &self.transform, point);
@@ -459,6 +465,7 @@ impl PlayerModel {
 
     /// Sets whether the model is shown (`func_80093370`; the low byte of the argument).
     #[doc(alias = "func_80093370")]
+    #[doc(alias = "func_800F8150")]
     pub fn set_shown(&mut self, shown: i32) {
         self.shown = shown as u8;
     }

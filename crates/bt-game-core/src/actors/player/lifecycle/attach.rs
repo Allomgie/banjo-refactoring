@@ -54,6 +54,7 @@ impl<W> PlayerAttach<W> {
     /// it).
     #[doc(alias = "baattach_entrypoint_2")]
     #[doc(alias = "_baattach_entrypoint_2")]
+    #[doc(alias = "func_800F4950")]
     pub fn attach(&mut self, id: i32, hook: AttachHook<W>) {
         self.id = id;
         self.on_event = Some(hook);
@@ -71,6 +72,7 @@ impl<W> PlayerAttach<W> {
     /// `_baattach_entrypoint_5`; the original's second argument is unused).
     #[doc(alias = "baattach_entrypoint_5")]
     #[doc(alias = "_baattach_entrypoint_5")]
+    #[doc(alias = "func_800F4F98")]
     pub fn detach(&mut self) {
         if self.id != 0 {
             self.id = 0;

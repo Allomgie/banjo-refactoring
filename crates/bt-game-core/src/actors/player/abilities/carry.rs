@@ -25,6 +25,7 @@ impl Carry {
     /// The marker of what the player carries; none when the word is 0.
     #[must_use]
     #[doc(alias = "bahold_entrypoint_5")]
+    #[doc(alias = "func_800F56D8")]
     pub fn held(&self) -> Option<MarkerId> {
         self.held
     }
@@ -32,6 +33,7 @@ impl Carry {
     /// Sets the carried item's offsets: the height it is lifted by and the yaw it is turned by
     /// (`bahold_entrypoint_7`; the original calls the second parameter `unk_4`).
     #[doc(alias = "bahold_entrypoint_7")]
+    #[doc(alias = "func_800F822C")]
     pub fn set_offsets(&mut self, height: f32, yaw_offset: f32) {
         self.height = height;
         self.yaw_offset = yaw_offset;

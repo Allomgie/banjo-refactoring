@@ -96,6 +96,7 @@ impl StateTimers {
 
     /// Starts a timer with `time`: now and previous both take it.
     #[doc(alias = "bastatetimer_set")]
+    #[doc(alias = "func_800F7ECC")]
     pub fn set(&mut self, id: PlayerStateTimerId, time: f32) {
         let timer = self.timer_mut(id);
         timer.now = time;

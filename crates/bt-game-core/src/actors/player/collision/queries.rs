@@ -41,6 +41,7 @@ impl<W> PlayerCollision<W> {
 
     /// The frame's whole move (`func_80096394`).
     #[doc(alias = "func_80096394")]
+    #[doc(alias = "func_800F58CC")]
     pub fn displacement(&self) -> Vec3 {
         self.displacement
     }
@@ -97,18 +98,21 @@ impl<W> PlayerCollision<W> {
 
     /// The marker the player stands on (`func_800965D4`).
     #[doc(alias = "func_800965D4")]
+    #[doc(alias = "func_800F55D0")]
     pub fn standing_on(&self) -> Option<MarkerId> {
         self.mover.standing_on
     }
 
     /// The floor's height (`func_80096364`; the tracker's, which raises a wading floor).
     #[doc(alias = "func_80096364")]
+    #[doc(alias = "func_800F5628")]
     pub fn floor_height(&self) -> f32 {
         self.tracker.floor_height()
     }
 
     /// The floor's normal (`func_800963C0`).
     #[doc(alias = "func_800963C0")]
+    #[doc(alias = "func_800F5680")]
     pub fn floor_normal(&self) -> Vec3 {
         self.tracker.floor_normal()
     }
@@ -142,18 +146,21 @@ impl<W> PlayerCollision<W> {
 
     /// The floor's flags masked by `mask` (`func_8009659C`).
     #[doc(alias = "func_8009659C")]
+    #[doc(alias = "func_800F84D0")]
     pub fn floor_has(&self, mask: u32) -> u32 {
         self.tracker.floor_flags().0 & mask
     }
 
     /// The floor's surface flags (`func_80096628`).
     #[doc(alias = "func_80096628")]
+    #[doc(alias = "func_800F55FC")]
     pub fn floor_flags(&self) -> SurfaceFlags {
         self.tracker.floor_flags()
     }
 
     /// The water's surface flags (`func_800966BC`).
     #[doc(alias = "func_800966BC")]
+    #[doc(alias = "func_800F5E24")]
     pub fn water_flags(&self) -> SurfaceFlags {
         self.tracker.water_flags()
     }
@@ -226,12 +233,14 @@ impl<W> PlayerCollision<W> {
 
     /// What owns the floor triangle (`func_80096670`).
     #[doc(alias = "func_80096670")]
+    #[doc(alias = "func_800F5654")]
     pub fn floor_owner(&self) -> Option<AssetRef> {
         self.tracker.floor_owner()
     }
 
     /// The water triangle under the player (`func_800966E0`).
     #[doc(alias = "func_800966E0")]
+    #[doc(alias = "func_800F5E50")]
     pub fn water_triangle(&self) -> CollisionTriangle {
         self.tracker.water_triangle()
     }
@@ -256,6 +265,7 @@ impl<W: AnimationEvaluator> Player<W> {
 /// The kind of surface under the player: the kind the flags of the floor give (`func_80096694`,
 /// which is declared `void` and leaves the kind of `func_800C84B0` in its result register \[D\]).
 #[doc(alias = "func_80096694")]
+#[doc(alias = "func_800F56AC")]
 pub fn surface_kind<W: PlayersState + CollisionState>(
     world: &W,
     player: PlayerSlot,

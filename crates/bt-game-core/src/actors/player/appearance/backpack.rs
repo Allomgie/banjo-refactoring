@@ -365,6 +365,7 @@ impl<W: AnimationEvaluator> Players<W> {
     /// What rides in the backpack: the handover's word (`_bapackctrl_entrypoint_1`; the original has
     /// no `return` and hands out the register of the handover's getter, as its callers use it).
     #[doc(alias = "_bapackctrl_entrypoint_1")]
+    #[doc(alias = "func_800F59D4")]
     #[doc(alias = "bapackctrl_entrypoint_1")]
     pub fn pack_passenger(&self) -> i32 {
         self.handover.backpack_occupied()
