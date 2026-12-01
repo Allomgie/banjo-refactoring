@@ -1,0 +1,241 @@
+# Harness specification for bt_game_core::actors::player::abilities::eggs::spawn (docs/VERIFICATION.md §4;
+# wave 4c rest of g6/first_person, plan C35 to C40): the storing, sound and deferral functions of
+# overlays/ba/egg/setup.c. The spawns themselves (_1, _3, _4) call the launch functions of the seven kinds
+# (verified in egg_kinds_{plain,clockwork,proximity}.toml); their dispatch is a unit test (spawn.rs, launch_of).
+# The deferred pushes are logged by the adapter as _chbaddiesetup_entrypoint_1 (the hook's thunk and the slot);
+# the random generator's seed is a state word (func_800DC0C0 runs for real).
+# The first-person egg aiming is run together with the overlays it calls (the cursor, the fire state and the
+# setup: real code on both sides); only the main region's services are stubs, logged in the original's order.
+# The player's blocks (first person, cursor, fire, spawn, flags, switches, angles, position, sounds, stick) are
+# modelled in memory: the real getters of the main region read them.# Focus file: the functions of the broad specification of the same unit with the answers of the enumerated stubs and the
+# block values pinned, so that every case reaches the branch (the broad file's `values` lists are sequences: their first
+# entry is what a single call gets).
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+module = "bt_game_core::actors::player::abilities::eggs::spawn"
+tu = "overlays/ba/egg/setup.c"
+overlays = ["baeggsetup", "baeggcursor", "baeggfire", "baeggaim", "bafpctrl"]
+verification = "snapshot"
+callees = "function"
+cases = 200
+
+[[layout]]
+name = "PlayerState"
+size = 0x19c
+fields = [
+  { offset = 0x68, type = "ptr", name = "egg_cursor", points_to = "CursorBlock" },
+  { offset = 0x6c, type = "ptr", name = "egg_fire", points_to = "FireBlock" },
+  { offset = 0x70, type = "ptr", name = "egg_spawn", points_to = "SpawnBlock" },
+  { offset = 0x80, type = "ptr", name = "flags", points_to = "FlagBlock" },
+  { offset = 0x90, type = "ptr", name = "first_person", points_to = "FirstPersonBlock" },
+  { offset = 0xc4, type = "ptr", name = "switches", points_to = "SwitchBlock" },
+  { offset = 0xdc, type = "ptr", name = "pitch", points_to = "AngleBlock" },
+  { offset = 0xe4, type = "ptr", name = "position", points_to = "PositionBlock" },
+  { offset = 0xf4, type = "ptr", name = "roll", points_to = "AngleBlock" },
+  { offset = 0xf8, type = "ptr", name = "yaw", points_to = "YawBlock" },
+  { offset = 0x104, type = "ptr", name = "sounds", points_to = "SoundsBlock" },
+  { offset = 0x128, type = "ptr", name = "stick", points_to = "StickBlock" },
+  { offset = 0x184, type = "i32", name = "slot", range = [0, 0] },
+]
+
+[[layout]]
+name = "VectorBlock"
+size = 0xc
+fields = [
+  { offset = 0x00, type = "f32[3]", name = "value", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+]
+
+[[layout]]
+name = "CursorBlock"
+size = 0x1c
+fields = [
+  { offset = 0x00, type = "f32", name = "x", range = [-100.0, 400.0], special = [0.0, -0.0, 152.0, 78.0, 226.0, 77.99, 226.01] },
+  { offset = 0x04, type = "f32", name = "y", range = [-100.0, 400.0], special = [0.0, -0.0, 114.0, 61.0, 167.0, 60.99, 167.01] },
+  { offset = 0x08, type = "u8", name = "visible", range = [0, 1] },
+  { offset = 0x09, type = "u8", name = "mode", range = [0, 5], special = [0, 1, 2, 3, 4, 5] },
+  { offset = 0x0a, type = "u8", name = "enabled", special = [0, 1, 2, 0xFF] },
+  { offset = 0x0c, type = "f32", name = "timer", range = [0.0, 1.0], special = [0.0, -0.0, 0.08, 0.1, 0.2, 0.3] },
+  { offset = 0x10, type = "u8", name = "curve", range = [0, 0] },
+  { offset = 0x14, type = "i32", name = "alpha", range = [-200, 400], special = [0, 0x78, 120, -1] },
+  { offset = 0x18, type = "f32", name = "scale", range = [0.0, 20.0], special = [0.0, 1.0, 16.0, -0.0] },
+]
+
+[[layout]]
+name = "FireBlock"
+size = 0x14
+fields = [
+  { offset = 0x00, type = "f32", name = "cooldown", range = [0.0, 1.0], special = [0.0, -0.0, 0.0166, 0.0167, 0.15, 0.2, 0.28, 0.5] },
+  { offset = 0x04, type = "i32", name = "burst_count", range = [-1, 6], special = [0, 1, 2, 3, -1] },
+  { offset = 0x08, type = "i32", name = "state", range = [-1, 5], special = [0, 1, 2, 3, 4, 5, -1] },
+  { offset = 0x0c, type = "i32", name = "requested", range = [0, 1] },
+  { offset = 0x10, type = "u8", name = "kind", range = [0, 8], special = [0, 1, 2, 3, 4, 5, 6, 7, 8] },
+  { offset = 0x11, type = "u8", name = "kind_sounds", special = [0, 1, 2, 0xFF] },
+  { offset = 0x12, type = "u8", name = "launch_sounds", special = [0, 1, 2, 0xFF] },
+  { offset = 0x13, type = "u8", name = "sound_timer_running", range = [0, 1] },
+]
+
+[[layout]]
+name = "SpawnBlock"
+size = 0x28
+fields = [
+  { offset = 0x00, type = "f32[3]", name = "origin", range = [-100.0, 100.0], special = [0.0, -0.0] },
+  { offset = 0x0c, type = "f32[3]", name = "position", range = [-100.0, 100.0], special = [0.0, -0.0] },
+  { offset = 0x18, type = "f32[3]", name = "velocity", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+  { offset = 0x24, type = "u8", name = "kind", range = [0, 8], special = [0, 1, 2, 3, 4, 5, 6, 7, 8] },
+]
+
+[[layout]]
+name = "FlagBlock"
+size = 0x42
+fields = [
+  { offset = 0x00, type = "u8[66]", name = "bytes", range = [0, 1], special = [0, 1] },
+]
+
+[[layout]]
+name = "FirstPersonBlock"
+size = 0x1c
+fields = [
+  { offset = 0x00, type = "u32", name = "options", special = [0, 1, 2, 4, 8, 0xF, 0xFF, 0x80000000, 0xFFFFFFFF] },
+  { offset = 0x04, type = "f32[3]", name = "fixed_angles", range = [-360.0, 360.0], special = [0.0, -0.0, 90.0] },
+  { offset = 0x10, type = "u8", name = "mode", range = [0, 4], special = [0, 1, 2, 3, 4] },
+  { offset = 0x11, type = "u8", name = "follows_body", special = [0, 1, 2, 0xFF] },
+  { offset = 0x12, type = "u8", name = "eggs_blocked", special = [0, 1, 2, 0xFF] },
+  { offset = 0x13, type = "u8", name = "allowed", special = [0, 1, 2, 0xFF] },
+  { offset = 0x14, type = "u8", name = "view", range = [0, 2], special = [0, 1, 2] },
+  { offset = 0x15, type = "u8", name = "aim_armed", range = [0, 1] },
+  { offset = 0x16, type = "u8", name = "aim_entered", special = [0, 1, 2, 0xFF] },
+  { offset = 0x18, type = "f32", name = "field_of_view", range = [0.0, 60.0], special = [0.0, -0.0, 5.2, 9.99, 10.0, 25.0, 38.5, 39.99, 40.0, 40.01, 60.0] },
+]
+
+[[layout]]
+name = "SwitchBlock"
+size = 0xf
+fields = [
+  { offset = 0x00, type = "u8[15]", name = "bytes", special = [0, 1, 2, 0xFF] },
+]
+
+[[layout]]
+name = "AngleBlock"
+size = 0x10
+fields = [
+  { offset = 0x00, type = "f32", name = "angle", range = [-720.0, 720.0], special = [0.0, -0.0, 90.0, 180.0, 359.99, 360.0] },
+  { offset = 0x04, type = "f32", name = "ideal", range = [-720.0, 720.0], special = [0.0, -0.0, 90.0, 180.0, 359.99, 360.0] },
+]
+
+[[layout]]
+name = "YawBlock"
+size = 0x1c
+fields = [
+  { offset = 0x00, type = "f32", name = "angle", range = [-720.0, 720.0], special = [0.0, -0.0, 90.0, 180.0, 359.99, 360.0] },
+  { offset = 0x04, type = "f32", name = "ideal", range = [-720.0, 720.0], special = [0.0, -0.0, 90.0, 180.0, 359.99, 360.0] },
+]
+
+[[layout]]
+name = "PositionBlock"
+size = 0x30
+fields = [
+  { offset = 0x00, type = "f32[3]", name = "current", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+]
+
+[[layout]]
+name = "SoundsBlock"
+size = 0x20
+fields = [
+  { offset = 0x1c, type = "u8", name = "positional", special = [0, 1, 2, 0xFF] },
+]
+
+[[layout]]
+name = "StickBlock"
+size = 0x68
+fields = [
+  { offset = 0x54, type = "f32[2]", name = "value", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0] },
+]
+
+[[state]]
+name = "frame_delta"
+global = "D_8012C760"
+type = "f32"
+range = [0.0166, 0.25]
+special = [0.016666668, 0.033333335, 0.05, 0.1, 0.25]
+
+[[state]]
+name = "vi_frames"
+global = "D_8012C764"
+type = "i32"
+range = [1, 15]
+special = [1, 2, 3, 4, 15]
+
+[[state]]
+name = "seed"
+global = "D_8012C7F0"
+type = "u32"
+special = [0, 1, 0xFFFFFFFF, 0x80000000, 0x8975B720, 0x25D60FE5]
+
+[[function]]
+original = "baeggsetup_entrypoint_9"
+rust = "play_laying_sound"
+allow = ["func_800D9078", "func_800D8FF8", "func_800D8FEC", "func_800EF368", "func_800EE780", "func_800EFB24", "func_800EFA4C", "func_800F10B4", "func_800EE7F8", "func_800EEB9C", "func_800EF04C", "func_800EFD24", "func_800F0DC0", "func_800F1344", "func_800136D0", "func_80013788", "func_800137C4", "func_800137F4", "func_80013818", "func_800F1574", "func_800F18FC", "func_800EF334", "func_80013728", "func_80013AAC", "func_80013ABC", "func_80013B70", "func_800139F8", "func_8009ADF0", "func_8009E0AC", "func_8009C128", "func_800F3E84", "func_8009BFCC", "func_800A516C", "func_800DC0C0", "bastick_getX", "bastick_getY", "baflag_isTrue", "baflag_clear", "baflag_set", "baroll_get", "yaw_applyIdeal", "yaw_getIdeal", "yaw_setIdeal", "yaw_get", "mlAbsF", "sqrtf", "func_800D91B8", "func_800F3BB0", "bafpctrl:*", "baeggaim:*", "baeggcursor:*", "baeggfire:*", "baeggsetup:*"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+stubs = [
+  { callee = "bakey_pressed", args = ["ptr", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "bakey_held", args = ["ptr", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800C6E38", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_8009E71C", args = ["ptr", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_8009E674", args = ["ptr", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "player_inWater", args = ["ptr"], returns = "i32", value = "random_bool" },
+  { callee = "func_8008DF8C", args = ["ptr", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_8009CC68", args = ["ptr"], returns = "u32", values = [0, 1, 2, 3, 4, 5, 6, 7] },
+  { callee = "func_800F6774", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F3BD0", args = ["ptr", "i32", { out = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, -0.0] }] },
+  { callee = "func_8008FD48", args = [], returns = "i32", values = [0, 1, 2, 3, 4, 5] },
+  { callee = "func_8008FF94", args = [], returns = "i32", values = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] },
+  { callee = "func_80099A7C", args = ["ptr", { out = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, -0.0] }] },
+  { callee = "_badrone_entrypoint_33", args = ["ptr", "f32[3]"] },
+  { callee = "func_800A3544", args = ["ptr", "i32"] },
+  { callee = "func_8009337C", args = ["ptr", "i32"] },
+  { callee = "func_800A4CA8", args = ["ptr"], returns = "u32", value = "random" },
+  { callee = "_ncba1p_entrypoint_10", args = ["ptr"], returns = "i32", values = [0, 1, 2, 3, 4] },
+  { callee = "_ncba1p_entrypoint_8", args = ["ptr", { out = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, -0.0] }] },
+  { callee = "_ncba1p_entrypoint_7", args = ["ptr", "f32[3]"] },
+  { callee = "_ncba1p_entrypoint_6", args = ["ptr", "f32[3]"] },
+  { callee = "_ncba1p_entrypoint_11", args = ["ptr"], returns = "f32", value = "random" },
+  { callee = "_ncba1p_entrypoint_12", args = ["ptr", "f32"] },
+  { callee = "func_80110BF0", args = ["ptr"] },
+  { callee = "func_80110C2C", args = ["ptr"] },
+  { callee = "func_800A4C68", args = ["ptr"], returns = "u32", value = "random" },
+  { callee = "func_800C51A4", args = ["ptr", "f32"] },
+  { callee = "_bsdronelook_entrypoint_2", args = ["f32"], returns = "f32", value = "random" },
+  { callee = "func_800A4EC8", args = ["ptr"] },
+  { callee = "_plcamera_entrypoint_0", args = ["i32"] },
+  { callee = "func_800A89F8", args = ["ptr"], returns = "i32", value = 1 },
+  { callee = "func_800A9C98", args = [], returns = "i32", value = "random_bool" },
+  { callee = "func_800E253C", args = ["f32"] },
+  { callee = "func_800E257C", args = ["i32"] },
+  { callee = "func_800E2434", args = ["i32"] },
+  { callee = "func_800E24CC", args = ["i32"] },
+  { callee = "func_800A7180", args = [], returns = "u32", value = "random" },
+  { callee = "func_800D674C", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "func_800E30E0", args = ["u32", "u32", "i32", "i32[2]"] },
+  { callee = "func_800C5008", args = ["ptr", "f32[2]", { out = "f32[2]" }] },
+  { callee = "func_800C4E58", args = ["ptr", "f32[3]", { out = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, -0.0] }] },
+  { callee = "func_800A4CE8", args = ["ptr", { out = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, -0.0] }] },
+  { callee = "func_800C6DA0", args = ["i32"] },
+  { callee = "func_80094510", args = ["ptr"], returns = "i32", value = 3 },
+  { callee = "func_800944F8", args = ["ptr", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800944E0", args = ["ptr", "i32"], returns = "i32", values = [1, 2, 3, 4] },
+  { callee = "func_80094B14", args = ["ptr"], returns = "i32", value = "random_bool" },
+  { callee = "func_80094AB4", args = ["ptr"] },
+  { callee = "func_80094C0C", args = ["ptr", "i32"] },
+  { callee = "func_800947EC", args = ["ptr", "i32", "i32"] },
+  { callee = "_bababykaz_entrypoint_13", args = ["ptr"] },
+  { callee = "func_800C4B64", args = ["f32"] },
+  { callee = "func_800C4B70", args = ["i32"] },
+  { callee = "func_800C4B7C", args = ["i32"] },
+  { callee = "func_800C9DE4", args = ["f32", "ptr", "i32"] },
+  { callee = "_chbaddiesetup_entrypoint_1", args = ["ptr", "i32"] },
+  { callee = "func_8010D930", args = ["i32", "i32", "f32[3]", "ptr"] },
+  { callee = "func_8009DAAC", args = [{ inout = "i32" }, { inout = "f32" }] },
+]
+notes = "Plays the laying sound of a selected kind (kind 3)."

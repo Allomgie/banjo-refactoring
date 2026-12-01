@@ -1,0 +1,166 @@
+# Harness specification for bt_game_core::actors::player::abilities::eggs::cursor (docs/VERIFICATION.md §4;
+# wave 4c rest of g6/first_person, plan C23 to C28): the egg cursor's block, its mode changes, its animation and its
+# drawing (overlays/ba/egg/cursor.c). The block (0x1C bytes) is the object behind the player's word at +0x68; the
+# component switches (+0xC4, 15 bytes) are written by func_8009ADF0 for real. The mode byte is drawn 0 to 5 (the
+# port's mode is the enum of the six values: every writer is baeggcursor_entrypoint_7 with a literal); the curve
+# byte is drawn 0 (the table holds the one curve; N-1 is a unit test). The frame's time step (func_800D9078,
+# func_800D91B8) and the remap (func_800F10B4) run for real. The drawing's calls are stubs with drawn answers.
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+module = "bt_game_core::actors::player::abilities::eggs::cursor"
+tu = "overlays/ba/egg/cursor.c"
+overlay = "baeggcursor"
+verification = "snapshot"
+callees = "function"
+cases = 600
+
+[[layout]]
+name = "PlayerState"
+size = 0x19C
+fields = [
+  { offset = 0x68, type = "ptr", name = "egg_cursor", points_to = "CursorBlock" },
+  { offset = 0xC4, type = "ptr", name = "switches", points_to = "SwitchBlock" },
+]
+
+[[layout]]
+name = "CursorBlock"
+size = 0x1C
+fields = [
+  { offset = 0x00, type = "f32", name = "x", range = [-100.0, 400.0], special = [0.0, -0.0, 152.0] },
+  { offset = 0x04, type = "f32", name = "y", range = [-100.0, 400.0], special = [0.0, -0.0, 114.0] },
+  { offset = 0x08, type = "u8", name = "visible", range = [0, 1] },
+  { offset = 0x09, type = "u8", name = "mode", range = [0, 5], special = [0, 1, 2, 3, 4, 5] },
+  { offset = 0x0A, type = "u8", name = "enabled", special = [0, 1, 2, 0xFF] },
+  { offset = 0x0C, type = "f32", name = "timer", range = [0.0, 1.0], special = [0.0, -0.0, 0.08, 0.1, 0.2, 0.3, 0.3000001, 0.0999999, 0.0166, 0.0167] },
+  { offset = 0x10, type = "u8", name = "curve", range = [0, 0] },
+  { offset = 0x14, type = "i32", name = "alpha", range = [-200, 400], special = [0, 0x78, 120, -1] },
+  { offset = 0x18, type = "f32", name = "scale", range = [0.0, 20.0], special = [0.0, 1.0, 16.0, -0.0] },
+]
+
+[[layout]]
+name = "SwitchBlock"
+size = 0xF
+fields = [
+  { offset = 0x0, type = "u8[15]", name = "bytes", special = [0, 1, 2, 0xFF] },
+]
+
+# The frame's time step in seconds (func_800D8FF8 reads it).
+[[state]]
+name = "frame_delta"
+global = "D_8012C760"
+type = "f32"
+range = [0.0166, 0.25]
+special = [0.016666668, 0.033333335, 0.05, 0.1, 0.25]
+
+[[function]]
+original = "baeggcursor_entrypoint_1"
+rust = "draw_egg_cursor"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+stubs = [
+  { callee = "func_800A89F8", args = ["ptr"], returns = "i32", value = 1 },
+  { callee = "func_800A4C68", args = ["ptr"], returns = "i32", value = "random_bool" },
+  { callee = "func_800A9C98", args = [], returns = "i32", value = "random_bool" },
+  { callee = "func_800E253C", args = ["f32"] },
+  { callee = "func_800E257C", args = ["i32"] },
+  { callee = "func_800E2434", args = ["i32"] },
+  { callee = "func_800E24CC", args = ["i32"] },
+  { callee = "func_800A7180", args = [], returns = "u32", value = "random" },
+  { callee = "func_800D674C", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "func_800E30E0", args = ["u32", "u32", "i32", "i32[2]"] },
+]
+notes = "The crosshair is drawn on the player's own pane when visible, enabled and not hidden; six renderer calls and the sprite's draw."
+
+[[function]]
+original = "baeggcursor_entrypoint_2"
+rust = "EggCursor::mode"
+returns = "i32"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+notes = "The mode byte."
+
+[[function]]
+original = "baeggcursor_entrypoint_3"
+rust = "EggCursor::position"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "out_x", type = "f32[1]", range = [-10.0, 10.0] },
+  { name = "out_y", type = "f32[1]", range = [-10.0, 10.0] },
+]
+notes = "The cursor's position, written to the caller's two floats."
+
+[[function]]
+original = "baeggcursor_entrypoint_4"
+rust = "free_egg_cursor"
+allow = ["baeggcursor_entrypoint_7", "func_8009ADF0"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+notes = "Sets the mode off."
+
+[[function]]
+original = "baeggcursor_entrypoint_5"
+rust = "init_egg_cursor"
+allow = ["baeggcursor_entrypoint_7", "func_8009ADF0", "baeggcursor_entrypoint_10"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+notes = "Zeroes the mode byte, then sets the mode idle."
+
+[[function]]
+original = "baeggcursor_entrypoint_6"
+rust = "EggCursor::set_enabled"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "enable", type = "i32", special = [0, 1, 2, 0xFF, 0x100, 0x1FF, -1] },
+]
+notes = "Stores the low byte; the port takes the byte (the original takes a word)."
+
+[[function]]
+original = "baeggcursor_entrypoint_7"
+rust = "set_egg_cursor_mode"
+allow = ["func_8009ADF0", "baeggcursor_entrypoint_10"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "mode", type = "i32", range = [0, 5], special = [0, 1, 2, 3, 4, 5] },
+]
+notes = "Switches the mode: what the old mode leaves, what the new mode starts."
+
+[[function]]
+original = "baeggcursor_entrypoint_8"
+rust = "pulse_egg_cursor"
+allow = ["baeggcursor_entrypoint_7", "func_8009ADF0"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+notes = "Starts the pulse in a mode other than off, idle and closing."
+
+[[function]]
+original = "baeggcursor_entrypoint_9"
+rust = "EggCursor::is_active"
+returns = "i32"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+notes = "Whether the mode is other than off, idle and closing."
+
+[[function]]
+original = "baeggcursor_entrypoint_10"
+rust = "EggCursor::set_position"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "x", type = "f32", range = [-100.0, 400.0], special = [0.0, -0.0] },
+  { name = "y", type = "f32", range = [-100.0, 400.0], special = [0.0, -0.0] },
+]
+notes = "Puts the cursor."
+
+[[function]]
+original = "baeggcursor_entrypoint_11"
+rust = "update_egg_cursor"
+allow = ["baeggcursor_entrypoint_7", "func_8009ADF0", "baeggcursor_entrypoint_10", "func_800F10B4", "func_800D9078", "func_800D91B8", "func_80800000_baeggcursor", "func_800D8FF8", "func_800F1574"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+notes = "The animation of the opening, the closing and the pulse; a finished animation changes the mode."

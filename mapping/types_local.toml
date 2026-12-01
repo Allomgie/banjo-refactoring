@@ -4,7 +4,7 @@
 
 decomp_commit = "3b88d228422c90f43051d76cdeb2c30d6eb7e2f3"
 definitions = 3515
-counts = { alias = 665, anonymous = 187, canonical = 365, cast_view = 19, kind_state = 7, layout = 3, local_data = 38, private = 2032, shared = 199 }
+counts = { alias = 665, anonymous = 187, canonical = 366, cast_view = 19, kind_state = 7, layout = 3, local_data = 38, private = 2031, shared = 199 }
 
 local = [
   { file = "include/bs.h", line = 6, name = "BsScriptType", kind = "enum", size = 0x4, class = "canonical", of = "StateScriptKind", module = "unknown", basis = "types.toml" },
@@ -1383,7 +1383,7 @@ local = [
   { file = "src/overlays/ba/dronemem.c", line = 7, name = "BadRonemem", kind = "struct", size = 0x4, class = "private", module = "bt_game::actors::player::state_machine::drone", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/ba/dust.c", line = 18, name = "DustState", kind = "struct", size = 0xA, class = "private", module = "bt_game::actors::player::effects::dust", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/ba/dust.c", line = 23, name = "DustPlayer", kind = "struct", size = 0x60, class = "private", module = "bt_game::actors::player::effects::dust", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/ba/egg/cursor.c", line = 9, name = "EggCursorCurvePoint", kind = "struct", size = 0x8, class = "private", module = "bt_game::actors::player::abilities::eggs::cursor", basis = "no evidence that it views a shared type" },
+  { file = "src/overlays/ba/egg/cursor.c", line = 9, name = "EggCursorCurvePoint", kind = "struct", size = 0x8, class = "canonical", of = "EggCursorCurvePoint", module = "bt_game::actors::player::abilities::eggs::cursor", basis = "types.toml" },
   { file = "src/overlays/ba/egg/cursor.c", line = 13, name = "EggCursorUpdateState", kind = "struct", size = 0x1C, class = "private", module = "bt_game::actors::player::abilities::eggs::cursor", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/ba/egg/fire.c", line = 10, name = "EggFireQueue", kind = "struct", size = 0x14, class = "private", module = "bt_game::actors::player::abilities::eggs::firing", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/ba/egg/fire.c", line = 17, name = "EggFirePlayer", kind = "struct", size = 0x70, class = "private", module = "bt_game::actors::player::abilities::eggs::firing", basis = "no evidence that it views a shared type" },

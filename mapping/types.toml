@@ -26016,3 +26016,47 @@ origin = []
 source = "porter"
 confidence = "medium"
 summary = "How the clockwork egg's flight ends (the argument of func_808002DC_cheggclockwork): 1 handed over to the owner, 2 exploded, 3 removed; other values do nothing."
+
+# Wave 4c rest of g6/first_person (L6): the types the first-person control, the egg cursor and the egg spawn add.
+
+[[type]]
+name = "FirstPersonSound"
+module = "bt_game::actors::player::abilities::first_person"
+kind = "enum"
+size = 0x10
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The four sound records of the first-person view (`D_808010A0`, `D_808010B0`, `D_808010C0`, `D_808010D0` in `overlays/ba/fpctrl.c`, ROM content): the view's enter and leave sounds and the egg aim's enter and leave sounds. The port names the record; the service plays it."
+
+[[type]]
+name = "EggCursorCurvePoint"
+module = "bt_game::actors::player::abilities::eggs::cursor"
+kind = "struct"
+size = 0x8
+origin = ["src/overlays/ba/egg/cursor.c:EggCursorCurvePoint"]
+source = "decomp"
+confidence = "high"
+summary = "One point (time, value) of a cursor curve; a point with the value 0 ends the curve."
+fields_note = "Two floats at +0 (time) and +4 (value)."
+
+[[type]]
+name = "CursorCurves"
+module = "bt_game::actors::player::abilities::eggs::cursor"
+kind = "struct"
+size = 0x10
+origin = []
+globals = ["src/overlays/ba/egg/cursor.c:D_80800690_baeggcursor"]
+source = "decomp"
+confidence = "high"
+summary = "The table of the cursor's curves (ROM content): the one pulse curve and three null entries. The port's table holds the one curve; a lookup beyond it panics (N-1)."
+
+[[type]]
+name = "Launch"
+module = "bt_game::actors::player::abilities::eggs::spawn"
+kind = "enum"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "Which launch function an egg kind spawns through (`baeggsetup_entrypoint_1`'s switch over the kind byte): the five plain kinds, the clockwork egg or the proximity egg (fired only)."

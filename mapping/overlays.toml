@@ -432,10 +432,10 @@ summary = "First-person egg aiming: moves the screen cursor toward the stick pos
 confidence = "high"
 evidence = "bastick_getX/Y, _baeggcursor_entrypoint_3/7/10, _baeggfire_entrypoint_4..7, _ncba1p_entrypoint_7/8 (first-person camera mode), _bafpctrl_entrypoint_1..3, _bsdronelook_entrypoint_2 (pitch clamp), func_80094510 current egg (1E6B900), bakey_pressed/held(1). Only caller ba/fpctrl.c."
 merge_with = []
-rust_notes = "Smoothing loop runs `frames*5` fixed substeps; keep that for equivalence. Screen constants (152x114 centre, 78..226 / 61..167 edge zone) are in N64 320x240 space."
+rust_notes = "Smoothing loop runs `frames*5` fixed substeps; keep that for equivalence. Screen constants (152x114 centre, 78..226 / 61..167 edge zone) are in N64 320x240 space. Wave 4c: the loop's bound is read again at every test (asm), as the original does."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -455,11 +455,11 @@ summary = "Egg aiming cursor (PlayerState+0x68): cursor position, mode (0 off ..
 confidence = "high"
 evidence = "Sprite renderer 1EBB4F0 (func_800E2434/24CC/253C/257C/30E0), func_800D674C asset 0x64E, viewport checks func_800A89F8/func_800A4C68/func_800A9C98. Callers: core2/1E72180 (init and per-frame entrypoint_11 when +0xC4 flag 8 is set), ba/egg/aim.c, ba/egg/fire.c, ba/fpctrl.c, ba/bee.c, ba/sub.c, ba/washer.c, bs/firstp.c."
 merge_with = []
-rust_notes = "The draw part should call bt_render::sprite through the HUD layer; mode -> enum CursorMode."
+rust_notes = "The draw part should call bt_render::sprite through the HUD layer; mode -> enum CursorMode. Wave 4c: the six renderer calls of the draw are one service call (FirstPersonServices::draw_cursor_sprite); the curve table holds the one curve and a lookup beyond it panics (N-1, N-2)."
 asm_only = []
-open_questions = "Whether the drawing (entrypoint_1) should go to subsystems::ui (HUD layer) instead of the cursor module."
+open_questions = ""
 asm_review_note = "baeggcursor_entrypoint_11 confirmed as the per-frame cursor animation (appear/disappear zoom-fade, fire-pulse keyframes); the asm-only question is closed."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -487,10 +487,10 @@ summary = "Egg firing logic (PlayerState+0x6C): fire-rate state machine per egg 
 confidence = "high"
 evidence = "func_800C5008/func_800C4E58 (screen<->world, 1E9E480), func_800C9DE4 timed callback (1EA1DA0), func_800944E0/F8/94510 egg ammo/selection (1E6B900), _baeggsetup_entrypoint_6/8/10, func_800C6DA0(0x43) ability-used flag, func_8009E0AC. Callers: ba/egg/aim.c, ba/bee.c, ba/fly.c, ba/sub.c, ba/washer.c, core2/1E6B900."
 merge_with = []
-rust_notes = "Mode 1-4 -> enum; the timed-callback queue (func_800C9DE4 with player index) becomes scheduled closures or explicit timers in the struct."
+rust_notes = "Mode 1-4 -> enum; the timed-callback queue (func_800C9DE4 with player index) becomes scheduled closures or explicit timers in the struct. Wave 4c: the timed calls are TimedCall::OneArg with the slot; the hooks fetch the player by the slot (the original's func_800F53D0)."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 
 [[tu.target]]
@@ -509,10 +509,10 @@ summary = "Egg projectile spawning (PlayerState+0x70): stores spawn position/vel
 confidence = "high"
 evidence = "_cheggnormal/_cheggfire/_cheggice/_chegggrenade/_cheggclockwork/_cheggproximity/_chegggolden entrypoints, _chbaddiesetup_entrypoint_1 (deferred spawn), _bababykaz_entrypoint_13 for clockwork, func_8010D930 + func_800C4B64/70/7C sfx. Callers: ba/egg/fire.c, bs/beggass.c, bs/begghead.c, bs/kaz/eggass.c, bs/kaz/egghead.c, bs/firstp.c."
 merge_with = []
-rust_notes = "Egg type byte -> enum EggKind with a match to the spawn fn; the deferred spawn via chbaddiesetup becomes a spawn command queue."
+rust_notes = "Egg type byte -> enum EggKind with a match to the spawn fn; the deferred spawn via chbaddiesetup becomes a spawn command queue. Wave 4c: the deferred spawns are DeferredHook with the slot as the one word; the sound calls of the original are one service (FirstPersonServices::play_egg_sound); the spawns' dispatch over the kinds is launch_of (unit test), the launches are verified with the egg kinds."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -610,10 +610,10 @@ summary = "First-person view controller (PlayerState+0x90): off / available / ac
 confidence = "high"
 evidence = "_ncba1p_entrypoint_6..12 (camera mode overlays/nc/ba/1p.c), func_800C51A4 FOV (1E9E480), _baeggaim_entrypoint_1..3, _baeggcursor_entrypoint_2/6, func_800C6E38 ability checks (0x16, 0x1B, 0x1F, 0x2B), func_80110BF0/0C2C camera controller, _badrone_entrypoint_33, _plcamera_entrypoint_0. Callers: core2/1E66990, 1E6B900, 1E72180, 1E72EA0, 1ECE0B0, ba/egg/aim.c, ba/fly.c, ba/spin.c, ba/swim.c and many bs overlays (bfly, kaz/fly, kaz/torpedo, sub, ride, drone/look...)."
 merge_with = []
-rust_notes = "Mode and sub-mode -> enums; the hard link to camera mode ncba1p becomes a call into subsystems::camera::modes::first_person."
+rust_notes = "Mode and sub-mode -> enums; the hard link to camera mode ncba1p becomes a call into subsystems::camera::modes::first_person. Wave 4c: every original callee outside the TU is one method of the narrow trait FirstPersonServices (stub-logged in the oracle adapter); the view is run together with the egg overlays it calls."
 asm_only = []
-open_questions = "Ability ids 0x16/0x1B/0x1F/0x2B are not named (0x2B looks like the zoom ability)."
-status = "planned"
+open_questions = "Ability ids 0x16/0x1B/0x1F/0x2B are local consts of abilities/first_person.rs (not named); the water test of controls_clockwork is func_8009E674 with trait 2 (UNDERWATER), the plan said drone."
+status = "ported"
 verification = "snapshot"
 
 [[tu.target]]
