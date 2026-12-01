@@ -588,6 +588,7 @@ The starting list comes from the assembly review
 | `core2/1ECE0B0` `func_800F5BF0` | The callee overwrites the caller's point with the model's centre before the position is added, so the point passed in is lost | none: the callers pass a scratch point | ported (kept) |
 | `func_800A2848` (`on_step_second`), `func_800A2A00` (`on_step_first`) | Look the stepping player up by slot and read its blocks through the result; an empty slot is read through NULL. The form that picks the effects is the main player's (`func_8008FD48`), not the stepping player's. Source: `reports/porting/bt_game_core/actors_player_footsteps.md` | not analysed | deviation: the port panics where the original reads through NULL; the main player's form is kept |
 | `func_800A2D70` (`free_footsteps`) | Frees the step record and leaves its pointer in the block | not analysed | deviation: the port drops the record and holds none; a later step panics in `with_effect` (see `func_800A2C84`) |
+| `core2/1E66990.c` `func_8008DAE8` (`faces_away_from`) | A yaw (the yaw to the target or the main player's) of about 1.18·10⁷ degrees or more (2³¹ divided by 182.04445) makes the float-to-int conversion to the 16-bit angle stop the game. Source: `reports/porting/bt_game_core/actors_player_conditions.md` | latent (yaws are normalised to 0..360 by their setters; the target yaw comes from the arctangent) | reproduced (`truncate_to_i32` panics where the console stops) |
 
 ## 2. Cut content
 

@@ -145,3 +145,150 @@ The plan's `first_person_camera_mode`/`first_person_allowed` are `CameraWorld::f
 ### Declarations added or missing
 
 New narrow trait `FirstPersonEntryWorld::camera_is_dynamic` (`func_800A4D40`, owner `subsystems::camera::player_control`).
+
+## Wave 4c rest of g2/conditions (worker w2, session W4_P02)
+
+Plan `g2/conditions`, the rest of `core2/1E66990.c` (layer L8): 34 of the TU's 60 functions, 2,768 bytes of original code (the exact size of `func_8008E454` is 88 bytes, 0x58, the symbol size of `mips-linux-gnu-nm -S` on the original ELF). With them all 60 functions of the TU are on main. Module `actors::player::input::conditions`.
+
+### Functions: cases, traps, mismatches
+
+Final oracle run w2-o0011 (`actors_player_conditions`: 131 entry lines in all specifications of the module, 0 mismatches). Entries of the rest only:
+
+| Original | Rust item | Cases | Traps | Undefined | Mismatches |
+|---|---|---|---|---|---|
+| `func_8008D1B0` | `learned_and_together` | 500 | 0 | 0 | 0 |
+| `func_8008D694` | `learned_and_together` | 500 | 0 | 0 | 0 |
+| `func_8008D6D4` | `learned_and_together` | 500 | 0 | 0 | 0 |
+| `func_8008D750` | `learned_and_together` | 500 | 0 | 0 | 0 |
+| `func_8008D924` | `learned_and_together` | 500 | 0 | 0 | 0 |
+| `func_8008DF18` | `Player::sliding_on_steep` | 500 | 0 | 0 | 0 |
+| `func_8008DF18` | `Player::sliding_on_steep` | 500 | 0 | 0 | 0 |
+| `func_8008E2AC` | `Player::in_hold_state` | 500 | 0 | 0 | 0 |
+| `func_8008E300` | `Player::turning_round` | 500 | 0 | 0 | 0 |
+| `func_8008E300` | `Player::turning_round` | 500 | 0 | 0 | 0 |
+| `func_8008E300` | `Player::turning_round` | 500 | 0 | 0 | 0 |
+| `func_8008E300` | `Player::turning_round` | 500 | 0 | 0 | 0 |
+| `func_8008E300` | `Player::turning_round` | 500 | 0 | 0 | 0 |
+| `func_8008E300` | `Player::turning_round` | 500 | 0 | 0 | 0 |
+| `func_8008E300` | `Player::turning_round` | 500 | 0 | 0 | 0 |
+| `func_8008E37C` | `Player::water_byte_1` | 500 | 0 | 0 | 0 |
+| `func_8008DE44` | `never` | 500 | 0 | 0 | 0 |
+| `func_8008DE24` | `on_material_e00` | 500 | 0 | 0 | 0 |
+| `func_8008E3E8` | `shoes_mode_is` | 500 | 0 | 0 | 0 |
+| `func_8008E40C` | `shoes_mode_is` | 500 | 0 | 0 | 0 |
+| `func_8008E430` | `shoes_mode_is` | 500 | 0 | 0 | 0 |
+| `func_8008D0E0` | `can_beak_bomb` | 500 | 0 | 0 | 0 |
+| `func_8008D0E0` | `can_beak_bomb` | 500 | 0 | 0 | 0 |
+| `func_8008D18C` | `ask_ability_unused` | 500 | 0 | 0 | 0 |
+| `func_8008D1F0` | `ask_ability_unused` | 500 | 0 | 0 | 0 |
+| `func_8008D544` | `learned` | 500 | 0 | 0 | 0 |
+| `func_8008D714` | `duo_meeting_and_together` | 500 | 0 | 0 | 0 |
+| `func_8008E0C8` | `backpack_busy` | 500 | 0 | 0 | 0 |
+| `func_8008E23C` | `pair_apart` | 500 | 0 | 0 | 0 |
+| `func_8008E23C` | `pair_apart` | 500 | 0 | 0 | 0 |
+| `func_8008E0E8` | `apart_and_backpack_free` | 500 | 0 | 0 | 0 |
+| `func_8008E0E8` | `apart_and_backpack_free` | 500 | 0 | 0 | 0 |
+| `func_8008DAC8` | `in_cutscene` | 500 | 0 | 0 | 0 |
+| `func_8008D790` | `ready_for_duo` | 500 | 0 | 0 | 0 |
+| `func_8008D790` | `ready_for_duo` | 500 | 0 | 0 | 0 |
+| `func_8008D790` | `ready_for_duo` | 500 | 0 | 0 | 0 |
+| `func_8008D790` | `ready_for_duo` | 500 | 0 | 0 | 0 |
+| `func_8008D790` | `ready_for_duo` | 500 | 0 | 0 | 0 |
+| `func_8008D790` | `ready_for_duo` | 500 | 0 | 0 | 0 |
+| `func_8008D790` | `ready_for_duo` | 500 | 0 | 0 | 0 |
+| `func_8008DA24` | `can_grip_grab` | 500 | 0 | 0 | 0 |
+| `func_8008DA24` | `can_grip_grab` | 500 | 0 | 0 | 0 |
+| `func_8008DA24` | `can_grip_grab` | 500 | 0 | 0 | 0 |
+| `func_8008E260` | `will_take_fall_damage` | 500 | 0 | 0 | 0 |
+| `func_8008E260` | `will_take_fall_damage` | 500 | 0 | 0 | 0 |
+| `func_8008E454` | `may_move` | 500 | 0 | 0 | 0 |
+| `func_8008E454` | `may_move` | 500 | 0 | 0 | 0 |
+| `func_8008E454` | `may_move` | 500 | 0 | 0 | 0 |
+| `func_8008E454` | `may_move` | 500 | 0 | 0 | 0 |
+| `func_8008E454` | `may_move` | 500 | 0 | 0 | 0 |
+| `func_8008E454` | `may_move` | 500 | 0 | 0 | 0 |
+| `func_8008DE50` | `on_surface_kind` | 500 | 0 | 0 | 0 |
+| `func_8008DE50` | `on_surface_kind` | 500 | 0 | 0 | 0 |
+| `func_8008E1A0` | `on_surface_kind` | 500 | 0 | 0 | 0 |
+| `func_8008E1A0` | `on_surface_kind` | 500 | 0 | 0 | 0 |
+| `func_8008D3B0` | `can_take_off` | 500 | 0 | 0 | 0 |
+| `func_8008D3B0` | `can_take_off` | 500 | 0 | 0 | 0 |
+| `func_8008DAA8` | `is_controlled` | 500 | 0 | 0 | 0 |
+| `func_8008DAE8` | `faces_away_from` | 556 | 1 | 0 | 0 |
+| `func_8008DC90` | `aims_at` | 556 | 1 | 0 | 0 |
+| `func_8008DAE8` | `faces_away_from` | 500 | 0 | 0 | 0 |
+| `func_8008DAE8` | `faces_away_from` | 500 | 0 | 0 | 0 |
+| `func_8008D40C` | `can_rejoin` | 500 | 0 | 0 | 0 |
+| `func_8008D40C` | `can_rejoin` | 500 | 0 | 0 | 0 |
+| `func_8008D40C` | `can_rejoin` | 500 | 0 | 0 | 0 |
+| `func_8008D40C` | `can_rejoin` | 500 | 0 | 0 | 0 |
+| `func_8008D40C` | `can_rejoin` | 500 | 0 | 0 | 0 |
+| `func_8008D40C` | `can_rejoin` | 500 | 0 | 0 | 0 |
+| `func_8008D40C` | `can_rejoin` | 500 | 0 | 0 | 0 |
+| `func_8008D40C` | `can_rejoin` | 500 | 0 | 0 | 0 |
+| `func_8008D40C` | `can_rejoin` | 500 | 0 | 0 | 0 |
+| `func_8008D40C` | `can_rejoin` | 500 | 0 | 0 | 0 |
+| `func_8008D40C` | `can_rejoin` | 500 | 0 | 0 | 0 |
+| `func_8008D40C` | `can_rejoin` | 500 | 0 | 0 | 0 |
+| `func_8008D40C` | `can_rejoin` | 500 | 0 | 0 | 0 |
+| `func_8008D40C` | `can_rejoin` | 500 | 0 | 0 | 0 |
+| `func_8008D40C` | `can_rejoin` | 500 | 0 | 0 | 0 |
+| `func_8008D40C` | `can_rejoin` | 500 | 0 | 0 | 0 |
+| `func_8008D40C` | `can_rejoin` | 500 | 0 | 0 | 0 |
+| `func_8008D40C` | `can_rejoin` | 500 | 0 | 0 | 0 |
+| `func_8008D40C` | `can_rejoin` | 500 | 0 | 0 | 0 |
+| `func_8008D40C` | `can_rejoin` | 500 | 0 | 0 | 0 |
+| `func_8008D40C` | `can_rejoin` | 500 | 0 | 0 | 0 |
+| `func_8008D40C` | `can_rejoin` | 500 | 0 | 0 | 0 |
+| `func_8008D40C` | `can_rejoin` | 500 | 0 | 0 | 0 |
+| `func_8008D40C` | `can_rejoin` | 500 | 0 | 0 | 0 |
+| `func_8008D40C` | `can_rejoin` | 500 | 0 | 0 | 0 |
+| `func_8008D40C` | `can_rejoin` | 500 | 0 | 0 | 0 |
+| `func_8008D40C` | `can_rejoin` | 500 | 0 | 0 | 0 |
+| `func_8008D40C` | `can_rejoin` | 500 | 0 | 0 | 0 |
+| `func_8008D40C` | `can_rejoin` | 500 | 0 | 0 | 0 |
+| `func_8008D40C` | `can_rejoin` | 500 | 0 | 0 | 0 |
+| `func_8008D40C` | `can_rejoin` | 500 | 0 | 0 | 0 |
+| `func_8008D40C` | `can_rejoin` | 500 | 0 | 0 | 0 |
+| `func_8008D40C` | `can_rejoin` | 500 | 0 | 0 | 0 |
+| `func_8008D40C` | `can_rejoin` | 500 | 0 | 0 | 0 |
+| `func_8008D40C` | `can_rejoin` | 500 | 0 | 0 | 0 |
+| `func_8008D40C` | `can_rejoin` | 500 | 0 | 0 | 0 |
+
+`func_8008E2AC`, `func_8008E300`, `func_8008DF18`, `func_8008E37C` are methods of `Player` (`in_hold_state`, `turning_round`, `sliding_on_steep`, `water_byte_1`); `func_8008DE44` is `never`. `move_ready` (the dispatch of the interface's `MoveCheck`) has no original and no specification: it only calls ports that have theirs.
+
+### Helpers
+
+Modules without `pub const SPEC:` (adapter helpers of `port_tests`, no original function behind them): `actors_player_conditions_rest.rs` (the rest's world: `RestWorld` with a stub per service method, the block reader `blocks`, `world_call`) and `actors_player_conditions_world.rs` (generated by `scripts/gen_world_macros.py`: the unreached methods of the wide service traits). The specifications of the rest route through the existing adapter `actors_player_conditions.rs` (`SPEC_REST_*`).
+
+### Deviations from the plan
+
+- The plan's C2 (the five abilities as a lone check) is corrected by the C code: `func_8008D1B0`, `D694`, `D6D4`, `D750`, `D924` ask the ability and the pair together, so they are aliases of `learned_and_together` (five entries in `conditions_together.toml`); `func_8008D544` asks the ability only (`learned`); `D18C`/`D1F0` ask and drop the answer (`ask_ability_unused`).
+- Narrow traits instead of facade methods: `MapSectionWorld` and `FallDamageWorld` (below).
+- The by-slot wrappers collapse to `Player` methods (R-facade); the service checks go through the existing traits `PlayerWorld`, `PlayerCollisionWorld`, `ScreenEffectWorld`, `PartyWorld`, `ProgressWorld`, `ManagerWorld`.
+- `faces_away_from`: both angle casts are unsigned casts of the original (`truncate_to_u32`): a negative angle gives the all-ones word, so a negative main yaw reads as 0xFFFF (found by the oracle). Float-to-int stop: row in `DEVIATIONS`.
+- `faces_away_from` without a yaw to the target (the delta is zero): the original stores 0.0 (no uninitialised read); the port takes `None` as 0.0.
+
+### C lookups
+
+`func_8008DAE8`, `D1B0`, `D694`, `D6D4`, `D750`, `D924`, `D544`, `DC90`, `800F1E6C`, `800F1EA4`, `800F18FC`/`800F20BC`/`800F2094` (the aim helpers), `800F5F24`/`800F54E4`/`80090010` (the main player's yaw), `8009C128`; the disassembly of `func_8008DAE8` for the unsigned casts.
+
+### Glitch candidates and narrowed domains
+
+- `faces_away_from`: a yaw of about 1.18·10⁷ degrees or more stops the console at the conversion (the port panics); yaws are normalised by their setters, so latent. A negative main yaw yields the 16-bit angle 0xFFFF, not its wrapped value (a quirk of the unsigned cast).
+- `can_rejoin` asks the partner's slot twice, as the original (pure here, so the second query is not observable).
+- `will_take_fall_damage` hands its result address as the damage kind output; the kind is not read.
+
+### Declarations added or missing
+
+New narrow traits (one method per original service, each stubbed in the oracle): `MapSectionWorld` (`map_sections_enabled` = `func_800BFAA4`, `section_at` = `_gcmapsects_entrypoint_4`) and `FallDamageWorld::fall_damage` (`func_800954E8`, owner `g2/vitals`, not on main yet).
+
+### Gate and oracle runs
+
+Oracle runs: 11 (w2-o0001 to w2-o0011; the first ten fixed allow lists, the adapter and the unsigned cast). Gate runs: see the end of this section.
+
+### Mutation check
+
+Round 1 (w2-0001): 82 mutants, 71 caught, 11 survived. Closed in the specification (new pinned entries): the states 0xB9 and 0xBA and the own stability in `can_rejoin`, the flag read of `ready_for_duo`, the velocity boundary of `can_grip_grab`, and the boundary and the missing yaw of `faces_away_from` (`conditions_rest_aim.toml`). Equivalent by construction: "rejoin: partner asked once" (the partner query is a pure function of the roster) and "faces away: target yaw cast wraps" (the target yaw is never negative, so the signed and the unsigned cast agree). Round 2 (survivors only): see the end of this section.
+
+Round 2 (w2-0003, the 11 survivors): 9 caught, 2 expected-equivalent (the two named above); result's source hash = the final tree's. Totals: 82 mutants, 80 caught, 2 equivalent, 0 build errors, 0 not applied. Mutation jobs: 3 submitted (w2-0001, w2-0003 and w2-0004, the last one re-checking the two equivalents after a doc-link fix; ticket w2-0002 was cancelled while waiting, nothing ran). Gate: 1 final run (`gate_full.sh 2 --no-stamp`), result in the message to the coordinator.

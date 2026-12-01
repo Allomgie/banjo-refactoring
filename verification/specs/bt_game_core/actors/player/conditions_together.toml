@@ -83,3 +83,73 @@ stubs = [
   { callee = "func_800F8B88", args = [], returns = "u8", value = "random_bool" },
 ]
 notes = "1 if the ability (literal 0x12) is learned and the party is together."
+
+[[function]]
+original = "func_8008D1B0"
+rust = "learned_and_together"
+returns = "i32"
+allow = ["func_800A3304"]
+inputs = [
+  { name = "player", type = "ptr", range = [0.0, 0.0] },
+]
+stubs = [
+  { callee = "func_800C6E38", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F8B88", args = [], returns = "u8", value = "random_bool" },
+]
+notes = "1 if the ability (literal 0x04) is learned and the party is together."
+
+[[function]]
+original = "func_8008D694"
+rust = "learned_and_together"
+returns = "i32"
+allow = ["func_800A3304"]
+inputs = [
+  { name = "player", type = "ptr", range = [0.0, 0.0] },
+]
+stubs = [
+  { callee = "func_800C6E38", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F8B88", args = [], returns = "u8", value = "random_bool" },
+]
+notes = "1 if the ability (literal 0x0C) is learned and the party is together."
+
+[[function]]
+original = "func_8008D6D4"
+rust = "learned_and_together"
+returns = "i32"
+allow = ["func_800A3304"]
+inputs = [
+  { name = "player", type = "ptr", range = [0.0, 0.0] },
+]
+stubs = [
+  { callee = "func_800C6E38", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F8B88", args = [], returns = "u8", value = "random_bool" },
+]
+notes = "1 if the ability (literal 0x0D) is learned and the party is together."
+
+[[function]]
+original = "func_8008D750"
+rust = "learned_and_together"
+returns = "i32"
+allow = ["func_800A3304"]
+inputs = [
+  { name = "player", type = "ptr", range = [0.0, 0.0] },
+]
+stubs = [
+  { callee = "func_800C6E38", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F8B88", args = [], returns = "u8", value = "random_bool" },
+]
+notes = "1 if the ability (literal 0x0E) is learned and the party is together."
+
+[[function]]
+original = "func_8008D924"
+rust = "learned_and_together"
+returns = "i32"
+allow = ["func_800A3304"]
+inputs = [
+  { name = "player", type = "ptr", range = [0.0, 0.0] },
+]
+stubs = [
+  { callee = "func_800C6E38", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F8B88", args = [], returns = "u8", value = "random_bool" },
+]
+notes = "1 if the ability (literal 0x10) is learned and the party is together."
