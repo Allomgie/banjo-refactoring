@@ -468,6 +468,7 @@ pub fn free_footsteps<W: FootstepsBounds>(world: &mut W, player: PlayerSlot) {
 /// and the talon trot's states, else 0, at the block's volume (`func_800A2E18`; the original calls
 /// `bs_getCurrentState` without its argument).
 #[doc(alias = "func_800A2E18")]
+#[doc(alias = "func_8009FE58")]
 pub fn refresh_footsteps<W: FootstepsBounds>(world: &mut W, player: PlayerSlot) {
     let state = world.player(player).state.current();
     place_step_effect(world, player);
