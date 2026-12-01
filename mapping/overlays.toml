@@ -17832,12 +17832,11 @@ summary = "Portrait and voice table for zoomboxes: per character/portrait id a p
 confidence = "high"
 evidence = "All functions index D_80800AA8 (12-byte ZoomEntry {u16 asset, s8, s8, ZoomPt *pts, u8 count}). entrypoint_0 picks a random point (1EB5980 func_800DC214/func_800DC264) and plays it through an sfx source (1E9A960 func_800C2E04 alloc, func_800C301C id, func_800C31DC pitch, func_800C3BDC play) or a music track (1ED4E30 func_800FCCD4/func_800FC6B0) when c == -1. Callers: gc/zoombox (entrypoints 1-4), gc/newoption (0, 5, 6), ch/gameselect (0). entrypoint_5 returns 0 for portrait 0x44 (no portrait, also special-cased in zoombox) and for assets whose type is 4 (1EAED30 func_800D58FC); entrypoint_6 also rejects asset 0xBAE."
 merge_with = ["overlays/gc/zoombox.c"]
-rust_notes = "Pure data + 3 small functions: a const [Portrait] table with &'static [VoicePoint] slices; voice playback becomes Zoombox::play_voice(portrait, rng). Keep the RNG call order for determinism."
+rust_notes = "Pure data + 3 small functions: a const [Portrait] table with &'static [VoicePoint] slices; voice playback becomes Zoombox::play_voice(portrait, rng). Keep the RNG call order for determinism. Wave 4d: all seven functions are ported in bt_game_core::subsystems::dialog::zoombox_data (PortraitTable::{asset, offset, voice_count, voice_point}, play_portrait_voice, portrait_asset, has_portrait; ZoomboxDataWorld has one method per original callee, so the voice's draws follow the source allocation as in the original); the table is ROM content that bt_game's loader reads into a PortraitTable; verified against the original with the specification dialog_zoombox_data.toml."
 asm_only = []
 open_questions = "Meaning of the two s8 values per entry (portrait offset/side?) and of ZoomPt.b (used as volume range in the random-volume call)."
-status = "planned"
+status = "ported"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::subsystems::dialog::zoombox_data"

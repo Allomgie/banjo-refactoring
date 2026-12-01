@@ -26082,3 +26082,100 @@ origin = []
 source = "local-matches"
 confidence = "high"
 summary = "The Rust form of the zone record BaStickZone (see StickZone): the position in the zone (+0x00), the zone id (+0x04, StickZone 0 to 4) and the five upper bounds (+0x08). The stick holds the current record and two saved ones. Owner: core2/bastick.c."
+
+# ---------------------------------------------------------------------------
+# Wave 4d, unit l3/zoombox_data (TU overlays/gc/zoomboxdata.c): the portrait
+# table of the zoombox. ROM content: the port holds it as a value that
+# `bt_game`'s loader reads from the ROM image (R-1.10); no value of it is in the
+# repository.
+
+[[type]]
+name = "VoicePoint"
+module = "bt_game::subsystems::dialog::zoombox_data"
+kind = "struct"
+size = 0x8
+origin = ["src/overlays/gc/zoomboxdata.c:ZoomPt"]
+source = "decomp"
+confidence = "high"
+summary = "T2. One voice point of a portrait: a sound (or, when the pitch is -1.0, the music track of a jingle), a volume and a pitch. The voice draws its volume below the point's and its pitch around it."
+
+[[type.field]]
+offset = 0x00
+name = "sound"
+c_name = "sound_id"
+c_type = "s16"
+rust_type = "i16"
+meaning = "The sound, or the jingle's music track when the pitch is -1.0."
+confidence = "high"
+evidence = "gczoomboxdata_entrypoint_0 passes it to the sound source, or to the music when the pitch is -1.0."
+
+[[type.field]]
+offset = 0x02
+name = "volume"
+c_name = "volume"
+c_type = "s16"
+rust_type = "i16"
+meaning = "The volume the voice draws below; a point with volume 0 is never played."
+confidence = "high"
+evidence = "gczoomboxdata_entrypoint_0 draws again while it is 0."
+
+[[type.field]]
+offset = 0x04
+name = "pitch"
+c_name = "pitch"
+c_type = "f32"
+rust_type = "f32"
+meaning = "The pitch the voice draws around; -1.0 marks a jingle."
+confidence = "high"
+evidence = "gczoomboxdata_entrypoint_0 tests the first point against -1.0."
+
+[[type]]
+name = "PortraitEntry"
+module = "bt_game::subsystems::dialog::zoombox_data"
+kind = "struct"
+size = 0xC
+origin = ["src/overlays/gc/zoomboxdata.c:ZoomEntry"]
+source = "decomp"
+confidence = "high"
+summary = "T3. One row of the portrait table: the portrait's sprite asset, its offset in the box and its voice points (NULL pointer is `None`; the count byte is the vector's length; the padding is no field)."
+
+[[type.field]]
+offset = 0x00
+name = "asset"
+c_name = "asset_id"
+c_type = "u16"
+rust_type = "u16"
+meaning = "The portrait's sprite asset, 0 for none."
+confidence = "high"
+evidence = "gczoomboxdata_entrypoint_1 and _5."
+
+[[type.field]]
+offset = 0x02
+name = "offset"
+c_name = "layout_0, layout_1"
+c_type = "s8"
+rust_type = "[i8; 2]"
+meaning = "The portrait's offset in the box (two signed bytes)."
+confidence = "medium"
+evidence = "gczoomboxdata_entrypoint_2 returns both through out pointers; the zoombox's constructor uses them as the portrait's layout."
+
+[[type.field]]
+offset = 0x04
+name = "voices"
+c_name = "pts"
+c_type = "ZoomPt *"
+rust_type = "Option<Vec<VoicePoint>>"
+meaning = "The voice points; the original's NULL pointer is `None`, the count byte at +0x08 is the vector's length."
+confidence = "high"
+evidence = "gczoomboxdata_entrypoint_0, _3 and _4."
+
+[[type]]
+name = "PortraitTable"
+module = "bt_game::subsystems::dialog::zoombox_data"
+kind = "struct"
+size = "unknown"
+origin = []
+globals = ["D_80800AA8_gczoomboxdata"]
+source = "decomp"
+confidence = "high"
+summary = "T4. ROM content (`D_80800AA8_gczoomboxdata`, 210 rows of 12 bytes, and the voice point arrays the rows point to): per portrait its asset, offset and voice points; loaded by `bt_game` (R-1.10, R-4.8)."
