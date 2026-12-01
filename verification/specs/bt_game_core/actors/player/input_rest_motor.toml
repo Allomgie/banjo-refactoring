@@ -1,0 +1,104 @@
+# Harness specification for bt_game_core::actors::player::input::rumble
+# (docs/VERIFICATION.md §4; wave 4c rest of g2/input, plan g2/input.md): the controller's rumble requests (overlays/ba/motor.c).
+module = "bt_game_core::actors::player::input::rumble"
+tu = "overlays/ba/motor.c"
+verification = "snapshot"
+callees = "function"
+overlay = "bamotor"
+cases = 600
+
+[[layout]]
+name = "ButtonHistory"
+size = 0x10C
+fields = [
+  { offset = 0x0, type = "u32", name = "counter", range = [0.0, 8.0], special = [0, 1, 2, 100, 2147483647, 2147483648, 2147483649, 4294967295] },
+  { offset = 0x4, type = "u8", name = "ring_len", range = [2.0, 4.0], special = [2, 2, 3, 4] },
+  { offset = 0x5, type = "u8", name = "mode", range = [0.0, 2.0], special = [2, 1, 0] },
+  { offset = 0x6, type = "u8", name = "controller_index", range = [0.0, 3.0], special = [0, 3] },
+  { offset = 0x8, type = "u8[14]", name = "newest", range = [0.0, 1.0] },
+  { offset = 0x16, type = "u8[14]", name = "countdown", range = [0.0, 3.0], special = [0, 0, 1] },
+  { offset = 0x24, type = "u32[56]", name = "ring", range = [0.0, 13.0], special = [0, 1] },
+  { offset = 0x104, type = "f32[2]", name = "stick", range = [-1.0, 1.0], special = [0.0, 1.0, -1.0] },
+]
+
+[[layout]]
+name = "PlayerState"
+size = 0x19C
+fields = [
+  { offset = 0x40, type = "ptr", name = "key", points_to = "BaKey" },
+]
+
+[[layout]]
+# The buttons' block (the mask at +0x04 is derived in the port; the adapter models it).
+name = "BaKey"
+size = 0x28
+fields = [
+  { offset = 0x0, type = "ptr", name = "history", points_to = "ButtonHistory" },
+  { offset = 0x4, type = "u32", name = "mask", range = [0.0, 16383.0], special = [0, 0x3FFF] },
+  { offset = 0x8, type = "u8", name = "fresh", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x9, type = "u8", name = "clockwork_hold", special = [0, 1, 0xFF] },
+  { offset = 0xA, type = "u8[14]", name = "locks", range = [0.0, 2.0], special = [0, 1, 2] },
+  { offset = 0x18, type = "u8[14]", name = "previous_locks", range = [0.0, 2.0], special = [0, 0, 1, 2] },
+]
+
+[[function]]
+original = "bamotor_entrypoint_0"
+rust = "rumble(Constant)"
+allow = ["bakey_getControllerIndex", "func_800BCCF4"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "intensity", type = "f32", range = [0.0, 1.0], special = [0.0, 0.5, 1.0] },
+  { name = "duration", type = "f32", range = [0.0, 5.0], special = [0.0, 0.25, 1.0, 5.0] },
+]
+stubs = [
+  { callee = "func_80018820", args = ["i32", "f32", "f32"] },
+]
+notes = "A constant effect on the player's pad."
+
+[[function]]
+original = "bamotor_entrypoint_1"
+rust = "rumble(Fading)"
+allow = ["bakey_getControllerIndex", "func_800BCCF4"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "start", type = "f32", range = [0.0, 1.0], special = [0.0, 0.5, 1.0] },
+  { name = "end", type = "f32", range = [0.0, 1.0], special = [0.0, 0.5, 1.0] },
+  { name = "duration", type = "f32", range = [0.0, 5.0], special = [0.0, 0.25, 1.0, 5.0] },
+]
+stubs = [
+  { callee = "func_800187B4", args = ["i32", "f32", "f32", "f32"] },
+]
+notes = "A fading effect on the player's pad."
+
+[[function]]
+original = "bamotor_entrypoint_2"
+rust = "rumble(Forced)"
+allow = ["bakey_getControllerIndex", "func_800BCCF4"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "start", type = "f32", range = [0.0, 1.0], special = [0.0, 0.5, 1.0] },
+  { name = "end", type = "f32", range = [0.0, 1.0], special = [0.0, 0.5, 1.0] },
+  { name = "duration", type = "f32", range = [0.0, 5.0], special = [0.0, 0.25, 1.0, 5.0] },
+]
+stubs = [
+  { callee = "func_800187E8", args = ["i32", "f32", "f32", "f32"] },
+]
+notes = "The same, replacing the running one."
+
+[[function]]
+original = "bamotor_entrypoint_3"
+rust = "rumble(Envelope)"
+allow = ["bakey_getControllerIndex", "func_800BCCF4"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "peak", type = "f32", range = [0.0, 1.0], special = [0.0, 0.5, 1.0] },
+  { name = "sustain_level", type = "f32", range = [0.0, 1.0], special = [0.0, 0.5, 1.0] },
+  { name = "attack", type = "f32", range = [0.0, 5.0], special = [0.0, 0.25, 1.0, 5.0] },
+  { name = "decay", type = "f32", range = [0.0, 5.0], special = [0.0, 0.25, 1.0, 5.0] },
+  { name = "sustain", type = "f32", range = [0.0, 5.0], special = [0.0, 0.25, 1.0, 5.0] },
+  { name = "release", type = "f32", range = [0.0, 5.0], special = [0.0, 0.25, 1.0, 5.0] },
+]
+stubs = [
+  { callee = "func_80018854", args = ["i32", "f32", "f32", "f32", "f32", "f32", "f32"] },
+]
+notes = "An envelope queued on the player's pad."

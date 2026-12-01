@@ -1,0 +1,39 @@
+# Harness specification for bt_game_core::actors::player::input::intents
+# (docs/VERIFICATION.md §4; wave 4c rest of g2/input, plan g2/input.md): the intents' per-frame update (core2/bainput.c: bainput_update).
+module = "bt_game_core::actors::player::input::intents"
+tu = "core2/bainput.c"
+verification = "snapshot"
+callees = "function"
+cases = 500
+
+[[state]]
+name = "frame_delta"
+global = "D_8012C760"
+type = "f32"
+range = [0.0166, 0.25]
+special = [0.016666668, 0.033333335, 0.05, 0.1, 0.25]
+
+[[layout]]
+name = "ActionInput"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "u32", name = "enabled", special = [0, 0xFFFFFFFF, 0x40, 0xFFFFFFBF] },
+  { offset = 0x4, type = "u32", name = "armed", special = [0, 0xFFFFFFFF] },
+  { offset = 0x8, type = "f32", name = "dive_cooldown", range = [0.0, 1.0], special = [0.0, -0.0, 0.01, 0.0166, 0.5] },
+]
+
+[[layout]]
+name = "PlayerState"
+size = 0x19C
+fields = [
+  { offset = 0xA4, type = "ptr", name = "input", points_to = "ActionInput" },
+]
+
+[[function]]
+original = "bainput_update"
+rust = "update_intents"
+allow = ["func_800D8FF8", "func_800F0E00", "bainput_enable"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+notes = "The dive's cooldown runs down by the frame's time (never below 0); the R-tap block is cleared."

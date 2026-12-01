@@ -730,10 +730,10 @@ summary = "Rumble ('motor') per player: maps a player to its controller index an
 confidence = "high"
 evidence = "bakey_getControllerIndex + func_80018820/187B4/187E8/18854 of core1/1E2F380 (its rumble part maps to bt_input::controller). Callers: core2/1E67DA0, 1ECE0B0, ba/fly.c, ba/shake.c and many bs overlays (die, bbuster, crashout, trex*, firstp, ...)."
 merge_with = []
-rust_notes = "One-line wrappers: `player.controller().rumble(..)`. Can disappear into bt_input::controller if player input owns the controller handle."
+rust_notes = "One-line wrappers: `player.controller().rumble(..)`. Can disappear into bt_input::controller if player input owns the controller handle. Wave 4c rest (worker w2, plan g2/input) ports the four entries as input::rumble::rumble(RumbleRequest) over the narrow RumbleChannels (spec input_rest_motor.toml, overlay bamotor); 0 mismatches in the oracle."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 

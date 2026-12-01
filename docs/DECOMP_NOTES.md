@@ -720,6 +720,8 @@ Bugs in the game itself (category G) are not listed here; they are in
 | `overlays/ba/swim.c` | `func_808003B8_baswim` | Declared f32 with no `return`: it returns the result register of the last remap; the port returns that value | wave 4c rest (w5), 2026-11-30 |
 | `overlays/ba/swim.c` | `baswim_entrypoint_8` | Declared int and returns nothing; the port returns nothing | wave 4c rest (w5), 2026-11-30 |
 | `overlays/ba/fly.c` | `bafly_entrypoint_17` | Writes 1 to its fourth argument only when the player landed; it never writes 0 | wave 4c rest (w5), 2026-11-30 |
+| core2/bakey.c | bakey_func_80091940 and bakey_func_8009191C are void in the decompilation, but the code hands the callee's v0 through and the callers compare it signed (< 9, < 7); the port returns the count and the answer |
+| core2/bainput.c | bainput_should_rotate_camera_right returns the latch's bit (0 or 2), the talon torpedo intent the word the inventory's take wrote; the static helpers __bainput_isEnabled, __bainput_enable and __bainput_func_800979D8 have no symbol |
 
 The trial translations were quick and not checked against the assembly; each
 entry should be confirmed before it is acted on.

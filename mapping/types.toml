@@ -26060,3 +26060,25 @@ origin = []
 source = "decomp"
 confidence = "high"
 summary = "Which launch function an egg kind spawns through (`baeggsetup_entrypoint_1`'s switch over the kind byte): the five plain kinds, the clockwork egg or the proximity egg (fired only)."
+
+# Wave 4c rest of g2/input (worker w2): the lock of a button and the zone record of the stick.
+
+[[type]]
+name = "ButtonLock"
+module = "bt_game::actors::player::input::buttons"
+kind = "enum"
+size = 0x1
+origin = []
+source = "local-matches"
+confidence = "high"
+summary = "The lock of one button in the buttons' block (the bytes state and prev_state of BaKey): Free (0), Locked (1) or ForFrame (2, locked until the next update releases it). The original keeps a byte and a closed set of literals; the door ButtonLock::from_raw panics for any other value. Owner: core2/bakey.c."
+
+[[type]]
+name = "StickZones"
+module = "bt_game::actors::player::input::stick"
+kind = "struct"
+size = 0x1C
+origin = []
+source = "local-matches"
+confidence = "high"
+summary = "The Rust form of the zone record BaStickZone (see StickZone): the position in the zone (+0x00), the zone id (+0x04, StickZone 0 to 4) and the five upper bounds (+0x08). The stick holds the current record and two saved ones. Owner: core2/bastick.c."

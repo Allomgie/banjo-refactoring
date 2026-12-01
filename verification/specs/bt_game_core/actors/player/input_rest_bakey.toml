@@ -1,0 +1,160 @@
+# Harness specification for bt_game_core::actors::player::input::buttons
+# (docs/VERIFICATION.md §4; wave 4c rest of g2/input, plan g2/input.md): the queries of the button layer and its life cycle (core2/bakey.c).
+module = "bt_game_core::actors::player::input::buttons"
+tu = "core2/bakey.c"
+verification = "snapshot"
+callees = "function"
+cases = 500
+# The history is the heap object of bt_input::mapping; its queries are stubbed (its specification covers them); the constructor and reset run for real.
+
+[heap]
+alloc = "heap_alloc"
+free = "heap_free"
+
+[[layout]]
+name = "ButtonHistory"
+size = 0x10C
+fields = [
+  { offset = 0x0, type = "u32", name = "counter", range = [0.0, 8.0], special = [0, 1, 2, 100, 2147483647, 2147483648, 2147483649, 4294967295] },
+  { offset = 0x4, type = "u8", name = "ring_len", range = [2.0, 4.0], special = [2, 2, 3, 4] },
+  { offset = 0x5, type = "u8", name = "mode", range = [0.0, 2.0], special = [2, 1, 0] },
+  { offset = 0x6, type = "u8", name = "controller_index", range = [0.0, 3.0], special = [0, 3] },
+  { offset = 0x8, type = "u8[14]", name = "newest", range = [0.0, 1.0] },
+  { offset = 0x16, type = "u8[14]", name = "countdown", range = [0.0, 3.0], special = [0, 0, 1] },
+  { offset = 0x24, type = "u32[56]", name = "ring", range = [0.0, 13.0], special = [0, 1] },
+  { offset = 0x104, type = "f32[2]", name = "stick", range = [-1.0, 1.0], special = [0.0, 1.0, -1.0] },
+]
+
+[[layout]]
+name = "PlayerState"
+size = 0x19C
+fields = [
+  { offset = 0x40, type = "ptr", name = "key", points_to = "BaKey" },
+]
+
+[[layout]]
+# The buttons' block (the mask at +0x04 is derived in the port; the adapter models it).
+name = "BaKey"
+size = 0x28
+fields = [
+  { offset = 0x0, type = "ptr", name = "history", points_to = "ButtonHistory" },
+  { offset = 0x4, type = "u32", name = "mask", range = [0.0, 16383.0], special = [0, 0x3FFF] },
+  { offset = 0x8, type = "u8", name = "fresh", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x9, type = "u8", name = "clockwork_hold", special = [0, 1, 0xFF] },
+  { offset = 0xA, type = "u8[14]", name = "locks", range = [0.0, 2.0], special = [0, 1, 2] },
+  { offset = 0x18, type = "u8[14]", name = "previous_locks", range = [0.0, 2.0], special = [0, 0, 1, 2] },
+]
+
+[[function]]
+original = "bakey_heldCount"
+rust = "Buttons::held_frames"
+returns = "i32"
+allow = []
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "button", type = "i32", range = [0.0, 13.0], special = [0, 13, 1, 8, 9, 3] },
+]
+stubs = [
+  { callee = "func_800BCF28", args = ["ptr", "i32"], returns = "i32", value = "random" },
+]
+notes = "The frames the button has been held; 0 while the last lock holds (then the history is not asked)."
+
+[[function]]
+original = "bakey_released"
+rust = "Buttons::released"
+returns = "i32"
+allow = []
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "button", type = "i32", range = [0.0, 13.0], special = [0, 13, 1, 8, 9, 3] },
+]
+stubs = [
+  { callee = "func_800BCE84", args = ["ptr", "i32"], returns = "i32", value = "random_bool" },
+]
+notes = "Not pressed (the history's answer inverted)."
+
+[[function]]
+original = "bakey_newlyReleased"
+rust = "Buttons::just_released"
+returns = "i32"
+allow = []
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "button", type = "i32", range = [0.0, 13.0], special = [0, 13, 1, 8, 9, 3] },
+]
+stubs = [
+  { callee = "func_800BCFC4", args = ["ptr", "i32"], returns = "i32", value = "random_bool" },
+]
+notes = "The release edge."
+
+[[function]]
+original = "bakey_releaseCount"
+rust = "Buttons::released_frames"
+returns = "i32"
+allow = []
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "button", type = "i32", range = [0.0, 13.0], special = [0, 13, 1, 8, 9, 3] },
+]
+stubs = [
+  { callee = "func_800BCEC0", args = ["ptr", "i32"], returns = "i32", value = "random" },
+]
+notes = "The frames since the release."
+
+[[function]]
+original = "bakey_func_80091940"
+rust = "Buttons::state_frames"
+returns = "i32"
+allow = []
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "button", type = "i32", range = [0.0, 13.0], special = [0, 13, 1, 8, 9, 3] },
+  { name = "states_ago", type = "i32", range = [0.0, 2.0], special = [0, 1, 2] },
+]
+stubs = [
+  { callee = "func_800BCD78", args = ["ptr", "i32", "i32"], returns = "i32", value = "random" },
+]
+notes = "The frames of the state some states ago."
+
+[[function]]
+original = "bakey_func_8009191C"
+rust = "Buttons::was_pressed"
+returns = "i32"
+allow = []
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "button", type = "i32", range = [0.0, 13.0], special = [0, 13, 1, 8, 9, 3] },
+  { name = "states_ago", type = "i32", range = [0.0, 2.0], special = [0, 1, 2] },
+]
+stubs = [
+  { callee = "func_800BCCFC", args = ["ptr", "i32", "i32"], returns = "i32", value = "random_bool" },
+]
+notes = "Whether the button was pressed some states ago."
+
+[[function]]
+original = "bakey_func_80091C74"
+rust = "Buttons::set_clockwork_hold"
+allow = []
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "hold", type = "i32", special = [0, 1, 0x100, -1, 0xFF] },
+]
+notes = "Stores the low byte."
+
+[[function]]
+original = "bakey_init"
+rust = "Buttons::new"
+allow = ["func_800BD0DC", "func_800BD138"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+notes = "The history allocated for two entries and reset; fresh set, the locks free."
+
+[[function]]
+original = "bakey_free"
+rust = "Buttons::free"
+allow = ["func_800BD09C"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+notes = "The history handed back to the heap."

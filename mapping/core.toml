@@ -1659,9 +1659,9 @@ summary = "Per-player button layer at PlayerState+0x40 on top of the controller 
 confidence = "high"
 evidence = "Named functions (bakey_*), BaKey struct in overlays/ba/key.h (state[14], prev_state[14], u32 lock bitfield unk4). All raw reads delegate to func_800BCxxx in core2/1E965B0.c (controller abstraction, created by func_800BD0DC(2)). bakey_update consults func_80091E80(self,0x40) (input-enable bit of the control mask stack in 1E6B700). Called by ~35 overlays/bs/* states, bainput.c, bastick.c, 1ECE0B0.c."
 merge_with = ["core2/bainput.c", "core2/bastick.c"]
-rust_notes = "Game-agnostic part (pressed/held/counts) belongs in bt_input; this layer only adds per-player lock semantics and should hold a handle/index to a bt_input controller instead of a heap pointer (free/defrag functions disappear). bakey_getBitfield returns true when all 14 buttons are locked (mask 0x3FFF). Several bakey_func_* names still unknown. Wave 4c step K0-a (worker w2, plan g2/input) ports the lock, query and controller accessors into input::buttons (input.toml, input_mask.toml; held and pressed with the history's functions stubbed); 0 mismatches in the oracle."
+rust_notes = "Game-agnostic part (pressed/held/counts) belongs in bt_input; this layer only adds per-player lock semantics and should hold a handle/index to a bt_input controller instead of a heap pointer (free/defrag functions disappear). bakey_getBitfield returns true when all 14 buttons are locked (mask 0x3FFF). Several bakey_func_* names still unknown. Wave 4c step K0-a (worker w2, plan g2/input) ports the lock, query and controller accessors into input::buttons (input.toml, input_mask.toml; held and pressed with the history's functions stubbed); 0 mismatches in the oracle. Wave 4c rest (worker w2) ports the rest into input::buttons: Buttons::new/free, the history queries (held_frames, released, just_released, released_frames, stick, state_frames, was_pressed), set_clockwork_hold and update_buttons (specs input_rest_bakey*.toml, input_rest_update.toml; the history's queries are stubbed, as its TU has statics that cannot be allowed); 0 mismatches in the oracle."
 open_questions = "Meaning of unk9 (set by overlays/ba/bykaz.c, forces locking) and of the bakey_func_8009191C/80091940 controller calls (likely set hold/repeat thresholds) is unclear."
-status = "in_progress"
+status = "ported"
 verification = "snapshot"
 
 [[tu.target]]
@@ -1861,9 +1861,9 @@ summary = "Player action-intent layer (PlayerState+0xA4): translates button pres
 confidence = "high"
 evidence = "Named functions (bainput_should_*), BaInput struct in overlays/ba/input.h; uses bakey_pressed/held/heldCount/newlyReleased, ability checks func_800C6E38(0x22/0x1D), move predicates func_8008D0A0.. (1E66990), mask bit 0x40, baflag HAS_FLAPPED/HAS_PECKED; _suinv_entrypoint_0 (inventory) for the Z action. Callers: bs overlays, 1E7D460 (camera), 1E78BF0, 1E6B900 (egg cycle)."
 merge_with = ["core2/bakey.c", "core2/bastick.c"]
-rust_notes = "Pure query functions -> methods on a PlayerInput view; enable bits -> bitflags; the BaInputId enum is incomplete. Game-specific, so it stays in the player crate rather than bt_input::mapping."
+rust_notes = "Pure query functions -> methods on a PlayerInput view; enable bits -> bitflags; the BaInputId enum is incomplete. Game-specific, so it stays in the player crate rather than bt_input::mapping. Wave 4c rest (worker w2, plan g2/input) ports the whole TU into input::intents: ActionInput (enable bits, latches, dive cooldown), update_intents, wants(Intent) for the 19 intents, holds_r (the R hold-count thresholds 7/9) and tapped_r (the R taps), with the narrow traits TorpedoInventory and TapChecks (spec input_rest_intents.toml and input_rest_update_intents.toml; the history's queries are stubbed); 0 mismatches in the oracle."
 open_questions = "Several bainput_func_* intents unnamed (R hold-count thresholds 7/9 frames, Z-held with ability 0x22)."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -2257,9 +2257,9 @@ summary = "Player analog-stick view: reads the stick from bakey, zeroes it when 
 confidence = "high"
 evidence = "Named bastick_* API; bastick_update called from 1E72180 right after bakey_update; bakey_getStick provides raw values; bastick_getAngleRelativeToBanjo uses func_800A4C48 (player camera) with func_800CAF00; zone thresholds set by bs/kaz/*, bs/mum/*, bs/bflip."
 merge_with = ["core2/bakey.c", "core2/bainput.c"]
-rust_notes = "stored_zones array with unk66 index -> Vec/ArrayVec stack. Raw stick polling belongs in bt_input::controller; the zone logic is gameplay-specific and stays with the player. Wave 4c step K0-a (worker w2, plan g2/input) ports the stick accessors into input::stick (input_stick.toml); 0 mismatches in the oracle."
+rust_notes = "stored_zones array with unk66 index -> Vec/ArrayVec stack. Raw stick polling belongs in bt_input::controller; the zone logic is gameplay-specific and stays with the player. Wave 4c step K0-a (worker w2, plan g2/input) ports the stick accessors into input::stick (input_stick.toml); 0 mismatches in the oracle. Wave 4c rest (worker w2) ports the rest into input::stick: reset, the zone update and position, the three-zone layouts, push/pop of the saved zones (a third place is the zones themselves, beyond it panics), update_stick and stick_angle_in_view through the narrow StickViewWorld (specs input_rest_stick*.toml); 0 mismatches in the oracle."
 open_questions = "Meaning of lock flags unk64/unk65/unk67 (unk65 set by ba/bykaz.c, unk64 via 1ECE0B0)."
-status = "in_progress"
+status = "ported"
 verification = "snapshot"
 
 [[tu.target]]

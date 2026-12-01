@@ -1,0 +1,1081 @@
+# Harness specification for bt_game_core::actors::player::input::intents
+# (docs/VERIFICATION.md §4; wave 4c rest of g2/input, plan g2/input.md): the intents the buttons express (core2/bainput.c).
+module = "bt_game_core::actors::player::input::intents"
+tu = "core2/bainput.c"
+verification = "snapshot"
+callees = "tu"
+overlays = ["bafpctrl", "bashoes"]
+cases = 1500
+
+[[layout]]
+name = "ButtonHistory"
+size = 0x10C
+fields = [
+  { offset = 0x0, type = "u32", name = "counter", range = [0.0, 8.0], special = [0, 1, 2, 100, 2147483647, 2147483648, 2147483649, 4294967295] },
+  { offset = 0x4, type = "u8", name = "ring_len", range = [2.0, 4.0], special = [2, 2, 3, 4] },
+  { offset = 0x5, type = "u8", name = "mode", range = [0.0, 2.0], special = [2, 1, 0] },
+  { offset = 0x6, type = "u8", name = "controller_index", range = [0.0, 3.0], special = [0, 3] },
+  { offset = 0x8, type = "u8[14]", name = "newest", range = [0.0, 1.0] },
+  { offset = 0x16, type = "u8[14]", name = "countdown", range = [0.0, 3.0], special = [0, 0, 1] },
+  { offset = 0x24, type = "u32[56]", name = "ring", range = [0.0, 13.0], special = [0, 1] },
+  { offset = 0x104, type = "f32[2]", name = "stick", range = [-1.0, 1.0], special = [0.0, 1.0, -1.0] },
+]
+
+[[layout]]
+# The buttons' block (the mask at +0x04 is derived in the port; the adapter models it).
+name = "BaKey"
+size = 0x28
+fields = [
+  { offset = 0x0, type = "ptr", name = "history", points_to = "ButtonHistory" },
+  { offset = 0x4, type = "u32", name = "mask", range = [0.0, 16383.0], special = [0, 0x3FFF] },
+  { offset = 0x8, type = "u8", name = "fresh", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x9, type = "u8", name = "clockwork_hold", special = [0, 1, 0xFF] },
+  { offset = 0xA, type = "u8[14]", name = "locks", range = [0.0, 2.0], special = [0, 1, 2] },
+  { offset = 0x18, type = "u8[14]", name = "previous_locks", range = [0.0, 2.0], special = [0, 0, 1, 2] },
+]
+
+[[layout]]
+# The control masks: three bytes and the count; the top mask is the last one pushed.
+name = "ControlMask"
+size = 4
+fields = [
+  { offset = 0x0, type = "u8", name = "mask0", special = [0, 0x40, 0x7F, 0xFF] },
+  { offset = 0x1, type = "u8", name = "mask1", special = [0, 0x40, 0x7F, 0xFF] },
+  { offset = 0x2, type = "u8", name = "mask2", special = [0, 0x40, 0x7F, 0xFF] },
+  { offset = 0x3, type = "u8", name = "count", range = [1.0, 3.0], special = [1, 2, 3] },
+]
+
+[[layout]]
+name = "FlagBlock"
+size = 0x42
+fields = [
+  { offset = 0x0, type = "u8[66]", name = "bytes", special = [0, 1, 2, 0xFF] },
+]
+
+[[layout]]
+name = "FirstPersonBlock"
+size = 0x1C
+fields = [
+  { offset = 0x14, type = "u8", name = "view", range = [0.0, 2.0], special = [0, 1, 2] },
+]
+
+[[layout]]
+name = "CommonBlock"
+size = 0x58
+fields = [
+  { offset = 0x29, type = "u8", name = "transformation", special = [0, 1, 0xA, 0x13, 0xFF] },
+]
+
+[[layout]]
+name = "PositionBlock"
+size = 0x30
+fields = [
+  { offset = 0x00, type = "f32[3]", name = "current", range = [-7000.0, -5000.0], special = [0.0, -0.0, -6130.0] },
+]
+
+[[layout]]
+name = "ShoesBlock"
+size = 0x18
+fields = [
+  { offset = 0x4, type = "u8", name = "mode", special = [0, 1, 2, 3, 4, 5, 0xFF] },
+]
+
+[[layout]]
+name = "Collision"
+size = 0xAC
+fields = [
+  { offset = 0x00, type = "ptr", name = "tracker", points_to = "Tracker" },
+]
+
+[[layout]]
+name = "Tracker"
+size = 0xA0
+fields = [
+  { offset = 0x70, type = "f32", name = "floor_height", range = [-500.0, 500.0], special = [0.0, -0.0, -18000.0] },
+  { offset = 0x74, type = "f32", name = "water_height", range = [-500.0, 500.0], special = [0.0, -0.0, 100.0, 100.00001, 99.99999, -19000.0] },
+  { offset = 0x95, type = "u8", name = "wading_floor", range = [0.0, 255.0], special = [0, 1, 2] },
+]
+
+[[layout]]
+name = "PhysicsBlock"
+size = 0xC4
+fields = [
+  { offset = 0x10, type = "f32[3]", name = "velocity", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0, -1.0] },
+]
+
+[[layout]]
+name = "WaterState"
+size = 0x14
+fields = [
+  { offset = 0x00, type = "u8", name = "below", range = [0.0, 255.0], special = [0, 1, 2] },
+  { offset = 0x02, type = "u8", name = "contact", range = [0.0, 255.0], special = [0, 1, 2] },
+]
+
+[[layout]]
+# The intents' words: the switched-on bits, the armed latches and the dive's cooldown.
+name = "ActionInput"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "u32", name = "enabled", special = [0, 0xFFFFFFFF, 0x40, 0xFFFFFFBF] },
+  { offset = 0x4, type = "u32", name = "armed", special = [0, 0xFFFFFFFF, 0x4, 0x8, 0xC] },
+  { offset = 0x8, type = "f32", name = "dive_cooldown", range = [0.0, 1.0], special = [0.0, -0.0, 0.5, -0.5, -1.0] },
+]
+
+[[layout]]
+name = "PlayerState"
+size = 0x19C
+fields = [
+  { offset = 0x40, type = "ptr", name = "key", points_to = "BaKey" },
+  { offset = 0x48, type = "ptr", name = "control_mask", points_to = "ControlMask" },
+  { offset = 0x80, type = "ptr", name = "flags", points_to = "FlagBlock" },
+  { offset = 0x90, type = "ptr", name = "first_person", points_to = "FirstPersonBlock" },
+  { offset = 0x94, type = "ptr", name = "collision", points_to = "Collision" },
+  { offset = 0xA0, type = "ptr", name = "common", points_to = "CommonBlock" },
+  { offset = 0xA4, type = "ptr", name = "input", points_to = "ActionInput" },
+  { offset = 0xC8, type = "ptr", name = "physics", points_to = "PhysicsBlock" },
+  { offset = 0xE4, type = "ptr", name = "position", points_to = "PositionBlock" },
+  { offset = 0x10C, type = "ptr", name = "shoes", points_to = "ShoesBlock" },
+  { offset = 0x150, type = "ptr", name = "water", points_to = "WaterState" },
+  { offset = 0x184, type = "u32", name = "slot", range = [0.0, 1.0], special = [0, 1] },
+]
+
+[[function]]
+original = "bainput_should_beak_barge"
+rust = "wants(BeakBarge)"
+returns = "i32"
+allow = ["bakey_pressed", "func_8008D0A0", "func_800A3304"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+stubs = [
+  { callee = "func_800BD030", args = ["ptr", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800C6E38", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F8B88", args = [], returns = "u8", value = "random_bool" },
+]
+notes = "Whether the intent BeakBarge is wanted."
+
+[[function]]
+original = "bainput_should_beak_bust"
+rust = "wants(BeakBuster)"
+returns = "i32"
+allow = ["bakey_pressed", "func_8008D14C", "func_800A3304"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+stubs = [
+  { callee = "func_800BD030", args = ["ptr", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800C6E38", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F8B88", args = [], returns = "u8", value = "random_bool" },
+]
+notes = "Whether the intent BeakBuster is wanted."
+
+[[function]]
+original = "bainput_should_enter_first_person"
+rust = "wants(EnterFirstPerson)"
+returns = "i32"
+allow = ["bakey_pressed", "func_8008D9A4", "player_isStable", "func_800A0FCC", "baphysics_get_vertical_velocity", "player_inWater", "func_800A0FD8"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+stubs = [
+  { callee = "func_800BD030", args = ["ptr", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800A4CA8", args = [], returns = "i32", value = 1 },
+  { callee = "_ncba1p_entrypoint_10", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_800A4D40", args = ["ptr"], returns = "i32", value = "random_bool" },
+]
+notes = "Whether the intent EnterFirstPerson is wanted."
+
+[[function]]
+original = "bainput_should_exit_first_person"
+rust = "wants(ExitFirstPerson)"
+returns = "i32"
+allow = ["bakey_pressed"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+stubs = [
+  { callee = "func_800BD030", args = ["ptr", "i32"], returns = "i32", value = "random_bool" },
+]
+notes = "Whether the intent ExitFirstPerson is wanted."
+
+[[function]]
+original = "bainput_should_rotate_camera_left"
+rust = "wants(RotateCameraLeft)"
+returns = "i32"
+allow = ["bakey_held"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+stubs = [
+  { callee = "func_800BCE84", args = ["ptr", "i32"], returns = "i32", value = "random_bool" },
+]
+notes = "Whether the intent RotateCameraLeft is wanted."
+
+[[function]]
+original = "bainput_should_rotate_camera_right"
+rust = "wants(RotateCameraRight)"
+returns = "i32"
+allow = ["bakey_held"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+stubs = [
+  { callee = "func_800BCE84", args = ["ptr", "i32"], returns = "i32", value = "random_bool" },
+]
+notes = "Whether the intent RotateCameraRight is wanted."
+
+[[function]]
+original = "bainput_should_poop_egg"
+rust = "wants(PoopEgg)"
+returns = "i32"
+allow = ["bakey_pressed", "func_8008D280", "func_800A3274", "func_800A3304"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+stubs = [
+  { callee = "func_800BD030", args = ["ptr", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800C6E38", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F8B88", args = [], returns = "u8", value = "random_bool" },
+]
+notes = "Whether the intent PoopEgg is wanted."
+
+[[function]]
+original = "bainput_should_shoot_egg"
+rust = "wants(ShootEgg)"
+returns = "i32"
+allow = ["bakey_pressed", "func_8008D280", "func_800A3274", "func_800A3304"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+stubs = [
+  { callee = "func_800BD030", args = ["ptr", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800C6E38", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F8B88", args = [], returns = "u8", value = "random_bool" },
+]
+notes = "Whether the intent ShootEgg is wanted."
+
+[[function]]
+original = "bainput_should_feathery_flap"
+rust = "wants(FeatheryFlap)"
+returns = "i32"
+allow = ["bakey_pressed", "func_8008E39C", "bashoes:bashoes_entrypoint_1", "baflag_isFalse"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+stubs = [
+  { callee = "func_800BD030", args = ["ptr", "i32"], returns = "i32", value = "random_bool" },
+]
+notes = "Whether the intent FeatheryFlap is wanted."
+
+[[function]]
+original = "bainput_func_80097DF4"
+rust = "wants(AirFlap)"
+returns = "i32"
+allow = ["bakey_pressed", "func_8008D304", "baflag_isFalse", "func_800A3304"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+stubs = [
+  { callee = "func_800BD030", args = ["ptr", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800C6E38", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F8B88", args = [], returns = "u8", value = "random_bool" },
+]
+notes = "Whether the intent AirFlap is wanted."
+
+[[function]]
+original = "bainput_should_flap_flip"
+rust = "wants(FlapFlip)"
+returns = "i32"
+allow = ["bakey_pressed", "func_8008D370", "func_800A3304"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+stubs = [
+  { callee = "func_800BD030", args = ["ptr", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800C6E38", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F8B88", args = [], returns = "u8", value = "random_bool" },
+]
+notes = "Whether the intent FlapFlip is wanted."
+
+[[function]]
+original = "bainput_func_80097E74"
+rust = "wants(Glide)"
+returns = "i32"
+allow = ["bakey_held", "func_8008E39C", "bashoes:bashoes_entrypoint_1"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+stubs = [
+  { callee = "func_800BCE84", args = ["ptr", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800C6E38", args = ["i32"], returns = "i32", value = "random_bool" },
+]
+notes = "Whether the intent Glide is wanted."
+
+[[function]]
+original = "bainput_func_80097EC8"
+rust = "wants(PackWhack)"
+returns = "i32"
+allow = ["bakey_pressed", "func_8008D568", "baflag_isFalse"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+stubs = [
+  { callee = "func_800BD030", args = ["ptr", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800C6E38", args = ["i32"], returns = "i32", value = "random_bool" },
+]
+notes = "Whether the intent PackWhack is wanted."
+
+[[function]]
+original = "bainput_func_80097F08"
+rust = "wants(RatATatRap)"
+returns = "i32"
+allow = ["bakey_pressed", "func_8008D5C4", "baflag_isFalse", "func_800A3304"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+stubs = [
+  { callee = "func_800BD030", args = ["ptr", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800C6E38", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F8B88", args = [], returns = "u8", value = "random_bool" },
+]
+notes = "Whether the intent RatATatRap is wanted."
+
+[[function]]
+original = "bainput_should_dive"
+rust = "wants(Dive)"
+returns = "i32"
+allow = ["bakey_pressed", "func_8008D214", "func_800964DC", "func_800C67D8", "func_80096364", "func_800C6784"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+stubs = [
+  { callee = "func_800BD030", args = ["ptr", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800C6E38", args = ["i32"], returns = "i32", value = "random_bool" },
+]
+notes = "Whether the intent Dive is wanted."
+
+[[function]]
+original = "bainput_func_80097FB8"
+rust = "wants(WingWhack)"
+returns = "i32"
+allow = ["bakey_pressed", "func_8008E39C", "bashoes:bashoes_entrypoint_1", "baflag_isFalse"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+stubs = [
+  { callee = "func_800BD030", args = ["ptr", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800C6E38", args = ["i32"], returns = "i32", value = "random_bool" },
+]
+notes = "Whether the intent WingWhack is wanted."
+
+[[function]]
+original = "bainput_func_8009803C"
+rust = "wants(TalonTorpedo)"
+returns = "i32"
+allow = ["bakey_pressed", "func_8008D850", "bafpctrl:bafpctrl_entrypoint_5", "func_8009C128", "func_800EE7F8", "func_800A3304"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+stubs = [
+  { callee = "func_800BD030", args = ["ptr", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800C6E38", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F8B88", args = [], returns = "u8", value = "random_bool" },
+  { callee = "func_800EA05C", args = [], returns = "u16", value = "random" },
+  { callee = "_suinv_entrypoint_0", args = [{ out = "i32", range = [0.0, 1.0], special = [0, 1] }, "i32", "i32", "i32", "i32"] },
+]
+notes = "Whether the intent TalonTorpedo is wanted."
+
+[[function]]
+original = "bainput_should_trot"
+rust = "wants(TalonTrot)"
+returns = "i32"
+allow = ["bakey_pressed", "func_8008D8E4", "func_800A3304"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+stubs = [
+  { callee = "func_800BD030", args = ["ptr", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800C6E38", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F8B88", args = [], returns = "u8", value = "random_bool" },
+]
+notes = "Whether the intent TalonTrot is wanted."
+
+[[function]]
+original = "bainput_should_wonderwing"
+rust = "wants(Wonderwing)"
+returns = "i32"
+allow = ["bakey_pressed", "func_8008D964", "func_800A3304"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+stubs = [
+  { callee = "func_800BD030", args = ["ptr", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800C6E38", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F8B88", args = [], returns = "u8", value = "random_bool" },
+]
+notes = "Whether the intent Wonderwing is wanted."
+
+[[function]]
+original = "bainput_func_80097B28"
+rust = "holds_r(7)"
+returns = "i32"
+allow = ["bakey_heldCount"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+stubs = [
+  { callee = "func_800BCF28", args = ["ptr", "i32"], returns = "i32", value = "random" },
+]
+notes = "R held for 7 frames or more."
+
+[[function]]
+original = "bainput_func_80097B4C"
+rust = "holds_r(9)"
+returns = "i32"
+allow = ["bakey_heldCount"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+stubs = [
+  { callee = "func_800BCF28", args = ["ptr", "i32"], returns = "i32", value = "random" },
+]
+notes = "R held for 9 frames or more."
+
+[[function]]
+original = "bainput_func_80097C7C"
+rust = "tapped_r(Nine)"
+returns = "i32"
+allow = ["func_80091E80", "bakey_newlyReleased", "bakey_func_80091940"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+stubs = [
+  { callee = "func_800F424C", args = ["ptr"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F8004", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800BCFC4", args = ["ptr", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800BCD78", args = ["ptr", "i32", "i32"], returns = "i32", value = "random" },
+]
+notes = "A short tap of R (released under 9 frames), when noticeable, enabled, not frozen and the mask allows."
+
+[[function]]
+original = "bainput_func_80097D28"
+rust = "tapped_r(Seven)"
+returns = "i32"
+allow = ["func_80091E80", "bakey_newlyReleased", "bakey_func_80091940"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+stubs = [
+  { callee = "func_800F424C", args = ["ptr"], returns = "i32", value = "random_bool" },
+  { callee = "func_800BCFC4", args = ["ptr", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800BCD78", args = ["ptr", "i32", "i32"], returns = "i32", value = "random" },
+]
+notes = "A short tap of R (released under 7 frames), when noticeable and enabled."
+
+[[function]]
+original = "bainput_func_80097B28"
+rust = "holds_r(7) at 6"
+returns = "i32"
+allow = ["bakey_heldCount"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+stubs = [
+  { callee = "func_800BCF28", args = ["ptr", "i32"], returns = "i32", value = 6 },
+]
+notes = "R held for 6 frames."
+
+[[function]]
+original = "bainput_func_80097B4C"
+rust = "holds_r(9) at 6"
+returns = "i32"
+allow = ["bakey_heldCount"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+stubs = [
+  { callee = "func_800BCF28", args = ["ptr", "i32"], returns = "i32", value = 6 },
+]
+notes = "R held for 6 frames."
+
+[[function]]
+original = "bainput_func_80097C7C"
+rust = "tapped_r(Nine) at 6"
+returns = "i32"
+allow = ["func_80091E80", "bakey_newlyReleased", "bakey_func_80091940"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+stubs = [
+  { callee = "func_800F424C", args = ["ptr"], returns = "i32", value = 1 },
+  { callee = "func_800F8004", args = ["i32"], returns = "i32", value = 0 },
+  { callee = "func_800BCFC4", args = ["ptr", "i32"], returns = "i32", value = 1 },
+  { callee = "func_800BCD78", args = ["ptr", "i32", "i32"], returns = "i32", value = 6 },
+]
+notes = "R let go after 6 frames."
+
+[[function]]
+original = "bainput_func_80097D28"
+rust = "tapped_r(Seven) at 6"
+returns = "i32"
+allow = ["func_80091E80", "bakey_newlyReleased", "bakey_func_80091940"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+stubs = [
+  { callee = "func_800F424C", args = ["ptr"], returns = "i32", value = 1 },
+  { callee = "func_800BCFC4", args = ["ptr", "i32"], returns = "i32", value = 1 },
+  { callee = "func_800BCD78", args = ["ptr", "i32", "i32"], returns = "i32", value = 6 },
+]
+notes = "R let go after 6 frames."
+
+[[function]]
+original = "bainput_func_80097B28"
+rust = "holds_r(7) at 7"
+returns = "i32"
+allow = ["bakey_heldCount"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+stubs = [
+  { callee = "func_800BCF28", args = ["ptr", "i32"], returns = "i32", value = 7 },
+]
+notes = "R held for 7 frames."
+
+[[function]]
+original = "bainput_func_80097B4C"
+rust = "holds_r(9) at 7"
+returns = "i32"
+allow = ["bakey_heldCount"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+stubs = [
+  { callee = "func_800BCF28", args = ["ptr", "i32"], returns = "i32", value = 7 },
+]
+notes = "R held for 7 frames."
+
+[[function]]
+original = "bainput_func_80097C7C"
+rust = "tapped_r(Nine) at 7"
+returns = "i32"
+allow = ["func_80091E80", "bakey_newlyReleased", "bakey_func_80091940"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+stubs = [
+  { callee = "func_800F424C", args = ["ptr"], returns = "i32", value = 1 },
+  { callee = "func_800F8004", args = ["i32"], returns = "i32", value = 0 },
+  { callee = "func_800BCFC4", args = ["ptr", "i32"], returns = "i32", value = 1 },
+  { callee = "func_800BCD78", args = ["ptr", "i32", "i32"], returns = "i32", value = 7 },
+]
+notes = "R let go after 7 frames."
+
+[[function]]
+original = "bainput_func_80097D28"
+rust = "tapped_r(Seven) at 7"
+returns = "i32"
+allow = ["func_80091E80", "bakey_newlyReleased", "bakey_func_80091940"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+stubs = [
+  { callee = "func_800F424C", args = ["ptr"], returns = "i32", value = 1 },
+  { callee = "func_800BCFC4", args = ["ptr", "i32"], returns = "i32", value = 1 },
+  { callee = "func_800BCD78", args = ["ptr", "i32", "i32"], returns = "i32", value = 7 },
+]
+notes = "R let go after 7 frames."
+
+[[function]]
+original = "bainput_func_80097B28"
+rust = "holds_r(7) at 8"
+returns = "i32"
+allow = ["bakey_heldCount"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+stubs = [
+  { callee = "func_800BCF28", args = ["ptr", "i32"], returns = "i32", value = 8 },
+]
+notes = "R held for 8 frames."
+
+[[function]]
+original = "bainput_func_80097B4C"
+rust = "holds_r(9) at 8"
+returns = "i32"
+allow = ["bakey_heldCount"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+stubs = [
+  { callee = "func_800BCF28", args = ["ptr", "i32"], returns = "i32", value = 8 },
+]
+notes = "R held for 8 frames."
+
+[[function]]
+original = "bainput_func_80097C7C"
+rust = "tapped_r(Nine) at 8"
+returns = "i32"
+allow = ["func_80091E80", "bakey_newlyReleased", "bakey_func_80091940"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+stubs = [
+  { callee = "func_800F424C", args = ["ptr"], returns = "i32", value = 1 },
+  { callee = "func_800F8004", args = ["i32"], returns = "i32", value = 0 },
+  { callee = "func_800BCFC4", args = ["ptr", "i32"], returns = "i32", value = 1 },
+  { callee = "func_800BCD78", args = ["ptr", "i32", "i32"], returns = "i32", value = 8 },
+]
+notes = "R let go after 8 frames."
+
+[[function]]
+original = "bainput_func_80097D28"
+rust = "tapped_r(Seven) at 8"
+returns = "i32"
+allow = ["func_80091E80", "bakey_newlyReleased", "bakey_func_80091940"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+stubs = [
+  { callee = "func_800F424C", args = ["ptr"], returns = "i32", value = 1 },
+  { callee = "func_800BCFC4", args = ["ptr", "i32"], returns = "i32", value = 1 },
+  { callee = "func_800BCD78", args = ["ptr", "i32", "i32"], returns = "i32", value = 8 },
+]
+notes = "R let go after 8 frames."
+
+[[function]]
+original = "bainput_func_80097B28"
+rust = "holds_r(7) at 9"
+returns = "i32"
+allow = ["bakey_heldCount"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+stubs = [
+  { callee = "func_800BCF28", args = ["ptr", "i32"], returns = "i32", value = 9 },
+]
+notes = "R held for 9 frames."
+
+[[function]]
+original = "bainput_func_80097B4C"
+rust = "holds_r(9) at 9"
+returns = "i32"
+allow = ["bakey_heldCount"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+stubs = [
+  { callee = "func_800BCF28", args = ["ptr", "i32"], returns = "i32", value = 9 },
+]
+notes = "R held for 9 frames."
+
+[[function]]
+original = "bainput_func_80097C7C"
+rust = "tapped_r(Nine) at 9"
+returns = "i32"
+allow = ["func_80091E80", "bakey_newlyReleased", "bakey_func_80091940"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+stubs = [
+  { callee = "func_800F424C", args = ["ptr"], returns = "i32", value = 1 },
+  { callee = "func_800F8004", args = ["i32"], returns = "i32", value = 0 },
+  { callee = "func_800BCFC4", args = ["ptr", "i32"], returns = "i32", value = 1 },
+  { callee = "func_800BCD78", args = ["ptr", "i32", "i32"], returns = "i32", value = 9 },
+]
+notes = "R let go after 9 frames."
+
+[[function]]
+original = "bainput_func_80097D28"
+rust = "tapped_r(Seven) at 9"
+returns = "i32"
+allow = ["func_80091E80", "bakey_newlyReleased", "bakey_func_80091940"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+stubs = [
+  { callee = "func_800F424C", args = ["ptr"], returns = "i32", value = 1 },
+  { callee = "func_800BCFC4", args = ["ptr", "i32"], returns = "i32", value = 1 },
+  { callee = "func_800BCD78", args = ["ptr", "i32", "i32"], returns = "i32", value = 9 },
+]
+notes = "R let go after 9 frames."
+
+[[function]]
+original = "bainput_func_80097B28"
+rust = "holds_r(7) at 10"
+returns = "i32"
+allow = ["bakey_heldCount"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+stubs = [
+  { callee = "func_800BCF28", args = ["ptr", "i32"], returns = "i32", value = 10 },
+]
+notes = "R held for 10 frames."
+
+[[function]]
+original = "bainput_func_80097B4C"
+rust = "holds_r(9) at 10"
+returns = "i32"
+allow = ["bakey_heldCount"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+stubs = [
+  { callee = "func_800BCF28", args = ["ptr", "i32"], returns = "i32", value = 10 },
+]
+notes = "R held for 10 frames."
+
+[[function]]
+original = "bainput_func_80097C7C"
+rust = "tapped_r(Nine) at 10"
+returns = "i32"
+allow = ["func_80091E80", "bakey_newlyReleased", "bakey_func_80091940"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+stubs = [
+  { callee = "func_800F424C", args = ["ptr"], returns = "i32", value = 1 },
+  { callee = "func_800F8004", args = ["i32"], returns = "i32", value = 0 },
+  { callee = "func_800BCFC4", args = ["ptr", "i32"], returns = "i32", value = 1 },
+  { callee = "func_800BCD78", args = ["ptr", "i32", "i32"], returns = "i32", value = 10 },
+]
+notes = "R let go after 10 frames."
+
+[[function]]
+original = "bainput_func_80097D28"
+rust = "tapped_r(Seven) at 10"
+returns = "i32"
+allow = ["func_80091E80", "bakey_newlyReleased", "bakey_func_80091940"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+stubs = [
+  { callee = "func_800F424C", args = ["ptr"], returns = "i32", value = 1 },
+  { callee = "func_800BCFC4", args = ["ptr", "i32"], returns = "i32", value = 1 },
+  { callee = "func_800BCD78", args = ["ptr", "i32", "i32"], returns = "i32", value = 10 },
+]
+notes = "R let go after 10 frames."
+
+[[function]]
+original = "bainput_should_beak_barge"
+rust = "wants(BeakBarge) pressed"
+returns = "i32"
+allow = ["bakey_pressed", "func_8008D0A0", "func_800A3304"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+stubs = [
+  { callee = "func_800BD030", args = ["ptr", "i32"], returns = "i32", value = 1 },
+  { callee = "func_800C6E38", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F8B88", args = [], returns = "u8", value = "random_bool" },
+]
+notes = "Whether the intent BeakBarge is wanted, the button down."
+
+[[function]]
+original = "bainput_should_beak_bust"
+rust = "wants(BeakBuster) pressed"
+returns = "i32"
+allow = ["bakey_pressed", "func_8008D14C", "func_800A3304"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+stubs = [
+  { callee = "func_800BD030", args = ["ptr", "i32"], returns = "i32", value = 1 },
+  { callee = "func_800C6E38", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F8B88", args = [], returns = "u8", value = "random_bool" },
+]
+notes = "Whether the intent BeakBuster is wanted, the button down."
+
+[[function]]
+original = "bainput_should_enter_first_person"
+rust = "wants(EnterFirstPerson) pressed"
+returns = "i32"
+allow = ["bakey_pressed", "func_8008D9A4", "player_isStable", "func_800A0FCC", "baphysics_get_vertical_velocity", "player_inWater", "func_800A0FD8"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+stubs = [
+  { callee = "func_800BD030", args = ["ptr", "i32"], returns = "i32", value = 1 },
+  { callee = "func_800A4CA8", args = [], returns = "i32", value = 1 },
+  { callee = "_ncba1p_entrypoint_10", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_800A4D40", args = ["ptr"], returns = "i32", value = "random_bool" },
+]
+notes = "Whether the intent EnterFirstPerson is wanted, the button down."
+
+[[function]]
+original = "bainput_should_exit_first_person"
+rust = "wants(ExitFirstPerson) pressed"
+returns = "i32"
+allow = ["bakey_pressed"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+stubs = [
+  { callee = "func_800BD030", args = ["ptr", "i32"], returns = "i32", value = 1 },
+]
+notes = "Whether the intent ExitFirstPerson is wanted, the button down."
+
+[[function]]
+original = "bainput_should_rotate_camera_left"
+rust = "wants(RotateCameraLeft) pressed"
+returns = "i32"
+allow = ["bakey_held"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+stubs = [
+  { callee = "func_800BCE84", args = ["ptr", "i32"], returns = "i32", value = 1 },
+]
+notes = "Whether the intent RotateCameraLeft is wanted, the button down."
+
+[[function]]
+original = "bainput_should_rotate_camera_right"
+rust = "wants(RotateCameraRight) pressed"
+returns = "i32"
+allow = ["bakey_held"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+stubs = [
+  { callee = "func_800BCE84", args = ["ptr", "i32"], returns = "i32", value = 1 },
+]
+notes = "Whether the intent RotateCameraRight is wanted, the button down."
+
+[[function]]
+original = "bainput_should_poop_egg"
+rust = "wants(PoopEgg) pressed"
+returns = "i32"
+allow = ["bakey_pressed", "func_8008D280", "func_800A3274", "func_800A3304"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+stubs = [
+  { callee = "func_800BD030", args = ["ptr", "i32"], returns = "i32", value = 1 },
+  { callee = "func_800C6E38", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F8B88", args = [], returns = "u8", value = "random_bool" },
+]
+notes = "Whether the intent PoopEgg is wanted, the button down."
+
+[[function]]
+original = "bainput_should_shoot_egg"
+rust = "wants(ShootEgg) pressed"
+returns = "i32"
+allow = ["bakey_pressed", "func_8008D280", "func_800A3274", "func_800A3304"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+stubs = [
+  { callee = "func_800BD030", args = ["ptr", "i32"], returns = "i32", value = 1 },
+  { callee = "func_800C6E38", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F8B88", args = [], returns = "u8", value = "random_bool" },
+]
+notes = "Whether the intent ShootEgg is wanted, the button down."
+
+[[function]]
+original = "bainput_should_feathery_flap"
+rust = "wants(FeatheryFlap) pressed"
+returns = "i32"
+allow = ["bakey_pressed", "func_8008E39C", "bashoes:bashoes_entrypoint_1", "baflag_isFalse"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+stubs = [
+  { callee = "func_800BD030", args = ["ptr", "i32"], returns = "i32", value = 1 },
+]
+notes = "Whether the intent FeatheryFlap is wanted, the button down."
+
+[[function]]
+original = "bainput_func_80097DF4"
+rust = "wants(AirFlap) pressed"
+returns = "i32"
+allow = ["bakey_pressed", "func_8008D304", "baflag_isFalse", "func_800A3304"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+stubs = [
+  { callee = "func_800BD030", args = ["ptr", "i32"], returns = "i32", value = 1 },
+  { callee = "func_800C6E38", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F8B88", args = [], returns = "u8", value = "random_bool" },
+]
+notes = "Whether the intent AirFlap is wanted, the button down."
+
+[[function]]
+original = "bainput_should_flap_flip"
+rust = "wants(FlapFlip) pressed"
+returns = "i32"
+allow = ["bakey_pressed", "func_8008D370", "func_800A3304"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+stubs = [
+  { callee = "func_800BD030", args = ["ptr", "i32"], returns = "i32", value = 1 },
+  { callee = "func_800C6E38", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F8B88", args = [], returns = "u8", value = "random_bool" },
+]
+notes = "Whether the intent FlapFlip is wanted, the button down."
+
+[[function]]
+original = "bainput_func_80097E74"
+rust = "wants(Glide) pressed"
+returns = "i32"
+allow = ["bakey_held", "func_8008E39C", "bashoes:bashoes_entrypoint_1"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+stubs = [
+  { callee = "func_800BCE84", args = ["ptr", "i32"], returns = "i32", value = 1 },
+  { callee = "func_800C6E38", args = ["i32"], returns = "i32", value = "random_bool" },
+]
+notes = "Whether the intent Glide is wanted, the button down."
+
+[[function]]
+original = "bainput_func_80097EC8"
+rust = "wants(PackWhack) pressed"
+returns = "i32"
+allow = ["bakey_pressed", "func_8008D568", "baflag_isFalse"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+stubs = [
+  { callee = "func_800BD030", args = ["ptr", "i32"], returns = "i32", value = 1 },
+  { callee = "func_800C6E38", args = ["i32"], returns = "i32", value = "random_bool" },
+]
+notes = "Whether the intent PackWhack is wanted, the button down."
+
+[[function]]
+original = "bainput_func_80097F08"
+rust = "wants(RatATatRap) pressed"
+returns = "i32"
+allow = ["bakey_pressed", "func_8008D5C4", "baflag_isFalse", "func_800A3304"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+stubs = [
+  { callee = "func_800BD030", args = ["ptr", "i32"], returns = "i32", value = 1 },
+  { callee = "func_800C6E38", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F8B88", args = [], returns = "u8", value = "random_bool" },
+]
+notes = "Whether the intent RatATatRap is wanted, the button down."
+
+[[function]]
+original = "bainput_should_dive"
+rust = "wants(Dive) pressed"
+returns = "i32"
+allow = ["bakey_pressed", "func_8008D214", "func_800964DC", "func_800C67D8", "func_80096364", "func_800C6784"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+stubs = [
+  { callee = "func_800BD030", args = ["ptr", "i32"], returns = "i32", value = 1 },
+  { callee = "func_800C6E38", args = ["i32"], returns = "i32", value = "random_bool" },
+]
+notes = "Whether the intent Dive is wanted, the button down."
+
+[[function]]
+original = "bainput_func_80097FB8"
+rust = "wants(WingWhack) pressed"
+returns = "i32"
+allow = ["bakey_pressed", "func_8008E39C", "bashoes:bashoes_entrypoint_1", "baflag_isFalse"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+stubs = [
+  { callee = "func_800BD030", args = ["ptr", "i32"], returns = "i32", value = 1 },
+  { callee = "func_800C6E38", args = ["i32"], returns = "i32", value = "random_bool" },
+]
+notes = "Whether the intent WingWhack is wanted, the button down."
+
+[[function]]
+original = "bainput_func_8009803C"
+rust = "wants(TalonTorpedo) pressed"
+returns = "i32"
+allow = ["bakey_pressed", "func_8008D850", "bafpctrl:bafpctrl_entrypoint_5", "func_8009C128", "func_800EE7F8", "func_800A3304"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+stubs = [
+  { callee = "func_800BD030", args = ["ptr", "i32"], returns = "i32", value = 1 },
+  { callee = "func_800C6E38", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F8B88", args = [], returns = "u8", value = "random_bool" },
+  { callee = "func_800EA05C", args = [], returns = "u16", value = "random" },
+  { callee = "_suinv_entrypoint_0", args = [{ out = "i32", range = [0.0, 1.0], special = [0, 1] }, "i32", "i32", "i32", "i32"] },
+]
+notes = "Whether the intent TalonTorpedo is wanted, the button down."
+
+[[function]]
+original = "bainput_should_trot"
+rust = "wants(TalonTrot) pressed"
+returns = "i32"
+allow = ["bakey_pressed", "func_8008D8E4", "func_800A3304"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+stubs = [
+  { callee = "func_800BD030", args = ["ptr", "i32"], returns = "i32", value = 1 },
+  { callee = "func_800C6E38", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F8B88", args = [], returns = "u8", value = "random_bool" },
+]
+notes = "Whether the intent TalonTrot is wanted, the button down."
+
+[[function]]
+original = "bainput_should_wonderwing"
+rust = "wants(Wonderwing) pressed"
+returns = "i32"
+allow = ["bakey_pressed", "func_8008D964", "func_800A3304"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+stubs = [
+  { callee = "func_800BD030", args = ["ptr", "i32"], returns = "i32", value = 1 },
+  { callee = "func_800C6E38", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F8B88", args = [], returns = "u8", value = "random_bool" },
+]
+notes = "Whether the intent Wonderwing is wanted, the button down."
+
+[[function]]
+original = "bainput_isEnabled"
+rust = "ActionInput::is_enabled"
+returns = "i32"
+allow = []
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "id", type = "i32", range = [0.0, 31.0], special = [0, 6, 31] },
+]
+notes = "The intent's bit of the word."
+
+[[function]]
+original = "bainput_enable"
+rust = "ActionInput::enable"
+allow = []
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "id", type = "i32", range = [0.0, 31.0], special = [0, 6, 31] },
+  { name = "on", type = "i32", range = [0.0, 1.0], special = [0, 1] },
+]
+notes = "Sets or clears the intent's bit."
+
+[[function]]
+original = "bainput_init"
+rust = "ActionInput::new"
+allow = []
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+notes = "Every bit on, the cooldown 0."
+
+[[function]]
+original = "bainput_setDiveCooldown"
+rust = "ActionInput::set_dive_cooldown"
+allow = []
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "unused", type = "i32", special = [0, 1] },
+  { name = "cooldown", type = "f32", range = [0.0, 2.0], special = [0.0, -0.0, 0.5] },
+]
+notes = "The cooldown (the second argument is unused)."
+
