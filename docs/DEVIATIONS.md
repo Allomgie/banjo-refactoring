@@ -586,6 +586,8 @@ The starting list comes from the assembly review
 | `core2/1ECE0B0` `func_800F5BF0`, `func_800F5E7C` and the other void items declared `int` | No `return`: the caller sees the callee's result left in the register; the port is `()` and the adapter compares the result the original leaves | unknown | ported (result not kept) |
 | `core2/1ECE0B0` `func_800F6DE0`, `func_800F739C` | Called with K&R declarations without the player's slot (6DE0 takes the point only; 739C ignores its first argument), so a caller's slot is dropped | none: the callers pass what is dropped | ported (kept) |
 | `core2/1ECE0B0` `func_800F5BF0` | The callee overwrites the caller's point with the model's centre before the position is added, so the point passed in is lost | none: the callers pass a scratch point | ported (kept) |
+| `func_800A2848` (`on_step_second`), `func_800A2A00` (`on_step_first`) | Look the stepping player up by slot and read its blocks through the result; an empty slot is read through NULL. The form that picks the effects is the main player's (`func_8008FD48`), not the stepping player's. Source: `reports/porting/bt_game_core/actors_player_footsteps.md` | not analysed | deviation: the port panics where the original reads through NULL; the main player's form is kept |
+| `func_800A2D70` (`free_footsteps`) | Frees the step record and leaves its pointer in the block | not analysed | deviation: the port drops the record and holds none; a later step panics in `with_effect` (see `func_800A2C84`) |
 
 ## 2. Cut content
 
