@@ -722,6 +722,10 @@ Bugs in the game itself (category G) are not listed here; they are in
 | `overlays/ba/fly.c` | `bafly_entrypoint_17` | Writes 1 to its fourth argument only when the player landed; it never writes 0 | wave 4c rest (w5), 2026-11-30 |
 | core2/bakey.c | bakey_func_80091940 and bakey_func_8009191C are void in the decompilation, but the code hands the callee's v0 through and the callers compare it signed (< 9, < 7); the port returns the count and the answer |
 | core2/bainput.c | bainput_should_rotate_camera_right returns the latch's bit (0 or 2), the talon torpedo intent the word the inventory's take wrote; the static helpers __bainput_isEnabled, __bainput_enable and __bainput_func_800979D8 have no symbol |
+| `overlays/ba/setup.c` | `func_808006F0_basetup` | Declared without a parameter in the decomp's C, but the assembly passes its caller's argument register on to `_gemarkersDll_entrypoint_1` (K&R); the entrance is the parameter. It also hands the cube search's result through in `$v0` without a `return` | asm review (wave 4c, 2026-12-01) |
+| `overlays/ba/setup.c` | `func_80800008_basetup`, `func_80800194_basetup` | `int` functions without a `return`; no caller reads the register | asm review (wave 4c, 2026-12-01) |
+| `overlays/ba/setup.c` | `func_80800140_basetup` | Writes the hit point through its argument (the point, lowered by 1000 before the ray): the ray's end is the caller's own vector; the skip mask is the literal 0x420025 | asm review (wave 4c, 2026-12-01) |
+| `overlays/ba/setup.c` | `basetup_entrypoint_2` | Registers the drone's arrival hook by its resident address (`_basetup_entrypoint_1`), with the slot as the hook's argument; the hook ignores its first argument | asm review (wave 4c, 2026-12-01) |
 
 The trial translations were quick and not checked against the assembly; each
 entry should be confirmed before it is acted on.

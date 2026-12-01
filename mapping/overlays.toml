@@ -93,10 +93,10 @@ summary = "Player 'attach' link (PlayerState+0x08): one slot holding an external
 confidence = "medium"
 evidence = "7 tiny functions, no core callees. Set/cleared through core2/1ECE0B0 (_baattach_entrypoint_2/5), reset by core2/1E72180 (entrypoint_3/4); events sent from bs/stonehead.c and from ch/collballcontrol.c / ch/stoneballcontrol.c (ball minigame controllers)."
 merge_with = []
-rust_notes = "Replace the fn pointer with `Option<Box<dyn PlayerEventSink>>` (or a weak actor handle plus message enum)."
+rust_notes = "Replace the fn pointer with `Option<Box<dyn PlayerEventSink>>` (or a weak actor handle plus message enum). Ported in wave 4c as bt_game_core::actors::player::lifecycle::attach: PlayerAttach (is_attached, attach, clear, detach), release_attach and send_attach_event; the hook stays a fn pointer, entrypoint_0 (a size getter) is dropped (D-20)."
 asm_only = []
 open_questions = "Event codes (3 = detach/reset; others from stonehead) are not named."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -983,10 +983,10 @@ summary = "Player spawn on map entry: chooses the transformation for the map (fo
 confidence = "high"
 evidence = "func_800EA05C/func_800EA090 map and entrance ids, _gccubesearch_entrypoint_14, _gemarkersDll_entrypoint_1, _gspropctrl_entrypoint_11..13, _sudeathmatch_entrypoint_0, _glcutDll_entrypoint_1, _plcamera_entrypoint_13, party API of 1ED2190, player globals 1E78170 (saved state timers/form), bs_setState(_badata_entrypoint_33/35). Callers: core2/1ECE0B0 (entrypoint_2) and core2/1E72180 (empty hooks 3/4)."
 merge_with = []
-rust_notes = "Becomes `Player::spawn(map, entrance)`; the map-specific cases should be data (table keyed by map id) rather than inline ifs. Keep the order: transformation, model, position, yaw, state."
+rust_notes = "Becomes `Player::spawn(map, entrance)`; the map-specific cases should be data (table keyed by map id) rather than inline ifs. Keep the order: transformation, model, position, yaw, state. Ported in wave 4c as bt_game_core::actors::player::lifecycle::spawn (`enter_map` = basetup_entrypoint_2 and its eleven helpers, `arrive` = the drone's hook basetup_entrypoint_1); entrypoint_3/_4 are the lifecycle's SpawnFree/SpawnInit, entrypoint_0 (a size getter) is dropped (D-20); what the spawn asks of other groups is the narrow trait SpawnServices."
 asm_only = []
 open_questions = "Could also be split: entrance lookup to bt_game::world::transit, player placement to lifecycle. Meaning of flag 0x327 and of the CCL/TDL special cases is unknown."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
