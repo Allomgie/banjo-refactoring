@@ -7,7 +7,18 @@
 //! handover's arrival) and the look-ups that read a row of one table by the profile of the
 //! classifier ([`state_animation`], [`fall_die_state`], [`death_state`], [`hurt_state`],
 //! [`falling_state`], [`resting_state`], [`knocked_state`], [`speed_animation`],
-//! [`arrival_resting_state`]).
+//! [`arrival_resting_state`]). The rest of the plan (wave 4c) adds the other look-ups that read a
+//! row by the profile: the rest of [`state_animation`]'s originals (only their aliases), the
+//! rows of the fall-die, jump and slide modes ([`fall_die_profile`], [`jump_profile`],
+//! [`slide_animations`]), the two flag tables ([`walks_on_ground`], [`turns_in_rest`]),
+//! [`jumping_state`], [`locked_rest_state`] and the step sounds ([`step_sound`],
+//! [`step_pitch_offset`]).
+//!
+//! The step sounds answer group 5's `StepSoundWorld` (`effects::sounds`): [`step_sound`] is a
+//! free function over [`FormBounds`], and [`StepSoundChoice::into_step_sound`] converts its answer
+//! to the trait's. No blanket `impl StepSoundWorld for W` is made: a world that implements the
+//! trait for itself (the oracle adapters of the sounds do) would overlap it. The concrete world
+//! implements the trait with one call, [`step_sound_played`].
 //!
 //! Equivalence decisions:
 //!
@@ -21,6 +32,7 @@
 //!   second call is kept, so that the up-calls are made twice, as in the original.
 
 use crate::actors::framework::world::EngineWorld;
+use crate::actors::player::ControlLock;
 use crate::actors::player::DroneMode;
 use crate::actors::player::MediumClass;
 use crate::actors::player::MovementClass;
@@ -32,6 +44,7 @@ use crate::actors::player::PlayersState;
 use crate::actors::player::StateClass;
 use crate::actors::player::StateTraits;
 use crate::actors::player::TransformationId;
+use crate::actors::player::effects::sounds::StepSound as PlayedStepSound;
 use crate::actors::player::lifecycle::LifecycleWorld;
 use crate::actors::player::lifecycle::handover::Arrival;
 use crate::actors::player::state_machine::{state_class, state_has};
@@ -256,6 +269,37 @@ impl FormData {
             AnimationTable::RestListening => &self.rest_listening,
         };
         rows[profile as usize]
+    }
+
+    /// The entry at `index` of the step-sound list of a profile, as [`step_sound`] hands it out.
+    ///
+    /// # Panics
+    ///
+    /// As [`step_sound`].
+    pub fn step_sound(
+        &self,
+        table: StepSoundTable,
+        profile: FormProfile,
+        index: i32,
+    ) -> StepSoundChoice {
+        let lists = match table {
+            StepSoundTable::Primary => &self.step_sounds,
+            StepSoundTable::Alternate => &self.step_sounds_alternate,
+        };
+        let list = lists[profile as usize];
+        let in_range = index < list.count;
+        let index = if in_range { index } else { 0 };
+        let at = usize::try_from(index)
+            .unwrap_or_else(|_| panic!("step_sound: a negative index {index}"));
+        let entry = self.step_sound_sets[list.set]
+            .get(at)
+            .unwrap_or_else(|| panic!("step_sound: the list has no entry {at}"));
+        StepSoundChoice {
+            sound: entry.sound,
+            pitch: entry.pitch + list.pitch_offset,
+            volume: entry.volume,
+            in_range,
+        }
     }
 }
 
@@ -523,7 +567,16 @@ fn arrival_pair_profile<W: PlayersState>(
 /// (`func_808006AC_badata`, the helper of `badata_entrypoint_0` to `_5`, `_7`, `_9` to `_11`; the
 /// state column of `_21`, `_23`, `_29`, `_31`, `_32` is `.state`).
 #[doc(alias = "func_808006AC_badata")]
+#[doc(alias = "badata_entrypoint_0")]
+#[doc(alias = "badata_entrypoint_1")]
+#[doc(alias = "badata_entrypoint_2")]
 #[doc(alias = "badata_entrypoint_3")]
+#[doc(alias = "badata_entrypoint_4")]
+#[doc(alias = "badata_entrypoint_5")]
+#[doc(alias = "badata_entrypoint_7")]
+#[doc(alias = "badata_entrypoint_9")]
+#[doc(alias = "badata_entrypoint_10")]
+#[doc(alias = "badata_entrypoint_11")]
 #[doc(alias = "badata_entrypoint_21")]
 #[doc(alias = "badata_entrypoint_23")]
 #[doc(alias = "badata_entrypoint_29")]
@@ -635,6 +688,157 @@ pub fn riding_state<W: PlayersState>(world: &W) -> PlayerStateId {
     }
 }
 
+/// The row of the fall-die mode's table for the profile of the player's state: the state, the
+/// animation and three values (`badata_entrypoint_6`; `_22` is the state, [`fall_die_state`]).
+#[doc(alias = "badata_entrypoint_6")]
+pub fn fall_die_profile<W: FormBounds>(world: &mut W, player: PlayerSlot) -> FallDieProfile {
+    let profile = form_profile(world, player);
+    world.players().form_data.fall_die[profile as usize]
+}
+
+/// The row of the jump mode's table for the profile of the player's state: an animation and two
+/// values (`badata_entrypoint_8`).
+#[doc(alias = "badata_entrypoint_8")]
+pub fn jump_profile<W: FormBounds>(world: &mut W, player: PlayerSlot) -> JumpProfile {
+    let profile = form_profile(world, player);
+    world.players().form_data.jump[profile as usize]
+}
+
+/// The row of the slide mode's table for the profile of the player's state: two animations and
+/// their durations. The slide mode's first pair is `badata_entrypoint_13`'s answer, its second
+/// `badata_entrypoint_12`'s.
+#[doc(alias = "badata_entrypoint_12")]
+#[doc(alias = "badata_entrypoint_13")]
+pub fn slide_animations<W: FormBounds>(world: &mut W, player: PlayerSlot) -> AnimationPair {
+    let profile = form_profile(world, player);
+    world.players().form_data.slide[profile as usize]
+}
+
+/// Whether the profile of the player's state walks on the ground (`badata_entrypoint_14`: the byte
+/// of the table, as it is).
+#[doc(alias = "badata_entrypoint_14")]
+pub fn walks_on_ground<W: FormBounds>(world: &mut W, player: PlayerSlot) -> u8 {
+    let profile = form_profile(world, player);
+    world.players().form_data.walks_on_ground[profile as usize]
+}
+
+/// Whether the profile of the player's state turns in rest (`badata_entrypoint_15`: the byte of
+/// the table, as it is).
+#[doc(alias = "badata_entrypoint_15")]
+pub fn turns_in_rest<W: FormBounds>(world: &mut W, player: PlayerSlot) -> u8 {
+    let profile = form_profile(world, player);
+    world.players().form_data.turns_in_rest[profile as usize]
+}
+
+/// The state in which the player's transformation jumps (`badata_entrypoint_25`).
+#[doc(alias = "badata_entrypoint_25")]
+pub fn jumping_state<W: FormBounds>(world: &mut W, player: PlayerSlot) -> PlayerStateId {
+    let profile = form_profile(world, player);
+    PlayerStateId(i32::from(
+        world.players().form_data.jumping_states[profile as usize],
+    ))
+}
+
+/// The state of rest that a control lock puts the player in (`badata_entrypoint_30`; the original
+/// takes the player and does not read it): locked, listening or waiting, the lock that faces
+/// resting as the lock that listens; no state (0) for any other lock.
+#[doc(alias = "badata_entrypoint_30")]
+pub fn locked_rest_state(lock: ControlLock) -> PlayerStateId {
+    match lock {
+        ControlLock::LOCKED => PlayerStateId::REST_LOCKED,
+        ControlLock::LISTENING | ControlLock::FACING => PlayerStateId::REST_LISTENING,
+        ControlLock::WAITING => PlayerStateId::REST_WAITING,
+        _ => PlayerStateId(0),
+    }
+}
+
+/// One of the transformation's two lists of step sounds (`D_808010C8_badata`, `D_80801298_badata`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StepSoundTable {
+    /// The first list (`badata_entrypoint_17`).
+    Primary,
+    /// The second list (`badata_entrypoint_19`).
+    Alternate,
+}
+
+/// What [`step_sound`] hands out: the entry at the index (or entry 0 when the index is not below
+/// the list's count), its pitch plus the list's pitch offset, and whether the index was in range.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct StepSoundChoice {
+    /// The sound of the entry.
+    pub sound: i16,
+    /// The entry's pitch plus the list's offset.
+    pub pitch: f32,
+    /// The entry's volume.
+    pub volume: i16,
+    /// Whether the index was below the list's count.
+    pub in_range: bool,
+}
+
+impl StepSoundChoice {
+    /// The answer in the form group 5's `StepSoundWorld` hands out: `more` is "in range".
+    pub fn into_step_sound(self) -> PlayedStepSound {
+        PlayedStepSound {
+            sound: i32::from(self.sound),
+            pitch: self.pitch,
+            volume: i32::from(self.volume),
+            more: self.in_range,
+        }
+    }
+}
+
+/// The entry at `index` of the step-sound list of the profile of the player's state, with the
+/// list's pitch offset added (`func_80800AA4_badata`; `badata_entrypoint_17` reads
+/// [`StepSoundTable::Primary`], `_19` [`StepSoundTable::Alternate`]). An index that is not below
+/// the list's count (compared as signed numbers, with the count as stored) reads entry 0 and is
+/// answered as out of range; the original writes the three values in that case too.
+///
+/// # Panics
+///
+/// "step_sound: a negative index" (glitch candidate: the original reads before the list) and
+/// "step_sound: the list has no entry N" (a count beyond the list's length).
+#[doc(alias = "func_80800AA4_badata")]
+#[doc(alias = "badata_entrypoint_17")]
+#[doc(alias = "badata_entrypoint_19")]
+pub fn step_sound<W: FormBounds>(
+    world: &mut W,
+    player: PlayerSlot,
+    table: StepSoundTable,
+    index: i32,
+) -> StepSoundChoice {
+    let profile = form_profile(world, player);
+    world.players().form_data.step_sound(table, profile, index)
+}
+
+/// [`step_sound`] in the form group 5's `StepSoundWorld` asks for: the list by the `second_list`
+/// flag, the answer as the trait's `StepSound` (`more` is "in range"). A world's implementation of
+/// the trait is this call: `form_data::step_sound_played(self, player, second_list, index)`.
+///
+/// # Panics
+///
+/// As [`step_sound`].
+pub fn step_sound_played<W: FormBounds>(
+    world: &mut W,
+    player: PlayerSlot,
+    second_list: bool,
+    index: i32,
+) -> PlayedStepSound {
+    let table = if second_list {
+        StepSoundTable::Alternate
+    } else {
+        StepSoundTable::Primary
+    };
+    step_sound(world, player, table, index).into_step_sound()
+}
+
+/// The pitch offset of the first step-sound list of the profile of the player's state
+/// (`badata_entrypoint_18`).
+#[doc(alias = "badata_entrypoint_18")]
+pub fn step_pitch_offset<W: FormBounds>(world: &mut W, player: PlayerSlot) -> f32 {
+    let profile = form_profile(world, player);
+    world.players().form_data.step_sounds[profile as usize].pitch_offset
+}
+
 /// The music track played when a player dies (a literal of the code).
 #[doc(alias = "badata_entrypoint_16")]
 pub const fn death_track() -> i32 {
@@ -648,5 +852,134 @@ mod tests {
     #[test]
     fn the_death_track_is_the_literal_of_the_code() {
         assert_eq!(death_track(), 11);
+    }
+
+    /// A table with made-up rows (the original's tables are ROM content).
+    fn made_up_data() -> FormData {
+        let mut data = FormData {
+            step_sound_sets: vec![
+                vec![
+                    StepSound {
+                        sound: 10,
+                        volume: 20,
+                        pitch: 1.0,
+                    },
+                    StepSound {
+                        sound: 11,
+                        volume: 21,
+                        pitch: 2.0,
+                    },
+                ],
+                vec![StepSound {
+                    sound: 30,
+                    volume: 40,
+                    pitch: 0.5,
+                }],
+            ],
+            ..FormData::default()
+        };
+        data.step_sounds[FormProfile::Banjo as usize] = StepSoundList {
+            set: 0,
+            count: 2,
+            pitch_offset: 0.25,
+        };
+        data.step_sounds_alternate[FormProfile::Banjo as usize] = StepSoundList {
+            set: 1,
+            count: 1,
+            pitch_offset: -0.5,
+        };
+        data
+    }
+
+    #[test]
+    fn a_step_sound_in_range_adds_the_lists_offset() {
+        let data = made_up_data();
+        let choice = data.step_sound(StepSoundTable::Primary, FormProfile::Banjo, 1);
+        assert_eq!(
+            choice,
+            StepSoundChoice {
+                sound: 11,
+                pitch: 2.25,
+                volume: 21,
+                in_range: true
+            }
+        );
+        let choice = data.step_sound(StepSoundTable::Alternate, FormProfile::Banjo, 0);
+        assert_eq!(
+            choice,
+            StepSoundChoice {
+                sound: 30,
+                pitch: 0.0,
+                volume: 40,
+                in_range: true
+            }
+        );
+    }
+
+    #[test]
+    fn an_index_not_below_the_count_reads_entry_zero_and_says_out_of_range() {
+        let data = made_up_data();
+        let choice = data.step_sound(StepSoundTable::Primary, FormProfile::Banjo, 2);
+        assert_eq!(
+            choice,
+            StepSoundChoice {
+                sound: 10,
+                pitch: 1.25,
+                volume: 20,
+                in_range: false
+            }
+        );
+        let choice = data.step_sound(StepSoundTable::Alternate, FormProfile::Banjo, 9);
+        assert!(!choice.in_range);
+        assert_eq!(choice.sound, 30);
+    }
+
+    #[test]
+    #[should_panic(expected = "step_sound: a negative index -1")]
+    fn a_negative_step_index_panics() {
+        made_up_data().step_sound(StepSoundTable::Primary, FormProfile::Banjo, -1);
+    }
+
+    #[test]
+    #[should_panic(expected = "step_sound: the list has no entry 2")]
+    fn a_count_beyond_the_list_panics() {
+        let mut data = made_up_data();
+        data.step_sounds[FormProfile::Banjo as usize].count = 5;
+        data.step_sound(StepSoundTable::Primary, FormProfile::Banjo, 2);
+    }
+
+    #[test]
+    fn the_step_answer_converts_to_the_sounds_trait_form() {
+        let choice = StepSoundChoice {
+            sound: -3,
+            pitch: 1.5,
+            volume: 7,
+            in_range: true,
+        };
+        let played = choice.into_step_sound();
+        assert_eq!((played.sound, played.volume, played.more), (-3, 7, true));
+        assert_eq!(played.pitch, 1.5);
+    }
+
+    #[test]
+    fn a_control_lock_gives_the_rest_state_that_fits() {
+        assert_eq!(
+            locked_rest_state(ControlLock::LOCKED),
+            PlayerStateId::REST_LOCKED
+        );
+        assert_eq!(
+            locked_rest_state(ControlLock::LISTENING),
+            PlayerStateId::REST_LISTENING
+        );
+        assert_eq!(
+            locked_rest_state(ControlLock::FACING),
+            PlayerStateId::REST_LISTENING
+        );
+        assert_eq!(
+            locked_rest_state(ControlLock::WAITING),
+            PlayerStateId::REST_WAITING
+        );
+        assert_eq!(locked_rest_state(ControlLock::NONE), PlayerStateId(0));
+        assert_eq!(locked_rest_state(ControlLock(5)), PlayerStateId(0));
     }
 }

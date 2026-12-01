@@ -287,7 +287,8 @@ pub struct StepSound {
 
 /// New: the transformation's two step lists (`ba/data`, group 3's `form_data`, which is a later
 /// layer than this file: its owner implements this trait there; the oracle stubs the two
-/// original callees).
+/// original callees). The world's implementation answers by calling
+/// `state_machine::form_data::step_sound_played`.
 pub trait StepSoundWorld {
     /// `_badata_entrypoint_17` (the first list) and `_badata_entrypoint_19` (the second): the
     /// entry at the index of the player's transformation.
