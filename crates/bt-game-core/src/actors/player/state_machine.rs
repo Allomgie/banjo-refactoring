@@ -221,6 +221,7 @@ pub fn set_state<W: PlayersState + StateTableWorld>(
 /// the reply 1 are stored, the current state's interrupt hook runs if there is one, and the
 /// reply the block holds then is the answer.
 #[doc(alias = "func_8009E7C8")]
+#[doc(alias = "func_800F7B9C")]
 pub fn send_interrupt<W: PlayersState + StateTableWorld>(
     world: &mut W,
     player: PlayerSlot,

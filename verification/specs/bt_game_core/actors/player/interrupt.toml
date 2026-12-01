@@ -9,7 +9,8 @@
 # element. The marker is a pointer in the original and a `MarkerId` (a pool index) in the port:
 # the domain narrows to the words 0 (none) to 256, which the adapter maps to none and the ids
 # 0 to 255 (the word is the id plus one); the original only tests it against 0 and copies it.
-# The queued codes are 0 to 3, so that the code queued already, the full queue and the free
+# Wave 4c's rest adds the float setters, the position's setter and the reset (func_8009ACF4,
+# func_8009AD04, func_8009AD44, func_8009AC6C); the replay is in interrupt_replay.toml. The queued codes are 0 to 3, so that the code queued already, the full queue and the free
 # entries all occur.
 module = "bt_game_core::actors::player::state_machine::interrupt"
 tu = "core2/1E72EA0.c"
@@ -169,3 +170,40 @@ inputs = [
   { name = "value", type = "i32", special = [0, 1, -1] },
 ]
 notes = "Word 0 (K&R). The port's item is `set_word(index, value)`, merged with func_8009AD2C and func_8009AD38 (words 1 and 2), which are not in this step's list."
+
+[[function]]
+original = "func_8009ACF4"
+rust = "Interrupt::set_value"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "value", type = "f32", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] },
+]
+notes = "The first float (the port's index 0). The port's item is `set_value(index, value)`, merged with func_8009AD04."
+
+[[function]]
+original = "func_8009AD04"
+rust = "Interrupt::set_value"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "value", type = "f32", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] },
+]
+notes = "The second float (the port's index 1)."
+
+[[function]]
+original = "func_8009AD44"
+rust = "Interrupt::set_position"
+allow = ["func_800EE7F8"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "point", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] },
+]
+notes = "The position is a copy of the caller's vector (func_800EE7F8, the copy, runs for real)."
+
+[[function]]
+original = "func_8009AC6C"
+rust = "Interrupt::reset"
+allow = ["func_800EFD24"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+notes = "Word 0 := 0, the marker := none, the position := zero (func_800EFD24 runs for real), the five queued codes := 0; the floats, words 1 and 2, the unknown word and the entries' arguments keep their bytes."
