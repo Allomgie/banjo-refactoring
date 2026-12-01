@@ -1,0 +1,84 @@
+# Harness specification for bt_game_core::actors::player::collision::knockback
+# (docs/VERIFICATION.md §4; wave 4c rest of g4/collision_knockback, plan 4c/g4/collision_knockback.md):
+# the knockback's animation (babounce_entrypoint_5, _6)
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+module = "bt_game_core::actors::player::collision::knockback"
+tu = "overlays/ba/bounce.c"
+overlays = ["babounce"]
+verification = "snapshot"
+callees = "tu"
+cases = 300
+
+[[layout]]
+name = "PlayerState"
+size = 0x19C
+fields = [
+  { offset = 0x28, type = "ptr", name = "knockback", points_to = "Knockback" },
+]
+
+[[layout]]
+name = "Knockback"
+size = 0x20
+fields = [
+  { offset = 0x00, type = "f32", name = "duration", range = [-10.0, 10.0], special = [0.0, 1.2] },
+  { offset = 0x04, type = "f32", name = "landing_duration", range = [-10.0, 10.0], special = [0.0, 1.4] },
+  { offset = 0x08, type = "f32", name = "flight_time", range = [0.01, 10.0], special = [0.5, 1.0, 2.0, 4.0] },
+  { offset = 0x0C, type = "u8", name = "phase", range = [0.0, 3.0], special = [0, 1, 2, 3] },
+  { offset = 0x0D, type = "u8", name = "mode", range = [0.0, 3.0], special = [0, 1, 2, 3] },
+  { offset = 0x10, type = "ptr", name = "attacker", points_to = "Marker", nullable = true },
+  { offset = 0x14, type = "f32", name = "saved_gravity", range = [-1000.0, 1000.0], special = [0.0] },
+  { offset = 0x18, type = "f32", name = "saved_terminal", range = [-1000.0, 1000.0], special = [0.0] },
+  { offset = 0x1C, type = "f32", name = "gravity", range = [-1000.0, 1000.0], special = [0.0] },
+]
+
+[[layout]]
+name = "Marker"
+size = 0x30
+fields = []
+
+[[layout]]
+name = "Handle"
+size = 16
+fields = [
+]
+
+[[function]]
+original = "babounce_entrypoint_5"
+rust = "play_knockback_animation"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "animation", type = "i32", range = [0.0, 2000.0], special = [0, 1] },
+  { name = "range_end", type = "f32", range = [0.1, 4.0], special = [0.5, 1.0, 2.0] },
+]
+stubs = [
+  { callee = "baanim_getAnimCtrlPtr", args = ["ptr"], returns = "ptr", object = "Handle*" },
+  { callee = "anctrl_reset", args = ["ptr"] },
+  { callee = "anctrl_setIndex", args = ["ptr", "i32"] },
+  { callee = "anctrl_setDuration", args = ["ptr", "f32"] },
+  { callee = "anctrl_setSubrange", args = ["ptr", "f32", "f32"] },
+  { callee = "anctrl_setPlaybackType", args = ["ptr", "i32"] },
+  { callee = "anctrl_start", args = ["ptr"] },
+]
+notes = "The duration: the flight time over the range after a throw, else the stored one."
+
+[[function]]
+original = "babounce_entrypoint_6"
+rust = "play_knockback_animation_with"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "animation", type = "i32", range = [0.0, 2000.0], special = [0, 1] },
+  { name = "range_end", type = "f32", range = [0.1, 4.0], special = [0.5, 1.0, 2.0] },
+  { name = "duration", type = "f32", range = [0.0, 4.0], special = [0.0, 1.2] },
+  { name = "landing_duration", type = "f32", range = [0.0, 4.0], special = [0.0, 1.4] },
+]
+stubs = [
+  { callee = "baanim_getAnimCtrlPtr", args = ["ptr"], returns = "ptr", object = "Handle*" },
+  { callee = "anctrl_reset", args = ["ptr"] },
+  { callee = "anctrl_setIndex", args = ["ptr", "i32"] },
+  { callee = "anctrl_setDuration", args = ["ptr", "f32"] },
+  { callee = "anctrl_setSubrange", args = ["ptr", "f32", "f32"] },
+  { callee = "anctrl_setPlaybackType", args = ["ptr", "i32"] },
+  { callee = "anctrl_start", args = ["ptr"] },
+]
+notes = "Stores the two durations first."

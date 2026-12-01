@@ -1,0 +1,96 @@
+# Harness specification for bt_game_core::actors::player::collision::knockback
+# (docs/VERIFICATION.md §4; wave 4c rest of g4/collision_knockback, plan 4c/g4/collision_knockback.md):
+# the phase's setter and getter and the class test of the knockback (bounce.c)
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+module = "bt_game_core::actors::player::collision::knockback"
+tu = "overlays/ba/bounce.c"
+overlays = ["babounce"]
+verification = "snapshot"
+callees = "tu"
+cases = 300
+
+[[layout]]
+name = "PlayerState"
+size = 0x19C
+fields = [
+  { offset = 0x28, type = "ptr", name = "knockback", points_to = "Knockback" },
+]
+
+[[layout]]
+name = "Knockback"
+size = 0x20
+fields = [
+  { offset = 0x00, type = "f32", name = "duration", range = [-10.0, 10.0], special = [0.0, 1.2] },
+  { offset = 0x04, type = "f32", name = "landing_duration", range = [-10.0, 10.0], special = [0.0, 1.4] },
+  { offset = 0x08, type = "f32", name = "flight_time", range = [0.01, 10.0], special = [0.5, 1.0, 2.0, 4.0] },
+  { offset = 0x0C, type = "u8", name = "phase", range = [0.0, 3.0], special = [0, 1, 2, 3] },
+  { offset = 0x0D, type = "u8", name = "mode", range = [0.0, 3.0], special = [0, 1, 2, 3] },
+  { offset = 0x10, type = "ptr", name = "attacker", points_to = "Marker", nullable = true },
+  { offset = 0x14, type = "f32", name = "saved_gravity", range = [-1000.0, 1000.0], special = [0.0] },
+  { offset = 0x18, type = "f32", name = "saved_terminal", range = [-1000.0, 1000.0], special = [0.0] },
+  { offset = 0x1C, type = "f32", name = "gravity", range = [-1000.0, 1000.0], special = [0.0] },
+]
+
+[[layout]]
+name = "Marker"
+size = 0x30
+fields = []
+
+[[function]]
+original = "func_80800008_babounce"
+rust = "set_knockback_phase"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "phase", type = "i32", range = [0.0, 3.0], special = [0, 1, 2, 3] },
+]
+stubs = [
+  { callee = "func_8008E95C", args = ["ptr"] },
+]
+notes = "Stores the phase; the phase 1 puts the marker back into the collisions."
+
+[[function]]
+original = "babounce_entrypoint_1"
+rust = "Knockback::phase"
+returns = "i32"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+notes = "The phase."
+
+[[function]]
+original = "babounce_entrypoint_2"
+rust = "knocked_into_air"
+returns = "i32"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+stubs = [
+  { callee = "_bareact_entrypoint_2", args = ["ptr"], returns = "i32", value = 2 },
+]
+notes = "The class 2."
+
+[[function]]
+original = "babounce_entrypoint_2"
+rust = "knocked_into_air"
+returns = "i32"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+stubs = [
+  { callee = "_bareact_entrypoint_2", args = ["ptr"], returns = "i32", value = 3 },
+]
+notes = "The class 3."
+
+[[function]]
+original = "babounce_entrypoint_2"
+rust = "knocked_into_air"
+returns = "i32"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+stubs = [
+  { callee = "_bareact_entrypoint_2", args = ["ptr"], returns = "i32", value = "random_bool" },
+]
+notes = "Another class."
+
