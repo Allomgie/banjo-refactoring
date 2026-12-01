@@ -418,6 +418,25 @@ when it reads `Call::cartridge`. Tested by
 `runner/tests/i27_rom_bus_base.rs` (a word read by bus address from a
 made-up cartridge; without `base` the read leaves the ROM).
 
+**Bad fetches on one machine** (infrastructure step I28). A call that
+jumps to unmapped memory in KSEG0 or KSEG1 (a function pointer or a return
+address outside the mapped regions) ends as `BadAddress` with `Fetch` at
+that address, after the jump's delay slot, as before, and every later call
+on the same machine runs as on a fresh one. Unicorn fails such a fetch
+inside its translator and leaves the translator broken: the next block it
+translated crashed the host process (SIGSEGV), which lost every result of
+the test binary. So the runner ends the call before the fetch: the
+instruction hook sees a taken branch or jump to an unmapped page and stops
+the run after the delay slot (an event of the slot itself still ends the
+call first), and a jump of the runner's own hooks (a stub's return, a
+loader stub, a continuation) to such an address ends the call there. A
+fetch from KUSEG or KSEG2 fails earlier, in the empty TLB, and was never
+affected. Tested by `runner/tests/i28_fetch_crash.rs` (`mlspline` with the
+function pointers of `spline.toml` moved to unmapped addresses, the first
+12 seed cases of every function on one machine: 144 bad fetches at the
+moved addresses, every other case returns; without the guard the process
+died at the first new block after the first bad fetch).
+
 **Callees** ([R-7.4](RULES.md#7-verification),
 [B-3](ARCHITECTURE.md#6-open-questions)). The specification fixes which code
 may run: the function itself, its whole TU, or a list. Every executed block
@@ -757,6 +776,11 @@ for a fuzz engine (§8).
   runner keeps a clean CPU context from its start and restores it after
   every call that did not return to the sentinel (regression test
   `delay_slot_trap`, found by the B-10 count of `bt_core::math::angle`).
+- A fetch from unmapped memory fails inside its translator and leaves the
+  translator's delay-slot flag of the abandoned block set; the next block
+  it translated read that flag before setting it and crashed the host
+  (SIGSEGV). Found by the overlay sweep of I20; fixed by I28: the runner
+  ends such a call before the fetch.
 
 **libultra and hardware.** Functions that touch hardware directly (RSP,
 RDP, caches, COP0 beyond the above) are not candidates for the runner;
