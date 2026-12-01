@@ -148,3 +148,66 @@ Panics: `record_member`/`park_member: the party holds no vector of members`, `re
 ### Declarations added or missing
 
 `MemberCameraWorld::player_camera_pose` (`_plcamera_entrypoint_14`, in `parked.rs`); `member_at` and `store_member` are `pub`.
+
+## Wave 4c rest
+
+Plan `g1/party_members`, rest of `core2/1ED2190.c` (worker w3): 19 functions. `func_800F91EC` is dropped (plan C17); with it, every function of the TU is on main or dropped, so the TU is `ported`.
+
+### Functions: cases, traps, mismatches
+
+Generic test `actors_player_party_members_rest` (specs `party_rest_block.toml`, `party_rest_block_focus.toml`: 500 cases each, 0 traps, 0 undefined) and bespoke test `actors_player_party_rest` (specs `party_rest_vector.toml`, `party_rest_swap.toml`: 2000 cases each, the vector built by the test).
+
+| Original | Rust item | Cases | Traps | Undefined | Mismatches |
+|---|---|---|---|---|---|
+| `func_800F89BC` | `Party::follower_transformation` (alias of `func_800F929C`) | 500 | 0 | 0 | 0 |
+| `func_800F9178` | `Party::section_started` | 500 | 0 | 0 | 0 |
+| `func_800F9A24` | `Party::reset_swap` | 500 | 0 | 0 | 0 |
+| `func_800F9A44` | `Party::restart_swap` | 500 | 0 | 0 | 0 |
+| `func_800F9ADC` | `Party::end_clockwork_kazooie` | 500 | 0 | 0 | 0 |
+| `func_800F9C38` | `Party::request_rejoin` | 500 + 500 (focus) | 0 | 0 | 0 |
+| `func_800F9BA4` | `leave_clockwork_kazooie_cutscene` | 500 | 0 | 0 | 0 |
+| `func_800F9BC4` | `request_regroup` | 500 + 500 (focus) | 0 | 0 | 0 |
+| `func_800F8A80` | `Party::parked_entrance` | 2000 | 0 | 0 | 0 |
+| `func_800F8B0C` | `Party::parked_position` | 2000 | 0 | 0 | 0 |
+| `func_800F8B38` | `Party::parked_rotation` | 2000 | 0 | 0 | 0 |
+| `func_800F8AA4` | `Party::controlled_member` | 2000 | 0 | 0 | 0 |
+| `func_800F8F3C` | `Party::place_parked_pair` | 2000 | 0 | 0 | 0 |
+| `func_800F8D50` | `restore_member_camera` | 2000 | 0 | 0 | 0 |
+| `func_800F8DD8` | `free_party` | 2000 | 0 | 0 | 0 |
+| `func_800F8E08` | `init_party` | 2000 | 0 | 0 | 0 |
+| `func_800F9AAC` | `hand_back` | 2000 | 0 | 0 | 0 |
+| `func_800F9AFC` | `return_from_clockwork_kazooie` | 2000 | 0 | 0 | 0 |
+| `func_800F9B54` | `hand_back_from_clockwork_kazooie` | 2000 | 0 | 0 | 0 |
+
+### Deviations from the plan
+
+- The swap entries without actions (states 0, 1, 12, 18, 19: `reset_swap`, `restart_swap`, `end_clockwork_kazooie`, `request_rejoin`, the store of `request_regroup`) only store the state: `func_800F9488` has neither exit nor entry actions for them. They are `Party` methods without a world. The original runs `func_800F9488` for real in the oracle.
+- `func_800F9AFC` also calls `func_800F93C4` and uses neither result: the port leaves the call out.
+- `func_800F9B54` calls `func_800F82C0` (`Players::mark_leaving`, writes `D_801354B0[slot]`), not the world's `remove_player`; the spec holds the leaving bytes in the roster block (+0x20).
+- `func_800F89BC` is the same test as `func_800F929C` (plan merge): alias on `Party::follower_transformation`.
+- `func_800F8D50` looks the member up by id and passes its index to `restore_camera`.
+- `init_party` zeroes the mode before `set_party_mode(TOGETHER)`, as the original does; `vector_new(0x3C, 2)` is `Vec::with_capacity(2)`, `vector_free` and the NULL store are `None`.
+
+### C lookups
+
+`1ED2190.c`: the bodies of all 19 functions (plan-unclear: none; lookup: `func_800F82C0`'s assembly for the leaving array, `func_800F9AFC`'s unused `func_800F93C4`).
+
+### Glitch candidates and narrowed domains
+
+Unique panics: `parked_entrance: no parked member of that transformation`, `parked_position: ...`, `parked_rotation: ...`, `restore_member_camera: no parked member of that transformation`, `controlled_member: the party holds no vector of members`, `hand_back_from_clockwork_kazooie: no clockwork Kazooie plays`; shared roster panics (`player slot N is outside the roster of eight`) for `return_from_clockwork_kazooie` and `hand_back` with an absent follower or a slot beside the roster. DEVIATIONS rows are in the fragment. Narrowed domains: the vector specs draw an id some member holds for the by-id functions; the swap spec makes one roster slot hold the follower's (`0xB` while split up, else 1) and the clockwork Kazooie's (`0x11`) transformation; slots of hand-backs are 0..7; `place_parked_pair` runs with a NULL vector now and then (the original tests it).
+
+### Declarations added or missing
+
+`swap::RegroupWorld::refresh_map_sections` (`func_800BEAF4`, owner `world::scene`; narrow trait). No deferred entries.
+
+### Helpers
+
+None: the new port_tests module `actors_player_party_members_rest` exposes `SPEC`, `SPECS` and `candidate`; `tests/actors_player_party_rest.rs` is the bespoke vector test.
+
+### Gate and oracle runs
+
+Oracle jobs: 17 (`w3-o0001` to `w3-o0017`; seven of them single-entry or failing investigation runs; the last runs are full, 0 mismatches). Unit tests: 11 new in `party.rs`. Mutation check: 47 mutants (`scripts/mutants.toml`). Round 1 (`w3-0001`): 45 caught, 2 survived (`8DD8-free-vector`, `8E08-init-vector`): the adapter wrote the vector word itself instead of reading the port's `members`, and the pointer word of an object block does not tell NULL from a pointer to offset 0; fixed: the members word is a `type = "ptr"` state word of the specifications, and the adapter writes the vector's token only while the port holds a vector. Round 2 (`w3-0003`): `8DD8-free-vector` caught, `8E08-init-vector` survived: the pointer the original stores from the `vector_new` stub reads back as NULL in the state, so the oracle cannot see it; the adapter now asserts that the port holds an empty vector after `init_party`. Round 3: see the result in the final message. Final gate: `gate_full.sh 3 --no-stamp` after the last edit.
+
+### Stub wiring
+
+`func_800F8128`, `func_800F759C`, `func_800D9240`, `func_800DB9B0`, `func_800BEAF4`, `func_800CF840`, `_plcamera_entrypoint_12`, `vector_new` (object `ParkedVector*`), `vector_free`.

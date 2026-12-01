@@ -12,6 +12,24 @@
 //! (`func_800F9240`), [`rest_form_of`] (`func_800F9214`), [`record_member`] (`func_800F8914`),
 //! [`park_member`] (`func_800F8EE4`) and [`respawn_parked_members`] (`func_800F8B94`).
 //!
+//! The rest of the plan's functions (wave 4c, rest of `g1/party_members`) are the readers of a
+//! parked member's entrance, position and rotation ([`Party::parked_entrance`] `func_800F8A80`,
+//! [`Party::parked_position`] `func_800F8B0C`, [`Party::parked_rotation`] `func_800F8B38`), the first
+//! controlled member ([`Party::controlled_member`], `func_800F8AA4`), the placement of the parked
+//! pair ([`Party::place_parked_pair`], `func_800F8F3C`), the restore of a member's camera
+//! ([`restore_member_camera`], `func_800F8D50`) and the party's end and start ([`free_party`],
+//! `func_800F8DD8`; [`init_party`], `func_800F8E08`). The follower's transformation also answers
+//! `func_800F89BC`, which is the same test as `func_800F929C` (the plan merges them).
+//!
+//! Equivalence decisions of the rest:
+//! - The readers of a member and `place_parked_pair` go through the member's record the way the
+//!   original does; a transformation the party does not hold panics with a message of the
+//!   function's own (the original reads through NULL; glitch candidates). `controlled_member`
+//!   and the vector's start panic "the party holds no vector of members" before the party's init.
+//! - The original's three out-parameter copies (`func_800EE7F8`) are returned values.
+//! - `vector_new(0x3C, 2)` is `Vec::with_capacity(2)`; `vector_free` and the store of NULL are the
+//!   `None` of [`Party::members`].
+//!
 //! Equivalence decisions of step K1b:
 //! - The plan's private functions are `pub` (the oracle's adapter lives in another crate).
 //! - `_plcamera_entrypoint_14` (the player's dynamic camera's position and rotation, which the
@@ -44,7 +62,9 @@ use crate::actors::player::api::PlayerWorld;
 use crate::actors::player::api::state::in_first_person_family;
 use crate::actors::player::party::Party;
 use crate::actors::player::party::PartyWorld;
+use crate::actors::player::party::swap::set_party_mode;
 use crate::actors::player::state_machine::StateMachineWorld;
+use crate::actors::player::vitals::VitalsWorld;
 use crate::subsystems::camera::CameraWorld;
 use crate::world::manager::ManagerWorld;
 use bt_core::math::vec3::Vec3;
@@ -147,6 +167,7 @@ impl Party {
     /// The transformation the follower has: Kazooie (0xB) while the party is split up (the mode
     /// is 2), else Banjo-Kazooie (1) \[D\].
     #[doc(alias = "func_800F929C")]
+    #[doc(alias = "func_800F89BC")]
     pub fn follower_transformation(&self) -> TransformationId {
         if self.mode() == SPLIT_UP {
             TransformationId::KAZOOIE
@@ -154,6 +175,146 @@ impl Party {
             TransformationId::BANJO_KAZOOIE
         }
     }
+}
+
+impl Party {
+    /// The entrance the parked member of the transformation was parked at.
+    ///
+    /// # Panics
+    ///
+    /// "parked_entrance: no parked member of that transformation" where the original reads
+    /// through NULL (glitch candidate).
+    #[doc(alias = "func_800F8A80")]
+    pub fn parked_entrance(&self, who: TransformationId) -> u8 {
+        self.parked(who)
+            .expect("parked_entrance: no parked member of that transformation")
+            .entrance
+    }
+
+    /// Where the parked member of the transformation stands.
+    ///
+    /// # Panics
+    ///
+    /// "parked_position: no parked member of that transformation" where the original copies from
+    /// NULL + 0x24 (glitch candidate).
+    #[doc(alias = "func_800F8B0C")]
+    pub fn parked_position(&self, who: TransformationId) -> Vec3 {
+        self.parked(who)
+            .expect("parked_position: no parked member of that transformation")
+            .position
+    }
+
+    /// The rotation of the parked member of the transformation.
+    ///
+    /// # Panics
+    ///
+    /// "parked_rotation: no parked member of that transformation" where the original copies from
+    /// NULL + 0x30 (glitch candidate).
+    #[doc(alias = "func_800F8B38")]
+    pub fn parked_rotation(&self, who: TransformationId) -> Vec3 {
+        self.parked(who)
+            .expect("parked_rotation: no parked member of that transformation")
+            .rotation
+    }
+
+    /// The transformation of the first parked member that is controlled; none (0) without one.
+    ///
+    /// # Panics
+    ///
+    /// "controlled_member: the party holds no vector of members" before the party's init (the
+    /// original asks NULL for the vector's bounds; glitch candidate).
+    #[doc(alias = "func_800F8AA4")]
+    pub fn controlled_member(&self) -> TransformationId {
+        self.members
+            .as_ref()
+            .expect("controlled_member: the party holds no vector of members")
+            .iter()
+            .find(|member| member.controlled != 0)
+            .map_or(TransformationId::NONE, |member| member.transformation)
+    }
+
+    /// While the party is split up: the parked Banjo and Kazooie get the places they were left
+    /// at, the map of the places, and the rotation that faces the kept yaw.
+    #[doc(alias = "func_800F8F3C")]
+    pub fn place_parked_pair(&mut self) {
+        if self.mode != SPLIT_UP {
+            return;
+        }
+        let (banjo, kazooie, map, yaw) = (
+            self.banjo_left_at,
+            self.kazooie_left_at,
+            self.left_map,
+            self.left_yaw,
+        );
+        let Some(members) = self.members.as_mut() else {
+            return;
+        };
+        for member in members {
+            let at = match member.transformation {
+                TransformationId::BANJO => banjo,
+                TransformationId::KAZOOIE => kazooie,
+                _ => continue,
+            };
+            member.position = at;
+            member.map = map as i16;
+            member.rotation = Vec3::new(0.0, yaw, 0.0);
+        }
+    }
+}
+
+/// Restores the camera of the parked member of the transformation to a player
+/// (`func_800F8D50`; the original looks the member up, [`restore_camera`] takes its index).
+///
+/// # Panics
+///
+/// "restore_member_camera: no parked member of that transformation" where the original passes
+/// NULL on (glitch candidate).
+#[doc(alias = "func_800F8D50")]
+pub fn restore_member_camera<W: PlayersState + CameraWorld>(
+    world: &mut W,
+    player: PlayerSlot,
+    who: TransformationId,
+) {
+    let index = world
+        .players()
+        .party
+        .members
+        .as_deref()
+        .and_then(|members| {
+            members
+                .iter()
+                .position(|member| member.transformation == who)
+        })
+        .expect("restore_member_camera: no parked member of that transformation");
+    restore_camera(world, player, index);
+}
+
+/// The party's end: the swap is reset and the members' vector is freed (`func_800F8DD8`).
+#[doc(alias = "func_800F8DD8")]
+pub fn free_party<W: PlayersState>(world: &mut W) {
+    let party = &mut world.players_mut().party;
+    party.reset_swap();
+    party.members = None;
+}
+
+/// The party's start (`func_800F8E08`): an empty vector of members (room for two), three bytes
+/// and the mode zeroed, the mode set to together (through [`set_party_mode`], so that the air's
+/// timer resumes if the old mode was swapping), the two places and the map zeroed, the swap idle.
+/// The flags' byte is not touched.
+#[doc(alias = "func_800F8E08")]
+pub fn init_party<W: PlayersState + VitalsWorld>(world: &mut W) {
+    let party = &mut world.players_mut().party;
+    party.members = Some(Vec::with_capacity(2));
+    party.member_died = 0;
+    party.death_handled = 0;
+    party.entered_where_left = 0;
+    party.mode = PartyMode(0);
+    set_party_mode(world, PartyMode::TOGETHER);
+    let party = &mut world.players_mut().party;
+    party.banjo_left_at = Vec3::default();
+    party.kazooie_left_at = Vec3::default();
+    party.left_map = 0;
+    party.restart_swap();
 }
 
 /// Gives a player's camera the two vectors a parked member kept (`_plcamera_entrypoint_14` filled

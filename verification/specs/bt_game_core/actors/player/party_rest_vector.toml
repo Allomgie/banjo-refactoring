@@ -1,0 +1,142 @@
+# Harness specification for bt_game_core::actors::player::party (the functions that walk the
+# members' vector) (docs/VERIFICATION.md §4; wave 4c, rest of g1/party_members): func_800F8A80,
+# 8B0C, 8B38, 8AA4, 8F3C, 8D50, 8DD8 and 8E08 of core2/1ED2190.c.
+#
+# The party's vector (D_801354F0) is populated by tests/actors_player_party_rest.rs as for
+# party_parked.toml (the generator can only make a NULL vector): n elements in room for eight, the
+# first bytes drawn from a few ids. func_800F8A80, 8B0C, 8B38 and 8D50 look a member up by its id:
+# the original reads through NULL where there is none, the port panics (glitch candidates), so the
+# test draws an id some element holds. func_800F8AA4 and func_800F8DD8 take any vector, func_800F8F3C
+# works while the mode is 2 and the vector is not NULL (the test draws both). The two out-parameter
+# copies (func_800EE7F8) run for real. func_800F8D50 queues the camera's placement
+# (_plcamera_entrypoint_12 with the player and the pointers into the record). func_800F8DD8 frees
+# the vector (vector_free, a stub) after it resets the swap; func_800F8E08 makes a new one
+# (vector_new, a stub that hands out an object: the pointer the original stores is not visible in
+# the state, so the adapter checks that the port holds a new empty vector), sets the mode through
+# func_800F911C and restarts the swap.
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+
+module = "bt_game_core::actors::player::party::rest_vector"
+tu = "core2/1ED2190.c"
+verification = "snapshot"
+callees = "function"
+cases = 500
+
+[[layout]]
+name = "ParkedVector"
+size = 0x1F0
+fields = [
+  { offset = 0x0, type = "u32", name = "element_size", range = [60.0, 60.0] },
+  { offset = 0x4, type = "ptr", name = "begin" },
+  { offset = 0x8, type = "ptr", name = "end" },
+  { offset = 0xC, type = "ptr", name = "mem_end" },
+]
+
+[[state]]
+name = "members"
+global = "D_801354F0"
+type = "ptr"
+
+[[layout]]
+name = "PartyBlock"
+size = 0x2B
+fields = [
+  { offset = 0x00, type = "u8", name = "mode", special = [0, 1, 2, 3, 0xFF] },
+  { offset = 0x01, type = "u8", name = "member_died", special = [0, 1, 0xFF] },
+  { offset = 0x02, type = "u8", name = "flags_reset", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x04, type = "u8", name = "death_handled", special = [0, 1, 0xFF] },
+  { offset = 0x05, type = "u8", name = "entered_where_left", special = [0, 1, 0xFF] },
+  { offset = 0x08, type = "f32[3]", name = "banjo_left_at", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x14, type = "f32", name = "left_yaw", range = [-360.0, 360.0], special = [0.0, -0.0, 90.0] },
+  { offset = 0x18, type = "f32[3]", name = "kazooie_left_at", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x24, type = "i32", name = "left_map", special = [0, 1, -1, 0x7FFFFFFF] },
+  { offset = 0x28, type = "u8", name = "swap", range = [0.0, 19.0], special = [0, 1, 11, 12, 13, 14, 18, 19] },
+  { offset = 0x29, type = "u8", name = "hand_back_from", special = [0, 1, 7, 0xFF] },
+  { offset = 0x2A, type = "u8", name = "hand_back_to", special = [0, 1, 7, 0xFF] },
+]
+
+[[state]]
+name = "party"
+global = "D_801354F8"
+layout = "PartyBlock"
+count = 1
+
+[[function]]
+original = "func_800F8A80"
+rust = "Party::parked_entrance"
+returns = "i32"
+allow = ["func_800F88A0", "vector_begin", "vector_end"]
+inputs = [
+  { name = "who", type = "i32", range = [0.0, 255.0], special = [0, 1, 9, 10, 11, 12, 255] },
+]
+notes = "The byte at +0x21 of the member."
+
+[[function]]
+original = "func_800F8B0C"
+rust = "Party::parked_position"
+allow = ["func_800F88A0", "vector_begin", "vector_end", "func_800EE7F8"]
+inputs = [
+  { name = "who", type = "i32", range = [0.0, 255.0], special = [0, 1, 9, 10, 11, 12, 255] },
+  { name = "out", type = "f32[3]", range = [-1000.0, 1000.0] },
+]
+notes = "Copies the member's position (+0x24) into the second argument."
+
+[[function]]
+original = "func_800F8B38"
+rust = "Party::parked_rotation"
+allow = ["func_800F88A0", "vector_begin", "vector_end", "func_800EE7F8"]
+inputs = [
+  { name = "who", type = "i32", range = [0.0, 255.0], special = [0, 1, 9, 10, 11, 12, 255] },
+  { name = "out", type = "f32[3]", range = [-1000.0, 1000.0] },
+]
+notes = "Copies the member's rotation (+0x30) into the second argument."
+
+[[function]]
+original = "func_800F8AA4"
+rust = "Party::controlled_member"
+returns = "u8"
+allow = ["vector_begin", "vector_end"]
+inputs = []
+notes = "The id of the first member whose controlled byte is not 0; 0 for none."
+
+[[function]]
+original = "func_800F8F3C"
+rust = "Party::place_parked_pair"
+allow = ["vector_begin", "vector_end", "func_800EE7F8", "func_800EFA4C"]
+inputs = []
+notes = "While the mode is 2: Banjo's and Kazooie's members get the places they were left at, the map and the rotation (0, yaw, 0)."
+
+[[function]]
+original = "func_800F8D50"
+rust = "restore_member_camera"
+allow = ["func_800F88A0", "vector_begin", "vector_end", "func_800F8D80"]
+stubs = [
+  { callee = "_plcamera_entrypoint_12", args = ["i32", "f32[3]", "f32[3]"] },
+]
+inputs = [
+  { name = "player", type = "i32", range = [0.0, 7.0], special = [0, 1, 7] },
+  { name = "who", type = "i32", range = [0.0, 255.0], special = [0, 1, 9, 10, 11, 12, 255] },
+]
+notes = "Queues the camera of the player at the member's two vectors."
+
+[[function]]
+original = "func_800F8DD8"
+rust = "free_party"
+allow = ["func_800F9A24", "func_800F9488"]
+stubs = [
+  { callee = "vector_free", args = ["ptr"] },
+]
+inputs = []
+notes = "Resets the swap, frees the vector and stores NULL."
+
+[[function]]
+original = "func_800F8E08"
+rust = "init_party"
+allow = ["func_800F911C", "func_800EFD24", "func_800F9A44", "func_800F9488"]
+stubs = [
+  { callee = "vector_new", args = ["i32", "i32"], returns = "ptr", object = "ParkedVector*" },
+  { callee = "func_800CF840", args = ["i32"] },
+]
+inputs = []
+notes = "A new vector, the three bytes and the mode zeroed, the mode 1, the two places and the map zeroed, the swap idle."

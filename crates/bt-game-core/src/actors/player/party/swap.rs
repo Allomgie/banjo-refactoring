@@ -11,6 +11,27 @@
 //! (`func_800F9488`), [`start_swap`] (`func_800F9A6C`), [`poll_swap`] (`func_800F9C6C`) and
 //! [`update_party`] (`func_800F9198`).
 //!
+//! The rest of the plan's functions (wave 4c, rest of `g1/party_members`) are the swap's entries:
+//! [`Party::reset_swap`] (`func_800F9A24`), [`Party::restart_swap`] (`func_800F9A44`),
+//! [`hand_back`] (`func_800F9AAC`), [`Party::end_clockwork_kazooie`] (`func_800F9ADC`),
+//! [`return_from_clockwork_kazooie`] (`func_800F9AFC`), [`hand_back_from_clockwork_kazooie`]
+//! (`func_800F9B54`), [`leave_clockwork_kazooie_cutscene`] (`func_800F9BA4`), [`request_regroup`]
+//! (`func_800F9BC4`) and [`Party::request_rejoin`] (`func_800F9C38`).
+//!
+//! Equivalence decisions of the rest:
+//! - The states 0, 1, 12, 18 and 19 have neither exit nor entry actions in `func_800F9488`, and
+//!   the old state's exit actions only run when the new state is 1 after another one: the entries
+//!   that go to them only store the state (`Party` methods, no world). `func_800F9AAC` goes to
+//!   state 11, whose entry is the hand-back ([`hand_back`] stores the two slots and runs it).
+//! - `func_800F9AFC` also asks the main player's slot and transformation
+//!   (`func_800F93C4`) and uses neither: the port leaves the call out.
+//! - `func_800F9B54` removes the clockwork Kazooie through `func_800F82C0`, which only marks the
+//!   slot as leaving (`Players::mark_leaving`); the hand-back state's entry (`func_800F9488`, 11)
+//!   asks the world to remove the player (`func_800F759C`). The slot -1 (no clockwork Kazooie)
+//!   panics with a message of its own (glitch candidate).
+//! - `func_800BEAF4` (the map's sections refresh) is declared by the narrow trait
+//!   [`RegroupWorld`]; its owner is `world::scene`.
+//!
 //! Equivalence decisions of step K1b:
 //! - `func_800F9488` is one function with a `switch` on the old state for the exit actions and
 //!   one on the new state for the entry actions, as the plan's cut (§6) says: the old state's
@@ -44,6 +65,7 @@ use crate::actors::player::PlayerSlot;
 use crate::actors::player::PlayersState;
 use crate::actors::player::TransformationId;
 use crate::actors::player::api::PlayerWorld;
+use crate::actors::player::party::Party;
 use crate::actors::player::party::PartyByte;
 use crate::actors::player::party::PartyWorld;
 use crate::actors::player::party::SwapState;
@@ -547,4 +569,102 @@ pub fn update_party<
         party.flags_reset = true;
     }
     poll_swap(world);
+}
+
+/// What the swap's request of a regroup needs of the map beside the cutscene's services: declared
+/// by the rest of `g1/party_members` (narrow; the owner is `world::scene`, whose
+/// `SceneWorld::refresh_map_sections` this is).
+pub trait RegroupWorld {
+    /// `func_800BEAF4`. Refreshes the map's sections.
+    fn refresh_map_sections(&mut self);
+}
+
+impl Party {
+    /// Resets the swap: the state 0 (no action).
+    #[doc(alias = "func_800F9A24")]
+    pub fn reset_swap(&mut self) {
+        self.swap = SwapState::Reset;
+    }
+
+    /// Restarts the swap: the state 0, then idle (1; no action after a reset).
+    #[doc(alias = "func_800F9A44")]
+    pub fn restart_swap(&mut self) {
+        self.swap = SwapState::Reset;
+        self.swap = SwapState::Idle;
+    }
+
+    /// The clockwork Kazooie's end is over: the state 12 (no action).
+    #[doc(alias = "func_800F9ADC")]
+    pub fn end_clockwork_kazooie(&mut self) {
+        self.swap = SwapState::ClockworkEnds;
+    }
+
+    /// A rejoin is requested while the party swaps: the state 19 (no action).
+    #[doc(alias = "func_800F9C38")]
+    pub fn request_rejoin(&mut self) {
+        if self.mode == PartyMode::SWAPPING {
+            self.swap = SwapState::RejoinRequested;
+        }
+    }
+}
+
+/// Hands the main player's role back from the slot `from` to the slot `to`: both are kept as
+/// their low bytes, and the state 11 runs its entry (`func_800F9AAC`).
+#[doc(alias = "func_800F9AAC")]
+pub fn hand_back<W: PlayersState + PartyWorld>(world: &mut W, from: PlayerSlot, to: i32) {
+    let party = &mut world.players_mut().party;
+    party.hand_back_from = from.0 as i8;
+    party.hand_back_to = to as i8;
+    party.swap = SwapState::HandBack;
+    enter_swap_back(world, SwapState::HandBack);
+}
+
+/// The clockwork Kazooie is gone: the follower's player is the main player, its parked member
+/// goes, and it pushes and is pushed again (`func_800F9AFC`).
+#[doc(alias = "func_800F9AFC")]
+pub fn return_from_clockwork_kazooie<W: PlayersState + PartyWorld>(world: &mut W) {
+    let follower = world.players().party.follower_transformation();
+    let slot = world.players().slot_of(follower);
+    give_control(world, slot);
+}
+
+/// The clockwork Kazooie hands back to the main player: it is made the main player again, pushes
+/// and is pushed, and the clockwork Kazooie's player is marked as leaving at the end of the
+/// update ([`crate::actors::player::Players::mark_leaving`], `func_800F82C0`; `func_800F9B54`).
+///
+/// # Panics
+///
+/// "hand_back_from_clockwork_kazooie: no clockwork Kazooie plays" where the roster holds none
+/// (the original marks the slot -1, a write beside its array; glitch candidate).
+#[doc(alias = "func_800F9B54")]
+pub fn hand_back_from_clockwork_kazooie<W: PlayersState + PartyWorld>(world: &mut W) {
+    let main = world.players().main();
+    let clockwork = world.players().slot_of(TransformationId::CLOCKWORK_KAZOOIE);
+    assert!(
+        clockwork != PlayerSlot::NONE,
+        "hand_back_from_clockwork_kazooie: no clockwork Kazooie plays"
+    );
+    world.set_main_player(main);
+    world.player_mut(main).common.set_push_switches(1, 1);
+    world.players_mut().mark_leaving(clockwork);
+}
+
+/// The cutscene returns to the parked clockwork Kazooie (`func_800F9BA4`).
+#[doc(alias = "func_800F9BA4")]
+pub fn leave_clockwork_kazooie_cutscene<W: CutsceneWorld>(world: &mut W) {
+    world.return_to_parked_member(i32::from(TransformationId::CLOCKWORK_KAZOOIE.0));
+}
+
+/// Requests a regroup while the party swaps outside a cutscene: from the states before the regroup
+/// (0 to 12) the map's sections are refreshed and the state 18 is entered (no action); in the
+/// regroup's own states nothing happens (`func_800F9BC4`).
+#[doc(alias = "func_800F9BC4")]
+pub fn request_regroup<W: PlayersState + CutsceneWorld + RegroupWorld>(world: &mut W) {
+    if world.players().party.mode != PartyMode::SWAPPING || world.in_cutscene() {
+        return;
+    }
+    if (world.players().party.swap as u8) < SwapState::CoverRegroup as u8 {
+        world.refresh_map_sections();
+        world.players_mut().party.swap = SwapState::RegroupRequested;
+    }
 }

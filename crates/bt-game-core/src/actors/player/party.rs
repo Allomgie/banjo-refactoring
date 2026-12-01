@@ -6,6 +6,10 @@
 //! [`Party::left_yaw`], [`Party::set_left_yaw`] and [`Party::set_left_at`] (the store of
 //! `func_800F9098`; its world function `leave_at` reads the current map and is a later step's).
 //!
+//! The rest of the plan's functions (wave 4c, rest of `g1/party_members`) is [`Party::section_started`]
+//! (`func_800F9178`) here, and in the submodules the members' accessors, the party's start and end
+//! (`parked`) and the swap's small entries (`swap`).
+//!
 //! Equivalence decisions:
 //! - The three bytes' setters store the low byte of their `int` (O1): the callers' door is the
 //!   `u8` argument, the oracle's adapter takes the low byte.
@@ -264,6 +268,12 @@ impl Party {
         !self.flags_reset
     }
 
+    /// A section starts: the flags are not reset yet.
+    #[doc(alias = "func_800F9178")]
+    pub fn section_started(&mut self) {
+        self.flags_reset = false;
+    }
+
     /// Whether a swap runs (its state is not `Idle`).
     #[doc(alias = "func_800F99E8")]
     pub fn swap_running(&self) -> bool {
@@ -446,5 +456,112 @@ mod tests {
             Some(TransformationId::BANJO)
         );
         assert!(party.parked(TransformationId::MUMBO).is_none());
+    }
+    #[test]
+    fn the_readers_of_a_parked_member_find_it_by_its_transformation() {
+        let mut party = party();
+        let mut banjo = member(TransformationId::BANJO);
+        banjo.entrance = 5;
+        banjo.position = Vec3::new(1.0, 2.0, 3.0);
+        banjo.rotation = Vec3::new(4.0, 5.0, 6.0);
+        party.members = Some(vec![member(TransformationId::KAZOOIE), banjo]);
+        assert_eq!(party.parked_entrance(TransformationId::BANJO), 5);
+        assert_eq!(
+            party.parked_position(TransformationId::BANJO),
+            Vec3::new(1.0, 2.0, 3.0)
+        );
+        assert_eq!(
+            party.parked_rotation(TransformationId::BANJO),
+            Vec3::new(4.0, 5.0, 6.0)
+        );
+    }
+
+    #[test]
+    #[should_panic(expected = "parked_entrance: no parked member of that transformation")]
+    fn parked_entrance_of_a_transformation_that_is_not_parked_panics() {
+        party().parked_entrance(TransformationId::BANJO);
+    }
+
+    #[test]
+    #[should_panic(expected = "parked_position: no parked member of that transformation")]
+    fn parked_position_of_a_transformation_that_is_not_parked_panics() {
+        party().parked_position(TransformationId::BANJO);
+    }
+
+    #[test]
+    #[should_panic(expected = "parked_rotation: no parked member of that transformation")]
+    fn parked_rotation_of_a_transformation_that_is_not_parked_panics() {
+        party().parked_rotation(TransformationId::BANJO);
+    }
+
+    #[test]
+    fn the_first_controlled_member_is_found_in_order() {
+        let mut party = party();
+        party.members = Some(vec![]);
+        assert_eq!(party.controlled_member(), TransformationId::NONE);
+        let mut second = member(TransformationId::KAZOOIE);
+        second.controlled = 1;
+        let mut third = member(TransformationId::BANJO);
+        third.controlled = 0xFF;
+        party.members = Some(vec![member(TransformationId::MUMBO), second, third]);
+        assert_eq!(party.controlled_member(), TransformationId::KAZOOIE);
+    }
+
+    #[test]
+    #[should_panic(expected = "controlled_member: the party holds no vector of members")]
+    fn the_controlled_member_of_a_party_without_a_vector_panics() {
+        party().controlled_member();
+    }
+
+    #[test]
+    fn the_parked_pair_is_placed_only_while_split_up() {
+        let mut party = party();
+        party.left_yaw = 90.0;
+        party.members = Some(vec![
+            member(TransformationId::KAZOOIE),
+            member(TransformationId::BANJO),
+            member(TransformationId::MUMBO),
+        ]);
+        party.place_parked_pair();
+        assert_eq!(
+            party.members.as_ref().unwrap()[1],
+            member(TransformationId::BANJO)
+        );
+        party.mode = PartyMode(2);
+        party.place_parked_pair();
+        let members = party.members.as_ref().unwrap();
+        assert_eq!(members[0].position, party.kazooie_left_at);
+        assert_eq!(members[1].position, party.banjo_left_at);
+        assert_eq!(members[0].map, 7);
+        assert_eq!(members[1].rotation, Vec3::new(0.0, 90.0, 0.0));
+        assert_eq!(members[2], member(TransformationId::MUMBO));
+        // Without a vector there is nothing to place.
+        party.members = None;
+        party.place_parked_pair();
+    }
+
+    #[test]
+    fn the_swap_entries_without_actions_store_their_state() {
+        let mut party = party();
+        party.end_clockwork_kazooie();
+        assert_eq!(party.swap, SwapState::ClockworkEnds);
+        party.reset_swap();
+        assert_eq!(party.swap, SwapState::Reset);
+        party.restart_swap();
+        assert_eq!(party.swap, SwapState::Idle);
+        // A rejoin is only requested while swapping (the mode 3).
+        party.request_rejoin();
+        assert_eq!(party.swap, SwapState::Idle);
+        party.mode = PartyMode::SWAPPING;
+        party.request_rejoin();
+        assert_eq!(party.swap, SwapState::RejoinRequested);
+    }
+
+    #[test]
+    fn a_section_start_clears_the_flag() {
+        let mut party = party();
+        party.flags_reset = true;
+        party.section_started();
+        assert!(party.talk_allowed());
     }
 }
