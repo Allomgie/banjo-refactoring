@@ -47,10 +47,10 @@ summary = "Player air-meter trigger ('baairbar'): when a swimming state starts/s
 confidence = "high"
 evidence = "Calls func_800CF494/func_800CF2D4 of core2/1EA78C0.c (its air part maps to player::vitals), func_800DA298(FLAG_0E9_MAGIC_SUNLIGHT_OXYGENATED_WATER), _gclevel_entrypoint_4(0x10), func_8008DAA8 (1E66990), func_800F8B88 (party mode). Callers: bs/ban/swim.c and bs/wim.c."
 merge_with = ["core2/1EA78C0.c"]
-rust_notes = "One small method on the air/vitals component (`Vitals::on_swim_event(kind)`); the arg 1/2 becomes an enum."
+rust_notes = "One small method on the air/vitals component (`Vitals::on_swim_event(kind)`); the arg 1/2 becomes an enum. Wave 4c rest (g2/air) ported it as swim_air in bt_game_core::actors::player::vitals::air (the arg 1/2 stay the integer change); spec air_swim.toml."
 asm_only = []
 open_questions = "Which level _gclevel_entrypoint_4(0x10) tests (probably Jolly Roger's Lagoon, where the magic sunlight oxygenates the water)."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 

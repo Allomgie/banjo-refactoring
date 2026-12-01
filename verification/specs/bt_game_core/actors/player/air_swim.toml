@@ -1,0 +1,383 @@
+# Harness specification for bt_game_core::actors::player::vitals::air (docs/VERIFICATION.md §4;
+# wave 4c rest, plan g2/air.md): the air meter of core2/1EA78C0.c (the overlay's entry).
+#
+# The timers run for real on both sides (`callees = "tu"`: the TU's own timer functions are the
+# original's, the port runs `subsystems::timers` over the same block): D_8012B030 is the state
+# block of the nine timers (the air is slot 1), D_8011AA30 the config rows (state, as in
+# timers.toml), D_8012C760 the frame's time step (func_800D8FF8, func_800D9078 and func_800F1574
+# run for real, `allow`). D_8012B160 is the air meter (0x20 bytes) and D_8011AA80 its nine rows
+# (ROM content, drawn here as state: the ninth row's interval is the word after the table, the
+# water 8's, Q-4c2-7). The timer's expiry hook is a `fn` of one function, func_800CF734 (the port's
+# id AIR_RAN_OUT); a slot without a hook keeps its argument word.
+#
+# The stubs: every callee outside the TU. A flag asked many times (func_800DA298) draws its answer
+# per call, so the capacity (flag 0x1BF) changes within one case. The "pinned" functions fix the
+# answers that decide whether the air applies (func_800CF580) or which branch is taken.
+
+module = "bt_game_core::actors::player::vitals::air"
+tu = "core2/1EA78C0.c"
+overlays = ["baairbar"]
+verification = "snapshot"
+callees = "tu"
+cases = 1000
+
+[[layout]]
+name = "PlayerState"
+size = 0x19C
+fields = [
+  { offset = 0x17C, type = "i32", name = "active", range = [0.0, 1.0], special = [0, 1] },
+]
+
+[[layout]]
+name = "Timer"
+size = 0x20
+fields = [
+  { offset = 0x0, type = "f32", name = "time", range = [0.0, 14.0], special = [0.0, 1.0, 5.0, 6.0, 9.99, 10.0, 11.99, 12.0, 14.0, 0.016666668, 0.05, 0.0001] },
+  { offset = 0x4, type = "f32", name = "previous_time", range = [0.0, 14.0], special = [0.0, 1.0, 6.0] },
+  { offset = 0x8, type = "i16", name = "previous_display", range = [0.0, 10.0], special = [0, 6, 10, -1] },
+  { offset = 0xA, type = "i16", name = "display", range = [0.0, 10.0], special = [0, 1, 6, 10, -1, 32767, -32768] },
+  { offset = 0xC, type = "f32", name = "max_time", range = [0.0, 14.0], special = [0.0, 6.0, 10.0, 12.0] },
+  { offset = 0x10, type = "i16", name = "max_display", range = [0.0, 10.0], special = [0, 6, 10, -1] },
+  { offset = 0x12, type = "i8", name = "enable_count", range = [0.0, 2.0], special = [0, 1, 2, -1, 127, -128] },
+  { offset = 0x13, type = "u8", name = "paused", range = [0.0, 0.0], special = [0, 1, 2, 255] },
+  { offset = 0x14, type = "u8", name = "held", range = [0.0, 0.0], special = [0, 1, 2, 255] },
+  { offset = 0x15, type = "u8", name = "sounds_when_gated", range = [0.0, 0.0], special = [0, 1, 2, 255] },
+  { offset = 0x16, type = "u8", name = "sounds_active", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x18, type = "fn", name = "expiry", one_of = ["func_800CF734"], nullable = true },
+  { offset = 0x1C, type = "i32", name = "expiry_argument", range = [-5.0, 5.0], special = [0, 1, -1, 2147483647, -2147483648] },
+]
+
+[[state]]
+name = "timers"
+global = "D_8012B030"
+layout = "Timer"
+count = 9
+
+[[layout]]
+name = "TimerConfigRow"
+size = 6
+fields = [
+  { offset = 0x0, type = "i16", name = "hud_item", range = [192.0, 282.0], special = [192, 204, 205, 206, 201, 244, 246, 260, 279, 282, 0, -1] },
+  { offset = 0x2, type = "i16", name = "has_sounds", range = [0.0, 0.0], special = [0] },
+  { offset = 0x4, type = "u16", name = "gates", range = [0.0, 15.0], special = [0, 1, 2, 4, 8, 15, 16, 65535] },
+]
+
+[[state]]
+name = "config"
+global = "D_8011AA30"
+layout = "TimerConfigRow"
+count = 9
+
+[[layout]]
+name = "AirMeter"
+size = 0x20
+fields = [
+  { offset = 0x0, type = "i16", name = "stack_0", range = [0.0, 8.0], special = [0, 1, 8, 2] },
+  { offset = 0x2, type = "i16", name = "stack_1", range = [0.0, 9.0], special = [0, 1, 9, 8] },
+  { offset = 0x4, type = "i16", name = "stack_2", range = [0.0, 9.0], special = [9, 0] },
+  { offset = 0x6, type = "i16", name = "stack_3", range = [0.0, 9.0], special = [9, 0] },
+  { offset = 0x8, type = "i16", name = "pending_leaves", range = [0.0, 2.0], special = [0, 1, 2, -1, 32767, -32768] },
+  { offset = 0xA, type = "i16", name = "last_display", range = [0.0, 10.0], special = [0, 6, 10, -1] },
+  { offset = 0xC, type = "u8", name = "drowning", range = [0.0, 1.0], special = [0, 1, 2, 255] },
+  { offset = 0x10, type = "f32", name = "saved_air", range = [0.0, 12.0], special = [0.0, -0.0, 5.0, 12.0] },
+  { offset = 0x14, type = "f32", name = "drown_interval", range = [0.0, 5.0], special = [0.0, 1.0, 2.0] },
+  { offset = 0x18, type = "f32", name = "drown_countdown", range = [0.0, 5.0], special = [0.0, -0.0, 0.01, 0.05, 1.0, 0.016666668] },
+  { offset = 0x1C, type = "i32", name = "drown_interrupt", range = [0.0, 96.0], special = [0x57, 0x56, 0, -1, 2147483647] },
+]
+
+[[state]]
+name = "air"
+global = "D_8012B160"
+layout = "AirMeter"
+
+[[layout]]
+name = "AirRow"
+size = 0x14
+fields = [
+  { offset = 0x0, type = "f32", name = "air_per_piece", range = [0.5, 4.0], special = [1.0, 2.0, 3.0, 0.5] },
+  { offset = 0x4, type = "i16", name = "sound", range = [0.0, 3000.0], special = [0, 1, 0x4A2, 32767] },
+  { offset = 0x6, type = "i16", name = "sound_arg", range = [0.0, 32767.0], special = [0, 1, 32767] },
+  { offset = 0x8, type = "f32", name = "sound_value", range = [-1.0, 3.0], special = [0.0, -0.0, -1.0, 1.0, 0.5] },
+  { offset = 0xC, type = "i16", name = "drown_interrupt", range = [0.0, 96.0], special = [0, 0x57, 0x56, -1] },
+  { offset = 0xE, type = "i16", name = "coughs", range = [0.0, 1.0], special = [0, 1, 2, -1] },
+  { offset = 0x10, type = "f32", name = "drown_interval", range = [0.0, 5.0], special = [0.0, 0.5, 1.0, -0.0, -1.0] },
+]
+
+[[state]]
+name = "rows"
+global = "D_8011AA80"
+layout = "AirRow"
+count = 9
+
+[[state]]
+name = "frame_delta"
+global = "D_8012C760"
+type = "f32"
+range = [0.0, 0.05]
+special = [0.0, 0.01, 0.016666668, 0.033333335, 0.05, 0.5, 1.0, 2.0, 3.0]
+
+[[function]]
+original = "baairbar_entrypoint_0"
+rust = "swim_air"
+inputs = [
+  { name = "self", type = "PlayerState*" },
+  { name = "change", type = "i32", range = [0.0, 3.0], special = [0, 1, 2, 3, -1] },
+]
+allow = ["func_800CE1A8", "func_800CE21C", "func_800CE3E0", "func_800CE3F4", "func_800CE438", "func_800CE49C", "func_800CE59C", "func_800CE83C", "func_800CE864", "func_800CE88C", "func_800CE8D8", "func_800CE928", "func_800CE980", "func_800CE9E8", "func_800CEA60", "func_800CEA84", "func_800CEAA8", "func_800CEBD8", "func_800CEF00", "func_800CEF48", "func_800CF160", "func_800CF184", "func_800CF2D4", "func_800CF494", "func_800CF580", "func_800CF640", "func_800CF67C", "func_800CF6D0", "func_800CF734", "func_800CF7F4", "func_800D8FF8", "func_800D9078", "func_800F1574", "func_800F10B4"]
+stubs = [
+  { callee = "func_800EA09C", args = [], returns = "i32", value = 2 },
+  { callee = "func_800A9C98", args = [], returns = "i32", value = "random_bool" },
+  { callee = "func_800D3E40", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "func_800DA544", args = ["i32"] },
+  { callee = "func_800F54E4", args = [], returns = "i32", value = "random" },
+  { callee = "func_800F6BE4", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F6D24", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F64A4", args = ["i32", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F8B88", args = [], returns = "i32", value = 1 },
+  { callee = "func_800F6604", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_8008FBC0", args = [] },
+  { callee = "func_8008FBE0", args = ["i32"] },
+  { callee = "func_8008FC00", args = [], returns = "i32", value = "random_bool" },
+  { callee = "func_800F7B9C", args = ["i32", "i32"] },
+  { callee = "func_800C3FF0", args = ["i32", "f32", "i32"] },
+  { callee = "func_800FC63C", args = ["i32", "i32"] },
+  { callee = "func_800A16A4", args = [], returns = "i32", value = "random_bool" },
+  { callee = "func_800DB9B0", args = [], returns = "i32", value = "random_bool" },
+  { callee = "func_800F8004", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F68B8", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800D2498", args = ["i32", "i32", "i32"] },
+  { callee = "func_800D284C", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "_gclevel_entrypoint_4", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_8008DAA8", args = ["ptr"], returns = "i32", value = "random_bool" },
+]
+traps = "float_to_int"
+notes = "Every test random."
+
+[[function]]
+original = "baairbar_entrypoint_0"
+rust = "swim_air"
+inputs = [
+  { name = "self", type = "PlayerState*" },
+  { name = "change", type = "i32", range = [0.0, 3.0], special = [0, 1, 2, 3, -1] },
+]
+allow = ["func_800CE1A8", "func_800CE21C", "func_800CE3E0", "func_800CE3F4", "func_800CE438", "func_800CE49C", "func_800CE59C", "func_800CE83C", "func_800CE864", "func_800CE88C", "func_800CE8D8", "func_800CE928", "func_800CE980", "func_800CE9E8", "func_800CEA60", "func_800CEA84", "func_800CEAA8", "func_800CEBD8", "func_800CEF00", "func_800CEF48", "func_800CF160", "func_800CF184", "func_800CF2D4", "func_800CF494", "func_800CF580", "func_800CF640", "func_800CF67C", "func_800CF6D0", "func_800CF734", "func_800CF7F4", "func_800D8FF8", "func_800D9078", "func_800F1574", "func_800F10B4"]
+stubs = [
+  { callee = "func_800EA09C", args = [], returns = "i32", value = 2 },
+  { callee = "func_800A9C98", args = [], returns = "i32", value = "random_bool" },
+  { callee = "func_800D3E40", args = ["i32"], returns = "i32", value = 0 },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = 0 },
+  { callee = "func_800DA544", args = ["i32"] },
+  { callee = "func_800F54E4", args = [], returns = "i32", value = "random" },
+  { callee = "func_800F6BE4", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F6D24", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F64A4", args = ["i32", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F8B88", args = [], returns = "i32", value = 1 },
+  { callee = "func_800F6604", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_8008FBC0", args = [] },
+  { callee = "func_8008FBE0", args = ["i32"] },
+  { callee = "func_8008FC00", args = [], returns = "i32", value = "random_bool" },
+  { callee = "func_800F7B9C", args = ["i32", "i32"] },
+  { callee = "func_800C3FF0", args = ["i32", "f32", "i32"] },
+  { callee = "func_800FC63C", args = ["i32", "i32"] },
+  { callee = "func_800A16A4", args = [], returns = "i32", value = "random_bool" },
+  { callee = "func_800DB9B0", args = [], returns = "i32", value = "random_bool" },
+  { callee = "func_800F8004", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F68B8", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800D2498", args = ["i32", "i32", "i32"] },
+  { callee = "func_800D284C", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "_gclevel_entrypoint_4", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_8008DAA8", args = ["ptr"], returns = "i32", value = 1 },
+]
+traps = "float_to_int"
+notes = "Passes the three tests: change 1 leaves, 2 enters water 1."
+
+[[function]]
+original = "baairbar_entrypoint_0"
+rust = "swim_air"
+inputs = [
+  { name = "self", type = "PlayerState*" },
+  { name = "change", type = "i32", range = [0.0, 3.0], special = [0, 1, 2, 3, -1] },
+]
+allow = ["func_800CE1A8", "func_800CE21C", "func_800CE3E0", "func_800CE3F4", "func_800CE438", "func_800CE49C", "func_800CE59C", "func_800CE83C", "func_800CE864", "func_800CE88C", "func_800CE8D8", "func_800CE928", "func_800CE980", "func_800CE9E8", "func_800CEA60", "func_800CEA84", "func_800CEAA8", "func_800CEBD8", "func_800CEF00", "func_800CEF48", "func_800CF160", "func_800CF184", "func_800CF2D4", "func_800CF494", "func_800CF580", "func_800CF640", "func_800CF67C", "func_800CF6D0", "func_800CF734", "func_800CF7F4", "func_800D8FF8", "func_800D9078", "func_800F1574", "func_800F10B4"]
+stubs = [
+  { callee = "func_800EA09C", args = [], returns = "i32", value = 2 },
+  { callee = "func_800A9C98", args = [], returns = "i32", value = "random_bool" },
+  { callee = "func_800D3E40", args = ["i32"], returns = "i32", value = 0 },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = 1 },
+  { callee = "func_800DA544", args = ["i32"] },
+  { callee = "func_800F54E4", args = [], returns = "i32", value = "random" },
+  { callee = "func_800F6BE4", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F6D24", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F64A4", args = ["i32", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F8B88", args = [], returns = "i32", value = 1 },
+  { callee = "func_800F6604", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_8008FBC0", args = [] },
+  { callee = "func_8008FBE0", args = ["i32"] },
+  { callee = "func_8008FC00", args = [], returns = "i32", value = "random_bool" },
+  { callee = "func_800F7B9C", args = ["i32", "i32"] },
+  { callee = "func_800C3FF0", args = ["i32", "f32", "i32"] },
+  { callee = "func_800FC63C", args = ["i32", "i32"] },
+  { callee = "func_800A16A4", args = [], returns = "i32", value = "random_bool" },
+  { callee = "func_800DB9B0", args = [], returns = "i32", value = "random_bool" },
+  { callee = "func_800F8004", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F68B8", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800D2498", args = ["i32", "i32", "i32"] },
+  { callee = "func_800D284C", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "_gclevel_entrypoint_4", args = ["i32"], returns = "i32", value = 1 },
+  { callee = "func_8008DAA8", args = ["ptr"], returns = "i32", value = 1 },
+]
+traps = "float_to_int"
+notes = "The oxygenated water of a safe level: nothing."
+
+[[function]]
+original = "baairbar_entrypoint_0"
+rust = "swim_air"
+inputs = [
+  { name = "self", type = "PlayerState*" },
+  { name = "change", type = "i32", range = [0.0, 3.0], special = [0, 1, 2, 3, -1] },
+]
+allow = ["func_800CE1A8", "func_800CE21C", "func_800CE3E0", "func_800CE3F4", "func_800CE438", "func_800CE49C", "func_800CE59C", "func_800CE83C", "func_800CE864", "func_800CE88C", "func_800CE8D8", "func_800CE928", "func_800CE980", "func_800CE9E8", "func_800CEA60", "func_800CEA84", "func_800CEAA8", "func_800CEBD8", "func_800CEF00", "func_800CEF48", "func_800CF160", "func_800CF184", "func_800CF2D4", "func_800CF494", "func_800CF580", "func_800CF640", "func_800CF67C", "func_800CF6D0", "func_800CF734", "func_800CF7F4", "func_800D8FF8", "func_800D9078", "func_800F1574", "func_800F10B4"]
+stubs = [
+  { callee = "func_800EA09C", args = [], returns = "i32", value = 2 },
+  { callee = "func_800A9C98", args = [], returns = "i32", value = "random_bool" },
+  { callee = "func_800D3E40", args = ["i32"], returns = "i32", value = 0 },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = 1 },
+  { callee = "func_800DA544", args = ["i32"] },
+  { callee = "func_800F54E4", args = [], returns = "i32", value = "random" },
+  { callee = "func_800F6BE4", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F6D24", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F64A4", args = ["i32", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F8B88", args = [], returns = "i32", value = 1 },
+  { callee = "func_800F6604", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_8008FBC0", args = [] },
+  { callee = "func_8008FBE0", args = ["i32"] },
+  { callee = "func_8008FC00", args = [], returns = "i32", value = "random_bool" },
+  { callee = "func_800F7B9C", args = ["i32", "i32"] },
+  { callee = "func_800C3FF0", args = ["i32", "f32", "i32"] },
+  { callee = "func_800FC63C", args = ["i32", "i32"] },
+  { callee = "func_800A16A4", args = [], returns = "i32", value = "random_bool" },
+  { callee = "func_800DB9B0", args = [], returns = "i32", value = "random_bool" },
+  { callee = "func_800F8004", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F68B8", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800D2498", args = ["i32", "i32", "i32"] },
+  { callee = "func_800D284C", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "_gclevel_entrypoint_4", args = ["i32"], returns = "i32", value = 0 },
+  { callee = "func_8008DAA8", args = ["ptr"], returns = "i32", value = 1 },
+]
+traps = "float_to_int"
+notes = "The flag without the level feature: goes on."
+
+[[function]]
+original = "baairbar_entrypoint_0"
+rust = "swim_air"
+inputs = [
+  { name = "self", type = "PlayerState*" },
+  { name = "change", type = "i32", range = [0.0, 3.0], special = [0, 1, 2, 3, -1] },
+]
+allow = ["func_800CE1A8", "func_800CE21C", "func_800CE3E0", "func_800CE3F4", "func_800CE438", "func_800CE49C", "func_800CE59C", "func_800CE83C", "func_800CE864", "func_800CE88C", "func_800CE8D8", "func_800CE928", "func_800CE980", "func_800CE9E8", "func_800CEA60", "func_800CEA84", "func_800CEAA8", "func_800CEBD8", "func_800CEF00", "func_800CEF48", "func_800CF160", "func_800CF184", "func_800CF2D4", "func_800CF494", "func_800CF580", "func_800CF640", "func_800CF67C", "func_800CF6D0", "func_800CF734", "func_800CF7F4", "func_800D8FF8", "func_800D9078", "func_800F1574", "func_800F10B4"]
+stubs = [
+  { callee = "func_800EA09C", args = [], returns = "i32", value = 2 },
+  { callee = "func_800A9C98", args = [], returns = "i32", value = "random_bool" },
+  { callee = "func_800D3E40", args = ["i32"], returns = "i32", value = 0 },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = 0 },
+  { callee = "func_800DA544", args = ["i32"] },
+  { callee = "func_800F54E4", args = [], returns = "i32", value = "random" },
+  { callee = "func_800F6BE4", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F6D24", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F64A4", args = ["i32", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F8B88", args = [], returns = "i32", value = 1 },
+  { callee = "func_800F6604", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_8008FBC0", args = [] },
+  { callee = "func_8008FBE0", args = ["i32"] },
+  { callee = "func_8008FC00", args = [], returns = "i32", value = "random_bool" },
+  { callee = "func_800F7B9C", args = ["i32", "i32"] },
+  { callee = "func_800C3FF0", args = ["i32", "f32", "i32"] },
+  { callee = "func_800FC63C", args = ["i32", "i32"] },
+  { callee = "func_800A16A4", args = [], returns = "i32", value = "random_bool" },
+  { callee = "func_800DB9B0", args = [], returns = "i32", value = "random_bool" },
+  { callee = "func_800F8004", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F68B8", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800D2498", args = ["i32", "i32", "i32"] },
+  { callee = "func_800D284C", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "_gclevel_entrypoint_4", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_8008DAA8", args = ["ptr"], returns = "i32", value = 0 },
+]
+traps = "float_to_int"
+notes = "Not controlled: nothing."
+
+[[function]]
+original = "baairbar_entrypoint_0"
+rust = "swim_air"
+inputs = [
+  { name = "self", type = "PlayerState*" },
+  { name = "change", type = "i32", range = [0.0, 3.0], special = [0, 1, 2, 3, -1] },
+]
+allow = ["func_800CE1A8", "func_800CE21C", "func_800CE3E0", "func_800CE3F4", "func_800CE438", "func_800CE49C", "func_800CE59C", "func_800CE83C", "func_800CE864", "func_800CE88C", "func_800CE8D8", "func_800CE928", "func_800CE980", "func_800CE9E8", "func_800CEA60", "func_800CEA84", "func_800CEAA8", "func_800CEBD8", "func_800CEF00", "func_800CEF48", "func_800CF160", "func_800CF184", "func_800CF2D4", "func_800CF494", "func_800CF580", "func_800CF640", "func_800CF67C", "func_800CF6D0", "func_800CF734", "func_800CF7F4", "func_800D8FF8", "func_800D9078", "func_800F1574", "func_800F10B4"]
+stubs = [
+  { callee = "func_800EA09C", args = [], returns = "i32", value = 2 },
+  { callee = "func_800A9C98", args = [], returns = "i32", value = "random_bool" },
+  { callee = "func_800D3E40", args = ["i32"], returns = "i32", value = 0 },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = 0 },
+  { callee = "func_800DA544", args = ["i32"] },
+  { callee = "func_800F54E4", args = [], returns = "i32", value = "random" },
+  { callee = "func_800F6BE4", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F6D24", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F64A4", args = ["i32", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F8B88", args = [], returns = "i32", value = 3 },
+  { callee = "func_800F6604", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_8008FBC0", args = [] },
+  { callee = "func_8008FBE0", args = ["i32"] },
+  { callee = "func_8008FC00", args = [], returns = "i32", value = "random_bool" },
+  { callee = "func_800F7B9C", args = ["i32", "i32"] },
+  { callee = "func_800C3FF0", args = ["i32", "f32", "i32"] },
+  { callee = "func_800FC63C", args = ["i32", "i32"] },
+  { callee = "func_800A16A4", args = [], returns = "i32", value = "random_bool" },
+  { callee = "func_800DB9B0", args = [], returns = "i32", value = "random_bool" },
+  { callee = "func_800F8004", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F68B8", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800D2498", args = ["i32", "i32", "i32"] },
+  { callee = "func_800D284C", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "_gclevel_entrypoint_4", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_8008DAA8", args = ["ptr"], returns = "i32", value = 1 },
+]
+traps = "float_to_int"
+notes = "The party swapping: nothing."
+
+[[function]]
+original = "baairbar_entrypoint_0"
+rust = "swim_air"
+inputs = [
+  { name = "self", type = "PlayerState*" },
+  { name = "change", type = "i32", range = [0.0, 3.0], special = [0, 1, 2, 3, -1] },
+]
+allow = ["func_800CE1A8", "func_800CE21C", "func_800CE3E0", "func_800CE3F4", "func_800CE438", "func_800CE49C", "func_800CE59C", "func_800CE83C", "func_800CE864", "func_800CE88C", "func_800CE8D8", "func_800CE928", "func_800CE980", "func_800CE9E8", "func_800CEA60", "func_800CEA84", "func_800CEAA8", "func_800CEBD8", "func_800CEF00", "func_800CEF48", "func_800CF160", "func_800CF184", "func_800CF2D4", "func_800CF494", "func_800CF580", "func_800CF640", "func_800CF67C", "func_800CF6D0", "func_800CF734", "func_800CF7F4", "func_800D8FF8", "func_800D9078", "func_800F1574", "func_800F10B4"]
+stubs = [
+  { callee = "func_800EA09C", args = [], returns = "i32", value = 2 },
+  { callee = "func_800A9C98", args = [], returns = "i32", value = "random_bool" },
+  { callee = "func_800D3E40", args = ["i32"], returns = "i32", value = 0 },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = 0 },
+  { callee = "func_800DA544", args = ["i32"] },
+  { callee = "func_800F54E4", args = [], returns = "i32", value = "random" },
+  { callee = "func_800F6BE4", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F6D24", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F64A4", args = ["i32", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F8B88", args = [], returns = "i32", value = 2 },
+  { callee = "func_800F6604", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_8008FBC0", args = [] },
+  { callee = "func_8008FBE0", args = ["i32"] },
+  { callee = "func_8008FC00", args = [], returns = "i32", value = "random_bool" },
+  { callee = "func_800F7B9C", args = ["i32", "i32"] },
+  { callee = "func_800C3FF0", args = ["i32", "f32", "i32"] },
+  { callee = "func_800FC63C", args = ["i32", "i32"] },
+  { callee = "func_800A16A4", args = [], returns = "i32", value = "random_bool" },
+  { callee = "func_800DB9B0", args = [], returns = "i32", value = "random_bool" },
+  { callee = "func_800F8004", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F68B8", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800D2498", args = ["i32", "i32", "i32"] },
+  { callee = "func_800D284C", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "_gclevel_entrypoint_4", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_8008DAA8", args = ["ptr"], returns = "i32", value = 1 },
+]
+traps = "float_to_int"
+notes = "The party split: goes on."
