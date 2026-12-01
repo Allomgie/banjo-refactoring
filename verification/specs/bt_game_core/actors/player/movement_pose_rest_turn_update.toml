@@ -1,0 +1,219 @@
+# Harness specification for bt_game_core::actors::player::movement::turning::update
+# (docs/VERIFICATION.md §4).
+#
+# Wave 4c rest, g4/movement_pose: the turn control's update by mode (func_8009D088 of core2/1E76880.c)
+# (plan 4c/g4/movement_pose.md). The blocks are the objects behind the words of the player; every
+# field is decoded and written back one to one, so the whole image is compared.
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+
+module = "bt_game_core::actors::player::movement::turning::update"
+tu = "core2/1E76880.c"
+verification = "snapshot"
+callees = "tu"
+cases = 400
+
+# The frame's time step in seconds (func_800D8FF8 reads it).
+[[state]]
+name = "frame_delta"
+global = "D_8012C760"
+type = "f32"
+range = [0.0166, 0.25]
+special = [0.016666668, 0.033333335, 0.25, 1.5, 0.0]
+
+[[layout]]
+name = "Player"
+size = 0x19C
+fields = [
+  { offset = 0xF8, type = "ptr", name = "yaw", points_to = "Yaw" },
+  { offset = 0xFC, type = "ptr", name = "turn", points_to = "TurnBlock" },
+  { offset = 0x128, type = "ptr", name = "stick", points_to = "Stick" },
+]
+
+[[layout]]
+name = "Yaw"
+size = 0x1C
+fields = [
+  { offset = 0x00, type = "f32", name = "angle", range = [-400.0, 760.0], special = [0.0, 360.0, -0.0, 359.99, 180.0] },
+  { offset = 0x04, type = "f32", name = "ideal", range = [-400.0, 760.0], special = [0.0, 360.0, -0.0, 359.99, 180.0, 90.0] },
+  { offset = 0x08, type = "f32", name = "last_speed", range = [-1000.0, 1000.0] },
+  { offset = 0x0C, type = "i32", name = "mode", special = [0, 1, 2, 3, 4, -1] },
+  { offset = 0x10, type = "f32", name = "unbounded_speed", range = [-1000.0, 1000.0] },
+  { offset = 0x14, type = "f32", name = "bounded_limit", range = [-1000.0, 1000.0], special = [700.0, 0.0] },
+  { offset = 0x18, type = "f32", name = "bounded_rate", range = [-100.0, 100.0], special = [7.5, 0.0] },
+]
+
+[[layout]]
+name = "TurnBlock"
+size = 0x8
+fields = [
+  { offset = 0x00, type = "i32", name = "mode", range = [0.0, 0.0], special = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, -1] },
+  { offset = 0x04, type = "f32", name = "threshold", range = [0.0, 180.0], special = [0.0, 90.0, 45.0] },
+]
+
+[[layout]]
+name = "Stick"
+size = 0x68
+fields = [
+  { offset = 0x54, type = "f32", name = "x", range = [-1.0, 1.0], special = [0.0, 0.03, -0.03, 0.030000001, -0.030000001, 1.0, -1.0, 0.5, -0.0] },
+  { offset = 0x60, type = "f32", name = "distance", range = [0.0, 1.0], special = [0.0, 1.0, 0.5] },
+]
+
+[[layout]]
+name = "PlayerTie"
+size = 0x19C
+fields = [
+  { offset = 0xF8, type = "ptr", name = "yaw", points_to = "YawTie" },
+  { offset = 0xFC, type = "ptr", name = "turn", points_to = "TurnTie" },
+  { offset = 0x128, type = "ptr", name = "stick", points_to = "StickTie" },
+]
+
+[[layout]]
+name = "YawTie"
+size = 0x1C
+fields = [
+  { offset = 0x00, type = "f32", name = "angle", range = [0.0, 0.0], special = [0.0, 100.0] },
+  { offset = 0x04, type = "f32", name = "ideal", range = [0.0, 0.0], special = [0.0, 180.0] },
+  { offset = 0x08, type = "f32", name = "last_speed", range = [-1000.0, 1000.0] },
+  { offset = 0x0C, type = "i32", name = "mode", special = [0, 1, 2, 3] },
+  { offset = 0x10, type = "f32", name = "unbounded_speed", range = [-1000.0, 1000.0] },
+  { offset = 0x14, type = "f32", name = "bounded_limit", range = [-1000.0, 1000.0], special = [700.0, 0.0] },
+  { offset = 0x18, type = "f32", name = "bounded_rate", range = [-100.0, 100.0], special = [7.5, 0.0] },
+]
+
+[[layout]]
+name = "TurnTie"
+size = 0x8
+fields = [
+  { offset = 0x00, type = "i32", name = "mode", range = [0.0, 0.0], special = [7, 8] },
+  { offset = 0x04, type = "f32", name = "threshold", range = [0.0, 0.0], special = [90.0] },
+]
+
+[[layout]]
+name = "StickTie"
+size = 0x68
+fields = [
+  { offset = 0x54, type = "f32", name = "x", range = [0.0, 0.0], special = [0.0] },
+  { offset = 0x60, type = "f32", name = "distance", range = [0.0, 0.0], special = [0.0, 0.5] },
+]
+
+[[function]]
+original = "func_8009D088"
+rust = "update_turning"
+inputs = [
+  { name = "player", type = "Player*" },
+]
+allow = ["func_8009C128", "func_800EE7F8", "func_800136D0", "func_800137F4", "func_80013818", "func_80013B70", "func_800D8FF8", "func_800D9078", "func_800EE97C", "func_800EEAA4", "func_800EEB40", "func_800EEF94", "func_800EEFD4", "func_800EF04C", "func_800EF2A0", "func_800EF934", "func_800EFA20", "func_800EFA4C", "func_800EFB24", "func_800EFB8C", "func_800EFCD8", "func_800EFD24", "func_800EFE50", "func_800F10B4", "func_800F13F0", "func_800F1574", "func_800F15F8", "func_800F1C98", "func_800F1DCC", "func_800F1E6C", "func_800F1EA4", "mlAbsF", "sqrtf", "func_80013620", "func_80013678", "func_80013728", "func_80013788", "func_80013798", "func_800137AC", "func_800137C4", "func_800137D4", "func_800138BC", "func_8001395C", "func_800139F8", "func_80013A5C", "func_80013A7C", "func_80013AA0", "func_80013AAC", "func_80013ABC", "func_800D8F50", "func_800D8F84", "func_800D8FA0", "func_800D8FEC", "func_800D9004", "func_800D902C", "func_800D9058", "func_800D90A4", "func_800D90F8", "func_800D9154", "func_800D91B8", "func_800D91EC", "func_800EE814", "func_800EE830", "func_800EE84C", "func_800EE88C", "func_800EE8CC", "func_800EE8E8", "func_800EE904", "func_800EE940", "func_800EE9EC", "func_800EEAD4", "func_800EEB9C", "func_800EEBF0", "func_800EEC30", "func_800EEC70", "func_800EECE0", "func_800EED58", "func_800EEDA0", "func_800EEDE8", "func_800EEEA8", "func_800EEF24", "func_800EEFFC", "func_800EF030", "func_800EF080", "func_800EF0B4", "func_800EF11C", "func_800EF174", "func_800EF1B8", "func_800EF214", "func_800EF334", "func_800EF368", "func_800EF3DC", "func_800EF410", "func_800EF49C", "func_800EF4E4", "func_800EF5A0", "func_800EF6A8", "func_800EF7B0", "func_800EF8BC", "func_800EF9A8", "func_800EFA6C", "func_800EFA88", "func_800EFA98", "func_800EFB58", "func_800EFBFC", "func_800EFC7C", "func_800EFD3C", "func_800EFD4C", "func_800EFD60", "func_800EFDE8", "func_800EFED0", "func_800EFFB4", "func_800F0008", "func_800F0064", "func_800F00A4", "func_800F0130", "func_800F018C", "func_800F0274", "func_800F03AC", "func_800F0410", "func_800F0524", "func_800F059C", "func_800F05F8", "func_800F0734", "func_800F0AA4", "func_800F0BD0", "func_800F0C68", "func_800F0CB4", "func_800F0D50", "func_800F0D90", "func_800F0DC0", "func_800F0E00", "func_800F0E28", "func_800F0E44", "func_800F0E7C", "func_800F0EF0", "func_800F0F9C", "func_800F0FC4", "func_800F101C", "func_800F1074", "func_800F1198", "func_800F11E4", "func_800F1214", "func_800F122C", "func_800F1274", "func_800F12D4", "func_800F130C", "func_800F1344", "func_800F13C4", "func_800F1418", "func_800F1434", "func_800F1480", "func_800F14AC", "func_800F14D4", "func_800F14FC", "func_800F15C4", "func_800F1660", "func_800F16AC", "func_800F1738", "func_800F1800", "func_800F1828", "func_800F1884", "func_800F18FC", "func_800F1988", "func_800F1A88", "func_800F1AFC", "func_800F1B78", "func_800F1CF0", "func_800F1DF4", "func_800F1E28", "func_800F1F0C", "func_800F1F38", "func_800F1FF0", "func_800F2094", "func_800F20BC", "func_800F2108", "func_800F212C", "func_800F214C", "func_800F2168", "func_800F219C", "func_800F21C4", "yaw_init", "yaw_update", "yaw_setUpdateType", "yaw_setVelocityBounded", "yaw_setVelocityUnbounded", "yaw_rotateTimed", "yaw_get", "yaw_getIdeal", "yaw_set", "yaw_setIdeal", "yaw_applyIdeal", "__yaw_update_limited", "__yaw_update_limitless", "bastick_getX", "bastick_distance"]
+stubs = [
+  { callee = "bastick_getAngleRelativeToBanjo", args = ["ptr"], returns = "f32", value = 0.0 },
+]
+notes = "The stick's angle in the view is 0.0."
+
+[[function]]
+original = "func_8009D088"
+rust = "update_turning"
+inputs = [
+  { name = "player", type = "Player*" },
+]
+allow = ["func_8009C128", "func_800EE7F8", "func_800136D0", "func_800137F4", "func_80013818", "func_80013B70", "func_800D8FF8", "func_800D9078", "func_800EE97C", "func_800EEAA4", "func_800EEB40", "func_800EEF94", "func_800EEFD4", "func_800EF04C", "func_800EF2A0", "func_800EF934", "func_800EFA20", "func_800EFA4C", "func_800EFB24", "func_800EFB8C", "func_800EFCD8", "func_800EFD24", "func_800EFE50", "func_800F10B4", "func_800F13F0", "func_800F1574", "func_800F15F8", "func_800F1C98", "func_800F1DCC", "func_800F1E6C", "func_800F1EA4", "mlAbsF", "sqrtf", "func_80013620", "func_80013678", "func_80013728", "func_80013788", "func_80013798", "func_800137AC", "func_800137C4", "func_800137D4", "func_800138BC", "func_8001395C", "func_800139F8", "func_80013A5C", "func_80013A7C", "func_80013AA0", "func_80013AAC", "func_80013ABC", "func_800D8F50", "func_800D8F84", "func_800D8FA0", "func_800D8FEC", "func_800D9004", "func_800D902C", "func_800D9058", "func_800D90A4", "func_800D90F8", "func_800D9154", "func_800D91B8", "func_800D91EC", "func_800EE814", "func_800EE830", "func_800EE84C", "func_800EE88C", "func_800EE8CC", "func_800EE8E8", "func_800EE904", "func_800EE940", "func_800EE9EC", "func_800EEAD4", "func_800EEB9C", "func_800EEBF0", "func_800EEC30", "func_800EEC70", "func_800EECE0", "func_800EED58", "func_800EEDA0", "func_800EEDE8", "func_800EEEA8", "func_800EEF24", "func_800EEFFC", "func_800EF030", "func_800EF080", "func_800EF0B4", "func_800EF11C", "func_800EF174", "func_800EF1B8", "func_800EF214", "func_800EF334", "func_800EF368", "func_800EF3DC", "func_800EF410", "func_800EF49C", "func_800EF4E4", "func_800EF5A0", "func_800EF6A8", "func_800EF7B0", "func_800EF8BC", "func_800EF9A8", "func_800EFA6C", "func_800EFA88", "func_800EFA98", "func_800EFB58", "func_800EFBFC", "func_800EFC7C", "func_800EFD3C", "func_800EFD4C", "func_800EFD60", "func_800EFDE8", "func_800EFED0", "func_800EFFB4", "func_800F0008", "func_800F0064", "func_800F00A4", "func_800F0130", "func_800F018C", "func_800F0274", "func_800F03AC", "func_800F0410", "func_800F0524", "func_800F059C", "func_800F05F8", "func_800F0734", "func_800F0AA4", "func_800F0BD0", "func_800F0C68", "func_800F0CB4", "func_800F0D50", "func_800F0D90", "func_800F0DC0", "func_800F0E00", "func_800F0E28", "func_800F0E44", "func_800F0E7C", "func_800F0EF0", "func_800F0F9C", "func_800F0FC4", "func_800F101C", "func_800F1074", "func_800F1198", "func_800F11E4", "func_800F1214", "func_800F122C", "func_800F1274", "func_800F12D4", "func_800F130C", "func_800F1344", "func_800F13C4", "func_800F1418", "func_800F1434", "func_800F1480", "func_800F14AC", "func_800F14D4", "func_800F14FC", "func_800F15C4", "func_800F1660", "func_800F16AC", "func_800F1738", "func_800F1800", "func_800F1828", "func_800F1884", "func_800F18FC", "func_800F1988", "func_800F1A88", "func_800F1AFC", "func_800F1B78", "func_800F1CF0", "func_800F1DF4", "func_800F1E28", "func_800F1F0C", "func_800F1F38", "func_800F1FF0", "func_800F2094", "func_800F20BC", "func_800F2108", "func_800F212C", "func_800F214C", "func_800F2168", "func_800F219C", "func_800F21C4", "yaw_init", "yaw_update", "yaw_setUpdateType", "yaw_setVelocityBounded", "yaw_setVelocityUnbounded", "yaw_rotateTimed", "yaw_get", "yaw_getIdeal", "yaw_set", "yaw_setIdeal", "yaw_applyIdeal", "__yaw_update_limited", "__yaw_update_limitless", "bastick_getX", "bastick_distance"]
+stubs = [
+  { callee = "bastick_getAngleRelativeToBanjo", args = ["ptr"], returns = "f32", value = 90.0 },
+]
+notes = "The stick's angle in the view is 90.0."
+
+[[function]]
+original = "func_8009D088"
+rust = "update_turning"
+inputs = [
+  { name = "player", type = "Player*" },
+]
+allow = ["func_8009C128", "func_800EE7F8", "func_800136D0", "func_800137F4", "func_80013818", "func_80013B70", "func_800D8FF8", "func_800D9078", "func_800EE97C", "func_800EEAA4", "func_800EEB40", "func_800EEF94", "func_800EEFD4", "func_800EF04C", "func_800EF2A0", "func_800EF934", "func_800EFA20", "func_800EFA4C", "func_800EFB24", "func_800EFB8C", "func_800EFCD8", "func_800EFD24", "func_800EFE50", "func_800F10B4", "func_800F13F0", "func_800F1574", "func_800F15F8", "func_800F1C98", "func_800F1DCC", "func_800F1E6C", "func_800F1EA4", "mlAbsF", "sqrtf", "func_80013620", "func_80013678", "func_80013728", "func_80013788", "func_80013798", "func_800137AC", "func_800137C4", "func_800137D4", "func_800138BC", "func_8001395C", "func_800139F8", "func_80013A5C", "func_80013A7C", "func_80013AA0", "func_80013AAC", "func_80013ABC", "func_800D8F50", "func_800D8F84", "func_800D8FA0", "func_800D8FEC", "func_800D9004", "func_800D902C", "func_800D9058", "func_800D90A4", "func_800D90F8", "func_800D9154", "func_800D91B8", "func_800D91EC", "func_800EE814", "func_800EE830", "func_800EE84C", "func_800EE88C", "func_800EE8CC", "func_800EE8E8", "func_800EE904", "func_800EE940", "func_800EE9EC", "func_800EEAD4", "func_800EEB9C", "func_800EEBF0", "func_800EEC30", "func_800EEC70", "func_800EECE0", "func_800EED58", "func_800EEDA0", "func_800EEDE8", "func_800EEEA8", "func_800EEF24", "func_800EEFFC", "func_800EF030", "func_800EF080", "func_800EF0B4", "func_800EF11C", "func_800EF174", "func_800EF1B8", "func_800EF214", "func_800EF334", "func_800EF368", "func_800EF3DC", "func_800EF410", "func_800EF49C", "func_800EF4E4", "func_800EF5A0", "func_800EF6A8", "func_800EF7B0", "func_800EF8BC", "func_800EF9A8", "func_800EFA6C", "func_800EFA88", "func_800EFA98", "func_800EFB58", "func_800EFBFC", "func_800EFC7C", "func_800EFD3C", "func_800EFD4C", "func_800EFD60", "func_800EFDE8", "func_800EFED0", "func_800EFFB4", "func_800F0008", "func_800F0064", "func_800F00A4", "func_800F0130", "func_800F018C", "func_800F0274", "func_800F03AC", "func_800F0410", "func_800F0524", "func_800F059C", "func_800F05F8", "func_800F0734", "func_800F0AA4", "func_800F0BD0", "func_800F0C68", "func_800F0CB4", "func_800F0D50", "func_800F0D90", "func_800F0DC0", "func_800F0E00", "func_800F0E28", "func_800F0E44", "func_800F0E7C", "func_800F0EF0", "func_800F0F9C", "func_800F0FC4", "func_800F101C", "func_800F1074", "func_800F1198", "func_800F11E4", "func_800F1214", "func_800F122C", "func_800F1274", "func_800F12D4", "func_800F130C", "func_800F1344", "func_800F13C4", "func_800F1418", "func_800F1434", "func_800F1480", "func_800F14AC", "func_800F14D4", "func_800F14FC", "func_800F15C4", "func_800F1660", "func_800F16AC", "func_800F1738", "func_800F1800", "func_800F1828", "func_800F1884", "func_800F18FC", "func_800F1988", "func_800F1A88", "func_800F1AFC", "func_800F1B78", "func_800F1CF0", "func_800F1DF4", "func_800F1E28", "func_800F1F0C", "func_800F1F38", "func_800F1FF0", "func_800F2094", "func_800F20BC", "func_800F2108", "func_800F212C", "func_800F214C", "func_800F2168", "func_800F219C", "func_800F21C4", "yaw_init", "yaw_update", "yaw_setUpdateType", "yaw_setVelocityBounded", "yaw_setVelocityUnbounded", "yaw_rotateTimed", "yaw_get", "yaw_getIdeal", "yaw_set", "yaw_setIdeal", "yaw_applyIdeal", "__yaw_update_limited", "__yaw_update_limitless", "bastick_getX", "bastick_distance"]
+stubs = [
+  { callee = "bastick_getAngleRelativeToBanjo", args = ["ptr"], returns = "f32", value = 180.5 },
+]
+notes = "The stick's angle in the view is 180.5."
+
+[[function]]
+original = "func_8009D088"
+rust = "update_turning"
+inputs = [
+  { name = "player", type = "Player*" },
+]
+allow = ["func_8009C128", "func_800EE7F8", "func_800136D0", "func_800137F4", "func_80013818", "func_80013B70", "func_800D8FF8", "func_800D9078", "func_800EE97C", "func_800EEAA4", "func_800EEB40", "func_800EEF94", "func_800EEFD4", "func_800EF04C", "func_800EF2A0", "func_800EF934", "func_800EFA20", "func_800EFA4C", "func_800EFB24", "func_800EFB8C", "func_800EFCD8", "func_800EFD24", "func_800EFE50", "func_800F10B4", "func_800F13F0", "func_800F1574", "func_800F15F8", "func_800F1C98", "func_800F1DCC", "func_800F1E6C", "func_800F1EA4", "mlAbsF", "sqrtf", "func_80013620", "func_80013678", "func_80013728", "func_80013788", "func_80013798", "func_800137AC", "func_800137C4", "func_800137D4", "func_800138BC", "func_8001395C", "func_800139F8", "func_80013A5C", "func_80013A7C", "func_80013AA0", "func_80013AAC", "func_80013ABC", "func_800D8F50", "func_800D8F84", "func_800D8FA0", "func_800D8FEC", "func_800D9004", "func_800D902C", "func_800D9058", "func_800D90A4", "func_800D90F8", "func_800D9154", "func_800D91B8", "func_800D91EC", "func_800EE814", "func_800EE830", "func_800EE84C", "func_800EE88C", "func_800EE8CC", "func_800EE8E8", "func_800EE904", "func_800EE940", "func_800EE9EC", "func_800EEAD4", "func_800EEB9C", "func_800EEBF0", "func_800EEC30", "func_800EEC70", "func_800EECE0", "func_800EED58", "func_800EEDA0", "func_800EEDE8", "func_800EEEA8", "func_800EEF24", "func_800EEFFC", "func_800EF030", "func_800EF080", "func_800EF0B4", "func_800EF11C", "func_800EF174", "func_800EF1B8", "func_800EF214", "func_800EF334", "func_800EF368", "func_800EF3DC", "func_800EF410", "func_800EF49C", "func_800EF4E4", "func_800EF5A0", "func_800EF6A8", "func_800EF7B0", "func_800EF8BC", "func_800EF9A8", "func_800EFA6C", "func_800EFA88", "func_800EFA98", "func_800EFB58", "func_800EFBFC", "func_800EFC7C", "func_800EFD3C", "func_800EFD4C", "func_800EFD60", "func_800EFDE8", "func_800EFED0", "func_800EFFB4", "func_800F0008", "func_800F0064", "func_800F00A4", "func_800F0130", "func_800F018C", "func_800F0274", "func_800F03AC", "func_800F0410", "func_800F0524", "func_800F059C", "func_800F05F8", "func_800F0734", "func_800F0AA4", "func_800F0BD0", "func_800F0C68", "func_800F0CB4", "func_800F0D50", "func_800F0D90", "func_800F0DC0", "func_800F0E00", "func_800F0E28", "func_800F0E44", "func_800F0E7C", "func_800F0EF0", "func_800F0F9C", "func_800F0FC4", "func_800F101C", "func_800F1074", "func_800F1198", "func_800F11E4", "func_800F1214", "func_800F122C", "func_800F1274", "func_800F12D4", "func_800F130C", "func_800F1344", "func_800F13C4", "func_800F1418", "func_800F1434", "func_800F1480", "func_800F14AC", "func_800F14D4", "func_800F14FC", "func_800F15C4", "func_800F1660", "func_800F16AC", "func_800F1738", "func_800F1800", "func_800F1828", "func_800F1884", "func_800F18FC", "func_800F1988", "func_800F1A88", "func_800F1AFC", "func_800F1B78", "func_800F1CF0", "func_800F1DF4", "func_800F1E28", "func_800F1F0C", "func_800F1F38", "func_800F1FF0", "func_800F2094", "func_800F20BC", "func_800F2108", "func_800F212C", "func_800F214C", "func_800F2168", "func_800F219C", "func_800F21C4", "yaw_init", "yaw_update", "yaw_setUpdateType", "yaw_setVelocityBounded", "yaw_setVelocityUnbounded", "yaw_rotateTimed", "yaw_get", "yaw_getIdeal", "yaw_set", "yaw_setIdeal", "yaw_applyIdeal", "__yaw_update_limited", "__yaw_update_limitless", "bastick_getX", "bastick_distance"]
+stubs = [
+  { callee = "bastick_getAngleRelativeToBanjo", args = ["ptr"], returns = "f32", value = 359.9 },
+]
+notes = "The stick's angle in the view is 359.9."
+
+[[function]]
+original = "func_8009D088"
+rust = "update_turning"
+inputs = [
+  { name = "player", type = "Player*" },
+]
+allow = ["func_8009C128", "func_800EE7F8", "func_800136D0", "func_800137F4", "func_80013818", "func_80013B70", "func_800D8FF8", "func_800D9078", "func_800EE97C", "func_800EEAA4", "func_800EEB40", "func_800EEF94", "func_800EEFD4", "func_800EF04C", "func_800EF2A0", "func_800EF934", "func_800EFA20", "func_800EFA4C", "func_800EFB24", "func_800EFB8C", "func_800EFCD8", "func_800EFD24", "func_800EFE50", "func_800F10B4", "func_800F13F0", "func_800F1574", "func_800F15F8", "func_800F1C98", "func_800F1DCC", "func_800F1E6C", "func_800F1EA4", "mlAbsF", "sqrtf", "func_80013620", "func_80013678", "func_80013728", "func_80013788", "func_80013798", "func_800137AC", "func_800137C4", "func_800137D4", "func_800138BC", "func_8001395C", "func_800139F8", "func_80013A5C", "func_80013A7C", "func_80013AA0", "func_80013AAC", "func_80013ABC", "func_800D8F50", "func_800D8F84", "func_800D8FA0", "func_800D8FEC", "func_800D9004", "func_800D902C", "func_800D9058", "func_800D90A4", "func_800D90F8", "func_800D9154", "func_800D91B8", "func_800D91EC", "func_800EE814", "func_800EE830", "func_800EE84C", "func_800EE88C", "func_800EE8CC", "func_800EE8E8", "func_800EE904", "func_800EE940", "func_800EE9EC", "func_800EEAD4", "func_800EEB9C", "func_800EEBF0", "func_800EEC30", "func_800EEC70", "func_800EECE0", "func_800EED58", "func_800EEDA0", "func_800EEDE8", "func_800EEEA8", "func_800EEF24", "func_800EEFFC", "func_800EF030", "func_800EF080", "func_800EF0B4", "func_800EF11C", "func_800EF174", "func_800EF1B8", "func_800EF214", "func_800EF334", "func_800EF368", "func_800EF3DC", "func_800EF410", "func_800EF49C", "func_800EF4E4", "func_800EF5A0", "func_800EF6A8", "func_800EF7B0", "func_800EF8BC", "func_800EF9A8", "func_800EFA6C", "func_800EFA88", "func_800EFA98", "func_800EFB58", "func_800EFBFC", "func_800EFC7C", "func_800EFD3C", "func_800EFD4C", "func_800EFD60", "func_800EFDE8", "func_800EFED0", "func_800EFFB4", "func_800F0008", "func_800F0064", "func_800F00A4", "func_800F0130", "func_800F018C", "func_800F0274", "func_800F03AC", "func_800F0410", "func_800F0524", "func_800F059C", "func_800F05F8", "func_800F0734", "func_800F0AA4", "func_800F0BD0", "func_800F0C68", "func_800F0CB4", "func_800F0D50", "func_800F0D90", "func_800F0DC0", "func_800F0E00", "func_800F0E28", "func_800F0E44", "func_800F0E7C", "func_800F0EF0", "func_800F0F9C", "func_800F0FC4", "func_800F101C", "func_800F1074", "func_800F1198", "func_800F11E4", "func_800F1214", "func_800F122C", "func_800F1274", "func_800F12D4", "func_800F130C", "func_800F1344", "func_800F13C4", "func_800F1418", "func_800F1434", "func_800F1480", "func_800F14AC", "func_800F14D4", "func_800F14FC", "func_800F15C4", "func_800F1660", "func_800F16AC", "func_800F1738", "func_800F1800", "func_800F1828", "func_800F1884", "func_800F18FC", "func_800F1988", "func_800F1A88", "func_800F1AFC", "func_800F1B78", "func_800F1CF0", "func_800F1DF4", "func_800F1E28", "func_800F1F0C", "func_800F1F38", "func_800F1FF0", "func_800F2094", "func_800F20BC", "func_800F2108", "func_800F212C", "func_800F214C", "func_800F2168", "func_800F219C", "func_800F21C4", "yaw_init", "yaw_update", "yaw_setUpdateType", "yaw_setVelocityBounded", "yaw_setVelocityUnbounded", "yaw_rotateTimed", "yaw_get", "yaw_getIdeal", "yaw_set", "yaw_setIdeal", "yaw_applyIdeal", "__yaw_update_limited", "__yaw_update_limitless", "bastick_getX", "bastick_distance"]
+stubs = [
+  { callee = "bastick_getAngleRelativeToBanjo", args = ["ptr"], returns = "f32", value = 450.0 },
+]
+notes = "The stick's angle in the view is 450.0."
+
+[[function]]
+original = "func_8009D088"
+rust = "update_turning"
+inputs = [
+  { name = "player", type = "Player*" },
+]
+allow = ["func_8009C128", "func_800EE7F8", "func_800136D0", "func_800137F4", "func_80013818", "func_80013B70", "func_800D8FF8", "func_800D9078", "func_800EE97C", "func_800EEAA4", "func_800EEB40", "func_800EEF94", "func_800EEFD4", "func_800EF04C", "func_800EF2A0", "func_800EF934", "func_800EFA20", "func_800EFA4C", "func_800EFB24", "func_800EFB8C", "func_800EFCD8", "func_800EFD24", "func_800EFE50", "func_800F10B4", "func_800F13F0", "func_800F1574", "func_800F15F8", "func_800F1C98", "func_800F1DCC", "func_800F1E6C", "func_800F1EA4", "mlAbsF", "sqrtf", "func_80013620", "func_80013678", "func_80013728", "func_80013788", "func_80013798", "func_800137AC", "func_800137C4", "func_800137D4", "func_800138BC", "func_8001395C", "func_800139F8", "func_80013A5C", "func_80013A7C", "func_80013AA0", "func_80013AAC", "func_80013ABC", "func_800D8F50", "func_800D8F84", "func_800D8FA0", "func_800D8FEC", "func_800D9004", "func_800D902C", "func_800D9058", "func_800D90A4", "func_800D90F8", "func_800D9154", "func_800D91B8", "func_800D91EC", "func_800EE814", "func_800EE830", "func_800EE84C", "func_800EE88C", "func_800EE8CC", "func_800EE8E8", "func_800EE904", "func_800EE940", "func_800EE9EC", "func_800EEAD4", "func_800EEB9C", "func_800EEBF0", "func_800EEC30", "func_800EEC70", "func_800EECE0", "func_800EED58", "func_800EEDA0", "func_800EEDE8", "func_800EEEA8", "func_800EEF24", "func_800EEFFC", "func_800EF030", "func_800EF080", "func_800EF0B4", "func_800EF11C", "func_800EF174", "func_800EF1B8", "func_800EF214", "func_800EF334", "func_800EF368", "func_800EF3DC", "func_800EF410", "func_800EF49C", "func_800EF4E4", "func_800EF5A0", "func_800EF6A8", "func_800EF7B0", "func_800EF8BC", "func_800EF9A8", "func_800EFA6C", "func_800EFA88", "func_800EFA98", "func_800EFB58", "func_800EFBFC", "func_800EFC7C", "func_800EFD3C", "func_800EFD4C", "func_800EFD60", "func_800EFDE8", "func_800EFED0", "func_800EFFB4", "func_800F0008", "func_800F0064", "func_800F00A4", "func_800F0130", "func_800F018C", "func_800F0274", "func_800F03AC", "func_800F0410", "func_800F0524", "func_800F059C", "func_800F05F8", "func_800F0734", "func_800F0AA4", "func_800F0BD0", "func_800F0C68", "func_800F0CB4", "func_800F0D50", "func_800F0D90", "func_800F0DC0", "func_800F0E00", "func_800F0E28", "func_800F0E44", "func_800F0E7C", "func_800F0EF0", "func_800F0F9C", "func_800F0FC4", "func_800F101C", "func_800F1074", "func_800F1198", "func_800F11E4", "func_800F1214", "func_800F122C", "func_800F1274", "func_800F12D4", "func_800F130C", "func_800F1344", "func_800F13C4", "func_800F1418", "func_800F1434", "func_800F1480", "func_800F14AC", "func_800F14D4", "func_800F14FC", "func_800F15C4", "func_800F1660", "func_800F16AC", "func_800F1738", "func_800F1800", "func_800F1828", "func_800F1884", "func_800F18FC", "func_800F1988", "func_800F1A88", "func_800F1AFC", "func_800F1B78", "func_800F1CF0", "func_800F1DF4", "func_800F1E28", "func_800F1F0C", "func_800F1F38", "func_800F1FF0", "func_800F2094", "func_800F20BC", "func_800F2108", "func_800F212C", "func_800F214C", "func_800F2168", "func_800F219C", "func_800F21C4", "yaw_init", "yaw_update", "yaw_setUpdateType", "yaw_setVelocityBounded", "yaw_setVelocityUnbounded", "yaw_rotateTimed", "yaw_get", "yaw_getIdeal", "yaw_set", "yaw_setIdeal", "yaw_applyIdeal", "__yaw_update_limited", "__yaw_update_limitless", "bastick_getX", "bastick_distance"]
+stubs = [
+  { callee = "bastick_getAngleRelativeToBanjo", args = ["ptr"], returns = "f32", value = -30.0 },
+]
+notes = "The stick's angle in the view is -30.0."
+
+[[function]]
+original = "func_8009D088"
+rust = "update_turning"
+inputs = [
+  { name = "player", type = "Player*" },
+]
+allow = ["func_8009C128", "func_800EE7F8", "func_800136D0", "func_800137F4", "func_80013818", "func_80013B70", "func_800D8FF8", "func_800D9078", "func_800EE97C", "func_800EEAA4", "func_800EEB40", "func_800EEF94", "func_800EEFD4", "func_800EF04C", "func_800EF2A0", "func_800EF934", "func_800EFA20", "func_800EFA4C", "func_800EFB24", "func_800EFB8C", "func_800EFCD8", "func_800EFD24", "func_800EFE50", "func_800F10B4", "func_800F13F0", "func_800F1574", "func_800F15F8", "func_800F1C98", "func_800F1DCC", "func_800F1E6C", "func_800F1EA4", "mlAbsF", "sqrtf", "func_80013620", "func_80013678", "func_80013728", "func_80013788", "func_80013798", "func_800137AC", "func_800137C4", "func_800137D4", "func_800138BC", "func_8001395C", "func_800139F8", "func_80013A5C", "func_80013A7C", "func_80013AA0", "func_80013AAC", "func_80013ABC", "func_800D8F50", "func_800D8F84", "func_800D8FA0", "func_800D8FEC", "func_800D9004", "func_800D902C", "func_800D9058", "func_800D90A4", "func_800D90F8", "func_800D9154", "func_800D91B8", "func_800D91EC", "func_800EE814", "func_800EE830", "func_800EE84C", "func_800EE88C", "func_800EE8CC", "func_800EE8E8", "func_800EE904", "func_800EE940", "func_800EE9EC", "func_800EEAD4", "func_800EEB9C", "func_800EEBF0", "func_800EEC30", "func_800EEC70", "func_800EECE0", "func_800EED58", "func_800EEDA0", "func_800EEDE8", "func_800EEEA8", "func_800EEF24", "func_800EEFFC", "func_800EF030", "func_800EF080", "func_800EF0B4", "func_800EF11C", "func_800EF174", "func_800EF1B8", "func_800EF214", "func_800EF334", "func_800EF368", "func_800EF3DC", "func_800EF410", "func_800EF49C", "func_800EF4E4", "func_800EF5A0", "func_800EF6A8", "func_800EF7B0", "func_800EF8BC", "func_800EF9A8", "func_800EFA6C", "func_800EFA88", "func_800EFA98", "func_800EFB58", "func_800EFBFC", "func_800EFC7C", "func_800EFD3C", "func_800EFD4C", "func_800EFD60", "func_800EFDE8", "func_800EFED0", "func_800EFFB4", "func_800F0008", "func_800F0064", "func_800F00A4", "func_800F0130", "func_800F018C", "func_800F0274", "func_800F03AC", "func_800F0410", "func_800F0524", "func_800F059C", "func_800F05F8", "func_800F0734", "func_800F0AA4", "func_800F0BD0", "func_800F0C68", "func_800F0CB4", "func_800F0D50", "func_800F0D90", "func_800F0DC0", "func_800F0E00", "func_800F0E28", "func_800F0E44", "func_800F0E7C", "func_800F0EF0", "func_800F0F9C", "func_800F0FC4", "func_800F101C", "func_800F1074", "func_800F1198", "func_800F11E4", "func_800F1214", "func_800F122C", "func_800F1274", "func_800F12D4", "func_800F130C", "func_800F1344", "func_800F13C4", "func_800F1418", "func_800F1434", "func_800F1480", "func_800F14AC", "func_800F14D4", "func_800F14FC", "func_800F15C4", "func_800F1660", "func_800F16AC", "func_800F1738", "func_800F1800", "func_800F1828", "func_800F1884", "func_800F18FC", "func_800F1988", "func_800F1A88", "func_800F1AFC", "func_800F1B78", "func_800F1CF0", "func_800F1DF4", "func_800F1E28", "func_800F1F0C", "func_800F1F38", "func_800F1FF0", "func_800F2094", "func_800F20BC", "func_800F2108", "func_800F212C", "func_800F214C", "func_800F2168", "func_800F219C", "func_800F21C4", "yaw_init", "yaw_update", "yaw_setUpdateType", "yaw_setVelocityBounded", "yaw_setVelocityUnbounded", "yaw_rotateTimed", "yaw_get", "yaw_getIdeal", "yaw_set", "yaw_setIdeal", "yaw_applyIdeal", "__yaw_update_limited", "__yaw_update_limitless", "bastick_getX", "bastick_distance"]
+stubs = [
+  { callee = "bastick_getAngleRelativeToBanjo", args = ["ptr"], returns = "f32", value = 45.0 },
+]
+notes = "The stick's angle in the view is 45.0."
+
+[[function]]
+original = "func_8009D088"
+rust = "update_turning"
+inputs = [
+  { name = "player", type = "PlayerTie*" },
+]
+allow = ["func_8009C128", "func_800EE7F8", "func_800136D0", "func_800137F4", "func_80013818", "func_80013B70", "func_800D8FF8", "func_800D9078", "func_800EE97C", "func_800EEAA4", "func_800EEB40", "func_800EEF94", "func_800EEFD4", "func_800EF04C", "func_800EF2A0", "func_800EF934", "func_800EFA20", "func_800EFA4C", "func_800EFB24", "func_800EFB8C", "func_800EFCD8", "func_800EFD24", "func_800EFE50", "func_800F10B4", "func_800F13F0", "func_800F1574", "func_800F15F8", "func_800F1C98", "func_800F1DCC", "func_800F1E6C", "func_800F1EA4", "mlAbsF", "sqrtf", "func_80013620", "func_80013678", "func_80013728", "func_80013788", "func_80013798", "func_800137AC", "func_800137C4", "func_800137D4", "func_800138BC", "func_8001395C", "func_800139F8", "func_80013A5C", "func_80013A7C", "func_80013AA0", "func_80013AAC", "func_80013ABC", "func_800D8F50", "func_800D8F84", "func_800D8FA0", "func_800D8FEC", "func_800D9004", "func_800D902C", "func_800D9058", "func_800D90A4", "func_800D90F8", "func_800D9154", "func_800D91B8", "func_800D91EC", "func_800EE814", "func_800EE830", "func_800EE84C", "func_800EE88C", "func_800EE8CC", "func_800EE8E8", "func_800EE904", "func_800EE940", "func_800EE9EC", "func_800EEAD4", "func_800EEB9C", "func_800EEBF0", "func_800EEC30", "func_800EEC70", "func_800EECE0", "func_800EED58", "func_800EEDA0", "func_800EEDE8", "func_800EEEA8", "func_800EEF24", "func_800EEFFC", "func_800EF030", "func_800EF080", "func_800EF0B4", "func_800EF11C", "func_800EF174", "func_800EF1B8", "func_800EF214", "func_800EF334", "func_800EF368", "func_800EF3DC", "func_800EF410", "func_800EF49C", "func_800EF4E4", "func_800EF5A0", "func_800EF6A8", "func_800EF7B0", "func_800EF8BC", "func_800EF9A8", "func_800EFA6C", "func_800EFA88", "func_800EFA98", "func_800EFB58", "func_800EFBFC", "func_800EFC7C", "func_800EFD3C", "func_800EFD4C", "func_800EFD60", "func_800EFDE8", "func_800EFED0", "func_800EFFB4", "func_800F0008", "func_800F0064", "func_800F00A4", "func_800F0130", "func_800F018C", "func_800F0274", "func_800F03AC", "func_800F0410", "func_800F0524", "func_800F059C", "func_800F05F8", "func_800F0734", "func_800F0AA4", "func_800F0BD0", "func_800F0C68", "func_800F0CB4", "func_800F0D50", "func_800F0D90", "func_800F0DC0", "func_800F0E00", "func_800F0E28", "func_800F0E44", "func_800F0E7C", "func_800F0EF0", "func_800F0F9C", "func_800F0FC4", "func_800F101C", "func_800F1074", "func_800F1198", "func_800F11E4", "func_800F1214", "func_800F122C", "func_800F1274", "func_800F12D4", "func_800F130C", "func_800F1344", "func_800F13C4", "func_800F1418", "func_800F1434", "func_800F1480", "func_800F14AC", "func_800F14D4", "func_800F14FC", "func_800F15C4", "func_800F1660", "func_800F16AC", "func_800F1738", "func_800F1800", "func_800F1828", "func_800F1884", "func_800F18FC", "func_800F1988", "func_800F1A88", "func_800F1AFC", "func_800F1B78", "func_800F1CF0", "func_800F1DF4", "func_800F1E28", "func_800F1F0C", "func_800F1F38", "func_800F1FF0", "func_800F2094", "func_800F20BC", "func_800F2108", "func_800F212C", "func_800F214C", "func_800F2168", "func_800F219C", "func_800F21C4", "yaw_init", "yaw_update", "yaw_setUpdateType", "yaw_setVelocityBounded", "yaw_setVelocityUnbounded", "yaw_rotateTimed", "yaw_get", "yaw_getIdeal", "yaw_set", "yaw_setIdeal", "yaw_applyIdeal", "__yaw_update_limited", "__yaw_update_limitless", "bastick_getX", "bastick_distance"]
+stubs = [
+  { callee = "bastick_getAngleRelativeToBanjo", args = ["ptr"], returns = "f32", value = 90.0 },
+]
+notes = "Modes 7 (the threshold's tie) and 8 (the stick at rest); the stick's angle is 90.0."
+
+[[function]]
+original = "func_8009D088"
+rust = "update_turning"
+inputs = [
+  { name = "player", type = "PlayerTie*" },
+]
+allow = ["func_8009C128", "func_800EE7F8", "func_800136D0", "func_800137F4", "func_80013818", "func_80013B70", "func_800D8FF8", "func_800D9078", "func_800EE97C", "func_800EEAA4", "func_800EEB40", "func_800EEF94", "func_800EEFD4", "func_800EF04C", "func_800EF2A0", "func_800EF934", "func_800EFA20", "func_800EFA4C", "func_800EFB24", "func_800EFB8C", "func_800EFCD8", "func_800EFD24", "func_800EFE50", "func_800F10B4", "func_800F13F0", "func_800F1574", "func_800F15F8", "func_800F1C98", "func_800F1DCC", "func_800F1E6C", "func_800F1EA4", "mlAbsF", "sqrtf", "func_80013620", "func_80013678", "func_80013728", "func_80013788", "func_80013798", "func_800137AC", "func_800137C4", "func_800137D4", "func_800138BC", "func_8001395C", "func_800139F8", "func_80013A5C", "func_80013A7C", "func_80013AA0", "func_80013AAC", "func_80013ABC", "func_800D8F50", "func_800D8F84", "func_800D8FA0", "func_800D8FEC", "func_800D9004", "func_800D902C", "func_800D9058", "func_800D90A4", "func_800D90F8", "func_800D9154", "func_800D91B8", "func_800D91EC", "func_800EE814", "func_800EE830", "func_800EE84C", "func_800EE88C", "func_800EE8CC", "func_800EE8E8", "func_800EE904", "func_800EE940", "func_800EE9EC", "func_800EEAD4", "func_800EEB9C", "func_800EEBF0", "func_800EEC30", "func_800EEC70", "func_800EECE0", "func_800EED58", "func_800EEDA0", "func_800EEDE8", "func_800EEEA8", "func_800EEF24", "func_800EEFFC", "func_800EF030", "func_800EF080", "func_800EF0B4", "func_800EF11C", "func_800EF174", "func_800EF1B8", "func_800EF214", "func_800EF334", "func_800EF368", "func_800EF3DC", "func_800EF410", "func_800EF49C", "func_800EF4E4", "func_800EF5A0", "func_800EF6A8", "func_800EF7B0", "func_800EF8BC", "func_800EF9A8", "func_800EFA6C", "func_800EFA88", "func_800EFA98", "func_800EFB58", "func_800EFBFC", "func_800EFC7C", "func_800EFD3C", "func_800EFD4C", "func_800EFD60", "func_800EFDE8", "func_800EFED0", "func_800EFFB4", "func_800F0008", "func_800F0064", "func_800F00A4", "func_800F0130", "func_800F018C", "func_800F0274", "func_800F03AC", "func_800F0410", "func_800F0524", "func_800F059C", "func_800F05F8", "func_800F0734", "func_800F0AA4", "func_800F0BD0", "func_800F0C68", "func_800F0CB4", "func_800F0D50", "func_800F0D90", "func_800F0DC0", "func_800F0E00", "func_800F0E28", "func_800F0E44", "func_800F0E7C", "func_800F0EF0", "func_800F0F9C", "func_800F0FC4", "func_800F101C", "func_800F1074", "func_800F1198", "func_800F11E4", "func_800F1214", "func_800F122C", "func_800F1274", "func_800F12D4", "func_800F130C", "func_800F1344", "func_800F13C4", "func_800F1418", "func_800F1434", "func_800F1480", "func_800F14AC", "func_800F14D4", "func_800F14FC", "func_800F15C4", "func_800F1660", "func_800F16AC", "func_800F1738", "func_800F1800", "func_800F1828", "func_800F1884", "func_800F18FC", "func_800F1988", "func_800F1A88", "func_800F1AFC", "func_800F1B78", "func_800F1CF0", "func_800F1DF4", "func_800F1E28", "func_800F1F0C", "func_800F1F38", "func_800F1FF0", "func_800F2094", "func_800F20BC", "func_800F2108", "func_800F212C", "func_800F214C", "func_800F2168", "func_800F219C", "func_800F21C4", "yaw_init", "yaw_update", "yaw_setUpdateType", "yaw_setVelocityBounded", "yaw_setVelocityUnbounded", "yaw_rotateTimed", "yaw_get", "yaw_getIdeal", "yaw_set", "yaw_setIdeal", "yaw_applyIdeal", "__yaw_update_limited", "__yaw_update_limitless", "bastick_getX", "bastick_distance"]
+stubs = [
+  { callee = "bastick_getAngleRelativeToBanjo", args = ["ptr"], returns = "f32", value = 270.0 },
+]
+notes = "Modes 7 (the threshold's tie) and 8 (the stick at rest); the stick's angle is 270.0."
+
+[[function]]
+original = "func_8009D088"
+rust = "update_turning"
+inputs = [
+  { name = "player", type = "PlayerTie*" },
+]
+allow = ["func_8009C128", "func_800EE7F8", "func_800136D0", "func_800137F4", "func_80013818", "func_80013B70", "func_800D8FF8", "func_800D9078", "func_800EE97C", "func_800EEAA4", "func_800EEB40", "func_800EEF94", "func_800EEFD4", "func_800EF04C", "func_800EF2A0", "func_800EF934", "func_800EFA20", "func_800EFA4C", "func_800EFB24", "func_800EFB8C", "func_800EFCD8", "func_800EFD24", "func_800EFE50", "func_800F10B4", "func_800F13F0", "func_800F1574", "func_800F15F8", "func_800F1C98", "func_800F1DCC", "func_800F1E6C", "func_800F1EA4", "mlAbsF", "sqrtf", "func_80013620", "func_80013678", "func_80013728", "func_80013788", "func_80013798", "func_800137AC", "func_800137C4", "func_800137D4", "func_800138BC", "func_8001395C", "func_800139F8", "func_80013A5C", "func_80013A7C", "func_80013AA0", "func_80013AAC", "func_80013ABC", "func_800D8F50", "func_800D8F84", "func_800D8FA0", "func_800D8FEC", "func_800D9004", "func_800D902C", "func_800D9058", "func_800D90A4", "func_800D90F8", "func_800D9154", "func_800D91B8", "func_800D91EC", "func_800EE814", "func_800EE830", "func_800EE84C", "func_800EE88C", "func_800EE8CC", "func_800EE8E8", "func_800EE904", "func_800EE940", "func_800EE9EC", "func_800EEAD4", "func_800EEB9C", "func_800EEBF0", "func_800EEC30", "func_800EEC70", "func_800EECE0", "func_800EED58", "func_800EEDA0", "func_800EEDE8", "func_800EEEA8", "func_800EEF24", "func_800EEFFC", "func_800EF030", "func_800EF080", "func_800EF0B4", "func_800EF11C", "func_800EF174", "func_800EF1B8", "func_800EF214", "func_800EF334", "func_800EF368", "func_800EF3DC", "func_800EF410", "func_800EF49C", "func_800EF4E4", "func_800EF5A0", "func_800EF6A8", "func_800EF7B0", "func_800EF8BC", "func_800EF9A8", "func_800EFA6C", "func_800EFA88", "func_800EFA98", "func_800EFB58", "func_800EFBFC", "func_800EFC7C", "func_800EFD3C", "func_800EFD4C", "func_800EFD60", "func_800EFDE8", "func_800EFED0", "func_800EFFB4", "func_800F0008", "func_800F0064", "func_800F00A4", "func_800F0130", "func_800F018C", "func_800F0274", "func_800F03AC", "func_800F0410", "func_800F0524", "func_800F059C", "func_800F05F8", "func_800F0734", "func_800F0AA4", "func_800F0BD0", "func_800F0C68", "func_800F0CB4", "func_800F0D50", "func_800F0D90", "func_800F0DC0", "func_800F0E00", "func_800F0E28", "func_800F0E44", "func_800F0E7C", "func_800F0EF0", "func_800F0F9C", "func_800F0FC4", "func_800F101C", "func_800F1074", "func_800F1198", "func_800F11E4", "func_800F1214", "func_800F122C", "func_800F1274", "func_800F12D4", "func_800F130C", "func_800F1344", "func_800F13C4", "func_800F1418", "func_800F1434", "func_800F1480", "func_800F14AC", "func_800F14D4", "func_800F14FC", "func_800F15C4", "func_800F1660", "func_800F16AC", "func_800F1738", "func_800F1800", "func_800F1828", "func_800F1884", "func_800F18FC", "func_800F1988", "func_800F1A88", "func_800F1AFC", "func_800F1B78", "func_800F1CF0", "func_800F1DF4", "func_800F1E28", "func_800F1F0C", "func_800F1F38", "func_800F1FF0", "func_800F2094", "func_800F20BC", "func_800F2108", "func_800F212C", "func_800F214C", "func_800F2168", "func_800F219C", "func_800F21C4", "yaw_init", "yaw_update", "yaw_setUpdateType", "yaw_setVelocityBounded", "yaw_setVelocityUnbounded", "yaw_rotateTimed", "yaw_get", "yaw_getIdeal", "yaw_set", "yaw_setIdeal", "yaw_applyIdeal", "__yaw_update_limited", "__yaw_update_limitless", "bastick_getX", "bastick_distance"]
+stubs = [
+  { callee = "bastick_getAngleRelativeToBanjo", args = ["ptr"], returns = "f32", value = 0.0 },
+]
+notes = "Modes 7 (the threshold's tie) and 8 (the stick at rest); the stick's angle is 0.0."
+
