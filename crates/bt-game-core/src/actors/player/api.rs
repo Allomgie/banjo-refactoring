@@ -7,6 +7,7 @@
 pub mod actions;
 pub mod main_player;
 pub mod queries;
+pub mod services;
 pub mod state;
 
 use crate::actors::framework::markers::MarkerId;

@@ -318,17 +318,6 @@ stubs = [
 notes = "The main player's slot, then the by-slot original func_800F5378."
 
 [[function]]
-original = "func_8008FE14"
-rust = "held_item"
-returns = "i32"
-inputs = []
-stubs = [
-  { callee = "func_800F54E4", returns = "i32", value = "random", per_call = 4 },
-  { callee = "func_800F5704", args = ["i32"], returns = "i32", value = "random", per_call = 4 },
-]
-notes = "The main player's slot, then the by-slot original func_800F5704."
-
-[[function]]
 original = "func_8008FEC8"
 rust = "main_player_walk_step"
 inputs = []
@@ -451,34 +440,6 @@ stubs = [
   { callee = "func_800F6CC8", args = ["i32"], returns = "i32", value = "random_bool", per_call = 4 },
 ]
 notes = "The main player's slot, then the by-slot original func_800F6CC8."
-
-[[function]]
-original = "func_800902E4"
-rust = "offers_item"
-returns = "i32"
-inputs = [
-  { name = "position", type = "Vec3Block*" },
-  { name = "radius", type = "f32", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0, -1.0] },
-  { name = "item", type = "i32", range = "any", special = [0, 1, -1, 7] },
-  { name = "receiver", type = "i32", range = [0.0, 255.0], special = [0, 1, 255] },
-]
-stubs = [
-  { callee = "func_800F54E4", returns = "i32", value = "random", per_call = 4 },
-  { callee = "func_800F7200", args = ["i32", "f32[3]", "i32", "i32", "i32"], returns = "i32", value = "random_bool", per_call = 4 },
-]
-notes = "The main player's slot, then the by-slot original func_800F7200."
-
-[[function]]
-original = "func_8009032C"
-rust = "main_player_learn_ability"
-inputs = [
-  { name = "ability", type = "i32", range = "any", special = [0, 1, -1, 7] },
-]
-stubs = [
-  { callee = "func_800F54E4", returns = "i32", value = "random", per_call = 4 },
-  { callee = "func_800F739C", args = ["i32", "i32"] },
-]
-notes = "The main player's slot, then the by-slot original func_800F739C."
 
 [[function]]
 original = "func_80090358"

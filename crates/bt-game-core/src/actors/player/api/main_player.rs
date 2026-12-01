@@ -35,6 +35,7 @@
 use super::PlayerWorld;
 use super::actions;
 use super::queries;
+use super::services::BySlotServices;
 use super::state;
 use crate::actors::framework::markers::MarkerId;
 use crate::actors::player::AbilityId;
@@ -99,6 +100,10 @@ pub fn main_player_yaw<W: PlayersState>(world: &W) -> f32 {
 
 /// The by-slot items of the unit that no service trait declares (D-4b-5): a narrow trait, one
 /// required method each, which a test world (and wave 5's world) answers with the owner's body.
+/// The three methods of the rest of `g1/api_by_slot` (the held item's actor id, the offer of an
+/// item and the learning of an ability) are gone: [`held_item`], [`offers_item`] and
+/// [`main_player_learn_ability`] call the by-slot items of [`queries`] and [`actions`] themselves
+/// (PL-25).
 pub trait BySlotWorld {
     /// `func_800F497C`, `_badrone_entrypoint_5` (4c-3: `Drone`). Ends the player's drone walk.
     fn reset_drone_walk_of(&mut self, player: PlayerSlot);
@@ -108,22 +113,6 @@ pub trait BySlotWorld {
     /// `func_800F8200`, `func_800F4524` (4c-2: the lifecycle's `in_transition` word). Stores what
     /// the player is held by.
     fn set_held_of(&mut self, player: PlayerSlot, held: i32);
-    /// `func_800F5704` (rest of g1/api_by_slot, layer L8). The actor id of what the player
-    /// carries; 0 for nothing.
-    fn held_item_of(&mut self, player: PlayerSlot) -> i32;
-    /// `func_800F7200` (rest of g1/api_by_slot, layer L8). Whether the player, within `radius` of
-    /// the point (a negative radius: anywhere), hands the item to the receiver.
-    fn offers_item_of(
-        &mut self,
-        player: PlayerSlot,
-        position: &Vec3,
-        radius: f32,
-        item: i32,
-        receiver: MarkerId,
-    ) -> bool;
-    /// `func_800F739C` (rest of g1/api_by_slot, layer L8). Teaches an ability; the original does
-    /// not use the slot (it announces the ability: `func_800C7074`).
-    fn learn_ability_of(&mut self, player: PlayerSlot, ability: AbilityId);
 }
 
 // ============================================================================= level 3
@@ -457,9 +446,9 @@ pub fn main_player_animation<W: PartyWorld + PlayerWorld>(world: &mut W) -> Anim
 
 /// The actor id of what the main player carries; 0 for nothing.
 #[doc(alias = "func_8008FE14")]
-pub fn held_item<W: PartyWorld + BySlotWorld>(world: &mut W) -> i32 {
+pub fn held_item<W: PartyWorld + PlayersState + BySlotServices>(world: &mut W) -> i32 {
     let main = world.main_player();
-    world.held_item_of(main)
+    queries::held_item_id_of(world, main)
 }
 
 /// Where the main player's first hit sphere is, and its radius.
@@ -559,7 +548,7 @@ pub fn main_player_busy<W: PartyWorld + PlayerWorld>(world: &mut W) -> bool {
 /// Whether the main player, within `radius` of the point (a negative radius: anywhere), hands the
 /// item to the receiver.
 #[doc(alias = "func_800902E4")]
-pub fn offers_item<W: PartyWorld + BySlotWorld>(
+pub fn offers_item<W: PartyWorld + PlayersState + BySlotServices>(
     world: &mut W,
     position: &Vec3,
     radius: f32,
@@ -567,15 +556,19 @@ pub fn offers_item<W: PartyWorld + BySlotWorld>(
     receiver: MarkerId,
 ) -> bool {
     let main = world.main_player();
-    world.offers_item_of(main, position, radius, item, receiver)
+    actions::offers_item_of(world, main, position, radius, item, receiver)
 }
 
 /// Teaches the main player an ability (the original asks for the main player's slot and does not
 /// use it).
 #[doc(alias = "func_8009032C")]
-pub fn main_player_learn_ability<W: PartyWorld + BySlotWorld>(world: &mut W, ability: AbilityId) {
-    let main = world.main_player();
-    world.learn_ability_of(main, ability);
+pub fn main_player_learn_ability<W: PartyWorld + BySlotServices>(
+    world: &mut W,
+    ability: AbilityId,
+) {
+    // The original asks for the main player's slot and does not use it.
+    let _ = world.main_player();
+    actions::learn_ability(world, ability);
 }
 
 /// Resets the main player's drone walk, sets what it does on arrival and has it walk to a target

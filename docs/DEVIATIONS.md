@@ -582,6 +582,10 @@ The starting list comes from the assembly review
 | `overlays/ba/deathmatch.c` `func_80800028_badeathmatch` (`DeathmatchCycle::next`) | The table is indexed from 1: the kind 0 reads the byte in front of the table; the port panics with "deathmatch cycle: kind 0" (N-6, glitch candidate) | latent: the current kind is 0 only after `_7(0)` or `_5` with the egg 0 |
 | `overlays/ba/deathmatch.c` `func_80800028_badeathmatch`, `badeathmatch_entrypoint_5`, `_9`, `_10` | A kind beyond the table (16 bytes) or beyond the block's arrays (8 entries) reads beside them; the port panics with "deathmatch cycle: kind N beyond the table" and "deathmatch ammo: kind N has no entry" (N-7) | latent: the kinds are 1 to 7 |
 | `core2/1E6B900.c` `func_80094390`, `func_80094644` (`update_unlimited_timer`, `init_egg_selection`), `overlays/ba/deathmatch.c` `badeathmatch_entrypoint_9` (`deathmatch_count`) | A timer of 2^31 seconds or more stops the console at the conversion to a whole number; the port panics at `truncate_to_i32` | latent: the timers are at most a few minutes |
+| `core2/1ECE0B0` `func_800F5268` | Tests the address of the other first-person getter instead of calling it, which is always true, so the view 1 is never returned (the port keeps the test: 0, or 2 in mode 3) | none: dead branch | ported (kept) |
+| `core2/1ECE0B0` `func_800F5BF0`, `func_800F5E7C` and the other void items declared `int` | No `return`: the caller sees the callee's result left in the register; the port is `()` and the adapter compares the result the original leaves | unknown | ported (result not kept) |
+| `core2/1ECE0B0` `func_800F6DE0`, `func_800F739C` | Called with K&R declarations without the player's slot (6DE0 takes the point only; 739C ignores its first argument), so a caller's slot is dropped | none: the callers pass what is dropped | ported (kept) |
+| `core2/1ECE0B0` `func_800F5BF0` | The callee overwrites the caller's point with the model's centre before the position is added, so the point passed in is lost | none: the callers pass a scratch point | ported (kept) |
 
 ## 2. Cut content
 
