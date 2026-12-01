@@ -17236,12 +17236,11 @@ summary = "Extra honeycomb health: reads the number of extra health pieces from 
 confidence = "high"
 evidence = "Callers core2/1EAE6C0.c (player_health -> bt_game::actors::player::vitals: max health adds ep0), overlays/ch/honeyb.c (ep0-2, the Honey B upgrade). Callees func_800DA564 / func_800DA7A8 (get/set n bits, core2/1EB3750 -> progress), func_800D517C (health refresh, 1EAE6C0)."
 merge_with = ["core2/1EAE6C0.c", "overlays/ch/honeyb.c"]
-rust_notes = "A pair of methods on Vitals/Progress (`extra_health()`, `add_extra_health(n)`); MAX = 5 const."
+rust_notes = "A pair of methods on Vitals/Progress (`extra_health()`, `add_extra_health(n)`); MAX = 5 const. Wave 4c rest (worker w5, plan g2/vitals): ported extra_health, EXTRA_HEALTH_MAX and add_extra_health (gcextra_entrypoint_0, _1, _2); spec vitals_rest_extra.toml, 0 mismatches in the oracle."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::actors::player::vitals::extra_health"
