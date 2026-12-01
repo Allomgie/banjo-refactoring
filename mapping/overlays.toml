@@ -298,10 +298,10 @@ summary = "Multiplayer first-person shoot-out egg ammo (PlayerState+0x158, alloc
 confidence = "medium"
 evidence = "Allocated in entrypoint_1 if func_800EA068(0x40) (map flag also used by basetup for MP maps 0x182/0x188); func_800FC6B0(_gcegg_entrypoint_2(egg)); messages func_80101238(0x72)/func_80101180(0x1CD,0x76). Callers: core2/1E72180 (init/free/update), 1E72EA0, bs/firstp.c, ch/fpsgame.c, su/multiscore.c."
 merge_with = []
-rust_notes = "Optional component `Option<DeathmatchAmmo>` with `[i16; 8]` ammo and max arrays; the cycling table D_80800550 becomes a const next-egg array."
+rust_notes = "Optional component `Option<DeathmatchAmmo>` with `[i16; 8]` ammo and max arrays; the cycling table D_80800550 becomes a const next-egg array. Wave 4c rest of g6/abilities (worker w2) ported the other thirteen functions (deathmatch_ammo.rs: DeathmatchAmmo, DeathmatchCycle with the table D_80800550 as ROM bytes in Players::deathmatch_cycle, the DeathmatchWorld services; the overlay has no C, ported from the disassembly; spec abilities_deathmatch_ammo.toml); 0 mismatches in the oracle."
 asm_only = []
 open_questions = "Should it move to subsystems::minigame::fps together with ch/fpsgame.c and su/multiscore.c? Depends on how those are mapped."
-status = "planned"
+status = "ported"
 verification = "pure"
 
 [[tu.target]]
@@ -21623,10 +21623,10 @@ summary = "Spend-items helper for player moves: if the player has enough of an i
 confidence = "high"
 evidence = "Callers: core2/bainput.c, overlays/ba/fly.c, overlays/bs/bwhirl.c, overlays/bs/crouch.c. Inventory API func_800D175C/1824/1A04/1C38 (core2/1EAAD80 item_inventory), jingle func_800FC63C(0xF, 0x55F0) (1ED4E30). Source comment names the parameters (failure, success, itemType, amountToRemove)."
 merge_with = ["core2/1EAAD80.c"]
-rust_notes = "`fn try_spend(item, amount) -> bool`; the out-pointer state selection becomes the caller's match on the result."
+rust_notes = "`fn try_spend(item, amount) -> bool`; the out-pointer state selection becomes the caller's match on the result. Wave 4c rest of g6/abilities (worker w2) ported suinv_entrypoint_0 as spend_item (ammo.rs; the five services are the narrow trait SpendWorld; spec abilities_inv.toml); 0 mismatches in the oracle."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 

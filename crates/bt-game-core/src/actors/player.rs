@@ -20,7 +20,7 @@ pub mod vitals;
 use crate::actors::framework::markers::MarkerId;
 use crate::actors::player::abilities::AttackState;
 use crate::actors::player::abilities::carry::Carry;
-use crate::actors::player::abilities::deathmatch_ammo::DeathmatchAmmo;
+use crate::actors::player::abilities::deathmatch_ammo::{DeathmatchAmmo, DeathmatchCycle};
 use crate::actors::player::abilities::egg_selection::EggLists;
 use crate::actors::player::abilities::egg_selection::EggSelection;
 use crate::actors::player::abilities::eggs::aim::EggAim;
@@ -827,6 +827,8 @@ pub struct Players<W: AnimationEvaluator> {
     pub form_data: FormData,
     /// The egg lists per mode (`D_80117E30`; ROM content): group 6.
     pub egg_lists: EggLists,
+    /// The kind after a kind in the deathmatch's cycle (`D_80800550_badeathmatch`; ROM content): group 6.
+    pub deathmatch_cycle: DeathmatchCycle,
     /// `gc/egg`'s table of the egg kinds (ROM content): group 6 (`eggs.md` T4; P2-77).
     pub egg_types: EggTypes,
     /// The taxi pack `D_8012AB70`, kept across maps: group 6 (`taxi_pack.md` T1; P2-77).
@@ -979,6 +981,7 @@ impl<W: AnimationEvaluator> Default for Players<W> {
             air: Default::default(),
             form_data: Default::default(),
             egg_lists: Default::default(),
+            deathmatch_cycle: Default::default(),
             egg_types: Default::default(),
             taxi_pack: Default::default(),
             slot_health: Default::default(),

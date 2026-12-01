@@ -1,0 +1,308 @@
+# Harness specification for bt_game_core::actors::player::abilities::egg_selection
+# (docs/VERIFICATION.md §4; wave 4c rest of g6/abilities, plan g6/abilities.md C16 to C28): the choice of an egg
+# of core2/1E6B900.c.
+#
+# The three lists' kinds are 0 to 7 with the end at the last index: the first search finds the wanted egg or the
+# second the first egg the player has, or none.
+# The TU's own functions run for real (callees = "tu": the option test, the list lookup, the option
+# setter); the egg table's item, selection sound and availability (gcegg_entrypoint_2, _5, _6) and the
+# two reads of the other blocks (bafpctrl_entrypoint_5, baeggfire_entrypoint_8) run for real (allow),
+# every other service is a stub with a drawn answer: the narrow trait EggCycleWorld's methods.
+# The list (D_80117E20) is free.
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+module = "bt_game_core::actors::player::abilities::egg_selection"
+tu = "core2/1E6B900.c"
+verification = "snapshot"
+callees = "tu"
+overlays = ["gcegg", "bafpctrl", "baeggfire"]
+cases = 400
+
+[[layout]]
+name = "PlayerState"
+size = 0x19C
+fields = [
+  { offset = 0x64, type = "ptr", name = "eggs", points_to = "EggBlock" },
+  { offset = 0x6C, type = "ptr", name = "egg_fire", points_to = "EggFire" },
+  { offset = 0x90, type = "ptr", name = "first_person", points_to = "FirstPerson" },
+  { offset = 0x184, type = "i32", name = "slot", range = [0.0, 7.0], special = [0, 1, 7] },
+]
+
+[[layout]]
+name = "EggFire"
+size = 0x10
+fields = [
+  { offset = 0x8, type = "i32", name = "state", range = [-1.0, 3.0], special = [-1, 0, 1, 2, 3] },
+]
+
+[[layout]]
+name = "FirstPerson"
+size = 0x20
+fields = [
+  { offset = 0x14, type = "u8", name = "view", range = [0.0, 2.0], special = [0, 1, 2] },
+]
+
+[[layout]]
+name = "EggBlock"
+size = 0x4
+fields = [
+  { offset = 0x0, type = "u8", name = "mode", range = [0.0, 2.0], special = [0, 1, 2] },
+  { offset = 0x1, type = "u8", name = "index", range = [0.0, 3.0], special = [0, 1, 2, 3] },
+  { offset = 0x2, type = "u8", name = "options", special = [0, 1, 2, 4, 8, 0x10, 0x1F, 0xFF] },
+  { offset = 0x3, type = "u8", name = "hud_phase", range = [0.0, 2.0], special = [0, 1, 2] },
+]
+
+[[layout]]
+name = "EggBlockAnyMode"
+size = 0x4
+fields = [
+  { offset = 0x0, type = "u8", name = "mode", range = [0.0, 3.0], special = [0, 1, 2, 3] },
+  { offset = 0x1, type = "u8", name = "index", range = [0.0, 3.0], special = [0, 1, 2, 3] },
+  { offset = 0x2, type = "u8", name = "options", special = [0, 1, 2, 4, 8, 0x10, 0x1F, 0xFF] },
+  { offset = 0x3, type = "u8", name = "hud_phase", range = [0.0, 2.0], special = [0, 1, 2] },
+]
+
+[[layout]]
+name = "PlayerAnyMode"
+size = 0x19C
+fields = [
+  { offset = 0x64, type = "ptr", name = "eggs", points_to = "EggBlockAnyMode" },
+  { offset = 0x6C, type = "ptr", name = "egg_fire", points_to = "EggFire" },
+  { offset = 0x90, type = "ptr", name = "first_person", points_to = "FirstPerson" },
+  { offset = 0x184, type = "i32", name = "slot", range = [0.0, 7.0], special = [0, 1, 7] },
+]
+
+[[layout]]
+name = "List"
+size = 8
+fields = [
+  { offset = 0, type = "u8", name = "k0", range = [0.0, 7.0], special = [0, 1, 2, 5, 7] },
+  { offset = 1, type = "u8", name = "k1", range = [0.0, 7.0], special = [0, 1, 2, 5, 7] },
+  { offset = 2, type = "u8", name = "k2", range = [0.0, 7.0], special = [0, 1, 2, 5, 7] },
+  { offset = 3, type = "u8", name = "k3", range = [0.0, 7.0], special = [0, 1, 2, 5, 7] },
+  { offset = 4, type = "u8", name = "k4", range = [0.0, 7.0], special = [0, 1, 2, 5, 7] },
+  { offset = 5, type = "u8", name = "k5", range = [0.0, 7.0], special = [0, 1, 2, 5, 7] },
+  { offset = 6, type = "u8", name = "k6", range = [0.0, 7.0], special = [0, 1, 2, 5, 7] },
+  { offset = 7, type = "u8", name = "end", range = [0.0, 0.0] },
+]
+
+[[layout]]
+name = "EggRows"
+size = 112
+fields = [
+  { offset = 2, type = "i16", name = "sound_0", range = [-300.0, 3000.0], special = [0, 1, -1] },
+  { offset = 8, type = "u8", name = "kind_0", special = [0, 1, 2, 3, 4, 5, 6, 7] },
+  { offset = 9, type = "u8", name = "item_0", special = [0, 0x40, 0xFF] },
+  { offset = 10, type = "u8", name = "ability_0", range = [60.0, 60.0] },
+  { offset = 16, type = "i16", name = "sound_1", range = [-300.0, 3000.0], special = [0, 1, -1] },
+  { offset = 22, type = "u8", name = "kind_1", special = [0, 1, 2, 3, 4, 5, 6, 7] },
+  { offset = 23, type = "u8", name = "item_1", special = [0, 0x40, 0xFF] },
+  { offset = 24, type = "u8", name = "ability_1", range = [60.0, 60.0] },
+  { offset = 30, type = "i16", name = "sound_2", range = [-300.0, 3000.0], special = [0, 1, -1] },
+  { offset = 36, type = "u8", name = "kind_2", special = [0, 1, 2, 3, 4, 5, 6, 7] },
+  { offset = 37, type = "u8", name = "item_2", special = [0, 0x40, 0xFF] },
+  { offset = 38, type = "u8", name = "ability_2", special = [0, 0x3C, 0xFF] },
+  { offset = 44, type = "i16", name = "sound_3", range = [-300.0, 3000.0], special = [0, 1, -1] },
+  { offset = 50, type = "u8", name = "kind_3", special = [0, 1, 2, 3, 4, 5, 6, 7] },
+  { offset = 51, type = "u8", name = "item_3", special = [0, 0x40, 0xFF] },
+  { offset = 52, type = "u8", name = "ability_3", special = [0, 0x3C, 0xFF] },
+  { offset = 58, type = "i16", name = "sound_4", range = [-300.0, 3000.0], special = [0, 1, -1] },
+  { offset = 64, type = "u8", name = "kind_4", special = [0, 1, 2, 3, 4, 5, 6, 7] },
+  { offset = 65, type = "u8", name = "item_4", special = [0, 0x40, 0xFF] },
+  { offset = 66, type = "u8", name = "ability_4", special = [0, 0x3C, 0xFF] },
+  { offset = 72, type = "i16", name = "sound_5", range = [-300.0, 3000.0], special = [0, 1, -1] },
+  { offset = 78, type = "u8", name = "kind_5", special = [0, 1, 2, 3, 4, 5, 6, 7] },
+  { offset = 79, type = "u8", name = "item_5", special = [0, 0x40, 0xFF] },
+  { offset = 80, type = "u8", name = "ability_5", special = [0, 0x3C, 0xFF] },
+  { offset = 86, type = "i16", name = "sound_6", range = [-300.0, 3000.0], special = [0, 1, -1] },
+  { offset = 92, type = "u8", name = "kind_6", special = [0, 1, 2, 3, 4, 5, 6, 7] },
+  { offset = 93, type = "u8", name = "item_6", special = [0, 0x40, 0xFF] },
+  { offset = 94, type = "u8", name = "ability_6", special = [0, 0x3C, 0xFF] },
+  { offset = 100, type = "i16", name = "sound_7", range = [-300.0, 3000.0], special = [0, 1, -1] },
+  { offset = 106, type = "u8", name = "kind_7", special = [0, 1, 2, 3, 4, 5, 6, 7] },
+  { offset = 107, type = "u8", name = "item_7", special = [0, 0x40, 0xFF] },
+  { offset = 108, type = "u8", name = "ability_7", special = [0, 0x3C, 0xFF] },
+]
+
+[[state]]
+name = "list_0"
+global = "D_80117E20"
+layout = "List"
+count = 1
+
+[[state]]
+name = "rows"
+global = "D_80800200_gcegg"
+layout = "EggRows"
+count = 1
+
+[[function]]
+original = "func_80094574"
+rust = "select_egg"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "egg", type = "i32", range = [0.0, 7.0], special = [0, 1, 2, 5, 7] },
+]
+allow = ["gcegg_entrypoint_2", "gcegg_entrypoint_5", "gcegg_entrypoint_6", "bafpctrl_entrypoint_5", "baeggfire_entrypoint_8"]
+stubs = [
+  { callee = "func_800C6E38", args = ["i32"], returns = "i32", value = "random_bool" },
+]
+notes = "The wanted egg when the player has it, else the first egg the player has, else the first entry."
+
+[[function]]
+original = "func_80094644"
+rust = "init_egg_selection"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+allow = ["gcegg_entrypoint_2", "gcegg_entrypoint_5", "gcegg_entrypoint_6", "bafpctrl_entrypoint_5", "baeggfire_entrypoint_8"]
+stubs = [
+  { callee = "func_800C6E38", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "_batimer_set", args = ["ptr", "i32", "u32"] },
+  { callee = "func_8009E964", args = [], returns = "u8", value = 1 },
+  { callee = "func_8009E970", args = [], returns = "f32", value = 0.0 },
+]
+notes = "Starts the selection with the handed-over egg 1 and no time."
+
+[[function]]
+original = "func_80094644"
+rust = "init_egg_selection"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+allow = ["gcegg_entrypoint_2", "gcegg_entrypoint_5", "gcegg_entrypoint_6", "bafpctrl_entrypoint_5", "baeggfire_entrypoint_8"]
+stubs = [
+  { callee = "func_800C6E38", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "_batimer_set", args = ["ptr", "i32", "u32"] },
+  { callee = "func_8009E964", args = [], returns = "u8", value = 1 },
+  { callee = "func_8009E970", args = [], returns = "f32", value = 0.5 },
+]
+notes = "Starts the selection with the handed-over egg 1 and a time below one."
+
+[[function]]
+original = "func_80094644"
+rust = "init_egg_selection"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+allow = ["gcegg_entrypoint_2", "gcegg_entrypoint_5", "gcegg_entrypoint_6", "bafpctrl_entrypoint_5", "baeggfire_entrypoint_8"]
+stubs = [
+  { callee = "func_800C6E38", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "_batimer_set", args = ["ptr", "i32", "u32"] },
+  { callee = "func_8009E964", args = [], returns = "u8", value = 1 },
+  { callee = "func_8009E970", args = [], returns = "f32", value = 12.75 },
+]
+notes = "Starts the selection with the handed-over egg 1 and a time."
+
+[[function]]
+original = "func_80094644"
+rust = "init_egg_selection"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+allow = ["gcegg_entrypoint_2", "gcegg_entrypoint_5", "gcegg_entrypoint_6", "bafpctrl_entrypoint_5", "baeggfire_entrypoint_8"]
+stubs = [
+  { callee = "func_800C6E38", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "_batimer_set", args = ["ptr", "i32", "u32"] },
+  { callee = "func_8009E964", args = [], returns = "u8", value = 1 },
+  { callee = "func_8009E970", args = [], returns = "f32", value = -3.5 },
+]
+notes = "Starts the selection with the handed-over egg 1 and a negative time."
+
+[[function]]
+original = "func_80094644"
+rust = "init_egg_selection"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+allow = ["gcegg_entrypoint_2", "gcegg_entrypoint_5", "gcegg_entrypoint_6", "bafpctrl_entrypoint_5", "baeggfire_entrypoint_8"]
+stubs = [
+  { callee = "func_800C6E38", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "_batimer_set", args = ["ptr", "i32", "u32"] },
+  { callee = "func_8009E964", args = [], returns = "u8", value = 5 },
+  { callee = "func_8009E970", args = [], returns = "f32", value = 0.0 },
+]
+notes = "Starts the selection with the handed-over egg 5 and no time."
+
+[[function]]
+original = "func_80094644"
+rust = "init_egg_selection"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+allow = ["gcegg_entrypoint_2", "gcegg_entrypoint_5", "gcegg_entrypoint_6", "bafpctrl_entrypoint_5", "baeggfire_entrypoint_8"]
+stubs = [
+  { callee = "func_800C6E38", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "_batimer_set", args = ["ptr", "i32", "u32"] },
+  { callee = "func_8009E964", args = [], returns = "u8", value = 5 },
+  { callee = "func_8009E970", args = [], returns = "f32", value = 0.5 },
+]
+notes = "Starts the selection with the handed-over egg 5 and a time below one."
+
+[[function]]
+original = "func_80094644"
+rust = "init_egg_selection"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+allow = ["gcegg_entrypoint_2", "gcegg_entrypoint_5", "gcegg_entrypoint_6", "bafpctrl_entrypoint_5", "baeggfire_entrypoint_8"]
+stubs = [
+  { callee = "func_800C6E38", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "_batimer_set", args = ["ptr", "i32", "u32"] },
+  { callee = "func_8009E964", args = [], returns = "u8", value = 5 },
+  { callee = "func_8009E970", args = [], returns = "f32", value = 12.75 },
+]
+notes = "Starts the selection with the handed-over egg 5 and a time."
+
+[[function]]
+original = "func_80094644"
+rust = "init_egg_selection"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+allow = ["gcegg_entrypoint_2", "gcegg_entrypoint_5", "gcegg_entrypoint_6", "bafpctrl_entrypoint_5", "baeggfire_entrypoint_8"]
+stubs = [
+  { callee = "func_800C6E38", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "_batimer_set", args = ["ptr", "i32", "u32"] },
+  { callee = "func_8009E964", args = [], returns = "u8", value = 5 },
+  { callee = "func_8009E970", args = [], returns = "f32", value = -3.5 },
+]
+notes = "Starts the selection with the handed-over egg 5 and a negative time."
+
+[[function]]
+original = "func_80094644"
+rust = "init_egg_selection"
+traps = "float_to_int"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+allow = ["gcegg_entrypoint_2", "gcegg_entrypoint_5", "gcegg_entrypoint_6", "bafpctrl_entrypoint_5", "baeggfire_entrypoint_8"]
+stubs = [
+  { callee = "func_800C6E38", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "_batimer_set", args = ["ptr", "i32", "u32"] },
+  { callee = "func_8009E964", args = [], returns = "u8", value = "random" },
+  { callee = "func_8009E970", args = [], returns = "f32", value = 3.0e9 },
+]
+notes = "A time beyond the integers stops the conversion."
+
+[[layout]]
+name = "ShortList"
+size = 4
+fields = [
+  { offset = 0, type = "u8", name = "k0", range = [0.0, 7.0], special = [0, 1, 2, 5, 7] },
+  { offset = 1, type = "u8", name = "k1", range = [0.0, 7.0], special = [0, 1, 2, 5, 7] },
+  { offset = 2, type = "u8", name = "k2", range = [0.0, 7.0], special = [0, 1, 2, 5, 7] },
+  { offset = 3, type = "u8", name = "end", range = [0.0, 0.0] },
+]
+
+[[state]]
+name = "list_1"
+global = "D_80117E28"
+layout = "ShortList"
+count = 1
+
+[[state]]
+name = "list_2"
+global = "D_80117E2C"
+layout = "ShortList"
+count = 1
