@@ -342,10 +342,10 @@ summary = "Player 'drone' controller (PlayerState+0x54, BK's badrone): requests 
 confidence = "high"
 evidence = "bs_setState(_badata_entrypoint_21/22/23(self)), _bamovegoto_entrypoint_12, baphysics type check 0xC; called from core2/1ECE0B0 (api: goto requests), 1E72EA0 (interrupt handlers), 1E78BF0, 1E66990, ba/duo.c, ba/setup.c, ba/fpctrl.c and ~35 bs overlays (idle states call entrypoint_24/25 for 'return to idle')."
 merge_with = ["overlays/ba/dronemem.c"]
-rust_notes = "The mode byte + parameter fields become `enum DroneRequest { Goto{target, duration, speed}, Bitten(..), ... }`; the callback slot (+0x1C/+0x20) becomes a boxed closure. Wave 4c step K0-a (worker w2, plan g3/drone) ports the drone block accessors (drone.toml, drone_null.toml); 0 mismatches in the oracle. Wave 4c step K1b (worker w5) ported drone (badrone_entrypoint_17, badrone_entrypoint_18, badrone_entrypoint_19, badrone_entrypoint_20, badrone_entrypoint_21, badrone_entrypoint_22, badrone_entrypoint_24, badrone_entrypoint_25, badrone_entrypoint_26, badrone_entrypoint_27, badrone_entrypoint_28, func_80800348_badrone; spec drone_k1b.toml); 0 mismatches in the oracle."
+rust_notes = "The mode byte + parameter fields become `enum DroneRequest { Goto{target, duration, speed}, Bitten(..), ... }`; the callback slot (+0x1C/+0x20) becomes a boxed closure. Wave 4c step K0-a (worker w2, plan g3/drone) ports the drone block accessors (drone.toml, drone_null.toml); 0 mismatches in the oracle. Wave 4c step K1b (worker w5) ported drone (badrone_entrypoint_17, badrone_entrypoint_18, badrone_entrypoint_19, badrone_entrypoint_20, badrone_entrypoint_21, badrone_entrypoint_22, badrone_entrypoint_24, badrone_entrypoint_25, badrone_entrypoint_26, badrone_entrypoint_27, badrone_entrypoint_28, func_80800348_badrone; spec drone_k1b.toml); 0 mismatches in the oracle. Wave 4c rest (worker w2, plan g3/drone) ported the rest: the readers and setters of the block as methods of Drone (badrone_entrypoint_2, _4, _7, _8, _9, _12, _31, _32), call_on_arrival (_6), Player::retarget_walk (_13), the walk requests as walk_to over WalkPace (_14, _15, _16), Player::looks_on_land (_30) and the drone memory's Player::hold_drone_memory / release_drone_memory; specs drone_rest_block.toml, drone_rest_goto.toml and drone_rest_walk.toml; 0 mismatches in the oracle. badrone_entrypoint_0 (the block's size) is dropped."
 asm_only = []
 open_questions = ""
-status = "in_progress"
+status = "ported"
 verification = "snapshot"
 
 [[tu.target]]
@@ -364,12 +364,11 @@ summary = "Per-state heap scratch slot at PlayerState+0x18C for the drone transf
 confidence = "high"
 evidence = "heap_alloc/heap_free only; alloc/free from bs/drone/xform.c, reset (entrypoints 2/3) from core2/1E72180."
 merge_with = ["overlays/ba/drone.c"]
-rust_notes = "Disappears: the xform state's data becomes a field of its state enum variant."
+rust_notes = "Disappears: the xform state's data becomes a field of its state enum variant. Wave 4c rest (worker w2, plan g3/drone): Player::hold_drone_memory (badronemem_entrypoint_0) and Player::release_drone_memory (_1 and _3: the memory is owned, so freeing and clearing are one assignment); spec drone_memory.toml; 0 mismatches in the oracle. badronemem_entrypoint_2 (empty) is dropped."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::actors::player::state_machine::drone"
@@ -1160,12 +1159,11 @@ summary = "Per-state heap scratch slot at PlayerState+0x188 (the 'kazfly' pointe
 confidence = "high"
 evidence = "heap_alloc/heap_free only. Alloc/free from bs/bfly.c, bs/kaz/fly.c, bs/firstp.c, bs/van.c, bs/drone/vanish.c; reset from core2/1E72180."
 merge_with = []
-rust_notes = "Disappears: each state's data becomes a field of its state enum variant / trait object."
+rust_notes = "Disappears: each state's data becomes a field of its state enum variant / trait object. Wave 4c rest (worker w2, plan g3/drone): Player::hold_state_memory (bastatemem_entrypoint_0) and Player::release_state_memory (_1 and _3); spec state_memory.toml; 0 mismatches in the oracle. bastatemem_entrypoint_2 (empty) is dropped."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::actors::player::state_machine::state_memory"

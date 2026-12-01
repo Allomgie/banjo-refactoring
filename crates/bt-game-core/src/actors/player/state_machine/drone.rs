@@ -6,7 +6,11 @@
 //! (`_3`), [`Drone::reset_walk`] (`_5`), [`Drone::set_pass_through`] (`_10`),
 //! [`Drone::set_on_arrival`] (`_11`) and [`Drone::set_look_point`] (`_33`). Step K1b adds the
 //! requests other than a walk: [`request_drone`] (`func_80800348_badrone` and
-//! `badrone_entrypoint_17` to `_29`).
+//! `badrone_entrypoint_17` to `_29`). The rest of the TU (4c rest): the readers and setters
+//! (`_2`, `_4`, `_7`, `_8`, `_9`, `_12`, `_31`, `_32`), [`call_on_arrival`] (`_6`),
+//! [`Player::retarget_walk`] (`_13`), [`walk_to`] (`_14` to `_16`), [`Player::looks_on_land`]
+//! (`_30`) and the drone memory's [`Player::hold_drone_memory`] and
+//! [`Player::release_drone_memory`] (`overlays/ba/dronemem.c`).
 //!
 //! Equivalence decisions:
 //!
@@ -22,12 +26,19 @@
 //!   point or a captor passes it on in the original's register (`$a1`, `$a2`): the variant holds it.
 
 use crate::actors::framework::markers::MarkerId;
+use crate::actors::player::PlayersState;
+use crate::actors::player::abilities::PlayerPositionWorld;
 use crate::actors::player::state_machine::StateTableWorld;
 use crate::actors::player::state_machine::form_data::{
     AnimationTable, FormBounds, FormData, fall_die_state, state_animation,
 };
-use crate::actors::player::{DroneMode, PlayerFlagId, PlayerSlot, PlayerStateId};
+use crate::actors::player::state_machine::{WalkPace, set_state};
+use crate::actors::player::states::memory::DroneMemory;
+use crate::actors::player::{
+    DroneMode, Player, PlayerFlagId, PlayerPhysicsMode, PlayerSlot, PlayerStateId,
+};
 use bt_core::math::vec3::{self, Vec3};
+use bt_render::animation::AnimationEvaluator;
 
 /// drone T1. +0x54, 0x4C bytes.
 pub struct Drone<W> {
@@ -128,6 +139,134 @@ impl<W> Drone<W> {
     pub fn set_look_point(&mut self, point: &Vec3) {
         self.look_point = *point;
     }
+}
+
+impl<W> Drone<W> {
+    /// The point the player looks at (`badrone_entrypoint_2`; the original copies it out).
+    #[doc(alias = "badrone_entrypoint_2")]
+    pub fn look_point(&self) -> Vec3 {
+        self.look_point
+    }
+
+    /// Takes the waiting request as the running mode.
+    #[doc(alias = "badrone_entrypoint_4")]
+    pub fn take_request(&mut self) {
+        self.mode = self.requested;
+    }
+
+    /// The pass-through flag.
+    #[doc(alias = "badrone_entrypoint_7")]
+    pub fn pass_through(&self) -> u8 {
+        self.pass_through
+    }
+
+    /// What a walk asks for: the target, the duration and the speed (`badrone_entrypoint_8`).
+    #[doc(alias = "badrone_entrypoint_8")]
+    pub fn walk_request(&self) -> (Vec3, f32, f32) {
+        (self.target, self.duration, self.speed)
+    }
+
+    /// The rest-on-arrival flag.
+    #[doc(alias = "badrone_entrypoint_9")]
+    pub fn rest_on_arrival(&self) -> u8 {
+        self.rest_on_arrival
+    }
+
+    /// Sets the rest-on-arrival flag (the original stores the low byte of its argument).
+    #[doc(alias = "badrone_entrypoint_12")]
+    pub fn set_rest_on_arrival(&mut self, value: u8) {
+        self.rest_on_arrival = value;
+    }
+
+    /// Whether the drone walks (`badrone_entrypoint_31`).
+    #[doc(alias = "badrone_entrypoint_31")]
+    pub fn is_walking(&self) -> bool {
+        self.mode == DroneMode::WALK
+    }
+
+    /// Clears the request: nothing waits and nothing runs; the other fields keep their bytes
+    /// (`badrone_entrypoint_32` reads the waiting mode after it cleared it).
+    #[doc(alias = "badrone_entrypoint_32")]
+    pub fn reset(&mut self) {
+        self.requested = DroneMode::NONE;
+        self.mode = self.requested;
+    }
+}
+
+/// Calls the arrival hook with its argument and the player (`badrone_entrypoint_6`); nothing is
+/// cleared. The hook and the argument are read before the call.
+#[doc(alias = "badrone_entrypoint_6")]
+pub fn call_on_arrival<W: PlayersState>(world: &mut W, player: PlayerSlot) {
+    let drone = &world.player_mut(player).drone;
+    let (hook, argument) = (drone.on_arrival, drone.on_arrival_argument);
+    if let Some(hook) = hook {
+        hook(world, argument, player);
+    }
+}
+
+impl<W: AnimationEvaluator> Player<W> {
+    /// Moves the target of a walk: stored always; the walk's integrator learns it only if the
+    /// drone walks and the integrator is the walk to a point (`badrone_entrypoint_13`).
+    #[doc(alias = "badrone_entrypoint_13")]
+    pub fn retarget_walk(&mut self, target: &Vec3) {
+        self.drone.target = *target;
+        if self.drone.mode == DroneMode::WALK && self.physics.mode() == PlayerPhysicsMode::GOTO {
+            self.physics.goto.set_destination(target);
+        }
+    }
+
+    /// Whether the player looks and is not in the water (`badrone_entrypoint_30`).
+    #[doc(alias = "badrone_entrypoint_30")]
+    pub fn looks_on_land(&self) -> bool {
+        self.drone.mode == DroneMode::LOOK && self.in_water() == 0
+    }
+
+    /// Holds a drone memory; the old one is dropped (`badronemem_entrypoint_0`).
+    #[doc(alias = "badronemem_entrypoint_0")]
+    pub fn hold_drone_memory(&mut self, memory: DroneMemory) {
+        self.drone_memory = Some(memory);
+    }
+
+    /// Lets go of the drone memory (`badronemem_entrypoint_1`, which frees it, and `_3`, which
+    /// only clears the slot: the memory is owned).
+    #[doc(alias = "badronemem_entrypoint_1")]
+    #[doc(alias = "badronemem_entrypoint_3")]
+    pub fn release_drone_memory(&mut self) {
+        self.drone_memory = None;
+    }
+}
+
+/// How a walk is asked for (`badrone_entrypoint_14`, `_15`, `_16`).
+///
+/// Stores the target, the speed and the duration the pace gives, requests the walk and changes
+/// to the walk's state. The pace by speed as a duration is the distance in the XZ plane over the speed (`func_800EEFFC`);
+/// a speed of 0 with the player on the target is 0 / 0 and gives NaN (outside the domain).
+#[doc(alias = "badrone_entrypoint_14")]
+#[doc(alias = "badrone_entrypoint_15")]
+#[doc(alias = "badrone_entrypoint_16")]
+pub fn walk_to<W: DroneBounds + PlayerPositionWorld>(
+    world: &mut W,
+    player: PlayerSlot,
+    target: &Vec3,
+    pace: WalkPace,
+) {
+    let (speed, duration) = match pace {
+        WalkPace::Speed(speed) => (speed, 0.0),
+        WalkPace::Duration(duration) => (0.0, duration),
+        WalkPace::SpeedAsDuration(speed) => {
+            let position = world.player_position(player);
+            let mut delta = Vec3::ZERO;
+            vec3::subtract(&mut delta, target, &position);
+            (0.0, vec3::length_xz(&delta) / speed)
+        }
+    };
+    let drone = &mut world.player_mut(player).drone;
+    vec3::copy(&mut drone.target, target);
+    drone.speed = speed;
+    drone.duration = duration;
+    drone.requested = DroneMode::WALK;
+    let state = state_animation(world, player, AnimationTable::Walk).state;
+    set_state(world, player, PlayerStateId(i32::from(state)));
 }
 
 /// What the drone requests of the world's players: the look-ups of the form tables and the state
@@ -375,5 +514,31 @@ mod tests {
             (true, -4)
         );
         assert_eq!(drone.look_point, Vec3::new(4.0, 5.0, 6.0));
+    }
+
+    #[test]
+    fn the_request_is_taken_and_cleared() {
+        let mut drone = drone(1);
+        drone.requested = DroneMode::LOOK;
+        drone.take_request();
+        assert_eq!(drone.mode(), DroneMode::LOOK);
+        drone.reset();
+        assert_eq!(
+            (drone.mode, drone.requested),
+            (DroneMode::NONE, DroneMode::NONE)
+        );
+        assert_eq!(drone.duration, 5.0);
+    }
+
+    #[test]
+    fn the_readers_answer_the_fields() {
+        let mut drone = drone(1);
+        assert!(drone.is_walking());
+        assert_eq!(drone.walk_request(), (Vec3::new(1.0, 2.0, 3.0), 5.0, 6.0));
+        assert_eq!((drone.pass_through(), drone.rest_on_arrival()), (7, 2));
+        drone.set_rest_on_arrival(0xFF);
+        assert_eq!(drone.rest_on_arrival(), 0xFF);
+        drone.mode = DroneMode::LOOK;
+        assert!(!drone.is_walking());
     }
 }
