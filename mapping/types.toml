@@ -26901,3 +26901,140 @@ globals = ["D_808004B8_chjujubagfx", "D_808004C4_chjujubagfx"]
 source = "decomp"
 confidence = "medium"
 summary = "The two vectors the spell bag turns its sphere by and offsets it by: the overlay's data D_808004B8_chjujubagfx and D_808004C4_chjujubagfx (ROM content: the world reads them, no value is in the code)."
+
+# Wave 4d step K-S5: the types the first person's memory, tables and view model add
+# (`bt_game_core::actors::player::states::first_person`).
+
+[[type]]
+name = "FirstPersonMemory"
+module = "bt_game::actors::player::states::first_person"
+kind = "struct"
+size = 0x2A8
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The first person's memory (+0x188 of the player, 0x2A8 bytes; the state family's one block, plan s5 T5). The fields K-S5's functions touch are named (the cursor, the fire state, the pitch, the posing flag, the automatic pitch); the other units name the rest, a gap nobody reads is an `unknown_*` field."
+fields_note = "All words of the block by offset, in the order of the original."
+
+[[type]]
+name = "StickTrend"
+module = "bt_game::actors::player::states::first_person"
+kind = "struct"
+size = 0x1C
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T3. One trend record of the stick and the keys (four of them at +0x120 of the memory)."
+
+[[type]]
+name = "MovementMode"
+module = "bt_game::actors::player::states::first_person"
+kind = "enum"
+size = 4
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T4. The movement's mode (+0x19C of the memory): plain, held, strafe, orbit (the four literals of `set_movement_mode`'s callers)."
+
+[[type]]
+name = "AutoPitch"
+module = "bt_game::actors::player::states::first_person"
+kind = "struct"
+size = 0x54
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T6. The automatic pitch's block (+0x254 to +0x2A7 of the memory): the state, the latch, the target, the terrain probe and its classes."
+
+[[type]]
+name = "FirstPersonCharacter"
+module = "bt_game::actors::player::states::first_person"
+kind = "handle"
+size = 1
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The character the first person is played as (the byte `func_800A3280` returns, 0 to 5): the row of every per-character table. A character beyond a table panics (G-2)."
+
+[[type]]
+name = "FirstPersonTables"
+module = "bt_game::actors::player::states::first_person"
+kind = "struct"
+size = "unknown"
+origin = []
+globals = ["src/overlays/bs/firstp.c:D_8080ABF0_bsfirstp", "src/overlays/bs/firstp.c:D_8080A890_bsfirstp", "src/overlays/bs/firstp.c:D_8080B45C_bsfirstp", "src/overlays/bs/firstp.c:D_8080AFB4_bsfirstp", "src/overlays/bs/firstp.c:D_8080AFCC_bsfirstp"]
+source = "decomp"
+confidence = "medium"
+summary = "T9. The per-character tables of the first person (ROM content): the profiles, the view data, the reactions, the scripts and the idle loops. No value is in the code (D-11, R-1.10); the world supplies the tables, the units that read more of them add fields."
+
+[[type]]
+name = "FirstPersonProfile"
+module = "bt_game::actors::player::states::first_person"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "low"
+summary = "One row of the profile table `D_8080ABF0` (ROM content; the words the later units read name its fields)."
+
+[[type]]
+name = "ViewModelData"
+module = "bt_game::actors::player::states::first_person"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "low"
+summary = "One row of the view data table `D_8080A890` (ROM content; the words the later units read name its fields)."
+
+[[type]]
+name = "ReactionSound"
+module = "bt_game::actors::player::states::first_person"
+kind = "struct"
+size = 8
+origin = ["src/overlays/bs/firstp.c:FirstPersonAnimation"]
+source = "decomp"
+confidence = "high"
+summary = "One entry of a character's reaction table (`D_8080B45C`'s rows): the sound, its volume (0 is off) and its pitch. The original's names (`animation`, `enabled`, `duration`) are the argument order of `func_8009DF18`."
+
+[[type]]
+name = "ViewModelTables"
+module = "bt_game::actors::player::states::first_person::viewmodel"
+kind = "struct"
+size = "unknown"
+origin = []
+globals = ["src/overlays/bs/firstp.c:D_8080AFB4_bsfirstp", "src/overlays/bs/firstp.c:D_8080AFCC_bsfirstp"]
+source = "decomp"
+confidence = "medium"
+summary = "T1. The view model's ROM tables the ported functions read: the script per character and the idle loop per character."
+
+[[type]]
+name = "ScriptStep"
+module = "bt_game::actors::player::states::first_person::viewmodel"
+kind = "struct"
+size = 8
+origin = ["src/overlays/bs/firstp.c:FirstPersonScriptStep1612"]
+source = "decomp"
+confidence = "high"
+summary = "T2. A step of a view model script: the animation (0 ends the script, its flags are then the step the script starts again at), the flags (bit 0 holds the animation at its end, bit 1 runs the timer) and the duration."
+
+[[type]]
+name = "IdleLoop"
+module = "bt_game::actors::player::states::first_person::viewmodel"
+kind = "struct"
+size = 8
+origin = []
+globals = ["src/overlays/bs/firstp.c:D_8080AFCC_bsfirstp"]
+source = "decomp"
+confidence = "high"
+summary = "T3. The idle loop of a character (a row of `D_8080AFCC`, ROM content): the animation and its duration."
+
+[[type]]
+name = "CursorRequest"
+module = "bt_game::actors::player::states::first_person::aim"
+kind = "enum"
+size = 4
+origin = []
+source = "porter"
+confidence = "high"
+summary = "What `func_80801B64` asks of the egg cursor (the literals 0 to 3 of its callers): reset, start, suspend, resume. Any other value does nothing in the original; the port's enum has the four."

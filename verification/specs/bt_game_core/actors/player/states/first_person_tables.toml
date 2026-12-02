@@ -1,0 +1,1064 @@
+# Harness specification for the first person's table getters of bt_game_core::actors::player::states::first_person (docs/VERIFICATION.md §4;
+# wave 4d step K-S5, plans s5/first_person.md and s5/viewmodel.md): func_80802458 and func_80802484
+# (FirstPersonTables::profile, view_data) and func_808024DC and func_80802508 (FirstPersonTables::script,
+# idle_loop). Each returns the address of a row of a ROM table, which depends on the overlay's load
+# address: this specification has no `overlay` key and so runs in the link run only, the relocated
+# run of the overlays being the one the other files' functions are checked in. The rows are
+# the build's words ([[rom]]; the adapter's tables are made from them, no value is written here).
+# The player is the record the original is handed: the common block (+0xA0), whose byte +0x2A is the
+# character.
+#
+# Domains [O5; DEVIATIONS row]: the character is 0 to 5 (the tables have six rows; the plan's 1 to 6 is
+# wrong); character 0's script is the table's null word, which the getter returns as it is.
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+module = "bt_game_core::actors::player::states::first_person"
+tu = "overlays/bs/firstp.c"
+overlays = ["bsfirstp"]
+verification = "snapshot"
+callees = "function"
+cases = 400
+
+[[layout]]
+name = "CommonAny"
+size = 0x58
+fields = [
+  { offset = 0x2A, type = "u8", name = "first_person_character", range = [0, 5], special = [0, 1, 2, 3, 4, 5] },
+]
+
+[[layout]]
+name = "PlayerGetter"
+size = 0x19C
+fields = [
+  { offset = 0xA0, type = "ptr", name = "common", points_to = "CommonAny" },
+]
+
+[[rom]]
+name = "profile_pointer_0"
+global = "D_8080ABF0_bsfirstp"
+type = "u32"
+
+[[rom]]
+name = "profile_pointer_1"
+global = "D_8080ABF0_bsfirstp+4"
+type = "u32"
+
+[[rom]]
+name = "profile_pointer_2"
+global = "D_8080ABF0_bsfirstp+8"
+type = "u32"
+
+[[rom]]
+name = "profile_pointer_3"
+global = "D_8080ABF0_bsfirstp+12"
+type = "u32"
+
+[[rom]]
+name = "profile_pointer_4"
+global = "D_8080ABF0_bsfirstp+16"
+type = "u32"
+
+[[rom]]
+name = "profile_pointer_5"
+global = "D_8080ABF0_bsfirstp+20"
+type = "u32"
+
+[[rom]]
+name = "view_data_pointer_0"
+global = "D_8080A890_bsfirstp"
+type = "u32"
+
+[[rom]]
+name = "view_data_pointer_1"
+global = "D_8080A890_bsfirstp+4"
+type = "u32"
+
+[[rom]]
+name = "view_data_pointer_2"
+global = "D_8080A890_bsfirstp+8"
+type = "u32"
+
+[[rom]]
+name = "view_data_pointer_3"
+global = "D_8080A890_bsfirstp+12"
+type = "u32"
+
+[[rom]]
+name = "view_data_pointer_4"
+global = "D_8080A890_bsfirstp+16"
+type = "u32"
+
+[[rom]]
+name = "view_data_pointer_5"
+global = "D_8080A890_bsfirstp+20"
+type = "u32"
+
+[[rom]]
+name = "reaction_pointer_0"
+global = "D_8080B45C_bsfirstp"
+type = "u32"
+
+[[rom]]
+name = "reaction_pointer_1"
+global = "D_8080B45C_bsfirstp+4"
+type = "u32"
+
+[[rom]]
+name = "reaction_pointer_2"
+global = "D_8080B45C_bsfirstp+8"
+type = "u32"
+
+[[rom]]
+name = "reaction_pointer_3"
+global = "D_8080B45C_bsfirstp+12"
+type = "u32"
+
+[[rom]]
+name = "reaction_pointer_4"
+global = "D_8080B45C_bsfirstp+16"
+type = "u32"
+
+[[rom]]
+name = "reaction_pointer_5"
+global = "D_8080B45C_bsfirstp+20"
+type = "u32"
+
+[[rom]]
+name = "reaction_1_0"
+global = "D_8080B280_bsfirstp"
+type = "u32"
+
+[[rom]]
+name = "reaction_1_1"
+global = "D_8080B280_bsfirstp+4"
+type = "u32"
+
+[[rom]]
+name = "reaction_1_2"
+global = "D_8080B280_bsfirstp+8"
+type = "u32"
+
+[[rom]]
+name = "reaction_1_3"
+global = "D_8080B280_bsfirstp+12"
+type = "u32"
+
+[[rom]]
+name = "reaction_1_4"
+global = "D_8080B280_bsfirstp+16"
+type = "u32"
+
+[[rom]]
+name = "reaction_1_5"
+global = "D_8080B280_bsfirstp+20"
+type = "u32"
+
+[[rom]]
+name = "reaction_1_6"
+global = "D_8080B280_bsfirstp+24"
+type = "u32"
+
+[[rom]]
+name = "reaction_1_7"
+global = "D_8080B280_bsfirstp+28"
+type = "u32"
+
+[[rom]]
+name = "reaction_1_8"
+global = "D_8080B280_bsfirstp+32"
+type = "u32"
+
+[[rom]]
+name = "reaction_1_9"
+global = "D_8080B280_bsfirstp+36"
+type = "u32"
+
+[[rom]]
+name = "reaction_1_10"
+global = "D_8080B280_bsfirstp+40"
+type = "u32"
+
+[[rom]]
+name = "reaction_1_11"
+global = "D_8080B280_bsfirstp+44"
+type = "u32"
+
+[[rom]]
+name = "reaction_1_12"
+global = "D_8080B280_bsfirstp+48"
+type = "u32"
+
+[[rom]]
+name = "reaction_1_13"
+global = "D_8080B280_bsfirstp+52"
+type = "u32"
+
+[[rom]]
+name = "reaction_1_14"
+global = "D_8080B280_bsfirstp+56"
+type = "u32"
+
+[[rom]]
+name = "reaction_1_15"
+global = "D_8080B280_bsfirstp+60"
+type = "u32"
+
+[[rom]]
+name = "reaction_1_16"
+global = "D_8080B280_bsfirstp+64"
+type = "u32"
+
+[[rom]]
+name = "reaction_1_17"
+global = "D_8080B280_bsfirstp+68"
+type = "u32"
+
+[[rom]]
+name = "reaction_1_18"
+global = "D_8080B280_bsfirstp+72"
+type = "u32"
+
+[[rom]]
+name = "reaction_1_19"
+global = "D_8080B280_bsfirstp+76"
+type = "u32"
+
+[[rom]]
+name = "reaction_1_20"
+global = "D_8080B280_bsfirstp+80"
+type = "u32"
+
+[[rom]]
+name = "reaction_1_21"
+global = "D_8080B280_bsfirstp+84"
+type = "u32"
+
+[[rom]]
+name = "reaction_2_0"
+global = "D_8080B2E0_bsfirstp"
+type = "u32"
+
+[[rom]]
+name = "reaction_2_1"
+global = "D_8080B2E0_bsfirstp+4"
+type = "u32"
+
+[[rom]]
+name = "reaction_2_2"
+global = "D_8080B2E0_bsfirstp+8"
+type = "u32"
+
+[[rom]]
+name = "reaction_2_3"
+global = "D_8080B2E0_bsfirstp+12"
+type = "u32"
+
+[[rom]]
+name = "reaction_2_4"
+global = "D_8080B2E0_bsfirstp+16"
+type = "u32"
+
+[[rom]]
+name = "reaction_2_5"
+global = "D_8080B2E0_bsfirstp+20"
+type = "u32"
+
+[[rom]]
+name = "reaction_2_6"
+global = "D_8080B2E0_bsfirstp+24"
+type = "u32"
+
+[[rom]]
+name = "reaction_2_7"
+global = "D_8080B2E0_bsfirstp+28"
+type = "u32"
+
+[[rom]]
+name = "reaction_2_8"
+global = "D_8080B2E0_bsfirstp+32"
+type = "u32"
+
+[[rom]]
+name = "reaction_2_9"
+global = "D_8080B2E0_bsfirstp+36"
+type = "u32"
+
+[[rom]]
+name = "reaction_2_10"
+global = "D_8080B2E0_bsfirstp+40"
+type = "u32"
+
+[[rom]]
+name = "reaction_2_11"
+global = "D_8080B2E0_bsfirstp+44"
+type = "u32"
+
+[[rom]]
+name = "reaction_2_12"
+global = "D_8080B2E0_bsfirstp+48"
+type = "u32"
+
+[[rom]]
+name = "reaction_2_13"
+global = "D_8080B2E0_bsfirstp+52"
+type = "u32"
+
+[[rom]]
+name = "reaction_2_14"
+global = "D_8080B2E0_bsfirstp+56"
+type = "u32"
+
+[[rom]]
+name = "reaction_2_15"
+global = "D_8080B2E0_bsfirstp+60"
+type = "u32"
+
+[[rom]]
+name = "reaction_2_16"
+global = "D_8080B2E0_bsfirstp+64"
+type = "u32"
+
+[[rom]]
+name = "reaction_2_17"
+global = "D_8080B2E0_bsfirstp+68"
+type = "u32"
+
+[[rom]]
+name = "reaction_2_18"
+global = "D_8080B2E0_bsfirstp+72"
+type = "u32"
+
+[[rom]]
+name = "reaction_2_19"
+global = "D_8080B2E0_bsfirstp+76"
+type = "u32"
+
+[[rom]]
+name = "reaction_2_20"
+global = "D_8080B2E0_bsfirstp+80"
+type = "u32"
+
+[[rom]]
+name = "reaction_2_21"
+global = "D_8080B2E0_bsfirstp+84"
+type = "u32"
+
+[[rom]]
+name = "reaction_3_0"
+global = "D_8080B340_bsfirstp"
+type = "u32"
+
+[[rom]]
+name = "reaction_3_1"
+global = "D_8080B340_bsfirstp+4"
+type = "u32"
+
+[[rom]]
+name = "reaction_3_2"
+global = "D_8080B340_bsfirstp+8"
+type = "u32"
+
+[[rom]]
+name = "reaction_3_3"
+global = "D_8080B340_bsfirstp+12"
+type = "u32"
+
+[[rom]]
+name = "reaction_3_4"
+global = "D_8080B340_bsfirstp+16"
+type = "u32"
+
+[[rom]]
+name = "reaction_3_5"
+global = "D_8080B340_bsfirstp+20"
+type = "u32"
+
+[[rom]]
+name = "reaction_3_6"
+global = "D_8080B340_bsfirstp+24"
+type = "u32"
+
+[[rom]]
+name = "reaction_3_7"
+global = "D_8080B340_bsfirstp+28"
+type = "u32"
+
+[[rom]]
+name = "reaction_3_8"
+global = "D_8080B340_bsfirstp+32"
+type = "u32"
+
+[[rom]]
+name = "reaction_3_9"
+global = "D_8080B340_bsfirstp+36"
+type = "u32"
+
+[[rom]]
+name = "reaction_3_10"
+global = "D_8080B340_bsfirstp+40"
+type = "u32"
+
+[[rom]]
+name = "reaction_3_11"
+global = "D_8080B340_bsfirstp+44"
+type = "u32"
+
+[[rom]]
+name = "reaction_3_12"
+global = "D_8080B340_bsfirstp+48"
+type = "u32"
+
+[[rom]]
+name = "reaction_3_13"
+global = "D_8080B340_bsfirstp+52"
+type = "u32"
+
+[[rom]]
+name = "reaction_3_14"
+global = "D_8080B340_bsfirstp+56"
+type = "u32"
+
+[[rom]]
+name = "reaction_3_15"
+global = "D_8080B340_bsfirstp+60"
+type = "u32"
+
+[[rom]]
+name = "reaction_3_16"
+global = "D_8080B340_bsfirstp+64"
+type = "u32"
+
+[[rom]]
+name = "reaction_3_17"
+global = "D_8080B340_bsfirstp+68"
+type = "u32"
+
+[[rom]]
+name = "reaction_3_18"
+global = "D_8080B340_bsfirstp+72"
+type = "u32"
+
+[[rom]]
+name = "reaction_3_19"
+global = "D_8080B340_bsfirstp+76"
+type = "u32"
+
+[[rom]]
+name = "reaction_3_20"
+global = "D_8080B340_bsfirstp+80"
+type = "u32"
+
+[[rom]]
+name = "reaction_3_21"
+global = "D_8080B340_bsfirstp+84"
+type = "u32"
+
+[[rom]]
+name = "reaction_4_0"
+global = "D_8080B3A0_bsfirstp"
+type = "u32"
+
+[[rom]]
+name = "reaction_4_1"
+global = "D_8080B3A0_bsfirstp+4"
+type = "u32"
+
+[[rom]]
+name = "reaction_4_2"
+global = "D_8080B3A0_bsfirstp+8"
+type = "u32"
+
+[[rom]]
+name = "reaction_4_3"
+global = "D_8080B3A0_bsfirstp+12"
+type = "u32"
+
+[[rom]]
+name = "reaction_4_4"
+global = "D_8080B3A0_bsfirstp+16"
+type = "u32"
+
+[[rom]]
+name = "reaction_4_5"
+global = "D_8080B3A0_bsfirstp+20"
+type = "u32"
+
+[[rom]]
+name = "reaction_4_6"
+global = "D_8080B3A0_bsfirstp+24"
+type = "u32"
+
+[[rom]]
+name = "reaction_4_7"
+global = "D_8080B3A0_bsfirstp+28"
+type = "u32"
+
+[[rom]]
+name = "reaction_4_8"
+global = "D_8080B3A0_bsfirstp+32"
+type = "u32"
+
+[[rom]]
+name = "reaction_4_9"
+global = "D_8080B3A0_bsfirstp+36"
+type = "u32"
+
+[[rom]]
+name = "reaction_4_10"
+global = "D_8080B3A0_bsfirstp+40"
+type = "u32"
+
+[[rom]]
+name = "reaction_4_11"
+global = "D_8080B3A0_bsfirstp+44"
+type = "u32"
+
+[[rom]]
+name = "reaction_4_12"
+global = "D_8080B3A0_bsfirstp+48"
+type = "u32"
+
+[[rom]]
+name = "reaction_4_13"
+global = "D_8080B3A0_bsfirstp+52"
+type = "u32"
+
+[[rom]]
+name = "reaction_4_14"
+global = "D_8080B3A0_bsfirstp+56"
+type = "u32"
+
+[[rom]]
+name = "reaction_4_15"
+global = "D_8080B3A0_bsfirstp+60"
+type = "u32"
+
+[[rom]]
+name = "reaction_4_16"
+global = "D_8080B3A0_bsfirstp+64"
+type = "u32"
+
+[[rom]]
+name = "reaction_4_17"
+global = "D_8080B3A0_bsfirstp+68"
+type = "u32"
+
+[[rom]]
+name = "reaction_4_18"
+global = "D_8080B3A0_bsfirstp+72"
+type = "u32"
+
+[[rom]]
+name = "reaction_4_19"
+global = "D_8080B3A0_bsfirstp+76"
+type = "u32"
+
+[[rom]]
+name = "reaction_4_20"
+global = "D_8080B3A0_bsfirstp+80"
+type = "u32"
+
+[[rom]]
+name = "reaction_4_21"
+global = "D_8080B3A0_bsfirstp+84"
+type = "u32"
+
+[[rom]]
+name = "reaction_5_0"
+global = "D_8080B400_bsfirstp"
+type = "u32"
+
+[[rom]]
+name = "reaction_5_1"
+global = "D_8080B400_bsfirstp+4"
+type = "u32"
+
+[[rom]]
+name = "reaction_5_2"
+global = "D_8080B400_bsfirstp+8"
+type = "u32"
+
+[[rom]]
+name = "reaction_5_3"
+global = "D_8080B400_bsfirstp+12"
+type = "u32"
+
+[[rom]]
+name = "reaction_5_4"
+global = "D_8080B400_bsfirstp+16"
+type = "u32"
+
+[[rom]]
+name = "reaction_5_5"
+global = "D_8080B400_bsfirstp+20"
+type = "u32"
+
+[[rom]]
+name = "reaction_5_6"
+global = "D_8080B400_bsfirstp+24"
+type = "u32"
+
+[[rom]]
+name = "reaction_5_7"
+global = "D_8080B400_bsfirstp+28"
+type = "u32"
+
+[[rom]]
+name = "reaction_5_8"
+global = "D_8080B400_bsfirstp+32"
+type = "u32"
+
+[[rom]]
+name = "reaction_5_9"
+global = "D_8080B400_bsfirstp+36"
+type = "u32"
+
+[[rom]]
+name = "reaction_5_10"
+global = "D_8080B400_bsfirstp+40"
+type = "u32"
+
+[[rom]]
+name = "reaction_5_11"
+global = "D_8080B400_bsfirstp+44"
+type = "u32"
+
+[[rom]]
+name = "reaction_5_12"
+global = "D_8080B400_bsfirstp+48"
+type = "u32"
+
+[[rom]]
+name = "reaction_5_13"
+global = "D_8080B400_bsfirstp+52"
+type = "u32"
+
+[[rom]]
+name = "reaction_5_14"
+global = "D_8080B400_bsfirstp+56"
+type = "u32"
+
+[[rom]]
+name = "reaction_5_15"
+global = "D_8080B400_bsfirstp+60"
+type = "u32"
+
+[[rom]]
+name = "reaction_5_16"
+global = "D_8080B400_bsfirstp+64"
+type = "u32"
+
+[[rom]]
+name = "reaction_5_17"
+global = "D_8080B400_bsfirstp+68"
+type = "u32"
+
+[[rom]]
+name = "reaction_5_18"
+global = "D_8080B400_bsfirstp+72"
+type = "u32"
+
+[[rom]]
+name = "reaction_5_19"
+global = "D_8080B400_bsfirstp+76"
+type = "u32"
+
+[[rom]]
+name = "reaction_5_20"
+global = "D_8080B400_bsfirstp+80"
+type = "u32"
+
+[[rom]]
+name = "reaction_5_21"
+global = "D_8080B400_bsfirstp+84"
+type = "u32"
+
+[[rom]]
+name = "script_pointer_0"
+global = "D_8080AFB4_bsfirstp"
+type = "u32"
+
+[[rom]]
+name = "script_pointer_1"
+global = "D_8080AFB4_bsfirstp+4"
+type = "u32"
+
+[[rom]]
+name = "script_pointer_2"
+global = "D_8080AFB4_bsfirstp+8"
+type = "u32"
+
+[[rom]]
+name = "script_pointer_3"
+global = "D_8080AFB4_bsfirstp+12"
+type = "u32"
+
+[[rom]]
+name = "script_pointer_4"
+global = "D_8080AFB4_bsfirstp+16"
+type = "u32"
+
+[[rom]]
+name = "script_pointer_5"
+global = "D_8080AFB4_bsfirstp+20"
+type = "u32"
+
+[[rom]]
+name = "script_aee4_0"
+global = "D_8080AEE4_bsfirstp"
+type = "u32"
+
+[[rom]]
+name = "script_aee4_1"
+global = "D_8080AEE4_bsfirstp+4"
+type = "u32"
+
+[[rom]]
+name = "script_aee4_2"
+global = "D_8080AEE4_bsfirstp+8"
+type = "u32"
+
+[[rom]]
+name = "script_aee4_3"
+global = "D_8080AEE4_bsfirstp+12"
+type = "u32"
+
+[[rom]]
+name = "script_aee4_4"
+global = "D_8080AEE4_bsfirstp+16"
+type = "u32"
+
+[[rom]]
+name = "script_aee4_5"
+global = "D_8080AEE4_bsfirstp+20"
+type = "u32"
+
+[[rom]]
+name = "script_aee4_6"
+global = "D_8080AEE4_bsfirstp+24"
+type = "u32"
+
+[[rom]]
+name = "script_aee4_7"
+global = "D_8080AEE4_bsfirstp+28"
+type = "u32"
+
+[[rom]]
+name = "script_aee4_8"
+global = "D_8080AEE4_bsfirstp+32"
+type = "u32"
+
+[[rom]]
+name = "script_aee4_9"
+global = "D_8080AEE4_bsfirstp+36"
+type = "u32"
+
+[[rom]]
+name = "script_aee4_10"
+global = "D_8080AEE4_bsfirstp+40"
+type = "u32"
+
+[[rom]]
+name = "script_aee4_11"
+global = "D_8080AEE4_bsfirstp+44"
+type = "u32"
+
+[[rom]]
+name = "script_aee4_12"
+global = "D_8080AEE4_bsfirstp+48"
+type = "u32"
+
+[[rom]]
+name = "script_aee4_13"
+global = "D_8080AEE4_bsfirstp+52"
+type = "u32"
+
+[[rom]]
+name = "script_aee4_14"
+global = "D_8080AEE4_bsfirstp+56"
+type = "u32"
+
+[[rom]]
+name = "script_aee4_15"
+global = "D_8080AEE4_bsfirstp+60"
+type = "u32"
+
+[[rom]]
+name = "script_aee4_16"
+global = "D_8080AEE4_bsfirstp+64"
+type = "u32"
+
+[[rom]]
+name = "script_aee4_17"
+global = "D_8080AEE4_bsfirstp+68"
+type = "u32"
+
+[[rom]]
+name = "script_aee4_18"
+global = "D_8080AEE4_bsfirstp+72"
+type = "u32"
+
+[[rom]]
+name = "script_aee4_19"
+global = "D_8080AEE4_bsfirstp+76"
+type = "u32"
+
+[[rom]]
+name = "script_af34_0"
+global = "D_8080AF34_bsfirstp"
+type = "u32"
+
+[[rom]]
+name = "script_af34_1"
+global = "D_8080AF34_bsfirstp+4"
+type = "u32"
+
+[[rom]]
+name = "script_af34_2"
+global = "D_8080AF34_bsfirstp+8"
+type = "u32"
+
+[[rom]]
+name = "script_af34_3"
+global = "D_8080AF34_bsfirstp+12"
+type = "u32"
+
+[[rom]]
+name = "script_af34_4"
+global = "D_8080AF34_bsfirstp+16"
+type = "u32"
+
+[[rom]]
+name = "script_af34_5"
+global = "D_8080AF34_bsfirstp+20"
+type = "u32"
+
+[[rom]]
+name = "script_af4c_0"
+global = "D_8080AF4C_bsfirstp"
+type = "u32"
+
+[[rom]]
+name = "script_af4c_1"
+global = "D_8080AF4C_bsfirstp+4"
+type = "u32"
+
+[[rom]]
+name = "script_af4c_2"
+global = "D_8080AF4C_bsfirstp+8"
+type = "u32"
+
+[[rom]]
+name = "script_af4c_3"
+global = "D_8080AF4C_bsfirstp+12"
+type = "u32"
+
+[[rom]]
+name = "script_af4c_4"
+global = "D_8080AF4C_bsfirstp+16"
+type = "u32"
+
+[[rom]]
+name = "script_af4c_5"
+global = "D_8080AF4C_bsfirstp+20"
+type = "u32"
+
+[[rom]]
+name = "script_af64_0"
+global = "D_8080AF64_bsfirstp"
+type = "u32"
+
+[[rom]]
+name = "script_af64_1"
+global = "D_8080AF64_bsfirstp+4"
+type = "u32"
+
+[[rom]]
+name = "script_af64_2"
+global = "D_8080AF64_bsfirstp+8"
+type = "u32"
+
+[[rom]]
+name = "script_af64_3"
+global = "D_8080AF64_bsfirstp+12"
+type = "u32"
+
+[[rom]]
+name = "script_af64_4"
+global = "D_8080AF64_bsfirstp+16"
+type = "u32"
+
+[[rom]]
+name = "script_af64_5"
+global = "D_8080AF64_bsfirstp+20"
+type = "u32"
+
+[[rom]]
+name = "script_af64_6"
+global = "D_8080AF64_bsfirstp+24"
+type = "u32"
+
+[[rom]]
+name = "script_af64_7"
+global = "D_8080AF64_bsfirstp+28"
+type = "u32"
+
+[[rom]]
+name = "script_af64_8"
+global = "D_8080AF64_bsfirstp+32"
+type = "u32"
+
+[[rom]]
+name = "script_af64_9"
+global = "D_8080AF64_bsfirstp+36"
+type = "u32"
+
+[[rom]]
+name = "script_af64_10"
+global = "D_8080AF64_bsfirstp+40"
+type = "u32"
+
+[[rom]]
+name = "script_af64_11"
+global = "D_8080AF64_bsfirstp+44"
+type = "u32"
+
+[[rom]]
+name = "script_af64_12"
+global = "D_8080AF64_bsfirstp+48"
+type = "u32"
+
+[[rom]]
+name = "script_af64_13"
+global = "D_8080AF64_bsfirstp+52"
+type = "u32"
+
+[[rom]]
+name = "script_af64_14"
+global = "D_8080AF64_bsfirstp+56"
+type = "u32"
+
+[[rom]]
+name = "script_af64_15"
+global = "D_8080AF64_bsfirstp+60"
+type = "u32"
+
+[[rom]]
+name = "script_af64_16"
+global = "D_8080AF64_bsfirstp+64"
+type = "u32"
+
+[[rom]]
+name = "script_af64_17"
+global = "D_8080AF64_bsfirstp+68"
+type = "u32"
+
+[[rom]]
+name = "script_af64_18"
+global = "D_8080AF64_bsfirstp+72"
+type = "u32"
+
+[[rom]]
+name = "script_af64_19"
+global = "D_8080AF64_bsfirstp+76"
+type = "u32"
+
+[[rom]]
+name = "idle_loop_0"
+global = "D_8080AFCC_bsfirstp"
+type = "u32"
+
+[[rom]]
+name = "idle_loop_1"
+global = "D_8080AFCC_bsfirstp+4"
+type = "u32"
+
+[[rom]]
+name = "idle_loop_2"
+global = "D_8080AFCC_bsfirstp+8"
+type = "u32"
+
+[[rom]]
+name = "idle_loop_3"
+global = "D_8080AFCC_bsfirstp+12"
+type = "u32"
+
+[[rom]]
+name = "idle_loop_4"
+global = "D_8080AFCC_bsfirstp+16"
+type = "u32"
+
+[[rom]]
+name = "idle_loop_5"
+global = "D_8080AFCC_bsfirstp+20"
+type = "u32"
+
+[[rom]]
+name = "idle_loop_6"
+global = "D_8080AFCC_bsfirstp+24"
+type = "u32"
+
+[[rom]]
+name = "idle_loop_7"
+global = "D_8080AFCC_bsfirstp+28"
+type = "u32"
+
+[[rom]]
+name = "idle_loop_8"
+global = "D_8080AFCC_bsfirstp+32"
+type = "u32"
+
+[[rom]]
+name = "idle_loop_9"
+global = "D_8080AFCC_bsfirstp+36"
+type = "u32"
+
+[[rom]]
+name = "idle_loop_10"
+global = "D_8080AFCC_bsfirstp+40"
+type = "u32"
+
+[[rom]]
+name = "idle_loop_11"
+global = "D_8080AFCC_bsfirstp+44"
+type = "u32"
+
+[[function]]
+original = "func_80802458_bsfirstp"
+rust = "FirstPersonTables::profile"
+returns = "u32"
+inputs = [
+  { name = "player", type = "PlayerGetter*" },
+]
+allow = ["func_800A3280"]
+notes = "The character's profile row."
+
+[[function]]
+original = "func_80802484_bsfirstp"
+rust = "FirstPersonTables::view_data"
+returns = "u32"
+inputs = [
+  { name = "player", type = "PlayerGetter*" },
+]
+allow = ["func_800A3280"]
+notes = "The character's view data row."
+
+[[function]]
+original = "func_808024DC_bsfirstp"
+rust = "FirstPersonTables::script"
+returns = "u32"
+inputs = [
+  { name = "player", type = "PlayerGetter*" },
+]
+allow = ["func_800A3280"]
+notes = "The character's script row (0 for character 0)."
+
+[[function]]
+original = "func_80802508_bsfirstp"
+rust = "FirstPersonTables::idle_loop"
+returns = "u32"
+inputs = [
+  { name = "player", type = "PlayerGetter*" },
+]
+allow = ["func_800A3280"]
+notes = "The character's idle loop row."

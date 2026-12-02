@@ -1,0 +1,1519 @@
+# Harness specification for bt_game_core::actors::player::states::first_person::viewmodel (docs/VERIFICATION.md §4; wave 4d step K-S5, plan
+# s5/viewmodel.md): the view model of the first person (overlays/bs/firstp.c): the plays and the hold
+# of the second animation controller, the posing flag, the script's start, step and stop, the idle
+# loop and the two tables the script and the idle loop read. The player is the record the original is
+# handed: the animation block (+0x04: the primary controller +0x00 and the second +0x3C), the common
+# block (+0xA0: the character byte +0x2A), the scratch words of the script (+0x15C the phase, +0x160
+# the next step, +0x16C the timer) and the first person's memory (+0x188: the posing word +0x28). The
+# tables are the build's words ([[rom]]; the adapter's tables are made from them, no value is written
+# here); a table's getter returns the ROM word of the row. The controller functions of core2/anctrl.c
+# run for real (allow) with the pose pool, the frame time and the default mode flag as in
+# animation.toml; the heap is served (I11); the asset cache and the pose library are stubs.
+#
+# Domains [O5; DEVIATIONS row]: the character is 0 to 5 (the tables have six rows) for the getters,
+# 1 to 5 for the script's functions (character 0's script is the table's null: the original reads
+# through NULL, the port panics). The script's next step is one before the last of the row (the rows
+# end with a step without an animation): 0 to 8 for the two rows of ten steps, 0 to 1 for the rows of
+# three. The animations of the play helpers are the pose library's (0 to 33).
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+module = "bt_game_core::actors::player::states::first_person::viewmodel"
+tu = "overlays/bs/firstp.c"
+overlay = "bsfirstp"
+verification = "snapshot"
+callees = "function"
+cases = 300
+
+[heap]
+alloc = "heap_alloc"
+realloc = "heap_realloc"
+free = "heap_free"
+
+[[state]]
+name = "pool"
+global = "D_80126CC0"
+layout = "PoolHeader"
+
+[[state]]
+name = "frame_delta"
+global = "D_8012C760"
+type = "f32"
+range = [0.0166, 0.25]
+special = [0.016666668, 0.033333335, 0.05, 0.25]
+
+[[state]]
+name = "default_mode_flag"
+global = "D_801275E0"
+type = "u8"
+special = [0, 1, 0x80, 0xFF]
+
+[[layout]]
+name = "CommonAny"
+size = 0x58
+fields = [
+  { offset = 0x2A, type = "u8", name = "first_person_character", range = [0, 5], special = [0, 1, 2, 3, 4, 5] },
+]
+
+[[layout]]
+name = "CommonScripted"
+size = 0x58
+fields = [
+  { offset = 0x2A, type = "u8", name = "first_person_character", range = [1, 5], special = [1, 2, 3, 4, 5] },
+]
+
+[[layout]]
+name = "CommonLong1"
+size = 0x58
+fields = [
+  { offset = 0x2A, type = "u8", name = "first_person_character", range = [1, 1], special = [1] },
+]
+
+[[layout]]
+name = "CommonLong5"
+size = 0x58
+fields = [
+  { offset = 0x2A, type = "u8", name = "first_person_character", range = [5, 5], special = [5] },
+]
+
+[[layout]]
+name = "CommonShort"
+size = 0x58
+fields = [
+  { offset = 0x2A, type = "u8", name = "first_person_character", range = [2, 4], special = [2, 3, 4] },
+]
+
+[[layout]]
+name = "PlayerAny"
+size = 0x19C
+fields = [
+  { offset = 0x04, type = "ptr", name = "anim", points_to = "AnimBlock" },
+  { offset = 0xA0, type = "ptr", name = "common", points_to = "CommonAny" },
+  { offset = 0x15C, type = "u32", name = "script_phase", range = [0, 3], special = [0, 1, 2] },
+  { offset = 0x160, type = "u32", name = "script_index", range = [0, 8], special = [0, 1] },
+  { offset = 0x16C, type = "f32", name = "script_timer", range = [-1.0, 10.0], special = [0.0, -0.0, 5.0] },
+  { offset = 0x188, type = "ptr", name = "memory", points_to = "FirstPersonMemory" },
+]
+
+[[layout]]
+name = "PlayerScripted"
+size = 0x19C
+fields = [
+  { offset = 0x04, type = "ptr", name = "anim", points_to = "AnimBlock" },
+  { offset = 0xA0, type = "ptr", name = "common", points_to = "CommonScripted" },
+  { offset = 0x15C, type = "u32", name = "script_phase", range = [0, 3], special = [0, 1, 2] },
+  { offset = 0x160, type = "u32", name = "script_index", range = [0, 8], special = [0, 1] },
+  { offset = 0x16C, type = "f32", name = "script_timer", range = [-1.0, 10.0], special = [0.0, -0.0, 5.0] },
+  { offset = 0x188, type = "ptr", name = "memory", points_to = "FirstPersonMemory" },
+]
+
+[[layout]]
+name = "PlayerLong1"
+size = 0x19C
+fields = [
+  { offset = 0x04, type = "ptr", name = "anim", points_to = "AnimBlock" },
+  { offset = 0xA0, type = "ptr", name = "common", points_to = "CommonLong1" },
+  { offset = 0x15C, type = "u32", name = "script_phase", range = [0, 3], special = [0, 1, 2] },
+  { offset = 0x160, type = "u32", name = "script_index", range = [0, 8], special = [0, 1] },
+  { offset = 0x16C, type = "f32", name = "script_timer", range = [-1.0, 10.0], special = [0.0, -0.0, 5.0] },
+  { offset = 0x188, type = "ptr", name = "memory", points_to = "FirstPersonMemory" },
+]
+
+[[layout]]
+name = "PlayerLong5"
+size = 0x19C
+fields = [
+  { offset = 0x04, type = "ptr", name = "anim", points_to = "AnimBlock" },
+  { offset = 0xA0, type = "ptr", name = "common", points_to = "CommonLong5" },
+  { offset = 0x15C, type = "u32", name = "script_phase", range = [0, 3], special = [0, 1, 2] },
+  { offset = 0x160, type = "u32", name = "script_index", range = [0, 8], special = [0, 1] },
+  { offset = 0x16C, type = "f32", name = "script_timer", range = [-1.0, 10.0], special = [0.0, -0.0, 5.0] },
+  { offset = 0x188, type = "ptr", name = "memory", points_to = "FirstPersonMemory" },
+]
+
+[[layout]]
+name = "PlayerShort"
+size = 0x19C
+fields = [
+  { offset = 0x04, type = "ptr", name = "anim", points_to = "AnimBlock" },
+  { offset = 0xA0, type = "ptr", name = "common", points_to = "CommonShort" },
+  { offset = 0x15C, type = "u32", name = "script_phase", range = [0, 3], special = [0, 1, 2] },
+  { offset = 0x160, type = "u32", name = "script_index", range = [0, 1], special = [0, 1] },
+  { offset = 0x16C, type = "f32", name = "script_timer", range = [-1.0, 10.0], special = [0.0, -0.0, 5.0] },
+  { offset = 0x188, type = "ptr", name = "memory", points_to = "FirstPersonMemory" },
+]
+
+[[layout]]
+name = "AnimBlock"
+size = 0x40
+fields = [
+  { offset = 0x00, type = "ptr", name = "anctrl", points_to = "Controller" },
+  { offset = 0x3C, type = "ptr", name = "secondary", points_to = "Controller" },
+]
+
+[[layout]]
+name = "FirstPersonMemory"
+size = 0x2A8
+fields = [
+  { offset = 0x028, type = "i32", name = "posing", range = [-2, 2], special = [0, 1, 2, -1] },
+]
+
+[[layout]]
+name = "Controller"
+size = 0x3c
+fields = [
+  { offset = 0x00, type = "f32", name = "timer", range = [0.0, 1.0], special = [0.0, 0.999999, 0.5] },
+  { offset = 0x04, type = "f32", name = "subrange_start", range = [0.0, 0.9], special = [0.0, 0.25, 0.5, 0.75] },
+  { offset = 0x08, type = "f32", name = "subrange_end", range = [0.05, 1.0], special = [1.0, 0.5, 0.75] },
+  { offset = 0x0c, type = "f32", name = "duration", range = [0.1, 8.0], special = [1.0, 2.5, 0.25] },
+  { offset = 0x10, type = "f32", name = "transition_duration", range = [0.05, 2.0], special = [0.2, 0.05] },
+  { offset = 0x14, type = "f32", name = "start_position", range = [0.0, 1.0], special = [0.0, 0.999999] },
+  { offset = 0x18, type = "i16", name = "animation_index", range = [-3.0, 3000.0], special = [0, 1, -1] },
+  { offset = 0x1a, type = "u8", name = "playback_type", range = [0.0, 4.0], special = [0, 1, 2, 3, 4] },
+  { offset = 0x1b, type = "u8", name = "flags" },
+  { offset = 0x1c, type = "u32", name = "callback", range = [0.0, 0.0] },
+  { offset = 0x20, type = "i32", name = "callback_argument" },
+  { offset = 0x24, type = "u8", name = "current_slot", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x26, type = "i16", name = "slot0", range = [1.0, 4.0] },
+  { offset = 0x28, type = "i16", name = "slot1", range = [1.0, 4.0] },
+  { offset = 0x2a, type = "i16", name = "slot2", range = [1.0, 4.0] },
+  { offset = 0x2c, type = "f32", name = "animation_timer", range = [0.0, 1.0], special = [0.0, 0.999999, 0.5] },
+  { offset = 0x30, type = "f32", name = "blend", range = [0.0, 1.0], special = [0.0, 1.0, 0.5, 0.99999994] },
+  { offset = 0x34, type = "i16", name = "animation_id", range = [0.0, 3.0], special = [0, 1] },
+  { offset = 0x36, type = "u8", name = "transition_finished", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x37, type = "u8", name = "command", range = [0.0, 2.0], special = [0, 1, 2] },
+  { offset = 0x38, type = "u8", name = "mode", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x39, type = "u8", name = "first_frame", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x3a, type = "u8", name = "use_span", range = [0.0, 1.0], special = [0, 1] },
+]
+
+[[layout]]
+name = "PoolHeader"
+size = 8
+fields = [
+  { offset = 0x0, type = "ptr", name = "start", points_to = "PoolEntries" },
+  { offset = 0x4, type = "ptr", name = "end", points_to = "PoolTail" },
+]
+
+[[layout]]
+name = "PoolEntries"
+size = 24
+fields = [
+  { offset = 0x0, type = "i16", name = "e0.handle", range = [0.0, 5.0], special = [0, 3, 5] },
+  { offset = 0x2, type = "i16", name = "e0.time_to_live", range = [-2.0, 62.0], special = [0, 1, 2, -1, 58, 59, 60, 61, -32768] },
+  { offset = 0x4, type = "i16", name = "e0.used", range = [0.0, 0.0], special = [0] },
+  { offset = 0x6, type = "i16", name = "e1.handle", range = [0.0, 5.0], special = [0, 3, 5] },
+  { offset = 0x8, type = "i16", name = "e1.time_to_live", range = [-2.0, 62.0], special = [0, 1, 2, -1, 58, 59, 60, 61, -32768] },
+  { offset = 0xa, type = "i16", name = "e1.used", range = [0.0, 0.0], special = [0] },
+  { offset = 0xc, type = "i16", name = "e2.handle", range = [0.0, 5.0], special = [0, 3, 5] },
+  { offset = 0xe, type = "i16", name = "e2.time_to_live", range = [-2.0, 62.0], special = [0, 1, 2, -1, 58, 59, 60, 61, -32768] },
+  { offset = 0x10, type = "i16", name = "e2.used", range = [0.0, 0.0], special = [0] },
+  { offset = 0x12, type = "i16", name = "e3.handle", range = [0.0, 5.0], special = [0, 3, 5] },
+  { offset = 0x14, type = "i16", name = "e3.time_to_live", range = [-2.0, 62.0], special = [0, 1, 2, -1, 58, 59, 60, 61, -32768] },
+  { offset = 0x16, type = "i16", name = "e3.used", range = [0.0, 1.0], special = [0, 1] },
+]
+
+[[layout]]
+name = "PoolTail"
+size = 8
+
+[[rom]]
+name = "profile_pointer_0"
+global = "D_8080ABF0_bsfirstp"
+type = "u32"
+
+[[rom]]
+name = "profile_pointer_1"
+global = "D_8080ABF0_bsfirstp+4"
+type = "u32"
+
+[[rom]]
+name = "profile_pointer_2"
+global = "D_8080ABF0_bsfirstp+8"
+type = "u32"
+
+[[rom]]
+name = "profile_pointer_3"
+global = "D_8080ABF0_bsfirstp+12"
+type = "u32"
+
+[[rom]]
+name = "profile_pointer_4"
+global = "D_8080ABF0_bsfirstp+16"
+type = "u32"
+
+[[rom]]
+name = "profile_pointer_5"
+global = "D_8080ABF0_bsfirstp+20"
+type = "u32"
+
+[[rom]]
+name = "view_data_pointer_0"
+global = "D_8080A890_bsfirstp"
+type = "u32"
+
+[[rom]]
+name = "view_data_pointer_1"
+global = "D_8080A890_bsfirstp+4"
+type = "u32"
+
+[[rom]]
+name = "view_data_pointer_2"
+global = "D_8080A890_bsfirstp+8"
+type = "u32"
+
+[[rom]]
+name = "view_data_pointer_3"
+global = "D_8080A890_bsfirstp+12"
+type = "u32"
+
+[[rom]]
+name = "view_data_pointer_4"
+global = "D_8080A890_bsfirstp+16"
+type = "u32"
+
+[[rom]]
+name = "view_data_pointer_5"
+global = "D_8080A890_bsfirstp+20"
+type = "u32"
+
+[[rom]]
+name = "reaction_pointer_0"
+global = "D_8080B45C_bsfirstp"
+type = "u32"
+
+[[rom]]
+name = "reaction_pointer_1"
+global = "D_8080B45C_bsfirstp+4"
+type = "u32"
+
+[[rom]]
+name = "reaction_pointer_2"
+global = "D_8080B45C_bsfirstp+8"
+type = "u32"
+
+[[rom]]
+name = "reaction_pointer_3"
+global = "D_8080B45C_bsfirstp+12"
+type = "u32"
+
+[[rom]]
+name = "reaction_pointer_4"
+global = "D_8080B45C_bsfirstp+16"
+type = "u32"
+
+[[rom]]
+name = "reaction_pointer_5"
+global = "D_8080B45C_bsfirstp+20"
+type = "u32"
+
+[[rom]]
+name = "reaction_1_0"
+global = "D_8080B280_bsfirstp"
+type = "u32"
+
+[[rom]]
+name = "reaction_1_1"
+global = "D_8080B280_bsfirstp+4"
+type = "u32"
+
+[[rom]]
+name = "reaction_1_2"
+global = "D_8080B280_bsfirstp+8"
+type = "u32"
+
+[[rom]]
+name = "reaction_1_3"
+global = "D_8080B280_bsfirstp+12"
+type = "u32"
+
+[[rom]]
+name = "reaction_1_4"
+global = "D_8080B280_bsfirstp+16"
+type = "u32"
+
+[[rom]]
+name = "reaction_1_5"
+global = "D_8080B280_bsfirstp+20"
+type = "u32"
+
+[[rom]]
+name = "reaction_1_6"
+global = "D_8080B280_bsfirstp+24"
+type = "u32"
+
+[[rom]]
+name = "reaction_1_7"
+global = "D_8080B280_bsfirstp+28"
+type = "u32"
+
+[[rom]]
+name = "reaction_1_8"
+global = "D_8080B280_bsfirstp+32"
+type = "u32"
+
+[[rom]]
+name = "reaction_1_9"
+global = "D_8080B280_bsfirstp+36"
+type = "u32"
+
+[[rom]]
+name = "reaction_1_10"
+global = "D_8080B280_bsfirstp+40"
+type = "u32"
+
+[[rom]]
+name = "reaction_1_11"
+global = "D_8080B280_bsfirstp+44"
+type = "u32"
+
+[[rom]]
+name = "reaction_1_12"
+global = "D_8080B280_bsfirstp+48"
+type = "u32"
+
+[[rom]]
+name = "reaction_1_13"
+global = "D_8080B280_bsfirstp+52"
+type = "u32"
+
+[[rom]]
+name = "reaction_1_14"
+global = "D_8080B280_bsfirstp+56"
+type = "u32"
+
+[[rom]]
+name = "reaction_1_15"
+global = "D_8080B280_bsfirstp+60"
+type = "u32"
+
+[[rom]]
+name = "reaction_1_16"
+global = "D_8080B280_bsfirstp+64"
+type = "u32"
+
+[[rom]]
+name = "reaction_1_17"
+global = "D_8080B280_bsfirstp+68"
+type = "u32"
+
+[[rom]]
+name = "reaction_1_18"
+global = "D_8080B280_bsfirstp+72"
+type = "u32"
+
+[[rom]]
+name = "reaction_1_19"
+global = "D_8080B280_bsfirstp+76"
+type = "u32"
+
+[[rom]]
+name = "reaction_1_20"
+global = "D_8080B280_bsfirstp+80"
+type = "u32"
+
+[[rom]]
+name = "reaction_1_21"
+global = "D_8080B280_bsfirstp+84"
+type = "u32"
+
+[[rom]]
+name = "reaction_2_0"
+global = "D_8080B2E0_bsfirstp"
+type = "u32"
+
+[[rom]]
+name = "reaction_2_1"
+global = "D_8080B2E0_bsfirstp+4"
+type = "u32"
+
+[[rom]]
+name = "reaction_2_2"
+global = "D_8080B2E0_bsfirstp+8"
+type = "u32"
+
+[[rom]]
+name = "reaction_2_3"
+global = "D_8080B2E0_bsfirstp+12"
+type = "u32"
+
+[[rom]]
+name = "reaction_2_4"
+global = "D_8080B2E0_bsfirstp+16"
+type = "u32"
+
+[[rom]]
+name = "reaction_2_5"
+global = "D_8080B2E0_bsfirstp+20"
+type = "u32"
+
+[[rom]]
+name = "reaction_2_6"
+global = "D_8080B2E0_bsfirstp+24"
+type = "u32"
+
+[[rom]]
+name = "reaction_2_7"
+global = "D_8080B2E0_bsfirstp+28"
+type = "u32"
+
+[[rom]]
+name = "reaction_2_8"
+global = "D_8080B2E0_bsfirstp+32"
+type = "u32"
+
+[[rom]]
+name = "reaction_2_9"
+global = "D_8080B2E0_bsfirstp+36"
+type = "u32"
+
+[[rom]]
+name = "reaction_2_10"
+global = "D_8080B2E0_bsfirstp+40"
+type = "u32"
+
+[[rom]]
+name = "reaction_2_11"
+global = "D_8080B2E0_bsfirstp+44"
+type = "u32"
+
+[[rom]]
+name = "reaction_2_12"
+global = "D_8080B2E0_bsfirstp+48"
+type = "u32"
+
+[[rom]]
+name = "reaction_2_13"
+global = "D_8080B2E0_bsfirstp+52"
+type = "u32"
+
+[[rom]]
+name = "reaction_2_14"
+global = "D_8080B2E0_bsfirstp+56"
+type = "u32"
+
+[[rom]]
+name = "reaction_2_15"
+global = "D_8080B2E0_bsfirstp+60"
+type = "u32"
+
+[[rom]]
+name = "reaction_2_16"
+global = "D_8080B2E0_bsfirstp+64"
+type = "u32"
+
+[[rom]]
+name = "reaction_2_17"
+global = "D_8080B2E0_bsfirstp+68"
+type = "u32"
+
+[[rom]]
+name = "reaction_2_18"
+global = "D_8080B2E0_bsfirstp+72"
+type = "u32"
+
+[[rom]]
+name = "reaction_2_19"
+global = "D_8080B2E0_bsfirstp+76"
+type = "u32"
+
+[[rom]]
+name = "reaction_2_20"
+global = "D_8080B2E0_bsfirstp+80"
+type = "u32"
+
+[[rom]]
+name = "reaction_2_21"
+global = "D_8080B2E0_bsfirstp+84"
+type = "u32"
+
+[[rom]]
+name = "reaction_3_0"
+global = "D_8080B340_bsfirstp"
+type = "u32"
+
+[[rom]]
+name = "reaction_3_1"
+global = "D_8080B340_bsfirstp+4"
+type = "u32"
+
+[[rom]]
+name = "reaction_3_2"
+global = "D_8080B340_bsfirstp+8"
+type = "u32"
+
+[[rom]]
+name = "reaction_3_3"
+global = "D_8080B340_bsfirstp+12"
+type = "u32"
+
+[[rom]]
+name = "reaction_3_4"
+global = "D_8080B340_bsfirstp+16"
+type = "u32"
+
+[[rom]]
+name = "reaction_3_5"
+global = "D_8080B340_bsfirstp+20"
+type = "u32"
+
+[[rom]]
+name = "reaction_3_6"
+global = "D_8080B340_bsfirstp+24"
+type = "u32"
+
+[[rom]]
+name = "reaction_3_7"
+global = "D_8080B340_bsfirstp+28"
+type = "u32"
+
+[[rom]]
+name = "reaction_3_8"
+global = "D_8080B340_bsfirstp+32"
+type = "u32"
+
+[[rom]]
+name = "reaction_3_9"
+global = "D_8080B340_bsfirstp+36"
+type = "u32"
+
+[[rom]]
+name = "reaction_3_10"
+global = "D_8080B340_bsfirstp+40"
+type = "u32"
+
+[[rom]]
+name = "reaction_3_11"
+global = "D_8080B340_bsfirstp+44"
+type = "u32"
+
+[[rom]]
+name = "reaction_3_12"
+global = "D_8080B340_bsfirstp+48"
+type = "u32"
+
+[[rom]]
+name = "reaction_3_13"
+global = "D_8080B340_bsfirstp+52"
+type = "u32"
+
+[[rom]]
+name = "reaction_3_14"
+global = "D_8080B340_bsfirstp+56"
+type = "u32"
+
+[[rom]]
+name = "reaction_3_15"
+global = "D_8080B340_bsfirstp+60"
+type = "u32"
+
+[[rom]]
+name = "reaction_3_16"
+global = "D_8080B340_bsfirstp+64"
+type = "u32"
+
+[[rom]]
+name = "reaction_3_17"
+global = "D_8080B340_bsfirstp+68"
+type = "u32"
+
+[[rom]]
+name = "reaction_3_18"
+global = "D_8080B340_bsfirstp+72"
+type = "u32"
+
+[[rom]]
+name = "reaction_3_19"
+global = "D_8080B340_bsfirstp+76"
+type = "u32"
+
+[[rom]]
+name = "reaction_3_20"
+global = "D_8080B340_bsfirstp+80"
+type = "u32"
+
+[[rom]]
+name = "reaction_3_21"
+global = "D_8080B340_bsfirstp+84"
+type = "u32"
+
+[[rom]]
+name = "reaction_4_0"
+global = "D_8080B3A0_bsfirstp"
+type = "u32"
+
+[[rom]]
+name = "reaction_4_1"
+global = "D_8080B3A0_bsfirstp+4"
+type = "u32"
+
+[[rom]]
+name = "reaction_4_2"
+global = "D_8080B3A0_bsfirstp+8"
+type = "u32"
+
+[[rom]]
+name = "reaction_4_3"
+global = "D_8080B3A0_bsfirstp+12"
+type = "u32"
+
+[[rom]]
+name = "reaction_4_4"
+global = "D_8080B3A0_bsfirstp+16"
+type = "u32"
+
+[[rom]]
+name = "reaction_4_5"
+global = "D_8080B3A0_bsfirstp+20"
+type = "u32"
+
+[[rom]]
+name = "reaction_4_6"
+global = "D_8080B3A0_bsfirstp+24"
+type = "u32"
+
+[[rom]]
+name = "reaction_4_7"
+global = "D_8080B3A0_bsfirstp+28"
+type = "u32"
+
+[[rom]]
+name = "reaction_4_8"
+global = "D_8080B3A0_bsfirstp+32"
+type = "u32"
+
+[[rom]]
+name = "reaction_4_9"
+global = "D_8080B3A0_bsfirstp+36"
+type = "u32"
+
+[[rom]]
+name = "reaction_4_10"
+global = "D_8080B3A0_bsfirstp+40"
+type = "u32"
+
+[[rom]]
+name = "reaction_4_11"
+global = "D_8080B3A0_bsfirstp+44"
+type = "u32"
+
+[[rom]]
+name = "reaction_4_12"
+global = "D_8080B3A0_bsfirstp+48"
+type = "u32"
+
+[[rom]]
+name = "reaction_4_13"
+global = "D_8080B3A0_bsfirstp+52"
+type = "u32"
+
+[[rom]]
+name = "reaction_4_14"
+global = "D_8080B3A0_bsfirstp+56"
+type = "u32"
+
+[[rom]]
+name = "reaction_4_15"
+global = "D_8080B3A0_bsfirstp+60"
+type = "u32"
+
+[[rom]]
+name = "reaction_4_16"
+global = "D_8080B3A0_bsfirstp+64"
+type = "u32"
+
+[[rom]]
+name = "reaction_4_17"
+global = "D_8080B3A0_bsfirstp+68"
+type = "u32"
+
+[[rom]]
+name = "reaction_4_18"
+global = "D_8080B3A0_bsfirstp+72"
+type = "u32"
+
+[[rom]]
+name = "reaction_4_19"
+global = "D_8080B3A0_bsfirstp+76"
+type = "u32"
+
+[[rom]]
+name = "reaction_4_20"
+global = "D_8080B3A0_bsfirstp+80"
+type = "u32"
+
+[[rom]]
+name = "reaction_4_21"
+global = "D_8080B3A0_bsfirstp+84"
+type = "u32"
+
+[[rom]]
+name = "reaction_5_0"
+global = "D_8080B400_bsfirstp"
+type = "u32"
+
+[[rom]]
+name = "reaction_5_1"
+global = "D_8080B400_bsfirstp+4"
+type = "u32"
+
+[[rom]]
+name = "reaction_5_2"
+global = "D_8080B400_bsfirstp+8"
+type = "u32"
+
+[[rom]]
+name = "reaction_5_3"
+global = "D_8080B400_bsfirstp+12"
+type = "u32"
+
+[[rom]]
+name = "reaction_5_4"
+global = "D_8080B400_bsfirstp+16"
+type = "u32"
+
+[[rom]]
+name = "reaction_5_5"
+global = "D_8080B400_bsfirstp+20"
+type = "u32"
+
+[[rom]]
+name = "reaction_5_6"
+global = "D_8080B400_bsfirstp+24"
+type = "u32"
+
+[[rom]]
+name = "reaction_5_7"
+global = "D_8080B400_bsfirstp+28"
+type = "u32"
+
+[[rom]]
+name = "reaction_5_8"
+global = "D_8080B400_bsfirstp+32"
+type = "u32"
+
+[[rom]]
+name = "reaction_5_9"
+global = "D_8080B400_bsfirstp+36"
+type = "u32"
+
+[[rom]]
+name = "reaction_5_10"
+global = "D_8080B400_bsfirstp+40"
+type = "u32"
+
+[[rom]]
+name = "reaction_5_11"
+global = "D_8080B400_bsfirstp+44"
+type = "u32"
+
+[[rom]]
+name = "reaction_5_12"
+global = "D_8080B400_bsfirstp+48"
+type = "u32"
+
+[[rom]]
+name = "reaction_5_13"
+global = "D_8080B400_bsfirstp+52"
+type = "u32"
+
+[[rom]]
+name = "reaction_5_14"
+global = "D_8080B400_bsfirstp+56"
+type = "u32"
+
+[[rom]]
+name = "reaction_5_15"
+global = "D_8080B400_bsfirstp+60"
+type = "u32"
+
+[[rom]]
+name = "reaction_5_16"
+global = "D_8080B400_bsfirstp+64"
+type = "u32"
+
+[[rom]]
+name = "reaction_5_17"
+global = "D_8080B400_bsfirstp+68"
+type = "u32"
+
+[[rom]]
+name = "reaction_5_18"
+global = "D_8080B400_bsfirstp+72"
+type = "u32"
+
+[[rom]]
+name = "reaction_5_19"
+global = "D_8080B400_bsfirstp+76"
+type = "u32"
+
+[[rom]]
+name = "reaction_5_20"
+global = "D_8080B400_bsfirstp+80"
+type = "u32"
+
+[[rom]]
+name = "reaction_5_21"
+global = "D_8080B400_bsfirstp+84"
+type = "u32"
+
+[[rom]]
+name = "script_pointer_0"
+global = "D_8080AFB4_bsfirstp"
+type = "u32"
+
+[[rom]]
+name = "script_pointer_1"
+global = "D_8080AFB4_bsfirstp+4"
+type = "u32"
+
+[[rom]]
+name = "script_pointer_2"
+global = "D_8080AFB4_bsfirstp+8"
+type = "u32"
+
+[[rom]]
+name = "script_pointer_3"
+global = "D_8080AFB4_bsfirstp+12"
+type = "u32"
+
+[[rom]]
+name = "script_pointer_4"
+global = "D_8080AFB4_bsfirstp+16"
+type = "u32"
+
+[[rom]]
+name = "script_pointer_5"
+global = "D_8080AFB4_bsfirstp+20"
+type = "u32"
+
+[[rom]]
+name = "script_aee4_0"
+global = "D_8080AEE4_bsfirstp"
+type = "u32"
+
+[[rom]]
+name = "script_aee4_1"
+global = "D_8080AEE4_bsfirstp+4"
+type = "u32"
+
+[[rom]]
+name = "script_aee4_2"
+global = "D_8080AEE4_bsfirstp+8"
+type = "u32"
+
+[[rom]]
+name = "script_aee4_3"
+global = "D_8080AEE4_bsfirstp+12"
+type = "u32"
+
+[[rom]]
+name = "script_aee4_4"
+global = "D_8080AEE4_bsfirstp+16"
+type = "u32"
+
+[[rom]]
+name = "script_aee4_5"
+global = "D_8080AEE4_bsfirstp+20"
+type = "u32"
+
+[[rom]]
+name = "script_aee4_6"
+global = "D_8080AEE4_bsfirstp+24"
+type = "u32"
+
+[[rom]]
+name = "script_aee4_7"
+global = "D_8080AEE4_bsfirstp+28"
+type = "u32"
+
+[[rom]]
+name = "script_aee4_8"
+global = "D_8080AEE4_bsfirstp+32"
+type = "u32"
+
+[[rom]]
+name = "script_aee4_9"
+global = "D_8080AEE4_bsfirstp+36"
+type = "u32"
+
+[[rom]]
+name = "script_aee4_10"
+global = "D_8080AEE4_bsfirstp+40"
+type = "u32"
+
+[[rom]]
+name = "script_aee4_11"
+global = "D_8080AEE4_bsfirstp+44"
+type = "u32"
+
+[[rom]]
+name = "script_aee4_12"
+global = "D_8080AEE4_bsfirstp+48"
+type = "u32"
+
+[[rom]]
+name = "script_aee4_13"
+global = "D_8080AEE4_bsfirstp+52"
+type = "u32"
+
+[[rom]]
+name = "script_aee4_14"
+global = "D_8080AEE4_bsfirstp+56"
+type = "u32"
+
+[[rom]]
+name = "script_aee4_15"
+global = "D_8080AEE4_bsfirstp+60"
+type = "u32"
+
+[[rom]]
+name = "script_aee4_16"
+global = "D_8080AEE4_bsfirstp+64"
+type = "u32"
+
+[[rom]]
+name = "script_aee4_17"
+global = "D_8080AEE4_bsfirstp+68"
+type = "u32"
+
+[[rom]]
+name = "script_aee4_18"
+global = "D_8080AEE4_bsfirstp+72"
+type = "u32"
+
+[[rom]]
+name = "script_aee4_19"
+global = "D_8080AEE4_bsfirstp+76"
+type = "u32"
+
+[[rom]]
+name = "script_af34_0"
+global = "D_8080AF34_bsfirstp"
+type = "u32"
+
+[[rom]]
+name = "script_af34_1"
+global = "D_8080AF34_bsfirstp+4"
+type = "u32"
+
+[[rom]]
+name = "script_af34_2"
+global = "D_8080AF34_bsfirstp+8"
+type = "u32"
+
+[[rom]]
+name = "script_af34_3"
+global = "D_8080AF34_bsfirstp+12"
+type = "u32"
+
+[[rom]]
+name = "script_af34_4"
+global = "D_8080AF34_bsfirstp+16"
+type = "u32"
+
+[[rom]]
+name = "script_af34_5"
+global = "D_8080AF34_bsfirstp+20"
+type = "u32"
+
+[[rom]]
+name = "script_af4c_0"
+global = "D_8080AF4C_bsfirstp"
+type = "u32"
+
+[[rom]]
+name = "script_af4c_1"
+global = "D_8080AF4C_bsfirstp+4"
+type = "u32"
+
+[[rom]]
+name = "script_af4c_2"
+global = "D_8080AF4C_bsfirstp+8"
+type = "u32"
+
+[[rom]]
+name = "script_af4c_3"
+global = "D_8080AF4C_bsfirstp+12"
+type = "u32"
+
+[[rom]]
+name = "script_af4c_4"
+global = "D_8080AF4C_bsfirstp+16"
+type = "u32"
+
+[[rom]]
+name = "script_af4c_5"
+global = "D_8080AF4C_bsfirstp+20"
+type = "u32"
+
+[[rom]]
+name = "script_af64_0"
+global = "D_8080AF64_bsfirstp"
+type = "u32"
+
+[[rom]]
+name = "script_af64_1"
+global = "D_8080AF64_bsfirstp+4"
+type = "u32"
+
+[[rom]]
+name = "script_af64_2"
+global = "D_8080AF64_bsfirstp+8"
+type = "u32"
+
+[[rom]]
+name = "script_af64_3"
+global = "D_8080AF64_bsfirstp+12"
+type = "u32"
+
+[[rom]]
+name = "script_af64_4"
+global = "D_8080AF64_bsfirstp+16"
+type = "u32"
+
+[[rom]]
+name = "script_af64_5"
+global = "D_8080AF64_bsfirstp+20"
+type = "u32"
+
+[[rom]]
+name = "script_af64_6"
+global = "D_8080AF64_bsfirstp+24"
+type = "u32"
+
+[[rom]]
+name = "script_af64_7"
+global = "D_8080AF64_bsfirstp+28"
+type = "u32"
+
+[[rom]]
+name = "script_af64_8"
+global = "D_8080AF64_bsfirstp+32"
+type = "u32"
+
+[[rom]]
+name = "script_af64_9"
+global = "D_8080AF64_bsfirstp+36"
+type = "u32"
+
+[[rom]]
+name = "script_af64_10"
+global = "D_8080AF64_bsfirstp+40"
+type = "u32"
+
+[[rom]]
+name = "script_af64_11"
+global = "D_8080AF64_bsfirstp+44"
+type = "u32"
+
+[[rom]]
+name = "script_af64_12"
+global = "D_8080AF64_bsfirstp+48"
+type = "u32"
+
+[[rom]]
+name = "script_af64_13"
+global = "D_8080AF64_bsfirstp+52"
+type = "u32"
+
+[[rom]]
+name = "script_af64_14"
+global = "D_8080AF64_bsfirstp+56"
+type = "u32"
+
+[[rom]]
+name = "script_af64_15"
+global = "D_8080AF64_bsfirstp+60"
+type = "u32"
+
+[[rom]]
+name = "script_af64_16"
+global = "D_8080AF64_bsfirstp+64"
+type = "u32"
+
+[[rom]]
+name = "script_af64_17"
+global = "D_8080AF64_bsfirstp+68"
+type = "u32"
+
+[[rom]]
+name = "script_af64_18"
+global = "D_8080AF64_bsfirstp+72"
+type = "u32"
+
+[[rom]]
+name = "script_af64_19"
+global = "D_8080AF64_bsfirstp+76"
+type = "u32"
+
+[[rom]]
+name = "idle_loop_0"
+global = "D_8080AFCC_bsfirstp"
+type = "u32"
+
+[[rom]]
+name = "idle_loop_1"
+global = "D_8080AFCC_bsfirstp+4"
+type = "u32"
+
+[[rom]]
+name = "idle_loop_2"
+global = "D_8080AFCC_bsfirstp+8"
+type = "u32"
+
+[[rom]]
+name = "idle_loop_3"
+global = "D_8080AFCC_bsfirstp+12"
+type = "u32"
+
+[[rom]]
+name = "idle_loop_4"
+global = "D_8080AFCC_bsfirstp+16"
+type = "u32"
+
+[[rom]]
+name = "idle_loop_5"
+global = "D_8080AFCC_bsfirstp+20"
+type = "u32"
+
+[[rom]]
+name = "idle_loop_6"
+global = "D_8080AFCC_bsfirstp+24"
+type = "u32"
+
+[[rom]]
+name = "idle_loop_7"
+global = "D_8080AFCC_bsfirstp+28"
+type = "u32"
+
+[[rom]]
+name = "idle_loop_8"
+global = "D_8080AFCC_bsfirstp+32"
+type = "u32"
+
+[[rom]]
+name = "idle_loop_9"
+global = "D_8080AFCC_bsfirstp+36"
+type = "u32"
+
+[[rom]]
+name = "idle_loop_10"
+global = "D_8080AFCC_bsfirstp+40"
+type = "u32"
+
+[[rom]]
+name = "idle_loop_11"
+global = "D_8080AFCC_bsfirstp+44"
+type = "u32"
+
+[[function]]
+original = "func_808001D0_bsfirstp"
+rust = "stop_view_model_script"
+inputs = [
+  { name = "player", type = "PlayerScripted*" },
+]
+allow = ["func_808001FC_bsfirstp", "func_80800290_bsfirstp", "func_808002CC_bsfirstp", "func_80800340_bsfirstp", "func_808003B4_bsfirstp", "func_80800424_bsfirstp", "func_80800488_bsfirstp", "func_80800858_bsfirstp", "func_808024DC_bsfirstp", "func_80802508_bsfirstp", "func_80808C48_bsfirstp", "func_80808CAC_bsfirstp", "func_80808D80_bsfirstp", "func_800A3280", "baanim_getAnimCtrlPtr", "func_8008D04C", "baanim_getTimer", "baanim_playForDuration_loopSmooth", "baanim_playForDuration_loopStartingAt", "func_800D8FF8", "func_800E6A00", "func_8008C0C8", "func_8008C1C0", "func_8008C0D0", "func_8008C1E4", "func_8008C1F0", "func_8008C0AC", "func_8008C270", "func_8008C1B8", "func_8008C0C0", "func_8008C1CC", "func_8008C1D4", "func_8008C1DC", "func_8008C124", "func_8008C038", "func_8008C0D8", "func_8008C0B8", "func_8008C27C", "func_8008BD1C", "func_8008BD3C", "func_8008BD74", "func_8008BD94", "func_8008BEB4", "func_8008BCEC", "func_8008BCB4", "func_8008BC94", "func_8008BC6C", "func_8008BC2C", "func_8008BC4C", "func_8008BBF0", "func_8008B8E0", "func_8008B90C", "func_8008B954", "func_8008B9C4", "func_8008BAC0", "func_8008BBC0", "anctrl_getAnimTimer", "anctrl_getIndex", "anctrl_getPlaybackType", "anctrl_isAt", "anctrl_isStopped", "anctrl_reset", "anctrl_setDuration", "anctrl_setIndex", "anctrl_setPlaybackType", "anctrl_setSmoothTransition", "anctrl_setStart", "anctrl_setSubrange", "anctrl_start", "func_8008A990", "func_8008AA0C", "func_8008AAC0", "func_8008AB84", "func_8008AC4C", "func_8008AD80", "func_8008ADBC", "func_8008ADE4", "func_8008AEDC", "func_8008AEE4", "func_8008AF04", "func_8008AFCC", "func_8008B10C", "func_8008B188", "func_8008B1C8", "func_8008B238", "func_8008B28C", "func_8008B29C", "func_8008B2AC", "func_8008B2D4", "func_8008B2DC", "func_8008B2E8", "func_8008B304", "func_8008B4A8", "func_8008B4C4", "func_8008B4D4", "func_8008B4F4", "func_8008B518", "func_8008B5E8", "func_8009BB24", "func_800EE7F8", "baphysics_get_vertical_velocity", "func_800F1198", "func_800F0D50", "mlAbsF", "sqrtf", "func_8001395C", "func_800F0F9C", "func_800F13C4", "func_8008CFF0", "__baanim_update_scaleToHorizontalVelocity", "__baanim_update_scaleToVerticalVelocity"]
+stubs = [
+  { callee = "func_800DFCC0", args = ["i32"] },
+  { callee = "func_800DFCE8", args = ["i32"], returns = "ptr", object = { type = "u8[16]", per_arg = 0, count = 6 } },
+  { callee = "func_800DFD10", returns = "i32", value = 3 },
+  { callee = "func_800DFAD0", args = ["ptr"] },
+  { callee = "func_800DFD64", args = ["ptr", "ptr", "ptr", "f32"] },
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = { type = "u8[16]", per_arg = 0, count = 16, keyed = true } },
+  { callee = "func_800E0170", args = ["ptr", "f32", "u32", "ptr"] },
+  { callee = "_glintrosyncDll_entrypoint_5", returns = "f32", value = 0.0125 },
+  { callee = "func_800DF41C", args = ["ptr"] },
+]
+traps = "float_to_int"
+notes = "The script starts over and the posing stops."
+
+[[function]]
+original = "func_808001FC_bsfirstp"
+rust = "hold_view_model_animation"
+inputs = [
+  { name = "player", type = "PlayerAny*" },
+]
+allow = ["func_808001D0_bsfirstp", "func_80800290_bsfirstp", "func_808002CC_bsfirstp", "func_80800340_bsfirstp", "func_808003B4_bsfirstp", "func_80800424_bsfirstp", "func_80800488_bsfirstp", "func_80800858_bsfirstp", "func_808024DC_bsfirstp", "func_80802508_bsfirstp", "func_80808C48_bsfirstp", "func_80808CAC_bsfirstp", "func_80808D80_bsfirstp", "func_800A3280", "baanim_getAnimCtrlPtr", "func_8008D04C", "baanim_getTimer", "baanim_playForDuration_loopSmooth", "baanim_playForDuration_loopStartingAt", "func_800D8FF8", "func_800E6A00", "func_8008C0C8", "func_8008C1C0", "func_8008C0D0", "func_8008C1E4", "func_8008C1F0", "func_8008C0AC", "func_8008C270", "func_8008C1B8", "func_8008C0C0", "func_8008C1CC", "func_8008C1D4", "func_8008C1DC", "func_8008C124", "func_8008C038", "func_8008C0D8", "func_8008C0B8", "func_8008C27C", "func_8008BD1C", "func_8008BD3C", "func_8008BD74", "func_8008BD94", "func_8008BEB4", "func_8008BCEC", "func_8008BCB4", "func_8008BC94", "func_8008BC6C", "func_8008BC2C", "func_8008BC4C", "func_8008BBF0", "func_8008B8E0", "func_8008B90C", "func_8008B954", "func_8008B9C4", "func_8008BAC0", "func_8008BBC0", "anctrl_getAnimTimer", "anctrl_getIndex", "anctrl_getPlaybackType", "anctrl_isAt", "anctrl_isStopped", "anctrl_reset", "anctrl_setDuration", "anctrl_setIndex", "anctrl_setPlaybackType", "anctrl_setSmoothTransition", "anctrl_setStart", "anctrl_setSubrange", "anctrl_start", "func_8008A990", "func_8008AA0C", "func_8008AAC0", "func_8008AB84", "func_8008AC4C", "func_8008AD80", "func_8008ADBC", "func_8008ADE4", "func_8008AEDC", "func_8008AEE4", "func_8008AF04", "func_8008AFCC", "func_8008B10C", "func_8008B188", "func_8008B1C8", "func_8008B238", "func_8008B28C", "func_8008B29C", "func_8008B2AC", "func_8008B2D4", "func_8008B2DC", "func_8008B2E8", "func_8008B304", "func_8008B4A8", "func_8008B4C4", "func_8008B4D4", "func_8008B4F4", "func_8008B518", "func_8008B5E8", "func_8009BB24", "func_800EE7F8", "baphysics_get_vertical_velocity", "func_800F1198", "func_800F0D50", "mlAbsF", "sqrtf", "func_8001395C", "func_800F0F9C", "func_800F13C4", "func_8008CFF0", "__baanim_update_scaleToHorizontalVelocity", "__baanim_update_scaleToVerticalVelocity"]
+stubs = [
+  { callee = "func_800DFCC0", args = ["i32"] },
+  { callee = "func_800DFCE8", args = ["i32"], returns = "ptr", object = { type = "u8[16]", per_arg = 0, count = 6 } },
+  { callee = "func_800DFD10", returns = "i32", value = 3 },
+  { callee = "func_800DFAD0", args = ["ptr"] },
+  { callee = "func_800DFD64", args = ["ptr", "ptr", "ptr", "f32"] },
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = { type = "u8[16]", per_arg = 0, count = 16, keyed = true } },
+  { callee = "func_800E0170", args = ["ptr", "f32", "u32", "ptr"] },
+  { callee = "_glintrosyncDll_entrypoint_5", returns = "f32", value = 0.0125 },
+  { callee = "func_800DF41C", args = ["ptr"] },
+]
+traps = "float_to_int"
+notes = "The second controller stops."
+
+[[function]]
+original = "func_80800290_bsfirstp"
+rust = "play_loop_at_current_time"
+inputs = [
+  { name = "player", type = "PlayerAny*" },
+  { name = "animation", type = "i32", range = [0.0, 33.0], special = [0, 1, 33] },
+  { name = "duration", type = "f32", range = [0.05, 10.0], special = [0.5, 1.0, 2.0] },
+]
+allow = ["func_808001D0_bsfirstp", "func_808001FC_bsfirstp", "func_808002CC_bsfirstp", "func_80800340_bsfirstp", "func_808003B4_bsfirstp", "func_80800424_bsfirstp", "func_80800488_bsfirstp", "func_80800858_bsfirstp", "func_808024DC_bsfirstp", "func_80802508_bsfirstp", "func_80808C48_bsfirstp", "func_80808CAC_bsfirstp", "func_80808D80_bsfirstp", "func_800A3280", "baanim_getAnimCtrlPtr", "func_8008D04C", "baanim_getTimer", "baanim_playForDuration_loopSmooth", "baanim_playForDuration_loopStartingAt", "func_800D8FF8", "func_800E6A00", "func_8008C0C8", "func_8008C1C0", "func_8008C0D0", "func_8008C1E4", "func_8008C1F0", "func_8008C0AC", "func_8008C270", "func_8008C1B8", "func_8008C0C0", "func_8008C1CC", "func_8008C1D4", "func_8008C1DC", "func_8008C124", "func_8008C038", "func_8008C0D8", "func_8008C0B8", "func_8008C27C", "func_8008BD1C", "func_8008BD3C", "func_8008BD74", "func_8008BD94", "func_8008BEB4", "func_8008BCEC", "func_8008BCB4", "func_8008BC94", "func_8008BC6C", "func_8008BC2C", "func_8008BC4C", "func_8008BBF0", "func_8008B8E0", "func_8008B90C", "func_8008B954", "func_8008B9C4", "func_8008BAC0", "func_8008BBC0", "anctrl_getAnimTimer", "anctrl_getIndex", "anctrl_getPlaybackType", "anctrl_isAt", "anctrl_isStopped", "anctrl_reset", "anctrl_setDuration", "anctrl_setIndex", "anctrl_setPlaybackType", "anctrl_setSmoothTransition", "anctrl_setStart", "anctrl_setSubrange", "anctrl_start", "func_8008A990", "func_8008AA0C", "func_8008AAC0", "func_8008AB84", "func_8008AC4C", "func_8008AD80", "func_8008ADBC", "func_8008ADE4", "func_8008AEDC", "func_8008AEE4", "func_8008AF04", "func_8008AFCC", "func_8008B10C", "func_8008B188", "func_8008B1C8", "func_8008B238", "func_8008B28C", "func_8008B29C", "func_8008B2AC", "func_8008B2D4", "func_8008B2DC", "func_8008B2E8", "func_8008B304", "func_8008B4A8", "func_8008B4C4", "func_8008B4D4", "func_8008B4F4", "func_8008B518", "func_8008B5E8", "func_8009BB24", "func_800EE7F8", "baphysics_get_vertical_velocity", "func_800F1198", "func_800F0D50", "mlAbsF", "sqrtf", "func_8001395C", "func_800F0F9C", "func_800F13C4", "func_8008CFF0", "__baanim_update_scaleToHorizontalVelocity", "__baanim_update_scaleToVerticalVelocity"]
+stubs = [
+  { callee = "func_800DFCC0", args = ["i32"] },
+  { callee = "func_800DFCE8", args = ["i32"], returns = "ptr", object = { type = "u8[16]", per_arg = 0, count = 6 } },
+  { callee = "func_800DFD10", returns = "i32", value = 3 },
+  { callee = "func_800DFAD0", args = ["ptr"] },
+  { callee = "func_800DFD64", args = ["ptr", "ptr", "ptr", "f32"] },
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = { type = "u8[16]", per_arg = 0, count = 16, keyed = true } },
+  { callee = "func_800E0170", args = ["ptr", "f32", "u32", "ptr"] },
+  { callee = "_glintrosyncDll_entrypoint_5", returns = "f32", value = 0.0125 },
+  { callee = "func_800DF41C", args = ["ptr"] },
+]
+traps = "float_to_int"
+notes = "The arms loop from the timer they have."
+
+[[function]]
+original = "func_808002CC_bsfirstp"
+rust = "play_view_model_animation"
+inputs = [
+  { name = "player", type = "PlayerAny*" },
+  { name = "animation", type = "i32", range = [0.0, 33.0], special = [0, 1, 33] },
+  { name = "duration", type = "f32", range = [0.05, 10.0], special = [0.5, 1.0, 2.0] },
+  { name = "start", type = "f32", range = [0.0, 1.0], special = [0.0, 0.5, 0.999999] },
+]
+allow = ["func_808001D0_bsfirstp", "func_808001FC_bsfirstp", "func_80800290_bsfirstp", "func_80800340_bsfirstp", "func_808003B4_bsfirstp", "func_80800424_bsfirstp", "func_80800488_bsfirstp", "func_80800858_bsfirstp", "func_808024DC_bsfirstp", "func_80802508_bsfirstp", "func_80808C48_bsfirstp", "func_80808CAC_bsfirstp", "func_80808D80_bsfirstp", "func_800A3280", "baanim_getAnimCtrlPtr", "func_8008D04C", "baanim_getTimer", "baanim_playForDuration_loopSmooth", "baanim_playForDuration_loopStartingAt", "func_800D8FF8", "func_800E6A00", "func_8008C0C8", "func_8008C1C0", "func_8008C0D0", "func_8008C1E4", "func_8008C1F0", "func_8008C0AC", "func_8008C270", "func_8008C1B8", "func_8008C0C0", "func_8008C1CC", "func_8008C1D4", "func_8008C1DC", "func_8008C124", "func_8008C038", "func_8008C0D8", "func_8008C0B8", "func_8008C27C", "func_8008BD1C", "func_8008BD3C", "func_8008BD74", "func_8008BD94", "func_8008BEB4", "func_8008BCEC", "func_8008BCB4", "func_8008BC94", "func_8008BC6C", "func_8008BC2C", "func_8008BC4C", "func_8008BBF0", "func_8008B8E0", "func_8008B90C", "func_8008B954", "func_8008B9C4", "func_8008BAC0", "func_8008BBC0", "anctrl_getAnimTimer", "anctrl_getIndex", "anctrl_getPlaybackType", "anctrl_isAt", "anctrl_isStopped", "anctrl_reset", "anctrl_setDuration", "anctrl_setIndex", "anctrl_setPlaybackType", "anctrl_setSmoothTransition", "anctrl_setStart", "anctrl_setSubrange", "anctrl_start", "func_8008A990", "func_8008AA0C", "func_8008AAC0", "func_8008AB84", "func_8008AC4C", "func_8008AD80", "func_8008ADBC", "func_8008ADE4", "func_8008AEDC", "func_8008AEE4", "func_8008AF04", "func_8008AFCC", "func_8008B10C", "func_8008B188", "func_8008B1C8", "func_8008B238", "func_8008B28C", "func_8008B29C", "func_8008B2AC", "func_8008B2D4", "func_8008B2DC", "func_8008B2E8", "func_8008B304", "func_8008B4A8", "func_8008B4C4", "func_8008B4D4", "func_8008B4F4", "func_8008B518", "func_8008B5E8", "func_8009BB24", "func_800EE7F8", "baphysics_get_vertical_velocity", "func_800F1198", "func_800F0D50", "mlAbsF", "sqrtf", "func_8001395C", "func_800F0F9C", "func_800F13C4", "func_8008CFF0", "__baanim_update_scaleToHorizontalVelocity", "__baanim_update_scaleToVerticalVelocity"]
+stubs = [
+  { callee = "func_800DFCC0", args = ["i32"] },
+  { callee = "func_800DFCE8", args = ["i32"], returns = "ptr", object = { type = "u8[16]", per_arg = 0, count = 6 } },
+  { callee = "func_800DFD10", returns = "i32", value = 3 },
+  { callee = "func_800DFAD0", args = ["ptr"] },
+  { callee = "func_800DFD64", args = ["ptr", "ptr", "ptr", "f32"] },
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = { type = "u8[16]", per_arg = 0, count = 16, keyed = true } },
+  { callee = "func_800E0170", args = ["ptr", "f32", "u32", "ptr"] },
+  { callee = "_glintrosyncDll_entrypoint_5", returns = "f32", value = 0.0125 },
+  { callee = "func_800DF41C", args = ["ptr"] },
+]
+traps = "float_to_int"
+notes = "Loops from a start."
+
+[[function]]
+original = "func_80800340_bsfirstp"
+rust = "play_view_model_animation"
+inputs = [
+  { name = "player", type = "PlayerAny*" },
+  { name = "animation", type = "i32", range = [0.0, 33.0], special = [0, 1, 33] },
+  { name = "duration", type = "f32", range = [0.05, 10.0], special = [0.5, 1.0, 2.0] },
+  { name = "start", type = "f32", range = [0.0, 1.0], special = [0.0, 0.5, 0.999999] },
+]
+allow = ["func_808001D0_bsfirstp", "func_808001FC_bsfirstp", "func_80800290_bsfirstp", "func_808002CC_bsfirstp", "func_808003B4_bsfirstp", "func_80800424_bsfirstp", "func_80800488_bsfirstp", "func_80800858_bsfirstp", "func_808024DC_bsfirstp", "func_80802508_bsfirstp", "func_80808C48_bsfirstp", "func_80808CAC_bsfirstp", "func_80808D80_bsfirstp", "func_800A3280", "baanim_getAnimCtrlPtr", "func_8008D04C", "baanim_getTimer", "baanim_playForDuration_loopSmooth", "baanim_playForDuration_loopStartingAt", "func_800D8FF8", "func_800E6A00", "func_8008C0C8", "func_8008C1C0", "func_8008C0D0", "func_8008C1E4", "func_8008C1F0", "func_8008C0AC", "func_8008C270", "func_8008C1B8", "func_8008C0C0", "func_8008C1CC", "func_8008C1D4", "func_8008C1DC", "func_8008C124", "func_8008C038", "func_8008C0D8", "func_8008C0B8", "func_8008C27C", "func_8008BD1C", "func_8008BD3C", "func_8008BD74", "func_8008BD94", "func_8008BEB4", "func_8008BCEC", "func_8008BCB4", "func_8008BC94", "func_8008BC6C", "func_8008BC2C", "func_8008BC4C", "func_8008BBF0", "func_8008B8E0", "func_8008B90C", "func_8008B954", "func_8008B9C4", "func_8008BAC0", "func_8008BBC0", "anctrl_getAnimTimer", "anctrl_getIndex", "anctrl_getPlaybackType", "anctrl_isAt", "anctrl_isStopped", "anctrl_reset", "anctrl_setDuration", "anctrl_setIndex", "anctrl_setPlaybackType", "anctrl_setSmoothTransition", "anctrl_setStart", "anctrl_setSubrange", "anctrl_start", "func_8008A990", "func_8008AA0C", "func_8008AAC0", "func_8008AB84", "func_8008AC4C", "func_8008AD80", "func_8008ADBC", "func_8008ADE4", "func_8008AEDC", "func_8008AEE4", "func_8008AF04", "func_8008AFCC", "func_8008B10C", "func_8008B188", "func_8008B1C8", "func_8008B238", "func_8008B28C", "func_8008B29C", "func_8008B2AC", "func_8008B2D4", "func_8008B2DC", "func_8008B2E8", "func_8008B304", "func_8008B4A8", "func_8008B4C4", "func_8008B4D4", "func_8008B4F4", "func_8008B518", "func_8008B5E8", "func_8009BB24", "func_800EE7F8", "baphysics_get_vertical_velocity", "func_800F1198", "func_800F0D50", "mlAbsF", "sqrtf", "func_8001395C", "func_800F0F9C", "func_800F13C4", "func_8008CFF0", "__baanim_update_scaleToHorizontalVelocity", "__baanim_update_scaleToVerticalVelocity"]
+stubs = [
+  { callee = "func_800DFCC0", args = ["i32"] },
+  { callee = "func_800DFCE8", args = ["i32"], returns = "ptr", object = { type = "u8[16]", per_arg = 0, count = 6 } },
+  { callee = "func_800DFD10", returns = "i32", value = 3 },
+  { callee = "func_800DFAD0", args = ["ptr"] },
+  { callee = "func_800DFD64", args = ["ptr", "ptr", "ptr", "f32"] },
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = { type = "u8[16]", per_arg = 0, count = 16, keyed = true } },
+  { callee = "func_800E0170", args = ["ptr", "f32", "u32", "ptr"] },
+  { callee = "_glintrosyncDll_entrypoint_5", returns = "f32", value = 0.0125 },
+  { callee = "func_800DF41C", args = ["ptr"] },
+]
+traps = "float_to_int"
+notes = "Plays once from a start."
+
+[[function]]
+original = "func_808003B4_bsfirstp"
+rust = "play_view_model_animation"
+inputs = [
+  { name = "player", type = "PlayerAny*" },
+  { name = "animation", type = "i32", range = [0.0, 33.0], special = [0, 1, 33] },
+  { name = "duration", type = "f32", range = [0.05, 10.0], special = [0.5, 1.0, 2.0] },
+]
+allow = ["func_808001D0_bsfirstp", "func_808001FC_bsfirstp", "func_80800290_bsfirstp", "func_808002CC_bsfirstp", "func_80800340_bsfirstp", "func_80800424_bsfirstp", "func_80800488_bsfirstp", "func_80800858_bsfirstp", "func_808024DC_bsfirstp", "func_80802508_bsfirstp", "func_80808C48_bsfirstp", "func_80808CAC_bsfirstp", "func_80808D80_bsfirstp", "func_800A3280", "baanim_getAnimCtrlPtr", "func_8008D04C", "baanim_getTimer", "baanim_playForDuration_loopSmooth", "baanim_playForDuration_loopStartingAt", "func_800D8FF8", "func_800E6A00", "func_8008C0C8", "func_8008C1C0", "func_8008C0D0", "func_8008C1E4", "func_8008C1F0", "func_8008C0AC", "func_8008C270", "func_8008C1B8", "func_8008C0C0", "func_8008C1CC", "func_8008C1D4", "func_8008C1DC", "func_8008C124", "func_8008C038", "func_8008C0D8", "func_8008C0B8", "func_8008C27C", "func_8008BD1C", "func_8008BD3C", "func_8008BD74", "func_8008BD94", "func_8008BEB4", "func_8008BCEC", "func_8008BCB4", "func_8008BC94", "func_8008BC6C", "func_8008BC2C", "func_8008BC4C", "func_8008BBF0", "func_8008B8E0", "func_8008B90C", "func_8008B954", "func_8008B9C4", "func_8008BAC0", "func_8008BBC0", "anctrl_getAnimTimer", "anctrl_getIndex", "anctrl_getPlaybackType", "anctrl_isAt", "anctrl_isStopped", "anctrl_reset", "anctrl_setDuration", "anctrl_setIndex", "anctrl_setPlaybackType", "anctrl_setSmoothTransition", "anctrl_setStart", "anctrl_setSubrange", "anctrl_start", "func_8008A990", "func_8008AA0C", "func_8008AAC0", "func_8008AB84", "func_8008AC4C", "func_8008AD80", "func_8008ADBC", "func_8008ADE4", "func_8008AEDC", "func_8008AEE4", "func_8008AF04", "func_8008AFCC", "func_8008B10C", "func_8008B188", "func_8008B1C8", "func_8008B238", "func_8008B28C", "func_8008B29C", "func_8008B2AC", "func_8008B2D4", "func_8008B2DC", "func_8008B2E8", "func_8008B304", "func_8008B4A8", "func_8008B4C4", "func_8008B4D4", "func_8008B4F4", "func_8008B518", "func_8008B5E8", "func_8009BB24", "func_800EE7F8", "baphysics_get_vertical_velocity", "func_800F1198", "func_800F0D50", "mlAbsF", "sqrtf", "func_8001395C", "func_800F0F9C", "func_800F13C4", "func_8008CFF0", "__baanim_update_scaleToHorizontalVelocity", "__baanim_update_scaleToVerticalVelocity"]
+stubs = [
+  { callee = "func_800DFCC0", args = ["i32"] },
+  { callee = "func_800DFCE8", args = ["i32"], returns = "ptr", object = { type = "u8[16]", per_arg = 0, count = 6 } },
+  { callee = "func_800DFD10", returns = "i32", value = 3 },
+  { callee = "func_800DFAD0", args = ["ptr"] },
+  { callee = "func_800DFD64", args = ["ptr", "ptr", "ptr", "f32"] },
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = { type = "u8[16]", per_arg = 0, count = 16, keyed = true } },
+  { callee = "func_800E0170", args = ["ptr", "f32", "u32", "ptr"] },
+  { callee = "_glintrosyncDll_entrypoint_5", returns = "f32", value = 0.0125 },
+  { callee = "func_800DF41C", args = ["ptr"] },
+]
+traps = "float_to_int"
+notes = "Plays once without the smooth transition."
+
+[[function]]
+original = "func_80800424_bsfirstp"
+rust = "play_view_model_animation"
+inputs = [
+  { name = "player", type = "PlayerAny*" },
+  { name = "animation", type = "i32", range = [0.0, 33.0], special = [0, 1, 33] },
+  { name = "duration", type = "f32", range = [0.05, 10.0], special = [0.5, 1.0, 2.0] },
+]
+allow = ["func_808001D0_bsfirstp", "func_808001FC_bsfirstp", "func_80800290_bsfirstp", "func_808002CC_bsfirstp", "func_80800340_bsfirstp", "func_808003B4_bsfirstp", "func_80800488_bsfirstp", "func_80800858_bsfirstp", "func_808024DC_bsfirstp", "func_80802508_bsfirstp", "func_80808C48_bsfirstp", "func_80808CAC_bsfirstp", "func_80808D80_bsfirstp", "func_800A3280", "baanim_getAnimCtrlPtr", "func_8008D04C", "baanim_getTimer", "baanim_playForDuration_loopSmooth", "baanim_playForDuration_loopStartingAt", "func_800D8FF8", "func_800E6A00", "func_8008C0C8", "func_8008C1C0", "func_8008C0D0", "func_8008C1E4", "func_8008C1F0", "func_8008C0AC", "func_8008C270", "func_8008C1B8", "func_8008C0C0", "func_8008C1CC", "func_8008C1D4", "func_8008C1DC", "func_8008C124", "func_8008C038", "func_8008C0D8", "func_8008C0B8", "func_8008C27C", "func_8008BD1C", "func_8008BD3C", "func_8008BD74", "func_8008BD94", "func_8008BEB4", "func_8008BCEC", "func_8008BCB4", "func_8008BC94", "func_8008BC6C", "func_8008BC2C", "func_8008BC4C", "func_8008BBF0", "func_8008B8E0", "func_8008B90C", "func_8008B954", "func_8008B9C4", "func_8008BAC0", "func_8008BBC0", "anctrl_getAnimTimer", "anctrl_getIndex", "anctrl_getPlaybackType", "anctrl_isAt", "anctrl_isStopped", "anctrl_reset", "anctrl_setDuration", "anctrl_setIndex", "anctrl_setPlaybackType", "anctrl_setSmoothTransition", "anctrl_setStart", "anctrl_setSubrange", "anctrl_start", "func_8008A990", "func_8008AA0C", "func_8008AAC0", "func_8008AB84", "func_8008AC4C", "func_8008AD80", "func_8008ADBC", "func_8008ADE4", "func_8008AEDC", "func_8008AEE4", "func_8008AF04", "func_8008AFCC", "func_8008B10C", "func_8008B188", "func_8008B1C8", "func_8008B238", "func_8008B28C", "func_8008B29C", "func_8008B2AC", "func_8008B2D4", "func_8008B2DC", "func_8008B2E8", "func_8008B304", "func_8008B4A8", "func_8008B4C4", "func_8008B4D4", "func_8008B4F4", "func_8008B518", "func_8008B5E8", "func_8009BB24", "func_800EE7F8", "baphysics_get_vertical_velocity", "func_800F1198", "func_800F0D50", "mlAbsF", "sqrtf", "func_8001395C", "func_800F0F9C", "func_800F13C4", "func_8008CFF0", "__baanim_update_scaleToHorizontalVelocity", "__baanim_update_scaleToVerticalVelocity"]
+stubs = [
+  { callee = "func_800DFCC0", args = ["i32"] },
+  { callee = "func_800DFCE8", args = ["i32"], returns = "ptr", object = { type = "u8[16]", per_arg = 0, count = 6 } },
+  { callee = "func_800DFD10", returns = "i32", value = 3 },
+  { callee = "func_800DFAD0", args = ["ptr"] },
+  { callee = "func_800DFD64", args = ["ptr", "ptr", "ptr", "f32"] },
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = { type = "u8[16]", per_arg = 0, count = 16, keyed = true } },
+  { callee = "func_800E0170", args = ["ptr", "f32", "u32", "ptr"] },
+  { callee = "_glintrosyncDll_entrypoint_5", returns = "f32", value = 0.0125 },
+  { callee = "func_800DF41C", args = ["ptr"] },
+]
+traps = "float_to_int"
+notes = "Plays once."
+
+[[function]]
+original = "func_80800488_bsfirstp"
+rust = "play_view_model_animation"
+inputs = [
+  { name = "player", type = "PlayerAny*" },
+  { name = "animation", type = "i32", range = [0.0, 33.0], special = [0, 1, 33] },
+  { name = "duration", type = "f32", range = [0.05, 10.0], special = [0.5, 1.0, 2.0] },
+]
+allow = ["func_808001D0_bsfirstp", "func_808001FC_bsfirstp", "func_80800290_bsfirstp", "func_808002CC_bsfirstp", "func_80800340_bsfirstp", "func_808003B4_bsfirstp", "func_80800424_bsfirstp", "func_80800858_bsfirstp", "func_808024DC_bsfirstp", "func_80802508_bsfirstp", "func_80808C48_bsfirstp", "func_80808CAC_bsfirstp", "func_80808D80_bsfirstp", "func_800A3280", "baanim_getAnimCtrlPtr", "func_8008D04C", "baanim_getTimer", "baanim_playForDuration_loopSmooth", "baanim_playForDuration_loopStartingAt", "func_800D8FF8", "func_800E6A00", "func_8008C0C8", "func_8008C1C0", "func_8008C0D0", "func_8008C1E4", "func_8008C1F0", "func_8008C0AC", "func_8008C270", "func_8008C1B8", "func_8008C0C0", "func_8008C1CC", "func_8008C1D4", "func_8008C1DC", "func_8008C124", "func_8008C038", "func_8008C0D8", "func_8008C0B8", "func_8008C27C", "func_8008BD1C", "func_8008BD3C", "func_8008BD74", "func_8008BD94", "func_8008BEB4", "func_8008BCEC", "func_8008BCB4", "func_8008BC94", "func_8008BC6C", "func_8008BC2C", "func_8008BC4C", "func_8008BBF0", "func_8008B8E0", "func_8008B90C", "func_8008B954", "func_8008B9C4", "func_8008BAC0", "func_8008BBC0", "anctrl_getAnimTimer", "anctrl_getIndex", "anctrl_getPlaybackType", "anctrl_isAt", "anctrl_isStopped", "anctrl_reset", "anctrl_setDuration", "anctrl_setIndex", "anctrl_setPlaybackType", "anctrl_setSmoothTransition", "anctrl_setStart", "anctrl_setSubrange", "anctrl_start", "func_8008A990", "func_8008AA0C", "func_8008AAC0", "func_8008AB84", "func_8008AC4C", "func_8008AD80", "func_8008ADBC", "func_8008ADE4", "func_8008AEDC", "func_8008AEE4", "func_8008AF04", "func_8008AFCC", "func_8008B10C", "func_8008B188", "func_8008B1C8", "func_8008B238", "func_8008B28C", "func_8008B29C", "func_8008B2AC", "func_8008B2D4", "func_8008B2DC", "func_8008B2E8", "func_8008B304", "func_8008B4A8", "func_8008B4C4", "func_8008B4D4", "func_8008B4F4", "func_8008B518", "func_8008B5E8", "func_8009BB24", "func_800EE7F8", "baphysics_get_vertical_velocity", "func_800F1198", "func_800F0D50", "mlAbsF", "sqrtf", "func_8001395C", "func_800F0F9C", "func_800F13C4", "func_8008CFF0", "__baanim_update_scaleToHorizontalVelocity", "__baanim_update_scaleToVerticalVelocity"]
+stubs = [
+  { callee = "func_800DFCC0", args = ["i32"] },
+  { callee = "func_800DFCE8", args = ["i32"], returns = "ptr", object = { type = "u8[16]", per_arg = 0, count = 6 } },
+  { callee = "func_800DFD10", returns = "i32", value = 3 },
+  { callee = "func_800DFAD0", args = ["ptr"] },
+  { callee = "func_800DFD64", args = ["ptr", "ptr", "ptr", "f32"] },
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = { type = "u8[16]", per_arg = 0, count = 16, keyed = true } },
+  { callee = "func_800E0170", args = ["ptr", "f32", "u32", "ptr"] },
+  { callee = "_glintrosyncDll_entrypoint_5", returns = "f32", value = 0.0125 },
+  { callee = "func_800DF41C", args = ["ptr"] },
+]
+traps = "float_to_int"
+notes = "Loops without the smooth transition."
+
+[[function]]
+original = "func_80800858_bsfirstp"
+rust = "set_posing"
+inputs = [
+  { name = "player", type = "PlayerAny*" },
+  { name = "posing", type = "i32", range = [0, 1], special = [0, 1] },
+]
+allow = ["func_808001D0_bsfirstp", "func_808001FC_bsfirstp", "func_80800290_bsfirstp", "func_808002CC_bsfirstp", "func_80800340_bsfirstp", "func_808003B4_bsfirstp", "func_80800424_bsfirstp", "func_80800488_bsfirstp", "func_808024DC_bsfirstp", "func_80802508_bsfirstp", "func_80808C48_bsfirstp", "func_80808CAC_bsfirstp", "func_80808D80_bsfirstp", "func_800A3280", "baanim_getAnimCtrlPtr", "func_8008D04C", "baanim_getTimer", "baanim_playForDuration_loopSmooth", "baanim_playForDuration_loopStartingAt", "func_800D8FF8", "func_800E6A00", "func_8008C0C8", "func_8008C1C0", "func_8008C0D0", "func_8008C1E4", "func_8008C1F0", "func_8008C0AC", "func_8008C270", "func_8008C1B8", "func_8008C0C0", "func_8008C1CC", "func_8008C1D4", "func_8008C1DC", "func_8008C124", "func_8008C038", "func_8008C0D8", "func_8008C0B8", "func_8008C27C", "func_8008BD1C", "func_8008BD3C", "func_8008BD74", "func_8008BD94", "func_8008BEB4", "func_8008BCEC", "func_8008BCB4", "func_8008BC94", "func_8008BC6C", "func_8008BC2C", "func_8008BC4C", "func_8008BBF0", "func_8008B8E0", "func_8008B90C", "func_8008B954", "func_8008B9C4", "func_8008BAC0", "func_8008BBC0", "anctrl_getAnimTimer", "anctrl_getIndex", "anctrl_getPlaybackType", "anctrl_isAt", "anctrl_isStopped", "anctrl_reset", "anctrl_setDuration", "anctrl_setIndex", "anctrl_setPlaybackType", "anctrl_setSmoothTransition", "anctrl_setStart", "anctrl_setSubrange", "anctrl_start", "func_8008A990", "func_8008AA0C", "func_8008AAC0", "func_8008AB84", "func_8008AC4C", "func_8008AD80", "func_8008ADBC", "func_8008ADE4", "func_8008AEDC", "func_8008AEE4", "func_8008AF04", "func_8008AFCC", "func_8008B10C", "func_8008B188", "func_8008B1C8", "func_8008B238", "func_8008B28C", "func_8008B29C", "func_8008B2AC", "func_8008B2D4", "func_8008B2DC", "func_8008B2E8", "func_8008B304", "func_8008B4A8", "func_8008B4C4", "func_8008B4D4", "func_8008B4F4", "func_8008B518", "func_8008B5E8", "func_8009BB24", "func_800EE7F8", "baphysics_get_vertical_velocity", "func_800F1198", "func_800F0D50", "mlAbsF", "sqrtf", "func_8001395C", "func_800F0F9C", "func_800F13C4", "func_8008CFF0", "__baanim_update_scaleToHorizontalVelocity", "__baanim_update_scaleToVerticalVelocity"]
+stubs = [
+  { callee = "func_800DFCC0", args = ["i32"] },
+  { callee = "func_800DFCE8", args = ["i32"], returns = "ptr", object = { type = "u8[16]", per_arg = 0, count = 6 } },
+  { callee = "func_800DFD10", returns = "i32", value = 3 },
+  { callee = "func_800DFAD0", args = ["ptr"] },
+  { callee = "func_800DFD64", args = ["ptr", "ptr", "ptr", "f32"] },
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = { type = "u8[16]", per_arg = 0, count = 16, keyed = true } },
+  { callee = "func_800E0170", args = ["ptr", "f32", "u32", "ptr"] },
+  { callee = "_glintrosyncDll_entrypoint_5", returns = "f32", value = 0.0125 },
+  { callee = "func_800DF41C", args = ["ptr"] },
+]
+traps = "float_to_int"
+notes = "Stores the posing flag."
+
+[[function]]
+original = "func_80808C48_bsfirstp"
+rust = "start_view_model_script"
+inputs = [
+  { name = "player", type = "PlayerScripted*" },
+]
+allow = ["func_808001D0_bsfirstp", "func_808001FC_bsfirstp", "func_80800290_bsfirstp", "func_808002CC_bsfirstp", "func_80800340_bsfirstp", "func_808003B4_bsfirstp", "func_80800424_bsfirstp", "func_80800488_bsfirstp", "func_80800858_bsfirstp", "func_808024DC_bsfirstp", "func_80802508_bsfirstp", "func_80808CAC_bsfirstp", "func_80808D80_bsfirstp", "func_800A3280", "baanim_getAnimCtrlPtr", "func_8008D04C", "baanim_getTimer", "baanim_playForDuration_loopSmooth", "baanim_playForDuration_loopStartingAt", "func_800D8FF8", "func_800E6A00", "func_8008C0C8", "func_8008C1C0", "func_8008C0D0", "func_8008C1E4", "func_8008C1F0", "func_8008C0AC", "func_8008C270", "func_8008C1B8", "func_8008C0C0", "func_8008C1CC", "func_8008C1D4", "func_8008C1DC", "func_8008C124", "func_8008C038", "func_8008C0D8", "func_8008C0B8", "func_8008C27C", "func_8008BD1C", "func_8008BD3C", "func_8008BD74", "func_8008BD94", "func_8008BEB4", "func_8008BCEC", "func_8008BCB4", "func_8008BC94", "func_8008BC6C", "func_8008BC2C", "func_8008BC4C", "func_8008BBF0", "func_8008B8E0", "func_8008B90C", "func_8008B954", "func_8008B9C4", "func_8008BAC0", "func_8008BBC0", "anctrl_getAnimTimer", "anctrl_getIndex", "anctrl_getPlaybackType", "anctrl_isAt", "anctrl_isStopped", "anctrl_reset", "anctrl_setDuration", "anctrl_setIndex", "anctrl_setPlaybackType", "anctrl_setSmoothTransition", "anctrl_setStart", "anctrl_setSubrange", "anctrl_start", "func_8008A990", "func_8008AA0C", "func_8008AAC0", "func_8008AB84", "func_8008AC4C", "func_8008AD80", "func_8008ADBC", "func_8008ADE4", "func_8008AEDC", "func_8008AEE4", "func_8008AF04", "func_8008AFCC", "func_8008B10C", "func_8008B188", "func_8008B1C8", "func_8008B238", "func_8008B28C", "func_8008B29C", "func_8008B2AC", "func_8008B2D4", "func_8008B2DC", "func_8008B2E8", "func_8008B304", "func_8008B4A8", "func_8008B4C4", "func_8008B4D4", "func_8008B4F4", "func_8008B518", "func_8008B5E8", "func_8009BB24", "func_800EE7F8", "baphysics_get_vertical_velocity", "func_800F1198", "func_800F0D50", "mlAbsF", "sqrtf", "func_8001395C", "func_800F0F9C", "func_800F13C4", "func_8008CFF0", "__baanim_update_scaleToHorizontalVelocity", "__baanim_update_scaleToVerticalVelocity"]
+stubs = [
+  { callee = "func_800DFCC0", args = ["i32"] },
+  { callee = "func_800DFCE8", args = ["i32"], returns = "ptr", object = { type = "u8[16]", per_arg = 0, count = 6 } },
+  { callee = "func_800DFD10", returns = "i32", value = 3 },
+  { callee = "func_800DFAD0", args = ["ptr"] },
+  { callee = "func_800DFD64", args = ["ptr", "ptr", "ptr", "f32"] },
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = { type = "u8[16]", per_arg = 0, count = 16, keyed = true } },
+  { callee = "func_800E0170", args = ["ptr", "f32", "u32", "ptr"] },
+  { callee = "_glintrosyncDll_entrypoint_5", returns = "f32", value = 0.0125 },
+  { callee = "func_800DF41C", args = ["ptr"] },
+]
+traps = "float_to_int"
+notes = "The script from its first step, the idle loop and both controllers evaluated."
+
+[[function]]
+original = "func_80808CAC_bsfirstp"
+rust = "step_view_model_script"
+inputs = [
+  { name = "player", type = "PlayerLong1*" },
+  { name = "smooth", type = "i32", range = [0, 1], special = [0, 1] },
+]
+allow = ["func_808001D0_bsfirstp", "func_808001FC_bsfirstp", "func_80800290_bsfirstp", "func_808002CC_bsfirstp", "func_80800340_bsfirstp", "func_808003B4_bsfirstp", "func_80800424_bsfirstp", "func_80800488_bsfirstp", "func_80800858_bsfirstp", "func_808024DC_bsfirstp", "func_80802508_bsfirstp", "func_80808C48_bsfirstp", "func_80808D80_bsfirstp", "func_800A3280", "baanim_getAnimCtrlPtr", "func_8008D04C", "baanim_getTimer", "baanim_playForDuration_loopSmooth", "baanim_playForDuration_loopStartingAt", "func_800D8FF8", "func_800E6A00", "func_8008C0C8", "func_8008C1C0", "func_8008C0D0", "func_8008C1E4", "func_8008C1F0", "func_8008C0AC", "func_8008C270", "func_8008C1B8", "func_8008C0C0", "func_8008C1CC", "func_8008C1D4", "func_8008C1DC", "func_8008C124", "func_8008C038", "func_8008C0D8", "func_8008C0B8", "func_8008C27C", "func_8008BD1C", "func_8008BD3C", "func_8008BD74", "func_8008BD94", "func_8008BEB4", "func_8008BCEC", "func_8008BCB4", "func_8008BC94", "func_8008BC6C", "func_8008BC2C", "func_8008BC4C", "func_8008BBF0", "func_8008B8E0", "func_8008B90C", "func_8008B954", "func_8008B9C4", "func_8008BAC0", "func_8008BBC0", "anctrl_getAnimTimer", "anctrl_getIndex", "anctrl_getPlaybackType", "anctrl_isAt", "anctrl_isStopped", "anctrl_reset", "anctrl_setDuration", "anctrl_setIndex", "anctrl_setPlaybackType", "anctrl_setSmoothTransition", "anctrl_setStart", "anctrl_setSubrange", "anctrl_start", "func_8008A990", "func_8008AA0C", "func_8008AAC0", "func_8008AB84", "func_8008AC4C", "func_8008AD80", "func_8008ADBC", "func_8008ADE4", "func_8008AEDC", "func_8008AEE4", "func_8008AF04", "func_8008AFCC", "func_8008B10C", "func_8008B188", "func_8008B1C8", "func_8008B238", "func_8008B28C", "func_8008B29C", "func_8008B2AC", "func_8008B2D4", "func_8008B2DC", "func_8008B2E8", "func_8008B304", "func_8008B4A8", "func_8008B4C4", "func_8008B4D4", "func_8008B4F4", "func_8008B518", "func_8008B5E8", "func_8009BB24", "func_800EE7F8", "baphysics_get_vertical_velocity", "func_800F1198", "func_800F0D50", "mlAbsF", "sqrtf", "func_8001395C", "func_800F0F9C", "func_800F13C4", "func_8008CFF0", "__baanim_update_scaleToHorizontalVelocity", "__baanim_update_scaleToVerticalVelocity"]
+stubs = [
+  { callee = "func_800DFCC0", args = ["i32"] },
+  { callee = "func_800DFCE8", args = ["i32"], returns = "ptr", object = { type = "u8[16]", per_arg = 0, count = 6 } },
+  { callee = "func_800DFD10", returns = "i32", value = 3 },
+  { callee = "func_800DFAD0", args = ["ptr"] },
+  { callee = "func_800DFD64", args = ["ptr", "ptr", "ptr", "f32"] },
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = { type = "u8[16]", per_arg = 0, count = 16, keyed = true } },
+  { callee = "func_800E0170", args = ["ptr", "f32", "u32", "ptr"] },
+  { callee = "_glintrosyncDll_entrypoint_5", returns = "f32", value = 0.0125 },
+  { callee = "func_800DF41C", args = ["ptr"] },
+]
+traps = "float_to_int"
+notes = "The script's next step."
+
+[[function]]
+original = "func_80808CAC_bsfirstp"
+rust = "step_view_model_script"
+inputs = [
+  { name = "player", type = "PlayerLong5*" },
+  { name = "smooth", type = "i32", range = [0, 1], special = [0, 1] },
+]
+allow = ["func_808001D0_bsfirstp", "func_808001FC_bsfirstp", "func_80800290_bsfirstp", "func_808002CC_bsfirstp", "func_80800340_bsfirstp", "func_808003B4_bsfirstp", "func_80800424_bsfirstp", "func_80800488_bsfirstp", "func_80800858_bsfirstp", "func_808024DC_bsfirstp", "func_80802508_bsfirstp", "func_80808C48_bsfirstp", "func_80808D80_bsfirstp", "func_800A3280", "baanim_getAnimCtrlPtr", "func_8008D04C", "baanim_getTimer", "baanim_playForDuration_loopSmooth", "baanim_playForDuration_loopStartingAt", "func_800D8FF8", "func_800E6A00", "func_8008C0C8", "func_8008C1C0", "func_8008C0D0", "func_8008C1E4", "func_8008C1F0", "func_8008C0AC", "func_8008C270", "func_8008C1B8", "func_8008C0C0", "func_8008C1CC", "func_8008C1D4", "func_8008C1DC", "func_8008C124", "func_8008C038", "func_8008C0D8", "func_8008C0B8", "func_8008C27C", "func_8008BD1C", "func_8008BD3C", "func_8008BD74", "func_8008BD94", "func_8008BEB4", "func_8008BCEC", "func_8008BCB4", "func_8008BC94", "func_8008BC6C", "func_8008BC2C", "func_8008BC4C", "func_8008BBF0", "func_8008B8E0", "func_8008B90C", "func_8008B954", "func_8008B9C4", "func_8008BAC0", "func_8008BBC0", "anctrl_getAnimTimer", "anctrl_getIndex", "anctrl_getPlaybackType", "anctrl_isAt", "anctrl_isStopped", "anctrl_reset", "anctrl_setDuration", "anctrl_setIndex", "anctrl_setPlaybackType", "anctrl_setSmoothTransition", "anctrl_setStart", "anctrl_setSubrange", "anctrl_start", "func_8008A990", "func_8008AA0C", "func_8008AAC0", "func_8008AB84", "func_8008AC4C", "func_8008AD80", "func_8008ADBC", "func_8008ADE4", "func_8008AEDC", "func_8008AEE4", "func_8008AF04", "func_8008AFCC", "func_8008B10C", "func_8008B188", "func_8008B1C8", "func_8008B238", "func_8008B28C", "func_8008B29C", "func_8008B2AC", "func_8008B2D4", "func_8008B2DC", "func_8008B2E8", "func_8008B304", "func_8008B4A8", "func_8008B4C4", "func_8008B4D4", "func_8008B4F4", "func_8008B518", "func_8008B5E8", "func_8009BB24", "func_800EE7F8", "baphysics_get_vertical_velocity", "func_800F1198", "func_800F0D50", "mlAbsF", "sqrtf", "func_8001395C", "func_800F0F9C", "func_800F13C4", "func_8008CFF0", "__baanim_update_scaleToHorizontalVelocity", "__baanim_update_scaleToVerticalVelocity"]
+stubs = [
+  { callee = "func_800DFCC0", args = ["i32"] },
+  { callee = "func_800DFCE8", args = ["i32"], returns = "ptr", object = { type = "u8[16]", per_arg = 0, count = 6 } },
+  { callee = "func_800DFD10", returns = "i32", value = 3 },
+  { callee = "func_800DFAD0", args = ["ptr"] },
+  { callee = "func_800DFD64", args = ["ptr", "ptr", "ptr", "f32"] },
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = { type = "u8[16]", per_arg = 0, count = 16, keyed = true } },
+  { callee = "func_800E0170", args = ["ptr", "f32", "u32", "ptr"] },
+  { callee = "_glintrosyncDll_entrypoint_5", returns = "f32", value = 0.0125 },
+  { callee = "func_800DF41C", args = ["ptr"] },
+]
+traps = "float_to_int"
+notes = "The script's next step."
+
+[[function]]
+original = "func_80808CAC_bsfirstp"
+rust = "step_view_model_script"
+inputs = [
+  { name = "player", type = "PlayerShort*" },
+  { name = "smooth", type = "i32", range = [0, 1], special = [0, 1] },
+]
+allow = ["func_808001D0_bsfirstp", "func_808001FC_bsfirstp", "func_80800290_bsfirstp", "func_808002CC_bsfirstp", "func_80800340_bsfirstp", "func_808003B4_bsfirstp", "func_80800424_bsfirstp", "func_80800488_bsfirstp", "func_80800858_bsfirstp", "func_808024DC_bsfirstp", "func_80802508_bsfirstp", "func_80808C48_bsfirstp", "func_80808D80_bsfirstp", "func_800A3280", "baanim_getAnimCtrlPtr", "func_8008D04C", "baanim_getTimer", "baanim_playForDuration_loopSmooth", "baanim_playForDuration_loopStartingAt", "func_800D8FF8", "func_800E6A00", "func_8008C0C8", "func_8008C1C0", "func_8008C0D0", "func_8008C1E4", "func_8008C1F0", "func_8008C0AC", "func_8008C270", "func_8008C1B8", "func_8008C0C0", "func_8008C1CC", "func_8008C1D4", "func_8008C1DC", "func_8008C124", "func_8008C038", "func_8008C0D8", "func_8008C0B8", "func_8008C27C", "func_8008BD1C", "func_8008BD3C", "func_8008BD74", "func_8008BD94", "func_8008BEB4", "func_8008BCEC", "func_8008BCB4", "func_8008BC94", "func_8008BC6C", "func_8008BC2C", "func_8008BC4C", "func_8008BBF0", "func_8008B8E0", "func_8008B90C", "func_8008B954", "func_8008B9C4", "func_8008BAC0", "func_8008BBC0", "anctrl_getAnimTimer", "anctrl_getIndex", "anctrl_getPlaybackType", "anctrl_isAt", "anctrl_isStopped", "anctrl_reset", "anctrl_setDuration", "anctrl_setIndex", "anctrl_setPlaybackType", "anctrl_setSmoothTransition", "anctrl_setStart", "anctrl_setSubrange", "anctrl_start", "func_8008A990", "func_8008AA0C", "func_8008AAC0", "func_8008AB84", "func_8008AC4C", "func_8008AD80", "func_8008ADBC", "func_8008ADE4", "func_8008AEDC", "func_8008AEE4", "func_8008AF04", "func_8008AFCC", "func_8008B10C", "func_8008B188", "func_8008B1C8", "func_8008B238", "func_8008B28C", "func_8008B29C", "func_8008B2AC", "func_8008B2D4", "func_8008B2DC", "func_8008B2E8", "func_8008B304", "func_8008B4A8", "func_8008B4C4", "func_8008B4D4", "func_8008B4F4", "func_8008B518", "func_8008B5E8", "func_8009BB24", "func_800EE7F8", "baphysics_get_vertical_velocity", "func_800F1198", "func_800F0D50", "mlAbsF", "sqrtf", "func_8001395C", "func_800F0F9C", "func_800F13C4", "func_8008CFF0", "__baanim_update_scaleToHorizontalVelocity", "__baanim_update_scaleToVerticalVelocity"]
+stubs = [
+  { callee = "func_800DFCC0", args = ["i32"] },
+  { callee = "func_800DFCE8", args = ["i32"], returns = "ptr", object = { type = "u8[16]", per_arg = 0, count = 6 } },
+  { callee = "func_800DFD10", returns = "i32", value = 3 },
+  { callee = "func_800DFAD0", args = ["ptr"] },
+  { callee = "func_800DFD64", args = ["ptr", "ptr", "ptr", "f32"] },
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = { type = "u8[16]", per_arg = 0, count = 16, keyed = true } },
+  { callee = "func_800E0170", args = ["ptr", "f32", "u32", "ptr"] },
+  { callee = "_glintrosyncDll_entrypoint_5", returns = "f32", value = 0.0125 },
+  { callee = "func_800DF41C", args = ["ptr"] },
+]
+traps = "float_to_int"
+notes = "The script's next step."
+
+[[function]]
+original = "func_80808D80_bsfirstp"
+rust = "play_idle_loop"
+inputs = [
+  { name = "player", type = "PlayerScripted*" },
+]
+allow = ["func_808001D0_bsfirstp", "func_808001FC_bsfirstp", "func_80800290_bsfirstp", "func_808002CC_bsfirstp", "func_80800340_bsfirstp", "func_808003B4_bsfirstp", "func_80800424_bsfirstp", "func_80800488_bsfirstp", "func_80800858_bsfirstp", "func_808024DC_bsfirstp", "func_80802508_bsfirstp", "func_80808C48_bsfirstp", "func_80808CAC_bsfirstp", "func_800A3280", "baanim_getAnimCtrlPtr", "func_8008D04C", "baanim_getTimer", "baanim_playForDuration_loopSmooth", "baanim_playForDuration_loopStartingAt", "func_800D8FF8", "func_800E6A00", "func_8008C0C8", "func_8008C1C0", "func_8008C0D0", "func_8008C1E4", "func_8008C1F0", "func_8008C0AC", "func_8008C270", "func_8008C1B8", "func_8008C0C0", "func_8008C1CC", "func_8008C1D4", "func_8008C1DC", "func_8008C124", "func_8008C038", "func_8008C0D8", "func_8008C0B8", "func_8008C27C", "func_8008BD1C", "func_8008BD3C", "func_8008BD74", "func_8008BD94", "func_8008BEB4", "func_8008BCEC", "func_8008BCB4", "func_8008BC94", "func_8008BC6C", "func_8008BC2C", "func_8008BC4C", "func_8008BBF0", "func_8008B8E0", "func_8008B90C", "func_8008B954", "func_8008B9C4", "func_8008BAC0", "func_8008BBC0", "anctrl_getAnimTimer", "anctrl_getIndex", "anctrl_getPlaybackType", "anctrl_isAt", "anctrl_isStopped", "anctrl_reset", "anctrl_setDuration", "anctrl_setIndex", "anctrl_setPlaybackType", "anctrl_setSmoothTransition", "anctrl_setStart", "anctrl_setSubrange", "anctrl_start", "func_8008A990", "func_8008AA0C", "func_8008AAC0", "func_8008AB84", "func_8008AC4C", "func_8008AD80", "func_8008ADBC", "func_8008ADE4", "func_8008AEDC", "func_8008AEE4", "func_8008AF04", "func_8008AFCC", "func_8008B10C", "func_8008B188", "func_8008B1C8", "func_8008B238", "func_8008B28C", "func_8008B29C", "func_8008B2AC", "func_8008B2D4", "func_8008B2DC", "func_8008B2E8", "func_8008B304", "func_8008B4A8", "func_8008B4C4", "func_8008B4D4", "func_8008B4F4", "func_8008B518", "func_8008B5E8", "func_8009BB24", "func_800EE7F8", "baphysics_get_vertical_velocity", "func_800F1198", "func_800F0D50", "mlAbsF", "sqrtf", "func_8001395C", "func_800F0F9C", "func_800F13C4", "func_8008CFF0", "__baanim_update_scaleToHorizontalVelocity", "__baanim_update_scaleToVerticalVelocity"]
+stubs = [
+  { callee = "func_800DFCC0", args = ["i32"] },
+  { callee = "func_800DFCE8", args = ["i32"], returns = "ptr", object = { type = "u8[16]", per_arg = 0, count = 6 } },
+  { callee = "func_800DFD10", returns = "i32", value = 3 },
+  { callee = "func_800DFAD0", args = ["ptr"] },
+  { callee = "func_800DFD64", args = ["ptr", "ptr", "ptr", "f32"] },
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = { type = "u8[16]", per_arg = 0, count = 16, keyed = true } },
+  { callee = "func_800E0170", args = ["ptr", "f32", "u32", "ptr"] },
+  { callee = "_glintrosyncDll_entrypoint_5", returns = "f32", value = 0.0125 },
+  { callee = "func_800DF41C", args = ["ptr"] },
+]
+traps = "float_to_int"
+notes = "The idle loop on the arms."

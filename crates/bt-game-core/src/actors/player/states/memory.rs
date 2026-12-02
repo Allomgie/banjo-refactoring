@@ -3,7 +3,6 @@
 //! Declared by wave 4c's step K0-D as an empty file; the plan `4c/4d/INTERFACE.md` fills it in
 //! its own step (nothing is ported here yet).
 
-use crate::actors::player::PlayerSlot;
 use bt_core::math::vec3::Vec3;
 use bt_render::particles::manager::EmitterId;
 
@@ -41,18 +40,9 @@ pub struct VanishMemory {
     pub unknown_18: u8,       // +0x18
 }
 
-/// T14. The first person's memory (0x2A8 bytes). The fields are group S5's; other groups
-/// read none of them. Found so far: the opponents' slots at +0x64 and +0x68, the
-/// movement's mode at +0x19C.
-#[derive(Clone, Debug, PartialEq)]
-pub struct FirstPersonMemory {
-    pub unknown_000: [u8; 0x64],
-    pub opponent: PlayerSlot,    // +0x64 (`_bsfirstp_entrypoint_28`)
-    pub opponent_of: PlayerSlot, // +0x68
-    pub unknown_06c: [u8; 0x130],
-    pub movement_mode: i32, // +0x19C
-    pub unknown_1a0: [u8; 0x108],
-}
+/// T14. The first person's memory (0x2A8 bytes). The fields are group S5's: the struct is
+/// declared in `states::first_person` (wave 4d's step K-S5).
+pub use super::first_person::FirstPersonMemory;
 
 /// T15. The van's memory (0x14 bytes). The fields are group T1's; found so far:
 #[derive(Clone, Debug, Default, PartialEq)]

@@ -1,0 +1,160 @@
+# Harness specification for bt_game_core::actors::player::states::first_person::aim (docs/VERIFICATION.md §4; wave 4d step K-S5, plan
+# s5/aim.md): the egg cursor's requests, the aim flag, the pitch's reset and the automatic pitch's
+# target and state (overlays/bs/firstp.c). The player is the record the original is handed: the egg
+# cursor's block (+0x68), the component switches (+0xC4) and the first person's memory (+0x188,
+# 0x2A8 bytes; only the words the functions read or write are fields). The cursor's mode changes run
+# for real (baeggcursor_entrypoint_7, func_8009ADF0, baeggcursor_entrypoint_10).
+#
+# Domains [O5; no DEVIATIONS row]: the request is the literal 0 to 3 of the callers (the original's
+# switch ignores any other value, the port's enum has the four); func_80802438's value is 0 or 1 (the
+# callers' literals; the port takes a bool). The memory's words are drawn wider than what is ever
+# stored where the port handles them all as the original does.
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+module = "bt_game_core::actors::player::states::first_person::aim"
+tu = "overlays/bs/firstp.c"
+overlays = ["bsfirstp", "baeggcursor"]
+verification = "snapshot"
+callees = "function"
+cases = 400
+
+[[layout]]
+name = "PlayerState"
+size = 0x19C
+fields = [
+  { offset = 0x68, type = "ptr", name = "egg_cursor", points_to = "CursorBlock" },
+  { offset = 0xC4, type = "ptr", name = "switches", points_to = "SwitchBlock" },
+  { offset = 0x188, type = "ptr", name = "memory", points_to = "FirstPersonMemory" },
+]
+
+[[layout]]
+name = "CursorBlock"
+size = 0x1C
+fields = [
+  { offset = 0x00, type = "f32", name = "x", range = [-100.0, 400.0], special = [0.0, -0.0, 152.0] },
+  { offset = 0x04, type = "f32", name = "y", range = [-100.0, 400.0], special = [0.0, -0.0, 114.0] },
+  { offset = 0x08, type = "u8", name = "visible", range = [0, 1] },
+  { offset = 0x09, type = "u8", name = "mode", range = [0, 5], special = [0, 1, 2, 3, 4, 5] },
+  { offset = 0x0A, type = "u8", name = "enabled", special = [0, 1, 2, 0xFF] },
+  { offset = 0x0C, type = "f32", name = "timer", range = [0.0, 1.0], special = [0.0, -0.0, 0.08, 0.1, 0.2, 0.3] },
+  { offset = 0x10, type = "u8", name = "curve", range = [0, 0] },
+  { offset = 0x14, type = "i32", name = "alpha", range = [-200, 400], special = [0, 0x78, 120, -1] },
+  { offset = 0x18, type = "f32", name = "scale", range = [0.0, 20.0], special = [0.0, 1.0, 16.0, -0.0] },
+]
+
+[[layout]]
+name = "SwitchBlock"
+size = 0xF
+fields = [
+  { offset = 0x0, type = "u8[15]", name = "bytes", special = [0, 1, 2, 0xFF] },
+]
+
+[[layout]]
+name = "FirstPersonMemory"
+size = 0x2A8
+fields = [
+  { offset = 0x0A0, type = "i32", name = "cursor_aim", range = [0, 1], special = [0, 1] },
+  { offset = 0x0A4, type = "i32", name = "saved_cursor_aim", range = [-1, 3], special = [0, 1, 2, -1] },
+  { offset = 0x0A8, type = "i32", name = "cursor_state", range = [-1, 3], special = [0, 1, 2, 3, -1] },
+  { offset = 0x0AC, type = "i32", name = "saved_cursor_state", range = [-1, 3], special = [0, 1, 2, 3, -1] },
+  { offset = 0x0B0, type = "i32", name = "cursor_toggle", range = [0, 5], special = [0, 5] },
+  { offset = 0x0B4, type = "f32", name = "cursor_blend", range = [-10.0, 10.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x0B8, type = "f32[2]", name = "cursor", range = [-100.0, 400.0], special = [0.0, -0.0, 152.0, 114.0] },
+  { offset = 0x0C0, type = "f32[2]", name = "edge_push", range = [-50.0, 50.0], special = [0.0, -0.0] },
+  { offset = 0x20C, type = "f32", name = "pitch", range = [-90.0, 90.0], special = [0.0, -0.0] },
+  { offset = 0x210, type = "f32[2]", name = "pitch_rate", range = [-100.0, 100.0], special = [0.0, -0.0] },
+  { offset = 0x254, type = "i32", name = "auto_pitch_state", range = [-2, 2], special = [-1, 0, 1] },
+  { offset = 0x258, type = "i32", name = "auto_pitch_latch", range = [-3, 3], special = [0, 1, -1] },
+  { offset = 0x25C, type = "f32", name = "auto_pitch_target", range = [-90.0, 90.0], special = [0.0, -0.0, 12.5] },
+]
+
+[[function]]
+original = "func_80801B64_bsfirstp"
+rust = "request_cursor"
+allow = ["func_80801BDC_bsfirstp", "func_80801C18_bsfirstp", "func_80801C74_bsfirstp", "func_80801D30_bsfirstp", "func_80801D70_bsfirstp", "func_80802438_bsfirstp", "baeggcursor_entrypoint_7", "func_8009ADF0", "baeggcursor_entrypoint_10"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "request", type = "i32", range = [0, 3], special = [0, 1, 2, 3] },
+]
+notes = "The cursor's four requests: reset, start, suspend, resume."
+
+[[function]]
+original = "func_80801BDC_bsfirstp"
+rust = "reset_cursor"
+allow = ["func_80801C18_bsfirstp", "func_80801C74_bsfirstp", "func_80801D30_bsfirstp", "func_80801D70_bsfirstp", "func_80802438_bsfirstp", "baeggcursor_entrypoint_7", "func_8009ADF0", "baeggcursor_entrypoint_10"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+notes = "Idle display, recentred, state off."
+
+[[function]]
+original = "func_80801C18_bsfirstp"
+rust = "suspend_cursor"
+allow = ["func_80801BDC_bsfirstp", "func_80801C74_bsfirstp", "func_80801D30_bsfirstp", "func_80801D70_bsfirstp", "func_80802438_bsfirstp", "baeggcursor_entrypoint_7", "func_8009ADF0", "baeggcursor_entrypoint_10"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+notes = "Parks an open cursor: saves its state and aim."
+
+[[function]]
+original = "func_80801C74_bsfirstp"
+rust = "resume_cursor"
+allow = ["func_80801BDC_bsfirstp", "func_80801C18_bsfirstp", "func_80801D30_bsfirstp", "func_80801D70_bsfirstp", "func_80802438_bsfirstp", "baeggcursor_entrypoint_7", "func_8009ADF0", "baeggcursor_entrypoint_10"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+notes = "Takes a parked cursor back by its saved state and aim."
+
+[[function]]
+original = "func_80801D30_bsfirstp"
+rust = "start_cursor"
+allow = ["func_80801BDC_bsfirstp", "func_80801C18_bsfirstp", "func_80801C74_bsfirstp", "func_80801D70_bsfirstp", "func_80802438_bsfirstp", "baeggcursor_entrypoint_7", "func_8009ADF0", "baeggcursor_entrypoint_10"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+notes = "Opens the cursor: on, toggle at its first step, idle display, no aim."
+
+[[function]]
+original = "func_80801D70_bsfirstp"
+rust = "recentre_cursor"
+allow = ["func_80801BDC_bsfirstp", "func_80801C18_bsfirstp", "func_80801C74_bsfirstp", "func_80801D30_bsfirstp", "func_80802438_bsfirstp", "baeggcursor_entrypoint_7", "func_8009ADF0", "baeggcursor_entrypoint_10"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+notes = "The cursor to the middle of the screen, blend and edge push cleared."
+
+[[function]]
+original = "func_80802438_bsfirstp"
+rust = "set_cursor_aim"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "aims", type = "i32", range = [0, 1], special = [0, 1] },
+]
+notes = "Stores the aim flag."
+
+[[function]]
+original = "func_808067B0_bsfirstp"
+rust = "reset_pitch"
+allow = ["func_80809D94_bsfirstp"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+notes = "The pitch from the automatic pitch's target, the rate cleared."
+
+[[function]]
+original = "func_80809D94_bsfirstp"
+rust = "auto_pitch_target"
+returns = "f32"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+notes = "The automatic pitch's target."
+
+[[function]]
+original = "func_80809DA0_bsfirstp"
+rust = "set_auto_pitch"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+  { name = "state", type = "i32", range = [-2, 2], special = [0, 1, -1, 2] },
+]
+notes = "State 0 only while the state is negative; else the state and a cleared latch."

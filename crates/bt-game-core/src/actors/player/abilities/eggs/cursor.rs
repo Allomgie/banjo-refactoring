@@ -11,7 +11,7 @@
 //!   ([`FirstPersonServices::draw_cursor_sprite`](super::super::first_person::FirstPersonServices::draw_cursor_sprite)).
 
 use crate::actors::player::abilities::first_person::FirstPersonBounds;
-use crate::actors::player::{OptionalComponent, PlayerSlot};
+use crate::actors::player::{OptionalComponent, PlayerSlot, PlayersState};
 use bt_core::math::float::truncate_to_i32;
 use bt_core::math::scalar::remap_clamped;
 
@@ -154,7 +154,7 @@ pub fn draw_egg_cursor<W: FirstPersonBounds>(world: &mut W, player: PlayerSlot) 
 
 /// Switches the cursor's mode (`baeggcursor_entrypoint_7`).
 #[doc(alias = "baeggcursor_entrypoint_7")]
-pub fn set_egg_cursor_mode<W: FirstPersonBounds>(
+pub fn set_egg_cursor_mode<W: PlayersState>(
     world: &mut W,
     player: PlayerSlot,
     mode: EggCursorMode,

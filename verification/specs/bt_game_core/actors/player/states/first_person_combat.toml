@@ -1,0 +1,44 @@
+# Harness specification for bt_game_core::actors::player::states::first_person::combat (docs/VERIFICATION.md §4; wave 4d step K-S5, plan
+# s5/combat.md): the fire state's reset (overlays/bs/firstp.c). The player is the record the
+# original is handed: the first person's memory (+0x188), of which the fire state (+0xE0) is the
+# one word the functions touch. func_80802ED4 stores 4 and then calls func_80803124, which stores
+# 0 (runs for real): the state ends at 0, the intermediate 4 is not observable [A].
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+module = "bt_game_core::actors::player::states::first_person::combat"
+tu = "overlays/bs/firstp.c"
+overlay = "bsfirstp"
+verification = "snapshot"
+callees = "function"
+cases = 100
+
+[[layout]]
+name = "PlayerState"
+size = 0x19C
+fields = [
+  { offset = 0x188, type = "ptr", name = "memory", points_to = "FirstPersonMemory" },
+]
+
+[[layout]]
+name = "FirstPersonMemory"
+size = 0x2A8
+fields = [
+  { offset = 0x0E0, type = "i16", name = "fire_state", range = [-2, 6], special = [0, 1, 2, 3, 4, -1] },
+]
+
+[[function]]
+original = "func_80802ED4_bsfirstp"
+rust = "reset_fire"
+allow = ["func_80803124_bsfirstp"]
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+notes = "Fire state 4, then the clearing."
+
+[[function]]
+original = "func_80803124_bsfirstp"
+rust = "clear_fire_state"
+inputs = [
+  { name = "player", type = "PlayerState*" },
+]
+notes = "Fire state 0; the second argument is unread."
