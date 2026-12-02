@@ -66,6 +66,8 @@ pub struct Combat {
     /// `core2/1EE27C0.c`).
     #[doc(alias = "D_8012460C")]
     pub hit_sound_script: SoundScriptRef,
+    /// The ROM references of the freeze (`su/freezy.c`, `ch/freezy.c`; wave 4d's step K-freeze).
+    pub freeze: freeze::FreezeScripts,
 }
 
 /// S-L9-1. The accessors of [`Combat`] (the world's state trait for this subsystem).

@@ -27570,17 +27570,6 @@ summary = "T7. A marker with the running number it had when it was stored (the p
 # Wave 4d, l9/combat (worker w6): the combat state and the hit table.
 
 [[type]]
-name = "Combat"
-module = "bt_game::subsystems::combat"
-kind = "struct"
-size = "unknown"
-origin = []
-globals = ["src/core2/1EE27C0.c:D_8012460C"]
-source = "porter"
-confidence = "high"
-summary = "S-L9-1. The state of the combat subsystem: the hit table and the sound script a knocking hit plays (`D_8012460C`, initialised data naming the script)."
-
-[[type]]
 name = "HitTable"
 module = "bt_game::subsystems::combat::hit_table"
 kind = "struct"
@@ -27818,3 +27807,26 @@ origin = []
 source = "decomp"
 confidence = "high"
 summary = "T10. The TU's initialised data: the slide curve and the icon sprites. ROM content read by the world's loader; no value is in the repository."
+
+# Wave 4d, l9/freeze_block (worker w6, step K-freeze): the ROM references of the freeze.
+
+[[type]]
+name = "Combat"
+module = "bt_game::subsystems::combat"
+kind = "struct"
+size = "unknown"
+origin = []
+globals = ["src/core2/1EE27C0.c:D_8012460C"]
+source = "porter"
+confidence = "high"
+summary = "S-L9-1. The state of the combat subsystem: the hit table, the sound script a knocking hit plays (`D_8012460C`, initialised data naming the script) and the ROM references of the freeze (`FreezeScripts`)."
+
+[[type]]
+name = "FreezeScripts"
+module = "bt_game::subsystems::combat::freeze"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "porter"
+confidence = "high"
+summary = "The ROM references of the freeze (`su/freezy.c`): the sound scripts of the freezing and of the shatter, the particle script of the shatter and the sound script of a resisted freeze. The code only passes them on; they are named by symbol in the overlay's data."

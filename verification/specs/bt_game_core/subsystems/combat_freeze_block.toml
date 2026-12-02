@@ -1,0 +1,231 @@
+# Harness specification for bt_game_core::subsystems::combat::freeze (docs/VERIFICATION.md §4; wave 4d step
+# K-freeze, plan l9/freeze_block.md): the nine functions of the freeze that the cycle's units call forward:
+# the service functions of overlays/su/freezy.c (sufreezy_entrypoint_0 to _7) and the chunk ice's restore of
+# the frozen actor's target classes (func_80800068_chnewfreezy, overlays/ch/newfreezy.c).
+#
+# An ice is an actor; the actor it holds is reached through its data block 1, a link of 8 bytes (a marker and
+# the marker's running number). The block is handed out by the stub of func_80100094 (a block of the case that
+# the test places, the same for every call of a case). The link functions (subaddielink_entrypoint_0, _2, _4),
+# the actor of a marker (func_80106790) and the marker's and the actor's bit functions (func_8010A570,
+# func_8010A590, func_80102190, func_8010A828) run for real, over the actor array the test builds (state
+# `actor_array`, as in combat_homing.toml: a vector of four actors, the markers' actor indexes inside it). The
+# test makes element 0 the ice (for the entries that take a marker) and element 1 the frozen actor, with the
+# markers of both; the link holds the frozen actor's marker. Everything else the functions ask of the rest of
+# the game is a stub: the random thaw time (func_800DC178), the sounds (_subaddieaudioquick_entrypoint_2), the
+# particles (func_800BBCB8), the flash (func_801094E0), the egg test (_sueggmisc_entrypoint_0), the messages
+# (func_8010108C, func_8010114C), the hit table's match (glhittableDll_entrypoint_4) and the handlers'
+# dispatch (func_800EB2DC, func_800EB210). The hit table's cell test (_glhittableDll_entrypoint_2) runs for
+# real.
+#
+# The overlays' initialised data (the three scripts of su/freezy) is ROM content: the functions only pass the
+# scripts' addresses on, and the test names them by symbol (D_80800300_sufreezy, D_80800314_sufreezy and
+# D_80800328_sufreezy) without declaring them.
+#
+# Domains [O5]: the actor of a marker lies inside the test's vector (the original reads beyond it, the port
+# panics: a glitch candidate of the link, kit::link::validate). Three more glitch candidates are not drawn: the
+# original reads through a null actor or marker where the link has no frozen actor (sufreezy_entrypoint_7,
+# func_80800068_chnewfreezy) and where a touch carries no marker (sufreezy_entrypoint_5); the cases have a
+# frozen actor in those two entries and a marker in the third (the port's panics are unit tests, with the
+# messages "freeze: a shot ice without its frozen actor", "freeze: restoring the classes of a frozen actor that
+# is gone" and "freeze: touched by no marker"). sufreezy_entrypoint_2 takes every link state (a frozen actor, a
+# stale number, an actor marked for deletion, no marker).
+#
+# This file has no `overlay` key: the sweep of the relocated overlays loads one overlay only; the entries run
+# at the link addresses of the overlays named under `overlays`.
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+module = "bt_game_core::subsystems::combat::freeze"
+tu = "overlays/su/freezy.c"
+overlays = ["sufreezy", "chnewfreezy", "subaddielink", "glhittableDll"]
+verification = "snapshot"
+callees = "function"
+cases = 400
+
+# ---- layouts ----
+
+# An actor (the vector's element and the ice or the frozen actor an input points to): the marker (+0x00), the
+# position (+0x04), the scale (+0x38), the thaw time (+0x58), the lifecycle word (+0x64, bit 17 marked for
+# deletion), the behaviour word (+0x74, bit 27 animates) and the presentation word (+0x78: bit 2 frozen, bits
+# 23..20 the saved target classes).
+[[layout]]
+name = "Actor"
+size = 0x9C
+fields = [
+  { offset = 0x00, type = "ptr", name = "marker", points_to = "Marker" },
+  { offset = 0x04, type = "f32[3]", name = "position", range = [-500.0, 500.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x38, type = "f32", name = "scale", range = [0.0, 40.0], special = [0.0, 1.0, 0.5, 2.0] },
+  { offset = 0x58, type = "f32", name = "timer", range = [-20.0, 20.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x64, type = "u32", name = "lifecycle", special = [0, 0x20000, 0xFFFDFFFF, 0xFFFFFFFF] },
+  { offset = 0x74, type = "u32", name = "behaviour", special = [0, 0x8000000, 0xF7FFFFFF, 0xFFFFFFFF] },
+  { offset = 0x78, type = "u32", name = "presentation", special = [0, 4, 0xFFFFFFFB, 0xFFFFFFFF, 0x00F00000, 0x00F00004, 0x00500000, 0x00A00004, 0xFF0FFFFB] },
+]
+
+# A marker (core2/1EC4CC0.c): the running number in bits 15..1 of the halfword at +0x12, the index of the
+# marker's actor in bits 15..5 of the halfword at +0x1A, and the two packed words (+0x24, +0x28: bit 9 of the
+# second collidable, bits 8..1 the draw layers).
+[[layout]]
+name = "Marker"
+size = 0x30
+fields = [
+  { offset = 0x12, type = "u16", name = "stamp", special = [0, 1, 2, 3, 0xFFFF, 0x7FFF, 0x8000, 0x8001, 0x4000] },
+  { offset = 0x1A, type = "u16", name = "actor_slot", range = [0.0, 127.0], special = [0, 0x20, 0x40, 0x60] },
+  { offset = 0x24, type = "u32", name = "packed_high" },
+  { offset = 0x28, type = "u32", name = "packed_low", special = [0, 0x200, 0xFFFFFDFF, 0xFFFFFFFF, 0x1FE, 0xFFFFFE01, 0x1E0, 0x03C] },
+]
+
+# The ice's data block 1, the link (su/baddie/link.c): the marker and its running number. The test places it.
+[[layout]]
+name = "IceLink"
+size = 0x8
+fields = [
+  { offset = 0x00, type = "ptr", name = "marker", points_to = "Marker", nullable = true },
+  { offset = 0x04, type = "i32", name = "number", special = [0, 1, -1, 0x7FFF, 0x4000, 0x3FFF, 0x8000] },
+]
+
+# D_80136EE0: the pointer to the actor vector (core2/vector.c).
+[[layout]]
+name = "ActorArray"
+size = 0x4
+fields = [
+  { offset = 0x0, type = "ptr", name = "vector" },
+]
+
+# The vector with room for four actors; the test sets the header, the actors' fields and their markers.
+[[layout]]
+name = "ActorVector"
+size = 0x280
+fields = [
+  { offset = 0x0, type = "u32", name = "element_size", range = [156.0, 156.0] },
+  { offset = 0x4, type = "ptr", name = "begin" },
+  { offset = 0x8, type = "ptr", name = "end" },
+  { offset = 0xC, type = "ptr", name = "mem_end" },
+  { offset = 0x10, type = "ptr", name = "marker_0", points_to = "Marker", nullable = true },
+  { offset = 0xAC, type = "ptr", name = "marker_1", points_to = "Marker", nullable = true },
+  { offset = 0x148, type = "ptr", name = "marker_2", points_to = "Marker", nullable = true },
+  { offset = 0x1E4, type = "ptr", name = "marker_3", points_to = "Marker", nullable = true },
+]
+
+# ---- state ----
+
+[[state]]
+name = "actor_array"
+global = "D_80136EE0"
+layout = "ActorArray"
+
+# ---- functions ----
+
+[[function]]
+original = "sufreezy_entrypoint_0"
+rust = "start_thaw_timer"
+inputs = [
+  { name = "ice", type = "Actor*" },
+]
+stubs = [
+  { callee = "func_800DC178", args = ["f32", "f32"], returns = "f32", value = "random" },
+]
+notes = "The thaw time: the stub's random float between 6 and 10 (the bounds are logged) into the ice's timer."
+
+[[function]]
+original = "sufreezy_entrypoint_1"
+rust = "start_thaw_timer"
+allow = ["sufreezy_entrypoint_0"]
+inputs = [
+  { name = "ice", type = "Actor*" },
+]
+stubs = [
+  { callee = "func_800DC178", args = ["f32", "f32"], returns = "f32", value = "random" },
+]
+notes = "The same, through the entry that calls the first without an argument ([D]: it passes its own register on, the ice)."
+
+[[function]]
+original = "sufreezy_entrypoint_2"
+rust = "release_frozen"
+allow = ["subaddielink_entrypoint_0", "subaddielink_entrypoint_4", "subaddielink_entrypoint_2", "func_80106790", "vector_at", "func_8010A570", "func_8010A5B0", "func_8010A610", "func_8010A590", "func_80102190"]
+inputs = [
+  { name = "ice", type = "Actor*" },
+]
+stubs = [
+  { callee = "func_80100094", args = ["ptr", "i32"], returns = "ptr" },
+  { callee = "func_8010108C", args = ["ptr", "i32", "i32"], returns = "i32", value = "random" },
+]
+notes = "The ice is no longer collidable; a frozen actor the link still has is unfrozen, animated, collidable and gets message 4; the link is cleared. The block is asked for twice (the link's actor first, the clear last); the test places the block (the same for both) and draws the link's state."
+
+[[function]]
+original = "sufreezy_entrypoint_3"
+rust = "play_freeze_sound"
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+stubs = [
+  { callee = "_subaddieaudioquick_entrypoint_2", args = ["ptr", "ptr", "u32"] },
+]
+notes = "The freeze sound of the actor, not placed (the position is NULL); the script is the overlay's record, named by address."
+
+[[function]]
+original = "sufreezy_entrypoint_4"
+rust = "shatter"
+allow = ["func_80106790", "vector_at"]
+inputs = [
+  { name = "ice", type = "Marker*" },
+  { name = "pieces", type = "i32", range = [0.0, 20.0], special = [0, 1, 8, 16, -1] },
+]
+stubs = [
+  { callee = "func_800BBCB8", args = ["f32[3]", "f32[3]", "f32", "i32", "u32"] },
+  { callee = "_subaddieaudioquick_entrypoint_2", args = ["ptr", "ptr", "u32"] },
+  { callee = "func_801094E0", args = ["f32[3]", "f32"] },
+]
+notes = "The shatter: the particles at the ice's position and scale with the count, the sound, a flash 1.4 times the size. The test makes the ice the vector's element 0."
+
+[[function]]
+original = "sufreezy_entrypoint_5"
+rust = "finish_toucher"
+allow = ["func_80106790", "vector_at", "func_8010A570", "func_8010A5B0", "func_8010A610"]
+inputs = [
+  { name = "ice", type = "Marker*" },
+  { name = "toucher", type = "Marker*" },
+]
+stubs = [
+  { callee = "_sueggmisc_entrypoint_0", args = ["ptr"], returns = "i32", value = "random_bool" },
+  { callee = "func_8010114C", args = ["ptr", "i32", "i32"], returns = "i32", value = "random" },
+]
+notes = "The ice is no longer collidable; an egg that touched it gets message 5. The toucher is a marker (the glitch candidate without one is a unit test). The test makes the ice the vector's element 0."
+
+[[function]]
+original = "sufreezy_entrypoint_6"
+rust = "restart_thaw_timer"
+allow = ["func_80106790", "vector_at"]
+inputs = [
+  { name = "ice", type = "Marker*" },
+]
+stubs = [
+  { callee = "func_800DC178", args = ["f32", "f32"], returns = "f32", value = "random" },
+]
+notes = "A strike restarts the thaw time of the ice (the vector's element 0)."
+
+[[function]]
+original = "sufreezy_entrypoint_7"
+rust = "pass_hit_to_frozen"
+allow = ["subaddielink_entrypoint_0", "subaddielink_entrypoint_4", "subaddielink_entrypoint_2", "func_80106790", "vector_at", "func_8010A570", "func_8010A5B0", "func_8010A610", "func_8010A590", "func_80102190", "glhittableDll_entrypoint_2"]
+inputs = [
+  { name = "ice", type = "Marker*" },
+]
+stubs = [
+  { callee = "func_80100094", args = ["ptr", "i32"], returns = "ptr" },
+  { callee = "func_8010108C", args = ["ptr", "i32", "i32"], returns = "i32", value = "random" },
+  { callee = "glhittableDll_entrypoint_4", args = ["ptr", "ptr"], returns = "i32", value = "random" },
+  { callee = "func_800EB2DC", args = ["ptr", "ptr", "i32"] },
+  { callee = "func_800EB210", args = ["ptr", "ptr", "i32"] },
+]
+notes = "The shot passes to the frozen actor (the link always has one here): the ice off, the actor on, animated, unfrozen, message 4, then the hit table's match of the ice against the actor's marker: a cell goes to the hit handlers, anything else is a shot contact; the link is cleared. The match is drawn from the sentinels -1 and -2 and cells."
+
+[[function]]
+original = "func_80800068_chnewfreezy"
+rust = "restore_target_classes"
+allow = ["subaddielink_entrypoint_4", "subaddielink_entrypoint_2", "subaddielink_entrypoint_0", "func_80106790", "vector_at", "func_8010A828"]
+inputs = [
+  { name = "ice", type = "Actor*" },
+]
+stubs = [
+  { callee = "func_80100094", args = ["ptr", "i32"], returns = "ptr" },
+]
+notes = "The frozen actor (the link always has one here) gets the target classes the ice saved: the low four bits of its presentation word's bits 23..20."

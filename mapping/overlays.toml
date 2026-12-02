@@ -13127,11 +13127,11 @@ summary = "The skeleton-shaped ice block used when an enemy is frozen by an Ice 
 confidence = "high"
 evidence = "Only caller: overlays/ch/freezy.c (_chnewfreezy_entrypoint_0), which falls back to actor 0x363 when this returns NULL. chnewfreezy_entrypoint_0 asks the frozen actor for its freeze config with message 0x38 (func_8010108C), spawns actor 0x2FF (func_801084B0), allocates 0x60 bytes per bone (_dbskeleton_entrypoint_0 bone count) and uses core2/1E875C0 (anim matrix list), core2/1EB93C0 (bone pose) and mlMtxSet/Get. Shatter and release via _sufreezy_entrypoint_2..7 (overlays/su/freezy.c). Models 0x74C/0x74D/0x74E in func_808016B4."
 merge_with = ["overlays/ch/freezy.c", "overlays/su/freezy.c"]
-rust_notes = "IceChunk {pos, vel, rot, radius, state, model} Vec instead of the 0x60-byte raw slots; the frozen actor's 'freeze config' (message 0x38) becomes a method on the actor kind returning &[BoneIceConfig]. Chunk state 3 = hidden, 4 = flying fragment, 1 = attached. Fits the 'Frozen component + IceBlock actor' design proposed for ch/freezy."
+rust_notes = "IceChunk {pos, vel, rot, radius, state, model} Vec instead of the 0x60-byte raw slots; the frozen actor's 'freeze config' (message 0x38) becomes a method on the actor kind returning &[BoneIceConfig]. Chunk state 3 = hidden, 4 = flying fragment, 1 = attached. Fits the 'Frozen component + IceBlock actor' design proposed for ch/freezy. Wave 4d step K-freeze ported func_80800068_chnewfreezy as bt_game::subsystems::combat::freeze::restore_target_classes (shared with the block's func_8080003C_chfreezy); the other functions are the chunk ice's unit."
 asm_only = []
 open_questions = "Unresolved: func_800D93A0 / func_800D9470 (quaternion helpers used by func_808011A8). Chunk record layout: the update walks 0x18-byte steps while the set-up uses 0x60-byte records; check in the asm whether they are two different arrays."
 asm_review_note = "All three asm-only functions confirmed: func_808002C0 = per-frame update (fragment physics with map ray-cast bounces, twinkles, fade), func_80800824 = recursive spread of the shatter distance along the bone parent links, func_80800974 = per-bone record set-up from the anim matrix list. No placement change. Enemies answer message 0x38 with their freeze config (see ch/nutsnbolts, ch/newshovel)."
-status = "planned"
+status = "in_progress"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -21593,10 +21593,10 @@ summary = "Ice-block (frozen enemy) helpers: random thaw time 6-10 s, releasing 
 confidence = "high"
 evidence = "Callers ch/freezy and ch/newfreezy (entrypoints 1-7) and ch/1pfreeze (entrypoint_4 shatter). Victim link via su/baddie/link; actor+0x7B bit 2 = frozen; radial damage func_801094E0 and hit flags func_8010A570/A590 (1EE27C0); particles func_800BBCB8 (1E93440); eggs recognised by _sueggmisc_entrypoint_0 get message 5; hit forwarding through _glhittableDll_entrypoint_2/4 and func_800EB210/func_800EB2DC (1EC3810)."
 merge_with = ["overlays/ch/freezy.c", "overlays/ch/newfreezy.c"]
-rust_notes = "Follows the ch/freezy result: a Frozen component on the victim plus an IceBlock actor kind; the link becomes an ActorId; sufreezy_entrypoint_1 calls entrypoint_0 without an argument (K&R bug in the decomp) - read the asm to see what it really writes."
+rust_notes = "Follows the ch/freezy result: a Frozen component on the victim plus an IceBlock actor kind; the link becomes an ActorId; sufreezy_entrypoint_1 calls entrypoint_0 without an argument (K&R bug in the decomp) - read the asm to see what it really writes. Wave 4d step K-freeze ported all eight functions in bt_game::subsystems::combat::freeze (start_thaw_timer for _0 and _1, release_frozen, play_freeze_sound, shatter, finish_toucher, restart_thaw_timer, pass_hit_to_frozen), with the narrow world trait FreezeEnv, FreezeScripts in Combat::freeze and the spec verification/specs/bt_game_core/subsystems/combat_freeze_block.toml; the frozen state is a presentation bit and the link stays the ice's data block 1 (TrackedActor)."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
