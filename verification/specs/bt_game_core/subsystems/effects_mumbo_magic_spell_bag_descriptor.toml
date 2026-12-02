@@ -1,0 +1,35 @@
+# Harness specification for the spell bag's descriptor and its spawn (overlays/ch/jujubagfx.c,
+# docs/VERIFICATION.md section 4).
+#
+# The descriptor entrypoint returns the address of the overlay's data, and the queueing entrypoint
+# passes the address of the spawn function to the deferred-call set-up. Both move with the overlay:
+# the runner's overlay sweep (i20) runs every function of a file that names its overlay once at the
+# link address and once relocated and compares the observations as they are, so these functions
+# have a file of their own that loads the overlay in `overlays` (relocated, I20) and the candidate
+# names the address from the relocated overlay's start.
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+module = "bt_game_core::subsystems::effects::mumbo_magic::spell_bag"
+tu = "overlays/ch/jujubagfx.c"
+overlays = ["chjujubagfx"]
+verification = "snapshot"
+callees = "function"
+cases = 20
+
+[[function]]
+original = "chjujubagfx_entrypoint_0"
+rust = "spell_bag_info"
+returns = "ptr"
+inputs = [
+]
+notes = "The descriptor's address."
+
+[[function]]
+original = "chjujubagfx_entrypoint_2"
+rust = "spawn_spell_bag_effect"
+stubs = [
+  { callee = "_chbaddiesetup_entrypoint_0", args = ["ptr"] },
+]
+inputs = [
+]
+notes = "The deferred call of the spawn is queued."

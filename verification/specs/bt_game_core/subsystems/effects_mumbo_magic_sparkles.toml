@@ -1,0 +1,36 @@
+# Harness specification for the Mumbo sparkles preset (overlays/fx/mumbo.c, docs/VERIFICATION.md
+# section 4).
+#
+# The one function takes the shared emitter slot 0xD, runs the preset's script at a position and
+# spawns the sparkles. The script D_80800060_fxmumbo is initialised data of the overlay, its
+# address moves with the overlay: the stub logs the first four arguments only; the script is the
+# world's service in the port (verified by the unit test, not observable here).
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+module = "bt_game_core::subsystems::effects::mumbo_magic"
+tu = "overlays/fx/mumbo.c"
+overlay = "fxmumbo"
+verification = "snapshot"
+callees = "function"
+cases = 200
+
+[[layout]]
+name = "Vec3Box"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "f32[3]", name = "v", range = [-300.0, 300.0], special = [0.0] },
+]
+
+[[function]]
+original = "fxmumbo_entrypoint_0"
+rust = "spawn_magic_sparkles"
+stubs = [
+  { callee = "func_800B5BE4", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "func_800BABB8", args = ["u32", "f32[3]", "i32", "f32"] },
+  { callee = "func_800BA22C", args = ["u32", "i32"] },
+]
+inputs = [
+  { name = "position", type = "Vec3Box*" },
+  { name = "count", type = "i32", range = [0, 40], special = [0, 1, 40] },
+]
+notes = "The emitter of slot 0xD runs the script at the position (scale 1) and spawns count particles."

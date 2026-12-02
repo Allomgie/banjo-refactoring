@@ -26516,3 +26516,388 @@ rust_type = "BounceFlags"
 meaning = "the row's flags, copied at the spawn"
 confidence = "high"
 evidence = "bounce.c func_80800190_chbounce, chbounce_entrypoint_8, chbounce_entrypoint_9, chbounce_entrypoint_10"
+
+# bt_game::subsystems::effects::mumbo_magic: the Mumbo spell's effect, the spell bag and the sparkles preset (overlays/su/mumbofx.c, ch/jujubagfx.c, fx/mumbo.c; wave 4d, w6).
+
+[[type]]
+name = "MagicEffect"
+module = "bt_game::subsystems::effects::mumbo_magic"
+kind = "struct"
+size = 0x64
+origin = ["src/overlays/su/mumbofx.c:MumboFx", "src/overlays/su/mumbofx.c:Mass47MumboFX", "src/overlays/su/mumbofx.c:MumboParticles29", "src/overlays/su/mumbofx.c:Broad51MumboFXFlags"]
+source = "decomp"
+confidence = "high"
+summary = "T21. The Mumbo spell's effect: the header of 0x64 bytes and `count` sparkles of 0x2C bytes, the data block an actor holds in one of its slots (func_80100074 allocates it, func_80100094 fetches it). The decomp gives each function its own view of it (MumboFx, Mass47MumboFX, MumboParticles29, Broad51MumboFXFlags); the port has one record. The sparkles are a Vec, so the size is that of the header."
+fields_note = "The size is the header's; the sparkles follow it at +0x64. The byte at +0x60 holds the mode in bits 1 to 7 and the dirty bit in bit 0."
+
+[[type.field]]
+offset = 0x0
+name = "sprite"
+c_name = "unk0"
+c_type = "s32"
+rust_type = "i32"
+meaning = "the sprite asset id the sparkles are drawn with (the create function stores its s16 argument sign-extended)"
+confidence = "high"
+evidence = "mumbofx.c sumumbofx_entrypoint_0, sumumbofx_entrypoint_8"
+
+[[type.field]]
+offset = 0x4
+name = "intensity"
+c_name = "unk4"
+c_type = "f32"
+rust_type = "f32"
+meaning = "how strongly the effect shines, 0 to 1: the fade modes set it from the progress; drawn sparkles take their alpha from it, the light and the music their level"
+confidence = "high"
+evidence = "mumbofx.c sumumbofx_entrypoint_14, sumumbofx_entrypoint_8, func_80800F8C_sumumbofx"
+
+[[type.field]]
+offset = 0x8
+name = "fade_sum"
+c_name = "unk8"
+c_type = "f32"
+rust_type = "f32"
+meaning = "the sum of the sparkles' fades (the fill and the fade-in make it); the alpha function's mean"
+confidence = "high"
+evidence = "mumbofx.c sumumbofx_entrypoint_4, sumumbofx_entrypoint_5, sumumbofx_entrypoint_10"
+
+[[type.field]]
+offset = 0xC
+name = "scale"
+c_name = "unkC"
+c_type = "f32"
+rust_type = "f32"
+meaning = "the scale of a faded-in sparkle (a sparkle not yet in is scaled towards 0.25)"
+confidence = "high"
+evidence = "mumbofx.c sumumbofx_entrypoint_24, func_8080060C_sumumbofx"
+
+[[type.field]]
+offset = 0x10
+name = "time_left"
+c_name = "time_left"
+c_type = "f32"
+rust_type = "f32"
+meaning = "what is left of the mode's duration, in seconds, counted down by the frame time"
+confidence = "high"
+evidence = "mumbofx.c sumumbofx_entrypoint_14, sumumbofx_entrypoint_20, sumumbofx_entrypoint_21"
+
+[[type.field]]
+offset = 0x14
+name = "duration"
+c_name = "duration"
+c_type = "f32"
+rust_type = "f32"
+meaning = "the duration the mode was started with"
+confidence = "high"
+evidence = "mumbofx.c sumumbofx_entrypoint_20, sumumbofx_entrypoint_26"
+
+[[type.field]]
+offset = 0x18
+name = "spawn_clock"
+c_name = "unk18"
+c_type = "f32"
+rust_type = "f32"
+meaning = "the clock of the fade-in: how many sparkles have started follows it over the spawn time"
+confidence = "high"
+evidence = "mumbofx.c sumumbofx_entrypoint_5"
+
+[[type.field]]
+offset = 0x1C
+name = "position"
+c_name = "unk1C"
+c_type = "f32[3]"
+rust_type = "Vec3"
+meaning = "where the effect is: the creation takes the actor's place, the column and the sphere the offset they are given"
+confidence = "high"
+evidence = "mumbofx.c sumumbofx_entrypoint_0, sumumbofx_entrypoint_6, sumumbofx_entrypoint_7"
+
+[[type.field]]
+offset = 0x28
+name = "fade_centre"
+c_name = "center"
+c_type = "f32[3]"
+rust_type = "Vec3"
+meaning = "the centre the distance fade measures from (the distance function copies it)"
+confidence = "high"
+evidence = "mumbofx.c sumumbofx_entrypoint_28, sumumbofx_entrypoint_9"
+
+[[type.field]]
+offset = 0x34
+name = "near_squared"
+c_name = "near_sq"
+c_type = "f32"
+rust_type = "f32"
+meaning = "the squared distance below which the fade does not act"
+confidence = "high"
+evidence = "mumbofx.c sumumbofx_entrypoint_28, sumumbofx_entrypoint_9, sumumbofx_entrypoint_14"
+
+[[type.field]]
+offset = 0x38
+name = "far_squared"
+c_name = "far_sq"
+c_type = "f32"
+rust_type = "f32"
+meaning = "the squared distance beyond which the effect is gone"
+confidence = "high"
+evidence = "mumbofx.c sumumbofx_entrypoint_28, sumumbofx_entrypoint_9, sumumbofx_entrypoint_14"
+
+[[type.field]]
+offset = 0x3C
+name = "light_colour"
+c_name = "pad_3C"
+c_type = "u8[0xC]"
+rust_type = "IntRgb"
+meaning = "the point light's colour at full intensity (three words)"
+confidence = "high"
+evidence = "mumbofx.c sumumbofx_entrypoint_12, func_80800F8C_sumumbofx"
+
+[[type.field]]
+offset = 0x48
+name = "tint_colour"
+c_name = "tint_color"
+c_type = "u8[0xC]"
+rust_type = "IntRgb"
+meaning = "the colour of the screen tint (three words)"
+confidence = "high"
+evidence = "mumbofx.c sumumbofx_entrypoint_25, sumumbofx_entrypoint_9"
+
+[[type.field]]
+offset = 0x54
+name = "tint_strength"
+c_name = "tint_strength"
+c_type = "s32"
+rust_type = "TintStrength"
+meaning = "the tint's strength; -1 means no tint"
+confidence = "high"
+evidence = "mumbofx.c sumumbofx_entrypoint_25, sumumbofx_entrypoint_9"
+
+[[type.field]]
+offset = 0x58
+name = "count"
+c_name = "count"
+c_type = "s16"
+rust_type = "usize"
+meaning = "the number of sparkles (the length of `sparkles`; the block holds the header and that many)"
+confidence = "high"
+evidence = "mumbofx.c sumumbofx_entrypoint_0"
+
+[[type.field]]
+offset = 0x5A
+name = "spawned"
+c_name = "pad_5A"
+c_type = "s16"
+rust_type = "i16"
+meaning = "how many sparkles the fade-in has started"
+confidence = "high"
+evidence = "mumbofx.c sumumbofx_entrypoint_5"
+
+[[type.field]]
+offset = 0x5C
+name = "unused_5c"
+c_name = "pad_5A"
+c_type = "s16"
+rust_type = "i16"
+meaning = "reset to 0 by the reset; nothing reads it"
+confidence = "high"
+evidence = "mumbofx.c sumumbofx_entrypoint_2"
+
+[[type.field]]
+offset = 0x5E
+name = "light"
+c_name = "pad_5A"
+c_type = "s16"
+rust_type = "i16"
+meaning = "the point light's id; 0 for none"
+confidence = "high"
+evidence = "mumbofx.c sumumbofx_entrypoint_12, sumumbofx_entrypoint_13"
+
+[[type.field]]
+offset = 0x60
+name = "mode"
+c_name = "mode"
+c_type = "u32:7"
+rust_type = "MagicMode"
+meaning = "the mode, bits 1 to 7 of the byte: steady, fade-in, fade-out, held"
+confidence = "high"
+evidence = "mumbofx.c sumumbofx_entrypoint_15 to sumumbofx_entrypoint_18, func_8080060C_sumumbofx"
+
+[[type.field]]
+offset = 0x60
+name = "dirty"
+c_name = "dirty"
+c_type = "u32:1"
+rust_type = "bool"
+meaning = "bit 0 of the byte: the intensity changed since the light's colour was set"
+confidence = "high"
+evidence = "mumbofx.c sumumbofx_entrypoint_4, sumumbofx_entrypoint_14"
+
+[[type.field]]
+offset = 0x61
+name = "drawn"
+c_name = "pad_61"
+c_type = "u8"
+rust_type = "bool"
+meaning = "the effect was drawn since the last update (the update fades the music only then)"
+confidence = "high"
+evidence = "mumbofx.c sumumbofx_entrypoint_8, sumumbofx_entrypoint_14"
+
+[[type.field]]
+offset = 0x62
+name = "music_mode"
+c_name = "pad_61"
+c_type = "u8"
+rust_type = "u8"
+meaning = "what the music does: 2 plays the Mumbo track and fades it by the intensity, 1 and others nothing"
+confidence = "high"
+evidence = "mumbofx.c sumumbofx_entrypoint_19, sumumbofx_entrypoint_1, sumumbofx_entrypoint_14"
+
+[[type.field]]
+offset = 0x63
+name = "fades_with_distance"
+c_name = "distance_fade"
+c_type = "u8"
+rust_type = "bool"
+meaning = "whether the music and the tint fade with the distance from the centre"
+confidence = "high"
+evidence = "mumbofx.c sumumbofx_entrypoint_28, sumumbofx_entrypoint_9"
+
+[[type.field]]
+offset = 0x64
+name = "sparkles"
+c_name = "sparks"
+c_type = "MumboSpark29[]"
+rust_type = "Vec<MagicSparkle>"
+meaning = "the sparkles, 0x2C bytes each, `count` of them"
+confidence = "high"
+evidence = "mumbofx.c sumumbofx_entrypoint_0"
+
+[[type]]
+name = "MagicSparkle"
+module = "bt_game::subsystems::effects::mumbo_magic"
+kind = "struct"
+size = 0x2C
+origin = ["src/overlays/su/mumbofx.c:MumboEffectBlend", "src/overlays/su/mumbofx.c:MumboSpark29", "src/overlays/su/mumbofx.c:MumboParticle48"]
+source = "decomp"
+confidence = "high"
+summary = "T2. One sparkle of the effect (0x2C bytes): its angle and elevation with their speeds, its place, its size, the phase and period of its twinkle and how far it is faded in. The decomp has three views (the blend's, the random draw's, the animation's); the port has one record."
+fields_note = "The elevation is a height in a column and the second angle on a sphere: one word with two readings."
+
+[[type.field]]
+offset = 0x0
+name = "angle"
+c_name = "angle"
+c_type = "f32"
+rust_type = "f32"
+meaning = "the angle around the centre, in degrees (0 to 359)"
+confidence = "high"
+evidence = "mumbofx.c sumumbofx_entrypoint_6, sumumbofx_entrypoint_7"
+
+[[type.field]]
+offset = 0x4
+name = "elevation"
+c_name = "height"
+c_type = "f32"
+rust_type = "f32"
+meaning = "the height in a column, the second angle on a sphere (`offset` in the random view)"
+confidence = "high"
+evidence = "mumbofx.c sumumbofx_entrypoint_6, sumumbofx_entrypoint_7, sumumbofx_entrypoint_3"
+
+[[type.field]]
+offset = 0x8
+name = "elevation_speed"
+c_name = "rise_speed"
+c_type = "f32"
+rust_type = "f32"
+meaning = "what the elevation grows by (the sphere takes 0.15 of it per frame)"
+confidence = "high"
+evidence = "mumbofx.c sumumbofx_entrypoint_6, sumumbofx_entrypoint_7"
+
+[[type.field]]
+offset = 0xC
+name = "turn_speed"
+c_name = "spin_speed"
+c_type = "f32"
+rust_type = "f32"
+meaning = "what the angle grows by (the sphere takes 0.3 of it per frame)"
+confidence = "high"
+evidence = "mumbofx.c sumumbofx_entrypoint_6, sumumbofx_entrypoint_7"
+
+[[type.field]]
+offset = 0x10
+name = "position"
+c_name = "pos"
+c_type = "f32[3]"
+rust_type = "Vec3"
+meaning = "where the sparkle is"
+confidence = "high"
+evidence = "mumbofx.c sumumbofx_entrypoint_6, sumumbofx_entrypoint_8, func_808003E4_sumumbofx"
+
+[[type.field]]
+offset = 0x1C
+name = "size"
+c_name = "scale"
+c_type = "f32"
+rust_type = "f32"
+meaning = "the size it is drawn at (not drawn below 0.005)"
+confidence = "high"
+evidence = "mumbofx.c func_8080060C_sumumbofx, sumumbofx_entrypoint_8"
+
+[[type.field]]
+offset = 0x20
+name = "phase"
+c_name = "phase"
+c_type = "f32"
+rust_type = "f32"
+meaning = "the phase of its twinkle, in seconds"
+confidence = "high"
+evidence = "mumbofx.c func_8080060C_sumumbofx"
+
+[[type.field]]
+offset = 0x24
+name = "period"
+c_name = "period"
+c_type = "f32"
+rust_type = "f32"
+meaning = "the period of its twinkle, in seconds (drawn 0.4 to 0.8)"
+confidence = "high"
+evidence = "mumbofx.c func_8080060C_sumumbofx, sumumbofx_entrypoint_2"
+
+[[type.field]]
+offset = 0x28
+name = "fade"
+c_name = "fade"
+c_type = "f32"
+rust_type = "f32"
+meaning = "how far it is faded in, 0 to 1; the blend towards the player's place weighs by it"
+confidence = "high"
+evidence = "mumbofx.c func_808003E4_sumumbofx, sumumbofx_entrypoint_5"
+
+[[type]]
+name = "MagicMode"
+module = "bt_game::subsystems::effects::mumbo_magic"
+kind = "enum"
+size = 4
+origin = ["src/overlays/su/mumbofx.c:MumboFx"]
+source = "decomp"
+confidence = "high"
+summary = "T3. The effect's mode (the seven bits at +0x60 of the effect): steady, fade-in, fade-out, held; the four begin functions set one of them."
+
+[[type]]
+name = "TintStrength"
+module = "bt_game::subsystems::effects::mumbo_magic"
+kind = "struct"
+size = 4
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The tint's strength (the word at +0x54 of the effect): a value to scale by the factor, or -1 for no tint."
+
+[[type]]
+name = "BagVectors"
+module = "bt_game::subsystems::effects::mumbo_magic"
+kind = "struct"
+size = 0x18
+origin = []
+globals = ["D_808004B8_chjujubagfx", "D_808004C4_chjujubagfx"]
+source = "decomp"
+confidence = "medium"
+summary = "The two vectors the spell bag turns its sphere by and offsets it by: the overlay's data D_808004B8_chjujubagfx and D_808004C4_chjujubagfx (ROM content: the world reads them, no value is in the code)."

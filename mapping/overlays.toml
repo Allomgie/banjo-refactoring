@@ -11055,12 +11055,11 @@ summary = "The visual effect of Mumbo's spell (the juju bag magic): a sumumbofx 
 confidence = "high"
 evidence = "Callers: overlays/bs/mum/cast.c (player Mumbo's spell state) and overlays/ch/newmumbo.c (NPC Mumbo), both through _chjujubagfx_entrypoint_2. Both set flag 0x9F3 at the moment of the spell, and this TU clears it (func_800DA524) and fades. It uses sumumbofx entrypoints 0..4/7/8/14..17/19/21..24, func_8010D278 (player transformation, core2/1EE5DF0) == 0xD TRANSFORM_D_MUMBO, func_8008FE94(1, pos) (bone 1 of the player) and subaddiefind."
 merge_with = ["overlays/su/mumbofx.c"]
-rust_notes = "An effect object with two possible anchors (enum Anchor { PlayerBone(1), Actor(handle) }). The temp flag 0x9F3 is used as a cross-actor event and should become a real event in Rust."
+rust_notes = "An effect object with two possible anchors (enum Anchor { PlayerBone(1), Actor(handle) }). The temp flag 0x9F3 is used as a cross-actor event and should become a real event in Rust. Wave 4d unit l5/mumbo_magic ported all 8 functions as the bag's hooks and spawns over the narrow traits `SpellBagServices` and `NpcMumboWorld` (specifications effects_mumbo_magic_spell_bag.toml and effects_mumbo_magic_spell_bag_descriptor.toml)."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::subsystems::effects::mumbo_magic"
@@ -16778,12 +16777,11 @@ summary = "Particle preset for Mumbo's magic: spawns sparkles from shared emitte
 confidence = "medium"
 evidence = "No callers found in the fact sheets. Callees func_800B5BE4(0xD) (core2/1E8F430), func_800BABB8, func_800BA22C (spawn count, core2/1E93440). Name 'mumbo'."
 merge_with = []
-rust_notes = "One const EmitterConfig + spawn fn."
+rust_notes = "One const EmitterConfig + spawn fn. Wave 4d unit l5/mumbo_magic ported the one function as `spawn_magic_sparkles` over `ParticleWorld` and the narrow trait `MumboSparkleScript` (specification effects_mumbo_magic_sparkles.toml)."
 asm_only = []
 open_questions = "No known caller; probably used by ch/newmumbo or ch/mumbo pad actors through code not yet decompiled."
-status = "planned"
+status = "ported"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::subsystems::effects::mumbo_magic"
@@ -21801,12 +21799,11 @@ summary = "Magic-spell effect component used by Mumbo's spells and Humba's trans
 confidence = "high"
 evidence = "Callers: ch/mumbo/healspell, ch/lifeforcespell, ch/sunlightspell, ch/jujubagfx, ch/powerhut, ch/gold/statue, ch/factory/{empspell,magnet}, ch/crusherboulder, ch/dino/familysmall, ch/swampplatform, ch/uffy, ch/wumbawigwam (entrypoints 0,1,2,14-18 everywhere). Music func_800FCA90/func_800FCAE0(0x1C, vol) (1ED4E30), sprites 1EBB4F0, light 1EA1DA0, screen tint func_800B99CC (1E93280)."
 merge_with = ["overlays/ch/gold/statue.c"]
-rust_notes = "`MagicEffect { mode: Grow|Shrink|Hold|..., sparkles: Vec<Sparkle>, light: Option<LightId>, tint, music_falloff }`; entrypoints 15-18 are mode setters with a duration -> one set_mode(mode, duration). Fits the MumboSpellTarget trait suggested by the ch/gold/statue result."
+rust_notes = "`MagicEffect { mode: Grow|Shrink|Hold|..., sparkles: Vec<Sparkle>, light: Option<LightId>, tint, music_falloff }`; entrypoints 15-18 are mode setters with a duration -> one set_mode(mode, duration). Fits the MumboSpellTarget trait suggested by the ch/gold/statue result. Wave 4d unit l5/mumbo_magic ported all 32 functions as `MagicEffect` (with `MagicSparkle` and `MagicMode`; the four begin functions are methods) and free functions over the narrow traits `MagicBlocks` and `MagicServices` (specification effects_mumbo_magic_effect.toml)."
 asm_only = []
 open_questions = "func_80013970 (core1, unresolved) is assumed to be sinf."
-status = "planned"
+status = "ported"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::subsystems::effects::mumbo_magic"

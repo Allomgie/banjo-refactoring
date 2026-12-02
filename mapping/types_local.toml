@@ -4,7 +4,7 @@
 
 decomp_commit = "3b88d228422c90f43051d76cdeb2c30d6eb7e2f3"
 definitions = 3515
-counts = { alias = 671, anonymous = 187, canonical = 369, cast_view = 19, kind_state = 7, layout = 3, local_data = 37, private = 2025, shared = 197 }
+counts = { alias = 671, anonymous = 187, canonical = 376, cast_view = 19, kind_state = 7, layout = 3, local_data = 37, private = 2018, shared = 197 }
 
 local = [
   { file = "include/bs.h", line = 6, name = "BsScriptType", kind = "enum", size = 0x4, class = "canonical", of = "StateScriptKind", module = "unknown", basis = "types.toml" },
@@ -3448,13 +3448,13 @@ local = [
   { file = "src/overlays/su/multiscore.c", line = 85, name = "MultiScorePosition", kind = "struct", size = 0x4, class = "private", module = "bt_game::subsystems::minigame::scoreboard", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/su/multiscore.c", line = 91, name = "E13C", kind = "struct", size = 0x13C, class = "private", module = "bt_game::subsystems::minigame::scoreboard", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/su/multiscore.c", line = 96, name = "MultiScoreState1436", kind = "struct", size = 0x14, class = "private", module = "bt_game::subsystems::minigame::scoreboard", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/su/mumbofx.c", line = 9, name = "MumboEffectBlend", kind = "struct", size = 0x2C, class = "private", module = "bt_game::subsystems::effects::mumbo_magic", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/su/mumbofx.c", line = 19, name = "MumboFx", kind = "struct", size = 0x65, class = "private", module = "bt_game::subsystems::effects::mumbo_magic", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/su/mumbofx.c", line = 44, name = "MumboSpark29", kind = "struct", size = 0x2C, class = "private", module = "bt_game::subsystems::effects::mumbo_magic", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/su/mumbofx.c", line = 54, name = "MumboParticles29", kind = "struct", size = 0x90, class = "private", module = "bt_game::subsystems::effects::mumbo_magic", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/su/mumbofx.c", line = 62, name = "MumboParticle48", kind = "struct", size = 0x2C, class = "private", module = "bt_game::subsystems::effects::mumbo_magic", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/su/mumbofx.c", line = 75, name = "Broad51MumboFXFlags", kind = "struct", size = 0x4, class = "private", module = "bt_game::subsystems::effects::mumbo_magic", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/su/mumbofx.c", line = 81, name = "Mass47MumboFX", kind = "struct", size = 0x64, class = "private", module = "bt_game::subsystems::effects::mumbo_magic", basis = "no evidence that it views a shared type" },
+  { file = "src/overlays/su/mumbofx.c", line = 9, name = "MumboEffectBlend", kind = "struct", size = 0x2C, class = "canonical", of = "MagicSparkle", module = "bt_game::subsystems::effects::mumbo_magic", basis = "types.toml" },
+  { file = "src/overlays/su/mumbofx.c", line = 19, name = "MumboFx", kind = "struct", size = 0x65, class = "canonical", of = "MagicMode", module = "bt_game::subsystems::effects::mumbo_magic", basis = "types.toml" },
+  { file = "src/overlays/su/mumbofx.c", line = 44, name = "MumboSpark29", kind = "struct", size = 0x2C, class = "canonical", of = "MagicSparkle", module = "bt_game::subsystems::effects::mumbo_magic", basis = "types.toml" },
+  { file = "src/overlays/su/mumbofx.c", line = 54, name = "MumboParticles29", kind = "struct", size = 0x90, class = "canonical", of = "MagicEffect", module = "bt_game::subsystems::effects::mumbo_magic", basis = "types.toml" },
+  { file = "src/overlays/su/mumbofx.c", line = 62, name = "MumboParticle48", kind = "struct", size = 0x2C, class = "canonical", of = "MagicSparkle", module = "bt_game::subsystems::effects::mumbo_magic", basis = "types.toml" },
+  { file = "src/overlays/su/mumbofx.c", line = 75, name = "Broad51MumboFXFlags", kind = "struct", size = 0x4, class = "canonical", of = "MagicEffect", module = "bt_game::subsystems::effects::mumbo_magic", basis = "types.toml" },
+  { file = "src/overlays/su/mumbofx.c", line = 81, name = "Mass47MumboFX", kind = "struct", size = 0x64, class = "canonical", of = "MagicEffect", module = "bt_game::subsystems::effects::mumbo_magic", basis = "types.toml" },
   { file = "src/overlays/su/quiz.c", line = 9, name = "Broad50QuizList", kind = "struct", size = 0x10, class = "private", module = "bt_game::subsystems::minigame::tower_of_tragedy", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/su/quiz.c", line = 18, name = "QuizState", kind = "struct", size = 0x2A, class = "private", module = "bt_game::subsystems::minigame::tower_of_tragedy", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/su/quiz.c", line = 29, name = "QPair", kind = "struct", size = 0x8, class = "private", module = "bt_game::subsystems::minigame::tower_of_tragedy", basis = "no evidence that it views a shared type" },
