@@ -1,0 +1,67 @@
+# Harness specification for bt_game_core::subsystems::camera::pod (docs/VERIFICATION.md §4; wave 4d cycle step K-pod,
+# plan l1/pod.md C5, F13 to F17, decomp dd255b2): the four field-only entry points of the pod (overlays/nc/pod.c) that
+# the cycle's units call forward: ncpod_entrypoint_4 (the player), _8 (the pose), _9 (the field of view) and _11 (the
+# zoom). The pod is the record the original is handed (0x4C bytes): the position at +0x18, the rotation at +0x24, the
+# field of view at +0x30, the zoom at +0x34, the player at +0x38 and the pose flag at +0x40; the bytes the layout does
+# not name are random and must come back unchanged. The vector copy (func_800EE7F8) runs for real.
+#
+# Domains (R-7.3): the lens and the pose are any floats the callers pass (the wide ranges and the specials below,
+# with the B-10 specials on), the player is any int (the callers pass slots 0 to 7 and -1).
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+module = "bt_game_core::subsystems::camera::pod"
+tu = "overlays/nc/pod.c"
+overlay = "ncpod"
+verification = "snapshot"
+callees = "function"
+cases = 300
+
+[[layout]]
+name = "Pod"
+size = 0x4C
+fields = [
+  { offset = 0x18, type = "f32[3]", name = "position", range = [-5000.0, 5000.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { offset = 0x24, type = "f32[3]", name = "rotation", range = [-360.0, 360.0], special = [0.0, -0.0, 90.0, -90.0] },
+  { offset = 0x30, type = "f32", name = "field_of_view", range = [-1000.0, 1000.0], special = [0.0, -0.0, 40.0, 39.99998, 40.00002] },
+  { offset = 0x34, type = "f32", name = "zoom", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0, 0.99999994, 1.0000001] },
+  { offset = 0x38, type = "i32", name = "player", range = [-1, 7], special = [-1, 0, 7] },
+  { offset = 0x40, type = "u8", name = "pose_set", range = [0, 1], special = [0, 1] },
+]
+
+[[function]]
+original = "ncpod_entrypoint_4"
+rust = "Pod::player"
+returns = "i32"
+inputs = [
+  { name = "pod", type = "Pod*" },
+]
+notes = "The player the pod was made for."
+
+[[function]]
+original = "ncpod_entrypoint_8"
+rust = "Pod::set_pose"
+inputs = [
+  { name = "pod", type = "Pod*" },
+  { name = "position", type = "f32[3]", range = [-5000.0, 5000.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "rotation", type = "f32[3]", range = [-360.0, 360.0], special = [0.0, -0.0, 90.0, -90.0] },
+]
+allow = ["func_800EE7F8"]
+notes = "The pose is copied and marked set."
+
+[[function]]
+original = "ncpod_entrypoint_9"
+rust = "Pod::set_field_of_view"
+inputs = [
+  { name = "pod", type = "Pod*" },
+  { name = "field_of_view", type = "f32", range = [-1000.0, 1000.0], special = [0.0, -0.0, 40.0, 39.99998, 40.00002] },
+]
+notes = "The field of view the update applies."
+
+[[function]]
+original = "ncpod_entrypoint_11"
+rust = "Pod::set_zoom"
+inputs = [
+  { name = "pod", type = "Pod*" },
+  { name = "zoom", type = "f32", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0, 0.99999994, 1.0000001] },
+]
+notes = "The zoom the update applies."

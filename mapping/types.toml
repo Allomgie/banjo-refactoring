@@ -21816,16 +21816,6 @@ confidence = "medium"
 summary = "L1's fixed view (`player_camera.md`, `Camera::fixed`, P4-06: Q-4dL1-39). **Provisional declaration of wave 4b's step K0-D**: the owner is 4d's L1."
 
 [[type]]
-name = "Pod"
-module = "bt_game::subsystems::camera::controller"
-kind = "struct"
-size = "unknown"
-origin = []
-source = "decomp"
-confidence = "medium"
-summary = "L1's pod (`pod.md`, `Camera::pod`, P2-44: Q-4dL1-20). **Provisional declaration of wave 4b's step K0-D**: the owner is 4d's L1."
-
-[[type]]
 name = "ControllerMode"
 module = "bt_game::subsystems::camera::controller"
 kind = "newtype"
@@ -27403,3 +27393,196 @@ globals = ["src/overlays/bs/firstp.c:D_8080B038_bsfirstp", "src/overlays/bs/firs
 source = "porter"
 confidence = "high"
 summary = "One row of a walk zone's table: the animation of the loop and its two durations (the slow and the fast one of the run)."
+
+# Wave 4d, cycle step K-pod (worker w5): the pod's record and its small types.
+
+[[type]]
+name = "Pod"
+module = "bt_game::subsystems::camera::pod"
+kind = "struct"
+size = 0x4C
+origin = []
+source = "porter"
+confidence = "medium"
+summary = "L1's pod (`pod.md`, `Camera::pod`, P2-44: Q-4dL1-20): the record the camera holds while it is in the controller's mode 8 (the scripted camera of `nc/pod`). Declared in `subsystems::camera::pod` and re-exported by the controller; the sub-camera (+0x00 to +0x05 and +0x41) is not a field yet (the sub-cameras' units declare it)."
+fields_note = "The three sub-camera handles (+0x00, +0x02, +0x04) and the kind byte (+0x41) are the later `camera` field; +0x3F is never written or read."
+
+[[type.field]]
+offset = 0x08
+name = "target"
+c_name = "target"
+c_type = "u8 *, s32"
+rust_type = "TrackedMarker"
+meaning = "The marker whose actor hears the sub-camera's events, with the running number it had when stored (+0x08 the marker, +0x0C the number)."
+confidence = "high"
+evidence = "Plan l1/pod.md §9 layout; the entry points 4, 8, 9 and 11 read and write it."
+
+[[type.field]]
+offset = 0x10
+name = "flags"
+c_name = "flags"
+c_type = "u32"
+rust_type = "PodFlags"
+meaning = "The pod's flag word (letterbox, player freeze, frame pacing, how to leave)."
+confidence = "high"
+evidence = "Plan l1/pod.md §9 layout; the entry points 4, 8, 9 and 11 read and write it."
+
+[[type.field]]
+offset = 0x14
+name = "saved_min_retraces"
+c_name = "saved pacing"
+c_type = "s32"
+rust_type = "i32"
+meaning = "The frame pacing at the creation."
+confidence = "high"
+evidence = "Plan l1/pod.md §9 layout; the entry points 4, 8, 9 and 11 read and write it."
+
+[[type.field]]
+offset = 0x18
+name = "position"
+c_name = "position"
+c_type = "f32[3]"
+rust_type = "Vec3"
+meaning = "The position the update applies once `pose_set`."
+confidence = "high"
+evidence = "Plan l1/pod.md §9 layout; the entry points 4, 8, 9 and 11 read and write it."
+
+[[type.field]]
+offset = 0x24
+name = "rotation"
+c_name = "rotation"
+c_type = "f32[3]"
+rust_type = "Vec3"
+meaning = "The rotation the update applies once `pose_set`."
+confidence = "high"
+evidence = "Plan l1/pod.md §9 layout; the entry points 4, 8, 9 and 11 read and write it."
+
+[[type.field]]
+offset = 0x30
+name = "field_of_view"
+c_name = "fov"
+c_type = "f32"
+rust_type = "f32"
+meaning = "The field of view the update applies."
+confidence = "high"
+evidence = "Plan l1/pod.md §9 layout; the entry points 4, 8, 9 and 11 read and write it."
+
+[[type.field]]
+offset = 0x34
+name = "zoom"
+c_name = "zoom"
+c_type = "f32"
+rust_type = "f32"
+meaning = "The zoom the update applies."
+confidence = "high"
+evidence = "Plan l1/pod.md §9 layout; the entry points 4, 8, 9 and 11 read and write it."
+
+[[type.field]]
+offset = 0x38
+name = "player"
+c_name = "player"
+c_type = "s32"
+rust_type = "PlayerSlot"
+meaning = "The player the pod was made for."
+confidence = "high"
+evidence = "Plan l1/pod.md §9 layout; the entry points 4, 8, 9 and 11 read and write it."
+
+[[type.field]]
+offset = 0x3C
+name = "owner"
+c_name = "owner"
+c_type = "s16"
+rust_type = "PodOwner"
+meaning = "Who entered the pod."
+confidence = "high"
+evidence = "Plan l1/pod.md §9 layout; the entry points 4, 8, 9 and 11 read and write it."
+
+[[type.field]]
+offset = 0x3E
+name = "letterbox"
+c_name = "letterbox"
+c_type = "u8"
+rust_type = "u8"
+meaning = "The letterbox state, compared with the callers' word as a number."
+confidence = "high"
+evidence = "Plan l1/pod.md §9 layout; the entry points 4, 8, 9 and 11 read and write it."
+
+[[type.field]]
+offset = 0x40
+name = "pose_set"
+c_name = "pose set"
+c_type = "u8"
+rust_type = "u8"
+meaning = "Whether a pose was handed over since the last update."
+confidence = "high"
+evidence = "Plan l1/pod.md §9 layout; the entry points 4, 8, 9 and 11 read and write it."
+
+[[type.field]]
+offset = 0x42
+name = "player_frozen"
+c_name = "frozen"
+c_type = "u8"
+rust_type = "u8"
+meaning = "Whether the pod froze the player."
+confidence = "high"
+evidence = "Plan l1/pod.md §9 layout; the entry points 4, 8, 9 and 11 read and write it."
+
+[[type.field]]
+offset = 0x43
+name = "skip_hooked"
+c_name = "hooked"
+c_type = "u8"
+rust_type = "u8"
+meaning = "Whether the pod hooked the cutscene skip."
+confidence = "high"
+evidence = "Plan l1/pod.md §9 layout; the entry points 4, 8, 9 and 11 read and write it."
+
+[[type.field]]
+offset = 0x44
+name = "saved_field_of_view"
+c_name = "saved fov"
+c_type = "f32"
+rust_type = "f32"
+meaning = "The pane's field of view at the creation."
+confidence = "high"
+evidence = "Plan l1/pod.md §9 layout; the entry points 4, 8, 9 and 11 read and write it."
+
+[[type.field]]
+offset = 0x48
+name = "saved_zoom"
+c_name = "saved zoom"
+c_type = "f32"
+rust_type = "f32"
+meaning = "The pane's zoom at the creation."
+confidence = "high"
+evidence = "Plan l1/pod.md §9 layout; the entry points 4, 8, 9 and 11 read and write it."
+
+[[type]]
+name = "PodFlags"
+module = "bt_game::subsystems::camera::pod"
+kind = "newtype"
+size = 0x4
+origin = []
+source = "porter"
+confidence = "medium"
+summary = "T1. The pod's flag word (+0x10, `u32`): the callers' literals combine named bits (track the target, freeze the player, hold at the end, keep the view, frame pacing, how to leave)."
+
+[[type]]
+name = "PodOwner"
+module = "bt_game::subsystems::camera::pod"
+kind = "newtype"
+size = 0x2
+origin = []
+source = "porter"
+confidence = "medium"
+summary = "T3. Who entered the pod (+0x3C, `s16`): 0 none, 1 the node camera, 6 the dialog, 0xB the fixed camera; any other value is kept and returned."
+
+[[type]]
+name = "TrackedMarker"
+module = "bt_game::subsystems::camera::pod"
+kind = "struct"
+size = 0x8
+origin = []
+source = "porter"
+confidence = "medium"
+summary = "T7. A marker with the running number it had when it was stored (the pod's +0x08 and +0x0C); the number -1 never matches."

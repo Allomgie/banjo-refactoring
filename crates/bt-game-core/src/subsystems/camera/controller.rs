@@ -91,10 +91,9 @@ use bt_render::gfx::split_screen::ViewHandle;
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct FixedView {}
 
-/// L1's pod (`pod.md`, `Camera::pod`, P2-44: Q-4dL1-20). **Provisional
-/// declaration of wave 4b's step K0-D**: the owner is 4d's L1.
-#[derive(Debug, Default)]
-pub struct Pod {}
+/// L1's pod (`pod.md`, `Camera::pod`, P2-44: Q-4dL1-20): declared by L1's step K-pod in
+/// [`crate::subsystems::camera::pod`].
+pub use crate::subsystems::camera::pod::Pod;
 
 // =================================================================== types
 
@@ -864,7 +863,7 @@ mod tests {
         let mut holder = Holder(Cameras::default());
         holder.0.views.slots[2].camera = Some(Box::new(camera()));
         assert!(!has_pod(&holder, CameraRef(2)));
-        holder.0.views.slots[2].camera.as_mut().unwrap().pod = Some(Box::new(Pod {}));
+        holder.0.views.slots[2].camera.as_mut().unwrap().pod = Some(Box::new(Pod::default()));
         assert!(has_pod(&holder, CameraRef(2)));
     }
 
