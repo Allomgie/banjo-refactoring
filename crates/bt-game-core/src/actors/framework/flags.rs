@@ -626,6 +626,7 @@ impl PresentationFlags {
     bit_view!(
         /// Bit 3: the actor bounces.
         bounces,
+        set_bounces,
         3
     );
 

@@ -4,7 +4,7 @@
 
 decomp_commit = "3b88d228422c90f43051d76cdeb2c30d6eb7e2f3"
 definitions = 3515
-counts = { alias = 665, anonymous = 187, canonical = 368, cast_view = 19, kind_state = 7, layout = 3, local_data = 38, private = 2030, shared = 198 }
+counts = { alias = 671, anonymous = 187, canonical = 369, cast_view = 19, kind_state = 7, layout = 3, local_data = 37, private = 2025, shared = 197 }
 
 local = [
   { file = "include/bs.h", line = 6, name = "BsScriptType", kind = "enum", size = 0x4, class = "canonical", of = "StateScriptKind", module = "unknown", basis = "types.toml" },
@@ -1639,7 +1639,7 @@ local = [
   { file = "src/overlays/ch/billdrillplate.c", line = 25, name = "BilldrillPlateEntry", kind = "struct", size = 0x14, class = "private", module = "bt_game::interactables::bill_drill_plate", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/ch/billdrillplate.c", line = 32, name = "ChBDP", kind = "struct", size = 0x7C, class = "shared", group = "billdrillplate.c:ChBDP", module = "bt_game::interactables::bill_drill_plate", basis = "same layout in 3 TUs" },
   { file = "src/overlays/ch/bkcart.c", line = 7, name = "BkCartBits2", kind = "struct", size = 0x7C, class = "alias", of = "Actor", module = "bt_game::collectibles::stop_n_swop::bk_cart", basis = "types.toml" },
-  { file = "src/overlays/ch/bkcart.c", line = 16, name = "V3C", kind = "struct", size = 0xC, class = "shared", group = "bkcart.c:V3C", module = "bt_game::collectibles::stop_n_swop::bk_cart", basis = "same layout in 3 TUs" },
+  { file = "src/overlays/ch/bkcart.c", line = 16, name = "V3C", kind = "struct", size = 0xC, class = "shared", group = "bkcart.c:V3C", module = "bt_game::collectibles::stop_n_swop::bk_cart", basis = "same layout in 2 TUs" },
   { file = "src/overlays/ch/bkcart.c", line = 41, name = "Broad51CartFlags", kind = "struct", size = 0x4, class = "alias", of = "Actor", module = "bt_game::collectibles::stop_n_swop::bk_cart", basis = "types.toml" },
   { file = "src/overlays/ch/blackeye.c", line = 22, name = "Mass46BlackeyeFlags", kind = "struct", size = 0x4, class = "cast_view", of = "Actor", at = "0x64", module = "bt_game::actors::npc::captain_blackeye", basis = "types.toml" },
   { file = "src/overlays/ch/blackeye.c", line = 39, name = "BlackeyeExpression521", kind = "struct", size = 0x74, class = "alias", of = "Actor", module = "bt_game::actors::npc::captain_blackeye", basis = "types.toml" },
@@ -1691,15 +1691,15 @@ local = [
   { file = "src/overlays/ch/bonfirecavern.c", line = 10, name = "BonfireEvent", kind = "union", size = 0x4, class = "private", module = "bt_game::world::environments::terrydactyland::bonfire", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/ch/bosskogsdoor.c", line = 6, name = "BossKogsDoor", kind = "struct", size = 0x75, class = "alias", of = "Actor", module = "bt_game::interactables::boss_kogs_door", basis = "types.toml" },
   { file = "src/overlays/ch/bottles/family.c", line = 8, name = "BottlesS", kind = "struct", size = 0x66, class = "alias", of = "Actor", module = "bt_game::actors::npc::bottles::family", basis = "types.toml" },
-  { file = "src/overlays/ch/bounce.c", line = 8, name = "Unk80127188", kind = "struct", size = 0xC, class = "shared", group = "bkcart.c:V3C", module = "bt_game::subsystems::physics::bounce", basis = "same layout in 3 TUs" },
-  { file = "src/overlays/ch/bounce.c", line = 15, name = "BE", kind = "struct", size = 0x24, class = "private", module = "bt_game::subsystems::physics::bounce", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/ch/bounce.c", line = 31, name = "BB", kind = "struct", size = 0x34, class = "local_data", module = "bt_game::subsystems::physics::bounce", basis = "assigned from func_80100094/func_801000D8" },
+  { file = "src/overlays/ch/bounce.c", line = 8, name = "Unk80127188", kind = "struct", size = 0xC, class = "canonical", of = "BounceSpawner", module = "bt_game::subsystems::physics::bounce", basis = "types.toml" },
+  { file = "src/overlays/ch/bounce.c", line = 15, name = "BE", kind = "struct", size = 0x24, class = "alias", of = "BounceRow", module = "bt_game::subsystems::physics::bounce", basis = "types.toml" },
+  { file = "src/overlays/ch/bounce.c", line = 31, name = "BB", kind = "struct", size = 0x34, class = "alias", of = "Bounce", module = "bt_game::subsystems::physics::bounce", basis = "types.toml" },
   { file = "src/overlays/ch/bounce.c", line = 59, name = "AX", kind = "struct", size = 0x7C, class = "private", module = "bt_game::subsystems::physics::bounce", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/ch/bounce.c", line = 65, name = "BounceEntry_chbounce_entrypoint_5", kind = "struct", size = 0x24, class = "private", module = "bt_game::subsystems::physics::bounce", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/ch/bounce.c", line = 71, name = "BounceRecord32", kind = "struct", size = 0x24, class = "private", module = "bt_game::subsystems::physics::bounce", basis = "no evidence that it views a shared type" },
+  { file = "src/overlays/ch/bounce.c", line = 65, name = "BounceEntry_chbounce_entrypoint_5", kind = "struct", size = 0x24, class = "alias", of = "BounceRow", module = "bt_game::subsystems::physics::bounce", basis = "types.toml" },
+  { file = "src/overlays/ch/bounce.c", line = 71, name = "BounceRecord32", kind = "struct", size = 0x24, class = "alias", of = "BounceRow", module = "bt_game::subsystems::physics::bounce", basis = "types.toml" },
   { file = "src/overlays/ch/bounce.c", line = 80, name = "F72", kind = "struct", size = 0x74, class = "alias", of = "Actor", module = "bt_game::subsystems::physics::bounce", basis = "shares a bitfield exactly with Actor" },
-  { file = "src/overlays/ch/bounce.c", line = 86, name = "BounceEntry_chbounce_entrypoint_8", kind = "struct", size = 0x24, class = "private", module = "bt_game::subsystems::physics::bounce", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/ch/bounce.c", line = 95, name = "BounceLocal", kind = "struct", size = 0x34, class = "private", module = "bt_game::subsystems::physics::bounce", basis = "no evidence that it views a shared type" },
+  { file = "src/overlays/ch/bounce.c", line = 86, name = "BounceEntry_chbounce_entrypoint_8", kind = "struct", size = 0x24, class = "alias", of = "BounceRow", module = "bt_game::subsystems::physics::bounce", basis = "types.toml" },
+  { file = "src/overlays/ch/bounce.c", line = 95, name = "BounceLocal", kind = "struct", size = 0x34, class = "alias", of = "Bounce", module = "bt_game::subsystems::physics::bounce", basis = "types.toml" },
   { file = "src/overlays/ch/bouncycastle.c", line = 9, name = "BounceCastleFlags29", kind = "struct", size = 0x80, class = "alias", of = "Actor", module = "bt_game::world::environments::witchyworld::bouncy_castle", basis = "shares a bitfield exactly with Actor" },
   { file = "src/overlays/ch/bouncycastle.c", line = 27, name = "BounceTransform", kind = "struct", size = 0x4, class = "private", module = "bt_game::world::environments::witchyworld::bouncy_castle", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/ch/bouncycastle.c", line = 30, name = "BounceRenderTransform", kind = "struct", size = 0x2C, class = "private", module = "bt_game::world::environments::witchyworld::bouncy_castle", basis = "no evidence that it views a shared type" },
@@ -3194,7 +3194,7 @@ local = [
   { file = "src/overlays/nc/pod/dialog.c", line = 10, name = "PodDialogPositions", kind = "struct", size = 0x40, class = "private", module = "bt_game::subsystems::camera::pod::dialog", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/nc/pod/dialog.c", line = 16, name = "PodDialogDirection", kind = "struct", size = 0x215, class = "private", module = "bt_game::subsystems::camera::pod::dialog", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/nc/pod/dialog.c", line = 28, name = "PodDialog", kind = "struct", size = 0x216, class = "private", module = "bt_game::subsystems::camera::pod::dialog", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/nc/pod/dialog.c", line = 51, name = "PodDialogEntry", kind = "struct", size = 0xC, class = "shared", group = "bkcart.c:V3C", module = "bt_game::subsystems::camera::pod::dialog", basis = "same layout in 3 TUs" },
+  { file = "src/overlays/nc/pod/dialog.c", line = 51, name = "PodDialogEntry", kind = "struct", size = 0xC, class = "shared", group = "bkcart.c:V3C", module = "bt_game::subsystems::camera::pod::dialog", basis = "same layout in 2 TUs" },
   { file = "src/overlays/nc/pod/dialog.c", line = 57, name = "DialogFraming301", kind = "struct", size = 0x218, class = "private", module = "bt_game::subsystems::camera::pod::dialog", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/nc/pod/dialog.c", line = 65, name = "PodDialogState", kind = "struct", size = 0x218, class = "private", module = "bt_game::subsystems::camera::pod::dialog", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/nc/pod/dialog.c", line = 95, name = "DialogCameraSegments", kind = "struct", size = 0xD0, class = "private", module = "bt_game::subsystems::camera::pod::dialog", basis = "no evidence that it views a shared type" },

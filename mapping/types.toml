@@ -22718,16 +22718,6 @@ confidence = "medium"
 summary = "T6 fixed. A focus slot (12 bytes)."
 
 [[type]]
-name = "BounceSpawner"
-module = "bt_game::subsystems::physics"
-kind = "struct"
-size = "unknown"
-origin = []
-source = "decomp"
-confidence = "medium"
-summary = "The provisional record of 4d L9 `bounce`: what the bounce spawner keeps (`bounce.md`, T21). **Provisional declaration of wave 4b's step K0-D** (R-field, P4-05): the owner is 4d's leaf, which completes it."
-
-[[type]]
 name = "KeepOut"
 module = "bt_game::subsystems::physics"
 kind = "struct"
@@ -26179,3 +26169,350 @@ globals = ["D_80800AA8_gczoomboxdata"]
 source = "decomp"
 confidence = "high"
 summary = "T4. ROM content (`D_80800AA8_gczoomboxdata`, 210 rows of 12 bytes, and the voice point arrays the rows point to): per portrait its asset, offset and voice points; loaded by `bt_game` (R-1.10, R-4.8)."
+
+# bt_game_core::subsystems::physics::bounce: the bouncing objects of overlays/ch/bounce.c (wave 4d, w2).
+
+[[type]]
+name = "BounceSpawner"
+module = "bt_game::subsystems::physics::bounce"
+kind = "struct"
+origin = ["src/overlays/ch/bounce.c:Unk80127188"]
+globals = ["D_80127188", "D_808014A8_chbounce", "D_80800FE0_chbounce", "D_808014AC_chbounce"]
+source = "decomp"
+confidence = "high"
+summary = "What the bounce spawner keeps (Physics::bounce): the three spawn words at D_80127188 (the angle the next object is turned by, advanced by 360 / count at each spawn; the speed factor of a branch no caller reaches; the yaw of a thrown object), the spin the objects take alternately (D_808014A8), the table of 34 rows (D_80800FE0; the code writes the angle and the actor id of a row) and the sound script of a landing (D_808014AC, only passed on as an address)."
+fields_note = "The three words are the first fields; the spin, the table and the sound script are separate globals the port holds with them, so they carry no offset here."
+
+[[type.field]]
+offset = 0x0
+name = "angle"
+c_name = "unk0"
+c_type = "f32"
+rust_type = "f32"
+meaning = "the running angle (D_8012716C[7] is the same word for the setters): the next object is turned by it; each spawn adds 360 / count and wraps it below 360"
+confidence = "high"
+evidence = "bounce.c func_80800190_chbounce, chbounce_entrypoint_0, chbounce_entrypoint_2"
+
+[[type.field]]
+offset = 0x4
+name = "speed_factor"
+c_name = "unk4"
+c_type = "f32"
+rust_type = "f32"
+meaning = "the factor of the spawn's branch for a speed other than 1.0, which sets the factor back to 1.0; no caller reaches it (G17)"
+confidence = "high"
+evidence = "bounce.c func_80800190_chbounce, chbounce_entrypoint_0"
+
+[[type.field]]
+offset = 0x8
+name = "yaw"
+c_name = "unk8"
+c_type = "f32"
+rust_type = "f32"
+meaning = "the yaw a thrown object (flag 0x400) is made from (D_8012716C + 0x24 is the same word for the setter)"
+confidence = "high"
+evidence = "bounce.c func_80800190_chbounce, chbounce_entrypoint_3"
+
+[[type]]
+name = "BounceRow"
+module = "bt_game::subsystems::physics::bounce"
+kind = "struct"
+size = 0x24
+origin = ["src/overlays/ch/bounce.c:BE", "src/overlays/ch/bounce.c:BounceEntry_chbounce_entrypoint_8", "src/overlays/ch/bounce.c:BounceEntry_chbounce_entrypoint_5", "src/overlays/ch/bounce.c:BounceRecord32"]
+globals = ["D_80800FE0_chbounce"]
+aliases = ["src/overlays/ch/bounce.c:BE", "src/overlays/ch/bounce.c:BounceEntry_chbounce_entrypoint_8", "src/overlays/ch/bounce.c:BounceEntry_chbounce_entrypoint_5", "src/overlays/ch/bounce.c:BounceRecord32"]
+aliases_note = "The decomp gives each function its own view of a row (the whole row, its flags and y velocity and damping, the angle at +0x20 through D_80801000_chbounce, the actor id at +0x2 through D_80800FE2_chbounce); the port has one record."
+source = "decomp"
+confidence = "high"
+summary = "A row of the table of bouncing objects (34 rows, ROM content): what is spawned and how many, the contact sound with its pitch and volume, the start velocity as bases and ranges of the three axes, the damping at a contact and the option flags. The code writes the angle (start_bounce) and the actor id (spawn_bounce_as) of a row."
+fields_note = "The halfword at +0x1A is padding (the decomp's pad_1A is six bytes up to the damping)."
+
+[[type.field]]
+offset = 0x0
+name = "flags"
+c_name = "flags"
+c_type = "u16"
+rust_type = "BounceFlags"
+meaning = "the option bits: 0x2 a resting object spins, 0x4 straight-up normal, 0x8 sweeps the map, 0x10 marks the prop at rest, 0x20 fixed yaw, 0x40 no contact for 1.2 s, 0x80 bounces back in its territory, 0x100 gravity 4000, 0x200 follows a path, 0x400 thrown, 0x800 gravity 750, 0x2000 the sound fades"
+confidence = "high"
+evidence = "bounce.c func_80800190_chbounce, chbounce_entrypoint_8, chbounce_entrypoint_5, chbounce_entrypoint_7"
+
+[[type.field]]
+offset = 0x2
+name = "actor_id"
+c_name = "actor_id"
+c_type = "s16"
+rust_type = "ActorId"
+meaning = "what is spawned; 0x229 draws a drop"
+confidence = "high"
+evidence = "bounce.c func_80800190_chbounce, chbounce_entrypoint_8, chbounce_entrypoint_5, chbounce_entrypoint_7"
+
+[[type.field]]
+offset = 0x4
+name = "count"
+c_name = "count"
+c_type = "s16"
+rust_type = "i16"
+meaning = "how many objects a spawn makes"
+confidence = "high"
+evidence = "bounce.c func_80800190_chbounce, chbounce_entrypoint_8, chbounce_entrypoint_5, chbounce_entrypoint_7"
+
+[[type.field]]
+offset = 0x6
+name = "sound"
+c_name = "sfx_id"
+c_type = "s16"
+rust_type = "i16"
+meaning = "the sound of a contact; 0 for none"
+confidence = "high"
+evidence = "bounce.c func_80800190_chbounce, chbounce_entrypoint_8, chbounce_entrypoint_5, chbounce_entrypoint_7"
+
+[[type.field]]
+offset = 0x8
+name = "pitch"
+c_name = "unk_8"
+c_type = "f32"
+rust_type = "f32"
+meaning = "its pitch"
+confidence = "high"
+evidence = "bounce.c func_80800190_chbounce, chbounce_entrypoint_8, chbounce_entrypoint_5, chbounce_entrypoint_7"
+
+[[type.field]]
+offset = 0xC
+name = "volume"
+c_name = "unk_C"
+c_type = "s16"
+rust_type = "i16"
+meaning = "its volume"
+confidence = "high"
+evidence = "bounce.c func_80800190_chbounce, chbounce_entrypoint_8, chbounce_entrypoint_5, chbounce_entrypoint_7"
+
+[[type.field]]
+offset = 0xE
+name = "x_base"
+c_name = "x_base"
+c_type = "s16"
+rust_type = "i16"
+meaning = "the start velocity's x: the base"
+confidence = "high"
+evidence = "bounce.c func_80800190_chbounce, chbounce_entrypoint_8, chbounce_entrypoint_5, chbounce_entrypoint_7"
+
+[[type.field]]
+offset = 0x10
+name = "x_range"
+c_name = "x_range"
+c_type = "s16"
+rust_type = "i16"
+meaning = "the range added to x by a random draw (also the speed of a thrown object)"
+confidence = "high"
+evidence = "bounce.c func_80800190_chbounce, chbounce_entrypoint_8, chbounce_entrypoint_5, chbounce_entrypoint_7"
+
+[[type.field]]
+offset = 0x12
+name = "y_base"
+c_name = "y_base"
+c_type = "s16"
+rust_type = "i16"
+meaning = "y: the base (a path-following object lands below -(y_range / 2 + y_base))"
+confidence = "high"
+evidence = "bounce.c func_80800190_chbounce, chbounce_entrypoint_8, chbounce_entrypoint_5, chbounce_entrypoint_7"
+
+[[type.field]]
+offset = 0x14
+name = "y_range"
+c_name = "y_range"
+c_type = "s16"
+rust_type = "i16"
+meaning = "y: the range"
+confidence = "high"
+evidence = "bounce.c func_80800190_chbounce, chbounce_entrypoint_8, chbounce_entrypoint_5, chbounce_entrypoint_7"
+
+[[type.field]]
+offset = 0x16
+name = "z_base"
+c_name = "z_base"
+c_type = "s16"
+rust_type = "i16"
+meaning = "z: the base"
+confidence = "high"
+evidence = "bounce.c func_80800190_chbounce, chbounce_entrypoint_8, chbounce_entrypoint_5, chbounce_entrypoint_7"
+
+[[type.field]]
+offset = 0x18
+name = "z_range"
+c_name = "z_range"
+c_type = "s16"
+rust_type = "i16"
+meaning = "z: the range"
+confidence = "high"
+evidence = "bounce.c func_80800190_chbounce, chbounce_entrypoint_8, chbounce_entrypoint_5, chbounce_entrypoint_7"
+
+[[type.field]]
+offset = 0x1C
+name = "damping"
+c_name = "damping"
+c_type = "f32"
+rust_type = "f32"
+meaning = "the velocity's factor at a contact"
+confidence = "high"
+evidence = "bounce.c func_80800190_chbounce, chbounce_entrypoint_8, chbounce_entrypoint_5, chbounce_entrypoint_7"
+
+[[type.field]]
+offset = 0x20
+name = "angle"
+c_name = "angle"
+c_type = "f32"
+rust_type = "f32"
+meaning = "the fixed yaw (flag 0x20); start_bounce writes the actor's yaw into it"
+confidence = "high"
+evidence = "bounce.c func_80800190_chbounce, chbounce_entrypoint_8, chbounce_entrypoint_5, chbounce_entrypoint_7"
+
+[[type]]
+name = "Bounce"
+module = "bt_game::subsystems::physics::bounce"
+kind = "struct"
+size = 0x34
+origin = ["src/overlays/ch/bounce.c:BB", "src/overlays/ch/bounce.c:BounceLocal"]
+globals = []
+aliases = ["src/overlays/ch/bounce.c:BB", "src/overlays/ch/bounce.c:BounceLocal"]
+aliases_note = "The two views differ in the byte at +0x25, which only the spawn writes (0x81) and nothing reads: the port does not keep it."
+source = "decomp"
+confidence = "high"
+summary = "The record in data block 2 of a bouncing actor (func_80100074 and func_80100094 with block 2, 0x34 bytes): position and velocity, the yaw and spin of a resting spinner, the age, the row with a ready bit, the stage (1 flying, 2 resting), the contact sound with its volume and pitch, the contact count and the row's flags (copied)."
+fields_note = "The byte at +0x25 and the low 13 bits of the halfword at +0x26 are not fields of the port."
+
+[[type.field]]
+offset = 0x0
+name = "position"
+c_name = "pos_x"
+c_type = "f32[3]"
+rust_type = "Vec3"
+meaning = "where the object is (the actor's position follows it)"
+confidence = "high"
+evidence = "bounce.c func_80800190_chbounce, chbounce_entrypoint_8, chbounce_entrypoint_9, chbounce_entrypoint_10"
+
+[[type.field]]
+offset = 0xC
+name = "velocity"
+c_name = "velocity"
+c_type = "f32[3]"
+rust_type = "Vec3"
+meaning = "its velocity"
+confidence = "high"
+evidence = "bounce.c func_80800190_chbounce, chbounce_entrypoint_8, chbounce_entrypoint_9, chbounce_entrypoint_10"
+
+[[type.field]]
+offset = 0x18
+name = "yaw"
+c_name = "yaw"
+c_type = "f32"
+rust_type = "f32"
+meaning = "the yaw of a resting spinner"
+confidence = "high"
+evidence = "bounce.c func_80800190_chbounce, chbounce_entrypoint_8, chbounce_entrypoint_9, chbounce_entrypoint_10"
+
+[[type.field]]
+offset = 0x1C
+name = "spin"
+c_name = "spin"
+c_type = "f32"
+rust_type = "f32"
+meaning = "the spin per second; the spawner negates it for each object"
+confidence = "high"
+evidence = "bounce.c func_80800190_chbounce, chbounce_entrypoint_8, chbounce_entrypoint_9, chbounce_entrypoint_10"
+
+[[type.field]]
+offset = 0x20
+name = "age"
+c_name = "age"
+c_type = "f32"
+rust_type = "f32"
+meaning = "seconds since the spawn"
+confidence = "high"
+evidence = "bounce.c func_80800190_chbounce, chbounce_entrypoint_8, chbounce_entrypoint_9, chbounce_entrypoint_10"
+
+[[type.field]]
+offset = 0x24
+bit_offset = 7
+bit_width = 1
+name = "ready"
+c_name = "flag80"
+c_type = "u8"
+rust_type = "bool"
+meaning = "set when the object is older than 1.2 seconds or at rest: it may be picked up"
+confidence = "high"
+evidence = "bounce.c func_80800190_chbounce, chbounce_entrypoint_8, chbounce_entrypoint_9, chbounce_entrypoint_10"
+
+[[type.field]]
+offset = 0x24
+bit_offset = 0
+bit_width = 7
+name = "row"
+c_name = "index"
+c_type = "u8"
+rust_type = "u8"
+meaning = "the row of the table"
+confidence = "high"
+evidence = "bounce.c func_80800190_chbounce, chbounce_entrypoint_8, chbounce_entrypoint_9, chbounce_entrypoint_10"
+
+[[type.field]]
+offset = 0x26
+bit_offset = 13
+bit_width = 3
+name = "stage"
+c_name = "state"
+c_type = "u16"
+rust_type = "BounceStage"
+meaning = "1 flying, 2 resting"
+confidence = "high"
+evidence = "bounce.c func_80800190_chbounce, chbounce_entrypoint_8, chbounce_entrypoint_9, chbounce_entrypoint_10"
+
+[[type.field]]
+offset = 0x28
+name = "sound"
+c_name = "sfx_id"
+c_type = "s16"
+rust_type = "i16"
+meaning = "the sound of a contact"
+confidence = "high"
+evidence = "bounce.c func_80800190_chbounce, chbounce_entrypoint_8, chbounce_entrypoint_9, chbounce_entrypoint_10"
+
+[[type.field]]
+offset = 0x2A
+name = "volume"
+c_name = "unk_2A"
+c_type = "s16"
+rust_type = "i16"
+meaning = "its volume"
+confidence = "high"
+evidence = "bounce.c func_80800190_chbounce, chbounce_entrypoint_8, chbounce_entrypoint_9, chbounce_entrypoint_10"
+
+[[type.field]]
+offset = 0x2C
+name = "pitch"
+c_name = "unk_2C"
+c_type = "f32"
+rust_type = "f32"
+meaning = "its pitch"
+confidence = "high"
+evidence = "bounce.c func_80800190_chbounce, chbounce_entrypoint_8, chbounce_entrypoint_9, chbounce_entrypoint_10"
+
+[[type.field]]
+offset = 0x30
+name = "bounce_count"
+c_name = "bounce_count"
+c_type = "s16"
+rust_type = "i16"
+meaning = "the contacts so far, wrapping; the sound fades with it"
+confidence = "high"
+evidence = "bounce.c func_80800190_chbounce, chbounce_entrypoint_8, chbounce_entrypoint_9, chbounce_entrypoint_10"
+
+[[type.field]]
+offset = 0x32
+name = "flags"
+c_name = "flags"
+c_type = "u16"
+rust_type = "BounceFlags"
+meaning = "the row's flags, copied at the spawn"
+confidence = "high"
+evidence = "bounce.c func_80800190_chbounce, chbounce_entrypoint_8, chbounce_entrypoint_9, chbounce_entrypoint_10"

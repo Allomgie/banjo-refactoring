@@ -1,0 +1,265 @@
+# Harness specification for bt_game_core::subsystems::physics::bounce (docs/VERIFICATION.md §4;
+# plan `l9/bounce.md`, wave 4d).
+#
+# overlays/ch/bounce.c (overlay chbounce): the bouncing objects.
+#
+#   chbounce_entrypoint_0   BounceSpawner::reset         the three spawn values to their start
+#   chbounce_entrypoint_1   free_bounce                  empty
+#   chbounce_entrypoint_2   BounceSpawner::set_angle     the running angle
+#   chbounce_entrypoint_3   BounceSpawner::set_yaw       the thrown objects' yaw
+#   chbounce_entrypoint_5   start_bounce                 an actor bounces as a row says (result [D])
+#   chbounce_entrypoint_6   spawn_bounce                 spawn a row's objects
+#   chbounce_entrypoint_7   spawn_bounce_as              spawn as an actor id, with its own sound
+#   chbounce_entrypoint_8   update_bounce                a frame of a bouncing actor
+#   chbounce_entrypoint_9   bounce_velocity_mut          the record's velocity
+#   chbounce_entrypoint_10  bounce_is_fresh              whether the record is not ready yet
+#
+# func_80800078 (the drop choice), func_80800190 (the spawn), func_808007B8 (the sweep) and
+# func_80800F74 (the stop) are private to the port; they run in the original's TU and are compared
+# through the entries that reach them (`_5`, `_6`, `_7` and `_8`). chbounce_entrypoint_4 has no
+# caller and is dropped (D-20).
+#
+# The state is the three spawn values (D_80127188: the running angle, the speed factor, the
+# yaw), the alternating spin (D_808014A8), the 34 rows of the table (D_80800FE0; the table is
+# ROM content whose angle and actor id the code writes, so every case sets all rows), the frame's
+# time step (D_8012C760) and the random state. D_808014AC (the landing sound) is only passed on
+# as an address. The actor of a case is an object with a marker and the marker's prop, which the
+# prop-flag functions read for real; the record of data block 2 is an object that the stub of
+# func_80100094 hands out.
+#
+# Stubs (R-reach, R-7.4): the block calls func_80100074 and func_80100094, the actor of a marker
+# func_80106790, the spawn func_80108474, the follower func_80105494, the marker's radius
+# func_800EC708, the level, cheat and map tests, the progress flag, the territory's volume
+# func_800CC338, the map's and the providers' sweeps and segments (func_800BF0E0, func_800BEF00,
+# func_800C6B78, func_800C6A7C), the map's floor level func_800BECCC, the message func_8010108C,
+# the sound calls and the two framework calls func_80104580 (first call of the update) and
+# func_800FFAB0 (the mark for deletion, the update's last). A query answers 0 or 1 and writes its
+# `to` and `normal` vectors, whether it hits or not (a stub cannot tell); both sides take what was
+# written.
+#
+# The domain is narrowed where the original reads through memory the case cannot fix: a row past
+# the table's 34 (G15), an actor without a record and a failed spawn in `_7` (G16). The port stops
+# with its message in these cases (unit tests); no case of this specification has them.
+#
+# This file: `_8` flying with the velocity y -1 against the follower limit of -1 (rows with y range 2
+# and base 0).
+#
+# Verification kind: snapshot (R-6.5); confirmed: the functions read and write the spawn values,
+# the table, the record, the actor's words and the random state, and call stubs.
+
+module = "bt_game_core::subsystems::physics::bounce"
+tu = "overlays/ch/bounce.c"
+overlay = "chbounce"
+verification = "snapshot"
+callees = "tu"
+cases = 300
+
+# ---- layouts ----
+
+# D_80127188: the running angle, the speed factor (1.0 but for the unreachable branch), the yaw.
+[[layout]]
+name = "SpawnValues"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "f32", name = "angle", range = [0.0, 720.0], special = [0.0, 1.0, 359.0, 360.0, 359.99997] },
+  { offset = 0x4, type = "f32", name = "factor", range = [0.0, 3.0], special = [1.0, 0.0, 2.0, -1.0] },
+  { offset = 0x8, type = "f32", name = "yaw", range = [-720.0, 720.0], special = [0.0, 90.0, 360.0, -360.0] },
+]
+
+# A row of D_80800FE0 (0x24 bytes; the halfword at +0x1A is padding): the code writes the angle
+# and the actor id.
+[[layout]]
+name = "BounceRow"
+size = 0x24
+fields = [
+  { offset = 0x00, type = "u16", name = "flags", special = [0, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 8192, 516, 3, 65535] },
+  { offset = 0x02, type = "i16", name = "actor_id", range = [0.0, 1536.0], special = [0, 553, 407, 406, 457, 458, 459, 460, 500, 310, 966, 1299, 1303, 543, 461] },
+  { offset = 0x04, type = "i16", name = "count", range = [-1.0, 3.0], special = [-1, 0, 1, 2, 3] },
+  { offset = 0x06, type = "i16", name = "sound", range = [0.0, 1536.0], special = [0, 1028, 1001] },
+  { offset = 0x08, type = "f32", name = "pitch", range = [0.5, 2.0], special = [1.0, 1.8] },
+  { offset = 0x0C, type = "i16", name = "volume", range = [0.0, 20000.0], special = [0, 20000, 16000] },
+  { offset = 0x0E, type = "i16", name = "x_base", range = [-500.0, 500.0], special = [0, 1, -1] },
+  { offset = 0x10, type = "i16", name = "x_range", range = [-500.0, 500.0], special = [0, 1, -1] },
+  { offset = 0x12, type = "i16", name = "y_base", range = [0.0, 0.0] },
+  { offset = 0x14, type = "i16", name = "y_range", range = [2.0, 2.0] },
+  { offset = 0x16, type = "i16", name = "z_base", range = [-500.0, 500.0], special = [0, 1, -1] },
+  { offset = 0x18, type = "i16", name = "z_range", range = [-500.0, 500.0], special = [0, 1, -1] },
+  { offset = 0x1C, type = "f32", name = "damping", range = [0.0, 1.5], special = [0.0, 0.5, 1.0] },
+  { offset = 0x20, type = "f32", name = "angle", range = [-720.0, 720.0], special = [0.0, 90.0, 360.0] },
+]
+
+# An actor: the marker (+0x00), the position (+0x04), the collision filter (+0x14), the yaw (+0x48),
+# the territory word (+0x70), the presentation word (+0x78) and the floor record (+0x8E, always
+# none: the first call of the update is a stub). The link (+0x40) is left NULL.
+[[layout]]
+name = "Actor"
+size = 0x9C
+fields = [
+  { offset = 0x00, type = "ptr", name = "marker", points_to = "Marker" },
+  { offset = 0x04, type = "f32[3]", name = "position", range = [-500.0, 500.0], special = [0.0, 1.0] },
+  { offset = 0x14, type = "u32", name = "filter" },
+  { offset = 0x48, type = "f32", name = "yaw", range = [-720.0, 720.0], special = [0.0, 90.0, 360.0] },
+  { offset = 0x70, type = "u32", name = "territory", special = [0, 1, 0xFE000000, 0x2000000, 0x2000010, 0x2000FF1] },
+  { offset = 0x78, type = "u32", name = "presentation", special = [0, 8, 0xFFFFFFFF, 0xFFFFFFF7] },
+  { offset = 0x8E, type = "u16", name = "floor", range = [0.0, 0.0] },
+]
+
+# A marker: the prop (+0x00).
+[[layout]]
+name = "Marker"
+size = 0x30
+fields = [
+  { offset = 0x0, type = "ptr", name = "prop", points_to = "CubeProp" },
+]
+
+# A marker's prop in the cube grid: the flags (+0x0A, bit 3 the solid bit).
+[[layout]]
+name = "CubeProp"
+size = 0xC
+fields = [
+  { offset = 0xA, type = "u16", name = "flags", special = [0, 8, 0xFFFF, 0xFFF7] },
+]
+
+# The record of data block 2 (0x34 bytes) of an update: the row (low seven bits of +0x24, up to
+# 33) with the ready bit (bit 7), the stage (the three high bits of +0x26), the counters and flags.
+[[layout]]
+name = "Bounce"
+size = 0x34
+fields = [
+  { offset = 0x00, type = "f32[3]", name = "position", range = [-500.0, 500.0], special = [0.0, 1.0] },
+  { offset = 0x0C, type = "f32", name = "vx", range = [-1000.0, 1000.0], special = [0.0, 1.0] },
+  { offset = 0x10, type = "f32", name = "vy", range = [-1.0, -1.0] },
+  { offset = 0x14, type = "f32", name = "vz", range = [-1000.0, 1000.0], special = [0.0, 1.0] },
+  { offset = 0x18, type = "f32", name = "yaw", range = [0.0, 360.0], special = [0.0, 359.0, 360.0] },
+  { offset = 0x1C, type = "f32", name = "spin", range = [-400.0, 400.0], special = [0.0, 0.1, -0.1, 0.099, -0.099, 400.0, -400.0] },
+  { offset = 0x20, type = "f32", name = "age", range = [0.0, 3.0], special = [0.0, 1.2, 1.1999999, 1.2000001] },
+  { offset = 0x24, type = "u8", name = "ready_row", range = [0.0, 33.0], special = [0, 1, 33, 128, 129, 161] },
+  { offset = 0x25, type = "u8", name = "unused", range = [0.0, 255.0] },
+  { offset = 0x26, type = "u16", name = "stage", range = [8192.0, 8192.0] },
+  { offset = 0x28, type = "i16", name = "sound", range = [0.0, 1536.0], special = [0, 1028, 1001] },
+  { offset = 0x2A, type = "i16", name = "volume", range = [0.0, 20000.0], special = [0, 20000, 16000] },
+  { offset = 0x2C, type = "f32", name = "pitch", range = [0.5, 2.0], special = [1.0, 1.8] },
+  { offset = 0x30, type = "i16", name = "count", range = [-3.0, 8.0], special = [0, 1, 2, 3, 4, 32767, -1] },
+  { offset = 0x32, type = "u16", name = "flags", special = [0, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 8192, 516, 3, 65535] },
+]
+
+# The record of the entries that only read it: any bits in the byte of the row and the ready bit.
+[[layout]]
+name = "BounceBits"
+size = 0x34
+fields = [
+  { offset = 0x0C, type = "f32[3]", name = "velocity", range = [-1000.0, 1000.0], special = [0.0, 1.0] },
+  { offset = 0x24, type = "u8", name = "ready_row", special = [0, 128, 127, 255] },
+]
+
+# A record the spawn gets from func_80100074: the allocation is zeroed (the spawn writes some of the
+# fields only).
+[[layout]]
+name = "BounceFresh"
+size = 0x34
+fields = [
+  { offset = 0x00, type = "f32[3]", name = "position", range = [0.0, 0.0] },
+  { offset = 0x0C, type = "f32[3]", name = "velocity", range = [0.0, 0.0] },
+  { offset = 0x18, type = "f32", name = "yaw", range = [0.0, 0.0] },
+  { offset = 0x1C, type = "f32", name = "spin", range = [0.0, 0.0] },
+  { offset = 0x20, type = "f32", name = "age", range = [0.0, 0.0] },
+  { offset = 0x24, type = "u32", name = "bits", range = [0.0, 0.0] },
+  { offset = 0x28, type = "u32", name = "sound_volume", range = [0.0, 0.0] },
+  { offset = 0x2C, type = "f32", name = "pitch", range = [0.0, 0.0] },
+  { offset = 0x30, type = "u32", name = "count_flags", range = [0.0, 0.0] },
+]
+
+# A point the entries get as their position.
+[[layout]]
+name = "Point"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "f32[3]", name = "at", range = [-500.0, 500.0], special = [0.0, 1.0] },
+]
+
+# A path follower: the float at +0x1C (the height an object that follows a path lands at).
+[[layout]]
+name = "Follower"
+size = 0x30
+fields = [
+  { offset = 0x1C, type = "f32", name = "height", range = [-500.0, 500.0], special = [0.0, 1.0] },
+]
+
+# ---- state ----
+
+[[state]]
+name = "spawn_values"
+global = "D_80127188"
+layout = "SpawnValues"
+
+[[state]]
+name = "spin"
+global = "D_808014A8_chbounce"
+type = "f32"
+range = [-400.0, 400.0]
+special = [400.0, -400.0, 0.0, 0.1, -0.1]
+
+[[state]]
+name = "rows"
+global = "D_80800FE0_chbounce"
+layout = "BounceRow"
+count = 34
+
+[[state]]
+name = "frame_delta"
+global = "D_8012C760"
+type = "f32"
+range = [0.0, 0.05]
+special = [0.0, 0.01, 0.016666668, 0.033333335, 0.05]
+
+# The random number generator's state (bt_core/math/rng.toml).
+[[state]]
+name = "primary.seed"
+global = "D_8012C7F0"
+type = "u32"
+special = [0, 1, 0xFFFFFFFF, 0x80000000, 0x8975B720, 0x25D60FE5]
+
+[[state]]
+name = "secondary.seed"
+global = "D_8012C7F4"
+type = "u32"
+
+[[state]]
+name = "saved_primary"
+global = "D_8012C7F8"
+type = "u32"
+
+[[state]]
+name = "saved_secondary"
+global = "D_8012C7FC"
+type = "u32"
+
+# ---- functions ----
+
+[[function]]
+original = "chbounce_entrypoint_8"
+rust = "update_bounce"
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+allow = ["func_808007B8_chbounce", "func_80800F74_chbounce", "func_800D8FF8", "func_800EE7F8", "func_800EEB9C", "func_800EF934", "func_800EFA4C", "func_800EF04C", "func_800EF2A0", "func_800EFB24", "func_800EEAA4", "func_800EEF94", "func_800EF334", "func_800EF368", "func_800EFA20", "func_800F10B4", "mlAbsF", "sqrtf", "func_800136D0", "func_80013728", "func_80013788", "func_800137AC", "func_800137C4", "func_800137F4", "func_80013818", "func_8010A698", "func_8010A654", "func_8010A63C"]
+stubs = [
+  { callee = "func_80104580", args = ["ptr"] },
+  { callee = "func_80100094", args = ["ptr", "i32"], returns = "ptr", object = { type = "Bounce*", name = "record" } },
+  { callee = "func_800EC708", args = ["ptr"], returns = "f32", value = "random" },
+  { callee = "func_800CC338", args = ["f32[3]", "i32", "i32"], returns = "i32", value = "random" },
+  { callee = "func_800BF0E0", args = ["f32[3]", { inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, "f32", { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0, 0.8] }, "i32", "u32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800BEF00", args = ["f32[3]", { inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0, 0.8] }, "u32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800C6B78", args = ["f32[3]", { inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, "f32", { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0, 0.8] }, "i32", "u32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800C6A7C", args = ["f32[3]", { inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0, 0.8] }, "u32"], returns = "i32", value = "random_bool" },
+  { callee = "func_80105494", args = ["ptr"], returns = "ptr", object = { type = "Follower*", nullable = true } },
+  { callee = "func_800C4B64", args = ["f32"] },
+  { callee = "func_800C4B70", args = ["i32"] },
+  { callee = "func_800C4B7C", args = ["i32"] },
+  { callee = "func_8010D930", args = ["i32", "i32", "ptr"] },
+  { callee = "func_800BECCC", returns = "f32", value = "random" },
+  { callee = "func_8010108C", args = ["ptr", "i32", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800FFAB0", args = ["ptr"] },
+  { callee = "func_80100074", args = ["ptr", "i32", "i32"] },
+]
+notes = "A frame: flying (stage 1), resting (stage 2), then the fall check."

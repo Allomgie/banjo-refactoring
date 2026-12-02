@@ -64,11 +64,10 @@ pub struct CarrySlot {
     pub triangle: Option<TriangleHit>,
 }
 
-/// The provisional record of 4d L9 `bounce`: what the bounce spawner keeps
-/// (`bounce.md`, T21). **Provisional declaration of wave 4b's step K0-D**
-/// (R-field, P4-05): the owner is 4d's leaf, which completes it.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct BounceSpawner {}
+/// What the bounce spawner keeps (`bounce.md`, T21): the owner is 4d's leaf
+/// [`bounce`], which completed the provisional declaration of wave 4b's step
+/// K0-D (R-field, P4-05).
+pub use bounce::BounceSpawner;
 
 /// The provisional record of 4d L9 `deflect`: the keep-out volumes
 /// (`deflect.md`, T30). **Provisional declaration of wave 4b's step K0-D**

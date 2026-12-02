@@ -5688,13 +5688,12 @@ summary = "Shared bouncing-object physics (Banjo-Kazooie 'bundle' counterpart): 
 confidence = "high"
 evidence = "Called from core2/1EE27C0 (actor damage), core2/1EA9160 (collectible registry), core2/1ED8C80 (actor update), core2/1E67DA0, ch/bad/diesetup, ch/bkcart, ch/billdrillplate, ch/digger/boss, ch/mrsicecube, su/mole, ch/boggy; init/free from gs/worldDll (entrypoint_0/1). Uses func_800BF0E0/func_800BEF00 (map model collision, core2/1E97EF0), func_800C6B78/func_800C6A7C (collision providers, core2/1EA0210), func_800CC338 zone bounds, cheat func_800D3E40(9), _gclevel_entrypoint_3(0x10/0x12). Code comment: 'BK twin bundle_update port'."
 merge_with = []
-rust_notes = "Becomes a Bounce component (Option<Bounce> on the actor) with a per-kind BounceParams table (flags 0x2/0x8/0x10/0x40/0x100/0x200/0x800 -> bitflags). Global D_8012716C (gravity/sound tuning written by entrypoints 2/3) -> fields of a BounceSettings resource. Drop choice func_80800078 could move to collectibles::drops if that module appears."
+rust_notes = "Becomes a Bounce component (Option<Bounce> on the actor) with a per-kind BounceParams table (flags 0x2/0x8/0x10/0x40/0x100/0x200/0x800 -> bitflags). Global D_8012716C (gravity/sound tuning written by entrypoints 2/3) -> fields of a BounceSettings resource. Drop choice func_80800078 could move to collectibles::drops if that module appears. Wave 4d (w2): all 14 functions are ported in bt_game_core::subsystems::physics::bounce: BounceSpawner (the three spawn values, the spin and the table of 34 rows, in Physics::bounce) with the table's BounceRow and BounceFlags, the typed record Bounce in data block 2 (BounceStage), and spawn_bounce/spawn_bounce_as/start_bounce, update_bounce, bounce_velocity_mut, bounce_is_fresh; the drop choice, the spawn, the sweep and the stop are private; chbounce_entrypoint_4 is dropped (no caller), the empty free is free_bounce. The record, the actor lookups, the follower, the sound and the message go through the narrow trait BounceWorld; kind snapshot, compared against the original in the runner."
 asm_only = []
 open_questions = "func_80800190_chbounce is asm-only; it is the spawn/launch function (called by entrypoints 4..7 with position and optional source actor, returns the new actor). Its exact velocity/spread formula needs the asm."
 asm_review_note = "func_80800190 is the spawn/launch function: kind table row, count, even angular spread, random velocity ranges, flags 0x20/0x200/0x400, random-drop id 0x229. This answers the velocity-formula question."
-status = "planned"
+status = "ported"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::subsystems::physics::bounce"
