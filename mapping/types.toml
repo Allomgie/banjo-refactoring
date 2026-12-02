@@ -22394,16 +22394,6 @@ confidence = "medium"
 summary = "The hooks of who starts a dialog: the three functions `func_800C0534` takes after its owner (arguments 5 to 7). `Copy`; `Default` has none (`kit::talk` passes no hooks, the player's dialog passes them)."
 
 [[type]]
-name = "Zoombox"
-module = "bt_game::subsystems::dialog"
-kind = "struct"
-size = "unknown"
-origin = []
-source = "decomp"
-confidence = "medium"
-summary = "A zoombox of the conversation. **Provisional declaration of wave 4b's step K0-D** (owner: 4d L3 (`dialog::exec`, `dialog::zoombox`, `dialog::camera`); it completes it)."
-
-[[type]]
 name = "ConversationScript"
 module = "bt_game::subsystems::dialog"
 kind = "struct"
@@ -27715,3 +27705,116 @@ origin = []
 source = "decomp"
 confidence = "medium"
 summary = "The phase word (+0x15C) of the hop: done, rising, hanging, landing, landed."
+
+# Wave 4d, unit l3/zoombox (TU overlays/gc/zoombox.c): the zoombox's record and the types around it. `Zoombox`
+# completes the provisional declaration of wave 4b's step K0-D (the integration replaces the entry of the same name).
+
+[[type]]
+name = "Zoombox"
+module = "bt_game::subsystems::dialog::zoombox"
+kind = "struct"
+size = 0x1F8
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T1. A dialog box with a portrait: two shown and two drawn text lines, the typed segment, the mouth frames, the speaker, the portrait and its voice slots, the state, the requests and the flag word at +0x1E4. +0x179 and +0x1CE are written and never read (no field)."
+
+[[type]]
+name = "ZoomboxState"
+module = "bt_game::subsystems::dialog::zoombox"
+kind = "enum"
+size = 0x1
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The box's state byte (+0x171): twelve states from `Created` to the closed state; `update_zoombox` steps the one it holds."
+
+[[type]]
+name = "ZoomboxRequests"
+module = "bt_game::subsystems::dialog::zoombox"
+kind = "flags"
+size = 0x1
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The request byte of the box (slide in/out, open, close, reset, strings set); the `request_*` and `withdraw_*` entrypoints set and clear its bits."
+
+[[type]]
+name = "ZoomboxFlags"
+module = "bt_game::subsystems::dialog::zoombox"
+kind = "flags"
+size = 0x4
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The flag word at +0x1E4: bit N is `b_N` of the original (lit, sounds, quick, translucent, highlighted, mouth flapping, mouth back, animating, opening and others)."
+
+[[type]]
+name = "VoiceSlot"
+module = "bt_game::subsystems::dialog::zoombox"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "T8. One voice slot of the portrait: the sound source, its pitch and its volume (one struct for an element of three arrays of the record)."
+
+[[type]]
+name = "TextRef"
+module = "bt_game::subsystems::dialog::zoombox"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "A `char *` into a loaded text asset or a holder's text buffer: the block and an offset. Reads are live and panic beside the block."
+
+[[type]]
+name = "VoiceMode"
+module = "bt_game::subsystems::dialog::zoombox"
+kind = "newtype"
+size = 0x1
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T9. The box's voice mode byte (+0x176); 2 means no voice sources."
+
+[[type]]
+name = "ZoomboxListener"
+module = "bt_game::subsystems::dialog::zoombox"
+kind = "enum"
+size = 0x4
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "T6. Who hears of the box's status changes (the function stored at +0x16C): the conversation's side boxes or its extra box."
+
+[[type]]
+name = "ZoomboxButtons"
+module = "bt_game::subsystems::dialog::zoombox"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The buttons the frame reads: the hold frames of the face and C buttons (the first confirms) and of the shoulder buttons (the first is the quick button)."
+
+[[type]]
+name = "ZoomboxStatusReport"
+module = "bt_game::subsystems::dialog::zoombox"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The status a state reported in a frame and whether it changed; the listener is told of a change."
+
+[[type]]
+name = "ZoomboxTables"
+module = "bt_game::subsystems::dialog::zoombox"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "T10. The TU's initialised data: the slide curve and the icon sprites. ROM content read by the world's loader; no value is in the repository."

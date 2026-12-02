@@ -556,6 +556,7 @@ pub trait DialogTableSource {
 /// F91 \[fixed\]. `func_800C0090`: whether `marker`'s id is `id` (`false` for
 /// -1, whatever the marker holds).
 #[doc(alias = "func_800C0090")]
+#[doc(alias = "func_808006B4_gczoombox")]
 pub fn owner_matches<W: MarkerQuery>(world: &mut W, marker: MarkerId, id: i32) -> bool {
     id != -1 && id == world.marker_id(marker)
 }
