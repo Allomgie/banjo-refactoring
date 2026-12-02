@@ -25389,18 +25389,6 @@ confidence = "high"
 evidence = "func_8080000C_suegg, func_80800064_suegg"
 
 [[type]]
-name = "Homing"
-module = "bt_game::subsystems::combat::homing"
-kind = "struct"
-size = 0x10
-origin = ["src/overlays/su/missilehome.c:MissileS"]
-aliases = []
-aliases_note = "Plan g6/eggs T1 embeds 4d's T22 at +0x14 of the egg's block. Until the module of 4d exists, step K0-F declares the type in eggs::common (a stand-in with the fields of the group plan's `up.rs`)."
-source = "porter"
-confidence = "medium"
-summary = "A projectile's homing: which searcher and target player, the tracked kind, the turn rate and mode, and the link to the tracked marker."
-
-[[type]]
 name = "HomingMode"
 module = "bt_game::actors::player::abilities::eggs::common"
 kind = "enum"
@@ -27038,3 +27026,100 @@ origin = []
 source = "porter"
 confidence = "high"
 summary = "What `func_80801B64` asks of the egg cursor (the literals 0 to 3 of its callers): reset, start, suspend, resume. Any other value does nothing in the original; the port's enum has the four."
+
+# Wave 4d unit l9/homing: the homing record gets its fields (0x14 bytes, the link at +0x0C) and the turn mode its type
+# (`bt_game_core::subsystems::combat::homing`).
+
+[[type]]
+name = "Homing"
+module = "bt_game::subsystems::combat::homing"
+kind = "struct"
+size = 0x14
+origin = ["src/overlays/su/missilehome.c:MissileS"]
+aliases = ["src/overlays/su/missilehome.c:MissileHomeTarget"]
+aliases_note = "Plan g6/eggs T1 embeds 4d's T22 at +0x14 of the egg's block; the stinger and the torpedo embed it too. The pad byte +0x0B has no writer and no reader and is no field."
+source = "porter"
+confidence = "high"
+summary = "A projectile's homing: whose targets are searched, the player found, the kind of marker tracked, the turn rate and mode, whether the actor behind the link and whether players are tracked, and the link to the tracked actor."
+
+[[type.field]]
+offset = 0x0
+name = "searcher"
+c_name = "player_index"
+c_type = "s8"
+meaning = "the player whose targets are searched (a slot's low byte, -1 after the reset)"
+confidence = "high"
+evidence = "sumissilehome_entrypoint_0, _3, _5"
+
+[[type.field]]
+offset = 0x1
+name = "target_player"
+c_name = "target_player"
+c_type = "s8"
+meaning = "the player found by the search (negative: none; -1 is what the search writes)"
+confidence = "high"
+evidence = "sumissilehome_entrypoint_5, _6"
+
+[[type.field]]
+offset = 0x2
+name = "tracked_kind"
+c_name = "unk_2"
+c_type = "s16"
+meaning = "the kind of marker the search tracks (-1 any); the low halfword of the setter's argument"
+confidence = "high"
+evidence = "sumissilehome_entrypoint_1, _5"
+
+[[type.field]]
+offset = 0x4
+name = "turn_rate"
+c_name = "turn_rate"
+c_type = "f32"
+meaning = "the length of the steering added to the velocity per second while the turn is limited (6000.0 after the reset)"
+confidence = "high"
+evidence = "sumissilehome_entrypoint_0, _2, func_808001C8_sumissilehome"
+
+[[type.field]]
+offset = 0x8
+name = "track_actor"
+c_name = "track_actor"
+c_type = "u8"
+meaning = "whether the actor behind the link is the target (every writer stores 0 or 1)"
+confidence = "high"
+evidence = "sumissilehome_entrypoint_0, _1, _5, _6"
+
+[[type.field]]
+offset = 0x9
+name = "track_player"
+c_name = "track_player"
+c_type = "u8"
+meaning = "whether players are tracked: the caller's byte as it comes, tested for non-zero"
+confidence = "high"
+evidence = "sumissilehome_entrypoint_4, _5, _6"
+
+[[type.field]]
+offset = 0xA
+name = "turn_mode"
+c_name = "turn_mode"
+c_type = "u8"
+meaning = "TurnMode: 1 limits the turn to the rate, any other value turns at once (2 after the reset)"
+confidence = "high"
+evidence = "sumissilehome_entrypoint_0, _2, _6"
+
+[[type.field]]
+offset = 0xC
+name = "link"
+c_name = "link"
+c_type = "u8[8]"
+meaning = "the tracked actor: the kit's TrackedActor (marker pointer, running number)"
+confidence = "high"
+evidence = "sumissilehome_entrypoint_0, _5, _6; subaddielink_entrypoint_0, _1, _4"
+
+[[type]]
+name = "HomingTurnMode"
+module = "bt_game::subsystems::combat::homing"
+kind = "enum"
+size = 0x1
+origin = []
+source = "porter"
+confidence = "high"
+summary = "How a projectile's velocity turns towards its target: Limited (1: by a steering vector of the turn rate per second) or Instant (2, the reset's value: at once, keeping the speed). The reader tests for 1, so any other byte turns at once; the port's type is a byte newtype named TurnMode."

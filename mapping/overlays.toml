@@ -21712,10 +21712,10 @@ summary = "Homing-missile steering component: tracks a target (a linked actor, o
 confidence = "high"
 evidence = "Callers ch/stinger, ch/torpedo and su/egg (homing eggs). Target search func_8010A01C (actor, 1EE27C0) and func_8010D490 (player, 1EE5DF0) gated by func_800EA068(0x4000); target link su/baddie/link; default range 6000."
 merge_with = ["overlays/su/egg.c"]
-rust_notes = "`Homing { target: Option<Target>, range, turn_rate, mode }` with acquire() and steer(); Target = Actor(ActorId) | Player(index)."
+rust_notes = "`Homing { target: Option<Target>, range, turn_rate, mode }` with acquire() and steer(); Target = Actor(ActorId) | Player(index). Ported by wave 4d unit l9/homing in `subsystems::combat::homing`: `Homing` with its five setters (`reset`, `track_actors`, `limit_turn`, `set_searcher`, `set_track_player`), the free functions `search_target` and `steer` over the narrow `HomingEnv`, and the pure turns `turn_at_once` and `turn_limited`; specification `verification/specs/bt_game_core/subsystems/combat_homing.toml`."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 

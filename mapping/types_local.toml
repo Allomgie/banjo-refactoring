@@ -4,7 +4,7 @@
 
 decomp_commit = "3b88d228422c90f43051d76cdeb2c30d6eb7e2f3"
 definitions = 3515
-counts = { alias = 671, anonymous = 187, canonical = 378, cast_view = 19, kind_state = 7, layout = 3, local_data = 37, private = 2018, shared = 195 }
+counts = { alias = 672, anonymous = 187, canonical = 378, cast_view = 19, kind_state = 7, layout = 3, local_data = 37, private = 2017, shared = 195 }
 
 local = [
   { file = "include/bs.h", line = 6, name = "BsScriptType", kind = "enum", size = 0x4, class = "canonical", of = "StateScriptKind", module = "unknown", basis = "types.toml" },
@@ -3431,7 +3431,7 @@ local = [
   { file = "src/overlays/su/lights.c", line = 70, name = "LightCallbacks27", kind = "struct", size = 0x8, class = "private", module = "bt_render::lighting::animator", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/su/lights.c", line = 78, name = "CodexLightTween", kind = "struct", size = 0x3C, class = "alias", of = "LightTweenSlot", module = "bt_render::lighting::animator", basis = "types.toml" },
   { file = "src/overlays/su/lights.c", line = 85, name = "LightColorTransition", kind = "struct", size = 0x3C, class = "alias", of = "LightTweenSlot", module = "bt_render::lighting::animator", basis = "types.toml" },
-  { file = "src/overlays/su/missilehome.c", line = 11, name = "MissileHomeTarget", kind = "struct", size = 0xD, class = "private", module = "bt_game::subsystems::combat::homing", basis = "no evidence that it views a shared type" },
+  { file = "src/overlays/su/missilehome.c", line = 11, name = "MissileHomeTarget", kind = "struct", size = 0xD, class = "alias", of = "Homing", module = "bt_game::subsystems::combat::homing", basis = "types.toml" },
   { file = "src/overlays/su/missilehome.c", line = 23, name = "MissileS", kind = "struct", size = 0x10, class = "canonical", of = "Homing", module = "bt_game::subsystems::combat::homing", basis = "types.toml" },
   { file = "src/overlays/su/mole.c", line = 215, name = "Arg2", kind = "union", class = "private", module = "bt_game::actors::npc::jamjars", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/su/mole.c", line = 217, kind = "struct", size = 0x4, class = "anonymous", module = "bt_game::actors::npc::jamjars", basis = "no name; part of another definition or a variable" },

@@ -1,0 +1,209 @@
+# Harness specification for bt_game_core::subsystems::combat::homing (docs/VERIFICATION.md §4; wave 4d unit
+# l9/homing, plan l9/homing.md): a projectile's homing, the 0x14-byte record the stinger, the torpedo and the
+# eggs keep in their own state, and the two per-frame steps that use it (overlays/su/missilehome.c).
+#
+# The record is the input; the projectile is an object with the two vectors the original reads (the
+# position at +4, the velocity at +0x28). The actor link (+0x0C) runs for real
+# (subaddielink_entrypoint_0, _1, _4 and _2 of the overlay subaddielink) over the actor array the test
+# builds (state `actor_array`: a vector of up to four actors, the markers' actor indexes inside it). The
+# services the steps ask of the rest of the game are stubs: the cone search for markers
+# (func_8010A01C), the nearest target point (func_8010A2FC), the cone search for players (func_8010D490),
+# the map option test (func_800EA068), the player's position (func_800F5A00) and the frame's time step
+# (func_800D8FF8). The vector helpers (func_800EEF94, func_800EF368, func_800EF04C, func_800EFB24) run for
+# real.
+#
+# Domains [O5; no DEVIATIONS row for them]: the raw values of the record are those named in the plan's §9:
+# target_player -1 to 7, searcher any byte of a slot, track_player 0, 1, 2, 0xFF, turn_mode 0 to 3. The
+# float words of the search (`length`, `radius`) come from literals of the holders. The marker's actor
+# index lies inside the test's vector (the original reads beyond it, the port panics: a glitch candidate of
+# the link, kit::link::validate). Entry 6 with a tracked actor whose target points all lie out of reach
+# (G5) steers towards a stack slot the original never wrote: not drawn here (the stub always writes the
+# point); the port's panic is a unit test.
+#
+# This file has no `overlay` key: the sweep of the relocated overlays loads one overlay only, and the
+# link's overlay is a second one. The entries run at the link addresses.
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+module = "bt_game_core::subsystems::combat::homing"
+tu = "overlays/su/missilehome.c"
+overlays = ["sumissilehome", "subaddielink"]
+verification = "snapshot"
+callees = "function"
+cases = 400
+
+# ---- layouts ----
+
+# MissileS (su/missilehome.c): the homing record, 0x14 bytes. The pad byte +0x0B is no field of the port: the
+# adapter leaves it as it was.
+[[layout]]
+name = "Homing"
+size = 0x14
+fields = [
+  { offset = 0x00, type = "i8", name = "searcher", range = [-1.0, 7.0], special = [-1, 0, 1, 7, 8, 127, -128] },
+  { offset = 0x01, type = "i8", name = "target_player", range = [-1.0, 7.0], special = [-1, 0, 7] },
+  { offset = 0x02, type = "i16", name = "tracked_kind", range = [-1.0, 600.0], special = [-1, 0, 455, 32767, -32768] },
+  { offset = 0x04, type = "f32", name = "turn_rate", range = [0.0, 10000.0], special = [0.0, -0.0, 6000.0, 1200.0, 4000.0] },
+  { offset = 0x08, type = "u8", name = "track_actor", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x09, type = "u8", name = "track_player", range = [0.0, 2.0], special = [0, 1, 2, 255] },
+  { offset = 0x0A, type = "u8", name = "turn_mode", range = [0.0, 3.0], special = [0, 1, 2, 3] },
+  { offset = 0x0B, type = "u8", name = "pad" },
+  { offset = 0x0C, type = "ptr", name = "link_marker", points_to = "Marker", nullable = true },
+  { offset = 0x10, type = "i32", name = "link_number", special = [0, 1, -1, 0x7FFF, 0x4000, 0x3FFF, 0x8000] },
+]
+
+# The projectile: its position (+4) and its velocity (+0x28).
+[[layout]]
+name = "Projectile"
+size = 0x40
+fields = [
+  { offset = 0x04, type = "f32[3]", name = "position", range = [-100.0, 100.0], special = [0.0, -0.0] },
+  { offset = 0x28, type = "f32[3]", name = "velocity", range = [-50.0, 50.0], special = [0.0, -0.0, 1.0] },
+]
+
+# D_80136EE0: the pointer to the actor vector (core2/vector.c).
+[[layout]]
+name = "ActorArray"
+size = 0x4
+fields = [
+  { offset = 0x0, type = "ptr", name = "vector" },
+]
+
+# The vector with room for four actors; the test sets the header and the actors' lifecycle words (the
+# standard generator makes only NULL pointers for the header).
+[[layout]]
+name = "ActorVector"
+size = 0x280
+fields = [
+  { offset = 0x0, type = "u32", name = "element_size", range = [156.0, 156.0] },
+  { offset = 0x4, type = "ptr", name = "begin" },
+  { offset = 0x8, type = "ptr", name = "end" },
+  { offset = 0xC, type = "ptr", name = "mem_end" },
+]
+
+# A marker (core2/1EC4CC0.c): the running number in bits 15..1 of the halfword at +0x12, and the index of
+# the marker's actor in bits 15..5 of the halfword at +0x1A (the test's vector holds four actors).
+[[layout]]
+name = "Marker"
+size = 0x30
+fields = [
+  { offset = 0x12, type = "u16", name = "stamp", special = [0, 1, 2, 3, 0xFFFF, 0x7FFF, 0x8000, 0x8001, 0x4000] },
+  { offset = 0x1A, type = "u16", name = "actor_slot", range = [0.0, 127.0], special = [0, 0x20, 0x40, 0x60] },
+]
+
+# ---- state ----
+
+[[state]]
+name = "actor_array"
+global = "D_80136EE0"
+layout = "ActorArray"
+
+# ---- functions ----
+
+[[function]]
+original = "sumissilehome_entrypoint_0"
+rust = "Homing::reset"
+allow = ["subaddielink_entrypoint_0"]
+inputs = [
+  { name = "projectile", type = "i32" },
+  { name = "homing", type = "Homing*" },
+]
+notes = "Nothing tracked, no searcher, no player, the default turn rate, turning at once, the link cleared."
+
+[[function]]
+original = "sumissilehome_entrypoint_1"
+rust = "Homing::track_actors"
+inputs = [
+  { name = "projectile", type = "i32" },
+  { name = "homing", type = "Homing*" },
+  { name = "kind", type = "i32", range = [-1.0, 600.0], special = [-1, 0, 455, 0x10000, 0x1FFFF, -65536, 0x7FFF8000] },
+]
+notes = "Tracks the markers of a kind: the low halfword."
+
+[[function]]
+original = "sumissilehome_entrypoint_2"
+rust = "Homing::limit_turn"
+inputs = [
+  { name = "projectile", type = "i32" },
+  { name = "homing", type = "Homing*" },
+  { name = "turn_rate", type = "f32", range = [0.0, 10000.0], special = [0.0, -0.0, 6000.0, 1200.0, 4000.0] },
+]
+notes = "The turn is limited to the rate."
+
+[[function]]
+original = "sumissilehome_entrypoint_3"
+rust = "Homing::set_searcher"
+inputs = [
+  { name = "projectile", type = "i32" },
+  { name = "homing", type = "Homing*" },
+  { name = "player", type = "i32", range = [-300.0, 300.0], special = [-1, 0, 1, 7, 8, 127, 128, 255, 256, -129] },
+]
+notes = "The searcher is the low byte of the slot, read back as a signed byte."
+
+[[function]]
+original = "sumissilehome_entrypoint_4"
+rust = "Homing::set_track_player"
+inputs = [
+  { name = "projectile", type = "i32" },
+  { name = "homing", type = "Homing*" },
+  { name = "on", type = "i32", range = [-300.0, 300.0], special = [0, 1, 2, 255, 256, -1] },
+]
+notes = "Players are tracked: the low byte as it comes."
+
+[[function]]
+original = "sumissilehome_entrypoint_5"
+rust = "search_target"
+allow = ["subaddielink_entrypoint_0", "subaddielink_entrypoint_1", "subaddielink_entrypoint_4", "subaddielink_entrypoint_2", "func_80106790", "vector_at"]
+inputs = [
+  { name = "projectile", type = "Projectile*" },
+  { name = "homing", type = "Homing*" },
+  { name = "length", type = "f32", range = [0.0, 3000.0], special = [0.0, 1000.0, 300.0] },
+  { name = "radius", type = "f32", range = [0.0, 300.0], special = [0.0, 50.0, 100.0] },
+]
+stubs = [
+  { callee = "func_8010A01C", args = ["f32[3]", "f32[3]", "f32", "f32", "i32"], returns = "ptr", object = { type = "Marker*", nullable = true } },
+  { callee = "func_800EA068", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_8010D490", args = ["f32[3]", "f32[3]", "f32", "f32", "i32"], returns = "i32", value = "random_bool" },
+]
+notes = "A frame's search: the marker of the kind in the cone becomes the link; players are searched only when actors are not tracked and the map option 0x4000 is set; the test draws the answers of the map option and of the player stub (-1, 0, 1 or 7)."
+
+[[function]]
+original = "sumissilehome_entrypoint_6"
+rust = "steer"
+b10 = "The velocity is turned by a difference of the target and the position, and set to a length: a target component just above the smallest normal float differs from the position by a subnormal, which the console flushes to zero and the port keeps (the effect listed for func_800EFB24, func_800EF368 and func_800EF334 in docs/DEVIATIONS.md section 5). Unreachable through the callers: the positions and the targets are world coordinates."
+allow = ["subaddielink_entrypoint_0", "subaddielink_entrypoint_4", "subaddielink_entrypoint_2", "func_80106790", "vector_at", "func_80800178_sumissilehome", "func_808001C8_sumissilehome", "func_800EEF94", "func_800EF368", "func_800EF334", "func_800EF04C", "func_800EFB24", "sqrtf"]
+inputs = [
+  { name = "projectile", type = "Projectile*" },
+  { name = "homing", type = "Homing*" },
+]
+stubs = [
+  { callee = "func_8010A2FC", args = ["ptr", { out = "f32[3]", range = [-200.0, 200.0], special = [0.0] }, "f32[3]"] },
+  { callee = "func_800F5A00", args = ["i32", { out = "f32[3]", range = [-200.0, 200.0], special = [0.0] }] },
+  { callee = "func_800D8FF8", returns = "f32", value = "random" },
+]
+notes = "The velocity turns towards the linked actor's nearest target point or 60 above the found player, at once or limited by the turn rate; a link without an actor ends the tracking."
+
+[[function]]
+original = "func_80800178_sumissilehome"
+rust = "turn_at_once"
+b10 = "The velocity is turned by a difference of the target and the position, and set to a length: a target component just above the smallest normal float differs from the position by a subnormal, which the console flushes to zero and the port keeps (the effect listed for func_800EFB24, func_800EF368 and func_800EF334 in docs/DEVIATIONS.md section 5). Unreachable through the callers: the positions and the targets are world coordinates."
+allow = ["func_800EEF94", "func_800EF368", "func_800EF334", "func_800EFB24", "sqrtf"]
+inputs = [
+  { name = "projectile", type = "Projectile*" },
+  { name = "target", type = "f32[3]", range = [-200.0, 200.0], special = [0.0, -0.0] },
+]
+notes = "The velocity points at the target, its length kept; the test puts the target on the position now and then (the zero vector)."
+
+[[function]]
+original = "func_808001C8_sumissilehome"
+rust = "turn_limited"
+b10 = "The velocity is turned by a difference of the target and the position, and set to a length: a target component just above the smallest normal float differs from the position by a subnormal, which the console flushes to zero and the port keeps (the effect listed for func_800EFB24, func_800EF368 and func_800EF334 in docs/DEVIATIONS.md section 5). Unreachable through the callers: the positions and the targets are world coordinates."
+allow = ["func_800EEF94", "func_800EF368", "func_800EF334", "func_800EF04C", "func_800EFB24", "sqrtf"]
+inputs = [
+  { name = "projectile", type = "Projectile*" },
+  { name = "target", type = "f32[3]", range = [-200.0, 200.0], special = [0.0, -0.0] },
+  { name = "turn_rate", type = "f32", range = [0.0, 10000.0], special = [0.0, -0.0, 6000.0, 1200.0, 4000.0] },
+]
+stubs = [
+  { callee = "func_800D8FF8", returns = "f32", value = "random" },
+]
+notes = "The velocity turns by a steering vector of the frame time times the rate, its length kept; the test puts the target on the position now and then."
