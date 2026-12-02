@@ -21907,11 +21907,11 @@ summary = "Time-keyed spline track: keys with s16 frame times, per-key flags (ho
 confidence = "high"
 evidence = "Callers ch/clockworkmouse.c, ch/handcart.c and nc/pod/ucam.c. Flag FLAG2_644 is cleared on init and tested in entrypoint_16; time step func_800D8FF8. Same layout idea as su/spline (self-relative offsets built by func_8080111C)."
 merge_with = ["overlays/su/spline.c", "core2/1EAF950.c"]
-rust_notes = "`TimedSpline { keys: Vec<Key{time, flags}>, vec_channels, pair_channels, time, looping }`; segment search keeps the cached index for equivalence of the search direction."
+rust_notes = "`TimedSpline { keys: Vec<Key{time, flags}>, vec_channels, pair_channels, time, looping }`; segment search keeps the cached index for equivalence of the search direction. Wave 4d unit l8/timed_spline ported all 29 functions into `subsystems::paths::timed_spline` (`TimedSpline` with its key tables, vector and scalar channels, the segment cache and the sampling methods; the free functions `new_timed_spline` and `advance_timed_spline` over `ProgressWorld`), verified by the oracle (verification/specs/bt_game_core/subsystems/paths_timed_spline.toml)."
 asm_only = []
 open_questions = "The purpose of byte +0x58 (set to 1 only during entrypoint_17's evaluation). Whether vec_count can exceed 2: channel 0's tangent output at +0x18 would overlap channel 2's output. The exact role of _mlspline_entrypoint_8 (assumed to be the cubic derivative; asm only in ml/spline)."
 asm_review_note = "Both asm-only functions are now understood: func_80800D3C is the channel evaluation at a time, and func_808007D0 is the speed-profile/arc-length reparametrisation for channel 0. 'pair channels' was wrong: they are one f32 per key (scalar channels). Module unchanged."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 

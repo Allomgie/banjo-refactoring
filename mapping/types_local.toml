@@ -78,7 +78,7 @@ local = [
   { file = "include/su/jiggy.h", line = 14, name = "JiggyData", kind = "struct", size = 0x18, class = "canonical", of = "WorldUnlockEntry", module = "unknown", basis = "types.toml" },
   { file = "include/su/mole.h", line = 42, name = "MoleActorData", kind = "struct", size = 0x20, class = "canonical", of = "MoleActorState", module = "unknown", basis = "types.toml" },
   { file = "include/su/mole.h", line = 51, name = "MoveData", kind = "struct", size = 0x16, class = "canonical", of = "JamjarsMoveEntry", module = "unknown", basis = "types.toml" },
-  { file = "include/su/splinet.h", line = 5, name = "SplineMemory", kind = "struct", size = 0x55, class = "canonical", of = "TimedSplineState", module = "unknown", basis = "types.toml" },
+  { file = "include/su/splinet.h", line = 5, name = "SplineMemory", kind = "struct", size = 0x55, class = "canonical", of = "TimedSpline", module = "unknown", basis = "types.toml" },
   { file = "include/threads.h", line = 6, kind = "enum", size = 0x4, class = "anonymous", module = "unknown", basis = "no name; part of another definition or a variable" },
   { file = "include/transformations.h", line = 4, name = "TransformationId", kind = "enum", size = 0x4, class = "canonical", of = "TransformationId", module = "unknown", basis = "types.toml" },
   { file = "include/vector.h", line = 6, name = "Vector", kind = "struct", class = "canonical", of = "GrowableArray", module = "unknown", basis = "types.toml" },

@@ -1,0 +1,303 @@
+# Harness specification for bt_game_core::subsystems::paths::timed_spline (docs/VERIFICATION.md §4;
+# plan `l8/timed_spline.md`, wave 4d).
+#
+# overlays/su/splinet.c (overlay susplinet): the spline whose keys have times. The 23 entry points and the
+# three helpers the port exposes (func_80800048, func_80800068, func_808000FC); func_80800384, func_80800620,
+# func_808007D0, func_80800D3C, func_8080111C and func_808011B8 are private to the port and compared through
+# the entries that reach them (`_16`, `_17`, `_18`, `_19`).
+#
+# The block is one object (a header of 0x5C bytes, the key tables and the channels at self-relative
+# offsets). The layout `Spline` is the block of 4 keys with 2 vector and 3 scalar channels, as `_19` lays
+# it out, in an object of the largest size the test builds (8 keys); the test overwrites it with blocks of
+# 1 to 8 keys and 0 to 2 vector and 0 to 3 scalar channels, laid out as `_19` does, and draws every field and
+# table entry from the ranges and specials (the offsets are self-relative, so the layout cannot draw them).
+#
+# Stubs (R-7.4): the game flag calls (func_800DA524 clears flag 0x644, func_800DA9E4 replaces it and returns
+# the old value) and the frame time (func_800D8FF8). The spline evaluators of the overlay mlspline, the
+# vector helpers and the remap run for real.
+#
+# Glitch candidates (G1 to G4, see the report): outside the domain the port panics with a message; the
+# oracle's domain keeps the keys, channels, bits and times inside the tables.
+#
+# Verification kind: snapshot (R-6.5); confirmed: the functions read and write the block and call stubs.
+
+module = "bt_game_core::subsystems::paths::timed_spline"
+tu = "overlays/su/splinet.c"
+overlays = ["susplinet", "mlspline"]
+verification = "snapshot"
+callees = "function"
+cases = 600
+
+# ---- layouts ----
+
+# The block of 4 keys, 2 vector and 3 scalar channels (the largest object has room for 8 keys).
+[[layout]]
+name = "Spline"
+size = 0x1EC
+fields = [
+  { offset = 0x00, type = "f32[3]", name = "sample_0", range = [-100.0, 100.0], special = [0.0, 1.0] },
+  { offset = 0x0C, type = "f32[3]", name = "sample_1", range = [-100.0, 100.0], special = [0.0, 1.0] },
+  { offset = 0x18, type = "f32[3]", name = "direction", range = [-100.0, 100.0], special = [0.0, 1.0] },
+  { offset = 0x24, type = "f32[3]", name = "scalar_samples", range = [-100.0, 100.0], special = [0.0, 1.0] },
+  { offset = 0x30, type = "i16", name = "times_at", range = [92.0, 92.0] },
+  { offset = 0x32, type = "i16", name = "flags_at", range = [100.0, 100.0] },
+  { offset = 0x34, type = "i16", name = "speeds_at", range = [252.0, 252.0] },
+  { offset = 0x36, type = "i16", name = "vector_0_at", range = [108.0, 108.0] },
+  { offset = 0x38, type = "i16", name = "vector_1_at", range = [156.0, 156.0] },
+  { offset = 0x3A, type = "i16", name = "vector_2_at", range = [0.0, 0.0] },
+  { offset = 0x3C, type = "i16", name = "vector_3_at", range = [0.0, 0.0] },
+  { offset = 0x3E, type = "i16", name = "scalar_0_at", range = [204.0, 204.0] },
+  { offset = 0x40, type = "i16", name = "scalar_1_at", range = [220.0, 220.0] },
+  { offset = 0x42, type = "i16", name = "scalar_2_at", range = [236.0, 236.0] },
+  { offset = 0x44, type = "f32", name = "time", range = [-5.0, 45.0], special = [0.0, 10.0, 20.0, 30.0, 9.999999, 10.000001, 40.0, 45.0, -1.0] },
+  { offset = 0x48, type = "f32", name = "previous_time", range = [-5.0, 45.0], special = [0.0, 10.0, 20.0, 30.0, 9.999999, 10.000001, 40.0] },
+  { offset = 0x4C, type = "i16", name = "segment", range = [0.0, 3.0] },
+  { offset = 0x4E, type = "i16", name = "count", range = [4.0, 4.0] },
+  { offset = 0x50, type = "u8", name = "unwrapped", range = "any", special = [0, 1, 2, 3, 255] },
+  { offset = 0x51, type = "u8", name = "vector_count", range = [2.0, 2.0] },
+  { offset = 0x52, type = "u8", name = "scalar_count", range = [3.0, 3.0] },
+  { offset = 0x53, type = "u8", name = "cut", range = "any", special = [0, 1] },
+  { offset = 0x54, type = "u32", name = "flags", special = [0, 2, 1, 3, 0xFFFFFFFF] },
+  { offset = 0x58, type = "u8", name = "sampling", range = "any", special = [0, 1] },
+  { offset = 0x5C, type = "i16[4]", name = "times", range = [0.0, 40.0], special = [0, 10, 20, 30, 40] },
+  { offset = 0x64, type = "u16[4]", name = "key_flags", range = "any", special = [0, 1, 2, 4, 3, 5, 6, 7, 0xFFFF] },
+  { offset = 0x6C, type = "f32[12]", name = "vector_0", range = [-100.0, 100.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x9C, type = "f32[12]", name = "vector_1", range = [-100.0, 100.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0xCC, type = "f32[4]", name = "scalar_0", range = [-100.0, 100.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0xDC, type = "f32[4]", name = "scalar_1", range = [-100.0, 100.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0xEC, type = "f32[4]", name = "scalar_2", range = [-100.0, 100.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0xFC, type = "i16[4]", name = "speeds", range = [-1.0, 100.0], special = [-1, 0, 50, 100] },
+]
+
+# A vector the sample is copied to.
+[[layout]]
+name = "Out"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "f32[3]", name = "at", range = [-100.0, 100.0], special = [0.0, 1.0] },
+]
+
+# ---- functions ----
+
+[[function]]
+original = "susplinet_entrypoint_0"
+rust = "TimedSpline::set_key_flags"
+inputs = [
+  { name = "track", type = "Spline*" },
+  { name = "key", type = "i32", range = [0.0, 3.0], special = [0, 1, 2, 3] },
+  { name = "mask", type = "i32", range = [0.0, 7.0], special = [1, 2, 4, 3, 5, 6, 7, 0] },
+  { name = "set", type = "i32", range = [0.0, 1.0], special = [0, 1, 2, -2147483648] },
+]
+
+[[function]]
+original = "func_80800048_susplinet"
+rust = "TimedSpline::key_has"
+returns = "i32"
+inputs = [
+  { name = "track", type = "Spline*" },
+  { name = "key", type = "i32", range = [0.0, 3.0], special = [0, 1, 2, 3] },
+]
+notes = "The key's flags and 4 (the port's key_has with STARTS_SECTION)."
+
+[[function]]
+original = "func_80800068_susplinet"
+rust = "TimedSpline::key_has"
+returns = "i32"
+inputs = [
+  { name = "track", type = "Spline*" },
+  { name = "key", type = "i32", range = [0.0, 3.0], special = [0, 1, 2, 3] },
+]
+notes = "The key's flags and 2 (the port's key_has with ENDS_SECTION)."
+
+[[function]]
+original = "susplinet_entrypoint_1"
+rust = "TimedSpline::set_unwraps_channel"
+inputs = [
+  { name = "track", type = "Spline*" },
+  { name = "bit", type = "i32", range = [0.0, 7.0], special = [0, 1, 2, 3, 4, 5, 6, 7] },
+  { name = "set", type = "i32", range = [0.0, 1.0], special = [0, 1, 2, -2147483648] },
+]
+
+[[function]]
+original = "func_808000FC_susplinet"
+rust = "TimedSpline::unwraps_channel"
+returns = "i32"
+inputs = [
+  { name = "track", type = "Spline*" },
+  { name = "bit", type = "i32", range = [0.0, 7.0], special = [0, 1, 2, 3, 4, 5, 6, 7] },
+]
+
+[[function]]
+original = "susplinet_entrypoint_2"
+rust = "TimedSpline::is_finished"
+returns = "i32"
+inputs = [
+  { name = "track", type = "Spline*" },
+]
+
+[[function]]
+original = "susplinet_entrypoint_3"
+rust = "TimedSpline::length"
+returns = "i32"
+inputs = [
+  { name = "track", type = "Spline*" },
+]
+
+[[function]]
+original = "susplinet_entrypoint_4"
+rust = "TimedSpline::crosses_this_frame"
+returns = "i32"
+inputs = [
+  { name = "track", type = "Spline*" },
+  { name = "frame", type = "f32", range = [-5.0, 45.0], special = [0.0, 10.0, 20.0, 30.0, 40.0, 9.999999, 10.000001, 39.999996, 40.000004, -0.0, 5.0, 15.0, 25.0] },
+]
+stubs = [
+  { callee = "func_800D8FF8", returns = "f32", value = "random" },
+]
+notes = "The frame time is func_800D8FF8's, a stub."
+
+[[function]]
+original = "susplinet_entrypoint_5"
+rust = "TimedSpline::crossed"
+returns = "i32"
+inputs = [
+  { name = "track", type = "Spline*" },
+  { name = "frame", type = "f32", range = [-5.0, 45.0], special = [0.0, 10.0, 20.0, 30.0, 40.0, 9.999999, 10.000001, 39.999996, 40.000004, -0.0, 5.0, 15.0, 25.0] },
+]
+
+[[function]]
+original = "susplinet_entrypoint_6"
+rust = "TimedSpline::cut_crossed"
+returns = "i32"
+inputs = [
+  { name = "track", type = "Spline*" },
+]
+
+[[function]]
+original = "susplinet_entrypoint_7"
+rust = "TimedSpline::vector_sample"
+inputs = [
+  { name = "track", type = "Spline*" },
+  { name = "idx", type = "i32", range = [0.0, 1.0], special = [0, 1] },
+  { name = "out", type = "Out*" },
+]
+allow = ["func_800EE7F8"]
+
+[[function]]
+original = "susplinet_entrypoint_8"
+rust = "TimedSpline::scalar"
+returns = "f32"
+inputs = [
+  { name = "track", type = "Spline*" },
+  { name = "idx", type = "i32", range = [0.0, 2.0], special = [0, 1, 2] },
+]
+
+[[function]]
+original = "susplinet_entrypoint_9"
+rust = "TimedSpline::time"
+returns = "f32"
+inputs = [
+  { name = "track", type = "Spline*" },
+]
+
+[[function]]
+original = "susplinet_entrypoint_10"
+rust = "TimedSpline::set_time"
+inputs = [
+  { name = "track", type = "Spline*" },
+  { name = "frame", type = "f32", range = [-5.0, 45.0], special = [0.0, 10.0, 20.0, 30.0, 40.0, 9.999999, 10.000001, 39.999996, 40.000004, -0.0, 5.0, 15.0, 25.0] },
+]
+allow = ["susplinet_entrypoint_3"]
+
+[[function]]
+original = "susplinet_entrypoint_11"
+rust = "TimedSpline::set_previous_time"
+inputs = [
+  { name = "track", type = "Spline*" },
+  { name = "frame", type = "f32", range = [-5.0, 45.0], special = [0.0, 10.0, 20.0, 30.0, 40.0, 9.999999, 10.000001, 39.999996, 40.000004, -0.0, 5.0, 15.0, 25.0] },
+]
+
+[[function]]
+original = "susplinet_entrypoint_12"
+rust = "TimedSpline::key_times_mut"
+returns = "ptr"
+inputs = [
+  { name = "track", type = "Spline*" },
+]
+
+[[function]]
+original = "susplinet_entrypoint_13"
+rust = "TimedSpline::key_speeds_mut"
+returns = "ptr"
+inputs = [
+  { name = "track", type = "Spline*" },
+]
+
+[[function]]
+original = "susplinet_entrypoint_14"
+rust = "TimedSpline::vector_channel"
+returns = "ptr"
+inputs = [
+  { name = "track", type = "Spline*" },
+  { name = "idx", type = "i32", range = [0.0, 1.0], special = [0, 1] },
+]
+
+[[function]]
+original = "susplinet_entrypoint_15"
+rust = "TimedSpline::scalar_channel"
+returns = "ptr"
+inputs = [
+  { name = "track", type = "Spline*" },
+  { name = "idx", type = "i32", range = [0.0, 2.0], special = [0, 1, 2] },
+]
+
+[[function]]
+original = "susplinet_entrypoint_16"
+rust = "advance_timed_spline"
+inputs = [
+  { name = "track", type = "Spline*" },
+  { name = "frame", type = "f32", range = [-5.0, 45.0], special = [0.0, 10.0, 20.0, 30.0, 40.0, 9.999999, 10.000001, 39.999996, 40.000004, -0.0, 5.0, 15.0, 25.0] },
+  { name = "new_frame", type = "f32", range = [-5.0, 45.0], special = [0.0, 10.0, 20.0, 30.0, 40.0, 9.999999, 10.000001, -0.0, 11.0, 21.0] },
+]
+allow = ["func_80800384_susplinet", "susplinet_entrypoint_10", "susplinet_entrypoint_3"]
+traps = "float_to_int"
+stubs = [
+  { callee = "func_800DA9E4", args = ["i32", "i32"], returns = "i32", value = "random_bool" },
+]
+notes = "A frame outside 32 bits or not a number stops at the conversion to 16 bits, nothing stored (O9)."
+
+[[function]]
+original = "susplinet_entrypoint_17"
+rust = "TimedSpline::sample"
+inputs = [
+  { name = "track", type = "Spline*" },
+]
+allow = ["func_80800D3C_susplinet", "func_80800620_susplinet", "func_80800384_susplinet", "func_80800048_susplinet", "func_80800068_susplinet", "func_808007D0_susplinet", "susplinet_entrypoint_5", "func_808000FC_susplinet", "func_800EE7F8", "func_800EEDE8", "func_800EEAD4", "func_800F10B4", "func_800F0EF0", "mlspline:*", "func_800EEB9C", "func_800EF934", "func_800EFA4C", "func_800EF04C", "func_800EF2A0", "func_800EFB24", "func_800EEAA4", "func_800EEF94", "func_800EF334", "func_800EF368", "func_800EFA20", "mlAbsF", "sqrtf", "func_800136D0", "func_80013728", "func_80013788", "func_800137AC", "func_800137C4", "func_800137F4", "func_80013818", "func_800F0D50", "func_800EF3DC", "func_800EE780", "func_800EF410", "func_800EEB40", "func_800EEF24"]
+traps = "float_to_int"
+notes = "The time is the block's own; not a number it stops at the conversion, `sampling` left at 1 (O9)."
+
+[[function]]
+original = "susplinet_entrypoint_18"
+rust = "TimedSpline::new"
+returns = "i32"
+inputs = [
+  { name = "count", type = "i32", range = [0.0, 8.0], special = [0, 1, 2, 3, 4, 5, 8] },
+  { name = "vec_channels", type = "i32", range = [0.0, 2.0], special = [0, 1, 2] },
+  { name = "scalar_channels", type = "i32", range = [0.0, 3.0], special = [0, 1, 2, 3] },
+]
+allow = ["func_808011B8_susplinet"]
+notes = "The size of the block; the port's tables have the same sizes."
+
+[[function]]
+original = "susplinet_entrypoint_19"
+rust = "new_timed_spline"
+inputs = [
+  { name = "track", type = "Spline*" },
+  { name = "count", type = "i32", range = [0.0, 8.0], special = [0, 1, 2, 3, 4, 5, 8] },
+  { name = "vec_channels", type = "i32", range = [0.0, 2.0], special = [0, 1, 2] },
+  { name = "scalar_channels", type = "i32", range = [0.0, 3.0], special = [0, 1, 2, 3] },
+]
+allow = ["func_8080111C_susplinet"]
+stubs = [
+  { callee = "func_800DA524", args = ["i32"] },
+]

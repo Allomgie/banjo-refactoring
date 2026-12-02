@@ -2656,36 +2656,114 @@ confidence = "medium"
 evidence = "agent pass S3b, from the usages"
 
 [[type]]
-name = "TimedSplineState"
+name = "TimedSpline"
 naming = "provisional"
 module = "bt_game::subsystems::paths::timed_spline"
 kind = "struct"
-size = 0x55
+size = 0x5C
 origin = ["include/su/splinet.h:SplineMemory"]
 source = "decomp"
-confidence = "low"
-summary = "Per-actor state of the spline follower used by the Canary Mary race vehicles (the clockwork mouse and the handcart). The spline library sets it up for a path: it keeps a position vector, a direction vector and a block of 16-bit words that the race code reaches through accessor functions. Most fields are not read in the excerpts. Evidence: src/overlays/ch/clockworkmouse.c func_80800240_chclockworkmouse (lines 94-139) and func_808004B0_chclockworkmouse (lines 141-162), and src/overlays/ch/handcart.c func_808002B8_chhandcart (lines 127-182) and func_80800528_chhandcart (lines 184-213). Both allocate the state through the actor memory getter, size it with a spline library query and pass it to the spline accessors, which return a Vec3f pointer, an f32 pointer and 16-bit pointers. (agent pass S3b). Checked by the verifier (corrected)."
+confidence = "medium"
+summary = "A spline whose keys have times: the record the pod's node camera, the handcart and the clockwork mouse keep (src/overlays/su/splinet.c). A header of 0x5C bytes, then the key times, key flags and key speeds (a halfword per key each) and the vector and scalar channels (a point or a float per key) at the offsets the header holds. The port keeps the tables as owned vectors; the rest of the header is the fields below (wave 4d, l8/timed_spline)."
+fields_note = "The whole header; the tables behind it are the vectors of the port."
 
 [[type.field]]
 offset = 0x00
-name = "unk0"
-meaning = "Three-float vector; probably the current spline point, since the race code passes the vector returned by the accessor for the first point to the track positioning call (inferred)."
+name = "vector_samples"
+meaning = "The samples of vector channels 0 and 1 (+0x00, +0x0C), three floats each; written by the sampling function, read through the accessor of the sample."
 confidence = "medium"
-evidence = "agent pass S3b, from the usages"
+evidence = "src/overlays/su/splinet.c, the functions of the unit"
 
 [[type.field]]
-offset = 0x1C
-name = "unk1C"
-meaning = "Three-float vector, probably the direction at the same point; the accessor for the second value returns a float pointer (inferred)."
+offset = 0x18
+name = "direction"
+meaning = "Channel 0's derivative at the sample (three floats)."
 confidence = "medium"
-evidence = "agent pass S3b, from the usages"
+evidence = "src/overlays/su/splinet.c, the functions of the unit"
+
+[[type.field]]
+offset = 0x24
+name = "scalar_samples"
+meaning = "The samples of the scalar channels, a float each (up to three)."
+confidence = "medium"
+evidence = "src/overlays/su/splinet.c, the functions of the unit"
 
 [[type.field]]
 offset = 0x30
-name = "unk30"
-meaning = "Block of eight 16-bit words (unk30 to unk3E); the two 16-bit pointer accessors used by the race code probably point into it (inferred, not verified)."
+name = "table_offsets"
+meaning = "Self-relative offsets (16-bit) of the key times (+0x30), key flags (+0x32), key speeds (+0x34), the vector channels (+0x36, two slots) and the scalar channels (+0x3E, three slots); laid out when the block is made. In the port they follow from the tables."
 confidence = "medium"
-evidence = "agent pass S3b, from the usages"
+evidence = "src/overlays/su/splinet.c, the functions of the unit"
+
+[[type.field]]
+offset = 0x44
+name = "time"
+meaning = "The current time in frames."
+confidence = "medium"
+evidence = "src/overlays/su/splinet.c, the functions of the unit"
+
+[[type.field]]
+offset = 0x48
+name = "previous_time"
+meaning = "The time before it was last moved."
+confidence = "medium"
+evidence = "src/overlays/su/splinet.c, the functions of the unit"
+
+[[type.field]]
+offset = 0x4C
+name = "segment"
+meaning = "The cached segment of the last segment search."
+confidence = "medium"
+evidence = "src/overlays/su/splinet.c, the functions of the unit"
+
+[[type.field]]
+offset = 0x4E
+name = "count"
+meaning = "The number of keys."
+confidence = "medium"
+evidence = "src/overlays/su/splinet.c, the functions of the unit"
+
+[[type.field]]
+offset = 0x50
+name = "unwrapped_channels"
+meaning = "Bit set of the vector channels that unwrap their angles."
+confidence = "medium"
+evidence = "src/overlays/su/splinet.c, the functions of the unit"
+
+[[type.field]]
+offset = 0x51
+name = "vector_channel_count"
+meaning = "The number of vector channels (at most 2)."
+confidence = "medium"
+evidence = "src/overlays/su/splinet.c, the functions of the unit"
+
+[[type.field]]
+offset = 0x52
+name = "scalar_channel_count"
+meaning = "The number of scalar channels (at most 3)."
+confidence = "medium"
+evidence = "src/overlays/su/splinet.c, the functions of the unit"
+
+[[type.field]]
+offset = 0x53
+name = "cut_crossed"
+meaning = "1 when the last sample crossed a cut (two keys at one time)."
+confidence = "medium"
+evidence = "src/overlays/su/splinet.c, the functions of the unit"
+
+[[type.field]]
+offset = 0x54
+name = "flags"
+meaning = "Header word; bit 1 makes the time loop. No function of the game writes it."
+confidence = "medium"
+evidence = "src/overlays/su/splinet.c, the functions of the unit"
+
+[[type.field]]
+offset = 0x58
+name = "sampling"
+meaning = "1 while a sample is being taken."
+confidence = "medium"
+evidence = "src/overlays/su/splinet.c, the functions of the unit"
 
 [[type]]
 name = "GrowableArray"
@@ -27279,3 +27357,25 @@ origin = []
 source = "decomp"
 confidence = "high"
 summary = "The result of the spline follower's key window (func_80800224_suspline): the four keys around the progress, the parameter inside the segment (0.333 to 0.666) and the progress a cut first key moves to. The original returns the parameter and writes the progress and the keys through two pointers; the port returns this record."
+
+# bt_game::subsystems::paths::timed_spline: the timed spline of overlays/su/splinet.c (wave 4d, w5). `TimedSpline` is the renamed entry `TimedSplineState`, edited in place in mapping/types.toml.
+
+[[type]]
+name = "KeyFlags"
+module = "bt_game::subsystems::paths::timed_spline"
+kind = "struct"
+size = 0x2
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The flag bits of one key of a timed spline, a halfword in the key flag table: 0x1 a branch (the time waits at the key while the next key has the same time, until a game flag is set), 0x2 ends a section (the window's last key repeats it), 0x4 starts a section (the window's first key repeats it). A newtype with the three bits as constants, because the setter adds and subtracts the mask arithmetically."
+
+[[type]]
+name = "TimedKeyWindow"
+module = "bt_game::subsystems::paths::timed_spline"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The four keys around a time and the parameter of the time between the middle two. The original writes the four key indices through a pointer and returns the parameter; the port returns both."
