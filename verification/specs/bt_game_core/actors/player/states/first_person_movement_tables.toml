@@ -1,0 +1,60 @@
+# Harness specification for the first person's movement table getters of bt_game_core::actors::player::states::first_person
+# (docs/VERIFICATION.md §4; wave 4d unit s5/movement, plan s5/movement.md): func_808024B0 (FirstPersonTables::walk_thresholds),
+# func_80802534 (stop_animation) and func_80802560, func_80802594 (zone_animation of the zone 1 and 2). Three of them return
+# the address of a row of a ROM table, which depends on the overlay's load address: this specification has no `overlay` key.
+# The adapter's tables carry the row's index in their values; it answers with the address of that row's symbol. The player is
+# the record the original is handed: the common block (+0xA0), whose byte +0x2A is the character.
+#
+# Domains [O5]: the character is 0 to 5 (six rows).
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+module = "bt_game_core::actors::player::states::first_person::movement"
+tu = "overlays/bs/firstp.c"
+overlays = ["bsfirstp"]
+verification = "snapshot"
+callees = "function"
+cases = 400
+
+[[layout]]
+name = "Common"
+size = 0x58
+fields = [
+  { offset = 0x2A, type = "u8", name = "first_person_character", range = [0, 5], special = [0, 1, 2, 3, 4, 5] },
+]
+
+[[layout]]
+name = "Getter"
+size = 0x19C
+fields = [
+  { offset = 0xA0, type = "ptr", name = "common", points_to = "Common" },
+]
+
+[[function]]
+original = "func_808024B0_bsfirstp"
+rust = "FirstPersonTables::walk_thresholds"
+returns = "u32"
+allow = ["func_800A3280"]
+inputs = [
+  { name = "player", type = "Getter*" },
+]
+notes = "The character's walk thresholds row."
+
+[[function]]
+original = "func_80802560_bsfirstp"
+rust = "FirstPersonTables::zone_animation"
+returns = "u32"
+allow = ["func_800A3280"]
+inputs = [
+  { name = "player", type = "Getter*" },
+]
+notes = "The walk zone's animation row."
+
+[[function]]
+original = "func_80802594_bsfirstp"
+rust = "FirstPersonTables::zone_animation"
+returns = "u32"
+allow = ["func_800A3280"]
+inputs = [
+  { name = "player", type = "Getter*" },
+]
+notes = "The run zone's animation row."

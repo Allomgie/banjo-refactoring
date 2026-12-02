@@ -1,0 +1,1808 @@
+# Harness specification for the first person's mover of bt_game_core::actors::player::states::first_person::movement
+# (docs/VERIFICATION.md §4; wave 4d unit s5/movement, plan s5/movement.md): the integrators, the movement modes, the walk
+# targets, the step of the strafe and of the orbit, the velocity relative to the facing, the walk zone and the turn
+# (overlays/bs/firstp.c). The player is the record the original is handed: the common block (+0xA0: the character), the
+# physics block (+0xC8), the position (+0xE4), the yaw (+0xF8) and the first person's memory (+0x188). The physics'
+# setters and getters, the vector and angle helpers and the profile's getter run for real; the frame's time step
+# (func_800D9004) is a stub. The ROM words are the profile's rows (35 words each) and the movement's tables, named by
+# symbol (the adapter's tables are made from them; no value is written here).
+#
+# Domains [O5]: the character is 0 to 5 (six rows); the movement mode 0 to 3; the physics mode 0, 16, 17 (the integrators'
+# own enter and leave functions are the physics' unit's); the arcs' arguments stay within the arcsine's table (the distance
+# 20 to 50, the positions and velocities within 30: the arc segments' glitch candidates are panics of the table); the
+# frame's time step is 0.005 to 0.25 seconds (a step of 0 gives 0 over 0 and 0 times infinity: [D]); the turn's first
+# parameter is not 0 (ROM).
+#
+# This file has no `overlay` key: the functions read ROM rows by pointer, which depend on the overlay's load address.
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+module = "bt_game_core::actors::player::states::first_person::movement"
+tu = "overlays/bs/firstp.c"
+overlays = ["bsfirstp"]
+verification = "snapshot"
+callees = "function"
+cases = 400
+
+
+[[state]]
+name = "default_gravity"
+global = "D_80117EF0"
+type = "f32"
+range = [-1000.0, 1000.0]
+special = [0.0, -0.0, -14.0]
+
+[[state]]
+name = "default_terminal_velocity"
+global = "D_80117EF4"
+type = "f32"
+range = [-3000.0, 3000.0]
+special = [0.0, -0.0, -1200.0]
+
+
+[[layout]]
+name = "Common"
+size = 0x58
+fields = [
+  { offset = 0x2A, type = "u8", name = "first_person_character", range = [0, 5], special = [0, 1, 2, 3, 4, 5] },
+]
+
+[[layout]]
+name = "Position"
+size = 0x30
+fields = [
+  { offset = 0x0, type = "f32[3]", name = "current", range = [-5000.0, 5000.0], special = [0.0] },
+  { offset = 0x24, type = "f32[3]", name = "pending", range = [-5000.0, 5000.0], special = [0.0] },
+]
+
+[[layout]]
+name = "Yaw"
+size = 0x8
+fields = [
+  { offset = 0x0, type = "f32", name = "angle", range = [0.0, 360.0], special = [0.0, 359.99, 90.0, 180.0, 270.0] },
+  { offset = 0x4, type = "f32", name = "ideal", range = [0.0, 360.0] },
+]
+
+[[layout]]
+name = "Physics"
+size = 0xC4
+fields = [
+  { offset = 0x0, type = "i32", name = "mode", range = [0, 0], special = [0, 16, 17] },
+  { offset = 0x4, type = "f32[3]", name = "position", range = [-5000.0, 5000.0], special = [0.0] },
+  { offset = 0x10, type = "f32[3]", name = "velocity", range = [-1000.0, 1000.0], special = [0.0] },
+  { offset = 0x1C, type = "f32[3]", name = "target_velocity", range = [-1000.0, 1000.0], special = [0.0] },
+  { offset = 0x28, type = "f32[3]", name = "step", range = [-1000.0, 1000.0], special = [0.0] },
+  { offset = 0x34, type = "f32", name = "gravity", range = [-1000.0, 1000.0], special = [0.0] },
+  { offset = 0x38, type = "f32", name = "terminal_velocity", range = [-1000.0, 1000.0], special = [0.0] },
+  { offset = 0x3C, type = "f32", name = "target_speed", range = [-300.0, 300.0], special = [0.0, -0.0] },
+  { offset = 0x40, type = "f32", name = "target_yaw", range = [0.0, 360.0], special = [0.0, 359.99] },
+  { offset = 0x44, type = "f32", name = "approach_rate", range = [0.0, 100.0] },
+  { offset = 0x50, type = "f32", name = "scale", range = [-10.0, 10.0], special = [0.0, 1.0] },
+]
+
+[[layout]]
+name = "Memory"
+size = 0x2A8
+fields = [
+  { offset = 0x12C, type = "f32", name = "stick", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0, 0.5] },
+  { offset = 0x134, type = "f32", name = "stick_range", range = [0.0, 3.0], special = [0.0, 1.0, 1.5, 2.0] },
+  { offset = 0x138, type = "i32", name = "stick_direction", range = [-1, 1], special = [-1, 0, 1] },
+  { offset = 0x148, type = "f32", name = "throttle", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0, 0.5] },
+  { offset = 0x19C, type = "i32", name = "movement_mode", range = [0, 3], special = [0, 1, 2, 3] },
+  { offset = 0x1A0, type = "f32[3]", name = "orbit_centre", range = [-500.0, 500.0], special = [0.0] },
+  { offset = 0x1AC, type = "f32[3]", name = "orbit_point", range = [-500.0, 500.0], special = [0.0] },
+  { offset = 0x1B8, type = "f32[3]", name = "relative_velocity", range = [-2.0, 2.0], special = [0.0] },
+  { offset = 0x1C4, type = "f32", name = "relative_speed", range = [0.0, 2.0], special = [0.0, 0.1, 0.5, 1.0] },
+  { offset = 0x1C8, type = "f32", name = "relative_angle", range = [-180.0, 180.0], special = [0.0] },
+  { offset = 0x1CC, type = "f32[4]", name = "side", range = [-50.0, 50.0], special = [0.0] },
+  { offset = 0x1DC, type = "f32[3]", name = "swing", range = [-10.0, 10.0], special = [0.0] },
+  { offset = 0x218, type = "u8", name = "walk_zone", range = [0, 2], special = [0, 1, 2] },
+  { offset = 0x219, type = "u8", name = "walk_forward", range = [0, 1], special = [0, 1] },
+  { offset = 0x21C, type = "f32[2]", name = "walk_durations", range = [0.1, 3.0] },
+  { offset = 0x224, type = "f32[2]", name = "walk_thresholds", range = [0.1, 0.9] },
+  { offset = 0x230, type = "f32[6]", name = "turn_params", range = [0.5, 20.0] },
+  { offset = 0x248, type = "i16", name = "yaw_mode", range = [0, 2], special = [0, 1, 2] },
+  { offset = 0x24C, type = "f32[2]", name = "yaw_rate", range = [-100.0, 100.0], special = [0.0] },
+]
+
+[[layout]]
+name = "Mover"
+size = 0x19C
+fields = [
+  { offset = 0xA0, type = "ptr", name = "common", points_to = "Common" },
+  { offset = 0xC8, type = "ptr", name = "physics", points_to = "Physics" },
+  { offset = 0xE4, type = "ptr", name = "position", points_to = "Position" },
+  { offset = 0xF8, type = "ptr", name = "yaw", points_to = "Yaw" },
+  { offset = 0x188, type = "ptr", name = "memory", points_to = "Memory" },
+]
+
+[[layout]]
+name = "CommonOrbit"
+size = 0x58
+fields = [
+  { offset = 0x2A, type = "u8", name = "first_person_character", range = [1, 5], special = [1, 2, 3, 4, 5] },
+]
+
+[[layout]]
+name = "MoverOrbit"
+size = 0x19C
+fields = [
+  { offset = 0xA0, type = "ptr", name = "common", points_to = "CommonOrbit" },
+  { offset = 0xC8, type = "ptr", name = "physics", points_to = "Physics" },
+  { offset = 0xE4, type = "ptr", name = "position", points_to = "Position" },
+  { offset = 0xF8, type = "ptr", name = "yaw", points_to = "Yaw" },
+  { offset = 0x188, type = "ptr", name = "memory", points_to = "Memory" },
+]
+
+[[layout]]
+name = "PhysicsStill"
+size = 0xC4
+fields = [
+  { offset = 0x0, type = "i32", name = "mode", range = [0, 0], special = [0, 16, 17] },
+  { offset = 0x4, type = "f32[3]", name = "position", range = [-5000.0, 5000.0], special = [0.0] },
+  { offset = 0x10, type = "f32[3]", name = "velocity", range = [-1000.0, 1000.0], special = [0.0] },
+  { offset = 0x1C, type = "f32[3]", name = "target_velocity", range = [-1000.0, 1000.0], special = [0.0] },
+  { offset = 0x28, type = "f32[3]", name = "step", range = [-1000.0, 1000.0], special = [0.0] },
+  { offset = 0x34, type = "f32", name = "gravity", range = [-1000.0, 1000.0], special = [0.0] },
+  { offset = 0x38, type = "f32", name = "terminal_velocity", range = [-1000.0, 1000.0], special = [0.0] },
+  { offset = 0x3C, type = "f32", name = "target_speed", range = [0.0, 0.0], special = [0.0, -0.0] },
+  { offset = 0x40, type = "f32", name = "target_yaw", range = [0.0, 360.0], special = [0.0, 359.99] },
+  { offset = 0x44, type = "f32", name = "approach_rate", range = [0.0, 100.0] },
+  { offset = 0x50, type = "f32", name = "scale", range = [-10.0, 10.0], special = [0.0, 1.0] },
+]
+
+[[layout]]
+name = "MemoryStill"
+size = 0x2A8
+fields = [
+  { offset = 0x12C, type = "f32", name = "stick", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0, 0.5] },
+  { offset = 0x134, type = "f32", name = "stick_range", range = [0.0, 3.0], special = [0.0, 1.0, 1.5, 2.0] },
+  { offset = 0x138, type = "i32", name = "stick_direction", range = [-1, 1], special = [-1, 0, 1] },
+  { offset = 0x148, type = "f32", name = "throttle", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0, 0.5] },
+  { offset = 0x19C, type = "i32", name = "movement_mode", range = [0, 3], special = [0, 1, 2, 3] },
+  { offset = 0x1A0, type = "f32[3]", name = "orbit_centre", range = [-500.0, 500.0], special = [0.0] },
+  { offset = 0x1AC, type = "f32[3]", name = "orbit_point", range = [-500.0, 500.0], special = [0.0] },
+  { offset = 0x1B8, type = "f32[3]", name = "relative_velocity", range = [-2.0, 2.0], special = [0.0] },
+  { offset = 0x1C4, type = "f32", name = "relative_speed", range = [0.0, 2.0], special = [0.0, 0.1, 0.5, 1.0] },
+  { offset = 0x1C8, type = "f32", name = "relative_angle", range = [-180.0, 180.0], special = [0.0] },
+  { offset = 0x1CC, type = "f32[4]", name = "side", range = [0.0, 0.0], special = [0.0] },
+  { offset = 0x1DC, type = "f32[3]", name = "swing", range = [-10.0, 10.0], special = [0.0] },
+  { offset = 0x218, type = "u8", name = "walk_zone", range = [0, 2], special = [0, 1, 2] },
+  { offset = 0x219, type = "u8", name = "walk_forward", range = [0, 1], special = [0, 1] },
+  { offset = 0x21C, type = "f32[2]", name = "walk_durations", range = [0.1, 3.0] },
+  { offset = 0x224, type = "f32[2]", name = "walk_thresholds", range = [0.1, 0.9] },
+  { offset = 0x230, type = "f32[6]", name = "turn_params", range = [0.5, 20.0] },
+  { offset = 0x248, type = "i16", name = "yaw_mode", range = [0, 2], special = [0, 1, 2] },
+  { offset = 0x24C, type = "f32[2]", name = "yaw_rate", range = [-100.0, 100.0], special = [0.0] },
+]
+
+[[layout]]
+name = "MoverStill"
+size = 0x19C
+fields = [
+  { offset = 0xA0, type = "ptr", name = "common", points_to = "Common" },
+  { offset = 0xC8, type = "ptr", name = "physics", points_to = "PhysicsStill" },
+  { offset = 0xE4, type = "ptr", name = "position", points_to = "Position" },
+  { offset = 0xF8, type = "ptr", name = "yaw", points_to = "Yaw" },
+  { offset = 0x188, type = "ptr", name = "memory", points_to = "MemoryStill" },
+]
+
+[[layout]]
+name = "MemoryNear"
+size = 0x2A8
+fields = [
+  { offset = 0x12C, type = "f32", name = "stick", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0, 0.5] },
+  { offset = 0x134, type = "f32", name = "stick_range", range = [0.0, 3.0], special = [0.0, 1.0, 1.5, 2.0] },
+  { offset = 0x138, type = "i32", name = "stick_direction", range = [-1, 1], special = [-1, 0, 1] },
+  { offset = 0x148, type = "f32", name = "throttle", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0, 0.5] },
+  { offset = 0x19C, type = "i32", name = "movement_mode", range = [0, 3], special = [0, 1, 2, 3] },
+  { offset = 0x1A0, type = "f32[3]", name = "orbit_centre", range = [-500.0, 500.0], special = [0.0] },
+  { offset = 0x1AC, type = "f32[3]", name = "orbit_point", range = [-500.0, 500.0], special = [0.0] },
+  { offset = 0x1B8, type = "f32[3]", name = "relative_velocity", range = [-2.0, 2.0], special = [0.0] },
+  { offset = 0x1C4, type = "f32", name = "relative_speed", range = [0.4, 1.0], special = [0.0, 0.1, 0.5, 1.0] },
+  { offset = 0x1C8, type = "f32", name = "relative_angle", range = [-180.0, 180.0], special = [0.0] },
+  { offset = 0x1CC, type = "f32[4]", name = "side", range = [-50.0, 50.0], special = [0.0] },
+  { offset = 0x1DC, type = "f32[3]", name = "swing", range = [-10.0, 10.0], special = [0.0] },
+  { offset = 0x218, type = "u8", name = "walk_zone", range = [0, 2], special = [0, 1, 2] },
+  { offset = 0x219, type = "u8", name = "walk_forward", range = [0, 1], special = [0, 1] },
+  { offset = 0x21C, type = "f32[2]", name = "walk_durations", range = [0.1, 3.0] },
+  { offset = 0x224, type = "f32[2]", name = "walk_thresholds", range = [0.1, 0.9] },
+  { offset = 0x230, type = "f32[6]", name = "turn_params", range = [0.5, 20.0] },
+  { offset = 0x248, type = "i16", name = "yaw_mode", range = [0, 2], special = [0, 1, 2] },
+  { offset = 0x24C, type = "f32[2]", name = "yaw_rate", range = [-100.0, 100.0], special = [0.0] },
+]
+
+[[layout]]
+name = "MoverNear"
+size = 0x19C
+fields = [
+  { offset = 0xA0, type = "ptr", name = "common", points_to = "Common" },
+  { offset = 0xC8, type = "ptr", name = "physics", points_to = "Physics" },
+  { offset = 0xE4, type = "ptr", name = "position", points_to = "Position" },
+  { offset = 0xF8, type = "ptr", name = "yaw", points_to = "Yaw" },
+  { offset = 0x188, type = "ptr", name = "memory", points_to = "MemoryNear" },
+]
+
+[[rom]]
+name = "profile_0_0"
+global = "D_8080A8A8_bsfirstp"
+type = "u32"
+
+[[rom]]
+name = "profile_0_1"
+global = "D_8080A8A8_bsfirstp+4"
+type = "u32"
+
+[[rom]]
+name = "profile_0_2"
+global = "D_8080A8A8_bsfirstp+8"
+type = "u32"
+
+[[rom]]
+name = "profile_0_3"
+global = "D_8080A8A8_bsfirstp+12"
+type = "u32"
+
+[[rom]]
+name = "profile_0_4"
+global = "D_8080A8A8_bsfirstp+16"
+type = "u32"
+
+[[rom]]
+name = "profile_0_5"
+global = "D_8080A8A8_bsfirstp+20"
+type = "u32"
+
+[[rom]]
+name = "profile_0_6"
+global = "D_8080A8A8_bsfirstp+24"
+type = "u32"
+
+[[rom]]
+name = "profile_0_7"
+global = "D_8080A8A8_bsfirstp+28"
+type = "u32"
+
+[[rom]]
+name = "profile_0_8"
+global = "D_8080A8A8_bsfirstp+32"
+type = "u32"
+
+[[rom]]
+name = "profile_0_9"
+global = "D_8080A8A8_bsfirstp+36"
+type = "u32"
+
+[[rom]]
+name = "profile_0_10"
+global = "D_8080A8A8_bsfirstp+40"
+type = "u32"
+
+[[rom]]
+name = "profile_0_11"
+global = "D_8080A8A8_bsfirstp+44"
+type = "u32"
+
+[[rom]]
+name = "profile_0_12"
+global = "D_8080A8A8_bsfirstp+48"
+type = "u32"
+
+[[rom]]
+name = "profile_0_13"
+global = "D_8080A8A8_bsfirstp+52"
+type = "u32"
+
+[[rom]]
+name = "profile_0_14"
+global = "D_8080A8A8_bsfirstp+56"
+type = "u32"
+
+[[rom]]
+name = "profile_0_15"
+global = "D_8080A8A8_bsfirstp+60"
+type = "u32"
+
+[[rom]]
+name = "profile_0_16"
+global = "D_8080A8A8_bsfirstp+64"
+type = "u32"
+
+[[rom]]
+name = "profile_0_17"
+global = "D_8080A8A8_bsfirstp+68"
+type = "u32"
+
+[[rom]]
+name = "profile_0_18"
+global = "D_8080A8A8_bsfirstp+72"
+type = "u32"
+
+[[rom]]
+name = "profile_0_19"
+global = "D_8080A8A8_bsfirstp+76"
+type = "u32"
+
+[[rom]]
+name = "profile_0_20"
+global = "D_8080A8A8_bsfirstp+80"
+type = "u32"
+
+[[rom]]
+name = "profile_0_21"
+global = "D_8080A8A8_bsfirstp+84"
+type = "u32"
+
+[[rom]]
+name = "profile_0_22"
+global = "D_8080A8A8_bsfirstp+88"
+type = "u32"
+
+[[rom]]
+name = "profile_0_23"
+global = "D_8080A8A8_bsfirstp+92"
+type = "u32"
+
+[[rom]]
+name = "profile_0_24"
+global = "D_8080A8A8_bsfirstp+96"
+type = "u32"
+
+[[rom]]
+name = "profile_0_25"
+global = "D_8080A8A8_bsfirstp+100"
+type = "u32"
+
+[[rom]]
+name = "profile_0_26"
+global = "D_8080A8A8_bsfirstp+104"
+type = "u32"
+
+[[rom]]
+name = "profile_0_27"
+global = "D_8080A8A8_bsfirstp+108"
+type = "u32"
+
+[[rom]]
+name = "profile_0_28"
+global = "D_8080A8A8_bsfirstp+112"
+type = "u32"
+
+[[rom]]
+name = "profile_0_29"
+global = "D_8080A8A8_bsfirstp+116"
+type = "u32"
+
+[[rom]]
+name = "profile_0_30"
+global = "D_8080A8A8_bsfirstp+120"
+type = "u32"
+
+[[rom]]
+name = "profile_0_31"
+global = "D_8080A8A8_bsfirstp+124"
+type = "u32"
+
+[[rom]]
+name = "profile_0_32"
+global = "D_8080A8A8_bsfirstp+128"
+type = "u32"
+
+[[rom]]
+name = "profile_0_33"
+global = "D_8080A8A8_bsfirstp+132"
+type = "u32"
+
+[[rom]]
+name = "profile_0_34"
+global = "D_8080A8A8_bsfirstp+136"
+type = "u32"
+
+[[rom]]
+name = "profile_1_0"
+global = "D_8080A934_bsfirstp"
+type = "u32"
+
+[[rom]]
+name = "profile_1_1"
+global = "D_8080A934_bsfirstp+4"
+type = "u32"
+
+[[rom]]
+name = "profile_1_2"
+global = "D_8080A934_bsfirstp+8"
+type = "u32"
+
+[[rom]]
+name = "profile_1_3"
+global = "D_8080A934_bsfirstp+12"
+type = "u32"
+
+[[rom]]
+name = "profile_1_4"
+global = "D_8080A934_bsfirstp+16"
+type = "u32"
+
+[[rom]]
+name = "profile_1_5"
+global = "D_8080A934_bsfirstp+20"
+type = "u32"
+
+[[rom]]
+name = "profile_1_6"
+global = "D_8080A934_bsfirstp+24"
+type = "u32"
+
+[[rom]]
+name = "profile_1_7"
+global = "D_8080A934_bsfirstp+28"
+type = "u32"
+
+[[rom]]
+name = "profile_1_8"
+global = "D_8080A934_bsfirstp+32"
+type = "u32"
+
+[[rom]]
+name = "profile_1_9"
+global = "D_8080A934_bsfirstp+36"
+type = "u32"
+
+[[rom]]
+name = "profile_1_10"
+global = "D_8080A934_bsfirstp+40"
+type = "u32"
+
+[[rom]]
+name = "profile_1_11"
+global = "D_8080A934_bsfirstp+44"
+type = "u32"
+
+[[rom]]
+name = "profile_1_12"
+global = "D_8080A934_bsfirstp+48"
+type = "u32"
+
+[[rom]]
+name = "profile_1_13"
+global = "D_8080A934_bsfirstp+52"
+type = "u32"
+
+[[rom]]
+name = "profile_1_14"
+global = "D_8080A934_bsfirstp+56"
+type = "u32"
+
+[[rom]]
+name = "profile_1_15"
+global = "D_8080A934_bsfirstp+60"
+type = "u32"
+
+[[rom]]
+name = "profile_1_16"
+global = "D_8080A934_bsfirstp+64"
+type = "u32"
+
+[[rom]]
+name = "profile_1_17"
+global = "D_8080A934_bsfirstp+68"
+type = "u32"
+
+[[rom]]
+name = "profile_1_18"
+global = "D_8080A934_bsfirstp+72"
+type = "u32"
+
+[[rom]]
+name = "profile_1_19"
+global = "D_8080A934_bsfirstp+76"
+type = "u32"
+
+[[rom]]
+name = "profile_1_20"
+global = "D_8080A934_bsfirstp+80"
+type = "u32"
+
+[[rom]]
+name = "profile_1_21"
+global = "D_8080A934_bsfirstp+84"
+type = "u32"
+
+[[rom]]
+name = "profile_1_22"
+global = "D_8080A934_bsfirstp+88"
+type = "u32"
+
+[[rom]]
+name = "profile_1_23"
+global = "D_8080A934_bsfirstp+92"
+type = "u32"
+
+[[rom]]
+name = "profile_1_24"
+global = "D_8080A934_bsfirstp+96"
+type = "u32"
+
+[[rom]]
+name = "profile_1_25"
+global = "D_8080A934_bsfirstp+100"
+type = "u32"
+
+[[rom]]
+name = "profile_1_26"
+global = "D_8080A934_bsfirstp+104"
+type = "u32"
+
+[[rom]]
+name = "profile_1_27"
+global = "D_8080A934_bsfirstp+108"
+type = "u32"
+
+[[rom]]
+name = "profile_1_28"
+global = "D_8080A934_bsfirstp+112"
+type = "u32"
+
+[[rom]]
+name = "profile_1_29"
+global = "D_8080A934_bsfirstp+116"
+type = "u32"
+
+[[rom]]
+name = "profile_1_30"
+global = "D_8080A934_bsfirstp+120"
+type = "u32"
+
+[[rom]]
+name = "profile_1_31"
+global = "D_8080A934_bsfirstp+124"
+type = "u32"
+
+[[rom]]
+name = "profile_1_32"
+global = "D_8080A934_bsfirstp+128"
+type = "u32"
+
+[[rom]]
+name = "profile_1_33"
+global = "D_8080A934_bsfirstp+132"
+type = "u32"
+
+[[rom]]
+name = "profile_1_34"
+global = "D_8080A934_bsfirstp+136"
+type = "u32"
+
+[[rom]]
+name = "profile_2_0"
+global = "D_8080A9C0_bsfirstp"
+type = "u32"
+
+[[rom]]
+name = "profile_2_1"
+global = "D_8080A9C0_bsfirstp+4"
+type = "u32"
+
+[[rom]]
+name = "profile_2_2"
+global = "D_8080A9C0_bsfirstp+8"
+type = "u32"
+
+[[rom]]
+name = "profile_2_3"
+global = "D_8080A9C0_bsfirstp+12"
+type = "u32"
+
+[[rom]]
+name = "profile_2_4"
+global = "D_8080A9C0_bsfirstp+16"
+type = "u32"
+
+[[rom]]
+name = "profile_2_5"
+global = "D_8080A9C0_bsfirstp+20"
+type = "u32"
+
+[[rom]]
+name = "profile_2_6"
+global = "D_8080A9C0_bsfirstp+24"
+type = "u32"
+
+[[rom]]
+name = "profile_2_7"
+global = "D_8080A9C0_bsfirstp+28"
+type = "u32"
+
+[[rom]]
+name = "profile_2_8"
+global = "D_8080A9C0_bsfirstp+32"
+type = "u32"
+
+[[rom]]
+name = "profile_2_9"
+global = "D_8080A9C0_bsfirstp+36"
+type = "u32"
+
+[[rom]]
+name = "profile_2_10"
+global = "D_8080A9C0_bsfirstp+40"
+type = "u32"
+
+[[rom]]
+name = "profile_2_11"
+global = "D_8080A9C0_bsfirstp+44"
+type = "u32"
+
+[[rom]]
+name = "profile_2_12"
+global = "D_8080A9C0_bsfirstp+48"
+type = "u32"
+
+[[rom]]
+name = "profile_2_13"
+global = "D_8080A9C0_bsfirstp+52"
+type = "u32"
+
+[[rom]]
+name = "profile_2_14"
+global = "D_8080A9C0_bsfirstp+56"
+type = "u32"
+
+[[rom]]
+name = "profile_2_15"
+global = "D_8080A9C0_bsfirstp+60"
+type = "u32"
+
+[[rom]]
+name = "profile_2_16"
+global = "D_8080A9C0_bsfirstp+64"
+type = "u32"
+
+[[rom]]
+name = "profile_2_17"
+global = "D_8080A9C0_bsfirstp+68"
+type = "u32"
+
+[[rom]]
+name = "profile_2_18"
+global = "D_8080A9C0_bsfirstp+72"
+type = "u32"
+
+[[rom]]
+name = "profile_2_19"
+global = "D_8080A9C0_bsfirstp+76"
+type = "u32"
+
+[[rom]]
+name = "profile_2_20"
+global = "D_8080A9C0_bsfirstp+80"
+type = "u32"
+
+[[rom]]
+name = "profile_2_21"
+global = "D_8080A9C0_bsfirstp+84"
+type = "u32"
+
+[[rom]]
+name = "profile_2_22"
+global = "D_8080A9C0_bsfirstp+88"
+type = "u32"
+
+[[rom]]
+name = "profile_2_23"
+global = "D_8080A9C0_bsfirstp+92"
+type = "u32"
+
+[[rom]]
+name = "profile_2_24"
+global = "D_8080A9C0_bsfirstp+96"
+type = "u32"
+
+[[rom]]
+name = "profile_2_25"
+global = "D_8080A9C0_bsfirstp+100"
+type = "u32"
+
+[[rom]]
+name = "profile_2_26"
+global = "D_8080A9C0_bsfirstp+104"
+type = "u32"
+
+[[rom]]
+name = "profile_2_27"
+global = "D_8080A9C0_bsfirstp+108"
+type = "u32"
+
+[[rom]]
+name = "profile_2_28"
+global = "D_8080A9C0_bsfirstp+112"
+type = "u32"
+
+[[rom]]
+name = "profile_2_29"
+global = "D_8080A9C0_bsfirstp+116"
+type = "u32"
+
+[[rom]]
+name = "profile_2_30"
+global = "D_8080A9C0_bsfirstp+120"
+type = "u32"
+
+[[rom]]
+name = "profile_2_31"
+global = "D_8080A9C0_bsfirstp+124"
+type = "u32"
+
+[[rom]]
+name = "profile_2_32"
+global = "D_8080A9C0_bsfirstp+128"
+type = "u32"
+
+[[rom]]
+name = "profile_2_33"
+global = "D_8080A9C0_bsfirstp+132"
+type = "u32"
+
+[[rom]]
+name = "profile_2_34"
+global = "D_8080A9C0_bsfirstp+136"
+type = "u32"
+
+[[rom]]
+name = "profile_3_0"
+global = "D_8080AA4C_bsfirstp"
+type = "u32"
+
+[[rom]]
+name = "profile_3_1"
+global = "D_8080AA4C_bsfirstp+4"
+type = "u32"
+
+[[rom]]
+name = "profile_3_2"
+global = "D_8080AA4C_bsfirstp+8"
+type = "u32"
+
+[[rom]]
+name = "profile_3_3"
+global = "D_8080AA4C_bsfirstp+12"
+type = "u32"
+
+[[rom]]
+name = "profile_3_4"
+global = "D_8080AA4C_bsfirstp+16"
+type = "u32"
+
+[[rom]]
+name = "profile_3_5"
+global = "D_8080AA4C_bsfirstp+20"
+type = "u32"
+
+[[rom]]
+name = "profile_3_6"
+global = "D_8080AA4C_bsfirstp+24"
+type = "u32"
+
+[[rom]]
+name = "profile_3_7"
+global = "D_8080AA4C_bsfirstp+28"
+type = "u32"
+
+[[rom]]
+name = "profile_3_8"
+global = "D_8080AA4C_bsfirstp+32"
+type = "u32"
+
+[[rom]]
+name = "profile_3_9"
+global = "D_8080AA4C_bsfirstp+36"
+type = "u32"
+
+[[rom]]
+name = "profile_3_10"
+global = "D_8080AA4C_bsfirstp+40"
+type = "u32"
+
+[[rom]]
+name = "profile_3_11"
+global = "D_8080AA4C_bsfirstp+44"
+type = "u32"
+
+[[rom]]
+name = "profile_3_12"
+global = "D_8080AA4C_bsfirstp+48"
+type = "u32"
+
+[[rom]]
+name = "profile_3_13"
+global = "D_8080AA4C_bsfirstp+52"
+type = "u32"
+
+[[rom]]
+name = "profile_3_14"
+global = "D_8080AA4C_bsfirstp+56"
+type = "u32"
+
+[[rom]]
+name = "profile_3_15"
+global = "D_8080AA4C_bsfirstp+60"
+type = "u32"
+
+[[rom]]
+name = "profile_3_16"
+global = "D_8080AA4C_bsfirstp+64"
+type = "u32"
+
+[[rom]]
+name = "profile_3_17"
+global = "D_8080AA4C_bsfirstp+68"
+type = "u32"
+
+[[rom]]
+name = "profile_3_18"
+global = "D_8080AA4C_bsfirstp+72"
+type = "u32"
+
+[[rom]]
+name = "profile_3_19"
+global = "D_8080AA4C_bsfirstp+76"
+type = "u32"
+
+[[rom]]
+name = "profile_3_20"
+global = "D_8080AA4C_bsfirstp+80"
+type = "u32"
+
+[[rom]]
+name = "profile_3_21"
+global = "D_8080AA4C_bsfirstp+84"
+type = "u32"
+
+[[rom]]
+name = "profile_3_22"
+global = "D_8080AA4C_bsfirstp+88"
+type = "u32"
+
+[[rom]]
+name = "profile_3_23"
+global = "D_8080AA4C_bsfirstp+92"
+type = "u32"
+
+[[rom]]
+name = "profile_3_24"
+global = "D_8080AA4C_bsfirstp+96"
+type = "u32"
+
+[[rom]]
+name = "profile_3_25"
+global = "D_8080AA4C_bsfirstp+100"
+type = "u32"
+
+[[rom]]
+name = "profile_3_26"
+global = "D_8080AA4C_bsfirstp+104"
+type = "u32"
+
+[[rom]]
+name = "profile_3_27"
+global = "D_8080AA4C_bsfirstp+108"
+type = "u32"
+
+[[rom]]
+name = "profile_3_28"
+global = "D_8080AA4C_bsfirstp+112"
+type = "u32"
+
+[[rom]]
+name = "profile_3_29"
+global = "D_8080AA4C_bsfirstp+116"
+type = "u32"
+
+[[rom]]
+name = "profile_3_30"
+global = "D_8080AA4C_bsfirstp+120"
+type = "u32"
+
+[[rom]]
+name = "profile_3_31"
+global = "D_8080AA4C_bsfirstp+124"
+type = "u32"
+
+[[rom]]
+name = "profile_3_32"
+global = "D_8080AA4C_bsfirstp+128"
+type = "u32"
+
+[[rom]]
+name = "profile_3_33"
+global = "D_8080AA4C_bsfirstp+132"
+type = "u32"
+
+[[rom]]
+name = "profile_3_34"
+global = "D_8080AA4C_bsfirstp+136"
+type = "u32"
+
+[[rom]]
+name = "profile_4_0"
+global = "D_8080AAD8_bsfirstp"
+type = "u32"
+
+[[rom]]
+name = "profile_4_1"
+global = "D_8080AAD8_bsfirstp+4"
+type = "u32"
+
+[[rom]]
+name = "profile_4_2"
+global = "D_8080AAD8_bsfirstp+8"
+type = "u32"
+
+[[rom]]
+name = "profile_4_3"
+global = "D_8080AAD8_bsfirstp+12"
+type = "u32"
+
+[[rom]]
+name = "profile_4_4"
+global = "D_8080AAD8_bsfirstp+16"
+type = "u32"
+
+[[rom]]
+name = "profile_4_5"
+global = "D_8080AAD8_bsfirstp+20"
+type = "u32"
+
+[[rom]]
+name = "profile_4_6"
+global = "D_8080AAD8_bsfirstp+24"
+type = "u32"
+
+[[rom]]
+name = "profile_4_7"
+global = "D_8080AAD8_bsfirstp+28"
+type = "u32"
+
+[[rom]]
+name = "profile_4_8"
+global = "D_8080AAD8_bsfirstp+32"
+type = "u32"
+
+[[rom]]
+name = "profile_4_9"
+global = "D_8080AAD8_bsfirstp+36"
+type = "u32"
+
+[[rom]]
+name = "profile_4_10"
+global = "D_8080AAD8_bsfirstp+40"
+type = "u32"
+
+[[rom]]
+name = "profile_4_11"
+global = "D_8080AAD8_bsfirstp+44"
+type = "u32"
+
+[[rom]]
+name = "profile_4_12"
+global = "D_8080AAD8_bsfirstp+48"
+type = "u32"
+
+[[rom]]
+name = "profile_4_13"
+global = "D_8080AAD8_bsfirstp+52"
+type = "u32"
+
+[[rom]]
+name = "profile_4_14"
+global = "D_8080AAD8_bsfirstp+56"
+type = "u32"
+
+[[rom]]
+name = "profile_4_15"
+global = "D_8080AAD8_bsfirstp+60"
+type = "u32"
+
+[[rom]]
+name = "profile_4_16"
+global = "D_8080AAD8_bsfirstp+64"
+type = "u32"
+
+[[rom]]
+name = "profile_4_17"
+global = "D_8080AAD8_bsfirstp+68"
+type = "u32"
+
+[[rom]]
+name = "profile_4_18"
+global = "D_8080AAD8_bsfirstp+72"
+type = "u32"
+
+[[rom]]
+name = "profile_4_19"
+global = "D_8080AAD8_bsfirstp+76"
+type = "u32"
+
+[[rom]]
+name = "profile_4_20"
+global = "D_8080AAD8_bsfirstp+80"
+type = "u32"
+
+[[rom]]
+name = "profile_4_21"
+global = "D_8080AAD8_bsfirstp+84"
+type = "u32"
+
+[[rom]]
+name = "profile_4_22"
+global = "D_8080AAD8_bsfirstp+88"
+type = "u32"
+
+[[rom]]
+name = "profile_4_23"
+global = "D_8080AAD8_bsfirstp+92"
+type = "u32"
+
+[[rom]]
+name = "profile_4_24"
+global = "D_8080AAD8_bsfirstp+96"
+type = "u32"
+
+[[rom]]
+name = "profile_4_25"
+global = "D_8080AAD8_bsfirstp+100"
+type = "u32"
+
+[[rom]]
+name = "profile_4_26"
+global = "D_8080AAD8_bsfirstp+104"
+type = "u32"
+
+[[rom]]
+name = "profile_4_27"
+global = "D_8080AAD8_bsfirstp+108"
+type = "u32"
+
+[[rom]]
+name = "profile_4_28"
+global = "D_8080AAD8_bsfirstp+112"
+type = "u32"
+
+[[rom]]
+name = "profile_4_29"
+global = "D_8080AAD8_bsfirstp+116"
+type = "u32"
+
+[[rom]]
+name = "profile_4_30"
+global = "D_8080AAD8_bsfirstp+120"
+type = "u32"
+
+[[rom]]
+name = "profile_4_31"
+global = "D_8080AAD8_bsfirstp+124"
+type = "u32"
+
+[[rom]]
+name = "profile_4_32"
+global = "D_8080AAD8_bsfirstp+128"
+type = "u32"
+
+[[rom]]
+name = "profile_4_33"
+global = "D_8080AAD8_bsfirstp+132"
+type = "u32"
+
+[[rom]]
+name = "profile_4_34"
+global = "D_8080AAD8_bsfirstp+136"
+type = "u32"
+
+[[rom]]
+name = "profile_5_0"
+global = "D_8080AB64_bsfirstp"
+type = "u32"
+
+[[rom]]
+name = "profile_5_1"
+global = "D_8080AB64_bsfirstp+4"
+type = "u32"
+
+[[rom]]
+name = "profile_5_2"
+global = "D_8080AB64_bsfirstp+8"
+type = "u32"
+
+[[rom]]
+name = "profile_5_3"
+global = "D_8080AB64_bsfirstp+12"
+type = "u32"
+
+[[rom]]
+name = "profile_5_4"
+global = "D_8080AB64_bsfirstp+16"
+type = "u32"
+
+[[rom]]
+name = "profile_5_5"
+global = "D_8080AB64_bsfirstp+20"
+type = "u32"
+
+[[rom]]
+name = "profile_5_6"
+global = "D_8080AB64_bsfirstp+24"
+type = "u32"
+
+[[rom]]
+name = "profile_5_7"
+global = "D_8080AB64_bsfirstp+28"
+type = "u32"
+
+[[rom]]
+name = "profile_5_8"
+global = "D_8080AB64_bsfirstp+32"
+type = "u32"
+
+[[rom]]
+name = "profile_5_9"
+global = "D_8080AB64_bsfirstp+36"
+type = "u32"
+
+[[rom]]
+name = "profile_5_10"
+global = "D_8080AB64_bsfirstp+40"
+type = "u32"
+
+[[rom]]
+name = "profile_5_11"
+global = "D_8080AB64_bsfirstp+44"
+type = "u32"
+
+[[rom]]
+name = "profile_5_12"
+global = "D_8080AB64_bsfirstp+48"
+type = "u32"
+
+[[rom]]
+name = "profile_5_13"
+global = "D_8080AB64_bsfirstp+52"
+type = "u32"
+
+[[rom]]
+name = "profile_5_14"
+global = "D_8080AB64_bsfirstp+56"
+type = "u32"
+
+[[rom]]
+name = "profile_5_15"
+global = "D_8080AB64_bsfirstp+60"
+type = "u32"
+
+[[rom]]
+name = "profile_5_16"
+global = "D_8080AB64_bsfirstp+64"
+type = "u32"
+
+[[rom]]
+name = "profile_5_17"
+global = "D_8080AB64_bsfirstp+68"
+type = "u32"
+
+[[rom]]
+name = "profile_5_18"
+global = "D_8080AB64_bsfirstp+72"
+type = "u32"
+
+[[rom]]
+name = "profile_5_19"
+global = "D_8080AB64_bsfirstp+76"
+type = "u32"
+
+[[rom]]
+name = "profile_5_20"
+global = "D_8080AB64_bsfirstp+80"
+type = "u32"
+
+[[rom]]
+name = "profile_5_21"
+global = "D_8080AB64_bsfirstp+84"
+type = "u32"
+
+[[rom]]
+name = "profile_5_22"
+global = "D_8080AB64_bsfirstp+88"
+type = "u32"
+
+[[rom]]
+name = "profile_5_23"
+global = "D_8080AB64_bsfirstp+92"
+type = "u32"
+
+[[rom]]
+name = "profile_5_24"
+global = "D_8080AB64_bsfirstp+96"
+type = "u32"
+
+[[rom]]
+name = "profile_5_25"
+global = "D_8080AB64_bsfirstp+100"
+type = "u32"
+
+[[rom]]
+name = "profile_5_26"
+global = "D_8080AB64_bsfirstp+104"
+type = "u32"
+
+[[rom]]
+name = "profile_5_27"
+global = "D_8080AB64_bsfirstp+108"
+type = "u32"
+
+[[rom]]
+name = "profile_5_28"
+global = "D_8080AB64_bsfirstp+112"
+type = "u32"
+
+[[rom]]
+name = "profile_5_29"
+global = "D_8080AB64_bsfirstp+116"
+type = "u32"
+
+[[rom]]
+name = "profile_5_30"
+global = "D_8080AB64_bsfirstp+120"
+type = "u32"
+
+[[rom]]
+name = "profile_5_31"
+global = "D_8080AB64_bsfirstp+124"
+type = "u32"
+
+[[rom]]
+name = "profile_5_32"
+global = "D_8080AB64_bsfirstp+128"
+type = "u32"
+
+[[rom]]
+name = "profile_5_33"
+global = "D_8080AB64_bsfirstp+132"
+type = "u32"
+
+[[rom]]
+name = "profile_5_34"
+global = "D_8080AB64_bsfirstp+136"
+type = "u32"
+
+[[rom]]
+name = "threshold_0"
+global = "D_8080AFFC_bsfirstp"
+type = "u32"
+
+[[rom]]
+name = "threshold_1"
+global = "D_8080AFFC_bsfirstp+4"
+type = "u32"
+
+[[rom]]
+name = "threshold_2"
+global = "D_8080AFFC_bsfirstp+8"
+type = "u32"
+
+[[rom]]
+name = "threshold_3"
+global = "D_8080AFFC_bsfirstp+12"
+type = "u32"
+
+[[rom]]
+name = "threshold_4"
+global = "D_8080AFFC_bsfirstp+16"
+type = "u32"
+
+[[rom]]
+name = "threshold_5"
+global = "D_8080AFFC_bsfirstp+20"
+type = "u32"
+
+[[rom]]
+name = "threshold_6"
+global = "D_8080AFFC_bsfirstp+24"
+type = "u32"
+
+[[rom]]
+name = "threshold_7"
+global = "D_8080AFFC_bsfirstp+28"
+type = "u32"
+
+[[rom]]
+name = "threshold_8"
+global = "D_8080AFFC_bsfirstp+32"
+type = "u32"
+
+[[rom]]
+name = "threshold_9"
+global = "D_8080AFFC_bsfirstp+36"
+type = "u32"
+
+[[rom]]
+name = "threshold_10"
+global = "D_8080AFFC_bsfirstp+40"
+type = "u32"
+
+[[rom]]
+name = "threshold_11"
+global = "D_8080AFFC_bsfirstp+44"
+type = "u32"
+
+[[rom]]
+name = "stop_0"
+global = "D_8080B02C_bsfirstp"
+type = "u32"
+
+[[rom]]
+name = "stop_1"
+global = "D_8080B02C_bsfirstp+4"
+type = "u32"
+
+[[rom]]
+name = "stop_2"
+global = "D_8080B02C_bsfirstp+8"
+type = "u32"
+
+[[rom]]
+name = "walk_zone_0"
+global = "D_8080B038_bsfirstp"
+type = "u32"
+
+[[rom]]
+name = "walk_zone_1"
+global = "D_8080B038_bsfirstp+4"
+type = "u32"
+
+[[rom]]
+name = "walk_zone_2"
+global = "D_8080B038_bsfirstp+8"
+type = "u32"
+
+[[rom]]
+name = "walk_zone_3"
+global = "D_8080B038_bsfirstp+12"
+type = "u32"
+
+[[rom]]
+name = "walk_zone_4"
+global = "D_8080B038_bsfirstp+16"
+type = "u32"
+
+[[rom]]
+name = "walk_zone_5"
+global = "D_8080B038_bsfirstp+20"
+type = "u32"
+
+[[rom]]
+name = "walk_zone_6"
+global = "D_8080B038_bsfirstp+24"
+type = "u32"
+
+[[rom]]
+name = "walk_zone_7"
+global = "D_8080B038_bsfirstp+28"
+type = "u32"
+
+[[rom]]
+name = "walk_zone_8"
+global = "D_8080B038_bsfirstp+32"
+type = "u32"
+
+[[rom]]
+name = "walk_zone_9"
+global = "D_8080B038_bsfirstp+36"
+type = "u32"
+
+[[rom]]
+name = "walk_zone_10"
+global = "D_8080B038_bsfirstp+40"
+type = "u32"
+
+[[rom]]
+name = "walk_zone_11"
+global = "D_8080B038_bsfirstp+44"
+type = "u32"
+
+[[rom]]
+name = "walk_zone_12"
+global = "D_8080B038_bsfirstp+48"
+type = "u32"
+
+[[rom]]
+name = "walk_zone_13"
+global = "D_8080B038_bsfirstp+52"
+type = "u32"
+
+[[rom]]
+name = "walk_zone_14"
+global = "D_8080B038_bsfirstp+56"
+type = "u32"
+
+[[rom]]
+name = "walk_zone_15"
+global = "D_8080B038_bsfirstp+60"
+type = "u32"
+
+[[rom]]
+name = "walk_zone_16"
+global = "D_8080B038_bsfirstp+64"
+type = "u32"
+
+[[rom]]
+name = "walk_zone_17"
+global = "D_8080B038_bsfirstp+68"
+type = "u32"
+
+[[rom]]
+name = "run_zone_0"
+global = "D_8080B080_bsfirstp"
+type = "u32"
+
+[[rom]]
+name = "run_zone_1"
+global = "D_8080B080_bsfirstp+4"
+type = "u32"
+
+[[rom]]
+name = "run_zone_2"
+global = "D_8080B080_bsfirstp+8"
+type = "u32"
+
+[[rom]]
+name = "run_zone_3"
+global = "D_8080B080_bsfirstp+12"
+type = "u32"
+
+[[rom]]
+name = "run_zone_4"
+global = "D_8080B080_bsfirstp+16"
+type = "u32"
+
+[[rom]]
+name = "run_zone_5"
+global = "D_8080B080_bsfirstp+20"
+type = "u32"
+
+[[rom]]
+name = "run_zone_6"
+global = "D_8080B080_bsfirstp+24"
+type = "u32"
+
+[[rom]]
+name = "run_zone_7"
+global = "D_8080B080_bsfirstp+28"
+type = "u32"
+
+[[rom]]
+name = "run_zone_8"
+global = "D_8080B080_bsfirstp+32"
+type = "u32"
+
+[[rom]]
+name = "run_zone_9"
+global = "D_8080B080_bsfirstp+36"
+type = "u32"
+
+[[rom]]
+name = "run_zone_10"
+global = "D_8080B080_bsfirstp+40"
+type = "u32"
+
+[[rom]]
+name = "run_zone_11"
+global = "D_8080B080_bsfirstp+44"
+type = "u32"
+
+[[rom]]
+name = "run_zone_12"
+global = "D_8080B080_bsfirstp+48"
+type = "u32"
+
+[[rom]]
+name = "run_zone_13"
+global = "D_8080B080_bsfirstp+52"
+type = "u32"
+
+[[rom]]
+name = "run_zone_14"
+global = "D_8080B080_bsfirstp+56"
+type = "u32"
+
+[[rom]]
+name = "run_zone_15"
+global = "D_8080B080_bsfirstp+60"
+type = "u32"
+
+[[rom]]
+name = "run_zone_16"
+global = "D_8080B080_bsfirstp+64"
+type = "u32"
+
+[[rom]]
+name = "run_zone_17"
+global = "D_8080B080_bsfirstp+68"
+type = "u32"
+
+[[function]]
+original = "func_808052A4_bsfirstp"
+rust = "halve_into_carry"
+b10 = "The integrators divide and multiply by values that can lie just above the smallest normal float: the console flushes the subnormal intermediates to zero and the port keeps them (DEVIATIONS section 5). Unreachable through the callers: the rates, times and distances are frame times and angles."
+inputs = [
+  { name = "value", type = "f32[1]", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] },
+  { name = "carry", type = "f32[1]", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] },
+]
+notes = "Half of the value joins the carry; the carry's old value joins the other half."
+
+[[function]]
+original = "func_808052C8_bsfirstp"
+rust = "ramp_toward"
+returns = "f32"
+b10 = "The integrators divide and multiply by values that can lie just above the smallest normal float: the console flushes the subnormal intermediates to zero and the port keeps them (DEVIATIONS section 5). Unreachable through the callers: the rates, times and distances are frame times and angles."
+inputs = [
+  { name = "value", type = "f32[1]", range = [-100.0, 100.0], special = [0.0, -0.0, 1.0] },
+  { name = "target", type = "f32", range = [-100.0, 100.0], special = [0.0, -0.0, 1.0] },
+  { name = "rate", type = "f32", range = [0.0, 60.0], special = [0.0, 1.0, 30.0] },
+  { name = "time", type = "f32", range = [0.0, 0.2], special = [0.0, 0.0333333, 0.0166667] },
+]
+notes = "The value moves toward the target at the rate; the distance covered comes back."
+
+[[function]]
+original = "func_8080549C_bsfirstp"
+rust = "brake_segment"
+returns = "f32"
+b10 = "The integrators divide and multiply by values that can lie just above the smallest normal float: the console flushes the subnormal intermediates to zero and the port keeps them (DEVIATIONS section 5). Unreachable through the callers: the rates, times and distances are frame times and angles."
+allow = ["func_8001395C", "func_800138BC", "func_80013798", "func_800137D4", "func_800137C4", "func_80013788", "func_80013AA0", "func_80013A5C", "func_80013ABC", "func_80013818"]
+inputs = [
+  { name = "position", type = "f32[1]", range = [-30.0, 30.0], special = [0.0, -0.0] },
+  { name = "velocity", type = "f32", range = [-30.0, 30.0], special = [0.0, -0.0] },
+  { name = "distance", type = "f32", range = [20.0, 50.0], special = [20.0, 50.0] },
+  { name = "time", type = "f32[1]", range = [0.0, 0.3], special = [0.0, 0.03] },
+  { name = "rate", type = "f32", range = [0.01, 0.1], special = [0.01, 0.0333333, 0.1] },
+]
+notes = "One braking arc: the distance covered, the position and the time left."
+
+[[function]]
+original = "func_80805644_bsfirstp"
+rust = "accelerate_segment"
+returns = "f32"
+b10 = "The integrators divide and multiply by values that can lie just above the smallest normal float: the console flushes the subnormal intermediates to zero and the port keeps them (DEVIATIONS section 5). Unreachable through the callers: the rates, times and distances are frame times and angles."
+allow = ["func_8001395C", "func_800138BC", "func_80013798", "func_800137D4", "func_800137C4", "func_80013788", "func_80013AA0", "func_80013A5C", "func_80013ABC", "func_80013818"]
+inputs = [
+  { name = "position", type = "f32[1]", range = [0.0, 30.0], special = [0.0, -0.0] },
+  { name = "velocity", type = "f32", range = [0.0, 30.0], special = [0.0, -0.0] },
+  { name = "distance", type = "f32", range = [20.0, 50.0], special = [20.0, 50.0] },
+  { name = "time", type = "f32[1]", range = [0.0, 0.3], special = [0.0, 0.03] },
+  { name = "rate", type = "f32", range = [0.01, 0.1], special = [0.01, 0.0333333, 0.1] },
+]
+notes = "One accelerating arc: the distance covered, the position and the time left."
+
+[[function]]
+original = "func_808057C8_bsfirstp"
+rust = "spring_travel"
+returns = "f32"
+b10 = "The integrators divide and multiply by values that can lie just above the smallest normal float: the console flushes the subnormal intermediates to zero and the port keeps them (DEVIATIONS section 5). Unreachable through the callers: the rates, times and distances are frame times and angles."
+allow = ["func_8080549C_bsfirstp", "func_80805644_bsfirstp", "func_8001395C", "func_800138BC", "func_80013798", "func_800137D4", "func_800137C4", "func_80013788", "func_80013AA0", "func_80013A5C", "func_80013ABC", "func_80013818"]
+inputs = [
+  { name = "position", type = "f32[1]", range = [-30.0, 30.0], special = [0.0, -0.0] },
+  { name = "velocity", type = "f32", range = [-30.0, 30.0], special = [0.0, -0.0] },
+  { name = "distance", type = "f32", range = [20.0, 50.0], special = [20.0, 50.0] },
+  { name = "time", type = "f32", range = [0.0, 0.3], special = [0.0, 0.03] },
+  { name = "rate", type = "f32", range = [0.01, 0.1], special = [0.01, 0.0333333, 0.1] },
+]
+notes = "The braking and the accelerating arc, then the rest at the position reached."
+
+[[function]]
+original = "func_80802534_bsfirstp"
+rust = "FirstPersonTables::stop_animation"
+returns = "i32"
+allow = ["func_800A3280"]
+inputs = [
+  { name = "player", type = "Mover*" },
+]
+notes = "The animation of the stop (a halfword)."
+
+[[function]]
+original = "func_80805F48_bsfirstp"
+rust = "stop_movement"
+b10 = "The vector helpers turn and scale a velocity: a component just above the smallest normal float gives a subnormal intermediate, which the console flushes and the port keeps (the effect listed for func_800EFB24, func_800EF368 and func_800EF334 in DEVIATIONS section 5). Unreachable through the callers: positions, velocities and speeds are world values."
+allow = ["baphysics_set_type", "baphysics_set_gravity", "baphysics_set_target_horizontal_velocity", "baphysics_get_target_horizontal_velocity", "baphysics_set_target_yaw", "func_8009BB18", "func_8009BB5C", "func_8009BC08", "func_8009B98C", "func_8009B7C0", "func_8009B4FC", "func_8009BC34", "baphysics_reset_gravity", "baphysics_reset_terminal_velocity", "func_800EEF94", "func_800EF368", "func_800EF334", "func_800EF04C", "func_800EFB24", "sqrtf", "func_800EE7F8", "func_800EF3DC", "func_800EFA20", "func_800EFCD8", "func_800EF934", "func_800EEFFC", "func_800F0E00", "func_800F0DC0", "func_800F122C", "func_800F0D50", "func_800F10B4", "mlAbsF", "func_800FF060", "func_800F2108", "func_800F212C", "func_800136D0", "func_80013728", "func_80013798", "func_800137D4", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_800138BC", "func_8001395C", "func_800139F8", "func_80013AA0", "func_80013AAC", "func_80013A5C", "func_80013A7C", "func_80013B70", "func_80013C48", "func_80013818", "func_80013ABC", "func_800A3280", "func_800F5F24", "yaw_get", "func_800F3BB0", "func_800F5A00", "func_8009C128", "_bcopy", "func_800EFA4C", "func_800EFD24", "baphysics_set_terminal_velocity", "func_80802458_bsfirstp", "func_808024B0_bsfirstp", "func_80802534_bsfirstp", "func_80802560_bsfirstp", "func_80802594_bsfirstp", "func_808052A4_bsfirstp", "func_808052C8_bsfirstp", "func_8080549C_bsfirstp", "func_80805644_bsfirstp", "func_808057C8_bsfirstp", "func_80805F68_bsfirstp", "bsfirstp_entrypoint_27", "func_80806000_bsfirstp", "func_80806130_bsfirstp", "func_8080613C_bsfirstp", "func_80806148_bsfirstp", "func_80806170_bsfirstp", "func_808061AC_bsfirstp", "func_8080633C_bsfirstp", "func_8080649C_bsfirstp", "func_80806588_bsfirstp", "func_80806774_bsfirstp", "func_80809540_bsfirstp", "func_80809938_bsfirstp", "func_8080995C_bsfirstp"]
+inputs = [
+  { name = "player", type = "Mover*" },
+]
+notes = "Switches to the plain mode."
+
+[[function]]
+original = "func_80805F68_bsfirstp"
+rust = "reset_physics"
+b10 = "The vector helpers turn and scale a velocity: a component just above the smallest normal float gives a subnormal intermediate, which the console flushes and the port keeps (the effect listed for func_800EFB24, func_800EF368 and func_800EF334 in DEVIATIONS section 5). Unreachable through the callers: positions, velocities and speeds are world values."
+allow = ["baphysics_set_type", "baphysics_set_gravity", "baphysics_set_target_horizontal_velocity", "baphysics_get_target_horizontal_velocity", "baphysics_set_target_yaw", "func_8009BB18", "func_8009BB5C", "func_8009BC08", "func_8009B98C", "func_8009B7C0", "func_8009B4FC", "func_8009BC34", "baphysics_reset_gravity", "baphysics_reset_terminal_velocity", "func_800EEF94", "func_800EF368", "func_800EF334", "func_800EF04C", "func_800EFB24", "sqrtf", "func_800EE7F8", "func_800EF3DC", "func_800EFA20", "func_800EFCD8", "func_800EF934", "func_800EEFFC", "func_800F0E00", "func_800F0DC0", "func_800F122C", "func_800F0D50", "func_800F10B4", "mlAbsF", "func_800FF060", "func_800F2108", "func_800F212C", "func_800136D0", "func_80013728", "func_80013798", "func_800137D4", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_800138BC", "func_8001395C", "func_800139F8", "func_80013AA0", "func_80013AAC", "func_80013A5C", "func_80013A7C", "func_80013B70", "func_80013C48", "func_80013818", "func_80013ABC", "func_800A3280", "func_800F5F24", "yaw_get", "func_800F3BB0", "func_800F5A00", "func_8009C128", "_bcopy", "func_800EFA4C", "func_800EFD24", "baphysics_set_terminal_velocity", "func_80802458_bsfirstp", "func_808024B0_bsfirstp", "func_80802534_bsfirstp", "func_80802560_bsfirstp", "func_80802594_bsfirstp", "func_808052A4_bsfirstp", "func_808052C8_bsfirstp", "func_8080549C_bsfirstp", "func_80805644_bsfirstp", "func_808057C8_bsfirstp", "func_80805F48_bsfirstp", "bsfirstp_entrypoint_27", "func_80806000_bsfirstp", "func_80806130_bsfirstp", "func_8080613C_bsfirstp", "func_80806148_bsfirstp", "func_80806170_bsfirstp", "func_808061AC_bsfirstp", "func_8080633C_bsfirstp", "func_8080649C_bsfirstp", "func_80806588_bsfirstp", "func_80806774_bsfirstp", "func_80809540_bsfirstp", "func_80809938_bsfirstp", "func_8080995C_bsfirstp"]
+inputs = [
+  { name = "player", type = "Mover*" },
+]
+notes = "The physics block starts over."
+
+[[function]]
+original = "func_808061AC_bsfirstp"
+rust = "set_movement_mode"
+b10 = "The vector helpers turn and scale a velocity: a component just above the smallest normal float gives a subnormal intermediate, which the console flushes and the port keeps (the effect listed for func_800EFB24, func_800EF368 and func_800EF334 in DEVIATIONS section 5). Unreachable through the callers: positions, velocities and speeds are world values."
+allow = ["baphysics_set_type", "baphysics_set_gravity", "baphysics_set_target_horizontal_velocity", "baphysics_get_target_horizontal_velocity", "baphysics_set_target_yaw", "func_8009BB18", "func_8009BB5C", "func_8009BC08", "func_8009B98C", "func_8009B7C0", "func_8009B4FC", "func_8009BC34", "baphysics_reset_gravity", "baphysics_reset_terminal_velocity", "func_800EEF94", "func_800EF368", "func_800EF334", "func_800EF04C", "func_800EFB24", "sqrtf", "func_800EE7F8", "func_800EF3DC", "func_800EFA20", "func_800EFCD8", "func_800EF934", "func_800EEFFC", "func_800F0E00", "func_800F0DC0", "func_800F122C", "func_800F0D50", "func_800F10B4", "mlAbsF", "func_800FF060", "func_800F2108", "func_800F212C", "func_800136D0", "func_80013728", "func_80013798", "func_800137D4", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_800138BC", "func_8001395C", "func_800139F8", "func_80013AA0", "func_80013AAC", "func_80013A5C", "func_80013A7C", "func_80013B70", "func_80013C48", "func_80013818", "func_80013ABC", "func_800A3280", "func_800F5F24", "yaw_get", "func_800F3BB0", "func_800F5A00", "func_8009C128", "_bcopy", "func_800EFA4C", "func_800EFD24", "baphysics_set_terminal_velocity", "func_80802458_bsfirstp", "func_808024B0_bsfirstp", "func_80802534_bsfirstp", "func_80802560_bsfirstp", "func_80802594_bsfirstp", "func_808052A4_bsfirstp", "func_808052C8_bsfirstp", "func_8080549C_bsfirstp", "func_80805644_bsfirstp", "func_808057C8_bsfirstp", "func_80805F48_bsfirstp", "func_80805F68_bsfirstp", "bsfirstp_entrypoint_27", "func_80806000_bsfirstp", "func_80806130_bsfirstp", "func_8080613C_bsfirstp", "func_80806148_bsfirstp", "func_80806170_bsfirstp", "func_8080633C_bsfirstp", "func_8080649C_bsfirstp", "func_80806588_bsfirstp", "func_80806774_bsfirstp", "func_80809540_bsfirstp", "func_80809938_bsfirstp", "func_8080995C_bsfirstp"]
+inputs = [
+  { name = "player", type = "Mover*" },
+  { name = "mode", type = "i32", range = [0, 3], special = [0, 1, 2, 3] },
+]
+notes = "Gravity, physics type and the mode's own set-up."
+
+[[function]]
+original = "func_8080633C_bsfirstp"
+rust = "set_walk_targets"
+b10 = "The vector helpers turn and scale a velocity: a component just above the smallest normal float gives a subnormal intermediate, which the console flushes and the port keeps (the effect listed for func_800EFB24, func_800EF368 and func_800EF334 in DEVIATIONS section 5). Unreachable through the callers: positions, velocities and speeds are world values."
+allow = ["baphysics_set_type", "baphysics_set_gravity", "baphysics_set_target_horizontal_velocity", "baphysics_get_target_horizontal_velocity", "baphysics_set_target_yaw", "func_8009BB18", "func_8009BB5C", "func_8009BC08", "func_8009B98C", "func_8009B7C0", "func_8009B4FC", "func_8009BC34", "baphysics_reset_gravity", "baphysics_reset_terminal_velocity", "func_800EEF94", "func_800EF368", "func_800EF334", "func_800EF04C", "func_800EFB24", "sqrtf", "func_800EE7F8", "func_800EF3DC", "func_800EFA20", "func_800EFCD8", "func_800EF934", "func_800EEFFC", "func_800F0E00", "func_800F0DC0", "func_800F122C", "func_800F0D50", "func_800F10B4", "mlAbsF", "func_800FF060", "func_800F2108", "func_800F212C", "func_800136D0", "func_80013728", "func_80013798", "func_800137D4", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_800138BC", "func_8001395C", "func_800139F8", "func_80013AA0", "func_80013AAC", "func_80013A5C", "func_80013A7C", "func_80013B70", "func_80013C48", "func_80013818", "func_80013ABC", "func_800A3280", "func_800F5F24", "yaw_get", "func_800F3BB0", "func_800F5A00", "func_8009C128", "_bcopy", "func_800EFA4C", "func_800EFD24", "baphysics_set_terminal_velocity", "func_80802458_bsfirstp", "func_808024B0_bsfirstp", "func_80802534_bsfirstp", "func_80802560_bsfirstp", "func_80802594_bsfirstp", "func_808052A4_bsfirstp", "func_808052C8_bsfirstp", "func_8080549C_bsfirstp", "func_80805644_bsfirstp", "func_808057C8_bsfirstp", "func_80805F48_bsfirstp", "func_80805F68_bsfirstp", "bsfirstp_entrypoint_27", "func_80806000_bsfirstp", "func_80806130_bsfirstp", "func_8080613C_bsfirstp", "func_80806148_bsfirstp", "func_80806170_bsfirstp", "func_808061AC_bsfirstp", "func_8080649C_bsfirstp", "func_80806588_bsfirstp", "func_80806774_bsfirstp", "func_80809540_bsfirstp", "func_80809938_bsfirstp", "func_8080995C_bsfirstp"]
+inputs = [
+  { name = "player", type = "Mover*" },
+  { name = "scale", type = "f32", range = [0.0, 2.0], special = [0.0, 1.0, 0.5] },
+]
+notes = "The walk's targets from the stick and the profile."
+
+[[function]]
+original = "func_80806774_bsfirstp"
+rust = "stop_walk"
+b10 = "The vector helpers turn and scale a velocity: a component just above the smallest normal float gives a subnormal intermediate, which the console flushes and the port keeps (the effect listed for func_800EFB24, func_800EF368 and func_800EF334 in DEVIATIONS section 5). Unreachable through the callers: positions, velocities and speeds are world values."
+allow = ["baphysics_set_type", "baphysics_set_gravity", "baphysics_set_target_horizontal_velocity", "baphysics_get_target_horizontal_velocity", "baphysics_set_target_yaw", "func_8009BB18", "func_8009BB5C", "func_8009BC08", "func_8009B98C", "func_8009B7C0", "func_8009B4FC", "func_8009BC34", "baphysics_reset_gravity", "baphysics_reset_terminal_velocity", "func_800EEF94", "func_800EF368", "func_800EF334", "func_800EF04C", "func_800EFB24", "sqrtf", "func_800EE7F8", "func_800EF3DC", "func_800EFA20", "func_800EFCD8", "func_800EF934", "func_800EEFFC", "func_800F0E00", "func_800F0DC0", "func_800F122C", "func_800F0D50", "func_800F10B4", "mlAbsF", "func_800FF060", "func_800F2108", "func_800F212C", "func_800136D0", "func_80013728", "func_80013798", "func_800137D4", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_800138BC", "func_8001395C", "func_800139F8", "func_80013AA0", "func_80013AAC", "func_80013A5C", "func_80013A7C", "func_80013B70", "func_80013C48", "func_80013818", "func_80013ABC", "func_800A3280", "func_800F5F24", "yaw_get", "func_800F3BB0", "func_800F5A00", "func_8009C128", "_bcopy", "func_800EFA4C", "func_800EFD24", "baphysics_set_terminal_velocity", "func_80802458_bsfirstp", "func_808024B0_bsfirstp", "func_80802534_bsfirstp", "func_80802560_bsfirstp", "func_80802594_bsfirstp", "func_808052A4_bsfirstp", "func_808052C8_bsfirstp", "func_8080549C_bsfirstp", "func_80805644_bsfirstp", "func_808057C8_bsfirstp", "func_80805F48_bsfirstp", "func_80805F68_bsfirstp", "bsfirstp_entrypoint_27", "func_80806000_bsfirstp", "func_80806130_bsfirstp", "func_8080613C_bsfirstp", "func_80806148_bsfirstp", "func_80806170_bsfirstp", "func_808061AC_bsfirstp", "func_8080633C_bsfirstp", "func_8080649C_bsfirstp", "func_80806588_bsfirstp", "func_80809540_bsfirstp", "func_80809938_bsfirstp", "func_8080995C_bsfirstp"]
+inputs = [
+  { name = "player", type = "Mover*" },
+]
+notes = "No horizontal motion, no side speed."
+
+[[function]]
+original = "bsfirstp_entrypoint_27"
+rust = "update_first_person_movement"
+b10 = "The vector helpers turn and scale a velocity: a component just above the smallest normal float gives a subnormal intermediate, which the console flushes and the port keeps (the effect listed for func_800EFB24, func_800EF368 and func_800EF334 in DEVIATIONS section 5). Unreachable through the callers: positions, velocities and speeds are world values."
+allow = ["baphysics_set_type", "baphysics_set_gravity", "baphysics_set_target_horizontal_velocity", "baphysics_get_target_horizontal_velocity", "baphysics_set_target_yaw", "func_8009BB18", "func_8009BB5C", "func_8009BC08", "func_8009B98C", "func_8009B7C0", "func_8009B4FC", "func_8009BC34", "baphysics_reset_gravity", "baphysics_reset_terminal_velocity", "func_800EEF94", "func_800EF368", "func_800EF334", "func_800EF04C", "func_800EFB24", "sqrtf", "func_800EE7F8", "func_800EF3DC", "func_800EFA20", "func_800EFCD8", "func_800EF934", "func_800EEFFC", "func_800F0E00", "func_800F0DC0", "func_800F122C", "func_800F0D50", "func_800F10B4", "mlAbsF", "func_800FF060", "func_800F2108", "func_800F212C", "func_800136D0", "func_80013728", "func_80013798", "func_800137D4", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_800138BC", "func_8001395C", "func_800139F8", "func_80013AA0", "func_80013AAC", "func_80013A5C", "func_80013A7C", "func_80013B70", "func_80013C48", "func_80013818", "func_80013ABC", "func_800A3280", "func_800F5F24", "yaw_get", "func_800F3BB0", "func_800F5A00", "func_8009C128", "_bcopy", "func_800EFA4C", "func_800EFD24", "baphysics_set_terminal_velocity", "func_80802458_bsfirstp", "func_808024B0_bsfirstp", "func_80802534_bsfirstp", "func_80802560_bsfirstp", "func_80802594_bsfirstp", "func_808052A4_bsfirstp", "func_808052C8_bsfirstp", "func_8080549C_bsfirstp", "func_80805644_bsfirstp", "func_808057C8_bsfirstp", "func_80805F48_bsfirstp", "func_80805F68_bsfirstp", "func_80806000_bsfirstp", "func_80806130_bsfirstp", "func_8080613C_bsfirstp", "func_80806148_bsfirstp", "func_80806170_bsfirstp", "func_808061AC_bsfirstp", "func_8080633C_bsfirstp", "func_8080649C_bsfirstp", "func_80806588_bsfirstp", "func_80806774_bsfirstp", "func_80809540_bsfirstp", "func_80809938_bsfirstp", "func_8080995C_bsfirstp"]
+inputs = [
+  { name = "player", type = "MoverOrbit*" },
+]
+stubs = [
+  { callee = "func_800D9004", returns = "f32", value = "random" },
+]
+notes = "The mode's step, then the velocity relative to the facing."
+
+[[function]]
+original = "func_80806000_bsfirstp"
+rust = "update_relative_velocity"
+b10 = "The vector helpers turn and scale a velocity: a component just above the smallest normal float gives a subnormal intermediate, which the console flushes and the port keeps (the effect listed for func_800EFB24, func_800EF368 and func_800EF334 in DEVIATIONS section 5). Unreachable through the callers: positions, velocities and speeds are world values."
+allow = ["baphysics_set_type", "baphysics_set_gravity", "baphysics_set_target_horizontal_velocity", "baphysics_get_target_horizontal_velocity", "baphysics_set_target_yaw", "func_8009BB18", "func_8009BB5C", "func_8009BC08", "func_8009B98C", "func_8009B7C0", "func_8009B4FC", "func_8009BC34", "baphysics_reset_gravity", "baphysics_reset_terminal_velocity", "func_800EEF94", "func_800EF368", "func_800EF334", "func_800EF04C", "func_800EFB24", "sqrtf", "func_800EE7F8", "func_800EF3DC", "func_800EFA20", "func_800EFCD8", "func_800EF934", "func_800EEFFC", "func_800F0E00", "func_800F0DC0", "func_800F122C", "func_800F0D50", "func_800F10B4", "mlAbsF", "func_800FF060", "func_800F2108", "func_800F212C", "func_800136D0", "func_80013728", "func_80013798", "func_800137D4", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_800138BC", "func_8001395C", "func_800139F8", "func_80013AA0", "func_80013AAC", "func_80013A5C", "func_80013A7C", "func_80013B70", "func_80013C48", "func_80013818", "func_80013ABC", "func_800A3280", "func_800F5F24", "yaw_get", "func_800F3BB0", "func_800F5A00", "func_8009C128", "_bcopy", "func_800EFA4C", "func_800EFD24", "baphysics_set_terminal_velocity", "func_80802458_bsfirstp", "func_808024B0_bsfirstp", "func_80802534_bsfirstp", "func_80802560_bsfirstp", "func_80802594_bsfirstp", "func_808052A4_bsfirstp", "func_808052C8_bsfirstp", "func_8080549C_bsfirstp", "func_80805644_bsfirstp", "func_808057C8_bsfirstp", "func_80805F48_bsfirstp", "func_80805F68_bsfirstp", "bsfirstp_entrypoint_27", "func_80806130_bsfirstp", "func_8080613C_bsfirstp", "func_80806148_bsfirstp", "func_80806170_bsfirstp", "func_808061AC_bsfirstp", "func_8080633C_bsfirstp", "func_8080649C_bsfirstp", "func_80806588_bsfirstp", "func_80806774_bsfirstp", "func_80809540_bsfirstp", "func_80809938_bsfirstp", "func_8080995C_bsfirstp"]
+inputs = [
+  { name = "player", type = "Mover*" },
+]
+notes = "The velocity in the frame of the facing."
+
+[[function]]
+original = "func_80806130_bsfirstp"
+rust = "relative_angle"
+returns = "f32"
+b10 = "The vector helpers turn and scale a velocity: a component just above the smallest normal float gives a subnormal intermediate, which the console flushes and the port keeps (the effect listed for func_800EFB24, func_800EF368 and func_800EF334 in DEVIATIONS section 5). Unreachable through the callers: positions, velocities and speeds are world values."
+allow = ["baphysics_set_type", "baphysics_set_gravity", "baphysics_set_target_horizontal_velocity", "baphysics_get_target_horizontal_velocity", "baphysics_set_target_yaw", "func_8009BB18", "func_8009BB5C", "func_8009BC08", "func_8009B98C", "func_8009B7C0", "func_8009B4FC", "func_8009BC34", "baphysics_reset_gravity", "baphysics_reset_terminal_velocity", "func_800EEF94", "func_800EF368", "func_800EF334", "func_800EF04C", "func_800EFB24", "sqrtf", "func_800EE7F8", "func_800EF3DC", "func_800EFA20", "func_800EFCD8", "func_800EF934", "func_800EEFFC", "func_800F0E00", "func_800F0DC0", "func_800F122C", "func_800F0D50", "func_800F10B4", "mlAbsF", "func_800FF060", "func_800F2108", "func_800F212C", "func_800136D0", "func_80013728", "func_80013798", "func_800137D4", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_800138BC", "func_8001395C", "func_800139F8", "func_80013AA0", "func_80013AAC", "func_80013A5C", "func_80013A7C", "func_80013B70", "func_80013C48", "func_80013818", "func_80013ABC", "func_800A3280", "func_800F5F24", "yaw_get", "func_800F3BB0", "func_800F5A00", "func_8009C128", "_bcopy", "func_800EFA4C", "func_800EFD24", "baphysics_set_terminal_velocity", "func_80802458_bsfirstp", "func_808024B0_bsfirstp", "func_80802534_bsfirstp", "func_80802560_bsfirstp", "func_80802594_bsfirstp", "func_808052A4_bsfirstp", "func_808052C8_bsfirstp", "func_8080549C_bsfirstp", "func_80805644_bsfirstp", "func_808057C8_bsfirstp", "func_80805F48_bsfirstp", "func_80805F68_bsfirstp", "bsfirstp_entrypoint_27", "func_80806000_bsfirstp", "func_8080613C_bsfirstp", "func_80806148_bsfirstp", "func_80806170_bsfirstp", "func_808061AC_bsfirstp", "func_8080633C_bsfirstp", "func_8080649C_bsfirstp", "func_80806588_bsfirstp", "func_80806774_bsfirstp", "func_80809540_bsfirstp", "func_80809938_bsfirstp", "func_8080995C_bsfirstp"]
+inputs = [
+  { name = "player", type = "Mover*" },
+]
+notes = "The angle."
+
+[[function]]
+original = "func_8080613C_bsfirstp"
+rust = "relative_speed"
+returns = "f32"
+b10 = "The vector helpers turn and scale a velocity: a component just above the smallest normal float gives a subnormal intermediate, which the console flushes and the port keeps (the effect listed for func_800EFB24, func_800EF368 and func_800EF334 in DEVIATIONS section 5). Unreachable through the callers: positions, velocities and speeds are world values."
+allow = ["baphysics_set_type", "baphysics_set_gravity", "baphysics_set_target_horizontal_velocity", "baphysics_get_target_horizontal_velocity", "baphysics_set_target_yaw", "func_8009BB18", "func_8009BB5C", "func_8009BC08", "func_8009B98C", "func_8009B7C0", "func_8009B4FC", "func_8009BC34", "baphysics_reset_gravity", "baphysics_reset_terminal_velocity", "func_800EEF94", "func_800EF368", "func_800EF334", "func_800EF04C", "func_800EFB24", "sqrtf", "func_800EE7F8", "func_800EF3DC", "func_800EFA20", "func_800EFCD8", "func_800EF934", "func_800EEFFC", "func_800F0E00", "func_800F0DC0", "func_800F122C", "func_800F0D50", "func_800F10B4", "mlAbsF", "func_800FF060", "func_800F2108", "func_800F212C", "func_800136D0", "func_80013728", "func_80013798", "func_800137D4", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_800138BC", "func_8001395C", "func_800139F8", "func_80013AA0", "func_80013AAC", "func_80013A5C", "func_80013A7C", "func_80013B70", "func_80013C48", "func_80013818", "func_80013ABC", "func_800A3280", "func_800F5F24", "yaw_get", "func_800F3BB0", "func_800F5A00", "func_8009C128", "_bcopy", "func_800EFA4C", "func_800EFD24", "baphysics_set_terminal_velocity", "func_80802458_bsfirstp", "func_808024B0_bsfirstp", "func_80802534_bsfirstp", "func_80802560_bsfirstp", "func_80802594_bsfirstp", "func_808052A4_bsfirstp", "func_808052C8_bsfirstp", "func_8080549C_bsfirstp", "func_80805644_bsfirstp", "func_808057C8_bsfirstp", "func_80805F48_bsfirstp", "func_80805F68_bsfirstp", "bsfirstp_entrypoint_27", "func_80806000_bsfirstp", "func_80806130_bsfirstp", "func_80806148_bsfirstp", "func_80806170_bsfirstp", "func_808061AC_bsfirstp", "func_8080633C_bsfirstp", "func_8080649C_bsfirstp", "func_80806588_bsfirstp", "func_80806774_bsfirstp", "func_80809540_bsfirstp", "func_80809938_bsfirstp", "func_8080995C_bsfirstp"]
+inputs = [
+  { name = "player", type = "Mover*" },
+]
+notes = "The speed."
+
+[[function]]
+original = "func_80806148_bsfirstp"
+rust = "relative_velocity"
+allow = ["baphysics_set_type", "baphysics_set_gravity", "baphysics_set_target_horizontal_velocity", "baphysics_get_target_horizontal_velocity", "baphysics_set_target_yaw", "func_8009BB18", "func_8009BB5C", "func_8009BC08", "func_8009B98C", "func_8009B7C0", "func_8009B4FC", "func_8009BC34", "baphysics_reset_gravity", "baphysics_reset_terminal_velocity", "func_800EEF94", "func_800EF368", "func_800EF334", "func_800EF04C", "func_800EFB24", "sqrtf", "func_800EE7F8", "func_800EF3DC", "func_800EFA20", "func_800EFCD8", "func_800EF934", "func_800EEFFC", "func_800F0E00", "func_800F0DC0", "func_800F122C", "func_800F0D50", "func_800F10B4", "mlAbsF", "func_800FF060", "func_800F2108", "func_800F212C", "func_800136D0", "func_80013728", "func_80013798", "func_800137D4", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_800138BC", "func_8001395C", "func_800139F8", "func_80013AA0", "func_80013AAC", "func_80013A5C", "func_80013A7C", "func_80013B70", "func_80013C48", "func_80013818", "func_80013ABC", "func_800A3280", "func_800F5F24", "yaw_get", "func_800F3BB0", "func_800F5A00", "func_8009C128", "_bcopy", "func_800EFA4C", "func_800EFD24", "baphysics_set_terminal_velocity", "func_80802458_bsfirstp", "func_808024B0_bsfirstp", "func_80802534_bsfirstp", "func_80802560_bsfirstp", "func_80802594_bsfirstp", "func_808052A4_bsfirstp", "func_808052C8_bsfirstp", "func_8080549C_bsfirstp", "func_80805644_bsfirstp", "func_808057C8_bsfirstp", "func_80805F48_bsfirstp", "func_80805F68_bsfirstp", "bsfirstp_entrypoint_27", "func_80806000_bsfirstp", "func_80806130_bsfirstp", "func_8080613C_bsfirstp", "func_80806170_bsfirstp", "func_808061AC_bsfirstp", "func_8080633C_bsfirstp", "func_8080649C_bsfirstp", "func_80806588_bsfirstp", "func_80806774_bsfirstp", "func_80809540_bsfirstp", "func_80809938_bsfirstp", "func_8080995C_bsfirstp"]
+inputs = [
+  { name = "player", type = "Mover*" },
+  { name = "out", type = "f32[3]", range = [-5.0, 5.0], special = [0.0] },
+]
+notes = "The velocity into the vector."
+
+[[function]]
+original = "func_80806170_bsfirstp"
+rust = "speed_fraction"
+returns = "f32"
+b10 = "The vector helpers turn and scale a velocity: a component just above the smallest normal float gives a subnormal intermediate, which the console flushes and the port keeps (the effect listed for func_800EFB24, func_800EF368 and func_800EF334 in DEVIATIONS section 5). Unreachable through the callers: positions, velocities and speeds are world values."
+allow = ["baphysics_set_type", "baphysics_set_gravity", "baphysics_set_target_horizontal_velocity", "baphysics_get_target_horizontal_velocity", "baphysics_set_target_yaw", "func_8009BB18", "func_8009BB5C", "func_8009BC08", "func_8009B98C", "func_8009B7C0", "func_8009B4FC", "func_8009BC34", "baphysics_reset_gravity", "baphysics_reset_terminal_velocity", "func_800EEF94", "func_800EF368", "func_800EF334", "func_800EF04C", "func_800EFB24", "sqrtf", "func_800EE7F8", "func_800EF3DC", "func_800EFA20", "func_800EFCD8", "func_800EF934", "func_800EEFFC", "func_800F0E00", "func_800F0DC0", "func_800F122C", "func_800F0D50", "func_800F10B4", "mlAbsF", "func_800FF060", "func_800F2108", "func_800F212C", "func_800136D0", "func_80013728", "func_80013798", "func_800137D4", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_800138BC", "func_8001395C", "func_800139F8", "func_80013AA0", "func_80013AAC", "func_80013A5C", "func_80013A7C", "func_80013B70", "func_80013C48", "func_80013818", "func_80013ABC", "func_800A3280", "func_800F5F24", "yaw_get", "func_800F3BB0", "func_800F5A00", "func_8009C128", "_bcopy", "func_800EFA4C", "func_800EFD24", "baphysics_set_terminal_velocity", "func_80802458_bsfirstp", "func_808024B0_bsfirstp", "func_80802534_bsfirstp", "func_80802560_bsfirstp", "func_80802594_bsfirstp", "func_808052A4_bsfirstp", "func_808052C8_bsfirstp", "func_8080549C_bsfirstp", "func_80805644_bsfirstp", "func_808057C8_bsfirstp", "func_80805F48_bsfirstp", "func_80805F68_bsfirstp", "bsfirstp_entrypoint_27", "func_80806000_bsfirstp", "func_80806130_bsfirstp", "func_8080613C_bsfirstp", "func_80806148_bsfirstp", "func_808061AC_bsfirstp", "func_8080633C_bsfirstp", "func_8080649C_bsfirstp", "func_80806588_bsfirstp", "func_80806774_bsfirstp", "func_80809540_bsfirstp", "func_80809938_bsfirstp", "func_8080995C_bsfirstp"]
+inputs = [
+  { name = "player", type = "Mover*" },
+  { name = "speed", type = "f32", range = [-3000.0, 3000.0], special = [0.0, -0.0, 1.0] },
+]
+notes = "A speed as a fraction of the top speed."
+
+[[function]]
+original = "func_8080649C_bsfirstp"
+rust = "strafe_step"
+b10 = "The vector helpers turn and scale a velocity: a component just above the smallest normal float gives a subnormal intermediate, which the console flushes and the port keeps (the effect listed for func_800EFB24, func_800EF368 and func_800EF334 in DEVIATIONS section 5). Unreachable through the callers: positions, velocities and speeds are world values."
+allow = ["baphysics_set_type", "baphysics_set_gravity", "baphysics_set_target_horizontal_velocity", "baphysics_get_target_horizontal_velocity", "baphysics_set_target_yaw", "func_8009BB18", "func_8009BB5C", "func_8009BC08", "func_8009B98C", "func_8009B7C0", "func_8009B4FC", "func_8009BC34", "baphysics_reset_gravity", "baphysics_reset_terminal_velocity", "func_800EEF94", "func_800EF368", "func_800EF334", "func_800EF04C", "func_800EFB24", "sqrtf", "func_800EE7F8", "func_800EF3DC", "func_800EFA20", "func_800EFCD8", "func_800EF934", "func_800EEFFC", "func_800F0E00", "func_800F0DC0", "func_800F122C", "func_800F0D50", "func_800F10B4", "mlAbsF", "func_800FF060", "func_800F2108", "func_800F212C", "func_800136D0", "func_80013728", "func_80013798", "func_800137D4", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_800138BC", "func_8001395C", "func_800139F8", "func_80013AA0", "func_80013AAC", "func_80013A5C", "func_80013A7C", "func_80013B70", "func_80013C48", "func_80013818", "func_80013ABC", "func_800A3280", "func_800F5F24", "yaw_get", "func_800F3BB0", "func_800F5A00", "func_8009C128", "_bcopy", "func_800EFA4C", "func_800EFD24", "baphysics_set_terminal_velocity", "func_80802458_bsfirstp", "func_808024B0_bsfirstp", "func_80802534_bsfirstp", "func_80802560_bsfirstp", "func_80802594_bsfirstp", "func_808052A4_bsfirstp", "func_808052C8_bsfirstp", "func_8080549C_bsfirstp", "func_80805644_bsfirstp", "func_808057C8_bsfirstp", "func_80805F48_bsfirstp", "func_80805F68_bsfirstp", "bsfirstp_entrypoint_27", "func_80806000_bsfirstp", "func_80806130_bsfirstp", "func_8080613C_bsfirstp", "func_80806148_bsfirstp", "func_80806170_bsfirstp", "func_808061AC_bsfirstp", "func_8080633C_bsfirstp", "func_80806588_bsfirstp", "func_80806774_bsfirstp", "func_80809540_bsfirstp", "func_80809938_bsfirstp", "func_8080995C_bsfirstp"]
+inputs = [
+  { name = "player", type = "Mover*" },
+]
+stubs = [
+  { callee = "func_800D9004", returns = "f32", value = "random" },
+]
+notes = "The side speed ramps and the work position moves."
+
+[[function]]
+original = "func_80806588_bsfirstp"
+rust = "orbit_step"
+b10 = "The vector helpers turn and scale a velocity: a component just above the smallest normal float gives a subnormal intermediate, which the console flushes and the port keeps (the effect listed for func_800EFB24, func_800EF368 and func_800EF334 in DEVIATIONS section 5). Unreachable through the callers: positions, velocities and speeds are world values."
+allow = ["baphysics_set_type", "baphysics_set_gravity", "baphysics_set_target_horizontal_velocity", "baphysics_get_target_horizontal_velocity", "baphysics_set_target_yaw", "func_8009BB18", "func_8009BB5C", "func_8009BC08", "func_8009B98C", "func_8009B7C0", "func_8009B4FC", "func_8009BC34", "baphysics_reset_gravity", "baphysics_reset_terminal_velocity", "func_800EEF94", "func_800EF368", "func_800EF334", "func_800EF04C", "func_800EFB24", "sqrtf", "func_800EE7F8", "func_800EF3DC", "func_800EFA20", "func_800EFCD8", "func_800EF934", "func_800EEFFC", "func_800F0E00", "func_800F0DC0", "func_800F122C", "func_800F0D50", "func_800F10B4", "mlAbsF", "func_800FF060", "func_800F2108", "func_800F212C", "func_800136D0", "func_80013728", "func_80013798", "func_800137D4", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_800138BC", "func_8001395C", "func_800139F8", "func_80013AA0", "func_80013AAC", "func_80013A5C", "func_80013A7C", "func_80013B70", "func_80013C48", "func_80013818", "func_80013ABC", "func_800A3280", "func_800F5F24", "yaw_get", "func_800F3BB0", "func_800F5A00", "func_8009C128", "_bcopy", "func_800EFA4C", "func_800EFD24", "baphysics_set_terminal_velocity", "func_80802458_bsfirstp", "func_808024B0_bsfirstp", "func_80802534_bsfirstp", "func_80802560_bsfirstp", "func_80802594_bsfirstp", "func_808052A4_bsfirstp", "func_808052C8_bsfirstp", "func_8080549C_bsfirstp", "func_80805644_bsfirstp", "func_808057C8_bsfirstp", "func_80805F48_bsfirstp", "func_80805F68_bsfirstp", "bsfirstp_entrypoint_27", "func_80806000_bsfirstp", "func_80806130_bsfirstp", "func_8080613C_bsfirstp", "func_80806148_bsfirstp", "func_80806170_bsfirstp", "func_808061AC_bsfirstp", "func_8080633C_bsfirstp", "func_8080649C_bsfirstp", "func_80806774_bsfirstp", "func_80809540_bsfirstp", "func_80809938_bsfirstp", "func_8080995C_bsfirstp"]
+inputs = [
+  { name = "player", type = "MoverOrbit*" },
+]
+stubs = [
+  { callee = "func_800D9004", returns = "f32", value = "random" },
+]
+notes = "The orbit's spring, place, velocity, target speed and yaw."
+
+[[function]]
+original = "func_80809540_bsfirstp"
+rust = "next_walk_zone"
+returns = "i32"
+b10 = "The vector helpers turn and scale a velocity: a component just above the smallest normal float gives a subnormal intermediate, which the console flushes and the port keeps (the effect listed for func_800EFB24, func_800EF368 and func_800EF334 in DEVIATIONS section 5). Unreachable through the callers: positions, velocities and speeds are world values."
+allow = ["baphysics_set_type", "baphysics_set_gravity", "baphysics_set_target_horizontal_velocity", "baphysics_get_target_horizontal_velocity", "baphysics_set_target_yaw", "func_8009BB18", "func_8009BB5C", "func_8009BC08", "func_8009B98C", "func_8009B7C0", "func_8009B4FC", "func_8009BC34", "baphysics_reset_gravity", "baphysics_reset_terminal_velocity", "func_800EEF94", "func_800EF368", "func_800EF334", "func_800EF04C", "func_800EFB24", "sqrtf", "func_800EE7F8", "func_800EF3DC", "func_800EFA20", "func_800EFCD8", "func_800EF934", "func_800EEFFC", "func_800F0E00", "func_800F0DC0", "func_800F122C", "func_800F0D50", "func_800F10B4", "mlAbsF", "func_800FF060", "func_800F2108", "func_800F212C", "func_800136D0", "func_80013728", "func_80013798", "func_800137D4", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_800138BC", "func_8001395C", "func_800139F8", "func_80013AA0", "func_80013AAC", "func_80013A5C", "func_80013A7C", "func_80013B70", "func_80013C48", "func_80013818", "func_80013ABC", "func_800A3280", "func_800F5F24", "yaw_get", "func_800F3BB0", "func_800F5A00", "func_8009C128", "_bcopy", "func_800EFA4C", "func_800EFD24", "baphysics_set_terminal_velocity", "func_80802458_bsfirstp", "func_808024B0_bsfirstp", "func_80802534_bsfirstp", "func_80802560_bsfirstp", "func_80802594_bsfirstp", "func_808052A4_bsfirstp", "func_808052C8_bsfirstp", "func_8080549C_bsfirstp", "func_80805644_bsfirstp", "func_808057C8_bsfirstp", "func_80805F48_bsfirstp", "func_80805F68_bsfirstp", "bsfirstp_entrypoint_27", "func_80806000_bsfirstp", "func_80806130_bsfirstp", "func_8080613C_bsfirstp", "func_80806148_bsfirstp", "func_80806170_bsfirstp", "func_808061AC_bsfirstp", "func_8080633C_bsfirstp", "func_8080649C_bsfirstp", "func_80806588_bsfirstp", "func_80806774_bsfirstp", "func_80809938_bsfirstp", "func_8080995C_bsfirstp"]
+inputs = [
+  { name = "player", type = "Mover*" },
+  { name = "zone", type = "i32", range = [0, 2], special = [0, 1, 2] },
+]
+notes = "The zone with a margin of five per cent."
+
+[[function]]
+original = "func_80809540_bsfirstp"
+rust = "next_walk_zone"
+returns = "i32"
+b10 = "The vector helpers turn and scale a velocity: a component just above the smallest normal float gives a subnormal intermediate, which the console flushes and the port keeps (the effect listed for func_800EFB24, func_800EF368 and func_800EF334 in DEVIATIONS section 5). Unreachable through the callers: positions, velocities and speeds are world values."
+allow = ["baphysics_set_type", "baphysics_set_gravity", "baphysics_set_target_horizontal_velocity", "baphysics_get_target_horizontal_velocity", "baphysics_set_target_yaw", "func_8009BB18", "func_8009BB5C", "func_8009BC08", "func_8009B98C", "func_8009B7C0", "func_8009B4FC", "func_8009BC34", "baphysics_reset_gravity", "baphysics_reset_terminal_velocity", "func_800EEF94", "func_800EF368", "func_800EF334", "func_800EF04C", "func_800EFB24", "sqrtf", "func_800EE7F8", "func_800EF3DC", "func_800EFA20", "func_800EFCD8", "func_800EF934", "func_800EEFFC", "func_800F0E00", "func_800F0DC0", "func_800F122C", "func_800F0D50", "func_800F10B4", "mlAbsF", "func_800FF060", "func_800F2108", "func_800F212C", "func_800136D0", "func_80013728", "func_80013798", "func_800137D4", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_800138BC", "func_8001395C", "func_800139F8", "func_80013AA0", "func_80013AAC", "func_80013A5C", "func_80013A7C", "func_80013B70", "func_80013C48", "func_80013818", "func_80013ABC", "func_800A3280", "func_800F5F24", "yaw_get", "func_800F3BB0", "func_800F5A00", "func_8009C128", "_bcopy", "func_800EFA4C", "func_800EFD24", "baphysics_set_terminal_velocity", "func_80802458_bsfirstp", "func_808024B0_bsfirstp", "func_80802534_bsfirstp", "func_80802560_bsfirstp", "func_80802594_bsfirstp", "func_808052A4_bsfirstp", "func_808052C8_bsfirstp", "func_8080549C_bsfirstp", "func_80805644_bsfirstp", "func_808057C8_bsfirstp", "func_80805F48_bsfirstp", "func_80805F68_bsfirstp", "bsfirstp_entrypoint_27", "func_80806000_bsfirstp", "func_80806130_bsfirstp", "func_8080613C_bsfirstp", "func_80806148_bsfirstp", "func_80806170_bsfirstp", "func_808061AC_bsfirstp", "func_8080633C_bsfirstp", "func_8080649C_bsfirstp", "func_80806588_bsfirstp", "func_80806774_bsfirstp", "func_80809938_bsfirstp", "func_8080995C_bsfirstp"]
+inputs = [
+  { name = "player", type = "MoverStill*" },
+  { name = "zone", type = "i32", range = [0, 2], special = [0, 1, 2] },
+]
+notes = "The zone's change at rest and near the run threshold."
+
+[[function]]
+original = "func_80809540_bsfirstp"
+rust = "next_walk_zone"
+returns = "i32"
+b10 = "The vector helpers turn and scale a velocity: a component just above the smallest normal float gives a subnormal intermediate, which the console flushes and the port keeps (the effect listed for func_800EFB24, func_800EF368 and func_800EF334 in DEVIATIONS section 5). Unreachable through the callers: positions, velocities and speeds are world values."
+allow = ["baphysics_set_type", "baphysics_set_gravity", "baphysics_set_target_horizontal_velocity", "baphysics_get_target_horizontal_velocity", "baphysics_set_target_yaw", "func_8009BB18", "func_8009BB5C", "func_8009BC08", "func_8009B98C", "func_8009B7C0", "func_8009B4FC", "func_8009BC34", "baphysics_reset_gravity", "baphysics_reset_terminal_velocity", "func_800EEF94", "func_800EF368", "func_800EF334", "func_800EF04C", "func_800EFB24", "sqrtf", "func_800EE7F8", "func_800EF3DC", "func_800EFA20", "func_800EFCD8", "func_800EF934", "func_800EEFFC", "func_800F0E00", "func_800F0DC0", "func_800F122C", "func_800F0D50", "func_800F10B4", "mlAbsF", "func_800FF060", "func_800F2108", "func_800F212C", "func_800136D0", "func_80013728", "func_80013798", "func_800137D4", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_800138BC", "func_8001395C", "func_800139F8", "func_80013AA0", "func_80013AAC", "func_80013A5C", "func_80013A7C", "func_80013B70", "func_80013C48", "func_80013818", "func_80013ABC", "func_800A3280", "func_800F5F24", "yaw_get", "func_800F3BB0", "func_800F5A00", "func_8009C128", "_bcopy", "func_800EFA4C", "func_800EFD24", "baphysics_set_terminal_velocity", "func_80802458_bsfirstp", "func_808024B0_bsfirstp", "func_80802534_bsfirstp", "func_80802560_bsfirstp", "func_80802594_bsfirstp", "func_808052A4_bsfirstp", "func_808052C8_bsfirstp", "func_8080549C_bsfirstp", "func_80805644_bsfirstp", "func_808057C8_bsfirstp", "func_80805F48_bsfirstp", "func_80805F68_bsfirstp", "bsfirstp_entrypoint_27", "func_80806000_bsfirstp", "func_80806130_bsfirstp", "func_8080613C_bsfirstp", "func_80806148_bsfirstp", "func_80806170_bsfirstp", "func_808061AC_bsfirstp", "func_8080633C_bsfirstp", "func_8080649C_bsfirstp", "func_80806588_bsfirstp", "func_80806774_bsfirstp", "func_80809938_bsfirstp", "func_8080995C_bsfirstp"]
+inputs = [
+  { name = "player", type = "MoverNear*" },
+  { name = "zone", type = "i32", range = [0, 2], special = [0, 1, 2] },
+]
+notes = "The zone's change at rest and near the run threshold."
+
+[[function]]
+original = "func_80809938_bsfirstp"
+rust = "turn_ratio"
+returns = "f32"
+b10 = "The vector helpers turn and scale a velocity: a component just above the smallest normal float gives a subnormal intermediate, which the console flushes and the port keeps (the effect listed for func_800EFB24, func_800EF368 and func_800EF334 in DEVIATIONS section 5). Unreachable through the callers: positions, velocities and speeds are world values."
+allow = ["baphysics_set_type", "baphysics_set_gravity", "baphysics_set_target_horizontal_velocity", "baphysics_get_target_horizontal_velocity", "baphysics_set_target_yaw", "func_8009BB18", "func_8009BB5C", "func_8009BC08", "func_8009B98C", "func_8009B7C0", "func_8009B4FC", "func_8009BC34", "baphysics_reset_gravity", "baphysics_reset_terminal_velocity", "func_800EEF94", "func_800EF368", "func_800EF334", "func_800EF04C", "func_800EFB24", "sqrtf", "func_800EE7F8", "func_800EF3DC", "func_800EFA20", "func_800EFCD8", "func_800EF934", "func_800EEFFC", "func_800F0E00", "func_800F0DC0", "func_800F122C", "func_800F0D50", "func_800F10B4", "mlAbsF", "func_800FF060", "func_800F2108", "func_800F212C", "func_800136D0", "func_80013728", "func_80013798", "func_800137D4", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_800138BC", "func_8001395C", "func_800139F8", "func_80013AA0", "func_80013AAC", "func_80013A5C", "func_80013A7C", "func_80013B70", "func_80013C48", "func_80013818", "func_80013ABC", "func_800A3280", "func_800F5F24", "yaw_get", "func_800F3BB0", "func_800F5A00", "func_8009C128", "_bcopy", "func_800EFA4C", "func_800EFD24", "baphysics_set_terminal_velocity", "func_80802458_bsfirstp", "func_808024B0_bsfirstp", "func_80802534_bsfirstp", "func_80802560_bsfirstp", "func_80802594_bsfirstp", "func_808052A4_bsfirstp", "func_808052C8_bsfirstp", "func_8080549C_bsfirstp", "func_80805644_bsfirstp", "func_808057C8_bsfirstp", "func_80805F48_bsfirstp", "func_80805F68_bsfirstp", "bsfirstp_entrypoint_27", "func_80806000_bsfirstp", "func_80806130_bsfirstp", "func_8080613C_bsfirstp", "func_80806148_bsfirstp", "func_80806170_bsfirstp", "func_808061AC_bsfirstp", "func_8080633C_bsfirstp", "func_8080649C_bsfirstp", "func_80806588_bsfirstp", "func_80806774_bsfirstp", "func_80809540_bsfirstp", "func_8080995C_bsfirstp"]
+inputs = [
+  { name = "player", type = "Mover*" },
+]
+notes = "The turn's rate over the first parameter."
+
+[[function]]
+original = "func_8080995C_bsfirstp"
+rust = "init_turn"
+b10 = "The vector helpers turn and scale a velocity: a component just above the smallest normal float gives a subnormal intermediate, which the console flushes and the port keeps (the effect listed for func_800EFB24, func_800EF368 and func_800EF334 in DEVIATIONS section 5). Unreachable through the callers: positions, velocities and speeds are world values."
+allow = ["baphysics_set_type", "baphysics_set_gravity", "baphysics_set_target_horizontal_velocity", "baphysics_get_target_horizontal_velocity", "baphysics_set_target_yaw", "func_8009BB18", "func_8009BB5C", "func_8009BC08", "func_8009B98C", "func_8009B7C0", "func_8009B4FC", "func_8009BC34", "baphysics_reset_gravity", "baphysics_reset_terminal_velocity", "func_800EEF94", "func_800EF368", "func_800EF334", "func_800EF04C", "func_800EFB24", "sqrtf", "func_800EE7F8", "func_800EF3DC", "func_800EFA20", "func_800EFCD8", "func_800EF934", "func_800EEFFC", "func_800F0E00", "func_800F0DC0", "func_800F122C", "func_800F0D50", "func_800F10B4", "mlAbsF", "func_800FF060", "func_800F2108", "func_800F212C", "func_800136D0", "func_80013728", "func_80013798", "func_800137D4", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_800138BC", "func_8001395C", "func_800139F8", "func_80013AA0", "func_80013AAC", "func_80013A5C", "func_80013A7C", "func_80013B70", "func_80013C48", "func_80013818", "func_80013ABC", "func_800A3280", "func_800F5F24", "yaw_get", "func_800F3BB0", "func_800F5A00", "func_8009C128", "_bcopy", "func_800EFA4C", "func_800EFD24", "baphysics_set_terminal_velocity", "func_80802458_bsfirstp", "func_808024B0_bsfirstp", "func_80802534_bsfirstp", "func_80802560_bsfirstp", "func_80802594_bsfirstp", "func_808052A4_bsfirstp", "func_808052C8_bsfirstp", "func_8080549C_bsfirstp", "func_80805644_bsfirstp", "func_808057C8_bsfirstp", "func_80805F48_bsfirstp", "func_80805F68_bsfirstp", "bsfirstp_entrypoint_27", "func_80806000_bsfirstp", "func_80806130_bsfirstp", "func_8080613C_bsfirstp", "func_80806148_bsfirstp", "func_80806170_bsfirstp", "func_808061AC_bsfirstp", "func_8080633C_bsfirstp", "func_8080649C_bsfirstp", "func_80806588_bsfirstp", "func_80806774_bsfirstp", "func_80809540_bsfirstp", "func_80809938_bsfirstp"]
+inputs = [
+  { name = "player", type = "Mover*" },
+]
+notes = "The six turn parameters of the profile; no mode, no rate."

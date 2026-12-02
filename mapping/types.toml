@@ -27379,3 +27379,27 @@ origin = []
 source = "decomp"
 confidence = "high"
 summary = "The four keys around a time and the parameter of the time between the middle two. The original writes the four key indices through a pointer and returns the parameter; the port returns both."
+
+# Wave 4d, unit s5/movement (worker w3): the first person's movement tables.
+
+[[type]]
+name = "MovementTables"
+module = "bt_game::actors::player::states::first_person::movement"
+kind = "struct"
+size = "unknown"
+origin = []
+globals = ["src/overlays/bs/firstp.c:D_8080AFFC_bsfirstp", "src/overlays/bs/firstp.c:D_8080B02C_bsfirstp", "src/overlays/bs/firstp.c:D_8080B038_bsfirstp", "src/overlays/bs/firstp.c:D_8080B080_bsfirstp"]
+source = "porter"
+confidence = "high"
+summary = "The movement's per-character tables of the first person (ROM content), one row per character: the walk's two thresholds, the animation of the stop and the loops of the walk and of the run zone. No value is in the code (D-11, R-1.10); the world supplies the tables (`FirstPersonTables::movement`)."
+
+[[type]]
+name = "ZoneAnimation"
+module = "bt_game::actors::player::states::first_person::movement"
+kind = "struct"
+size = 0xC
+origin = []
+globals = ["src/overlays/bs/firstp.c:D_8080B038_bsfirstp", "src/overlays/bs/firstp.c:D_8080B080_bsfirstp"]
+source = "porter"
+confidence = "high"
+summary = "One row of a walk zone's table: the animation of the loop and its two durations (the slow and the fast one of the run)."

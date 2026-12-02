@@ -259,6 +259,8 @@ pub struct FirstPersonTables {
     pub reactions: Vec<Vec<ReactionSound>>,
     /// The view model's own tables.
     pub view_model: viewmodel::ViewModelTables,
+    /// The movement's own tables.
+    pub movement: movement::MovementTables,
 }
 
 /// One character's profile row (`D_8080ABF0`'s row: 35 words).
