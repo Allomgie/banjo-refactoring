@@ -1,0 +1,233 @@
+# Harness specification for bt_game_core::subsystems::combat::hit_table (docs/VERIFICATION.md §4;
+# plan `l9/combat.md`, wave 4d).
+#
+# overlays/gl/hittableDll.c (overlay glhittableDll): the table of hits.
+#
+#   glhittableDll_entrypoint_0    HitTable::build_row_index   each marker kind's first row
+#   glhittableDll_entrypoint_1    resolve_hit                 match, then send the hit (entry 4, then 3)
+#   glhittableDll_entrypoint_2    HitMatch::is_cell           neither sentinel
+#   glhittableDll_entrypoint_3    resolve_matched_hit         send a match's hit to both markers
+#   glhittableDll_entrypoint_4    match_hit                   the first column whose rule holds
+#   glhittableDll_entrypoint_5..10  HitTable::player_response .. reward   the six fields of a cell
+#   func_80800444_glhittableDll   attacker_kind               the rule on the attacker's kind
+#   func_808004D8_glhittableDll   attack_kind                 the rule on the attacker's attack
+#
+# State (the tables are ROM content, so no value of them is written here): D_8012C030 (the row of
+# each of the 920 marker kinds, 920 halfwords), D_80800530 (153 rows of 0x44 bytes) and the value
+# half of the 32 pairs of D_80802DD4 (the function half is code and is not declared). The row
+# index of a case is built from the case's rows (the adapter test's `populate`), so it agrees with
+# them; `_0` is given an index that disagrees and must rebuild it.
+#
+# Stubs: the player's attack query func_800F52B8 and transformation query func_800F64A4 (the rules'
+# calls) and the hit's dispatch func_800EB2DC (`_1`, `_3`). `func_800D8F40` (the index's getter)
+# runs for real.
+#
+# The domain is narrowed where the original reads past a table (the port stops with its message,
+# unit tests): a target marker kind of 920 or more (G1) and the field of a sentinel match (G2).
+#
+# The attack query answers 0 or 1.
+#
+# Verification kind: snapshot (R-6.5); confirmed: the functions read the three tables and the
+# markers and call the stubs.
+
+module = "bt_game_core::subsystems::combat::hit_table"
+tu = "overlays/gl/hittableDll.c"
+overlay = "glhittableDll"
+verification = "snapshot"
+callees = "tu"
+cases = 600
+
+# A marker: the actor slot (+0x1A, the actor index in bits 15..5) and the packed word (+0x24 and
+# +0x28, the kind in the top ten bits).
+[[layout]]
+name = "Marker"
+size = 0x30
+fields = [
+  { offset = 0x1A, type = "u16", name = "actor_slot", range = [0.0, 127.0], special = [0, 32, 64, 96] },
+  { offset = 0x24, type = "u32", name = "packed_high" },
+  { offset = 0x28, type = "u32", name = "packed_low" },
+]
+
+# The row of each marker kind (-1 for none).
+[[layout]]
+name = "RowIndex"
+size = 0x730
+fields = [
+  { offset = 0x0, type = "i16[920]", range = [-1.0, 152.0], special = [-1, 0] },
+]
+
+# A row of D_80800530: the marker kind, the default cell and 32 cells.
+[[layout]]
+name = "HitRow"
+size = 0x44
+fields = [
+  { offset = 0x0, type = "u16", name = "marker_kind", range = [0.0, 6.0] },
+  { offset = 0x2, type = "u16", name = "default", special = [0, 0, 0, 0x8000, 0x1000, 0x400, 0x80, 0x20, 4, 1, 0xFFFF] },
+  { offset = 0x4, type = "u16[32]", name = "cells", range = [0.0, 1.0], special = [0, 0, 0, 0xFFFF, 0x8000, 4] },
+]
+
+# A pair of D_80802DD4: the rule function (+0x0; the case holds the function the original's table
+# holds in that column, read from the build by the test) and the value the rule must answer.
+[[layout]]
+name = "RulePair"
+size = 0x8
+fields = [
+  { offset = 0x0, type = "fn", name = "rule", one_of = ["func_80800444_glhittableDll", "func_808004D8_glhittableDll"] },
+  { offset = 0x4, type = "i32", name = "value", range = [-1.0, 6.0], special = [-1, 0, 1, 6, 3] },
+]
+
+[[state]]
+name = "row_index"
+global = "D_8012C030"
+layout = "RowIndex"
+
+[[state]]
+name = "rows"
+global = "D_80800530_glhittableDll"
+layout = "HitRow"
+count = 153
+
+[[state]]
+name = "rule_pairs"
+global = "D_80802DD4_glhittableDll"
+layout = "RulePair"
+count = 32
+
+[[function]]
+original = "glhittableDll_entrypoint_0"
+rust = "HitTable::build_row_index"
+inputs = [
+]
+allow = ["func_800D8F40"]
+
+[[function]]
+original = "glhittableDll_entrypoint_1"
+rust = "resolve_hit"
+inputs = [
+  { name = "attacker", type = "Marker*" },
+  { name = "target", type = "Marker*" },
+]
+returns = "i32"
+allow = ["func_800D8F40", "func_80800444_glhittableDll", "func_808004D8_glhittableDll", "glhittableDll_entrypoint_4", "glhittableDll_entrypoint_3"]
+stubs = [
+  { callee = "func_800F52B8", args = ["i32", "ptr"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F64A4", args = ["i32", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800EB2DC", args = ["ptr", "ptr", "i32"] },
+]
+
+[[function]]
+original = "glhittableDll_entrypoint_2"
+rust = "HitMatch::is_cell"
+inputs = [
+  { name = "hit", type = "i32", special = [0, 1, -1, -2, 65536, 0x1F, 0x1000F, 0x98001F] },
+]
+returns = "i32"
+
+[[function]]
+original = "glhittableDll_entrypoint_3"
+rust = "resolve_matched_hit"
+inputs = [
+  { name = "attacker", type = "Marker*" },
+  { name = "target", type = "Marker*" },
+  { name = "hit", type = "i32", special = [0, 1, -1, -2, 65536, 0x1F, 0x1000F, 0x98001F] },
+]
+returns = "i32"
+allow = ["func_800D8F40", "func_80800444_glhittableDll", "func_808004D8_glhittableDll", "glhittableDll_entrypoint_4", "glhittableDll_entrypoint_3"]
+stubs = [
+  { callee = "func_800F52B8", args = ["i32", "ptr"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F64A4", args = ["i32", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800EB2DC", args = ["ptr", "ptr", "i32"] },
+]
+
+[[function]]
+original = "glhittableDll_entrypoint_4"
+rust = "match_hit"
+inputs = [
+  { name = "attacker", type = "Marker*" },
+  { name = "target", type = "Marker*" },
+]
+returns = "i32"
+allow = ["func_800D8F40", "func_80800444_glhittableDll", "func_808004D8_glhittableDll", "glhittableDll_entrypoint_4", "glhittableDll_entrypoint_3"]
+stubs = [
+  { callee = "func_800F52B8", args = ["i32", "ptr"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F64A4", args = ["i32", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800EB2DC", args = ["ptr", "ptr", "i32"] },
+]
+
+[[function]]
+original = "glhittableDll_entrypoint_5"
+rust = "HitTable::player_response"
+inputs = [
+  { name = "hit", type = "i32", range = [0.0, 33.0], special = [0, 1, 65536, 0x1F, 0x1000F, 0x98001F] },
+]
+returns = "i32"
+
+[[function]]
+original = "glhittableDll_entrypoint_6"
+rust = "HitTable::health_counter"
+inputs = [
+  { name = "hit", type = "i32", range = [0.0, 33.0], special = [0, 1, 65536, 0x1F, 0x1000F, 0x98001F] },
+]
+returns = "i32"
+
+[[function]]
+original = "glhittableDll_entrypoint_7"
+rust = "HitTable::knock_back"
+inputs = [
+  { name = "hit", type = "i32", range = [0.0, 33.0], special = [0, 1, 65536, 0x1F, 0x1000F, 0x98001F] },
+]
+returns = "i32"
+
+[[function]]
+original = "glhittableDll_entrypoint_8"
+rust = "HitTable::player_damage"
+inputs = [
+  { name = "hit", type = "i32", range = [0.0, 33.0], special = [0, 1, 65536, 0x1F, 0x1000F, 0x98001F] },
+]
+returns = "i32"
+
+[[function]]
+original = "glhittableDll_entrypoint_9"
+rust = "HitTable::damage"
+inputs = [
+  { name = "hit", type = "i32", range = [0.0, 33.0], special = [0, 1, 65536, 0x1F, 0x1000F, 0x98001F] },
+]
+returns = "i32"
+
+[[function]]
+original = "glhittableDll_entrypoint_10"
+rust = "HitTable::reward"
+inputs = [
+  { name = "hit", type = "i32", range = [0.0, 33.0], special = [0, 1, 65536, 0x1F, 0x1000F, 0x98001F] },
+]
+returns = "i32"
+
+[[function]]
+original = "func_80800444_glhittableDll"
+rust = "attacker_kind"
+inputs = [
+  { name = "attacker", type = "Marker*" },
+  { name = "target", type = "Marker*" },
+]
+returns = "i32"
+allow = ["func_800D8F40", "func_80800444_glhittableDll", "func_808004D8_glhittableDll", "glhittableDll_entrypoint_4", "glhittableDll_entrypoint_3"]
+stubs = [
+  { callee = "func_800F52B8", args = ["i32", "ptr"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F64A4", args = ["i32", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800EB2DC", args = ["ptr", "ptr", "i32"] },
+]
+
+[[function]]
+original = "func_808004D8_glhittableDll"
+rust = "attack_kind"
+inputs = [
+  { name = "attacker", type = "Marker*" },
+  { name = "target", type = "Marker*" },
+]
+returns = "i32"
+allow = ["func_800D8F40", "func_80800444_glhittableDll", "func_808004D8_glhittableDll", "glhittableDll_entrypoint_4", "glhittableDll_entrypoint_3"]
+stubs = [
+  { callee = "func_800F52B8", args = ["i32", "ptr"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F64A4", args = ["i32", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800EB2DC", args = ["ptr", "ptr", "i32"] },
+]

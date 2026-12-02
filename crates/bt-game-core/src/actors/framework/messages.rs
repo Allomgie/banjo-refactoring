@@ -23,6 +23,7 @@ use super::array::{ActorCursor, ActorIndex};
 use super::kind::{AnimationTableRef, actor_info};
 use super::markers::MarkerId;
 use super::world::ActorWorld;
+use crate::subsystems::combat::freeze::chunks::IceChunksRef;
 use bt_core::math::vec3::{Vec3, copy, distance_squared};
 
 /// A message id. The kinds' handlers have a default branch and the game
@@ -31,6 +32,9 @@ use bt_core::math::vec3::{Vec3, copy, distance_squared};
 pub struct Message(pub i32);
 
 impl Message {
+    /// Sent to an actor to dismiss it (message 0x4F; wave 4d's unit `l9/combat` names it under its
+    /// sender, P2-18; the receivers of wave 5 use it).
+    pub const DISMISS: Message = Message(0x4F);
     /// Sent to every actor before the framework removes them all.
     pub const REMOVING_ALL: Message = Message(0x93);
     /// Sent to an actor when the update first asks whether it is active.
@@ -105,6 +109,9 @@ pub enum ReplyRef {
     /// A kind's table of animations: the reply to message 0x99, which
     /// `func_80102394` asks for (`animation.md`; prepared for step K1).
     AnimationTable(AnimationTableRef),
+    /// The list of the pieces an ice block breaks into: the reply of a frozen kind to the message
+    /// that asks for them (`ICE_CHUNKS`; Q-4dL9-14, P3-20). The list is the content's.
+    IceChunks(IceChunksRef),
 }
 
 /// The three reply registers (`D_80135A70`, `D_80135A7C`, `D_80135A80`).

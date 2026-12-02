@@ -19984,16 +19984,6 @@ confidence = "medium"
 summary = "What a spawner hands to the kind's spawn hook: the original's word (the node prop's index plus one for a spawn from a placement; Q-4a-6, O5)."
 
 [[type]]
-name = "HitMatch"
-module = "bt_game::actors::framework"
-kind = "newtype"
-size = 0x4
-origin = []
-source = "decomp"
-confidence = "medium"
-summary = "What kind of hit reaches an actor: the result of the collision's entry 4, an index into the hit table of subsystems::combat (P1-14). Provisional here; the owner is 4d."
-
-[[type]]
 name = "CustomHits"
 module = "bt_game::actors::framework::kit::custom_hits"
 kind = "struct"
@@ -27586,3 +27576,79 @@ origin = []
 source = "porter"
 confidence = "medium"
 summary = "T7. A marker with the running number it had when it was stored (the pod's +0x08 and +0x0C); the number -1 never matches."
+
+# Wave 4d, l9/combat (worker w6): the combat state and the hit table.
+
+[[type]]
+name = "Combat"
+module = "bt_game::subsystems::combat"
+kind = "struct"
+size = "unknown"
+origin = []
+globals = ["src/core2/1EE27C0.c:D_8012460C"]
+source = "porter"
+confidence = "high"
+summary = "S-L9-1. The state of the combat subsystem: the hit table and the sound script a knocking hit plays (`D_8012460C`, initialised data naming the script)."
+
+[[type]]
+name = "HitTable"
+module = "bt_game::subsystems::combat::hit_table"
+kind = "struct"
+size = "unknown"
+origin = []
+globals = ["src/overlays/gl/hittableDll.c:D_80800530_glhittableDll", "src/overlays/gl/hittableDll.c:D_80802DD4_glhittableDll"]
+source = "porter"
+confidence = "high"
+summary = "T6. The hit table: the row of each of the 920 marker kinds (`D_8012C030`, built by entry 0), the 153 rows (`D_80800530`, ROM content) and the 32 rule pairs (`D_80802DD4`, ROM content: the test of each column, a `RuleTest`, and the value it must answer)."
+
+[[type]]
+name = "HitRow"
+module = "bt_game::subsystems::combat::hit_table"
+kind = "struct"
+size = 0x44
+origin = []
+globals = ["src/overlays/gl/hittableDll.c:D_80800530_glhittableDll"]
+source = "porter"
+confidence = "high"
+summary = "T7. One row of the hit table: the marker kind it serves, the default cell that is OR-ed into every cell, and the 32 cells (one per rule)."
+
+[[type]]
+name = "HitCell"
+module = "bt_game::subsystems::combat::hit_table"
+kind = "newtype"
+size = 0x2
+origin = []
+source = "porter"
+confidence = "high"
+summary = "T8. A cell of a hit-table row, one halfword read through six field views: bits 15 to 12 the player's response, 11 to 10 the health counter, 9 to 7 the knock back, 6 to 5 the damage to a player, 4 to 2 the damage, 1 to 0 the reward."
+
+[[type]]
+name = "RuleTest"
+module = "bt_game::subsystems::combat::hit_table"
+kind = "enum"
+size = 4
+origin = []
+globals = ["src/overlays/gl/hittableDll.c:D_80802DD4_glhittableDll"]
+source = "porter"
+confidence = "high"
+summary = "T9. The two tests a column of the hit table can make on the attacker, named by the function half of the pair table: the attacker's marker kind (`func_80800444`) or the attacking player's attack kind (`func_808004D8`)."
+
+[[type]]
+name = "IceChunksRef"
+module = "bt_game::subsystems::combat::freeze::chunks"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "porter"
+confidence = "medium"
+summary = "The reply a freeze message gives (`ReplyRef::IceChunks`): the list of the ice chunks of a frozen actor and their count. Placed here by the first user (l9/combat, for the reply register); the freeze unit gives it its rows."
+
+[[type]]
+name = "HitMatch"
+module = "bt_game::subsystems::combat::hit_table"
+kind = "newtype"
+size = 0x4
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "What kind of hit reaches an actor: the result of the hit table's entry 4, row in the high halfword and column in the low one, or one of the two sentinels (no row, no rule); an index into the hit table of subsystems::combat (P1-14)."

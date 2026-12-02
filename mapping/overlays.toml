@@ -18095,11 +18095,11 @@ summary = "Hit/interaction table: 153 rows of 0x44 bytes, one per hittable actor
 confidence = "medium"
 evidence = "func_800D8F40 (core2/1EB2130) supplies the 920-entry s16 index; marker hit id read from marker+0x24 >> 22; func_800EB2DC (core2/1EC3810 marker collision-callback dispatch) called in both directions. Callers: core2/1E67DA0 (player marker collision), core2/1EE27C0 (actor damage), su/egg, su/freezy, gs/worldDll (0). Bitfield variants in entrypoints 6..10 (2/3-bit fields at bit 4, 6, 9, 11, 14) OR the row default with the cell value."
 merge_with = ["core2/1EE27C0.c"]
-rust_notes = "Load the table as data (`struct HitRow { kind: u16, default: HitCell, cells: [HitCell; 32] }` with HitCell as a decoded struct instead of five bitfield getters). Rules become an `enum AttackRule` with a `matches(attacker, target)` fn; the packed (row,col) i32 becomes `Option<HitMatch>` and the -2 'no rule' case its own variant."
+rust_notes = "Load the table as data (`struct HitRow { kind: u16, default: HitCell, cells: [HitCell; 32] }` with HitCell as a decoded struct instead of five bitfield getters). Rules become an `enum AttackRule` with a `matches(attacker, target)` fn; the packed (row,col) i32 becomes `Option<HitMatch>` and the -2 'no rule' case its own variant. Wave 4d (worker w6, plan l9/combat.md) ports all 13 functions as bt_game_core::subsystems::combat::hit_table: HitTable (the rows and the rule values as ROM content) with build_row_index, the six field getters, match_hit, resolve_hit, resolve_matched_hit, HitMatch::is_cell and the two rule tests attacker_kind and attack_kind (specifications combat_hit_table.toml and its two variants with the attack query answering 6 and 3, 1200 cases per entry, 0 mismatches); the rule function of a column is RuleTest::of_column, checked against the build's own pair table by the oracle test."
 asm_only = []
 open_questions = "Names of the 20 attack kinds (values of 1E68670 func_8008EF3C) and of the 12 hit ids used as rule values in D_80802DD4. func_80800444 also rejects attack kind 6 / player flags 0x42000; the meaning of kind 6 (states 0x1A-0x1E/0xA4/0xA5) is unconfirmed."
 asm_review_note = "func_808004D8 is the 'attacker attack kind' classifier. The rule table D_80802DD4 is 32 {fn, value} pairs: 20 use func_808004D8 and 12 use func_80800444 (attacker hit id), per ovl_reloc_addrs. This answers where the 32 rule predicates live."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
