@@ -4,7 +4,7 @@
 
 decomp_commit = "3b88d228422c90f43051d76cdeb2c30d6eb7e2f3"
 definitions = 3515
-counts = { alias = 674, anonymous = 187, canonical = 379, cast_view = 19, kind_state = 7, layout = 3, local_data = 37, private = 2014, shared = 195 }
+counts = { alias = 674, anonymous = 187, canonical = 380, cast_view = 19, kind_state = 7, layout = 3, local_data = 37, private = 2015, shared = 193 }
 
 local = [
   { file = "include/bs.h", line = 6, name = "BsScriptType", kind = "enum", size = 0x4, class = "canonical", of = "StateScriptKind", module = "unknown", basis = "types.toml" },
@@ -1431,7 +1431,7 @@ local = [
   { file = "src/overlays/ba/playerstate.h", line = 75, kind = "union", size = 0x4, class = "anonymous", module = "unknown", basis = "no name; part of another definition or a variable" },
   { file = "src/overlays/ba/playerstate.h", line = 79, kind = "union", size = 0x4, class = "anonymous", module = "unknown", basis = "no name; part of another definition or a variable" },
   { file = "src/overlays/ba/preload.c", line = 6, name = "PreloadAnimation", kind = "struct", size = 0x4, class = "private", module = "bt_game::actors::player::appearance", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/ba/pulse.c", line = 6, name = "PlayerPulseState", kind = "struct", size = 0xC, class = "shared", group = "pulse.c:PlayerPulseState", module = "bt_game::actors::transformations::detonator", basis = "same layout in 2 TUs" },
+  { file = "src/overlays/ba/pulse.c", line = 6, name = "PlayerPulseState", kind = "struct", size = 0xC, class = "canonical", of = "DetonatorPulse", module = "bt_game::actors::transformations::detonator", basis = "types.toml" },
   { file = "src/overlays/ba/pulse.c", line = 12, name = "PlayerPulseOwner", kind = "struct", size = 0xEC, class = "private", module = "bt_game::actors::transformations::detonator", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/ba/react.c", line = 5, name = "ReactEnt", kind = "struct", size = 0x10, class = "private", module = "bt_game::actors::player::collision::knockback", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/ba/roll.h", line = 8, name = "BaRoll", kind = "struct", size = 0x10, class = "canonical", of = "Roll", module = "unknown", basis = "types.toml" },
@@ -1444,7 +1444,7 @@ local = [
   { file = "src/overlays/ba/snowll.c", line = 70, name = "SnowballRoll", kind = "struct", size = 0x29, class = "private", module = "bt_game::actors::transformations::snowball", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/ba/spin.c", line = 7, name = "Broad42SpinState", kind = "struct", size = 0x8, class = "shared", group = "attract.c:AttractState_gsattract_entrypoint_1", module = "bt_game::actors::player::collision::knockback", basis = "same layout in 3 TUs" },
   { file = "src/overlays/ba/squash.c", line = 5, name = "SquashState1559", kind = "struct", size = 0xC, class = "private", module = "bt_game::actors::player::appearance::squash", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/ba/squash.c", line = 13, name = "SquashState30", kind = "struct", size = 0xC, class = "shared", group = "pulse.c:PlayerPulseState", module = "bt_game::actors::player::appearance::squash", basis = "same layout in 2 TUs" },
+  { file = "src/overlays/ba/squash.c", line = 13, name = "SquashState30", kind = "struct", size = 0xC, class = "private", module = "bt_game::actors::player::appearance::squash", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/ba/statemem.c", line = 6, name = "BastateMem", kind = "struct", size = 0x18C, class = "private", module = "bt_game::actors::player::state_machine::state_memory", split_tu = true, basis = "no evidence that it views a shared type" },
   { file = "src/overlays/ba/statetimer.h", line = 10, name = "BaStateTimer", kind = "struct", size = 0x9, class = "canonical", of = "StateCountdownTimer", module = "unknown", basis = "types.toml" },
   { file = "src/overlays/ba/statetimer.h", line = 16, name = "BaStateTimerList", kind = "struct", class = "canonical", of = "StateTimers", module = "unknown", basis = "types.toml" },

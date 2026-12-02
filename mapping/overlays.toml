@@ -936,10 +936,10 @@ summary = "Oscillating pulse timer (PlayerState+0xE8): a value that ramps up and
 confidence = "medium"
 evidence = "Pure maths (func_800F10B4, func_800F13C4 fmod, dt). Only caller bs/tnt.c (the Detonator, Humba's Glitter Gulch Mine transformation, TRANSFORM_F_DETONATOR)."
 merge_with = []
-rust_notes = "A tiny ping-pong timer; could be a generic helper in bt_core::time."
+rust_notes = "A tiny ping-pong timer; could be a generic helper in bt_core::time. Wave 4d unit t1/detonator ported it as DetonatorPulse in bt_game::actors::transformations::detonator (fraction, restart, step); bapulse_entrypoint_0 (size) and _2 (empty) are dropped."
 asm_only = []
 open_questions = "world set from the Detonator being the GGM transformation; the code checks no map id."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -3704,10 +3704,10 @@ summary = "Player states of the Humba Wumba Detonator (TNT) transformation in Gl
 confidence = "high"
 evidence = "16 BsScript tables (bstnt_entrypoint_0/1/5/6/7/9/11..15); form hooks bstnt_entrypoint_2 (exit) / _3 (enter) guarded by state class 0xC (func_8009E74C/func_8009E77C) and _4 (per-frame flash: _bapulse_entrypoint_1/2/4, func_80092750 colour tint), _8 (B + func_800A1718()>=2, else error sound func_800FC660(0xF)) - all four called from overlays/bs/tntswim.c. Explosion: _bashake_entrypoint_0(3,2), sfx 0x413/0x504/0x693, emitters via func_800B5BE4(8) + func_800BABB8/func_800BBCB8 (bt_render::particles), func_800CA3F4 + func_800A4C48 camera-relative position. Targeted detonation: interrupt 0x42 stores func_80099A4C() actor at +0x164, then func_8010114C(actor, 6/5, ...) actor messages (1EDA900) and _bamovegoto_entrypoint_0/4/7/12/13. Water -> 0x111 (tntswim). Detonator is the Glitter Gulch Mine Humba form (TRANSFORM_F_DETONATOR in transformations.h)."
 merge_with = ["overlays/bs/tntswim.c"]
-rust_notes = "Each '<x>_entrypoint_N(type)' that returns D_xxx[type] is a 4-entry BsScript table {exit, enter, update, interrupt} (order confirmed by bstwirl's D_808002C0 = {end, init, update, func_8009AB78}); each table becomes one `impl PlayerStateBehaviour` (enter/update/exit/interrupt) keyed by its StateId; the table getter itself disappears. bstnt_entrypoint_2/3/4/8 are not states but form hooks -> `impl TransformationForm for Detonator { on_enter, on_exit, tick, can_detonate }` shared by tnt and tntswim states. The explosion-effect functions (func_808002AC/030C/04F8/0554/05F4) are data-driven emitter set-ups -> one `spawn_detonation_fx(pos)` using const emitter descriptors. Sub-phase in +0x15C -> enum."
+rust_notes = "Each '<x>_entrypoint_N(type)' that returns D_xxx[type] is a 4-entry BsScript table {exit, enter, update, interrupt} (order confirmed by bstwirl's D_808002C0 = {end, init, update, func_8009AB78}); each table becomes one `impl PlayerStateBehaviour` (enter/update/exit/interrupt) keyed by its StateId; the table getter itself disappears. bstnt_entrypoint_2/3/4/8 are not states but form hooks -> `impl TransformationForm for Detonator { on_enter, on_exit, tick, can_detonate }` shared by tnt and tntswim states. The explosion-effect functions (func_808002AC/030C/04F8/0554/05F4) are data-driven emitter set-ups -> one `spawn_detonation_fx(pos)` using const emitter descriptors. Sub-phase in +0x15C -> enum. Wave 4d unit t1/detonator ported it as bt_game::actors::transformations::detonator::states (the hooks `<state>_<script>`, the getters `<state>_hook`, the session and the blast); the empty func_80800060_bstnt is dropped."
 asm_only = []
 open_questions = "What func_800A1718 counts (detonations allowed / health?) and whether the explosion damages actors through message 5/6 only or also through an area attack in core2/1E68670."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 

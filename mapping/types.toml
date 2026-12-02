@@ -27652,3 +27652,66 @@ origin = []
 source = "decomp"
 confidence = "medium"
 summary = "What kind of hit reaches an actor: the result of the hit table's entry 4, row in the high halfword and column in the low one, or one of the two sentinels (no row, no rule); an index into the hit table of subsystems::combat (P1-14)."
+
+# Wave 4d, unit t1/detonator (TUs overlays/ba/pulse.c and overlays/bs/tnt.c): the fuse light's pulse and the phases
+# of the detonator's states.
+
+[[type]]
+name = "DetonatorPulse"
+module = "bt_game::actors::transformations::detonator"
+kind = "struct"
+size = 0xC
+origin = ["src/overlays/ba/pulse.c:PlayerPulseState"]
+source = "decomp"
+confidence = "high"
+summary = "PlayerState+0xE8: the fuse light's pulse of the detonator: a value that rises to the period and falls to 0, turning at each end, and the direction. Owner: overlays/ba/pulse.c."
+
+[[type]]
+name = "DetonatePhase"
+module = "bt_game::actors::transformations::detonator::states"
+kind = "enum"
+size = 0x4
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The phase word (+0x15C) of the self-detonation: done, lighting the fuse, spinning. A word beyond the three runs no arm."
+
+[[type]]
+name = "TargetPhase"
+module = "bt_game::actors::transformations::detonator::states"
+kind = "enum"
+size = 0x4
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The phase word (+0x15C) of the detonation at a target: approach the stand point, detonate."
+
+[[type]]
+name = "FallPhase"
+module = "bt_game::actors::transformations::detonator::states"
+kind = "enum"
+size = 0x4
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The phase word (+0x15C) of the fall: falling, landing, landed."
+
+[[type]]
+name = "JumpPhase"
+module = "bt_game::actors::transformations::detonator::states"
+kind = "enum"
+size = 0x4
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The phase word (+0x15C) of the jump: rising, hanging, landing, landed."
+
+[[type]]
+name = "HopPhase"
+module = "bt_game::actors::transformations::detonator::states"
+kind = "enum"
+size = 0x4
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The phase word (+0x15C) of the hop: done, rising, hanging, landing, landed."

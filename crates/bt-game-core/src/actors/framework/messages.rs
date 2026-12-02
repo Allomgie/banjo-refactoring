@@ -99,6 +99,13 @@ impl Message {
     /// Tells an actor it has been handed an item; the argument is the item
     /// (`func_80800224_subaddieitem`, step R-D, `g3/talk_control.md` C19).
     pub const ITEM_RECEIVED: Message = Message(0x2D);
+
+    /// The detonator asks a target for its stand point; the target answers in the reply vector
+    /// (`bs/tnt.c`; T1's protocol, P2-18; the receivers are wave 5's actors).
+    pub const TARGET_STAND_POINT: Message = Message(6);
+    /// The detonator tells a target to go off; the argument is the player's slot (`bs/tnt.c`;
+    /// P2-18).
+    pub const TARGET_DETONATE: Message = Message(5);
 }
 
 /// What the pointer register holds: what the replying kind chooses.
