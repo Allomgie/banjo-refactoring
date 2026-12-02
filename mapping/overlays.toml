@@ -21876,13 +21876,12 @@ summary = "Spline path follower component: a block with several channels of cont
 confidence = "high"
 evidence = "Callers ch/flysaucer.c and nc/pod/ucam.c (camera pod). Calls _mlspline_entrypoint_1/3/9/13 (overlays/ml/spline, pure maths), vector helpers 1EC8070. Layout: offsets at +0x68/+0x70, counts +0x78/+0x88/+0x89, flags +0x8A (1 = paused, 2 = loop), break bits +0x7E/+0x87."
 merge_with = ["overlays/su/splinet.c", "core2/1EAF950.c", "overlays/ml/spline.c"]
-rust_notes = "The self-relative offset layout becomes `SplineFollower { vec_channels: Vec<Vec<Vec3>>, scalar_channels: Vec<Vec<f32>>, progress, speed, flags }`; evaluation calls bt_core::math splines."
+rust_notes = "The self-relative offset layout becomes `SplineFollower { vec_channels: Vec<Vec<Vec3>>, scalar_channels: Vec<Vec<f32>>, progress, speed, flags }`; evaluation calls bt_core::math splines. Wave 4d: all 25 functions are ported in bt_game_core::subsystems::paths::spline_follower (SplineFollower with its methods, the key window, new_spline_follower_block; the constructor's three originals are SplineFollower::new); specification paths_spline_follower.toml, 0 mismatches in the oracle."
 asm_only = []
 open_questions = "The meaning of the +0x7E bitset (func_80800074). The role of the +0x3C -> +0x48 copy (previous sample of a vec3, probably for direction)."
 asm_review_note = "suspline_entrypoint_17 is the 'sample all channels' step. It has callers in ch/flysaucer and nc/pod/ucam (after advancing, before the ep3 reads). The +0x87 bits are angle-channel flags (func_800F0EF0 unwrap), not segment break bits."
-status = "planned"
+status = "ported"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::subsystems::paths::spline_follower"

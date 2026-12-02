@@ -1,0 +1,338 @@
+# Harness specification for bt_game_core::subsystems::paths::spline_follower
+# (docs/VERIFICATION.md section 4).
+#
+# Step 4d, unit l8/spline_follower (plan l8/spline_follower.md, section 9). The 25 functions of the
+# overlay suspline (overlays/su/spline.c): the spline follower, a record in its holder's block (a
+# header of 0x8C bytes and up to four vector and four scalar channels of `count` points behind it,
+# the channels' offsets and counts in the header).
+#
+# The block. The layout SplineBlock is the block of the largest follower (six points of four vector
+# and four scalar channels). The channel offsets are self-relative and depend on the counts, which a
+# generated struct cannot keep consistent, so the oracle test builds every case by hand
+# (tests/paths_spline_follower.rs): it draws the point count 1 to 6 and the channel counts 0 to 4,
+# writes the header's counts and the offset slots the way the original's constructor lays them out,
+# and keeps the channel indices (the path and the speed channel, the index of a channel getter)
+# inside the channel counts. Every other field is the generator's: random header floats, key bits
+# and flags (all 256 values), random points. The adapter reads the follower out of the object and
+# writes what the port changed back; the points are never changed.
+#
+# Overlays. The follower's evaluators are the overlay mlspline's (called through the loader stubs,
+# which the runner resolves, I14): they run for real on the original side (`allow`), as does the
+# frame time (func_800D8FF8, the state word D_8012C760), the vector helpers and the clamped remap.
+# The function pointer the stepper gets (the evaluator's derivative) is the loader stub's address:
+# it is the same on both sides. This specification lists both overlays under `overlays` (no primary
+# overlay): its entries run in the relocated overlay only, as the evaluators need the further
+# overlay mlspline (I20).
+#
+# Domain. The follower has at most four channels of each kind, a count of 1 to 6 (6 is the oracle's
+# room; the node camera's chains reach 61 nodes: the port has no limit), a progress of 0 to
+# just below 1 where a window is taken (a progress outside is a glitch candidate, G2), and a channel
+# index inside the channel counts (G3). A spline of one point has no linear evaluator (G4): the
+# cases that evaluate use two points or more.
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+
+module = "bt_game_core::subsystems::paths::spline_follower"
+tu = "overlays/su/spline.c"
+overlays = ["suspline", "mlspline"]
+verification = "snapshot"
+callees = "function"
+cases = 2000
+
+[[state]]
+name = "frame_time"
+global = "D_8012C760"
+type = "f32"
+range = [0.0, 0.05]
+special = [0.0, 0.01, 0.016666668, 0.033333335, 0.05]
+
+[[layout]]
+name = "SplineBlock"
+size = 0x20C
+fields = [
+  { offset = 0x00, type = "f32[12]", name = "vector_samples", range = [-1000.0, 1000.0], special = [0.0] },
+  { offset = 0x30, type = "f32[3]", name = "scalar_samples", range = [-1000.0, 1000.0], special = [0.0] },
+  { offset = 0x3C, type = "f32[3]", name = "position", range = [-1000.0, 1000.0], special = [0.0] },
+  { offset = 0x48, type = "f32[3]", name = "previous_position", range = [-1000.0, 1000.0], special = [0.0] },
+  { offset = 0x54, type = "f32", name = "speed_scale", range = [0.0, 4.0], special = [0.0, 0.05, 0.049999997, 0.050000004, 1.0] },
+  { offset = 0x58, type = "f32", name = "progress", range = [0.0, 0.99999994], special = [0.0, 0.25, 0.5, 0.75, 0.9899999499320984, 0.9900000095367432, 0.9900000691413879, 0.9998999238014221, 0.9998999834060669, 0.9999000430107117, 0.9999999403953552] },
+  { offset = 0x5C, type = "f32", name = "previous_progress", range = [-0.01, 1.0], special = [-0.01, 0.0, 0.5] },
+  { offset = 0x60, type = "f32", name = "speed", range = [0.0, 20.0], special = [0.0] },
+  { offset = 0x64, type = "f32", name = "step", range = [0.0, 1.0], special = [0.0, 0.01] },
+  { offset = 0x7A, type = "i16", name = "path_channel", range = [0.0, 3.0], special = [0, 1, 2, 3] },
+  { offset = 0x7C, type = "i16", name = "speed_channel", range = [0.0, 3.0], special = [0, 1, 2, 3] },
+  { offset = 0x7E, type = "u8[10]", name = "key_bits", range = [0.0, 255.0], special = [0, 255] },
+  { offset = 0x8A, type = "u8", name = "flags", range = [0.0, 255.0], special = [0, 1, 2, 3] },
+  { offset = 0x8B, type = "u8", name = "cut_jumped", range = [0.0, 255.0], special = [0, 1] },
+  { offset = 0x8C, type = "f32[96]", name = "points", range = [-1000.0, 1000.0], special = [0.0] },
+]
+
+[[layout]]
+name = "HolderActor"
+size = 4
+fields = [
+  { offset = 0, type = "u32", name = "tag" },
+]
+
+[[function]]
+original = "suspline_entrypoint_0"
+rust = "SplineFollower::set_cut_key"
+inputs = [
+  { name = "spline", type = "SplineBlock*" },
+  { name = "bit", type = "i32", range = [0.0, 79.0], special = [0, 1, 7, 8, 71, 72, 79] },
+  { name = "set", type = "i32", range = [0.0, 1.0], special = [0, 1, 2, -1] },
+]
+notes = "Sets or clears a bit of the key set at +0x7E; the bit is 0 to 79 (G1 beyond), the flag any word (nonzero sets)."
+
+[[function]]
+original = "func_80800074_suspline"
+rust = "SplineFollower::is_cut_key"
+returns = "i32"
+inputs = [
+  { name = "spline", type = "SplineBlock*" },
+  { name = "bit", type = "i32", range = [0.0, 79.0], special = [0, 1, 7, 8, 71, 72, 79] },
+]
+notes = "Tests a bit of the key set."
+
+[[function]]
+original = "func_808000B4_suspline"
+rust = "SplineFollower::unwraps_channel"
+returns = "i32"
+inputs = [
+  { name = "spline", type = "SplineBlock*" },
+  { name = "bit", type = "i32", range = [0.0, 7.0], special = [0, 1, 7] },
+]
+notes = "Tests the unwrap bit of a vector channel: bit 72 plus the channel of the key set."
+
+[[function]]
+original = "suspline_entrypoint_1"
+rust = "SplineFollower::is_finished"
+returns = "i32"
+inputs = [
+  { name = "spline", type = "SplineBlock*" },
+]
+notes = "The progress is 0.99 or more."
+
+[[function]]
+original = "suspline_entrypoint_2"
+rust = "SplineFollower::passed"
+returns = "i32"
+inputs = [
+  { name = "spline", type = "SplineBlock*" },
+  { name = "mark", type = "f32", range = [-0.01, 1.0], special = [0.0, 0.5, -0.01] },
+]
+notes = "The mark is in the previous progress (included) to the progress (excluded); the test sets the mark to the progress or the previous progress in a quarter of the cases each."
+
+[[function]]
+original = "suspline_entrypoint_3"
+rust = "SplineFollower::vector_sample"
+allow = ["mlspline:*", "func_800EE7F8", "func_800EFD24", "func_800F10B4", "func_800F0EF0", "func_800EECE0", "func_800EEAD4", "func_800D8FF8", "func_800F0D50", "func_800EFB24", "sqrtf", "mlAbsF", "func_800EEF94", "func_800EEFD4", "func_800EFFB4", "func_800EFA4C", "func_800EFA88", "func_800EEAA4", "func_800F1DF4", "func_800F1DCC", "func_800F1800", "func_800F1574", "func_800F0E00", "func_80800224_suspline", "func_80800074_suspline", "func_808000B4_suspline", "suspline_entrypoint_1", "suspline_entrypoint_18", "suspline_entrypoint_19", "func_80800C8C_suspline"]
+inputs = [
+  { name = "spline", type = "SplineBlock*" },
+  { name = "channel", type = "i32", range = [0.0, 3.0], special = [0, 1, 2, 3] },
+  { name = "out", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0] },
+]
+notes = "Copies the sample of a vector channel to the caller's vector; the record is its own array."
+
+[[function]]
+original = "suspline_entrypoint_4"
+rust = "SplineFollower::scalar"
+returns = "f32"
+inputs = [
+  { name = "spline", type = "SplineBlock*" },
+  { name = "channel", type = "i32", range = [0.0, 3.0], special = [0, 1, 2, 3] },
+]
+notes = "Channel 3 reads the position's x (O3)."
+
+[[function]]
+original = "suspline_entrypoint_5"
+rust = "SplineFollower::set_position"
+allow = ["mlspline:*", "func_800EE7F8", "func_800EFD24", "func_800F10B4", "func_800F0EF0", "func_800EECE0", "func_800EEAD4", "func_800D8FF8", "func_800F0D50", "func_800EFB24", "sqrtf", "mlAbsF", "func_800EEF94", "func_800EEFD4", "func_800EFFB4", "func_800EFA4C", "func_800EFA88", "func_800EEAA4", "func_800F1DF4", "func_800F1DCC", "func_800F1800", "func_800F1574", "func_800F0E00", "func_80800224_suspline", "func_80800074_suspline", "func_808000B4_suspline", "suspline_entrypoint_1", "suspline_entrypoint_18", "suspline_entrypoint_19", "func_80800C8C_suspline"]
+inputs = [
+  { name = "spline", type = "SplineBlock*" },
+  { name = "source", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0] },
+]
+notes = "Copies a position into the record."
+
+[[function]]
+original = "suspline_entrypoint_6"
+rust = "SplineFollower::progress"
+returns = "f32"
+inputs = [
+  { name = "spline", type = "SplineBlock*" },
+]
+notes = "The progress."
+
+[[function]]
+original = "suspline_entrypoint_7"
+rust = "SplineFollower::cut_jumped"
+returns = "u8"
+inputs = [
+  { name = "spline", type = "SplineBlock*" },
+]
+notes = "The byte at +0x8B as it is."
+
+[[function]]
+original = "suspline_entrypoint_8"
+rust = "SplineFollower::set_progress"
+inputs = [
+  { name = "spline", type = "SplineBlock*" },
+  { name = "progress", type = "f32", range = [-1.0, 2.0], special = [0.0, 1.0, -0.0] },
+]
+notes = "Stores the progress."
+
+[[function]]
+original = "suspline_entrypoint_9"
+rust = "SplineFollower::set_previous_progress"
+inputs = [
+  { name = "spline", type = "SplineBlock*" },
+  { name = "value", type = "f32", range = [-1.0, 2.0], special = [0.0, 1.0, -0.0] },
+]
+notes = "Stores the previous progress."
+
+[[function]]
+original = "suspline_entrypoint_10"
+rust = "SplineFollower::vector_channel"
+returns = "ptr"
+inputs = [
+  { name = "spline", type = "SplineBlock*" },
+  { name = "channel", type = "i32", range = [0.0, 3.0], special = [0, 1, 2, 3] },
+]
+notes = "The address of a vector channel's first point: the record plus the slot's offset (the test keeps the channel inside the channel count)."
+
+[[function]]
+original = "suspline_entrypoint_11"
+rust = "SplineFollower::scalar_channel"
+returns = "ptr"
+inputs = [
+  { name = "spline", type = "SplineBlock*" },
+  { name = "channel", type = "i32", range = [0.0, 3.0], special = [0, 1, 2, 3] },
+]
+notes = "The address of a scalar channel's first point (the test keeps the channel inside the channel count)."
+
+[[function]]
+original = "suspline_entrypoint_12"
+rust = "SplineFollower::set_flags"
+inputs = [
+  { name = "spline", type = "SplineBlock*" },
+  { name = "flags", type = "i32", range = [0.0, 255.0], special = [0, 1, 2, 3, 255, 256, -1] },
+]
+notes = "Stores the low byte of the flags word; no caller."
+
+[[function]]
+original = "func_80800224_suspline"
+rust = "SplineFollower::key_window"
+returns = "f32"
+allow = ["mlspline:*", "func_800EE7F8", "func_800EFD24", "func_800F10B4", "func_800F0EF0", "func_800EECE0", "func_800EEAD4", "func_800D8FF8", "func_800F0D50", "func_800EFB24", "sqrtf", "mlAbsF", "func_800EEF94", "func_800EEFD4", "func_800EFFB4", "func_800EFA4C", "func_800EFA88", "func_800EEAA4", "func_800F1DF4", "func_800F1DCC", "func_800F1800", "func_800F1574", "func_800F0E00", "func_80800224_suspline", "func_80800074_suspline", "func_808000B4_suspline", "suspline_entrypoint_1", "suspline_entrypoint_18", "suspline_entrypoint_19", "func_80800C8C_suspline"]
+traps = "float_to_int"
+inputs = [
+  { name = "spline", type = "SplineBlock*" },
+  { name = "progress", type = "f32[1]", range = [0.0, 0.99999994], special = [0.0, 0.25, 0.5, 0.75, 0.9899999499320984, 0.9900000095367432, 0.9900000691413879, 0.9998999238014221, 0.9998999834060669, 0.9999000430107117, 0.9999999403953552] },
+  { name = "keys", type = "i16[4]", range = [-100.0, 100.0], special = [0] },
+]
+notes = "The key window: the progress is read and written (a cut first key moves it), the four keys are written, the cut byte is written, the result is the parameter inside the segment (0.0 below four points, nothing written). Both the looping and the clamped case."
+
+[[function]]
+original = "suspline_entrypoint_13"
+rust = "SplineFollower::sample_speed"
+allow = ["mlspline:*", "func_800EE7F8", "func_800EFD24", "func_800F10B4", "func_800F0EF0", "func_800EECE0", "func_800EEAD4", "func_800D8FF8", "func_800F0D50", "func_800EFB24", "sqrtf", "mlAbsF", "func_800EEF94", "func_800EEFD4", "func_800EFFB4", "func_800EFA4C", "func_800EFA88", "func_800EEAA4", "func_800F1DF4", "func_800F1DCC", "func_800F1800", "func_800F1574", "func_800F0E00", "func_80800224_suspline", "func_80800074_suspline", "func_808000B4_suspline", "suspline_entrypoint_1", "suspline_entrypoint_18", "suspline_entrypoint_19", "func_80800C8C_suspline"]
+b10 = "a product or sum of the evaluator falls below the smallest normal float: the console flushes the subnormal result to zero, the port keeps it (B-10; the channels hold authored positions and speeds, and the speed scale and the step are not near 1e-38)"
+traps = "float_to_int"
+inputs = [
+  { name = "spline", type = "SplineBlock*" },
+]
+notes = "Samples the speed channel at the progress into +0x60; the frame time is the state word."
+
+[[function]]
+original = "suspline_entrypoint_14"
+rust = "SplineFollower::advance"
+allow = ["mlspline:*", "func_800EE7F8", "func_800EFD24", "func_800F10B4", "func_800F0EF0", "func_800EECE0", "func_800EEAD4", "func_800D8FF8", "func_800F0D50", "func_800EFB24", "sqrtf", "mlAbsF", "func_800EEF94", "func_800EEFD4", "func_800EFFB4", "func_800EFA4C", "func_800EFA88", "func_800EEAA4", "func_800F1DF4", "func_800F1DCC", "func_800F1800", "func_800F1574", "func_800F0E00", "func_80800224_suspline", "func_80800074_suspline", "func_808000B4_suspline", "suspline_entrypoint_1", "suspline_entrypoint_18", "suspline_entrypoint_19", "func_80800C8C_suspline"]
+budget = 200000000
+inputs = [
+  { name = "spline", type = "SplineBlock*" },
+]
+notes = "Advances the progress along the path channel by speed scale times step."
+
+[[function]]
+original = "suspline_entrypoint_15"
+rust = "SplineFollower::advance_by"
+allow = ["mlspline:*", "func_800EE7F8", "func_800EFD24", "func_800F10B4", "func_800F0EF0", "func_800EECE0", "func_800EEAD4", "func_800D8FF8", "func_800F0D50", "func_800EFB24", "sqrtf", "mlAbsF", "func_800EEF94", "func_800EEFD4", "func_800EFFB4", "func_800EFA4C", "func_800EFA88", "func_800EEAA4", "func_800F1DF4", "func_800F1DCC", "func_800F1800", "func_800F1574", "func_800F0E00", "func_80800224_suspline", "func_80800074_suspline", "func_808000B4_suspline", "suspline_entrypoint_1", "suspline_entrypoint_18", "suspline_entrypoint_19", "func_80800C8C_suspline"]
+budget = 200000000
+inputs = [
+  { name = "spline", type = "SplineBlock*" },
+  { name = "step", type = "f32", range = [-0.5, 0.5], special = [0.0, 0.001, -0.001, 0.1] },
+]
+notes = "As entry point 14 with the arc length passed in."
+
+[[function]]
+original = "suspline_entrypoint_16"
+rust = "SplineFollower::correct_speed"
+allow = ["mlspline:*", "func_800EE7F8", "func_800EFD24", "func_800F10B4", "func_800F0EF0", "func_800EECE0", "func_800EEAD4", "func_800D8FF8", "func_800F0D50", "func_800EFB24", "sqrtf", "mlAbsF", "func_800EEF94", "func_800EEFD4", "func_800EFFB4", "func_800EFA4C", "func_800EFA88", "func_800EEAA4", "func_800F1DF4", "func_800F1DCC", "func_800F1800", "func_800F1574", "func_800F0E00", "func_80800224_suspline", "func_80800074_suspline", "func_808000B4_suspline", "suspline_entrypoint_1", "suspline_entrypoint_18", "suspline_entrypoint_19", "func_80800C8C_suspline"]
+b10 = "a product or sum of the evaluator falls below the smallest normal float: the console flushes the subnormal result to zero, the port keeps it (B-10; the channels hold authored positions and speeds, and the speed scale and the step are not near 1e-38)"
+inputs = [
+  { name = "spline", type = "SplineBlock*" },
+]
+notes = "Corrects the speed scale towards a constant speed; the test makes the two positions equal in a quarter of the cases."
+
+[[function]]
+original = "suspline_entrypoint_17"
+rust = "SplineFollower::sample"
+allow = ["mlspline:*", "func_800EE7F8", "func_800EFD24", "func_800F10B4", "func_800F0EF0", "func_800EECE0", "func_800EEAD4", "func_800D8FF8", "func_800F0D50", "func_800EFB24", "sqrtf", "mlAbsF", "func_800EEF94", "func_800EEFD4", "func_800EFFB4", "func_800EFA4C", "func_800EFA88", "func_800EEAA4", "func_800F1DF4", "func_800F1DCC", "func_800F1800", "func_800F1574", "func_800F0E00", "func_80800224_suspline", "func_80800074_suspline", "func_808000B4_suspline", "suspline_entrypoint_1", "suspline_entrypoint_18", "suspline_entrypoint_19", "func_80800C8C_suspline"]
+b10 = "a product or sum of the evaluator falls below the smallest normal float: the console flushes the subnormal result to zero, the port keeps it (B-10; the channels hold authored positions and speeds, and the speed scale and the step are not near 1e-38)"
+traps = "float_to_int"
+inputs = [
+  { name = "spline", type = "SplineBlock*" },
+]
+notes = "Samples every channel at the progress (the window, the unwrap of the angle channels, the evaluator by count), the previous position and the clamp of the progress."
+
+[[function]]
+original = "suspline_entrypoint_18"
+rust = "SplineFollower::new"
+returns = "i32"
+inputs = [
+  { name = "count", type = "i32", range = [1.0, 6.0], special = [1, 2, 3, 4, 5, 6] },
+  { name = "vector_channels", type = "i32", range = [0.0, 4.0], special = [0, 1, 2, 3, 4] },
+  { name = "scalar_channels", type = "i32", range = [0.0, 4.0], special = [0, 1, 2, 3, 4] },
+]
+notes = "The size of the block: the header plus count points of each channel (the adapter derives it from the follower's channels). The count is unsigned in the original; the port takes 1 to 32767."
+
+[[function]]
+original = "func_80800C8C_suspline"
+rust = "SplineFollower::new"
+allow = ["mlspline:*", "func_800EE7F8", "func_800EFD24", "func_800F10B4", "func_800F0EF0", "func_800EECE0", "func_800EEAD4", "func_800D8FF8", "func_800F0D50", "func_800EFB24", "sqrtf", "mlAbsF", "func_800EEF94", "func_800EEFD4", "func_800EFFB4", "func_800EFA4C", "func_800EFA88", "func_800EEAA4", "func_800F1DF4", "func_800F1DCC", "func_800F1800", "func_800F1574", "func_800F0E00", "func_80800224_suspline", "func_80800074_suspline", "func_808000B4_suspline", "suspline_entrypoint_1", "suspline_entrypoint_18", "suspline_entrypoint_19", "func_80800C8C_suspline"]
+inputs = [
+  { name = "spline", type = "SplineBlock*" },
+]
+notes = "Fills the offset slots: the vector channels first, then the scalar channels, each count points; the test sets the counts."
+
+[[function]]
+original = "suspline_entrypoint_19"
+rust = "SplineFollower::new"
+allow = ["mlspline:*", "func_800EE7F8", "func_800EFD24", "func_800F10B4", "func_800F0EF0", "func_800EECE0", "func_800EEAD4", "func_800D8FF8", "func_800F0D50", "func_800EFB24", "sqrtf", "mlAbsF", "func_800EEF94", "func_800EEFD4", "func_800EFFB4", "func_800EFA4C", "func_800EFA88", "func_800EEAA4", "func_800F1DF4", "func_800F1DCC", "func_800F1800", "func_800F1574", "func_800F0E00", "func_80800224_suspline", "func_80800074_suspline", "func_808000B4_suspline", "suspline_entrypoint_1", "suspline_entrypoint_18", "suspline_entrypoint_19", "func_80800C8C_suspline"]
+inputs = [
+  { name = "spline", type = "SplineBlock*" },
+  { name = "count", type = "i32", range = [1.0, 6.0], special = [1, 2, 3, 4, 5, 6] },
+  { name = "vector_channels", type = "i32", range = [0.0, 4.0], special = [0, 1, 2, 3, 4] },
+  { name = "scalar_channels", type = "i32", range = [0.0, 4.0], special = [0, 1, 2, 3, 4] },
+  { name = "path_channel", type = "i32", range = [-1.0, 3.0], special = [-1, 0, 1, 2, 3, 65536] },
+  { name = "speed_channel", type = "i32", range = [-1.0, 3.0], special = [-1, 0, 1, 2, 3, 65537] },
+]
+notes = "Initialises the header of a block: the counts, the channel indices as halfwords, the position, speed scale 1, previous progress -0.01, the key set cleared; the channels' points are left as they were."
+
+[[function]]
+original = "suspline_entrypoint_20"
+rust = "new_spline_follower_block"
+allow = ["mlspline:*", "func_800EE7F8", "func_800EFD24", "func_800F10B4", "func_800F0EF0", "func_800EECE0", "func_800EEAD4", "func_800D8FF8", "func_800F0D50", "func_800EFB24", "sqrtf", "mlAbsF", "func_800EEF94", "func_800EEFD4", "func_800EFFB4", "func_800EFA4C", "func_800EFA88", "func_800EEAA4", "func_800F1DF4", "func_800F1DCC", "func_800F1800", "func_800F1574", "func_800F0E00", "func_80800224_suspline", "func_80800074_suspline", "func_808000B4_suspline", "suspline_entrypoint_1", "suspline_entrypoint_18", "suspline_entrypoint_19", "func_80800C8C_suspline"]
+inputs = [
+  { name = "actor", type = "HolderActor*" },
+  { name = "count", type = "i32", range = [1.0, 6.0], special = [1, 2, 3, 4, 5, 6] },
+  { name = "vector_channels", type = "i32", range = [0.0, 4.0], special = [0, 1, 2, 3, 4] },
+  { name = "scalar_channels", type = "i32", range = [0.0, 4.0], special = [0, 1, 2, 3, 4] },
+  { name = "path_channel", type = "i32", range = [-1.0, 3.0], special = [-1, 0, 1, 2, 3] },
+  { name = "speed_channel", type = "i32", range = [-1.0, 3.0], special = [-1, 0, 1, 2, 3] },
+]
+stubs = [
+  { callee = "func_80100074", args = ["ptr", "i32", "i32"] },
+  { callee = "func_80100094", args = ["ptr", "i32"], returns = "ptr", object = { type = "SplineBlock*", name = "block" } },
+]
+notes = "Makes the actor's data block 1 the size of the follower and initialises it. The data-block functions of the framework are stubs (stage F's, verified there); the adapter logs the port's resize with the block's length and initialises the stub's block."

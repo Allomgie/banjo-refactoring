@@ -27123,3 +27123,159 @@ origin = []
 source = "porter"
 confidence = "high"
 summary = "How a projectile's velocity turns towards its target: Limited (1: by a steering vector of the turn rate per second) or Instant (2, the reset's value: at once, keeping the speed). The reader tests for 1, so any other byte turns at once; the port's type is a byte newtype named TurnMode."
+
+# Wave 4d l8/spline_follower: the spline follower's record and its key window.
+
+[[type]]
+name = "SplineFollower"
+module = "bt_game::subsystems::paths::spline_follower"
+kind = "struct"
+size = 0x8C
+origin = ["src/overlays/su/spline.c:SplineAdvanceState"]
+aliases = ["src/overlays/su/spline.c:SplineAdvance32", "src/overlays/su/spline.c:SuSplineOffsetView"]
+source = "decomp"
+confidence = "high"
+summary = "A follower of a spline with its own key data (overlays/su/spline.c): up to four vector channels and four scalar channels of `count` control points each, a progress that advances by arc length along one vector channel at a speed sampled from one scalar channel, and the samples of every channel at the progress. In the original it is a block of its holder (the pod's node camera, the saucer of peril): a header of 0x8C bytes and the channels behind it at offsets the header holds. The port keeps the channels as owned `Vec`s (D-20): the offset slots and the channel counts of the header become their lengths; the size is the header's."
+
+[[type.field]]
+offset = 0x00
+name = "vector_samples"
+meaning = "The samples of the vector channels at the progress: four vectors of three floats (the fourth is the node camera's, the saucer's courses use fewer). The sample of channel i lies at 0xC * i; the port holds them as `[Vec3; 4]`."
+confidence = "high"
+evidence = "wave 4d plan l8/spline_follower and the oracle"
+
+[[type.field]]
+offset = 0x30
+name = "scalar_samples"
+meaning = "The samples of the first three scalar channels, three floats. The fourth scalar channel's sample lands in the position's x (+0x3C), where the node camera reads it back."
+confidence = "high"
+evidence = "wave 4d plan l8/spline_follower and the oracle"
+
+[[type.field]]
+offset = 0x3C
+name = "position"
+meaning = "The holder's current position, three floats (set by the holder before each sample; the fourth scalar sample overwrites its x)."
+confidence = "high"
+evidence = "wave 4d plan l8/spline_follower and the oracle"
+
+[[type.field]]
+offset = 0x48
+name = "previous_position"
+meaning = "The position before the last sample (a copy of +0x3C taken at the start of the sample), three floats."
+confidence = "high"
+evidence = "wave 4d plan l8/spline_follower and the oracle"
+
+[[type.field]]
+offset = 0x54
+name = "speed_scale"
+meaning = "The factor on the speed (starts at 1.0, never below 0.05 after a speed sample); the speed correction multiplies it by the step over the distance the position really moved."
+confidence = "high"
+evidence = "wave 4d plan l8/spline_follower and the oracle"
+
+[[type.field]]
+offset = 0x58
+name = "progress"
+meaning = "The progress along the spline, 0 to 1; finished from 0.99, clamped to 0.9999 when sampled."
+confidence = "high"
+evidence = "wave 4d plan l8/spline_follower and the oracle"
+
+[[type.field]]
+offset = 0x5C
+name = "previous_progress"
+meaning = "The progress before the last change (starts at -0.01); a cut mark is passed when it lies from this value up to below the progress."
+confidence = "high"
+evidence = "wave 4d plan l8/spline_follower and the oracle"
+
+[[type.field]]
+offset = 0x60
+name = "speed"
+meaning = "The speed sampled from the speed channel at the progress."
+confidence = "high"
+evidence = "wave 4d plan l8/spline_follower and the oracle"
+
+[[type.field]]
+offset = 0x64
+name = "step"
+meaning = "The speed times the frame's time."
+confidence = "high"
+evidence = "wave 4d plan l8/spline_follower and the oracle"
+
+[[type.field]]
+offset = 0x68
+name = "vector_offsets"
+meaning = "Four 16-bit offsets from the block's start to the first point of each vector channel (the constructor lays the vector channels out first, each `count` points of three floats). The port derives them from the channels' `Vec`s."
+confidence = "high"
+evidence = "wave 4d plan l8/spline_follower and the oracle"
+
+[[type.field]]
+offset = 0x70
+name = "scalar_offsets"
+meaning = "Four 16-bit offsets to the first point of each scalar channel (behind the vector channels, each `count` floats). Derived in the port."
+confidence = "high"
+evidence = "wave 4d plan l8/spline_follower and the oracle"
+
+[[type.field]]
+offset = 0x78
+name = "count"
+meaning = "The number of points of every channel (16 bits)."
+confidence = "high"
+evidence = "wave 4d plan l8/spline_follower and the oracle"
+
+[[type.field]]
+offset = 0x7A
+name = "path_channel"
+meaning = "The vector channel the progress advances along (16 bits)."
+confidence = "high"
+evidence = "wave 4d plan l8/spline_follower and the oracle"
+
+[[type.field]]
+offset = 0x7C
+name = "speed_channel"
+meaning = "The scalar channel the speed is sampled from (16 bits)."
+confidence = "high"
+evidence = "wave 4d plan l8/spline_follower and the oracle"
+
+[[type.field]]
+offset = 0x7E
+name = "key_bits"
+meaning = "Ten bytes of bits: one bit per key marks a cut (the sample jumps over the segment after it). The bits 72 to 79 (the byte at +0x87) are also the unwrap bits of the vector channels: the channel's angles are unwrapped before it is sampled."
+confidence = "high"
+evidence = "wave 4d plan l8/spline_follower and the oracle"
+
+[[type.field]]
+offset = 0x88
+name = "vector_channel_count"
+meaning = "The number of vector channels, 0 to 4 (a byte); the port's `vector_channels.len()`."
+confidence = "high"
+evidence = "wave 4d plan l8/spline_follower and the oracle"
+
+[[type.field]]
+offset = 0x89
+name = "scalar_channel_count"
+meaning = "The number of scalar channels, 0 to 4 (a byte); the port's `scalar_channels.len()`."
+confidence = "high"
+evidence = "wave 4d plan l8/spline_follower and the oracle"
+
+[[type.field]]
+offset = 0x8A
+name = "flags"
+meaning = "Bit 0: paused (no speed sample, no advance). Bit 1: loops."
+confidence = "high"
+evidence = "wave 4d plan l8/spline_follower and the oracle"
+
+[[type.field]]
+offset = 0x8B
+name = "cut_jumped"
+meaning = "Whether the last key window jumped over a cut key: 0 or 1."
+confidence = "high"
+evidence = "wave 4d plan l8/spline_follower and the oracle"
+
+[[type]]
+name = "KeyWindow"
+module = "bt_game::subsystems::paths::spline_follower"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The result of the spline follower's key window (func_80800224_suspline): the four keys around the progress, the parameter inside the segment (0.333 to 0.666) and the progress a cut first key moves to. The original returns the parameter and writes the progress and the keys through two pointers; the port returns this record."
