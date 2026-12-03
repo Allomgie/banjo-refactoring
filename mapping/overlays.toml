@@ -867,12 +867,11 @@ summary = "Mumbo wand effect (PlayerState+0xD0): while its intensity is non-zero
 confidence = "medium"
 evidence = "func_800B5BE4(0xD) emitter slot (1E8F430), func_80092C48/2C6C bone positions (1E6B900), func_800BA994/BABB8/BA22C emitter API, func_8009ADF0(self, 5, on). Callers: core2/1E72180 (update when flag 5), bs/mum.c, bs/mum/attack.c."
 merge_with = []
-rust_notes = "Small particle helper on the Mumbo form."
+rust_notes = "Small particle helper on the Mumbo form. Ported in wave 4d (t2/mumbo): MumboForm with its setters, the wand sparkles, the lifecycle steps and show_wand in actors::transformations::mumbo; spec mumbo.toml."
 asm_only = []
 open_questions = "Exact visual (wand glow vs. spell sparkle) not checked against the game; ba/wandglow.c may be related."
-status = "planned"
+status = "ported"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::actors::transformations::mumbo"
@@ -1323,12 +1322,11 @@ summary = "Mumbo's wand-glow helper: while Mumbo charges his magic attack it spa
 confidence = "high"
 evidence = "Only caller overlays/bs/mum/attack.c (entrypoints 3-7). entrypoint_4 schedules _bawandglow_entrypoint_2 through _chbaddiesetup_entrypoint_1 (deferred actor spawn); entrypoint_2 calls _chwandglow_entrypoint_0 with a free callback (_bawandglow_entrypoint_1, which nulls the handle); entrypoint_3 func_8008EEC4(self, pos, ..., 0x27D) bone position; entrypoint_5/7 call _chwandglow_entrypoint_1/2. Mumbo = TRANSFORM_D_MUMBO, playable in every world."
 merge_with = ["overlays/bs/mum/attack.c", "overlays/ch/wandglow.c"]
-rust_notes = "Small Option<ActorHandle> owner; the free callback that clears the handle becomes a weak/generational handle check. Has an #ifdef NONMATCHING variant of entrypoint_3 with identical behaviour."
+rust_notes = "Small Option<ActorHandle> owner; the free callback that clears the handle becomes a weak/generational handle check. Has an #ifdef NONMATCHING variant of entrypoint_3 with identical behaviour. Ported in wave 4d (t2/mumbo): the block functions of WandGlow in actors::transformations::mumbo::wand_glow (the marker replaces the handle, the removal hook is a plain function); spec mumbo/wand_glow_block.toml."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::actors::transformations::mumbo::wand_glow"
@@ -12933,12 +12931,11 @@ summary = "The visual and scripted part of Mumbo's 'heal' spell. When Mumbo cast
 confidence = "medium"
 evidence = "func_80800000 checks flags 0x15E/0x189 and func_800EA05C()==0x155 (MAP_155_IOH_CLIFF_TOP). func_80800450 uses _chmumbopad_entrypoint_0(0x10) (pad index 16 = Cliff Top in ch/mumbo/pad), _sumumbofx_* (overlays/su/mumbofx.c), _chglowbo_entrypoint_6, _glcutDll_entrypoint_6(0x121,0x71) and sets 0x9DF/0x15E; bs/mum/cast.c sets 0x9DE and waits for 0x9DF, matching the cast handshake. Actor 0x52D is only referenced by ch/dino/familysick.c and ch/dino/familymother.c, and familysick checks map 0x121."
 merge_with = ["overlays/su/mumbofx.c"]
-rust_notes = "All Mumbo spell overlays (healspell, lifeforcespell, sunlightspell, factory/empspell, gold/statue...) talk to the pad through the same 0x9DE/0x9DF flag handshake and use su/mumbofx; model them as impls of a MumboSpell trait under transformations::mumbo::spells. The phase list (states 1..11) becomes an enum with a table of (effect call, duration)."
+rust_notes = "All Mumbo spell overlays (healspell, lifeforcespell, sunlightspell, factory/empspell, gold/statue...) talk to the pad through the same 0x9DE/0x9DF flag handshake and use su/mumbofx; model them as impls of a MumboSpell trait under transformations::mumbo::spells. The phase list (states 1..11) becomes an enum with a table of (effect call, duration). Ported in wave 4d (t2/mumbo): the heal spell actor in actors::transformations::mumbo::spells::heal with the phases as HealPhase and L5 as the HealEffects trait; spec mumbo/heal.toml."
 asm_only = []
 open_questions = "The world is unclear: the pad index (16) and the map check point to Isle o' Hags Cliff Top (map 0x155), while the beam target 0x52D lives in the Terrydactyland dino family TUs and the cutscene map 0x121 is named INSIDE_CHUFFY_WAGON in maps.h. Probably one spell actor shared by two scripted uses; 'global' was chosen for that reason."
-status = "planned"
+status = "ported"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::actors::transformations::mumbo::spells::heal"
@@ -15747,12 +15744,11 @@ summary = "The glow actor at the tip of Mumbo's wand: spawned by the Mumbo playe
 confidence = "high"
 evidence = "Only caller: overlays/ba/wandglow.c -> _chwandglow_entrypoint_0/1/2 (spawn, delete, start fade). Spawns actor 0x164 at func_800F5A2C(player, 6, pos) (player bone 6) and keeps the player index in unk6C_0 and a callback in actorData[6] (called by func_808000E8). Draw func_800DE448 with alpha from field 0x2C."
 merge_with = ["overlays/ba/wandglow.c"]
-rust_notes = "Callback pointer in actorData[6] -> message to the owning Mumbo component. Merge with ba/wandglow (already mapped to the same module in batch 01)."
+rust_notes = "Callback pointer in actorData[6] -> message to the owning Mumbo component. Merge with ba/wandglow (already mapped to the same module in batch 01). Ported in wave 4d (t2/mumbo): the glow actor, its phases and the kind descriptor in actors::transformations::mumbo::wand_glow; spec mumbo/wand_glow_actor.toml."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::actors::transformations::mumbo::wand_glow"

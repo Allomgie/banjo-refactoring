@@ -1,0 +1,195 @@
+# Harness specification for bt_game_core::actors::transformations::mumbo::wand_glow (the glow actor's functions;
+# docs/VERIFICATION.md §4; wave 4d unit t2/mumbo, plan t2/mumbo.md C7 to C9): the glow at the tip of Mumbo's wand,
+# overlays/ch/wandglow.c (overlay chwandglow). The glow is an actor object the input points to: the marker
+# (+0x00), the position (+0x04), the kind's local block (+0x18: the timer +0x28, the level +0x2C and the
+# removal hook +0x30), the scale (+0x38), the ids word (+0x6C: the owner in bits 8..0) and the territory word
+# (+0x70: the phase in bits 15..10). The phase's own function, the frame's time step (func_800D8FF8,
+# func_800D9078 over the state word D_8012C760), the remap, vector helpers and the owner's position run as they
+# are (`allow`); the owner's position and wand tip, the draw calls, the model of the marker, the actor
+# spawn and the deletion are stubs of the port's WandGlowActorServices. The removal hook is a callback of
+# the case (glow.removed); the spawn stores the hook it is handed by symbol.
+#
+# Domains [O5]: the timer is -0.1 to 0.5 (the rise, fade and pulse lengths and the frame steps are the
+# specials), the level -0.2 to 1.2, the territory word covers the phases 2 to 5 with the other phases as
+# specials, the owner is 0 to 7 with the ids word's other bits as specials. The hook of the removal is never
+# NULL (the original calls through NULL: a glitch candidate, Q-4dT2-10), nor is the actor of the spawn (the
+# original stores through NULL).
+#
+# This file lists the overlay under `overlays` (plural): the descriptor's getter returns an address of the
+# overlay's data.
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+module = "bt_game_core::actors::transformations::mumbo::wand_glow"
+tu = "overlays/ch/wandglow.c"
+overlays = ["chwandglow", "bawandglow"]
+verification = "snapshot"
+callees = "function"
+cases = 300
+
+[[layout]]
+name = "Marker"
+size = 0x30
+fields = [
+  { offset = 0x0, type = "u32", name = "tag", range = "any", special = [0, 1] },
+]
+
+[[layout]]
+name = "Block"
+size = 0x10
+fields = [
+  { offset = 0x0, type = "u32", name = "tag", range = "any", special = [0, 1] },
+]
+
+[[layout]]
+name = "GlowActor"
+size = 0x9C
+fields = [
+  { offset = 0x0, type = "ptr", name = "marker", points_to = "Marker" },
+  { offset = 0x4, type = "f32[3]", name = "position", range = [-500.0, 500.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x18, type = "f32[4]", name = "local_pad", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0x28, type = "f32", name = "timer", range = [-0.1, 0.5], special = [0.0, -0.0, 0.01, 0.016666668, 0.033333335, 0.050000004, 0.4, 0.3, 0.3000001] },
+  { offset = 0x2C, type = "f32", name = "level", range = [-0.2, 1.2], special = [0.0, -0.0, 1.0, 0.5, 0.99999994] },
+  { offset = 0x30, type = "u32", name = "hook", special = [0, 1, 0xFFFFFFFF] },
+  { offset = 0x34, type = "f32", name = "local_pad_2", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0x38, type = "f32", name = "scale", range = [0.0, 2.0], special = [0.0, 1.0, 0.75, 0.5, 0.9999999] },
+  { offset = 0x6C, type = "u32", name = "ids", range = [0.0, 7.0], special = [0, 7, 0x1FF, 0x200, 0x2FF05, 0xFFFFFE03, 0xFFFFFFFF] },
+  { offset = 0x70, type = "u32", name = "territory", range = [2048.0, 5375.0], special = [0, 0x400, 0x1800, 0xFC00, 0xFFFFFFFF, 0x800, 0xC00, 0x1000, 0x1400] },
+]
+
+[[layout]]
+name = "HookActor"
+size = 0x9C
+fields = [
+  { offset = 0x0, type = "ptr", name = "marker", points_to = "Marker" },
+  { offset = 0x4, type = "f32[3]", name = "position", range = [-500.0, 500.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x18, type = "f32[4]", name = "local_pad", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0x28, type = "f32", name = "timer", range = [-0.1, 0.5], special = [0.0, -0.0, 0.01, 0.016666668, 0.033333335, 0.050000004, 0.4, 0.3, 0.3000001] },
+  { offset = 0x2C, type = "f32", name = "level", range = [-0.2, 1.2], special = [0.0, -0.0, 1.0, 0.5, 0.99999994] },
+  { offset = 0x30, type = "callback", name = "hook", callee = "glow.removed" },
+  { offset = 0x34, type = "f32", name = "local_pad_2", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0x38, type = "f32", name = "scale", range = [0.0, 2.0], special = [0.0, 1.0, 0.75, 0.5, 0.9999999] },
+  { offset = 0x6C, type = "u32", name = "ids", range = [0.0, 7.0], special = [0, 7, 0x1FF, 0x200, 0x2FF05, 0xFFFFFE03, 0xFFFFFFFF] },
+  { offset = 0x70, type = "u32", name = "territory", range = [2048.0, 5375.0], special = [0, 0x400, 0x1800, 0xFC00, 0xFFFFFFFF, 0x800, 0xC00, 0x1000, 0x1400] },
+]
+
+[[layout]]
+name = "SpawnedActor"
+size = 0x9C
+fields = [
+  { offset = 0x0, type = "ptr", name = "marker", points_to = "Marker" },
+  { offset = 0x4, type = "f32[3]", name = "position", range = [-500.0, 500.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x18, type = "f32[4]", name = "local_pad", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0x28, type = "f32", name = "timer", range = [-0.1, 0.5], special = [0.0, -0.0, 0.01, 0.016666668, 0.033333335, 0.050000004, 0.4, 0.3, 0.3000001] },
+  { offset = 0x2C, type = "f32", name = "level", range = [-0.2, 1.2], special = [0.0, -0.0, 1.0, 0.5, 0.99999994] },
+  { offset = 0x30, type = "fn", name = "hook", nullable = true, one_of = ["_bawandglow_entrypoint_1"] },
+  { offset = 0x34, type = "f32", name = "local_pad_2", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0x38, type = "f32", name = "scale", range = [0.0, 2.0], special = [0.0, 1.0, 0.75, 0.5, 0.9999999] },
+  { offset = 0x6C, type = "u32", name = "ids", range = [0.0, 7.0], special = [0, 7, 0x1FF, 0x200, 0x2FF05, 0xFFFFFE03, 0xFFFFFFFF] },
+  { offset = 0x70, type = "u32", name = "territory", range = [2048.0, 5375.0], special = [0, 0x400, 0x1800, 0xFC00, 0xFFFFFFFF, 0x800, 0xC00, 0x1000, 0x1400] },
+]
+
+[[state]]
+name = "frame_delta"
+global = "D_8012C760"
+type = "f32"
+range = [0.0, 0.05]
+special = [0.0, 0.01, 0.016666668, 0.033333335, 0.050000004]
+
+[[function]]
+original = "func_80800000_chwandglow"
+rust = "glow_draw"
+inputs = [
+  { name = "glow", type = "GlowActor*" },
+  { name = "unused", type = "i32", special = [0] },
+]
+allow = ["func_800EECE0", "func_800EE7F8", "func_800EFA4C", "func_800F10B4"]
+stubs = [
+  { callee = "func_800F5A00", args = ["i32", { out = "f32[3]", range = [-100.0, 100.0], special = [0.0, 1.0] }] },
+  { callee = "func_800F5A2C", args = ["i32", "i32", { out = "f32[3]", range = [-100.0, 100.0], special = [0.0, 1.0] }] },
+  { callee = "func_800DF410", args = ["i32"] },
+  { callee = "func_800DF830", args = ["i32"] },
+  { callee = "func_801039E4", args = ["ptr"], returns = "ptr", object = { type = "Block*", nullable = true } },
+  { callee = "func_800DE448", args = ["f32[3]", "f32[3]", "f32", "i32", "ptr"] },
+]
+notes = "Draws the glow at the owner's wand tip unless that is where the owner is."
+
+[[function]]
+original = "func_808000E8_chwandglow"
+rust = "glow_on_remove"
+inputs = [
+  { name = "glow", type = "HookActor*" },
+]
+allow = []
+stubs = [
+  { callee = "glow.removed", callback = true, args = ["ptr", "i32", "ptr"] },
+]
+notes = "Calls the removal hook with the marker, the owner and the actor."
+
+[[function]]
+original = "func_8080011C_chwandglow"
+rust = "set_glow_phase"
+inputs = [
+  { name = "glow", type = "GlowActor*" },
+  { name = "phase", type = "i32", range = [0.0, 7.0], special = [0, 1, 2, 3, 4, 5, 6, 7] },
+]
+allow = ["func_800F10B4"]
+notes = "Switches the glow to a phase and sets its start values."
+
+[[function]]
+original = "func_80800218_chwandglow"
+rust = "glow_update"
+inputs = [
+  { name = "glow", type = "GlowActor*" },
+]
+allow = ["func_8080011C_chwandglow", "func_800F10B4", "func_800D9078", "func_800D8FF8", "func_800F1574"]
+stubs = [
+  { callee = "func_800FFA88", args = ["ptr"] },
+]
+notes = "A frame of the glow: rise, pulse, fade, gone."
+
+[[function]]
+original = "chwandglow_entrypoint_0"
+rust = "spawn_glow"
+returns = "ptr"
+inputs = [
+  { name = "player", type = "i32", range = [0.0, 7.0], special = [0, 7] },
+  { name = "hook", type = "fn", one_of = ["_bawandglow_entrypoint_1"] },
+]
+allow = ["func_8080011C_chwandglow", "func_800F10B4"]
+stubs = [
+  { callee = "func_800F5A2C", args = ["i32", "i32", { out = "f32[3]", range = [-100.0, 100.0], special = [0.0, 1.0] }] },
+  { callee = "func_80108474", args = ["i32", "f32[3]", "i32"], returns = "ptr", object = "SpawnedActor*" },
+]
+notes = "Spawns the glow at the player's wand tip, owner and hook stored, in the rising phase."
+
+[[function]]
+original = "chwandglow_entrypoint_1"
+rust = "delete_glow"
+inputs = [
+  { name = "marker", type = "Marker*" },
+]
+allow = []
+stubs = [
+  { callee = "func_800FFA88", args = ["ptr"] },
+]
+notes = "Deletes the actor of the marker."
+
+[[function]]
+original = "chwandglow_entrypoint_2"
+rust = "start_glow_fade"
+inputs = [
+  { name = "marker", type = "Marker*" },
+]
+allow = ["func_8080011C_chwandglow", "func_800F10B4"]
+stubs = [
+  { callee = "func_80106790", args = ["ptr"], returns = "ptr", object = "GlowActor*" },
+]
+notes = "Starts the fade of the actor of the marker."
+
+[[function]]
+original = "chwandglow_entrypoint_3"
+rust = "wand_glow_entry"
+returns = "ptr"
+inputs = []
+allow = []
+notes = "The glow's descriptor getter."

@@ -4,7 +4,7 @@
 
 decomp_commit = "3b88d228422c90f43051d76cdeb2c30d6eb7e2f3"
 definitions = 3515
-counts = { alias = 674, anonymous = 187, canonical = 386, cast_view = 19, kind_state = 7, layout = 3, local_data = 36, private = 2010, shared = 193 }
+counts = { alias = 674, anonymous = 187, canonical = 388, cast_view = 18, kind_state = 7, layout = 3, local_data = 36, private = 2009, shared = 193 }
 
 local = [
   { file = "include/bs.h", line = 6, name = "BsScriptType", kind = "enum", size = 0x4, class = "canonical", of = "StateScriptKind", module = "unknown", basis = "types.toml" },
@@ -2445,7 +2445,7 @@ local = [
   { file = "src/overlays/ch/mrsicecube.c", line = 10, name = "MrsIceCubeMessage36", kind = "union", size = 0x4, class = "private", module = "bt_game::interactables::ice_cube", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/ch/mrsicecube.c", line = 29, name = "MrsIceCubeFlags36", kind = "struct", class = "private", module = "bt_game::interactables::ice_cube", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/ch/mrsicecube.c", line = 40, name = "IceCubeFlags31", kind = "struct", size = 0x78, class = "private", module = "bt_game::interactables::ice_cube", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/ch/mumbo/healspell.c", line = 5, name = "HealingParticleColor", kind = "struct", size = 0xC, class = "private", module = "bt_game::actors::transformations::mumbo::spells::heal", basis = "no evidence that it views a shared type" },
+  { file = "src/overlays/ch/mumbo/healspell.c", line = 5, name = "HealingParticleColor", kind = "struct", size = 0xC, class = "canonical", of = "HealColumn", module = "bt_game::actors::transformations::mumbo::spells::heal", basis = "types.toml" },
   { file = "src/overlays/ch/mumbo/pad.c", line = 7, name = "MumboPadPayload31", kind = "union", size = 0x4, class = "private", module = "bt_game::interactables::mumbo_pad", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/ch/mumbo/pad.c", line = 11, name = "MumboMarkerFlags31", kind = "struct", size = 0x2C, class = "alias", of = "Marker", module = "bt_game::interactables::mumbo_pad", basis = "types.toml" },
   { file = "src/overlays/ch/mumbo/pad.c", line = 21, name = "MumboPadInfo", kind = "struct", size = 0x2B, class = "shared", group = "pad.c:MumboPadInfo", module = "bt_game::interactables::mumbo_pad", basis = "same layout in 3 TUs" },
@@ -2755,7 +2755,7 @@ local = [
   { file = "src/overlays/ch/volcanobits.c", line = 80, name = "VolcanoSequence", kind = "struct", size = 0xC, class = "private", module = "bt_game::world::environments::hailfire_peaks::volcano", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/ch/wallsnakebaddy.c", line = 11, name = "WallSnakeEvent", kind = "union", size = 0x4, class = "private", module = "bt_game::actors::enemies::wall_snake", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/ch/wallsnakebaddy.c", line = 16, name = "ActorFlags64", kind = "struct", size = 0x4, class = "alias", of = "Actor", module = "bt_game::actors::enemies::wall_snake", basis = "types.toml" },
-  { file = "src/overlays/ch/wandglow.c", line = 13, name = "WandGlowStateBits", kind = "struct", size = 0x1, class = "cast_view", of = "Actor", at = "0x72", module = "bt_game::actors::transformations::mumbo::wand_glow", basis = "types.toml" },
+  { file = "src/overlays/ch/wandglow.c", line = 13, name = "WandGlowStateBits", kind = "struct", size = 0x1, class = "canonical", of = "GlowPhase", module = "bt_game::actors::transformations::mumbo::wand_glow", basis = "types.toml" },
   { file = "src/overlays/ch/warriorbaddy.c", line = 10, name = "WarriorCoasterFlags", kind = "struct", size = 0x7C, class = "alias", of = "Actor", module = "bt_game::actors::enemies::warrior", basis = "types.toml" },
   { file = "src/overlays/ch/waspnestgame.c", line = 8, name = "WaspNestGameState", kind = "struct", size = 0x60, class = "local_data", module = "bt_game::subsystems::minigame::zubbas_nest", split_tu = true, basis = "assigned from func_80100094/func_801000D8" },
   { file = "src/overlays/ch/waspnestgame.c", line = 15, name = "WaspNestReset1302", kind = "struct", size = 0x25, class = "local_data", module = "bt_game::subsystems::minigame::zubbas_nest", split_tu = true, basis = "assigned from func_80100094/func_801000D8" },

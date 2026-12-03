@@ -28647,3 +28647,145 @@ origin = []
 source = "porter"
 confidence = "high"
 summary = "One of the three ice models (assets 0x74C, 0x74D and 0x74E) as the world loads it (func_800D674C); an opaque reference."
+
+# t2/mumbo (wave 4d): Mumbo's form, the wand's glow and the heal spell.
+
+[[type]]
+name = "MumboForm"
+module = "bt_game::actors::transformations::mumbo"
+kind = "struct"
+size = 0x8
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "PlayerState+0xD0: Mumbo's wand sparkles (overlays/ba/mum.c). The decomp has no struct for the 8-byte block (its size function is the only definition); the two words are read at +0x00 (never) and +0x04 (the intensity)."
+
+[[type.field]]
+offset = 0x0
+name = "unknown_00"
+c_type = "u32"
+rust_type = "u32"
+meaning = "no access found in ba/mum.c"
+confidence = "low"
+evidence = "bamum_entrypoint_0 returns the block's size; no function reads or writes the word"
+
+[[type.field]]
+offset = 0x4
+name = "intensity"
+c_type = "f32"
+rust_type = "f32"
+meaning = "how strongly the wand throws sparkles; 0.0 is off, the particle count is intensity * 3 + 0.5"
+confidence = "high"
+evidence = "func_80800018_bamum tests it and scales the count; _bamum_entrypoint_5 sets it, func_80800008_bamum clears it"
+
+[[type]]
+name = "GlowPhase"
+module = "bt_game::actors::transformations::mumbo::wand_glow"
+kind = "newtype"
+size = 0x1
+origin = ["src/overlays/ch/wandglow.c:WandGlowStateBits"]
+source = "decomp"
+confidence = "high"
+summary = "The glow actor's phase: the six state bits at +0x72 (the territory's kind state): 2 rising, 3 pulsing, 4 fading, 5 gone."
+
+[[type]]
+name = "GlowState"
+module = "bt_game::actors::transformations::mumbo::wand_glow"
+kind = "struct"
+size = 0xC
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The glow actor's local words 4 to 6 (+0x28 to +0x30; overlays/ch/wandglow.c reads them through casts of the actor): the timer, the level and the removal hook."
+
+[[type.field]]
+offset = 0x0
+name = "timer"
+c_type = "f32"
+rust_type = "f32"
+meaning = "the seconds the phase has left"
+confidence = "high"
+evidence = "func_80800218_chwandglow counts it with func_800D9078; func_8080011C_chwandglow sets it"
+
+[[type.field]]
+offset = 0x4
+name = "level"
+c_type = "f32"
+rust_type = "f32"
+meaning = "the glow's level, 0 to 1; the draw's alpha"
+confidence = "high"
+evidence = "func_80800000_chwandglow remaps it to 0 to 255"
+
+[[type.field]]
+offset = 0x8
+name = "on_removed"
+c_type = "s32 (*)(s32, s32, s32 *)"
+rust_type = "Option<GlowRemovedHook<W>>"
+meaning = "what the actor's removal calls with the marker, the owner and the actor; the spawn's callback"
+confidence = "high"
+evidence = "chwandglow_entrypoint_0 stores it, func_808000E8_chwandglow calls it"
+
+[[type]]
+name = "HealPhase"
+module = "bt_game::actors::transformations::mumbo::spells::heal"
+kind = "newtype"
+size = 0x1
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The heal spell actor's phase: the territory's kind state, 1 to 11 (waiting, asked, gathering, held, steady, fading, cancelled, released, beam, beam fading, healed)."
+
+[[type]]
+name = "HealTint"
+module = "bt_game::actors::transformations::mumbo::spells::heal"
+kind = "newtype"
+size = 0xC
+origin = []
+globals = ["src/overlays/ch/mumbo/healspell.c:D_808008D0_chmumbohealspell"]
+source = "decomp"
+confidence = "medium"
+summary = "The beam's screen tint colour (three words, ROM content), read at run time through HealServices."
+
+[[type]]
+name = "HealColumn"
+module = "bt_game::actors::transformations::mumbo::spells::heal"
+kind = "struct"
+size = 0x24
+origin = ["src/overlays/ch/mumbo/healspell.c:HealingParticleColor"]
+globals = [
+  "src/overlays/ch/mumbo/healspell.c:D_808008DC_chmumbohealspell", "src/overlays/ch/mumbo/healspell.c:D_808008E8_chmumbohealspell",
+  "src/overlays/ch/mumbo/healspell.c:D_808008F4_chmumbohealspell",
+]
+source = "decomp"
+confidence = "medium"
+summary = "The gathering column's three vectors (three ROM tables of 0xC bytes each, typed as colours in the decomp, used as vectors by the column's update): in the order of the Rust fields, not of the addresses."
+
+[[type.field]]
+offset = 0x0
+name = "centre"
+c_name = "D_808008E8_chmumbohealspell"
+c_type = "HealingParticleColor"
+rust_type = "Vec3"
+meaning = "the column's centre"
+confidence = "medium"
+evidence = "func_80800740_chmumbohealspell passes it as the first vector"
+
+[[type.field]]
+offset = 0xC
+name = "offset"
+c_name = "D_808008F4_chmumbohealspell"
+c_type = "HealingParticleColor"
+rust_type = "Vec3"
+meaning = "the sparkles' offset"
+confidence = "medium"
+evidence = "func_80800740_chmumbohealspell passes it as the second vector"
+
+[[type.field]]
+offset = 0x18
+name = "rotation"
+c_name = "D_808008DC_chmumbohealspell"
+c_type = "HealingParticleColor"
+rust_type = "Vec3"
+meaning = "the sparkles' rotation"
+confidence = "medium"
+evidence = "func_80800740_chmumbohealspell passes it as the third vector"
