@@ -27830,3 +27830,36 @@ origin = []
 source = "porter"
 confidence = "high"
 summary = "The ROM references of the freeze (`su/freezy.c`): the sound scripts of the freezing and of the shatter, the particle script of the shatter and the sound script of a resisted freeze. The code only passes them on; they are named by symbol in the overlay's data."
+
+[[type]]
+name = "IdleMode"
+module = "bt_game::actors::player::states::kazooie"
+kind = "newtype"
+size = "unknown"
+origin = []
+globals = []
+source = "decomp"
+confidence = "medium"
+summary = "T1. The idle of Kazooie alone: the mode word the idle plays (none, stand, chatter, two fidgets, on shoes); a newtype over u32 because the word is stored from literals and from the fidget table's bytes."
+
+[[type]]
+name = "AirPhase"
+module = "bt_game::actors::player::states::kazooie"
+kind = "enum"
+size = "unknown"
+origin = []
+globals = []
+source = "decomp"
+confidence = "medium"
+summary = "T2. The phase of Kazooie's jump, fall and drop (rise, fall, land); the original's switch has no arm for any other word."
+
+[[type]]
+name = "KazooieTables"
+module = "bt_game::actors::player::states::kazooie"
+kind = "struct"
+size = "unknown"
+origin = []
+globals = ["src/overlays/bs/kaz/still.c:D_808008A0_bskazstill"]
+source = "decomp"
+confidence = "medium"
+summary = "T3. The ROM table of Kazooie's idle (the order of the fidget modes, four bytes); the world supplies it, no value is in the code (D-11, R-1.10)."
