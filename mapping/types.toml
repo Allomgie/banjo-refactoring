@@ -28554,3 +28554,96 @@ origin = []
 source = "porter"
 confidence = "high"
 summary = "Which of the three animation pairs `FirstPersonTables::animation_pair` reads: the hit's (`func_808026AC`), the first death's (`func_80802700`) and the second death's (`func_80802754`)."
+
+# Wave 4d, unit l9/freeze_chunks (worker w6, TU overlays/ch/newfreezy.c): the chunk ice's blocks and the replies of the frozen kinds.
+# `IceChunksRef` is the catalogue's own entry (placed by l9/combat); this unit gives it its fields `list` and `count` and leaves the entry as it is.
+
+[[type]]
+name = "IcePiece"
+module = "bt_game::subsystems::combat::freeze::chunks"
+kind = "struct"
+size = 0x60
+origin = ["src/overlays/ch/newfreezy.c:FreezyPart241"]
+source = "porter"
+confidence = "high"
+summary = "One bone's piece of the chunk ice (data block 0, 0x60 bytes): position, rotation, velocity, the point it grows from, the spin, the draw position, the full scale, the scale, the growth progress, start and end (end -1 until the front reaches it), the state (1 growing, 2 grown, 3 unused, 4 flying, 5 settled), the ice model (0 to 2) and the parent bone or placement code. The pad byte +0x5F is not a field."
+
+[[type]]
+name = "IcePieces"
+module = "bt_game::subsystems::combat::freeze::chunks"
+kind = "struct"
+size = 0x300
+origin = []
+source = "porter"
+confidence = "high"
+summary = "Data block 0 of the chunk ice: one IcePiece per bone of the frozen actor's skeleton, as many as the ice's piece count (the ids word's nine bits; the heap block holds eight at most in the cases the oracle draws)."
+
+[[type]]
+name = "PieceState"
+module = "bt_game::subsystems::combat::freeze::chunks"
+kind = "newtype"
+size = 0x1
+origin = []
+source = "porter"
+confidence = "high"
+summary = "A piece's state byte (+0x5C): GROWING 1, GROWN 2, UNUSED 3, FLYING 4, SETTLED 5; the readers compare with 1 to 5 and a state outside them is no piece in play."
+
+[[type]]
+name = "IceChunkRow"
+module = "bt_game::subsystems::combat::freeze::chunks"
+kind = "struct"
+size = 0xC
+origin = ["src/overlays/ch/newfreezy.c:FreezyConfig241"]
+source = "porter"
+confidence = "high"
+summary = "A row of the lists a frozen kind answers message 0x38 with (ROM content, 12 bytes): the bone, the factor its piece scales by, which of the three ice models and the parent bone or a placement code from -5 to -2."
+
+[[type]]
+name = "IceChunks"
+module = "bt_game::subsystems::combat::freeze::chunks"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "porter"
+confidence = "high"
+summary = "A list of IceChunkRow: what IceChunksRef names; the content's tables, resolved by bt_game through IceChunksWorld."
+
+[[type]]
+name = "ChunkIceLocal"
+module = "bt_game::subsystems::combat::freeze::chunks"
+kind = "struct"
+size = 0x20
+origin = []
+source = "porter"
+confidence = "high"
+summary = "The chunk ice's local block (eight words in the actor's local bytes): the hit point, the growth front's distance from the seed, the frozen actor's model centre and its scale."
+
+[[type]]
+name = "ChunkIceData"
+module = "bt_game::subsystems::combat::freeze::chunks"
+kind = "struct"
+size = 0x18
+origin = []
+source = "porter"
+confidence = "high"
+summary = "The chunk ice's overlay data (ROM content, named by symbol only): the probe vector the size measure transforms (D_80801950_chnewfreezy) and the third angle of the look turn (D_8080196C_chnewfreezy+8). Held by Combat::freeze."
+
+[[type]]
+name = "BoneListRef"
+module = "bt_game::subsystems::combat::freeze::chunks"
+kind = "newtype"
+size = 0x4
+origin = []
+source = "porter"
+confidence = "high"
+summary = "A list of bone matrices as the world keeps it (the handle's block behind func_800AE080); an opaque reference the ice hands back to the world."
+
+[[type]]
+name = "IceModel"
+module = "bt_game::subsystems::combat::freeze::chunks"
+kind = "newtype"
+size = 0x4
+origin = []
+source = "porter"
+confidence = "high"
+summary = "One of the three ice models (assets 0x74C, 0x74D and 0x74E) as the world loads it (func_800D674C); an opaque reference."

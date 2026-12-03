@@ -100,6 +100,14 @@ impl Message {
     /// (`func_80800224_subaddieitem`, step R-D, `g3/talk_control.md` C19).
     pub const ITEM_RECEIVED: Message = Message(0x2D);
 
+    /// Asks an actor for the rows of the ice chunks it freezes into; the reply is their count, and
+    /// the pointer register holds the list (`func_808017FC`'s unit, `ch/newfreezy.c`; 5b-1's
+    /// repliers, `ReplyRef::IceChunks`).
+    pub const ICE_CHUNKS: Message = Message(0x38);
+    /// Asks a frozen actor for the angles its head looks by; the reply is above 0 when it answers,
+    /// and the vector register holds them (`ch/newfreezy.c`).
+    pub const LOOK_ANGLES: Message = Message(0x94);
+
     /// The detonator asks a target for its stand point; the target answers in the reply vector
     /// (`bs/tnt.c`; T1's protocol, P2-18; the receivers are wave 5's actors).
     pub const TARGET_STAND_POINT: Message = Message(6);
@@ -292,6 +300,8 @@ mod tests {
             (Message::DIALOG_QUERY, 0x3A),
             (Message::RESOLVE_DIALOG, 0xB8),
             (Message::ITEM_RECEIVED, 0x2D),
+            (Message::ICE_CHUNKS, 0x38),
+            (Message::LOOK_ANGLES, 0x94),
         ];
         for (i, (message, value)) in ids.iter().enumerate() {
             assert_eq!(message.0, *value);

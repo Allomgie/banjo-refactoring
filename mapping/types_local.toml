@@ -4,7 +4,7 @@
 
 decomp_commit = "3b88d228422c90f43051d76cdeb2c30d6eb7e2f3"
 definitions = 3515
-counts = { alias = 674, anonymous = 187, canonical = 384, cast_view = 19, kind_state = 7, layout = 3, local_data = 37, private = 2011, shared = 193 }
+counts = { alias = 674, anonymous = 187, canonical = 386, cast_view = 19, kind_state = 7, layout = 3, local_data = 36, private = 2010, shared = 193 }
 
 local = [
   { file = "include/bs.h", line = 6, name = "BsScriptType", kind = "enum", size = 0x4, class = "canonical", of = "StateScriptKind", module = "unknown", basis = "types.toml" },
@@ -2481,8 +2481,8 @@ local = [
   { file = "src/overlays/ch/nests.c", line = 88, name = "NestMarkerIndex", kind = "struct", size = 0x26, class = "private", module = "bt_game::collectibles::nests", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/ch/nests.c", line = 106, name = "NestRecord_chnests_entrypoint_13", kind = "struct", size = 0xE, class = "private", module = "bt_game::collectibles::nests", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/ch/newfreezy.c", line = 5, name = "NFSlot", kind = "struct", size = 0x10, class = "private", module = "bt_game::subsystems::combat::freeze", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/ch/newfreezy.c", line = 16, name = "FreezyPart241", kind = "struct", size = 0x60, class = "local_data", module = "bt_game::subsystems::combat::freeze", basis = "assigned from func_80100094/func_801000D8" },
-  { file = "src/overlays/ch/newfreezy.c", line = 28, name = "FreezyConfig241", kind = "struct", size = 0xC, class = "private", module = "bt_game::subsystems::combat::freeze", basis = "no evidence that it views a shared type" },
+  { file = "src/overlays/ch/newfreezy.c", line = 16, name = "FreezyPart241", kind = "struct", size = 0x60, class = "canonical", of = "IcePiece", module = "bt_game::subsystems::combat::freeze", basis = "types.toml" },
+  { file = "src/overlays/ch/newfreezy.c", line = 28, name = "FreezyConfig241", kind = "struct", size = 0xC, class = "canonical", of = "IceChunkRow", module = "bt_game::subsystems::combat::freeze", basis = "types.toml" },
   { file = "src/overlays/ch/newfreezy.c", line = 37, name = "FreezyFragment", kind = "struct", size = 0x60, class = "private", module = "bt_game::subsystems::combat::freeze", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/ch/newfreezy.c", line = 50, name = "FreezyDrawPart", kind = "struct", size = 0x60, class = "private", module = "bt_game::subsystems::combat::freeze", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/ch/newfreezy.c", line = 58, name = "FreezyMessage", kind = "union", size = 0x4, class = "private", module = "bt_game::subsystems::combat::freeze", basis = "no evidence that it views a shared type" },

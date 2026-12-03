@@ -23,6 +23,7 @@
 //! | `sufreezy_entrypoint_6` | [`restart_thaw_timer`] (the unread second parameter is dropped) |
 //! | `sufreezy_entrypoint_7` | [`pass_hit_to_frozen`] (the unread second parameter is dropped) |
 //! | `func_80800068_chnewfreezy` | [`restore_target_classes`] (the chunk ice's copy of the block's `func_8080003C_chfreezy`, which the later unit of the block adds as an alias) |
+//! | `func_80800000_chnewfreezy` | [`start_thaw_timer`] (the chunk ice's wrapper of `_1`: its descriptor names the function itself) |
 //! | `D_80800300_sufreezy`, `D_80800314_sufreezy`, `D_80800328_sufreezy` | [`FreezeScripts`]'s `freeze_sound`, `shatter_sound`, `shatter_particles` (ROM content: references, O14) |
 //!
 //! **Equivalence decisions.**
@@ -63,9 +64,9 @@ use crate::world::scene::DrawLayerMask;
 use bt_core::math::vec3::Vec3;
 
 /// T13. The ROM references of the freeze, `Combat::freeze` (the overlays' initialised data: the
-/// scripts are places in the tables `bt_game`'s loader fills, O14). The chunk ice's own values
-/// join with `l9/freeze_chunks`.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+/// scripts are places in the tables `bt_game`'s loader fills, O14; the chunk ice's two numbers
+/// are the overlay's initialised data).
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct FreezeScripts {
     /// `D_80800300_sufreezy`: the sound when an actor freezes ([`play_freeze_sound`]).
     pub freeze_sound: SoundScriptRef,
@@ -76,6 +77,8 @@ pub struct FreezeScripts {
     /// `D_80800748_chfreezy`: the sound when an actor resists the freeze (the freeze entry
     /// point's, a later unit's).
     pub resisted_sound: SoundScriptRef,
+    /// T16. The chunk ice's values (`ch/newfreezy.c`'s data).
+    pub chunk_ice: chunks::ChunkIceData,
 }
 
 /// T14. The ice block's data block 1: 4a's link record.
@@ -167,6 +170,7 @@ const FLASH_SCALE: f32 = 1.4;
 /// F12. The ice's thaw time: 6 to 10 seconds in its `timer`.
 #[doc(alias = "sufreezy_entrypoint_0")]
 #[doc(alias = "sufreezy_entrypoint_1")]
+#[doc(alias = "func_80800000_chnewfreezy")]
 pub fn start_thaw_timer<W: FreezeEnv>(world: &mut W, ice: ActorIndex) {
     let seconds = world.random_in(THAW_SECONDS.0, THAW_SECONDS.1);
     world.actors_mut().get_mut(ice).timer = seconds;

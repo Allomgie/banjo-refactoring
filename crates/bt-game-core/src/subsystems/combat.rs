@@ -58,7 +58,7 @@ use bt_core::math::vec3::{self, IntVec3, ShortVec3, Vec3};
 use bt_render::model::settings::ModelPointsHandle;
 
 /// S-L9-1. The state of `subsystems::combat`.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Combat {
     /// The hit table (T6): `D_8012C030`, `D_80800530` and `D_80802DD4`'s values.
     pub hit_table: HitTable,

@@ -1,0 +1,691 @@
+# Harness specification for bt_game_core::subsystems::combat::freeze::{chunks, chunks_build} (docs/VERIFICATION.md
+# §4; wave 4d, unit l9/freeze_chunks, plan l9/freeze_chunks.md): the chunk ice of overlays/ch/newfreezy.c: the
+# hooks (remove, update, draw, message), the shatter, the release, and the set-up chain from the frozen actor's
+# skeleton (the growth's spread, the pose, the measure, the placement, the seed, the rows, the look turn, the
+# reach, the spawn).
+#
+# The ice is an actor object the input points to (a marker, a position, the local block of eight words, the
+# flag words, the three data blocks' handles). Its data blocks 0 (the pieces) and 1 (the link to the frozen
+# actor) are heap blocks behind the resident handle table (D_8007BF10): func_80100094 and func_8001B798 run for
+# real; the test places the blocks, the handles and the actor vector with the frozen actor (state `actor_array`,
+# as in combat_freeze_block.toml). The frame's time step (func_800D8FF8, func_800D9078) runs for real over its
+# state word. The vector, matrix, quaternion and angle functions of bt_core, the freeze's service functions
+# (overlays/su/freezy.c), the link and the actor-of-marker functions, the skeleton's bone id and count run for
+# real (`allow`). The stubs are what the rest of the game answers: the random draws (func_800DC178 and
+# func_800DC128: a value for each draw, in order), the player's and the view's position, the deflect, the
+# twinkle, the map's segment test, the messages, the particles, the bone matrix lists and the matrix stack, the
+# pose's joints, the model assets and the draw calls.
+#
+# The skeleton's joint count (the bones) and the rows are drawn up to eight; a case's pieces number the stored
+# count of the ice's ids word (at most eight, nine bits kept: the count 511 stands in the unit tests).
+#
+# The overlay's initialised data (the probe vector of the size measure, the look angles' roll, the hit table,
+# the scripts) is ROM content: the functions read the probe through the port's `ChunkIceData` (a [[rom]] of the
+# case, symbol D_80801950_chnewfreezy, 12 bytes, and the third word of D_8080196C_chnewfreezy, 12 bytes) and pass
+# the scripts' addresses on by symbol only.
+#
+# Glitch candidates not drawn (unit tests): a spawn without an actor (the original writes through null), a frozen
+# actor without a pose, a piece's model outside the three, a bone without a matrix.
+#
+# This file has no `overlay` key: the sweep of the relocated overlays loads one overlay only.
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+module = "bt_game_core::subsystems::combat::freeze::chunks"
+tu = "overlays/ch/newfreezy.c"
+overlays = ["chnewfreezy", "sufreezy", "subaddielink", "subaddiefade", "subaddiefind", "dbskeleton", "glhittableDll"]
+verification = "snapshot"
+callees = "function"
+cases = 400
+
+# ---- layouts ----
+
+# An actor (a vector's element, or the ice or the frozen actor an input points to): the marker (+0x00), the
+# position (+0x04), the kind's local block (+0x18, eight words), the scale (+0x38), the link (+0x40), the
+# rotation (+0x44), the age (+0x50), the time since the shatter (+0x54), the timer (+0x58), the lifecycle word
+# (+0x64: bit 20 shattered, bit 17 marked for deletion), the ids word (+0x6C: bits 8..0 the piece count), the
+# behaviour word (+0x74: bits 15..7 the reach, bit 27 animates), the presentation word (+0x78: bit 2 frozen,
+# bits 23..20 the saved target classes, the fade state), the data blocks' handles (+0x82) and the alpha.
+[[layout]]
+name = "Actor"
+size = 0x9C
+fields = [
+  { offset = 0x0, type = "ptr", name = "marker", points_to = "Marker" },
+  { offset = 0x4, type = "f32[3]", name = "position", range = [-500.0, 500.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x18, type = "f32[8]", name = "local", range = [-500.0, 500.0], special = [0.0, -0.0, 1.0, 100.0] },
+  { offset = 0x38, type = "f32", name = "scale", range = [0.0, 40.0], special = [0.0, 1.0, 0.5, 2.0] },
+  { offset = 0x40, type = "ptr", name = "link", points_to = "Marker", nullable = true },
+  { offset = 0x44, type = "f32[3]", name = "rotation", range = [-360.0, 360.0], special = [0.0, 90.0, -90.0] },
+  { offset = 0x50, type = "f32", name = "age", range = [0.0, 4.0], special = [0.0, 0.75, 0.7500001, 0.74999994, 1.0] },
+  { offset = 0x54, type = "f32", name = "since_shatter", range = [0.0, 8.0], special = [0.0, 5.0, 4.9999995, 5.0000005] },
+  { offset = 0x58, type = "f32", name = "timer", range = [-2.0, 4.0], special = [0.0, -0.0, 0.01, 0.016666668, 0.05] },
+  { offset = 0x64, type = "u32", name = "lifecycle", special = [0, 0x100000, 0xFFEFFFFF, 0xFFFFFFFF, 0x20000, 0x120000] },
+  { offset = 0x6C, type = "u32", name = "ids", special = [0, 8, 3, 1, 0x1FF, 0x2FF00, 0x2FF08, 0x2FF0B] },
+  { offset = 0x74, type = "u32", name = "behaviour", special = [0, 0x8000000, 0xF7FFFFFF, 0xFFFFFFFF, 0x7F80, 0x3E80, 0x80, 0xFF80] },
+  { offset = 0x78, type = "u32", name = "presentation", special = [0, 4, 0xFFFFFFFB, 0xFFFFFFFF, 0x00F00000, 0x00F00004, 0x00500000, 0x00A00004, 0xFF0FFFFB] },
+  { offset = 0x82, type = "i16", name = "handle_0", range = [1.0, 11.0] },
+  { offset = 0x84, type = "i16", name = "handle_1", range = [1.0, 11.0] },
+  { offset = 0x86, type = "i16", name = "handle_2", range = [1.0, 11.0] },
+  { offset = 0x9B, type = "u8", name = "alpha", special = [0, 1, 254, 255, 128] },
+]
+
+# A marker (core2/1EC4CC0.c): the handle of the bone matrices (+0x10), the running number in bits 15..1 of the
+# halfword at +0x12, the index of the marker's actor in bits 15..5 of the halfword at +0x1A, and the two packed
+# words (+0x24, +0x28: bit 9 of the second collidable, bits 8..1 the draw layers).
+[[layout]]
+name = "Marker"
+size = 0x30
+fields = [
+  { offset = 0x10, type = "i16", name = "bone_matrices", special = [0, 1, 2, 5, -1, 300] },
+  { offset = 0x12, type = "u16", name = "stamp", special = [0, 1, 2, 3, 0xFFFF, 0x7FFF, 0x8000, 0x8001, 0x4000] },
+  { offset = 0x1A, type = "u16", name = "actor_slot", range = [0.0, 127.0], special = [0, 0x20, 0x40, 0x60] },
+  { offset = 0x24, type = "u32", name = "packed_high" },
+  { offset = 0x28, type = "u32", name = "packed_low", special = [0, 0x200, 0xFFFFFDFF, 0xFFFFFFFF, 0x1FE, 0xFFFFFE01, 0x1E0, 0x03C] },
+]
+
+# The ice's data block 0: eight pieces of 0x60 bytes (position, rotation, velocity, origin, spin, draw
+# position, full scale, scale, progress, grow start, grow end, state, model, parent). The handle table
+# reaches it; the test places it.
+[[layout]]
+name = "Pieces"
+size = 0x300
+fields = [
+  { offset = 0x0, type = "f32[3]", name = "p0_position", range = [-500.0, 500.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0xC, type = "f32[3]", name = "p0_rotation", range = [-360.0, 360.0], special = [0.0, 90.0] },
+  { offset = 0x18, type = "f32[3]", name = "p0_velocity", range = [-1000.0, 1000.0], special = [0.0, 250.0, -250.0] },
+  { offset = 0x24, type = "f32[3]", name = "p0_origin", range = [-500.0, 500.0], special = [0.0] },
+  { offset = 0x30, type = "f32[3]", name = "p0_spin", range = [-25.0, 25.0], special = [0.0] },
+  { offset = 0x3C, type = "f32[3]", name = "p0_draw_position", range = [-500.0, 500.0], special = [0.0] },
+  { offset = 0x48, type = "f32", name = "p0_full_scale", range = [0.0, 8.0], special = [0.0, 1.0, 0.5] },
+  { offset = 0x4C, type = "f32", name = "p0_scale", range = [0.0, 8.0], special = [0.0, 1.0, 0.6] },
+  { offset = 0x50, type = "f32", name = "p0_progress", range = [0.0, 1.5], special = [0.0, 1.0, 0.99999994, 1.0000001] },
+  { offset = 0x54, type = "f32", name = "p0_grow_start", range = [0.0, 400.0], special = [0.0, 100.0] },
+  { offset = 0x58, type = "f32", name = "p0_grow_end", range = [-1.0, 800.0], special = [-1.0, 0.0, 100.0] },
+  { offset = 0x5C, type = "i8", name = "p0_state", range = [0.0, 6.0], special = [0, 1, 2, 3, 4, 5, 6] },
+  { offset = 0x5D, type = "i8", name = "p0_model", range = [0.0, 2.0], special = [0, 1, 2] },
+  { offset = 0x5E, type = "i8", name = "p0_parent", range = [-6.0, 7.0], special = [-6, -5, -4, -3, -2, -1, 0, 7] },
+  { offset = 0x5F, type = "u8", name = "p0_pad" },
+  { offset = 0x60, type = "f32[3]", name = "p1_position", range = [-500.0, 500.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x6C, type = "f32[3]", name = "p1_rotation", range = [-360.0, 360.0], special = [0.0, 90.0] },
+  { offset = 0x78, type = "f32[3]", name = "p1_velocity", range = [-1000.0, 1000.0], special = [0.0, 250.0, -250.0] },
+  { offset = 0x84, type = "f32[3]", name = "p1_origin", range = [-500.0, 500.0], special = [0.0] },
+  { offset = 0x90, type = "f32[3]", name = "p1_spin", range = [-25.0, 25.0], special = [0.0] },
+  { offset = 0x9C, type = "f32[3]", name = "p1_draw_position", range = [-500.0, 500.0], special = [0.0] },
+  { offset = 0xA8, type = "f32", name = "p1_full_scale", range = [0.0, 8.0], special = [0.0, 1.0, 0.5] },
+  { offset = 0xAC, type = "f32", name = "p1_scale", range = [0.0, 8.0], special = [0.0, 1.0, 0.6] },
+  { offset = 0xB0, type = "f32", name = "p1_progress", range = [0.0, 1.5], special = [0.0, 1.0, 0.99999994, 1.0000001] },
+  { offset = 0xB4, type = "f32", name = "p1_grow_start", range = [0.0, 400.0], special = [0.0, 100.0] },
+  { offset = 0xB8, type = "f32", name = "p1_grow_end", range = [-1.0, 800.0], special = [-1.0, 0.0, 100.0] },
+  { offset = 0xBC, type = "i8", name = "p1_state", range = [0.0, 6.0], special = [0, 1, 2, 3, 4, 5, 6] },
+  { offset = 0xBD, type = "i8", name = "p1_model", range = [0.0, 2.0], special = [0, 1, 2] },
+  { offset = 0xBE, type = "i8", name = "p1_parent", range = [-6.0, 7.0], special = [-6, -5, -4, -3, -2, -1, 0, 7] },
+  { offset = 0xBF, type = "u8", name = "p1_pad" },
+  { offset = 0xC0, type = "f32[3]", name = "p2_position", range = [-500.0, 500.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0xCC, type = "f32[3]", name = "p2_rotation", range = [-360.0, 360.0], special = [0.0, 90.0] },
+  { offset = 0xD8, type = "f32[3]", name = "p2_velocity", range = [-1000.0, 1000.0], special = [0.0, 250.0, -250.0] },
+  { offset = 0xE4, type = "f32[3]", name = "p2_origin", range = [-500.0, 500.0], special = [0.0] },
+  { offset = 0xF0, type = "f32[3]", name = "p2_spin", range = [-25.0, 25.0], special = [0.0] },
+  { offset = 0xFC, type = "f32[3]", name = "p2_draw_position", range = [-500.0, 500.0], special = [0.0] },
+  { offset = 0x108, type = "f32", name = "p2_full_scale", range = [0.0, 8.0], special = [0.0, 1.0, 0.5] },
+  { offset = 0x10C, type = "f32", name = "p2_scale", range = [0.0, 8.0], special = [0.0, 1.0, 0.6] },
+  { offset = 0x110, type = "f32", name = "p2_progress", range = [0.0, 1.5], special = [0.0, 1.0, 0.99999994, 1.0000001] },
+  { offset = 0x114, type = "f32", name = "p2_grow_start", range = [0.0, 400.0], special = [0.0, 100.0] },
+  { offset = 0x118, type = "f32", name = "p2_grow_end", range = [-1.0, 800.0], special = [-1.0, 0.0, 100.0] },
+  { offset = 0x11C, type = "i8", name = "p2_state", range = [0.0, 6.0], special = [0, 1, 2, 3, 4, 5, 6] },
+  { offset = 0x11D, type = "i8", name = "p2_model", range = [0.0, 2.0], special = [0, 1, 2] },
+  { offset = 0x11E, type = "i8", name = "p2_parent", range = [-6.0, 7.0], special = [-6, -5, -4, -3, -2, -1, 0, 7] },
+  { offset = 0x11F, type = "u8", name = "p2_pad" },
+  { offset = 0x120, type = "f32[3]", name = "p3_position", range = [-500.0, 500.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x12C, type = "f32[3]", name = "p3_rotation", range = [-360.0, 360.0], special = [0.0, 90.0] },
+  { offset = 0x138, type = "f32[3]", name = "p3_velocity", range = [-1000.0, 1000.0], special = [0.0, 250.0, -250.0] },
+  { offset = 0x144, type = "f32[3]", name = "p3_origin", range = [-500.0, 500.0], special = [0.0] },
+  { offset = 0x150, type = "f32[3]", name = "p3_spin", range = [-25.0, 25.0], special = [0.0] },
+  { offset = 0x15C, type = "f32[3]", name = "p3_draw_position", range = [-500.0, 500.0], special = [0.0] },
+  { offset = 0x168, type = "f32", name = "p3_full_scale", range = [0.0, 8.0], special = [0.0, 1.0, 0.5] },
+  { offset = 0x16C, type = "f32", name = "p3_scale", range = [0.0, 8.0], special = [0.0, 1.0, 0.6] },
+  { offset = 0x170, type = "f32", name = "p3_progress", range = [0.0, 1.5], special = [0.0, 1.0, 0.99999994, 1.0000001] },
+  { offset = 0x174, type = "f32", name = "p3_grow_start", range = [0.0, 400.0], special = [0.0, 100.0] },
+  { offset = 0x178, type = "f32", name = "p3_grow_end", range = [-1.0, 800.0], special = [-1.0, 0.0, 100.0] },
+  { offset = 0x17C, type = "i8", name = "p3_state", range = [0.0, 6.0], special = [0, 1, 2, 3, 4, 5, 6] },
+  { offset = 0x17D, type = "i8", name = "p3_model", range = [0.0, 2.0], special = [0, 1, 2] },
+  { offset = 0x17E, type = "i8", name = "p3_parent", range = [-6.0, 7.0], special = [-6, -5, -4, -3, -2, -1, 0, 7] },
+  { offset = 0x17F, type = "u8", name = "p3_pad" },
+  { offset = 0x180, type = "f32[3]", name = "p4_position", range = [-500.0, 500.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x18C, type = "f32[3]", name = "p4_rotation", range = [-360.0, 360.0], special = [0.0, 90.0] },
+  { offset = 0x198, type = "f32[3]", name = "p4_velocity", range = [-1000.0, 1000.0], special = [0.0, 250.0, -250.0] },
+  { offset = 0x1A4, type = "f32[3]", name = "p4_origin", range = [-500.0, 500.0], special = [0.0] },
+  { offset = 0x1B0, type = "f32[3]", name = "p4_spin", range = [-25.0, 25.0], special = [0.0] },
+  { offset = 0x1BC, type = "f32[3]", name = "p4_draw_position", range = [-500.0, 500.0], special = [0.0] },
+  { offset = 0x1C8, type = "f32", name = "p4_full_scale", range = [0.0, 8.0], special = [0.0, 1.0, 0.5] },
+  { offset = 0x1CC, type = "f32", name = "p4_scale", range = [0.0, 8.0], special = [0.0, 1.0, 0.6] },
+  { offset = 0x1D0, type = "f32", name = "p4_progress", range = [0.0, 1.5], special = [0.0, 1.0, 0.99999994, 1.0000001] },
+  { offset = 0x1D4, type = "f32", name = "p4_grow_start", range = [0.0, 400.0], special = [0.0, 100.0] },
+  { offset = 0x1D8, type = "f32", name = "p4_grow_end", range = [-1.0, 800.0], special = [-1.0, 0.0, 100.0] },
+  { offset = 0x1DC, type = "i8", name = "p4_state", range = [0.0, 6.0], special = [0, 1, 2, 3, 4, 5, 6] },
+  { offset = 0x1DD, type = "i8", name = "p4_model", range = [0.0, 2.0], special = [0, 1, 2] },
+  { offset = 0x1DE, type = "i8", name = "p4_parent", range = [-6.0, 7.0], special = [-6, -5, -4, -3, -2, -1, 0, 7] },
+  { offset = 0x1DF, type = "u8", name = "p4_pad" },
+  { offset = 0x1E0, type = "f32[3]", name = "p5_position", range = [-500.0, 500.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x1EC, type = "f32[3]", name = "p5_rotation", range = [-360.0, 360.0], special = [0.0, 90.0] },
+  { offset = 0x1F8, type = "f32[3]", name = "p5_velocity", range = [-1000.0, 1000.0], special = [0.0, 250.0, -250.0] },
+  { offset = 0x204, type = "f32[3]", name = "p5_origin", range = [-500.0, 500.0], special = [0.0] },
+  { offset = 0x210, type = "f32[3]", name = "p5_spin", range = [-25.0, 25.0], special = [0.0] },
+  { offset = 0x21C, type = "f32[3]", name = "p5_draw_position", range = [-500.0, 500.0], special = [0.0] },
+  { offset = 0x228, type = "f32", name = "p5_full_scale", range = [0.0, 8.0], special = [0.0, 1.0, 0.5] },
+  { offset = 0x22C, type = "f32", name = "p5_scale", range = [0.0, 8.0], special = [0.0, 1.0, 0.6] },
+  { offset = 0x230, type = "f32", name = "p5_progress", range = [0.0, 1.5], special = [0.0, 1.0, 0.99999994, 1.0000001] },
+  { offset = 0x234, type = "f32", name = "p5_grow_start", range = [0.0, 400.0], special = [0.0, 100.0] },
+  { offset = 0x238, type = "f32", name = "p5_grow_end", range = [-1.0, 800.0], special = [-1.0, 0.0, 100.0] },
+  { offset = 0x23C, type = "i8", name = "p5_state", range = [0.0, 6.0], special = [0, 1, 2, 3, 4, 5, 6] },
+  { offset = 0x23D, type = "i8", name = "p5_model", range = [0.0, 2.0], special = [0, 1, 2] },
+  { offset = 0x23E, type = "i8", name = "p5_parent", range = [-6.0, 7.0], special = [-6, -5, -4, -3, -2, -1, 0, 7] },
+  { offset = 0x23F, type = "u8", name = "p5_pad" },
+  { offset = 0x240, type = "f32[3]", name = "p6_position", range = [-500.0, 500.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x24C, type = "f32[3]", name = "p6_rotation", range = [-360.0, 360.0], special = [0.0, 90.0] },
+  { offset = 0x258, type = "f32[3]", name = "p6_velocity", range = [-1000.0, 1000.0], special = [0.0, 250.0, -250.0] },
+  { offset = 0x264, type = "f32[3]", name = "p6_origin", range = [-500.0, 500.0], special = [0.0] },
+  { offset = 0x270, type = "f32[3]", name = "p6_spin", range = [-25.0, 25.0], special = [0.0] },
+  { offset = 0x27C, type = "f32[3]", name = "p6_draw_position", range = [-500.0, 500.0], special = [0.0] },
+  { offset = 0x288, type = "f32", name = "p6_full_scale", range = [0.0, 8.0], special = [0.0, 1.0, 0.5] },
+  { offset = 0x28C, type = "f32", name = "p6_scale", range = [0.0, 8.0], special = [0.0, 1.0, 0.6] },
+  { offset = 0x290, type = "f32", name = "p6_progress", range = [0.0, 1.5], special = [0.0, 1.0, 0.99999994, 1.0000001] },
+  { offset = 0x294, type = "f32", name = "p6_grow_start", range = [0.0, 400.0], special = [0.0, 100.0] },
+  { offset = 0x298, type = "f32", name = "p6_grow_end", range = [-1.0, 800.0], special = [-1.0, 0.0, 100.0] },
+  { offset = 0x29C, type = "i8", name = "p6_state", range = [0.0, 6.0], special = [0, 1, 2, 3, 4, 5, 6] },
+  { offset = 0x29D, type = "i8", name = "p6_model", range = [0.0, 2.0], special = [0, 1, 2] },
+  { offset = 0x29E, type = "i8", name = "p6_parent", range = [-6.0, 7.0], special = [-6, -5, -4, -3, -2, -1, 0, 7] },
+  { offset = 0x29F, type = "u8", name = "p6_pad" },
+  { offset = 0x2A0, type = "f32[3]", name = "p7_position", range = [-500.0, 500.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x2AC, type = "f32[3]", name = "p7_rotation", range = [-360.0, 360.0], special = [0.0, 90.0] },
+  { offset = 0x2B8, type = "f32[3]", name = "p7_velocity", range = [-1000.0, 1000.0], special = [0.0, 250.0, -250.0] },
+  { offset = 0x2C4, type = "f32[3]", name = "p7_origin", range = [-500.0, 500.0], special = [0.0] },
+  { offset = 0x2D0, type = "f32[3]", name = "p7_spin", range = [-25.0, 25.0], special = [0.0] },
+  { offset = 0x2DC, type = "f32[3]", name = "p7_draw_position", range = [-500.0, 500.0], special = [0.0] },
+  { offset = 0x2E8, type = "f32", name = "p7_full_scale", range = [0.0, 8.0], special = [0.0, 1.0, 0.5] },
+  { offset = 0x2EC, type = "f32", name = "p7_scale", range = [0.0, 8.0], special = [0.0, 1.0, 0.6] },
+  { offset = 0x2F0, type = "f32", name = "p7_progress", range = [0.0, 1.5], special = [0.0, 1.0, 0.99999994, 1.0000001] },
+  { offset = 0x2F4, type = "f32", name = "p7_grow_start", range = [0.0, 400.0], special = [0.0, 100.0] },
+  { offset = 0x2F8, type = "f32", name = "p7_grow_end", range = [-1.0, 800.0], special = [-1.0, 0.0, 100.0] },
+  { offset = 0x2FC, type = "i8", name = "p7_state", range = [0.0, 6.0], special = [0, 1, 2, 3, 4, 5, 6] },
+  { offset = 0x2FD, type = "i8", name = "p7_model", range = [0.0, 2.0], special = [0, 1, 2] },
+  { offset = 0x2FE, type = "i8", name = "p7_parent", range = [-6.0, 7.0], special = [-6, -5, -4, -3, -2, -1, 0, 7] },
+  { offset = 0x2FF, type = "u8", name = "p7_pad" },
+]
+
+# The ice's data block 1, the link (su/baddie/link.c): the marker and its running number. The test places it.
+[[layout]]
+name = "Link"
+size = 0x8
+fields = [
+  { offset = 0x0, type = "ptr", name = "marker", points_to = "Marker", nullable = true },
+  { offset = 0x4, type = "i32", name = "number", special = [0, 1, -1, 0x7FFF, 0x4000, 0x3FFF, 0x8000] },
+]
+
+# A block behind a handle of the resident handle table: the ice's pieces or its link. The test fills it. The first word is the link's marker pointer (the pieces' first float is no object reference, so it stays as it is).
+[[layout]]
+name = "Block"
+size = 0x300
+fields = [
+  { offset = 0x0, type = "ptr", name = "marker", points_to = "Marker", nullable = true },
+]
+
+# An entry of the resident handle table D_8007BF10 (func_8001B798 gives the block of a handle).
+[[layout]]
+name = "HandleEntry"
+size = 0x8
+fields = [
+  { offset = 0x0, type = "ptr", name = "block", points_to = "Block" },
+  { offset = 0x4, type = "u32", name = "kind", range = [0.0, 0.0] },
+]
+
+# D_80136EE0: the pointer to the actor vector (core2/vector.c).
+[[layout]]
+name = "ActorArray"
+size = 0x4
+fields = [
+  { offset = 0x0, type = "ptr", name = "vector" },
+]
+
+# The vector with room for four actors; the test sets the header, the actors' fields and their markers.
+[[layout]]
+name = "ActorVector"
+size = 0x280
+fields = [
+  { offset = 0x0, type = "u32", name = "element_size", range = [156.0, 156.0] },
+  { offset = 0x4, type = "ptr", name = "begin" },
+  { offset = 0x8, type = "ptr", name = "end" },
+  { offset = 0xC, type = "ptr", name = "mem_end" },
+  { offset = 0x10, type = "ptr", name = "marker_0", points_to = "Marker", nullable = true },
+  { offset = 0xAC, type = "ptr", name = "marker_1", points_to = "Marker", nullable = true },
+  { offset = 0x148, type = "ptr", name = "marker_2", points_to = "Marker", nullable = true },
+  { offset = 0x1E4, type = "ptr", name = "marker_3", points_to = "Marker", nullable = true },
+]
+
+# A model's skeleton section (overlays/db/skeleton.c): the scale, the joint count (+4) and the joints from +8
+# (position, bone id, parent: 16 bytes each). The test sets the bone ids and the parents.
+[[layout]]
+name = "Skeleton"
+size = 0x88
+fields = [
+  { offset = 0x0, type = "f32", name = "scale", range = [0.1, 4.0] },
+  { offset = 0x4, type = "i16", name = "joint_count", range = [0.0, 8.0] },
+  { offset = 0x8, type = "f32[3]", name = "j0_position", range = [-50.0, 50.0], special = [0.0] },
+  { offset = 0x14, type = "i16", name = "j0_bone_id", range = [0.0, 7.0] },
+  { offset = 0x16, type = "i16", name = "j0_parent", range = [-1.0, 8.0] },
+  { offset = 0x18, type = "f32[3]", name = "j1_position", range = [-50.0, 50.0], special = [0.0] },
+  { offset = 0x24, type = "i16", name = "j1_bone_id", range = [0.0, 7.0] },
+  { offset = 0x26, type = "i16", name = "j1_parent", range = [-1.0, 8.0] },
+  { offset = 0x28, type = "f32[3]", name = "j2_position", range = [-50.0, 50.0], special = [0.0] },
+  { offset = 0x34, type = "i16", name = "j2_bone_id", range = [0.0, 7.0] },
+  { offset = 0x36, type = "i16", name = "j2_parent", range = [-1.0, 8.0] },
+  { offset = 0x38, type = "f32[3]", name = "j3_position", range = [-50.0, 50.0], special = [0.0] },
+  { offset = 0x44, type = "i16", name = "j3_bone_id", range = [0.0, 7.0] },
+  { offset = 0x46, type = "i16", name = "j3_parent", range = [-1.0, 8.0] },
+  { offset = 0x48, type = "f32[3]", name = "j4_position", range = [-50.0, 50.0], special = [0.0] },
+  { offset = 0x54, type = "i16", name = "j4_bone_id", range = [0.0, 7.0] },
+  { offset = 0x56, type = "i16", name = "j4_parent", range = [-1.0, 8.0] },
+  { offset = 0x58, type = "f32[3]", name = "j5_position", range = [-50.0, 50.0], special = [0.0] },
+  { offset = 0x64, type = "i16", name = "j5_bone_id", range = [0.0, 7.0] },
+  { offset = 0x66, type = "i16", name = "j5_parent", range = [-1.0, 8.0] },
+  { offset = 0x68, type = "f32[3]", name = "j6_position", range = [-50.0, 50.0], special = [0.0] },
+  { offset = 0x74, type = "i16", name = "j6_bone_id", range = [0.0, 7.0] },
+  { offset = 0x76, type = "i16", name = "j6_parent", range = [-1.0, 8.0] },
+  { offset = 0x78, type = "f32[3]", name = "j7_position", range = [-50.0, 50.0], special = [0.0] },
+  { offset = 0x84, type = "i16", name = "j7_bone_id", range = [0.0, 7.0] },
+  { offset = 0x86, type = "i16", name = "j7_parent", range = [-1.0, 8.0] },
+]
+
+# A row of a frozen kind's ice chunk list (12 bytes; ROM content in the game, drawn here).
+[[layout]]
+name = "Row"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "i32", name = "bone", range = [0.0, 7.0] },
+  { offset = 0x4, type = "f32", name = "scale", range = [0.0, 3.0], special = [0.0, 1.0, 0.5] },
+  { offset = 0x8, type = "i8", name = "model", range = [0.0, 3.0], special = [0, 1, 2] },
+  { offset = 0x9, type = "i8", name = "parent", range = [-6.0, 7.0], special = [-5, -4, -3, -2, -1, 0, 7] },
+]
+
+# The rows the repliers' list holds: eight, in order.
+[[layout]]
+name = "Rows"
+size = 0x60
+fields = [
+  { offset = 0x0, type = "i32", name = "r0_bone", range = [0.0, 7.0] },
+  { offset = 0x4, type = "f32", name = "r0_scale", range = [0.0, 3.0], special = [0.0, 1.0, 0.5] },
+  { offset = 0x8, type = "i8", name = "r0_model", range = [0.0, 2.0], special = [0, 1, 2] },
+  { offset = 0x9, type = "i8", name = "r0_parent", range = [-6.0, 7.0], special = [-5, -4, -3, -2, -1, 0, 7] },
+  { offset = 0xC, type = "i32", name = "r1_bone", range = [0.0, 7.0] },
+  { offset = 0x10, type = "f32", name = "r1_scale", range = [0.0, 3.0], special = [0.0, 1.0, 0.5] },
+  { offset = 0x14, type = "i8", name = "r1_model", range = [0.0, 2.0], special = [0, 1, 2] },
+  { offset = 0x15, type = "i8", name = "r1_parent", range = [-6.0, 7.0], special = [-5, -4, -3, -2, -1, 0, 7] },
+  { offset = 0x18, type = "i32", name = "r2_bone", range = [0.0, 7.0] },
+  { offset = 0x1C, type = "f32", name = "r2_scale", range = [0.0, 3.0], special = [0.0, 1.0, 0.5] },
+  { offset = 0x20, type = "i8", name = "r2_model", range = [0.0, 2.0], special = [0, 1, 2] },
+  { offset = 0x21, type = "i8", name = "r2_parent", range = [-6.0, 7.0], special = [-5, -4, -3, -2, -1, 0, 7] },
+  { offset = 0x24, type = "i32", name = "r3_bone", range = [0.0, 7.0] },
+  { offset = 0x28, type = "f32", name = "r3_scale", range = [0.0, 3.0], special = [0.0, 1.0, 0.5] },
+  { offset = 0x2C, type = "i8", name = "r3_model", range = [0.0, 2.0], special = [0, 1, 2] },
+  { offset = 0x2D, type = "i8", name = "r3_parent", range = [-6.0, 7.0], special = [-5, -4, -3, -2, -1, 0, 7] },
+  { offset = 0x30, type = "i32", name = "r4_bone", range = [0.0, 7.0] },
+  { offset = 0x34, type = "f32", name = "r4_scale", range = [0.0, 3.0], special = [0.0, 1.0, 0.5] },
+  { offset = 0x38, type = "i8", name = "r4_model", range = [0.0, 2.0], special = [0, 1, 2] },
+  { offset = 0x39, type = "i8", name = "r4_parent", range = [-6.0, 7.0], special = [-5, -4, -3, -2, -1, 0, 7] },
+  { offset = 0x3C, type = "i32", name = "r5_bone", range = [0.0, 7.0] },
+  { offset = 0x40, type = "f32", name = "r5_scale", range = [0.0, 3.0], special = [0.0, 1.0, 0.5] },
+  { offset = 0x44, type = "i8", name = "r5_model", range = [0.0, 2.0], special = [0, 1, 2] },
+  { offset = 0x45, type = "i8", name = "r5_parent", range = [-6.0, 7.0], special = [-5, -4, -3, -2, -1, 0, 7] },
+  { offset = 0x48, type = "i32", name = "r6_bone", range = [0.0, 7.0] },
+  { offset = 0x4C, type = "f32", name = "r6_scale", range = [0.0, 3.0], special = [0.0, 1.0, 0.5] },
+  { offset = 0x50, type = "i8", name = "r6_model", range = [0.0, 2.0], special = [0, 1, 2] },
+  { offset = 0x51, type = "i8", name = "r6_parent", range = [-6.0, 7.0], special = [-5, -4, -3, -2, -1, 0, 7] },
+  { offset = 0x54, type = "i32", name = "r7_bone", range = [0.0, 7.0] },
+  { offset = 0x58, type = "f32", name = "r7_scale", range = [0.0, 3.0], special = [0.0, 1.0, 0.5] },
+  { offset = 0x5C, type = "i8", name = "r7_model", range = [0.0, 2.0], special = [0, 1, 2] },
+  { offset = 0x5D, type = "i8", name = "r7_parent", range = [-6.0, 7.0], special = [-5, -4, -3, -2, -1, 0, 7] },
+]
+
+# A joint's rotation.
+[[layout]]
+name = "Quaternion"
+size = 0x10
+fields = [
+  { offset = 0x0, type = "f32[4]", name = "q", range = [-1.0, 1.0], special = [0.0, 1.0] },
+]
+
+# A bone's matrix.
+[[layout]]
+name = "Matrix"
+size = 0x40
+fields = [
+  { offset = 0x0, type = "f32[16]", name = "m", range = [-1.0, 1.0], special = [0.0, 1.0] },
+]
+
+# A vector.
+[[layout]]
+name = "Vec"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "f32[3]", name = "v", range = [-500.0, 500.0], special = [0.0] },
+]
+
+# ---- state ----
+
+[[state]]
+name = "actor_array"
+global = "D_80136EE0"
+layout = "ActorArray"
+
+[[state]]
+name = "pending_deletes"
+global = "D_80135A50"
+type = "i32"
+range = [-3.0, 20.0]
+special = [-1, 0, 1, 2]
+
+[[state]]
+name = "handles"
+global = "D_8007BF10"
+layout = "HandleEntry"
+count = 12
+
+# core2/1EB2840.c: the time step in seconds.
+[[state]]
+name = "frame_delta"
+global = "D_8012C760"
+type = "f32"
+range = [0.0, 0.05]
+special = [0.0, 0.01, 0.016666668, 0.033333335, 0.050000004]
+
+# The overlay's initialised data (ROM content, named by symbol only): the probe vector of the size measure
+# (D_80801950_chnewfreezy, 12 bytes) and the roll of the look turn (the third word of D_8080196C_chnewfreezy).
+[[rom]]
+name = "probe_x"
+global = "D_80801950_chnewfreezy+0"
+type = "f32"
+
+[[rom]]
+name = "probe_y"
+global = "D_80801950_chnewfreezy+4"
+type = "f32"
+
+[[rom]]
+name = "probe_z"
+global = "D_80801950_chnewfreezy+8"
+type = "f32"
+
+[[rom]]
+name = "look_roll"
+global = "D_8080196C_chnewfreezy+8"
+type = "f32"
+
+# ---- functions ----
+
+[[function]]
+original = "func_80800020_chnewfreezy"
+rust = "chunks_on_remove"
+inputs = [
+  { name = "ice", type = "Actor*" },
+]
+stubs = [
+  { callee = "func_800ADFE0", args = ["i32"] },
+]
+notes = "The ice's bone matrix list, when it has one, is freed and its handle cleared."
+
+[[function]]
+original = "func_808000AC_chnewfreezy"
+rust = "release_and_seal"
+allow = ["sufreezy_entrypoint_2", "subaddielink_entrypoint_0", "subaddielink_entrypoint_4", "subaddielink_entrypoint_2", "func_80106790", "vector_at", "vector_size", "func_8010A570", "func_8010A5B0", "func_8010A610", "func_8010A590", "func_80102190", "func_80100094", "func_8001B798"]
+inputs = [
+  { name = "ice", type = "Actor*" },
+]
+stubs = [
+  { callee = "func_8010108C", args = ["ptr", "i32", "i32"], returns = "i32", value = "random" },
+]
+b10 = "a sum, difference or product of operands just above the smallest normal float is subnormal; the console flushes it to zero, the host keeps it (B-10, docs/DEVIATIONS.md section 5). The angles, positions and scales of the ice are game values (a look angle, a bone's position, a model's size), none near that size (unreachable)."
+notes = "The frozen actor is released (the freeze's service), the ice is no longer collidable."
+
+[[function]]
+original = "func_808000D4_chnewfreezy"
+rust = "shatter_pieces"
+allow = ["func_80100094", "func_8001B798", "func_800EEC30", "func_800F1DF4", "func_800EE780", "func_800EE7F8", "func_800EEAD4", "func_800EEBF0", "func_800EEF94", "func_800EF04C", "func_800EF334", "func_800EF368", "func_800EFA20", "func_800EFB24", "func_800EFDE8", "func_800F10B4", "func_800F18FC", "func_800F2C1C", "func_800F23D0", "sqrtf", "func_800EF5A0", "func_800EF214", "func_800EEAA4", "func_800D93A0", "func_800D9470", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_80013B70", "func_80013ABC", "func_80013AAC", "func_80013A7C", "func_800138BC", "mlAbsF", "func_800EFD24", "func_800EF3DC", "sufreezy_entrypoint_4", "func_80106790", "vector_at", "vector_size"]
+inputs = [
+  { name = "ice", type = "Actor*" },
+]
+stubs = [
+  { callee = "func_800DC178", args = ["f32", "f32"], returns = "f32", value = "random", per_call = 48 },
+  { callee = "func_8010D254", args = [{ out = "f32[3]", range = [-200.0, 200.0], special = [0.0] }] },
+  { callee = "func_800BBCB8", args = ["f32[3]", "f32[3]", "f32", "i32", "u32"] },
+  { callee = "_subaddieaudioquick_entrypoint_2", args = ["ptr", "ptr", "u32"] },
+  { callee = "func_801094E0", args = ["f32[3]", "f32"] },
+]
+b10 = "a sum, difference or product of operands just above the smallest normal float is subnormal; the console flushes it to zero, the host keeps it (B-10, docs/DEVIATIONS.md section 5). The angles, positions and scales of the ice are game values (a look angle, a bone's position, a model's size), none near that size (unreachable)."
+notes = "Once: every piece in use flies off with a drawn velocity and spin (six draws a piece, in order), then the shatter's particles, sound and flash."
+
+[[function]]
+original = "func_808002C0_chnewfreezy"
+rust = "chunks_update"
+allow = ["func_80100094", "func_8001B798", "func_800EEC30", "func_800F1DF4", "func_800EE780", "func_800EE7F8", "func_800EEAD4", "func_800EEBF0", "func_800EEF94", "func_800EF04C", "func_800EF334", "func_800EF368", "func_800EFA20", "func_800EFB24", "func_800EFDE8", "func_800F10B4", "func_800F18FC", "func_800F2C1C", "func_800F23D0", "sqrtf", "func_800EF5A0", "func_800EF214", "func_800EEAA4", "func_800D93A0", "func_800D9470", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_80013B70", "func_80013ABC", "func_80013AAC", "func_80013A7C", "func_800138BC", "mlAbsF", "func_800EFD24", "func_800EF3DC", "func_800D8FF8", "func_800D9078", "func_800F1574", "sufreezy_entrypoint_2", "subaddielink_entrypoint_0", "subaddielink_entrypoint_4", "subaddielink_entrypoint_2", "func_80106790", "vector_at", "vector_size", "func_8010A570", "func_8010A5B0", "func_8010A610", "func_8010A590", "func_80102190", "sufreezy_entrypoint_4", "func_80800068_chnewfreezy", "func_8010A828", "func_808000AC_chnewfreezy", "func_808000D4_chnewfreezy", "subaddiefade_entrypoint_3"]
+inputs = [
+  { name = "ice", type = "Actor*" },
+]
+stubs = [
+  { callee = "func_800DC178", args = ["f32", "f32"], returns = "f32", value = "random", per_call = 48 },
+  { callee = "func_800DC128", args = ["i32", "i32"], returns = "i32", value = "random" },
+  { callee = "func_8010D254", args = [{ out = "f32[3]", range = [-200.0, 200.0], special = [0.0] }] },
+  { callee = "func_800E3980", args = [{ out = "f32[3]", range = [-1000.0, 1000.0], special = [0.0] }] },
+  { callee = "_sudeflect_entrypoint_0", args = ["f32[3]", "f32", "f32", "i32"] },
+  { callee = "_fxtwinkle_entrypoint_1", args = ["f32[3]", "i32"] },
+  { callee = "func_800BEF00", args = ["f32[3]", { inout = "f32[3]", range = [-60.0, 60.0] }, { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0, -1.0] }, "u32"], returns = "i32", value = "random_bool" },
+  { callee = "func_8010108C", args = ["ptr", "i32", "i32"], returns = "i32", value = "random" },
+  { callee = "func_800BBCB8", args = ["f32[3]", "f32[3]", "f32", "i32", "u32"] },
+  { callee = "_subaddieaudioquick_entrypoint_2", args = ["ptr", "ptr", "u32"] },
+  { callee = "func_801094E0", args = ["f32[3]", "f32"] },
+]
+b10 = "a sum, difference or product of operands just above the smallest normal float is subnormal; the console flushes it to zero, the host keeps it (B-10, docs/DEVIATIONS.md section 5). The angles, positions and scales of the ice are game values (a look angle, a bone's position, a model's size), none near that size (unreachable)."
+notes = "The per-frame update: the time since the shatter, the link to the frozen actor (release, deflect, thaw timer, shatter), the pieces by state (sparkle, grow, fly), the fade out when none is left, the age."
+
+[[function]]
+original = "func_80800824_chnewfreezy"
+rust = "spread_growth"
+allow = ["func_80100094", "func_8001B798", "func_800EE7F8", "func_800EEAD4", "sqrtf"]
+inputs = [
+  { name = "ice", type = "Actor*" },
+  { name = "skeleton", type = "Skeleton*" },
+  { name = "count", type = "i32", range = [0.0, 8.0] },
+  { name = "seed", type = "i32", range = [0.0, 7.0] },
+]
+b10 = "a sum, difference or product of operands just above the smallest normal float is subnormal; the console flushes it to zero, the host keeps it (B-10, docs/DEVIATIONS.md section 5). The angles, positions and scales of the ice are game values (a look angle, a bone's position, a model's size), none near that size (unreachable)."
+notes = "The growth front spreads from the seed along the skeleton (recursion, in the original's visit order)."
+
+[[function]]
+original = "func_80800974_chnewfreezy"
+rust = "pose_rotations"
+allow = ["func_80100094", "func_8001B798", "func_800EEC30", "func_800F1DF4", "func_800EE780", "func_800EE7F8", "func_800EEAD4", "func_800EEBF0", "func_800EEF94", "func_800EF04C", "func_800EF334", "func_800EF368", "func_800EFA20", "func_800EFB24", "func_800EFDE8", "func_800F10B4", "func_800F18FC", "func_800F2C1C", "func_800F23D0", "sqrtf", "func_800EF5A0", "func_800EF214", "func_800EEAA4", "func_800D93A0", "func_800D9470", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_80013B70", "func_80013ABC", "func_80013AAC", "func_80013A7C", "func_800138BC", "mlAbsF", "func_800EFD24", "func_800EF3DC", "dbskeleton_entrypoint_4"]
+inputs = [
+  { name = "ice", type = "Actor*" },
+  { name = "skeleton", type = "Skeleton*" },
+]
+stubs = [
+  { callee = "func_800DF324", args = [], returns = "ptr", value = "random" },
+  { callee = "func_800AE290", args = ["i32", "ptr", "ptr"] },
+  { callee = "func_800AE080", args = ["i32"], returns = "ptr", object = "Block*" },
+  { callee = "func_800ADE50", args = ["ptr", "ptr", "i32"], returns = "ptr", object = { type = "Matrix*", per_arg = 2, count = 8 } },
+  { callee = "mlMtxSet", args = ["f32[16]"] },
+  { callee = "mlMtxRotatePYR", args = ["f32", "f32", "f32"] },
+  { callee = "mlMtxGet", args = [{ out = "f32[16]", range = [-0.7, 0.7], special = [0.0, 0.5] }] },
+]
+b10 = "a sum, difference or product of operands just above the smallest normal float is subnormal; the console flushes it to zero, the host keeps it (B-10, docs/DEVIATIONS.md section 5). The angles, positions and scales of the ice are game values (a look angle, a bone's position, a model's size), none near that size (unreachable)."
+notes = "Each piece's rotation from its bone's matrix turned by the ice's rotation."
+
+[[function]]
+original = "func_80800AA4_chnewfreezy"
+rust = "measure_pieces"
+allow = ["func_80100094", "func_8001B798", "func_800EEC30", "func_800F1DF4", "func_800EE780", "func_800EE7F8", "func_800EEAD4", "func_800EEBF0", "func_800EEF94", "func_800EF04C", "func_800EF334", "func_800EF368", "func_800EFA20", "func_800EFB24", "func_800EFDE8", "func_800F10B4", "func_800F18FC", "func_800F2C1C", "func_800F23D0", "sqrtf", "func_800EF5A0", "func_800EF214", "func_800EEAA4", "func_800D93A0", "func_800D9470", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_80013B70", "func_80013ABC", "func_80013AAC", "func_80013A7C", "func_800138BC", "mlAbsF", "func_800EFD24", "func_800EF3DC", "dbskeleton_entrypoint_4"]
+inputs = [
+  { name = "ice", type = "Actor*" },
+  { name = "skeleton", type = "Skeleton*" },
+]
+stubs = [
+  { callee = "func_800DF324", args = [], returns = "ptr", value = "random" },
+  { callee = "func_800AE40C", args = ["i32", "ptr", "ptr"] },
+  { callee = "func_800AE080", args = ["i32"], returns = "ptr", object = "Block*" },
+  { callee = "func_800ADE50", args = ["ptr", "ptr", "i32"], returns = "ptr", object = { type = "Matrix*", per_arg = 2, count = 8 } },
+  { callee = "mlMtxSet", args = ["f32[16]"] },
+  { callee = "mlMtxGet", args = [{ out = "f32[16]", range = [-0.7, 0.7], special = [0.0, 0.5] }] },
+]
+b10 = "a sum, difference or product of operands just above the smallest normal float is subnormal; the console flushes it to zero, the host keeps it (B-10, docs/DEVIATIONS.md section 5). The angles, positions and scales of the ice are game values (a look angle, a bone's position, a model's size), none near that size (unreachable)."
+notes = "Each piece's full scale from its bone's matrix and the data's probe vector."
+
+[[function]]
+original = "func_80800BFC_chnewfreezy"
+rust = "place_pieces"
+allow = ["func_80100094", "func_8001B798", "func_800EEC30", "func_800F1DF4", "func_800EE780", "func_800EE7F8", "func_800EEAD4", "func_800EEBF0", "func_800EEF94", "func_800EF04C", "func_800EF334", "func_800EF368", "func_800EFA20", "func_800EFB24", "func_800EFDE8", "func_800F10B4", "func_800F18FC", "func_800F2C1C", "func_800F23D0", "sqrtf", "func_800EF5A0", "func_800EF214", "func_800EEAA4", "func_800D93A0", "func_800D9470", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_80013B70", "func_80013ABC", "func_80013AAC", "func_80013A7C", "func_800138BC", "mlAbsF", "func_800EFD24", "func_800EF3DC", "dbskeleton_entrypoint_4"]
+inputs = [
+  { name = "ice", type = "Actor*" },
+  { name = "skeleton", type = "Skeleton*" },
+]
+stubs = [
+  { callee = "func_800DF324", args = [], returns = "ptr", value = "random" },
+  { callee = "func_800AE1E8", args = ["i32", "ptr", "ptr"] },
+  { callee = "func_800AE080", args = ["i32"], returns = "ptr", object = "Block*" },
+  { callee = "func_800AE630", args = ["ptr", "ptr", "i32", { out = "f32[3]", range = [-100.0, 100.0], special = [0.0, -0.0, 1.0] }], returns = "i32", value = "random_bool" },
+]
+b10 = "a sum, difference or product of operands just above the smallest normal float is subnormal; the console flushes it to zero, the host keeps it (B-10, docs/DEVIATIONS.md section 5). The angles, positions and scales of the ice are game values (a look angle, a bone's position, a model's size), none near that size (unreachable)."
+notes = "Each piece's place from its bone's position (none: the piece keeps its place), scaled, turned and moved to the ice."
+
+[[function]]
+original = "func_80800D28_chnewfreezy"
+rust = "seed_growth"
+allow = ["func_80100094", "func_8001B798", "func_800EEAD4", "func_800EE7F8", "sqrtf", "func_80800824_chnewfreezy"]
+inputs = [
+  { name = "ice", type = "Actor*" },
+  { name = "skeleton", type = "Skeleton*" },
+]
+b10 = "a sum, difference or product of operands just above the smallest normal float is subnormal; the console flushes it to zero, the host keeps it (B-10, docs/DEVIATIONS.md section 5). The angles, positions and scales of the ice are game values (a look angle, a bone's position, a model's size), none near that size (unreachable)."
+notes = "The seed is the piece nearest the hit point; the growth ends are -1 but its own."
+
+[[function]]
+original = "func_80800E74_chnewfreezy"
+rust = "apply_rows"
+allow = ["func_80100094", "func_8001B798", "func_800EEC30", "func_800F1DF4", "func_800EE780", "func_800EE7F8", "func_800EEAD4", "func_800EEBF0", "func_800EEF94", "func_800EF04C", "func_800EF334", "func_800EF368", "func_800EFA20", "func_800EFB24", "func_800EFDE8", "func_800F10B4", "func_800F18FC", "func_800F2C1C", "func_800F23D0", "sqrtf", "func_800EF5A0", "func_800EF214", "func_800EEAA4", "func_800D93A0", "func_800D9470", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_80013B70", "func_80013ABC", "func_80013AAC", "func_80013A7C", "func_800138BC", "mlAbsF", "func_800EFD24", "func_800EF3DC", "dbskeleton_entrypoint_4"]
+inputs = [
+  { name = "ice", type = "Actor*" },
+  { name = "skeleton", type = "Skeleton*" },
+  { name = "rows", type = "Rows*" },
+  { name = "count", type = "i32", range = [0.0, 8.0] },
+]
+b10 = "a sum, difference or product of operands just above the smallest normal float is subnormal; the console flushes it to zero, the host keeps it (B-10, docs/DEVIATIONS.md section 5). The angles, positions and scales of the ice are game values (a look angle, a bone's position, a model's size), none near that size (unreachable)."
+notes = "The rows' pieces grow, the others are unused; the parents turn or move the pieces."
+
+[[function]]
+original = "func_808011A8_chnewfreezy"
+rust = "turn_look_joints"
+allow = ["func_800EEAA4", "func_800D93A0", "func_800D9470", "func_800137AC", "func_80013818"]
+inputs = [
+  { name = "yaw", type = "f32", range = [-180.0, 180.0], special = [0.0, 90.0] },
+  { name = "pitch", type = "f32", range = [-90.0, 90.0], special = [0.0, 45.0] },
+]
+stubs = [
+  { callee = "func_800DF324", args = [], returns = "ptr", value = "random" },
+  { callee = "func_800DFB40", args = ["ptr", "i32", { out = "f32[4]", range = [-1.0, 1.0], special = [0.0, 1.0] }] },
+  { callee = "func_800DFF2C", args = ["ptr", "i32", "f32[4]"] },
+]
+b10 = "a sum, difference or product of operands just above the smallest normal float is subnormal; the console flushes it to zero, the host keeps it (B-10, docs/DEVIATIONS.md section 5). The angles, positions and scales of the ice are game values (a look angle, a bone's position, a model's size), none near that size (unreachable)."
+notes = "The two look joints of the current pose turn by the look angles."
+
+[[function]]
+original = "func_808012F8_chnewfreezy"
+rust = "reach"
+returns = "f32"
+allow = ["func_80100094", "func_8001B798", "func_800EEAD4", "sqrtf"]
+inputs = [
+  { name = "ice", type = "Actor*" },
+]
+b10 = "a sum, difference or product of operands just above the smallest normal float is subnormal; the console flushes it to zero, the host keeps it (B-10, docs/DEVIATIONS.md section 5). The angles, positions and scales of the ice are game values (a look angle, a bone's position, a model's size), none near that size (unreachable)."
+notes = "The farthest a piece in use reaches from the frozen actor's centre."
+
+[[function]]
+original = "chnewfreezy_entrypoint_0"
+rust = "spawn_chunk_ice"
+returns = "ptr"
+allow = ["func_80100094", "func_8001B798", "func_800EEC30", "func_800F1DF4", "func_800EE780", "func_800EE7F8", "func_800EEAD4", "func_800EEBF0", "func_800EEF94", "func_800EF04C", "func_800EF334", "func_800EF368", "func_800EFA20", "func_800EFB24", "func_800EFDE8", "func_800F10B4", "func_800F18FC", "func_800F2C1C", "func_800F23D0", "sqrtf", "func_800EF5A0", "func_800EF214", "func_800EEAA4", "func_800D93A0", "func_800D9470", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_80013B70", "func_80013ABC", "func_80013AAC", "func_80013A7C", "func_800138BC", "mlAbsF", "func_800EFD24", "func_800EF3DC", "dbskeleton_entrypoint_4", "dbskeleton_entrypoint_0", "func_80106790", "vector_at", "sufreezy_entrypoint_3", "func_80800974_chnewfreezy", "func_80800AA4_chnewfreezy", "func_80800BFC_chnewfreezy", "func_80800D28_chnewfreezy", "func_80800E74_chnewfreezy", "func_808011A8_chnewfreezy", "func_808012F8_chnewfreezy", "func_80800824_chnewfreezy"]
+inputs = [
+  { name = "frozen", type = "Marker*" },
+  { name = "x", type = "i32", range = [-300.0, 300.0] },
+  { name = "y", type = "i32", range = [-300.0, 300.0] },
+  { name = "z", type = "i32", range = [-300.0, 300.0], special = [0, 100000] },
+]
+stubs = [
+  { callee = "func_8010108C", args = ["ptr", "i32", "i32"], returns = "i32", value = "random", per_call = 2 },
+  { callee = "func_80101080", args = [], returns = "ptr", object = "Rows*" },
+  { callee = "func_801084B0", args = ["i32", "ptr"], returns = "ptr", object = "Actor*" },
+  { callee = "func_80103DFC", args = ["ptr", { out = "f32[3]", range = [-300.0, 300.0], special = [0.0] }] },
+  { callee = "func_801039E4", args = ["ptr"], returns = "ptr", object = "Block*" },
+  { callee = "func_800B27E0", args = ["ptr"], returns = "ptr", object = "Skeleton*" },
+  { callee = "func_80100074", args = ["ptr", "i32", "i32"] },
+  { callee = "func_800AE020", args = [], returns = "i32", values = [5, 300, 0x7FFF, 0x8000, 0xFFFF] },
+  { callee = "func_80104248", args = ["ptr"], returns = "ptr", object = "Block*" },
+  { callee = "func_8008B4D4", args = ["ptr"], returns = "i32", value = "random" },
+  { callee = "func_800DF41C", args = ["i32"] },
+  { callee = "func_80101038", args = [{ out = "f32[3]", range = [-90.0, 90.0], special = [0.0] }] },
+  { callee = "func_800EC708", args = ["ptr"], returns = "f32", value = "random" },
+  { callee = "func_800DF324", args = [], returns = "ptr", value = "random" },
+  { callee = "func_800AE290", args = ["i32", "ptr", "ptr"] },
+  { callee = "func_800AE40C", args = ["i32", "ptr", "ptr"] },
+  { callee = "func_800AE1E8", args = ["i32", "ptr", "ptr"] },
+  { callee = "func_800AE080", args = ["i32"], returns = "ptr", object = "Block*" },
+  { callee = "func_800ADE50", args = ["ptr", "ptr", "i32"], returns = "ptr", object = { type = "Matrix*", per_arg = 2, count = 8 } },
+  { callee = "func_800AE630", args = ["ptr", "ptr", "i32", { out = "f32[3]", range = [-100.0, 100.0], special = [0.0] }], returns = "i32", value = "random_bool" },
+  { callee = "mlMtxSet", args = ["f32[16]"] },
+  { callee = "mlMtxRotatePYR", args = ["f32", "f32", "f32"] },
+  { callee = "mlMtxGet", args = [{ out = "f32[16]", range = [-0.7, 0.7], special = [0.0, 0.5] }] },
+  { callee = "func_800DFB40", args = ["ptr", "i32", { out = "f32[4]", range = [-1.0, 1.0], special = [0.0, 1.0] }] },
+  { callee = "func_800DFF2C", args = ["ptr", "i32", "f32[4]"] },
+  { callee = "_subaddieaudioquick_entrypoint_2", args = ["ptr", "ptr", "u32"] },
+]
+b10 = "a sum, difference or product of operands just above the smallest normal float is subnormal; the console flushes it to zero, the host keeps it (B-10, docs/DEVIATIONS.md section 5). The angles, positions and scales of the ice are game values (a look angle, a bone's position, a model's size), none near that size (unreachable)."
+notes = "The chunk ice of a frozen actor whose kind lists ice chunks: the pieces, their rows and the reach."
+
+[[function]]
+original = "func_808016B4_chnewfreezy"
+rust = "chunks_draw"
+allow = ["func_80100094", "func_8001B798", "subaddiefade_entrypoint_0"]
+inputs = [
+  { name = "ice", type = "Actor*" },
+  { name = "gfx", type = "u32" },
+]
+stubs = [
+  { callee = "func_800E3E8C", args = ["f32[3]", "f32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", value = "random", per_call = 3 },
+  { callee = "func_800DF410", args = ["i32"] },
+  { callee = "func_800DF830", args = ["i32"] },
+  { callee = "func_800DE448", args = ["f32[3]", "f32[3]", "f32", "i32", "u32"], returns = "i32", value = "random" },
+]
+b10 = "a sum, difference or product of operands just above the smallest normal float is subnormal; the console flushes it to zero, the host keeps it (B-10, docs/DEVIATIONS.md section 5). The angles, positions and scales of the ice are game values (a look angle, a bone's position, a model's size), none near that size (unreachable)."
+notes = "One ice model per piece in use, when the sphere may be visible (the draws are verified by their call log)."
+
+[[function]]
+original = "func_808017FC_chnewfreezy"
+rust = "chunks_on_message"
+returns = "i32"
+allow = ["sufreezy_entrypoint_2", "subaddielink_entrypoint_0", "subaddielink_entrypoint_4", "subaddielink_entrypoint_2", "func_80106790", "vector_at", "vector_size", "func_8010A570", "func_8010A5B0", "func_8010A610", "func_8010A590", "func_80102190", "func_80100094", "func_8001B798", "func_800EEC30", "func_800F1DF4", "func_800EE780", "func_800EE7F8", "func_800EEAD4", "func_800EEBF0", "func_800EEF94", "func_800EF04C", "func_800EF334", "func_800EF368", "func_800EFA20", "func_800EFB24", "func_800EFDE8", "func_800F10B4", "func_800F18FC", "func_800F2C1C", "func_800F23D0", "sqrtf", "func_800EF5A0", "func_800EF214", "func_800EEAA4", "func_800D93A0", "func_800D9470", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_80013B70", "func_80013ABC", "func_80013AAC", "func_80013A7C", "func_800138BC", "mlAbsF", "func_800EFD24", "func_800EF3DC", "sufreezy_entrypoint_4", "sufreezy_entrypoint_5", "sufreezy_entrypoint_6", "sufreezy_entrypoint_7", "glhittableDll_entrypoint_2", "func_80800068_chnewfreezy", "func_8010A828", "func_808000AC_chnewfreezy", "func_808000D4_chnewfreezy", "subaddielink_entrypoint_3", "func_800FFAB0", "subaddiefind:subaddiefind_entrypoint_8", "func_801067C4", "func_8010682C"]
+inputs = [
+  { name = "ice", type = "Actor*" },
+  { name = "message", type = "i32", special = [0x3E, 0x3F, 0x40, 0x95, 0, 0x38, 0x94, -1] },
+  { name = "toucher", type = "Marker*" },
+]
+stubs = [
+  { callee = "func_8010108C", args = ["ptr", "i32", "i32"], returns = "i32", value = "random" },
+  { callee = "func_8010114C", args = ["ptr", "i32", "i32"], returns = "i32", value = "random" },
+  { callee = "func_800DC178", args = ["f32", "f32"], returns = "f32", value = "random", per_call = 48 },
+  { callee = "func_8010D254", args = [{ out = "f32[3]", range = [-200.0, 200.0], special = [0.0] }] },
+  { callee = "func_800BBCB8", args = ["f32[3]", "f32[3]", "f32", "i32", "u32"] },
+  { callee = "_subaddieaudioquick_entrypoint_2", args = ["ptr", "ptr", "u32"] },
+  { callee = "func_801094E0", args = ["f32[3]", "f32"] },
+  { callee = "_sueggmisc_entrypoint_0", args = ["ptr"], returns = "i32", value = "random_bool" },
+  { callee = "glhittableDll_entrypoint_4", args = ["ptr", "ptr"], returns = "i32", value = "random" },
+  { callee = "func_800EB2DC", args = ["ptr", "ptr", "i32"] },
+  { callee = "func_800EB210", args = ["ptr", "ptr", "i32"] },
+]
+b10 = "a sum, difference or product of operands just above the smallest normal float is subnormal; the console flushes it to zero, the host keeps it (B-10, docs/DEVIATIONS.md section 5). The angles, positions and scales of the ice are game values (a look angle, a bone's position, a model's size), none near that size (unreachable)."
+notes = "Touched (after three quarters of a second), struck, shot and activated; every other message answers 0."
