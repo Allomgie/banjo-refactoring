@@ -475,7 +475,7 @@ where
     let turning = &mut world.player_mut(partner).yaw;
     turning.set(yaw);
     turning.set_ideal(ideal);
-    world.player_mut(partner).egg_fuse.unknown_00 = own.0 as u8;
+    world.player_mut(partner).egg_fuse.launcher = own.0 as u8;
     world.link_clockwork(player, partner);
     world.show_slot_view(partner.0);
     world.player_mut(player).common.set_push_switches(0, 1);

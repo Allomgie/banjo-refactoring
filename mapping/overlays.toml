@@ -208,10 +208,10 @@ summary = "Clockwork Kazooie egg fuse ('babykaz', PlayerState+0x10): when the pl
 confidence = "high"
 evidence = "func_800A3274 == TRANSFORM_11_CLOCKWORK; _batimer 0xC with 20.0 s; func_800D2498(0xC9, n) HUD counter (1EABAC0); func_800FC660(0x68)/func_800C77DC (music, zone music 1EA0AA0); water depth test func_800964DC - func_8009C150 > 40; baflag 0x34 + bastick/bakey locks. Callers: bs/babykaz.c, bs/firstp.c, ba/duo.c, ba/egg/setup.c, core2/1E72180, 1E72EA0."
 merge_with = []
-rust_notes = "Countdown -> f32 timer field on the form state; HUD and music side effects through the ui/music facades. Stored remaining time across form switches lives in player globals (1E78170 func_8009EA14/EA94)."
+rust_notes = "Countdown -> f32 timer field on the form state; HUD and music side effects through the ui/music facades. Stored remaining time across form switches lives in player globals (1E78170 func_8009EA14/EA94). Ported in wave 4d (t2/clockwork_kazooie) as actors::transformations::clockwork_kazooie: the fuse block ClockworkEggFuse, release_fuse, init_fuse, launcher_slot, start_fuse, stop_fuse_music, update_fuse, restore_fuse_timer and the input lock ClockworkInput over the narrow trait FuseServices; the size function is dropped; specification bababykaz.toml."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -1392,10 +1392,10 @@ summary = "State set of Clockwork Kazooie, the player-controlled clockwork egg: 
 confidence = "medium"
 evidence = "Callers: overlays/bs/firstp.c (entrypoints 0,3,4,5,13: fire the clockwork egg from first person) and core2/1ECE0B0.c (entrypoint_14: raycast/sphere test func_800C6A7C/func_800C6C94 that there is room at the spawn point). entrypoint_0 calls _cheggclockwork_entrypoint_3(pos, yaw, ..) (overlays/ch/egg/clockwork.c). Uses overlays/ba/bykaz.c heavily (_bababykaz_*), shared state helpers bs/drone.c and bs/rest.c, party swap code in core2/1ED2190.c (func_800F9AFC/9ADC/9B54/9BA4/8EBC), func_801013A8(pos, 0x39, 0) explosion message, func_80101180(0x418, 0x39, 0) to a specific actor when D_8012762C == 0x18. Bone 0x5D spins at 500 deg/s (wind-up key). Interrupt handler entrypoint_1 maps damage interrupts 0x1F-0x5C/0x87/0x8E to state 0x94. Clockwork eggs are TRANSFORM_11_CLOCKWORK / FLAG_11B_ABILITY_EGGS_CLOCKWORK and usable in all worlds."
 merge_with = ["overlays/ba/bykaz.c"]
-rust_notes = "Each D_808017xx table is a BsScript {end, init, update, interrupt} -> one PlayerState-trait impl per sub-state (Idle, Walk, Jump, Fall, Rest, Drone, Explode). Fuse state (1 timeout, 2 timeout with target, 3 done) -> enum. Party-swap calls become Player/Party methods. Note the TU-integration artefacts (K&R thunks, D_exp export table) are matching-only."
+rust_notes = "Each D_808017xx table is a BsScript {end, init, update, interrupt} -> one PlayerState-trait impl per sub-state (Idle, Walk, Jump, Fall, Rest, Drone, Explode). Fuse state (1 timeout, 2 timeout with target, 3 done) -> enum. Party-swap calls become Player/Party methods. Note the TU-integration artefacts (K&R thunks, D_exp export table) are matching-only. Ported in wave 4d (t2/clockwork_kazooie) as actors::transformations::clockwork_kazooie::states: the session, the explosion, the interrupt, the fit test, the hooks and getters of seven states and the detonation, the stage as a newtype, over the narrow trait ClockworkServices (the party swap and the other owners' calls are services); specifications bsbabykaz.toml and bsbabykaz_drone.toml."
 asm_only = []
 open_questions = "The function placed at 0x80800438 is defined in the assembled source under the duplicate-looking name func_808001B0_bsbabykaz (header says func_80800438) - check the real symbol. Meaning of func_800EA068(0x400) (short 0.3 s fuse) and of D_8012762C == 0x18 (special target actor 0x418) not confirmed."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 

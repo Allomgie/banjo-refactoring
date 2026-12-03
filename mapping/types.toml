@@ -28394,3 +28394,15 @@ origin = []
 source = "porter"
 confidence = "high"
 summary = "The acquired string table of a menu (+0x23C): the asset, equal by block."
+
+# Wave 4d, unit t2/clockwork_kazooie (TUs overlays/ba/bykaz.c and overlays/bs/babykaz.c): the clockwork Kazooie's detonation stage. `ClockworkEggFuse` is in the catalogue already.
+
+[[type]]
+name = "DetonationStage"
+module = "bt_game::actors::transformations::clockwork_kazooie::states"
+kind = "newtype"
+size = 0x4
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The scratch word +0x15C of the clockwork Kazooie's detonation state: 1 counting down alone, 2 counting down after the launcher became the main player again, 3 exploded; any other value runs no arm."
