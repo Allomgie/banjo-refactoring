@@ -36,6 +36,7 @@
 //! - A shot that frames neither participant makes `func_80800B28` read bounds that were never written; the port panics with
 //!   `"dialog camera: shot frames nobody"`.
 
+pub use super::CameraStep;
 use crate::actors::player::PlayerSlot;
 use crate::subsystems::camera::CameraRef;
 use crate::world::spatial::SurfaceFlags;
@@ -88,19 +89,6 @@ impl DialogMove {
 pub enum DialogCameraState {
     Holding = 1,
     Moving = 2,
-}
-
-/// The results of the sub-cameras' updates and of the pod's events \[O2: an open set of numbers\]: the ones this unit tests.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct CameraStep(pub i32);
-
-impl CameraStep {
-    /// The camera runs.
-    pub const RUNNING: Self = Self(3);
-    /// The pod was left.
-    pub const POD_LEFT: Self = Self(4);
-    /// The receiver answered.
-    pub const ANSWERED: Self = Self(5);
 }
 
 /// What the dialog camera hands a pod event as its reply (`ncpod_entrypoint_5`'s last argument): nothing, or its own block.

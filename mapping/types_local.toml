@@ -4,7 +4,7 @@
 
 decomp_commit = "3b88d228422c90f43051d76cdeb2c30d6eb7e2f3"
 definitions = 3515
-counts = { alias = 674, anonymous = 187, canonical = 382, cast_view = 19, kind_state = 7, layout = 3, local_data = 37, private = 2013, shared = 193 }
+counts = { alias = 674, anonymous = 187, canonical = 384, cast_view = 19, kind_state = 7, layout = 3, local_data = 37, private = 2011, shared = 193 }
 
 local = [
   { file = "include/bs.h", line = 6, name = "BsScriptType", kind = "enum", size = 0x4, class = "canonical", of = "StateScriptKind", module = "unknown", basis = "types.toml" },
@@ -3205,11 +3205,11 @@ local = [
   { file = "src/overlays/nc/pod/dialog.c", line = 137, name = "NcPodPlayerDistances", kind = "struct", size = 0x28, class = "private", module = "bt_game::subsystems::camera::pod::dialog", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/nc/pod/dialog.c", line = 147, name = "PodDialogLimits", kind = "struct", size = 0x217, class = "private", module = "bt_game::subsystems::camera::pod::dialog", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/nc/pod/dialog.c", line = 154, name = "NcpodDialogState", kind = "struct", size = 0x217, class = "private", module = "bt_game::subsystems::camera::pod::dialog", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/nc/pod/fixpos.c", line = 8, name = "FixedCameraPod", kind = "struct", size = 0x40, class = "private", module = "bt_game::subsystems::camera::pod::fixed", basis = "no evidence that it views a shared type" },
+  { file = "src/overlays/nc/pod/fixpos.c", line = 8, name = "FixedCameraPod", kind = "struct", size = 0x40, class = "canonical", of = "PodFixedCamera", module = "bt_game::subsystems::camera::pod::fixed", basis = "types.toml" },
   { file = "src/overlays/nc/pod/ucam.c", line = 8, name = "CameraSplineView", kind = "struct", size = 0x58, class = "private", module = "bt_game::subsystems::camera::pod::node_cam", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/nc/pod/ucam.c", line = 22, name = "PodUCamSplineState", kind = "struct", size = 0x66, class = "private", module = "bt_game::subsystems::camera::pod::node_cam", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/nc/pod/ucam.c", line = 37, name = "UCamSpline49", kind = "struct", size = 0x61, class = "private", module = "bt_game::subsystems::camera::pod::node_cam", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/nc/pod/ucam.c", line = 54, name = "PodUserCameraState", kind = "struct", size = 0x61, class = "private", module = "bt_game::subsystems::camera::pod::node_cam", basis = "no evidence that it views a shared type" },
+  { file = "src/overlays/nc/pod/ucam.c", line = 54, name = "PodUserCameraState", kind = "struct", size = 0x61, class = "canonical", of = "NodeCamera", module = "bt_game::subsystems::camera::pod::node_cam", basis = "types.toml" },
   { file = "src/overlays/nc/pod/ucam.c", line = 61, name = "PodCameraState", kind = "struct", size = 0x61, class = "private", module = "bt_game::subsystems::camera::pod::node_cam", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/rt/light.c", line = 8, name = "RtLightGrid32_80800000_rtlight", kind = "struct", size = 0x10, class = "alias", of = "GridBounds", module = "bt_render::lighting::map_point_lights", basis = "types.toml" },
   { file = "src/overlays/rt/light.c", line = 14, name = "RtSrc", kind = "struct", size = 0x1C, class = "canonical", of = "LightSection", module = "bt_render::lighting::map_point_lights", basis = "types.toml" },

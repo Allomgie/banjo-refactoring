@@ -20124,10 +20124,10 @@ summary = "Fixed-position sub-camera of the pod system: camera placed at a camer
 confidence = "high"
 evidence = "All entrypoints called only by nc/pod (create via func_8001B668 0x44 / free / get / setters / update ep6). Node data via func_800A5800 + _cadbfunc_entrypoint_0/2; actor position via func_80106790 + func_80103DFC (actor lookup, 1EDFED0/1EDCA30); player via func_800F5A00/func_800F5BC4; look-at with func_800F18FC; output _ncpod_entrypoint_8/9/11."
 merge_with = []
-rust_notes = "The look-at target (actor / player / point) becomes an enum LookTarget shared with nc/pod/ucam, which has a byte-identical copy of func_808001A8 (func_8080021C_ncpoducam) and of the actor-handle check."
+rust_notes = "The look-at target (actor / player / point) becomes an enum LookTarget shared with nc/pod/ucam, which has a byte-identical copy of func_808001A8 (func_8080021C_ncpoducam) and of the actor-handle check. Wave 4d, l1/pod_node_cam: 6 of the 10 functions are ported in subsystems::camera::pod::fixed (PodFixedCamera, PodFixedState, the FixedCameraWorld trait, spec verification/specs/bt_game_core/subsystems/camera/pod_fixed.toml); ncpodfixpos_entrypoint_1 and _2 are dropped (D-20), func_80800000 and func_808001A8 wait for the pod unit's merged look-at items (deferred)."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "in_progress"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -20147,11 +20147,11 @@ summary = "Node/spline cutscene camera of the pod system (\"ucam\"): builds a ca
 confidence = "high"
 evidence = "Only nc/pod calls it (ep0-11). func_8080145C picks the kind with func_800A5854 (1E7EE40 node kind) and builds the spline from nodes linked by _cadbfunc_entrypoint_16 (func_80800F64/80801274); uses su/spline (_suspline_*) and su/splinet (_susplinet_*) for evaluation and timing; func_80800944 uses _glintrosyncDll_entrypoint_5 or func_800D8FF8; _subaddiefind_entrypoint_12 finds the actor for kind 6; events 11/12/14 go through _ncpod_entrypoint_5."
 merge_with = []
-rust_notes = "Kind 5/6/8 -> enum NodeCamKind; the two s16 handles become owned spline objects (su/spline, su/splinet). Shares the LookTarget logic with pod/fixpos."
+rust_notes = "Kind 5/6/8 -> enum NodeCamKind; the two s16 handles become owned spline objects (su/spline, su/splinet). Shares the LookTarget logic with pod/fixpos. Wave 4d, l1/pod_node_cam: 25 of the 29 functions are ported in subsystems::camera::pod::node_cam (NodeCamera, NodeCameraKind, NodeCameraState, the NodeCameraWorld trait, spec verification/specs/bt_game_core/subsystems/camera/pod_node_cam.toml); ncpoducam_entrypoint_1 and _6 are dropped (D-20), func_808001F0 and func_8080021C wait for the pod unit's merged look-at items (deferred)."
 asm_only = []
 open_questions = "ncpoducam_entrypoint_0 calls func_800E6A00 (core2/1EBE020, asset streaming) and stores the result at +0x65; why is unclear. The name 'ucam' is not explained by the code."
 asm_review_note = "func_80800D28 confirmed as the kind-8 builder: a susplinet timed spline with 2 vec3 and 2 scalar channels, s16 time keys from _cadbfunc_entrypoint_24, node flags 0x100/0x200/0x400 -> key flags 2/4/1. Module unchanged; no asm-only functions remain."
-status = "planned"
+status = "in_progress"
 verification = "snapshot"
 verification_source = "auto"
 

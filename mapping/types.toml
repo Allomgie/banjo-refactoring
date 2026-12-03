@@ -28242,16 +28242,6 @@ confidence = "high"
 summary = "The state of the dialog camera: Holding (1) or Moving (2)."
 
 [[type]]
-name = "CameraStep"
-module = "bt_game::subsystems::camera::pod::dialog"
-kind = "newtype"
-size = 0x4
-origin = []
-source = "porter"
-confidence = "high"
-summary = "The result of a sub-camera's update or a pod event, an open set of numbers: RUNNING (3), POD_LEFT (4) and ANSWERED (5) are the ones the dialog camera tests."
-
-[[type]]
 name = "DialogReply"
 module = "bt_game::subsystems::camera::pod::dialog"
 kind = "enum"
@@ -28418,3 +28408,96 @@ origin = []
 source = "decomp"
 confidence = "medium"
 summary = "T4. A model asset with the tint asset it is shown with (0 for none): an entry of the player's and view model's model tables per character and pane."
+
+# Wave 4d, unit l1/pod_node_cam (worker w5): the node camera's and the fixed camera's records, and the helpers of the pod's unit the
+# two cameras pulled forward (`LookAt`, `SubCameraFlags`; `CameraStep` moved from `pod::dialog` to `pod`).
+
+[[type]]
+name = "NodeCamera"
+module = "bt_game::subsystems::camera::pod::node_cam"
+kind = "struct"
+size = 0x68
+origin = ["src/overlays/nc/pod/ucam.c:PodUserCameraState"]
+source = "porter"
+confidence = "high"
+summary = "The pod's node camera (`nc/pod/ucam.c`): the two spline handles (a position spline of kinds 5 and 6, a timed spline of kind 8), the view, the look-at, kind 6's anchor, the flags, the lens, the first node, the state and kind and the first-frame and intro-sync bytes. Created by `create_node_camera` (`ncpoducam_entrypoint_0`); the heap block's bytes the original leaves unwritten (the tracked number, the anchor, the lens, the smoothing byte and the first-frame byte) are zero."
+
+[[type]]
+name = "NodeCameraKind"
+module = "bt_game::subsystems::camera::pod::node_cam"
+kind = "newtype"
+size = 0x1
+origin = []
+source = "porter"
+confidence = "high"
+summary = "The kind of the first node of the camera's chain (+0x60): 5 a position spline, 6 a spline relative to an actor, 8 a timed spline; any other byte builds no spline and runs without one; 0xFF before the start."
+
+[[type]]
+name = "NodeCameraState"
+module = "bt_game::subsystems::camera::pod::node_cam"
+kind = "enum"
+size = 0x4
+origin = []
+source = "porter"
+confidence = "high"
+summary = "The state of the node camera (+0x5C): Idle (0), Running (1), Holding (2, held at the end) and Released (3)."
+
+[[type]]
+name = "ActorPose"
+module = "bt_game::subsystems::camera::pod::node_cam"
+kind = "struct"
+size = 0x18
+origin = []
+source = "porter"
+confidence = "high"
+summary = "The position and rotation of an actor, as the node camera of kind 6 reads them (actor +0x04 and +0x44)."
+
+[[type]]
+name = "PodFixedCamera"
+module = "bt_game::subsystems::camera::pod::fixed"
+kind = "struct"
+size = 0x44
+origin = ["src/overlays/nc/pod/fixpos.c:FixedCameraPod"]
+source = "porter"
+confidence = "high"
+summary = "The pod's fixed camera (`nc/pod/fixpos.c`): the pose, the look-at, the flags, the lens (40 and 1 from the creation on), the node and the state. Created by `PodFixedCamera::new` (`ncpodfixpos_entrypoint_0`)."
+
+[[type]]
+name = "PodFixedState"
+module = "bt_game::subsystems::camera::pod::fixed"
+kind = "enum"
+size = 0x4
+origin = []
+source = "porter"
+confidence = "high"
+summary = "The state of the fixed camera (+0x3C): Idle (0) or AtNode (1)."
+
+[[type]]
+name = "LookAt"
+module = "bt_game::subsystems::camera::pod"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "porter"
+confidence = "medium"
+summary = "T8. The look-at of the node and the fixed camera: the tracked marker with its running number, the point and the smoothing byte. Declared by l1/pod_node_cam (pulled forward from the pod unit, plan l1/pod.md), which needs it for its records."
+
+[[type]]
+name = "SubCameraFlags"
+module = "bt_game::subsystems::camera::pod"
+kind = "newtype"
+size = 0x2
+origin = []
+source = "porter"
+confidence = "medium"
+summary = "T2. The flags the node and the fixed camera store: the pod's word truncated to `s16`. Declared by l1/pod_node_cam (pulled forward from the pod unit, plan l1/pod.md)."
+
+[[type]]
+name = "CameraStep"
+module = "bt_game::subsystems::camera::pod"
+kind = "newtype"
+size = 0x4
+origin = []
+source = "porter"
+confidence = "high"
+summary = "The result of a sub-camera's update or a pod event, an open set of numbers: RUNNING (3), POD_LEFT (4) and ANSWERED (5) are the ones the cameras test. Moved from `pod::dialog` to `pod` (the node and the fixed camera share it); `pod::dialog` re-exports it."

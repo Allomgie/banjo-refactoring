@@ -91,6 +91,53 @@ impl Default for TrackedMarker {
     }
 }
 
+/// T6. The results of the sub-cameras' updates and of the pod's events \[O2: an open set of numbers the owners' message hooks
+/// also return\]. Moved here from `pod::dialog` (the dialog camera declared it first) because the node and the fixed camera share it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CameraStep(pub i32);
+
+impl CameraStep {
+    /// The receiver did not handle the event.
+    pub const NOT_HANDLED: Self = Self(-1);
+    /// The pod has no camera.
+    pub const NO_CAMERA: Self = Self(2);
+    /// The camera runs.
+    pub const RUNNING: Self = Self(3);
+    /// The pod was left.
+    pub const POD_LEFT: Self = Self(4);
+    /// The receiver answered.
+    pub const ANSWERED: Self = Self(5);
+}
+
+/// T2. The flags the node and the fixed camera store (`s16`, the pod's word truncated) \[O2\]; the same bit names as [`PodFlags`]
+/// below 0x10000. Pulled forward from the pod unit (L1 `pod.md`, T2) by `pod_node_cam`, which needs it for its records.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct SubCameraFlags(pub i16);
+
+impl SubCameraFlags {
+    /// The `s16` store of the pod's word.
+    #[must_use]
+    pub fn from_pod(flags: PodFlags) -> Self {
+        Self(flags.0 as i16)
+    }
+
+    /// Whether any bit of `mask` is set (the test widens the halfword, as the original's `s16` read does).
+    #[must_use]
+    pub fn any(self, mask: PodFlags) -> bool {
+        (i32::from(self.0) as u32) & mask.0 != 0
+    }
+}
+
+/// T8. The look-at of the node and the fixed camera: the tracked marker, the point and the smoothing byte. Pulled forward from
+/// the pod unit (L1 `pod.md`, T8) by `pod_node_cam`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct LookAt {
+    pub target: TrackedMarker,
+    pub point: Vec3,
+    /// \[O1: 0/1, only tested\].
+    pub smoothing_started: u8,
+}
+
 /// S1. The pod (0x4C bytes), held by its camera (`Camera::pod`). The sub-camera (+0x00 to +0x05 and +0x41)
 /// is not declared yet: it needs the sub-cameras' types (units `pod_dialog` and `pod_node_cam`).
 #[derive(Debug, Default)]
