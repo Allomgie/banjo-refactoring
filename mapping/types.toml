@@ -27013,17 +27013,6 @@ confidence = "high"
 summary = "One entry of a character's reaction table (`D_8080B45C`'s rows): the sound, its volume (0 is off) and its pitch. The original's names (`animation`, `enabled`, `duration`) are the argument order of `func_8009DF18`."
 
 [[type]]
-name = "ViewModelTables"
-module = "bt_game::actors::player::states::first_person::viewmodel"
-kind = "struct"
-size = "unknown"
-origin = []
-globals = ["src/overlays/bs/firstp.c:D_8080AFB4_bsfirstp", "src/overlays/bs/firstp.c:D_8080AFCC_bsfirstp"]
-source = "decomp"
-confidence = "medium"
-summary = "T1. The view model's ROM tables the ported functions read: the script per character and the idle loop per character."
-
-[[type]]
 name = "ScriptStep"
 module = "bt_game::actors::player::states::first_person::viewmodel"
 kind = "struct"
@@ -28406,3 +28395,26 @@ origin = []
 source = "decomp"
 confidence = "medium"
 summary = "The scratch word +0x15C of the clockwork Kazooie's detonation state: 1 counting down alone, 2 counting down after the launcher became the main player again, 3 exploded; any other value runs no arm."
+
+# s5/viewmodel (w3): ViewModelTables gains the fade rows and the model tables; ModelPair is new.
+
+[[type]]
+name = "ViewModelTables"
+module = "bt_game::actors::player::states::first_person::viewmodel"
+kind = "struct"
+size = "unknown"
+origin = []
+globals = ["src/overlays/bs/firstp.c:D_8080A5B0_bsfirstp", "src/overlays/bs/firstp.c:D_8080ADF4_bsfirstp", "src/overlays/bs/firstp.c:D_8080AE44_bsfirstp", "src/overlays/bs/firstp.c:D_8080AFB4_bsfirstp", "src/overlays/bs/firstp.c:D_8080AFCC_bsfirstp"]
+source = "decomp"
+confidence = "medium"
+summary = "T1. The view model's ROM tables the ported functions read: the fade's two rows, the script per character, the idle loop per character and the model pairs per character and pane."
+
+[[type]]
+name = "ModelPair"
+module = "bt_game::actors::player::states::first_person::viewmodel"
+kind = "struct"
+size = 4
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T4. A model asset with the tint asset it is shown with (0 for none): an entry of the player's and view model's model tables per character and pane."
