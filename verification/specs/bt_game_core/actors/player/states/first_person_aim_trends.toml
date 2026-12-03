@@ -1,0 +1,131 @@
+# Harness specification for bt_game_core::actors::player::states::first_person::aim (docs/VERIFICATION.md section 4; wave 4d unit s5/aim, plan
+# s5/aim.md; overlays/bs/firstp.c): bt_game_core::actors::player::states::first_person::aim (the stick trends)
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+module = "bt_game_core::actors::player::states::first_person::aim"
+tu = "overlays/bs/firstp.c"
+overlays = ["bsfirstp"]
+verification = "snapshot"
+callees = "function"
+cases = 400
+
+[[layout]]
+name = "Player"
+size = 0x19C
+fields = [
+  { offset = 0x188, type = "ptr", name = "memory", points_to = "Memory" },
+]
+
+[[layout]]
+name = "Memory"
+size = 0x2A8
+fields = [
+  { offset = 0xC, type = "i32", name = "control_scheme", range = [-1, 1], special = [-1, 0, 1] },
+  { offset = 0x118, type = "i32", name = "stick_swap", range = [0, 1], special = [0, 1] },
+  { offset = 0x11C, type = "f32[2]", name = "key_axis_x", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0, 0.333, -0.333, 0.667, -0.667] },
+  { offset = 0x124, type = "f32[2]", name = "key_axis_y", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0, 0.333, -0.333, 0.667, -0.667] },
+  { offset = 0x12C, type = "f32", name = "trend0_value", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0, 0.5] },
+  { offset = 0x130, type = "f32", name = "trend0_curve", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { offset = 0x134, type = "f32", name = "trend0_range", range = [0.0, 3.0], special = [0.0, 1.0, 2.0] },
+  { offset = 0x138, type = "i32", name = "trend0_direction", range = [-1, 1], special = [-1, 0, 1] },
+  { offset = 0x13C, type = "f32", name = "trend0_previous", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0, 0.5] },
+  { offset = 0x140, type = "f32", name = "trend0_low", range = [-1.0, 1.0], special = [0.0, -1.0] },
+  { offset = 0x144, type = "f32", name = "trend0_high", range = [-1.0, 1.0], special = [0.0, 1.0] },
+  { offset = 0x148, type = "f32", name = "trend1_value", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0, 0.5] },
+  { offset = 0x14C, type = "f32", name = "trend1_curve", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { offset = 0x150, type = "f32", name = "trend1_range", range = [0.0, 3.0], special = [0.0, 1.0, 2.0] },
+  { offset = 0x154, type = "i32", name = "trend1_direction", range = [-1, 1], special = [-1, 0, 1] },
+  { offset = 0x158, type = "f32", name = "trend1_previous", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0, 0.5] },
+  { offset = 0x15C, type = "f32", name = "trend1_low", range = [-1.0, 1.0], special = [0.0, -1.0] },
+  { offset = 0x160, type = "f32", name = "trend1_high", range = [-1.0, 1.0], special = [0.0, 1.0] },
+  { offset = 0x164, type = "f32", name = "trend2_value", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0, 0.5] },
+  { offset = 0x168, type = "f32", name = "trend2_curve", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { offset = 0x16C, type = "f32", name = "trend2_range", range = [0.0, 3.0], special = [0.0, 1.0, 2.0] },
+  { offset = 0x170, type = "i32", name = "trend2_direction", range = [-1, 1], special = [-1, 0, 1] },
+  { offset = 0x174, type = "f32", name = "trend2_previous", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0, 0.5] },
+  { offset = 0x178, type = "f32", name = "trend2_low", range = [-1.0, 1.0], special = [0.0, -1.0] },
+  { offset = 0x17C, type = "f32", name = "trend2_high", range = [-1.0, 1.0], special = [0.0, 1.0] },
+  { offset = 0x180, type = "f32", name = "trend3_value", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0, 0.5] },
+  { offset = 0x184, type = "f32", name = "trend3_curve", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { offset = 0x188, type = "f32", name = "trend3_range", range = [0.0, 3.0], special = [0.0, 1.0, 2.0] },
+  { offset = 0x18C, type = "i32", name = "trend3_direction", range = [-1, 1], special = [-1, 0, 1] },
+  { offset = 0x190, type = "f32", name = "trend3_previous", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0, 0.5] },
+  { offset = 0x194, type = "f32", name = "trend3_low", range = [-1.0, 1.0], special = [0.0, -1.0] },
+  { offset = 0x198, type = "f32", name = "trend3_high", range = [-1.0, 1.0], special = [0.0, 1.0] },
+]
+
+[[layout]]
+name = "Trend"
+size = 0x1C
+fields = [
+  { offset = 0x0, type = "f32", name = "value", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0, 0.5] },
+  { offset = 0x4, type = "f32", name = "curve", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { offset = 0x8, type = "f32", name = "range", range = [0.0, 3.0], special = [0.0, 1.0, 2.0] },
+  { offset = 0xC, type = "i32", name = "direction", range = [-1, 1], special = [-1, 0, 1] },
+  { offset = 0x10, type = "f32", name = "previous", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0, 0.5] },
+  { offset = 0x14, type = "f32", name = "low", range = [-1.0, 1.0], special = [0.0, -1.0] },
+  { offset = 0x18, type = "f32", name = "high", range = [-1.0, 1.0], special = [0.0, 1.0] },
+]
+
+[[function]]
+original = "func_808045FC_bsfirstp"
+rust = "StickTrend::push"
+allow = ["func_800F2108"]
+inputs = [
+  { name = "trend", type = "Trend*" },
+  { name = "value", type = "f32", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0, 0.5] },
+]
+notes = "The trend's new reading: direction, swing, range and curve."
+
+[[function]]
+original = "func_80804488_bsfirstp"
+rust = "step_key_axis"
+allow = ["mlAbsF"]
+inputs = [
+  { name = "player", type = "Player*" },
+  { name = "key_neg", type = "i32", range = [10, 13], special = [10, 11, 12, 13] },
+  { name = "key_pos", type = "i32", range = [10, 13], special = [10, 11, 12, 13] },
+  { name = "axis", type = "f32[2]", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0, 0.333, -0.333, 0.667, -0.667] },
+]
+stubs = [
+  { callee = "bakey_held", args = ["ptr", "i32"], returns = "i32", value = "random_bool", per_call = 2 },
+]
+notes = "A key axis eased towards -1, 0 or 1 by the two keys held."
+
+[[function]]
+original = "func_80804848_bsfirstp"
+rust = "update_trends"
+allow = ["func_80804488_bsfirstp", "func_808045FC_bsfirstp", "func_800F2108", "mlAbsF"]
+inputs = [
+  { name = "player", type = "Player*" },
+  { name = "mode", type = "i32", range = [-2, 2], special = [-1, 0, 1] },
+]
+stubs = [
+  { callee = "bakey_held", args = ["ptr", "i32"], returns = "i32", value = "random_bool", per_call = 4 },
+  { callee = "bastick_getX", args = ["ptr"], returns = "f32", value = 0.6 },
+  { callee = "bastick_getY", args = ["ptr"], returns = "f32", value = -0.8 },
+]
+notes = "The key axes, then the four trends by the mode."
+
+[[function]]
+original = "func_808047EC_bsfirstp"
+rust = "reset_trends"
+allow = ["func_80804488_bsfirstp", "func_808045FC_bsfirstp", "func_800F2108", "mlAbsF", "func_80804848_bsfirstp", "_bzero"]
+inputs = [
+  { name = "player", type = "Player*" },
+]
+stubs = [
+  { callee = "bakey_held", args = ["ptr", "i32"], returns = "i32", value = "random_bool", per_call = 4 },
+  { callee = "bastick_getX", args = ["ptr"], returns = "f32", value = 0.6 },
+  { callee = "bastick_getY", args = ["ptr"], returns = "f32", value = -0.8 },
+]
+notes = "The four trends cleared, then the first reading of the control scheme's mode."
+
+[[function]]
+original = "func_8080483C_bsfirstp"
+rust = "set_stick_swap"
+inputs = [
+  { name = "player", type = "Player*" },
+  { name = "value", type = "i32", range = [0, 1], special = [0, 1] },
+]
+notes = "Stores the stick swap."

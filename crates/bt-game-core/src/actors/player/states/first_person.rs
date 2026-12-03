@@ -261,6 +261,8 @@ pub struct FirstPersonTables {
     pub view_model: viewmodel::ViewModelTables,
     /// The movement's own tables.
     pub movement: movement::MovementTables,
+    /// The aim's own tables.
+    pub aim: aim::AimTables,
 }
 
 /// One character's profile row (`D_8080ABF0`'s row: 35 words).

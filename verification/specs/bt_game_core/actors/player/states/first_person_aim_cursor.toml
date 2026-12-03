@@ -1,0 +1,311 @@
+# Harness specification for bt_game_core::actors::player::states::first_person::aim (docs/VERIFICATION.md section 4; wave 4d unit s5/aim, plan
+# s5/aim.md; overlays/bs/firstp.c): bt_game_core::actors::player::states::first_person::aim (the cursor)
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+module = "bt_game_core::actors::player::states::first_person::aim"
+tu = "overlays/bs/firstp.c"
+overlays = ["bsfirstp", "baeggcursor"]
+verification = "snapshot"
+callees = "function"
+cases = 400
+
+[[state]]
+name = "vi_frames"
+global = "D_8012C764"
+type = "i32"
+range = [1, 4]
+special = [1, 2, 3]
+
+[[layout]]
+name = "Player"
+size = 0x19C
+fields = [
+  { offset = 0x68, type = "ptr", name = "egg_cursor", points_to = "CursorBlock" },
+  { offset = 0xC4, type = "ptr", name = "switches", points_to = "SwitchBlock" },
+  { offset = 0x188, type = "ptr", name = "memory", points_to = "Memory" },
+]
+
+[[layout]]
+name = "CursorBlock"
+size = 0x1C
+fields = [
+  { offset = 0x00, type = "f32", name = "x", range = [-100.0, 400.0], special = [0.0, -0.0, 152.0] },
+  { offset = 0x04, type = "f32", name = "y", range = [-100.0, 400.0], special = [0.0, -0.0, 114.0] },
+  { offset = 0x08, type = "u8", name = "visible", range = [0, 1] },
+  { offset = 0x09, type = "u8", name = "mode", range = [0, 5], special = [0, 1, 2, 3, 4, 5] },
+  { offset = 0x0A, type = "u8", name = "enabled", special = [0, 1, 2, 0xFF] },
+  { offset = 0x0C, type = "f32", name = "timer", range = [0.0, 1.0], special = [0.0, -0.0, 0.08, 0.1, 0.2, 0.3] },
+  { offset = 0x10, type = "u8", name = "curve", range = [0, 0] },
+  { offset = 0x14, type = "i32", name = "alpha", range = [-200, 400], special = [0, 0x78, 120, -1] },
+  { offset = 0x18, type = "f32", name = "scale", range = [0.0, 20.0], special = [0.0, 1.0, 16.0, -0.0] },
+]
+
+[[layout]]
+name = "SwitchBlock"
+size = 0xF
+fields = [
+  { offset = 0x0, type = "u8[15]", name = "bytes", special = [0, 1, 2, 0xFF] },
+]
+
+[[layout]]
+name = "Memory"
+size = 0x2A8
+fields = [
+  { offset = 0xC, type = "i32", name = "control_scheme", range = [0, 1], special = [0, 1] },
+  { offset = 0xA0, type = "i32", name = "cursor_aim", range = [-1, 2], special = [0, 1, 2, -1] },
+  { offset = 0xA4, type = "i32", name = "saved_cursor_aim", range = [-1, 3], special = [0, 1, 2, -1] },
+  { offset = 0xA8, type = "i32", name = "cursor_state", range = [-1, 3], special = [0, 1, 2, 3, -1] },
+  { offset = 0xAC, type = "i32", name = "saved_cursor_state", range = [-1, 3], special = [0, 1, 2, 3, -1] },
+  { offset = 0xB0, type = "i32", name = "cursor_toggle", range = [-1, 6], special = [0, 1, 2, 3, 4, 5, 6] },
+  { offset = 0xB4, type = "f32", name = "cursor_blend", range = [-10.0, 10.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0xB8, type = "f32[2]", name = "cursor", range = [-100.0, 400.0], special = [0.0, -0.0, 152.0, 114.0] },
+  { offset = 0xC0, type = "f32[2]", name = "edge_push", range = [-50.0, 50.0], special = [0.0, -0.0] },
+  { offset = 0xC8, type = "f32[2]", name = "cursor_angles", range = [-180.0, 180.0], special = [0.0, -0.0] },
+  { offset = 0x168, type = "f32", name = "trend2_curve", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0, 0.5] },
+  { offset = 0x184, type = "f32", name = "trend3_curve", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0, 0.5] },
+]
+
+[[rom]]
+name = "preset_0_0"
+global = "D_8080A5D0_bsfirstp"
+type = "u32"
+
+[[rom]]
+name = "preset_0_1"
+global = "D_8080A5D0_bsfirstp+4"
+type = "u32"
+
+[[rom]]
+name = "preset_0_2"
+global = "D_8080A5D0_bsfirstp+8"
+type = "u32"
+
+[[rom]]
+name = "preset_0_3"
+global = "D_8080A5D0_bsfirstp+12"
+type = "u32"
+
+[[rom]]
+name = "preset_0_4"
+global = "D_8080A5D0_bsfirstp+16"
+type = "u32"
+
+[[rom]]
+name = "preset_0_5"
+global = "D_8080A5D0_bsfirstp+20"
+type = "u32"
+
+[[rom]]
+name = "preset_0_6"
+global = "D_8080A5D0_bsfirstp+24"
+type = "u32"
+
+[[rom]]
+name = "preset_0_7"
+global = "D_8080A5D0_bsfirstp+28"
+type = "u32"
+
+[[rom]]
+name = "preset_0_8"
+global = "D_8080A5D0_bsfirstp+32"
+type = "u32"
+
+[[rom]]
+name = "preset_0_9"
+global = "D_8080A5D0_bsfirstp+36"
+type = "u32"
+
+[[rom]]
+name = "preset_0_10"
+global = "D_8080A5D0_bsfirstp+40"
+type = "u32"
+
+[[rom]]
+name = "preset_0_11"
+global = "D_8080A5D0_bsfirstp+44"
+type = "u32"
+
+[[rom]]
+name = "preset_1_0"
+global = "D_8080A5D0_bsfirstp+48"
+type = "u32"
+
+[[rom]]
+name = "preset_1_1"
+global = "D_8080A5D0_bsfirstp+52"
+type = "u32"
+
+[[rom]]
+name = "preset_1_2"
+global = "D_8080A5D0_bsfirstp+56"
+type = "u32"
+
+[[rom]]
+name = "preset_1_3"
+global = "D_8080A5D0_bsfirstp+60"
+type = "u32"
+
+[[rom]]
+name = "preset_1_4"
+global = "D_8080A5D0_bsfirstp+64"
+type = "u32"
+
+[[rom]]
+name = "preset_1_5"
+global = "D_8080A5D0_bsfirstp+68"
+type = "u32"
+
+[[rom]]
+name = "preset_1_6"
+global = "D_8080A5D0_bsfirstp+72"
+type = "u32"
+
+[[rom]]
+name = "preset_1_7"
+global = "D_8080A5D0_bsfirstp+76"
+type = "u32"
+
+[[rom]]
+name = "preset_1_8"
+global = "D_8080A5D0_bsfirstp+80"
+type = "u32"
+
+[[rom]]
+name = "preset_1_9"
+global = "D_8080A5D0_bsfirstp+84"
+type = "u32"
+
+[[rom]]
+name = "preset_1_10"
+global = "D_8080A5D0_bsfirstp+88"
+type = "u32"
+
+[[rom]]
+name = "preset_1_11"
+global = "D_8080A5D0_bsfirstp+92"
+type = "u32"
+
+[[function]]
+original = "func_80801AC4_bsfirstp"
+rust = "enter_cursor"
+allow = ["func_80801B64_bsfirstp", "func_80801BDC_bsfirstp", "func_80801C18_bsfirstp", "func_80801C74_bsfirstp", "func_80801D30_bsfirstp", "func_80801D70_bsfirstp", "func_80802438_bsfirstp", "baeggcursor_entrypoint_7", "func_8009ADF0", "baeggcursor_entrypoint_10"]
+inputs = [
+  { name = "player", type = "Player*" },
+]
+notes = "No aim, then the cursor reset."
+
+[[function]]
+original = "func_80801AEC_bsfirstp"
+rust = "leave_cursor"
+allow = ["func_80801B64_bsfirstp", "func_80801BDC_bsfirstp", "func_80801C18_bsfirstp", "func_80801C74_bsfirstp", "func_80801D30_bsfirstp", "func_80801D70_bsfirstp", "func_80802438_bsfirstp", "baeggcursor_entrypoint_7", "func_8009ADF0", "baeggcursor_entrypoint_10"]
+inputs = [
+  { name = "player", type = "Player*" },
+]
+notes = "The cursor reset."
+
+[[function]]
+original = "func_80801B0C_bsfirstp"
+rust = "aim_buttons"
+inputs = [
+  { name = "player", type = "Player*" },
+  { name = "pressed", type = "i32[1]", range = [0, 0] },
+  { name = "held", type = "i32[1]", range = [0, 0] },
+]
+stubs = [
+  { callee = "func_800F424C", args = ["ptr"], returns = "i32", value = "random_bool" },
+  { callee = "bainput_func_80097B28", args = ["ptr"], returns = "i32", value = "random_bool" },
+]
+notes = "The aim button's two readings, or zeros while the input is not noticed."
+
+[[function]]
+original = "func_80801DC0_bsfirstp"
+rust = "update_cursor"
+b10 = "For a y just above the smallest normal float the arcsine is subnormal and the console flushes it to -0.0 where the port keeps the tiny value (B-10, docs/DEVIATIONS.md section 5). No caller passes a y that small: the callers pass screen distances."
+allow = ["func_80801B64_bsfirstp", "func_80801BDC_bsfirstp", "func_80801C18_bsfirstp", "func_80801C74_bsfirstp", "func_80801D30_bsfirstp", "func_80801D70_bsfirstp", "func_80802438_bsfirstp", "baeggcursor_entrypoint_7", "func_8009ADF0", "baeggcursor_entrypoint_10", "func_80801B0C_bsfirstp", "func_80801E18_bsfirstp", "func_80801FD0_bsfirstp", "func_8080222C_bsfirstp", "func_80802304_bsfirstp", "func_808023A0_bsfirstp", "baeggcursor_entrypoint_9", "baeggcursor_entrypoint_2", "func_800D8FEC", "func_800F0DC0", "mlAbsF", "func_80013728", "func_80013B70", "sqrtf", "func_800F10B4", "func_800136D0", "func_80013798", "func_800137D4", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_800138BC", "func_8001395C", "func_800139F8", "func_80013AA0", "func_80013AAC", "func_80013A5C", "func_80013A7C", "func_80013C48", "func_80013818", "func_80013ABC"]
+inputs = [
+  { name = "player", type = "Player*" },
+]
+stubs = [
+  { callee = "func_800F424C", args = ["ptr"], returns = "i32", value = "random_bool" },
+  { callee = "bainput_func_80097B28", args = ["ptr"], returns = "i32", value = "random_bool" },
+  { callee = "func_8010D930", args = ["i32", "i32", "i32", "ptr"] },
+  { callee = "func_800D9004", returns = "f32", value = 0.05 },
+  { callee = "func_800A4C68", args = ["ptr"], returns = "u32", value = 0 },
+  { callee = "func_800A8AF0", args = ["u32"], returns = "f32", value = 1.3333334 },
+]
+notes = "Toggle, movement and angles while the cursor is on or parked."
+
+[[function]]
+original = "func_80801E18_bsfirstp"
+rust = "step_cursor_toggle"
+allow = ["func_80801B64_bsfirstp", "func_80801BDC_bsfirstp", "func_80801C18_bsfirstp", "func_80801C74_bsfirstp", "func_80801D30_bsfirstp", "func_80801D70_bsfirstp", "func_80802438_bsfirstp", "baeggcursor_entrypoint_7", "func_8009ADF0", "baeggcursor_entrypoint_10", "func_80801B0C_bsfirstp", "baeggcursor_entrypoint_9", "baeggcursor_entrypoint_2"]
+inputs = [
+  { name = "player", type = "Player*" },
+]
+stubs = [
+  { callee = "func_800F424C", args = ["ptr"], returns = "i32", value = "random_bool" },
+  { callee = "bainput_func_80097B28", args = ["ptr"], returns = "i32", value = "random_bool" },
+  { callee = "func_8010D930", args = ["i32", "i32", "i32", "ptr"] },
+]
+notes = "The toggle's six steps."
+
+[[function]]
+original = "func_80801FD0_bsfirstp"
+rust = "move_cursor"
+allow = ["func_8080222C_bsfirstp", "func_80802304_bsfirstp", "baeggcursor_entrypoint_10", "func_8009ADF0", "func_800D8FEC", "func_800F0DC0", "mlAbsF"]
+inputs = [
+  { name = "player", type = "Player*" },
+  { name = "preset", type = "i32", range = [0, 1], special = [0, 1] },
+]
+stubs = [
+  { callee = "func_800D9004", returns = "f32", value = 0.05 },
+]
+notes = "The blend, the target, the cursor's approach and the edge push."
+
+[[function]]
+original = "func_8080222C_bsfirstp"
+rust = "approach_cursor"
+returns = "f32"
+allow = ["func_800D8FEC", "func_800F0DC0", "mlAbsF"]
+inputs = [
+  { name = "value", type = "f32", range = [-100.0, 400.0], special = [0.0, 152.0, 114.0] },
+  { name = "target", type = "f32", range = [-100.0, 400.0], special = [0.0, 152.0, 114.0] },
+  { name = "max_step", type = "f32", range = [0.0, 20.0], special = [0.0, 0.5, 1.0] },
+]
+notes = "Five clamped steps per retrace towards the target; a last step under 0.02 snaps to it."
+
+[[function]]
+original = "func_80802304_bsfirstp"
+rust = "edge_push"
+b10 = "The margin and the limit can differ by a subnormal amount: the console flushes the difference to zero and the port keeps it (docs/DEVIATIONS.md section 5). Unreachable through the callers: the limits and margins are screen distances from a table."
+returns = "f32"
+allow = ["func_800F0DC0"]
+inputs = [
+  { name = "value", type = "f32", range = [-200.0, 200.0], special = [0.0, -0.0] },
+  { name = "limit", type = "f32", range = [0.0, 200.0], special = [0.0, 40.0] },
+  { name = "margin", type = "f32", range = [0.0, 100.0], special = [0.0, 10.0] },
+]
+notes = "How far into the margin at the range's edge the value is."
+
+[[function]]
+original = "func_808023A0_bsfirstp"
+rust = "project_cursor"
+b10 = "For a y just above the smallest normal float the arcsine is subnormal and the console flushes it to -0.0 where the port keeps the tiny value (B-10, docs/DEVIATIONS.md section 5). No caller passes a y that small: the callers pass screen distances."
+allow = ["func_800F0DC0", "mlAbsF", "func_80013728", "func_80013B70", "sqrtf", "func_800F10B4", "func_800136D0", "func_80013798", "func_800137D4", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_800138BC", "func_8001395C", "func_800139F8", "func_80013AA0", "func_80013AAC", "func_80013A5C", "func_80013A7C", "func_80013C48", "func_80013818", "func_80013ABC"]
+inputs = [
+  { name = "player", type = "Player*" },
+]
+stubs = [
+  { callee = "func_800A4C68", args = ["ptr"], returns = "u32", value = 0 },
+  { callee = "func_800A8AF0", args = ["u32"], returns = "f32", value = 1.3333334 },
+]
+notes = "The cursor's two angles from its place and the pane's aspect."
+
+[[function]]
+original = "func_80802444_bsfirstp"
+rust = "cursor_aim"
+returns = "i32"
+inputs = [
+  { name = "player", type = "Player*" },
+]
+notes = "Whether the cursor aims."

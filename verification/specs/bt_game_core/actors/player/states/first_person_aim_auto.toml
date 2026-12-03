@@ -1,0 +1,200 @@
+# Harness specification for bt_game_core::actors::player::states::first_person::aim (docs/VERIFICATION.md section 4; wave 4d unit s5/aim, plan
+# s5/aim.md; overlays/bs/firstp.c): bt_game_core::actors::player::states::first_person::aim (the automatic pitch)
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+module = "bt_game_core::actors::player::states::first_person::aim"
+tu = "overlays/bs/firstp.c"
+overlays = ["bsfirstp"]
+verification = "snapshot"
+callees = "function"
+cases = 400
+
+[[layout]]
+name = "Player"
+size = 0x19C
+fields = [
+  { offset = 0xE4, type = "ptr", name = "position", points_to = "Position" },
+  { offset = 0xF8, type = "ptr", name = "yaw", points_to = "Yaw" },
+  { offset = 0x188, type = "ptr", name = "memory", points_to = "Memory" },
+]
+
+[[layout]]
+name = "Position"
+size = 0x30
+fields = [
+  { offset = 0x0, type = "f32[3]", name = "current", range = [-5000.0, 5000.0], special = [0.0] },
+  { offset = 0x24, type = "f32[3]", name = "pending", range = [-5000.0, 5000.0], special = [0.0] },
+]
+
+[[layout]]
+name = "Yaw"
+size = 0x8
+fields = [
+  { offset = 0x0, type = "f32", name = "angle", range = [0.0, 360.0], special = [0.0, 359.99, 90.0, 180.0, 270.0] },
+  { offset = 0x4, type = "f32", name = "ideal", range = [0.0, 360.0] },
+]
+
+[[layout]]
+name = "Memory"
+size = 0x2A8
+fields = [
+  { offset = 0x10, type = "i32", name = "auto_pitch_enabled", range = [-1, 2], special = [0, 1, -1] },
+  { offset = 0xA0, type = "i32", name = "cursor_aim", range = [-1, 2], special = [0, 1, 2, -1] },
+  { offset = 0xC4, type = "f32", name = "edge_push_y", range = [-1.0, 1.0], special = [0.0, -0.0, 0.01, -0.01, 0.005, 1.0] },
+  { offset = 0x148, type = "f32", name = "trend1_value", range = [-1.0, 1.0], special = [0.0, -0.0, 0.25, 0.5, 0.75, -0.25, -0.5, -0.75, 1.0] },
+  { offset = 0x180, type = "f32", name = "trend3_value", range = [-1.0, 1.0], special = [0.0, -0.0, 0.01, -0.01, 0.005, 1.0] },
+  { offset = 0x254, type = "i32", name = "state", range = [-2, 2], special = [-1, 0, 1] },
+  { offset = 0x258, type = "i32", name = "latch", range = [-1, 1], special = [0, 1, -1] },
+  { offset = 0x25C, type = "f32", name = "target", range = [-90.0, 90.0], special = [0.0, -0.0, 12.5] },
+  { offset = 0x260, type = "i32", name = "counter", range = [0, 8], special = [0, 1, 2, 4, 5, 6] },
+  { offset = 0x264, type = "i32", name = "previous_hit", range = [0, 1], special = [0, 1] },
+  { offset = 0x268, type = "i32", name = "hit", range = [0, 1], special = [0, 1] },
+  { offset = 0x26C, type = "i32", name = "near_class", range = [0, 3], special = [0, 1, 2, 3] },
+  { offset = 0x270, type = "f32", name = "slope_pitch", range = [-90.0, 90.0], special = [0.0, -0.0] },
+  { offset = 0x274, type = "f32[3]", name = "probe", range = [-5000.0, 5000.0], special = [0.0] },
+  { offset = 0x280, type = "f32[3]", name = "probe_end", range = [-5000.0, 5000.0], special = [0.0] },
+  { offset = 0x28C, type = "f32[3]", name = "probe_normal", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0x298, type = "f32", name = "ahead_pitch", range = [-30.0, 30.0], special = [0.0, -0.0, 30.0, -30.0] },
+  { offset = 0x29C, type = "f32", name = "distance", range = [25.0, 300.0], special = [25.0, 300.0, 162.5, 100.0] },
+  { offset = 0x2A0, type = "f32", name = "distance_step", range = [0.5, 40.0], special = [1.0, 32.0, 8.0, 4.0, 0.5] },
+  { offset = 0x2A4, type = "i32", name = "far_class", range = [0, 3], special = [0, 1, 2, 3] },
+]
+
+[[layout]]
+name = "PositionObj"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "f32[3]", name = "v", range = [-5000.0, 5000.0], special = [0.0] },
+]
+
+[[layout]]
+name = "EndObj"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "f32[3]", name = "v", range = [-5000.0, 5000.0], special = [0.0] },
+]
+
+[[layout]]
+name = "NormalObj"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "f32[3]", name = "v", range = [-1.0, 1.0], special = [0.0] },
+]
+
+[[layout]]
+name = "Triangle"
+size = 12
+fields = [
+  { offset = 0x0, type = "u16[3]", name = "vertex", range = "any" },
+  { offset = 0x6, type = "i16", name = "unknown_06", range = "any" },
+  { offset = 0x8, type = "u32", name = "flags", range = "any", special = [0, 0x10000000, 0x08000000, 0x18000000, 0x20020] },
+]
+
+[[function]]
+original = "func_80809CD8_bsfirstp"
+rust = "reset_look_ahead"
+allow = ["func_80809CF8_bsfirstp"]
+inputs = [
+  { name = "player", type = "Player*" },
+]
+notes = "The probe's distance, step, target and earlier hit set to their start values."
+
+[[function]]
+original = "func_80809CF8_bsfirstp"
+rust = "reset_look_ahead"
+inputs = [
+  { name = "player", type = "Player*" },
+]
+notes = "The same function, the entry the first one calls."
+
+[[function]]
+original = "func_80809D24_bsfirstp"
+rust = "update_auto_pitch"
+b10 = "The vector helpers turn and scale a velocity: a component just above the smallest normal float gives a subnormal intermediate, which the console flushes and the port keeps (the effect listed for func_800EFB24, func_800EF368 and func_800EF334 in DEVIATIONS section 5). Unreachable through the callers: positions, velocities and speeds are world values."
+allow = ["func_80809DD0_bsfirstp", "func_80809F74_bsfirstp", "func_8080A03C_bsfirstp", "func_8080A194_bsfirstp", "func_8080A250_bsfirstp", "func_80809EF8_bsfirstp", "mlAbsF", "func_800F1B78", "func_800F1988", "func_800EFD24", "func_80013AAC", "func_80013ABC", "func_80013728", "func_800F10B4", "sqrtf", "func_800F1800", "func_800F1DCC", "func_800F1884", "func_800F3BB0", "func_800137F4", "func_80013788", "yaw_get", "func_800EE7B4", "func_800EF030", "func_800EFB24", "func_800EEFFC", "func_80013B70", "func_800F0DC0", "func_800EE7F8", "baphysics_set_type", "baphysics_set_gravity", "baphysics_set_target_horizontal_velocity", "baphysics_get_target_horizontal_velocity", "baphysics_set_target_yaw", "func_8009BB18", "func_8009BB5C", "func_8009BC08", "func_8009B98C", "func_8009B7C0", "func_8009B4FC", "func_8009BC34", "baphysics_reset_gravity", "baphysics_reset_terminal_velocity", "func_800EEF94", "func_800EF368", "func_800EF334", "func_800EF04C", "func_800EF3DC", "func_800EFA20", "func_800EFCD8", "func_800EF934", "func_800F0E00", "func_800F122C", "func_800F0D50", "func_800FF060", "func_800F2108", "func_800F212C", "func_800136D0", "func_80013798", "func_800137D4", "func_800137AC", "func_800137C4", "func_800138BC", "func_8001395C", "func_800139F8", "func_80013AA0", "func_80013A5C", "func_80013A7C", "func_80013C48", "func_80013818", "func_800A3280", "func_800F5F24", "func_800F5A00", "func_8009C128", "_bcopy", "func_800EFA4C", "baphysics_set_terminal_velocity", "func_80802458_bsfirstp", "func_808024B0_bsfirstp", "func_80802534_bsfirstp", "func_80802560_bsfirstp", "func_80802594_bsfirstp", "func_808052A4_bsfirstp", "func_808052C8_bsfirstp", "func_8080549C_bsfirstp", "func_80805644_bsfirstp", "func_808057C8_bsfirstp", "func_80805F48_bsfirstp", "func_80805F68_bsfirstp", "bsfirstp_entrypoint_27", "func_80806000_bsfirstp", "func_80806130_bsfirstp", "func_8080613C_bsfirstp", "func_80806148_bsfirstp", "func_80806170_bsfirstp", "func_8080633C_bsfirstp", "func_8080649C_bsfirstp", "func_80806588_bsfirstp", "func_80806774_bsfirstp", "func_80809540_bsfirstp", "func_80809938_bsfirstp", "func_8080995C_bsfirstp"]
+inputs = [
+  { name = "player", type = "Player*" },
+]
+stubs = [
+  { callee = "func_80096628", args = ["ptr"], returns = "u32", value = "random" },
+  { callee = "func_800963C0", args = ["ptr", { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0, -1.0] }] },
+  { callee = "func_800BEF00", args = ["f32[3]", { inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+]
+notes = "One frame of the automatic pitch."
+
+[[function]]
+original = "func_80809D6C_bsfirstp"
+rust = "auto_pitch_engaged"
+returns = "i32"
+inputs = [
+  { name = "player", type = "Player*" },
+]
+notes = "Whether the automatic pitch's state is 1."
+
+[[function]]
+original = "func_80809DD0_bsfirstp"
+rust = "step_auto_pitch_state"
+allow = ["mlAbsF"]
+inputs = [
+  { name = "player", type = "Player*" },
+]
+notes = "The automatic pitch's state by the vertical input."
+
+[[function]]
+original = "func_80809EF8_bsfirstp"
+rust = "probe_vertical"
+b10 = "The vector helpers turn and scale a velocity: a component just above the smallest normal float gives a subnormal intermediate, which the console flushes and the port keeps (the effect listed for func_800EFB24, func_800EF368 and func_800EF334 in DEVIATIONS section 5). Unreachable through the callers: positions, velocities and speeds are world values."
+returns = "ptr"
+allow = ["func_800EE7F8"]
+inputs = [
+  { name = "position", type = "PositionObj*" },
+  { name = "end", type = "EndObj*" },
+  { name = "normal", type = "NormalObj*" },
+]
+stubs = [
+  { callee = "func_800BEF00", args = ["f32[3]", { inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+]
+notes = "The vertical probe: 300 above to 300 below the point."
+
+[[function]]
+original = "func_80809F74_bsfirstp"
+rust = "floor_slope"
+b10 = "The vector helpers turn and scale a velocity: a component just above the smallest normal float gives a subnormal intermediate, which the console flushes and the port keeps (the effect listed for func_800EFB24, func_800EF368 and func_800EF334 in DEVIATIONS section 5). Unreachable through the callers: positions, velocities and speeds are world values."
+allow = ["func_800F1988", "func_800F1B78", "func_800EFD24", "func_80013AAC", "func_80013ABC", "func_80013728", "func_800F10B4", "mlAbsF", "sqrtf", "func_800F1800", "func_800F1DCC", "func_800F1884", "baphysics_set_type", "baphysics_set_gravity", "baphysics_set_target_horizontal_velocity", "baphysics_get_target_horizontal_velocity", "baphysics_set_target_yaw", "func_8009BB18", "func_8009BB5C", "func_8009BC08", "func_8009B98C", "func_8009B7C0", "func_8009B4FC", "func_8009BC34", "baphysics_reset_gravity", "baphysics_reset_terminal_velocity", "func_800EEF94", "func_800EF368", "func_800EF334", "func_800EF04C", "func_800EFB24", "func_800EE7F8", "func_800EF3DC", "func_800EFA20", "func_800EFCD8", "func_800EF934", "func_800EEFFC", "func_800F0E00", "func_800F0DC0", "func_800F122C", "func_800F0D50", "func_800FF060", "func_800F2108", "func_800F212C", "func_800136D0", "func_80013798", "func_800137D4", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_800138BC", "func_8001395C", "func_800139F8", "func_80013AA0", "func_80013A5C", "func_80013A7C", "func_80013B70", "func_80013C48", "func_80013818", "func_800A3280", "func_800F5F24", "yaw_get", "func_800F3BB0", "func_800F5A00", "func_8009C128", "_bcopy", "func_800EFA4C", "baphysics_set_terminal_velocity", "func_80802458_bsfirstp", "func_808024B0_bsfirstp", "func_80802534_bsfirstp", "func_80802560_bsfirstp", "func_80802594_bsfirstp", "func_808052A4_bsfirstp", "func_808052C8_bsfirstp", "func_8080549C_bsfirstp", "func_80805644_bsfirstp", "func_808057C8_bsfirstp", "func_80805F48_bsfirstp", "func_80805F68_bsfirstp", "bsfirstp_entrypoint_27", "func_80806000_bsfirstp", "func_80806130_bsfirstp", "func_8080613C_bsfirstp", "func_80806148_bsfirstp", "func_80806170_bsfirstp", "func_8080633C_bsfirstp", "func_8080649C_bsfirstp", "func_80806588_bsfirstp", "func_80806774_bsfirstp", "func_80809540_bsfirstp", "func_80809938_bsfirstp", "func_8080995C_bsfirstp"]
+inputs = [
+  { name = "player", type = "Player*" },
+]
+stubs = [
+  { callee = "func_80096628", args = ["ptr"], returns = "u32", value = "random" },
+  { callee = "func_800963C0", args = ["ptr", { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0, -1.0] }] },
+]
+notes = "The floor's slope pitch and class."
+
+[[function]]
+original = "func_8080A03C_bsfirstp"
+rust = "look_ahead"
+b10 = "The vector helpers turn and scale a velocity: a component just above the smallest normal float gives a subnormal intermediate, which the console flushes and the port keeps (the effect listed for func_800EFB24, func_800EF368 and func_800EF334 in DEVIATIONS section 5). Unreachable through the callers: positions, velocities and speeds are world values."
+allow = ["func_800F3BB0", "func_800137F4", "func_80013788", "yaw_get", "func_800EE7B4", "func_800EF030", "func_800EFB24", "func_800EEFFC", "func_80013728", "func_80013B70", "func_800F0DC0", "func_800EE7F8", "baphysics_set_type", "baphysics_set_gravity", "baphysics_set_target_horizontal_velocity", "baphysics_get_target_horizontal_velocity", "baphysics_set_target_yaw", "func_8009BB18", "func_8009BB5C", "func_8009BC08", "func_8009B98C", "func_8009B7C0", "func_8009B4FC", "func_8009BC34", "baphysics_reset_gravity", "baphysics_reset_terminal_velocity", "func_800EEF94", "func_800EF368", "func_800EF334", "func_800EF04C", "sqrtf", "func_800EF3DC", "func_800EFA20", "func_800EFCD8", "func_800EF934", "func_800F0E00", "func_800F122C", "func_800F0D50", "func_800F10B4", "mlAbsF", "func_800FF060", "func_800F2108", "func_800F212C", "func_800136D0", "func_80013798", "func_800137D4", "func_800137AC", "func_800137C4", "func_800138BC", "func_8001395C", "func_800139F8", "func_80013AA0", "func_80013AAC", "func_80013A5C", "func_80013A7C", "func_80013C48", "func_80013818", "func_80013ABC", "func_800A3280", "func_800F5F24", "func_800F5A00", "func_8009C128", "_bcopy", "func_800EFA4C", "func_800EFD24", "baphysics_set_terminal_velocity", "func_80802458_bsfirstp", "func_808024B0_bsfirstp", "func_80802534_bsfirstp", "func_80802560_bsfirstp", "func_80802594_bsfirstp", "func_808052A4_bsfirstp", "func_808052C8_bsfirstp", "func_8080549C_bsfirstp", "func_80805644_bsfirstp", "func_808057C8_bsfirstp", "func_80805F48_bsfirstp", "func_80805F68_bsfirstp", "bsfirstp_entrypoint_27", "func_80806000_bsfirstp", "func_80806130_bsfirstp", "func_8080613C_bsfirstp", "func_80806148_bsfirstp", "func_80806170_bsfirstp", "func_8080633C_bsfirstp", "func_8080649C_bsfirstp", "func_80806588_bsfirstp", "func_80806774_bsfirstp", "func_80809540_bsfirstp", "func_80809938_bsfirstp", "func_8080995C_bsfirstp", "func_80809EF8_bsfirstp"]
+inputs = [
+  { name = "player", type = "Player*" },
+]
+stubs = [
+  { callee = "func_800BEF00", args = ["f32[3]", { inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] }, { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] }, "u32"], returns = "ptr", object = { type = "Triangle*", nullable = true } },
+]
+notes = "The probe ahead, its class and the pitch to it."
+
+[[function]]
+original = "func_8080A194_bsfirstp"
+rust = "AutoPitch::choose_target"
+inputs = [
+  { name = "player", type = "Player*" },
+]
+notes = "Drops a hit the classes disagree on, then the target."
+
+[[function]]
+original = "func_8080A250_bsfirstp"
+rust = "AutoPitch::update_distance"
+inputs = [
+  { name = "player", type = "Player*" },
+]
+notes = "The probe's step, distance and the frames the hit stays."

@@ -26993,17 +26993,6 @@ confidence = "high"
 summary = "The character the first person is played as (the byte `func_800A3280` returns, 0 to 5): the row of every per-character table. A character beyond a table panics (G-2)."
 
 [[type]]
-name = "FirstPersonTables"
-module = "bt_game::actors::player::states::first_person"
-kind = "struct"
-size = "unknown"
-origin = []
-globals = ["src/overlays/bs/firstp.c:D_8080ABF0_bsfirstp", "src/overlays/bs/firstp.c:D_8080A890_bsfirstp", "src/overlays/bs/firstp.c:D_8080B45C_bsfirstp", "src/overlays/bs/firstp.c:D_8080AFB4_bsfirstp", "src/overlays/bs/firstp.c:D_8080AFCC_bsfirstp"]
-source = "decomp"
-confidence = "medium"
-summary = "T9. The per-character tables of the first person (ROM content): the profiles, the view data, the reactions, the scripts and the idle loops. No value is in the code (D-11, R-1.10); the world supplies the tables, the units that read more of them add fields."
-
-[[type]]
 name = "FirstPersonProfile"
 module = "bt_game::actors::player::states::first_person"
 kind = "struct"
@@ -27863,3 +27852,27 @@ globals = ["src/overlays/bs/kaz/still.c:D_808008A0_bskazstill"]
 source = "decomp"
 confidence = "medium"
 summary = "T3. The ROM table of Kazooie's idle (the order of the fidget modes, four bytes); the world supplies it, no value is in the code (D-11, R-1.10)."
+
+# Wave 4d, unit s5/aim (worker w2): the aim's tables and the cursor's toggle sound.
+
+[[type]]
+name = "AimTables"
+module = "bt_game::actors::player::states::first_person::aim"
+kind = "struct"
+size = "unknown"
+origin = []
+globals = ["src/overlays/bs/firstp.c:D_8080A5D0_bsfirstp", "src/overlays/bs/firstp.c:D_8080A630_bsfirstp", "src/overlays/bs/firstp.c:D_8080A640_bsfirstp"]
+source = "porter"
+confidence = "high"
+summary = "The aim's ROM tables (D-11, R-1.10: no value is in the code; the world supplies them): the two cursor presets (twelve floats each) and the scripts of the toggle's two sounds (`FirstPersonTables::aim`)."
+
+[[type]]
+name = "FirstPersonTables"
+module = "bt_game::actors::player::states::first_person"
+kind = "struct"
+size = "unknown"
+origin = []
+globals = ["src/overlays/bs/firstp.c:D_8080ABF0_bsfirstp", "src/overlays/bs/firstp.c:D_8080A890_bsfirstp", "src/overlays/bs/firstp.c:D_8080B45C_bsfirstp", "src/overlays/bs/firstp.c:D_8080AFB4_bsfirstp", "src/overlays/bs/firstp.c:D_8080AFCC_bsfirstp"]
+source = "decomp"
+confidence = "medium"
+summary = "T9. The per-character tables of the first person (ROM content): the profiles, the view data, the reactions, the scripts and the idle loops, the view model's, the movement's and the aim's own tables. No value is in the code (D-11, R-1.10); the world supplies the tables, the units that read more of them add fields."
