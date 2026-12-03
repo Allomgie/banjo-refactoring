@@ -1,0 +1,94 @@
+# Harness specification for bt_game_core::actors::transformations::van::coin (docs/VERIFICATION.md §4;
+# wave 4d unit t1/van, plan t1/van.md C25 to C27): the coin the van spits into a coin box
+# (overlays/ch/fair/coin.c, actor 0x166). The actor is the Coin object (position +0x4, the local block
+# +0x18 to +0x37 with the target at +0x18, the seconds left at +0x24 and the origin at +0x28, the
+# flight's duration at +0x58). The update's step timer (func_800D9078, the frame time through
+# func_800D8FF8), the remap (func_800F10B4), the lerp (func_800EFE50), the sine (func_8001395C) and the
+# vector copy (func_800EE7F8) run for real; the jingle (func_800FC660), the mark for deletion
+# (func_800FFAB0), the spawn (func_80108474, which hands out the coin's actor) and the sound script
+# (func_800C4AF0) are stubs and their log is compared in the original's order. The sound script is the
+# overlay's data, named by its address: this file lists the overlay under `overlays`, as the address
+# depends on its load address.
+#
+# Domains [O5]: the duration is positive (the only caller passes 0.5; a duration of 0 makes the
+# original's remap divide by zero, which no caller reaches); the seconds left run from 0 to a little
+# above the duration, with 0 and one frame above 0 as bands; the frame time is 0 to 0.25 seconds.
+#
+# Verification kind: snapshot (R-6.5).
+module = "bt_game_core::actors::transformations::van::coin"
+tu = "overlays/ch/fair/coin.c"
+overlays = ["chfaircoin"]
+verification = "snapshot"
+callees = "function"
+cases = 300
+
+[[state]]
+name = "frame_delta"
+global = "D_8012C760"
+type = "f32"
+range = [0.0166, 0.25]
+special = [0.016666668, 0.033333335, 0.05, 0.25]
+
+[[layout]]
+name = "Marker"
+size = 0x30
+fields = []
+
+[[layout]]
+name = "Coin"
+size = 0x80
+fields = [
+  { offset = 0x0, type = "ptr", name = "marker", points_to = "Marker" },
+  { offset = 0x4, type = "f32[3]", name = "position", range = [-500.0, 500.0], special = [0.0, -0.0] },
+  { offset = 0x18, type = "f32[3]", name = "to", range = [-500.0, 500.0], special = [0.0] },
+  { offset = 0x24, type = "f32", name = "time_left", range = [0.0, 0.7], special = [0.0, -0.0, 0.016666668, 0.033333335, 0.05, 0.25, 0.5] },
+  { offset = 0x28, type = "f32[3]", name = "from", range = [-500.0, 500.0], special = [0.0] },
+  { offset = 0x58, type = "f32", name = "duration", range = [0.05, 1.0], special = [0.5, 0.25, 1.0] },
+]
+
+[[layout]]
+name = "Point"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "f32[3]", name = "v", range = [-500.0, 500.0], special = [0.0] },
+]
+
+[[function]]
+original = "func_80800000_chfaircoin"
+rust = "update_coin"
+allow = ["func_8001395C", "func_800D8FF8", "func_800D9078", "func_800EFE50", "func_800F1574", "func_800F10B4"]
+inputs = [
+  { name = "actor", type = "Coin*" },
+]
+stubs = [
+  { callee = "func_800FC660", args = ["i32"] },
+  { callee = "func_800FFAB0", args = ["ptr"] },
+]
+traps = "float_to_int"
+notes = "The coin's frame: the seconds left step down, the position is the lerp plus the arc; at exactly 0 the coin is marked for deletion and the jingle (track 14) starts."
+
+[[function]]
+original = "chfaircoin_entrypoint_0"
+rust = "spawn_coin"
+returns = "ptr"
+allow = ["func_800EE7F8"]
+inputs = [
+  { name = "from", type = "Point*" },
+  { name = "to", type = "Point*" },
+  { name = "duration", type = "f32", range = [0.05, 1.0], special = [0.5, 0.25, 1.0] },
+]
+stubs = [
+  { callee = "func_80108474", args = ["u32", "Point*", "i32"], returns = "ptr", object = { type = "Coin*", name = "coin" } },
+  { callee = "func_800C4AF0", args = ["i32", "ptr"] },
+]
+traps = "float_to_int"
+notes = "Spawns the actor 0x166 at the origin, writes the target, the seconds left and the origin and the duration, plays the coin's sound script, returns the actor."
+
+[[function]]
+original = "chfaircoin_entrypoint_1"
+rust = "coin_info"
+returns = "ptr"
+allow = []
+inputs = []
+traps = "float_to_int"
+notes = "The kind's descriptor getter: the address of the descriptor the overlay's data holds."

@@ -1300,10 +1300,10 @@ summary = "Player-side component of the Van transformation (Witchyworld): engine
 confidence = "high"
 evidence = "All callers are overlays/bs/van.c. bavan_entrypoint_1: func_8009DE38(self, 0x505) + func_801013A8(pos, 0x19, player) (message to actors near a position, core2/1EDA900). entrypoint_3/8: sfx source via func_8009D454 with D_808002F0 sound spec, func_800C368C/C334C/C31DC/C3BDC (1E9A960); bones 0x2A/0x2B (steer + spin) and 0x2C/0x2D (spin) via func_800E0AFC (1EBA250). TRANSFORM_10_VAN, Humba transformation of Witchyworld."
 merge_with = ["overlays/bs/van.c"]
-rust_notes = "Option<VanComponent> on Player; steering angle clamp (+-50) and approach rate 200/s preserved. Horn becomes a call into the actor message API (broadcast in radius)."
+rust_notes = "Option<VanComponent> on Player; steering angle clamp (+-50) and approach rate 200/s preserved. Horn becomes a call into the actor message API (broadcast in radius). Ported in bt_game_core::actors::transformations::van::component (wave 4d, t1/van): VanForm with its setters, honk, start/stop_van_engine and update_van_form, the bone overrides through the narrow trait VanServices; bavan_entrypoint_0 (the size) is dropped (G9)."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -3842,10 +3842,10 @@ summary = "Player states of the Humba Wumba Van transformation in Witchyworld: i
 confidence = "high"
 evidence = "Tables bsvan_entrypoint_4..7 and 10..14,16; form hooks bsvan_entrypoint_0 (exit) / _1 (enter) guarded by state class 0xD (func_8009E74C/func_8009E77C), _3 per-frame engine/wheel update via _bavan_entrypoint_4/5/6/8 (overlays/ba/van.c), _bastatemem_entrypoint_0/1 state memory. bsvan_entrypoint_2 (landing dust puff) is called by core2/1E7BFA0.c for transformation 16 (TRANSFORM_10_VAN); entrypoints 0/1/3 are called by overlays/bs/vanswim.c. Coin box: interrupt 0x46 -> _chfaircoinbox_entrypoint_0/1 (overlays/ch/faircoinbox), coins via _chbaddiesetup_entrypoint_1(&_bsvan_entrypoint_15) spawning _chfaircoin_entrypoint_0; anims 0xF1/0xF2, sfx 0x56D. Water -> 0x11B/0x11D (vanswim). B press -> _bavan_entrypoint_1 (sfx + func_801013A8 area message, probably the horn); _bavan_entrypoint_3/_8 drive the engine sound loop and wheel bone overrides (1EBA250)."
 merge_with = ["overlays/bs/vanswim.c"]
-rust_notes = "Each '<x>_entrypoint_N(type)' that returns D_xxx[type] is a 4-entry BsScript table {exit, enter, update, interrupt} (order confirmed by bstwirl's D_808002C0 = {end, init, update, func_8009AB78}); each table becomes one `impl PlayerStateBehaviour` (enter/update/exit/interrupt) keyed by its StateId; the table getter itself disappears. bsvan_entrypoint_0/1/2/3/8/9/15 are hooks, interrupt handlers and a spawn callback, not states -> `impl TransformationForm for Van`; the coin-box sequence keeps its state in a block behind PlayerState->kazfly (handle, position, remaining coin count) -> typed `VanCoinPayment` struct. The landing puff call from core2/1E7BFA0 becomes `TransformationForm::on_land`."
+rust_notes = "Each '<x>_entrypoint_N(type)' that returns D_xxx[type] is a 4-entry BsScript table {exit, enter, update, interrupt} (order confirmed by bstwirl's D_808002C0 = {end, init, update, func_8009AB78}); each table becomes one `impl PlayerStateBehaviour` (enter/update/exit/interrupt) keyed by its StateId; the table getter itself disappears. bsvan_entrypoint_0/1/2/3/8/9/15 are hooks, interrupt handlers and a spawn callback, not states -> `impl TransformationForm for Van`; the coin-box sequence keeps its state in a block behind PlayerState->kazfly (handle, position, remaining coin count) -> typed `VanCoinPayment` struct. The landing puff call from core2/1E7BFA0 becomes `TransformationForm::on_land`. Ported in bt_game_core::actors::transformations::van::states (wave 4d, t1/van): the tables are the getters `<state>_hook` (a row of exit, enter, update and interrupt) over the state hooks `<state>_exit|enter|update`, the family's memory is VanMemory (held while the player is in a state of the class), the pay phases are FeedPhase and the deferred coin is spawn_coin_for_box; the services are the narrow trait VanServices, the bounds VanBounds."
 asm_only = []
 open_questions = "Exact role of state 0x119 (chosen after paying when func_8008E124 is true) and of the two bounce tables (babounce mode 1 vs 2)."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -8684,10 +8684,10 @@ summary = "Witchyworld van coin: spawned by the Van transformation (bs/van.c) as
 confidence = "high"
 evidence = "Only caller overlays/bs/van.c (_chfaircoin_entrypoint_0); func_80108474(0x166) spawn; func_800EFE50 lerp + func_8001395C (sin) arc; func_800FC660 (core2/1ED4E30, music/jingle); one ActorInfo."
 merge_with = []
-rust_notes = "Pure projectile: start, end, duration -> struct with update(); no actor framework callbacks needed beyond spawn/despawn."
+rust_notes = "Pure projectile: start, end, duration -> struct with update(); no actor framework callbacks needed beyond spawn/despawn. Ported in bt_game_core::actors::transformations::van::coin (wave 4d, t1/van): update_coin, spawn_coin and coin_info over the local block CoinState, the world through the narrow trait CoinServices."
 asm_only = []
 open_questions = "Whether the coin belongs with the van player code or with coinbox.c (its target) is a judgement call."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 

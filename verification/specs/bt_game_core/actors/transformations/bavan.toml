@@ -1,0 +1,159 @@
+# Harness specification for bt_game_core::actors::transformations::van::component (docs/VERIFICATION.md §4;
+# wave 4d unit t1/van, plan t1/van.md C1 to C5b): the eight functions of overlays/ba/van.c the port keeps (the size
+# function bavan_entrypoint_0 is dropped, D-20). The van block (+0x144 of the player) holds the steering, the
+# wheels' spin and the engine's sound; the frame time (func_800D8FF8), the player's position, the clamp and the
+# approach run for real; the voice, the horn's message, the engine's sound source and the bone overrides are stubs
+# and their log is compared in the original's order. The engine's sound script is the overlay's data, named by its
+# address: this file lists the overlay under `overlays`, as the address depends on its load address.
+#
+# Domains [O5]: the steering and its target are within a little beyond the limit of 50; the frame time is 0 to 0.25
+# seconds.
+#
+# Verification kind: snapshot (R-6.5).
+module = "bt_game_core::actors::transformations::van::component"
+tu = "overlays/ba/van.c"
+overlays = ["bavan"]
+verification = "snapshot"
+callees = "function"
+cases = 300
+
+[[state]]
+name = "frame_delta"
+global = "D_8012C760"
+type = "f32"
+range = [0.0166, 0.25]
+special = [0.016666668, 0.033333335, 0.05, 0.25]
+
+[[layout]]
+name = "Position"
+size = 0x30
+fields = [
+  { offset = 0x0, type = "f32[3]", name = "current", range = [-1000.0, 1000.0], special = [0.0] },
+]
+
+
+[[layout]]
+name = "VanBlock"
+size = 0x18
+fields = [
+  { offset = 0x0, type = "f32", name = "steer", range = [-60.0, 60.0], special = [0.0, 50.0, -50.0] },
+  { offset = 0x4, type = "f32", name = "target_steer", range = [-60.0, 60.0], special = [0.0, 50.0, -50.0, 12.5] },
+  { offset = 0x8, type = "f32", name = "wheel_angle", range = [-720.0, 720.0], special = [0.0, 359.9] },
+  { offset = 0xc, type = "f32", name = "wheel_speed", range = [-1500.0, 1500.0], special = [0.0, 45.0, 1350.0] },
+  { offset = 0x10, type = "u8", name = "engine_source", range = [0.0, 31.0], special = [0, 1, 31] },
+  { offset = 0x14, type = "f32", name = "engine_pitch", range = [0.0, 2.0], special = [0.0, 0.8, 1.0, 1.9] },
+]
+
+
+[[layout]]
+name = "Player"
+size = 0x19C
+fields = [
+  { offset = 0xe4, type = "ptr", name = "position", points_to = "Position" },
+  { offset = 0x144, type = "ptr", name = "van", points_to = "VanBlock" },
+  { offset = 0x184, type = "i32", name = "slot", range = [0, 0], special = [0] },
+]
+
+
+[[function]]
+original = "bavan_entrypoint_1"
+rust = "honk"
+allow = ["func_8009C128", "func_800EE7F8"]
+inputs = [
+  { name = "player", type = "Player*" },
+]
+stubs = [
+  { callee = "func_8009DE38", args = ["ptr", "i32", "f32"] },
+  { callee = "func_801013A8", args = ["f32[3]", "i32", "i32"], returns = "i32", value = "random" },
+]
+traps = "float_to_int"
+notes = "The horn: the voice and a message (0x19) to the props near the van, with the slot."
+
+[[function]]
+original = "bavan_entrypoint_2"
+rust = "stop_van_engine"
+allow = []
+inputs = [
+  { name = "player", type = "Player*" },
+]
+stubs = [
+  { callee = "func_800C2FDC", args = ["i32"] },
+]
+traps = "float_to_int"
+notes = "Finishes the engine source (also 0) and forgets it."
+
+[[function]]
+original = "bavan_entrypoint_3"
+rust = "start_van_engine"
+allow = []
+inputs = [
+  { name = "player", type = "Player*" },
+]
+stubs = [
+  { callee = "func_8009D454", args = ["ptr", "i32", "ptr"], returns = "i32", value = "random" },
+  { callee = "func_800C334C", args = ["i32", "i32"] },
+  { callee = "func_800C368C", args = ["i32", "i32"] },
+  { callee = "func_800C3BDC", args = ["i32"] },
+]
+traps = "float_to_int"
+notes = "Zeroes the block, starts the engine's sound, pitch 1, not positional, pan 0x40, played."
+
+[[function]]
+original = "bavan_entrypoint_4"
+rust = "set_engine_pitch"
+allow = []
+inputs = [
+  { name = "player", type = "Player*" },
+  { name = "pitch", type = "f32", range = [0.0, 2.0], special = [0.0, 0.8, 1.0, 1.9] },
+]
+traps = "float_to_int"
+
+[[function]]
+original = "bavan_entrypoint_5"
+rust = "set_target_steer"
+allow = ["func_800F0DC0"]
+inputs = [
+  { name = "player", type = "Player*" },
+  { name = "steer", type = "f32", range = [-90.0, 90.0], special = [0.0, 50.0, -50.0, 50.001, -50.001] },
+]
+traps = "float_to_int"
+notes = "The target steer is clamped to 50."
+
+[[function]]
+original = "bavan_entrypoint_6"
+rust = "set_wheel_speed"
+allow = []
+inputs = [
+  { name = "player", type = "Player*" },
+  { name = "speed", type = "f32", range = [-1500.0, 1500.0], special = [0.0, 45.0, 1350.0] },
+]
+traps = "float_to_int"
+
+[[function]]
+original = "bavan_entrypoint_7"
+rust = "set_wheel_angle"
+allow = []
+inputs = [
+  { name = "player", type = "Player*" },
+  { name = "angle", type = "f32", range = [-720.0, 720.0], special = [0.0, 359.9] },
+]
+traps = "float_to_int"
+
+[[function]]
+original = "bavan_entrypoint_8"
+rust = "update_van_form"
+allow = ["func_8009C128", "func_800D8FF8", "func_800EE7F8", "func_800F0E00", "func_800F13F0", "func_800F15F8"]
+inputs = [
+  { name = "player", type = "Player*" },
+]
+stubs = [
+  { callee = "func_80092AD8", args = ["ptr"], returns = "u32", value = "random" },
+  { callee = "func_800C31DC", args = ["i32", "f32"] },
+  { callee = "func_800C334C", args = ["i32", "i32"] },
+  { callee = "func_800C368C", args = ["i32", "i32"] },
+  { callee = "func_800C3BDC", args = ["i32"] },
+  { callee = "func_800E0AF0", args = ["u32", "f32"] },
+  { callee = "func_800E0AFC", args = ["u32", "i32", "f32", "f32", "f32", "f32"] },
+]
+traps = "float_to_int"
+notes = "One frame: the wheels turn, the steering approaches its target (step 200 per second), the four wheel bones are rotated, the engine sound is set."

@@ -44,13 +44,9 @@ pub struct VanishMemory {
 /// declared in `states::first_person` (wave 4d's step K-S5).
 pub use super::first_person::FirstPersonMemory;
 
-/// T15. The van's memory (0x14 bytes). The fields are group T1's; found so far:
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct VanMemory {
-    pub unknown_00: u32, // +0x00
-    pub target: Vec3,    // +0x04
-    pub unknown_10: u32, // +0x10
-}
+/// T15. The van's memory (0x14 bytes). The fields are group T1's: the struct is declared in
+/// `transformations::van::states` (wave 4d's unit t1/van).
+pub use crate::actors::transformations::van::states::VanMemory;
 
 /// T16. The drone's memory (0x34 bytes): only the mode `bs/drone/xform.c` (the change of
 /// transformation) allocates one, so it is a struct, not an enum. Owner: group S1.

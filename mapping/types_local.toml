@@ -4,7 +4,7 @@
 
 decomp_commit = "3b88d228422c90f43051d76cdeb2c30d6eb7e2f3"
 definitions = 3515
-counts = { alias = 674, anonymous = 187, canonical = 380, cast_view = 19, kind_state = 7, layout = 3, local_data = 37, private = 2015, shared = 193 }
+counts = { alias = 674, anonymous = 187, canonical = 381, cast_view = 19, kind_state = 7, layout = 3, local_data = 37, private = 2014, shared = 193 }
 
 local = [
   { file = "include/bs.h", line = 6, name = "BsScriptType", kind = "enum", size = 0x4, class = "canonical", of = "StateScriptKind", module = "unknown", basis = "types.toml" },
@@ -1527,7 +1527,7 @@ local = [
   { file = "src/overlays/bs/tnt.c", line = 63, name = "BSTNT", kind = "struct", size = 0x160, class = "private", module = "bt_game::actors::transformations::detonator::states", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/bs/trexlarge.c", line = 34, name = "BSTREXLarge", kind = "struct", size = 0x15D, class = "private", module = "bt_game::actors::transformations::trex::states", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/bs/trexsmall.c", line = 12, name = "TrexSmallState", kind = "struct", size = 0x161, class = "private", module = "bt_game::actors::transformations::trex::states", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/bs/van.c", line = 85, name = "VanCoinState", kind = "struct", size = 0x14, class = "private", module = "bt_game::actors::transformations::van::states", basis = "no evidence that it views a shared type" },
+  { file = "src/overlays/bs/van.c", line = 85, name = "VanCoinState", kind = "struct", size = 0x14, class = "canonical", of = "VanMemory", module = "bt_game::actors::transformations::van::states", basis = "types.toml" },
   { file = "src/overlays/ca/dbmgrDll.c", line = 5, name = "CameraDatabase", kind = "struct", size = 0x40, class = "private", module = "bt_game::subsystems::camera::node_db", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/ca/dbmgrDll.c", line = 23, name = "CameraDbManager", kind = "struct", size = 0x38, class = "private", module = "bt_game::subsystems::camera::node_db", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/ch/1pfreeze.c", line = 6, name = "FreezeState", kind = "struct", size = 0x74, class = "alias", of = "Actor", module = "bt_game::actors::player::effects::freeze", basis = "types.toml" },

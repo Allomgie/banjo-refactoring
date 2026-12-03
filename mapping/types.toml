@@ -27876,3 +27876,85 @@ globals = ["src/overlays/bs/firstp.c:D_8080ABF0_bsfirstp", "src/overlays/bs/firs
 source = "decomp"
 confidence = "medium"
 summary = "T9. The per-character tables of the first person (ROM content): the profiles, the view data, the reactions, the scripts and the idle loops, the view model's, the movement's and the aim's own tables. No value is in the code (D-11, R-1.10); the world supplies the tables, the units that read more of them add fields."
+
+# Wave 4d, unit t1/van (worker w5): the van's memory and the coin's local block.
+
+[[type]]
+name = "VanMemory"
+module = "bt_game::actors::transformations::van::states"
+kind = "struct"
+size = 0x14
+origin = ["src/overlays/bs/van.c:VanCoinState"]
+source = "porter"
+confidence = "high"
+summary = "The van's state memory (`bs/van.c`, behind PlayerState+0x188): held while the player is in a state of the van's class, allocated by the enter hook and freed by the leave hook (`_bastatemem_entrypoint_0/1`). Holds the coin box that asked, where its coins fly to and the coins still to pay."
+
+[[type.field]]
+offset = 0x00
+name = "coin_box"
+c_name = "coin box marker"
+c_type = "s32 (marker id + 1, 0 = none)"
+rust_type = "Option<MarkerId>"
+meaning = "The coin box that asked (the marker of interrupt 0x46)."
+confidence = "high"
+evidence = "Plan t1/van.md section 9; bsvan_entrypoint_8/9 (func_80800E60_bsvan) write it, func_80801770_bsvan reads it."
+
+[[type.field]]
+offset = 0x04
+name = "target"
+c_name = "target"
+c_type = "f32[3]"
+rust_type = "Vec3"
+meaning = "Where the coins fly to (written by the box)."
+confidence = "high"
+evidence = "Plan t1/van.md section 9; read by bsvan_entrypoint_15 and the feed's turns."
+
+[[type.field]]
+offset = 0x10
+name = "coins_left"
+c_name = "coins left"
+c_type = "s32"
+rust_type = "i32"
+meaning = "Coins still to pay; counts down in the feed state (0 wraps through the whole range)."
+confidence = "high"
+evidence = "Plan t1/van.md section 9; func_80801890_bsvan."
+
+[[type]]
+name = "CoinState"
+module = "bt_game::actors::transformations::van::coin"
+kind = "struct"
+size = 0x1C
+origin = []
+source = "porter"
+confidence = "high"
+summary = "The van coin's local block (`ch/fair/coin.c`, actor +0x18 to +0x33, big-endian in the original): the point it flies to, the seconds of the flight left and the point it flew from. The flight's duration is the actor's timer (+0x58)."
+
+[[type.field]]
+offset = 0x00
+name = "to"
+c_name = "to"
+c_type = "f32[3]"
+rust_type = "Vec3"
+meaning = "Where the coin flies to."
+confidence = "high"
+evidence = "chfaircoin_entrypoint_0 writes it, func_80800000_chfaircoin reads it."
+
+[[type.field]]
+offset = 0x0C
+name = "time_left"
+c_name = "time left"
+c_type = "f32"
+rust_type = "f32"
+meaning = "Seconds of the flight left."
+confidence = "high"
+evidence = "func_80800000_chfaircoin steps it with the frame time."
+
+[[type.field]]
+offset = 0x10
+name = "from"
+c_name = "from"
+c_type = "f32[3]"
+rust_type = "Vec3"
+meaning = "Where the coin flew from."
+confidence = "high"
+evidence = "chfaircoin_entrypoint_0 writes it, func_80800000_chfaircoin reads it."
