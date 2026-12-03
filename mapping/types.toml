@@ -1585,16 +1585,6 @@ confidence = "medium"
 evidence = "agent pass S3b, from the usages"
 
 [[type]]
-name = "OptionMenuState"
-module = "bt_game::subsystems::ui::option_menu"
-kind = "struct"
-size = 0x260
-origin = ["include/gc/newoption.h:OptionState"]
-source = "decomp"
-confidence = "medium"
-summary = "The state of the option (list) menu engine. The usages treat it as an opaque block of 0x260 bytes that sits inside a larger owner: the pause menu embeds it at offset 0x30 of its state, and the warp pad and Cheato actors keep one in their actor memory. Menu operations such as setting option text, size and callbacks, drawing and selecting take a pointer to it. The internal layout is not in the dossier. Evidence: Usages in cheato (option list with cheat entries), warp_pad (option list of unlocked pads) and pause_menu (embedded at 0x30 of PauseState, size taken from a size query plus 0x30). The 608-byte size matches the embedding offset in the pause state. (agent pass S3b). Checked by the verifier (confirmed)."
-
-[[type]]
 name = "PauseMenuState"
 module = "bt_game::subsystems::ui::pause_menu"
 kind = "struct"
@@ -28291,3 +28281,116 @@ origin = []
 source = "porter"
 confidence = "high"
 summary = "ROM content: the eight camera offsets of the framing steps (`D_80802A40_ncpoddialog`, 96 bytes), loaded with the leaves' tables. The values live in the ROM only."
+
+# Wave 4d, unit l4/option_menu (worker w6): the option menu's record and its small types.
+
+[[type]]
+name = "OptionMenu"
+module = "bt_game::subsystems::ui::option_menu"
+kind = "struct"
+size = 0x260
+origin = ["include/gc/newoption.h:OptionState"]
+source = "porter"
+confidence = "high"
+summary = "The option menu of `gc/newoption.c`: the state, the counts (visible boxes, options), the selection and the first visible option, the flags and look bytes, the title box and its bookkeeping, the five visible boxes (`OptionBox`) and the 30 options (`OptionEntry`, one array per field in the original), the string table, the handlers and the owner's marker. Plain data: the free functions take an `OptionMenuAt` and the services (`OptionMenuServices`) find the record. Replaces the 4b entry `OptionMenuState` as the name of the 0x260-byte block."
+fields_note = "The original's per-box and per-option arrays (+0x3C to +0x236) are one record each in the port; the state at +0x00 is the enum `OptionMenuState`."
+
+[[type]]
+name = "OptionMenuState"
+module = "bt_game::subsystems::ui::option_menu"
+kind = "enum"
+size = 0x1
+origin = []
+source = "porter"
+confidence = "high"
+summary = "The state number of an option menu (+0x00): idle (0), start (1), boxes made (2), boxes opening (3), display (4), input (5), all boxes closing (6), the others closing (7), the chosen closing (8), the others hiding (9) and showing again (10), closed (11), freed (12), done (13). Takes the name of the 4b entry that stood for the whole 0x260-byte block, which is now `OptionMenu`."
+
+[[type]]
+name = "OptionMode"
+module = "bt_game::subsystems::ui::option_menu"
+kind = "enum"
+size = 0x1
+origin = []
+source = "porter"
+confidence = "high"
+summary = "The mode of an option menu, the three low bits of the byte at +0x1C (0 to 3 from `gcnewoption_entrypoint_10`): how A chooses, whether options toggle and the display mode that takes no input."
+
+[[type]]
+name = "OptionEvent"
+module = "bt_game::subsystems::ui::option_menu"
+kind = "enum"
+size = 0x1
+origin = []
+source = "porter"
+confidence = "medium"
+summary = "The event a menu reports to its owner, packed with the option's index into the message's argument (`gcnewoption_entrypoint_35`): opened, chosen, cancelled, moved and the like; the owner names and numbers them."
+
+[[type]]
+name = "OptionHandler"
+module = "bt_game::subsystems::ui::option_menu"
+kind = "enum"
+size = 0x4
+origin = []
+source = "porter"
+confidence = "high"
+summary = "The handler (+0x244) or inner handler (+0x248) of a menu: every caller passes one of `gcnewoption_entrypoint_35` (the message to the owner), `_15` (toggle, then forward), `_16` (forward the other events), the pause menu's own handler or Mole's training handler."
+
+[[type]]
+name = "OptionMenuAt"
+module = "bt_game::subsystems::ui::option_menu"
+kind = "enum"
+size = 0x4
+origin = []
+source = "porter"
+confidence = "high"
+summary = "Where a menu lives: a block of an actor's data (the owner and the block's number) or the pause menu's own menu; resolved by the services."
+
+[[type]]
+name = "MenuFlags"
+module = "bt_game::subsystems::ui::option_menu"
+kind = "flags"
+size = 0x1
+origin = []
+source = "porter"
+confidence = "high"
+summary = "The flag bits of the byte at +0x1C above the mode: moving (0x80), stick held (0x40), cancelled (0x20), no title (0x10), the other boxes hidden (0x08)."
+
+[[type]]
+name = "MenuLook"
+module = "bt_game::subsystems::ui::option_menu"
+kind = "flags"
+size = 0x1
+origin = []
+source = "porter"
+confidence = "high"
+summary = "The look bits of the byte at +0x1D: translucent (0x80), frozen (0x40), wavy (0x20), title later (0x10), title set (0x04), right side (0x02) and the rest as the callers set them."
+
+[[type]]
+name = "OptionBox"
+module = "bt_game::subsystems::ui::option_menu"
+kind = "struct"
+size = 0x4
+origin = []
+source = "porter"
+confidence = "high"
+summary = "One visible box of a menu: the zoombox (none before the menu makes its boxes and after it frees them), the text, colour and portrait it shows, its y, the status last seen and the delay before the next box slides in. The original keeps these as parallel arrays at +0x3C to +0xB0."
+
+[[type]]
+name = "OptionEntry"
+module = "bt_game::subsystems::ui::option_menu"
+kind = "struct"
+size = 0x4
+origin = []
+source = "porter"
+confidence = "high"
+summary = "One option of a menu: the value (0 off, 1 on, -1 not selectable), the string's number, the colour, the portrait and the highlight. The original keeps these as parallel arrays at +0xB0 to +0x236."
+
+[[type]]
+name = "MenuStrings"
+module = "bt_game::subsystems::ui::option_menu"
+kind = "newtype"
+size = 0x4
+origin = []
+source = "porter"
+confidence = "high"
+summary = "The acquired string table of a menu (+0x23C): the asset, equal by block."

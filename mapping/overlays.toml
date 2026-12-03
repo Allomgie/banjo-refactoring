@@ -17558,11 +17558,11 @@ summary = "Generic option/choice menu built from zoomboxes: an OptionState (0x26
 confidence = "high"
 evidence = "gcnewoption_entrypoint_2 returns the state size 0x260; entrypoint_4/6 allocate/free it in actor local storage via 1ED8C80 func_80100074/func_80100094; entrypoint_5 initialises 30 entries (text id, -1, RGB 0xFF, font 0xC) and the title string via _gldbstring/_gldialog. func_80800D28 creates up to 5 item zoomboxes plus a title box with _gczoombox_entrypoint_5; almost every other function drives gczoombox entrypoints (2/3/8/10/11/20-23/26-29/32-34/36-44); func_808010E0 plays the portrait voice via _gczoomboxdata_entrypoint_0. Callers: gc/newpause, ch/warppad, ch/musicmenu, ch/uffycont, ch/silo, ch/quiz, ch/eato, ch/eatomenu, ch/dumbwaiterlift, ch/digger/boss, ch/mole/_training, ch/gameselect."
 merge_with = []
-rust_notes = "OptionMenu struct with Vec<OptionItem> (cap 30) and a fixed window of 5 Zoombox handles; the state byte (+0) becomes an enum (closed, opening, idle, scrolling, selected, closing...). Bitfield flags at +0x1C -> named bools. Actor-embedded allocation (func_80100074) -> an Option<OptionMenu> field in the owning actor. Many entrypoints are trivial setters/getters -> plain methods. Input via bt_input::controller; uses the dialog zoombox API from subsystems::dialog::zoombox."
+rust_notes = "OptionMenu struct with Vec<OptionItem> (cap 30) and a fixed window of 5 Zoombox handles; the state byte (+0) becomes an enum (closed, opening, idle, scrolling, selected, closing...). Bitfield flags at +0x1C -> named bools. Actor-embedded allocation (func_80100074) -> an Option<OptionMenu> field in the owning actor. Many entrypoints are trivial setters/getters -> plain methods. Input via bt_input::controller; uses the dialog zoombox API from subsystems::dialog::zoombox. Ported in bt_game_core::subsystems::ui::option_menu (wave 4d, l4/option_menu): one plain record OptionMenu (the 5 boxes as Option<Box<Zoombox>>, the 30 options as an array of OptionEntry), the free functions take an OptionMenuAt and the services through the narrow trait OptionMenuServices; gcnewoption_entrypoint_2 (the size) is dropped (D-20)."
 asm_only = []
 open_questions = "Names of the callback event codes 0-10 sent to the owner (open, select, cancel, left/right, scrolled, ...) and of the state values 0-13. Several entrypoints (17-24, 45-49) are one-line accessors whose field meanings are not confirmed."
 asm_review_note = "gcnewoption_entrypoint_0 is the per-frame menu state machine (input, scrolling, open/close, callbacks) and is correctly placed."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 

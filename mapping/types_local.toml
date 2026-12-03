@@ -52,7 +52,7 @@ local = [
   { file = "include/freelist.h", line = 6, name = "FreeListElement", kind = "struct", class = "canonical", of = "FreeListSlot", module = "unknown", basis = "types.toml" },
   { file = "include/freelist.h", line = 11, name = "FreeList", kind = "struct", class = "canonical", of = "FreeListPool", module = "unknown", basis = "types.toml" },
   { file = "include/gameflags.h", line = 4, name = "GameFlag", kind = "enum", size = 0x4, class = "canonical", of = "GameFlag", module = "unknown", basis = "types.toml" },
-  { file = "include/gc/newoption.h", line = 6, name = "OptionState", kind = "struct", size = 0x260, class = "canonical", of = "OptionMenuState", module = "unknown", basis = "types.toml" },
+  { file = "include/gc/newoption.h", line = 6, name = "OptionState", kind = "struct", size = 0x260, class = "canonical", of = "OptionMenu", module = "unknown", basis = "types.toml" },
   { file = "include/gc/newpause.h", line = 10, name = "PauseState", kind = "struct", size = 0x290, class = "canonical", of = "PauseMenuState", module = "unknown", basis = "types.toml" },
   { file = "include/gc/newpause.h", line = 49, name = "InventoryDisplay", kind = "struct", size = 0x4, class = "canonical", of = "InventorySlotEntry", module = "unknown", basis = "types.toml" },
   { file = "include/gc/newpause.h", line = 55, name = "TotalsFlags", kind = "struct", size = 0x4, class = "canonical", of = "TotalsPageEntry", module = "unknown", basis = "types.toml" },
