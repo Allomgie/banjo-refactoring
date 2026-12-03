@@ -263,6 +263,8 @@ pub struct FirstPersonTables {
     pub movement: movement::MovementTables,
     /// The aim's own tables.
     pub aim: aim::AimTables,
+    /// The combat's own tables.
+    pub combat: combat::CombatTables,
 }
 
 /// One character's profile row (`D_8080ABF0`'s row: 35 words).

@@ -28501,3 +28501,56 @@ origin = []
 source = "porter"
 confidence = "high"
 summary = "The result of a sub-camera's update or a pod event, an open set of numbers: RUNNING (3), POD_LEFT (4) and ANSWERED (5) are the ones the cameras test. Moved from `pod::dialog` to `pod` (the node and the fixed camera share it); `pod::dialog` re-exports it."
+
+# s5/combat (w3): the combat's ROM tables and the values its functions return.
+
+[[type]]
+name = "CombatTables"
+module = "bt_game::actors::player::states::first_person::combat"
+kind = "struct"
+size = "unknown"
+origin = []
+globals = ["src/overlays/bs/firstp.c:D_8080AC24_bsfirstp", "src/overlays/bs/firstp.c:D_8080ACF8_bsfirstp", "src/overlays/bs/firstp.c:D_8080AD4C_bsfirstp", "src/overlays/bs/firstp.c:D_8080ADA0_bsfirstp", "src/overlays/bs/firstp.c:D_8080AC94_bsfirstp", "src/overlays/bs/firstp.c:D_8080A650_bsfirstp", "src/overlays/bs/firstp.c:D_8080B4A4_bsfirstp"]
+source = "porter"
+confidence = "high"
+summary = "The combat's ROM tables (D-11, R-1.10: no value is in the code; the world supplies them): the shot per egg, the three aim-record tables, the match's ammunition and health rows, the knockback rows, the freeze sound, the hit spheres' points and the animation pairs of the hit and the two deaths (`FirstPersonTables::combat`)."
+
+[[type]]
+name = "EggShot"
+module = "bt_game::actors::player::states::first_person::combat"
+kind = "struct"
+size = 16
+origin = []
+source = "porter"
+confidence = "high"
+summary = "One row of `D_8080AC24`: the state kind that fires the egg (0 or 1), its speed and the two cooldowns."
+
+[[type]]
+name = "HitOutcome"
+module = "bt_game::actors::player::states::first_person::combat"
+kind = "enum"
+size = 4
+origin = []
+source = "porter"
+confidence = "high"
+summary = "What `func_80803CD4` returns: 0 the hit is ignored, 1 it was taken and the player lives, 2 it killed the player."
+
+[[type]]
+name = "PairAnimation"
+module = "bt_game::actors::player::states::first_person::combat"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "porter"
+confidence = "high"
+summary = "An animation of a pair the hit and the deaths play (0 for none) with its duration."
+
+[[type]]
+name = "AnimationPairKind"
+module = "bt_game::actors::player::states::first_person::combat"
+kind = "enum"
+size = "unknown"
+origin = []
+source = "porter"
+confidence = "high"
+summary = "Which of the three animation pairs `FirstPersonTables::animation_pair` reads: the hit's (`func_808026AC`), the first death's (`func_80802700`) and the second death's (`func_80802754`)."
