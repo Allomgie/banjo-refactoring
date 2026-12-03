@@ -1,0 +1,939 @@
+# Harness specification for bt_game_core::subsystems::camera::pod::dialog (docs/VERIFICATION.md section 4; wave 4d unit
+# l1/pod_dialog, plan l1/pod_dialog.md section 9): the 38 ported functions of the pod's dialog camera (overlays/nc/pod/dialog.c).
+# The block is the record the original is handed (0x21C bytes, layout PodDialog); the unit's own functions, the overlay mlspline
+# and the vector, angle and matrix helpers run for real (allow); every other callee of the plan's contract is a stub (the
+# pane's rectangle, the map's ray, the pod's entry points and its lookup, the player-state tests, the poses, the node
+# database, the main player's interrupt, the handle's allocator). The eight framing offsets are the table D_80802A40_ncpoddialog
+# (96 bytes), declared as ROM words and named by symbol; no value is written here.
+#
+# Domains: participants 0 and 1 (V8: the original writes into the next fields beyond), a movement of 0 to 2 where the speeds are
+# read (V7), a shot that frames somebody wherever the box corners are projected (the original reads stack garbage for the others,
+# a glitch candidate of the port: "dialog camera: shot frames nobody"); the pod answer of the event stub is 3, 4 or 5 (drawn by
+# the test). The point projected has no special value (a corner exactly in the camera's plane is a floating-point trap of the
+# original, plan O9).
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+module = "bt_game_core::subsystems::camera::pod::dialog"
+tu = "overlays/nc/pod/dialog.c"
+overlays = ["ncpoddialog", "mlspline"]
+verification = "snapshot"
+callees = "tu"
+cases = 3000
+
+
+[[state]]
+name = "frame_time"
+global = "D_8012C760"
+type = "f32"
+range = [0.0, 0.25]
+special = [0.0, 0.016666668, 0.033333335, 0.05, 0.25]
+
+
+[[layout]]
+name = "V3"
+size = 0xc
+fields = [
+  { offset = 0x0, type = "f32[3]", name = "value", range = [-2000.0, 2000.0], special = [0.0] },
+]
+
+[[layout]]
+name = "Pair"
+size = 0x8
+fields = [
+  { offset = 0x0, type = "f32[2]", name = "value", range = [-400.0, 600.0] },
+]
+
+[[layout]]
+name = "Word"
+size = 0x4
+fields = [
+  { offset = 0x0, type = "i32", name = "value", range = [0, 1], special = [0, 1] },
+]
+
+[[layout]]
+name = "Angles10"
+size = 0x28
+fields = [
+  { offset = 0x0, type = "f32[10]", name = "value", range = [-400.0, 400.0], special = [0.0, 178.0, -178.0, 180.0, -180.0, 90.0, 360.0] },
+]
+
+[[layout]]
+name = "Values10"
+size = 0x28
+fields = [
+  { offset = 0x0, type = "f32[10]", name = "value", range = [-2000.0, 2000.0], special = [0.0] },
+]
+
+[[layout]]
+name = "Points10"
+size = 0x78
+fields = [
+  { offset = 0x0, type = "f32[30]", name = "value", range = [-2000.0, 2000.0], special = [0.0] },
+]
+
+[[layout]]
+name = "PodDialog"
+size = 0x21c
+fields = [
+  { offset = 0x0, type = "f32[4]", name = "a_bounds", range = [1.0, 300.0] },
+  { offset = 0x10, type = "f32[4]", name = "b_bounds", range = [1.0, 300.0] },
+  { offset = 0x20, type = "f32", name = "a_radius", range = [0.0, 300.0], special = [0.0, 6.666666030883789, 6.666666666666667, 6.6666669845581055] },
+  { offset = 0x24, type = "f32", name = "b_radius", range = [0.0, 300.0], special = [0.0, 6.666666030883789, 6.666666666666667, 6.6666669845581055] },
+  { offset = 0x28, type = "f32[3]", name = "a_position", range = [-2000.0, 2000.0], special = [0.0] },
+  { offset = 0x34, type = "f32[3]", name = "b_position", range = [-2000.0, 2000.0], special = [0.0] },
+  { offset = 0x40, type = "f32[3]", name = "a_rotation", range = [-720.0, 720.0], special = [0.0, 90.0, -90.0, 180.0, -180.0, 270.0, 360.0] },
+  { offset = 0x4c, type = "f32[3]", name = "b_rotation", range = [-720.0, 720.0], special = [0.0, 90.0, -90.0, 180.0, -180.0, 270.0, 360.0] },
+  { offset = 0x58, type = "f32[30]", name = "path", range = [-2000.0, 2000.0], special = [0.0] },
+  { offset = 0xd0, type = "f32[30]", name = "path_rotations", range = [-360.0, 360.0], special = [0.0] },
+  { offset = 0x148, type = "f32[3]", name = "focus", range = [-2000.0, 2000.0], special = [0.0] },
+  { offset = 0x154, type = "f32", name = "speed", range = [-1000.0, 1000.0], special = [0.0] },
+  { offset = 0x158, type = "f32[3]", name = "start_position", range = [-2000.0, 2000.0], special = [0.0] },
+  { offset = 0x164, type = "f32[3]", name = "start_rotation", range = [-720.0, 720.0], special = [0.0, 90.0, -90.0, 180.0, -180.0, 270.0, 360.0] },
+  { offset = 0x170, type = "f32[3]", name = "view_position", range = [-2000.0, 2000.0], special = [0.0] },
+  { offset = 0x17c, type = "f32[3]", name = "view_rotation", range = [-360.0, 360.0], special = [0.0] },
+  { offset = 0x188, type = "f32[30]", name = "look_points", range = [-2000.0, 2000.0], special = [0.0] },
+  { offset = 0x200, type = "f32[3]", name = "start_look_point", range = [-2000.0, 2000.0], special = [0.0] },
+  { offset = 0x20c, type = "f32", name = "progress", range = [0.0, 1.0], special = [0.0, 1.0, 0.5, 0.14999999105930328, 0.15, 0.15000002086162567, 0.8499999642372131, 0.85, 0.8500000834465027, 0.99999994] },
+  { offset = 0x210, type = "u8", name = "state", range = [1, 2], special = [1, 2] },
+  { offset = 0x211, type = "i8", name = "shot", range = [-1, 9], special = [-1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, -128] },
+  { offset = 0x212, type = "u8", name = "rebuild_pending", range = [0, 1], special = [0, 1] },
+  { offset = 0x213, type = "u8", name = "movement", range = [0, 2], special = [0, 1, 2, 3, 100] },
+  { offset = 0x214, type = "u8", name = "mirrored", range = [0, 1], special = [0, 1] },
+  { offset = 0x215, type = "u8", name = "side_forced", range = [0, 1], special = [0, 1] },
+  { offset = 0x216, type = "u8", name = "moved", range = [0, 1], special = [0, 1] },
+  { offset = 0x217, type = "u8", name = "skip_zoom_in", range = [0, 1], special = [0, 1] },
+  { offset = 0x218, type = "u8", name = "node", special = [0, 1, 255] },
+]
+
+[[rom]]
+name = "step_0"
+global = "D_80802A40_ncpoddialog"
+type = "f32"
+
+[[rom]]
+name = "step_1"
+global = "D_80802A40_ncpoddialog+4"
+type = "f32"
+
+[[rom]]
+name = "step_2"
+global = "D_80802A40_ncpoddialog+8"
+type = "f32"
+
+[[rom]]
+name = "step_3"
+global = "D_80802A40_ncpoddialog+12"
+type = "f32"
+
+[[rom]]
+name = "step_4"
+global = "D_80802A40_ncpoddialog+16"
+type = "f32"
+
+[[rom]]
+name = "step_5"
+global = "D_80802A40_ncpoddialog+20"
+type = "f32"
+
+[[rom]]
+name = "step_6"
+global = "D_80802A40_ncpoddialog+24"
+type = "f32"
+
+[[rom]]
+name = "step_7"
+global = "D_80802A40_ncpoddialog+28"
+type = "f32"
+
+[[rom]]
+name = "step_8"
+global = "D_80802A40_ncpoddialog+32"
+type = "f32"
+
+[[rom]]
+name = "step_9"
+global = "D_80802A40_ncpoddialog+36"
+type = "f32"
+
+[[rom]]
+name = "step_10"
+global = "D_80802A40_ncpoddialog+40"
+type = "f32"
+
+[[rom]]
+name = "step_11"
+global = "D_80802A40_ncpoddialog+44"
+type = "f32"
+
+[[rom]]
+name = "step_12"
+global = "D_80802A40_ncpoddialog+48"
+type = "f32"
+
+[[rom]]
+name = "step_13"
+global = "D_80802A40_ncpoddialog+52"
+type = "f32"
+
+[[rom]]
+name = "step_14"
+global = "D_80802A40_ncpoddialog+56"
+type = "f32"
+
+[[rom]]
+name = "step_15"
+global = "D_80802A40_ncpoddialog+60"
+type = "f32"
+
+[[rom]]
+name = "step_16"
+global = "D_80802A40_ncpoddialog+64"
+type = "f32"
+
+[[rom]]
+name = "step_17"
+global = "D_80802A40_ncpoddialog+68"
+type = "f32"
+
+[[rom]]
+name = "step_18"
+global = "D_80802A40_ncpoddialog+72"
+type = "f32"
+
+[[rom]]
+name = "step_19"
+global = "D_80802A40_ncpoddialog+76"
+type = "f32"
+
+[[rom]]
+name = "step_20"
+global = "D_80802A40_ncpoddialog+80"
+type = "f32"
+
+[[rom]]
+name = "step_21"
+global = "D_80802A40_ncpoddialog+84"
+type = "f32"
+
+[[rom]]
+name = "step_22"
+global = "D_80802A40_ncpoddialog+88"
+type = "f32"
+
+[[rom]]
+name = "step_23"
+global = "D_80802A40_ncpoddialog+92"
+type = "f32"
+
+[[function]]
+original = "func_80800000_ncpoddialog"
+rust = "DialogCamera::aim_point"
+allow = ["ncpoddialog:*", "mlspline:*", "func_800EE7F8", "func_800EF04C", "func_800F1DF4", "func_800EFD24", "func_800136D0", "func_800EEB9C", "func_800F10B4", "func_800EFB8C", "func_800EFB24", "func_800EF5A0", "func_800EF334", "func_800F1828", "func_800EEC30", "func_800F20BC", "func_800EF214", "func_800F05F8", "func_800EEDE8", "func_800F2094", "func_800F1DCC", "func_800F0EF0", "func_800EFA4C", "func_800EF9A8", "func_800EF934", "func_800EF8BC", "func_800EF368", "func_800EEAD4", "func_800EE7B4", "func_800EE780", "func_800D965C", "func_800139F8", "func_800F23D0", "func_800D9624", "func_800D93A0", "func_800D8FF8", "sqrtf", "mlAbsF", "func_800EEF94", "func_800EEFD4", "func_800EFFB4", "func_800EFA88", "func_800EEAA4", "func_800F1800", "func_800F1574", "func_800F0E00", "func_800F0D50", "func_800EECE0", "_mlspline_entrypoint_0", "_mlspline_entrypoint_10", "_mlspline_entrypoint_11", "_mlspline_entrypoint_12", "_mlspline_entrypoint_13", "_mlspline_entrypoint_2", "_mlspline_entrypoint_4", "_mlspline_entrypoint_5", "_mlspline_entrypoint_6", "_mlspline_entrypoint_7", "_mlspline_entrypoint_8", "func_80013728", "func_80013788", "func_800137AC", "func_800137C4", "func_800137F4", "func_80013818", "func_800138BC", "func_8001395C", "func_80013A7C", "func_80013AAC", "func_80013ABC", "func_80013B70", "func_800DC0C0", "func_800DC178", "func_800EE97C", "func_800EEB40", "func_800EEEA8", "func_800EF174", "func_800EF2A0", "func_800EF4E4", "func_800EFA20", "func_800EFC7C", "func_800F1344", "func_800F13C4", "func_800F13F0", "func_800F15F8", "func_800F18FC", "func_800F1A88", "func_800F2108", "func_800F22EC", "func_800F2388", "func_800FF060", "mlspline_entrypoint_4", "mlspline_entrypoint_8", "mlspline_entrypoint_13"]
+inputs = [
+  { name = "dialog", type = "PodDialog*" },
+  { name = "idx", type = "i32", range = [0, 1], special = [0, 1] },
+  { name = "out", type = "V3*" },
+]
+notes = "A participant's aim point."
+
+[[function]]
+original = "func_8080008C_ncpoddialog"
+rust = "DialogCamera::choose_side"
+allow = ["ncpoddialog:*", "mlspline:*", "func_800EE7F8", "func_800EF04C", "func_800F1DF4", "func_800EFD24", "func_800136D0", "func_800EEB9C", "func_800F10B4", "func_800EFB8C", "func_800EFB24", "func_800EF5A0", "func_800EF334", "func_800F1828", "func_800EEC30", "func_800F20BC", "func_800EF214", "func_800F05F8", "func_800EEDE8", "func_800F2094", "func_800F1DCC", "func_800F0EF0", "func_800EFA4C", "func_800EF9A8", "func_800EF934", "func_800EF8BC", "func_800EF368", "func_800EEAD4", "func_800EE7B4", "func_800EE780", "func_800D965C", "func_800139F8", "func_800F23D0", "func_800D9624", "func_800D93A0", "func_800D8FF8", "sqrtf", "mlAbsF", "func_800EEF94", "func_800EEFD4", "func_800EFFB4", "func_800EFA88", "func_800EEAA4", "func_800F1800", "func_800F1574", "func_800F0E00", "func_800F0D50", "func_800EECE0", "_mlspline_entrypoint_0", "_mlspline_entrypoint_10", "_mlspline_entrypoint_11", "_mlspline_entrypoint_12", "_mlspline_entrypoint_13", "_mlspline_entrypoint_2", "_mlspline_entrypoint_4", "_mlspline_entrypoint_5", "_mlspline_entrypoint_6", "_mlspline_entrypoint_7", "_mlspline_entrypoint_8", "func_80013728", "func_80013788", "func_800137AC", "func_800137C4", "func_800137F4", "func_80013818", "func_800138BC", "func_8001395C", "func_80013A7C", "func_80013AAC", "func_80013ABC", "func_80013B70", "func_800DC0C0", "func_800DC178", "func_800EE97C", "func_800EEB40", "func_800EEEA8", "func_800EF174", "func_800EF2A0", "func_800EF4E4", "func_800EFA20", "func_800EFC7C", "func_800F1344", "func_800F13C4", "func_800F13F0", "func_800F15F8", "func_800F18FC", "func_800F1A88", "func_800F2108", "func_800F22EC", "func_800F2388", "func_800FF060", "mlspline_entrypoint_4", "mlspline_entrypoint_8", "mlspline_entrypoint_13"]
+inputs = [
+  { name = "dialog", type = "PodDialog*" },
+]
+b10 = "A subnormal input reaches a float-to-int conversion (the wrap of an angle) or a product the console flushes to zero: the console flushes it and the port keeps the value (the effect of DEVIATIONS section 5); unreachable through the callers, whose angles and positions are world values."
+notes = "The side the shots mirror to."
+
+[[function]]
+original = "func_80800128_ncpoddialog"
+rust = "project_point"
+returns = "i32"
+allow = ["ncpoddialog:*", "mlspline:*", "func_800EE7F8", "func_800EF04C", "func_800F1DF4", "func_800EFD24", "func_800136D0", "func_800EEB9C", "func_800F10B4", "func_800EFB8C", "func_800EFB24", "func_800EF5A0", "func_800EF334", "func_800F1828", "func_800EEC30", "func_800F20BC", "func_800EF214", "func_800F05F8", "func_800EEDE8", "func_800F2094", "func_800F1DCC", "func_800F0EF0", "func_800EFA4C", "func_800EF9A8", "func_800EF934", "func_800EF8BC", "func_800EF368", "func_800EEAD4", "func_800EE7B4", "func_800EE780", "func_800D965C", "func_800139F8", "func_800F23D0", "func_800D9624", "func_800D93A0", "func_800D8FF8", "sqrtf", "mlAbsF", "func_800EEF94", "func_800EEFD4", "func_800EFFB4", "func_800EFA88", "func_800EEAA4", "func_800F1800", "func_800F1574", "func_800F0E00", "func_800F0D50", "func_800EECE0", "_mlspline_entrypoint_0", "_mlspline_entrypoint_10", "_mlspline_entrypoint_11", "_mlspline_entrypoint_12", "_mlspline_entrypoint_13", "_mlspline_entrypoint_2", "_mlspline_entrypoint_4", "_mlspline_entrypoint_5", "_mlspline_entrypoint_6", "_mlspline_entrypoint_7", "_mlspline_entrypoint_8", "func_80013728", "func_80013788", "func_800137AC", "func_800137C4", "func_800137F4", "func_80013818", "func_800138BC", "func_8001395C", "func_80013A7C", "func_80013AAC", "func_80013ABC", "func_80013B70", "func_800DC0C0", "func_800DC178", "func_800EE97C", "func_800EEB40", "func_800EEEA8", "func_800EF174", "func_800EF2A0", "func_800EF4E4", "func_800EFA20", "func_800EFC7C", "func_800F1344", "func_800F13C4", "func_800F13F0", "func_800F15F8", "func_800F18FC", "func_800F1A88", "func_800F2108", "func_800F22EC", "func_800F2388", "func_800FF060", "mlspline_entrypoint_4", "mlspline_entrypoint_8", "mlspline_entrypoint_13"]
+inputs = [
+  { name = "point", type = "f32[3]", range = [-2000.0, 2000.0] },
+  { name = "out", type = "Pair*" },
+  { name = "cam_pos", type = "f32[3]", range = [-2000.0, 2000.0], special = [0.0] },
+  { name = "cam_rot", type = "f32[3]", range = [-720.0, 720.0], special = [0.0, 90.0, -90.0, 180.0, -180.0, 270.0, 360.0] },
+  { name = "rect", type = "i32[4]", range = [0, 320] },
+]
+b10 = "A subnormal input reaches a float-to-int conversion (the wrap of an angle) or a product the console flushes to zero: the console flushes it and the port keeps the value (the effect of DEVIATIONS section 5); unreachable through the callers, whose angles and positions are world values."
+notes = "A point on the screen. The point has no special value so that it never lies exactly in the camera's plane (O9)."
+
+[[function]]
+original = "func_80800338_ncpoddialog"
+rust = "set_dialog_state"
+returns = "i32"
+allow = ["ncpoddialog:*", "mlspline:*", "func_800EE7F8", "func_800EF04C", "func_800F1DF4", "func_800EFD24", "func_800136D0", "func_800EEB9C", "func_800F10B4", "func_800EFB8C", "func_800EFB24", "func_800EF5A0", "func_800EF334", "func_800F1828", "func_800EEC30", "func_800F20BC", "func_800EF214", "func_800F05F8", "func_800EEDE8", "func_800F2094", "func_800F1DCC", "func_800F0EF0", "func_800EFA4C", "func_800EF9A8", "func_800EF934", "func_800EF8BC", "func_800EF368", "func_800EEAD4", "func_800EE7B4", "func_800EE780", "func_800D965C", "func_800139F8", "func_800F23D0", "func_800D9624", "func_800D93A0", "func_800D8FF8", "sqrtf", "mlAbsF", "func_800EEF94", "func_800EEFD4", "func_800EFFB4", "func_800EFA88", "func_800EEAA4", "func_800F1800", "func_800F1574", "func_800F0E00", "func_800F0D50", "func_800EECE0", "_mlspline_entrypoint_0", "_mlspline_entrypoint_10", "_mlspline_entrypoint_11", "_mlspline_entrypoint_12", "_mlspline_entrypoint_13", "_mlspline_entrypoint_2", "_mlspline_entrypoint_4", "_mlspline_entrypoint_5", "_mlspline_entrypoint_6", "_mlspline_entrypoint_7", "_mlspline_entrypoint_8", "func_80013728", "func_80013788", "func_800137AC", "func_800137C4", "func_800137F4", "func_80013818", "func_800138BC", "func_8001395C", "func_80013A7C", "func_80013AAC", "func_80013ABC", "func_80013B70", "func_800DC0C0", "func_800DC178", "func_800EE97C", "func_800EEB40", "func_800EEEA8", "func_800EF174", "func_800EF2A0", "func_800EF4E4", "func_800EFA20", "func_800EFC7C", "func_800F1344", "func_800F13C4", "func_800F13F0", "func_800F15F8", "func_800F18FC", "func_800F1A88", "func_800F2108", "func_800F22EC", "func_800F2388", "func_800FF060", "mlspline_entrypoint_4", "mlspline_entrypoint_8", "mlspline_entrypoint_13"]
+inputs = [
+  { name = "dialog", type = "PodDialog*" },
+  { name = "pod", type = "i32", range = [0, 255], special = [0, 255] },
+  { name = "state", type = "i32", range = [1, 2], special = [1, 2] },
+]
+stubs = [
+  { callee = "func_800A8A04", args = ["i32", { out = "i32", range = [0, 60] }, { out = "i32", range = [0, 60] }, { out = "i32", range = [260, 320] }, { out = "i32", range = [180, 240] }] },
+  { callee = "func_800BF340", args = ["f32[3]", { inout = "f32[3]", range = [-3000.0, 3000.0], special = [0.0] }, { out = "f32[3]", range = [-1.0, 1.0] }, "u32", "f32"], returns = "i32", value = "random_bool", per_call = 6 },
+  { callee = "func_80110024", args = ["i32"], returns = "ptr" },
+  { callee = "_ncpod_entrypoint_4", args = ["ptr"], returns = "i32", value = "random" },
+  { callee = "_ncpod_entrypoint_5", args = ["i32", "ptr", "i32", "i32", "ptr"], returns = "i32", value = 3 },
+  { callee = "_ncpod_entrypoint_8", args = ["ptr", "f32[3]", "f32[3]"] },
+  { callee = "_ncpod_entrypoint_9", args = ["ptr", "f32"] },
+  { callee = "func_8009055C", args = ["i32", "i32"] },
+  { callee = "func_800F690C", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F693C", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F5EF8", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_8010FFB0", args = ["i32", { out = "f32[3]", range = [-2000.0, 2000.0] }, { out = "f32[3]", range = [-360.0, 360.0] }] },
+  { callee = "_plcamera_entrypoint_14", args = ["i32", { out = "f32[3]", range = [-2000.0, 2000.0] }, { out = "f32[3]", range = [-360.0, 360.0] }] },
+  { callee = "func_800A5800", args = ["i32"] },
+  { callee = "_cadbfunc_entrypoint_0", args = [{ out = "f32[3]", range = [-2000.0, 2000.0] }] },
+  { callee = "_cadbfunc_entrypoint_2", args = [{ out = "f32[3]", range = [-360.0, 360.0] }] },
+  { callee = "func_8001B668", args = ["i32", "i32"], returns = "i16", value = "random" },
+  { callee = "func_8001B798", args = ["i32"], returns = "ptr", object = { type = "PodDialog*", name = "dialog" } },
+]
+b10 = "A subnormal input reaches a float-to-int conversion (the wrap of an angle) or a product the console flushes to zero: the console flushes it and the port keeps the value (the effect of DEVIATIONS section 5); unreachable through the callers, whose angles and positions are world values."
+budget = 60_000_000
+notes = "The state and the shot's rebuild (shots that frame somebody)."
+
+[[function]]
+original = "func_80800584_ncpoddialog"
+rust = "grow_screen_bounds"
+returns = "i32"
+allow = ["ncpoddialog:*", "mlspline:*", "func_800EE7F8", "func_800EF04C", "func_800F1DF4", "func_800EFD24", "func_800136D0", "func_800EEB9C", "func_800F10B4", "func_800EFB8C", "func_800EFB24", "func_800EF5A0", "func_800EF334", "func_800F1828", "func_800EEC30", "func_800F20BC", "func_800EF214", "func_800F05F8", "func_800EEDE8", "func_800F2094", "func_800F1DCC", "func_800F0EF0", "func_800EFA4C", "func_800EF9A8", "func_800EF934", "func_800EF8BC", "func_800EF368", "func_800EEAD4", "func_800EE7B4", "func_800EE780", "func_800D965C", "func_800139F8", "func_800F23D0", "func_800D9624", "func_800D93A0", "func_800D8FF8", "sqrtf", "mlAbsF", "func_800EEF94", "func_800EEFD4", "func_800EFFB4", "func_800EFA88", "func_800EEAA4", "func_800F1800", "func_800F1574", "func_800F0E00", "func_800F0D50", "func_800EECE0", "_mlspline_entrypoint_0", "_mlspline_entrypoint_10", "_mlspline_entrypoint_11", "_mlspline_entrypoint_12", "_mlspline_entrypoint_13", "_mlspline_entrypoint_2", "_mlspline_entrypoint_4", "_mlspline_entrypoint_5", "_mlspline_entrypoint_6", "_mlspline_entrypoint_7", "_mlspline_entrypoint_8", "func_80013728", "func_80013788", "func_800137AC", "func_800137C4", "func_800137F4", "func_80013818", "func_800138BC", "func_8001395C", "func_80013A7C", "func_80013AAC", "func_80013ABC", "func_80013B70", "func_800DC0C0", "func_800DC178", "func_800EE97C", "func_800EEB40", "func_800EEEA8", "func_800EF174", "func_800EF2A0", "func_800EF4E4", "func_800EFA20", "func_800EFC7C", "func_800F1344", "func_800F13C4", "func_800F13F0", "func_800F15F8", "func_800F18FC", "func_800F1A88", "func_800F2108", "func_800F22EC", "func_800F2388", "func_800FF060", "mlspline_entrypoint_4", "mlspline_entrypoint_8", "mlspline_entrypoint_13"]
+inputs = [
+  { name = "point", type = "f32[3]", range = [-2000.0, 2000.0] },
+  { name = "bounds_min", type = "Pair*" },
+  { name = "bounds_max", type = "Pair*" },
+  { name = "cam_pos", type = "f32[3]", range = [-2000.0, 2000.0], special = [0.0] },
+  { name = "cam_rot", type = "f32[3]", range = [-720.0, 720.0], special = [0.0, 90.0, -90.0, 180.0, -180.0, 270.0, 360.0] },
+  { name = "unused", type = "i32", range = [0, 0], special = [0] },
+  { name = "has_bounds", type = "Word*" },
+  { name = "rect", type = "i32[4]", range = [0, 320] },
+]
+b10 = "A subnormal input reaches a float-to-int conversion (the wrap of an angle) or a product the console flushes to zero: the console flushes it and the port keeps the value (the effect of DEVIATIONS section 5); unreachable through the callers, whose angles and positions are world values."
+notes = "The screen bounds grown by a point."
+
+[[function]]
+original = "func_80800698_ncpoddialog"
+rust = "DialogCamera::frames_b"
+returns = "i32"
+allow = ["ncpoddialog:*", "mlspline:*", "func_800EE7F8", "func_800EF04C", "func_800F1DF4", "func_800EFD24", "func_800136D0", "func_800EEB9C", "func_800F10B4", "func_800EFB8C", "func_800EFB24", "func_800EF5A0", "func_800EF334", "func_800F1828", "func_800EEC30", "func_800F20BC", "func_800EF214", "func_800F05F8", "func_800EEDE8", "func_800F2094", "func_800F1DCC", "func_800F0EF0", "func_800EFA4C", "func_800EF9A8", "func_800EF934", "func_800EF8BC", "func_800EF368", "func_800EEAD4", "func_800EE7B4", "func_800EE780", "func_800D965C", "func_800139F8", "func_800F23D0", "func_800D9624", "func_800D93A0", "func_800D8FF8", "sqrtf", "mlAbsF", "func_800EEF94", "func_800EEFD4", "func_800EFFB4", "func_800EFA88", "func_800EEAA4", "func_800F1800", "func_800F1574", "func_800F0E00", "func_800F0D50", "func_800EECE0", "_mlspline_entrypoint_0", "_mlspline_entrypoint_10", "_mlspline_entrypoint_11", "_mlspline_entrypoint_12", "_mlspline_entrypoint_13", "_mlspline_entrypoint_2", "_mlspline_entrypoint_4", "_mlspline_entrypoint_5", "_mlspline_entrypoint_6", "_mlspline_entrypoint_7", "_mlspline_entrypoint_8", "func_80013728", "func_80013788", "func_800137AC", "func_800137C4", "func_800137F4", "func_80013818", "func_800138BC", "func_8001395C", "func_80013A7C", "func_80013AAC", "func_80013ABC", "func_80013B70", "func_800DC0C0", "func_800DC178", "func_800EE97C", "func_800EEB40", "func_800EEEA8", "func_800EF174", "func_800EF2A0", "func_800EF4E4", "func_800EFA20", "func_800EFC7C", "func_800F1344", "func_800F13C4", "func_800F13F0", "func_800F15F8", "func_800F18FC", "func_800F1A88", "func_800F2108", "func_800F22EC", "func_800F2388", "func_800FF060", "mlspline_entrypoint_4", "mlspline_entrypoint_8", "mlspline_entrypoint_13"]
+inputs = [
+  { name = "dialog", type = "PodDialog*" },
+]
+notes = "Whether the shot frames B."
+
+[[function]]
+original = "func_808006D4_ncpoddialog"
+rust = "DialogCamera::frames_a"
+returns = "i32"
+allow = ["ncpoddialog:*", "mlspline:*", "func_800EE7F8", "func_800EF04C", "func_800F1DF4", "func_800EFD24", "func_800136D0", "func_800EEB9C", "func_800F10B4", "func_800EFB8C", "func_800EFB24", "func_800EF5A0", "func_800EF334", "func_800F1828", "func_800EEC30", "func_800F20BC", "func_800EF214", "func_800F05F8", "func_800EEDE8", "func_800F2094", "func_800F1DCC", "func_800F0EF0", "func_800EFA4C", "func_800EF9A8", "func_800EF934", "func_800EF8BC", "func_800EF368", "func_800EEAD4", "func_800EE7B4", "func_800EE780", "func_800D965C", "func_800139F8", "func_800F23D0", "func_800D9624", "func_800D93A0", "func_800D8FF8", "sqrtf", "mlAbsF", "func_800EEF94", "func_800EEFD4", "func_800EFFB4", "func_800EFA88", "func_800EEAA4", "func_800F1800", "func_800F1574", "func_800F0E00", "func_800F0D50", "func_800EECE0", "_mlspline_entrypoint_0", "_mlspline_entrypoint_10", "_mlspline_entrypoint_11", "_mlspline_entrypoint_12", "_mlspline_entrypoint_13", "_mlspline_entrypoint_2", "_mlspline_entrypoint_4", "_mlspline_entrypoint_5", "_mlspline_entrypoint_6", "_mlspline_entrypoint_7", "_mlspline_entrypoint_8", "func_80013728", "func_80013788", "func_800137AC", "func_800137C4", "func_800137F4", "func_80013818", "func_800138BC", "func_8001395C", "func_80013A7C", "func_80013AAC", "func_80013ABC", "func_80013B70", "func_800DC0C0", "func_800DC178", "func_800EE97C", "func_800EEB40", "func_800EEEA8", "func_800EF174", "func_800EF2A0", "func_800EF4E4", "func_800EFA20", "func_800EFC7C", "func_800F1344", "func_800F13C4", "func_800F13F0", "func_800F15F8", "func_800F18FC", "func_800F1A88", "func_800F2108", "func_800F22EC", "func_800F2388", "func_800FF060", "mlspline_entrypoint_4", "mlspline_entrypoint_8", "mlspline_entrypoint_13"]
+inputs = [
+  { name = "dialog", type = "PodDialog*" },
+]
+notes = "Whether the shot frames A."
+
+[[function]]
+original = "func_80800710_ncpoddialog"
+rust = "DialogCamera::project_boxes"
+allow = ["ncpoddialog:*", "mlspline:*", "func_800EE7F8", "func_800EF04C", "func_800F1DF4", "func_800EFD24", "func_800136D0", "func_800EEB9C", "func_800F10B4", "func_800EFB8C", "func_800EFB24", "func_800EF5A0", "func_800EF334", "func_800F1828", "func_800EEC30", "func_800F20BC", "func_800EF214", "func_800F05F8", "func_800EEDE8", "func_800F2094", "func_800F1DCC", "func_800F0EF0", "func_800EFA4C", "func_800EF9A8", "func_800EF934", "func_800EF8BC", "func_800EF368", "func_800EEAD4", "func_800EE7B4", "func_800EE780", "func_800D965C", "func_800139F8", "func_800F23D0", "func_800D9624", "func_800D93A0", "func_800D8FF8", "sqrtf", "mlAbsF", "func_800EEF94", "func_800EEFD4", "func_800EFFB4", "func_800EFA88", "func_800EEAA4", "func_800F1800", "func_800F1574", "func_800F0E00", "func_800F0D50", "func_800EECE0", "_mlspline_entrypoint_0", "_mlspline_entrypoint_10", "_mlspline_entrypoint_11", "_mlspline_entrypoint_12", "_mlspline_entrypoint_13", "_mlspline_entrypoint_2", "_mlspline_entrypoint_4", "_mlspline_entrypoint_5", "_mlspline_entrypoint_6", "_mlspline_entrypoint_7", "_mlspline_entrypoint_8", "func_80013728", "func_80013788", "func_800137AC", "func_800137C4", "func_800137F4", "func_80013818", "func_800138BC", "func_8001395C", "func_80013A7C", "func_80013AAC", "func_80013ABC", "func_80013B70", "func_800DC0C0", "func_800DC178", "func_800EE97C", "func_800EEB40", "func_800EEEA8", "func_800EF174", "func_800EF2A0", "func_800EF4E4", "func_800EFA20", "func_800EFC7C", "func_800F1344", "func_800F13C4", "func_800F13F0", "func_800F15F8", "func_800F18FC", "func_800F1A88", "func_800F2108", "func_800F22EC", "func_800F2388", "func_800FF060", "mlspline_entrypoint_4", "mlspline_entrypoint_8", "mlspline_entrypoint_13"]
+inputs = [
+  { name = "dialog", type = "PodDialog*" },
+  { name = "bounds_min", type = "Pair*" },
+  { name = "bounds_max", type = "Pair*" },
+  { name = "cam_pos", type = "f32[3]", range = [-2000.0, 2000.0], special = [0.0] },
+  { name = "cam_rot", type = "f32[3]", range = [-720.0, 720.0], special = [0.0, 90.0, -90.0, 180.0, -180.0, 270.0, 360.0] },
+  { name = "unused", type = "i32", range = [0, 0], special = [0] },
+  { name = "rect", type = "i32[4]", range = [0, 320] },
+]
+b10 = "A subnormal input reaches a float-to-int conversion (the wrap of an angle) or a product the console flushes to zero: the console flushes it and the port keeps the value (the effect of DEVIATIONS section 5); unreachable through the callers, whose angles and positions are world values."
+notes = "The screen bounds of the framed boxes (shots that frame somebody)."
+
+[[function]]
+original = "func_80800A98_ncpoddialog"
+rust = "offset_by_rotation"
+allow = ["ncpoddialog:*", "mlspline:*", "func_800EE7F8", "func_800EF04C", "func_800F1DF4", "func_800EFD24", "func_800136D0", "func_800EEB9C", "func_800F10B4", "func_800EFB8C", "func_800EFB24", "func_800EF5A0", "func_800EF334", "func_800F1828", "func_800EEC30", "func_800F20BC", "func_800EF214", "func_800F05F8", "func_800EEDE8", "func_800F2094", "func_800F1DCC", "func_800F0EF0", "func_800EFA4C", "func_800EF9A8", "func_800EF934", "func_800EF8BC", "func_800EF368", "func_800EEAD4", "func_800EE7B4", "func_800EE780", "func_800D965C", "func_800139F8", "func_800F23D0", "func_800D9624", "func_800D93A0", "func_800D8FF8", "sqrtf", "mlAbsF", "func_800EEF94", "func_800EEFD4", "func_800EFFB4", "func_800EFA88", "func_800EEAA4", "func_800F1800", "func_800F1574", "func_800F0E00", "func_800F0D50", "func_800EECE0", "_mlspline_entrypoint_0", "_mlspline_entrypoint_10", "_mlspline_entrypoint_11", "_mlspline_entrypoint_12", "_mlspline_entrypoint_13", "_mlspline_entrypoint_2", "_mlspline_entrypoint_4", "_mlspline_entrypoint_5", "_mlspline_entrypoint_6", "_mlspline_entrypoint_7", "_mlspline_entrypoint_8", "func_80013728", "func_80013788", "func_800137AC", "func_800137C4", "func_800137F4", "func_80013818", "func_800138BC", "func_8001395C", "func_80013A7C", "func_80013AAC", "func_80013ABC", "func_80013B70", "func_800DC0C0", "func_800DC178", "func_800EE97C", "func_800EEB40", "func_800EEEA8", "func_800EF174", "func_800EF2A0", "func_800EF4E4", "func_800EFA20", "func_800EFC7C", "func_800F1344", "func_800F13C4", "func_800F13F0", "func_800F15F8", "func_800F18FC", "func_800F1A88", "func_800F2108", "func_800F22EC", "func_800F2388", "func_800FF060", "mlspline_entrypoint_4", "mlspline_entrypoint_8", "mlspline_entrypoint_13"]
+inputs = [
+  { name = "cam_pos", type = "V3*" },
+  { name = "rot", type = "f32[3]", range = [-720.0, 720.0], special = [0.0, 90.0, -90.0, 180.0, -180.0, 270.0, 360.0] },
+  { name = "dx", type = "f32", range = [-100.0, 100.0], special = [0.0] },
+  { name = "dy", type = "f32", range = [-100.0, 100.0], special = [0.0] },
+  { name = "dz", type = "f32", range = [-100.0, 100.0], special = [0.0] },
+]
+b10 = "A subnormal input reaches a float-to-int conversion (the wrap of an angle) or a product the console flushes to zero: the console flushes it and the port keeps the value (the effect of DEVIATIONS section 5); unreachable through the callers, whose angles and positions are world values."
+notes = "A position moved by a turned offset."
+
+[[function]]
+original = "func_80800B28_ncpoddialog"
+rust = "DialogCamera::framing_step"
+returns = "i32"
+allow = ["ncpoddialog:*", "mlspline:*", "func_800EE7F8", "func_800EF04C", "func_800F1DF4", "func_800EFD24", "func_800136D0", "func_800EEB9C", "func_800F10B4", "func_800EFB8C", "func_800EFB24", "func_800EF5A0", "func_800EF334", "func_800F1828", "func_800EEC30", "func_800F20BC", "func_800EF214", "func_800F05F8", "func_800EEDE8", "func_800F2094", "func_800F1DCC", "func_800F0EF0", "func_800EFA4C", "func_800EF9A8", "func_800EF934", "func_800EF8BC", "func_800EF368", "func_800EEAD4", "func_800EE7B4", "func_800EE780", "func_800D965C", "func_800139F8", "func_800F23D0", "func_800D9624", "func_800D93A0", "func_800D8FF8", "sqrtf", "mlAbsF", "func_800EEF94", "func_800EEFD4", "func_800EFFB4", "func_800EFA88", "func_800EEAA4", "func_800F1800", "func_800F1574", "func_800F0E00", "func_800F0D50", "func_800EECE0", "_mlspline_entrypoint_0", "_mlspline_entrypoint_10", "_mlspline_entrypoint_11", "_mlspline_entrypoint_12", "_mlspline_entrypoint_13", "_mlspline_entrypoint_2", "_mlspline_entrypoint_4", "_mlspline_entrypoint_5", "_mlspline_entrypoint_6", "_mlspline_entrypoint_7", "_mlspline_entrypoint_8", "func_80013728", "func_80013788", "func_800137AC", "func_800137C4", "func_800137F4", "func_80013818", "func_800138BC", "func_8001395C", "func_80013A7C", "func_80013AAC", "func_80013ABC", "func_80013B70", "func_800DC0C0", "func_800DC178", "func_800EE97C", "func_800EEB40", "func_800EEEA8", "func_800EF174", "func_800EF2A0", "func_800EF4E4", "func_800EFA20", "func_800EFC7C", "func_800F1344", "func_800F13C4", "func_800F13F0", "func_800F15F8", "func_800F18FC", "func_800F1A88", "func_800F2108", "func_800F22EC", "func_800F2388", "func_800FF060", "mlspline_entrypoint_4", "mlspline_entrypoint_8", "mlspline_entrypoint_13"]
+inputs = [
+  { name = "dialog", type = "PodDialog*" },
+  { name = "cam_pos", type = "V3*" },
+  { name = "cam_rot", type = "f32[3]", range = [-720.0, 720.0], special = [0.0, 90.0, -90.0, 180.0, -180.0, 270.0, 360.0] },
+  { name = "rect", type = "i32[4]", range = [0, 320] },
+  { name = "idx", type = "i32", range = [0, 6], special = [0, 1, 2, 3, 4, 5, 6] },
+  { name = "center", type = "Pair*" },
+  { name = "size", type = "Pair*" },
+]
+b10 = "A subnormal input reaches a float-to-int conversion (the wrap of an angle) or a product the console flushes to zero: the console flushes it and the port keeps the value (the effect of DEVIATIONS section 5); unreachable through the callers, whose angles and positions are world values."
+notes = "One framing step (shots that frame somebody)."
+
+[[function]]
+original = "func_80800D10_ncpoddialog"
+rust = "refine_framing"
+allow = ["ncpoddialog:*", "mlspline:*", "func_800EE7F8", "func_800EF04C", "func_800F1DF4", "func_800EFD24", "func_800136D0", "func_800EEB9C", "func_800F10B4", "func_800EFB8C", "func_800EFB24", "func_800EF5A0", "func_800EF334", "func_800F1828", "func_800EEC30", "func_800F20BC", "func_800EF214", "func_800F05F8", "func_800EEDE8", "func_800F2094", "func_800F1DCC", "func_800F0EF0", "func_800EFA4C", "func_800EF9A8", "func_800EF934", "func_800EF8BC", "func_800EF368", "func_800EEAD4", "func_800EE7B4", "func_800EE780", "func_800D965C", "func_800139F8", "func_800F23D0", "func_800D9624", "func_800D93A0", "func_800D8FF8", "sqrtf", "mlAbsF", "func_800EEF94", "func_800EEFD4", "func_800EFFB4", "func_800EFA88", "func_800EEAA4", "func_800F1800", "func_800F1574", "func_800F0E00", "func_800F0D50", "func_800EECE0", "_mlspline_entrypoint_0", "_mlspline_entrypoint_10", "_mlspline_entrypoint_11", "_mlspline_entrypoint_12", "_mlspline_entrypoint_13", "_mlspline_entrypoint_2", "_mlspline_entrypoint_4", "_mlspline_entrypoint_5", "_mlspline_entrypoint_6", "_mlspline_entrypoint_7", "_mlspline_entrypoint_8", "func_80013728", "func_80013788", "func_800137AC", "func_800137C4", "func_800137F4", "func_80013818", "func_800138BC", "func_8001395C", "func_80013A7C", "func_80013AAC", "func_80013ABC", "func_80013B70", "func_800DC0C0", "func_800DC178", "func_800EE97C", "func_800EEB40", "func_800EEEA8", "func_800EF174", "func_800EF2A0", "func_800EF4E4", "func_800EFA20", "func_800EFC7C", "func_800F1344", "func_800F13C4", "func_800F13F0", "func_800F15F8", "func_800F18FC", "func_800F1A88", "func_800F2108", "func_800F22EC", "func_800F2388", "func_800FF060", "mlspline_entrypoint_4", "mlspline_entrypoint_8", "mlspline_entrypoint_13"]
+inputs = [
+  { name = "dialog", type = "PodDialog*" },
+  { name = "cam_pos", type = "V3*" },
+  { name = "cam_rot", type = "f32[3]", range = [-720.0, 720.0], special = [0.0, 90.0, -90.0, 180.0, -180.0, 270.0, 360.0] },
+]
+stubs = [
+  { callee = "func_800A8A04", args = ["i32", { out = "i32", range = [0, 60] }, { out = "i32", range = [0, 60] }, { out = "i32", range = [260, 320] }, { out = "i32", range = [180, 240] }] },
+  { callee = "func_800BF340", args = ["f32[3]", { inout = "f32[3]", range = [-3000.0, 3000.0], special = [0.0] }, { out = "f32[3]", range = [-1.0, 1.0] }, "u32", "f32"], returns = "i32", value = "random_bool", per_call = 6 },
+  { callee = "func_80110024", args = ["i32"], returns = "ptr" },
+  { callee = "_ncpod_entrypoint_4", args = ["ptr"], returns = "i32", value = "random" },
+  { callee = "_ncpod_entrypoint_5", args = ["i32", "ptr", "i32", "i32", "ptr"], returns = "i32", value = 3 },
+  { callee = "_ncpod_entrypoint_8", args = ["ptr", "f32[3]", "f32[3]"] },
+  { callee = "_ncpod_entrypoint_9", args = ["ptr", "f32"] },
+  { callee = "func_8009055C", args = ["i32", "i32"] },
+  { callee = "func_800F690C", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F693C", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F5EF8", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_8010FFB0", args = ["i32", { out = "f32[3]", range = [-2000.0, 2000.0] }, { out = "f32[3]", range = [-360.0, 360.0] }] },
+  { callee = "_plcamera_entrypoint_14", args = ["i32", { out = "f32[3]", range = [-2000.0, 2000.0] }, { out = "f32[3]", range = [-360.0, 360.0] }] },
+  { callee = "func_800A5800", args = ["i32"] },
+  { callee = "_cadbfunc_entrypoint_0", args = [{ out = "f32[3]", range = [-2000.0, 2000.0] }] },
+  { callee = "_cadbfunc_entrypoint_2", args = [{ out = "f32[3]", range = [-360.0, 360.0] }] },
+  { callee = "func_8001B668", args = ["i32", "i32"], returns = "i16", value = "random" },
+  { callee = "func_8001B798", args = ["i32"], returns = "ptr", object = { type = "PodDialog*", name = "dialog" } },
+]
+b10 = "A subnormal input reaches a float-to-int conversion (the wrap of an angle) or a product the console flushes to zero: the console flushes it and the port keeps the value (the effect of DEVIATIONS section 5); unreachable through the callers, whose angles and positions are world values."
+budget = 60_000_000
+notes = "The framing refinement (shots that frame somebody); the pose is the shot's position and rotation."
+
+[[function]]
+original = "func_80801058_ncpoddialog"
+rust = "rebuild_if_pending"
+returns = "i32"
+allow = ["ncpoddialog:*", "mlspline:*", "func_800EE7F8", "func_800EF04C", "func_800F1DF4", "func_800EFD24", "func_800136D0", "func_800EEB9C", "func_800F10B4", "func_800EFB8C", "func_800EFB24", "func_800EF5A0", "func_800EF334", "func_800F1828", "func_800EEC30", "func_800F20BC", "func_800EF214", "func_800F05F8", "func_800EEDE8", "func_800F2094", "func_800F1DCC", "func_800F0EF0", "func_800EFA4C", "func_800EF9A8", "func_800EF934", "func_800EF8BC", "func_800EF368", "func_800EEAD4", "func_800EE7B4", "func_800EE780", "func_800D965C", "func_800139F8", "func_800F23D0", "func_800D9624", "func_800D93A0", "func_800D8FF8", "sqrtf", "mlAbsF", "func_800EEF94", "func_800EEFD4", "func_800EFFB4", "func_800EFA88", "func_800EEAA4", "func_800F1800", "func_800F1574", "func_800F0E00", "func_800F0D50", "func_800EECE0", "_mlspline_entrypoint_0", "_mlspline_entrypoint_10", "_mlspline_entrypoint_11", "_mlspline_entrypoint_12", "_mlspline_entrypoint_13", "_mlspline_entrypoint_2", "_mlspline_entrypoint_4", "_mlspline_entrypoint_5", "_mlspline_entrypoint_6", "_mlspline_entrypoint_7", "_mlspline_entrypoint_8", "func_80013728", "func_80013788", "func_800137AC", "func_800137C4", "func_800137F4", "func_80013818", "func_800138BC", "func_8001395C", "func_80013A7C", "func_80013AAC", "func_80013ABC", "func_80013B70", "func_800DC0C0", "func_800DC178", "func_800EE97C", "func_800EEB40", "func_800EEEA8", "func_800EF174", "func_800EF2A0", "func_800EF4E4", "func_800EFA20", "func_800EFC7C", "func_800F1344", "func_800F13C4", "func_800F13F0", "func_800F15F8", "func_800F18FC", "func_800F1A88", "func_800F2108", "func_800F22EC", "func_800F2388", "func_800FF060", "mlspline_entrypoint_4", "mlspline_entrypoint_8", "mlspline_entrypoint_13"]
+inputs = [
+  { name = "dialog", type = "PodDialog*" },
+  { name = "pod", type = "i32", range = [0, 255], special = [0, 255] },
+]
+stubs = [
+  { callee = "func_800A8A04", args = ["i32", { out = "i32", range = [0, 60] }, { out = "i32", range = [0, 60] }, { out = "i32", range = [260, 320] }, { out = "i32", range = [180, 240] }] },
+  { callee = "func_800BF340", args = ["f32[3]", { inout = "f32[3]", range = [-3000.0, 3000.0], special = [0.0] }, { out = "f32[3]", range = [-1.0, 1.0] }, "u32", "f32"], returns = "i32", value = "random_bool", per_call = 6 },
+  { callee = "func_80110024", args = ["i32"], returns = "ptr" },
+  { callee = "_ncpod_entrypoint_4", args = ["ptr"], returns = "i32", value = "random" },
+  { callee = "_ncpod_entrypoint_5", args = ["i32", "ptr", "i32", "i32", "ptr"], returns = "i32", value = 3 },
+  { callee = "_ncpod_entrypoint_8", args = ["ptr", "f32[3]", "f32[3]"] },
+  { callee = "_ncpod_entrypoint_9", args = ["ptr", "f32"] },
+  { callee = "func_8009055C", args = ["i32", "i32"] },
+  { callee = "func_800F690C", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F693C", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F5EF8", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_8010FFB0", args = ["i32", { out = "f32[3]", range = [-2000.0, 2000.0] }, { out = "f32[3]", range = [-360.0, 360.0] }] },
+  { callee = "_plcamera_entrypoint_14", args = ["i32", { out = "f32[3]", range = [-2000.0, 2000.0] }, { out = "f32[3]", range = [-360.0, 360.0] }] },
+  { callee = "func_800A5800", args = ["i32"] },
+  { callee = "_cadbfunc_entrypoint_0", args = [{ out = "f32[3]", range = [-2000.0, 2000.0] }] },
+  { callee = "_cadbfunc_entrypoint_2", args = [{ out = "f32[3]", range = [-360.0, 360.0] }] },
+  { callee = "func_8001B668", args = ["i32", "i32"], returns = "i16", value = "random" },
+  { callee = "func_8001B798", args = ["i32"], returns = "ptr", object = { type = "PodDialog*", name = "dialog" } },
+]
+b10 = "A subnormal input reaches a float-to-int conversion (the wrap of an angle) or a product the console flushes to zero: the console flushes it and the port keeps the value (the effect of DEVIATIONS section 5); unreachable through the callers, whose angles and positions are world values."
+budget = 60_000_000
+notes = "The pending rebuild."
+
+[[function]]
+original = "ncpoddialog_entrypoint_1"
+rust = "update_dialog_camera"
+returns = "i32"
+allow = ["ncpoddialog:*", "mlspline:*", "func_800EE7F8", "func_800EF04C", "func_800F1DF4", "func_800EFD24", "func_800136D0", "func_800EEB9C", "func_800F10B4", "func_800EFB8C", "func_800EFB24", "func_800EF5A0", "func_800EF334", "func_800F1828", "func_800EEC30", "func_800F20BC", "func_800EF214", "func_800F05F8", "func_800EEDE8", "func_800F2094", "func_800F1DCC", "func_800F0EF0", "func_800EFA4C", "func_800EF9A8", "func_800EF934", "func_800EF8BC", "func_800EF368", "func_800EEAD4", "func_800EE7B4", "func_800EE780", "func_800D965C", "func_800139F8", "func_800F23D0", "func_800D9624", "func_800D93A0", "func_800D8FF8", "sqrtf", "mlAbsF", "func_800EEF94", "func_800EEFD4", "func_800EFFB4", "func_800EFA88", "func_800EEAA4", "func_800F1800", "func_800F1574", "func_800F0E00", "func_800F0D50", "func_800EECE0", "_mlspline_entrypoint_0", "_mlspline_entrypoint_10", "_mlspline_entrypoint_11", "_mlspline_entrypoint_12", "_mlspline_entrypoint_13", "_mlspline_entrypoint_2", "_mlspline_entrypoint_4", "_mlspline_entrypoint_5", "_mlspline_entrypoint_6", "_mlspline_entrypoint_7", "_mlspline_entrypoint_8", "func_80013728", "func_80013788", "func_800137AC", "func_800137C4", "func_800137F4", "func_80013818", "func_800138BC", "func_8001395C", "func_80013A7C", "func_80013AAC", "func_80013ABC", "func_80013B70", "func_800DC0C0", "func_800DC178", "func_800EE97C", "func_800EEB40", "func_800EEEA8", "func_800EF174", "func_800EF2A0", "func_800EF4E4", "func_800EFA20", "func_800EFC7C", "func_800F1344", "func_800F13C4", "func_800F13F0", "func_800F15F8", "func_800F18FC", "func_800F1A88", "func_800F2108", "func_800F22EC", "func_800F2388", "func_800FF060", "mlspline_entrypoint_4", "mlspline_entrypoint_8", "mlspline_entrypoint_13"]
+inputs = [
+  { name = "handle", type = "i32", range = [0, 255], special = [0, 255] },
+  { name = "pod", type = "i32", range = [0, 255], special = [0, 255] },
+]
+stubs = [
+  { callee = "func_800A8A04", args = ["i32", { out = "i32", range = [0, 60] }, { out = "i32", range = [0, 60] }, { out = "i32", range = [260, 320] }, { out = "i32", range = [180, 240] }] },
+  { callee = "func_800BF340", args = ["f32[3]", { inout = "f32[3]", range = [-3000.0, 3000.0], special = [0.0] }, { out = "f32[3]", range = [-1.0, 1.0] }, "u32", "f32"], returns = "i32", value = "random_bool", per_call = 6 },
+  { callee = "func_80110024", args = ["i32"], returns = "ptr" },
+  { callee = "_ncpod_entrypoint_4", args = ["ptr"], returns = "i32", value = "random" },
+  { callee = "_ncpod_entrypoint_5", args = ["i32", "ptr", "i32", "i32", "ptr"], returns = "i32", value = 3 },
+  { callee = "_ncpod_entrypoint_8", args = ["ptr", "f32[3]", "f32[3]"] },
+  { callee = "_ncpod_entrypoint_9", args = ["ptr", "f32"] },
+  { callee = "func_8009055C", args = ["i32", "i32"] },
+  { callee = "func_800F690C", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F693C", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F5EF8", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_8010FFB0", args = ["i32", { out = "f32[3]", range = [-2000.0, 2000.0] }, { out = "f32[3]", range = [-360.0, 360.0] }] },
+  { callee = "_plcamera_entrypoint_14", args = ["i32", { out = "f32[3]", range = [-2000.0, 2000.0] }, { out = "f32[3]", range = [-360.0, 360.0] }] },
+  { callee = "func_800A5800", args = ["i32"] },
+  { callee = "_cadbfunc_entrypoint_0", args = [{ out = "f32[3]", range = [-2000.0, 2000.0] }] },
+  { callee = "_cadbfunc_entrypoint_2", args = [{ out = "f32[3]", range = [-360.0, 360.0] }] },
+  { callee = "func_8001B668", args = ["i32", "i32"], returns = "i16", value = "random" },
+  { callee = "func_8001B798", args = ["i32"], returns = "ptr", object = { type = "PodDialog*", name = "dialog" } },
+]
+b10 = "A subnormal input reaches a float-to-int conversion (the wrap of an angle) or a product the console flushes to zero: the console flushes it and the port keeps the value (the effect of DEVIATIONS section 5); unreachable through the callers, whose angles and positions are world values."
+budget = 60_000_000
+notes = "The frame; the handle resolves to the case's dialog."
+
+[[function]]
+original = "ncpoddialog_entrypoint_2"
+rust = "DialogCamera::new"
+returns = "i16"
+allow = ["ncpoddialog:*", "mlspline:*", "func_800EE7F8", "func_800EF04C", "func_800F1DF4", "func_800EFD24", "func_800136D0", "func_800EEB9C", "func_800F10B4", "func_800EFB8C", "func_800EFB24", "func_800EF5A0", "func_800EF334", "func_800F1828", "func_800EEC30", "func_800F20BC", "func_800EF214", "func_800F05F8", "func_800EEDE8", "func_800F2094", "func_800F1DCC", "func_800F0EF0", "func_800EFA4C", "func_800EF9A8", "func_800EF934", "func_800EF8BC", "func_800EF368", "func_800EEAD4", "func_800EE7B4", "func_800EE780", "func_800D965C", "func_800139F8", "func_800F23D0", "func_800D9624", "func_800D93A0", "func_800D8FF8", "sqrtf", "mlAbsF", "func_800EEF94", "func_800EEFD4", "func_800EFFB4", "func_800EFA88", "func_800EEAA4", "func_800F1800", "func_800F1574", "func_800F0E00", "func_800F0D50", "func_800EECE0", "_mlspline_entrypoint_0", "_mlspline_entrypoint_10", "_mlspline_entrypoint_11", "_mlspline_entrypoint_12", "_mlspline_entrypoint_13", "_mlspline_entrypoint_2", "_mlspline_entrypoint_4", "_mlspline_entrypoint_5", "_mlspline_entrypoint_6", "_mlspline_entrypoint_7", "_mlspline_entrypoint_8", "func_80013728", "func_80013788", "func_800137AC", "func_800137C4", "func_800137F4", "func_80013818", "func_800138BC", "func_8001395C", "func_80013A7C", "func_80013AAC", "func_80013ABC", "func_80013B70", "func_800DC0C0", "func_800DC178", "func_800EE97C", "func_800EEB40", "func_800EEEA8", "func_800EF174", "func_800EF2A0", "func_800EF4E4", "func_800EFA20", "func_800EFC7C", "func_800F1344", "func_800F13C4", "func_800F13F0", "func_800F15F8", "func_800F18FC", "func_800F1A88", "func_800F2108", "func_800F22EC", "func_800F2388", "func_800FF060", "mlspline_entrypoint_4", "mlspline_entrypoint_8", "mlspline_entrypoint_13"]
+inputs = [
+]
+stubs = [
+  { callee = "func_800A8A04", args = ["i32", { out = "i32", range = [0, 60] }, { out = "i32", range = [0, 60] }, { out = "i32", range = [260, 320] }, { out = "i32", range = [180, 240] }] },
+  { callee = "func_800BF340", args = ["f32[3]", { inout = "f32[3]", range = [-3000.0, 3000.0], special = [0.0] }, { out = "f32[3]", range = [-1.0, 1.0] }, "u32", "f32"], returns = "i32", value = "random_bool", per_call = 6 },
+  { callee = "func_80110024", args = ["i32"], returns = "ptr" },
+  { callee = "_ncpod_entrypoint_4", args = ["ptr"], returns = "i32", value = "random" },
+  { callee = "_ncpod_entrypoint_5", args = ["i32", "ptr", "i32", "i32", "ptr"], returns = "i32", value = 3 },
+  { callee = "_ncpod_entrypoint_8", args = ["ptr", "f32[3]", "f32[3]"] },
+  { callee = "_ncpod_entrypoint_9", args = ["ptr", "f32"] },
+  { callee = "func_8009055C", args = ["i32", "i32"] },
+  { callee = "func_800F690C", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F693C", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F5EF8", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_8010FFB0", args = ["i32", { out = "f32[3]", range = [-2000.0, 2000.0] }, { out = "f32[3]", range = [-360.0, 360.0] }] },
+  { callee = "_plcamera_entrypoint_14", args = ["i32", { out = "f32[3]", range = [-2000.0, 2000.0] }, { out = "f32[3]", range = [-360.0, 360.0] }] },
+  { callee = "func_800A5800", args = ["i32"] },
+  { callee = "_cadbfunc_entrypoint_0", args = [{ out = "f32[3]", range = [-2000.0, 2000.0] }] },
+  { callee = "_cadbfunc_entrypoint_2", args = [{ out = "f32[3]", range = [-360.0, 360.0] }] },
+  { callee = "func_8001B668", args = ["i32", "i32"], returns = "i16", value = "random" },
+  { callee = "func_8001B798", args = ["i32"], returns = "ptr", object = { type = "PodDialog*", name = "dialog" } },
+]
+b10 = "A subnormal input reaches a float-to-int conversion (the wrap of an angle) or a product the console flushes to zero: the console flushes it and the port keeps the value (the effect of DEVIATIONS section 5); unreachable through the callers, whose angles and positions are world values."
+notes = "The creation; the allocator hands out a zeroed block (the port's `vec![0; size]`)."
+
+[[function]]
+original = "func_808012A0_ncpoddialog"
+rust = "read_camera_pose"
+allow = ["ncpoddialog:*", "mlspline:*", "func_800EE7F8", "func_800EF04C", "func_800F1DF4", "func_800EFD24", "func_800136D0", "func_800EEB9C", "func_800F10B4", "func_800EFB8C", "func_800EFB24", "func_800EF5A0", "func_800EF334", "func_800F1828", "func_800EEC30", "func_800F20BC", "func_800EF214", "func_800F05F8", "func_800EEDE8", "func_800F2094", "func_800F1DCC", "func_800F0EF0", "func_800EFA4C", "func_800EF9A8", "func_800EF934", "func_800EF8BC", "func_800EF368", "func_800EEAD4", "func_800EE7B4", "func_800EE780", "func_800D965C", "func_800139F8", "func_800F23D0", "func_800D9624", "func_800D93A0", "func_800D8FF8", "sqrtf", "mlAbsF", "func_800EEF94", "func_800EEFD4", "func_800EFFB4", "func_800EFA88", "func_800EEAA4", "func_800F1800", "func_800F1574", "func_800F0E00", "func_800F0D50", "func_800EECE0", "_mlspline_entrypoint_0", "_mlspline_entrypoint_10", "_mlspline_entrypoint_11", "_mlspline_entrypoint_12", "_mlspline_entrypoint_13", "_mlspline_entrypoint_2", "_mlspline_entrypoint_4", "_mlspline_entrypoint_5", "_mlspline_entrypoint_6", "_mlspline_entrypoint_7", "_mlspline_entrypoint_8", "func_80013728", "func_80013788", "func_800137AC", "func_800137C4", "func_800137F4", "func_80013818", "func_800138BC", "func_8001395C", "func_80013A7C", "func_80013AAC", "func_80013ABC", "func_80013B70", "func_800DC0C0", "func_800DC178", "func_800EE97C", "func_800EEB40", "func_800EEEA8", "func_800EF174", "func_800EF2A0", "func_800EF4E4", "func_800EFA20", "func_800EFC7C", "func_800F1344", "func_800F13C4", "func_800F13F0", "func_800F15F8", "func_800F18FC", "func_800F1A88", "func_800F2108", "func_800F22EC", "func_800F2388", "func_800FF060", "mlspline_entrypoint_4", "mlspline_entrypoint_8", "mlspline_entrypoint_13"]
+inputs = [
+  { name = "camera", type = "i32", range = [0, 7], special = [0, 7] },
+  { name = "pos", type = "V3*" },
+  { name = "rot", type = "V3*" },
+]
+stubs = [
+  { callee = "func_800A8A04", args = ["i32", { out = "i32", range = [0, 60] }, { out = "i32", range = [0, 60] }, { out = "i32", range = [260, 320] }, { out = "i32", range = [180, 240] }] },
+  { callee = "func_800BF340", args = ["f32[3]", { inout = "f32[3]", range = [-3000.0, 3000.0], special = [0.0] }, { out = "f32[3]", range = [-1.0, 1.0] }, "u32", "f32"], returns = "i32", value = "random_bool", per_call = 6 },
+  { callee = "func_80110024", args = ["i32"], returns = "ptr" },
+  { callee = "_ncpod_entrypoint_4", args = ["ptr"], returns = "i32", value = "random" },
+  { callee = "_ncpod_entrypoint_5", args = ["i32", "ptr", "i32", "i32", "ptr"], returns = "i32", value = 3 },
+  { callee = "_ncpod_entrypoint_8", args = ["ptr", "f32[3]", "f32[3]"] },
+  { callee = "_ncpod_entrypoint_9", args = ["ptr", "f32"] },
+  { callee = "func_8009055C", args = ["i32", "i32"] },
+  { callee = "func_800F690C", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F693C", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F5EF8", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_8010FFB0", args = ["i32", { out = "f32[3]", range = [-2000.0, 2000.0] }, { out = "f32[3]", range = [-360.0, 360.0] }] },
+  { callee = "_plcamera_entrypoint_14", args = ["i32", { out = "f32[3]", range = [-2000.0, 2000.0] }, { out = "f32[3]", range = [-360.0, 360.0] }] },
+  { callee = "func_800A5800", args = ["i32"] },
+  { callee = "_cadbfunc_entrypoint_0", args = [{ out = "f32[3]", range = [-2000.0, 2000.0] }] },
+  { callee = "_cadbfunc_entrypoint_2", args = [{ out = "f32[3]", range = [-360.0, 360.0] }] },
+  { callee = "func_8001B668", args = ["i32", "i32"], returns = "i16", value = "random" },
+  { callee = "func_8001B798", args = ["i32"], returns = "ptr", object = { type = "PodDialog*", name = "dialog" } },
+]
+notes = "The pose of the player's camera."
+
+[[function]]
+original = "func_80801310_ncpoddialog"
+rust = "set_start_pose"
+allow = ["ncpoddialog:*", "mlspline:*", "func_800EE7F8", "func_800EF04C", "func_800F1DF4", "func_800EFD24", "func_800136D0", "func_800EEB9C", "func_800F10B4", "func_800EFB8C", "func_800EFB24", "func_800EF5A0", "func_800EF334", "func_800F1828", "func_800EEC30", "func_800F20BC", "func_800EF214", "func_800F05F8", "func_800EEDE8", "func_800F2094", "func_800F1DCC", "func_800F0EF0", "func_800EFA4C", "func_800EF9A8", "func_800EF934", "func_800EF8BC", "func_800EF368", "func_800EEAD4", "func_800EE7B4", "func_800EE780", "func_800D965C", "func_800139F8", "func_800F23D0", "func_800D9624", "func_800D93A0", "func_800D8FF8", "sqrtf", "mlAbsF", "func_800EEF94", "func_800EEFD4", "func_800EFFB4", "func_800EFA88", "func_800EEAA4", "func_800F1800", "func_800F1574", "func_800F0E00", "func_800F0D50", "func_800EECE0", "_mlspline_entrypoint_0", "_mlspline_entrypoint_10", "_mlspline_entrypoint_11", "_mlspline_entrypoint_12", "_mlspline_entrypoint_13", "_mlspline_entrypoint_2", "_mlspline_entrypoint_4", "_mlspline_entrypoint_5", "_mlspline_entrypoint_6", "_mlspline_entrypoint_7", "_mlspline_entrypoint_8", "func_80013728", "func_80013788", "func_800137AC", "func_800137C4", "func_800137F4", "func_80013818", "func_800138BC", "func_8001395C", "func_80013A7C", "func_80013AAC", "func_80013ABC", "func_80013B70", "func_800DC0C0", "func_800DC178", "func_800EE97C", "func_800EEB40", "func_800EEEA8", "func_800EF174", "func_800EF2A0", "func_800EF4E4", "func_800EFA20", "func_800EFC7C", "func_800F1344", "func_800F13C4", "func_800F13F0", "func_800F15F8", "func_800F18FC", "func_800F1A88", "func_800F2108", "func_800F22EC", "func_800F2388", "func_800FF060", "mlspline_entrypoint_4", "mlspline_entrypoint_8", "mlspline_entrypoint_13"]
+inputs = [
+  { name = "dialog", type = "PodDialog*" },
+  { name = "pod", type = "i32", range = [0, 255], special = [0, 255] },
+]
+stubs = [
+  { callee = "func_800A8A04", args = ["i32", { out = "i32", range = [0, 60] }, { out = "i32", range = [0, 60] }, { out = "i32", range = [260, 320] }, { out = "i32", range = [180, 240] }] },
+  { callee = "func_800BF340", args = ["f32[3]", { inout = "f32[3]", range = [-3000.0, 3000.0], special = [0.0] }, { out = "f32[3]", range = [-1.0, 1.0] }, "u32", "f32"], returns = "i32", value = "random_bool", per_call = 6 },
+  { callee = "func_80110024", args = ["i32"], returns = "ptr" },
+  { callee = "_ncpod_entrypoint_4", args = ["ptr"], returns = "i32", value = "random" },
+  { callee = "_ncpod_entrypoint_5", args = ["i32", "ptr", "i32", "i32", "ptr"], returns = "i32", value = 3 },
+  { callee = "_ncpod_entrypoint_8", args = ["ptr", "f32[3]", "f32[3]"] },
+  { callee = "_ncpod_entrypoint_9", args = ["ptr", "f32"] },
+  { callee = "func_8009055C", args = ["i32", "i32"] },
+  { callee = "func_800F690C", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F693C", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F5EF8", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_8010FFB0", args = ["i32", { out = "f32[3]", range = [-2000.0, 2000.0] }, { out = "f32[3]", range = [-360.0, 360.0] }] },
+  { callee = "_plcamera_entrypoint_14", args = ["i32", { out = "f32[3]", range = [-2000.0, 2000.0] }, { out = "f32[3]", range = [-360.0, 360.0] }] },
+  { callee = "func_800A5800", args = ["i32"] },
+  { callee = "_cadbfunc_entrypoint_0", args = [{ out = "f32[3]", range = [-2000.0, 2000.0] }] },
+  { callee = "_cadbfunc_entrypoint_2", args = [{ out = "f32[3]", range = [-360.0, 360.0] }] },
+  { callee = "func_8001B668", args = ["i32", "i32"], returns = "i16", value = "random" },
+  { callee = "func_8001B798", args = ["i32"], returns = "ptr", object = { type = "PodDialog*", name = "dialog" } },
+]
+b10 = "A subnormal input reaches a float-to-int conversion (the wrap of an angle) or a product the console flushes to zero: the console flushes it and the port keeps the value (the effect of DEVIATIONS section 5); unreachable through the callers, whose angles and positions are world values."
+notes = "The start pose and the first look point."
+
+[[function]]
+original = "func_808013C0_ncpoddialog"
+rust = "has_line_of_sight"
+returns = "i32"
+allow = ["ncpoddialog:*", "mlspline:*", "func_800EE7F8", "func_800EF04C", "func_800F1DF4", "func_800EFD24", "func_800136D0", "func_800EEB9C", "func_800F10B4", "func_800EFB8C", "func_800EFB24", "func_800EF5A0", "func_800EF334", "func_800F1828", "func_800EEC30", "func_800F20BC", "func_800EF214", "func_800F05F8", "func_800EEDE8", "func_800F2094", "func_800F1DCC", "func_800F0EF0", "func_800EFA4C", "func_800EF9A8", "func_800EF934", "func_800EF8BC", "func_800EF368", "func_800EEAD4", "func_800EE7B4", "func_800EE780", "func_800D965C", "func_800139F8", "func_800F23D0", "func_800D9624", "func_800D93A0", "func_800D8FF8", "sqrtf", "mlAbsF", "func_800EEF94", "func_800EEFD4", "func_800EFFB4", "func_800EFA88", "func_800EEAA4", "func_800F1800", "func_800F1574", "func_800F0E00", "func_800F0D50", "func_800EECE0", "_mlspline_entrypoint_0", "_mlspline_entrypoint_10", "_mlspline_entrypoint_11", "_mlspline_entrypoint_12", "_mlspline_entrypoint_13", "_mlspline_entrypoint_2", "_mlspline_entrypoint_4", "_mlspline_entrypoint_5", "_mlspline_entrypoint_6", "_mlspline_entrypoint_7", "_mlspline_entrypoint_8", "func_80013728", "func_80013788", "func_800137AC", "func_800137C4", "func_800137F4", "func_80013818", "func_800138BC", "func_8001395C", "func_80013A7C", "func_80013AAC", "func_80013ABC", "func_80013B70", "func_800DC0C0", "func_800DC178", "func_800EE97C", "func_800EEB40", "func_800EEEA8", "func_800EF174", "func_800EF2A0", "func_800EF4E4", "func_800EFA20", "func_800EFC7C", "func_800F1344", "func_800F13C4", "func_800F13F0", "func_800F15F8", "func_800F18FC", "func_800F1A88", "func_800F2108", "func_800F22EC", "func_800F2388", "func_800FF060", "mlspline_entrypoint_4", "mlspline_entrypoint_8", "mlspline_entrypoint_13"]
+inputs = [
+  { name = "dialog", type = "PodDialog*" },
+]
+stubs = [
+  { callee = "func_800A8A04", args = ["i32", { out = "i32", range = [0, 60] }, { out = "i32", range = [0, 60] }, { out = "i32", range = [260, 320] }, { out = "i32", range = [180, 240] }] },
+  { callee = "func_800BF340", args = ["f32[3]", { inout = "f32[3]", range = [-3000.0, 3000.0], special = [0.0] }, { out = "f32[3]", range = [-1.0, 1.0] }, "u32", "f32"], returns = "i32", value = "random_bool", per_call = 6 },
+  { callee = "func_80110024", args = ["i32"], returns = "ptr" },
+  { callee = "_ncpod_entrypoint_4", args = ["ptr"], returns = "i32", value = "random" },
+  { callee = "_ncpod_entrypoint_5", args = ["i32", "ptr", "i32", "i32", "ptr"], returns = "i32", value = 3 },
+  { callee = "_ncpod_entrypoint_8", args = ["ptr", "f32[3]", "f32[3]"] },
+  { callee = "_ncpod_entrypoint_9", args = ["ptr", "f32"] },
+  { callee = "func_8009055C", args = ["i32", "i32"] },
+  { callee = "func_800F690C", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F693C", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F5EF8", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_8010FFB0", args = ["i32", { out = "f32[3]", range = [-2000.0, 2000.0] }, { out = "f32[3]", range = [-360.0, 360.0] }] },
+  { callee = "_plcamera_entrypoint_14", args = ["i32", { out = "f32[3]", range = [-2000.0, 2000.0] }, { out = "f32[3]", range = [-360.0, 360.0] }] },
+  { callee = "func_800A5800", args = ["i32"] },
+  { callee = "_cadbfunc_entrypoint_0", args = [{ out = "f32[3]", range = [-2000.0, 2000.0] }] },
+  { callee = "_cadbfunc_entrypoint_2", args = [{ out = "f32[3]", range = [-360.0, 360.0] }] },
+  { callee = "func_8001B668", args = ["i32", "i32"], returns = "i16", value = "random" },
+  { callee = "func_8001B798", args = ["i32"], returns = "ptr", object = { type = "PodDialog*", name = "dialog" } },
+]
+notes = "The rays to the framed participants."
+
+[[function]]
+original = "func_80801504_ncpoddialog"
+rust = "path_is_clear"
+returns = "i32"
+allow = ["ncpoddialog:*", "mlspline:*", "func_800EE7F8", "func_800EF04C", "func_800F1DF4", "func_800EFD24", "func_800136D0", "func_800EEB9C", "func_800F10B4", "func_800EFB8C", "func_800EFB24", "func_800EF5A0", "func_800EF334", "func_800F1828", "func_800EEC30", "func_800F20BC", "func_800EF214", "func_800F05F8", "func_800EEDE8", "func_800F2094", "func_800F1DCC", "func_800F0EF0", "func_800EFA4C", "func_800EF9A8", "func_800EF934", "func_800EF8BC", "func_800EF368", "func_800EEAD4", "func_800EE7B4", "func_800EE780", "func_800D965C", "func_800139F8", "func_800F23D0", "func_800D9624", "func_800D93A0", "func_800D8FF8", "sqrtf", "mlAbsF", "func_800EEF94", "func_800EEFD4", "func_800EFFB4", "func_800EFA88", "func_800EEAA4", "func_800F1800", "func_800F1574", "func_800F0E00", "func_800F0D50", "func_800EECE0", "_mlspline_entrypoint_0", "_mlspline_entrypoint_10", "_mlspline_entrypoint_11", "_mlspline_entrypoint_12", "_mlspline_entrypoint_13", "_mlspline_entrypoint_2", "_mlspline_entrypoint_4", "_mlspline_entrypoint_5", "_mlspline_entrypoint_6", "_mlspline_entrypoint_7", "_mlspline_entrypoint_8", "func_80013728", "func_80013788", "func_800137AC", "func_800137C4", "func_800137F4", "func_80013818", "func_800138BC", "func_8001395C", "func_80013A7C", "func_80013AAC", "func_80013ABC", "func_80013B70", "func_800DC0C0", "func_800DC178", "func_800EE97C", "func_800EEB40", "func_800EEEA8", "func_800EF174", "func_800EF2A0", "func_800EF4E4", "func_800EFA20", "func_800EFC7C", "func_800F1344", "func_800F13C4", "func_800F13F0", "func_800F15F8", "func_800F18FC", "func_800F1A88", "func_800F2108", "func_800F22EC", "func_800F2388", "func_800FF060", "mlspline_entrypoint_4", "mlspline_entrypoint_8", "mlspline_entrypoint_13"]
+inputs = [
+  { name = "dialog", type = "PodDialog*" },
+]
+stubs = [
+  { callee = "func_800A8A04", args = ["i32", { out = "i32", range = [0, 60] }, { out = "i32", range = [0, 60] }, { out = "i32", range = [260, 320] }, { out = "i32", range = [180, 240] }] },
+  { callee = "func_800BF340", args = ["f32[3]", { inout = "f32[3]", range = [-3000.0, 3000.0], special = [0.0] }, { out = "f32[3]", range = [-1.0, 1.0] }, "u32", "f32"], returns = "i32", value = "random_bool", per_call = 6 },
+  { callee = "func_80110024", args = ["i32"], returns = "ptr" },
+  { callee = "_ncpod_entrypoint_4", args = ["ptr"], returns = "i32", value = "random" },
+  { callee = "_ncpod_entrypoint_5", args = ["i32", "ptr", "i32", "i32", "ptr"], returns = "i32", value = 3 },
+  { callee = "_ncpod_entrypoint_8", args = ["ptr", "f32[3]", "f32[3]"] },
+  { callee = "_ncpod_entrypoint_9", args = ["ptr", "f32"] },
+  { callee = "func_8009055C", args = ["i32", "i32"] },
+  { callee = "func_800F690C", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F693C", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F5EF8", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_8010FFB0", args = ["i32", { out = "f32[3]", range = [-2000.0, 2000.0] }, { out = "f32[3]", range = [-360.0, 360.0] }] },
+  { callee = "_plcamera_entrypoint_14", args = ["i32", { out = "f32[3]", range = [-2000.0, 2000.0] }, { out = "f32[3]", range = [-360.0, 360.0] }] },
+  { callee = "func_800A5800", args = ["i32"] },
+  { callee = "_cadbfunc_entrypoint_0", args = [{ out = "f32[3]", range = [-2000.0, 2000.0] }] },
+  { callee = "_cadbfunc_entrypoint_2", args = [{ out = "f32[3]", range = [-360.0, 360.0] }] },
+  { callee = "func_8001B668", args = ["i32", "i32"], returns = "i16", value = "random" },
+  { callee = "func_8001B798", args = ["i32"], returns = "ptr", object = { type = "PodDialog*", name = "dialog" } },
+]
+notes = "The rays along the path."
+
+[[function]]
+original = "func_808015CC_ncpoddialog"
+rust = "move_along_path"
+returns = "i32"
+allow = ["ncpoddialog:*", "mlspline:*", "func_800EE7F8", "func_800EF04C", "func_800F1DF4", "func_800EFD24", "func_800136D0", "func_800EEB9C", "func_800F10B4", "func_800EFB8C", "func_800EFB24", "func_800EF5A0", "func_800EF334", "func_800F1828", "func_800EEC30", "func_800F20BC", "func_800EF214", "func_800F05F8", "func_800EEDE8", "func_800F2094", "func_800F1DCC", "func_800F0EF0", "func_800EFA4C", "func_800EF9A8", "func_800EF934", "func_800EF8BC", "func_800EF368", "func_800EEAD4", "func_800EE7B4", "func_800EE780", "func_800D965C", "func_800139F8", "func_800F23D0", "func_800D9624", "func_800D93A0", "func_800D8FF8", "sqrtf", "mlAbsF", "func_800EEF94", "func_800EEFD4", "func_800EFFB4", "func_800EFA88", "func_800EEAA4", "func_800F1800", "func_800F1574", "func_800F0E00", "func_800F0D50", "func_800EECE0", "_mlspline_entrypoint_0", "_mlspline_entrypoint_10", "_mlspline_entrypoint_11", "_mlspline_entrypoint_12", "_mlspline_entrypoint_13", "_mlspline_entrypoint_2", "_mlspline_entrypoint_4", "_mlspline_entrypoint_5", "_mlspline_entrypoint_6", "_mlspline_entrypoint_7", "_mlspline_entrypoint_8", "func_80013728", "func_80013788", "func_800137AC", "func_800137C4", "func_800137F4", "func_80013818", "func_800138BC", "func_8001395C", "func_80013A7C", "func_80013AAC", "func_80013ABC", "func_80013B70", "func_800DC0C0", "func_800DC178", "func_800EE97C", "func_800EEB40", "func_800EEEA8", "func_800EF174", "func_800EF2A0", "func_800EF4E4", "func_800EFA20", "func_800EFC7C", "func_800F1344", "func_800F13C4", "func_800F13F0", "func_800F15F8", "func_800F18FC", "func_800F1A88", "func_800F2108", "func_800F22EC", "func_800F2388", "func_800FF060", "mlspline_entrypoint_4", "mlspline_entrypoint_8", "mlspline_entrypoint_13"]
+inputs = [
+  { name = "dialog", type = "PodDialog*" },
+  { name = "pod", type = "i32", range = [0, 255], special = [0, 255] },
+]
+stubs = [
+  { callee = "func_800A8A04", args = ["i32", { out = "i32", range = [0, 60] }, { out = "i32", range = [0, 60] }, { out = "i32", range = [260, 320] }, { out = "i32", range = [180, 240] }] },
+  { callee = "func_800BF340", args = ["f32[3]", { inout = "f32[3]", range = [-3000.0, 3000.0], special = [0.0] }, { out = "f32[3]", range = [-1.0, 1.0] }, "u32", "f32"], returns = "i32", value = "random_bool", per_call = 6 },
+  { callee = "func_80110024", args = ["i32"], returns = "ptr" },
+  { callee = "_ncpod_entrypoint_4", args = ["ptr"], returns = "i32", value = "random" },
+  { callee = "_ncpod_entrypoint_5", args = ["i32", "ptr", "i32", "i32", "ptr"], returns = "i32", value = 3 },
+  { callee = "_ncpod_entrypoint_8", args = ["ptr", "f32[3]", "f32[3]"] },
+  { callee = "_ncpod_entrypoint_9", args = ["ptr", "f32"] },
+  { callee = "func_8009055C", args = ["i32", "i32"] },
+  { callee = "func_800F690C", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F693C", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F5EF8", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_8010FFB0", args = ["i32", { out = "f32[3]", range = [-2000.0, 2000.0] }, { out = "f32[3]", range = [-360.0, 360.0] }] },
+  { callee = "_plcamera_entrypoint_14", args = ["i32", { out = "f32[3]", range = [-2000.0, 2000.0] }, { out = "f32[3]", range = [-360.0, 360.0] }] },
+  { callee = "func_800A5800", args = ["i32"] },
+  { callee = "_cadbfunc_entrypoint_0", args = [{ out = "f32[3]", range = [-2000.0, 2000.0] }] },
+  { callee = "_cadbfunc_entrypoint_2", args = [{ out = "f32[3]", range = [-360.0, 360.0] }] },
+  { callee = "func_8001B668", args = ["i32", "i32"], returns = "i16", value = "random" },
+  { callee = "func_8001B798", args = ["i32"], returns = "ptr", object = { type = "PodDialog*", name = "dialog" } },
+]
+b10 = "A subnormal input reaches a float-to-int conversion (the wrap of an angle) or a product the console flushes to zero: the console flushes it and the port keeps the value (the effect of DEVIATIONS section 5); unreachable through the callers, whose angles and positions are world values."
+notes = "One frame along the path (movement 0 to 2 where the speeds are read, V7)."
+
+[[function]]
+original = "func_808017F4_ncpoddialog"
+rust = "set_up_shot"
+allow = ["ncpoddialog:*", "mlspline:*", "func_800EE7F8", "func_800EF04C", "func_800F1DF4", "func_800EFD24", "func_800136D0", "func_800EEB9C", "func_800F10B4", "func_800EFB8C", "func_800EFB24", "func_800EF5A0", "func_800EF334", "func_800F1828", "func_800EEC30", "func_800F20BC", "func_800EF214", "func_800F05F8", "func_800EEDE8", "func_800F2094", "func_800F1DCC", "func_800F0EF0", "func_800EFA4C", "func_800EF9A8", "func_800EF934", "func_800EF8BC", "func_800EF368", "func_800EEAD4", "func_800EE7B4", "func_800EE780", "func_800D965C", "func_800139F8", "func_800F23D0", "func_800D9624", "func_800D93A0", "func_800D8FF8", "sqrtf", "mlAbsF", "func_800EEF94", "func_800EEFD4", "func_800EFFB4", "func_800EFA88", "func_800EEAA4", "func_800F1800", "func_800F1574", "func_800F0E00", "func_800F0D50", "func_800EECE0", "_mlspline_entrypoint_0", "_mlspline_entrypoint_10", "_mlspline_entrypoint_11", "_mlspline_entrypoint_12", "_mlspline_entrypoint_13", "_mlspline_entrypoint_2", "_mlspline_entrypoint_4", "_mlspline_entrypoint_5", "_mlspline_entrypoint_6", "_mlspline_entrypoint_7", "_mlspline_entrypoint_8", "func_80013728", "func_80013788", "func_800137AC", "func_800137C4", "func_800137F4", "func_80013818", "func_800138BC", "func_8001395C", "func_80013A7C", "func_80013AAC", "func_80013ABC", "func_80013B70", "func_800DC0C0", "func_800DC178", "func_800EE97C", "func_800EEB40", "func_800EEEA8", "func_800EF174", "func_800EF2A0", "func_800EF4E4", "func_800EFA20", "func_800EFC7C", "func_800F1344", "func_800F13C4", "func_800F13F0", "func_800F15F8", "func_800F18FC", "func_800F1A88", "func_800F2108", "func_800F22EC", "func_800F2388", "func_800FF060", "mlspline_entrypoint_4", "mlspline_entrypoint_8", "mlspline_entrypoint_13"]
+inputs = [
+  { name = "dialog", type = "PodDialog*" },
+  { name = "pod", type = "i32", range = [0, 255], special = [0, 255] },
+]
+stubs = [
+  { callee = "func_800A8A04", args = ["i32", { out = "i32", range = [0, 60] }, { out = "i32", range = [0, 60] }, { out = "i32", range = [260, 320] }, { out = "i32", range = [180, 240] }] },
+  { callee = "func_800BF340", args = ["f32[3]", { inout = "f32[3]", range = [-3000.0, 3000.0], special = [0.0] }, { out = "f32[3]", range = [-1.0, 1.0] }, "u32", "f32"], returns = "i32", value = "random_bool", per_call = 6 },
+  { callee = "func_80110024", args = ["i32"], returns = "ptr" },
+  { callee = "_ncpod_entrypoint_4", args = ["ptr"], returns = "i32", value = "random" },
+  { callee = "_ncpod_entrypoint_5", args = ["i32", "ptr", "i32", "i32", "ptr"], returns = "i32", value = 3 },
+  { callee = "_ncpod_entrypoint_8", args = ["ptr", "f32[3]", "f32[3]"] },
+  { callee = "_ncpod_entrypoint_9", args = ["ptr", "f32"] },
+  { callee = "func_8009055C", args = ["i32", "i32"] },
+  { callee = "func_800F690C", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F693C", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F5EF8", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_8010FFB0", args = ["i32", { out = "f32[3]", range = [-2000.0, 2000.0] }, { out = "f32[3]", range = [-360.0, 360.0] }] },
+  { callee = "_plcamera_entrypoint_14", args = ["i32", { out = "f32[3]", range = [-2000.0, 2000.0] }, { out = "f32[3]", range = [-360.0, 360.0] }] },
+  { callee = "func_800A5800", args = ["i32"] },
+  { callee = "_cadbfunc_entrypoint_0", args = [{ out = "f32[3]", range = [-2000.0, 2000.0] }] },
+  { callee = "_cadbfunc_entrypoint_2", args = [{ out = "f32[3]", range = [-360.0, 360.0] }] },
+  { callee = "func_8001B668", args = ["i32", "i32"], returns = "i16", value = "random" },
+  { callee = "func_8001B798", args = ["i32"], returns = "ptr", object = { type = "PodDialog*", name = "dialog" } },
+]
+b10 = "A subnormal input reaches a float-to-int conversion (the wrap of an angle) or a product the console flushes to zero: the console flushes it and the port keeps the value (the effect of DEVIATIONS section 5); unreachable through the callers, whose angles and positions are world values."
+notes = "The shot's set-up."
+
+[[function]]
+original = "func_8080189C_ncpoddialog"
+rust = "interpolate_angles"
+allow = ["ncpoddialog:*", "mlspline:*", "func_800EE7F8", "func_800EF04C", "func_800F1DF4", "func_800EFD24", "func_800136D0", "func_800EEB9C", "func_800F10B4", "func_800EFB8C", "func_800EFB24", "func_800EF5A0", "func_800EF334", "func_800F1828", "func_800EEC30", "func_800F20BC", "func_800EF214", "func_800F05F8", "func_800EEDE8", "func_800F2094", "func_800F1DCC", "func_800F0EF0", "func_800EFA4C", "func_800EF9A8", "func_800EF934", "func_800EF8BC", "func_800EF368", "func_800EEAD4", "func_800EE7B4", "func_800EE780", "func_800D965C", "func_800139F8", "func_800F23D0", "func_800D9624", "func_800D93A0", "func_800D8FF8", "sqrtf", "mlAbsF", "func_800EEF94", "func_800EEFD4", "func_800EFFB4", "func_800EFA88", "func_800EEAA4", "func_800F1800", "func_800F1574", "func_800F0E00", "func_800F0D50", "func_800EECE0", "_mlspline_entrypoint_0", "_mlspline_entrypoint_10", "_mlspline_entrypoint_11", "_mlspline_entrypoint_12", "_mlspline_entrypoint_13", "_mlspline_entrypoint_2", "_mlspline_entrypoint_4", "_mlspline_entrypoint_5", "_mlspline_entrypoint_6", "_mlspline_entrypoint_7", "_mlspline_entrypoint_8", "func_80013728", "func_80013788", "func_800137AC", "func_800137C4", "func_800137F4", "func_80013818", "func_800138BC", "func_8001395C", "func_80013A7C", "func_80013AAC", "func_80013ABC", "func_80013B70", "func_800DC0C0", "func_800DC178", "func_800EE97C", "func_800EEB40", "func_800EEEA8", "func_800EF174", "func_800EF2A0", "func_800EF4E4", "func_800EFA20", "func_800EFC7C", "func_800F1344", "func_800F13C4", "func_800F13F0", "func_800F15F8", "func_800F18FC", "func_800F1A88", "func_800F2108", "func_800F22EC", "func_800F2388", "func_800FF060", "mlspline_entrypoint_4", "mlspline_entrypoint_8", "mlspline_entrypoint_13"]
+inputs = [
+  { name = "angles", type = "Angles10*" },
+]
+b10 = "A subnormal input reaches a float-to-int conversion (the wrap of an angle) or a product the console flushes to zero: the console flushes it and the port keeps the value (the effect of DEVIATIONS section 5); unreachable through the callers, whose angles and positions are world values."
+notes = "The angles between the ends."
+
+[[function]]
+original = "func_80801A30_ncpoddialog"
+rust = "interpolate_values"
+allow = ["ncpoddialog:*", "mlspline:*", "func_800EE7F8", "func_800EF04C", "func_800F1DF4", "func_800EFD24", "func_800136D0", "func_800EEB9C", "func_800F10B4", "func_800EFB8C", "func_800EFB24", "func_800EF5A0", "func_800EF334", "func_800F1828", "func_800EEC30", "func_800F20BC", "func_800EF214", "func_800F05F8", "func_800EEDE8", "func_800F2094", "func_800F1DCC", "func_800F0EF0", "func_800EFA4C", "func_800EF9A8", "func_800EF934", "func_800EF8BC", "func_800EF368", "func_800EEAD4", "func_800EE7B4", "func_800EE780", "func_800D965C", "func_800139F8", "func_800F23D0", "func_800D9624", "func_800D93A0", "func_800D8FF8", "sqrtf", "mlAbsF", "func_800EEF94", "func_800EEFD4", "func_800EFFB4", "func_800EFA88", "func_800EEAA4", "func_800F1800", "func_800F1574", "func_800F0E00", "func_800F0D50", "func_800EECE0", "_mlspline_entrypoint_0", "_mlspline_entrypoint_10", "_mlspline_entrypoint_11", "_mlspline_entrypoint_12", "_mlspline_entrypoint_13", "_mlspline_entrypoint_2", "_mlspline_entrypoint_4", "_mlspline_entrypoint_5", "_mlspline_entrypoint_6", "_mlspline_entrypoint_7", "_mlspline_entrypoint_8", "func_80013728", "func_80013788", "func_800137AC", "func_800137C4", "func_800137F4", "func_80013818", "func_800138BC", "func_8001395C", "func_80013A7C", "func_80013AAC", "func_80013ABC", "func_80013B70", "func_800DC0C0", "func_800DC178", "func_800EE97C", "func_800EEB40", "func_800EEEA8", "func_800EF174", "func_800EF2A0", "func_800EF4E4", "func_800EFA20", "func_800EFC7C", "func_800F1344", "func_800F13C4", "func_800F13F0", "func_800F15F8", "func_800F18FC", "func_800F1A88", "func_800F2108", "func_800F22EC", "func_800F2388", "func_800FF060", "mlspline_entrypoint_4", "mlspline_entrypoint_8", "mlspline_entrypoint_13"]
+inputs = [
+  { name = "values", type = "Values10*" },
+]
+b10 = "A subnormal input reaches a float-to-int conversion (the wrap of an angle) or a product the console flushes to zero: the console flushes it and the port keeps the value (the effect of DEVIATIONS section 5); unreachable through the callers, whose angles and positions are world values."
+notes = "The values between the ends."
+
+[[function]]
+original = "func_80801AC0_ncpoddialog"
+rust = "place_arc_points"
+allow = ["ncpoddialog:*", "mlspline:*", "func_800EE7F8", "func_800EF04C", "func_800F1DF4", "func_800EFD24", "func_800136D0", "func_800EEB9C", "func_800F10B4", "func_800EFB8C", "func_800EFB24", "func_800EF5A0", "func_800EF334", "func_800F1828", "func_800EEC30", "func_800F20BC", "func_800EF214", "func_800F05F8", "func_800EEDE8", "func_800F2094", "func_800F1DCC", "func_800F0EF0", "func_800EFA4C", "func_800EF9A8", "func_800EF934", "func_800EF8BC", "func_800EF368", "func_800EEAD4", "func_800EE7B4", "func_800EE780", "func_800D965C", "func_800139F8", "func_800F23D0", "func_800D9624", "func_800D93A0", "func_800D8FF8", "sqrtf", "mlAbsF", "func_800EEF94", "func_800EEFD4", "func_800EFFB4", "func_800EFA88", "func_800EEAA4", "func_800F1800", "func_800F1574", "func_800F0E00", "func_800F0D50", "func_800EECE0", "_mlspline_entrypoint_0", "_mlspline_entrypoint_10", "_mlspline_entrypoint_11", "_mlspline_entrypoint_12", "_mlspline_entrypoint_13", "_mlspline_entrypoint_2", "_mlspline_entrypoint_4", "_mlspline_entrypoint_5", "_mlspline_entrypoint_6", "_mlspline_entrypoint_7", "_mlspline_entrypoint_8", "func_80013728", "func_80013788", "func_800137AC", "func_800137C4", "func_800137F4", "func_80013818", "func_800138BC", "func_8001395C", "func_80013A7C", "func_80013AAC", "func_80013ABC", "func_80013B70", "func_800DC0C0", "func_800DC178", "func_800EE97C", "func_800EEB40", "func_800EEEA8", "func_800EF174", "func_800EF2A0", "func_800EF4E4", "func_800EFA20", "func_800EFC7C", "func_800F1344", "func_800F13C4", "func_800F13F0", "func_800F15F8", "func_800F18FC", "func_800F1A88", "func_800F2108", "func_800F22EC", "func_800F2388", "func_800FF060", "mlspline_entrypoint_4", "mlspline_entrypoint_8", "mlspline_entrypoint_13"]
+inputs = [
+  { name = "path", type = "Points10*" },
+  { name = "angles", type = "Angles10*" },
+  { name = "dists", type = "Values10*" },
+  { name = "center", type = "f32[3]", range = [-2000.0, 2000.0], special = [0.0] },
+]
+b10 = "A subnormal input reaches a float-to-int conversion (the wrap of an angle) or a product the console flushes to zero: the console flushes it and the port keeps the value (the effect of DEVIATIONS section 5); unreachable through the callers, whose angles and positions are world values."
+notes = "The arc points."
+
+[[function]]
+original = "func_80801B98_ncpoddialog"
+rust = "DialogCamera::build_path"
+allow = ["ncpoddialog:*", "mlspline:*", "func_800EE7F8", "func_800EF04C", "func_800F1DF4", "func_800EFD24", "func_800136D0", "func_800EEB9C", "func_800F10B4", "func_800EFB8C", "func_800EFB24", "func_800EF5A0", "func_800EF334", "func_800F1828", "func_800EEC30", "func_800F20BC", "func_800EF214", "func_800F05F8", "func_800EEDE8", "func_800F2094", "func_800F1DCC", "func_800F0EF0", "func_800EFA4C", "func_800EF9A8", "func_800EF934", "func_800EF8BC", "func_800EF368", "func_800EEAD4", "func_800EE7B4", "func_800EE780", "func_800D965C", "func_800139F8", "func_800F23D0", "func_800D9624", "func_800D93A0", "func_800D8FF8", "sqrtf", "mlAbsF", "func_800EEF94", "func_800EEFD4", "func_800EFFB4", "func_800EFA88", "func_800EEAA4", "func_800F1800", "func_800F1574", "func_800F0E00", "func_800F0D50", "func_800EECE0", "_mlspline_entrypoint_0", "_mlspline_entrypoint_10", "_mlspline_entrypoint_11", "_mlspline_entrypoint_12", "_mlspline_entrypoint_13", "_mlspline_entrypoint_2", "_mlspline_entrypoint_4", "_mlspline_entrypoint_5", "_mlspline_entrypoint_6", "_mlspline_entrypoint_7", "_mlspline_entrypoint_8", "func_80013728", "func_80013788", "func_800137AC", "func_800137C4", "func_800137F4", "func_80013818", "func_800138BC", "func_8001395C", "func_80013A7C", "func_80013AAC", "func_80013ABC", "func_80013B70", "func_800DC0C0", "func_800DC178", "func_800EE97C", "func_800EEB40", "func_800EEEA8", "func_800EF174", "func_800EF2A0", "func_800EF4E4", "func_800EFA20", "func_800EFC7C", "func_800F1344", "func_800F13C4", "func_800F13F0", "func_800F15F8", "func_800F18FC", "func_800F1A88", "func_800F2108", "func_800F22EC", "func_800F2388", "func_800FF060", "mlspline_entrypoint_4", "mlspline_entrypoint_8", "mlspline_entrypoint_13"]
+inputs = [
+  { name = "dialog", type = "PodDialog*" },
+]
+b10 = "A subnormal input reaches a float-to-int conversion (the wrap of an angle) or a product the console flushes to zero: the console flushes it and the port keeps the value (the effect of DEVIATIONS section 5); unreachable through the callers, whose angles and positions are world values."
+notes = "The path and its rotations and look points."
+
+[[function]]
+original = "func_80801DB8_ncpoddialog"
+rust = "DialogCamera::close_up"
+allow = ["ncpoddialog:*", "mlspline:*", "func_800EE7F8", "func_800EF04C", "func_800F1DF4", "func_800EFD24", "func_800136D0", "func_800EEB9C", "func_800F10B4", "func_800EFB8C", "func_800EFB24", "func_800EF5A0", "func_800EF334", "func_800F1828", "func_800EEC30", "func_800F20BC", "func_800EF214", "func_800F05F8", "func_800EEDE8", "func_800F2094", "func_800F1DCC", "func_800F0EF0", "func_800EFA4C", "func_800EF9A8", "func_800EF934", "func_800EF8BC", "func_800EF368", "func_800EEAD4", "func_800EE7B4", "func_800EE780", "func_800D965C", "func_800139F8", "func_800F23D0", "func_800D9624", "func_800D93A0", "func_800D8FF8", "sqrtf", "mlAbsF", "func_800EEF94", "func_800EEFD4", "func_800EFFB4", "func_800EFA88", "func_800EEAA4", "func_800F1800", "func_800F1574", "func_800F0E00", "func_800F0D50", "func_800EECE0", "_mlspline_entrypoint_0", "_mlspline_entrypoint_10", "_mlspline_entrypoint_11", "_mlspline_entrypoint_12", "_mlspline_entrypoint_13", "_mlspline_entrypoint_2", "_mlspline_entrypoint_4", "_mlspline_entrypoint_5", "_mlspline_entrypoint_6", "_mlspline_entrypoint_7", "_mlspline_entrypoint_8", "func_80013728", "func_80013788", "func_800137AC", "func_800137C4", "func_800137F4", "func_80013818", "func_800138BC", "func_8001395C", "func_80013A7C", "func_80013AAC", "func_80013ABC", "func_80013B70", "func_800DC0C0", "func_800DC178", "func_800EE97C", "func_800EEB40", "func_800EEEA8", "func_800EF174", "func_800EF2A0", "func_800EF4E4", "func_800EFA20", "func_800EFC7C", "func_800F1344", "func_800F13C4", "func_800F13F0", "func_800F15F8", "func_800F18FC", "func_800F1A88", "func_800F2108", "func_800F22EC", "func_800F2388", "func_800FF060", "mlspline_entrypoint_4", "mlspline_entrypoint_8", "mlspline_entrypoint_13"]
+inputs = [
+  { name = "dialog", type = "PodDialog*" },
+  { name = "idx", type = "i32", range = [0, 1], special = [0, 1] },
+  { name = "angle", type = "f32", range = [-360.0, 360.0], special = [0.0, 10.0, -10.0] },
+]
+b10 = "A subnormal input reaches a float-to-int conversion (the wrap of an angle) or a product the console flushes to zero: the console flushes it and the port keeps the value (the effect of DEVIATIONS section 5); unreachable through the callers, whose angles and positions are world values."
+notes = "The close-up."
+
+[[function]]
+original = "func_80801E78_ncpoddialog"
+rust = "DialogCamera::side_on"
+allow = ["ncpoddialog:*", "mlspline:*", "func_800EE7F8", "func_800EF04C", "func_800F1DF4", "func_800EFD24", "func_800136D0", "func_800EEB9C", "func_800F10B4", "func_800EFB8C", "func_800EFB24", "func_800EF5A0", "func_800EF334", "func_800F1828", "func_800EEC30", "func_800F20BC", "func_800EF214", "func_800F05F8", "func_800EEDE8", "func_800F2094", "func_800F1DCC", "func_800F0EF0", "func_800EFA4C", "func_800EF9A8", "func_800EF934", "func_800EF8BC", "func_800EF368", "func_800EEAD4", "func_800EE7B4", "func_800EE780", "func_800D965C", "func_800139F8", "func_800F23D0", "func_800D9624", "func_800D93A0", "func_800D8FF8", "sqrtf", "mlAbsF", "func_800EEF94", "func_800EEFD4", "func_800EFFB4", "func_800EFA88", "func_800EEAA4", "func_800F1800", "func_800F1574", "func_800F0E00", "func_800F0D50", "func_800EECE0", "_mlspline_entrypoint_0", "_mlspline_entrypoint_10", "_mlspline_entrypoint_11", "_mlspline_entrypoint_12", "_mlspline_entrypoint_13", "_mlspline_entrypoint_2", "_mlspline_entrypoint_4", "_mlspline_entrypoint_5", "_mlspline_entrypoint_6", "_mlspline_entrypoint_7", "_mlspline_entrypoint_8", "func_80013728", "func_80013788", "func_800137AC", "func_800137C4", "func_800137F4", "func_80013818", "func_800138BC", "func_8001395C", "func_80013A7C", "func_80013AAC", "func_80013ABC", "func_80013B70", "func_800DC0C0", "func_800DC178", "func_800EE97C", "func_800EEB40", "func_800EEEA8", "func_800EF174", "func_800EF2A0", "func_800EF4E4", "func_800EFA20", "func_800EFC7C", "func_800F1344", "func_800F13C4", "func_800F13F0", "func_800F15F8", "func_800F18FC", "func_800F1A88", "func_800F2108", "func_800F22EC", "func_800F2388", "func_800FF060", "mlspline_entrypoint_4", "mlspline_entrypoint_8", "mlspline_entrypoint_13"]
+inputs = [
+  { name = "dialog", type = "PodDialog*" },
+  { name = "idx", type = "i32", range = [0, 1], special = [0, 1] },
+  { name = "flip", type = "i32", range = [0, 1], special = [0, 1] },
+]
+b10 = "A subnormal input reaches a float-to-int conversion (the wrap of an angle) or a product the console flushes to zero: the console flushes it and the port keeps the value (the effect of DEVIATIONS section 5); unreachable through the callers, whose angles and positions are world values."
+notes = "The side-on shot."
+
+[[function]]
+original = "func_80801F88_ncpoddialog"
+rust = "DialogCamera::over_the_shoulder"
+allow = ["ncpoddialog:*", "mlspline:*", "func_800EE7F8", "func_800EF04C", "func_800F1DF4", "func_800EFD24", "func_800136D0", "func_800EEB9C", "func_800F10B4", "func_800EFB8C", "func_800EFB24", "func_800EF5A0", "func_800EF334", "func_800F1828", "func_800EEC30", "func_800F20BC", "func_800EF214", "func_800F05F8", "func_800EEDE8", "func_800F2094", "func_800F1DCC", "func_800F0EF0", "func_800EFA4C", "func_800EF9A8", "func_800EF934", "func_800EF8BC", "func_800EF368", "func_800EEAD4", "func_800EE7B4", "func_800EE780", "func_800D965C", "func_800139F8", "func_800F23D0", "func_800D9624", "func_800D93A0", "func_800D8FF8", "sqrtf", "mlAbsF", "func_800EEF94", "func_800EEFD4", "func_800EFFB4", "func_800EFA88", "func_800EEAA4", "func_800F1800", "func_800F1574", "func_800F0E00", "func_800F0D50", "func_800EECE0", "_mlspline_entrypoint_0", "_mlspline_entrypoint_10", "_mlspline_entrypoint_11", "_mlspline_entrypoint_12", "_mlspline_entrypoint_13", "_mlspline_entrypoint_2", "_mlspline_entrypoint_4", "_mlspline_entrypoint_5", "_mlspline_entrypoint_6", "_mlspline_entrypoint_7", "_mlspline_entrypoint_8", "func_80013728", "func_80013788", "func_800137AC", "func_800137C4", "func_800137F4", "func_80013818", "func_800138BC", "func_8001395C", "func_80013A7C", "func_80013AAC", "func_80013ABC", "func_80013B70", "func_800DC0C0", "func_800DC178", "func_800EE97C", "func_800EEB40", "func_800EEEA8", "func_800EF174", "func_800EF2A0", "func_800EF4E4", "func_800EFA20", "func_800EFC7C", "func_800F1344", "func_800F13C4", "func_800F13F0", "func_800F15F8", "func_800F18FC", "func_800F1A88", "func_800F2108", "func_800F22EC", "func_800F2388", "func_800FF060", "mlspline_entrypoint_4", "mlspline_entrypoint_8", "mlspline_entrypoint_13"]
+inputs = [
+  { name = "dialog", type = "PodDialog*" },
+  { name = "angle_offset", type = "f32", range = [-360.0, 360.0], special = [0.0, 90.0, -90.0] },
+]
+b10 = "A subnormal input reaches a float-to-int conversion (the wrap of an angle) or a product the console flushes to zero: the console flushes it and the port keeps the value (the effect of DEVIATIONS section 5); unreachable through the callers, whose angles and positions are world values."
+notes = "The over-the-shoulder shot."
+
+[[function]]
+original = "func_80802048_ncpoddialog"
+rust = "clear_sphere"
+allow = ["ncpoddialog:*", "mlspline:*", "func_800EE7F8", "func_800EF04C", "func_800F1DF4", "func_800EFD24", "func_800136D0", "func_800EEB9C", "func_800F10B4", "func_800EFB8C", "func_800EFB24", "func_800EF5A0", "func_800EF334", "func_800F1828", "func_800EEC30", "func_800F20BC", "func_800EF214", "func_800F05F8", "func_800EEDE8", "func_800F2094", "func_800F1DCC", "func_800F0EF0", "func_800EFA4C", "func_800EF9A8", "func_800EF934", "func_800EF8BC", "func_800EF368", "func_800EEAD4", "func_800EE7B4", "func_800EE780", "func_800D965C", "func_800139F8", "func_800F23D0", "func_800D9624", "func_800D93A0", "func_800D8FF8", "sqrtf", "mlAbsF", "func_800EEF94", "func_800EEFD4", "func_800EFFB4", "func_800EFA88", "func_800EEAA4", "func_800F1800", "func_800F1574", "func_800F0E00", "func_800F0D50", "func_800EECE0", "_mlspline_entrypoint_0", "_mlspline_entrypoint_10", "_mlspline_entrypoint_11", "_mlspline_entrypoint_12", "_mlspline_entrypoint_13", "_mlspline_entrypoint_2", "_mlspline_entrypoint_4", "_mlspline_entrypoint_5", "_mlspline_entrypoint_6", "_mlspline_entrypoint_7", "_mlspline_entrypoint_8", "func_80013728", "func_80013788", "func_800137AC", "func_800137C4", "func_800137F4", "func_80013818", "func_800138BC", "func_8001395C", "func_80013A7C", "func_80013AAC", "func_80013ABC", "func_80013B70", "func_800DC0C0", "func_800DC178", "func_800EE97C", "func_800EEB40", "func_800EEEA8", "func_800EF174", "func_800EF2A0", "func_800EF4E4", "func_800EFA20", "func_800EFC7C", "func_800F1344", "func_800F13C4", "func_800F13F0", "func_800F15F8", "func_800F18FC", "func_800F1A88", "func_800F2108", "func_800F22EC", "func_800F2388", "func_800FF060", "mlspline_entrypoint_4", "mlspline_entrypoint_8", "mlspline_entrypoint_13"]
+inputs = [
+  { name = "dialog", type = "PodDialog*" },
+  { name = "focus", type = "f32[3]", range = [-2000.0, 2000.0], special = [0.0] },
+  { name = "cam_pos", type = "V3*" },
+  { name = "sphere_pos", type = "f32[3]", range = [-2000.0, 2000.0], special = [0.0] },
+  { name = "radius", type = "f32", range = [0.0, 300.0], special = [0.0, 6.666666030883789, 6.666666666666667, 6.6666669845581055] },
+]
+b10 = "A subnormal input reaches a float-to-int conversion (the wrap of an angle) or a product the console flushes to zero: the console flushes it and the port keeps the value (the effect of DEVIATIONS section 5); unreachable through the callers, whose angles and positions are world values."
+notes = "The sphere clearance."
+
+[[function]]
+original = "func_8080230C_ncpoddialog"
+rust = "DialogCamera::apply_clearance"
+allow = ["ncpoddialog:*", "mlspline:*", "func_800EE7F8", "func_800EF04C", "func_800F1DF4", "func_800EFD24", "func_800136D0", "func_800EEB9C", "func_800F10B4", "func_800EFB8C", "func_800EFB24", "func_800EF5A0", "func_800EF334", "func_800F1828", "func_800EEC30", "func_800F20BC", "func_800EF214", "func_800F05F8", "func_800EEDE8", "func_800F2094", "func_800F1DCC", "func_800F0EF0", "func_800EFA4C", "func_800EF9A8", "func_800EF934", "func_800EF8BC", "func_800EF368", "func_800EEAD4", "func_800EE7B4", "func_800EE780", "func_800D965C", "func_800139F8", "func_800F23D0", "func_800D9624", "func_800D93A0", "func_800D8FF8", "sqrtf", "mlAbsF", "func_800EEF94", "func_800EEFD4", "func_800EFFB4", "func_800EFA88", "func_800EEAA4", "func_800F1800", "func_800F1574", "func_800F0E00", "func_800F0D50", "func_800EECE0", "_mlspline_entrypoint_0", "_mlspline_entrypoint_10", "_mlspline_entrypoint_11", "_mlspline_entrypoint_12", "_mlspline_entrypoint_13", "_mlspline_entrypoint_2", "_mlspline_entrypoint_4", "_mlspline_entrypoint_5", "_mlspline_entrypoint_6", "_mlspline_entrypoint_7", "_mlspline_entrypoint_8", "func_80013728", "func_80013788", "func_800137AC", "func_800137C4", "func_800137F4", "func_80013818", "func_800138BC", "func_8001395C", "func_80013A7C", "func_80013AAC", "func_80013ABC", "func_80013B70", "func_800DC0C0", "func_800DC178", "func_800EE97C", "func_800EEB40", "func_800EEEA8", "func_800EF174", "func_800EF2A0", "func_800EF4E4", "func_800EFA20", "func_800EFC7C", "func_800F1344", "func_800F13C4", "func_800F13F0", "func_800F15F8", "func_800F18FC", "func_800F1A88", "func_800F2108", "func_800F22EC", "func_800F2388", "func_800FF060", "mlspline_entrypoint_4", "mlspline_entrypoint_8", "mlspline_entrypoint_13"]
+inputs = [
+  { name = "dialog", type = "PodDialog*" },
+  { name = "focus", type = "V3*" },
+  { name = "cam_pos", type = "V3*" },
+]
+b10 = "A subnormal input reaches a float-to-int conversion (the wrap of an angle) or a product the console flushes to zero: the console flushes it and the port keeps the value (the effect of DEVIATIONS section 5); unreachable through the callers, whose angles and positions are world values."
+notes = "The clearances of a shot."
+
+[[function]]
+original = "func_808023B4_ncpoddialog"
+rust = "compute_shot"
+allow = ["ncpoddialog:*", "mlspline:*", "func_800EE7F8", "func_800EF04C", "func_800F1DF4", "func_800EFD24", "func_800136D0", "func_800EEB9C", "func_800F10B4", "func_800EFB8C", "func_800EFB24", "func_800EF5A0", "func_800EF334", "func_800F1828", "func_800EEC30", "func_800F20BC", "func_800EF214", "func_800F05F8", "func_800EEDE8", "func_800F2094", "func_800F1DCC", "func_800F0EF0", "func_800EFA4C", "func_800EF9A8", "func_800EF934", "func_800EF8BC", "func_800EF368", "func_800EEAD4", "func_800EE7B4", "func_800EE780", "func_800D965C", "func_800139F8", "func_800F23D0", "func_800D9624", "func_800D93A0", "func_800D8FF8", "sqrtf", "mlAbsF", "func_800EEF94", "func_800EEFD4", "func_800EFFB4", "func_800EFA88", "func_800EEAA4", "func_800F1800", "func_800F1574", "func_800F0E00", "func_800F0D50", "func_800EECE0", "_mlspline_entrypoint_0", "_mlspline_entrypoint_10", "_mlspline_entrypoint_11", "_mlspline_entrypoint_12", "_mlspline_entrypoint_13", "_mlspline_entrypoint_2", "_mlspline_entrypoint_4", "_mlspline_entrypoint_5", "_mlspline_entrypoint_6", "_mlspline_entrypoint_7", "_mlspline_entrypoint_8", "func_80013728", "func_80013788", "func_800137AC", "func_800137C4", "func_800137F4", "func_80013818", "func_800138BC", "func_8001395C", "func_80013A7C", "func_80013AAC", "func_80013ABC", "func_80013B70", "func_800DC0C0", "func_800DC178", "func_800EE97C", "func_800EEB40", "func_800EEEA8", "func_800EF174", "func_800EF2A0", "func_800EF4E4", "func_800EFA20", "func_800EFC7C", "func_800F1344", "func_800F13C4", "func_800F13F0", "func_800F15F8", "func_800F18FC", "func_800F1A88", "func_800F2108", "func_800F22EC", "func_800F2388", "func_800FF060", "mlspline_entrypoint_4", "mlspline_entrypoint_8", "mlspline_entrypoint_13"]
+inputs = [
+  { name = "dialog", type = "PodDialog*" },
+  { name = "pod", type = "i32", range = [0, 255], special = [0, 255] },
+]
+stubs = [
+  { callee = "func_800A8A04", args = ["i32", { out = "i32", range = [0, 60] }, { out = "i32", range = [0, 60] }, { out = "i32", range = [260, 320] }, { out = "i32", range = [180, 240] }] },
+  { callee = "func_800BF340", args = ["f32[3]", { inout = "f32[3]", range = [-3000.0, 3000.0], special = [0.0] }, { out = "f32[3]", range = [-1.0, 1.0] }, "u32", "f32"], returns = "i32", value = "random_bool", per_call = 6 },
+  { callee = "func_80110024", args = ["i32"], returns = "ptr" },
+  { callee = "_ncpod_entrypoint_4", args = ["ptr"], returns = "i32", value = "random" },
+  { callee = "_ncpod_entrypoint_5", args = ["i32", "ptr", "i32", "i32", "ptr"], returns = "i32", value = 3 },
+  { callee = "_ncpod_entrypoint_8", args = ["ptr", "f32[3]", "f32[3]"] },
+  { callee = "_ncpod_entrypoint_9", args = ["ptr", "f32"] },
+  { callee = "func_8009055C", args = ["i32", "i32"] },
+  { callee = "func_800F690C", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F693C", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F5EF8", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_8010FFB0", args = ["i32", { out = "f32[3]", range = [-2000.0, 2000.0] }, { out = "f32[3]", range = [-360.0, 360.0] }] },
+  { callee = "_plcamera_entrypoint_14", args = ["i32", { out = "f32[3]", range = [-2000.0, 2000.0] }, { out = "f32[3]", range = [-360.0, 360.0] }] },
+  { callee = "func_800A5800", args = ["i32"] },
+  { callee = "_cadbfunc_entrypoint_0", args = [{ out = "f32[3]", range = [-2000.0, 2000.0] }] },
+  { callee = "_cadbfunc_entrypoint_2", args = [{ out = "f32[3]", range = [-360.0, 360.0] }] },
+  { callee = "func_8001B668", args = ["i32", "i32"], returns = "i16", value = "random" },
+  { callee = "func_8001B798", args = ["i32"], returns = "ptr", object = { type = "PodDialog*", name = "dialog" } },
+]
+b10 = "A subnormal input reaches a float-to-int conversion (the wrap of an angle) or a product the console flushes to zero: the console flushes it and the port keeps the value (the effect of DEVIATIONS section 5); unreachable through the callers, whose angles and positions are world values."
+notes = "The shot's position and focus."
+
+[[function]]
+original = "ncpoddialog_entrypoint_4"
+rust = "DialogCamera::set_participant_box"
+allow = ["ncpoddialog:*", "mlspline:*", "func_800EE7F8", "func_800EF04C", "func_800F1DF4", "func_800EFD24", "func_800136D0", "func_800EEB9C", "func_800F10B4", "func_800EFB8C", "func_800EFB24", "func_800EF5A0", "func_800EF334", "func_800F1828", "func_800EEC30", "func_800F20BC", "func_800EF214", "func_800F05F8", "func_800EEDE8", "func_800F2094", "func_800F1DCC", "func_800F0EF0", "func_800EFA4C", "func_800EF9A8", "func_800EF934", "func_800EF8BC", "func_800EF368", "func_800EEAD4", "func_800EE7B4", "func_800EE780", "func_800D965C", "func_800139F8", "func_800F23D0", "func_800D9624", "func_800D93A0", "func_800D8FF8", "sqrtf", "mlAbsF", "func_800EEF94", "func_800EEFD4", "func_800EFFB4", "func_800EFA88", "func_800EEAA4", "func_800F1800", "func_800F1574", "func_800F0E00", "func_800F0D50", "func_800EECE0", "_mlspline_entrypoint_0", "_mlspline_entrypoint_10", "_mlspline_entrypoint_11", "_mlspline_entrypoint_12", "_mlspline_entrypoint_13", "_mlspline_entrypoint_2", "_mlspline_entrypoint_4", "_mlspline_entrypoint_5", "_mlspline_entrypoint_6", "_mlspline_entrypoint_7", "_mlspline_entrypoint_8", "func_80013728", "func_80013788", "func_800137AC", "func_800137C4", "func_800137F4", "func_80013818", "func_800138BC", "func_8001395C", "func_80013A7C", "func_80013AAC", "func_80013ABC", "func_80013B70", "func_800DC0C0", "func_800DC178", "func_800EE97C", "func_800EEB40", "func_800EEEA8", "func_800EF174", "func_800EF2A0", "func_800EF4E4", "func_800EFA20", "func_800EFC7C", "func_800F1344", "func_800F13C4", "func_800F13F0", "func_800F15F8", "func_800F18FC", "func_800F1A88", "func_800F2108", "func_800F22EC", "func_800F2388", "func_800FF060", "mlspline_entrypoint_4", "mlspline_entrypoint_8", "mlspline_entrypoint_13"]
+inputs = [
+  { name = "dialog", type = "PodDialog*" },
+  { name = "idx", type = "i32", range = [0, 1], special = [0, 1] },
+  { name = "new_range", type = "f32[4]", range = [1.0, 300.0] },
+]
+notes = "A participant's box (participants 0 and 1: V8)."
+
+[[function]]
+original = "ncpoddialog_entrypoint_5"
+rust = "DialogCamera::set_participant_position"
+allow = ["ncpoddialog:*", "mlspline:*", "func_800EE7F8", "func_800EF04C", "func_800F1DF4", "func_800EFD24", "func_800136D0", "func_800EEB9C", "func_800F10B4", "func_800EFB8C", "func_800EFB24", "func_800EF5A0", "func_800EF334", "func_800F1828", "func_800EEC30", "func_800F20BC", "func_800EF214", "func_800F05F8", "func_800EEDE8", "func_800F2094", "func_800F1DCC", "func_800F0EF0", "func_800EFA4C", "func_800EF9A8", "func_800EF934", "func_800EF8BC", "func_800EF368", "func_800EEAD4", "func_800EE7B4", "func_800EE780", "func_800D965C", "func_800139F8", "func_800F23D0", "func_800D9624", "func_800D93A0", "func_800D8FF8", "sqrtf", "mlAbsF", "func_800EEF94", "func_800EEFD4", "func_800EFFB4", "func_800EFA88", "func_800EEAA4", "func_800F1800", "func_800F1574", "func_800F0E00", "func_800F0D50", "func_800EECE0", "_mlspline_entrypoint_0", "_mlspline_entrypoint_10", "_mlspline_entrypoint_11", "_mlspline_entrypoint_12", "_mlspline_entrypoint_13", "_mlspline_entrypoint_2", "_mlspline_entrypoint_4", "_mlspline_entrypoint_5", "_mlspline_entrypoint_6", "_mlspline_entrypoint_7", "_mlspline_entrypoint_8", "func_80013728", "func_80013788", "func_800137AC", "func_800137C4", "func_800137F4", "func_80013818", "func_800138BC", "func_8001395C", "func_80013A7C", "func_80013AAC", "func_80013ABC", "func_80013B70", "func_800DC0C0", "func_800DC178", "func_800EE97C", "func_800EEB40", "func_800EEEA8", "func_800EF174", "func_800EF2A0", "func_800EF4E4", "func_800EFA20", "func_800EFC7C", "func_800F1344", "func_800F13C4", "func_800F13F0", "func_800F15F8", "func_800F18FC", "func_800F1A88", "func_800F2108", "func_800F22EC", "func_800F2388", "func_800FF060", "mlspline_entrypoint_4", "mlspline_entrypoint_8", "mlspline_entrypoint_13"]
+inputs = [
+  { name = "dialog", type = "PodDialog*" },
+  { name = "idx", type = "i32", range = [0, 1], special = [0, 1] },
+  { name = "pos", type = "f32[3]", range = [-2000.0, 2000.0], special = [0.0] },
+]
+notes = "A participant's position (participants 0 and 1: V8)."
+
+[[function]]
+original = "ncpoddialog_entrypoint_6"
+rust = "DialogCamera::set_participant_rotation"
+allow = ["ncpoddialog:*", "mlspline:*", "func_800EE7F8", "func_800EF04C", "func_800F1DF4", "func_800EFD24", "func_800136D0", "func_800EEB9C", "func_800F10B4", "func_800EFB8C", "func_800EFB24", "func_800EF5A0", "func_800EF334", "func_800F1828", "func_800EEC30", "func_800F20BC", "func_800EF214", "func_800F05F8", "func_800EEDE8", "func_800F2094", "func_800F1DCC", "func_800F0EF0", "func_800EFA4C", "func_800EF9A8", "func_800EF934", "func_800EF8BC", "func_800EF368", "func_800EEAD4", "func_800EE7B4", "func_800EE780", "func_800D965C", "func_800139F8", "func_800F23D0", "func_800D9624", "func_800D93A0", "func_800D8FF8", "sqrtf", "mlAbsF", "func_800EEF94", "func_800EEFD4", "func_800EFFB4", "func_800EFA88", "func_800EEAA4", "func_800F1800", "func_800F1574", "func_800F0E00", "func_800F0D50", "func_800EECE0", "_mlspline_entrypoint_0", "_mlspline_entrypoint_10", "_mlspline_entrypoint_11", "_mlspline_entrypoint_12", "_mlspline_entrypoint_13", "_mlspline_entrypoint_2", "_mlspline_entrypoint_4", "_mlspline_entrypoint_5", "_mlspline_entrypoint_6", "_mlspline_entrypoint_7", "_mlspline_entrypoint_8", "func_80013728", "func_80013788", "func_800137AC", "func_800137C4", "func_800137F4", "func_80013818", "func_800138BC", "func_8001395C", "func_80013A7C", "func_80013AAC", "func_80013ABC", "func_80013B70", "func_800DC0C0", "func_800DC178", "func_800EE97C", "func_800EEB40", "func_800EEEA8", "func_800EF174", "func_800EF2A0", "func_800EF4E4", "func_800EFA20", "func_800EFC7C", "func_800F1344", "func_800F13C4", "func_800F13F0", "func_800F15F8", "func_800F18FC", "func_800F1A88", "func_800F2108", "func_800F22EC", "func_800F2388", "func_800FF060", "mlspline_entrypoint_4", "mlspline_entrypoint_8", "mlspline_entrypoint_13"]
+inputs = [
+  { name = "dialog", type = "PodDialog*" },
+  { name = "idx", type = "i32", range = [0, 1], special = [0, 1] },
+  { name = "rot", type = "f32[3]", range = [-720.0, 720.0], special = [0.0, 90.0, -90.0, 180.0, -180.0, 270.0, 360.0] },
+]
+notes = "A participant's rotation (participants 0 and 1: V8)."
+
+[[function]]
+original = "ncpoddialog_entrypoint_7"
+rust = "DialogCamera::set_side"
+allow = ["ncpoddialog:*", "mlspline:*", "func_800EE7F8", "func_800EF04C", "func_800F1DF4", "func_800EFD24", "func_800136D0", "func_800EEB9C", "func_800F10B4", "func_800EFB8C", "func_800EFB24", "func_800EF5A0", "func_800EF334", "func_800F1828", "func_800EEC30", "func_800F20BC", "func_800EF214", "func_800F05F8", "func_800EEDE8", "func_800F2094", "func_800F1DCC", "func_800F0EF0", "func_800EFA4C", "func_800EF9A8", "func_800EF934", "func_800EF8BC", "func_800EF368", "func_800EEAD4", "func_800EE7B4", "func_800EE780", "func_800D965C", "func_800139F8", "func_800F23D0", "func_800D9624", "func_800D93A0", "func_800D8FF8", "sqrtf", "mlAbsF", "func_800EEF94", "func_800EEFD4", "func_800EFFB4", "func_800EFA88", "func_800EEAA4", "func_800F1800", "func_800F1574", "func_800F0E00", "func_800F0D50", "func_800EECE0", "_mlspline_entrypoint_0", "_mlspline_entrypoint_10", "_mlspline_entrypoint_11", "_mlspline_entrypoint_12", "_mlspline_entrypoint_13", "_mlspline_entrypoint_2", "_mlspline_entrypoint_4", "_mlspline_entrypoint_5", "_mlspline_entrypoint_6", "_mlspline_entrypoint_7", "_mlspline_entrypoint_8", "func_80013728", "func_80013788", "func_800137AC", "func_800137C4", "func_800137F4", "func_80013818", "func_800138BC", "func_8001395C", "func_80013A7C", "func_80013AAC", "func_80013ABC", "func_80013B70", "func_800DC0C0", "func_800DC178", "func_800EE97C", "func_800EEB40", "func_800EEEA8", "func_800EF174", "func_800EF2A0", "func_800EF4E4", "func_800EFA20", "func_800EFC7C", "func_800F1344", "func_800F13C4", "func_800F13F0", "func_800F15F8", "func_800F18FC", "func_800F1A88", "func_800F2108", "func_800F22EC", "func_800F2388", "func_800FF060", "mlspline_entrypoint_4", "mlspline_entrypoint_8", "mlspline_entrypoint_13"]
+inputs = [
+  { name = "dialog", type = "PodDialog*" },
+  { name = "side", type = "i32", range = [-3, 3], special = [-1, 0, 1] },
+]
+notes = "The side."
+
+[[function]]
+original = "ncpoddialog_entrypoint_8"
+rust = "DialogCamera::set_node"
+returns = "i32"
+allow = ["ncpoddialog:*", "mlspline:*", "func_800EE7F8", "func_800EF04C", "func_800F1DF4", "func_800EFD24", "func_800136D0", "func_800EEB9C", "func_800F10B4", "func_800EFB8C", "func_800EFB24", "func_800EF5A0", "func_800EF334", "func_800F1828", "func_800EEC30", "func_800F20BC", "func_800EF214", "func_800F05F8", "func_800EEDE8", "func_800F2094", "func_800F1DCC", "func_800F0EF0", "func_800EFA4C", "func_800EF9A8", "func_800EF934", "func_800EF8BC", "func_800EF368", "func_800EEAD4", "func_800EE7B4", "func_800EE780", "func_800D965C", "func_800139F8", "func_800F23D0", "func_800D9624", "func_800D93A0", "func_800D8FF8", "sqrtf", "mlAbsF", "func_800EEF94", "func_800EEFD4", "func_800EFFB4", "func_800EFA88", "func_800EEAA4", "func_800F1800", "func_800F1574", "func_800F0E00", "func_800F0D50", "func_800EECE0", "_mlspline_entrypoint_0", "_mlspline_entrypoint_10", "_mlspline_entrypoint_11", "_mlspline_entrypoint_12", "_mlspline_entrypoint_13", "_mlspline_entrypoint_2", "_mlspline_entrypoint_4", "_mlspline_entrypoint_5", "_mlspline_entrypoint_6", "_mlspline_entrypoint_7", "_mlspline_entrypoint_8", "func_80013728", "func_80013788", "func_800137AC", "func_800137C4", "func_800137F4", "func_80013818", "func_800138BC", "func_8001395C", "func_80013A7C", "func_80013AAC", "func_80013ABC", "func_80013B70", "func_800DC0C0", "func_800DC178", "func_800EE97C", "func_800EEB40", "func_800EEEA8", "func_800EF174", "func_800EF2A0", "func_800EF4E4", "func_800EFA20", "func_800EFC7C", "func_800F1344", "func_800F13C4", "func_800F13F0", "func_800F15F8", "func_800F18FC", "func_800F1A88", "func_800F2108", "func_800F22EC", "func_800F2388", "func_800FF060", "mlspline_entrypoint_4", "mlspline_entrypoint_8", "mlspline_entrypoint_13"]
+inputs = [
+  { name = "dialog", type = "PodDialog*" },
+  { name = "node", type = "i32", range = [-1000, 0x3e8], special = [0, 255, 0x100, -1, 0x7fffffff, -2147483648] },
+]
+notes = "The node."
+
+[[function]]
+original = "ncpoddialog_entrypoint_9"
+rust = "set_shot"
+allow = ["ncpoddialog:*", "mlspline:*", "func_800EE7F8", "func_800EF04C", "func_800F1DF4", "func_800EFD24", "func_800136D0", "func_800EEB9C", "func_800F10B4", "func_800EFB8C", "func_800EFB24", "func_800EF5A0", "func_800EF334", "func_800F1828", "func_800EEC30", "func_800F20BC", "func_800EF214", "func_800F05F8", "func_800EEDE8", "func_800F2094", "func_800F1DCC", "func_800F0EF0", "func_800EFA4C", "func_800EF9A8", "func_800EF934", "func_800EF8BC", "func_800EF368", "func_800EEAD4", "func_800EE7B4", "func_800EE780", "func_800D965C", "func_800139F8", "func_800F23D0", "func_800D9624", "func_800D93A0", "func_800D8FF8", "sqrtf", "mlAbsF", "func_800EEF94", "func_800EEFD4", "func_800EFFB4", "func_800EFA88", "func_800EEAA4", "func_800F1800", "func_800F1574", "func_800F0E00", "func_800F0D50", "func_800EECE0", "_mlspline_entrypoint_0", "_mlspline_entrypoint_10", "_mlspline_entrypoint_11", "_mlspline_entrypoint_12", "_mlspline_entrypoint_13", "_mlspline_entrypoint_2", "_mlspline_entrypoint_4", "_mlspline_entrypoint_5", "_mlspline_entrypoint_6", "_mlspline_entrypoint_7", "_mlspline_entrypoint_8", "func_80013728", "func_80013788", "func_800137AC", "func_800137C4", "func_800137F4", "func_80013818", "func_800138BC", "func_8001395C", "func_80013A7C", "func_80013AAC", "func_80013ABC", "func_80013B70", "func_800DC0C0", "func_800DC178", "func_800EE97C", "func_800EEB40", "func_800EEEA8", "func_800EF174", "func_800EF2A0", "func_800EF4E4", "func_800EFA20", "func_800EFC7C", "func_800F1344", "func_800F13C4", "func_800F13F0", "func_800F15F8", "func_800F18FC", "func_800F1A88", "func_800F2108", "func_800F22EC", "func_800F2388", "func_800FF060", "mlspline_entrypoint_4", "mlspline_entrypoint_8", "mlspline_entrypoint_13"]
+inputs = [
+  { name = "dialog", type = "PodDialog*" },
+  { name = "pod", type = "i32", range = [0, 255], special = [0, 255] },
+  { name = "shot", type = "i32", range = [-1, 9], special = [-1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, -128, 127, 128, 255, 0x100] },
+  { name = "mode", type = "i32", range = [0, 2], special = [0, 1, 2, 3, 100, 255, 0x100] },
+]
+stubs = [
+  { callee = "func_800A8A04", args = ["i32", { out = "i32", range = [0, 60] }, { out = "i32", range = [0, 60] }, { out = "i32", range = [260, 320] }, { out = "i32", range = [180, 240] }] },
+  { callee = "func_800BF340", args = ["f32[3]", { inout = "f32[3]", range = [-3000.0, 3000.0], special = [0.0] }, { out = "f32[3]", range = [-1.0, 1.0] }, "u32", "f32"], returns = "i32", value = "random_bool", per_call = 6 },
+  { callee = "func_80110024", args = ["i32"], returns = "ptr" },
+  { callee = "_ncpod_entrypoint_4", args = ["ptr"], returns = "i32", value = "random" },
+  { callee = "_ncpod_entrypoint_5", args = ["i32", "ptr", "i32", "i32", "ptr"], returns = "i32", value = 3 },
+  { callee = "_ncpod_entrypoint_8", args = ["ptr", "f32[3]", "f32[3]"] },
+  { callee = "_ncpod_entrypoint_9", args = ["ptr", "f32"] },
+  { callee = "func_8009055C", args = ["i32", "i32"] },
+  { callee = "func_800F690C", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F693C", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F5EF8", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_8010FFB0", args = ["i32", { out = "f32[3]", range = [-2000.0, 2000.0] }, { out = "f32[3]", range = [-360.0, 360.0] }] },
+  { callee = "_plcamera_entrypoint_14", args = ["i32", { out = "f32[3]", range = [-2000.0, 2000.0] }, { out = "f32[3]", range = [-360.0, 360.0] }] },
+  { callee = "func_800A5800", args = ["i32"] },
+  { callee = "_cadbfunc_entrypoint_0", args = [{ out = "f32[3]", range = [-2000.0, 2000.0] }] },
+  { callee = "_cadbfunc_entrypoint_2", args = [{ out = "f32[3]", range = [-360.0, 360.0] }] },
+  { callee = "func_8001B668", args = ["i32", "i32"], returns = "i16", value = "random" },
+  { callee = "func_8001B798", args = ["i32"], returns = "ptr", object = { type = "PodDialog*", name = "dialog" } },
+]
+b10 = "A subnormal input reaches a float-to-int conversion (the wrap of an angle) or a product the console flushes to zero: the console flushes it and the port keeps the value (the effect of DEVIATIONS section 5); unreachable through the callers, whose angles and positions are world values."
+notes = "A new shot and movement."
+
+[[function]]
+original = "ncpoddialog_entrypoint_10"
+rust = "shot_is_close_up"
+returns = "i32"
+allow = ["ncpoddialog:*", "mlspline:*", "func_800EE7F8", "func_800EF04C", "func_800F1DF4", "func_800EFD24", "func_800136D0", "func_800EEB9C", "func_800F10B4", "func_800EFB8C", "func_800EFB24", "func_800EF5A0", "func_800EF334", "func_800F1828", "func_800EEC30", "func_800F20BC", "func_800EF214", "func_800F05F8", "func_800EEDE8", "func_800F2094", "func_800F1DCC", "func_800F0EF0", "func_800EFA4C", "func_800EF9A8", "func_800EF934", "func_800EF8BC", "func_800EF368", "func_800EEAD4", "func_800EE7B4", "func_800EE780", "func_800D965C", "func_800139F8", "func_800F23D0", "func_800D9624", "func_800D93A0", "func_800D8FF8", "sqrtf", "mlAbsF", "func_800EEF94", "func_800EEFD4", "func_800EFFB4", "func_800EFA88", "func_800EEAA4", "func_800F1800", "func_800F1574", "func_800F0E00", "func_800F0D50", "func_800EECE0", "_mlspline_entrypoint_0", "_mlspline_entrypoint_10", "_mlspline_entrypoint_11", "_mlspline_entrypoint_12", "_mlspline_entrypoint_13", "_mlspline_entrypoint_2", "_mlspline_entrypoint_4", "_mlspline_entrypoint_5", "_mlspline_entrypoint_6", "_mlspline_entrypoint_7", "_mlspline_entrypoint_8", "func_80013728", "func_80013788", "func_800137AC", "func_800137C4", "func_800137F4", "func_80013818", "func_800138BC", "func_8001395C", "func_80013A7C", "func_80013AAC", "func_80013ABC", "func_80013B70", "func_800DC0C0", "func_800DC178", "func_800EE97C", "func_800EEB40", "func_800EEEA8", "func_800EF174", "func_800EF2A0", "func_800EF4E4", "func_800EFA20", "func_800EFC7C", "func_800F1344", "func_800F13C4", "func_800F13F0", "func_800F15F8", "func_800F18FC", "func_800F1A88", "func_800F2108", "func_800F22EC", "func_800F2388", "func_800FF060", "mlspline_entrypoint_4", "mlspline_entrypoint_8", "mlspline_entrypoint_13"]
+inputs = [
+  { name = "packed", type = "u32", range = [0, 0xFFFFFFFF], special = [0, 1, 0x10000, 0x10001, 0x10007, 0x20001, 0xFFFF0000, 0xFFFFFFFF, 7, 0x70000] },
+]
+notes = "The packed shot."
+
+[[function]]
+original = "ncpoddialog_entrypoint_11"
+rust = "shot_matches"
+returns = "i32"
+allow = ["ncpoddialog:*", "mlspline:*", "func_800EE7F8", "func_800EF04C", "func_800F1DF4", "func_800EFD24", "func_800136D0", "func_800EEB9C", "func_800F10B4", "func_800EFB8C", "func_800EFB24", "func_800EF5A0", "func_800EF334", "func_800F1828", "func_800EEC30", "func_800F20BC", "func_800EF214", "func_800F05F8", "func_800EEDE8", "func_800F2094", "func_800F1DCC", "func_800F0EF0", "func_800EFA4C", "func_800EF9A8", "func_800EF934", "func_800EF8BC", "func_800EF368", "func_800EEAD4", "func_800EE7B4", "func_800EE780", "func_800D965C", "func_800139F8", "func_800F23D0", "func_800D9624", "func_800D93A0", "func_800D8FF8", "sqrtf", "mlAbsF", "func_800EEF94", "func_800EEFD4", "func_800EFFB4", "func_800EFA88", "func_800EEAA4", "func_800F1800", "func_800F1574", "func_800F0E00", "func_800F0D50", "func_800EECE0", "_mlspline_entrypoint_0", "_mlspline_entrypoint_10", "_mlspline_entrypoint_11", "_mlspline_entrypoint_12", "_mlspline_entrypoint_13", "_mlspline_entrypoint_2", "_mlspline_entrypoint_4", "_mlspline_entrypoint_5", "_mlspline_entrypoint_6", "_mlspline_entrypoint_7", "_mlspline_entrypoint_8", "func_80013728", "func_80013788", "func_800137AC", "func_800137C4", "func_800137F4", "func_80013818", "func_800138BC", "func_8001395C", "func_80013A7C", "func_80013AAC", "func_80013ABC", "func_80013B70", "func_800DC0C0", "func_800DC178", "func_800EE97C", "func_800EEB40", "func_800EEEA8", "func_800EF174", "func_800EF2A0", "func_800EF4E4", "func_800EFA20", "func_800EFC7C", "func_800F1344", "func_800F13C4", "func_800F13F0", "func_800F15F8", "func_800F18FC", "func_800F1A88", "func_800F2108", "func_800F22EC", "func_800F2388", "func_800FF060", "mlspline_entrypoint_4", "mlspline_entrypoint_8", "mlspline_entrypoint_13"]
+inputs = [
+  { name = "shot", type = "i32", range = [-1, 9], special = [-1, 0, 1, 7, 10] },
+  { name = "mode", type = "i32", range = [0, 2], special = [0, 1, 2] },
+  { name = "query", type = "i32", range = [0, 2], special = [0, 1, 2, -1] },
+]
+notes = "The shot queries."

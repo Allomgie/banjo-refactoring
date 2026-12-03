@@ -4,7 +4,7 @@
 
 decomp_commit = "3b88d228422c90f43051d76cdeb2c30d6eb7e2f3"
 definitions = 3515
-counts = { alias = 674, anonymous = 187, canonical = 381, cast_view = 19, kind_state = 7, layout = 3, local_data = 37, private = 2014, shared = 193 }
+counts = { alias = 674, anonymous = 187, canonical = 382, cast_view = 19, kind_state = 7, layout = 3, local_data = 37, private = 2013, shared = 193 }
 
 local = [
   { file = "include/bs.h", line = 6, name = "BsScriptType", kind = "enum", size = 0x4, class = "canonical", of = "StateScriptKind", module = "unknown", basis = "types.toml" },
@@ -3193,7 +3193,7 @@ local = [
   { file = "src/overlays/nc/pod/dialog.c", line = 5, name = "PodDialogRange", kind = "struct", size = 0x10, class = "private", module = "bt_game::subsystems::camera::pod::dialog", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/nc/pod/dialog.c", line = 10, name = "PodDialogPositions", kind = "struct", size = 0x40, class = "private", module = "bt_game::subsystems::camera::pod::dialog", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/nc/pod/dialog.c", line = 16, name = "PodDialogDirection", kind = "struct", size = 0x215, class = "private", module = "bt_game::subsystems::camera::pod::dialog", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/nc/pod/dialog.c", line = 28, name = "PodDialog", kind = "struct", size = 0x216, class = "private", module = "bt_game::subsystems::camera::pod::dialog", basis = "no evidence that it views a shared type" },
+  { file = "src/overlays/nc/pod/dialog.c", line = 28, name = "PodDialog", kind = "struct", size = 0x216, class = "canonical", of = "DialogCamera", module = "bt_game::subsystems::camera::pod::dialog", basis = "types.toml" },
   { file = "src/overlays/nc/pod/dialog.c", line = 51, name = "PodDialogEntry", kind = "struct", size = 0xC, class = "shared", group = "bkcart.c:V3C", module = "bt_game::subsystems::camera::pod::dialog", basis = "same layout in 2 TUs" },
   { file = "src/overlays/nc/pod/dialog.c", line = 57, name = "DialogFraming301", kind = "struct", size = 0x218, class = "private", module = "bt_game::subsystems::camera::pod::dialog", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/nc/pod/dialog.c", line = 65, name = "PodDialogState", kind = "struct", size = 0x218, class = "private", module = "bt_game::subsystems::camera::pod::dialog", basis = "no evidence that it views a shared type" },

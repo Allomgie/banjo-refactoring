@@ -27958,3 +27958,336 @@ rust_type = "Vec3"
 meaning = "Where the coin flew from."
 confidence = "high"
 evidence = "chfaircoin_entrypoint_0 writes it, func_80800000_chfaircoin reads it."
+
+# Wave 4d, unit l1/pod_dialog (worker w3): the dialog camera's record and its small types.
+
+[[type]]
+name = "DialogCamera"
+module = "bt_game::subsystems::camera::pod::dialog"
+kind = "struct"
+size = 0x21C
+origin = ["src/overlays/nc/pod/dialog.c:PodDialog"]
+source = "porter"
+confidence = "high"
+summary = "The dialog camera of the pod (`nc/pod/dialog.c`): the two participants, the ten-point camera path with its rotations and look points, the focus, the speed, the pose handed to the pod and the state, shot and flag bytes. Created zeroed by `DialogCamera::new` (`ncpoddialog_entrypoint_2`)."
+fields_note = "The participants are one record each in the port; the original interleaves their boxes (+0x00, +0x10), radii (+0x20, +0x24), positions (+0x28, +0x34) and rotations (+0x40, +0x4C)."
+
+[[type.field]]
+offset = 0x00
+name = "participants"
+c_name = "participant boxes, radii, positions, rotations (A: +0x00, +0x20, +0x28, +0x40; B: +0x10, +0x24, +0x34, +0x4C)"
+c_type = "f32 (interleaved)"
+rust_type = "[Participant; 2]"
+meaning = "The two participants as one record each (the original interleaves them)."
+confidence = "high"
+evidence = "Plan l1/pod_dialog.md section 9; the port reads and writes it in the 38 functions of nc/pod/dialog.c."
+
+[[type.field]]
+offset = 0x58
+name = "path"
+c_name = "path"
+c_type = "Vec3[10]"
+rust_type = "[Vec3; 10]"
+meaning = "The camera path; the last point is the shot's position."
+confidence = "high"
+evidence = "Plan l1/pod_dialog.md section 9; the port reads and writes it in the 38 functions of nc/pod/dialog.c."
+
+[[type.field]]
+offset = 0xD0
+name = "path_rotations"
+c_name = "path_rotations"
+c_type = "Vec3[10]"
+rust_type = "[Vec3; 10]"
+meaning = "The rotations along the path; the last is the shot's."
+confidence = "high"
+evidence = "Plan l1/pod_dialog.md section 9; the port reads and writes it in the 38 functions of nc/pod/dialog.c."
+
+[[type.field]]
+offset = 0x148
+name = "focus"
+c_name = "focus"
+c_type = "Vec3"
+rust_type = "Vec3"
+meaning = "The point the shot frames."
+confidence = "high"
+evidence = "Plan l1/pod_dialog.md section 9; the port reads and writes it in the 38 functions of nc/pod/dialog.c."
+
+[[type.field]]
+offset = 0x154
+name = "speed"
+c_name = "speed"
+c_type = "f32"
+rust_type = "f32"
+meaning = "The speed along the path."
+confidence = "high"
+evidence = "Plan l1/pod_dialog.md section 9; the port reads and writes it in the 38 functions of nc/pod/dialog.c."
+
+[[type.field]]
+offset = 0x158
+name = "start_position"
+c_name = "start_position"
+c_type = "Vec3"
+rust_type = "Vec3"
+meaning = "The camera position when the shot starts."
+confidence = "high"
+evidence = "Plan l1/pod_dialog.md section 9; the port reads and writes it in the 38 functions of nc/pod/dialog.c."
+
+[[type.field]]
+offset = 0x164
+name = "start_rotation"
+c_name = "start_rotation"
+c_type = "Vec3"
+rust_type = "Vec3"
+meaning = "The camera rotation when the shot starts."
+confidence = "high"
+evidence = "Plan l1/pod_dialog.md section 9; the port reads and writes it in the 38 functions of nc/pod/dialog.c."
+
+[[type.field]]
+offset = 0x170
+name = "view_position"
+c_name = "view_position"
+c_type = "Vec3"
+rust_type = "Vec3"
+meaning = "The position handed to the pod."
+confidence = "high"
+evidence = "Plan l1/pod_dialog.md section 9; the port reads and writes it in the 38 functions of nc/pod/dialog.c."
+
+[[type.field]]
+offset = 0x17C
+name = "view_rotation"
+c_name = "view_rotation"
+c_type = "Vec3"
+rust_type = "Vec3"
+meaning = "The rotation handed to the pod."
+confidence = "high"
+evidence = "Plan l1/pod_dialog.md section 9; the port reads and writes it in the 38 functions of nc/pod/dialog.c."
+
+[[type.field]]
+offset = 0x188
+name = "look_points"
+c_name = "look_points"
+c_type = "Vec3[10]"
+rust_type = "[Vec3; 10]"
+meaning = "The look points along the path."
+confidence = "high"
+evidence = "Plan l1/pod_dialog.md section 9; the port reads and writes it in the 38 functions of nc/pod/dialog.c."
+
+[[type.field]]
+offset = 0x200
+name = "start_look_point"
+c_name = "start_look_point"
+c_type = "Vec3"
+rust_type = "Vec3"
+meaning = "The first look point."
+confidence = "high"
+evidence = "Plan l1/pod_dialog.md section 9; the port reads and writes it in the 38 functions of nc/pod/dialog.c."
+
+[[type.field]]
+offset = 0x20C
+name = "progress"
+c_name = "progress"
+c_type = "f32"
+rust_type = "f32"
+meaning = "0 to 1 along the path."
+confidence = "high"
+evidence = "Plan l1/pod_dialog.md section 9; the port reads and writes it in the 38 functions of nc/pod/dialog.c."
+
+[[type.field]]
+offset = 0x210
+name = "state"
+c_name = "state"
+c_type = "u8"
+rust_type = "DialogCameraState"
+meaning = "Holding (1) or Moving (2)."
+confidence = "high"
+evidence = "Plan l1/pod_dialog.md section 9; the port reads and writes it in the 38 functions of nc/pod/dialog.c."
+
+[[type.field]]
+offset = 0x211
+name = "shot"
+c_name = "shot"
+c_type = "s8"
+rust_type = "DialogShot"
+meaning = "The shot being framed."
+confidence = "high"
+evidence = "Plan l1/pod_dialog.md section 9; the port reads and writes it in the 38 functions of nc/pod/dialog.c."
+
+[[type.field]]
+offset = 0x212
+name = "rebuild_pending"
+c_name = "rebuild_pending"
+c_type = "u8"
+rust_type = "u8"
+meaning = "Set when the shot is to be rebuilt in the next frame."
+confidence = "high"
+evidence = "Plan l1/pod_dialog.md section 9; the port reads and writes it in the 38 functions of nc/pod/dialog.c."
+
+[[type.field]]
+offset = 0x213
+name = "movement"
+c_name = "movement"
+c_type = "u8"
+rust_type = "DialogMove"
+meaning = "How the camera gets to the shot: glide, cut or slow."
+confidence = "high"
+evidence = "Plan l1/pod_dialog.md section 9; the port reads and writes it in the 38 functions of nc/pod/dialog.c."
+
+[[type.field]]
+offset = 0x214
+name = "mirrored"
+c_name = "mirrored"
+c_type = "u8"
+rust_type = "u8"
+meaning = "The side-on shot is mirrored."
+confidence = "high"
+evidence = "Plan l1/pod_dialog.md section 9; the port reads and writes it in the 38 functions of nc/pod/dialog.c."
+
+[[type.field]]
+offset = 0x215
+name = "side_forced"
+c_name = "side_forced"
+c_type = "u8"
+rust_type = "u8"
+meaning = "The side was set by the caller."
+confidence = "high"
+evidence = "Plan l1/pod_dialog.md section 9; the port reads and writes it in the 38 functions of nc/pod/dialog.c."
+
+[[type.field]]
+offset = 0x216
+name = "moved"
+c_name = "moved"
+c_type = "u8"
+rust_type = "u8"
+meaning = "The camera has moved since the shot was set."
+confidence = "high"
+evidence = "Plan l1/pod_dialog.md section 9; the port reads and writes it in the 38 functions of nc/pod/dialog.c."
+
+[[type.field]]
+offset = 0x217
+name = "skip_zoom_in"
+c_name = "skip_zoom_in"
+c_type = "u8"
+rust_type = "u8"
+meaning = "Never set but at the creation: the zoom-in pass always runs."
+confidence = "high"
+evidence = "Plan l1/pod_dialog.md section 9; the port reads and writes it in the 38 functions of nc/pod/dialog.c."
+
+[[type.field]]
+offset = 0x218
+name = "node"
+c_name = "node"
+c_type = "u8"
+rust_type = "u8"
+meaning = "The camera node of shot 9 (the low byte of the caller's int)."
+confidence = "high"
+evidence = "Plan l1/pod_dialog.md section 9; the port reads and writes it in the 38 functions of nc/pod/dialog.c."
+
+[[type]]
+name = "Participant"
+module = "bt_game::subsystems::camera::pod::dialog"
+kind = "struct"
+size = 0x2C
+origin = []
+source = "porter"
+confidence = "high"
+summary = "One participant of the dialog: the box (four floats), the radius derived from it, the position and the rotation. A Rust-only grouping of what the original keeps interleaved in the dialog block."
+
+[[type.field]]
+offset = 0x00
+name = "bounds"
+c_name = "box"
+c_type = "f32[4]"
+rust_type = "[f32; 4]"
+meaning = "The box: width, depth and the two heights."
+confidence = "high"
+evidence = "Plan l1/pod_dialog.md section 9; the port reads and writes it in the 38 functions of nc/pod/dialog.c."
+
+[[type.field]]
+offset = 0x10
+name = "radius"
+c_name = "radius"
+c_type = "f32"
+rust_type = "f32"
+meaning = "The larger of width and depth."
+confidence = "high"
+evidence = "Plan l1/pod_dialog.md section 9; the port reads and writes it in the 38 functions of nc/pod/dialog.c."
+
+[[type.field]]
+offset = 0x14
+name = "position"
+c_name = "position"
+c_type = "Vec3"
+rust_type = "Vec3"
+meaning = "The participant's position."
+confidence = "high"
+evidence = "Plan l1/pod_dialog.md section 9; the port reads and writes it in the 38 functions of nc/pod/dialog.c."
+
+[[type.field]]
+offset = 0x20
+name = "rotation"
+c_name = "rotation"
+c_type = "Vec3"
+rust_type = "Vec3"
+meaning = "The participant's rotation."
+confidence = "high"
+evidence = "Plan l1/pod_dialog.md section 9; the port reads and writes it in the 38 functions of nc/pod/dialog.c."
+
+[[type]]
+name = "DialogShot"
+module = "bt_game::subsystems::camera::pod::dialog"
+kind = "newtype"
+size = 0x1
+origin = []
+source = "porter"
+confidence = "high"
+summary = "The shot of the dialog camera as the original's signed byte: NONE (-1), CURRENT_VIEW (0), CURRENT_VIEW_AGAIN (1), SIDE_ON_A (2), CLOSE_UP_A (3), OVER_THE_SHOULDER (4), CLOSE_UP_B (5), SIDE_ON_B (6), LEAVE (7), PULLED_BACK (8) and NODE (9); other values are open (callers pass any int)."
+
+[[type]]
+name = "DialogMove"
+module = "bt_game::subsystems::camera::pod::dialog"
+kind = "newtype"
+size = 0x1
+origin = []
+source = "porter"
+confidence = "high"
+summary = "How the camera gets to a new shot: GLIDE (0), CUT (1) or SLOW (2); the speeds of other values are the original's stack (glitch candidate V7, the port panics)."
+
+[[type]]
+name = "DialogCameraState"
+module = "bt_game::subsystems::camera::pod::dialog"
+kind = "enum"
+size = 0x1
+origin = []
+source = "porter"
+confidence = "high"
+summary = "The state of the dialog camera: Holding (1) or Moving (2)."
+
+[[type]]
+name = "CameraStep"
+module = "bt_game::subsystems::camera::pod::dialog"
+kind = "newtype"
+size = 0x4
+origin = []
+source = "porter"
+confidence = "high"
+summary = "The result of a sub-camera's update or a pod event, an open set of numbers: RUNNING (3), POD_LEFT (4) and ANSWERED (5) are the ones the dialog camera tests."
+
+[[type]]
+name = "DialogReply"
+module = "bt_game::subsystems::camera::pod::dialog"
+kind = "enum"
+size = 0x4
+origin = []
+source = "porter"
+confidence = "high"
+summary = "What the dialog camera hands a pod event as its reply: nothing, or its own block."
+
+[[type]]
+name = "DialogFramingSteps"
+module = "bt_game::subsystems::camera::pod::dialog"
+kind = "struct"
+size = 0x60
+origin = []
+source = "porter"
+confidence = "high"
+summary = "ROM content: the eight camera offsets of the framing steps (`D_80802A40_ncpoddialog`, 96 bytes), loaded with the leaves' tables. The values live in the ROM only."

@@ -20060,11 +20060,11 @@ summary = "Conversation camera for the pod system: frames two participants (play
 confidence = "high"
 evidence = "Called by nc/pod (ep0/1/3/4/5/6/7/9), gc/dialog/camera (ep11 shot validity), bs/firstp (ep10), su/mole (ep8). func_80800128 projects with a 20 deg FOV (func_800139F8) and screen rect; func_808013C0/80801504 use func_800BF340 (map-model line test, 1E97EF0) with mask 0x860020; func_808015CC steps along the 10-point path with _mlspline_entrypoint_13/_4; ep9 sends func_8009055C(100, ...) to the player; output via _ncpod_entrypoint_8/9."
 merge_with = []
-rust_notes = "Shot type (unk211) and phase (unk210, unk213) -> enums; the 0x219-byte blob becomes a typed struct (participants[2] with box, position, offsets; path[10]; rotations[10]). Arc interpolation and LOS stay as written; the screen-space framing needs the same projection maths as bt_render::camera."
+rust_notes = "Shot type (unk211) and phase (unk210, unk213) -> enums; the 0x219-byte blob becomes a typed struct (participants[2] with box, position, offsets; path[10]; rotations[10]). Arc interpolation and LOS stay as written; the screen-space framing needs the same projection maths as bt_render::camera. Ported in bt_game_core::subsystems::camera::pod::dialog (wave 4d, l1/pod_dialog): one record DialogCamera, the world through the narrow trait DialogCameraWorld; ncpoddialog_entrypoint_0 and _3 are dropped (D-20)."
 asm_only = []
 open_questions = "Shot type 7 has no set-up case (default) and is only accepted by ep11; is it 'no camera / keep current'? What sets flag +0x217 (skip the zoom-in pass) and the node id at +0x218 (ep8) in the callers?"
 asm_review_note = "All five asm-only functions read: 80800B28 = framing probe per step, 80800D10 = iterative framing (10-step budget per phase, letterbox y=0x1C h=0xC8), ep2 = constructor (0x21C block), 80802048 = participant avoidance (arc + 5-degree nudges), 808023B4 = per-shot goal set-up. Shot type 9 uses the camera node DB (func_800A5800 + _cadbfunc_entrypoint_0/2), so the module depends on node_db. Module unchanged; confidence raised to high."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
