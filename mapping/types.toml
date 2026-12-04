@@ -28821,3 +28821,25 @@ origin = []
 source = "porter"
 confidence = "medium"
 summary = "What a pod event hands the receiver in the message's pointer register: nothing, the conversation's marker, or the dialog camera's own block."
+
+# Wave 4d unit t2/bee: the stinger actor's data block and its phase.
+
+[[type]]
+name = "StingerLife"
+module = "bt_game::actors::transformations::bee::stinger"
+kind = "struct"
+size = 0x2C
+origin = ["src/overlays/ch/stinger.c:StingerLife"]
+source = "decomp"
+confidence = "medium"
+summary = "The stinger actor's data block 0 (0x2C bytes, asked of the kind's table): the homing's twenty bytes (+0x00, the searcher's slot first), the age (+0x14), the last position (+0x18), the distance flown (+0x24) and the skip-move byte (+0x28). The decomp types it as a 0x29-byte pad with one byte; the declared size is the allocation's."
+
+[[type]]
+name = "StingerPhase"
+module = "bt_game::actors::transformations::bee::stinger"
+kind = "newtype"
+size = 0x1
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The stinger's phase: the six state bits at +0x70 (the territory's kind state): 2 flying, 3 impact (removed on the next update)."

@@ -4,7 +4,7 @@
 
 decomp_commit = "3b88d228422c90f43051d76cdeb2c30d6eb7e2f3"
 definitions = 3515
-counts = { alias = 674, anonymous = 187, canonical = 388, cast_view = 18, kind_state = 7, layout = 3, local_data = 36, private = 2009, shared = 193 }
+counts = { alias = 674, anonymous = 187, canonical = 389, cast_view = 18, kind_state = 7, layout = 3, local_data = 36, private = 2008, shared = 193 }
 
 local = [
   { file = "include/bs.h", line = 6, name = "BsScriptType", kind = "enum", size = 0x4, class = "canonical", of = "StateScriptKind", module = "unknown", basis = "types.toml" },
@@ -2632,7 +2632,7 @@ local = [
   { file = "src/overlays/ch/statueboss.c", line = 154, name = "StatueSpawnData1772", kind = "struct", size = 0x16C, class = "private", module = "bt_game::actors::bosses::targitzan", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/ch/statuebossbits.c", line = 14, name = "StatueBossSelector", kind = "struct", size = 0x58, class = "private", module = "bt_game::actors::bosses::targitzan::shield", split_tu = true, basis = "no evidence that it views a shared type" },
   { file = "src/overlays/ch/statuebossbits.c", line = 19, name = "StatueBitsPayload31", kind = "union", size = 0x4, class = "private", module = "bt_game::actors::bosses::targitzan::shield", split_tu = true, basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/ch/stinger.c", line = 16, name = "StingerLife", kind = "struct", size = 0x29, class = "private", module = "bt_game::actors::transformations::bee::stinger", basis = "no evidence that it views a shared type" },
+  { file = "src/overlays/ch/stinger.c", line = 16, name = "StingerLife", kind = "struct", size = 0x29, class = "canonical", of = "StingerLife", module = "bt_game::actors::transformations::bee::stinger", basis = "types.toml" },
   { file = "src/overlays/ch/stoneballcontrol.c", line = 12, name = "StoneBallController", kind = "struct", size = 0x3A, class = "private", module = "bt_game::subsystems::minigame::kickball::mayan::ball", split_tu = true, basis = "no evidence that it views a shared type" },
   { file = "src/overlays/ch/stoneballcontrol.c", line = 16, name = "StoneBallState", kind = "struct", size = 0x73, class = "alias", of = "Actor", module = "bt_game::subsystems::minigame::kickball::mayan::ball", split_tu = true, basis = "shares a bitfield exactly with Actor" },
   { file = "src/overlays/ch/stoneballcontrol.c", line = 21, name = "StoneballScoreState", kind = "struct", size = 0x3D, class = "shared", group = "collballcontrol.c:CollballScoreState", module = "bt_game::subsystems::minigame::kickball::mayan::ball", split_tu = true, basis = "same layout in 2 TUs" },

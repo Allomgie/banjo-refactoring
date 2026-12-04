@@ -1,0 +1,288 @@
+# Harness specification for bt_game_core::actors::transformations::bee::stinger (docs/VERIFICATION.md §4; wave 4d
+# unit t2/bee, plan t2/bee.md C9 to C14): the stinger actor of overlays/ch/stinger.c (overlay chstinger): the spawn,
+# the kind's update with its phase change and impact effect, the multiplayer hit with its target search, the facing,
+# the empty removal hook and the message hook.
+#
+# The stinger is an actor: its marker (+0x00), position (+0x04), local block (+0x18 to +0x37: the anchor, the speed,
+# the velocity and the vertical speed of the move steps), rotation (+0x44), lifecycle word (+0x64: bit 17 marked for
+# deletion, the low halfword the ignored hit sources), territory word (+0x70: the phase in bits 15 to 10) and
+# activity word (+0x7C: bit 12 drawn this frame) are what the functions read. Its data block 0 (StingerLife, 0x2C
+# bytes: the homing's twenty bytes, the age, the last position, the distance, the skip-move byte) is handed out by
+# the stub of func_80100094 (a block the test places, the same for every call of a case). The spawn's actor is the
+# object the stub of func_80108474 hands out.
+#
+# The marker's collidable bit (func_8010A570, func_8010A590 run for real), the deletion mark (func_800FFAB0 over the
+# state D_80135A50), the homing's setters (_sumissilehome_entrypoint_0, _1, _3, _4: pure writes of the block), the
+# vector and angle helpers and the frame's time step (func_800D8FF8 over the state `frame_delta`) run for real.
+# Everything else the stinger asks of the rest of the game is a stub: the homing's search and steering
+# (_sumissilehome_entrypoint_5 and _6, which change nothing here), the map's options (func_800EA068), the collision
+# segment (func_800C6A7C), the phase start (func_80101FDC, which changes nothing: the spell bag's precedent), the
+# querier (func_800CB840, func_800CB870), the hit of the markers around (func_80109BEC), the move steps
+# (func_8010B990, whose result the test draws from 0, 0x20 and other words), the wall test's end (func_8010AA78),
+# the marker's sync (func_80103014), the marker sweep (func_800CD820), the players (func_800F5898, func_800F6438,
+# func_800F5A00, func_800F7A7C), the actor spawn (func_80108474), the random float (func_800DC178) and the
+# particles (func_800B5BE4, func_800BABB8, func_800BA930, func_800BA22C, func_800BBCB8).
+#
+# The overlay's particle scripts (D_808007D0_chstinger, D_808007FC_chstinger, D_80800844_chstinger) are ROM
+# content: the functions pass their addresses on by symbol only.
+#
+# Domains [O5]: the positions lie within 100 of the origin so that the player cone (radius 55, height 120) is hit
+# often; the player count is 0 to 8; the phase of the kind state is 0 to 4. Two glitch candidates are not drawn: the
+# original writes through a NULL pointer where the spawn finds no actor (the stub always hands one out), and reads
+# the marker through NULL for an actor without one (every actor has a marker).
+#
+# This file lists the overlays under `overlays` (plural).
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+module = "bt_game_core::actors::transformations::bee::stinger"
+tu = "overlays/ch/stinger.c"
+overlays = ["chstinger", "sumissilehome", "subaddielink"]
+verification = "snapshot"
+callees = "function"
+cases = 500
+
+# ---- layouts ----
+
+# A marker (core2/1EC4CC0.c): the two packed words (+0x24, +0x28: bit 9 of the second collidable).
+[[layout]]
+name = "Marker"
+size = 0x30
+fields = [
+  { offset = 0x24, type = "u32", name = "packed_high" },
+  { offset = 0x28, type = "u32", name = "packed_low", special = [0, 0x200, 0xFFFFFDFF, 0xFFFFFFFF] },
+]
+
+# The stinger actor.
+[[layout]]
+name = "Actor"
+size = 0x9C
+fields = [
+  { offset = 0x00, type = "ptr", name = "marker", points_to = "Marker" },
+  { offset = 0x04, type = "f32[3]", name = "position", range = [-100.0, 100.0], special = [0.0, -0.0] },
+  { offset = 0x18, type = "f32[3]", name = "anchor", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x24, type = "f32", name = "speed", range = [-10.0, 10.0], special = [0.0] },
+  { offset = 0x28, type = "f32[3]", name = "velocity", range = [-2000.0, 2000.0], special = [0.0, -0.0] },
+  { offset = 0x34, type = "f32", name = "vertical", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x40, type = "u32", name = "link", range = [0.0, 0.0] },
+  { offset = 0x44, type = "f32[3]", name = "rotation", range = [0.0, 360.0], special = [0.0, 90.0, 180.0, 359.9] },
+  { offset = 0x64, type = "u32", name = "lifecycle", special = [0, 0x20000, 0xFFFDFFFF, 0xFFFFFFFF, 0xFFFF, 0xFFFF0000] },
+  { offset = 0x70, type = "u32", name = "territory", range = [0.0, 5119.0], special = [0, 0x800, 0xC00, 0x400, 0x1000, 0x13FF, 0xFFFFFFFF, 0xFFFFC3FF] },
+  { offset = 0x7C, type = "u32", name = "activity", special = [0, 0x1000, 0xFFFFEFFF, 0xFFFFFFFF] },
+]
+
+# The stinger's data block 0 (StingerLife).
+[[layout]]
+name = "StingerLife"
+size = 0x2C
+fields = [
+  { offset = 0x00, type = "i8", name = "searcher", range = [-1.0, 7.0], special = [-1, 0, 1, 7] },
+  { offset = 0x01, type = "i8", name = "target_player", range = [-1.0, 7.0], special = [-1, 0] },
+  { offset = 0x02, type = "i16", name = "tracked_kind", range = [-1.0, 600.0], special = [-1, 0, 455] },
+  { offset = 0x04, type = "f32", name = "turn_rate", range = [0.0, 10000.0], special = [0.0, 6000.0] },
+  { offset = 0x08, type = "u8", name = "track_actor", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x09, type = "u8", name = "track_player", range = [0.0, 2.0], special = [0, 1, 2] },
+  { offset = 0x0A, type = "u8", name = "turn_mode", range = [0.0, 3.0], special = [0, 1, 2, 3] },
+  { offset = 0x10, type = "i32", name = "link_number", special = [0, 1, -1] },
+  { offset = 0x14, type = "f32", name = "age", range = [0.0, 10.0], special = [0.0, 1.0] },
+  { offset = 0x18, type = "f32[3]", name = "last_position", range = [-100.0, 100.0], special = [0.0, -0.0] },
+  { offset = 0x24, type = "f32", name = "distance", range = [0.0, 6000.0], special = [0.0, 4999.9995, 5000.0, 5000.0005, 4990.0, 5010.0] },
+  { offset = 0x28, type = "u8", name = "skip_move", range = [0.0, 1.0], special = [0, 1] },
+]
+
+# ---- state ----
+
+[[state]]
+name = "frame_delta"
+global = "D_8012C760"
+type = "f32"
+range = [0.0, 0.05]
+special = [0.0, 0.01, 0.016666668, 0.033333335, 0.050000004]
+
+[[state]]
+name = "pending_deletes"
+global = "D_80135A50"
+type = "i32"
+range = [-3.0, 20.0]
+special = [-1, 0, 1, 2]
+
+# ---- functions ----
+
+[[function]]
+original = "func_80800000_chstinger"
+rust = "spawn_impact_effect"
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+allow = ["func_800EFA98", "func_800EE780", "func_800EF04C", "sqrtf", "func_800EFA20", "func_800EF334", "func_800EFE50", "func_800EE7F8", "func_800EFD24", "func_8010A5B0", "func_800EF214", "vector_at", "func_8010A570", "func_8010A590", "func_8010A610", "func_80106790", "sumissilehome_entrypoint_0", "sumissilehome_entrypoint_1", "sumissilehome_entrypoint_3", "sumissilehome_entrypoint_4", "_subaddielink_entrypoint_0", "_subaddielink_entrypoint_2", "_subaddielink_entrypoint_4", "subaddielink_entrypoint_0", "subaddielink_entrypoint_2", "subaddielink_entrypoint_4"]
+stubs = [
+  { callee = "func_800B5BE4", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "func_800BABB8", args = ["u32", "f32[3]", "f32[3]", "f32", "ptr"], returns = "u32", value = "random" },
+  { callee = "func_800DC178", args = ["f32", "f32"], returns = "f32", value = "random" },
+  { callee = "func_800BA930", args = ["u32", "i16", "i16", "i16", "i16", "i16", "i16"] },
+  { callee = "func_800BA22C", args = ["u32", "i32"] },
+  { callee = "func_800BBCB8", args = ["f32[3]", "ptr", "f32", "i32", "ptr"] },
+]
+traps = "float_to_int"
+b10 = "The vector helpers scale, add and normalise the positions and directions: a component just above the smallest normal float gives a subnormal intermediate, which the console flushes and the port keeps (B-10, docs/DEVIATIONS.md §5). The positions and directions are world values."
+notes = "The impact's effect, when the actor was drawn this frame: a burst against the flight direction, a puff behind and a second emitter."
+
+[[function]]
+original = "func_8080015C_chstinger"
+rust = "set_stinger_phase"
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "phase", type = "i32", range = [0.0, 4.0], special = [0, 1, 2, 3, 4] },
+]
+allow = ["func_80800000_chstinger", "func_800EFA98", "func_800EE780", "func_800EF04C", "sqrtf", "func_800EFA20", "func_800EF334", "func_800EFE50", "func_800EE7F8", "func_800EFD24", "func_8010A5B0", "func_800EF214", "vector_at", "func_8010A570", "func_8010A590", "func_8010A610", "func_80106790", "sumissilehome_entrypoint_0", "sumissilehome_entrypoint_1", "sumissilehome_entrypoint_3", "sumissilehome_entrypoint_4", "_subaddielink_entrypoint_0", "_subaddielink_entrypoint_2", "_subaddielink_entrypoint_4", "subaddielink_entrypoint_0", "subaddielink_entrypoint_2", "subaddielink_entrypoint_4"]
+stubs = [
+  { callee = "func_80100094", args = ["ptr", "i32"], returns = "ptr" },
+  { callee = "func_80101FDC", args = ["ptr", "i32"] },
+  { callee = "func_800CB840", args = ["i32", "ptr"] },
+  { callee = "func_80109BEC", args = ["f32[3]", "f32", "i32", "i32", "i32", "ptr"] },
+  { callee = "func_800CB870" },
+  { callee = "func_800B5BE4", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "func_800BABB8", args = ["u32", "f32[3]", "f32[3]", "f32", "ptr"], returns = "u32", value = "random" },
+  { callee = "func_800DC178", args = ["f32", "f32"], returns = "f32", value = "random" },
+  { callee = "func_800BA930", args = ["u32", "i16", "i16", "i16", "i16", "i16", "i16"] },
+  { callee = "func_800BA22C", args = ["u32", "i32"] },
+  { callee = "func_800BBCB8", args = ["f32[3]", "ptr", "f32", "i32", "ptr"] },
+]
+traps = "float_to_int"
+b10 = "The vector helpers scale, add and normalise the positions and directions: a component just above the smallest normal float gives a subnormal intermediate, which the console flushes and the port keeps (B-10, docs/DEVIATIONS.md §5). The positions and directions are world values."
+notes = "A phase change: the kind's table starts it (a stub that changes nothing), then the phase in force is acted on: flying skips the next move, impact hits the markers around and plays the effect."
+
+[[function]]
+original = "func_80800218_chstinger"
+rust = "face_velocity"
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+allow = ["func_800F1A88", "sqrtf", "func_80013B70", "func_80013ABC", "func_800EFA20", "func_800EF334", "func_800EFE50", "func_800EE7F8", "func_800EFD24", "func_8010A5B0", "func_800EF214", "vector_at", "func_8010A570", "func_8010A590", "func_8010A610", "func_80106790", "sumissilehome_entrypoint_0", "sumissilehome_entrypoint_1", "sumissilehome_entrypoint_3", "sumissilehome_entrypoint_4", "_subaddielink_entrypoint_0", "_subaddielink_entrypoint_2", "_subaddielink_entrypoint_4", "subaddielink_entrypoint_0", "subaddielink_entrypoint_2", "subaddielink_entrypoint_4"]
+traps = "float_to_int"
+b10 = "The vector helpers scale, add and normalise the positions and directions: a component just above the smallest normal float gives a subnormal intermediate, which the console flushes and the port keeps (B-10, docs/DEVIATIONS.md §5). The positions and directions are world values."
+notes = "Turns the stinger along its flight: pitch against the climb, yaw with the heading."
+
+[[function]]
+original = "func_8080025C_chstinger"
+rust = "stinger_on_remove"
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+allow = []
+notes = "The kind's removal hook: the original's function is empty."
+
+[[function]]
+original = "func_80800264_chstinger"
+rust = "find_target_player"
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "direction", type = "f32[3]", range = [-100.0, 100.0], special = [0.0] },
+]
+returns = "i32"
+allow = ["func_800EEB40", "func_800F0734", "func_800EE7F8", "sqrtf", "func_800EFA20", "func_800EFA4C", "func_800EFB24", "func_800EFC7C", "func_800EF04C", "func_800EF334", "func_800EFE50", "func_800EFD24", "func_8010A5B0", "func_800EF214", "vector_at", "func_8010A570", "func_8010A590", "func_8010A610", "func_80106790", "sumissilehome_entrypoint_0", "sumissilehome_entrypoint_1", "sumissilehome_entrypoint_3", "sumissilehome_entrypoint_4", "_subaddielink_entrypoint_0", "_subaddielink_entrypoint_2", "_subaddielink_entrypoint_4", "subaddielink_entrypoint_0", "subaddielink_entrypoint_2", "subaddielink_entrypoint_4"]
+stubs = [
+  { callee = "func_80100094", args = ["ptr", "i32"], returns = "ptr" },
+  { callee = "func_800F5898", args = [], returns = "i32", value = "random" },
+  { callee = "func_800F6438", args = ["i32"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "func_800F5A00", args = ["u32", { out = "f32[3]", range = [-100.0, 100.0], special = [0.0] }], per_call = 8 },
+]
+b10 = "The vector helpers scale, add and normalise the positions and directions: a component just above the smallest normal float gives a subnormal intermediate, which the console flushes and the port keeps (B-10, docs/DEVIATIONS.md §5). The positions and directions are world values."
+notes = "The nearest other player in the cone ahead of the stinger, with the direction to them; the slot or -1."
+
+[[function]]
+original = "func_808003B0_chstinger"
+rust = "hit_players"
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+returns = "i32"
+allow = ["func_80800264_chstinger", "func_800EEB40", "func_800F0734", "func_800EE7F8", "sqrtf", "func_800EFA20", "func_800EFA4C", "func_800EFB24", "func_800EFC7C", "func_800EF04C", "func_800EF334", "func_800EFE50", "func_800EFD24", "func_8010A5B0", "func_800EF214", "vector_at", "func_8010A570", "func_8010A590", "func_8010A610", "func_80106790", "sumissilehome_entrypoint_0", "sumissilehome_entrypoint_1", "sumissilehome_entrypoint_3", "sumissilehome_entrypoint_4", "_subaddielink_entrypoint_0", "_subaddielink_entrypoint_2", "_subaddielink_entrypoint_4", "subaddielink_entrypoint_0", "subaddielink_entrypoint_2", "subaddielink_entrypoint_4"]
+stubs = [
+  { callee = "func_800EA068", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_80100094", args = ["ptr", "i32"], returns = "ptr" },
+  { callee = "func_800F5898", args = [], returns = "i32", value = "random" },
+  { callee = "func_800F6438", args = ["i32"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "func_800F5A00", args = ["u32", { out = "f32[3]", range = [-100.0, 100.0], special = [0.0] }], per_call = 8 },
+  { callee = "func_800F7A7C", args = ["i32", "i32", "i32", "i32", "f32[3]"] },
+]
+b10 = "The vector helpers scale, add and normalise the positions and directions: a component just above the smallest normal float gives a subnormal intermediate, which the console flushes and the port keeps (B-10, docs/DEVIATIONS.md §5). The positions and directions are world values."
+notes = "On maps where players hit players, shoots the player in the cone."
+
+[[function]]
+original = "func_80800420_chstinger"
+rust = "stinger_update"
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+allow = ["func_800D8FF8", "func_8010A590", "func_8010A570", "func_800FFAB0", "func_800136D0", "func_800EEAD4", "func_800EE7F8", "func_800F1A88", "func_80800218_chstinger", "func_8080015C_chstinger", "func_80800000_chstinger", "func_808003B0_chstinger", "func_80800264_chstinger", "func_800EEB40", "func_800F0734", "func_800EFA98", "func_800EE780", "func_800EF04C", "sqrtf", "func_80013B70", "func_80013ABC", "func_800EFA20", "func_800EFA4C", "func_800EFB24", "func_800EFC7C", "func_800EF334", "func_800EFE50", "func_800EFD24", "func_8010A5B0", "func_800EF214", "vector_at", "func_8010A610", "func_80106790", "sumissilehome_entrypoint_0", "sumissilehome_entrypoint_1", "sumissilehome_entrypoint_3", "sumissilehome_entrypoint_4", "_subaddielink_entrypoint_0", "_subaddielink_entrypoint_2", "_subaddielink_entrypoint_4", "subaddielink_entrypoint_0", "subaddielink_entrypoint_2", "subaddielink_entrypoint_4"]
+stubs = [
+  { callee = "func_80100094", args = ["ptr", "i32"], returns = "ptr" },
+  { callee = "sumissilehome_entrypoint_6", args = ["ptr", "ptr"] },
+  { callee = "func_8010B990", args = ["ptr", "i32"], returns = "i32", value = "random" },
+  { callee = "func_8010AA78", args = [{ out = "f32[3]", range = [-100.0, 100.0], special = [0.0] }] },
+  { callee = "func_80103014", args = ["ptr"] },
+  { callee = "func_800CB840", args = ["i32", "ptr"] },
+  { callee = "func_800CD820", args = ["ptr", "f32[3]", "f32[3]", "f32"], returns = "ptr", object = { type = "Marker*", nullable = true } },
+  { callee = "func_800CB870" },
+  { callee = "func_80101FDC", args = ["ptr", "i32"] },
+  { callee = "func_80109BEC", args = ["f32[3]", "f32", "i32", "i32", "i32", "ptr"] },
+  { callee = "func_800EA068", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F5898", args = [], returns = "i32", value = "random" },
+  { callee = "func_800F6438", args = ["i32"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "func_800F5A00", args = ["u32", { out = "f32[3]", range = [-100.0, 100.0], special = [0.0] }], per_call = 8 },
+  { callee = "func_800F7A7C", args = ["i32", "i32", "i32", "i32", "f32[3]"] },
+  { callee = "func_800B5BE4", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "func_800BABB8", args = ["u32", "f32[3]", "f32[3]", "f32", "ptr"], returns = "u32", value = "random" },
+  { callee = "func_800DC178", args = ["f32", "f32"], returns = "f32", value = "random" },
+  { callee = "func_800BA930", args = ["u32", "i16", "i16", "i16", "i16", "i16", "i16"] },
+  { callee = "func_800BA22C", args = ["u32", "i32"] },
+  { callee = "func_800BBCB8", args = ["f32[3]", "ptr", "f32", "i32", "ptr"] },
+]
+traps = "float_to_int"
+b10 = "The vector helpers scale, add and normalise the positions and directions: a component just above the smallest normal float gives a subnormal intermediate, which the console flushes and the port keeps (B-10, docs/DEVIATIONS.md §5). The positions and directions are world values."
+notes = "A flying stinger homes (not on its first frame), moves, spins and sweeps for markers; a wall, a marker, a long flight or a player in the cone ends it with an impact; an impact is removed; then the age, the distance and the last position are brought up."
+
+[[function]]
+original = "chstinger_entrypoint_0"
+rust = "spawn_stinger"
+inputs = [
+  { name = "muzzle", type = "f32[3]", range = [-100.0, 100.0], special = [0.0, -0.0] },
+  { name = "origin", type = "f32[3]", range = [-100.0, 100.0], special = [0.0, -0.0] },
+  { name = "direction", type = "f32[3]", range = [-2000.0, 2000.0], special = [0.0, -0.0] },
+  { name = "range", type = "f32", range = [0.0, 6000.0], special = [0.0, 3000.0] },
+  { name = "slot", type = "i32", range = [-1.0, 8.0], special = [-1, 0, 1, 7, 8, 255, 256] },
+]
+returns = "ptr"
+allow = ["func_800F1A88", "func_80013B70", "func_80013ABC", "func_800EFA98", "func_800EF04C", "func_800EFB24", "func_800EF368", "func_800EE7F8", "func_80800218_chstinger", "func_80800000_chstinger", "func_8080015C_chstinger", "func_8010A570", "func_800EE780", "_sumissilehome_entrypoint_0", "_sumissilehome_entrypoint_1", "_sumissilehome_entrypoint_3", "_sumissilehome_entrypoint_4", "sqrtf", "func_800EFA20", "func_800EF334", "func_800EFE50", "func_800EFD24", "func_8010A5B0", "func_800EF214", "vector_at", "func_8010A590", "func_8010A610", "func_80106790", "sumissilehome_entrypoint_0", "sumissilehome_entrypoint_1", "sumissilehome_entrypoint_3", "sumissilehome_entrypoint_4", "_subaddielink_entrypoint_0", "_subaddielink_entrypoint_2", "_subaddielink_entrypoint_4", "subaddielink_entrypoint_0", "subaddielink_entrypoint_2", "subaddielink_entrypoint_4"]
+stubs = [
+  { callee = "func_800C6A7C", args = ["f32[3]", { inout = "f32[3]", range = [-100.0, 100.0] }, { out = "f32[3]", range = [-1.0, 1.0] }, "u32"], returns = "i32", value = "random_bool" },
+  { callee = "func_80108474", args = ["i32", "f32[3]", "i32"], returns = "ptr", object = { type = "Actor*", name = "spawned" } },
+  { callee = "func_80100094", args = ["ptr", "i32"], returns = "ptr" },
+  { callee = "func_800EA068", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "sumissilehome_entrypoint_5", args = ["ptr", "ptr", "f32", "f32"] },
+  { callee = "func_80101FDC", args = ["ptr", "i32"] },
+  { callee = "func_800CB840", args = ["i32", "ptr"] },
+  { callee = "func_80109BEC", args = ["f32[3]", "f32", "i32", "i32", "i32", "ptr"] },
+  { callee = "func_800CB870" },
+  { callee = "func_800B5BE4", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "func_800BABB8", args = ["u32", "f32[3]", "f32[3]", "f32", "ptr"], returns = "u32", value = "random" },
+  { callee = "func_800DC178", args = ["f32", "f32"], returns = "f32", value = "random" },
+  { callee = "func_800BA930", args = ["u32", "i16", "i16", "i16", "i16", "i16", "i16"] },
+  { callee = "func_800BA22C", args = ["u32", "i32"] },
+  { callee = "func_800BBCB8", args = ["f32[3]", "ptr", "f32", "i32", "ptr"] },
+]
+traps = "float_to_int"
+b10 = "The vector helpers scale, add and normalise the positions and directions: a component just above the smallest normal float gives a subnormal intermediate, which the console flushes and the port keeps (B-10, docs/DEVIATIONS.md §5). The positions and directions are world values."
+notes = "Spawns a stinger 30 ahead of the muzzle, pulled back from a wall, flying along the direction and homing for the player slot; returns its marker."
+
+[[function]]
+original = "func_80800774_chstinger"
+rust = "stinger_on_message"
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "message", type = "i32", range = [0.0, 300.0], special = [0, 0x95, 0x94, 0x96, -1] },
+  { name = "argument", type = "i32", special = [0, 1, -1] },
+]
+returns = "i32"
+allow = ["func_80109EEC"]
+notes = "The activation makes the stinger ignore hit source 16; the reply is 1 for it and 0 for any other message."

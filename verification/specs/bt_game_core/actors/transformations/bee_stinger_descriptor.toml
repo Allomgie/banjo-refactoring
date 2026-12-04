@@ -1,0 +1,22 @@
+# Harness specification for the descriptor of overlays/ch/stinger.c (docs/VERIFICATION.md §4; wave 4d unit t2/bee):
+# the getter chstinger_entrypoint_1 returns the address of the kind's descriptor (D_80800870_chstinger).
+#
+# The runner's overlay sweep (i20) runs every function of a file that names its overlay once at the link address
+# and once relocated and compares the observations as they are; an address that moves with the overlay differs by
+# design. So this file lists the overlay in `overlays` (relocated, I20) and the candidate names the address from
+# the relocated overlay's start.
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+module = "bt_game_core::actors::transformations::bee::stinger"
+tu = "overlays/ch/stinger.c"
+overlays = ["chstinger"]
+verification = "snapshot"
+callees = "tu"
+cases = 20
+
+[[function]]
+original = "chstinger_entrypoint_1"
+rust = "stinger_entry"
+returns = "ptr"
+inputs = []
+notes = "The descriptor's address (the adapter checks the port's hooks)."
