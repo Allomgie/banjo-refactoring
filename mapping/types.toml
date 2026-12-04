@@ -29071,3 +29071,105 @@ origin = []
 source = "porter"
 confidence = "medium"
 summary = "The torpedo burst's state byte (+0x5D of the block): READY (1) waits for a queued torpedo, FIRING (2) fires a burst; the readers test only those two values."
+
+# Wave 4d l2/anim_seq: new types of subsystems::cutscene (the five cue newtypes are declared minimally for unit l2/anim_cues, which adds their constants and methods)
+
+[[type]]
+name = "CueAction"
+module = "bt_game::subsystems::cutscene::anim_seq"
+kind = "enum"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "What an animation event does when it fires: the eleven callbacks an `AnSeqElement` stores (map part, sky part, step message, clear slot, camera shake, audio, fx, lights, set slot, random slot, random duration), each with its words as typed fields (4d l2/anim_seq)."
+
+[[type]]
+name = "AnimEvent"
+module = "bt_game::subsystems::cutscene::anim_seq"
+kind = "struct"
+size = "unknown"
+origin = ["src/overlays/an/seq.c:AnSeqElement"]
+source = "decomp"
+confidence = "medium"
+summary = "An event of an animation sequence: the animation time (none: every frame), the delay in frames and the action; the mark byte is not kept (4d l2/anim_seq)."
+
+[[type]]
+name = "AnimSequence"
+module = "bt_game::subsystems::cutscene::anim_seq"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The event list of a cutscene character (the original's handle and vector of `AnSeqElement`); a holder keeps `Option<AnimSequence>`, `None` is the handle 0 (4d l2/anim_seq)."
+
+[[type]]
+name = "AnimSeqState"
+module = "bt_game::subsystems::cutscene::anim_seq"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The global `B_80800490_anseq` of `overlays/an/seq.c`: the delay the next push stores, held in `Cutscenes::anim_seq`; the last pushed event is not kept (4d l2/anim_seq)."
+
+[[type]]
+name = "AnimSlots"
+module = "bt_game::subsystems::cutscene::anim_sequence"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "Block 0 of a cutscene character (0xFC bytes of `overlays/ch/anim.c`): the event list, the 60 part selectors, the cue character and the animation of the last frame (4d l2/anim_seq)."
+
+[[type]]
+name = "CueCharacter"
+module = "bt_game::subsystems::cutscene::intro::anim_cues"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The cue character of the animation cue table (`overlays/in/antab.c`), declared minimally by 4d l2/anim_seq; l2/anim_cues adds its constants and methods."
+
+[[type]]
+name = "ShakePreset"
+module = "bt_game::subsystems::cutscene::intro::anim_cues"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The camera-shake preset a cue names (`overlays/in/antab.c`), declared minimally by 4d l2/anim_seq; l2/anim_cues adds its constants and methods."
+
+[[type]]
+name = "AudioTarget"
+module = "bt_game::subsystems::cutscene::intro::cue_drivers"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The target of an audio cue (`overlays/in/drv_audio.c`), declared minimally by 4d l2/anim_seq; l2/anim_cues adds its constants and methods."
+
+[[type]]
+name = "FxCue"
+module = "bt_game::subsystems::cutscene::intro::cue_drivers"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The effect of an fx cue (`overlays/in/drv_fx.c`), declared minimally by 4d l2/anim_seq; l2/anim_cues adds its constants and methods."
+
+[[type]]
+name = "LightCommand"
+module = "bt_game::subsystems::cutscene::intro::cue_drivers"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The command of a lights cue (`overlays/in/drv_lights.c`), declared minimally by 4d l2/anim_seq; l2/anim_cues adds its constants and methods."

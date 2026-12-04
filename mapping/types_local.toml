@@ -4,7 +4,7 @@
 
 decomp_commit = "3b88d228422c90f43051d76cdeb2c30d6eb7e2f3"
 definitions = 3515
-counts = { alias = 673, anonymous = 187, canonical = 390, cast_view = 18, kind_state = 7, layout = 3, local_data = 36, private = 2008, shared = 193 }
+counts = { alias = 673, anonymous = 187, canonical = 391, cast_view = 18, kind_state = 7, layout = 3, local_data = 36, private = 2007, shared = 193 }
 
 local = [
   { file = "include/bs.h", line = 6, name = "BsScriptType", kind = "enum", size = 0x4, class = "canonical", of = "StateScriptKind", module = "unknown", basis = "types.toml" },
@@ -1349,7 +1349,7 @@ local = [
   { file = "src/core2/baphysics.c", line = 58, name = "S_9B450", kind = "struct", size = 0x50, class = "private", module = "bt_game::actors::player::movement", split_tu = true, basis = "no evidence that it views a shared type" },
   { file = "src/core2/baphysics.c", line = 69, name = "LocalState_8009B590", kind = "struct", size = 0x54, class = "private", module = "bt_game::actors::player::movement", split_tu = true, basis = "no evidence that it views a shared type" },
   { file = "src/core2/bastatetimer.c", line = 8, name = "BaStateTimerX", kind = "struct", size = 0x9, class = "layout", of = "StateCountdownTimer", module = "bt_game::actors::player::state_machine", basis = "3 fields match the header type exactly" },
-  { file = "src/overlays/an/seq.c", line = 7, name = "AnSeqElement", kind = "struct", size = 0x1C, class = "private", module = "bt_game::subsystems::cutscene::anim_seq", basis = "no evidence that it views a shared type" },
+  { file = "src/overlays/an/seq.c", line = 7, name = "AnSeqElement", kind = "struct", size = 0x1C, class = "canonical", of = "AnimEvent", module = "bt_game::subsystems::cutscene::anim_seq", basis = "types.toml" },
   { file = "src/overlays/an/seq.c", line = 19, kind = "struct", size = 0x8, class = "anonymous", module = "bt_game::subsystems::cutscene::anim_seq", basis = "no name; part of another definition or a variable" },
   { file = "src/overlays/ba/alarm.h", line = 6, name = "BaAlarm", kind = "struct", size = 0x2, class = "canonical", of = "TimerAlarm", module = "unknown", basis = "types.toml" },
   { file = "src/overlays/ba/anim.h", line = 8, name = "BaAnimUpdateType", kind = "enum", size = 0x4, class = "canonical", of = "PlayerAnimUpdateMode", module = "unknown", basis = "types.toml" },

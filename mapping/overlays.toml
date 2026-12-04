@@ -24,12 +24,11 @@ summary = "Animation-synchronised event sequence ('anseq'): a vector of timed en
 confidence = "medium"
 evidence = "Uses vector.c (vector_clear/begin/end, func_800B2A58 push, func_800B2DC0 new) and core1/1E32FE0 movable handles (func_8001B668/798/754); anctrl_isAt in entrypoint_8. Only callers: overlays/ch/anim.c, overlays/ch/intro/char.c and overlays/in/antab.c, i.e. the intro/cutscene character animation tables, nothing in gameplay."
 merge_with = []
-rust_notes = "Entries become `struct AnimEvent { at: f32 (or Always), delay: u8, action: Box<dyn FnMut()> }` in a Vec; the argc switch and fn-pointer casts disappear into closures. The global B_80800490 (pending delay + last pushed entry for entrypoint_1/7) becomes a builder API. Handle table/defrag plumbing is dropped."
+rust_notes = "Entries become `struct AnimEvent { at: f32 (or Always), delay: u8, action: Box<dyn FnMut()> }` in a Vec; the argc switch and fn-pointer casts disappear into closures. The global B_80800490 (pending delay + last pushed entry for entrypoint_1/7) becomes a builder API. Handle table/defrag plumbing is dropped. Ported in wave 4d (l2/anim_seq) as `subsystems::cutscene::anim_seq`: the closed enum `CueAction` (the eleven callbacks), `AnimEvent`, the list `AnimSequence` (an owned value, the handle is `Option`), the push `push_anim_event` (also for `anseq_entrypoint_2` to `_4`), `fire`, `run_anim_sequence` and the pending delay `Cutscenes::anim_seq`; the mark byte (`anseq_entrypoint_1`, `_9`) is dropped; spec `cutscene_anim_seq.toml` (10 entries)."
 asm_only = []
 open_questions = "Could also live in bt_render::animation as a generic AnimCtrl event hook; decide when ch/anim.c and in/antab.c are mapped (they likely belong to the same module)."
-status = "planned"
+status = "ported"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::subsystems::cutscene::anim_seq"
@@ -4539,12 +4538,11 @@ summary = "Animation-sequence helper for scripted (cutscene/intro) characters. I
 confidence = "medium"
 evidence = "Callers: overlays/ch/intro/char.c (entrypoints 1, 6, 7, 8, 9) and overlays/in/antab.c (entrypoint 4). Callees: _anseq_entrypoint_0/2/3/5/6/8/9 (overlays/an/seq.c), _inantab_entrypoint_4, actor local data func_80100074/func_80100094 (1ED8C80), anim-ctrl func_80104248 (1EDDA60), func_801022E4 (actor animation id, 1EDB4D0)."
 merge_with = ["overlays/an/seq.c"]
-rust_notes = "Becomes a component: struct AnimSequence { seq: Option<SeqHandle>, slots: [i32; 60], table: Option<..>, last_anim: i32 }. The callback entrypoints (0/1/2) become closures or an enum of slot writes that the sequence player calls."
+rust_notes = "Becomes a component: struct AnimSequence { seq: Option<SeqHandle>, slots: [i32; 60], table: Option<..>, last_anim: i32 }. The callback entrypoints (0/1/2) become closures or an enum of slot writes that the sequence player calls. Ported in wave 4d (l2/anim_seq) as `subsystems::cutscene::anim_sequence`: block 0 `AnimSlots`, the slot actions `clear_slot`, `set_anim_slot` and `random_slot`, `init_anim_sequence`, `free_anim_sequence`, `apply_anim_slots` and `update_anim_sequence`, with the narrow trait `AnimSlotServices`; the three registrations are `anim_seq::push_anim_event` with a slot action; spec `cutscene_anim_sequence.toml` (10 entries)."
 asm_only = []
 open_questions = "Whether an/seq is cutscene-only or also used in gameplay decides between subsystems::cutscene and actors::framework. Both callers are intro/cutscene code."
-status = "planned"
+status = "ported"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::subsystems::cutscene::anim_sequence"

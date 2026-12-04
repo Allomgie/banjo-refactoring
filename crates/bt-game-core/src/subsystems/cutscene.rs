@@ -127,6 +127,8 @@ pub struct Cutscenes {
     pub director: director::CutsceneDirector,
     /// The intro's clock (`D_80127194` +0x43C to +0x44B; leaf `intro_sync`).
     pub intro_clock: intro_sync::IntroClock,
+    /// The pending delay of the next event pushed (`B_80800490_anseq`; leaf `anim_seq`).
+    pub anim_seq: anim_seq::AnimSeqState,
 }
 
 /// The state trait \[fixed 4b F14\].
