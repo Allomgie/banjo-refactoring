@@ -23169,17 +23169,6 @@ confidence = "medium"
 summary = "T9 fixed, 4b T31; the fields group 1's functions touch are named. The game's block `D_80127630` (0x20 bytes)."
 
 [[type]]
-name = "MapStateStore"
-module = "bt_game::world::manager"
-kind = "struct"
-size = "unknown"
-origin = []
-globals = ["D_80127194"]
-source = "decomp"
-confidence = "medium"
-summary = "A leaf's record: what the maps of a level keep (`D_80127194`; 4d L7 `map_state_store`, T9). **Provisional declaration of wave 4b's step K0-D** (R-field, P4-04: Q-4dL7-7): the owner is 4d's leaf, which completes it."
-
-[[type]]
 name = "WorldManager"
 module = "bt_game::world::manager"
 kind = "struct"
@@ -29292,3 +29281,26 @@ origin = []
 source = "decomp"
 confidence = "high"
 summary = "T5 fixed: the map table (D_80800210_gcsectionDll, ROM content of the overlay gcsectionDll): row 0 is a header the lookup skips, the search ends at the first row of map 0; a MapRecordRef is the row's index."
+
+# Wave 4d unit l7/map_state_store: the slots and the snapshot (MapStateStore completes 4b's provisional declaration).
+
+[[type]]
+name = "MapStateStore"
+module = "bt_game::world::manager::map_state_store"
+kind = "struct"
+size = 0x428
+origin = []
+globals = ["D_80127194"]
+source = "decomp"
+confidence = "high"
+summary = "One slot per map from 0xA0 to 0x1A9 (`Vec<Option<MapSnapshot>>`, 0x10A slots): the words 1 to 0x10A of `D_80127194`, pointers to heap blocks in the original. Word 0 and the word behind the slots belong to other leaves."
+
+[[type]]
+name = "MapSnapshot"
+module = "bt_game::world::manager::map_state_store"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "What a map keeps while the player is elsewhere (`overlays/co/sectionstor.c`): the progress word and the bytes the collectibles' and the actors' owners write in their own layout (the original's heap block: word 0, then the collectibles, then the actors from the next 16-byte boundary)."

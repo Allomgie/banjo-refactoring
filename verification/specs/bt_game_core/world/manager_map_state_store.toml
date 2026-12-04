@@ -1,0 +1,355 @@
+# Harness specification for bt_game_core::world::manager::map_state_store
+# (plan l7/map_state_store.md; docs/VERIFICATION.md §4).
+#
+# overlays/co/sectionstor.c (overlay cosectionstor): the slots in which the
+# maps of a level keep their state. The slots are words 1 to 0x10A of
+# D_80127194: heap blocks the port holds as MapSnapshot values. The state
+# block `slots` declares the whole stretch, word 0 and the word behind the
+# slots (the warp lock of another leaf) as plain words that the functions
+# must leave alone, and the slots as nullable pointers to a 16-byte block (a
+# snapshot's first words: the progress word at +0). The served heap
+# (alloc/free of the original's heap functions) is compared in order, the
+# way the adapter reports it. The collectibles', the actors' and the
+# progress word's functions are stubs; the two that hand a block back
+# return an object of the case, which the original then keeps in the slot.
+#
+# cosectionstor_entrypoint_2 (the defragmentation) is dropped (D-20).
+
+module = "bt_game_core::world::manager::map_state_store"
+tu = "overlays/co/sectionstor.c"
+overlays = ["cosectionstor"]
+verification = "snapshot"
+callees = "function"
+cases = 1000
+
+[heap]
+alloc = "heap_alloc"
+realloc = "heap_realloc"
+free = "heap_free"
+
+[[layout]]
+name = "SlotBlock"
+size = 16
+fields = [
+  { offset = 0, type = "i32", name = "progress", range = "any", special = [0, 1, -1, 0x7FFFFFFF] },
+  { offset = 4, type = "u32", name = "w1", range = "any" },
+  { offset = 8, type = "u32", name = "w2", range = "any" },
+  { offset = 12, type = "u32", name = "w3", range = "any" },
+]
+
+[[layout]]
+name = "Slots"
+size = 0x430
+fields = [
+  { offset = 0, type = "u32", name = "word0", range = "any", special = [0, 1] },
+  { offset = 4, type = "ptr", name = "s0", points_to = "SlotBlock", nullable = true },
+  { offset = 8, type = "ptr", name = "s1", points_to = "SlotBlock", nullable = true },
+  { offset = 12, type = "ptr", name = "s2", points_to = "SlotBlock", nullable = true },
+  { offset = 16, type = "ptr", name = "s3", points_to = "SlotBlock", nullable = true },
+  { offset = 20, type = "ptr", name = "s4", points_to = "SlotBlock", nullable = true },
+  { offset = 24, type = "ptr", name = "s5", points_to = "SlotBlock", nullable = true },
+  { offset = 28, type = "ptr", name = "s6", points_to = "SlotBlock", nullable = true },
+  { offset = 32, type = "ptr", name = "s7", points_to = "SlotBlock", nullable = true },
+  { offset = 36, type = "ptr", name = "s8", points_to = "SlotBlock", nullable = true },
+  { offset = 40, type = "ptr", name = "s9", points_to = "SlotBlock", nullable = true },
+  { offset = 44, type = "ptr", name = "s10", points_to = "SlotBlock", nullable = true },
+  { offset = 48, type = "ptr", name = "s11", points_to = "SlotBlock", nullable = true },
+  { offset = 52, type = "ptr", name = "s12", points_to = "SlotBlock", nullable = true },
+  { offset = 56, type = "ptr", name = "s13", points_to = "SlotBlock", nullable = true },
+  { offset = 60, type = "ptr", name = "s14", points_to = "SlotBlock", nullable = true },
+  { offset = 64, type = "ptr", name = "s15", points_to = "SlotBlock", nullable = true },
+  { offset = 68, type = "ptr", name = "s16", points_to = "SlotBlock", nullable = true },
+  { offset = 72, type = "ptr", name = "s17", points_to = "SlotBlock", nullable = true },
+  { offset = 76, type = "ptr", name = "s18", points_to = "SlotBlock", nullable = true },
+  { offset = 80, type = "ptr", name = "s19", points_to = "SlotBlock", nullable = true },
+  { offset = 84, type = "ptr", name = "s20", points_to = "SlotBlock", nullable = true },
+  { offset = 88, type = "ptr", name = "s21", points_to = "SlotBlock", nullable = true },
+  { offset = 92, type = "ptr", name = "s22", points_to = "SlotBlock", nullable = true },
+  { offset = 96, type = "ptr", name = "s23", points_to = "SlotBlock", nullable = true },
+  { offset = 100, type = "ptr", name = "s24", points_to = "SlotBlock", nullable = true },
+  { offset = 104, type = "ptr", name = "s25", points_to = "SlotBlock", nullable = true },
+  { offset = 108, type = "ptr", name = "s26", points_to = "SlotBlock", nullable = true },
+  { offset = 112, type = "ptr", name = "s27", points_to = "SlotBlock", nullable = true },
+  { offset = 116, type = "ptr", name = "s28", points_to = "SlotBlock", nullable = true },
+  { offset = 120, type = "ptr", name = "s29", points_to = "SlotBlock", nullable = true },
+  { offset = 124, type = "ptr", name = "s30", points_to = "SlotBlock", nullable = true },
+  { offset = 128, type = "ptr", name = "s31", points_to = "SlotBlock", nullable = true },
+  { offset = 132, type = "ptr", name = "s32", points_to = "SlotBlock", nullable = true },
+  { offset = 136, type = "ptr", name = "s33", points_to = "SlotBlock", nullable = true },
+  { offset = 140, type = "ptr", name = "s34", points_to = "SlotBlock", nullable = true },
+  { offset = 144, type = "ptr", name = "s35", points_to = "SlotBlock", nullable = true },
+  { offset = 148, type = "ptr", name = "s36", points_to = "SlotBlock", nullable = true },
+  { offset = 152, type = "ptr", name = "s37", points_to = "SlotBlock", nullable = true },
+  { offset = 156, type = "ptr", name = "s38", points_to = "SlotBlock", nullable = true },
+  { offset = 160, type = "ptr", name = "s39", points_to = "SlotBlock", nullable = true },
+  { offset = 164, type = "ptr", name = "s40", points_to = "SlotBlock", nullable = true },
+  { offset = 168, type = "ptr", name = "s41", points_to = "SlotBlock", nullable = true },
+  { offset = 172, type = "ptr", name = "s42", points_to = "SlotBlock", nullable = true },
+  { offset = 176, type = "ptr", name = "s43", points_to = "SlotBlock", nullable = true },
+  { offset = 180, type = "ptr", name = "s44", points_to = "SlotBlock", nullable = true },
+  { offset = 184, type = "ptr", name = "s45", points_to = "SlotBlock", nullable = true },
+  { offset = 188, type = "ptr", name = "s46", points_to = "SlotBlock", nullable = true },
+  { offset = 192, type = "ptr", name = "s47", points_to = "SlotBlock", nullable = true },
+  { offset = 196, type = "ptr", name = "s48", points_to = "SlotBlock", nullable = true },
+  { offset = 200, type = "ptr", name = "s49", points_to = "SlotBlock", nullable = true },
+  { offset = 204, type = "ptr", name = "s50", points_to = "SlotBlock", nullable = true },
+  { offset = 208, type = "ptr", name = "s51", points_to = "SlotBlock", nullable = true },
+  { offset = 212, type = "ptr", name = "s52", points_to = "SlotBlock", nullable = true },
+  { offset = 216, type = "ptr", name = "s53", points_to = "SlotBlock", nullable = true },
+  { offset = 220, type = "ptr", name = "s54", points_to = "SlotBlock", nullable = true },
+  { offset = 224, type = "ptr", name = "s55", points_to = "SlotBlock", nullable = true },
+  { offset = 228, type = "ptr", name = "s56", points_to = "SlotBlock", nullable = true },
+  { offset = 232, type = "ptr", name = "s57", points_to = "SlotBlock", nullable = true },
+  { offset = 236, type = "ptr", name = "s58", points_to = "SlotBlock", nullable = true },
+  { offset = 240, type = "ptr", name = "s59", points_to = "SlotBlock", nullable = true },
+  { offset = 244, type = "ptr", name = "s60", points_to = "SlotBlock", nullable = true },
+  { offset = 248, type = "ptr", name = "s61", points_to = "SlotBlock", nullable = true },
+  { offset = 252, type = "ptr", name = "s62", points_to = "SlotBlock", nullable = true },
+  { offset = 256, type = "ptr", name = "s63", points_to = "SlotBlock", nullable = true },
+  { offset = 260, type = "ptr", name = "s64", points_to = "SlotBlock", nullable = true },
+  { offset = 264, type = "ptr", name = "s65", points_to = "SlotBlock", nullable = true },
+  { offset = 268, type = "ptr", name = "s66", points_to = "SlotBlock", nullable = true },
+  { offset = 272, type = "ptr", name = "s67", points_to = "SlotBlock", nullable = true },
+  { offset = 276, type = "ptr", name = "s68", points_to = "SlotBlock", nullable = true },
+  { offset = 280, type = "ptr", name = "s69", points_to = "SlotBlock", nullable = true },
+  { offset = 284, type = "ptr", name = "s70", points_to = "SlotBlock", nullable = true },
+  { offset = 288, type = "ptr", name = "s71", points_to = "SlotBlock", nullable = true },
+  { offset = 292, type = "ptr", name = "s72", points_to = "SlotBlock", nullable = true },
+  { offset = 296, type = "ptr", name = "s73", points_to = "SlotBlock", nullable = true },
+  { offset = 300, type = "ptr", name = "s74", points_to = "SlotBlock", nullable = true },
+  { offset = 304, type = "ptr", name = "s75", points_to = "SlotBlock", nullable = true },
+  { offset = 308, type = "ptr", name = "s76", points_to = "SlotBlock", nullable = true },
+  { offset = 312, type = "ptr", name = "s77", points_to = "SlotBlock", nullable = true },
+  { offset = 316, type = "ptr", name = "s78", points_to = "SlotBlock", nullable = true },
+  { offset = 320, type = "ptr", name = "s79", points_to = "SlotBlock", nullable = true },
+  { offset = 324, type = "ptr", name = "s80", points_to = "SlotBlock", nullable = true },
+  { offset = 328, type = "ptr", name = "s81", points_to = "SlotBlock", nullable = true },
+  { offset = 332, type = "ptr", name = "s82", points_to = "SlotBlock", nullable = true },
+  { offset = 336, type = "ptr", name = "s83", points_to = "SlotBlock", nullable = true },
+  { offset = 340, type = "ptr", name = "s84", points_to = "SlotBlock", nullable = true },
+  { offset = 344, type = "ptr", name = "s85", points_to = "SlotBlock", nullable = true },
+  { offset = 348, type = "ptr", name = "s86", points_to = "SlotBlock", nullable = true },
+  { offset = 352, type = "ptr", name = "s87", points_to = "SlotBlock", nullable = true },
+  { offset = 356, type = "ptr", name = "s88", points_to = "SlotBlock", nullable = true },
+  { offset = 360, type = "ptr", name = "s89", points_to = "SlotBlock", nullable = true },
+  { offset = 364, type = "ptr", name = "s90", points_to = "SlotBlock", nullable = true },
+  { offset = 368, type = "ptr", name = "s91", points_to = "SlotBlock", nullable = true },
+  { offset = 372, type = "ptr", name = "s92", points_to = "SlotBlock", nullable = true },
+  { offset = 376, type = "ptr", name = "s93", points_to = "SlotBlock", nullable = true },
+  { offset = 380, type = "ptr", name = "s94", points_to = "SlotBlock", nullable = true },
+  { offset = 384, type = "ptr", name = "s95", points_to = "SlotBlock", nullable = true },
+  { offset = 388, type = "ptr", name = "s96", points_to = "SlotBlock", nullable = true },
+  { offset = 392, type = "ptr", name = "s97", points_to = "SlotBlock", nullable = true },
+  { offset = 396, type = "ptr", name = "s98", points_to = "SlotBlock", nullable = true },
+  { offset = 400, type = "ptr", name = "s99", points_to = "SlotBlock", nullable = true },
+  { offset = 404, type = "ptr", name = "s100", points_to = "SlotBlock", nullable = true },
+  { offset = 408, type = "ptr", name = "s101", points_to = "SlotBlock", nullable = true },
+  { offset = 412, type = "ptr", name = "s102", points_to = "SlotBlock", nullable = true },
+  { offset = 416, type = "ptr", name = "s103", points_to = "SlotBlock", nullable = true },
+  { offset = 420, type = "ptr", name = "s104", points_to = "SlotBlock", nullable = true },
+  { offset = 424, type = "ptr", name = "s105", points_to = "SlotBlock", nullable = true },
+  { offset = 428, type = "ptr", name = "s106", points_to = "SlotBlock", nullable = true },
+  { offset = 432, type = "ptr", name = "s107", points_to = "SlotBlock", nullable = true },
+  { offset = 436, type = "ptr", name = "s108", points_to = "SlotBlock", nullable = true },
+  { offset = 440, type = "ptr", name = "s109", points_to = "SlotBlock", nullable = true },
+  { offset = 444, type = "ptr", name = "s110", points_to = "SlotBlock", nullable = true },
+  { offset = 448, type = "ptr", name = "s111", points_to = "SlotBlock", nullable = true },
+  { offset = 452, type = "ptr", name = "s112", points_to = "SlotBlock", nullable = true },
+  { offset = 456, type = "ptr", name = "s113", points_to = "SlotBlock", nullable = true },
+  { offset = 460, type = "ptr", name = "s114", points_to = "SlotBlock", nullable = true },
+  { offset = 464, type = "ptr", name = "s115", points_to = "SlotBlock", nullable = true },
+  { offset = 468, type = "ptr", name = "s116", points_to = "SlotBlock", nullable = true },
+  { offset = 472, type = "ptr", name = "s117", points_to = "SlotBlock", nullable = true },
+  { offset = 476, type = "ptr", name = "s118", points_to = "SlotBlock", nullable = true },
+  { offset = 480, type = "ptr", name = "s119", points_to = "SlotBlock", nullable = true },
+  { offset = 484, type = "ptr", name = "s120", points_to = "SlotBlock", nullable = true },
+  { offset = 488, type = "ptr", name = "s121", points_to = "SlotBlock", nullable = true },
+  { offset = 492, type = "ptr", name = "s122", points_to = "SlotBlock", nullable = true },
+  { offset = 496, type = "ptr", name = "s123", points_to = "SlotBlock", nullable = true },
+  { offset = 500, type = "ptr", name = "s124", points_to = "SlotBlock", nullable = true },
+  { offset = 504, type = "ptr", name = "s125", points_to = "SlotBlock", nullable = true },
+  { offset = 508, type = "ptr", name = "s126", points_to = "SlotBlock", nullable = true },
+  { offset = 512, type = "ptr", name = "s127", points_to = "SlotBlock", nullable = true },
+  { offset = 516, type = "ptr", name = "s128", points_to = "SlotBlock", nullable = true },
+  { offset = 520, type = "ptr", name = "s129", points_to = "SlotBlock", nullable = true },
+  { offset = 524, type = "ptr", name = "s130", points_to = "SlotBlock", nullable = true },
+  { offset = 528, type = "ptr", name = "s131", points_to = "SlotBlock", nullable = true },
+  { offset = 532, type = "ptr", name = "s132", points_to = "SlotBlock", nullable = true },
+  { offset = 536, type = "ptr", name = "s133", points_to = "SlotBlock", nullable = true },
+  { offset = 540, type = "ptr", name = "s134", points_to = "SlotBlock", nullable = true },
+  { offset = 544, type = "ptr", name = "s135", points_to = "SlotBlock", nullable = true },
+  { offset = 548, type = "ptr", name = "s136", points_to = "SlotBlock", nullable = true },
+  { offset = 552, type = "ptr", name = "s137", points_to = "SlotBlock", nullable = true },
+  { offset = 556, type = "ptr", name = "s138", points_to = "SlotBlock", nullable = true },
+  { offset = 560, type = "ptr", name = "s139", points_to = "SlotBlock", nullable = true },
+  { offset = 564, type = "ptr", name = "s140", points_to = "SlotBlock", nullable = true },
+  { offset = 568, type = "ptr", name = "s141", points_to = "SlotBlock", nullable = true },
+  { offset = 572, type = "ptr", name = "s142", points_to = "SlotBlock", nullable = true },
+  { offset = 576, type = "ptr", name = "s143", points_to = "SlotBlock", nullable = true },
+  { offset = 580, type = "ptr", name = "s144", points_to = "SlotBlock", nullable = true },
+  { offset = 584, type = "ptr", name = "s145", points_to = "SlotBlock", nullable = true },
+  { offset = 588, type = "ptr", name = "s146", points_to = "SlotBlock", nullable = true },
+  { offset = 592, type = "ptr", name = "s147", points_to = "SlotBlock", nullable = true },
+  { offset = 596, type = "ptr", name = "s148", points_to = "SlotBlock", nullable = true },
+  { offset = 600, type = "ptr", name = "s149", points_to = "SlotBlock", nullable = true },
+  { offset = 604, type = "ptr", name = "s150", points_to = "SlotBlock", nullable = true },
+  { offset = 608, type = "ptr", name = "s151", points_to = "SlotBlock", nullable = true },
+  { offset = 612, type = "ptr", name = "s152", points_to = "SlotBlock", nullable = true },
+  { offset = 616, type = "ptr", name = "s153", points_to = "SlotBlock", nullable = true },
+  { offset = 620, type = "ptr", name = "s154", points_to = "SlotBlock", nullable = true },
+  { offset = 624, type = "ptr", name = "s155", points_to = "SlotBlock", nullable = true },
+  { offset = 628, type = "ptr", name = "s156", points_to = "SlotBlock", nullable = true },
+  { offset = 632, type = "ptr", name = "s157", points_to = "SlotBlock", nullable = true },
+  { offset = 636, type = "ptr", name = "s158", points_to = "SlotBlock", nullable = true },
+  { offset = 640, type = "ptr", name = "s159", points_to = "SlotBlock", nullable = true },
+  { offset = 644, type = "ptr", name = "s160", points_to = "SlotBlock", nullable = true },
+  { offset = 648, type = "ptr", name = "s161", points_to = "SlotBlock", nullable = true },
+  { offset = 652, type = "ptr", name = "s162", points_to = "SlotBlock", nullable = true },
+  { offset = 656, type = "ptr", name = "s163", points_to = "SlotBlock", nullable = true },
+  { offset = 660, type = "ptr", name = "s164", points_to = "SlotBlock", nullable = true },
+  { offset = 664, type = "ptr", name = "s165", points_to = "SlotBlock", nullable = true },
+  { offset = 668, type = "ptr", name = "s166", points_to = "SlotBlock", nullable = true },
+  { offset = 672, type = "ptr", name = "s167", points_to = "SlotBlock", nullable = true },
+  { offset = 676, type = "ptr", name = "s168", points_to = "SlotBlock", nullable = true },
+  { offset = 680, type = "ptr", name = "s169", points_to = "SlotBlock", nullable = true },
+  { offset = 684, type = "ptr", name = "s170", points_to = "SlotBlock", nullable = true },
+  { offset = 688, type = "ptr", name = "s171", points_to = "SlotBlock", nullable = true },
+  { offset = 692, type = "ptr", name = "s172", points_to = "SlotBlock", nullable = true },
+  { offset = 696, type = "ptr", name = "s173", points_to = "SlotBlock", nullable = true },
+  { offset = 700, type = "ptr", name = "s174", points_to = "SlotBlock", nullable = true },
+  { offset = 704, type = "ptr", name = "s175", points_to = "SlotBlock", nullable = true },
+  { offset = 708, type = "ptr", name = "s176", points_to = "SlotBlock", nullable = true },
+  { offset = 712, type = "ptr", name = "s177", points_to = "SlotBlock", nullable = true },
+  { offset = 716, type = "ptr", name = "s178", points_to = "SlotBlock", nullable = true },
+  { offset = 720, type = "ptr", name = "s179", points_to = "SlotBlock", nullable = true },
+  { offset = 724, type = "ptr", name = "s180", points_to = "SlotBlock", nullable = true },
+  { offset = 728, type = "ptr", name = "s181", points_to = "SlotBlock", nullable = true },
+  { offset = 732, type = "ptr", name = "s182", points_to = "SlotBlock", nullable = true },
+  { offset = 736, type = "ptr", name = "s183", points_to = "SlotBlock", nullable = true },
+  { offset = 740, type = "ptr", name = "s184", points_to = "SlotBlock", nullable = true },
+  { offset = 744, type = "ptr", name = "s185", points_to = "SlotBlock", nullable = true },
+  { offset = 748, type = "ptr", name = "s186", points_to = "SlotBlock", nullable = true },
+  { offset = 752, type = "ptr", name = "s187", points_to = "SlotBlock", nullable = true },
+  { offset = 756, type = "ptr", name = "s188", points_to = "SlotBlock", nullable = true },
+  { offset = 760, type = "ptr", name = "s189", points_to = "SlotBlock", nullable = true },
+  { offset = 764, type = "ptr", name = "s190", points_to = "SlotBlock", nullable = true },
+  { offset = 768, type = "ptr", name = "s191", points_to = "SlotBlock", nullable = true },
+  { offset = 772, type = "ptr", name = "s192", points_to = "SlotBlock", nullable = true },
+  { offset = 776, type = "ptr", name = "s193", points_to = "SlotBlock", nullable = true },
+  { offset = 780, type = "ptr", name = "s194", points_to = "SlotBlock", nullable = true },
+  { offset = 784, type = "ptr", name = "s195", points_to = "SlotBlock", nullable = true },
+  { offset = 788, type = "ptr", name = "s196", points_to = "SlotBlock", nullable = true },
+  { offset = 792, type = "ptr", name = "s197", points_to = "SlotBlock", nullable = true },
+  { offset = 796, type = "ptr", name = "s198", points_to = "SlotBlock", nullable = true },
+  { offset = 800, type = "ptr", name = "s199", points_to = "SlotBlock", nullable = true },
+  { offset = 804, type = "ptr", name = "s200", points_to = "SlotBlock", nullable = true },
+  { offset = 808, type = "ptr", name = "s201", points_to = "SlotBlock", nullable = true },
+  { offset = 812, type = "ptr", name = "s202", points_to = "SlotBlock", nullable = true },
+  { offset = 816, type = "ptr", name = "s203", points_to = "SlotBlock", nullable = true },
+  { offset = 820, type = "ptr", name = "s204", points_to = "SlotBlock", nullable = true },
+  { offset = 824, type = "ptr", name = "s205", points_to = "SlotBlock", nullable = true },
+  { offset = 828, type = "ptr", name = "s206", points_to = "SlotBlock", nullable = true },
+  { offset = 832, type = "ptr", name = "s207", points_to = "SlotBlock", nullable = true },
+  { offset = 836, type = "ptr", name = "s208", points_to = "SlotBlock", nullable = true },
+  { offset = 840, type = "ptr", name = "s209", points_to = "SlotBlock", nullable = true },
+  { offset = 844, type = "ptr", name = "s210", points_to = "SlotBlock", nullable = true },
+  { offset = 848, type = "ptr", name = "s211", points_to = "SlotBlock", nullable = true },
+  { offset = 852, type = "ptr", name = "s212", points_to = "SlotBlock", nullable = true },
+  { offset = 856, type = "ptr", name = "s213", points_to = "SlotBlock", nullable = true },
+  { offset = 860, type = "ptr", name = "s214", points_to = "SlotBlock", nullable = true },
+  { offset = 864, type = "ptr", name = "s215", points_to = "SlotBlock", nullable = true },
+  { offset = 868, type = "ptr", name = "s216", points_to = "SlotBlock", nullable = true },
+  { offset = 872, type = "ptr", name = "s217", points_to = "SlotBlock", nullable = true },
+  { offset = 876, type = "ptr", name = "s218", points_to = "SlotBlock", nullable = true },
+  { offset = 880, type = "ptr", name = "s219", points_to = "SlotBlock", nullable = true },
+  { offset = 884, type = "ptr", name = "s220", points_to = "SlotBlock", nullable = true },
+  { offset = 888, type = "ptr", name = "s221", points_to = "SlotBlock", nullable = true },
+  { offset = 892, type = "ptr", name = "s222", points_to = "SlotBlock", nullable = true },
+  { offset = 896, type = "ptr", name = "s223", points_to = "SlotBlock", nullable = true },
+  { offset = 900, type = "ptr", name = "s224", points_to = "SlotBlock", nullable = true },
+  { offset = 904, type = "ptr", name = "s225", points_to = "SlotBlock", nullable = true },
+  { offset = 908, type = "ptr", name = "s226", points_to = "SlotBlock", nullable = true },
+  { offset = 912, type = "ptr", name = "s227", points_to = "SlotBlock", nullable = true },
+  { offset = 916, type = "ptr", name = "s228", points_to = "SlotBlock", nullable = true },
+  { offset = 920, type = "ptr", name = "s229", points_to = "SlotBlock", nullable = true },
+  { offset = 924, type = "ptr", name = "s230", points_to = "SlotBlock", nullable = true },
+  { offset = 928, type = "ptr", name = "s231", points_to = "SlotBlock", nullable = true },
+  { offset = 932, type = "ptr", name = "s232", points_to = "SlotBlock", nullable = true },
+  { offset = 936, type = "ptr", name = "s233", points_to = "SlotBlock", nullable = true },
+  { offset = 940, type = "ptr", name = "s234", points_to = "SlotBlock", nullable = true },
+  { offset = 944, type = "ptr", name = "s235", points_to = "SlotBlock", nullable = true },
+  { offset = 948, type = "ptr", name = "s236", points_to = "SlotBlock", nullable = true },
+  { offset = 952, type = "ptr", name = "s237", points_to = "SlotBlock", nullable = true },
+  { offset = 956, type = "ptr", name = "s238", points_to = "SlotBlock", nullable = true },
+  { offset = 960, type = "ptr", name = "s239", points_to = "SlotBlock", nullable = true },
+  { offset = 964, type = "ptr", name = "s240", points_to = "SlotBlock", nullable = true },
+  { offset = 968, type = "ptr", name = "s241", points_to = "SlotBlock", nullable = true },
+  { offset = 972, type = "ptr", name = "s242", points_to = "SlotBlock", nullable = true },
+  { offset = 976, type = "ptr", name = "s243", points_to = "SlotBlock", nullable = true },
+  { offset = 980, type = "ptr", name = "s244", points_to = "SlotBlock", nullable = true },
+  { offset = 984, type = "ptr", name = "s245", points_to = "SlotBlock", nullable = true },
+  { offset = 988, type = "ptr", name = "s246", points_to = "SlotBlock", nullable = true },
+  { offset = 992, type = "ptr", name = "s247", points_to = "SlotBlock", nullable = true },
+  { offset = 996, type = "ptr", name = "s248", points_to = "SlotBlock", nullable = true },
+  { offset = 1000, type = "ptr", name = "s249", points_to = "SlotBlock", nullable = true },
+  { offset = 1004, type = "ptr", name = "s250", points_to = "SlotBlock", nullable = true },
+  { offset = 1008, type = "ptr", name = "s251", points_to = "SlotBlock", nullable = true },
+  { offset = 1012, type = "ptr", name = "s252", points_to = "SlotBlock", nullable = true },
+  { offset = 1016, type = "ptr", name = "s253", points_to = "SlotBlock", nullable = true },
+  { offset = 1020, type = "ptr", name = "s254", points_to = "SlotBlock", nullable = true },
+  { offset = 1024, type = "ptr", name = "s255", points_to = "SlotBlock", nullable = true },
+  { offset = 1028, type = "ptr", name = "s256", points_to = "SlotBlock", nullable = true },
+  { offset = 1032, type = "ptr", name = "s257", points_to = "SlotBlock", nullable = true },
+  { offset = 1036, type = "ptr", name = "s258", points_to = "SlotBlock", nullable = true },
+  { offset = 1040, type = "ptr", name = "s259", points_to = "SlotBlock", nullable = true },
+  { offset = 1044, type = "ptr", name = "s260", points_to = "SlotBlock", nullable = true },
+  { offset = 1048, type = "ptr", name = "s261", points_to = "SlotBlock", nullable = true },
+  { offset = 1052, type = "ptr", name = "s262", points_to = "SlotBlock", nullable = true },
+  { offset = 1056, type = "ptr", name = "s263", points_to = "SlotBlock", nullable = true },
+  { offset = 1060, type = "ptr", name = "s264", points_to = "SlotBlock", nullable = true },
+  { offset = 1064, type = "ptr", name = "s265", points_to = "SlotBlock", nullable = true },
+  { offset = 1068, type = "u32", name = "lock", range = "any", special = [0, 1] },
+]
+
+[[state]]
+name = "slots"
+global = "D_80127194"
+layout = "Slots"
+
+[[function]]
+original = "cosectionstor_entrypoint_0"
+rust = "MapStateStore::clear"
+notes = "Every slot is emptied; the blocks in them are not freed (the original leaks them)."
+
+[[function]]
+original = "cosectionstor_entrypoint_1"
+rust = "MapStateStore::free_all"
+notes = "Every block is freed in slot order and its slot emptied; the adapter reports the frees."
+
+[[function]]
+original = "cosectionstor_entrypoint_3"
+rust = "store_map_state"
+inputs = [
+  { name = "map", type = "i32", range = [0.0, 425.0], special = [0, 0x9F, 0xA0, 0xA1, 0x1A8, 0x1A9] },
+]
+stubs = [
+  { callee = "func_800FF44C", args = [] },
+  { callee = "func_800DAA1C", args = [], returns = "i32", value = "random" },
+  { callee = "_gccollectDll_entrypoint_6", args = ["ptr", { inout = "i32", range = [0.0, 12.0] }], returns = "ptr", object = { type = "u8[64]", name = "kept" } },
+  { callee = "_subaddiestore_entrypoint_0", args = ["ptr", "ptr"], returns = "ptr", object = { type = "u8[64]", name = "stored" } },
+]
+notes = "A map from 0xA0: the remove hooks, the old block freed, a new 16-byte block with the progress word, the collectibles and the actors store. The slot ends up holding the actors' block."
+
+[[function]]
+original = "cosectionstor_entrypoint_4"
+rust = "restore_map_state"
+inputs = [
+  { name = "map", type = "i32", range = [0.0, 425.0], special = [0, 0x9F, 0xA0, 0xA1, 0x1A8, 0x1A9] },
+]
+stubs = [
+  { callee = "func_800DAA28", args = ["i32"] },
+  { callee = "_gccollectDll_entrypoint_7", args = ["ptr", { inout = "i32", range = [0.0, 12.0] }], returns = "ptr", object = { type = "u8[64]", name = "restored" } },
+  { callee = "_subaddiestore_entrypoint_1", args = ["ptr", "ptr"] },
+]
+notes = "A map from 0xA0 whose slot holds a block: the progress word, the collectibles and the actors restore, the collectibles' block is freed, the slot emptied."
+

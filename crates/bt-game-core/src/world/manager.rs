@@ -24,7 +24,7 @@
 //! [`WorldManager::level`], `D_80127630` is [`WorldManager::game`],
 //! `D_8011A8A0`, `D_8011A904` and `D_8012AAF0` are
 //! [`WorldManager::environment`]. The leaves' record in
-//! [`WorldManager::map_states`] is 4d's: provisional until it ports it.
+//! [`WorldManager::map_states`] is 4d's [`MapStateStore`] (`map_state_store`).
 //!
 //! # Equivalence decisions
 //!
@@ -224,12 +224,7 @@ impl GameCore {
     pub const MODE_PAUSED: i16 = 4;
 }
 
-/// A leaf's record: what the maps of a level keep (`D_80127194`; 4d L7
-/// `map_state_store`, T9). **Provisional declaration of wave 4b's step
-/// K0-D** (R-field, P4-04: Q-4dL7-7): the owner is 4d's leaf, which
-/// completes it.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct MapStateStore {}
+pub use map_state_store::MapStateStore;
 
 /// S1 \[fixed, 4b\]. The state of `world::manager`.
 #[derive(Clone, Debug, Default, PartialEq)]

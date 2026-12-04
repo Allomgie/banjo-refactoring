@@ -16260,11 +16260,11 @@ summary = "Per-map 'section storage': a table of heap blocks for map ids 0xA0..0
 confidence = "high"
 evidence = "Callers: overlays/gc/level.c (ep0 in gclevel_entrypoint_0 level change, ep1 in gclevel_entrypoint_1), core2/1E80A70.c (ep2 in defrag path, ep3(func_800EA05C()) in the map-transition function, guarded by flags 0x647/0x650 and a gcsectionDll level compare), core2/1E7F4D0.c func_800A5C28 map-start setup calls ep4(func_800EA05C()) next to gccollect/chbaddie/subaddietaxi. Loop bound 0x10B = map id range (maps.h ends at 0x1A9..). gc/goto stores its own flag at D_80127194+0x42C, right after the 0x10B words of this table."
 merge_with = ["core2/1E80A70.c", "core2/1E7F4D0.c", "overlays/gc/level.c"]
-rust_notes = "Replace the raw pointer table with HashMap<MapId, MapSnapshot> (or [Option<Box<MapSnapshot>>; N]). Defrag disappears. The snapshot contents must be read from ep3/ep4 asm before porting."
+rust_notes = "Replace the raw pointer table with HashMap<MapId, MapSnapshot> (or [Option<Box<MapSnapshot>>; N]). Defrag disappears. The snapshot contents must be read from ep3/ep4 asm before porting. Ported in wave 4d (unit l7/map_state_store): the four functions as `MapStateStore::clear`, `MapStateStore::free_all`, `store_map_state` and `restore_map_state` in `world::manager::map_state_store` (slots `Vec<Option<MapSnapshot>>`, the owners' calls through the narrow trait `MapStoreServices`); `cosectionstor_entrypoint_2` (defragmentation) is dropped (D-20); specification `manager_map_state_store.toml`."
 asm_only = []
 open_questions = "What the game-flags word D_8011B990 holds (returned by func_800DAA1C) is not named. Maps below 0xA0 are never stored; whether any such id is a real map is not checked."
 asm_review_note = "The asm of ep3/ep4 settles the direction (save on exit, restore on start) and the snapshot contents. The block is mostly actor state (su/baddie/store), so the module stays an orchestrator in world::manager, with the serialisation in actors::framework::kit::store and collectibles::map_setup. ARCHITECTURE §4.19 can say the table covers maps 0xA0..0x1A9."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
