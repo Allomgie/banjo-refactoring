@@ -234,7 +234,7 @@ pub trait HitWorld: HitTableWorld + ManagerState {
     fn set_on_fire(&mut self, victim: ActorIndex, source: Option<MarkerId>);
     /// `func_800EC370`. Where a marker's prop is, in whole units.
     fn marker_short_position(&mut self, marker: MarkerId) -> ShortVec3;
-    /// `_chfreezy_entrypoint_1` (unit `freeze`, which is not on main yet). Freezes an actor at a
+    /// `_chfreezy_entrypoint_1` (`freeze::freeze`). Freezes an actor at a
     /// point.
     fn freeze_actor(&mut self, actor: ActorIndex, point: &ShortVec3);
     /// `func_8010CD28`. The yaw from the actor to the player.

@@ -114,6 +114,13 @@ impl Message {
     /// The detonator tells a target to go off; the argument is the player's slot (`bs/tnt.c`;
     /// P2-18).
     pub const TARGET_DETONATE: Message = Message(5);
+
+    /// Sent to an actor an ice holds when it is frozen (message 3; `ch/freezy.c`, the plan's N22).
+    pub const STAND_DOWN: Message = Message(3);
+    /// Sent to an actor when its ice lets it go (message 4; `su/freezy.c`).
+    pub const STAND_TO: Message = Message(4);
+    // Message 5 is also what the ice sends a toucher that is finished (an egg that touched it):
+    // the freeze items use `TARGET_DETONATE` for it, the one name of the value.
 }
 
 /// What the pointer register holds: what the replying kind chooses.
@@ -298,6 +305,9 @@ mod tests {
             (Message::DIALOG_STEP, 0x2F),
             (Message::DIALOG_CHOICE, 0x30),
             (Message::DIALOG_QUERY, 0x3A),
+            (Message::STAND_DOWN, 3),
+            (Message::STAND_TO, 4),
+            (Message::TARGET_DETONATE, 5),
             (Message::RESOLVE_DIALOG, 0xB8),
             (Message::ITEM_RECEIVED, 0x2D),
             (Message::ICE_CHUNKS, 0x38),

@@ -1,0 +1,22 @@
+# Harness specification for the descriptor of overlays/ch/freezy.c (docs/VERIFICATION.md §4): the getter
+# chfreezy_entrypoint_0 returns the address of the ice block's descriptor (D_80800700_chfreezy).
+#
+# The runner's overlay sweep (i20) runs every function of a file that names its overlay once at the link address
+# and once relocated and compares the observations as they are; an address that moves with the overlay differs
+# by design. So this file lists the overlay in `overlays` (relocated, I20) and the candidate names the address
+# from the relocated overlay's start.
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+module = "bt_game_core::subsystems::combat::freeze::block"
+tu = "overlays/ch/freezy.c"
+overlays = ["chfreezy"]
+verification = "snapshot"
+callees = "tu"
+cases = 20
+
+[[function]]
+original = "chfreezy_entrypoint_0"
+rust = "block_entry"
+returns = "ptr"
+inputs = []
+notes = "The descriptor's address (the adapter checks the port's hooks)."

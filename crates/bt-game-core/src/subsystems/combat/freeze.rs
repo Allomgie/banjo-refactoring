@@ -52,8 +52,9 @@ pub mod chunks_build;
 
 use crate::actors::framework::array::ActorIndex;
 use crate::actors::framework::draw::set_target_classes;
-use crate::actors::framework::flags::PresentationFlags;
+use crate::actors::framework::flags::{BehaviourFlags, PresentationFlags};
 use crate::actors::framework::handlers::ContactSlot;
+use crate::actors::framework::handlers::marker_argument;
 use crate::actors::framework::kit::link::TrackedActor;
 use crate::actors::framework::markers::{MarkerId, set_collidable};
 use crate::actors::framework::messages::Message;
@@ -61,7 +62,7 @@ use crate::actors::framework::world::{ActorWorld, ParticleScriptRef, SoundScript
 use crate::subsystems::combat::CombatState;
 use crate::subsystems::combat::hit_table::HitMatch;
 use crate::world::scene::DrawLayerMask;
-use bt_core::math::vec3::Vec3;
+use bt_core::math::vec3::{ShortVec3, Vec3};
 
 /// T13. The ROM references of the freeze, `Combat::freeze` (the overlays' initialised data: the
 /// scripts are places in the tables `bt_game`'s loader fills, O14; the chunk ice's two numbers
@@ -128,13 +129,16 @@ pub trait FreezeEnv: ActorWorld + CombatState {
     fn dispatch_contact(&mut self, marker: MarkerId, other: Option<MarkerId>, slot: ContactSlot);
 }
 
-impl Message {
-    /// Sent to an actor an ice holds when it is frozen (message 3; the plan's N22).
-    pub const STAND_DOWN: Message = Message(3);
-    /// Sent to an actor when its ice lets it go (message 4).
-    pub const STAND_TO: Message = Message(4);
-    /// Sent to an egg that touched an ice: it is finished (message 5).
-    pub const FINISH: Message = Message(5);
+impl BehaviourFlags {
+    /// Bit 24 (the original's byte +0x74, bit 0): the actor resists the next freeze (N19).
+    pub fn resists_freeze(self) -> bool {
+        self.0 & 1 << 24 != 0
+    }
+
+    /// Sets or clears bit 24; the other bits stay.
+    pub fn set_resists_freeze(&mut self, on: bool) {
+        self.0 = (self.0 & !(1 << 24)) | u32::from(on) << 24;
+    }
 }
 
 impl PresentationFlags {
@@ -231,7 +235,7 @@ pub fn finish_toucher<W: FreezeEnv>(world: &mut W, ice: MarkerId, toucher: Optio
     set_collidable(world, actor, false);
     let toucher = toucher.expect("freeze: touched by no marker");
     if world.is_egg(toucher) {
-        world.send_to_marker(toucher, Message::FINISH, 0);
+        world.send_to_marker(toucher, Message::TARGET_DETONATE, 0);
     }
 }
 
@@ -284,6 +288,46 @@ pub fn pass_hit_to_frozen<W: FreezeEnv>(world: &mut W, ice: MarkerId) {
     world.set_ice_link(block, link);
 }
 
+/// F6. Freezes an actor at a hit point, unless it is being deleted or is frozen already; an
+/// actor that resists loses its resistance (and a sound) instead. A frozen actor stops
+/// animating and colliding, hears [`Message::STAND_DOWN`], and a deferred call
+/// ([`block::encase`]) puts ice around it.
+#[doc(alias = "chfreezy_entrypoint_1")]
+pub fn freeze<W: block::BlockIceEnv>(world: &mut W, actor: ActorIndex, point: &ShortVec3) {
+    if world.actors().get(actor).lifecycle.pending_delete() {
+        return;
+    }
+    if world.actors().get(actor).behaviour.resists_freeze() {
+        world
+            .actors_mut()
+            .get_mut(actor)
+            .behaviour
+            .set_resists_freeze(false);
+        let position = world.actors().get(actor).position;
+        let sound = world.combat().freeze.resisted_sound;
+        world.play_one_shot(actor, Some(&position), sound);
+    } else if !world.actors().get(actor).presentation.frozen() {
+        world
+            .actors_mut()
+            .get_mut(actor)
+            .presentation
+            .set_frozen(true);
+        world.actors_mut().get_mut(actor).freeze_animation(true);
+        set_collidable(world, actor, false);
+        world.send_message(actor, Message::STAND_DOWN, 0);
+        play_freeze_sound(world, actor);
+        let marker = world.actors().get(actor).marker;
+        let words = [
+            marker_argument(marker) as u32,
+            0,
+            i32::from(point.x) as u32,
+            i32::from(point.y) as u32,
+            i32::from(point.z) as u32,
+        ];
+        world.deferred_mut().push(block::encase::<W>, &words);
+    }
+}
+
 /// F3. Gives the frozen actor the target classes the ice saved (the low four bits of its
 /// presentation word's bits 23 to 20).
 ///
@@ -292,6 +336,7 @@ pub fn pass_hit_to_frozen<W: FreezeEnv>(world: &mut W, ice: MarkerId) {
 /// With "freeze: restoring the classes of a frozen actor that is gone" when the link no longer
 /// has the actor (the original reads through a null actor; a glitch candidate).
 #[doc(alias = "func_80800068_chnewfreezy")]
+#[doc(alias = "func_8080003C_chfreezy")]
 pub fn restore_target_classes<W: FreezeEnv>(world: &mut W, ice: ActorIndex) {
     let mut link = world.ice_link(ice);
     let frozen = link.actor(world.framework());
@@ -318,6 +363,7 @@ mod tests {
         hit: HitMatch,
         egg: bool,
         log: Vec<String>,
+        queue: crate::actors::framework::deferred::DeferredCalls<Probe>,
     }
 
     fn probe() -> Probe {
@@ -349,6 +395,7 @@ mod tests {
             hit: HitMatch::cell(1, 2),
             egg: true,
             log: Vec::new(),
+            queue: Default::default(),
         }
     }
 
@@ -374,6 +421,56 @@ mod tests {
         fn combat_mut(&mut self) -> &mut crate::subsystems::combat::Combat {
             &mut self.combat
         }
+    }
+
+    impl crate::actors::framework::world::DeferredWorld for Probe {
+        fn deferred(&self) -> &crate::actors::framework::deferred::DeferredCalls<Self> {
+            &self.queue
+        }
+        fn deferred_mut(&mut self) -> &mut crate::actors::framework::deferred::DeferredCalls<Self> {
+            &mut self.queue
+        }
+    }
+
+    /// The block's services: none is reached by the tests of the descriptor.
+    impl block::BlockIceEnv for Probe {
+        fn spawn_chunk_ice(
+            &mut self,
+            _: MarkerId,
+            _: bt_core::math::vec3::IntVec3,
+        ) -> Option<ActorIndex> {
+            unreachable!()
+        }
+        fn spawn_block_actor(&mut self, _: ActorIndex) -> Option<ActorIndex> {
+            unreachable!()
+        }
+        fn frame_delta(&mut self) -> f32 {
+            unreachable!()
+        }
+        fn frozen_model_centre(&mut self, _: ActorIndex) -> Vec3 {
+            unreachable!()
+        }
+        fn marker_radius(&mut self, _: MarkerId) -> f32 {
+            unreachable!()
+        }
+        fn deflect_around(&mut self, _: &Vec3, _: f32, _: f32, _: i32) {
+            unreachable!()
+        }
+        fn view_position(&mut self) -> Vec3 {
+            unreachable!()
+        }
+        fn spawn_twinkle(&mut self, _: &Vec3, _: i32) {
+            unreachable!()
+        }
+    }
+
+    #[test]
+    fn the_block_kind_names_its_actor_and_marker_kind() {
+        let info = block::block_entry::<Probe>();
+        assert_eq!(info.actor_id, ActorId(0x363));
+        assert_eq!(info.marker_kind, 0x2F6);
+        assert!(info.update.is_some() && info.first_update.is_some() && info.on_message.is_some());
+        assert!(info.draw.is_none() && info.on_remove.is_none());
     }
 
     impl FreezeEnv for Probe {
@@ -458,13 +555,6 @@ mod tests {
         assert_eq!(flags.0, 0x0050_0000);
         flags.set_saved_target_classes(0);
         assert_eq!(flags.0, 0);
-    }
-
-    #[test]
-    fn the_messages_are_three_four_and_five() {
-        assert_eq!(Message::STAND_DOWN, Message(3));
-        assert_eq!(Message::STAND_TO, Message(4));
-        assert_eq!(Message::FINISH, Message(5));
     }
 
     #[test]

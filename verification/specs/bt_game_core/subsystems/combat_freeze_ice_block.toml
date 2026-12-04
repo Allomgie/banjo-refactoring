@@ -1,0 +1,298 @@
+# Harness specification for bt_game_core::subsystems::combat::freeze::block (docs/VERIFICATION.md §4; wave 4d, unit
+# l9/freeze_block, plan l9/freeze_block.md): the ice block of overlays/ch/freezy.c: its first update, its update,
+# its message hook, the encasing a frozen actor gets (the deferred call the freeze pushes), the placement and the
+# fit of the ice on the frozen actor, the sparkle, the release, and the entry that freezes an actor.
+#
+# The ice is an actor object the input points to (a marker, a position, the scale, the rotation, the target
+# scale, the thaw time, the flag words), as in combat_freeze_block.toml; the entries that look the ice up through
+# its marker find it as element 0 of the actor vector the test builds (state `actor_array`, a copy of the ice's
+# bytes), with the frozen actor as element 1 and the link's block (the ice's data block 1, which the stub of
+# func_80100094 hands out) holding the frozen actor's marker. The link functions, the actor of a marker
+# (func_80106790), the marker's and the actor's bit functions, the freeze's service functions (overlays/su/freezy.c),
+# the mark for deletion (func_800FFAB0, over the state word `pending_deletes`), the frame's time step
+# (func_800D8FF8, func_800D9078, over the state word `frame_delta`) and the vector functions of bt_core run for
+# real (`allow`). The stubs are what the rest of the game answers: the random draws (func_800DC178), the sounds, the
+# particles, the flash, the messages, the egg test, the hit table's match and the handlers' dispatch, the deflect,
+# the twinkle, the view's position, the model's centre, the markers' radius, the two spawns of an ice (the chunk
+# ice, `_chnewfreezy_entrypoint_0`, and the block, func_801084B0) and the deferred call
+# (`_chbaddiesetup_entrypoint_5`, which logs the hook's address and the words).
+#
+# The overlay's initialised data (the sound of the resisted freeze, D_80800748_chfreezy, 24 bytes; the descriptor,
+# D_80800700_chfreezy) is ROM content: the functions pass the sound's address on by symbol only, and the
+# descriptor's address is the getter's result (combat_freeze_block_descriptor.toml).
+#
+# Glitch candidates not drawn (unit tests of the port): a frozen actor that is gone where the ice restores its
+# classes (func_8080003C_chfreezy) or passes a shot on (sufreezy_entrypoint_7), a touch without a marker
+# (sufreezy_entrypoint_5). The cases name a frozen actor in the entries that need one.
+#
+# This file has no `overlay` key: the sweep of the relocated overlays loads one overlay only.
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+module = "bt_game_core::subsystems::combat::freeze::block"
+tu = "overlays/ch/freezy.c"
+overlays = ["chfreezy", "sufreezy", "subaddielink", "subaddiefind", "glhittableDll"]
+verification = "snapshot"
+callees = "function"
+cases = 400
+
+# ---- layouts ----
+
+# An actor (a vector's element, or the ice or the frozen actor an input points to): the marker (+0x00), the
+# position (+0x04), the scale (+0x38), the link (+0x40, the marker of the actor deleted with it), the rotation (+0x44), the target scale (+0x50), the thaw time (+0x58), the
+# lifecycle word (+0x64: bit 17 marked for deletion), the ids word (+0x6C: bits 8..0 the sparkle countdown), the
+# behaviour word (+0x74: bit 24 resists the freeze), the presentation word (+0x78: bit 2 frozen, bits 23..20 the
+# saved target classes) and the activity word (+0x7C: bit 12 drawn this frame).
+[[layout]]
+name = "Actor"
+size = 0x9C
+fields = [
+  { offset = 0x00, type = "ptr", name = "marker", points_to = "Marker" },
+  { offset = 0x04, type = "f32[3]", name = "position", range = [-500.0, 500.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x38, type = "f32", name = "scale", range = [0.0, 40.0], special = [0.0, 1.0, 0.5, 2.0, 0.2] },
+  { offset = 0x40, type = "ptr", name = "link", points_to = "Marker", nullable = true },
+  { offset = 0x44, type = "f32[3]", name = "rotation", range = [-360.0, 360.0], special = [0.0, 90.0, -90.0] },
+  { offset = 0x50, type = "f32", name = "target_scale", range = [0.0, 40.0], special = [0.0, 1.0, 0.5, 2.0] },
+  { offset = 0x58, type = "f32", name = "timer", range = [-2.0, 12.0], special = [0.0, -0.0, 1.0, 0.99999994, 1.0000001, 0.01, 0.016666668, 0.05] },
+  { offset = 0x64, type = "u32", name = "lifecycle", special = [0, 0x20000, 0xFFFDFFFF, 0xFFFFFFFF] },
+  { offset = 0x6C, type = "u32", name = "ids", special = [0, 1, 2, 0x1FF, 0x200, 0x2FF00, 0x2FF01, 0xFFFFFE00] },
+  { offset = 0x74, type = "u32", name = "behaviour", special = [0, 0x1000000, 0xFEFFFFFF, 0xFFFFFFFF, 0x8000000] },
+  { offset = 0x78, type = "u32", name = "presentation", special = [0, 4, 0xFFFFFFFB, 0xFFFFFFFF, 0x00F00000, 0x00F00004, 0x00500000, 0x00A00004, 0xFF0FFFFB] },
+  { offset = 0x7C, type = "u32", name = "activity", special = [0, 0x1000, 0xFFFFEFFF, 0xFFFFFFFF] },
+]
+
+# A marker (core2/1EC4CC0.c): the running number in bits 15..1 of the halfword at +0x12, the index of the
+# marker's actor in bits 15..5 of the halfword at +0x1A, and the two packed words (+0x24, +0x28: bits 31..22 of the
+# first the kind, bit 9 of the second collidable, bits 8..1 the draw layers).
+[[layout]]
+name = "Marker"
+size = 0x30
+fields = [
+  { offset = 0x12, type = "u16", name = "stamp", special = [0, 1, 2, 3, 0xFFFF, 0x7FFF, 0x8000, 0x8001, 0x4000] },
+  { offset = 0x1A, type = "u16", name = "actor_slot", range = [0.0, 127.0], special = [0, 0x20, 0x40, 0x60] },
+  { offset = 0x24, type = "u32", name = "packed_high", special = [0, 0xBD800000, 0xBD800001, 0xBD7FFFFF, 0xBDC00000, 0xFFFFFFFF] },
+  { offset = 0x28, type = "u32", name = "packed_low", special = [0, 0x200, 0xFFFFFDFF, 0xFFFFFFFF, 0x1FE, 0xFFFFFE01, 0x1E0, 0x03C] },
+]
+
+# The ice's data block 1, the link (su/baddie/link.c): the marker and its running number. The test places it.
+[[layout]]
+name = "IceLink"
+size = 0x8
+fields = [
+  { offset = 0x00, type = "ptr", name = "marker", points_to = "Marker", nullable = true },
+  { offset = 0x04, type = "i32", name = "number", special = [0, 1, -1, 0x7FFF, 0x4000, 0x3FFF, 0x8000] },
+]
+
+# A hit position (three halfwords).
+[[layout]]
+name = "Point"
+size = 0x6
+fields = [
+  { offset = 0x00, type = "i16[3]", name = "point", range = [-500.0, 500.0], special = [0, 1, -1, 32767, -32768] },
+]
+
+# D_80136EE0: the pointer to the actor vector (core2/vector.c).
+[[layout]]
+name = "ActorArray"
+size = 0x4
+fields = [
+  { offset = 0x0, type = "ptr", name = "vector" },
+]
+
+# The vector with room for four actors; the test sets the header, the actors' fields and their markers.
+[[layout]]
+name = "ActorVector"
+size = 0x280
+fields = [
+  { offset = 0x0, type = "u32", name = "element_size", range = [156.0, 156.0] },
+  { offset = 0x4, type = "ptr", name = "begin" },
+  { offset = 0x8, type = "ptr", name = "end" },
+  { offset = 0xC, type = "ptr", name = "mem_end" },
+  { offset = 0x10, type = "ptr", name = "marker_0", points_to = "Marker", nullable = true },
+  { offset = 0xAC, type = "ptr", name = "marker_1", points_to = "Marker", nullable = true },
+  { offset = 0x148, type = "ptr", name = "marker_2", points_to = "Marker", nullable = true },
+  { offset = 0x1E4, type = "ptr", name = "marker_3", points_to = "Marker", nullable = true },
+]
+
+# ---- state ----
+
+[[state]]
+name = "actor_array"
+global = "D_80136EE0"
+layout = "ActorArray"
+
+[[state]]
+name = "pending_deletes"
+global = "D_80135A50"
+type = "i32"
+range = [-3.0, 20.0]
+special = [-1, 0, 1, 2]
+
+# core2/1EB2840.c: the time step in seconds.
+[[state]]
+name = "frame_delta"
+global = "D_8012C760"
+type = "f32"
+range = [0.0, 0.05]
+special = [0.0, 0.01, 0.016666668, 0.033333335, 0.050000004]
+
+# ---- functions ----
+
+[[function]]
+original = "func_8080000C_chfreezy"
+rust = "block_first_update"
+allow = ["sufreezy_entrypoint_0", "sufreezy_entrypoint_1", "sufreezy_entrypoint_2", "sufreezy_entrypoint_3", "sufreezy_entrypoint_4", "sufreezy_entrypoint_5", "sufreezy_entrypoint_6", "sufreezy_entrypoint_7", "func_800DC178"]
+inputs = [
+  { name = "ice", type = "Actor*" },
+]
+stubs = [
+  { callee = "func_800DC178", args = ["f32", "f32"], returns = "f32", value = "random" },
+]
+b10 = "a sum, difference or product of operands just above the smallest normal float is subnormal; the console flushes it to zero, the host keeps it (B-10, docs/DEVIATIONS.md section 5). The scales, positions and angles of the ice are game values, none near that size (unreachable)."
+notes = "The first update: the thaw time (a random draw between 6 and 10) and the scale of a fifth."
+
+[[function]]
+original = "func_80800080_chfreezy"
+rust = "block_update"
+allow = ["sufreezy_entrypoint_0", "sufreezy_entrypoint_1", "sufreezy_entrypoint_2", "sufreezy_entrypoint_3", "sufreezy_entrypoint_4", "sufreezy_entrypoint_5", "sufreezy_entrypoint_6", "sufreezy_entrypoint_7", "subaddielink_entrypoint_0", "subaddielink_entrypoint_1", "subaddielink_entrypoint_2", "subaddielink_entrypoint_3", "subaddielink_entrypoint_4", "func_80106790", "vector_at", "vector_size", "func_8010A570", "func_8010A5B0", "func_8010A610", "func_8010A590", "func_80102190", "func_8010A828", "func_8010A848", "func_800EE7F8", "func_800EE780", "func_800EEBF0", "func_800F18FC", "func_800EEAD4", "func_800EEAA4", "func_800F15F8", "func_800D9058", "func_800D9078", "func_800D8FF8", "sqrtf", "mlAbsF", "func_800FFAB0", "subaddiefind:subaddiefind_entrypoint_8", "func_801067C4", "func_8010682C", "func_8080000C_chfreezy", "func_8080003C_chfreezy", "func_80800080_chfreezy", "func_80800190_chfreezy", "func_8080044C_chfreezy", "func_808004B8_chfreezy", "func_80800538_chfreezy", "func_808006C0_chfreezy", "glhittableDll_entrypoint_2", "func_800F13F0", "func_800F0E00", "func_800F1574", "func_800EEC30", "func_800F1DF4", "func_800EEF94", "func_800EF04C", "func_800EF334", "func_800EF368", "func_800EFA20", "func_800EFB24", "func_800EFDE8", "func_800F10B4", "func_800F2C1C", "func_800F23D0", "func_800EF5A0", "func_800EF214", "func_800D93A0", "func_800D9470", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_80013B70", "func_80013ABC", "func_80013AAC", "func_80013A7C", "func_800138BC", "func_800EFD24", "func_800EF3DC"]
+inputs = [
+  { name = "ice", type = "Actor*" },
+]
+stubs = [
+  { callee = "func_8010108C", args = ["ptr", "i32", "i32"], returns = "i32", value = "random" },
+  { callee = "func_8010114C", args = ["ptr", "i32", "i32"], returns = "i32", value = "random" },
+  { callee = "func_800DC178", args = ["f32", "f32"], returns = "f32", value = "random", per_call = 4 },
+  { callee = "func_800E3980", args = [{ out = "f32[3]", range = [-1000.0, 1000.0], special = [0.0] }] },
+  { callee = "_sudeflect_entrypoint_0", args = ["f32[3]", "f32", "f32", "i32"] },
+  { callee = "_fxtwinkle_entrypoint_1", args = ["f32[3]", "i32"] },
+  { callee = "func_80100094", args = ["ptr", "i32"], returns = "ptr" },
+  { callee = "func_800BBCB8", args = ["f32[3]", "f32[3]", "f32", "i32", "u32"] },
+  { callee = "_subaddieaudioquick_entrypoint_2", args = ["ptr", "ptr", "u32"] },
+  { callee = "func_801094E0", args = ["f32[3]", "f32"] },
+  { callee = "_sueggmisc_entrypoint_0", args = ["ptr"], returns = "i32", value = "random_bool" },
+  { callee = "glhittableDll_entrypoint_4", args = ["ptr", "ptr"], returns = "i32", value = "random" },
+  { callee = "func_800EB2DC", args = ["ptr", "ptr", "i32"] },
+  { callee = "func_800EB210", args = ["ptr", "ptr", "i32"] },
+]
+b10 = "a sum, difference or product of operands just above the smallest normal float is subnormal; the console flushes it to zero, the host keeps it (B-10, docs/DEVIATIONS.md section 5). The scales, positions and angles of the ice are game values, none near that size (unreachable)."
+notes = "The per-frame update: the link to the frozen actor (release when it or the ice is going or the actor is no longer frozen), the scale towards its target, the deflect, the sparkle and the shatter when the thaw time is over."
+
+[[function]]
+original = "func_80800190_chfreezy"
+rust = "block_on_message"
+returns = "i32"
+allow = ["sufreezy_entrypoint_0", "sufreezy_entrypoint_1", "sufreezy_entrypoint_2", "sufreezy_entrypoint_3", "sufreezy_entrypoint_4", "sufreezy_entrypoint_5", "sufreezy_entrypoint_6", "sufreezy_entrypoint_7", "subaddielink_entrypoint_0", "subaddielink_entrypoint_1", "subaddielink_entrypoint_2", "subaddielink_entrypoint_3", "subaddielink_entrypoint_4", "func_80106790", "vector_at", "vector_size", "func_8010A570", "func_8010A5B0", "func_8010A610", "func_8010A590", "func_80102190", "func_8010A828", "func_8010A848", "func_800EE7F8", "func_800EE780", "func_800EEBF0", "func_800F18FC", "func_800EEAD4", "func_800EEAA4", "func_800F15F8", "func_800D9058", "func_800D9078", "func_800D8FF8", "sqrtf", "mlAbsF", "func_800FFAB0", "subaddiefind:subaddiefind_entrypoint_8", "func_801067C4", "func_8010682C", "func_8080000C_chfreezy", "func_8080003C_chfreezy", "func_80800080_chfreezy", "func_80800190_chfreezy", "func_8080044C_chfreezy", "func_808004B8_chfreezy", "func_80800538_chfreezy", "func_808006C0_chfreezy", "glhittableDll_entrypoint_2", "func_800F13F0", "func_800F0E00", "func_800F1574", "func_800EEC30", "func_800F1DF4", "func_800EEF94", "func_800EF04C", "func_800EF334", "func_800EF368", "func_800EFA20", "func_800EFB24", "func_800EFDE8", "func_800F10B4", "func_800F2C1C", "func_800F23D0", "func_800EF5A0", "func_800EF214", "func_800D93A0", "func_800D9470", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_80013B70", "func_80013ABC", "func_80013AAC", "func_80013A7C", "func_800138BC", "func_800EFD24", "func_800EF3DC"]
+inputs = [
+  { name = "ice", type = "Actor*" },
+  { name = "message", type = "i32", special = [0x3E, 0x3F, 0x40, 0x95, 0, 0x38, 0x94, -1] },
+  { name = "toucher", type = "Marker*" },
+]
+stubs = [
+  { callee = "func_8010108C", args = ["ptr", "i32", "i32"], returns = "i32", value = "random" },
+  { callee = "func_8010114C", args = ["ptr", "i32", "i32"], returns = "i32", value = "random" },
+  { callee = "func_800DC178", args = ["f32", "f32"], returns = "f32", value = "random", per_call = 4 },
+  { callee = "func_800BBCB8", args = ["f32[3]", "f32[3]", "f32", "i32", "u32"] },
+  { callee = "_subaddieaudioquick_entrypoint_2", args = ["ptr", "ptr", "u32"] },
+  { callee = "func_801094E0", args = ["f32[3]", "f32"] },
+  { callee = "_sueggmisc_entrypoint_0", args = ["ptr"], returns = "i32", value = "random_bool" },
+  { callee = "glhittableDll_entrypoint_4", args = ["ptr", "ptr"], returns = "i32", value = "random" },
+  { callee = "func_800EB2DC", args = ["ptr", "ptr", "i32"] },
+  { callee = "func_800EB210", args = ["ptr", "ptr", "i32"] },
+  { callee = "func_80100094", args = ["ptr", "i32"], returns = "ptr" },
+]
+b10 = "a sum, difference or product of operands just above the smallest normal float is subnormal; the console flushes it to zero, the host keeps it (B-10, docs/DEVIATIONS.md section 5). The scales, positions and angles of the ice are game values, none near that size (unreachable)."
+notes = "Touched, struck, shot and activated; every other message answers 0."
+
+[[function]]
+original = "chfreezy_entrypoint_1"
+rust = "freeze"
+allow = ["sufreezy_entrypoint_0", "sufreezy_entrypoint_1", "sufreezy_entrypoint_2", "sufreezy_entrypoint_3", "sufreezy_entrypoint_4", "sufreezy_entrypoint_5", "sufreezy_entrypoint_6", "sufreezy_entrypoint_7", "subaddielink_entrypoint_0", "subaddielink_entrypoint_1", "subaddielink_entrypoint_2", "subaddielink_entrypoint_3", "subaddielink_entrypoint_4", "func_80106790", "vector_at", "vector_size", "func_8010A570", "func_8010A5B0", "func_8010A610", "func_8010A590", "func_80102190", "func_8010A828", "func_8010A848", "func_800EE7F8", "func_800EE780", "func_800EEBF0", "func_800F18FC", "func_800EEAD4", "func_800EEAA4", "func_800F15F8", "func_800D9058", "func_800D9078", "func_800D8FF8", "sqrtf", "mlAbsF", "func_800FFAB0", "subaddiefind:subaddiefind_entrypoint_8", "func_801067C4", "func_8010682C", "func_8080000C_chfreezy", "func_8080003C_chfreezy", "func_80800080_chfreezy", "func_80800190_chfreezy", "func_8080044C_chfreezy", "func_808004B8_chfreezy", "func_80800538_chfreezy", "func_808006C0_chfreezy", "glhittableDll_entrypoint_2", "func_800F13F0", "func_800F0E00", "func_800F1574", "func_800EEC30", "func_800F1DF4", "func_800EEF94", "func_800EF04C", "func_800EF334", "func_800EF368", "func_800EFA20", "func_800EFB24", "func_800EFDE8", "func_800F10B4", "func_800F2C1C", "func_800F23D0", "func_800EF5A0", "func_800EF214", "func_800D93A0", "func_800D9470", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_80013B70", "func_80013ABC", "func_80013AAC", "func_80013A7C", "func_800138BC", "func_800EFD24", "func_800EF3DC"]
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "point", type = "Point*" },
+]
+stubs = [
+  { callee = "func_8010108C", args = ["ptr", "i32", "i32"], returns = "i32", value = "random" },
+  { callee = "_subaddieaudioquick_entrypoint_2", args = ["ptr", "ptr", "u32"] },
+  { callee = "_chbaddiesetup_entrypoint_5", args = ["u32", "ptr", "i32", "i32", "i32", "i32"] },
+]
+notes = "Freezes an actor at a hit point, unless it is being deleted or frozen already; an actor that resists loses its resistance (and a sound) instead."
+
+[[function]]
+original = "chfreezy_entrypoint_2"
+rust = "encase"
+allow = ["sufreezy_entrypoint_0", "sufreezy_entrypoint_1", "sufreezy_entrypoint_2", "sufreezy_entrypoint_3", "sufreezy_entrypoint_4", "sufreezy_entrypoint_5", "sufreezy_entrypoint_6", "sufreezy_entrypoint_7", "subaddielink_entrypoint_0", "subaddielink_entrypoint_1", "subaddielink_entrypoint_2", "subaddielink_entrypoint_3", "subaddielink_entrypoint_4", "func_80106790", "vector_at", "vector_size", "func_8010A570", "func_8010A5B0", "func_8010A610", "func_8010A590", "func_80102190", "func_8010A828", "func_8010A848", "func_800EE7F8", "func_800EE780", "func_800EEBF0", "func_800F18FC", "func_800EEAD4", "func_800EEAA4", "func_800F15F8", "func_800D9058", "func_800D9078", "func_800D8FF8", "sqrtf", "mlAbsF", "func_800FFAB0", "subaddiefind:subaddiefind_entrypoint_8", "func_801067C4", "func_8010682C", "func_8080000C_chfreezy", "func_8080003C_chfreezy", "func_80800080_chfreezy", "func_80800190_chfreezy", "func_8080044C_chfreezy", "func_808004B8_chfreezy", "func_80800538_chfreezy", "func_808006C0_chfreezy", "glhittableDll_entrypoint_2", "func_800F13F0", "func_800F0E00", "func_800F1574", "func_800EEC30", "func_800F1DF4", "func_800EEF94", "func_800EF04C", "func_800EF334", "func_800EF368", "func_800EFA20", "func_800EFB24", "func_800EFDE8", "func_800F10B4", "func_800F2C1C", "func_800F23D0", "func_800EF5A0", "func_800EF214", "func_800D93A0", "func_800D9470", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_80013B70", "func_80013ABC", "func_80013AAC", "func_80013A7C", "func_800138BC", "func_800EFD24", "func_800EF3DC"]
+inputs = [
+  { name = "frozen", type = "Marker*" },
+  { name = "snap", type = "i32", range = [0.0, 1.0], special = [0, 1] },
+  { name = "x", type = "i32", range = [-500.0, 500.0], special = [0, 1, -1] },
+  { name = "y", type = "i32", range = [-500.0, 500.0], special = [0, 1, -1] },
+  { name = "z", type = "i32", range = [-500.0, 500.0], special = [0, 1, -1] },
+]
+stubs = [
+  { callee = "_chnewfreezy_entrypoint_0", args = ["ptr", "i32", "i32", "i32"], returns = "ptr", object = "Actor*" },
+  { callee = "func_801084B0", args = ["i32", "ptr"], returns = "ptr", object = "Actor*" },
+  { callee = "func_80100094", args = ["ptr", "i32"], returns = "ptr" },
+  { callee = "func_80103DFC", args = ["ptr", { out = "f32[3]", range = [-300.0, 300.0], special = [0.0] }] },
+  { callee = "func_800EC708", args = ["ptr"], returns = "f32", value = "random", per_call = 2 },
+]
+b10 = "a sum, difference or product of operands just above the smallest normal float is subnormal; the console flushes it to zero, the host keeps it (B-10, docs/DEVIATIONS.md section 5). The scales, positions and angles of the ice are game values, none near that size (unreachable)."
+notes = "The deferred call of the freeze: chunk ice on the frozen actor, else the block; the ice's link, its place and size, the saved target classes and the frozen actor's narrowed ones."
+
+[[function]]
+original = "func_8080044C_chfreezy"
+rust = "place_on_frozen"
+allow = ["func_800EE7F8", "func_808004B8_chfreezy", "glhittableDll_entrypoint_2", "func_800F13F0", "func_800F0E00", "func_800F1574", "func_800EEC30", "func_800F1DF4", "func_800EEF94", "func_800EF04C", "func_800EF334", "func_800EF368", "func_800EFA20", "func_800EFB24", "func_800EFDE8", "func_800F10B4", "func_800F2C1C", "func_800F23D0", "func_800EF5A0", "func_800EF214", "func_800D93A0", "func_800D9470", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_80013B70", "func_80013ABC", "func_80013AAC", "func_80013A7C", "func_800138BC", "func_800EFD24", "func_800EF3DC", "func_800EEAD4", "func_800EEAA4"]
+inputs = [
+  { name = "ice", type = "Actor*" },
+  { name = "frozen", type = "Actor*" },
+  { name = "snap", type = "i32", range = [0.0, 1.0], special = [0, 1] },
+]
+stubs = [
+  { callee = "func_80103DFC", args = ["ptr", { out = "f32[3]", range = [-300.0, 300.0], special = [0.0] }] },
+  { callee = "func_800EC708", args = ["ptr"], returns = "f32", value = "random", per_call = 2 },
+]
+b10 = "a sum, difference or product of operands just above the smallest normal float is subnormal; the console flushes it to zero, the host keeps it (B-10, docs/DEVIATIONS.md section 5). The scales, positions and angles of the ice are game values, none near that size (unreachable)."
+notes = "The ice takes the frozen actor's rotation and its model's centre and is fitted to it, when its marker has the ice kind."
+
+[[function]]
+original = "func_808004B8_chfreezy"
+rust = "fit_to_frozen"
+allow = []
+inputs = [
+  { name = "ice", type = "Actor*" },
+  { name = "frozen", type = "Actor*" },
+  { name = "snap", type = "i32", range = [0.0, 1.0], special = [0, 1] },
+]
+stubs = [
+  { callee = "func_800EC708", args = ["ptr"], returns = "f32", value = "random", per_call = 2 },
+]
+b10 = "a sum, difference or product of operands just above the smallest normal float is subnormal; the console flushes it to zero, the host keeps it (B-10, docs/DEVIATIONS.md section 5). The scales, positions and angles of the ice are game values, none near that size (unreachable)."
+notes = "The ice's target scale is the frozen actor's radius over the ice's radius at scale 1, and the scale itself when snapped (the ice kind only)."
+
+[[function]]
+original = "func_80800538_chfreezy"
+rust = "sparkle"
+allow = ["func_800EE7F8", "func_800EE780", "func_800EEBF0", "func_800F18FC", "func_800EEAD4", "func_800EEAA4", "func_800F15F8", "func_800D9058", "func_800D9078", "func_800D8FF8", "sqrtf", "mlAbsF", "glhittableDll_entrypoint_2", "func_800F13F0", "func_800F0E00", "func_800F1574", "func_800EEC30", "func_800F1DF4", "func_800EEF94", "func_800EF04C", "func_800EF334", "func_800EF368", "func_800EFA20", "func_800EFB24", "func_800EFDE8", "func_800F10B4", "func_800F2C1C", "func_800F23D0", "func_800EF5A0", "func_800EF214", "func_800D93A0", "func_800D9470", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_80013B70", "func_80013ABC", "func_80013AAC", "func_80013A7C", "func_800138BC", "func_800EFD24", "func_800EF3DC"]
+inputs = [
+  { name = "ice", type = "Actor*" },
+]
+stubs = [
+  { callee = "func_800E3980", args = [{ out = "f32[3]", range = [-1000.0, 1000.0], special = [0.0] }] },
+  { callee = "func_800DC178", args = ["f32", "f32"], returns = "f32", value = "random", per_call = 3 },
+  { callee = "_fxtwinkle_entrypoint_1", args = ["f32[3]", "i32"] },
+]
+b10 = "a sum, difference or product of operands just above the smallest normal float is subnormal; the console flushes it to zero, the host keeps it (B-10, docs/DEVIATIONS.md section 5). The scales, positions and angles of the ice are game values, none near that size (unreachable)."
+notes = "The sparkle countdown runs down; when the ice was drawn this frame, its thaw time is at least 1 and the countdown is over, a twinkle appears around it and the next countdown is drawn."
+
+[[function]]
+original = "func_808006C0_chfreezy"
+rust = "release_and_remove"
+allow = ["sufreezy_entrypoint_0", "sufreezy_entrypoint_1", "sufreezy_entrypoint_2", "sufreezy_entrypoint_3", "sufreezy_entrypoint_4", "sufreezy_entrypoint_5", "sufreezy_entrypoint_6", "sufreezy_entrypoint_7", "subaddielink_entrypoint_0", "subaddielink_entrypoint_1", "subaddielink_entrypoint_2", "subaddielink_entrypoint_3", "subaddielink_entrypoint_4", "func_80106790", "vector_at", "vector_size", "func_8010A570", "func_8010A5B0", "func_8010A610", "func_8010A590", "func_80102190", "func_8010A828", "func_8010A848", "func_800EE7F8", "func_800EE780", "func_800EEBF0", "func_800F18FC", "func_800EEAD4", "func_800EEAA4", "func_800F15F8", "func_800D9058", "func_800D9078", "func_800D8FF8", "sqrtf", "mlAbsF", "func_800FFAB0", "subaddiefind:subaddiefind_entrypoint_8", "func_801067C4", "func_8010682C", "func_8080000C_chfreezy", "func_8080003C_chfreezy", "func_80800080_chfreezy", "func_80800190_chfreezy", "func_8080044C_chfreezy", "func_808004B8_chfreezy", "func_80800538_chfreezy", "func_808006C0_chfreezy", "glhittableDll_entrypoint_2", "func_800F13F0", "func_800F0E00", "func_800F1574", "func_800EEC30", "func_800F1DF4", "func_800EEF94", "func_800EF04C", "func_800EF334", "func_800EF368", "func_800EFA20", "func_800EFB24", "func_800EFDE8", "func_800F10B4", "func_800F2C1C", "func_800F23D0", "func_800EF5A0", "func_800EF214", "func_800D93A0", "func_800D9470", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_80013B70", "func_80013ABC", "func_80013AAC", "func_80013A7C", "func_800138BC", "func_800EFD24", "func_800EF3DC"]
+inputs = [
+  { name = "ice", type = "Actor*" },
+]
+stubs = [
+  { callee = "func_8010108C", args = ["ptr", "i32", "i32"], returns = "i32", value = "random" },
+  { callee = "func_80100094", args = ["ptr", "i32"], returns = "ptr" },
+]
+notes = "Lets the frozen actor go and marks the ice for deletion."

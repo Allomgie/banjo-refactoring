@@ -9456,10 +9456,10 @@ summary = "The ice block that encases an enemy frozen by an Ice Egg. It is spawn
 confidence = "high"
 evidence = "Called from core2/1EE27C0.c (actor damage handling with burn/freeze reactions) through _chfreezy_entrypoint_1. Uses _sufreezy_entrypoint_1..7 (shared freeze logic, also used by ch/newfreezy.c and ch/1pfreeze.c), _subaddielink_* (actor link), _chbaddiesetup_entrypoint_5 for the delayed spawn, _sudeflect_entrypoint_0, _fxtwinkle_entrypoint_1(..,0x9E5)."
 merge_with = ["overlays/su/freezy.c", "overlays/ch/newfreezy.c"]
-rust_notes = "The link through su/baddie/link becomes an ActorId field in both actors (frozen <-> ice block). su/freezy, ch/newfreezy and ch/freezy are one feature: a Frozen component on the victim plus an IceBlock actor kind. The melt timer and scale lerp are simple fields."
+rust_notes = "The link through su/baddie/link becomes an ActorId field in both actors (frozen <-> ice block). su/freezy, ch/newfreezy and ch/freezy are one feature: a Frozen component on the victim plus an IceBlock actor kind. The melt timer and scale lerp are simple fields. Wave 4d, l9/freeze_block: the ice block is ported in bt_game::subsystems::combat::freeze::block (block_info/block_entry, block_first_update, block_update, block_on_message, encase as the deferred hook, place_on_frozen, fit_to_frozen, sparkle, release_and_remove) and the entry that freezes an actor as bt_game::subsystems::combat::freeze::freeze; func_8080003C_chfreezy is restore_target_classes (shared with the chunk ice's copy); the link stays the ice's data block 1 (TrackedActor), the frozen state a presentation bit and the resistance a behaviour bit; the narrow world trait is BlockIceEnv; verified against the original by the oracle (verification/specs/bt_game_core/subsystems/combat_freeze_ice_block.toml and combat_freeze_ice_block_descriptor.toml)."
 asm_only = []
 open_questions = "How ch/newfreezy differs (it is tried first, actor 0x363 is the fallback) is not checked; ch/1pfreeze (player frozen) may also belong to the same module."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
