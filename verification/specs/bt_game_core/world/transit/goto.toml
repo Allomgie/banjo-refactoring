@@ -1,0 +1,709 @@
+# Harness specification for bt_game_core::world::transit::goto (wave 4d, unit l8/warps; plan l8/warps.md C1 to C18,
+# F1 to F18): the functions of overlays/gc/goto.c (overlay gcgoto): the requests for a warp, the gate with the warp
+# lock, the lagoon's remap, the warp marker's search, the soft reset, the enter hooks of the warp triggers and the
+# lock's accessors.
+#
+# The warp lock is the byte D_801275C0 (D_80127194 +0x42C). The five lists of the overlay's initialised data (the four
+# lists of exits of the old lagoon, D_80800710_gcgoto to D_8080073C_gcgoto, and the warp markers' ids,
+# D_80800740_gcgoto) are ROM content: the entries `lagoon_*` and `marker_id_*` below read them by symbol from the build
+# (bytes, and four words), and the port's tables are loaded from them by the adapter (R-1.10). Nothing of them is
+# written into the repository.
+#
+# Every callee of another module is a stub (R-reach): the root's warp request and the world's update switch, the flag,
+# the player's position, the main player's slot, the camera, the damage block, the player's walk, the marker's search
+# (an object of the case: the node prop) and its position, the player's transformation, the temple boss's exit, the
+# controller's hold, the listed warp transition and the music's fade and stop. The functions of the TU and the vector
+# functions (distance, short to float, direction, remap) run for real (`allow`).
+#
+# The warp request's map is the original's `int` and the stub logs it as it comes (the port's trait keeps the word: the
+# root keeps the low halfword). The packed word of func_808003D0_gcgoto is any int (R1: an exit beyond 0 to 255 moves
+# the map). The marker's reach (plan O5): the dropped parameter of func_808001E0_gcgoto is 0 in every case (the one
+# caller passes it non-zero only without a position, and then no marker is searched).
+#
+# The temple boss's exit writes both of its out-parameters in every case here (the port's `None` is the original's read
+# of an unwritten local: G1, covered by a unit test of the port).
+#
+# This file lists the overlay under `overlays` (plural): the search's call passes the address of the marker ids.
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+module = "bt_game_core::world::transit::goto"
+tu = "overlays/gc/goto.c"
+overlays = ["gcgoto"]
+verification = "snapshot"
+callees = "function"
+cases = 400
+
+# ---- layouts ----
+
+# A list of exits: bytes ending at -1 (the test sets the end mark).
+[[layout]]
+name = "ExitList"
+size = 16
+fields = [
+  { offset = 0, type = "i8[16]", range = [-3.0, 45.0], special = [0, 1, 2, 3, 4, -1] },
+]
+
+# An `int` the remap reads or writes through its pointer.
+[[layout]]
+name = "Cell"
+size = 4
+fields = [
+  { offset = 0, type = "i32", name = "value", range = [0.0, 426.0], special = [0, 0xFA, 0xFB, 0xFC, 0x1A6, 0x1A7, 0x1A8, 0x1A9] },
+]
+
+# A point the function is handed (three floats).
+[[layout]]
+name = "Position"
+size = 12
+fields = [
+  { offset = 0, type = "f32", name = "x", range = [-2500.0, 2500.0], special = [0.0, -0.0, 1000.0, -1000.0, 999.9, 1000.1] },
+  { offset = 4, type = "f32", name = "y", range = [-2500.0, 2500.0], special = [0.0, -0.0, 1000.0, -1000.0, 999.9, 1000.1] },
+  { offset = 8, type = "f32", name = "z", range = [-2500.0, 2500.0], special = [0.0, -0.0, 1000.0, -1000.0, 999.9, 1000.1] },
+]
+
+# A node prop (0x14 bytes): its position in whole units (+0x00), its id (+0x08) and its parameter word (+0x0C).
+[[layout]]
+name = "NodeProp"
+size = 0x14
+fields = [
+  { offset = 0x00, type = "i16", name = "x", range = [-1200.0, 1200.0], special = [0, 100, -100, 999, 1000, 1001, -1000] },
+  { offset = 0x02, type = "i16", name = "y", range = [-1200.0, 1200.0], special = [0, 100, -100, 999, 1000, 1001, -1000] },
+  { offset = 0x04, type = "i16", name = "z", range = [-1200.0, 1200.0], special = [0, 100, -100, 999, 1000, 1001, -1000] },
+  { offset = 0x08, type = "u16", name = "id", range = [0.0, 65535.0], special = [0x24D, 0x24E, 0x24F, 0x24C, 0x250, 0, 1, 0xFFFF] },
+  { offset = 0x0C, type = "u32", name = "parameter", range = "any", special = [0, 1, 0x25, 200, 201, 0x7FFFFF, 0xFFFFFFFF, 0x2D800000, 0x5A800000, 0x5A8000C8, 0x80000000] },
+]
+
+# ---- state ----
+
+# The warp lock.
+[[state]]
+name = "lock"
+global = "D_801275C0"
+type = "u8"
+range = [0.0, 255.0]
+special = [0, 1, 2, 255]
+
+# ---- ROM ----
+
+[[rom]]
+name = "lagoon_0_0"
+global = "D_80800710_gcgoto"
+type = "u8"
+
+[[rom]]
+name = "lagoon_0_1"
+global = "D_80800710_gcgoto+1"
+type = "u8"
+
+[[rom]]
+name = "lagoon_0_2"
+global = "D_80800710_gcgoto+2"
+type = "u8"
+
+[[rom]]
+name = "lagoon_0_3"
+global = "D_80800710_gcgoto+3"
+type = "u8"
+
+[[rom]]
+name = "lagoon_0_4"
+global = "D_80800710_gcgoto+4"
+type = "u8"
+
+[[rom]]
+name = "lagoon_0_5"
+global = "D_80800710_gcgoto+5"
+type = "u8"
+
+[[rom]]
+name = "lagoon_0_6"
+global = "D_80800710_gcgoto+6"
+type = "u8"
+
+[[rom]]
+name = "lagoon_0_7"
+global = "D_80800710_gcgoto+7"
+type = "u8"
+
+[[rom]]
+name = "lagoon_0_8"
+global = "D_80800710_gcgoto+8"
+type = "u8"
+
+[[rom]]
+name = "lagoon_0_9"
+global = "D_80800710_gcgoto+9"
+type = "u8"
+
+[[rom]]
+name = "lagoon_0_10"
+global = "D_80800710_gcgoto+10"
+type = "u8"
+
+[[rom]]
+name = "lagoon_0_11"
+global = "D_80800710_gcgoto+11"
+type = "u8"
+
+[[rom]]
+name = "lagoon_0_12"
+global = "D_80800710_gcgoto+12"
+type = "u8"
+
+[[rom]]
+name = "lagoon_0_13"
+global = "D_80800710_gcgoto+13"
+type = "u8"
+
+[[rom]]
+name = "lagoon_0_14"
+global = "D_80800710_gcgoto+14"
+type = "u8"
+
+[[rom]]
+name = "lagoon_0_15"
+global = "D_80800710_gcgoto+15"
+type = "u8"
+
+[[rom]]
+name = "lagoon_1_0"
+global = "D_80800720_gcgoto"
+type = "u8"
+
+[[rom]]
+name = "lagoon_1_1"
+global = "D_80800720_gcgoto+1"
+type = "u8"
+
+[[rom]]
+name = "lagoon_1_2"
+global = "D_80800720_gcgoto+2"
+type = "u8"
+
+[[rom]]
+name = "lagoon_1_3"
+global = "D_80800720_gcgoto+3"
+type = "u8"
+
+[[rom]]
+name = "lagoon_1_4"
+global = "D_80800720_gcgoto+4"
+type = "u8"
+
+[[rom]]
+name = "lagoon_1_5"
+global = "D_80800720_gcgoto+5"
+type = "u8"
+
+[[rom]]
+name = "lagoon_1_6"
+global = "D_80800720_gcgoto+6"
+type = "u8"
+
+[[rom]]
+name = "lagoon_1_7"
+global = "D_80800720_gcgoto+7"
+type = "u8"
+
+[[rom]]
+name = "lagoon_1_8"
+global = "D_80800720_gcgoto+8"
+type = "u8"
+
+[[rom]]
+name = "lagoon_1_9"
+global = "D_80800720_gcgoto+9"
+type = "u8"
+
+[[rom]]
+name = "lagoon_1_10"
+global = "D_80800720_gcgoto+10"
+type = "u8"
+
+[[rom]]
+name = "lagoon_1_11"
+global = "D_80800720_gcgoto+11"
+type = "u8"
+
+[[rom]]
+name = "lagoon_2_0"
+global = "D_8080072C_gcgoto"
+type = "u8"
+
+[[rom]]
+name = "lagoon_2_1"
+global = "D_8080072C_gcgoto+1"
+type = "u8"
+
+[[rom]]
+name = "lagoon_2_2"
+global = "D_8080072C_gcgoto+2"
+type = "u8"
+
+[[rom]]
+name = "lagoon_2_3"
+global = "D_8080072C_gcgoto+3"
+type = "u8"
+
+[[rom]]
+name = "lagoon_2_4"
+global = "D_8080072C_gcgoto+4"
+type = "u8"
+
+[[rom]]
+name = "lagoon_2_5"
+global = "D_8080072C_gcgoto+5"
+type = "u8"
+
+[[rom]]
+name = "lagoon_2_6"
+global = "D_8080072C_gcgoto+6"
+type = "u8"
+
+[[rom]]
+name = "lagoon_2_7"
+global = "D_8080072C_gcgoto+7"
+type = "u8"
+
+[[rom]]
+name = "lagoon_2_8"
+global = "D_8080072C_gcgoto+8"
+type = "u8"
+
+[[rom]]
+name = "lagoon_2_9"
+global = "D_8080072C_gcgoto+9"
+type = "u8"
+
+[[rom]]
+name = "lagoon_2_10"
+global = "D_8080072C_gcgoto+10"
+type = "u8"
+
+[[rom]]
+name = "lagoon_2_11"
+global = "D_8080072C_gcgoto+11"
+type = "u8"
+
+[[rom]]
+name = "lagoon_2_12"
+global = "D_8080072C_gcgoto+12"
+type = "u8"
+
+[[rom]]
+name = "lagoon_2_13"
+global = "D_8080072C_gcgoto+13"
+type = "u8"
+
+[[rom]]
+name = "lagoon_2_14"
+global = "D_8080072C_gcgoto+14"
+type = "u8"
+
+[[rom]]
+name = "lagoon_2_15"
+global = "D_8080072C_gcgoto+15"
+type = "u8"
+
+[[rom]]
+name = "lagoon_3_0"
+global = "D_8080073C_gcgoto"
+type = "u8"
+
+[[rom]]
+name = "lagoon_3_1"
+global = "D_8080073C_gcgoto+1"
+type = "u8"
+
+[[rom]]
+name = "lagoon_3_2"
+global = "D_8080073C_gcgoto+2"
+type = "u8"
+
+[[rom]]
+name = "lagoon_3_3"
+global = "D_8080073C_gcgoto+3"
+type = "u8"
+
+[[rom]]
+name = "marker_id_0"
+global = "D_80800740_gcgoto"
+type = "u32"
+
+[[rom]]
+name = "marker_id_1"
+global = "D_80800740_gcgoto+4"
+type = "u32"
+
+[[rom]]
+name = "marker_id_2"
+global = "D_80800740_gcgoto+8"
+type = "u32"
+
+[[rom]]
+name = "marker_id_3"
+global = "D_80800740_gcgoto+12"
+type = "u32"
+
+# ---- functions ----
+
+[[function]]
+original = "func_80800000_gcgoto"
+rust = "list_contains"
+returns = "bool"
+inputs = [
+  { name = "list", type = "ExitList*" },
+  { name = "value", type = "i16", range = [-4.0, 46.0], special = [0, 1, 2, 3, -1, -2, 255, -256] },
+]
+notes = "Whether a list ends in the value: the bytes sign-extended, compared with the halfword; the list ends at -1."
+
+[[function]]
+original = "gcgoto_entrypoint_0"
+rust = "remap_lagoon_map"
+inputs = [
+  { name = "map", type = "Cell*" },
+  { name = "exit", type = "Cell*" },
+]
+allow = ["func_80800000_gcgoto"]
+notes = "The old lagoon (0xFB) becomes the first of four maps whose list holds the exit's low halfword; the map is written through its pointer."
+
+[[function]]
+original = "func_8080011C_gcgoto"
+rust = "request_unless_locked"
+inputs = [
+  { name = "map", type = "i32", range = [0.0, 426.0], special = [0, 1, 0xFA, 0xFB, 0xFC, 0xCD, 0xCE, 0xCF, 0xBC, 0xC4, 0x1A6, 0x1A9, 0x1AA, -1] },
+  { name = "exit", type = "i32", range = [-2.0, 48.0], special = [0, 1, 2, 3, 4, 5, 0xFF, 0x100, 0x101, -1, 0x7FFFFFFF, -2147483648] },
+  { name = "suspend_update", type = "i32", range = [-1.0, 2.0], special = [0, 1, 2, -1, 0x10000] },
+  { name = "transition", type = "i32", range = [-1.0, 8.0], special = [0, 1, 2, 255, 256, -1] },
+]
+allow = ["func_80800000_gcgoto", "gcgoto_entrypoint_0", "gcgoto_entrypoint_14"]
+stubs = [
+  { callee = "func_800DA544", args = ["i32"] },
+  { callee = "func_800A7990", args = ["i32", "i32", "i32"] },
+  { callee = "func_800EA334", args = ["i32"] },
+]
+notes = "The gate: nothing while the lock is set; Kickball 3's exit 4 sets its flag; the remap, the request, the update switch, the lock."
+
+[[function]]
+original = "gcgoto_entrypoint_1"
+rust = "warp_to"
+inputs = [
+  { name = "map", type = "i32", range = [0.0, 426.0], special = [0, 1, 0xFA, 0xFB, 0xFC, 0xCD, 0xCE, 0xCF, 0xBC, 0xC4, 0x1A6, 0x1A9, 0x1AA, 65535] },
+  { name = "exit", type = "i32", range = [-2.0, 48.0], special = [0, 1, 2, 3, 4, 5, 0xFF, 0x100, 0x101, -1, 0x7FFFFFFF, -2147483648] },
+]
+allow = ["func_8080011C_gcgoto", "func_80800000_gcgoto", "gcgoto_entrypoint_0", "gcgoto_entrypoint_14"]
+stubs = [
+  { callee = "func_800DA544", args = ["i32"] },
+  { callee = "func_800A7990", args = ["i32", "i32", "i32"] },
+  { callee = "func_800EA334", args = ["i32"] },
+]
+notes = "The gate with suspend 0 and transition 1."
+
+[[function]]
+original = "gcgoto_entrypoint_6"
+rust = "warp_to"
+inputs = [
+  { name = "map", type = "i32", range = [0.0, 426.0], special = [0, 1, 0xFA, 0xFB, 0xFC, 0xCD, 0xCE, 0xCF, 0xBC, 0xC4, 0x1A6, 0x1A9, 0x1AA, 65535] },
+  { name = "exit", type = "i32", range = [-2.0, 48.0], special = [0, 1, 2, 3, 4, 5, 0xFF, 0x100, 0x101, -1, 0x7FFFFFFF, -2147483648] },
+]
+allow = ["func_8080011C_gcgoto", "func_80800000_gcgoto", "gcgoto_entrypoint_0", "gcgoto_entrypoint_14"]
+stubs = [
+  { callee = "func_800DA544", args = ["i32"] },
+  { callee = "func_800A7990", args = ["i32", "i32", "i32"] },
+  { callee = "func_800EA334", args = ["i32"] },
+]
+notes = "The same body as entry point 1 (no caller in the decomp)."
+
+[[function]]
+original = "gcgoto_entrypoint_2"
+rust = "warp_with_transition"
+inputs = [
+  { name = "map", type = "i32", range = [0.0, 426.0], special = [0, 1, 0xFA, 0xFB, 0xFC, 0xCD, 0xCE, 0xCF, 0xBC, 0xC4, 0x1A6, 0x1A9, 0x1AA, 65535] },
+  { name = "exit", type = "i32", range = [-2.0, 48.0], special = [0, 1, 2, 3, 4, 5, 0xFF, 0x100, 0x101, -1, 0x7FFFFFFF, -2147483648] },
+  { name = "transition", type = "i32", range = [-1.0, 8.0], special = [0, 1, 2, 255, 256, -1] },
+]
+allow = ["func_8080011C_gcgoto", "func_80800000_gcgoto", "gcgoto_entrypoint_0", "gcgoto_entrypoint_14"]
+stubs = [
+  { callee = "func_800DA544", args = ["i32"] },
+  { callee = "func_800A7990", args = ["i32", "i32", "i32"] },
+  { callee = "func_800EA334", args = ["i32"] },
+]
+notes = "The gate with suspend 0 and the transition."
+
+[[function]]
+original = "func_808001E0_gcgoto"
+rust = "warp_near_marker"
+inputs = [
+  { name = "position", type = "Position*" },
+  { name = "map", type = "i32", range = [0.0, 426.0], special = [0, 1, 0xFA, 0xFB, 0xFC, 0xCD, 0xCE, 0xCF, 0xBC, 0xC4, 0x1A6, 0x1A9, 0x1AA, -1] },
+  { name = "exit", type = "i32", range = [-2.0, 48.0], special = [0, 1, 2, 3, 4, 5, 0xFF, 0x100, 0x101, -1, 0x7FFFFFFF, -2147483648] },
+  { name = "reach_flag", type = "i32", range = [0.0, 0.0], special = [0] },
+]
+allow = ["func_808001E0_gcgoto", "gcgoto_entrypoint_4", "func_800EEAD4", "sqrtf", "func_8080011C_gcgoto", "func_80800000_gcgoto", "gcgoto_entrypoint_0", "gcgoto_entrypoint_14", "func_800EEB9C", "func_800F10B4", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818"]
+stubs = [
+  { callee = "_gccubesearch_entrypoint_5", args = ["ptr", "f32[3]"], returns = "ptr", object = { type = "NodeProp*", nullable = true } },
+  { callee = "func_8008FE68", args = [{ out = "f32[3]", range = [-3000.0, 3000.0], special = [0.0, 1.0, -1.0] }] },
+  { callee = "_gspropctrl_entrypoint_11", args = ["ptr", { out = "f32[3]", range = [-3000.0, 3000.0], special = [0.0, 1.0, -1.0] }] },
+  { callee = "func_800F54E4", returns = "i32", value = "random" },
+  { callee = "_plcamera_entrypoint_11", args = ["i32", "f32[3]"] },
+  { callee = "func_800DA544", args = ["i32"] },
+  { callee = "func_800A7990", args = ["i32", "i32", "i32"] },
+  { callee = "func_800EA334", args = ["i32"] },
+  { callee = "func_800A1618", args = ["i32"] },
+  { callee = "func_80090358", args = ["f32[3]", "f32", "i32", "i32"] },
+]
+notes = "With a position: the nearest warp marker; one closer than 1000 sets the camera and the walk by its id; else the plain request (the position's NULL case is func_808003D0_gcgoto's)."
+
+[[function]]
+original = "func_808003D0_gcgoto"
+rust = "warp_from_packed"
+inputs = [
+  { name = "node", type = "NodeProp*" },
+  { name = "packed", type = "i32", range = "any", special = [0, 2, 0x200, 0xBC02, 0xC403, 0x1FFFF, 0x10000, 0xFB04, 0xFB05, 0xCE04, 0x7FFFFFFF, -2147483648, -1, 0xFF, 0x100, 0x1FB00] },
+]
+allow = ["func_808003D0_gcgoto", "func_800EE88C", "func_808001E0_gcgoto", "gcgoto_entrypoint_4", "func_800EEAD4", "sqrtf", "func_8080011C_gcgoto", "func_80800000_gcgoto", "gcgoto_entrypoint_0", "gcgoto_entrypoint_14", "func_800EEB9C", "func_800F10B4", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818"]
+stubs = [
+  { callee = "_gccubesearch_entrypoint_5", args = ["ptr", "f32[3]"], returns = "ptr", object = { type = "NodeProp*", nullable = true } },
+  { callee = "func_8008FE68", args = [{ out = "f32[3]", range = [-3000.0, 3000.0], special = [0.0, 1.0, -1.0] }] },
+  { callee = "_gspropctrl_entrypoint_11", args = ["ptr", { out = "f32[3]", range = [-3000.0, 3000.0], special = [0.0, 1.0, -1.0] }] },
+  { callee = "func_800F54E4", returns = "i32", value = "random" },
+  { callee = "_plcamera_entrypoint_11", args = ["i32", "f32[3]"] },
+  { callee = "func_800DA544", args = ["i32"] },
+  { callee = "func_800A7990", args = ["i32", "i32", "i32"] },
+  { callee = "func_800EA334", args = ["i32"] },
+  { callee = "func_800A1618", args = ["i32"] },
+  { callee = "func_80090358", args = ["f32[3]", "f32", "i32", "i32"] },
+]
+notes = "Nothing while the lock is set; the node's position gives the search; map and exit are the packed word shifted and masked."
+
+[[function]]
+original = "func_808003D0_gcgoto"
+rust = "warp_from_packed (no node)"
+inputs = [
+  { name = "node", type = "i32", range = [0.0, 0.0], special = [0] },
+  { name = "packed", type = "i32", range = "any", special = [0, 2, 0x200, 0xBC02, 0xC403, 0x1FFFF, 0x10000, 0xFB04, 0xFB05, 0xCE04, 0x7FFFFFFF, -2147483648, -1, 0xFF, 0x100, 0x1FB00] },
+]
+allow = ["func_808003D0_gcgoto", "func_800EE88C", "func_808001E0_gcgoto", "gcgoto_entrypoint_4", "func_800EEAD4", "sqrtf", "func_8080011C_gcgoto", "func_80800000_gcgoto", "gcgoto_entrypoint_0", "gcgoto_entrypoint_14", "func_800EEB9C", "func_800F10B4", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818"]
+stubs = [
+  { callee = "_gccubesearch_entrypoint_5", args = ["ptr", "f32[3]"], returns = "ptr", object = { type = "NodeProp*", nullable = true } },
+  { callee = "func_8008FE68", args = [{ out = "f32[3]", range = [-3000.0, 3000.0], special = [0.0, 1.0, -1.0] }] },
+  { callee = "_gspropctrl_entrypoint_11", args = ["ptr", { out = "f32[3]", range = [-3000.0, 3000.0], special = [0.0, 1.0, -1.0] }] },
+  { callee = "func_800F54E4", returns = "i32", value = "random" },
+  { callee = "_plcamera_entrypoint_11", args = ["i32", "f32[3]"] },
+  { callee = "func_800DA544", args = ["i32"] },
+  { callee = "func_800A7990", args = ["i32", "i32", "i32"] },
+  { callee = "func_800EA334", args = ["i32"] },
+  { callee = "func_800A1618", args = ["i32"] },
+  { callee = "func_80090358", args = ["f32[3]", "f32", "i32", "i32"] },
+]
+notes = "As above without a node: no search."
+
+[[function]]
+original = "gcgoto_entrypoint_3"
+rust = "warp_from"
+inputs = [
+  { name = "node", type = "NodeProp*" },
+  { name = "map", type = "i32", range = [0.0, 426.0], special = [0, 1, 0xFA, 0xFB, 0xFC, 0xCD, 0xCE, 0xCF, 0xBC, 0xC4, 0x1A6, 0x1A9, 0x1AA, -1] },
+  { name = "exit", type = "i32", range = [-2.0, 48.0], special = [0, 1, 2, 3, 4, 5, 0xFF, 0x100, 0x101, -1, 0x7FFFFFFF, -2147483648] },
+]
+allow = ["func_808003D0_gcgoto", "func_800EE88C", "func_808001E0_gcgoto", "gcgoto_entrypoint_4", "func_800EEAD4", "sqrtf", "func_8080011C_gcgoto", "func_80800000_gcgoto", "gcgoto_entrypoint_0", "gcgoto_entrypoint_14", "func_800EEB9C", "func_800F10B4", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818"]
+stubs = [
+  { callee = "_gccubesearch_entrypoint_5", args = ["ptr", "f32[3]"], returns = "ptr", object = { type = "NodeProp*", nullable = true } },
+  { callee = "func_8008FE68", args = [{ out = "f32[3]", range = [-3000.0, 3000.0], special = [0.0, 1.0, -1.0] }] },
+  { callee = "_gspropctrl_entrypoint_11", args = ["ptr", { out = "f32[3]", range = [-3000.0, 3000.0], special = [0.0, 1.0, -1.0] }] },
+  { callee = "func_800F54E4", returns = "i32", value = "random" },
+  { callee = "_plcamera_entrypoint_11", args = ["i32", "f32[3]"] },
+  { callee = "func_800DA544", args = ["i32"] },
+  { callee = "func_800A7990", args = ["i32", "i32", "i32"] },
+  { callee = "func_800EA334", args = ["i32"] },
+  { callee = "func_800A1618", args = ["i32"] },
+  { callee = "func_80090358", args = ["f32[3]", "f32", "i32", "i32"] },
+]
+notes = "Packs the map and the exit as map * 256 + exit (32 bits)."
+
+[[function]]
+original = "gcgoto_entrypoint_3"
+rust = "warp_from (no node)"
+inputs = [
+  { name = "node", type = "i32", range = [0.0, 0.0], special = [0] },
+  { name = "map", type = "i32", range = [0.0, 426.0], special = [0, 1, 0xFA, 0xFB, 0xFC, 0xCD, 0xCE, 0xCF, 0xBC, 0xC4, 0x1A6, 0x1A9, 0x1AA, -1] },
+  { name = "exit", type = "i32", range = [-2.0, 48.0], special = [0, 1, 2, 3, 4, 5, 0xFF, 0x100, 0x101, -1, 0x7FFFFFFF, -2147483648] },
+]
+allow = ["func_808003D0_gcgoto", "func_800EE88C", "func_808001E0_gcgoto", "gcgoto_entrypoint_4", "func_800EEAD4", "sqrtf", "func_8080011C_gcgoto", "func_80800000_gcgoto", "gcgoto_entrypoint_0", "gcgoto_entrypoint_14", "func_800EEB9C", "func_800F10B4", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818"]
+stubs = [
+  { callee = "_gccubesearch_entrypoint_5", args = ["ptr", "f32[3]"], returns = "ptr", object = { type = "NodeProp*", nullable = true } },
+  { callee = "func_8008FE68", args = [{ out = "f32[3]", range = [-3000.0, 3000.0], special = [0.0, 1.0, -1.0] }] },
+  { callee = "_gspropctrl_entrypoint_11", args = ["ptr", { out = "f32[3]", range = [-3000.0, 3000.0], special = [0.0, 1.0, -1.0] }] },
+  { callee = "func_800F54E4", returns = "i32", value = "random" },
+  { callee = "_plcamera_entrypoint_11", args = ["i32", "f32[3]"] },
+  { callee = "func_800DA544", args = ["i32"] },
+  { callee = "func_800A7990", args = ["i32", "i32", "i32"] },
+  { callee = "func_800EA334", args = ["i32"] },
+  { callee = "func_800A1618", args = ["i32"] },
+  { callee = "func_80090358", args = ["f32[3]", "f32", "i32", "i32"] },
+]
+notes = "As above without a node."
+
+[[function]]
+original = "gcgoto_entrypoint_4"
+rust = "warp_with_camera"
+inputs = [
+  { name = "map", type = "i32", range = [0.0, 426.0], special = [0, 1, 0xFA, 0xFB, 0xFC, 0xCD, 0xCE, 0xCF, 0xBC, 0xC4, 0x1A6, 0x1A9, 0x1AA, -1] },
+  { name = "exit", type = "i32", range = [-2.0, 48.0], special = [0, 1, 2, 3, 4, 5, 0xFF, 0x100, 0x101, -1, 0x7FFFFFFF, -2147483648] },
+  { name = "camera_height", type = "f32", range = [-3000.0, 3000.0], special = [0.0, -0.0, 1.0, 100.0] },
+  { name = "yaw", type = "f32", range = [0.0, 511.0], special = [0.0, 90.0, 180.0, 270.0, 359.0, 360.0, 511.0] },
+  { name = "distance", type = "i32", range = [-10.0, 300.0], special = [0, 1, 0x25, 199, 200, 201, 0x7FFFFF, 0x7FFFFFFF, -1] },
+]
+allow = ["func_8080011C_gcgoto", "func_80800000_gcgoto", "gcgoto_entrypoint_0", "gcgoto_entrypoint_14", "func_800EEB9C", "func_800F10B4", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818"]
+stubs = [
+  { callee = "func_8008FE68", args = [{ out = "f32[3]", range = [-3000.0, 3000.0], special = [0.0, 1.0, -1.0] }] },
+  { callee = "func_800F54E4", returns = "i32", value = "random" },
+  { callee = "_plcamera_entrypoint_11", args = ["i32", "f32[3]"] },
+  { callee = "func_800DA544", args = ["i32"] },
+  { callee = "func_800A7990", args = ["i32", "i32", "i32"] },
+  { callee = "func_800EA334", args = ["i32"] },
+  { callee = "func_800A1618", args = ["i32"] },
+  { callee = "func_80090358", args = ["f32[3]", "f32", "i32", "i32"] },
+]
+b10 = "the yaw is a whole number of degrees (the top nine bits of a marker's parameter, or a constant of the callers), never near the smallest normal float: the angle times 1/360 would be subnormal there, which the console flushes to zero and the port's truncation does not (B-10, docs/DEVIATIONS.md section 5, as in vec3.toml)"
+notes = "The camera at the player's XZ plus the offset (the distance remapped from 0 to 200 onto 10 to 800) towards the yaw, at the given height; the player walks there."
+
+[[function]]
+original = "gcgoto_entrypoint_5"
+rust = "warp_with_camera_at_player_height"
+inputs = [
+  { name = "map", type = "i32", range = [0.0, 426.0], special = [0, 1, 0xFA, 0xFB, 0xFC, 0xCD, 0xCE, 0xCF, 0xBC, 0xC4, 0x1A6, 0x1A9, 0x1AA, 65535] },
+  { name = "exit", type = "i32", range = [-2.0, 48.0], special = [0, 1, 2, 3, 4, 5, 0xFF, 0x100, 0x101, -1, 0x7FFFFFFF, -2147483648] },
+  { name = "yaw", type = "f32", range = [0.0, 511.0], special = [0.0, 90.0, 180.0, 270.0, 359.0, 360.0, 511.0] },
+]
+allow = ["gcgoto_entrypoint_4", "func_8080011C_gcgoto", "func_80800000_gcgoto", "gcgoto_entrypoint_0", "gcgoto_entrypoint_14", "func_800EEB9C", "func_800F10B4", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818"]
+stubs = [
+  { callee = "func_8008FE68", args = [{ out = "f32[3]", range = [-3000.0, 3000.0], special = [0.0, 1.0, -1.0] }] },
+  { callee = "func_800F54E4", returns = "i32", value = "random" },
+  { callee = "_plcamera_entrypoint_11", args = ["i32", "f32[3]"] },
+  { callee = "func_800DA544", args = ["i32"] },
+  { callee = "func_800A7990", args = ["i32", "i32", "i32"] },
+  { callee = "func_800EA334", args = ["i32"] },
+  { callee = "func_800A1618", args = ["i32"] },
+  { callee = "func_80090358", args = ["f32[3]", "f32", "i32", "i32"] },
+]
+b10 = "the yaw is a whole number of degrees (the top nine bits of a marker's parameter, or a constant of the callers), never near the smallest normal float: the angle times 1/360 would be subnormal there, which the console flushes to zero and the port's truncation does not (B-10, docs/DEVIATIONS.md section 5, as in vec3.toml)"
+notes = "As entry point 4 at the player's height with the distance 0x25."
+
+[[function]]
+original = "gcgoto_entrypoint_7"
+rust = "empty_warp_trigger"
+inputs = [
+  { name = "unused", type = "i32", range = "any", special = [0, 1, -1] },
+  { name = "unused_2", type = "i32", range = "any", special = [0, 1, -1] },
+]
+notes = "Does nothing."
+
+[[function]]
+original = "gcgoto_entrypoint_8"
+rust = "soft_reset"
+inputs = [
+  { name = "unused", type = "i32", range = "any", special = [0, 1, -1] },
+  { name = "unused_2", type = "i32", range = "any", special = [0, 1, -1] },
+]
+allow = ["gcgoto_entrypoint_7"]
+stubs = [
+  { callee = "func_80015FA0", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_800A7AD4", args = ["i32", "i32"] },
+  { callee = "func_800FC1CC", args = ["i32", "i32"] },
+  { callee = "func_800FE3EC" },
+]
+notes = "Only when the pad's hold is 1: the listed transition (1, 2), the fade, the stop."
+
+[[function]]
+original = "gcgoto_entrypoint_9"
+rust = "warp_to_code_chamber"
+inputs = [
+  { name = "node", type = "NodeProp*" },
+  { name = "marker", type = "i32", range = [0.0, 255.0], special = [0, 1, 255] },
+]
+allow = ["gcgoto_entrypoint_3", "func_808003D0_gcgoto", "func_800EE88C", "func_808001E0_gcgoto", "gcgoto_entrypoint_4", "func_800EEAD4", "sqrtf", "func_8080011C_gcgoto", "func_80800000_gcgoto", "gcgoto_entrypoint_0", "gcgoto_entrypoint_14", "func_800EEB9C", "func_800F10B4", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818"]
+stubs = [
+  { callee = "func_8008FD48", returns = "i32", value = "random" },
+  { callee = "_gccubesearch_entrypoint_5", args = ["ptr", "f32[3]"], returns = "ptr", object = { type = "NodeProp*", nullable = true } },
+  { callee = "func_8008FE68", args = [{ out = "f32[3]", range = [-3000.0, 3000.0], special = [0.0, 1.0, -1.0] }] },
+  { callee = "_gspropctrl_entrypoint_11", args = ["ptr", { out = "f32[3]", range = [-3000.0, 3000.0], special = [0.0, 1.0, -1.0] }] },
+  { callee = "func_800F54E4", returns = "i32", value = "random" },
+  { callee = "_plcamera_entrypoint_11", args = ["i32", "f32[3]"] },
+  { callee = "func_800DA544", args = ["i32"] },
+  { callee = "func_800A7990", args = ["i32", "i32", "i32"] },
+  { callee = "func_800EA334", args = ["i32"] },
+  { callee = "func_800A1618", args = ["i32"] },
+  { callee = "func_80090358", args = ["f32[3]", "f32", "i32", "i32"] },
+]
+notes = "Stony only: the warp from the node to the code chamber's exit 2."
+
+[[function]]
+original = "gcgoto_entrypoint_10"
+rust = "warp_to_jade_snake_grove"
+inputs = [
+  { name = "node", type = "NodeProp*" },
+  { name = "marker", type = "i32", range = [0.0, 255.0], special = [0, 1, 255] },
+]
+allow = ["gcgoto_entrypoint_3", "func_808003D0_gcgoto", "func_800EE88C", "func_808001E0_gcgoto", "gcgoto_entrypoint_4", "func_800EEAD4", "sqrtf", "func_8080011C_gcgoto", "func_80800000_gcgoto", "gcgoto_entrypoint_0", "gcgoto_entrypoint_14", "func_800EEB9C", "func_800F10B4", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818"]
+stubs = [
+  { callee = "func_8008FD48", returns = "i32", value = "random" },
+  { callee = "_gccubesearch_entrypoint_5", args = ["ptr", "f32[3]"], returns = "ptr", object = { type = "NodeProp*", nullable = true } },
+  { callee = "func_8008FE68", args = [{ out = "f32[3]", range = [-3000.0, 3000.0], special = [0.0, 1.0, -1.0] }] },
+  { callee = "_gspropctrl_entrypoint_11", args = ["ptr", { out = "f32[3]", range = [-3000.0, 3000.0], special = [0.0, 1.0, -1.0] }] },
+  { callee = "func_800F54E4", returns = "i32", value = "random" },
+  { callee = "_plcamera_entrypoint_11", args = ["i32", "f32[3]"] },
+  { callee = "func_800DA544", args = ["i32"] },
+  { callee = "func_800A7990", args = ["i32", "i32", "i32"] },
+  { callee = "func_800EA334", args = ["i32"] },
+  { callee = "func_800A1618", args = ["i32"] },
+  { callee = "func_80090358", args = ["f32[3]", "f32", "i32", "i32"] },
+]
+notes = "Stony only: the warp from the node to the jade snake grove's exit 3."
+
+[[function]]
+original = "gcgoto_entrypoint_11"
+rust = "warp_from_temple"
+inputs = [
+  { name = "node", type = "NodeProp*" },
+  { name = "marker", type = "i32", range = [0.0, 255.0], special = [0, 1, 255] },
+]
+allow = ["gcgoto_entrypoint_3", "func_808003D0_gcgoto", "func_800EE88C", "func_808001E0_gcgoto", "gcgoto_entrypoint_4", "func_800EEAD4", "sqrtf", "func_8080011C_gcgoto", "func_80800000_gcgoto", "gcgoto_entrypoint_0", "gcgoto_entrypoint_14", "func_800EEB9C", "func_800F10B4", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818"]
+stubs = [
+  { callee = "_sutempleboss_entrypoint_0", args = ["ptr", { out = "i32", range = [0.0, 426.0], special = [0, 1, 0xBC, 0xFB, 0x1A6, 0x1AA] }, { out = "i32", range = [0.0, 255.0], special = [0, 1, 255] }] },
+  { callee = "_gccubesearch_entrypoint_5", args = ["ptr", "f32[3]"], returns = "ptr", object = { type = "NodeProp*", nullable = true } },
+  { callee = "func_8008FE68", args = [{ out = "f32[3]", range = [-3000.0, 3000.0], special = [0.0, 1.0, -1.0] }] },
+  { callee = "_gspropctrl_entrypoint_11", args = ["ptr", { out = "f32[3]", range = [-3000.0, 3000.0], special = [0.0, 1.0, -1.0] }] },
+  { callee = "func_800F54E4", returns = "i32", value = "random" },
+  { callee = "_plcamera_entrypoint_11", args = ["i32", "f32[3]"] },
+  { callee = "func_800DA544", args = ["i32"] },
+  { callee = "func_800A7990", args = ["i32", "i32", "i32"] },
+  { callee = "func_800EA334", args = ["i32"] },
+  { callee = "func_800A1618", args = ["i32"] },
+  { callee = "func_80090358", args = ["f32[3]", "f32", "i32", "i32"] },
+]
+notes = "The warp goes where the temple boss's exit says; nothing for the map 0."
+
+[[function]]
+original = "gcgoto_entrypoint_12"
+rust = "init_warps"
+notes = "Does nothing."
+
+[[function]]
+original = "gcgoto_entrypoint_13"
+rust = "Warps::clear_lock"
+notes = "Clears the lock."
+
+[[function]]
+original = "gcgoto_entrypoint_14"
+rust = "Warps::set_lock"
+inputs = [
+  { name = "lock", type = "i32", range = "any", special = [0, 1, 2, 255, 256, 257, -1, 0x7FFFFFFF] },
+]
+notes = "Stores the low byte as the lock."
+
+[[function]]
+original = "gcgoto_entrypoint_15"
+rust = "Warps::locked"
+returns = "bool"
+notes = "The lock is not 0 (the original answers the byte; the port's bool is the test callers make: the test draws the lock as 0 or 1 here, since set_lock's callers store 0 or 1 [A])."

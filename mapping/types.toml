@@ -23741,36 +23741,6 @@ confidence = "medium"
 summary = "T9 fixed. The nearest-prop search (`D_80132EA0`, 0x28 bytes)."
 
 [[type]]
-name = "Warps"
-module = "bt_game::world::transit"
-kind = "struct"
-size = "unknown"
-origin = []
-source = "decomp"
-confidence = "medium"
-summary = "The warps of the map's exits and gotos (4d L8 `goto`, T1). **Provisional declaration of wave 4b's step K0-D** (R-leaf, P4-04: Q-4dL8-15): the owner is 4d's leaf, which completes it."
-
-[[type]]
-name = "GotoTables"
-module = "bt_game::world::transit"
-kind = "struct"
-size = "unknown"
-origin = []
-source = "decomp"
-confidence = "medium"
-summary = "The goto tables (4d L8 `goto`, T2; ROM content, filled by `bt_game`'s loader). **Provisional declaration of wave 4b's step K0-D** (P4-04)."
-
-[[type]]
-name = "RestartTable"
-module = "bt_game::world::transit"
-kind = "struct"
-size = "unknown"
-origin = []
-source = "decomp"
-confidence = "medium"
-summary = "The restart table (4d L8, T5; ROM content). **Provisional declaration of wave 4b's step K0-D** (P4-04)."
-
-[[type]]
 name = "ChuffyTables"
 module = "bt_game::world::transit"
 kind = "struct"
@@ -29215,3 +29185,86 @@ origin = []
 source = "decomp"
 confidence = "medium"
 summary = "T14 preferred: the seven sets of part-selector pairs (D_80801B98 to D_80801BD8); the names are by the maps that use them."
+
+# Wave 4d unit l8/warps (group L8, U6): the leaves of world::transit completed (R-leaf, Q-4dL8-15). The three entries
+# Warps, GotoTables and RestartTable replace 4b's provisional ones; RestartRow and WarpMarkerId are new.
+
+[[type]]
+name = "Warps"
+module = "bt_game::world::transit"
+kind = "struct"
+size = 0x1
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The warp lock of the goto leaf (`gc/goto.c`, plan T1): the byte at +0x42C of `D_80127194` (also named `D_801275C0`), set while a warp is asked for. A field of `Transit`; methods `set_lock`, `clear_lock`, `locked` (the word the original clears beside it has no reader and is dropped)."
+
+[[type.field]]
+offset = 0x00
+name = "lock"
+meaning = "not 0 while a warp is asked for: the gate of every request does nothing then"
+confidence = "high"
+
+[[type]]
+name = "GotoTables"
+module = "bt_game::world::transit"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The goto leaf's ROM tables (plan T2; R-1.10; filled by `bt_game`'s loader): the four lists of exits of the old lagoon (`D_80800710_gcgoto`, `D_80800720_gcgoto`, `D_8080072C_gcgoto`, `D_8080073C_gcgoto`; halfwords the code reads as bytes, each ending at a byte of -1, which the port's lists leave out) and the ids of the warp markers (`D_80800740_gcgoto`, words ending at -1)."
+
+[[type]]
+name = "RestartRow"
+module = "bt_game::world::transit::restart"
+kind = "struct"
+size = 0x6
+origin = ["src/overlays/su/restart.c:RestartData"]
+source = "decomp"
+confidence = "high"
+summary = "A row of the restart table (`D_808000D0_surestart`, plan T4; ROM content): the place a transformation goes back to when it ends."
+
+[[type.field]]
+offset = 0x00
+name = "respawn_map"
+meaning = "the map the transformation restarts in"
+confidence = "high"
+
+[[type.field]]
+offset = 0x02
+name = "home_map"
+meaning = "the map the row holds in; 0: in any"
+confidence = "high"
+
+[[type.field]]
+offset = 0x04
+name = "transformation"
+meaning = "the transformation the row is for"
+confidence = "high"
+
+[[type.field]]
+offset = 0x05
+name = "entrance"
+meaning = "the entrance of the respawn map"
+confidence = "high"
+
+[[type]]
+name = "RestartTable"
+module = "bt_game::world::transit"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The restart table (`D_808000D0_surestart`, plan T5; ROM content; filled by `bt_game`'s loader): the twenty `RestartRow`s in order. The second table of the overlay (`D_80800148_surestart`, two words, no reader) is not loaded."
+
+[[type]]
+name = "WarpMarkerId"
+module = "bt_game::world::transit::goto"
+kind = "struct"
+size = 0x2
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The id of a warp marker, compared with the id of a node prop (plan T3): 0x24D (the player walks to the marker), 0x24E (the camera at the marker's height); any other id acts as 0x24F (the camera at the player's height)."

@@ -4,7 +4,7 @@
 
 decomp_commit = "3b88d228422c90f43051d76cdeb2c30d6eb7e2f3"
 definitions = 3515
-counts = { alias = 673, anonymous = 187, canonical = 392, cast_view = 18, kind_state = 7, layout = 3, local_data = 36, private = 2006, shared = 193 }
+counts = { alias = 673, anonymous = 187, canonical = 393, cast_view = 18, kind_state = 7, layout = 3, local_data = 36, private = 2005, shared = 193 }
 
 local = [
   { file = "include/bs.h", line = 6, name = "BsScriptType", kind = "enum", size = 0x4, class = "canonical", of = "StateScriptKind", module = "unknown", basis = "types.toml" },
@@ -3460,7 +3460,7 @@ local = [
   { file = "src/overlays/su/quiz.c", line = 29, name = "QPair", kind = "struct", size = 0x8, class = "private", module = "bt_game::subsystems::minigame::tower_of_tragedy", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/su/quiz.c", line = 33, name = "QRow", kind = "struct", size = 0x30, class = "private", module = "bt_game::subsystems::minigame::tower_of_tragedy", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/su/quiz.c", line = 40, name = "QuizPackedColor27", kind = "struct", size = 0xC, class = "shared", group = "quiz.c:QuizPackedColor27", module = "bt_game::subsystems::minigame::tower_of_tragedy", basis = "same layout in 2 TUs" },
-  { file = "src/overlays/su/restart.c", line = 4, name = "RestartData", kind = "struct", class = "private", module = "bt_game::world::transit::restart", basis = "no evidence that it views a shared type" },
+  { file = "src/overlays/su/restart.c", line = 4, name = "RestartData", kind = "struct", class = "canonical", of = "RestartRow", module = "bt_game::world::transit::restart", basis = "types.toml" },
   { file = "src/overlays/su/spline.c", line = 7, name = "SuSplineOffsetView", kind = "struct", size = 0x7E, class = "alias", of = "SplineFollower", module = "bt_game::subsystems::paths::spline_follower", basis = "types.toml" },
   { file = "src/overlays/su/spline.c", line = 19, name = "SplineAdvance32", kind = "struct", size = 0x8B, class = "alias", of = "SplineFollower", module = "bt_game::subsystems::paths::spline_follower", basis = "types.toml" },
   { file = "src/overlays/su/spline.c", line = 29, name = "SplineAdvanceState", kind = "struct", size = 0x8B, class = "canonical", of = "SplineFollower", module = "bt_game::subsystems::paths::spline_follower", basis = "types.toml" },

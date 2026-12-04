@@ -157,16 +157,16 @@ pub enum EnterTriggerHandler {
     /// `func_800D5300`: empty.
     #[doc(alias = "func_800D5300")]
     Nothing,
-    /// `_gcgoto_entrypoint_9`.
+    /// `_gcgoto_entrypoint_9`: [`goto::warp_to_code_chamber`](crate::world::transit::goto::warp_to_code_chamber).
     #[doc(alias = "_gcgoto_entrypoint_9")]
     WarpToCodeChamber,
-    /// `_gcgoto_entrypoint_10`.
+    /// `_gcgoto_entrypoint_10`: [`goto::warp_to_jade_snake_grove`](crate::world::transit::goto::warp_to_jade_snake_grove).
     #[doc(alias = "_gcgoto_entrypoint_10")]
     WarpToJadeSnakeGrove,
-    /// `_gcgoto_entrypoint_11`.
+    /// `_gcgoto_entrypoint_11`: [`goto::warp_from_temple`](crate::world::transit::goto::warp_from_temple).
     #[doc(alias = "_gcgoto_entrypoint_11")]
     WarpFromTemple,
-    /// `_gcgoto_entrypoint_7` (empty in the game, but an entry point of the leaf).
+    /// `_gcgoto_entrypoint_7`: [`goto::empty_warp_trigger`](crate::world::transit::goto::empty_warp_trigger) (empty in the game, but an entry point of the leaf).
     #[doc(alias = "_gcgoto_entrypoint_7")]
     EmptyWarp,
     /// `_chcoderoombits_entrypoint_1`.

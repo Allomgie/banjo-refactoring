@@ -17316,12 +17316,11 @@ summary = "Map warp requests ('goto'): request a warp to (map, exit) with a lock
 confidence = "high"
 evidence = "Callers: ~30 ch actors (ep1: bubbleelevator, warppad, jiggy/post, minigames, bosses), ch/toothyfish + ch/wumbawigwam (ep5), ch/quiz + digger/boss (ep2), gc/sectionskip (ep0, ep3, ep15), gs/worldDll (ep12, 13), bs/drone/goto + core2/1E831D0 (ep14), core2/1EA0AA0 (ep8). Callees func_800A7990/A7AD4 (warp request / game exit, core2/1E80A70 -> world::transit/session), func_800EA334 (1EC3810), gc/cubesearch ep5, gs/propctrl ep11, pl/camera ep11, player pos/teleport (1E691A0 func_8008FE68/90358, 1E7AB30 func_800A1618), music fade (func_800FC1CC, FE3EC). Map ids: 0xCE MT_KICKBALL_3, 0xBC MT_CODE_CHAMBER, 0xC4 MT_JADE_SNAKE_GROVE, 0x1A6-0x1A9 JRL maps. Lock byte at D_80127194+0x42C (= D_801275C0)."
 merge_with = ["core2/1E80A70.c", "overlays/gc/sectionskip.c"]
-rust_notes = "The lock byte becomes a field of the transit state; `goto(map, exit, opts)` returns a Result if a warp is already pending. Marker ids 0x24D/0x24E/0x24F -> enum WarpMarker. Several entrypoints are empty (ep7, ep12) -> drop."
+rust_notes = "The lock byte becomes a field of the transit state; `goto(map, exit, opts)` returns a Result if a warp is already pending. Marker ids 0x24D/0x24E/0x24F -> enum WarpMarker. Several entrypoints are empty (ep7, ep12) -> drop. Wave 4d l8/warps ported all twenty functions in bt_game_core::world::transit::goto (the ep7/ep9/ep10/ep11 selectors on EnterTriggerHandler are the trigger table's; the leaf holds their bodies), verified entry by entry in verification/specs/bt_game_core/world/transit/goto.toml (the lock is Warps::lock, the lists are GotoTables, ROM content filled by the loader)."
 asm_only = []
 open_questions = "Map 0xFB is not in maps.h (old combined JRL map id?); the exits that select 0x1A6..0x1A9 come from tables D_80800710..D_8080073C. Purpose of FLAG_503 on MT kickball exit 4 unknown. ep8 (soft reset when func_80015FA0(0)==1) - what func_80015FA0 tests (controller combo?) is not confirmed."
-status = "planned"
+status = "ported"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::world::transit::goto"
@@ -17845,10 +17844,10 @@ summary = "Actor-kind registry DLL: entrypoint_0 maps a placed marker/prop id (0
 confidence = "high"
 evidence = "core2/1EE1510.c func_80108C90 calls _gemarkersDll_entrypoint_0(id), calls the returned function and then the ActorInfo callback at +0x38 (spawn). entrypoint_1 calls func_800A9C98 (core2/1E831D0 special-sequence active flag D_80127760); its only user overlays/ba/setup.c func_808006F0 passes the result to _gccubesearch_entrypoint_14 (find the player start marker)."
 merge_with = ["core2/1EE1510.c"]
-rust_notes = "The table becomes bt_game_core::actors::framework::registry::KindRegistry (a Vec of Option<KindRef> filled by bt_game; entrypoint_0 is KindRegistry::kind_of). entrypoint_1 is bt_game_core::world::transit::entrance_marker_id (a SessionWorld query, entrances 1 to 8 give 0x80 to 0x87 while a special sequence runs, else 1 to 0x28 give themselves, every other entrance 0), compared against the original in autospawn_snapshot_entrance.toml. The table's content and the comparison of entrypoint_0 against it are wave 5's."
+rust_notes = "The table becomes bt_game_core::actors::framework::registry::KindRegistry (a Vec of Option<KindRef> filled by bt_game; entrypoint_0 is KindRegistry::kind_of). entrypoint_1 is bt_game_core::world::transit::entrance_marker_id (a SessionWorld query, entrances 1 to 8 give 0x80 to 0x87 while a special sequence runs, else 1 to 0x28 give themselves, every other entrance 0), compared against the original in autospawn_snapshot_entrance.toml. The table's content and the comparison of entrypoint_0 against it are wave 5's. Wave 4d l8/warps: both functions are on main (entrypoint_0 in registry, entrypoint_1 as entrance_marker_id), so the TU is ported; world/transit/entrances.rs stays the empty shell of 4d-0."
 asm_only = []
 open_questions = "The extern is declared as 490 entries, but the range check allows 0x490 (1168) ids; the real table length must be read from the overlay data. The meaning of the 'special sequence' offset (entrance ids 0x80..0x87 for Jiggywiggy challenge / attract demo maps) should be confirmed against the map setup data."
-status = "in_progress"
+status = "ported"
 verification = "snapshot"
 
 [[tu.target]]
@@ -21847,12 +21846,11 @@ summary = "Respawn location after a transformed character dies or the form is re
 confidence = "high"
 evidence = "Callers core2/1ECE0B0.c (player roster) and overlays/ba/duo.c. Uses func_8009EB24 (warp to map/entrance) and func_8009EBD0 (return point) from core2/1E78170 (player_globals, world::transit); MAP_13E_CCL_MUMBO / MAP_13F_CCL_MINGY_JONGO with FLAG_40A_RANDOMISER_CCL_SKULL_1 -> entrance 9. RestartData struct in source."
 merge_with = ["core2/1E78170.c"]
-rust_notes = "A const table `[(Transformation, Option<MapId>, MapId, EntranceId); 20]` and one fn restart_point(form, map)."
+rust_notes = "A const table `[(Transformation, Option<MapId>, MapId, EntranceId); 20]` and one fn restart_point(form, map). Wave 4d l8/warps: restart_as and RestartRow in bt_game_core::world::transit::restart (the table is ROM content in RestartTable, filled by the loader), verified in verification/specs/bt_game_core/world/transit/restart.toml."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::world::transit::restart"

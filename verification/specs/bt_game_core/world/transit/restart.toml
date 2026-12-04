@@ -1,0 +1,461 @@
+# Harness specification for bt_game_core::world::transit::restart (wave 4d, unit l8/warps; plan l8/warps.md C20, F20):
+# the one function of overlays/su/restart.c (overlay surestart): where a transformation goes back to when it ends.
+#
+# The twenty rows of the overlay's table (D_808000D0_surestart: two halfwords and two bytes each, 120 bytes) are ROM
+# content: the entries `row_*` read them by symbol from the build and the adapter loads the port's table from them
+# (R-1.10). Nothing of them is written into the repository. The return points (the original's pop and push) run for
+# real (`allow`) over the stack's state; the current map and the flag are stubs. The oracle test sets the current map
+# to a row's home map in most cases (the rows are read from the build at run time).
+#
+# Domain [O5]: the transformation is an id of 0 to 20, or 255: the port's TransformationId is a byte, the callers
+# (4c's party) pass ids of the game.
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+module = "bt_game_core::world::transit::restart"
+tu = "overlays/su/restart.c"
+overlay = "surestart"
+verification = "snapshot"
+callees = "function"
+cases = 800
+
+[[layout]]
+name = "ReturnPoints"
+size = 16
+fields = [
+  { offset = 0x00, type = "u16", name = "map0", range = [0.0, 65535.0], special = [0, 1, 0x7FFF, 0x8000, 0xFFFF] },
+  { offset = 0x02, type = "i16", name = "entrance0", range = [-32768.0, 32767.0], special = [0, 1, -1, 32767, -32768] },
+  { offset = 0x04, type = "u16", name = "map1", range = [0.0, 65535.0], special = [0, 1, 0x7FFF, 0x8000, 0xFFFF] },
+  { offset = 0x06, type = "i16", name = "entrance1", range = [-32768.0, 32767.0], special = [0, 1, -1, 32767, -32768] },
+  { offset = 0x08, type = "u16", name = "map2", range = [0.0, 65535.0], special = [0, 1, 0x7FFF, 0x8000, 0xFFFF] },
+  { offset = 0x0A, type = "i16", name = "entrance2", range = [-32768.0, 32767.0], special = [0, 1, -1, 32767, -32768] },
+  { offset = 0x0C, type = "u16", name = "map3", range = [0.0, 65535.0], special = [0, 1, 0x7FFF, 0x8000, 0xFFFF] },
+  { offset = 0x0E, type = "i16", name = "entrance3", range = [-32768.0, 32767.0], special = [0, 1, -1, 32767, -32768] },
+]
+
+[[state]]
+name = "return_points"
+global = "D_80127050"
+layout = "ReturnPoints"
+
+[[state]]
+name = "count"
+global = "D_80127060"
+type = "u8"
+special = [0, 1, 2, 3, 4, 5, 255]
+
+# ---- ROM ----
+
+[[rom]]
+name = "row_0_respawn_map"
+global = "D_808000D0_surestart"
+type = "u16"
+
+[[rom]]
+name = "row_0_home_map"
+global = "D_808000D0_surestart+2"
+type = "u16"
+
+[[rom]]
+name = "row_0_transformation"
+global = "D_808000D0_surestart+4"
+type = "u8"
+
+[[rom]]
+name = "row_0_entrance"
+global = "D_808000D0_surestart+5"
+type = "u8"
+
+[[rom]]
+name = "row_1_respawn_map"
+global = "D_808000D0_surestart+6"
+type = "u16"
+
+[[rom]]
+name = "row_1_home_map"
+global = "D_808000D0_surestart+8"
+type = "u16"
+
+[[rom]]
+name = "row_1_transformation"
+global = "D_808000D0_surestart+10"
+type = "u8"
+
+[[rom]]
+name = "row_1_entrance"
+global = "D_808000D0_surestart+11"
+type = "u8"
+
+[[rom]]
+name = "row_2_respawn_map"
+global = "D_808000D0_surestart+12"
+type = "u16"
+
+[[rom]]
+name = "row_2_home_map"
+global = "D_808000D0_surestart+14"
+type = "u16"
+
+[[rom]]
+name = "row_2_transformation"
+global = "D_808000D0_surestart+16"
+type = "u8"
+
+[[rom]]
+name = "row_2_entrance"
+global = "D_808000D0_surestart+17"
+type = "u8"
+
+[[rom]]
+name = "row_3_respawn_map"
+global = "D_808000D0_surestart+18"
+type = "u16"
+
+[[rom]]
+name = "row_3_home_map"
+global = "D_808000D0_surestart+20"
+type = "u16"
+
+[[rom]]
+name = "row_3_transformation"
+global = "D_808000D0_surestart+22"
+type = "u8"
+
+[[rom]]
+name = "row_3_entrance"
+global = "D_808000D0_surestart+23"
+type = "u8"
+
+[[rom]]
+name = "row_4_respawn_map"
+global = "D_808000D0_surestart+24"
+type = "u16"
+
+[[rom]]
+name = "row_4_home_map"
+global = "D_808000D0_surestart+26"
+type = "u16"
+
+[[rom]]
+name = "row_4_transformation"
+global = "D_808000D0_surestart+28"
+type = "u8"
+
+[[rom]]
+name = "row_4_entrance"
+global = "D_808000D0_surestart+29"
+type = "u8"
+
+[[rom]]
+name = "row_5_respawn_map"
+global = "D_808000D0_surestart+30"
+type = "u16"
+
+[[rom]]
+name = "row_5_home_map"
+global = "D_808000D0_surestart+32"
+type = "u16"
+
+[[rom]]
+name = "row_5_transformation"
+global = "D_808000D0_surestart+34"
+type = "u8"
+
+[[rom]]
+name = "row_5_entrance"
+global = "D_808000D0_surestart+35"
+type = "u8"
+
+[[rom]]
+name = "row_6_respawn_map"
+global = "D_808000D0_surestart+36"
+type = "u16"
+
+[[rom]]
+name = "row_6_home_map"
+global = "D_808000D0_surestart+38"
+type = "u16"
+
+[[rom]]
+name = "row_6_transformation"
+global = "D_808000D0_surestart+40"
+type = "u8"
+
+[[rom]]
+name = "row_6_entrance"
+global = "D_808000D0_surestart+41"
+type = "u8"
+
+[[rom]]
+name = "row_7_respawn_map"
+global = "D_808000D0_surestart+42"
+type = "u16"
+
+[[rom]]
+name = "row_7_home_map"
+global = "D_808000D0_surestart+44"
+type = "u16"
+
+[[rom]]
+name = "row_7_transformation"
+global = "D_808000D0_surestart+46"
+type = "u8"
+
+[[rom]]
+name = "row_7_entrance"
+global = "D_808000D0_surestart+47"
+type = "u8"
+
+[[rom]]
+name = "row_8_respawn_map"
+global = "D_808000D0_surestart+48"
+type = "u16"
+
+[[rom]]
+name = "row_8_home_map"
+global = "D_808000D0_surestart+50"
+type = "u16"
+
+[[rom]]
+name = "row_8_transformation"
+global = "D_808000D0_surestart+52"
+type = "u8"
+
+[[rom]]
+name = "row_8_entrance"
+global = "D_808000D0_surestart+53"
+type = "u8"
+
+[[rom]]
+name = "row_9_respawn_map"
+global = "D_808000D0_surestart+54"
+type = "u16"
+
+[[rom]]
+name = "row_9_home_map"
+global = "D_808000D0_surestart+56"
+type = "u16"
+
+[[rom]]
+name = "row_9_transformation"
+global = "D_808000D0_surestart+58"
+type = "u8"
+
+[[rom]]
+name = "row_9_entrance"
+global = "D_808000D0_surestart+59"
+type = "u8"
+
+[[rom]]
+name = "row_10_respawn_map"
+global = "D_808000D0_surestart+60"
+type = "u16"
+
+[[rom]]
+name = "row_10_home_map"
+global = "D_808000D0_surestart+62"
+type = "u16"
+
+[[rom]]
+name = "row_10_transformation"
+global = "D_808000D0_surestart+64"
+type = "u8"
+
+[[rom]]
+name = "row_10_entrance"
+global = "D_808000D0_surestart+65"
+type = "u8"
+
+[[rom]]
+name = "row_11_respawn_map"
+global = "D_808000D0_surestart+66"
+type = "u16"
+
+[[rom]]
+name = "row_11_home_map"
+global = "D_808000D0_surestart+68"
+type = "u16"
+
+[[rom]]
+name = "row_11_transformation"
+global = "D_808000D0_surestart+70"
+type = "u8"
+
+[[rom]]
+name = "row_11_entrance"
+global = "D_808000D0_surestart+71"
+type = "u8"
+
+[[rom]]
+name = "row_12_respawn_map"
+global = "D_808000D0_surestart+72"
+type = "u16"
+
+[[rom]]
+name = "row_12_home_map"
+global = "D_808000D0_surestart+74"
+type = "u16"
+
+[[rom]]
+name = "row_12_transformation"
+global = "D_808000D0_surestart+76"
+type = "u8"
+
+[[rom]]
+name = "row_12_entrance"
+global = "D_808000D0_surestart+77"
+type = "u8"
+
+[[rom]]
+name = "row_13_respawn_map"
+global = "D_808000D0_surestart+78"
+type = "u16"
+
+[[rom]]
+name = "row_13_home_map"
+global = "D_808000D0_surestart+80"
+type = "u16"
+
+[[rom]]
+name = "row_13_transformation"
+global = "D_808000D0_surestart+82"
+type = "u8"
+
+[[rom]]
+name = "row_13_entrance"
+global = "D_808000D0_surestart+83"
+type = "u8"
+
+[[rom]]
+name = "row_14_respawn_map"
+global = "D_808000D0_surestart+84"
+type = "u16"
+
+[[rom]]
+name = "row_14_home_map"
+global = "D_808000D0_surestart+86"
+type = "u16"
+
+[[rom]]
+name = "row_14_transformation"
+global = "D_808000D0_surestart+88"
+type = "u8"
+
+[[rom]]
+name = "row_14_entrance"
+global = "D_808000D0_surestart+89"
+type = "u8"
+
+[[rom]]
+name = "row_15_respawn_map"
+global = "D_808000D0_surestart+90"
+type = "u16"
+
+[[rom]]
+name = "row_15_home_map"
+global = "D_808000D0_surestart+92"
+type = "u16"
+
+[[rom]]
+name = "row_15_transformation"
+global = "D_808000D0_surestart+94"
+type = "u8"
+
+[[rom]]
+name = "row_15_entrance"
+global = "D_808000D0_surestart+95"
+type = "u8"
+
+[[rom]]
+name = "row_16_respawn_map"
+global = "D_808000D0_surestart+96"
+type = "u16"
+
+[[rom]]
+name = "row_16_home_map"
+global = "D_808000D0_surestart+98"
+type = "u16"
+
+[[rom]]
+name = "row_16_transformation"
+global = "D_808000D0_surestart+100"
+type = "u8"
+
+[[rom]]
+name = "row_16_entrance"
+global = "D_808000D0_surestart+101"
+type = "u8"
+
+[[rom]]
+name = "row_17_respawn_map"
+global = "D_808000D0_surestart+102"
+type = "u16"
+
+[[rom]]
+name = "row_17_home_map"
+global = "D_808000D0_surestart+104"
+type = "u16"
+
+[[rom]]
+name = "row_17_transformation"
+global = "D_808000D0_surestart+106"
+type = "u8"
+
+[[rom]]
+name = "row_17_entrance"
+global = "D_808000D0_surestart+107"
+type = "u8"
+
+[[rom]]
+name = "row_18_respawn_map"
+global = "D_808000D0_surestart+108"
+type = "u16"
+
+[[rom]]
+name = "row_18_home_map"
+global = "D_808000D0_surestart+110"
+type = "u16"
+
+[[rom]]
+name = "row_18_transformation"
+global = "D_808000D0_surestart+112"
+type = "u8"
+
+[[rom]]
+name = "row_18_entrance"
+global = "D_808000D0_surestart+113"
+type = "u8"
+
+[[rom]]
+name = "row_19_respawn_map"
+global = "D_808000D0_surestart+114"
+type = "u16"
+
+[[rom]]
+name = "row_19_home_map"
+global = "D_808000D0_surestart+116"
+type = "u16"
+
+[[rom]]
+name = "row_19_transformation"
+global = "D_808000D0_surestart+118"
+type = "u8"
+
+[[rom]]
+name = "row_19_entrance"
+global = "D_808000D0_surestart+119"
+type = "u8"
+
+# ---- functions ----
+
+[[function]]
+original = "surestart_entrypoint_0"
+rust = "restart_as"
+inputs = [
+  { name = "transformation", type = "i32", range = [0.0, 20.0], special = [0, 1, 2, 6, 7, 8, 0xA, 0xB, 0xC, 0xD, 0xE, 0xF, 0x10, 0x11, 0x12, 0x13, 0x14, 255] },
+]
+allow = ["func_8009EB24", "func_8009EBD0", "func_8009EC60"]
+stubs = [
+  { callee = "func_800EA05C", returns = "u16", value = "random" },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool" },
+]
+notes = "The current map first; Banjo-Kazooie pops a return point; else the first row of the transformation whose home map is 0 or the current map pushes its place (the cloud huts with the flag clear: entrance 9)."

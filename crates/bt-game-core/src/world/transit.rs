@@ -91,19 +91,34 @@ pub const RETURN_POINT_CAPACITY: usize = 4;
 
 /// The warps of the map's exits and gotos (4d L8 `goto`, T1). **Provisional
 /// declaration of wave 4b's step K0-D** (R-leaf, P4-04: Q-4dL8-15): the owner
-/// is 4d's leaf, which completes it.
+/// is 4d's leaf, which completes it (its methods are in [`goto`]).
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct Warps {}
+pub struct Warps {
+    /// The warp lock (`D_80127194` +0x42C): not 0 while a warp is asked for.
+    pub lock: u8,
+}
 
 /// The goto tables (4d L8 `goto`, T2; ROM content, filled by `bt_game`'s
-/// loader). **Provisional declaration of wave 4b's step K0-D** (P4-04).
+/// loader). **Provisional declaration of wave 4b's step K0-D** (P4-04),
+/// completed by 4d's leaf [`goto`].
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct GotoTables {}
+pub struct GotoTables {
+    /// The four lists of exits of the old lagoon's maps (`D_80800710_gcgoto`,
+    /// `D_80800720_gcgoto`, `D_8080072C_gcgoto`, `D_8080073C_gcgoto`), in this
+    /// order, without the end mark: the loader reads the bytes of each list up to
+    /// the first byte of -1.
+    pub lagoon_exits: [Vec<i8>; 4],
+    /// The ids of the warp markers (`D_80800740_gcgoto`), without the end mark.
+    pub warp_marker_ids: Vec<i32>,
+}
 
 /// The restart table (4d L8, T5; ROM content). **Provisional declaration of
-/// wave 4b's step K0-D** (P4-04).
+/// wave 4b's step K0-D** (P4-04), completed by 4d's leaf [`restart`].
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct RestartTable {}
+pub struct RestartTable {
+    /// The rows of `D_808000D0_surestart`, in order.
+    pub rows: Vec<restart::RestartRow>,
+}
 
 /// The Chuffy tables (4d L8, U5; ROM content). **Provisional declaration of
 /// wave 4b's step K0-D** (P4-04).
