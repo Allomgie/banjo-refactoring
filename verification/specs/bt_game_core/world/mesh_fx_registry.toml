@@ -1,0 +1,123 @@
+# Harness specification for overlays/id/world.c (docs/VERIFICATION.md section 4): the lookups and the frame update
+# of the map's mesh effects, bt_game_core::world::mesh_fx::registry (wave 4d, unit l6/registry).
+#
+# D_80127EF8 is the vector of the effects (the update reads it through D_80127EF0+8, the same word). The vector and
+# its entries pointing into each other cannot come from the generator: the oracle test (port_tests/tests/
+# world_mesh_fx_registry.rs) gives each case its registry (NULL, or `MapVec5` with zero to five entries of kinds 0
+# to 15). The kinds' update hooks (the resident stubs _id*_entrypoint_N and the controller's and the map wave's
+# functions, the 16 entries of D_808002C0_idworld) are stubs, logged with their arguments (the entry's data
+# address, its owner and mesh id).
+#
+# Verification kind: snapshot (R-6.5); confirmed (the functions read defined state and call hooks).
+module = "bt_game_core::world::mesh_fx::registry"
+tu = "overlays/id/world.c"
+overlay = "idworld"
+verification = "snapshot"
+callees = "function"
+cases = 600
+
+[[state]]
+name = "registry"
+global = "D_80127EF8"
+type = "ptr"
+
+# The registry's vector (core2/vector.c): element size, begin, end, end of the room, then the entries
+# (owner, mesh, kind, enabled, 0xA0 bytes of the leaf's data), room for five. The object is 16 bytes longer than
+# its room, so that the end of the room does not lie at the start of the next object (normalised pointers).
+# The vectors the functions make are blocks of the heap without a layout (raw addresses computed by the adapter).
+[[layout]]
+name = "MapVec5"
+size = 872
+fields = [
+  { offset = 0x4, type = "ptr", name = "begin" },
+  { offset = 0x8, type = "ptr", name = "end" },
+  { offset = 0xC, type = "ptr", name = "mem_end" },
+]
+
+# The list of mesh ids a set of mesh groups gives (the stub's object): the count, then per id its number, a skip
+# count and that many halfwords.
+[[layout]]
+name = "IdList"
+size = 0x80
+fields = []
+
+[[function]]
+original = "func_80800000_idworld"
+rust = "MapMeshEffects::find"
+allow = ["vector_begin", "vector_end"]
+returns = "ptr"
+inputs = [
+  { name = "mesh", type = "i32", range = "any", special = [0, 1, -1, 101, 200, 0x12C, 0x4B0, 0x8FB, 0x7FFF] },
+  { name = "kind", type = "i32", range = [0.0, 15.0], special = [0, 1, 2, 6, 8, 10, 12, 15] },
+]
+
+[[function]]
+original = "idworld_entrypoint_0"
+rust = "MapMeshEffects::find_glow_alpha"
+allow = ["func_80800000_idworld", "vector_begin", "vector_end"]
+returns = "ptr"
+inputs = [
+  { name = "mesh", type = "i32", range = "any", special = [0, 1, -1, 101, 200, 0x12C, 0x4B0, 0x8FB, 0x7FFF] },
+]
+
+[[function]]
+original = "idworld_entrypoint_1"
+rust = "MapMeshEffects::find_flash_alpha"
+allow = ["func_80800000_idworld", "vector_begin", "vector_end"]
+returns = "ptr"
+inputs = [
+  { name = "mesh", type = "i32", range = "any", special = [0, 1, -1, 101, 200, 0x12C, 0x4B0, 0x8FB, 0x7FFF] },
+]
+
+[[function]]
+original = "idworld_entrypoint_2"
+rust = "MapMeshEffects::find_twinkle"
+allow = ["func_80800000_idworld", "vector_begin", "vector_end"]
+returns = "ptr"
+inputs = [
+  { name = "mesh", type = "i32", range = "any", special = [0, 1, -1, 101, 200, 0x12C, 0x4B0, 0x8FB, 0x7FFF] },
+]
+
+[[function]]
+original = "idworld_entrypoint_3"
+rust = "MapMeshEffects::find_controller"
+allow = ["func_80800000_idworld", "vector_begin", "vector_end"]
+returns = "ptr"
+inputs = [
+  { name = "mesh", type = "i32", range = "any", special = [0, 1, -1, 101, 200, 0x12C, 0x4B0, 0x8FB, 0x7FFF] },
+]
+
+# The wibble of an owner and a mesh id (the data's address, or NULL).
+[[function]]
+original = "idworld_entrypoint_4"
+rust = "MapMeshEffects::find_wibble"
+allow = ["vector_begin", "vector_end"]
+returns = "ptr"
+inputs = [
+  { name = "owner", type = "u32", range = "any", special = [0, 1, 0xFFFFFFFF] },
+  { name = "mesh", type = "i32", range = "any", special = [0, 1, -1, 0x4B0, 0x834, 0x7FFF] },
+]
+
+# The frame update: the update hook of every enabled entry, in order. A registry is always present.
+[[function]]
+original = "idworld_entrypoint_5"
+rust = "update_map_mesh_effects"
+allow = ["vector_begin", "vector_end"]
+stubs = [
+  { callee = "_idlight_entrypoint_3", args = ["ptr", "u32", "i16"] },
+  { callee = "_idscroll_entrypoint_3", args = ["ptr", "u32", "i16"] },
+  { callee = "func_800EE108", args = ["ptr", "u32", "i16"] },
+  { callee = "_idwater_entrypoint_4", args = ["ptr", "u32", "i16"] },
+  { callee = "_idglow_entrypoint_3", args = ["ptr", "u32", "i16"] },
+  { callee = "_idwave_entrypoint_3", args = ["ptr", "u32", "i16"] },
+  { callee = "_idglowa_entrypoint_4", args = ["ptr", "u32", "i16"] },
+  { callee = "_idflash_entrypoint_3", args = ["ptr", "u32", "i16"] },
+  { callee = "_idflasha_entrypoint_4", args = ["ptr", "u32", "i16"] },
+  { callee = "func_800EC9E0", args = ["ptr", "u32", "i16"] },
+  { callee = "_idwibble_entrypoint_3", args = ["ptr", "u32", "i16"] },
+  { callee = "_idbounce_entrypoint_5", args = ["ptr", "u32", "i16"] },
+  { callee = "_idtwinkle_entrypoint_5", args = ["ptr", "u32", "i16"] },
+  { callee = "_idflame_entrypoint_4", args = ["ptr", "u32", "i16"] },
+  { callee = "_idtwinklea_entrypoint_2", args = ["ptr", "u32", "i16"] },
+  { callee = "_idtwinklecolour_entrypoint_5", args = ["ptr", "u32", "i16"] },
+]

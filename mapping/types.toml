@@ -23320,16 +23320,6 @@ confidence = "medium"
 summary = "The effect data of a mesh effect of the kind `BounceEffect`. **Provisional declaration of wave 4b's step K0-D** (owner: 4d L6 (`world::mesh_fx` leaves); it completes it)."
 
 [[type]]
-name = "MapMeshEffects"
-module = "bt_game::world::mesh_fx"
-kind = "struct"
-size = "unknown"
-origin = []
-source = "decomp"
-confidence = "medium"
-summary = "The effect data of a mesh effect of the kind `MapMeshEffects`. **Provisional declaration of wave 4b's step K0-D** (owner: 4d L6 (`world::mesh_fx` leaves); it completes it)."
-
-[[type]]
 name = "MeshBounce"
 module = "bt_game::world::mesh_fx"
 kind = "struct"
@@ -23338,16 +23328,6 @@ origin = []
 source = "decomp"
 confidence = "medium"
 summary = "The effect data of a mesh effect of the kind `MeshBounce`. **Provisional declaration of wave 4b's step K0-D** (owner: 4d L6 (`world::mesh_fx` leaves); it completes it)."
-
-[[type]]
-name = "MeshEffectHost"
-module = "bt_game::world::mesh_fx"
-kind = "newtype"
-size = "unknown"
-origin = []
-source = "decomp"
-confidence = "medium"
-summary = "Who holds a mesh effect (4d L6 `registry` T1, P3-10). **Provisional declaration of wave 4b's step K0-D**."
 
 [[type]]
 name = "MeshFx"
@@ -28905,3 +28885,115 @@ origin = []
 source = "porter"
 confidence = "medium"
 summary = "The four fidget modes of Mumbo's idle, read from the ROM table D_80800400_bsmumstill (symbol only); a grouping with no C type."
+
+# Wave 4d, l6/registry (worker w6): the types of the map's mesh effect registry.
+
+[[type]]
+name = "MeshEffectHost"
+module = "bt_game::world::mesh_fx"
+kind = "newtype"
+size = 0x4
+origin = []
+source = "porter"
+confidence = "medium"
+summary = "Who holds a mesh effect: the map model (1), a map section (2), the sky (3) or an actor (4), the callers' literals of the registry's creation (consts MAP_MODEL, MAP_SECTION, SKY, ACTOR in `world::mesh_fx::registry`)."
+
+[[type]]
+name = "MapMeshEffectKind"
+module = "bt_game::world::mesh_fx::registry"
+kind = "enum"
+size = 0x1
+origin = []
+source = "porter"
+confidence = "medium"
+summary = "The kind of a map mesh effect, the type byte (+6) of a registry entry: light, scroll, controller, water, glow, wave, glow alpha, flash, flash alpha, map wave, wibble, bounce, twinkle, flame, twinkle alpha, twinkle colour (discriminants 0 to 15); `of_mesh_id` and `of_range_id` are the two range tables of `overlays/id/worldmake.c`."
+
+[[type]]
+name = "MapMeshEffectKinds"
+module = "bt_game::world::mesh_fx::registry"
+kind = "newtype"
+size = 0x4
+origin = []
+source = "porter"
+confidence = "medium"
+summary = "A set of map mesh effect kinds, one bit per kind: the mask of `idworldmake_entrypoint_6`."
+
+[[type]]
+name = "MapEffectIndex"
+module = "bt_game::world::mesh_fx::registry"
+kind = "newtype"
+size = "unknown"
+origin = []
+source = "porter"
+confidence = "medium"
+summary = "The index of a map mesh effect in the registry, where the original has a pointer into its vector."
+
+[[type]]
+name = "MapEffectData"
+module = "bt_game::world::mesh_fx::registry"
+kind = "enum"
+size = 0xA0
+origin = []
+source = "porter"
+confidence = "medium"
+summary = "The 0xA0 bytes behind a registry entry's header: one variant per kind, made when the entry is made (the kind never changes)."
+
+[[type]]
+name = "MapMeshEffect"
+module = "bt_game::world::mesh_fx::registry"
+kind = "struct"
+size = 0xA8
+origin = ["src/overlays/id/worldmake.c:WorldMakeStateRecord"]
+source = "porter"
+confidence = "medium"
+summary = "One map mesh effect, an entry of the registry vector: the owner (mesh groups), the mesh id, the enabled byte and the kind with its data."
+
+[[type]]
+name = "MapMeshEffects"
+module = "bt_game::world::mesh_fx::registry"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "porter"
+confidence = "medium"
+summary = "The map's mesh effects (`D_80127EF8`): the vector of entries, `None` before the first create and after `free_map_mesh_effects`; moved here by 4d L6 `registry` from K0-D's stand-in (the root re-exports it)."
+
+[[type]]
+name = "FlashEffect"
+module = "bt_game::world::mesh_fx::registry"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "porter"
+confidence = "medium"
+summary = "The effect data of the kind flash (`id/flash.c`). **Provisional**, declared by 4d L6 `registry` because `MapEffectData` needs it; its owner (4d L6 `flash`) moves it and gives it its fields."
+
+[[type]]
+name = "TwinkleEffect"
+module = "bt_game::world::mesh_fx::registry"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "porter"
+confidence = "medium"
+summary = "The effect data of the kind twinkle (`id/twinkle.c`). **Provisional**, as `FlashEffect` (owner: 4d L6 `twinkle`)."
+
+[[type]]
+name = "TwinkleAlphaEffect"
+module = "bt_game::world::mesh_fx::registry"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "porter"
+confidence = "medium"
+summary = "The effect data of the kind twinkle alpha (`id/twinklea.c`). **Provisional**, as `FlashEffect` (owner: 4d L6 `twinkle`)."
+
+[[type]]
+name = "TwinkleColourEffect"
+module = "bt_game::world::mesh_fx::registry"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "porter"
+confidence = "medium"
+summary = "The effect data of the kind twinkle colour (`id/twinklecolour.c`). **Provisional**, as `FlashEffect` (owner: 4d L6 `twinkle`)."

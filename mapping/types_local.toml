@@ -4,7 +4,7 @@
 
 decomp_commit = "3b88d228422c90f43051d76cdeb2c30d6eb7e2f3"
 definitions = 3515
-counts = { alias = 674, anonymous = 187, canonical = 389, cast_view = 18, kind_state = 7, layout = 3, local_data = 36, private = 2008, shared = 193 }
+counts = { alias = 673, anonymous = 187, canonical = 390, cast_view = 18, kind_state = 7, layout = 3, local_data = 36, private = 2008, shared = 193 }
 
 local = [
   { file = "include/bs.h", line = 6, name = "BsScriptType", kind = "enum", size = 0x4, class = "canonical", of = "StateScriptKind", module = "unknown", basis = "types.toml" },
@@ -3158,7 +3158,7 @@ local = [
   { file = "src/overlays/id/world.c", line = 6, name = "WorldLookupRecord", kind = "struct", size = 0xA8, class = "canonical", of = "MeshFxRegistryEntry", module = "bt_game::world::mesh_fx::registry", basis = "types.toml" },
   { file = "src/overlays/id/world.c", line = 14, name = "WorldItemRecord61", kind = "struct", size = 0xA8, class = "alias", of = "MeshFxRegistryEntry", module = "bt_game::world::mesh_fx::registry", basis = "types.toml" },
   { file = "src/overlays/id/world.c", line = 21, name = "WorldItemList61", kind = "struct", size = 0xC, class = "private", module = "bt_game::world::mesh_fx::registry", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/id/worldmake.c", line = 6, name = "WorldMakeStateRecord", kind = "struct", size = 0xA8, class = "alias", of = "MeshFxRegistryEntry", module = "bt_game::world::mesh_fx::registry", basis = "types.toml" },
+  { file = "src/overlays/id/worldmake.c", line = 6, name = "WorldMakeStateRecord", kind = "struct", size = 0xA8, class = "canonical", of = "MapMeshEffect", module = "bt_game::world::mesh_fx::registry", basis = "types.toml" },
   { file = "src/overlays/id/worldmake.c", line = 13, name = "WorldMakeCallbacks", kind = "struct", size = 0x8, class = "private", module = "bt_game::world::mesh_fx::registry", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/id/worldmake.c", line = 21, name = "WorldCreationItem", kind = "struct", size = 0xA8, class = "private", module = "bt_game::world::mesh_fx::registry", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/id/worldmake.c", line = 28, name = "WorldCreationList", kind = "struct", size = 0xC, class = "private", module = "bt_game::world::mesh_fx::registry", basis = "no evidence that it views a shared type" },

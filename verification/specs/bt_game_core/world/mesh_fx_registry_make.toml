@@ -1,0 +1,190 @@
+# Harness specification for overlays/id/worldmake.c (docs/VERIFICATION.md section 4): the creation, the removal
+# and the switching of the map's mesh effects, bt_game_core::world::mesh_fx::registry (wave 4d, unit l6/registry).
+#
+# D_80127EF8 is the vector of the effects (core2/vector.c; see mesh_fx_registry.toml). The vector is made on the
+# first entry (vector_new(0xA8, 2)), grows by five entries when full (heap_realloc moves the block) and is freed by
+# idworldmake_entrypoint_3; the heap's calls are compared with the blocks' bytes. The vector's functions run for real
+# (`allow`); the mesh groups' list of ids (_glidmake_entrypoint_1) and the kinds' init and release hooks (the 16 rows of
+# D_80800AB0_idworldmake: resident stubs _id*_entrypoint_N and the controller's and the map wave's functions) are
+# stubs, logged with their arguments.
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+module = "bt_game_core::world::mesh_fx::registry"
+tu = "overlays/id/worldmake.c"
+overlays = ["idworldmake"]
+verification = "snapshot"
+callees = "function"
+cases = 600
+
+[heap]
+alloc = "heap_alloc"
+realloc = "heap_realloc"
+free = "heap_free"
+
+[[state]]
+name = "registry"
+global = "D_80127EF8"
+type = "ptr"
+
+# The registry's vector (core2/vector.c): element size, begin, end, end of the room, then the entries
+# (owner, mesh, kind, enabled, 0xA0 bytes of the leaf's data), room for five. The object is 16 bytes longer than
+# its room, so that the end of the room does not lie at the start of the next object (normalised pointers).
+# The vectors the functions make are blocks of the heap without a layout (raw addresses computed by the adapter).
+[[layout]]
+name = "MapVec5"
+size = 872
+fields = [
+  { offset = 0x4, type = "ptr", name = "begin" },
+  { offset = 0x8, type = "ptr", name = "end" },
+  { offset = 0xC, type = "ptr", name = "mem_end" },
+]
+
+# The list of mesh ids a set of mesh groups gives (the stub's object): the count, then per id its number, a skip
+# count and that many halfwords.
+[[layout]]
+name = "IdList"
+size = 0x80
+fields = []
+
+# The kinds' ranges of mesh ids, with the owner and the host of the caller.
+[[function]]
+original = "idworldmake_entrypoint_0"
+rust = "create_mesh_effects"
+inputs = [
+  { name = "owner", type = "u32", range = "any", special = [0, 1, 0xFFFFFFFF] },
+  { name = "host", type = "i32", range = "any", special = [0, 1, 2, 3, 4] },
+]
+allow = ["func_80800000_idworldmake", "vector_new", "vector_push_back", "vector_free", "vector_begin", "vector_end", "vector_erase", "vector_index_of", "aligned4_memcpy"]
+stubs = [
+  { callee = "_glidmake_entrypoint_1", args = ["u32"], returns = "ptr", object = "IdList*" },
+  { callee = "_idlight_entrypoint_2", args = ["ptr", "i32", "u32", "i16", "i32"] },
+  { callee = "_idscroll_entrypoint_2", args = ["ptr", "i32", "u32", "i16", "i32"] },
+  { callee = "func_800EDB20", args = ["ptr", "i32", "u32", "i16", "i32"] },
+  { callee = "_idwater_entrypoint_3", args = ["ptr", "i32", "u32", "i16", "i32"] },
+  { callee = "_idglow_entrypoint_2", args = ["ptr", "i32", "u32", "i16", "i32"] },
+  { callee = "_idwave_entrypoint_2", args = ["ptr", "i32", "u32", "i16", "i32"] },
+  { callee = "_idglowa_entrypoint_3", args = ["ptr", "i32", "u32", "i16", "i32"] },
+  { callee = "_idflash_entrypoint_2", args = ["ptr", "i32", "u32", "i16", "i32"] },
+  { callee = "_idflasha_entrypoint_3", args = ["ptr", "i32", "u32", "i16", "i32"] },
+  { callee = "func_800EC898", args = ["ptr", "i32", "u32", "i16", "i32"] },
+  { callee = "_idwibble_entrypoint_2", args = ["ptr", "i32", "u32", "i16", "i32"] },
+  { callee = "_idbounce_entrypoint_4", args = ["ptr", "i32", "u32", "i16", "i32"] },
+  { callee = "_idtwinkle_entrypoint_4", args = ["ptr", "i32", "u32", "i16", "i32"] },
+  { callee = "_idflame_entrypoint_3", args = ["ptr", "i32", "u32", "i16", "i32"] },
+  { callee = "_idtwinklea_entrypoint_0", args = ["ptr", "i32", "u32", "i16", "i32"] },
+  { callee = "_idtwinklecolour_entrypoint_4", args = ["ptr", "i32", "u32", "i16", "i32"] },
+]
+
+# One kind's entries for the ids equal to `mesh`, the kind by the range id.
+[[function]]
+original = "idworldmake_entrypoint_1"
+rust = "create_mesh_effect_as"
+inputs = [
+  { name = "owner", type = "u32", range = "any", special = [0, 1, 0xFFFFFFFF] },
+  { name = "range_id", type = "i32", range = "any", special = [0, 100, 101, 199, 200, 299, 300, 399, 400, 499, 500, 599, 600, 699, 700, 799, 800, 1199, 1200, 1699, 1700, 1799, 1800, 1899, 1900, 1998, 1999, 2000, 2200, 2299, 2300, -1] },
+  { name = "mesh", type = "u32", range = "any", special = [0, 1, 0xFFFFFFFF] },
+  { name = "host", type = "i32", range = "any", special = [0, 1, 2, 3, 4] },
+]
+allow = ["func_80800000_idworldmake", "vector_new", "vector_push_back", "vector_free", "vector_begin", "vector_end", "vector_erase", "vector_index_of", "aligned4_memcpy"]
+stubs = [
+  { callee = "_glidmake_entrypoint_1", args = ["u32"], returns = "ptr", object = "IdList*" },
+  { callee = "_idlight_entrypoint_2", args = ["ptr", "i32", "u32", "i16", "i32"] },
+  { callee = "_idscroll_entrypoint_2", args = ["ptr", "i32", "u32", "i16", "i32"] },
+  { callee = "func_800EDB20", args = ["ptr", "i32", "u32", "i16", "i32"] },
+  { callee = "_idwater_entrypoint_3", args = ["ptr", "i32", "u32", "i16", "i32"] },
+  { callee = "_idglow_entrypoint_2", args = ["ptr", "i32", "u32", "i16", "i32"] },
+  { callee = "_idwave_entrypoint_2", args = ["ptr", "i32", "u32", "i16", "i32"] },
+  { callee = "_idglowa_entrypoint_3", args = ["ptr", "i32", "u32", "i16", "i32"] },
+  { callee = "_idflash_entrypoint_2", args = ["ptr", "i32", "u32", "i16", "i32"] },
+  { callee = "_idflasha_entrypoint_3", args = ["ptr", "i32", "u32", "i16", "i32"] },
+  { callee = "func_800EC898", args = ["ptr", "i32", "u32", "i16", "i32"] },
+  { callee = "_idwibble_entrypoint_2", args = ["ptr", "i32", "u32", "i16", "i32"] },
+  { callee = "_idbounce_entrypoint_4", args = ["ptr", "i32", "u32", "i16", "i32"] },
+  { callee = "_idtwinkle_entrypoint_4", args = ["ptr", "i32", "u32", "i16", "i32"] },
+  { callee = "_idflame_entrypoint_3", args = ["ptr", "i32", "u32", "i16", "i32"] },
+  { callee = "_idtwinklea_entrypoint_0", args = ["ptr", "i32", "u32", "i16", "i32"] },
+  { callee = "_idtwinklecolour_entrypoint_4", args = ["ptr", "i32", "u32", "i16", "i32"] },
+]
+
+# The entries of an owner are released and erased (the walk restarts at the second entry: G-1).
+[[function]]
+original = "idworldmake_entrypoint_2"
+rust = "remove_mesh_effects"
+inputs = [
+  { name = "owner", type = "u32", range = "any", special = [0, 1, 2] },
+]
+allow = ["vector_new", "vector_push_back", "vector_free", "vector_begin", "vector_end", "vector_erase", "vector_index_of", "aligned4_memcpy"]
+stubs = [
+  { callee = "_idlight_entrypoint_1", args = ["ptr"] },
+  { callee = "_idscroll_entrypoint_1", args = ["ptr"] },
+  { callee = "func_800EDAF4", args = ["ptr"] },
+  { callee = "_idwater_entrypoint_2", args = ["ptr"] },
+  { callee = "_idglow_entrypoint_1", args = ["ptr"] },
+  { callee = "_idwave_entrypoint_1", args = ["ptr"] },
+  { callee = "_idglowa_entrypoint_2", args = ["ptr"] },
+  { callee = "_idflash_entrypoint_1", args = ["ptr"] },
+  { callee = "_idflasha_entrypoint_2", args = ["ptr"] },
+  { callee = "func_800EC890", args = ["ptr"] },
+  { callee = "_idwibble_entrypoint_1", args = ["ptr"] },
+  { callee = "_idbounce_entrypoint_3", args = ["ptr"] },
+  { callee = "_idtwinkle_entrypoint_3", args = ["ptr"] },
+  { callee = "_idflame_entrypoint_2", args = ["ptr"] },
+  { callee = "_idtwinklea_entrypoint_1", args = ["ptr"] },
+  { callee = "_idtwinklecolour_entrypoint_3", args = ["ptr"] },
+]
+
+[[function]]
+original = "idworldmake_entrypoint_3"
+rust = "free_map_mesh_effects"
+allow = ["vector_new", "vector_push_back", "vector_free", "vector_begin", "vector_end", "vector_erase", "vector_index_of", "aligned4_memcpy"]
+stubs = [
+  { callee = "_idlight_entrypoint_1", args = ["ptr"] },
+  { callee = "_idscroll_entrypoint_1", args = ["ptr"] },
+  { callee = "func_800EDAF4", args = ["ptr"] },
+  { callee = "_idwater_entrypoint_2", args = ["ptr"] },
+  { callee = "_idglow_entrypoint_1", args = ["ptr"] },
+  { callee = "_idwave_entrypoint_1", args = ["ptr"] },
+  { callee = "_idglowa_entrypoint_2", args = ["ptr"] },
+  { callee = "_idflash_entrypoint_1", args = ["ptr"] },
+  { callee = "_idflasha_entrypoint_2", args = ["ptr"] },
+  { callee = "func_800EC890", args = ["ptr"] },
+  { callee = "_idwibble_entrypoint_1", args = ["ptr"] },
+  { callee = "_idbounce_entrypoint_3", args = ["ptr"] },
+  { callee = "_idtwinkle_entrypoint_3", args = ["ptr"] },
+  { callee = "_idflame_entrypoint_2", args = ["ptr"] },
+  { callee = "_idtwinklea_entrypoint_1", args = ["ptr"] },
+  { callee = "_idtwinklecolour_entrypoint_3", args = ["ptr"] },
+]
+
+[[function]]
+original = "idworldmake_entrypoint_4"
+rust = "init_map_mesh_effects"
+
+[[function]]
+original = "idworldmake_entrypoint_5"
+rust = "MapMeshEffects::set_enabled"
+inputs = [
+  { name = "owner", type = "u32", range = "any", special = [0, 1, 2] },
+  { name = "enabled", type = "i32", range = "any", special = [0, 1, 2, 255, 256, -1, 0x7FFFFFFF] },
+]
+allow = ["vector_new", "vector_push_back", "vector_free", "vector_begin", "vector_end", "vector_erase", "vector_index_of", "aligned4_memcpy"]
+
+[[function]]
+original = "idworldmake_entrypoint_6"
+rust = "MapMeshEffects::set_enabled_except"
+inputs = [
+  { name = "owner", type = "u32", range = "any", special = [0, 1, 2] },
+  { name = "enabled", type = "i32", range = "any", special = [0, 1, 2, 255, 256, -1] },
+  { name = "except", type = "u32", range = "any", special = [0, 1, 2, 4, 0x400, 0x8000, 0xFFFF, 0xFFFFFFFF] },
+]
+allow = ["vector_new", "vector_push_back", "vector_free", "vector_begin", "vector_end", "vector_erase", "vector_index_of", "aligned4_memcpy"]
+
+[[function]]
+original = "idworldmake_entrypoint_7"
+rust = "MapMeshEffects::set_mesh_enabled"
+inputs = [
+  { name = "owner", type = "u32", range = "any", special = [0, 1, 2] },
+  { name = "mesh", type = "i32", range = "any", special = [0, 1, -1, 101, 0x7FFF] },
+  { name = "enabled", type = "i32", range = "any", special = [0, 1, 2, 255, 256, -1] },
+]
+allow = ["vector_new", "vector_push_back", "vector_free", "vector_begin", "vector_end", "vector_erase", "vector_index_of", "aligned4_memcpy"]

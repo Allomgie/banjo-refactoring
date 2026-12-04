@@ -171,10 +171,9 @@ pub struct FlameEffect {}
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct BounceEffect {}
 
-/// The effect data of a mesh effect of the kind `MapMeshEffects`. **Provisional declaration of wave 4b's step K0-D** (owner: 4d L6 (`world::mesh_fx` leaves);
-/// it completes it).
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct MapMeshEffects {}
+/// The map's mesh effects (`D_80127EF8`): 4d L6's unit `registry` moved the type to `world::mesh_fx::registry` (K0-D's stand-in
+/// was provisional); re-exported here.
+pub use registry::MapMeshEffects;
 
 /// The effect data of a mesh effect of the kind `MeshBounce`. **Provisional declaration of wave 4b's step K0-D** (owner: 4d L6 (`world::mesh_fx` leaves);
 /// it completes it).
