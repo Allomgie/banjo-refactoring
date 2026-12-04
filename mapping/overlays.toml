@@ -3106,10 +3106,10 @@ summary = "Mumbo Jumbo as a playable character: the common enter/exit hooks and 
 confidence = "high"
 evidence = "Called from every mum/* TU (_bsmum_entrypoint_1/2 as enter/exit, _bsmum_entrypoint_13 for speed). Interrupt id 0x43 is sent by overlays/ch/mumbo/pad.c (func_800F7CF4(..,0x43,..)); target state 0x11E is the cast state. Uses _bamum_entrypoint_4 (overlays/ba/mum.c), _basudie_entrypoint_2/5/6, _babounce, _bsdrone, _bsrest, _bsmummove_entrypoint_0/1/2 (speed ranges 80/120/600). Mumbo state ids 0xE5..0xFF (bs/state.h) and TRANSFORM_D_MUMBO."
 merge_with = []
-rust_notes = "Split into the Mumbo 'character' module (common hooks = trait default enter/exit, interrupt fallback) and one impl per state. func_808007A0 had a NONMATCHINGS/#else pair (one function). Same skeleton as Kazooie's bskaz overlay (kaz.c) - a CharacterHooks trait would remove the copy-paste."
+rust_notes = "Split into the Mumbo 'character' module (common hooks = trait default enter/exit, interrupt fallback) and one impl per state. func_808007A0 had a NONMATCHINGS/#else pair (one function). Same skeleton as Kazooie's bskaz overlay (kaz.c) - a CharacterHooks trait would remove the copy-paste. Wave 4d, t2/mumbo_states: ported in bt_game::actors::transformations::mumbo::states: die, drone, fall, jump, somersault, ow, rest, the session and the interrupt answers (common, die, drone, fall, jump, somersault, ow, rest); other owners' functions are reached through the narrow MumboServices trait; verified against the original by the oracle (verification/specs/bt_game_core/actors/transformations/mumbo/)."
 asm_only = []
 open_questions = "Mumbo is in the TransformationId enum (0xD) but is a Mumbo-pad character, not a Humba transformation; placed under player::states::mumbo - alternatively actors::transformations::mumbo. Game meaning of the somersault state (0x13C-like launch) is unclear."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -3164,10 +3164,10 @@ summary = "Mumbo's wand attack (B): swing animation, wand glow and a coloured po
 confidence = "high"
 evidence = "_bawandglow_entrypoint_3..7 (overlays/ba/wandglow.c), _bamum_entrypoint_5 (wand intensity), func_800C8A98/func_800C8B84/func_800C8CB8/func_800C8D4C/func_800C8E84 (allocate/free/position/range/colour of a dynamic light), func_8009D454 (effect slot), BA_FLAG_2C, _batimer_* timer 0 = 3.0 s, sounds 0x50D/0x512/0x513."
 merge_with = []
-rust_notes = "Phase machine -> enum; the light handle becomes an Option<LightHandle> owned by the state and released in exit()."
+rust_notes = "Phase machine -> enum; the light handle becomes an Option<LightHandle> owned by the state and released in exit(). Wave 4d, t2/mumbo_states: ported in bt_game::actors::transformations::mumbo::states: the wand attack (wand_attack: WandAttackPhase, attack_exit/enter/update, the charge light); other owners' functions are reached through the narrow MumboServices trait; verified against the original by the oracle (verification/specs/bt_game_core/actors/transformations/mumbo/)."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -3187,10 +3187,10 @@ summary = "Mumbo casting a spell on a Mumbo pad: snaps to the pad position, rais
 confidence = "high"
 evidence = "func_800DA544(0x9DE)/func_800DA298(0x9DF)/func_800DA3B8(0x9DF,0) are game-flag ops (core2/1EB3750.c); 0x9DE is read by overlays/ch/mumbo/pad.c and 0x9DF by the spell-target actors (ch/gold/statue, ch/mumbo/healspell, ch/sunlightspell, ch/lifeforcespell, ch/rainbow ...). _chjujubagfx_entrypoint_2 spawns the magic effect; func_800FC6B0/func_800FCAE0/func_800FCA90(0x60) are music-track calls (core2/1ED4E30.c); interrupt filter ignores 0x15/0x1C/0x1D/0x1E/0x25/0x43."
 merge_with = []
-rust_notes = "The flag handshake with the pad (0x9DE start, 0x9DF done) should become an explicit event/message between the Mumbo-pad interactable and the player state, but keep it in progress flags if save/compat needs it. Three functions came from the NONMATCHINGS path - check them against asm."
+rust_notes = "The flag handshake with the pad (0x9DE start, 0x9DF done) should become an explicit event/message between the Mumbo-pad interactable and the player state, but keep it in progress flags if save/compat needs it. Three functions came from the NONMATCHINGS path - check them against asm. Wave 4d, t2/mumbo_states: ported in bt_game::actors::transformations::mumbo::states: the cast spell state (cast_spell: CastPhase, cast_exit/enter/interrupt/update); other owners' functions are reached through the narrow MumboServices trait; verified against the original by the oracle (verification/specs/bt_game_core/actors/transformations/mumbo/)."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -3210,10 +3210,10 @@ summary = "Mumbo walking and running states and the three speed constants (80/12
 confidence = "high"
 evidence = "bsmummove_entrypoint_0/1/2 return 600/120/80 and are called from mum.c (bsmum_entrypoint_13). States 0xE5/0xE6/0xE7/0xE8/0xE9/0xF0/0xF7; ASSET_B3/B4_ANIM_BSMUMMOVE; _badust_entrypoint_3, _badrone_entrypoint_25."
 merge_with = []
-rust_notes = "The speed getters are constants -> associated consts on the Mumbo character."
+rust_notes = "The speed getters are constants -> associated consts on the Mumbo character. Wave 4d, t2/mumbo_states: ported in bt_game::actors::transformations::mumbo::states: the run and walk states (walk: run_*/walk_*, speeds); other owners' functions are reached through the narrow MumboServices trait; verified against the original by the oracle (verification/specs/bt_game_core/actors/transformations/mumbo/)."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -3233,10 +3233,10 @@ summary = "Mumbo hard-landing (splat) state: applies fall damage via bs/splat's 
 confidence = "high"
 evidence = "_bssplat_entrypoint_0 (overlays/bs/splat.c: fall damage + dust + camera shake), ASSET_CB_ANIM_BSMUMSPLAT, func_800A1718 (health > 0), func_8009BD88 (0.6 s invulnerability), exits 0xE9/0xEF/0xF0/0xEB."
 merge_with = []
-rust_notes = "Reuse the splat helper from states::splat; the state itself is a thin impl."
+rust_notes = "Reuse the splat helper from states::splat; the state itself is a thin impl. Wave 4d, t2/mumbo_states: ported in bt_game::actors::transformations::mumbo::states: the splat state (splat: splat_enter/update/exit); other owners' functions are reached through the narrow MumboServices trait; verified against the original by the oracle (verification/specs/bt_game_core/actors/transformations/mumbo/)."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -3256,10 +3256,10 @@ summary = "Mumbo idle: random idle animations (2-entry table) with sounds, stand
 confidence = "high"
 evidence = "Anims 0xB5/0xB6; func_800909CC/func_80090A2C (face sequence), func_800951B4 (blink); exits 0xE5..0xE9, 0xF0, 0xF7; _badrone_entrypoint_24/25."
 merge_with = []
-rust_notes = "Same shape as kaz/still.c and bs/stand.c: one IdleState with a per-character fidget table would cover all three."
+rust_notes = "Same shape as kaz/still.c and bs/stand.c: one IdleState with a per-character fidget table would cover all three. Wave 4d, t2/mumbo_states: ported in bt_game::actors::transformations::mumbo::states: the idle state with its fidgets (idle: MumboIdlePhase, IdleFidgets over MumboTablesWorld); other owners' functions are reached through the narrow MumboServices trait; verified against the original by the oracle (verification/specs/bt_game_core/actors/transformations/mumbo/)."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 

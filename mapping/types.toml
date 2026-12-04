@@ -28843,3 +28843,65 @@ origin = []
 source = "decomp"
 confidence = "high"
 summary = "The stinger's phase: the six state bits at +0x70 (the territory's kind state): 2 flying, 3 impact (removed on the next update)."
+
+# Wave 4d, t2/mumbo_states (worker w2): the phase words and the fidget modes of Mumbo's land states.
+
+[[type]]
+name = "MumboDiePhase"
+module = "bt_game::actors::transformations::mumbo::states::die"
+kind = "newtype"
+size = 0x4
+origin = []
+source = "porter"
+confidence = "medium"
+summary = "Mumbo's death phase: the scratch word +0x15C (End, KnockedAway, Bounced, Lying)."
+
+[[type]]
+name = "MumboJumpPhase"
+module = "bt_game::actors::transformations::mumbo::states::jump"
+kind = "newtype"
+size = 0x4
+origin = []
+source = "porter"
+confidence = "medium"
+summary = "Mumbo's jump phase: the scratch word +0x15C (End, Rising, Peak, Landing, Touchdown)."
+
+[[type]]
+name = "MumboIdlePhase"
+module = "bt_game::actors::transformations::mumbo::states::idle"
+kind = "newtype"
+size = 0x4
+origin = []
+source = "porter"
+confidence = "medium"
+summary = "Mumbo's idle phase: the scratch word +0x15C of the still state."
+
+[[type]]
+name = "CastPhase"
+module = "bt_game::actors::transformations::mumbo::states::cast_spell"
+kind = "newtype"
+size = 0x4
+origin = []
+source = "porter"
+confidence = "medium"
+summary = "Mumbo's cast-spell phase: the scratch word +0x15C (None, Raise, Hold, Lower, Continue)."
+
+[[type]]
+name = "WandAttackPhase"
+module = "bt_game::actors::transformations::mumbo::states::wand_attack"
+kind = "enum"
+size = 0x4
+origin = []
+source = "porter"
+confidence = "medium"
+summary = "Mumbo's wand attack phase: the scratch word +0x15C (Idle, Swing, Charge, Release)."
+
+[[type]]
+name = "IdleFidgets"
+module = "bt_game::actors::transformations::mumbo::states::idle"
+kind = "struct"
+size = 0x4
+origin = []
+source = "porter"
+confidence = "medium"
+summary = "The four fidget modes of Mumbo's idle, read from the ROM table D_80800400_bsmumstill (symbol only); a grouping with no C type."
