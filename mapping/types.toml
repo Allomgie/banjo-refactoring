@@ -28789,3 +28789,35 @@ rust_type = "Vec3"
 meaning = "the sparkles' rotation"
 confidence = "medium"
 evidence = "func_80800740_chmumbohealspell passes it as the third vector"
+
+# Wave 4d, l1/pod (worker w5): the pod's sub-camera, its kind and the reply of a pod event.
+
+[[type]]
+name = "PodCamera"
+module = "bt_game::subsystems::camera::pod"
+kind = "enum"
+size = 0x6
+origin = []
+source = "porter"
+confidence = "medium"
+summary = "T5. The pod's sub-camera: the three handles (+0x00, +0x02, +0x04) and the kind byte (+0x41) as one value; Dialog, Node or Fixed."
+
+[[type]]
+name = "PodCameraKind"
+module = "bt_game::subsystems::camera::pod"
+kind = "newtype"
+size = 0x1
+origin = []
+source = "porter"
+confidence = "medium"
+summary = "T4. The kind of the pod's sub-camera (+0x41, `u8`): 0 none, 1 dialog, 2 node camera, 3 fixed camera; a value outside panics."
+
+[[type]]
+name = "PodReply"
+module = "bt_game::subsystems::camera::pod"
+kind = "enum"
+size = 0x4
+origin = []
+source = "porter"
+confidence = "medium"
+summary = "What a pod event hands the receiver in the message's pointer register: nothing, the conversation's marker, or the dialog camera's own block."

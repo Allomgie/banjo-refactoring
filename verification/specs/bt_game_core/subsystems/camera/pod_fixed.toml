@@ -4,7 +4,9 @@
 #
 # The block is the record the original is handed (0x44 bytes, layout Fixed); the heap handle of the frame entry is 1 (the stub
 # func_8001B798 hands out the camera's block for it). The camera database's getters and the heap's allocator are stubs, the
-# pod's entry points are stubs, and func_808001A8_ncpodfixpos (the look-at, merged into the pod's unit) is a stub. The fov
+# pod's entry points are stubs, and func_808001A8_ncpodfixpos and func_80800000_ncpodfixpos (the look-at and the marker test, merged into
+# the pod's unit as update_look_at and is_still_there) run for real; their callees (the actor of a marker and its model centre, the
+# main player and its aim point and position) are stubs. The target marker is never none (V2 is a unit test). The fov
 # threshold of 40 is a special value of the lens field. Verification kind: snapshot (R-6.5); confirmed.
 module = "bt_game_core::subsystems::camera::pod::fixed"
 tu = "overlays/nc/pod/fixpos.c"
@@ -27,7 +29,7 @@ size = 0x44
 fields = [
   { offset = 0x0, type = "f32[3]", name = "position", range = [-2000.0, 2000.0], special = [0.0] },
   { offset = 0xc, type = "f32[3]", name = "rotation", range = [-720.0, 720.0], special = [0.0, 90.0, 180.0, 360.0] },
-  { offset = 0x18, type = "ptr", name = "marker", points_to = "Actor", nullable = true },
+  { offset = 0x18, type = "ptr", name = "marker", points_to = "Actor", nullable = false },
   { offset = 0x1c, type = "i32", name = "number", range = [-1, 4000], special = [-1, 0] },
   { offset = 0x20, type = "f32[3]", name = "look_point", range = [-2000.0, 2000.0], special = [0.0] },
   { offset = 0x2c, type = "i16", name = "flags", range = [-32768, 32767], special = [0, 1, 2, 8, 0x20, 0x40, 0x80, 0x400, -1] },
@@ -50,13 +52,17 @@ stubs = [
   { callee = "func_8001B668", args = ["i32", "i32"], returns = "i16", value = "random" },
   { callee = "func_8001B798", args = ["i32"], returns = "ptr", object = { type = "Fixed*", per_arg = 0, count = 4 } },
   { callee = "func_80110024", args = ["i32"], returns = "ptr" },
+  { callee = "func_80106790", args = ["ptr"], returns = "ptr", object = { type = "Actor*", nullable = true } },
+  { callee = "func_80103DFC", args = ["ptr", { out = "f32[3]", range = [-2000.0, 2000.0], special = [0.0] }] },
+  { callee = "func_800F54E4", args = [], returns = "ptr" },
+  { callee = "func_800F5BC4", args = ["ptr", { out = "f32[3]", range = [-100.0, 100.0], special = [0.0] }] },
+  { callee = "func_800F5A00", args = ["ptr", { out = "f32[3]", range = [-2000.0, 2000.0], special = [0.0] }] },
   { callee = "_ncpod_entrypoint_8", args = ["ptr", "f32[3]", "f32[3]"] },
   { callee = "_ncpod_entrypoint_9", args = ["ptr", "f32"] },
   { callee = "_ncpod_entrypoint_11", args = ["ptr", "f32"] },
   { callee = "func_800A5800", args = ["i32"] },
   { callee = "_cadbfunc_entrypoint_0", args = [{ out = "f32[3]", range = [-2000.0, 2000.0], special = [0.0] }] },
   { callee = "_cadbfunc_entrypoint_2", args = [{ out = "f32[3]", range = [-720.0, 720.0], special = [0.0, 180.0, 360.0] }] },
-  { callee = "func_808001A8_ncpodfixpos", args = ["ptr"], returns = "i32", value = "random_bool" },
 ]
 b10 = "A subnormal input reaches a float-to-int conversion (the wrap of an angle) or a product the console flushes to zero: the console flushes it and the port keeps the value (the effect of DEVIATIONS section 5); unreachable through the callers, whose angles and positions are world values."
 notes = "A fixed camera."
@@ -74,13 +80,17 @@ stubs = [
   { callee = "func_8001B668", args = ["i32", "i32"], returns = "i16", value = "random" },
   { callee = "func_8001B798", args = ["i32"], returns = "ptr", object = { type = "Fixed*", per_arg = 0, count = 4 } },
   { callee = "func_80110024", args = ["i32"], returns = "ptr" },
+  { callee = "func_80106790", args = ["ptr"], returns = "ptr", object = { type = "Actor*", nullable = true } },
+  { callee = "func_80103DFC", args = ["ptr", { out = "f32[3]", range = [-2000.0, 2000.0], special = [0.0] }] },
+  { callee = "func_800F54E4", args = [], returns = "ptr" },
+  { callee = "func_800F5BC4", args = ["ptr", { out = "f32[3]", range = [-100.0, 100.0], special = [0.0] }] },
+  { callee = "func_800F5A00", args = ["ptr", { out = "f32[3]", range = [-2000.0, 2000.0], special = [0.0] }] },
   { callee = "_ncpod_entrypoint_8", args = ["ptr", "f32[3]", "f32[3]"] },
   { callee = "_ncpod_entrypoint_9", args = ["ptr", "f32"] },
   { callee = "_ncpod_entrypoint_11", args = ["ptr", "f32"] },
   { callee = "func_800A5800", args = ["i32"] },
   { callee = "_cadbfunc_entrypoint_0", args = [{ out = "f32[3]", range = [-2000.0, 2000.0], special = [0.0] }] },
   { callee = "_cadbfunc_entrypoint_2", args = [{ out = "f32[3]", range = [-720.0, 720.0], special = [0.0, 180.0, 360.0] }] },
-  { callee = "func_808001A8_ncpodfixpos", args = ["ptr"], returns = "i32", value = "random_bool" },
 ]
 b10 = "A subnormal input reaches a float-to-int conversion (the wrap of an angle) or a product the console flushes to zero: the console flushes it and the port keeps the value (the effect of DEVIATIONS section 5); unreachable through the callers, whose angles and positions are world values."
 notes = "The state; at the node the pose is the node's."
@@ -98,13 +108,17 @@ stubs = [
   { callee = "func_8001B668", args = ["i32", "i32"], returns = "i16", value = "random" },
   { callee = "func_8001B798", args = ["i32"], returns = "ptr", object = { type = "Fixed*", per_arg = 0, count = 4 } },
   { callee = "func_80110024", args = ["i32"], returns = "ptr" },
+  { callee = "func_80106790", args = ["ptr"], returns = "ptr", object = { type = "Actor*", nullable = true } },
+  { callee = "func_80103DFC", args = ["ptr", { out = "f32[3]", range = [-2000.0, 2000.0], special = [0.0] }] },
+  { callee = "func_800F54E4", args = [], returns = "ptr" },
+  { callee = "func_800F5BC4", args = ["ptr", { out = "f32[3]", range = [-100.0, 100.0], special = [0.0] }] },
+  { callee = "func_800F5A00", args = ["ptr", { out = "f32[3]", range = [-2000.0, 2000.0], special = [0.0] }] },
   { callee = "_ncpod_entrypoint_8", args = ["ptr", "f32[3]", "f32[3]"] },
   { callee = "_ncpod_entrypoint_9", args = ["ptr", "f32"] },
   { callee = "_ncpod_entrypoint_11", args = ["ptr", "f32"] },
   { callee = "func_800A5800", args = ["i32"] },
   { callee = "_cadbfunc_entrypoint_0", args = [{ out = "f32[3]", range = [-2000.0, 2000.0], special = [0.0] }] },
   { callee = "_cadbfunc_entrypoint_2", args = [{ out = "f32[3]", range = [-720.0, 720.0], special = [0.0, 180.0, 360.0] }] },
-  { callee = "func_808001A8_ncpodfixpos", args = ["ptr"], returns = "i32", value = "random_bool" },
 ]
 b10 = "A subnormal input reaches a float-to-int conversion (the wrap of an angle) or a product the console flushes to zero: the console flushes it and the port keeps the value (the effect of DEVIATIONS section 5); unreachable through the callers, whose angles and positions are world values."
 notes = "Places the camera at a node."
@@ -121,13 +135,17 @@ stubs = [
   { callee = "func_8001B668", args = ["i32", "i32"], returns = "i16", value = "random" },
   { callee = "func_8001B798", args = ["i32"], returns = "ptr", object = { type = "Fixed*", per_arg = 0, count = 4 } },
   { callee = "func_80110024", args = ["i32"], returns = "ptr" },
+  { callee = "func_80106790", args = ["ptr"], returns = "ptr", object = { type = "Actor*", nullable = true } },
+  { callee = "func_80103DFC", args = ["ptr", { out = "f32[3]", range = [-2000.0, 2000.0], special = [0.0] }] },
+  { callee = "func_800F54E4", args = [], returns = "ptr" },
+  { callee = "func_800F5BC4", args = ["ptr", { out = "f32[3]", range = [-100.0, 100.0], special = [0.0] }] },
+  { callee = "func_800F5A00", args = ["ptr", { out = "f32[3]", range = [-2000.0, 2000.0], special = [0.0] }] },
   { callee = "_ncpod_entrypoint_8", args = ["ptr", "f32[3]", "f32[3]"] },
   { callee = "_ncpod_entrypoint_9", args = ["ptr", "f32"] },
   { callee = "_ncpod_entrypoint_11", args = ["ptr", "f32"] },
   { callee = "func_800A5800", args = ["i32"] },
   { callee = "_cadbfunc_entrypoint_0", args = [{ out = "f32[3]", range = [-2000.0, 2000.0], special = [0.0] }] },
   { callee = "_cadbfunc_entrypoint_2", args = [{ out = "f32[3]", range = [-720.0, 720.0], special = [0.0, 180.0, 360.0] }] },
-  { callee = "func_808001A8_ncpodfixpos", args = ["ptr"], returns = "i32", value = "random_bool" },
 ]
 b10 = "A subnormal input reaches a float-to-int conversion (the wrap of an angle) or a product the console flushes to zero: the console flushes it and the port keeps the value (the effect of DEVIATIONS section 5); unreachable through the callers, whose angles and positions are world values."
 notes = "The target and its running number."
@@ -144,13 +162,17 @@ stubs = [
   { callee = "func_8001B668", args = ["i32", "i32"], returns = "i16", value = "random" },
   { callee = "func_8001B798", args = ["i32"], returns = "ptr", object = { type = "Fixed*", per_arg = 0, count = 4 } },
   { callee = "func_80110024", args = ["i32"], returns = "ptr" },
+  { callee = "func_80106790", args = ["ptr"], returns = "ptr", object = { type = "Actor*", nullable = true } },
+  { callee = "func_80103DFC", args = ["ptr", { out = "f32[3]", range = [-2000.0, 2000.0], special = [0.0] }] },
+  { callee = "func_800F54E4", args = [], returns = "ptr" },
+  { callee = "func_800F5BC4", args = ["ptr", { out = "f32[3]", range = [-100.0, 100.0], special = [0.0] }] },
+  { callee = "func_800F5A00", args = ["ptr", { out = "f32[3]", range = [-2000.0, 2000.0], special = [0.0] }] },
   { callee = "_ncpod_entrypoint_8", args = ["ptr", "f32[3]", "f32[3]"] },
   { callee = "_ncpod_entrypoint_9", args = ["ptr", "f32"] },
   { callee = "_ncpod_entrypoint_11", args = ["ptr", "f32"] },
   { callee = "func_800A5800", args = ["i32"] },
   { callee = "_cadbfunc_entrypoint_0", args = [{ out = "f32[3]", range = [-2000.0, 2000.0], special = [0.0] }] },
   { callee = "_cadbfunc_entrypoint_2", args = [{ out = "f32[3]", range = [-720.0, 720.0], special = [0.0, 180.0, 360.0] }] },
-  { callee = "func_808001A8_ncpodfixpos", args = ["ptr"], returns = "i32", value = "random_bool" },
 ]
 b10 = "A subnormal input reaches a float-to-int conversion (the wrap of an angle) or a product the console flushes to zero: the console flushes it and the port keeps the value (the effect of DEVIATIONS section 5); unreachable through the callers, whose angles and positions are world values."
 notes = "The flags (an s16 store)."
@@ -168,13 +190,17 @@ stubs = [
   { callee = "func_8001B668", args = ["i32", "i32"], returns = "i16", value = "random" },
   { callee = "func_8001B798", args = ["i32"], returns = "ptr", object = { type = "Fixed*", per_arg = 0, count = 4 } },
   { callee = "func_80110024", args = ["i32"], returns = "ptr" },
+  { callee = "func_80106790", args = ["ptr"], returns = "ptr", object = { type = "Actor*", nullable = true } },
+  { callee = "func_80103DFC", args = ["ptr", { out = "f32[3]", range = [-2000.0, 2000.0], special = [0.0] }] },
+  { callee = "func_800F54E4", args = [], returns = "ptr" },
+  { callee = "func_800F5BC4", args = ["ptr", { out = "f32[3]", range = [-100.0, 100.0], special = [0.0] }] },
+  { callee = "func_800F5A00", args = ["ptr", { out = "f32[3]", range = [-2000.0, 2000.0], special = [0.0] }] },
   { callee = "_ncpod_entrypoint_8", args = ["ptr", "f32[3]", "f32[3]"] },
   { callee = "_ncpod_entrypoint_9", args = ["ptr", "f32"] },
   { callee = "_ncpod_entrypoint_11", args = ["ptr", "f32"] },
   { callee = "func_800A5800", args = ["i32"] },
   { callee = "_cadbfunc_entrypoint_0", args = [{ out = "f32[3]", range = [-2000.0, 2000.0], special = [0.0] }] },
   { callee = "_cadbfunc_entrypoint_2", args = [{ out = "f32[3]", range = [-720.0, 720.0], special = [0.0, 180.0, 360.0] }] },
-  { callee = "func_808001A8_ncpodfixpos", args = ["ptr"], returns = "i32", value = "random_bool" },
 ]
 b10 = "A subnormal input reaches a float-to-int conversion (the wrap of an angle) or a product the console flushes to zero: the console flushes it and the port keeps the value (the effect of DEVIATIONS section 5); unreachable through the callers, whose angles and positions are world values."
 notes = "The frame."

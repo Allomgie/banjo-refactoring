@@ -12,8 +12,8 @@
 //! free and the allocation. [`LookAt`], [`SubCameraFlags`] and [`CameraStep`] were declared by the pod's unit (L1 `pod.md`)
 //! and are pulled forward into `pod.rs` by this unit.
 //!
-//! The four functions the plan merges into the pod's items stay with the pod unit: the look-at's `is_still_there`
-//! (`func_808001F0_ncpoducam`) and `update_look_at` (`func_8080021C_ncpoducam`) are methods of [`NodeCameraWorld`] until then.
+//! The look-at's `is_still_there` (`func_808001F0_ncpoducam`) and `update_look_at` (`func_8080021C_ncpoducam`) are merged into
+//! the pod's unit ([`super::is_still_there`], [`super::update_look_at`]).
 //!
 //! # Equivalence decisions
 //!
@@ -33,8 +33,12 @@
 //! - The node camera's [`free_splines`], [`passed`] and [`progress`] are functions with the world (the plan declared methods):
 //!   each makes a heap call the oracle sees.
 
-use super::{CameraStep, LookAt, PodFlags, SubCameraFlags, TrackedMarker};
+use super::{
+    CameraStep, LookAt, PodFlags, PodPlayerWorld, SubCameraFlags, TrackedMarker, is_still_there,
+    update_look_at,
+};
 use crate::actors::framework::markers::MarkerId;
+use crate::actors::framework::world::ActorWorld;
 use crate::subsystems::camera::{CameraRef, NodeFlags};
 use crate::subsystems::paths::spline_follower::SplineFollower;
 use crate::subsystems::paths::timed_spline::{
@@ -145,7 +149,7 @@ pub struct NodeCamera {
 
 /// The calls the node camera makes outside its unit: the pod, the camera database, the actors, the two look-at functions of
 /// the pod's unit, the heap's handle table and the clocks. One method per original callee.
-pub trait NodeCameraWorld: ProgressWorld {
+pub trait NodeCameraWorld: ProgressWorld + ActorWorld + PodPlayerWorld {
     /// The camera's node camera (`ncpoducam_entrypoint_1`'s block, without its heap call).
     ///
     /// # Panics
@@ -190,16 +194,10 @@ pub trait NodeCameraWorld: ProgressWorld {
 
     /// The running number of a marker's actor (`(u16 at +18) >> 1`).
     fn marker_number(&mut self, marker: MarkerId) -> i32;
-    /// Whether the tracked marker's actor is still the one stored (`func_808001F0_ncpoducam`, merged into the pod's
-    /// unit).
-    fn tracked_still_there(&mut self, target: &TrackedMarker) -> bool;
     /// The pose of the tracked marker's actor (`func_80106790`); `None` for no actor.
     fn tracked_actor_pose(&mut self, target: &TrackedMarker) -> Option<ActorPose>;
     /// The pose of the actor placed with the number (`_subaddiefind_entrypoint_12`); `None` for no actor.
     fn placed_actor_pose(&mut self, placement: i32) -> Option<ActorPose>;
-    /// Updates the look-at point and tells whether the camera looks at it (`func_8080021C_ncpoducam`, merged into the
-    /// pod's unit).
-    fn update_look_at(&mut self, camera: CameraRef) -> bool;
 
     /// Selects a node of the camera database (`func_800A5800`).
     fn select_node(&mut self, node: i32);
@@ -297,6 +295,16 @@ pub fn create_node_camera<W: NodeCameraWorld>(world: &mut W) -> NodeCamera {
     }
 }
 
+/// Updates the look-at point of the camera and tells whether it looks at it (the pod's [`update_look_at`] on the node camera's
+/// look-at and flags).
+fn update_camera_look_at<W: NodeCameraWorld>(world: &mut W, camera: CameraRef) -> bool {
+    let cam = world.node_camera(camera);
+    let (mut look, flags) = (cam.look_at, cam.flags);
+    let result = update_look_at(world, &mut look, flags);
+    world.node_camera(camera).look_at = look;
+    result
+}
+
 /// F3. Starts the camera at a node: the first node is stored and the state set to running (`ncpoducam_entrypoint_2`; the
 /// original declares a result and returns nothing \[D\]).
 #[doc(alias = "ncpoducam_entrypoint_2")]
@@ -377,7 +385,7 @@ fn anchor_actor<W: NodeCameraWorld>(world: &mut W, camera: CameraRef) -> Option<
             target.number.is_some(),
             "node camera: tracked number never written"
         );
-        if world.tracked_still_there(&target) {
+        if is_still_there(world, &target) {
             world.tracked_actor_pose(&target)
         } else {
             None
@@ -442,7 +450,7 @@ pub fn relative_spline_view<W: NodeCameraWorld>(world: &mut W, camera: CameraRef
         cam.rotation.y = normalize_degrees(yaw_between_points(&origin, &cam.position));
     }
 
-    if world.update_look_at(camera) {
+    if update_camera_look_at(world, camera) {
         let cam = world.node_camera(camera);
         let (point, position) = (cam.look_at.point, cam.position);
         pitch_and_yaw_between_points(&point, &position, &mut cam.rotation);
@@ -465,7 +473,7 @@ pub fn position_spline_view<W: NodeCameraWorld>(world: &mut W, camera: CameraRef
     let field_of_view = spline.scalar(0);
     let zoom = spline.scalar(1);
     world.node_camera(camera).position = position;
-    if world.update_look_at(camera) {
+    if update_camera_look_at(world, camera) {
         let cam = world.node_camera(camera);
         let point = cam.look_at.point;
         pitch_and_yaw_between_points(&point, &position, &mut cam.rotation);
@@ -947,7 +955,9 @@ pub fn progress<W: NodeCameraWorld>(world: &mut W, camera: CameraRef) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::actors::player::AbilityId;
+    use crate::actors::framework::kind::{ActorInfo, KindRef};
+    use crate::actors::framework::world::Framework;
+    use crate::actors::player::{AbilityId, PlayerSlot};
     use crate::subsystems::progress::GameFlag;
     use crate::world::manager::LevelId;
     use bt_core::math::trig::{SINE_TABLE_LEN, SineTable};
@@ -996,6 +1006,37 @@ mod tests {
         broken: Option<i32>,
         /// The answer of the flag getter per node (a node not listed answers "no flag").
         flag_answers: BTreeMap<i32, Option<bool>>,
+        framework: Framework,
+    }
+
+    impl ActorWorld for Scene {
+        fn kind_of(&mut self, _: crate::actors::framework::kind::ActorId) -> Option<KindRef> {
+            unreachable!("the node camera never reaches a kind")
+        }
+        fn framework(&self) -> &Framework {
+            &self.framework
+        }
+        fn framework_mut(&mut self) -> &mut Framework {
+            &mut self.framework
+        }
+        fn kind_info(&mut self, _: KindRef) -> &ActorInfo<Self> {
+            unreachable!("the node camera never reaches a kind")
+        }
+    }
+
+    impl PodPlayerWorld for Scene {
+        fn set_control_lock(&mut self, _: PlayerSlot, _: i32) {
+            unreachable!("the node camera never locks the player")
+        }
+        fn main_player_position(&mut self) -> Vec3 {
+            unreachable!("the tests never look at the player")
+        }
+        fn main_player_aim_offset(&mut self) -> Vec3 {
+            unreachable!("the tests never look at the player")
+        }
+        fn marker_model_centre(&mut self, _: MarkerId) -> Vec3 {
+            unreachable!("the tests never look at a marker")
+        }
     }
 
     impl Scene {
@@ -1027,7 +1068,15 @@ mod tests {
                 flag_clears: 0,
                 broken: None,
                 flag_answers: BTreeMap::new(),
+                framework: Framework::default(),
             };
+            // The marker the tests track carries the running number the world hands out.
+            scene
+                .framework
+                .markers
+                .get_mut(MarkerId(3))
+                .stamp
+                .set_number(7);
             scene.cam = create_node_camera(&mut scene);
             scene
         }
@@ -1177,17 +1226,11 @@ mod tests {
         fn marker_number(&mut self, _: MarkerId) -> i32 {
             7
         }
-        fn tracked_still_there(&mut self, _: &TrackedMarker) -> bool {
-            true
-        }
         fn tracked_actor_pose(&mut self, _: &TrackedMarker) -> Option<ActorPose> {
             Some(ActorPose::default())
         }
         fn placed_actor_pose(&mut self, _: i32) -> Option<ActorPose> {
             Some(ActorPose::default())
-        }
-        fn update_look_at(&mut self, _: CameraRef) -> bool {
-            false
         }
         fn select_node(&mut self, node: i32) {
             self.selected = node;

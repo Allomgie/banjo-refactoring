@@ -6,7 +6,7 @@
 //! The camera's block (0x44 bytes) is [`PodFixedCamera`]; the handle table's free (`ncpodfixpos_entrypoint_1`) and
 //! dereference (`_2`) are dropped (D-20), the dereference's heap call stays visible as [`FixedCameraWorld::lookup_fixed_block`].
 //! The look-at's `is_still_there` (`func_80800000_ncpodfixpos`) and `update_look_at` (`func_808001A8_ncpodfixpos`) are merged into
-//! the pod's unit; the latter is a method of [`FixedCameraWorld`] until then. [`LookAt`] and [`SubCameraFlags`] were declared
+//! the pod's unit ([`super::is_still_there`], [`super::update_look_at`]). [`LookAt`] and [`SubCameraFlags`] were declared
 //! by the pod's unit (L1 `pod.md`) and are pulled forward into `pod.rs` by this unit.
 //!
 //! # Equivalence decisions
@@ -16,8 +16,9 @@
 //! - A node without a position or a rotation (the getters answer `None`) leaves the camera's vector as it is (the original
 //!   writes nothing).
 
-use super::{CameraStep, LookAt, SubCameraFlags, TrackedMarker};
+use super::{CameraStep, LookAt, PodPlayerWorld, SubCameraFlags, TrackedMarker, update_look_at};
 use crate::actors::framework::markers::MarkerId;
+use crate::actors::framework::world::ActorWorld;
 use crate::subsystems::camera::CameraRef;
 use bt_core::math::angle::pitch_and_yaw_between_points;
 use bt_core::math::trig::normalize_degrees;
@@ -58,7 +59,7 @@ pub struct PodFixedCamera {
 
 /// The calls the fixed camera makes outside its unit: the pod, the camera database, the look-at of the pod's unit and the
 /// heap's handle table. One method per original callee.
-pub trait FixedCameraWorld {
+pub trait FixedCameraWorld: ActorWorld + PodPlayerWorld {
     /// The camera's fixed camera (`ncpodfixpos_entrypoint_2`'s block, without its heap call).
     ///
     /// # Panics
@@ -69,9 +70,9 @@ pub trait FixedCameraWorld {
     fn lookup_fixed_block(&mut self, camera: CameraRef);
     /// The running number of a marker's actor (`(u16 at +18) >> 1`).
     fn marker_number(&mut self, marker: MarkerId) -> i32;
-    /// Updates the look-at point and tells whether the camera looks at it (`func_808001A8_ncpodfixpos`, merged into the
-    /// pod's unit).
-    fn update_look_at(&mut self, camera: CameraRef) -> bool;
+    /// Asks the camera for its pod (`func_80110024`): the original does so before the look-at, and hands the result to the
+    /// look-at and to the pod's view calls.
+    fn find_pod(&mut self, camera: CameraRef);
     /// Hands the pod the view (`_ncpod_entrypoint_8`, `_9` and, with a zoom, `_11`).
     fn pod_apply_view(
         &mut self,
@@ -173,7 +174,12 @@ pub fn track_fixed_target<W: FixedCameraWorld>(world: &mut W, camera: CameraRef,
 pub fn update_fixed_camera<W: FixedCameraWorld>(world: &mut W, camera: CameraRef) -> CameraStep {
     world.lookup_fixed_block(camera);
     if world.fixed_camera(camera).state == PodFixedState::AtNode {
-        if world.update_look_at(camera) {
+        world.find_pod(camera);
+        let cam = world.fixed_camera(camera);
+        let (mut look, flags) = (cam.look_at, cam.flags);
+        let looks = update_look_at(world, &mut look, flags);
+        world.fixed_camera(camera).look_at = look;
+        if looks {
             let cam = world.fixed_camera(camera);
             let (point, position) = (cam.look_at.point, cam.position);
             pitch_and_yaw_between_points(&point, &position, &mut cam.rotation);

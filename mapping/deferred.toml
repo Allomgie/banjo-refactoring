@@ -109,39 +109,3 @@ waits_for = ["_bswalk_entrypoint_0"]
 where = "bt_game::actors::player::states (wave 4d, the walk state's overlay entry); the plan docs/plans/4c/g1/api_by_slot.md section 5.1 merges the wrapper into it, so the alias goes on that item"
 wave = 4
 reason = "A pure by-slot wrapper (R-facade): its callee _bswalk_entrypoint_0 is an entry of the walk state's overlay (4d) and has no Rust item on main yet, so the wrapper's #[doc(alias)] has no item to sit on. Add the alias func_800F58A0 to that item when 4d ports it."
-
-[[deferred]]
-module = "bt_game_core::subsystems::camera::pod"
-tu = "overlays/nc/pod/ucam.c"
-functions = ["func_808001F0_ncpoducam"]
-waits_for = ["subsystems::camera::pod (the pod unit: its is_still_there)"]
-where = "bt_game_core::subsystems::camera::pod, the pod's `is_still_there` (plan l1/pod.md F9); the alias goes on that item"
-wave = 4
-reason = "The check that the tracked marker is still the actor stored (-1 never matches) is merged into the pod's own item by the plan (§6.7); that unit is not on main yet. The node camera reaches it through `NodeCameraWorld::tracked_still_there`, which the oracle runs as a stub of both sides. Add the alias func_808001F0_ncpoducam to the pod's item when the pod unit ports it."
-
-[[deferred]]
-module = "bt_game_core::subsystems::camera::pod"
-tu = "overlays/nc/pod/ucam.c"
-functions = ["func_8080021C_ncpoducam"]
-waits_for = ["subsystems::camera::pod (the pod unit: its update_look_at)"]
-where = "bt_game_core::subsystems::camera::pod, the pod's `update_look_at` (plan l1/pod.md F11); the alias goes on that item"
-wave = 4
-reason = "The update of the look-at point from the tracked actor, the player or the kept point is a copy of the fixed camera's with other offsets; the plan merges both into one pod item (§6.7) and the pod unit is not on main yet. The node camera reaches it through `NodeCameraWorld::update_look_at`, which the oracle runs as a stub of both sides. Add the alias func_8080021C_ncpoducam to the pod's item when the pod unit ports it."
-
-[[deferred]]
-module = "bt_game_core::subsystems::camera::pod"
-tu = "overlays/nc/pod/fixpos.c"
-functions = ["func_80800000_ncpodfixpos"]
-waits_for = ["subsystems::camera::pod (the pod unit: its is_still_there)"]
-where = "bt_game_core::subsystems::camera::pod, the pod's `is_still_there` (plan l1/pod.md F9); the alias goes on that item"
-wave = 4
-reason = "The same check as func_808001F0_ncpoducam, merged into the pod's own item by the plan (§6.7); the pod unit is not on main yet. The fixed camera does not call it on its own (it is reached through the look-at update)."
-
-[[deferred]]
-module = "bt_game_core::subsystems::camera::pod"
-tu = "overlays/nc/pod/fixpos.c"
-functions = ["func_808001A8_ncpodfixpos"]
-waits_for = ["subsystems::camera::pod (the pod unit: its update_look_at)"]
-where = "bt_game_core::subsystems::camera::pod, the pod's `update_look_at` (plan l1/pod.md F11); the alias goes on that item"
-wave = 4
-reason = "The update of the look-at point (see func_8080021C_ncpoducam), merged into the pod's own item by the plan (§6.7); the pod unit is not on main yet. The fixed camera reaches it through `FixedCameraWorld::update_look_at`, which the oracle runs as a stub of both sides."
