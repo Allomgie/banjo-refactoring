@@ -58,6 +58,9 @@ impl Message {
     pub const MAP_LOADED: Message = Message(0x49);
     /// The message of the deferred send (group 2, `chbaddiesetup`).
     pub const AFTER_LOOP: Message = Message(0x3D);
+    /// A cutscene character's step cue: tells the marker's actor that a foot comes down (message 0x5A,
+    /// `inantab_entrypoint_2` of wave 4d's unit `l2/anim_cues`).
+    pub const CUE_STEP: Message = Message(0x5A);
     /// The message of the deferred alternate send (group 2).
     pub const AFTER_LOOP_ALTERNATE: Message = Message(0x59);
     /// The message a player's contact sends to the actor it touches

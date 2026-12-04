@@ -19258,10 +19258,10 @@ summary = "Intro/story-cutscene animation cue table ('antab'): for a cutscene ch
 confidence = "medium"
 evidence = "inantab_entrypoint_4 is called by overlays/ch/anim.c and maps (character, anim id) through the table D_80806D5C to a cue-set id, then func_808064DC tries func_80800020 and falls back to func_808057BC. Those register events with _anseq_entrypoint_2/3/4 (overlays/an/seq.c, mapped to bt_game::subsystems::cutscene::anim_seq) and _chanim_entrypoint_4/5, with callbacks _indrv_lights_entrypoint_0 (91 uses), _indrv_fx_entrypoint_0 (50), _indrv_audio_entrypoint_0 (6), func_800BFCD0 (84, sky layer select in core2/1E995C0) and _inantab_entrypoint_0 (wrapper for func_800BF744, map layer select in core2/1E97EF0). inantab_entrypoint_3 applies a preset from D_80806E30 through func_800E1540/13F0/1410/144C/1664 (core2/1EBAA10, camera shake). inantab_entrypoint_1 sets an actor colour value via func_80101CDC with a random range, _2 is func_8010114C(arg, 0x5A, arg) (actor message, core2/1EDA900) and is called by overlays/ch/intro/char.c."
 merge_with = []
-rust_notes = "The huge switches are data, not logic: turn them into a static cue table (const arrays of Cue { time: f32, kind: CueKind, args }) or a RON/asset file, with CueKind = Light(..) | Fx(..) | Audio(..) | SkyLayer(..) | MapLayer(..) | CameraShake(..) | ChannelAnim(..). The anseq callback pointers become enum variants dispatched by anim_seq. Check that the 0x7CCBFF00-style packed RGBA arguments survive as typed colours. Sits next to cue_drivers (in/drv_*) and the intro actors (ch/intro/char.c, cam.c) under cutscene::intro."
+rust_notes = "The huge switches are data, not logic: turn them into a static cue table (const arrays of Cue { time: f32, kind: CueKind, args }) or a RON/asset file, with CueKind = Light(..) | Fx(..) | Audio(..) | SkyLayer(..) | MapLayer(..) | CameraShake(..) | ChannelAnim(..). The anseq callback pointers become enum variants dispatched by anim_seq. Check that the 0x7CCBFF00-style packed RGBA arguments survive as typed colours. Sits next to cue_drivers (in/drv_*) and the intro actors (ch/intro/char.c, cam.c) under cutscene::intro. Ported in wave 4d (unit l2/anim_cues): the 8 functions as `intro::anim_cues` (the cue types, `register_anim_cues`, `cue_map_part`, `cue_random_duration`, `cue_step_message`, `cue_camera_shake`) and `intro::anim_cues::cue_scripts` (the two switches as the static scripts `story_cue_script` and `effect_cue_script`, whose time arrays are `RomTimes` read through the world); specification `cutscene_anim_cues.toml`."
 asm_only = []
 open_questions = "Exact cutscene ids behind the case labels (0x01, 0x07..0x6B) and the characters behind D_80806D5C are in data, not in the source. Whether func_80800020 and func_808057BC differ by cutscene group (story intro vs. later scenes) is a guess."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -19281,10 +19281,10 @@ summary = "Sound-cue driver for the intro/story cutscenes: given a cutscene acto
 confidence = "high"
 evidence = "indrv_audio_entrypoint_0 loops 181 entries of D_808014A4 {u16 id, sound script ptr} and switches on param_2 (-3 visible actor via func_80106790()->unk7C_12, -2 global, -4 gated by func_800DA298(0xE) game flag, >=0 bone index via func_800DBEFC). Playback uses the sound-source system core2/1E9A960 (func_800C4350 alloc/script, func_800C3AE0 volume 0.25 when func_800F20BC/func_800F1DF4 distance to camera (func_8010FFB0, core2/1EE92B0) exceeds 50, func_800C3BDC start). Callers: overlays/ch/intro/cam.c, ch/intro/char.c, in/antab.c."
 merge_with = ["overlays/in/drv_fx.c", "overlays/in/drv_lights.c"]
-rust_notes = "Table becomes a const slice or HashMap<CueId, &[SoundScript]>; the sound scripts go to bt_audio::sfx. param_2's negative sentinels -> enum AudioCueTarget { Bone(i32), Actor, Global, IfVisible, IfFlag(GameFlag) }."
+rust_notes = "Table becomes a const slice or HashMap<CueId, &[SoundScript]>; the sound scripts go to bt_audio::sfx. param_2's negative sentinels -> enum AudioCueTarget { Bone(i32), Actor, Global, IfVisible, IfFlag(GameFlag) }. Ported in wave 4d (unit l2/anim_cues): `play_cue_sound`, `play_flat_cue_sound` and `cue_audio` in `intro::cue_drivers`, the targets as `AudioTarget` constants; specification `cutscene_cue_audio.toml`."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -19304,11 +19304,11 @@ summary = "Particle-effect driver for the intro/story cutscenes: maps 31 effect 
 confidence = "high"
 evidence = "indrv_fx_entrypoint_0(actor, fx id 0..30, bone) is a switch that calls func_80800000_indrv_fx(actor, bone, 1.0, count, &descriptor) with 31 data blocks D_808005B0..D_80800EAC (0x30-0x68 bytes apart, the shape of particle emitter scripts). Only caller: overlays/in/antab.c (50 cue registrations)."
 merge_with = ["overlays/in/drv_audio.c", "overlays/in/drv_lights.c"]
-rust_notes = "The switch is a lookup table: const FX_CUES: [(count, &EmitterScript); 31]. The descriptors belong with the particle scripts of bt_render::particles (emitter bytecode)."
+rust_notes = "The switch is a lookup table: const FX_CUES: [(count, &EmitterScript); 31]. The descriptors belong with the particle scripts of bt_render::particles (emitter bytecode). Ported in wave 4d (unit l2/anim_cues): `spawn_cue_fx` and `cue_fx` in `intro::cue_drivers`, the 31-case switch as `FxCue::row`; specification `cutscene_cue_fx.toml`."
 asm_only = []
 open_questions = "What does actor+0x7C bit 0x1000 mean? It gates bone-anchored effects and is probably 'bone positions valid this frame'."
 asm_review_note = "func_80800000_indrv_fx is confirmed: it spawns `count` particles from the emitter script at the marker's prop position or bone point, through func_800BBCB8 (core2/1E93440)."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -19336,10 +19336,10 @@ summary = "Lighting driver for the intro/story cutscenes: one cue entry point th
 confidence = "high"
 evidence = "indrv_lights_entrypoint_0(cmd = light index<<16 | op, arg, arg2): op 0 fade colour via _sulights_entrypoint_1 (overlays/su/lights.c, packed RGBA in arg, duration arg2/256), op 5 set colour func_800C8E84, op 1/2 enable/disable func_800C8FE0, op 3 fade range _sulights_entrypoint_3, op 4 set range func_800C8D4C, op 6 position func_800C8CB8 from actor (func_80106790) or bone (func_800DBEFC); core2/1EA1DA0 is the light set. Only caller: overlays/in/antab.c (91 cue registrations)."
 merge_with = ["overlays/in/drv_audio.c", "overlays/in/drv_fx.c"]
-rust_notes = "Packed command word -> enum LightCue { FadeColour{light, rgb, secs}, SetColour, Enable(bool), FadeRange, SetRange, AttachTo{bone} }. The light calls go to bt_render::lighting / the su/lights fader."
+rust_notes = "Packed command word -> enum LightCue { FadeColour{light, rgb, secs}, SetColour, Enable(bool), FadeRange, SetRange, AttachTo{bone} }. The light calls go to bt_render::lighting / the su/lights fader. Ported in wave 4d (unit l2/anim_cues): `cue_lights` in `intro::cue_drivers`, the command as `LightCommand` and `LightOp`; specification `cutscene_cue_lights.toml`."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 

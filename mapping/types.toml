@@ -29084,58 +29084,6 @@ confidence = "medium"
 summary = "Block 0 of a cutscene character (0xFC bytes of `overlays/ch/anim.c`): the event list, the 60 part selectors, the cue character and the animation of the last frame (4d l2/anim_seq)."
 
 [[type]]
-name = "CueCharacter"
-module = "bt_game::subsystems::cutscene::intro::anim_cues"
-kind = "struct"
-size = "unknown"
-origin = []
-source = "decomp"
-confidence = "medium"
-summary = "The cue character of the animation cue table (`overlays/in/antab.c`), declared minimally by 4d l2/anim_seq; l2/anim_cues adds its constants and methods."
-
-[[type]]
-name = "ShakePreset"
-module = "bt_game::subsystems::cutscene::intro::anim_cues"
-kind = "struct"
-size = "unknown"
-origin = []
-source = "decomp"
-confidence = "medium"
-summary = "The camera-shake preset a cue names (`overlays/in/antab.c`), declared minimally by 4d l2/anim_seq; l2/anim_cues adds its constants and methods."
-
-[[type]]
-name = "AudioTarget"
-module = "bt_game::subsystems::cutscene::intro::cue_drivers"
-kind = "struct"
-size = "unknown"
-origin = []
-source = "decomp"
-confidence = "medium"
-summary = "The target of an audio cue (`overlays/in/drv_audio.c`), declared minimally by 4d l2/anim_seq; l2/anim_cues adds its constants and methods."
-
-[[type]]
-name = "FxCue"
-module = "bt_game::subsystems::cutscene::intro::cue_drivers"
-kind = "struct"
-size = "unknown"
-origin = []
-source = "decomp"
-confidence = "medium"
-summary = "The effect of an fx cue (`overlays/in/drv_fx.c`), declared minimally by 4d l2/anim_seq; l2/anim_cues adds its constants and methods."
-
-[[type]]
-name = "LightCommand"
-module = "bt_game::subsystems::cutscene::intro::cue_drivers"
-kind = "struct"
-size = "unknown"
-origin = []
-source = "decomp"
-confidence = "medium"
-summary = "The command of a lights cue (`overlays/in/drv_lights.c`), declared minimally by 4d l2/anim_seq; l2/anim_cues adds its constants and methods."
-
-# l7/map_model (wave 4d): the leaf's tables and the pair sets.
-
-[[type]]
 name = "MapModelTables"
 module = "bt_game::world::scene::map_model"
 kind = "struct"
@@ -29304,3 +29252,165 @@ origin = []
 source = "decomp"
 confidence = "medium"
 summary = "What a map keeps while the player is elsewhere (`overlays/co/sectionstor.c`): the progress word and the bytes the collectibles' and the actors' owners write in their own layout (the original's heap block: word 0, then the collectibles, then the actors from the next 16-byte boundary)."
+
+# Wave 4d unit l2/anim_cues: the cue types (the five cue newtypes of l2/anim_seq are updated: same names, new summaries).
+
+[[type]]
+name = "CueCharacter"
+module = "bt_game::subsystems::cutscene::intro::anim_cues"
+kind = "newtype"
+size = 4
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The cue character of the animation cue table (`overlays/in/antab.c`): the index of a ROM cue list (`D_80806D5C`); 0 is none at its holders. Declared by 4d l2/anim_seq."
+
+[[type]]
+name = "ShakePreset"
+module = "bt_game::subsystems::cutscene::intro::anim_cues"
+kind = "newtype"
+size = 4
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The index of a row of the shake presets (`D_80806E30`, `overlays/in/antab.c`), a code literal at every push. Declared by 4d l2/anim_seq."
+
+[[type]]
+name = "CueSet"
+module = "bt_game::subsystems::cutscene::intro::anim_cues"
+kind = "newtype"
+size = 2
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "A cue set: the number a cue list pairs an animation with (`overlays/in/antab.c`); 0 ends a list."
+
+[[type]]
+name = "CuePair"
+module = "bt_game::subsystems::cutscene::intro::anim_cues"
+kind = "struct"
+size = 4
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "A pair of a cue character's list: the animation and the cue set it starts (`overlays/in/antab.c`)."
+
+[[type]]
+name = "ShakePresetRow"
+module = "bt_game::subsystems::cutscene::intro::anim_cues"
+kind = "struct"
+size = 0x18
+origin = ["src/overlays/in/antab.c:AntabEffectPreset"]
+source = "decomp"
+confidence = "medium"
+summary = "A row of the ROM table of shake presets (`D_80806E30`): amplitude, ramp, decay, curve word and count, axis."
+
+[[type]]
+name = "RomTimes"
+module = "bt_game::subsystems::cutscene::intro::anim_cues"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "An array of animation times of the overlay's data: its symbol and the count a cue script reads (the floats are ROM data read through the world)."
+
+[[type]]
+name = "LightArgument"
+module = "bt_game::subsystems::cutscene::intro::anim_cues"
+kind = "enum"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The argument word of a light cue push: a word of the script, or the character's marker."
+
+[[type]]
+name = "CueTemplate"
+module = "bt_game::subsystems::cutscene::intro::anim_cues"
+kind = "enum"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "A cue action with the character's marker left open: what one push of a cue script names (`overlays/in/antab.c`)."
+
+[[type]]
+name = "CueStep"
+module = "bt_game::subsystems::cutscene::intro::anim_cues"
+kind = "enum"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "One step of a cue script: a push at one time, or one push per time of a ROM array."
+
+[[type]]
+name = "AudioTarget"
+module = "bt_game::subsystems::cutscene::intro::cue_drivers"
+kind = "newtype"
+size = 4
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "Where a sound cue plays (`overlays/in/drv_audio.c`): the special values FLAT, IF_POINTS_VALID, IF_FLAG_E, POSITION, else a bone. Declared by 4d l2/anim_seq."
+
+[[type]]
+name = "SoundScript"
+module = "bt_game::subsystems::cutscene::intro::cue_drivers"
+kind = "newtype"
+size = 4
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "A sound script of the overlay's data as a sound row holds it: the original's pointer word, resolved by the world."
+
+[[type]]
+name = "AudioCueRow"
+module = "bt_game::subsystems::cutscene::intro::cue_drivers"
+kind = "struct"
+size = 8
+origin = ["src/overlays/in/drv_audio.c:DriverAudioEntry31"]
+source = "decomp"
+confidence = "medium"
+summary = "A row of the table of sound cues (`D_808014A4`): the cue id and the script."
+
+[[type]]
+name = "FxCue"
+module = "bt_game::subsystems::cutscene::intro::cue_drivers"
+kind = "newtype"
+size = 4
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "An effect cue (`overlays/in/drv_fx.c`): 0 to 30 a row of a code table (`FxCue::row`), others nothing. Declared by 4d l2/anim_seq."
+
+[[type]]
+name = "FxRow"
+module = "bt_game::subsystems::cutscene::intro::cue_drivers"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "A row of the effect cue table: the particle count and the overlay symbol of the particle script."
+
+[[type]]
+name = "LightCommand"
+module = "bt_game::subsystems::cutscene::intro::cue_drivers"
+kind = "newtype"
+size = 4
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The command of a lights cue (`overlays/in/drv_lights.c`): the light in the high half, the operation in the low half. Declared by 4d l2/anim_seq."
+
+[[type]]
+name = "LightOp"
+module = "bt_game::subsystems::cutscene::intro::cue_drivers"
+kind = "enum"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "What a light command does (the low half of the command): fade colour, on, off, fade radii, set radii, set colour, move; any other nothing."

@@ -4,7 +4,7 @@
 
 decomp_commit = "3b88d228422c90f43051d76cdeb2c30d6eb7e2f3"
 definitions = 3515
-counts = { alias = 674, anonymous = 187, canonical = 394, cast_view = 18, kind_state = 7, layout = 3, local_data = 36, private = 2004, shared = 192 }
+counts = { alias = 674, anonymous = 187, canonical = 396, cast_view = 18, kind_state = 7, layout = 3, local_data = 36, private = 2002, shared = 192 }
 
 local = [
   { file = "include/bs.h", line = 6, name = "BsScriptType", kind = "enum", size = 0x4, class = "canonical", of = "StateScriptKind", module = "unknown", basis = "types.toml" },
@@ -3163,9 +3163,9 @@ local = [
   { file = "src/overlays/id/worldmake.c", line = 21, name = "WorldCreationItem", kind = "struct", size = 0xA8, class = "private", module = "bt_game::world::mesh_fx::registry", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/id/worldmake.c", line = 28, name = "WorldCreationList", kind = "struct", size = 0xC, class = "private", module = "bt_game::world::mesh_fx::registry", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/id/worldmake.c", line = 35, name = "WorldMakeRecord", kind = "struct", size = 0xA8, class = "private", module = "bt_game::world::mesh_fx::registry", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/in/antab.c", line = 8, name = "AntabEffectPreset", kind = "struct", size = 0x18, class = "private", module = "bt_game::subsystems::cutscene::intro::anim_cues", basis = "no evidence that it views a shared type" },
+  { file = "src/overlays/in/antab.c", line = 8, name = "AntabEffectPreset", kind = "struct", size = 0x18, class = "canonical", of = "ShakePresetRow", module = "bt_game::subsystems::cutscene::intro::anim_cues", basis = "types.toml" },
   { file = "src/overlays/in/drv_audio.c", line = 5, name = "AudioDriverOwner", kind = "struct", size = 0x8, class = "private", module = "bt_game::subsystems::cutscene::intro::cue_drivers", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/in/drv_audio.c", line = 14, name = "DriverAudioEntry31", kind = "struct", size = 0x8, class = "private", module = "bt_game::subsystems::cutscene::intro::cue_drivers", basis = "no evidence that it views a shared type" },
+  { file = "src/overlays/in/drv_audio.c", line = 14, name = "DriverAudioEntry31", kind = "struct", size = 0x8, class = "canonical", of = "AudioCueRow", module = "bt_game::subsystems::cutscene::intro::cue_drivers", basis = "types.toml" },
   { file = "src/overlays/nc/ba/1p.c", line = 8, name = "CameraTransitionData1202", kind = "struct", size = 0x4C, class = "private", module = "bt_game::subsystems::camera::modes::first_person", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/nc/ba/1p.c", line = 17, name = "CameraTransition1202", kind = "struct", size = 0x4, class = "private", module = "bt_game::subsystems::camera::modes::first_person", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/nc/ba/1p.c", line = 24, name = "BaCameraTransform", kind = "struct", size = 0x51, class = "private", module = "bt_game::subsystems::camera::modes::first_person", basis = "no evidence that it views a shared type" },
