@@ -1,0 +1,136 @@
+# Harness specification for bt_game_core::world::manager::{map_table, map_load}
+# (plan l7/map_table.md; docs/VERIFICATION.md §4).
+#
+# overlays/gc/sectionDll.c (overlay gcsectionDll, decomp 2f2f9ae): the map
+# table's lookups and the two hooks that prepare and release a map. The table
+# is ROM content of the overlay: this file declares it only as the cases'
+# state (D_80800210_gcsectionDll, rows of 6 bytes, 430 of them: the id range
+# of the maps) and never holds its values; the test's populate step draws it
+# (tests/manager_map_table.rs), with the row of map 0 that ends the search.
+#
+# This file has no `overlay` key: the record lookup returns, for an unknown
+# map, a word that depends on the overlay's load address, so the entries run
+# at the link address (the sweep of relocated overlays loads one overlay only).
+#
+# Every callee of another module is a stub (R-reach): the level (ep2 of
+# gclevel), the number of players, the buffers' allocation and free, the
+# party, the health display, the saved game, the settings and the pads. The
+# lookups of the TU (func_808000F0, ep2, ep3) run for real where a hook calls
+# them. A record lookup of an unknown map returns the original's garbage word
+# (the null pointer minus the table's address, divided by six): the adapter
+# maps the port's `None` to it. The options test of such a record, the level
+# of an unknown map and a split-screen level's hook for an unknown map read
+# beside the table (G-L7-2, G-L7-3): the port panics (unit-tested), the
+# populate step does not draw them.
+
+module = "bt_game_core::world::manager::map_table"
+tu = "overlays/gc/sectionDll.c"
+overlays = ["gcsectionDll"]
+verification = "snapshot"
+callees = "function"
+cases = 1000
+
+# One row of D_80800210_gcsectionDll (6 bytes); byte +5 is never read.
+[[layout]]
+name = "SectionRec"
+size = 6
+fields = [
+  { offset = 0, type = "i16", name = "map", range = [0.0, 511.0] },
+  { offset = 2, type = "i16", name = "options", range = "any", special = [0, 1, 0x20, 0x1000, -1, -32768] },
+  { offset = 4, type = "u8", name = "level", range = [0.0, 255.0], special = [0, 1, 0xE, 0xF, 0x1F, 0x20] },
+]
+
+[[state]]
+name = "rows"
+global = "D_80800210_gcsectionDll"
+layout = "SectionRec"
+count = 430
+
+[[state]]
+name = "level"
+global = "D_8012762C"
+type = "u8"
+range = [0.0, 255.0]
+special = [0, 1, 0x1F, 0x20]
+
+[[function]]
+original = "func_808000F0_gcsectionDll"
+rust = "MapTable::find"
+returns = "ptr"
+inputs = [
+  { name = "map", type = "i32", range = [0.0, 511.0], special = [0, 1, 0x189, 0x1FF] },
+  { name = "unused", type = "i32", range = "any", special = [0, 1] },
+]
+notes = "The row's address, a reference into the rows' state block, or NULL; the second argument changes nothing."
+
+[[function]]
+original = "gcsectionDll_entrypoint_2"
+rust = "MapTable::record"
+returns = "i32"
+allow = ["func_808000F0_gcsectionDll"]
+inputs = [
+  { name = "map", type = "i32", range = [0.0, 511.0], special = [0, 1, 0x189, 0x1FF] },
+]
+notes = "The row's index; an unknown map gives the garbage word, which the adapter computes for the port's None."
+
+[[function]]
+original = "gcsectionDll_entrypoint_3"
+rust = "MapTable::record_has"
+returns = "i32"
+inputs = [
+  { name = "record", type = "i32", range = [0.0, 429.0], special = [0, 1, 429] },
+  { name = "options", type = "u32", range = "any", special = [0, 1, 0x20, 0x1000, 0x8000, 0xFFFF8000, 0xFFFFFFFF] },
+]
+notes = "A record of the table (an index from the record lookup); the options are the halfword sign-extended."
+
+[[function]]
+original = "gcsectionDll_entrypoint_4"
+rust = "MapTable::level_of"
+returns = "i32"
+allow = ["func_808000F0_gcsectionDll"]
+inputs = [
+  { name = "map", type = "i32", range = [0.0, 511.0], special = [0, 1, 0x189, 0x1FF] },
+]
+notes = "A known map (the populate step draws one); an unknown map reads address 4 (G-L7-3)."
+
+[[function]]
+original = "gcsectionDll_entrypoint_5"
+rust = "MapTable::knows"
+returns = "i32"
+allow = ["func_808000F0_gcsectionDll"]
+inputs = [
+  { name = "map", type = "i32", range = [0.0, 511.0], special = [0, 1, 0x189, 0x1FF] },
+]
+notes = "No caller in the game."
+
+[[function]]
+original = "gcsectionDll_entrypoint_0"
+rust = "prepare_map"
+allow = ["gcsectionDll_entrypoint_2", "gcsectionDll_entrypoint_3", "func_808000F0_gcsectionDll"]
+inputs = [
+  { name = "map", type = "i32", range = [0.0, 511.0], special = [0, 1, 0x189, 0x1FF] },
+  { name = "unused", type = "i32", range = "any", special = [0, 1] },
+]
+stubs = [
+  { callee = "_gclevel_entrypoint_2", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "_gcstatusDll_entrypoint_11", returns = "i32", value = "random" },
+  { callee = "func_8001A578", args = ["i32"] },
+  { callee = "func_800F9178" },
+  { callee = "func_800A13B0", args = ["i32"] },
+]
+notes = "The level stub gets the map in its register (the original calls it without an argument): its log shows the map. The populate step draws the level (0xE, 0xF, 0x10, 0x1F, 0x20, any) and a known map on the levels that ask for the record."
+
+[[function]]
+original = "gcsectionDll_entrypoint_1"
+rust = "release_map"
+inputs = [
+  { name = "save_settings", type = "i32", range = [0.0, 1.0], special = [0, 1] },
+]
+stubs = [
+  { callee = "func_800D389C" },
+  { callee = "_glglobalsettings_entrypoint_2", returns = "i32", value = "random" },
+  { callee = "func_8001A63C" },
+  { callee = "func_80018634" },
+  { callee = "func_800C0A2C" },
+]
+notes = "The level is the state word `level`: the buffers are freed for 1 to 0x1F."

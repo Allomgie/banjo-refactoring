@@ -17606,11 +17606,11 @@ summary = "Map ('section') property table: a 6-byte record per map (map id, flag
 confidence = "medium"
 evidence = "entrypoint_2 returns (record - D_80800210)/6, entrypoint_3 tests D_80800212[i].flags & mask, entrypoint_4 returns byte 4 of the record found by func_808000F0. Users: core2/1EC3810 func_800EA068 (current map flag query), 1E82660 (flag 0x20 -> viewport count = _gcstatusDll_entrypoint_11 players), 1E7AB30 func_800A13B0 (flag 0x1000 -> health HUD bytes), 1E72180 (func_800EA068(8)); entrypoint_4 (level of map) is used by gc/sectionskip to compare with the current level D_8012762C, and by gc/level, ch/uffycont, gl/cutDll, gl/introsyncDll, gl/record, su/autobaddies. entrypoint_0/1 are called from 1E80A70 (game core map load/unload): level 0xF..0x1F check, core1 1E31B40 func_8001A578 (buffer size per player count, 0x189 = MAP_189_MP_QUIZ special case) / func_8001A63C (free), 1ED2190 func_800F9178, 1EAD060 func_800D389C, core1 1E2F380 func_80018634."
 merge_with = ["core2/1EC3810.c", "core2/1E80A70.c"]
-rust_notes = "The table is static data -> a const [MapInfo] (or a match on MapId) with bitflags MapFlags {SPLIT_SCREEN = 0x20, SHOW_HEALTH = 0x1000, ...} and a LevelId. Lookups become MapInfo::get(map). The enter/leave hooks become methods called from the world manager's load sequence; the gfx buffer sizing is a backend concern."
+rust_notes = "The table is static data -> a const [MapInfo] (or a match on MapId) with bitflags MapFlags {SPLIT_SCREEN = 0x20, SHOW_HEALTH = 0x1000, ...} and a LevelId. Lookups become MapInfo::get(map). The enter/leave hooks become methods called from the world manager's load sequence; the gfx buffer sizing is a backend concern. Ported in wave 4d (l7/map_table): all 7 functions in bt_game::world::manager::{map_table, map_load}: MapTable (find, record, record_has, level_of, knows; the rows are handed out by the world through MapLoadServices::map_table) and the hooks prepare_map and release_map behind the narrow trait MapLoadServices; spec world/manager_map_table.toml."
 asm_only = []
 open_questions = "Meaning of most flag bits besides 0x20/0x1000/8. Whether the gfx-buffer part of entrypoint_0/1 belongs to bt_render::gfx instead. Callers of ep2/ep4 with an unknown map id get a garbage index or a NULL+4 read in the original, so the port must decide how to handle that."
 asm_review_note = "func_808000F0 is a plain linear lookup in the 6-byte table starting at D_80800216. Its second argument has no effect (NULL is returned either way)."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 

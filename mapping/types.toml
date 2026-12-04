@@ -29268,3 +29268,27 @@ origin = []
 source = "decomp"
 confidence = "high"
 summary = "The id of a warp marker, compared with the id of a node prop (plan T3): 0x24D (the player walks to the marker), 0x24E (the camera at the marker's height); any other id acts as 0x24F (the camera at the player's height)."
+
+# l7/map_table (wave 4d): the map table's row and the table.
+
+[[type]]
+name = "MapRecord"
+module = "bt_game::world::manager::map_table"
+kind = "struct"
+size = 6
+origin = ["src/overlays/gc/sectionDll.c:SectionRecord"]
+aliases = ["src/overlays/gc/sectionDll.c:SectionFlagsRecord"]
+aliases_note = "The options word is read through its own view (a halfword at +2, then padding); the same 6-byte row."
+source = "decomp"
+confidence = "high"
+summary = "T4 fixed: a row of the map table D_80800210_gcsectionDll: the map (a halfword), its options (the halfword at +2, sign-extended) and its level (the byte at +4); byte +5 is never read."
+
+[[type]]
+name = "MapTable"
+module = "bt_game::world::manager::map_table"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "T5 fixed: the map table (D_80800210_gcsectionDll, ROM content of the overlay gcsectionDll): row 0 is a header the lookup skips, the search ends at the first row of map 0; a MapRecordRef is the row's index."
