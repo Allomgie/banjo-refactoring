@@ -29173,3 +29173,45 @@ origin = []
 source = "decomp"
 confidence = "medium"
 summary = "The command of a lights cue (`overlays/in/drv_lights.c`), declared minimally by 4d l2/anim_seq; l2/anim_cues adds its constants and methods."
+
+# l7/map_model (wave 4d): the leaf's tables and the pair sets.
+
+[[type]]
+name = "MapModelTables"
+module = "bt_game::world::scene::map_model"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "T11 fixed: the leaf's three ROM tables of overlay gcmapDll (D_80800F10, 14-byte map rows up to the row of map 0; D_80801BE8, cube sizes up to map -1; D_80801B98 to D_80801BD8, the seven pair sets), handed out by the world."
+
+[[type]]
+name = "CubeSizeRow"
+module = "bt_game::world::scene::map_model"
+kind = "struct"
+size = 4
+origin = ["src/overlays/gc/mapDll.c:MapRegionRecord"]
+source = "decomp"
+confidence = "high"
+summary = "T12 fixed: a row of the cube-size table: the map (-1 ends the table) and the cube size (the decomp's `region`)."
+
+[[type]]
+name = "PartPair"
+module = "bt_game::world::scene::map_model"
+kind = "struct"
+size = 4
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "T13 fixed: a pair (part, value) of a part-pair set, two halfwords the original reads through a byte array."
+
+[[type]]
+name = "PartPairSet"
+module = "bt_game::world::scene::map_model"
+kind = "enum"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T14 preferred: the seven sets of part-selector pairs (D_80801B98 to D_80801BD8); the names are by the maps that use them."

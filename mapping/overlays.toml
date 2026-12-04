@@ -17406,10 +17406,10 @@ summary = "Map model set-up per map: a table of 14-byte map records (map id, opa
 confidence = "high"
 evidence = "Callers core2/1E97EF0.c (map_model -> bt_game::world::scene: eps 1,3,4,6) and gc/cubeDll (ep5 cube size). Callees db/light ep0/1, db/tex ep0/1, rt/light ep0/1, vp/module ep0/1, gl/idmake ep4/5, id/worldmake ep0, gl/id ep6, gl/zone ep0/1, gc/mapsects ep15/16, model header accessors core2/1E8BFE0 + 1E8A670, asset cache 1EAF950/1EAED30, 1EB57A0, func_800C87DC (ambient tint, 1EA1DA0), func_800A946C (1E82660). Map ids 0x1A7/0x1A8/0x1A9 (JRL lagoon/Atlantis/sea bottom), 0x159."
 merge_with = ["core2/1E97EF0.c", "overlays/gc/mapsects.c", "overlays/db/light.c", "overlays/db/tex.c"]
-rust_notes = "Map table -> `const MAP_MODELS: [MapModelDef]` (map, opaque, translucent, cube size, flags). The two layers are handled by duplicated code (A/B fields) -> loop over `[Layer; 2]`. Hard-coded JRL bounds -> data. func_800A946C() < 3 gate (quality/memory level?) must be kept."
+rust_notes = "Map table -> `const MAP_MODELS: [MapModelDef]` (map, opaque, translucent, cube size, flags). The two layers are handled by duplicated code (A/B fields) -> loop over `[Layer; 2]`. Hard-coded JRL bounds -> data. func_800A946C() < 3 gate (quality/memory level?) must be kept. Ported in wave 4d (l7/map_model): all 12 functions in bt_game::world::scene::map_model (MapModelTables with the three ROM tables as the world's state, the narrow service trait MapModelServices, free functions for the layers' set-up, free, bounds, textures and part pairs), compared against the original in the runner (verification/specs/bt_game_core/world/scene_map_model.toml, tests/world_scene_map_model.rs) and with unit tests; report reports/porting/bt_game_core/map_model.md."
 asm_only = []
 open_questions = "func_800A946C (core2/1E82660) returns a level that disables lighting/mesh fx when >= 3 - meaning (memory pressure? multiplayer?) not confirmed."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 

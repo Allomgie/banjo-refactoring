@@ -4,7 +4,7 @@
 
 decomp_commit = "3b88d228422c90f43051d76cdeb2c30d6eb7e2f3"
 definitions = 3515
-counts = { alias = 673, anonymous = 187, canonical = 391, cast_view = 18, kind_state = 7, layout = 3, local_data = 36, private = 2007, shared = 193 }
+counts = { alias = 673, anonymous = 187, canonical = 392, cast_view = 18, kind_state = 7, layout = 3, local_data = 36, private = 2006, shared = 193 }
 
 local = [
   { file = "include/bs.h", line = 6, name = "BsScriptType", kind = "enum", size = 0x4, class = "canonical", of = "StateScriptKind", module = "unknown", basis = "types.toml" },
@@ -2908,7 +2908,7 @@ local = [
   { file = "src/overlays/gc/mapDll.c", line = 55, name = "MapSlot88", kind = "struct", size = 0x10, class = "private", module = "bt_game::world::scene::map_model", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/gc/mapDll.c", line = 61, name = "MapDllState", kind = "struct", size = 0x1B4, class = "private", module = "bt_game::world::scene::map_model", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/gc/mapDll.c", line = 113, name = "MapResourceRecord", kind = "struct", size = 0x2C, class = "private", module = "bt_game::world::scene::map_model", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/gc/mapDll.c", line = 125, name = "MapRegionRecord", kind = "struct", size = 0x4, class = "private", module = "bt_game::world::scene::map_model", basis = "no evidence that it views a shared type" },
+  { file = "src/overlays/gc/mapDll.c", line = 125, name = "MapRegionRecord", kind = "struct", size = 0x4, class = "canonical", of = "CubeSizeRow", module = "bt_game::world::scene::map_model", basis = "types.toml" },
   { file = "src/overlays/gc/mapsects.c", line = 6, name = "MapSectionInit50", kind = "struct", size = 0x58, class = "private", module = "bt_game::world::scene::map_sections", split_tu = true, basis = "no evidence that it views a shared type" },
   { file = "src/overlays/gc/mapsects.c", line = 29, name = "MapSectionListInit50", kind = "struct", size = 0x78, class = "private", module = "bt_game::world::scene::map_sections", split_tu = true, basis = "no evidence that it views a shared type" },
   { file = "src/overlays/gc/mapsects.c", line = 43, name = "MapSectionTextures", kind = "struct", size = 0x58, class = "private", module = "bt_game::world::scene::map_sections", split_tu = true, basis = "no evidence that it views a shared type" },
