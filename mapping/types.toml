@@ -29049,3 +29049,25 @@ origin = []
 source = "decomp"
 confidence = "medium"
 summary = "One row of the intro speed table D_808004F8_glintrosyncDll (map, speed factor); read through the world."
+
+# Wave 4d, t3/submarine_component (worker w2): the submarine's block and its burst state.
+
+[[type]]
+name = "SubmarineForm"
+module = "bt_game::actors::transformations::submarine::component"
+kind = "struct"
+size = 0x6C
+origin = []
+source = "porter"
+confidence = "medium"
+summary = "PlayerState+0x130 (0x6C bytes, `ba/sub.c`; `basub_entrypoint_0` returns the size): the boost, the engine's sound source, the fins and the propeller, the sonar's cooldown, the ten torpedoes alive and the torpedo burst. The decomp has no struct for it."
+
+[[type]]
+name = "TorpedoBurst"
+module = "bt_game::actors::transformations::submarine::component"
+kind = "newtype"
+size = 0x1
+origin = []
+source = "porter"
+confidence = "medium"
+summary = "The torpedo burst's state byte (+0x5D of the block): READY (1) waits for a queued torpedo, FIRING (2) fires a burst; the readers test only those two values."

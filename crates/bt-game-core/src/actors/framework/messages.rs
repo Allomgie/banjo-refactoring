@@ -119,6 +119,9 @@ impl Message {
     pub const STAND_DOWN: Message = Message(3);
     /// Sent to an actor when its ice lets it go (message 4; `su/freezy.c`).
     pub const STAND_TO: Message = Message(4);
+    /// Told to the actors a player owns when the player leaves the form that owns them; the
+    /// argument is the player's slot (message 0x2C; `ba/sub.c`'s leave).
+    pub const OWNER_GONE: Message = Message(0x2C);
     // Message 5 is also what the ice sends a toucher that is finished (an egg that touched it):
     // the freeze items use `TARGET_DETONATE` for it, the one name of the value.
 }
@@ -307,6 +310,7 @@ mod tests {
             (Message::DIALOG_QUERY, 0x3A),
             (Message::STAND_DOWN, 3),
             (Message::STAND_TO, 4),
+            (Message::OWNER_GONE, 0x2C),
             (Message::TARGET_DETONATE, 5),
             (Message::RESOLVE_DIALOG, 0xB8),
             (Message::ITEM_RECEIVED, 0x2D),
